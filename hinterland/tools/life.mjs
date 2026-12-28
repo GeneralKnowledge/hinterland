@@ -347,7 +347,15 @@ async function bandit() {
   });
   await look(p, 'boss');
   const went = await p.evaluate(() => {
-    const b = reply(/^The cart/),
+    // the one with the fewest to guard it
+    const all = [...document.querySelectorAll('button')].filter(e => /^The cart/.test(e.textContent)),
+      many = e =>
+        /nobody to guard/.test(e.textContent)
+          ? 0
+          : /one guard/.test(e.textContent)
+            ? 1
+            : +/(\d+) guards/.exec(e.textContent)[1],
+      b = all.sort((p, q) => many(p) - many(q))[0],
       text = b?.textContent;
     b?.click();
     run(2);
@@ -361,7 +369,7 @@ async function bandit() {
       { coin } = bag;
     let lay = 0,
       fought = false;
-    for (let i = 0; i < 300 && f.party && !(fought && !f.party.fight); i++) {
+    for (let i = 0; i < 300 && f.party && f.s.got === 0; i++) {
       const q = f.party;
       if (q.fight) fought = true;
       if (q.lying) lay++;

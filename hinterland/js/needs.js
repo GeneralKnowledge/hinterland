@@ -9,6 +9,7 @@ import { GOODS, SMALL, some } from 'base/needs.js';
 import { D, any, wind, seat } from './asking.js';
 import { disarm } from './wares.js';
 import { Sheds } from './sheds.js';
+import * as load from './life/goods.js'; // grain and wood cost the same here as on a merchant's cart
 
 const FAR = 520, // from here on somebody has a place to stand
   SEEN = 170,
@@ -150,6 +151,7 @@ export class Wants {
     if (N && !N.asked) {
       N.asked = true;
       const V = this.g.village;
+      N.makes = n => this.g.yard?.makes(n.id) ?? null;
       if (V?.sets) {
         N.ask = (n, kind) => V.sets(n.id, kind);
         N.keyless = n => !!V.keys && LOCKED.includes(n.id); // they lose keys of their own there
@@ -210,6 +212,23 @@ export class Wants {
     const own = Math.min(n, this.goods[g] ?? 0);
     if (own) this.add(g, -own);
     if (n > own) this.fisher?.spend(n - own);
+  }
+  // What n of something cost here, or bring.
+  cost(n, k, much) {
+    const N = this.trade.s.nodes[n.id];
+    return k in load.GOODS
+      ? load.buying(n, N, k, much)
+      : Math.max(1, Math.ceil(much * this.needs.price(n.id, k)));
+  }
+  gives(n, k, much) {
+    const N = this.trade.s.nodes[n.id];
+    return k in load.GOODS
+      ? load.selling(n, N, k, much)
+      : Math.floor(much * this.needs.price(n.id, k) * 0.75);
+  }
+  // How dear it is: 1 where there is just enough of it.
+  rate(n, k) {
+    return k in load.GOODS ? load.price(n, this.trade.s.nodes[n.id], k) / load.GOODS[k] : this.needs.price(n.id, k) / GOODS[k].coin; // prettier-ignore
   }
   words(g, n) {
     return g === 'sword'
@@ -372,8 +391,8 @@ export class Wants {
       { bag } = g.st,
       replies = [],
       all = ['food', 'wood', ...SMALL],
-      rate = k => needs.price(n.id, k) / (GOODS[k]?.coin ?? 1),
-      dear = all.filter(k => rate(k) > 1.9),
+      rate = k => this.rate(n, k),
+      dear = all.filter(k => rate(k) > (k in GOODS ? 1.9 : 1.5)),
       cheap = all.filter(k => rate(k) < 0.8 && needs.spare(n.id, k) > 4),
       name = k => (k === 'food' ? 'grain' : k === 'wood' ? 'wood' : low(some(k, 2))),
       list = l =>
@@ -390,11 +409,11 @@ export class Wants {
       ];
     // the same thing is worth something else in the next town: that is all that trade is
     const other = this.trade.nearNode(n, o => o !== n && o.kind !== 'farm'),
-      k = other && all.find(k => rate(k) < 1 && needs.price(other.id, k) / (GOODS[k]?.coin ?? 1) > 1.9);
+      k = other && all.find(k => rate(k) < 1 && this.rate(other, k) > (k in GOODS ? 1.9 : 1.5));
     if (k) text.push(`They tell me that in ${other.name} they would be glad of ${name(k)}.`);
     for (const k of all) {
       const lot = k === 'food' || GOODS[k]?.coin === 1 ? 5 : k === 'wood' ? 4 : 1,
-        cost = Math.max(1, Math.ceil(lot * needs.price(n.id, k)));
+        cost = this.cost(n, k, lot);
       if (needs.spare(n.id, k) >= lot && bag.coin >= cost)
         replies.push([
           `Buy ${this.words(k, lot)}, ${cost} coin`,
@@ -408,7 +427,7 @@ export class Wants {
         ]);
       const got = this.have(k),
         m = Math.min(got, lot === 1 ? Math.min(got, 3) : 5),
-        gives = Math.floor(m * needs.price(n.id, k) * 0.75);
+        gives = this.gives(n, k, m);
       if (m > 0 && gives > 0)
         replies.push([
           `Sell ${this.words(k, m)}, ${gives} coin`,
@@ -525,6 +544,8 @@ export class Wants {
       text = [],
       replies = [];
     if (a.over) return { text: ['We have enough again. The price is what it was. You should have been here last week.'], replies }; // prettier-ignore
+    if (!a.told) a.pay = Math.max(a.pay, Math.ceil(load.price(n, N, 'food') * 1.3)); // more than any stall gives, or why would one come here
+    a.told = true;
     text.push(
       N.hunger > 0.2
         ? `They are hungry in ${n.name}, and they have stopped being polite about it. I am to buy grain. I am not to ask what it costs.`

@@ -14,6 +14,7 @@ export class Figure {
     this.at = { x: 0, y: 0, z: 0, yaw: 0, sword: 0 };
     this.body = { vx: 0, vz: 0, due: 0, side: 1, strideNow: 0.8, slide: 0, ground: true };
     this.room = null;
+    this.up = 0; // how far a guard is raised, or a bow
     this.on = stage.put(this.one.mesh, this.at);
     (stage.figures ??= []).push(this.one.mesh);
     const nobody = { list: [], lying: [], hunted: 0, fray: new Map(), struck: () => null };
@@ -33,9 +34,9 @@ export class Figure {
   strike() {
     this.arm.t = 0;
   }
-  // Another colour for the cloak, { r, g, b }, or null for the first one.
-  wear(c) {
-    this.one.outside.uniforms.uCloth.value.set(...(c ? [c.r, c.g, c.b] : this.cloth));
+  // What they wear, as Traveller.dress takes it; without a colour the cloak has its first one.
+  dress(l) {
+    this.one.dress({ ...l, cloth: l.cloth ?? this.cloth });
   }
   // Into the room that is open now, away from the world, or back out of it.
   into(room) {
@@ -47,11 +48,11 @@ export class Figure {
     if (room) stage.deep.objects.push(one.mesh);
     this.fresh = true;
   }
-  // q: { x, y, z, yaw, gaze, sit, air, sword }. under(x, z, y): the height of what a foot would stand on. wind: [x, z].
+  // q: { x, y, z, yaw, gaze, sit, air, sword, shield, guard }, guard: whether a guard is held up, or a bow. under(x, z, y): the height of what a foot would stand on. wind: [x, z].
   update(dt, q, { under, wind = [0, 0], shade = 1 }) {
     const { at, body, one, arm } = this,
       moved = Math.hypot(q.x - at.x, q.z - at.z);
-    Object.assign(at, { x: q.x, y: q.y, z: q.z, yaw: q.yaw, sword: q.sword });
+    Object.assign(at, { x: q.x, y: q.y, z: q.z, yaw: q.yaw, sword: q.sword, shield: q.shield ? 1 : 0 });
     if (this.fresh || moved > 3) {
       this.fresh = false;
       one.place(at, q.yaw);
@@ -75,6 +76,17 @@ export class Figure {
     arm.t += dt;
     one.swing = arm.t < SWING ? arm.t / SWING : 0;
     one.armed = !!q.sword;
+    const { shot, both } = arm.arm;
+    this.up += ((q.guard ? 1 : 0) - this.up) * (1 - Math.exp(-dt * 12));
+    Object.assign((one.grip ??= {}), {
+      guard: shot ? 0 : this.up,
+      shield: arm.shielded,
+      both,
+      shot: shot ? (shot.bolt ? 'crossbow' : 'bow') : null,
+      up: shot ? this.up : 0,
+      draw: shot ? this.up : 0,
+      pitch: 0,
+    });
     one.mesh.visible = true;
     one.update(dt, at, body, { under, sit: q.sit ? 1 : 0, air: q.air, wind, gaze: q.gaze });
     arm.carry(dt);

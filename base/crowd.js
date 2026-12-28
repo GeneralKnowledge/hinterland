@@ -995,6 +995,9 @@ export class Crowd {
       k.y += (p.y - k.y) * (far > 0 ? e(12) : 1);
       k.go += (Math.min(this.moves ? 4 : 1.6, v / (1.35 * tall)) - k.go) * e(7);
       k.ph += (far / (0.68 * tall * (0.55 + 0.45 * Math.max(0.6, k.go)))) * 3.14159 * (v > 0.05 ? 1 : 0);
+      // flips: how often they have rolled over, for which a pose does the turning
+      if (p.flips !== k.flips && k.flips !== undefined) k.yaw += Math.PI;
+      k.flips = p.flips;
       k.yaw += wrap(p.yaw - k.yaw) * e(p.fray ? 14 : 5);
       const still = k.go < 0.25 ? 1 : 0;
       k.work += ((p.down ? 2 : p.work * still) - k.work) * e(p.down ? 9 : 5);

@@ -10,6 +10,8 @@ export function teller(s) {
   const T = {
     beyond: e => [`Far away, ${e.text}. The ${F(e.folk)} set out.`], arrive: e => [`${plural(e.n, 'person', 'people')} of the ${F(e.folk)} arrive from beyond the map.`], welcome: e => [L(e.place), ` takes in ${plural(e.n, 'newcomer')} of the ${F(e.folk)}.`],
     found: e => [P(e.by), ` and ${plural(Math.max(1, e.n - 1), 'other')} settle `, L(e.place), ` ${WHAT[e.what] ?? ''}`, ...(e.from ? [', leaving ', L(e.from)] : []), '.', ...(e.ruin ? [' It is built on what was left of ', L(e.ruin), '.'] : []), e.push ? ' ' + PUSH[e.push] : ''],
+    farm: e => [P(e.by), ` leaves `, L(e.from), ` to live beside the fields. The farmhouse is called `, L(e.place), `, and what it grows is sold in `, L(e.from), '.'],
+    fishery: e => [P(e.by), ` puts up a hut where the fish are. It is called `, L(e.place), `, and the catch is sold in `, L(e.from), '.'],
     lone: e => [P(e.by), ` builds a house alone in the forest, some way from `, L(e.from), '. It is called ', L(e.place), '.', e.push ? ' ' + PUSH[e.push] : ''],
     camp: e => [P(e.by), ` leads ${plural(Math.max(1, e.n - 1), 'other')} from `, L(e.from), ' into the woods, to live by robbing. Their camp is called ', L(e.place), '.'],
     split: e => [P(e.by), ` leads ${plural(e.n, 'person', 'people')} out of `, L(e.from), ' after the quarrel, and founds ', L(e.place), '.'], wayside: e => [P(e.by), ' opens a house beside the road where many pass and nobody lives. It becomes ', L(e.place), '.'],

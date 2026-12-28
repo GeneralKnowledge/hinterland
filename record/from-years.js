@@ -1,4 +1,4 @@
-// A world grown by history/ (rules 1 or 2), as `plain()` in its keep.js gives it, in the form of this folder. Nothing is made up on the way: what the
+// A world grown by history/ (rules 1 to 3), as `plain()` in its keep.js gives it, in the form of this folder. Nothing is made up on the way: what the
 // generator does not know is null. Its ids stay the same numbers, with a letter in front. The last year it lived ends the evening before day 0.
 import { fresh, record, LISTED } from './form.js';
 const GOODS = ['grain', 'meat', 'timber', 'salt', 'iron', 'tools', 'wares', 'stone'],
@@ -62,11 +62,20 @@ export function fromYears(plain) {
         ...(under.get(o.place) ?? []),
         spell('s' + o.lord, o.from, o.until, { how: o.how, why: id('e', o.event), end: id('e', o.end) }),
       ]);
+  // Where a place sells: a farmhouse or fish hut at its market, any other at the larger place it sent most food to in the last year.
+  const size = p => p.rows?.at(-1)?.[0] ?? 0,
+    sells = p => {
+      if (p.market) return p.market;
+      const to = new Map();
+      for (const [q, g, n] of p.sold ?? [])
+        if (g < 2 && size(s.places[q]) > size(p)) to.set(q, (to.get(q) ?? 0) + n);
+      return [...to].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 0;
+    };
   put('places', 's', s.places, p => ({
     under: under.get(p.id) ?? [],
     name: p.name, kind: p.why === 'lone' || p.why === 'camp' ? p.why : TITLES[p.title], at: at(p.at), folk: id('f', p.folk), by: id('p', p.by), from: id('s', p.mother), since: day(p.since), end: day(p.end), why: id('e', p.event),
-    holds: Object.fromEntries((p.stock ?? []).map((n, i) => [GOODS[i], n]).filter(x => x[1] > 0)),
-    more: { rows: p.rows, site: p.why },
+    holds: Object.fromEntries((p.stock ?? []).map((n, i) => [GOODS[i], n]).filter(x => x[1] > 0).concat(p.coin > 0 ? [['coin', p.coin]] : [])),
+    more: { rows: p.rows, site: p.why, market: p.end === null ? id('s', sells(p)) : null, trade: p.end === null ? (p.sold ?? []).map(([to, g, n]) => ({ to: 's' + to, what: GOODS[g], n })) : [] },
   })); // prettier-ignore
   put('things', 't', s.things, t => {
     // whoever had it when that household ended is not known here, so it is nobody's from then on

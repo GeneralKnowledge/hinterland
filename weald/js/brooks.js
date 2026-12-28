@@ -183,6 +183,22 @@ export class Brooks {
       this.tiles.set(i + ',' + j, { i, j, on: this.#lay(i, j) });
     }
   }
+  // Where water can be heard from, for nature.js: the nearest of the brook, wherever it tumbles, and the shore of a mere (`shore`).
+  spots(x, z) {
+    const b = brook(x, z),
+      l = [];
+    if (b.d < 100) l.push({ kind: 'brook', x: b.x, y: b.level, z: b.z, loud: smooth(0.2, 1.6, b.w) });
+    for (const [X, Z, k] of this.loud)
+      if (Math.hypot(X - x, Z - z) < 70)
+        l.push({ kind: 'fall', x: X, z: Z, loud: 0.3 * Math.min(1, k * 5), near: 8 });
+    const { m, e } = mere(x, z);
+    if (m && e < m.r + 90) {
+      const d = Math.hypot(m.x - x, m.z - z) || 1,
+        k = Math.max(0, e - m.r) / d;
+      l.push({ kind: 'shore', x: x + (m.x - x) * k, y: m.y, z: z + (m.z - z) * k, loud: 1 });
+    }
+    return l;
+  }
   // How loud the water is here: near any of it, and nearer where it tumbles.
   sound(x, z) {
     const b = brook(x, z),

@@ -4,9 +4,9 @@
 // Outlines are convex and may have any number of sides. Everything is drawn as single faces, not blocks, because there are hundreds of houses.
 import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, EARTH, OLD } from 'base/homes.js';
 import { hash } from 'base/random.js';
-import { sides, area, LIFT } from './fabric.js';
 import { put } from 'base/goods.js';
 import { keepsakes, prop, skew } from 'base/handmade.js';
+import { sides, area, LIFT } from './fabric.js';
 
 const { hypot, max, min, abs, floor, round, PI, cos, sin } = Math,
   mix = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u),
@@ -522,7 +522,7 @@ export function raise(b, f, h, near) {
         if (q(60) < worn) nailed(f, p, e, s, a + wide * (0.4 + 0.2 * q(61)), y0 + 0.6 + 0.6 * q(62), wide * 0.8, 0.17, 0.5 * (q(63) - 0.5), 0.115, q(64)); // prettier-ignore
         const c = mix(p, e, (a + wide / 2) / L);
         if (h.kind === 'house' && air > 1.5 && h.state === 'stands' && q(65) < 0.6)
-          keepsakes(put(f, c[0], 0, c[1], Math.atan2(-s[0], -s[1])), { seed: q(66), at: 0, z: -0.12, H: 2, eaves: 2.1, out: 0.1, half: min(a + wide / 2, L - a - wide / 2), busy: 0.5 }); // prettier-ignore
+          keepsakes(put(f, c[0], y0, c[1], Math.atan2(-s[0], -s[1])), { seed: q(66), at: 0, z: -0.12, H: 2, eaves: 2.1, out: 0.1, half: min(a + wide / 2, L - a - wide / 2), busy: 0.5 }); // prettier-ignore
         if (h.kind === 'house')
           f.block(c[0] + s[0] * 0.35, y0 - 0.3, c[1] + s[1] * 0.35, wide + 0.3, 0.45, 0.6, {
             mat: OLD,

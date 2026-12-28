@@ -172,7 +172,7 @@ export class Quarter {
     }
     const b = new Mason(0.4);
     const low = new Mason(0.4);
-    rough(b, 0.41 + 0.1 * i, q => ground(q, low, f, p => this.laneOf(part, p) === lane), 0.03);
+    rough(b, 0.41 + 0.1 * lane, q => ground(q, low, f, p => this.laneOf(part, p) === lane), 0.03);
     add(low, fine, 0, 0);
     add(b, near, 0, 0);
     // walls between yards are many and short: each is a thing by itself

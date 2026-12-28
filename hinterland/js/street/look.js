@@ -6,8 +6,8 @@ import { WOOD, IRON, STRAW, EARTH, OLD, GLOW } from 'base/homes.js';
 import { put, stick, sack, bucket, barrel, basket, rag } from 'base/goods.js';
 import { waterV } from 'base/glsl-green.js';
 import { FRAG } from 'base/glsl.js';
-import { THINGS } from 'base/held.js';
 import { rough, heap as earth } from 'base/handmade.js';
+import { THINGS } from 'base/held.js';
 import { hash } from 'base/random.js';
 
 const X = (r, a) => Math.cos(a) * r,

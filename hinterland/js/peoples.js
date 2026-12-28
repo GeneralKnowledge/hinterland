@@ -245,7 +245,7 @@ export class Valley extends Part {
     );
     this.ledges = [];
     this.birds = new Birds(stage, {
-      max: TOUCH ? 130 : 220,
+      max: TOUCH ? 420 : 760, // some of them are bats
       ground: (x, z) => Math.max(stage.clip.h(x, z), water(x, z)),
       perches: (x, z, r, n) => {
         const near = this.ledges.filter(p => Math.hypot(p.x - x, p.z - z) < r * 1.6);
@@ -265,7 +265,7 @@ export class Valley extends Part {
       den: (i, j) => this.caves.den(i, j),
       roost: (x, z) => this.caves.roost(x, z),
     });
-    this.caves = new Caves(g, stage, this.rooms, { wild: this.wild });
+    this.caves = new Caves(g, stage, this.rooms, { wild: this.wild, birds: this.birds });
   }
   *build() {
     yield* this.ruins.build();

@@ -36,7 +36,9 @@ The notes come from the pages at the foot; what is marked * is Claude's own know
 `g.caves.near(kind, x, z, r)` gives places, the nearest first: `{ id, kind, x, y, z, yaw, r, dry, wet, dark, hidden, taken, cave, mouth }`. `take(id, who)` says somebody lives there
 (false if somebody else does), `leave(id)` that they are gone; neither is saved, so whoever takes one says so again after loading. Most are meant to stay empty.
 Who does live there is in `js/caves/dwellers.js`: five dens in the whole valley have a bear, which is `g.vale.wild`'s from spring to autumn and lies curled up inside in winter; bats hang in every
-`cave` room and come out at dusk by `roost()`; and those who are sent away (`js/outcasts.js`) may have their fire at one of `g.caves.camps()`, before a dry cave. Bones lie before a den that has a bear.
+`cave` room and leave it together at sunset (`#leave` in `caves.js`, `Birds.stream` in `base/birds.js`): some 600 from the great cave, about 100 from a small one, and a few stay about (`roost()`).
+Those who are sent away (`js/outcasts.js`) may live in a dry cave: about one new fire in three. For `lives/law.js` that is a fire at one of `g.caves.camps()`, the level ground before it; `behind(x, z)` is the cave.
+`js/caves/lodgers.js` has where their fire, beds, seats and things are (`quarters`), builds them (`furnish`) and draws them inside, with the people; from outside there is smoke at the mouth, and whoever comes and goes. Bones lie before a den that has a bear.
 Nobody inside is seen from outside: the inside is drawn 400 m below. `space(place.cave).at` is where, while the traveller is in it, and otherwise null.
 
 ## Going about in one

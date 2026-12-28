@@ -501,6 +501,7 @@ const shell = new Shell({
   touchHow: 'Drag to turn, pinch to come closer, two fingers to move. Tap one of them to follow it.',
   keysHow: 'Drag to turn, wheel to come closer, right button to move. Click one of them to follow it.',
   rest: false,
+  settings: { sound },
   look: (dx, dy) => {
     if (!visit) return;
     visit.p.yaw -= dx;

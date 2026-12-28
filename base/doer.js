@@ -239,7 +239,7 @@ export class Doer {
         const n = hand(i);
         w.hang(thing, i, n.fist(THINGS[thing].grips[0].r), n.way([0, 0, -1]), dt);
       }
-      w.list.forEach((o, n) => show(o.thing, o.T, o.open, n));
+      w.list.forEach((o, n) => THINGS[o.thing].bare || show(o.thing, o.T, o.open, n));
       w.shut.forEach((r, i) => (one.closed[i] = shut(r) * (w.hung.some(h => h[1] === i) ? 1 : w.w[i])));
       return;
     }

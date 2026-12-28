@@ -393,6 +393,15 @@ export class Keeping {
     this.farm.loose.delete(id);
     return true;
   }
+  // Who leads it just now: 'you', 'somebody', or null.
+  led(id) {
+    return this.#with.has(id) ? 'somebody' : (this.#away(id)?.led ?? null);
+  }
+  // It has a new home that the traveller will not see. how: 'sold' or 'kept'.
+  gone(id, how, by) {
+    const o = this.#away(id);
+    if (o && !o.yours) this.#lose(o, how, by);
+  }
   // The colour of its mark: an index into DYES (base/homes.js), or -1 for none.
   mark(id, dye) {
     const o = this.#away(id) ?? (this.#at(id) && this.#leaves(this.#at(id), {}));

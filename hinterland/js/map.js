@@ -15,6 +15,7 @@ import { shares, reach, bend, LAKE, RING, CITIES, rise, ERG, ASHLAR, VERDURE, WE
 import { lived, pond, L as lone, ask } from './lone.js';
 import { stood, G as stead } from './steading.js';
 import { sunk, pool, G as spring } from './oasis.js';
+import { cut, cutting } from './caves/where.js';
 
 // out.hue: above 0 how thick the wood is; below 0 there is sand, all of it from -1 on, and beyond that how red it is.
 // out.rock: as each land has it.
@@ -38,7 +39,7 @@ function valley(x, z) {
   o.hue *= smooth(r + 10, r + 70, e);
   return (o.h = h);
 }
-const S = { h: 0, rock: 0, wood: 0, sand: 0, red: 0 };
+const S = { h: 0, rock: 0, wood: 0, sand: 0, red: 0, vale: 0 };
 // The land without the roads that join one part to another.
 function land(x, z, T) {
   const w = [...shares(x, z)];
@@ -68,6 +69,7 @@ function land(x, z, T) {
     wood += w[WEALD] * weald.out.hue;
   }
   S.h = h;
+  S.vale = w[VERDURE];
   S.rock = rock;
   S.wood = s < 1 ? wood / (1 - s) : 0;
   S.red = s > 0 ? red / s : 0;
@@ -390,6 +392,7 @@ export function sample(x, z, T = clock.T) {
     if (lone.worn > 0 && rock > -0.05) rock = lerp(rock, 0.24, lone.worn);
     if (lone.wet > 0) rock = Math.min(rock, -lone.wet);
     if (out.hue > 0) out.hue *= 1 - lone.clear;
+    if (s.vale > 0.99) h = opened(out, x, z, h);
   }
   h = stood(x, z, h);
   if (sand > 0.9) h = sunk(x, z, h);
@@ -403,6 +406,14 @@ export function sample(x, z, T = clock.T) {
 function watered(o) {
   o.hue = lerp(o.hue, 0.03, spring.green);
   o.rock = spring.wet > 0 ? -spring.wet : o.rock * (1 - spring.green);
+}
+// Before the mouth of a cave: level ground, and nothing growing in the way.
+function opened(o, x, z, h) {
+  h = cut(x, z, h);
+  if (cutting.bare > 0) {
+    if (o.hue > 0) o.hue *= 1 - cutting.bare;
+  }
+  return h;
 }
 // Where a few families have cleared and dug the ground, and carried water to it where it was sand.
 function worked(o) {
@@ -455,6 +466,7 @@ function home1(o, x, z, y, g) {
   if (lone.worn > 0 && o.rock > -0.05) o.rock = lerp(o.rock, 0.24, lone.worn);
   if (lone.wet > 0) o.rock = Math.min(o.rock, -lone.wet);
   if (lone.clear > 0 && o.hue > 0) o.hue *= 1 - lone.clear;
+  if (g === VERDURE) y = opened(o, x, z, y);
   y = stood(x, z, y);
   o.rock = feet(x, z, o.rock);
   if (stead.clear > 0) worked(o);

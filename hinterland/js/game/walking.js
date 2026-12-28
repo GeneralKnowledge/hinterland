@@ -3,6 +3,7 @@ import { gait } from 'base/gait.js';
 import { within } from 'base/blocks.js';
 import { WIND } from 'base/dunes.js';
 import { Roofs } from 'base/roofs.js';
+import { LEDGE } from 'base/under.js';
 import { smooth } from 'base/random.js';
 import { sample, out, water } from '../map.js';
 
@@ -40,6 +41,9 @@ export function walking(g) {
       const b = old.height(x, z, st.y);
       onBody = b > s;
       return onBody ? b : s;
+    },
+    get step() {
+      return vale.rooms.now?.shape ? LEDGE : 0;
     },
     rock: () => (inside() || onBody ? 1 : Math.max(0, out.rock)),
   };
@@ -173,6 +177,7 @@ export function walking(g) {
           (x, z) =>
             old.deep ? old.deep.y : inside() ? st.y - 3 : Math.max(ground.h(x, z), water(x, z) + 0.15),
           near.filter(e => !e.tree),
+          body.low,
         ) > 0.8;
     }
     one.mesh.visible = stage.bodySeen;

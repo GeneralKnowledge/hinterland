@@ -11,6 +11,7 @@ import { setting, homes as villages } from 'valley/js/folk.js';
 import { mouth, head } from 'valley/js/hollow.js';
 import { LAKE, RING, AT, shares, ERG, ASHLAR, WEALD } from './lands.js';
 import { FORK, sample, out } from './map.js';
+import { caves, mouthsNear } from './caves/where.js';
 import { loneNear, churchyards } from './lone.js';
 import { sites as hamlets, turn } from './steading.js';
 import { oasesNear } from './oasis.js';
@@ -60,6 +61,17 @@ const hamlet = (st, fits, garden) => () => {
     [x, z] = garden ? turn(p, -5.6, 14.5) : turn(o, 5, 17);
   return garden ? facing(x, z, p.x, p.z, -0.12) : facing(x, z, o.x - 2, o.z, -0.04);
 };
+// Before the mouth of a cave, d metres off.
+const cave = (c, i, d) => () => {
+    const m = c.plan.doors[i],
+      x = c.o.x + m.x,
+      z = c.o.z + m.z;
+    return facing(x - Math.sin(m.yaw) * d, z - Math.cos(m.yaw) * d, x, z, 0.05);
+  },
+  caveOf = (kind, st) =>
+    mouthsNear(st.x, st.z, 1e5)
+      .filter(m => m.c.kind === kind && m.y < 90)
+      .sort((a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z))[0].c;
 export function stops(g) {
   const { st, deer, meeting, sands, woods, cities, roads, errands, cult, fields } = g;
   const cart = () => {
@@ -287,6 +299,11 @@ export function stops(g) {
         ['The temple in the tree', site('temple', 8, -62, 0.08, 0.14)],
         ['The face by the river', site('head', 5, -28, 0.1)],
         ['The ring in the wood', site('round', 4, -30)],
+        ['A cave where a stream once came out', cave(caves[0], 0, 11)],
+        ['The same cave, its high mouth', cave(caves[0], 1, 9)],
+        ['A dry cave', () => cave(caveOf('dry', st), 0, 9)()],
+        ["A bear's kind of hole", () => cave(caveOf('den', st), 0, 8)()],
+        ['Under a shelf of rock', () => cave(caveOf('shelter', st), 0, 10)()],
         ...villages.map(h => [
           setting.places[h.id].name.replace('the S', 'The S'),
           () => ({ x: h.x - h.side * 26, z: h.z + 30, yaw: h.side > 0 ? -0.72 : 0.72, pitch: 0 }),

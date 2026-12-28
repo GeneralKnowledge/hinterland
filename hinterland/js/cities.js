@@ -9,16 +9,13 @@ const { min, max, hypot, floor, round, abs } = Math,
   STEP = 3, // metres between two heights
   EDGE = 348, // as far as the plan has a say in how the ground lies
   SEED = 7,
-  // What is known about each before anybody drew it. roads: the ways other places lie in. The sand has a river bed that is dry all year but for a day or two.
-  KNOWN = {
-    meridian: { roads: [-1.54, 0.11, 1.8, 2.71], water: 'river', dry: true },
-    hartholm: { roads: [0, 1.53], water: 'brook' },
-  };
+  // The sand has a river bed that is dry all year but for a day or two.
+  KNOWN = { meridian: { water: 'river', dry: true }, hartholm: { water: 'brook' } };
 export const cities = {};
 
 export class Site {
-  // land(x, z): how high the country is there, on the map, without the city
-  constructor(at, land) {
+  // land(x, z): how high the country is there, on the map, without the city. roads: the directions other places lie in
+  constructor(at, land, roads) {
     this.id = at.id;
     this.at = at;
     // the country round it, carried inwards: whatever hump lay in the middle is not known any more
@@ -59,7 +56,7 @@ export class Site {
           (far(i, j + 12) * (1 - u) + far(i + 12, j + 12) * u) * v
         );
       };
-    this.plan = new TownPlan(at.id, SEED, { ...KNOWN[at.id], land: wide });
+    this.plan = new TownPlan(at.id, SEED, { ...KNOWN[at.id], roads, land: wide });
     this.#stream();
     // every height once
     const n = (this.n = 2 * Math.ceil((EDGE + 6) / STEP) + 1),
@@ -210,8 +207,8 @@ export class Site {
     return [p.x + x * c + z * s, p.z - x * s + z * c];
   }
 }
-export function found(at, land) {
-  return (cities[at.id] = new Site(at, land));
+export function found(at, land, roads) {
+  return (cities[at.id] = new Site(at, land, roads));
 }
 
 // ------------------------------------------------------------------ the ways

@@ -40,10 +40,11 @@ export const stead = (p, world, r) => {
     fields: p.fields.map(f => ({ ...f, used: false })),
   };
   h.spots = [{ x: 0, z: 0, r: 6 }];
-  h.big =
-    h.sort === 'brothers' || h.sort === 'hold'
-      ? { x: -h.side * 17, z: 6, yaw: h.side * 1.45 }
-      : { x: h.side * 13, z: -13, yaw: 0.6 };
+  // on any side of the fire, looking at it from where it stands
+  const a0 = 6.283 * hash(Math.round(h.x), Math.round(h.z), 823),
+    r0 = 17 + 3 * hash(Math.round(h.z), Math.round(h.x), 823),
+    set = a => ({ x: Math.cos(a) * r0, z: Math.sin(a) * r0, yaw: Math.atan2(Math.cos(a), Math.sin(a)) });
+  h.big = set(a0);
   for (
     let k = 0;
     k < 40 &&
@@ -52,7 +53,7 @@ export const stead = (p, world, r) => {
     k++
   ) {
     const a = Math.atan2(h.big.z, h.big.x) + 0.35;
-    h.big = { x: Math.cos(a) * 18, z: Math.sin(a) * 18, yaw: Math.atan2(Math.cos(a), Math.sin(a)) };
+    h.big = set(a);
   }
   h.spots.push({ x: h.big.x, z: h.big.z, r: 7 });
   layOut(h, road, 9);

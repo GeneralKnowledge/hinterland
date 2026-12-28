@@ -40,6 +40,11 @@ export function colours(world, f) {
     k = d?.colour ?? 0;
   return { dye: d?.dye ?? 3 + (k % 13), sign: d?.sign ?? d?.dye ?? 3 + (Math.floor(k / 13) % 6) };
 }
+// Under whose crown a town is, for the banner on its pole: { dye, sign }, or null where there is none but its own people.
+const crown = (world, id) => {
+  const c = world.books?.[id]?.().crown;
+  return c?.dye === undefined ? null : c;
+};
 export const cloth = (world, f) => {
   const c = colours(world, f);
   return { mat: 10 + c.dye, glyph: c.sign + 1 };
@@ -49,43 +54,127 @@ const turn = (d, x, z) => {
     s = Math.sin(d.yaw);
   return [d.x + x * c + z * s, d.z - x * s + z * c];
 };
-// Where each house of a place stands, the same however many there are: the first are nearest the fire.
+// Where each house of a place stands, the same however many there are. No two places are laid out alike: the first house stands where the first
+// people liked it, and each one after it is put where it suited somebody then: on the road, or beside a neighbour, or on the side towards which
+// this place has always grown. So some are a row along a road, some a huddle, some a few yards far apart, and the fire is seldom in the middle.
 export function plots(h, road, most = 10) {
   const l = [],
-    k = h.id.length * 7 + 3,
+    H = (i, k) => hash(Math.round(h.x) + i * 7, Math.round(h.z) - i * 13, k),
     clear = (x, z, r) =>
+      Math.hypot(x, z) > r + 6.5 &&
       road(h.x + x, h.z + z) > r - 1.2 &&
       h.fields.every(f => Math.abs(x - f.x) > f.w + r - 2 || Math.abs(z - f.z) > f.d + r - 2) &&
-      l.every(p => Math.hypot(p.x - x, p.z - z) > r + p.r);
-  let i = 0;
-  while (l.length < most && i < 400) {
-    const r = 13.5 + i * 0.06 + 3 * hash(i, k, 811),
-      a = i * 2.399 + hash(i, k, 812),
-      x = Math.cos(a) * r,
-      z = Math.sin(a) * r,
-      big = l.length === 0 ? 5.6 : 4.4;
-    i++;
-    if (r < 41 && clear(x, z, big))
-      l.push({
-        x,
-        z,
-        r: big,
-        yaw: Math.atan2(x, z) + (hash(i, k, 813) - 0.5) * 0.5,
-        w: l.length ? 5 + 1.6 * hash(i, k, 814) : 8.6,
-        d: l.length ? 4 + 0.7 * hash(i, k, 815) : 5.2,
-        h: l.length ? 1.95 + 0.3 * hash(i, k, 816) : 2.5,
-        seed: hash(i, k, 817),
-      });
+      (h.spots ?? []).every(p => Math.hypot(p.x - x, p.z - z) > p.r + r) &&
+      l.every(p => Math.hypot(p.x - x, p.z - z) > r + p.r),
+    grows = H(1, 811) * 6.283, // the side towards which it has grown, how much so, how near they like to be to each other, and to the road
+    much = 0.05 + 0.3 * H(2, 811),
+    close = 1.5 + 7 * H(3, 811) ** 1.5,
+    onRoad = H(4, 811) < 0.65 ? 0.5 + 0.7 * H(5, 811) : 0.1,
+    gx = Math.cos(grows),
+    gz = Math.sin(grows);
+  for (let n = 0; n < most; n++) {
+    const big = n ? 4.4 : 5.6;
+    let best = null,
+      e = 1e9;
+    for (let i = 0; i < 90; i++) {
+      const a = H(n * 100 + i, 812) * 6.283,
+        q = n ? 11 + 30 * Math.sqrt(H(n * 100 + i, 813)) : 13 + 5 * H(i, 813),
+        x = Math.cos(a) * q,
+        z = Math.sin(a) * q;
+      if (q > 41 || !clear(x, z, big)) continue;
+      const way = Math.min(24, road(h.x + x, h.z + z)),
+        gap = l.length ? Math.min(...l.map(p => Math.hypot(p.x - x, p.z - z) - p.r - big)) : 0,
+        v =
+          0.16 * q -
+          much * (x * gx + z * gz) +
+          onRoad * Math.abs(way - big - 1.5) * (way < 24 ? 1 : 0.7) +
+          0.55 * Math.abs(gap - close) +
+          3 * H(n * 100 + i, 814);
+      if (v < e) {
+        e = v;
+        best = { x, z, way };
+      }
+    }
+    if (!best) break;
+    // The door looks at the road where that is near, otherwise at the nearest neighbour's yard or at the fire, and never quite straight.
+    const { x, z, way } = best,
+      t = 0.8,
+      R = (u, v) => road(h.x + x + u, h.z + z + v),
+      near =
+        l.length && l.reduce((a, p) => (Math.hypot(p.x - x, p.z - z) < Math.hypot(a.x - x, a.z - z) ? p : a)),
+      [u, w] =
+        way < 13 && onRoad > 0.2
+          ? [R(t, 0) - R(-t, 0), R(0, t) - R(0, -t)]
+          : near && H(n, 815) < 0.35
+            ? [x - near.x, z - near.z]
+            : [x, z];
+    l.push({
+      x,
+      z,
+      r: big,
+      yaw: Math.atan2(u, w) + (H(n, 816) - 0.5) * 0.6,
+      w: n ? 4.9 + 1.7 * H(n, 817) : 7.8 + 0.8 * H(n, 817),
+      d: n ? 4 + 0.7 * H(n, 818) : 4.8 + 0.4 * H(n, 818),
+      h: n ? 1.9 + 0.4 * H(n, 819) : 2.35 + 0.3 * H(n, 819),
+      seed: H(n, 820),
+    });
   }
   return l;
+}
+// How far from the fire the wall of a place runs, towards a. It goes from stake to stake, straight, round what there is to keep: the outermost
+// houses, the store, the well, the graves. Where nothing stands it cuts across, so it has corners where houses have corners, and is never a circle.
+export function wallOf(h) {
+  const H = (i, k) => hash(Math.round(h.x) + i * 5, Math.round(h.z) - i * 3, k),
+    all = [
+      ...h.plots.map(p => ({ x: p.x, z: p.z, r: p.r + 2.5 })),
+      ...[h.store, h.pile, h.well, h.graves].filter(Boolean).map(p => ({ x: p.x, z: p.z, r: 5.5 })),
+      { x: 0, z: 0, r: 11 },
+    ].flatMap((p, i) => {
+      const t = 6.283 * H(i, 824);
+      return [0, 1, 2, 3, 4].map(k => {
+        const a = t + k * 1.2566,
+          r = p.r * (1 + 0.35 * H(i * 5 + k, 825));
+        return [p.x + Math.cos(a) * r, p.z + Math.sin(a) * r];
+      });
+    });
+  // the string round all of them
+  all.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const turn = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]),
+    half = l => {
+      const o = [];
+      for (const p of l) {
+        while (o.length > 1 && turn(o.at(-2), o.at(-1), p) <= 0) o.pop();
+        o.push(p);
+      }
+      o.pop();
+      return o;
+    },
+    line = [...half(all), ...half([...all].reverse())];
+  return a => {
+    const c = Math.cos(a),
+      s = Math.sin(a);
+    let far = 11;
+    line.forEach(([x, z], i) => {
+      const [u, w] = line[(i + 1) % line.length],
+        dx = u - x,
+        dz = w - z,
+        det = c * dz - s * dx;
+      if (Math.abs(det) < 1e-9) return;
+      const r = (x * dz - z * dx) / det,
+        t = (x * s - z * c) / det;
+      if (r > 0 && t >= 0 && t <= 1) far = Math.max(far, r);
+    });
+    return far;
+  };
 }
 // Everything a place needs room for, once: h has { id, x, z, y, side, fields }. road(x, z): how far the nearest road is.
 export function layOut(h, road, most) {
   h.plots = plots(h, road, most);
   h.yaw = 0;
+  const turned = 6.283 * hash(Math.round(h.x), Math.round(h.z), 821);
   const free = (r0, r, k) => {
     for (let i = 0; i < 90; i++) {
-      const a = i * 2.399 + k,
+      const a = i * 2.399 + k + turned,
         q = r0 + i * 0.12,
         x = Math.cos(a) * q,
         z = Math.sin(a) * q;
@@ -103,7 +192,7 @@ export function layOut(h, road, most) {
   h.pile = free(12, 2.6, 3);
   h.dig = free(20, 3.5, 5);
   h.graves = free(33, 6, 2);
-  h.pole = { x: 3.4 * -h.side, z: 3.4 };
+  h.pole = { x: 3.6 * Math.cos(turned), z: 3.6 * Math.sin(turned) };
 }
 
 // One house, p: { x, z, yaw, w, d, h, seed } in the frame of its place, y 0 the yard, front to -z of its own.
@@ -560,7 +649,8 @@ export class Homes {
         n = 6;
       for (let i = 0; i < n; i++)
         c.box(-f.w / 2, f.w / 2, (-f.h * (i + 1)) / n, (-f.h * i) / n, -0.01, 0.01, {
-          ...cloth(f.world, f.folk),
+          ...((c => c && { mat: 10 + c.dye, glyph: c.sign + 1 })(f.of && crown(f.world, f.of)) ||
+            cloth(f.world, f.folk)),
           seed: 0.4,
         });
       const o = new THREE.Mesh(c.geometry(), this.flag);
@@ -613,6 +703,7 @@ export class Homes {
                 !!q.dig * n,
               ].join(),
         ];
+      sig[0] += crown(world, h.id)?.dye ?? ''; // another banner is up at once, even while one looks
       if ((h.sig && h.sig[0] === sig[0] && h.sig[1] === sig[1]) || left < 1) continue;
       left--;
       h.sig = sig;
@@ -640,7 +731,7 @@ export class Homes {
     return old < days;
   }
   home(h, q, world, away) {
-    const b = new Mason(hash(h.id.length, 3, 841)),
+    const b = new Mason(hash(Math.round(h.x), 3, 841)),
       d = { x: h.x, y: h.y, z: h.z, yaw: 0 },
       on = q.folk,
       gone = away > 0 ? Math.min(0.95, 0.15 + away * 0.4) : 0,
@@ -688,7 +779,7 @@ export class Homes {
         stacks = Math.min(6, Math.round(world.days(h.id) / 14)),
         logs = Math.min(5, Math.round(q.stock.timber / 14));
       // the store: up on stones, so that the mice stay out, and boarded over wherever they got in
-      const K = of(hash(h.id.length, Math.round(h.x), 858));
+      const K = of(hash(Math.round(h.z), Math.round(h.x), 858));
       crooked(
         put(b, s.x, 0, s.z, 0),
         { seed: K(0), years: 0.6, means: 0.4, W: 3.1, D: 3.1, H: 2, top: 3.7 },
@@ -752,6 +843,7 @@ export class Homes {
         h: 2.5,
         yaw: h.side > 0 ? 0.6 : -0.6,
         folk: on,
+        of: h.id,
         world,
       });
       const m = h.plots[0],
@@ -787,9 +879,12 @@ export class Homes {
     if (q.wall) {
       // put up in a hurry, by whoever was there, each stretch in their own way
       const n = 60,
-        R = 43,
-        P = i => [Math.cos((i / n) * 6.283) * R, Math.sin((i / n) * 6.283) * R],
-        k = h.id.length;
+        R = wallOf(h),
+        P = i => [
+          Math.cos((i / n) * 6.283) * R((i / n) * 6.283),
+          Math.sin((i / n) * 6.283) * R((i / n) * 6.283),
+        ],
+        k = Math.round(h.x + h.z);
       for (let i = 0; i < n; i++) {
         const [x, z] = P(i),
           part = Math.floor(i / 4);
@@ -813,7 +908,7 @@ export class Homes {
     const green =
       gone > 0.2
         ? overgrow(b.solids, {
-            seed: 0.3 + h.id.length * 0.05,
+            seed: hash(Math.round(h.x), Math.round(h.z), 822),
             floor: g,
             strands: Math.round(90 * gone),
             ivy: Math.round(40 * gone),

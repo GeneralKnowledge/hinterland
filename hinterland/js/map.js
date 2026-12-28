@@ -120,8 +120,21 @@ function found(x, z) {
   W.hard = c;
   return h;
 }
-// The two cities lie on the ground as it is there (cities.js).
-const SITES = new Map(CITIES.map(c => [c, city(c, (x, z) => land(x, z, 0).h)])),
+// The two cities lie on the ground as it is there (cities.js). Their roads leave towards whoever lives round them: the first to the other city, and
+// then one to every place that is not already on the way to a nearer one.
+const SITES = new Map(
+    CITIES.map(C => {
+      const { places } = C === CITIES[0] ? realm(0, 1) : shire(-1, 1),
+        to = C === CITIES[0] ? sandZ(0, 1) : { x: woodZ(-1, 1).x + 330, z: woodZ(-1, 1).z - 60 },
+        turn = o => Math.atan2(o.z - C.z, o.x - C.x),
+        roads = [turn(to)];
+      for (const p of places
+        .filter(p => !p.old && D(p, C) > 500 && D(p, C) < 4000)
+        .sort((a, b) => D(a, C) - D(b, C)))
+        if (roads.length < 4 && roads.every(a => Math.cos(a - turn(p)) < 0.55)) roads.push(turn(p));
+      return [C, city(C, (x, z) => land(x, z, 0).h, roads)];
+    }),
+  ),
   gateway = (c, i, by = 0) => {
     const { x, z, out } = SITES.get(c).plan.ends[i];
     return [c.x + x + Math.cos(out) * by, c.z + z + Math.sin(out) * by];
@@ -168,11 +181,12 @@ const g = o => [o.x, o.z],
   toWood = g(woodZ(-1, 1));
 // The King's Road joins the two cities, and from their other gates there are roads to whoever lives nearest on that side.
 const [SAND, WOOD] = CITIES;
-function cityRoads(C, { places, set }, ends) {
+function cityRoads(C, { places, set }) {
   const l = [];
   set.roam.solid.push([C.x, C.z, SITES.get(C).most + 14]);
-  for (const i of ends) {
-    const { out } = SITES.get(C).plan.ends[i],
+  const { ends } = SITES.get(C).plan;
+  for (let i = 1; i < ends.length; i++) {
+    const { out } = ends[i],
       x = Math.cos(out),
       z = Math.sin(out),
       at = gateway(C, i, 40);
@@ -239,8 +253,8 @@ export const FORK = fork,
         [lerp(toWood[0] + 330, WOOD.x + 330, 0.5), WOOD.z - 50],
         gateway(WOOD, 0, 30),
       ),
-      ...cityRoads(SAND, realm(0, 1), [1, 2, 3]),
-      ...cityRoads(WOOD, shire(-1, 1), [1]),
+      ...cityRoads(SAND, realm(0, 1)),
+      ...cityRoads(WOOD, shire(-1, 1)),
       line(0.4, {}, fork, [980, 1960], [1750, 1690], [2700, 1330], [3700, 900], [4900, 480]),
     ],
   };

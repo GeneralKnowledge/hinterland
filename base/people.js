@@ -67,6 +67,7 @@ export class People {
       fits: new Map(),
       heard: new Map(),
       said: new Map(),
+      led: null, // { has(world, p), show(add) }: those who are not at home because they go with somebody
       donkeys: null, // (party) => whether a donkey pulls its cart, in a game that draws donkeys
     });
     this.crowd = new Crowd(stage, {
@@ -86,7 +87,7 @@ export class People {
     h,
     doing,
     k,
-    { to = 0, side = 0, round = null, at = null, look = null, way = null, within = null } = {},
+    { to = 0, side = 0, round = null, at = null, look = null, way = null, within = null, wide = 2.6 } = {},
   ) {
     const r = i => hash(p.id, k, 880 + i),
       a = r(1) * 6.283;
@@ -166,10 +167,11 @@ export class People {
         return [x + Math.cos(m.yaw) * c, z - Math.sin(m.yaw) * c, 0, side ? [x, z] : null];
       }
       // A few of them in a ring at the edge of the clearing, each looking to the middle. to: which ring; side: the how many-th of how many, as a part of 1.
+      // wide: how far from the middle, if somebody stands in it.
       case 'gathering': {
         const c = side * 6.283,
           m = round ? [round[0] - h.x, round[1] - h.z] : open(h, to), // round: a place of their own
-          q = 2.6;
+          q = wide;
         return [m[0] + Math.cos(c) * q, m[1] + Math.sin(c) * q, 0, m];
       }
       // Somewhere of a game's own: at, looking at look. way: the corners they pass on their way in from outside;
@@ -481,10 +483,11 @@ export class People {
     for (const h of this.homes.list)
       if (Math.hypot(h.x - eye.x, h.z - eye.z) < seen + 90)
         for (const p of h.world.at(h.id))
-          if (!p.away) {
+          if (!p.away && !this.led?.has(h.world, p)) {
             const o = this.#inPlace(p, h, h.world, day);
             if (o) add(h.world, p, o);
           }
+    this.led?.show(add);
     this.more?.(add, day, seen); // whoever else a game has about, who live in no village
     for (const f of this.fray.values())
       if (f.dies) add(f.world, f.p, { x: f.x, z: f.z, yaw: f.yaw, armed: true, gear: GEAR.spear });

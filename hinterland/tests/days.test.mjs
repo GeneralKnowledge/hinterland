@@ -7,6 +7,7 @@ const { net } = await import('hinterland/js/roads.js'),
   { Farms } = await import('hinterland/js/homesteads/life.js'),
   { Days } = await import('hinterland/js/homesteads/days.js'),
   { spots, way } = await import('hinterland/js/homesteads/spots.js'),
+  { grown } = await import('hinterland/js/homesteads/bounds.js'),
   { stacks } = await import('base/fieldwork.js'),
   { YEAR } = await import('base/season.js'),
   { Trade } = await import('base/trade.js'),
@@ -45,6 +46,32 @@ test('every place knows where its floor, its oven and its rick are, and nobody h
       }
   }
   assert.ok(some > sites.length * 2.4, `${some} of ${sites.length * 3}`);
+});
+test('whatever they do and wherever they carry it, they go through the gates and never over a wall', () => {
+  const cut = (p, q, a, b) => {
+      const s = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]);
+      return s(p, q, a) > 0 !== s(p, q, b) > 0 && s(a, b, p) > 0 !== s(a, b, q) > 0;
+    },
+    over = {};
+  let n = 0;
+  for (const { places } of all)
+    for (const { o, folk } of places) {
+      const g = grown(o),
+        walls = [...g.crofts, ...g.fields, ...g.closes].flatMap(c => c.line.flatMap((q, i) => (i && !c.open?.[i] ? [[c.line[i - 1], q]] : []))); // prettier-ignore
+      for (const { l } of folk)
+        for (const e of l) {
+          if (e.way) continue; // to market, and out along the road
+          for (let i = 1; i < e.l.length; i++) {
+            n++;
+            if (walls.some(w => cut(...w, e.l[i - 1], e.l[i]))) {
+              const k = `${o.id} ${e.act} ${e.carry}`;
+              over[k] = (over[k] ?? 0) + 1;
+            }
+          }
+        }
+    }
+  assert.ok(n > 1e4);
+  assert.deepEqual(over, {});
 });
 test('everybody gets everywhere before they set off again, and is home at night', () => {
   for (const { places } of all)

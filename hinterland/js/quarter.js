@@ -2,8 +2,8 @@
 // what is kept of it. It is drawn lane by lane, so that one new house does not mean building the whole quarter again.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
-import { Fabric, AGE } from './fabric.js';
 import { rough } from 'base/handmade.js';
+import { Fabric, AGE } from './fabric.js';
 import { raise, ground } from './raise.js';
 
 const TAU = Math.PI * 2,
@@ -223,12 +223,12 @@ export class Quarter {
   }
   // How far the ground lies above the street there: x, z from the middle of the city.
   lift(x, z) {
-    const a = (((Math.atan2(z, x) + TAU) % TAU) * 16) / TAU,
-      inner = Math.hypot(x, z) < 141;
-    return (
-      this.parts.find(p => a < p.to && a >= p.from && (p.where === 'inner') === inner)?.fabric?.lift(x, z) ??
-      0
-    );
+    if (x * x + z * z < 141 * 141) return 0; // no closes on the terrace. This is asked for everybody, every frame.
+    for (const { where, fabric } of this.parts) {
+      const y = where === 'outer' && fabric ? fabric.lift(x, z) : 0;
+      if (y) return y;
+    }
+    return 0;
   }
   around(x, z, r) {
     return (this.grid.get(Math.floor(x / C) * 4096 + Math.floor(z / C)) ?? []).filter(

@@ -5,7 +5,7 @@ import { GEAR } from 'base/crowd.js';
 import { Mason } from 'base/blocks.js';
 import { flowers, mushrooms } from 'base/cabins.js';
 import { hash } from 'base/random.js';
-import { grows } from 'lives/healer.js';
+import { grows, WANT } from 'lives/healer.js';
 import { hut } from './lone.js';
 import { sample, water } from './map.js';
 import { morning } from './offland.js';
@@ -13,6 +13,7 @@ import { morning } from './offland.js';
 const SEEN = 130, // how near one has to be for a patch to be drawn
   PRICE = 6, // coin for a medicine
   BARTER = 3, // or as many handfuls brought
+  TEACH = 4, // handfuls brought, before they show somebody how it is made; whoever was sent away needs half of it
   TOWN = '-1,1:2',
   NAMES = { flowers: 'flowers', mushrooms: 'mushrooms' },
   D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
@@ -298,6 +299,19 @@ export class Healing {
         } }); // prettier-ignore
     return out;
   }
+  // Whoever has been shown how makes medicines at any fire, anywhere.
+  brews(st) {
+    const { g, mine } = this;
+    if (!mine.learned || Object.keys(WANT).some(k => mine[k] < WANT[k])) return [];
+    const d = g.craft.fire(st.x, st.z);
+    if (d > 3) return [];
+    return [{ d, label: 'Make a medicine at the fire', act: () => {
+      if (Object.keys(WANT).some(k => mine[k] < WANT[k])) return;
+      for (const k in WANT) mine[k] -= WANT[k];
+      mine.bottles++;
+      g.hint(`It smells the way the hut does. ${many(mine.bottles, 'medicine')}, and somebody is always ill somewhere.`, 5);
+    } }]; // prettier-ignore
+  }
   // What of this one is carrying, for the page that says so.
   loads() {
     const { flowers: f, mushrooms: m, bottles: n } = this.mine;
@@ -332,6 +346,7 @@ export class Healing {
         const short = Object.keys(s.stock).some(k => s.stock[k] < 2 && mine[k]);
         sim.given({ flowers: mine.flowers, mushrooms: mine.mushrooms });
         mine.credit += got;
+        mine.brought = (mine.brought ?? 0) + got;
         mine.flowers = mine.mushrooms = 0;
         again(short ? 'I was nearly out of these. Somebody will sleep tonight because of you, and never know it.' : 'Good ones. You looked before you picked. Most people do not.');
       }] }); // prettier-ignore
@@ -355,6 +370,12 @@ export class Healing {
           take();
         }] }); // prettier-ignore
     }
+    // They hand the craft on to somebody who has been of use, and sooner to somebody who has nowhere else to go.
+    if (!mine.learned && (mine.brought ?? 0) >= (g.law?.sent ? TEACH / 2 : TEACH) && L.feel(sim.id, L.you) > 0)
+      l.push({ act: ['Ask to be shown how it is made', () => {
+        mine.learned = Math.floor(g.date());
+        again(`${g.law?.sent ? 'They sent you away, so you have the time. ' : ''}Two handfuls of flowers, one of mushrooms, and any fire will do. Slowly. If it boils you have made soup. And get used to what they will call you.`);
+      }] }); // prettier-ignore
     l.push({ head: 'In the hut' });
     const { flowers: f, mushrooms: m } = s.stock,
       dry = [f && `${many(f, 'bunch').replace('bunchs', 'bunches')} of flowers`, m && `${many(m, 'string')} of mushrooms`].filter(Boolean); // prettier-ignore
@@ -374,6 +395,7 @@ export class Healing {
     if (L.feel(sim.id, L.you) > 0.1 && w)
       l.push({ head: 'Why they live here' }, { text: {
         grief: `${lost ? `${name(lost)} lay ill, and` : 'One of mine lay ill, and'} nobody knew what to do. I did not either. Now I do, a little.`,
+        banished: 'They sent me away, down there. In front of everybody. Now some of the same people come up here after dark, and call me by my name.',
         shunned: 'They had begun to stop talking when I came in. Out here nobody stops talking.',
         quiet: 'I like people. I like them one at a time.',
       }[w.more.reason] }); // prettier-ignore
@@ -389,7 +411,9 @@ export class Healing {
   offers(p, again) {
     const { g, sim, mine } = this,
       { L, b } = g.village;
-    if (!mine.bottles || !sim || p === sim.id) return [];
+    if (!sim || p === sim.id) return [];
+    const word = this.#word(p);
+    if (!mine.bottles) return word;
     return b
       .members(L.home(p))
       .filter(q => b.get(q).ill && !sim.s.under[q])
@@ -399,6 +423,23 @@ export class Healing {
         mine.bottles--;
         L.shift(p, L.you, 0.08);
         again(q === p ? 'For me? It smells dreadful. That is a good sign, is it not?' : `For ${b.get(q).name}? I will go in at once. I will tell you how it went.`);
-      }] })); // prettier-ignore
+      }] }))
+      .concat(word); // prettier-ignore
+  }
+  // What they call somebody who makes medicines in the woods, once they have heard of a cure or a death of it: the same word as for the other one,
+  // and the same people say it, those who think badly of them.
+  #word(p) {
+    const { L, b } = this.g.village;
+    if (!this.mine.learned || L.age(p) < 12) return [];
+    const k = L.known(p).findLast(
+      k => ['healed', 'lostone'].includes(b.get(k.of).kind) && b.get(k.of).by === L.you,
+    );
+    if (!k) return [];
+    const e = b.get(k.of),
+      who = e.to === p ? 'me' : b.get(e.to).name,
+      v = L.feel(p, L.you);
+    if (v < -0.12) return [{ text: e.kind === 'healed' ? `You boiled something in the wood and ${who} got up again. My grandmother had a word for people like that. It was witch.` : `${who} drank what you brought, and ${who} is dead. Witch, they say. I do not say it. I only tell you that they say it.` }]; // prettier-ignore
+    if (e.kind === 'healed' && v > 0.1) return [{ text: `They say ${who === 'me' ? 'I would not be standing here without you' : `it was you who got ${who} out of bed`}. If one of mine is ever ill, I know whom to look for.` }]; // prettier-ignore
+    return [];
   }
 }

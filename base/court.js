@@ -16,6 +16,7 @@
 //   backers anybody else who has a say when a ruler is chosen, as `#backers` lists them: a faith, a guild, whoever is playing
 // Chance comes from the stream 'court'. Events are in the ledger; `quiet` marks what happened behind a door, and is not talked about.
 import { YEAR } from './world.js';
+import { tries } from './law.js';
 
 export const POSTS = {
   guard: { title: 'commander', of: 'the guard', w: 0.3 },
@@ -37,18 +38,7 @@ const TRUST = 0.12, // what the good will of the people weighs beside the posts
   TRAITS = ['just', 'bold', 'greed', 'skill'],
   most = (l, f) => l.reduce((a, b) => (a === null || f(b) > f(a) ? b : a), null);
 
-// A judgement, until base/law.js has one for the whole game: put it in here (Court.law) and nothing else changes. The same call and the same answer.
-function plain({ cases, record = [], day, judge, lean = 0 }) {
-  const old = record.reduce((v, r) => v + (day - r.day < 2 * YEAR ? r.w * 0.5 : 0), 0),
-    sum = cases.reduce((v, c) => v + 0.6 + c.worth / 14, 0) + old,
-    need = 1 + 0.8 * lean - 0.5 * ((judge.just ?? 0.5) - 0.5),
-    v = sum / Math.max(0.3, need),
-    kind = v > 5 ? 'banished' : v > 2.2 ? 'shamed' : v > 1 ? 'fined' : 'warned';
-  return { kind, sum, need, w: ['warned', 'fined', 'shamed', 'banished'].indexOf(kind), fine: kind === 'warned' ? 0 : cases.reduce((v, c) => v + c.worth, 0) }; // prettier-ignore
-}
-
 export class Court {
-  static law = plain;
   constructor(trade, side) {
     this.trade = trade;
     this.side = side;
@@ -518,7 +508,7 @@ export class Court {
       h = this.house(p),
       lean = clamp((this.kin(judge, p) ? 0.6 : 0) + 0.4 * this.tie(judge.house, p.house) + (judge.greed > 0.6 && h.coin > 50 ? 0.3 : 0), -1, 1), // prettier-ignore
       day = Math.floor(trade.day),
-      v = Court.law({
+      v = tries({
         cases: [{ kind: 'embezzled', worth: p.took }],
         record: p.record ?? [],
         day,

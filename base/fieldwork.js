@@ -1,7 +1,7 @@
 // Who has what to do in the fields today, and what the harvest leaves standing there. It follows from the day (season.js) and from which course
 // each strip is on (strips.js), so nobody has to remember it.
 import { corn, season, LAST } from './season.js';
-import { strips, courseOf, seedOf } from './strips.js';
+import { strips, courseOf, seedOf, place, depth } from './strips.js';
 import { STRAW } from './homes.js';
 import { put } from './goods.js';
 import { hash } from './random.js';
@@ -47,9 +47,10 @@ export function sheaves(b, h, f, day, y) {
         const r = q => hash(o.n * 31 + i * 7 + j, q, seedOf(h, f)),
           u = o.u + ((i + 0.5) / across - 0.5) * o.wide + 0.5 * (r(1) - 0.5),
           v = (j + 0.5) * 3.6 - f.d + 1.5 + 0.7 * (r(2) - 0.5);
-        if (r(3) < 0.12 || Math.abs(u) > f.w - 0.8) continue;
-        const x = f.x + u * f.c + v * f.s,
-          z = f.z - u * f.s + v * f.c;
+        if (r(3) < 0.12 || depth(f, u, v) < 0.8) continue;
+        const [X, Z] = place(f, u, v),
+          x = f.x + X,
+          z = f.z + Z;
         stook(put(b, x, y(x, z), z, r(4) * 3.14));
       }
   }

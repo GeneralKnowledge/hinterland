@@ -8,19 +8,20 @@ import { hunt } from './pack.js';
 
 const COATS = {
     deer: [
-      [0x45301d, 0x8d7a5c],
-      [0x5a3d22, 0x9c8560],
+      [0x45301d, 0x8d7a5c, 0x7a6547, 0x110d0a],
+      [0x5a3d22, 0x9c8560, 0x7a6547, 0x110d0a],
     ],
-    wolf: [[0x3b3a38, 0x6f6a5f]],
+    wolf: [[0x3b3a38, 0x857d6e, 0xb8912c, 0x0b0a09]],
   },
   PACE = { deer: { walk: 0.9, run: 9.5 } };
 export class Beasts {
   // land: { h(x, z), trunks(x, z, r): [{ x, z }], dark(): 0..1 how dark it is, home(i, j): whether a herd lives in that square of 420 m, or where: { x, z },
   //   season(): 0 spring to 3 winter, if a game has them }. onCry(what, beast): 'deer' for the bark of one that has seen something, 'stag' in autumn.
   // hunt, for a game where wolves are to be feared and deer can be hunted: { fire(x, z): how far the nearest fire is, bite(b, n), brave: 0..1 how
-  // quickly they dare, smell(): whether the walker carries meat }. Then struck() hits what is near, and `dead` holds what lies there, with `meat` on it.
+  // quickly they dare, or a function of the pack that gives it: a pack for which it is less than nothing only watches for a while and goes its way, smell(): whether the walker carries meat }. Then struck() hits what is near, and `dead` holds what lies there, with `meat` on it.
   hunt = null;
   dead = [];
+  led = []; // deer that somebody else says where they go: lead(), drive(), and fell() or let()
   constructor(stage, homes, land, bodies = new Bodies(stage, homes.U, COATS, { h: land.h })) {
     this.stage = stage;
     this.land = land;
@@ -46,6 +47,24 @@ export class Beasts {
       seed: k,
       bank: 0,
     };
+  }
+  // A deer of a hunt that is told, and not found out: it is at (x, z), goes where drive() sends it, and lies where it is after fell(), with no meat on it for
+  // whoever comes by, because it is somebody's already. let(): it is gone, or has been carried off.
+  lead(x, z, yaw = 0) {
+    const b = Object.assign(this.#beast('deer', x, z, 0.62), { yaw, head: 1, size: 1.04 });
+    this.led.push(b);
+    return b;
+  }
+  drive(b, dt, v, yaw, low = 0) {
+    this.#move(b, Math.min(dt, 0.1), v, yaw, low);
+  }
+  fell(b) {
+    this.let(b);
+    this.dead.push(Object.assign(b, { fall: 0.01, gone: 0, v: 0, meat: 0, lie: 0 }));
+  }
+  let(b) {
+    this.led = this.led.filter(o => o !== b);
+    this.dead = this.dead.filter(o => o !== b);
   }
   // who: the walker { x, z }, and how fast it goes.
   update(dt, who, speed) {
@@ -80,6 +99,7 @@ export class Beasts {
       if (near < 270) for (const b of h.list) if (Math.hypot(b.x - who.x, b.z - who.z) < 260) out.push(b);
     }
     this.#wolves(dt, who, out);
+    for (const b of this.led) if (Math.hypot(b.x - who.x, b.z - who.z) < 260) out.push(b);
     for (const b of this.dead) {
       b.gone += dt;
       b.fall = Math.min(1, (b.fall ?? 0) + dt * 2.6);
@@ -256,13 +276,17 @@ export class Beasts {
     }
     if (this.#chase(dt, who, out, dark)) return;
     if (this.hunt && this.#stalk(dt, who, out, dark)) return;
+    const { pack } = this;
+    // Most want nothing to do with people: they look for a minute or three, and then there is something else in the wood.
+    pack.watch = (pack.watch ?? 60 + 120 * Math.random()) - dt;
+    const shy = pack.watch < 0 && this.hunt && this.#dares() < 0;
     let gone = true;
-    this.pack.list.forEach((b, i) => {
+    pack.list.forEach((b, i) => {
       const dx = b.x - who.x,
         dz = b.z - who.z,
         d = Math.hypot(dx, dz) || 1,
         a = Math.atan2(dx, dz),
-        want = dark > 0.5 ? 36 + 9 * i : 400,
+        want = dark > 0.5 && !shy ? 36 + 9 * i : 400,
         face = Math.atan2(dx, dz);
       let v = 0,
         to = face;
@@ -286,8 +310,12 @@ export class Beasts {
     });
     if (gone) {
       this.pack = null;
-      this.packIn = 120 + 200 * Math.random();
+      this.packIn = (shy ? 300 : 120) + 200 * Math.random();
     }
+  }
+  #dares() {
+    const { brave = 0.02 } = this.hunt;
+    return typeof brave === 'function' ? brave(this.pack) : brave;
   }
   // The pack as one (pack.js): some behind whoever it is after, some ahead, and one or two going in. What they mean to do is kept apart in `mind`; the
   // legs follow as well as they can. Comes back with those whose leap has just arrived. prey: { x, z, vx, vz }.
@@ -393,7 +421,7 @@ export class Beasts {
       Math.min(
         1,
         (pack.dare ?? 0) +
-          dt * (safe || pack.fed ? -0.12 : beaten ? -1 : (hunt.brave ?? 0.02) * (hunt.smell?.() ? 2 : 1)),
+          dt * (safe || pack.fed ? -0.12 : beaten ? -1 : this.#dares() * (hunt.smell?.() ? 2 : 1)),
       ),
     );
     this.near = 1e9;

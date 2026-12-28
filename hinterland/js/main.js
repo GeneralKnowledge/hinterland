@@ -43,11 +43,13 @@ import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
 import { Smalls } from './wilds.js';
 import { Keeping } from './keeping.js';
+import { indoors } from './indoors.js';
 import { Haulage } from './haulage.js';
 import { Hives } from './bees.js';
 import { Paths } from './paths.js';
 import { Healing } from './healer.js';
 import { Creed } from './creed.js';
+import { Following } from './following.js';
 import { Churchyard } from './churchyard.js';
 import { Fields } from './fields.js';
 import { walking } from './game/walking.js';
@@ -62,6 +64,8 @@ import { menu } from './game/menu.js';
 import { pages } from './game/pages.js';
 import { news } from './game/news.js';
 import { Wild } from './wild.js';
+import { Law } from './law.js';
+import { Outcasts } from './outcasts.js';
 import { saving } from './game/saving.js';
 
 // ------------------------------------------------------------------ the traveller, the ground and the sky
@@ -152,7 +156,7 @@ const g = {
   water,
   // How it is where the traveller is, each moving slowly to what it should be: inside a room, sitting, under trees; and how long since
   // somebody turned their head.
-  look: { inside: 0, sit: 0, shade: 0, since: 9 },
+  look: { inside: 0, sit: 0, low: 0.78, shade: 0, since: 9 },
   standing: (bearing.of = new Standing(POWERS, st)),
   ledger: new Ledger(st.book),
   date: () => st.era + st.T,
@@ -169,6 +173,7 @@ join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
 join(g, { paths: new Paths(g) }); // where feet have worn the ground
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
+join(g, { following: new Following(g) }); // who goes with the traveller
 join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
 join(g, { churchyard: new Churchyard(g) }); // where Birchholt and Ashcote bury their dead
 join(g, { fields: new Fields(g) }); // where people have fought
@@ -185,6 +190,7 @@ join(g, { errands: new Errands(g) });
 g.roads.keeper = (o, n) => g.salvage.says(o, n) ?? g.errands.says(o, n) ?? g.craft.says(o, n);
 join(g, beaten(g));
 join(g, { cult: new Cult(g) });
+join(g, { indoors: indoors(g) }); // the houses one can go into
 join(g, walking(g));
 join(g, taking(g));
 join(g, frame(g));
@@ -198,6 +204,8 @@ join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the 
 join(g, pages(g));
 join(g, { life: new Life(g) });
 join(g, { wild: new Wild(g) });
+join(g, { outcasts: new Outcasts(g) }); // those who were sent away, at their fires
+join(g, { law: new Law(g) }); // what is known against the traveller, and what is done about it
 news(g);
 join(g, saving(g));
 // Others who are playing, where a server gave out this page (server/server.mjs); otherwise null.

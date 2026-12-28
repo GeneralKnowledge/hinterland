@@ -3,6 +3,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { CLIPS, FRAMES } from './moves-data.js';
 import { hash } from './random.js';
+import { stepping } from './stride.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {
@@ -74,6 +75,7 @@ export class Moves {
       b = new Uint8Array(s.length);
     for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
     this.d = new Int16Array(b.buffer);
+    stepping(this.d, CLIPS, WIDE);
     this.a = new Float64Array(WIDE);
     this.b = new Float64Array(WIDE);
     this.c = new Float64Array(WIDE);

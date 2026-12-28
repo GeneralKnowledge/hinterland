@@ -4,6 +4,7 @@ import { ACTS, FOR, TO, WHEN, words } from 'base/rites.js';
 import { WORKS } from 'base/works.js';
 import { Leaf } from 'base/leaf.js';
 import { OMENS, SPANS } from 'lives/omens.js';
+import { MOON, ROUND } from 'base/moon.js';
 
 const PARTS = {
   for: { head: 'What for', of: Object.keys(FOR), say: k => FOR[k].wish },
@@ -94,6 +95,7 @@ export class Creed {
         const r = faith.preaches(p);
         again(!r ? 'You have told me that already.' : r.joined ? any(YES) : any(NO[r.why] ?? NO.trust));
       }] }); // prettier-ignore
+    if (L.signs.book(p)) out.push({ quiet: true, act: ['Ask about the notches cut into their doorpost', () => again(this.#notches(p))] }); // prettier-ignore
     if (!omens.open(L.you)) out.push({ quiet: true, act: ['Say that you know what is going to happen', () => this.g.shell.aside(this.word)] }); // prettier-ignore
     if (!x && !faith.part && theirs && !faith.yours(faith.head(theirs)))
       out.push({ quiet: true, act: [`Ask to be one of those who ${words(theirs.rite)}`, () => {
@@ -102,6 +104,31 @@ export class Creed {
       }] }); // prettier-ignore
     out.push(...this.#coin(p, again));
     return out;
+  }
+  // Whoever writes down when the sun and the moon go dark shows it to somebody they like.
+  #notches(p) {
+    const { signs } = this.g.village.L,
+      r = signs.shows(p);
+    if (!r) return 'Those? They are nothing. Ask me when I know you better.';
+    const n = r.l.filter(o => o.full === 1),
+      know = r.sun ?? r.moon,
+      what = know?.of === 'sun' ? 'the sun' : 'the moon';
+    if (!r.l.length) return 'I have only just begun. A long cut for when all of it goes dark, a short one for a bite. Ask me in a year or two.'; // prettier-ignore
+    return `${this.#marks(r.l)} ${
+      !know ? `I cannot make anything of it yet${n.length ? '. But it is not nothing, I am sure of that' : ''}.`
+      : know.sure ? `Count the moons between. It goes round: after ${ROUND} moons the same comes again. It will be ${what} next, in ${many(know.day - signs.b.day, 'day', 'days')}.`
+      : `If you ask me, ${what} is next, in ${many(know.day - signs.b.day, 'day', 'days')}. I have not counted it twice.`
+    }`; // prettier-ignore
+  }
+  // The days on which all of it went dark, as moons ago.
+  #marks(l) {
+    const { b } = this.g.village,
+      out = [];
+    for (const of of ['sun', 'moon']) {
+      const n = l.filter(o => o.of === of && o.full === 1).map(o => b.day - o.day).reverse(); // prettier-ignore
+      if (n.length) out.push(`${of === 'sun' ? 'The sun went dark' : 'The moon turned red'} ${n.slice(0, 4).map(d => (d < 16 ? many(d, 'day', 'days') : `${Math.round(d / MOON)} moons`)).join(', then ')} ago.`); // prettier-ignore
+    }
+    return out.join(' ') || 'Only small bites out of them so far.';
   }
   // To pay somebody for being on one's side: for what one preaches, or against whoever leads those one has joined.
   #coin(p, again) {
@@ -151,6 +178,7 @@ export class Creed {
       d.what = all[(all.indexOf(d.what) + 1) % all.length];
       this.word.start();
     }] }); // prettier-ignore
+    if (OMENS[d.what].awe) l.push({ text: L.signs.s.yours.length ? this.#marks(L.signs.s.yours) : 'You have never written down when that happened. Somebody here may have.', small: 'A moon is eight days.' }); // prettier-ignore
     if (!harvest)
       l.push({ head: 'By when' }, { quiet: true, act: [`${up(WHILE[d.days])} (change)`, () => {
         d.days = SPANS[(SPANS.indexOf(d.days) + 1) % SPANS.length];

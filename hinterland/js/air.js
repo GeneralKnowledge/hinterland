@@ -18,6 +18,7 @@ export class Air {
     Object.assign(this, { stage, body, dry: 0, over: 0, storm: 0, gust: 0.3, roar: 0, clear: true });
     this.weather = new Weather(stage, sound, body, { wind, tall });
     this.weather.next = 200;
+    this.weather.reckoned = true;
     this.skies = new Skies(stage, { high: 1200, storms: true });
     this.thunder = new Thunder(stage, sound, { tall, bolts: this.weather.bolts });
     this.shafts = new Shafts(stage, under);
@@ -41,7 +42,7 @@ export class Air {
     return this.skies.mist * (1 - this.dry);
   }
   // share: how much of each land there is about here (lands.js). canopy: how thick the leaves are overhead.
-  update(dt, { rate, now, playing, room, share, canopy, level }) {
+  update(dt, { rate, now, playing, room, share, canopy, level, covered = 0 }) {
     const { stage, weather, skies } = this,
       { U, sky } = stage,
       dry = (this.dry = share[0] + share[1]),
@@ -85,6 +86,7 @@ export class Air {
       weather.grains.mesh.visible = weather.plumes.mesh.visible = false;
       this.body.wind = null;
     }
+    stage.eclipse = Math.max(dry > 0.03 ? stage.eclipse : 0, covered); // of the sun: by the reckoning of the sky (base/moon.js)
     stage.overcast = Math.max(lerp(dull, this.over, dry), 0.92 * wild);
     if (wild > 0.01) {
       const lid = Math.max(this.wild, dark * (1 - calm));

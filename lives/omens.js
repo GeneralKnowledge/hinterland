@@ -6,7 +6,7 @@ const YEAR = 96;
 const cap = (v, a, b) => Math.min(b, Math.max(a, v)),
   part = v => Math.round(v * 100) / 100;
 
-// says: as somebody would say it. kinds: the events that make it true. dark: people wonder about whoever knew of such a thing. not: it is that nothing comes.
+// says: as somebody would say it. kinds: the events that make it true. dark: people wonder about whoever knew of such a thing. awe: everybody sees it, and nobody could have helped it along (signs.js). not: it is that nothing comes.
 export const OMENS = {
   rain: { says: 'it will rain', kinds: [] },
   dry: { says: 'no rain will fall', kinds: [], not: true },
@@ -19,6 +19,8 @@ export const OMENS = {
   comer: { says: 'somebody will come along the road', kinds: ['arrived', 'camebegging'] },
   wedding: { says: 'two people here will marry', kinds: ['wed'] },
   leader: { says: 'another will speak for this place', kinds: ['leader'] },
+  sun: { says: 'the sun will go dark', kinds: ['darksun'], dark: true, awe: true },
+  moon: { says: 'the moon will turn red', kinds: ['redmoon'], dark: true, awe: true },
   plenty: { says: 'the next harvest will be good', harvest: 'good' },
   want: { says: 'the next harvest will be poor', harvest: 'poor', dark: true },
 };
@@ -125,9 +127,14 @@ export class Omens {
       { faith } = L,
       key = o.by + ' ' + o.place,
       size = is ? (1 - o.odds) * (1 - o.odds) : 0.4 + 0.6 * o.odds, // what was likely, and did not even come
-      heard = L.grown().filter(q => q !== o.by && b.place(q) === o.place && b.knows(q, o.e)),
+      awe = is && OMENS[o.what].awe, // then even those who had not heard it are told that somebody had known
+      heard = L.grown().filter(
+        q => q !== o.by && b.place(q) === o.place && (b.knows(q, o.e) || (awe && this.chance() < 0.5)),
+      ),
       e = b.tell(is ? 'cametrue' : 'notcome', { by: o.by, place: o.place, n: heard.length, why: [o.e, why].filter(Boolean), w: size > 0.6 && is ? 2 : 1, more: { omen: o.what, days: o.days } }), // prettier-ignore
-      x = faith.beliefs.filter(y => faith.head(y) === o.by).sort((y, z) => z.hits - y.hits)[0] ?? null,
+      x =
+        faith.beliefs.filter(y => faith.head(y) === o.by).sort((y, z) => z.hits - y.hits)[0] ??
+        (awe && !faith.yours(o.by) ? faith.moved(o.by, why) : null),
       { dark } = OMENS[o.what];
     s.seer[key] = part(cap((s.seer[key] ?? 0) + (is ? size : -0.7 * size), -2, 4));
     if (is && dark) s.dark[key] = part((s.dark[key] ?? 0) + size);
@@ -141,12 +148,22 @@ export class Omens {
         continue;
       }
       const prone = faith.prone(q);
-      if (is) L.shift(q, o.by, (dark && prone < 0.45 ? -0.08 : 0.06) * size, e, 0.17 * size * (0.4 + prone));
+      if (is)
+        L.shift(
+          q,
+          o.by,
+          (dark && prone < 0.45 ? -0.08 : awe ? 0.12 : 0.06) * size,
+          e,
+          (awe ? 0.3 : 0.17) * size * (0.4 + prone),
+        );
       else L.shift(q, o.by, -0.01, null, -0.09 * size);
       if (!x) continue;
       const c = faith.mind(x, q);
-      if (c) x.minds[q] = part(is ? c + 0.3 * size * prone * (1 - c) : Math.max(0.09, c - 0.05 * size));
-      else if (is && !(dark && prone < 0.45)) faith.hears(q, o.by, x, part(0.25 * size));
+      if (c)
+        x.minds[q] = part(
+          is ? c + (awe ? 0.5 : 0.3) * size * prone * (1 - c) : Math.max(0.09, c - 0.05 * size),
+        );
+      else if (is && !(dark && prone < 0.45)) faith.hears(q, o.by, x, part((awe ? 0.5 : 0.25) * size));
     }
   }
 }

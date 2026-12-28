@@ -1089,6 +1089,7 @@ export const KINDS = {
     neck: [0, 0.66, -0.32],
     up: 0,
     down: 1.75,
+    hip: [0.44, 0.24],
     legs: [0.09, 0.2, 0.24],
     heads: [
       [
@@ -1167,6 +1168,7 @@ export const KINDS = {
     neck: [0, 0.56, -0.24],
     up: 0,
     down: 1.55,
+    hip: [0.4, 0.2],
     legs: [0.07, 0.16, 0.2],
     thick: 0.095,
     heads: [

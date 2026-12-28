@@ -102,7 +102,8 @@ export const snug = {
       const h = 2.15 - 0.15 * n,
         z = (D - d) / 2;
       b.block(0, y, z, W, h, d, { mat: DAUB, seed: q(k, 21 + n) });
-      for (const u of [0, h - 0.15]) b.block(0, y + u, z, W + 0.1, 0.16, d + 0.12, { ...w, seed: q(k, 23 + n) });
+      for (const u of [0, h - 0.15])
+        b.block(0, y + u, z, W + 0.1, 0.16, d + 0.12, { ...w, seed: q(k, 23 + n) });
       for (const x of [-1, -0.3, 0.35, 1]) b.block(x * (W / 2 - 0.08), y, z - d / 2, 0.13, h, 0.12, { ...w, seed: q(k, 25 + x + n) }); // prettier-ignore
       const wx = -0.75 + off(k, 30 + n, 0.35);
       b.block(wx, y + 0.8, z - d / 2 - 0.01, 0.5, 0.65, 0.1, { mat: GLOW, ...no });
@@ -258,12 +259,12 @@ export function vault(b, { k = 0.3, sort = 'dice', back = false } = {}) {
 
   // ---- what they have carried down here. x from -7 to 7, z from 0 at the hallway's wall to 10
   const spots = { sit: [], stand: [], dance: [], play: [], serve: [], watch: [], drink: [] },
-    say = (l, x, z, yaw, o = {}) =>
-      l.push({ x: cx + m * x, y: Y, z: Z0 + z, yaw: m * yaw, ...o }),
+    say = (l, x, z, yaw, o = {}) => l.push({ x: cx + m * x, y: Y, z: Z0 + z, yaw: m * yaw, ...o }),
     to = (x, z, X, Z) => atan2(x - X, z - Z),
     // no table where a pillar or the way in is
     clear = (x, z, r) =>
-      pillars.every(([a, c]) => hypot(cx + m * x - a, Z0 + z - c) > r + 0.4) && hypot(cx + m * x, z) > r + 0.9;
+      pillars.every(([a, c]) => hypot(cx + m * x - a, Z0 + z - c) > r + 0.4) &&
+      hypot(cx + m * x, z) > r + 0.9;
   const place = (x, z, r) => {
       for (let i = 0; i < 60; i++) {
         const a = i * 2.4,
@@ -283,7 +284,8 @@ export function vault(b, { k = 0.3, sort = 'dice', back = false } = {}) {
         s = sin(yaw),
         turn = (u, v) => [X + u * c + v * s, Z - u * s + v * c];
       F.table(t, kind, { L, k: k + i * 0.17 });
-      if (kind === 'trestle') for (const e of [-1, 1]) F.bench(at(...turn(0, e * 0.64), yaw), L - 0.1, k + i + e * 0.2);
+      if (kind === 'trestle')
+        for (const e of [-1, 1]) F.bench(at(...turn(0, e * 0.64), yaw), L - 0.1, k + i + e * 0.2);
       F.seats(kind, L).forEach(([u, v, a], j) => {
         const [sx, sz] = turn(u, v);
         if (kind !== 'trestle') F.stool(at(sx, sz, a + yaw), k + i * 0.3 + j * 0.07);
@@ -361,14 +363,21 @@ export function vault(b, { k = 0.3, sort = 'dice', back = false } = {}) {
     for (const [i, z] of [6.6, 5.0, 2.6].entries())
       for (const e of [-1, 1]) {
         F.bench(at(e * 1.75, z, 0), 2, k + i + e);
-        for (const u of [-0.6, 0, 0.6]) say(spots.sit, e * 1.75 + u, z, PI, { seat: [F.SEAT, 0.14], high: 0.6 });
+        for (const u of [-0.6, 0, 0.6])
+          say(spots.sit, e * 1.75 + u, z, PI, { seat: [F.SEAT, 0.14], high: 0.6 });
       }
     say(spots.play, 0.9, 8.3, 0.2, { act: 'singing' });
     F.chest(at(5.9, 8.9, -0.3), k);
     table('square', -5.4, 8.2, 1.1, 4);
     cloths(4);
   } else if (sort === 'goods') {
-    for (const [i, [x, z]] of [[5.7, 1.3], [6, 3.9], [5.9, 6.6], [3, 9.1], [-6, 9]].entries()) {
+    for (const [i, [x, z]] of [
+      [5.7, 1.3],
+      [6, 3.9],
+      [5.9, 6.6],
+      [3, 9.1],
+      [-6, 9],
+    ].entries()) {
       H.crates(at(x, z, off(k, 340 + i, 0.5)), k + i * 0.21);
       sack(at(x - 1.1, z + 0.2, i), [14, 11, 9][i % 3]);
     }
@@ -408,7 +417,12 @@ export function vault(b, { k = 0.3, sort = 'dice', back = false } = {}) {
     // over the middle, by the drink, and the candle in the hallway
     lamps: [
       { at: L, c: [2.5, 1.35, 0.55], r: 4.4, flicker: 0.05 },
-      { at: [cx - m * 5, Y + 2.2, Z0 + (sort === 'dice' ? 3.7 : 6.2)], c: [1.7, 0.85, 0.32], r: 2.9, flicker: 0.07 },
+      {
+        at: [cx - m * 5, Y + 2.2, Z0 + (sort === 'dice' ? 3.7 : 6.2)],
+        c: [1.7, 0.85, 0.32],
+        r: 2.9,
+        flicker: 0.07,
+      },
       { at: [-0.3, Y + 1.55, S1 + 0.7], c: [1.0, 0.48, 0.16], r: 2.2, flicker: 0.1 },
     ],
     stairs: [S0, S1, Z0],

@@ -21,7 +21,10 @@ test('every sort of vault has room for its people', () => {
         assert.ok([q.x, q.y, q.z, q.yaw].every(Number.isFinite), `${sort} ${k} ${q.n}`);
         assert.ok(abs(q.x - V.at.x) < V.W / 2 && abs(q.z - V.at.z) < V.D / 2, `${sort} ${k} ${q.n} is in the wall: ${q.x} ${q.z}`); // prettier-ignore
         if (!q.seat) assert.ok(!within(b.solids, { x: 0, y: 0, z: 0, yaw: 0 }, q.x, q.y + 0.7, q.z), `${sort} ${k} ${q.n} stands in something: ${q.x} ${q.z}`); // prettier-ignore
-        assert.ok(abs(V.floor(q.x, q.z) - q.y) < 0.5, `${sort} ${k} ${q.n}: ${q.y} over ${V.floor(q.x, q.z)}`);
+        assert.ok(
+          abs(V.floor(q.x, q.z) - q.y) < 0.5,
+          `${sort} ${k} ${q.n}: ${q.y} over ${V.floor(q.x, q.z)}`,
+        );
       }
       const near = [];
       for (const [i, a] of all.entries())

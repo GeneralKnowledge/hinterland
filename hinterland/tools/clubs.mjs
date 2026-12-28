@@ -18,7 +18,9 @@ p.on('pageerror', e => say(false, e.stack));
 p.on('console', m => m.type() === 'error' && say(false, m.text()));
 await p.addInitScript(() => (window.BASE_TEST = true));
 await p.goto(s.url + 'hinterland/index.html');
-await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 200000 });
+await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
+  timeout: 200000,
+});
 await p.evaluate(() => {
   document.getElementById('title').hidden = true;
   game.shell.play();
@@ -49,7 +51,10 @@ const all = ['front', 'walk', 'come', 'dice', 'feast', 'faith', 'goods', 'plot']
 say((await p.evaluate(() => clubs.all.length)) === 1, 'there is one in Meridian');
 if (list.includes('front'))
   for (const [i, n] of ['before it', 'in it'].entries())
-    for (const [t, T] of [['by day', 0.35], ['in the evening', 0.78]]) {
+    for (const [t, T] of [
+      ['by day', 0.35],
+      ['in the evening', 0.78],
+    ]) {
       await p.evaluate(([i, T]) => stop(i, T), [i, T]);
       await look(`${n} ${t}`);
     }
@@ -62,7 +67,9 @@ if (list.includes('walk')) {
       go = (x, z, secs = 5) => {
         for (let i = 0; i < secs * 30; i++) {
           const down = game.vale.rooms.now?.club === clubs,
-            [X, Z] = down ? [game.vale.rooms.now.at.x + x, game.vale.rooms.now.at.z + z] : clubs.world(f, x, z),
+            [X, Z] = down
+              ? [game.vale.rooms.now.at.x + x, game.vale.rooms.now.at.z + z]
+              : clubs.world(f, x, z),
             a = X - st.x,
             b = Z - st.z,
             l = Math.hypot(a, b);
@@ -103,7 +110,10 @@ if (list.includes('walk')) {
     ok(game.vale.rooms.now?.club === clubs, `the way leads down (${n})`);
     const l = [];
     for (const z of [3, 5.3, 8, 9.6]) l.push(go(0, z).toFixed(2));
-    ok(l.every(v => v < 0.2), `down the stairs into the hall (${l}), ${st.y.toFixed(2)}`);
+    ok(
+      l.every(v => v < 0.2),
+      `down the stairs into the hall (${l}), ${st.y.toFixed(2)}`,
+    );
     run(5);
     ok(clubs.list.length > 12, `${clubs.list.length} people there`);
     for (const z of [8, 5, 0.6, -1, -2.6]) go(0, z);
@@ -170,7 +180,10 @@ for (const sort of list.filter(n => all.indexOf(n) > 2)) {
   }, sort);
   say(r.at && r.here > 12, `${sort}: ${r.here} people behind the cask`);
   // from the way in, and back from a far corner
-  for (const [n, u, v, a, w] of [['', 0, 0.12, 0.2, 0.7], [' from the corner', 0.94, 0.92, 0.3, 0.3]]) {
+  for (const [n, u, v, a, w] of [
+    ['', 0, 0.12, 0.2, 0.7],
+    [' from the corner', 0.94, 0.92, 0.3, 0.3],
+  ]) {
     await p.evaluate(([u, v, a, w]) => {
       const { V } = clubs.now,
         { at } = game.vale.rooms.now,

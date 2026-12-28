@@ -112,7 +112,9 @@ export class Clubs {
         .sort((a, b) => hash(a.i, g.st.seed, 2304) - hash(b.i, g.st.seed, 2304));
     for (const p of this.all) {
       const mine = l.splice(0, MEMBERS + 3);
-      mine.forEach((m, n) => of.is.set(m.i, { p, n: n - 3, as: n ? (n < 3 ? 'by day' : 'member') : 'keeper' }));
+      mine.forEach((m, n) =>
+        of.is.set(m.i, { p, n: n - 3, as: n ? (n < 3 ? 'by day' : 'member') : 'keeper' }),
+      );
       p.keeper = mine[0];
       p.members = mine.slice(3);
     }
@@ -138,7 +140,8 @@ export class Clubs {
     }
     // in the evening one after the other, not all of them every time, and gone before it is light
     const night = floor((k * 6) / 100);
-    if (part < OPEN + 0.1 * m.q(31) || part > LATE - 0.05 * m.q(32) || hash(m.i, night, 2306) > 0.82) return null;
+    if (part < OPEN + 0.1 * m.q(31) || part > LATE - 0.05 * m.q(32) || hash(m.i, night, 2306) > 0.82)
+      return null;
     const [x, z] = spots.through.at(-1);
     return at({ x, z }, 'in', { in: true, place: 'behind' + p.n, via: (p.on ??= [...door, ...spots.through].map(q => this.polar(p, ...q))) }); // prettier-ignore
   }

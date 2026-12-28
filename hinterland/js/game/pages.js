@@ -65,6 +65,8 @@ export function pages(g) {
       if (own.length) l.unshift({ head: 'Your life' }, ...own.map(text => ({ text })));
       const asked = errands.notes();
       if (asked.length) l.push({ head: 'What you have been asked' }, ...asked.map(text => ({ text })));
+      const wild = g.wild.notes();
+      if (wild.length) l.push({ head: 'People of the wild' }, ...wild);
       l.push({ head: 'Who thinks what of you' });
       if (st.evil > 0.08)
         l.push({
@@ -121,6 +123,9 @@ export function pages(g) {
             'road given up',
             'bad harvest',
             'murdered',
+            'called',
+            'scattered',
+            'taken in',
           ],
         },
         14,
@@ -136,7 +141,7 @@ export function pages(g) {
     things: (...a) => {
       const o = atlas.things(...a);
       o.places.unshift(...(g.friends?.marks() ?? []));
-      o.places.push(...errands.marks(), ...g.life.marks());
+      o.places.push(...errands.marks(), ...g.life.marks(), ...g.wild.marks());
       return o;
     },
     about: atlas.about,

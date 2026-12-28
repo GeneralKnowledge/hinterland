@@ -1,0 +1,121 @@
+// People who go to live in the wild (base/bands.js), with nobody watching; how they gather (js/gathering.js) and how a pack hunts (base/pack.js).
+import './hooks.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { wrong, copy } from './hooks.mjs';
+const { Trade } = await import('base/trade.js'),
+  { Ledger } = await import('base/ledger.js'),
+  { gathers, site, BEASTS } = await import('base/bands.js'),
+  { hunt } = await import('base/pack.js'),
+  { rite, voices } = await import('hinterland/js/gathering.js'),
+  HISTORY = +readFileSync(new URL('../js/peoples.js', import.meta.url), 'utf8').match(/HISTORY = (\d+)/)[1],
+  { told } = await import('hinterland/js/told.js'),
+  { net } = await import('hinterland/js/roads.js');
+
+const set = net(),
+  begun = (seed, days = 0) => {
+    const t = new Trade(set, new Ledger(), seed);
+    t.advance(days);
+    return t;
+  },
+  worlds = Array.from({ length: 10 }, (_, i) => begun(i + 1, 60));
+
+test('the moon of the calendar is the moon in the sky', () => assert.equal(set.sky, (HISTORY * 2) % 8));
+test('there are places enough to camp, and none of them on top of another', () => {
+  assert.ok(set.glades.length > 15);
+  const at = site({ near: [-3000, 4000], from: 300, to: 1500, seed: 3, glades: set.glades });
+  assert.ok(Math.hypot(at[0] + 3000, at[1] - 4000) <= 1500);
+  assert.equal(site({ near: at, to: 100, glades: set.glades, taken: [{ x: at[0], z: at[1] }] }), null);
+});
+test('the same seed makes the same people, and a saved world goes on with them', () => {
+  const a = begun(3, 90),
+    b = begun(3);
+  for (let d = 0; d <= 90; d += 0.7) b.advance(d);
+  b.advance(90);
+  assert.deepEqual(a.s.bands, b.s.bands);
+  const c = new Trade(set, new Ledger(copy(a.ledger.s)), 0, copy(a.s));
+  a.advance(130);
+  c.advance(130);
+  assert.deepEqual(a.s.bands, c.s.bands);
+});
+test('a world saved before there were any gets some', () => {
+  const a = begun(5, 20),
+    s = copy(a.s);
+  delete s.bands;
+  const t = new Trade(set, new Ledger(copy(a.ledger.s)), 0, s);
+  t.advance(24);
+  assert.ok(t.bands.list.length > 0);
+});
+test('they are not all alike, and not every world has the same ones', () => {
+  const all = worlds.flatMap(t => t.bands.list);
+  assert.ok(new Set(all.map(b => b.ways.sign)).size >= 3, 'what they hold to');
+  assert.ok(new Set(all.map(b => b.ways.rite)).size >= 3, 'how they gather');
+  assert.ok(new Set(all.map(b => b.name)).size > all.length / 2, 'what they are called');
+  assert.ok(all.some(b => b.ways.fours > 0.3) && all.some(b => !b.ways.fours));
+  assert.ok(new Set(worlds.map(t => t.bands.list.filter(b => b.ways.sign === 'wolf').length)).size > 1);
+  for (const t of worlds) assert.equal(wrong(t.s.bands), null);
+});
+test('whoever leaves for the wood is one fewer at home, and whoever is struck down is gone', () => {
+  const t = begun(2, 30),
+    [b] = t.bands.list,
+    n = b.men.length,
+    [m] = b.men;
+  assert.equal(t.bands.hit(b, m, 0.1), false);
+  assert.equal(b.own, -1);
+  assert.equal(t.bands.hit(b, m, 2), true);
+  assert.equal(b.men.length, n - 1);
+  assert.ok(b.men.every(m => m.from in t.s.nodes));
+});
+test('everything that happens to them can be told', () => {
+  for (const t of worlds)
+    for (const e of t.ledger.s.deeds)
+      if (/wild|beasts|gather$|gave up|called|stole|caught|scattered|drove|split/.test(e.kind)) {
+        const s = told(e, id => t.node[id]?.name ?? t.s.names?.[id] ?? 'somebody');
+        assert.ok(!/undefined|null/.test(s) && s.length > e.kind.length + 3, s);
+      }
+});
+test('they gather when their moon says so', () => {
+  const nights = night => Array.from({ length: 8 }, (_, d) => gathers({ night }, d)).filter(Boolean).length;
+  assert.equal(nights('every'), 8);
+  assert.ok(nights('full') >= 2 && nights('full') < 6 && nights('new') >= 1 && nights('new') < 5);
+  assert.equal(nights(null), 0);
+});
+test('a gathering never puts anybody in the fire, or somewhere else from one moment to the next', () => {
+  for (const how of ['ring', 'stamp', 'still', 'kneel', 'walk', 'gift'])
+    for (const n of [3, 8, 14]) {
+      const ways = { rite: how, call: 1, sign: BEASTS[0] };
+      for (let i = 0; i < n; i++) {
+        let was = null;
+        for (let s = 0; s < 80; s += 0.1) {
+          const o = rite(ways, i, n, s);
+          assert.ok(Math.hypot(o.x, o.z) > 1.8, `${how}: in the fire`);
+          if (was) assert.ok(Math.hypot(o.x - was.x, o.z - was.z) < 0.6, `${how}, ${i} of ${n} at ${s}`);
+          was = o;
+        }
+      }
+    }
+  assert.ok(voices({ call: 1, rite: 'ring' }, 9).length > 3 && !voices({ call: 1, rite: 'still' }, 9).length);
+});
+test('a pack gets round whoever runs, and takes turns', () => {
+  let k = 1;
+  const chance = () => (k = (k * 16807) % 2147483647) / 2147483647,
+    pack = Array.from({ length: 5 }, (_, i) => ({ x: 20 + i, z: 0, yaw: 0 })),
+    prey = { x: 0, z: 0, vx: -5.4, vz: 0 };
+  let bites = 0,
+    ahead = 0,
+    most = 0;
+  for (let t = 0; t < 26; t += 1 / 30) {
+    if (t > 18) prey.vx = 0;
+    prey.x += prey.vx / 30;
+    bites += hunt(pack, prey, 1 / 30, { chance }).length;
+    if (t > 15 && t < 18 && pack.some(m => m.x < prey.x - 1.5)) ahead++;
+    most = Math.max(most, pack.filter(m => m.rush).length);
+  }
+  assert.ok(ahead > 60, 'one of them is in front');
+  assert.ok(bites >= 3 && bites < 25, `${bites} bites`);
+  assert.ok(most <= 2);
+  const l = pack.map(m => Math.atan2(m.x - prey.x, m.z - prey.z)).sort((a, b) => a - b),
+    gap = Math.max(...l.map((a, i) => (i ? a - l[i - 1] : a - l.at(-1) + 6.283)));
+  assert.ok(gap < 3.1, 'there is no way out');
+});

@@ -1,7 +1,8 @@
-// Can somebody draw a cabin with a thumb, build it, live in it and find it again? node hinterland/tools/cabins.mjs [draw] [slope [triangle] [bent] [long] [round]] [plain] [camp] [old] [robbed]
+// Can somebody draw a cabin with a thumb, build it, live in it and find it again? node hinterland/tools/cabins.mjs [draw] [slope [triangle] [bent] [long] [round]] [plain] [camp] [old] [robbed] [mended]
 // draw: on a phone held upright, a stroke round some trees in the wood, a corner pulled, the door put in, built, walked into, shut, slept in, saved.
 // slope: other shapes on falling ground. plain: the cabin of one size, with its door and floor. camp: bare earth in a camp, grass round it.
-// old: two cabins left alone for years. robbed: a ruin raised again, then found by robbers. LOOK=folder keeps pictures.
+// old: two cabins left alone for years. robbed: a ruin raised again, then found by robbers.
+// mended: two cabins that leak, burn and fall in, one after the other, and are mended each time (0 or 1: only that one). LOOK=folder keeps pictures.
 import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -554,6 +555,28 @@ async function robbed() {
     m.burnt && m.after < 1 && m.steps[1] - m.steps[0] > 4,
     'robbers leave a mark, days later a fire, and the walls stand',
   );
+  // somebody else moves into the burnt one, and mends it their own way
+  const other = await p.evaluate(() => {
+    const { st, craft } = game,
+      o = structuredClone(OLD[1]);
+    Object.assign(o, { id: 'w991', x: o.x + 60, owner: 'them', lives: ['Ann'], guest: null });
+    game.ledger.s.made.w991 = o;
+    const done = () => o.past.filter(l => !l.open).length,
+      begun = !!o.past.at(-1).open,
+      times = done();
+    let d = 0;
+    for (; d < 200 && (o.worn > 0.12 || o.burnt); d++) {
+      st.T += 1;
+      craft.update(0, { day: game.date(), playing: false });
+    }
+    const l = o.past.at(-1);
+    delete game.ledger.s.made.w991;
+    return { d, worn: o.worn, begun, times: done() - times, open: l.open, black: l.burnt, lives: o.lives };
+  });
+  say(
+    other.times === 1 && !other.open && other.black && other.worn <= 0.13,
+    `whoever lives in it mends it too, and that stays: ${JSON.stringify(other)}`,
+  );
   const at = await p.evaluate(() => {
     const o = OLD[1];
     game.st.T = Math.floor(game.st.T) + 1.35;
@@ -566,7 +589,57 @@ async function robbed() {
   await look(p, 'old-1-burnt', at);
   await p.close();
 }
-for (const [k, f] of Object.entries({ draw, slope, plain, camp, old, robbed }))
+async function mended() {
+  const p = await pair();
+  for (const k of only.includes('0') ? [0] : only.includes('1') ? [1] : [0, 1])
+    for (const [n, worn, burnt] of [
+      ['leaky', 0.62],
+      ['burnt', 0.78, 0.6],
+      ['fallen', 1],
+      ['fallen-again', 1],
+    ]) {
+      const r = await p.evaluate(
+        ([k, worn, burnt]) => {
+          const { st, craft } = game,
+            o = OLD[k];
+          Object.assign(o, { worn, lives: [], raided: game.date(), ...(burnt && { burnt }) });
+          st.bag.wood = 200;
+          put(o.x, o.z);
+          run(1);
+          let n = 0;
+          for (let h; (h = hand(/^(Raise|Mend)/)) && n < 60; n++) {
+            h.act();
+            run(1);
+          }
+          // in by the door, and there is room to lie down
+          const s = game.roads.works.doorstep(o);
+          put(s.x, s.z, s.yaw + Math.PI);
+          hand(/^Open the door/)?.act();
+          run(40);
+          go(s.yaw + Math.PI, 2.4);
+          const bed = !!hand(/^(Sleep|Rest)/);
+          hand(/^Shut the door/)?.act();
+          run(40);
+          const a = s.yaw + Math.PI + 0.75,
+            e = game.roads.around(o.x, o.z, 1).find(e => e.d.x === o.x);
+          put(o.x + 14, o.z + 9);
+          st.T = Math.floor(st.T) + 1.45;
+          game.jumped();
+          run(4);
+          game.view(true);
+          for (let i = 0; i < 40; i++) game.figure(1 / 30);
+          const from = a => ({ x: o.x - Math.sin(a) * 9.5, z: o.z - Math.cos(a) * 9.5, y: game.sample(o.x, o.z) + 4, yaw: a + Math.PI, pitch: -0.24 }); // prettier-ignore
+          return { n, worn: o.worn, bed, past: o.past.length, area: o.plan?.pts, rests: o.rests?.length, solids: e?.solids.length, a: from(a), b: from(a + 2.4) }; // prettier-ignore
+        },
+        [k, worn, burnt],
+      );
+      say(r.worn < 0.02 && r.bed, `${k ? 'drawn' : 'plain'}, ${n}: mended in ${r.n} turns, slept in ${r.bed}, ${r.past} times so far, ${r.rests ?? 0} ends given up, ${r.solids} solids`); // prettier-ignore
+      await look(p, `mended-${k}-${n}`, r.a);
+      await look(p, `mended-${k}-${n}-behind`, r.b);
+    }
+  await p.close();
+}
+for (const [k, f] of Object.entries({ draw, slope, plain, camp, old, robbed, mended }))
   if (!only.length || only.includes(k)) await f();
 await b.close();
 s.close();

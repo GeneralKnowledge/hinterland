@@ -2,6 +2,7 @@
 // wood's edge, hollow trunks. Each is where it is for a reason found in the ground itself, not by a throw of dice alone. HABITATS.md says what
 // lives in which and why. This file only offers the places; who lives there is up to the animals:
 //   near(kind, x, z, r) gives [{ id, kind, x, y, z, yaw, r, ... }], always the same ones for the same world. Up to some 150 m it is cheap.
+// With no kind it gives all but whole marshes: ask fensNear in weald/js/shire.js for those.
 // Whatever has a yaw looks along (-sin yaw, -cos yaw), as animals do.
 //   pad     one lily pad, r wide; y is its top              reeds   standing water under half a metre, y its surface
 //   bank    low mud beside still water, looking at it       bask    a flat stone in the sun: sun 0..1; water: whether it is at the water's edge
@@ -328,7 +329,7 @@ export class Habitats {
     for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
       for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++)
         for (const s of this.things.spots(i, j))
-          if (s.kind === kind && Math.hypot(s.x - x, s.z - z) < r) l.push(s);
+          if ((!kind || s.kind === kind) && Math.hypot(s.x - x, s.z - z) < r) l.push(s);
     return l;
   }
   around(x, z, r) {

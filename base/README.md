@@ -54,7 +54,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `dunes.js`, `weather.js` | The shape of open sand, and weather that comes and goes over it |
 | `world.js` | A living world without a picture: factions, settlements, named people, food, trade, disputes, leaders, and what caused what. Runs in Node too |
 | `homes.js`, `glsl-folk.js` | Its towns: houses, walls, banners, fires, smoke, carts and marks on the land, in the colours of whoever holds them |
-| `people.js`, `crowd.js` | Its people as someone walking past sees them, up to 80 at once in one draw call |
+| `people.js`, `crowd.js` | Its people as someone walking past sees them, up to 80 at once in one draw call. `people.led = { has(world, p), show(add) }` takes over those who are not at home because they go with somebody |
 | `realms.js` | Living worlds side by side without end: opened as someone comes near, kept as they were when they leave, saved with the game |
 | `lanes.js` | Ways between places that find the easy ground, and the level ground places stand on |
 | `where.js` | Several games on one map: where each begins, what ground is its own, and whose ground runs into it |

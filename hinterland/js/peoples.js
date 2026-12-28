@@ -9,6 +9,7 @@ import { World, YEAR } from 'base/world.js';
 import { People } from 'base/people.js';
 import { Birds } from 'base/birds.js';
 import { Beasts } from 'base/beasts.js';
+import { herdAt } from './deer.js';
 import { Puffs } from 'base/water.js';
 import { Rooms } from 'base/rooms.js';
 import { build } from 'base/ruins.js';
@@ -23,7 +24,6 @@ import { Homes } from 'valley/js/homes.js';
 import { Ruins } from 'valley/js/ruins.js';
 import { Waters } from 'valley/js/waters.js';
 import { hollow, outside, mouth, head } from 'valley/js/hollow.js';
-import { glade } from 'weald/js/land.js';
 import { shiresNear, brook, fen, mere, SIZE as SHIRE } from 'weald/js/shire.js';
 import { Brooks } from 'weald/js/brooks.js';
 import { Steads, stead } from 'weald/js/steads.js';
@@ -502,22 +502,7 @@ export class Forest extends Part {
       trunks: (x, z, r) => grove.around(x, z, r).map(e => e.d),
       dark: () => smooth(0.02, -0.12, stage.sky.sun.y),
       season: () => Math.floor((g.date() % YEAR) / (YEAR / 4)),
-      home(i, j) {
-        // where there is grass, and nobody lives
-        if (hash(i, j, 951) > 0.6) return null;
-        for (let k = 0; k < 12; k++) {
-          const x = (i + 0.1 + 0.8 * hash(i, j, 960 + k)) * 420,
-            z = (j + 0.1 + 0.8 * hash(j, i, 960 + k)) * 420;
-          if (
-            glade(x, z) > 0.8 &&
-            g.forested(x, z) &&
-            brook(x, z).d > 25 &&
-            shiresNear(x, z, 10).every(o => o.places.every(p => Math.hypot(p.x - x, p.z - z) > 190))
-          )
-            return { x, z };
-        }
-        return null;
-      },
+      home: herdAt,
     });
     this.beasts.onCry = (what, b) => this.wild.hear(what, b);
     this.wild = new Wilds({ __proto__: g, stage }, this.homes);
@@ -646,7 +631,8 @@ export class Forest extends Part {
     this.mist.update();
     this.people.update(dt, day, st, playing);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
-    this.beasts.update(dt * Math.min(rate, 3), st, v);
+    const seen = this.g.hunts?.on?.hunter; // somebody else is hunting: it is them the deer watch
+    this.beasts.update(dt * Math.min(rate, 3), seen ?? st, seen?.v ?? v);
     this.wild.step(dt * Math.min(rate, 3), v);
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);
   }

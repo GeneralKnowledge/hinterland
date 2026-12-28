@@ -157,6 +157,8 @@ export class Loners {
     );
     this.people.more = (add, now) => {
       for (const e of edge.lone.values()) this.#show(e, add, now);
+      this.g.hunts?.show(add, this.world);
+      this.g.drives?.show(add, this.world);
     };
     void world;
   }
@@ -320,7 +322,7 @@ export class Loners {
     e.home = false;
     for (let i = 0; i < (this.pair(e) ? 2 : 1); i++) {
       const p = this.who(e, i, day);
-      if (!p) continue;
+      if (!p || p === this.g.hunts?.on?.p || p === this.g.drives?.party?.p) continue;
       const o = this.where(e, i, day);
       if (!o || !o.boat) e.home = true;
       if (!o) continue;

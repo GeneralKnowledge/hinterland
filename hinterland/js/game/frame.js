@@ -201,6 +201,7 @@ export function frame(g) {
     if (air.dry > 0 && !inside() && g.flight.lift < 120) scatter.update(dunes.T);
     if (air.dry <= 0 || g.flight.lift >= 120) bare();
     cult.update(dt, { playing: playing && !g.flight.on, kneel: look.sit, rate });
+    room?.club?.inside(dt);
     g.hear(dt, playing, deep, room);
     cult.hear(playing && !g.flight.on);
   }

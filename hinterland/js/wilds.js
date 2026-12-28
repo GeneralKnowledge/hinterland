@@ -8,6 +8,7 @@ import { TOUCH } from 'base/stage.js';
 import { YEAR } from 'base/world.js';
 import { glade } from 'weald/js/land.js';
 import { shiresNear, brook } from 'weald/js/shire.js';
+import { voices } from './nerve.js';
 import { LAKE } from './lands.js';
 import { sample, water } from './map.js';
 import { shoals, stocked } from './life/fish.js';
@@ -18,6 +19,7 @@ const RANGE = 900,
     seen: 'A bear. It has seen you too. Stand still, or go back the way you came.',
     warns: 'It is telling you to go. Go slowly.',
     comes: 'It is coming.',
+    sleeps: 'Something large is breathing in there, very slowly. Go out the way you came in.',
   };
 export class Wilds extends Wild {
   constructor(g, homes) {
@@ -37,6 +39,7 @@ export class Wilds extends Wild {
         bats: () => (winter() ? 0 : still()),
         squirrels: () => (winter() ? 0.34 : 1) * still(),
         den: (i, j) => this.#den(i, j),
+        roost: (x, z) => this.#roost(x, z),
       },
       { share: TOUCH ? 0.6 : 1, say: (what, b) => this.#say(what, b) },
     );
@@ -68,11 +71,12 @@ export class Wilds extends Wild {
     if (b.id) this.dens[b.id] = Math.floor(this.g.date());
     if (!this.g.wild?.bear()) this.g.hint('The bear is dead. There is a great deal of meat on it.', 5);
   }
-  // One square of 900 m in four has a bear, deep in the woods and away from everybody. In winter they sleep. A dead one's place is taken after two years.
+  // One square of 900 m in four has a bear, deep in the woods and away from everybody. In winter it sleeps, in a den in the rocks if there is one
+  // near by, and otherwise where nobody finds it. A dead one's place is taken after two years.
   #den(i, j) {
     const { g } = this,
       id = i + ',' + j;
-    if (hash(i, j, 975) > 0.27 || (g.date() % YEAR) / (YEAR / 4) >= 3) return null;
+    if (hash(i, j, 975) > 0.27) return null;
     if (g.date() - (this.dens[id] ?? -1e9) < 2 * YEAR) return null;
     for (let k = 0; k < 16; k++) {
       const x = (i + 0.1 + 0.8 * hash(i, j, 980 + k)) * RANGE,
@@ -84,9 +88,32 @@ export class Wilds extends Wild {
         Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 260 &&
         shiresNear(x, z, 10).every(o => o.places.every(p => Math.hypot(p.x - x, p.z - z) > 280))
       )
-        return { id, x, z, cubs: hash(i, j, 976) < 0.45 ? 1 + Math.floor(2 * hash(i, j, 977)) : 0 };
+        return this.#asleep({ id, x, z, cubs: hash(i, j, 976) < 0.45 ? 1 + Math.floor(2 * hash(i, j, 977)) : 0, small: this.#young(hash(i, j, 978)) }); // prettier-ignore
     }
     return null;
+  }
+  // Cubs are born asleep in the snow and stay for two years and more: some are of this year, some of the last.
+  #young(k) {
+    const part = (this.g.date() % YEAR) / YEAR;
+    return k < 0.5 ? 0.24 + 0.2 * part : 0.46 + 0.14 * part;
+  }
+  #asleep(d) {
+    if (this.season < 3) return d;
+    const bed = this.g.habitats
+      ?.near('den', d.x, d.z, 430)
+      .filter(p => !p.taken)
+      .reduce(
+        (a, p) => (!a || Math.hypot(p.x - d.x, p.z - d.z) < Math.hypot(a.x - d.x, a.z - d.z) ? p : a),
+        null,
+      );
+    return bed ? { ...d, x: bed.x, y: bed.y, z: bed.z, yaw: bed.yaw, asleep: true } : null;
+  }
+  // The mouth of a cave near by, if there is one: at dusk the bats come out of it.
+  #roost(x, z) {
+    return this.g.habitats?.near('cave', x, z, 70)[0] ?? null;
+  }
+  get season() {
+    return Math.floor((this.g.date() % YEAR) / (YEAR / 4));
   }
   #say(what, b) {
     const { eye } = this.g.stage,
@@ -120,6 +147,14 @@ export class Wilds extends Wild {
     if ((this.look = (this.look ?? 0) - dt) < 0) {
       this.look = 1;
       this.lit = this.lights;
+      // they go to bed, and get up, while nobody looks
+      if (this.season !== this.was) {
+        this.was = this.season;
+        this.ci = null;
+        for (const [k, e] of this.bears)
+          if (!e || (!e.b.put && Math.hypot(e.b.x - this.g.st.x, e.b.z - this.g.st.z) > 150))
+            this.bears.delete(k);
+      }
     }
     this.update(dt, this.g.st, v, this.lit);
   }
@@ -143,6 +178,7 @@ export class Smalls extends Small {
           return y > sample(x, z) ? y : -1e9;
         },
         dark: () => smooth(0.02, -0.12, g.sky.sun.y),
+        frogs: () => voices(g.date()).frogs,
         warm: () => (winter() ? 0 : smooth(0, 0.3, g.sky.sun.y) * (1 - (g.air?.rain ?? 0))),
         get summer() {
           return !winter();

@@ -21,7 +21,7 @@ export const homeV = /* glsl */ `
 ${COMMON}
 uniform float uHorizon;attribute vec4 aFace,aMat;varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
 #ifdef COATS
-attribute vec4 aCoat;flat varying vec4 vC; // an animal: where its colours begin, how much of it is pied, whose mark it wears (0: nobody's), a number of its own
+attribute vec4 aCoat;varying vec4 vS;flat varying vec4 vC; // an animal: where its colours begin, how much of it is pied, whose mark it wears (0: nobody's), a number of its own
 #endif
 void main(){
   vec3 lp=position,ln=normal;vL=lp;
@@ -33,7 +33,7 @@ void main(){
   #endif
   vec4 wp=modelMatrix*vec4(lp,1.);vP=wp.xyz;vN=mat3(modelMatrix)*ln;vF=aFace;vM=aMat;
   #ifdef COATS
-  vC=aCoat;
+  vC=aCoat;float sl=floor(aMat.x-9.5);vS=vec4(sl==1.,sl==2.,sl==3.,sl>3.);
   #endif
   vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
 }`;
@@ -42,7 +42,7 @@ ${FRAG}
 ${LIT}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FOLKS];uniform float uHome;
 #ifdef COATS
-flat varying vec4 vC;uniform vec3 uMarks[16];
+varying vec4 vS;flat varying vec4 vC;uniform vec3 uMarks[16];
 #endif
 uniform float uBare; // how much mud has come off the walls
 uniform vec3 uOld,uDaub; // the colour of the old stone here, and of the mud people build with
@@ -115,7 +115,10 @@ void main(){
     }
   #ifdef COATS
   else{ // hide, wool and feathers
-    int slot=int(id-9.5),k=slot+int(vC.x+.5);alb=uFolk[k];vec4 h1=texture2D(tN,uv*.42+vC.w*vec2(7.3,3.1));if(slot==0&&vC.y>0.)alb=mix(alb,uFolk[k+1],smoothstep(.0,.03,(vC.y-.5)*.6-.6+h1.x*.8+h1.y*.4));
+    // which of its colours: where one meets another, hair of both, not the edge of a triangle
+    int slot=int(id-9.5),k=int(vC.x+.5);vec4 sh=smoothstep(vec4(.26),vec4(.74),vS+(n3.y-.5)*.3*step(.01,vS)*step(vS,vec4(.99)))+vS*.02;float s0=1.-dot(vS,vec4(1.));s0=smoothstep(.26,.74,s0)+max(s0,0.)*.02+1e-4;
+    alb=uFolk[k];vec4 h1=texture2D(tN,uv*.42+vC.w*vec2(7.3,3.1));if(vC.y>0.)alb=mix(alb,uFolk[k+1],smoothstep(.0,.03,(vC.y-.5)*.6-.6+h1.x*.8+h1.y*.4));
+    alb=alb*s0+uFolk[k+1]*sh.x+uFolk[k+2]*sh.y+uFolk[k+3]*sh.z;if(vS.w>0.)alb+=uFolk[k+max(slot,4)]*sh.w;alb/=s0+dot(sh,vec4(1.));
     if(vC.z>.5&&g.y>.1){float m=length(vec2(vL.x,vL.z-.33*vL.y))/(.17*vL.y);alb=mix(alb,uMarks[int(vC.z-.5)]*1.25,(1.-smoothstep(.75,.95,m+.25*(n2.x-.5)))*.85);}
     alb*=.78+.26*n2.x+.2*n3.x;bump=(n3.zw-.5)*.5*near;soft=.6;
     if(vM.y>1.5){float tip=vF.z-90.;alb*=.72+.75*tip;soft=.6+1.4*tip;}else if(vM.y>.5)glint=1.;} // the ends of its hair are lighter; eyes and noses are wet

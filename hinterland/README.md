@@ -58,6 +58,8 @@ is never on the map and nothing says where it is.
 - `js/crows.js` (`g.crows`) is the crows and magpies. They come to whatever has died (`carrion()`: deer, bears, farm animals with meat left, fresh battlefields),
   a while after it did, go round high over it, so that it can be seen from afar, and sit down by it; magpies come last. By day they are on the fields, at dusk all of
   them, and others from further off, fly to one wood for the night (`roost`). None in the dry lands. Nobody else makes crows.
+- `js/rovers.js` (`g.rovers`, on `base/rovers.js`) is the foxes and wild boar: which warrens have a fox (`earths`), where boar lie up (`sounders`), where they
+  turn the ground over in the night after a given day (`feed(e, day)`, which follows from the day alone) and what is seen of it the next morning. A stolen hen goes through `g.yard.eaten()`.
 - `js/lone.js` says where fishermen, hunters, charcoal burners and millers live, and clears the ground and treads the paths there. `js/loners.js` is who they are and
   what they do all day: `where(e, i, day)` follows from the hour alone. Whoever is killed stays dead (`killed alone` in the ledger), and somebody else moves in 45 days later.
 - `js/millpond.js` finds the stretch of brook where a watermill can stand and shapes its ground: the bank, the pond, the way the water goes on.

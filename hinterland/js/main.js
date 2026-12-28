@@ -44,6 +44,7 @@ import { fresh } from './game/state.js';
 import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
 import { Smalls } from './wilds.js';
+import { Foragers } from './rovers.js';
 import { Keeping } from './keeping.js';
 import { indoors } from './indoors.js';
 import { Haulage } from './haulage.js';
@@ -172,6 +173,7 @@ const g = {
 
 // ------------------------------------------------------------------ the parts, in the order they need each other
 join(g, country(g));
+join(g, { rovers: new Foragers(g) }); // foxes and wild boar
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
 join(g, { under: floorOf(g, g.woods.things) }); // what lies on the forest floor
 join(g, { yard: new Keeping(g) }); // the animals people keep

@@ -150,7 +150,8 @@ export function frame(g) {
       eye.pitch += shake * 0.0015 * Math.sin(clock * 31 + 1);
       eye.roll = shake * 0.002 * Math.sin(clock * 17);
     }
-    if (!inside() && !g.flight.on) g.indoors.update(dt, st, { day: Math.max(0.04, Math.min(1, sky.sun.y * 4)) });
+    if (!inside() && !g.flight.on)
+      g.indoors.update(dt, st, { day: Math.max(0.04, Math.min(1, sky.sun.y * 4)) });
     g.friends?.step(dt, playing);
     const v = Math.hypot(body.vx, body.vz),
       how = {
@@ -179,11 +180,13 @@ export function frame(g) {
     if (deep || room || g.flight.lift > 250) {
       g.yard.hide();
       g.smalls.hide();
+      g.rovers.hide();
       g.bees.hide();
     } else {
       g.haulage.update(dt * Math.min(rate, 3));
       g.yard.update(dt * Math.min(rate, 3), v);
       g.smalls.update(dt * Math.min(rate, 3), st, v);
+      g.rovers.step(dt * Math.min(rate, 3), v);
       g.bees.update(dt * Math.min(rate, 3), st, v);
     }
     const was = stage.exposure;

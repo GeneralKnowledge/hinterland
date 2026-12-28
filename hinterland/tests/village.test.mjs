@@ -244,3 +244,11 @@ test('the healer is spoken of as each of them sees it, and comes to them only wh
   }
   assert.equal(said.size, 2, [...said].join());
 });
+test('a new game begins whatever its seed: a cow may have strayed by then, and families may take many tries', () => {
+  for (const seed of [174, 32, 101, 164].map(n => n * 7919 + 1)) {
+    const g = game(seed, 130.1);
+    g.wake();
+    g.go(6);
+    assert.ok(g.village.ready, seed);
+  }
+});

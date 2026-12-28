@@ -50,7 +50,7 @@ const got = await p.evaluate(
           const x = o.x - c.at.x,
             z = o.z - c.at.z,
             r = Math.hypot(x, z);
-          if (r < 141 || r > 231) continue;
+          if (r < 99 || r > 231) continue;
           steps++;
           const h = l.find(h => Math.hypot(h.mid[0] - x, h.mid[1] - z) < 14 && inside(h.out, x, z, 0.12));
           if (h) {
@@ -64,7 +64,7 @@ const got = await p.evaluate(
     out.first = walls();
     // the rings stay open for whoever walks them
     out.blocked = 0;
-    for (const r of [150, 186, 219])
+    for (const r of [97, 128, 150, 186, 219])
       for (let a = 0; a < 6.283; a += 0.004)
         for (const v of r === 186 ? [-3, 0, 3] : [-1.8, 0, 1.8]) {
           const w = c.at,
@@ -106,7 +106,7 @@ const got = await p.evaluate(
           )
             continue;
           for (const t of q.around(x, z, 1)) {
-            const e = { x: x - t.d.x, y: 0, z: z - t.d.z },
+            const e = { x: x - t.d.x, y: c.up(x, z) - t.d.y, z: z - t.d.z },
               was = { ...e };
             push(t.solids, e, 0.3);
             if (Math.hypot(e.x - was.x, e.z - was.z) > 0.25)

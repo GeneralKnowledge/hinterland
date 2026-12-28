@@ -3,7 +3,7 @@ import './hooks.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { wrong, copy } from './hooks.mjs';
-const { Fabric, apart, area, narrow, sides, RINGS } = await import('hinterland/js/fabric.js');
+const { Fabric, apart, area, narrow, sides, GROUND } = await import('hinterland/js/fabric.js');
 
 const sound = f => {
   const l = f.s.houses;
@@ -14,7 +14,7 @@ const sound = f => {
       if (n.id < h.id) assert.ok(apart(h.out, n.out, 0.06), 'no two houses stand in one another');
     for (const [x, z] of h.out) {
       const r = Math.hypot(x, z);
-      for (const R of RINGS) assert.ok(Math.abs(r - R) > (R === 186 ? 3.05 : 1.9), `a street is blocked at ${r.toFixed(1)}`);
+      for (const R of GROUND.outer.rings) assert.ok(Math.abs(r - R) > (R === 186 ? 3.05 : 1.9), `a street is blocked at ${r.toFixed(1)}`);
     }
     for (const w of f.alleys)
       for (const s of w.strips) assert.ok(apart(h.out, s, 0.06) || h.since < f.s.year, 'a path is blocked');

@@ -65,7 +65,7 @@ export class Law {
     if (!this.on) return;
     if (this.L.judge()) this.#complaints();
     for (const p of this.outcasts()) this.#lives(p);
-    if (this.outcasts().length < SOME && this.#chance() < 0.014) this.#stranger();
+    if (this.outcasts().length < SOME && this.#chance() < 0.022) this.#stranger();
     for (const p in this.s.out) if (p !== this.L.rest.you && !this.b.is(p)) delete this.s.out[p];
     this.s.camps = this.s.camps.filter(c => this.b.members(c).length || this.b.day - this.b.get(c).since < 2);
   }

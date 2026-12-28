@@ -2,7 +2,7 @@
 // and can say. In the two cities the same rule (base/law.js) goes by what base/trade.js has been told, and whoever has the seat is the judge.
 // Nowhere is anything known that nobody saw. Kept in the ledger (st.book.law): { cities: { side: { record, known, out, told } }, doors }.
 import { Leaf } from 'base/leaf.js';
-import { amends, tries, weight } from 'base/law.js';
+import { tries, weight } from 'base/law.js';
 import { now } from 'record/form.js';
 import { bearing } from 'base/world.js';
 import { wind } from './asking.js';
@@ -11,7 +11,9 @@ const TOWN = '-1,1:2',
   FARM = '-1,1:3',
   FIRST = 50000, // as in village.js
   WALL = 232, // how far from its middle a city's wall is (city.js)
-  BRIBE = 40, // what a city takes for its poor, to count as having made up for it
+  POOR = 150, // so much coin for its poor a city counts, and no more
+  GIFT = 0.4, // days of staying away that one coin stands for
+  GOOD = 10, // and one good deed they have heard of
   // what the ledger calls it, and what the law does
   AS = { robbed: 'robbed', fight: 'struck', murdered: 'killed', slain: 'killed', 'arms stolen': 'robbed', 'armoury burnt': 'burnt', 'stole crops': 'theft' }, // prettier-ignore
   DID = { robbed: 'robbing', struck: 'attacking people on the road', killed: 'killing', burnt: 'burning what belongs to all', theft: 'stealing' }, // prettier-ignore
@@ -375,9 +377,10 @@ export class Law {
       else if (o.out) l.push({ d: 1.2, label: 'Call up to the gate', stay: true, act: () => this.#gate(c) });
     }
   }
+  // How far they have made up for it, in days: staying away is the slow way, and doing something about it the quick one.
   amends(side) {
     const { out } = this.city(side);
-    return out && amends({ days: this.date - out.day, paid: out.coin >= BRIBE, kindness: out.good });
+    return out && this.date - out.day + GIFT * Math.min(POOR, out.coin) + GOOD * out.good;
   }
   // Something was done for that city, and they have heard of it.
   good(side) {
@@ -394,11 +397,11 @@ export class Law {
       lines = [
         { text: said ?? '“You again.” A face, over the edge of the wall. “You are not to come in. It is written down here.”', small: `You have been gone for ${many(this.date - o.day, 'day')}. ${o.good ? `They have heard of something good you did, ${o.good === 1 ? 'once' : `${o.good} times`}.` : 'They have heard nothing good of you since.'}${fresh ? ` ${S.ruler.name} has the seat now, and has never seen you.` : ''}` }, // prettier-ignore
       ];
-    if (o.coin < BRIBE && bag.coin >= 10)
-      lines.push({ act: [`Give 10 coins for their poor (${o.coin} of ${BRIBE} so far)`, () => {
+    if (o.coin < POOR && bag.coin >= 10)
+      lines.push({ act: [`Give 10 coins for their poor (${o.coin ? `${o.coin} so far` : `you have ${Math.floor(bag.coin)}`})`, () => {
         bag.coin -= 10;
         o.coin += 10;
-        this.#gate(c, o.coin >= BRIBE ? '“That is more than most of them give who live here. I will say so, up there.”' : 'A basket comes down on a rope, and goes up again.');
+        this.#gate(c, o.coin >= POOR ? '“That is more than most of them give who live here. I will say so, up there.”' : 'A basket comes down on a rope, and goes up again.');
       }] }); // prettier-ignore
     if (o.asked < this.date || fresh)
       lines.push({ act: ['Ask whether you may come in again', () => {

@@ -145,7 +145,7 @@ async function city() {
     const { out } = game.law.city('free');
     out.day -= 60;
     out.asked -= 60;
-    out.good = 3;
+    out.good = 4;
     game.st.bag.coin = 60;
     game.law.hands(game.st)[0].act();
     for (let i = 0; i < 4; i++) press(/Give 10/);
@@ -175,6 +175,6 @@ async function fire() {
   await p.close();
 }
 const all = { village, city, fire };
-await Promise.all(Object.keys(all).filter(k => !only.length || only.includes(k)).map(k => all[k]())); // prettier-ignore
+for (const k in all) if (!only.length || only.includes(k)) await all[k](); // one after the other: each draws the whole world
 await b.close();
 s.close();

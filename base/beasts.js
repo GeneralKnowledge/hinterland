@@ -88,6 +88,7 @@ export class Beasts {
             );
             for (const b of list) if (b.mum === gone) b.mum = b.hid = null;
           }
+          for (const b of list) b.y = land.h(b.x, b.z);
           if (list.length) herds.set(k, { i, j, x, z, mood: 'graze', t: 0, list });
         }
       for (const [k, h] of herds) if (Math.abs(h.i - ci) > 2 || Math.abs(h.j - cj) > 2) herds.delete(k);
@@ -346,9 +347,9 @@ export class Beasts {
     }
     return near || +(n > 2);
   }
-  // One that is not pressed sees a net in time and goes round it.
+  // One that is not pressed sees a net in time and goes round it, or at a full gallop two out of five do.
   #nets(b, to) {
-    if (b.pressed) return to;
+    if (b.pressed || (b.v > 6 && b.seed < 0.6)) return to;
     const on = { x: b.x - Math.sin(to) * NET.sees, z: b.z - Math.cos(to) * NET.sees };
     return this.nets.some(q => crosses(q, b, on)) ? to + (b.seed < 0.5 ? 1.2 : -1.2) : to;
   }
@@ -745,8 +746,16 @@ export class Beasts {
     b.yaw += off * (1 - Math.exp(-dt * (v > 3 ? 4 : 2)));
     b.bank += ((v > 3 ? -off * 0.25 : 0) - b.bank) * (1 - Math.exp(-dt * 4));
     b.v += (v - b.v) * (1 - Math.exp(-dt * (v > b.v ? 2.6 : 2)));
-    b.x -= Math.sin(b.yaw) * b.v * dt;
-    b.z -= Math.cos(b.yaw) * b.v * dt;
+    const x = b.x - Math.sin(b.yaw) * b.v * dt,
+      z = b.z - Math.cos(b.yaw) * b.v * dt;
+    // whoever only walks does not step off an edge
+    if (b.v < 3 && !b.drop && land.h(b.x, b.z) - land.h(x, z) > 1.1 * b.v * dt + 0.04) {
+      b.v = 0;
+      b.goal = null;
+    } else {
+      b.x = x;
+      b.z = z;
+    }
     const y = land.h(b.x, b.z);
     if (b.drop || b.y - y > 0.9) {
       if (!b.drop) {

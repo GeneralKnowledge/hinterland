@@ -9,7 +9,7 @@ const no = { solid: false },
   w = { mat: WOOD, ...no },
   T = { mat: STRAW, ...no },
   E = { mat: EARTH, ...no },
-  { sin, cos, PI, max, min } = Math,
+  { sin, cos, abs, PI, max, min } = Math,
   lerp = (a, b, t) => a + (b - a) * t;
 
 // A round body along z, thicker in the middle: [z, y, radius] from end to end.
@@ -175,6 +175,34 @@ export function sunk(b, got = 0, h = () => -0.5, k = 0) {
 }
 // Two wings of stakes with withies woven between them, across the brook and narrowing downstream (+z) to where the basket lies. W: how wide it has to
 // be; k: how much of it stands.
+// A net for deer, hung loosely on poles so that it falls over whatever runs into it. W: how long; k: how far it has got: first the poles, then the net.
+export function deerNet(b, k = 1, W = 14, h = () => 0, seed = 0) {
+  const r = q => hash(seed, q, 1729) - 0.5,
+    n = Math.max(2, Math.round(W / 3.6)),
+    x = i => (i / n - 0.5) * W,
+    // the upper edge hangs between the poles
+    top = u => 1.62 - 0.26 * abs(sin(u * n * PI)),
+    p = (u, y, z = 0) => [(u - 0.5) * W, h((u - 0.5) * W, z) + y, z + 0.1 * sin(u * 23 + y * 2)];
+  for (let i = 0; i <= n; i++) {
+    if (k < 0.5 && i / n > k * 2) break;
+    const X = x(i) + 0.2 * r(i);
+    stick(b, [X, h(X, 0) - 0.3, 0.05 * r(i + 9)], [X + 0.16 * r(i + 20), h(X, 0) + 1.85 + 0.2 * r(i + 30), 0.2 * r(i + 40)], 0.032, { ...w, thin: 0.7 }); // prettier-ignore
+  }
+  const far = min(1, (k - 0.4) / 0.6);
+  if (far <= 0) return;
+  const m = Math.round(W / 0.42),
+    c = { ...T, thin: 1 };
+  for (let i = 0; i < m * far; i++) {
+    const u = i / m,
+      v = (i + 1) / m,
+      s = min(1, u + 3 / m),
+      q = max(0, u - 3 / m);
+    stick(b, p(u, top(u)), p(v, top(v)), 0.009, c);
+    // the meshes, slantwise both ways
+    stick(b, p(u, top(u)), p(s, 0.03), 0.0045, c);
+    stick(b, p(u, top(u)), p(q, 0.03), 0.0045, c);
+  }
+}
 export function weir(b, k = 1, W = 5, got = 0, h = () => -0.5, seed = 0) {
   const r = q => hash(seed, q, 1725) - 0.5,
     long = W * 0.62,

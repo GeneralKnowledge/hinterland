@@ -40,6 +40,7 @@ export class Watch {
     this.was = null; // the game that was set aside
     document.head.append(Object.assign(document.createElement('style'), { textContent: STYLE }));
     const el = (this.el = document.createElement('section'));
+    this.sheet = { el };
     el.id = 'watch';
     el.hidden = true;
     el.innerHTML =
@@ -54,27 +55,14 @@ export class Watch {
     const { shell } = g,
       play = shell.play.bind(shell);
     shell.play = () => (this.was ? this.leave() : play());
-    this.buttons = ['again', 'home'].map(id => {
-      const b = document.createElement('button');
-      b.textContent = 'Watch';
-      b.disabled = true;
-      b.className = 'quiet';
-      b.onclick = () => this.choose();
-      $(id).after(b);
-      return b;
-    });
     addEventListener('keydown', e => {
-      if (!this.on || shell.sheet !== this) return;
+      if (!this.on || shell.sheet !== this.sheet) return;
       const f = { ArrowRight: does.next, ArrowLeft: does.before, Space: does.on, Escape: does.list }[e.code];
       if (!f) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       f();
     }, true); // prettier-ignore
-  }
-  // The world is ready, and so are the buttons.
-  open() {
-    for (const b of this.buttons) b.disabled = false;
   }
   get list() {
     return (this.all ??= [...SCENES, ...FOUND])
@@ -147,13 +135,15 @@ export class Watch {
     const l = this.list,
       i = l.indexOf(this.now ?? this.last);
     this.way = by;
-    this.start(l[(i + by + l.length) % l.length]);
+    return this.start(l[(i + by + l.length) % l.length]);
   }
   async start(s) {
     const turn = (this.turn = (this.turn ?? 0) + 1),
       { g } = this,
       { shell, st, skies, sound } = g;
-    if (shell.sheet !== this) shell.aside(this);
+    if (shell.sheet !== this.sheet) shell.aside(this.sheet);
+    sound.vol = shell.prefs.vol;
+    sound.start(); // a telephone only allows it straight from the tap
     this.on = false;
     this.last = s;
     this.head.textContent = s.title;
@@ -165,8 +155,6 @@ export class Watch {
     if (turn !== this.turn) return; // tapped on already
     this.#aside();
     this.#over();
-    sound.vol = shell.prefs.vol;
-    sound.start();
     // The same world for all that name none, and a new one wherever the last has moved on or was somebody else's.
     const key = `${s.seed ?? this.was.seed}+${s.ahead ?? 0}`;
     if (this.fresh !== key) {
@@ -190,7 +178,7 @@ export class Watch {
       it = null;
     }
     if (turn !== this.turn) return;
-    if (it === null) return this.step(this.way ?? 1);
+    if (it === null) return void (await this.step(this.way ?? 1));
     this.it = it;
     this.#beat(0);
     this.on = true;
@@ -208,6 +196,11 @@ export class Watch {
     st.T = this.day + T;
     st.night = null;
     for (const p of this.g.folk()) p.advance();
+  }
+  later(T) {
+    this.hour(T);
+    this.g.update(0);
+    this.g.tend(0, true);
   }
   // The nearest of the people about who fits, followed by who they are from then on: gives them as they are now, or null.
   one(fits = () => true, to = this.g.st) {
@@ -227,7 +220,7 @@ export class Watch {
     return f;
   }
   skip() {
-    if (this.now) this.#cut();
+    if (this.now && this.on) this.#cut();
   }
   #cut() {
     this.dark.children[0].textContent = this.dark.children[1].textContent = '';
@@ -238,7 +231,7 @@ export class Watch {
     setTimeout(() => {
       if (turn !== this.turn || !this.now) return;
       this.#beat(this.i + 1);
-      this.on = this.g.shell.sheet === this;
+      this.on = this.g.shell.sheet === this.sheet;
       this.dark.style.transition = '';
       this.dark.style.opacity = 0;
     }, 60);
@@ -254,8 +247,14 @@ export class Watch {
     this.said = -1;
     if (b.T !== undefined) this.hour(b.T);
     b.set?.(g, this);
-    const p = this.#subject();
+    let p = this.#subject();
     if (p) this.go({ x: p.x, z: p.z });
+    if (b.who && b.T !== undefined && !b.who(g, this)) {
+      // indoors just now: a little later, if they come out before long
+      for (let k = 1; k < 8 && !b.who(g, this); k++) this.later(b.T + 0.017 * k);
+      if (!b.who(g, this)) this.later(b.T);
+      if ((p = this.#subject())) this.go({ x: p.x, z: p.z });
+    }
     if (b.T !== undefined) g.jumped();
     this.cam = null;
     this.#look(0);
@@ -285,7 +284,14 @@ export class Watch {
     this.#picture(false);
     if ((this.said -= dt) < 0) {
       this.said = 1;
-      const t = typeof b.say === 'function' ? b.say(g, this) : b.say;
+      let t = b.say;
+      try {
+        if (typeof t === 'function') t = t(g, this);
+      } catch (e) {
+        console.error(`Nothing could be said about "${this.now.title}".`, e);
+        t = null;
+        this.said = 1e9;
+      }
       if (t && t !== this.text.textContent) this.text.textContent = t;
     }
   }
@@ -299,22 +305,31 @@ export class Watch {
   // How far a line from the head of whoever it is goes, at this angle, before something is in the way: 0 to 1.
   #free(p, a, rise, d, near) {
     const { g } = this,
-      from = [p.x, p.y + 1.5, p.z],
       s = Math.sin(a) * Math.cos(rise),
       c = Math.cos(a) * Math.cos(rise),
-      to = [p.x + s * d, from[1] + Math.sin(rise) * d, p.z + c * d];
-    let k = g.camera.clear(from, to, near.filter(e => !e.tree));
+      m0 = p.body ? 0 : 0.5, // a house is looked at from outside: only what stands before it is in the way
+      from = [p.x + s * d * m0, p.y + 1.5 + Math.sin(rise) * d * m0, p.z + c * d * m0],
+      to = [p.x + s * d, p.y + 1.5 + Math.sin(rise) * d, p.z + c * d];
+    let k =
+      m0 +
+      (1 - m0) *
+        g.camera.clear(
+          from,
+          to,
+          near.filter(e => !e.tree),
+        );
+    if (!p.body && g.solidAt(...to)) k = 0.5;
     for (const e of near)
       if (e.tree) {
         const x = e.d.x - p.x,
           z = e.d.z - p.z,
           m = (x * s + z * c) / (d * Math.cos(rise)),
           off = Math.abs(x * Math.cos(a) - z * Math.sin(a));
-        if (m > 0.12 && m < k && off < 0.55) k = m;
+        if (m > (p.body ? 0.12 : 0.5) && m < k && off < 0.55) k = m;
       }
     for (let i = 1; i <= 6; i++) {
       const u = i / 6;
-      if (u < k && Math.max(sample(p.x + s * d * u, p.z + c * d * u), water(p.x + s * d * u, p.z + c * d * u)) > from[1] + Math.sin(rise) * d * u - 0.25) k = Math.max(0.1, u - 1 / 6); // prettier-ignore
+      if (u > m0 && u < k && Math.max(sample(p.x + s * d * u, p.z + c * d * u), water(p.x + s * d * u, p.z + c * d * u)) > p.y + 1.25 + Math.sin(rise) * d * u) k = Math.max(0.1, u - 1 / 6); // prettier-ignore
     }
     return k;
   }
@@ -358,7 +373,8 @@ export class Watch {
     eye.z = c.z + Math.cos(c.a) * Math.cos(e) * d;
     eye.y = Math.max(top + Math.sin(e) * d, Math.max(sample(eye.x, eye.z), water(eye.x, eye.z)) + 0.4);
     eye.yaw = c.a;
-    eye.pitch = Math.atan2(top - eye.y, Math.hypot(eye.x - c.x, eye.z - c.z)) - (innerHeight > innerWidth ? 0.1 : 0.05); // above the words
+    eye.pitch =
+      Math.atan2(top - eye.y, Math.hypot(eye.x - c.x, eye.z - c.z)) - (innerHeight > innerWidth ? 0.1 : 0.05); // above the words
     eye.roll = 0;
   }
   // A finger, or the mouse, turns the view about them; two, or the wheel, bring it nearer.

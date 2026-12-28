@@ -317,7 +317,6 @@ async function begin() {
     },
     onHome: () => g.visit(g.life.now?.start()),
   });
-  g.watch.open();
   if (!window.BASE_TEST)
     stage.run(dt => {
       if (g.watch.on) {

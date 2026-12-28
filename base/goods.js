@@ -1109,6 +1109,102 @@ Object.assign(KINDS, {
     },
   },
 });
+// ------------------------------------------------------------------ in worked woods and at the waterside
+// A log from p to q, round enough to roll, thinner at q, with moss as the rest of the wood has it. n: sides.
+const log = (b, p, q, r0, r1, n = 7, o = w) => {
+  const d = q.map((v, i) => v - p[i]),
+    l = Math.hypot(...d),
+    u = [-d[2] / l, 0, d[0] / l],
+    m = Math.hypot(u[0], u[2]) || 1,
+    U = [u[0] / m, 0, u[2] / m],
+    T = [(d[1] * U[2]) / l, (d[2] * U[0] - d[0] * U[2]) / l, (-d[1] * U[0]) / l],
+    at = (c, r, a) => c.map((v, i) => v + r * (Math.cos(a) * U[i] + Math.sin(a) * T[i]));
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.2832,
+      c = ((i + 1) / n) * 6.2832;
+    b.hex([p, at(p, r0, a), at(p, r0, c), p, q, at(q, r1, a), at(q, r1, c), q], { ...o, seed: 0.37 });
+  }
+};
+export const SPAN = 5.6; // half the length of `over`
+Object.assign(KINDS, {
+  // what is left of a hazel cut over many times: a ring of pale ends just above the ground
+  stool: {
+    make: b => {
+      for (let i = 0; i < 11; i++) {
+        const a = i * 2.4,
+          d = 0.13 * Math.sqrt(i),
+          [x, z] = [Math.cos(a) * d, Math.sin(a) * d],
+          e = 1 + 0.35 * hash(i, 1, 1301),
+          h = 0.16 + 0.16 * hash(i, 2, 1301),
+          r = 0.05 + 0.03 * hash(i, 3, 1301);
+        log(b, [x, -0.2, z], [x * e, h, z * e], r * 1.3, r, 5);
+        b.block(x * e, h - 0.004, z * e, r * 1.5, 0.012, r * 1.5, { ...T, ...no, yaw: a });
+      }
+    },
+  },
+  // poles laid ready for the cart, between stakes
+  poles: {
+    wide: 1,
+    make: b => {
+      for (let i = 0; i < 17; i++) {
+        const row = i < 7 ? 0 : i < 12 ? 1 : i < 15 ? 2 : 3,
+          k = i - [0, 7, 12, 15][row],
+          n = [7, 5, 3, 2][row],
+          z = (k - (n - 1) / 2) * 0.13,
+          y = 0.06 + row * 0.105,
+          e = 0.35 * (hash(i, 1, 1302) - 0.5);
+        log(b, [-1.7 + e, y, z], [1.7 + e, y + 0.01, z], 0.062, 0.045, 5);
+      }
+      for (const x of [-1, 1])
+        for (const z of [-0.5, 0.5]) stick(b, [x, -0.3, z], [x, 0.75, z * 1.08], 0.025);
+      b.solidOnly([-0.1, 0.4].flatMap(y => [[-1.7, -0.45], [1.7, -0.45], [1.7, 0.45], [-1.7, 0.45]].map(q => [q[0], y, q[1]]))); // prettier-ignore
+    },
+  },
+  // a tree that came down over the water and can be walked on, lying along x with its root torn out of the bank at -x
+  over: {
+    far: 1,
+    make: b => {
+      const L = SPAN;
+      log(b, [-L, 0.02, 0], [-L * 0.2, 0.05, 0.05], 0.4, 0.34, 8);
+      log(b, [-L * 0.2, 0.05, 0.05], [L, 0, -0.08], 0.34, 0.24, 8);
+      for (let i = 0; i < 9; i++) {
+        const a = i * 0.7 + 0.2,
+          l = 0.7 + 0.55 * hash(i, 1, 1303),
+          p = [-L + 0.12, 0.02, 0],
+          q = [-L - 0.25 - 0.2 * hash(i, 2, 1303), Math.sin(a) * l, Math.cos(a) * l];
+        stick(b, p, q, 0.075);
+        stick(b, q, [q[0] - 0.25, q[1] * 1.25, q[2] * 1.3 + 0.15], 0.035);
+      }
+      b.block(-L - 0.02, -0.72, 0, 0.36, 1.5, 1.5, { ...E, tx: 0.6, tz: 0.55 });
+      for (const [x, s, h] of [[1.6, 1, 0.9], [2.9, -1, 1.1], [4, 1, 0.8], [-1.7, -1, 0.5]]) stick(b, [x, 0.1, 0.12 * s], [x + 0.45, 0.1 + h * 0.5, s * h], 0.05); // prettier-ignore
+      b.solidOnly([-0.5, 0.3].flatMap(y => [[-L, -0.42], [L, -0.42], [L, 0.42], [-L, 0.42]].map(q => [q[0], y, q[1]]))); // prettier-ignore
+    },
+  },
+  // what is left of an alder at the water's edge, washed out from under until it stands on its roots. The water is towards -z
+  roots: {
+    far: 1,
+    make: b => {
+      log(b, [0, 0.55, 0], [0.04, 0.95, 0.03], 0.42, 0.33, 9);
+      log(b, [0.04, 0.95, 0.03], [0.09, 1.42, 0.08], 0.33, 0.29, 9);
+      for (let q = 0; q < 3; q++) b.block(0.09, 1.4, 0.08, 0.4, 0.035, 0.4, { ...T, ...no, yaw: q * 0.524 }); // where it was sawn off
+      b.solidOnly([-0.4, 1.42].flatMap(y => [[-0.45, -0.45], [0.45, -0.45], [0.45, 0.45], [-0.45, 0.45]].map(q => [q[0], y, q[1]]))); // prettier-ignore
+      for (let i = 0; i < 13; i++) {
+        const k = q => hash(i, q, 1304),
+          a = i * 2.4 + 0.5 * k(1),
+          [c, s] = [Math.cos(a), Math.sin(a)],
+          wet = Math.max(0, -s),
+          r = 0.075 + 0.05 * k(2),
+          far = 0.75 + 0.55 * k(3) + 0.35 * wet,
+          at = (d, y, off = 0) => [c * d - s * off, y, s * d + c * off],
+          bend = 0.25 * (k(4) - 0.5);
+        const l = [at(0.12, 0.95 - 0.1 * k(5)), at(0.42, 0.85 - 0.2 * k(6), bend * 0.4), at(far * 0.8, 0.42 - 0.2 * wet, bend), at(far * 1.05, -0.55 - 0.3 * wet, bend * 1.6)]; // prettier-ignore
+        for (let q = 0; q < 3; q++) log(b, l[q], l[q + 1], r * (1.25 - 0.3 * q), r * (0.95 - 0.3 * q), 6);
+        if (k(7) < 0.7)
+          stick(b, l[2], at(far + 0.35, -0.3 - 0.2 * wet, bend + 0.35 * (k(8) - 0.5)), r * 0.35);
+      }
+    },
+  },
+});
 export const DOOR = HOLE; // how high the hole of `hollow` is
 
 // ------------------------------------------------------------------ beside a house

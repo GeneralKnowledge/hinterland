@@ -8,6 +8,9 @@ import { draw as shaped, doorway, hearthAt, DOOR } from './shaped.js';
 import { Doors } from './doors.js';
 import { inside } from './plan.js';
 import { fence, crooked, rough, rick } from './handmade.js';
+import { snare, boxTrap, sunk, weir, CARVED } from './whittle.js';
+import { count } from './traps.js';
+import { remnant } from './leftovers.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -335,6 +338,38 @@ export const WORKS = {
       }
     },
   },
+  // Traps: what they catch is in traps.js, how they are made in whittle.js. o.stage, o.got. Those in the water stand at its surface (o.y).
+  snare: {
+    name: 'a snare',
+    wood: 0,
+    room: 0.5,
+    draw: (b, k, o, h) => snare(b, o.stage, h, Math.round(o.x * 7)),
+  },
+  box: {
+    name: 'a box trap',
+    wood: 0,
+    room: 0.7,
+    draw: (b, k, o, h) => boxTrap(b, o.stage, h, Math.round(o.x * 7)),
+  },
+  creel: {
+    name: 'a fish trap',
+    wood: 0,
+    room: 0.8,
+    draw: (b, k, o, h) => sunk(b, count(o.got), h, Math.abs(Math.round(o.x * 7))),
+  },
+  weir: {
+    name: 'a fish weir',
+    wood: 5,
+    room: 3,
+    draw: (b, k, o, h) => weir(b, Math.max(k, 0.15), o.long, count(o.got), h, Math.abs(Math.round(o.x * 7))),
+  },
+  // Something small that was whittled and put down. o.what: one of CARVED
+  carving: {
+    name: 'something whittled',
+    wood: 0,
+    room: 0.2,
+    draw: (b, k, o) => CARVED[o.what]?.(b),
+  },
   stump: {
     name: 'a stump',
     wood: 0,
@@ -378,6 +413,8 @@ export const WORKS = {
     room: 2,
     draw(b, k, o) {
       let n = 0;
+      if (o.stage > 2) return; // carried off, and not yet out of the book
+      if (o.stage) return remnant(b, o.stage, o.grown);
       for (const g in o.load ?? {}) n += o.load[g];
       cart(b, 0, 0, 0, 0, { broken: true });
       for (let i = 0; i < Math.min(8, Math.ceil(n / 3)); i++)
@@ -684,6 +721,8 @@ export class Works {
         o.long,
         o.sig,
         o.stage,
+        count(o.got),
+        o.grown,
         o.warm ? 1 : 0,
       ].join();
       if (this.sigs.get(id) === sig || left <= 0) continue;
@@ -706,7 +745,7 @@ export class Works {
           book.touch();
         }
         if (day - o.day > 20) book.raze(id);
-      } else if (o.kind === 'wreck' && day - o.day > 25) book.raze(id);
+      }
     }
   }
   draw(id, o) {

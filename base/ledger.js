@@ -5,6 +5,7 @@
 //          w is how much it matters: 0 gone in a season, 1 in two years, 2 in ten, 3 never.
 //   felled trees that were cut, by square: { "i,j": { "x,z": [day, years until it is whole again, by] } }
 //   made   what was built, and whose it is: { id: { id, kind, x, z, yaw, by, owner, lives, done, day, harm, ... } }
+//   reused the days on which a place fetched something worth using again, the last few: { place: [day, ...] }
 //   lands  what a square of country is to remember when it is grown again: { key: whatever realms.js was given }
 import { YEAR } from './world.js';
 const C = 96,
@@ -22,6 +23,7 @@ export class Ledger {
     store.felled ??= {};
     store.made ??= {};
     store.lands ??= {};
+    store.reused ??= {};
     this.changed = 1;
     return this;
   }

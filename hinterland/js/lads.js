@@ -9,7 +9,9 @@ import { Flame } from 'base/flame.js';
 import { Puffs } from 'base/water.js';
 import { Rings, Splash } from 'base/splash.js';
 import * as H from 'base/homestead.js';
+import { seatOn } from 'base/seat.js';
 import { put, stacked, chips } from 'base/goods.js';
+import { CARVED } from 'base/whittle.js';
 import { TOUCH } from 'base/stage.js';
 import { hash, smooth, lerp } from 'base/random.js';
 import { sample } from './map.js';
@@ -71,7 +73,7 @@ const SAY = {
   ],
   fire: [
     ['“Sit. There is room, if Fenn moves his feet.”', '“We came for a week.”', '“Some nights the sky does a thing. You will know it when it does.”'],
-    ['“He tells it better every time. It was a small bear.”', '“Quiet here, was it not? Then he learned to whistle.”', '“The beer? Two weeks, and he has asked every day.”'],
+    ['“It is a horse. It is nearly a horse.”', '“He tells it better every time. It was a small bear.”', '“Quiet here, was it not? Then he learned to whistle.”', '“The beer? Two weeks, and he has asked every day.”'],
   ],
   any: [
     ['“Morning. Or whatever it is.”', '“The water is not cold once you have stopped feeling it.”', '“The cabbages are doing well. Do not tell them.”'],
@@ -233,6 +235,7 @@ export class Lads {
     });
     this.#thing('brew', s.brew, P.brew, b => H.brewing(b, s.brew));
     this.#thing('rack', s.rack || null, P.rack, b => H.rackOfFish(b, s.rack));
+    this.#thing('perch', s.dock < 1 ? 1 : null, [-3, -6], b => H.stump(b)); // to fish from, until there is a landing stage
     this.#thing('chop', 1, P.chop, b => {
       H.stump(b);
       chips(b, 16, 0.9);
@@ -240,6 +243,11 @@ export class Lads {
     this.#thing('pile', s.pile > 0 ? n(s.pile, 6) : null, P.pile, b =>
       stacked(b, 2.4, 0.25 + 0.95 * n(s.pile, 6)),
     );
+    // what Fenn has whittled so far stands on the ends of the trunk
+    const carved = min(4, floor((this.age - 1) / 4));
+    this.#thing('carved', carved > 0 ? carved : null, P.trunk, b => {
+      for (let i = 0; i < carved; i++) CARVED[['bird', 'bear', 'horse', 'cup'][i]](put(b, (i % 2 ? 1 : -1) * (1.12 + 0.1 * i), 0.4, 0.05 * i, 0.7 * i + 0.4)); // prettier-ignore
+    });
     const left = floor((s.cabin < 0.62 ? 1 - s.cabin / 0.62 : 0) * 12 + 0.99); // logs that are waiting to be put up
     this.#thing('logs', s.cabin > 0 && left ? left : null, P.logs, b => {
       for (let i = 0, y = 0, r = 5; i < left; r--, y += 0.25)
@@ -262,7 +270,7 @@ export class Lads {
       add = (t, p, act, more = {}) => l.push({ t, p, do: act, ...more }),
       side = i ? 1 : -1,
       seat = [side * 0.5, P.trunk[1] - 0.17],
-      sit = (t, act, more) => add(t, seat, act, { yaw: 0, seat: 0.39, ...more }),
+      sit = (t, act, more) => add(t, seat, act, { yaw: 0, seat: 'trunk', ...more }),
       bed = s.shelter ? [P.shelter[0] + side * 0.5, P.shelter[1] + 0.6] : this.#door(),
       end = [P.dock[0] + side * 0.42, -14.4],
       wet = age % 3 !== 1,
@@ -287,7 +295,7 @@ export class Lads {
         }
       else add(0.08, [P.chop[0] - 0.5, P.chop[1] + 0.75], 'split', { yaw: -0.59 });
       sit(0.215, 'eat');
-      if (s.dock >= 1 || age > 1) add(0.27, s.dock >= 1 ? end : [-3, -6], 'fish', { yaw: 0, seat: s.dock >= 1 ? 0 : 0.2, pier: s.dock >= 1 }); // prettier-ignore
+      if (s.dock >= 1 || age > 1) add(0.27, s.dock >= 1 ? end : [-3, -6], 'fish', { yaw: 0, seat: s.dock >= 1 ? 'pier' : 'stump', pier: s.dock >= 1 }); // prettier-ignore
       add(0.4, [P.chop[0] - 0.5, P.chop[1] + 0.75], 'split', { yaw: -0.59 });
     } else {
       add(0.02, [1.3, -2.6], 'tie', { yaw: 1.1 });
@@ -350,7 +358,7 @@ export class Lads {
       return { do: talks === i ? 'chat' : 'laugh', laugh: smooth(2.5, 4.5, t) * (1 - smooth(7.5, 9, t)) };
     if (q < 0.6) return { do: beer ? 'drink' : 'eat' };
     if (q < 0.8) return { do: talks === i ? 'chat' : beer ? 'drink' : 'sit' };
-    return { do: 'sit' };
+    return { do: i ? 'whittle' : 'sit' }; // Fenn cannot leave a piece of wood alone
   }
   where(i, day) {
     const date = floor(day),
@@ -462,7 +470,11 @@ export class Lads {
       const [x, z] = this.to([q.x, q.z]),
         y = q.y ?? (['swim', 'tread'].includes(q.do) ? o.level : under(x, z));
       const was = one.doing;
-      one.update(dt, { ...q, x, y, z, yaw: q.yaw + o.yaw }, { under, wind, time: q.time });
+      one.update(
+        dt,
+        { ...q, x, y, z, yaw: q.yaw + o.yaw, seat: this.#seat(q, q.yaw + o.yaw) },
+        { under, wind, time: q.time },
+      );
       if (q.weave !== undefined) this.weaving = { k: q.weave, at: [q.x, q.z - 0.4] };
       if (q.do === 'fish' || q.do === 'haul') line = { one, q };
       this.#water(one, i, q, was, dt);
@@ -495,6 +507,16 @@ export class Lads {
       this.lit.push({ x: wx, y: this.up(X, Z) + 1.0, z: wz });
     }
     this.#smoke(t, [fx, fy, fz], big, home);
+  }
+  // What somebody sits on: the middle of the log, or the edge of the landing stage, just beside where they were put.
+  #seat({ x, z, seat, yaw }, dir) {
+    const { trunk, dock } = PLACE,
+      { pier } = this,
+      at = (u, v, y) => (([X, Z]) => ({ x: X, y, z: Z, yaw: dir }))(this.to([u, v]));
+    if (seat === 'trunk') return seatOn('trunk', at(x, trunk[1], this.up(x, trunk[1])));
+    if (seat === 'pier' && pier)
+      return { ...seatOn([0, 0.2], at(x, dock[1] + pier.end + 0.09, pier.y)), floor: undefined };
+    return seat;
   }
   #under(x, z) {
     const { pier: p, o } = this,

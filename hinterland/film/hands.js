@@ -78,8 +78,8 @@ const shot = (
     w.y = up(w.x, w.z);
     const a = { x: w.x - 0.62, z: w.z, yaw: 0 },
       b = { x: w.x + 0.62, z: w.z, yaw: 0 };
-    w.one.update(dt, { ...a, y: up(a.x, a.z), do: doer, seat: 0.42 }, { under: up });
-    const q = { id: 21, tall: 1, folk: 3, tone: 0.4, hood: 0, stoop: 0, work: 0, sit: 0, gear: -1, wear: 0, ...b, y: up(b.x, b.z), act, ...more }; // prettier-ignore
+    w.one.update(dt, { ...a, y: up(a.x, a.z), do: doer, seat: sits ? 'stool' : undefined }, { under: up });
+    const q = { id: 21, tall: 1, folk: 3, tone: 0.4, hood: 0, stoop: 0, work: 0, sit: 0, gear: -1, wear: 0, seat: sits ? 'stool' : undefined, ...b, y: up(b.x, b.z), act, ...more }; // prettier-ignore
     w.cart.m.visible = act === 'pull';
     if (act === 'pull') {
       Object.assign(w.cart.at, { x: b.x, z: b.z + 1.7, y: up(b.x, b.z + 1.7) });
@@ -87,7 +87,7 @@ const shot = (
     }
     w.seats.forEach((s, i) => {
       s.m.visible = !!sits;
-      Object.assign(s.at, i ? { x: b.x, y: q.y, z: b.z + 0.05 } : { x: a.x, y: up(a.x, a.z), z: a.z + 0.05 });
+      Object.assign(s.at, i ? { x: b.x, y: q.y, z: b.z } : { x: a.x, y: up(a.x, a.z), z: a.z });
     });
     w.many.show([q], dt);
   },

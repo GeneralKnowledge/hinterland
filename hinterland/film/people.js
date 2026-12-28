@@ -44,6 +44,32 @@ export const shots = [
     cam: move.track({ on: 'hero', size: 'full', part: 'hands', side: 84, drift: 14, rise: 2, fov: 26 }),
   },
   {
+    // up a slope that is not even
+    ...lake,
+    name: 'hill',
+    seconds: 4.5,
+    from: { x: -100, z: 1675, yaw: 0 },
+    walk: [
+      [2, 0],
+      [-10, 0],
+    ],
+    pace: 2.1,
+    cam: move.track({ on: 'hero', size: 'full', part: 'hands', side: 84, drift: 14, rise: 2, fov: 26 }),
+  },
+  {
+    // across hollows and humps
+    ...lake,
+    name: 'humps',
+    seconds: 4.5,
+    from: { x: 75, z: 1850, yaw: 0 },
+    walk: [
+      [2, 0],
+      [-10, 0],
+    ],
+    pace: 2.1,
+    cam: move.track({ on: 'hero', size: 'full', part: 'hands', side: 84, drift: 14, rise: 2, fov: 26 }),
+  },
+  {
     ...lake,
     name: 'hero',
     seconds: 3,

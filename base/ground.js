@@ -64,14 +64,14 @@ export class Clip {
       s = this.lv[l].s,
       z = iz * s,
       r = (iz & M) * N;
-    far.on = s >= 32;
+    far.on = far.eye = s >= 32;
     for (let ix = x0; ix < x1; ix++) {
       const k = r + (ix & M);
       H[o + k] = sample(ix * s, z, T);
       R[(o + k) * 2] = out.rock;
       R[(o + k) * 2 + 1] = out.hue;
     }
-    far.on = false;
+    far.on = far.eye = false;
   }
   slopes(l, x0, x1, z0, z1, H = this.H, A = this.A, RK = this.RK, o = l * N * N) {
     const g = 1 / (2 * this.lv[l].s);

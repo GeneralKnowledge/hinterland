@@ -53,10 +53,11 @@ export function heaps(b, beds, g) {
     }
   }
 }
+// The way in is on the left, nearest the house: spots.js knows it as `into`.
 function hurdles(b, g, how) {
   const { x, z, w, d } = PEN,
     [l, r, n, f] = [x - w / 2, x + w / 2, z - d / 2, z + d / 2];
-  fence(b, [[l, n], [r, n], [r, f], [l, f], [l, n]], g, { ...how, gap: (i, k) => i === 1 && k === 0 }); // prettier-ignore
+  fence(b, [[l, n], [r, n], [r, f], [l, f], [l, n]], g, { ...how, gap: (i, k) => i === 3 && k === 2 }); // prettier-ignore
   b.block(x + 0.9, g(x + 0.9, f - 0.7) - 0.1, f - 0.7, 1.5, 0.42, 0.55, { mat: WOOD }); // a trough
   b.block(x + 0.9, g(x + 0.9, f - 0.7) + 0.27, f - 0.7, 1.3, 0.07, 0.38, { mat: BURNT, ...soft });
   for (let i = 0; i < 4; i++) {

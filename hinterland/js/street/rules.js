@@ -48,8 +48,10 @@ export class Street {
   constructor(set, { seed = 1, state = null, day = 0, past = YEAR * 2 } = {}) {
     this.set = set;
     this.#homes(set.homes);
-    if (state) this.s = state;
-    else this.#begin(seed, day - past);
+    if (state) {
+      this.s = state;
+      state.bare ??= {}; // a game kept before empty houses were noted down
+    } else this.#begin(seed, day - past);
   }
   // How much larger than the first street this one is: what is baked, raked and sold goes by it.
   #homes(l) {

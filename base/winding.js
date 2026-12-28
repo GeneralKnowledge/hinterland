@@ -5,49 +5,56 @@ import { noise } from './random.js';
 
 const { hypot, abs, min, max, round } = Math,
   STEP = 17,
-  NEXT = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [2, 1], [1, 2], [-1, 2], [-2, 1], [-2, -1], [-1, -2], [1, -2], [2, -1]]; // prettier-ignore
+  NEXT = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [2, 1], [1, 2], [-1, 2], [-2, 1], [-2, -1], [-1, -2], [1, -2], [2, -1]].map(([u, v]) => [u, v, Math.sqrt(u * u + v * v)]); // prettier-ignore
 export const long = l =>
   l.reduce((v, q, i) => v + (i ? hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) : 0), 0);
 // What makes one bit of open ground a little better to walk on than the next, for no reason that anybody could give: -1..1.
 const whim = (x, z) => 0.62 * noise(x / 105, z / 105, 2101) + 0.38 * noise(x / 44, z / 44, 2102);
 
+// What is cheapest comes out first. v: the costs, k: what they are for, kept apart so that nothing has to be made for each.
 class Heap {
-  constructor() {
-    this.l = [];
-  }
-  push(v, k) {
-    const { l } = this;
-    let i = l.length;
-    l.push([v, k]);
+  v = [];
+  k = [];
+  push(c, o) {
+    const { v, k } = this;
+    let i = v.length;
+    v.push(c);
+    k.push(o);
     while (i) {
       const p = (i - 1) >> 1;
-      if (l[p][0] <= v) break;
-      l[i] = l[p];
+      if (v[p] <= c) break;
+      v[i] = v[p];
+      k[i] = k[p];
       i = p;
     }
-    l[i] = [v, k];
+    v[i] = c;
+    k[i] = o;
   }
   pop() {
-    const { l } = this,
-      top = l[0],
-      e = l.pop();
-    if (l.length) {
+    const { v, k } = this,
+      top = k[0],
+      c = v.pop(),
+      o = k.pop(),
+      n = v.length;
+    if (n) {
       let i = 0;
       for (;;) {
-        let c = 2 * i + 1;
-        if (c >= l.length) break;
-        if (c + 1 < l.length && l[c + 1][0] < l[c][0]) c++;
-        if (l[c][0] >= e[0]) break;
-        l[i] = l[c];
-        i = c;
+        let q = 2 * i + 1;
+        if (q >= n) break;
+        if (q + 1 < n && v[q + 1] < v[q]) q++;
+        if (v[q] >= c) break;
+        v[i] = v[q];
+        k[i] = k[q];
+        i = q;
       }
-      l[i] = e;
+      v[i] = c;
+      k[i] = o;
     }
     return top;
   }
 }
 
-// height(x, z): the ground before anybody walked on it. hard(x, z): how much worse than open level ground a metre there is, from 0 on (1: twice as long).
+// height(x, z): the ground before anybody walked on it. hard(x, z), always asked right after height() of the same place: how much worse than open level ground a metre there is, from 0 on (1: twice as long).
 // wide: how far from the rough way they may stray. free: 1 as people wander, near 0 for a road that somebody had laid out. trodden: a Set shared
 // by the ways of one country, so that a later one keeps to an earlier one where both go the same way.
 export function wind(rough, { height, hard = () => 0, wide = 115, free = 1, trodden = null, step = STEP }) {
@@ -57,13 +64,16 @@ export function wind(rough, { height, hard = () => 0, wide = 115, free = 1, trod
   const key = (i, j) => (i + 50000) * 100000 + j + 50000,
     known = new Map(),
     line = thin(rough, 9, 1e9),
+    parts = line.slice(1).map((q, i) => {
+      const [u, v] = line[i],
+        dx = q[0] - u,
+        dz = q[1] - v;
+      return { u, v, dx, dz, l: dx * dx + dz * dz || 1 };
+    }),
     off = (x, z) => {
       let d = 1e18;
-      for (let i = 1; i < line.length; i++) {
-        const [u, v] = line[i - 1],
-          dx = line[i][0] - u,
-          dz = line[i][1] - v,
-          t = max(0, min(1, ((x - u) * dx + (z - v) * dz) / (dx * dx + dz * dz || 1))),
+      for (const { u, v, dx, dz, l } of parts) {
+        const t = max(0, min(1, ((x - u) * dx + (z - v) * dz) / l)),
           p = x - u - dx * t,
           q = z - v - dz * t;
         d = min(d, p * p + q * q);
@@ -96,15 +106,15 @@ export function wind(rough, { height, hard = () => 0, wide = 115, free = 1, trod
     open = new Heap();
   s.best = 0;
   open.push(left(s), s);
-  while (open.l.length) {
-    const [, o] = open.pop();
+  while (open.v.length) {
+    const o = open.pop();
     if (o === e) break;
     if (o.done) continue;
     o.done = true;
-    for (const [u, v] of NEXT) {
+    for (const [u, v, far] of NEXT) {
       const n = at(o.i + u, o.j + v);
       if (n.done) continue;
-      const l = Math.sqrt(u * u + v * v) * step,
+      const l = far * step,
         up = abs(n.y - o.y) / l,
         c = o.best + l * ((o.c + n.c) / 2 + 16 * up * up + 60 * max(0, up - 0.3));
       if (c < n.best) {

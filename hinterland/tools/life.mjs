@@ -1,6 +1,7 @@
-// Does a life work from beginning to end? Lives it the way somebody at the keys would, only faster: node hinterland/tools/life.mjs [title] [fisher] [debt] [king]
+// Does a life work from beginning to end? Lives it the way somebody at the keys would, only faster: node hinterland/tools/life.mjs [title] [fisher] [debt] [king] [bandit]
 // title: choosing one, on a phone. fisher: rowing out, fishing, stepping ashore, selling, paying. debt: not paying. king: hearing people, going out
-// with guards, and forty days ruled well and forty not ruled at all. LOOK=folder keeps pictures.
+// with guards, and forty days ruled well and forty not ruled at all.
+// bandit: the fire, a cart that is chosen, going there with them, and a place that is to be left alone. LOOK=folder keeps pictures.
 import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -307,10 +308,103 @@ async function king() {
     `after forty days ${days.well} towns are left to who listened, and ${days['not at all']} to who did not`,
   );
 }
-const all = { title, fisher: fishing, debt, king };
+async function bandit() {
+  const p = await open({ viewport: { width: 640, height: 400 } });
+  const at = await p.evaluate(async () => {
+    const { Bandit } = await import('./js/life/bandit.js');
+    await game.life.begin(Bandit, { seed: 16 });
+    game.shell.play();
+    game.weather.next = 1e9;
+    run(30);
+    const f = game.life.now,
+      mates = game.crowd.list.filter(o => o.net?.gang === f.s.gang);
+    return {
+      men: f.G.men.length,
+      seen: mates.length,
+      calm: !mates.some(o => game.roads.people.fray.has(o.id)),
+      said: [...f.opening(), ...mates.map((o, i) => f.says(o.p, i, o.net))],
+    };
+  });
+  await look(p, 'camp');
+  say(at.seen === at.men && at.calm, `${at.seen} of ${at.men} round the fire, and none of them minds you`);
+  console.log(at.said.map(l => `      ${l}`).join('\n'));
+  await p.evaluate(() => {
+    const { G } = game.life.now;
+    game.visit({ x: G.x + 2.2, z: G.z, yaw: Math.PI / 2, pitch: 0 });
+    hand(/Talk to/).act();
+    run(3);
+  });
+  await look(p, 'boss');
+  const went = await p.evaluate(() => {
+    const b = reply(/^The cart/),
+      text = b?.textContent;
+    b?.click();
+    run(2);
+    return text && game.life.now.party ? text : null;
+  });
+  say(went, `they go for: ${went}`);
+  if (!went) return;
+  const fight = await p.evaluate(() => {
+    const f = game.life.now,
+      { bag } = game.st,
+      { coin } = bag;
+    let lay = 0,
+      fought = false;
+    for (let i = 0; i < 300 && f.party && !(fought && !f.party.fight); i++) {
+      const q = f.party;
+      if (q.fight) fought = true;
+      if (q.lying) lay++;
+      if (!i || Math.hypot(game.st.x - q.x, game.st.z - q.z) > 30)
+        game.visit({ x: q.x + 6, z: q.z + 6, yaw: 0, pitch: 0 });
+      if (!q.fight) {
+        game.st.T += 0.5 / 96;
+        game.roads.advance();
+      }
+      run(q.fight ? 15 : 1);
+    }
+    run(45);
+    return { lay, fought, got: bag.coin - coin, news: f.s.news, notes: f.notes() };
+  });
+  await look(p, 'after');
+  say(fight.fought && fight.got > 0, `they lay there ${fight.lay} steps; your share ${fight.got}`);
+  console.log(`      ${JSON.stringify(fight)}`);
+  const rest = await p.evaluate(() => {
+    const f = game.life.now;
+    for (let i = 0; i < 200 && f.party; i++) {
+      game.st.T += 0.5 / 96;
+      game.roads.advance();
+    }
+    f.wait = 0;
+    f.update(1, { playing: false });
+    if (!f.G) return { gone: f.s.out };
+    f.s.trust = 6;
+    const was = f.G.boss,
+      click = like => {
+        game.visit({ x: f.G.x + 2.2, z: f.G.z, yaw: Math.PI / 2, pitch: 0 });
+        hand(/Talk to|Say what/).act();
+        const b = reply(like);
+        b?.click();
+        return !!b;
+      };
+    return {
+      spared: click(/left alone/) && f.G.spares?.includes(f.s.town),
+      asked: click(/do it better/),
+      was,
+      now: f.G.boss,
+      out: f.s.out,
+      notes: f.notes(),
+    };
+  });
+  say(
+    rest.spared && rest.asked && (rest.was !== rest.now || rest.out),
+    'a place is spared, and somebody stands up to the boss',
+  );
+  console.log(`      ${JSON.stringify(rest)}`);
+}
+const all = { title, fisher: fishing, debt, king, bandit };
 const run = k => (!only.length || only.includes(k)) && all[k]().catch(e => say(false, `${k}: ${e.message}`));
 await Promise.all([run('fisher'), run('debt')]);
-await run('king');
+await Promise.all([run('king'), run('bandit')]);
 await run('title'); // by itself: it draws all the time
 await b.close();
 s.close();

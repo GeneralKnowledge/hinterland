@@ -94,6 +94,7 @@ export class Wayfarers extends Part {
     this.up = (x, z) => stage.clip.h(x, z);
     this.people = new People(stage, this.homes, { up: this.up, clear: () => true }, { day, max: 64 });
     this.people.more = (add, now) => this.#show(add, now);
+    this.people.friend = o => !!o.net?.gang && this.friendly(o.net.gang);
     this.works = new Works(this.homes, () => g.ledger, g.sample);
     this.works.also = at => this.#standing(at);
   }
@@ -739,6 +740,10 @@ export class Wayfarers extends Part {
     go(B, A, b, a);
   }
   // Who goes for the traveller, and who has finished with them.
+  // A gang that has a reason of its own to leave the traveller alone: a promise made on an errand, or because they are one of them.
+  friendly(gang) {
+    return !!(this.pals?.(gang) || this.g.life?.pals(gang));
+  }
   #watch(dt, st) {
     const day = this.g.date(),
       { people, trade, world } = this,
@@ -756,7 +761,7 @@ export class Wayfarers extends Part {
         E = this.busy.get(p.id);
       let go = false;
       if (p.gang) {
-        const friend = v > 0.25 || this.pals?.(p.gang) || this.g.life?.pals(p.gang);
+        const friend = v > 0.25 || this.friendly(p.gang);
         go =
           !friend &&
           d <

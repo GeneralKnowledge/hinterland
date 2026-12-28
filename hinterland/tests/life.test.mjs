@@ -81,3 +81,37 @@ test('of several worlds the best one is taken', async () => {
   assert.equal(got.score, Math.max(...seen));
   assert.equal(got.seed, seen.indexOf(got.score) + 1);
 });
+test('a gang that is sent to a road meets the cart it was sent for, and leaves alone whom it was told to', async () => {
+  const { Trade } = await import('base/trade.js'),
+    { Ledger } = await import('base/ledger.js'),
+    set = net();
+  let sent = 0,
+    met = 0,
+    spared = 0;
+  for (let seed = 1; seed < 40; seed++) {
+    const t = new Trade(set, new Ledger(), seed, null, 200);
+    t.advance(260.09);
+    for (const g of t.s.gangs) {
+      const [c] = t.passing(g);
+      if (!c || g.men.length < 4 || t.s.parties.some(p => p.gang === g.id)) continue;
+      const spare = seed % 3 === 0;
+      if (spare) g.spares = [c.p.from, c.p.to];
+      const p = t.raid(g, c.i, c.m);
+      assert.ok(p && !t.raid(g, c.i, c.m));
+      let hit = false;
+      t.onFight = (f, a, b) => {
+        if (a === p && b === c.p) hit = true;
+      };
+      t.advance(260.09 + (c.in + 60) / 96);
+      if (spare) {
+        spared++;
+        assert.equal(hit, false);
+      } else {
+        sent++;
+        if (hit) met++;
+      }
+      break;
+    }
+  }
+  assert.ok(sent > 5 && spared > 0 && met > sent * 0.4, `${met} of ${sent}, ${spared} spared`);
+});

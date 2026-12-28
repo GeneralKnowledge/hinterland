@@ -4,7 +4,7 @@ import { hash } from 'base/random.js';
 import { dress } from '../wares.js';
 import { D, wind } from '../asking.js';
 
-const WORTH = { food: 0.45, wood: 0.3, iron: 0.8, wares: 1.4 },
+const WORTH = { food: 0.7, wood: 0.6, iron: 1.3, wares: 2.2 },
   LOAD = { food: 'food', wood: 'wood', iron: 'iron', wares: 'city goods' },
   THERE = 0.35, // what one gets of it for having been there, and for having stayed at the fire
   AWAY = 0.1,
@@ -41,7 +41,7 @@ export class Bandit {
   static id = 'bandit';
   static title = 'A bandit';
   static about =
-    'A fire in the woods, a boss, and a cart that is due this morning. Somebody you know may be driving it.';
+    'A fire well away from the road, a boss, and a cart that is due this morning. Somebody you know may be driving it.';
   static score() {
     return trade => best(trade)?.v ?? -1;
   }
@@ -195,7 +195,7 @@ export class Bandit {
       ]);
     }
     if (!carts.length) text.push('No cart is on any road near here, not one that could still be caught.');
-    if (s.cousin && !G.spares?.includes(s.town))
+    if (!G.spares?.includes(s.town))
       replies.push([
         `Ask that the carts of ${this.from.name} be left alone`,
         () => {
@@ -251,7 +251,7 @@ export class Bandit {
       s.men = G.men.map(m => m.n);
       G.boss = s.name;
       G.name = trade.s.names[G.id] = `${s.name}'s band`;
-      return `Nobody says anything for a while. Then somebody gets up and stands beside you, and then the others do. ${was} takes a blanket, and walks off between the trees without looking back.`;
+      return `Nobody says anything for a while. Then somebody gets up and stands beside you, and then the others do. ${was} takes a blanket, and walks off without looking back.`;
     }
     this.#over(`You told ${was} that you would do it better. The others did not think so.`);
     g.roads.world.wrong('gang', -0.5);
@@ -278,6 +278,17 @@ export class Bandit {
       this.#over('The band is no more.');
       this.tell('There is nobody left of the band. The fire is still warm, and it is only a fire.');
     }
+    const { people } = g.roads;
+    if (
+      !s.out &&
+      people.list.some(o => {
+        const f = o.net?.gang === s.gang && people.fray.get(o.id);
+        return f && f.foe === 'you' && f.mode === 'fight';
+      })
+    ) {
+      this.#over('You raised your hand against your own.');
+      this.tell('Not one of them says your name. They had all learnt it.');
+    }
     if (!s.out) {
       for (const e of g.ledger.deeds({ kind: 'robbed', by: s.gang }, 5).reverse()) {
         if (e.id <= s.read) continue;
@@ -294,6 +305,13 @@ export class Bandit {
             ? `It is over quickly. Your share is ${coin}.${cousin ? ` It was the cart from ${this.from.name}. You know the horse blanket.` : ''}`
             : `They have a cart. ${coin} of it is yours, for keeping the fire.${cousin ? ` It was from ${this.from.name}.` : ''}`,
         );
+        // whoever got away has seen who was there
+        if (this.there && e.dead < 3 && trade.sides.includes(e.to)) {
+          trade.want(e.to, 'you', 0.45, e.x, e.z);
+          if (!s.known)
+            this.tell('One of them got away, and looked back at you for longer than at the others.');
+          s.known = true;
+        }
         if (
           cousin &&
           s.cousin &&
@@ -357,7 +375,7 @@ export class Bandit {
   }
   notes() {
     const { s, G } = this;
-    if (s.out || !G) return [`You were with a band in the woods. ${s.out?.how ?? ''}`.trim()];
+    if (s.out || !G) return [`You were with a band, out by the roads. ${s.out?.how ?? ''}`.trim()];
     const l = [
       `You are ${s.name}, ${s.boss ? 'and the band is yours' : `one of ${G.name}`}. ${G.men.length} people, ${G.loot < 0 ? 'and nothing in the pot' : 'and something in the pot'}.`,
       `Your shares come to ${s.got} in coin so far.`,

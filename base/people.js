@@ -3,6 +3,7 @@
 import { Crowd, GEAR, WEAR } from './crowd.js';
 import { colours } from './homes.js';
 import { hash, smooth } from './random.js';
+import { cartAt, LEADS, LONG } from './carts.js';
 import { talk } from './talk.js';
 import { Brawl, through, rings } from './brawl.js';
 import { sweep, aimed } from './solid.js';
@@ -58,6 +59,7 @@ export class People {
       lying: [],
       heard: new Map(),
       said: new Map(),
+      donkeys: null, // (party) => whether a donkey pulls its cart, in a game that draws donkeys
     });
     this.crowd = new Crowd(stage, {
       max,
@@ -325,7 +327,8 @@ export class People {
           cz = w.z + fx * side * 7;
         }
         if (camp) camps.push({ x: cx, y: up(cx, cz), z: cz });
-        const cart = ['trade', 'aid', 'founding', 'mend'].includes(c.kind);
+        const cart = ['trade', 'aid', 'founding', 'mend'].includes(c.kind),
+          donkey = cart && !!this.donkeys?.(c);
         c.who.forEach((id, i) => {
           const p = s.people[id];
           if (!p) return;
@@ -340,8 +343,8 @@ export class People {
               doing: 'camp',
             });
           }
-          const back = i * 1.7 + (cart && i > 0 ? 2.4 : 0),
-            out = (i % 2 ? 0.55 : -0.35) + 0.8 * side,
+          const back = i * 1.7 + (cart && i > 0 ? 2.4 : 0) + (donkey ? (i ? LONG : 0.35) : 0),
+            out = (i % 2 ? 0.55 : -0.35) + 0.8 * side + (donkey && !i ? LEADS : 0),
             armed = c.kind === 'raid' || c.kind === 'war' || c.kind === 'patrol' || c.kind === 'band';
           add(world, p, {
             x: w.x - fx * back - fz * out,
@@ -354,9 +357,9 @@ export class People {
           });
         });
         if (cart && carts.length < 10) {
-          const x = camp ? cx + 2.6 : w.x - fx * 1.6 - fz * (-0.35 + 0.8 * side),
-            z = camp ? cz + 1 : w.z - fz * 1.6 + fx * (-0.35 + 0.8 * side);
-          carts.push({ x, z, y: up(x, z), yaw: w.yaw });
+          const out = -0.35 + 0.8 * side,
+            stands = camp ? { x: cx + 2.6, z: cz + 1 } : null;
+          carts.push(cartAt(`${world.set.name ?? ''} cart ${c.id}`, w, out, up, { donkey, camp: stands }));
         }
       }
     }

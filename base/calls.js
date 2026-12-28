@@ -54,6 +54,21 @@ const CALLS = {
     air: 0.12,
     v: 0.5,
   },
+  // in and out, like a pump that wants oil
+  donkey: {
+    n: [4, 7],
+    gap: 0.62,
+    len: 0.5,
+    f: 520,
+    bend: [1.5, 1.55, 0.62, 0.5],
+    shake: [31, 0.09, 0.5],
+    form: [
+      [900, 2.5, 1],
+      [1900, 3, 0.6],
+    ],
+    air: 0.25,
+    v: 0.5,
+  },
   thump: {
     n: [1, 2],
     gap: 0.5,

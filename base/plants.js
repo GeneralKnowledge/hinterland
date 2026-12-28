@@ -411,6 +411,7 @@ export class Cover {
             this.reach[0]
           )
             continue;
+          if (this.wants && !this.wants((cx + i + 0.5) * cell, (cz + j + 0.5) * cell)) continue;
           const y = clip.h((cx + i + 0.5) * cell, (cz + j + 0.5) * cell) - eye.y,
             e = cell * 0.7 + 2;
           box.min.set(x - 1, y - e, z - 1);

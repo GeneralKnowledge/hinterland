@@ -105,7 +105,7 @@ The controller has not been tried with a real one yet. The pause menu also lets 
 
 ## What you need
 
-- **To play in the browser:** an up-to-date browser. If it runs slowly, choose **Less** under "How much is drawn" in the pause menu. Your game is saved in that browser.
+- **To play in the browser:** an up-to-date browser. If it runs slowly, choose **Less** under "How much is drawn" in Settings. Your game is saved in that browser.
 - **To play from your own computer:** the free [Node](https://nodejs.org), version 22.15 or newer, and an internet connection for the first start.
 
 ## Install it on your computer

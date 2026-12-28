@@ -142,6 +142,11 @@ float indoors(vec3 p){
   if(uHallC.w<=0.)return 0.;vec3 q=p-uHallC.xyz;if(dot(q,q)>dot(uHallH.xyz,uHallH.xyz))return 0.;float c=cos(uHallH.w),s=sin(uHallH.w);q=vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z);
   vec3 e=uHallH.xyz-abs(q);return smoothstep(0.,.1,min(e.x,min(e.y,e.z)));
 }
+// Less light gets into the corners of that room: where floor, wall and ceiling meet, the one shades the other. n: which way the face looks.
+float corner(vec3 p,vec3 n){
+  if(uHallC.w<=0.)return 1.;vec3 q=p-uHallC.xyz;float c=cos(uHallH.w),s=sin(uHallH.w);q=abs(vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z));n=abs(vec3(c*n.x-s*n.z,n.y,s*n.x+c*n.z));
+  vec3 k=1.-.48*exp(-max(uHallH.xyz-q,0.)*vec3(3.2,4.5,3.2))*(1.-smoothstep(.35,.9,n));return k.x*k.y*k.z;
+}
 // What reaches something in there, of colour alb: what the door lets in, and the lamps, which look as bright to eyes used to the dark as to those used to the sun.
 vec3 hallLight(vec3 alb,vec3 n,vec3 p){
   vec3 q=uHallD.xyz-p;float r2=dot(q,q);vec3 c=alb*(uAmbSide*.8+uLightCol*.05)*(.35+.65*sat(dot(n,q/sqrt(r2+.01))))*uHallD.w/(1.+r2*.16),w=vec3(0.);

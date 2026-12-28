@@ -60,11 +60,20 @@ is never on the map and nothing says where it is.
   killed in the night with crows on it, its bones for a week after, and the cold fire where a hunter halts. All of it follows from the square and the date.
 - `js/lone.js` says where fishermen, hunters, charcoal burners and millers live, and clears the ground and treads the paths there. `js/loners.js` is who they are and
   what they do all day: `where(e, i, day)` follows from the hour alone. Whoever is killed stays dead (`killed alone` in the ledger), and somebody else moves in 45 days later.
+- `js/meetings.js`: now and then somebody comes by one of them (a hermit, a pedlar, an old soldier), they stand together for a minute, and something changes
+  hands. A new pair is one line in `MET`: the house, who comes, what each carries off, and what is said. To look: `tools/offland.mjs meet`.
 - `js/millpond.js` finds the stretch of brook where a watermill can stand and shapes its ground: the bank, the pond, the way the water goes on.
   `edge(o, x, z)` says how far one is from the water, `rim` where one can walk beside it. `lone.pond` gives `water()` its height, `js/outskirts.js` lays the water
   and turns the wheel, and it turns while `loners.grinds(e, day)`: from soon after sunrise until dusk, as long as somebody lives there to lift the gate.
 - The year: `season(g.date())` from `base/season.js`, a year of 96 days. Fields rotate through three courses, so in any week some strips are green, some
   gold or bare and some resting; `base/fieldwork.js` says who has what to do there. How much food a harvest gives is still `base/trade.js` and `base/world.js`, and does not ask the strips.
+- `js/customs.js` (`g.edge.customs`) is what villagers do besides their work, each custom in a file of its own in `js/customs/`. `plan(v, date, free)` says who does what
+  and when, `things` what stands about for it, `hands` what the traveller can do with it. It all follows from village, date and who lives there, so nothing is saved.
+  `brewing.js`: a different house brews every week or so; in Birchholt and Ashcote that household then has `holds.ale`.
+  `thatching.js`: from spring to autumn some roof is always being mended, and what was laid stays brighter for most of a year.
+- `js/customs/meals.js` is when and where a village eats while the year is warm: round a pot before the door, and at noon at the edge of the field, where somebody brings
+  the basket. On the farms `js/homesteads/days.js` does it, with milking (`stock.js` says who gives milk and where the stool stands) and feeding the hens. Who is behind the
+  door of a farmhouse or hut, and at what: `Days.inside` and `Loners`, seated by `base/athome.js`.
 - `js/commons.js` (`g.commons`) is what a place has for everybody: oven, dovecote, stocks, pound, hay, scarecrows, signposts where roads part, what
   the cities' notice boards say, and the bells at dusk (`DUSK`). `near(kind, x, z, r)` says where any of it stands; `'hives'` is room kept for some.
   `js/streets.js` puts signs, fountains, latrines, dyed cloth, carts and boards in a city's streets. The things themselves are in `base/oldways.js`.
@@ -86,7 +95,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Fighting, and waking up afterwards | `beaten.js`; whom a blow is meant for, `base/fight.js`, which asks `g.crowd.marks()` | |
 | What everybody has on | `base/clothes.js`, asked by `base/people.js`; how warm it is where they live comes from `main.js` | whoever makes a body gives it `trade` or `job`, `rank` (0 to 1), `sex` and `house` if known |
 | What a blow meets, and how people fight | `base/solid.js`, `base/brawl.js`; a hurt leg is remembered there while the page is open, and is not saved yet | |
-| Many people fighting: the shield wall, who loses heart and runs, who lies there hurt and is carried off | `base/battle.js` (the rules, no drawing), `base/battlefield.js` (how it is seen: the nearest 64, 40 on a phone, have bodies and real blows, the others are drawn by a `Throng` and follow the same rules in simpler form) | started by `g.arena.start('uprising')` or `'army'`; anybody else makes a `Battle`, fills it with `add` and `wall`, or calls `uprising`, and hears of it by `onFell`, `onDies` and `onOver` |
+| Many people fighting: the shield wall, who loses heart and runs, who lies there hurt, crawls, or is carried off | `base/battle.js` (the rules, no drawing), `base/battlefield.js` (how it is seen: the nearest 64, 40 on a phone, have bodies and real blows, the others are drawn by a `Throng` and follow the same rules in simpler form) | started by `g.arena.start('uprising')` or `'army'`; anybody else makes a `Battle`, fills it with `add` and `wall`, or calls `uprising`, and hears of it by `onFell`, `onDies` and `onOver` |
 | The order of one frame, how fast time goes, the hour the sky shows | `frame.js` | calls `jumped()` after changing the hour, `dazzle()` after a doorway |
 | What is being watched | `js/watch.js` | `g.watch.on`; while it is true the traveller is wherever the camera's subject is, unseen, and nothing is saved |
 | Whose life one is living (`st.life`), and choosing it | `js/life.js`; each kind of life in `js/life/` | asks `g.life.now`: null for nobody in particular, else `{ kind, name, home, side }` |
@@ -100,6 +109,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | The cathedral of Hartholm: who built which part and when, for which belief, at what hour they pray, and whom the statues before it show | `js/monuments.js`, worked out from the seed and from who has ruled since, so nothing is saved; drawing, who comes to pray and what can be read, `js/minster.js`; its ground, `CATHEDRAL` in `js/city.js`; how it looks, `base/great.js`, `great-past.js`, `light.js`, `statues.js` |
 | Deer: where they live, how long they can run, who hunts them | figures and their sources in `base/breath.js`, tracks in `base/trail.js`, packs in `base/chase.js`, nets and edges in `base/drive.js`, numbers over the years in `base/stock.js`, what the deer do in `base/beasts.js`; `js/deer.js` (`herdAt`, `squares`), `js/quarry.js` (the traveller's hunt), `js/hunts.js` (somebody else's), `js/drives.js` (several people, and all nets). Only `st.book.deer` (killed), `st.book.drives` and the traveller's nets are saved | asks `g.quarry.state`, `g.hunts.start({ seed, kind: 'run', 'net' or 'cliff' })` and `g.hunts.on`, `g.drives.party` |
 | Where Birchholt and Ashcote bury their dead, who visits whom, and the church: whose it is, how well it is kept | `lives/graves.js`; drawing, where people stand and what the traveller can do, `js/churchyard.js`; the ground, `js/lone.js` (`churchyards`, `hallowed`); how it looks, `base/graves.js` | asks `g.village.L.graves`: `yard(place)`, `of(place)`, `honours` |
+| The four feast days of Birchholt and Ashcote: when, what is put by, how it goes and what is left of it | `lives/feasts.js`; tables, fire, who sits where and what the traveller can do, `js/feastday.js` | asks `g.village.L.feasts`: `coming(place)`, `today(place)`, `glad(place)` |
 | Where people have fought, and what is left of it | `js/fields.js` (`st.book.fields`), from the deeds `fight` and `robbed` in the ledger; how it looks, `base/graves.js`; how fast it goes, `base/wear.js` | asks `g.fields`: `s.list`, `name(o)`, `marks` |
 | Whoever lives in the wood and makes medicine: who it is, their stores, whom they treat | `lives/healer.js`; body, day, what grows and what the traveller can do, `js/healer.js`; the hut, `js/lone.js` and `healer` in `base/cabins.js` | asks `g.healing`: `id`, `mine` (what the traveller has picked and carries), `drink`; `g.village.L.healer`: `standing`, `becomes`, `treats` |
 | What is known against whoever is playing, judgement, banishment and the way back | rules in `base/law.js`; Birchholt and Ashcote `lives/law.js`; what the traveller sees and says, and both cities (`st.book.law`), `js/law.js` | asks `g.law`: `banished`, `bars(city)`, `trial(side)`, `notes`; a judge at court is asked for with `trade.court?.(side)?.holder?.('judge')` |
@@ -238,6 +248,9 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   while it is on (`saved()`, `recall()`; `shell.ready` is false, so nothing is kept) and comes back as it was. `js/watch/scenes.js` holds the scenes, how one
   is written stands at the top of `js/watch.js`; one whose `if` says no, or whose `set` finds nobody, is passed over. Every line a scene says is read from the
   world as it is then. The films of `js/films.js` stand in the same list.
+- Watch at speed: Normal, Fast (4 times) and Faster (10) let the whole world go faster, in steps of a tenth of a second; a telephone that can't keep up goes as fast as
+  it can. It falls back to Normal when whoever is followed begins something new, or just before what a scene's `next` says is coming, which is also where Skip ahead
+  goes. `next` judges from how things stand (how tired the deer is); nothing is played through beforehand.
 - `js/watch/found.js` holds stories that happened by themselves, each in a world of its own: a seed and a choice of events, no more. `js/watch/tales.js` plays one,
   day by day, in the words of the world's own record; an event that is not there ends it. `tools/seek-stories.mjs` finds them, by living through many worlds
   with nobody in them. After any change to the rules run `node hinterland/tools/seek-stories.mjs check`: other rules make other worlds.

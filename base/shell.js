@@ -2,11 +2,13 @@
 import { Hands } from './hands.js';
 import { Keep, WORDS } from './keep.js';
 import { Pad } from './pad.js';
+import { Settings } from './settings.js';
 const $ = id => document.getElementById(id);
 
 export class Shell {
   // test: gives the game's Tour (tour.js). A button for it is then on the title and in the pause menu.
   // doors: [[words, f]], quiet buttons on the title and in the pause menu alike, for a page of its own.
+  // settings: { sound, rows, begin }, for a page of settings and a button for the sound (settings.js). Sound and look speed are then there and not in the pause menu.
   // rest: whether there is a button to sit down. id: where the save is kept. how: the controls in words. play/pause: called when the game starts and stops.
   // buttons: [[name, words]] for the right thumb, lowest first; ask hands.held(name). They only show on a touchscreen.
   // version, steps, sound: how what is kept is written down, how older games are brought up to it, and whether one can be gone on with (keep.js).
@@ -38,6 +40,7 @@ export class Shell {
     fixed = false,
     pad = {},
     padHow,
+    settings,
   }) {
     this.id = id;
     this.keep = new Keep({ id, version, steps, sound });
@@ -231,13 +234,21 @@ export class Shell {
     }
     $('pause').onclick = () => this.pause();
     $('back').onclick = () => this.play();
-    $('vol').oninput = e => {
-      this.prefs.vol = +e.target.value;
-      this.onVolume?.(this.prefs.vol);
-    };
-    $('look').oninput = e => {
-      this.prefs.look = this.hands.speed = +e.target.value;
-    };
+    $('vol').oninput = e => this.setVol(+e.target.value);
+    $('look').oninput = e => this.setLook(+e.target.value);
+    if (settings) {
+      const s = (this.settings = new Settings(this, settings));
+      for (const id of ['vol', 'look']) $(id).parentElement.hidden = true;
+      for (const page of ['title', 'menu']) {
+        const b = document.createElement('button');
+        b.className = 'quiet';
+        b.textContent = 'Settings';
+        b.onclick = () => s.open();
+        if (page === 'title') this.doors.push(b);
+        b.disabled = page === 'title'; // until the game is there
+        $(page).querySelector('.row').append(b, s.button());
+      }
+    }
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.playing) this.pause();
     });
@@ -253,9 +264,17 @@ export class Shell {
   load() {
     const s = this.keep.read();
     Object.assign(this.prefs, s?.prefs);
+    for (const k of ['vol', 'look']) this.prefs[k] = this.settings?.has[k] ?? this.prefs[k];
     $('vol').value = this.prefs.vol;
     $('look').value = this.hands.speed = this.prefs.look;
     return s;
+  }
+  setVol(v) {
+    this.prefs.vol = v;
+    this.onVolume?.(v);
+  }
+  setLook(v) {
+    this.prefs.look = this.hands.speed = v;
   }
   // What load() gave turned out to be no good after all: it is put aside, and the title will say so.
   unread() {
@@ -274,6 +293,7 @@ export class Shell {
   open({ saved, go, home, onGo, onAgain, onHome }) {
     // the title is up and the world is ready behind it
     this.ready = true;
+    this.settings?.begin();
     const g = $('go');
     g.disabled = false;
     for (const b of this.doors) b.disabled = false;
@@ -341,6 +361,13 @@ export class Shell {
     this.#shut();
     $('menu').hidden = true;
     $('title').hidden = false;
+  }
+  // Back to the pause menu, from a page that was opened there.
+  menu() {
+    this.#shut();
+    $('title').hidden = true;
+    $('menu').hidden = false;
+    for (const f of this.marks) f();
   }
   get paused() {
     return !this.playing && (!$('menu').hidden || !!this.sheet);

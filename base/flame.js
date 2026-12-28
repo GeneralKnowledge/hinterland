@@ -18,9 +18,10 @@ void main(){
   for(int i=0;i<4;i++){float k=float(i),g=fract(t*(.55+.13*k)+k*.27);vec2 e=vec2(.42*g*sin(k*2.4+t*1.7+floor(t*(.55+.13*k)+k*.27)*1.9),-.1+g*1.02);c+=vec3(1.,.5,.12)*(1.-g)*smoothstep(.026,.008,length(vQ-e));}
   gl_FragColor=vec4(c+vec3(1.,.42,.1)*glow*mix(.10,.30,uNight),a*.85)*uPower;}`;
 export class Flame {
-  // size: how wide and how tall the whole square is, in metres.
-  constructor(stage, size = [0.62, 0.62]) {
+  // size: how wide and how tall the whole square is, in metres. bare: it is only seen, and what lights the place is a lamp of the room it is in.
+  constructor(stage, size = [0.62, 0.62], { bare = false } = {}) {
     this.stage = stage;
+    this.bare = bare;
     this.at = { x: 0, y: 0, z: 0 };
     this.power = 0;
     this.was = null;
@@ -72,6 +73,6 @@ export class Flame {
     mesh.visible = this.power > 0.01 && !this.hidden;
     u.uAt.value.set(at.x - eye.x, at.y - eye.y, at.z - eye.z);
     u.uPower.value = this.power;
-    return this.power > 0.01;
+    return this.power > 0.01 && !this.bare;
   }
 }

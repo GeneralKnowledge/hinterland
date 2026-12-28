@@ -122,3 +122,73 @@ test('the same day is the same however often it is asked', () => {
     a,
   );
 });
+
+test('everybody eats three times a day, and nobody sits where somebody sits already', () => {
+  const eats = { sup: 1, bread: 1, munch: 1 };
+  let field = 0,
+    table = 0,
+    green = 0,
+    baskets = 0;
+  for (const { d, places } of all)
+    for (const { o, folk } of places) {
+      const taken = [];
+      for (const s of folk) {
+        if (s.h.built < 1 || s.l.some(e => e.way)) continue;
+        const meal = (a, b) =>
+          s.l.some((e, i) => {
+            const at = e.from + e.long / e.speed / SECS;
+            return (eats[e.act] || e.room === 'table') && at < b && (s.l[i + 1]?.from ?? 1) > a;
+          });
+        assert.ok(meal(0.03, 0.17), `no breakfast: ${o.id} ${d} ${s.who.name}`);
+        assert.ok(meal(0.26, 0.55), `no dinner: ${o.id} ${d} ${s.who.name}`);
+        assert.ok(meal(0.6, 0.8), `no supper: ${o.id} ${d} ${s.who.name}`);
+        s.l.forEach((e, i) => {
+          field += e.act === 'munch';
+          table += e.room === 'table';
+          green += e.act === 'sup';
+          baskets += e.carry === 'dinner';
+          if (e.seat === 'bench') taken.push([e.l.at(-1), e.from + e.long / e.speed / SECS, s.l[i + 1]?.from ?? 1, s.who.id]); // prettier-ignore
+        });
+      }
+      for (const [i, a] of taken.entries())
+        for (const b of taken.slice(i + 1))
+          assert.ok(a[3] === b[3] || D(a[0], b[0]) > 0.3 || a[2] <= b[1] + 1e-6 || b[2] <= a[1] + 1e-6, `${o.id} ${d}`); // prettier-ignore
+    }
+  assert.ok(
+    field > 200 && table > 1000 && green > 100 && baskets > 50,
+    [field, table, green, baskets].join(),
+  );
+});
+test('what gives milk is milked twice, by somebody who goes in where the fence is open', async () => {
+  const { milk } = await import('hinterland/js/homesteads/dairy.js'),
+    { PEN } = await import('hinterland/js/steading.js');
+  let n = 0;
+  for (const { d, places } of all)
+    for (const { o, folk } of places)
+      for (const h of new Set(folk.map(s => s.h))) {
+        const l = folk.filter(s => s.h === h).flatMap(s => s.l.filter(e => e.seat === 'stool' && e.beast));
+        if (milk(o, h, d) < 0.8) {
+          assert.equal(l.length, 0);
+          continue;
+        }
+        assert.ok(l.some(e => e.from < 0.15) && l.some(e => e.from > 0.5), `${o.id} ${h.i} ${d}`);
+        const p = o.plots[h.i];
+        for (const s of folk.filter(s => s.h === h))
+          for (const e of s.l)
+            for (let i = 1; i < e.l.length; i++) {
+              if (!e.beast && e.carry !== 'pail') continue;
+              const a = inside(o, p, ...e.l[i - 1]),
+                b = inside(o, p, ...e.l[i]),
+                x = PEN.x - PEN.w / 2;
+              if (a[0] > x === b[0] > x || a[1] < 4 || b[1] < 4) continue;
+              const z = a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]);
+              if (z > PEN.z + PEN.d / 2 || z < PEN.z - PEN.d / 2) continue; // past it
+              assert.ok(
+                z > PEN.z - PEN.d / 2 + 0.2 && z < PEN.z - PEN.d / 2 + 1.8,
+                `through the fence at ${z}`,
+              );
+              n++;
+            }
+      }
+  assert.ok(n > 40, `${n}`);
+});

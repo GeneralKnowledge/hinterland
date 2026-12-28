@@ -64,7 +64,8 @@ export function route(H, N, CELL, X, Z, a, b) {
 }
 const TILE = 128,
   NONE = { pads: [], ways: [] };
-export const far = { on: false }; // ground.js sets this while it asks for ground more than 2 km off, where no road could be made out: finding them all there took a tenth of a second at a time
+// eye: it is the ground that somebody sees, not a map being drawn, so that anything small may be left out.
+export const far = { on: false, eye: false }; // ground.js sets this while it asks for ground more than 2 km off, where no road could be made out: finding them all there took a tenth of a second at a time
 // Roads as short pieces, with the height each has been worn down or built up to.
 function graded(l, raw) {
   if (l.pieces) return l.pieces;

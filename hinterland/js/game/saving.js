@@ -54,6 +54,7 @@ export function saving(g) {
     g.following.clear();
     g.churchyard.clear();
     g.wayside.clear();
+    g.feastday.clear();
     g.traps.clear();
     g.quarry.clear();
     g.drives.end();

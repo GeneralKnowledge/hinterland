@@ -177,6 +177,34 @@ test('all of it can be drawn', () => {
   console.log({ most, mean: Math.round(sum / n) });
   assert.ok(most < 40000, `${most} triangles`);
 });
+
+test('everybody who is at home has somewhere to be, and nobody is where somebody else is', async () => {
+  const { seated, doing } = await import('base/athome.js'),
+    { USES } = await import('base/uses.js'),
+    { CLIPS } = await import('base/moves-data.js');
+  let left = 0,
+    all = 0;
+  every((name, room, h, plan) => {
+    for (const at of ['table', 'hearth', 'sleep']) {
+      const l = Array.from({ length: h.heads - h.babes }, (_, i) => ({
+          id: 50 + i,
+          at: at === 'table' && !i ? 'cook' : at,
+        })),
+        got = seated(plan, l);
+      all += l.length;
+      left += got.filter(s => !s).length;
+      const at1 = got.filter(Boolean).map(s => s.spot);
+      assert.equal(new Set(at1).size, at1.length);
+      for (const s of got)
+        if (s) {
+          const { act } = doing(s, 3);
+          assert.ok(USES[act] || CLIPS[act], act);
+        }
+    }
+  });
+  assert.ok(left < all * 0.08, `${left} of ${all} found no place`);
+});
+
 test('whoever sits at a table or prays has it before them, not behind', () => {
   let n = 0;
   every((name, room, h, { spots, items }) => {

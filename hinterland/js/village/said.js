@@ -4,6 +4,7 @@ import { now } from 'record/form.js';
 import { YEAR } from 'lives/days.js';
 import { FOR, words, asks, odd } from 'base/rites.js';
 import { OMENS } from 'lives/omens.js';
+import { CUSTOMS } from 'lives/feasts.js';
 import { wind } from '../asking.js';
 
 const many = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`,
@@ -25,7 +26,7 @@ export const WORK = {
   merchant: 'trades',
   innkeeper: 'keeps the inn',
   healer: 'lives alone in the wood and makes medicine',
-  outcast: 'was sent away, and lives in the wood',
+  outcast: 'was sent away, and lives out here',
 };
 const ONE = ['wife', 'husband', 'mother', 'father'],
   // what somebody was accused of
@@ -100,7 +101,17 @@ export class Said {
       case 'paid': return `${S} paid ${O} back`;
       case 'defaulted': return `${S} never paid ${O} back`;
       case 'forgave': return `${S} forgave ${O}`;
-      case 'quarrel': return `${S} had words with ${O}${e.more?.over ? ` about ${e.more.over}` : ''}`;
+      case 'quarrel': return `${S} had words with ${O}${e.more?.feast ? ', at the feast, with everybody sitting there' : e.more?.over ? ` about ${e.more.over}` : ''}`;
+      case 'feast': return `${e.more.name} was kept in ${b.get(e.place).name}, and ${{ good: 'nobody went home hungry', fair: 'there was just enough', poor: 'there was hardly anything on the tables' }[e.what]}`;
+      case 'hunted': return `${S}${e.who.length ? ` and ${many(e.who.length, 'other')}` : ''} brought home ${e.what === 'boar' ? 'a boar' : 'a stag'} for the feast`;
+      case 'emptyhanded': return `${S} hunted for days for the feast, and came home with nothing`;
+      case 'stinted': return `${S} brought next to nothing to the feast, with full shelves at home`;
+      case 'present': return `${S} gave ${O} a present at the feast`;
+      case 'offered': return `${S} and ${many(e.who.length - 1, 'other')} gave a part of the feast to ${e.more.to ? `the ${e.more.to}` : 'what they believe in'}`;
+      case 'swore': return `${S} swore in front of everybody to pay ${O} back before the next feast`;
+      case 'keptword': return `${S} had sworn to pay a debt, and did`;
+      case 'brokeword': return `${S} had sworn in front of everybody to pay a debt, and did not`;
+      case 'newway': return `it was settled that from now on we ${e.more.now ? '' : 'no longer '}${CUSTOMS[e.what].does} on ${e.more.name}`;
       case 'madeup': return `${S} made peace with ${O}`;
       case 'turnedaway': return `${S} would not make peace with ${O}`;
       case 'madegood': return `${S} paid ${O} ${many(e.n, 'coin')} to make up for it`;
@@ -218,7 +229,7 @@ export class Said {
   news(me, most = 4) {
     const { L, b } = this,
       { you } = L,
-      size = { theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, darksun: 4, redmoon: 2.2, saidso: 1.4, raised: 4, tookover: 3.4, fellempty: 2, reopened: 2, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, healed: 1.7, lostone: 3, withdrew: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5, tookon: 1.6, camebegging: 1.3, fed: 0.6, wenton: 0.8, goeswith: 0.8, wentaway: 0.6, gathered: 2.2, bribed: 3, lifted: 2, ousted: 3.4, ruled: 4, unruled: 4, foretold: 0.8, cametrue: 2.2, notcome: 0.9, banished: 5, pardoned: 3.5, refusedhome: 2.4, unbidden: 2.4, broughtout: 1.4 }; // prettier-ignore
+      size = { feast: 2, hunted: 2.2, emptyhanded: 1.4, stinted: 2, present: 0.8, offered: 0.8, swore: 1.4, keptword: 1.4, brokeword: 2.4, newway: 1.2, theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, darksun: 4, redmoon: 2.2, saidso: 1.4, raised: 4, tookover: 3.4, fellempty: 2, reopened: 2, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, healed: 1.7, lostone: 3, withdrew: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5, tookon: 1.6, camebegging: 1.3, fed: 0.6, wenton: 0.8, goeswith: 0.8, wentaway: 0.6, gathered: 2.2, bribed: 3, lifted: 2, ousted: 3.4, ruled: 4, unruled: 4, foretold: 0.8, cametrue: 2.2, notcome: 0.9, banished: 5, pardoned: 3.5, refusedhome: 2.4, unbidden: 2.4, broughtout: 1.4 }; // prettier-ignore
     return L.known(me)
       .filter(k => b.day - k.day < 70 && b.get(k.of).day > b.day - YEAR && !L.silent(me, k, you))
       .filter(

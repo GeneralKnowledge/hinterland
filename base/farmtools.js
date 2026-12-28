@@ -1,5 +1,5 @@
 // The tools and loads of people who live off the land, and how each is used: entries for THINGS in held.js and USES in uses.js, where the form of both
-// is explained. Reaping, threshing, winnowing, grinding, baking, milking, ploughing, drawing water, and what is carried from one of them to the next.
+// is explained. Reaping, threshing, winnowing, grinding, baking, ploughing, drawing water, and what is carried from one of them to the next.
 import { WOOD, IRON, STRAW, DAUB } from './homes.js';
 import { TOOLS, drum, wicker } from './homestead.js';
 import { stick, put } from './goods.js';
@@ -18,9 +18,9 @@ const no = { solid: false },
   line = (b, l, r, o) => l.slice(1).forEach((q, i) => stick(b, l[i], q, r, o)),
   // ears and straw, tied in the middle, along z: the ears at -z
   sheaf = (b, k = 1) => {
-    drum(b, [0, 0, 0.5 * k], [0, 0, 0.02], 0.15 * k, { ...T, thin: 0.55, seed: 0.2 });
+    drum(b, [0, 0, 0.5 * k], [0, 0, 0.02], 0.15 * k, { ...T, course: 0.2, thin: 0.55, seed: 0.2 });
     drum(b, [0, 0, 0.03], [0, 0, -0.02], 0.09 * k, cord, 6);
-    drum(b, [0, 0, 0.02], [0, 0, -0.4 * k], 0.085 * k, { ...T, thin: 1.9, seed: 0.6 });
+    drum(b, [0, 0, 0.02], [0, 0, -0.4 * k], 0.085 * k, { ...T, course: 0.2, thin: 1.9, seed: 0.6 });
     for (let i = 0; i < 9; i++) {
       const a = i * 0.7,
         r = 0.05 + 0.11 * hash(i, 1, 1961);
@@ -359,12 +359,6 @@ export const USES = {
     { u: 0.62, end: [0.03, 1.0, 1.1], from: [0.05, 1.04, 0.15] },
     { u: 0.8, end: [0.03, 1.02, 1.1], from: [0.05, 1.04, 0.15] },
   ] }] }, // prettier-ignore
-  // on a low stool against her side, a hand going down as the other comes up
-  milk: { long: 0.95, seat: true, clip: 'sitting-idle', lean: 0.42, rests: 0.1, things: [1, -1].map(s => (
-    { thing: 'hold', hands: [s], keys: [
-      { u: 0, end: [s * 0.075, 0.6 + s * 0.03, 0.6], from: [s * 0.075, 0, 0.6], face: FWD },
-      { u: 0.5, end: [s * 0.075, 0.6 - s * 0.03, 0.6], from: [s * 0.075, 0, 0.6] },
-    ] })) }, // prettier-ignore
   // hand over hand on the rope of a well
   draw: { long: 1.7, lean: 0.14, things: [0, 1].map(i => (
     { thing: 'hold', hands: [i ? -1 : 1], keys: [

@@ -3,6 +3,10 @@
 import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+const tag = () => ({ style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, append() {}, prepend() {}, setAttribute() {}, addEventListener() {}, replaceChildren() {} }); // prettier-ignore
+globalThis.document ??= { createElement: tag, getElementById: () => null, head: tag(), body: tag() };
+globalThis.addEventListener ??= () => {};
+globalThis.matchMedia ??= () => ({ matches: false });
 const M = await import('hinterland/js/map.js'),
   { caves } = await import('hinterland/js/caves/where.js'),
   { Walker } = await import('base/walker.js'),
@@ -11,11 +15,11 @@ const M = await import('hinterland/js/map.js'),
 const at = l => l.map(v => v.toFixed(1)).join(', ');
 
 // Somebody walks along the points and says how far they got.
-export function walk(under, pts, max = 260) {
+export function walk(under, pts, max = 260, solids = []) {
   const p = { x: pts[0][0], y: 0, z: pts[0][2], yaw: 0 };
   p.y = under.floor(p.x, pts[0][1] + 0.6, p.z);
   const b = new Walker(p),
-    things = [{ d: { x: 0, y: 0, z: 0, yaw: 0 }, shape: under, solids: [] }],
+    things = [{ d: { x: 0, y: 0, z: 0, yaw: 0 }, shape: under, solids }],
     ground = { h: (x, z) => under.stand(x, p.y, z) ?? p.y, rock: () => 1, step: LEDGE };
   let i = 1,
     low = 0,
@@ -160,4 +164,82 @@ test('bats come out of a mouth that has a dark room behind it, and people camp o
     assert.ok(M.water(x, z) < M.sample(x, z) && ask.road(x, z) > 60, `${x}, ${z}`);
     assert.ok(g.near('camp', x, z, 40).length, `${x}, ${z}: no cave`);
   }
+});
+test('people who live in a cave have a dry bed each, and one can still walk in to their fire', async () => {
+  const { Caves } = await import('hinterland/js/caves/caves.js'),
+    { furnish } = await import('hinterland/js/caves/lodgers.js'),
+    g = new Caves({}, {}, {});
+  assert.equal(g.behind(0, 0), null);
+  for (const [x, z] of g.camps()) {
+    const c = g.behind(x, z),
+      { under } = c.plan;
+    for (const n of [1, 3, 5, 8]) {
+      const h = g.home(c, n),
+        [fx, fy, fz] = h.fire;
+      assert.equal(h.beds.length >= n && h.seats.length >= n, true, `${c.id}: ${n} people`);
+      for (const b of [...h.beds, ...h.seats]) {
+        assert.ok(under.d(b.x, b.y + 0.4, b.z) < 0, `${c.id}: in the rock, ${at([b.x, b.y, b.z])}`);
+        assert.ok(Math.hypot(b.x - fx, b.z - fz) > 0.9, `${c.id}: in the fire`);
+      }
+      for (const b of h.beds) for (const w of h.way) assert.ok(Math.hypot(b.x - w[0], b.z - w[2]) > 0.8, `${c.id}: a bed in the way`); // prettier-ignore
+      if (n === 5) {
+        const [d] = c.plan.doors,
+          [wx, , wz] = h.way.at(-1),
+          k = 1 / Math.hypot(wx - fx, wz - fz),
+          last = [fx + (wx - fx) * k, fy, fz + (wz - fz) * k],
+          r = walk(under, [[d.x, d.y, d.z], ...h.way.slice(1), last], 260, [...c.litter.solids, ...furnish(c.plan, h, n).solids]); // prettier-ignore
+        assert.equal(r.why, '', c.id);
+      }
+    }
+  }
+});
+test('through a whole day they come and go by the mouth, never through rock or fire, and sleep inside', async () => {
+  const { Caves } = await import('hinterland/js/caves/caves.js'),
+    { Outcasts } = await import('hinterland/js/outcasts.js'),
+    caves = new Caves({}, {}, {}),
+    o = new Outcasts({ caves, village: { b: { get: () => ({}) } } }),
+    [x, z] = caves.camps()[0],
+    cave = caves.behind(x, z),
+    { under } = cave.plan,
+    men = ['p11', 'p12', 'p13', 'p14'],
+    c = { id: 's1', x, z, men, cave };
+  let inside = 0,
+    out = 0;
+  men.forEach((_, i) => {
+    let was = null;
+    for (let t = 0; t < 2100; t++) {
+      const day = 40 + t / 2100,
+        q = o.where(c, i, day),
+        h = day % 1;
+      if (h > 0.83 || h < 0.03) assert.ok(q.in && q.asleep, `${h}: not in bed`);
+      if (q && was)
+        assert.ok(Math.hypot(q.x - was.x, q.z - was.z) < 2.2, `${h}: ${at([was.x, was.z, q.x, q.z])}`);
+      if (q?.in) {
+        inside++;
+        const [a, b] = [q.x - cave.o.x, q.z - cave.o.z],
+          [fx, , fz] = caves.home(cave, 4).fire;
+        assert.ok(under.d(a, q.y + 0.5, b) < 0.05, `${h}: in the rock`);
+        assert.ok(Math.hypot(a - fx, b - fz) > 0.7, `${h}: in the fire`);
+      } else if (q) out++;
+      was = q;
+    }
+  });
+  assert.ok(inside > 4000 && out > 100, `${inside} in, ${out} out`);
+});
+test('the bats of a cave leave as one, clear of the ground, and are gone after a while', async () => {
+  const { Birds } = await import('base/birds.js'),
+    seen = { eye: { x: 0, y: 5, z: -30 }, frustum: { intersectsSphere: () => true }, scene: { add() {} }, mat: () => ({}) }, // prettier-ignore
+    up = (x, z) => 0.4 * Math.max(0, z), // a hill behind the hole
+    b = new Birds(seen, { max: 300, ground: up }),
+    s = b.stream({ from: { x: 0, y: 1, z: 0 }, yaw: 0, n: 200, secs: 6 });
+  assert.ok(s.P.every(([x, y, z], i) => y > up(x, z) + (i > 12 ? 3 : 0)));
+  let most = 0;
+  for (let t = 0; t < 200 && b.streams.length; t += 0.05) {
+    b.update(0.05, { x: 0, y: 0, z: -30 });
+    most = Math.max(most, b.g.instanceCount);
+    for (let i = 0; i < b.g.instanceCount; i++) assert.ok(b.at.array[i * 4 + 1] > up(b.at.array[i * 4], b.at.array[i * 4 + 2]) - 0.6); // prettier-ignore
+  }
+  assert.ok(most > 180, `${most} at once`);
+  assert.equal(b.streams.length, 0);
+  assert.equal(b.g.instanceCount, 0);
 });

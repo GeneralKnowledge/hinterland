@@ -64,10 +64,10 @@ export function growing(stage) {
     [WEALD, floor(stage)],
   ];
   // An oasis has the forest's grass and reeds, since that is what they are.
-  const { grass, mid, reeds } = sets[1][1],
+  const { grass, mid, reeds, reedsFar } = sets[1][1],
     wet = reeds.only,
     { eye } = stage;
-  reeds.only = (x, z) => wet(x, z) || oasesNear(x, z, 140).length > 0;
+  reeds.only = reedsFar.only = (x, z) => wet(x, z) || oasesNear(x, z, 140).length > 0;
   // k: how much of it all is drawn. Nothing at all is worked out for plants that belong somewhere else.
   return {
     sets,
@@ -78,7 +78,7 @@ export function growing(stage) {
           set[n].quiet = w[land] <= 0.02;
         }
       if (w[ASHLAR] > 0.9 && oasesNear(eye.x, eye.z, 170).length)
-        for (const c of [grass, mid, reeds]) Object.assign(c, { amount: k, quiet: false });
+        for (const c of [grass, mid, reeds, reedsFar]) Object.assign(c, { amount: k, quiet: false });
     },
   };
 }

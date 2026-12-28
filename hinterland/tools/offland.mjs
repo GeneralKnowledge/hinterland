@@ -1,6 +1,7 @@
-// People who live off the land, and the paths they and the traveller wear: node hinterland/tools/offland.mjs [day] [work] [path] [hunt] [coal] [fish] [mill] [wheel] [heal]
+// People who live off the land, and the paths they and the traveller wear: node hinterland/tools/offland.mjs [day] [work] [path] [meet] [hunt] [coal] [fish] [mill] [wheel] [heal]
 // day: what each kind of them does with a day, that they get everywhere in time, and that nobody walks through water or a wall. path: the
-// traveller goes to a river again and again until it shows, stays away until it does not. work: pictures of all they do. LOOK=folder keeps pictures.
+// traveller goes to a river again and again until it shows, stays away until it does not. work: pictures of all they do. meet: somebody comes by.
+// LOOK=folder keeps pictures.
 import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
@@ -84,7 +85,8 @@ async function day() {
               const what = (was && Math.hypot(w.x - was.x, w.z - was.z) > 0.5 ? 'goes ' : '') + (w.act ?? '');
               acts[what] = (acts[what] ?? 0) + 1;
               if (was && Math.hypot(w.x - was.x, w.z - was.z) > 6) bad.push(`jumps ${Math.hypot(w.x - was.x, w.z - was.z).toFixed(1)} m on day ${d} at ${k / 1000}`); // prettier-ignore
-              if (kind !== 'fish' && water(w.x, w.z) > sample(w.x, w.z) + (kind === 'hunt' ? 0.6 : 0.25)) // hunters wade
+              if (kind !== 'fish' && water(w.x, w.z) > sample(w.x, w.z) + (kind === 'hunt' ? 0.6 : 0.25))
+                // hunters wade
                 bad.push(`in the water at ${k / 1000}`);
               was = w;
             }
@@ -221,7 +223,79 @@ async function paths() {
   say((await at()) === 0, `grown over after 70 days; kept, it was ${kept} characters`);
   await look('grown over');
 }
-for (const [k, f] of Object.entries({ day, work, path: paths }))
-  if (!only.some(o => ['day', 'work', 'path'].includes(o)) || only.includes(k)) await f();
+// Somebody comes by: how often, whether the two really stand together, on dry ground, and go home with what the other brought.
+async function meet() {
+  for (const kind of KINDS.filter(
+    k => k !== 'heal' && (!only.some(o => KINDS.includes(o)) || only.includes(k)),
+  )) {
+    const r = await p.evaluate(kind => {
+      const out = { houses: 0, days: 0, met: 0, bad: [], kinds: {}, eg: null };
+      for (const o of homes(kind).slice(0, 5)) {
+        go(o.x + 12, o.z + 12, 0.2);
+        const e = game.edge.lone.get(o.id),
+          { loners } = game.edge,
+          i = { coal: 1, wheel: 1 }[kind] ?? 0,
+          D0 = Math.floor(game.date());
+        if (!e || !loners.who(e, i, D0)) continue;
+        out.houses++;
+        for (let d = D0; d < D0 + 40; d++) {
+          out.days++;
+          const m = loners.meeting(e, d);
+          if (!m) continue;
+          out.met++;
+          out.kinds[m.s[1]] = (out.kinds[m.s[1]] ?? 0) + 1;
+          for (let k = 1; k < 10; k++) {
+            const at = d + m.at[0] + ((m.at[1] - m.at[0]) * k) / 10,
+              h = loners.where(e, i, at),
+              v = loners.stands(e, m, at - d),
+              far = h && Math.hypot(h.x - v.x, h.z - v.z);
+            if (!h || far < 0.6 || far > 2.6) out.bad.push(`${o.id} day ${d}: ${far?.toFixed(1)} m apart`);
+          }
+          let was = null;
+          for (let t = m.from; t < m.till; t += 0.0005) {
+            const v = loners.stands(e, m, t);
+            if (water(v.x, v.z) > sample(v.x, v.z) + 0.5) out.bad.push(`${o.id}: in the water`);
+            if (was && Math.hypot(v.x - was.x, v.z - was.z) > 4.5) out.bad.push(`${o.id}: jumps`);
+            was = v;
+          }
+          out.eg ??= { id: o.id, d, m: [m.from, ...m.at, m.till] };
+        }
+      }
+      return out;
+    }, kind);
+    say(!r.bad.length && r.met > 0, `${kind}: ${r.met} met on ${r.days} days at ${r.houses} houses, ${JSON.stringify(r.kinds)} ${r.bad.slice(0, 3)}`); // prettier-ignore
+    if (!r.eg) continue;
+    const l = await p.evaluate(({ id, d, m }) => {
+      const o = loneNear(-1500, 3200, 6500).find(o => o.id === id),
+        e = game.edge.lone.get(id) ?? (go(o.x + 12, o.z + 12, 0.2), game.edge.lone.get(id)),
+        w = game.edge.loners.meeting(e, d).p,
+        l = [],
+        hint = document.getElementById('hint');
+      game.st.T += d - Math.floor(game.date());
+      go(w[0] + 4, w[1] + 4, m[1] - 0.002, Math.PI / 4, -0.1);
+      for (let i = 0; i < 800; i++) {
+        game.update(0.09);
+        if (hint.textContent && l.at(-1) !== hint.textContent) l.push(hint.textContent);
+        if (i === 300) window.mid = [...game.crowd.list].filter(o => o.doing === 'caller').length;
+      }
+      return { l, mid };
+    }, r.eg);
+    say(l.mid === 1 && l.l.length > 2, `seen from beside: ${l.l.join(' ')}`);
+    await p.evaluate(({ id, d, m }) => {
+      const e = game.edge.lone.get(id),
+        w = game.edge.loners.meeting(e, d).p;
+      const v = game.edge.loners.stands(e, game.edge.loners.meeting(e, d), m[1] + 0.2 * (m[2] - m[1])),
+        a = Math.atan2(v.x - w[0], v.z - w[1]) + Math.PI / 2,
+        c = [(v.x + w[0]) / 2, (v.z + w[1]) / 2];
+      // from the side, with both to be seen past one's own shoulder
+      go(c[0] + Math.sin(a + 0.35) * 4, c[1] + Math.cos(a + 0.35) * 4, m[1] + 0.2 * (m[2] - m[1]), a, -0.08); // prettier-ignore
+      game.shell.play();
+      run(20);
+    }, r.eg);
+    await look('meet ' + kind);
+  }
+}
+for (const [k, f] of Object.entries({ day, work, path: paths, meet }))
+  if (!only.some(o => ['day', 'work', 'path', 'meet'].includes(o)) || only.includes(k)) await f();
 await b.close();
 s.close();

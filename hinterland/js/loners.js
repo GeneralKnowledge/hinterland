@@ -4,12 +4,14 @@
 // outskirts.js has their houses and boats; here is only who lives in them.
 import { deck } from './bridges.js';
 import { People } from 'base/people.js';
+import { AtHome } from 'base/athome.js';
 import { GEAR } from 'base/crowd.js';
 import { bearing } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
 import { sample, water } from './map.js';
 import { stroll } from 'base/winding.js';
-import { plan } from './offland.js';
+import { plan, within } from './offland.js';
+import { on, joins, said, aside, HOST } from './meetings.js';
 
 // [luck, most] for stroll(): the first way with a bend in it that does not lead through more water than the straight one does.
 function dryWay(a, b, k) {
@@ -171,8 +173,10 @@ export class Loners {
       { up: (x, z) => this.floor ?? this.#under(x, z), clear: () => true },
       { day, max: 14 },
     );
+    this.home = new AtHome();
     this.people.more = (add, now) => {
       for (const e of edge.lone.values()) this.#show(e, add, now);
+      this.#within(add, now);
       this.g.hunts?.show(add, this.world);
       this.g.drives?.show(add, this.world);
     };
@@ -235,9 +239,63 @@ export class Loners {
   #plan(e, i, date) {
     const key = date + ',' + i;
     if (e.plans?.[i]?.key === key) return e.plans[i].l;
-    const l = e.o.kind === 'heal' ? this.g.healing.plan(e, WALK * this.secs) : plan(this, e, i, date);
+    let l = e.o.kind === 'heal' ? this.g.healing.plan(e, WALK * this.secs) : plan(this, e, i, date);
+    if (i === HOST[e.o.kind]) {
+      // somebody may come by that day
+      const m = on(e.o, date),
+        o = m && !this.#gone(m.who) && joins(e, m, l, WALK * this.secs);
+      e.met = o ? { ...m, ...o } : null;
+      if (o) l = o.l;
+    }
     (e.plans ??= [])[i] = { key, l };
     return l;
+  }
+  #gone(id) {
+    return !!this.g.ledger.deeds({ kind: 'killed alone', to: 'guest/' + id }, 1)[0];
+  }
+  // Whoever comes to that house on that day, and when: meetings.js. Null if nobody does.
+  meeting(e, date) {
+    const i = HOST[e.o.kind];
+    if (i === undefined || !this.who(e, i, date + 0.5)) return null;
+    this.#plan(e, i, date);
+    return e.met;
+  }
+  stands(e, m, part) {
+    return this.#along(e, m.guest, part);
+  }
+  caller(m) {
+    const { people } = this.world.s,
+      { who: id } = m;
+    return (people[id] ??= {
+      id,
+      name: pick(NAMES[0], id, 1) + pick(NAMES[1], id, 2),
+      folk: 'alone',
+      job: m.s[1],
+      home: null,
+      health: 1,
+      bold: 0.2,
+      born: -34 - 36 * hash(id, 4, 1532),
+      grudge: {},
+      parents: [],
+      dye: pick([0, 6, 9, 10, 11, 12, 2, 14], id, 5),
+      hood: +(hash(id, 6, 1532) < 0.5),
+      seat: 'guest/' + id,
+    });
+  }
+  // The two of a meeting that is going on beside the traveller, and which of them p is.
+  #talking(p) {
+    const day = this.g.date(),
+      date = Math.floor(day),
+      part = day - date;
+    for (const e of this.edge.lone.values()) {
+      const m = this.meeting(e, date);
+      if (!m || part < m.from || part > m.till) continue;
+      const v = this.caller(m),
+        h = this.who(e, HOST[e.o.kind], day);
+      if (v.dead || !h || (p && p !== v && (p !== h || part < m.at[0] || part > m.at[1]))) continue;
+      if (p || D([this.g.st.x, this.g.st.z], m.p) < 13) return { m, v, h, part };
+    }
+    return null;
   }
   // When a watermill's gate is lifted, and when it is shut, that day.
   gate(e, date) {
@@ -294,6 +352,32 @@ export class Loners {
     const date = Math.floor(day),
       part = day - date;
     return this.#along(e, this.#plan(e, i, date), part);
+  }
+  // The same for whoever is indoors: { at, secs } for base/athome.js, or null.
+  inside(e, i, day) {
+    const date = Math.floor(day),
+      part = day - date,
+      l = this.#plan(e, i, date);
+    let k = l.length - 1;
+    while (k > 0 && l[k].t > part) k--;
+    if (!l[k].in) return null;
+    const since = l[k].t + (k ? D(l[k - 1].p, l[k].p) / WALK / this.secs : 0);
+    if (part < since) return null;
+    return { at: within(l, k, part, since, this.secs), secs: (part - since) * this.secs };
+  }
+  // Behind the door that is open.
+  #within(add, day) {
+    const now = this.g.indoors?.now,
+      dt = Math.max(0, (day - (this.saw ?? day)) * this.secs),
+      e = now && [...this.edge.lone.values()].find(e => `lone ${e.o.id}` === now.h.id);
+    this.saw = day;
+    if (!e) return;
+    const l = [0, 1].slice(0, this.pair(e) ? 2 : 1).flatMap(i => {
+      const p = this.who(e, i, day),
+        at = p && this.inside(e, i, day);
+      return at ? [{ id: p.id, p, ...at }] : [];
+    });
+    for (const { id, ...at } of this.home.update(now, dt, l)) add(this.world, l.find(o => o.id === id).p, { ...at, gear: GEAR.none, doing: 'home' }); // prettier-ignore
   }
   // Where a list of places puts somebody at that time of day.
   #along(e, l, part) {
@@ -369,6 +453,12 @@ export class Loners {
         this.floor = null;
       } else add(this.world, p, { ...o, doing: p.job });
     }
+    const date = Math.floor(day),
+      m = this.meeting(e, date);
+    if (m && day - date > m.from && day - date < m.till) {
+      const p = this.caller(m);
+      if (!p.dead) add(this.world, p, { ...this.stands(e, m, day - date), doing: 'caller' });
+    }
     const v = e.o.kind === 'heal' && this.g.healing.guests(day % 1);
     if (v) add(this.world, v.p, { ...this.#along(e, v.l, day % 1), doing: 'guest' });
   }
@@ -379,6 +469,14 @@ export class Loners {
   update(dt, day, st, playing) {
     this.world.s.hour = day * 24;
     this.people.update(dt, day, st, playing);
+    if (!playing || this.g.watch?.on || (this.wait = (this.wait ?? 0) - dt) > 0) return;
+    this.wait = 0.4;
+    const o = this.#talking(),
+      s = o && said(o.m, o.part, o.h.name, o.v.name),
+      key = s && `${o.v.id} ${o.m.day} ${s.n}`;
+    if (!s || key === this.heard) return;
+    this.heard = key;
+    this.g.hint(`${o[s.by].name}: “${s.text}”`, 6);
   }
   #struck(p, hurt) {
     p.health -= hurt;
@@ -400,6 +498,8 @@ export class Loners {
     if (p.of) return this.g.village.line(p.of, n);
     const gone = this.g.ledger.deeds({ kind: 'killed alone', to: p.seat }, 1)[0];
     if (this.world.s.you.alone < -0.2) return 'Go away. Please.';
+    const o = this.#talking(p);
+    if (o) return aside(o.m, p === o.v, n, o.h.name, o.v.name);
     const own = this.g.life?.says(p, n);
     if (own) return own;
     const caught = this.g.traps.says(p, n);

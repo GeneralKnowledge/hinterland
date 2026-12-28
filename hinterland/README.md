@@ -49,6 +49,8 @@ is never on the map and nothing says where it is.
   first, the floor is used as long as there is a rick. `js/homesteads/spots.js` says where each thing stands and how one gets there round the houses,
   `js/homesteads/work.js` draws what they work with. `js/offland.js` does the same for those who live alone: water from the nearest bank, sticks from the wood,
   goods to the road. `js/paths.js` wears the ways all of them take, and the traveller's own, into the ground. To look: `tools/homesteads.mjs day`, `tools/offland.mjs`.
+- `js/finds.js` is what there is to come across in the woods: the trails deer wear from their glade to the thicket and the brook (`haunts`), a deer the wolves
+  killed in the night with crows on it, its bones for a week after, and the cold fire where a hunter halts. All of it follows from the square and the date.
 - `js/lone.js` says where fishermen, hunters, charcoal burners and millers live, and clears the ground and treads the paths there. `js/loners.js` is who they are and
   what they do all day: `where(e, i, day)` follows from the hour alone. Whoever is killed stays dead (`killed alone` in the ledger), and somebody else moves in 45 days later.
 - `js/millpond.js` finds the stretch of brook where a watermill can stand and shapes its ground: the bank, the pond, the way the water goes on.

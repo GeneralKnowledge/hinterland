@@ -33,6 +33,7 @@ import { POWERS } from './powers.js';
 import { Craft } from './craft.js';
 import { Traps } from './traps.js';
 import { Salvage } from './salvage.js';
+import { Finds } from './finds.js';
 import { Errands } from './errands.js';
 import { Life } from './life.js';
 import { Cult } from './hollow/cult.js';
@@ -179,6 +180,7 @@ g.standing.mood = (a, b) => {
 };
 join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by the road
 join(g, { craft: new Craft(g) });
+join(g, { finds: new Finds(g) }); // deer trails, what the wolves left, cold fires
 join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
 join(g, { errands: new Errands(g) });
 // Whoever stands somewhere for a reason of their own speaks of that.

@@ -52,7 +52,11 @@ export class Haulage {
   #t = 0;
   constructor(g) {
     this.g = g;
-    for (const c of g.cities) this.who.push(() => this.#carriers(c));
+    for (const c of g.cities)
+      this.who.push(
+        () => this.#carriers(c),
+        () => c.street?.hauls() ?? [],
+      );
     g.yard.teams.push(() => [...this.#with.values()].filter(b => b.near).map(b => b.beast));
   }
   // The city's own: those who have something to fetch today, from the morning on.

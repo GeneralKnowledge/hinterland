@@ -7,6 +7,7 @@ import { GEAR } from 'base/crowd.js';
 import { bearing } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
 import { sample, water } from './map.js';
+import { place, rim } from './millpond.js';
 
 const NAMES = [
   [
@@ -37,7 +38,13 @@ const TAG = 922,
   EMPTY = 45,
   WALK = 1.25,
   OWN = ['-1,1:2', '-1,1:3'],
-  JOBS = { fish: ['fisher', 'mate'], coal: ['burner', 'sawyer'], mill: ['miller'], hunt: ['hunter'] },
+  JOBS = {
+    fish: ['fisher', 'mate'],
+    coal: ['burner', 'sawyer'],
+    mill: ['miller'],
+    wheel: ['waterman', 'helper'],
+    hunt: ['hunter'],
+  },
   pick = (l, a, b) => l[Math.floor(hash(a, b, 1531) * l.length)],
   D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const SAY = {
@@ -89,6 +96,22 @@ const SAY = {
     'Do not stand in front of them. They are slower than they look, until they are not.',
     'No wind yesterday. Too much the day before. It has been a mill like that all year.',
     'When the stones run dry you can smell it. Then you run as well.',
+  ],
+  waterman: [
+    'Lift the one gate and it turns. Lift the other and it stops. My whole life is those two boards.',
+    'The one with sails waits for wind. I had wind once. I shut the door on it.',
+    'I dig the pond out every few years. You would not believe how much of a hill comes down a brook.',
+    'They bring it in sacks and take it home in sacks, and in between they think I have eaten it.',
+    'In a dry summer I grind for an hour, and then we both wait, the pond and I.',
+    'There are eels by the boards. I did not tell you that.',
+    'You stop hearing it. You wake up when it stops.',
+  ],
+  helper: [
+    'My arms are flour to here. It does not come off, it only goes to dough.',
+    'Do not lean on the rail. It is there to look at.',
+    'Something is always leaking. If nothing is leaking, the pond is empty.',
+    'I count the sacks out loud, so that they hear me counting.',
+    'We shut the gate at dusk. Then you can hear the frogs.',
   ],
 };
 export class Loners {
@@ -171,6 +194,7 @@ export class Loners {
   pair(e) {
     return (
       e.o.kind === 'coal' ||
+      e.o.kind === 'wheel' ||
       !!this.g.life?.lives(e.o.id, 1) ||
       (e.o.kind === 'fish' && hash(e.o.k, 6, 1532) < 0.6)
     );
@@ -277,6 +301,43 @@ export class Loners {
       add(0.45 + 0.03 * h(3), sacks, { act: 'fixing-kneeling', yaw: e.yawTo(sacks, [1.5, q.deep + 2.5]) });
       add(0.52, pole, { act: 'idle-listening', yaw: e.yawTo(pole, [-1, q.pole[1] + 0.1]) });
       add(0.6, door, { in: true });
+    } else if (o.kind === 'wheel') {
+      // One opens the gate in the morning and shuts it at dusk, and looks at it in between; the other sees to the sacks, and to the eels.
+      const q = e.stack,
+        door = spot(q.door),
+        gate = spot(q.gate),
+        sacks = spot(q.sacks),
+        seat = spot(q.seat),
+        [T0, T1] = this.#gate(e, date),
+        lift = e.yawTo(gate, [q.gate[0], q.gate[1] + 4]),
+        pile = e.yawTo(sacks, [q.sacks[0], -q.deep]),
+        bank = place(o, 9, rim(o, 9)),
+        over = place(o, 9, 0),
+        look = Math.atan2(bank[0] - over[0], bank[1] - over[1]),
+        go = D(door, gate) / WALK / this.secs;
+      add(-1, door, { in: true });
+      if (!i) {
+        add(T0 - go, gate, { act: 'interact', yaw: lift });
+        add(T0 + 0.012, door, { in: true });
+        add(0.17 + 0.02 * h(1), sacks, { act: 'idle-foldarms', yaw: o.yaw });
+        add(0.23, door, { in: true });
+        add(0.33 + 0.02 * h(2), gate, { act: 'idle-listening', yaw: lift });
+        add(0.37, seat, { act: 'sitting-idle', yaw: o.yaw });
+        add(0.43, door, { in: true });
+        add(T1 - go, gate, { act: 'interact', yaw: lift });
+        add(T1 + 0.012, door, { in: true });
+      } else {
+        add(0.05 + 0.02 * h(3), sacks, { act: 'fixing-kneeling', yaw: pile });
+        add(0.1, door, { in: true, gear: GEAR.pack });
+        add(0.15, sacks, { act: 'fixing-kneeling', yaw: pile });
+        add(0.21, bank, { act: 'kneel', yaw: look, gear: GEAR.basket });
+        add(0.27, door, { in: true, gear: GEAR.basket });
+        add(0.38, seat, { act: 'sitting-idle', yaw: o.yaw });
+        add(0.42, sacks, { act: 'idle-foldarms', yaw: pile });
+        add(0.47, door, { in: true, gear: GEAR.pack });
+        add(0.58 + 0.02 * h(4), bank, { act: 'sitting-idle', yaw: look });
+        add(0.7, door, { in: true });
+      }
     } else {
       const q = e.stack,
         door = spot(q.door),
@@ -318,6 +379,16 @@ export class Loners {
     }
     (e.plans ??= [])[i] = { key, l };
     return l;
+  }
+  // When a watermill's gate is lifted, and when it is shut, that day.
+  #gate(e, date) {
+    return [0.03 + 0.02 * hash(e.o.k, date % 97, 1535), 0.64 + 0.03 * hash(e.o.k, 40 + (date % 97), 1535)];
+  }
+  // Whether the wheel turns: not at night, and not when there is nobody left to lift the gate.
+  grinds(e, day) {
+    const date = Math.floor(day),
+      [a, b] = this.#gate(e, date);
+    return day - date > a + 0.004 && day - date < b + 0.004 && !!this.who(e, 0, day);
   }
   // A way round through the woods that ends where it began, over dry ground that is not too steep.
   #round(e, date, home) {

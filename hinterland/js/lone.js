@@ -1,5 +1,5 @@
 // Where those live who live by themselves: fishermen round every lake, hunters off in the woods with a path of their own to the road, a healer,
-// charcoal burners, and the windmills outside the villages with whoever keeps them.
+// charcoal burners, and the mills outside the villages, by wind or by water (millpond.js), with whoever keeps them.
 // Only where, and how the ground is there: outskirts.js builds them and says what they do all day. The ground asks this file (map.js), and
 // this file asks the ground as it was before anybody lived there, through `ask`, so neither has to wait for the other.
 import { far } from 'base/lanes.js';
@@ -7,6 +7,7 @@ import { hash, noise, smooth, lerp } from 'base/random.js';
 import { shire, mereOf, mere, mine, brook, SIZE } from 'weald/js/shire.js';
 import { WIND } from 'base/dunes.js';
 import { LAKE } from './lands.js';
+import { millpond, basin, held } from './millpond.js';
 
 export const ask = { ground: null, water: null, road: null, ways: null, wood: null, apart: null }; // map.js fills this in
 const D = (a, b, x, z) => Math.hypot(a - x, b - z),
@@ -222,6 +223,17 @@ function within(i, j) {
   const c = coal(i, j, o, l);
   if (c) l.push(c);
   l.push(...o.places.map((p, k) => mill(p, k, o, l)).filter(Boolean));
+  for (const p of o.places) {
+    // most villages with a brook that will do it have a mill on it, also some that have one on the hill
+    const wind = l.some(e => e.of === p.id);
+    if (!p.folk || hash(Math.round(p.x), Math.round(p.z), 1440) > (wind ? 0.6 : 1)) continue;
+    const c = millpond(p, o, l, ask);
+    if (!c) continue;
+    const { yaw } = c;
+    trail(c);
+    c.yaw = yaw; // it stands as the water does, whichever way the road is
+    l.push(c);
+  }
   known.set(key, l);
   return l;
 }
@@ -357,7 +369,7 @@ let tx = NaN,
   tz = NaN,
   now = NONE,
   busy = false;
-export const L = { clear: 0, worn: 0 };
+export const L = { clear: 0, worn: 0, wet: 0 };
 function tile(i, j) {
   const key = i + ',' + j;
   let l = tiles.get(key);
@@ -384,10 +396,7 @@ function tile(i, j) {
   tiles.set(key, l);
   return l;
 }
-// The height with somebody living there, and in L how far the trees have been cleared and how bare it is trodden.
-export function lived(x, z, h) {
-  L.clear = L.worn = 0;
-  if (busy || far.on) return h;
+const about = (x, z) => {
   const i = Math.floor(x / TILE),
     j = Math.floor(z / TILE);
   if (i !== tx || j !== tz) {
@@ -395,10 +404,27 @@ export function lived(x, z, h) {
     tx = i;
     tz = j;
   }
-  if (now === NONE) return h;
+  return now;
+};
+// How high the water of a millpond stands there, or null.
+export function pond(x, z) {
+  if (busy) return null;
+  for (const { o } of about(x, z))
+    if (o?.kind === 'wheel') {
+      const y = held(o, x, z);
+      if (y !== null) return y;
+    }
+  return null;
+}
+// The height with somebody living there, and in L how far the trees have been cleared and how bare it is trodden.
+export function lived(x, z, h) {
+  L.clear = L.worn = L.wet = 0;
+  if (busy || far.on) return h;
+  if (about(x, z) === NONE) return h;
   const n = noise(x / 5, z / 5, 1413);
   for (const { o, t } of now) {
-    if (o) {
+    if (o?.kind === 'wheel') h = basin(o, x, z, h, L);
+    else if (o) {
       const d = D(o.x, o.z, x, z);
       if (d < o.clear + 16) {
         if (o.flat) h = lerp(h, o.y, 0.96 * (1 - smooth(o.flat, o.flat + 13, d)));

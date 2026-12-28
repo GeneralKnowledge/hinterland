@@ -41,6 +41,7 @@ import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
 import { Keeping } from './keeping.js';
 import { Healing } from './healer.js';
+import { Creed } from './creed.js';
 import { walking } from './game/walking.js';
 import { taking } from './game/taking.js';
 import { beaten } from './game/beaten.js';
@@ -146,6 +147,7 @@ const g = {
 join(g, country(g));
 join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
+join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
 g.standing.mood = (a, b) => {
   const { trade } = g.roads,
     S = trade?.s.sides;

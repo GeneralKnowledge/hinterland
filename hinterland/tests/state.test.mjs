@@ -42,6 +42,8 @@ test('games from before saves had a number', () => {
   assert.deepEqual(s.task, [{ node: 'n1', step: 2, kind: 'waiting' }]);
   assert.equal(read({ ...played, axe: 1, sword: 1, task: [] }).sword, 1);
 });
+test('whoever played before there were lives to choose from is nobody in particular', () =>
+  assert.equal(read({ ...played, axe: 1, version: 2 }).life, null));
 test('whoever had a sword when there was only one still has it', () => {
   const st = restore(fresh(), read({ ...played, axe: 1, sword: 1, version: 1 }));
   assert.deepEqual([st.arms, st.sword, st.dress.cloak], [[2, 1], 1, 'red']);

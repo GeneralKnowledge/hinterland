@@ -97,7 +97,7 @@ export function frame(g) {
     U.uCover.value.y = Math.max(1200, eye.y + 900); // the higher, the further one sees; and the clouds stay overhead
     if (playing) standing.fade(dt / DAY);
     look.inside += (body.room - look.inside) * (1 - Math.exp(-dt / 1.1));
-    look.sit += ((resting ? 1 : 0) - look.sit) * (1 - Math.exp(-dt * 2.2));
+    look.sit += ((resting || g.life.sits ? 1 : 0) - look.sit) * (1 - Math.exp(-dt * 2.2));
     body.dip *= Math.exp(-dt * 5);
     g.shell.hands.poll(dt);
     look.since += dt;
@@ -123,6 +123,7 @@ export function frame(g) {
     const v = Math.hypot(body.vx, body.vz),
       how = { day: date(), playing, rate, mist: air.mist, v, calm: sky.sun.y > 0 ? 1 - 0.8 * air.rain : 0.1 };
     if (playing && !g.flight.on && !inside()) errands.update(dt);
+    if (!inside()) g.life.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     craft.update(dt, { day: how.day, playing: playing && !g.flight.on && !inside() });
     for (const p of folk())
       if (!deep && (!room || p === vale)) p.update(dt, g.flight.on ? { ...how, playing: false } : how);

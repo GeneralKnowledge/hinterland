@@ -109,6 +109,9 @@ export class Teller {
           ` keep the cow ${b.get(e.what)?.name}, for half the milk.`,
         ],
         tookcow: () => [W(e.by), ' fetches the cow ', `${b.get(e.what)?.name}`, ' back from ', W(e.to), '.'],
+        lostkey: () => [W(e.by), ' has lost a key.'],
+        foundkey: () => [W(e.by), ' finds the lost key and brings it back to ', W(e.to), '.'],
+        keptkey: () => [W(e.by), ' finds the lost key of ', W(e.to), ' and says nothing.'],
         envies: () => [W(e.by), ' resents how much ', W(e.to), ' has.'],
         stood: () => [
           W(e.by),
@@ -293,6 +296,7 @@ export class Teller {
       justice: ['To settle something with ', x],
       marry: ['Somebody to marry'],
       lead: ['To lead the place'],
+      key: ['The key back that was lost'],
       care: ['Somebody at home to get well'],
     }[w.what];
   }

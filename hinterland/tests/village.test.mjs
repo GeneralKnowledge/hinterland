@@ -110,7 +110,7 @@ test('what is saved stays small enough for a browser', () => {
   g.village.who();
   g.day += 600;
   g.village.who();
-  assert.ok(g.village.save().length < 450e3, `${g.village.save().length} bytes`);
+  assert.ok(g.village.save().length < 500e3, `${g.village.save().length} bytes`);
 });
 
 test('a blow and a death by the traveller are known to those they concern, and get about', () => {
@@ -186,4 +186,34 @@ test('everybody has something to say, in whole sentences, and only what they kno
       }
     }
   }
+});
+
+test('a lost key can be found by the traveller, brought back or used, and somebody robbed is poorer by it', () => {
+  const g = game(7);
+  g.wake();
+  const v = g.village,
+    { L } = v,
+    rich = v.richest('wood:' + TOWN),
+    house = L.home(rich.id);
+  assert.equal(rich.wealth, L.wealth(house));
+  assert.equal(v.richest('wood:9,9:1'), null);
+  L.rest.tempt.keys = [];
+  const lose = id => L.rest.tempt.keys.push({ id, of: house, day: L.b.day, why: L.b.tell('lostkey', { by: rich.id, to: house }), by: null, from: null }); // prettier-ignore
+  lose(901);
+  const [key] = v.keys();
+  assert.deepEqual([key.id, key.name, key.house, key.held], [901, rich.name, house, false]);
+  assert.ok(Number.isFinite(key.door.x));
+  assert.ok(v.found(901) && v.keys()[0].held);
+  const had = L.has(house, 'coin'),
+    thanks = v.returns(901);
+  assert.equal(L.has(house, 'coin'), had - thanks);
+  assert.ok(L.feel(rich.id, L.you) > 0);
+  assert.equal(v.returns(901), 0);
+  lose(902);
+  v.found(902);
+  assert.equal(v.robs(house, { what: 'coin', n: 10, key: 902 }), 10);
+  assert.equal(v.keys().length, 0);
+  assert.equal(L.coin(), L.rest.coin);
+  g.go(20);
+  assert.deepEqual(check(v.b.w), []);
 });

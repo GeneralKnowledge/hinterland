@@ -1,0 +1,316 @@
+// Does a life work from beginning to end? Lives it the way somebody at the keys would, only faster: node hinterland/tools/life.mjs [title] [fisher] [debt] [king]
+// title: choosing one, on a phone. fisher: rowing out, fishing, stepping ashore, selling, paying. debt: not paying. king: hearing people, going out
+// with guards, and forty days ruled well and forty not ruled at all. LOOK=folder keeps pictures.
+import path from 'node:path';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import { serve, browser } from '../../base/tools/browser.mjs';
+const { devices } = createRequire(import.meta.url)('playwright'),
+  only = process.argv.slice(2),
+  { LOOK } = process.env,
+  s = await serve(path.resolve(import.meta.dirname, '../..')),
+  b = await browser();
+if (LOOK) fs.mkdirSync(LOOK, { recursive: true });
+const say = (ok, what) => {
+  console.log(`${ok ? 'fine ' : 'FAULT'} ${what}`);
+  if (!ok) process.exitCode = 1;
+};
+async function open(ctx, test = true) {
+  const p = await (await b.newContext(ctx)).newPage();
+  p.on('pageerror', e => say(false, e.stack));
+  await p.addInitScript(test => {
+    window.BASE_TEST = test;
+    window.BASE_DETAIL = 64;
+    window.run = n => {
+      for (let i = 0; i < n; i++) game.update(1 / 30);
+    };
+    window.hand = like => game.life.hands(game.st).find(h => like.test(h.label));
+    window.reply = like =>
+      [...document.querySelectorAll('button')].find(
+        e => e.getClientRects().length && !e.closest('[hidden]') && like.test(e.textContent),
+      );
+  }, test);
+  await p.goto(s.url + 'hinterland/index.html');
+  await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
+    timeout: 200000,
+  });
+  return p;
+}
+const look = async (p, name) => {
+  if (!LOOK) return;
+  await p.evaluate(() => {
+    game.update(0.001);
+    game.draw(true);
+  });
+  await p.screenshot({ path: path.join(LOOK, name + '.png') });
+};
+// A fisherman in a world that is always the same.
+const fisher = async p => {
+  await p.evaluate(async () => {
+    const { Fisher } = await import('./js/life/fisher.js');
+    await game.life.begin(Fisher, { seed: 525478 });
+    game.shell.play();
+    game.weather.next = 1e9;
+    run(20);
+  });
+  return p;
+};
+async function title() {
+  const p = await open({ ...devices['iPhone 13'], deviceScaleFactor: 1 }, false);
+  await look(p, 'title');
+  const tap = like => p.evaluate(l => reply(new RegExp(l)).click(), like);
+  await tap('^Begin$');
+  await p.waitForSelector('button:text-is("A fisherman")');
+  await look(p, 'who');
+  await tap('^A fisherman');
+  await p.waitForSelector('button:has-text("Begin"):visible', { timeout: 60000 });
+  await look(p, 'story');
+  await tap('^Begin$');
+  await p.waitForFunction(() => game.shell.playing, null, { timeout: 20000 });
+  const got = await p.evaluate(() => {
+    const { hut } = game.life.now;
+    return Math.hypot(game.st.x - hut.x, game.st.z - hut.z);
+  });
+  say(got < 20, `begins ${got.toFixed(0)} m from the hut`);
+  await p.waitForTimeout(1500);
+  await look(p, 'first');
+}
+async function fishing() {
+  const p = await fisher(await open({ viewport: { width: 640, height: 400 } }));
+  await look(p, 'hut');
+  const out = await p.evaluate(() => {
+    const { st } = game,
+      f = game.life.now,
+      { e } = f,
+      [x, z] = e.to(e.end.x, e.end.z + 0.6);
+    game.set({ x, z, y: game.ground.h(x, z), yaw: f.hut.yaw });
+    run(8);
+    const h = hand(/boat/);
+    h?.act();
+    run(5);
+    return { h: !!h, aboard: !!f.aboard, wet: st.y - f.hut.level };
+  });
+  say(out.h && out.aboard, 'one can get into the boat from the landing stage');
+  await p.keyboard.down('KeyW');
+  const far = await p.evaluate(() => {
+    const { st } = game,
+      { water } = game.life.now,
+      D = q => Math.hypot(q.x - st.x, q.z - st.z),
+      from = { x: st.x, z: st.z };
+    for (let i = 0; i < 90; i++) {
+      const q = [...water.shoal].sort((a, b) => D(a) - D(b))[0];
+      if (D(q) < 8) break;
+      st.yaw = Math.atan2(st.x - q.x, st.z - q.z);
+      run(15);
+    }
+    return { rowed: D(from), left: Math.min(...water.shoal.map(D)) };
+  });
+  await p.keyboard.up('KeyW');
+  say(far.rowed > 15 && far.left < 9, `${far.rowed.toFixed(0)} m rowed, to where the rings are`);
+  await look(p, 'rowed');
+  const got = await p.evaluate(() => {
+    const f = game.life.now,
+      { water, s } = f;
+    let n = 0;
+    for (; n < 30 * 150; n++) {
+      const l = water.line;
+      if (!l || ((l.state === 'bite' || l.state === 'tired') && l.t > 0.35)) game.life.strike();
+      run(1);
+    }
+    return { n: Object.values(s.fish).reduce((a, b) => a + b, 0), word: game.life.now.word };
+  });
+  say(got.n >= 1, `${got.n} fish in two and a half minutes`);
+  await p.evaluate(() => {
+    const { water } = game.life.now;
+    for (let n = 0; n < 900 && water.line?.state !== 'wait'; n++) {
+      if (!water.line) water.cast();
+      run(1);
+    }
+    run(12);
+  });
+  await look(p, 'line');
+  const shore = await p.evaluate(() => {
+    const f = game.life.now,
+      { st } = game;
+    f.water.reel();
+    // the net, and the whole of what is there kept and taken up again
+    hand(/Set the net/).act();
+    const kept = structuredClone(game.shell.state());
+    game.recall(kept);
+    game.settle(true);
+    const f2 = game.life.now;
+    const other = f2 !== f && f2.s.net.state === 'down';
+    f2.water.board();
+    run(3);
+    const [x, z] = f2.e.to(f2.e.end.x + 1.55, f2.e.end.z + 1.6);
+    Object.assign(f2.s.boat, { x, z });
+    Object.assign(st, { x, z });
+    run(3);
+    const h = hand(/ashore/);
+    h?.act();
+    run(30);
+    return { other, h: !!h, dry: st.y - f2.hut.level, aboard: f2.aboard };
+  });
+  say(shore.other, 'a game that is kept knows who one is, and where the net is');
+  say(shore.h && !shore.aboard && shore.dry > 0.2, `ashore again, ${shore.dry.toFixed(2)} m above the water`);
+  const mate = await p.evaluate(() => {
+    const f = game.life.now,
+      { e, s } = f,
+      l = game.edge.loners.world;
+    const q = game.edge.loners.who(e, 1, game.date());
+    return {
+      name: q.name === s.mate.name,
+      alone: game.edge.loners.who(e, 0, game.date()),
+      say: [0, 1, 2, 3].map(n => l.talk({ p: q }, n)),
+    };
+  });
+  say(mate.name && mate.alone === null, `at home: ${mate.say.join(' / ')}`);
+  // to the town on foot, as the crow flies, and a little to one side whenever something is in the way
+  await p.evaluate(() => game.visit(game.life.now.start()));
+  await p.keyboard.down('KeyW');
+  const way = await p.evaluate(() => {
+    const f = game.life.now,
+      { st } = game,
+      D = () => Math.hypot(st.x - f.store().x, st.z - f.store().z);
+    let n = 0,
+      off = 0;
+    for (; n < 700 && D() > 8; n++) {
+      const x = st.x,
+        z = st.z;
+      st.yaw = Math.atan2(st.x - f.store().x, st.z - f.store().z) + off;
+      run(15);
+      off = Math.hypot(st.x - x, st.z - z) < 0.3 ? (off || 0.4) * -1.5 : off * 0.6;
+      if (Math.abs(off) > 3) off = 0.5;
+    }
+    return { left: D(), min: n / 120 };
+  });
+  await p.keyboard.up('KeyW');
+  say(
+    way.left < 9,
+    `on foot to the town's store in ${way.min.toFixed(1)} minutes, ${way.left.toFixed(0)} m left`,
+  );
+  const shop = await p.evaluate(async () => {
+    const f = game.life.now,
+      { st } = game;
+    run(10);
+    st.bag.coin = 30;
+    const h = hand(/Sell/);
+    h?.act();
+    return { h: h?.label, food: f.N.stock.food };
+  });
+  await look(p, 'counter');
+  const sold = await p.evaluate(food => {
+    const f = game.life.now,
+      { st } = game;
+    reply(/^Sell all/)?.click();
+    const mid = st.bag.coin,
+      more = f.N.stock.food > food;
+    return { mid, more, page: document.querySelector('.leaf:not([hidden])')?.textContent };
+  }, shop.food);
+  say(sold.mid > 30 && sold.more, `sold for ${sold.mid - 30}, and it is in the town's store: ${sold.page}`);
+}
+async function debt() {
+  const p = await fisher(await open({ viewport: { width: 320, height: 200 } }));
+  const got = await p.evaluate(() => {
+    const f = game.life.now,
+      { st } = game,
+      heard = [];
+    const { hint } = game.shell;
+    game.shell.hint = (t, n) => (heard.push(t), hint.call(game.shell, t, n));
+    for (let d = 0; d < 8; d++) {
+      st.T = Math.floor(st.T) + 0.7;
+      const [x, z] = f.e.to(...f.e.end.door);
+      game.set({ x, z });
+      run(8);
+      const h = hand(/sleep/);
+      if (!h) return { d, heard, hands: f.hands(st) };
+      st.T = Math.floor(st.T) + 1.05;
+      run(400);
+    }
+    return {
+      heard,
+      taken: f.s.owe.taken,
+      boat: f.s.boat,
+      notes: f.notes(),
+      says: f.says({ seat: f.s.hut + '/1' }, 0),
+    };
+  });
+  say(got.taken && !got.boat, 'whoever does not pay loses the boat');
+  console.log(JSON.stringify(got, null, 1));
+}
+async function king() {
+  const p = await open({ viewport: { width: 640, height: 400 } });
+  const reign = seed =>
+    p.evaluate(async seed => {
+      const { King } = await import('./js/life/king.js');
+      await game.life.begin(King, { seed });
+      game.shell.play();
+      game.weather.next = 1e9;
+      run(30);
+    }, seed);
+  await reign(77);
+  await look(p, 'throne');
+  const sat = await p.evaluate(() => {
+    const f = game.life.now,
+      n = f.s.court.length,
+      seen = game.cities.flatMap(c => c.people.list).filter(o => o.p.job === 'guest').length;
+    hand(/Sit/).act();
+    run(30);
+    return { n, seen, sits: f.sits, says: [...f.leaf.body.children].map(e => e.textContent) };
+  });
+  await look(p, 'court');
+  say(
+    sat.n > 0 && sat.seen === sat.n,
+    `${sat.n} waiting before the seat, and ${sat.seen} of them to be seen`,
+  );
+  say(sat.sits, `sitting: ${sat.says.join(' / ')}`);
+  const out = await p.evaluate(() => {
+    const f = game.life.now,
+      { trade } = f;
+    while (f.s.court.length) f.leaf.body.querySelector('button').click();
+    reply(/four guards/).click();
+    f.leaf.el.querySelector('.shut').click();
+    const [l] = trade.route(
+        f.seat.id,
+        trade.set.nodes.find(n => n.kind === 'town' && trade.route(f.seat.id, n.id)).id,
+      ),
+      [x, z] =
+        trade.ways[l[0]].way.find(q => Math.hypot(q[0] - f.at.x, q[1] - f.at.z) > 330) ??
+        trade.ways[l[0]].way[0];
+    game.visit({ x, z, yaw: 0, pitch: 0 });
+    run(420);
+    return game.crowd.list.filter(o => o.party && Math.hypot(o.x - game.st.x, o.z - game.st.z) < 25).length;
+  });
+  say(out >= 3, `${out} guards go along outside the walls`);
+  await look(p, 'guards');
+  const days = {};
+  for (const how of ['well', 'not at all']) {
+    await reign(77);
+    days[how] = await p.evaluate(how => {
+      const f = game.life.now,
+        { s, trade } = f;
+      for (let d = 0; d < 40 && !s.fallen; d++) {
+        game.st.T = Math.floor(game.st.T) + 1.1;
+        game.roads.advance();
+        f.wait = 0;
+        f.update(1, { playing: false });
+        f.leaf.start();
+        if (how === 'well') while (s.court.length) f.leaf.body.querySelector('button').click();
+      }
+      return s.fallen
+        ? -1
+        : trade.set.nodes.filter(n => n.kind === 'town' && trade.s.nodes[n.id].side === s.side).length;
+    }, how);
+  }
+  say(
+    days.well > days['not at all'],
+    `after forty days ${days.well} towns are left to who listened, and ${days['not at all']} to who did not`,
+  );
+}
+const all = { title, fisher: fishing, debt, king };
+const run = k => (!only.length || only.includes(k)) && all[k]().catch(e => say(false, `${k}: ${e.message}`));
+await Promise.all([run('fisher'), run('debt')]);
+await run('king');
+await run('title'); // by itself: it draws all the time
+await b.close();
+s.close();

@@ -30,6 +30,7 @@ import { Air } from './air.js';
 import { POWERS } from './powers.js';
 import { Craft } from './craft.js';
 import { Errands } from './errands.js';
+import { Life } from './life.js';
 import { Cult } from './hollow/cult.js';
 import { Friends } from './friends.js';
 import { START, stops, scenes, tour } from './visit.js';
@@ -158,6 +159,7 @@ join(g, { places: stops(g) });
 join(g, menu(g));
 join(g, having(g));
 join(g, pages(g));
+join(g, { life: new Life(g) });
 news(g);
 join(g, saving(g));
 // Others who are playing, where a server gave out this page (server/server.mjs); otherwise null.
@@ -235,22 +237,44 @@ async function begin() {
   if (saved) g.settle(true);
   else g.visit();
   stage.mark('first picture');
+  // Friends walk in one world that is already there, and the tests want the same beginning every time.
+  const choice = !friends && !window.BASE_TEST,
+    choose = nobody => {
+      const play = () => {
+        shell.play();
+        teach();
+      };
+      g.life.choose({
+        nobody: () => {
+          nobody();
+          play();
+        },
+        done: play,
+        back: () => shell.title(),
+      });
+      return false;
+    };
   shell.open({
     saved,
-    go: 'Walk',
-    home: 'Back to the lake',
+    go: choice ? 'Begin' : 'Walk',
+    home: 'Back to where you began',
     onGo: () => {
+      if (choice && !saved) return choose(() => {});
       friends?.join();
       if (!saved && st.played < 5) teach();
     },
     onAgain: () => {
-      anew();
-      friends?.settle(false);
-      g.visit();
-      friends?.join();
+      const nobody = () => {
+        anew();
+        friends?.settle(false);
+        g.visit();
+        friends?.join();
+      };
+      if (choice) return choose(nobody);
+      nobody();
       teach();
     },
-    onHome: () => g.visit(),
+    onHome: () => g.visit(g.life.now?.start()),
   });
   if (!window.BASE_TEST)
     stage.run(dt => {

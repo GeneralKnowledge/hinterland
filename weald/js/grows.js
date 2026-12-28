@@ -169,10 +169,9 @@ const cutOver = (x, z) => {
 export function growing(stage) {
   const g = o => new Cover(stage, { head: KINDS_NEAR, ...o, grows: DAMP + o.grows }),
     light =
-      'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.07,.17,rock))*(1.-smoothstep(.15,.5,wet))*mix(1.,.10,smoothstep(.35,.8,wood))*(1.-.9*be*deep)*(1.-.6*fi*deep);tall=(.6+.9*m.x)*mix(1.,.55,smoothstep(.3,.7,wood));tint=smoothstep(.35,.75,textureLod(tN,W/257.,0.).x*.7+m2.y*.35);';
+      'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.07,.17,rock))*(1.-smoothstep(.15,.5,wet))*mix(1.,.22,smoothstep(.35,.8,wood))*(1.-.7*be*deep)*(1.-.6*fi*deep);tall=(.6+.9*m.x)*mix(1.,.55,smoothstep(.3,.7,wood));tint=smoothstep(.35,.75,textureLod(tN,W/257.,0.).x*.7+m2.y*.35);';
   return {
     grass: g({
-      wants: where((wood, be) => wood < 0.9 || be < 0.9),
       geometry: blades({ n: 9, w: 0.03, lean: 0.55, r: 0.42, joints: 2, seed: 0.31 }),
       cell: 4,
       per: 170,
@@ -181,7 +180,6 @@ export function growing(stage) {
       grows: light,
     }),
     mid: g({
-      wants: where((wood, be) => wood < 0.9 || be < 0.9),
       geometry: blades({ n: 8, w: 0.075, lean: 0.5, r: 0.62, joints: 1, seed: 0.52 }),
       cell: 8,
       per: 170,
@@ -236,7 +234,7 @@ export function growing(stage) {
       leaves: true,
       tell: 0.6,
       grows:
-        'want=smoothstep(.60,.72,ny)*(1.-smoothstep(.10,.2,rock))*(1.-smoothstep(.05,.3,wet))*smoothstep(.22,.50,wood)*max(.75*damp,.8*smoothstep(.52,.68,m.y*.65+textureLod(tN,W/240.,0.).y*.4))*(1.-.92*be*(1.-damp))*(1.-.5*fi);tint=m2.x*.7;',
+        'want=smoothstep(.60,.72,ny)*(1.-smoothstep(.10,.2,rock))*(1.-smoothstep(.05,.3,wet))*smoothstep(.22,.50,wood)*max(.75*damp,.85*smoothstep(.46,.62,m.y*.65+textureLod(tN,W/240.,0.).y*.4))*(1.-.75*be*(1.-damp))*(1.-.5*fi);tint=m2.x*.7;',
     }),
     // Bracken: tall, in one great stand where some light comes through, never on wet ground; rust-red from autumn on.
     bracken: g({
@@ -304,7 +302,7 @@ export function growing(stage) {
       size: [0.8, 1.35, 1, 0],
       lies: true,
       grows:
-        'want=smoothstep(.62,.74,ny)*(1.-smoothstep(.03,.1,rock))*smoothstep(.4,.7,wood)*smoothstep(.50,.62,textureLod(tN,w/64.,0.).y*.55+textureLod(tN,w/8.,0.).x*.45+.08*damp+.05*fi-.12*be)*.85;tint=.3;',
+        'want=smoothstep(.62,.74,ny)*(1.-smoothstep(.03,.1,rock))*smoothstep(.4,.7,wood)*smoothstep(.45,.57,textureLod(tN,w/64.,0.).y*.55+textureLod(tN,w/8.,0.).x*.45+.08*damp+.05*fi-.07*be)*.9;tint=.3;',
       petal: 'alb=mix(vec3(.035,.075,.016),vec3(.095,.165,.035),h);',
     }),
     // Loose leaves on top of the ones the ground is painted with.
@@ -319,7 +317,7 @@ export function growing(stage) {
       grows:
         'want=smoothstep(.55,.70,ny)*smoothstep(.2,.6,wood)*(1.-smoothstep(.1,.25,wet))*(1.-.85*fi)*(.45+.4*be+.5*smoothstep(.52,.66,uFloor.y)*(1.-smoothstep(.85,1.,uFloor.y)));tint=be;',
       petal:
-        'alb=mix(mix(vec3(.055,.038,.023),vec3(.185,.132,.080),vU.x),mix(vec3(.050,.025,.013),vec3(.165,.075,.034),vU.x),clamp(vC.x*.8+vU.y*.45-.15,0.,1.));',
+        'alb=mix(mix(vec3(.055,.038,.023),vec3(.150,.116,.074),vU.x),mix(vec3(.050,.025,.013),vec3(.136,.074,.038),vU.x),clamp(vC.x*.8+vU.y*.45-.15,0.,1.));',
     }),
     twigs: g({
       wants: SHADY,

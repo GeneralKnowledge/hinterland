@@ -8,10 +8,10 @@ import { hunt } from './pack.js';
 
 const COATS = {
     deer: [
-      [0x45301d, 0x8d7a5c],
-      [0x5a3d22, 0x9c8560],
+      [0x45301d, 0x8d7a5c, 0x7a6547, 0x110d0a],
+      [0x5a3d22, 0x9c8560, 0x7a6547, 0x110d0a],
     ],
-    wolf: [[0x3b3a38, 0x6f6a5f]],
+    wolf: [[0x3b3a38, 0x857d6e, 0xb8912c, 0x0b0a09]],
   },
   PACE = { deer: { walk: 0.9, run: 9.5 } };
 export class Beasts {

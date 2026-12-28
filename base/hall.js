@@ -9,6 +9,7 @@
 import { STONE, DAUB, WOOD, GLOW, IRON, OLD, THATCH } from './homes.js';
 import { hash } from './random.js';
 import * as F from './furniture.js';
+import { sign } from './oldways.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -299,6 +300,7 @@ export const smithy = {
       th = 0.36,
       stone = { mat: STONE, seed: q(k, 1) },
       Q = put(b, x, 0, 0);
+    sign(put(b, x1 - 0.35, 0, f), 'hammer', 2.6, Math.floor(k * 99));
     b.block(0, -1.5, 0, W, 1.52, D, { mat: 8, seed: 0.4 });
     wall(b, x0, x1, D / 2 - th / 2, th, 0, H, [{ x: x + 2.6, w: 1.2, y0: 1.3, y1: 2.1 }], stone);
     wall(b, f + 0.3, D / 2 - th, x0 + th / 2, th, 0, H, [], stone, true);

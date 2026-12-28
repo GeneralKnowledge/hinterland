@@ -125,6 +125,11 @@ export const USES = {
   drink: { long: 6.5, seat: true, clip: 'sitting-idle', high: 0.72, mouth: [0.18, 0.32, 0.55, 0.7], things: [{ thing: 'mug', hands: [1], keys: [
     { u: 0, end: [0.12, 0.83, 0.36], from: [0.12, 0.2, 0.36], face: FWD },
   ] }] }, // prettier-ignore
+  // the same on their feet: held before the chest, and now and then a long pull
+  quaff: { long: 8, mouth: [0.3, 0.4, 0.52, 0.62], things: [{ thing: 'mug', hands: [1], keys: [
+    { u: 0, end: [0.17, 1.1, 0.34], from: [0.17, 0.5, 0.34], face: FWD },
+    { u: 0.8, end: [0.14, 1.13, 0.36], from: [0.14, 0.5, 0.36] },
+  ] }] }, // prettier-ignore
   fish: { long: 7, seat: true, clip: 'sitting-idle', things: [{ thing: 'rod', keys: [
     { u: 0, end: [-0.12, 1.75, 3.0], from: [0.13, 0.7, 0.28], face: DOWN },
     { u: 0.5, end: [-0.12, 1.75, 3.0], from: [0.13, 0.7, 0.28] },

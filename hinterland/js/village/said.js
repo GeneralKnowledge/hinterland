@@ -75,6 +75,9 @@ export class Said {
       case 'lent': return `${S} lent ${O} ${of(e)}${e.more?.back > e.n ? `, and wants ${e.more.back} back` : ''}`;
       case 'lentcow': return `${S} let ${O} have the cow ${b.get(e.what)?.name}, to keep and milk for half`;
       case 'tookcow': return `${S} fetched the cow ${b.get(e.what)?.name} back from ${O}`;
+      case 'lostkey': return `${S} lost the key to ${{ I: 'my', you: 'your', we: 'our' }[S] ?? 'their'} money chest`;
+      case 'foundkey': return `${S} found the key ${O} had lost, and brought it back`;
+      case 'keptkey': return `${S} found the key ${O} had lost, and told nobody`;
       case 'envies': return `${S} began to resent how much ${O1} ${{ I: 'have', you: 'have', we: 'have' }[O1] ?? 'has'}`;
       case 'stood': return `${S} stood up and asked for ${this.name(me, e.to) === 'me' ? 'my' : `${O}’s`} place as leader, and ${e.n} of ${e.more.of} were for it${e.more.won ? '' : ', which was not enough'}`;
       case 'returned': return `${S} gave ${O} ${of(e)}, for an old favour`;
@@ -141,7 +144,7 @@ export class Said {
   news(me, most = 4) {
     const { L, b } = this,
       { you } = L,
-      size = { theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, envies: 0.8, wed: 2.5, born: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5 }; // prettier-ignore
+      size = { theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5 }; // prettier-ignore
     return L.known(me)
       .filter(k => b.day - k.day < 70 && b.get(k.of).day > b.day - YEAR && !L.silent(me, k, you))
       .filter(k => !['harvest', 'ill', 'paid', 'gave'].includes(b.get(k.of).kind) && L.believed(k).by !== you)
@@ -179,6 +182,8 @@ export class Said {
       x = w.of && w.of[0] !== 'o' ? this.name(me, w.of) : null,
       why = w.why && b.knows(me, w.why);
     switch (w.what) {
+      case 'key':
+        return 'I have lost the key to our chest, and I would rather not say what is in it. If you find it, bring it to me and to nobody else.';
       case 'food':
         return 'There is hardly anything left to eat at home. I am asking around, and I hate it.';
       case 'pay':

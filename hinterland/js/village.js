@@ -62,6 +62,7 @@ export class Village {
       this.L = new Lives(this.b, o.at);
     }
     this.L.rest.sway = true; // wealth brings influence (lives/sway.js)
+    this.L.tempt.begin(); // unwatched food and lost keys (lives/tempt.js)
     this.kept = null;
     this.said = new Said(this.L);
   }
@@ -342,6 +343,50 @@ export class Village {
   }
   pay(id, what, n) {
     return this.#is(id) && what === 'coin' ? this.L.repay(id, n) : 0;
+  }
+  // The head of the richest house of one of the two places, now.
+  richest(node) {
+    this.#catch();
+    const { L } = this,
+      s = L && { ['wood:' + TOWN]: L.at.town, ['wood:' + FARM]: L.at.village }[node];
+    const h = s && L.sway.houses(s).sort((x, y) => L.wealth(y) - L.wealth(x) || x.slice(1) - y.slice(1))[0];
+    return h ? { ...this.#card(L.head(h)), wealth: L.wealth(h) } : null;
+  }
+  // Keys that somebody has lost and nobody has found yet, or that the traveller has: { id, who, name, house, since, held, door: { x, z } }.
+  keys() {
+    this.#catch();
+    const { L, b } = this;
+    if (!L) return [];
+    return L.tempt.keys
+      .filter(k => (!k.by || k.by === L.rest.you) && b.is(k.of) && b.members(k.of).length)
+      .map(k => {
+        const p = L.head(k.of);
+        return { id: k.id, who: p, name: b.get(p).name, house: k.of, since: k.day, held: !!k.by, door: this.#stands(p) }; // prettier-ignore
+      });
+  }
+  #lost(key) {
+    return this.keys().some(k => k.id === key) ? this.L.tempt.keys.find(k => k.id === key) : null;
+  }
+  // The traveller picks one up. False: somebody else was there first.
+  found(key) {
+    const k = this.#lost(key);
+    if (k) k.by = this.L.you;
+    return !!k;
+  }
+  // They bring it back. Says how much coin they are given: the purse is for whoever asks to change.
+  returns(key) {
+    const k = this.#lost(key);
+    return k ? this.L.tempt.returns(k, this.L.you) : 0;
+  }
+  // They take something out of a house. Says how much it came to. seen: whether somebody saw them do it; left out, it is chance.
+  robs(house, { what = 'coin', n = 1, key = null, seen = null } = {}) {
+    this.#catch();
+    const { L, b } = this;
+    if (!L || !L.rest.homes.includes(house) || !b.is(house) || !b.members(house).length) return 0;
+    const k = key && this.#lost(key),
+      e = L.takes(L.you, house, { what, n, why: k?.why ?? null, seen: seen === null ? 0.35 : +seen, more: k ? { key: true } : undefined }); // prettier-ignore
+    if (k) L.tempt.keys.splice(L.tempt.keys.indexOf(k), 1);
+    return e ? b.get(e).n : 0;
   }
   // Somebody who sets out from one of the two places, and why it matters to them that it goes well. Null for any other place.
   sets(node, why) {

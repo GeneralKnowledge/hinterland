@@ -49,6 +49,13 @@ Watched over 28 villages with cows for six years: somebody stood up in 21 of the
 What a noble house over generations would need, in `history/`: debts between households, land and animals that are inherited undivided, a leader's
 place that stays in the family while it can afford it, and marriages between such houses.
 
+## Temptation
+
+`tempt.js`, only after `L.tempt.begin()`, as Hinterland's village calls it. Food stands unwatched and somebody hungry comes by; a key is lost, and
+whoever finds it brings it back or looks behind the door. Need, greed, duty and what they feel for the owner decide. Every theft, also the traveller's,
+goes through `L.takes`: whoever saw it knows, the robbed guess, and gossip, verdicts and grudges follow as for any other wrong.
+Watched over 12 villages for six years: one to four thefts a year among 40 to 55 people, most of the food by people who were short of it.
+
 ## Good enough?
 
 An ordinary community in which exceptional things matter, not a peaceful one (Reuben). The limits were set before the first run. 60 worlds of three years, 28 December 2026:

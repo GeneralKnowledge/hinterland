@@ -73,6 +73,7 @@ export class Brawl {
   // arrow: there is no stepping out of its way, only putting something up.
   warn(o, secs, x, z, high, side, hard = 0, arrow = false) {
     const f = this.people.fray.get(o.id);
+    if (arrow && f?.ward?.shield) return void (f.hold = secs + 0.3); // it stays up
     if (!f || f.mode !== 'fight' || f.stun > 0 || f.flat > 0 || f.open > 0 || f.sees > 0) return;
     if (f.lands > 0 && f.lands < 0.25) return; // busy with a blow of their own
     if (Math.abs(wrap(Math.atan2(f.x - x, f.z - z) - f.yaw)) > 1.1) return;
@@ -81,7 +82,6 @@ export class Brawl {
       board = this.shielded(o, f),
       bare = f.gear === GEAR.none;
     if (arrow && !board) return;
-    if (arrow && f.ward?.shield) return void (f.hold = secs + 0.3); // it stays up
     if (!arrow && !(f.kneel || f.lame) && chance() < s * (bare ? 0.3 : 0.14)) {
       // out of the way of it
       f.lands = 0;

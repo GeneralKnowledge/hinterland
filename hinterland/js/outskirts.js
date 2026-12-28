@@ -20,6 +20,7 @@ import { shares, ERG, ASHLAR, VERDURE, WEALD, RING } from './lands.js';
 import { sample, out, water, linkRoad, linkWays } from './map.js';
 import { loneNear } from './lone.js';
 import { Loners } from './loners.js';
+import { Lads } from './lads.js';
 
 // ------------------------------------------------------------------ every road there is, whoever's land it runs through
 const valeRows = setting.roads.flatMap(r => {
@@ -240,6 +241,7 @@ export class Outskirts extends Part {
     this.boats = this.#boats(9);
     this.loners = new Loners(g, this, day);
     this.people = this.loners.people;
+    this.lads = new Lads(g, this, day);
     this.homes.also = () => this.#smoke();
   }
   near(x, z, r) {
@@ -320,7 +322,7 @@ export class Outskirts extends Part {
     if ((this.looking -= dt) > 0 && !all) return;
     this.looking = 0.4;
     let left = all ? 99 : 1;
-    const near = loneNear(eye.x, eye.z, SEEN),
+    const near = loneNear(eye.x, eye.z, SEEN).filter(o => o.kind !== 'lads'),
       keep = new Set(near.map(o => o.id));
     for (const [id, e] of lone)
       if (!keep.has(id) && Math.hypot(e.o.x - eye.x, e.o.z - eye.z) > SEEN + 60) {
@@ -484,7 +486,8 @@ export class Outskirts extends Part {
       for (const m of this.boats[n].on) m.visible = false;
     }
     this.loners.update(dt, day, this.g.st, playing);
-    this.homes.update(dt, day, [], this.#lit(day), { x: 0.5, y: 0.2 });
+    this.lads.update(dt, day);
+    this.homes.update(dt, day, [], [...this.lads.lit, ...this.#lit(day)], { x: 0.5, y: 0.2 });
   }
   // Light in the windows of those who are still up.
   #lit(day) {

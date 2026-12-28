@@ -73,7 +73,8 @@ export const lying = (s, x, z, y) =>
 const text = look => /* glsl */ `
 uniform vec4 uSnow;const vec3 WHITE=vec3(.74,.79,.87);
 float snowOn(vec2 rel,float y,float up){
-  if(uSnow.w<=0.||up<.3)return 0.;vec2 W=uCam.xz+rel,w=uCamMod+rel;
+  if(uSnow.w<=0.||up<.3||(y+100.<uSnow.x&&y+160.<uSnow.y))return 0.; // too low for any, however ragged the edge
+  vec2 W=uCam.xz+rel,w=uCamMod+rel;
   float n=${look('w/16.')}.x*.55+${look('w/64.')}.y*.45-.5,c=45.*sin(W.x/1730.+2.*sin(W.y/2900.))+45.*sin(W.y/1490.+1.7*sin(W.x/2350.+1.));
   float a=smoothstep(uSnow.x,uSnow.x+260.,y+n*200.),b=uSnow.z*smoothstep(uSnow.y-12.,uSnow.y+26.,y+c+n*110.);
   a=max(a,b);return a<=0.?0.:a*smoothstep(.34,.66,up+n*.3)*(1.-sat(-clipTex(tA,rel).w*2.));

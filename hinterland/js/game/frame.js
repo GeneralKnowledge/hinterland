@@ -61,6 +61,7 @@ export function frame(g) {
       g.walk(dt);
       g.within(dt);
     }
+    g.paths.update(dt, playing);
     g.wake(dt);
     const felt = old.on
         ? old.step(dt, {

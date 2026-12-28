@@ -1,7 +1,7 @@
 // The brooks, laid a square at a time as one comes near: a line is walked along the bottom of each little valley and water put in it.
 import { Water } from 'base/water.js';
 import { smooth } from 'base/random.js';
-import { bed, brook, mere, meresNear, fen, fensNear } from './shire.js';
+import { bed, brook, mere, meresNear, fen, fensNear, tide } from './shire.js';
 
 const TILE = 160,
   STEP = 8,
@@ -21,7 +21,13 @@ export class Brooks {
   #still() {
     const { eye } = this.stage,
       up = Math.min(1500, Math.max(0, eye.y - 100)),
-      near = [...meresNear(eye.x, eye.z, 1500 + 3 * up), ...fensNear(eye.x, eye.z, 700 + 3 * up)],
+      // a fen's water is laid anew when the time of year has moved it
+      fens = fensNear(eye.x, eye.z, 700 + 3 * up).map(f => ({
+        ...f,
+        id: `${f.id} ${tide.y}`,
+        y: f.y + tide.y,
+      })),
+      near = [...meresNear(eye.x, eye.z, 1500 + 3 * up), ...fens],
       keep = new Set(near.map(m => m.id));
     for (const [k, e] of this.meres)
       if (!keep.has(k)) {
@@ -217,7 +223,7 @@ export class Brooks {
     if (f && fe < f.r + 70) {
       const d = Math.hypot(f.x - x, f.z - z) || 1,
         k = Math.max(12, fe - f.r) / d;
-      l.push({ kind: 'shore', x: x + (f.x - x) * k, y: f.y, z: z + (f.z - z) * k, loud: 1 });
+      l.push({ kind: 'shore', x: x + (f.x - x) * k, y: f.y + tide.y, z: z + (f.z - z) * k, loud: 1 });
     }
     return l;
   }

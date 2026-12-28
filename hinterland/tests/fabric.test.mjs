@@ -84,3 +84,22 @@ test('the lives of people change their houses, and it is written down why', () =
   assert.equal(said('Ros')?.because, 'too many for the house');
   sound(f);
 });
+
+test('ground that is given away later is cleared in an old save, and nothing else changes', () => {
+  const f = new Fabric(5, 12, 16);
+  f.grow();
+  const K = [152.1, 181.5, 4.734, 5.083],
+    mids = o => o.s.plots.map(p => p.mid),
+    on = ([x, z]) => {
+      const r = Math.hypot(x, z),
+        a = (Math.atan2(z, x) + Math.PI * 2) % (Math.PI * 2);
+      return r > K[0] && r < K[1] && a > K[2] && a < K[3];
+    },
+    g = Fabric.load(copy(f.save()), 12, 16, [K]),
+    was = f.s.plots.length;
+  assert.ok(mids(f).some(on) && !mids(g).some(on));
+  assert.ok(g.s.plots.length > was * 0.6);
+  assert.ok(g.s.houses.every(h => g.s.plots.some(p => p.id === h.plot)));
+  g.advance(200);
+  assert.ok(!mids(g).some(on));
+});

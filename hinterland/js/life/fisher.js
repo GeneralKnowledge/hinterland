@@ -142,6 +142,9 @@ export class Fisher {
   get aboard() {
     return this.water.aboard;
   }
+  get chair() {
+    return this.water.chair;
+  }
   end() {
     if (this.aboard) this.water.leave();
     this.water.show(false);

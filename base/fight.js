@@ -812,7 +812,8 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     this.string.visible = seen && !!shot;
     if (st.sword !== AXE || !right) flame.out();
     if (!seen) {
-      if (st.sword === AXE && st.first && right) {
+      // out of sight, in first person or with the camera close up against a wall, it still gives its light
+      if (st.sword === AXE && right) {
         const s = Math.sin(st.yaw),
           c = Math.cos(st.yaw);
         flame.hidden = true;

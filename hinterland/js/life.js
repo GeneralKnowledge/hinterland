@@ -106,6 +106,10 @@ export class Life {
   row(dt, want) {
     this.now.water.row(dt, want);
   }
+  // What one sits on, in the world, as base/seat.js has it.
+  get chair() {
+    return this.now?.chair ?? null;
+  }
   // On a seat of one's own.
   get sits() {
     return !!this.aboard || !!this.now?.sits;

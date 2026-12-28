@@ -48,3 +48,72 @@ test('whoever moves in after a family has gone has animals of their own', () => 
   assert.equal(q.h.world.s.places[q.h.id].lost, undefined);
   assert.ok(herd(q.h.world, q.h.id).length);
 });
+
+// ---- the walled pastures of the hamlets
+const { Farmyard, COATS } = await import('base/farmyard.js'),
+  { net } = await import('hinterland/js/roads.js'),
+  { sites } = await import('hinterland/js/steading.js'),
+  { grown, within1, away } = await import('hinterland/js/homesteads/bounds.js'),
+  { yards } = await import('hinterland/js/homesteads/yard.js');
+net();
+const closes = sites.flatMap(o => (yards(o), grown(o).closes.map(c => ({ ...c, name: o.id }))));
+
+test('a pasture has animals of the whole hamlet, most often sheep', () => {
+  const g = {
+      ...game({}, []),
+      farms: { pens: () => [], closes: () => closes.map(c => ({ ...c, x: 0, z: 0 })) },
+    },
+    all = new Pens(g).places(),
+    l = all.filter(p => !p.key.includes('sand:')).map(kinds);
+  assert.equal(all.length, closes.length);
+  for (const p of all) assert.match(kinds(p), p.key.includes('sand:') ? /^(goat|donkey)/ : /./);
+  assert.ok(l.filter(k => k.startsWith('sheep')).length > l.length * 0.4, l.join(' | '));
+});
+
+test('they stay inside the wall and off what stands there, by day, in the rain and at night, and go under the shed', () => {
+  let q = 11;
+  const { random } = Math;
+  Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  try {
+    let hours = 0,
+      dry = 0,
+      wide = 0;
+    for (const c of closes.slice(0, 24)) {
+      let dark = 0,
+        rain = 0;
+      const F = new Farmyard({ mat: () => ({}), put() {}, eye: { x: 0, y: 0, z: 0 } }, { uFolk: { value: [] } }, { h: () => 0, trunks: () => [], dark: () => dark, rain: () => rain, part: () => (dark ? 0.8 : 0.3) }, { coats: { sheep: COATS.sheep, cow: COATS.cow } }), // prettier-ignore
+        list = ['sheep', 'sheep', 'sheep', 'sheep', 'cow'].map((kind, i) => ({ id: `${c.id} ${i}`, kind, house: 0 })), // prettier-ignore
+        y = { key: c.id, x: c.x, z: c.z, plots: [], drawn: 0, pen: c, list },
+        who = { x: c.x + 30, z: c.z },
+        go = (t, see) => {
+          for (let i = 0; i < t * 10; i++) {
+            F.update(0.1, who, 0, [y]);
+            if (i > 20) for (const o of list) see(F.find(o.id));
+          }
+        },
+        stays = b => {
+          assert.ok(
+            within1(c.line, b.x, b.z) && away(c.line, b.x, b.z) > 0.5,
+            `${c.id}: ${b.kind} at the wall`,
+          );
+          for (const k of c.blocks)
+            if (!(k.shed && b.under)) assert.ok(Math.hypot(b.x - k.x, b.z - k.z) > k.r - 0.6, `${c.id}: ${b.kind} in the way`); // prettier-ignore
+        };
+      let far = 0;
+      go(60, b => (stays(b), (far = Math.max(far, Math.hypot(b.x - c.x, b.z - c.z)))));
+      wide += far;
+      const shed = c.blocks.find(k => k.shed);
+      if (!shed) continue;
+      hours++;
+      for (const wet of [0, 1]) {
+        [dark, rain] = [1 - wet, wet];
+        go(40, stays);
+        dry += list.every(o => Math.hypot(F.find(o.id).x - shed.x, F.find(o.id).z - shed.z) < 5.5) / 2;
+      }
+    }
+    assert.ok(wide / Math.min(24, closes.length) > 4.5, `they use all of it: ${wide / 24}`);
+    assert.ok(hours > 8 && dry > 0.85 * hours, `${dry} of ${hours} by the shed`);
+  } finally {
+    Math.random = random;
+  }
+});

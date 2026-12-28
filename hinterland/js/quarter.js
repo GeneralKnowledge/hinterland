@@ -2,8 +2,8 @@
 // what is kept of it. It is drawn lane by lane, so that one new house does not mean building the whole quarter again.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
-import { Fabric, AGE } from './fabric.js';
 import { rough } from 'base/handmade.js';
+import { Fabric, AGE } from './fabric.js';
 import { raise, ground } from './raise.js';
 
 const TAU = Math.PI * 2,

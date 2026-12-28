@@ -92,13 +92,20 @@ export function taking(g) {
     }
     for (const o of [
       ...roads.hands(st),
+      ...g.indoors.hands(st),
       ...g.salvage.hands(st),
       ...cities.filter(here).flatMap(c => c.hands(st)),
       ...craft.hands(st, g.facing()),
       ...g.traps.hands(st),
+      ...g.finds.hands(st),
+      ...g.quarry.hands(st),
+      ...g.drives.hands(st),
       ...errands.hands(st),
       ...g.life.hands(st),
       ...g.village.hands(st),
+      ...g.law.hands(st),
+      ...g.outcasts.hands(st),
+      ...g.healing.brews(st),
       ...g.farms.hands(st),
       ...(here(g.edge)
         ? [...g.healing.hands(st), ...g.edge.hands(st), ...g.churchyard.hands(st), ...g.fields.hands(st)]

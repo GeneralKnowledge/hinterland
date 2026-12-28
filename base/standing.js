@@ -55,6 +55,7 @@ export class Standing {
   }
   add(id, by) {
     const { fame } = this;
+    if (by >= 0.04) this.onGood?.(id); // something worth telling others about
     fame[id] = clamp((fame[id] ?? 0) + by);
     for (const o of this.ids)
       if (o !== id) {

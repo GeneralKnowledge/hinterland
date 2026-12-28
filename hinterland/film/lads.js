@@ -240,7 +240,7 @@ export const shots = [
     ...lads(14.6, (i, t) =>
       t < 2.7
         ? log(i, 'cheers', { time: t + 0.1, laugh: 0.3 + 0.5 * min(1, t) })
-        : log(i, i ? 'laugh' : 'drink', { time: 1.0 + (t - 2.7) }),
+        : log(i, 'drink', { time: 1.0 - 2.3 * i + Math.max(0, t - 2.7 - 0.6 * i), laugh: 0.3 }),
     ),
     name: 'cheers',
     seconds: 5.5,

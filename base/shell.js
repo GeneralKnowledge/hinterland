@@ -84,6 +84,7 @@ export class Shell {
     held.id = 'acts';
     this.acts = {};
     this.ups = []; // lets go of everything that is held down
+    this.hands.gone = () => this.ups.forEach(f => f());
     for (const [name, words] of buttons) {
       const b = (this.acts[name] = document.createElement('button'));
       b.className = 'hud act';
@@ -130,7 +131,9 @@ export class Shell {
             if (a.release) for (const t of ['pointerup', 'pointercancel']) addEventListener(t, end, true);
             go();
           });
-          b.addEventListener('contextmenu', e => e.preventDefault());
+          // a long press is the game's, not the phone's
+          for (const t of ['touchstart', 'contextmenu'])
+            b.addEventListener(t, e => e.preventDefault(), { passive: false });
           $('rest').after(b);
           if (a.pad) b.dataset.pad = 'ABXY'[a.pad[0]] ?? '';
           if (a.key) {

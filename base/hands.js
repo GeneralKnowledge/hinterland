@@ -15,6 +15,7 @@ export class Hands {
       wheel: null,
       grab: true,
       down: new Set(),
+      gone: null, // called when no finger is on the screen any more
       fixed,
       hurry: [0, 6, 7], // the controller's buttons that hurry while they are held
       touch: matchMedia('(pointer:coarse)').matches,
@@ -58,7 +59,8 @@ export class Hands {
       canvas.setPointerCapture(e.pointerId);
       const c = fixed && this.#corner(),
         mine = c ? Math.hypot(e.clientX - c.x, e.clientY - c.y) < c.r * 1.75 : e.clientX < innerWidth * 0.45;
-      if (mine && s.id === null) {
+      // on the fixed stick the newest finger walks: the one before may have been lifted without the phone saying so
+      if (mine && (c || s.id === null)) {
         const t = performance.now();
         this.auto = t - tapped < 320;
         tapped = t;
@@ -111,6 +113,15 @@ export class Hands {
       }
       if (e.pointerId === l.id) l.id = null;
     };
+    // Phones sometimes never say that a finger was lifted, when a gesture of their own took it. The first finger down, or the last one up, shows
+    // that no other is there, and whatever is still held is let go of.
+    const none = () => {
+      if (s.id !== null) lift({ pointerId: s.id });
+      l.id = null;
+      this.gone?.();
+    };
+    addEventListener('pointerdown', e => e.pointerType === 'touch' && e.isPrimary && none(), true);
+    for (const t of ['touchend', 'touchcancel']) addEventListener(t, e => e.touches.length || none());
     addEventListener('pointerup', lift);
     addEventListener('pointercancel', lift);
     canvas.addEventListener(

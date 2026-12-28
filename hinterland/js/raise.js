@@ -4,7 +4,7 @@
 // Outlines are convex and may have any number of sides. Everything is drawn as single faces, not blocks, because there are hundreds of houses.
 import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, EARTH, OLD } from 'base/homes.js';
 import { hash } from 'base/random.js';
-import { sides, area } from './fabric.js';
+import { sides, area, LIFT } from './fabric.js';
 
 const { hypot, max, min, abs, floor, round, PI, cos, sin } = Math,
   mix = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u),
@@ -372,7 +372,8 @@ export function raise(b, f, h, near) {
       h.mat === 'daub' && h.means > 0.55 && h.floors > 1 && q(3) < 0.6
         ? { mat: h.reused ? OLD : STONE, seed: q(1), course: h.reused ? 0.4 : 0 }
         : wall,
-    small = h.kind !== 'house',
+    small = h.kind !== 'house' && h.kind !== 'court',
+    y0 = h.kind === 'court' ? LIFT : 0, // a court lies higher than the street
     H = storey(h),
     raw = h.stage !== undefined && h.stage < 1,
     // floors put on later: boards, or mud between posts, never quite above what they stand on
@@ -390,17 +391,20 @@ export function raise(b, f, h, near) {
     h.fall = k === null ? [h.fx, h.fz] : [-S[k][0], -S[k][1]];
   }
   let W = o,
-    y = 0;
+    y = y0;
   const shut = i => near[i].free < 0.35 && near[i].other;
   for (let l = 0; l < h.floors; l++) {
     const y1 = y + (l ? H * 0.94 : H),
       later = l >= first,
       out = l && h.jetty ? h.jetty * min(l, 1.6) : 0,
       V =
-        later || out
+        later || out || (l && h.over)
           ? grown(o, i => {
               const air = near[i].free,
                 front = i === h.front && air > 1 ? min(out, air * 0.38) : 0;
+              // across the passage beside it, to the wall over there
+              if (l && h.over && (S[i][1] * h.fx - S[i][0] * h.fz) * h.over > 0.9)
+                return min(1.5, max(0, air - 0.05));
               if (!later || (air < 0.35 && near[i].other)) return front;
               const v = q(62 + i + 9 * l);
               return v < 0.3 ? -0.35 * v : min(front + 0.75 * v, air * 0.38);
@@ -445,9 +449,24 @@ export function raise(b, f, h, near) {
         hid = shut(i) && near[i].high > y1 - 0.4;
       if (L < 0.1 || hid) continue;
       const to = [s[0], 0, s[1]];
-      if (!raw) face(b, up(p, l ? y : -0.9), up(e, l ? y : -0.9), up(e, y1), up(p, y1), to, look);
+      if (!l && y0)
+        face(b, up(p, -0.9), up(e, -0.9), up(e, y0), up(p, y0), to, { mat: OLD, seed: q(1), course: 0.36 });
+      const low = l || y0 ? y : -0.9;
+      if (!raw) face(b, up(p, low), up(e, low), up(e, y1), up(p, y1), to, look);
       if (!l && h.foot && look.mat !== OLD && look.mat !== STONE)
-        beam(f, p, e, s, -0.04, L + 0.04, -0.5, 0.42 + 0.2 * q(5), 0.07, q(6), h.reused ? OLD : STONE);
+        beam(
+          f,
+          p,
+          e,
+          s,
+          -0.04,
+          L + 0.04,
+          y0 - 0.5,
+          y0 + 0.42 + 0.2 * q(5),
+          0.07,
+          q(6),
+          h.reused ? OLD : STONE,
+        );
       if (h.means > 0.62 && !small && !later && !raw && !framed && look.mat !== WOOD) {
         const cut = { mat: OLD, seed: q(70), course: 0.42 };
         for (const u of [0, L - 0.42]) patch(f, p, e, s, u, u + 0.42, y, y1, 0.045, cut);
@@ -496,7 +515,7 @@ export function raise(b, f, h, near) {
       if (d !== null) {
         const wide = h.kind === 'house' ? 1.05 : 0.9,
           a = max(0.1, min(L - wide - 0.1, d - wide / 2));
-        beam(b, p, e, s, a, a + wide, 0, 1.98, 0.09, q(20));
+        beam(b, p, e, s, a, a + wide, y0, y0 + 1.98, 0.09, q(20));
         beam(
           f,
           p,
@@ -504,16 +523,16 @@ export function raise(b, f, h, near) {
           s,
           a - 0.16,
           a + wide + 0.16,
-          1.95,
-          2.16,
+          y0 + 1.95,
+          y0 + 2.16,
           0.12,
           q(21),
           look.mat === OLD || look.mat === STONE ? OLD : WOOD,
         );
-        for (const u of [a - 0.14, a + wide]) beam(f, p, e, s, u, u + 0.14, 0, 2, 0.11, q(22));
+        for (const u of [a - 0.14, a + wide]) beam(f, p, e, s, u, u + 0.14, y0, y0 + 2, 0.11, q(22));
         const c = mix(p, e, (a + wide / 2) / L);
         if (h.kind === 'house')
-          f.block(c[0] + s[0] * 0.35, -0.3, c[1] + s[1] * 0.35, wide + 0.3, 0.45, 0.6, {
+          f.block(c[0] + s[0] * 0.35, y0 - 0.3, c[1] + s[1] * 0.35, wide + 0.3, 0.45, 0.6, {
             mat: OLD,
             yaw: Math.atan2(s[0], s[1]),
             solid: false,
@@ -639,6 +658,18 @@ export function ground(b, f, fab, mine) {
       b.block(x, 2.75, z + e * 0.62, 3, 0.1, 1.5, { mat: WOOD, pitch: e * 0.62, solid: false });
     f.block(x, 0.5, z, 0.03, 1.8, 0.03, { mat: STRAW, solid: false });
   }
+  for (const { p, court, ways, steps, along } of fab.closes()) {
+    if (!mine(p.mid)) continue;
+    const yaw = Math.atan2(-along[1], along[0]),
+      stone = { mat: OLD, yaw, seed: hash(p.id, 6, 964) },
+      m = mix(court[0], court[2], 0.5),
+      long = o => abs((o[2][0] - o[0][0]) * along[0] + (o[2][1] - o[0][1]) * along[1]),
+      deep = o => abs((o[2][1] - o[0][1]) * along[0] - (o[2][0] - o[0][0]) * along[1]);
+    for (const o of ways) flat(o, EARTH, 0.4, 0.06);
+    b.block(m[0], -0.3, m[1], long(court), LIFT + 0.3, deep(court), { ...stone, course: 0.5 });
+    for (const { at, run, wide, high } of steps)
+      b.block(at[0], -0.2, at[1], run + 0.02, high + 0.2, wide, stone);
+  }
   for (const p of s.plots) {
     if (!mine(p.mid) || p.against) continue;
     const S = sides(p.out),
@@ -652,6 +683,7 @@ export function ground(b, f, fab, mine) {
         n = max(1, round(L / 1.8)),
         stone = q(2) < 0.35 + 0.4 * p.means,
         high = front ? 1.15 : 1.2 + 0.7 * q(3);
+      if (front && p.close) return;
       for (let k = 0; k < n; k++) {
         const m = mix(A, B, (k + 0.5) / n),
           at = [m[0] - S[i][0] * 0.25, m[1] - S[i][1] * 0.25],

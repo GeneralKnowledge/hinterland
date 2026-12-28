@@ -3,7 +3,7 @@
 // graphics card, and the solid of the house is replaced by its walls. All the others cost nothing.
 //   const within = new Within(stage, { sound })
 //   within.from.push((x, z, r) => [house…])   whoever has houses says which doors are near: { id, d: { x, y, z, yaw } the frame it stands in, room as in
-//                                             household.js in that frame, who, thick: how thick its walls are, wall: DAUB, STONE or WOOD, hollow: it is drawn
+//                                             household.js in that frame, who, thick: how thick its walls are, wall: DAUB, STONE or WOOD, proud: how far the painted door stands out of the wall, hollow: it is drawn
 //                                             as solid blocks, which have to be cut out of the room too, homes: the Homes that draws it, sig: changes when what
 //                                             is to be seen in there does }
 //   within.update(dt, st), within.hands(st) for the button, within.hollow(list) for whatever is bumped into.
@@ -18,7 +18,8 @@ import { rough } from './handmade.js';
 import { arrange, furnish, walls } from './household.js';
 
 const { hypot, cos, sin, min, max, abs, atan2, PI, round } = Math,
-  HIGH = 1.98, // a doorway
+  HIGH = 1.98, // a doorway, if the room does not say (door.high)
+  HEAD = 1.85, // nothing lower stops anybody: they duck
   SWING = 1.55,
   NEAR = 4.5, // from here on the inside is made ready
   FAR = 26; // and from here it is forgotten
@@ -84,17 +85,18 @@ const holes = (room, e, tall) => {
         off = abs((v.x - e.x) * e.ox + (v.z - e.z) * e.oz);
       if (off < 0.4 && t > 0 && t < e.L) l.push([max(0.02, t - wide / 2), min(e.L - 0.02, t + wide / 2), lo, min(hi, tall - 0.03)]); // prettier-ignore
     };
-  on(room.door, room.door.wide ?? 1, 0, HIGH);
+  on(room.door, room.door.wide ?? 1, 0, room.door.high ?? HIGH);
   l.door = l.length;
   for (const v of room.windows ?? [])
     on(v, v.wide ?? 0.6, v.sill ?? 0.95, (v.sill ?? 0.95) + (v.tall ?? 0.75));
   return l.sort((a, b) => a[0] - b[0]);
 };
+// above: { mat, from }: from about that height on the walls are of something else, because they were built up again on what was left of older ones.
 // Walls, floor and roof as they are seen from inside; gives back what there is to bump into.
 export function shell(
   b,
   room,
-  { thick = 0.3, wall = DAUB, means = 0.4, years = 9, seed = 0.5, poles = true } = {},
+  { thick = 0.3, wall = DAUB, means = 0.4, seed = 0.5, poles = true, above = null } = {},
 ) {
   const E = walls(room.pts),
     solids = [],
@@ -110,7 +112,17 @@ export function shell(
       to = [-e.ox, 0, -e.oz],
       H = holes(room, e, ys[i]);
     let t = 0;
-    const strip = (a, c, y0, y1) => c - a > 0.005 && y1 - y0 > 0.005 && pane(b, [at(a, y0), at(c, y0), at(c, y1), at(a, y1)], to, look); // prettier-ignore
+    const part = (a, c, y0, y1, l) => c - a > 0.005 && y1 - y0 > 0.005 && pane(b, [at(a, y0), at(c, y0), at(c, y1), at(a, y1)], to, l); // prettier-ignore
+    // where something older ends and something later begins, course by course
+    const strip = (a, c, y0, y1) => {
+      if (!above) return part(a, c, y0, y1, look);
+      for (let u = a, n; u < c; u = n) {
+        n = min(c, u + 0.35 + 0.3 * q(200 + i * 40 + round(u * 9)));
+        const y = max(y0, min(y1, above.from + 0.22 * round(2.4 * (q(210 + i * 40 + round(u * 9)) - 0.5))));
+        part(u, n, y0, y, look);
+        part(u, n, y, y1, { ...look, mat: above.mat, seed: q(7) });
+      }
+    };
     for (const [a, c, lo, hi] of H) {
       if (a < t) continue;
       strip(t, a, 0, high);
@@ -144,7 +156,7 @@ export function shell(
       if (c - a > 0.02)
         solids.push(upright([at(a, 0), at(c, 0), at(c, 0, thick), at(a, 0, thick)].map(p => [p[0], p[2]]), -0.5, high, wall)); // prettier-ignore
     if (D)
-      solids.push(upright([at(D[0], 0), at(D[1], 0), at(D[1], 0, thick), at(D[0], 0, thick)].map(p => [p[0], p[2]]), HIGH, max(high, HIGH + 0.1), wall)); // prettier-ignore
+      solids.push(upright([at(D[0], 0), at(D[1], 0), at(D[1], 0, thick), at(D[0], 0, thick)].map(p => [p[0], p[2]]), max(HEAD, D[3]), max(high, HEAD, D[3]) + 0.1, wall)); // prettier-ignore
   });
   // the floor: earth trodden hard, or boards for who can pay for them
   const xs = room.pts.map(p => p[0]),
@@ -251,7 +263,7 @@ export function shell(
   for (const [x, z, r] of room.posts ?? []) solids.push(upright([[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]], 0, high, WOOD)); // prettier-ignore
   return solids;
 }
-function leaf(wide, seed) {
+function leaf(wide, HIGH, seed) {
   const b = new Mason(seed),
     w = wide - 0.05,
     n = max(3, round(w / 0.22)),
@@ -312,21 +324,21 @@ export class Within {
         const off = e => hypot(...[(room.door.x - e.x) * e.ox + (room.door.z - e.z) * e.oz, max(0, -((room.door.x - e.x) * e.ux + (room.door.z - e.z) * e.uz), (room.door.x - e.x) * e.ux + (room.door.z - e.z) * e.uz - e.L)]); // prettier-ignore
         return off(e) < off(a) ? e : a;
       });
-    let solids = [];
-    solids = shell(b, room, { thick, wall: h.wall ?? DAUB, means: plan.who.means, years: plan.who.years, seed: plan.who.seed }); // prettier-ignore
+    const solids = shell(b, room, { thick, above: h.above, wall: h.wall ?? DAUB, means: plan.who.means, seed: plan.who.seed }); // prettier-ignore
     rough(b, plan.who.seed, o => furnish(o, plan), 0.012 * (1.3 - plan.who.means));
     solids.push(...b.solids);
     const m = new THREE.Mesh(b.geometry(), mat);
     m.rotation.y = d.yaw;
     m.renderOrder = 1;
     const wide = room.door.wide ?? 1,
+      high = room.door.high ?? HIGH,
       out = atan2(e.ox, e.oz), // the way out, in the house's frame
       // the leaf hangs where the wall ends, on the side with more wall to fold back against
       t = (room.door.x - e.x) * e.ux + (room.door.z - e.z) * e.uz,
       side = t > e.L / 2 ? -1 : 1,
       hinge = [room.door.x - (e.ux * side * wide) / 2, room.door.z - (e.uz * side * wide) / 2],
       [hx, hz] = toWorld(d, ...hinge),
-      l = leaf(wide, (plan.who.seed * 13) % 1),
+      l = leaf(wide, high, (plan.who.seed * 13) % 1),
       lm = new THREE.Mesh(l.geometry(), mat);
     lm.renderOrder = 1;
     const yaw0 = d.yaw + atan2(-e.uz * side, e.ux * side),
@@ -336,7 +348,7 @@ export class Within {
     const ox = sin(out),
       oz = cos(out),
       gap = [[-1, -0.02], [1, -0.02], [1, 0.1], [-1, 0.1]].map(([u, o]) => [room.door.x + (e.ux * u * wide) / 2 + ox * o, room.door.z + (e.uz * u * wide) / 2 + oz * o]); // prettier-ignore
-    const shut = upright(gap, 0, HIGH, WOOD),
+    const shut = upright(gap, 0, max(HEAD, high), WOOD),
       xs = room.pts.map(p => p[0]),
       zs = room.pts.map(p => p[1]),
       mid = [(min(...xs) + max(...xs)) / 2, (min(...zs) + max(...zs)) / 2],
@@ -348,11 +360,12 @@ export class Within {
       out,
       thick,
       wide,
+      high,
       mid,
       half,
       at,
       yaw0,
-      side,
+      swing: -side * (e.ox * e.uz > e.oz * e.ux ? 1 : -1), // into the room
       to: 0,
       open: 0,
       on: [stage.put(m, d, false), stage.put(lm, at, false)],
@@ -364,7 +377,10 @@ export class Within {
       door: toWorld(d, room.door.x, room.door.z),
       // where a point in the wall of the house is taken to be part of it
       probes: [
-        ...[0.3, 0.8, 1.3, 1.8].map(y => [...mid, y]),
+        ...[0.3, 0.8, 1.3, 1.8, ...(h.hollow && room.top > room.high ? [room.high + 0.2] : [])].map(y => [
+          ...mid,
+          y,
+        ]),
         ...[0.15, 0.6, 1.1, 1.6].flatMap(y => [0.5, 0.95].map(k => [room.door.x + ox * thick * k, room.door.z + oz * thick * k, y])), // prettier-ignore
         ...[0.3, 1.2].flatMap(y =>
           room.pts.map(p => [p[0] * 0.8 + mid[0] * 0.2, p[1] * 0.8 + mid[1] * 0.2, y]),
@@ -414,11 +430,11 @@ export class Within {
       { d, room, hollow } = n.h,
       U = this.U,
       // from the inside of the wall to a little before it, where the painted door and its frame are
-      a = -0.0,
-      b = n.thick + 0.34,
+      a = 0,
+      b = n.thick + (n.h.proud ?? 0.34),
       [x, z] = toWorld(d, room.door.x + (sin(n.out) * (a + b)) / 2, room.door.z + (cos(n.out) * (a + b)) / 2);
-    U.uCutA.value.set(x - eye.x, d.y + HIGH / 2 + 0.02 - eye.y, z - eye.z, d.yaw + n.out);
-    U.uCutB.value.set(n.open > 0.01 ? n.wide / 2 : 0, HIGH / 2 - 0.02, (b - a) / 2, 0);
+    U.uCutA.value.set(x - eye.x, d.y + n.high / 2 + 0.02 - eye.y, z - eye.z, d.yaw + n.out);
+    U.uCutB.value.set(n.open > 0.01 ? n.wide / 2 : 0, n.high / 2 - 0.02, (b - a) / 2, 0);
     const [mx, mz] = toWorld(d, ...n.mid),
       top = room.top ?? room.high;
     U.uCutC.value.set(mx - eye.x, d.y + room.high + 0.02 - eye.y, mz - eye.z, d.yaw);
@@ -473,7 +489,7 @@ export class Within {
     if (n.open !== n.to) {
       n.open += Math.sign(n.to - n.open) * min(abs(n.to - n.open), dt * 1.8);
       const k = n.open * (2 - n.open);
-      n.leaf.rotation.y = n.yaw0 + n.side * SWING * k;
+      n.leaf.rotation.y = n.yaw0 + n.swing * SWING * k;
       n.thing.solids = n.open < 0.05 ? n.closed : n.solids;
       if (n.open === 0) {
         this.sound?.thud?.(0.5);
@@ -486,12 +502,12 @@ export class Within {
   #light(n, day) {
     const { room, d } = n.h,
       win = (room.windows ?? [])[0],
-      by = n.open * 1.1 + 0.3 * min(2, (room.windows ?? []).length),
+      by = n.open * 2.2 + 0.9 * min(3, (room.windows ?? []).length),
       m = n.open > 0.3 || !win ? room.door : win;
     n.shine ??= { hall: { c: [n.mid[0], room.high / 2, n.mid[1]], h: [n.half[0] * 0.98, room.high / 2 + 0.1, n.half[1] * 0.98], dark: 1, mouth: [0, 1.4, 0] }, lamps: n.plan.lamps.slice(0, 4) }; // prettier-ignore
     n.shine.hall.mouth[0] = m.x;
     n.shine.hall.mouth[2] = m.z;
-    return { d, plan: n.shine, lamps: [1, 1, 1, 1], day: max(0.12, by) * day };
+    return { d, plan: n.shine, lamps: [1, 1, 1, 1], day: max(0.3, by) * day };
   }
   // What stands near, with this house's own solid taken out and its walls and furniture put in.
   hollow(list) {

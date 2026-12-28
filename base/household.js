@@ -185,6 +185,7 @@ const PIECES = {
   board: { w: 1.75, d: 1.95, free: true, draw: board },
   smallBoard: { w: 0.95, d: 1.85, free: true, draw: board },
   wallBoard: { w: 1.35, d: 1.25, draw: board },
+  nook: { w: 0.8, d: 1.02, draw: board },
   lowTable: { w: 1.75, d: 1.75, free: true, draw: low },
   settle: { w: 1.35, d: 0.5, draw: (b, k) => F.settle(b, 1.3, k) },
   chest: { w: 0.98, d: 0.5, top: 0.57, draw: (b, k) => F.chest(b, k, 0.92) },
@@ -229,7 +230,9 @@ const fruit = (h, k) => M.fruitOf(h.sand, h.season, k);
 
 // A table laid for as many as eat at it, with what is on it at this time of the year and in this house.
 export const chairs = (kind, n) =>
-  (kind === 'wallBoard'
+  (kind === 'nook'
+    ? [[0, -0.28, 0]]
+    : kind === 'wallBoard'
     ? [[-0.35, -0.38, 0], [0.35, -0.38, 0]]
     : kind === 'smallBoard'
       ? [[0, -0.7, 0], [0, 0.7, PI]]
@@ -238,9 +241,11 @@ export const chairs = (kind, n) =>
 function board(b, k, h, p) {
   const q = i => hash(floor(k * 7919), i, 1981),
     kind = p.kind,
-    L = kind === 'board' ? 1.6 : kind === 'smallBoard' ? 0.85 : 1.25,
-    W = kind === 'board' ? 0.8 : kind === 'smallBoard' ? 0.75 : 0.62,
-    o = kind === 'wallBoard' ? put(b, 0, 0, 0.28) : b,
+    wall = kind === 'wallBoard' || kind === 'nook', // it stands against one
+    [L, W] = { board: [1.6, 0.8], smallBoard: [0.85, 0.75], wallBoard: [1.25, 0.62], nook: [0.72, 0.5] }[
+      kind
+    ],
+    o = wall ? put(b, 0, 0, kind === 'nook' ? 0.24 : 0.28) : b,
     y = F.TOP;
   F.table(o, q(1) < 0.3 && kind === 'board' ? 'trestle' : 'square', { L, W, k });
   if (h.means > 0.55)
@@ -250,11 +255,11 @@ function board(b, k, h, p) {
   if (n > 2 && h.means < 0.5 && kind === 'board') for (const e of [-1, 1]) F.bench(put(b, 0, 0, e * 0.76), 1.5, k + e);
   else
     S.forEach(([x, z, yaw], i) =>
-      (h.means > 0.5 ? F.chair : F.stool)(put(b, x + 0.06 * (q(5 + i) - 0.5), 0, z + (kind === 'wallBoard' ? 0.02 : 0), yaw + PI + (1 - h.neat) * (q(9 + i) - 0.5)), k + i * 0.17)); // prettier-ignore
+      (h.means > 0.5 ? F.chair : F.stool)(put(b, x + 0.06 * (q(5 + i) - 0.5), 0, z + (wall ? 0.02 : 0), yaw + PI + (1 - h.neat) * (q(9 + i) - 0.5)), k + i * 0.17)); // prettier-ignore
   // whoever ate last left something; whoever is tidy did not
   S.forEach(([x, z, yaw], i) => {
     if (q(20 + i) < 0.35 + 0.5 * h.neat) return;
-    const t = kind === 'wallBoard' ? -0.12 : sin(z) * W * 0.3;
+    const t = wall ? -0.12 : sin(z) * W * 0.3;
     F.setting(put(o, x, y, t, yaw + PI), k + i * 0.1);
   });
   const mid = put(o, 0, y + 0.006, 0);
@@ -524,7 +529,7 @@ export function arrange(room, facts = {}) {
   if (hearth && who.lit) {
     const y = hearth.kind === 'openHearth' || hearth.kind === 'brazier' ? 0.6 : 0.65,
       [x, z] = at(hearth, 0, PIECES[hearth.kind].free ? 0 : -0.75);
-    lamps.push([x, y, z, hearth.kind === 'brazier' ? 0.6 : 1]);
+    lamps.push([x, y, z, hearth.kind === 'brazier' ? 0.4 : 0.6]);
   }
   // ---------------------------------------------------------------- where they sleep: far from the door, the little ones by the big bed
   const big = max(1, who.heads - who.kids - who.babes),
@@ -566,7 +571,7 @@ export function arrange(room, facts = {}) {
   else {
     if (eat > 2 && A > 14) table = stand('board', q(41), snug, seats(min(4, eat)));
     table ??= small ? null : stand('smallBoard', q(41), snug, seats(min(2, eat)));
-    table ??= stand('wallBoard', q(41), snug, seats(min(2, eat)));
+    table ??= stand('wallBoard', q(41), snug, seats(min(2, eat))) ?? stand('nook', q(41), snug, seats(1));
   }
   if (table) {
     const l = table.kind === 'lowTable' ? Array.from({ length: table.seats }, (_, i) => {
@@ -574,7 +579,7 @@ export function arrange(room, facts = {}) {
       return [sin(a) * 0.66, cos(a) * 0.66, a + PI];
     }) : chairs(table.kind, table.seats); // prettier-ignore
     for (const [x, z, yaw] of l) spot('sit', table, x, z, table.kind === 'lowTable' ? yaw - PI : yaw, { seat: table.kind === 'lowTable' ? 0.14 : F.SEAT, table: true }); // prettier-ignore
-    if (who.lit) lamps.push([table.x, 1.15, table.z, 0.5]);
+    if (who.lit) lamps.push([table.x, 1.15, table.z, 0.3]);
   }
   // ---------------------------------------------------------------- what they own and what they need
   if (who.old || who.means > 0.6) {
@@ -585,7 +590,7 @@ export function arrange(room, facts = {}) {
     const p = stand('altar', q(44), p => 0.4 * away(p) - (hearth ? 0 : 1));
     if (p) {
       spot('pray', p, 0, -0.7, 0);
-      if (who.lit) lamps.push([p.x, 1.1, p.z, 0.25]);
+      if (who.lit) lamps.push([p.x, 1.1, p.z, 0.18]);
     }
   }
   stand(who.means > 0.6 ? 'chest' : 'smallChest', q(45), p => (by ? -0.8 * from(p, by) : 0));
@@ -711,7 +716,7 @@ const SMALL = {
   rug: (b, p, h) => M.rug(b, p.k, p.W, p.D, cloths(h)),
   toy: (b, p) => M.toy(b, p.k),
   mess: (b, p) =>
-    [M.folded, F.beaker, b => F.stick(b, [0, 0.02, 0], [0.4, 0.02, 0.1], 0.02), F.plate, (b, k) => M.shoes(b, k, 1, 0), M.cushion][floor(p.k * 6)](b, p.k, 1), // prettier-ignore
+    [M.folded, F.beaker, b => F.stick(b, [0, 0.02, 0], [0.4, 0.02, 0.1], 0.02), F.plate, (b, k) => M.shoes(b, k, 1, 0)][floor(p.k * 5)](b, p.k, 1), // prettier-ignore
   shoes: (b, p, h) => M.shoes(b, p.k, p.s, h.neat),
   heights: (b, p, h) => M.heights(b, p.k, h.kids),
   folded: (b, p) => M.folded(b, p.k, 1 + floor(p.k * 4)),

@@ -5,6 +5,7 @@ import { Within } from 'base/within.js';
 import { hash } from 'base/random.js';
 import { colours, DAUB, STONE, WOOD, OLD } from 'base/homes.js';
 import { YEAR } from 'base/world.js';
+import { LIFT } from './fabric.js';
 import { roomOf } from './raise.js';
 import { roomOf as rowRoom } from './city.js';
 
@@ -101,12 +102,26 @@ export function indoors(g) {
           const room = rowRoom(d.in);
           add(l, { id, d: { ...d.in.d, y: d.in.d.y + 0.16 }, room, wall: room.mat, thick: 0.45, hollow: true, homes: c.homes, who: now(who) }); // prettier-ignore
         } else if (c.quarter) {
-          const p = c.quarter.parts.find(p => p.shift === floor((d.i - 1000) / 100000) * 100000),
+          const p = c.quarter.parts.find(p => d.i - 1000 >= p.shift && d.i - 1000 < p.shift + 100000),
             h = p?.fabric?.s.houses.find(h => h.id + 1000 + p.shift === d.i);
           if (!h || h.state !== 'stands') continue;
-          if (!known) who.means = h.means;
+          if (!known) {
+            who.means = h.means;
+            if (h.means < 0.6 && GREAT.includes(who.trade) && who.trade !== 'guard') who.trade = 'labourer';
+          }
           who.years = min(who.years, max(0.5, (p.fabric.s.year ?? 40) - h.since));
-          add(l, { id, d: { x: c.at.x + h.mid[0], y: c.at.y + 0.03, z: c.at.z + h.mid[1], yaw: 0 }, room: roomOf(h, p.fabric.near(h), THICK), wall: h.mat === 'stone' && h.reused ? OLD : WALL[h.mat], thick: THICK, homes: c.homes, who: now(who) }); // prettier-ignore
+          const stone = h.mat === 'stone' || (h.reused && h.mat === 'daub'),
+            y = c.at.y + 0.03 + (p.y ?? 0) + (h.kind === 'court' ? LIFT : 0);
+          add(l, {
+            id,
+            d: { x: c.at.x + h.mid[0], y, z: c.at.z + h.mid[1], yaw: 0 },
+            room: roomOf(h, p.fabric.near(h), THICK),
+            wall: stone && h.reused ? OLD : WALL[h.mat],
+            above: h.reused ? { mat: h.top || h.mat === 'wood' ? WOOD : DAUB, from: 0.8 + 0.7 * q(9) } : null, // old stones below, and what they could get above
+            thick: THICK,
+            homes: c.homes,
+            who: now(who),
+          });
         }
       }
     }
@@ -129,7 +144,8 @@ export function indoors(g) {
     const room = four(p, p.d * (0.52 + 0.12 * p.seed));
     room.high -= up;
     room.top -= up;
-    add(l, { id, d: { x: p.x, y: y + up, z: p.z, yaw: p.yaw }, room, wall: DAUB, thick: THICK, hollow: true, homes, who: now(who) }); // prettier-ignore
+    room.door.high = 1.74 - up;
+    add(l, { id, d: { x: p.x, y: y + up, z: p.z, yaw: p.yaw }, room, wall: DAUB, thick: THICK, proud: 0.14, hollow: true, homes, who: now(who) }); // prettier-ignore
   };
   within.from.push((x, z, r) => {
     const l = [];

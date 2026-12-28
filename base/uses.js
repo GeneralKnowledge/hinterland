@@ -24,6 +24,7 @@ import { THINGS } from './held.js';
 import { add, sub, dot, mix, unit, arm, spot, turned, handle, nearest, curl, second } from './grips.js';
 import { smooth, noise } from './random.js';
 import { USES as FARM } from './farmtools.js';
+import { USES as HOUSE } from './housework.js';
 
 const FWD = [0, 0, 1],
   DOWN = [0, -1, 0],
@@ -172,6 +173,7 @@ export const USES = {
   // between the shafts of a cart that stands or rolls where it does: a person says where, holds: { x, y, z, yaw }
   pull: { walks: true, lean: 0.1, things: [{ thing: 'cart', stands: true }] },
   ...FARM,
+  ...HOUSE,
 };
 
 // What a recorded movement is done with. The recorded right hand leads, the thing is in it, and the left hand finds the other handle.

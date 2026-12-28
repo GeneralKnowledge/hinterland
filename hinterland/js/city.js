@@ -12,7 +12,6 @@ import { People } from 'base/people.js';
 import { Throng, GEAR, WEAR } from 'base/crowd.js';
 import { bearing } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
-import { seatOn } from 'base/seat.js';
 import { CITIES, rise } from './lands.js';
 import { SWORD, SPEAR } from 'base/arms.js';
 import { arm } from './wares.js';
@@ -879,6 +878,7 @@ function office(m, k) {
     return night
       ? at(30.5, SEAT, 'in', { in: true, street: 40 })
       : at(sits ? 31 : 44, a, sits ? 'sitting-idle' : 'idle-foldarms', {
+          seat: sits && THRONE,
           yaw: out(a) + Math.PI,
           street: 40,
         });
@@ -1135,6 +1135,7 @@ export class City extends Part {
     o.yaw = yaw ?? m.q(22) * TAU;
     o.go = go;
     o.act = go ? null : B.act;
+    o.seat = !go && B.seat;
     o.gear = go || B.act !== 'in' ? B.gear : GEAR.none;
     o.hid = !go && B.in;
     return o;
@@ -1200,7 +1201,7 @@ export class City extends Part {
             y: o.y,
             yaw: o.yaw,
             act: o.act,
-            seat: m.role === 'ruler' ? seatOn(THRONE, o) : undefined,
+            seat: o.seat,
             gear: o.gear,
             go: o.go,
             doing: 'city',

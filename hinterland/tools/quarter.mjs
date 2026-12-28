@@ -21,6 +21,7 @@ await p.waitForFunction(() => window.game && !document.getElementById('go').disa
 const got = await p.evaluate(
   async seed => {
     const { inside } = await import('./js/fabric.js'),
+      { push } = await import('base/blocks.js'),
       g = game,
       c = g.cities[1],
       q = c.quarter,
@@ -79,6 +80,39 @@ const got = await p.evaluate(
           )
             out.blocked++;
         }
+    // somebody on foot, as wide as the traveller, can go down every path and up to every door
+    out.shut = [];
+    const free = (pts, who) => {
+      for (let i = 1; i < pts.length; i++) {
+        const [a, b] = [pts[i - 1], pts[i]],
+          n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.3);
+        for (let k = 0; k <= n; k++) {
+          const x = c.at.x + a[0] + ((b[0] - a[0]) * k) / n,
+            z = c.at.z + a[1] + ((b[1] - a[1]) * k) / n;
+          if (
+            who.startsWith('path') &&
+            Math.hypot(x - c.at.x - q.fabric.well[0], z - c.at.z - q.fabric.well[1]) < 2
+          )
+            continue;
+          for (const t of q.around(x, z, 1)) {
+            const e = { x: x - t.d.x, y: 0, z: z - t.d.z },
+              was = { ...e };
+            push(t.solids, e, 0.3);
+            if (Math.hypot(e.x - was.x, e.z - was.z) > 0.25)
+              return out.shut.push(
+                `${who} ${i} of ${pts.length - 1} ${Math.round((100 * k) / n)}% size ${t.R.toFixed(1)}`,
+              );
+          }
+        }
+      }
+    };
+    const xz = ([r, a]) => [Math.cos(a) * r, Math.sin(a) * r];
+    for (const w of q.fabric.alleys) free(w.pts, `path ${w.i}`);
+    for (const h of q.fabric.s.houses)
+      if (h.state === 'stands' && (h.kind === 'house' || h.kind === 'back')) {
+        const d = q.fabric.door(h);
+        free([...(d.via ?? [[d.street, d.a]]), [d.r, d.a]].map(xz), `${h.kind} ${h.way}`);
+      }
     // saved and taken up again
     const kept = JSON.stringify(c.save()),
       n = q.fabric.s.houses.length;
@@ -120,6 +154,7 @@ for (const [k, when] of [
 ])
   say(got[k].bad / got[k].steps < 0.002, `${got[k].bad} of ${got[k].steps} steps inside a wall ${when}`);
 say(!got.blocked, 'the three streets are clear');
+say(got.shut.length < 8, `${got.shut.length} doors or paths cannot be reached on foot`);
 say(got.same, `the same after saving, ${Math.round(got.size / 1000)} KB`);
 say(
   got.come && got.gone && !got.homeless,

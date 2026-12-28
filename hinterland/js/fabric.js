@@ -454,6 +454,29 @@ export class Fabric {
   plot(h) {
     return this.s.plots.find(p => p.id === h.plot);
   }
+  // The way beside a house into its yard, from the yard outwards, or nothing where it is too narrow for somebody with a basket.
+  #passage(p, h) {
+    const tx = -p.fz * p.side,
+      tz = p.fx * p.side,
+      wall = reach(h.out, tx, tz),
+      front = reach(h.out, p.fx, p.fz),
+      l = [];
+    for (const v of [-reach(h.out, -p.fx, -p.fz), front]) {
+      // how far the plot goes at this depth
+      let u = 1e9;
+      for (const [x, z, c] of sides(p.out)) {
+        const k = x * tx + z * tz;
+        if (k > 0.05) u = min(u, (c - v * (x * p.fx + z * p.fz)) / k);
+      }
+      if (u - wall < 1.05) return null;
+      const m = min((u + wall) / 2, wall + 0.8);
+      l.push([tx * m + p.fx * v, tz * m + p.fz * v]);
+    }
+    const [x, z] = l[1],
+      e = reach(p.out, p.fx, p.fz) - front + 0.6;
+    l.push([x + p.fx * e, z + p.fz * e]);
+    return l;
+  }
   // Behind the house, reached by the passage: first a shed, then somebody lives there.
   #behind(shed) {
     const r = () => this.#r(),
@@ -462,7 +485,7 @@ export class Fabric {
     if (!l.length) return null;
     const p = l[floor(r() * l.length)],
       h = s.houses.find(h => h.plot === p.id);
-    if (!h) return null;
+    if (!h || (!shed && !this.#passage(p, h))) return null;
     const back = reach(h.out, -p.fx, -p.fz),
       full = reach(p.out, -p.fx, -p.fz),
       left = full - back - 2.4;
@@ -496,7 +519,9 @@ export class Fabric {
     }
     if (!l.length) return null;
     const [p, h, tx, tz] = l[floor(r() * l.length)],
-      c = reach(h.out, tx, tz) + (r() < 0.5 ? 0.02 : 1.3),
+      c =
+        reach(h.out, tx, tz) +
+        (p.gap && tx * -p.fz * p.side + tz * p.fx * p.side > 0 ? p.gap : r() < 0.5 ? 0.02 : 1.3),
       a = clip(p.out, -tx, -tz, -c),
       b = clip(p.out, tx, tz, c);
     if (a.length < 3 || b.length < 3 || area(a) < 24 || narrow(a) < 3.6) return null;
@@ -851,12 +876,12 @@ export class Fabric {
     if (h.kind === 'back') {
       // out through the passage
       const p = this.plot(h),
-        tx = -p.fz * p.side,
-        tz = p.fx * p.side,
-        side = reach(p.out, tx, tz) - p.gap * 0.5,
-        front = reach(p.out, p.fx, p.fz),
-        yard = x * h.fx + z * h.fz;
-      for (const v of [front + 0.6, yard]) via.push([tx * side + p.fx * v, tz * side + p.fz * v]);
+        l = this.#passage(p, this.s.houses.find(e => e.plot === p.id && e.kind === 'house') ?? h);
+      if (l) {
+        const [ix, iz] = l[0],
+          v = x * h.fx + z * h.fz - (ix * h.fx + iz * h.fz);
+        via.push(l[2], [ix + h.fx * v, iz + h.fz * v]);
+      }
     }
     if (h.way === 'alley') {
       const from = via[0] ?? [x, z];
@@ -871,10 +896,14 @@ export class Fabric {
       if (out) {
         d.street = out.street;
         const path = [],
+          side = h.id % 2 ? 1 : -1,
           n = max(1, round(abs(out.s - s) / 5));
         for (let i = 0; i <= n; i++) {
           const q = this.along(w, lerp(out.s, s, i / n));
-          path.push([q.x, q.z]);
+          // round the well, not through it
+          const e = hypot(q.x - this.well[0], q.z - this.well[1]),
+            v = side * max(0, 2.2 - e);
+          path.push([q.x - q.tz * v, q.z + q.tx * v]);
         }
         via.unshift(...path);
       }

@@ -591,6 +591,15 @@ export function ground(b, f, fab, mine) {
           at = [m[0] - S[i][0] * 0.25, m[1] - S[i][1] * 0.25],
           on = [m[0] + S[i][0] * 0.4, m[1] + S[i][1] * 0.4];
         if (own.some(h => sides(h.out).every(([a, b, c]) => a * at[0] + b * at[1] < c + 0.35))) continue;
+        // nothing stands in the passage beside the house
+        const house = p.gap && own.find(h => h.kind === 'house');
+        if (house) {
+          const v = at[0] * p.fx + at[1] * p.fz,
+            l = house.out.map(e => e[0] * p.fx + e[1] * p.fz),
+            u = (at[0] * -p.fz + at[1] * p.fx) * p.side,
+            w = Math.max(...house.out.map(e => (e[0] * -p.fz + e[1] * p.fx) * p.side));
+          if (v > min(...l) - 1.6 && v < max(...l) + 1.2 && u > w - 0.2 && u < w + 1.7) continue;
+        }
         const other = s.plots.find(
           e => e !== p && sides(e.out).every(([a, b, c]) => a * on[0] + b * on[1] < c),
         );

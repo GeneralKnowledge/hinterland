@@ -91,6 +91,7 @@ export function taking(g) {
       ...g.village.hands(st),
       ...(here(g.edge) ? g.healing.hands(st) : []),
       ...g.yard.hands(st),
+      ...g.bees.hands(st),
     ])
       if (o.d < best) {
         best = o.d;

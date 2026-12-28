@@ -130,9 +130,11 @@ export function frame(g) {
     if (deep || room || g.flight.lift > 250) {
       g.yard.hide();
       g.smalls.hide();
+      g.bees.hide();
     } else {
       g.yard.update(dt * Math.min(rate, 3), v);
       g.smalls.update(dt * Math.min(rate, 3), st, v);
+      g.bees.update(dt * Math.min(rate, 3), st, v);
     }
     const was = stage.exposure;
     stage.light(now, dt, { inside: Math.max(look.inside, 0.6 * look.shade), storm: air.storm });
@@ -160,7 +162,11 @@ export function frame(g) {
       fresh = false;
     }
     if (!inside()) g.tend(1 / 60, false);
-    stage.draw(g.landT, { full, budget: stage.patience ?? (g.shell.hands.resting ? 6 : 2.5), fast: rate > 3 });
+    stage.draw(g.landT, {
+      full,
+      budget: stage.patience ?? (g.shell.hands.resting ? 6 : 2.5),
+      fast: rate > 3,
+    });
   }
   // The hour has jumped: the sky is there at once, and the next picture is a complete one.
   function jumped() {

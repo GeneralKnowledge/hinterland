@@ -88,7 +88,9 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 - `js/wilds.js` says where in the forest there are bears (one square of 900 m in four, far from houses and the lake, asleep in winter), and brings owls,
   bats and squirrels to wherever the traveller is (`base/wild.js`). A dead bear is remembered in `st.book.wild.bears`; another comes after two years.
   `g.smalls` there does the same for rabbits, frogs, lizards, fish and crocodiles (`base/small.js`): on the lake's edge, and wherever `g.habitats.near()`
-  names a burrow, a sunny stone or a marsh, once that exists. Nothing of it is saved.
+  names a burrow, a sunny stone or a marsh, once that exists. Saved is only how many rabbits were caught in a warren (`st.book.wild.warrens`).
+- `js/bees.js` puts wild bees into thick trunks here and there and straw hives behind a house in every third village (`base/bees.js`). Honey and wax are
+  goods like eggs (`base/needs.js`), and a village with hives makes them. Saved is the day somebody last emptied a nest: `st.book.bees`.
 - The healer is nobody's invention: one of the people of the two places who had reason enough to go and live in the wood (`reasons` in `lives/healer.js`: a death by
   illness in the family, being disliked, liking to be alone). Someone who is ill gets well sooner if the household sends for them, which depends on what it thinks of them.
   Flowers and mushrooms grow at ten places round the hut, in their seasons, and what the traveller picks there the healer goes without. "Witch" is only what somebody says who

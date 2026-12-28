@@ -527,6 +527,11 @@ export class Faith {
       x.hope = { since: b.day, until: b.day + FOR[x.rite.for].days, for: x.rite.for, who: l, e: this.worries(worried[0]).find(w => w.for === x.rite.for).e }; // prettier-ignore
     else if (x.hope) x.hope.who = [...new Set([...x.hope.who, ...l])].sort(id);
   }
+  // They come together for it on a day everybody keeps (feasts.js). Nothing is hoped for from that alone.
+  meets(x, place, l) {
+    Object.assign(x, { last: this.b.day, where: place, with: l });
+    if (l.length < 13) for (const p of l) for (const q of l) if (p !== q && this.L.feel(p, q) < 0.6) this.L.shift(p, q, 0.004); // prettier-ignore
+  }
   // Something is given up for it by whoever can spare it, and is really gone.
   #gives(x, l) {
     const { L, b } = this,

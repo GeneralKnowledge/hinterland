@@ -119,6 +119,19 @@ What a rite is made of (acts, whom it is for, when, where, gift, rules, paint, s
 belief. `node lives/tools/faiths.mjs 1 40 8` watches many villages (a minute), `... tell 8 6` tells one. In 16 of 40 villages a wandering preacher
 ended up staying where three or more followed, in 8 of them after giving up on a place before; that number moves a lot with every change to the rules, so don't tune by it.
 
+## Four days a year
+
+`feasts.js`, after `begin()`: the two days on which day and night are even, and the shortest and longest day (days 2, 26, 50 and 74 after the harvest) are the same for everybody, because everybody sees the sun. Each place has a name of its own for
+each of them and keeps it in its own way (`CUSTOMS`: a great fire, dancing, presents, a place for the dead, vows, green branches, a ball, masks, songs). What goes well is added to, what went badly is dropped.
+
+Six days before, a few go hunting and every house puts by what it thinks right (`put(h)`); that food is off the shelves, and whoever goes hungry takes it back. How the day goes is a sum (`because` on the event): the table, how
+many dishes, the hunt, ale (`holds.ale` in cups, if anybody brews), rain, who stayed away, and a quarrel at the table. It is felt for 24 days (`glad(place)`): people lend, forgive and make up more easily, and steal less.
+Presents are real coin; a rich house that brings nothing is noticed; those who believe in something give it its part; somebody may swear to pay a debt by the next one, and everybody remembers.
+
+24 villages over six years, 28 December 2026: of 48 feasts 18 were good, 23 fair and 7 poor; 29 hunts brought something home and 18 nothing. Quarrels were made up twice as often as without feasts (27 instead of 13); about as many people died, wed and stole. A saved village is some 45 kB larger.
+
+`coming(place)`, `today(place)`: for whoever shows it. `adds(h, n)`, `joins(place)`: the traveller. Not done: cities.
+
 ## Good enough?
 
 An ordinary community in which exceptional things matter, not a peaceful one (Reuben). The limits were set before the first run. 60 worlds of three years, 28 December 2026:

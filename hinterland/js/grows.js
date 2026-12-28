@@ -75,7 +75,7 @@ export function floorOf(g, lying) {
     year = () => yearOf(g.date()),
     under = new Understorey(stage, {
       grove,
-      kind: t => (t.kind < N ? null : WOOD[t.kind - N].name),
+      kind: t => WOOD[t.kind - N]?.name ?? null,
       sample,
       out,
       dead: (x, z, r) => (shares(x, z)[WEALD] > 0 ? lying.near(x, z, r) : []),

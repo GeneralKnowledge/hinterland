@@ -47,7 +47,7 @@ is never on the map and nothing says where it is.
   `film/lads_sound.py`; `tools/film.mjs` takes it.
 - `js/homesteads/days.js` is the working day of a whole homestead, worked out together: whoever comes to a well or an oven that is taken waits, bread needs wood
   first, the floor is used as long as there is a rick. `js/homesteads/spots.js` says where each thing stands and how one gets there round the houses,
-  `js/homesteads/work.js` draws what they work with. `js/offland.js` does the same for those who live alone: water from the nearest bank, sticks from the wood,
+  `js/homesteads/work.js` draws what they work with. `js/homesteads/stock.js` is what they do for their animals and with barn, shed and henhouse. `js/offland.js` does the same for those who live alone: water from the nearest bank, sticks from the wood,
   goods to the road. `js/paths.js` wears the ways all of them take, and the traveller's own, into the ground. To look: `tools/homesteads.mjs day`, `tools/offland.mjs`.
 - `js/finds.js` is what there is to come across in the woods: the trails deer wear from their glade to the thicket and the brook (`haunts`), a deer the wolves
   killed in the night with crows on it, its bones for a week after, and the cold fire where a hunter halts. All of it follows from the square and the date.

@@ -29,6 +29,11 @@ export function along(l, m) {
   return { x: l.at(-1)[0], z: l.at(-1)[1], yaw: 0, there: true };
 }
 
+// The two oxen, m along the way of whoever ploughs behind them; at the end of it they stand.
+const ox = (l, m) => {
+  const e = along(l, min(m, long(l) - 0.01));
+  return [-0.51, 0.51].map(w => ({ x: e.x + w * cos(e.yaw), z: e.z - w * sin(e.yaw), yaw: e.yaw }));
+};
 // Everybody's day in one place. A day of each of them is a function* that stops after everything it does, so that whoever is earliest goes next.
 class Place {
   constructor(days, o, date) {
@@ -228,7 +233,8 @@ class Place {
       key = n + '/' + job.n,
       no = (s.no ??= {})[key] ?? (s.no[key] = this.crew[key] = (this.crew[key] ?? 0) + 1),
       lanes = max(1, floor((job.wide - 0.8) / 1.5)),
-      u = job.u + (((no * 2) % lanes) - (lanes - 1) / 2) * 1.5,
+      // the oxen have one side of the strip, and those who break the clods behind them the other
+      u = job.u + (job.work === 'plough' ? job.wide * (no === 1 ? -0.4 : 0.22 + 0.09 * (no % 3)) : (((no * 2) % lanes) - (lanes - 1) / 2) * 1.5), // prettier-ignore
       row = this.rows[key + '/' + (no % lanes)] ?? 0,
       ahead = F.yaw + Math.PI, // towards the far end, +z of the field
       z = -F.d + 1.2 + (row % (2 * F.d - 2.4)),
@@ -271,8 +277,25 @@ class Place {
     } else if (job.work === 'plough' && no === 1) {
       const a = place(u, -F.d + 1),
         l = [a];
-      for (let i = 0; i < 4; i++) l.push(place(u + i * 0.35, i % 2 ? -F.d + 1 : F.d - 1), place(u + i * 0.35 + 0.35, i % 2 ? -F.d + 1 : F.d - 1)); // prettier-ignore
-      this.to(s, a, 0, { carry: undefined });
+      // furrow beside furrow, and at each end a wide turn, since two oxen cannot go about on the spot
+      for (let i = 0; i < 4; i++) {
+        const e = i % 2 ? -1 : 1,
+          v = u + i * 0.35;
+        for (const [side, out] of [
+          [0, -1],
+          [-1.3, 0.9],
+          [-1.5, 2.4],
+          [0, 3.4],
+          [1.7, 2.4],
+          [1.6, 0.9],
+          [0.35, -1],
+        ])
+          // prettier-ignore
+          if (i < 3 || !side) l.push(place(v + side, e * (F.d + (i < 3 || out < 0 ? out : -1))));
+      }
+      // the oxen are fetched from the pen, and brought back there before the noon meal
+      this.to(s, s.home.pen, 0.003, { act: 'interact' });
+      this.to(s, a, 0, { team: true });
       this.to(s, l.at(-1), 0.012, {
         l,
         carry: 'plough',
@@ -281,6 +304,8 @@ class Place {
         team: true,
         yaw: ahead,
       });
+      yield;
+      this.to(s, s.home.pen, 0.004, { team: true, act: 'interact' });
     } else if (job.work === 'glean') {
       this.to(s, [...place(u, z), ahead + s.r(460 + s.l.length) - 0.5], 0.012, { act: 'pick-up', carry: s.l.length % 3 ? 'armful' : undefined }); // prettier-ignore
       on(2.2);
@@ -498,7 +523,7 @@ export class Days {
     if (m < s.long) {
       const q = along(s.l, m),
         side = s.way ? 0.9 : 0;
-      return { x: q.x + side * cos(q.yaw), z: q.z - side * sin(q.yaw), yaw: q.yaw, act: s.carry, gear: GEAR.none, going: true, market: s.way, team: s.team }; // prettier-ignore
+      return { x: q.x + side * cos(q.yaw), z: q.z - side * sin(q.yaw), yaw: q.yaw, act: s.carry, gear: GEAR.none, going: true, market: s.way, team: s.team && ox(s.l, m + 4.1) }; // prettier-ignore
     }
     if (s.in) return null;
     const [x, z] = s.l.at(-1);

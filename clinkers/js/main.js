@@ -412,7 +412,7 @@ function tap(x, y) {
 
 // ------------------------------------------------------------------ title, menu and saving
 const shell = new Shell({
-  id: 'clinkers-1',
+  id: 'clinkers-2',
   title: 'Clinkers',
   line: 'Two mountains, and somebody is living in them.',
   touchHow: 'Drag to turn, pinch to come closer, two fingers to move. Tap one of them to follow it.',

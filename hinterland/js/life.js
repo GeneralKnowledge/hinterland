@@ -10,9 +10,10 @@ import { Leaf } from 'base/leaf.js';
 import { Fisher } from './life/fisher.js';
 import { King } from './life/king.js';
 import { Bandit } from './life/bandit.js';
+import { Merchant } from './life/merchant.js';
 import { seek } from './life/seek.js';
 
-const KINDS = [Fisher, King, Bandit];
+const KINDS = [Fisher, Merchant, Bandit, King];
 export class Life {
   constructor(g) {
     this.g = g;

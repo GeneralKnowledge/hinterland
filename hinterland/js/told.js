@@ -198,6 +198,8 @@ export function told(e, name, when) {
       return up(`${e.name} came home to ${to} out of the forest.`);
     case 'scattered':
       return up(`there is nobody left of ${e.name}.`);
+    case 'killed a bear':
+      return up(`${by} killed a bear with their hands, and ${e.name ?? 'one of them'} wears it.${e.what ? ` ${e.what} will not look the same again.` : ''}`); // prettier-ignore
     case 'drove off':
       return up(`${to} moved away in the night. They could hear ${by}.`);
     case 'split':

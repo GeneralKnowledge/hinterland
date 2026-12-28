@@ -3,6 +3,8 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { CLIPS, FRAMES } from './moves-data.js';
 import { hash } from './random.js';
+import { stepping } from './stride.js';
+import { fours, strideOf } from './fours.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {
@@ -74,6 +76,7 @@ export class Moves {
       b = new Uint8Array(s.length);
     for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
     this.d = new Int16Array(b.buffer);
+    stepping(this.d, CLIPS, WIDE);
     this.a = new Float64Array(WIDE);
     this.b = new Float64Array(WIDE);
     this.c = new Float64Array(WIDE);
@@ -153,85 +156,9 @@ export class Moves {
     }
     return a;
   }
-  // On all fours, which nobody has recorded: worked out from where hands and feet touch the ground. ph: where in the stride, 0..1; v: metres a second;
-  // low: 0..1 crouched to spring; leap: 0..1 through a leap, or null.
-  fours(ph, v, { low = 0, leap = null } = {}, out = this.a) {
-    const fast = Math.max(0, Math.min(1, (v - 1.6) / 3.4)),
-      go = Math.min(1, v / 0.5),
-      mix = (a, b, k) => a + (b - a) * k,
-      wave = Math.sin(ph * 6.2831853),
-      D = mix(0.64, 0.34, fast), // how much of a stride a hand or a foot is on the ground
-      long = mix(1.05, 3.1, fast) * D * go;
-    let H = mix(0.62, 0.68, fast) - 0.16 * low + 0.055 * fast * Math.sin(ph * 6.2831853 + 0.6),
-      hips = -1.05 - 0.22 * fast * wave,
-      chest = -1.32 + 0.3 * fast * wave + 0.12 * low,
-      fly = 0;
-    if (leap !== null) {
-      const up = Math.sin(Math.PI * Math.max(0, Math.min(1, (leap - 0.15) / 0.85)));
-      fly = up;
-      H += 0.42 * up - 0.12 * (1 - up);
-      hips += 0.42 * up;
-      chest += 0.62 * up;
-    }
-    out.fill(0);
-    out[1] = H - JOINT[0][1];
-    const set = (i, a, roll = 0) => {
-        // about x first, then a little outwards about z
-        const p = 3 + i * 4,
-          s = Math.sin(a / 2),
-          c = Math.cos(a / 2),
-          t = Math.sin(roll / 2),
-          u = Math.cos(roll / 2);
-        out[p] = s * u;
-        out[p + 1] = s * t;
-        out[p + 2] = c * t;
-        out[p + 3] = c * u;
-      },
-      // two bones from a to b, both [forward, up]; gives how far each is swung forward from hanging. way: 1 the joint goes forward (a knee), -1 back (an elbow)
-      reach = (a, b, l1, l2, way) => {
-        const f = b[0] - a[0],
-          d = a[1] - b[1],
-          l = Math.max(0.12, Math.min((l1 + l2) * 0.995, Math.hypot(f, d))),
-          to = Math.atan2(f, d),
-          k = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + l * l - l2 * l2) / (2 * l1 * l)))),
-          q = Math.acos(Math.max(-1, Math.min(1, (l2 * l2 + l * l - l1 * l1) / (2 * l2 * l))));
-        return [to + way * k, to - way * q];
-      },
-      // where something that touches the ground is: [forward of the middle of its step, how high]
-      step = at => {
-        const u = (((ph + at) % 1) + 1) % 1;
-        if (u < D) return [long * (0.5 - u / D), 0];
-        const t = (u - D) / (1 - D),
-          e = t * t * (3 - 2 * t);
-        return [long * (e - 0.5), Math.sin(Math.PI * t) * mix(0.09, 0.2, fast) * go];
-      };
-    set(PART.hips, hips);
-    set(PART.chest, chest);
-    // Looking ahead whatever the back does.
-    set(PART.head, -0.12 - 0.12 * low + 0.1 * fast * wave);
-    const C = [0.15 * Math.sin(-hips), H + 0.15 * Math.cos(hips)], // [forward, up]
-      S = [C[0] + 0.32 * Math.sin(-chest), C[1] + 0.32 * Math.cos(chest)];
-    for (const k of [0, 1]) {
-      const side = k ? 1 : -1,
-        // at a walk the hand moves with the foot across from it; at a run both hands, then both feet
-        hand = step(mix(k ? 0.5 : 0, k ? 0.1 : 0, fast)),
-        foot = step(mix(k ? 0.27 : 0.77, k ? 0.62 : 0.53, fast));
-      let h = [S[0] + 0.06 + 0.12 * low + hand[0], 0.075 + hand[1]],
-        f = [-0.1 + 0.1 * low + foot[0], 0.16 + foot[1]];
-      if (fly) {
-        h = [mix(h[0], S[0] + 0.5, fly), mix(h[1], S[1] + 0.02, fly)];
-        f = [mix(f[0], -0.62, fly), mix(f[1], H - 0.42, fly)];
-      }
-      const [ua, fa] = reach(S, h, 0.29, 0.24, -1),
-        [th, sh] = reach([0, H - 0.02], f, 0.46, 0.385, 1);
-      set(PART.armL + k, ua, side * 0.16);
-      set(PART.foreL + k, fa, side * -0.05);
-      set(PART.handL + k, mix(1.25, fa, fly));
-      set(PART.thighL + k, th, side * 0.2);
-      set(PART.shinL + k, sh, side * -0.04);
-      set(PART.footL + k, -0.65 - 0.7 * fly);
-    }
-    return out;
+  // On all fours (fours.js). ph: where in the stride, 0..1; v: metres a second; how: { low: 0..1 crouched to spring, leap: 0..1 through a leap, or null }.
+  fours(ph, v, how, out = this.a) {
+    return fours(out, PART, JOINT[0][1], ph, v, how);
   }
   // Turns parts about any line [x, y, z] (one long), as seen from the front of the body.
   spin(a, parts, [ax, ay, az], angle) {
@@ -927,7 +854,7 @@ export class Mover {
     if (this.leap < 1) this.leap += dt / 0.62;
     if (this.four > 0.01) {
       const s = v / (p.tall ?? 1);
-      this.ph = (this.ph + (s * dt) / (1.05 + 2.05 * Math.max(0, Math.min(1, (s - 1.6) / 3.4)))) % 1;
+      this.ph = (this.ph + (s * dt) / strideOf(s)) % 1;
       const w = this.four;
       moves.mix(a, moves.fours(this.ph, s, { low: p.low ?? (s < 0.4 ? 0.8 : 0), leap: this.leap < 1 ? this.leap : null }, a === moves.a ? moves.b : moves.a), w * w * (3 - 2 * w)); // prettier-ignore
     }

@@ -119,3 +119,13 @@ test('a pack gets round whoever runs, and takes turns', () => {
     gap = Math.max(...l.map((a, i) => (i ? a - l[i - 1] : a - l.at(-1) + 6.283)));
   assert.ok(gap < 3.1, 'there is no way out');
 });
+
+test('a pack that kills a bear has somebody in its skin', () => {
+  const t = begun(3, 20),
+    b = t.bands.list[0],
+    food = b.food,
+    e = t.bands.bear(b);
+  assert.equal(b.men.filter(m => m.pelt === 'bear').length, 1);
+  assert.equal(b.food, food + 14);
+  assert.equal(e?.kind, 'killed a bear');
+});

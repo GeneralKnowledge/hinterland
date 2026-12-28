@@ -2,6 +2,8 @@
 import { Shell } from 'base/shell.js';
 import { YEAR } from 'base/world.js';
 import { WEAR } from 'base/crowd.js';
+import { ARMS } from 'base/arms.js';
+import { CLOTHES } from '../wares.js';
 import { PACE } from 'base/gait.js';
 import { Flight, Signs } from 'base/fly.js';
 import { show } from 'base/bench.js';
@@ -46,9 +48,9 @@ export function menu(g) {
     line: 'Every road you have not taken starts here.',
     fixed: true,
     touchHow:
-      'The stick on the left walks; push it past its edge to run, tap it twice to keep walking. Drag anywhere else to look. Strike turns you to whoever means you harm. Stop beside people and they may talk. Hold Rest and time passes.',
+      'The stick on the left walks; push it past its edge to run, tap it twice to keep walking. Drag anywhere else to look. Hold Strike to draw a bow, let go to shoot. Hold Block to ward off a blow. Stop beside people and they may talk. Hold Rest and time passes.',
     padHow:
-      'Left stick walks, right stick looks, the left trigger hurries. X or the right trigger strikes. A takes or does what is offered, Y builds. Hold B to rest. Press the right stick to change the view. View is the map, Menu pauses, and up on the cross flies.',
+      'Left stick walks, right stick looks, the left trigger hurries. X or the right trigger strikes, or is held to draw a bow. The left shoulder blocks. Left and right on the cross change weapons, down shows what you have. A takes or does what is offered, Y builds. Hold B to rest. Press the right stick to change the view. View is the map, Menu pauses, and up on the cross flies.',
     pad: {
       hurry: [6],
       toggle: 10,
@@ -57,10 +59,13 @@ export function menu(g) {
         8: () => shell.aside(g.chart),
         11: () => view(!st.first),
         12: () => (flight.on ? g.down() : up()),
+        13: () => shell.aside(g.gear),
+        14: () => g.swap(-1),
+        15: () => g.swap(1),
       },
     },
     keysHow:
-      'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes. T takes what lies at your feet. V changes the view, M is the map and G flies. Hold R to rest while time passes. Escape pauses.',
+      'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes, or is held to draw a bow. The other button or Q blocks. X changes weapons and I shows what you have. T takes what lies at your feet. V changes the view, M is the map and G flies. Hold R to rest while time passes. Escape pauses.',
     look: (dx, dy) => {
       look.since = 0;
       st.yaw -= dx;
@@ -74,7 +79,34 @@ export function menu(g) {
     report: () => stage.report(),
     test: Friends.wanted() ? undefined : () => g.tester,
     acts: [
-      { id: 'strike', label: 'Strike', key: 'KeyE', click: true, pad: [2, 7], press: () => fight.strike() },
+      {
+        id: 'strike',
+        label: 'Strike',
+        key: 'KeyE',
+        click: true,
+        pad: [2, 7],
+        press: () => fight.strike(),
+        release: () => fight.loose(),
+      },
+      {
+        id: 'block',
+        label: 'Block',
+        key: 'KeyQ',
+        alt: true,
+        round: true,
+        pad: [4],
+        press: () => fight.guard(true),
+        release: () => fight.guard(false),
+      },
+      {
+        id: 'swap',
+        label: 'Swap',
+        key: 'KeyX',
+        round: true,
+        pad: [5],
+        hidden: true,
+        press: () => g.swap(),
+      },
       { id: 'take', label: 'Take', key: 'KeyT', pad: [0], hidden: true, press: g.pick },
       { id: 'make', label: 'Build', key: 'KeyB', pad: [3], hidden: true, press: g.make },
     ],
@@ -86,6 +118,13 @@ export function menu(g) {
             'You, and the world',
             () => {
               shell.aside(g.leaf);
+              return 'stay';
+            },
+          ],
+          [
+            'What you have',
+            () => {
+              shell.aside(g.gear);
               return 'stay';
             },
           ],
@@ -191,19 +230,17 @@ export function menu(g) {
       {
         label: 'In your hands',
         buttons: [
+          ...ARMS.map(({ name }, i) => [
+            name[0].toUpperCase() + name.slice(1),
+            () => g.give(i),
+            () => i > 0 && st.sword === i,
+          ]).slice(1),
           [
-            'The flaming axe',
+            'A shield',
             () => {
-              st.sword = st.sword === 2 ? 0 : 2;
+              st.shield = +!st.shield;
             },
-            () => st.sword === 2,
-          ],
-          [
-            'A sword',
-            () => {
-              st.sword = +(st.sword !== 1);
-            },
-            () => st.sword === 1,
+            () => !!st.shield,
           ],
           [
             'Helmet and armour',
@@ -211,6 +248,14 @@ export function menu(g) {
               st.wear = st.wear ? 0 : WEAR.helmet + WEAR.plates;
             },
             () => !!st.wear,
+          ],
+          [
+            'Every kind of clothing',
+            () => {
+              for (const k in CLOTHES) st.closet[k] = Object.keys(CLOTHES[k]).filter(id => id !== 'none');
+              shell.aside(g.gear);
+              return 'stay';
+            },
           ],
         ],
       },
@@ -265,6 +310,7 @@ export function menu(g) {
   );
   addEventListener('keydown', e => {
     if (!shell.playing || e.repeat) return;
+    if (e.code === 'KeyI') shell.aside(g.gear);
     if (e.code === 'KeyM') shell.aside(g.chart);
     if (e.code === 'KeyG' && !flight.on) up();
     if (e.code === 'KeyV') view(!st.first);

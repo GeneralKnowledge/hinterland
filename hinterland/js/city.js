@@ -13,6 +13,8 @@ import { Throng, GEAR, WEAR } from 'base/crowd.js';
 import { bearing } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
 import { CITIES, rise } from './lands.js';
+import { SWORD, SPEAR } from 'base/arms.js';
+import { arm } from './wares.js';
 
 const TAU = Math.PI * 2,
   wrap = a => a - TAU * Math.round(a / TAU),
@@ -1232,6 +1234,23 @@ export class City extends Part {
     const x = this.at.x + X(82, STORE),
       z = this.at.z + Z(82, STORE),
       d = Math.hypot(x - st.x, z - st.z);
+    // the stalls round the market, while there is light
+    const hour = ((this.now % 1) + 1) % 1,
+      r = Math.hypot(st.x - this.at.x, st.z - this.at.z);
+    if (Math.abs(r - 97) < 6 && hour < 0.62) {
+      const a = Math.atan2(st.z - this.at.z, st.x - this.at.x),
+        n = Math.floor((a / TAU + 1) * 44) % 44,
+        at = ((n + 0.5) * TAU) / 44,
+        q = 97 + (n % 2 ? 1.3 : -1.3),
+        far = Math.hypot(this.at.x + X(q, at) - st.x, this.at.z + Z(q, at) - st.z),
+        kind = ['weaver', 'smith', 'bowyer', 'weaver'][n % 4];
+      if (far < 3.2 && Math.abs(wrap(at - near8(at))) * 97 >= 7)
+        l.push({
+          d: far * 0.5,
+          label: { weaver: 'See the clothes', smith: 'See what the smith has', bowyer: 'See the bows' }[kind],
+          act: () => this.g.trade(kind),
+        });
+    }
     if (d > 6 || B.arms < 4) return l;
     const caught = w => {
       const g = this.people.list.filter(o => o.p.job === 'guard' && !o.dead && o.d < 32);
@@ -1258,7 +1277,10 @@ export class City extends Part {
         label: 'Take arms from the racks',
         act: () => {
           this.trade.plunder(this.side, 16, 'you');
-          st.sword ||= 1;
+          arm(st, SWORD);
+          arm(st, SPEAR);
+          st.sword = SWORD;
+          st.shield = 1;
           st.wear |= WEAR.helmet | WEAR.plates;
           st.bag.coin += 6;
           caught(0.5);

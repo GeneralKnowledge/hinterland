@@ -15,9 +15,14 @@ export const fresh = () => ({
   back: 6.5,
   high: 0,
   hp: 1,
-  sword: 2, // 0 nothing, 1 a sword, 2 the flaming axe
+  sword: 2, // what is in the hand: 0 nothing, or one of ARMS in base/arms.js
+  arms: [2], // which of those are owned
+  shield: 0,
   axe: 1,
-  wear: 0,
+  wear: 0, // helmet and armour: WEAR in base/crowd.js
+  dress: { cloak: 'red', tunic: 'linen', head: 'hood' }, // see wares.js
+  closet: { cloak: ['red'], tunic: ['linen'], head: ['hood', 'bare'] },
+  soft: 1, // how much of a blow what is worn under the armour lets through
   cult: false,
   fame: {},
   evil: 0,
@@ -62,7 +67,7 @@ export function restore(st, saved) {
 
 // ---- how a game is written down. Whenever that changes: VERSION one up, one more step at the end of STEPS, and a test in tests/state.test.mjs
 // that an older game is still taken up. base/keep.js counts the steps through.
-export const VERSION = 1;
+export const VERSION = 2;
 export const STEPS = [
   // 0, everything before 28 December 2026
   s => {
@@ -70,6 +75,11 @@ export const STEPS = [
     s.axe = 1;
     if (s.task && !Array.isArray(s.task)) s.task = [{ ...s.task, kind: 'waiting' }]; // there was only one errand once
     s.seed ??= 1;
+    return s;
+  },
+  // 1, when there was nothing to own but one sword
+  s => {
+    s.arms = s.sword === 1 ? [2, 1] : [2];
     return s;
   },
 ];

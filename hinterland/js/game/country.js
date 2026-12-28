@@ -195,6 +195,9 @@ export function country(g) {
         return { beast: b };
       }
     },
+    stagger(o) {
+      for (const p of folk()) p.people.stagger(o);
+    },
     get hunted() {
       return folk().reduce((n, p) => n + (p.people.hunted || 0), 0);
     },
@@ -202,7 +205,7 @@ export function country(g) {
       return folk().flatMap(p => p.people.list);
     },
     get lying() {
-      return folk().flatMap(p => p.people.lying);
+      return folk().flatMap(p => p.people.lying.map(l => ({ __proto__: l, of: p })));
     },
     fray: { clear: hush },
     clear: hush,

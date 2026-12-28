@@ -1,4 +1,4 @@
-// Can one play it with thumbs, and with a game controller, and does a blow reach whoever it is meant for? node hinterland/tools/controls.mjs [blows] [thumbs] [pad]
+// Can one play it with thumbs, and with a game controller, and does a blow reach whoever it is meant for? node hinterland/tools/controls.mjs [blows] [arms] [trade] [thumbs] [pad]
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { serve, browser } from '../../base/tools/browser.mjs';
@@ -82,6 +82,201 @@ async function blows() {
   }, WAYS);
   WAYS.forEach(([what], i) => say(got[i] === 5, `a blow reaches ${what}: ${got[i]} of 5`));
 }
+// Every weapon does what it is for: bows reach somebody far off and not through a wall, a shield stops a blow from in front and not from behind.
+async function arms() {
+  const p = await open({ viewport: { width: 320, height: 200 } });
+  const got = await p.evaluate(async () => {
+    const g = game,
+      { st, one, crowd, fight, body } = g;
+    await g.bench.scenes.find(s => s.name === 'A town by day').set();
+    g.shell.playing = true;
+    g.weather.next = 1e9;
+    run(30);
+    const home = { x: st.x, z: st.z, T: st.T },
+      luck = Math.random,
+      r = {};
+    // somebody d away in the direction a, looked at; alone: nobody else is about
+    const before = (i, d, a = 0.2) => {
+      crowd.clear();
+      Object.assign(st, home, { hp: 1, out: false, sword: i, shield: 0, wear: 0, pitch: 0 });
+      run(2);
+      const o = crowd.list
+        .filter(q => !q.dead && q.world.age(q.p) > 18 && !q.party && q.doing !== 'asleep')
+        .sort((p, q) => p.d - q.d)[0];
+      st.x = o.x + Math.sin(a) * d;
+      st.z = o.z + Math.cos(a) * d;
+      st.y = g.ground.h(st.x, st.z);
+      body.vx = body.vz = 0;
+      st.yaw = a;
+      one.place(st, a);
+      o.p.health = 9;
+      Object.assign(fight, { t: 9, wait: 0, aims: null });
+      return o;
+    };
+    const people = o => g.folk().find(l => l.people.list.includes(o)).people;
+    r.melee = [0, 1, 2, 3, 4, 5, 6].filter(i => {
+      const o = before(i, 1.7);
+      fight.strike();
+      run(18);
+      const hit = o.p.health < 9;
+      o.p.health = 1;
+      return hit;
+    }).length;
+    Math.random = () => 0.4; // no bad luck
+    r.shots = [7, 8].map(
+      i =>
+        [
+          [9, 0.2],
+          [18, 1.5],
+          [18, 2.7],
+          [18, 4],
+          [18, 5.4],
+        ].filter(([d, a]) => {
+          const o = before(i, d, a);
+          if (!fight.arrows.free({ x: st.x, y: st.y + 1.45, z: st.z }, { x: o.x, y: o.y + 1.1, z: o.z }))
+            return true; // something stands there
+          fight.strike();
+          run(32);
+          fight.loose();
+          run(30);
+          const hit = crowd.list.some(q => q.p.health > 5 && q.p.health < 9) || o.p.health < 9;
+          for (const q of crowd.list) if (q.p.health > 1) q.p.health = 1;
+          return hit;
+        }).length,
+    );
+    // up against a wall: the arrow stays in it
+    const wall = before(7, 9);
+    fight.arrows.stops = (x, y, z) => Math.hypot(x - st.x, z - st.z) > 3 || y < g.ground.h(x, z);
+    fight.strike();
+    run(32);
+    fight.loose();
+    run(30);
+    r.wall = wall.p.health === 9 && fight.arrows.list.some(o => o.stuck);
+    fight.arrows.stops = g.solidAt;
+    wall.p.health = 1;
+    // blows, warded off
+    const blow = (i, shield, turned, late) => {
+      const o = before(i, 1.6),
+        P = people(o);
+      st.shield = shield;
+      P.rouse(o, 'fight');
+      run(1);
+      fight.guard(true);
+      fight.t = 9;
+      if (late) fight.since = 9;
+      one.yaw = st.yaw + turned;
+      P.onBlow(o, 0.2);
+      const f = P.fray.get(o.id);
+      fight.guard(false);
+      o.p.health = 1;
+      return { lost: 1 - st.hp, reels: f.next > 1.5 };
+    };
+    r.none = blow(1, 1, 3, true).lost;
+    r.shield = blow(1, 1, 0, true).lost;
+    r.sword = blow(1, 0, 0, true).lost;
+    r.parry = blow(1, 1, 0, false);
+    Math.random = luck;
+    // whoever is beaten down or killed in the middle of feeling a blow falls over, and does not stand there
+    r.falls = [[0.8], [0.3, 0.9], [0.3, 0.45]].map(blows => {
+      const o = before(1, 1.7),
+        P = people(o);
+      P.rouse(o, 'fight');
+      o.p.health = 1;
+      for (const b of blows) {
+        P.struck(st, st.yaw, 3, b, { id: o.id, of: P });
+        run(4);
+      }
+      run(6);
+      const now = P.crowd.known.get(o.id)?.mover.now;
+      if (!o.p.dead) o.p.health = 1;
+      return now;
+    });
+    // sight, while a bow is drawn, must not cost much
+    before(7, 18);
+    fight.strike();
+    const t = performance.now();
+    for (let i = 0; i < 60; i++) fight.update(1 / 60);
+    r.ms = (performance.now() - t) / 60;
+    return r;
+  });
+  say(got.melee === 7, `every weapon lands: ${got.melee} of 7`);
+  say(
+    got.shots[0] === 5 && got.shots[1] === 5,
+    `a bow and a crossbow reach somebody far off: ${got.shots} of 5`,
+  );
+  say(
+    got.falls.every(n => /^death/.test(n)),
+    `whoever is beaten down falls: ${got.falls}`,
+  );
+  say(got.wall, 'an arrow stays in a wall');
+  say(got.none > 0.15, 'a shield is no help against a blow from behind');
+  say(got.shield < 0.03, `held in front it stops nearly all: ${got.shield.toFixed(3)} of 0.2`);
+  say(got.sword > got.shield && got.sword < 0.12, `a sword stops some: ${got.sword.toFixed(3)} of 0.2`);
+  say(
+    got.parry.lost === 0 && got.parry.reels,
+    'raised just in time it turns the blow aside, and they lose their footing',
+  );
+  say(got.ms < 4, `a drawn bow costs ${got.ms.toFixed(1)} ms a frame here, with the rest of the fighting`);
+}
+// Buying, wearing, losing, and what is left after saving.
+async function trade() {
+  const p = await open({ viewport: { width: 640, height: 480 } });
+  const got = await p.evaluate(async () => {
+    const g = game,
+      { st, one } = g,
+      r = {},
+      press = w => {
+        const b = [...document.querySelectorAll('.leaf:not([hidden]) button')].find(b =>
+          b.textContent.startsWith(w),
+        );
+        b?.click();
+        return !!b;
+      };
+    g.shell.play();
+    // at a stall in the city by day
+    const c = g.places.flatMap(p => p.list).find(([n]) => n === 'Meridian, the market');
+    g.visit(c[1]());
+    st.T = Math.floor(st.T) + 0.25;
+    run(10);
+    const C = g.cities[0].at;
+    r.stalls = new Set();
+    for (let i = 0; i < 44; i++) {
+      const a = ((i + 0.5) * Math.PI) / 22;
+      for (const o of g.cities[0].hands({ x: C.x + Math.cos(a) * 97, z: C.z + Math.sin(a) * 97 }))
+        r.stalls.add(o.label);
+    }
+    r.stalls = [...r.stalls];
+    st.bag = { food: 3, wood: 0, coin: 40 };
+    g.trade('smith');
+    r.bought = press('Buy a mace') && st.sword === 6 && st.arms.includes(6) && st.bag.coin === 23;
+    r.poor = !press('Buy plate armour');
+    r.sold =
+      press('Sell all your food') && st.bag.coin === 26 && press('Sell a mace') && !st.arms.includes(6);
+    g.trade('weaver');
+    r.cloak = press('Buy a green cloak') && st.dress.cloak === 'green';
+    const was = one.outside.uniforms.uCloth.value.x;
+    g.shell.play();
+    run(2);
+    r.seen = one.outside.uniforms.uCloth.value.x !== was;
+    st.wear = 48;
+    st.dress.cloak = 'none';
+    run(3);
+    r.armour = one.worn.body === 'plates' && one.worn.head === 'helmet' && !one.worn.cloak;
+    r.kept = JSON.stringify(g.shell.state().closet.cloak) === '["red","green"]';
+    return r;
+  });
+  say(got.stalls.length === 3, `the market sells: ${got.stalls.join('; ')}`);
+  for (const [k, what] of Object.entries({
+    bought: 'what is bought is paid for, and in the hand',
+    poor: 'nothing is sold to somebody who cannot pay',
+    sold: 'food and weapons can be sold',
+    cloak: 'a cloak that is bought is worn',
+    seen: 'and it is seen',
+    armour: 'so are armour, a helmet, and no cloak',
+    kept: 'clothes are kept with the game',
+  }))
+    say(got[k], what);
+}
 async function thumbs() {
   const p = await open(devices['iPhone 13 landscape']);
   await p.tap('#go');
@@ -112,6 +307,51 @@ async function thumbs() {
   say(hit.t === 0 && hit.z < -0.9 && first.t > 0, 'Strike strikes while the other thumb runs');
   say(turned.yaw !== hit.yaw && turned.z < -0.9, 'and the thumb that struck turns the view');
   say((await now()).z === 0, 'letting go stops');
+  await p.evaluate(() => {
+    Object.assign(game.st, { arms: [2, 1, 7], sword: 1, shield: 1 });
+    run(10);
+  });
+  const block = await mid('#act-block');
+  await touch('touchStart', block);
+  const up = await p.evaluate(() => game.fight.warding || game.fight.guards);
+  await touch('touchEnd');
+  say(
+    up && !(await p.evaluate(() => game.fight.guards)),
+    'Block holds a guard up for as long as it is pressed',
+  );
+  await p.tap('#act-swap');
+  await p.evaluate(() => run(10));
+  say((await p.evaluate(() => game.st.sword)) === 2, 'the button beside it changes weapons');
+  await p.tap('#act-swap');
+  await p.evaluate(() => run(10));
+  await touch('touchStart', k);
+  const drawn = await p.evaluate(() => (run(20), !!game.fight.aims && !game.fight.aims.go));
+  await touch('touchEnd');
+  say(
+    drawn && (await p.evaluate(() => (run(3), game.fight.arrows.list.some(o => o.left > 0)))),
+    'Strike draws a bow, and lets go of the arrow',
+  );
+  // nothing lies over anything else, sideways or upright
+  for (const size of [p.viewportSize(), { width: 360, height: 640 }]) {
+    await p.setViewportSize(size);
+    const over = await p.evaluate(() => {
+      const { acts } = game.shell;
+      for (const k of ['block', 'swap', 'take', 'make']) game.shell.offer(k, 'Long words');
+      const l = [
+        ...Object.values(acts),
+        ...['stick', 'rest', 'pause', 'map'].map(i => document.getElementById(i)),
+      ]
+        .map(e => [e.id, e.getBoundingClientRect()])
+        .filter(([, r]) => r.width);
+      return l.flatMap(([a, p], i) =>
+        l
+          .slice(i + 1)
+          .filter(([, q]) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom)
+          .map(([b]) => `${a} and ${b}`),
+      );
+    });
+    say(!over.length, `${size.width} by ${size.height}: no button lies over another ${over.join(', ')}`);
+  }
 }
 async function controller() {
   const p = await open({ viewport: { width: 640, height: 360 } }),
@@ -167,6 +407,16 @@ async function controller() {
   say((await press(7)).t < 0.5, 'the right trigger strikes');
   say((await press(1)).rest && !(await now()).rest, 'B rests for as long as it is held');
   say((await press(11)).first && !(await press(11)).first, 'the right stick, pressed, changes the view');
+  await p.evaluate(() => (game.st.arms = [2, 1]));
+  const had = await p.evaluate(() => game.st.sword);
+  await press(15);
+  say((await p.evaluate(() => game.st.sword)) !== had, 'the cross changes weapons');
+  await p.evaluate(() => (pad.buttons[4] = { pressed: true, value: 1 }));
+  await wait(250);
+  const up = await p.evaluate(() => game.fight.guards);
+  await p.evaluate(() => (pad.buttons[4] = { pressed: false, value: 0 }));
+  await wait(250);
+  say(up && !(await p.evaluate(() => game.fight.guards)), 'the left shoulder blocks');
   say((await press(8)).sheet && !(await press(1)).sheet && (await now()).play, 'the map opens and shuts');
   say(
     !(await press(9)).play && (await press(13)).at === 'back' && (await press(0)).play,
@@ -174,7 +424,7 @@ async function controller() {
   );
 }
 // One after the other: two of these at once are too slow to answer a touch.
-for (const [name, f] of Object.entries({ blows, thumbs, pad: controller }))
+for (const [name, f] of Object.entries({ blows, arms, trade, thumbs, pad: controller }))
   if (!only.length || only.includes(name)) await f();
 await b.close();
 s.close();

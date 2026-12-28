@@ -1,7 +1,14 @@
 // Whatever lies or stands within reach, and the one button that does something with it; and the other that builds.
 import { GEAR, WEAR } from 'base/crowd.js';
+import { ARMS, SWORD, SPEAR } from 'base/arms.js';
+import { CLOTHES, arm, dress, cloakLike } from '../wares.js';
 
-const LABEL = { sword: 'Take the sword', helmet: 'Take the helmet', armour: 'Take the armour' };
+const LABEL = {
+  sword: 'Take the sword',
+  spear: 'Take the spear',
+  helmet: 'Take the helmet',
+  armour: 'Take the armour',
+};
 
 export function taking(g) {
   const { st, sound, sands, woods, roads, cities, here, inside, crowd, craft, errands } = g;
@@ -12,15 +19,20 @@ export function taking(g) {
     if ((grasp -= dt) > 0) return;
     grasp = 0.2;
     hand = null;
+    const { shot, short } = ARMS[st.sword];
+    g.shell.offer('block', shot ? null : 'Block');
+    g.shell.offer('swap', st.arms.length > 1 ? short : null);
     if (inside()) return g.shell.offer('take', null);
     const want = k =>
       k === 'sword'
-        ? !st.sword
-        : k === 'helmet'
-          ? !(st.wear & WEAR.helmet)
-          : k === 'armour'
-            ? !(st.wear & WEAR.plates)
-            : false;
+        ? !st.arms.includes(SWORD)
+        : k === 'spear'
+          ? !st.arms.includes(SPEAR)
+          : k === 'helmet'
+            ? !(st.wear & WEAR.helmet)
+            : k === 'armour'
+              ? !(st.wear & WEAR.plates)
+              : false;
     let best = 2.4;
     for (const { things } of [sands, woods].filter(here))
       for (const o of things.near(st.x, st.z, 2.4))
@@ -32,23 +44,40 @@ export function taking(g) {
           }
         }
     for (const l of crowd.lying) {
+      if (l.how.bare) continue;
       const d = Math.hypot(l.x - st.x, l.z - st.z),
         h = l.how,
         k =
           want('sword') && h.gear === GEAR.sword
             ? 'sword'
-            : want('armour') && h.wear & WEAR.plates
-              ? 'armour'
-              : want('helmet') && h.wear & WEAR.helmet
-                ? 'helmet'
-                : null;
+            : want('spear') && h.gear === GEAR.spear
+              ? 'spear'
+              : want('armour') && h.wear & WEAR.plates
+                ? 'armour'
+                : want('helmet') && h.wear & WEAR.helmet
+                  ? 'helmet'
+                  : null;
       if (k && d < best) {
         best = d;
         hand = {
           kind: k,
           act: () => {
-            if (k === 'sword') h.gear = GEAR.none;
+            if (k === 'sword' || k === 'spear') h.gear = GEAR.none;
             else h.wear -= k === 'helmet' ? WEAR.helmet : WEAR.plates;
+          },
+        };
+      } else if (!k && d < best) {
+        // nothing better: what they wore, if one has none like it
+        const dye = l.of.homes?.U?.uFolk?.value[h.folk],
+          id = dye && cloakLike(dye);
+        if (!id || st.closet.cloak.includes(id)) continue;
+        best = d;
+        hand = {
+          kind: 'do',
+          label: `Take ${CLOTHES.cloak[id].name}`,
+          act: () => {
+            l.how.bare = true;
+            dress(st, 'cloak', id);
           },
         };
       }
@@ -91,7 +120,8 @@ export function taking(g) {
       return g.shell.offer('take', null);
     }
     sound.clang(0.4);
-    if (hand.kind === 'sword') st.sword = 1;
+    if (hand.kind === 'sword') arm(st, SWORD);
+    else if (hand.kind === 'spear') arm(st, SPEAR);
     else st.wear |= hand.kind === 'helmet' ? WEAR.helmet : WEAR.plates;
     hand = null;
     grasp = 0;

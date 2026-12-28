@@ -1,5 +1,6 @@
 // Walking: what is underfoot and in the way, one step after the other, and the figure that is seen doing it.
 import { gait } from 'base/gait.js';
+import { within } from 'base/blocks.js';
 import { WIND } from 'base/dunes.js';
 import { smooth } from 'base/random.js';
 import { sample, out, water } from '../map.js';
@@ -47,6 +48,9 @@ export function walking(g) {
       return l;
     },
     around = r => walls(st.x, st.z, r),
+    // Whether something stands there, or the ground, that an arrow would not go through.
+    solidAt = (x, y, z) =>
+      y < ground.h(x, z) || walls(x, z, 1).some(e => e.solids && within(e.solids, e.d, x, y, z)),
     wetness = (x, z) => (inside() ? -Infinity : water(x, z));
   function onStep({ stone, rock, up: rise, jog, side, heading }) {
     const wet = wetness(st.x, st.z) > st.y - 0.02,
@@ -114,6 +118,7 @@ export function walking(g) {
           ? 0.2
           : (2.2 + 8 * air.gust + 12 * air.storm) * air.dry * (1 - ring.calm) +
             (1 + 4 * b.z * (0.5 + 0.5 * Math.sin(g.clock * 0.7))) * (1 - air.dry) * (1 - ring.calm);
+    g.clothe();
     one.update(dt, st, body, {
       under: (x, z, y) => body.under(x, z, y, ground, near),
       sit: look.sit,
@@ -159,5 +164,5 @@ export function walking(g) {
     else g.fight.update(dt);
     U.uMan.value.set(st.x - eye.x, st.y - eye.y, st.z - eye.z, stage.bodySeen && !aloft ? 1 : 0);
   }
-  return { ground, walls, walk, figure };
+  return { ground, walls, solidAt, walk, figure };
 }

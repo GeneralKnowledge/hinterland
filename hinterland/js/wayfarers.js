@@ -850,6 +850,17 @@ export class Wayfarers extends Part {
     const l = [],
       { g } = this,
       add = (o, label, act) => l.push({ d: Math.hypot(o.x - st.x, o.z - st.z) * 0.6, label, act });
+    if (!this.people.hunted)
+      for (const o of this.people.list)
+        if (
+          o.p.job === 'merchant' &&
+          o.p.folk !== 'gang' &&
+          !o.dead &&
+          !o.fray &&
+          this.opinion(o.p.folk) > -0.4
+        )
+          if (Math.hypot(o.x - st.x, o.z - st.z) < 3)
+            add(o, `Trade with ${o.p.name}`, () => g.trade('cart', `${o.p.name} has stopped for you.`));
     for (const o of this.works.near) {
       const d = Math.hypot(o.x - st.x, o.z - st.z);
       if (d > 7) continue;

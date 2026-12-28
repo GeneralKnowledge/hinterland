@@ -31,8 +31,6 @@ export class Cult {
     this.wild = null;
     this.blow = 0;
     this.held = 0;
-    this.colour = g.one.outside.uniforms.uCloth.value;
-    this.own = this.colour.clone();
     this.robe = new THREE.Color(DYE);
     const q = (this.glow = new THREE.InstancedBufferGeometry());
     q.setAttribute(
@@ -56,7 +54,6 @@ export class Cult {
     m.frustumCulled = false;
     m.renderOrder = 8;
     g.woods.stage.scene.add(m);
-    this.dress();
   }
   get here() {
     return this.rooms.now?.den ?? null;
@@ -72,12 +69,6 @@ export class Cult {
   // On one's knees before the Great One time goes at its own pace.
   get kneeling() {
     return !!this.here && this.st.z - this.rooms.now.at.z > KNEEL - 6;
-  }
-  dress() {
-    const { st, colour, robe, own } = this;
-    this.worn = !!st.cult;
-    if (st.cult) colour.set(robe.r, robe.g, robe.b);
-    else colour.copy(own);
   }
   #world(d) {
     return this.woods.realms.live.get(d.key)?.world;
@@ -177,7 +168,6 @@ export class Cult {
   update(dt, { playing, kneel, rate }) {
     const { st, rooms } = this,
       d = this.here;
-    if (this.worn !== !!st.cult) this.dress();
     dt = Math.min(dt, 0.1);
     this.#standing();
     if (!d) {
@@ -230,7 +220,6 @@ export class Cult {
   join() {
     const { st } = this;
     st.cult = true;
-    this.dress();
     this.standing.add('hand', 1 - (this.standing.fame.hand ?? 0));
     this.belong.clear();
     this.#standing();
@@ -244,7 +233,6 @@ export class Cult {
     this.st.cult = false;
     this.held = 0;
     world.s.you[f] = Math.min(world.own(f), -0.45);
-    this.dress();
     this.standing.add('hand', -1.3);
     this.belong.clear();
     this.hint(

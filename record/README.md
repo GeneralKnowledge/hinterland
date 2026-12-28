@@ -40,5 +40,5 @@ copy, and gives back those that no longer fit.
 
 ## Changing the form
 
-`VERSION` one up, a step in `STEPS`, a test. Not in it yet, on purpose: temper, wishes and skills (they come with the 60 people), and forgetting.
+`VERSION` one up, a step in `STEPS`, a test. Version 2 added temper, wants, illness, trust and `rest`, for `lives/`. Not in it yet, on purpose: forgetting.
 Whatever forgets events later must leave those that something else still names, or `check` will find the hole.

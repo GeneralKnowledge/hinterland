@@ -266,9 +266,14 @@ test('a world is read again as it was, and older ones are brought up', async () 
   const { b } = small(),
     w = b.w;
   assert.deepEqual(await unpack(await pack(w)), w);
-  const steps = [v => void (v.one = 1), v => ({ ...v, two: v.one + 1 })];
-  assert.equal(upgrade(copy(w), 3, steps).two, 2);
-  assert.equal(upgrade(copy(w), 3, steps).version, 3);
+  const steps = [, v => void (v.one = 1), v => ({ ...v, two: v.one + 1 })]; // prettier-ignore
+  assert.equal(upgrade(copy(w), 4, steps).two, 2);
+  assert.equal(upgrade(copy(w), 4, steps).version, 4);
+  const first = copy(w); // as version 1 wrote it
+  first.version = 1;
+  delete first.rest;
+  for (const p of first.people) for (const k of ['temper', 'wants', 'ill']) delete p[k];
+  whole(upgrade(first));
   assert.throws(() => upgrade({ form: FORM, version: VERSION + 1 }), /newer/);
   assert.throws(() => upgrade({ version: 1 }), /not a world/);
 });

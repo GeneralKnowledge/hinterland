@@ -56,7 +56,12 @@ export function fromYears(plain) {
     more: { wealth: h.wealth },
   })); // prettier-ignore
   const under = new Map(); // who each place answered to, one after the other
-  for (const o of s.rules ?? []) if (o) under.set(o.place, [...(under.get(o.place) ?? []), spell('s' + o.lord, o.from, o.until, { how: o.how, why: id('e', o.event), end: id('e', o.end) })]);
+  for (const o of s.rules ?? [])
+    if (o)
+      under.set(o.place, [
+        ...(under.get(o.place) ?? []),
+        spell('s' + o.lord, o.from, o.until, { how: o.how, why: id('e', o.event), end: id('e', o.end) }),
+      ]);
   put('places', 's', s.places, p => ({
     under: under.get(p.id) ?? [],
     name: p.name, kind: p.why === 'lone' || p.why === 'camp' ? p.why : TITLES[p.title], at: at(p.at), folk: id('f', p.folk), by: id('p', p.by), from: id('s', p.mother), since: day(p.since), end: day(p.end), why: id('e', p.event),

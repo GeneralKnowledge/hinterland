@@ -55,7 +55,10 @@ export function fromYears(plain) {
     places: chain(h.moves.map(([y, p, how, e]) => spell('s' + p, y, null, { how, why: id('e', e) })), h.end),
     more: { wealth: h.wealth },
   })); // prettier-ignore
+  const under = new Map(); // who each place answered to, one after the other
+  for (const o of s.rules ?? []) if (o) under.set(o.place, [...(under.get(o.place) ?? []), spell('s' + o.lord, o.from, o.until, { how: o.how, why: id('e', o.event), end: id('e', o.end) })]);
   put('places', 's', s.places, p => ({
+    under: under.get(p.id) ?? [],
     name: p.name, kind: p.why === 'lone' || p.why === 'camp' ? p.why : TITLES[p.title], at: at(p.at), folk: id('f', p.folk), by: id('p', p.by), from: id('s', p.mother), since: day(p.since), end: day(p.end), why: id('e', p.event),
     holds: Object.fromEntries((p.stock ?? []).map((n, i) => [GOODS[i], n]).filter(x => x[1] > 0)),
     more: { rows: p.rows, site: p.why },
@@ -74,15 +77,6 @@ export function fromYears(plain) {
   put('posts', 'o', [...seats].map(([place, held]) => ({ id: ++n, place, held })), ({ place, held }) => ({
     what: held[0].what, of: 's' + place, since: day(s.places[place].since), end: day(s.places[place].end),
     held: held.map(o => spell('p' + o.who, o.from, o.until, { why: id('e', o.event), how: o.ended ?? null, end: o.until === null ? null : (fell[o.who] ?? null) })),
-  })); // prettier-ignore
-  // A realm for each place that rules or ruled others: a group of places, with the seat as its place. Who leads it is whoever leads the seat, so that is
-  // not written again. A stretch without any subject does not end it; it ends when the last one goes.
-  const realms = new Map();
-  for (const o of s.rules ?? []) if (o) realms.set(o.lord, [...(realms.get(o.lord) ?? []), o]);
-  n = 0;
-  put('groups', 'g', [...realms].map(([lord, under]) => ({ id: ++n, lord, under })), ({ lord, under }) => ({
-    kind: 'realm', name: s.places[lord].name, place: 's' + lord, since: day(under[0].from), end: under.some(o => o.until === null) ? null : day(Math.max(...under.map(o => o.until))), why: id('e', under[0].event),
-    members: under.map(o => spell('s' + o.place, o.from, o.until, { how: o.how, why: id('e', o.event), end: id('e', o.end) })),
   })); // prettier-ignore
   put('debts', 'd', s.debts, d => {
     // A debt between two places ends when it is paid, when they fall out over it, or when one of them is left by everybody.

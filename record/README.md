@@ -9,7 +9,7 @@ and the game does not use it yet. Why it is like this is in [`hinterland/DECISIO
 | `form.js` | Every list and field (`LISTS`), `VERSION` and `STEPS`, `check(world)`: everything wrong with a world, as sentences |
 | `book.js` | `new Book(world)`: finds things, and changes them so that the world still holds together: `die`, `marry`, `move`, `pass`, `owe`, `call` ... |
 | `keep.js` | `pack` and `unpack`; `difference` and `restore` for a game in a kept world; `lay` for changes made by hand |
-| `from-years.js` | A world from `history/` (rules 1 and 2) in this form. A ruler's places are a `realm` in `groups` |
+| `from-years.js` | A world from `history/` (rules 1 and 2) in this form |
 
     node --test record/tests/*.test.mjs   # 1 second
     node record/tools/measure.mjs         # room and time for 60, 200, 500 and 2,000 people

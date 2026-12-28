@@ -18,11 +18,12 @@ export function going(g) {
     one.lastYaw = undefined;
     if (!first) one.yaw = st.yaw;
   }
-  const sleep = (long, words = 'Morning. Nobody came to the door.') =>
+  // rest: how much good it does, 1 for all there is.
+  const sleep = (long, words = 'Morning. Nobody came to the door.', rest = 1) =>
     g.shell.blink(() => {
       const now = st.T % 1;
       st.T = long ? Math.floor(st.T) + (now > 0.05 ? 1 : 0) + 0.03 : st.T + 0.08;
-      st.hp = 1;
+      st.hp = Math.max(st.hp, rest);
       for (const p of folk()) p.advance();
       hush();
       g.jumped();

@@ -528,10 +528,12 @@ export class Outskirts extends Part {
     }
   }
   hands(st) {
-    return this.commons.hands(st).concat(this.customs.hands(st, this.g.date()));
+    return this.commons
+      .hands(st)
+      .concat(this.customs.hands(st, this.g.date()), this.g.wayside?.hands(st) ?? []);
   }
   around(x, z, r) {
-    const l = this.things.around(x, z, r).concat(this.habitats.around(x, z, r), this.homes.around(x, z, r));
+    const l = this.things.around(x, z, r).concat(this.habitats.around(x, z, r), this.homes.around(x, z, r), this.g.wayside?.around(x, z, r) ?? []); // prettier-ignore
     for (const b of this.boats)
       if (b.at.y > -900 && !(b.own && this.g.life.aboard) && Math.hypot(b.at.x - x, b.at.z - z) < r + 4)
         l.push({ d: { ...b.at, yaw: b.on[0].rotation.y }, solids: this.hull, rooms: [] });
@@ -639,7 +641,7 @@ export class Outskirts extends Part {
       all = [...this.lone.values()].sort(
         (a, b) => Math.hypot(a.o.x - eye.x, a.o.z - eye.z) - Math.hypot(b.o.x - eye.x, b.o.z - eye.z),
       );
-    this.near4 = all.filter(e => (e.end ?? e.stack).pipe).slice(0, 4);
+    this.near4 = [...(this.g.wayside?.chimneys(eye) ?? []), ...all.filter(e => (e.end ?? e.stack).pipe)].slice(0, 4); // prettier-ignore
     this.#turn(dt, day, all);
     this.commons.update(dt, day);
     this.customs.update(this.g.date(), eye);
@@ -681,6 +683,7 @@ export class Outskirts extends Part {
     this.g.churchyard?.update(dt);
     this.g.feastday?.update(dt);
     this.g.fields?.update(dt);
+    this.g.wayside?.update(dt, this.g.st, playing);
     this.loners.update(dt, day, this.g.st, playing);
     this.lads.update(dt, day);
     this.homes.update(
@@ -692,6 +695,7 @@ export class Outskirts extends Part {
         ...this.#lit(day),
         ...(this.g.churchyard?.lit(day) ?? []),
         ...(this.g.feastday?.lit(day) ?? []),
+        ...(this.g.wayside?.lit(day) ?? []),
       ],
       { x: 0.5, y: 0.2 },
     );

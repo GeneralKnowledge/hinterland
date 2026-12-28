@@ -961,15 +961,16 @@ export class Trade {
       if (c.by !== c.side) this.regard(c.side, c.by, -0.12 * c.w);
       return;
     }
-    this.want(c.side, c.by, c.w, c.x, c.z);
+    this.want(c.side, c.by, c.w, c.x, c.z, c.e);
   }
-  want(side, by, w, x, z) {
+  // e: the number of what they did in the ledger, if it is there.
+  want(side, by, w, x, z, e) {
     const L = this.s.wanted[side];
     if (!L) return;
     const W = (L[by] ??= { heat: 0, last: [x, z], since: this.day });
     W.heat = Math.min(24, W.heat + w);
     W.last = [x, z];
-    this.onWanted?.(side, by, W);
+    this.onWanted?.(side, by, W, w, e);
   }
   regard(a, b, by) {
     const F = this.s.sides[a]?.regard;

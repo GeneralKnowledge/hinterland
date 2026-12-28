@@ -5,7 +5,7 @@ import { STONE, DAUB, WOOD, BURNT, STRAW, IRON, EARTH, OLD, cart } from 'base/ho
 import { WORN } from 'base/leftovers.js';
 import { hash } from 'base/random.js';
 import { sample, out, road, waysNear, glade } from './land.js';
-import { shiresNear, brook, mere } from './shire.js';
+import { shiresNear, brook, fen, mere } from './shire.js';
 
 const no = { solid: false },
   W = { mat: WOOD },
@@ -269,6 +269,7 @@ const KINDS = {
   cart: { far: 1, make: b => cart(b, 0, 0, 0, 0, { broken: true }) },
   'cart picked': WORN['cart picked'],
   'cart grown': WORN['cart grown'],
+  'cart old': WORN['cart old'],
   cords: {
     far: 1,
     make: b => {
@@ -510,6 +511,9 @@ function choose(i, j, x, z) {
     for (const q of o.ruins) ruin = Math.min(ruin, Math.hypot(q.x - x, q.z - z) - q.r);
   }
   if (near < 48 || ruin < 3 || brook(x, z).d < 9) return null;
+  // nothing lies where people cut through a wet hollow: they have pulled it out of the way
+  const { f } = fen(x, z);
+  if (f?.short && Math.min(...f.short.map(q => Math.hypot(q[0] - x, q[1] - z))) < 9) return null;
   {
     const { m, e } = mere(x, z);
     if (m && e < m.r + 14) return null;

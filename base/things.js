@@ -11,12 +11,13 @@ import { hash } from './random.js';
 export const swept = { test: () => false };
 // What does not lie for ever. of(kind, x, z, a, b, day): null for what stays, otherwise what salvage.js says of that place on that day (turnOf);
 // a, b are whole numbers of its own. A thing is drawn as `kind stage` where kinds has that, and swapped only while nobody looks, unless
-// somebody has come for it (ends). Whoever sets it says who that is.
+// somebody has come for it (ends). What stays for good (stays) keeps its place, and may be another thing altogether (as: a kind). Whoever sets it says who that is.
 export const passing = { of: null, sort: () => null, day: () => 0 };
 const UNSEEN = 120,
   RETRY = 0.01;
 const BIG = 22,
-  MOST = 46;
+  MOST = 46,
+  CLOSE = 105; // whose shadow the nearest and sharpest of the shadow maps can still show
 export class Things {
   constructor(stage, mat, taken, { kinds, choose, sample, road, waysNear, ok, verge = 0 }) {
     Object.assign(this, { kinds, choose, sample, road, waysNear, ok, verge, names: Object.keys(kinds) });
@@ -41,6 +42,8 @@ export class Things {
       m.count = 0;
       m.visible = false;
       m.renderOrder = 1;
+      m.userData = { all: 0, close: 0 };
+      m.onBeforeRender = (r, scene, cam) => (m.count = cam.right < CLOSE ? m.userData.close : m.userData.all);
       stage.put(m, this.base);
       this.sets[k] = m;
     });
@@ -82,20 +85,25 @@ export class Things {
           stage = old.stage;
         }
         if (stage === null) continue;
-        // another time it is another thing of the same sort, and it lies a little elsewhere
-        const sort = passing.sort(kind);
-        h = q => hash(i * 7 + k + t.turn * 8191, j, 784 + q);
-        for (let n = 0; n < 9; n++) {
-          const other = which(q => hash(i * 7 + k + t.turn * 8191, j, 7840 + n * 10 + q));
-          if (other && passing.sort(other) === sort) {
-            kind = other;
-            break;
+        const at = as => `${as.replace(/ dry$/, '')} ${stage}`;
+        if (t.stays) {
+          const as = t.as && kinds[t.as] ? t.as : kind;
+          kind = name = kinds[at(as)] ? at(as) : as;
+        } else {
+          // another time it is another thing of the same sort, and it lies a little elsewhere
+          const sort = passing.sort(kind);
+          h = q => hash(i * 7 + k + t.turn * 8191, j, 784 + q);
+          for (let n = 0; n < 9; n++) {
+            const other = which(q => hash(i * 7 + k + t.turn * 8191, j, 7840 + n * 10 + q));
+            if (other && passing.sort(other) === sort) {
+              kind = other;
+              break;
+            }
           }
+          x = (i + h(3)) * BIG;
+          z = (j + h(4)) * BIG;
+          name = stage && kinds[at(kind)] ? at(kind) : kind;
         }
-        x = (i + h(3)) * BIG;
-        z = (j + h(4)) * BIG;
-        const worn = `${kind.replace(/ dry$/, '')} ${stage}`;
-        name = stage && kinds[worn] ? worn : kind;
         t.stage = stage;
       }
       const d = road(x, z);
@@ -188,7 +196,8 @@ export class Things {
     this.next = Infinity;
     const R = 175 * (0.5 + 0.5 * this.amount),
       r = 78 * (0.5 + 0.5 * this.amount),
-      count = {};
+      count = {},
+      close = {};
     this.base.x = cx * 11;
     this.base.z = cz * 11;
     this.base.y = this.sample(this.base.x, this.base.z);
@@ -196,10 +205,11 @@ export class Things {
       .map(o => [Math.hypot(o.x - eye.x, o.z - eye.z), o])
       .filter(([d, o]) => d < (o.far ? R : r))
       .sort((a, b) => a[0] - b[0]);
-    for (const [, o] of all) {
+    for (const [d, o] of all) {
       const n = count[o.kind] ?? 0;
       if (n >= MOST) continue;
       count[o.kind] = n + 1;
+      if (d < CLOSE) close[o.kind] = n + 1;
       this.e.set(-Math.atan(o.slope[1]), 0, Math.atan(o.slope[0]));
       this.q.setFromEuler(this.e);
       this.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), o.yaw));
@@ -213,7 +223,8 @@ export class Things {
     for (const k of this.names) {
       const m = this.sets[k],
         n = count[k] ?? 0;
-      m.count = n;
+      m.count = m.userData.all = n;
+      m.userData.close = close[k] ?? 0;
       m.visible = n > 0;
       if (n) m.instanceMatrix.needsUpdate = true;
     }

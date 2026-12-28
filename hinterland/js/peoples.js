@@ -1,5 +1,6 @@
 // The three lands where people live. Each is its own game's (ashlar/, valley/, weald/), with what that game's main.js does to keep it
 // going, and is switched off whole when nobody is near enough to see it.
+import { deck } from './bridges.js';
 import { Part } from './part.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { TOUCH } from 'base/stage.js';
@@ -9,6 +10,7 @@ import { World, YEAR } from 'base/world.js';
 import { People } from 'base/people.js';
 import { Birds } from 'base/birds.js';
 import { Beasts } from 'base/beasts.js';
+import { herdAt } from './deer.js';
 import { Puffs } from 'base/water.js';
 import { Rooms } from 'base/rooms.js';
 import { build } from 'base/ruins.js';
@@ -23,7 +25,6 @@ import { Homes } from 'valley/js/homes.js';
 import { Ruins } from 'valley/js/ruins.js';
 import { Waters } from 'valley/js/waters.js';
 import { hollow, outside, mouth, head } from 'valley/js/hollow.js';
-import { glade } from 'weald/js/land.js';
 import { shiresNear, brook, fen, mere, SIZE as SHIRE } from 'weald/js/shire.js';
 import { Brooks } from 'weald/js/brooks.js';
 import { Steads, stead } from 'weald/js/steads.js';
@@ -33,6 +34,7 @@ import { sample, water, linkWays } from './map.js';
 import { Village } from './village.js';
 import { Wilds } from './wilds.js';
 import { Caves } from './caves/caves.js';
+import { rough } from './caves/dwellers.js';
 import { LAKE, cityAt } from './lands.js';
 
 // Whether a place lies over a marsh or a lake of the forest's.
@@ -205,7 +207,7 @@ export class Valley extends Part {
     this.homes = new Homes(stage);
     this.villages = villages;
     this.up = (x, z) => {
-      let y = stage.clip.h(x, z);
+      let y = deck(x, z, stage.clip.h(x, z));
       if (Math.abs(z - span.z) < 9 && Math.abs(x - span.x) < hw + 16) {
         const e = Math.abs(x - span.x);
         y = Math.max(
@@ -244,7 +246,7 @@ export class Valley extends Part {
     );
     this.ledges = [];
     this.birds = new Birds(stage, {
-      max: TOUCH ? 130 : 220,
+      max: TOUCH ? 420 : 760, // some of them are bats
       ground: (x, z) => Math.max(stage.clip.h(x, z), water(x, z)),
       perches: (x, z, r, n) => {
         const near = this.ledges.filter(p => Math.hypot(p.x - x, p.z - z) < r * 1.6);
@@ -257,7 +259,14 @@ export class Valley extends Part {
     this.hidden = outside(stage);
     this.rooms = new Rooms(main, { st, body: g.body, one: g.one, out: () => g.outside() });
     this.rooms.add(mouth, head, () => hollow(this.ruins.face));
-    this.caves = new Caves(g, stage, this.rooms);
+    // no owls and squirrels of its own; a few bears, and bats where there is a cave for them to come out of
+    this.wild = new Wilds({ __proto__: g, stage }, this.homes, {
+      ...{ owls: null, squirrels: null, wet: rough },
+      bats: () => (this.wild.season < 3 && this.caves.roost(st.x, st.z) ? 1 - (g.air?.rain ?? 0) : 0),
+      den: (i, j) => this.caves.den(i, j),
+      roost: (x, z) => this.caves.roost(x, z),
+    });
+    this.caves = new Caves(g, stage, this.rooms, { wild: this.wild, birds: this.birds });
   }
   *build() {
     yield* this.ruins.build();
@@ -305,6 +314,7 @@ export class Valley extends Part {
     this.people.update(dt, day, st, playing);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);
+    this.wild.step(dt * Math.min(rate, 3), v);
   }
   // How much of the year's snow lies on the mountains.
   snow() {
@@ -483,7 +493,7 @@ export class Forest extends Part {
       stage,
       this.homes,
       {
-        up: (x, z) => stage.clip.h(x, z),
+        up: (x, z) => deck(x, z, stage.clip.h(x, z)),
         clear: (x, z) => {
           const b = brook(x, z);
           return b.d > b.w + 2;
@@ -509,22 +519,7 @@ export class Forest extends Part {
       trunks: (x, z, r) => grove.around(x, z, r).map(e => e.d),
       dark: () => smooth(0.02, -0.12, stage.sky.sun.y),
       season: () => Math.floor((g.date() % YEAR) / (YEAR / 4)),
-      home(i, j) {
-        // where there is grass, and nobody lives
-        if (hash(i, j, 951) > 0.6) return null;
-        for (let k = 0; k < 12; k++) {
-          const x = (i + 0.1 + 0.8 * hash(i, j, 960 + k)) * 420,
-            z = (j + 0.1 + 0.8 * hash(j, i, 960 + k)) * 420;
-          if (
-            glade(x, z) > 0.8 &&
-            g.forested(x, z) &&
-            brook(x, z).d > 25 &&
-            shiresNear(x, z, 10).every(o => o.places.every(p => Math.hypot(p.x - x, p.z - z) > 190))
-          )
-            return { x, z };
-        }
-        return null;
-      },
+      home: herdAt,
     });
     this.beasts.onCry = (what, b) => this.wild.hear(what, b);
     this.wild = new Wilds({ __proto__: g, stage }, this.homes);
@@ -653,7 +648,8 @@ export class Forest extends Part {
     this.mist.update();
     this.people.update(dt, day, st, playing);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
-    this.beasts.update(dt * Math.min(rate, 3), st, v);
+    const seen = this.g.hunts?.on?.hunter; // somebody else is hunting: it is them the deer watch
+    this.beasts.update(dt * Math.min(rate, 3), seen ?? st, seen?.v ?? v);
     this.wild.step(dt * Math.min(rate, 3), v);
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);
   }

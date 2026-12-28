@@ -1,6 +1,7 @@
 // Whoever is on the roads, or lying beside them: the trade of the whole map (base/trade.js) where it can be seen, met, helped and robbed.
 // Trade says who is where and what they want; here they get bodies, and what is done to them goes back to it. Camps, broken carts
 // and what the traveller has built are drawn here too (base/works.js), because they belong to no village.
+import { deck } from './bridges.js';
 import { Part } from './part.js';
 import { Homes } from 'base/homes.js';
 import { People } from 'base/people.js';
@@ -95,7 +96,7 @@ export class Wayfarers extends Part {
       sample: g.sample,
       smoke: 0.5,
     });
-    this.up = (x, z) => stage.clip.h(x, z);
+    this.up = (x, z) => deck(x, z, stage.clip.h(x, z));
     this.people = new People(stage, this.homes, { up: this.up, clear: () => true }, { day, max: 64 });
     this.people.more = (add, now) => this.#show(add, now);
     this.people.friend = o => !!o.net?.gang && this.friendly(o.net.gang);
@@ -134,8 +135,9 @@ export class Wayfarers extends Part {
         this.onBroken?.(gang);
       }
     };
-    t.onWanted = (side, by, W) => {
+    t.onWanted = (side, by, W, w, e) => {
       if (by !== 'you') return;
+      this.g.law?.heard(side, w, e);
       const r = t.rank(W.heat),
         k = (this.told ??= {});
       if (r > (k[side] ?? -1))
@@ -349,6 +351,7 @@ export class Wayfarers extends Part {
     }
     this.#lurkers(put, day);
     this.g.wild?.show(add, day);
+    this.g.outcasts?.show(add, day);
     this.g.salvage.figures(add, day);
     this.onShow?.(add, day);
   }
@@ -463,7 +466,7 @@ export class Wayfarers extends Part {
           done: 1,
           hoard: Object.values(g.hoard ?? {}).reduce((a, v) => a + v, 0),
         });
-    return this.g.wild ? l.concat(this.g.wild.standing(at)) : l;
+    return l.concat(this.g.wild?.standing(at) ?? [], this.g.outcasts?.standing(at) ?? []);
   }
   #wreck(x, z, load, p) {
     this.wrecks.leave(x + 2.6, z + 1.4, { load, of: p?.side, from: p?.from });
@@ -908,6 +911,14 @@ export class Wayfarers extends Part {
             'crowned',
             'slain',
             'overthrown',
+            'regent',
+            'would be ruler',
+            'gave it back',
+            'everybody knows',
+            'would not go',
+            'dismissed',
+            'opened the granary',
+            'fought over the seat',
             'died',
             'broken',
             'went over',

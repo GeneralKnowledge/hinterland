@@ -29,13 +29,13 @@ export function pages(g) {
       { head: 'Something small, with a knife' },
       { text: 'Snares, a fish trap, a spoon, a wooden horse.' },
       { act: ['Sit down and whittle', () => shell.aside(g.traps.page)] },
-      ...[...craft.plans(), g.traps.plan()].flatMap(p => [
-        { head: `${p.name[0].toUpperCase()}${p.name.slice(1)}, ${p.wood} wood` },
+      ...[...craft.plans(), g.traps.plan(), g.drives.plan()].flatMap(p => [
+        { head: `${p.name[0].toUpperCase()}${p.name.slice(1)}${p.wood ? `, ${p.wood} wood` : ''}` },
         p.why
           ? { text: p.why }
           : {
               act: [
-                p.kind === 'fire' ? 'Light it here' : 'Peg it out here',
+                p.kind === 'fire' ? 'Light it here' : p.kind === 'tent' ? 'Pitch it here' : 'Peg it out here',
                 () => {
                   shell.play();
                   p.act();
@@ -122,6 +122,7 @@ export function pages(g) {
       l.push({
         text: `You are carrying ${[bag.food && `${bag.food} of food`, bag.wood && `${bag.wood} of wood`, bag.coin && `${bag.coin} in coin`, ...st.arms.map(i => (i === 1 && st.blade?.name) || ARMS[i].name), st.shield && 'a shield', st.wear && (st.coat?.name ?? 'armour'), ...g.farms.loads(), ...errands.loads(), ...g.life.loads(), ...g.healing.loads(), ...g.traps.loads(), ...g.fields.loads()].filter(Boolean).join(', ') || 'nothing'}.`,
       });
+      if (g.healing.mine.learned) l.push({ text: 'You know how the healer makes a medicine: two handfuls of flowers and one of mushrooms, at any fire.' }); // prettier-ignore
       if (g.healing.mine.bottles && st.hp < 0.9)
         l.push({
           act: [
@@ -132,13 +133,18 @@ export function pages(g) {
             },
           ],
         });
-      if (g.creed.mine) l.push({ act: ['What you preach', () => g.creed.open()] });
+      if (g.creed.any)
+        l.push({ act: [g.creed.mine ? 'What you preach' : 'Who goes with you', () => g.creed.open()] });
       const own = g.life.notes();
       if (own.length) l.unshift({ head: 'Your life' }, ...own.map(text => ({ text })));
       const land = g.farms.notes();
       if (land.length) l.push({ head: 'On the land' }, ...land.map(text => ({ text })));
       const asked = errands.notes();
       if (asked.length) l.push({ head: 'What you have been asked' }, ...asked.map(text => ({ text })));
+      const hall = g.cities.flatMap(c => c.hall.notes(() => leaf.start()));
+      if (hall.length) l.push({ head: 'At court' }, ...hall);
+      const law = g.law.notes();
+      if (law.length) l.push({ head: 'What is held against you' }, ...law);
       const wild = g.wild.notes();
       if (wild.length) l.push({ head: 'People of the wild' }, ...wild);
       l.push({ head: 'Who thinks what of you' });
@@ -180,10 +186,19 @@ export function pages(g) {
           kind: [
             'war',
             'peace',
+            'judged',
+            'let back',
             'taken',
             'crowned',
             'slain',
             'overthrown',
+            'regent',
+            'would be ruler',
+            'gave it back',
+            'everybody knows',
+            'dismissed',
+            'opened the granary',
+            'fought over the seat',
             'died',
             'broken',
             'went over',

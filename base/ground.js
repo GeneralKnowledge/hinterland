@@ -40,6 +40,7 @@ export class Clip {
     this.bH = new Float32Array(N * N);
     this.bR = new Float32Array(N * N * 2);
     this.bA = new Uint16Array(N * N * 4);
+    this.album = null; // new Map(): squares that were made at once are kept, and laid down again when somebody is put back there (js/cinema.js)
   }
   // The height kept nearest to a place, for things that only need it roughly: far quicker than sample().
   h(x, z) {
@@ -63,14 +64,14 @@ export class Clip {
       s = this.lv[l].s,
       z = iz * s,
       r = (iz & M) * N;
-    far.on = s >= 32;
+    far.on = far.eye = s >= 32;
     for (let ix = x0; ix < x1; ix++) {
       const k = r + (ix & M);
       H[o + k] = sample(ix * s, z, T);
       R[(o + k) * 2] = out.rock;
       R[(o + k) * 2 + 1] = out.hue;
     }
-    far.on = false;
+    far.on = far.eye = false;
   }
   slopes(l, x0, x1, z0, z1, H = this.H, A = this.A, RK = this.RK, o = l * N * N) {
     const g = 1 / (2 * this.lv[l].s);
@@ -147,8 +148,42 @@ export class Clip {
     v.cz = Math.round(z / v.s);
     v.T = T;
     v.old = false;
-    this.fill(l, v.cx - h, v.cx + h, v.cz - h, v.cz + h);
     if (this.job?.l === l) this.job = null;
+    if (this.#recall(l)) return;
+    this.fill(l, v.cx - h, v.cx + h, v.cz - h, v.cz + h);
+    this.#keep(l);
+  }
+  #keep(l) {
+    if (!this.album) return;
+    const o = l * N * N,
+      { cx, cz, T } = this.lv[l],
+      all = this.album.get(l) ?? [];
+    this.album.set(l, all);
+    all.push({
+      cx,
+      cz,
+      T,
+      H: this.H.slice(o, o + N * N),
+      A: this.A.slice(o * 4, (o + N * N) * 4),
+    });
+  }
+  // The square as it was when somebody last stood there. What is missing at its edges is made up by update().
+  #recall(l) {
+    const v = this.lv[l],
+      far = e => Math.max(Math.abs(e.cx - v.cx), Math.abs(e.cz - v.cz)),
+      e = this.album?.get(l)?.reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
+    if (!e || far(e) > 40) return false;
+    const o = l * N * N,
+      from = THREE.DataUtils.fromHalfFloat;
+    this.H.set(e.H, o);
+    this.A.set(e.A, o * 4);
+    for (let i = 0; i < N * N; i++) {
+      this.RK[(o + i) * 2] = from(e.A[i * 4 + 2]);
+      this.RK[(o + i) * 2 + 1] = from(e.A[i * 4 + 3]);
+    }
+    Object.assign(v, { cx: e.cx, cz: e.cz, old: e.T !== v.T, T: e.T });
+    this.touch(l);
+    return true;
   }
   update(x, z, T, ms) {
     const h = N / 2,

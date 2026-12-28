@@ -10,12 +10,15 @@
 //   names: [first parts, last parts], jobs: true if people of the towns should see to their own troubles (jobs.js),
 //   glades: [[x, z], ...] and sky where people may go to live in the wild (bands.js),
 //   works: true if the cities have a tavern, a smithy and a stable that are run (workshops.js) }
+import { stray, stroll } from './winding.js';
 import { YEAR } from './world.js';
 import { draw } from './random.js';
 import { Jobs } from './jobs.js';
 import { Bands } from './bands.js';
+import { Troubles } from './troubles.js';
 import { Needs } from './needs.js';
 import { Works } from './workshops.js';
+import { Court, POSTS } from './court.js';
 const STEPS = 96,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -61,13 +64,16 @@ export class Trade {
     this.sides = Object.keys(set.sides);
     if (set.needs) this.needs = new Needs(this);
     if (set.jobs) this.jobs = new Jobs(this);
-    if (set.glades) this.bands = new Bands(this);
+    if (set.glades) (this.bands = new Bands(this)).troubles = new Troubles(this);
     if (state) {
       this.s = state;
       state.seed ??= state.rnd; // a save from before chance had streams
       for (const p of state.parties) this.#join(p);
       for (const n of set.nodes) state.nodes[n.id] ??= this.#place(n);
+      if (state.net !== this.#net()) this.#relaid();
     } else this.#begin(seed, day);
+    // the great houses of each side, who has which post, and who is really obeyed (court.js)
+    this.courts = Object.fromEntries(this.sides.map(id => [id, new Court(this, id)]));
     // the houses of work in the cities (workshops.js), by the city's node
     this.works = set.works
       ? Object.fromEntries(set.nodes.filter(n => n.kind === 'city').map(n => [n.id, new Works(this, n.id)]))
@@ -120,6 +126,7 @@ export class Trade {
       tally: { carts: 0, sold: 0, lost: 0 },
       dead: 0,
     });
+    s.net = this.#net();
     for (const n of this.set.nodes) s.nodes[n.id] = this.#place(n);
     for (const id of this.sides) {
       s.sides[id] = { men: 80, arms: 110, fear: 0.1, uproar: 0, weary: 0, regard: {}, last: {} };
@@ -181,6 +188,9 @@ export class Trade {
     S[what] = p;
     return p;
   }
+  court(id) {
+    return this.courts[id];
+  }
   #man(tier, o = {}) {
     return { i: this.s.next++, n: this.name(), tier, hp: TIERS[tier].hp, ...o };
   }
@@ -220,6 +230,25 @@ export class Trade {
     }
     this.known.set(key, l);
     return l;
+  }
+  // The roads as they are, in a word; and what to do with a save from when they went somewhere else.
+  #net() {
+    return this.ways.map(w => Math.round(w.long)).join(' ');
+  }
+  #relaid() {
+    const { s } = this;
+    s.net = this.#net();
+    s.busy = {};
+    s.risk = {};
+    for (const p of s.parties) {
+      p.on = null;
+      if (!p.legs) continue;
+      // over the fields to where they were going
+      const to =
+        (p.leg < p.legs.length && this.node[p.to]) || this.node[p.from] || this.nearNode(p, () => true);
+      p.legs = null;
+      p.goal ??= [to.x, to.z];
+    }
   }
   on(i, m) {
     const w = this.ways[i];
@@ -352,12 +381,15 @@ export class Trade {
   #walk(p, far) {
     p.px = p.x;
     p.pz = p.z;
+    p.on = null;
     if (p.legs && !p.goal) {
       const L = p.legs[p.leg];
       if (!L) return this.#arrive(p);
       const w = this.ways[L[0]];
+      const was = p.gone;
       p.gone += far;
       const q = this.on(L[0], L[1] ? p.gone : w.long - p.gone);
+      p.on = [L[0], ...[was, p.gone].map(m => (L[1] ? m : w.long - m))]; // the piece of road they are on now, for where()
       p.x = q.x;
       p.z = q.z;
       if (p.kind === 'cart') this.#ford(L, w, p, far);
@@ -379,8 +411,9 @@ export class Trade {
       p.z = p.goal[1];
       return this.#arrive(p);
     }
-    dx /= d;
-    dz /= d;
+    const a = Math.atan2(dz, dx) + stray(p.id, this.s.t, d, far);
+    dx = Math.cos(a);
+    dz = Math.sin(a);
     let x = p.x + dx * far,
       z = p.z + dz * far;
     for (const [a, b, r] of this.set.solid) {
@@ -421,20 +454,55 @@ export class Trade {
     }
     return this.s.t >= to;
   }
+  // A way through where a cart has to go round (set.cuts: [{ way }], each beginning and ending on a road): where somebody on foot is who has come m along that road.
+  #short(i, m) {
+    this.cuts ??= (this.set.cuts ?? []).flatMap(({ way }) => {
+      const [a, b] = [way[0], way.at(-1)].map(q => this.nearest(...q));
+      if (a.i !== b.i || a.d > 2 || b.d > 2) return []; // a farm stands between
+      const d = [0];
+      way.forEach((q, k) => k && d.push(d[k - 1] + Math.hypot(q[0] - way[k - 1][0], q[1] - way[k - 1][1])));
+      return [{ i: a.i, a: a.m, b: b.m, way, d }];
+    });
+    for (const c of this.cuts) {
+      const u = (m - c.a) / (c.b - c.a);
+      if (c.i !== i || u <= 0 || u >= 1) continue;
+      const g = u * c.d.at(-1);
+      let k = 1;
+      while (k < c.d.length - 1 && c.d[k] < g) k++;
+      const t = (g - c.d[k - 1]) / (c.d[k] - c.d[k - 1] || 1),
+        [A, B] = [c.way[k - 1], c.way[k]];
+      return { x: A[0] + (B[0] - A[0]) * t, z: A[1] + (B[1] - A[1]) * t };
+    }
+    return null;
+  }
   // How far between the last step and this one a moment is, for whoever draws it.
   part(day) {
     return clamp(day * STEPS - this.s.t, 0, 1);
   }
   where(p, day) {
     const u = this.part(day),
-      dx = p.x - p.px,
-      dz = p.z - p.pz;
-    return {
-      x: p.px + dx * u,
-      z: p.pz + dz * u,
-      yaw: Math.hypot(dx, dz) > 0.5 ? (p.yaw = Math.atan2(-dx, -dz)) : (p.yaw ?? 0),
-      still: Math.hypot(dx, dz) < 0.5,
-    };
+      X = p.x - p.px,
+      Z = p.z - p.pz;
+    if (Math.hypot(X, Z) < 0.5) return { x: p.px + X * u, z: p.pz + Z * u, yaw: p.yaw ?? 0, still: true };
+    let q;
+    if (p.on) {
+      // along the road with all its bends, as long as that is where they are going
+      const [i, a, b] = p.on,
+        near = (m, x, z) => {
+          const o = this.on(i, m);
+          return Math.hypot(o.x - x, o.z - z) < 1;
+        };
+      if (this.ways[i] && near(a, p.px, p.pz) && near(b, p.x, p.z)) {
+        const m = a + (b - a) * u,
+          e = 2 * Math.sign(b - a),
+          at = m => (p.kind === 'walker' && this.#short(i, m)) || this.on(i, m),
+          c = at(m - e),
+          d = at(m + e);
+        q = { ...at(m), dx: d.x - c.x, dz: d.z - c.z };
+      }
+    }
+    q ??= stroll(p.px, p.pz, p.x, p.z, u, p.id + this.s.t, 3);
+    return { x: q.x, z: q.z, yaw: (p.yaw = Math.atan2(-q.dx, -q.dz)), still: false };
   }
   light() {
     const h = this.day % 1;
@@ -607,6 +675,7 @@ export class Trade {
     }
     if (p.kind === 'cart' && N) {
       let got = 0;
+      const fed = p.load.food ?? 0;
       for (const k of GOODS) {
         N.stock[k] += p.load[k] ?? 0;
         got += p.load[k] ?? 0;
@@ -623,6 +692,7 @@ export class Trade {
         for (const c of p.news) this.#told(c);
         p.news = null;
       }
+      if (n.kind === 'city' && this.courts[N.side]) N.stock.food -= Math.min(N.stock.food, this.courts[N.side].toll(fed, s.nodes[p.from])); // prettier-ignore
       p.load.wares = Math.min(N.stock.wares, got * 0.3);
       N.stock.wares -= p.load.wares;
       p.wait = 5;
@@ -702,7 +772,7 @@ export class Trade {
   #look(p, c) {
     const { s } = this,
       S = s.sides[p.side],
-      bold = S.ruler?.bold ?? 0.5;
+      bold = this.courts[p.side]?.will()?.bold ?? 0.5;
     for (const o of s.parties) {
       if (o.side === p.side || (!ARMED.has(o.kind) && !o.gang) || o.fight || this.hidden(o) || D(o, p) > 110)
         continue;
@@ -964,15 +1034,16 @@ export class Trade {
       if (c.by !== c.side) this.regard(c.side, c.by, -0.12 * c.w);
       return;
     }
-    this.want(c.side, c.by, c.w, c.x, c.z);
+    this.want(c.side, c.by, c.w, c.x, c.z, c.e);
   }
-  want(side, by, w, x, z) {
+  // e: the number of what they did in the ledger, if it is there.
+  want(side, by, w, x, z, e) {
     const L = this.s.wanted[side];
     if (!L) return;
     const W = (L[by] ??= { heat: 0, last: [x, z], since: this.day });
     W.heat = Math.min(24, W.heat + w);
     W.last = [x, z];
-    this.onWanted?.(side, by, W);
+    this.onWanted?.(side, by, W, w, e);
   }
   regard(a, b, by) {
     const F = this.s.sides[a]?.regard;
@@ -1013,6 +1084,19 @@ export class Trade {
         bold: this.r('gangs'),
         since: this.day,
         next: this.day + 1 + 2 * this.r('gangs'),
+      };
+    s.gangs.push(g);
+    (s.names ??= {})[g.id] = g.name;
+    this.note('gathered', g, { by: g.id, name: g.name, w: 1 });
+    return g;
+  }
+  // People who are there already make a band of their own, at a place of their own. names: who, but for the boss, who is nobody trade knows.
+  joinUp(at, boss, names) {
+    const { s } = this,
+      g = {
+        ...{ id: 'g' + s.next++, name: `${boss}'s band`, boss, x: at.x, z: at.z },
+        men: names.map(n => ({ ...this.#man(1), n })),
+        ...{ loot: 4, hoard: {}, bold: 0.5, since: this.day, next: this.day + 1 },
       };
     s.gangs.push(g);
     (s.names ??= {})[g.id] = g.name;
@@ -1324,12 +1408,17 @@ export class Trade {
     }
     const S = side;
     if (!S) return;
-    const tax = 0.8 + 0.5 * (S.ruler?.greed ?? 0.5);
+    const tax = 0.8 + 0.5 * (this.courts[N.side].will('coin')?.greed ?? 0.5);
     // what its brewer, its tavern and its smith were brought is part of what a city uses up, not more on top
     const W = this.works[n.id];
-    K.food -= Math.min(K.food, Math.max(0, 11 * tax - (W?.spent('food') ?? 0)));
-    K.food += [5, 7, 9, 3][season] * s.sky;
-    N.hunger = clamp(N.hunger + (K.food < 2 ? 0.05 : -0.1), 0, 1);
+    // and a city that has plenty lives well: more beer, more pigs, more for the rats. So its store is what a winter takes and a little over, never the harvest of ten years
+    const plenty = 1 + clamp((K.food - 600) / 300, 0, 3),
+      need = Math.max(0, 11 * tax * plenty - (W?.spent('food') ?? 0));
+    const local = [5, 7, 9, 3][season] * s.sky; // from the fields under the walls
+    K.food += local - this.courts[N.side].keeps(local);
+    const short = need > 1 ? 1 - K.food / need : 0; // how much of the day's bread was not there
+    K.food -= Math.min(K.food, need);
+    N.hunger = clamp(N.hunger + (short > 0.12 ? 0.08 * short : -0.1), 0, 1);
     const forged = W ? Math.max(W.spent('iron'), W.spent('wood')) : 0,
       made = Math.min(K.wood, K.iron, Math.max(0.6, 2.4 - forged));
     K.wood -= made;
@@ -1350,10 +1439,11 @@ export class Trade {
   #loyal(n, N, S) {
     const { s } = this,
       risk = S.fear,
+      W = this.courts[N.side].will('coin'), // whoever really collects it
       want =
         0.75 +
-        0.2 * (S.ruler?.just ?? 0.3) -
-        0.5 * (S.ruler?.greed ?? 0.5) -
+        0.2 * (W?.just ?? 0.3) -
+        0.5 * (W?.greed ?? 0.5) -
         0.35 * risk -
         0.6 * N.hunger -
         0.3 * S.uproar -
@@ -1381,57 +1471,22 @@ export class Trade {
     S.fear *= 0.95;
     S.uproar = Math.max(0, S.uproar - 0.05);
     S.weary = Math.max(0, S.weary - 0.012);
-    for (const what of ['ruler', 'commander']) {
-      const p = S[what];
-      if (!p) continue;
-      const age = p.age + (d - p.since) / YEAR;
-      if (this.r('rulers') < 0.0005 * Math.exp((age - 40) * 0.11) && !p.you) {
-        S[what] = null;
-        (S.empty ??= {})[what] = d;
-        if (what === 'ruler') S.uproar = Math.min(1, S.uproar + 0.3);
-        this.note('died', this.node[seat], { to: id, what, name: p.name, age: Math.round(age), w: 2 });
-      } else if (
-        what === 'ruler' &&
-        this.restless(id) &&
-        (!p.you || d - p.since > 6) &&
-        this.r('rulers') < (p.you ? 0.08 : 0.015)
-      ) {
-        const c = S.commander;
-        S.commander = null;
-        (S.empty ??= {}).commander = d;
-        S.ruler = { ...c, since: d, age: c.age + (d - c.since) / YEAR };
-        S.uproar = 0.8;
-        S.sour = 0;
-        this.note('overthrown', this.node[seat], { to: id, by: c.name, name: p.name, w: 3 });
-        if (p.you) this.onFallen?.(id, c);
-      }
-    }
-    const R0 = S.ruler,
+    const court = this.courts[id],
+      p = S.ruler;
+    if (
+      p &&
+      this.restless(id) &&
+      (!p.you || d - p.since > 6) &&
+      this.r('rulers') < (p.you ? 0.08 : 0.02 * (1.2 - court.c.trust))
+    )
+      court.falls(court.holder('guard'));
+    const R0 = court.will(),
       mood = R0 ? 0.12 * R0.just - 0.95 * R0.bold * (0.4 + 0.6 * R0.greed) : -0.1;
     for (const o in S.regard) S.regard[o] += (mood - S.regard[o]) * 0.012; // two rulers who are fair get on; two who are bold and greedy hardly can
     S.arms *= 0.994;
-    for (const what of ['ruler', 'commander'])
-      if (!S[what] && d > (S.empty?.[what] ?? 0) + 3) {
-        const p = this.#crown(id, what);
-        this.note('crowned', this.node[seat], {
-          by: id,
-          name: p.name,
-          what,
-          sort:
-            what === 'ruler'
-              ? p.just > 0.62
-                ? 'good'
-                : p.just < 0.33
-                  ? 'bad'
-                  : 'middling'
-              : p.skill > 0.6
-                ? 'good'
-                : p.skill < 0.33
-                  ? 'bad'
-                  : 'middling',
-          w: 3,
-        });
-      }
+    // Whoever is gone is missed for three days, and by then it has been settled who comes next
+    if (!S.ruler && d > (S.empty?.ruler ?? 0) + 3) court.choose();
+    court.dawn();
     for (const by in W) {
       const w = W[by];
       w.heat *= w.heat > 6 ? 0.975 : 0.955;
@@ -1458,7 +1513,8 @@ export class Trade {
     }
     if (S.uproar < 0.5) {
       const out = s.parties.filter(p => p.side === id && p.kind === 'patrol').length,
-        want = (S.ruler?.just ?? 0.5) > 0.35 ? 1 + Math.round(S.fear * 1.6) : Math.round(S.fear * 1.5),
+        want =
+          (court.will('roads')?.just ?? 0.5) > 0.35 ? 1 + Math.round(S.fear * 1.6) : Math.round(S.fear * 1.5),
         c = s.scenes.find(c => c.side === id && !c.sent && d - c.day > 0.4);
       if (c) {
         c.sent = true;
@@ -1500,11 +1556,20 @@ export class Trade {
 
   // ---------------------------------------------------------------- those who rule, and war
   // The ruler or the commander of a city is dead. Everybody runs in circles for a while, and then there is another, who may be better or worse.
+  // Those with another post in the court are missed too, but nobody runs about (what: 'coin', 'grain' ..., court.js).
   fell(id, what, by) {
     const { s } = this,
       S = s.sides[id],
-      was = S[what];
+      court = this.courts[id];
+    if (what === 'regent' || (what in POSTS && what !== 'guard')) {
+      const p = what === 'regent' ? court.regent : court.holder(what);
+      if (!p) return;
+      court.dies(p, 'slain');
+      return this.note('slain', this.node[this.set.sides[id].seat], { by, to: id, what: POSTS[what]?.title ?? what, name: p.name, w: 2 }); // prettier-ignore
+    }
+    const was = S[what];
     if (!was) return;
+    if (court.who(was.id)) court.dies(court.who(was.id), 'slain');
     S[what] = null;
     S.uproar = Math.min(1, S.uproar + (what === 'ruler' ? 1 : 0.6));
     (S.empty ??= {})[what] = this.day;
@@ -1547,7 +1612,8 @@ export class Trade {
       return;
     }
     if (S.arms < 50 || this.day - (S.leaked ?? -40) < 45) return;
-    if (this.r('armoury') > 0.012 + 0.03 * (S.ruler?.greed ?? 0.5) + 0.03 * S.uproar) return;
+    if (this.r('armoury') > 0.012 + 0.03 * (this.courts[id].will('guard')?.greed ?? 0.5) + 0.03 * S.uproar)
+      return;
     const towns = this.set.nodes.filter(n => {
         const N = s.nodes[n.id];
         return (
@@ -1624,12 +1690,12 @@ export class Trade {
       need = own.reduce((t, n) => t + s.nodes[n.id].hunger, 0) / (own.length || 1),
       lost = this.set.nodes.filter(n => n.kind === 'town' && n.side === a && s.nodes[n.id].side === b).length;
     return (
-      0.25 * (A.ruler?.bold ?? 0.3) +
+      0.25 * (this.courts[a].will()?.bold ?? 0.3) +
       0.4 * need +
       Math.min(0.2, 0.07 * lost) +
       0.3 *
         clamp((A.men * Math.min(1, A.arms / 60) - B.men * Math.min(1, B.arms / 60)) / 80, 0, 0.6) *
-        (1 - 0.6 * (A.ruler?.just ?? 0.5))
+        (1 - 0.6 * (this.courts[a].will()?.just ?? 0.5))
     );
   }
   #war() {
@@ -1769,7 +1835,7 @@ export class Trade {
     return (
       !!S.commander &&
       S.uproar < 0.2 &&
-      hunger + S.weary * 0.4 + (S.ruler?.greed ?? 0) * 0.3 + (S.sour ?? 0) > 0.42 &&
+      hunger + S.weary * 0.4 + (this.courts[id].will('coin')?.greed ?? 0) * 0.3 + (S.sour ?? 0) > 0.42 &&
       S.commander.bold > 0.45
     );
   }
@@ -1797,7 +1863,8 @@ export class Trade {
   enthrone(id, who) {
     const S = this.s.sides[id];
     S.sour = 0;
-    return (S.ruler = { age: 34, skill: 0.5, ...who, since: this.day, you: true });
+    const pid = this.courts[id].enthrone(who);
+    return (S.ruler = { age: 34, skill: 0.5, ...who, id: pid, since: this.day, you: true });
   }
   // A cart of food out of the city's own store, by the road like any other. Gives back how much was on it, or 0.
   relief(id, to, n, guards = 3) {

@@ -1,12 +1,25 @@
 // What living ground is drawn with: turf, forest floor and wet banks; leaves, blades and bark; water; mist and shafts of sun.
 import { COMMON, FRAG, heat, AURORA } from './glsl.js';
-import { COURSE } from './strips.js';
+import { BENT, COURSE } from './strips.js';
 
 // The wind over a field: gusts travel, and everything that grows reads the same ones.
 export const WIND = /* glsl */ `
 uniform vec4 uBreeze; // which way, how strong, how far it has blown
 float gustAt(vec2 w){return textureLod(tN,(w-uBreeze.xy*uBreeze.w)/97.,0.).x*.7+textureLod(tN,(w-uBreeze.xy*uBreeze.w*1.35)/31.,0.).y*.5;}
 `;
+// What the time of year does to leaves and grass (foliage.js). own: 0..1, whose turn it is; warm: how light the leaf is, birch and beech
+// go yellow and copper where oak goes brown.
+export const SEASON = /* glsl */ `
+uniform vec4 uYear;
+vec3 turned(vec3 alb,float own,float spot,float warm){
+  if(uYear.w>0.)alb*=mix(vec3(1.),vec3(1.22,1.20,.80),uYear.w);if(uYear.x<=0.)return alb;
+  float t=sat(uYear.x*2.-own*.75+(spot-.5)*.5),l=dot(alb,vec3(.42,.52,.06));t=t*t*(3.-2.*t);
+  vec3 to=mix(vec3(1.55,.80,.26),mix(vec3(2.05,.92,.20),vec3(1.95,1.38,.20),smoothstep(.36,.40,warm)),smoothstep(.22,.31,warm));
+  return mix(alb,l*to*(.92+.35*t),t);
+}
+// Whether a dot of a spray has already come down: each spray (old, own: see layerNow) thins out before its last leaves go.
+bool shed(vec2 uv,float old,float own){if(uYear.y<=0.)return false;float k=sat((uYear.y-fract(old*7.31+own*3.7)+.4)/.4)*smoothstep(0.,.12,uYear.y);return texture2D(tN,uv*1.4+old*3.).y<.18+k*.52&&k>0.;}
+vec3 paled(vec3 alb,float k){return mix(alb,dot(alb,vec3(.42,.52,.06))*vec3(1.62,1.20,.52),k);}`;
 // Light on a leaf: it is thin, so half of what falls on the far side comes through, greener.
 export const LEAF = /* glsl */ `
 vec3 leafLight(vec3 alb,vec3 n,vec3 V,float sun,float ao,float thin){
@@ -40,14 +53,15 @@ float keptBare(vec2 rel){vec2 h=vec2(.5/max(uRoofAt.z,1.),0.),q=(uCam.xz-uRoofAt
 `;
 export const turfF = /* glsl */ `
 ${FRAG}
+${SEASON}
 #ifdef LITTER
 ${LITTER}
 #endif
 ${ROOF}
 uniform vec4 uTurf; // plants drawn on top this far out; snow line; how wet everything is; how far the crops are: 0 bare, 1 green, above 1 ripe
 // fields near enough to be told apart: [middle, turn], [half as wide, half as deep, how wide a strip, its number or -1]; for each course [green, straw, bare, weeds]
-uniform vec4 uPlotA[12],uPlotB[12],uSoil[4];
-${COURSE}
+uniform vec4 uPlotA[12],uPlotB[12],uPlotC[12],uSoil[4]; // C: how it is bent
+${COURSE}${BENT}
 varying vec3 vP;
 void main(){
   vec2 rel=vP.xz;float d=length(vP);vec3 V=-vP/d;vec4 a=clipTex(tA,rel);
@@ -58,6 +72,7 @@ void main(){
   // meadow: from blue green in the hollows to straw on the dry rises
   vec3 mead=mix(vec3(.052,.092,.026),vec3(.125,.150,.042),smoothstep(.25,.8,n0.x*.6+n1.y*.4));mead=mix(mead,vec3(.205,.190,.070),smoothstep(.62,.95,n1.x*.55+big.x*.5)*.55);
   mead*=.70+.60*n2.x;mead*=mix(1.,.62+.76*n3.y,1.-smoothstep(10.,60.,d));
+  if(uYear.z>0.)mead=paled(mead,uYear.z*(.35+.6*n1.x));
   // forest floor: litter, moss and earth
   vec4 g4=texture(tM,vec3(w/2.56,3.));
   vec3 litter=mix(vec3(.060,.040,.022),vec3(.125,.080,.038),g4.y)*(.6+.8*g4.x),moss=mix(vec3(.045,.085,.014),vec3(.095,.150,.024),n2.y*.6+n3.x*.4);
@@ -88,7 +103,12 @@ void main(){
     vec4 c1=texture2D(tN,W/71.),c2=texture2D(tN,W/29.+.3);
     if(uLod.z>0.){vec2 q=mat2(.8,-.6,.6,.8)*W;float h=smoothstep(500.,1500.,d);vec4 e1=texture2D(tN,q/173.),e2=texture2D(tN,q.yx/613.);c1=mix(c1,mix(e1,e2,smoothstep(1500.,6000.,d)),h);c2=mix(c2,mix(e2,texture2D(tN,q/2300.),.5),h);} // from the air the same patch of leaves would be seen over and over
     float k=crowns*smoothstep(.10,.42,wood+(c2.x-.5)*.35);
-    vec3 can=mix(vec3(.026,.058,.014),vec3(.075,.112,.026),c1.y*.5+c2.x*.5)*(.55+.8*c2.x);alb=mix(alb,can,k);bump=mix(bump,(c1.zw-.5)*1.5+(c2.zw-.5)*1.9*(1.-smoothstep(900.,3000.,d)),k);
+    vec3 can=mix(vec3(.026,.058,.014),vec3(.075,.112,.026),c1.y*.5+c2.x*.5)*(.55+.8*c2.x);
+    if(uYear.x>0.){float fir=0.;
+      #ifdef LITTER
+      fir=smoothstep(.22,.38,uKindQ.x+dot(uKindQ.yz,rel))*uFloor.x;
+      #endif
+      can=mix(can,mix(turned(can,c2.y,c1.x,.2+.25*c1.w),vec3(.085,.070,.056)*(.55+.8*c2.x),uYear.y*.85),1.-fir);}alb=mix(alb,can,k);bump=mix(bump,(c1.zw-.5)*1.5+(c2.zw-.5)*1.9*(1.-smoothstep(900.,3000.,d)),k);
   }
   // soil shows where it is steep or worn
   float steep=smoothstep(.80,.66,n.y+(n2.x-.5)*.12);
@@ -97,7 +117,7 @@ void main(){
   float dug=smoothstep(.05,.13,bare1)*(1.-smoothstep(.27,.36,bare1))*smoothstep(.72,.9,n.y);
   if(dug>0.){float path=smoothstep(.17,.21,bare1);vec3 e=mix(vec3(.095,.066,.040),vec3(.185,.140,.090),n2.x*.5+n3.x*.5)*(.65+.7*g4.x);
     vec3 crop=uTurf.w<1.?mix(vec3(.060,.110,.026),vec3(.115,.150,.040),n2.y):mix(vec3(.30,.225,.075),vec3(.42,.32,.12),n2.y);float far=smoothstep(12.,60.,d);vec3 field=mix(e,crop,min(uTurf.w,1.)*(.8*far+.15));
-    for(int i=0;i<12;i++){vec4 A=uPlotA[i],B=uPlotB[i];if(B.x<=0.)break;vec2 q=rel-A.xy;q=vec2(q.x*A.z-q.y*A.w,q.x*A.w+q.y*A.z);if(abs(q.x)>B.x+1.5||abs(q.y)>B.y+1.5)continue;
+    for(int i=0;i<12;i++){vec4 A=uPlotA[i],B=uPlotB[i];if(B.x<=0.)break;vec2 q=rel-A.xy;q=vec2(q.x*A.z-q.y*A.w,q.x*A.w+q.y*A.z);q=bent(q,B.xy,uPlotC[i]);if(abs(q.x)>B.x+1.5||abs(q.y)>B.y+1.5)continue;
       vec4 S=B.w<0.?uSoil[3]:uSoil[int(courseOf(B.z>0.?floor((q.x+B.x)/B.z):0.,B.w)+.5)];
       float row=q.x*6.6139,near=1.-smoothstep(25.,70.,d),clod=n3.x*.6+g4.x*.4;
       vec3 gr=mix(vec3(.050,.095,.022),vec3(.105,.150,.038),n2.y),st=mix(vec3(.27,.205,.075),vec3(.40,.31,.125),n2.y);
@@ -155,7 +175,7 @@ ${COMMON}
 ${WIND}
 ${ROOF}
 uniform float uHorizon,uCell,uTell;uniform int uPer;uniform vec4 uReach,uSize; // reach: gone before, full from, thinning from, gone | size: least, most, width, lift
-uniform sampler2D tTile;
+uniform sampler2D tTile;uniform vec3 uGrazed[5];
 attribute vec4 aBlade; // how much it bends, how light it is, which way out of the middle it leans, layer
 varying vec3 vP,vN;varying vec4 vU;varying vec4 vC;
 uint mixi(uint h){h=(h^(h>>13u))*1274126177u;h=(h^(h>>15u))*2246822519u;return h^(h>>16u);}
@@ -170,6 +190,7 @@ void main(){
   vec4 m=textureLod(tN,w/64.,0.),m2=textureLod(tN,w/16.,0.);
   GROWS
   want*=1.-sat(-a.w*1.6);
+  for(int i=0;i<5;i++)if(uGrazed[i].z>0.)tall*=mix(1.,.24+.3*step(.93,r2.w),1.-smoothstep(uGrazed[i].z*.8,uGrazed[i].z*1.05,length(W-uGrazed[i].xy)+(m2.y-.5)*4.)); // bitten off, but for a tuft here and there that nobody likes, and longer under the fence
   float fade=smoothstep(uReach.x,uReach.y+.001,d)*(1.-smoothstep(uReach.z,uReach.w,d*(.86+.28*r2.w)));
   float s=mix(uSize.x,uSize.y,r.z*r.z*.6+r.z*.4)*tall*fade;
   if(r.w>want||s<.03||roofOver(rel)>-1e5){gl_Position=vec4(0.,0.,2.,1.);vP=vN=vec3(0.);vU=vC=vec4(0.);return;}
@@ -190,12 +211,14 @@ export const bladeV = coverV
   .replace(/\}$/, cheapSun + '}');
 export const bladeF = /* glsl */ `
 ${FRAG}
+${SEASON}
 ${LEAF}
 varying vec3 vP,vN;varying vec4 vU,vC;varying float vS;
 void main(){
   vec3 V=-normalize(vP),n=normalize(vN);float h=vU.w;
   vec3 lo=mix(vec3(.022,.042,.012),vec3(.042,.055,.018),vC.x),hi=mix(vec3(.076,.132,.036),vec3(.205,.200,.080),vC.x);
   vec3 alb=mix(lo,hi,h);alb=mix(alb,mix(vec3(.05,.10,.03),vec3(.16,.21,.07),h),vC.w);
+  alb=paled(alb,uYear.z*mix(.55+.4*vC.x,1.25,smoothstep(.02,.1,vC.w)));
   PETAL
   gl_FragColor=vec4(film(air(leafLight(alb,n,V,vS,(.35+.65*h)*vC.z,.9),vP)),1.);
 }`;
@@ -208,6 +231,7 @@ float cut(vec4 t,vec2 uv){vec2 dx=dFdx(uv*512.),dy=dFdy(uv*512.);float lod=max(0
 `;
 export const frondF = /* glsl */ `
 ${FRAG}
+${SEASON}
 ${LEAF}
 ${LEAVES}
 varying vec3 vP,vN;varying vec4 vU,vC;
@@ -220,10 +244,17 @@ void main(){
   float s=softSand(vP.xz,vP.y+uCam.y);if(s>0.)s*=builtShadow(vP,vec3(0.,1.,0.));
   vec3 alb=mix(vec3(.012,.030,.008),vec3(.080,.128,.036),t.r)*mix(vec3(.85,.95,1.1),vec3(1.45,1.1,.7),t.g*min(vC.x,1.))*(.7+.6*min(vC.x,1.));
   if(vC.x>1.)alb=mix(alb,dot(alb,vec3(.4,.5,.1))*vec3(2.3,1.12,.42),min(vC.x-1.,1.)); // above 1 it has withered
+  #ifdef SHEDS
+  if(vU.z>-.5){if(texture2D(tN,vU.xy*1.3+vP.y*.03+vC.x).y<uYear.y*.8)discard;alb=turned(alb,fract(vC.x*7.),t.g,.38);}
+  #endif
   if(vU.z<-.5)alb=vec3(.070,.050,.034)*(.6+.8*vU.y);
   gl_FragColor=vec4(film(air(leafLight(alb,n,V,s,(.4+.6*vU.w)*vC.z,.8),vP)),1.);
 }`;
 
+// A spray that has lost its leaves shows its bare twigs instead. Needles, palm fronds and ivy stay.
+const FALLEN = /* glsl */ `
+uniform vec4 uYear;
+float layerNow(vec4 leaf,float old,float own){return leaf.z<-.5||leaf.z>1.5&&leaf.z<4.5||leaf.z>6.5||fract(old*7.31+own*3.7)>=uYear.y?leaf.z:6.;}`;
 // Trees, bushes and climbers: bark and leaves in one mesh. aLeaf: picture x, y, which picture (below 0: bark), how much it sways.
 const TREEHEAD = /* glsl */ `
 ${COMMON}
@@ -234,6 +265,7 @@ uniform vec3 uFrom;attribute vec4 aAt,aHow; // where, how big | which way, colou
 #endif
 attribute vec4 aLeaf;attribute vec2 aTone; // how deep inside the crown, how old
 varying vec3 vP,vN;varying vec4 vL;varying vec4 vT;
+${FALLEN}
 vec3 stand(out float tone){
   vec3 p=position,n=normal;tone=.5;float s=1.;
   #ifdef FOREST
@@ -248,7 +280,7 @@ vec3 stand(out float tone){
 export const treeV = /* glsl */ `
 ${TREEHEAD}
 void main(){
-  float tone;vP=stand(tone);vL=aLeaf;vT=vec4(aTone,tone,1.);
+  float tone;vP=stand(tone);vL=aLeaf;vL.z=layerNow(aLeaf,aTone.y,tone);vT=vec4(aTone,tone,1.);
   #ifdef FOREST
   vec3 at=aAt.xyz+uFrom;float d=length(at*vec3(1.,uLod.z,1.));vT.w=min(smoothstep(aHow.z,aHow.z+6.,d)+step(aHow.z,0.),1.-smoothstep(aHow.w-6.,aHow.w,d));
   if(vT.w<=0.){gl_Position=vec4(0.,0.,2.,1.);return;}
@@ -258,6 +290,7 @@ void main(){
 }`;
 export const treeF = /* glsl */ `
 ${FRAG}
+${SEASON}
 ${LEAF}
 ${LEAVES}
 varying vec3 vP,vN;varying vec4 vL;varying vec4 vT;uniform vec3 uTintA,uTintB;
@@ -279,29 +312,33 @@ void main(){
     vec3 am=mix(uAmbSide*vec3(.8,1.,.65),uAmbUp,sat(n.y*.5+.5));vec3 c=alb*uLightCol*s*sat(dot(n,uLight))*.34+alb*(am*.40+uLightCol*.05*max(uLight.y,.05))*(.35+.65*vT.x)+alb*flash(n);
     gl_FragColor=vec4(film(air(c,vP)),1.);return;
   }
-  vec4 t=texture(tL,vL.xyz);if(cut(t,vL.xy)<.42||d<1.9&&hash12(gl_FragCoord.xy+3.)>smoothstep(1.2,1.9,d))discard;
+  vec4 t=texture(tL,vL.xyz);if((vL.z==6.?t.a*1.2:cut(t,vL.xy))<.42||d<1.9&&hash12(gl_FragCoord.xy+3.)>smoothstep(1.2,1.9,d))discard;
   n=normalize(n+vec3(t.g-.5,t.r-.5,.5-t.g)*.7);
   s=softSand(vP.xz,y);if(s>0.)s*=builtShadow(vP+uLight*.35,n);
   vec3 alb=mix(uTintA,uTintB,sat(t.r*1.15-.18+.2*t.g*vT.z))*(.66+.62*vT.z);alb=mix(alb,alb*vec3(1.55,1.10,.55),smoothstep(.60,1.,t.g*.5+vT.y*.6)*.55);
+  if(vL.z==6.)alb=mix(vec3(.050,.040,.032),vec3(.125,.105,.085),t.r);else if(vL.z<2.||vL.z==5.){if(shed(vL.xy,vT.y,vT.z))discard;alb=turned(alb,vT.z,vT.y*.6+t.g*.4,uTintB.g);}
   gl_FragColor=vec4(film(air(leafLight(alb,n,V,s*(.35+.65*vT.x),.22+.78*vT.x*vT.x,.85),vP)),1.);
 }`;
 export const treeShadeV = /* glsl */ `
 ${TREEHEAD}
-void main(){float tone;vec3 p=stand(tone);vL=aLeaf;vP=p;vT=vec4(0.);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+void main(){float tone;vec3 p=stand(tone);vL=aLeaf;vL.z=layerNow(aLeaf,aTone.y,tone);vP=p;vT=vec4(0.);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
 export const treeShadeF = /* glsl */ `
 precision highp float;precision highp sampler2DArray;
 ${LEAVES}
 varying vec4 vL;void main(){if(vL.z>=0.&&texture(tL,vL.xyz).a<.42)discard;gl_FragColor=vec4(1.);}`;
 // The same tree photographed from eight sides, for when it is far away: first its colours, then which way everything faces.
-export const photoV = `attribute vec4 aLeaf;attribute vec2 aTone;varying vec3 vN;varying vec4 vL;varying vec2 vT;void main(){vL=aLeaf;if(aLeaf.z<0.)vL.xy=vec2(aLeaf.x,position.y);vT=aTone;vN=mat3(viewMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
+export const photoV = /* glsl */ `attribute vec4 aLeaf;attribute vec2 aTone;varying vec3 vN;varying vec4 vL;varying vec2 vT;${FALLEN}void main(){vL=aLeaf;vL.z=layerNow(aLeaf,aTone.y,.5);if(aLeaf.z<0.)vL.xy=vec2(aLeaf.x,position.y);vT=aTone;vN=mat3(viewMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
 export const photoF = /* glsl */ `
-precision highp float;precision highp sampler2DArray;uniform sampler2DArray tM;uniform int uWhat;uniform vec3 uTintA,uTintB,uBark;
+precision highp float;precision highp sampler2DArray;uniform sampler2DArray tM;uniform int uWhat;uniform vec3 uTintA,uTintB,uBark;uniform sampler2D tN;
+#define sat(x) clamp(x,0.,1.)
+${SEASON}
 ${LEAVES}
 varying vec3 vN;varying vec4 vL;varying vec2 vT;
 void main(){
   vec3 alb;float ao=vT.x;vec3 n=normalize(vN);
   if(vL.z<0.){vec4 k=texture(tM,vec3(vL.x*4.+.05*sin(vL.y*1.3),vL.y/11.,2.));alb=mix(vec3(.052,.038,.026),vec3(.165,.128,.092),k.y)*uBark;}
-  else{vec4 t=texture(tL,vL.xyz);if(t.a<.42)discard;alb=mix(uTintA,uTintB,sat1(max(0.,t.r*1.15-.10)));alb=mix(alb,alb*vec3(1.55,1.10,.55),smoothstep(.60,1.,t.g*.5+vT.y*.6)*.55);n=normalize(n+vec3(t.g-.5,t.r-.5,0.)*.6);}
+  else{vec4 t=texture(tL,vL.xyz);if(t.a<.42)discard;alb=mix(uTintA,uTintB,sat1(max(0.,t.r*1.15-.10)));alb=mix(alb,alb*vec3(1.55,1.10,.55),smoothstep(.60,1.,t.g*.5+vT.y*.6)*.55);
+    if(vL.z==6.)alb=mix(vec3(.050,.040,.032),vec3(.125,.105,.085),t.r);else if(vL.z<2.||vL.z==5.){if(shed(vL.xy,vT.y,.5))discard;alb=turned(alb,.5,vT.y*.6+t.g*.4,uTintB.g);}n=normalize(n+vec3(t.g-.5,t.r-.5,0.)*.6);}
   gl_FragColor=uWhat==0?vec4(sqrt(alb*2.),1.):vec4(n*.5+.5,ao*.9+.1);
 }`.replace('sat1(', 'min(1.,');
 export const farTreeV = /* glsl */ `

@@ -79,6 +79,15 @@ export class Bandit {
     };
   }
 
+  // Not chosen at the beginning, but come to: those at one fire who said yes, with whoever is playing as their boss (outcasts.js).
+  static gathers(g, at, names) {
+    const { trade } = g.roads,
+      name = trade.name('life'),
+      G = trade.joinUp(at, name, names),
+      town = trade.nearNode(at, n => n.kind === 'town');
+    return { kind: 'bandit', name, gang: G.id, town: town.id, cousin: null, trust: 1, boss: true, out: null, read: g.ledger.deeds({}, 1)[0]?.id ?? 0, men: [...names], day: Math.floor(g.date()), fed: 0, warned: [], got: 0 }; // prettier-ignore
+  }
+
   constructor(g, s) {
     Object.assign(this, { g, s, wait: 0, quiet: 0, there: 0 });
     this.kind = 'bandit';

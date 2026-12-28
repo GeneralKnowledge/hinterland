@@ -98,12 +98,19 @@ export const tavern = {
       const c = Math.cos(t.yaw),
         s = Math.sin(t.yaw);
       F.seats(t.kind, t.L).forEach(([x, z, a], i) => {
-        const o = { x: t.x + x * c + z * s, z: t.z - x * s + z * c, yaw: a + t.yaw, table: n, i };
+        const o = {
+          x: t.x + x * c + z * s,
+          z: t.z - x * s + z * c,
+          yaw: a + t.yaw,
+          table: n,
+          i,
+          seat: [F.SEAT, 0.14],
+        }; // on the middle of it: see seat.js
         (t.dice ? dice : sit).push(o);
       });
     });
     const hearth = [];
-    for (const [x, z] of [[-5.2, -0.34], [-4.55, -0.34], [-5.2, 2.79], [-4.55, 2.79]]) hearth.push({ x, z, yaw: z < 1 ? PI : 0 }); // prettier-ignore
+    for (const [x, z] of [[-5.2, -0.48], [-4.55, -0.48], [-5.2, 2.93], [-4.55, 2.93]]) hearth.push({ x, z, yaw: z < 1 ? PI : 0, seat: [F.SEAT, 0.19] }); // prettier-ignore
     return {
       W,
       D,
@@ -122,8 +129,8 @@ export const tavern = {
           { x: 0.9, z: 0.1 },
         ],
         bench: [
-          { x: 2.2, z: -D / 2 - 0.95, yaw: 0 },
-          { x: 3.0, z: -D / 2 - 0.95, yaw: 0 },
+          { x: 2.2, z: -D / 2 - 0.95, yaw: 0, seat: [F.SEAT, 0.14] },
+          { x: 3.0, z: -D / 2 - 0.95, yaw: 0, seat: [F.SEAT, 0.14] },
         ],
       },
     };

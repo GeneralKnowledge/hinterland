@@ -6,6 +6,7 @@
 //                               `at`, or null: they stay where they are and do what they always did. act undefined: that same thing
 //   bring(was, now, r)          an act for the way between two stretches, or undefined
 
+import { stroll } from './winding.js';
 const { sin, cos } = Math,
   dark = part => part > 0.66 || part < 0.02; // part: of the day, which begins at dawn
 export function round(p, h, doing, at, r, part) {
@@ -38,7 +39,7 @@ export function round(p, h, doing, at, r, part) {
     case 'merchant': {
       // out of the store, counted, and spoken about
       const s = [h.store.x + (x - h.store.x) * 0.72, h.store.z + (z - h.store.z) * 0.72];
-      return [here(10, r(40) < 0.5 ? 'idle-talking' : 'idle-foldarms'), leg(s, 3, 'pick-up', { look: [h.store.x, h.store.z] }), here(4, r(41) < 0.5 ? 'tie' : 'pick-up', { carry: r(42) < 0.6 ? 'sack' : 'hamper' })]; // prettier-ignore
+      return [here(10, r(40) < 0.5 ? 'idle-talking' : 'idle-foldarms'), leg(s, 3, 'pick-up', { look: [h.store.x, h.store.z] }), here(4, r(41) < 0.5 ? 'interact' : 'pick-up', { carry: r(42) < 0.6 ? 'sack' : 'hamper' })]; // prettier-ignore
     }
     case 'child': {
       const n = 3 + Math.floor(3 * r(43));
@@ -81,7 +82,7 @@ export function pace(l, t, left, v = 1.2) {
   const n = l.length,
     way = l.map((q, i) => {
       const w = l[(i + n - 1) % n],
-        d = Math.hypot(q.x - w.x, q.z - w.z);
+        d = Math.hypot(q.x - w.x, q.z - w.z, 2.2 * ((q.up ?? 0) - (w.up ?? 0))); // up a ladder it goes slowly
       return { d, s: d / (q.fast ? v * 2 : v) };
     }),
     // they stand at the first already: its stay comes first, and its way last
@@ -90,13 +91,15 @@ export function pace(l, t, left, v = 1.2) {
   let s = t % all;
   for (let i = 0; i < n; i++) {
     const q = l[i];
-    if (s < q.stay) return { x: q.x, z: q.z, act: q.act, look: q.look, i };
+    if (s < q.stay) return { x: q.x, z: q.z, act: q.act, look: q.look, i, up: q.up };
     s -= q.stay;
     const j = (i + 1) % n,
       w = l[j];
     if (s < way[j].s) {
-      const u = s / way[j].s;
-      return { x: q.x + (w.x - q.x) * u, z: q.z + (w.z - q.z) * u, act: w.carry, yaw: Math.atan2(q.x - w.x, q.z - w.z), going: true, i: j }; // prettier-ignore
+      const u = s / way[j].s,
+        up = q.up || w.up ? (q.up ?? 0) + ((w.up ?? 0) - (q.up ?? 0)) * u : undefined,
+        p = stroll(q.x, q.z, w.x, w.z, u, i + q.x, up === undefined ? 1.5 : 0); // a ladder is straight
+      return { x: p.x, z: p.z, act: w.carry, yaw: Math.atan2(-p.dx, -p.dz), going: true, i: j, up };
     }
     s -= way[j].s;
   }

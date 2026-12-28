@@ -29,11 +29,16 @@ The notes come from the pages at the foot; what is marked * is Claude's own know
 | Dry room | People: shelter, stores, hiding, retreat, burial | `camp` |
 | Dark, still room with a high roof | Bats: in winter alone or in clusters of up to 10, rarely 100 | `cave` (its y is the roof) |
 | Crack | Gremlins, foxes* | `nook` |
+| Hole high in a wall of the great cave: two, over the hall and over the camp | Whoever is small, and wants to see who has come in | `lookout` |
 | Stream in the dark | Blind white salamanders in life; nothing here yet | `water` |
 | Before the mouth | Whoever is on watch, and signs of who lives there | `mouth` |
 
 `g.caves.near(kind, x, z, r)` gives places, the nearest first: `{ id, kind, x, y, z, yaw, r, dry, wet, dark, hidden, taken, cave, mouth }`. `take(id, who)` says somebody lives there
 (false if somebody else does), `leave(id)` that they are gone; neither is saved, so whoever takes one says so again after loading. Most are meant to stay empty.
+Who does live there is in `js/caves/dwellers.js`: five dens in the whole valley have a bear, which is `g.vale.wild`'s from spring to autumn and lies curled up inside in winter; bats hang in every
+`cave` room and leave it together at sunset (`#leave` in `caves.js`, `Birds.stream` in `base/birds.js`): some 600 from the great cave, about 100 from a small one, and a few stay about (`roost()`).
+Those who are sent away (`js/outcasts.js`) may live in a dry cave: about one new fire in three. For `lives/law.js` that is a fire at one of `g.caves.camps()`, the level ground before it; `behind(x, z)` is the cave.
+`js/caves/lodgers.js` has where their fire, beds, seats and things are (`quarters`), builds them (`furnish`) and draws them inside, with the people; from outside there is smoke at the mouth, and whoever comes and goes. Bones lie before a den that has a bear.
 Nobody inside is seen from outside: the inside is drawn 400 m below. `space(place.cave).at` is where, while the traveller is in it, and otherwise null.
 
 ## Going about in one

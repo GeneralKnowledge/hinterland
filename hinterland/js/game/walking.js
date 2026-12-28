@@ -51,7 +51,7 @@ export function walking(g) {
       if (inside()) return (old.deep ?? vale.rooms.now).things;
       let l = grove.around(x, z, r + 2);
       for (const p of lands) if (here(p)) l = l.concat(p.around(x, z, r));
-      return l;
+      return g.indoors.hollow(l);
     },
     around = r => walls(st.x, st.z, r),
     // Whether something stands there, or the ground, that an arrow would not go through.
@@ -95,7 +95,7 @@ export function walking(g) {
     const deep = Math.max(0, wetness(st.x, st.z) - st.y),
       slow = 1 - 0.6 * smooth(0.22, 1.1, deep);
     body.walk *= slow;
-    body.jog *= slow;
+    body.jog *= slow * g.quarry.legs;
     if (old.on && body.ground) old.doorways();
     const { x, y, z } = st,
       stood = body.ground;
@@ -139,6 +139,7 @@ export function walking(g) {
           : (2.2 + 8 * air.gust + 12 * air.storm) * air.dry * (1 - ring.calm) +
             (1 + 4 * b.z * (0.5 + 0.5 * Math.sin(g.clock * 0.7))) * (1 - air.dry) * (1 - ring.calm);
     g.clothe();
+    one.seat = g.life.chair ?? (look.sit > 0.05 && !g.shell.hands.resting ? one.seat : null);
     one.update(dt, st, body, {
       under: (x, z, y) => body.under(x, z, y, ground, near),
       sit: look.sit,

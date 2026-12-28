@@ -2,16 +2,24 @@
 // which it would happen, because their work hangs together: corn has to be cut before it can be bound, threshed before it can be ground, and wood is
 // at the oven before the dough is. Whoever wants the well while somebody is at it waits beside them and talks. All of it follows from who they are,
 // the season, what stands in their gardens and what is in store, so nobody has to be watched, and whoever comes by at the same hour finds the same.
-//   what somebody does: { from: when they set off, l: the way there, act: there, carry: in their hands on the way, yaw, seat, in: indoors, way: to market }
+// They eat together: something before the work, about sunrise; bread, cheese and ale before noon, which is carried out to whoever is in the fields; and
+// pottage from the pot when the work is done, at their own table or, on a fine evening, on the benches round the fire (after
+// historylearning.com/medieval-england/food-drink-in-medieval-england). Somebody of the house stays by the hearth for it.
+//   what somebody does: { from: when they set off, l: the way there, act: there, carry: in their hands on the way, yaw, seat, in: indoors, way: to market,
+//                         room: indoors, what they are at: 'cook', 'table', 'hearth' or nothing, beast, hens: what is asked of the animals (stock.js) }
 // Where things are and how one gets there is spots.js.
 import { GEAR } from 'base/crowd.js';
 import { hash, lerp } from 'base/random.js';
 import { task, stacks } from 'base/fieldwork.js';
+import { place as within, BLUNT } from 'base/strips.js';
 import { BEDS, turn } from '../steading.js';
 import { spots, way, facing } from './spots.js';
 import { season } from './life.js';
+import * as stock from './stock.js';
+import { morning, chore, washes } from './chores.js';
 
 const WALK = 1.25,
+  BREAKFAST = 0.062,
   NOON = 0.295,
   DUSK = 0.64,
   D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
@@ -38,6 +46,8 @@ const ox = (l, m) => {
 class Place {
   constructor(days, o, date) {
     Object.assign(this, { days, o, date, at: spots(o), secs: days.secs, farms: days.farms });
+    this.rings = new Map(); // how many sit before the gate of each field at noon
+    this.sitting = Array(12).fill(0); // from when on each seat on the green is free
     this.busy = {}; // until when somebody is at the well, the oven, ...
     this.crew = {}; // how many have come to each field
     this.rows = {}; // how far each strip has been worked
@@ -74,17 +84,43 @@ class Place {
       };
       s.at = s.home.door.slice(0, 2);
       this.all.set(P.who.id, s);
-      s.go = this.#day(s);
       return s;
     });
+    // by the hearth, on a day when they are there, is whoever is too old for the fields, or else one of the grown
+    this.cook = new Map();
+    this.milker = new Map();
+    this.afield = new Map(); // which field each house is in today
+    for (const h of homes) {
+      const all = l.filter(s => s.h === h),
+        grown = all.filter(s => s.k >= 0);
+      const stay = grown.filter(s => !this.#sells(s)),
+        free = stay.filter(s => !washes(o, date, this.winter) || s.k !== min(1, grown.length - 1)); // somebody has the washing
+      this.cook.set(h, all.find(s => s.age > 62 && s.age < 76) ?? free[1] ?? free[0] ?? stay[0]);
+      this.milker.set(h, stay.at(-1));
+    }
+    // a fine evening on the green, for as many houses as there is room for on the benches
+    this.out = new Set();
+    let room = this.f > 0.12 && this.f < 0.62 && hash(o.k, date, 1653) < 0.7 ? 12 : 0;
+    for (let i = 0; i < homes.length; i++) {
+      const h = homes[(date + i) % homes.length],
+        n = l.filter(s => s.h === h).length;
+      if (h.built < 1 || n > room) continue;
+      room -= n;
+      this.out.add(h);
+    }
+    for (const s of l) s.go = this.#day(s);
     let left = l;
     for (let n = 0; left.length && n < 6000; n++) {
       const s = left.reduce((a, b) => (b.t < a.t ? b : a));
       if (s.go.next().done) left = left.filter(q => q !== s);
     }
   }
-  // Goes somewhere and does something there for so long. use: the name of something only one at a time can be at.
-  to(s, p, stay = 0, { use, by, fast, ...more } = {}) {
+  // Goes somewhere and does something there for so long. use: the name of something only one at a time can be at. still: they stay on their bench.
+  to(s, p, stay = 0, { use, by, fast, still, ...more } = {}) {
+    if (s.bench !== undefined && !still) {
+      this.sitting[s.bench] = s.t;
+      s.bench = undefined;
+    }
     const go = (q, o) => {
       const l = o.l ?? way(this.o, s.at, q),
         e = { from: s.t, l, long: long(l), speed: o.speed ?? WALK * (fast ? 1.9 : 1), ...o };
@@ -103,6 +139,11 @@ class Place {
       go(q, { act: n % 2 ? 'idle-talking' : 'idle-listening', carry: more.carry, yaw: facing(q, p) });
       s.t = max(s.t, this.busy[use]);
       this.busy[use + '#']--;
+      // of a way that was given only the last steps are left, from where they waited
+      if (more.l) {
+        const n = more.l.findLastIndex(q => D(q, p) > 4);
+        more.l = [s.at, ...more.l.slice(max(1, n + 1))];
+      }
     }
     go(p, { ...more, yaw });
     if (use) this.busy[use] = s.t + stay;
@@ -131,14 +172,11 @@ class Place {
     yield;
   }
   *sticks(s) {
-    // to the edge of the wood, where nobody has a house or a field
-    const { o } = this,
-      a = s.r(410) * 6.283,
-      w = [0, 1, 2, 3, 4, 5]
-        .map(i => a + i * 1.05)
-        .map(b => [o.x + sin(b) * 52, o.z + cos(b) * 52])
-        .find(p => o.plots.every(q => D([q.mx, q.mz], p) > 14) && o.fields.every(f => D([o.x + f.x, o.z + f.z], p) > f.w + f.d)); // prettier-ignore
-    if (!w || o.dry) return yield* this.logs(s);
+    // to the edge of the wood, where nobody has a house, a field or a wall
+    const { sticks } = this.at,
+      w = sticks[floor(s.r(410) * sticks.length)],
+      a = w && facing([this.o.x, this.o.z], w);
+    if (!w) return yield* this.logs(s);
     for (let i = 0; i < 3; i++) {
       const b = s.r(420 + i) * 6.283;
       this.to(s, [w[0] + 3 * sin(b), w[1] + 3 * cos(b)], 0.006, {
@@ -192,8 +230,9 @@ class Place {
       yield;
     } else {
       const k = (this.beat = (this.beat ?? 0) + 1) % 2;
-      if (k && rick) {
-        this.to(s, rick, 0.006, { act: 'pitch', use: 'rick' });
+      const { barn } = stock.own(this, s);
+      if (k && (rick || barn)) {
+        this.to(s, barn ?? rick, 0.006, { act: 'pitch', use: barn ? undefined : 'rick' });
         yield;
         this.to(s, about(k, 1.8), 0.003, { act: 'pick-up', carry: 'sheaf' });
         yield;
@@ -229,7 +268,22 @@ class Place {
       F = fields[n],
       job = F && task(o, F, date, hash(o.k + n, date % 97, 1652)); // all of them at the same
     if (!job) return false;
-    const place = (u, z) => [o.x + F.x + u * F.c + z * F.s, o.z + F.z - u * F.s + z * F.c],
+    const mine = stock.own(this, s),
+      { shed } = mine,
+      barn = at.barn ?? mine.barn;
+    if (shed && !s.tools) {
+      // what they work with hangs there
+      s.tools = true;
+      this.to(s, shed, 0.004, { act: 'pick-up' });
+      yield;
+    }
+    // never over its edge, which is not square and has blunt corners
+    const place = (u, z) => {
+        const a = min(F.w - 0.6, Math.abs(u)) * Math.sign(u),
+          far = min(F.d, F.d + F.w - Math.abs(a) - BLUNT) - 0.8,
+          q = within(F, a, max(-far, min(far, z)));
+        return [o.x + F.x + q[0], o.z + F.z + q[1]];
+      },
       key = n + '/' + job.n,
       no = (s.no ??= {})[key] ?? (s.no[key] = this.crew[key] = (this.crew[key] ?? 0) + 1),
       lanes = max(1, floor((job.wide - 0.8) / 1.5)),
@@ -254,15 +308,15 @@ class Place {
         ahead,
       ];
       this.to(s, r, 0.006, { act: 'pick-up', carry: 'sheaf' });
-    } else if (job.work === 'glean' && job.days < 9 && at.rick) {
+    } else if (job.work === 'glean' && job.days < 9 && (barn || at.rick)) {
       // what has dried comes in, sheaf by sheaf
       this.to(s, [...place(u, z), ahead], 0.004, { act: 'pick-up' });
       on(2.6);
       yield;
-      this.to(s, at.barn ?? at.rick, 0.008, {
+      this.to(s, barn ?? at.rick, 0.008, {
         act: no % 2 ? 'pitch' : 'pick-up',
         carry: 'sheaf',
-        use: no % 2 ? undefined : 'rick',
+        use: barn || no % 2 ? undefined : 'rick',
       });
     } else if (job.work === 'sow' && no < 4) {
       // up one side and down the other, and back to the edge for more seed
@@ -277,7 +331,7 @@ class Place {
     } else if (job.work === 'plough' && no === 1) {
       const a = place(u, -F.d + 1),
         l = [a];
-      // furrow beside furrow, and at each end a wide turn, since two oxen cannot go about on the spot
+      // furrow beside furrow, and at each end a wide turn inside the wall, since two oxen cannot go about on the spot
       for (let i = 0; i < 4; i++) {
         const e = i % 2 ? -1 : 1,
           v = u + i * 0.35;
@@ -291,7 +345,7 @@ class Place {
           [0.35, -1],
         ])
           // prettier-ignore
-          if (i < 3 || !side) l.push(place(v + side, e * (F.d + (i < 3 || out < 0 ? out : -1))));
+          if (i < 3 || !side) l.push(place(v + side, e * (F.d - 4.2 + (i < 3 || out < 0 ? out : -1))));
       }
       // the oxen are fetched from the pen, and brought back there before the noon meal
       this.to(s, s.home.pen, 0.003, { act: 'interact' });
@@ -319,26 +373,94 @@ class Place {
       on(1.5);
     }
     s.out = F;
+    this.afield.set(s.h, F);
     yield;
     return true;
+  }
+  // Indoors, at their own table or before the hearth. room: as in plan.
+  home(s, room, stay, carry) {
+    this.to(s, s.home.door, stay, { in: true, room, carry });
+  }
+  *breakfast(s) {
+    const until = BREAKFAST + 0.006 * hash(this.o.k + s.h.i, this.date, 1654) + 0.024;
+    this.home(s, 'table', 0.01);
+    s.t = max(s.t, until);
+    yield;
+  }
+  // Wood for the fire, and then the pot.
+  *kitchen(s, until) {
+    if (s.t < until - 0.035) {
+      this.to(s, this.at.wood, 0.003, { act: 'pick-up' });
+      yield;
+    }
+    this.home(s, 'cook', 0.004, s.t < until - 0.035 ? 'armful' : undefined);
+    s.t = max(s.t, until);
+    yield;
+  }
+  // Bread, cheese and ale in a basket, to the field where the others of the house are: a child does it, where there is one, and otherwise whoever cooked.
+  *dinner(s) {
+    const F = this.afield.get(s.h),
+      { fed } = this;
+    if (!F || fed?.has(s.h) || s.t > NOON + 0.03) return;
+    (this.fed ??= new Set()).add(s.h);
+    const g = this.at.fields[this.o.fields.indexOf(F)];
+    s.out = F;
+    s.sits = this.#ring(g);
+    this.to(s, s.sits, 0.006, { act: 'kneel', carry: 'dinner' });
+    yield;
+  }
+  // A place among those who sit before the gate of a field.
+  #ring(g) {
+    const n = this.rings.get(g) ?? 0,
+      far = floor(n / 5),
+      r = 1.3 + 0.75 * far,
+      b = n * 1.257 + 0.6 * far + g[2],
+      q = [g[0] + r * sin(b), g[1] + r * cos(b)];
+    this.rings.set(g, n + 1);
+    return [...q, facing(q, g)];
+  }
+  // When the work is done: indoors, or on the green with the bowl on their knees.
+  *supper(s) {
+    s.t = max(s.t, DUSK - 0.014 + 0.006 * hash(this.o.k + s.h.i, this.date, 1655) + 0.004 * s.r(303));
+    if (this.out.has(s.h)) {
+      const cook = this.cook.get(s.h) === s;
+      if (cook) this.home(s, 'cook', 0.004);
+      else if (s.r(304) < 0.4) this.home(s, 'hearth', 0.002);
+      this.bench(s, s.r(305) < 0.8 ? 'sup' : 'bread', cook ? 'tray' : undefined, 'table');
+      s.t += 0.022;
+    } else this.home(s, 'table', 0.032);
+    yield;
   }
   // The middle of the day: where they are, on the ground at the edge of the field, or on the green.
   *noon(s) {
     s.t = max(s.t, NOON - 0.01 * s.r(500));
     const g = s.out && this.at.fields[this.o.fields.indexOf(s.out)];
     if (g) {
-      const a = (this.rest = (this.rest ?? 0) + 1),
-        q = [g[0] + 1.3 * sin(a * 1.26 + g[2]), g[1] + 1.3 * cos(a * 1.26 + g[2])];
-      this.to(s, [...q, facing(q, g)], 0, { act: 'sit-ground-idle' });
-    } else this.bench(s);
-    s.t = max(s.t, NOON + 0.055 + 0.01 * s.r(501));
+      this.to(s, s.sits ?? this.#ring(g), 0, { act: 'munch' });
+    } else if (this.winter) this.home(s, 'table', 0.01);
+    else this.bench(s, 'bread', undefined, 'table');
+    s.t = max(s.t + 0.014, NOON + 0.03 + 0.008 * s.r(502)); // some come late
+    yield;
+    // and a rest after it
+    if (g || s.bench !== undefined)
+      this.to(s, [...s.at, s.l.at(-1).yaw], 0, { ...(g ? { act: 'sit-ground-idle' } : { act: s.r(503) < 0.5 ? 'drink' : 'sitting-talking', seat: 'bench', still: true }), l: [s.at, s.at] }); // prettier-ignore
+    else this.home(s, 'hearth', 0);
+    s.t = max(s.t + 0.005, NOON + 0.055 + 0.01 * s.r(501));
     s.out = null;
     yield;
   }
-  bench(s, act = 'sitting-idle') {
+  // A seat on the green, or, when all are taken, before the hearth. at: what they are at if it comes to that.
+  bench(s, act = 'sitting-idle', carry, at = 'hearth') {
     const n = (this.sat = (this.sat ?? 0) + 1),
-      q = this.at.seats[(n * 5 + this.o.k) % 12];
-    this.to(s, q, 0.01, { act, seat: 'bench' });
+      l = this.sitting.map((_, i) => (n * 5 + this.o.k + i * 5) % 12),
+      i = l.find(i => this.sitting[i] <= s.t);
+    if (i === undefined) return this.home(s, at, 0.01);
+    this.to(s, this.at.seats[i], 0.01, { act, seat: 'bench', carry });
+    this.sitting[i] = 9;
+    s.bench = i;
+  }
+  #sells({ h, who }) {
+    return this.farms.sells(h, this.date) && this.days.seller(h) === who && this.o.way.length > 2;
   }
   // ---- whole days
   *#day(s) {
@@ -346,83 +468,124 @@ class Place {
       { h, age } = s;
     if (h.built < 1) yield* this.build(s);
     else if (age < 12) yield* this.child(s);
-    else if (farms.sells(h, this.date) && this.days.seller(h) === s.who && o.way.length > 2)
-      yield* this.market(s);
+    else if (this.#sells(s)) yield* this.market(s);
     else if (age > 62) yield* this.old(s);
     else yield* this.grown(s);
+    if (h.built >= 1) yield* this.supper(s);
     // the evening on the green, for as long as it is warm
-    if (s.t < 0.67 && this.f < 0.8) {
-      s.t = max(s.t, DUSK + 0.02 * s.r(300));
+    if (s.t < 0.695 && this.f < 0.8) {
+      s.t = max(s.t, DUSK + 0.02 + 0.01 * s.r(300));
       this.bench(s, ['sitting-idle', 'sitting-talking', 'whittle', 'sitting-idle'][floor(4 * s.r(301))]);
       yield;
       s.t = max(s.t, 0.72 + 0.03 * s.r(302));
     }
-    this.to(s, s.home.door, 0, { in: true });
+    if (s.t < 0.76) this.home(s, s.t < 0.7 ? 'hearth' : undefined, 0.06);
+    this.home(s, undefined, 0);
   }
   *grown(s) {
     const { at, date } = this,
       { k, h } = s,
       bakes = at.oven && (date + h.i) % 4 === 0 && k === min(1, s.grown - 1);
     s.t = 0.012 + 0.025 * s.r(1);
-    if (k === 0 || s.grown === 1) yield* this.water(s);
-    if (k === 1 || s.grown === 1) yield* this.feed(s);
-    if (k === 2) yield* this.logs(s);
-    if (bakes) yield* this.bread(s);
+    const lone = s.grown === 1,
+      cook = this.cook.get(h) === s,
+      milks = this.milker.get(h) === s,
+      feeds = lone || k === (this.cook.get(h)?.k === 1 ? 0 : 1);
+    if (k === 0 || lone) yield* this.water(s);
+    if (milks) yield* stock.milking(this, s);
+    if (cook) yield* this.kitchen(s, BREAKFAST);
+    else if (k === 2 && s.t < BREAKFAST - 0.03) yield* this.logs(s);
+    yield* this.breakfast(s);
+    if (feeds) {
+      yield* this.feed(s);
+      yield* stock.hens(this, s);
+    }
+    yield* stock.morning(this, s);
+    yield* morning(this, s);
+    if (bakes && !s.washed) yield* this.bread(s);
     // the threshing floor and the garden, for whoever the fields do not need: all of them in winter, one in four otherwise
     const near = !this.winter && s.r(2) < (this.o.estate ? 0.12 : 0.28),
+      // whether there is a place at the threshing floor before long
+      beating = t => (this.busy['flail' + (((this.beat ?? 0) + 1) % 2)] ?? 0) < t + 0.03,
       work = function* () {
         if (!this.winter && !near && (yield* this.field(s))) return;
         const v = s.r(10 + s.l.length);
-        if (this.straw > 0 && at.floor && v < (this.winter ? 0.62 : 0.4)) return yield* this.corn(s);
+        if (this.straw > 0 && at.floor && beating(s.t) && v < (this.winter ? 0.62 : 0.4))
+          return yield* this.corn(s);
         if (!this.winter && v < 0.75) return yield* this.garden(s);
-        if (v < 0.86) return yield* this.sticks(s);
+        if (v < 0.8 && s.t < 0.48) return yield* this.sticks(s);
+        if (yield* chore(this, s)) return;
         this.to(s, s.home.yard, 0.016, { act: 'sweep' });
         yield;
       }.bind(this);
-    while (s.t < NOON - 0.02) yield* work();
+    while (s.t < (cook ? NOON - 0.07 : NOON - 0.02)) yield* work();
+    if (cook && s.t < NOON + 0.03) {
+      yield* this.kitchen(s, NOON - 0.045);
+      yield* this.dinner(s);
+    }
     yield* this.noon(s);
-    while (s.t < 0.56) yield* work();
+    while (s.t < (milks ? 0.53 : 0.56)) yield* work();
+    yield* stock.evening(this, s);
+    if (milks) yield* stock.milking(this, s);
+    if (s.t > 0.68) return; // late as it is
     if (k === 0) yield* this.water(s);
     else if (k === 1) yield* this.feed(s);
     else if (k > 1 && s.t < 0.6) yield* this.logs(s);
+    if (cook) return yield* this.kitchen(s, DUSK - 0.014);
     // whatever they came home with is put away, and the yard is seen to
     while (s.t < DUSK - 0.02) {
+      if (yield* chore(this, s)) continue;
       if (s.r(20 + s.l.length) < 0.5) this.to(s, s.home.quern, 0.02, { act: 'grind' });
       else this.to(s, s.home.yard, 0.014, { act: 'sweep' });
       yield;
     }
   }
   *old(s) {
-    s.t = 0.03 + 0.03 * s.r(1);
-    yield* this.feed(s);
-    while (s.t < 0.6) {
+    const cook = this.cook.get(s.h) === s;
+    s.t = 0.015 + 0.02 * s.r(1);
+    if (cook) yield* this.kitchen(s, BREAKFAST);
+    yield* this.breakfast(s);
+    if (s.r(2) < 0.5) yield* stock.hens(this, s);
+    else yield* this.feed(s);
+    while (s.t < (cook ? 0.585 : 0.6)) {
+      if (cook && s.t > NOON - 0.08 && !s.served) {
+        s.served = true;
+        yield* this.kitchen(s, NOON - 0.045);
+        yield* this.dinner(s);
+      }
       const v = s.r(30 + s.l.length);
       if (s.t > NOON - 0.02 && !s.ate) {
         s.ate = true;
         yield* this.noon(s);
-      } else if (v < 0.35) this.to(s, s.home.quern, 0.035, { act: 'grind' });
+      } else if (v < 0.5 && ((yield* stock.idle(this, s)) || (yield* chore(this, s)))) continue;
+      else if (v < 0.35) this.to(s, s.home.quern, 0.035, { act: 'grind' });
       else if (v < 0.5) this.to(s, s.home.yard, 0.016, { act: 'sweep' });
       else if (v < 0.65 && !this.winter) yield* this.garden(s);
       else (this.bench(s, v < 0.85 ? 'whittle' : 'sitting-idle'), (s.t += 0.03));
       yield;
     }
+    if (cook) return yield* this.kitchen(s, DUSK - 0.014);
+    yield* stock.shut(this, s);
   }
-  // Children play about the green, look on where somebody works, pick up sticks, and take the midday meal out to the field.
+  // Children feed the hens, play about the green, look on where somebody works, pick up sticks, and take the dinner out to the field.
   *child(s) {
     const { o, at } = this;
-    s.t = 0.04 + 0.03 * s.r(1);
-    if (s.age > 6) yield* this.feed(s);
+    s.t = 0.03 + 0.03 * s.r(1);
+    yield* this.breakfast(s);
+    if (s.age > 4) yield* stock.hens(this, s);
     while (s.t < 0.62) {
       const v = s.r(40 + s.l.length),
         a = s.r(41 + s.l.length) * 6.283,
-        run = s.r(42 + s.l.length) < 0.6,
-        F = at.fields[s.h.i % (at.fields.length || 1)];
-      if (!s.fed && s.t > 0.25 && F && !this.winter && s.age > 6) {
-        s.fed = true;
-        this.to(s, s.home.door, 0.006, { in: true });
-        yield;
-        const q = [F[0] + 0.8 * sin(a), F[1] + 0.8 * cos(a)];
-        this.to(s, [...q, facing(q, F)], 0.045, { act: 'sit-ground-idle', carry: 'basket' });
+        run = s.r(42 + s.l.length) < 0.6;
+      if (!s.ate && s.t > NOON - 0.055) {
+        s.ate = true;
+        if (s.age > 6 && this.afield.has(s.h) && !this.fed?.has(s.h)) {
+          this.home(s, 'hearth', 0.004);
+          yield;
+          yield* this.dinner(s);
+        }
+        yield* this.noon(s);
+        continue;
       } else if (v < 0.16 && s.age > 5) {
         this.to(s, [at.wood[0] + sin(a), at.wood[1] + 1 + cos(a) * 0.6, a], 0.004, {
           act: 'pick-up',
@@ -502,7 +665,8 @@ export class Days {
       sig = homes.map(h => h.i + (h.built >= 1 ? 'b' : 'n') + h.folk.map(q => q.id)).join(),
       old = this.kept.get(o.id);
     if (old && old.date === date && old.sig === sig) return old.all;
-    const { all } = new Place(this, o, date);
+    const { all, house } = new Place(this, o, date);
+    all.house = house; // see chores.js
     this.kept.set(o.id, { date, sig, all });
     if (this.kept.size > 24) this.kept.delete(this.kept.keys().next().value);
     return all;
@@ -523,7 +687,7 @@ export class Days {
     if (m < s.long) {
       const q = along(s.l, m),
         side = s.way ? 0.9 : 0;
-      return { x: q.x + side * cos(q.yaw), z: q.z - side * sin(q.yaw), yaw: q.yaw, act: s.carry, gear: GEAR.none, going: true, market: s.way, team: s.team && ox(s.l, m + 4.1) }; // prettier-ignore
+      return { x: q.x + side * cos(q.yaw), z: q.z - side * sin(q.yaw), yaw: q.yaw, act: s.carry, gear: GEAR.none, going: true, market: s.way, team: s.team && ox(s.l, m + 4.1), beast: s.long - m < 40 && s.beast }; // prettier-ignore
     }
     if (s.in) return null;
     const [x, z] = s.l.at(-1);
@@ -535,6 +699,22 @@ export class Days {
       seat: s.seat,
       gear: GEAR.none,
       market: s.way && 2,
+      beast: s.beast,
+      hens: s.hens,
     };
+  }
+  // The same for whoever is at home: { act: 'cook', 'table', 'hearth', 'sleep', or 'leave' just before they go out, since: when they came in }, or null.
+  inside(o, h, who, day) {
+    const date = floor(day),
+      part = day - date,
+      l = this.plan(o, h, who, date);
+    let k = l.length - 1;
+    while (k > 0 && l[k].from > part) k--;
+    const s = l[k];
+    if (!s?.in || (part - s.from) * this.secs * s.speed < s.long) return null;
+    const next = l[k + 1],
+      since = s.from + s.long / s.speed / this.secs;
+    if (next && !next.in && (next.from - part) * this.secs < 4) return { act: 'leave', since };
+    return { act: s.room ?? (part > 0.05 && part < 0.7 ? 'hearth' : 'sleep'), since };
   }
 }

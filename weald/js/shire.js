@@ -2,6 +2,7 @@
 // and what is left of those who were here before. All of it comes from the square's own numbers, so the forest has no edge.
 import { hash, rng, noise, smooth, lerp } from 'base/random.js';
 import { route } from 'base/lanes.js';
+import { wind, around } from 'base/winding.js';
 import { origin, fits, holds, where } from 'base/where.js';
 
 export const SIZE = 2560;
@@ -174,9 +175,10 @@ export function brook(x, z) {
   return b;
 }
 export const bed = line;
+export let beck = far; // what brook() said where raw() was asked last: whoever has just asked raw() need not ask brook() as well
 export function raw(x, z) {
   let h = roll(x, z) + 8 * noise(x / 215, z / 215, 13) + 2.2 * noise(x / 63, z / 63, 14);
-  const b = brook(x, z);
+  const b = (beck = brook(x, z));
   if (b !== far) h = lerp(b.even + 0.75 + 0.02 * b.d, h, smooth(5, 105, b.d));
   const { m, e } = mere(x, z);
   if (m && e < m.r + 190)
@@ -184,6 +186,31 @@ export function raw(x, z) {
   return h;
 }
 
+// Glades, where something came down once and the light got in; and the very old trees, which let nothing stand near them.
+export const glade = (x, z) =>
+  smooth(0.62, 0.76, noise(x / 131, z / 131, 31) + 0.35 * noise(x / 41, z / 41, 32));
+export const OLD = 290,
+  eldest = (i, j) =>
+    hash(i, j, 41) > 0.55
+      ? null
+      : { x: (i + 0.1 + 0.8 * hash(i, j, 42)) * OLD, z: (j + 0.1 + 0.8 * hash(i, j, 43)) * OLD };
+export function elder(x, z) {
+  const i = Math.floor(x / OLD),
+    j = Math.floor(z / OLD);
+  let b = null,
+    d = 1e9;
+  for (let a = -1; a <= 1; a++)
+    for (let c = -1; c <= 1; c++) {
+      const o = eldest(i + a, j + c);
+      if (!o) continue;
+      const e = Math.hypot(x - o.x, z - o.z);
+      if (e < d) {
+        d = e;
+        b = o;
+      }
+    }
+  return b && { x: b.x, z: b.z, d };
+}
 // ------------------------------------------------------------------ names
 const ON = [
   [
@@ -361,6 +388,88 @@ const PASSING = {
     ],
     first: ['We are a long way from the boats.'],
   }),
+};
+// Over water everybody goes the shortest way: where a way crosses a brook it is turned square to it for a few steps.
+// Gives { way, over: [{ x, z, w: half the width of the water, dx, dz: which way the way goes there }] }.
+function square(way) {
+  const over = [];
+  let out = [way[0]];
+  for (let i = 1; i < way.length; i++) {
+    const [a, b] = [way[i - 1], way[i]],
+      n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3),
+      at = t => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+    let was = line(...a);
+    for (let k = 1; k <= n; k++) {
+      const now = line(...at(k / n));
+      if (was > 0 !== now > 0) {
+        const p = at((k - was / (was - now)) / n),
+          o = brook(...p);
+        if (o.d < 6 && o.w > 0.6) {
+          let dx = line(p[0] + 2, p[1]) - line(p[0] - 2, p[1]),
+            dz = line(p[0], p[1] + 2) - line(p[0], p[1] - 2);
+          const q = Math.hypot(dx, dz) * (now > was ? 1 : -1) || 1;
+          dx /= q;
+          dz /= q;
+          over.push({ x: o.x, z: o.z, w: o.w, dx, dz });
+        }
+      }
+      was = now;
+    }
+    out.push(b);
+  }
+  over.forEach((o, i) => {
+    if (over.some((q, j) => j !== i && Math.hypot(q.x - o.x, q.z - o.z) < 34)) return; // two bends of the brook, one after the other
+    const r = o.w + 5,
+      near = q => Math.hypot(q[0] - o.x, q[1] - o.z) < r + 7,
+      e = [way[0], way.at(-1)];
+    if (e.some(near)) return;
+    let k = out.findIndex(near);
+    if (k < 0) {
+      // between two points that are both further off
+      let best = 1e9;
+      for (let j = 1; j < out.length; j++) {
+        const d = gap(out[j - 1], out[j], o.x, o.z);
+        if (d < best) [best, k] = [d, j];
+      }
+    }
+    const put = [-r, 0, r].map(t => [o.x + o.dx * t, o.z + o.dz * t]),
+      rest = out.slice(k).filter(q => !near(q));
+    out = [...out.slice(0, k), ...put, ...rest];
+  });
+  return { way: out, over };
+}
+// What people going from l.a to l.b keep off, as wind() in base/winding.js asks for it. A brook they do cross, but where it is easy: not at a
+// pool, nor where the bank is steep. known: raw() was asked for this very place just now, so the water need not be looked for again.
+export function rough(x, z, known = false) {
+  let c = 0.95 * (1 - glade(x, z));
+  const o = known ? beck : brook(x, z);
+  if (o.d < o.w + 10) c += 5 + 5 * o.pool + 3 * o.cut;
+  else if (o.d < 28) c += 0.8;
+  const t = elder(x, z);
+  if (t && t.d < 13) c += 5;
+  const { m, e } = known ? M : mere(x, z);
+  if (m && e < m.r + 48) c += e < m.r + 24 ? 25 : 1.5;
+  return c;
+}
+const trouble = (places, ruins) => {
+  const old = around(ruins.map(q => ({ x: q.x, z: q.z, r: q.hidden ? 62 : q.r + 7 })));
+  return ({ a, b }) => {
+    const others = around(
+      places.filter(p => p !== a && p !== b).map(p => ({ x: p.x, z: p.z, r: 78 })),
+      4,
+    );
+    return (x, z) => {
+      let c = rough(x, z, true) + old(x, z) + others(x, z);
+      for (const p of places)
+        if (Math.abs(p.x - x) < 90 && Math.abs(p.z - z) < 90)
+          for (const f of p.fields) {
+            const u = x - p.x - f.x,
+              v = z - p.z - f.z;
+            if (Math.abs(u * f.c - v * f.s) < f.w + 3 && Math.abs(u * f.s + v * f.c) < f.d + 3) c += 7;
+          }
+      return c;
+    };
+  };
 };
 // Where a hill can be that has a way down in it: a quarter of an hour from the clearing, off every road, with its mouth turned away. Nothing says that it is there.
 function hide(p, ruins, places, lines, key) {
@@ -732,9 +841,12 @@ export function shire(i, j) {
           d = q.r + 6;
         return [q.x + Math.sin(a) * d, q.z + Math.cos(a) * d];
       }),
-      ...lines.flatMap(l => (l.way.length > 4 ? [l.way[l.way.length >> 1]] : [])),
     ],
-    solid: [...ruins.map(q => [q.x, q.z, q.r + 4]), ...places.map(p => [p.x, p.z, 52])],
+    solid: [
+      ...ruins.map(q => [q.x, q.z, q.r + 4]),
+      ...places.map(p => [p.x, p.z, 52]),
+      ...(lake ? [[lake.x, lake.z, lake.r * 1.3 + 10]] : []),
+    ],
   };
   if (held >= 0) {
     const den = hide(places[held], ruins, places, lines, key);
@@ -749,6 +861,15 @@ export function shire(i, j) {
       };
     }
   }
+  // Only now, when everything is there that they go round, are the ways walked: through the glades, off the steep ground and round water.
+  const hard = trouble(places, ruins),
+    trodden = new Set();
+  for (const l of lines) {
+    const { way, over } = square(wind(l.way, { height: raw, hard: hard(l), trodden }));
+    l.way.splice(0, 1e9, ...way);
+    l.over = over; // where it crosses a brook, for whoever lays a bridge there
+  }
+  set.roam.spots.push(...lines.flatMap(l => (l.way.length > 4 ? [l.way[l.way.length >> 1]] : [])));
   const COMPASS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'],
     where = (a, b) => COMPASS[Math.round(Math.atan2(b.z - a.z, b.x - a.x) / 0.7854 + 8) % 8],
     ago = d => (d < 350 ? 'a short walk' : d < 1000 ? 'half a morning' : 'a long day');
@@ -861,28 +982,108 @@ export function fenOf(i, j) {
   fens.set(key, f);
   return f;
 }
+// And perhaps a small wet hollow inside the bend of a road. Carts go round it; whoever is on foot goes straight through, and
+// has laid planks over the wettest of it. Like a fen, and with `short`: [the way through], and `from`, `to`: where it leaves the road and comes back.
+const bogs = new Map();
+export function bogOf(i, j) {
+  const key = i + ',' + j;
+  let f = bogs.get(key);
+  if (f !== undefined) return f;
+  if (bogs.size > 2000) bogs.clear();
+  const was = { ...B };
+  f = mine(i, j) ? bog(i, j, key) : null;
+  Object.assign(B, was);
+  bogs.set(key, f);
+  return f;
+}
+function bog(i, j, key) {
+  const o = shire(i, j),
+    big = fenOf(i, j),
+    lake = mereOf(i, j),
+    bends = [];
+  for (const { way } of o.lines) {
+    const far = [0];
+    for (let k = 1; k < way.length; k++)
+      far.push(far[k - 1] + Math.hypot(way[k][0] - way[k - 1][0], way[k][1] - way[k - 1][1]));
+    for (let a = 1; a < way.length - 1; a++)
+      for (let b = a + 2; b < way.length - 1 && far[b] - far[a] < 380; b++) {
+        const [A, C] = [way[a], way[b]],
+          c = Math.hypot(C[0] - A[0], C[1] - A[1]),
+          saves = (far[b] - far[a]) / c - 1,
+          v = saves / Math.sqrt(c);
+        if (c >= 56 && saves >= 0.07) bends.push({ way, a, b, A, C, c, v });
+      }
+  }
+  // the best bend first: whether a hollow fits there takes long to find out
+  let best = null;
+  for (const { way, a, b, A, C, c } of bends.sort((p, q) => q.v - p.v)) {
+    const u = 0.42 + 0.16 * hash(a, b, 1351),
+      x = A[0] + (C[0] - A[0]) * u,
+      z = A[1] + (C[1] - A[1]) * u,
+      off = Math.min(...way.slice(a, b).map((q, n) => gap(q, way[a + n + 1], x, z))),
+      r = Math.min(17, 0.24 * c, off - 9); // and the road stays on firm ground
+    if (r < 10 || stream(x, z).d < r + 20) continue;
+    let brook = false;
+    for (let t = 0; t <= c && !brook; t += 9)
+      brook = stream(A[0] + ((C[0] - A[0]) * t) / c, A[1] + ((C[1] - A[1]) * t) / c).d < 13;
+    if (brook) continue;
+    if (o.lines.some(l => l.way !== way && l.way.some(q => Math.hypot(q[0] - x, q[1] - z) < r + 34)))
+      continue;
+    if (big && D(big, { x, z }) < 1.35 * big.r + 130) continue;
+    if (o.places.some(p => D(p, { x, z }) < 110 + c / 2)) continue;
+    if (o.ruins.some(q => D(q, { x, z }) < q.r * 1.6 + c / 2 + 10)) continue;
+    if (lake && Math.hypot(lake.x - x, lake.z - z) < lake.r * 1.7 + c) continue;
+    if (!fits('weald', x, z, c) || where.taken?.(x, z, c / 2) || where.crossed?.(x, z, r)) continue;
+    let low = 1e9,
+      high = -1e9;
+    for (let q = 0; q < 8; q++) {
+      const e = raw(x + Math.cos(q * 0.785) * (r + 9), z + Math.sin(q * 0.785) * (r + 9));
+      low = Math.min(low, e);
+      high = Math.max(high, e);
+    }
+    if (high - low > 2.4) continue;
+    best = { x, z, r, y: low - 0.15, A, C, c };
+    break;
+  }
+  if (!best) return null;
+  const { x, z, r, y, A, C, c } = best,
+    [ux, uz] = [(C[0] - A[0]) / c, (C[1] - A[1]) / c],
+    side = hash(i, j, 1352) < 0.5 ? 1 : -1,
+    n = Math.ceil(c / 5),
+    short = [];
+  for (let k = 0; k <= n; k++) {
+    const t = k / n,
+      s = Math.sin(t * Math.PI) * 3.5 * noise((t * c) / 24, i * 7 + j, 1353);
+    short.push([A[0] + ux * c * t - uz * s, A[1] + uz * c * t + ux * s]);
+  }
+  return {
+    id: 'bog ' + key, x, z, y, r, wide: 1.12, long: 1 / 1.12, c: ux, s: uz, short, from: A, to: C,
+    pools: [{ x: x - uz * side * r * 0.5, z: z + ux * side * r * 0.5, r: 4.2, deep: 0.6 }],
+  }; // prettier-ignore
+}
+// How far the water of the fens stands above the level they were made for, in metres. Whoever has a year sets it (`high` in base/foliage.js).
+export const tide = { y: 0 };
 export const F = { f: null, e: 1e9 }; // the fen that has a say at a place, and how far out from its middle that is: at its own r it ends
 let fi = NaN,
   fj = NaN,
-  lately = null;
+  lately = [];
+const reaches = (f, x, z) => (x - f.x) ** 2 + (z - f.z) ** 2 <= (1.35 * f.r + 70) ** 2;
 export function fen(x, z) {
   const i = Math.floor(x / SIZE),
     j = Math.floor(z / SIZE);
   if (i !== fi || j !== fj) {
-    lately = fenOf(i, j);
+    lately = [fenOf(i, j), bogOf(i, j)].filter(Boolean);
     fi = i;
     fj = j;
   }
   F.f = null;
   F.e = 1e9;
-  const f = lately;
+  const f = lately.find(f => reaches(f, x, z));
   if (!f) return F;
   const dx = x - f.x,
-    dz = z - f.z,
-    q = 1.35 * f.r + 70;
-  if (dx * dx + dz * dz > q * q) return F;
+    dz = z - f.z;
   const e = Math.hypot((dx * f.c + dz * f.s) * f.wide, (dz * f.c - dx * f.s) * f.long);
-  F.e = e + smooth(0, f.r * 0.5, e) * (9 * noise(x / 27, z / 27, 344) + 3 * noise(x / 9, z / 9, 345));
+  F.e = e + smooth(0, f.r * 0.5, e) * Math.min(1, f.r / 44) * (9 * noise(x / 27, z / 27, 344) + 3 * noise(x / 9, z / 9, 345)); // prettier-ignore
   F.f = f;
   return F;
 }
@@ -890,8 +1091,7 @@ export const fensNear = (x, z, d) => {
   const l = [];
   for (let i = Math.floor((x - d) / SIZE); i <= Math.floor((x + d) / SIZE); i++)
     for (let j = Math.floor((z - d) / SIZE); j <= Math.floor((z + d) / SIZE); j++) {
-      const f = fenOf(i, j);
-      if (f && Math.hypot(f.x - x, f.z - z) < d + f.r) l.push(f);
+      for (const f of [fenOf(i, j), bogOf(i, j)]) if (f && Math.hypot(f.x - x, f.z - z) < d + f.r) l.push(f);
     }
   return l;
 };
@@ -914,6 +1114,7 @@ export function copsesOf(i, j) {
   const o = shire(i, j),
     was = { ...B },
     f = fenOf(i, j),
+    wet = bogOf(i, j),
     lake = mereOf(i, j);
   o.places.forEach((p, n) => {
     if (!p.folk) return;
@@ -930,7 +1131,7 @@ export function copsesOf(i, j) {
       // from far off that is only a guess: ask all round it too
       if ([0, 1, 2, 3, 4, 5, 6, 7].some(q => stream(x + Math.cos(q * 0.785) * r, z + Math.sin(q * 0.785) * r).d < 17)) continue; // prettier-ignore
       if (lake && Math.hypot(lake.x - x, lake.z - z) < lake.r * 1.7 + all) continue;
-      if (f && Math.hypot(f.x - x, f.z - z) < f.r * 1.4 + all + 10) continue;
+      if ([f, wet].some(o => o && Math.hypot(o.x - x, o.z - z) < o.r * 1.4 + all + 10)) continue;
       if (l.some(c => Math.hypot(c.x - x, c.z - z) < c.r + all + 40)) continue;
       if (o.places.some(q => D(q, { x, z }) < all + 60)) continue;
       if (p.fields.some(q => Math.hypot(p.x + q.x - x, p.z + q.z - z) < all + Math.hypot(q.w, q.d))) continue;

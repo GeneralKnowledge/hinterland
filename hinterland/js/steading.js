@@ -3,7 +3,7 @@
 // ground is there. Who lives in them is homesteads/life.js, and how they look homesteads.js.
 // roads.js says where (settle), once; the ground (map.js) asks stood() from then on. Nobody else has to know the order.
 import { hash, noise, smooth, lerp } from 'base/random.js';
-import { balk } from 'base/strips.js';
+import { balk, depth, within } from 'base/strips.js';
 
 export const sites = [];
 const TILE = 128,
@@ -47,13 +47,25 @@ export const PILE = { x: -4.4, z: 0.2 };
 const ROOM = 10.4, // how much of a circle one homestead needs, round a point behind the house
   MID = 5;
 
-// node: a farm of the trade net. land: { ground, water, road } as they were before anybody lived here; ways: every road, as [x0, z0, x1, z1].
+// node: a farm of the trade net. land: { ground, water } as they were before anybody lived here, and old(x, z), how far it is to the nearest ruin, and paths(x, z, r), older tracks; ways: every road, as [x0, z0, x1, z1].
 function layout(node, land, ways) {
   const { x, z } = node,
     near = ways.filter(s => seg(s, x, z) < 130),
     road = (X, Z) => near.reduce((d, s) => Math.min(d, seg(s, X, Z)), 99),
     k = Math.floor(1e4 * hash(Math.round(x), Math.round(z), 1601)),
-    o = { id: node.id, node, x, z, yaw: node.yaw, k, dry: node.land === 'sand', near, plots: [], fields: [] };
+    o = {
+      id: node.id,
+      land,
+      node,
+      x,
+      z,
+      yaw: node.yaw,
+      k,
+      dry: node.land === 'sand',
+      near,
+      plots: [],
+      fields: [],
+    };
   // A slope that lies as the land lay, only smoother, and never steep.
   let n = 0,
     h = 0,
@@ -81,7 +93,7 @@ function layout(node, land, ways) {
         X1 = X + (i < 8 ? r * Math.cos(a) : 0),
         Z1 = Z + (i < 8 ? r * Math.sin(a) : 0),
         y = land.ground(X1, Z1);
-      if (y < land.water(X1, Z1) + 0.5) return false;
+      if (y < land.water(X1, Z1) + 0.5 || land.old(X1, Z1) < 1) return false;
       if (Math.abs(y - o.y - o.gx * (X1 - x) - o.gz * (Z1 - z)) > by) return false;
     }
     return true;
@@ -122,8 +134,11 @@ function strips(L, want) {
       x = Math.sin(a) * r,
       z = Math.cos(a) * r,
       yaw = a + (hash(k, i, 1608) < 0.5 ? 0 : 1.5708),
-      f = { x, z, w: o.estate ? 14 : 11.5, d: o.estate ? 14 : 12, c: Math.cos(yaw), s: Math.sin(yaw), yaw };
-    const big = Math.hypot(f.w, f.d) * 0.86;
+      n = 4 + Math.floor(3 * hash(k, i, 1621)), // strips, long and few or short and many
+      w = o.estate ? 12 + 4 * hash(k, i, 1621) : n * 2.3,
+      f = { x, z, w, d: (o.estate ? 196 : 138) / w, c: Math.cos(yaw), s: Math.sin(yaw), yaw };
+    f.bow = [(1.6 + 1.2 * hash(k, i, 1622)) * (hash(k, i, 1623) < 0.5 ? 1 : -1), 2 * hash(k, i, 1624) - 1, 0.34 * (hash(k, i, 1625) - 0.5), 0.36 * (hash(k, i, 1626) - 0.5)]; // prettier-ignore
+    const big = Math.hypot(f.w, f.d) * 0.9;
     if (road(o.x + x, o.z + z) < big + 1 || !free(o.x + x, o.z + z, big) || !flat(o.x + x, o.z + z, f.w, 4))
       continue;
     o.fields.push({ ...f, strips: o.estate ? 0 : 4.6, seed: hash(k, i, 1609), used: true });
@@ -193,6 +208,9 @@ function tile(i, j) {
   tiles.set(key, l);
   return l;
 }
+// The hamlets that reach into a square.
+export const near = (x, z, size) =>
+  sites.filter(o => o.x > x - 85 && o.x < x + size + 85 && o.z > z - 85 && o.z < z + size + 85);
 // Kept clear of stones, dead wood and whatever else lies about: the green, the homesteads and the fields.
 export const tidy = (x, z) =>
   tile(Math.floor(x / TILE), Math.floor(z / TILE)).some(
@@ -255,9 +273,8 @@ export function stood(x, z, h) {
       }
     }
     for (const f of o.fields) {
-      const a = (dx - f.x) * f.c - (dz - f.z) * f.s,
-        b = (dx - f.x) * f.s + (dz - f.z) * f.c,
-        e = Math.min(f.w - Math.abs(a), f.d - Math.abs(b));
+      const [a, b] = within(f, dx - f.x, dz - f.z),
+        e = depth(f, a, b);
       if (e > 0) dug = Math.max(dug, smooth(0, 1.2, e + 0.5 * n) * balk(f, a));
       if (o.dry && e > -5) G.green = Math.max(G.green, smooth(-5, 0, e));
     }

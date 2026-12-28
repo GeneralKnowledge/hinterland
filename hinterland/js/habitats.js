@@ -17,10 +17,12 @@
 import { Things } from 'base/things.js';
 import { KINDS, PADS, DOOR, SPAN } from 'base/goods.js';
 import { hash, noise } from 'base/random.js';
-import { brook, copse, copsesNear, fen, fensNear, mere } from 'weald/js/shire.js';
+import { high } from 'base/foliage.js';
+import { brook, copse, copsesNear, fen, fensNear, mere, tide } from 'weald/js/shire.js';
 import { shares, ERG, ASHLAR, WEALD, LAKE } from './lands.js';
 import { sample, out, water } from './map.js';
 import { loneNear } from './lone.js';
+import { pool } from './oasis.js';
 
 const CELL = 22, // as things.js has it
   FIVE = 5, // so many cells to a side of what is looked for more widely: warrens, hollow trees, glades
@@ -34,7 +36,7 @@ export function still(x, z) {
   const m = mere(x, z);
   if (m.m && m.e < m.m.r + 12) return true;
   const f = fen(x, z);
-  return !!f.f && f.e < f.f.r + 4;
+  return (!!f.f && f.e < f.f.r + 4) || pool(x, z) > -1e6;
 }
 // How near the sand is: 1 at the desert's edge, 0 from some three kilometres on.
 const warmth = new Map();
@@ -73,6 +75,12 @@ class Places extends Things {
     this.o = o;
     this.found = new Map(); // what each cell offers
     this.regions = new Map();
+    this.green = true; // lilies die down to their roots when the cold comes
+  }
+  afresh(green) {
+    this.green = green;
+    this.cells.clear();
+    this.found.clear();
   }
   spots(i, j) {
     this.cell(i, j);
@@ -143,7 +151,7 @@ class Places extends Things {
           continue;
         }
         // Lilies root in the mud and reach up: not in the shallowest, not in the deep, in drifts, and out of the shade.
-        if (d > 0.3 && d < 2 && noise(x / 15, z / 15, 1611) > -0.05 && free(x, z, 3.4)) {
+        if (this.green && d > 0.3 && d < 2 && noise(x / 15, z / 15, 1611) > -0.05 && free(x, z, 3.4)) {
           // room for all of its leaves
           if (
             [0, 1, 2, 3, 4, 5, 6, 7].some(
@@ -163,7 +171,7 @@ class Places extends Things {
             this.#offer(it, 'reeds', x, level, z, { r: 4 });
           }
           const f = fen(x, z);
-          if (f.f && f.e < f.f.r && h(k, 6) < 0.11 && free(x, z, 5))
+          if (f.f && !f.f.short && f.e < f.f.r && h(k, 6) < 0.11 && free(x, z, 5))
             // drowned when the water rose
             this.#put(it, h(k, 7) < 0.6 ? 'snag1' : 'snag2', x, level - d, z, h(k, 8) * 6.283);
         }
@@ -385,10 +393,11 @@ export class Habitats {
   // o: { road(x, z), busy(x, z): whether people have the place }
   constructor(stage, mat, o) {
     this.things = new Places(stage, mat, o);
+    this.year = o.year; // () => 0..1, the time of year; without it marshes stay as they are and lilies green
   }
   near(kind, x, z, r) {
     if (kind === 'marsh')
-      return fensNear(x, z, r).map(f => ({ id: f.id, kind, x: f.x, y: f.y, z: f.z, yaw: 0, r: f.r, pool: f.pools[0], warm: warm(f.x, f.z) })); // prettier-ignore
+      return fensNear(x, z, r).map(f => ({ id: f.id, kind, x: f.x, y: f.y + tide.y, z: f.z, yaw: 0, r: f.r, pool: f.pools[0], warm: warm(f.x, f.z) })); // prettier-ignore
     if (kind === 'copse')
       return copsesNear(x, z, r).map(c => ({
         id: c.id,
@@ -409,7 +418,18 @@ export class Habitats {
   around(x, z, r) {
     return this.things.around(x, z, r);
   }
+  // The water in the marshes goes up and down with the year, a few centimetres at a time, and all that stands in it is looked for again.
+  #turn() {
+    const u = this.year(),
+      y = Math.round(high(u) * 25) / 25,
+      green = u < 0.7;
+    if (y === tide.y && green === this.things.green) return false;
+    tide.y = y;
+    this.things.afresh(green);
+    return true;
+  }
   update(all) {
+    if (this.year && this.#turn()) all = true;
     this.things.update(all);
   }
 }

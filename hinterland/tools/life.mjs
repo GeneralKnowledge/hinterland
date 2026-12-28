@@ -94,13 +94,18 @@ async function fishing() {
   });
   say(out.h && out.aboard, 'one can get into the boat from the landing stage');
   await p.keyboard.down('KeyW');
-  const far = await p.evaluate(() => {
-    const { st } = game,
+  const far = await p.evaluate(async () => {
+    const map = await import('./js/map.js'),
+      deep = (x, z) => map.water(x, z) - map.sample(x, z),
+      // straight there, without going aground on the way
+      open = q => [...Array(20).keys()].every(i => deep(st.x + ((q.x - st.x) * i) / 20, st.z + ((q.z - st.z) * i) / 20) > 0.3), // prettier-ignore
+      { st } = game,
       { water } = game.life.now,
       D = q => Math.hypot(q.x - st.x, q.z - st.z),
       from = { x: st.x, z: st.z };
     for (let i = 0; i < 90; i++) {
-      const q = [...water.shoal].sort((a, b) => D(a) - D(b))[0];
+      const near = [...water.shoal].sort((a, b) => D(a) - D(b)),
+        q = near.find(open) ?? near[0];
       if (D(q) < 8) break;
       st.yaw = Math.atan2(st.x - q.x, st.z - q.z);
       run(15);
@@ -285,10 +290,11 @@ async function king() {
   });
   say(out >= 3, `${out} guards go along outside the walls`);
   await look(p, 'guards');
-  const days = {};
-  for (const how of ['well', 'not at all']) {
-    await reign(77);
-    days[how] = await p.evaluate(how => {
+  // One world can be lucky either way; -1 is a throne lost.
+  const days = { well: 0, 'not at all': 0 };
+  for (const [seed, how] of [77, 3, 5].flatMap(n => Object.keys(days).map(how => [n, how]))) {
+    await reign(seed);
+    days[how] += await p.evaluate(how => {
       const f = game.life.now,
         { s, trade } = f;
       for (let d = 0; d < 40 && !s.fallen; d++) {
@@ -306,7 +312,7 @@ async function king() {
   }
   say(
     days.well > days['not at all'],
-    `after forty days ${days.well} towns are left to who listened, and ${days['not at all']} to who did not`,
+    `after forty days in three worlds ${days.well} towns are left to who listened, and ${days['not at all']} to who did not`,
   );
 }
 async function bandit() {

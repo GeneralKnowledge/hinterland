@@ -30,7 +30,10 @@ export class Stock {
       if (!q.room) continue;
       const born = H.grows * q.n,
         starved = H.grows * q.n * (q.n / q.room) + hard * q.n,
-        eaten = Math.min(q.n * 0.5, (H.wolves * (q.wolves ?? 0) * q.n) / (H.sated + q.n)),
+        eaten = Math.min(
+          q.n * 0.5,
+          (H.wolves * (q.wolves ?? 0) * q.n * q.n) / (H.sated * H.sated + q.n * q.n),
+        ),
         shot =
           q.n < H.spares * q.room
             ? 0

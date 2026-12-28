@@ -1,5 +1,6 @@
 // Takes a film in the game, one frame at a time, and cuts it: node hinterland/tools/film.mjs lads out=/tmp/lads
 //   only=lake,fire   these shots; look=3   three stills of each instead of all its frames, and one sheet of them all
+//   px=1.5 draws finer than the size asked for and shrinks it, for smoother edges; raw=1 leaves the lens out
 //   size=1280x720 fps=24 at=2 (how many browsers at once) cut=1 (only cut what is there) sound=mix.wav
 // The film is hinterland/film/<name>.js: `shots` as js/director.js wants them, and, if wanted, `cut`: { fade: { shot: seconds } }.
 import http from 'http';
@@ -15,6 +16,7 @@ const root = path.resolve(import.meta.dirname, '../..'),
   [w, h] = (o.size ?? '1280x720').split('x').map(Number),
   fps = +(o.fps ?? 24),
   look = +(o.look ?? 0),
+  px = +(o.px ?? 1),
   types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css' };
 fs.mkdirSync(out, { recursive: true });
 const srv = http
@@ -49,15 +51,15 @@ async function page() {
     timeout: 240000,
   });
   await p.evaluate(
-    async ([film, w, h]) => {
+    async ([film, w, h, px, raw]) => {
       document.getElementById('title').hidden = true;
       const { Director } = await import('/hinterland/js/director.js');
       window.film = await import(`/hinterland/film/${film}.js`);
-      game.stage.fixed = { w, h, px: 1 };
-      window.director = new Director(game);
+      game.stage.fixed = { w, h, px };
+      window.director = new Director(game, { lens: !raw });
       window.still = q => document.getElementById('view').toDataURL('image/jpeg', q).split(',')[1];
     },
-    [film, w, h],
+    [film, w, h, px, !!o.raw],
   );
   return p;
 }
@@ -74,10 +76,14 @@ async function take(p, s) {
       fs.writeFileSync(path.join(dir(s), String(i).padStart(4, '0') + '.jpg'), Buffer.from(d, 'base64'));
   fs.rmSync(dir(s), { recursive: true, force: true });
   fs.mkdirSync(dir(s));
-  await p.evaluate(name => director.begin(film.shots.find(s => s.name === name)), s.name);
+  const bad = await p.evaluate(name => {
+    director.begin(film.shots.find(s => s.name === name));
+    return director.blocked;
+  }, s.name);
+  if (bad > 1) console.log(`${s.name}: something stands in the way (${bad.toFixed(1)})`);
   if (look) {
     for (let k = 0; k < look; k++) {
-      const to = Math.round((n - 1) * (look > 1 ? k / (look - 1) : 0.5));
+      const to = Math.round((n - 1) * (look > 1 ? k / (look - 1) : 0));
       put(
         k,
         await p.evaluate(
@@ -127,7 +133,7 @@ if (look) {
   const l = todo.flatMap(s => Array.from({ length: look }, (_, k) => path.join(dir(s), `000${k}.jpg`)));
   fs.writeFileSync(path.join(out, 'sheet.txt'), l.map(f => `file '${f}'`).join('\n'));
   ff('-f', 'concat', '-safe', '0', '-i', path.join(out, 'sheet.txt'), '-vf',
-    `scale=640:-1,tile=${look}x${todo.length}`, '-frames:v', '1', path.join(out, 'sheet.jpg')); // prettier-ignore
+    `scale=${o.wide ?? 640}:-1,tile=${look}x${todo.length}`, '-frames:v', '1', path.join(out, 'sheet.jpg')); // prettier-ignore
 } else if (!only || o.cut) {
   // One after another, each fading out of the last where the film says so.
   const list = all.filter(s => fs.existsSync(dir(s))),
@@ -141,7 +147,7 @@ if (look) {
     last = `[v${i}]`;
     at += s.seconds - d;
   });
-  const more = cut.grade ? `,${cut.grade}` : '';
+  const more = (px !== 1 ? `,scale=${w}:${h}:flags=lanczos` : '') + (cut.grade ? `,${cut.grade}` : '');
   chain += `${last}format=yuv420p,fade=t=in:d=${cut.in ?? 1},fade=t=out:st=${(at - (cut.out ?? 1.5)).toFixed(3)}:d=${cut.out ?? 1.5}${more}[v]`;
   const file = path.join(out, film + '.mp4');
   ff(...inputs, ...(o.sound ? ['-i', o.sound] : []), '-filter_complex', chain, '-map', '[v]',

@@ -261,6 +261,7 @@ export function country(g) {
     sands,
     vale,
     woods,
+    village: woods.village,
     cities,
     roads,
     edge,

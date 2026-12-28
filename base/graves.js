@@ -366,7 +366,7 @@ export function place(n, size = CHURCH) {
 }
 // Ivy on a church: hand it over as `green` with the Mason it grows on. It climbs outside, on the tower first.
 export const green = (b, { cared = 1, seed = 0.4, g = level, size = CHURCH }) => {
-  const out = b.solids.filter(s => !(s.mat === WOOD && s.lo[1] < 1) && (s.lo[2] > size.z + size.L - 0.4 || (s.lo[0] * s.hi[0] > 0 && Math.min(Math.abs(s.lo[0]), Math.abs(s.hi[0])) > size.W / 2 - 0.35))); // prettier-ignore
+  const out = b.solids.filter(s => (s.mat === STONE || s.mat === OLD) && (s.lo[2] > size.z + size.L - 0.4 || (s.lo[0] * s.hi[0] > 0 && Math.min(Math.abs(s.lo[0]), Math.abs(s.hi[0])) > size.W / 2 - 0.35))); // prettier-ignore
   return overgrow(out, { seed, floor: g, strands: Math.round(50 * (1 - cared)), ivy: Math.round(8 + 60 * (1 - cared)), tufts: Math.round(5 + 50 * (1 - cared)), long: 2 }); // prettier-ignore
 };
 

@@ -7,6 +7,7 @@ import { put, stick, sack, bucket, barrel, basket, rag } from 'base/goods.js';
 import { waterV } from 'base/glsl-green.js';
 import { FRAG } from 'base/glsl.js';
 import { THINGS } from 'base/held.js';
+import { rough } from 'base/handmade.js';
 import { hash } from 'base/random.js';
 
 const X = (r, a) => Math.cos(a) * r,
@@ -331,7 +332,7 @@ export class Look {
       n = (this.used[kind] = (this.used[kind] ?? -1) + 1);
     if (!l[n]) {
       const b = new Mason(0.2 + 0.1 * (n % 5));
-      make(b, n);
+      rough(b, hash(kind.length, n, 978), q => make(q, n), 0.008);
       l[n] = this.mesh(b, { x, y, z });
       if (n) {
         l[n].o.geometry.dispose();
@@ -393,7 +394,7 @@ export class Look {
         const [r, a, side] = s.stalls[i].at,
           b = new Mason(0.4),
           { h } = s.stalls[i];
-        stall(b, s.stalls[i].ware);
+        rough(b, hash(+i, 1, 977), q => stall(q, s.stalls[i].ware), 0.028);
         const [x, y, z] = this.here(r, a),
           m = (this.stalls[i] = this.mesh(b, { x, y, z }, true));
         m.o.rotation.y = out(a) + (side > 0 ? 0 : Math.PI) + Math.PI;

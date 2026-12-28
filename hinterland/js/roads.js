@@ -323,7 +323,7 @@ function draw() {
   return {
     fords: FORDS,
     glades,
-    sky: 4, // the calendar begins 260 days before the first day of play (HISTORY in peoples.js), the moon on it; it comes round every 8
+    sky: 4, // the calendar begins 300 days before the first day of play (START in peoples.js), the moon on it; it comes round every 8
     sides: { throne: { name: 'Meridian', seat: 'meridian' }, free: { name: 'Hartholm', seat: 'hartholm' } },
     nodes,
     roads: kept,

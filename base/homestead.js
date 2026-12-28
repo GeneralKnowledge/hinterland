@@ -325,7 +325,7 @@ export function jetty(b, k, { g, shore, level, long = 8.5 }) {
       yaw: 0.04 * (hash(i, 3, 1926) - 0.5),
       seed: hash(i, 4, 1926),
     });
-  if (!m) return { y: y + 0.05, z0, end: z0 }; // prettier-ignore
+  if (!m) return { y: y + 0.05, z0, end: z0 };
   for (const e of [-0.52, 0.52]) round8(b, [e, y - 0.07, z0 + 0.1], [e, y - 0.07, end], 0.075);
   for (let z = z0; z > end - 0.3; z -= 2.05)
     for (const e of [-1, 1]) {

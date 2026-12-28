@@ -268,6 +268,7 @@ export function country(g) {
         plants.share(share, v);
         for (const p of peopled) p.amount(v);
         ring.amount(v);
+        if (g.under) g.under.amount = v;
         grove.amount = 0.45 + 0.55 * v;
         grove.near = 25 + 28 * v;
         grove.mid = 90 + 65 * v;
@@ -309,9 +310,9 @@ export function country(g) {
     cities,
     roads,
     edge,
-    habitats: edge.habitats, // near(kind, x, z, r): where an animal of some kind could live
     commons: edge.commons, // what a village, a crossroads and a city street have for everybody
     farms,
+    habitats: edge.habitats, // near(kind, x, z, r): where an animal of some kind could live
     arena,
     lands,
     peopled,

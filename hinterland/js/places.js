@@ -105,6 +105,10 @@ export class Places {
   load(id) {
     return this.works?.w.loads.find(l => l.id === id);
   }
+  // Whether the nth of the city's people works in one of these, or drinks there.
+  static has(i) {
+    return i >= 700 && i < REGULAR + 24;
+  }
   // Whether nothing else should stand there, because it is somebody's way in.
   static clear(r, a) {
     const { tavern: t } = PLOTS;

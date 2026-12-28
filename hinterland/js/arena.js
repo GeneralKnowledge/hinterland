@@ -115,7 +115,8 @@ export class Arena extends Part {
         p.health = Math.max(0.1, p.health - n);
         return false;
       },
-      out: () => this.#over('red', true),
+      // comes a moment after they went down, and by then they may have left, or begun another bout
+      out: () => this.on && this.g.st.out && this.#over('red', true),
       talk: () => null,
     };
     this.people = new People(
@@ -163,6 +164,7 @@ export class Arena extends Part {
   start(kind) {
     const { g } = this,
       { st } = g;
+    if (st.out) g.fight.wake();
     this.was ??= Object.fromEntries(LENT.map(k => [k, st[k]]));
     this.bout = kind;
     this.round = this.won = this.lost = 0;
@@ -185,6 +187,7 @@ export class Arena extends Part {
   stop() {
     if (!this.on) return;
     const { was, g } = this;
+    if (g.st.out) g.fight.wake(); // left while lying beaten
     this.bout = this.was = null;
     this.world.s.people = {};
     this.people.fray.clear();
@@ -304,6 +307,7 @@ export class Arena extends Part {
     if (playing && Math.hypot(st.x - X, st.z - Z) > FAR) {
       // gone off by themselves: they keep where they are, and get their things back
       const { was } = this;
+      if (st.out) fight.wake();
       for (const k of ['sword', 'shield', 'wear', 'hp']) st[k] = was[k];
       this.bout = this.was = null;
       this.people.fray.clear();

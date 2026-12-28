@@ -666,7 +666,7 @@ export function arrange(room, facts = {}) {
   for (const [i, kind] of (W.stand ?? []).entries()) {
     const p = stand(kind, q(30, i), bright);
     if (p && ['loom', 'bench', 'cobbling', 'dough', 'desk', 'spinning'].includes(kind))
-      spot('work', p, kind === 'spinning' ? 0.16 : 0, kind === 'spinning' ? 0 : kind === 'desk' ? -0.32 : -PIECES[kind].d / 2 - 0.3, kind === 'spinning' ? PI : 0, { trade: who.trade, seat: kind === 'desk' || kind === 'spinning' ? F.SEAT : undefined }); // prettier-ignore
+      spot('work', p, kind === 'spinning' ? 0.16 : 0, kind === 'spinning' ? 0 : kind === 'desk' ? -0.32 : -PIECES[kind].d / 2 - 0.3, PI, { trade: who.trade, seat: kind === 'desk' || kind === 'spinning' ? F.SEAT : undefined }); // prettier-ignore
   }
   // ---------------------------------------------------------------- where they eat
   const eat = max(1, who.heads - who.babes),
@@ -684,7 +684,7 @@ export function arrange(room, facts = {}) {
       const a = (i / table.seats) * 2 * PI + table.k;
       return [sin(a) * 0.66, cos(a) * 0.66, a + PI];
     }) : chairs(table.kind, table.seats); // prettier-ignore
-    for (const [x, z, yaw] of l) spot('sit', table, x, z, table.kind === 'lowTable' ? yaw - PI : yaw, { seat: table.kind === 'lowTable' ? 0.14 : F.SEAT, table: true }); // prettier-ignore
+    for (const [x, z, yaw] of l) spot('sit', table, x, z, table.kind === 'lowTable' ? yaw - PI : yaw + PI, { seat: table.kind === 'lowTable' ? 0.14 : F.SEAT, table: true }); // prettier-ignore
     if (who.lit) lamps.push([table.x, 1.15, table.z, 0.3]);
   }
   // ---------------------------------------------------------------- what they own and what they need
@@ -695,7 +695,7 @@ export function arrange(room, facts = {}) {
   if (who.faith) {
     const p = stand('altar', q(44), p => 0.4 * away(p) - (hearth ? 0 : 1));
     if (p) {
-      spot('pray', p, 0, -0.7, 0);
+      spot('pray', p, 0, -0.7, PI);
       if (who.lit) lamps.push([p.x, 1.1, p.z, 0.18]);
     }
   }

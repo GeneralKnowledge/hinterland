@@ -118,3 +118,93 @@ test('all that happens to animals can be told in a sentence', () => {
     }
   assert.ok(seen.size > 2, [...seen].join());
 });
+
+// ---- those that belong to nobody
+const { Wild } = await import('base/wild.js'),
+  { KINDS } = await import('base/bodies.js');
+const wood = (o = {}) => {
+  const trees = {
+    about: (x, z, r) => [{ x: 6, y: 0, z: 0, s: 1, kind: 0 }].filter(t => Math.hypot(t.x - x, t.z - z) < r),
+    trunk: (t, y) => ({ x: t.x, y, z: t.z, r: 0.3 }),
+    bough: t => ({ x: t.x + 1, y: 5, z: t.z, way: 0 }),
+  };
+  return new Wild(
+    null,
+    null,
+    { h: () => 0, dark: () => 0, trunks: () => [], trees, ...o.land },
+    { bodies: { draw() {} } },
+  );
+};
+const pass = (w, who, secs, speed = 0) => {
+  for (let i = 0; i < secs * 20; i++) w.update(0.05, typeof who === 'function' ? who() : who, speed);
+};
+test('a bear warns before it comes, and lets go of whoever leaves', () => {
+  const w = wood(),
+    bites = [],
+    told = [];
+  w.hunt = { fire: () => 99, off: () => false, bite: (b, n) => bites.push(n) };
+  w.onBear = what => told.push(what);
+  const b = w.put('bear', 0, 0, 0),
+    who = { x: 40, z: 0 };
+  pass(w, who, 5);
+  assert.equal(told.length, 0, 'it minds nobody at 40 m');
+  who.x = 24;
+  pass(w, who, 1, 1);
+  assert.equal(told[0], 'seen');
+  assert.equal(bites.length, 0);
+  pass(w, () => ({ x: b.x + 4, z: b.z }), 5, 1);
+  assert.equal(bites.length, 0, 'keeping ahead of it is enough');
+  pass(w, { x: b.x + 4, z: b.z }, 3);
+  assert.ok(told.indexOf('warns') > 0 && told.indexOf('comes') > told.indexOf('warns'), told.join());
+  assert.ok(bites.length > 0);
+  const n = bites.length;
+  pass(w, () => ({ x: b.x + 60, z: b.z }), 30);
+  assert.equal(bites.length, n);
+  assert.equal(b.mood, 'roam');
+});
+test('no bear hurts anybody by a fire', () => {
+  const w = wood(),
+    bites = [];
+  w.hunt = { fire: () => 3, off: () => false, bite: (b, n) => bites.push(n) };
+  const b = w.put('bear', 0, 0, 0);
+  pass(w, () => ({ x: b.x + 2, z: b.z }), 20, 1);
+  assert.equal(bites.length, 0);
+});
+test('a pose looks the same each time for the same moment', () => {
+  const w = wood(),
+    b = w.put('bear', 0, 0, 0),
+    shot = (act, at) => {
+      w.pose(b, { act, at, x: 1, z: 2, yaw: 3 });
+      return JSON.stringify([b.x, b.z, b.yaw, b.up, b.jaw, b.low, b.tip, b.reach, b.wag, b.look]);
+    };
+  for (const act of ['stand', 'rear', 'roar', 'swipe', 'flinch']) {
+    const a = shot(act, 0.4);
+    pass(w, { x: 3, z: 3 }, 2, 1);
+    shot('roar', 0.9);
+    assert.equal(shot(act, 0.4), a, act);
+  }
+  w.pose(b, { act: 'rear', at: 0.5 });
+  assert.ok(b.up > 0.99);
+  w.pose(b, { act: 'roar', at: 0.5 });
+  assert.ok(b.jaw > 0.7);
+});
+test('a squirrel that is come upon ends up in a tree', () => {
+  const w = wood(),
+    q = w.put('squirrel', 3, 0, 0, 0);
+  pass(w, { x: 0, z: 0 }, 6, 1);
+  assert.ok(q.tree && q.up > 2, `${q.mood} ${q.up}`);
+});
+test('an owl that is sent somewhere sits there', () => {
+  const w = wood(),
+    o = w.put('owl', 0, 6, 0, 1);
+  w.send(o, { x: 14, y: 5, z: 3, way: 2 });
+  pass(w, { x: 0, z: 0 }, 9);
+  assert.deepEqual([o.mood, o.x, o.y, o.z], ['sit', 14, 5, 3]);
+  assert.ok(o.fold > 0.9);
+});
+test('every kind that is drawn has what drawing it needs', () => {
+  for (const [k, K] of Object.entries(KINDS)) {
+    assert.ok(K.tall > 0 && K.trunk.length && K.neck.length === 3 && K.legs.length === 3, k);
+    if (K.beads) assert.equal(K.beads.length, K.heads.length, k);
+  }
+});

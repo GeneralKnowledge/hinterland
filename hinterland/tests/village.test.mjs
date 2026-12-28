@@ -165,7 +165,8 @@ test('what the others may ask is safe for people and places that are not theirs'
     assert.equal(v.owe(id, 'coin', 5), 0);
   }
   const s = v.sets('wood:' + TOWN, 'trade');
-  assert.ok(s.name && s.kin.length);
+  assert.ok(s.name && Array.isArray(s.kin)); // some live alone
+  assert.ok([6, 7, 8, 9].some(seed => game(seed).village.sets('wood:' + TOWN, 'trade').kin.length));
   v.back(s.id, { dead: true, by: 'you' });
   assert.ok(!v.b.is(s.id));
   v.back(s.id, {});
@@ -220,4 +221,27 @@ test('a lost key can be found by the traveller, brought back or used, and somebo
   assert.equal(L.coin(), L.rest.coin);
   g.go(20);
   assert.deepEqual(check(v.b.w), []);
+});
+
+test('the healer is spoken of as each of them sees it, and comes to them only when sent for', () => {
+  const said = new Set();
+  for (const seed of [2, 5, 8]) {
+    const g = game(seed);
+    g.wake();
+    const { L, b, said: S } = g.village;
+    g.go(40);
+    const { id } = L.healer;
+    if (!id) continue;
+    assert.equal(S.healer(id), null);
+    for (const p of L.grown()) {
+      const o = S.healer(p);
+      if (!o) continue;
+      assert.ok(!/undefined|null|\bp\d+\b/.test(o.text + o.small), o.text);
+      if (/witch/.test(o.text)) assert.ok(L.feel(p, id) < 0);
+      said.add(/witch/.test(o.text) ? 'witch' : 'healer');
+    }
+    for (const e of b.w.events.filter(x => x.kind === 'healed'))
+      assert.ok(b.w.events.some(x => x.kind === 'sentfor' && x.who.includes(e.to) && x.day <= e.day));
+  }
+  assert.equal(said.size, 2, [...said].join());
 });

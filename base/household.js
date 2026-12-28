@@ -230,12 +230,20 @@ const HANGS = {
   keeps: { w: 0.8, lo: 1.35, hi: 1.85, draw: (b, k, h) => keeps(b, k, h) },
   hanging: { w: 1.25, lo: 0.7, hi: 1.95, draw: (b, k, h) => M.hanging(b, k, 1.05, 1.1, [dye(h, floor(k * 5)), dye(h, floor(k * 5) + 1), dye(h, floor(k * 5) + 2)], k < 0.35 ? h.sign : 0) }, // prettier-ignore
   pegs: { w: 1.2, lo: 0.9, hi: 1.8, draw: (b, k) => F.pegs(b, 1.1, k) },
-  toolwall: { w: 1.3, lo: 1, hi: 1.95, draw: (b, k) => F.toolwall(b, 1.2, k) },
+  toolwall: { w: 1.3, lo: 1, hi: 1.95, sharp: true, draw: (b, k) => F.toolwall(b, 1.2, k) },
   net: { w: 1.6, lo: 0.8, hi: 1.85, draw: (b, k) => M.net(b, k) },
   hides: { w: 1.6, lo: 0.7, hi: 1.75, draw: (b, k) => M.hides(b, k) },
-  bow: { w: 0.8, lo: 0.9, hi: 2.1, draw: (b, k) => put(b, -0.25, 0, 0) && M.bow(put(b, -0.25, 0, 0), k) },
+  bow: {
+    w: 0.8,
+    lo: 0.9,
+    hi: 2.1,
+    sharp: true,
+    draw: (b, k) => put(b, -0.25, 0, 0) && M.bow(put(b, -0.25, 0, 0), k),
+  },
   antlers: { w: 1.0, lo: 1.35, hi: 2.05, draw: b => antlers(b, 0, 1.52, -0.05) },
-  arms: { w: 1.1, lo: 1, hi: 1.9, draw: (b, k, h) => M.arms(put(b, -0.15, 0, 0), k, dye(h, 0)) },
+  drawings: { w: 0.95, lo: 0.4, hi: 1.05, draw: (b, k, h) => M.drawings(b, k, h.kids) },
+  lowPegs: { w: 0.8, lo: 0.45, hi: 1.12, draw: (b, k, h) => M.lowPegs(b, k, h.kids) },
+  arms: { w: 1.1, lo: 1, hi: 1.9, sharp: true, draw: (b, k, h) => M.arms(put(b, -0.15, 0, 0), k, dye(h, 0)) },
 };
 const fruit = (h, k) => M.fruitOf(h.sand, h.season, k);
 
@@ -391,7 +399,9 @@ export function arrange(room, facts = {}) {
     { door } = room;
   // How much is done to make it pretty, 0 a bare rough place .. 1. More where women live, as a rule and not always: there are men with curtains, too.
   const grown = max(1, who.heads - who.kids - who.babes),
-    her = who.women === undefined ? 0.5 : who.women > 0 ? 0.7 + 0.3 * min(1, who.women / grown) : 0;
+    women = who.women === undefined ? 0.5 : min(1, who.women / grown),
+    both = women > 0 && women < 1, // a home of two minds: a little of each shows
+    her = both ? 0.5 + 0.3 * women : women;
   who.home = clamp(0.15 + 0.7 * q(101) + 0.75 * (her - 0.5));
   who.neat = clamp(0.75 * q(1) + 0.3 * who.means + 0.1 * who.old - 0.12 * who.kids + 0.1 + 0.4 * (who.home - 0.5), 0.02, 1); // prettier-ignore
   // Cloth of their own colours, brighter with money: undyed, and what grows by the road, for the poor.
@@ -509,13 +519,16 @@ export function arrange(room, facts = {}) {
     return null;
   };
   const hang = (kind, k, want = () => 0) => {
-    const P = HANGS[kind];
+    let P = HANGS[kind];
+    // what is sharp hangs higher where there are little ones, as high as the room lets it
+    const up = who.kids && P.sharp ? clamp(room.high - P.hi - 0.02, 0, 0.3) : 0;
+    P = { ...P, lo: P.lo + up, hi: P.hi + up };
     if (room.high < P.hi) return null;
     let best = null;
     E.forEach((e, i) => {
       for (let t = P.w / 2 + 0.05; t <= e.L - P.w / 2 - 0.05; t += 0.17) {
         if (!clear(i, t - P.w / 2, t + P.w / 2, P.lo, P.hi)) continue;
-        const p = { x: e.x + e.ux * t - e.ox * 0.01, z: e.z + e.uz * t - e.oz * 0.01, yaw: atan2(e.ox, e.oz), kind, k, wall: i, t, hangs: true }; // prettier-ignore
+        const p = { x: e.x + e.ux * t - e.ox * 0.01, z: e.z + e.uz * t - e.oz * 0.01, y: up, yaw: atan2(e.ox, e.oz), kind, k, wall: i, t, hangs: true }; // prettier-ignore
         p.good = want(p) + hash(s + floor(k * 999), i * 40 + round(t * 6), 1993);
         if (!best || p.good > best.good) best = p;
       }
@@ -646,11 +659,20 @@ export function arrange(room, facts = {}) {
   hang('shelf', q(61), p => 0.5 * warm(p));
   if (old * 1.2 + who.means > 0.35 + 0.4 * q(62)) hang('keeps', q(63), p => (by ? -0.3 * from(p, by) : 0));
   hang('pegs', q(64), p => -0.6 * away(p));
-  // What men alone put on a wall: what they shot, and what they work with.
+  // What men put on a wall: what they shot, and what they work with. Alone they hang all of it; who shares a house with women has one thing up.
   const rough = who.home < 0.38;
+  if (!rough && both && who.women !== undefined && q(110) < 0.75) {
+    const l = ['antlers', 'toolwall', ...(who.sand ? [] : ['hides'])].filter(k => !W.hang?.includes(k));
+    hang(pick(l, q(111)), q(112), p => (by ? -0.2 * from(p, by) : 0) - 0.1 * away(p));
+  }
   if (rough && q(102) < 0.7) hang('antlers', q(103), p => 0.6 * warm(p));
   if (rough && !who.sand && !W.hang?.includes('hides') && q(104) < 0.45) hang('hides', q(105), p => 0.1 * away(p)); // prettier-ignore
   if (rough && !W.hang?.includes('toolwall') && q(106) < 0.55) hang('toolwall', q(107), p => -0.3 * away(p));
+  // Children have their own corner of the wall, as high as they reach.
+  if (who.kids) {
+    hang('lowPegs', q(113), p => -0.5 * away(p));
+    if (q(114) < 0.35 + 0.2 * who.kids) hang('drawings', q(115), p => 0.4 * away(p));
+  }
   const cloth = round(
     clamp(
       who.means * 2.4 +
@@ -703,7 +725,7 @@ export function arrange(room, facts = {}) {
         break;
       }
   // Washing, across a corner: a shirt for everybody in the house.
-  if (beam > 1.8 && who.heads > 1 && q(77) < 0.35 + 0.15 * who.kids) {
+  if (beam > 1.8 && who.heads > 1 && q(77) < 0.35 + 0.15 * who.kids + 0.35 * who.babes) {
     const sizes = [...Array(big).fill(1), ...Array(who.kids).fill(0.62), ...Array(who.babes).fill(0.4)];
     for (let j = 0; j < 20; j++) {
       const e = E[floor(q(78, j) * E.length)],

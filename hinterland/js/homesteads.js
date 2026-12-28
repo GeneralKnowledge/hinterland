@@ -1,6 +1,7 @@
 // The homesteads: small farms of families, some by themselves and some on a landlord's ground, where they can be seen, talked to, worked for and
 // bought from. Who lives there and what becomes of them is homesteads/life.js, whether or not anybody is near; where they lie is steading.js;
 // how it looks look.js; where somebody is at this hour days.js; what they say said.js. Here all of that gets a body, and the traveller a hand in it.
+import { deck } from './bridges.js';
 import { Part } from './part.js';
 import { Homes } from 'base/homes.js';
 import { People } from 'base/people.js';
@@ -103,7 +104,7 @@ export class Homesteads extends Part {
         return l[n % l.length];
       },
     };
-    this.people = new People(stage, this.homes, { up: (x, z) => stage.clip.h(x, z), clear: () => true }, { day, max: TOUCH ? 26 : 40 }); // prettier-ignore
+    this.people = new People(stage, this.homes, { up: (x, z) => deck(x, z, stage.clip.h(x, z)), clear: () => true }, { day, max: TOUCH ? 26 : 40 }); // prettier-ignore
     this.people.more = (add, now) => this.#show(add, now);
     this.homes.also = () => this.#smoke();
     this.leaf = new Leaf({ title: () => this.title, onShut: () => g.shell.play(), lines: () => this.page() });

@@ -18,9 +18,9 @@ const no = { solid: false },
   line = (b, l, r, o) => l.slice(1).forEach((q, i) => stick(b, l[i], q, r, o)),
   // ears and straw, tied in the middle, along z: the ears at -z
   sheaf = (b, k = 1) => {
-    drum(b, [0, 0, 0.5 * k], [0, 0, 0.02], 0.15 * k, { ...T, thin: 0.55, seed: 0.2 });
+    drum(b, [0, 0, 0.5 * k], [0, 0, 0.02], 0.15 * k, { ...T, course: 0.2, thin: 0.55, seed: 0.2 });
     drum(b, [0, 0, 0.03], [0, 0, -0.02], 0.09 * k, cord, 6);
-    drum(b, [0, 0, 0.02], [0, 0, -0.4 * k], 0.085 * k, { ...T, thin: 1.9, seed: 0.6 });
+    drum(b, [0, 0, 0.02], [0, 0, -0.4 * k], 0.085 * k, { ...T, course: 0.2, thin: 1.9, seed: 0.6 });
     for (let i = 0; i < 9; i++) {
       const a = i * 0.7,
         r = 0.05 + 0.11 * hash(i, 1, 1961);

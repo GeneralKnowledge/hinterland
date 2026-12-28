@@ -620,7 +620,8 @@ export function braced(moves, a, k, { high = 1.5, far = 0.62, give = 0 }, t, out
 // Hurt, on the ground: on their back, up on the left elbow, a hand over the face, pushing themselves backwards with their heels. face: 0 to 1, whether the
 // hand is there. Once round takes them DRAGS metres backwards, the way they do not face.
 export const DRAGS = 0.42;
-export function hurt(moves, a, k, { face = 1 }, t, out, o) {
+// asks: 0 to 1, whether that hand goes up instead, to whoever is passing.
+export function hurt(moves, a, k, { face = 1, asks = 0 }, t, out, o) {
   const u = t - Math.floor(t),
     push = 0.5 - 0.5 * Math.cos(6.283 * u), // the right heel, and half a turn later the left one
     pull = Math.sin(6.283 * u);
@@ -650,6 +651,101 @@ export function hurt(moves, a, k, { face = 1 }, t, out, o) {
       ];
     moves.reach(a, 1, to, [0.9, -0.1, -0.5], out, o, k * face);
   }
+  if (asks > 0.01) moves.reach(a, 1, [0.12, 0.98, -0.12], [0.9, -0.3, 0.2], out, o, k * asks);
+}
+// Three more ways of being on the ground alive. limp: 0 to 1, how far the life has gone out of it; at 1 it is somebody who died like that.
+// Face down, going forward on the elbows, the way they face, DRAGS metres for once round. legs: 1 if one of them still helps, 0 if both only trail behind.
+export function crawls(moves, a, k, { legs = 1, limp = 0 }, t, out, o) {
+  const u = t - Math.floor(t),
+    up = 1 - limp,
+    sway = Math.sin(6.283 * u) * up,
+    point = (part, way, x = [1, 0, 0]) => moves.point(a, part, way, x, k);
+  a[0] *= 1 - k;
+  a[1] += (-0.83 - a[1]) * k;
+  a[2] += (-0.6 - a[2]) * k;
+  point(PART.hips, [0.07 * sway, 0.03, 1], [1, 0.1 * sway, 0]);
+  point(PART.chest, [-0.1 * sway, -0.06 - 0.3 * up, 0.95], [1, -0.14 * sway, 0]);
+  // the head hangs between two pulls
+  const looks = up * (0.55 + 0.45 * Math.sin(12.566 * u));
+  point(PART.head, [0.25 * limp, -0.1 - 0.62 * looks, 0.8], [1, 0.5 * limp, 0.1]);
+  // the right leg draws up and pushes, the other does nothing
+  const push = legs * up * (0.5 - 0.5 * Math.cos(6.283 * u));
+  point(PART.thighL, [-0.08, -0.07, 1], [1, 0.25, 0]);
+  point(PART.shinL, [-0.02 - 0.05 * sway, 0.0, 1], [1, 0.3, 0]);
+  point(PART.thighR, [0.1 + 0.75 * push, -0.07 + 0.02 * push, 1 - 0.55 * push], [1, -0.2, 0]);
+  point(PART.shinR, [0.06 - 0.35 * push, 0.0, 1], [1, -0.2, 0]);
+  point(PART.footL, [-0.25, 0.9, 0.35]);
+  point(PART.footR, [0.3, 0.9, 0.35]);
+  for (const side of [0, 1]) {
+    const x = side ? 1 : -1,
+      q = (u + side * 0.5) % 1,
+      down = Math.min(1, q / 0.6), // on the ground, and the body goes past it
+      over = q > 0.6 ? (q - 0.6) / 0.4 : 0,
+      z = -1.42 + 0.25 * (over ? 1 - over : down);
+    moves.reach(
+      a,
+      side,
+      [x * (0.2 + 0.1 * limp), 0.05 + 0.12 * Math.sin(3.1416 * over) * up, z * up - 1.3 * limp],
+      [x * 0.9, 0.25 - 0.2 * limp, 0.15],
+      out,
+      o,
+      k,
+    );
+  }
+}
+// On one side, bent round whatever it is that hurts, both arms over it. head: which way that lies, 1 behind them and -1 in front; front: which side the
+// face is on, -1 for their left. rolls: this is halfway in turning over, for which the middle of them stays where it is.
+export function curls(moves, a, k, { head = 1, front = -1, limp = 0, rolls = false }, t, out, o) {
+  const up = 1 - limp,
+    rock = rolls ? 0 : (Math.sin(t * 5.1) + 0.5 * Math.sin(t * 8.3 + 1)) * 0.06 * up,
+    h = head,
+    x = [0.12, -front * h, 0],
+    // f: how far that part goes to the front, l: and how far towards the feet
+    way = (part, f, l) => moves.point(a, part, [front * f, 0, -h * l], x, k),
+    tight = 0.75 + 0.25 * up + rock;
+  a[0] += (-front * 0.12 - a[0]) * k;
+  a[1] += (-0.79 - a[1]) * k;
+  a[2] += ((h > 0 ? 0.2 : rolls ? -0.2 : -0.7) - a[2]) * k;
+  way(PART.hips, -0.12 * tight, 1);
+  way(PART.chest, -0.62 * tight, 0.8);
+  way(PART.head, -0.95 * tight, 0.55);
+  way(PART.thighL, 0.95 * tight + 0.1, 0.35);
+  way(PART.thighR, 0.75 * tight, 0.55);
+  way(PART.shinL, -0.75, 0.65 + rock);
+  way(PART.shinR, -0.6, 0.8 - rock);
+  way(PART.footL, -0.5, 0.8);
+  way(PART.footR, -0.5, 0.8);
+  moves.write(a, out, o);
+  const { at } = moves,
+    c = PART.chest * 3;
+  for (const side of [0, 1]) {
+    const to = [
+      at[c] + front * (0.17 + 0.03 * side),
+      at[c + 1] + 0.05 * (side ? 1 : -1) * -front * h,
+      at[c + 2] + h * (0.06 * side - 0.02),
+    ];
+    moves.reach(a, side, to, [front * 0.5, 0.1, -0.8 * h], out, o, k);
+  }
+}
+// Sitting up with a leg that no longer carries: one hand on it, the other on the ground behind.
+export function sits(moves, a, k, _, t, out, o) {
+  const breath = Math.sin(t * 4.2),
+    bad = 0.5 + 0.5 * Math.sin(t * 0.9), // it comes and goes
+    point = (part, way, x = [1, 0, 0]) => moves.point(a, part, way, x, k);
+  a[0] *= 1 - k;
+  a[1] += (-0.83 - a[1]) * k;
+  a[2] += (0.22 - a[2]) * k;
+  point(PART.hips, [0, -0.9, -0.42]);
+  point(PART.chest, [0.05, -0.95, -0.18 + 0.3 * bad + 0.02 * breath]);
+  point(PART.head, [0.1, -0.9, 0.62 * bad - 0.35 * (1 - bad) + 0.03 * breath], [1, 0.1, 0.12]);
+  point(PART.thighL, [-0.12, -0.02, -1]);
+  point(PART.shinL, [-0.04, -0.07, -1], [1, 0.25, 0]);
+  point(PART.footL, [-0.3, -0.8, -0.5]);
+  point(PART.thighR, [0.3, 0.72, -0.7]);
+  point(PART.shinR, [0.02, -1, -0.12 - 0.1 * bad]);
+  point(PART.footR, [0, -1, 0]);
+  moves.reach(a, 0, [-0.12, 0.2, -0.14], [-0.9, 0.2, 0.2], out, o, k);
+  moves.reach(a, 1, [0.32, 0.04, 0.52], [0.6, 0.1, 0.6], out, o, k);
 }
 // One of two who walk side by side, an arm round the other. side: -1 for whoever has the other on their left, 1 on their right; hurt: it is they who lean.
 function leans(moves, a, k, { side, hurt }, t, out, o) {
@@ -710,6 +806,9 @@ export function ward(moves, a, k, { shield, both }, side, high) {
 const HOLDS = [
   ['braced', braced],
   ['hurt', hurt],
+  ['crawls', crawls],
+  ['curls', curls],
+  ['sits', sits],
   ['leans', leans],
   ['drags', drags],
 ];
@@ -766,7 +865,8 @@ export class Mover {
   }
   // p may also say: blow { name, lands }, a new one each time they strike; act once { name, rate, from, to, stay }; jolt { part, side, dx, dz, force }, a blow
   // they have felt; caught { back }, their own blow has met something, and with back it was turned aside; ward { shield, both, side, high }, what they hold up;
-  // kneel, lame. See brawl.js. braced { high, far, give, at } and hurt { face, at }: the two poses above; whoever asks also moves them.
+  // kneel, lame. See brawl.js. braced { high, far, give, at }, hurt { face, asks, at }, crawls { legs, limp, at }, curls { head, limp }, sits {}: the poses
+  // above; whoever asks also moves them.
   show(moves, p, v, dt, time, out, o) {
     const [name, rate, far, level, use] = habit(p, v, time, moves.uses);
     if (p.down && !this.fell) {
@@ -889,9 +989,11 @@ export class Mover {
     for (const [name, f] of HOLDS) {
       const w = (this[name] = ease(this[name] ?? 0, p[name] && !p.down ? 1 : 0, 9, 5));
       if (w < 0.01) continue;
-      if (p[name]) this.holds = p[name];
-      this.turns = (this.turns ?? 0) + dt * (name === 'hurt' ? v / DRAGS : 0.45 + v * 0.8);
-      f(moves, a, w, this.holds, this.holds.at ?? this.turns, out, o);
+      const how = (this.holds ??= {});
+      if (p[name]) how[name] = p[name];
+      this.turns =
+        (this.turns ?? 0) + dt * (name === 'hurt' || name === 'crawls' ? v / DRAGS : 0.45 + v * 0.8);
+      f(moves, a, w, how[name], how[name].at ?? this.turns, out, o);
     }
     this.jolts?.bend(moves, a, dt);
     if (this.roar > 0.02 && !p.down) {

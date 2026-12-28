@@ -882,16 +882,17 @@ export function guise(id, { sign = null, skins = 1, first = false } = {}) {
 }
 export class Crowd {
   // uFolk: { value: [colour of each people] }; uFire: { value: Vector4 }, the nearest fire and how strong it is. mat: what things made with a Mason
-  // are drawn with. With it (and stage.moves) people really hold their tools, baskets and buckets (uses.js); without, these are part of the body's shape.
+  // are drawn with. into: a THREE.Group that stands at 0, 0, 0, for people in a room of their own (stage.enter): they are put in it, and lit by its lamps. With mat (and stage.moves) people really hold their tools, baskets and buckets (uses.js); without, these are part of the body's shape.
   constructor(
     stage,
-    { max = 64, uFolk, uFire, uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) }, mat },
+    { max = 64, uFolk, uFire, uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) }, mat, into = null },
   ) {
     this.stage = stage;
     this.max = max += stage.moves ? FEW : 0;
     this.moves = stage.moves;
+    this.into = into;
     if (mat && this.moves) {
-      this.held = new Held(stage, mat, max * 2);
+      this.held = new Held(stage, mat, max * 2, into);
       this.moves.uses = USES;
     }
     this.from = { value: new THREE.Vector3() };
@@ -906,24 +907,33 @@ export class Crowd {
       this.pose = new Float32Array(max * PARTS * 8);
       this.uniforms.tPose = { value: (this.poses = poses(this.pose, max)) };
     }
-    const see = [G.crowdV, G.crowdF, { side: THREE.DoubleSide, defines: { FOLKS: uFolk.value.length } }],
+    const see = [
+        G.crowdV,
+        G.crowdF,
+        { side: THREE.DoubleSide, defines: { FOLKS: uFolk.value.length, ...(into && { DEEP: 1 }) } },
+      ],
+      room = into ?? stage.scene, // a room of its own has no sun, and so no shadows of it
       dark = [G.crowdShadeV, 'void main(){gl_FragColor=vec4(1.);}', { side: THREE.DoubleSide, defines: {} }];
     // Those near enough to be looked in the eye have faces and fingers, never more than FEW of them; the rest are plainer from OFF on. Only those who
     // can be in the picture are drawn. Their shadows are everybody's, also of whoever stands behind one, and there the plain shape will always do.
     if (this.moves) {
-      this.few = this.#layer(shape(true, false, true), FEW, see, stage.scene);
-      this.off = this.#layer(shape(true, false, false, true), max, see, stage.scene);
-      this.dim = this.#layer(shape(true, 'armed'), max, [see[0], see[1], { ...see[2], defines: { ...see[2].defines, PLAIN: 1 } }], stage.scene); // prettier-ignore
-      this.shadow = this.#layer(shape(true, false, false, true), max, dark, stage.shade);
-      this.gloom = this.#layer(shape(true, 'armed'), max, [dark[0], dark[1], { ...dark[2], defines: { PLAIN: 1 } }], stage.shade); // prettier-ignore
-    } else this.shadow = this.#layer(shape(), max, dark, stage.shade);
-    this.rest = this.#layer(shape(!!this.moves), max, see, stage.scene);
+      this.few = this.#layer(shape(true, false, true), FEW, see, room);
+      this.off = this.#layer(shape(true, false, false, true), max, see, room);
+      this.dim = !into && this.#layer(shape(true, 'armed'), max, [see[0], see[1], { ...see[2], defines: { ...see[2].defines, PLAIN: 1 } }], room); // prettier-ignore
+      this.shadow = !into && this.#layer(shape(true, false, false, true), max, dark, stage.shade);
+      this.gloom = !into && this.#layer(shape(true, 'armed'), max, [dark[0], dark[1], { ...dark[2], defines: { PLAIN: 1 } }], stage.shade); // prettier-ignore
+    } else this.shadow = !into && this.#layer(shape(), max, dark, stage.shade);
+    this.rest = this.#layer(shape(!!this.moves), max, see, room);
     this.layers = [this.few, this.rest, this.off, this.dim, this.shadow, this.gloom].filter(Boolean);
     this.base = { x: 0, y: 0, z: 0 };
-    stage.before.push(() => {
-      this.from.value.set(this.base.x - stage.eye.x, this.base.y - stage.eye.y, this.base.z - stage.eye.z);
-      this.#sort();
-    });
+    if (!into) stage.before.push(() => this.settle());
+  }
+  // The eye has moved since show(). In a room of its own whoever has this calls it (stage.deep.before).
+  settle() {
+    const { base: b, from } = this,
+      { eye } = this.stage;
+    from.value.set(b.x - eye.x, b.y - eye.y, b.z - eye.z);
+    this.#sort();
   }
   // So many bodies of one shape in one draw.
   #layer(g, max, [v, f, how], into) {
@@ -937,10 +947,10 @@ export class Crowd {
     g.instanceCount = 0;
     o.mesh = new THREE.Mesh(
       g,
-      this.stage.mat(v, f, { ...this.uniforms }, { ...how, defines: { ...how.defines, ...(this.moves && { MOVES: 1 }) } }), // prettier-ignore
+      this.stage.mat(v, f, { ...this.uniforms, ...(this.into && this.stage.deepU) }, { ...how, defines: { ...how.defines, ...(this.moves && { MOVES: 1 }) } }), // prettier-ignore
     );
     o.mesh.frustumCulled = false;
-    if (into === this.stage.scene) o.mesh.renderOrder = 1;
+    if (into !== this.stage.shade) o.mesh.renderOrder = 1;
     into.add(o.mesh);
     return o;
   }
@@ -963,10 +973,10 @@ export class Crowd {
         Z = A[i * 4 + 2] + z;
       const d = Math.hypot(X, Y, Z) * Math.min(1, zoom);
       const fur = Math.max(0, row.aDo[i * 4 + 2]) & FURS; // which only the full shape has
-      if (d < DARK || !gloom) put(gloom && d > OFF && !fur ? gloom : shadow, i);
+      if (shadow && (d < DARK || !gloom)) put(gloom && d > OFF && !fur ? gloom : shadow, i);
       BALL.center.set(X, Y + 1, Z);
       BALL.radius = 1.7 * A[i * 4 + 3];
-      if (stage.frustum.intersectsSphere(BALL)) far.push([d, i, fur]);
+      if (this.into || stage.frustum.intersectsSphere(BALL)) far.push([d, i, fur]);
     }
     if (few && far.length > 1) far.sort((a, b) => a[0] - b[0]);
     for (const [d, i, fur] of far) put(few && d < NEAR && few.n < FEW ? few : dim && d > DIM && !fur ? dim : off && d > OFF ? off : rest, i);
@@ -1032,6 +1042,9 @@ export class Crowd {
       k.y += (p.y - k.y) * (far > 0 ? e(12) : 1);
       k.go += (Math.min(this.moves ? 4 : 1.6, v / (1.35 * tall)) - k.go) * e(7);
       k.ph += (far / (0.68 * tall * (0.55 + 0.45 * Math.max(0.6, k.go)))) * 3.14159 * (v > 0.05 ? 1 : 0);
+      // flips: how often they have rolled over, for which a pose does the turning
+      if (p.flips !== k.flips && k.flips !== undefined) k.yaw += Math.PI;
+      k.flips = p.flips;
       k.yaw += wrap(p.yaw - k.yaw) * e(p.fray ? 14 : 5);
       const still = k.go < 0.25 ? 1 : 0;
       k.work += ((p.down ? 2 : p.work * still) - k.work) * e(p.down ? 9 : 5);

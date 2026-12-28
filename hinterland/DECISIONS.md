@@ -128,7 +128,7 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | New peoples | Come out of the simulation and vary; none is placed or named by hand (Reuben, 28 December 2026, about the Wolfmen). What is made by hand is the pieces: signs, skins, rites, calls |
 | A day in a wild camp | Told, not simulated: a pure function of the band and the day (`base/campday.js`), so it costs nothing far away and is the same for a friend. Only what comes of it is kept: hides, wood, food, who has clothes. Which band does what follows from its `ways` |
 | Clothes | Everybody's are made by hand and their own (Reuben, 28 December 2026). They follow from who somebody is and their number (`base/clothes.js`), so nothing is saved. A people's colour shows on its guards, and on hoods, hems and shawls of the rest |
-| Finding the way | Roads as a net for carts and soldiers, straight lines round lakes and cities for the rest. Nobody finds a way round a house on their own |
+| Finding the way | Roads as a net for carts and soldiers, and they wind (Reuben, 28 December 2026: nothing like a spider web; only the kings' roads fairly straight). The rest go across country with bends of their own, round lakes and cities. Nobody finds a way round a house on their own |
 | Speed | A square of country: about 1.5 ms a day. All trade: under 3 ms a day. Six years pass in one and a half seconds |
 | When something breaks | A square or a valley that can't be read is grown again from its seed; a whole game that can't be read is put aside; the page says so |
 

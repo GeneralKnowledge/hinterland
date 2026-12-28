@@ -31,7 +31,7 @@ document.head.append(
 #cinema>canvas,#cinema>.dark{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#cinema>.dark{background:#000}
 #cinema .word{position:absolute;left:0;right:0;max-width:none;text-align:center;line-height:1;letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;text-shadow:0 1px 12px #0007;pointer-events:none}
 #cinema .said{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:28px;text-align:center;font-size:15px;line-height:1.5;pointer-events:none}
-#cinema .said b{font-weight:400;font-size:24px}#cinema button{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(18px,env(safe-area-inset-top));transition:opacity .3s}#cinema button.gone{opacity:0;pointer-events:none}#cinema.seen{cursor:auto}`,
+#cinema .said b{font-weight:400;font-size:24px}#cinema button{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(18px,env(safe-area-inset-top));transition:opacity .3s}#cinema .hush{right:calc(110px + max(18px,env(safe-area-inset-right)))}#cinema button.gone{opacity:0;pointer-events:none}#cinema.seen{cursor:auto}`,
   }),
 );
 
@@ -51,12 +51,15 @@ export function timeline({ shots, cut = {} }) {
 // What time it is in the film. The sound says so; where there is none, or it will not start, an ordinary clock does until it will.
 class Clock {
   constructor(ctx, buffer, vol) {
-    Object.assign(this, { ctx, buffer, t: 0, last: performance.now(), heard: 0, stuck: 0, on: true });
-    if (!ctx) return;
+    Object.assign(this, { t: 0, last: performance.now(), heard: 0, stuck: 0, on: true });
+    if (ctx) this.give(ctx, buffer, vol);
+  }
+  give(ctx, buffer, vol) {
+    Object.assign(this, { ctx, buffer });
     this.gain = ctx.createGain();
     this.gain.gain.value = vol;
     this.gain.connect(ctx.destination);
-    this.#start(0);
+    this.#start(this.t);
   }
   #start(at) {
     this.src?.disconnect();
@@ -89,10 +92,11 @@ class Clock {
     this.t = Math.max(0, Math.abs(off) > 0.12 ? heard : this.t + off * 0.06); // its clock goes by small jerks: nobody should see them
     return this.t;
   }
-  pause(yes) {
+  // still: the sound is off, and stays so
+  pause(yes, still) {
     this.on = !yes;
     this.last = performance.now();
-    if (this.ctx) yes ? this.ctx.suspend() : this.ctx.resume();
+    if (this.ctx && !still) yes ? this.ctx.suspend() : this.ctx.resume();
   }
   end() {
     if (!this.ctx) return;
@@ -154,26 +158,44 @@ export class Cinema {
       still = $('canvas'),
       dark = $('div', { className: 'dark' }),
       said = $('div', { className: 'said' }),
-      el = $('div', { id: 'cinema' }, still, dark, said, stop);
+      hush = this.g.shell.settings?.button(),
+      el = $('div', { id: 'cinema' }, still, dark, said, stop, hush ?? '');
+    if (hush) {
+      const { onclick } = hush;
+      hush.className = 'hush gone';
+      hush.onclick = () => (onclick(), this.turned?.());
+    }
     let hide;
     const show = () => {
       stop.classList.remove('gone');
+      hush?.classList.remove('gone');
       el.classList.add('seen');
       clearTimeout(hide);
       hide = setTimeout(() => {
         stop.classList.add('gone');
+        hush?.classList.add('gone');
         el.classList.remove('seen');
       }, 4000);
     };
     el.setAttribute('aria-label', `The film ${title}`);
     el.onpointerdown = e => {
       this.wake?.();
-      if (e.target !== stop) stop.classList.contains('gone') ? show() : stop.classList.add('gone');
+      if (e.target === stop || e.target === hush) return;
+      const seen = !stop.classList.contains('gone');
+      seen ? (stop.classList.add('gone'), hush?.classList.add('gone')) : show();
     };
     stop.onclick = () => (this.stopped = true);
     still.style.opacity = 0;
     document.body.append(el);
-    return { el, stop, still, dark, said, words: [], end: () => (clearTimeout(hide), el.remove()) };
+    return {
+      el,
+      stop,
+      still,
+      dark,
+      said,
+      words: [],
+      end: () => (clearTimeout(hide), hush?.gone(), el.remove()),
+    };
   }
   #say(...lines) {
     this.s.said.replaceChildren(
@@ -192,13 +214,7 @@ export class Cinema {
       { shell, stage, sound, flight, st, U } = g;
     shell.save(); // as it is now, in case the page is shut during the film
     sound.start(); // now, while a finger is on the button: a telephone allows it at no other time
-    const session = navigator.audioSession,
-      kind = session?.type;
-    try {
-      if (session) session.type = 'playback'; // an iPhone that is set to silent is silent for games, not for films
-    } catch {
-      /* then not */
-    }
+    this.#loud();
     const s = (this.s = this.#screen(which.title)),
       { ready } = shell,
       up = flight.on && { x: st.x, y: st.y, z: st.z, yaw: st.yaw, pitch: st.pitch, h: flight.lift },
@@ -258,15 +274,11 @@ export class Cinema {
         Object.assign(st, at);
       }
       stage.hold = null;
-      this.clock = this.director = this.wake = null;
+      this.clock = this.director = this.wake = this.turned = null;
       removeEventListener('keydown', key, true);
       awake?.release().catch(() => {});
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-      try {
-        if (session) session.type = kind;
-      } catch {
-        /* then not */
-      }
+      sound.silence(!!sound.off); // as a game sounds, or not at all
       sound.setVolume(shell.prefs.vol);
       shell.busy = false;
       back ? back() : this.#back();
@@ -276,6 +288,26 @@ export class Cinema {
       this.on = false;
       this.trouble = trouble;
     }
+  }
+  // An iPhone that is set to silent is silent for games, not for films. With the sound off, whatever else it plays is left alone.
+  #loud() {
+    try {
+      if (navigator.audioSession && !this.g.sound.off) navigator.audioSession.type = 'playback';
+    } catch {
+      /* then not */
+    }
+  }
+  // The sound was turned on or off during the film.
+  async #hush(film) {
+    const { sound, shell } = this.g;
+    if (sound.off) return;
+    this.#loud();
+    sound.start();
+    sound.setVolume(0);
+    const { clock } = this;
+    if (!clock || clock.buffer) return;
+    const buffer = await this.#hear(film);
+    if (buffer && this.clock === clock && sound.ctx) clock.give(sound.ctx, buffer, shell.prefs.vol / 0.8);
   }
   async #hear(film) {
     const { ctx } = this.g.sound;
@@ -327,8 +359,9 @@ export class Cinema {
     // the first picture is there before the sound begins
     this.#take(d, list[0]);
     const clock = (this.clock = new Clock(sound.ctx, buffer, shell.prefs.vol / 0.8)),
-      hidden = () => clock.pause(document.hidden);
+      hidden = () => clock.pause(document.hidden, sound.off);
     this.wake = () => clock.on && sound.ctx?.resume();
+    this.turned = () => this.#hush(film);
     document.addEventListener('visibilitychange', hidden);
     const log = (this.log = []); // [{ shot, late: seconds, pictures, px }], for tools/films.mjs
     log.push({ shot: list[0].shot.name, late: 0, pictures: 0, px: stage.fixed.px });

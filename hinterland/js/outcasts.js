@@ -1,6 +1,7 @@
 // Those who were sent away (lives/law.js), as one comes upon them: a small fire in a glade, a few roofs of branches, and people who stop talking when
 // somebody comes. They are people of the village's record, or came from further off, and each can say why they are here. Everything about them is
-// lives/law.js's; here they have a body, a day and a voice. Where they camp is any [x, z] that glade() offers: whoever knows of caves or dens can add those.
+// lives/law.js's; here they have a body, a day and a voice. Where they camp is any [x, z] that glade() offers. If that is the ground before a dry cave
+// (caves/dwellers.js), they live in it: their fire, beds and things are inside (caves/lodgers.js), and before it one only sees who comes and goes.
 import { GEAR } from 'base/crowd.js';
 import { site } from 'base/bands.js';
 import { dens } from 'base/camp.js';
@@ -58,7 +59,7 @@ export class Outcasts {
         ...(L.rest.wild ?? []).map(id => b.get(id).at).map(([x, z]) => ({ x, z })),
       ],
       seed = Math.floor(9973 * hash(n, 3, 1621));
-    // Some go further, to a dry cave in the mountains: the fire is before it, and the rain stays out.
+    // Some go further, to a dry cave in the mountains, and live in it.
     const cave = far && hash(n, 5, 1621) < 0.35 && site({ near: from, from: 330, to: 3500, seed, glades: this.g.caves?.camps() ?? [], taken }); // prettier-ignore
     if (cave) return cave.map(Math.round);
     for (const to of [1000, 2200]) {
@@ -67,13 +68,13 @@ export class Outcasts {
     }
     return null;
   }
-  // Every fire that has somebody at it: { id, x, z, men: [who] }.
+  // Every fire that has somebody at it: { id, x, z, men: [who], cave: the one they live in, or null }.
   camps() {
     const { sim } = this;
     if (!sim) return [];
     const { b } = this.g.village;
     return sim.s.camps
-      .map(id => ({ id, x: b.get(id).at[0], z: b.get(id).at[1], men: b.members(id).flatMap(h => b.members(h)) }))
+      .map(id => ({ id, x: b.get(id).at[0], z: b.get(id).at[1], men: b.members(id).flatMap(h => b.members(h)), cave: this.g.caves?.behind(...b.get(id).at) ?? null }))
       .filter(c => c.men.length); // prettier-ignore
   }
 
@@ -106,7 +107,86 @@ export class Outcasts {
       act = ['fixing-kneeling', 'chop-wood', 'idle-foldarms', 'fixing-kneeling'][Math.floor(h(4) * 4)];
     return [Math.sin(w) * r, Math.cos(w) * r, { act, yaw: w + 1.2, gear: act === 'chop-wood' ? GEAR.tool : GEAR.none }]; // prettier-ignore
   }
+  // The same for somebody who lives in a cave: { x, y, z, in: whether that is inside, more }, in the world, y in the cave's own height.
+  #abode(c, i, k) {
+    const p = part(k * SLOT + SLOT / 2),
+      { o } = c.cave,
+      home = this.g.caves.home(c.cave, c.men.length),
+      id = num(c.men[i]),
+      h = q => hash(id, k * 7 + q, 1623),
+      at = (s, more) => ({
+        x: o.x + s.x,
+        y: s.y,
+        z: o.z + s.z,
+        in: true,
+        a: s.a,
+        more: { yaw: s.yaw, ...more },
+      }),
+      bed = home.beds[i] ?? home.seats[i],
+      seat = home.seats[i];
+    if (this.g.village.b.get(c.men[i]).ill || p < FROM[0] || p > FROM[2])
+      return at(bed, { act: 'sleeping', asleep: true });
+    if (p > FROM[1] || h(1) < 0.35) return at(seat, { act: 'sit-ground-idle', sit: 1 });
+    if (h(1) > 0.6 && h(1) < 0.8 && !bed.shared) {
+      // something of theirs to mend, beside where they sleep
+      const [x, , z] = home.fire,
+        r = Math.hypot(bed.x - x, bed.z - z),
+        n = Math.max(1.3, r - 0.85) / r;
+      return at({ ...bed, x: x + (bed.x - x) * n, z: z + (bed.z - z) * n, yaw: bed.a + Math.PI }, { act: 'fixing-kneeling' }); // prettier-ignore
+    }
+    const w = h(2) * 6.283,
+      away = h(1) <= 0.6,
+      r = away ? 55 : 2.5 + 2 * h(3),
+      act = h(4) < 0.6 ? 'chop-wood' : 'idle-foldarms';
+    return { x: c.x + Math.sin(w) * r, y: 0, z: c.z + Math.cos(w) * r, in: false, more: away ? { away, gear: h(3) < 0.5 ? GEAR.basket : GEAR.none } : { act, yaw: w + 1.2, gear: act === 'chop-wood' ? GEAR.tool : GEAR.none } }; // prettier-ignore
+  }
+  // From one such place to another on foot: [{ x, y, z, in }], by the mouth of the cave if they have to, and not through the fire.
+  #way(c, A, B) {
+    const { o } = c.cave,
+      { fire, way } = this.g.caves.home(c.cave, c.men.length),
+      [fx, , fz] = [o.x + fire[0], 0, o.z + fire[2]],
+      round = (p, q) => {
+        const dx = q.x - p.x,
+          dz = q.z - p.z,
+          t = Math.max(0, Math.min(1, ((fx - p.x) * dx + (fz - p.z) * dz) / (dx * dx + dz * dz || 1))),
+          x = p.x + dx * t - fx,
+          z = p.z + dz * t - fz,
+          l = Math.hypot(x, z);
+        if (l > 0.95 || t < 0.05 || t > 0.95) return [];
+        const s = l > 0.02 ? 1.25 / l : 0,
+          [u, v] = s ? [x * s, z * s] : [(-dz / Math.hypot(dx, dz)) * 1.25, (dx / Math.hypot(dx, dz)) * 1.25];
+        return [{ x: fx + u, y: p.y, z: fz + v, in: true }];
+      },
+      out = [...way].reverse().map(([x, y, z]) => ({ x: o.x + x, y, z: o.z + z, in: true })),
+      door = { ...out.at(-1), in: false };
+    if (A.in && B.in) return [A, ...round(A, B), B];
+    if (!A.in && !B.in) return [A, B];
+    const [i, e] = A.in ? [A, B] : [B, A],
+      l = [i, ...round(i, out[0]), ...out, door, e];
+    return A.in ? l : l.reverse();
+  }
+  #dweller(c, i, day) {
+    const off = 0.012 * hash(num(c.men[i]), 1, 1624),
+      k = Math.floor((day + off) / SLOT),
+      B = this.#abode(c, i, k),
+      A = this.#abode(c, i, k - 1),
+      l = this.#way(c, A, B);
+    let left = (day - k * SLOT + off) * DAY * 1.3;
+    for (let j = 1; j < l.length; j++) {
+      const p = l[j - 1],
+        q = l[j],
+        d = Math.hypot(q.x - p.x, q.z - p.z);
+      if (left < d) {
+        const u = left / d;
+        return { x: lerp(p.x, q.x, u), y: lerp(p.y, q.y, u), z: lerp(p.z, q.z, u), in: p.in && q.in, yaw: Math.atan2(p.x - q.x, p.z - q.z), gear: A.more.away ? A.more.gear : (B.more.gear ?? GEAR.none) }; // prettier-ignore
+      }
+      left -= d;
+    }
+    return B.more.away ? null : { x: B.x, y: B.y, z: B.z, in: B.in, ...B.more };
+  }
+  // Where the i-th of them is at that moment and what they do, or null if they are away. in: inside their cave, with y in the cave's own height.
   where(c, i, day) {
+    if (c.cave) return this.#dweller(c, i, day);
     const off = 0.012 * hash(num(c.men[i]), 1, 1624),
       k = Math.floor((day + off) / SLOT),
       B = this.#spot(c, i, k),
@@ -141,17 +221,21 @@ export class Outcasts {
     this.world.s.hour = day * 24;
     for (const c of this.camps()) {
       if (Math.hypot(c.x - stage.eye.x, c.z - stage.eye.z) > SEEN + 60) continue;
-      roads.fires.push({ x: c.x, y: roads.up(c.x, c.z), z: c.z, wide: 1.1, hot: 0.8 });
-      c.men.forEach((p, i) => {
-        const o = !this.world.s.people[num(p)]?.dead && this.where(c, i, day);
-        if (o) add(this.world, this.#body(p), { gear: GEAR.none, ...o, doing: 'outcast' });
-      });
+      if (!c.cave) roads.fires.push({ x: c.x, y: roads.up(c.x, c.z), z: c.z, wide: 1.1, hot: 0.8 });
+      for (const [p, o] of this.bodies(c, day)) add(this.world, p, o);
     }
+  }
+  // [[who, what base/people.js wants to know]] of those at one fire: inside their cave, or before it.
+  bodies(c, day, inside = false) {
+    return c.men.flatMap((p, i) => {
+      const o = !this.world.s.people[num(p)]?.dead && this.where(c, i, day);
+      return o && !!o.in === inside ? [[this.#body(p), { gear: GEAR.none, ...o, doing: 'outcast' }]] : [];
+    });
   }
   // Their fires, for base/works.js.
   standing(at) {
     return this.camps()
-      .filter(c => flat(c, at) < 420)
+      .filter(c => !c.cave && flat(c, at) < 420)
       .map(c => ({ id: 'sent' + c.id, kind: 'wild', poor: true, x: c.x, z: c.z, yaw: this.#yaw(c), done: 1, many: c.men.length, sig: `${dens(c.men.length).length}.${Math.round(c.x)}` })); // prettier-ignore
   }
 
@@ -161,10 +245,20 @@ export class Outcasts {
     this.wait = 0.4;
     const { g, sim } = this,
       { st } = g;
-    this.near = this.camps().find(c => flat(c, st) < 40) ?? null;
+    const inside = g.caves?.lodgers.now;
+    this.near = this.camps().find(c => (inside ? c.id === inside.id : flat(c, st) < 40)) ?? null;
     if (!this.near || st.out) return;
     const met = (g.st.book.law ??= { cities: {}, doors: {} }).met ?? [];
-    if (met.includes(this.near.id) || !g.roads.people.list.some(o => o.world === this.world)) return;
+    if (this.near.cave && !inside) {
+      // somebody lives in there, and one can turn round
+      if (this.smelt === this.near.id || met.includes(this.near.id) || flat(this.near, st) > 14) return;
+      this.smelt = this.near.id;
+      return g.hint(
+        'Smoke comes out under the top of the hole, and somebody has swept before it. People live in there.',
+        6,
+      );
+    }
+    if (met.includes(this.near.id) || !this.#here().some(o => o.world === this.world)) return;
     g.st.book.law.met = [...met, this.near.id].slice(-20);
     g.hint(
       sim.out(g.village.L.rest.you)
@@ -175,10 +269,15 @@ export class Outcasts {
       7,
     );
   }
+  // The people whoever is playing has round them: in the cave, or outside.
+  #here() {
+    const { lodgers } = this.g.caves ?? {};
+    return lodgers?.now ? lodgers.list : this.g.roads.people.list;
+  }
   hands(st) {
     const out = [];
     if (!this.near) return out;
-    for (const o of this.g.roads.people.list) {
+    for (const o of this.#here()) {
       if (o.world !== this.world || o.dead || o.fray) continue;
       const d = flat(o, st);
       if (d < 2.4 && this.g.village.b.is(o.p.of)) out.push({ d, label: `Talk to ${o.p.name}`, stay: true, act: () => this.g.village.talk(o.p.of) }); // prettier-ignore
@@ -215,7 +314,8 @@ export class Outcasts {
       at = { x: near.x, z: near.z };
     for (const p of yes) sim.goes(p);
     // their fire is where they already have one, unless somebody stays behind at it
-    if (no.length) [at.x, at.z] = this.glade([near.x, near.z], Math.floor(g.date()), false) ?? [near.x + 40, near.z];
+    if (no.length)
+      [at.x, at.z] = this.glade([near.x, near.z], Math.floor(g.date()), false) ?? [near.x + 40, near.z];
     g.st.life = Bandit.gathers(g, at, names);
     this.near = null;
     g.shell.play();

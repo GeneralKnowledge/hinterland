@@ -150,7 +150,8 @@ export function frame(g) {
       eye.pitch += shake * 0.0015 * Math.sin(clock * 31 + 1);
       eye.roll = shake * 0.002 * Math.sin(clock * 17);
     }
-    if (!inside() && !g.flight.on) g.indoors.update(dt, st, { day: Math.max(0.04, Math.min(1, sky.sun.y * 4)) });
+    if (!inside() && !g.flight.on)
+      g.indoors.update(dt, st, { day: Math.max(0.04, Math.min(1, sky.sun.y * 4)) });
     g.friends?.step(dt, playing);
     const v = Math.hypot(body.vx, body.vz),
       how = {
@@ -164,8 +165,9 @@ export function frame(g) {
     if (playing && !g.flight.on && !inside()) errands.update(dt);
     if (!inside()) g.life.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (playing && !inside()) g.creed.update();
+    if (playing && !inside()) g.feastday.hears();
     if (playing && !inside()) g.following.update(dt);
-    g.outcasts.update(dt, playing && !g.flight.on && !inside());
+    g.outcasts.update(dt, playing && !g.flight.on && (!inside() || !!g.caves.lodgers.now));
     g.law.update(dt, playing && !g.flight.on && !inside());
     g.wild.update(dt, { ...how, playing: playing && !g.flight.on && !inside() });
     craft.update(dt, { day: how.day, playing: playing && !g.flight.on && !inside() });

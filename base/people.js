@@ -1,5 +1,6 @@
 // The people of a world as someone walking through sees them: where each one is this moment and what they are at. The world
 // (base/world.js) says who they are, where they live, what work they do and who is on the road. This only gives it a body.
+import { stroll } from './winding.js';
 import { task } from './fieldwork.js';
 import { round as rounds, bring, pace } from './rounds.js';
 import { Crowd, GEAR, WEAR, SKINS } from './crowd.js';
@@ -176,6 +177,7 @@ export class People {
       }
       // Somewhere of a game's own: at, looking at look. way: the corners they pass on their way in from outside;
       // within: a name for what is inside, so that nobody goes out and in again to get from one spot in it to another.
+      // act: the movement they make once they are there; seat: what they sit on (seat.js).
       case 'there':
       case 'on their knees': {
         const own = ([x, z]) => [x - h.x, z - h.z];
@@ -226,11 +228,9 @@ export class People {
       if (m <= l || i === path.length - 1) break;
       m -= l;
     }
-    const dx = path[i][0] - path[i - 1][0],
-      dz = path[i][1] - path[i - 1][1],
-      part = l ? Math.min(1, m / l) : 1;
-    let x = path[i - 1][0] + dx * part,
-      z = path[i - 1][1] + dz * part;
+    // nobody walks along a ruler; where a way with corners is given, that is kept to
+    const { dx, dz, ...at0 } = stroll(path[i - 1][0], path[i - 1][1], path[i][0], path[i][1], l ? Math.min(1, m / l) : 1, p.id + k, path.length > 2 ? 0 : 3.5); // prettier-ignore
+    let { x, z } = at0;
     if (h.shut && u < 1 && !A[4] && !B[4])
       for (const o of h.shut) {
         const d = Math.hypot(x - o.x, z - o.z);
@@ -293,7 +293,8 @@ export class People {
       gear: uses && NO_HOE.has(B[6]) ? GEAR.none : L[2],
       doing: now,
       task: B[6],
-      act: u < 1 ? (uses && bring([was, A[6]], [now, B[6]], r, hour)) || undefined : n?.act,
+      act: u < 1 ? (uses && bring([was, A[6]], [now, B[6]], r, hour)) || undefined : (n?.act ?? at.act),
+      seat: u < 1 ? undefined : at.seat,
     };
   }
   // On the way to where their people go at night, or back from it; nobody sees them while they are there.

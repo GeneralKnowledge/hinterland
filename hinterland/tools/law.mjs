@@ -117,6 +117,7 @@ async function city() {
       run(120);
       return game.law.hands(game.st).find(h => /gate|yourself/.test(h.label))?.label;
     };
+    game.roads.world.s.you.gang = 1; // bandits may be passing the gate just then, and this is not about them
     game.roads.trade.want('free', 'you', 1.5, c.at.x, c.at.z);
   });
   say((await p.evaluate(() => gate())) === 'Give yourself up', 'one can give oneself up at the gate');
@@ -145,7 +146,7 @@ async function city() {
     const { out } = game.law.city('free');
     out.day -= 60;
     out.asked -= 60;
-    out.good = 4;
+    out.good = 8; // how much it takes depends on who has the seat
     game.st.bag.coin = 60;
     game.law.hands(game.st)[0].act();
     for (let i = 0; i < 4; i++) press(/Give 10/);

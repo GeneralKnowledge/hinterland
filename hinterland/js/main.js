@@ -53,6 +53,7 @@ import { Healing } from './healer.js';
 import { Creed } from './creed.js';
 import { Following } from './following.js';
 import { Churchyard } from './churchyard.js';
+import { FeastDay } from './feastday.js';
 import { Fields } from './fields.js';
 import { walking } from './game/walking.js';
 import { taking } from './game/taking.js';
@@ -182,6 +183,7 @@ join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes med
 join(g, { following: new Following(g) }); // who goes with the traveller
 join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
 join(g, { churchyard: new Churchyard(g) }); // where Birchholt and Ashcote bury their dead
+join(g, { feastday: new FeastDay(g) }); // the tables on the green, four days a year
 join(g, { fields: new Fields(g) }); // where people have fought
 g.standing.mood = (a, b) => {
   const { trade } = g.roads,

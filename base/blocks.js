@@ -121,6 +121,10 @@ export class Mason {
         flip = true;
       }
       planes.push([nx, ny, nz, nx * mx + ny * my + nz * mz]);
+      if (o.up && ny < 0.5) {
+        k++;
+        continue; // what lies flat on something shows only its upper side
+      }
       const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
       const wb = dist(a, b) / 2,
         wt = dist(d, e) / 2,
@@ -481,6 +485,70 @@ export class Mason {
           this.m.push(mat, course, seed, 0);
         }
       }
+    return this;
+  }
+  // Something turned or coopered: r wide at p, R at q, with n sides that one does not see, because the light goes round them. caps: which ends are shut,
+  // 1 the one at p, 2 the one at q, 3 both. Half as wide 80 and 200 high says to the shader that it is round.
+  round(p, q, r, R, { mat = PALE, course = 0, seed = this.r(), glyph = 0, caps = 3 } = {}, n = 8) {
+    const d = q.map((v, i) => v - p[i]),
+      l = Math.hypot(...d);
+    if (l < 1e-6) return this;
+    const e = d.map(v => v / l),
+      cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+      U = cr(Math.abs(e[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], e),
+      k = Math.hypot(...U),
+      u = U.map(v => v / k),
+      w = cr(e, u),
+      from = this.p.length / 3,
+      at = (t, x, y) => p.map((v, i) => v + d[i] * t + u[i] * x + w[i] * y),
+      box = [[0, r], [1, R]].flatMap(([t, m]) => [[-m, -m], [m, -m], [m, m], [-m, m]].map(([x, y]) => at(t, x, y))), // prettier-ignore
+      to = this.slips ? this.slips(box, { mat, solid: false }) : box,
+      off = [0, 1, 2].map(i => to.reduce((v, c, j) => v + (c[i] - box[j][i]) / 8, 0)),
+      put = (v, m, f) => {
+        const g = v.map((c, i) => c + off[i]);
+        this.p.push(...(this.bent ? this.bent(g) : g));
+        this.n.push(...m);
+        this.f.push(...f, 80, 200);
+        this.m.push(mat, course, seed, glyph);
+      },
+      parts = this.bent ? Math.max(1, Math.min(5, Math.round(l / this.stretch))) : 1,
+      wide = (r + R) * Math.PI,
+      s = l / Math.hypot(l, r - R),
+      c = (r - R) / Math.hypot(l, r - R),
+      ring = Array.from({ length: n + 1 }, (_, i) => {
+        const a = ((i + 0.5) / n) * Math.PI * 2,
+          [x, y] = [Math.cos(a), Math.sin(a)];
+        return [x, y, u.map((v, j) => (v * x + w[j] * y) * s + e[j] * c), (i / n) * wide];
+      });
+    for (let j = 0; j < parts; j++)
+      for (let i = 0; i < n; i++)
+        for (const [g, h] of [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 0],
+          [1, 1],
+          [0, 1],
+        ]) {
+          // prettier-ignore
+          const [x, y, m, f] = ring[i + g],
+            t = (j + h) / parts,
+            z = r + (R - r) * t;
+          put(at(t, x * z, y * z), m, [f, t * l]);
+        }
+    for (const [t, z, m] of [
+      [0, r, -1],
+      [1, R, 1],
+    ]) {
+      // prettier-ignore
+      if (!(caps & (t + 1)) || z < 1e-3) continue;
+      for (let i = 1; i < n - 1; i++)
+        for (const j of m > 0 ? [0, i, i + 1] : [0, i + 1, i]) {
+          const [x, y] = ring[j];
+          put(at(t, x * z, y * z), e.map(v => v * m), [x * z, y * z]); // prettier-ignore
+        }
+    }
+    this.#thin(box, from);
     return this;
   }
   // Something from forms.js, drawn with the rest. What it is bumped into as is up to whoever puts it there (solidOnly).

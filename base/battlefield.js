@@ -1,7 +1,7 @@
 // A battle (battle.js) as it is seen. The nearest have bodies: whoever stands is handed to People's fighting, whoever lies there, or carries somebody, gets
 // the pose for it. The others are drawn by a Throng (crowd.js), and fight by the same rules without bodies.
 import { GEAR, WEAR, Throng } from './crowd.js';
-import { hurt, ward } from './moves.js';
+import { DRAGS, hurt, ward, crawls, curls, sits } from './moves.js';
 
 const FALLS = 1.9, // seconds until somebody who was knocked down is only hurt
   BOARDS = WEAR.shield | WEAR.tall,
@@ -17,6 +17,12 @@ const FALLS = 1.9, // seconds until somebody who was knocked down is only hurt
     },
   }),
   lying = (name, clip) => ({ name, long: 1, pose: M => M.sample(clip, M.long(clip)) }),
+  // turns: whether it goes round, or only stays as it is
+  held = (name, f, how, long, turns) => ({
+    name,
+    long,
+    pose: (M, t, out, o) => f(M, M.sample('idle-a', 0), 1, how, turns ? t / long : 0.2, out, o) ?? M.a,
+  }),
   CLIPS = [
     'idle-sword',
     'fighting-idle',
@@ -40,6 +46,10 @@ const FALLS = 1.9, // seconds until somebody who was knocked down is only hurt
       long: 2.4,
       pose: (M, t, out, o) => hurt(M, M.sample('idle-a', 0), 1, { face: 0 }, t / 2.4, out, o) ?? M.a,
     },
+    held('crawls', crawls, { legs: 0 }, 2.4, 1),
+    held('curled', curls, { head: 1 }, 2.4, 0),
+    held('curled-front', curls, { head: -1 }, 2.4, 0),
+    held('sits', sits, {}, 2.4, 0),
   ];
 export class Battlefield {
   // near: how many may have bodies.
@@ -109,20 +119,55 @@ export class Battlefield {
       const over = !m.body,
         body = !over || throng?.lingers(m),
         w = body ? (throng?.bodied(m, over) ?? 0) : 1;
-      if (body) add(m.world, m.p, { x: m.x, z: m.z, yaw: m.yaw, man: m, armed: true, ...how });
+      if (body)
+        add(m.world, m.p, { x: m.x, z: m.z, yaw: m.yaw, man: m, armed: true, flips: m.flips ?? 0, ...how });
       if (over || w > 0) this.#afar(m, up, w);
     }
     throng?.end();
   }
+  // How far the life has gone out of somebody who has just died: all of it in a second and a half.
+  #limp(m) {
+    m.went ??= this.battle.t;
+    return Math.min(1, (m.rest ?? 0) + (this.battle.t - m.went) / 1.5);
+  }
   #does(m) {
-    const T = m.takes,
+    const { battle } = this,
+      T = m.takes,
       bare = true;
-    if (m.mode === 'dead') return { bare, down: true, dead: true, fall: m.falls, old: m.lay };
+    if (m.mode === 'dead') {
+      // whoever had lain there for a while stays as they were, only that it goes out of them
+      if (m.lay && m.lies === 'belly')
+        return { bare, crawls: { legs: 0, limp: this.#limp(m), at: m.last ?? 0 } };
+      if (m.lay && m.lies === 'curled')
+        return { bare, curls: { head: battle.head(m), limp: this.#limp(m), at: 0 } };
+      return {
+        bare,
+        down: true,
+        dead: true,
+        fall: m.lay ? (battle.head(m) < 0 ? 'behind' : 'front') : m.falls,
+        old: m.lay,
+      };
+    }
     if (m.mode === 'hurt') {
       if (m.up) return { bare, leans: { side: 1, hurt: true }, lame: true };
       if (m.t < FALLS) return { bare, down: true, fall: m.falls };
       m.lay = true;
-      return { bare, hurt: { face: m.wound === 'head' || m.wound === 'neck' ? 1 : 0 } };
+      if (m.rolls) {
+        const head = (m.rolls.to === 'belly') === m.rolls.half ? -1 : 1;
+        return { bare, curls: { head, front: -head, rolls: true, limp: 0.3 } };
+      }
+      if (m.lies === 'belly') {
+        // still, with the head down, or pulling themselves along
+        m.pulls = (m.pulls ?? 0) + ((m.crawl ?? 0) * (battle.t - (m.seen ?? battle.t))) / DRAGS;
+        m.seen = battle.t;
+        m.rest = (m.rest ?? 0) + ((m.crawl ? 0 : 0.7) - (m.rest ?? 0)) * 0.05;
+        m.last = m.pulls;
+        return { bare, crawls: { legs: m.legs, limp: m.rest, at: m.pulls } };
+      }
+      if (m.lies === 'curled') return { bare, curls: { head: battle.head(m) } };
+      if (m.lies === 'sits') return { bare, sits: {} };
+      m.asking = (m.asking ?? 0) + ((m.asks ? 1 : 0) - (m.asking ?? 0)) * 0.08;
+      return { bare, hurt: { face: m.wound === 'head' || m.wound === 'neck' ? 1 : 0, asks: m.asking } };
     }
     if (!T.there) return m.wear & WEAR.tall ? { ward: WALL } : {};
     if (T.what === 'ends') return { blow: (T.blow ??= { name: 'sword-attack', lands: 0.8, up: -0.6 }) };
@@ -142,10 +187,15 @@ export class Battlefield {
     let clip,
       at = t;
     if (m.mode === 'dead' || (m.mode === 'hurt' && !(m.t > FALLS))) {
-      clip = m.falls === 'behind' ? 'lies-behind' : 'lies-front';
+      clip = (m.lies ? battle.head(m) < 0 : m.falls === 'behind') ? 'lies-behind' : 'lies-front';
       m.lay = true;
     } else if (m.mode === 'hurt') {
-      clip = m.up ? 'walk' : 'hurt';
+      m.lay = true;
+      clip = m.up
+        ? 'walk'
+        : ({ belly: 'crawls', sits: 'sits', curled: battle.head(m) < 0 ? 'curled-front' : 'curled' }[
+            m.lies
+          ] ?? 'hurt');
       at = m.up ? t * 0.6 : m.crawl ? t : m.hand * 9 + 0.12 * Math.sin(t);
     } else if (m.takes)
       clip = m.takes.there && m.takes.what !== 'ends' ? 'walk' : wear & WEAR.tall ? 'wall-walks' : 'walk';

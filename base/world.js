@@ -4,6 +4,7 @@
 //
 // Three levels of detail. Once a day: stores, work, hunger, births, weather, what each people decides. Once an hour: whoever is on a road.
 // Any moment: where(person, day) works out what one person is doing, for a game that wants to show it. Nobody is spared because they are watched.
+import { stray, stroll } from './winding.js';
 import { draw } from './random.js';
 import { herding, gain, lack, spend } from './herds.js';
 export const GOODS = { grain: 1, timber: 1.2, tools: 5, cures: 3 };
@@ -425,11 +426,12 @@ export class World {
         dz = c.Q[1] - z,
         go = this.abroad(),
         k = go ? clamp(day * HOURS - this.s.hour, 0, 1) : 1,
-        far = Math.hypot(dx, dz);
+        far = Math.hypot(dx, dz),
+        q = stroll(x, z, ...c.Q, k, c.id + this.s.hour, 5);
       return {
-        x: x + dx * k,
-        z: z + dz * k,
-        yaw: far > 1 ? Math.atan2(-dx, -dz) : c.id,
+        x: q.x,
+        z: q.z,
+        yaw: far > 1 ? Math.atan2(-q.dx, -q.dz) : c.id,
         still: !go || far < 1,
       };
     }
@@ -1598,10 +1600,11 @@ export class World {
       else this.#back(c);
       return;
     }
-    const k = Math.min(1, c.pace / far);
+    const k = Math.min(1, c.pace / far),
+      a = Math.atan2(gz, gx) + stray(c.id, s.hour, far, c.pace);
     c.Q = this.#round(
-      here[0] + gx * k,
-      here[1] + gz * k,
+      here[0] + Math.cos(a) * far * k,
+      here[1] + Math.sin(a) * far * k,
       far * (1 - k) < 1 ? null : [gz / far, -gx / far],
       c.goal,
       here,

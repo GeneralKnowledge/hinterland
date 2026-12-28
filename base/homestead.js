@@ -57,6 +57,7 @@ export function drum(b, p, q, r, o = w, n = 8) {
     v = cr(e, u),
     at = (m, x, y, k) => m.map((c, j) => c + (u[j] * x + v[j] * y) * k),
     seed = o.seed ?? hash(p[0] * 97 + p[2] * 31, p[1] * 53 + q[0] * 17, 1931);
+  if (b.round && o.solid === false) return void b.round(p, q, r, r * (o.thin ?? 1), { ...o, seed }, n);
   for (let i = 0; i < n / 2 - 1; i++) {
     const A = ((i + 0.5) / n) * 6.2832 - 1.5708,
       B = A + 6.2832 / n,

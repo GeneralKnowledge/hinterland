@@ -80,6 +80,14 @@ const got = await p.evaluate(
           )
             out.blocked++;
         }
+    // nothing that stands in the streets is in the way of the houses
+    out.stuck = c.stand
+      .filter(o => {
+        const x = Math.cos(o.a) * o.r,
+          z = Math.sin(o.a) * o.r;
+        return q.fabric.s.houses.some(h => h.state === 'stands' && inside(h.out, x, z, -0.8));
+      })
+      .map(o => o.what);
     // somebody on foot, as wide as the traveller, can go down every path and up to every door
     out.shut = [];
     const free = (pts, who) => {
@@ -154,6 +162,7 @@ for (const [k, when] of [
 ])
   say(got[k].bad / got[k].steps < 0.002, `${got[k].bad} of ${got[k].steps} steps inside a wall ${when}`);
 say(!got.blocked, 'the three streets are clear');
+say(!got.stuck.length, `nothing from the streets stands in a house ${got.stuck}`);
 say(got.shut.length < 8, `${got.shut.length} doors or paths cannot be reached on foot`);
 say(got.same, `the same after saving, ${Math.round(got.size / 1000)} KB`);
 say(

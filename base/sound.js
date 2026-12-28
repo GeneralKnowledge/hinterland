@@ -415,6 +415,43 @@ export class Sound {
     s.start(t, Math.random() * 5);
     s.stop(t + 0.1);
   }
+  // One stroke of a great bell, somewhere: loud 0..1, its note in Hz. It rings on for as long as such a thing does.
+  bell(loud, pan = 0, note = 196) {
+    const c = this.ctx;
+    if (!c || loud < 0.01) return;
+    const t = c.currentTime + 0.01,
+      f = c.createBiquadFilter(),
+      p = c.createStereoPanner(),
+      w = c.createGain();
+    f.type = 'lowpass';
+    f.frequency.value = 500 + 3500 * loud; // far off only the low of it arrives
+    p.pan.value = pan;
+    w.gain.value = 0.35;
+    f.connect(p).connect(this.out);
+    p.connect(w).connect(this.verb);
+    // hum, prime, the minor third that makes a bell a bell, fifth, and what sounds above them: [note, how loud, how long]
+    for (const [k, v, long] of [
+      [0.5, 0.5, 9],
+      [1, 0.8, 6],
+      [1.19, 0.6, 5],
+      [1.5, 0.3, 3.5],
+      [2, 0.7, 3],
+      [2.67, 0.25, 1.6],
+      [4.1, 0.15, 0.8],
+    ]) {
+      // prettier-ignore
+      const o = c.createOscillator(),
+        g = c.createGain();
+      o.frequency.value = note * k;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.09 * v * loud, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.00005, t + long);
+      o.connect(g).connect(f);
+      o.start(t);
+      o.stop(t + long);
+      if (k === 0.5) o.onended = () => w.disconnect();
+    }
+  }
   whoosh() {
     const c = this.ctx;
     if (!c) return;

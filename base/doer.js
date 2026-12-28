@@ -156,7 +156,7 @@ export class Doer {
   constructor(stage, { mat, look = {}, id = 0, tall = 1 }) {
     Object.assign(this, { stage, mat, id, tall });
     this.one = new Traveller(stage);
-    this.one.dress({ cloak: false, head: 'bare', face: true, ...look });
+    this.one.dress({ cloak: false, head: 'bare', ...look });
     this.at = { x: 0, y: 0, z: 0 };
     this.body = { vx: 0, vz: 0, due: 0, side: 1, strideNow: 0.8, slide: 0 };
     this.on = stage.put(this.one.mesh, this.at);
@@ -294,6 +294,7 @@ export class Doer {
       }
     });
     one.reach = this.arms;
+    one.fist = !!(q.tool === undefined ? W.tool : q.tool);
     one.mesh.visible = true;
     one.mesh.scale.setScalar(1);
     one.update(dt, at, body, { under, air: false, wind, gaze: q.gaze ?? 0 });

@@ -107,7 +107,7 @@ test('whoever is on an errand is not seen at home as well', () => {
 });
 
 test('what is saved stays small enough for a browser', () => {
-  // one village may have had a restless time: 380 to 570 kB after seven years without anybody who begs or believes, 360 to 640 kB with them
+  // One village may have had a more restless time than another: 490 to 690 kB after seven years.
   const l = [1, 2, 3, 4].map(seed => {
     const g = game(seed);
     g.village.who();

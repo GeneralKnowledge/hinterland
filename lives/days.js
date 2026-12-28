@@ -47,6 +47,7 @@ export const DEEDS = {
   fed: 0.3, tookon: 0.3, bribed: -0.35, ousted: 0, // poor.js, company.js
   struck: -0.6, killed: -1, gave: 0.35, brought: 0.4, // what only the stranger does
 }; // prettier-ignore
+const SETTLED = ['punished', 'dismissed', 'cleared', 'wed', 'appointed', 'waived', 'accused', 'healed'];
 const WRONG = ['waived', 'squeezed', 'theft', 'spared', 'slighted', 'hushed', 'tookback'];
 
 export class Lives {
@@ -1715,15 +1716,13 @@ export class Lives {
       open = new Set(b.w.debts.filter(d => d.end === null).map(d => d.why));
     b.forget(k => {
       const e = b.get(k.of),
-        old = b.day - k.day;
+        old = b.day - k.day,
+        mine = [e.by, e.to, ...e.who].includes(k.who);
+      // Where people come and go (poor.js), what was settled between others is old news after a year: a wedding, a sentence, a toll let go.
+      if (this.poor.on && !mine && old > YEAR && SETTLED.includes(e.kind) && !open.has(e.id)) return true;
       if (e.w >= 3 || open.has(e.id) || k.day < 1) return !b.is(k.who) && old > 2 * YEAR;
       // Where there is more to talk about (faith.js), somebody else's cow or loan is forgotten within the year.
-      if (
-        this.faith.on &&
-        old > (e.w === 1 ? YEAR / 6 : YEAR / 2) &&
-        (DEEDS[e.kind] ?? 0) >= 0 &&
-        ![e.by, e.to, ...e.who].includes(k.who)
-      )
+      if (this.faith.on && old > (e.w === 1 ? YEAR / 6 : YEAR / 2) && (DEEDS[e.kind] ?? 0) >= 0 && !mine)
         return true;
       return old > (e.w === 2 ? ([e.by, e.to].includes(k.who) ? 4 : 1) * 2 : 0.5) * YEAR;
     });

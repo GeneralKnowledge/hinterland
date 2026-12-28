@@ -5,6 +5,7 @@
 // Only where rest.healer is set (begin): the sixty of lives/ were measured without it.
 import { now } from '../record/form.js';
 
+export const WANT = { flowers: 2, mushrooms: 1 }; // what one medicine takes
 const YEAR = 96,
   PATCHES = 10, // places where something grows, every second one flowers
   AGAIN = 10, // days until there is something there again
@@ -12,7 +13,6 @@ const YEAR = 96,
   SHELF = 4, // medicines made ahead
   WALK = 3, // places looked at in a day
   EMPTY = 45, // days a hut stands empty before anybody else would go there
-  WANT = { flowers: 2, mushrooms: 1 }, // what one medicine takes
   NEEDED = ['miller', 'merchant', 'guard'], // houses that cannot be left empty
   id = (x, y) => +x.slice(1) - +y.slice(1),
   cap = (v, a, b) => Math.min(b, Math.max(a, v));

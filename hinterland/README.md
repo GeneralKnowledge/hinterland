@@ -157,6 +157,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   illness in the family, being disliked, liking to be alone). Someone who is ill gets well sooner if the household sends for them, which depends on what it thinks of them.
   Flowers and mushrooms grow at ten places round the hut, in their seasons, and what the traveller picks there the healer goes without. "Witch" is only what somebody says who
   thinks badly of them. If they are killed, nobody knows until somebody comes to the door, and after 45 days another may go.
+  Whoever has brought them enough is shown how it is done, sooner if they have been sent away themselves, and makes medicines at any fire from then on (`brews`). A cure counts
+  towards being let home again (`KIND` in `lives/law.js`), and those who think badly of the traveller have the same word ready for them.
 - `js/keeping.js` puts hens, goats, sheep, dogs, cats and here and there a cow round the houses of every village (`base/farmyard.js`). A colour on the
   back says which household owns it. A cow is dear and slow to breed: who has two is somebody. Now and then one gets out and stands a few minutes'
   walk away; most find home after a week, some never. The traveller can buy, milk, lead away, steal, sell and bring back. Whoever is seen stealing in

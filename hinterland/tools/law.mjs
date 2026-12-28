@@ -1,6 +1,6 @@
 // Being judged, in the real game: node hinterland/tools/law.mjs [village] [city] [fire] [band]. LOOK=folder keeps pictures.
 // village: steals from doors in Birchholt in front of people until it is enough, and comes back. city: gives themselves up, is sent away, stands at
-// the gate, is let in again. fire: those who live in the wood because of it. band: making bandits of them.
+// the gate, is let in again. fire: those who live in the wood because of it. band: making bandits of them. witch: learning the healer's craft.
 import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
@@ -221,7 +221,51 @@ async function band() {
   await look(p, 'band');
   await p.close();
 }
-const all = { village, city, fire, band };
+// Sent away, taught by the healer, and then making medicines at the outcasts' fire and giving one of them to somebody ill there.
+async function witch() {
+  const p = await open(),
+    o = await p.evaluate(() => {
+      const v = game.village,
+        { L, b } = v,
+        { healing } = game,
+        out = {};
+      while (!healing.id || !L.law.outcasts().length) for (let i = 0; i < 9; i++) (game.st.T++, v.tend());
+      game.law.city('free').out = { day: Math.floor(game.date()), need: 60, coin: 0, asked: 0, good: 0 };
+      Object.assign(healing.mine, { flowers: 4, mushrooms: 1 });
+      const offered = () =>
+        [...document.querySelectorAll('button')].some(e => /shown how/.test(e.textContent));
+      v.talk(healing.id);
+      out.before = offered();
+      press(/Give what you have picked/);
+      press(/shown how/);
+      out.told = text();
+      Object.assign(healing.mine, { flowers: 2, mushrooms: 1 });
+      const c = game.outcasts.camps()[0],
+        sick = c.men[0];
+      hour(0.71);
+      game.visit({ x: c.x + 1.8, z: c.z + 1.4, yaw: 0.3, pitch: -0.15 });
+      run(60);
+      healing.brews(game.st)[0]?.act();
+      out.made = healing.mine.bottles;
+      out.again = healing.brews(game.st).length;
+      const was = L.feel(sick, L.you);
+      b.get(sick).ill ??= b.tell('ill', { by: sick, place: b.place(sick), w: 1 });
+      v.talk(sick);
+      press(/your medicine/);
+      const n = b.w.events.length;
+      for (let i = 0; i < 40 && b.is(sick) && b.get(sick).ill; i++) (game.st.T++, v.tend());
+      out.end = b.w.events.slice(n).filter(e => e.kind === 'healed' && e.by === L.you).length;
+      if (b.is(sick)) {
+        v.talk(sick);
+        out.after = document.body.innerText.match(/.*(standing here without you|out of bed).*/)?.[0];
+        out.warmer = L.feel(sick, L.you) > was;
+      }
+      return out;
+    });
+  say(!o.before && o.made === 1 && !o.again && o.end === 1 && o.warmer, `taught, brewed, cured: ${JSON.stringify(o)}`); // prettier-ignore
+  await p.close();
+}
+const all = { village, city, fire, band, witch };
 for (const k in all) if (!only.length || only.includes(k)) await all[k](); // one after the other: each draws the whole world
 await b.close();
 s.close();

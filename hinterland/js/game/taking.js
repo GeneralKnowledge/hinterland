@@ -101,6 +101,7 @@ export function taking(g) {
       ...g.village.hands(st),
       ...g.law.hands(st),
       ...g.outcasts.hands(st),
+      ...g.healing.brews(st),
       ...g.farms.hands(st),
       ...(here(g.edge)
         ? [...g.healing.hands(st), ...g.edge.hands(st), ...g.churchyard.hands(st), ...g.fields.hands(st)]

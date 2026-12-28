@@ -9,7 +9,7 @@ import { hunt } from './pack.js';
 import { hash, smooth } from './random.js';
 import { cartAt, LEADS, LONG } from './carts.js';
 import { talk } from './talk.js';
-import { Brawl, through, rings } from './brawl.js';
+import { Brawl, biting, through, rings } from './brawl.js';
 import { sweep, aimed } from './solid.js';
 
 const SLOT = 0.03,
@@ -739,7 +739,22 @@ export class People {
       wear = Math.max(0, who.wear ?? 0),
       stopped = hit.part === 'shield' || hit.part === 'blade',
       down = this.fray.get(who.id)?.mode === 'down',
-      n = stopped ? 0 : hurt * through(hit.part, wear, blunt) * (down ? 2 : 1);
+      n = stopped ? 0 : hurt * through(hit.part, wear, blunt) * biting(hit.square ?? 1) * (down ? 2 : 1);
+    if (who.man) {
+      // one of many: battle.js knows what becomes of them
+      if (this.fray.has(who.id)) this.brawls.feel(who, hit, { weight, n, arrow });
+      const { out } = who.man.battle.struck(who.man, hit, { weight, blunt, arrow });
+      if (out) this.fray.delete(who.id);
+      return {
+        who,
+        dead: who.man.mode === 'dead',
+        led: false,
+        part: hit.part,
+        at: hit,
+        stopped,
+        rung: rings(hit.part, wear),
+      };
+    }
     this.alarm(world, p.folk, who.x, who.z);
     const dead = !stopped && world.strike(p, n);
     if (dead) {

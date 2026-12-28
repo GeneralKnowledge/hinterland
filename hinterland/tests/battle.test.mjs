@@ -1,0 +1,69 @@
+// Many people fighting (base/battle.js), without anybody to see it.
+import './hooks.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+const { Battle, uprising } = await import('base/battle.js'),
+  { WEAR } = await import('base/crowd.js'),
+  fight = (seed, o, after = 0) => {
+    const b = new Battle({ seed });
+    let id = 0;
+    uprising(b, { x: 0, z: 0, who: () => ({ id: ++id }), ...o });
+    for (let i = 0; i < 30 * 240 && b.over === null; i++) b.update(1 / 30);
+    for (let i = 0; i < 30 * after; i++) b.update(1 / 30);
+    return b;
+  },
+  wins = o => [11, 22, 33, 44, 55, 66].filter(s => fight(s, o).over === 0).length;
+
+test('ten who stand together beat fifty who do not; without their wall they lose more often than they win', () => {
+  assert.ok(wins({}) >= 5);
+  assert.ok(wins({ drill: false }) <= 4);
+});
+test('a wall can be drowned', () => assert.ok(wins({ peasants: 220 }) <= 2));
+test('the same battle ends the same way', () => assert.deepEqual(fight(7, {}).tally(), fight(7, {}).tally()));
+test('nobody is lost count of, and nobody is somewhere that is no place', () => {
+  const b = fight(5, {}, 60);
+  for (const s of b.tally()) assert.equal(s.stand + s.ran + s.hurt + s.dead, s.of);
+  for (const m of b.men) assert.ok(Number.isFinite(m.x + m.z + m.yaw + m.health));
+});
+test('some of those who are down are alive, a minute later fewer are', () => {
+  const now = fight(5, {}).tally()[1],
+    then = fight(5, {}, 60).tally()[1];
+  assert.ok(now.hurt > 3 && now.dead > 3);
+  assert.ok(then.dead > now.dead);
+});
+test('where a blow lands decides', () => {
+  const one = () => {
+      const b = new Battle({ seed: 3 });
+      return b.add({ id: 1, side: 0, x: 0, z: 0, yaw: 0, gear: 4 });
+    },
+    after = (hit, how = {}) => {
+      const m = one();
+      m.battle.struck(m, { dx: 0, dz: 1, square: 1, ...hit }, how);
+      return m;
+    };
+  assert.notEqual(after({ part: 'neck' }).mode, 'fight', 'an edge to the neck');
+  assert.equal(after({ part: 'neck', square: 0.1 }).mode, 'fight', 'the same, only grazing');
+  assert.ok(after({ part: 'chest', square: 0.1 }).health > 0.9, 'a glancing blow');
+  assert.equal(after({ part: 'shield' }).health, 1, 'a shield');
+  const m = one();
+  for (let i = 0; i < 2 && m.mode === 'fight'; i++)
+    m.battle.struck(m, { part: 'leg', dx: 0, dz: 1 }, { arrow: true, weight: 0.6 });
+  assert.equal(m.mode, 'hurt', 'two arrows in the legs, and they cannot stand, but live');
+});
+test('somebody runs without their tall shield', () => {
+  const b = new Battle({ seed: 3 }),
+    m = b.add({ id: 1, side: 0, x: 0, z: 0, yaw: 0, gear: 4, wear: WEAR.tall + WEAR.helmet });
+  b.flees(m);
+  assert.equal(m.wear, WEAR.helmet);
+});
+test('the wounded of those who won are taken away', () => {
+  const b = new Battle({ seed: 3 });
+  let id = 0;
+  uprising(b, { x: 0, z: 0, peasants: 1, who: () => ({ id: ++id }) });
+  const [, a, c] = b.men;
+  b.fell(b.men.at(-1), { part: 'chest' }, 0);
+  b.fell(a, { part: 'leg' }, 0.6);
+  b.fell(c, { part: 'belly' }, 0.6);
+  for (let i = 0; i < 30 * 120; i++) b.update(1 / 30);
+  assert.ok(a.safe && c.safe);
+});

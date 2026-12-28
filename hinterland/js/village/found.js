@@ -14,7 +14,8 @@ const YEAR = 96,
 export const PLOTS = 9; // houses a clearing has room for: weald/js/steads.js
 
 // town and village: { name, at: [x, z] }. tries: how often to begin again until the families come out as they should.
-export function found({ seed, town, village, tries = 60 }) {
+// About one try in fourteen gives two places of the right size. With only 60 of them one new game in ninety had no village, and could not begin.
+export function found({ seed, town, village, tries = 1000 }) {
   for (let i = 0; ; i++) {
     const w = families(new Book(fresh({ made: { by: 'hinterland village', seed, try: i } })), town, village);
     if (w || i === tries) return w;

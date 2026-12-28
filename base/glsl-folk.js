@@ -244,7 +244,7 @@ vec3 clothes(vec3 alb,float id,vec3 folk,vec3 skin,float hood,float near,vec4 n1
     if(bits(kit,6.,1.)>.5)alb=vec3(.40,.31,.15);else if(bits(kit,4.,1.)>.5)alb=vec3(.31,.28,.21);else if(bits(kit,5.,1.)>.5||bits(kit,7.,1.)>.5)alb=two;
     #endif
   }
-  else if(id>10.5&&id<11.5){alb=two*(vPart>51.5&&vPart<52.5?.82:1.);float k=vPart<52.5?y-.36:vPart<53.5?y-1.165:vPart<55.5?y-1.36:9.;if(hem>.5&&hem<1.5||hem>2.5)alb=mix(alb,one,step(k,.035)+step(abs(k-.055),.006));if(vPart>52.5&&vPart<55.5&&mine>.7)alb=mix(alb,one,.7*near*step(length(fract(vec2(a*2.6,y*24.))-.5),.2));alb*=1.+worn*.6*(n1.y-.5);}
+  else if(id>10.5&&id<11.5){alb=two*(vPart>51.5&&vPart<52.5?.82:1.);float k=vPart<52.5?y-.36:vPart<53.5?y-1.235:vPart<55.5?y-1.36:9.;if(hem>.5&&hem<1.5||hem>2.5)alb=mix(alb,one,step(k,.035)+step(abs(k-.055),.006));if(vPart>52.5&&vPart<55.5&&mine>.7)alb=mix(alb,one,.7*near*step(length(fract(vec2(a*2.6,y*24.))-.5),.2));alb*=1.+worn*.6*(n1.y-.5);}
   else if(id>11.5&&id<12.5)alb=mix(vec3(.33,.245,.11)*(.6+.55*fract(length(vL.xz)*70.+y*40.))*(.8+.4*n2.x),two,step(abs(y-1.768),.012));
   else if(id>12.5&&id<13.5)alb=vec3(.33,.295,.225)*mix(1.,.72,worn);
   else if(id>13.5&&id<14.5){alb=bits(kit,10.,1.)>.5?mix(vec3(.15,.085,.045),vec3(.24,.145,.075),mine):mix(vec3(.31,.27,.20),two,.55*step(.55,mine));alb*=1.-(.25+.45*worn)*smoothstep(.45,.75,n1.x*.6+n1.y*.4+.1*smoothstep(1.2,.6,y));}

@@ -468,6 +468,7 @@ test('the traveller can feed those who beg and have them come along, foretell, p
       press(/^Offer them/);
   }
   for (const y of here.slice(1, 5)) L.shift(y, L.you, 0.8, null, 0.4);
+  for (const y of here.slice(1, 5)) L.shift(y, here[0], -0.6); // whoever leads them now has not been kind
   g.creed.open();
   press(/^Say that it should be you/);
   look();

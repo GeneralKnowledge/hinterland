@@ -171,7 +171,7 @@ class Places extends Things {
             this.#offer(it, 'reeds', x, level, z, { r: 4 });
           }
           const f = fen(x, z);
-          if (f.f && f.e < f.f.r && h(k, 6) < 0.11 && free(x, z, 5))
+          if (f.f && !f.f.short && f.e < f.f.r && h(k, 6) < 0.11 && free(x, z, 5))
             // drowned when the water rose
             this.#put(it, h(k, 7) < 0.6 ? 'snag1' : 'snag2', x, level - d, z, h(k, 8) * 6.283);
         }

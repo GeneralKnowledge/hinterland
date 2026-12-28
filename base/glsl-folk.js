@@ -105,7 +105,14 @@ void main(){
     float h=hash12(i+sd*29.),lost=smoothstep(.60,.78,n1.y*.55+n2.y*.45);alb=uOld*mix(.72,1.15,h*.5+n1.x*.5)*(.80+.4*n3.x);alb*=.40+.60*smoothstep(.0,.035+.05*n2.x,w);alb*=mix(1.,.80,lost);bump=((n2.zw-.5)*(.6+.8*lost)+(n3.zw-.5)*.5)*near;if(vM.y>0.)bump+=(f-.5)*smoothstep(.07,.0,w)*1.5*near;
     float c=h>.80&&w>.0?carve(uv+.5*h,.9,sd):0.;alb*=1.-.45*c*(1.-lost);alb=mix(alb,alb*vec3(.62,.58,.55),foot*.6*smoothstep(.3,.7,n1.x));}
   else if(id<8.5&&vM.y<-.5){float hr=clamp(.5+.6*(texture2D(tN,vec2(vL.x*6.+sd*3.,vL.z*6.+vL.y*2.7)).x-.5)+.7*(n2.y-.5),0.,1.),ed=1.-smoothstep(.0,.09,min(vF.z-abs(uv.x),min(uv.y,vF.w-uv.y)));alb=mix(mix(vec3(.10,.065,.04),vec3(.24,.21,.18),step(.5,fract(sd*7.))),vec3(.05,.042,.038),step(.72,fract(sd*3.)))*(.5+.85*hr)*(1.+.25*ed);bump=vec2(hr-.5)*.8*near;soft=1.;} // the skin of a beast
-  else if(id<8.5){alb=mix(vec3(.085,.058,.034),vec3(.15,.105,.062),n2.x)*(.7+.6*n3.x);bump=(n2.zw-.5)*.8;}
+  else if(id<8.5){ // earth: clods and small stones. A small heap of it has no corners, whatever it is built from
+    float small=1.-smoothstep(1.3,2.4,max(vF.z*2.,vF.w));vec2 e=uv/1.7+sd*3.;if(g.y>.9&&small<=0.){e=(uCamMod+vP.xz)/1.6;n2=texture2D(tN,e/5.);n3=texture2D(tN,e*4.);t=vec3(1.,0.,0.);b=vec3(0.,0.,1.);} // trodden ground is one with what lies beside it
+    vec4 g4=texture(tM,vec3(e,3.));alb=mix(vec3(.085,.058,.034),vec3(.155,.108,.064),n2.x*.6+g4.y*.4)*(.45+.60*g4.x+.5*n3.x);
+    bump=((n2.zw-.5)*.8+(g4.zw-.5)*1.7)*near;
+    #ifndef COATS
+    bump+=vec2(uv.x/max(vF.z,.05),uv.y/max(vF.w,.05)*2.-1.)*.75*small;
+    #endif
+    }
   #ifdef COATS
   else{ // hide, wool and feathers
     // which of its colours: where one meets another, hair of both, not the edge of a triangle

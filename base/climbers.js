@@ -7,7 +7,12 @@ import { rng } from './random.js';
 
 const inside = (s, p, skip, e = 0.02) => {
   for (const q of s.planes)
-    if (q !== skip && q[0] * p[0] + q[1] * p[1] + q[2] * p[2] > q[3] + e) return false;
+    // the top of something that leans lies lower at one end than at the other
+    if (
+      q !== skip &&
+      q[0] * p[0] + q[1] * p[1] + q[2] * p[2] > q[3] + (q[1] > 0.9 && q[1] < 0.99999 ? 0.3 : e)
+    )
+      return false;
   return true;
 };
 class Leaves {

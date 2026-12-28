@@ -2,10 +2,10 @@
 // whoever fills the day (days.js) only asks here, so that a barn can be moved without anybody walking into its wall.
 //   spots(o)     { well, wood, fire, floor, oven, rick, barn, byre: [x, z, yaw] in the world, with yaw the way somebody looks who works there, or null
 //                  middle, ovenAt, rickAt: where those things are themselves, seats: [[x, z, yaw], ...] about the fire, sticks: [[x, z], ...] at the edge of the wood, with 4 m of room, fields: [[x, z, yaw], ...] before the gate of each,
-//                  closes: [{ gate, in: [x, z], shed, trough }, ...], plots: [{ door, yard, quern, wash, pen, shed, barn, coop, bees, dung, rick }, ...] by number }
+//                  closes: [{ gate, in: [x, z], shed, trough }, ...], plots: [{ door, yard, quern, wash, pen, shed, barn, coop, bees, dung, rick, churn }, ...] by number
+//                  washing, linen, dairy: the middle of the wash place, the line and the dairy (base/housework.js) as [x, z, yaw], or null }
+//   stand(at, p) p, a place of theirs in AT there, in the world
 //                barn is the landlord's, where there is one; everybody else's own is in plots. byre is the shed in the nearest pasture.
-//                  washing, linen, dairy: the middle of the wash place, the line and the dairy (base/housework.js) as [x, z, yaw], or null
-//                  stand(at, p): p, a place of theirs in AT, in the world;  churn: in each of plots, where somebody stands at it }
 //   way(o, a, b) the points from one place to another, both included: it depends on nothing else, so the same walk is the same every time
 // The boundaries, lanes and gates are bounds.js's, and what stands in the yards is yard.js's.
 import { hash } from 'base/random.js';
@@ -21,12 +21,12 @@ const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
 export const facing = (p, q) => atan2(p[0] - q[0], p[1] - q[1]);
 
 // Round pieces of common ground, on the green or just outside it, out of everybody's way: where corn is threshed, and where bread is baked.
-function free(o, r, n, taken, most = 260) {
+function free(o, r, n, taken) {
   const g = grown(o),
     cells = [...g.crofts, ...g.fields, ...g.closes],
     ways = g.lanes.flatMap(l => l.slice(1).map((q, i) => [l[i], q]));
   for (const room of [0.5, 0.15])
-    for (let i = 0; i < most; i++) {
+    for (let i = 0; i < 640; i++) {
       const a = hash(o.k, n, 1991) * 6.283 + i * 2.399,
         R = 5 + r + i * 0.07,
         x = o.x + sin(a) * R,
@@ -106,17 +106,17 @@ export function spots(o) {
     [2.5, 5],
     [2.6, 6],
   ].map(([r, n]) => {
-    const c = free(o, r, n, taken, 640);
+    const c = free(o, r, n, taken);
     if (c) taken.push(c);
     return c && [c[0], c[1], atan2(c[0] - o.x, c[1] - o.z)];
   });
   o.stands = [
-    oven && [oven[0], oven[1], 1.9],
-    rick && [rick[0], rick[1], 1.7],
-    washing && [washing[0], washing[1], 2.9],
-    linen && [linen[0], linen[1], 2.3],
-    dairy && [dairy[0], dairy[1], 2.5],
-  ].filter(Boolean);
+    [oven, 1.9],
+    [rick, 1.7],
+    [washing, 2.9],
+    [linen, 2.3],
+    [dairy, 2.5],
+  ].flatMap(([c, r]) => (c ? [[c[0], c[1], r]] : []));
   // from the side the green is on
   const before = (c, r) => {
       if (!c) return null;
@@ -188,7 +188,7 @@ export function spots(o) {
   kept.set(o, s);
   return s;
 }
-// What stands on the green has to be known first, or the first walk would be another than the second.
-export const way = (o, a, b) => (spots(o), [...walk(o, a.slice(0, 2), b.slice(0, 2))]);
 // A place in AT of base/housework.js, for what stands at `at`.
 export const stand = (at, [x, z, a = 0]) => [...turn({ x: at[0], z: at[1], yaw: at[2] }, x, z), at[2] + a];
+// What stands on the green has to be known first, or the first walk would be another than the second.
+export const way = (o, a, b) => (spots(o), [...walk(o, a.slice(0, 2), b.slice(0, 2))]);

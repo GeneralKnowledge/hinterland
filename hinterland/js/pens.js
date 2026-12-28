@@ -1,4 +1,4 @@
-// Animals in the pens beside a homestead (homesteads.js) and in the stalls of a stable, where there is one. To keeping.js such a pen is a village of
+// Animals in the pens beside a homestead (homesteads.js), in the walled pastures of its hamlet, and in the stalls of a stable, where there is one. To keeping.js such a pen is a village of
 // one house: whose animals they are, what was bought, stolen or brought, and what those people think of whoever did it, all go the same way.
 //
 // Saved is only a pen where something has happened: st.book.yard.pens, { id: { coin, you, lost, got } }.
@@ -6,6 +6,14 @@ import { own } from 'base/herds.js';
 
 const FARM = [['cow'], ['cow', 'cow'], ['goat', 'goat'], ['goat', 'goat', 'goat'], ['sheep', 'sheep', 'sheep'], ['pig', 'pig'], ['pig', 'pig', 'pig'], ['donkey'], ['ox', 'ox']], // prettier-ignore
   STALL = [['donkey'], ['donkey'], ['donkey'], ['ox'], ['goat'], ['cow']],
+  sheep = n => Array(n).fill('sheep'),
+  // what a hamlet keeps together: mostly sheep, since a cow is worth a winter's bread
+  CLOSE = [sheep(4), sheep(5), sheep(6), sheep(7), [...sheep(4), 'cow'], ['cow', 'cow'], ['goat', 'goat', 'goat', 'goat'], ['ox', 'ox']], // prettier-ignore
+  SAND = [
+    ['goat', 'goat', 'goat'],
+    ['goat', 'goat', 'goat', 'goat', 'goat'],
+    ['donkey', 'donkey'],
+  ], // where nothing else would find enough
   HENS = 3;
 
 // What stands in the pen of a farm. who: `farm <site>/<plot> <name>`.
@@ -57,22 +65,29 @@ export class Pens {
     const l = [];
     for (const [land, pens, may] of [
       ['farm', g.farms?.pens?.(), FARM],
+      ['close', g.farms?.closes?.(r), CLOSE],
       ['stable', g.stables?.pens?.(), STALL],
     ])
       for (const p of pens ?? []) {
         if (Math.hypot(p.x - st.x, p.z - st.z) > r) continue;
         const id = `${land} ${p.id}`,
-          name = p.owner?.name ?? p.name;
+          shared = land === 'close', // the hamlet's: it is the same flock whatever the place comes to be called
+          name = p.owner?.name ?? p.name ?? 'the village';
         let e = this.known.get(id);
-        if (e && e.name !== name) e = null; // others live there now, with animals of their own
-        if (!e) this.known.set(id, (e = this.#pen(id, name, p, may, land)));
+        if (e && shared) this.world.set.places[id].name = name;
+        else if (e && e.name !== name) e = null; // others live there now, with animals of their own
+        if (!e)
+          this.known.set(
+            id,
+            (e = this.#pen(id, name, p, shared && p.for?.startsWith('sand') ? SAND : may, land)),
+          );
         l.push({ land, key: id, h: e.h });
       }
     return l;
   }
   #pen(id, name, p, may, land) {
     const { world } = this,
-      who = `${id} ${name}`,
+      who = land === 'close' ? id : `${id} ${name}`,
       l = kinds(who, may);
     if (land === 'farm' && own(who, 62) < 0.6) l.push(...Array(HENS).fill('hen'));
     world.set.places[id] = {
@@ -84,7 +99,7 @@ export class Pens {
     return {
       name,
       who,
-      h: { id, x: p.x, z: p.z, world, spots: [], fields: [], pen: p, plots: [{ x: 0, z: 0, r: Math.max(p.w, p.d) / 2, yaw: p.yaw, w: p.w, d: p.d, seed: own(who, 64) }] }, // prettier-ignore
+      h: { id, x: p.x, z: p.z, world, spots: [], fields: [], pen: p, plots: p.line ? [] : [{ x: 0, z: 0, r: Math.max(p.w, p.d) / 2, yaw: p.yaw, w: p.w, d: p.d, seed: own(who, 64) }] }, // prettier-ignore
     };
   }
   // Something has happened in one of them.

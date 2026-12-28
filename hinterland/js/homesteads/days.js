@@ -11,6 +11,7 @@ import { place as within, BLUNT } from 'base/strips.js';
 import { BEDS, turn } from '../steading.js';
 import { spots, way, facing } from './spots.js';
 import { season } from './life.js';
+import * as stock from './stock.js';
 import { morning, chore } from './chores.js';
 
 const WALK = 1.25,
@@ -105,11 +106,10 @@ class Place {
       go(q, { act: n % 2 ? 'idle-talking' : 'idle-listening', carry: more.carry, yaw: facing(q, p) });
       s.t = max(s.t, this.busy[use]);
       this.busy[use + '#']--;
-      // from there only the last few steps, not the whole way again
+      // of a way that was given only the last steps are left, from where they waited
       if (more.l) {
-        let i = more.l.length - 1;
-        while (i > 1 && D(more.l[i - 1], p) < 4) i--;
-        more.l = [s.at, ...more.l.slice(i)];
+        const n = more.l.findLastIndex(q => D(q, p) > 4);
+        more.l = [s.at, ...more.l.slice(max(1, n + 1))];
       }
     }
     go(p, { ...more, yaw });
@@ -197,8 +197,9 @@ class Place {
       yield;
     } else {
       const k = (this.beat = (this.beat ?? 0) + 1) % 2;
-      if (k && rick) {
-        this.to(s, rick, 0.006, { act: 'pitch', use: 'rick' });
+      const { barn } = stock.own(this, s);
+      if (k && (rick || barn)) {
+        this.to(s, barn ?? rick, 0.006, { act: 'pitch', use: barn ? undefined : 'rick' });
         yield;
         this.to(s, about(k, 1.8), 0.003, { act: 'pick-up', carry: 'sheaf' });
         yield;
@@ -234,6 +235,15 @@ class Place {
       F = fields[n],
       job = F && task(o, F, date, hash(o.k + n, date % 97, 1652)); // all of them at the same
     if (!job) return false;
+    const mine = stock.own(this, s),
+      { shed } = mine,
+      barn = at.barn ?? mine.barn;
+    if (shed && !s.tools) {
+      // what they work with hangs there
+      s.tools = true;
+      this.to(s, shed, 0.004, { act: 'pick-up' });
+      yield;
+    }
     // never over its edge, which is not square and has blunt corners
     const place = (u, z) => {
         const a = min(F.w - 0.6, Math.abs(u)) * Math.sign(u),
@@ -265,15 +275,15 @@ class Place {
         ahead,
       ];
       this.to(s, r, 0.006, { act: 'pick-up', carry: 'sheaf' });
-    } else if (job.work === 'glean' && job.days < 9 && at.rick) {
+    } else if (job.work === 'glean' && job.days < 9 && (barn || at.rick)) {
       // what has dried comes in, sheaf by sheaf
       this.to(s, [...place(u, z), ahead], 0.004, { act: 'pick-up' });
       on(2.6);
       yield;
-      this.to(s, at.barn ?? at.rick, 0.008, {
+      this.to(s, barn ?? at.rick, 0.008, {
         act: no % 2 ? 'pitch' : 'pick-up',
         carry: 'sheaf',
-        use: no % 2 ? undefined : 'rick',
+        use: barn || no % 2 ? undefined : 'rick',
       });
     } else if (job.work === 'sow' && no < 4) {
       // up one side and down the other, and back to the edge for more seed
@@ -378,6 +388,7 @@ class Place {
     if (k === 0 || s.grown === 1) yield* this.water(s);
     if (k === 1 || s.grown === 1) yield* this.feed(s);
     if (k === 2) yield* this.logs(s);
+    yield* stock.morning(this, s);
     yield* morning(this, s);
     if (bakes) yield* this.bread(s);
     // the threshing floor and the garden, for whoever the fields do not need: all of them in winter, one in four otherwise
@@ -395,6 +406,7 @@ class Place {
     while (s.t < NOON - 0.02) yield* work();
     yield* this.noon(s);
     while (s.t < 0.56) yield* work();
+    yield* stock.evening(this, s);
     if (k === 0) yield* this.water(s);
     else if (k === 1) yield* this.feed(s);
     else if (k > 1 && s.t < 0.6) yield* this.logs(s);
@@ -414,7 +426,7 @@ class Place {
       if (s.t > NOON - 0.02 && !s.ate) {
         s.ate = true;
         yield* this.noon(s);
-      } else if (v < 0.5 && (yield* chore(this, s))) continue;
+      } else if (v < 0.5 && ((yield* stock.idle(this, s)) || (yield* chore(this, s)))) continue;
       else if (v < 0.35) this.to(s, s.home.quern, 0.035, { act: 'grind' });
       else if (v < 0.5) this.to(s, s.home.yard, 0.016, { act: 'sweep' });
       else if (v < 0.65 && !this.winter) yield* this.garden(s);

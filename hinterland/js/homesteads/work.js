@@ -103,12 +103,12 @@ export function trodden(o, homes) {
     go('linen', s.linen, 0.35);
     go('dairy', s.dairy, 0.5);
   }
-  // where they stand all day: the whole of the floor, and in front of the oven
+  // where they stand all day: the whole of the floor
   const patch = (k, p, r) => p && l.push([k, [[p[0] - 1.7, p[1]], [p[0] + 1.7, p[1]]], 1, r]); // prettier-ignore
   patch('threshing', s.middle, 1.7);
-  patch('baking', s.oven, 0.4);
   // further apart than two points of a path may be without becoming one, for a way ends in the middle of these
   const along = (k, p, r) => p && l.push([k, [stand(p, [-2.4, 0]), stand(p, [2.4, 0])], 1, r]);
+  along('baking', s.oven, 0.4);
   along('washed', s.washing, 1.5);
   along('milked', s.dairy, 1.6);
   return l;

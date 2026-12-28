@@ -160,7 +160,7 @@ function shelter(o, c, i, pieces) {
     trough = within1(c.line, ...at) && away(c.line, ...at) > 0.5 ? { x: at[0], z: at[1], yaw: c.gate.yaw, r: 1 } : null; // prettier-ignore
   if (trough) c.blocks.push({ x: trough.x, z: trough.z, r: 1.1 });
   if (best) {
-    c.blocks.push({ x: best.x - 1.1 * sin(best.yaw), z: best.z - 1.1 * cos(best.yaw), r: 0.5 * best.w + 0.4 }); // prettier-ignore
+    c.blocks.push({ x: best.x - 1.1 * sin(best.yaw), z: best.z - 1.1 * cos(best.yaw), r: 0.5 * best.w + 0.4, shed: true }); // prettier-ignore
   }
   return { shed: best, trough };
 }

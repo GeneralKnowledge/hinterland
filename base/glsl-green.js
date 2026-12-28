@@ -75,7 +75,11 @@ void main(){
   // trodden earth where a roof keeps the rain off
   if(d<20.){float in1=smoothstep(.3,.7,keptBare(rel)+(n3.x-.5)*.5);if(in1>0.){alb=mix(alb,mix(vec3(.084,.052,.027),vec3(.158,.105,.059),n2.x*.5+n3.x*.5)*(.65+.7*g4.x),in1);shadeW*=1.-in1;}}
   // what lies loose stands up from the ground: small stones and clods, dead leaves, and the grass in tufts with earth between them
-  if(d<50.){float by=1.-smoothstep(14.,50.,d),bare2=max(dug,shadeW*(1.-ms*.75)*(1.-crowns));vec4 n5=texture2D(tN,w*1.5);
+  float leaf=0.;
+  #ifdef LITTER
+  leaf=shed*shadeW; // there the leaves have a relief of their own
+  #endif
+  if(d<50.&&leaf<1.){float by=(1.-leaf)*(1.-smoothstep(14.,50.,d)),bare2=max(dug,shadeW*(1.-ms*.75)*(1.-crowns));vec4 n5=texture2D(tN,w*1.5);
     float tuft=(1.-max(dug,shadeW))*(1.-steep);bump+=((g4.zw-.5)*(2.3*bare2+.4*tuft)+(n5.zw-.5)*(.9-.4*bare2))*by;
     alb*=mix(1.,mix(.50+1.0*n5.x,.84+.32*g4.x,bare2),by);alb=mix(alb,soil*1.15,tuft*by*.55*smoothstep(.50,.30,n5.x*.6+n3.x*.4));}
   // living rock, seen from whichever side it faces, with green on its ledges

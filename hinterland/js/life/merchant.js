@@ -14,7 +14,7 @@ const HOLDS = [24, 40],
 const KINDS = Object.keys(GOODS),
   rand = (k, n = 1) => hash(k, n, 1571),
   n1 = (n, one, many = one + 's') => (n === 1 ? `one ${one}` : `${n} ${many}`),
-  reach = n => ({ city: 330, town: 75, farm: 45 })[n.kind];
+  reach = n => (n.kind === 'town' ? (n.r ?? 100) : n.kind === 'city' ? 330 : 45);
 
 // Gangs that live near the way from one place to another.
 const between = (trade, a, b) =>
@@ -72,7 +72,10 @@ export class Merchant {
     g.st.bag.coin += 26;
     // where the road to the other town leaves this one, clear of the houses
     const [[i, on]] = trade.route(a.id, b.id),
-      at = trade.on(i, on ? 46 : trade.ways[i].long - 46),
+      w = trade.ways[i],
+      at = [0, 10, 20, 30, 40, 50, 60]
+        .map(m => trade.on(i, on ? m : w.long - m))
+        .sort((p, q) => Math.abs(D(p, a) - 46) - Math.abs(D(q, a) - 46))[0],
       p = trade.cart(trade.s.nodes[a.id].side, at.x, at.z),
       s = {
         kind: 'merchant',
@@ -161,7 +164,7 @@ export class Merchant {
   hands(st) {
     const { cart, g } = this;
     if (cart)
-      return D(cart, st) < 4.6 && !cart.fight
+      return D(cart, st) < 6.5 && !cart.fight
         ? [
             {
               d: 0.5,

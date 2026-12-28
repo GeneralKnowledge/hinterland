@@ -247,6 +247,34 @@ export function flesh({ k, wood, leaves }, fine = 1, seed = 0.5) {
     for (let i = 0; i < sides; i++)
       I.push(row[i], row[i + sides + 1], row[i + 1], row[i + 1], row[i + sides + 1], row[i + sides + 2]);
   }
+  // Roots that run out from the foot along the ground and dive under it. Only for kinds that say how many.
+  const own = rng(seed + 0.23); // luck of their own, or the leaves would change with them
+  if (k.roots && fine >= 1)
+    for (let q = 0; q < k.roots; q++) {
+      const a = ((q + 0.25 + 0.5 * own()) / k.roots) * 6.2832,
+        len = k.trunk * (3.2 + 3.4 * own()),
+        bend = (own() - 0.5) * 1.3,
+        thick = k.trunk * (0.2 + 0.1 * own()),
+        rows = [0, 0.1, 0.24, 0.42, 0.68, 1].map(u => {
+          const e = a + bend * u * u + 0.035 * Math.sin(u * 8 + q * 2),
+            d = k.trunk * 0.7 + len * u,
+            w = thick * (1.5 * (1 - u) ** 6 + 1 - 0.75 * u),
+            y = k.trunk * 0.75 * (1 - u) ** 5 + 0.28 - 0.3 * u * u, // a tree stands 0.28 m deep
+            c = V(Math.cos(e), 0, Math.sin(e)),
+            side = V(-c.z, 0, c.x);
+          return [-1.25, -0.72, 0, 0.72, 1.25].map(s =>
+            push(
+              c.clone().multiplyScalar(d).addScaledVector(side, s * w).setY(y + w * (0.4 - 0.95 * s * s)),
+              side.clone().multiplyScalar(s * 0.9).add(V(c.x * 0.3, 0.75, c.z * 0.3)).normalize(),
+              [0.07 * s + q * 0.31, 0, -1, 0],
+              [0.6, 0],
+            ),
+          );
+        });
+      for (let i = 0; i < rows.length - 1; i++)
+        for (let s = 0; s < 4; s++)
+          I.push(rows[i][s], rows[i][s + 1], rows[i + 1][s], rows[i][s + 1], rows[i + 1][s + 1], rows[i + 1][s]);
+    }
   const every = Math.round(1 / fine),
     big = fine < 1 ? Math.sqrt(every) * 0.74 : 1;
   leaves.forEach(([c, size, a, old], i) => {

@@ -168,13 +168,114 @@ function paint(n) {
   t.needsUpdate = true;
   return t;
 }
+// What lies under the trees, seen from above: a sheet of fallen leaves that joins on to itself on every side. First oak, then beech, then needles.
+// Red is how light a leaf is, green how red it has gone, blue and the last channel which way it tilts.
+function carpet(n) {
+  const all = new Uint8Array(n * n * 4 * 3),
+    S = n / 512;
+  const shape = (g, L, len) => {
+    g.beginPath();
+    if (L === 0) {
+      // rounded lobes, wider towards the tip
+      const w = len * 0.27,
+        side = s => {
+          for (let i = 0; i < 4; i++) {
+            const k = s > 0 ? i : 3 - i,
+              a = len * (0.06 + 0.23 * k),
+              b = a + len * 0.23,
+              out = s * w * [0.55, 0.85, 1.12, 0.8][k] * 1.5,
+              [p, q] = s > 0 ? [a, b] : [b, a];
+            g.quadraticCurveTo((p + q) / 2, out, q, k === 3 && s > 0 ? 0 : s * w * 0.28);
+          }
+        };
+      g.moveTo(0, 0);
+      side(1);
+      side(-1);
+      g.closePath();
+    } else if (L === 1) {
+      g.moveTo(0, 0);
+      g.bezierCurveTo(len * 0.2, -len * 0.4, len * 0.7, -len * 0.36, len, 0);
+      g.bezierCurveTo(len * 0.7, len * 0.36, len * 0.2, len * 0.4, 0, 0);
+    } else g.rect(0, -len * 0.022, len, len * 0.044);
+  };
+  for (let L = 0; L < 3; L++)
+    for (const pass of [0, 1]) {
+      // the same leaves twice: once their colour, once their tilt
+      const c = document.createElement('canvas');
+      c.width = c.height = n;
+      const g = c.getContext('2d', { willReadFrequently: true }),
+        r = rng(0.29 + L * 0.21),
+        R = (a, b) => a + (b - a) * r(),
+        N = [2100, 3000, 5200][L];
+      g.fillStyle = pass ? 'rgb(128,128,0)' : 'rgb(30,120,0)';
+      g.fillRect(0, 0, n, n);
+      for (let i = 0; i < N; i++) {
+        const x = R(0, 512),
+          y = R(0, 512),
+          a = R(0, 6.283),
+          len = [R(24, 40), R(17, 27), R(16, 30)][L],
+          deep = i / N,
+          light = Math.min(1, 0.1 + 0.62 * deep ** 1.4 + R(0, 0.26)) * 255,
+          red = r() * 255,
+          tx = 128 + R(-90, 90),
+          tz = 128 + R(-90, 90);
+        for (const X of [x, x < 45 ? x + 512 : x > 467 ? x - 512 : null])
+          for (const Y of [y, y < 45 ? y + 512 : y > 467 ? y - 512 : null]) {
+            if (X === null || Y === null) continue;
+            g.setTransform(S * Math.cos(a), S * Math.sin(a), -S * Math.sin(a), S * Math.cos(a), X * S, Y * S);
+            shape(g, L, len);
+            if (pass) {
+              g.fillStyle = `rgb(${tx},${tz},0)`;
+              g.fill();
+              continue;
+            }
+            g.fillStyle = `rgb(${light},${red},0)`;
+            g.fill();
+            if (L < 2) {
+              g.strokeStyle = `rgb(${light * 0.45},${red},0)`;
+              g.lineWidth = 0.9;
+              g.stroke();
+              g.strokeStyle = `rgb(${Math.min(255, light * 1.35)},${red},0)`;
+              g.beginPath();
+              g.moveTo(-len * 0.12, 0);
+              g.lineTo(len * 0.92, 0);
+              g.stroke();
+            }
+          }
+      }
+      const d = g.getImageData(0, 0, n, n).data,
+        o = L * n * n * 4;
+      for (let i = 0; i < d.length; i += 4) {
+        all[o + i + pass * 2] = d[i];
+        all[o + i + pass * 2 + 1] = d[i + 1];
+      }
+    }
+  const t = new THREE.DataArrayTexture(all, n, n, 3);
+  t.format = THREE.RGBAFormat;
+  t.type = THREE.UnsignedByteType;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
 // What the Stage needs to know before it is made, for a world with things growing in it.
-export const greenery = ({ snow = 900, detail = 512 } = {}) => ({
+// litter: fallen leaves under the trees. The ground's shader then has to be given `littered()`, and uKindP, uKindQ and uFloor be kept up to date.
+export const greenery = ({ snow = 900, detail = 512, litter = false } = {}) => ({
   tL: { value: paint(detail) },
   uBreeze: { value: new THREE.Vector4(1, 0, 0.5, 0) },
   uTurf: { value: new THREE.Vector4(1700, snow, 0, 0) },
+  ...(litter && {
+    tF: { value: carpet(detail) },
+    uKindP: { value: new THREE.Vector3() },
+    uKindQ: { value: new THREE.Vector3() },
+    uFloor: { value: new THREE.Vector4(1, 0, 0, 0) },
+  }),
 });
 export const TURF = { v: null, f: G.turfF };
+export const littered = f => '#define LITTER\n' + f;
 
 function geometry(P, N, U, B, I) {
   const g = new THREE.InstancedBufferGeometry(),
@@ -330,10 +431,153 @@ export function bush({ n = 11, layer = FINE, size = 0.85, seed = 0.4 }) {
   return geometry(P, N, U, B, I);
 }
 
+// Fallen leaves lying loose, each curled up a little at its edges. uv: how light it is, how red.
+export function leaves({ n = 10, r = 0.5, size = 0.062, seed = 0.6 }) {
+  const R = rng(seed),
+    P = [],
+    N = [],
+    U = [],
+    B = [],
+    I = [];
+  for (let i = 0; i < n; i++) {
+    const a = R() * 6.283,
+      d = r * Math.sqrt(R()),
+      x = Math.cos(a) * d,
+      z = Math.sin(a) * d,
+      e = R() * 6.283,
+      l = size * (0.7 + 0.6 * R()),
+      c = Math.cos(e) * l,
+      s = Math.sin(e) * l,
+      up = l * (0.1 + 0.5 * R()),
+      tip = l * 0.5 * R(),
+      b = P.length / 3,
+      u = [R(), R()];
+    for (const [p, q, y] of [[0, 0, 0.012], [0.3, 0.25, up], [0.68, 0.22, up], [1, 0, tip], [0.68, -0.22, up * 0.7], [0.3, -0.25, up * 0.6]]) {
+      P.push(x + c * p - s * q, y, z + s * p + c * q);
+      N.push(s * q * 6, 1, -c * q * 6);
+      U.push(...u);
+      B.push(0, 0.6 + 0.4 * u[0], 0, 0);
+    }
+    for (let k = 1; k < 5; k++) I.push(b, b + k, b + k + 1);
+  }
+  return geometry(P, N, U, B, I);
+}
+// Dead twigs, forked and lying flat.
+export function twigs({ n = 3, r = 0.5, thick = 0.012, seed = 0.7 }) {
+  const R = rng(seed),
+    P = [],
+    N = [],
+    U = [],
+    B = [],
+    I = [],
+    stick = (x, z, a, l, w, y) => {
+      const c = Math.cos(a),
+        s = Math.sin(a),
+        b = P.length / 3,
+        t = R();
+      for (const [k, q] of [[0, 1], [0.5, 0.8], [1, 0.3]]) {
+        const j = k === 0.5 ? (R() - 0.5) * l * 0.16 : 0;
+        for (const [v, h] of [[-1, 0], [0, 1.5], [1, 0]]) {
+          P.push(x + c * l * k - s * (v * w * q + j), y + h * w * q + 0.02 * k, z + s * l * k + c * (v * w * q + j));
+          N.push(-s * v, 0.7, c * v);
+          U.push(t, k);
+          B.push(0, 0.7, 0, 0);
+        }
+      }
+      for (const k of [0, 3]) for (const q of [0, 1]) I.push(b + k + q, b + k + q + 1, b + k + q + 3, b + k + q + 1, b + k + q + 4, b + k + q + 3); // prettier-ignore
+      return [x + c * l * 0.5, z + s * l * 0.5];
+    };
+  for (let i = 0; i < n; i++) {
+    const a = R() * 6.283,
+      d = r * R(),
+      e = R() * 6.283,
+      l = 0.4 + 0.6 * R(),
+      [x, z] = stick(Math.cos(a) * d, Math.sin(a) * d, e, l, thick, 0);
+    stick(x, z, e + (R() < 0.5 ? 1 : -1) * (0.5 + 0.4 * R()), l * 0.45, thick * 0.65, thick * 0.4);
+  }
+  return geometry(P, N, U, B, I);
+}
+// Low plants with three round leaves to a stalk, such as wood sorrel.
+export function trefoils({ n = 9, r = 0.3, size = 0.035, seed = 0.8 }) {
+  const R = rng(seed),
+    P = [],
+    N = [],
+    U = [],
+    B = [],
+    I = [];
+  for (let i = 0; i < n; i++) {
+    const a = R() * 6.283,
+      d = r * Math.sqrt(R()),
+      x = Math.cos(a) * d,
+      z = Math.sin(a) * d,
+      y = 0.04 + 0.06 * R(),
+      e = R() * 6.283;
+    for (let k = 0; k < 3; k++) {
+      const q = e + k * 2.094,
+        b = P.length / 3;
+      for (const [l, w, h] of [[0, 0, 0], [0.8, 0.5, -0.1], [1, 0, -0.25], [0.8, -0.5, -0.1]]) {
+        P.push(x + (Math.cos(q) * l - Math.sin(q) * w) * size, y + h * size, z + (Math.sin(q) * l + Math.cos(q) * w) * size); // prettier-ignore
+        N.push(Math.cos(q) * 0.2, 1, Math.sin(q) * 0.2);
+        U.push(0, 0);
+        B.push(0, 0.55 + 0.45 * l, 0, 0);
+      }
+      I.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+  }
+  return geometry(P, N, U, B, I);
+}
+// A shrub of many thin stems from one root, such as hazel, with its leaves held out along them.
+export function shrub({ stems = 7, layer = BROAD, size = 0.42, lean = 0.5, seed = 0.45 }) {
+  const R = rng(seed),
+    P = [],
+    N = [],
+    U = [],
+    B = [],
+    I = [];
+  for (let i = 0; i < stems; i++) {
+    const a = ((i + R() * 0.7) / stems) * 6.283,
+      l = lean * (0.35 + 0.75 * R()),
+      h = 0.72 + 0.28 * R(),
+      c = Math.cos(a),
+      s = Math.sin(a),
+      at = u => [c * l * u * (0.35 + 0.65 * u), h * u, s * l * u * (0.35 + 0.65 * u)],
+      b = P.length / 3;
+    for (const u of [0, 0.45, 0.9]) {
+      const p = at(u);
+      for (const q of [-1, 1]) {
+        const w = 0.011 * (1.2 - u);
+        P.push(p[0] - s * q * w, p[1], p[2] + c * q * w);
+        N.push(c, 0.4, s);
+        U.push(q * 0.5 + 0.5, u);
+        B.push(0.25 * p[1], 0.5 + 0.4 * u, -1, 0);
+      }
+    }
+    for (const k of [0, 2]) I.push(b + k, b + k + 1, b + k + 2, b + k + 1, b + k + 3, b + k + 2);
+    for (const u of [0.34, 0.47, 0.6, 0.74, 0.88, 1]) {
+      const m = at(u).map((v, k) => v + (R() - 0.5) * (k === 1 ? 0.12 : 0.26)),
+        e = new THREE.Euler(-0.9 + (R() - 0.5) * 1.8, 0, R() * 6.28, 'YXZ'),
+        X = new THREE.Vector3(1, 0, 0).applyEuler(e),
+        Y = new THREE.Vector3(0, 1, 0).applyEuler(e),
+        z = size * (0.75 + 0.5 * R()),
+        f = P.length / 3;
+      for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const v = [m[0] + 0.06 * c + ((X.x * p + Y.x * q) * z) / 2, Math.max(0.05, m[1] + ((X.y * p + Y.y * q) * z) / 2), m[2] + 0.06 * s + ((X.z * p + Y.z * q) * z) / 2]; // prettier-ignore
+        P.push(...v);
+        N.push(v[0], 0.55 * v[1] + 0.2, v[2]);
+        U.push(p * 0.5 + 0.5, q * 0.5 + 0.5);
+        B.push(0.25 * v[1], 0.3 + 0.7 * Math.min(1, v[1]), layer, 0);
+      }
+      I.push(f, f + 1, f + 2, f, f + 2, f + 3);
+    }
+  }
+  return geometry(P, N, U, B, I);
+}
+
 // One kind of plant over all the ground near the eye.
 // cell: side of a tile, which should divide 512; per: how many to a tile; reach: [none before, all from, fewer from, none after];
 // size: [least, most, width, lift]; grows: a line of shader that sets want (0..1), tall and tint from wood, wet, rock, ny, m, m2, W; petal: one that recolours.
 // head, uniforms: anything more that grows wants to know. only(x, z): whether there can be any at all round here; where not, it costs nothing.
+// lies: flat on the ground and leaning with it, as fallen leaves do.
 export class Cover {
   constructor(
     stage,
@@ -351,6 +595,9 @@ export class Cover {
       uniforms = {},
       head = '',
       only = null,
+      lies = false,
+      ragged = false,
+      wants = null,
     },
   ) {
     this.stage = stage;
@@ -361,7 +608,7 @@ export class Cover {
     this.reach = reach;
     this.amount = 1;
     this.max = 512;
-    this.wants = null; // (x, z) => whether any of it can grow in the square whose middle that is: the others then cost nothing
+    this.wants = wants; // (x, z) => whether any of it can grow in the square whose middle that is: the others then cost nothing
     this.data = new Float32Array(this.max * 4);
     this.tex = new THREE.DataTexture(this.data, this.max, 1, THREE.RGBAFormat, THREE.FloatType);
     const u = (this.u = {
@@ -374,10 +621,13 @@ export class Cover {
       ...uniforms,
     });
     const m = stage.mat(
-      (leaves ? G.coverV : G.bladeV).replace('GROWS', grows).replace('void main(){', head + 'void main(){'),
+      (leaves ? G.coverV : G.bladeV)
+        .replace('GROWS', grows)
+        .replace('p.y-=dot(position.xz*uSize.z*s,a.xy)*.0;', lies ? 'p.y-=dot(p.xz,a.xy)/max(ny,.4);' : '')
+        .replace('void main(){', head + 'void main(){'),
       (leaves ? G.frondF : G.bladeF).replace('PETAL', petal),
       u,
-      { side: THREE.DoubleSide, alphaToCoverage: false },
+      { side: THREE.DoubleSide, alphaToCoverage: false, defines: ragged ? { RAGGED: 1 } : {} },
     );
     this.g = geometry;
     this.mesh = new THREE.Mesh(geometry, m);

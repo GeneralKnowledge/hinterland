@@ -5,15 +5,18 @@
 //             hands(v, st, day): what the traveller can do with it
 // v: a village, see `of`. Whoever is spoken for by one custom is not free for the next.
 import { houseOf } from 'base/people.js';
+import { TOUCH } from 'base/stage.js';
 import { hash } from 'base/random.js';
 import { sample } from './map.js';
 import { Brewing } from './customs/brewing.js';
+import { Thatching } from './customs/thatching.js';
 
-const NEAR = 170;
+const NEAR = TOUCH ? 170 : 230;
 export class Customs {
   constructor(g, homes, villages) {
     Object.assign(this, { g, homes, villages, known: new Map(), up: new Map(), looking: 0 });
-    this.all = [new Brewing(g)];
+    const brewing = new Brewing(g);
+    this.all = [brewing, new Thatching(g, (v, date) => brewing.at(v, date))];
   }
   // A village as these see it. n: how many of its houses stand; to(p, x, z): from the front of a house (base/homes.js) into the world.
   static of(h) {

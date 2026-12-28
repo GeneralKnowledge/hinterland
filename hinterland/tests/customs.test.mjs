@@ -11,12 +11,14 @@ const tag = () => ({
 });
 globalThis.document = { createElement: tag, getElementById: () => null, head: tag(), body: tag() };
 globalThis.addEventListener ??= () => {};
+globalThis.matchMedia ??= () => ({ matches: false });
 const { Customs } = await import('hinterland/js/customs.js'),
   { aleplace, brewday } = await import('base/alehouse.js'),
   { USES } = await import('base/uses.js'),
   { CLIPS } = await import('base/moves-data.js'),
   { pace } = await import('base/rounds.js'),
-  { layOut } = await import('base/homes.js'),
+  roofs = await import('base/homes.js'),
+  { layOut } = roofs,
   { hash } = await import('base/random.js'),
   { sample } = await import('hinterland/js/map.js');
 
@@ -107,4 +109,34 @@ test('what is drawn stays small', async () => {
     brewday(b, { w: 5.5, d: 4.2, h: 2, seed: 0.4 }, 3, at);
     assert.ok(b.p.length / 9 < 9000, `${at}: ${b.p.length / 9} triangles`);
   }
+});
+test('some roof is always due, strip by strip, and whoever is on it stands on the straw and not in it', () => {
+  const { roofOf } = roofs,
+    T = customs.all[1];
+  let days = 0,
+    on = 0;
+  for (const h of villages) {
+    const v = of(h);
+    for (let date = 0; date < 96; date++) {
+      const job = T.now(v, date);
+      if (!job) continue;
+      days++;
+      assert.ok(date % 96 < 0.8 * 96, 'nobody thatches in winter');
+      assert.notEqual(customs.all[0].at(v, date), job.i, 'they brew under the ladder');
+      assert.ok(T.laid(job, date + 0.6) > T.laid(job, date), 'nothing gets done');
+      assert.equal(T.laid(job, date + 0.9), T.laid(job, date + 1), 'straw laid at night');
+      const roof = roofOf(job.p, job.i ? {} : { means: 0.8 });
+      for (const [, l] of customs.day(v, date))
+        for (const [, , what] of l)
+          for (const q of what.turns ?? [])
+            if (q.act === 'thatch') {
+              on++;
+              const y = v.ground(q.x, q.z) + q.up - h.y,
+                low = roof.on(job.e, 0, 0)[1] - 0.6,
+                top = roof.on(job.e, 0, 1)[1] + 0.6;
+              assert.ok(y > low && y < top, `${y} is not between ${low} and ${top}`);
+            }
+    }
+  }
+  assert.ok(days > 40 && on > 100, `${days} days, ${on} times`);
 });

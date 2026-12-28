@@ -59,6 +59,11 @@ export class Brewing {
     if (!l.length) return null;
     return (v.brews = l[(no + v.K) % l.length]);
   }
+  // Which house is at it on a date.
+  at(v, date) {
+    const { no, k } = this.turn(v, date);
+    return k < 4 ? this.house(v, no)?.i : undefined;
+  }
   store(v, date) {
     const { no, k } = this.turn(v, date),
       e = (k === 2 || k === 3) && this.house(v, no);

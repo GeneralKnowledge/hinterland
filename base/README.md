@@ -87,6 +87,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `shell.js`, `shell.css` | Title, pause menu, hints, saving. `buttons: [['jump', 'Jump']]` puts thumb buttons on a touchscreen. `aside(sheet)` opens something that fills the screen, `{ el, start(), stop() }`, and the game waits. What is kept has a number: give `version`, `steps` (how older games are brought up to it) and `sound` (can one go on with this?) |
 | `keep.js` | The keeping itself, which `shell.js` does for every game: a game that can't be read is put aside instead of written over, and whoever plays is told when nothing is being kept |
 | `sound.js`, `steps.js` | Wind, notes, thunder, `muffle(k)` for ears under water; footsteps on sand, gravel and stone |
+| `nature.js`, `nature-data.js` | The open country, recorded: wind in gusts, leaves, brooks, rivers, falls, rain, insects, birds that sing from their trees, owls, frogs, wolves, fires, voices, hammers. Each is heard from where it is. Off unless a game makes a `Nature` and tells it what is about; `hinterland/js/game/hearing.js` is the example. `tools/make-nature.py` makes the recordings |
 | `effects.js` | Short game sounds made on the spot: jump, coin, hit, won, lost |
 | `bench.js` | The speed test: a game lists scenes, the test plays and times them |
 | `net/` | Many players on one server: the page kept in step, others drawn smoothly, who is near, voices nearby. See below |

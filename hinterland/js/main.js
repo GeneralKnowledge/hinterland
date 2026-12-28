@@ -39,6 +39,7 @@ import { START, stops, scenes, tour } from './visit.js';
 import { fresh } from './game/state.js';
 import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
+import { Smalls } from './wilds.js';
 import { Keeping } from './keeping.js';
 import { Healing } from './healer.js';
 import { walking } from './game/walking.js';
@@ -144,6 +145,7 @@ const g = {
 
 // ------------------------------------------------------------------ the parts, in the order they need each other
 join(g, country(g));
+join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
 join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
 g.standing.mood = (a, b) => {

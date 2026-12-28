@@ -21,7 +21,7 @@ and the game does not use it yet. Why it is like this is in [`hinterland/DECISIO
   sisters follow from `father` and `mother`.
 - **Null means not known, or not so.** Never leave a field out: `check` minds, and it minds fields it does not know. What only its maker needs goes in `more`.
 - **Spells** are how anything that changes hands is kept: `[{ who, from, until, how, why, end }]`, `until: null` for still. Homes, marriages, owners,
-  posts, debts. So the past is there without being worked out from events.
+  posts, debts, which town answers to whom (`under`). So the past is there without being worked out from events.
 - **A household is not a family**, and a house is a thing. Who owns it, lives in it and works in it are three lists of spells.
 - **Event, change, knowledge.** `tell` writes what happened and is never changed. What it changes is changed once, at that moment, by the other
   methods. Nobody knows of it until `learn`, and `as` holds what they wrongly believe.

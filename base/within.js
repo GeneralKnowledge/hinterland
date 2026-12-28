@@ -1,5 +1,5 @@
 // Houses one can go into. A house is a closed solid with a door painted on it, and stays one: only the house whose door somebody stands at is given an inside,
-// and only while they are about. Then its room is built and furnished (household.js), the doorway is cut out of the picture of the house by the
+// and only once they open it. Then its room is built and furnished (household.js), the doorway is cut out of the picture of the house by the
 // graphics card, and the solid of the house is replaced by its walls. All the others cost nothing.
 //   const within = new Within(stage, { sound })
 //   within.from.push((x, z, r) => [house…])   whoever has houses says which doors are near: { id, d: { x, y, z, yaw } the frame it stands in, room as in
@@ -22,7 +22,7 @@ const { hypot, cos, sin, min, max, abs, atan2, PI, round } = Math,
   HIGH = 1.98, // a doorway, if the room does not say (door.high)
   HEAD = 1.85, // nothing lower stops anybody: they duck
   SWING = 1.55,
-  NEAR = 4.5, // from here on the inside is made ready
+  NEAR = 5, // how far off a door is looked for
   FAR = 26; // and from here it is forgotten
 export const toWorld = (d, x, z) => [
   d.x + x * cos(d.yaw) + z * sin(d.yaw),
@@ -281,7 +281,7 @@ function leaf(wide, HIGH, seed) {
 
 export class Within {
   constructor(stage, { sound, onOpen } = {}) {
-    Object.assign(this, { stage, sound, onOpen, from: [], now: null, wait: 0, inside: false });
+    Object.assign(this, { stage, sound, onOpen, from: [], now: null, wait: 0, inside: false, at: [] });
     const v = () => ({ value: new THREE.Vector4() });
     this.U = { uCutA: v(), uCutB: v(), uCutC: v(), uCutD: v() };
     this.mats = new Map(); // of each Homes: what is drawn inside, and its houses with the hole in them
@@ -300,6 +300,18 @@ export class Within {
       this.mats.set(homes, m);
     }
     return m;
+  }
+  // The graphics card needs a moment for what it has not drawn before: it gets that at the first door one comes to, not at the first one opened.
+  #warm() {
+    const { homes } = this.at[0].h;
+    if (this.mats.has(homes)) return;
+    const { mat, cut } = this.of(homes),
+      { renderer, cam: camera } = this.stage;
+    if (!renderer?.compileAsync || !camera) return;
+    const g = new Mason(0.5).block(0, 0, 0, 1, 1, 1, { mat: WOOD }).geometry(),
+      s = new THREE.Scene();
+    for (const m of [mat, cut]) s.add(new THREE.Mesh(g, m));
+    renderer.compileAsync(s, camera).finally(() => g.dispose());
   }
   // The doors near by, nearest first.
   doors(st, r = NEAR) {
@@ -462,13 +474,20 @@ export class Within {
     this.sound?.thud?.(0.25);
     if (to) this.onOpen?.(n);
   }
-  // The button for whoever stands at a door: [{ d, label, act }].
+  // The button for whoever stands at a door: [{ d, label, act }]. The room is only built when somebody opens.
   hands(st, reach = 1.9) {
     const n = this.now;
-    if (!n || n.h.open) return [];
-    const far = hypot(n.door[0] - st.x, n.door[1] - st.z);
-    if (far > reach || abs(n.h.d.y - st.y) > 1.5) return [];
-    return [{ d: far, label: n.to ? 'Shut the door' : 'Open the door', act: () => this.turn(n.to ? 0 : 1) }];
+    if (n && !n.h.open) {
+      const far = hypot(n.door[0] - st.x, n.door[1] - st.z);
+      if (far < reach && abs(n.h.d.y - st.y) < 1.5)
+        return [
+          { d: far, label: n.to ? 'Shut the door' : 'Open the door', act: () => this.turn(n.to ? 0 : 1) },
+        ];
+      if (this.inside) return [];
+    }
+    const [best] = this.at;
+    if (!best || best.h.open || best.far > reach) return [];
+    return [{ d: best.far, label: 'Open the door', act: () => (this.build(best.h), this.turn(1)) }];
   }
   update(dt, st, { day = 1 } = {}) {
     let n = this.now;
@@ -476,13 +495,14 @@ export class Within {
       this.wait = 0.35;
       this.inside = !!n && this.within(st.x, st.z);
       const far = n ? hypot(n.door[0] - st.x, n.door[1] - st.z) : 1e9;
-      // a house may be pulled down, or change hands, while one looks
+      this.at = this.inside ? [] : this.doors(st);
+      const open = this.at.find(o => o.h.open),
+        same = n && this.at.find(o => o.h.id === n.h.id);
       if (n && far > FAR) this.drop();
-      else if (!this.inside && !(n && n.to && far < 9)) {
-        const [best] = this.doors(st);
-        if (best && (!n || best.h.id !== n.h.id || best.h.sig !== n.h.sig) && (!n || n.open < 0.01))
-          this.build(best.h);
-      }
+      else if (n && n.open === 0 && !this.inside && same && same.h.sig !== n.h.sig) this.drop(); // somebody has moved out, or the year has turned
+      if (open && !this.inside && (!this.now || (this.now.open === 0 && this.now.h.id !== open.h.id)))
+        this.build(open.h);
+      if (this.at.length) this.#warm();
       n = this.now;
       if (n && !n.h.open && (n.open > 0 || this.inside)) this.#open();
     }

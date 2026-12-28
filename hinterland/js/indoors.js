@@ -3,7 +3,7 @@
 // (js/village.js), the farms (js/homesteads/life.js), and in the other villages base/world.js. base/household.js furnishes it from that.
 import { Within } from 'base/within.js';
 import { hash } from 'base/random.js';
-import { colours, DAUB, STONE, WOOD, OLD } from 'base/homes.js';
+import { colours, DAUB, STONE, WOOD } from 'base/homes.js';
 import { YEAR } from 'base/world.js';
 import { INNER } from 'base/cabins.js';
 import { room as cabin } from 'base/shaped.js';
@@ -39,14 +39,10 @@ export function indoors(g) {
   const { st, stage, cities, sands, vale, woods, farms, edge, here, sound } = g,
     within = new Within(stage, { sound }),
     season = () => floor((((g.date() % YEAR) + YEAR) % YEAR) / (YEAR / 4)),
-    dark = () => {
-      const h = ((st.T % 1) + 1) % 1;
-      return h > 0.6 || h < 0.06;
-    },
     // what every home has in common today
     now = o => {
       const s = season(),
-        lit = o.heads > 0 && (dark() || s === 3 || !o.sand);
+        lit = o.heads > 0;
       return { season: s, ...o, lit };
     },
     tell = (id, who) =>
@@ -103,7 +99,7 @@ export function indoors(g) {
         }
         if (d.in) {
           const room = rowRoom(d.in);
-          add(l, { id, d: { ...d.in.d, y: d.in.d.y + 0.16 }, room, wall: room.mat, thick: 0.45, hollow: true, homes: c.homes, who: now(who) }); // prettier-ignore
+          add(l, { id, d: { ...d.in.d, y: d.in.d.y + 0.16 }, room, wall: DAUB, thick: 0.45, hollow: true, homes: c.homes, who: now(who) }); // prettier-ignore
         } else if (c.quarter) {
           const p = c.quarter.parts.find(p => d.i - 1000 >= p.shift && d.i - 1000 < p.shift + 100000),
             h = p?.fabric?.s.houses.find(h => h.id + 1000 + p.shift === d.i);
@@ -119,7 +115,7 @@ export function indoors(g) {
             id,
             d: { x: c.at.x + h.mid[0], y, z: c.at.z + h.mid[1], yaw: 0 },
             room: roomOf(h, p.fabric.near(h), THICK),
-            wall: stone && h.reused ? OLD : WALL[h.mat],
+            wall: stone ? STONE : WALL[h.mat],
             above: h.reused ? { mat: h.top || h.mat === 'wood' ? WOOD : DAUB, from: 0.8 + 0.7 * q(9) } : null, // old stones below, and what they could get above
             thick: THICK,
             homes: c.homes,

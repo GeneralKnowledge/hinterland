@@ -260,7 +260,6 @@ export function roomOf({ W, dep, h, k, dx }) {
     door: { x: dx, z: F, wide: 1 },
     windows: [-1, 0, 1].map(i => ({ i, x: i * W * 0.29 })).filter(({ i, x }) => Math.abs(x - dx) >= 1.2 && q(20 + i) >= 0.25 && x > left + 0.4 && x < right - 0.4)
       .map(({ x }) => ({ x, z: F, wide: 0.62, sill: 0.55 + H * 0.42, tall: 0.8 })),
-    mat: q(2) < 0.28 ? OLD : DAUB,
   }; // prettier-ignore
 }
 // All of it, some at a time: yields between parts so that a frame is never held up.

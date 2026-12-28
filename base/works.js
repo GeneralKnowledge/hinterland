@@ -8,6 +8,9 @@ import { draw as shaped, doorway, hearthAt, DOOR } from './shaped.js';
 import { Doors } from './doors.js';
 import { inside } from './plan.js';
 import { fence, crooked, rough, rick } from './handmade.js';
+import { snare, boxTrap, sunk, weir, CARVED } from './whittle.js';
+import { count } from './traps.js';
+import { remnant } from './leftovers.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -183,17 +186,6 @@ export const WORKS = {
       if (k >= 1) brewing(b, o.stage ?? 'empty');
     },
   },
-  // Of any outline: o.plan (shaped.js), o.wood what it takes, o.r how far it reaches.
-  shaped: {
-    name: 'a cabin',
-    wood: 12,
-    room: 5,
-    door(o, h) {
-      const d = doorway(o.plan, h);
-      return { ...d, wide: DOOR.wide, high: DOOR.high };
-    },
-    draw: shaped,
-  },
   // A post with strips of cloth, a flat stone before it, and a ring of smaller ones.
   shrine: {
     name: 'a shrine',
@@ -218,6 +210,17 @@ export const WORKS = {
       for (let i = 0; i < 7; i++)
         b.block(-0.63 + i * 0.21, 1.35 + 0.22 * hash(i, 4, 866), 0.02, 0.09, 0.72 - 0.22 * hash(i, 4, 866), 0.025, { mat: i % 3 ? THATCH : STRAW, roll: 0.05 * (i % 2 ? 1 : -1), solid: false }); // prettier-ignore
     },
+  },
+  // Of any outline: o.plan (shaped.js), o.wood what it takes, o.r how far it reaches.
+  shaped: {
+    name: 'a cabin',
+    wood: 12,
+    room: 5,
+    door(o, h) {
+      const d = doorway(o.plan, h);
+      return { ...d, wide: DOOR.wide, high: DOOR.high };
+    },
+    draw: shaped,
   },
   farm: {
     name: 'a farm',
@@ -335,6 +338,38 @@ export const WORKS = {
       }
     },
   },
+  // Traps: what they catch is in traps.js, how they are made in whittle.js. o.stage, o.got. Those in the water stand at its surface (o.y).
+  snare: {
+    name: 'a snare',
+    wood: 0,
+    room: 0.5,
+    draw: (b, k, o, h) => snare(b, o.stage, h, Math.round(o.x * 7)),
+  },
+  box: {
+    name: 'a box trap',
+    wood: 0,
+    room: 0.7,
+    draw: (b, k, o, h) => boxTrap(b, o.stage, h, Math.round(o.x * 7)),
+  },
+  creel: {
+    name: 'a fish trap',
+    wood: 0,
+    room: 0.8,
+    draw: (b, k, o, h) => sunk(b, count(o.got), h, Math.abs(Math.round(o.x * 7))),
+  },
+  weir: {
+    name: 'a fish weir',
+    wood: 5,
+    room: 3,
+    draw: (b, k, o, h) => weir(b, Math.max(k, 0.15), o.long, count(o.got), h, Math.abs(Math.round(o.x * 7))),
+  },
+  // Something small that was whittled and put down. o.what: one of CARVED
+  carving: {
+    name: 'something whittled',
+    wood: 0,
+    room: 0.2,
+    draw: (b, k, o) => CARVED[o.what]?.(b),
+  },
   stump: {
     name: 'a stump',
     wood: 0,
@@ -378,6 +413,8 @@ export const WORKS = {
     room: 2,
     draw(b, k, o) {
       let n = 0;
+      if (o.stage > 2) return; // carried off, and not yet out of the book
+      if (o.stage) return remnant(b, o.stage, o.grown);
       for (const g in o.load ?? {}) n += o.load[g];
       cart(b, 0, 0, 0, 0, { broken: true });
       for (let i = 0; i < Math.min(8, Math.ceil(n / 3)); i++)
@@ -507,6 +544,91 @@ export const WORKS = {
         });
     },
   },
+  // Where people live who have gone wild: shelters of branches and hides round a great fire, and the sign of whatever they hold to.
+  // o: { sign, big: 0..1 how much of a fire they make, many: how many sleep here }
+  wild: {
+    name: 'a fire in the wild',
+    wood: 0,
+    room: 12,
+    draw(b, k, o, h) {
+      const big = o.big ?? 0,
+        R = 1 + 0.7 * big;
+      for (let i = 0; i < 14; i++) {
+        const a = i * 0.4488;
+        b.block(Math.cos(a) * 1.05 * R, h(0, 0) - 0.1, Math.sin(a) * 1.05 * R, 0.34, 0.3, 0.28, { mat: STONE, yaw: a, tx: 0.8, tz: 0.8, solid: false }); // prettier-ignore
+      }
+      b.block(0, h(0, 0) - 0.05, 0, 1.5 * R, 0.12, 1.5 * R, { mat: BURNT, solid: false });
+      for (let i = 0; i < 9; i++) {
+        const a = i * 0.698 + 0.2,
+          tall = (1 + 1.5 * big) * (0.8 + 0.4 * hash(i, 1, 866));
+        b.block(Math.cos(a) * 0.42 * R, h(0, 0), Math.sin(a) * 0.42 * R, 0.13, tall, 0.13, { mat: i % 3 ? WOOD : BURNT, yaw: -a, roll: 0.42, solid: i % 3 === 0 }); // prettier-ignore
+      }
+      b.block(0, h(0, 0), 0, 0.55 * R, 0.4 + 0.7 * big, 0.55 * R, {
+        mat: GLOW,
+        tx: 0.3,
+        tz: 0.3,
+        solid: false,
+      });
+      if (o.drums)
+        for (const [x, z] of DRUMS) b.block(x, h(x, z + 0.16) - 0.06, z + 0.16, 0.8, 0.36, 0.34, { mat: WOOD, solid: false }); // prettier-ignore
+      // skins to sit on, round the fire, and one stretched to dry
+      const many = Math.min(7, o.many ?? 6);
+      for (let i = 0; i < many; i++) {
+        const a = 0.9 + (i / many) * 5.1 + 0.3 * hash(i, 4, 866),
+          d = 6.6 + 1.1 * hash(i, 5, 866),
+          t = a + 1.2 * hash(i, 6, 866),
+          c = Math.cos(t),
+          s = Math.sin(t),
+          X = Math.sin(a) * d,
+          Z = Math.cos(a) * d;
+        pelt(b, (u, v, w) => [X + u * c + v * s, h(X + u * c + v * s, Z - u * s + v * c) + 0.11 + w, Z - u * s + v * c], 1.4 + 0.5 * hash(i, 7, 866)); // prettier-ignore
+      }
+      for (const [X, Z, a] of [
+        [5.4, 8.2, 0.5],
+        [-7.4, 5.6, -0.9],
+      ]) {
+        const c = Math.cos(a),
+          s = Math.sin(a),
+          y = h(X, Z);
+        for (const u of [-0.95, 0.95]) b.block(X + u * c, y - 0.3, Z - u * s, 0.09, 2.6, 0.09, { mat: WOOD, yaw: a, solid: false }); // prettier-ignore
+        for (const v of [0.25, 2.1])
+          b.block(X, y + v, Z, 2.1, 0.07, 0.07, { mat: WOOD, yaw: a, solid: false });
+        pelt(b, (u, v, w) => [X + u * c + w * s, y + 1.2 - v, Z - u * s + w * c], 1.15);
+      }
+      for (const [i, [x, z, a]] of dens(o.many ?? 6).entries()) {
+        const c = Math.cos(a),
+          s = Math.sin(a),
+          at = (u, v, w) => [x + u * c + w * s, h(x, z) + v, z - u * s + w * c]; // w: away from the fire
+        for (const u of [-1.15, 1.15]) {
+          const [X, Y, Z] = at(u, -0.2, -0.75);
+          b.block(X, Y, Z, 0.1, 1.75, 0.1, { mat: WOOD, yaw: a, solid: false });
+        }
+        const [X, Y, Z] = at(0, 0.02, 0.35);
+        b.block(X, Y, Z, 2.8, 0.12, 2.7, { mat: i % 2 ? EARTH : THATCH, yaw: a, pitch: 0.7, solid: false });
+        const [p, q, r] = at(0, -0.02, 0);
+        b.block(p, q, r, 2, 0.16, 1.1, { mat: STRAW, yaw: a, solid: false });
+      }
+      if (!o.sign) return;
+      // A post for what they hold to, on the side where nobody sleeps.
+      const x = -2.4,
+        z = 8.6,
+        y = h(x, z),
+        disc = ['moon', 'lake', 'fire'].includes(o.sign);
+      b.block(x, y - 0.4, z, 0.24, 3.3, 0.24, { mat: WOOD, yaw: 0.3, tx: 0.7, tz: 0.7 });
+      if (disc)
+        for (let i = 0; i < 4; i++) b.block(x, y + 2.5, z - 0.16, 0.8, 0.8, 0.06, { mat: STONE, roll: i * 0.393, solid: false }); // prettier-ignore
+      else {
+        b.block(x, y + 2.55, z - 0.1, 0.27, 0.3, 0.34, { mat: DAUB, tx: 0.8, tz: 0.8, solid: false });
+        b.block(x, y + 2.5, z - 0.36, 0.15, 0.15, 0.3, { mat: DAUB, tx: 0.7, solid: false });
+        for (const s of [-1, 1])
+          if (o.sign === 'stag') {
+            b.block(x + s * 0.24, y + 2.78, z, 0.06, 0.65, 0.06, { mat: DAUB, roll: -s * 0.6, solid: false });
+            b.block(x + s * 0.42, y + 3.1, z, 0.05, 0.45, 0.05, { mat: DAUB, roll: s * 0.3, solid: false });
+          } else b.block(x + s * 0.1, y + 2.82, z, 0.07, 0.2, 0.05, { mat: DAUB, tx: 0.2, solid: false });
+        for (const s of [-1, 1]) b.block(x + s * 0.32, y + 1.5, z - 0.05, 0.05, 0.8, 0.05, { mat: STRAW, roll: s * 0.2, solid: false }); // prettier-ignore
+      }
+    },
+  },
   house: {
     name: 'a house',
     wood: 14,
@@ -534,6 +656,35 @@ export const WORKS = {
     },
   },
 };
+// Where those who live round such a fire sleep, and where they drum: [x, z, which way it faces] from the fire.
+export const dens = many =>
+  Array.from({ length: Math.max(2, Math.min(6, Math.ceil(many / 2))) }, (_, i) => {
+    const a = 0.5 + (i / Math.max(2, Math.min(6, Math.ceil(many / 2)))) * 5.2 + 0.3 * hash(i, 2, 866),
+      d = 10.2 + 1.2 * hash(i, 3, 866);
+    return [Math.sin(a) * d, Math.cos(a) * d, a];
+  });
+// The skin of a beast, spread out: at(across, along, off its back) gives where. A bear's is about 1.6 across.
+function pelt(b, at, size = 1) {
+  const seed = b.r(),
+    part = (...q) => {
+      const c = [0, 0.05].flatMap(w => q.map(([u, v]) => at(u * size, v * size, w)));
+      b.hex(c, { mat: EARTH, course: -1, seed, solid: false });
+    };
+  part([-0.3, -0.6], [0.3, -0.6], [0.36, 0], [-0.36, 0]);
+  part([-0.36, 0], [0.36, 0], [0.32, 0.62], [-0.32, 0.62]);
+  part([-0.12, -0.92], [0.12, -0.92], [0.19, -0.58], [-0.19, -0.58]);
+  part([-0.05, 0.6], [0.05, 0.6], [0.02, 0.85], [-0.02, 0.85]);
+  for (const s of [-1, 1])
+    for (const [v, e] of [
+      [-0.5, -0.78],
+      [0.42, 0.8],
+    ])
+      part([s * 0.26, v - 0.1], [s * 0.72, e - 0.07], [s * 0.7, e + 0.09], [s * 0.3, v + 0.14]);
+}
+export const DRUMS = [
+  [0.9, 6.3],
+  [-0.9, 6.6],
+];
 // How much room one of them takes, and how much wood, whatever its kind.
 export const roomOf = o => o.r ?? WORKS[o.kind].room,
   woodOf = o => o.wood ?? WORKS[o.kind].wood;
@@ -568,7 +719,10 @@ export class Works {
         o.lives?.length ? 1 : 0,
         o.lit === false ? 0 : 1,
         o.long,
+        o.sig,
         o.stage,
+        count(o.got),
+        o.grown,
         o.warm ? 1 : 0,
       ].join();
       if (this.sigs.get(id) === sig || left <= 0) continue;
@@ -591,7 +745,7 @@ export class Works {
           book.touch();
         }
         if (day - o.day > 20) book.raze(id);
-      } else if (o.kind === 'wreck' && day - o.day > 25) book.raze(id);
+      }
     }
   }
   draw(id, o) {

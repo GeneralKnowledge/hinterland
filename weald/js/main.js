@@ -8,7 +8,8 @@ import { Follow } from 'base/follow.js';
 import { gait, PACE } from 'base/gait.js';
 import { sandV, FRAG } from 'base/glsl.js';
 import { turfF } from 'base/glsl-green.js';
-import { greenery } from 'base/plants.js';
+import { greenery, littered } from 'base/plants.js';
+import { Understorey } from 'base/understorey.js';
 import { Shafts, Motes, Skies } from 'base/air.js';
 import { Puffs } from 'base/water.js';
 import { Birds } from 'base/birds.js';
@@ -24,7 +25,7 @@ import { GEAR, WEAR } from 'base/crowd.js';
 import { hash, smooth } from 'base/random.js';
 import { sample, out, water, glade } from './land.js';
 import { shire, shiresNear, brook, SIZE } from './shire.js';
-import { growing, forest } from './grows.js';
+import { growing, forest, underfoot, KINDS } from './grows.js';
 import { Brooks } from './brooks.js';
 import { Steads, stead } from './steads.js';
 import { Things } from './things.js';
@@ -57,13 +58,13 @@ const stage = new Stage(document.getElementById('view'), {
     sample,
     out,
     wind: [0.45, 0.89],
-    land: { v: sandV, f: turfF },
+    land: { v: sandV, f: littered(turfF) },
     tall: 400,
     dust: [0.46, 0.54, 0.54],
     haze: 0.01,
     gain: 1.9,
     moss: true,
-    uniforms: greenery({ snow: 1e5 }),
+    uniforms: greenery({ snow: 1e5, litter: true }),
   }),
   { eye, U, sky } = stage;
 U.uBreeze.value.set(0.45, 0.89, 0.5, 0);
@@ -92,7 +93,18 @@ const steads = new Steads(stage),
     return b.d > b.w + 2;
   },
   people = new People(stage, steads, { up, clear: dry }, { day: DAY, max: 70 }),
-  date = () => st.era + st.T;
+  date = () => st.era + st.T,
+  year = () => (((date() % YEAR) + YEAR) % YEAR) / YEAR,
+  under = new Understorey(stage, {
+    grove,
+    kind: t => KINDS[t.kind].name,
+    sample,
+    out,
+    dead: (x, z, r) => things.near(x, z, r),
+    year,
+    day: () => smooth(0.1, 0.3, sky.sun.y) * (1 - skies.now.rain),
+  });
+stage.before.push(() => underfoot(U, eye.x, eye.z, year()));
 people.onSay = (line, s) => shell.hint(`“${line}”`, s);
 const realms = new Realms(steads, {
   size: SIZE,
@@ -220,6 +232,7 @@ const quality = new Quality(
       for (const k in plants) plants[k].amount = v;
       steads.crops.cover.amount = v;
       things.amount = v;
+      under.amount = v;
       grove.amount = 0.45 + 0.55 * v;
       grove.near = 24 + 26 * v;
       grove.mid = 85 + 60 * v;
@@ -901,6 +914,7 @@ window.game = {
   things,
   realms,
   plants,
+  under,
   grove,
   brooks,
   beasts,

@@ -5,9 +5,22 @@
 export const herding = { of: null };
 
 const YEAR = 96,
-  BACK = { hen: 40, cock: 40, chick: 60, cat: 48, dog: 60, goat: 72, sheep: 72, cow: 192 }, // days until there is another
-  FEEDS = { hen: 1, goat: 3, sheep: 3, cow: 12 }, // what each is worth to those who live there
-  MOST = 40,
+  BACK = {
+    hen: 40,
+    cock: 40,
+    chick: 60,
+    cat: 48,
+    dog: 60,
+    donkey: 144,
+    ox: 192,
+    pig: 60,
+    goose: 48,
+    goat: 72,
+    sheep: 72,
+    cow: 192,
+  }, // days until there is another
+  FEEDS = { hen: 1, goat: 3, sheep: 3, donkey: 4, ox: 6, pig: 3, goose: 1, cow: 12 }, // what each is worth to those who live there
+  MOST = 48,
   sheets = new WeakMap(),
   text = (s, k) => {
     let n = 2166136261 ^ k;
@@ -23,6 +36,7 @@ function full(world, id) {
   const q = world.s.places[id],
     P = world.set.places[id],
     may = herding.of?.(world, id);
+  if (P.keeps) return P.keeps; // a place where somebody else has settled it: [{ id: 'house.kind.number', kind, house }]
   if (!may || !q?.folk || world.def(q.folk)?.kin === 'machine') return [];
   const n = Math.min(10, q.houses),
     soil = P.soil ?? 0.6,
@@ -31,6 +45,7 @@ function full(world, id) {
     add = (kind, h, many) => {
       if (may.includes(kind)) for (let i = 0; i < many; i++) l.push({ id: `${h}.${kind}.${i}`, kind, house: h }); // prettier-ignore
     },
+    winter = world.day % YEAR >= 0.75 * YEAR,
     rich = Math.floor(text(id, 1) * Math.min(3, n)); // the house with the cow, if anybody has one
   let cocks = 0;
   for (let h = 0; h < n; h++) {
@@ -42,6 +57,11 @@ function full(world, id) {
     if (h === rich) add('cow', h, r(h, 7) < 0.45 * soil ? (r(h, 8) < 0.2 ? 2 : 1) : 0);
     if (r(h, 9) < 0.25 + 0.3 * (1 - soil)) add('goat', h, 1 + Math.floor(2 * r(h, 10)));
     if (r(h, 11) < 0.28 * soil) add('sheep', h, 3 + Math.floor(3 * r(h, 12)));
+    if (r(h, 15) < 0.14) add('donkey', h, 1);
+    // pigs are fattened in the woods in autumn, and all but one salted when winter comes
+    if (r(h, 16) < 0.3) add('pig', h, winter ? 1 : 2 + Math.floor(2 * r(h, 19)));
+    if (r(h, 17) < 0.18 * soil) add('goose', h, 3 + Math.floor(3 * r(h, 20)));
+    if (h !== rich && r(h, 18) < 0.09 * soil) add('ox', h, 2);
     if (r(h, 13) < 0.38) add('dog', h, 1);
     if (r(h, 14) < 0.32) add('cat', h, 1);
   }
@@ -114,6 +134,7 @@ export function spend(world, id, { best = false, many = 1 } = {}) {
 }
 // Who of those who live there it belongs to: the oldest in that house, as people.js gives everybody a house.
 export function keeper(world, id, house) {
+  if (world.keeper) return world.keeper(id, house);
   const q = world.s.places[id],
     n = Math.max(1, Math.min(10, q.houses)),
     at = p => (p.house ?? (p.partner ? Math.min(p.id, p.partner) : p.parents[0] ? Math.min(...p.parents) : p.id)) % n, // prettier-ignore

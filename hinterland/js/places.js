@@ -84,6 +84,31 @@ export class Places {
         i < (q.from < 0 ? n : q.from + q.n),
     );
   }
+  // What the city's carriers were to bring to the houses of work today and have not set out with, for porters who are somebody (street/rules.js):
+  // where each load is, and the door it goes to. One they take on has by: 'porter', and is theirs to bring.
+  wants() {
+    const W = this.works;
+    if (!W) return [];
+    for (const l of W.w.loads.filter(l => l.by === 'porter')) W.arrive(l, false); // yesterday's, that never came
+    return W.w.loads
+      .filter(l => typeof l.by === 'number' && !l.taken && l.out > W.trade.day)
+      .map(({ id, what, from, to }) => {
+        const p = this.of[to];
+        return {
+          id,
+          what,
+          at: (SOURCES[from] ?? SOURCES.gate).slice(0, 2),
+          door: p ? this.polar(p, ...p.plan.door[0]) : SOURCES.brewhouse.slice(0, 2),
+        };
+      });
+  }
+  load(id) {
+    return this.works?.w.loads.find(l => l.id === id);
+  }
+  // Whether the nth of the city's people works in one of these, or drinks there.
+  static has(i) {
+    return i >= 700 && i < REGULAR + 24;
+  }
   // Whether nothing else should stand there, because it is somebody's way in.
   static clear(r, a) {
     const { tavern: t } = PLOTS;
@@ -151,7 +176,8 @@ export class Places {
   }
   // What there is a movement for, or else the nearest thing to it.
   #can(act = 'idle-a') {
-    return this.city.g.stage.moves?.has(act)
+    const { moves } = this.city.g.stage;
+    return moves?.has(act) || moves?.uses?.[act]
       ? act
       : ({ drink: 'sitting-idle', smith: 'hammering', bellows: 'farm-watering' }[act] ?? act);
   }
@@ -182,24 +208,32 @@ export class Places {
     for (const l of W.w.loads)
       if (l.by === i) {
         const day = (k * 6) / 100,
+          led = this.city.g.haulage?.has(`${this.city.name} ${i}`), // then it is not on their own back
+          room = led ? ((i % 5) - 2) * 3.4 : 0, // for a cart beside another cart
+          gear = led ? GEAR.none : GEAR.pack,
           gone = l.out - (from ?? day);
         if (gone > 0.06 || gone < -0.14) continue;
         if (gone > 0) {
           const [r, a, street] = l.from in SOURCES ? SOURCES[l.from] : SOURCES.gate;
-          return { r, a, act: 'interact', gear: GEAR.none, street };
+          return { r, a: a + room / r, act: 'interact', gear: GEAR.none, street };
         }
         const p = this.of[l.to];
         if (!p)
           return {
             r: SOURCES.brewhouse[0],
-            a: SOURCES.brewhouse[1],
+            a: SOURCES.brewhouse[1] + room / 97,
             act: 'interact',
-            gear: GEAR.pack,
+            gear,
             street: 97,
           };
+        if (led) {
+          // the donkey stays in the street, and what it has brought is taken off before the door
+          const [r, a] = this.polar(p, ...p.plan.door[0]);
+          return { r, a, act: 'interact', gear, street: p.turn ? 219 : 97, yaw: p.yaw + Math.PI };
+        }
         const s = p.plan.spots,
           q = s.look?.[1] ?? s.ostler?.[2] ?? s.server[0];
-        return this.#in(l.to, q, 'interact', { gear: GEAR.pack });
+        return this.#in(l.to, q, 'interact', { gear });
       }
     return null;
   }
@@ -228,7 +262,7 @@ export class Places {
             : h(1) < 0.8
               ? 'sitting-talking'
               : 'sitting-idle',
-        { seat: !stands, high: stands ? undefined : 0.76, inn: true },
+        { seat: !stands, high: stands ? undefined : plan.hearth.includes(q) ? 0.6 : 0.76, inn: true }, // on the knee, by the fire
       );
     }
     // by day two or three sit about with nothing to do, on the bench outside if the sun shines
@@ -240,7 +274,7 @@ export class Places {
         h(1) < 0.5 ? 'drink' : 'sitting-idle',
         {
           seat: true,
-          high: 0.76,
+          high: 0.6,
           ...(out ? { via: undefined } : {}),
         },
       );

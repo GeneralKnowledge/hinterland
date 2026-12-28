@@ -1,7 +1,7 @@
 // The brooks, laid a square at a time as one comes near: a line is walked along the bottom of each little valley and water put in it.
 import { Water } from 'base/water.js';
 import { smooth } from 'base/random.js';
-import { bed, brook, mere, meresNear } from './shire.js';
+import { bed, brook, mere, meresNear, fen, fensNear } from './shire.js';
 
 const TILE = 160,
   STEP = 8,
@@ -17,10 +17,11 @@ export class Brooks {
     this.loud = [];
     this.meres = new Map();
   }
-  // The meres are seen from further off than a brook is, so they come and go by themselves, each as wide as its own shore in every direction.
+  // The meres, and the fens, are seen from further off than a brook is, so they come and go by themselves, each as wide as its own shore in every direction.
   #still() {
     const { eye } = this.stage,
-      near = meresNear(eye.x, eye.z, 1500 + 3 * Math.min(1500, Math.max(0, eye.y - 100))),
+      up = Math.min(1500, Math.max(0, eye.y - 100)),
+      near = [...meresNear(eye.x, eye.z, 1500 + 3 * up), ...fensNear(eye.x, eye.z, 700 + 3 * up)],
       keep = new Set(near.map(m => m.id));
     for (const [k, e] of this.meres)
       if (!keep.has(k)) {
@@ -40,7 +41,8 @@ export class Brooks {
               const c = Math.cos(a),
                 s = Math.sin(a);
               let q = m.r * 0.5;
-              while (q < m.r * 2.4 && mere(m.x + c * q, m.z + s * q).e < m.r + 7) q += 2;
+              if (m.pools) while (q < m.r * 2.4 && fen(m.x + c * q, m.z + s * q).e < m.r + 1) q += 1;
+              else while (q < m.r * 2.4 && mere(m.x + c * q, m.z + s * q).e < m.r + 7) q += 2;
               return q;
             },
             undefined,
@@ -107,7 +109,21 @@ export class Brooks {
         for (const p of l)
           if (brook(...p).w > 0.12) all.at(-1).push(p);
           else if (all.at(-1).length) all.push([]);
-        return all.filter(q => q.length > 1);
+        return all.filter(q => q.length > 1).map(finer);
+      },
+      // more rows where it falls, a metre or so apart, or a step would be only a slope
+      finer = l => {
+        const m = [l[0]];
+        for (let k = 1; k < l.length; k++) {
+          const [a, b] = [l[k - 1], l[k]];
+          if (Math.abs(brook(...a).level - brook(...b).level) > 0.09)
+            for (let q = 1; q < 9; q++) {
+              const c = brook(a[0] + ((b[0] - a[0]) * q) / 9, a[1] + ((b[1] - a[1]) * q) / 9);
+              m.push([c.x, c.z]);
+            }
+          m.push(b);
+        }
+        return m;
       };
     for (const l of this.#lines(i * TILE, j * TILE).flatMap(wet)) {
       const y = l.map(p => brook(...p).level),
@@ -196,6 +212,12 @@ export class Brooks {
       const d = Math.hypot(m.x - x, m.z - z) || 1,
         k = Math.max(0, e - m.r) / d;
       l.push({ kind: 'shore', x: x + (m.x - x) * k, y: m.y, z: z + (m.z - z) * k, loud: 1 });
+    }
+    const { f, e: fe } = fen(x, z);
+    if (f && fe < f.r + 70) {
+      const d = Math.hypot(f.x - x, f.z - z) || 1,
+        k = Math.max(12, fe - f.r) / d;
+      l.push({ kind: 'shore', x: x + (f.x - x) * k, y: f.y, z: z + (f.z - z) * k, loud: 1 });
     }
     return l;
   }

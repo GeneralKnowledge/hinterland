@@ -1,23 +1,18 @@
 // Joins one street of a city (rules.js) to the city it is in (../city.js): gives its people bodies, says where each of them is this moment, tells the rules
 // what the traveller does, and offers what the traveller can do there. Nothing is kept here but what is drawn.
-import { GEAR } from 'base/crowd.js';
+import { GEAR, WEAR } from 'base/crowd.js';
 import { smooth, lerp, hash } from 'base/random.js';
 import { Street, BEGIN, DAWN, SHUT, PENCE } from './rules.js';
+import { pack, unpack } from './pack.js';
 import { Said } from './said.js';
 import { Look } from './look.js';
 
 const TAU = Math.PI * 2,
   FIRST = 3000, // their ids in the city begin here, far from its thousand
   PAST = 192, // how many days they have behind them when a game begins
-  // The colours one can afford (DYES in base/homes.js): wine and indigo at the top, sound cloth of one's own, things worn thin, wool as it grew.
-  DYE = {
-    seat: [13, 4, 3],
-    key: [7, 6, 2, 0],
-    tenant: [10, 9, 12, 11],
-    hand: [5, 14, 1, 5],
-    doorless: [8, 15],
-  },
+  MEANS = { seat: 1, key: 0.65, tenant: 0.45, hand: 0.25, doorless: 0 }, // what each rank can spend on clothes (base/clothes.js)
   out = a => Math.PI / 2 - a,
+  BARE = { gear: GEAR.none, wear: WEAR.helmet }, // a lantern wants a free hand
   many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const WHAT = { grain: 'a sack of grain', wood: 'firewood', yarn: 'a bale of yarn', leather: 'hides', clay: 'a sack of clay', tallow: 'tallow', staves: 'staves' }; // prettier-ignore
 
@@ -52,6 +47,7 @@ export class StreetLife {
     this.set = {
       ...this.opts,
       homes: this.homes(),
+      squares: city.quarter?.fabric?.open().squares,
       span: this.span,
       r: this.r,
       secs: city.secs,
@@ -62,6 +58,19 @@ export class StreetLife {
       // What the rest of the world does to the street, once it has caught up with today.
       dear: () => (this.late() ? 0 : (city.trade?.s.nodes[city.name]?.hunger ?? 0)),
       rain: () => !this.late() && (city.g.air?.rain ?? 0) > 0.3,
+      // What the city's tavern, smithy and stable lack (../places.js), for those who carry.
+      haul: {
+        wants: () => (this.late() ? [] : city.places.wants()),
+        takes: id => (city.places.load(id).by = 'porter'),
+        lift: id => {
+          const l = city.places.load(id);
+          return !!l && city.places.works.lift(l);
+        },
+        bring: (id, good) => {
+          const l = city.places.load(id);
+          if (l) city.places.works.arrive(l, good);
+        },
+      },
       closed: () => {
         if (this.late()) return null;
         const t = city.trade,
@@ -127,10 +136,11 @@ export class StreetLife {
     return !this.street || this.clock(this.city.g.date()) - this.street.now > 1.5;
   }
   save() {
-    return this.street ? structuredClone(this.street.s) : this.kept;
+    const s = this.street?.s ?? this.kept;
+    return s ? pack(s) : null;
   }
   load(s) {
-    this.kept = s ?? null;
+    this.kept = unpack(s) ?? null;
     this.street = null;
     this.bodies.clear();
     this.members = [];
@@ -186,9 +196,20 @@ export class StreetLife {
         m.job = guard ? 'guard' : 'townsman';
         m.leg = -1;
         m.tall = age < 16 ? 0.42 + 0.56 * smooth(0, 16, age) : 0.93 + 0.13 * m.q(3);
-        m.hood = rank === 'doorless' || (rank === 'hand' && m.q(10) < 0.4) ? 1 : 0;
-        const l = DYE[rank];
-        Object.assign(m.p, { name: p.name, born: -age, job: m.job, bold: p.bold * 0.4, dye: guard ? city.kind.def.dye : l[Math.floor(m.q(2) * l.length)], hood: m.hood }); // prettier-ignore
+        m.hood = rank === 'doorless' && m.q(10) < 0.5 ? 1 : 0;
+        Object.assign(m.p, {
+          name: p.name,
+          born: -age,
+          job: m.job,
+          bold: p.bold * 0.4,
+          dye: city.kind.def.dye, // their people's
+          hood: m.hood,
+          // what they have on follows from this; a guard's family has nothing of the guard's
+          trade: age < 14 ? 'child' : guard || h.trade !== 'guard' ? h.trade : 'townsman',
+          rank: MEANS[rank],
+          made: MEANS[street.wore(h)],
+          house: FIRST + parseInt(h.id.slice(1)),
+        });
         city.world.s.people[m.p.id] = m.p;
         return m;
       });
@@ -256,16 +277,57 @@ export class StreetLife {
     o.go = go;
     o.act = go ? null : act;
     o.gear = { spear: GEAR.spear, tool: GEAR.tool }[more?.gear] ?? GEAR.none;
-    if (go && (street.s.loads[m.id] || street.s.trays[m.id])) o.act = 'walk-carry';
+    // what is in their hands is held as such things are (base/uses.js), walking or standing
+    const id = street.s.loads[m.id],
+      haul = street.s.hauls?.[m.id]?.l.find(q => q.at === 1),
+      led = haul && city.g.haulage?.has(this.#donkey(m.id)); // then it is on the donkey
+    o.load = id ? street.s.orders.find(o => o.id === id)?.what : led ? null : haul?.what;
+    m.p.kit = more?.light ? BARE : undefined;
+    if (o.load === 'wood') o.act = 'armful';
+    else if (['casks', 'iron', 'hay'].includes(o.load)) o.gear = GEAR.pack;
+    else if (o.load) o.act = 'sack';
+    else if (street.s.trays[m.id]) o.act = 'tray';
+    else if (more?.light) o.act = 'lantern';
+    else if (go && more?.barrow) o.act = 'barrow';
+    else if (go && more?.bucket) o.act = 'bucket';
     o.hid = (!go && !!more?.in) || p.held > 0;
     o.more = more;
     return o;
   }
+  #donkey(id) {
+    return `${this.city.name} ${FIRST + id}`;
+  }
+  // Those who take loads to the city's houses of work, for ../haulage.js, which gives each a donkey. It waits where porters are hired until they
+  // come for it, and again when they have brought it back.
+  hauls() {
+    const { street, city } = this;
+    if (!street?.s.hauls || !this.today) return [];
+    const { s } = street;
+    return Object.entries(s.hauls).map(([id, d]) => {
+      const m = this.bodies.get(+id),
+        next = d.l.find(q => q.at < 2);
+      return {
+        id: this.#donkey(+id),
+        what: d.l.find(q => ['hay', 'grain', 'wood', 'casks'].includes(q.what))?.what ?? d.l[0].what,
+        due: !!next,
+        full: next?.at === 1,
+        up: (x, z) => city.up(x, z),
+        at: o => {
+          const [r, a] = d.tie;
+          return s.u >= d.from && s.u < d.to && m
+            ? this.where(m, o)
+            : Object.assign(o, { x: city.at.x + Math.cos(a) * r, z: city.at.z + Math.sin(a) * r, yaw: out(a), go: 0, hid: false }); // prettier-ignore
+        },
+      };
+    });
+  }
   #at([, , r, a]) {
     // a door in a yard or an alley is come to by its corners, however far from the street it is
-    const o = this.set.homes.find(o => o.via && Math.abs(o.r - r) < 0.01 && Math.abs(o.a - a) < 1e-4);
+    // so is the place beside it, where they work
+    const near = (q, b) => Math.abs(q - r) < 0.01 && Math.abs(b - a) < 1e-4,
+      o = this.set.homes.find(o => o.via && (near(o.r, o.a) || (o.by && near(...o.by))));
     if (o) return { r, a, street: this.r, via: o.via };
-    return { r, a, street: r > 176 ? (r > 205 ? 219 : this.r) : r > 100 ? 128 : r > 90 ? 97 : 84 };
+    return { r, a, street: r > 176 ? (r > 205 ? 219 : this.r) : r > 112 ? 128 : r > 90 ? 97 : 84 };
   }
   // Whoever has least makes way for whoever has most, and anybody for a sack. Those who are passed step back and nod.
   aside(l) {
@@ -274,7 +336,7 @@ export class StreetLife {
     const C = this.city.at;
     for (const e of l) {
       const { m, o } = e;
-      if (o.hid || m.rank === 'seat' || o.load || o.act === 'in') continue;
+      if (o.hid || m.rank === 'seat' || o.load || e.tray || o.act === 'in') continue;
       for (const b of big) {
         if (b === e) continue;
         const d = Math.hypot(b.o.x - o.x, b.o.z - o.z);
@@ -301,8 +363,7 @@ export class StreetLife {
       const e = (l[i] ??= { o: {} });
       e.m = m;
       this.where(m, e.o);
-      const o = street.s.orders.find(o => o.id === street.s.loads[m.id]);
-      e.o.load = e.load = o?.what ?? null;
+      e.load = e.o.load;
       e.tray = street.s.trays[m.id];
       e.more = e.o.more;
       e.tall = m.tall;

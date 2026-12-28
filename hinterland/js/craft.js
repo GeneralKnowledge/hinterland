@@ -75,11 +75,12 @@ export class Craft {
     beasts.hunt = {
       brave: 0.022,
       fire: (x, z) => this.fire(x, z),
-      off: () => !!g.st.out || g.lift() > 0 || g.busy(),
+      off: () => !!g.st.out || g.lift() > 0 || g.busy() || g.wild.spared(),
       smell: () => g.st.bag.food > 0,
       bite: (b, n) => g.fight.bitten(b, n * (g.st.sword === 2 ? 0.8 : 1)),
     };
     g.woods.wild.hunt = beasts.hunt;
+    g.smalls.hunt = beasts.hunt;
     beasts.onRush = () => g.sound.whoosh?.();
   }
   // Is this ground under one of the cabins, and is that tree the corner of one?
@@ -157,7 +158,7 @@ export class Craft {
       { roads, one } = this.g,
       at = o => Math.hypot(o.x - st.x, o.z - st.z),
       me = 'you';
-    for (const b of [...this.beasts.dead, ...this.g.woods.wild.dead])
+    for (const b of [...this.beasts.dead, ...this.g.woods.wild.dead, ...this.g.smalls.dead])
       if (b.meat && at(b) < 2.6)
         l.push({
           d: at(b) * 0.5,
@@ -431,6 +432,16 @@ export class Craft {
     if (town && roads.opinion(town.side) < -0.15) return `${town.name} will not have you build here.`;
     return null;
   }
+  #walled(x, z, R) {
+    const { sample, solidAt } = this.g;
+    for (const r of [0, R / 2, R])
+      for (let i = 0; i < 8; i++) {
+        const u = x + Math.cos(i * 0.785) * r,
+          w = z + Math.sin(i * 0.785) * r;
+        if (solidAt(u, sample(u, w) + 0.5, w)) return true;
+      }
+    return false;
+  }
   // The same for an outline somebody has drawn (base/sketch.js): { why } when it can't be, and otherwise { line, wood }.
   judge(plan) {
     const { pts, trees, door } = plan,
@@ -578,16 +589,6 @@ export class Craft {
       6,
     );
     return o;
-  }
-  #walled(x, z, R) {
-    const { sample, solidAt } = this.g;
-    for (const r of [0, R / 2, R])
-      for (let i = 0; i < 8; i++) {
-        const u = x + Math.cos(i * 0.785) * r,
-          w = z + Math.sin(i * 0.785) * r;
-        if (solidAt(u, sample(u, w) + 0.5, w)) return true;
-      }
-    return false;
   }
   town(x, z) {
     const { trade } = this,

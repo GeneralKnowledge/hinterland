@@ -7,6 +7,7 @@ import { PART, LANDS } from './moves.js';
 // [name, side (-1 left, 1 right, 0 middle), the part of moves.js that carries it, from, to (at rest), radius]
 const BODY = [
   ['head', 0, PART.head, [0, 1.56, 0], [0, 1.7, 0], 0.105],
+  ['neck', 0, PART.chest, [0, 1.47, 0], [0, 1.53, 0.005], 0.055],
   ['chest', 0, PART.chest, [0, 1.2, 0], [0, 1.4, 0], 0.17],
   ['belly', 0, PART.hips, [0, 0.95, 0], [0, 1.1, 0], 0.155],
   ['arm', -1, PART.armL, [-0.19, 1.4, 0], [-0.222, 1.13, 0], 0.07],
@@ -20,6 +21,8 @@ const BODY = [
 ];
 // Where the shield sits on the left forearm at rest, facing outwards; crowd.js draws it there.
 export const BOARD = { at: [-0.3, 1.0, 0], out: [-1, 0, 0], r: 0.33 };
+// A tall one hangs there across the arm: how far it goes up and down from the middle of the arm when that is held in front, and half its width.
+export const TALL = { up: 0.36, low: 0.76, wide: 0.33 };
 // The thing in the right hand at rest, by GEAR: from and to. A spear stands beside its owner, the others point the way the hand does.
 export const HELD = {
   0: [
@@ -74,8 +77,9 @@ function near(a, b, c, d) {
   const t = clamp((B * s + E) / C, 0, 1);
   s = clamp((B * t - D) / A, 0, 1);
   const p = along(a, b, s),
-    q = sub(p, along(c, d, t));
-  return [dot(q, q), p];
+    m = along(c, d, t),
+    q = sub(p, m);
+  return [dot(q, q), p, m];
 }
 export class Solid {
   // caps: [{ part, side, a, b, r }]; blade: { a, b } or null, guard: whether it is held in the way; shield: { at, out, r } or null.
@@ -103,6 +107,12 @@ export class Solid {
       const m = w(PART.foreL, BOARD.at),
         n = sub(w(PART.foreL, [BOARD.at[0] - 1, BOARD.at[1], BOARD.at[2]]), m);
       shield = { at: m, out: n.map(v => v / tall), r: BOARD.r * tall };
+      if (board === 'tall') {
+        const way = p => sub(w(PART.foreL, p), m).map(v => v / tall);
+        shield.down = way([BOARD.at[0], BOARD.at[1], BOARD.at[2] + 1]);
+        shield.across = way([BOARD.at[0], BOARD.at[1] + 1, BOARD.at[2]]);
+        shield.k = tall;
+      }
     }
     return new Solid({ caps, blade: h && { a: w(PART.grip, h[0]), b: w(PART.grip, h[1]) }, shield, guard });
   }
@@ -115,6 +125,12 @@ export class Solid {
     if (p * q > 0 && Math.min(Math.abs(p), Math.abs(q)) > thick) return null;
     const m = along(a, b, Math.abs(p - q) < 1e-6 ? 0.5 : clamp(p / (p - q), 0, 1)),
       e = sub(m, S.at);
+    if (S.down) {
+      const v = dot(e, S.down) / S.k,
+        u = Math.abs(dot(e, S.across)) / S.k,
+        t = thick / S.k;
+      return v > -TALL.up - t && v < TALL.low + t && u < TALL.wide + t ? m : null;
+    }
     return dot(e, e) < (S.r + thick) ** 2 ? m : null;
   }
   // What a thing that lies from a to b touches now: { part, side, x, y, z }, or null. wide: how far away a weapon held up still catches it.
@@ -128,11 +144,11 @@ export class Solid {
     let best = null,
       least = 1e9;
     for (const c of this.caps) {
-      const [dd, p] = near(a, b, c.a, c.b),
+      const [dd, p, m] = near(a, b, c.a, c.b),
         k = Math.sqrt(dd) - c.r - thick;
       if (k < 0 && k < least) {
         least = k;
-        best = { part: c.part, side: c.side, x: p[0], y: p[1], z: p[2] };
+        best = { part: c.part, side: c.side, x: p[0], y: p[1], z: p[2], m };
       }
     }
     return best;
@@ -157,9 +173,13 @@ export class Solid {
           t = this.touch(along(a0, a1, u), along(b0, b1, u), thick);
         if (!t) continue;
         const v = sub(b1, b0),
-          l = Math.hypot(...v) || 1;
+          l = Math.hypot(...v) || 1,
+          // how straight it comes: 1 at the middle of what it meets, 0 when it only slides past
+          e = t.m && sub(t.m, [t.x, t.y, t.z]),
+          g = e && Math.hypot(...e);
         return {
           ...t,
+          square: g > 1e-6 ? Math.max(0, dot(v, e) / (l * g)) : 1,
           dx: v[0] / l,
           dy: v[1] / l,
           dz: v[2] / l,
@@ -171,7 +191,7 @@ export class Solid {
   }
   // The middle of the trunk, and how high the head is.
   get mid() {
-    return along(this.caps[1].a, this.caps[2].b, 0.5);
+    return along(this.caps[2].a, this.caps[3].b, 0.5);
   }
   get high() {
     return this.caps[0].b[1];

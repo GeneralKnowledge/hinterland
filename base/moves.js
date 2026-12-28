@@ -339,17 +339,19 @@ export class Moves {
     out[q + 7] = 1;
   }
   // A table of finished poses for people too far off to be worth mixing: every clip named, a row a moment. at[name] = [first row, rows, seconds].
+  // names: of clips, or { name, long, pose(moves, t, out, o), level } for what is not simply one of them.
   table(names, rate = 10) {
     const rows = [];
     const at = {};
     for (const n of names) {
-      const long = CLIPS[n][2],
+      const long = n.long ?? CLIPS[n][2],
         k = Math.max(2, Math.round(long * rate));
-      at[n] = [rows.length, k, long];
+      at[n.name ?? n] = [rows.length, k, long];
       for (let i = 0; i < k; i++) rows.push([n, (i / k) * long]);
     }
     const d = new Float32Array(rows.length * PARTS * 8);
     rows.forEach(([n, t], i) => {
+      if (n.pose) return void this.write(n.pose(this, t, d, i * PARTS * 8), d, i * PARTS * 8, n.level ?? 0);
       const a = this.sample(n, t);
       if (/^walk/.test(n)) this.stretch(a, 1.25);
       this.write(a, d, i * PARTS * 8, /^polearm/.test(n) ? 0 : 1);
@@ -511,7 +513,7 @@ export class Jolts {
         q[5] = Math.max(-14, Math.min(14, q[5] + turn * f));
       };
     this.on = true;
-    if (part === 'head') {
+    if (part === 'head' || part === 'neck') {
       add(head, 14, -x * 9);
       add(chest, 4, -x * 2);
     } else if (part === 'leg') {
@@ -632,6 +634,28 @@ export function hurt(moves, a, k, { face = 1 }, t, out, o) {
     moves.reach(a, 1, to, [0.9, -0.1, -0.5], out, o, k * face);
   }
 }
+// One of two who walk side by side, an arm round the other. side: -1 for whoever has the other on their left, 1 on their right; hurt: it is they who lean.
+function leans(moves, a, k, { side, hurt }, t, out, o) {
+  moves.spin(a, [PART.chest, PART.head], [0, 0, 1], (hurt ? -0.2 : 0.05) * side * k);
+  const i = side < 0 ? 0 : 1;
+  moves.reach(
+    a,
+    i,
+    hurt ? [side * 0.52, 1.46, -0.02] : [side * 0.42, 1.06, 0.12],
+    [side * 0.6, -0.5, 0.4],
+    out,
+    o,
+    k,
+  );
+}
+// Bent over somebody on the ground whom they pull along by the shoulders, or are only looking at.
+function drags(moves, a, k, _, t, out, o) {
+  moves.turn(a, [PART.chest], -0.85 * k);
+  moves.turn(a, [PART.hips], -0.25 * k);
+  moves.turn(a, [PART.thighL, PART.thighR], 0.3 * k);
+  for (const s of [-1, 1])
+    moves.reach(a, s < 0 ? 0 : 1, [s * 0.2, 0.52, -0.66], [s * 0.5, 0.3, 0.6], out, o, k);
+}
 // Arms that hold something in the way of a blow, by k: a shield on the left, or what is in the right hand. side: -1 to 1, where the blow comes from as they see
 // it (1 is their right); high: -1 at the legs, 1 at the head.
 export function ward(moves, a, k, { shield, both }, side, high) {
@@ -669,6 +693,8 @@ export function ward(moves, a, k, { shield, both }, side, high) {
 const HOLDS = [
   ['braced', braced],
   ['hurt', hurt],
+  ['leans', leans],
+  ['drags', drags],
 ];
 export class Mover {
   constructor(id) {
@@ -753,7 +779,7 @@ export class Mover {
       else if (p.stung && !this.stung && !this.stay && (p.jolt ? p.jolt.force > 0.4 : !(this.busy > 0.4)))
         this.once(
           p.jolt
-            ? p.jolt.part === 'head'
+            ? p.jolt.part === 'head' || p.jolt.part === 'neck'
               ? 'hit-head'
               : 'hit-chest'
             : hash(p.id, Math.floor(time * 4), 931) < 0.5

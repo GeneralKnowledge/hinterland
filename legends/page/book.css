@@ -1,0 +1,91 @@
+/* The look of the books. The names of the colours and the letters are the ones all of Hinterland's screens share. */
+.books {
+  --paper: #ecdfc0; --paper2: #e0cfa8; --ink: #2a1d12; --soft: #6b5540; --red: #9b1f14; --blue: #234a6d; --table: #2b1c13;
+  --text: Grenze, Georgia, serif; --title: 'Grenze Gotisch', Grenze, Georgia, serif;
+  position: relative; min-height: 100%; background: var(--table); color: var(--ink); font: 400 19px/1.5 var(--text);
+}
+.books.night { --paper: #2b2219; --paper2: #221a13; --ink: #ead9b6; --soft: #b39d7c; --red: #ec7a63; --blue: #93bfe2; --table: #110b07; }
+.books * { box-sizing: border-box; min-width: 0; }
+.books button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: start; cursor: pointer; border-radius: 0; }
+.books button:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+.books h1, .books h2, .books h3 { font-family: var(--title); font-weight: 600; line-height: 1.05; margin: 0; text-wrap: balance; }
+
+/* the table with the pile on it */
+.books .table { min-height: 100vh; padding: clamp(22px, 5vw, 56px) max(16px, 5vw) 40px; display: grid; gap: 34px 60px; align-content: center; color: #f0dfb8;
+  background: repeating-linear-gradient(91deg, #0000 0 170px, #0005 170px 173px), repeating-linear-gradient(89.4deg, #fff0 0 9px, #ffffff06 9px 11px), linear-gradient(#3a261a, #24170f); }
+.books .table h1 { font-size: clamp(42px, 8vw, 68px); }
+.books .table p { margin: 10px 0 0; max-width: 34em; color: #d9c49a; }
+.books .pile { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 620px; margin-inline: auto; }
+.books .spine { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: var(--w); height: var(--h); margin-left: var(--x); padding: 0 34px; color: #f5e3b5;
+  background: linear-gradient(#fff3, #fff0 22%, #0000 60%, #0008), var(--c); border-radius: 5px 9px 9px 5px; box-shadow: 0 5px 9px #0009; }
+.books .spine::before, .books .spine::after { content: ''; position: absolute; top: 0; bottom: 0; width: 7px; background: linear-gradient(#fff6, #fff1 30%, #0004); border-inline: 1px solid #0005; }
+.books .spine::before { left: 14px; } .books .spine::after { right: 14px; }
+.books .spine b { font: 600 clamp(19px, 5vw, 25px)/1 var(--title); text-shadow: 0 1px 1px #000a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.books .spine i { flex: none; font: 400 16px/1 var(--text); opacity: .85; }
+.books .spine:hover, .books .spine:focus-visible { translate: -10px 0; }
+.books .spine:focus-visible { outline-color: #f5e3b5; }
+.books .stories { list-style: none; padding: 0; margin: 12px 0 0; }
+.books .stories button { width: 100%; min-height: 46px; padding: 8px 0; font-size: 20px; line-height: 1.2; border-bottom: 1px solid #f0dfb833; }
+.books .stories button:hover { color: #fff; }
+.books .table h2 { font-size: 27px; }
+@media (max-width: 480px) { .books .spine i { display: none; } }
+@media (min-width: 900px) { .books .table { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: center; } .books .table .pile { grid-row: 1 / 3; grid-column: 2; } .books .table .first { align-self: end; } .books .table .next { align-self: start; } }
+
+/* an open book */
+.books .open { min-height: 100vh; max-width: 1180px; margin-inline: auto; background: var(--paper); box-shadow: 0 0 40px #000a; display: grid; grid-template-rows: auto 1fr; }
+.books .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px max(18px, 3vw); border-bottom: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); }
+.books .bar button { min-height: 46px; padding-inline: 4px; color: var(--soft); }
+.books .bar button:hover { color: var(--red); }
+.books .inside { display: grid; }
+.books .marks { padding: 22px max(18px, 3vw); }
+.books .marks h1 { color: var(--red); font-size: clamp(38px, 7vw, 50px); }
+.books .marks p { margin: 6px 0 16px; color: var(--soft); }
+.books .marks ol { list-style: none; margin: 0; padding: 0; }
+.books .marks li button { position: relative; width: 100%; min-height: 46px; padding: 9px 0 9px 30px; line-height: 1.25; border-top: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.books .marks li button::before { content: ''; position: absolute; left: 0; top: 14px; width: 22px; height: 16px; background: currentColor; opacity: 0; -webkit-mask: var(--hand) center/contain no-repeat; mask: var(--hand) center/contain no-repeat; }
+.books .marks li button:hover::before, .books .marks li button:focus-visible::before, .books .marks li button[aria-current]::before { opacity: 1; color: var(--red); }
+.books .marks li button[aria-current] { color: var(--red); }
+.books .leaf { padding: clamp(22px, 4vw, 52px) max(18px, 4vw) 40px; }
+.books .leaf > h2 { color: var(--red); font-size: clamp(36px, 7vw, 48px); margin-bottom: 18px; }
+.books .leaf h3 { color: var(--red); font-size: 26px; margin: 26px 0 2px; }
+.books .leaf p { margin: 0 0 14px; max-width: 36em; }
+.books .leaf > h2 + p::first-letter { font: 600 3.6em/.74 var(--text); color: var(--red); float: left; padding: 5px 7px 0 0; }
+.books .leaf p.by { color: var(--soft); font-style: italic; font-size: 17px; line-height: 1.35; margin: -8px 0 16px; padding-left: 18px; }
+.books .leaf ul:not(.tree, .tree ul) { list-style: none; margin: 0; padding: 0; max-width: 36em; }
+.books .leaf ul:not(.tree, .tree ul) > li { padding: 10px 0; border-top: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.books .who { display: inline; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--red) 55%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.books .who:hover { color: var(--red); }
+.books .ask { display: block; min-height: 44px; padding: 6px 0; color: var(--blue); font-style: italic; }
+.books .ask:hover { text-decoration: underline; }
+.books .leaf p.truth, .books .card p.truth { color: var(--blue); padding-left: 18px; border-left: 2px solid var(--blue); margin: 0 0 16px; }
+.books .turn { display: flex; justify-content: space-between; gap: 20px; margin-top: 30px; padding-top: 10px; border-top: 2px solid var(--ink); }
+.books .turn button { min-height: 48px; color: var(--red); line-height: 1.2; }
+.books .turn button:last-child { text-align: end; margin-left: auto; }
+.books.reading .marks { display: none; }
+@media (min-width: 900px) { .books .inside { grid-template-columns: 340px minmax(0, 1fr); } .books.reading .marks { display: block; } .books .marks { border-right: 1px solid color-mix(in srgb, var(--ink) 20%, transparent); background: var(--paper2); } .books .bar .list { display: none; } }
+
+/* the family, as a branching line */
+.books .tree, .books .tree ul { list-style: none; margin: 0; padding: 0; max-width: none; }
+.books .tree li { position: relative; padding: 0 0 0 18px; border: 0; }
+.books .tree > li { padding-left: 0; }
+.books .tree ul > li::before { content: ''; position: absolute; left: 3px; top: -8px; width: 13px; height: 25px; border-left: 2px solid var(--soft); border-bottom: 2px solid var(--soft); border-bottom-left-radius: 9px; }
+.books .tree ul > li:not(:last-child)::after { content: ''; position: absolute; left: 3px; top: 0; bottom: 0; border-left: 2px solid var(--soft); }
+.books .tree ul > li { padding-block: 0; }
+.books .tree div { padding: 4px 0 4px 2px; line-height: 1.3; }
+.books .tree .who { text-decoration: none; font-weight: 600; padding-block: 6px; }
+.books .tree .gone { font-weight: 400; color: var(--soft); }
+.books .tree small { font-size: 16px; color: var(--soft); } .books .tree small .who { font-weight: 400; }
+.books .tree em { color: var(--red); }
+
+/* somebody's card */
+.books .veil { position: fixed; inset: 0; z-index: 5; background: #0a0603b0; display: grid; align-items: end; justify-items: center; }
+.books .card { width: min(560px, 100%); max-height: 88%; overflow: auto; overscroll-behavior: contain; background: var(--paper); padding: 20px max(20px, 4vw) 26px; box-shadow: 0 -4px 30px #000b; }
+@media (min-width: 700px) { .books .veil { align-items: center; } }
+.books .card h2 { color: var(--red); font-size: 38px; }
+.books .card p { margin: 6px 0; }
+.books .card .soft { color: var(--soft); }
+.books .card dl { display: grid; grid-template-columns: 3.2em 1fr; gap: 6px 10px; margin: 14px 0; line-height: 1.35; }
+.books .card dt { color: var(--red); } .books .card dd { margin: 0; }
+.books .card .shut { min-height: 48px; width: 100%; text-align: center; margin-top: 10px; border: 2px solid var(--ink); }
+.books .card .shut:hover { background: var(--ink); color: var(--paper); }
+@media (prefers-reduced-motion: no-preference) { .books .spine { transition: translate .15s; } }

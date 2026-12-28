@@ -140,12 +140,12 @@ if (look) {
     inputs = list.flatMap(s => ['-framerate', String(fps), '-i', path.join(dir(s), '%04d.jpg')]);
   let chain = '',
     last = '[0:v]',
-    at = list[0].seconds;
+    at = frames(list[0]) / fps; // in whole pictures, or a shot ends before the next has begun
   list.slice(1).forEach((s, i) => {
-    const d = cut.fade?.[s.name] ?? 1 / fps;
+    const d = Math.round((cut.fade?.[s.name] ?? 1 / fps) * fps) / fps;
     chain += `${last}[${i + 1}:v]xfade=transition=${cut.how?.[s.name] ?? 'fade'}:duration=${d}:offset=${(at - d).toFixed(4)}[v${i}];`;
     last = `[v${i}]`;
-    at += s.seconds - d;
+    at += frames(s) / fps - d;
   });
   const more = (px !== 1 ? `,scale=${w}:${h}:flags=lanczos` : '') + (cut.grade ? `,${cut.grade}` : '');
   chain += `${last}format=yuv420p,fade=t=in:d=${cut.in ?? 1},fade=t=out:st=${(at - (cut.out ?? 1.5)).toFixed(3)}:d=${cut.out ?? 1.5}${more}[v]`;

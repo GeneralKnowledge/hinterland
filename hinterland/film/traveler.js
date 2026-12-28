@@ -185,12 +185,30 @@ export const shots = [
           const d = Math.hypot(q.x - p.x, q.z - p.z);
           if (d < near) [near, one] = [d, q];
         }
-      const u = [(p.x - one.x) / near, (p.z - one.z) / near];
+      // From wherever there is neither a rise nor a tree between them and the lens.
+      let u = null,
+        least = 1e9;
+      for (let k = 0; k < 48; k++) {
+        const a = (k * Math.PI) / 24,
+          v = [Math.sin(a), Math.cos(a)],
+          at = r => [one.x + v[0] * r, one.z + v[1] * r],
+          y = g.sample(...at(18)) + 2.1,
+          foot = g.sample(one.x, one.z) + 0.6;
+        let bad = Math.max(0, Math.abs(y - foot - 1.5) - 1.5);
+        for (let r = 3; r < 21; r += 1.5) {
+          const [x, z] = at(r);
+          bad +=
+            4 * Math.max(0, g.sample(x, z) + 0.7 - (foot + ((y - foot) * r) / 18)) +
+            3 * g.walls(x, z, 0.9).length;
+        }
+        if (bad < least) [least, u] = [bad, v];
+      }
       now.deer = one;
       return { x: one.x + u[0] * 46, z: one.z + u[1] * 46, yaw: Math.atan2(u[0], u[1]) };
     },
     who: true,
-    bright: 1.6,
+    low: 2.1,
+    bright: 1.05,
     grade: 'gold',
     cast: {
       deer: g => () => ({ ...now.deer, y: g.sample(now.deer.x, now.deer.z), yaw: 0, tall: 1, sit: 0 }),
@@ -199,8 +217,8 @@ export const shots = [
     hand: 0.8,
     stop: 2,
     cam: [
-      { at: [0.2, 2.1, -28], look: ['deer', 1.15], fov: 16 },
-      { at: [1.4, 2.1, -28.5], look: ['deer', 1.15], fov: 13 },
+      { at: [0.4, 2.3, -28], look: ['deer', 1.05], fov: 18, frame: [0.3, 0] },
+      { at: [-0.8, 2.6, -28.4], look: ['deer', 1.05], fov: 15, frame: [0.22, 0] },
     ],
   },
   {
@@ -377,6 +395,7 @@ export const shots = [
     from: () => CAMP,
     who: true,
     set: camp,
+    end: g => (g.st.tent = 1), // he takes it along
     each: sit,
     ease: 'even',
     hand: 0.3,
@@ -393,6 +412,7 @@ export const shots = [
     from: () => CAMP,
     who: true,
     set: camp,
+    end: g => (g.st.tent = 1), // he takes it along
     each: sit,
     ease: 'even',
     hand: 0.4,
@@ -410,6 +430,7 @@ export const shots = [
     from: () => CAMP,
     who: true,
     set: camp,
+    end: g => (g.st.tent = 1), // he takes it along
     each: sit,
     rush: 0.5,
     ease: 'soft',
@@ -442,7 +463,11 @@ export const shots = [
   },
 ];
 
+const words = (text, size, y, from, to) =>
+  `drawtext=font=serif:text='${text}':fontsize=h*${size}:fontcolor=white:x=(w-text_w)/2:y=h*${y}:shadowcolor=black@0.35:shadowx=1:shadowy=2:` +
+  `alpha='clip((t-${from})/1.2,0,1)*clip((${to}-t)/0.9,0,1)'`;
 export const cut = {
+  grade: words('T H E   T R A V E L E R', 0.085, 0.44, 1.8, 5.2),
   fade: { boots: 0.8, crest: 0.5, supper: 0.5, ridge: 0.8, camp: 1, lapse: 0.8, leave: 1.2 },
   in: 1.5,
   out: 2.5,

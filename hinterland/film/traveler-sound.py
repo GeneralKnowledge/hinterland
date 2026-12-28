@@ -17,6 +17,7 @@ STEPS = {"boots": [.08, .71, 1.38, 2], "path": [.29, .92, 1.54, 2.17, 2.83, 3.46
          "leave": [.46, 1.13, 1.83, 2.46, 3.08, 3.75, 4.38, 5.08, 5.71, 6.38, 7.04, 7.71]}
 at, end, t = {}, {}, 0
 for name, long, fade in SHOTS:
+    long, fade = round(long * 24) / 24, round(fade * 24) / 24
     t -= (fade or 1 / 24) if t else 0
     at[name], end[name] = t, t + long
     t += long

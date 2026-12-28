@@ -184,6 +184,8 @@ export class People {
       // within: a name for what is inside, so that nobody goes out and in again to get from one spot in it to another.
       // act: what they do there; carry: what they bring; seat: what they sit on (seat.js); says: what they tell whoever stops beside them;
       // turns: a round they walk instead of staying, [{ x, z, stay, act, look, carry, fast, up }] as rounds.js has them, up: how high above the ground.
+      // live: instead of at and turns, for those who do something together: live(day, secs) says where they are at that very moment, { x, z, yaw, act,
+      // look, seat, going }. secs: how many seconds a day has. The same function for as long as it is the same thing they do.
       case 'there':
       case 'on their knees': {
         const own = ([x, z]) => [x - h.x, z - h.z];
@@ -206,8 +208,13 @@ export class People {
       now = fire(at),
       was = fire(from);
     if (now === 'travelling' || was === 'travelling') return null;
-    const A = this.#spot(p, h, was, k - 1, from),
-      B = this.#spot(p, h, now, k, at);
+    const live = at.live?.(day, this.secs),
+      left = from.live && from.live !== at.live && from.live(t0, this.secs),
+      B = this.#spot(p, h, now, k, live ? { at: [live.x, live.z] } : at),
+      A =
+        live && from.live === at.live
+          ? B
+          : this.#spot(p, h, was, k - 1, left ? { at: [left.x, left.z] } : from);
     // Whoever is somewhere in the way of these goes round it: h.shut, [{ x, z, r }] from the middle of the place.
     if (h.shut)
       for (const q of [A, B])
@@ -225,7 +232,7 @@ export class People {
     const far = legs,
       gone = (day - t0) * this.secs,
       v = Math.max(1.25, far / (SLOT * this.secs * 0.8)),
-      u = far < 0.05 ? 1 : Math.min(1, (gone * v) / far);
+      u = far < 0.05 || A === B ? 1 : Math.min(1, (gone * v) / far);
     let m = u * far,
       i = 1,
       l = 0;
@@ -256,10 +263,13 @@ export class People {
         uses &&
         u >= 1 &&
         !B[4] &&
+        !live &&
         (there
           ? at.turns?.map(q => ({ ...q, x: q.x - h.x, z: q.z - h.z, look: q.look && [q.look[0] - h.x, q.look[1] - h.z] })) // prettier-ignore
           : rounds(p, h, now, B, r, hour)),
-      n = turns && pace(turns, gone - far / v, SLOT * this.secs - far / v);
+      n = live
+        ? u >= 1 && { ...live, x: live.x - h.x, z: live.z - h.z, look: live.look && [live.look[0] - h.x, live.look[1] - h.z] } // prettier-ignore
+        : turns && pace(turns, gone - far / v, SLOT * this.secs - far / v);
     if (n) ({ x, z } = n);
     if ((u < 1 || n?.going) && !n?.up) {
       for (const m of h.plots.slice(0, h.drawn)) {
@@ -287,8 +297,9 @@ export class People {
     const yaw =
         u < 1
           ? Math.atan2(-dx, -dz)
-          : n && (n.going || !n.look)
-            ? (n.yaw ?? hash(p.id, k + n.i, 896) * 6.283)
+          : n && (n.going || !n.look || live)
+            ? (n.yaw ??
+              (n.look ? Math.atan2(x - n.look[0], z - n.look[1]) : hash(p.id, k + (n.i ?? 0), 896) * 6.283))
             : n
               ? Math.atan2(x - n.look[0], z - n.look[1])
               : now === 'by the fire'
@@ -307,7 +318,7 @@ export class People {
       doing: now,
       task: B[6],
       act: u < 1 ? (uses && ((there && at.carry) || bring([was, A[6]], [now, B[6]], r, hour))) || undefined : n?.act ? n.act : there && !n?.going ? at.act : undefined, // prettier-ignore
-      seat: there && u >= 1 && !n?.going ? at.seat : undefined,
+      seat: there && u >= 1 && !n?.going ? (n?.seat ?? at.seat) : undefined,
       says: there ? at.says : undefined,
       lift: n?.up,
     };

@@ -23,7 +23,7 @@ about 220 KB (it was 430); trade and war with their whole history are at about 1
 
 A number may turn into somebody (a soldier is sent out), and that is the only way in. Far places stay as cheap as they are: whole days at once, no walking, no bodies.
 
-The generator (`history/`) is the exception, and no rule for the game: it is fast enough to live every one of its 5,000 to 18,000 people one by one, from birth to death. The game
+The generator (`history/`) is the exception, and no rule for the game: it is fast enough to live every one of its 4,000 to 18,000 people one by one, from birth to death. The game
 still has the three kinds, so most people of a grown world become numbers when it is brought in. (Reuben, 28 December 2026.)
 
 Turning a number into somebody never makes anybody new: ten soldiers out of a garrison of 100 leave 90, and whoever comes home and is let go of is counted again.

@@ -24,7 +24,7 @@ and changes nothing there. It is a map, not a place to walk in.
 
 - **The time-lapse** (play, or drag along the years) is a permanent part of this tool (Reuben, 28 December 2026), not a demonstration. `film` in a world is
   what it is played from, so every finished and every kept world has it.
-- **Every person here is simulated one by one**, from birth or arrival to death: the 5,000 to 18,000 people of a world at year 150 are records with parents, homes and
+- **Every person here is simulated one by one**, from birth or arrival to death: the 4,000 to 18,000 people of a world at year 150 are records with parents, homes and
   marriages, not a number that stands for them. That is how this tool works, and asks nothing of the game: there people are somebody, a number, or a figure
   in the crowd (`hinterland/DECISIONS.md`). Whoever brings a world into the game may count most of its people as numbers and keep the records of a few.
 

@@ -6,7 +6,7 @@ import { WANTS, season } from './life.js';
 
 const up = s => s[0].toUpperCase() + s.slice(1);
 export const list = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : (l[0] ?? ''));
-export const goods = store => Object.entries(store).filter(([, n]) => n >= 1).map(([c, n]) => named(c, Math.floor(n))); // prettier-ignore
+export const goods = store => Object.entries(store).filter(([c, n]) => n >= 1 && CROPS[c]).map(([c, n]) => named(c, Math.floor(n))); // prettier-ignore
 export class Said {
   constructor(farms, town) {
     Object.assign(this, { farms, town }); // town(o): what the market they go to is called

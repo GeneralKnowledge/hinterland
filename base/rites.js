@@ -186,7 +186,7 @@ export const same = (a, b) => a.for === b.for && a.act === b.act && a.to === b.t
 export const apart = (a, b) =>
   ['for', 'act', 'to', 'when', 'gift', 'mark'].filter(k => (a[k] ?? null) !== (b[k] ?? null)).length / 6;
 
-const HERE = { hill: 'on the hill', shore: 'by the water', 'old tree': 'under the oldest tree', 'standing stone': 'at the standing stone', fire: 'round a fire', field: 'at the edge of the field', wood: 'out in the wood', grave: 'at the grave', shrine: 'at the shrine' }, // prettier-ignore
+const HERE = { hill: 'on the hill', shore: 'by the water', 'old tree': 'under the oldest tree', 'standing stone': 'at the standing stone', fire: 'round a fire', field: 'at the edge of the field', wood: 'out in the wood', grave: 'at the grave', shrine: 'at the shrine', church: 'in the church' }, // prettier-ignore
   GIVES = { bread: 'leave bread', milk: 'pour out milk', eggs: 'leave eggs', coin: 'leave a coin', hen: 'kill a hen' }; // prettier-ignore
 const list = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]);
 // "dance and beat on pots on the hill when the moon is full, and leave bread for the moon". name: how to call the dead it is for.

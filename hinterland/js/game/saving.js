@@ -48,6 +48,7 @@ export function saving(g) {
       p.load(l[p.name]);
     }
     g.healing.clear();
+    g.churchyard.clear();
     g.creed.was = g.creed.draft = null;
     g.traps.clear();
     g.quarry.clear();
@@ -57,6 +58,7 @@ export function saving(g) {
     standing.begin();
     ledger.take(st.book);
     roads.begin(st.seed, l.roads);
+    g.fields.begin();
     g.farms.begin(st.seed, l.farms);
     craft.begin();
     hush();

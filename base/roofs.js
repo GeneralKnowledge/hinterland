@@ -15,7 +15,9 @@ const N = 128,
 // Heights of roofs in a square of n by n cells whose corner is x0, z0. things: as for base/walker.js; h(x, z): the ground. from, to: only these rows.
 export function roofs(out, n, cell, x0, z0, things, h, from = 0, to = n) {
   out.fill(NONE, from * n, to * n);
-  for (const { d, solids: all } of things) {
+  for (const e of things) {
+    const { d, solids: all } = e;
+    if (e.bare) trodden(out, n, cell, x0, z0, e, h, from, to);
     const solids = (all ?? []).filter(
       ({ lo, hi }) => hi[1] > 1 && Math.min(hi[0] - lo[0], hi[2] - lo[2]) > THIN,
     );
@@ -34,8 +36,8 @@ export function roofs(out, n, cell, x0, z0, things, h, from = 0, to = n) {
       j1 = Math.min(to, at(Math.ceil((d.z + r - z0) / cell)));
     for (let j = Math.max(from, at(Math.floor((d.z - r - z0) / cell))); j < j1; j++)
       for (let i = at(Math.floor((d.x - r - x0) / cell)); i < i1; i++) {
-        const x = x0 + (i + 0.5) * cell,
-          z = z0 + (j + 0.5) * cell,
+        const x = x0 + (i + 0.49) * cell, // not the very middle, which may lie on the seam between two slopes
+          z = z0 + (j + 0.53) * cell,
           a = x - d.x,
           b = z - d.z,
           y = floorAt(solids, a * c - b * s, top, a * s + b * c) + d.y;
@@ -43,6 +45,24 @@ export function roofs(out, n, cell, x0, z0, things, h, from = 0, to = n) {
       }
   }
   return out;
+}
+
+// Ground that feet keep bare under the open sky, as in a camp: as if its roof lay on the ground, so that no grass grows but rain falls. bare: metres.
+function trodden(out, n, cell, x0, z0, { d, bare }, h, from, to) {
+  const R = bare * 1.2,
+    at = v => Math.max(0, Math.min(n, v));
+  for (
+    let j = Math.max(from, at(Math.floor((d.z - R - z0) / cell)));
+    j < Math.min(to, at(Math.ceil((d.z + R - z0) / cell)));
+    j++
+  )
+    for (let i = at(Math.floor((d.x - R - x0) / cell)); i < at(Math.ceil((d.x + R - x0) / cell)); i++) {
+      const x = x0 + (i + 0.5) * cell,
+        z = z0 + (j + 0.5) * cell,
+        a = Math.atan2(z - d.z, x - d.x),
+        edge = bare * (1 + 0.1 * Math.sin(3 * a + d.x) + 0.08 * Math.sin(7 * a + d.z)); // nobody treads a circle
+      if (Math.hypot(x - d.x, z - d.z) < edge) out[j * n + i] = Math.max(out[j * n + i], h(x, z));
+    }
 }
 
 export class Roofs {

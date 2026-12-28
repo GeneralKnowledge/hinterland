@@ -24,7 +24,7 @@ import { Homes } from 'valley/js/homes.js';
 import { Ruins } from 'valley/js/ruins.js';
 import { Waters } from 'valley/js/waters.js';
 import { hollow, outside, mouth, head } from 'valley/js/hollow.js';
-import { shiresNear, brook, SIZE as SHIRE } from 'weald/js/shire.js';
+import { shiresNear, brook, fen, mere, SIZE as SHIRE } from 'weald/js/shire.js';
 import { Brooks } from 'weald/js/brooks.js';
 import { Steads, stead } from 'weald/js/steads.js';
 import { Things as Litter } from 'weald/js/things.js';
@@ -33,6 +33,14 @@ import { sample, water, linkWays } from './map.js';
 import { Village } from './village.js';
 import { Wilds } from './wilds.js';
 import { LAKE, cityAt } from './lands.js';
+
+// Whether a place lies over a marsh or a lake of the forest's.
+const pooled = (x, z) => {
+  const { f, e } = fen(x, z);
+  if (f && e < f.r + 6) return true;
+  const o = mere(x, z);
+  return !!o.m && o.e < o.m.r + 6;
+};
 
 export const HISTORY = 130, // how long people have been going, in days, when one first comes to them
   START = 300, // the date on which a game begins: day 12 of spring, in the fourth year (YEAR in base/world.js)
@@ -574,7 +582,8 @@ export class Forest extends Part {
         const x = (i + hash(i, j, 954)) * C,
           z = (j + hash(i, j, 955)) * C,
           b = brook(x, z),
-          low = b.d < 26 ? 1 : hash(i, j, 956) < 0.14 && this.g.forested(x, z) ? 0.7 : 0;
+          over = pooled(x, z), // still water breathes more of it than any brook
+          low = over ? 1.6 : b.d < 26 ? 1 : hash(i, j, 956) < 0.14 && this.g.forested(x, z) ? 0.7 : 0;
         if (low)
           l.push({
             x,
@@ -614,9 +623,11 @@ export class Forest extends Part {
   }
   update(dt, { day, playing, rate, mist, v, calm }) {
     const { st, stage } = this.g,
-      w = stage.U.uBreeze.value;
+      w = stage.U.uBreeze.value,
+      dawn = smooth(0.13, 0.05, Math.abs(((day + 0.5) % 1) - 0.51)); // the cold hour, whatever the weather: day turns at sunrise
     for (const p of this.mist.list)
-      p.thick = p.low * Math.min(0.62, 0.2 * mist * (day % YEAR > YEAR / 2 ? 1.25 : 1));
+      p.thick =
+        p.low * Math.min(0.62, 0.2 * (mist + dawn * p.low * calm) * (day % YEAR > YEAR / 2 ? 1.25 : 1));
     this.mist.update();
     this.people.update(dt, day, st, playing);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });

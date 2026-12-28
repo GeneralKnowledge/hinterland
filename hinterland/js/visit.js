@@ -82,18 +82,6 @@ export function stops(g) {
       )[0];
       return g ? facing(g.x + 30, g.z + 24, g.x, g.z) : START();
     };
-  // A churchyard from in front of its gate; a field where many lie, the first in that order.
-  const yard = (id, u, v, U) => () => {
-      const o = churchyards().find(c => c.of === id),
-        c = Math.cos(o.yaw),
-        s = Math.sin(o.yaw),
-        at = (a, b) => [o.x + a * c + b * s, o.z - a * s + b * c];
-      return facing(...at(u, v), ...at(U, 0), 0);
-    },
-    battle = (order, fits) => () => {
-      const o = fields.s.list.filter(f => f.n > 6 && fits(f)).sort(order)[0];
-      return o ? facing(o.x + 3, o.z + 12, o.x, o.z, -0.12) : START();
-    };
   // On the next night when they gather; the days until then go by.
   const wild = d => {
     roads.advance();
@@ -106,6 +94,18 @@ export function stops(g) {
       a = g.wild.yaw(b) + Math.PI * 0.86;
     return facing(b.x + Math.sin(a) * d, b.z + Math.cos(a) * d, b.x, b.z, -0.02);
   };
+  // A churchyard from in front of its gate; a field where many lie, the first in that order.
+  const yard = (id, u, v, U) => () => {
+      const o = churchyards().find(c => c.of === id),
+        c = Math.cos(o.yaw),
+        s = Math.sin(o.yaw),
+        at = (a, b) => [o.x + a * c + b * s, o.z - a * s + b * c];
+      return facing(...at(u, v), ...at(U, 0), 0);
+    },
+    battle = (order, fits) => () => {
+      const o = fields.s.list.filter(f => f.n > 6 && fits(f)).sort(order)[0];
+      return o ? facing(o.x + 3, o.z + 12, o.x, o.z, -0.12) : START();
+    };
   const home = builtNear(...HOME, 10, 10)[0],
     R = realm(AT.ashlar[0] / REALM, AT.ashlar[1] / REALM),
     S = shire(AT.weald[0] / SHIRE, AT.weald[1] / SHIRE),

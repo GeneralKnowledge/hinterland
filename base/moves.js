@@ -390,6 +390,17 @@ const of = (id, k, list) => list[Math.floor(hash(id, k, 931) * list.length) % li
   MACE = 5,
   TOOL = 0,
   BASKET = 3;
+// The same with the right thing in their hands, where a game has uses (uses.js).
+const BY_HAND = {
+  reap: 'reap',
+  sow: 'sow',
+  plough: 'plough',
+  weed: 'hoe',
+  glean: 'pick-up',
+  thresh: 'thresh',
+  stack: 'pitch',
+  split: 'split',
+};
 const WORK = {
   ...FIELD,
   thresh: ['chop-wood', 'pick-up'],
@@ -468,8 +479,11 @@ export function habit(p, v, t, uses) {
       1,
       0,
     ];
+  if (p.work > 0 && uses && BY_HAND[p.task]) return does(BY_HAND[p.task]);
   if (p.work > 0)
-    return does(of(id + (p.doing === 'farmer' ? slow >> 1 : 0), 4, WORK[p.task] ?? WORK[p.doing] ?? WORK.farmer));
+    return does(
+      of(id + (p.doing === 'farmer' ? slow >> 1 : 0), 4, WORK[p.task] ?? WORK[p.doing] ?? WORK.farmer),
+    );
   if (uses && p.doing === 'at the door' && !p.talks && hash(id, 7, 931) < 0.3) return does('sweep');
   if (g === SPEAR) return ['idle-a', 1, 1, 1];
   if (Math.abs(p.look ?? 0) > 0.01 || p.talks) return [slow % 3 ? 'idle-listening' : 'idle-talking', 1, 1, 1];

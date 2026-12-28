@@ -216,7 +216,13 @@ export function pages(g) {
     things: (...a) => {
       const o = atlas.things(...a);
       o.places.unshift(...(g.friends?.marks() ?? []));
-      o.places.push(...errands.marks(), ...g.farms.marks(), ...g.life.marks(), ...g.fields.marks(), ...g.wild.marks());
+      o.places.push(
+        ...errands.marks(),
+        ...g.farms.marks(),
+        ...g.life.marks(),
+        ...g.wild.marks(),
+        ...g.fields.marks(),
+      );
       return o;
     },
     about: atlas.about,

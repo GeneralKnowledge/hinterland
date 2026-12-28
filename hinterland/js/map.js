@@ -2,7 +2,8 @@
 import './lands.js';
 import { where } from 'base/where.js';
 import { noise, smooth, lerp } from 'base/random.js';
-import { Lanes } from 'base/lanes.js';
+import { Lanes, far } from 'base/lanes.js';
+import { Treads } from 'base/treads.js';
 import * as erg from 'desert/js/world.js';
 import * as ashlar from 'ashlar/js/land.js';
 import * as verdure from 'valley/js/land.js';
@@ -355,6 +356,15 @@ level(RING.x, RING.z, 0);
 for (const c of CITIES) level(c.x, c.z, 0);
 
 // ------------------------------------------------------------------ all of it
+// Where feet have worn the ground: paths.js says who walked where. Wind smooths sand over sooner than anybody can wear it.
+export const treads = new Treads();
+export const today = { day: 0 };
+const feet = (x, z, rock) => {
+  const k = rock > -0.05 && !far.on ? treads.at(x, z, today.day) : 0;
+  if (!(k > 0)) return rock;
+  const bare = k > 0.9 ? 0.25 : 0.19; // from there on not a blade is left
+  return Math.max(rock, lerp(Math.min(rock, bare), bare, k));
+};
 export function sample(x, z, T = clock.T) {
   const s = land(x, z, T);
   let { h, rock, wood, sand } = s;
@@ -389,7 +399,7 @@ export function sample(x, z, T = clock.T) {
     if (out.hue > 0) out.hue *= 1 - lone.clear;
   }
   h = stood(x, z, h);
-  out.rock = rock;
+  out.rock = sand < 0.5 ? feet(x, z, rock) : rock;
   if (stead.clear > 0) worked(out);
   return (out.h = h);
 }
@@ -439,6 +449,7 @@ function home1(o, x, z, y, g) {
   if (lone.wet > 0) o.rock = Math.min(o.rock, -lone.wet);
   if (lone.clear > 0 && o.hue > 0) o.hue *= 1 - lone.clear;
   y = stood(x, z, y);
+  o.rock = feet(x, z, o.rock);
   if (stead.clear > 0) worked(o);
   return y;
 }

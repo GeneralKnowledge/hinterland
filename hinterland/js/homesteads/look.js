@@ -10,6 +10,7 @@ import { sheaves, standing } from 'base/fieldwork.js';
 import { reuse } from 'base/leftovers.js';
 import { hash } from 'base/random.js';
 import { BEDS, PEN, PILE } from '../steading.js';
+import { WELL } from './spots.js';
 
 export const HEAP = 0.14; // how high a bed is over the ground
 const soft = { solid: false },
@@ -216,7 +217,6 @@ function green(b, o, cut, day, g) {
       }
   }
 }
-export const WELL = [4.4, -2.6];
 // Where a bed lies in the world, for the plants.
 export const bedAt = (p, i, turn) => {
   const [x, z] = turn(p, BEDS[i].x, BEDS[i].z);

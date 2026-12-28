@@ -186,17 +186,6 @@ export const WORKS = {
       if (k >= 1) brewing(b, o.stage ?? 'empty');
     },
   },
-  // Of any outline: o.plan (shaped.js), o.wood what it takes, o.r how far it reaches.
-  shaped: {
-    name: 'a cabin',
-    wood: 12,
-    room: 5,
-    door(o, h) {
-      const d = doorway(o.plan, h);
-      return { ...d, wide: DOOR.wide, high: DOOR.high };
-    },
-    draw: shaped,
-  },
   // A post with strips of cloth, a flat stone before it, and a ring of smaller ones.
   shrine: {
     name: 'a shrine',
@@ -221,6 +210,17 @@ export const WORKS = {
       for (let i = 0; i < 7; i++)
         b.block(-0.63 + i * 0.21, 1.35 + 0.22 * hash(i, 4, 866), 0.02, 0.09, 0.72 - 0.22 * hash(i, 4, 866), 0.025, { mat: i % 3 ? THATCH : STRAW, roll: 0.05 * (i % 2 ? 1 : -1), solid: false }); // prettier-ignore
     },
+  },
+  // Of any outline: o.plan (shaped.js), o.wood what it takes, o.r how far it reaches.
+  shaped: {
+    name: 'a cabin',
+    wood: 12,
+    room: 5,
+    door(o, h) {
+      const d = doorway(o.plan, h);
+      return { ...d, wide: DOOR.wide, high: DOOR.high };
+    },
+    draw: shaped,
   },
   farm: {
     name: 'a farm',
@@ -656,9 +656,6 @@ export const WORKS = {
     },
   },
 };
-// How much room one of them takes, and how much wood, whatever its kind.
-export const roomOf = o => o.r ?? WORKS[o.kind].room,
-  woodOf = o => o.wood ?? WORKS[o.kind].wood;
 // Where those who live round such a fire sleep, and where they drum: [x, z, which way it faces] from the fire.
 export const dens = many =>
   Array.from({ length: Math.max(2, Math.min(6, Math.ceil(many / 2))) }, (_, i) => {
@@ -688,6 +685,9 @@ export const DRUMS = [
   [0.9, 6.3],
   [-0.9, 6.6],
 ];
+// How much room one of them takes, and how much wood, whatever its kind.
+export const roomOf = o => o.r ?? WORKS[o.kind].room,
+  woodOf = o => o.wood ?? WORKS[o.kind].wood;
 export class Works {
   // homes: Homes, whose materials and list of drawn things are used. ground(x, z): how high the ground is.
   constructor(homes, ledger, ground, sound) {

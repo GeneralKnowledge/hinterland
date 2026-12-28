@@ -14,6 +14,7 @@
 // Ends (how): lost: 'back', 'brought', 'dead', 'home', 'freed'   raid: 'fed', 'took', 'caught', 'given'   hides: 'back', 'sold', 'given', 'found out'
 //   drive: 'moved', 'stood', 'quiet', 'peace'   join: 'went', 'stayed'   any: 'gone', when there is no such band any more
 import { YEAR } from './world.js';
+import { plan, number } from './campday.js';
 
 const KEPT = 6, // days one that is over is still talked about
   NEAR = 1900, // how far away a place has anything to do with them
@@ -109,7 +110,7 @@ export class Troubles {
     return {
       lost: b.men.length > 3 ? 0.35 + (this.#winter() ? 0.3 : 0) + (robbed ? 0.3 : 0) : 0,
       raid: b.food < b.men.length * 1.5 && this.#barn(b) ? 1.3 : 0,
-      hides: ways.skins > 0.25 && town ? 0.3 + 0.3 * ways.skins : 0,
+      hides: (b.hides ?? 0) >= 2 && town ? 0.25 + 0.25 * ways.skins : 0,
       drive: town
         ? (b.shuns[town.id] > this.day ? 1 : 0) + (ways.call > 0.25 && D(town, b) < 1300 ? 0.6 : 0)
         : 0,
@@ -147,7 +148,10 @@ export class Troubles {
   // ---- how each begins
   lost(b) {
     const first = b.men[0],
-      m = this.one(b.men.filter(m => m !== first && !m.out)),
+      free = b.men.filter(m => m !== first && !m.out),
+      { job } = plan(b, Math.floor(this.day)),
+      alone = free.filter(m => ['scout', 'water'].includes(job.get(number(m.i)))), // whoever goes out by themselves
+      m = this.one(alone.length && this.r() < 0.8 ? alone : free),
       { nodes } = this.trade.s;
     if (!m) return null;
     const barn = this.places(b).find(n => b.shuns[n.id] > this.day),
@@ -183,7 +187,7 @@ export class Troubles {
     const [town] = this.places(b, 'town');
     if (!town) return null;
     const F = this.needs.people,
-      n = 2 + Math.floor(3 * this.r()),
+      n = Math.min(4, Math.max(2, Math.floor(b.hides ?? 0))),
       p = this.folk(town.id).find(p => F.sells(p)),
       own = this.one(b.men.slice(1).filter(m => !m.out)); // it was one of them, if there is nobody there who would
     if (!p && !own) return null;

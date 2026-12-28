@@ -247,6 +247,8 @@ export class Look {
   }
   // At each door, what tells whose it is; new when somebody has moved.
   doors() {
+    if (this.signs && --this.wait > 0) return; // once a second is often enough to look
+    this.wait = 60;
     const { life } = this,
       S = life.street,
       { set } = life,

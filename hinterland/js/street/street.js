@@ -136,7 +136,8 @@ export class StreetLife {
     return !this.street || this.clock(this.city.g.date()) - this.street.now > 1.5;
   }
   save() {
-    return this.street ? pack(this.street.s) : this.kept;
+    const s = this.street?.s ?? this.kept;
+    return s ? pack(s) : null;
   }
   load(s) {
     this.kept = unpack(s) ?? null;

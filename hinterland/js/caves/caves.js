@@ -398,7 +398,7 @@ export class Caves {
   }
   // For whoever looks for a place to live, sleep or hide: places of that kind within r of x, z in the world, the nearest first.
   // kinds: 'shelter' (a dry roof, open to the front), 'den' (big enough for a bear), 'camp' (a dry floor where people can stay), 'cave' (dark, still, with a roof for bats to hang from: y is the roof),
-  // 'nook' (only for the small), 'water', 'mouth' (standing before a cave).
+  // 'nook' (only for the small), 'lookout' (a hole high in a wall, over a 'camp' or a hall, with a way to a 'nook' behind it), 'water', 'mouth' (standing before a cave).
   // Each: { id, kind, x, y, z, yaw: as its door has it, front to -z at 0, r and w: how much room, dry, wet, dark, hidden (all 0..1), taken, cave, mouth: { x, y, z, yaw } }. y is as if the mountain were
   // solid: somebody who is in there is not seen from outside, only in the cave itself (inside(place)).
   near(kind, x, z, r) {

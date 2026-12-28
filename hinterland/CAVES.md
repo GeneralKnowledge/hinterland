@@ -29,6 +29,7 @@ The notes come from the pages at the foot; what is marked * is Claude's own know
 | Dry room | People: shelter, stores, hiding, retreat, burial | `camp` |
 | Dark, still room with a high roof | Bats: in winter alone or in clusters of up to 10, rarely 100 | `cave` (its y is the roof) |
 | Crack | Gremlins, foxes* | `nook` |
+| Hole high in a wall of the great cave: two, over the hall and over the camp | Whoever is small, and wants to see who has come in | `lookout` |
 | Stream in the dark | Blind white salamanders in life; nothing here yet | `water` |
 | Before the mouth | Whoever is on watch, and signs of who lives there | `mouth` |
 

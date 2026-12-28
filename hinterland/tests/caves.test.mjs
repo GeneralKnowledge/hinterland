@@ -104,7 +104,7 @@ test('places are offered as they are: near, with a kind, and nobody gets one tha
   const { Caves } = await import('hinterland/js/caves/caves.js'),
     g = new Caves({}, {}, {}),
     [c] = caves;
-  for (const kind of ['shelter', 'den', 'camp', 'cave', 'nook', 'water', 'mouth']) {
+  for (const kind of ['shelter', 'den', 'camp', 'cave', 'nook', 'lookout', 'water', 'mouth']) {
     const l = g.near(kind, c.o.x, c.o.z, 900);
     assert.ok(l.length, `no ${kind}`);
     for (const o of l) {

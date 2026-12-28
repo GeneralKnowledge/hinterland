@@ -1,6 +1,7 @@
 // Wind, sand underfoot, and now and then a few plucked notes. All of it made here.
 import { Steps } from './steps.js';
 
+const SOFT = { grass: 'soft', earth: 'soft', splash: 'gravel' }; // what stands in for the steps only nature.js has
 export class Sound {
   constructor() {
     this.ctx = null;
@@ -414,6 +415,43 @@ export class Sound {
     s.start(t, Math.random() * 5);
     s.stop(t + 0.1);
   }
+  // One stroke of a great bell, somewhere: loud 0..1, its note in Hz. It rings on for as long as such a thing does.
+  bell(loud, pan = 0, note = 196) {
+    const c = this.ctx;
+    if (!c || loud < 0.01) return;
+    const t = c.currentTime + 0.01,
+      f = c.createBiquadFilter(),
+      p = c.createStereoPanner(),
+      w = c.createGain();
+    f.type = 'lowpass';
+    f.frequency.value = 500 + 3500 * loud; // far off only the low of it arrives
+    p.pan.value = pan;
+    w.gain.value = 0.35;
+    f.connect(p).connect(this.out);
+    p.connect(w).connect(this.verb);
+    // hum, prime, the minor third that makes a bell a bell, fifth, and what sounds above them: [note, how loud, how long]
+    for (const [k, v, long] of [
+      [0.5, 0.5, 9],
+      [1, 0.8, 6],
+      [1.19, 0.6, 5],
+      [1.5, 0.3, 3.5],
+      [2, 0.7, 3],
+      [2.67, 0.25, 1.6],
+      [4.1, 0.15, 0.8],
+    ]) {
+      // prettier-ignore
+      const o = c.createOscillator(),
+        g = c.createGain();
+      o.frequency.value = note * k;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.09 * v * loud, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.00005, t + long);
+      o.connect(g).connect(f);
+      o.start(t);
+      o.stop(t + long);
+      if (k === 0.5) o.onended = () => w.disconnect();
+    }
+  }
   whoosh() {
     const c = this.ctx;
     if (!c) return;
@@ -433,6 +471,29 @@ export class Sound {
     s.start(t, Math.random() * 5);
     s.stop(t + 0.8);
   } // a flame swung through the air
+  // Somebody whistles through two fingers, twice, to be heard across a wood. v: how loud.
+  whistle(v = 1) {
+    const c = this.ctx;
+    if (!c) return;
+    for (const [at, long] of [
+      [0, 0.22],
+      [0.32, 0.5],
+    ]) {
+      const t = c.currentTime + at,
+        o = c.createOscillator(),
+        g = c.createGain();
+      o.frequency.setValueAtTime(1500, t);
+      o.frequency.exponentialRampToValueAtTime(2350, t + long * 0.45);
+      o.frequency.exponentialRampToValueAtTime(1750, t + long);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.13 * v, t + 0.04);
+      g.gain.setValueAtTime(0.13 * v, t + long * 0.7);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + long);
+      o.connect(g).connect(this.out);
+      o.start(t);
+      o.stop(t + long + 0.02);
+    }
+  }
   // A bowstring let go of.
   twang() {
     const c = this.ctx;
@@ -475,7 +536,8 @@ export class Sound {
     s.stop(t + 0.45);
   }
   step(kind, loud, how) {
-    this.steps?.play(kind, loud, how);
+    if (this.nature?.step(kind, loud, how)) return; // recorded ones, for soft ground
+    this.steps?.play(SOFT[kind] ?? kind, loud, how);
   }
   pluck(freq, when, v, pan = 0) {
     // one string

@@ -36,6 +36,8 @@ const NAMES = [
 const TAG = 922,
   EMPTY = 45,
   WALK = 1.25,
+  OWN = ['-1,1:2', '-1,1:3'],
+  JOBS = { fish: ['fisher', 'mate'], coal: ['burner', 'sawyer'], mill: ['miller'], hunt: ['hunter'] },
   pick = (l, a, b) => l[Math.floor(hash(a, b, 1531) * l.length)],
   D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const SAY = {
@@ -64,6 +66,29 @@ const SAY = {
     'Wolves keep to their side, mostly.',
     'If you see smoke, that is me. If you do not, that is me as well.',
     'Take a stick for the fire if you are cold. Not the split ones.',
+  ],
+  burner: [
+    'White smoke is only water. When it goes thin and blue I have about as long as it takes to say so.',
+    'Four days and nights, this one. If it breaks through, I have made ash.',
+    'You see the stool has one leg. If I fall asleep, I fall off. That is what it is for.',
+    'The smith wants it by the cartload and thinks it grows on trees. It does, but not black.',
+    'People say we are thieves, out here. Mostly we are tired.',
+    'It gets in your skin. My mother could tell which wood I had been burning.',
+    'Mind the edge. It looks like earth and it is an oven.',
+  ],
+  sawyer: [
+    'One of us stands up there in the sun. The other one gets the dust. We take turns, he says.',
+    'Follow the line, and do not talk. That is the whole trade.',
+    'Rods from that corner make hurdles. Cut it to the ground and it comes back straighter.',
+    'I sleep when the smoke is white. When it is blue nobody sleeps.',
+  ],
+  miller: [
+    'It is not the wind I wait for. It is people, with their sacks, all on the same day.',
+    'I take one measure in sixteen. Everybody thinks it is more. It is one in sixteen.',
+    'You put your back to that pole and walk, and the whole house comes round with you.',
+    'Do not stand in front of them. They are slower than they look, until they are not.',
+    'No wind yesterday. Too much the day before. It has been a mill like that all year.',
+    'When the stones run dry you can smell it. Then you run as well.',
   ],
 };
 export class Loners {
@@ -115,6 +140,7 @@ export class Loners {
   // Who lives there: one, and by the water often two. Somebody else moves in some time after one was killed.
   who(e, i, day) {
     if (e.o.kind === 'heal') return i ? null : this.g.healing.body(); // one of the village, who has a life there: healer.js
+    if (e.o.kind === 'mill' && OWN.includes(e.o.of)) return null; // their miller is one of theirs: village.js
     // in the hut of whoever is playing there is only the other one
     const own = this.g.life?.lives(e.o.id, i);
     if (own === null) return null;
@@ -129,7 +155,7 @@ export class Loners {
         id,
         name: pick(NAMES[0], id, 1) + pick(NAMES[1], id, 2),
         folk: 'alone',
-        job: i ? 'mate' : e.o.kind === 'fish' ? 'fisher' : 'hunter',
+        job: JOBS[e.o.kind][i],
         home: null,
         health: 1,
         bold: 0.7 * hash(id, 3, 1532),
@@ -143,7 +169,11 @@ export class Loners {
     return p;
   }
   pair(e) {
-    return !!this.g.life?.lives(e.o.id, 1) || (e.o.kind === 'fish' && hash(e.o.k, 6, 1532) < 0.6);
+    return (
+      e.o.kind === 'coal' ||
+      !!this.g.life?.lives(e.o.id, 1) ||
+      (e.o.kind === 'fish' && hash(e.o.k, 6, 1532) < 0.6)
+    );
   }
   // What is underfoot: the boards of a landing stage, or of the step before the door.
   #under(x, z) {
@@ -185,7 +215,13 @@ export class Loners {
         add(T[0] - go - 0.004, end, { gear: GEAR.basket });
         add(T[0], end, { boat: true });
         add(T[5], end);
-        add(T[5] + 0.002, rack, { act: 'hammering', yaw: e.yawTo(rack, q.rackAt), gear: GEAR.basket });
+        // the basket in the shallows, on the way up from the boat
+        let up = T[5] + 0.002;
+        for (const t of this.g.traps.round(e, date)) {
+          add(t.off, [t.x, t.z], { act: 'fixing-kneeling' });
+          up = t.till;
+        }
+        add(up, rack, { act: 'hammering', yaw: e.yawTo(rack, q.rackAt), gear: GEAR.basket });
         add(T[5] + 0.05, net, { act: 'fixing-kneeling', yaw: e.yawTo(net, q.netAt) });
       } else {
         add(0.035 + 0.02 * h(1), end, { act: 'idle-foldarms', yaw: low });
@@ -199,6 +235,54 @@ export class Loners {
       }
       add(0.655 + 0.01 * i, i ? to(q.seat[0] + 0.7, q.seat[1]) : seat, { act: 'sitting-idle', yaw: low });
       add(0.735 + 0.02 * h(4), door, { in: true });
+    } else if (o.kind === 'coal') {
+      // One sees to the stack all day and half the night; they saw together, and rake out what has gone cold.
+      const q = e.stack,
+        door = spot(q.door),
+        seat = spot(q.seat),
+        saw = to(q.saw[0] + 0.5 * i, q.saw[1] - 2.9 * i),
+        rake = to(q.rake[0], q.rake[1]),
+        look = (t, n) => {
+          const p = spot(q.round[(n + date) % 4]);
+          add(t, p, { act: n % 2 ? 'fixing-kneeling' : 'idle-foldarms', yaw: e.yawTo(p, q.stackAt) });
+        };
+      add(-1, door, { in: true });
+      add(0.02 + 0.03 * i + 0.01 * h(1), seat, { act: 'sitting-idle', yaw: e.yawTo(seat, q.fireAt) });
+      if (!i) look(0.07, 0);
+      else add(0.08, rake, { act: 'shovel-dig', gear: GEAR.tool, yaw: e.yawTo(rake, q.rakeAt) });
+      add(0.14 + 0.004 * i, saw, { act: 'hammering', yaw: e.yawTo(saw, q.sawAt) });
+      if (!i) look(0.26, 1);
+      else add(0.27, seat, { act: 'sitting-idle', yaw: e.yawTo(seat, q.fireAt) });
+      add(0.32 + 0.004 * i, saw, { act: 'hammering', yaw: e.yawTo(saw, q.sawAt) });
+      if (!i) add(0.43, rake, { act: 'shovel-dig', gear: GEAR.tool, yaw: e.yawTo(rake, q.rakeAt) });
+      look(0.5 + 0.03 * i, 2 + i);
+      add(0.58 + 0.01 * i, i ? to(q.seat[0], q.seat[1] + 1) : seat, {
+        act: 'sitting-idle',
+        yaw: e.yawTo(seat, q.fireAt),
+      });
+      if (i) add(0.7, door, { in: true });
+      else {
+        look(0.7, 3); // somebody is always up
+        look(0.8, 0);
+        look(0.9, 1);
+      }
+    } else if (o.kind === 'mill') {
+      const q = e.stack,
+        door = spot(q.door),
+        sacks = spot(q.sacks),
+        pole = spot(q.pole),
+        seat = spot(q.seat),
+        up = to(0, q.deep + 0.6);
+      add(-1, door, { in: true });
+      add(0.02 + 0.02 * h(1), pole, { act: 'interact', yaw: e.yawTo(pole, [-1, q.pole[1] + 0.1]) });
+      add(0.06, sacks, { act: 'fixing-kneeling', yaw: e.yawTo(sacks, [1.5, q.deep + 2.5]) });
+      add(0.09, door, { in: true, gear: GEAR.pack });
+      add(0.2 + 0.03 * h(2), sacks, { act: 'idle-foldarms', yaw: e.yawTo(door, up) + 3.1 });
+      add(0.27, seat, { act: 'sitting-idle', yaw: e.yawTo(seat, [-6, q.seat[1] + 6]) });
+      add(0.33, door, { in: true });
+      add(0.45 + 0.03 * h(3), sacks, { act: 'fixing-kneeling', yaw: e.yawTo(sacks, [1.5, q.deep + 2.5]) });
+      add(0.52, pole, { act: 'idle-listening', yaw: e.yawTo(pole, [-1, q.pole[1] + 0.1]) });
+      add(0.6, door, { in: true });
     } else {
       const q = e.stack,
         door = spot(q.door),
@@ -210,6 +294,14 @@ export class Loners {
       let t = 0.012 + 0.02 * h(1);
       add(t, yard, { act: 'idle-subtle', gear: GEAR.spear });
       t += 0.008;
+      // first to the snares, every morning, and then home with what was in them
+      const line = this.g.traps.round(e, date);
+      for (const s of line) add(s.off, [s.x + 0.5, s.z], { act: 'fixing-kneeling', gear: GEAR.spear });
+      if (line.length) {
+        const s = line.at(-1);
+        add((t = s.till), yard, { act: 'idle-subtle', gear: GEAR.pack });
+        t += D([s.x, s.z], yard) / WALK / this.secs + 0.004;
+      }
       const round = h(2) < 0.12 ? null : this.#round(e, date, yard);
       if (round) {
         let was = yard;
@@ -379,6 +471,8 @@ export class Loners {
     if (this.world.s.you.alone < -0.2) return 'Go away. Please.';
     const own = this.g.life?.says(p, n);
     if (own) return own;
+    const caught = this.g.traps.says(p, n);
+    if (caught) return caught;
     if (gone && n === 0) return 'It stood empty when I came. There was still a cup on the table.';
     const l = SAY[p.job];
     return l[(n + Math.floor(hash(p.id, 7, 1532) * l.length)) % l.length];

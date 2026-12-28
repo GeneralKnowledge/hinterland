@@ -2,6 +2,8 @@
 // flat and getting up again. What a blow does follows from what it meets (solid.js): a shield or a blade in its way stops it, a helmet turns an edge, a
 // hurt leg leaves somebody limping or on one knee and still swinging. Works on the entries of People.fray; only for crowds whose bodies have poses of
 // their own (moves.js).
+// An entry can say more about how somebody fights: fists: with bare hands, whatever they carry, and they go back to what they were doing afterwards; takes: how many
+// blows they stand, where no harm is done (no world.harm), and onDown(f) when that was the last; keep(f): puts them back inside whatever walls there are.
 import { GEAR, WEAR } from './crowd.js';
 import { BLOWS, LANDS } from './moves.js';
 import { sweep, aimed, raised, BEFORE } from './solid.js';
@@ -206,6 +208,7 @@ export class Brawl {
       (crowds.get(f.foe) ?? crowds.set(f.foe, []).get(f.foe)).push([f.D - (f.turn ? 0.7 : 0), id, f]);
     }
     for (const l of crowds.values()) l.sort((a, b) => a[0] - b[0]).forEach(([, , f], i) => (f.turn = i < 2));
+    this.packs = people.packs(at, dt, st);
     for (const [id, f] of fray) this.#one(id, f, at.get(id), at, dt, st);
   }
   #foe(f, st, at) {
@@ -222,19 +225,24 @@ export class Brawl {
       return;
     }
     if (f.gear === undefined) {
-      f.gear = [GEAR.spear, GEAR.sword, GEAR.tool, GEAR.mace].includes(o.gear)
-        ? o.gear
-        : o.p.kit
-          ? o.p.kit.gear
-          : hash(o.p.id, 5, 897) < 0.5
-            ? GEAR.sword
-            : GEAR.tool;
+      f.gear = f.fists
+        ? GEAR.none
+        : [GEAR.spear, GEAR.sword, GEAR.tool, GEAR.mace].includes(o.gear)
+          ? o.gear
+          : o.p.kit
+            ? o.p.kit.gear
+            : o.world.def(o.p.folk).unarmed
+              ? GEAR.none
+              : hash(o.p.id, 5, 897) < 0.5
+                ? GEAR.sword
+                : GEAR.tool;
       f.vx = f.vz = 0;
       f.way = chance() < 0.5 ? -1 : 1;
       this.#legs(o, f);
     }
     f.tired = Math.max(0, (f.tired ?? 0) - dt * 0.16);
     for (const k of ['stun', 'open', 'sees', 'stung', 'hold', 'hop', 'shy']) if (f[k] > 0) f[k] -= dt;
+    if (this.packs.has(f)) return this.#hunts(f, o, this.packs.get(f), land);
     let foe = this.#foe(f, st, at);
     if (f.pick && f.mode === 'fight' && (!foe || (f.look = (f.look ?? 0) - dt) < 0)) {
       f.look = between(0.8, 1.6);
@@ -320,7 +328,7 @@ export class Brawl {
       o.down = true;
       o.fall = f.fell;
       if (f.t > 20 && !f.pick) {
-        f.mode = 'flee';
+        f.mode = f.fists ? 'back' : 'flee';
         f.t = 0;
         f.once = null;
       }
@@ -365,6 +373,7 @@ export class Brawl {
       f.x = st.x + (a / e) * 0.75;
       f.z = st.z + (b / e) * 0.75;
     }
+    f.keep?.(f); // walls, where there are any
     const w = f.mode === 'fight' && !(f.flat > 0);
     Object.assign(o, {
       x: f.x,
@@ -384,6 +393,28 @@ export class Brawl {
       kneel: w && f.kneel,
       lame: f.lame,
     });
+  }
+  // One of a pack, on all fours: pack.js has moved it already, together with the others. bit: its leap has just arrived.
+  #hunts(f, o, bit, land) {
+    const { people } = this;
+    people.hunted++;
+    f.vx = f.vz = 0;
+    f.blow = f.ward = f.once = null;
+    f.lands = 0;
+    Object.assign(o, {
+      x: f.x,
+      z: f.z,
+      y: land.up(f.x, f.z),
+      yaw: f.yaw,
+      sit: 0,
+      work: 0,
+      act: undefined,
+      call: 0,
+    });
+    Object.assign(o, { doing: 'fighting', fray: f.mode, fours: true, wind: f.wind, gear: GEAR.none });
+    Object.assign(o, { stung: f.stung > 0, jolt: f.jolt, blow: null, once: null, ward: null, kneel: false });
+    if (bit)
+      people.onBlow?.(o, 0.1 * (0.7 + 0.6 * chance()), { name: 'punch-cross', long: 0.6, high: 1.25, weight: 0.9, blunt: true, yaw: f.yaw }); // prettier-ignore
   }
   // Striking, and holding something up in between.
   #blows(o, f, foe, at, { D, A, off }, dt, st) {
@@ -528,8 +559,15 @@ export class Brawl {
       const dead = q.world.harm(q.p, n, o),
         f = people.fray.get(q.id);
       if (!dead && q.p.health < 0.28 && f) this.drop(f, hit);
-    }
+    } else if (!stops) this.#takes(q, hit);
     people.onMeet?.(q, hit, { hard: stops || rings(hit.part, wear), wood: hit.part === 'shield', weight });
+  }
+  // A brawl with bare hands, where nobody dies of it: somebody who can take so many blows (`takes`) goes down after the last of them.
+  #takes(q, hit) {
+    const f = this.people.fray.get(q.id);
+    if (!(f?.takes > 0) || --f.takes > 0) return;
+    this.drop(f, hit);
+    f.onDown?.(f);
   }
   // They have had enough, and go down.
   drop(f, hit) {

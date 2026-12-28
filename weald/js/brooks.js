@@ -1,7 +1,7 @@
 // The brooks, laid a square at a time as one comes near: a line is walked along the bottom of each little valley and water put in it.
 import { Water } from 'base/water.js';
 import { smooth } from 'base/random.js';
-import { bed, brook, mere, meresNear } from './shire.js';
+import { bed, brook, mere, meresNear, fen, fensNear } from './shire.js';
 
 const TILE = 160,
   STEP = 8,
@@ -17,10 +17,11 @@ export class Brooks {
     this.loud = [];
     this.meres = new Map();
   }
-  // The meres are seen from further off than a brook is, so they come and go by themselves, each as wide as its own shore in every direction.
+  // The meres, and the fens, are seen from further off than a brook is, so they come and go by themselves, each as wide as its own shore in every direction.
   #still() {
     const { eye } = this.stage,
-      near = meresNear(eye.x, eye.z, 1500 + 3 * Math.min(1500, Math.max(0, eye.y - 100))),
+      up = Math.min(1500, Math.max(0, eye.y - 100)),
+      near = [...meresNear(eye.x, eye.z, 1500 + 3 * up), ...fensNear(eye.x, eye.z, 700 + 3 * up)],
       keep = new Set(near.map(m => m.id));
     for (const [k, e] of this.meres)
       if (!keep.has(k)) {
@@ -40,7 +41,8 @@ export class Brooks {
               const c = Math.cos(a),
                 s = Math.sin(a);
               let q = m.r * 0.5;
-              while (q < m.r * 2.4 && mere(m.x + c * q, m.z + s * q).e < m.r + 7) q += 2;
+              if (m.pools) while (q < m.r * 2.4 && fen(m.x + c * q, m.z + s * q).e < m.r + 1) q += 1;
+              else while (q < m.r * 2.4 && mere(m.x + c * q, m.z + s * q).e < m.r + 7) q += 2;
               return q;
             },
             undefined,
@@ -196,6 +198,12 @@ export class Brooks {
       const d = Math.hypot(m.x - x, m.z - z) || 1,
         k = Math.max(0, e - m.r) / d;
       l.push({ kind: 'shore', x: x + (m.x - x) * k, y: m.y, z: z + (m.z - z) * k, loud: 1 });
+    }
+    const { f, e: fe } = fen(x, z);
+    if (f && fe < f.r + 70) {
+      const d = Math.hypot(f.x - x, f.z - z) || 1,
+        k = Math.max(12, fe - f.r) / d;
+      l.push({ kind: 'shore', x: x + (f.x - x) * k, y: f.y, z: z + (f.z - z) * k, loud: 1 });
     }
     return l;
   }

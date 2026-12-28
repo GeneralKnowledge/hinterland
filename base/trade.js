@@ -4,13 +4,18 @@
 // Nothing here is a story. There are only these rules, the same for a gang and for whoever is playing ('you'); what comes of them is
 // whatever comes of them. It knows nothing of drawing, needs nobody watching, and everything it remembers is plain data in `s`.
 //
-// set: { sides: { id: { name, seat: a node } }, nodes: [{ id, name, kind: 'farm'|'town'|'city', x, z, side, craft: 'wood'|'iron', to: the node it sells to }],
+// set: { sides: { id: { name, seat: a node } }, nodes: [{ id, name, kind: 'farm'|'town'|'city', x, z, side, craft: 'wood'|'iron', to: the node it sells to; for a farm also
+//     folk: how many live there at first, room: how many can, hands: how many it takes for a whole harvest }],
 //   roads: [{ a, b, way: [[x, z], ...], king }] a and b nodes or crossings, lairs: [[x, z], ...] where a gang could hide, solid: [[x, z, r], ...] what is walked round,
-//   names: [first parts, last parts], jobs: true if people of the towns should see to their own troubles (jobs.js) }
+//   names: [first parts, last parts], jobs: true if people of the towns should see to their own troubles (jobs.js),
+//   glades: [[x, z], ...] and sky where people may go to live in the wild (bands.js),
+//   works: true if the cities have a tavern, a smithy and a stable that are run (workshops.js) }
 import { YEAR } from './world.js';
 import { draw } from './random.js';
 import { Jobs } from './jobs.js';
+import { Bands } from './bands.js';
 import { Needs } from './needs.js';
+import { Works } from './workshops.js';
 const STEPS = 96,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -56,12 +61,17 @@ export class Trade {
     this.sides = Object.keys(set.sides);
     if (set.needs) this.needs = new Needs(this);
     if (set.jobs) this.jobs = new Jobs(this);
+    if (set.glades) this.bands = new Bands(this);
     if (state) {
       this.s = state;
       state.seed ??= state.rnd; // a save from before chance had streams
       for (const p of state.parties) this.#join(p);
       for (const n of set.nodes) state.nodes[n.id] ??= this.#place(n);
     } else this.#begin(seed, day);
+    // the houses of work in the cities (workshops.js), by the city's node
+    this.works = set.works
+      ? Object.fromEntries(set.nodes.filter(n => n.kind === 'city').map(n => [n.id, new Works(this, n.id)]))
+      : {};
   }
   // Chance, a stream for each kind of thing (random.js).
   r(of) {
@@ -85,7 +95,7 @@ export class Trade {
       hunger: 0,
       out: 0,
       missed: null,
-      folk: n.kind === 'city' ? 1000 : n.kind === 'town' ? 38 : 8,
+      folk: n.kind === 'city' ? 1000 : n.kind === 'town' ? 38 : (n.folk ?? 8),
       loyal: 0.6,
       trader: null,
       wary: 0,
@@ -452,6 +462,7 @@ export class Trade {
         for (let i = 0; i < 60 && s.fights.includes(f); i++) this.round(f);
       }
     this.#meet();
+    for (const id in this.works) this.works[id].step();
     if (s.t % STEPS === 0) this.#dawn();
   }
   #mind(p, light) {
@@ -1166,6 +1177,7 @@ export class Trade {
     this.needs?.dawn();
     this.#avenge();
     this.#war();
+    this.bands?.dawn();
     this.known.clear();
     for (const i in s.risk) s.risk[i] *= 0.975;
     s.scenes = s.scenes.filter(c => this.day - c.day < 8);
@@ -1204,6 +1216,7 @@ export class Trade {
         return p;
       };
     if (n.kind === 'farm') {
+      const T0 = s.nodes[n.to];
       if (N.folk < 2) {
         if (N.folk > 0) {
           N.folk = 0;
@@ -1211,23 +1224,38 @@ export class Trade {
           K.food = 0;
           this.note('left empty', n, { to: n.id, w: 2 });
         }
-        const T = s.nodes[n.to];
         if (
           this.day - N.left > 30 &&
-          T.folk > 30 &&
-          T.hunger < 0.1 &&
+          T0.folk > 30 &&
+          T0.hunger < 0.1 &&
           (side?.fear ?? 0) < 0.35 &&
           this.r('places') < 0.04
         ) {
           N.folk = 4;
-          T.folk -= 4;
-          N.side = T.side;
+          T0.folk -= 4;
+          N.side = T0.side;
           this.note('settled', n, { by: n.to, to: n.id, w: 2 });
         }
         return;
       }
-      K.food = Math.min(60, K.food + [4, 5.4, 7.2, 2][season] * s.sky * Math.min(1.5, N.folk / 8));
-      N.folk += K.food > 4 && N.folk < 13 ? 0.012 : 0;
+      K.food = Math.min(
+        60,
+        K.food + [4, 5.4, 7.2, 2][season] * s.sky * Math.min(1.5, N.folk / (n.hands ?? 8)),
+      );
+      N.folk += K.food > 4 && N.folk < (n.room ?? 13) ? 0.012 : 0;
+      // A full town, and room on the land: a family leaves the one for the other.
+      if (
+        n.room &&
+        N.folk < n.room - 3 &&
+        K.food > 4 &&
+        T0.folk > 36 &&
+        T0.hunger < 0.1 &&
+        (side?.fear ?? 0) < 0.4 &&
+        this.r('homesteads') < 0.025
+      ) {
+        N.folk += 3;
+        T0.folk -= 3;
+      }
       if (N.missed && this.day - N.missed.day < 1.5) N.folk -= 1.6 * this.r('places');
       N.side = s.nodes[n.to].side;
       if (K.food > 14 && !N.out) cart(n.to, { food: Math.min(24, K.food - 2) });
@@ -1293,10 +1321,13 @@ export class Trade {
     const S = side;
     if (!S) return;
     const tax = 0.8 + 0.5 * (S.ruler?.greed ?? 0.5);
-    K.food -= Math.min(K.food, 11 * tax);
+    // what its brewer, its tavern and its smith were brought is part of what a city uses up, not more on top
+    const W = this.works[n.id];
+    K.food -= Math.min(K.food, Math.max(0, 11 * tax - (W?.spent('food') ?? 0)));
     K.food += [5, 7, 9, 3][season] * s.sky;
     N.hunger = clamp(N.hunger + (K.food < 2 ? 0.05 : -0.1), 0, 1);
-    const made = Math.min(K.wood, K.iron, 2.4);
+    const forged = W ? Math.max(W.spent('iron'), W.spent('wood')) : 0,
+      made = Math.min(K.wood, K.iron, Math.max(0.6, 2.4 - forged));
     K.wood -= made;
     K.iron -= made;
     S.arms = Math.min(170, S.arms + made * 0.9);
@@ -1309,6 +1340,7 @@ export class Trade {
             give = Math.min(26, K[k] - 6);
           if (give > 9) cart(this.set.sides[o].seat, { [k]: give }, safe + 1);
         }
+    W?.dawn(season);
   }
   // A town gives its city something and wants something back: roads that can be used, and not to be bled white. One that gets neither looks round for another.
   #loyal(n, N, S) {

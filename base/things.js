@@ -6,6 +6,8 @@ import * as THREE from './vendor/three.module.min.js';
 import { Mason } from './blocks.js';
 import { hash } from './random.js';
 
+// Where nothing lies about, whichever things they are: a larger game with places of its own among the lands' may say.
+export const swept = { test: () => false };
 const BIG = 22,
   MOST = 46;
 export class Things {
@@ -72,7 +74,7 @@ export class Things {
         x = w[0];
         z = w[1];
       }
-      if (this.ok && !this.ok(x, z)) continue;
+      if (swept.test(x, z) || (this.ok && !this.ok(x, z))) continue;
       const o = kinds[kind],
         e = o.wide ? 2.2 : 0.7,
         by = [sample(x + e, z), sample(x - e, z), sample(x, z + e), sample(x, z - e)],

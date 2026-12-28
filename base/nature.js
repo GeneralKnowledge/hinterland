@@ -22,7 +22,7 @@ export const ALL = 0.7;
 // How loud each loop is at its loudest, and how far it carries.
 export const LOUD = {
     wind: 0.26,
-    leaves: 0.48,
+    leaves: 0.3,
     rain: 0.6,
     crickets: 0.12,
     brook: 0.6,
@@ -78,7 +78,18 @@ export const CALLS = {
   },
   wave: { loud: 0.42, near: 14, most: 2, times: [3, 5], rest: [2.5, 6], far: 70, echo: 0, bend: [0.7, 0.95] },
 };
-const STRIKES = { hammer: [0.24, 12], chop: [0.4, 14] };
+// Steps on ground that gives: how loud. They are to be felt more than listened to: Reuben found crunching leaves far too loud (28 December
+// 2026). Until the recordings are there, sound.js has something else for them. RUSTLE: the few leaves that shift under a foot.
+export const STEPS = { grass: 0.034, earth: 0.036, splash: 0.07 },
+  RUSTLE = 0.012;
+// What is done once, and is heard once: [how loud, near]. More: which recording it is made from, how it is bent, how much of it comes back off the hills.
+const STRIKES = {
+  hammer: [0.24, 12],
+  chop: [0.4, 14],
+  howl: [0.26, 52, { of: 'wolf', bend: [0.6, 0.78], echo: 0.6 }], // a man's throat, lower than a wolf's
+  roar: [0.34, 16, { of: 'wolf', bend: [0.36, 0.42], echo: 0.25 }],
+  drum: [0.42, 17, { of: 'chop', bend: [0.36, 0.4], echo: 0.16 }],
+};
 
 // How a sound over there arrives here: how loud (gain), from which side (pan, -1 to 1), and how much of its height is left (dull, in Hz).
 export function heard(spot, ear, near) {
@@ -162,7 +173,7 @@ export class Nature {
     return { gain: g.gain, pan: p.pan, dull: f.frequency };
   }
   // One recording, once. h: as heard() gives it.
-  #once(kind, h, { loud = 1, echo = 0, rate = 1, one = null } = {}) {
+  #once(kind, h, { loud = 1, echo = 0, rate = 1, one = null, after = 0 } = {}) {
     const v = h.gain * loud;
     if (!this.ready || v < 0.0015) return;
     const c = this.sound.ctx,
@@ -184,7 +195,7 @@ export class Nature {
       g.connect(w).connect(this.sound.verb);
       s.onended = () => w.disconnect();
     }
-    s.start();
+    s.start(c.currentTime + after);
   }
   // A flock's own bird, as Sound.bird is asked for it. False when there is no recording to give yet.
   bird(kind, size, own, near, pan) {
@@ -204,10 +215,27 @@ export class Nature {
       });
     return true;
   }
-  // A blow with a tool, somewhere: hammer or chop.
-  strike(kind, at) {
-    const [loud, near] = STRIKES[kind];
-    this.#once(kind, heard(at, this.ear, near), { loud, echo: 0.08, rate: R(0.9, 1.08) });
+  // The walker's own foot. leaves: how much lies on the ground there, 0..1. No two alike, some hardly heard at all. False if it can't play it.
+  step(kind, loud = 1, { jog = false, up = 0, side = 1, leaves = 0 } = {}) {
+    if (!this.ready || !STEPS[kind]) return false;
+    const all = this.ones[kind],
+      v = loud * R(0.35, 1) * (jog ? 1.25 : 1) * (1 + 0.2 * Math.abs(up)),
+      h = { gain: v, pan: side * R(0.03, 0.13), dull: R(900, 2200) };
+    // the one before is not played again
+    this.foot = ((this.foot ?? 0) + 1 + Math.floor(Math.random() * (all.length - 1))) % all.length;
+    this.#once(kind, h, { loud: STEPS[kind], rate: R(0.8, 1.08), one: all[this.foot], after: R(0, 0.03) });
+    if (Math.random() < 0.55 * leaves)
+      this.#once(
+        'rustle',
+        { ...h, dull: R(1500, 2600) },
+        { loud: RUSTLE, rate: R(0.7, 1.05), after: R(0.02, 0.12) },
+      );
+    return true;
+  }
+  // A blow with a tool, somewhere: hammer or chop; or a voice or a drum. rate: how high, if it is always to be the same one.
+  strike(kind, at, rate) {
+    const [loud, near, { of = kind, bend = [0.9, 1.08], echo = 0.08 } = {}] = STRIKES[kind];
+    this.#once(of, heard(at, this.ear, near), { loud, echo, rate: rate ?? R(...bend) });
   }
   update(dt, w) {
     const c = this.sound.ctx;

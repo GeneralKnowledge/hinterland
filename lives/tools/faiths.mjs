@@ -1,5 +1,5 @@
 // What people come to believe, over many villages: node lives/tools/faiths.mjs [from] [to] [years]; one village told from day to day: ... tell 7 8
-import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import '../../hinterland/tests/hooks.mjs';
 import { check } from '../../record/form.js';
 import { words, asks, apart } from '../../base/rites.js';
@@ -53,9 +53,9 @@ export function sums(seed, years, faith = true) {
   }; // prettier-ignore
 }
 
-if (!isMainThread)
+if (workerData === 'faiths')
   parentPort.on('message', ([seed, years, faith]) => parentPort.postMessage(sums(seed, years, faith)));
-else if (process.argv[1]?.endsWith('faiths.mjs')) {
+else if (isMainThread && process.argv[1]?.endsWith('faiths.mjs')) {
   const args = process.argv.slice(2);
   if (args[0] === 'tell') {
     const L = live(+args[1], +(args[2] ?? 6)),
@@ -69,7 +69,7 @@ else if (process.argv[1]?.endsWith('faiths.mjs')) {
       left = Array.from({ length: to - from + 1 }, (_, i) => from + i),
       all = [];
     await Promise.all([0, 1, 2, 3].map(() => new Promise((done, fail) => {
-      const w = new Worker(new URL(import.meta.url)),
+      const w = new Worker(new URL(import.meta.url), { workerData: 'faiths' }),
         next = () => (left.length ? w.postMessage([left.shift(), years, !off]) : (w.terminate(), done()));
       w.on('message', r => (all.push(r), next()));
       w.on('error', fail);

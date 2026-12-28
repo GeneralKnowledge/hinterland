@@ -5,8 +5,8 @@
 export const herding = { of: null };
 
 const YEAR = 96,
-  BACK = { hen: 40, cock: 40, chick: 60, cat: 48, dog: 60, goat: 72, sheep: 72, cow: 192 }, // days until there is another
-  FEEDS = { hen: 1, goat: 3, sheep: 3, cow: 12 }, // what each is worth to those who live there
+  BACK = { hen: 40, cock: 40, chick: 60, cat: 48, dog: 60, donkey: 144, goat: 72, sheep: 72, cow: 192 }, // days until there is another
+  FEEDS = { hen: 1, goat: 3, sheep: 3, donkey: 4, cow: 12 }, // what each is worth to those who live there
   MOST = 40,
   sheets = new WeakMap(),
   text = (s, k) => {
@@ -42,6 +42,7 @@ function full(world, id) {
     if (h === rich) add('cow', h, r(h, 7) < 0.45 * soil ? (r(h, 8) < 0.2 ? 2 : 1) : 0);
     if (r(h, 9) < 0.25 + 0.3 * (1 - soil)) add('goat', h, 1 + Math.floor(2 * r(h, 10)));
     if (r(h, 11) < 0.28 * soil) add('sheep', h, 3 + Math.floor(3 * r(h, 12)));
+    if (r(h, 15) < 0.14) add('donkey', h, 1);
     if (r(h, 13) < 0.38) add('dog', h, 1);
     if (r(h, 14) < 0.32) add('cat', h, 1);
   }

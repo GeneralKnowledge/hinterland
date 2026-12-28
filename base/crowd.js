@@ -5,6 +5,7 @@ import * as G from './glsl-folk.js';
 import { STUFF, head, locks, hand } from './anatomy.js';
 import { Mover, PART, PARTS, poses } from './moves.js';
 import { Solid, BOARD, moved } from './solid.js';
+import { hash } from './random.js';
 const CLOTH = 0,
   HOSE = 1,
   SKIN = 2,
@@ -15,6 +16,7 @@ const CLOTH = 0,
   WHITE = 7,
   IRIS = 8,
   LIPS = 9,
+  FUR = 10,
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 
 // What the ready-made heads and hands (anatomy.js) are of, in these numbers; and the numbers of the pieces of which everybody has some: a cut of hair or a hood,
@@ -42,7 +44,7 @@ export function shape(moved = false, far = false, fine = false) {
   const tube = (bone, mat, rings, n = 7, flat = false) => {
     if (fine) n = Math.round(n * 1.5);
     if (far) {
-      if (bone === 10 || (bone > 11 && bone < 15) || bone === 21) return;
+      if (bone === 10 || (bone > 11 && bone < 15) || bone > 20) return;
       n = bone === 0 ? 6 : bone === 11 ? 3 : 4;
     }
     if (moved && !far && !flat && bone < 9)
@@ -456,14 +458,216 @@ export function shape(moved = false, far = false, fine = false) {
     ],
     9,
   );
+  const plain = I.length; // what only the wild wear comes last, and is left out of the draw while nobody there has any of it
+  if (moved && !far) worn(tube, { P, N, S, I }, fine);
   const g = new THREE.InstancedBufferGeometry(),
     a = (d, k) => new THREE.BufferAttribute(new Float32Array(d), k);
   g.setAttribute('position', a(P, 3));
   g.setAttribute('normal', a(N, 3));
   g.setAttribute('aSkin', a(S, 4));
   g.setIndex(I);
+  g.userData.plain = plain;
   if (moved) g.setAttribute('aTwo', a(carried(P, S), 3));
   return g;
+}
+// What people wear who live outside, and one thing they carry. Each is a piece of its own, there for whoever has its bit in `wear` (WEAR below).
+function worn(tube, { P, N, S, I }, fine) {
+  const both = f => [-1, 1].forEach(f),
+    rag = (i, k) => 0.5 - hash(i, k, 1551);
+  // A skin laid round somebody from behind. rows: [y, how far back its middle is, half as wide, how deep, how far round it comes: 1.57 to the sides], ragged below.
+  const drape = (bone, rows, rough, n = fine ? 14 : 8) => {
+    const b = P.length / 3;
+    rows.forEach(([y, back, w, d, round], j) => {
+      const last = j === rows.length - 1;
+      for (let i = 0; i <= n; i++) {
+        const u = (i / n) * 2 - 1,
+          a = u * round,
+          x = Math.sin(a),
+          z = Math.cos(a);
+        const edge = i && i < n ? 0 : 0.1 * rag(j, i); // ragged down the sides as well
+        P.push(
+          x * w * (1 - Math.abs(edge)),
+          y + (last ? rough * rag(i, bone) * 2 : 0) + 0.3 * edge,
+          back + z * d,
+        );
+        N.push(x, 0.12, z);
+        S.push(bone, FUR, u * 0.5, 1 - y);
+      }
+    });
+    for (let j = 0; j < rows.length - 1; j++)
+      for (let i = 0; i < n; i++) {
+        const a = b + j * (n + 1) + i,
+          c = a + n + 1;
+        I.push(a, a + 1, c, a + 1, c + 1, c);
+      }
+  };
+  drape(
+    22,
+    [
+      [1.565, 0.0, 0.095, 0.105, 1.5],
+      [1.5, 0.0, 0.17, 0.125, 1.75],
+      [1.4, 0.0, 0.245, 0.15, 1.6],
+      [1.2, 0.0, 0.235, 0.165, 1.35],
+      [0.96, 0.01, 0.23, 0.17, 1.2],
+      [0.76, 0.02, 0.22, 0.18, 1.05],
+      [0.58, 0.03, 0.17, 0.18, 0.95],
+    ],
+    0.07,
+  );
+  // its forepaws, over the shoulders and down in front
+  both(s =>
+    tube(
+      22,
+      FUR,
+      [
+        [s * 0.16, 1.5, -0.02, 0.05, 0.02],
+        [s * 0.11, 1.4, -0.135, 0.045, 0.014],
+        [s * 0.075, 1.26, -0.15, 0.034, 0.013],
+        [s * 0.06, 1.14, -0.152, 0.03, 0.014],
+        [s * 0.055, 1.1, -0.152, 0.01, 0.008],
+      ],
+      6,
+    ),
+  );
+  // Its head over one's own: from the nape over the crown, and out over the brow as far as there is of it. wide: how broad; ends: the snout's rings.
+  const cap = (bone, mat, wide, ends) =>
+    tube(
+      bone,
+      mat,
+      [
+        [0, 1.56, 0.112, 0.07 * wide, 0.025],
+        [0, 1.68, 0.115, 0.1 * wide, 0.035],
+        [0, 1.775, 0.07, 0.11 * wide, 0.045],
+        [0, 1.808, -0.005, 0.108 * wide, 0.045],
+        ...ends,
+      ],
+      fine ? 11 : 8,
+    );
+  // hair of it hanging down at the sides of the face
+  const cheeks = (bone, k = 1) =>
+    both(s =>
+      tube(
+        bone,
+        FUR,
+        [
+          [s * 0.085, 1.79, 0.02, 0.02, 0.06],
+          [s * 0.103 * k, 1.68, 0.03, 0.019, 0.066],
+          [s * 0.112 * k, 1.57, 0.035, 0.022, 0.06],
+          [s * 0.125 * k, 1.47, 0.02, 0.016, 0.034],
+          [s * 0.125 * k, 1.42, 0.01, 0.004, 0.006],
+        ],
+        6,
+      ),
+    );
+  const dot = (bone, mat, [x, y, z], r) => tube(bone, mat, [[x, y + r, z, 0.2 * r, 0.2 * r], [x, y + 0.5 * r, z, 0.9 * r, 0.9 * r], [x, y - 0.5 * r, z, 0.9 * r, 0.9 * r], [x, y - r, z, 0.2 * r, 0.2 * r]], 5); // prettier-ignore
+  const fangs = (bone, y, z) =>
+    both(s => tube(bone, WHITE, [[s * 0.024, y, z, 0.007, 0.007], [s * 0.022, y - 0.04, z - 0.004, 0.001, 0.001]], 4)); // prettier-ignore
+  // a wolf
+  cap(24, FUR, 1, [
+    [0, 1.795, -0.075, 0.084, 0.044],
+    [0, 1.76, -0.13, 0.05, 0.036],
+    [0, 1.738, -0.19, 0.036, 0.028],
+    [0, 1.728, -0.218, 0.014, 0.012],
+  ]);
+  cheeks(24);
+  fangs(24, 1.715, -0.185);
+  dot(24, BOOT, [0, 1.738, -0.214], 0.014);
+  both(s => {
+    dot(24, BOOT, [s * 0.046, 1.797, -0.104], 0.0085);
+    tube(24, FUR, [[s * 0.06, 1.795, 0.02, 0.038, 0.02], [s * 0.076, 1.87, 0.022, 0.022, 0.01], [s * 0.086, 1.93, 0.018, 0.003, 0.003]], 5); // prettier-ignore
+  });
+  // a bear: broader, blunt, with round ears
+  cap(28, FUR, 1.22, [
+    [0, 1.81, -0.08, 0.112, 0.058],
+    [0, 1.765, -0.145, 0.066, 0.05],
+    [0, 1.742, -0.205, 0.054, 0.042],
+    [0, 1.735, -0.23, 0.024, 0.02],
+  ]);
+  cheeks(28, 1.2);
+  fangs(28, 1.71, -0.195);
+  dot(28, BOOT, [0, 1.762, -0.23], 0.024);
+  both(s => {
+    dot(28, BOOT, [s * 0.056, 1.812, -0.124], 0.009);
+    tube(28, FUR, [[s * 0.095, 1.83, 0.02, 0.036, 0.018], [s * 0.112, 1.875, 0.022, 0.036, 0.016], [s * 0.118, 1.905, 0.02, 0.014, 0.008]], 6); // prettier-ignore
+  });
+  // antlers on a cap of hide
+  const horn = (bone, mat, l) => both(s => tube(bone, mat, l.map(([x, y, z, r]) => [s * x, y, z, r, r]), 5)); // prettier-ignore
+  cap(25, FUR, 1, [[0, 1.79, -0.08, 0.075, 0.03], [0, 1.765, -0.105, 0.03, 0.01]]); // prettier-ignore
+  horn(25, WOOD, [[0.05, 1.82, 0, 0.017], [0.13, 1.93, 0.05, 0.015], [0.23, 2.05, 0.05, 0.012], [0.22, 2.22, -0.03, 0.004]]); // prettier-ignore
+  horn(25, WOOD, [[0.12, 1.91, 0.045, 0.011], [0.12, 2.0, -0.06, 0.008], [0.11, 2.07, -0.12, 0.003]]); // prettier-ignore
+  horn(25, WOOD, [[0.22, 2.04, 0.05, 0.01], [0.3, 2.11, 0.03, 0.007], [0.35, 2.2, 0.0, 0.003]]); // prettier-ignore
+  // Feathers: from a to b, so wide, with a dark tip.
+  const feather = (bone, a, b, w, mats = [WHITE, BOOT]) => {
+    const at = k => a.map((v, i) => v + (b[i] - v) * k);
+    tube(bone, mats[0], [[...at(0), 0.003, 0.003], [...at(0.2), w * 0.8, 0.003], [...at(0.7), w, 0.003]], 4); // prettier-ignore
+    tube(bone, mats[1], [[...at(0.7), w, 0.0032], [...at(0.88), w * 0.8, 0.003], [...at(1), 0.002, 0.002]], 4); // prettier-ignore
+  };
+  // a raven: its beak over the brow, its feathers standing up behind
+  cap(26, FUR, 1, [
+    [0, 1.785, -0.08, 0.07, 0.04],
+    [0, 1.755, -0.12, 0.028, 0.028],
+    [0, 1.715, -0.2, 0.017, 0.02],
+    [0, 1.665, -0.26, 0.003, 0.004],
+  ]);
+  cheeks(26);
+  for (let i = -2; i < 3; i++) feather(26, [i * 0.035, 1.76, 0.1], [i * 0.1, 1.98 - 0.02 * i * i, 0.22], 0.022, [FUR, FUR]); // prettier-ignore
+  // a band with feathers all round the back of it
+  tube(29, BOOT, [[0, 1.685, -0.004, 0.094, 0.112], [0, 1.7, -0.004, 0.096, 0.114], [0, 1.728, -0.002, 0.094, 0.11], [0, 1.735, -0.002, 0.086, 0.1]], fine ? 12 : 8); // prettier-ignore
+  for (let i = -4; i < 5; i++) {
+    const a = i * 0.36,
+      l = 0.25 - 0.008 * i * i;
+    feather(29, [Math.sin(a) * 0.095, 1.7, Math.cos(a) * 0.105], [Math.sin(a) * (0.1 + 0.5 * l), 1.7 + l, Math.cos(a) * (0.11 + 0.35 * l)], 0.018); // prettier-ignore
+  }
+  // the bare skull of a ram, with its horns
+  cap(30, WHITE, 0.94, [
+    [0, 1.8, -0.08, 0.07, 0.04],
+    [0, 1.755, -0.15, 0.036, 0.03],
+    [0, 1.715, -0.215, 0.026, 0.018],
+    [0, 1.705, -0.23, 0.01, 0.008],
+  ]);
+  both(s => dot(30, BOOT, [s * 0.06, 1.8, -0.09], 0.021));
+  horn(30, WOOD, [[0.07, 1.83, 0.0, 0.032], [0.14, 1.86, 0.06, 0.03], [0.19, 1.79, 0.1, 0.026], [0.2, 1.69, 0.06, 0.021], [0.2, 1.66, -0.02, 0.014], [0.22, 1.7, -0.08, 0.004]]); // prettier-ignore
+  // a collar of thick fur over both shoulders
+  tube(
+    31,
+    FUR,
+    [
+      [0, 1.55, 0.012, 0.08, 0.085],
+      [0, 1.515, 0.01, 0.13, 0.115],
+      [0, 1.46, 0.005, 0.225, 0.145],
+      [0, 1.36, 0.0, 0.272, 0.162],
+      [0, 1.31, 0.0, 0.262, 0.155],
+      [0, 1.3, 0.0, 0.2, 0.12],
+    ],
+    fine ? 14 : 9,
+  );
+  // teeth on a string
+  for (let i = -3; i < 4; i++) {
+    const x = i * 0.03,
+      y = 1.39 + 0.007 * i * i;
+    tube(32, WHITE, [[x, y, -0.128 + 0.004 * i * i, 0.006, 0.005], [x, y - 0.038, -0.134 + 0.004 * i * i, 0.0015, 0.0015]], 4); // prettier-ignore
+  }
+  // furs round the hips
+  tube(
+    33,
+    FUR,
+    [
+      [0, 1.04, 0, 0.16, 0.125],
+      [0, 1.0, 0, 0.178, 0.142],
+      [0, 0.86, 0, 0.21, 0.165],
+      [0, 0.7, 0, 0.226, 0.18],
+      [0, 0.64, 0, 0.215, 0.17],
+    ],
+    fine ? 13 : 9,
+  );
+  // and round forearms and shins
+  both(s => {
+    tube(38, FUR, [[s * 0.222, 1.1, 0, 0.046, 0.046], [s * 0.224, 1.06, 0, 0.056, 0.056], [s * 0.228, 0.96, 0, 0.05, 0.05], [s * 0.229, 0.94, 0, 0.034, 0.034]], 7); // prettier-ignore
+    tube(38, FUR, [[s * 0.09, 0.45, 0, 0.06, 0.06], [s * 0.09, 0.4, 0, 0.082, 0.084], [s * 0.09, 0.2, 0.005, 0.072, 0.076], [s * 0.09, 0.15, 0.005, 0.05, 0.055]], 7); // prettier-ignore
+  });
+  // a drum between the knees, or carried before one
+  tube(16, WOOD, [[0, 0.5, -0.44, 0.12, 0.12], [0, 0.62, -0.44, 0.14, 0.14], [0, 0.84, -0.44, 0.165, 0.165], [0, 0.945, -0.44, 0.16, 0.16]], fine ? 14 : 9); // prettier-ignore
+  tube(16, WHITE, [[0, 0.9, -0.44, 0.171, 0.171], [0, 0.955, -0.44, 0.169, 0.169], [0, 0.962, -0.44, 0.155, 0.155], [0, 0.964, -0.44, 0.004, 0.004]], fine ? 14 : 9); // prettier-ignore
 }
 // Which two parts of moves.js carry each point of the shape, and how much the second does.
 function carried(P, S) {
@@ -508,10 +712,31 @@ function carried(P, S) {
     else if (b === 9) q = [PART.head, PART.chest, S[i * 4 + 1] === SKIN ? r(1.53, 1.47, y) * 0.7 : 0];
     else
       q = [
-        b === 20 ? PART.head : b === 21 ? PART.chest : b === 12 || b === 13 ? PART.chest : PART.grip,
+        b === 20 || (b > 23 && b < 31)
+          ? PART.head
+          : b === 16
+            ? PART.hips
+            : b === 21
+              ? PART.chest
+              : b === 12 || b === 13
+                ? PART.chest
+                : PART.grip,
         0,
         0,
       ];
+    if (b === 22 || b === 31 || b === 32) {
+      // over the back it bends with it, at the shoulders with the arms, and what hangs lower goes with the legs
+      const leg = b === 22 ? r(1.0, 0.7, y) * (0.45 + 0.35 * r(0, 0.1, Math.abs(x))) : 0;
+      q = leg
+        ? [PART.hips, PART.thighL + R, leg]
+        : y > 1.5
+          ? [PART.head, PART.chest, r(1.62, 1.5, y)]
+          : y > 1.24 && Math.abs(x) > 0.16
+            ? [PART.chest, PART.armL + R, r(0.16, 0.27, Math.abs(x)) * 0.45]
+            : [PART.chest, PART.hips, r(1.25, 0.98, y)];
+    }
+    if (b === 33) q = [PART.hips, PART.thighL + R, r(0.97, 0.62, y) * r(0, 0.075, Math.abs(x)) * 0.92];
+    if (b === 38) q = [y > 0.8 ? PART.foreL + R : PART.shinL + R, 0, 0];
     if (b === 21 && Math.abs(x) > 0.15 && y > 1.3) q = [PART.chest, PART.armL + R, 0.4];
     o.push(...q);
   }
@@ -519,8 +744,42 @@ function carried(P, S) {
 }
 const FEW = 10, // how many have fingers at once
   NEAR = 16; // metres
-export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4, mace: 5 },
-  WEAR = { helmet: 16, plates: 32, shield: 128 };
+export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4, mace: 5, drum: 6 },
+  // What is worn, one bit each: 16 * 2 ** (its piece in shape() - 20). dark, bare, face, chest and scar only colour what is there: a hide that is nearly black,
+  // no shirt, fresh wounds across the face or the chest, an old one.
+  WEAR = { helmet: 16, plates: 32, hide: 64, shield: 128, wolf: 256, antlers: 512, beak: 1024, dark: 2048, bear: 4096, feathers: 8192, skull: 16384, mantle: 32768, teeth: 65536, loins: 131072, bare: 262144, face: 524288, chest: 1048576, scar: 2097152, wraps: 4194304 }, // prettier-ignore
+  // Whole skins, by the animal they came from.
+  SKINS = {
+    wolf: WEAR.hide + WEAR.wolf,
+    bear: WEAR.hide + WEAR.bear + WEAR.dark,
+    stag: WEAR.hide + WEAR.antlers,
+    raven: WEAR.hide + WEAR.beak,
+  },
+  // `hood` for somebody who has lived outside: bare arms, wild hair, and what they have painted themselves with, if anything.
+  WILD = { none: 5, ash: 6, clay: 7, red: 8, blue: 9 };
+const FURS = ~(WEAR.helmet | WEAR.plates | WEAR.shield); // whatever is not armour
+// What the one with this number puts on out there, so that no two look alike: { wear, tall, build }. sign: the animal they all hold to, or null; first: whoever
+// leads them. Everything follows from the number, so it is the same every time.
+export function guise(id, { sign = null, skins = 1, first = false } = {}) {
+  const h = k => hash(id, k, 1552),
+    has = (k, much) => h(k) < much * skins,
+    { hide, mantle, wolf, antlers, feathers, skull, teeth, loins, bare, scar, wraps } = WEAR,
+    q = h(1) / Math.max(0.05, skins);
+  let wear = 0;
+  // on the head: mostly the animal, and then whatever else somebody found
+  if (first) wear += sign === 'stag' ? SKINS.stag : (SKINS[sign] ?? hide + feathers);
+  else if (q < 0.42 && SKINS[sign]) wear += SKINS[sign] - (h(2) < 0.35 ? hide : 0);
+  else if (q < 0.52) wear += feathers;
+  else if (q < 0.62) wear += skull;
+  else if (q < 0.7) wear += sign === 'stag' ? wolf : antlers;
+  if (!(wear & hide)) wear += has(3, 0.3) ? hide : has(4, 0.5) ? mantle : 0;
+  if (has(5, 0.5)) wear += loins;
+  if (has(6, 0.5)) wear += wraps;
+  if (has(7, 0.45) || first) wear += teeth;
+  if (h(8) < 0.5) wear += bare;
+  if (h(9) < 0.3) wear += scar;
+  return { wear, tall: 0.9 + 0.2 * h(10), build: h(11) + h(12) - 0.7 };
+}
 export class Crowd {
   // uFolk: { value: [colour of each people] }; uFire: { value: Vector4 }, the nearest fire and how strong it is.
   constructor(
@@ -575,13 +834,14 @@ export class Crowd {
     stage.shade.add(o.shadow);
     return o;
   }
-  // list: [{ id, x, y, z, yaw, tall, folk, tone, hood, stoop, work, sit, gear, look }]. dt in seconds. Returns nothing; what each is doing now is in `known`.
+  // list: [{ id, x, y, z, yaw, tall, build (0; -1 lean .. 1 stout), folk, tone, hood, stoop, work, sit, gear, look }]. dt in seconds. Returns nothing; what each is doing now is in `known`.
   show(list, dt) {
     const { eye } = this.stage;
     this.tick++;
     this.n = this.rest.n = 0;
     this.base = { x: eye.x, y: eye.y, z: eye.z };
     let close = 0;
+    const wild = list.some(p => p.gear === GEAR.drum || (p.wear ?? 0) & FURS);
     if (this.few) {
       // how near one must be to have a face: as near as leaves room for all who do
       this.few.n = 0;
@@ -642,12 +902,13 @@ export class Crowd {
       k.sit += (p.sit * still - k.sit) * e(3);
       k.look += (Math.max(-1.1, Math.min(1.1, p.look ?? 0)) - k.look) * e(4);
       A.setXYZW(n, k.x - eye.x, k.y - eye.y, k.z - eye.z, tall);
-      H.setXYZW(n, k.yaw, k.ph, k.go, p.stoop ?? 0);
+      H.setXYZW(n, k.yaw, k.ph, k.go, this.moves ? (p.build ?? 0) : (p.stoop ?? 0));
       D.setXYZW(
         n,
         k.work,
         k.sit,
-        (this.moves && k.sit > 0.5 && p.gear !== 4 ? -1 : (p.gear ?? -1)) + (p.wear ?? 0),
+        (this.moves && k.sit > 0.5 && p.gear !== GEAR.sword && p.gear !== GEAR.drum ? -1 : (p.gear ?? -1)) +
+          (p.wear ?? 0),
         (p.id * 0.618) % 1,
       );
       W.setXYZW(n, p.folk, p.tone ?? 0.5, +(p.hood ?? 0), k.look);
@@ -667,7 +928,10 @@ export class Crowd {
       this.n++;
     }
     for (const o of this.few ? [this.rest, this.few] : [this.rest]) {
-      for (const s of o.shapes) s.instanceCount = o.n;
+      for (const s of o.shapes) {
+        s.instanceCount = o.n;
+        s.setDrawRange(0, wild ? Infinity : s.userData.plain);
+      }
       o.mesh.visible = o.shadow.visible = o.n > 0;
       for (const k in o.at) o.at[k].needsUpdate = true;
       if (this.moves) o.poses.needsUpdate = true;

@@ -50,6 +50,14 @@ function off(a, b, x, z) {
     t = Math.min(1, Math.max(0, ((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v || 1)));
   return hypot(a[0] + u * t - x, a[1] + v * t - z);
 }
+// Whether a way goes over a wall somewhere that is not a gate.
+function over(cells, l) {
+  const side = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) > (v[1] - u[1]) * (w[0] - u[0]),
+    cut = (p, q, a, b) => side(p, q, a) !== side(p, q, b) && side(a, b, p) !== side(a, b, q);
+  return cells.some(c =>
+    c.line.some((q, i) => i && !c.open?.[i] && l.some((b, j) => j && cut(c.line[i - 1], q, l[j - 1], b))),
+  );
+}
 // Where the wood begins, in up to eight directions: room for somebody to look for sticks in, that nobody has walled in.
 function edges(o) {
   const g = grown(o),
@@ -62,6 +70,7 @@ function edges(o) {
         z = o.z + cos(a) * R;
       if (cellAt(o, x, z) || cells.some(c => away(c.line, x, z) < 4.2) || !o.lay(x, z)) continue;
       if (o.near.some(s => off([s[0], s[1]], [s[2], s[3]], x, z) < 7)) continue;
+      if (over(cells, walk(o, [o.x, o.z], [x, z]))) continue; // a corner between the walls, with no way in
       l.push([x, z]);
       break;
     }

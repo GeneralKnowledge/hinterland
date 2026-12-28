@@ -38,6 +38,7 @@ const SHORT = {
   milk: 'It turns so quickly, in this weather. By the time it is here it is an opinion.',
   cheese: 'The cows are dry. It will come back. It is not a thing one can talk a cow into.',
   honey: 'The bees have not been right.',
+  wax: 'It has all gone into candles, and the candles have gone where candles go.',
   mushrooms: 'It has not rained. That is the whole story, with mushrooms.',
 };
 

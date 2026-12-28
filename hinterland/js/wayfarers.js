@@ -1,10 +1,11 @@
 // Whoever is on the roads, or lying beside them: the trade of the whole map (base/trade.js) where it can be seen, met, helped and robbed.
-// Trade says who is where and what they want; here they get bodies, and what is done to them goes back to it. Farms, camps, broken carts
+// Trade says who is where and what they want; here they get bodies, and what is done to them goes back to it. Camps, broken carts
 // and what the traveller has built are drawn here too (base/works.js), because they belong to no village.
 import { Part } from './part.js';
 import { Homes } from 'base/homes.js';
 import { People } from 'base/people.js';
 import { GEAR } from 'base/crowd.js';
+import { cartAt, LEADS, LONG } from 'base/carts.js';
 import { Trade, TIERS, RANKS, GOODS } from 'base/trade.js';
 import { Works } from 'base/works.js';
 import { bearing, YEAR } from 'base/world.js';
@@ -38,6 +39,8 @@ const SEEN = 250,
 const LOAD = { food: 'grain', wood: 'timber', iron: 'iron', wares: 'cloth and pots' },
   any = (l, a, b) => l[Math.floor(hash(a, b, 971) * l.length)];
 export const WEIGHT = { food: 'food', wood: 'wood', coin: 'coin' };
+// Which carts a donkey pulls: seven in ten, and one's own only when one has a donkey for it (p.beast).
+export const pulls = p => p.beast ?? (!p.own && hash(p.id, 3, 977) < 0.7);
 export class Wayfarers extends Part {
   constructor(g, { day }) {
     super();
@@ -275,15 +278,19 @@ export class Wayfarers extends Part {
             sit: 1,
           });
         });
-        if (p.kind === 'cart') carts.push({ x: cx + 3, y: this.up(cx + 3, cz + 1), z: cz + 1, yaw: w.yaw });
+        if (p.kind === 'cart') carts.push(cartAt(`road ${p.id}`, w, 0, this.up, { donkey: pulls(p), camp: { x: cx + 3, z: cz + 1 } })); // prettier-ignore
         continue;
       }
       const wide = p.kind === 'host' ? 3 : p.men.length > 5 ? 2 : 1,
-        cart = p.kind === 'cart';
+        cart = p.kind === 'cart',
+        donkey = cart && pulls(p);
       men.forEach((m, i) => {
         const row = Math.floor(i / wide),
-          back = row * 1.7 + (cart && i > 0 ? 2.6 : 0),
-          out = (wide > 1 ? ((i % wide) - (wide - 1) / 2) * 1.15 : i % 2 ? 0.55 : -0.35) + 0.9 * side;
+          back = row * 1.7 + (cart && i > 0 ? 2.6 : 0) + (donkey ? (i ? LONG : 0.35) : 0),
+          out =
+            (wide > 1 && !(donkey && !i) ? ((i % wide) - (wide - 1) / 2) * 1.15 : i % 2 ? 0.55 : -0.35) +
+            0.9 * side +
+            (donkey && !i ? LEADS : 0);
         put(p, m, {
           x: w.x - fx * back - fz * out,
           z: w.z - fz * back + fx * out,
@@ -291,11 +298,7 @@ export class Wayfarers extends Part {
           gear: cart && i === 0 ? GEAR.none : this.#dress(m, p).gear,
         });
       });
-      if (cart) {
-        const x = w.x - fx * 1.7 - fz * (-0.35 + 0.9 * side),
-          z = w.z - fz * 1.7 + fx * (-0.35 + 0.9 * side);
-        carts.push({ x, z, y: this.up(x, z), yaw: w.yaw });
-      }
+      if (cart) carts.push(cartAt(`road ${p.id}`, w, -0.35 + 0.9 * side, this.up, { donkey }));
     }
     for (const g of trade.s.gangs) {
       // at home, round their fire
@@ -340,54 +343,7 @@ export class Wayfarers extends Part {
       });
     }
     this.#lurkers(put, day);
-    const part = day % 1;
-    if (part > 0.02 && part < 0.64)
-      for (const n of this.set.nodes)
-        if (n.kind === 'farm') {
-          const N = trade.s.nodes[n.id];
-          if (N.folk < 1 || Math.hypot(n.x - eye.x, n.z - eye.z) > 200) continue;
-          const c = Math.cos(n.yaw),
-            s = Math.sin(n.yaw);
-          for (let i = 0; i < Math.min(4, Math.ceil(N.folk / 2.5)); i++) {
-            const id = 6e4 + (Math.abs(Math.round(n.x * 3 + n.z)) % 9000) * 6 + i,
-              p = (this.world.s.people[id] ??= {
-                id,
-                name: any(this.set.names[0], id, 1) + any(this.set.names[1], id, 2),
-                folk: N.side,
-                job: 'farmer',
-                home: null,
-                health: 1,
-                bold: 0.2 + 0.6 * hash(id, 3, 972),
-                born: -20 - 40 * hash(id, 2, 972),
-                grudge: {},
-                parents: [],
-                farm: n.id,
-              });
-            if (p.dead) {
-              if (day - p.dead > 30) {
-                delete this.world.s.people[id];
-              }
-              continue;
-            }
-            p.folk = N.side;
-            const k = Math.floor(day / 0.05 + hash(id, 4, 972)),
-              u = 1.2 + 8 * hash(id, k, 974),
-              v = -8 + 14 * hash(k, id, 974),
-              near = k % 4 === 0,
-              X = near ? -5 + 3 * hash(id, k, 975) : u,
-              Z = near ? 1.6 : v;
-            add(world, p, {
-              x: n.x + X * c + Z * s,
-              z: n.z - X * s + Z * c,
-              yaw: hash(id, k, 976) * 6.283,
-              act: near
-                ? 'idle-foldarms'
-                : ['farm-harvest', 'farm-plantseed', 'shovel-dig', 'farm-watering'][(i + k) % 4],
-              gear: GEAR.none,
-              doing: 'farm',
-            });
-          }
-        }
+    this.g.wild?.show(add, day);
     this.onShow?.(add, day);
   }
   // The deep forest, away from any road: people nobody has heard of, who hear somebody coming and are behind the trees by then. Which squares they
@@ -412,6 +368,7 @@ export class Wayfarers extends Part {
           out.hue > 0.72 &&
           this.trade.nearest(x, z).d > 170 &&
           !this.set.nodes.some(n => Math.hypot(n.x - x, n.z - z) < 480) &&
+          !this.trade.bands?.list.some(b => Math.hypot(b.x - x, b.z - z) < 380) &&
           !ledger.deeds({ kind: 'cleared', x, z, r: 60, since: day - YEAR }, 1).length;
         const n = 3 + Math.floor(3 * hash(i, j, 994));
         l.set(k, {
@@ -484,21 +441,11 @@ export class Wayfarers extends Part {
     }
     return l;
   }
-  // What stands about that nobody has built by hand here: farms, and the camps of gangs.
+  // What stands about that nobody has built by hand here: the camps of gangs.
   #standing(at) {
     const l = [],
       { trade } = this;
     if (!trade) return l;
-    for (const n of this.set.nodes)
-      if (n.kind === 'farm' && Math.hypot(n.x - at.x, n.z - at.z) < 420)
-        l.push({
-          id: n.id,
-          kind: 'farm',
-          x: n.x,
-          z: n.z,
-          yaw: n.yaw,
-          done: trade.s.nodes[n.id].folk < 1 ? 0.75 : 1,
-        });
     for (const g of trade.s.gangs)
       if (Math.hypot(g.x - at.x, g.z - at.z) < 420)
         l.push({
@@ -510,7 +457,7 @@ export class Wayfarers extends Part {
           done: 1,
           hoard: Object.values(g.hoard ?? {}).reduce((a, v) => a + v, 0),
         });
-    return l;
+    return this.g.wild ? l.concat(this.g.wild.standing(at)) : l;
   }
   #wreck(x, z, load, p) {
     const { g } = this;
@@ -538,26 +485,6 @@ export class Wayfarers extends Part {
       bearing.of?.wicked(p.health < 0.05 ? 0.2 : 0.05);
       if (p.health > 0.05) return false;
       p.dead = this.g.date();
-      const n = trade.node[p.farm],
-        N = trade.s.nodes[p.farm];
-      if (N) {
-        N.folk = Math.max(0, N.folk - 1);
-        trade.crime(
-          p.folk,
-          'you',
-          n.x,
-          n.z,
-          1.4,
-          {},
-          this.g.ledger.note('killed', Math.floor(this.g.date()), n.x, n.z, {
-            by: 'you',
-            to: p.farm,
-            name: p.name,
-            w: 2,
-          }),
-        );
-        if (N.folk > 0) trade.want(p.folk, 'you', 1.4, n.x, n.z);
-      }
       return true;
     }
     const { party, m } = b,
@@ -928,21 +855,6 @@ export class Wayfarers extends Part {
       { trade } = this,
       name = id => this.name1(id),
       one = l => any(l, o.p.id + n * 7, 2);
-    if (o.p.farm) {
-      const N = trade.s.nodes[o.p.farm];
-      return N.missed && trade.day - N.missed.day < 25
-        ? one([
-            'They took the cart. All of it, and the one who drove it.',
-            'We grow it, and somebody else eats it.',
-            `${N.lost?.name ?? 'One of ours'} drove that road for years.`,
-          ])
-        : one([
-            'Good ground, this, if you keep at it.',
-            `It goes to ${trade.node[trade.node[o.p.farm].to].name}, and from there to the city.`,
-            'Mind the rows.',
-            this.news(n),
-          ]);
-    }
     if (p.gang)
       return one([
         'You are all right. Keep walking, though.',
@@ -1023,6 +935,13 @@ export class Wayfarers extends Part {
             'goods sold',
             'blamed',
             'plot shown',
+            'gone wild',
+            'called',
+            'stole food',
+            'drove off',
+            'scattered',
+            'taken in',
+            'killed a bear',
           ],
           since: this.trade.day - 40,
         },

@@ -132,6 +132,19 @@ vec3 flash(vec3 n){return uFlashCol*uFlash.w*(.22+.9*sat(dot(n,uFlash.xyz)));}
 export const FRAG =
   COMMON +
   /* glsl */ `
+// The inside of the one house near by that can be walked into (hall.js): its middle and how little of the sky's light gets in (0: there is none), half its size and
+// how it is turned, where daylight comes in, and the fires and candles in it, w: how strong.
+uniform vec4 uHallC,uHallH,uHallD,uHallL[4];
+float indoors(vec3 p){
+  if(uHallC.w<=0.)return 0.;vec3 q=p-uHallC.xyz;if(dot(q,q)>dot(uHallH.xyz,uHallH.xyz))return 0.;float c=cos(uHallH.w),s=sin(uHallH.w);q=vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z);
+  vec3 e=uHallH.xyz-abs(q);return smoothstep(0.,.1,min(e.x,min(e.y,e.z)));
+}
+// What reaches something in there, of colour alb: what the door lets in, and the lamps, which look as bright to eyes used to the dark as to those used to the sun.
+vec3 hallLight(vec3 alb,vec3 n,vec3 p){
+  vec3 q=uHallD.xyz-p;float r2=dot(q,q);vec3 c=alb*(uAmbSide*.8+uLightCol*.05)*(.35+.65*sat(dot(n,q/sqrt(r2+.01))))*uHallD.w/(1.+r2*.16),w=vec3(0.);
+  for(int i=0;i<4;i++){q=uHallL[i].xyz-p;r2=dot(q,q);w+=uHallL[i].w*(.3+.7*sat(dot(n,q/sqrt(r2+.01))))/(.35+r2*(.5+.035*r2))*vec3(1.,.50,.19);}
+  w+=vec3(.016,.010,.006);return c+alb*w*4./uExp;
+}
 vec3 film(vec3 c){
   c=max(c*uExp,0.);
   float l=dot(c,vec3(.25,.65,.1));
@@ -616,7 +629,7 @@ uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];precision highp 
 void main(){
   float d=length(vP),id=vM.x;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 g=n;
   vec2 uv=vF.xy;vec4 n1=texture2D(tN,uv*1.3+vM.z),n2=texture2D(tN,uv*5.+vM.z*3.);
-  vec3 alb=id<.5?uCloth:id<1.5?uTunic:id<2.5?vec3(.30,.245,.185):id<3.5?vec3(.095,.060,.040):id<4.5?uSkin:id<5.5?vec3(.21,.21,.205):id<6.5?vec3(.15,.15,.148):id<7.5?uHair:id<8.5?vec3(.42,.33,.16):id<9.5?vec3(.12,.035,.028):vec3(.42,.39,.32);
+  vec3 alb=id<.5?uCloth:id<1.5?uTunic:id<2.5?vec3(.30,.245,.185):id<3.5?vec3(.095,.060,.040):id<4.5?uSkin:id<5.5?vec3(.21,.21,.205):id<6.5?vec3(.15,.15,.148):id<7.5?uHair:id<8.5?vec3(.42,.33,.16):id<9.5?mix(uSkin,vec3(.20,.055,.045),.55):vec3(.42,.39,.32);
   float iron=step(4.5,id)*step(id,6.5);
   alb*=.72+.56*n1.x;alb*=.86+.28*n2.y;
   float hem=smoothstep(.75,.0,vL.y);alb=mix(alb,uDust,hem*(.30+.35*n1.y)*step(id,3.5)); // sand, or mud, gets into everything low down
@@ -639,6 +652,7 @@ void main(){
   vec3 am=mix(uAmbSide*vec3(1.05,.97,.88),uAmbUp,sat(n.y*.5+.5));
   c+=alb*am*.36*uShade*(.62+.38*smoothstep(0.,1.1,vL.y));c+=alb*flash(n)*uShade;
   c+=alb*vec3(.63,.46,.30)*uLightCol*max(uLight.y,0.)*.12*sat(.6-.5*n.y)*uShade;
+  float in0=indoors(vP);if(in0>0.){c=mix(c,alb*uLightCol*sh*sat(nl)*.34+hallLight(alb,n,vP),in0*uHallC.w);gBlue*=1.-in0;}
   gl_FragColor=vec4(film(air(c,vP)),1.);
   #endif
 }`;

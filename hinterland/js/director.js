@@ -4,7 +4,7 @@
 //
 // A shot: { name, seconds,
 //   T: 0.55 or [0.55, 0.8],   the hour, as a share of the day from dawn, or the hours it runs through: that is a time-lapse
-//   day: 3,                   which day, counted from the first (the moon's shape follows from it)
+//   day: 3,                   which day, counted from the first (the moon's shape follows from it, and who is where)
 //   sky: 'clear',             a kind of weather from base/air.js
 //   from: { x, z, yaw } or (g) => that,   the place that `cam` is measured from: x to its right, z behind it, heights from the ground there
 //   cam: [key, key, ...] or a ready-made move, move.push({ ... }): see below
@@ -150,6 +150,7 @@ export class Director {
     this.g = g;
     this.shot = null;
     this.t = 0;
+    this.day = Math.floor(g.st.T); // the same for every shot that does not name one, whichever is taken first
     g.stage.glass = 1; // the lakes give back the mountains and the sky
     g.stage.patience = 40; // ms a frame for ground still being made: nobody is waiting
     this.lens = lens ? new Lens(g.stage) : null;
@@ -388,7 +389,7 @@ export class Director {
   #hour() {
     const { shot, g, t } = this,
       u = shot.seconds ? Math.min(1, t / shot.seconds) : 0;
-    return (shot.day ?? Math.floor(g.st.T)) + span(shot.T, u, 0.2);
+    return (shot.day ?? this.day) + span(shot.T, u, 0.2);
   }
 
   // ---------------------------------------------------------------- playing it
@@ -516,7 +517,7 @@ export class Director {
       sky.update(T, true);
       stage.light(T, dt * 12, { inside: 0.6 * g.look.shade });
     }
-    stage.fresh = true; // all shadows, every picture: they must not go by jerks
+    if (fast || this.lift > 30) stage.fresh = true; // all shadows, every picture, where light or camera hurry: they must not go by jerks
     if (shot.aurora !== undefined) g.air.aurora(span(shot.aurora, smooth(0, 1, t / shot.seconds)));
     for (const n of new Set(['hero', ...Object.keys(this.cast)]))
       if (n !== 'hero' || this.hero) this.#follow(n, dt);

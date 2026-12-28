@@ -1,7 +1,7 @@
 // Everyday things, built with a Mason in the stuff of homes.js: what people use, drop, lose and leave lying, and the few plain buildings
 // of those who live by themselves. None of it is worth anything. It is there because somebody was.
 import { hash } from './random.js';
-import { STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON, EARTH } from './homes.js';
+import { STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON, EARTH } from './stuff.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -32,6 +32,12 @@ export function put(b, x, y, z, yaw = 0) {
       },
       solidOnly(q) {
         b.solidOnly(q.map(p => P(...p)));
+        return o;
+      },
+      // What is drawn meanwhile is bent by f, which works in this frame (Mason.bend).
+      bend(f, draw, slip) {
+        const back = ([X, Y, Z]) => [(X - x) * c - (Z - z) * n, Y - y, (X - x) * n + (Z - z) * c];
+        b.bend(f && (p => P(...f(back(p)))), () => draw(o), slip);
         return o;
       },
     };
@@ -917,6 +923,190 @@ for (const k of [
   'outcrop',
 ])
   KINDS[k + ' dry'] = { far: KINDS[k].far, low: KINDS[k].low, wide: KINDS[k].wide, ...bare(KINDS[k].make) };
+
+// ------------------------------------------------------------------ where something may live
+// Lily pads, all at the height of the water: PADS says where each one is and how large, for whoever wants to sit on it.
+export const PADS = Array.from({ length: 16 }, (_, i) => {
+  const a = i * 2.4 + hash(i, 1, 1291),
+    d = 0.6 * Math.sqrt(i) + 0.14 * hash(i, 2, 1291);
+  return { x: Math.cos(a) * d, z: Math.sin(a) * d, r: 0.17 + 0.16 * hash(i, 3, 1291) };
+});
+const lilies = (b, open) => {
+  PADS.forEach(({ x, z, r }, i) => {
+    const y = 0.012 + 0.006 * (i % 3),
+      a0 = 6.283 * hash(i, 4, 1291),
+      P = (a, k, v) => [x + Math.cos(a) * r * k, y + v, z + Math.sin(a) * r * k],
+      look = rag(i % 4 === 1 ? 10 : 2, { seed: hash(i, 5, 1291) });
+    // round, but for the one slit every lily leaf has
+    for (let q = 0; q < 4; q++) {
+      const a = [0, 0.71, 1.42].map(e => a0 + 0.3 + q * 1.42 + e),
+        ring = v => [
+          P(a0 + 3.3, 0.02, v),
+          P(a[0], 1, v + 0.006),
+          P(a[1], 1, v + 0.006),
+          P(a[2], 1, v + 0.006),
+        ];
+      b.hex([...ring(0), ...ring(0.008)], look);
+    }
+  });
+  if (open)
+    for (const i of [3, 8]) {
+      const { x, z } = PADS[i];
+      for (let q = 0; q < 7; q++) {
+        const a = q * 0.898,
+          c = Math.cos(a),
+          s = Math.sin(a);
+        stick(b, [x + 0.36 + c * 0.015, 0.03, z + s * 0.015], [x + 0.36 + c * 0.085, 0.1, z + s * 0.085], 0.02, rag(5, { thin: 0.3 })); // prettier-ignore
+      }
+      b.block(x + 0.36, 0.04, z, 0.03, 0.035, 0.03, rag(14));
+    }
+};
+// A rock that water has rolled and ground until it had no corners left.
+const worn = (b, r, k, x = 0, y = 0, z = 0) => {
+  const h = q => hash(k, q, 1296),
+    N = 11,
+    M = 6,
+    [A, H, D] = [r * (1 + 0.3 * h(1)), r * 0.62, r * (0.72 + 0.16 * h(2))],
+    turn = 6.283 * h(3);
+  // round, but flatter on top and under than a ball, and a little out of true
+  const at = (i, j) => {
+    const a = ((i % N) / N) * 6.283,
+      e = (j / M - 0.5) * 3.1416,
+      q = Math.max(0, Math.cos(e)) ** 0.7,
+      u = 1 + 0.1 * Math.sin(a * 2 + 6 * h(4)) + 0.07 * Math.sin(a * 3 + 6 * h(5)),
+      [px, pz] = [Math.cos(a) * q * u * A, Math.sin(a) * q * u * D],
+      v = Math.sign(e) * Math.abs(Math.sin(e)) ** 0.85;
+    return [
+      px * Math.cos(turn) - pz * Math.sin(turn),
+      v * H * (1 + (0.16 * px) / A) - 0.1 * r,
+      px * Math.sin(turn) + pz * Math.cos(turn),
+    ];
+  };
+  const point = (i, j) => {
+    const p = at(i, j),
+      n = [p[0] / A ** 2, (p[1] + 0.1 * r) / H ** 2, p[2] / D ** 2],
+      l = Math.hypot(...n) || 1;
+    b.p.push(p[0] + x, p[1] + y, p[2] + z);
+    b.n.push(...n.map(q => q / l));
+    b.f.push(p[0], p[1], 90, 90);
+    b.m.push(STONE, -4, h(6), 0);
+  };
+  for (let j = 1; j < M; j++)
+    // the lowest ring is never seen
+    for (let i = 0; i < N; i++) {
+      for (const [u, v] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) point(i + u, j + v); // prettier-ignore
+    }
+  if (r > 0.35)
+    b.solidOnly([-H, H * 0.7].flatMap(t => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + u * D * 0.8, y + t, z + v * D * 0.8]))); // prettier-ignore
+};
+// A dead trunk with nothing left on it but stumps of boughs, H high. hole: how high up the way into it is.
+const HOLE = 2.7;
+const trunk = (b, H, r, k, hole) => {
+  const n = 7,
+    lean = 0.05 * (hash(k, 1, 1292) - 0.5),
+    P = (a, y, q) => [Math.cos(a) * q + lean * y, y, Math.sin(a) * q],
+    top = i => H - (i % n) * 0.13 * (1 + hash(i % n, k, 1293)); // broken off, not sawn
+  for (let i = 0; i < n; i++) {
+    const a = ((i - 0.5) / n) * 6.283 - 1.5708, // one flat side looks along -z
+      c = a + 6.283 / n,
+      R = y => r * (1 + 0.6 * Math.exp(-(y + 0.3) * 2.2)) * (1 - 0.04 * y);
+    let y0 = -0.5;
+    for (const y1 of [0.35, H * 0.5, 1]) {
+      const [u, v] = y1 === 1 ? [top(i), top(i + 1)] : [y1, y1];
+      b.hex(
+        [
+          P(a, y0, R(y0) * 0.6),
+          P(c, y0, R(y0) * 0.6),
+          P(c, y0, R(y0)),
+          P(a, y0, R(y0)),
+          P(a, u, R(u) * 0.6),
+          P(c, v, R(v) * 0.6),
+          P(c, v, R(v)),
+          P(a, u, R(u)),
+        ],
+        { ...w, seed: 0.2 + 0.05 * k },
+      );
+      y0 = y1;
+    }
+  }
+  b.solidOnly([[-r, -0.3, -r], [r, -0.3, -r], [r, -0.3, r], [-r, -0.3, r], [-r, H, -r], [r, H, -r], [r, H, r], [-r, H, r]].map(q => [q[0] * 0.8, q[1], q[2] * 0.8])); // prettier-ignore
+  for (let i = 0; i < 3; i++) {
+    const a = 1 + i * 2.1 + hash(k, i, 1294),
+      y = H * (0.5 + 0.13 * i),
+      l = 0.5 + 0.7 * hash(k, i, 1295);
+    stick(b, [Math.cos(a) * r * 0.8, y, Math.sin(a) * r * 0.8], [Math.cos(a) * (r + l), y + l * 0.55, Math.sin(a) * (r + l)], r * 0.17); // prettier-ignore
+  }
+  if (hole)
+    for (let q = 0; q < 8; q++) {
+      const [a, c] = [q, q + 1].map(k => k * 0.7854),
+        P = (t, k, e) => [Math.cos(t) * 0.13 * k, hole + Math.sin(t) * 0.2 * k, e],
+        f = e => [P(a, 0.02, e), P(c, 0.02, e), P(c, 1, e), P(a, 1, e)];
+      b.hex([...f(-r * 0.7), ...f(-r * 0.93)], { mat: BURNT, ...no });
+    }
+};
+Object.assign(KINDS, {
+  lilies: { far: 1, make: b => lilies(b, false) },
+  'lilies in flower': { far: 1, make: b => lilies(b, true) },
+  // low and broad, with room under its edge to slip into
+  slab: {
+    far: 1,
+    make: b => {
+      const D = { mat: STONE, course: -3 };
+      b.block(0, -0.2, 0, 2.1, 0.56, 1.5, { ...D, tx: 0.86, tz: 0.82, roll: 0.04, seed: 0.31 });
+      b.block(0.35, -0.2, 0.3, 1.7, 0.44, 1.3, { ...D, ...no, yaw: 0.7, tx: 0.8, tz: 0.8, seed: 0.31 });
+      rock(put(b, -1.25, 0, 0.5, 1.1), 0.34, 41);
+      rock(put(b, 1.1, 0, -0.8, 0.3), 0.24, 42);
+    },
+  },
+  boulder1: { far: 1, make: b => worn(b, 0.85, 43) },
+  boulder2: {
+    far: 1,
+    make: b => {
+      worn(b, 0.55, 44);
+      worn(b, 0.36, 45, 0.8, -0.05, 0.45);
+      worn(b, 0.24, 46, -0.65, -0.05, 0.6);
+    },
+  },
+  cobble: {
+    make: b => {
+      worn(b, 0.3, 47);
+      worn(b, 0.22, 48, 0.5, -0.03, 0.2);
+      worn(b, 0.18, 49, 0.1, -0.03, 0.55);
+    },
+  },
+  snag1: { far: 1, make: b => trunk(b, 4.6, 0.19, 1) },
+  snag2: { far: 1, make: b => trunk(b, 3.1, 0.24, 2) },
+  hollow: { far: 1, make: b => trunk(b, 5.4, 0.46, 3, HOLE) },
+  // A hole in a bank, looking along -z, with what was dug out of it lying before it.
+  hole: {
+    make: b => {
+      const N = 12,
+        // a low swelling where the roof of it is, falling away in front to a fan of loose earth, and at its edges under the grass
+        up = (x, z) =>
+          0.34 * Math.exp(-((x / 0.4) ** 2) - ((z - 0.24) / 0.36) ** 2) +
+          0.13 * Math.exp(-((x / 0.42) ** 2) - ((z + 0.42) / 0.34) ** 2) +
+          0.025 * Math.sin(x * 13 + z * 5) -
+          0.3 * Math.max(0, Math.hypot(x, z * 0.85) - 0.42);
+      b.terrain(
+        N,
+        (i, j) => {
+          const x = -0.85 + (1.7 * i) / N,
+            z = -1 + (2 * j) / N;
+          return [x, up(x, z), z];
+        },
+        EARTH,
+      );
+      // the mouth: an arch, black inside, leaning back with the bank
+      for (let q = 0; q < 5; q++) {
+        const [a, c] = [q, q + 1].map(k => (k / 5) * Math.PI),
+          P = (t, k, e) => [Math.cos(t) * 0.17 * k, 0.13 + Math.sin(t) * 0.2 * k, -0.26 + 0.16 * Math.sin(t) * k + e]; // prettier-ignore
+        const f = e => [P(a, 0.02, e), P(c, 0.02, e), P(c, 1, e), P(a, 1, e)];
+        b.hex([...f(0.16), ...f(0)], { mat: BURNT, ...no });
+      }
+    },
+  },
+});
+export const DOOR = HOLE; // how high the hole of `hollow` is
 
 // ------------------------------------------------------------------ beside a house
 // What a household keeps against its walls and in its yard. at: put() of that house (front to -z), w and d its size.

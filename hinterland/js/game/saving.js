@@ -1,5 +1,5 @@
 // Keeping a game and going on with it; beginning a new one; and setting one aside while something else is tried out.
-import { HISTORY } from '../peoples.js';
+import { START } from '../peoples.js';
 import { begin, restore } from './state.js';
 
 export function saving(g) {
@@ -37,6 +37,7 @@ export function saving(g) {
     weald: woods.save(),
     cities: cities.map(c => c.save()),
     roads: roads.save(),
+    farms: g.farms.save(),
   });
   shell.state = () => ({ ...saved(), worlds: worlds() });
   // Every part of the world is given what it had, or begins anew. In this order: the roads and the standing need the ledger, and what
@@ -48,17 +49,19 @@ export function saving(g) {
     }
     g.healing.clear();
     g.creed.was = g.creed.draft = null;
+    g.traps.clear();
     vale.load(l.verdure);
     if (!vale.world) vale.begin(seed);
     cities.forEach((c, i) => c.load(l.cities?.[i]));
     standing.begin();
     ledger.take(st.book);
     roads.begin(st.seed, l.roads);
+    g.farms.begin(st.seed, l.farms);
     craft.begin();
     hush();
   }
   function afresh(seed, valley) {
-    begin(st, { seed, era: HISTORY * 2 });
+    begin(st, { seed, era: START });
     settle({}, valley);
     weather.n = 0;
   }
@@ -97,5 +100,5 @@ export function saving(g) {
       document.body.classList.add('play');
     };
   }
-  return { saved, worlds, afresh, recall, keep, era0: HISTORY * 2 };
+  return { saved, worlds, afresh, recall, keep, era0: START };
 }

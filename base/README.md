@@ -57,6 +57,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `people.js`, `crowd.js` | Its people as someone walking past sees them, up to 80 at once in one draw call |
 | `realms.js` | Living worlds side by side without end: opened as someone comes near, kept as they were when they leave, saved with the game |
 | `lanes.js` | Ways between places that find the easy ground, and the level ground places stand on |
+| `overwater.js` | Midges in columns over water, and dragonflies that hang and dart |
 | `where.js` | Several games on one map: where each begins, what ground is its own, and whose ground runs into it |
 | `handmade.js`, `stuff.js` | Built things out of true, as people made them: `crooked` leans and sags a whole building (what one bumps into follows), `rough` puts each timber a little off, `boards` and `prop` mend, five kinds of `fence`, plank doors, shutters, ricks and small keepsakes. All from a seed, by `years` (how old) and `means` (how well off). `Mason.bend` is what it works with; `course` 0 to 1 on wood, mud and thatch is how new a piece is. Use these for anything people built instead of straight blocks |
 | `ruins.js`, `things.js`, `crops.js` | Nine kinds of ruin; small things lying about, the same ones in the same place each time (a larger game keeps places clear of them with `swept`); corn that grows and is cut, in one piece or in strips (`strips.js`) |
@@ -103,6 +104,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `ways.js` | Packed ground and wheel ruts drawn in the sand |
 | `plants.js`, `trees.js`, `climbers.js`, `glsl-green.js` | Undergrowth, trees, ivy and roots, and how living ground is drawn |
 | `water.js`, `air.js`, `birds.js` | Rivers and falls; shafts of sun, pollen, rain, and thunderstorms where a game asks (`storms: true` for `Skies`, and a `Thunder`); flocks in which each bird minds its seven nearest |
+| `understorey.js` | What a wood drops and what lives on it, worked out from its trees and dead wood: boughs, bark and moss on fallen trunks, mushrooms in their season, ant hills with ants, a few butterflies. `near(x, z, r, shape)` says what there is. Needs `litter: true` in `greenery()` and the ground's shader through `littered()`; `weald/js/main.js` is the example |
 | `quality.js` | Gives up plants, shadows and clouds bit by bit when a phone falls behind, and has them back within half a minute |
 | `prints.js`, `scatter.js` | Footprints; stones and tufts around the walker |
 | `walker.js`, `hands.js` | Walking; keys, mouse and thumbs. `hands.held('Space', 'jump', 'pad0')` asks for a key, a button or a gamepad alike. `fixed: true` in `new Shell` keeps the walking stick in the corner on a touchscreen, lets the whole rest of the screen look, and makes the first of `acts` a big round button; `pad` says what a controller's buttons do. See the top of `shell.js`; `hinterland/js/game/menu.js` is the example |

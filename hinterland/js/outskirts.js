@@ -24,6 +24,7 @@ import { sample, out, water, linkRoad, linkWays } from './map.js';
 import { loneNear } from './lone.js';
 import { Loners } from './loners.js';
 import { Habitats } from './habitats.js';
+import { OverWater } from './overwater.js';
 import { Lads } from './lads.js';
 import { Commons } from './commons.js';
 
@@ -117,19 +118,14 @@ const LISTS = {
     feathers: 1,
   }),
   dry: bare({ ...BESIDE, drybush: 6, shards: 7, jug: 5, bones: 4, deadwood: 1 }),
+  // boughs, trunks and mushrooms come from the trees themselves: base/understorey.js
   wood: often({
-    windfall: 9,
     outcrop: 7,
     stop: 1,
-    twigs: 10,
-    twigs2: 5,
-    branch: 13,
-    log: 7,
     rock1: 7,
     rock2: 8,
     rock3: 4,
     pebbles: 5,
-    mushrooms: 9,
     cones: 7,
     feathers: 4,
     deadwood: 3,
@@ -202,10 +198,8 @@ function choose(i, j, x, z) {
   sample(x, z);
   const wood = out.hue,
     l = w[ERG] > 0.6 ? LISTS.waste : sand > 0.5 ? LISTS.sand : wood > 0.45 ? LISTS.wood : LISTS.meadow,
-    k = w[ERG] > 0.6 ? 0.13 : sand > 0.5 ? 0.5 : wood > 0.45 ? 1 : 0.6;
-  return a < k
-    ? [(wood > 0.45 ? 2 : 1) + (c < 0.5) + (c < 0.25) + (c < 0.08), h => l[Math.floor(h(2) * l.length)]]
-    : null;
+    k = w[ERG] > 0.6 ? 0.13 : sand > 0.5 ? 0.5 : wood > 0.45 ? 0.75 : 0.6;
+  return a < k ? [1 + (c < 0.5) + (c < 0.25) + (c < 0.08), h => l[Math.floor(h(2) * l.length)]] : null;
 }
 class Litter extends Things {
   constructor(stage, mat) {
@@ -245,6 +239,7 @@ export class Outskirts extends Part {
       busy: (x, z) =>
         Math.hypot(x - RING.x, z - RING.z) < RING.flat + 18 || settled(x, z, 46) || nobody.test(x, z),
     });
+    this.over = new OverWater(stage, this.habitats);
     this.lone = new Map();
     this.yards = new Map();
     this.looking = 0;
@@ -514,7 +509,8 @@ export class Outskirts extends Part {
       p.thick = (stack ? 0.95 : e.home ? 0.5 : 0.16) * smooth(0, 0.1, u) * (1 - u);
     }
   }
-  update(dt, { day, playing }) {
+  update(dt, { day, playing, calm }) {
+    this.over.update(dt, { calm });
     const t = this.stage.U.uTime.value,
       { eye } = this,
       all = [...this.lone.values()].sort(

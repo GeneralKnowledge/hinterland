@@ -5,10 +5,12 @@
 import { Bodies } from './bodies.js';
 import { among, fright, calm, TEMPER, wrap } from './kin.js';
 import { hash } from './random.js';
+import { own } from './herds.js';
 
 const cap = (v, a, b) => Math.min(b, Math.max(a, v)),
   R = (a, b) => a + (b - a) * Math.random(),
   to = (v, w, k) => v + (w - v) * (1 - Math.exp(-k)),
+  family = p => p.warren ?? p.id,
   far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
   way = (a, b) => Math.atan2(a.x - b.x, a.z - b.z); // the heading from a to b
 export const COATS = {
@@ -40,7 +42,7 @@ export class Small {
   ) {
     Object.assign(this, { stage, land, say, ring, share });
     this.bodies = bodies ?? new Bodies(stage, uniforms, coats, { many: MANY, h: land.h });
-    this.warrens = new Map();
+    this.near = new Map(); // the warrens round the walker
     this.frogs = new Map();
     this.lizards = new Map();
     this.crocs = new Map();
@@ -91,14 +93,15 @@ export class Small {
       threat = [{ x: who.x, z: who.z, speed }];
     if ((this.look -= dt) < 0) {
       this.look = 0.7;
-      this.#keep(this.warrens, ['burrow'], who, 90, p => this.#warren(p), p => p.warren ?? p.id); // prettier-ignore
+      this.#keep(this.near, ['burrow'], who, 90, p => this.#warren(p), family); // prettier-ignore
       this.#keep(this.frogs, ['pad', 'reeds', 'bank'], who, 28, p => (hash(Math.round(p.x * 7), Math.round(p.z * 7), 990) < 0.4 ? this.#sits('frog', p) : null)); // prettier-ignore
       this.#keep(this.lizards, ['bask'], who, 26, p => (p.r < 2.5 && hash(Math.round(p.x * 7), Math.round(p.z * 7), 991) < 0.6 ? this.#sits('lizard', p) : null)); // prettier-ignore
       this.#keep(this.crocs, ['marsh'], who, 130, p => this.#croc(p));
       this.#swim(who);
       this.#fliers(who, dark, warm);
     }
-    for (const w of this.warrens.values()) if (w) this.#rabbits(w, dt, who, dark, threat, out);
+    for (const b of this.puts) if (b.noose) this.#tug(b, dt);
+    for (const w of this.near.values()) if (w) this.#rabbits(w, dt, who, dark, threat, out);
     for (const f of this.frogs.values()) if (f) this.#frog(f, dt, who, speed, dark, out);
     for (const l of this.lizards.values()) if (l) this.#lizard(l, dt, who, dark, warm, out);
     for (const c of this.crocs.values()) if (c) this.#lurk(c, dt, who, dark, out);
@@ -114,10 +117,58 @@ export class Small {
     this.shown = out;
   }
 
+  // How many a warren has: from its name, less what has been caught there.
+  #left(id) {
+    return Math.max(0, 4 + Math.floor(5 * own(String(id), 992)) - (this.land.fewer?.(id) ?? 0));
+  }
+  // For whoever sets snares. The warrens near a place, wherever the walker is: [{ id, x, z, n }]; caught(id): one of its rabbits is no more, false when it
+  // has none; snared(x, z, yaw): one in a noose, which tugs at it, lies dead once its `done` is true, and stays until take().
+  warrens(x, z, r) {
+    const l = new Map();
+    for (const p of this.land.places?.('burrow', x, z, r) ?? [])
+      if (!l.has(family(p))) l.set(family(p), { id: family(p), x: p.x, z: p.z, n: this.#left(family(p)) });
+    return [...l.values()];
+  }
+  caught(id) {
+    if (!this.#left(id)) return false;
+    this.land.lost?.(id);
+    const w = this.near.get(id);
+    if (w)
+      w.list.splice(
+        Math.max(
+          0,
+          w.list.findIndex(b => b.in),
+        ),
+        1,
+      );
+    return true;
+  }
+  snared(x, z, yaw = 0) {
+    return this.put('rabbit', x, undefined, z, yaw, { noose: { x, z }, sit: 0 });
+  }
+  #tug(b, dt) {
+    if (b.done) {
+      b.fall = Math.min(1, (b.fall ?? 0) + dt * 4);
+      b.tip = b.hop = 0;
+      return;
+    }
+    // it lies still for a while, and then throws itself about at the end of the cord
+    const at = this.t * 0.35 + b.seed * 7,
+      pull = Math.max(0, Math.sin(at * 6.28) - 0.55) * 2.2,
+      a = b.yaw;
+    b.x = b.noose.x - Math.sin(a) * 0.28 * pull;
+    b.z = b.noose.z - Math.cos(a) * 0.28 * pull;
+    b.y = this.land.h(b.x, b.z);
+    b.hop = 0.1 * pull * Math.abs(Math.sin(this.t * 13));
+    b.tip = 0.35 * pull * Math.sin(this.t * 13);
+    b.yaw += pull * Math.sin(this.t * 5 + b.seed * 9) * dt * 3;
+    b.low = 0.4 - 0.4 * pull;
+  }
+
   // ---- rabbits: a dozen or so to a warren. They feed close to the holes, mostly at dusk and in the night. One drums with its foot, and there are none.
   #warren(p) {
-    const w = { x: p.x, z: p.z, holes: [p], list: [] },
-      n = 4 + Math.floor(5 * hash(Math.round(p.x), Math.round(p.z), 992));
+    const w = { id: family(p), x: p.x, z: p.z, holes: [p], list: [] },
+      n = this.#left(w.id);
     w.add = q => {
       if (!w.holes.some(h => h.id === q.id)) w.holes.push(q);
     };
@@ -534,7 +585,11 @@ export class Small {
   }
   kill(b) {
     Object.assign(b, { fall: b.kind === 'crocodile' ? 0.001 : 0.01, gone: 0, v: 0, tip: 0, hop: 0, lie: 0, lunge: 0, meat: b.kind === 'rabbit' ? 1 : 9, y: this.land.h(b.x, b.z) }); // prettier-ignore
-    for (const w of this.warrens.values()) if (w) w.list = w.list.filter(q => q !== b);
+    for (const w of this.near.values())
+      if (w?.list.includes(b)) {
+        w.list = w.list.filter(q => q !== b);
+        this.land.lost?.(w.id);
+      }
     this.dead.push(b);
   }
 }

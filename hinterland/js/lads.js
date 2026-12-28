@@ -79,6 +79,14 @@ const SAY = {
   ],
 }; // prettier-ignore
 
+// Where a hunter stops and looks, on a round that sets out towards `a`.
+const round = a =>
+  [
+    [34, 0],
+    [62, 0.35],
+    [74, 0.8],
+    [40, 1],
+  ].map(([r, b]) => [sin(a + b) * r, cos(a + b) * r]);
 export class Lads {
   constructor(g, edge, day) {
     Object.assign(this, { g, edge, secs: day, built: {}, lit: [], direct: null, plans: [] });
@@ -290,10 +298,9 @@ export class Lads {
       sit(0.222, 'eat');
       if (age % 4 === 3) {
         // off into the woods with the bow, and back before the evening
-        const a = -0.7 + 0.5 * h(1);
+        const a = this.#dry(6.283 * h(1), seat, [-9.2, 9]);
         let t = 0.26;
-        for (const [r, b] of [[34, 0], [62, 0.35], [74, 0.8], [40, 1.0]]) {
-          const p = [sin(a + b) * r, cos(a + b) * r];
+        for (const p of round(a)) {
           add(t, p, 'look', { go: 'bow' });
           t += 0.035;
         } // prettier-ignore
@@ -309,6 +316,22 @@ export class Lads {
     add(0.8 + 0.006 * i, bed, 'sleep', out);
     this.plans[i] = { date, l };
     return l;
+  }
+  // The way to walk a round, from a and back to b, that keeps out of the lake: the wished one, or the next after it.
+  #dry(way, a, b) {
+    const { g } = this;
+    for (let k = 0; k < 24; k++, way += 0.262) {
+      const l = [a, ...round(way), b],
+        legs = l.slice(1).every((q, i) => {
+          for (let u = 0; u <= 1; u += 0.05) {
+            const [x, z] = this.to([l[i][0] + (q[0] - l[i][0]) * u, l[i][1] + (q[1] - l[i][1]) * u]);
+            if (g.water(x, z) - g.sample(x, z) > 0.2) return false;
+          }
+          return true;
+        });
+      if (legs) return way;
+    }
+    return way;
   }
   #door() {
     const [X, Z, a] = PLACE.cabin,

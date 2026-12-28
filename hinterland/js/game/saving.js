@@ -25,6 +25,7 @@ export function saving(g) {
     const { out: _, ...o } = st;
     return {
       ...o,
+      ...g.arena.lent(),
       ...(g.flight.on && { ...g.foothold(st.x, st.z), y: undefined, pitch: 0 }),
       ...old.place(),
       ...vale.rooms.place(),
@@ -94,5 +95,5 @@ export function saving(g) {
       document.body.classList.add('play');
     };
   }
-  return { saved, worlds, afresh, recall, keep };
+  return { saved, worlds, afresh, recall, keep, era0: HISTORY * 2 };
 }

@@ -14,10 +14,10 @@ export const shots = [
     stop: 8,
     grade: 'gold',
     cam: [
-      { t: 0, at: [-90, 62, 250], look: [0, 12, -60], fov: 46, roll: 0.1 },
-      { t: 0.45, at: [-14, 22, 92], look: [0, 6, -50], fov: 48, roll: 0.03 },
-      { t: 0.72, at: [0, 5, 8], look: [0, 3.4, -60], fov: 50 },
-      { t: 1, at: [0, 2.2, -58], look: [0, 4, -110], fov: 50 },
+      { t: 0, at: [-90, 62, 250], look: [2, 12, -60], fov: 46, roll: 0.1 },
+      { t: 0.45, at: [-8, 22, 92], look: [6, 6, -50], fov: 48, roll: 0.03 },
+      { t: 0.72, at: [7.6, 5, 8], look: [6.6, 3.4, -60], fov: 50 },
+      { t: 1, at: [6, 2.2, -62], look: [4.6, 5, -110], fov: 50 },
     ],
   },
   {
@@ -51,6 +51,7 @@ export const shots = [
     name: 'market',
     seconds: 4,
     T: 0.42,
+    day: 5,
     from: at('cities', 'Meridian, the market'),
     cast: { one: (g, d) => d.near() },
     ease: 'even',
@@ -109,7 +110,7 @@ export const shots = [
   {
     // The sun goes down over the lake, the stars come out, and the northern lights.
     name: 'night',
-    seconds: 7,
+    seconds: 6,
     T: [0.612, 0.765],
     day: 2,
     sky: 'clear',

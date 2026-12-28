@@ -30,6 +30,7 @@ import { Steads, stead } from 'weald/js/steads.js';
 import { Things as Litter } from 'weald/js/things.js';
 import { where } from 'base/where.js';
 import { sample, water, linkWays } from './map.js';
+import { Village } from './village.js';
 import { LAKE, cityAt } from './lands.js';
 
 export const HISTORY = 130,
@@ -485,6 +486,7 @@ export class Forest extends Part {
       ledger: () => g.ledger,
       name: 'w',
     });
+    this.village = new Village(g, this.realms); // the people of two places in it, who live by themselves
     this.beasts = new Beasts(stage, this.homes, {
       h: (x, z) => sample(x, z),
       trunks: (x, z, r) => grove.around(x, z, r).map(e => e.d),
@@ -531,10 +533,12 @@ export class Forest extends Part {
     for (const e of [...this.realms.live.values()]) this.realms.put(e);
   }
   prepare() {
+    this.village.tend();
     this.realms.tend(this.g.st, this.eye, false);
   }
   get ready() {
     const { live } = this.realms;
+    if (live.has('-1,1') && !this.village.ready) return false;
     return (
       !shiresNear(this.eye.x, this.eye.z, 1000).length ||
       (live.size > 0 && [...live.values()].every(e => e.ready))
@@ -598,6 +602,7 @@ export class Forest extends Part {
   }
   tend(dt, all) {
     const { eye, homes, g } = this;
+    this.village.tend();
     this.realms.tend(g.st, eye, all);
     if ((this.looking -= dt) <= 0 || all) {
       this.looking = 0.5;
@@ -639,13 +644,16 @@ export class Forest extends Part {
     this.realms.advance();
   }
   save() {
-    return this.realms.save();
+    return { ...this.realms.save(), village: this.village.save() };
   }
   load(w) {
-    this.realms.load(w);
+    const { village, ...squares } = w ?? {};
+    this.realms.load(squares);
+    this.village.load(village);
   }
   clear() {
     this.realms.clear();
+    this.village.clear();
   }
   amount(v) {
     this.homes.crops.cover.amount = v;

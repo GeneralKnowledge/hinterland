@@ -31,6 +31,7 @@ export function walking(g) {
   let onBody = false;
   const ground = {
     h: (x, z) => {
+      if (g.life.aboard) return g.life.aboard.y;
       if (old.deep) return old.deep.y;
       if (vale.rooms.now) return vale.rooms.ground.h(x, z);
       const s = sample(x, z);
@@ -70,6 +71,7 @@ export function walking(g) {
   }
   function walk(dt, want = g.shell.hands.want()) {
     if (g.flight.on) return g.flight.step(dt);
+    if (g.life.aboard) return g.life.row(dt, want);
     old.lent = Math.min(1, Math.hypot(want.x, want.z));
     if (weather.held || st.out) return;
     want = gait(dt, want, { st, one, body, looked: look.since });

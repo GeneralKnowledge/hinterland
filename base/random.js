@@ -50,3 +50,26 @@ export const smooth = (a, b, x) => {
   return x * x * (3 - 2 * x);
 };
 export const lerp = (a, b, t) => a + (b - a) * t;
+// The same in three directions, for rock.
+export function noise3(x, y, z, s) {
+  const i = Math.floor(x),
+    j = Math.floor(y),
+    k = Math.floor(z);
+  let u = x - i,
+    v = y - j,
+    w = z - k;
+  u = u * u * (3 - 2 * u);
+  v = v * v * (3 - 2 * v);
+  w = w * w * (3 - 2 * w);
+  const at = (a, b, c) => hash(a + Math.imul(b, 7349), c, s),
+    f = (b, c) => {
+      const p = at(i, b, c);
+      return p + (at(i + 1, b, c) - p) * u;
+    },
+    g = c => {
+      const p = f(j, c);
+      return p + (f(j + 1, c) - p) * v;
+    },
+    p = g(k);
+  return (p + (g(k + 1) - p) * w) * 2 - 1;
+}

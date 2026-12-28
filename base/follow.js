@@ -12,9 +12,10 @@ export class Follow {
     this.at = null;
   }
   // p: the feet. yaw, pitch: the look. ground(x, z); things: [{ d: { x, y, z, yaw }, solids, gates }] near by.
-  update(dt, p, yaw, pitch, ground, things) {
+  // stoop: how far down whoever it follows has to go, 0..1, under a roof (walker.js).
+  update(dt, p, yaw, pitch, ground, things, stoop = 0) {
     const { eye } = this,
-      head = this.head + this.height * 0.25,
+      head = (this.head + this.height * 0.25) * (1 - 0.5 * stoop),
       fresh =
         !this.at || !(Math.hypot(p.x - this.at.x, p.z - this.at.z) <= 5 && Math.abs(p.y - this.at.y) <= 5), // written so that a place that is not a number does not stay one
       ease = k => (fresh ? 1 : 1 - Math.exp(-dt * k));
@@ -71,8 +72,13 @@ export class Follow {
   clear(a, b, things) {
     let best = 1;
     for (const e of things) {
-      const { d } = e,
-        C = Math.cos(d.yaw),
+      const { d } = e;
+      if (e.shape) {
+        const L = q => [q[0] - d.x, q[1] - d.y, q[2] - d.z];
+        best = Math.min(best, e.shape.clear(L(a), L(b), 0.3));
+        continue;
+      }
+      const C = Math.cos(d.yaw),
         S = Math.sin(d.yaw),
         L = q => {
           const x = q[0] - d.x,

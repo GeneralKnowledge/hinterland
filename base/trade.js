@@ -965,15 +965,16 @@ export class Trade {
       if (c.by !== c.side) this.regard(c.side, c.by, -0.12 * c.w);
       return;
     }
-    this.want(c.side, c.by, c.w, c.x, c.z);
+    this.want(c.side, c.by, c.w, c.x, c.z, c.e);
   }
-  want(side, by, w, x, z) {
+  // e: the number of what they did in the ledger, if it is there.
+  want(side, by, w, x, z, e) {
     const L = this.s.wanted[side];
     if (!L) return;
     const W = (L[by] ??= { heat: 0, last: [x, z], since: this.day });
     W.heat = Math.min(24, W.heat + w);
     W.last = [x, z];
-    this.onWanted?.(side, by, W);
+    this.onWanted?.(side, by, W, w, e);
   }
   regard(a, b, by) {
     const F = this.s.sides[a]?.regard;
@@ -1014,6 +1015,19 @@ export class Trade {
         bold: this.r('gangs'),
         since: this.day,
         next: this.day + 1 + 2 * this.r('gangs'),
+      };
+    s.gangs.push(g);
+    (s.names ??= {})[g.id] = g.name;
+    this.note('gathered', g, { by: g.id, name: g.name, w: 1 });
+    return g;
+  }
+  // People who are there already make a band of their own, at a place of their own. names: who, but for the boss, who is nobody trade knows.
+  joinUp(at, boss, names) {
+    const { s } = this,
+      g = {
+        ...{ id: 'g' + s.next++, name: `${boss}'s band`, boss, x: at.x, z: at.z },
+        men: names.map(n => ({ ...this.#man(1), n })),
+        ...{ loot: 4, hoard: {}, bold: 0.5, since: this.day, next: this.day + 1 },
       };
     s.gangs.push(g);
     (s.names ??= {})[g.id] = g.name;

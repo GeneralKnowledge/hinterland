@@ -11,8 +11,10 @@ import { setting, homes as villages } from 'valley/js/folk.js';
 import { mouth, head } from 'valley/js/hollow.js';
 import { LAKE, RING, AT, shares, ERG, ASHLAR, WEALD } from './lands.js';
 import { FORK, sample, out } from './map.js';
+import { caves, mouthsNear } from './caves/where.js';
 import { loneNear, churchyards } from './lone.js';
 import { sites as hamlets, turn } from './steading.js';
+import { oasesNear } from './oasis.js';
 
 const facing = (x, z, tx, tz, pitch = 0.02) => ({ x, z, yaw: Math.atan2(x - tx, z - tz), pitch });
 export const START = () => facing(FORK[0] + 6, FORK[1] + 34, LAKE.x - 20, LAKE.z - 260, 0.05);
@@ -59,6 +61,17 @@ const hamlet = (st, fits, garden) => () => {
     [x, z] = garden ? turn(p, -5.6, 14.5) : turn(o, 5, 17);
   return garden ? facing(x, z, p.x, p.z, -0.12) : facing(x, z, o.x - 2, o.z, -0.04);
 };
+// Before the mouth of a cave, d metres off.
+const cave = (c, i, d) => () => {
+    const m = c.plan.doors[i],
+      x = c.o.x + m.x,
+      z = c.o.z + m.z;
+    return facing(x - Math.sin(m.yaw) * d, z - Math.cos(m.yaw) * d, x, z, 0.05);
+  },
+  caveOf = (kind, st) =>
+    mouthsNear(st.x, st.z, 1e5)
+      .filter(m => m.c.kind === kind && m.y < 90)
+      .sort((a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z))[0].c;
 export function stops(g) {
   const { st, deer, meeting, sands, woods, cities, roads, errands, cult, fields } = g;
   const cart = () => {
@@ -146,6 +159,18 @@ export function stops(g) {
           },
         ],
         [
+          'An oasis',
+          () => {
+            const d = o => Math.hypot(o.x - LAKE.x, o.z - LAKE.z),
+              o = oasesNear(LAKE.x, LAKE.z, 9000).sort((a, b) => d(a) - d(b))[0];
+            if (!o) return START();
+            // across the water, with the sun behind
+            const a = 0.7,
+              r = o.r + 19;
+            return facing(o.x + Math.sin(a) * r, o.z + Math.cos(a) * r, o.x, o.z, -0.03);
+          },
+        ],
+        [
           'A fall in a brook',
           () => {
             for (let k = 0; k < 9000; k++) {
@@ -207,6 +232,13 @@ export function stops(g) {
             [`${c.title}, before the ruler`, 'seat'],
             [`${c.title}, the armoury`, 'armoury'],
             ...(c.street ? [[`${c.title}, the street inside the gate`, 'street']] : []),
+            ...(c.minster
+              ? [
+                  [`${c.title}, the cathedral`, 'minster'],
+                  [`${c.title}, inside the cathedral`, 'in minster'],
+                  [`${c.title}, the statues`, 'statues'],
+                ]
+              : []),
             [`${c.title}, the tavern`, 'tavern'],
             [`${c.title}, inside the tavern`, 'in tavern'],
             [`${c.title}, the smithy`, 'smithy'],
@@ -285,6 +317,11 @@ export function stops(g) {
         ['The temple in the tree', site('temple', 8, -62, 0.08, 0.14)],
         ['The face by the river', site('head', 5, -28, 0.1)],
         ['The ring in the wood', site('round', 4, -30)],
+        ['A cave where a stream once came out', cave(caves[0], 0, 11)],
+        ['The same cave, its high mouth', cave(caves[0], 1, 9)],
+        ['A dry cave', () => cave(caveOf('dry', st), 0, 9)()],
+        ["A bear's kind of hole", () => cave(caveOf('den', st), 0, 8)()],
+        ['Under a shelf of rock', () => cave(caveOf('shelter', st), 0, 10)()],
         ...villages.map(h => [
           setting.places[h.id].name.replace('the S', 'The S'),
           () => ({ x: h.x - h.side * 26, z: h.z + 30, yaw: h.side > 0 ? -0.72 : 0.72, pitch: 0 }),
@@ -394,6 +431,7 @@ export function scenes({ st, body, skies, weather, visit, crowd, update, settle,
     scene('By the lake', LAKES, 'lake', 0.12),
     scene('A marsh', LAKES, 'marsh', 0.2),
     scene('A worked wood', LAKES, 'worked', 0.2),
+    scene('An oasis', LAKES, 'oasis', 0.2),
     scene('Forest into sand', LAKES, 'Forest', 0.2),
     scene('The storm circle', LAKES, 'storm circle', 0.2),
     scene('Before the gate of Meridian', CITY, 'Meridian, before the gate', 0.2),
@@ -720,7 +758,10 @@ export function tour(g) {
         to(WOOD, 'Deep');
         for (const o of Object.values(g.ledger.s.made)) if (o.kind === 'fire') g.ledger.raze(o.id);
         woods.beasts.packIn = -1;
-        for (let i = 0; i < 420; i++) update(0.1);
+        for (let i = 0; i < 420; i++) {
+          update(0.1);
+          if (woods.beasts.pack) woods.beasts.pack.temper = 0; // one of the few that dare
+        }
       },
       each() {
         st.hp = 1;

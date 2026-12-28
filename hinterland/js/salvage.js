@@ -7,6 +7,7 @@ import { passing } from 'base/things.js';
 import { sortOf, turnOf } from 'base/salvage.js';
 import { put, stick } from 'base/goods.js';
 import { WOOD } from 'base/homes.js';
+import { keptAs } from 'base/leftovers.js';
 import { GEAR } from 'base/crowd.js';
 import { hash } from 'base/random.js';
 import { realmsNear } from 'ashlar/js/realm.js';
@@ -23,6 +24,7 @@ const WORK = 130, // seconds they are at it
   WALK = 220, // metres from where they come into sight
   NEAR = 170,
   SPAN = (WORK + WALK / PACE) / DAY,
+  dry = s => s[ERG] + s[ASHLAR] > 0.5,
   any = (l, a, b) => l[Math.floor(hash(a, b, 1771) * l.length)],
   SAY = [
     'It was only going to rot.',
@@ -48,7 +50,7 @@ export function dwelling(x, z) {
   for (const c of CITIES) see(c.x, c.z, c.flat);
   best.d = Math.max(0, best.d);
   return best;
-}; // prettier-ignore
+} // prettier-ignore
 // How much goes by there, 0..1, as outskirts.js reckons it.
 export function traffic(x, z) {
   let use = 0;
@@ -72,13 +74,15 @@ export class Salvage {
       if (!w) {
         if (keep.size > 9000) keep.clear();
         const s = shares(x, z);
-        w = { people: 0, busy: 0, dry: s[ERG] + s[ASHLAR] > 0.5 };
+        w = { people: 0, busy: 0, dry: dry(s) };
         w.people = dwelling(x, z).d;
         w.busy = traffic(x, z);
         keep.set(key, w);
       }
       const t = turnOf(sort, w, a, b, day);
-      if (w.dry && t.stage === 'grown') t.stage = 'picked'; // no grass there
+      if (t.stays) t.as = keptAs(sort, hash(a, b, 1775));
+      if (w.dry && t.stays && t.stage) t.stage = 'sanded';
+      else if (w.dry && t.stage === 'grown') t.stage = 'picked'; // no grass there
       return t;
     };
     // what they carry home on their shoulder
@@ -99,6 +103,8 @@ export class Salvage {
       people: (x, z) => dwelling(x, z).d,
       busy: traffic,
       needed: o => this.needed(o),
+      dry: (x, z) => dry(shares(x, z)),
+      seen: o => Math.hypot(o.x - this.g.st.x, o.z - this.g.st.z) < 400,
     };
   }
   needed(o) {
@@ -213,7 +219,7 @@ export class Salvage {
     if (g.busy()) return l;
     for (const o of g.roads.works.near) {
       const d = Math.hypot(o.x - st.x, o.z - st.z);
-      if (o.kind !== 'wreck' || d > 3.2 || o.stage > 2 || !g.ledger.s.made[o.id] || this.needed(o)) continue;
+      if (o.kind !== 'wreck' || d > 3.2 || o.stage > 1 || !g.ledger.s.made[o.id] || this.needed(o)) continue;
       if (Object.values(o.load ?? {}).some(v => v >= 1)) continue; // first what is on it
       const n = o.stage ? 2 : 4;
       l.push({

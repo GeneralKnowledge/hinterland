@@ -33,7 +33,9 @@ export function told(e, name, when) {
       return up(
         e.by === 'you'
           ? 'you broke up a cart that was left by the road.'
-          : `${by} fetched home what was left of a broken cart.`,
+          : e.what === 'boards'
+            ? `${by} fetched the wheels and the good boards of a broken cart, and left the rest to the grass.`
+            : `${by} fetched home what was left of a broken cart.`,
       );
     case 'fight':
       return up(`${by} fought ${to}${e.dead ? ` and ${e.dead} died` : ''}.`);
@@ -48,7 +50,7 @@ export function told(e, name, when) {
     case 'stopped waiting':
       return up(`${e.by} stopped waiting by the road outside ${to}.`);
     case 'built':
-      return up(`${by} built ${e.what === 'bridge' ? 'a bridge' : `a ${e.what}`}.`);
+      return up(`${by} built ${`a ${e.what === 'shaped' ? 'cabin' : e.what}`}.`);
     case 'moved in':
       return up(`${e.name} moved into an empty cabin.`);
     case 'given':
@@ -64,9 +66,19 @@ export function told(e, name, when) {
     case 'settled land':
       return up(`${e.name} began to farm new land.`);
     case 'claimed':
-      return up(`${by} took a ${e.what} that was yours.`);
+      return up(`${by} took a ${e.what === 'shaped' ? 'cabin' : e.what} that was yours.`);
+    case 'burnt':
+      return up(
+        `${e.by ?? 'somebody'} set fire to ${e.to === 'you' ? 'your cabin' : 'a cabin'}. The walls still stand.`,
+      );
+    case 'mended':
+      return up(`${by} mended an old cabin.`);
     case 'cleared':
       return up(`${by} met ${e.n} people in the deep forest who will not wait there again.`);
+    case 'judged':
+      return up(`you stood before the seat of ${by}, and were ${{ warned: 'warned', fined: 'made to pay', shamed: 'stood in the square for everybody to see', banished: 'sent away' }[e.what]}.`); // prettier-ignore
+    case 'let back':
+      return up(`${by} let you in again.`);
     case 'murdered':
       return up(`${by} killed ${e.name} in ${to}.`);
     case 'killed':

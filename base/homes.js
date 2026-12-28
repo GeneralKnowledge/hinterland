@@ -505,6 +505,10 @@ export class Homes {
     this.stage.put(o, at);
     list.push({ o, at });
   }
+  // The same stuff in a room underground, by the light of its lamps.
+  get deep() {
+    return (this.deep_ ??= this.stage.mat(homeV, homeF, { ...this.U, ...this.stage.deepU }, { side: THREE.DoubleSide, defines: { FOLKS: 16, DEEP: 1, WITHIN: 1 } })); // prettier-ignore
+  }
   drop(id) {
     const e = this.shown.get(id);
     if (!e) return;

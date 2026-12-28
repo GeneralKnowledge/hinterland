@@ -874,16 +874,17 @@ export function guise(id, { sign = null, skins = 1, first = false } = {}) {
 }
 export class Crowd {
   // uFolk: { value: [colour of each people] }; uFire: { value: Vector4 }, the nearest fire and how strong it is. mat: what things made with a Mason
-  // are drawn with. With it (and stage.moves) people really hold their tools, baskets and buckets (uses.js); without, these are part of the body's shape.
+  // are drawn with. into: a THREE.Group that stands at 0, 0, 0, for people in a room of their own (stage.enter): they are put in it, and lit by its lamps. With mat (and stage.moves) people really hold their tools, baskets and buckets (uses.js); without, these are part of the body's shape.
   constructor(
     stage,
-    { max = 64, uFolk, uFire, uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) }, mat },
+    { max = 64, uFolk, uFire, uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) }, mat, into = null },
   ) {
     this.stage = stage;
     this.max = max;
     this.moves = stage.moves;
+    this.into = into;
     if (mat && this.moves) {
-      this.held = new Held(stage, mat, max * 2);
+      this.held = new Held(stage, mat, max * 2, into);
       this.moves.uses = USES;
     }
     this.from = { value: new THREE.Vector3() };
@@ -895,16 +896,20 @@ export class Crowd {
     // Those near enough to be looked in the eye have faces and fingers. There are never more than FEW of them, so a crowd costs what it did.
     this.few = this.moves && this.#layer(shape(true, false, true), FEW, shape(true));
     this.base = { x: 0, y: 0, z: 0 };
-    stage.before.push(() =>
-      this.from.value.set(this.base.x - stage.eye.x, this.base.y - stage.eye.y, this.base.z - stage.eye.z),
-    );
+    if (!into) stage.before.push(() => this.settle());
+  }
+  // The eye has moved since show(). In a room of its own whoever has this calls it (stage.deep.before).
+  settle() {
+    const { base: b, from } = this,
+      { eye } = this.stage;
+    from.value.set(b.x - eye.x, b.y - eye.y, b.z - eye.z);
   }
   // So many bodies of one shape in one draw. dark: the shape their shadow has, if it is another.
   #layer(g, max, dark) {
     const { stage } = this,
       o = { max, n: 0, at: {}, shapes: dark ? [g, dark] : [g] },
-      u = { ...this.uniforms },
-      defines = { FOLKS: u.uFolk.value.length };
+      u = { ...this.uniforms, ...(this.into && stage.deepU) },
+      defines = { FOLKS: u.uFolk.value.length, ...(this.into && { DEEP: 1 }) };
     for (const k of ['aAt', 'aHow', 'aDo', 'aWho', 'aFit']) {
       o.at[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(
         THREE.DynamicDrawUsage,
@@ -927,8 +932,8 @@ export class Crowd {
     );
     for (const m of [o.mesh, o.shadow]) m.frustumCulled = false;
     o.mesh.renderOrder = 1;
-    stage.scene.add(o.mesh);
-    stage.shade.add(o.shadow);
+    (this.into ?? stage.scene).add(o.mesh);
+    if (!this.into) stage.shade.add(o.shadow);
     return o;
   }
   // list: [{ id, x, y, z, yaw, tall, build (0; -1 lean .. 1 stout), folk, tone, hood, stoop, work, sit, gear, look, fit (clothes.js) }]. dt in seconds. Returns nothing; what each is doing now is in `known`.

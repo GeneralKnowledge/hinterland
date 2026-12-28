@@ -10,12 +10,25 @@ float handSign(vec2 p){float d=length((p-vec2(0.,-.24))*vec2(1.,.86))-.31;d=min(
 const LIT = /* glsl */ `
 uniform vec4 uFire; // where the nearest fire is, and how strong
 uniform vec3 uBounce; // the colour and strength of sunlight coming back up off the ground
+#ifdef DEEP
+// Underground there is no sky, only what glsl.js has for rooms: up to three lamps.
+uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];
+#define air(c,p) mix(uDeepFog.rgb,c,exp(-length(p)*uDeepFog.w))
+vec3 lit(vec3 alb,vec3 n,vec3 face,vec3 p,float soft){
+  vec3 c=alb*uDeepAmb*(.7+.3*n.y);
+  for(int i=0;i<3;i++){if(uLampC[i].r<=0.)continue;vec3 q=uLampP[i]-p;float r2=dot(q,q),r=uLampC[i].w,k=dot(n,q/sqrt(r2+1e-4));
+    vec3 f=uLampC[i].rgb;if(i>0){gBlue*=1.-.92*exp(-r2*.03);f=mix(f,dot(f,vec3(.4,.5,.1))*vec3(1.22,.97,.66),.5);} // as glsl-cavern.js: the eye soon takes a flame for white, nearly
+    c+=alb*f*(.07+.93*sat(k)+soft*.10*sat(-k))/(1.+r2/(r*r));}
+  return c;
+}
+#else
 vec3 lit(vec3 alb,vec3 n,vec3 face,vec3 p,float soft){
   float sh=softSand(p.xz,p.y+uCam.y);if(sh>0.)sh*=builtShadow(p,face);float nl=dot(n,uLight);
   vec3 c=alb*uLightCol*sh*(sat(nl)*.33+soft*sat(-nl)*.05);c+=alb*mix(uAmbSide,uAmbUp,sat(n.y*.5+.5))*.40+alb*flash(n)+alb*uLightCol*max(uLight.y,0.)*uBounce*(1.-.45*n.y);
   vec3 q=uFire.xyz-p;float r2=dot(q,q);vec3 w=alb*vec3(1.,.42,.12)*uFire.w*(.25+.75*sat(dot(n,q/sqrt(r2+.01))))/(1.+r2*.16)*exp(-r2*.004);float a=dot(w,vec3(1.));gBlue*=1.-a/(a+dot(c,vec3(1.))+1e-6);
   float in0=indoors(p);if(in0>0.){c=mix(c+w,alb*uLightCol*sh*sat(nl)*.33+hallLight(alb,n,p),in0*uHallC.w);gBlue*=1.-in0;return c;}return c+w;
-}`;
+}
+#endif`;
 // Things built by hand from Mason blocks. The stuff: 0 field stone, 1 daub, 2 timber, 3 thatch, 4 burnt wood, 5 a lit window or a fire, 6 straw, 7 iron, 8 earth, 9 stone dressed by the old builders, 10 and up cloth in the colours of a people.
 export const homeV = /* glsl */ `
 ${COMMON}
@@ -179,7 +192,9 @@ void main(){
   #ifndef COATS
   c*=clamp(1.+.75*dot(n-g,vec3(uLight.x*.6,.75,uLight.z*.6)),.45,1.5); // also in the shade there is a lighter side, or nothing would look round there
   #endif
+#ifndef DEEP
   if(glint>0.){c+=uLightCol*pow(sat(dot(n,normalize(uLight+V))),22.)*glint*.10*softSand(vP.xz,vP.y+uCam.y)+skyAt(reflect(-V,n))*glint*.05;}
+  #endif
   #ifdef COATS
   if(vM.y>.5&&vM.y<1.5)c+=uLightCol*pow(sat(dot(n,normalize(uLight+V))),160.)*.5*softSand(vP.xz,vP.y+uCam.y);else c+=(alb+.03)*uLightCol*pow(1.-sat(dot(n,V)),3.)*sat(-dot(V,uLight))*.9*softSand(vP.xz,vP.y+uCam.y); // the sun behind it, in the hair along its edge
   #endif
@@ -357,7 +372,11 @@ void main(){
   if(kind>3.5&&kind<4.5&&(id<1.5||id>2.5&&id<3.5&&vL.y>.6||id>4.5&&id<5.5)){alb=folk*(.88+.24*fract(tone*7.3));if(id<.5&&abs(vL.x)<.155&&vL.y>1.&&vL.y<1.45){float s=handSign(vec2(vL.x,vL.y-1.235)/.155);alb=mix(alb,vec3(.55,.50,.36),1.-smoothstep(-.04,.04,s));}} // everybody in the one colour, with the open hand on it
   if(kind>2.5&&kind<3.5){alb=id<.5?mix(vec3(.42,.38,.31),folk,.25):id>1.5&&id<2.5&&vL.y>1.3?vec3(.36,.24,.08):alb;if(id>1.5&&id<2.5)glint=1.;} // the old ones, in pale robes, with faces of gilded metal
   if(id>5.5&&id<6.5)glint=.8;alb*=(.72+.56*n1.x)*(.88+.24*n2.x);float hem=smoothstep(.6,0.,vL.y);alb=mix(alb,vec3(.13,.10,.065),hem*.45*step(id,3.5));
-  vec3 c=lit(alb,n,normalize(vN),vP,step(id,.5)+step(9.5,id));if(glint>0.){vec3 h=normalize(uLight+V);c+=uLightCol*pow(sat(dot(n,h)),26.)*glint*.16*softSand(vP.xz,vP.y+uCam.y)+skyAt(reflect(-V,n))*glint*.07;}c*=.72+.28*smoothstep(0.,.9,vL.y);gl_FragColor=vec4(film(air(c,vP)),1.);
+  vec3 c=lit(alb,n,normalize(vN),vP,step(id,.5)+step(9.5,id));
+  #ifndef DEEP
+  if(glint>0.){vec3 h=normalize(uLight+V);c+=uLightCol*pow(sat(dot(n,h)),26.)*glint*.16*softSand(vP.xz,vP.y+uCam.y)+skyAt(reflect(-V,n))*glint*.07;}
+  #endif
+  c*=.72+.28*smoothstep(0.,.9,vL.y);gl_FragColor=vec4(film(air(c,vP)),1.);
 }`;
 export const crowdShadeV =
   POSE +

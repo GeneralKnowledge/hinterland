@@ -12,6 +12,7 @@ import { People } from 'base/people.js';
 import { Throng, GEAR, WEAR } from 'base/crowd.js';
 import { bearing } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
+import { seatOn } from 'base/seat.js';
 import { CITIES, rise } from './lands.js';
 import { SWORD, SPEAR } from 'base/arms.js';
 import { arm } from './wares.js';
@@ -478,6 +479,19 @@ function* build(list, CITY, kind) {
     },
     { into: C },
   );
+  // where whoever rules sits by day, before the steps
+  thing(
+    31,
+    SEAT,
+    out(SEAT) + Math.PI,
+    rise(31, SEAT),
+    b => {
+      b.block(0, -0.4, 0.06, 1.1, 0.4 + THRONE[0], 0.72, { mat: OLD });
+      b.block(0, -0.4, 0.52, 1.3, 2.7, 0.28, { mat: OLD });
+      for (const e of [-1, 1]) b.block(e * 0.56, -0.4, 0.1, 0.2, 1.1, 0.8, { mat: OLD });
+    },
+    { into: C },
+  );
   for (let i = 0; i < 24; i++) {
     const a = ((i + 0.5) * TAU) / 24;
     thing(
@@ -847,7 +861,8 @@ function path(m, A, B) {
 // the top terrace; the commander keeps to the armoury, which is the hall behind the market at STORE.
 const ROLES = { 999: 'ruler', 998: 'commander' },
   STORE = (2.5 * TAU) / 8,
-  SEAT = TAU / 8;
+  SEAT = TAU / 8, // which way from the middle
+  THRONE = [0.52, 0.32];
 for (let i = 0; i < 4; i++) {
   ROLES[990 + i] = 'by the ruler';
   ROLES[994 + i] = 'by the armoury';
@@ -866,7 +881,6 @@ function office(m, k) {
       : at(sits ? 31 : 44, a, sits ? 'sitting-idle' : 'idle-foldarms', {
           yaw: out(a) + Math.PI,
           street: 40,
-          dais: sits,
         });
   if (m.role === 'by the ruler')
     return at(night ? 32 : sits ? 33 - (back ? 2.5 : 0) : 46, a + (j * (back ? 3.4 : 2.3)) / 33, 'idle-a', {
@@ -1180,7 +1194,17 @@ export class City extends Part {
         near.push([
           busy ? -1 : d,
           m,
-          { x: o.x, z: o.z, y: o.y, yaw: o.yaw, act: o.act, gear: o.gear, go: o.go, doing: 'city' },
+          {
+            x: o.x,
+            z: o.z,
+            y: o.y,
+            yaw: o.yaw,
+            act: o.act,
+            seat: m.role === 'ruler' ? seatOn(THRONE, o) : undefined,
+            gear: o.gear,
+            go: o.go,
+            doing: 'city',
+          },
         ]);
       else if (d < 70 || dx * fx + dz * fz > 0) this.#afar(m, o, T);
     }

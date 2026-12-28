@@ -113,6 +113,8 @@ export function homestead(p, h, g) {
   }
   return b;
 }
+// Which way from the fire on the green its benches stand.
+export const BENCHES = [0, 1, 2, 3].map(i => i * 1.5708 + 0.6);
 // What everybody there has together: a well and a fire on the green with benches, a scarecrow in each field, ricks after the harvest.
 export function commons(o, { cut }, g) {
   const b = new Mason(hash(o.k, 1, 1642)),
@@ -129,10 +131,8 @@ export function commons(o, { cut }, g) {
   }
   for (let i = 0; i < 4; i++)
     b.block(0, 0.04 + i * 0.05, 0, 0.8, 0.1, 0.11, { mat: i % 2 ? GLOW : BURNT, yaw: i * 0.8, ...soft });
-  for (let i = 0; i < 4; i++) {
-    const a = i * 1.5708 + 0.6;
+  for (const a of BENCHES)
     bench(put(b, Math.sin(a) * 2.7, y(Math.sin(a) * 2.7, Math.cos(a) * 2.7), Math.cos(a) * 2.7, a));
-  }
   const [wx, wz] = WELL,
     wy = y(wx, wz);
   for (let i = 0; i < 10; i++) {

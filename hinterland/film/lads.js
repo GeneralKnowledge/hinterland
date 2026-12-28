@@ -36,7 +36,7 @@ const from = { x: 90, z: 2340, yaw: 0 },
     x: i ? 0.5 : -0.5,
     z: P.trunk[1] - 0.17,
     yaw: 0,
-    seat: 0.39,
+    seat: 'trunk',
     do: act,
     side: i ? -1 : 1,
     ...more,
@@ -142,12 +142,12 @@ export const shots = [
   {
     ...lads(8.3, (i, t) =>
       i
-        ? { x: on(0)[0] + 0.45, z: -14.35, yaw: 0, seat: 0, pier: true, do: t > 2.4 ? 'laugh' : 'sit' }
+        ? { x: on(0)[0] + 0.45, z: -14.35, yaw: 0, seat: 'pier', pier: true, do: t > 2.4 ? 'laugh' : 'sit' }
         : {
             x: on(0)[0] - 0.42,
             z: t > 2 ? -13.9 : -14.35,
             yaw: 0,
-            seat: 0,
+            seat: 'pier',
             pier: true,
             do: t > 2 ? 'haul' : 'fish',
           },

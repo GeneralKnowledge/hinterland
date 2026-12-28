@@ -17,7 +17,9 @@
 //   who(g, w): { x, y, z, yaw } of whoever is followed, now, or null while they can't be seen; then the camera looks at `at(g, w)`, a place.
 //   far: metres from them. high: how far above their eyes, in degrees. side: from where, 0 in front of them. secs: how long, 24 if left out.
 //   each(g, w, dt): anything else, each frame. day: it is on that day of the world. card: words between it and the one before.
+//   sky: 'sun' or 'moon', to look up at it from `at` instead.
 import { Leaf } from 'base/leaf.js';
+import { heavens } from 'base/moon.js';
 import { sample, water } from './map.js';
 import { SCENES } from './watch/scenes.js';
 import { FOUND } from './watch/found.js';
@@ -25,7 +27,7 @@ import { FOUND } from './watch/found.js';
 const $ = id => document.getElementById(id),
   RAD = Math.PI / 180,
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
-  ORDER = ['Lives', 'Moments', 'Stories that happened'],
+  ORDER = ['Lives', 'Stories that happened', 'Moments'],
   STYLE = `#watch{position:fixed;inset:0;z-index:25;touch-action:none;color:#fff4e2}#watch[hidden]{display:none}
 #watch .dark{position:absolute;inset:0;background:#1b1210;opacity:0;transition:opacity .5s;pointer-events:none;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:0 max(24px,calc(50vw - 300px))}
 #watch .dark b{font-size:30px;font-weight:normal}#watch .dark span{opacity:.8}
@@ -360,6 +362,12 @@ export class Watch {
       { eye } = g.stage,
       p = this.#subject();
     if (!p) return;
+    if (b.sky) {
+      // looking up at the sun or the moon, with the ground still in the picture
+      const [x, y, z] = heavens(g.st.T)[b.sky];
+      Object.assign(eye, { x: p.x, z: p.z, y: Math.max(sample(p.x, p.z), water(p.x, p.z)) + 1.7, yaw: Math.atan2(-x, -z), pitch: Math.asin(y) - 0.28, roll: 0 }); // prettier-ignore
+      return;
+    }
     const far = (b.far ?? (p.body ? 5.5 : 13)) * (this.nearer ?? 1),
       rise = (b.high ?? 9) * RAD,
       near = g.walls(p.x, p.z, far + 1);

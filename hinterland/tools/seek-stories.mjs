@@ -72,7 +72,7 @@ const load = async () => {
       b.set(g, w);
       if (w.it.wrong)
         return { id: s.id, wrong: `not so on day ${b.day}, after ${said.length} of ${s.beats.length}` };
-      said.push(`${b.day}: ${b.say(g, w)}`);
+      said.push(`${b.day}: ${typeof b.say === 'function' ? b.say(g, w) : b.say}`);
     }
     return { id: s.id, title: s.title, said };
   };

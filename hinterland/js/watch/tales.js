@@ -4,7 +4,9 @@
 //   { id, seed, title, about, tells: [[day of the game, kind, by, to], ...], who: 'p32', name }
 // who and name: somebody of the two villages, whom the camera follows; the events are those of lives/. Without them it is a story of the whole land, out of
 // base/ledger.js, and the camera goes to where each event was.
+// [76, 'sun'] or [40, 'moon'] is that day's eclipse, looked at in the sky, where base/moon.js has it.
 // Days below 0 lie before the game begins: those are told on the first day, with how long ago it was.
+import { eclipses } from 'base/moon.js';
 import { told } from '../told.js';
 const up = t => t[0].toUpperCase() + t.slice(1),
   BODY = 50000; // what a number of the record is as a body: village.js
@@ -51,6 +53,12 @@ const camp = (g, p) => g.outcasts?.camps().find(c => c.men.includes(p)),
     return o && !o.hid ? o : null;
   };
 
+// Begins a little before it is at its darkest.
+const SKY = {
+  sun: { T: 0.427, says: 'The light is going, and there is no cloud.' },
+  moon: { T: 0.765, says: 'The full moon is red.' },
+};
+
 export const tale = ({ id, seed, title, about, who, name, tells }) => {
   const book = BOOKS[who ? 'lives' : 'land'];
   return {
@@ -70,12 +78,28 @@ export const tale = ({ id, seed, title, about, who, name, tells }) => {
     beats: tells.map(([d, kind, by, to], n) => {
       const now = Math.max(0, d),
         same = tells.slice(0, n).filter(t => Math.max(0, t[0]) === now).length, // on one day the hours go forward
+        sky = SKY[kind],
         alone = !same && !(Math.max(0, tells[n + 1]?.[0] ?? 1e9) === now);
+      const card = later(now - Math.max(0, tells[n - 1]?.[0] ?? 0));
+      if (sky)
+        return {
+          day: now,
+          T: sky.T,
+          secs: 40,
+          card,
+          sky: kind,
+          set(g, w) {
+            const o = eclipses(g.st.seed).on(d);
+            w.it.wrong = !(o?.of === kind && o.full === 1);
+          },
+          at: who ? g => lives(g, who) : g => g.st,
+          say: sky.says,
+        };
       return {
         day: now,
         T: alone ? [0.14, 0.32, 0.22, 0.42][n % 4] : 0.14 + 0.12 * same,
         secs: who ? 15 : 12,
-        card: later(now - Math.max(0, tells[n - 1]?.[0] ?? 0)),
+        card,
         set(g, w) {
           const e = book.all(g).find(e => e.kind === kind && (e.by ?? null) === by && (e.to ?? null) === to && book.day(g, e) === d); // prettier-ignore
           w.it.e = e;

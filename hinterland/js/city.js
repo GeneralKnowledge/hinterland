@@ -25,6 +25,7 @@ import { NEAREST as WALL } from './wall.js';
 import { crooked, rough, door as planks, shutters, boards, board, keepsakes } from 'base/handmade.js';
 import { streets, BY_WALL } from './streets.js';
 
+const BALL = new THREE.Sphere();
 const TAU = Math.PI * 2,
   wrap = a => a - TAU * Math.round(a / TAU),
   INNER = 140,
@@ -1374,6 +1375,12 @@ export class City extends Part {
     o.high = go ? undefined : B.high;
     return o;
   }
+  // Whether somebody so far off can be in the picture. The view is that of the last frame, hence the room round it for someone turning.
+  #seen(x, y, z, d) {
+    BALL.center.set(x, y, z);
+    BALL.radius = 2 + d * 0.2;
+    return this.stage.frustum.intersectsSphere(BALL);
+  }
   // The nearest are full people; the others are only seen.
   #near(add, day) {
     const { eye, throng, people } = this,
@@ -1390,9 +1397,7 @@ export class City extends Part {
     const { fray } = people,
       W = this.world,
       far = Math.hypot(eye.x - CITY.x, eye.z - CITY.z),
-      see = far > 700 ? 0 : 460,
-      fx = -Math.sin(eye.yaw),
-      fz = -Math.cos(eye.yaw);
+      see = far > 700 ? 0 : 460;
     let seen = 0;
     // whoever is playing may be the one who rules here
     const reign = this.office('ruler')?.you ? this.g.life.now : null,
@@ -1422,7 +1427,7 @@ export class City extends Part {
             doing: 'city',
           },
         ]);
-      else if (d < 70 || dx * fx + dz * fz > 0) this.#afar(m, o, T);
+      else if (d < 70 || this.#seen(dx, o.y + 1 - eye.y, dz, d)) this.#afar(m, o, T);
     };
     for (const m of this.folk) {
       if (m.moved || (reign && m.role === 'ruler')) continue;

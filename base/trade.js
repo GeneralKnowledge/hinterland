@@ -10,6 +10,7 @@
 //   names: [first parts, last parts], jobs: true if people of the towns should see to their own troubles (jobs.js),
 //   glades: [[x, z], ...] and sky where people may go to live in the wild (bands.js),
 //   works: true if the cities have a tavern, a smithy and a stable that are run (workshops.js) }
+import { stray, stroll } from './winding.js';
 import { YEAR } from './world.js';
 import { draw } from './random.js';
 import { Jobs } from './jobs.js';
@@ -67,6 +68,7 @@ export class Trade {
       state.seed ??= state.rnd; // a save from before chance had streams
       for (const p of state.parties) this.#join(p);
       for (const n of set.nodes) state.nodes[n.id] ??= this.#place(n);
+      if (state.net !== this.#net()) this.#relaid();
     } else this.#begin(seed, day);
     // the houses of work in the cities (workshops.js), by the city's node
     this.works = set.works
@@ -120,6 +122,7 @@ export class Trade {
       tally: { carts: 0, sold: 0, lost: 0 },
       dead: 0,
     });
+    s.net = this.#net();
     for (const n of this.set.nodes) s.nodes[n.id] = this.#place(n);
     for (const id of this.sides) {
       s.sides[id] = { men: 80, arms: 110, fear: 0.1, uproar: 0, weary: 0, regard: {}, last: {} };
@@ -220,6 +223,25 @@ export class Trade {
     }
     this.known.set(key, l);
     return l;
+  }
+  // The roads as they are, in a word; and what to do with a save from when they went somewhere else.
+  #net() {
+    return this.ways.map(w => Math.round(w.long)).join(' ');
+  }
+  #relaid() {
+    const { s } = this;
+    s.net = this.#net();
+    s.busy = {};
+    s.risk = {};
+    for (const p of s.parties) {
+      p.on = null;
+      if (!p.legs) continue;
+      // over the fields to where they were going
+      const to =
+        (p.leg < p.legs.length && this.node[p.to]) || this.node[p.from] || this.nearNode(p, () => true);
+      p.legs = null;
+      p.goal ??= [to.x, to.z];
+    }
   }
   on(i, m) {
     const w = this.ways[i];
@@ -352,12 +374,15 @@ export class Trade {
   #walk(p, far) {
     p.px = p.x;
     p.pz = p.z;
+    p.on = null;
     if (p.legs && !p.goal) {
       const L = p.legs[p.leg];
       if (!L) return this.#arrive(p);
       const w = this.ways[L[0]];
+      const was = p.gone;
       p.gone += far;
       const q = this.on(L[0], L[1] ? p.gone : w.long - p.gone);
+      p.on = [L[0], ...[was, p.gone].map(m => (L[1] ? m : w.long - m))]; // the piece of road they are on now, for where()
       p.x = q.x;
       p.z = q.z;
       if (p.kind === 'cart') this.#ford(L, w, p, far);
@@ -379,8 +404,9 @@ export class Trade {
       p.z = p.goal[1];
       return this.#arrive(p);
     }
-    dx /= d;
-    dz /= d;
+    const a = Math.atan2(dz, dx) + stray(p.id, this.s.t, d, far);
+    dx = Math.cos(a);
+    dz = Math.sin(a);
     let x = p.x + dx * far,
       z = p.z + dz * far;
     for (const [a, b, r] of this.set.solid) {
@@ -427,14 +453,27 @@ export class Trade {
   }
   where(p, day) {
     const u = this.part(day),
-      dx = p.x - p.px,
-      dz = p.z - p.pz;
-    return {
-      x: p.px + dx * u,
-      z: p.pz + dz * u,
-      yaw: Math.hypot(dx, dz) > 0.5 ? (p.yaw = Math.atan2(-dx, -dz)) : (p.yaw ?? 0),
-      still: Math.hypot(dx, dz) < 0.5,
-    };
+      X = p.x - p.px,
+      Z = p.z - p.pz;
+    if (Math.hypot(X, Z) < 0.5) return { x: p.px + X * u, z: p.pz + Z * u, yaw: p.yaw ?? 0, still: true };
+    let q;
+    if (p.on) {
+      // along the road with all its bends, as long as that is where they are going
+      const [i, a, b] = p.on,
+        near = (m, x, z) => {
+          const o = this.on(i, m);
+          return Math.hypot(o.x - x, o.z - z) < 1;
+        };
+      if (this.ways[i] && near(a, p.px, p.pz) && near(b, p.x, p.z)) {
+        const m = a + (b - a) * u,
+          e = 2 * Math.sign(b - a),
+          c = this.on(i, m - e),
+          d = this.on(i, m + e);
+        q = { ...this.on(i, m), dx: d.x - c.x, dz: d.z - c.z };
+      }
+    }
+    q ??= stroll(p.px, p.pz, p.x, p.z, u, p.id + this.s.t, 3);
+    return { x: q.x, z: q.z, yaw: (p.yaw = Math.atan2(-q.dx, -q.dz)), still: false };
   }
   light() {
     const h = this.day % 1;

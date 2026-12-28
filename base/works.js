@@ -14,6 +14,7 @@ import { fence, crooked, rough, rick } from './handmade.js';
 import { snare, boxTrap, sunk, weir, deerNet, CARVED } from './whittle.js';
 import { count } from './traps.js';
 import { remnant } from './leftovers.js';
+import { span } from './spans.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -387,6 +388,13 @@ export const WORKS = {
         }
       }
     },
+  },
+  // One that was always there, from people going that way (spans.js).
+  span: {
+    name: 'a bridge',
+    wood: 0,
+    room: 3,
+    draw: (b, k, o, h) => span(b, o, h),
   },
   // Traps: what they catch is in traps.js, how they are made in whittle.js. o.stage, o.got. Those in the water stand at its surface (o.y).
   snare: {

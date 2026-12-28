@@ -9,14 +9,7 @@ import { Look } from './look.js';
 const TAU = Math.PI * 2,
   FIRST = 3000, // their ids in the city begin here, far from its thousand
   PAST = 192, // how many days they have behind them when a game begins
-  // The colours one can afford (DYES in base/homes.js): wine and indigo at the top, sound cloth of one's own, things worn thin, wool as it grew.
-  DYE = {
-    seat: [13, 4, 3],
-    key: [7, 6, 2, 0],
-    tenant: [10, 9, 12, 11],
-    hand: [5, 14, 1, 5],
-    doorless: [8, 15],
-  },
+  MEANS = { seat: 1, key: 0.65, tenant: 0.45, hand: 0.25, doorless: 0 }, // what each rank can spend on clothes (base/clothes.js)
   out = a => Math.PI / 2 - a,
   many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const WHAT = { grain: 'a sack of grain', wood: 'firewood', yarn: 'a bale of yarn', leather: 'hides', clay: 'a sack of clay', tallow: 'tallow', staves: 'staves' }; // prettier-ignore
@@ -186,9 +179,20 @@ export class StreetLife {
         m.job = guard ? 'guard' : 'townsman';
         m.leg = -1;
         m.tall = age < 16 ? 0.42 + 0.56 * smooth(0, 16, age) : 0.93 + 0.13 * m.q(3);
-        m.hood = rank === 'doorless' || (rank === 'hand' && m.q(10) < 0.4) ? 1 : 0;
-        const l = DYE[rank];
-        Object.assign(m.p, { name: p.name, born: -age, job: m.job, bold: p.bold * 0.4, dye: guard ? city.kind.def.dye : l[Math.floor(m.q(2) * l.length)], hood: m.hood }); // prettier-ignore
+        m.hood = rank === 'doorless' && m.q(10) < 0.5 ? 1 : 0;
+        Object.assign(m.p, {
+          name: p.name,
+          born: -age,
+          job: m.job,
+          bold: p.bold * 0.4,
+          dye: city.kind.def.dye, // their people's
+          hood: m.hood,
+          // what they have on follows from this; a guard's family has nothing of the guard's
+          trade: age < 14 ? 'child' : guard || h.trade !== 'guard' ? h.trade : 'townsman',
+          rank: MEANS[rank],
+          made: MEANS[street.wore(h)],
+          house: FIRST + parseInt(h.id.slice(1)),
+        });
         city.world.s.people[m.p.id] = m.p;
         return m;
       });

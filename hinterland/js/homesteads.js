@@ -84,7 +84,7 @@ export class Homesteads extends Part {
     this.life.begin(seed, this.g.date(), state);
     this.#ground();
     const { trade } = this.roads;
-    if (trade.needs) trade.needs.makes = node => this.life.makes(node);
+    trade.needs?.from('homesteads', node => this.life.makes(node));
   }
   save() {
     return this.life.s;
@@ -238,13 +238,15 @@ export class Homesteads extends Part {
     let p = this.folk.get(who.id);
     if (!p) {
       const r = q => hash(who.id, q, 1671);
-      p = { id: who.id, name: who.name, job: 'farmer', home: null, health: 1, bold: 0.15 + 0.6 * r(1), grudge: {}, parents: [], r: r(2) }; // prettier-ignore
+      p = { id: who.id, name: who.name, sex: who.sex, job: 'farmer', home: null, health: 1, bold: 0.15 + 0.6 * r(1), grudge: {}, parents: [], r: r(2) }; // prettier-ignore
       this.folk.set(who.id, p);
       if (this.folk.size > 500) this.folk.clear();
     }
     p.at = { o, h, who };
     p.folk = this.roads.trade.s.nodes[o.id].side;
     p.born = -this.life.age(who);
+    p.house = h.folk[0]?.id ?? who.id;
+    p.rank = h.has.includes('clothes') ? 0.7 : 0.3;
     const l = h.has.includes('clothes') ? FINE : PLAIN;
     p.dye = l[Math.floor(p.r * l.length)];
     return p;

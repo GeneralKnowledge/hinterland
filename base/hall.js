@@ -279,12 +279,12 @@ export const smithy = {
       ],
       spots: {
         smith: [
-          { x: ANVIL.x + 0.02, z: ANVIL.z + 0.62, yaw: 0, act: 'smith', high: 0.77 },
+          { x: ANVIL.x + 0.02, z: ANVIL.z + 0.55, yaw: 0, act: 'smith', high: 0.77 },
           { x: FORGE.x + 0.1, z: FORGE.z - 1.0, yaw: PI, act: 'interact' },
           { x: 1.0, z: -3.0, yaw: 0.2, act: 'idle-foldarms' },
         ],
         striker: [
-          { x: FORGE.x + 2.45, z: FORGE.z - 0.75, yaw: to(0, 0, -0.5, 1), act: 'bellows', high: 1.1 },
+          { x: FORGE.x + 2.62, z: FORGE.z + 0.12, yaw: PI / 2, act: 'bellows', high: 1.1 },
           { x: 0.45, z: 0.75, yaw: PI / 2, act: 'fixing-kneeling' },
         ],
         look: [{ x: 4.4, z: -1.35, yaw: PI }, { x: 0.2, z: -5.3, yaw: PI }], // prettier-ignore

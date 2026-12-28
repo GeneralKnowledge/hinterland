@@ -178,6 +178,11 @@ export class Village {
         id: id(p),
         name: r.name,
         born: r.born + this.from,
+        sex: r.sex,
+        rank:
+          L.job(p)?.what === 'leader'
+            ? undefined
+            : Math.round(8 * (0.12 + 0.6 * (1 - Math.exp(-L.wealth(L.home(p)) / 160)))) / 8, // what their house has shows in what they wear
         job: this.#job(p),
         bold: t.bold,
         kind: t.kind,
@@ -209,7 +214,7 @@ export class Village {
       if (to?.[0] !== 'h' || this.calls.has(who) || !b.is(to) || !b.is(who)) continue;
       const h = L.home(who),
         host = b.members(to).length && L.head(to);
-      if (!host || h === to || b.place(to) !== b.place(h) || this.calls.has(host)) continue;
+      if (!host || !h || h === to || b.place(to) !== b.place(h) || this.calls.has(host)) continue;
       const at = 0.35 + 0.17 * ((+who.slice(1) * 0.618) % 1),
         house = L.rest.house[b.place(to)]?.[to];
       if (house === undefined) continue; // on the road, or out in the wood

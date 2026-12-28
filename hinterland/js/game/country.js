@@ -194,6 +194,11 @@ export function country(g) {
         if (b.fall && b.kind === 'wolf') g.hint('The others will think about that.', 4);
         return { beast: b };
       }
+      const y = !of && g.yard.struck(...a);
+      if (y) {
+        sound.thud(0.5);
+        return { beast: y };
+      }
     },
     stagger(o) {
       for (const p of folk()) p.people.stagger(o);

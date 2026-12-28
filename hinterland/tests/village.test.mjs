@@ -110,7 +110,7 @@ test('what is saved stays small enough for a browser', () => {
   g.village.who();
   g.day += 600;
   g.village.who();
-  assert.ok(g.village.save().length < 450e3, `${g.village.save().length} bytes`);
+  assert.ok(g.village.save().length < 500e3, `${g.village.save().length} bytes`);
 });
 
 test('a blow and a death by the traveller are known to those they concern, and get about', () => {

@@ -5,8 +5,10 @@ import { YEAR } from 'lives/days.js';
 
 const many = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`,
   up = s => s[0].toUpperCase() + s.slice(1),
-  GOODS = { grain: 'grain', flour: 'flour', bread: 'bread', meat: 'fish and meat', food: 'food' };
-const of = e => (e.what === 'coin' ? many(e.n, 'coin') : `some ${GOODS[e.what] ?? 'food'}`);
+  GOODS = { grain: 'grain', flour: 'flour', bread: 'bread', meat: 'fish and meat', food: 'food', eggs: 'eggs', milk: 'milk', cheese: 'cheese', wool: 'wool' }, // prettier-ignore
+  BEASTS = { cow: ['a cow', 'cows'], goat: ['a goat', 'goats'], sheep: ['a sheep', 'sheep'], hen: ['a hen', 'hens'], cock: ['a cock', 'cocks'], chick: ['a chick', 'chicks'], kid: ['a kid', 'kids'], lamb: ['a lamb', 'lambs'], dog: ['a dog', 'dogs'], cat: ['a cat', 'cats'] }; // prettier-ignore
+const beast = (k, n = 1) => BEASTS[k] && (n > 1 ? `${n} ${BEASTS[k][1]}` : BEASTS[k][0]),
+  of = e => (e.what === 'coin' ? many(e.n, 'coin') : (beast(e.what, e.n) ?? `some ${GOODS[e.what] ?? 'food'}`));
 export const WORK = {
   farmer: 'works the fields',
   baker: 'bakes for the town',
@@ -80,6 +82,12 @@ export class Said {
       case 'keptkey': return `${S} found the key ${O} had lost, and told nobody`;
       case 'envies': return `${S} began to resent how much ${O1} ${{ I: 'have', you: 'have', we: 'have' }[O1] ?? 'has'}`;
       case 'stood': return `${S} stood up and asked for ${this.name(me, e.to) === 'me' ? 'my' : `${O}’s`} place as leader, and ${e.n} of ${e.more.of} were for it${e.more.won ? '' : ', which was not enough'}`;
+      case 'soldcow': return `${S} sold ${O} the cow ${b.get(e.what)?.name}${e.n ? ` for ${many(e.n, 'coin')}` : ''}`;
+      case 'calved': return `the cow ${b.get(e.what)?.name} had a calf`;
+      case 'lostcow': return `the cow ${b.get(e.what)?.name} died`;
+      case 'fox': return `a fox took ${beast(e.what)} from ${O}`;
+      case 'strayed': return `${beast(e.what)} was gone from ${O}, and nobody saw who took it`;
+      case 'brought': return `${S} brought ${O} ${beast(e.what)} back`;
       case 'returned': return `${S} gave ${O} ${of(e)}, for an old favour`;
       case 'paid': return `${S} paid ${O} back`;
       case 'defaulted': return `${S} never paid ${O} back`;
@@ -146,7 +154,7 @@ export class Said {
   news(me, most = 4) {
     const { L, b } = this,
       { you } = L,
-      size = { theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5 }; // prettier-ignore
+      size = { theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5 }; // prettier-ignore
     return L.known(me)
       .filter(k => b.day - k.day < 70 && b.get(k.of).day > b.day - YEAR && !L.silent(me, k, you))
       .filter(k => !['harvest', 'ill', 'paid', 'gave'].includes(b.get(k.of).kind) && L.believed(k).by !== you)

@@ -183,6 +183,13 @@ export class Water {
     const aim = this.line ? this.line.yaw : boat.yaw;
     one.yaw += Math.max(-2.2 * dt, Math.min(2.2 * dt, wrap(aim - one.yaw)));
   }
+  // The middle thwart, as base/seat.js has it.
+  get chair() {
+    if (!this.aboard) return null;
+    const [x, z] = this.#spot(0, 0.25),
+      y = this.aboard.y - 0.12;
+    return { x, y: y + 0.405, z, lip: 0.12, floor: y + 0.02 };
+  }
   // A place in the boat's own measure: right, and back from the middle.
   #spot(u, v) {
     const { x, z, yaw } = this.boat,

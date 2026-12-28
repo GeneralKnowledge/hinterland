@@ -104,8 +104,12 @@ export function frame(g) {
     const shake = 0.45 * ring.roar + air.roar * (body.room ? 0.2 : 1) + felt;
     eye.x = st.x;
     eye.z = st.z;
+    const seat = g.life.chair;
+    if (seat)
+      look.low = 0.88 - (seat.y - st.y); // one sits higher than one kneels
+    else if (resting || look.sit < 0.05) look.low = 0.78;
     eye.y =
-      st.y + 1.68 - body.dip - look.sit * 0.78 + Math.abs(Math.sin(body.bob)) * 0.045 - body.slide * 0.1;
+      st.y + 1.68 - body.dip - look.sit * look.low + Math.abs(Math.sin(body.bob)) * 0.045 - body.slide * 0.1;
     if (st.savage) eye.y -= 0.7 * smooth(2, 5, Math.hypot(body.vx, body.vz)); // down on one's hands
     eye.yaw = st.yaw + shake * 0.0022 * Math.sin(clock * 23);
     eye.pitch = st.pitch + shake * 0.0022 * Math.sin(clock * 31 + 1);

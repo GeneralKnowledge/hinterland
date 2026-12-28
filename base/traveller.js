@@ -8,6 +8,7 @@ import { smooth, lerp } from './random.js';
 import { STUFF, head as skull, locks, hand } from './anatomy.js';
 import { ANKLE, TIP, HIGH, along, rolled } from './stride.js';
 import { PART, PARTS, LANDS, Jolts } from './moves.js';
+import { Seated, home as homed } from './seat.js';
 
 const CLOAK = 0,
   TUNIC = 1,
@@ -29,7 +30,8 @@ const W = 15,
   LAPS = 5; // the cloak: threads across, threads down, how often it is put right each step
 const UPPER = [5, 6, 7, 8, 9, 10, 11, 12],
   UP = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0.6, 1, 1, 1, 0, 0],
-  ARM = [0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0]; // parts of moves.js
+  ARM = [0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0], // parts of moves.js
+  LEGS = [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1];
 const NOW = { y: 0, slant: 0 };
 const LINEN = [0.36, 0.285, 0.2],
   FAIR = [0.27, 0.155, 0.095],
@@ -531,12 +533,13 @@ export class Traveller {
     for (const i of [0, 1]) this.sway[i] += (ba[i] - this.sway[i]) * ease(6);
     this.fall = (p.y - this.home.y) / dt;
     this.home = { x: p.x, y: p.y, z: p.z };
-    this.#pose(p, dt, sit);
+    this.#pose(p, dt, this.seat && this.moves ? 0 : sit, sit);
     if (this.worn.cloak) this.#cloak(dt, wind, slope);
     this.#draw();
   }
   // Hips, spine, head and hands from where the feet are.
-  #pose(p, dt, sit) {
+  // sit: how far on their knees; sat: how far down on `this.seat` (seat.js), if whoever moves them has set that
+  #pose(p, dt, sit, sat = 0) {
     const y = this.yaw,
       F = [-Math.sin(y), 0, -Math.cos(y)],
       R = [Math.cos(y), 0, -Math.sin(y)],
@@ -733,7 +736,7 @@ export class Traveller {
         h = add(e, fa, 0.25);
       return [sh, e, h, add(h, fa, 0.13), fa];
     });
-    if (this.moves) this.#recorded(p, dt, sit);
+    if (this.moves) this.#recorded(p, dt, sit, this.seat ? sat : 0);
     if (this.grip) this.#hold(S, this.grip);
   }
   // Arms that are busy with something held up, whatever the rest of the body does (fight.js says what): a shield or a weapon in the way of a blow (guard, 0 to 1), or
@@ -821,7 +824,7 @@ export class Traveller {
     }
   }
   // Back, arms and head as people really carry them, from recorded walks, runs and ways of standing, in step with these feet; and the whole body when it strikes.
-  #recorded(p, dt, sit) {
+  #recorded(p, dt, sit, sat) {
     const M = this.moves,
       S = this.J,
       { go, fast } = this,
@@ -892,6 +895,18 @@ export class Traveller {
         M.point(A, PART.armL + i, [0.25 * s, -0.25, -1], [1, 0, 0], k);
         M.point(A, PART.foreL + i, [-0.2 * s, -0.05, -1], [1, 0, 0], k);
       }
+    }
+    if (sat > 0.01 || this.on?.k > 0.01) {
+      M.mix(A, M.sample('sitting-idle', this.clock, B), sat * (1 - w));
+      M.mix(A, B, sat, LEGS);
+      (this.on ??= new Seated()).pose(
+        M,
+        A,
+        dt,
+        sat > 0.01 ? 'seat' : null,
+        homed(this.seat, { x: p.x, y: p.y, z: p.z, yaw: this.yaw }, 0.975),
+      );
+      legs = Math.max(legs, sat, this.on.k);
     }
     this.jolts?.bend(M, A, dt);
     this.touch?.(A, M); // whoever moves this body may bend the pose once more: base/doer.js does
@@ -1313,18 +1328,33 @@ export class Traveller {
       LEATHER,
       { seg: 16 },
     );
+    // The skirt hangs from the belt; over thighs that are raised, sitting or lying, it lies along them as a lap.
     const drift = [-this.sway[0] * 0.028, 0, -this.sway[1] * 0.028],
       legs = S.legs,
       down = unit(mix(up, [0, 1, 0], 0.7)),
+      belt = add(waist, up, -0.02),
+      hips = mix(legs[0][0], legs[1][0], 0.5),
+      knees = mix(legs[0][1], legs[1][1], 0.5),
+      thigh = sub(knees, hips),
+      apart = sub(legs[1][1], legs[0][1]),
+      wide = Math.sqrt(dot(apart, apart)),
+      far = Math.sqrt(dot(thigh, thigh)) || 1,
+      drop = sub(hips, belt),
+      deep = Math.sqrt(dot(drop, drop)),
+      lap = smooth(-0.85, -0.45, dot(thigh, down) / far),
+      side = dot(apart, S.hr) / (wide || 1),
       skirt = Array.from({ length: 7 }, (_, i) => {
-        const t = i / 6;
+        const t = i / 6,
+          hang = add(add(belt, down, -0.53 * t), drift, t * t * 1.3),
+          over = Math.max(0, 0.53 * t - deep) / THIGH,
+          lies = over ? add(hips, thigh, over) : add(belt, drop, (0.53 * t) / deep);
         return [
-          add(add(add(waist, up, -0.02), down, -0.53 * t), drift, t * t * 1.3),
-          0.146 + 0.085 * t,
-          0.108 + 0.1 * t,
+          mix(hang, lies, lap),
+          lerp(0.146 + 0.085 * t, Math.max(0.146 + 0.04 * t, 0.1 + lerp(0.1, wide / 2, over)), lap),
+          lerp(0.108 + 0.1 * t, 0.122, lap),
         ];
       });
-    this.#tube(skirt, S.hr, TUNIC, {
+    this.#tube(skirt, side > 0.3 ? unit(mix(S.hr, apart, lap)) : S.hr, TUNIC, {
       seg: 20,
       clear: legs.flatMap(l =>
         [

@@ -39,6 +39,13 @@ about what they want most. Talk. Those with a post count, judge and appoint. Har
 **Since the generator's worlds have farms and silver** the sixth question is on the edge: 45% healed over worlds 1 to 72 (59% over the first 24 before).
 There are more quarrels in those worlds. Nothing was tuned for it.
 
+## Animals
+
+`animals.js`, only where `rest.animals` is set (`animals.begin()`), as Hinterland's village does; the sixty were measured without it. Hens, goats and sheep
+are amounts in what a household holds; a cow is a thing with a name, an owner (`own`) and a keeper (`live`). There are three at the start, two of them with one
+family. They give eggs, milk, cheese, wool and meat, sold to neighbours and in town through the same `take` as everything else. Over six years in six worlds
+three cows became 6 to 23, and there was less hunger and theft than without. If life gets too easy, lower `EGGS` and `MILK` first.
+
 ## What wealth brings
 
 `sway.js`, only where `rest.sway` is set, as Hinterland's village does; the sixty were measured without it. A house with more than the others lends to

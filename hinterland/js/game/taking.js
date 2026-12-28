@@ -89,6 +89,7 @@ export function taking(g) {
       ...errands.hands(st),
       ...g.life.hands(st),
       ...g.village.hands(st),
+      ...g.yard.hands(st),
     ])
       if (o.d < best) {
         best = o.d;

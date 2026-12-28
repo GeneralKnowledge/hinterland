@@ -1,7 +1,8 @@
-// Does a life work from beginning to end? Lives it the way somebody at the keys would, only faster: node hinterland/tools/life.mjs [title] [fisher] [debt] [king] [bandit]
+// Does a life work from beginning to end? Lives it the way somebody at the keys would, only faster: node hinterland/tools/life.mjs [title] [fisher] [debt] [king] [bandit] [merchant]
 // title: choosing one, on a phone. fisher: rowing out, fishing, stepping ashore, selling, paying. debt: not paying. king: hearing people, going out
 // with guards, and forty days ruled well and forty not ruled at all.
-// bandit: the fire, a cart that is chosen, going there with them, and a place that is to be left alone. LOOK=folder keeps pictures.
+// bandit: the fire, a cart that is chosen, going there with them, and a place that is to be left alone.
+// merchant: buying, walking to the next town with the cart, selling, paying guards, and being robbed. LOOK=folder keeps pictures.
 import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -311,8 +312,18 @@ async function king() {
 async function bandit() {
   const p = await open({ viewport: { width: 640, height: 400 } });
   const at = await p.evaluate(async () => {
-    const { Bandit } = await import('./js/life/bandit.js');
-    await game.life.begin(Bandit, { seed: 16 });
+    const { Bandit } = await import('./js/life/bandit.js'),
+      { seek } = await import('./js/life/seek.js');
+    let n = 0;
+    const { seed } = await seek({
+      set: game.roads.set,
+      date: game.era0 + 0.09,
+      score: Bandit.score(),
+      seed: () => ++n,
+      most: 10,
+      long: 60,
+    });
+    await game.life.begin(Bandit, { seed });
     game.shell.play();
     game.weather.next = 1e9;
     run(30);
@@ -336,7 +347,15 @@ async function bandit() {
   });
   await look(p, 'boss');
   const went = await p.evaluate(() => {
-    const b = reply(/^The cart/),
+    // the one with the fewest to guard it
+    const all = [...document.querySelectorAll('button')].filter(e => /^The cart/.test(e.textContent)),
+      many = e =>
+        /nobody to guard/.test(e.textContent)
+          ? 0
+          : /one guard/.test(e.textContent)
+            ? 1
+            : +/(\d+) guards/.exec(e.textContent)[1],
+      b = all.sort((p, q) => many(p) - many(q))[0],
       text = b?.textContent;
     b?.click();
     run(2);
@@ -350,7 +369,7 @@ async function bandit() {
       { coin } = bag;
     let lay = 0,
       fought = false;
-    for (let i = 0; i < 300 && f.party && !(fought && !f.party.fight); i++) {
+    for (let i = 0; i < 300 && f.party && f.s.got === 0; i++) {
       const q = f.party;
       if (q.fight) fought = true;
       if (q.lying) lay++;
@@ -371,6 +390,7 @@ async function bandit() {
   const rest = await p.evaluate(() => {
     const f = game.life.now;
     for (let i = 0; i < 200 && f.party; i++) {
+      if (f.party.fight) run(30); // somebody else has found them on the way home
       game.st.T += 0.5 / 96;
       game.roads.advance();
     }
@@ -381,7 +401,9 @@ async function bandit() {
     const was = f.G.boss,
       click = like => {
         game.visit({ x: f.G.x + 2.2, z: f.G.z, yaw: Math.PI / 2, pitch: 0 });
-        hand(/Talk to|Say what/).act();
+        const h = hand(/Talk to|Say what/);
+        if (!h) throw new Error('nobody at the fire');
+        h.act();
         const b = reply(like);
         b?.click();
         return !!b;
@@ -401,10 +423,110 @@ async function bandit() {
   );
   console.log(`      ${JSON.stringify(rest)}`);
 }
-const all = { title, fisher: fishing, debt, king, bandit };
+async function merchant() {
+  const p = await open({ viewport: { width: 640, height: 400 } });
+  const at = await p.evaluate(async () => {
+    const { Merchant } = await import('./js/life/merchant.js'),
+      { seek } = await import('./js/life/seek.js');
+    let n = 0;
+    const best = await seek({
+      set: game.roads.set,
+      date: game.era0 + 0.09,
+      score: Merchant.score(),
+      seed: () => ++n,
+      most: 8,
+      long: 60,
+    });
+    await game.life.begin(Merchant, { seed: best.seed });
+    game.shell.play();
+    game.weather.next = 1e9;
+    run(30);
+    return {
+      seed: best.seed,
+      score: best.score,
+      opening: game.life.now.opening(),
+      seen: game.roads.carts.length,
+    };
+  });
+  await look(p, 'cart');
+  say(at.seen > 0, `world ${at.seed} (${at.score.toFixed(1)}): the cart stands there`);
+  console.log(at.opening.map(l => `      ${l}`).join('\n'));
+  const trip = await p.evaluate(() => {
+    const f = game.life.now,
+      { trade, s } = f,
+      { bag } = game.st,
+      { coin } = bag,
+      { craft } = f.from,
+      page = () => [...document.querySelectorAll('.leaf, .sheet')].filter(e => e.getClientRects().length).map(e => e.innerText).join(' | '); // prettier-ignore
+    hand(/Buy and sell/).act();
+    const first = page();
+    reply(/^Take on a guard/)?.click();
+    reply(craft === 'wood' ? /^Buy .* timber/ : /^Buy .* iron/).click();
+    const had = f.cart.load[craft],
+      b = trade.node[s.first];
+    game.shell.play();
+    // along the road, as fast as an ox goes
+    const [a, len] = [f.from, Math.hypot(b.x - f.from.x, b.z - f.from.z)],
+      steps = 40;
+    let behind = 0;
+    for (let i = 1; i <= steps && f.cart && !f.cart.fight; i++) {
+      const u = i / steps;
+      game.visit({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, yaw: 0, pitch: 0 });
+      run(32);
+      if (f.cart) behind = Math.max(behind, Math.hypot(f.cart.x - game.st.x, f.cart.z - game.st.z));
+    }
+    if (!f.cart || f.cart.fight) return { robbed: true, first };
+    game.visit({ x: f.cart.x + 2, z: f.cart.z, yaw: 0, pitch: 0 });
+    run(5);
+    hand(/Buy and sell/).act();
+    const there = page();
+    reply(/^Sell/).click();
+    game.shell.play();
+    return {
+      first,
+      there,
+      len: Math.round(len),
+      had,
+      guards: f.cart.men.length - 1,
+      behind: Math.round(behind),
+      profit: bag.coin - coin,
+      notes: f.notes(),
+    };
+  });
+  say(trip.robbed || (trip.profit > -4 && trip.behind < 60), `one trip: ${JSON.stringify(trip)}`);
+  const lost = await p.evaluate(() => {
+    const f = game.life.now,
+      { trade, s } = f;
+    if (f.cart) {
+      f.cart.load.iron = 12;
+      // the nearest gang comes for it
+      const G = trade.s.gangs.filter(g => !trade.s.parties.some(q => q.gang === g.id)).sort((a, b) => b.men.length - a.men.length)[0]; // prettier-ignore
+      G.men = [...G.men, ...G.men.map((m, i) => ({ ...m, i: 9e8 + i }))];
+      const q = trade.raid(G, 0, 10);
+      Object.assign(q, { x: f.cart.x + 20, z: f.cart.z, goal: [f.cart.x, f.cart.z] });
+      for (let i = 0; i < 60 && s.cart; i++) {
+        game.st.T += 0.5 / 96;
+        game.roads.advance();
+        run(40);
+      }
+    }
+    const news = [...(s.news ?? [])];
+    game.visit({ x: f.from.x + 5, z: f.from.z, yaw: 0, pitch: 0 });
+    game.st.bag.coin = 30;
+    run(40);
+    hand(/Ask about a cart/)?.act();
+    reply(/^Buy it/)?.click();
+    game.shell.play();
+    run(40);
+    return { news, again: !!f.cart, saved: JSON.stringify(s).length };
+  });
+  say(lost.again && lost.news.length > 0, `robbed, and another cart: ${JSON.stringify(lost)}`);
+}
+const all = { title, fisher: fishing, debt, king, bandit, merchant };
 const run = k => (!only.length || only.includes(k)) && all[k]().catch(e => say(false, `${k}: ${e.message}`));
 await Promise.all([run('fisher'), run('debt')]);
 await Promise.all([run('king'), run('bandit')]);
+await run('merchant');
 await run('title'); // by itself: it draws all the time
 await b.close();
 s.close();

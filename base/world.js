@@ -5,6 +5,7 @@
 // Three levels of detail. Once a day: stores, work, hunger, births, weather, what each people decides. Once an hour: whoever is on a road.
 // Any moment: where(person, day) works out what one person is doing, for a game that wants to show it. Nobody is spared because they are watched.
 import { draw } from './random.js';
+import { herding, gain, lack, spend } from './herds.js';
 export const GOODS = { grain: 1, timber: 1.2, tools: 5, cures: 3 };
 export const YEAR = 96,
   SEASONS = ['spring', 'summer', 'autumn', 'winter'];
@@ -69,7 +70,10 @@ export class World {
       places: Object.fromEntries(
         Object.entries(s.places)
           .filter(([, q]) => q.folk || q.left !== null)
-          .map(([k, q]) => [k, [q.folk, q.houses, q.burnt, q.graves]]),
+          .map(([k, q]) => [
+            k,
+            [q.folk, q.houses, q.burnt, q.graves, ...(q.lost || q.got ? [q.lost ?? {}, q.got ?? []] : [])],
+          ]),
       ),
       regard: Object.fromEntries(
         Object.entries(s.folks)
@@ -95,9 +99,10 @@ export class World {
         if (s.folks[f] && o in s.folks[f].regard) s.folks[f].regard[o] = d.regard[f][o];
     for (const id in d.places) {
       const q = s.places[id],
-        [folk, houses, burnt, graves] = d.places[id];
+        [folk, houses, burnt, graves, lost, got] = d.places[id];
       if (!q) continue;
       q.graves = Math.max(q.graves, graves);
+      if (lost) Object.assign(q, { lost, got });
       if (folk && this.set.folks[folk] && q.folk && q.folk !== folk) {
         const was = q.folk;
         q.folk = folk;
@@ -642,6 +647,7 @@ export class World {
     const hands = here.filter(p => p.job !== 'child'),
       gear = 0.7 + 0.45 * Math.min(1, q.stock.tools / (hands.length * 0.8 + 1)),
       able = p => p.health * (this.age(p) > 58 ? 0.6 : 1),
+      yard = 1 - 0.15 * lack(this, id), // less milk, fewer eggs, and nothing to dung the fields with
       n = { farmer: 0 };
     for (const p of hands) {
       const w = able(p) * gear * (WORK[p.knack] === p.job ? 1.2 : 1);
@@ -653,6 +659,7 @@ export class World {
           GROW[k] *
           Math.min(1.1, s.sky.rain) *
           (q.blight ?? 1) *
+          yard *
           w *
           Math.min(1, (P.fields ?? 12) / n.farmer);
       } else if (p.job === 'woodcutter') {
@@ -679,6 +686,8 @@ export class World {
     if (was > 0 && q.hunger === 0) {
       q.why.food = q.why.trade = q.why.raid = q.why.hunger = null;
     }
+    if (herding.of && q.hunger > 0.4 && this.#r('beasts') < 0.12)
+      for (const o of spend(this, id)) q.stock.grain += o.kind === 'cow' ? 30 : o.kind === 'hen' ? 1 : 7; // they eat what they have
     if (k === 3 && q.stock.timber < 1) q.chill = (q.chill ?? 0) + 1;
     else q.chill = 0;
     if (
@@ -1825,6 +1834,7 @@ export class World {
       if (q) {
         for (const g of WORTH) q.stock[g] += c.load[g] ?? 0;
         q.coin += c.coin;
+        for (const o of c.drove ?? []) gain(this, c.to, o);
         if (!q.folk) {
           q.folk = c.folk;
           q.left = null;
@@ -2616,6 +2626,12 @@ export class World {
           c.load[g] = (c.load[g] ?? 0) + n;
           q.stock[g] -= n;
         }
+      // and they drive home what walks, which keeps the name it had
+      if (!take && herding.of)
+        c.drove = spend(this, c.to, { best: true, many: 2 }).map(({ id, kind }) => ({
+          id: id.includes('/') ? id : `${c.to}/${id}`,
+          kind,
+        }));
       if (!take && angry + this.#r('fights') * 0.5 > 0.8 && q.houses > 1) {
         q.burnt++;
         q.houses--;

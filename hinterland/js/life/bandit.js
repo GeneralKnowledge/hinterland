@@ -10,9 +10,14 @@ const WORTH = { food: 0.7, wood: 0.6, iron: 1.3, wares: 2.2 },
   AWAY = 0.1,
   BOSS = 0.45,
   NEAR = 130;
+const HURRY = 58; // metres in a step: about twice a walk, so that nobody has to stroll behind them for a quarter of an hour
 const rand = (k, n = 1) => hash(k, n, 1561),
+  people = n => (n === 1 ? 'one person' : `${n} people`),
   cap = s => s[0].toUpperCase() + s.slice(1);
 
+// How much stronger the band is than those with a cart.
+const odds = (trade, G, p) =>
+  trade.might({ men: G.men, gang: G.id, side: 'gang' }) / (trade.might(p) || 0.01);
 // The band with the best story round it: hungry, near a town, with a cart coming.
 function best(trade) {
   const { s } = trade;
@@ -22,15 +27,18 @@ function best(trade) {
       town = trade.nearNode(G, n => n.kind === 'town' && s.nodes[n.id].folk > 5);
     if (party || G.held || G.men.length < 4 || !town || D(town, G) > 1500) continue;
     const N = s.nodes[town.id],
-      carts = trade.passing(G),
+      carts = trade.passing(G, 1250, HURRY),
       heat = Math.max(...trade.sides.map(id => trade.heat(id, G.id))),
       v =
         Math.min(2, carts.length) +
+        (carts.some(c => c.in < 24 && odds(trade, G, c.p) > 1.5) ? 2.5 : 0) +
         (carts.some(c => c.p.from === town.id) ? 1.5 : 0) +
         (N.trader ? 0.6 : 0) +
         N.hunger +
         (G.loot < 0 ? 0.8 : 0) +
-        Math.min(1, heat) -
+        // somebody looking for them is a story; six at the camp on the first morning is a short one
+        (heat > 1.8 ? -2.5 : 0.7 * Math.min(1, heat)) -
+        (s.parties.some(p => p.after === G.id) ? 3 : 0) -
         0.12 * Math.abs(G.men.length - 6);
     if (!l || v > l.v) l = { v, G, town };
   }
@@ -111,7 +119,7 @@ export class Bandit {
           N.hunger > 0.2
             ? 'There was nothing left to eat there, and one fewer at the table seemed the least you could do.'
             : 'There was a matter of a sack of grain, and whose it was. You were not there when they decided.'
-        } Now you are one of ${G.name}: ${G.men.length} people and a fire.`,
+        } Now you are one of ${G.name}: ${people(G.men.length)} and a fire.`,
         `${G.boss} says who does what. ${G.bold > 0.6 ? 'Mostly it is something loud.' : 'It is thought about first, which nobody here is used to.'}`,
         G.loot < 0
           ? 'Supper was a word people said to each other. If nothing comes in soon, some of them will not be here in the morning.'
@@ -137,7 +145,7 @@ export class Bandit {
   }
   #carts() {
     const { G } = this;
-    return G && !this.party ? this.trade.passing(G).slice(0, 3) : [];
+    return G && !this.party ? this.trade.passing(G, 1250, HURRY).slice(0, 3) : [];
   }
 
   // ---------------------------------------------------------------- by the fire
@@ -183,14 +191,19 @@ export class Bandit {
     for (const c of carts) {
       const own = [c.p.from, c.p.to].includes(s.town) && c.p.men[0]?.n === s.cousin;
       if (own) text.push(`One of the carts on the road is ${s.cousin}'s.`);
+      const o = odds(trade, G, c.p);
+      if (o < 1.1)
+        text.push(
+          `The one ${c.p.homeward ? 'going home to' : 'for'} ${this.called(c.p.to)} has too many spears about it. Somebody would be left lying there, and it might be all of you.`,
+        );
       replies.push([
-        `The cart ${this.#what(c)}, on the road ${wind(G, c)} of here`,
+        `The cart ${this.#what(c)}, on the road about ${Math.max(1, Math.round(c.d / 100)) * 100} metres ${wind(G, c)} of here`,
         () => {
-          const p = trade.raid(G, c.i, c.m);
+          const p = trade.raid(G, c.i, c.m, HURRY);
           if (!p) return '“Not now.”';
           G.next = trade.day + 1.5;
           s.last = { day, cart: c.p.id };
-          return `${s.boss ? 'They get up before you have finished.' : `“That one, then,” says ${G.boss}.`} They take what they fight with and go ${wind(G, c)}. Go with them, and you will have a proper share. Stay, and you will have what is left.`;
+          return `${s.boss ? 'They get up before you have finished.' : `“That one, then,” says ${G.boss}.`} They take what they fight with and go ${wind(G, c)}, at a trot. Go with them, and you will have a proper share. Stay, and you will have what is left.`;
         },
       ]);
     }
@@ -377,7 +390,7 @@ export class Bandit {
     const { s, G } = this;
     if (s.out || !G) return [`You were with a band, out by the roads. ${s.out?.how ?? ''}`.trim()];
     const l = [
-      `You are ${s.name}, ${s.boss ? 'and the band is yours' : `one of ${G.name}`}. ${G.men.length} people, ${G.loot < 0 ? 'and nothing in the pot' : 'and something in the pot'}.`,
+      `You are ${s.name}, ${s.boss ? 'and the band is yours' : `one of ${G.name}`}. ${cap(people(G.men.length))}, ${G.loot < 0 ? 'and nothing in the pot' : 'and something in the pot'}.`,
       `Your shares come to ${s.got} in coin so far.`,
     ];
     if (this.party) l.push('They are out by the road.');
@@ -396,7 +409,7 @@ export class Bandit {
             z: G.z,
             name: 'The camp',
             mark: 'ruin',
-            note: cap(`${G.men.length} people and a fire`),
+            note: cap(`${people(G.men.length)} and a fire`),
             m: 60,
             dot: 60,
           },

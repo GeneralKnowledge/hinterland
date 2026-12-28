@@ -316,6 +316,7 @@ export class Trade {
         p.goal = [g.x, g.z];
         p.legs = null;
         p.lying = false;
+        p.wait = 0; // they have what they lay there for
         p.homeward = true;
         return;
       }
@@ -454,7 +455,16 @@ export class Trade {
     if (s.t % STEPS === 0) this.#dawn();
   }
   #mind(p, light) {
-    const slow = p.kind === 'cart' ? 24 : p.kind === 'host' ? 25 : p.kind === 'flight' ? 60 : 29;
+    const slow =
+      p.pace && !p.homeward
+        ? p.pace
+        : p.kind === 'cart'
+          ? 24
+          : p.kind === 'host'
+            ? 25
+            : p.kind === 'flight'
+              ? 60
+              : 29;
     if (p.down) {
       p.px = p.x;
       p.pz = p.z;
@@ -1042,8 +1052,8 @@ export class Trade {
     if (!best) return;
     this.raid(g, best[0], best[1]);
   }
-  // A gang goes out to lie in wait beside road i, m metres along it.
-  raid(g, i, m) {
+  // A gang goes out to lie in wait beside road i, m metres along it. pace: metres in a step, where they are in a hurry.
+  raid(g, i, m, pace) {
     if (s_party(this.s, g)) return null;
     const q = this.on(i, m),
       a = this.on(i, m + 2),
@@ -1059,6 +1069,7 @@ export class Trade {
       {
         gang: g.id,
         men: g.men,
+        ...(pace && { pace }),
         goal: [q.x - (dz / l) * 13 * side, q.z + (dx / l) * 13 * side],
         road: [q.x, q.z],
       },
@@ -1067,7 +1078,7 @@ export class Trade {
     return p;
   }
   // The carts on the road now that a gang could be waiting for, if it left at once: [{ p, i, m, x, z, d: how far from its camp, in: steps until then }]
-  passing(g, far = 1250) {
+  passing(g, far = 1250, pace = 29) {
     const l = [];
     for (const p of this.s.parties) {
       if (p.kind !== 'cart' || p.fight || !p.legs || p.goal) continue;
@@ -1083,15 +1094,15 @@ export class Trade {
             d = D(q, g),
             wait = (gone + u - from) / 24 + p.wait,
             n = this.nearNode(q);
-          if (d > far || wait < d / 29 + 3 || wait > d / 29 + 50) continue;
+          if (d > far || wait < d / pace + 3 || wait > d / pace + 50) continue;
           if (n && D(n, q) < (n.kind === 'city' ? 420 : 170)) continue;
-          if (!best || d < best.d) best = { p, i, m, ...q, d, in: wait };
+          if (!best || wait < best.in) best = { p, i, m, ...q, d, in: wait };
         }
         gone += w.long - from;
       }
       if (best) l.push(best);
     }
-    return l.sort((a, b) => a.d - b.d);
+    return l.sort((a, b) => a.in - b.in);
   }
   // A gang packs up and makes its fire somewhere else. False if there is nowhere, or they are out.
   shift(g) {
@@ -1251,6 +1262,7 @@ export class Trade {
       K.food += [1.5, 2.2, 3, 0.6][season] * s.sky;
       K[n.craft] = Math.min(60, K[n.craft] + 0.085 * N.folk * (1 - 0.6 * N.hunger));
       N.hunger = clamp(N.hunger + (K.food < 1 ? 0.1 : K.food < 8 ? 0.02 : -0.12), 0, 1);
+      for (const k of ['wood', 'iron', 'wares']) if (k !== n.craft) K[k] *= 0.94; // what comes from elsewhere is used up
       if (!N.out && K.food > 26) {
         const need = this.nearNode(
           n,
@@ -1834,6 +1846,27 @@ export class Trade {
       if (q.d < 80) this.s.risk[q.i] = Math.min(1.5, (this.s.risk[q.i] ?? 0) + 0.35);
     }
     p.slain = p.hurt = 0;
+  }
+  // A cart of the traveller's own, with somebody to lead it. It stands where it is put (x, z): whoever plays moves it. What is on it is its load, and
+  // gangs, hunters and armies make of it what they make of any cart.
+  cart(side, x, z, guards = 0) {
+    return this.#send(
+      'cart',
+      side,
+      { id: null, x, z },
+      {
+        own: true,
+        goal: [x, z],
+        wait: 1e9,
+        men: [this.#man(0), ...Array.from({ length: guards }, () => this.#man(1))],
+      },
+    );
+  }
+  // One more to walk beside it.
+  join(p) {
+    p.men.push(this.#man(1));
+    p.count = p.men.length;
+    return p.men.at(-1);
   }
   heat(side, who = 'you') {
     return this.s.wanted[side]?.[who]?.heat ?? 0;

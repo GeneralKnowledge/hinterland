@@ -30,6 +30,7 @@ import * as atlas from './atlas.js';
 import { Air } from './air.js';
 import { POWERS } from './powers.js';
 import { Craft } from './craft.js';
+import { Traps } from './traps.js';
 import { Errands } from './errands.js';
 import { Life } from './life.js';
 import { Cult } from './hollow/cult.js';
@@ -150,6 +151,7 @@ g.standing.mood = (a, b) => {
   return S?.[a] && S[b] ? (trade.atWar(a, b) ? -0.75 : Math.min(0, S[a].regard[b] * 0.4)) : 0;
 };
 join(g, { craft: new Craft(g) });
+join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
 join(g, { errands: new Errands(g) });
 join(g, beaten(g));
 join(g, { cult: new Cult(g) });

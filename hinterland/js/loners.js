@@ -185,7 +185,13 @@ export class Loners {
         add(T[0] - go - 0.004, end, { gear: GEAR.basket });
         add(T[0], end, { boat: true });
         add(T[5], end);
-        add(T[5] + 0.002, rack, { act: 'hammering', yaw: e.yawTo(rack, q.rackAt), gear: GEAR.basket });
+        // the basket in the shallows, on the way up from the boat
+        let up = T[5] + 0.002;
+        for (const t of this.g.traps.round(e, date)) {
+          add(t.off, [t.x, t.z], { act: 'fixing-kneeling' });
+          up = t.till;
+        }
+        add(up, rack, { act: 'hammering', yaw: e.yawTo(rack, q.rackAt), gear: GEAR.basket });
         add(T[5] + 0.05, net, { act: 'fixing-kneeling', yaw: e.yawTo(net, q.netAt) });
       } else {
         add(0.035 + 0.02 * h(1), end, { act: 'idle-foldarms', yaw: low });
@@ -210,6 +216,14 @@ export class Loners {
       let t = 0.012 + 0.02 * h(1);
       add(t, yard, { act: 'idle-subtle', gear: GEAR.spear });
       t += 0.008;
+      // first to the snares, every morning, and then home with what was in them
+      const line = this.g.traps.round(e, date);
+      for (const s of line) add(s.off, [s.x + 0.5, s.z], { act: 'fixing-kneeling', gear: GEAR.spear });
+      if (line.length) {
+        const s = line.at(-1);
+        add((t = s.till), yard, { act: 'idle-subtle', gear: GEAR.pack });
+        t += D([s.x, s.z], yard) / WALK / this.secs + 0.004;
+      }
       const round = h(2) < 0.12 ? null : this.#round(e, date, yard);
       if (round) {
         let was = yard;
@@ -379,6 +393,8 @@ export class Loners {
     if (this.world.s.you.alone < -0.2) return 'Go away. Please.';
     const own = this.g.life?.says(p, n);
     if (own) return own;
+    const caught = this.g.traps.says(p, n);
+    if (caught) return caught;
     if (gone && n === 0) return 'It stood empty when I came. There was still a cup on the table.';
     const l = SAY[p.job];
     return l[(n + Math.floor(hash(p.id, 7, 1532) * l.length)) % l.length];

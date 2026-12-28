@@ -4,6 +4,8 @@ import { Mason } from './blocks.js';
 import { house, cart, STONE, DAUB, WOOD, THATCH, STRAW, GLOW, BURNT, EARTH, IRON } from './homes.js';
 import { hash } from './random.js';
 import { brewing } from './homestead.js';
+import { snare, boxTrap, sunk, weir, CARVED } from './whittle.js';
+import { count } from './traps.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -306,6 +308,38 @@ export const WORKS = {
       }
     },
   },
+  // Traps: what they catch is in traps.js, how they are made in whittle.js. o.stage, o.got. Those in the water stand at its surface (o.y).
+  snare: {
+    name: 'a snare',
+    wood: 0,
+    room: 0.5,
+    draw: (b, k, o, h) => snare(b, o.stage, h, Math.round(o.x * 7)),
+  },
+  box: {
+    name: 'a box trap',
+    wood: 0,
+    room: 0.7,
+    draw: (b, k, o, h) => boxTrap(b, o.stage, h, Math.round(o.x * 7)),
+  },
+  creel: {
+    name: 'a fish trap',
+    wood: 0,
+    room: 0.8,
+    draw: (b, k, o, h) => sunk(b, count(o.got), h, Math.abs(Math.round(o.x * 7))),
+  },
+  weir: {
+    name: 'a fish weir',
+    wood: 5,
+    room: 3,
+    draw: (b, k, o, h) => weir(b, Math.max(k, 0.15), o.long, count(o.got), h, Math.abs(Math.round(o.x * 7))),
+  },
+  // Something small that was whittled and put down. o.what: one of CARVED
+  carving: {
+    name: 'something whittled',
+    wood: 0,
+    room: 0.2,
+    draw: (b, k, o) => CARVED[o.what]?.(b),
+  },
   stump: {
     name: 'a stump',
     wood: 0,
@@ -530,6 +564,7 @@ export class Works {
         o.lit === false ? 0 : 1,
         o.long,
         o.stage,
+        count(o.got),
       ].join();
       if (this.sigs.get(id) === sig || left <= 0) continue;
       left--;

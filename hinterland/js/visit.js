@@ -190,6 +190,15 @@ export function stops(g) {
           ['Somebody whose animal has got out', 'stray'],
         ].map(([n, k]) => [n, () => errands.go('needs', k)]),
         ...[
+          ['People of the wild: one of them has not come back', 'lost', 'hurt'],
+          ['People of the wild: one of them is on a rope', 'lost', 'held'],
+          ['People of the wild: one of them has gone home', 'lost', 'home'],
+          ['People of the wild: a hungry night', 'raid'],
+          ['People of the wild: their skins are gone', 'hides'],
+          ['People of the wild: a village wants them gone', 'drive'],
+          ['People of the wild: somebody with a bundle', 'join'],
+        ].map(([n, k, f]) => [n, () => g.needs.troubled.go(k, f)]),
+        ...[
           ['The empty armoury: the captain', 'captain'],
           ['The empty armoury: whoever has the key', 'keeper'],
           ['The empty armoury: somebody hiding', 'boy'],

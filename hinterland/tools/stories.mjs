@@ -1,5 +1,5 @@
 // What people do about their own troubles (js/doers.js) and Bread for the enemy (js/bread.js), each lived through several times over from the same
-// moment with something else done each time, and once with nobody there. The endings have to differ. node hinterland/tools/stories.mjs [doers|bread|armoury|needs] [world] [full]
+// moment with something else done each time, and once with nobody there. The endings have to differ. node hinterland/tools/stories.mjs [doers|bread|armoury|needs|wild] [world] [full]
 import { serve, browser } from '../../base/tools/browser.mjs';
 import path from 'node:path';
 const [, , only = 'all', seed = '', full] = process.argv,
@@ -85,8 +85,7 @@ const open = async () => {
     };
     // What the button would do that begins with `label`. Two people may stand close together, and it is for the nearest.
     const near = label =>
-      errands
-        .hands(st)
+      [...errands.hands(st), ...g.wild.hands(st)]
         .filter(h => h.label.startsWith(label))
         .sort((a, b) => a.d - b.d)[0];
     window.read = (label, ...say) => {
@@ -284,6 +283,92 @@ const open = async () => {
         coin: [a.who, a.holder].map(p => Math.round(N().needs.people.person(p)?.coin ?? -1)),
         fame: Object.fromEntries(Object.entries(st.fame).map(([k, v]) => [k, Math.round(v * 100) / 100])),
         bag: st.bag.coin,
+      };
+    };
+    // A band in the wood has a trouble of that kind, and it goes on until everybody in it has a place.
+    window.band = (kind, fact, f = () => true) => {
+      const b = [...T().bands.list].sort((p, q) => q.men.length - p.men.length).find(f);
+      if (!b) return;
+      stand(b.x + 30, b.z);
+      b.own = 0.3;
+      const t = N().troubled.begin(kind, fact);
+      if (!t || t.band !== b.id) return;
+      window.TR = t.id;
+      window.KEPT_BAND = b.id;
+      place();
+      const a = T().bands.troubles.ask(t);
+      return `${b.name}, ${b.men.length} of them, ${t.name ?? ''} ${t.fact ?? t.why ?? ''} ${t.node ? T().node[t.node].name : ''}${a ? `, ${a.name} asks` : ''}`;
+    };
+    window.tr = () => T().bands.s.troubles.find(t => t.id === TR);
+    // Until it has ended by itself.
+    window.until = () => {
+      for (let i = 0; i < 24 && !tr().over; i++) days(0.5);
+    };
+    window.wolves = () => T().bands.of(KEPT_BAND);
+    // Everybody in it gets a place to stand: as when one has walked there.
+    window.place = () => {
+      const t = tr(),
+        n = t.node && T().node[t.node],
+        a = T().bands.troubles.ask(t);
+      for (const p of [n, wolves()])
+        if (p) {
+          stand(p.x + 40, p.z);
+          for (let i = 0; i < 20; i++) {
+            N().wait = 0;
+            N().update(0);
+          }
+        }
+      if (a && !a.at) log.push('!! nowhere for who asks');
+    };
+    window.kin = (...say) => talk(N().front(T().bands.troubles.ask(tr()).at), ...say);
+    window.them = (...say) => {
+      const { at, fact } = tr();
+      talk(fact === 'hurt' || fact === 'held' ? at : N().front(at), ...say);
+    };
+    // At the fire, by day, beside whoever is awake.
+    window.fire = (...say) => {
+      const day = Math.floor(st.T);
+      for (let i = 0; i < 30; i++) {
+        stand(wolves().x + 5, wolves().z + 5);
+        const o = g.roads.people.list.find(o => o.p.folk === wolves().id && !o.dead && o.act !== 'sleeping');
+        if (o) {
+          stand(o.x + 1.2, o.z);
+          if (errands.hands && g.wild.hands(st).some(h => h.label.startsWith('Ask')))
+            return read('Ask', ...say);
+        }
+        st.T = day + ((st.T - day + 0.03) % 1);
+        g.roads.advance();
+      }
+      log.push('!! nobody awake at the fire');
+    };
+    // Walks to p with whoever holds on.
+    window.lead = p => {
+      const from = { x: st.x, z: st.z },
+        n = Math.ceil(Math.hypot(p.x - from.x, p.z - from.z) / 8);
+      for (let i = 1; i <= n && !tr().over; i++) {
+        st.x = from.x + ((p.x - from.x) * i) / n;
+        st.z = from.z + ((p.z - from.z) * i) / n;
+        for (let k = 0; k < 12; k++) N().troubled.update(0.1);
+      }
+    };
+    window.wild = () => {
+      const t = tr(),
+        b = wolves(),
+        r = v => Math.round(v * 100) / 100;
+      return {
+        how: t?.how,
+        by: t?.by === 'you' ? 'you' : t?.by && 'another',
+        men: b?.men.length,
+        out: b?.men.filter(m => m.out).length,
+        own: b && r(b.own),
+        sure: b && r(b.sure),
+        food: b && Math.round(b.food),
+        hides: b?.hides,
+        next: T()
+          .bands.troubles.list.filter(o => o.band === KEPT_BAND && o.id !== TR)
+          .map(o => o.kind + ' ' + (o.fact ?? o.why ?? '')),
+        fame: Object.fromEntries(Object.entries(st.fame).map(([k, v]) => [k, r(v)])),
+        bag: [st.bag.coin, Math.round(st.bag.food)],
       };
     };
     window.shed = () => N().needs.people.shed(SHED);
@@ -780,6 +865,212 @@ const SETS = {
         game.yard.lead(a0().animal, null);
         game.yard.put(a0().animal, who().x + 3, who().z);
         talk(who(), 'Hand it over');
+      },
+    },
+  },
+  'wild: hurt in the wood': {
+    find: `band('lost', 'hurt')`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'brought to the fire': () => {
+        game.st.bag.food = 2;
+        fire('Which way');
+        them('something to eat', 'Hold out');
+        lead(wolves());
+        fire();
+      },
+      'brought to a bed': () => {
+        them('Hold out');
+        lead(T().node[wolves().men.find(m => m.i === tr().i).from]);
+      },
+      'an enemy brings them': () => {
+        wolves().own = -0.9;
+        them('Hold out');
+        lead(wolves());
+      },
+    },
+  },
+  'wild: held in a village': {
+    find: `band('lost', 'held')`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'paid for': () => {
+        game.st.bag.coin = 20;
+        kin('Pay for');
+        kin();
+      },
+      'cut loose': () => {
+        them();
+        game.st.T = Math.floor(game.st.T) + 0.8;
+        game.roads.advance();
+        stand(tr().at.x + 1, tr().at.z);
+        press('Cut the rope');
+        lead(wolves());
+        kin();
+      },
+      'the band told': () => {
+        kin();
+        fire('They have');
+        kin();
+      },
+      'the camp given away': () => {
+        kin('The others are');
+        days(3);
+      },
+      'let them work': () => {
+        kin('Let them work');
+        until();
+        kin();
+      },
+    },
+  },
+  'wild: gone home': {
+    find: `band('lost', 'home')`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'told that it is so': () => {
+        them('looking for you');
+        if (!tr().over) fire('has gone home');
+      },
+      'told that they are dead': () => {
+        them();
+        fire('is dead');
+        fire();
+      },
+    },
+  },
+  'wild: a hungry night': {
+    find: `(b => { for (const o of T().bands.list) o.food = o.men.length; return band('raid'); })()`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'food for them': () => {
+        game.st.bag.food = 60;
+        fire('Put down');
+      },
+      'the other side warned': () => {
+        fire();
+        kin('coming tonight');
+        until();
+        kin();
+      },
+      'a sack put out': () => {
+        T().needs.people.person(T().bands.troubles.ask(tr()).who).care = 0.8;
+        kin('Put a sack');
+        days(1);
+        kin();
+      },
+      'standing by the road': () => {
+        wolves().in = true;
+        fire('stand by the road');
+        until();
+      },
+      'sent elsewhere': () => {
+        fire('sitting up for you');
+        until();
+      },
+    },
+  },
+  'wild: skins stolen': {
+    find: `(b => { for (const p of Object.values(T().needs.s.folk)) if (+p.id.slice(1) % 3 === 0) { p.coin = 0; p.care = 0.3; } return band('hides'); })()`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'bought back': () => {
+        fire('Look under');
+        game.st.bag.coin = 40;
+        them('Buy them');
+        fire('Give them the skins');
+      },
+      'frightened out of them': () => {
+        them('know where you live');
+        fire('Give them the skins');
+      },
+      'the name said': () => {
+        fire('Look under');
+        them();
+        fire('It was');
+      },
+    },
+  },
+  'wild: one of their own': {
+    find: `(b => { for (const p of Object.values(T().needs.s.folk)) p.coin = 50; return band('hides'); })()`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'it was a bear': () => {
+        fire('Look under');
+        fire('no boots');
+        fire('It was a bear');
+      },
+      'the name said': () => {
+        fire('Look under');
+        fire('no boots');
+        fire('It was ' + tr().name);
+        fire();
+      },
+      'food for the mother': () => {
+        game.st.bag.food = 6;
+        fire('Look under');
+        fire('no boots');
+        fire('Give 4');
+      },
+    },
+  },
+  'wild: a village wants them gone': {
+    find: `band('drive')`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'told to go': () => {
+        kin();
+        fire('They want you gone');
+        kin();
+      },
+      'come to terms': () => {
+        kin('What have they done');
+        fire('Would you leave');
+        kin('They will keep away');
+        kin();
+      },
+      'a lie': () => {
+        kin('They have gone');
+        until();
+        kin();
+      },
+      torches: () => {
+        kin('Take torches');
+        until();
+        kin();
+      },
+    },
+  },
+  'wild: somebody with a bundle': {
+    find: `band('join')`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'taken to them': () => {
+        them('Come. I will');
+        lead(wolves());
+        kin();
+      },
+      'talked out of it': () => {
+        kin('What do they want');
+        them('has seen the bundle');
+        if (!tr().over) them('They are cold');
+        if (!tr().over) them('They are cold');
+        kin();
+      },
+      'the good shoes': () => {
+        them();
+        kin('should go');
+        them('good shoes');
+        until();
+        kin();
       },
     },
   },

@@ -23,7 +23,7 @@ export function taking(g) {
     if (st.savage) {
       // hands and teeth: nothing that was made is of any use
       for (const k of ['block', 'swap']) g.shell.offer(k, null);
-      const [o] = g.wild.hands(st).sort((a, b) => a.d - b.d);
+      const [o] = [...g.wild.hands(st), ...(g.needs?.troubled.found(st) ?? [])].sort((a, b) => a.d - b.d);
       hand = o ? { kind: 'do', ...o } : null;
       g.shell.offer('take', o?.label ?? null);
       return g.shell.offer('make', 'Howl');

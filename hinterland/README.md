@@ -143,6 +143,10 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   paints itself and sits still at the new one, and most are only people round a fire. No band is written down anywhere, nor its name. `js/wild.js` shows them from
   nothing but a card of `ways` (listed at the top of `bands.js`): a new sign, rite or paint is one more value there, not a new faction. They growl before they bite.
   Food, and joining in twice, gets the traveller taken in; one who then becomes one of them runs on hands and feet, leaps, calls a pack, and can hold no tool.
+- `base/troubles.js` is what befalls such a band and cannot be put right round its own fire: somebody does not come back, they are hungry and there is a barn, their skins
+  are gone, a village wants them away, somebody wants to join. Which it is, and what is behind it, follows from the season, their food, what they have stolen and how much
+  they hold together; most of it ends as nothing much, with nobody there. `js/troubles.js` is both sides of it for whoever plays: the fire, the road outside the village
+  (asks of the kind `wild` in `js/needs.js`), and somebody lying in the wood. A man with `out` set is not at the camp.
 - `js/city.js` is Meridian and Hartholm. Where each of the thousand is follows from who they are and the hour, so nothing about them is saved but the dead.
 - `js/quarter.js` is a part of Hartholm (lanes 4 to 7, outside the terrace) that was not laid out but grew. `js/fabric.js` holds its record and its rules, only
   sums: 320 years on the first day, then on a day at a time, three times as fast as the people age. Whoever builds takes the room they want and is cut back by each neighbour.
@@ -209,4 +213,4 @@ end, how long it takes, and whether anybody stands about, stands inside somebody
 
 `node hinterland/tools/homesteads.mjs [day] [work] [plot] [grow]` follows everybody on the homesteads through a day, talks, buys, works for pay, steals, rents a plot, sows, builds, picks and sells, and watches a new house go up. `LOOK=folder` keeps pictures.
 `node hinterland/tools/caravan.mjs [world] [full]` lives through one lost caravan eight times, meeting somebody else first each time, and once with nobody there; the endings have to differ. `full` prints every word.
-`node hinterland/tools/stories.mjs [doers|armoury|needs|bread] [world] [full]` does the same for people on errands of their own, for The empty armoury and Bread for the enemy, and for everyday needs: something to bring, a hungry guard, a town short of grain, grain held back, a jealous neighbour, a lost key, and an animal that has got out, been taken in, been tied up for coin or been sold. `''` for the world looks for one.
+`node hinterland/tools/stories.mjs [doers|armoury|needs|wild|bread] [world] [full]` does the same for people on errands of their own, for The empty armoury and Bread for the enemy, and for everyday needs: something to bring, a hungry guard, a town short of grain, grain held back, a jealous neighbour, a lost key, and an animal that has got out, been taken in, been tied up for coin or been sold. `wild` lives the troubles of people in the wood. `''` for the world looks for one.

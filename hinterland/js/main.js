@@ -182,6 +182,7 @@ join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the 
 join(g, pages(g));
 join(g, { life: new Life(g) });
 join(g, { wild: new Wild(g) });
+g.wild.troubles = g.needs.troubled;
 news(g);
 join(g, saving(g));
 // Others who are playing, where a server gave out this page (server/server.mjs); otherwise null.

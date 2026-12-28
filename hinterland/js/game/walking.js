@@ -2,6 +2,7 @@
 import { gait } from 'base/gait.js';
 import { within } from 'base/blocks.js';
 import { WIND } from 'base/dunes.js';
+import { Roofs } from 'base/roofs.js';
 import { smooth } from 'base/random.js';
 import { sample, out, water } from '../map.js';
 
@@ -53,11 +54,12 @@ export function walking(g) {
     solidAt = (x, y, z) =>
       y < ground.h(x, z) || walls(x, z, 1).some(e => e.solids && within(e.solids, e.d, x, y, z)),
     wetness = (x, z) => (inside() ? -Infinity : water(x, z));
+  const roofs = new Roofs(stage); // where rain and grass stay out
   function onStep({ stone, rock, up: rise, jog, side, heading }) {
     const wet = wetness(st.x, st.z) > st.y - 0.02,
       dry = air.dry > 0.5;
     sound.step(
-      stone ? 'stone' : wet || rock > (dry ? 0.12 : 0.14) ? 'gravel' : 'sand',
+      stone ? 'stone' : wet || rock > (dry ? 0.12 : 0.3) ? 'gravel' : dry ? 'sand' : 'soft',
       wet ? 1.5 : dry ? 1 : 0.8,
       { jog, up: rise, side },
     );
@@ -109,6 +111,7 @@ export function walking(g) {
     } // too deep to go on
   }
   function figure(dt) {
+    if (!inside()) roofs.update(dt, st.x, st.z, (x, z, r) => walls(x, z, r).filter(e => !e.tree), ground.h);
     const near = around(12),
       aloft = !!weather.held || !body.ground,
       h = ground.h(st.x, st.z),

@@ -21,7 +21,8 @@ const DEAD = {
   rotten: { long: 4.5, r: [0.42, 0.38], y: 0.03, limbs: 0, moss: 1.5 },
   stump: { wide: 0.46, high: 0.5 },
 };
-const BIG = 0.75; // from this size on a tree sheds boughs
+const BIG = 0.75, // from this size on a tree sheds boughs
+  SHEDS = new Set(['oak', 'beech', 'fir', 'birch']); // not what is cut every few years
 const span = (h, [a, b]) => a + (b - a) * h;
 export const inSeason = ({ from, till }, year) => year >= from && year <= till;
 
@@ -289,7 +290,7 @@ const FLIES = [
 ];
 
 export class Understorey {
-  // The stage's uniforms have to hold the litter of plants.js. grove: the trees. kind(t): 'oak', 'beech', 'fir', 'birch' or null for a tree that is none of this wood's. sample, out: the ground.
+  // The stage's uniforms have to hold the litter of plants.js. grove: the trees. kind(t): 'oak', 'beech', 'fir', 'birch', another name for one nothing is known of, or null for a tree that is none of this wood's. sample, out: the ground.
   // dead(x, z, r): wood lying about, as things.js lists it. year(): 0..1 from spring. day(): 0..1 how fair and light it is. clear(x, z): whether anything may lie there.
   constructor(
     stage,
@@ -367,7 +368,7 @@ export class Understorey {
     if (!kind) return l;
     const h = q => hash(Math.round(t.x * 10), Math.round(t.z * 10), 820 + q),
       foot = this.grove.kinds[t.kind].trunk * t.s;
-    if (t.s > BIG && h(0) < (kind === 'fir' ? 0.18 : 0.34)) {
+    if (SHEDS.has(kind) && t.s > BIG && h(0) < (kind === 'fir' ? 0.18 : 0.34)) {
       const a = h(1) * 6.283,
         d = foot + 1.6 + 3.5 * h(2);
       this.#lay(l, 'bough', t.x + Math.cos(a) * d, t.z + Math.sin(a) * d, 1.6 + 2.8 * h(3) * t.s, h(4) * 6.283, [0.115, 0.09, 0.064, 0.5 + 0.6 * h(5)]); // prettier-ignore

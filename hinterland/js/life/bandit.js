@@ -9,7 +9,8 @@ const WORTH = { food: 0.7, wood: 0.6, iron: 1.3, wares: 2.2 },
   THERE = 0.35, // what one gets of it for having been there, and for having stayed at the fire
   AWAY = 0.1,
   BOSS = 0.45,
-  NEAR = 130;
+  NEAR = 130,
+  HEARD = 900; // as far as a whistle goes, or a fight
 const HURRY = 58; // metres in a step: about twice a walk, so that nobody has to stroll behind them for a quarter of an hour
 const rand = (k, n = 1) => hash(k, n, 1561),
   people = n => (n === 1 ? 'one person' : `${n} people`),
@@ -202,7 +203,7 @@ export class Bandit {
           const p = trade.raid(G, c.i, c.m, HURRY);
           if (!p) return '“Not now.”';
           G.next = trade.day + 1.5;
-          s.last = { day, cart: c.p.id };
+          s.last = { day, cart: c.p.id, party: p.id };
           return `${s.boss ? 'They get up before you have finished.' : `“That one, then,” says ${G.boss}.`} They take what they fight with and go ${wind(G, c)}, at a trot. Go with them, and you will have a proper share. Stay, and you will have what is left.`;
         },
       ]);
@@ -279,6 +280,49 @@ export class Bandit {
   tell(line) {
     (this.s.news ??= []).push(line);
   }
+  // Something that cannot wait for other news, with a sound that makes one look up from whatever one is doing.
+  call(line, sound = 'whistle') {
+    const { g } = this;
+    this.s.news = [line, ...(this.s.news ?? [])];
+    this.quiet = 0;
+    g.sound[sound](sound === 'whistle' ? 1 : 0.8);
+  }
+  // The band goes out, lies down and falls upon somebody. Whoever is one of them is fetched, and told where, however busy they are.
+  #raid() {
+    const { s, g, G, party } = this,
+      { st } = g;
+    if (!party) return;
+    const d = D(party, st),
+      r = s.raid?.id === party.id ? s.raid : (s.raid = { id: party.id, said: 0 }),
+      by = s.boss ? (s.men.find(n => n !== s.name) ?? G.boss) : G.boss,
+      way = `${Math.max(1, Math.round(d / 100)) * 100} metres ${wind(st, party)} of you`;
+    if (party.homeward) return;
+    if (party.fight) {
+      if (r.said >= 4) return;
+      r.said = 4;
+      if (d < NEAR) this.call('“Now!” They are up and running, all of them.', 'clang');
+      else if (d < HEARD) this.call(`Shouting, and iron. The band has met somebody, ${way}.`, 'clang');
+      else if (d < 2 * HEARD)
+        this.call(`Crows go up over the road, all at once, ${way}. The band has met somebody.`);
+    } else if (!r.said) {
+      r.said = 1;
+      if (s.last?.party === party.id) return; // it was talked about at the fire
+      party.wait = Math.max(party.wait ?? 0, 2); // nobody sent them after a cart, so they can wait for one more
+      if (d < HEARD)
+        this.call(
+          d < 40
+            ? `${by} kicks earth over the fire. “Up. We are going to the road. You too.”`
+            : `Somebody whistles at the camp, twice. The band is going out to the road, and ${by} is looking round for you. They are ${way}.`,
+        );
+    } else if (party.lying && r.said < 3) {
+      r.said = 3;
+      if (d > 60 && d < HEARD)
+        this.call(`They are lying beside the road now, ${way}, and there is a gap where you should be.`);
+    } else if (r.said < 2 && !(party.wait > 0) && !party.lying && d > 110 && D(party, G) > 60) {
+      r.said = 2;
+      if (d < HEARD) this.call(`They are going without you. They are ${way} already.`);
+    }
+  }
   update(dt, how) {
     const { s, g, trade } = this,
       { st } = g;
@@ -287,6 +331,7 @@ export class Bandit {
     if ((this.wait -= dt) > 0) return;
     this.wait = 1;
     const { G, party } = this;
+    if (!s.out && G && how.playing) this.#raid();
     if (!s.out && !G) {
       this.#over('The band is no more.');
       this.tell('There is nobody left of the band. The fire is still warm, and it is only a fire.');
@@ -306,6 +351,7 @@ export class Bandit {
       for (const e of g.ledger.deeds({ kind: 'robbed', by: s.gang }, 5).reverse()) {
         if (e.id <= s.read) continue;
         s.read = e.id;
+        if (s.raid) s.raid.got = true;
         const load = party?.load ?? {},
           all = Object.keys(WORTH).reduce((v, k) => v + WORTH[k] * (load[k] ?? 0), 0),
           coin = Math.max(1, Math.round(all * (s.boss ? BOSS : this.there ? THERE : AWAY)));
@@ -316,7 +362,7 @@ export class Bandit {
         this.tell(
           this.there
             ? `It is over quickly. Your share is ${coin}.${cousin ? ` It was the cart from ${this.from.name}. You know the horse blanket.` : ''}`
-            : `They have a cart. ${coin} of it is yours, for keeping the fire.${cousin ? ` It was from ${this.from.name}.` : ''}`,
+            : `${s.raid?.said < 4 && D(e, st) < HEARD ? `Shouting, ${wind(st, e)} of here, and then none. ` : ''}The band has robbed a cart. ${coin} of it is yours, for keeping the fire.${cousin ? ` It was from ${this.from.name}.` : ''}`,
         );
         // whoever got away has seen who was there
         if (this.there && e.dead < 3 && trade.sides.includes(e.to)) {
@@ -336,6 +382,16 @@ export class Bandit {
       }
       // whoever did not come back, once they are home again
       if (!party) {
+        const r = s.raid;
+        if (r && !r.home) {
+          r.home = true;
+          if (!r.got)
+            this.tell(
+              r.said === 4
+                ? 'They are back at the fire, with nothing but bruises.'
+                : 'They are back at the fire, and nothing came by.',
+            );
+        }
         const now = G.men.map(m => m.n),
           lost = s.men.filter(n => !now.includes(n));
         if (lost.length) {

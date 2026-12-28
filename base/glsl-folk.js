@@ -132,10 +132,15 @@ void part(float b,int row,vec3 p,vec3 n,out vec3 P,out vec3 N){int c=int(b+.5)*2
 bool pose(out vec3 P,out vec3 N){
   float b=aSkin.x,wear=floor((aDo.z+1.)/16.),g=aDo.z-wear*16.,look=fract(aDo.w*57.31);if(b>9.5&&b<19.5&&abs(b-10.-g)>.5)return false;
   bool wild=aWho.z>4.5,cowl=aWho.z>.5&&aWho.z<1.5||aWho.z>3.5&&aWho.z<4.5;
+  #ifdef TABLE
+  float shut=0.;
+  #else
+  float shut=aHow.y; // hands closed round something: 1 the left, 2 the right
+  #endif
   if(b>39.5){ // what somebody has one kind of
     if(b<42.5){if(mod(wear,2.)>.5||(mod(floor(wear/16.),2.)+mod(floor(wear/64.),2.)+mod(floor(wear/256.),2.)+mod(floor(wear/1024.),2.)>.5)||abs(b-(wild?look<.62?41.:look<.88?40.:42.:cowl||look>.52&&look<.86?41.:look<.52?40.:42.))>.5)return false;} // no hair under a helmet or an animal's head
     else if(b<44.5){float q=fract(aDo.w*131.7);if(aAt.w<.9||aWho.z>1.5&&aWho.z<3.5||!wild&&!cowl&&look>.52&&look<.86||abs(b-(wild?q<.25?43.:q<.85?44.:0.:q<.36?43.:q<.58?44.:0.))>.5)return false;}
-    else if((b>45.5)!=(g>-.5&&g<1.5||g>3.5))return false;
+    else if(b<46.5?(b>45.5)!=(g>-.5&&g<1.5||g>3.5||shut>1.5):(b>47.5)!=(mod(shut,2.)>.5||mod(floor(wear/8.),2.)>.5))return false;
   }else if(b>19.5&&mod(floor(wear/exp2(b-20.)),2.)<.5)return false;
   vec3 p=position,n=normal,q,m;
   #ifndef TABLE

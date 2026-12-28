@@ -427,7 +427,7 @@ export function forge(b, k = 0, { H = 3.4, lit = true } = {}) {
   for (const x of [1.25, 2.1]) for (const z of [-0.2, 0.42]) stick(b, [x, 0, z], [x, 0.73, z], 0.035);
   stick(b, [2.12, 0, 0.55], [2.12, 2.05, 0.55], 0.04);
   stick(b, [1.1, 1.75, -0.35], [2.5, 2.1, 0.6], 0.03);
-  stick(b, [2.1, 1.02, 0.12], [2.15, 2.0, 0.35], 0.008, I);
+  stick(b, [2.17, 1.4, 0.12], [2.17, 2.0, 0.35], 0.008, I); // whoever pumps has the handle in hand (uses.js, 'bellows')
   bump(b, 1.1, 2.25, 0, 1.1, -0.25, 0.5);
   return [0, 1.05, -0.1];
 }
@@ -437,7 +437,6 @@ export function anvil(b, k = 0) {
   b.block(0, 0.57, 0, 0.17, 0.09, 0.11, I);
   b.block(0, 0.66, 0, 0.4, 0.11, 0.13, I);
   b.block(-0.3, 0.68, 0, 0.24, 0.085, 0.1, { ...I, roll: 0.1, tx: 0.55, dx: -0.03, tz: 0.6 });
-  hammer(put(b, 0.07, 0.785, 0.02, 0.6), k);
   bump(b, -0.27, 0.27, 0, 0.77, -0.25, 0.25);
 }
 export function hammer(b, k = 0) {

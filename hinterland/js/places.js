@@ -151,7 +151,8 @@ export class Places {
   }
   // What there is a movement for, or else the nearest thing to it.
   #can(act = 'idle-a') {
-    return this.city.g.stage.moves?.has(act)
+    const { moves } = this.city.g.stage;
+    return moves?.has(act) || moves?.uses?.[act]
       ? act
       : ({ drink: 'sitting-idle', smith: 'hammering', bellows: 'farm-watering' }[act] ?? act);
   }
@@ -236,7 +237,7 @@ export class Places {
             : h(1) < 0.8
               ? 'sitting-talking'
               : 'sitting-idle',
-        { seat: !stands, high: stands ? undefined : 0.76, inn: true },
+        { seat: !stands, high: stands ? undefined : plan.hearth.includes(q) ? 0.6 : 0.76, inn: true }, // on the knee, by the fire
       );
     }
     // by day two or three sit about with nothing to do, on the bench outside if the sun shines
@@ -248,7 +249,7 @@ export class Places {
         h(1) < 0.5 ? 'drink' : 'sitting-idle',
         {
           seat: true,
-          high: 0.76,
+          high: 0.6,
           ...(out ? { via: undefined } : {}),
         },
       );

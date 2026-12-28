@@ -131,7 +131,14 @@ export function begin(draw, wish, of = {}, was = null) {
       to,
       when: pick(draw, [['dusk', 1.4], ['dawn', 1], ['full moon', to === 'moon' || call ? 1.6 : 0.25], ['new moon', to === 'dead' || to === 'raven' ? 0.9 : 0.15]]), // prettier-ignore
       where: TO[to].at,
-      gift: draw() < 0.12 + 0.3 * kind ? pick(draw, [['bread', 2], ['milk', 1], ['eggs', 1]]) : null,
+      gift:
+        draw() < 0.12 + 0.3 * kind
+          ? pick(draw, [
+              ['bread', 2],
+              ['milk', 1],
+              ['eggs', 1],
+            ])
+          : null,
       also: [],
       rules: [...(was?.rules ?? [])].slice(0, 1),
       mark: was?.mark ?? null,
@@ -161,7 +168,8 @@ export function alter(draw, rite, of = {}) {
     const act = pick(draw, Object.keys(ACTS).filter(k => k !== r.act && !r.also.includes(k)).map(k => [k, k === 'howl' ? 0.3 + 1.5 * (TO[r.to].call ?? 0) : 1])); // prettier-ignore
     if (what === 'also') r.also.push(act);
     else r.act = act;
-  } else if (what === 'when') r.when = pick(draw, Object.keys(WHEN).filter(k => k !== r.when).map(k => [k, k.includes('full') ? 1.6 : 1])); // prettier-ignore
+  } else if (what === 'when')
+    r.when = pick(draw, Object.keys(WHEN).filter(k => k !== r.when).map(k => [k, k.includes('full') ? 1.6 : 1])); // prettier-ignore
   else {
     r.to = pick(draw, Object.keys(TO).filter(k => k !== r.to && k !== 'dead').map(k => [k, 1])); // prettier-ignore
     r.where = TO[r.to].at;
@@ -221,9 +229,11 @@ export const ways = (r, n = 5) => ({
   night: { 'full moon': 'full', 'new moon': 'new' }[r.when] ?? 'every',
   dawn: r.when === 'dawn',
   rite: { dance: 'ring', turn: 'ring', howl: 'ring', sing: 'still', silence: 'still', kneel: 'kneel', walk: 'walk', drum: 'stamp', burn: 'ring' }[r.act] ?? 'gift', // prettier-ignore
-  call: r.act === 'howl' || r.also.includes('howl') ? 1 : r.act === 'sing' || r.also.includes('sing') ? 0.4 : 0,
+  call:
+    r.act === 'howl' || r.also.includes('howl') ? 1 : r.act === 'sing' || r.also.includes('sing') ? 0.4 : 0,
   drums: r.act === 'drum' || r.also.includes('drum') ? 1 : 0,
-  fire: r.when !== 'dawn' && (r.to === 'fire' || r.act === 'burn' || ['dance', 'howl', 'drum'].includes(r.act)),
+  fire:
+    r.when !== 'dawn' && (r.to === 'fire' || r.act === 'burn' || ['dance', 'howl', 'drum'].includes(r.act)),
   where: r.where,
   because: { ...r.because },
 });

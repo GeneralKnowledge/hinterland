@@ -29,6 +29,18 @@ const LOOK = {
   'by the fire': [0, 1, GEAR.none],
   'at the door': [0.35, 0, GEAR.none],
 };
+// Where there is room for a ring of people between the houses, 27 m from the middle. to: which ring, and so from which side to begin looking.
+function open(h, to) {
+  const kept = (h.rings ??= {});
+  if (kept[to]) return kept[to];
+  const l = [...h.plots.map(m => [m.x, m.z, Math.hypot(m.w ?? 7, m.d) / 2]), [h.store.x, h.store.z, 5]],
+    at = i => [Math.cos(to * 2.4 + i * 0.4) * 27, Math.sin(to * 2.4 + i * 0.4) * 27],
+    free = ([x, z]) => Math.min(...l.map(([u, v, r]) => Math.hypot(x - u, z - v) - r));
+  let best = at(0);
+  for (let i = 1; i < 16 && free(best) < 4; i++) if (free(at(i)) > free(best)) best = at(i);
+  return (kept[to] = best);
+}
+
 export class People {
   // land: { up(x, z) what is underfoot there, posts: [{ world, road, at(i) }] where crossings are kept, clear(x, z) whether one can camp there }. day: seconds in one.
   constructor(stage, homes, land, { day = 1800, max = 72 } = {}) {
@@ -119,9 +131,8 @@ export class People {
       }
       // A few of them in a ring at the edge of the clearing, each looking to the middle. to: which ring; side: the how many-th of how many, as a part of 1.
       case 'gathering': {
-        const b = to * 2.4,
-          c = side * 6.283,
-          m = [Math.cos(b) * 27, Math.sin(b) * 27],
+        const c = side * 6.283,
+          m = open(h, to),
           q = 2.6;
         return [m[0] + Math.cos(c) * q, m[1] + Math.sin(c) * q, 0, m];
       }

@@ -8,6 +8,7 @@ import { PACE } from 'base/gait.js';
 import { Flight, Signs } from 'base/fly.js';
 import { show } from 'base/bench.js';
 import { vellum } from 'base/vellum.js';
+import { legends } from 'legends/open.js';
 import * as atlas from '../atlas.js';
 import { sample, water } from '../map.js';
 import { ERG } from '../lands.js';
@@ -125,6 +126,7 @@ export function menu(g) {
     };
   const page = name => () => shell.aside(g[name]),
     book = vellum();
+  let shelf = null; // the books of legends, for the world there is
   const shell = new Shell({
     id: 'hinterland-1',
     version: VERSION,
@@ -169,6 +171,19 @@ export function menu(g) {
       ['You, and the world', page('leaf'), 'Your life, what you owe, who thinks what of you, and the news'],
       ['What you have', page('gear'), 'In your hands, and on your back'],
       ['The map', page('chart')],
+      [
+        'The books of legends',
+        () => {
+          const { b } = g.village;
+          if (!b) return shell.play(), shell.hint('Nobody here has begun a book yet.', 5); // the villages are still being lived into
+          if (shelf?.b !== b) {
+            shelf?.page.el.remove();
+            shelf = { b, page: legends(b, () => shell.menu()) };
+          }
+          shell.aside(shelf.page);
+        },
+        "Every family's story, as they tell it",
+      ],
     ],
     aside: 'Trying things out',
     test: Friends.wanted() ? undefined : () => g.tester,

@@ -551,6 +551,19 @@ function* build(list, CITY, kind, places) {
     },
     { into: C },
   );
+  // where whoever rules sits by day, before the steps
+  thing(
+    31,
+    SEAT,
+    out(SEAT) + Math.PI,
+    rise(31, SEAT),
+    b => {
+      b.block(0, -0.4, 0.06, 1.1, 0.4 + THRONE[0], 0.72, { mat: OLD });
+      b.block(0, -0.4, 0.52, 1.3, 2.7, 0.28, { mat: OLD });
+      for (const e of [-1, 1]) b.block(e * 0.56, -0.4, 0.1, 0.2, 1.1, 0.8, { mat: OLD });
+    },
+    { into: C },
+  );
   for (let i = 0; i < 24; i++) {
     const a = ((i + 0.5) * TAU) / 24;
     thing(
@@ -949,7 +962,8 @@ function along(W) {
 // the top terrace; the commander keeps to the armoury, which is the hall behind the market at STORE.
 const ROLES = { 999: 'ruler', 998: 'commander' },
   STORE = (2.5 * TAU) / 8,
-  SEAT = TAU / 8;
+  SEAT = TAU / 8, // which way from the middle
+  THRONE = [0.52, 0.32];
 for (let i = 0; i < 4; i++) {
   ROLES[990 + i] = 'by the ruler';
   ROLES[994 + i] = 'by the armoury';
@@ -966,9 +980,9 @@ function office(m, k) {
     return night
       ? at(30.5, SEAT, 'in', { in: true, street: 40 })
       : at(sits ? 31 : 44, a, sits ? 'sitting-idle' : 'idle-foldarms', {
+          seat: sits && THRONE,
           yaw: out(a) + Math.PI,
           street: 40,
-          dais: sits,
         });
   if (m.role === 'by the ruler')
     return at(night ? 32 : sits ? 33 - (back ? 2.5 : 0) : 46, a + (j * (back ? 3.4 : 2.3)) / 33, 'idle-a', {
@@ -1313,6 +1327,7 @@ export class City extends Part {
     o.yaw = yaw ?? m.q(22) * TAU;
     o.go = go;
     o.act = go ? null : B.act;
+    o.seat = !go && B.seat;
     o.gear = go || B.act !== 'in' ? B.gear : GEAR.none;
     o.hid = !go && B.in;
     o.seat = !go && B.seat;

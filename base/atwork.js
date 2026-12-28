@@ -144,7 +144,7 @@ export class AtWork {
         Z: [sq, 0, cq],
       };
     }
-    w.begin(how.use, dt, { high: p.high && p.high / tall, stands, mouth: t });
+    w.begin(how.use, dt, { high: p.high && p.high / tall, stands, mouth: t, by: this.by1 });
     const c = chest(a),
       S = [shoulder(a, 0, c), shoulder(a, 1, c)];
     if (w.want[0] || w.want[1]) {

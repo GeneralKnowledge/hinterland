@@ -49,6 +49,9 @@ const lone =
       b = o.yaw + a;
     return facing(o.x - Math.sin(b) * d, o.z - Math.cos(b) * d, o.x, o.z, pitch);
   };
+// Standing at a place that looks down on another (tools/lookouts.mjs finds them).
+const over = (x, z, to) => ({ x, z, yaw: Math.atan2(x - to.x, z - to.z), pitch: -0.12 });
+
 export function stops({ st, deer, meeting, sands, woods, cities, roads, errands, cult }) {
   const cart = () => {
       roads.advance();
@@ -168,6 +171,7 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
         ...cult.stops([S.X + SHIRE / 2, S.Z + SHIRE / 2]),
         ['A lake in the forest', lone('fish', o => o.lake.id !== 'lake', 2.4, 15)],
         ["A hunter's cabin", lone('hunt', o => o.trail, 0.5, 11, -0.04)],
+        ['Above Hartholm, on the ridge', () => over(-752, 1332, cities[1].at)],
         ['Where there are deer', () => deer({ x: S.X + SHIRE / 2, z: S.Z + SHIRE / 2, yaw: 0, pitch: 0 })],
         [
           'Where two bands are about to meet',

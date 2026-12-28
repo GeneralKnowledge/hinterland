@@ -1,4 +1,4 @@
-// Where somebody could stand and see a whole town, village or city below them: node hinterland/tools/lookouts.mjs prints the list for js/lookouts.js.
+// Where somebody could stand and see a whole town, village or city below them: node hinterland/tools/lookouts.mjs prints them, for a film or for js/visit.js.
 // A place counts if it is well above what it looks at, dry, open just in front, and neither ground nor treetops reach into the view.
 import '../tests/hooks.mjs';
 const { sample, out, water } = await import('../js/map.js'),
@@ -15,16 +15,21 @@ export function view(x, z, n) {
     up = top - foot,
     L = Math.hypot(n.x - x, n.z - z),
     edge = n.kind === 'city' ? 240 : 45;
-  if (up < 14 || Math.hypot(sample(x + 2, z) - sample(x - 2, z), sample(x, z + 2) - sample(x, z - 2)) > 2.4) return null; // nobody stands about on a cliff
+  if (up < 14 || Math.hypot(sample(x + 2, z) - sample(x - 2, z), sample(x, z + 2) - sample(x, z - 2)) > 2.4)
+    return null; // nobody stands about on a cliff
   for (let r = 6; r < L - edge; r += r < 60 ? 6 : 16) {
     const u = r / L,
       h = sample(x + (n.x - x) * u, z + (n.z - z) * u);
-    if (h + tall() * (r < 14 ? 0.6 : 1) > top + 1.7 + (foot - top - 1.7) * (r / (L - edge * 0.5))) return null;
+    if (h + tall() * (r < 14 ? 0.6 : 1) > top + 1.7 + (foot - top - 1.7) * (r / (L - edge * 0.5)))
+      return null;
   }
   return up;
 }
 const best = [];
-for (const n of [...CITIES.map(c => ({ ...c, name: c.id, kind: 'city' })), ...set.nodes.filter(o => o.kind === 'town')]) {
+for (const n of [
+  ...CITIES.map(c => ({ ...c, name: c.id, kind: 'city' })),
+  ...set.nodes.filter(o => o.kind === 'town'),
+]) {
   const near = n.kind === 'city' ? 420 : 110,
     far = n.kind === 'city' ? 1500 : 700;
   let b = null;
@@ -35,7 +40,17 @@ for (const n of [...CITIES.map(c => ({ ...c, name: c.id, kind: 'city' })), ...se
         up = view(x, z, n);
       if (up === null) continue;
       const v = (Math.min(up, d * 0.24) - 0.2 * Math.max(0, up - d * 0.34)) / Math.sqrt(d);
-      if (!b || v > b.v) b = { id: n.id, name: n.name, kind: n.kind, x: Math.round(x), z: Math.round(z), up: Math.round(up), d: Math.round(d), v: +v.toFixed(2) };
+      if (!b || v > b.v)
+        b = {
+          id: n.id,
+          name: n.name,
+          kind: n.kind,
+          x: Math.round(x),
+          z: Math.round(z),
+          up: Math.round(up),
+          d: Math.round(d),
+          v: +v.toFixed(2),
+        };
     }
   if (b) best.push(b);
 }

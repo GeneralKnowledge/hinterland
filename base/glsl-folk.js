@@ -122,7 +122,7 @@ const POSE = /* glsl */ `
 ${COMMON}
 uniform vec3 uFrom;uniform float uHorizon;
 attribute vec4 aSkin; // bone, stuff, across, along
-attribute vec4 aAt,aHow,aDo,aWho; // where, how tall | heading, where in the step, how fast 0..1.6, stoop | working, sitting, what is carried, seed | people, tone, hood, turn of the head
+attribute vec4 aAt,aHow,aDo,aWho; // where, how tall | heading, where in the step, how fast 0..1.6, stoop | working, sitting (with MOVES: how far the mouth is open, 0..1), what is carried, seed | people, tone, hood, turn of the head
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
 void rot(inout vec3 p,inout vec3 n,vec2 at,float a){float c=cos(a),s=sin(a);p.yz-=at;p.yz=vec2(c*p.y-s*p.z,s*p.y+c*p.z);p.yz+=at;n.yz=vec2(c*n.y-s*n.z,s*n.y+c*n.z);} // above 0 swings what hangs forward
 #ifdef MOVES
@@ -140,7 +140,10 @@ bool pose(out vec3 P,out vec3 N){
   #ifndef TABLE
   if(b>8.5&&b<9.5&&p.y>1.53||b>39.5&&b<44.5){ // nobody's face is quite like another's
     vec3 c=p-vec3(0.,1.655,-.012);float j=fract(aDo.w*17.3)-.5,w=fract(aDo.w*29.7)-.5,t=fract(aDo.w*41.9)-.5,s=smoothstep(.0,-.09,c.y);
-    c.x*=1.+.08*w+s*(.22*j-.05);c.y*=1.+.09*t;c.z-=smoothstep(.088,.108,-c.z)*(.5+w)*.007;if(b>40.5&&b<41.5&&cowl)c=c*vec3(1.1,1.06,1.1)+vec3(0.,0.,.006);p=c+vec3(0.,1.655,-.012);}
+    c.x*=1.+.08*w+s*(.22*j-.05);c.y*=1.+.09*t;c.z-=smoothstep(.088,.108,-c.z)*(.5+w)*.007;if(b>40.5&&b<41.5&&cowl)c=c*vec3(1.1,1.06,1.1)+vec3(0.,0.,.006);
+    if(aDo.y>.01){ // calling or roaring: the jaw drops, and the dark line between the lips opens with it
+      float lips=1.-smoothstep(.017,.03,abs(c.x)),o=mix(smoothstep(-.056,-.115,c.y),smoothstep(-.0555,-.0585,c.y),lips)*smoothstep(-.02,-.07,c.z)*aDo.y;c.y-=.034*o;c.z+=.012*o;c.x*=1.-.12*o;}
+    p=c+vec3(0.,1.655,-.012);}
   #endif
   if(b<8.5&&aSkin.y<2.5)p+=n*aHow.w*(b<.5?.03:.014);else if(b>19.5&&b<39.5&&(b<22.5||b>30.5))p+=n*aHow.w*(b>37.5?.014:.03); // lean or stout
   #ifdef TABLE
@@ -148,6 +151,7 @@ bool pose(out vec3 P,out vec3 N){
   #else
   int row=gl_InstanceID;
   #endif
+  if(p.y<.97&&(b<.5||b>32.5&&b<33.5)){vec4 h=texelFetch(tPose,ivec2(0,row),0);p.y=.97-(.97-p.y)*mix(.42,1.,smoothstep(.2,.8,1.-2.*(h.x*h.x+h.z*h.z)));} // on all fours, or on one's back, a skirt rides up
   part(aTwo.x,row,p,n,q,m);if(aTwo.z>0.){vec3 q2,m2;part(aTwo.y,row,p,n,q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
   vL=p;q*=aAt.w;float y=aHow.x,cy=cos(y),sy=sin(y);P=vec3(cy*q.x+sy*q.z,q.y,-sy*q.x+cy*q.z)+aAt.xyz+uFrom;N=vec3(cy*m.x+sy*m.z,m.y,-sy*m.x+cy*m.z);return true;
 }

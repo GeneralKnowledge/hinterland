@@ -540,7 +540,7 @@ export class Wild {
       const { b, kids } = e,
         d = far(b, who);
       if (d > 300 && !b.put) continue;
-      if (!b.fall) {
+      if (!b.fall || b.posed) {
         this.near = Math.min(this.near, d);
         if (!b.posed) this.#mind(e, dt, who, d, speed);
         if (d < 260) out.push(b);

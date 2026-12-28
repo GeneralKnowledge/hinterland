@@ -906,7 +906,7 @@ export class Crowd {
       D.setXYZW(
         n,
         k.work,
-        k.sit,
+        this.moves ? Math.max(k.mover?.roar ?? 0, 0.6 * (k.mover?.call ?? 0)) : k.sit,
         (this.moves && k.sit > 0.5 && p.gear !== GEAR.sword && p.gear !== GEAR.drum ? -1 : (p.gear ?? -1)) +
           (p.wear ?? 0),
         (p.id * 0.618) % 1,

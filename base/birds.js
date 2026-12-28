@@ -4,7 +4,7 @@ import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-green.js';
 import { NEAR } from './kin.js';
 
-const LOOKS = { white: 0, dark: 1, bright: 2, pied: 3 }; // pied: a magpie, with its long tail
+const LOOKS = { white: 0, dark: 1, bright: 2, pied: 3, heron: 4, vulture: 5 }; // pied: a magpie, with its long tail; heron: legs trailing behind
 function body() {
   // a bird a metre across the wings, flying towards -z
   const P = [],
@@ -103,7 +103,7 @@ export class Birds {
     stage.scene.add(this.mesh);
   }
   // home: { x, z, r } the ground they keep to. high: how far above it they fly. shy: how near someone may come. sits: whether they come down.
-  // On what it gives back, `pecks` may be set for a flock that feeds where it sits, and `spots` may be set: spots(n) gives [{ x, y, z }] to sit on, instead of the trees.
+  // On what it gives back, `afoot` may be set if somebody else draws them while they stand (waders.js), `pecks` for a flock that feeds where it sits, and `spots` may be set: spots(n) gives [{ x, y, z }] to sit on, instead of the trees.
   flock({
     n = 14,
     look = 'dark',
@@ -417,7 +417,7 @@ export class Birds {
             (0.75 + 0.25 * Math.sin(b.bow * 13));
           if (Math.random() < dt * 0.25) b.yaw += R(-0.9, 0.9);
         } else if (b.down) b.pitch = 0;
-        if (k >= most) continue;
+        if (k >= most || (b.down && f.afoot)) continue;
         v.center.set(b.x + from.x, b.y + from.y, b.z + from.z);
         v.radius = 2;
         if (!this.stage.frustum.intersectsSphere(v)) continue;

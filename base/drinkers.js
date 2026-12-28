@@ -193,6 +193,12 @@ export class Drinkers {
     this.dead = this.dead.filter(b => b.gone < 900 && Math.hypot(b.x - who.x, b.z - who.z) < SEEN * 1.5);
     this.bodies.draw(this.dead.length ? [...this.dead, ...out] : out);
   }
+  // One that has died by itself lies there: an old one of that pool's herd, that nobody has hunted.
+  lay(p, x, z) {
+    const b = { kind: 'gazelle', of: p.id, i: -1, seed: hash(Math.round(x), Math.round(z), 1706), size: 1.04, x, y: this.land.h(x, z), z, yaw: 6.28 * hash(Math.round(z), Math.round(x), 1707), fall: 1, gone: 0, v: 0, low: 0.3, step: 0, bank: 0, lie: 0, hop: 0, tip: 0, meat: 3 }; // prettier-ignore
+    this.dead.push(b);
+    return b;
+  }
   // ---- the old trap. u: how far out along its middle somebody is, w: how far to the side of that.
   #in(t, x, z) {
     const s = Math.sin(t.a),

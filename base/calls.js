@@ -134,6 +134,7 @@ const CALLS = {
   },
   magpie: { n: [5, 11], gap: 0.082, len: 0.05, f: 1050, bend: [1.15, 1, 0.7], form: [[1900, 2.5, 1], [3300, 3, 0.8]], air: 0.9, v: 0.42 }, // prettier-ignore
   fox: { n: [1, 3], gap: 1.5, len: 0.85, f: 640, bend: [0.8, 1.25, 1.1, 0.6], shake: [31, 0.1, 0.6], form: [[1300, 3, 1], [2700, 3, 0.8]], air: 0.4, v: 0.55 }, // prettier-ignore
+  heron: { n: [1, 2], gap: 0.7, len: 0.32, f: 250, bend: [1.1, 1, 0.8], shake: [44, 0.22, 0.8], form: [[950, 3, 1], [2100, 3, 0.8]], air: 0.6, v: 0.45 }, // prettier-ignore
   chuck: { n: [4, 9], gap: 0.13, len: 0.05, f: 900, bend: [1.2, 1, 0.6], form: [[1700, 3, 1], [3600, 3, 0.8]], air: 0.5, v: 0.4 }, // prettier-ignore
   squeak: {
     n: [2, 5],

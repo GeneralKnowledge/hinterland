@@ -1188,6 +1188,38 @@ export const KINDS = {
     far: 110,
     mark: (p, n, part) => (part === 'leg' ? 2 : part === 'head' ? (p[2] < -0.1 ? 2 : 0) : +(Math.abs(p[0]) > 0.085 && p[1] > 0.29)), // prettier-ignore
   },
+  // Upright it is a post with a bill; at `low` 1 the bill is under the water.
+  heron: {
+    tall: 0.53,
+    wide: 0.09,
+    trunk: [
+      egg([0, 0.57, 0.02], [0.085, 0.1, 0.19]),
+      ...both(s => [egg([s * 0.06, 0.585, 0.08], [0.035, 0.08, 0.2])]),
+      cap([0, 0.54, 0.2], [0, 0.47, 0.32], 0.045, 0.014),
+    ],
+    neck: [0, 0.62, -0.13],
+    up: 0,
+    down: 1.95,
+    legs: [0.04, 0, 0],
+    two: true,
+    thick: 0.042,
+    heads: [
+      [
+        cap([0, -0.05, 0.05], [0, 0.08, -0.06], 0.05, 0.027),
+        cap([0, 0.08, -0.06], [0, 0.2, 0.0], 0.027, 0.021),
+        cap([0, 0.2, 0.0], [0, 0.33, -0.03], 0.021, 0.019),
+        egg([0, 0.345, -0.06], [0.024, 0.024, 0.05]),
+        cap([0, 0.342, -0.1], [0, 0.33, -0.235], 0.014, 0.004),
+        cap([0, 0.36, -0.03], [0, 0.335, 0.075], 0.01, 0.003),
+      ],
+    ],
+    beads: [both(s => [[[s * 0.021, 0.352, -0.082], 0.0062, 3]])],
+    cell: 0.03,
+    fine: 0.013,
+    melt: 0.02,
+    far: 150,
+    mark: (p, n, part) => (part === 'leg' ? 2 : part === 'head' ? (p[2] < -0.105 ? 2 : p[1] > 0.35 && p[2] > -0.07 ? 3 : 1) : p[1] < 0.5 && p[2] > 0.2 ? 0 : +(p[2] < -0.1 && Math.abs(p[0]) < 0.05)), // prettier-ignore
+  },
   // What it wears, drawn at the same place as the animal itself. A wooden saddle with two baskets and a sack:
   pack: {
     tall: 0.72,

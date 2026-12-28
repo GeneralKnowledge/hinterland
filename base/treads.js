@@ -2,7 +2,8 @@
 // A path is a net of points with a line between each two that somebody has gone straight between. Whoever walks close to a point that is there
 // already counts as having come by it, so that many walks which are not quite the same make one path and not a broad smear.
 //   t.step(who, x, z, day)   every so often while somebody walks; t.lift(who) when they were carried somewhere, or stop leaving a track
-//   t.lay(id, points, share) a way that people who live there take every day: share is how bare that keeps it, 0 to 1. Not saved: say it again
+//   t.lay(id, points, share, day, wide)  a way that people who live there take every day: share is how bare that keeps it, 0 to 1; wide: how many
+//                            metres more to either side, for a place where they stand and work all day. Not saved: say it again
 //   t.at(x, z, day)          how bare the ground is there, 0 to 1. Quick: a game asks it for every spot of its ground
 //   t.changed(day)           [[x0, z0, x1, z1], ...]: where it would now look different from when this was last asked, or null
 //   t.save(day), t.load(l)
@@ -74,9 +75,10 @@ export class Treads {
     return l;
   }
   #tiled(l, f) {
-    const { a, b } = l;
-    for (let i = tileOf(min(a.x, b.x) - REACH); i <= tileOf(max(a.x, b.x) + REACH); i++)
-      for (let j = tileOf(min(a.z, b.z) - REACH); j <= tileOf(max(a.z, b.z) + REACH); j++) {
+    const { a, b } = l,
+      r = REACH + (l.wide ?? 0);
+    for (let i = tileOf(min(a.x, b.x) - r); i <= tileOf(max(a.x, b.x) + r); i++)
+      for (let j = tileOf(min(a.z, b.z) - r); j <= tileOf(max(a.z, b.z) + r); j++) {
         const k = key(i, j),
           t = this.tiles.get(k) ?? this.tiles.set(k, []).get(k);
         f(t);
@@ -131,7 +133,7 @@ export class Treads {
     this.#drop(l);
   }
   // The same id again changes it; without points it is given up, and grows over from how bare it was.
-  lay(id, points, share = 0.7, day = 0) {
+  lay(id, points, share = 0.7, day = 0, wide = 0) {
     const old = this.laid.get(id),
       now = [];
     if (points) {
@@ -148,7 +150,14 @@ export class Treads {
           was = p;
         }
       }
-      for (const l of now) (l.by ??= new Map()).set(id, share);
+      for (const l of now) {
+        (l.by ??= new Map()).set(id, share);
+        if (wide > (l.wide ?? 0)) {
+          this.#tiled(l, t => t.splice(t.indexOf(l), 1));
+          l.wide = wide;
+          this.#tiled(l, t => t.push(l));
+        }
+      }
     }
     for (const l of old ?? [])
       if (!now.includes(l)) {
@@ -170,7 +179,7 @@ export class Treads {
     for (const l of t) {
       const { a } = l,
         u = max(0, min(1, ((x - a.x) * l.vx + (z - a.z) * l.vz) * l.o)),
-        d = hypot(x - a.x - l.vx * u, z - a.z - l.vz * u);
+        d = max(0, hypot(x - a.x - l.vx * u, z - a.z - l.vz * u) - (l.wide ?? 0));
       if (d > REACH) continue;
       const w = Treads.worn(l, day);
       if (w < SHOWS) continue;
@@ -184,7 +193,7 @@ export class Treads {
     }
     return min(1, most);
   }
-  #box = l => [min(l.a.x, l.b.x) - REACH, min(l.a.z, l.b.z) - REACH, max(l.a.x, l.b.x) + REACH, max(l.a.z, l.b.z) + REACH]; // prettier-ignore
+  #box = (l, r = REACH + (l.wide ?? 0)) => [min(l.a.x, l.b.x) - r, min(l.a.z, l.b.z) - r, max(l.a.x, l.b.x) + r, max(l.a.z, l.b.z) + r]; // prettier-ignore
   changed(day) {
     const out = this.fresh;
     this.fresh = [];

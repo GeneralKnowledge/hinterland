@@ -38,7 +38,13 @@ const TAG = 922,
   EMPTY = 45,
   WALK = 1.25,
   OWN = ['-1,1:2', '-1,1:3'],
-  JOBS = { fish: ['fisher', 'mate'], coal: ['burner', 'sawyer'], mill: ['miller'], hunt: ['hunter'] },
+  JOBS = {
+    fish: ['fisher', 'mate'],
+    coal: ['burner', 'sawyer'],
+    mill: ['miller'],
+    wheel: ['waterman', 'helper'],
+    hunt: ['hunter'],
+  },
   pick = (l, a, b) => l[Math.floor(hash(a, b, 1531) * l.length)],
   D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const SAY = {
@@ -90,6 +96,22 @@ const SAY = {
     'Do not stand in front of them. They are slower than they look, until they are not.',
     'No wind yesterday. Too much the day before. It has been a mill like that all year.',
     'When the stones run dry you can smell it. Then you run as well.',
+  ],
+  waterman: [
+    'Lift the one gate and it turns. Lift the other and it stops. My whole life is those two boards.',
+    'The one with sails waits for wind. I had wind once. I shut the door on it.',
+    'I dig the pond out every few years. You would not believe how much of a hill comes down a brook.',
+    'They bring it in sacks and take it home in sacks, and in between they think I have eaten it.',
+    'In a dry summer I grind for an hour, and then we both wait, the pond and I.',
+    'There are eels by the boards. I did not tell you that.',
+    'You stop hearing it. You wake up when it stops.',
+  ],
+  helper: [
+    'My arms are flour to here. It does not come off, it only goes to dough.',
+    'Do not lean on the rail. It is there to look at.',
+    'Something is always leaking. If nothing is leaking, the pond is empty.',
+    'I count the sacks out loud, so that they hear me counting.',
+    'We shut the gate at dusk. Then you can hear the frogs.',
   ],
 };
 export class Loners {
@@ -172,6 +194,7 @@ export class Loners {
   pair(e) {
     return (
       e.o.kind === 'coal' ||
+      e.o.kind === 'wheel' ||
       !!this.g.life?.lives(e.o.id, 1) ||
       (e.o.kind === 'fish' && hash(e.o.k, 6, 1532) < 0.6)
     );
@@ -197,6 +220,16 @@ export class Loners {
     const l = e.o.kind === 'heal' ? this.g.healing.plan(e, WALK * this.secs) : plan(this, e, i, date);
     (e.plans ??= [])[i] = { key, l };
     return l;
+  }
+  // When a watermill's gate is lifted, and when it is shut, that day.
+  gate(e, date) {
+    return [0.03 + 0.02 * hash(e.o.k, date % 97, 1535), 0.64 + 0.03 * hash(e.o.k, 40 + (date % 97), 1535)];
+  }
+  // Whether the wheel turns: not at night, and not when there is nobody left to lift the gate.
+  grinds(e, day) {
+    const date = Math.floor(day),
+      [a, b] = this.gate(e, date);
+    return day - date > a + 0.004 && day - date < b + 0.004 && !!this.who(e, 0, day);
   }
   // A way round through the woods that ends where it began, over dry ground that is not too steep.
   round(e, date, home) {
@@ -344,6 +377,8 @@ export class Loners {
     if (this.world.s.you.alone < -0.2) return 'Go away. Please.';
     const own = this.g.life?.says(p, n);
     if (own) return own;
+    const caught = this.g.traps.says(p, n);
+    if (caught) return caught;
     if (gone && n === 0) return 'It stood empty when I came. There was still a cup on the table.';
     const l = SAY[p.job];
     return l[(n + Math.floor(hash(p.id, 7, 1532) * l.length)) % l.length];

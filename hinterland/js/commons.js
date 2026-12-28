@@ -4,6 +4,8 @@
 import { Mason } from 'base/blocks.js';
 import { put } from 'base/goods.js';
 import { oven, dovecote, haystack, scarecrow, stocks, pound, signpost } from 'base/oldways.js';
+import { rough } from 'base/handmade.js';
+import { sheaves, stacks } from 'base/fieldwork.js';
 import { hash } from 'base/random.js';
 import { ASHLAR, shares } from './lands.js';
 import { sample, water } from './map.js';
@@ -31,8 +33,8 @@ export class Commons {
     return l;
   }
   // The things of one village into b, which is drawn in the village's own frame. n: how many houses have somebody in them; y: the ground;
-  // K: this village's own luck; road(x, z): how far the nearest road is. Gives back the room they take: [{ x, z, r }].
-  village(b, h, n, y, K, road) {
+  // K: this village's own luck; road(x, z): how far the nearest road is; day: for what the season leaves there. Gives back the room they take: [{ x, z, r }].
+  village(b, h, n, y, K, road, day) {
     const luck = (q, p) => hash(K, q, 1631) < p,
       took = [],
       all = [],
@@ -64,7 +66,9 @@ export class Commons {
         const yaw = Math.atan2(x, z) + 0.5 * (hash(K, i, 1633) - 0.5);
         took.push({ x, z, r });
         all.push({ kind, id: `${kind} ${h.id} ${all.length}`, x: h.x + x, z: h.z + z, y: h.y + v, yaw, r });
-        return make?.(put(b, x, v, z, yaw), K + all.length);
+        return (
+          make && rough(put(b, x, v, z, yaw), hash(K, all.length, 1638), q => make(q, K + all.length), 0.035)
+        );
       }
     };
     if (n >= 3) place('oven', 2.6, 11, oven);
@@ -72,16 +76,18 @@ export class Commons {
     if (luck(2, strict ? 0.7 : 0.35)) place('dovecote', 2.7, 24, dovecote);
     if (luck(3, 0.6)) place('pound', 3.7, 27, pound);
     if (!sand) {
-      for (let i = 0; i < 1 + Math.round(2 * hash(K, 4, 1631)); i++)
-        place('hay', 2.7, 22, (q, k) => haystack(q, k));
+      const hay = 1 + Math.round(2 * hash(K, 4, 1631)),
+        left = Math.ceil((hay * stacks(day)) / 3); // as many as there are at this time of year
+      for (let i = 0; i < hay; i++) place('hay', 2.7, 22, (q, k) => i < left && haystack(q, k));
       if (luck(5, 0.5)) place('hives', 1.4, 20);
     }
     for (const [i, f] of h.fields.entries()) {
+      if (n && f.used) sheaves(b, h, f, day, y);
       if (hash(K, i, 1634) > 0.55) continue;
       const x = f.x + (hash(K, i, 1635) - 0.5) * f.w * 0.7,
         z = f.z + (hash(K, i, 1636) - 0.5) * f.d * 0.7,
         yaw = Math.atan2(x, z) + hash(K, i, 1637);
-      scarecrow(put(b, x, y(x, z), z, yaw), K + i);
+      rough(put(b, x, y(x, z), z, yaw), hash(K, i, 1639), q => scarecrow(q, K + i), 0.03);
       all.push({
         kind: 'scarecrow',
         id: `scarecrow ${h.id} ${i}`,
@@ -183,7 +189,7 @@ export class Commons {
         on = this.up.has(o.id);
       if (!on && d < far) {
         const b = new Mason(0.4);
-        signpost(b, i, o.arms);
+        rough(b, hash(i, 1, 1639), q => signpost(q, i, o.arms), 0.03);
         homes.thing(o.id, o, b, { reach: 2 });
         this.up.add(o.id);
       } else if (on && d > far + 40) {

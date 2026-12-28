@@ -1,4 +1,4 @@
-// What people of an old country had and shared out of doors: a windmill, an oven, a dovecote, stocks; what stands at a crossroads;
+// What people of an old country had and shared out of doors: a windmill and a watermill, an oven, a dovecote, stocks; what stands at a crossroads;
 // a charcoal burner's place in the woods; and what makes a city street a street: trade signs, a fountain, a latrine, dyed cloth in the wind.
 // Each is drawn in its own frame, front to -z, the ground at y 0. b: a Mason, or put() of one. k: which of them this is, so that no two are
 // quite the same. Where any of it stands is the game's business.
@@ -18,6 +18,7 @@ import {
   stacked,
   axe,
 } from './goods.js';
+import { roof, door, pane } from './cabins.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -166,6 +167,156 @@ export function sails(b, k = 0) {
     const whole = hash(i, k, 1603) > 0.3 ? 5.05 : 3.4, // one of them reefed, or torn
       Q = [P(1.15, 0.02, -0.05), P(whole, 0.02, -0.05), P(whole, 0.9, 0.03), P(1.15, 0.9, 0.03)];
     b.hex([...Q, ...Q.map(p => [p[0], p[1], p[2] - 0.03])], rag(hash(i, k, 1604) < 0.25 ? 14 : 5));
+  }
+}
+// A watermill: the house, its back to the water, and what holds the water up. The wheel is a thing of its own (waterwheel), and so is the water.
+// up: which way along x the water comes from, 1 or -1. level: how high it stands behind the boards, tail: how high it runs off below,
+// both from the yard. The dam is a bank of earth that the game heaps up, its boards at x = up * WHEEL.face.
+export const WHEEL = { r: 1.6, x: 1, z: 3, face: 3.9, from: 2.55, to: 5.95 }; // from, to: where along z the water goes over
+export function watermill(b, { g = () => 0, k = 0, up = 1, level = 0.6, tail = -0.85 } = {}) {
+  const h = q => hash(k, q, 1611),
+    L = 3.2,
+    Z = 2.3,
+    H = 2.15,
+    X = x => up * x;
+  // rough stone from below the water to the sill, in courses that do not quite line up; boards above it
+  const base = tail - 0.7,
+    rows = 5,
+    tall = (0.35 - base) / rows;
+  b.block(0, base, 0, L * 2 - 0.1, 0.33 - base, Z * 2 - 0.1, S);
+  for (let j = 0; j < rows; j++)
+    for (const [n, half, off, turned] of [
+      [7, L, Z, 0],
+      [5, Z, L, 1],
+    ])
+      for (const e of [-1, 1])
+        for (let i = 0; i < n; i++) {
+          const w0 = (2 * half) / n,
+            u = -half + (i + 0.5 + (j % 2 ? 0.16 : -0.16)) * w0,
+            q = off + 0.03 * h(i + j * 9 + (e + 2) * 50);
+          b.block(turned ? e * q : u, base + j * tall, turned ? u : e * q, turned ? 0.22 : w0 - 0.03, tall - 0.02, turned ? w0 - 0.03 : 0.22, { ...s, seed: h(i + j * 11 + e) }); // prettier-ignore
+        }
+  b.solidOnly([
+    [-L, 0, -Z],
+    [L, 0, -Z],
+    [L, 0, Z],
+    [-L, 0, Z],
+    [-L, H + 0.4, -Z],
+    [L, H + 0.4, -Z],
+    [L, H + 0.4, Z],
+    [-L, H + 0.4, Z],
+  ]);
+  for (const e of [-1, 1]) {
+    b.block(0, 0.33, e * (Z - 0.05), L * 2, H, 0.1, B);
+    b.block(e * (L - 0.05), 0.33, 0, 0.1, H, Z * 2, B);
+    for (const x of [-L + 0.09, -1.1, 1.1, L - 0.09]) b.block(x, 0.33, e * Z, 0.2, H, 0.14, w);
+    for (const y of [0.33, 1.4, H + 0.2]) b.block(0, y, e * Z, L * 2 + 0.1, 0.16, 0.13, w);
+    for (const y of [0.33, H + 0.2]) b.block(e * L, y, 0, 0.13, 0.16, Z * 2 + 0.1, w);
+    for (let i = 0; i < 9; i++) {
+      const z = -Z + (i + 0.5) * ((2 * Z) / 9);
+      b.block(e * L, 0.33 + H, z, 0.09, 2.2 * (1 - Math.abs(z) / Z) + 0.05, (2 * Z) / 9 - 0.015, { ...w, seed: h(70 + i) }); // prettier-ignore
+    }
+    b.block(e * L, 0.45, 0.9 * (h(4) - 0.5), 0.14, H, 0.16, w);
+  }
+  roof(put(b, 0, 0.33, 0), L * 2, Z * 2, H, 2.25, { over: 0.5, th: 0.34, mat: THATCH });
+  door(put(b, -0.5, 0.05, 0), 0, -Z - 0.02, 1.9);
+  b.block(-0.5, -0.2, -Z - 0.45, 1.3, 0.24, 0.7, s);
+  pane(b, 1.75, 1.15, -Z - 0.03);
+  pane(put(b, 0, 0, 0, Math.PI / 2), 0.7, 1.25, -L - 0.03, 0.36);
+  // the hatch under the gable with its beam: sacks go up on a rope
+  const e = X(-1);
+  b.block(e * (L + 0.02), 2.75, 0, 0.1, 1.05, 0.85, { ...w, seed: 0.9 });
+  stick(b, [e * (L - 0.3), 4.05, 0], [e * (L + 0.95), 4.1, 0], 0.075);
+  stick(b, [e * (L + 0.8), 4.05, 0], [e * (L + 0.8), 1.35, 0.05], 0.014, T);
+  sack(put(b, e * (L + 0.8), 0.95, 0, 0.3));
+  // the boards the water stands behind, and the two gates in them, each with its rack to lift it by
+  const F = X(WHEEL.face),
+    { from, to } = WHEEL,
+    low = tail - 0.8;
+  for (let i = 0; i < 9; i++) {
+    const z = from - 0.6 + (i + 0.5) * ((to - from + 1.2) / 9),
+      over = z > from && z < to;
+    b.block(F, low, z, 0.13, (over ? level - 0.09 : level + 0.42) - low, (to - from + 1.2) / 9 - 0.01, { ...W, seed: h(90 + i) }); // prettier-ignore
+  }
+  for (const z of [from - 0.1, from + 1.25, to + 0.1]) {
+    b.block(F, low, z, 0.2, level + 1.5 - low, 0.2, W);
+    stick(b, [F - X(1.5), low, z], [F - X(0.1), level - 0.3, z], 0.09);
+  }
+  b.block(F, level + 1.3, (from + to) / 2, 0.22, 0.2, to - from + 0.7, w);
+  for (const [z, y] of [
+    [from + 0.58, 0.25],
+    [from + 2.4, 0.5],
+  ]) {
+    b.block(F + X(0.13), level + y, z, 0.07, 0.5, 0.95, w);
+    b.block(F + X(0.13), level + y, z, 0.09, 1.65, 0.12, w);
+    for (let i = 0; i < 6; i++)
+      b.block(F + X(0.13), level + y + 0.65 + i * 0.16, z + 0.08, 0.07, 0.07, 0.07, w);
+  }
+  // planks to cross by, on the pond's side of it
+  for (const q of [0.55, 0.86, 1.17])
+    b.block(F + X(q), level + 0.42 + 0.02 * h(q * 100), (from + to) / 2, 0.29, 0.07, to - from + 1.5, { ...W, yaw: 0.02 * (h(q * 50) - 0.5) }); // prettier-ignore
+  // the trough to the wheel
+  const T0 = F - X(0.05),
+    T1 = X(WHEEL.x + WHEEL.r - 0.12),
+    m = (T0 + T1) / 2,
+    l = Math.abs(T1 - T0);
+  b.block(m, level - 0.42, WHEEL.z, l, 0.07, 1.05, w);
+  for (const q of [-0.52, 0.52]) b.block(m, level - 0.42, WHEEL.z + q, l, 0.42, 0.06, w);
+  // the beam the far end of the axle turns on
+  for (const q of [-0.9, 0.9])
+    stick(b, [X(WHEEL.x + q), low, WHEEL.z + 0.78], [X(WHEEL.x + 0.1 * q), tail + 1.62, WHEEL.z + 0.78], 0.1);
+  b.block(X(WHEEL.x), tail + 1.38, WHEEL.z + 0.78, 0.5, 0.24, 0.26, w);
+  // what stands about the yard
+  const at = (x, z, yaw = 0) => put(b, x, g(x, z), z, yaw);
+  round(at(X(-2.3), -Z - 0.75, 0.4), 0.5, 0, 0.24, 0.46, 9, { ...s, course: -1 });
+  sack(at(X(0.75), -Z - 0.65, 0.4));
+  sack(at(X(1.25), -Z - 0.8, 1.3), 14);
+  sack(put(b, X(1), g(X(1), -Z - 0.7) + 0.38, -Z - 0.7, 0.9), 14);
+  basket(at(X(-L - 0.7), -1.2, 0.2));
+  barrel(at(X(-L - 0.6), 1.35));
+  stool(at(X(2.4), -Z - 1.5, 0.3));
+  return {
+    half: L,
+    deep: Z,
+    door: [-0.5, -Z - 0.95],
+    sacks: [X(1), -Z - 1.6],
+    seat: [X(2.4), -Z - 1.5],
+    gate: [X(WHEEL.face + 0.95), WHEEL.from - 1],
+    pipe: null,
+  };
+}
+// The wheel, turning about z, its axle at the middle.
+export function waterwheel(b, k = 0) {
+  const { r } = WHEEL,
+    n = 12,
+    p = (a, q, z) => [Math.cos(a) * q, Math.sin(a) * q, z];
+  stick(b, [0, 0, -0.75], [0, 0, 0.9], 0.15);
+  for (const z of [-0.42, 0.42]) {
+    for (let i = 0; i < n; i++) {
+      const a = (i * TAU) / n,
+        c = ((i + 1) * TAU) / n;
+      for (const [q, d] of [
+        [r - 0.14, 0.085],
+        [r - 0.45, 0.05],
+      ])
+        stick(b, p(a, q, z), p(c, q, z), d);
+      if (i % 2 === 0) stick(b, p(a, 0.05, z), p(a, r - 0.1, z), 0.055);
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    const a = ((i + 0.5) * TAU) / n,
+      lost = hash(i, k, 1612) < 0.05, // one of them has gone down the brook
+      u = [Math.cos(a), Math.sin(a)],
+      v = [-u[1] * 0.03, u[0] * 0.03],
+      out = lost ? r - 0.35 : r + 0.02 * hash(i, k, 1613);
+    const P = (q, e, z) => [u[0] * q + e * v[0], u[1] * q + e * v[1], z];
+    b.hex(
+      [
+        P(r - 0.5, -1, -0.5), P(out, -1, -0.5), P(out, -1, 0.5), P(r - 0.5, -1, 0.5),
+        P(r - 0.5, 1, -0.5), P(out, 1, -0.5), P(out, 1, 0.5), P(r - 0.5, 1, 0.5),
+      ],
+      { ...w, seed: hash(i, k, 1614) },
+    ); // prettier-ignore
   }
 }
 // A clay oven under a small roof of its own, for everybody's bread.

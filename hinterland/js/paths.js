@@ -1,8 +1,9 @@
 // The paths nobody laid (base/treads.js): the traveller's own, wherever they go often enough, and those of the people who live off the land, from
-// their door to the water and into the wood (offland.js). Where nobody walks any more they grow over: after somebody has died, or moved away.
+// their door to the water and into the wood (offland.js), and of every homestead: to the well, the field, the oven (homesteads/work.js). Where nobody walks any more they grow over: after somebody has died, or moved away.
 // The traveller's are kept with the game. Everybody else's are said again whenever their house is near.
 import { treads, today } from './map.js';
 import { trodden } from './offland.js';
+import { trodden as farmed } from './homesteads/work.js';
 
 const LOOKS = 1.6, // seconds between two looks at what has changed
   NEAR = 125, // as far as the ground is fine enough to show a path
@@ -24,6 +25,7 @@ export class Paths {
     if ((this.t -= dt) > 0) return;
     this.t = LOOKS;
     this.#homes(day);
+    this.#farms(day);
     const l = treads
       .changed(day)
       ?.filter(b => Math.hypot((b[0] + b[2]) / 2 - g.eye.x, (b[1] + b[3]) / 2 - g.eye.z) < NEAR);
@@ -35,7 +37,7 @@ export class Paths {
   #homes(day) {
     const { edge } = this.g;
     for (const [id, o] of this.laid)
-      if (!edge.lone.has(id)) {
+      if (!id.startsWith('farm ') && !edge.lone.has(id)) {
         for (const k of o) treads.lay(k, null, 0, day);
         this.laid.delete(id);
       }
@@ -54,6 +56,26 @@ export class Paths {
         );
         for (const [k, l, share] of ways) treads.lay(`${id} ${k}`, l, share, day);
       }
+      return;
+    }
+  }
+  // The homesteads near by, one at a time; the ways change when somebody builds a house, or the last of a family is gone.
+  #farms(day) {
+    const { near = [], life } = this.g.farms,
+      give = id => {
+        for (const k of this.laid.get(id) ?? []) treads.lay(k, null, 0, day);
+        this.laid.delete(id);
+      };
+    for (const id of this.laid.keys())
+      if (id.startsWith('farm ') && !near.some(o => id.startsWith(`farm ${o.id} `))) give(id);
+    for (const o of near) {
+      const homes = life.s.at[o.id].homes.filter(h => h.built >= 1 && h.folk.length),
+        id = `farm ${o.id} ${homes.map(h => h.i)}`;
+      if (this.laid.has(id)) continue;
+      for (const k of this.laid.keys()) if (k.startsWith(`farm ${o.id} `)) give(k);
+      const ways = farmed(o, homes);
+      this.laid.set(id, ways.map(([k]) => `${o.id} ${k}`)); // prettier-ignore
+      for (const [k, l, share, wide] of ways) treads.lay(`${o.id} ${k}`, l, share, day, wide);
       return;
     }
   }

@@ -155,7 +155,11 @@ export function frame(g) {
       fresh = false;
     }
     if (!inside()) g.tend(1 / 60, false);
-    stage.draw(g.landT, { full, budget: stage.patience ?? (g.shell.hands.resting ? 6 : 2.5), fast: rate > 3 });
+    stage.draw(g.landT, {
+      full,
+      budget: stage.patience ?? (g.shell.hands.resting ? 6 : 2.5),
+      fast: rate > 3,
+    });
   }
   // The hour has jumped: the sky is there at once, and the next picture is a complete one.
   function jumped() {

@@ -537,7 +537,11 @@ export class Bread extends Story {
       return;
     }
     if (t.over) {
-      if (day > t.over + LINGER && Object.values(t.at).every(a => !a || D(a, st) > 200)) this.t = null;
+      if (
+        day > t.over + LINGER * 3 ||
+        (day > t.over + LINGER && Object.values(t.at).every(a => !a || D(a, st) > 200))
+      )
+        this.t = null; // also when somebody lives next to where they stood
       return;
     }
     const J = this.doer;

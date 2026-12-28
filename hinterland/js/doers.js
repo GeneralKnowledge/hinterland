@@ -6,7 +6,14 @@ import { hash } from 'base/random.js';
 import { bearing } from 'base/world.js';
 import { D, any, wind, seat } from './asking.js';
 
-const LOAD = { food: 'grain', wood: 'timber', iron: 'iron', wares: 'cloth and pots', cure: 'medicine' },
+const LOAD = {
+    food: 'grain',
+    wood: 'timber',
+    iron: 'iron',
+    wares: 'cloth and pots',
+    cure: 'medicine',
+    proof: 'spears',
+  },
   SPEAK = 3.6, // metres at which somebody can be talked to
   cap = s => s[0].toUpperCase() + s.slice(1),
   ago = n => (n < 0.8 ? 'today' : n < 1.6 ? 'yesterday' : `${Math.round(n)} days ago`);
@@ -53,10 +60,13 @@ export class Doers {
     return this.trade.s.nodes[j.node].side;
   }
   #what(j) {
-    return LOAD[j.kind === 'cure' ? 'cure' : (j.good ?? 'food')];
+    return LOAD[j.kind in LOAD ? j.kind : (j.good ?? 'food')];
   }
   #band(j) {
     return this.trade.s.names?.[j.gang] ?? 'somebody';
+  }
+  city(side) {
+    return this.trade.set.sides[side].name;
   }
   #soul(j) {
     return this.jobs.s.people[j.who];
@@ -207,6 +217,8 @@ export class Doers {
         ? `There is nothing left in ${n}. There is bread in ${to}. I know whose town ${to} is. Bread does not.`
         : `There is nothing left in ${n}, and there is bread in ${to}. ${Math.round(N.folk)} people. I am trying not to count them while I walk.`;
     }
+    if (j.kind === 'proof')
+      return `They say ${j.of} sold the spears out of the armoury in ${this.city(N.side)}. ${j.of}, who gives back the change. I am the ${j.is}. Somewhere ${wind(this.g.st, j)} of here there is a cart with those spears on it, and I am going to bring one home and put it on somebody's table.`;
     if (j.kind === 'cure')
       return `My ${j.kin}, ${j.ill}, cannot keep anything down. There is somebody in ${to} who makes a thing for it. ${j.until - this.day > 2 ? 'There is time, if I do not stop.' : 'There was time, when I set out.'}`;
     return `${n} has lost ${j.n} carts on that road. I am going to ${to} to say so, to whoever sits on the chair. I have been practising. It comes out shorter every time.`;
@@ -453,6 +465,8 @@ export class Doers {
       ruler = this.trade.s.sides[this.#side(j)].ruler?.name ?? 'nobody at all';
     switch (j.found) {
       case 'got':
+        if (j.kind === 'proof')
+          return [`Look at that. There is a stamp near the end. ${j.of} put it there.`, 'I am going to walk into the city with it, right through the middle, and I am not going to say good morning to anybody.']; // prettier-ignore
         return j.kind === 'cure'
           ? [
               `I have it. I have it here. I keep looking at it.`,
@@ -560,6 +574,7 @@ export class Doers {
           fetch: `You have heard about the cart? Well, it is back, what was on it. I went and got it. I got home ${late}. I have not stopped being frightened yet.`,
           bread: `You should have seen this place before. There was nothing. I walked to ${this.trade.node[j.to]?.name} and back, and now there is something.`,
           plea: `The city is sending guards. They listened. I came home ${late}, and nobody here has let me sit down until now.`,
+          proof: `I walked into the city and put a spear on the captain's table. I had practised something to say. I did not need it. ${j.of} is asleep in there.`,
           cure: `My ${j.kin} was ill. ${j.ill}. I went for the medicine, and I was back in time. I am sitting here because I can.`,
         }[j.kind],
         j.with === 'you' || j.helped ? 'I told them about you. I may have made you taller.' : 'You have missed the interesting part, I am afraid.', // prettier-ignore
@@ -651,7 +666,7 @@ export class Doers {
     if (j.stage === 'over')
       return (
         {
-          done: `${j.name} from ${T} came home with ${{ fetch: `the ${this.#what(j)} those robbers took. Alone`, bread: `a sack of grain on their back, all the way from ${to}`, plea: `a promise from the city, and people are being very polite to it`, cure: `the medicine, and in time` }[j.kind]}.`,
+          done: `${j.name} from ${T} came home with ${{ fetch: `the ${this.#what(j)} those robbers took. Alone`, bread: `a sack of grain on their back, all the way from ${to}`, plea: `a promise from the city, and people are being very polite to it`, proof: `a spear, and walked straight on to the city with it`, cure: `the medicine, and in time` }[j.kind]}.`,
           dead: `${j.name} from ${T} went out and did not come back. They still leave the door open.`,
           late: `They buried ${j.ill} in ${T}. ${j.name} had gone for medicine.`,
           kept: `${j.name} from ${T} went to get stolen goods back. Got them, too, they say. Has not been seen since. There is a new coat in ${this.trade.node[this.trade.set.sides[this.#side(j)].seat].name}.`,
@@ -663,6 +678,7 @@ export class Doers {
       fetch: `${j.name} from ${T} has gone after ${this.#band(j)}, for what they took. Alone. That was ${when}.`,
       bread: `They have sent ${j.name} out from ${T} to ask for bread. On foot. That was ${when}.`,
       plea: `${j.name} from ${T} is on the way to ${to}, to complain about the road. By the road.`,
+      proof: `${j.name} from ${T} is out looking for a cart full of spears. To look at, not to buy.`,
       cure: `${j.name} from ${T} came by, nearly running. Somebody is ill at home.`,
     }[j.kind];
   }
@@ -685,6 +701,7 @@ export class Doers {
             fetch: `${j.name} is trying to steal ${n}'s ${this.#what(j)} back from ${this.#band(j)}.`,
             bread: `${j.name} is walking to ${this.trade.node[j.to]?.name} to find food for ${n}.`,
             plea: `${j.name} is taking a complaint from ${n} to ${this.trade.node[j.to]?.name}.`,
+            proof: `${j.name} is looking for something that would clear ${j.of}.`,
             cure: `${j.name} is fetching medicine for ${j.ill}, in ${n}.`,
           }[j.kind],
         );

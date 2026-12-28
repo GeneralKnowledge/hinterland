@@ -80,7 +80,7 @@ export class Sheds {
         o.at === undefined &&
         (o.holds !== 'savings' || asks.some(a => a.shed === o.id))
       ) {
-        const p = sit(n, { off: 14, best: 110 });
+        const p = sit(n, { off: 14, best: 110, clear: 4 });
         o.at = p ? { ...p, yaw: p.yaw + Math.PI } : 0;
         return true;
       }

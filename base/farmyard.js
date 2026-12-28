@@ -546,6 +546,13 @@ export class Farmyard {
         const { kind } = b;
         if (Math.hypot(o.x - who.x, o.z - who.z) < OPEN)
           this.#live(dt, b, who, speed, y ?? { x: o.x, z: o.z, plots: [], drawn: 0, fire: false });
+        const d = Math.hypot(b.x - o.x, b.z - o.z);
+        if (o.room && d > o.room) {
+          // walled in
+          b.x = o.x + ((b.x - o.x) / d) * o.room;
+          b.z = o.z + ((b.z - o.z) / d) * o.room;
+          b.goal = null;
+        }
       }
       out.push(b);
     }

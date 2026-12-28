@@ -4,7 +4,7 @@
 //     roof: 'straw' | 'grass', ends: 'slope' | 'gable', hearth: { i, t } or nothing }
 import { STONE, WOOD, THATCH, STRAW, EARTH, GLOW, BURNT } from './homes.js';
 import { grassy } from './climbers.js';
-import { area, around, gables, inside, roof, strips } from './plan.js';
+import { area, around, gables, inset, inside, roof, strips } from './plan.js';
 import { hash } from './random.js';
 import { lost, straw, LEAKS, OPEN, WALLS } from './ruin.js';
 
@@ -105,6 +105,52 @@ export function hearthAt(plan, h) {
     top: max(H.top + 1.6, min(H.ridge + 0.55, H.top + 2.6)),
   };
 }
+// Small windows in wall i, as metres along it: in every wall that is long enough, where the door and the hearth leave room.
+export function windows(plan, i) {
+  const { L } = wall(plan.pts, i),
+    door = plan.door?.i === i ? plan.door.t : null,
+    l = door !== null ? [door - 1.7, door + 1.7] : L > 6.5 ? [L * 0.27, L * 0.73] : L > 2.6 ? [L * 0.5] : [];
+  return l.filter(t => t > 0.75 && t < L - 0.75 && !(plan.hearth?.i === i && abs(t - plan.hearth.t) < 1.15));
+}
+// Posts that hold up a wide roof in the middle, never before the hearth: [x, z, ...]. H: its heights.
+function posts(plan, { roof: { peaks, most } }) {
+  const got = [],
+    { hearth: q } = plan,
+    w = q && wall(plan.pts, q.i),
+    fire = q && [w.a[0] + w.u[0] * q.t + w.n[0], w.a[1] + w.u[1] * q.t + w.n[1]];
+  if (most > 2.9)
+    for (const p of [...peaks].sort((a, c) => c[2] - a[2]))
+      if (
+        p[2] > 2.4 &&
+        inside(plan.pts, p[0], p[1]) &&
+        !(fire && hypot(fire[0] - p[0], fire[1] - p[1]) < 1.9) &&
+        got.every(g => hypot(g[0] - p[0], g[1] - p[1]) > 2.6)
+      )
+        got.push(p);
+  return got;
+}
+// The room as whoever furnishes it needs it, in the building's own frame, heights from where it stands. pts: along the inside of the walls;
+// floor, top: where it stands on, and where the roof begins; door, windows: { x, z, yaw (looking out), wide }; posts: [x, z];
+// hearth: { x, z, yaw (looking into the room), wide, deep } or null.
+export function room(plan, h) {
+  const H = heights(plan, h),
+    on = (i, t, s) => {
+      const w = wall(plan.pts, i);
+      return { x: w.a[0] + w.u[0] * t + w.n[0] * s, z: w.a[1] + w.u[1] * t + w.n[1] * s, yaw: w.yaw };
+    },
+    e = plan.hearth && on(plan.hearth.i, plan.hearth.t, 0);
+  return {
+    pts: inset(plan.pts, 0.17),
+    floor: H.base,
+    top: H.top,
+    door: { ...on(plan.door.i, plan.door.t, 0), wide: DOOR.wide },
+    windows: plan.pts.flatMap((_, i) =>
+      windows(plan, i).map(t => ({ ...on(i, t, 0), wide: 0.6, low: 1.05 })),
+    ),
+    posts: posts(plan, H).map(p => [p[0], p[1]]),
+    hearth: e ? { ...e, yaw: e.yaw + Math.PI, wide: 1.7, deep: 1.2 } : null,
+  };
+}
 export function draw(b, k, o, h) {
   const { plan } = o,
     { worn = 0, burnt = 0 } = k < 1 ? {} : o,
@@ -161,16 +207,7 @@ export function draw(b, k, o, h) {
       }
     });
     if (door !== null) holes.push([door - DOOR.wide / 2, door + DOOR.wide / 2, -1, DOOR.high + 0.02]);
-    // a small window in every wall that is long enough, where the door leaves room for it
-    for (const t of door === null
-      ? w.L > 6.5
-        ? [w.L * 0.27, w.L * 0.73]
-        : w.L > 2.6
-          ? [w.L * 0.5]
-          : []
-      : [door - 1.7, door + 1.7])
-      if (t > 0.75 && t < w.L - 0.75 && !(plan.hearth?.i === i && abs(t - plan.hearth.t) < 1.15))
-        holes.push([t - 0.3, t + 0.3, 1.05, 1.62]);
+    for (const t of windows(plan, i)) holes.push([t - 0.3, t + 0.3, 1.05, 1.62]);
     const spans = (y0, y1) => {
       let l = [[from, to]];
       for (const [t0, t1, a, c] of holes)
@@ -405,24 +442,12 @@ function cover(b, H, r, seed, plan, { worn = 0, patched = 0, burnt = 0 }, old) {
       }
   });
   // a wide roof is held up in the middle, from the floor
-  if (most > 2.9 && worn < WALLS + 0.05) {
-    const got = [],
-      { hearth: q } = plan,
-      w = q && wall(plan.pts, q.i),
-      fire = q && [w.a[0] + w.u[0] * q.t + w.n[0], w.a[1] + w.u[1] * q.t + w.n[1]];
-    for (const p of [...peaks].sort((a, c) => c[2] - a[2]))
-      if (
-        p[2] > 2.4 &&
-        inside(plan.pts, p[0], p[1]) &&
-        got.every(g => hypot(g[0] - p[0], g[1] - p[1]) > 2.6)
-      ) {
-        got.push(p);
-        b.block(p[0], H.lo - 0.4, p[1], 0.26, y(p[2]) - 0.1 - H.lo + 0.4, 0.26, {
-          mat: WOOD,
-          yaw: p[0] + p[1],
-        });
-      }
-  }
+  if (worn < WALLS + 0.05)
+    for (const p of posts(plan, H))
+      b.block(p[0], H.lo - 0.4, p[1], 0.26, y(p[2]) - 0.1 - H.lo + 0.4, 0.26, {
+        mat: WOOD,
+        yaw: p[0] + p[1],
+      });
   return lawn;
 }
 // Sawn boards, level and with air under them; or the ground itself, cleared and trodden hard, going up and down as it does.

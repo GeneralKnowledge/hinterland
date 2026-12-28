@@ -68,3 +68,14 @@ test('it rains into an old cabin, more every year, and a ruin has no roof at all
     assert.ok(l[2] < 1 && l[2] > 0.2 && l[3] < l[2] && l[4] < 0.1, `${kind} ${l}`);
   }
 });
+test('whoever furnishes a cabin can ask for the room in it', async () => {
+  const { room } = await import('base/shaped.js'),
+    { inside, area } = await import('base/plan.js'),
+    plan = { pts: [[-4, -4], [4, -4], [4, 4], [-4, 4]], trees: [0, 0, 0, 0], door: { i: 0, t: 4 }, floor: 'boards', roof: 'straw', ends: 'slope', hearth: { i: 2, t: 4 } }, // prettier-ignore
+    r = room(plan, () => 0);
+  assert.ok(area(r.pts) < 64 && area(r.pts) > 55);
+  assert.ok(r.windows.length >= 3 && r.posts.every(p => inside(r.pts, ...p)));
+  // into the room from the hearth, out of it from the door
+  assert.ok(inside(r.pts, r.hearth.x - Math.sin(r.hearth.yaw), r.hearth.z - Math.cos(r.hearth.yaw)));
+  assert.ok(!inside(r.pts, r.door.x - Math.sin(r.door.yaw), r.door.z - Math.cos(r.door.yaw)));
+});

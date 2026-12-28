@@ -114,6 +114,9 @@ export class Loners {
   }
   // Who lives there: one, and by the water often two. Somebody else moves in some time after one was killed.
   who(e, i, day) {
+    // in the hut of whoever is playing there is only the other one
+    const own = this.g.life?.lives(e.o.id, i);
+    if (own === null) return null;
     const dead = this.g.ledger.deeds({ kind: 'killed alone', to: e.o.id + '/' + i }, 9),
       last = dead[0];
     if (last && day - last.day < EMPTY) return null;
@@ -135,10 +138,11 @@ export class Loners {
         dye: pick([0, 6, 9, 10, 11, 12, 2, 14], id, 5),
         seat: e.o.id + '/' + i,
       };
+    if (own) Object.assign(p, own);
     return p;
   }
   pair(e) {
-    return e.o.kind === 'fish' && hash(e.o.k, 6, 1532) < 0.6;
+    return !!this.g.life?.lives(e.o.id, 1) || (e.o.kind === 'fish' && hash(e.o.k, 6, 1532) < 0.6);
   }
   // What is underfoot: the boards of a landing stage, or of the step before the door.
   #under(x, z) {
@@ -365,6 +369,8 @@ export class Loners {
   #say({ p }, n) {
     const gone = this.g.ledger.deeds({ kind: 'killed alone', to: p.seat }, 1)[0];
     if (this.world.s.you.alone < -0.2) return 'Go away. Please.';
+    const own = this.g.life?.says(p, n);
+    if (own) return own;
     if (gone && n === 0) return 'It stood empty when I came. There was still a cup on the table.';
     const l = SAY[p.job];
     return l[(n + Math.floor(hash(p.id, 7, 1532) * l.length)) % l.length];

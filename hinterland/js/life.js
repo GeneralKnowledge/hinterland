@@ -1,0 +1,141 @@
+// Whose life one is living. A kind of life (js/life/*.js) is a class: static id, title, about (for the page where one chooses), score(set) (how
+// good a story a world holds for it) and begin(g) (what is kept of it, one plain object in st.life). Made from that object it has
+//   kind, name, home { x, z }, side     who one is, for anybody who wants to know
+//   start(), opening()                  where one begins, and what one knows by then
+//   update(dt, how), hands(st), strike(), word    each frame; what is in reach; the big button, and what is on it, or nothing
+//   says(p, n), notes(), marks(), loads()         what others say of it; the page about oneself; the map; what one carries
+//   end()                               somebody else's life begins
+// All but the first line may be left out. Nobody in particular is a life too: then st.life is null and everything is as it always was.
+import { Leaf } from 'base/leaf.js';
+import { Fisher } from './life/fisher.js';
+import { King } from './life/king.js';
+import { Bandit } from './life/bandit.js';
+import { Merchant } from './life/merchant.js';
+import { seek } from './life/seek.js';
+
+const KINDS = [Fisher, Merchant, Bandit, King];
+export class Life {
+  constructor(g) {
+    this.g = g;
+    this.raw = null;
+    this.one = null;
+    this.lines = [];
+    this.leaf = new Leaf({ title: () => this.title, lines: () => this.lines, onShut: () => this.shut() });
+  }
+  // The life there is now. A game that is taken up again, or set aside for a test, brings another object with it.
+  get now() {
+    const { life } = this.g.st;
+    if (life !== this.raw) {
+      this.one?.end?.();
+      const K = life && KINDS.find(k => k.id === life.kind);
+      this.raw = life;
+      this.one = K ? new K(this.g, life) : null;
+    }
+    return this.one;
+  }
+  // ---- choosing
+  #page(title, lines, shut) {
+    this.title = title;
+    this.leaf.el.querySelector('.shut').hidden = !shut;
+    this.shut = shut ?? (() => {});
+    this.lines = lines;
+    if (this.g.shell.sheet === this.leaf) this.leaf.start();
+    else this.g.shell.aside(this.leaf);
+  }
+  // o: { nobody(): to begin as nobody in particular, back(): when it is shut again, done(): one is there }
+  choose(o) {
+    this.#page(
+      'Who will you be?',
+      [
+        ...KINDS.flatMap(K => [{ act: [K.title, () => this.begin(K, o)] }, { text: '', small: K.about }]),
+        { act: ['Nobody in particular', () => o.nobody()], quiet: true },
+        { text: '', small: 'A cloak, an axe, and every road there is.' },
+      ],
+      o.back,
+    );
+  }
+  async begin(K, o = {}) {
+    if (this.busy) return;
+    this.busy = true;
+    const { g } = this,
+      wait = () => new Promise(r => setTimeout(r)),
+      show = (text, small) => this.#page(K.title, [{ text, small }]);
+    try {
+      const { set, trade } = g.roads;
+      show('Looking for a world where something is going on.');
+      await wait();
+      const best = o.seed
+        ? { seed: o.seed, seen: 1 }
+        : await seek({
+            set,
+            date: g.era0 + 0.09,
+            score: K.score(set, trade),
+            seed: () => 1 + Math.random() * 1e6,
+            wait,
+            on: n =>
+              show(
+                'Looking for a world where something is going on.',
+                `${n} ${n === 1 ? 'world' : 'worlds'} lived through so far.`,
+              ),
+          });
+      show('Found one.', `The best of ${best.seen}. A moment, while its people wake up.`);
+      await new Promise(r => setTimeout(r, 60));
+      g.afresh(best.seed);
+      g.st.life = K.begin(g);
+      const { now } = this;
+      g.visit(now.start());
+      now.update(0, { day: g.date(), rain: 0, playing: false, rate: 1 });
+      g.visit(now.start()); // the house stands now, so its door can be found
+      this.#page(now.name, [
+        ...now.opening().map(text => ({ text })),
+        { act: ['Begin', () => (o.done ? o.done() : g.shell.play())] },
+      ]);
+    } finally {
+      this.busy = false;
+    }
+  }
+  // ---- what the rest of the game asks
+  update(dt, how) {
+    const { now, g } = this;
+    now?.update?.(dt, how);
+    if (how.playing) g.shell.offer('strike', now?.word ?? 'Strike');
+  }
+  get aboard() {
+    return this.now?.aboard ?? null;
+  }
+  row(dt, want) {
+    this.now.water.row(dt, want);
+  }
+  // On a seat of one's own.
+  get sits() {
+    return !!this.aboard || !!this.now?.sits;
+  }
+  strike() {
+    return !!this.now?.strike?.();
+  }
+  hands(st) {
+    return this.now?.hands?.(st) ?? [];
+  }
+  says(...of) {
+    return this.now?.says?.(...of) ?? null;
+  }
+  notes() {
+    return this.now?.notes?.() ?? [];
+  }
+  marks() {
+    return this.now?.marks?.() ?? [];
+  }
+  loads() {
+    return this.now?.loads?.() ?? [];
+  }
+  // Is that gang one's own?
+  pals(gang) {
+    return !!this.now?.pals?.(gang);
+  }
+  lives(id, i) {
+    return this.now?.lives?.(id, i);
+  }
+  boatAt(id) {
+    return this.now?.boatAt?.(id);
+  }
+}

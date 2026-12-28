@@ -14,13 +14,19 @@ export const PACE = [
 // st: { yaw, first }; one: the figure; body: the Walker. looked: seconds since the player last moved the look. Returns what to give body.step().
 export function gait(dt, want, { st, one, body, looked = 9 }) {
   const P = PACE[+st.first],
-    aim = one.aim;
+    aim = one.aim,
+    lame = one.lame ? 0.62 : 1; // a leg that has been hit
   // behind a raised shield, or with a bow drawn, nobody runs
   Object.assign(body, {
-    walk: P.walk * (one.slow ? 0.65 : 1),
-    jog: one.slow ? P.walk : P.jog,
+    walk: P.walk * (one.slow ? 0.65 : 1) * lame,
+    jog: (one.slow ? P.walk : P.jog) * lame,
     stride: P.stride,
   });
+  if (one.shove) {
+    body.vx += one.shove[0];
+    body.vz += one.shove[1];
+    one.shove = null;
+  }
   // Striking at somebody (fight.js): the body turns to them whatever the thumb says, and takes the step that is missing, unless it is pulled away.
   if (aim) {
     const push = Math.min(1, Math.hypot(want.x, want.z)),
@@ -28,7 +34,7 @@ export function gait(dt, want, { st, one, body, looked = 9 }) {
       away = push > 0.4 && Math.cos(way - aim.yaw) < -0.2;
     if (st.first) one.yaw = st.yaw;
     else one.yaw += Math.max(-14 * dt, Math.min(14 * dt, wrap(aim.yaw - one.yaw)));
-    const go = aim.go > 0 && !away,
+    const go = aim.go > 0 && (!away || aim.sure),
       off = (go ? aim.yaw : way) - one.yaw,
       k = go ? 1 : push * 0.5;
     if (go) body.walk = aim.go;

@@ -253,7 +253,7 @@ export class Outskirts extends Part {
         boat(b, { ...o, k });
         return b;
       },
-      kinds = [make({ out: true }, 0), make({}, 1)];
+      kinds = [make({ out: true }, 0), make({}, 1), make({ bare: true }, 1)];
     this.hull = kinds[1].solids;
     const geometries = kinds.map(b => b.geometry());
     return Array.from({ length: n }, () => {
@@ -353,7 +353,7 @@ export class Outskirts extends Part {
   around(x, z, r) {
     const l = this.things.around(x, z, r).concat(this.homes.around(x, z, r));
     for (const b of this.boats)
-      if (b.at.y > -900 && Math.hypot(b.at.x - x, b.at.z - z) < r + 4)
+      if (b.at.y > -900 && !(b.own && this.g.life.aboard) && Math.hypot(b.at.x - x, b.at.z - z) < r + 4)
         l.push({ d: { ...b.at, yaw: b.on[0].rotation.y }, solids: this.hull, rooms: [] });
     return l;
   }
@@ -368,6 +368,8 @@ export class Outskirts extends Part {
   }
   // Where a fisherman's boat is at this time of day: out at first light, over to another place later on, home in the afternoon.
   boatAt(e, day) {
+    const own = this.g.life?.boatAt(e.o.id); // whoever is playing has rowed it somewhere, or lost it
+    if (own !== undefined) return own;
     const { o, to } = e,
       l = o.lake,
       h = (q, d = 0) => hash(o.k, q + 10 * d, 1521),
@@ -456,14 +458,15 @@ export class Outskirts extends Part {
       );
     this.near4 = all.slice(0, 4);
     let n = 0;
-    const show = (x, z, y, yaw, out, k) => {
+    const show = (x, z, y, yaw, kind, k) => {
       const b = this.boats[n++];
       if (!b) return;
+      b.own = kind === 2;
       b.at.x = x;
       b.at.z = z;
       b.at.y = y + 0.03 * Math.sin(t * 1.1 + k);
       b.on.forEach((m, i) => {
-        m.visible = !!out === (i === 0);
+        m.visible = i === kind;
         m.rotation.set(
           0.018 * Math.sin(t * 0.9 + k),
           yaw + 0.03 * Math.sin(t * 0.31 + k),
@@ -474,11 +477,14 @@ export class Outskirts extends Part {
     for (const e of all)
       if (e.o.kind === 'fish') {
         const b = (e.boat = this.boatAt(e, day)),
-          y = (b.y = e.o.level + 0.01);
-        show(b.x, b.z, y, b.yaw, b.out, e.o.k % 7);
-        if (hash(e.o.k, 1, 1522) < 0.6) {
+          y = e.o.level + 0.01;
+        if (b) {
+          b.y = y;
+          show(b.x, b.z, y, b.yaw, b.bare ? 2 : b.out ? 0 : 1, e.o.k % 7);
+        }
+        if (!b?.bare && hash(e.o.k, 1, 1522) < 0.6) {
           const [x, z] = e.to(e.end.x - 1.6, e.end.z + 3.4);
-          show(x, z, y, e.o.yaw + Math.PI + 0.12, false, (e.o.k % 5) + 2);
+          show(x, z, y, e.o.yaw + Math.PI + 0.12, 1, (e.o.k % 5) + 2);
         }
       }
     for (; n < this.boats.length; n++) {

@@ -124,14 +124,16 @@ export class Sound {
     this.veil.frequency.setTargetAtTime(18000 * (420 / 18000) ** Math.min(1, k), c.currentTime, s);
   }
   update(s) {
-    // gust 0..1, storm 0..1, inside 0..1, slide 0..1, height above the hollows 0..1
+    // gust 0..1, storm 0..1, inside 0..1, slide 0..1, height above the hollows 0..1. bed: how much of the plain wind there is to be, for a game
+    // that has recorded wind over it (nature.js).
     if (!this.ctx) return;
     const t = this.ctx.currentTime,
       set = (p, v, k = 0.4) => p.setTargetAtTime(v, t, k),
-      o = 1 - 0.8 * s.inside;
-    set(this.low.g, (0.1 + 0.34 * s.gust + 0.7 * s.storm) * (1 - 0.45 * s.inside));
+      o = 1 - 0.8 * s.inside,
+      bed = s.bed ?? 1;
+    set(this.low.g, ((0.1 + 0.34 * s.gust) * bed + 0.7 * s.storm) * (1 - 0.45 * s.inside));
     set(this.low.f, 130 + 180 * s.gust + 160 * s.storm);
-    set(this.mid.g, (0.02 + 0.22 * s.gust * s.gust * (0.4 + 0.6 * s.high) + 0.5 * s.storm) * o);
+    set(this.mid.g, ((0.02 + 0.22 * s.gust * s.gust * (0.4 + 0.6 * s.high)) * bed + 0.5 * s.storm) * o);
     set(this.mid.f, 330 + 420 * s.gust);
     set(this.hiss.g, (0.05 * s.gust * s.gust + 0.5 * s.storm) * o);
     set(this.slip.g, 0.8 * s.slide, 0.12);
@@ -151,7 +153,7 @@ export class Sound {
   // A bird, from its size and a number that stays its own: a few notes that slide. kind: song or alarm. near 0..1.
   bird(kind, size, own, near, pan = 0) {
     const c = this.ctx;
-    if (!c || near < 0.02) return;
+    if (!c || near < 0.02 || this.nature?.bird(kind, size, own, near, pan)) return; // nature.js has real ones
     const t = c.currentTime + 0.02,
       out = c.createGain(),
       p = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
@@ -354,7 +356,32 @@ export class Sound {
     o.start(t);
     o.stop(t + 1.2);
   }
-  // kind: sand, gravel or stone. loud: 1 is an ordinary step.
+  // Something hard on boards, a shield or a door: loud 0..1.
+  knock(loud, pan = 0) {
+    const c = this.ctx;
+    if (!c || loud < 0.02) return;
+    const t = c.currentTime,
+      p = c.createStereoPanner(),
+      k = 0.9 + 0.2 * Math.random();
+    p.pan.value = pan;
+    p.connect(this.out);
+    for (const [f, v, long] of [
+      [148, 0.75, 0.16],
+      [317, 0.34, 0.09],
+      [690, 0.12, 0.05],
+    ]) {
+      const o = c.createOscillator(),
+        g = c.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(f * k * 1.25, t);
+      o.frequency.exponentialRampToValueAtTime(f * k, t + 0.03);
+      g.gain.setValueAtTime(v * loud, t);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + long);
+      o.connect(g).connect(p);
+      o.start(t);
+      o.stop(t + long + 0.02);
+    }
+  }
   // Iron on iron, or on something softer: loud 0..1.
   clang(loud, pan = 0) {
     const c = this.ctx;

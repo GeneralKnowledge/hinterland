@@ -20,56 +20,59 @@ export function beaten(g) {
     sound,
     stops: (x, y, z) => g.solidAt(x, y, z),
     onOut: o =>
-      g.shell.blink(() => {
-        // whoever did it takes what they want and leaves
-        st.T += 0.35 + 0.3 * Math.random();
-        const lost = [];
-        if (st.sword && st.sword !== AXE && Math.random() < 0.6) {
-          lost.push(ARMS[st.sword].short.toLowerCase());
-          disarm(st, st.sword);
-        }
-        if (st.shield && Math.random() < 0.3) {
-          st.shield = 0;
-          lost.push('shield');
-        }
-        if (st.wear && Math.random() < 0.4) {
-          strip(st, WEAR.helmet | WEAR.plates);
-          lost.push('armour');
-        }
-        const words = !o?.says && roads.beaten(o);
-        for (const p of folk()) p.advance();
-        fight.wake();
-        const h = villages().reduce(
-            (a, b) => (!a || Math.hypot(b.x - st.x, b.z - st.z) < Math.hypot(a.x - st.x, a.z - st.z) ? b : a),
-            null,
-          ),
-          a = h && Math.hypot(h.x - st.x, h.z - st.z) < 110 ? Math.atan2(st.x - h.x, st.z - h.z) : null,
-          r = Math.random() * 6.283,
-          gate = cities
-            .filter(here)
-            .map(c => c.outside(st.x, st.z))
-            .find(Boolean);
-        g.visit(
-          gate ??
-            (a === null
-              ? { x: st.x + Math.sin(r) * 60, z: st.z + Math.cos(r) * 60, yaw: r, pitch: 0 }
-              : { x: h.x + Math.sin(a) * 118, z: h.z + Math.cos(a) * 118, yaw: a + Math.PI, pitch: 0 }),
-        );
-        g.shell.hint(
-          o?.says
-            ? o.says
-            : gate
-              ? 'You wake outside the gate, in the dust. Nobody has come to help you up.'
-              : words
-                ? `You wake where they left you. ${words}`
-                : lost.length
-                  ? `${WAKE[most(st.x, st.z)].split('.')[0]}. Your ${lost.join(' and ')} ${lost.length > 1 ? 'are' : 'is'} gone.`
-                  : o?.world?.kin(o.p) === 'machine'
-                    ? 'You wake where you fell. You have been put down neatly, with your hands folded.'
-                    : WAKE[most(st.x, st.z)],
-          7,
-        );
-      }),
+      o?.world?.out
+        ? g.shell.blink(o.world.out)
+        : g.shell.blink(() => {
+            // whoever did it takes what they want and leaves
+            st.T += 0.35 + 0.3 * Math.random();
+            const lost = [];
+            if (st.sword && st.sword !== AXE && Math.random() < 0.6) {
+              lost.push(ARMS[st.sword].short.toLowerCase());
+              disarm(st, st.sword);
+            }
+            if (st.shield && Math.random() < 0.3) {
+              st.shield = 0;
+              lost.push('shield');
+            }
+            if (st.wear && Math.random() < 0.4) {
+              strip(st, WEAR.helmet | WEAR.plates);
+              lost.push('armour');
+            }
+            const words = !o?.says && roads.beaten(o);
+            for (const p of folk()) p.advance();
+            fight.wake();
+            const h = villages().reduce(
+                (a, b) =>
+                  !a || Math.hypot(b.x - st.x, b.z - st.z) < Math.hypot(a.x - st.x, a.z - st.z) ? b : a,
+                null,
+              ),
+              a = h && Math.hypot(h.x - st.x, h.z - st.z) < 110 ? Math.atan2(st.x - h.x, st.z - h.z) : null,
+              r = Math.random() * 6.283,
+              gate = cities
+                .filter(here)
+                .map(c => c.outside(st.x, st.z))
+                .find(Boolean);
+            g.visit(
+              gate ??
+                (a === null
+                  ? { x: st.x + Math.sin(r) * 60, z: st.z + Math.cos(r) * 60, yaw: r, pitch: 0 }
+                  : { x: h.x + Math.sin(a) * 118, z: h.z + Math.cos(a) * 118, yaw: a + Math.PI, pitch: 0 }),
+            );
+            g.shell.hint(
+              o?.says
+                ? o.says
+                : gate
+                  ? 'You wake outside the gate, in the dust. Nobody has come to help you up.'
+                  : words
+                    ? `You wake where they left you. ${words}`
+                    : lost.length
+                      ? `${WAKE[most(st.x, st.z)].split('.')[0]}. Your ${lost.join(' and ')} ${lost.length > 1 ? 'are' : 'is'} gone.`
+                      : o?.world?.kin(o.p) === 'machine'
+                        ? 'You wake where you fell. You have been put down neatly, with your hands folded.'
+                        : WAKE[most(st.x, st.z)],
+              7,
+            );
+          }),
   });
 
   fight.onAir = (yaw, hands, more) => craft.chop(yaw, hands, more);

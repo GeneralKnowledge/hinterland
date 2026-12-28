@@ -5,9 +5,9 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as SH from './glsl.js';
 import { smooth, lerp } from './random.js';
-import { PARTS, LANDS } from './moves.js';
 import { STUFF, head as skull, locks, hand } from './anatomy.js';
 import { ANKLE, TIP, HIGH, along, rolled } from './steps.js';
+import { PART, PARTS, LANDS, Jolts } from './moves.js';
 
 const CLOAK = 0,
   TUNIC = 1,
@@ -270,17 +270,48 @@ export class Traveller {
         x[k + 2] = o[k + 2] = p.z + r[1] * c[0] - f[1] * c[2];
       }
   }
+  // Moved along by whatever they sit in, such as a boat: feet and cloak come too, and no step is taken.
+  carry(dx, dy, dz) {
+    const d = [dx, dy, dz];
+    for (const q of this.feet) {
+      for (let i = 0; i < 3; i++) q.at[i] += d[i];
+      for (const l of [q.land, q.from]) {
+        l.x += dx;
+        l.y += dy;
+        l.z += dz;
+      }
+    }
+    this.ride += dy;
+    for (const l of [this.cloth.x, this.cloth.o]) for (let i = 0; i < l.length; i++) l[i] += d[i % 3];
+    this.was.x += dx;
+    this.was.z += dz;
+    this.home.x += dx;
+    this.home.y += dy;
+    this.home.z += dz;
+  }
   // A recorded movement, once: a blow, a stagger. lands: in how many seconds a blow should arrive. hold: stay as it ends, until place() or play() again.
-  play(name, { lands, hold = false, rate = 1, arms = false } = {}) {
+  // from, to: which stretch of it, 0 to 1. whole: the legs too, also on the move.
+  play(name, { lands, hold = false, rate = 1, arms = false, from = 0, to = 1, whole = false } = {}) {
     if (this.moves?.has(name))
       this.act = {
         name,
-        t: 0,
+        t: from * this.moves.long(name),
+        whole,
         rate: lands && LANDS[name] ? LANDS[name] / lands : rate,
-        long: this.moves.long(name),
+        long: to * this.moves.long(name),
         hold,
         arms,
       };
+  }
+  // A blow is felt. hit: { part, side } (solid.js); dx, dz: which way it went; force: 1 is a good one.
+  feel(hit, dx, dz, force) {
+    const c = Math.cos(this.yaw),
+      s = Math.sin(this.yaw);
+    (this.jolts ??= new Jolts()).push(hit, c * dx - s * dz, s * dx + c * dz, force);
+  }
+  // Their own blow has been turned aside: the arm comes back the way it went.
+  rebound() {
+    if (this.act) this.act.back = 0.16;
   }
   // body: the Walker. under(x, z, y): the height of what a foot would stand on. onPlant(x, z, yaw, side) each time one lands.
   // sit 0..1 kneels; air: off the ground; wind [x, z] in metres a second; slope [dy/dx, dy/dz] underfoot.
@@ -707,7 +738,7 @@ export class Traveller {
   }
   // Arms that are busy with something held up, whatever the rest of the body does (fight.js says what): a shield or a weapon in the way of a blow (guard, 0 to 1), or
   // a bow or crossbow pointed at something (up: 0 to 1, draw: how far the string is back, pitch).
-  #hold(S, { guard = 0, shield, both, shot, up = 0, draw = 0, pitch = 0 }) {
+  #hold(S, { guard = 0, shield, both, shot, up = 0, draw = 0, pitch = 0, high = 0, side = 0 }) {
     if (guard < 0.01 && up < 0.01) return;
     const { F, R } = S,
       Y = [0, 1, 0],
@@ -765,7 +796,7 @@ export class Traveller {
     } else if (shield) {
       reach(
         0,
-        add(add(add(S.chest, F, 0.36), R, -0.03), S.Up, 0.03),
+        add(add(add(S.chest, F, 0.36), R, -0.03 + 0.12 * side), S.Up, 0.03 + (high < 0 ? 0.42 : 0.2) * high),
         guard,
         add(
           R.map(v => -v),
@@ -774,7 +805,7 @@ export class Traveller {
         ),
       );
     } else {
-      const hand = add(add(add(S.chest, F, 0.34), R, 0.14), S.Up, -0.02);
+      const hand = add(add(add(S.chest, F, 0.34), R, 0.14), S.Up, -0.02 + (high < 0 ? 0.36 : 0.2) * high);
       reach(1, hand, guard, add(R, Y, -0.9));
       if (both)
         reach(
@@ -834,18 +865,36 @@ export class Traveller {
     if (act) {
       // for a moment nothing moves as a blow meets something
       if (this.caught > 0) this.caught -= dt;
-      else act.t += dt * act.rate;
+      else act.t += dt * act.rate * (act.back ? -0.55 : 1);
+      if (act.back && !(this.caught > 0) && (act.back -= dt) <= 0) act.t = act.long;
       const end = (act.long - act.t) / act.rate;
       w = Math.min(1, act.t / act.rate / 0.07) * (act.hold ? 1 : smooth(0, 0.22, end));
       if (!act.hold && end <= 0) {
         this.act = null;
         w = 0;
       } else {
-        legs = act.arms ? 0 : w * (1 - Math.min(1, go * 1.5));
-        M.mix(A, M.sample(act.name, act.t, B), w, act.arms ? UP : legs > 0.5 ? null : UP);
+        legs = act.arms ? 0 : act.whole ? w : w * (1 - Math.min(1, go * 1.5));
+        M.sample(act.name, act.t, B);
+        if (act.up) M.raise(B, act.name, act.up * Math.min(1, act.t / 0.15));
+        M.mix(A, B, w, act.arms ? UP : legs > 0.5 ? null : UP);
       }
     }
     this.touch?.(A, M); // whoever moves this body may bend the pose once more: base/doer.js does
+    // thrown forward at somebody, arms first
+    this.dives = (this.dives ?? 0) + ((this.dive ? 1 : 0) - (this.dives ?? 0)) * (1 - Math.exp(-dt * 16));
+    if (this.dives > 0.01) {
+      const k = this.dives;
+      M.spin(A, UPPER, [1, 0, 0], -0.95 * k);
+      M.spin(A, [PART.hips], [1, 0, 0], -0.5 * k);
+      for (const [i, s] of [
+        [0, -1],
+        [1, 1],
+      ]) {
+        M.point(A, PART.armL + i, [0.25 * s, -0.25, -1], [1, 0, 0], k);
+        M.point(A, PART.foreL + i, [-0.2 * s, -0.05, -1], [1, 0, 0], k);
+      }
+    }
+    this.jolts?.bend(M, A, dt);
     const at = M.write(A, out, 0),
       y = this.yaw,
       c = Math.cos(y),

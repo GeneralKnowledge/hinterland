@@ -103,6 +103,7 @@ async function arms() {
     const home = { x: st.x, z: st.z, T: st.T },
       luck = Math.random,
       r = {};
+    let met = null; // whom something has met, also where they had an axe of their own in its way
     // somebody d away in the direction a, looked at; alone: nobody else is about
     const before = (i, d, a = 0.2) => {
       crowd.clear();
@@ -119,16 +120,20 @@ async function arms() {
       one.place(st, a);
       o.p.health = 9;
       Object.assign(fight, { t: 9, wait: 0, aims: null });
+      met = null;
       return o;
     };
     const people = o => g.folk().find(l => l.people.list.includes(o)).people;
+    for (const { people: P } of g.folk()) {
+      const { landed } = P;
+      P.landed = (who, ...a) => ((met = who), landed.call(P, who, ...a));
+    }
     r.melee = [0, 1, 2, 3, 4, 5, 6].filter(i => {
       const o = before(i, 1.7);
       fight.strike();
       run(18);
-      const hit = o.p.health < 9;
       o.p.health = 1;
-      return hit;
+      return met === o;
     }).length;
     // every move of every one of them: it is seen, it is that weapon's own, and it lands
     r.moves = [];
@@ -142,8 +147,7 @@ async function arms() {
         run(2);
         const seen = one.act?.name;
         run(20);
-        if (seen !== name || !(o.p.health < 9))
-          r.moves.push(`${ARMS[i].short} ${k + 1}: ${seen}, ${o.p.health}`);
+        if (seen !== name || met !== o) r.moves.push(`${ARMS[i].short} ${k + 1}: ${seen}, ${o.p.health}`);
         o.p.health = 1;
       }
     Math.random = () => 0.4; // no bad luck
@@ -163,7 +167,7 @@ async function arms() {
           run(32);
           fight.loose();
           run(30);
-          const hit = crowd.list.some(q => q.p.health > 5 && q.p.health < 9) || o.p.health < 9;
+          const hit = !!met;
           for (const q of crowd.list) if (q.p.health > 1) q.p.health = 1;
           return hit;
         }).length,
@@ -424,7 +428,14 @@ async function contact() {
     r.bent = [];
     r.soon = 0; // how often it was too early, and had to wait
     const whole = () =>
-      [st.x, st.z, one.yaw, ...one.J.arms.flat(2), ...one.J.neck, ...one.J.head].every(Number.isFinite);
+      [
+        st.x,
+        st.z,
+        one.yaw,
+        ...one.J.arms.flat(2).filter(v => v !== undefined),
+        ...one.J.neck,
+        ...one.J.head,
+      ].every(Number.isFinite);
     for (let gap = 1; gap < 30 && !r.bent.length; gap++) {
       stay(0);
       fight.strike();

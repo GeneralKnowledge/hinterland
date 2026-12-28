@@ -18,6 +18,8 @@
 //   walk: [[x, z], ...],      the traveller walks this way, in the frame of `from`. pace: metres a second (1.4). It brings `who` with it
 //   hold: 0,                  what is in their hand, by its number in base/arms.js; nothing, unless the shot says so
 //   cast: { baker: (g, d) => d.near(o => o.p.job === 'baker') },   names for whoever else is followed. 'hero' is always the traveller
+//                             walk and cam may both be (g, d) => what they are, for a way that is found in the country, such as a road
+//   alone: true,              nobody else is on the road for as long as it lasts
 //   tall: { ... },            what is different when the picture is higher than it is wide, as on a telephone held upright
 //   play: true,               the game takes them for played: they walk by g.body and the days go on
 //   set(g, d), each(g, t, dt, d), late(g, t, dt, d), end(g, d) }   anything else; t in seconds
@@ -441,12 +443,16 @@ export class Director {
     this.at = new Map();
     this.shift = 0;
     this.path = null;
-    this.keys = shot.cam;
-    const n = this.keys.length;
-    this.T = this.keys.map((q, i) => q.t ?? (n > 1 ? i / (n - 1) : 0));
     const f = (typeof shot.from === 'function' ? shot.from(g) : shot.from) ?? { x: 0, z: 0, y: 0 };
     this.frame = { yaw: 0, ...f, y: f.y ?? sample(f.x, f.z) };
-    this.hero = !!(shot.who || shot.walk);
+    const made = v => (typeof v === 'function' ? v(g, this) : v),
+      way = made(shot.walk);
+    this.keys = made(shot.cam);
+    const n = this.keys.length;
+    this.T = this.keys.map((q, i) => q.t ?? (n > 1 ? i / (n - 1) : 0));
+    this.hero = !!(shot.who || way);
+    const { crowd } = g;
+    if (shot.alone) crowd.show = (l, dt) => Object.getPrototypeOf(crowd).show.call(crowd, [], dt);
     g.shell.playing = !!(shot.play || shot.walk);
     st.night = null;
     st.T = this.#hour();
@@ -461,7 +467,7 @@ export class Director {
     this.want ??= hands.want;
     hands.want = () => ({ x: 0, z: 0, jog: false });
     if (this.hero) {
-      const w = shot.walk?.map(([x, z]) => this.place([x, 0, z])).map(p => [p[0], p[2]]),
+      const w = way?.map(([x, z]) => this.place([x, 0, z])).map(p => [p[0], p[2]]),
         a = w?.[0] ?? [this.frame.x, this.frame.z],
         b = w?.[1];
       g.visit({ x: a[0], z: a[1], yaw: b ? Math.atan2(a[0] - b[0], a[1] - b[1]) : this.frame.yaw, pitch: 0 });
@@ -542,6 +548,7 @@ export class Director {
       U.uMan.value.w = 1;
     } else {
       one.mesh.visible = stage.bodySeen = false;
+      for (const m of [g.fight.mesh, g.fight.board, g.fight.pack]) m.visible = false; // what they carry, too
       U.uMan.value.w = 0;
     }
     if (fast && dt) {
@@ -579,6 +586,7 @@ export class Director {
     const { g, shot } = this;
     if (!shot) return;
     shot.end?.(g, this);
+    delete g.crowd.show;
     if (this.want) g.shell.hands.want = this.want;
     this.want = null;
     g.air.aurora?.(null);

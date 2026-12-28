@@ -163,7 +163,7 @@ export class Cinema {
       hide = setTimeout(() => {
         stop.classList.add('gone');
         el.classList.remove('seen');
-      }, 2500);
+      }, 4000);
     };
     el.setAttribute('aria-label', `The film ${title}`);
     el.onpointerdown = e => {

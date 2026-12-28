@@ -335,7 +335,7 @@ const LIVES = [
           { loaves, open } = s.s.shop;
         if (load) return `${p.name} is carrying ${load} to somebody who sent for it.`;
         if (h.trade === 'baker' && !o.hid && open) return loaves ? `${loaves === 1 ? 'One loaf' : `${loaves} loaves`} left to sell today.` : 'Nothing baked yet, or nothing left.'; // prettier-ignore
-        return o.hid ? `${p.name} is indoors.` : o.go ? `${p.name} is on the way somewhere.` : `Today is ${S.said.today()} in the street.`; // prettier-ignore
+        return o.hid ? `${p.name} is indoors.` : o.go ? `${p.name} is on the way somewhere.` : { market: 'It is market day.', 'an ordinary day': 'An ordinary day in the street.' }[S.said.today()] ?? `${p.name} is out in the street.`; // prettier-ignore
       },
     })),
   })),
@@ -538,6 +538,7 @@ const MOMENTS = [
     title: 'A cart on the road',
     about: 'Goods for another town, and a long way between here and there.',
     set(g, w) {
+      w.hour(0.15); // they rest at night
       g.roads.advance();
       const { trade } = g.roads,
         l = trade.s.parties.filter(p => p.kind === 'cart' && p.legs && !p.camp && !p.fight);

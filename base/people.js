@@ -415,7 +415,7 @@ export class People {
       add = (world, p, o) => {
         const d = Math.hypot(o.x - eye.x, o.z - eye.z);
         if (d > seen || world.age(p) < 1.5) return;
-        list.push({ ...this.look(world, p, o), d, y: up(o.x, o.z) });
+        list.push({ ...this.look(world, p, o), d, y: o.y ?? up(o.x, o.z) }); // y: for whoever stands on a floor
       };
     for (const world of worlds) {
       const { s } = world;

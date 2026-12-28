@@ -74,6 +74,7 @@ export const THINGS = {
         stick(b, [Math.sin(a) * 0.09, -0.03, Math.cos(a) * 0.09], [Math.sin(a) * 0.15, -0.42, Math.cos(a) * 0.15], 0.017, w); // prettier-ignore
       }
     },
+    grips: [{ at: [0.13, -0.3, 0], way: [1, 0, 0], r: 0.017 }], // by one of its legs
     end: [0, 0, 0],
   },
   // a pot that stands in the embers, stirred with a stick
@@ -85,17 +86,24 @@ export const THINGS = {
 };
 
 const stands = (thing, [x, y, z]) => ({ thing, hands: [], fixed: true, keys: [{ u: 0, end: [x, y, z], from: [x, y - 1, z], face: FWD }] }); // prettier-ignore
-const teats = [1, -1].map(s => ({
-  thing: 'hold',
-  hands: [s],
-  keys: [
-    { u: 0, end: [s * 0.075, 0.57 + s * 0.03, 0.56], from: [s * 0.075, 0, 0.56], face: FWD },
-    { u: 0.5, end: [s * 0.075, 0.57 - s * 0.03, 0.56], from: [s * 0.075, 0, 0.56] },
-  ],
-}));
+const teats = y =>
+  [1, -1].map(s => ({
+    thing: 'hold',
+    hands: [s],
+    keys: [
+      { u: 0, end: [s * 0.075, y + s * 0.03, 0.56], from: [s * 0.075, 0, 0.56], face: FWD },
+      { u: 0.5, end: [s * 0.075, y - s * 0.03, 0.56], from: [s * 0.075, 0, 0.56] },
+    ],
+  }));
 export const USES = {
   // on a low stool against her side, a hand going down as the other comes up
-  milk: { long: 0.95, seat: true, clip: 'sitting-idle', lean: 0.42, rests: 0.1, things: [...teats, stands('milkpail', [0, 0, 0.56]), stands('creepie', [0, 0.42, 0])] }, // prettier-ignore
+  ...Object.fromEntries(
+    // a cow, and a goat or a ewe
+    Object.entries({ milk: [0.57, 0.95], milklow: [0.41, 0.8] }).map(([k, [y, long]]) => [
+      k,
+      { long, seat: true, clip: 'sitting-idle', lean: 0.42, rests: 0.1, things: [...teats(y), stands('milkpail', [0, 0, 0.56]), stands('creepie', [0, 0.42, 0])] }, // prettier-ignore
+    ]),
+  ),
   // on a seat, the bowl in one hand
   sup: { long: 4.2, seat: true, clip: 'sitting-idle', lean: 0.14, mouth: [0.3, 0.46, 0.6, 0.74], things: [
     { thing: 'bowlful', hands: [-1], still: true, keys: [{ u: 0, end: [-0.02, 0.9, 0.31], from: [-0.02, 0, 0.31], face: FWD }] },
@@ -122,4 +130,5 @@ export const USES = {
   ] }] }, // prettier-ignore
   // ---- carried
   dinner: { walks: true, things: [{ thing: 'dinner', hands: [1], hang: true }] },
+  pail: { walks: true, things: [{ thing: 'bucket', hands: [1], hang: true }, { thing: 'creepie', hands: [-1], hang: true }] }, // prettier-ignore
 };

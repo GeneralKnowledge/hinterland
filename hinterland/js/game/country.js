@@ -30,6 +30,13 @@ export function country(g) {
     landT = 0,
     share = [0, 0, 0, 1];
 
+  // What whoever walks goes round (base/aside.js): trees and what lies about, not houses, whose doors people know.
+  stage.inWay = (x, z, r) =>
+    grove.around(x, z, r).concat(
+      [sands, woods, edge].flatMap(p => p.things.around(x, z, r)),
+      edge.habitats.around(x, z, r),
+    );
+
   const ring = new StormRing(stage, { ...RING, y: sample(RING.x, RING.z) }, { bolts: weather.bolts, sound });
   air.ring = ring;
   const old = new OldDesert(g),

@@ -242,6 +242,11 @@ export class Traveller {
     this.act = null;
     this.yaw = yaw;
     this.go = this.fast = this.lean = this.tilt = this.air = 0;
+    // all that is carried over from one frame to the next, so that nothing that went wrong is brought along
+    this.gaze = this.low = this.fall = 0;
+    this.v = undefined;
+    this.sway = [0, 0];
+    this.shut = this.jolts = null;
     this.pel = HIP;
     this.ride = p.y;
     this.rises = 0;

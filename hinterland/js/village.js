@@ -66,6 +66,7 @@ export class Village {
     this.L.animals.begin(); // a game from before there were any gets them now
     this.stock = new Stock(this);
     this.L.tempt.begin(); // unwatched food and lost keys (lives/tempt.js)
+    this.L.faith.begin(Math.floor(this.from - (this.g.st.era ?? 0))); // what they make of droughts, illness and graves (lives/faith.js), under the moon that is in the sky
     this.kept = null;
     this.said = new Said(this.L);
   }
@@ -102,8 +103,23 @@ export class Village {
     const e = this.realms.live.get(KEY);
     if (e && e.world !== this.world) this.#meet(e.world);
     if (!e) this.world = null;
-    if (!this.#catch(BUDGET) || !e?.ready || this.done === this.b.day) return;
+    const caught = this.#catch(BUDGET);
+    if (caught) this.#sky();
+    if (!caught || !e?.ready || this.done === this.b.day) return;
     this.#bodies();
+  }
+  // One sky for all: in their drought no rain comes by itself, and on the day it breaks it rains. Otherwise the weather goes its own way.
+  #sky() {
+    const skies = this.g.air?.skies,
+      { faith } = this.L;
+    if (!skies || this.skied === this.b.day) return;
+    const first = this.skied === undefined;
+    this.skied = this.b.day;
+    const was = skies.dry;
+    skies.dry = faith.drought > 0;
+    if (skies.held || first) return;
+    if (skies.dry && skies.now.rain > 0.3) skies.set('clear', false);
+    else if (was && !skies.dry) skies.set('rain', false);
   }
   // Somebody is near enough for the forest there to be awake.
   #meet(world) {
@@ -194,7 +210,8 @@ export class Village {
         host = b.members(to).length && L.head(to);
       if (!host || h === to || b.place(to) !== b.place(h) || this.calls.has(host)) continue;
       const at = 0.35 + 0.17 * ((+who.slice(1) * 0.618) % 1),
-        house = L.rest.house[b.place(to)][to];
+        house = L.rest.house[b.place(to)]?.[to];
+      if (house === undefined) continue; // on the road, or out in the wood
       for (const x of [who, host]) this.calls.set(x, { at, house, side: x === who ? 1 : -1 });
     }
   }
@@ -204,6 +221,11 @@ export class Village {
       afoot = this.g.roads?.trade?.jobs?.afoot?.(); // who of them is on an errand, which base/trade.js keeps
     if (afoot && (afoot.has?.(p) ?? afoot.includes(p))) return { doing: 'travelling' };
     if (!b.is(p) || b.get(p).ill) return null;
+    const r = L.faith.rites().find(x => x.who.includes(p)); // those who do something together today, where they live
+    if (r) {
+      const [from, to] = { dawn: [0, 0.045], dusk: [0.6, 0.66] }[r.when] ?? [0.68, 0.74];
+      if (t >= from && t < to) return { doing: 'gathering', to: r.id, side: r.who.indexOf(p) / r.who.length };
+    }
     const c = this.calls?.get(p);
     if (c && t > c.at && t < c.at + 0.075) return { doing: 'visiting', to: c.house, side: c.side };
     if (t < 0.05 || t > 0.58 || (t > 0.29 && t < 0.34) || L.age(p) < 13 || L.job(p)) return null;
@@ -298,6 +320,8 @@ export class Village {
     const others = said.others(p);
     if (others.length)
       l.push({ head: 'About the others' }, ...others.map(({ text, small, v }) => ({ text, small, mark: v })));
+    const creed = said.creed(p);
+    if (creed.length) l.push({ head: 'What they believe' }, ...creed.map(({ text, small }) => ({ text, small })));
     const news = said.news(p);
     if (news.length) l.push({ head: 'What they have heard' }, ...news.map(({ text }) => ({ text })));
     for (const { k } of news) if (!this.heard.includes(k.of)) this.heard.push(k.of);
@@ -347,6 +371,19 @@ export class Village {
   #is(id) {
     this.#catch();
     return this.b.w.people.some(p => p.id === id) && this.b.is(id) && this.L.home(id);
+  }
+  // Those of them who have gone to live in the wood for what they believe: { id, name, x, z, men: [{ i, n, from, why, since }], food, ways }. `ways` is what can
+  // be seen and heard of it (base/rites.js). They are people of this record, and nobody else counts them.
+  wild() {
+    this.#catch();
+    const { L, b } = this;
+    if (!L) return [];
+    return L.faith.groups.filter(g => g.more.wild).map(g => {
+      const homes = b.members(g.more.camp),
+        [x, z] = b.get(g.more.camp).at,
+        since = b.get(g.more.camp).since + this.from;
+      return { id: g.id, name: g.name, x, z, ways: g.more.ways, food: homes.reduce((n, h) => n + L.meals(h), 0), men: homes.flatMap(h => b.members(h)).map(p => ({ i: p, n: b.get(p).name, from: b.get(b.get(g.more.camp).from).name, why: 'belief', since })) }; // prettier-ignore
+    }); // prettier-ignore
   }
   // Something the traveller did to one of them: 'gave', 'rescued', 'struck', 'broke' (a promise).
   tell(id, kind, { n = null, what = null } = {}) {

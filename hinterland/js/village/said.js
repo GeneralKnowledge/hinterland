@@ -2,6 +2,7 @@
 // themselves (lives/days.js, silent) is not said either.
 import { now } from 'record/form.js';
 import { YEAR } from 'lives/days.js';
+import { FOR, words, asks, odd } from 'base/rites.js';
 
 const many = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`,
   up = s => s[0].toUpperCase() + s.slice(1),
@@ -63,6 +64,8 @@ export class Said {
       O1 = this.name(me, e.to, 'by'),
       were = x => (x === 'you' || x === 'we' ? 'were' : 'was'),
       their = x => ({ I: 'my', you: 'your', we: 'our' })[x] ?? ['his', 'her'][e.to && b.get(e.to).sex] ?? 'their', // prettier-ignore
+      wish = x => (x.more?.for ? ` for ${FOR[x.more.for].wish}` : ''),
+      their1 = x => ({ I: 'my', you: 'your' })[x] ?? ['his', 'her'][e.by && b.get(e.by).sex] ?? 'their',
       deed = this.#deed(e);
     // prettier-ignore
     switch (e.kind) {
@@ -117,6 +120,27 @@ export class Said {
       case 'gave': return `${S} gave ${O} ${of(e)}`;
       case 'struck': return `${S} struck ${O}`;
       case 'killed': return `${S} killed ${O}`;
+      case 'drought': return 'it stopped raining';
+      case 'rain': return `the rain came back, after ${many(e.n, 'day')}`;
+      case 'sign': return `${S} tried something of ${their1(S)} own, and swore${wish(e)} it had helped`;
+      case 'claimed': return `${S} told everybody who would listen what to do${wish(e)}`;
+      case 'tried': return `${S} did as ${O1} said`;
+      case 'seemed': return `${S} and ${many(e.n - 1, 'other')} did it together${wish(e)}, and then it came`;
+      case 'stricter': return `${S} said it had not been done well enough, and changed it`;
+      case 'split': return `${S} said it was being done wrongly, and began a way of ${their1(S)} own`;
+      case 'founded': return `people began to call ${S === 'I' ? 'us' : `${S} and the others`} ${b.get(e.what).name}`;
+      case 'follows': return `${S} now speaks for ${b.get(e.what).name}`;
+      case 'forbade': return `${S} forbade what ${b.get(e.what).name} do`;
+      case 'wentwild': return `${S} went to live in the wood, with ${many(e.who.length - 1, 'other')} of ${b.get(e.what).name}`;
+      case 'cameback': return `${S} came home from ${b.get(e.what).name}`;
+      case 'ended': return e.more?.how === 'custom' ? `nobody spoke of ${b.get(e.what).name} any more, because everybody does it now` : `it was over with ${b.get(e.what).name}`;
+      case 'blamed': return `${S} said that ill luck comes from ${O}`;
+      case 'shunned': return `people began to keep away from ${O}`;
+      case 'tookroad': return `${S} took to the road`;
+      case 'arrived': return `${S} came here, with something to tell everybody`;
+      case 'movedon': return `${S} went on to another place${e.more?.listened ? '' : ', because nobody listened'}`;
+      case 'stayed': return `${S} stayed, because ${many(e.n, 'person', 'people')} listened`;
+      case 'dreamt': return `${S} dreamt of ${O}`;
       case 'rescued': return `${S} helped ${O} when nobody else did`;
       case 'broke': return `${S} broke a promise to ${O}`;
     }
@@ -154,7 +178,7 @@ export class Said {
   news(me, most = 4) {
     const { L, b } = this,
       { you } = L,
-      size = { theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5 }; // prettier-ignore
+      size = { theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5 }; // prettier-ignore
     return L.known(me)
       .filter(k => b.day - k.day < 70 && b.get(k.of).day > b.day - YEAR && !L.silent(me, k, you))
       .filter(k => !['harvest', 'ill', 'paid', 'gave'].includes(b.get(k.of).kind) && L.believed(k).by !== you)
@@ -186,6 +210,44 @@ export class Said {
       return `We owe ${who} ${n ? many(n, 'coin') : 'a good turn'}. You think twice before you say no to somebody like that.`; // prettier-ignore
     }
     return under > 1 ? `${under === 2 ? 'Two houses here owe' : `${under} houses here owe`} us something. People remember that when we ask.` : null; // prettier-ignore
+  }
+  // What they do for rain, or for the sick, or no longer do; what they think of those who do; and whom they blame. The world itself never says who is right.
+  creed(me) {
+    const { L, b } = this,
+      { faith } = L,
+      out = [];
+    if (!faith.on || L.age(me) < 12) return out;
+    const how = x => words(x.rite, x.rite.who ? this.name(me, x.rite.who) : null),
+      { you } = L;
+    if (faith.drought > 12) out.push({ text: `It has not rained for ${faith.drought} days. The ground is like stone.`, small: '' }); // prettier-ignore
+    for (const x of faith.beliefs.filter(o => faith.mind(o, me) > 0.05).sort((y, z) => faith.mind(z, me) - faith.mind(y, me)).slice(0, 2)) { // prettier-ignore
+      const c = faith.mind(x, me),
+        g = faith.group(x),
+        wish = FOR[x.rite.for].wish,
+        shy = x.rite.rules.includes('no strangers') || g?.more.forbidden;
+      if (shy && L.feel(me, you) < 0.15) {
+        out.push({ text: 'There are things we do that I do not speak of to strangers.', small: '' });
+        continue;
+      }
+      const from = b.is(x.by) ? this.name(me, x.by, 'by') : `${b.get(x.by).name}, who is dead now,`,
+        rules = asks(x.rite);
+      out.push({
+        text: x.custom && x.by !== me ? `If you want ${wish}, you ${how(x)}. It has always been done like that.` : c > 0.6 ? `For ${wish} we ${how(x)}. I know that it helps.` : c > 0.3 ? `For ${wish} we ${how(x)}. I think there is something in it.` : `They say that for ${wish} you should ${how(x)}. I have tried it. I do not know.`, // prettier-ignore
+        small: [x.custom ? '' : x.by === me ? 'I found it out myself.' : `${up(from)} began it.`, rules.length ? `And ${rules.join(', and ')}.` : '', g ? `They call us ${g.name}.` : ''].filter(Boolean).join(' '), // prettier-ignore
+      });
+    }
+    for (const g of faith.groups) {
+      const x = faith.belief(g.more.belief);
+      if (!x || faith.mind(x, me) > 0.05 || !L.grown().some(p => faith.mind(x, p) > 0.2 && b.is(p)) || !b.knows(me, g.why)) continue; // prettier-ignore
+      const f = L.feel(me, g.more.head) - 0.6 * odd(x.rite);
+      out.push({
+        text: g.more.wild ? `${up(g.name)} live out in the wood now, and ${how(x)}.` : f > 0.1 ? `${up(g.name)}? Good people. They ${how(x)}, and it harms nobody.` : f > -0.25 ? `${up(g.name)} ${how(x)}. I do not hold with it.` : `${up(g.name)}! They ${how(x)}. Somebody should put a stop to it.`, // prettier-ignore
+        small: '',
+      });
+    }
+    const bad = faith.s.blames.find(x => (x.minds[me] ?? 0) > 0.2 && b.is(x.of));
+    if (bad) out.push({ text: `If you ask me, it all began with ${this.name(me, bad.of)}. Keep your distance.`, small: '' }); // prettier-ignore
+    return out.slice(0, 4);
   }
   want(me, w) {
     const { L, b } = this,

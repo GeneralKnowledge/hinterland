@@ -8,6 +8,7 @@ import { before } from './before.js';
 import { Sway } from './sway.js';
 import { Tempt } from './tempt.js';
 import { Animals, PRICE } from './animals.js';
+import { Faith } from './faith.js';
 
 export const YEAR = 96;
 export const SEASONS = ['autumn', 'winter', 'spring', 'summer']; // the year begins with the harvest
@@ -52,6 +53,7 @@ export class Lives {
     this.trips = []; // who went where today, for the picture
     this.sway = new Sway(this);
     this.tempt = new Tempt(this);
+    this.faith = new Faith(this);
     if (!book.w.rest.lives) {
       at ??= choose(book);
       if (!at) return;
@@ -347,9 +349,10 @@ export class Lives {
     this.#office();
     if (this.rest.sway) this.sway.step();
     this.tempt.step();
+    this.faith.step();
     this.#month();
     this.rest.homes = this.rest.homes.filter(
-      h => b.is(h) && [this.at.town, this.at.village].includes(b.place(h)),
+      h => b.is(h) && [this.at.town, this.at.village, ...(this.rest.wild ?? [])].includes(b.place(h)),
     );
   }
 
@@ -503,7 +506,7 @@ export class Lives {
     for (const h of rest.homes) {
       const { trade } = b.get(h),
         n = this.hands(h);
-      if (trade === 'fisher' || trade === 'hunter') {
+      if (trade === 'fisher' || trade === 'hunter' || trade === 'wanderer') {
         this.#grow(h, 'meat', Math.round(n * (0.8 + 2.2 * this.chance('catch'))));
         const over = this.has(h, 'meat') - Math.ceil(this.mouths(h) * 6);
         if (over > 4) this.#trade(h, town, 'meat', over, 1.1);
@@ -526,7 +529,7 @@ export class Lives {
   #harvest() {
     const { b, rest } = this,
       { town, village } = this.at,
-      luck = 0.62 + 0.7 * (this.chance('harvest') * 0.6 + this.chance('harvest') * 0.4),
+      luck = 0.62 + 0.7 * (this.chance('harvest') * 0.6 + this.chance('harvest') * 0.4) + this.faith.yield,
       farms = rest.homes.filter(h => b.get(h).trade === 'farmer'),
       e = b.tell('harvest', {
         place: village,
@@ -921,7 +924,8 @@ export class Lives {
         rich +
         (owed ? 0.4 : 0) -
         0.55 * t.greedy -
-        0.15 * b.w.debts.filter(d => d.end === null && now(d.owes) === h && now(d.owed) === other).length; // what is still not paid back
+        0.15 * b.w.debts.filter(d => d.end === null && now(d.owes) === h && now(d.owed) === other).length + // what is still not paid back
+        (this.faith.on ? 0.4 * (this.trust(q, p) - 0.45) : 0); // whoever keeps their word is lent to
     this.rest.asked[p + ' ' + q] = b.day;
     this.trips.push({ who: p, to: other });
     const because = { tie: f, kind: t.kind, plenty: rich, owed: owed ? 0.4 : 0, greed: t.greedy };
@@ -1251,6 +1255,28 @@ export class Lives {
       b.add('things', { kind: 'house', place: s, built: b.day, why });
     if (!now(empty.own)) b.pass(empty.id, 'own', s, why);
     b.join(empty.id, 'live', h, why);
+  }
+
+  // A household that goes to live where there are no houses, and one that comes to live among others.
+  unhouse(h, why) {
+    for (const t of this.b.w.things)
+      if (t.kind === 'house' && t.live.some(x => x.until === null && x.who === h))
+        this.b.leave(t.id, 'live', h, why);
+  }
+  house(h, why) {
+    this.#roof(h, why);
+  }
+  // Somebody has left it: if nobody is there any more it is closed, and children are not left alone in it.
+  emptied(h, heir, why) {
+    if (!this.b.members(h).length) this.b.close(h, heir, why);
+    else this.#orphans(h, why);
+  }
+  // Into this world, with whoever comes from outside it.
+  brings(h, what, n) {
+    const { holds } = this.b.get(h);
+    holds[what] = (holds[what] ?? 0) + n;
+    if (what === 'coin') this.rest.coin += n;
+    else if (FOOD.includes(what)) this.rest.sums.given += n;
   }
 
   // ---- courting. Liking grows with every meeting, and not between everybody.
@@ -1647,6 +1673,8 @@ export class Lives {
       const e = b.get(k.of),
         old = b.day - k.day;
       if (e.w >= 3 || open.has(e.id) || k.day < 1) return !b.is(k.who) && old > 2 * YEAR;
+      // Where there is more to talk about (faith.js), somebody else's cow or loan is forgotten within the year.
+      if (this.faith.on && old > YEAR / 2 && (DEEDS[e.kind] ?? 0) >= 0 && ![e.by, e.to, ...e.who].includes(k.who)) return true;
       return old > (e.w === 2 ? ([e.by, e.to].includes(k.who) ? 4 : 1) * 2 : 0.5) * YEAR;
     });
     this.#mind.clear();

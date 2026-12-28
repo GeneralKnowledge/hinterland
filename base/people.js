@@ -328,7 +328,7 @@ export class People {
     this.more?.(add, day, seen); // whoever else a game has about, who live in no village
     for (const f of this.fray.values())
       if (f.dies) add(f.world, f.p, { x: f.x, z: f.z, yaw: f.yaw, armed: true, gear: GEAR.spear });
-    this.#fight(list, dt, st, playing);
+    this.#fight(list, dt, st, playing, night);
     this.lying = this.lying.filter(l => day - l.day < 1.2);
     for (const l of this.lying) {
       const d = Math.hypot(l.x - eye.x, l.z - eye.z);
@@ -533,7 +533,7 @@ export class People {
     f.bx = Math.sin(f.yaw) * 0.8;
     f.bz = Math.cos(f.yaw) * 0.8;
   }
-  #fight(list, dt, st, playing) {
+  #fight(list, dt, st, playing, night) {
     const at = new Map(list.map(o => [o.id, o])),
       { up } = this.land;
     for (const o of list)
@@ -543,7 +543,10 @@ export class People {
         o.d < 20 &&
         (o.p.job === 'guard' || (o.party && ['raid', 'war', 'patrol', 'band'].includes(o.party.kind))) &&
         (o.world.you(o.p.folk) < -0.45 ||
-          (o.world.def(o.p.folk).wants.apart && o.d < 9 && o.world.you(o.p.folk) < 0.2)) &&
+          (o.world.def(o.p.folk).wants.apart &&
+            !(night && o.sit) &&
+            o.d < 9 &&
+            o.world.you(o.p.folk) < 0.2)) &&
         !st.out
       )
         this.rouse(o, 'fight');

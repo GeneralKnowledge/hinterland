@@ -56,7 +56,7 @@ const alone = (g, { it }) => {
 // ---------------------------------------------------------------- somebody of the street in a city, by trade or by how they stand
 const street = (n, fits) => (g, w) => {
   const c = g.cities[n];
-  w.go(c.front('market'), 0.2);
+  w.go(c.front('market'), 0.11);
   for (let i = 0; i < 40 && !c.street?.street?.s.way; i++) c.tend(0, true);
   const S = c.street;
   if (!S?.street) return null;
@@ -450,10 +450,10 @@ const MOMENTS = [
     title: 'Before the ruler',
     about: 'Who rules Hartholm, and who stands behind the seat.',
     set(g, w) {
-      const c = g.cities[1],
-        m = c.folk[999];
+      const c = g.cities[1];
       w.go(c.front('seat'), 0.2);
-      return c.office('ruler') ? { c, m, S: c.books } : null;
+      const m = c.folk[999]; // the ruler, once the city is there
+      return m && c.office('ruler') ? { c, m, S: c.books } : null;
     },
     beats: [
       ...[0.2, 0.35].map((T, n) => ({
@@ -476,7 +476,7 @@ const MOMENTS = [
   {
     id: 'wolfmen',
     title: 'The night of the Wolfmen',
-    about: 'People who went into the woods, and what they do when the moon is up.',
+    about: 'People who went into the woods, and what they do at night.',
     set(g, w) {
       g.roads.advance();
       const o = g.wild.best('wolf');
@@ -489,7 +489,6 @@ const MOMENTS = [
       T: 0.7 + 0.03 * n,
       secs: 36,
       set(g, w) {
-        w.day -= n ? 0 : 0;
         w.it.one = n === 1 ? w.one(o => o.world === g.wild.world, w.it.b) : null;
       },
       who: (g, w) => w.it.one?.() ?? null,

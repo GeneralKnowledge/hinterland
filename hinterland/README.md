@@ -49,6 +49,10 @@ is never on the map and nothing says where it is.
   sound (`tools/film-sound.mjs`). The sound leads and the picture follows. The game is set aside with `keep()` and comes back as it was; whoever was indoors
   stands at the door. `tools/films.mjs` plays them as somebody would and checks both. `tools/film.mjs name live=1 look=2 size=390x844` shows stills as a phone has them;
   a shot may have `tall: { ... }` for what is different upright. No video files are made any more (Reuben, 28 December 2026).
+- `js/homesteads/days.js` is the working day of a whole homestead, worked out together: whoever comes to a well or an oven that is taken waits, bread needs wood
+  first, the floor is used as long as there is a rick. `js/homesteads/spots.js` says where each thing stands and how one gets there round the houses,
+  `js/homesteads/work.js` draws what they work with. `js/offland.js` does the same for those who live alone: water from the nearest bank, sticks from the wood,
+  goods to the road. `js/paths.js` wears the ways all of them take, and the traveller's own, into the ground. To look: `tools/homesteads.mjs day`, `tools/offland.mjs`.
 - `js/lone.js` says where fishermen, hunters, charcoal burners and millers live, and clears the ground and treads the paths there. `js/loners.js` is who they are and
   what they do all day: `where(e, i, day)` follows from the hour alone. Whoever is killed stays dead (`killed alone` in the ledger), and somebody else moves in 45 days later.
 - `js/millpond.js` finds the stretch of brook where a watermill can stand and shapes its ground: the bank, the pond, the way the water goes on.
@@ -78,6 +82,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | What everybody has on | `base/clothes.js`, asked by `base/people.js`; how warm it is where they live comes from `main.js` | whoever makes a body gives it `trade` or `job`, `rank` (0 to 1), `sex` and `house` if known |
 | What a blow meets, and how people fight | `base/solid.js`, `base/brawl.js`; a hurt leg is remembered there while the page is open, and is not saved yet | |
 | The order of one frame, how fast time goes, the hour the sky shows | `frame.js` | calls `jumped()` after changing the hour, `dazzle()` after a doorway |
+| What is being watched | `js/watch.js` | `g.watch.on`; while it is true the traveller is wherever the camera's subject is, unseen, and nothing is saved |
 | Whose life one is living (`st.life`), and choosing it | `js/life.js`; each kind of life in `js/life/` | asks `g.life.now`: null for nobody in particular, else `{ kind, name, home, side }` |
 | What is heard | `hearing.js`, which tells `base/nature.js` what there is round the traveller | a part offers `spots()`: where its water is heard from. Whoever hammers or chops (`act`) is heard by itself |
 | Being somewhere else at once: `visit`, `soar`, `sleep`, `pass` | `going.js` | |
@@ -124,8 +129,13 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   Each night everybody's next day is laid out as stretches of place and time, then it takes its course: the baker bakes what porters carried from
   the granary, hawkers sell what he baked, the raker rakes when the street's chest can pay. Every other day there is a market; on the day the
   wall-penny is counted no stall may stand before noon, and while the city musters or mourns none at all. Whoever is seven weeks behind with the rent sits
-  by the gate, and says how it came to that. `rules.js` is plain numbers, `said.js` words, `look.js` what is seen besides people, `street.js` the joints to the city.
-  Another street is one more line in `LIVED` in `js/city.js`. The second is the middle street of Hartholm's grown quarter with the alleys off it, some 55 to 70
+  by the gate, and says how it came to that. `rules.js` is plain numbers, `pack.js` how they are saved, `said.js` words, `look.js` what is seen besides people, `street.js` the joints to the city.
+  Whoever is behind with the rent though fit to work turns to other work once a week (`#work()`), or the household leaves; there is one raker, and the baker bakes
+  what was sold the day before. So about one family in twenty is without a door, and each of them can say why.
+  What they wear follows from trade, rank and household (`base/clothes.js`), and what they carry is held as `base/uses.js` says. Early in the morning porters with
+  nothing to do take over loads for the tavern, the smithy and the stable from the city's own carriers (`places.wants()`), each with a donkey (`hauls()` in
+  `street.js`, drawn by `js/haulage.js`); what they leave, the carriers bring as before. Where `fabric.open().squares` names little squares, the stalls stand there.
+  Another street is one more line in `LIVED` in `js/city.js`. The second is the middle street of Hartholm's grown quarter with the alleys off it, some 75 to 100
   doors. There houses come and go: `moved()` tells the rules which, and whoever lost theirs is out on the street with the reason. The other way round
   `tells(i)` is what `quarter.owner` asks: too many heads get a floor more, a trade a shed, a rich owner pulls the house down for a better one, and a
   house nobody has lived in for twelve days is given up.
@@ -172,16 +182,20 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   nothing but a card of `ways` (listed at the top of `bands.js`): a new sign, rite or paint is one more value there, not a new faction. They growl before they bite.
   Food, and joining in twice, gets the traveller taken in; one who then becomes one of them runs on hands and feet, leaps, calls a pack, and can hold no tool.
 - `js/city.js` is Meridian and Hartholm. Where each of the thousand is follows from who they are and the hour, so nothing about them is saved but the dead.
-- `js/quarter.js` is a part of Hartholm (lanes 4 to 7, outside the terrace) that was not laid out but grew. `js/fabric.js` holds its record and its rules, only
+- `js/quarter.js` is a part of Hartholm (everything between the market and the wall: four parts outside the terrace, four on it, each a `Fabric`) that was not laid out but grew. `js/fabric.js` holds its record and its rules, only
   sums: 320 years on the first day, then on a day at a time, three times as fast as the people age. Whoever builds takes the room they want and is cut back by each neighbour.
   `js/raise.js` draws a house from its record and from what is round it (`Fabric.near`), and decides nothing. A home's door may carry `via`: the corners on
-  the way to it from its street. The three streets stay clear for 4.2 m either side. `city.onDoors(added, gone)` is told when homes come or go.
+  the way to it from its street. The streets stay clear for what `GROUND` in `js/fabric.js` says (two carts on the middle street, one on the others). A close (`closes()`) is a court 1.44 m up behind a passage and some steps: `lift(x, z)` says how high one stands there. `city.onDoors(added, gone)` is told when homes come or go.
 - `js/powers.js` (with `base/standing.js`) says who hates whom, and so who minds whom one is friendly with.
 - `js/traps.js`: whoever has set a trap comes back to it later. Twice a day, at dusk and at first light, something may go in, and a fox or an otter may be there first; the
   same trap in the same place always has the same luck, watched or not. Hunters go round their snares every morning and fishermen lift a basket every afternoon. Emptying
   somebody else's is stealing: they find it so, say so, and mind if they saw it. Taking rabbits or fish leaves fewer, until they have bred again (`st.book.game`).
 - `js/craft.js` is what hands can do: felling, fires, building, and what others then make of it. Where a drawn cabin may stand, and what it costs in wood and hours, is its `judge`; the outline is checked and roofed by `base/plan.js`, drawn by `base/shaped.js`. `js/errands.js` is what people ask for. It holds several at once, each of its own kind: a new kind is a class with the parts listed at its top, and `js/bread.js` (on `js/story.js`, which has the people, their fires and what they say) is the one to copy. People may settle a mission before the player does: see `doer` in `js/caravan.js` and `js/bread.js`. `js/needs.js` is everything small that people by the road want, many at once; `js/sheds.js` the locked sheds, the keys to them, and who knows what is in them. What they are short of and what they do about it is `base/needs.js` and `base/folk.js`, and goes on without anybody there.
   An errand starts from something in the ledger that really happened, works on the one real thing there is (that load, that camp), and ends by itself when somebody else has settled it.
+- `js/watch.js` (`g.watch`) is Watch on the title and the pause menu: it shows a scene after another, the camera following by itself. The game is set aside
+  while it is on (`saved()`, `recall()`; `shell.ready` is false, so nothing is kept) and comes back as it was. `js/watch/scenes.js` holds the scenes, how one
+  is written stands at the top of `js/watch.js`; one whose `if` says no, or whose `set` finds nobody, is passed over. Every line a scene says is read from the
+  world as it is then. The films of `js/films.js` stand in the same list.
 - `js/life.js` is who one is. A kind of life is a class with the parts listed at its top; `js/life/fisher.js` is the one to copy. Beginning one lives through up to 24 worlds
   (`js/life/seek.js`) and takes the one whose trade, robberies and hunger make the best story for it. A life uses what is really there: the driver, the cart, the store.
 - `base/ledger.js` (`st.book`) is what never gets forgotten: deeds, felled trees, buildings, a summary of each square of country.

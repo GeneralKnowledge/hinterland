@@ -161,7 +161,7 @@ export class Watch {
       g.afresh(s.seed ?? this.was.seed);
       if (s.ahead) st.T += s.ahead;
       this.fresh = key;
-    }
+    } else st.T++; // time only goes forward, so in the same world it is the morning after
     this.day = Math.floor(st.T);
     st.first = false;
     st.sword = 0;
@@ -173,14 +173,16 @@ export class Watch {
     let it = null;
     try {
       it = await s.set?.(g, this);
+      if (turn !== this.turn) return;
+      if (it !== null) {
+        this.it = it;
+        this.#beat(0);
+      }
     } catch (e) {
       console.error(`"${s.title}" could not be shown.`, e);
       it = null;
     }
-    if (turn !== this.turn) return;
     if (it === null) return void (await this.step(this.way ?? 1));
-    this.it = it;
-    this.#beat(0);
     this.on = true;
     this.dark.style.opacity = 0;
   }

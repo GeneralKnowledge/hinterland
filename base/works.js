@@ -4,6 +4,7 @@ import { Mason } from './blocks.js';
 import { house, cart, STONE, DAUB, WOOD, THATCH, STRAW, GLOW, BURNT, EARTH, IRON } from './homes.js';
 import { hash } from './random.js';
 import { brewing } from './homestead.js';
+import { remnant } from './leftovers.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -350,6 +351,8 @@ export const WORKS = {
     room: 2,
     draw(b, k, o) {
       let n = 0;
+      if (o.stage > 2) return; // carried off, and not yet out of the book
+      if (o.stage) return remnant(b, o.stage, o.grown);
       for (const g in o.load ?? {}) n += o.load[g];
       cart(b, 0, 0, 0, 0, { broken: true });
       for (let i = 0; i < Math.min(8, Math.ceil(n / 3)); i++)
@@ -531,6 +534,7 @@ export class Works {
         o.lit === false ? 0 : 1,
         o.long,
         o.stage,
+        o.grown,
       ].join();
       if (this.sigs.get(id) === sig || left <= 0) continue;
       left--;
@@ -550,7 +554,7 @@ export class Works {
           book.touch();
         }
         if (day - o.day > 20) book.raze(id);
-      } else if (o.kind === 'wreck' && day - o.day > 25) book.raze(id);
+      }
     }
   }
   draw(id, o) {

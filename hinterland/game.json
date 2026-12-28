@@ -16,6 +16,7 @@
     "node hinterland/tools/map.mjs",
     "node hinterland/tools/walk.mjs",
     "node hinterland/tools/caravan.mjs",
+    "node hinterland/tools/stories.mjs",
     "node hinterland/tools/cult.mjs",
     "node hinterland/tools/controls.mjs",
     "node hinterland/tools/life.mjs"

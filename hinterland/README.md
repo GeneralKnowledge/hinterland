@@ -62,6 +62,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Title, menu, keys and buttons; the pages; news at the foot of the picture | `menu.js`, `pages.js`, `news.js` | `g.hint(line, seconds)` |
 | Saving, beginning again, setting a game aside for a test | `saving.js`, with `base/keep.js` | offers `save()` and `load()` |
 | Villagers and their quarrels, one `World` for each square of country | `base/world.js`, opened and put away by `base/realms.js` | changes it only through its methods (`strike`, `take`, `wrong`) |
+| The people of Birchholt and Ashcote: who they are, family, wants, what they know and think of each other and of the traveller | `js/village.js`, with `lives/` and `record/` | asks `g.village`: `who`, `sets`, `back`, `tell`, `owe`, `pay` |
 | Carts, gangs, garrisons, rulers, wars | `base/trade.js`, one `Trade` for the whole map | the same (`hit`, `settle`, `plunder`, `fell`) |
 | What must never be forgotten | `base/ledger.js` (`st.book`) | `note()` |
 
@@ -72,6 +73,11 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 - `js/roads.js` turns the villages, farms, two cities and their roads into one net; `base/trade.js` runs everything on it, player or no player:
   carts, robbers, patrols, hunters, hunger, loyalty, armouries, rulers and commanders, wars. It is plain numbers and advances by days at once.
 - `js/wayfarers.js` gives bodies to whoever of that is near, and hands back what is done to them. Also whoever hides in the deep forest.
+- `js/village.js` is Birchholt, a market place 220 m from the fishermen's hut by the lake, and Ashcote, which sells to it: about 45 people in three
+  generations (`js/village/found.js` makes them from the seed) who live by the rules of `lives/README.md` whether anybody looks or not: days that have
+  gone by are lived when somebody next asks. `base/world.js` only gives them bodies there (`tended`, `abouts`) and says who was struck or killed.
+  `js/village/said.js` puts what one of them knows into their own words. What the traveller does to one of them gets about like any other news.
+  What is not joined: their food and coin, the store `base/world.js` keeps for the same place, and that place in `base/trade.js` are still three.
 - `js/city.js` is Meridian and Hartholm. Where each of the thousand is follows from who they are and the hour, so nothing about them is saved but the dead.
 - `js/powers.js` (with `base/standing.js`) says who hates whom, and so who minds whom one is friendly with.
 - `js/craft.js` is what hands can do: felling, fires, building, and what others then make of it. `js/errands.js` is what people ask for. It holds several at once, each of its own kind: a new kind is a class with the parts listed at its top, and `js/caravan.js` is the one to copy.

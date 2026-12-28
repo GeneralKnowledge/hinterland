@@ -26,9 +26,9 @@ A number may turn into somebody (a soldier is sent out), and that is the only wa
 Turning a number into somebody never makes anybody new: ten soldiers out of a garrison of 100 leave 90, and whoever comes home and is let go of is counted again.
 Each such step is written down, so that it can be said of anybody which number they were counted in before, and when they left it.
 
-The world generator (`history/`) is an exception on purpose: its 2,000 to 18,000 people are all somebody, each followed from birth, because a year of that is fast
-enough. The game does not have to do the same. `record/fold.js` keeps by name whoever is needed, with their forebears and everybody who ever held a post, and
-makes numbers of all the others. In three worlds 2,649 to 4,677 living became about 230 by name and the rest in numbers, with nobody lost, at under half the size.
+A world from the generator, where everybody has a name, is brought to these three kinds by `record/fold.js`. It keeps by name whoever is needed, with their
+forebears and everybody who ever held a post, and makes numbers of all the others. In three worlds 2,649 to 4,677 living became 219 to 241 by name and
+the rest in numbers, place by place, with nobody lost, at under half the size.
 
 ## Identity
 

@@ -138,7 +138,7 @@ export function menu(g) {
     touchHow:
       'The stick on the left walks; push it past its edge to run, tap it twice to keep walking. Drag anywhere else to look. Hold Strike to draw a bow, let go to shoot. Hold Block to ward off a blow. Stop beside people and they may talk. Hold Rest and time passes.',
     padHow:
-      'Left stick walks, right stick looks, the left trigger hurries. X or the right trigger strikes, or is held to draw a bow. The left shoulder blocks. Left and right on the cross change weapons, down shows what you have. A takes or does what is offered, Y builds. Hold B to rest. Press the right stick to change the view. View is the map, Menu pauses, and up on the cross flies.',
+      'Left stick walks, right stick looks, the left trigger hurries. X or the right trigger strikes, or is held to draw a bow. The left shoulder blocks. Left and right on the cross change weapons, down shows what you have. A takes or does what is offered, Y builds. Hold B to rest. Press the right stick to change the view. View is the map, Menu pauses, and up on the cross flies. On the map the right stick moves the land, and what is in the ring is chosen.',
     pad: {
       hurry: [6],
       toggle: 10,
@@ -175,10 +175,16 @@ export function menu(g) {
         'The books of legends',
         () => {
           const { b } = g.village;
-          if (!b) return shell.play(), shell.hint('Nobody here has begun a book yet.', 5); // the villages are still being lived into
+          if (!b) return (shell.play(), shell.hint('Nobody here has begun a book yet.', 5)); // the villages are still being lived into
           if (shelf?.b !== b) {
             shelf?.page.el.remove();
-            shelf = { b, page: legends(b, () => shell.menu()) };
+            shelf = {
+              b,
+              page: Object.assign(
+                legends(b, () => shell.menu()),
+                { back: () => shell.menu() },
+              ),
+            };
           }
           shell.aside(shelf.page);
         },

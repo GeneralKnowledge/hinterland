@@ -3,6 +3,8 @@
 import { Mason } from 'base/blocks.js';
 import { Homes, STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON, EARTH, OLD, cloth, layOut } from 'base/homes.js';
 import { stair, jamb, quarried, takings } from 'base/worn.js';
+import { put as place } from 'base/goods.js';
+import { crooked, boards, board, keepsakes } from 'base/handmade.js';
 import { hash, smooth } from 'base/random.js';
 import { sample, road, extra } from './land.js';
 
@@ -158,6 +160,43 @@ function adobe(b, p, o) {
       at(x, 1.38, -d / 2 - 0.02, 0.56, 0.12, 0.2, { mat: OLD, course: 0, solid: false });
     }
   if (gone) return;
+  // mud wants doing again after every winter, and never dries the same colour twice; a window that broke has been boarded up
+  const f = place(b, p.x, 0, p.z, p.yaw),
+    q = i => hash(k, i, 721),
+    walls = [
+      [0, -d / 2, 0],
+      [0, d / 2, Math.PI],
+      [-w / 2, 0, Math.PI / 2],
+      [w / 2, 0, -Math.PI / 2],
+    ].map(([x, z, yaw]) => place(f, x, 0, z, yaw));
+  walls.forEach((o, i) => {
+    if (q(i) < 0.6) {
+      const y = foot + (wall - foot) * (0.1 + 0.35 * q(i + 4)),
+        W = 0.8 + 0.9 * q(i + 8),
+        x = (q(i + 12) - 0.5) * (i < 2 ? w : d) * 0.55;
+      for (const e of [0, 1])
+        o.block(x + 0.3 * e, y + 0.16 * e, 0.05, W - 0.25 * e, 0.62, 0.05 + 0.015 * e, {
+          mat: DAUB,
+          course: q(i + 16) < 0.5 ? 0.9 : -0.8,
+          tx: 0.7,
+          dx: 0.1 * (q(i + 20) - 0.5),
+          seed: q(i + 24),
+          solid: false,
+        });
+    }
+    if (i > 1 && q(i + 28) < 0.35) boards(o, 0.4, 1.3, -0.02, 0.8, 0.6, q(i + 32));
+  });
+  if (q(40) < 0.4) board(f, door, 0.9 + 0.5 * q(41), -d / 2 - 0.1, 0.85, 0.4 * (q(42) - 0.5), q(43));
+  keepsakes(f, {
+    seed: q(44),
+    at: door,
+    z: -d / 2 - 0.05,
+    H: 2.25,
+    eaves: 2.2,
+    out: 0.35,
+    half: w / 2,
+    busy: 0.55,
+  });
   if (hash(k, 6, 711) < 0.45) {
     const [sx, sz] = X(w / 2 + 0.55, -d / 2 + 0.2);
     const m = new Mason(seed);
@@ -385,10 +424,27 @@ export class Towns extends Homes {
       c = on ? cloth(world, on) : { mat: EARTH },
       put = STYLE[sort],
       n = Math.max(q.houses, on ? 0 : 3);
+    // mud walls sag and swell with every winter; the iron ones only stand a little askew
+    const askew = (p, o) =>
+      sort === 'old'
+        ? put(b, p, o)
+        : crooked(
+            place(b, p.x, 0, p.z, p.yaw),
+            {
+              seed: p.seed,
+              years: 0.5 + 0.5 * hash(Math.round(p.seed * 9999), 9, 711),
+              means: 0.3,
+              W: p.w,
+              D: p.d,
+              H: 2.8,
+              much: sort === 'machine' ? 0.6 : 2,
+            },
+            () => put(b, p, o),
+          );
     h.plots.forEach((p, i) => {
       const o = { gone, cloth: c, first: h.plots[0], g, h };
-      if (i < n) put(b, p, o);
-      else if (i < n + q.burnt) put(b, p, { ...o, burnt: true });
+      if (i < n) askew(p, o);
+      else if (i < n + q.burnt) askew(p, { ...o, burnt: true });
       else if (sort !== 'old' && i < n + q.burnt + 4) {
         // left long ago by whoever was here before, and used for its stones
         const c1 = Math.cos(p.yaw),

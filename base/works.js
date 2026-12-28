@@ -4,6 +4,7 @@ import { Mason } from './blocks.js';
 import { house, cart, STONE, DAUB, WOOD, THATCH, STRAW, GLOW, BURNT, EARTH, IRON } from './homes.js';
 import { hash } from './random.js';
 import { brewing } from './homestead.js';
+import { fence, crooked, rough, rick } from './handmade.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -29,40 +30,6 @@ export function logs(b, x, z, n, yaw = 0) {
       2.6,
       { mat: WOOD, yaw, tx: 0.8, solid: i === 1 },
     );
-  }
-}
-// Two rails between posts, along pts ([x, z]); h(x, z): the ground there. gap(i, k, n): true for a piece that is left out, the k-th of n on side i.
-export function fence(b, pts, h, gap) {
-  for (let i = 1; i < pts.length; i++) {
-    const [x0, z0] = pts[i - 1],
-      [x1, z1] = pts[i],
-      L = Math.hypot(x1 - x0, z1 - z0),
-      n = Math.round(L / 2.2),
-      yaw = Math.atan2(-(z1 - z0), x1 - x0);
-    for (let k = 0; k < n; k++) {
-      if (gap?.(i, k, n)) continue;
-      const u = (k + 0.5) / n,
-        x = x0 + (x1 - x0) * u,
-        z = z0 + (z1 - z0) * u,
-        y = h(x, z),
-        y1 = h(x + (x1 - x0) / n, z + (z1 - z0) / n);
-      b.block(
-        x0 + ((x1 - x0) * k) / n,
-        h(x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n) - 0.4,
-        z0 + ((z1 - z0) * k) / n,
-        0.13,
-        1.45,
-        0.13,
-        { mat: WOOD, yaw, solid: false },
-      );
-      for (const q of [0.35, 0.8])
-        b.block(x, y + q, z, L / n + 0.1, 0.1, 0.07, {
-          mat: WOOD,
-          yaw,
-          roll: Math.atan2(y1 - y, L / n),
-          solid: false,
-        });
-    }
   }
 }
 // Each kind: wood it takes, how much room it needs, and how it looks when it is `k` done. h(x, z): how high the ground is there, from where it stands.
@@ -107,6 +74,8 @@ export const WORKS = {
     room: 5,
     w: 5.4,
     d: 4.4,
+    high: 2.65,
+    top: 4.25,
     draw(b, k, o) {
       const w = 5.4,
         d = 4.4,
@@ -273,10 +242,14 @@ export const WORKS = {
             [-11, -9],
           ].slice(0, 2 + Math.ceil(3 * f)),
           h,
-          (i, q, n) => i === 4 && Math.abs(q - n / 2) < 1.2,
+          {
+            seed: hash(Math.round(o.x), 4, 861),
+            years: 0.35,
+            means: 0.4,
+            gap: (i, q, n) => i === 4 && Math.abs(q - n / 2) < 1.2,
+          },
         );
-        b.block(-6, h(-6, -4.5) - 0.2, -4.5, 2.4, 2.2, 2.4, { mat: STRAW, tx: 0.75, tz: 0.75 });
-        b.block(-6, h(-6, -4.5) + 2, -4.5, 1.9, 1, 1.9, { mat: STRAW, tx: 0.1, tz: 0.1, solid: false });
+        rick(b, -6, h(-6, -4.5), -4.5, 2.2, 3, hash(Math.round(o.x), 6, 861));
       }
     },
   },
@@ -699,7 +672,10 @@ export class Works {
       s = Math.sin(o.yaw),
       b = new Mason(hash(Math.round(o.x), Math.round(o.z), 864)),
       k = WORKS[o.kind];
-    k.draw(b, o.done, o, (x, z) => this.ground(o.x + x * c + z * s, o.z - x * s + z * c) - y);
+    const seed = hash(Math.round(o.x), Math.round(o.z), 867),
+      draw = q => k.draw(q, o.done, o, (x, z) => this.ground(o.x + x * c + z * s, o.z - x * s + z * c) - y);
+    if (k.top) crooked(b, { seed, years: 0.4, means: 0.4, W: k.w, D: k.d, H: k.high, top: k.top }, draw);
+    else rough(b, seed, draw);
     this.homes.thing(id, { x: o.x, y, z: o.z, yaw: o.yaw }, b, {
       reach: Math.max(k.room + 2, (o.long ?? 0) / 2 + 3),
     });

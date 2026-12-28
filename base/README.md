@@ -1,7 +1,7 @@
 # The base
 
 What every game here shares: drawing, ground, sky, weather, walking, touch and keyboard, menus,
-saving and sound. A game folder holds only what is its own. UNKNOWN, the cave game, is made in Godot and does not use this.
+saving and sound. A game folder holds only what is its own. UNKNOWN, the cave game, is made in Godot, has a repository of its own and does not use this.
 
 ## Start a game
 

@@ -1,6 +1,7 @@
 # Working here
 
-Browser games (`desert/`, `building/`, any folder with a `game.json`) share one template, `base/`. Read `base/README.md` first.
+Hinterland (`hinterland/`) is the main project. The other folders with a `game.json` are prototypes; `desert/`, `ashlar/`, `valley/` and `weald/` are also the
+lands Hinterland is made of. All share one template, `base/`: read `base/README.md` first.
 
 - New prototype: `node base/tools/new-game.mjs name "Title"`. Don't build again what `base/` has.
 - Start by merging `origin/main` into your branch, and do it again before you finish.
@@ -12,4 +13,4 @@ Browser games (`desert/`, `building/`, any folder with a `game.json`) share one 
 - Published pages are copies. After a change to `base/` is on `main`, `node base/tools/release.mjs` says which are behind and how to send it.
 - Adding to `main` needs Reuben's go-ahead.
 
-The cave game (Godot: `src/`, `scenes/`, `shaders/`, `tools/`) doesn't use `base/`. Its guide is `docs/TECHNICAL.md`; `README.md` is the page for players.
+This repository began on 28 December 2026 as a copy of the browser games in GeneralKnowledge/UNKNOWN, with their history. The cave game (Godot) stayed there.

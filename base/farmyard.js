@@ -16,8 +16,14 @@ export const COATS = {
   dog: [[0x5a4027, 0x94795a, 0, 0x0d0b0a], [0x1d1b1a, 0x8d7455, 0, 0x0d0b0a], [0x857256, 0xb3a283, 0, 0x0d0b0a], [0x55524c, 0x8f897c, 0, 0x0d0b0a]], // prettier-ignore
   cat: [[0x6b5a44, 0xa89a82, 0x8b9a2c, 0x111111], [0x9a5a24, 0xc8a884, 0x8b9a2c, 0x111111], [0x1c1a19, 0x2c2927, 0xa8a02c, 0x0a0a0a], [0x77736b, 0xb9b3a6, 0x8b9a2c, 0x111111]], // prettier-ignore
   hen: [[0x7a3a18, 0x5a2a14, 0xa81c12, 0xb98a34], [0xc9c2b2, 0xaaa294, 0xa81c12, 0xb98a34], [0x2a2522, 0x3d352e, 0xa81c12, 0x8a7440], [0xa9825a, 0x84603c, 0xa81c12, 0xb98a34]], // prettier-ignore
-  cock: [[0x9a4a14, 0x14281f, 0xb01810, 0xb98a34], [0xb9925a, 0x1c1a19, 0xb01810, 0xb98a34]],
-  chick: [[0xd9b545, 0, 0, 0xb98a34], [0x8a6a35, 0, 0, 0xb98a34]],
+  cock: [
+    [0x9a4a14, 0x14281f, 0xb01810, 0xb98a34],
+    [0xb9925a, 0x1c1a19, 0xb01810, 0xb98a34],
+  ],
+  chick: [
+    [0xd9b545, 0, 0, 0xb98a34],
+    [0x8a6a35, 0, 0, 0xb98a34],
+  ],
   mouse: [[0x54483c]],
 };
 const GRAZE = new Set(['cow', 'goat', 'sheep']),
@@ -40,9 +46,13 @@ const GRAZE = new Set(['cow', 'goat', 'sheep']),
 
 export class Farmyard {
   // land: { h(x, z), trunks(x, z, r): [{ x, z }], dark(): 0..1, part(): the time of day 0..1, wet(x, z) }. say(what, beast): something is heard.
-  constructor(stage, uniforms, land, { coats = COATS, say = () => {} } = {}) {
+  // share: of the most that are drawn at once, the nearest first; less for a phone.
+  constructor(stage, uniforms, land, { coats = COATS, share = 1, say = () => {} } = {}) {
     Object.assign(this, { stage, land, say });
-    this.bodies = new Bodies(stage, uniforms, coats, { many: MANY, h: land.h });
+    this.bodies = new Bodies(stage, uniforms, coats, {
+      many: Object.fromEntries(Object.entries(MANY).map(([k, n]) => [k, Math.ceil(n * share)])),
+      h: land.h,
+    });
     this.coats = coats;
     this.yards = new Map(); // key: { of, beasts: Map, pasture }
     this.loose = new Map(); // those that stand or walk somewhere by themselves, or with somebody
@@ -76,7 +86,7 @@ export class Farmyard {
       step: s * 9,
       low: 0,
       lie: 0,
-      size: H.size[0] + (H.size[1] - H.size[0]) * own(o.id, 22),
+      size: (o.young || 1) * (H.size[0] + (H.size[1] - H.size[0]) * own(o.id, 22)),
       coat: o.coat ?? Math.floor(own(o.id, 23) * c),
       pied: ['cow', 'goat', 'dog', 'cat'].includes(o.kind) && own(o.id, 24) < 0.6 ? 0.3 + 0.45 * own(o.id, 25) : 0, // prettier-ignore
       mark: o.mark ?? -1,
@@ -98,8 +108,8 @@ export class Farmyard {
   #behind(y, i, k) {
     const p = y.plots[i % Math.max(1, Math.min(y.plots.length, y.drawn))];
     if (!p) return [y.x - 6, y.z - 6];
-    const a = p.d / 2 + 2.2 + 1.7 * Math.floor(k / 4),
-      b = ((k % 4) - 1.5) * 1.8,
+    const a = p.d / 2 + 2.2 + 2.3 * Math.floor(k / 4),
+      b = ((k % 4) - 1.5) * 2.1,
       s = Math.sin(p.yaw),
       c = Math.cos(p.yaw);
     return [y.x + p.x + s * a + c * b, y.z + p.z + c * a - s * b];
@@ -156,19 +166,26 @@ export class Farmyard {
       if (Y.list !== y.list) this.#sync(Y, y, t);
       const count = {};
       for (const b of Y.beasts.values()) {
-        const n = `${b.kind}${b.o.house}`,
+        const n = GRAZE.has(b.kind) ? b.o.house : `${b.kind}${b.o.house}`,
           k = (count[n] = (count[n] ?? -1) + 1);
+        b.owes = (b.owes ?? 0) + dt; // what is further off is looked at every third time
+        if (b.far > 45 && (b.turns = (b.turns ?? 0) + 1) % 3) {
+          if (!b.in) out.push(b);
+          continue;
+        }
         b.home = this.#spot(Y, y, b, k, t);
         if (b.kind === 'chick') {
           const hen = [...Y.beasts.values()].find(h => h.kind === 'hen' && h.o.house === b.o.house);
           if (hen && b.home) b.home = [hen.x, hen.z];
         }
-        this.#live(dt, b, who, speed, y);
+        this.#live(Math.min(b.owes, 0.2), b, who, speed, y);
+        b.owes = 0;
         if (!b.in) out.push(b);
       }
     }
     for (const [k, Y] of this.yards) Y.seen ? (Y.seen = false) : this.yards.delete(k);
     this.#loose(dt, who, speed, loose, yards, out);
+    this.#apart(out, who);
     this.#mouse(dt, who, speed, yards, t, out);
     for (const b of this.dead) {
       b.gone += dt;
@@ -237,6 +254,28 @@ export class Farmyard {
         b.z = y.z + (dz / d) * r;
       }
     }
+  }
+  // No two of them in the same spot. One that is led or lies down stays where it is.
+  #apart(l, who) {
+    const near = l.filter(b => !b.held && Math.abs(b.x - who.x) < 45 && Math.abs(b.z - who.z) < 45);
+    for (let i = 0; i < near.length; i++)
+      for (let j = i + 1; j < near.length; j++) {
+        const a = near[i],
+          b = near[j],
+          r = (a.H.wide + b.H.wide) * 1.15,
+          dx = b.x - a.x,
+          dz = b.z - a.z;
+        if (Math.abs(dx) > r || Math.abs(dz) > r) continue;
+        const d = Math.hypot(dx, dz) || 0.01;
+        if (d > r) continue;
+        const push = ((r - d) / d) * 0.12,
+          A = a.lie > 0.5 && b.lie < 0.5 ? 0 : b.H.wide / (a.H.wide + b.H.wide), // the heavier gives way less
+          B = b.lie > 0.5 && a.lie < 0.5 ? 0 : 1 - b.H.wide / (a.H.wide + b.H.wide);
+        a.x -= dx * push * A;
+        a.z -= dz * push * A;
+        b.x += dx * push * B;
+        b.z += dz * push * B;
+      }
   }
   scare(b, x, z, t = 2.5) {
     b.fear = { x, z, t };

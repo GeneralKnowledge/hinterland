@@ -476,7 +476,9 @@ export class Bodies {
         const nod =
           K.up +
           (K.down - K.up) * o.low +
-          (o.low > 0.6 ? (K.two ? 0.25 : 0.05) * Math.sin(t * 0.6 + now / (K.two ? 90 : 260) + (o.seed ?? 0) * 9) : 0) + // prettier-ignore
+          (o.low > 0.6
+            ? (K.two ? 0.25 : 0.05) * Math.sin(t * 0.6 + now / (K.two ? 90 : 260) + (o.seed ?? 0) * 9)
+            : 0) + // prettier-ignore
           run * 0.35 +
           (K.two && o.v > 0.05 ? 0.14 * Math.sin(t * 2) : 0);
         m.compose(p.set(...K.neck), q.setFromEuler(e.set(-nod, o.look ?? 0, 0)), s.setScalar(1));

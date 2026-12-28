@@ -308,6 +308,7 @@ export function country(g) {
     old,
     sands,
     vale,
+    caves: vale.caves, // natural caves, and who may live in them
     woods,
     village: woods.village,
     cities,

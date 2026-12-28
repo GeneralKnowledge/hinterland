@@ -193,6 +193,7 @@ const KINDS = {
   },
   cart: { far: 1, make: b => cart(b, 0, 0, 0, 0, { broken: true }) },
   'cart picked': WORN['cart picked'],
+  'cart sanded': WORN['cart sanded'],
   mile: {
     far: 1,
     make: b =>

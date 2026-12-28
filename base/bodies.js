@@ -6,15 +6,66 @@ import { homeV, homeF } from './glsl-folk.js';
 
 const DYE = 10,
   SLOTS = 4; // colours each coat has, at least: 0 back, 1 belly or second colour, 2 horn, muzzle or comb, 3 dark: eyes, hooves, bare skin
-const near = (p, c, r) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < r,
-  both = f => [-1, 1].flatMap(f); // left and right
+const both = f => [-1, 1].flatMap(f), // left and right
+  near = (p, c, r) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < r;
+// Small things put on a skin, for what it is too coarse to show. A bead: [middle, radius or three of them, colour, { n: how many sides, wet, up, out, taper }].
+// A leaf is a flat one from a to b, as an ear is, its broad side towards `out`; a line is a tapering tube through [x, y, z, radius], as a horn is; flat: how thick it is of what it is wide.
+const leaf = (a, b, wide, slot, out, thick = 0.25, taper = 0.4) => [
+    a.map((v, i) => (v + b[i]) / 2),
+    [wide, Math.hypot(...a.map((v, i) => b[i] - v)) / 2, wide * thick],
+    slot,
+    { n: 10, up: a.map((v, i) => b[i] - v), out, taper },
+  ],
+  line = (slot, ...points) => ({ slot, points });
+// An ear, and the paler inside of it a little in front.
+const ears = (a, b, wide, out, inside = 1, slot = 0, sharp = 0.4) =>
+  both(s => {
+    const f = p => [s * p[0], p[1], p[2]],
+      o = f(out),
+      l = Math.hypot(...o),
+      on = (p, q, t) => f(p.map((v, i) => v + (q[i] - v) * t)).map((v, i) => v + (o[i] / l) * wide * 0.16);
+    return [
+      leaf(f(a), f(b), wide, slot, o, 0.25, sharp),
+      ...(inside < 0 ? [] : [leaf(on(a, b, 0.12), on(a, b, 0.86), wide * 0.66, inside, o, 0.2, sharp)]),
+    ];
+  });
+// Eyes on both sides of a head, set into its skin (see `surface`), under a lid of colour `lid`; iris: a colour round a pupil that lies level.
+const eyes = (on, y, z, r, { lid = 0, iris } = {}) =>
+  both(s => {
+    const x = on.side(y, z) - r * 0.4;
+    return [
+      [[s * x, y, z], r, iris ?? 3, { wet: true }],
+      ...(iris === undefined
+        ? []
+        : [[[s * (x + r * 0.62), y, z], [r * 0.46, r * 0.42, r * 0.7], 3, { n: 8 }]]),
+      ...(lid < 0 ? [] : [[[s * (x - r * 0.14), y + r * 0.44, z + r * 0.05], r * 1.12, lid, { n: 8 }]]),
+    ];
+  });
+const nostrils = (on, x, y, r) =>
+  both(s => [[[s * x, y, on.front(x, y) + r * 0.35], [r, r * 0.75, r * 0.6], 3, { n: 6 }]]);
+// Where the skin of these parts is: how far to the side at a height y and a distance z, and how far to the front.
+const surface = (parts, melt) => {
+  const d = (x, y, z) =>
+      parts.reduce((a, p) => {
+        const b = p.d(x, y, z),
+          h = Math.max(melt - Math.abs(a - b), 0) / melt;
+        return Math.min(a, b) - h * h * melt * 0.25;
+      }, 1e9),
+    first = (f, far) => {
+      let v = far;
+      for (let i = 0; i < 60 && f(v) > 1e-4; i++) v -= Math.max(1e-4, 0.7 * f(v));
+      return v;
+    };
+  return { side: (y, z) => first(x => d(x, y, z), 0.6), front: (x, y) => -first(z => d(x, y, -z), 1.2) };
+};
 
 // tall: height at the hip. trunk: the body and tail. The head hangs from `neck`, and is raised (up) and lowered (down) by those angles; the legs
 // hang from hip and shoulder: [how far apart, how far forward, how far back]. mark(p, n, part): which colour a point has.
 // Some have more: limb(h): the parts of a leg, where the usual one will not do; tail: { at, parts, turn: [low, high] }, a tail that is raised, or { side: true }, one that
 // beats from side to side;
+// hung: small things on the trunk, as beads are on a head: a thin tail;
 // wings: { at, near, tip }, each half of a wing as an outline [across, along], and how far out the second begins; beads: small round things put on
-// a head, each head its own [[middle, radius or three of them, colour], ...]; jaw: { at, open, parts, beads }, one that opens; hip: [height, how far back], about which it stands up.
+// a head, each head its own [[middle, radius or three of them, colour], ...], or a function that is given its `surface` and says them; jaw: { at, open, parts, beads }, one that opens; hip: [height, how far back], about which it stands up.
 // claws: beads on each foot; fur: { trunk, head, leg }, hair that stands off it, see furred().
 // heads: one, or more to choose from by `o.head`. thick: of the legs. cell: how finely it is made. far: from where on nobody sees it any more.
 const belly = (p, n) => +(n[1] < -0.55);
@@ -24,18 +75,42 @@ const four = (h, l, w, tail) => [
   egg([0, h + 0.12, l * 0.7], [w * 1.05, 0.24 * h, l * 0.5]),
   ...tail,
 ];
-const deerHead = k => [
-  cap([0, 0, 0.02], [0, 0.5, -0.2], 0.12, 0.075),
-  cap([0, 0.52, -0.2], [0, 0.42, -0.5], 0.085, 0.045),
-  cap([-0.05, 0.58, -0.17], [-0.17, 0.66, -0.12], 0.03, 0.02),
-  cap([0.05, 0.58, -0.17], [0.17, 0.66, -0.12], 0.03, 0.02),
-  ...(k
+const deerHead = [
+  cap([0, 0, 0.02], [0, 0.48, -0.19], 0.12, 0.07),
+  egg([0, 0.53, -0.23], [0.07, 0.075, 0.1]),
+  cap([0, 0.52, -0.27], [0, 0.435, -0.47], 0.056, 0.034),
+];
+const deerFace = stag => on => [
+  ...eyes(on, 0.548, -0.27, 0.0205),
+  ...ears([0.045, 0.58, -0.17], [0.19, 0.69, -0.13], 0.043, [0.35, -0.1, -1]),
+  [[0, 0.445, -0.5], [0.024, 0.02, 0.014], 3],
+  ...(stag
     ? both(s => [
-        cap([s * 0.04, 0.6, -0.2], [s * 0.2, 0.86, -0.06], 0.02, 0.016),
-        cap([s * 0.2, 0.86, -0.06], [s * 0.26, 1.14, -0.2], 0.018, 0.012),
-        cap([s * 0.12, 0.74, -0.12], [s * 0.15, 0.86, -0.3], 0.016, 0.01),
-        cap([s * 0.21, 0.9, -0.07], [s * 0.36, 1.06, -0.02], 0.016, 0.01),
-        cap([s * 0.23, 1.0, -0.13], [s * 0.15, 1.16, -0.1], 0.014, 0.01),
+        line(2, [s * 0.035, 0.585, -0.2, 0.021], [s * 0.12, 0.73, -0.11, 0.018], [s * 0.2, 0.87, -0.05, 0.017], [s * 0.255, 1.01, -0.09, 0.013], [s * 0.25, 1.15, -0.2, 0.002]), // prettier-ignore
+        line(
+          2,
+          [s * 0.05, 0.61, -0.19, 0.014],
+          [s * 0.075, 0.65, -0.3, 0.011],
+          [s * 0.09, 0.74, -0.37, 0.002],
+        ),
+        line(
+          2,
+          [s * 0.13, 0.745, -0.1, 0.013],
+          [s * 0.15, 0.79, -0.21, 0.01],
+          [s * 0.16, 0.88, -0.28, 0.002],
+        ),
+        line(
+          2,
+          [s * 0.21, 0.89, -0.055, 0.013],
+          [s * 0.3, 0.97, -0.03, 0.01],
+          [s * 0.36, 1.09, -0.03, 0.002],
+        ),
+        line(
+          2,
+          [s * 0.25, 0.99, -0.08, 0.011],
+          [s * 0.2, 1.08, -0.08, 0.008],
+          [s * 0.17, 1.18, -0.08, 0.002],
+        ),
       ])
     : []),
 ];
@@ -43,17 +118,36 @@ const hen = cock => ({
   tall: 0.13,
   wide: 0.08,
   trunk: [
-    egg([0, 0.22, -0.01], [0.085, 0.09, 0.135]),
-    egg([0, 0.21, -0.08], [0.07, 0.08, 0.08]),
-    ...both(s => [egg([s * 0.07, 0.225, 0.02], [0.03, 0.06, 0.105])]),
-    ...(cock
-      ? [
-          cap([0, 0.27, 0.1], [0, 0.45, 0.17], 0.045, 0.03),
-          cap([0, 0.45, 0.17], [0, 0.4, 0.29], 0.032, 0.012),
-          cap([0, 0.38, 0.15], [0, 0.29, 0.28], 0.03, 0.01),
-        ]
-      : [cap([0, 0.25, 0.09], [0, 0.35, 0.19], 0.045, 0.02)]),
+    egg([0, 0.22, -0.02], [0.082, 0.088, 0.115]),
+    egg([0, 0.215, -0.08], [0.066, 0.078, 0.075]),
+    egg([0, 0.235, 0.07], [0.055, 0.06, 0.085]),
+    ...both(s => [egg([s * 0.066, 0.232, 0.015], [0.027, 0.052, 0.1])]),
   ],
+  // a fan of feathers, or a cock's long ones that hang over in a bow
+  hung: cock
+    ? [0, 1, 2, 3].flatMap(i =>
+        both(s => ({
+          slot: 1,
+          flat: 0.35,
+          points: [0, 1, 2, 3, 4, 5, 6].map(j => {
+            const t = j / 6,
+              far = 0.24 - 0.022 * i;
+            return [
+              s * (0.008 + 0.009 * i * t + 0.004 * i),
+              0.24 - 0.005 * i + (0.62 - 0.1 * i) * t * (1 - 0.86 * t),
+              0.08 + far * t * (0.6 + 0.4 * t),
+              0.022 * Math.sqrt(Math.max(0.004, 1 - t ** 3)) * (0.75 + 0.5 * t * (1 - t)),
+            ];
+          }),
+        })),
+      )
+    : [
+        ...both(s => [
+          leaf([s * 0.014, 0.23, 0.09], [s * 0.026, 0.345, 0.2], 0.03, 1, [s, 0.1, 0.1], 0.3),
+          leaf([s * 0.02, 0.22, 0.09], [s * 0.044, 0.31, 0.215], 0.027, 0, [s, 0.2, 0.1], 0.3),
+        ]),
+        leaf([0, 0.24, 0.08], [0, 0.365, 0.18], 0.032, 0, [1, 0, 0], 0.35),
+      ],
   neck: [0, 0.27, -0.09],
   up: 0,
   down: 2,
@@ -62,30 +156,40 @@ const hen = cock => ({
   thick: 0.075,
   heads: [
     [
-      cap([0, -0.02, 0.01], [0, 0.11, -0.03], cock ? 0.05 : 0.042, 0.027),
-      egg([0, 0.125, -0.035], [0.027, 0.028, 0.034]),
-      cap([0, 0.12, -0.06], [0, 0.112, -0.092], 0.012, 0.004),
-      ...(cock
-        ? [egg([0, 0.165, -0.035], [0.008, 0.03, 0.036]), egg([0, 0.085, -0.066], [0.01, 0.025, 0.01])]
-        : [egg([0, 0.153, -0.035], [0.007, 0.016, 0.024])]),
+      cap([0, -0.035, 0.02], [0, 0.03, -0.012], cock ? 0.062 : 0.054, cock ? 0.044 : 0.036),
+      cap([0, 0.03, -0.012], [0, 0.1, -0.028], cock ? 0.042 : 0.035, 0.022),
+      egg([0, 0.122, -0.035], [0.023, 0.025, 0.031]),
     ],
   ],
-  cell: cock ? 0.029 : 0.031,
-  fine: 0.016,
+  beads: [
+    on => [
+      line(3, [0, 0.12, -0.056, 0.0115], [0, 0.118, -0.074, 0.008], [0, 0.109, -0.09, 0.001]),
+      ...eyes(on, 0.127, -0.044, 0.0052, { lid: -1 }).map(b => [b[0], b[1], 4, { wet: true, n: 8 }]),
+      // the comb in its points, and the wattles
+      ...(cock ? [0, 1, 2, 3, 4] : [0, 1, 2]).map(i => {
+        const k = cock ? 1.7 : 1,
+          z = cock ? -0.064 + 0.0165 * i : -0.056 + 0.014 * i;
+        return leaf(
+          [0, 0.136, z * 0.9 - 0.006],
+          [0, 0.148 + 0.011 * k * (1 + Math.sin(0.6 + i * 0.75)), z + 0.004 * i],
+          0.0115 * (cock ? 1.2 : 1),
+          2,
+          [1, 0, 0],
+          0.45,
+        );
+      }),
+      ...both(s => [
+        [[s * 0.007, cock ? 0.084 : 0.096, -0.063], [0.0045, cock ? 0.02 : 0.0095, cock ? 0.011 : 0.007], 2, { n: 8 }], // prettier-ignore
+        [[s * 0.0195, 0.121, -0.045], [0.005, 0.0125, 0.0125], 2, { n: 8 }],
+      ]),
+    ],
+  ],
+  cell: 0.029,
+  fine: 0.0175,
   melt: 0.03,
   far: 75,
   mark: (p, n, part) =>
-    part === 'leg'
-      ? 3
-      : part === 'head'
-        ? p[2] < -0.066 && p[1] > 0.1
-          ? 3
-          : p[1] > 0.148 || (cock && p[1] < 0.1 && p[2] < -0.06)
-            ? 2
-            : 0
-        : cock && p[1] > 0.3
-          ? 1
-          : +(Math.abs(p[0]) > 0.075),
+    part === 'leg' ? 3 : part === 'head' ? 0 : +(Math.abs(p[0]) > 0.066 || (cock && p[2] > 0.09)),
 });
 const owlHead = shut => [
   ...both(s => [
@@ -692,10 +796,60 @@ export const KINDS = {
     up: 0.1,
     down: 1.75,
     legs: [0.15, 0.42, 0.44],
-    heads: [deerHead(false), deerHead(true)],
-    fine: [0.032, 0.024],
+    heads: [deerHead, deerHead],
+    beads: [deerFace(false), deerFace(true)],
+    fine: 0.031,
     many: [24, 8],
-    mark: belly,
+    mark: (p, n, part) =>
+      part === 'leg'
+        ? p[1] < -0.9
+          ? 3
+          : 0
+        : part === 'head'
+          ? +(n[1] < -0.45 && p[2] < -0.2)
+          : +(n[1] < -0.55 || p[2] > 0.63),
+  },
+  gazelle: {
+    leg: 0.032,
+    tall: 0.66,
+    wide: 0.13,
+    trunk: four(0.66, 0.33, 0.125, [cap([0, 0.78, 0.36], [0, 0.62, 0.42], 0.03, 0.014)]),
+    neck: [0, 0.78, -0.33],
+    up: 0.05,
+    down: 1.8,
+    legs: [0.09, 0.28, 0.29],
+    thick: 0.06,
+    heads: [
+      [
+        cap([0, -0.02, 0.03], [0, 0.32, -0.12], 0.075, 0.046),
+        cap([0, 0.35, -0.12], [0, 0.28, -0.32], 0.055, 0.027),
+        ...both(s => [
+          cap([s * 0.035, 0.39, -0.08], [s * 0.13, 0.45, -0.03], 0.02, 0.01),
+          cap([s * 0.022, 0.39, -0.13], [s * 0.06, 0.52, -0.06], 0.017, 0.014),
+          cap([s * 0.06, 0.52, -0.06], [s * 0.045, 0.66, 0.0], 0.014, 0.007),
+        ]),
+      ],
+    ],
+    cell: 0.05,
+    fine: 0.024,
+    far: 260,
+    // white below, with a dark line between that and the sand colour above
+    mark: (p, n, part) =>
+      part === 'leg'
+        ? p[1] < -0.6
+          ? 3
+          : 0
+        : part === 'head'
+          ? p[1] > 0.43 && Math.abs(p[0]) < 0.085
+            ? 2
+            : both(s => [near(p, [s * 0.045, 0.36, -0.18], 0.02)]).some(Boolean)
+              ? 3
+              : +(p[1] < 0.31 && p[2] < -0.13)
+          : p[1] < 0.69 || (p[2] > 0.33 && p[1] < 0.84)
+            ? 1
+            : p[1] < 0.735 && p[2] < 0.25 && p[2] > -0.25
+              ? 4
+              : 0,
   },
   wolf: {
     leg: 0.036,
@@ -708,14 +862,32 @@ export const KINDS = {
     legs: [0.11, 0.36, 0.34],
     heads: [
       [
-        cap([0, 0, 0.05], [0, 0.26, -0.12], 0.13, 0.1),
-        egg([0, 0.29, -0.17], [0.1, 0.09, 0.12]),
-        cap([0, 0.27, -0.24], [0, 0.23, -0.4], 0.055, 0.034),
-        cap([-0.05, 0.36, -0.12], [-0.075, 0.46, -0.1], 0.032, 0.01),
-        cap([0.05, 0.36, -0.12], [0.075, 0.46, -0.1], 0.032, 0.01),
+        cap([0, 0, 0.05], [0, 0.24, -0.1], 0.135, 0.105),
+        egg([0, 0.29, -0.17], [0.092, 0.08, 0.105]),
+        ...both(s => [egg([s * 0.055, 0.245, -0.16], [0.05, 0.055, 0.07])]), // its cheeks
+        cap([0, 0.275, -0.24], [0, 0.25, -0.37], 0.055, 0.036),
       ],
     ],
-    mark: belly,
+    beads: [
+      on => [
+        ...eyes(on, 0.317, -0.24, 0.0135, { iris: 2 }),
+        ...ears([0.05, 0.325, -0.13], [0.074, 0.445, -0.115], 0.04, [0.3, 0, -1], 1, 0, 0.85),
+        [[0, 0.262, on.front(0, 0.262) + 0.004], [0.019, 0.015, 0.012], 3],
+      ],
+    ],
+    fur: {
+      head: {
+        n: 260,
+        long: 0.075,
+        lie: [0, -0.7, 1],
+        where: p => Math.min(1, Math.max(0, (p.z + 0.13) * 9)),
+      },
+      trunk: { n: 420, long: 0.07, lie: [0, -0.35, 1], where: p => (p.z > 0.42 || p.z < -0.2 ? 1 : 0.6) },
+    },
+    mark: (p, n, part) =>
+      part === 'head'
+        ? +(p[2] < -0.1 && (p[1] < 0.27 || (Math.abs(p[0]) > 0.075 && p[1] < 0.3)))
+        : +(n[1] < -0.45),
   },
   cow: {
     tall: 0.76,
@@ -726,9 +898,10 @@ export const KINDS = {
       egg([0, 1.02, 0.52], [0.3, 0.33, 0.3]),
       cap([0, 1.27, -0.55], [0, 1.27, 0.66], 0.09, 0.08),
       egg([0, 0.62, 0.42], [0.13, 0.12, 0.16]), // the udder
-      cap([0, 1.27, 0.74], [0, 1.12, 0.84], 0.035, 0.025),
-      cap([0, 1.12, 0.84], [0, 0.62, 0.86], 0.022, 0.018),
-      egg([0, 0.55, 0.86], [0.04, 0.1, 0.04]),
+    ],
+    hung: [
+      line(0, [0, 1.27, 0.68, 0.045], [0, 1.24, 0.79, 0.032], [0, 1.1, 0.85, 0.022], [0, 0.66, 0.87, 0.015]),
+      line(3, [0, 0.72, 0.868, 0.014], [0, 0.6, 0.87, 0.04], [0, 0.48, 0.87, 0.032], [0, 0.38, 0.865, 0.003]),
     ],
     neck: [0, 1.1, -0.66],
     up: 0,
@@ -737,18 +910,25 @@ export const KINDS = {
     thick: 0.105,
     heads: [
       [
-        cap([0, -0.06, 0.12], [0, 0.2, -0.36], 0.23, 0.14),
-        cap([0, 0.25, -0.4], [0, 0.07, -0.72], 0.125, 0.085),
-        egg([0, 0.05, -0.74], [0.088, 0.075, 0.07]),
+        cap([0, -0.06, 0.12], [0, 0.18, -0.33], 0.23, 0.145),
+        cap([0, -0.2, -0.02], [0, 0.0, -0.38], 0.07, 0.05), // the loose skin under its throat
+        egg([0, 0.25, -0.42], [0.118, 0.115, 0.14]),
+        cap([0, 0.2, -0.47], [0, 0.095, -0.7], 0.1, 0.07),
+        egg([0, 0.07, -0.735], [0.082, 0.064, 0.06]),
+      ],
+    ],
+    beads: [
+      on => [
+        ...eyes(on, 0.245, -0.49, 0.026),
+        ...ears([0.1, 0.29, -0.36], [0.31, 0.235, -0.31], 0.056, [0.1, -0.25, -1]),
         ...both(s => [
-          cap([s * 0.1, 0.27, -0.36], [s * 0.27, 0.23, -0.33], 0.035, 0.045),
-          cap([s * 0.07, 0.35, -0.38], [s * 0.23, 0.42, -0.42], 0.04, 0.03),
-          cap([s * 0.23, 0.42, -0.42], [s * 0.27, 0.58, -0.47], 0.03, 0.012),
+          line(2, [s * 0.06, 0.335, -0.41, 0.036], [s * 0.16, 0.375, -0.42, 0.032], [s * 0.24, 0.43, -0.46, 0.025], [s * 0.265, 0.52, -0.5, 0.014], [s * 0.255, 0.585, -0.51, 0.002]), // prettier-ignore
         ]),
+        [[0, 0.09, on.front(0, 0.09) + 0.018], [0.066, 0.031, 0.026], 3],
       ],
     ],
     cell: 0.09,
-    fine: 0.052,
+    fine: 0.05,
     far: 260,
     mark: (p, n, part) =>
       part === 'leg'
@@ -756,11 +936,9 @@ export const KINDS = {
           ? 3
           : +(p[1] < -0.4)
         : part === 'head'
-          ? p[2] < -0.72 || (p[1] > 0.38 && Math.abs(p[0]) > 0.1)
-            ? 2
-            : both(s => [near(p, [s * 0.11, 0.24, -0.46], 0.04)]).some(Boolean)
-              ? 3
-              : 0
+          ? p[2] < -0.69 - 0.3 * (p[1] - 0.09)
+            ? 1
+            : 0
           : p[1] < 0.68 && p[2] < 0.6
             ? 2
             : belly(p, n),
@@ -773,8 +951,16 @@ export const KINDS = {
       egg([0, 0.92, -0.33], [0.19, 0.245, 0.25]),
       egg([0, 0.87, 0.04], [0.235, 0.255, 0.44]),
       egg([0, 0.94, 0.38], [0.205, 0.23, 0.23]),
-      cap([0, 1.02, 0.58], [0, 0.72, 0.68], 0.032, 0.024),
-      egg([0, 0.55, 0.69], [0.036, 0.15, 0.036]),
+    ],
+    hung: [
+      line(0, [0, 1.05, 0.55, 0.035], [0, 0.98, 0.63, 0.026], [0, 0.7, 0.68, 0.017]),
+      line(
+        3,
+        [0, 0.76, 0.673, 0.016],
+        [0, 0.62, 0.69, 0.034],
+        [0, 0.5, 0.69, 0.028],
+        [0, 0.38, 0.685, 0.003],
+      ),
     ],
     neck: [0, 1.0, -0.46],
     up: 0,
@@ -787,13 +973,15 @@ export const KINDS = {
         cap([0, 0.38, -0.19], [0, 0.17, -0.47], 0.098, 0.062),
         egg([0, 0.145, -0.5], [0.06, 0.055, 0.055]),
         cap([0, 0.14, 0.07], [0, 0.47, -0.13], 0.03, 0.026),
-        ...both(s => [
-          cap([s * 0.05, 0.45, -0.15], [s * 0.1, 0.6, -0.12], 0.032, 0.036),
-          cap([s * 0.1, 0.6, -0.12], [s * 0.125, 0.74, -0.1], 0.034, 0.012),
-        ]),
       ],
     ],
-    beads: [both(s => [[[s * 0.085, 0.36, -0.27], 0.017, 3]])],
+    beads: [
+      on => [
+        ...eyes(on, 0.37, -0.26, 0.0175),
+        ...nostrils(on, 0.03, 0.165, 0.011),
+        ...ears([0.045, 0.43, -0.15], [0.12, 0.755, -0.11], 0.046, [0.45, 0, -1]),
+      ],
+    ],
     cell: 0.062,
     fine: 0.033,
     far: 240,
@@ -803,18 +991,16 @@ export const KINDS = {
           ? 3
           : 0
         : part === 'head'
-          ? p[2] < -0.42 || (p[1] < 0.34 && p[1] > 0.29 && p[2] < -0.3)
+          ? p[2] < -0.42 || Math.hypot(p[1] - 0.365, p[2] + 0.262) < 0.043
             ? 1
-            : (Math.abs(p[0]) < 0.03 && p[2] > -0.1 + (0.47 - p[1]) * 0.5) || p[1] > 0.69
+            : Math.abs(p[0]) < 0.036 && p[2] > -0.1 + (0.47 - p[1]) * 0.5
               ? 3
               : 0
-          : p[2] > 0.6 && p[1] < 0.66
+          : Math.abs(p[0]) < 0.045 && n[1] > 0.5
             ? 3
-            : Math.abs(p[0]) < 0.035 && n[1] > 0.5
+            : Math.abs(p[2] + 0.3) < 0.031 && p[1] > 0.93
               ? 3
-              : Math.abs(p[2] + 0.3) < 0.04 && p[1] > 1.02
-                ? 3
-                : +(p[1] < 0.72 || n[1] < -0.55),
+              : +(p[1] < 0.72 || n[1] < -0.55),
   },
   // As pigs were: long in the leg and the snout, with bristles along the back.
   pig: {
@@ -824,9 +1010,8 @@ export const KINDS = {
       egg([0, 0.6, -0.26], [0.165, 0.2, 0.22]),
       egg([0, 0.55, 0.04], [0.185, 0.19, 0.36]),
       egg([0, 0.55, 0.3], [0.165, 0.18, 0.18]),
-      cap([0, 0.62, 0.45], [0.035, 0.52, 0.52], 0.014, 0.01),
-      cap([0.035, 0.52, 0.52], [0, 0.45, 0.49], 0.01, 0.008),
     ],
+    hung: [line(0, [0, 0.62, 0.44, 0.014], [0.03, 0.58, 0.51, 0.011], [0.02, 0.51, 0.53, 0.01], [-0.025, 0.52, 0.52, 0.009], [-0.01, 0.58, 0.53, 0.008], [0.025, 0.55, 0.555, 0.002])], // prettier-ignore
     neck: [0, 0.6, -0.4],
     up: 0.05,
     down: 0.75,
@@ -835,20 +1020,24 @@ export const KINDS = {
     heads: [
       [
         cap([0, 0.0, 0.08], [0, -0.01, -0.12], 0.155, 0.115),
-        cap([0, -0.03, -0.14], [0, -0.09, -0.34], 0.088, 0.05),
-        egg([0, -0.093, -0.365], [0.05, 0.044, 0.016]),
-        ...both(s => [
-          cap([s * 0.07, 0.09, -0.06], [s * 0.13, 0.13, -0.16], 0.04, 0.022),
-          cap([s * 0.13, 0.13, -0.16], [s * 0.14, 0.05, -0.22], 0.024, 0.01),
-        ]),
+        cap([0, -0.03, -0.14], [0, -0.09, -0.33], 0.088, 0.046),
+        cap([0, -0.075, -0.1], [0, -0.115, -0.27], 0.075, 0.035),
       ],
     ],
-    beads: [both(s => [[[s * 0.077, 0.015, -0.19], 0.0115, 3]])],
+    beads: [
+      on => [
+        ...eyes(on, 0.02, -0.185, 0.0125),
+        ...ears([0.075, 0.1, -0.03], [0.15, 0.075, -0.19], 0.05, [0.9, 0.55, -0.1], -1),
+        // the disc it digs with
+        { slot: 2, sides: 12, points: [[0, -0.09, -0.34, 0.043], [0, -0.092, -0.375, 0.049], [0, -0.0925, -0.386, 0.044], [0, -0.0925, -0.3865, 0.001]] }, // prettier-ignore
+        ...both(s => [[[s * 0.0165, -0.092, -0.387], [0.0085, 0.012, 0.003], 3, { n: 6 }]]),
+      ],
+    ],
     fur: { trunk: { n: 420, long: 0.06, lie: [0, -0.1, 1], where: p => (p.y > 0.7 ? Math.max(0, 1 - Math.abs(p.x) * 11) : 0) } }, // prettier-ignore
     cell: 0.05,
     fine: 0.026,
     far: 170,
-    mark: (p, n, part) => (part === 'leg' ? (p[1] < -0.36 ? 3 : 0) : part === 'head' ? +(p[2] < -0.345) * 2 : +(n[1] < -0.6)), // prettier-ignore
+    mark: (p, n, part) => (part === 'leg' ? (p[1] < -0.36 ? 3 : 0) : part === 'head' ? 0 : +(n[1] < -0.6)), // prettier-ignore
   },
   goose: {
     tall: 0.17,
@@ -943,16 +1132,23 @@ export const KINDS = {
     neck: [0, 0.66, -0.32],
     up: 0,
     down: 1.75,
+    hip: [0.44, 0.24],
     legs: [0.09, 0.2, 0.24],
     heads: [
       [
         cap([0, -0.04, 0.05], [0, 0.22, -0.12], 0.095, 0.06),
-        cap([0, 0.27, -0.13], [0, 0.17, -0.33], 0.065, 0.036),
-        cap([0, 0.13, -0.29], [0, 0.03, -0.29], 0.024, 0.008),
+        egg([0, 0.27, -0.155], [0.058, 0.062, 0.075]),
+        cap([0, 0.255, -0.19], [0, 0.175, -0.33], 0.049, 0.034),
+      ],
+    ],
+    beads: [
+      on => [
+        ...eyes(on, 0.275, -0.185, 0.0135),
+        ...nostrils(on, 0.014, 0.19, 0.006),
+        ...ears([0.045, 0.28, -0.125], [0.165, 0.225, -0.115], 0.031, [0.2, -0.3, -1]),
+        line(1, [0, 0.16, -0.29, 0.02], [0, 0.12, -0.3, 0.018], [0, 0.075, -0.295, 0.011], [0, 0.04, -0.285, 0.001]), // prettier-ignore
         ...both(s => [
-          cap([s * 0.05, 0.28, -0.12], [s * 0.15, 0.24, -0.1], 0.024, 0.016),
-          cap([s * 0.03, 0.31, -0.13], [s * 0.06, 0.47, -0.06], 0.027, 0.021),
-          cap([s * 0.06, 0.47, -0.06], [s * 0.1, 0.5, 0.1], 0.021, 0.008),
+          line(2, [s * 0.026, 0.305, -0.15, 0.022], [s * 0.04, 0.38, -0.135, 0.021], [s * 0.06, 0.445, -0.08, 0.017], [s * 0.085, 0.475, 0.0, 0.012], [s * 0.105, 0.455, 0.08, 0.002]), // prettier-ignore
         ]),
       ],
     ],
@@ -965,11 +1161,7 @@ export const KINDS = {
           ? 3
           : 1
         : part === 'head'
-          ? p[1] > 0.345
-            ? 2
-            : both(s => [near(p, [s * 0.055, 0.26, -0.19], 0.026)]).some(Boolean)
-              ? 3
-              : +(p[1] < 0.12 && p[2] < -0.24)
+          ? +(p[2] < -0.315 || (p[2] < -0.2 && n[1] < -0.5))
           : belly(p, n),
   },
   sheep: {
@@ -990,14 +1182,22 @@ export const KINDS = {
     heads: [
       [
         cap([0, -0.05, 0.06], [0, 0.12, -0.12], 0.14, 0.095),
-        cap([0, 0.17, -0.15], [0, 0.06, -0.34], 0.07, 0.045),
-        ...both(s => [cap([s * 0.06, 0.18, -0.15], [s * 0.17, 0.13, -0.14], 0.026, 0.02)]),
+        egg([0, 0.165, -0.19], [0.068, 0.07, 0.08]),
+        cap([0, 0.15, -0.22], [0, 0.075, -0.345], 0.055, 0.037),
+        egg([0, 0.215, -0.15], [0.07, 0.05, 0.075]), // the wool over its brow
+      ],
+    ],
+    beads: [
+      on => [
+        ...eyes(on, 0.165, -0.235, 0.0125, { iris: 2, lid: 3 }),
+        ...nostrils(on, 0.014, 0.09, 0.006),
+        ...ears([0.055, 0.165, -0.17], [0.18, 0.125, -0.165], 0.032, [0.1, -0.2, -1], -1, 3),
       ],
     ],
     cell: 0.066,
     fine: 0.036,
     far: 190,
-    mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? (p[2] < -0.185 || Math.abs(p[0]) > 0.105 ? 3 : 0) : belly(p, n)), // prettier-ignore
+    mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? (p[2] < (p[1] > 0.185 ? -0.215 : -0.175) ? 3 : 0) : belly(p, n)), // prettier-ignore
   },
   dog: {
     tall: 0.4,
@@ -1006,38 +1206,33 @@ export const KINDS = {
       egg([0, 0.49, -0.15], [0.115, 0.15, 0.18]),
       egg([0, 0.5, 0.05], [0.098, 0.11, 0.25]),
       egg([0, 0.5, 0.21], [0.1, 0.115, 0.12]),
-      cap([0, 0.56, 0.29], [0, 0.62, 0.42], 0.036, 0.034),
-      cap([0, 0.62, 0.42], [0, 0.74, 0.5], 0.036, 0.024),
-      cap([0, 0.74, 0.5], [0, 0.82, 0.49], 0.024, 0.01),
     ],
+    hung: [line(0, [0, 0.54, 0.26, 0.036], [0, 0.6, 0.37, 0.03], [0, 0.7, 0.455, 0.031], [0, 0.8, 0.465, 0.026], [0, 0.88, 0.42, 0.003])], // prettier-ignore
     neck: [0, 0.56, -0.24],
     up: 0,
     down: 1.55,
+    hip: [0.4, 0.2],
     legs: [0.07, 0.16, 0.2],
     thick: 0.095,
     heads: [
       [
         cap([0, -0.04, 0.05], [0, 0.1, -0.08], 0.1, 0.08),
-        egg([0, 0.155, -0.12], [0.076, 0.062, 0.095]),
-        cap([0, 0.135, -0.17], [0, 0.12, -0.31], 0.052, 0.036),
-        egg([0, 0.142, -0.342], [0.018, 0.015, 0.014]),
-        ...both(s => [
-          cap([s * 0.05, 0.195, -0.09], [s * 0.078, 0.262, -0.085], 0.03, 0.018),
-          cap([s * 0.078, 0.262, -0.085], [s * 0.1, 0.235, -0.13], 0.018, 0.01), // the tip hangs over
-        ]),
+        egg([0, 0.16, -0.12], [0.07, 0.062, 0.085]),
+        cap([0, 0.14, -0.18], [0, 0.128, -0.295], 0.04, 0.03),
+      ],
+    ],
+    beads: [
+      on => [
+        ...eyes(on, 0.175, -0.178, 0.0105),
+        ...ears([0.05, 0.215, -0.085], [0.1, 0.095, -0.115], 0.036, [1, 0.35, -0.3], -1),
+        [[0, 0.147, on.front(0, 0.147) + 0.003], [0.0165, 0.0125, 0.011], 3],
       ],
     ],
     cell: 0.044,
     fine: 0.025,
     far: 150,
     mark: (p, n, part) =>
-      part === 'leg'
-        ? 0
-        : part === 'head'
-          ? p[2] < -0.328 || both(s => [near(p, [s * 0.044, 0.178, -0.2], 0.021)]).some(Boolean)
-            ? 3
-            : +(p[1] < 0.125 && p[2] < -0.16)
-          : belly(p, n),
+      part === 'leg' ? 0 : part === 'head' ? +(p[1] < 0.135 && p[2] < -0.13) : belly(p, n),
   },
   cat: {
     tall: 0.2,
@@ -1046,32 +1241,38 @@ export const KINDS = {
       egg([0, 0.25, -0.08], [0.058, 0.07, 0.1]),
       egg([0, 0.25, 0.03], [0.056, 0.062, 0.14]),
       egg([0, 0.255, 0.12], [0.06, 0.068, 0.075]),
-      cap([0, 0.29, 0.18], [0, 0.42, 0.24], 0.02, 0.018),
-      cap([0, 0.42, 0.24], [0, 0.5, 0.22], 0.018, 0.013),
     ],
+    hung: [line(0, [0, 0.275, 0.17, 0.018], [0, 0.33, 0.215, 0.0135], [0, 0.42, 0.235, 0.0125], [0, 0.49, 0.215, 0.012], [0, 0.535, 0.185, 0.0095], [0, 0.55, 0.165, 0.002])], // prettier-ignore
     neck: [0, 0.28, -0.13],
     up: 0,
     down: 1.5,
     legs: [0.036, 0.09, 0.115],
     heads: [
       [
-        cap([0, -0.02, 0.02], [0, 0.05, -0.04], 0.045, 0.04),
-        egg([0, 0.075, -0.065], [0.052, 0.046, 0.05]),
-        egg([0, 0.06, -0.108], [0.024, 0.02, 0.018]),
-        ...both(s => [cap([s * 0.03, 0.105, -0.055], [s * 0.04, 0.142, -0.05], 0.02, 0.005)]),
+        cap([0, -0.02, 0.02], [0, 0.05, -0.04], 0.045, 0.036),
+        egg([0, 0.077, -0.065], [0.05, 0.043, 0.047]),
+        ...both(s => [egg([s * 0.012, 0.061, -0.105], [0.016, 0.013, 0.014])]),
+      ],
+    ],
+    beads: [
+      on => [
+        ...both(s => {
+          const z = on.front(0.022, 0.084);
+          return [
+            [[s * 0.022, 0.084, z + 0.006], [0.0105, 0.0095, 0.0095], 2, { wet: true, up: [0, 1, 0], out: [s * 0.4, 0, -1] }], // prettier-ignore
+            [[s * 0.0232, 0.084, z - 0.0022], [0.0026, 0.0068, 0.0022], 3, { n: 8 }],
+            [[s * 0.0215, 0.0905, z + 0.0085], [0.0125, 0.0072, 0.0095], 0, { n: 8 }],
+          ];
+        }),
+        ...ears([0.027, 0.096, -0.05], [0.041, 0.145, -0.046], 0.021, [0.25, 0, -1], 1, 0, 0.8),
+        [[0, 0.0665, on.front(0, 0.0665) + 0.001], [0.0052, 0.0036, 0.004], 3, { n: 8 }],
       ],
     ],
     cell: 0.029,
     fine: 0.017,
     far: 80,
     mark: (p, n, part) =>
-      part === 'leg'
-        ? +(p[1] < -0.13)
-        : part === 'head'
-          ? both(s => [near(p, [s * 0.022, 0.085, -0.108], 0.012)]).some(Boolean)
-            ? 2
-            : +(p[1] < 0.066 && p[2] < -0.07)
-          : belly(p, n),
+      part === 'leg' ? +(p[1] < -0.13) : part === 'head' ? +(p[1] < 0.068 && p[2] < -0.06) : belly(p, n),
   },
   hen: hen(false),
   cock: hen(true),
@@ -1084,12 +1285,18 @@ export const KINDS = {
     down: 1.8,
     legs: [0.014, 0, 0],
     two: true,
-    heads: [[egg([0, 0.02, -0.008], [0.022, 0.022, 0.023]), cap([0, 0.018, -0.028], [0, 0.015, -0.04], 0.006, 0.003)]], // prettier-ignore
+    heads: [[egg([0, 0.02, -0.008], [0.022, 0.022, 0.023])]],
+    beads: [
+      on => [
+        line(3, [0, 0.018, -0.026, 0.0062], [0, 0.015, -0.042, 0.0008]),
+        ...eyes(on, 0.024, -0.017, 0.0036, { lid: -1 }).map(b => [b[0], b[1], 4, { wet: true, n: 8 }]),
+      ],
+    ],
     cell: 0.016,
     fine: 0.011,
     melt: 0.012,
     far: 40,
-    mark: (p, n, part) => (part === 'leg' || (part === 'head' && p[2] < -0.028) ? 3 : 0),
+    mark: (p, n, part) => (part === 'leg' ? 3 : 0),
   },
   mouse: {
     tall: 0.018,
@@ -1205,16 +1412,61 @@ const beaded = (g, beads) => {
     F = from('aFace'),
     M = from('aMat'),
     I = [...g.index.array];
-  for (const [c, r, slot] of beads) {
-    const b = new THREE.SphereGeometry(1, 12, 8).scale(...(r.length ? r : [r, r, r])),
-      o = P.length / 3,
-      p = b.attributes.position.array;
-    for (let i = 0; i < p.length; i += 3) {
-      P.push(p[i] + c[0], p[i + 1] + c[1], p[i + 2] + c[2]);
-      F.push(0, 0, 90, 90);
-      M.push(DYE + slot, slot === 3 ? 1 : 0, 0.4, 0); // the darkest are eyes and noses, and wet
+  for (const B of beads) {
+    const o = P.length / 3,
+      point = (p, n, slot, wet) => {
+        P.push(...p);
+        N.push(...n);
+        F.push(p[2] + p[0] * 0.7, p[1], 90, 90);
+        M.push(DYE + slot, +wet, 0.4, 0);
+      };
+    if (B.points) {
+      const l = B.points.map(p => new THREE.Vector3(...p)),
+        n = B.sides ?? 6,
+        u = new THREE.Vector3(),
+        v = new THREE.Vector3(),
+        w = new THREE.Vector3();
+      l.forEach((p, i) => {
+        w.subVectors(l[Math.min(i + 1, l.length - 1)], l[Math.max(0, i - 1)]).normalize();
+        u.set(...(Math.abs(w.x) < 0.8 ? [1, 0, 0] : [0, 1, 0]))
+          .cross(w)
+          .normalize();
+        v.crossVectors(w, u);
+        for (let j = 0; j < n; j++) {
+          const a = (j / n) * 6.2832,
+            q = u
+              .clone()
+              .multiplyScalar(Math.cos(a))
+              .addScaledVector(v, Math.sin(a) * (B.flat ?? 1));
+          point(p.clone().addScaledVector(q, B.points[i][3]).toArray(), q.toArray(), B.slot, false);
+          const k = o + i * n + j,
+            m = o + i * n + ((j + 1) % n);
+          if (i) I.push(k - n, m - n, k, m - n, m, k);
+        }
+      });
+      continue;
     }
-    N.push(...b.attributes.normal.array);
+    const [c, r, slot, { n = 12, wet = slot === 3, up, out, taper } = {}] = B, // the darkest are eyes and noses, and wet
+      b = new THREE.SphereGeometry(1, n, Math.max(4, Math.round(n * 0.66)));
+    if (taper) {
+      const p = b.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 - taper * Math.max(0, p.getY(i)))); // it ends in a point
+    }
+    b.scale(...(r.length ? r : [r, r, r]));
+    if (up) {
+      const y = new THREE.Vector3(...up).normalize(),
+        z = new THREE.Vector3(...out).addScaledVector(y, -y.dot(new THREE.Vector3(...out))).normalize();
+      b.applyMatrix4(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z));
+    }
+    const p = b.attributes.position,
+      m = b.attributes.normal;
+    for (let i = 0; i < p.count; i++)
+      point(
+        [p.getX(i) + c[0], p.getY(i) + c[1], p.getZ(i) + c[2]],
+        [m.getX(i), m.getY(i), m.getZ(i)],
+        slot,
+        wet,
+      );
     I.push(...[...b.index.array].map(i => i + o));
   }
   const q = new THREE.BufferGeometry(),
@@ -1348,7 +1600,7 @@ export class Bodies {
           skin({
             parts,
             cell,
-            melt: Math.min(K.melt ?? 0.09, cell * 1.8),
+            melt: melt(cell),
             most: cell * 0.36,
             mark: (p, n) => ({ mat: DYE + K.mark(p, n, part), u: p[2] + p[0] * 0.7, v: p[1] }),
             seed: 0.4,
@@ -1366,13 +1618,17 @@ export class Bodies {
         return m;
       },
       foot = g => hair(K.claws ? beaded(g, K.claws) : g, 'leg'),
+      hung = g => (K.hung ? beaded(g, K.hung) : g),
       hair = (g, part) => (K.fur?.[part] ? furred(g, K.fur[part]) : g),
       fine = i => (Array.isArray(K.fine) ? K.fine[i] : (K.fine ?? 0.032)),
+      melt = cell => Math.min(K.melt ?? 0.09, cell * 1.8),
+      face = (i, p) =>
+        typeof K.beads[i] === 'function' ? K.beads[i](surface(p, melt(fine(i)))) : K.beads[i],
       n = typeof this.many === 'object' ? (this.many[kind] ?? 24) : this.many;
     this.sets[kind] = {
       K,
       n,
-      body: set(hair(geo(K.trunk, K.cell ?? 0.055, 'trunk'), 'trunk'), n),
+      body: set(hung(hair(geo(K.trunk, K.cell ?? 0.055, 'trunk'), 'trunk')), n),
       leg: K.legs[0]
         ? set(
             foot(
@@ -1397,8 +1653,8 @@ export class Bodies {
           )
         : null,
       heads: K.heads.map((p, i) => {
-        const g = geo(p, fine(i), 'head');
-        return set(hair(K.beads ? beaded(g, K.beads[i]) : g, 'head'), K.many?.[i] ?? n);
+        const g = hair(geo(p, fine(i), 'head'), 'head');
+        return set(K.beads ? beaded(g, face(i, p)) : g, K.many?.[i] ?? n);
       }),
       jaw: K.jaw ? set(beaded(geo(K.jaw.parts, fine(0) * 0.6, 'jaw'), K.jaw.beads), n) : null,
       tail: K.tail ? set(geo(K.tail.parts, fine(0) * 1.3, 'tail'), n) : null,

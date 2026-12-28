@@ -326,3 +326,48 @@ export class Doer {
     return [x, 0.95 + y * cos(a) - f * sin(a), y * sin(a) + f * cos(a), w];
   }
 }
+
+// A mug lifted by the traveller, once: const sip = new Sip(stage, one, mat); sip.start(); every frame, before the traveller moves, sip.update(dt).
+export class Sip {
+  constructor(stage, one, mat) {
+    Object.assign(this, { stage, one, mat, t: 9, at: { x: 0, y: 0, z: 0 }, arm: { at: [0, 0, 0], w: 0 } });
+  }
+  start() {
+    if (!this.mug) {
+      const b = new Mason(0.31);
+      TOOLS.mug(b);
+      this.mug = new THREE.Mesh(b.geometry(), this.mat);
+      Object.assign(this.mug, { frustumCulled: false, renderOrder: 1 });
+      this.stage.put(this.mug, this.at);
+    }
+    this.t = 0;
+    this.one.reach = [this.arm, { at: [0, 0, 0], w: 0 }]; // the left: there may be something in the right
+  }
+  update(dt) {
+    if (this.t > 4) return;
+    this.t += dt;
+    const { one, arm, mug, t } = this,
+      J = one.J;
+    mug.visible = t < 4;
+    if (t >= 4) {
+      one.reach = null;
+      return;
+    }
+    if (!J?.head) return;
+    const s = sin(one.yaw),
+      c = cos(one.yaw),
+      m = bell(t, 0.5, 1.1, 2.4, 3.1),
+      put = (x, y, f) => [J.head[0] + x * c - f * s, J.head[1] + y, J.head[2] - x * s - f * c],
+      [a, b] = [put(-0.2, -0.52, 0.34), put(-0.07, -0.12, 0.17)];
+    arm.w = bell(t, 0, 0.45, 3.4, 4);
+    arm.at = a.map((v, i) => lerp(v, b[i], m));
+    const [, , wrist, tip] = J.arms[0];
+    Object.assign(this.at, {
+      x: lerp(wrist[0], tip[0], 0.62),
+      y: lerp(wrist[1], tip[1], 0.62),
+      z: lerp(wrist[2], tip[2], 0.62),
+    });
+    mug.rotation.order = 'YXZ';
+    mug.rotation.set(0.85 * bell(t, 0.9, 1.3, 2.2, 2.6), one.yaw, 0);
+  }
+}

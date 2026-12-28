@@ -1,0 +1,473 @@
+// The people of Birchholt, a market place by the lake, and of Ashcote, the village that sells to it: about forty-five of them, each with a family,
+// a temper, wants of their own, and what they know and think of the others (lives/). They live by g.date(), wherever the traveller is: whatever days
+// have gone by are lived when somebody next looks. While the forest there is awake, base/world.js gives them bodies: it is told who lives in the
+// two places and what they are at (tended, abouts), and it says who was struck or killed. Nothing else of theirs is kept in two places.
+import { Leaf } from 'base/leaf.js';
+import { Book } from 'record/book.js';
+import { now, upgrade } from 'record/form.js';
+import { terse, wordy } from 'record/keep.js';
+import { Lives, YEAR } from 'lives/days.js';
+import { shire } from 'weald/js/shire.js';
+import { found, PLOTS } from './village/found.js';
+import { Said, WORK } from './village/said.js';
+import { Stock } from './village/stock.js';
+
+const KEY = '-1,1',
+  TOWN = KEY + ':2',
+  FARM = KEY + ':3', // where they are, as weald/js/shire.js numbers its places
+  FIRST = 50000, // their ids in base/world.js begin here, far from any it gives out
+  HARVEST = YEAR / 2, // the record's year begins with the harvest, the game's in spring
+  BUDGET = 5; // milliseconds a frame for days that have to be caught up with
+// What base/world.js knows them to be doing by day.
+const JOB = { farmer: 'farmer', merchant: 'merchant', woodcutter: 'woodcutter', fisher: 'gatherer' };
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+export class Village {
+  constructor(g, realms) {
+    Object.assign(this, { g, realms });
+    this.clear();
+    this.leaf = new Leaf({
+      title: () => this.b.get(this.who_).name,
+      onShut: () => g.shell.play(),
+      lines: () => this.#page(),
+    });
+  }
+  clear() {
+    this.L = this.b = this.world = this.stock = null;
+    this.done = -1; // the last day the bodies were told of
+    this.kept = null;
+    this.reply = null;
+  }
+
+  // ---------------------------------------------------------------- their days
+  // The first look at them, or a game taken up again: a year of theirs lies behind them when the traveller comes.
+  #begin() {
+    const { set } = shire(-1, 1),
+      today = Math.floor(this.g.date());
+    if (this.kept)
+      try {
+        const o = JSON.parse(this.kept);
+        this.from = o.from;
+        this.heard = o.heard;
+        this.b = new Book(upgrade(wordy(o.world)));
+        this.L = new Lives(this.b);
+      } catch (e) {
+        console.warn('The village could not be read, and begins again.', e);
+        this.b = null;
+      }
+    if (!this.b) {
+      const o = found({ seed: this.g.st.seed, town: set.places[TOWN], village: set.places[FARM] });
+      this.from = today - ((((today - HARVEST) % YEAR) + YEAR) % YEAR) - YEAR;
+      this.heard = []; // what the traveller has been told, by event
+      this.b = new Book(o.world);
+      this.L = new Lives(this.b, o.at);
+    }
+    this.L.rest.sway = true; // wealth brings influence (lives/sway.js)
+    this.L.animals.begin(); // a game from before there were any gets them now
+    this.stock = new Stock(this);
+    this.L.tempt.begin(); // unwatched food and lost keys (lives/tempt.js)
+    this.kept = null;
+    this.said = new Said(this.L);
+  }
+  // The place in the book for one of base/world.js.
+  at(place) {
+    return this.L && { [TOWN]: this.L.at.town, [FARM]: this.L.at.village }[place];
+  }
+  get today() {
+    return Math.floor(this.g.date()) - this.from;
+  }
+  get ready() {
+    return !!this.L && this.b.day >= this.today;
+  }
+  // Lives the days that have gone by; no longer than ms at a time, if that is given.
+  #catch(ms = Infinity) {
+    if (!this.L) this.#begin();
+    const end = performance.now() + ms;
+    while (this.b.day < this.today && performance.now() < end) {
+      this.L.step();
+      this.#late();
+    }
+    return this.b.day >= this.today;
+  }
+  // The traveller has not brought back what they borrowed.
+  #late() {
+    const { L, b } = this;
+    for (const d of b.w.debts)
+      if (d.end === null && L.rest.you && now(d.owes) === L.rest.you && b.day - d.day === 48) {
+        const h = now(d.owed);
+        if (h && b.members(h).length) L.did('defaulted', L.head(h), { what: 'coin', n: d.n - d.paid, seen: 0 }); // prettier-ignore
+      }
+  }
+  tend() {
+    const e = this.realms.live.get(KEY);
+    if (e && e.world !== this.world) this.#meet(e.world);
+    if (!e) this.world = null;
+    if (!this.#catch(BUDGET) || !e?.ready || this.done === this.b.day) return;
+    this.#bodies();
+  }
+  // Somebody is near enough for the forest there to be awake.
+  #meet(world) {
+    this.world = world;
+    this.done = -1;
+    world.kept[TOWN] = world.kept[FARM] = true;
+    const mine =
+      f =>
+      (p, ...a) =>
+        p.id >= FIRST && this.L ? f('p' + (p.id - FIRST), ...a) : null;
+    world.talk = ({ p }, n) => mine(id => this.#line(id, n))(p);
+    world.abouts = mine((id, day) => this.#abouts(id, day));
+    world.onStruck = mine(id => this.b.is(id) && this.L.did('struck', id, { seen: 0.6 }));
+    world.onDie = mine((id, of, by) => {
+      if (!this.b.is(id)) return;
+      const e = by === 'you' ? [this.L.did('killed', id, { w: 3, seen: 0.9 })] : [];
+      this.L.die(id, 'violence', e);
+    });
+  }
+  // Tells the forest who lives in the two places today.
+  #bodies() {
+    const { L, b, world } = this,
+      { at, rest } = L;
+    this.done = b.day;
+    for (const [place, s] of [
+      [TOWN, at.town],
+      [FARM, at.village],
+    ]) {
+      const homes = b.members(s),
+        house = ((rest.house ??= {})[s] ??= {});
+      for (const h in house) if (!homes.includes(h)) delete house[h];
+      for (const h of homes) {
+        const taken = Object.values(house);
+        house[h] ??= [...Array(99).keys()].find(i => !taken.includes(i));
+      }
+      const q = world.s.places[place];
+      world.tended(
+        place,
+        homes.flatMap(h => b.members(h)).map(p => this.#body(p, house)),
+      );
+      q.houses = Math.min(PLOTS, Math.max(q.houses, homes.length));
+      q.stock.grain = Math.max(60, homes.reduce((n, h) => n + L.meals(h), 0)); // prettier-ignore
+      for (const g of ['timber', 'tools', 'cures']) q.stock[g] = Math.max(q.stock[g], 25);
+    }
+    this.#visits();
+  }
+  #body(p, house) {
+    const { L, b, world } = this,
+      r = b.get(p),
+      t = L.temper(p),
+      id = x => FIRST + +x.slice(1),
+      was = world.s.people[id(p)],
+      wed = now(r.wed),
+      o = {
+        id: id(p),
+        name: r.name,
+        born: r.born + this.from,
+        job: this.#job(p),
+        bold: t.bold,
+        kind: t.kind,
+        greed: t.greedy,
+        partner: wed ? id(wed) : null,
+        parents: L.kin.parents(p).map(id),
+        house: house[L.home(p)],
+        dye: L.job(p) ? undefined : (house[L.home(p)] * 5 + 3) % 16, // a household wears one colour; whoever has a post, that of the place
+        hood: +(id(p) % 4 === 0),
+        ill: !!r.ill,
+      };
+    if (r.ill) o.health = Math.min(was?.health ?? 1, 0.5);
+    else if (was?.ill) o.health = 1;
+    return o;
+  }
+  #job(p) {
+    const { L, b } = this,
+      post = L.job(p)?.what;
+    if (L.age(p) < 13) return 'child';
+    if (post) return post === 'leader' ? 'leader' : 'guard';
+    const { trade } = b.get(L.home(p));
+    return trade === 'merchant' && L.head(L.home(p)) !== p ? 'idle' : (JOB[trade] ?? 'idle');
+  }
+  // Who goes to see whom today, and when: two people at one door, for whoever is looking.
+  #visits() {
+    const { L, b } = this;
+    this.calls = new Map();
+    for (const { who, to } of L.trips) {
+      if (to?.[0] !== 'h' || this.calls.has(who) || !b.is(to) || !b.is(who)) continue;
+      const h = L.home(who),
+        host = b.members(to).length && L.head(to);
+      if (!host || h === to || b.place(to) !== b.place(h) || this.calls.has(host)) continue;
+      const at = 0.35 + 0.17 * ((+who.slice(1) * 0.618) % 1),
+        house = L.rest.house[b.place(to)][to];
+      for (const x of [who, host]) this.calls.set(x, { at, house, side: x === who ? 1 : -1 });
+    }
+  }
+  #abouts(p, day) {
+    const { L, b } = this,
+      t = day - Math.floor(day),
+      afoot = this.g.roads?.trade?.jobs?.afoot?.(); // who of them is on an errand, which base/trade.js keeps
+    if (afoot && (afoot.has?.(p) ?? afoot.includes(p))) return { doing: 'travelling' };
+    if (!b.is(p) || b.get(p).ill) return null;
+    const c = this.calls?.get(p);
+    if (c && t > c.at && t < c.at + 0.075) return { doing: 'visiting', to: c.house, side: c.side };
+    if (t < 0.05 || t > 0.58 || (t > 0.29 && t < 0.34) || L.age(p) < 13 || L.job(p)) return null;
+    const h = L.home(p),
+      { trade } = b.get(h);
+    return ['weaver', 'baker', 'smith', 'miller', 'innkeeper'].includes(trade)
+      ? { doing: 'at the door', to: L.rest.house?.[b.place(h)]?.[h] ?? 0 }
+      : null;
+  }
+
+  // ---------------------------------------------------------------- talking
+  #line(p, n) {
+    if (!this.ready || !this.b.is(p)) return null;
+    const l = this.said.lines(p);
+    return l[n % l.length];
+  }
+  // Somebody within reach to talk to, for the one button (game/taking.js).
+  hands(st) {
+    const out = [];
+    if (!this.world || !this.ready) return out;
+    for (const o of this.g.woods.people.list) {
+      if (o.world !== this.world || o.p.id < FIRST || o.dead || o.fray || o.party) continue;
+      const d = Math.hypot(o.x - st.x, o.z - st.z),
+        p = 'p' + (o.p.id - FIRST);
+      if (d < 2.4 && this.b.is(p)) out.push({ d, label: `Talk to ${o.p.name}`, stay: true, act: () => this.talk(p) }); // prettier-ignore
+    }
+    return out;
+  }
+  talk(p) {
+    this.who_ = p;
+    this.reply = null;
+    this.g.shell.aside(this.leaf);
+  }
+  #page() {
+    const { L, b, said, who_: p, g } = this,
+      { st } = g,
+      { you } = L,
+      r = b.get(p),
+      l = [],
+      again = text => {
+        this.reply = text;
+        this.leaf.start();
+      },
+      post = L.job(p),
+      trade = b.get(L.home(p)).trade;
+    l.push({
+      text: this.reply ?? said.hail(p),
+      small: `${Math.floor(L.age(p))} years old. ${cap(post ? `${post.what === 'leader' ? 'speaks for' : post.what + ' at'} ${b.get(post.of).name}` : L.age(p) < 13 ? 'a child' : (WORK[trade] ?? 'works for hire'))}.`, // prettier-ignore
+      mark: L.feel(p, you),
+    });
+    if (st.bag.food >= 1)
+      l.push({ act: [`Give something to eat (you have ${Math.floor(st.bag.food)})`, () => {
+        st.bag.food--;
+        const short = L.lasts(L.home(p)) < 3;
+        L.give(p, 'bread', 4, you);
+        again(short ? 'We had almost nothing left. I will not forget this.' : 'That is kind of you.');
+      }] }); // prettier-ignore
+    if (st.bag.coin >= 5)
+      l.push({ act: [`Give 5 coins (you have ${Math.floor(st.bag.coin)})`, () => {
+        st.bag.coin -= 5;
+        L.give(p, 'coin', 5, you);
+        again(L.temper(p).greedy > 0.6 ? 'Now you are somebody I like to see.' : 'For me? Then thank you.');
+      }] }); // prettier-ignore
+    for (const o of this.stock.wares(L.home(p)))
+      if (st.bag.coin >= o.price && L.feel(p, you) > -0.3)
+        l.push({ act: [`Buy ${o.words} for ${o.price} ${o.price > 1 ? 'coins' : 'coin'} (you have ${Math.floor(st.bag.coin)})`, () => {
+          if (!L.sell(p, o.what, o.n, o.price)) return this.leaf.start();
+          st.bag.coin -= o.price;
+          st.bag.food += o.food;
+          again(o.what === 'eggs' ? 'Laid this morning. Mind how you carry them.' : 'Eat it soon, or it will not be as good.');
+        }] }); // prettier-ignore
+    const due = L.owed(p).reduce((n, d) => n + d.n - d.paid, 0);
+    if (due && st.bag.coin >= 1)
+      l.push({ act: [`Pay back what you owe (${due} coins)`, () => {
+        st.bag.coin -= L.repay(p, Math.floor(st.bag.coin));
+        again(L.owed(p).length ? 'That is part of it.' : 'Then we are even. Good.');
+      }] }); // prettier-ignore
+    if (L.age(p) < 12) {
+      l.push({ head: 'Family' }, { text: said.family(p) });
+      return l;
+    }
+    const f = L.feel(p, you);
+    l.push({ head: 'Family' }, { text: f < -0.45 ? 'That is none of your business.' : said.family(p) });
+    if (f < -0.45) return l;
+    const wants = r.wants
+      .map(w => said.want(p, w))
+      .filter(Boolean)
+      .slice(0, 2);
+    if (wants.length) l.push({ head: 'On their mind' }, ...wants.map(text => ({ text })));
+    const weight = said.weight(p);
+    if (weight) l.push({ head: 'Who owes whom' }, { text: weight });
+    const others = said.others(p);
+    if (others.length)
+      l.push({ head: 'About the others' }, ...others.map(({ text, small, v }) => ({ text, small, mark: v })));
+    const news = said.news(p);
+    if (news.length) l.push({ head: 'What they have heard' }, ...news.map(({ text }) => ({ text })));
+    for (const { k } of news) if (!this.heard.includes(k.of)) this.heard.push(k.of);
+    this.heard = this.heard.filter(e => b.day - b.get(e).day < YEAR).slice(-40);
+    // What the traveller has been told elsewhere and this one does not know: said to the right person, it has consequences.
+    const tell = this.heard
+      .filter(e => !b.knows(p, e))
+      .map(e => ({ e, v: L.hurt(p, b.get(e)) }))
+      .filter(x => x.v > 0.3)
+      .sort((x, y) => y.v - x.v)
+      .slice(0, 3);
+    if (tell.length) {
+      l.push({ head: 'You could tell them' });
+      for (const { e, v } of tell)
+        l.push({ quiet: true, act: [`${cap(said.what(null, b.get(e)))}.`, () => {
+          L.say(p, e);
+          L.shift(p, you, 0.04, null, 0.05);
+          again(v > 0.6 ? 'Is that so? I did not know that. I will not forget it.' : 'Nobody told me that. I am glad you did.');
+        }] }); // prettier-ignore
+    }
+    return l;
+  }
+
+  // ---------------------------------------------------------------- for the other parts of the game. All of these may be called at any time.
+  // The first who fits: { trade, post, at (a node of base/trade.js), near ({ x, z }) }. { id, name, trade, post, home: { x, z } } or null.
+  who({ trade, post, at, near } = {}) {
+    this.#catch();
+    const { L, b } = this,
+      s = at && { ['wood:' + TOWN]: L.at.town, ['wood:' + FARM]: L.at.village }[at];
+    if (at && !s) return null;
+    const far = p => {
+        const o = this.#stands(p);
+        return near ? Math.hypot(o.x - near.x, o.z - near.z) : 0;
+      },
+      l = L.grown().filter(p => (!s || b.place(p) === s) && (!trade || b.get(L.home(p)).trade === trade) && (!post || (L.job(p)?.what ?? '').startsWith(post)) && !b.get(p).ill); // prettier-ignore
+    const p = l.sort((x, y) => far(x) - far(y) || +(L.head(L.home(y)) === y) - +(L.head(L.home(x)) === x) || L.age(y) - L.age(x))[0]; // prettier-ignore
+    return p ? this.#card(p) : null;
+  }
+  #stands(p) {
+    const [x, z] = this.b.get(this.b.place(p)).at;
+    return { x, z };
+  }
+  #card(p) {
+    const { L, b } = this;
+    return { id: p, name: b.get(p).name, trade: b.get(L.home(p)).trade, post: L.job(p)?.what ?? null, home: this.#stands(p) }; // prettier-ignore
+  }
+  #is(id) {
+    this.#catch();
+    return this.b.w.people.some(p => p.id === id) && this.b.is(id) && this.L.home(id);
+  }
+  // Something the traveller did to one of them: 'gave', 'rescued', 'struck', 'broke' (a promise).
+  tell(id, kind, { n = null, what = null } = {}) {
+    if (this.#is(id)) this.L.did(kind, id, { n, what, seen: 0.3 });
+  }
+  // Coin the traveller borrows from one of them, and pays back. Says how much it came to: the purse in st.bag is for whoever asks to change.
+  owe(id, what, n) {
+    return this.#is(id) && what === 'coin' && this.L.feel(id, this.L.you) > -0.2 ? this.L.lend(id, n) : 0;
+  }
+  pay(id, what, n) {
+    return this.#is(id) && what === 'coin' ? this.L.repay(id, n) : 0;
+  }
+  // The head of the richest house of one of the two places, now.
+  richest(node) {
+    this.#catch();
+    const { L } = this,
+      s = L && { ['wood:' + TOWN]: L.at.town, ['wood:' + FARM]: L.at.village }[node];
+    const h = s && L.sway.houses(s).sort((x, y) => L.wealth(y) - L.wealth(x) || x.slice(1) - y.slice(1))[0];
+    return h ? { ...this.#card(L.head(h)), wealth: L.wealth(h) } : null;
+  }
+  // Keys that somebody has lost and nobody has found yet, or that the traveller has: { id, who, name, house, since, held, door: { x, z } }.
+  keys() {
+    this.#catch();
+    const { L, b } = this;
+    if (!L) return [];
+    return L.tempt.keys
+      .filter(k => (!k.by || k.by === L.rest.you) && b.is(k.of) && b.members(k.of).length)
+      .map(k => {
+        const p = L.head(k.of);
+        return { id: k.id, who: p, name: b.get(p).name, house: k.of, since: k.day, held: !!k.by, door: this.#stands(p) }; // prettier-ignore
+      });
+  }
+  #lost(key) {
+    return this.keys().some(k => k.id === key) ? this.L.tempt.keys.find(k => k.id === key) : null;
+  }
+  // The traveller picks one up. False: somebody else was there first.
+  found(key) {
+    const k = this.#lost(key);
+    if (k) k.by = this.L.you;
+    return !!k;
+  }
+  // They bring it back. Says how much coin they are given: the purse is for whoever asks to change.
+  returns(key) {
+    const k = this.#lost(key);
+    return k ? this.L.tempt.returns(k, this.L.you) : 0;
+  }
+  // Every wrong of the last days that is hidden from somebody, and all the ways to the truth: what lies there to be seen (trace), and who saw, heard
+  // or guessed what, how sure they are, whom they take it for, and whether they would tell the traveller.
+  secrets(days = 60) {
+    this.#catch();
+    const { L, b } = this;
+    if (!L) return [];
+    const name = x => (x ? (b.get(x).name ?? null) : null);
+    return b.w.events
+      .filter(
+        e =>
+          e.day > b.day - days &&
+          e.by &&
+          ['theft', 'tookback', 'squeezed', 'hushed', 'keptkey'].includes(e.kind),
+      ) // prettier-ignore
+      .map(e => ({
+        ...{ id: e.id, kind: e.kind, by: e.by, name: name(e.by), to: e.to, what: e.what, n: e.n, day: e.day, trace: e.more?.trace ?? null }, // prettier-ignore
+        because: e.more?.because ?? null,
+        knows: L.people()
+          .map(p => ({ p, k: b.knows(p, e.id) }))
+          .filter(x => x.k)
+          .map(({ p, k }) => {
+            const { by } = L.believed(k);
+            return { id: p, name: name(p), how: k.how, from: name(k.from), sure: k.sure, blames: by, right: by === e.by, tells: !L.silent(p, k, L.you) }; // prettier-ignore
+          }),
+      }));
+  }
+  // They take something out of a house. Says how much it came to. seen: whether somebody saw them do it; left out, it is chance.
+  robs(house, { what = 'coin', n = 1, key = null, seen = null } = {}) {
+    this.#catch();
+    const { L, b } = this;
+    if (!L || !L.rest.homes.includes(house) || !b.is(house) || !b.members(house).length) return 0;
+    const k = key && this.#lost(key),
+      e = L.takes(L.you, house, { what, n, why: k?.why ?? null, seen: seen === null ? 0.35 : +seen, more: k ? { key: true } : undefined }); // prettier-ignore
+    if (k) L.tempt.keys.splice(L.tempt.keys.indexOf(k), 1);
+    return e ? b.get(e).n : 0;
+  }
+  // Somebody who sets out from one of the two places, and why it matters to them that it goes well. Null for any other place.
+  sets(node, why) {
+    const at = { ['wood:' + TOWN]: 'town', ['wood:' + FARM]: 'village' }[node];
+    if (!at) return null;
+    this.#catch();
+    const { L, b, said } = this,
+      push = p => {
+        const w = b.get(p).wants.find(x => ['food', 'pay', 'care', 'marry'].includes(x.what));
+        return (w?.push ?? 0) + (b.get(L.home(p)).trade === 'merchant' ? 0.3 : 0) + 0.2 * L.temper(p).bold;
+      },
+      p = L.grown()
+        .filter(q => b.place(q) === L.at[at] && L.age(q) > 17 && L.age(q) < 62 && !b.get(q).ill && !L.job(q))
+        .sort((x, y) => push(y) - push(x) || x.slice(1) - y.slice(1))[0];
+    if (!p) return null;
+    const w = b
+        .get(p)
+        .wants.map(x => said.want(p, x))
+        .filter(Boolean)[0],
+      kin = b.members(L.home(p)).filter(q => q !== p && L.kin.of(p, q)).map(q => ({ id: q, name: b.get(q).name, word: L.kin.of(p, q).word })), // prettier-ignore
+      t = L.temper(p);
+    return { id: p, name: b.get(p).name, kin, bold: t.bold, honest: t.dutiful, because: w ?? null, why };
+  }
+  // How it went for them. by: 'you' where it was the traveller's doing.
+  back(id, { kind = 'back', n = null, what = null, by = null, dead = false } = {}) {
+    if (!this.#is(id)) return;
+    const { L } = this,
+      e = by === 'you' ? [L.did(dead ? 'killed' : kind === 'back' ? 'rescued' : kind, id, { n, what, w: dead ? 3 : 2, seen: 0.3 })] : []; // prettier-ignore
+    if (dead) L.die(id, 'violence', e);
+    this.done = -1;
+  }
+
+  // ---------------------------------------------------------------- kept with the game
+  save() {
+    return this.L
+      ? JSON.stringify({ from: this.from, heard: this.heard, world: terse(this.b.w) })
+      : this.kept;
+  }
+  load(text) {
+    this.clear();
+    this.kept = text ?? null;
+  }
+}

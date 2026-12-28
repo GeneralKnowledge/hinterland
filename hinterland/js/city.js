@@ -948,8 +948,8 @@ export class City extends Part {
         if (p.health > 0.05) return false;
         world.wrong(FOLK, -0.4);
         p.dead = true;
-        this.dead[p.id - 1] = this.now;
-        this.#killed(this.folk[p.id - 1]);
+        if (this.folk[p.id - 1]) this.dead[p.id - 1] = this.now;
+        if (this.folk[p.id - 1]) this.#killed(this.folk[p.id - 1]); // others are guests
         return true;
       },
     });
@@ -1145,7 +1145,12 @@ export class City extends Part {
       fx = -Math.sin(eye.yaw),
       fz = -Math.cos(eye.yaw);
     let seen = 0;
+    // whoever is playing may be the one who rules here
+    const reign = this.office('ruler')?.you ? this.g.life.now : null,
+      { st } = this.g;
+    reign?.guests?.((p, q) => add(W, p, { doing: 'city', y: this.up(q.x, q.z), ...q }));
     for (const m of this.folk) {
+      if (reign && m.role === 'ruler') continue;
       if (m.p.dead) {
         if (
           m.role === 'ruler' || m.role === 'commander'
@@ -1164,6 +1169,11 @@ export class City extends Part {
         id = W.tag * 1e5 + m.p.id,
         busy = fray.has(id);
       if (o.hid && !busy) continue;
+      if (reign && !busy && !o.go && Math.hypot(o.x - st.x, o.z - st.z) < 8) {
+        o.act = m.job === 'guard' ? 'salute' : 'kneel';
+        o.gear = GEAR.none;
+        o.yaw = Math.atan2(o.x - st.x, o.z - st.z);
+      }
       if (d > see) continue;
       seen++;
       if (d < 46 || busy)
@@ -1316,7 +1326,9 @@ export class City extends Part {
   }
   #say(o, n) {
     const m = this.folk[o.p.id - 1],
-      T = this.#hears(m, n);
+      own = this.g.life?.says(o.p, n, m, this);
+    if (own) return own;
+    const T = this.#hears(m, n);
     if (T) return T;
     const v = this.world.you(FOLK),
       any = l => l[Math.floor(hash(m.i, n, 947) * l.length)];

@@ -239,6 +239,18 @@ export class Traveller {
         x[k + 2] = o[k + 2] = p.z + r[1] * c[0] - f[1] * c[2];
       }
   }
+  // Moved along by whatever they sit in, such as a boat: feet and cloak come too, and no step is taken.
+  carry(dx, dy, dz) {
+    const d = [dx, dy, dz];
+    for (const q of this.feet)
+      for (const l of [q.at, q.plant, q.from]) for (let i = 0; i < 3; i++) l[i] += d[i];
+    for (const l of [this.cloth.x, this.cloth.o]) for (let i = 0; i < l.length; i++) l[i] += d[i % 3];
+    this.was.x += dx;
+    this.was.z += dz;
+    this.home.x += dx;
+    this.home.y += dy;
+    this.home.z += dz;
+  }
   // A recorded movement, once: a blow, a stagger. lands: in how many seconds a blow should arrive. hold: stay as it ends, until place() or play() again.
   play(name, { lands, hold = false, rate = 1, arms = false } = {}) {
     if (this.moves?.has(name))

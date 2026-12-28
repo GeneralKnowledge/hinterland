@@ -310,7 +310,8 @@ export function fisherman(b, { g, shore, level, k = 0, landing = true }) {
   return { ...home, x: X, z: z1, y: y + 0.05, top: z0 }; // where one stands at the end of it
 }
 // A rowing boat, bow to -z, floating with y 0 at the water. out: with a rod over the side; otherwise its oars are laid in it.
-export function boat(b, { out = false, k = 0 } = {}) {
+// out: rowed, with a rod over the side; bare: with neither, for a game that moves the oars itself.
+export function boat(b, { out = false, bare = false, k = 0 } = {}) {
   const R = [
       [-2.25, 0.05, 0.1, 0.74],
       [-1.65, 0.3, 0.4, 0.6],
@@ -381,7 +382,7 @@ export function boat(b, { out = false, k = 0 } = {}) {
     stick(b, [2.6, 1.65, -0.55], [2.95, -0.02, -0.6], 0.003, { ...T, thin: 1 });
     b.block(2.95, -0.02, -0.6, 0.06, 0.07, 0.06, rag(3));
     for (const e of [-1, 1]) stick(b, [e * 0.52, 0.52, 0.75], [e * 0.95, 0.2, 2.7], 0.02);
-  } else
+  } else if (!bare)
     for (const e of [-1, 1]) {
       stick(b, [e * 0.2, 0.44, 1.7], [e * 0.13, 0.46, -0.9], 0.021);
       b.block(e * 0.12, 0.45, -1.15, 0.13, 0.025, 0.55, w);

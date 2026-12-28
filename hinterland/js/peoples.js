@@ -17,7 +17,7 @@ import * as sand from 'ashlar/js/land.js';
 import { mine as realmAt, realm, realmsNear, SIZE as REALM } from 'ashlar/js/realm.js';
 import { Towns, town } from 'ashlar/js/towns.js';
 import { Things as Relics } from 'ashlar/js/things.js';
-import { sites, river, half, middle, level, SIDE, END } from 'valley/js/land.js';
+import { sites, river, half, middle, level, SIDE, END, brook as stream } from 'valley/js/land.js';
 import { setting, homes as villages } from 'valley/js/folk.js';
 import { Homes } from 'valley/js/homes.js';
 import { Ruins } from 'valley/js/ruins.js';
@@ -30,6 +30,8 @@ import { Steads, stead } from 'weald/js/steads.js';
 import { Things as Litter } from 'weald/js/things.js';
 import { where } from 'base/where.js';
 import { sample, water, linkWays } from './map.js';
+import { Village } from './village.js';
+import { Wilds } from './wilds.js';
 import { LAKE, cityAt } from './lands.js';
 
 export const HISTORY = 130,
@@ -307,6 +309,36 @@ export class Valley extends Part {
     const d = Math.max(0, Math.abs(st.x - river(st.z)) - half(st.z), st.z - END);
     return { river: 1 / (1 + (d / 16) ** 2), fall: Math.min(1, fall) };
   }
+  spots() {
+    const { st } = this.g,
+      now = this.rooms.now;
+    if (now) return [{ kind: 'fall', x: now.at.x, z: Math.min(st.z, now.at.z), loud: 0.5, near: 9 }];
+    const l = this.waters.marks.map(m => ({
+        kind: 'fall',
+        x: m.x,
+        y: m.y,
+        z: m.z,
+        loud: m.loud,
+        near: m.r * 0.6,
+      })),
+      z = Math.min(st.z, END),
+      x = river(z),
+      w = half(z);
+    l.push({ kind: 'river', x: x + Math.max(-w, Math.min(w, st.x - x)), y: level(z), z, loud: 1 });
+    for (let i = 1; i < stream.length; i++) {
+      const [ax, az, ay] = stream[i - 1],
+        [bx, bz] = stream[i],
+        t = Math.max(
+          0,
+          Math.min(
+            1,
+            ((st.x - ax) * (bx - ax) + (st.z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2),
+          ),
+        );
+      l.push({ kind: 'brook', x: ax + (bx - ax) * t, y: ay, z: az + (bz - az) * t, loud: 1 });
+    }
+    return l;
+  }
   advance() {
     this.world.advance(this.g.date());
   }
@@ -455,6 +487,7 @@ export class Forest extends Part {
       ledger: () => g.ledger,
       name: 'w',
     });
+    this.village = new Village(g, this.realms); // the people of two places in it, who live by themselves
     this.beasts = new Beasts(stage, this.homes, {
       h: (x, z) => sample(x, z),
       trunks: (x, z, r) => grove.around(x, z, r).map(e => e.d),
@@ -476,6 +509,7 @@ export class Forest extends Part {
         return null;
       },
     });
+    this.wild = new Wilds({ __proto__: g, stage }, this.homes);
     this.birds = new Birds(stage, {
       max: TOUCH ? 90 : 140,
       ground: (x, z) => Math.max(stage.clip.h(x, z), water(x, z)),
@@ -501,10 +535,12 @@ export class Forest extends Part {
     for (const e of [...this.realms.live.values()]) this.realms.put(e);
   }
   prepare() {
+    this.village.tend();
     this.realms.tend(this.g.st, this.eye, false);
   }
   get ready() {
     const { live } = this.realms;
+    if (live.has('-1,1') && !this.village.ready) return false;
     return (
       !shiresNear(this.eye.x, this.eye.z, 1000).length ||
       (live.size > 0 && [...live.values()].every(e => e.ready))
@@ -568,6 +604,7 @@ export class Forest extends Part {
   }
   tend(dt, all) {
     const { eye, homes, g } = this;
+    this.village.tend();
     this.realms.tend(g.st, eye, all);
     if ((this.looking -= dt) <= 0 || all) {
       this.looking = 0.5;
@@ -596,23 +633,30 @@ export class Forest extends Part {
     this.people.update(dt, day, st, playing);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
     this.beasts.update(dt * Math.min(rate, 3), st, v);
+    this.wild.step(dt * Math.min(rate, 3), v);
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);
   }
   sound() {
     const [river, fall] = this.brooks.sound(this.g.st.x, this.g.st.z);
     return { river, fall };
   }
+  spots() {
+    return this.brooks.spots(this.g.st.x, this.g.st.z);
+  }
   advance() {
     this.realms.advance();
   }
   save() {
-    return this.realms.save();
+    return { ...this.realms.save(), village: this.village.save() };
   }
   load(w) {
-    this.realms.load(w);
+    const { village, ...squares } = w ?? {};
+    this.realms.load(squares);
+    this.village.load(village);
   }
   clear() {
     this.realms.clear();
+    this.village.clear();
   }
   amount(v) {
     this.homes.crops.cover.amount = v;

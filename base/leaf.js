@@ -1,6 +1,6 @@
 // A page to read, laid over a paused game: headings, lines and small print. Open it with shell.aside(leaf).
 //   new Leaf({ title, lines: () => [{ head } | { text, small, mark: -1..1 } | { act: [label, f], quiet }], onShut })
-// mark draws a bar for how good or bad something is. lines() is asked each time it is opened, so it is always up to date.
+// title may be a function too. mark draws a bar for how good or bad something is. lines() is asked each time it is opened, so it is always up to date.
 const $ = (tag, o = {}, ...kids) => {
   const e = Object.assign(document.createElement(tag), o);
   e.append(...kids);
@@ -16,13 +16,14 @@ if (!document.getElementById('leaf-style'))
 export class Leaf {
   constructor({ title, lines, onShut }) {
     this.lines = lines;
+    this.title = title;
     this.el = $('section', { className: 'leaf', hidden: true });
     this.el.setAttribute('role', 'dialog');
-    this.el.setAttribute('aria-label', title);
+    this.el.setAttribute('aria-label', typeof title === 'string' ? title : '');
     this.body = $('div');
     this.onShut = onShut;
     this.el.append(
-      $('h2', { textContent: title }),
+      (this.top = $('h2', { textContent: typeof title === 'string' ? title : '' })),
       $('button', { className: 'shut quiet', textContent: 'Close', onclick: onShut }),
       this.body,
     );
@@ -41,6 +42,7 @@ export class Leaf {
       this.el.addEventListener(n, e => e.stopPropagation(), { passive: true });
   }
   start() {
+    if (typeof this.title === 'function') this.top.textContent = this.title();
     this.body.replaceChildren(
       ...this.lines().flatMap(l => {
         if (l.head) return [$('h3', { textContent: l.head })];

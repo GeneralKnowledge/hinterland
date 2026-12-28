@@ -175,9 +175,10 @@ export function brook(x, z) {
   return b;
 }
 export const bed = line;
+export let beck = far; // what brook() said where raw() was asked last: whoever has just asked raw() need not ask brook() as well
 export function raw(x, z) {
   let h = roll(x, z) + 8 * noise(x / 215, z / 215, 13) + 2.2 * noise(x / 63, z / 63, 14);
-  const b = brook(x, z);
+  const b = (beck = brook(x, z));
   if (b !== far) h = lerp(b.even + 0.75 + 0.02 * b.d, h, smooth(5, 105, b.d));
   const { m, e } = mere(x, z);
   if (m && e < m.r + 190)
@@ -208,7 +209,7 @@ export function elder(x, z) {
         b = o;
       }
     }
-  return b && { ...b, d };
+  return b && { x: b.x, z: b.z, d };
 }
 // ------------------------------------------------------------------ names
 const ON = [
@@ -438,15 +439,15 @@ function square(way) {
   return { way: out, over };
 }
 // What people going from l.a to l.b keep off, as wind() in base/winding.js asks for it. A brook they do cross, but where it is easy: not at a
-// pool, nor where the bank is steep.
-export function rough(x, z) {
+// pool, nor where the bank is steep. known: raw() was asked for this very place just now, so the water need not be looked for again.
+export function rough(x, z, known = false) {
   let c = 0.95 * (1 - glade(x, z));
-  const o = brook(x, z);
+  const o = known ? beck : brook(x, z);
   if (o.d < o.w + 10) c += 5 + 5 * o.pool + 3 * o.cut;
   else if (o.d < 28) c += 0.8;
   const t = elder(x, z);
   if (t && t.d < 13) c += 5;
-  const { m, e } = mere(x, z);
+  const { m, e } = known ? M : mere(x, z);
   if (m && e < m.r + 48) c += e < m.r + 24 ? 25 : 1.5;
   return c;
 }
@@ -458,7 +459,7 @@ const trouble = (places, ruins) => {
       4,
     );
     return (x, z) => {
-      let c = rough(x, z) + old(x, z) + others(x, z);
+      let c = rough(x, z, true) + old(x, z) + others(x, z);
       for (const p of places)
         if (Math.abs(p.x - x) < 90 && Math.abs(p.z - z) < 90)
           for (const f of p.fields) {
@@ -998,8 +999,8 @@ export function bogOf(i, j) {
 function bog(i, j, key) {
   const o = shire(i, j),
     big = fenOf(i, j),
-    lake = mereOf(i, j);
-  let best = null;
+    lake = mereOf(i, j),
+    bends = [];
   for (const { way } of o.lines) {
     const far = [0];
     for (let k = 1; k < way.length; k++)
@@ -1010,34 +1011,38 @@ function bog(i, j, key) {
           c = Math.hypot(C[0] - A[0], C[1] - A[1]),
           saves = (far[b] - far[a]) / c - 1,
           v = saves / Math.sqrt(c);
-        if (c < 56 || saves < 0.07 || (best && v <= best.v)) continue;
-        const u = 0.42 + 0.16 * hash(a, b, 1351),
-          x = A[0] + (C[0] - A[0]) * u,
-          z = A[1] + (C[1] - A[1]) * u,
-          off = Math.min(...way.slice(a, b).map((q, n) => gap(q, way[a + n + 1], x, z))),
-          r = Math.min(17, 0.24 * c, off - 9); // and the road stays on firm ground
-        if (r < 10 || stream(x, z).d < r + 20) continue;
-        let brook = false;
-        for (let t = 0; t <= c && !brook; t += 9)
-          brook = stream(A[0] + ((C[0] - A[0]) * t) / c, A[1] + ((C[1] - A[1]) * t) / c).d < 13;
-        if (brook) continue;
-        if (o.lines.some(l => l.way !== way && l.way.some(q => Math.hypot(q[0] - x, q[1] - z) < r + 34)))
-          continue;
-        if (big && D(big, { x, z }) < 1.35 * big.r + 130) continue;
-        if (o.places.some(p => D(p, { x, z }) < 110 + c / 2)) continue;
-        if (o.ruins.some(q => D(q, { x, z }) < q.r * 1.6 + c / 2 + 10)) continue;
-        if (lake && Math.hypot(lake.x - x, lake.z - z) < lake.r * 1.7 + c) continue;
-        if (!fits('weald', x, z, c) || where.taken?.(x, z, c / 2) || where.crossed?.(x, z, r)) continue;
-        let low = 1e9,
-          high = -1e9;
-        for (let q = 0; q < 8; q++) {
-          const e = raw(x + Math.cos(q * 0.785) * (r + 9), z + Math.sin(q * 0.785) * (r + 9));
-          low = Math.min(low, e);
-          high = Math.max(high, e);
-        }
-        if (high - low > 2.4) continue;
-        best = { v, x, z, r, y: low - 0.15, A, C, c };
+        if (c >= 56 && saves >= 0.07) bends.push({ way, a, b, A, C, c, v });
       }
+  }
+  // the best bend first: whether a hollow fits there takes long to find out
+  let best = null;
+  for (const { way, a, b, A, C, c } of bends.sort((p, q) => q.v - p.v)) {
+    const u = 0.42 + 0.16 * hash(a, b, 1351),
+      x = A[0] + (C[0] - A[0]) * u,
+      z = A[1] + (C[1] - A[1]) * u,
+      off = Math.min(...way.slice(a, b).map((q, n) => gap(q, way[a + n + 1], x, z))),
+      r = Math.min(17, 0.24 * c, off - 9); // and the road stays on firm ground
+    if (r < 10 || stream(x, z).d < r + 20) continue;
+    let brook = false;
+    for (let t = 0; t <= c && !brook; t += 9)
+      brook = stream(A[0] + ((C[0] - A[0]) * t) / c, A[1] + ((C[1] - A[1]) * t) / c).d < 13;
+    if (brook) continue;
+    if (o.lines.some(l => l.way !== way && l.way.some(q => Math.hypot(q[0] - x, q[1] - z) < r + 34))) continue;
+    if (big && D(big, { x, z }) < 1.35 * big.r + 130) continue;
+    if (o.places.some(p => D(p, { x, z }) < 110 + c / 2)) continue;
+    if (o.ruins.some(q => D(q, { x, z }) < q.r * 1.6 + c / 2 + 10)) continue;
+    if (lake && Math.hypot(lake.x - x, lake.z - z) < lake.r * 1.7 + c) continue;
+    if (!fits('weald', x, z, c) || where.taken?.(x, z, c / 2) || where.crossed?.(x, z, r)) continue;
+    let low = 1e9,
+      high = -1e9;
+    for (let q = 0; q < 8; q++) {
+      const e = raw(x + Math.cos(q * 0.785) * (r + 9), z + Math.sin(q * 0.785) * (r + 9));
+      low = Math.min(low, e);
+      high = Math.max(high, e);
+    }
+    if (high - low > 2.4) continue;
+    best = { x, z, r, y: low - 0.15, A, C, c };
+    break;
   }
   if (!best) return null;
   const { x, z, r, y, A, C, c } = best,

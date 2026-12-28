@@ -114,7 +114,7 @@ function found(x, z) {
   }
   if (w[WEALD] > 0) {
     h += w[WEALD] * hills(x, z);
-    c += w[WEALD] * rough(x, z);
+    c += w[WEALD] * rough(x, z, true);
   }
   W.hard = c;
   return h;

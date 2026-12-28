@@ -80,6 +80,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Their fires as someone finds them, and living as one of them (`st.savage`) | `js/wild.js`; the course of a night in `js/gathering.js` | asks `g.wild`: `best`, `cards`, `direct` (for films); `g.village.wild()` may hand over cards of its own |
 | The homesteads: which families there are, their gardens, stores and coin, and a plot the traveller rents | `js/homesteads.js`, with `js/homesteads/life.js` | asks `g.farms`: `has`, `take`, `give`, `pens` |
 | The households of Meridian's street inside the first gate: who they are, whose door it is, work, coin, debts, what is ordered, sold and thrown into the gutter | `js/street/rules.js`, for `js/city.js` | asks `g.cities[0].street`: `owner(i)` for a door's number, `street.houses`; changes it only through its methods (`struck`, `sell`, `give`, `takes`, `brings`) |
+| The stores of a city's tavern, brewhouse, smithy and stable, and every load on its way to them; who owes whom at the dice | `base/workshops.js` and `base/tavern.js`, one `Works` for each city in `base/trade.js` (`trade.works`) | asks `city.places.works`: `wants`, `send`, `arrive`, `bring`, `buy`, `sell`; `own = true` if somebody else carries everything |
+| Where those buildings stand, who is in them at what hour, the fights in the tavern | `js/places.js`, one `Places` for each city (`city.places`); the counter and the dice, `js/game/inn.js` | asks `city.places`: `inside`, `front`, `gossip`; and `g.stables.pens()` for every stall of both cities |
 | What must never be forgotten | `base/ledger.js` (`st.book`) | `note()` |
 
 `js/lands.js` has to be loaded before any of the four games: it is the first import in `main.js`.
@@ -102,6 +104,11 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   wall-penny is counted no stall may stand before noon, and while the city musters or mourns none at all. Whoever is seven weeks behind with the rent sits
   by the gate, and says how it came to that. `rules.js` is plain numbers, `said.js` words, `look.js` what is seen besides people, `street.js` the joints to the city.
   Another street is one more line in `LIVED` in `js/city.js`.
+- Each city has a tavern, a smithy and a stable to walk into (`js/places.js`; the buildings are in `base/hall.js`). They work: grain becomes beer, iron and
+  charcoal become tools and arms, hay is eaten. What runs low is sent for, and one of the city's carriers brings it. Without beer nobody drinks, without
+  charcoal the forge is cold, and the smith sells only what has been made. Of an evening 24 regulars come and go; the dice are played for coin they
+  have, whoever can't pay owes it, and a fight starts over a debt, a cheat, an old grudge or too much beer, with fists, until one is down. The bell
+  at dusk shuts the tavern. People tell only what has happened. The city's people 700 to 728 are staff and regulars.
 - `js/village.js` is Birchholt, a market place 220 m from the fishermen's hut by the lake, and Ashcote, which sells to it: about 45 people in three
   generations (`js/village/found.js` makes them from the seed) who live by the rules of `lives/README.md` whether anybody looks or not: days that have
   gone by are lived when somebody next asks. `base/world.js` only gives them bodies there (`tended`, `abouts`) and says who was struck or killed.

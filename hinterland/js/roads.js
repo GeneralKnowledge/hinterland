@@ -335,6 +335,7 @@ function draw() {
     ],
     names: NAMES,
     jobs: true,
+    works: true,
     leaks: true,
     needs: true,
   };

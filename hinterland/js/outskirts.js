@@ -329,9 +329,10 @@ export class Outskirts extends Part {
     };
     if (o.kind === 'fish')
       e.end = crooked(b, own, q => fisherman(q, { g, shore: o.shore, level: o.level - o.y, k: o.k }));
-    else if (o.kind === 'coal' || o.kind === 'mill')
-      e.stack = { coal: burner, mill }[o.kind](b, { g, k: o.k });
-    else e.stack = crooked(b, own, q => (o.kind === 'heal' ? healer : hunter)(q, { g, k: o.k }));
+    else if (o.kind === 'mill')
+      e.stack = mill(b, { g, k: o.k }); // its sails turn round a middle that has to stay where it is
+    else
+      e.stack = crooked(b, own, q => (({ heal: healer, coal: burner })[o.kind] ?? hunter)(q, { g, k: o.k }));
     e.to = (x, z) => [o.x + x * c + z * s, o.z - x * s + z * c];
     e.from = (x, z) => [(x - o.x) * c - (z - o.z) * s, (x - o.x) * s + (z - o.z) * c];
     e.yawTo = (p, q) => {

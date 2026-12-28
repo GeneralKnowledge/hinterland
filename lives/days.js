@@ -1367,6 +1367,7 @@ export class Lives {
       judge = this.judge(),
       { town } = this.at;
     if (!judge || !b.is(to) || !b.is(by)) return;
+    if (b.w.events.findLast(x => x.kind === 'punished' && x.to === to)?.day === b.day) return; // it was all heard together
     if (judge === to || b.get(judge).ill) return;
     // Everybody who thinks they know who it was, and will say so. The accused has a say too.
     const heard = this.grown().filter(p => p !== judge && p !== to).map(p => [p, b.knows(p, of)]).filter(([p, k]) => k && !this.silent(p, k, judge)).slice(0, 8); // prettier-ignore
@@ -1413,6 +1414,11 @@ export class Lives {
     for (const p of this.grown())
       if (b.place(p) === town || p === by || p === to) this.hear(p, v, { sure: 0.95 });
     if (guilty) {
+      // Everything they had done until today is judged with it.
+      this.rest.cases = this.rest.cases.filter(x => x.to !== to);
+      for (const x of b.w.events)
+        if (x.by === to && WRONG.includes(x.kind))
+          (this.rest.tried ??= {})[this.root(x.id) + ' ' + to] ??= b.day;
       this.shift(to, by, -0.35, v, -0.15);
       this.shift(to, judge, deed.by === to ? -0.2 : -0.5, v, -0.2);
       const post = this.job(to);
@@ -1507,10 +1513,25 @@ export class Lives {
         if (owner && owner !== h && this.has(h, 'coin') > 12)
           b.take(h, owner[0] === 'p' ? (this.home(owner) ?? town) : owner, 'coin', 4);
       }
+    if (b.day % 24 === 0) this.#fade();
     if (b.day % 24 === 0)
       for (const r of b.w.ties)
         if (r.a[0] === 'p' && !r.both)
           r.v = Math.round(r.v * (Math.abs(r.v) > 0.6 ? 0.99 : 0.965) * 1000) / 1000;
+  }
+
+  // Small things are forgotten within half a year, larger ones within two, unless they were somebody's own. What is for ever stays.
+  #fade() {
+    const { b } = this,
+      open = new Set(b.w.debts.filter(d => d.end === null).map(d => d.why));
+    b.forget(k => {
+      const e = b.get(k.of),
+        old = b.day - k.day;
+      if (e.w >= 3 || open.has(e.id) || k.day < 1) return !b.is(k.who) && old > 2 * YEAR;
+      return old > (e.w === 2 ? ([e.by, e.to].includes(k.who) ? 4 : 1) * 2 : 0.5) * YEAR;
+    });
+    this.#mind.clear();
+    for (const k of b.w.knows) this.#mine(k.who).push(k);
   }
 
   // ---- from outside: a stranger who gives something, or says something

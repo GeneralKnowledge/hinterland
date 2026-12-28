@@ -104,6 +104,13 @@ export class Book {
     return this.add('knows', { who, of, day: this.day, how, from, sure, as });
   }
 
+  // Knowledge fades: whatever `gone` says yes to. The event itself stays.
+  forget(gone) {
+    this.w.knows = this.w.knows.filter(
+      k => !gone(k) || !this.#known.delete(k.who + ' ' + k.of) || !this.#by.delete(k.id),
+    );
+  }
+
   // ---- spells
   #begin(spells, who, why, how) {
     if (!this.is(who)) throw Error(who + ' is gone');

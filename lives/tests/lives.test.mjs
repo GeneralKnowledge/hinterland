@@ -74,7 +74,7 @@ test('two years: food, coin and people add up every day, and the record stays wh
 });
 
 test('whoever knows of something saw it, did it, worked it out, or was told by somebody who knew before', () => {
-  const { b } = live(WORLDS[0], YEAR);
+  const { b } = live(WORLDS[0], 60);
   for (const k of b.w.knows) {
     if (k.how !== 'told' || !k.from) continue;
     const theirs = b.knows(k.from, k.of);

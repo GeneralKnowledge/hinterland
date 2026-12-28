@@ -150,6 +150,20 @@ export function stops(g) {
           ['Bread for the enemy: somebody with a key', 'elder'],
         ].map(([n, k]) => [n, () => errands.go('bread', k)]),
         ...[
+          ['Somebody who needs fish for pies', 'fish'],
+          ['Somebody who is short of something', 'want'],
+          ['A hungry guard', 'guard'],
+          ['A town that pays well for grain', 'dear'],
+          ["Somebody who can't bear a neighbour", 'spite'],
+          ['Somebody who has lost a key', 'key'],
+        ].map(([n, k]) => [n, () => errands.go('needs', k)]),
+        ...[
+          ['The empty armoury: the captain', 'captain'],
+          ['The empty armoury: whoever has the key', 'keeper'],
+          ['The empty armoury: somebody hiding', 'boy'],
+          ['The empty armoury: whoever has the spears', 'holder'],
+        ].map(([n, k]) => [n, () => errands.go('armoury', k)]),
+        ...[
           ['Somebody on an errand of their own', undefined],
           ['Somebody going after stolen goods', 'fetch'],
           ['Somebody fetching medicine', 'cure'],
@@ -196,6 +210,7 @@ export function stops(g) {
         ...cult.stops([S.X + SHIRE / 2, S.Z + SHIRE / 2]),
         ['A lake in the forest', lone('fish', o => o.lake.id !== 'lake', 2.4, 15)],
         ["A hunter's cabin", lone('hunt', o => o.trail, 0.5, 11, -0.04)],
+        ["The healer's hut", lone('heal', () => true, 0.35, 12, -0.04)],
         ['Where there are deer', () => deer({ x: S.X + SHIRE / 2, z: S.Z + SHIRE / 2, yaw: 0, pitch: 0 })],
         [
           'Where two bands are about to meet',

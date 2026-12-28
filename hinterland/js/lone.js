@@ -1,4 +1,4 @@
-// Where those live who live by themselves: fishermen round every lake, hunters off in the woods with a path of their own to the road.
+// Where those live who live by themselves: fishermen round every lake, hunters off in the woods with a path of their own to the road, and a healer.
 // Only where, and how the ground is there: outskirts.js builds them and says what they do all day. The ground asks this file (map.js), and
 // this file asks the ground as it was before anybody lived there, through `ask`, so neither has to wait for the other.
 import { far } from 'base/lanes.js';
@@ -87,6 +87,65 @@ export const byLake = () => {
   return round;
 };
 
+// The hut of whoever heals people, in the woods outside Birchholt: near enough to be fetched, far enough to be let alone. The way there has to be dry.
+const NEAR = '-1,1:2';
+function apart(o, l) {
+  const t = o.places.find(p => p.id === NEAR);
+  let best = null,
+    worth = 0;
+  for (let i = 0; t && i < 260; i++) {
+    const a = 6.283 * hash(i, 3, 1421),
+      d = 170 + 210 * hash(i, 4, 1421),
+      x = t.x + Math.cos(a) * d,
+      z = t.z + Math.sin(a) * d,
+      wood = ask.wood(x, z);
+    if (wood < 0.6 || ask.road(x, z) < 38 || brook(x, z).d < 22 || ask.apart(x, z) < 60) continue;
+    if (o.places.some(p => D(p.x, p.z, x, z) < 165) || o.ruins.some(q => D(q.x, q.z, x, z) < q.r + 35))
+      continue;
+    if (l.some(e => D(e.x, e.z, x, z) < 110)) continue;
+    const { m: at, e } = mere(x, z);
+    if (at && e < at.r + 30) continue;
+    const y = ask.ground(x, z);
+    let rough = 0;
+    for (let q = 0; q < 8; q++)
+      rough = Math.max(
+        rough,
+        Math.abs(ask.ground(x + 9 * Math.cos(q * 0.785), z + 9 * Math.sin(q * 0.785)) - y),
+      );
+    if (rough > 2.4) continue;
+    let ok = true,
+      was = y;
+    for (let u = 5; u < d - 30 && ok; u += 5) {
+      const X = x - Math.cos(a) * u,
+        Z = z - Math.sin(a) * u,
+        v = ask.ground(X, Z);
+      if (!dry(X, Z, 0.15) || Math.abs(v - was) > 3.4) ok = false;
+      was = v;
+    }
+    const v = wood + 0.3 * hash(i, 5, 1421) - 0.15 * rough;
+    if (ok && v > worth) [best, worth] = [{ x, z, y }, v];
+  }
+  if (!best) return null;
+  const c = {
+    id: 'heal ' + NEAR,
+    kind: 'heal',
+    ...best,
+    yaw: Math.atan2(best.x - t.x, best.z - t.z) + 0.35,
+    k: Math.floor(1e4 * hash(Math.round(best.x), Math.round(best.z), 1422)),
+    clear: 12,
+    trod: 5,
+    flat: 8,
+    trail: null,
+  };
+  trail(c);
+  return c;
+}
+let home;
+// Where it stands, or null where the ground is not known.
+export function hut() {
+  if (home === undefined && ask.ground) home = within(-1, 1).find(o => o.kind === 'heal') ?? null;
+  return home ?? null;
+}
 const known = new Map();
 function within(i, j) {
   const key = i + ',' + j;
@@ -152,6 +211,10 @@ function within(i, j) {
     trail(c);
     l.push(c);
     k++;
+  }
+  if (key === '-1,1') {
+    const c = apart(o, l);
+    if (c) l.push(c);
   }
   known.set(key, l);
   return l;

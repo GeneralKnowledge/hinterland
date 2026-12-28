@@ -12,6 +12,7 @@ import { YEAR } from './world.js';
 import { draw } from './random.js';
 import { Jobs } from './jobs.js';
 import { Bands } from './bands.js';
+import { Needs } from './needs.js';
 const STEPS = 96,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -55,6 +56,7 @@ export class Trade {
     this.you = null;
     this.near = () => false;
     this.sides = Object.keys(set.sides);
+    if (set.needs) this.needs = new Needs(this);
     if (set.jobs) this.jobs = new Jobs(this);
     if (set.glades) this.bands = new Bands(this);
     if (state) {
@@ -1162,7 +1164,9 @@ export class Trade {
       this.#gather(sad.length ? this.one('gangs', sad) : undefined);
     }
     for (const id of this.sides) this.#govern(id);
+    if (this.set.leaks) for (const id of this.sides) this.#leak(id);
     this.jobs?.dawn();
+    this.needs?.dawn();
     this.#avenge();
     this.#war();
     this.bands?.dawn();
@@ -1491,6 +1495,79 @@ export class Trade {
     N.stock.food += n;
     this.note('opened its gate', this.node[id], { by: id, to: side, from: was, w: 3 });
     this.onTaken?.(this.node[id], side, was);
+  }
+  // Arms that leave by the back door (set.leaks). Whoever keeps the key has a reason: a town of theirs that no guard ever goes to, robbers who pay, or
+  // the other city, which pays better. S.leak = { event, day, n, how: 'town'|'gang'|'foe', to } is where they really are, until somebody finds out;
+  // from the third day on whoever has them uses them.
+  #leak(id) {
+    const { s } = this,
+      S = s.sides[id],
+      seat = this.node[this.set.sides[id].seat],
+      l = S.leak;
+    if (l) {
+      if (!l.used && this.day - l.day > 3) this.#armed(l, 1);
+      if (l.how === 'gang' && !this.gang(l.to)) {
+        // whoever cleared that camp found them there
+        S.arms = Math.min(170, S.arms + l.n);
+        this.note('arms found', seat, { by: id, to: id, n: l.n, why: l.event, w: 1 });
+        S.leak = null;
+      } else if (this.day - l.day > 30) S.leak = null;
+      return;
+    }
+    if (S.arms < 50 || this.day - (S.leaked ?? -40) < 45) return;
+    if (this.r('armoury') > 0.012 + 0.03 * (S.ruler?.greed ?? 0.5) + 0.03 * S.uproar) return;
+    const towns = this.set.nodes.filter(n => {
+        const N = s.nodes[n.id];
+        return (
+          n.kind === 'town' &&
+          N.side === id &&
+          N.folk > 7 &&
+          !(N.guard > 3) &&
+          N.lost &&
+          this.day - N.lost.day < 25
+        ); // robbed, and nobody came
+      }),
+      gangs = s.gangs.filter(g => g.men.length > 2 && D(g, seat) < 4200),
+      foe = this.sides.find(o => o !== id),
+      ways = [...(towns.length ? ['town'] : []), ...(gangs.length ? ['gang'] : []), ...(foe ? ['foe'] : [])],
+      how = this.one('armoury', ways);
+    if (!how) return;
+    const to = { town: () => this.one('armoury', towns).id, gang: () => gangs.sort((a, b) => D(a, seat) - D(b, seat))[0].id, foe: () => foe }[how](), // prettier-ignore
+      n = 22 + Math.floor(9 * this.r('armoury'));
+    S.arms -= n;
+    S.leaked = Math.floor(this.day);
+    const e = this.note('arms missing', seat, { by: how, to: id, at: to, n, w: 1 });
+    S.leak = { event: e?.id, day: this.day, n, how, to };
+  }
+  // The arms of a leak are put to use, or (v = -1) taken away from whoever had them.
+  #armed(l, v) {
+    const { s } = this,
+      g = l.how === 'gang' && this.gang(l.to),
+      N = l.how === 'town' && s.nodes[l.to];
+    l.used = v > 0;
+    if (g)
+      for (const m of g.men) {
+        if (v > 0 && m.tier < 2) [m.was, m.tier] = [m.tier, 2];
+        else if (v < 0 && m.was !== undefined) [m.tier, m.was] = [m.was, undefined];
+        m.hp = Math.min(m.hp, TIERS[m.tier].hp);
+      }
+    if (N) N.guard = v > 0 ? Math.max(N.guard ?? 0, 6) : 0;
+    if (l.how === 'foe') s.sides[l.to].arms = Math.max(0, Math.min(170, s.sides[l.to].arms + v * l.n));
+  }
+  // Somebody has them, and it is not whoever they were meant for. Gives back how many. home: they go straight back to where they belong.
+  unleak(id, home, by) {
+    const S = this.s.sides[id],
+      l = S.leak;
+    if (!l) return 0;
+    if (l.used) this.#armed(l, -1);
+    S.leak = null;
+    if (home) this.rearm(id, l.n, by, l.event);
+    return l.n;
+  }
+  rearm(id, n, by, why) {
+    const S = this.s.sides[id];
+    S.arms = Math.min(170, S.arms + n);
+    this.note('arms back', this.node[this.set.sides[id].seat], { by, to: id, n, why, w: 2 });
   }
   // Arms are gone from an armoury, stolen or burnt.
   plunder(id, n, by, burnt) {

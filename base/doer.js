@@ -23,12 +23,14 @@ const ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
   ARM = { upper: 0.27, fore: 0.25, palm: 0.072, right: [1, 0, 0], up: [0, 1, 0], ahead: [0, 0, -1] },
   LONG = ARM.upper + ARM.fore + ARM.palm;
 
+const raised = t => smooth(0, 0.7, t) * (1 - smooth(1.7, 2.6, t)); // two mugs, when they are drunk to
 // What there is to do. clip: a movement from moves.js that goes on for as long as they are at it; rate: how fast; low: how much lower than standing the
 // ground is for it (somebody who sits on a log); laugh: 0..1. use: a way of using things, from USES in uses.js, which has everything about hands, tools
 // and back; any name in USES can also be asked for as it is. What only waves the hands about is said here:
 // tool: what is in the right hand, one of THINGS in held.js; with a clip and no hands, the clip's right hand leads it.
 // hands(p, t, k): where the hands go, in the body's own frame [right, up, forward] from the ground they stand on, each [x, y, z, w, how near the mouth], right first; t in
 // seconds, k: a number of their own. bend: how far the back is bent. aim(p, t, k): which way what is in the hand points, as [right, up, forward].
+// face(t): which way its front looks then, in the space of the body.
 export const DOES = {
   stand: {},
   look: { clip: 'idle-listening' },
@@ -46,9 +48,9 @@ export const DOES = {
   drink: { use: 'drink' },
   // two mugs that meet in the middle: `side` says on which side the other sits, 1 right, -1 left
   cheers: { clip: 'sitting-idle', seat: 1, tool: 'mug', laugh: 0.5, hands: (t, k, side) => {
-    const m = smooth(0, 0.7, t) * (1 - smooth(1.7, 2.6, t)), clink = 0.03 * bell(t, 0.7, 0.85, 0.85, 1.1);
-    return [[lerp(0.24, (side > 0 ? 0.67 : -0.31) - side * clink, m), lerp(0.66, 1.16, m), lerp(0.36, 0.34, m), 1], [-0.2, 0.58, 0.36, 0.7]];
-  } }, // prettier-ignore
+    const m = raised(t), apart = 0.075 - 0.045 * bell(t, 0.7, 0.85, 0.85, 1.1);
+    return [[lerp(0.24, side > 0 ? 0.83 - apart : apart - 0.17, m), lerp(0.66, 1.08, m), lerp(0.36, 0.38, m), 1], [-0.2, 0.58, 0.36, 0.7]];
+  }, aim: () => [0, 1, 0], face: t => [-sin((raised(t) * PI) / 2), 0, -cos((raised(t) * PI) / 2)] }, // prettier-ignore
   eat: { clip: 'sitting-idle', seat: 1, tool: 'fishstick', hands: (t, k) => {
     const u = ((t + k * 1.7) % 4) / 4, m = bell(u, 0.2, 0.4, 0.6, 0.8);
     return [[lerp(0.2, 0.06, m), lerp(0.72, 1.12, m), lerp(0.38, 0.27, m), 1, m], [-0.12, lerp(0.7, 0.8, m), 0.36, 0.9]];
@@ -250,7 +252,7 @@ export class Doer {
     let T;
     if (W.aim) {
       const a = this.arms[1];
-      T = turned(own(W.aim(this.t, this.id)), [0, 0, -1]);
+      T = turned(own(W.aim(this.t, this.id)), W.face?.(this.t) ?? [0, 0, -1]);
       T.at = [0, 0, 0];
       T.at = add(into(a.at), spot(T, h.at), -1);
       this.was = arm(shoulders()[1], 1, handle(T, h), ARM, this.was);
@@ -341,7 +343,8 @@ export class Doer {
     const { one, at, body } = this,
       name = q.do in DOES || q.do in USES ? q.do : 'stand',
       W = (this.what = what(name)),
-      jump = this.fresh || Math.hypot(q.x - at.x, q.z - at.z) > 3;
+      moved = Math.hypot(q.x - at.x, q.z - at.z),
+      jump = this.fresh || moved > 3 || (dt > 0 && moved > 0.4 && moved > 10 * dt); // nobody runs that fast: they are put there
     if (name !== this.doing) {
       this.doing = name;
       this.t = 0;
@@ -357,8 +360,7 @@ export class Doer {
     this.under = under;
     this.tool = q.tool === undefined ? W.tool : q.tool;
     const { t } = this,
-      e = k => (jump ? 1 : 1 - Math.exp(-dt * k)),
-      moved = Math.hypot(q.x - at.x, q.z - at.z);
+      e = k => (jump ? 1 : 1 - Math.exp(-dt * k));
     if (W.still && one.act) one.act.t = Math.min(one.act.t + dt, one.act.long * W.still);
     this.wet = (this.wet ?? 0) + ((W.swims ? 1 : 0) - (this.wet ?? 0)) * e(5);
     this.mood += (Math.max(W.laugh ?? 0, q.laugh ?? 0) - this.mood) * e(4);

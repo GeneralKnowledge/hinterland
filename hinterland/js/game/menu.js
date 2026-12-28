@@ -10,6 +10,7 @@ import { show } from 'base/bench.js';
 import * as atlas from '../atlas.js';
 import { sample, water } from '../map.js';
 import { ERG } from '../lands.js';
+import { BOUTS } from '../arena.js';
 import { Friends } from '../friends.js';
 import { VERSION, STEPS, sound as sane } from './state.js';
 
@@ -153,6 +154,17 @@ export function menu(g) {
         sliders: [
           ['How far back', 3, 16, () => st.back, v => (st.back = v)],
           ['How high', -2, 6, () => st.high, v => (st.high = v)],
+        ],
+      },
+      {
+        label: 'Try the fighting',
+        buttons: [
+          ...Object.entries(BOUTS).map(([k, { name }]) => [
+            name,
+            () => shell.blink(() => g.arena.start(k)),
+            () => g.arena.bout === k,
+          ]),
+          ['That is enough', () => g.arena.on && shell.blink(() => g.arena.stop())],
         ],
       },
       ...places.map(p => ({ label: `Go to: ${p.label}`, fold: true, buttons: list(p.list) })),

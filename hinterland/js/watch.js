@@ -86,7 +86,11 @@ export class Watch {
   }
   #film(f) {
     this.leave();
-    f.play(() => this.choose());
+    const { from } = this;
+    f.play(() => {
+      this.choose();
+      this.from = from; // while a film ends, neither the title nor the menu is there to tell
+    });
   }
   choose() {
     const { shell } = this.g;

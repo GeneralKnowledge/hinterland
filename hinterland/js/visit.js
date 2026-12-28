@@ -82,6 +82,7 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
       'where the lands meet',
       [
         ['The lake, where the roads part', START],
+        ['The lads, on the south shore', () => facing(87.8, 2347, 85, 2334, -0.02)],
         ["A fisherman's hut", lone('fish', o => o.lake.id === 'lake', 2.4, 15)],
         ['The storm circle', () => facing(RING.x - 74, RING.z - 22, RING.x, RING.z, 0.16)],
         [
@@ -604,6 +605,7 @@ export function tour(g) {
     },
     go(LAKES, 'The lake, where the roads part', 0.605, { name: 'Sunset by the lake' }),
     go(LAKES, 'The lake, where the roads part', 0.8, { name: 'Night by the lake' }),
+    go(LAKES, 'The lads, on the south shore', 0.64, { name: 'An evening with the lads' }),
     go(VALE, 'The bridge', 0.02, { name: 'Sunrise in mist', sky: 'misty' }),
     go(VALE, 'Under the aqueduct', 0.25, { name: 'Rain in the valley', sky: 'rain' }),
     go(LAKES, 'The lake, where the roads part', 0.3, {

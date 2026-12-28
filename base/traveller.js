@@ -15,7 +15,9 @@ const CLOAK = 0,
   IRON = 5,
   MAIL = 6,
   HAIR = 7,
-  STRAW = 8;
+  STRAW = 8,
+  LIPS = 9,
+  TEETH = 10;
 const THIGH = 0.45,
   SHIN = 0.45,
   ANKLE = 0.085,
@@ -27,7 +29,9 @@ const W = 15,
 const UPPER = [5, 6, 7, 8, 9, 10, 11, 12],
   UP = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0.6, 1, 1, 1, 0, 0],
   ARM = [0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0]; // parts of moves.js
-const LINEN = [0.36, 0.285, 0.2];
+const LINEN = [0.36, 0.285, 0.2],
+  FAIR = [0.27, 0.155, 0.095],
+  DARK = [0.055, 0.034, 0.022];
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k],
   sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
@@ -128,6 +132,8 @@ export class Traveller {
         uCloth: { value: new THREE.Vector3(...cloth) },
         uTunic: { value: new THREE.Vector3(...LINEN) },
         uDust: { value: new THREE.Vector3(...dust) },
+        uSkin: { value: new THREE.Vector3(...FAIR) },
+        uHair: { value: new THREE.Vector3(...DARK) },
       };
     this.outside = stage.mat(SH.builtV, SH.figF, worn, o);
     this.within = stage.mat(SH.builtV, SH.figF, { ...worn, ...stage.deepU }, { ...o, defines: { DEEP: 1 } });
@@ -138,20 +144,40 @@ export class Traveller {
     stage.rehearse(twin);
   }
   // Other clothes. cloth, tunic: colours as [r, g, b]. cloak: whether there is one. head: 'hood', 'bare', 'straw' or 'helmet'. body: what is worn over the tunic: 'leather', 'mail', 'plates' or null.
-  dress({ cloth, tunic = LINEN, cloak = true, head = 'hood', body = null }) {
+  // face: eyes, brows, a nose and a mouth, for somebody who is seen from the front. beard: 'full', 'short' or null. skin, hair: colours.
+  dress({
+    cloth,
+    tunic = LINEN,
+    skin = FAIR,
+    hair = DARK,
+    cloak = true,
+    head = 'hood',
+    body = null,
+    face = false,
+    beard = null,
+  }) {
     if (cloth) this.outside.uniforms.uCloth.value.set(...cloth);
     this.outside.uniforms.uTunic.value.set(...tunic);
+    this.outside.uniforms.uSkin.value.set(...skin);
+    this.outside.uniforms.uHair.value.set(...hair);
     const was = this.worn;
-    if (was.cloak === cloak && was.head === head && was.body === body) return;
-    this.worn = { cloak, head, body };
+    if (
+      was.cloak === cloak &&
+      was.head === head &&
+      was.body === body &&
+      !!was.face === face &&
+      (was.beard ?? null) === beard
+    )
+      return;
+    this.worn = { cloak, head, body, face, beard };
     this.g.dispose();
     this.#build();
   }
   // Which points and triangles there are follows from what is worn; where they are is worked out again each frame.
   #build() {
     this.fixed = { f: [], m: [], ix: [] };
-    this.P = new Float32Array(15000);
-    this.N = new Float32Array(15000);
+    this.P = new Float32Array(18000);
+    this.N = new Float32Array(18000);
     this.n = 0;
     this.building = true;
     this.#shape();
@@ -252,7 +278,7 @@ export class Traveller {
       r = [Math.cos(this.yaw), -Math.sin(this.yaw)],
       ease = k => 1 - Math.exp(-dt * k);
     this.was = { x: p.x, z: p.z };
-    const moving = v > 0.3 && !air && sit < 0.3;
+    const moving = v > 0.3 && !air && sit < 0.3 && !this.carried;
     this.go += ((moving ? 1 : 0) - this.go) * ease(8);
     this.fast += (smooth(2.6, 4.6, v) - this.fast) * ease(5);
     this.air += ((air ? 1 : 0) - this.air) * ease(air ? 7 : 12);
@@ -704,6 +730,7 @@ export class Traveller {
         M.mix(A, M.sample(act.name, act.t, B), w, act.arms ? UP : legs > 0.5 ? null : UP);
       }
     }
+    this.touch?.(A, M); // whoever moves this body may bend the pose once more: base/doer.js does
     const at = M.write(A, out, 0),
       y = this.yaw,
       c = Math.cos(y),
@@ -771,6 +798,16 @@ export class Traveller {
         ha = dir(a[4], v3(11 + i, 0, -1, 0)),
         e = add(sh, ua, 0.27),
         h = add(e, fa, 0.25);
+      // a hand that is wanted at a place in the world, `reach[i]` = { at, w, dir: which way its fingers point, pole: where the elbow goes }
+      const r = this.reach?.[i];
+      if (r?.w > 0) {
+        const pole = r.pole ?? add(add([0, -1, 0], S.cr, i ? 0.55 : -0.55), S.cf, -0.25),
+          [E, H] = bend(sh, r.at, 0.27, 0.25, pole),
+          e1 = mix(e, E, r.w),
+          h1 = mix(h, H, r.w),
+          f1 = unit(sub(h1, e1));
+        return [sh, e1, h1, add(h1, dir(ha, r.dir ?? f1, r.w), 0.13), f1];
+      }
       return [sh, e, h, add(h, ha, 0.13), fa];
     });
     S.hand = { w: w * K, along: v3(12, 0, 0, -1), edge: v3(12, 0, -1, 0) };
@@ -1122,10 +1159,11 @@ export class Traveller {
         }),
       ),
     });
-    for (const [sh, e, h, tip, fa] of S.arms) {
+    for (const [arm, [sh, e, h, tip, fa]] of S.arms.entries()) {
       this.#tube(
         [
-          [add(sh, Up, 0.03), 0.03, 0.03],
+          [mix(sh, e, -0.22), 0.012, 0.014],
+          [mix(sh, e, -0.16), 0.044, 0.047],
           [sh, 0.062, 0.066],
           [mix(sh, e, 0.5), 0.055, 0.058],
           [e, 0.047, 0.05],
@@ -1148,6 +1186,20 @@ export class Traveller {
         SKIN,
         { seg: 8 },
       );
+      if (!this.worn.face) continue;
+      // whoever is looked at closely has thumbs
+      const inner = arm ? -1 : 1,
+        root = add(h, fa, 0.03);
+      this.#tube(
+        [
+          [root, 0.015, 0.015],
+          [add(add(root, fa, 0.03), S.cr, inner * 0.033), 0.012, 0.013],
+          [add(add(root, fa, 0.062), S.cr, inner * 0.036), 0.005, 0.005],
+        ],
+        [0, 1, 0],
+        SKIN,
+        { seg: 6 },
+      );
     }
     this.#over(S);
     const hd = (y, z) => add(add(head, Hu, y), hf, z);
@@ -1166,6 +1218,7 @@ export class Traveller {
       { seg: 14 },
     );
     const { cloak, head: on } = this.worn;
+    if (this.worn.face) this.#face(hd, hR, Hu);
     if (on === 'helmet')
       this.#tube(
         [
@@ -1184,13 +1237,22 @@ export class Traveller {
       );
     else if (on === 'straw')
       this.#tube(
-        [
-          [hd(0.03, 0), 0.225, 0.24],
-          [hd(0.06, 0), 0.09, 0.108],
-          [hd(0.12, -0.004), 0.078, 0.094],
-          [hd(0.15, -0.006), 0.05, 0.06],
-          [hd(0.155, -0.006), 0.006, 0.006],
-        ],
+        this.worn.face
+          ? [
+              // pushed back, so that the eyes are seen
+              [hd(0.062, -0.012), 0.205, 0.215],
+              [hd(0.084, -0.024), 0.09, 0.106],
+              [hd(0.136, -0.05), 0.076, 0.09],
+              [hd(0.16, -0.062), 0.05, 0.058],
+              [hd(0.165, -0.064), 0.006, 0.006],
+            ]
+          : [
+              [hd(0.03, 0), 0.225, 0.24],
+              [hd(0.06, 0), 0.09, 0.108],
+              [hd(0.12, -0.004), 0.078, 0.094],
+              [hd(0.15, -0.006), 0.05, 0.06],
+              [hd(0.155, -0.006), 0.006, 0.006],
+            ],
         hR,
         STRAW,
         { seg: 18 },
@@ -1212,6 +1274,101 @@ export class Traveller {
     if (!cloak) return;
     if (on === 'hood') this.#hood(head, Hu, hf, hR);
     this.#sheet(this.cloth.x, W, H, CLOAK, 0.085);
+  }
+  // Two eyes, brows and a nose, and hair on the chin. hd(y, z): a point of the head, so far up and so far forward of its middle.
+  #face(hd, R, U) {
+    const at = (x, y, z) => add(hd(y, z), R, x),
+      { beard } = this.worn,
+      merry = this.merry ?? 0; // 0..1: eyes narrow and brows go up, as when somebody laughs
+    this.#tube(
+      [
+        [at(0, 0.03, 0.086), 0.006, 0.006],
+        [at(0, 0.004, 0.103), 0.011, 0.012],
+        [at(0, -0.016, 0.106), 0.016, 0.014],
+        [at(0, -0.028, 0.09), 0.008, 0.008],
+      ],
+      R,
+      SKIN,
+      { seg: 6 },
+    );
+    for (const e of [-1, 1]) {
+      const h = 0.0105 * (1 - 0.65 * merry);
+      this.#tube(
+        [
+          [at(e * 0.022, 0.018, 0.0885), 0.002, 0.002],
+          [at(e * 0.027, 0.018, 0.0905), h, 0.006],
+          [at(e * 0.035, 0.018, 0.0885), h, 0.006],
+          [at(e * 0.041, 0.018, 0.0845), 0.002, 0.002],
+        ],
+        U,
+        LEATHER,
+        { seg: 6 },
+      );
+      this.#tube(
+        [
+          [at(e * 0.015, 0.04 + 0.006 * merry, 0.092), 0.004, 0.004],
+          [at(e * 0.031, 0.046 + 0.008 * merry, 0.09), 0.006, 0.006],
+          [at(e * 0.049, 0.04 + 0.006 * merry, 0.079), 0.003, 0.003],
+        ],
+        U,
+        HAIR,
+        { seg: 5 },
+      );
+    }
+    // the mouth: a line that turns up, and opens when they laugh
+    const open = 0.002 + 0.013 * merry,
+      wide = 0.021 + 0.008 * merry,
+      lip = (r, z, mat) =>
+        this.#tube(
+          [
+            [at(-wide, -0.05 + 0.007 * merry, 0.0835), 0.001, 0.001],
+            [at(-wide * 0.5, -0.0535, z - 0.004), r, 0.004],
+            [at(0, -0.055, z), r, 0.004],
+            [at(wide * 0.5, -0.0535, z - 0.004), r, 0.004],
+            [at(wide, -0.05 + 0.007 * merry, 0.0835), 0.001, 0.001],
+          ],
+          U,
+          mat,
+          { seg: 6 },
+        );
+    lip(open, 0.093, LIPS);
+    this.#tube(
+      [
+        [at(-wide * 0.62, -0.047, 0.0885), 0.001, 0.001],
+        [at(0, -0.0475, 0.0935), 0.0004 + 0.0045 * merry, 0.0046],
+        [at(wide * 0.62, -0.047, 0.0885), 0.001, 0.001],
+      ],
+      U,
+      TEETH,
+      { seg: 6 },
+    );
+    if (!beard) return;
+    // along the jaw and under the chin, below the mouth
+    const long = beard === 'full' ? 0.075 : 0.02;
+    this.#tube(
+      [
+        [at(0, -0.03, -0.006), 0.079, 0.08],
+        [at(0, -0.066, 0.0145), 0.0745, 0.0805],
+        [at(0, -0.092, 0.03), 0.06, 0.066],
+        [at(0, -0.1 - long * 0.5, 0.045), 0.042, 0.043],
+        [at(0, -0.105 - long, 0.05), 0.008, 0.008],
+      ],
+      R,
+      HAIR,
+      { seg: 14 },
+    );
+    this.#tube(
+      [
+        [at(-0.036, -0.054, 0.083), 0.004, 0.004],
+        [at(-0.016, -0.038, 0.0935), 0.0075, 0.007],
+        [at(0, -0.036, 0.096), 0.007, 0.007],
+        [at(0.016, -0.038, 0.0935), 0.0075, 0.007],
+        [at(0.036, -0.054, 0.083), 0.004, 0.004],
+      ],
+      U,
+      HAIR,
+      { seg: 6 },
+    );
   }
   // What is worn over the tunic: a leather jerkin, a shirt of rings down to the thigh, or plates on chest and shoulders.
   #over(S) {

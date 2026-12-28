@@ -1,5 +1,5 @@
 // What living ground is drawn with: turf, forest floor and wet banks; leaves, blades and bark; water; mist and shafts of sun.
-import { COMMON, FRAG, heat } from './glsl.js';
+import { COMMON, FRAG, heat, AURORA } from './glsl.js';
 
 // The wind over a field: gusts travel, and everything that grows reads the same ones.
 export const WIND = /* glsl */ `
@@ -286,7 +286,9 @@ uniform float uHorizon;attribute vec4 aFlow;varying vec3 vP;varying vec4 vF;vary
 void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vF=aFlow;vR=aRun;float d=length(vP.xz);vP.y+=.0009*d;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
 export const waterF = /* glsl */ `
 ${FRAG}
-varying vec3 vP;varying vec4 vF;varying vec2 vR;uniform vec2 uTrees; // how high the woods stand round about, how much of the sky they take
+${AURORA}
+varying vec3 vP;varying vec4 vF;varying vec2 vR;uniform sampler2D tGlass;uniform vec4 uGlass; // the picture so far, which still water gives back: its size in dots, how much of it, 1 / tan of half the view
+uniform vec2 uTrees; // how high the woods stand round about, how much of the sky they take
 void main(){
   float d=length(vP);vec3 V=-vP/d;vec2 w=uCamMod+vP.xz,rel=vP.xz;float y=vP.y+uCam.y;
   int l=int(lodAt(rel));float dep=y-groundAt(rel,l);if(dep<-.4)discard;
@@ -298,18 +300,21 @@ void main(){
   float nv=max(dot(n,V),.02),fr=.025+.975*pow(1.-nv,5.);vec3 r=reflect(-V,n);r.y=abs(r.y);
   // what it mirrors: sky, or the woods and slopes along the banks
   float line=uTrees.x*(.55+.9*textureLod(tN,vec2(atan(r.z,r.x)*.9+uCam.z*.0006,uCam.x*.0004),0.).x);
-  vec3 sky=skyAt(normalize(r)),woods=vec3(.020,.036,.013)*(uAmbUp*1.6+uAmbSide+uLightCol*.16);vec3 mir=mix(woods,sky*vec3(.86,.90,.86),smoothstep(line-.05,line+.07,r.y));
+  vec3 sky=skyAt(normalize(r));if(uAur>0.)sky+=aurora(normalize(vec3(r.x,max(r.y,.031),r.z)));vec3 woods=vec3(.020,.036,.013)*(uAmbUp*1.6+uAmbSide+uLightCol*.16);vec3 mir=mix(woods,sky*vec3(.86,.90,.86),smoothstep(line-.05,line+.07,r.y));
   float s=softSand(rel,y);if(s>0.)s*=builtShadow(vP,vec3(0.,1.,0.));
   // what is under it
   float thick=max(dep,0.)/max(nv,.25);vec3 tr=exp(-thick*vec3(.95,.42,.55));vec4 g=texture(tM,vec3((w+V.xz/max(V.y,.2)*dep*.4)/4.,3.));
   float ca=pow(sat(1.-abs(A.x+B.y-1.)*2.6),4.)*near;vec3 bed=mix(vec3(.075,.070,.055),vec3(.22,.205,.165),g.y)*(.4+.8*g.x)*(uAmbUp*.40+uLightCol*s*(.17+.40*ca)*max(uLight.y,.1));
   vec3 body=vec3(.012,.036,.030)*(uAmbUp*.7+uLightCol*s*.22*(max(uLight.y,.1)+pow(sat(dot(-V,uLight)),4.)));
-  vec3 c=mix(body,bed,tr);c=mix(c,mir,fr);
+  vec3 c=mix(body,bed,tr);
+  // far things stand in the picture where the mirrored look would find them; what lies outside it is made up as above
+  float gl=0.;vec3 seen=vec3(0.);if(uGlass.z>0.){vec3 q=mat3(viewMatrix)*normalize(r);if(q.z<-.05){vec2 e=q.xy/-q.z*uGlass.w*vec2(uGlass.y/uGlass.x,1.);e.x=clamp(e.x,-.995,.995);gl=uGlass.z*(1.-smoothstep(.80,.99,abs(e.y)))*smoothstep(.0,.03,r.y);seen=texture2D(tGlass,e*.5+.5).rgb;}}
+  c=mix(c,mir,fr*(1.-gl));
   c+=uLightCol*s*pow(sat(dot(r,uLight)),mix(900.,140.,sat(rough*1.4)))*3.2*mix(1.,.3,rough);
   // foam: at the edge, over stones, below a fall
   float f0=A.x*.55+B.x*.45,fo=sat(smoothstep(.20,.0,dep)*(.10+.75*smoothstep(.45,.7,A.y)*sat(vF.z*.6))+vF.w);fo=smoothstep(1.-fo*.92,1.12-fo*.75,f0+.22*fo);
   c=mix(c,vec3(.62,.66,.66)*(uAmbUp*.50+uAmbSide*.15+uLightCol*s*.30*max(uLight.y,.18)),fo*.92);
-  gl_FragColor=vec4(film(air(c,vP)),smoothstep(-.02,.10,dep+.05*fo));
+  vec3 o=mix(film(air(c,vP)),seen*.94,fr*gl*(1.-sat(fo)));gl_FragColor=vec4(o,smoothstep(-.02,.10,dep+.05*fo));
 }`;
 export const fallF = /* glsl */ `
 ${FRAG}

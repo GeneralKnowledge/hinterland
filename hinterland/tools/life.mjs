@@ -499,8 +499,9 @@ async function merchant() {
       { trade, s } = f;
     if (f.cart) {
       f.cart.load.iron = 12;
-      // the nearest gang comes for it
-      const G = trade.s.gangs.filter(g => !trade.s.parties.some(q => q.gang === g.id)).sort((a, b) => b.men.length - a.men.length)[0]; // prettier-ignore
+      // the largest gang comes for it; in some worlds all of them are out just then, and one is called home
+      const [G] = [...trade.s.gangs].sort((a, b) => b.men.length - a.men.length);
+      trade.s.parties = trade.s.parties.filter(q => q.gang !== G.id || q.fight);
       G.men = [...G.men, ...G.men.map((m, i) => ({ ...m, i: 9e8 + i }))];
       const q = trade.raid(G, 0, 10);
       Object.assign(q, { x: f.cart.x + 20, z: f.cart.z, goal: [f.cart.x, f.cart.z] });

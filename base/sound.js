@@ -1,7 +1,7 @@
 // Wind, sand underfoot, and now and then a few plucked notes. All of it made here.
 import { Steps } from './steps.js';
 
-const SOFT = { grass: 'sand', earth: 'sand', splash: 'gravel' }; // what stands in for the steps only nature.js has
+const SOFT = { grass: 'soft', earth: 'soft', splash: 'gravel' }; // what stands in for the steps only nature.js has
 export class Sound {
   constructor() {
     this.ctx = null;
@@ -434,6 +434,29 @@ export class Sound {
     s.start(t, Math.random() * 5);
     s.stop(t + 0.8);
   } // a flame swung through the air
+  // Somebody whistles through two fingers, twice, to be heard across a wood. v: how loud.
+  whistle(v = 1) {
+    const c = this.ctx;
+    if (!c) return;
+    for (const [at, long] of [
+      [0, 0.22],
+      [0.32, 0.5],
+    ]) {
+      const t = c.currentTime + at,
+        o = c.createOscillator(),
+        g = c.createGain();
+      o.frequency.setValueAtTime(1500, t);
+      o.frequency.exponentialRampToValueAtTime(2350, t + long * 0.45);
+      o.frequency.exponentialRampToValueAtTime(1750, t + long);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.13 * v, t + 0.04);
+      g.gain.setValueAtTime(0.13 * v, t + long * 0.7);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + long);
+      o.connect(g).connect(this.out);
+      o.start(t);
+      o.stop(t + long + 0.02);
+    }
+  }
   // A bowstring let go of.
   twang() {
     const c = this.ctx;

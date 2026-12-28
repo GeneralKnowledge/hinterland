@@ -2,7 +2,9 @@
 // whoever fills the day (days.js) only asks here, so that a barn can be moved without anybody walking into its wall.
 //   spots(o)     { well, wood, fire, floor, oven, rick, barn, byre: [x, z, yaw] in the world, with yaw the way somebody looks who works there, or null
 //                  wait: where others stand meanwhile, seats: [[x, z, yaw], ...] about the fire, closes, fields: [[x, z, yaw], ...] one gate each,
-//                  plots: [{ door, yard, quern, wash, pen, shed }, ...] by number }
+//                  plots: [{ door, yard, quern, wash, pen, shed }, ...] by number
+//                  washing, linen, dairy: the middle of the wash place, the line and the dairy (base/housework.js) as [x, z, yaw], or null
+//                  stand(at, p): p, a place of theirs in AT, in the world;  churn: in each of plots, where somebody stands at it }
 //   way(o, a, b) the points from one place to another, both included: it depends on nothing else, so the same walk is the same every time
 import { hash } from 'base/random.js';
 import { PEN, inside, turn } from '../steading.js';
@@ -52,7 +54,19 @@ export function spots(o) {
   if (floor) taken.push(floor);
   const oven = free(o, 2.5, 2, taken);
   if (oven) taken.push(oven);
-  const rick = free(o, 1.8, 3, taken),
+  const rick = free(o, 1.8, 3, taken);
+  if (rick) taken.push(rick);
+  // where they wash, hang it up and make cheese: each with its front to the green
+  const [washing, linen, dairy] = [
+      [3, 4],
+      [2.5, 5],
+      [2.6, 6],
+    ].map(([r, n]) => {
+      // prettier-ignore
+      const c = free(o, r, n, taken);
+      if (c) taken.push(c);
+      return c && [c[0], c[1], atan2(c[0] - o.x, c[1] - o.z)];
+    }),
     // from the side the green is on
     before = (c, r) => {
       if (!c) return null;
@@ -76,6 +90,9 @@ export function spots(o) {
     ovenAt: oven && [oven[0], oven[1], before(oven, 1)[2]],
     rick: before(rick, 1.9),
     rickAt: rick,
+    washing,
+    linen,
+    dairy,
     barn: null,
     byre: null,
     closes: [],
@@ -103,12 +120,15 @@ export function spots(o) {
         wash: [...turn(p, p.w / 2 - 0.6, -p.d / 2 - 1.3), p.yaw + Math.PI],
         pen: [...turn(p, PEN.x - PEN.w / 2 - 0.7, PEN.z), p.yaw - Math.PI / 2],
         shed: null,
+        churn: [...turn(p, -p.w / 2 + 0.75, -p.d / 2 - 0.5), p.yaw],
       };
     }),
   };
   kept.set(o, s);
   return s;
 }
+// A place in AT of base/housework.js, for what stands at `at`.
+export const stand = (at, [x, z, a = 0]) => [...turn({ x: at[0], z: at[1], yaw: at[2] }, x, z), at[2] + a];
 const floor4 = i => Math.floor(i / 3);
 
 // ------------------------------------------------------------------ the way there
@@ -151,7 +171,7 @@ function past(o, a, b, p, q, deep) {
   const len = D(a, b);
   if (!deep || len < 0.5) return [];
   const [ux, uz] = [(b[0] - a[0]) / len, (b[1] - a[1]) / len],
-    { ovenAt, rickAt } = kept.get(o) ?? {};
+    { ovenAt, rickAt, washing, linen, dairy } = kept.get(o) ?? {};
   let worst = null;
   const look = (cx, cz, R) => {
     const u = (cx - a[0]) * ux + (cz - a[1]) * uz;
@@ -167,6 +187,14 @@ function past(o, a, b, p, q, deep) {
   look(o.x, o.z, 0.8);
   if (ovenAt) look(ovenAt[0], ovenAt[1], 1.7);
   if (rickAt) look(rickAt[0], rickAt[1], 1.5);
+  // unless it is where they are going, or come from
+  for (const [c, R] of [
+    [washing, 2.9],
+    [linen, 2.3],
+    [dairy, 2.5],
+  ])
+    // prettier-ignore
+    if (c && D(c, a) > R && D(c, b) > R) look(c[0], c[1], R);
   if (!worst) return [];
   const { cx, cz, s, R } = worst,
     c = [cx + uz * s * (R + 0.7), cz - ux * s * (R + 0.7)];

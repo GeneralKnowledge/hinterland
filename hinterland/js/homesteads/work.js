@@ -8,7 +8,7 @@ import { oven } from 'base/oldways.js';
 import { stacks } from 'base/fieldwork.js';
 import { hash } from 'base/random.js';
 import { turn } from '../steading.js';
-import { spots, way } from './spots.js';
+import { spots, stand, way } from './spots.js';
 
 const soft = { solid: false };
 // changes when anything here does
@@ -84,6 +84,12 @@ export function trodden(o, homes) {
     go('field', s.fields[h.i % (s.fields.length || 1)], 0.75);
     go('floor', s.barn ?? s.floor, 0.5);
     go('oven', s.oven, 0.45);
+    go('washing', s.washing, 0.5);
+    go('linen', s.linen, 0.35);
+    go('dairy', s.dairy, 0.5);
   }
+  // and about in them, so that no grass stands on the floor of the dairy
+  for (const [k, at, x, z] of [['dairy', s.dairy, 1.6, 0.4], ['washing', s.washing, 2.7, 0.8]]) // prettier-ignore
+    if (at && homes.length) l.push([`in ${k}`, [[-x, -z], [x, -z], [x, z], [-x, z], [-x, -z]].map(p => stand(at, p).slice(0, 2)), 1]); // prettier-ignore
   return l;
 }

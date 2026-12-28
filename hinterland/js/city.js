@@ -497,8 +497,8 @@ function* build(list, CITY, kind) {
       { into: C },
     );
   }
-  const boards = streets({ thing, rise, doors, kind });
-  return { sectors: S, middle: C, doors, boards };
+  const stand = streets({ thing, rise, doors, kind });
+  return { sectors: S, middle: C, doors, stand };
 }
 
 // ------------------------------------------------------------------ who lives there
@@ -1006,7 +1006,10 @@ export class City extends Part {
     const b = yield* build(this.things, this.at, this.kind),
       CITY = this.at;
     this.doors = b.doors;
-    this.boards = b.boards.map(([r, a]) => ({ x: CITY.x + X(r, a), z: CITY.z + Z(r, a) }));
+    this.stand = b.stand; // what stands in the streets: [{ r, a, what }]
+    this.boards = b.stand
+      .filter(o => o.what === 'board')
+      .map(({ r, a }) => ({ x: CITY.x + X(r, a), z: CITY.z + Z(r, a) }));
     const put = (m, casts = true) => {
       const o = new THREE.Mesh(m.geometry(), this.homes.mat);
       o.renderOrder = 1;

@@ -20,6 +20,8 @@ import { Needs } from './needs.js';
 import { Works } from './workshops.js';
 import { Court, POSTS } from './court.js';
 const STEPS = 96,
+  PATH = 1.2, // on a road somebody with a goal gets on faster than through the wood
+  WOOD = 0.8,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const GOODS = ['food', 'wood', 'iron', 'wares'];
@@ -241,7 +243,7 @@ export class Trade {
     s.busy = {};
     s.risk = {};
     for (const p of s.parties) {
-      p.on = null;
+      p.on = p.via = p.way = null;
       if (!p.legs) continue;
       // over the fields to where they were going
       const to =
@@ -381,7 +383,7 @@ export class Trade {
   #walk(p, far) {
     p.px = p.x;
     p.pz = p.z;
-    p.on = null;
+    p.on = p.via = null;
     if (p.legs && !p.goal) {
       const L = p.legs[p.leg];
       if (!L) return this.#arrive(p);
@@ -403,6 +405,7 @@ export class Trade {
       return;
     }
     if (!p.goal) return;
+    if (this.#lead(p, far)) return;
     let dx = p.goal[0] - p.x,
       dz = p.goal[1] - p.z;
     const d = Math.hypot(dx, dz);
@@ -429,6 +432,42 @@ export class Trade {
     }
     p.x = x;
     p.z = z;
+  }
+
+  // To a goal by a way that whoever knows the country would take: set.lead(this, [x, z], [x, z]) says which, as [[x, z, 1 on a road]...]. It is looked for
+  // when somebody is near enough to see them go, and kept to until they want to be somewhere else. p.via: the piece of it they are on now, for where().
+  #lead(p, far) {
+    if (!this.set.lead) return false;
+    if (p.way && (D2(p.way.at(-1), p.goal) > 1 || off(p) > 2)) p.way = null;
+    if (!p.way) {
+      if (!this.near?.(p.x, p.z) || D2(p.goal, [p.x, p.z]) < 12) return false;
+      p.way = this.set.lead(this, [p.x, p.z], p.goal).map(([x, z, on]) => [dm(x), dm(z), on]);
+      p.far = 0;
+    }
+    const w = p.way;
+    let m = 0,
+      left = far;
+    const was = p.far;
+    for (let i = 1; i < w.length && left > 0; i++) {
+      const l = D2(w[i - 1], w[i]);
+      if (p.far < m + l) {
+        const v = w[i][2] ? PATH : WOOD,
+          go = Math.min(m + l - p.far, left * v);
+        p.far += go;
+        left -= go / v;
+      }
+      m += l;
+    }
+    if (m - p.far < 0.01) p.far = m;
+    p.via = [was, p.far];
+    const q = along(w, p.far);
+    p.x = q.x;
+    p.z = q.z;
+    if (p.far >= m) {
+      [p.x, p.z] = p.goal;
+      this.#arrive(p);
+    }
+    return true;
   }
 
   // Water across a road (set.fords: [{ x, z }]). Without a bridge a cart is unloaded, carried through and loaded again, and some of the grain gets wet.
@@ -500,6 +539,12 @@ export class Trade {
           d = at(m + e);
         q = { ...at(m), dx: d.x - c.x, dz: d.z - c.z };
       }
+    }
+    if (p.via && p.way) {
+      const m = p.via[0] + (p.via[1] - p.via[0]) * u,
+        c = along(p.way, m - 1.5),
+        d = along(p.way, m + 1.5);
+      q = { ...along(p.way, m), dx: d.x - c.x, dz: d.z - c.z };
     }
     q ??= stroll(p.px, p.pz, p.x, p.z, u, p.id + this.s.t, 3);
     return { x: q.x, z: q.z, yaw: (p.yaw = Math.atan2(-q.dx, -q.dz)), still: false };
@@ -1191,8 +1236,9 @@ export class Trade {
             q = this.on(i, m),
             d = D(q, g),
             wait = (gone + u - from) / 24 + p.wait,
+            there = ((this.set.lead ? 1.3 : 1) * d) / pace, // steps: through the wood nobody goes as fast as on a road, nor straight
             n = this.nearNode(q);
-          if (d > far || wait < d / pace + 3 || wait > d / pace + 50) continue;
+          if (d > far || wait < there + 3 || wait > there + 50) continue;
           if (n && D(n, q) < (n.kind === 'city' ? 420 : 170)) continue;
           if (!best || wait < best.in) best = { p, i, m, ...q, d, in: wait };
         }
@@ -1987,4 +2033,19 @@ export class Trade {
     return this.s;
   }
 }
+// Somebody's own way across the country (p.way): the place m metres along it, and how far they have been put off it, by a fight.
+const D2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
+  dm = v => Math.round(v * 10) / 10,
+  along = (w, m) => {
+    let i = 1,
+      l = 0;
+    for (; i < w.length; i++) {
+      l = D2(w[i - 1], w[i]);
+      if (m <= l || i === w.length - 1) break;
+      m -= l;
+    }
+    const u = l ? clamp(m / l, 0, 1) : 1;
+    return { x: w[i - 1][0] + (w[i][0] - w[i - 1][0]) * u, z: w[i - 1][1] + (w[i][1] - w[i - 1][1]) * u };
+  },
+  off = p => D(along(p.way, p.far), p);
 const s_party = (s, g) => s.parties.find(p => p.gang === g.id);

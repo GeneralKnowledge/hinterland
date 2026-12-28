@@ -1,5 +1,6 @@
 // The people of a world as someone walking through sees them: where each one is this moment and what they are at. The world
 // (base/world.js) says who they are, where they live, what work they do and who is on the road. This only gives it a body.
+import { Aside } from './aside.js';
 import { stroll } from './winding.js';
 import { task } from './fieldwork.js';
 import { round as rounds, bring, pace } from './rounds.js';
@@ -57,6 +58,7 @@ export const houseOf = (p, n) =>
   (p.house ?? (p.partner ? Math.min(p.id, p.partner) : p.parents[0] ? Math.min(...p.parents) : p.id)) %
   Math.max(1, n);
 
+const ROUND = 120; // metres: further off nobody sees whether somebody goes round a tree
 export class People {
   // land: { up(x, z) what is underfoot there, posts: [{ world, road, at(i) }] where crossings are kept, clear(x, z) whether one can camp there }. day: seconds in one.
   constructor(stage, homes, land, { day = 1800, max = 72 } = {}) {
@@ -84,6 +86,9 @@ export class People {
       mat: homes.mat,
     });
     this.brawls = this.crowd.moves ? new Brawl(this) : null;
+    // stage.inWay(x, z, r), given by a game that wants it: the things there that whoever walks goes round (aside.js)
+    this.aside = stage.inWay ? new Aside(stage.inWay) : null;
+    this.clock = 0;
   }
   // A place to be, for someone doing something during one stretch of the day.
   // to: which house they have gone to see somebody at; side: of its door, -1 or 1. Comes back as
@@ -427,7 +432,12 @@ export class People {
         const d = Math.hypot(o.x - eye.x, o.z - eye.z);
         if (d > seen || world.age(p) < 1.5) return;
         // y: for whoever stands on a floor; lift: for whoever is up a ladder
-        list.push({ ...this.look(world, p, o), d, y: (o.y ?? up(o.x, o.z)) + (o.lift ?? 0) });
+        list.push({
+          ...this.look(world, p, o),
+          d,
+          floor: o.y !== undefined,
+          y: (o.y ?? up(o.x, o.z)) + (o.lift ?? 0),
+        });
       };
     for (const world of worlds) {
       const { s } = world;
@@ -501,6 +511,7 @@ export class People {
           }
     this.led?.show(add);
     this.more?.(add, day, seen); // whoever else a game has about, who live in no village
+    this.#round(list, dt);
     for (const f of this.fray.values())
       if (f.dies) add(f.world, f.p, { x: f.x, z: f.z, yaw: f.yaw, armed: true, gear: GEAR.spear });
     this.#fight(list, dt, st, playing, night);
@@ -527,6 +538,25 @@ export class People {
     this.list = list;
     this.carts = carts;
     this.camps = camps;
+  }
+
+  // Whoever is on the way somewhere steps round trunks and rocks. Not those with a cart behind them: they are on a road.
+  #round(list, dt) {
+    const { aside } = this;
+    if (!aside) return;
+    this.clock += dt;
+    for (const o of list) {
+      if (o.d > ROUND || o.seat || o.hauls || o.dead || o.lift || o.floor) continue;
+      const f = this.fray.get(o.id),
+        going = !!o.party || !!o.net;
+      if (f || o.sit) {
+        if (going) aside.at(o.id, f?.x ?? o.x, f?.z ?? o.z, this.clock);
+        continue;
+      }
+      const [x, z, turn] = aside.step(o.id, o.x, o.z, o.yaw, this.clock, going);
+      if (x === o.x && z === o.z && !turn) continue;
+      Object.assign(o, { x, z, y: this.land.up(x, z), yaw: o.yaw + turn });
+    }
   }
 
   // ---------------------------------------------------------------- blows
@@ -879,7 +909,8 @@ export class People {
                 ? GEAR.sword
                 : GEAR.tool;
       if (f.mode === 'fight') {
-        if (!foe || D > 45 || f.t > f.end || (f.foe === 'you' && st.out)) f.mode = 'back';
+        if (!foe || D > (f.foe === 'you' ? 45 : 90) || f.t > f.end || (f.foe === 'you' && st.out))
+          f.mode = 'back';
         else {
           if (f.foe === 'you') this.hunted++;
           if (packs.has(f)) {
@@ -971,6 +1002,7 @@ export class People {
         const go = Math.min(v * dt, d);
         f.x += dx * go;
         f.z += dz * go;
+        this.aside?.off(f);
         if (f.mode !== 'fight') f.yaw = Math.atan2(-dx, -dz);
       }
       o.x = f.x;

@@ -597,30 +597,66 @@ export class Mason {
     return this;
   }
   // slight: only the thin things (true), or only the rest (false). Left out, everything.
+  // A city is millions of corners, held by the page and by the graphics card, so they are kept small: the two corners that both halves of a square
+  // share are there once, which way a corner looks takes four bytes, and what it is made of eight.
   geometry(slight) {
     const g = new THREE.BufferGeometry(),
-      l = this.slight,
-      all = this.p.length / 3,
-      runs = slight ? l : [],
-      a = (d, n) => {
-        if (slight === undefined) return new THREE.BufferAttribute(new Float32Array(d), n);
-        const f = new Float32Array(size * n);
-        let i = 0;
-        for (const [p, q] of runs) for (let j = p * n; j < q * n; j++) f[i++] = d[j];
-        return new THREE.BufferAttribute(f, n);
-      };
+      { p, n, f, m } = this,
+      all = p.length / 3,
+      runs = slight === undefined ? [[0, all]] : slight ? this.slight : [];
     if (slight === false) {
       let at = 0;
-      for (const [p, q] of [...l, [all, all]]) {
-        if (p > at) runs.push([at, p]);
-        at = q;
+      for (const [q, r] of [...this.slight, [all, all]]) {
+        if (q > at) runs.push([at, q]);
+        at = r;
       }
     }
-    const size = runs.reduce((v, [p, q]) => v + q - p, 0);
-    g.setAttribute('position', a(this.p, 3));
-    g.setAttribute('normal', a(this.n, 3));
-    g.setAttribute('aFace', a(this.f, 4));
-    g.setAttribute('aMat', a(this.m, 4));
+    const like = (d, k, i, j) => {
+        for (let q = 0; q < k; q++) if (d[i * k + q] !== d[j * k + q]) return false;
+        return true;
+      },
+      same = (i, j) => like(p, 3, i, j) && like(f, 4, i, j) && like(n, 3, i, j) && like(m, 4, i, j),
+      keep = [], // which corners are written down
+      index = [];
+    for (const [from, to] of runs)
+      for (let i = from; i < to; i += 3) {
+        const at = keep.length;
+        if (i + 5 < to) {
+          // the next triangle's corners, if they are among this one's
+          const has = [3, 4, 5].map(q => [0, 1, 2].findIndex(r => same(i + q, i + r)));
+          if (has.filter(q => q >= 0).length > 1) {
+            keep.push(i, i + 1, i + 2);
+            index.push(at, at + 1, at + 2);
+            has.forEach((q, j) => index.push(q >= 0 ? at + q : keep.push(i + 3 + j) - 1));
+            i += 3;
+            continue;
+          }
+        }
+        keep.push(i, i + 1, i + 2);
+        index.push(at, at + 1, at + 2);
+      }
+    const N = keep.length,
+      P = new Float32Array(N * 3),
+      D = new Int8Array(N * 4),
+      F = new Float32Array(N * 4),
+      M = new Uint16Array(N * 4),
+      half = THREE.DataUtils.toHalfFloat;
+    for (let i = 0; i < N; i++) {
+      const k = keep[i];
+      for (let q = 0; q < 3; q++) {
+        P[i * 3 + q] = p[k * 3 + q];
+        D[i * 4 + q] = Math.round(127 * n[k * 3 + q]);
+      }
+      for (let q = 0; q < 4; q++) {
+        F[i * 4 + q] = f[k * 4 + q];
+        M[i * 4 + q] = half(m[k * 4 + q]);
+      }
+    }
+    g.setIndex(new THREE.BufferAttribute(N > 65535 ? new Uint32Array(index) : new Uint16Array(index), 1));
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(D, 4, true));
+    g.setAttribute('aFace', new THREE.BufferAttribute(F, 4));
+    g.setAttribute('aMat', new THREE.Float16BufferAttribute(M, 4));
     g.computeBoundingSphere();
     return g;
   }

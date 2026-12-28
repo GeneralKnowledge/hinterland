@@ -154,7 +154,7 @@ export class Lives {
       r = this.b.add('ties', { a: p, b: q, kind: 'acquaintance', v: 0, trust: 0.45 });
       this.#ties.set(p + ' ' + q, r);
     }
-    r.v = Math.round(cap(r.v + v, -1, 1) * 1000) / 1000;
+    r.v = Math.round(cap(r.v + v, -1, 1) * 1000) / 1000 + 0; // + 0: a saved world knows no -0
     r.trust = Math.round(cap((r.trust ?? 0.45) + trust, 0, 1) * 1000) / 1000;
     r.kind = r.v > 0.35 ? 'friend' : r.v < -0.35 ? 'enemy' : 'acquaintance';
     if (why && !r.why.includes(why)) r.why = [...r.why, why].slice(-5);

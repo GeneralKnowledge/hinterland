@@ -149,7 +149,7 @@ async function work() {
     game.st.bag.coin = 20;
     for (const h of home().homes) h.store = { ...h.store, carrots: 60 };
     f.leaf.start();
-    const b = reply(/^Buy/),
+    const b = reply(/^Buy .*carrots/),
       was = b?.textContent;
     b?.click();
     return { was, bag: { ...game.st.bag.goods }, coin: game.st.bag.coin };

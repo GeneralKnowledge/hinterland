@@ -16,6 +16,7 @@ export function live(seed, years, faith = true, look = null) {
     L = new Lives(new Book(o.world), { ...o.at, sway: true });
   L.animals.begin();
   L.tempt.begin();
+  L.healer.begin([500, 300]);
   if (faith) L.faith.begin();
   for (let i = 0; i < years * YEAR; i++) {
     L.step();
@@ -23,7 +24,7 @@ export function live(seed, years, faith = true, look = null) {
   }
   return L;
 }
-const KINDS = 'drought rain sign claimed tried seemed stricter split founded follows forbade wentwild cameback ended custom blamed shunned tookroad arrived movedon stayed notseen heardof dreamt'.split(' '); // prettier-ignore
+const KINDS = 'drought rain sign claimed tried seemed stricter split founded follows forbade wentwild cameback ended custom blamed shunned tookroad arrived movedon stayed notseen heardof dreamt withdrew healed'.split(' '); // prettier-ignore
 export function sums(seed, years, faith = true) {
   const t = Date.now();
   const L = live(seed, years, faith),

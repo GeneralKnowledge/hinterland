@@ -3,10 +3,11 @@
 import { now } from 'record/form.js';
 import { YEAR } from 'lives/days.js';
 import { FOR, words, asks, odd } from 'base/rites.js';
+import { wind } from '../asking.js';
 
 const many = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`,
   up = s => s[0].toUpperCase() + s.slice(1),
-  GOODS = { grain: 'grain', flour: 'flour', bread: 'bread', meat: 'fish and meat', food: 'food', eggs: 'eggs', milk: 'milk', cheese: 'cheese', wool: 'wool' }, // prettier-ignore
+  GOODS = { grain: 'grain', flour: 'flour', bread: 'bread', meat: 'fish and meat', food: 'food', eggs: 'eggs', milk: 'milk', cheese: 'cheese', wool: 'wool', herbs: 'flowers and mushrooms' }, // prettier-ignore
   BEASTS = { cow: ['a cow', 'cows'], goat: ['a goat', 'goats'], sheep: ['a sheep', 'sheep'], hen: ['a hen', 'hens'], cock: ['a cock', 'cocks'], chick: ['a chick', 'chicks'], kid: ['a kid', 'kids'], lamb: ['a lamb', 'lambs'], dog: ['a dog', 'dogs'], cat: ['a cat', 'cats'] }; // prettier-ignore
 const beast = (k, n = 1) => BEASTS[k] && (n > 1 ? `${n} ${BEASTS[k][1]}` : BEASTS[k][0]),
   of = e =>
@@ -22,6 +23,7 @@ export const WORK = {
   woodcutter: 'cuts wood',
   merchant: 'trades',
   innkeeper: 'keeps the inn',
+  healer: 'lives alone in the wood and makes medicine',
 };
 const ONE = ['wife', 'husband', 'mother', 'father'],
   // what somebody was accused of
@@ -111,6 +113,11 @@ export class Said {
       case 'missing': return `${S} counted the tolls, and ${many(e.n, 'coin')} ${e.n === 1 ? 'was' : 'were'} missing`;
       case 'lookedaway': return `${S} found out about ${O} and said nothing`;
       case 'ill': return `${O1} fell ill`;
+      case 'withdrew': return `${S} went to live alone in the wood`;
+      case 'shunned': return `people here stopped talking to ${O}`;
+      case 'sentfor': return `${S} sent for ${O === 'me' ? 'me' : O}, because ${this.name(me, e.who[0], 'by')} ${were(this.name(me, e.who[0], 'by'))} ill`;
+      case 'healed': return `${S} brought ${O === 'I' ? 'me' : O} through an illness`;
+      case 'lostone': return `${S} gave ${O} medicine, and ${O1} died all the same`;
       case 'born': return `${S} had a child, ${this.b.get(e.to).name}`;
       case 'wed': return `${S} married ${O}`;
       case 'moved': return `${S} moved to ${this.b.get(e.place).name}`;
@@ -179,7 +186,7 @@ export class Said {
   news(me, most = 4) {
     const { L, b } = this,
       { you } = L,
-      size = { theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5 }; // prettier-ignore
+      size = { theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, healed: 1.7, lostone: 3, withdrew: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5 }; // prettier-ignore
     return L.known(me)
       .filter(k => b.day - k.day < 70 && b.get(k.of).day > b.day - YEAR && !L.silent(me, k, you))
       .filter(k => !['harvest', 'ill', 'paid', 'gave'].includes(b.get(k.of).kind) && L.believed(k).by !== you)
@@ -293,11 +300,31 @@ export class Said {
     }
     return null;
   }
+  // What they think of whoever lives in the wood and heals, and which way that is. A line for the page, or null.
+  healer(me) {
+    const { L, b } = this,
+      { id, s } = L.healer;
+    if (!id || me === id) return null;
+    const v = L.feel(me, id),
+      N = up(this.name(me, id, 'by')),
+      [she, her] = b.get(id).sex ? ['she', 'her'] : ['he', 'him'],
+      [x, z] = b.get(s.hut).at,
+      at = b.get(b.place(me)).at,
+      way = `in the wood, ${wind({ x: at[0], z: at[1] }, { x, z })} of here`,
+      why = [...(L.tie(me, id)?.why ?? [])].reverse().map(e => b.knows(me, e)).find(k => k && !L.silent(me, k, L.you)); // prettier-ignore
+    return {
+      text: v < -0.12 ? `${N}? The witch, you mean. She lives ${way}. I would not eat anything ${she} gives you.`.replace('She lives', `${up(she)} lives`)
+        : v > 0.2 ? `${N} lives ${way}, and knows what helps. If you are ill or hurt, go to ${her}.`
+        : `${N} lives alone ${way}, and makes medicine. Some people go to ${her}. Some would rather not say so.`,
+      small: (why && this.told(me, why)) ?? '',
+      mark: v,
+    }; // prettier-ignore
+  }
   // Those they are fond of or cannot bear, beside their own family.
   others(me, most = 4) {
     const { L, b } = this;
     return L.grown()
-      .filter(q => q !== me && L.home(q) !== L.home(me))
+      .filter(q => q !== me && q !== L.healer.id && L.home(q) !== L.home(me))
       .map(q => ({ q, v: L.feel(me, q), kin: L.kin.of(me, q)?.near ?? 0 }))
       .filter(x => x.v < -NOTABLE || (x.v > 0.4 && x.kin < 0.5)) // that somebody loves their mother needs no saying
       .sort(

@@ -81,9 +81,10 @@ blamed the wrong person. Watched over 12 villages for six years: two to five the
 - Whoever stands out (alone, old, strange ways, was there when somebody died) may be blamed for bad luck, and shunned.
 
 What a rite is made of (acts, whom it is for, when, where, gift, rules, paint, skins) is `base/rites.js`. A new act or wish there is all it takes to get more kinds of
-belief. `node lives/tools/faiths.mjs 1 40 8` watches many villages (a minute), `... tell 8 6` tells one. 40 villages of about 45 people over eight years, 28 December 2026:
-14 claims a village, 1.5 groups (none in 7 villages), 43 different names, 0.3 customs, 0.7 people shunned, a group in the wood in about one village of ten, no more
-thefts or quarrels than without it. In 10 of the 40 a preacher who had moved on elsewhere at least once ended up staying where three or more followed.
+belief. `node lives/tools/faiths.mjs 1 40 8` watches many villages (a minute), `... tell 8 6` tells one. 40 villages of about 45 people over eight years, with the healer,
+28 December 2026: 12 claims a village, 1.6 groups (none in 6 villages), 50 different names, 0.6 customs, 0.5 people shunned; a group in the wood in 4 villages; 6.4 thefts and
+quarrels a year, 7.8 without any of this. In 12 villages a wandering preacher ended up staying where three or more followed, in 3 of them after giving up on a place before; that
+number moves a lot with every change to the rules (3 to 10), so don't tune by it.
 
 ## Good enough?
 
@@ -101,9 +102,17 @@ An ordinary community in which exceptional things matter, not a peaceful one (Re
 
 The sixth is the narrowest: 20 worlds alone may fall below half, because one crooked town has many quarrels.
 
+## Somebody who heals
+
+`healer.js`, only where `L.healer.begin([x, z])` was called (the game does; the sixty were measured without it). When there is no healer, somebody who is free to go and has
+reason enough moves to a hut of their own (`reasons`, `becomes`; whoever has better reasons may call `becomes(p, reason, why)`). They keep their family and ties. A place in
+`rest.wild` belongs to this world though it is neither town nor village; whoever lives there (`L.apart(p)`) does not court, seek posts or quarrel. An illness that is treated is over
+sooner and kills less often. Events: `withdrew`, `sentfor`, `healed`, `lostone`. No reputation is kept: it is `L.feel` and `L.trust`, and `standing()` sums it up.
+In 30 worlds: a healer within the first half year in all of them, and after one year a mean of about 13 people for and 3 against (after four, nobody against).
+
 ## Rules
 
 - Nothing out of nothing: `sums` and `coin` must match what is in the houses after every day. The stranger's gifts are counted too.
 - If something never happens, do not make it happen: find what people are missing. (Guards never let anybody by until they got to know those who come through often.)
 - Chance from named streams (`chance('gate')`); `rest.luck` gives the same people another life.
-- Not here: a king, war, healers, fires, seeds, seasons for other work than farming. The rest of the town is one store and one purse.
+- Not here: a king, war, fires, seeds, seasons for other work than farming. The rest of the town is one store and one purse.

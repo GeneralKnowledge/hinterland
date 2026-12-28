@@ -590,15 +590,15 @@ export class Faith {
       because = this.pressure(x, g),
       sum = Object.values(because).reduce((a, v) => a + v, 0),
       head = this.head(x);
-    if (this.season === 1 || sum + 0.2 * (L.temper(head).bold - 0.5) < 0.36 || this.chance() > 0.25) return;
-    const sure = this.members(g).filter(p => x.minds[p] > 0.45 && !b.get(p).ill),
+    if (this.season === 1 || sum + 0.2 * (L.temper(head).bold - 0.5) < 0.26 || this.chance() > 0.25) return;
+    const sure = this.members(g).filter(p => x.minds[p] > 0.32 && !b.get(p).ill),
       go = sure.filter(p => {
         // Whoever has a husband or wife who does not believe in it has to be very sure
         const w = now(b.get(p).wed);
         return !w || sure.includes(w) || x.minds[p] > 0.8;
       });
     // so few stay that there would be no village to leave: then it is not they who go
-    const out = L.grown().filter(p => L.rest.wild.includes(b.place(p))).length;
+    const out = L.grown().filter(p => b.get(b.place(p)).kind === 'camp').length;
     if (go.length < 3 || !go.includes(head) || go.length + out > L.grown().length * 0.3) return;
     const from = b.place(head),
       e = b.tell('wentwild', { by: head, who: go, place: from, what: g.id, why: [g.more.forbidden ?? g.why], w: 3, more: { because } }), // prettier-ignore
@@ -760,7 +760,7 @@ export class Faith {
     for (const q of l) L.shift(x.of, q, -0.25, x.shunned);
     // To the wood by themselves (lives/healer.js), or on the road, or they stay and bear it.
     if (this.of(x.of)) return;
-    if (L.healer?.on && L.healer.becomes?.(x.of, 'shunned', x.shunned)) return;
+    if (L.healer.becomes(x.of, 'shunned', x.shunned)) return;
     if (!now(b.get(x.of).wed) && L.temper(x.of).bold > 0.45 && !L.kin.children(x.of).some(q => b.is(q) && L.age(q) < 14)) this.#sets(x.of, x.shunned); // prettier-ignore
   }
 
@@ -784,6 +784,7 @@ export class Faith {
     );
   }
   #sets(p, why) {
+    if (this.L.healer.id === p) return; // has a place in the wood already
     const { L, b, s } = this,
       h = L.home(p),
       e = b.tell('tookroad', { by: p, place: b.place(p), why: [why].filter(Boolean), w: 2 }),
@@ -825,7 +826,7 @@ export class Faith {
         here = b.place(p),
         l = x ? this.believers(x, 0.15).filter(q => q !== p && b.place(q) === here) : [];
       // Whoever was given a post or has married has somewhere to be.
-      if (here !== s.way && (L.job(p) || now(b.get(p).wed))) {
+      if (here !== s.way && (L.job(p) || now(b.get(p).wed) || L.healer.id === p)) {
         if (b.get(h).trade === 'wanderer') {
           b.get(h).trade = 'woodcutter';
           L.house(h, null);

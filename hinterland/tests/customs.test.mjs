@@ -1,0 +1,110 @@
+// What villagers do besides their work (js/customs.js): it can be looked up for any day, everybody is in one place at a time, and nobody stands in the tun.
+import './hooks.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+const tag = () => ({
+  style: {},
+  append() {},
+  setAttribute() {},
+  addEventListener() {},
+  replaceChildren() {},
+});
+globalThis.document = { createElement: tag, getElementById: () => null, head: tag(), body: tag() };
+globalThis.addEventListener ??= () => {};
+const { Customs } = await import('hinterland/js/customs.js'),
+  { aleplace, brewday } = await import('base/alehouse.js'),
+  { USES } = await import('base/uses.js'),
+  { CLIPS } = await import('base/moves-data.js'),
+  { pace } = await import('base/rounds.js'),
+  { layOut } = await import('base/homes.js'),
+  { hash } = await import('base/random.js'),
+  { sample } = await import('hinterland/js/map.js');
+
+const far = () => 50;
+function village(n, x = -1500, z = 3200) {
+  const people = {},
+    world = {
+      s: { places: {}, people },
+      age: p => p.years,
+      at: id => Object.values(people).filter(p => p.home === id),
+    },
+    id = 'v' + n,
+    h = { id, x: x + n * 400, z, y: 0, side: 1, fields: [], spots: [{ x: 0, z: 0, r: 6 }], world };
+  h.y = sample(h.x, h.z);
+  layOut(h, far, 9);
+  world.s.places[id] = { folk: 'us', houses: h.plots.length };
+  for (let i = 1; i <= 26; i++)
+    people[n * 100 + i] = { id: n * 100 + i, name: i % 2 ? 'Osana' : 'Dudd', home: id, house: i % h.plots.length, parents: [], health: 1, job: i === 1 ? 'leader' : i < 4 ? 'guard' : 'farmer', years: i > 20 ? i - 17 : 18 + i }; // prettier-ignore
+  return h;
+}
+const villages = [0, 1, 2, 3, 4, 5].map(n => village(n)),
+  shown = new Map(),
+  g = { edge: { road: far }, hint() {} },
+  make = () => {
+    const c = new Customs(g, { thing: (id, at, b) => shown.set(id, b), drop: id => shown.delete(id) }, () => villages); // prettier-ignore
+    for (const h of villages) c.tend({ x: h.x, z: h.z }, 0, true);
+    return c;
+  },
+  customs = make(),
+  of = h => customs.known.get(h.id);
+
+test('everybody has one thing to do at a time, that people know how to do, near the house where it is done', () => {
+  let n = 0;
+  for (const h of villages)
+    for (let date = 0; date < 40; date++)
+      for (const [id, l] of customs.day(of(h), date)) {
+        const p = h.world.s.people[id];
+        assert.ok(p);
+        l.sort((a, b) => a[0] - b[0]).forEach(([from, to, what], i) => {
+          n++;
+          assert.ok(from < to && from >= 0 && to <= 0.7, `${from} to ${to}`);
+          assert.ok(!i || l[i - 1][1] <= from, 'two things at once');
+          for (const q of [what, ...(what.turns ?? [])]) {
+            assert.ok(!q.act || USES[q.act] || CLIPS[q.act], q.act);
+            assert.ok(!q.carry || USES[q.carry]?.walks, q.carry);
+          }
+          assert.ok(Math.hypot(what.at[0] - h.x, what.at[1] - h.z) < 60);
+          if (USES[what.act]?.seat) assert.ok(what.seat);
+          if (what.turns) assert.ok(pace(what.turns, 0, 50), 'a round has to fit into the 54 seconds of a stretch: ' + what.says); // prettier-ignore
+        });
+      }
+  assert.ok(n > 500, `only ${n}`);
+});
+test('ale is brewed in every village, by one house after another, and whoever asks again is told the same', () => {
+  const again = make();
+  for (const h of villages) {
+    const by = new Set();
+    for (let date = 0; date < 60; date++) {
+      const a = JSON.stringify([...customs.day(of(h), date)]);
+      assert.equal(JSON.stringify([...again.day(again.known.get(h.id), date)]), a);
+      const b = customs.all[0],
+        s = b.stage(of(h), date + 0.3);
+      if (s) by.add(b.house(of(h), s.no)?.i);
+    }
+    assert.ok(by.size >= 3, `${h.id}: only houses ${[...by]}`);
+  }
+});
+test('there is room before every door, and nobody stands in anything', () => {
+  for (let k = 0; k < 200; k++) {
+    const p = { w: 5 + 1.6 * hash(k, 1, 1), d: 4 + 0.7 * hash(k, 2, 1), h: 2, seed: hash(k, 3, 1) },
+      o = aleplace(p, k),
+      apart = (a, b, d, what) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > d, `${k}: ${what}`);
+    apart(o.tun, o.fire, 1.2, 'the tun is in the fire');
+    apart(o.stand, [o.door, -p.d / 2], 0.9, 'casks before the door');
+    for (const q of o.benches) {
+      apart([q.x, q.z], o.fire, 0.7, 'a bench in the fire');
+      apart([q.x, q.z], o.tun, 0.7, 'a bench in the tun');
+      apart([q.x, q.z], o.serve, 0.6, 'a bench where ale is served');
+    }
+    assert.ok(o.room.length >= 3, `${k}: room for ${o.room.length}`);
+    for (const q of o.room) assert.ok(q[1] < -p.d / 2 - 0.4, `${k}: inside the wall`);
+  }
+});
+test('what is drawn stays small', async () => {
+  const { Mason } = await import('base/blocks.js');
+  for (const at of ['mash', 'wait', 'ready']) {
+    const b = new Mason(0.4);
+    brewday(b, { w: 5.5, d: 4.2, h: 2, seed: 0.4 }, 3, at);
+    assert.ok(b.p.length / 9 < 9000, `${at}: ${b.p.length / 9} triangles`);
+  }
+});

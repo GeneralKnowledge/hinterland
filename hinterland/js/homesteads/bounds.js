@@ -475,7 +475,7 @@ const GREEN = 8.5,
 export function way(o, a, b, g = grown(o)) {
   const A = cellAt(o, ...a, g),
     B = cellAt(o, ...b, g);
-  if (A && B && (A.gate === B.gate || A === B)) return about(A, a, b);
+  if (A && B && (A.gate === B.gate || A === B)) return about(g, A, a, b);
   // from one place in the wood to the next, not by way of the village
   const wild = q => long(q, [o.x, o.z]) > GREEN + 2.5;
   if (!A && !B && wild(a) && wild(b) && open(g, a, b)) return [a, b];
@@ -512,7 +512,7 @@ function leaving(o, c, a, g) {
     },
     ins = (c.ins ??= step(-1, true)),
     beyond = (c.beyond ??= step(1, false));
-  return [...about(c, a, ins), beyond, ...c.out.filter(q => on(q) > GREEN)];
+  return [...about(g, c, a, ins), beyond, ...c.out.filter(q => on(q) > GREEN)];
 }
 const WIDER = N + 48, // as wide as that, because a pasture may go beyond the net the lanes are found with
   EDGE = (WIDER * STEP) / 2;
@@ -605,13 +605,23 @@ function open(g, a, b) {
   return [0, 1, -1].every(e => !barred(g, [a[0] + u * e, a[1] + v * e], [b[0] + u * e, b[1] + v * e]));
 }
 // Within one garden round the corners of the house; within a field or a pasture straight there, or by its middle if the wall bends in between.
-function about(c, a, b) {
+function about(g, c, a, b) {
   const { p } = c;
   if (!p) {
-    const n = 8;
-    for (let i = 1; i < n; i++)
-      if (!within1(c.line, a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n))
-        return [a, c.x === undefined ? mid(c.line) : [c.x, c.z], b];
+    // straight there, or round the bend of a pasture and past the corners of the yards beside it
+    const clear = (u, v) => !barred(g, u, v);
+    if (!clear(a, b)) {
+      let best = null,
+        least = 1e9;
+      const m = c.x === undefined ? mid(c.line) : [c.x, c.z];
+      for (let i = 0; i < 60; i++) {
+        const R = 4 * Math.sqrt(i),
+          q = [m[0] + R * sin(i * 2.4), m[1] + R * cos(i * 2.4)],
+          L = long(a, q) + long(q, b);
+        if (L < least && within1(c.line, ...q) && away(c.line, ...q) > 1 && clear(a, q) && clear(q, b)) [best, least] = [q, L]; // prettier-ignore
+      }
+      return [a, best ?? m, b];
+    }
     return [a, b];
   }
   const side = x => {

@@ -78,6 +78,10 @@ import { Outcasts } from './outcasts.js';
 import { saving } from './game/saving.js';
 
 // ------------------------------------------------------------------ the traveller, the ground and the sky
+// The places of the short automatic test: one of each kind there is, and the heaviest.
+const MAIN =
+  /^(The lake, where|Through the trav|Running from the forest|The lads|A fisherman|A marsh|A worked wood|An oasis|The mountains, from the forest|Running into the storm|Meridian, (the market|the street|inside the tavern)|Hartholm, (before the gate|the market|before the ruler|the smithy|inside the cath)|A farm that|Somebody who has lost a key|People of the wild: one of them has not|Homesteads by|A garden behind|A landlord|Hartholm at night|The high fall|A cave where|Oxlow|Underbough|Deep in the forest|Birchholt|Ashcote|Roughstead|A lake in the forest|Above Hartholm|The healer|Where people have just|Zestor)/;
+
 const st = fresh();
 const stage = new Stage(document.getElementById('view'), {
     sample,
@@ -256,6 +260,7 @@ const { shell, inside, quality, keep } = g,
       clouds: +quality.now('clouds').toFixed(2),
     }),
     stops: () => tour(g),
+    main: s => MAIN.test(s.name),
     wrong: () =>
       !Number.isFinite(st.x + st.y + st.z + st.yaw + st.pitch)
         ? 'where the traveller is has stopped being a number'

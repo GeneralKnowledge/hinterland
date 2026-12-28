@@ -259,7 +259,9 @@ export class People {
       if (hash(p.id, 7, 897) < steel - 0.2) wear += WEAR.plates;
     }
     if (p.kit) ({ gear, wear } = p.kit); // somebody whose things are settled
-    if (o.skin) wear += SKINS[o.skin] ?? 0;
+    // skin: a whole one of an animal; worn: more of WEAR; wound: 'face' or 'chest'
+    if (o.skin) wear |= SKINS[o.skin] ?? 0;
+    wear |= (o.worn ?? 0) | (o.wound ? WEAR[o.wound] : 0);
     return {
       id: (world.tag ?? 0) * 1e5 + p.id,
       p,

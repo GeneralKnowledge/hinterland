@@ -136,6 +136,7 @@ export function pages(g) {
             'called',
             'scattered',
             'taken in',
+            'killed a bear',
           ],
         },
         14,

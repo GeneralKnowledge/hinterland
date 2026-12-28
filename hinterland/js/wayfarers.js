@@ -1031,6 +1031,7 @@ export class Wayfarers extends Part {
             'drove off',
             'scattered',
             'taken in',
+            'killed a bear',
           ],
           since: this.trade.day - 40,
         },

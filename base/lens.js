@@ -103,6 +103,8 @@ vec3 plain(vec2 u){vec3 m=textureLod(tC,u,0.).rgb;float a=lum(textureLod(tC,u+ve
   float lo=min(min(a,b),min(c,d)),hi=max(max(a,b),max(c,d));if(hi-lo<max(.04,hi*.1))return open3(m);
   vec2 g=vec2(-((a+b)-(c+d)),(a+c)-(b+d));g=clamp(g/(min(abs(g.x),abs(g.y))+max((a+b+c+d)*.03,.008)),-6.,6.)*uPx;
   return open3(.5*(textureLod(tC,u+g*-.1667,0.).rgb+textureLod(tC,u+g*.1667,0.).rgb));}
+// the same without the smoothing, where movement smooths it anyway
+vec3 quick(vec2 u){vec4 s=textureLod(tB,u,0.);return s.a>.99?s.rgb:mix(open3(textureLod(tC,u,0.).rgb),s.rgb,s.a<.004?0.:s.a);}
 vec3 seen(vec2 u){vec4 s=textureLod(tB,u,0.);return s.a<.004?plain(u):mix(plain(u),s.rgb,s.a);}
 void main(){
   float d=far(vU);vec3 c;vec2 v=vec2(0.);
@@ -110,7 +112,7 @@ void main(){
     vec3 went=vec3(0.);for(int i=0;i<${MOVERS};i++){vec3 e=p-uWho[i].xyz;vec2 g=uWent[i].xz;float n=length(g);g=n>.002?g/n:vec2(1.,0.);float along=dot(e.xz,g),off=abs(e.x*g.y-e.z*g.x);if(uWho[i].w>0.&&along>-1.3&&along<.75&&off<(n>.002?.34:.9)&&e.y>-.1&&e.y<uWho[i].w+.4)went=uWent[i];}
     vec4 t=uThen*vec4(p-went,1.);if(t.w>.01){v=(vU-(t.xy/t.w*.5+.5))*uMove;float l=length(v*vec2(uPx.y/uPx.x,1.));v*=min(1.,.045/max(l,1e-6));if(l<uPx.y*.6)v=vec2(0.);}}
   if(v==vec2(0.))c=seen(vU);
-  else{float j=h12(gl_FragCoord.xy+uSeed);c=vec3(0.);for(int i=0;i<14;i++)c+=seen(clamp(vU+v*((float(i)+j)/14.-.5),.001,.999));c/=14.;}
+  else{float j=h12(gl_FragCoord.xy+uSeed);c=vec3(0.);for(int i=0;i<14;i++)c+=quick(clamp(vU+v*((float(i)+j)/14.-.5),.001,.999));c/=14.;}
   vec3 g=textureLod(tG0,vU,0.).rgb*.45+textureLod(tG1,vU,0.).rgb*.33+textureLod(tG2,vU,0.).rgb*vec3(.27,.21,.17);
   c+=g*uGrade2.x;
   vec2 e=(vU-.5)*vec2(uPx.y/uPx.x,1.);c*=1.-uGrade2.z*smoothstep(.25,1.35,length(e));

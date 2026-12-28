@@ -211,6 +211,7 @@ export class Bands {
     else if (v > 1 - (season === 3 ? 0.035 : 0.014)) this.turn(b, { kind: this.r() < 0.16 ? 'beasts took' : 'beasts spared', what: 'wolf', n: 0.6 + need }, day); // prettier-ignore
     // Whether the day after a gathering was a good one is chance, and they know better.
     if (gathers(b.ways, this.sky(day) - 1)) this.#sure(b, luck > 1.1 ? 0.045 : luck < 0.9 ? -0.045 : 0);
+    if ((b.ways.fours ?? 0) > 0.3 && n > 4 && season < 3 && this.r() < 0.006) this.bear(b, null, day);
     this.#grow(b, day);
     if (before) {
       // Others heard of them, the more so the more there is to hear.
@@ -231,6 +232,18 @@ export class Bands {
     if (BEASTS.includes(b.ways.sign) && this.r() < 0.7) return b.ways.sign;
     const v = this.r();
     return v < 0.38 ? 'wolf' : v < 0.62 ? 'raven' : v < 0.85 ? 'stag' : 'bear';
+  }
+  // A pack has killed a bear, and somebody did not get away from it whole. Whoever was first at its throat wears it from then on. m: who that is, if anybody
+  // knows; whole: nobody was hurt.
+  bear(b, m, day = this.day, whole = false) {
+    const free = b.men.filter(o => !o.pelt);
+    m ??= free.length ? this.#one(free) : null;
+    if (m) m.pelt = 'bear';
+    b.food += 14;
+    const hurt = whole ? null : this.#one(b.men.filter(o => o !== m && !o.scar));
+    if (hurt) hurt.scar = true;
+    this.#sure(b, 0.1);
+    return this.#note(b, 'killed a bear', { by: b.id, name: m?.n, what: hurt?.n ?? null, w: 1 }, day);
   }
   #sure(b, by) {
     b.sure = clamp(b.sure + by);

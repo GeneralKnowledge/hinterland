@@ -4,7 +4,7 @@
 // which moon, whether they call, and whether they have come to run like the animal they keep to.
 // Whoever is playing can be taken in. Then they run on all fours as well, bite and leap instead of striking, have a pack that comes when they howl,
 // and can use no tool, weapon or door of anybody's until they stand up again.
-import { GEAR, SKINS, WILD, Crowd } from 'base/crowd.js';
+import { GEAR, SKINS, WEAR, WILD, guise, Crowd } from 'base/crowd.js';
 import { JAWS } from 'base/arms.js';
 import { hunt, follow } from 'base/pack.js';
 import { gathers, BEASTS } from 'base/bands.js';
@@ -144,9 +144,10 @@ export class Wild {
     return [Math.sin(w) * r, Math.cos(w) * r, { act: any(['fixing-kneeling', 'sit-ground-idle', 'chop-wood', 'idle-listening', 'pray'], id, k), yaw: w + 1.5 }]; // prettier-ignore
   }
   where(b, i, day, moon) {
+    if (b.film?.act) return b.film.act(i, b.film.secs);
     const n = b.men.length,
       id = num(b.men[i].i),
-      drummers = b.ways.drums > 0.3 && n > 4 ? (n > 8 ? 2 : 1) : 0,
+      drummers = this.drummers(b),
       yaw = this.yaw(b),
       gather = this.gathering(b, day),
       off = b.film ? 0 : 0.012 * hash(id, 1, 1546),
@@ -165,7 +166,11 @@ export class Wild {
           const s = this.#secs(b, d);
           if (i < drummers) {
             const [x, z] = DRUMS[i];
-            return [x, z, { act: 'drumming', yaw: 0, beats: (s * (b.film?.bpm ?? BPM)) / 60 }];
+            return [
+              x,
+              z,
+              { act: 'drumming', yaw: 0, gear: GEAR.drum, beats: (s * (b.film?.bpm ?? BPM)) / 60 },
+            ];
           }
           const o = rite(b.ways, i - drummers, n - drummers, s, { moon: moon - yaw, bpm: b.film?.bpm });
           return [o.x, o.z, o];
@@ -216,11 +221,13 @@ export class Wild {
     return p;
   }
   // new: somebody who only just came still looks like where they came from.
-  dress(ways, id, since = -99, day = 0) {
+  dress(ways, id, since = -99, day = 0, first = false) {
     const has = (k, q) => hash(id, q, 1548) < (ways[k] ?? 0),
-      raw = day - since > 12;
+      raw = day - since > 12,
+      { wear, ...body } = raw ? guise(id, { sign: ways.sign, skins: ways.skins ?? 0, first }) : { wear: 0 };
     return {
-      skin: BEASTS.includes(ways.sign) && has('skins', 1) ? ways.sign : null,
+      ...body,
+      worn: wear,
       hood: !raw ? 0 : ways.ink && has('paint', 2) ? WILD[ways.ink] : WILD.none,
       able: has('fours', 3), // whether this one goes on all fours
     };
@@ -250,8 +257,9 @@ export class Wild {
         const o = this.where(b, i, day, moon);
         if (!o) return;
         const p = this.#person(b, m),
-          { able, ...d } = this.dress(b.ways, p.id, m.since, day);
-        add(this.world, p, this.#beats({ gear: GEAR.none, ...d, ...o, fours: !!o.fours && able && b.ways.fours > 0.3, doing: 'wild' })); // prettier-ignore
+          { able, ...d } = this.dress(b.ways, p.id, m.since, day, i === this.first(b)),
+          worn = d.worn | (m.pelt ? SKINS[m.pelt] : 0) | (m.scar ? WEAR.scar : 0);
+        add(this.world, p, this.#beats({ gear: GEAR.none, ...d, worn, ...b.film?.look?.(i), ...o, fours: !!o.fours && (!!b.film || able) && b.ways.fours > 0.3, doing: 'wild' })); // prettier-ignore
       });
     }
     for (const o of this.pack) {
@@ -259,6 +267,13 @@ export class Wild {
         { able: _, ...d } = this.dress(o.b.ways, p.id);
       add(this.world, p, { ...d, x: o.x, z: o.z, yaw: o.yaw, fours: true, wind: o.wind, gear: GEAR.none, doing: 'pack', net: { pack: true } }); // prettier-ignore
     }
+  }
+  drummers({ ways, men }) {
+    return ways.drums > 0.3 && men.length > 4 ? (men.length > 8 ? 2 : 1) : 0;
+  }
+  // Who leads: whoever has been there longest and does not drum.
+  first(b) {
+    return this.drummers(b);
   }
   big(b) {
     return b.ways.night && b.ways.fire !== false ? Math.min(1, 0.35 + b.men.length / 14) : 0;
@@ -557,6 +572,16 @@ export class Wild {
         }
       }
   }
+  // A bear is dead, and a pack was in it: one of them will wear it. False if this was nobody's doing but one's own.
+  bear() {
+    const { st, hint } = this.g,
+      b = this.bands?.of(st.savage?.id),
+      m = b && this.pack.find(o => !o.m.pelt)?.m;
+    if (!m) return false;
+    this.bands.bear(b, m, undefined, true);
+    hint(`The bear is dead. ${m.n} is already cutting the skin off it.`, 6);
+    return true;
+  }
   #eat(o) {
     const { st, hint } = this.g,
       b = this.bands.of(st.savage.id);
@@ -731,7 +756,9 @@ export class Wild {
   // For films: a camp of one's own wherever it is wanted, which does what is said at the second that is said. Nothing of it is part of the world.
   //   const f = wild.direct({ x, z, yaw, n: 10, ways: { sign: 'wolf', skins: 1, paint: 1, ink: 'ash', call: 1, drums: 1, fours: 1, rite: 'ring' }, bpm: 108 });
   //   f.at(12.5): twelve and a half seconds into the night (0 run, 14 dance, 27 howl, 36 again)      f.end()
-  direct({ x, z, yaw = 0, n = 10, ways = {}, bpm = BPM }) {
+  // act(i, secs), if given, says what each of them does instead of the rite: a place in the world and whatever else a body of crowd.js takes, or null.
+  // look(i): how each of them looks, over what their ways would make of them.
+  direct({ x, z, yaw = 0, n = 10, ways = {}, bpm = BPM, act = null, look = null }) {
     this.film = {
       id: 'film',
       name: 'the Wolfmen',
@@ -740,7 +767,7 @@ export class Wild {
       yaw,
       own: 1,
       in: true,
-      film: { secs: 0, bpm },
+      film: { secs: 0, bpm, act, look },
       men: Array.from({ length: n }, (_, i) => ({ i: 8e4 + i, n: 'X' + i, tier: 1, hp: 0.95, since: -99 })),
       ways: { sign: 'wolf', skins: 1, paint: 0.8, ink: 'ash', call: 1, drums: 1, fours: 1, night: 'full', rite: 'ring', guests: 0, fire: true, because: {}, ...ways }, // prettier-ignore
     };

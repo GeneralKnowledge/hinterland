@@ -1,23 +1,25 @@
-// One valley: a brook from a spring under the rocks at its head (north, -z) down to a river that
+// One valley: a brook that gathers on the wet ground at its head (north, -z; see source.js) down to a river that
 // goes by along the foot of it (eastwards, +x). A mill stands two thirds of the way down, with its own
 // bank and spillway across the brook, a leat that leads water along the hillside, and a race that takes it back below the wheel. A larger
 // one stands in the river itself, in a race between the shore and a row of piles.
 import { noise, smooth, lerp, hash } from 'base/random.js';
+import { Source, SHOWS, SEEPS } from './source.js';
 
 export const SIZE = 0.75, // one square of the water, in metres
-  GRID = { nx: 160, nz: 384, size: SIZE, x0: -60, z0: -132 },
-  HEAD = -124,
+  GRID = { nx: 160, nz: 448, size: SIZE, x0: -60, z0: -180 },
+  HEAD = -124, // from here up the valley steepens
+  TOP = -168, // and from here up the brook is small streams, too narrow for the squares of the water
   FOOT = 128, // where the brook runs into the river
   RIVER = { z: 137, half: 7, bed: -0.9, fall: 0.0022 };
 export const out = { h: 0, rock: 0, hue: 0 };
 // The middle of the brook, and its bed.
-export const mid = z => 7 * Math.sin(z / 31 + 0.6) * smooth(66, 20, z) + 2.6 * Math.sin(z / 13) * smooth(52, 10, z) - 6 + 4.6 * Math.sin((z - 76) / 7.6) * smooth(76, 86, z) * smooth(127, 117, z);
+export const mid = z => 7 * Math.sin(z / 31 + 0.6) * smooth(66, 20, z) + 2.6 * Math.sin(z / 13) * smooth(52, 10, z) - 6 + 4.6 * Math.sin((z - 76) / 7.6) * smooth(76, 86, z) * smooth(127, 117, z) + 2.7 * Math.sin(z / 7.1 + 1.4 * Math.sin(z / 31)) * smooth(-66, -82, z) * smooth(-172, -158, z);
 export const bedAt = z =>
-  -0.55 + 0.005 * (FOOT - z) + 0.0095 * Math.max(0, 42 - z) + 2.3 * (1 - smooth(43, 59, z));
+  -0.55 + 0.005 * (FOOT - z) + 0.0095 * Math.max(0, 42 - z) + 2.3 * (1 - smooth(43, 59, z)) + 13 * smooth(10, 165, HEAD - z) ** 1.2;
 // The river: its middle, and its bed at x.
 export const riverZ = x => RIVER.z + 5 * Math.sin((x + 6) / 70) ** 2 + 2.5 * noise(x / 60, 5, 23) * smooth(30, 90, Math.abs(x));
 export const riverBed = x => RIVER.bed - RIVER.fall * (x + 6);
-const half = z => 1.9 + 0.35 * noise(z / 9, 3, 11);
+const half = z => lerp(0.8, 1.9, smooth(TOP, -70, z)) + 0.35 * noise(z / 9, 3, 11);
 // Where the brook bends hardest it digs into the outer bank: a wide, deep hole where the water hardly moves. Found from the shape of the brook.
 const turn = z => (mid(z + 3) + mid(z - 3) - 2 * mid(z)) / 9;
 export const HOLES = [];
@@ -116,6 +118,22 @@ const RACE = [
   [X, MILL.z + 6],
 ];
 
+// The lie of the land before any small water has cut it: the meadow, the slopes, the hills.
+function valley(x, z) {
+  const c = mid(z),
+    d = Math.abs(x - c),
+    up = smooth(HEAD, TOP - 30, z),
+    f = floor(z) * (x > c ? 1 : 0.85) * (1 - 0.6 * up),
+    wild = noise(x / 23, z / 23, 12),
+    past = Math.max(0, d - f + 1.6 * wild),
+    b = bedAt(z);
+  let h = b + lerp(0.72, 0.4, up) + (0.022 + 0.05 * up) * Math.min(d, 24) + 0.12 * noise(x / 5, z / 5, 13);
+  h += lerp(1, 0.5, up) * ((0.27 * past * past) / (past + 5) + 0.7 * wild * smooth(4, 20, past));
+  return Math.min(h, b + 11 + 0.05 * past + 5 * noise(x / 90, z / 90, 14));
+}
+export const source = new Source({ valley, mid, bed: bedAt, top: TOP, full: 0.7, box: [-120, -318, 110, -62] });
+const FIRST = source.streams[0].points[8];
+
 export function sample(x, z) {
   const c = mid(z),
     d = Math.abs(x - c),
@@ -124,18 +142,29 @@ export function sample(x, z) {
     w = half(z) + 4.6 * outer,
     b = bedAt(z),
     f = floor(z) * (x > c ? 1 : 0.85),
-    wild = noise(x / 23, z / 23, 12),
-    past = Math.max(0, d - f + 1.6 * wild);
-  // the meadow, the slopes, the hills
-  let h = b + 0.72 + 0.022 * Math.min(d, 24) + 0.12 * noise(x / 5, z / 5, 13);
-  h += (0.27 * past * past) / (past + 5) + 0.7 * wild * smooth(4, 20, past);
-  h = Math.min(h, b + 11 + 0.05 * past + 5 * noise(x / 90, z / 90, 14));
-  // the head of the valley: rocks, and the spring under them
-  const up = smooth(HEAD - 3, HEAD - 9, z + 1.2 * noise(x / 4, 0, 15));
-  h += up * (4.5 + 0.12 * Math.max(0, HEAD - z));
-  let rock = up * (1 - up) * 4 * smooth(26, 14, d) * 0.6,
+    wild = noise(x / 23, z / 23, 12);
+  let h = valley(x, z),
+    rock = 0,
     wet = 0,
-    worn = 0;
+    worn = 0,
+    dry = 1; // no trees where a trickle runs
+  // the small streams, and the soaked ground they come out of
+  if (z < -60) {
+    h += source.lift(x, z);
+    const o = source.at(x, z);
+    wet = 0.045 * source.damp(x, z) * smooth(-62, -72, z);
+    if (o) {
+      const e = o.d + 0.12 * noise(x / 0.9, z / 0.9, 90),
+        shows = smooth(SEEPS * 1.6, SHOWS, o.a),
+        hw = o.half * lerp(0.5, 1, shows);
+      h = lerp(h, Math.min(h, o.y), smooth(hw + 0.3 + 1.1 * Math.max(0, h - o.y), hw * 0.75, e));
+      wet = Math.max(wet, 0.045 * smooth(hw + 1.7 + 5 * o.seep, hw + 0.2 + 2 * o.seep, e + (0.7 + 2 * o.seep) * noise(x / 2.4, z / 2.4, 91)), (0.09 + 0.7 * Math.sqrt(o.a)) * shows * smooth(hw + 0.25, hw * 0.6, e));
+      dry = smooth(hw + 0.5 + 3 * o.seep, hw + 2.6 + 5 * o.seep, o.d);
+    }
+    // open round the head of the longest, where one looks for the beginning
+    dry *= smooth(10, 26, Math.hypot(x - FIRST.x, z - FIRST.z));
+    dry *= 1 - 0.75 * smooth(0.02, 0.045, wet);
+  }
   // the river at its foot, with meadows on this side and woods on the other
   const rz = riverZ(x),
     rd = Math.abs(z - rz),
@@ -147,13 +176,14 @@ export function sample(x, z) {
     h = lerp(h, z < rz ? Math.min(h, flat + rise * smooth(20, 60, d)) : flat + Math.min(26, rise * 1.5), low);
   }
   // the bed of the brook
-  if (z > HEAD - 4 && z < rz && d < w + 3) {
-    const deep = b - 0.62 * dug.k * smooth(w, w * 0.45, d) + 0.1 * noise(x / 1.7, z / 1.7, 17) + 0.14 * noise(x / 6, z / 6, 18);
+  if (z > TOP - 2 && z < rz && d < w + 3) {
+    const small = smooth(TOP, -100, z),
+      deep = b - 0.62 * dug.k * smooth(w, w * 0.45, d) + lerp(0.4, 1, small) * (0.1 * noise(x / 1.7, z / 1.7, 17) + 0.14 * noise(x / 6, z / 6, 18));
     // steep on the outside of a bend, a shelving bank on the inside; stones here, grass down to the water there
     const inner = Math.max(0, Math.min(1, (mid(z + 6) + mid(z - 6) - 2 * c) * Math.sign(x - c) * 0.8)) * smooth(29, 18, z),
       stony = noise(x / 9, z / 9, 20) + 0.5 * noise(x / 2.5, z / 2.5, 26) + 0.8 * inner;
     h = lerp(h, Math.min(h, deep), smooth(w + 1.1 + 2 * inner, w * 0.62, d + 0.35 * noise(x / 2.3, z / 2.3, 19)));
-    wet = smooth(w + 0.7 + 1.5 * stony, w - 0.9 + 0.9 * stony, d);
+    wet = Math.max(wet, smooth(w + 0.7 + 1.5 * stony * small, w - 0.9 + 0.9 * stony * small, d));
   }
   if (z > 88 && z < 118 && x > c - 2) {
     const o = oldBed(x, z),
@@ -208,7 +238,7 @@ export function sample(x, z) {
   }
   if (a < 6) worn = Math.max(worn, 0.24 * smooth(5, 1, a + 1.5 * noise(x / 3, z / 3, 21)));
   out.rock = rock > 0.05 ? rock : worn > wet ? worn : -wet;
-  out.hue = woods(x, z, d, f, a, toLeat);
+  out.hue = woods(x, z, d, f, a, toLeat) * dry;
   return (out.h = h);
 }
 // How thick the wood is: open meadow by the water with a few trees, thick on the slopes.
@@ -221,6 +251,8 @@ function woods(x, z, d, f, a, toLeat) {
     (z > 86 && z < 120 ? smooth(OLD.r + 4, OLD.r + 9, Math.hypot(x - OLD.x, z - OLD.z)) : 1) *
     smooth(4, 12, a) *
     smooth(2.5, 6, toLeat) *
-    smooth(12, 20, Math.hypot(x - MILL2.x, z - MILL2.z))
+    smooth(12, 20, Math.hypot(x - MILL2.x, z - MILL2.z)) *
+    // higher up it opens: single trees and thickets on wet grass
+    lerp(1, 0.16 + 0.6 * smooth(0.1, 0.5, n), smooth(HEAD - 26, TOP - 34, z))
   );
 }

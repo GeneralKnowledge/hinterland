@@ -1,6 +1,6 @@
 // The water of this valley: its grid, what feeds it, and the parts of the mill it runs through. No drawing in it.
 import { Flow } from './flow.js';
-import { sample, GRID, SIZE, HEAD, FOOT, RIVER, WEIR, MILL, LEAT, mid, bedAt, riverZ, riverBed, RACE2 } from './land.js';
+import { sample, GRID, SIZE, HEAD, TOP, FOOT, RIVER, WEIR, MILL, LEAT, source, mid, bedAt, riverZ, riverBed, RACE2 } from './land.js';
 
 // What comes down in each weather, in cubic metres a second: [the brook, the river].
 export const WEATHER = { dry: [0.25, 7], fair: [0.7, 14], wet: [1.8, 26], storm: [5, 48] };
@@ -8,7 +8,13 @@ export function valley() {
   const f = new Flow({ ...GRID, bed: sample }),
     { nx, nz } = f;
   f.mouth = { slope: RIVER.fall };
-  const spring = [-0.75, 0, 0.75].flatMap(x => [0, 1, 2].map(j => f.cell(mid(HEAD) + x, HEAD + j * SIZE)));
+  // each small stream brings its share where it comes in: a square gets as many of 60 parts as that is
+  const spring = [];
+  for (const m of source.mouths) {
+    const c = f.cell(mid(m.z), Math.max(m.z, TOP + SIZE)),
+      n = Math.max(m.a > 0.004 ? 1 : 0, Math.round(m.a * 60));
+    for (let k = 0; k < n; k++) spring.push(c + (n > 6 ? [0, f.nx, 1][k % 3] : 0));
+  }
   f.sources.push({ cells: spring, rate: WEATHER.fair[0] });
   const up = [];
   for (let k = -5; k <= 5; k++) up.push(f.cell(f.x0 + 2, riverZ(f.x0 + 2) + k * SIZE));
@@ -93,6 +99,6 @@ export function passing(f, z) {
 }
 export const brookLine = () => {
   const l = [];
-  for (let z = HEAD + 3; z < FOOT; z += SIZE) l.push([mid(z), z, bedAt(z)]);
+  for (let z = TOP + 3; z < FOOT; z += SIZE) l.push([mid(z), z, bedAt(z)]);
   return l;
 };

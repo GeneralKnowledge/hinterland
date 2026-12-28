@@ -19,7 +19,7 @@ import { Quality } from 'base/quality.js';
 import { Bench, show } from 'base/bench.js';
 import { Tour } from 'base/tour.js';
 import { smooth } from 'base/random.js';
-import { sample, out, mid, bedAt, riverZ, riverBed, HEAD, FOOT, RIVER, WEIR, MILL, MILL2, RACE2, LEAT, OLD } from './land.js';
+import { sample, out, mid, bedAt, riverZ, riverBed, HEAD, FOOT, RIVER, WEIR, MILL, MILL2, RACE2, LEAT, OLD, TOP, source } from './land.js';
 import { valley, passing, feeds, WEATHER } from './valley.js';
 import { Skin } from './skin.js';
 import { Sticks } from './sticks.js';
@@ -28,7 +28,9 @@ import { Dams, NOTCH } from './dams.js';
 import { Beavers } from './beavers.js';
 import { Felled } from './felled.js';
 import { site, WORK } from './wheels.js';
-import { growing, forest } from './grows.js';
+import { growing, forest, boggy } from './grows.js';
+import { Trickles } from './trickles.js';
+import { SHOWS, SEEPS, stream } from './source.js';
 import { Life } from './pools.js';
 import { Leaning, freeOf } from './leaning.js';
 import { Shoal } from './shoal.js';
@@ -43,7 +45,7 @@ const stage = new Stage(document.getElementById('view'), {
     sample,
     out,
     wind: [0.45, 0.89],
-    land: { v: sandV, f: turfF },
+    land: { v: sandV, f: boggy },
     tall: 200,
     dust: [0.46, 0.54, 0.54],
     haze: 0.01,
@@ -171,13 +173,7 @@ const beyond = [-1, 1].map(s => {
   const e = skin.water.ribbon(l, 11, 2.5);
   return { e, y0: e.at.y, i: s < 0 ? 4 : flow.nx - 5, x: s < 0 ? flow.x0 + 3.4 : flow.x0 + (flow.nx - 5) * flow.size };
 });
-const springTop = HEAD - 6.2;
-{
-  const x = mid(HEAD),
-    y = sample(x, springTop) + 0.1,
-    lip = [-1.5, -0.9, -0.3, 0.3, 0.9, 1.5].map(u => [x + u, y + 0.12 * Math.abs(u), springTop]);
-  skin.water.fall(lip, y - bedAt(HEAD) - 0.1, [0, 1], 2.6, 0.25);
-}
+const trickles = new Trickles(stage, skin.water, source);
 const lipFall = skin.water.fall(
   [-0.55, -0.2, 0.2, 0.55].map(u => [MILL.flumeEnd + 0.02, MILL.bed + 0.2, MILL.z + u]),
   0.75,
@@ -190,6 +186,7 @@ spray.add(...Array.from({ length: 14 }, (_, i) => ({ x: 0, y: -99, z: 0, w: 1.6,
 function weather(k) {
   st.weather = k;
   WEATHER[k].forEach((q, i) => (flow.sources[i].rate = q));
+  trickles.set(WEATHER[k][0]);
   skies.set({ dry: 'clear', fair: 'fair', wet: 'broken', storm: 'rain' }[k]);
 }
 let due = 0,
@@ -536,7 +533,9 @@ function gauge() {
     doing = w =>
       w.wheel.idle ? `stands still, ${w === m && !mills.open ? 'the leat is shut' : w.wheel.why || 'getting going'}` : `${w.wheel.rpm.toFixed(0)} turns a minute${w.wheel.on.length ? `, ${w.wheel.on.map(k => ({ stone: 'grinding', hammer: 'hammering', saw: 'sawing', fulling: 'fulling cloth', knocker: 'clapping' })[k]).join(', ')}` : `, but ${w.wheel.why || 'getting going'}`}`,
     c = nearWater()?.[2],
-    lines = [`Brook ${litres(passing(flow, Math.max(HEAD + 6, Math.min(FOOT - 8, st.z))))} here, ${litres(flow.sources[0].rate)} from the spring`];
+    o = st.z < -62 ? source.at(st.x, st.z) : null,
+    small = o && o.d < 4 && !c ? o.a * flow.sources[0].rate : 0,
+    lines = small || st.z < TOP ? [small > SHOWS * 0.5 ? `A ${o.half < 0.35 ? 'trickle' : 'small stream'}, ${small < 0.01 ? (small * 1000).toFixed(1) : (small * 1000).toFixed(0)} l/s, ${(stream(small, 0.05).wide * 100).toFixed(0)} cm wide` : (source.damp(st.x, st.z) > 0.4 || (o && o.d < 3.5)) ? 'Soaked ground: water seeps out of the soil here' : 'High ground, where the rain gathers'] : [`Brook ${litres(passing(flow, Math.max(TOP + 6, Math.min(FOOT - 8, st.z))))} here, ${litres(flow.sources[0].rate)} from all the streams above`];
   if (c) lines.push(`${(flow.h[c] * 100).toFixed(0)} cm deep, ${Math.hypot(...flow.speed(c)).toFixed(1)} m/s`);
   if (Math.abs(st.z + 60) < 85) lines.push(`Beavers: ${beavers.news.toLowerCase()}${beavers.dam && beavers.built < 0.93 ? `, ${Math.round(beavers.built * 100)}%` : ''}`);
   near.sort((a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z));
@@ -591,7 +590,7 @@ function walk(dt, want = shell.hands.want()) {
   }
   // the valley is as far as it goes
   st.x = Math.max(-170, Math.min(170, st.x));
-  st.z = Math.max(HEAD - 60, Math.min(230, st.z));
+  st.z = Math.max(-300, Math.min(230, st.z));
 }
 function figure(dt) {
   const near = around(9),
@@ -685,6 +684,8 @@ function update(dt) {
         const e = c + flow.nx;
         if (flow.h[e] > 0.02) fall = Math.max(fall, d * Math.min(1, Math.max(0, flow.bed[c] + flow.h[c] - flow.bed[e] - flow.h[e] - 0.12) * Math.min(1.4, Math.abs(flow.qz[e]) * 3)));
       }
+  const thread = st.z < -62 ? source.at(st.x, st.z) : null;
+  if (thread) run = Math.max(run, Math.min(0.5, 1.6 * Math.sqrt(thread.a)) / (1 + thread.d));
   sound.outdoors({ river: run, fall: 0.35 * fall, leaves: 0.3 * skies.now.wind, rain: skies.now.rain });
   sound.update({ gust: 0.1 + 0.2 * skies.now.wind, storm: 0, inside: 0, slide: 0, hum: 0, high: 0.2 });
 }
@@ -751,15 +752,28 @@ function afresh() {
   sticks.stale = true;
 }
 const facing = (x, z, tx, tz, pitch = -0.08) => ({ x, z, yaw: Math.atan2(x - tx, z - tz), pitch });
+// Beside the longest of the streams, a part of the way down it, looking after the water.
+const along = (part, off, pitch) => {
+  const l = source.streams[0].points.filter(p => p.a > SEEPS * 1.6 && p.z < TOP),
+    i = Math.floor(part * (l.length - 1)),
+    p = l[i],
+    q = l[Math.min(l.length - 1, i + 14)],
+    e = Math.hypot(q.x - p.x, q.z - p.z) || 1,
+    [dx, dz] = [(q.x - p.x) / e, (q.z - p.z) / e];
+  return facing(p.x - dx * 2 + dz * off * 0.5, p.z - dz * 2 - dx * off * 0.5, q.x, q.z, pitch);
+};
 const STOPS = [
-  ['Where the brook begins', () => facing(mid(-108) + 5, -106, mid(-124), -128, 0.05)],
   ['Where the beavers live', () => HOME],
+  ['Where the brook begins', () => along(0.02, 3.4, -0.3)],
+  ['The first trickles', () => along(0.12, 2.6, -0.28)],
+  ['Where small streams meet', () => along(0.62, 4.5, -0.2)],
   ['The old bend, a quiet pond', () => facing(OLD.x + 13, OLD.z + 9, OLD.x, OLD.z - 1, -0.14)],
   ['A tree one can cross by', () => ((t = leaning.list.find(o => o.across && o.z > -20)) => facing(t.x - t.dx * 4, t.z + 5.5, t.x + t.dx * 4, t.z, -0.1))()],
   ['The spillway and the leat', () => facing(mid(38) - 6, 50, mid(38) + 2, 38)],
   ['The mill by the brook', () => facing(MILL.brook - 2.5, 61, MILL.wheel.x, 65.5)],
   ['The large mill on the river', () => facing(MILL2.x - 15, RACE2.z0 - 5, MILL2.x - 1, RACE2.z - 0.5)],
 ];
+const stop = name => STOPS.find(o => o[0] === name)[1];
 const beaverSpot = () => {
   const d = beavers.dam?.at,
     w = beavers.dam?.wide;
@@ -879,16 +893,18 @@ const scene = (name, at, T, more = () => {}) => ({
 });
 const scenes = [
   scene('The brook', () => HOME, 0.1),
-  scene('The mill by the brook', STOPS[5][1], 0.14),
-  scene('The large mill on the river', STOPS[6][1], 0.12),
+  scene('The mill by the brook', stop('The mill by the brook'), 0.14),
+  scene('The large mill on the river', stop('The large mill on the river'), 0.12),
   scene("The beavers' pond", beaverSpot, 0.16, () => beavers.built < 0.9 && !window.QUICK && pass(1500)),
   scene('From above, in a hurry', beaverSpot, 0.2, () => {
     above(true);
     st.fast = true;
   }),
-  scene('The old bend, with ducks', STOPS[2][1], 0.18, () => life.survey(true)),
+  scene('Where the brook begins', stop('Where the brook begins'), 0.2),
+  scene('Where small streams meet', stop('Where small streams meet'), 0.18),
+  scene('The old bend, with ducks', stop('The old bend, a quiet pond'), 0.18, () => life.survey(true)),
   scene('The great dam', beaverSpot, 0.2, () => (beavers.dam?.wide ?? 0) < 9 && !window.QUICK && years(10)),
-  scene('A flood', STOPS[4][1], 0.3, () => (weather('storm'), pass(60))),
+  scene('A flood', stop('The spillway and the leat'), 0.3, () => (weather('storm'), pass(60))),
 ];
 const keep = () => {
   const was = { ...st };
@@ -910,7 +926,7 @@ const bench = new Bench({ stage, scenes, update, draw, keep }),
 window.game = {
   bench, tester, st, stage, U, eye, body, shell, flow, dams, mills, skin, sticks, trees, grove, quality, skies, V, STOPS, HOME, sample, out,
   get beavers() { return beavers; },
-  visit, pass, weather, above, afresh, buildDam, breakDam, wheelHere, sluice, build, update, draw, settle, beaverSpot, mid, facing, box, life, leaning, years, wheelPlan, example, walk, gauge,
+  visit, pass, weather, above, afresh, buildDam, breakDam, wheelHere, sluice, build, update, draw, settle, beaverSpot, mid, facing, box, life, leaning, years, wheelPlan, example, walk, gauge, along, source, trickles,
   set: o => {
     Object.assign(st, o);
     if (o.y === undefined) st.y = top(st.x, st.z);

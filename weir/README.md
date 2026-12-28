@@ -11,13 +11,14 @@ The rules draw nothing and run in Node; the drawing only looks at them.
 | --- | --- |
 | `js/flow.js` | The water: depth and flow on squares of 0.75 m |
 | `js/land.js`, `js/valley.js` | The shape of the valley; springs, weathers, the mills' works as squares |
+| `js/source.js` | Where the brook begins: the high ground its rain has cut, the wet soil, every small stream |
 | `js/dams.js` | What stands in the way: how high it may be, how it wears, how it breaks |
 | `js/beavers.js` | What beavers look for, fell, carry, build and mend |
 | `js/wheels.js` | What a wheel gets out of the water; `site()` says whether one can stand somewhere |
 | `land/carve.js` | Rain, cutting, lakes, the sea; `river(i)` says what a river is like and good for |
 | `js/pools.js` | Where water is quiet, and who lives there because of it |
 | `js/leaning.js` | Living trees that lean over the water, and how one walks on those that reach across |
-| `js/skin.js`, `sticks.js`, `shoal.js`, `kinds.js`, `mills.js`, `felled.js`, `grows.js`, `main.js`, `land/atlas.js` | How it looks, and the controls |
+| `js/skin.js`, `trickles.js`, `sticks.js`, `shoal.js`, `kinds.js`, `mills.js`, `felled.js`, `grows.js`, `main.js`, `land/atlas.js` | How it looks, and the controls |
 
 Checks: `node --test weir/tests/*.test.mjs` (about a minute). A picture of the valley's water without a browser: `node weir/tools/plan.mjs out.ppm [seconds] [weather]`.
 
@@ -33,6 +34,22 @@ A dam is squares whose bed is higher. Logs and sticks also leak. Water running h
 Left out: breaking and curling waves, eddies, water climbing the outside of a bend, and earth carried along (the bed never changes).
 
 Cost, on one core of the cloud's computer: 2.5 to 4 ms for a second of water in fair weather, about 12 ms in a flood. "Faster" does twelve such seconds in one.
+
+## Where the brook begins
+
+No spring is placed anywhere. The top 150 m of the valley are a map of 2.5 m squares on which rain falls evenly, runs downhill and cuts, by the same rule
+as in the land below, in 34 steps when the page loads (a quarter of a second). What comes of it:
+
+- **Soaked ground** where much land drains through a place that is nearly level (the topographic wetness index of Beven and Kirkby, 1979): peat, moss, rushes.
+- **Trickles** from where more than half a hundredth of all the water comes together, 25 cm wide. About a hundred streams, which join on their way.
+- **Width, depth and speed** from the water and the fall (Manning). Each is cut deeper the more it carries, winds, and goes down in small steps.
+- **Weather:** in a dry summer they begin further down, after rain higher up.
+
+`source.at(x, z)` gives the nearest stream, `source.damp(x, z)` how wet the soil is, `source.mouths` what comes into the brook and where. `out.rock` from
+-0.01 to -0.05 means wet soil without stones, below -0.1 a stream's own bed. From z = -168 down the brook is wide enough for the running water of `flow.js`;
+above that the streams are drawn from these numbers and cannot be dammed.
+
+Squeezed: in life a brook of 0.7 m³/s needs some tens of square kilometres of rain, not 150 m of hillside.
 
 ## Beavers
 
@@ -90,7 +107,7 @@ Nothing here changes Hinterland. In the order one would do it:
    it is, give each brook a flow from its width: q ≈ (wide / 3.4)² / 9.
 2. **One answer for one place**, which towns, bridges and mills all ask: `{ q, wide, deep, slope, fast, flooded, frozen, wheel, watts, dam, cross }`.
    `carve.js`'s `river(i)` gives all but `fast`, `flooded` and `frozen`; those come from the weather and the season on the day.
-3. **The running water itself only near somebody.** `Flow` is one box of squares; 120 by 288 m costs what is said above. So: one box at a time, about the
+3. **The running water itself only near somebody.** `Flow` is one box of squares; 120 by 336 m costs what is said above. So: one box at a time, about the
    nearest dam, mill or ford, filled from the brook's flow at its top. Elsewhere a dam is a few numbers: where, how high, how whole, the pond's size.
    When the box opens it is filled to those, and when it shuts they are written back.
 4. **The ground must take a dam.** `sample()` in Hinterland is fixed by the seed. Dams, ponds and leats lie on top as changes, as buildings do.

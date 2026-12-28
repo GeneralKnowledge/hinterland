@@ -6,6 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { fresh, check, upgrade, now, VERSION, FORM, LISTED } from '../form.js';
 import { Book } from '../book.js';
 import { pack, unpack, difference, restore, lay, sign } from '../keep.js';
+import { fold } from '../fold.js';
 import { fromYears } from '../from-years.js';
 import { rng } from '../../base/random.js';
 
@@ -338,5 +339,41 @@ test('a world grown by history/ comes over whole', async () => {
   const p = w.people.find(x => x.dead === null && now(x.wed));
   b.on(1);
   b.die(p.id, { heir: now(p.wed) });
+  whole(b);
+});
+
+test('most people of a grown world become numbers, and nobody is lost or made', () => {
+  const s = JSON.parse(gunzipSync(readFileSync(new URL('./years.json.gz', import.meta.url)))),
+    w = fromYears(s),
+    was = copy(w),
+    old = new Book(w),
+    home = w.places.map(p => p.id).sort((x, y) => old.members(y).length - old.members(x).length)[0],
+    keep = old
+      .members(home)
+      .slice(0, 4)
+      .flatMap(h => old.members(h)),
+    f = fold(w, keep),
+    b = new Book(f);
+  assert.deepEqual(w, was, 'the world given stays as it was');
+  whole(f);
+  assert.equal(b.people(), old.people());
+  // place by place, too
+  const at = (book, id) =>
+    book.members(id).flatMap(h => book.members(h)).length +
+    book.w.counts.filter(c => c.place === id).reduce((a, c) => a + c.n, 0);
+  for (const p of w.places) assert.equal(at(b, p.id), at(old, p.id), p.id);
+  // whoever was to stay somebody is as they were, and so are their forebears
+  for (const id of keep) {
+    assert.deepEqual(b.get(id), old.get(id));
+    for (const q of [old.get(id).father, old.get(id).mother])
+      if (q) assert.equal(b.get(q).name, old.get(q).name);
+  }
+  for (const o of w.posts) assert.equal(now(b.get(o.id).held), now(o.held));
+  assert.ok(f.people.length < w.people.length);
+  // and out of a number comes somebody again
+  const c = f.counts.find(x => x.place),
+    p = b.call(c.id, { name: 'Ada', sex: 1 });
+  assert.equal(b.people(), old.people());
+  assert.equal(b.get(p).counted[0].who, c.id);
   whole(b);
 });

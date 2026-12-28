@@ -821,7 +821,9 @@ export class Lives {
       if ((rest.hungry[h] ?? 0) > 14) want('leave', 0.8, this.#hunger(h));
     }
     const empty = this.posts().find(o => !now(o.held) && o.of === b.place(p));
-    if (empty && this.age(p) >= 18 && this.age(p) < 60 && !this.job(p)) want('post', 0.2 + 0.5 * this.temper(p).bold + (this.has(h, 'coin') < 40 ? 0.2 : 0), empty.held.at(-1)?.end ?? null, empty.id); // prettier-ignore
+    // Nobody goes asking again and again where they were passed over.
+    const proud = this.#mine(p).some(k => b.get(k.of).kind === 'slighted' && b.get(k.of).to === p && b.day - k.day < 1.5 * YEAR); // prettier-ignore
+    if (empty && !proud && this.age(p) >= 18 && this.age(p) < 60 && !this.job(p)) want('post', 0.2 + 0.5 * this.temper(p).bold + (this.has(h, 'coin') < 40 ? 0.2 : 0), empty.held.at(-1)?.end ?? null, empty.id); // prettier-ignore
     for (const k of this.#mine(p)) {
       const d = this.believed(k);
       if (
@@ -861,7 +863,7 @@ export class Lives {
       }[want.what]?.call(this, p, want);
       if (done || !b.is(p)) return;
     }
-    this.#goodTurn(p);
+    if (!this.#makeUp(p)) this.#goodTurn(p);
   }
   #waited(key, days) {
     const { asked } = this.rest;
@@ -1265,6 +1267,31 @@ export class Lives {
     else this.orphans(was, why);
   }
 
+  // Words were said, and some weeks have passed. Whoever is kind or misses the other goes over and holds out a hand; it is not always taken.
+  #makeUp(p) {
+    const { b, rest } = this;
+    if (this.chance('making up') > 0.04 + 0.08 * this.temper(p).kind) return false;
+    const e = b.w.events.findLast(
+      x =>
+        x.kind === 'quarrel' &&
+        (x.by === p || x.to === p) &&
+        b.day - x.day > 16 &&
+        b.day - (rest.settled['made up ' + x.id] ?? -99) > 48, // a hand that was not taken may be held out once more
+    );
+    const q = e && (e.by === p ? e.to : e.by);
+    if (!q || !b.is(q) || !this.home(q) || this.feel(p, q) > 0.35 || this.feel(p, q) < -0.55) return false;
+    if (this.feel(p, q) + 0.5 * this.temper(p).kind + 0.2 * this.temper(p).open < 0.05) return false;
+    const taken = this.feel(q, p) + 0.6 * this.temper(q).kind > -0.2,
+      x = b.tell(taken ? 'madeup' : 'turnedaway', { by: taken ? p : q, to: taken ? q : p, place: b.place(q), why: [e.id], w: 1 }); // prettier-ignore
+    rest.settled['made up ' + e.id] = taken ? 1e9 : b.day;
+    for (const y of [p, q]) this.hear(y, x);
+    this.trips.push({ who: p, to: this.home(q) });
+    if (taken)
+      for (const [y, z] of [[p, q], [q, p]]) this.shift(y, z, Math.max(0.15, -0.6 * (this.tie(y, z)?.v ?? 0)), x, 0.08); // prettier-ignore
+    else this.shift(p, q, -0.1, x);
+    return true;
+  }
+
   // On an ordinary day, some who can give back a good turn do.
   #goodTurn(p) {
     const { b } = this;
@@ -1552,7 +1579,9 @@ export class Lives {
     if (b.day % 24 === 0)
       for (const r of b.w.ties)
         if (r.a[0] === 'p' && !r.both)
-          r.v = Math.round(r.v * (Math.abs(r.v) > 0.6 ? 0.99 : 0.965) * 1000) / 1000;
+          r.v =
+            Math.round(r.v * (r.v < -0.6 ? 0.95 : r.v < 0 ? 0.85 : r.v > 0.6 ? 0.99 : 0.965) * 1000) / 1000 +
+            0; // a grudge has to be fed. + 0: a saved world knows no -0
   }
 
   // Small things are forgotten within half a year, larger ones within two, unless they were somebody's own. What is for ever stays.

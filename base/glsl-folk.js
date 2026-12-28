@@ -271,6 +271,9 @@ attribute vec4 aFit; // clothes.js: which pieces, first and second colour, how t
 ${BITS}varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
 void rot(inout vec3 p,inout vec3 n,vec2 at,float a){float c=cos(a),s=sin(a);p.yz-=at;p.yz=vec2(c*p.y-s*p.z,s*p.y+c*p.z);p.yz+=at;n.yz=vec2(c*n.y-s*n.z,s*n.y+c*n.z);} // above 0 swings what hangs forward
 #ifdef MOVES
+#ifndef TABLE
+attribute float aRow; // whose they are in tPose
+#endif
 uniform highp sampler2D tPose;attribute vec3 aTwo; // the parts that carry this point, and how much the second does
 void part(float b,int row,vec3 p,vec3 n,out vec3 P,out vec3 N){int c=int(b+.5)*2;vec4 q=texelFetch(tPose,ivec2(c,row),0);P=p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p)+texelFetch(tPose,ivec2(c+1,row),0).xyz;N=n+2.*cross(q.xyz,cross(q.xyz,n)+q.w*n);}
 bool pose(out vec3 P,out vec3 N){
@@ -308,7 +311,7 @@ bool pose(out vec3 P,out vec3 N){
   #ifdef TABLE
   int row=int(aHow.y+.5);
   #else
-  int row=gl_InstanceID;
+  int row=int(aRow+.5);
   #endif
   if(p.y<.97&&(b<.5||b>32.5&&b<33.5)){vec4 h=texelFetch(tPose,ivec2(0,row),0);p.y=.97-(.97-p.y)*mix(.42,1.,smoothstep(.2,.8,1.-2.*(h.x*h.x+h.z*h.z)));} // on all fours, or on one's back, a skirt rides up
   part(aTwo.x,row,p,n,q,m);if(aTwo.z>0.){vec3 q2,m2;part(aTwo.y,row,p,n,q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}

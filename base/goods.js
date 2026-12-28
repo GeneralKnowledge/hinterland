@@ -950,7 +950,7 @@ const lilies = (b, open) => {
     const y = 0.012 + 0.006 * (i % 3),
       a0 = 6.283 * hash(i, 4, 1291),
       P = (a, k, v) => [x + Math.cos(a) * r * k, y + v, z + Math.sin(a) * r * k],
-      look = rag(i % 4 === 1 ? 10 : 2, { seed: hash(i, 5, 1291) });
+      look = rag(i % 4 === 1 ? 10 : 2, { seed: hash(i, 5, 1291), up: true });
     // round, but for the one slit every lily leaf has
     for (let q = 0; q < 4; q++) {
       const a = [0, 0.71, 1.42].map(e => a0 + 0.3 + q * 1.42 + e),

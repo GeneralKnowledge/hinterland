@@ -7,8 +7,21 @@ import { shake } from './pad.js';
 import { Burst } from './burst.js';
 import { ARMS, AXE, SPEAR, SHIELD, STRINGS, shape, shield, Cord } from './arms.js';
 import { Arrows } from './arrows.js';
+import { Solid, sweep, aimed, raised, BEFORE } from './solid.js';
+import { LANDS } from './moves.js';
+import { through as reaches, rings } from './brawl.js';
 const TIME = 0.55,
   PARRY = 0.35, // how long after raising a guard a blow is turned aside altogether
+  // how high a movement is aimed, when it is not the chest
+  AT = {
+    'punch-cross': 1.58,
+    'punch-jab': 1.58,
+    'melee-hook': 1.56,
+    'kick-front': 1.05,
+    'two-handed-overhead-slam': 1.6,
+    'sword-regular-c': 1.45,
+  },
+  ROLL = 0.72,
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 const V = `attribute vec3 aCol;varying vec3 vP,vN,vC;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=mat3(modelMatrix)*normal;vC=aCol;gl_Position=projectionMatrix*viewMatrix*w;}`;
 export class Fight {
@@ -52,13 +65,18 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     this.cord = new Cord();
     this.string = thing(this.cord.geometry);
     this.arrows = stops
-      ? new Arrows(stage, mat, { stops, people, onHit: (...a) => this.#arrived(...a) })
+      ? new Arrows(stage, mat, {
+          stops,
+          people,
+          onHit: (...a) => this.#arrived(...a),
+          onTouch: (...a) => this.#touched(...a),
+        })
       : null;
     this.up = 0; // how far a guard is raised, or a bow
     this.wait = 0;
     this.flame = new Flame(stage);
     stage.carried.push(this.mesh, this.board, this.string, this.flame.mesh);
-    this.burst = people.marks ? new Burst(stage) : null;
+    this.bursts = people.marks ? [0, 1, 2, 3].map(() => new Burst(stage)) : [];
     this.red = document.createElement('div');
     this.red.id = 'hurt';
     document.getElementById('view').after(this.red);
@@ -66,8 +84,12 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     stage.put(this.mesh, this.at);
     stage.put(this.string, this.at);
     stage.put(this.board, (this.boardAt = { x: 0, y: 0, z: 0 }));
-    people.onBlow = (o, n) => this.#hurt(o, n);
-    people.onClash = (x, z) => this.#ring(x, z, 0.5);
+    people.onBlow = (o, n, way) => this.#hurt(o, n, way);
+    // what is held up goes where the blow is coming: nobody has to steer that with a thumb
+    people.onWind = b => this.warding && this.#covers(b.x, b.z) && (this.comes = { ...b, t: b.secs + 0.15 });
+    people.guarded = (x, z) => this.warding && this.#covers(x, z);
+    people.onMeet = (o, hit, how) => this.#met(o, hit, how);
+    people.onClash = (x, z, k = 0.5) => this.#ring(x, z, k);
     this.y = new THREE.Vector3(0, 1, 0);
     for (const k of ['v', 'a', 'X', 'Z', 'Z2']) this[k] = new THREE.Vector3();
     this.M = new THREE.Matrix4();
@@ -78,6 +100,48 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       dz = z - eye.z,
       d = Math.hypot(dx, dz);
     this.sound.clang?.(k / (1 + (d / 14) ** 2), Math.sin(Math.atan2(dx, -dz) + eye.yaw) * 0.7);
+  }
+  #sparks(...a) {
+    const l = this.bursts;
+    if (l.length) l[(this.spark = ((this.spark ?? 0) + 1) % l.length)].at(...a);
+  }
+  // Two of the others have met: heard and seen from where the player stands.
+  #met(o, hit, { hard, wood, weight }) {
+    const { eye } = this.stage,
+      d = Math.hypot(hit.x - eye.x, hit.z - eye.z);
+    if (d > 60) return;
+    this.#ring(hit.x, hit.z, hard ? (wood ? 0.35 : 0.75) : 0.08);
+    if (wood) this.sound.knock?.(0.7 / (1 + (d / 9) ** 2));
+    else if (d < 25 && !hard) this.sound.thud?.((0.3 * Math.min(1.2, weight)) / (1 + (d / 7) ** 2));
+    if (d < 30) this.#sparks(hit.x, hit.y, hit.z, hit.dx, hit.dz, hard && !wood);
+  }
+  // Whoever is playing, as something that can be hit.
+  get solid() {
+    const { J } = this.one,
+      { board, boardAt, mesh, at, arm } = this;
+    if (!J?.arms) return null;
+    const on = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k],
+      caps = [
+        { part: 'head', side: 0, a: on(J.neck, J.Hu, 0.06), b: on(J.head, J.Hu, 0.05), r: 0.11 },
+        { part: 'chest', side: 0, a: on(J.waist, J.Uh, 0.1), b: J.neck, r: 0.16 },
+        { part: 'belly', side: 0, a: J.hip, b: J.waist, r: 0.15 },
+        ...J.arms.flatMap(([a, b, c], i) => [
+          { part: 'arm', side: i ? 1 : -1, a, b, r: 0.07 },
+          { part: 'arm', side: i ? 1 : -1, a: b, b: c, r: 0.055 },
+        ]),
+        ...J.legs.flatMap(([a, b, c], i) => [
+          { part: 'leg', side: i ? 1 : -1, a, b, r: 0.09 },
+          { part: 'leg', side: i ? 1 : -1, a: b, b: c, r: 0.075 },
+        ]),
+      ],
+      p = [at.x, at.y, at.z],
+      v = this.v.set(0, 1, 0).applyQuaternion(mesh.quaternion),
+      blade = mesh.visible && arm.long ? { a: p, b: on(p, [v.x, v.y, v.z], arm.long) } : null,
+      n = this.a.set(0, 0, 1).applyQuaternion(board.quaternion),
+      shield = board.visible
+        ? { at: [boardAt.x, boardAt.y, boardAt.z], out: [n.x, n.y, n.z], r: 0.33 }
+        : null;
+    return new Solid({ caps, blade, shield, guard: this.one.grip?.guard ?? 0 });
   }
   get arm() {
     return this.wild ?? ARMS[this.st.sword]; // wild: JAWS (arms.js), for as long as somebody lives like an animal
@@ -112,8 +176,11 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
   }
   // at: { x, z }, something that is to be struck and is not a person, such as a tree. Otherwise the blow finds who it is meant for.
   strike(at) {
-    if (this.st.out) return;
-    if (this.arm.shot && !at) return this.#draw();
+    const { arm } = this;
+    if (this.st.out || this.rolls || this.dive) return;
+    if (arm.shot && !at) return this.#draw();
+    if (this.reel > 0) return void (this.again = { at }); // still finding their feet
+    if (!at && this.t >= this.time && this.#tackle()) return;
     if (this.t < this.time) {
       this.again = this.t > 0.12 && { at }; // pressed too soon: it follows as soon as this one is over
       return;
@@ -133,11 +200,99 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       this.lands = lands;
       this.more = more;
       this.one.play(name, { lands });
+      this.name = name;
+      // running into it makes it heavier
+      this.rush = this.one.fast * this.one.go > 0.6 ? 1.3 : 1;
+      const how = this.#how(this.mark);
+      this.cut = false;
+      this.one.act.up = this.mark ? raised(sweep(this.stage.moves, name, arm.long), how.high) : 0;
+      if (this.mark) this.people.warn?.(this.mark, lands, this.st, how);
     }
     this.t = 0;
     this.hit = false;
     this.sound.swish?.();
     if (this.st.sword === AXE) this.sound.whoosh?.();
+  }
+
+  // The way this blow goes. Looking down at somebody aims for their legs, looking up for the head.
+  #how(m) {
+    const { st, arm, name } = this,
+      d = m ? Math.max(0.6, Math.hypot(m.x - st.x, m.z - st.z)) : 2,
+      low = st.first ? st.pitch < Math.atan2(-0.75, d) : st.pitch < -0.42,
+      up = st.first ? st.pitch > -0.05 : st.pitch > 0.16;
+    return {
+      name,
+      long: arm.long,
+      high: name === 'two-handed-overhead-slam' ? 1.6 : low ? 0.45 : up ? 1.58 : (AT[name] ?? 1.22),
+      weight: arm.weight * (this.more > 1.4 ? 1.3 : 1) * (this.rush ?? 1),
+    };
+  }
+
+  // ---- with the whole body
+  // At a full run with bare hands, or behind a shield, one throws oneself at whoever is in the way. Whether there was somebody.
+  #tackle() {
+    const { st, one, people } = this,
+      bare = !st.sword;
+    if (!people.tackled || !this.stage.moves || !(bare || this.shielded) || one.fast * one.go < 0.75)
+      return false;
+    let best = null,
+      least = 4.2;
+    for (const m of people.marks(st, least)) {
+      const d = Math.hypot(m.x - st.x, m.z - st.z),
+        a = Math.abs(wrap(Math.atan2(st.x - m.x, st.z - m.z) - one.yaw));
+      if (m.low || !m.of?.tackled || a > (m.foe ? 0.7 : 0.35) || d > least) continue;
+      least = d;
+      best = m;
+    }
+    if (!best) return false;
+    this.dive = { t: 0, mark: best, yaw: Math.atan2(st.x - best.x, st.z - best.z), bare };
+    this.again = null;
+    this.sound.swish?.();
+    return true;
+  }
+  #dives(dt) {
+    const { st, one, people, dive } = this;
+    one.dive = !!dive?.bare;
+    if (!dive) return;
+    dive.t += dt;
+    const m = people.marks(st, 6).find(m => m.id === dive.mark.id && m.of === dive.mark.of),
+      d = m ? Math.hypot(m.x - st.x, m.z - st.z) : 9;
+    if (m) dive.yaw = Math.atan2(st.x - m.x, st.z - m.z);
+    if (d > 1.05 && dive.t < 0.55) return;
+    this.dive = null;
+    one.dive = false;
+    if (d <= 1.3) {
+      const x = -Math.sin(dive.yaw),
+        z = -Math.cos(dive.yaw),
+        o = people.tackled(m, x, z);
+      shake(0.8, 180);
+      one.caught = 0.05;
+      this.sound.thud?.(0.7);
+      this.#sparks(m.x - x * 0.4, m.y + 1, m.z - z * 0.4, x, z, false);
+      if (!dive.bare) {
+        this.#ring(m.x, m.z, 0.3);
+        one.shove = [-x * 5, -z * 5];
+        return;
+      }
+      void o;
+    }
+    if (dive.bare) this.#tumble(dive.yaw, 0.3, 2.6);
+  }
+  // Rolls out of the way: towards yaw. A blow that comes above it goes over it.
+  roll(yaw = this.one.yaw) {
+    if (this.st.out || this.rolls || this.dive || this.reel > 0 || !this.stage.moves || this.since2 < 0.35)
+      return false;
+    if (this.t < this.time && !this.hit) return false; // committed to a blow
+    this.aims = null;
+    this.t = Math.max(this.t, this.time);
+    this.#tumble(yaw, 0.02, 6.4);
+    this.sound.swish?.();
+    return true;
+  }
+  #tumble(yaw, from, speed) {
+    this.rolls = { t: 0, yaw, speed, time: ROLL * (1 - from) };
+    this.guards = false;
+    this.one.play('roll', { from, to: 0.78, rate: 1.833 * 0.78 * 1.28, whole: true });
   }
 
   // ---- a bow: pressed it is drawn, let go of it shoots. Whoever is nearest to where one looks is aimed at.
@@ -201,6 +356,11 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
         ? Math.atan2(m.y + m.high - st.y - 1.45, s)
         : Math.max(-0.9, Math.min(1.1, st.pitch + (st.first ? 0 : 0.1)));
       this.#ringed(m);
+      if (m && (aims.seen = (aims.seen ?? 0.25) - dt) < 0) {
+        // whoever sees it coming puts up what they have
+        aims.seen = 0.6;
+        this.people.warn?.(m, 0.75, st, { high: 1.2, arrow: true });
+      }
       if ((aims.go || aims.t > 6) && aims.t >= shot.draw) {
         const pull = Math.min(1, aims.t / shot.full),
           a = this.arm;
@@ -242,7 +402,17 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     r.className = m ? (m.foe || m.prey ? 'on' : 'on calm') : '';
     r.style.transform = `translate(${((v.x * 0.5 + 0.5) * size.w).toFixed(1)}px,${((0.5 - v.y * 0.5) * size.h).toFixed(1)}px) scale(${(1.5 - 0.7 * Math.min(1, aims.t / this.arm.shot.full)).toFixed(2)})`;
   }
-  // An arrow has reached somebody: the same as a blow, from afar.
+  // An arrow has met somebody: what it met says what comes of it.
+  #touched({ of, who, hit }, o, [dx, dy, dz]) {
+    const l = Math.hypot(dx, dz) || 1,
+      r = of.landed(who, { ...hit, dx, dy, dz, fx: dx / l, fz: dz / l }, o.hurt, {
+        weight: o.bolt ? 0.95 : 0.6,
+        arrow: true,
+      });
+    this.#lands(r);
+    return r.part === 'blade' || r.rung ? 'bounce' : 'stick';
+  }
+  // An arrow has reached somebody without a pose of their own: the same as a blow, from afar.
   #arrived(mark, yaw, hurt) {
     const r = this.people.struck(this.st, yaw, 1e3, hurt, mark);
     if (r) this.#lands(r);
@@ -253,52 +423,134 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
   // Whether a guard is held up: a shield, or else what is in the hand. In its first moment it turns a blow aside, and whoever struck loses their footing.
   guard(on) {
     if (on && this.arm.shot) return;
+    const { one } = this;
     if (on && !this.guards) this.since = 0;
+    // a tap of it on the move is a roll that way, while there is anybody to roll away from
+    if (!on && this.guards && this.since < 0.22 && this.goes > 0.7 && this.people.hunted > 0)
+      this.roll(this.going);
     this.guards = on;
   }
   get warding() {
-    return !!this.guards && !this.arm.shot && !this.st.out && this.t >= this.time;
+    return (
+      !!this.guards &&
+      !this.arm.shot &&
+      !this.st.out &&
+      this.t >= this.time &&
+      !(this.reel > 0) &&
+      !this.rolls
+    );
+  }
+  // Whether what is held up is in the way of something that comes from there: a shield covers more than a blade does.
+  #covers(x, z) {
+    const { st, one } = this;
+    return (
+      Math.abs(wrap(Math.atan2(st.x - x, st.z - z) - (st.first ? st.yaw : one.yaw))) <
+      (this.shielded ? 1.25 : 0.9)
+    );
   }
   // How much of a blow from there gets through.
   #ward(o) {
-    const { st, one } = this;
-    if (
-      !this.warding ||
-      Math.abs(wrap(Math.atan2(st.x - o.x, st.z - o.z) - (st.first ? st.yaw : one.yaw))) > 1.25
-    )
-      return 1;
+    if (!this.warding || !this.#covers(o.x, o.z)) return 1;
     if (this.since < PARRY) {
       this.people.stagger?.(o);
       return 0;
     }
     return this.shielded ? SHIELD : this.arm.ward;
   }
-  #hurt(o, n) {
-    const { st } = this;
-    if (st.out || this.gone) return;
-    if (Math.hypot(o.x - st.x, o.z - st.z) > 2.5) return;
-    const through = this.#ward(o);
+  // way: the movement it came with (brawl.js); then it lands on whatever of the player is in its way, or on nothing. Gives { stopped } to whoever struck.
+  #hurt(o, n, way) {
+    const { st, one } = this;
+    if (st.out || this.gone) return null;
+    const D = Math.hypot(o.x - st.x, o.z - st.z) || 1;
+    if (D > (way?.long > 1 ? 3.2 : 2.5)) return null;
+    if (this.rolls?.t < 0.5 && way) return null; // over their head
+    const through = way?.asks ? 1 : this.#ward(o),
+      dx = (st.x - o.x) / D,
+      dz = (st.z - o.z) / D;
+    const meets = () =>
+      this.solid?.blow(
+        aimed(
+          sweep(this.stage.moves, way.name, way.long),
+          { x: o.x, y: o.y, z: o.z, tall: o.tall },
+          way.yaw,
+          { x: st.x, y: st.y + way.high, z: st.z },
+          0.45,
+        ),
+      );
+    if (way?.asks) return meets();
+    if (way) {
+      const { weight, blunt } = way;
+      if (through < 1) {
+        const by = this.shielded ? 'shield' : 'blade';
+        this.#ring(st.x, st.z, this.shielded ? 0.45 : st.sword ? 0.9 : 0.1);
+        if (this.shielded) this.sound.knock?.(0.8);
+        else if (!st.sword) this.sound.thud?.(0.35);
+        this.#sparks(st.x - dx * 0.5, st.y + 1.2, st.z - dz * 0.5, dx, dz, !!st.sword && !this.shielded);
+        shake(0.4, 80);
+        this.jolt = 1;
+        one.feel({ part: by, side: 0 }, dx, dz, 0.5 * weight);
+        one.shove = [dx * 1.6 * weight, dz * 1.6 * weight];
+        // holding against one after another wears the arm out, and at last what is held up is beaten aside
+        this.tired = (this.tired ?? 0) + (through ? weight * (this.shielded ? 0.24 : 0.34) : 0);
+        if (this.tired > 1) {
+          this.tired = 0.4;
+          this.reel = 0.8;
+          one.play('hit-chest', { arms: true });
+          shake(0.7, 160);
+        }
+        // a shield or a parry stops it; a blade held up stops all but the heaviest, and bare arms not much
+        if (!through || this.shielded || (st.sword && weight < 1)) return { stopped: true };
+        this.#lose(n * through * (st.sword ? 0.5 : 1), o);
+        return { stopped: true };
+      }
+      const hit = meets();
+      if (!hit) return null;
+      const stops = hit.part === 'shield' || hit.part === 'blade',
+        rung = !stops && rings(hit.part, st.wear);
+      one.feel(
+        hit,
+        hit.dx * 0.7 + dx * 0.4,
+        hit.dz * 0.7 + dz * 0.4,
+        weight * (stops ? 0.45 : rung ? 0.7 : 1),
+      );
+      this.#ring(hit.x, hit.z, stops || rung ? 0.8 : 0.15);
+      this.#sparks(hit.x, hit.y, hit.z, hit.dx, hit.dz, stops || rung);
+      if (stops) {
+        one.shove = [dx * 1.2 * weight, dz * 1.2 * weight];
+        shake(0.3, 80);
+        return { stopped: true };
+      }
+      this.sound.thud?.(0.4);
+      shake(0.7, 160);
+      one.shove = [dx * 2.6 * weight, dz * 2.6 * weight];
+      // it takes a moment to strike back, longer after one on the head
+      this.reel = 0.18 + 0.2 * weight * (hit.part === 'head' ? 1.5 : 1);
+      if (this.t < this.time && !this.hit) this.t = this.time;
+      this.aims = null;
+      one.play(hit.part === 'head' ? 'hit-head' : 'hit-chest', { arms: true });
+      if (hit.part === 'leg') this.limp = Math.min(9, (this.limp ?? 0) + 3.5);
+      this.sore = 1;
+      this.#lose(n * reaches(hit.part, st.wear, blunt), o);
+      return { stopped: false };
+    }
     if (through < 1) {
-      const d = Math.hypot(o.x - st.x, o.z - st.z) || 1,
-        dx = (o.x - st.x) / d,
-        dz = (o.z - st.z) / d;
       this.#ring(st.x, st.z, this.shielded || st.sword ? 0.8 : 0.2);
-      this.burst?.at(st.x + dx * 0.5, st.y + 1.2, st.z + dz * 0.5, dx, dz, !!st.sword || this.shielded);
+      this.#sparks(st.x - dx * 0.5, st.y + 1.2, st.z - dz * 0.5, -dx, -dz, !!st.sword || this.shielded);
       shake(0.4, 80);
       this.jolt = 1;
       if (!through) return;
       n *= through;
     }
-    st.hp -=
-      n *
-      (st.wear & 32 ? 0.5 : 1) *
-      (st.wear & 16 ? 0.75 : 1) *
-      ((st.wear && st.coat?.soft) || 1) *
-      (st.soft ?? 1);
     this.sore = Math.max(this.sore, through);
     if (through === 1) shake(0.7, 160);
     if (this.t > this.time && through === 1) this.one.play('hit-chest', { arms: true });
     this.#ring(st.x, st.z, st.wear ? 0.9 : 0.4);
+    this.#lose(n * (st.wear & 32 ? 0.5 : 1) * (st.wear & 16 ? 0.75 : 1), o);
+    return null;
+  }
+  #lose(n, o) {
+    const { st } = this;
+    st.hp -= n * ((st.wear && st.coat?.soft) || 1) * (st.soft ?? 1);
     if (st.hp <= 0) {
       st.hp = 0;
       st.out = true;
@@ -312,26 +564,68 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
   wake(hp = 0.45) {
     this.st.out = false;
     this.st.hp = hp;
-    this.sore = 0;
+    this.sore = this.limp = this.reel = this.tired = 0;
+    this.rolls = this.dive = null;
     this.people.fray.clear();
   }
   update(dt) {
     const { st, one, arm } = this;
     this.t += dt;
+    this.reel = Math.max(0, (this.reel ?? 0) - dt);
+    this.limp = Math.max(0, (this.limp ?? 0) - dt);
+    this.since2 = (this.since2 ?? 9) + dt;
+    one.lame = this.limp > 0;
+    if (dt > 0) {
+      // which way they are going, and how fast
+      const x = st.x - (this.px ?? st.x),
+        z = st.z - (this.pz ?? st.z);
+      this.goes = Math.min(9, Math.hypot(x, z) / dt);
+      if (this.goes > 0.3) this.going = Math.atan2(-x, -z);
+      this.px = st.x;
+      this.pz = st.z;
+    }
+    this.tired = Math.max(0, (this.tired ?? 0) - dt * 0.16);
+    if (this.comes && (this.comes.t -= dt) < 0) this.comes = null;
+    const { high = 1.2 } = this.comes ?? {},
+      to = high > 1.45 ? 1 : high < 0.7 ? -1 : 0;
+    this.lift = (this.lift ?? 0) + (to - (this.lift ?? 0)) * (1 - Math.exp(-dt * 13));
+    if (this.rolls && (this.rolls.t += dt) > this.rolls.time) {
+      this.rolls = null;
+      this.since2 = 0;
+    }
+    this.#dives(dt);
     one.swing = this.t < this.time ? this.t / this.time : 0;
     this.#bow(dt);
     this.#stance(dt);
     this.feel(dt, this.people.hunted);
     this.#face();
-    this.burst?.update(dt);
+    for (const b of this.bursts) b.update(dt);
     this.arrows?.update(dt);
+    if (!this.hit && !this.cut && this.mark && this.stage.moves && this.name) {
+      // on its way round: when will it meet something?
+      const quick = LANDS[this.name] / this.lands;
+      if (this.t > this.lands - BEFORE / quick) {
+        const m = this.mark;
+        this.cut = true;
+        this.lands +=
+          (this.people.reaches?.(m, st, Math.atan2(st.x - m.x, st.z - m.z), this.#how(m)) ?? 0) / quick;
+      }
+    }
     if (!this.hit && this.t > this.lands) {
       this.hit = true;
       const { spot, mark } = this,
         yaw = spot ? Math.atan2(st.x - spot.x, st.z - spot.z) : st.first ? st.yaw : this.way,
         hurt = (arm.hit + arm.more * Math.random()) * this.more * ((st.sword === 1 && st.blade?.hit) || 1),
         behind = mark?.yaw !== undefined && Math.abs(wrap(mark.yaw - yaw)) < 1,
-        r = this.people.struck(st, yaw, arm.reach, hurt * (behind ? (arm.back ?? 1) : 1), mark, arm.blunt);
+        r = this.people.struck(
+          st,
+          yaw,
+          arm.reach,
+          hurt * (behind ? (arm.back ?? 1) : 1),
+          mark,
+          arm.blunt,
+          this.stage.moves && this.#how(mark),
+        );
       if (r) this.#lands(r);
       else this.onAir?.(yaw, arm, this.more);
       // a wide one also catches whoever else means harm and stands in its way
@@ -340,11 +634,20 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
           const to = Math.atan2(st.x - m.x, st.z - m.z);
           if (!m.foe || m.id === mark?.id || Math.abs(wrap(to - yaw)) > 1.2) continue;
           if (Math.hypot(m.x - st.x, m.z - st.z) > arm.reach) continue;
-          const also = this.people.struck(st, to, arm.reach, hurt * 0.7, m, arm.blunt);
+          const also = this.people.struck(
+            st,
+            to,
+            arm.reach,
+            hurt * 0.7,
+            m,
+            arm.blunt,
+            this.stage.moves && this.#how(m),
+          );
           if (also) this.#lands(also);
         }
     }
-    if (this.again && this.t >= this.time) this.strike(this.again.at);
+    if (this.again && this.t >= this.time && !(this.reel > 0) && !this.rolls && !this.dive)
+      this.strike(this.again.at);
     this.carry(dt);
   }
   // What is heard, seen and felt when somebody has been struck.
@@ -357,14 +660,26 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       dx = (o.x - st.x) / d,
       dz = (o.z - st.z) / d;
     if (near) {
-      one.caught = 0.07;
-      shake(0.45);
+      one.caught = r.stopped ? 0.1 : 0.07;
+      shake(r.stopped ? 0.6 : 0.45);
+      if (r.stopped && this.t < this.time) one.rebound();
+    }
+    if (r.at) {
+      // on what it landed on, and where
+      const { x, y, z } = r.at,
+        iron = r.rung || r.part === 'blade';
+      this.#ring(x, z, iron ? (near ? 1 : 0.6) : r.part === 'shield' ? 0.4 : st.sword && near ? 0.12 : 0);
+      if (r.part === 'shield') this.sound.knock?.(near ? 0.9 : 0.4);
+      else if (!iron) this.sound.thud?.(near ? 0.45 : 0.25);
+      this.#sparks(x, y, z, r.stopped ? -dx : dx, r.stopped ? -dz : dz, iron);
+      if (r.dead) this.onKill?.(r);
+      return;
     }
     if (r.who) {
       this.#ring(o.x, o.z, hard ? 1 : st.sword && near ? 0.2 : 0);
       if (!hard) this.sound.thud?.(near ? 0.45 : 0.25);
     }
-    this.burst?.at(o.x - dx * 0.25, (o.y ?? st.y) + (r.who ? 1.25 : 0.7), o.z - dz * 0.25, dx, dz, !!hard);
+    this.#sparks(o.x - dx * 0.25, (o.y ?? st.y) + (r.who ? 1.25 : 0.7), o.z - dz * 0.25, dx, dz, !!hard);
     if (r.dead) this.onKill?.(r);
   }
   // Tells the figure how to stand and what its arms are busy with.
@@ -393,7 +708,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     one.wary = this.people.hunted > 0 || wards;
     one.armed = !!st.sword;
     one.stance = arm.wary;
-    one.slow = wards || aims;
+    one.slow = wards || aims || this.reel > 0;
     Object.assign((one.grip ??= {}), {
       guard: this.shut * (1 - 0.35 * this.jolt),
       shield: this.shielded,
@@ -402,6 +717,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       up: this.up,
       draw: this.pull,
       pitch: this.pitch ?? 0,
+      high: this.lift ?? 0,
     });
   }
   // While a blow is on its way the body turns to whoever it is meant for and steps up to them; between blows it keeps facing whoever means harm. gait.js does the turning.
@@ -410,6 +726,15 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       { reach } = this.arm;
     one.aim = one.minds = null;
     if (!people.marks || st.out) return;
+    if (this.rolls) {
+      const { t, time, yaw, speed } = this.rolls;
+      one.aim = { yaw, go: Math.max(1.2, speed * (1 - 0.75 * (t / time) ** 2)), sure: true };
+      return;
+    }
+    if (this.dive) {
+      one.aim = { yaw: this.dive.yaw, go: this.dive.bare ? 7.6 : 6.6, sure: true };
+      return;
+    }
     if (this.aims) {
       one.aim = { yaw: this.aims.yaw, go: 0 };
       return;
@@ -453,7 +778,8 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
   idle(dt) {
     this.t += dt;
     this.hit = true;
-    this.aims = null;
+    this.aims = this.rolls = this.dive = null;
+    this.one.dive = false;
     this.ring?.remove();
     this.#stance(dt);
     this.one.aim = this.one.minds = null;

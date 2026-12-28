@@ -3,6 +3,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-folk.js';
 import { Mover, PART, PARTS, poses } from './moves.js';
+import { Solid, BOARD, moved } from './solid.js';
 const CLOTH = 0,
   HOSE = 1,
   SKIN = 2,
@@ -269,6 +270,80 @@ export function shape(moved = false, far = false) {
     true,
   );
   tube(
+    15,
+    WOOD,
+    [
+      [0.23, 0.84, 0.12, 0.018, 0.018],
+      [0.23, 0.84, -0.5, 0.016, 0.016],
+    ],
+    5,
+    true,
+  );
+  tube(
+    15,
+    IRON,
+    [
+      [0.23, 0.84, -0.47, 0.02, 0.02],
+      [0.23, 0.84, -0.52, 0.055, 0.055],
+      [0.23, 0.84, -0.6, 0.062, 0.062],
+      [0.23, 0.84, -0.67, 0.045, 0.045],
+      [0.23, 0.84, -0.7, 0.01, 0.01],
+    ],
+    6,
+    true,
+  );
+  // a round shield on the left arm: boards, a rim and a boss
+  if (moved) {
+    const [cx, cy, cz] = BOARD.at,
+      disc = (mat, rings, n) => {
+        const b = P.length / 3;
+        for (const [out, r] of rings)
+          for (let i = 0; i <= n; i++) {
+            const t = (i / n) * 6.2831853;
+            P.push(cx - out, cy + Math.cos(t) * r, cz + Math.sin(t) * r);
+            N.push(-1, Math.cos(t) * 0.25, Math.sin(t) * 0.25);
+            S.push(23, mat, i / n, 1.2 + r);
+          }
+        for (let j = 0; j < rings.length - 1; j++)
+          for (let i = 0; i < n; i++) {
+            const a = b + j * (n + 1) + i,
+              c = a + n + 1;
+            I.push(a, a + 1, c, a + 1, c + 1, c);
+          }
+      },
+      n = far ? 8 : 16;
+    disc(
+      WOOD,
+      [
+        [0.03, 0],
+        [0.025, 0.15],
+        [0, 0.3],
+        [-0.02, 0.3],
+        [-0.005, 0],
+      ],
+      n,
+    );
+    disc(
+      IRON,
+      [
+        [0.004, 0.292],
+        [0.012, 0.315],
+        [-0.022, 0.325],
+        [-0.026, 0.292],
+      ],
+      n,
+    );
+    disc(
+      IRON,
+      [
+        [0.075, 0],
+        [0.065, 0.04],
+        [0.03, 0.075],
+      ],
+      far ? 5 : 10,
+    );
+  }
+  tube(
     20,
     IRON,
     [
@@ -443,6 +518,7 @@ function carried(P, S) {
           : y > 1.0
             ? [PART.armL + R, PART.foreL + R, r(1.2, 1.06, y)]
             : [PART.foreL + R, PART.handL + R, r(0.93, 0.86, y)];
+    else if (b === 23) q = [PART.foreL, 0, 0];
     else if (b === 9) q = [PART.head, PART.chest, S[i * 4 + 1] === SKIN ? r(1.53, 1.47, y) * 0.7 : 0];
     else
       q = [
@@ -463,8 +539,8 @@ function carried(P, S) {
   }
   return o;
 }
-export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4 },
-  WEAR = { helmet: 16, plates: 32, hide: 64, muzzle: 256, antlers: 512, beak: 1024, dark: 2048 }, // 128 is for a shield; dark: only the colour of the hide
+export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4, mace: 5 },
+  WEAR = { helmet: 16, plates: 32, shield: 128, hide: 64, muzzle: 256, antlers: 512, beak: 1024, dark: 2048 }, // dark: only the colour of the hide
   // Whole skins, by the animal they came from.
   SKINS = {
     wolf: WEAR.hide + WEAR.muzzle,
@@ -549,15 +625,22 @@ export class Crowd {
       k.seen = this.tick;
       const dx = p.x - k.x,
         dz = p.z - k.z,
-        moved = Math.hypot(dx, dz),
-        v = dt > 0 ? moved / dt : 0,
+        far = Math.hypot(dx, dz),
+        v = dt > 0 ? far / dt : 0,
         tall = p.tall ?? 1;
+      if (this.moves && far > 1e-4) {
+        // which way they go, as they see it
+        const c = Math.cos(k.yaw),
+          s = Math.sin(k.yaw);
+        p.aside = (c * dx - s * dz) / far;
+        p.ahead = -(s * dx + c * dz) / far;
+      }
       k.x = p.x;
       k.z = p.z;
-      k.y += (p.y - k.y) * (moved > 0 ? e(12) : 1);
+      k.y += (p.y - k.y) * (far > 0 ? e(12) : 1);
       k.go += (Math.min(this.moves ? 4 : 1.6, v / (1.35 * tall)) - k.go) * e(7);
-      k.ph += (moved / (0.68 * tall * (0.55 + 0.45 * Math.max(0.6, k.go)))) * 3.14159 * (v > 0.05 ? 1 : 0);
-      k.yaw += wrap(p.yaw - k.yaw) * e(5);
+      k.ph += (far / (0.68 * tall * (0.55 + 0.45 * Math.max(0.6, k.go)))) * 3.14159 * (v > 0.05 ? 1 : 0);
+      k.yaw += wrap(p.yaw - k.yaw) * e(p.fray ? 14 : 5);
       const still = k.go < 0.25 ? 1 : 0;
       k.work += ((p.down ? 2 : p.work * still) - k.work) * e(p.down ? 9 : 5);
       k.sit += (p.sit * still - k.sit) * e(3);
@@ -572,6 +655,8 @@ export class Crowd {
         (p.id * 0.618) % 1,
       );
       W.setXYZW(n, p.folk, p.tone ?? 0.5, +(p.hood ?? 0), k.look);
+      k.row = n;
+      k.p = p;
       if (this.moves)
         (k.mover ??= new Mover(p.id)).show(
           this.moves,
@@ -589,6 +674,86 @@ export class Crowd {
     if (this.moves) this.poses.needsUpdate = true;
     if (this.tick % 240 === 0)
       for (const [id, k] of this.known) if (k.seen < this.tick - 200) this.known.delete(id);
+  }
+  // Somebody as something that can be hit, as they were drawn last; null for whoever is not drawn, or has no pose of their own.
+  solid(id) {
+    const k = this.known.get(id);
+    if (!this.moves || !k || k.seen !== this.tick || k.row === undefined) return null;
+    if (k.made !== this.tick) {
+      const { p } = k,
+        wear = Math.max(0, p.wear ?? 0);
+      k.made = this.tick;
+      k.solid = Solid.from(
+        this.pose,
+        k.row * PARTS * 8,
+        { x: k.x, y: k.y, z: k.z, yaw: k.yaw, tall: p.tall },
+        { gear: p.gear, board: !!(wear & WEAR.shield), guard: k.mover.wards ?? 0 },
+      );
+    }
+    return k.solid;
+  }
+  // Where something fixed to one of their parts is now: at and way as `fix` gave them.
+  stuck(id, { part, at, way }) {
+    const k = this.known.get(id);
+    if (!this.moves || !k || k.seen !== this.tick) return null;
+    const o = k.row * PARTS * 8,
+      t = k.p.tall ?? 1,
+      c = Math.cos(k.yaw),
+      s = Math.sin(k.yaw),
+      a = moved(this.pose, o, part, at),
+      b = moved(
+        this.pose,
+        o,
+        part,
+        at.map((v, i) => v + way[i]),
+      ),
+      v = b.map((e, i) => e - a[i]);
+    return {
+      x: k.x + (c * a[0] + s * a[2]) * t,
+      y: k.y + a[1] * t,
+      z: k.z + (c * a[2] - s * a[0]) * t,
+      way: [c * v[0] + s * v[2], v[1], c * v[2] - s * v[0]],
+    };
+  }
+  // The other way about: a place and a direction in the world, as they are for one part of somebody at rest.
+  fix(id, name, side, p, way) {
+    const k = this.known.get(id);
+    if (!this.moves || !k || k.row === undefined) return null;
+    const part =
+        name === 'shield'
+          ? PART.foreL
+          : name === 'arm'
+            ? side < 0
+              ? PART.foreL
+              : PART.foreR
+            : name === 'leg'
+              ? side < 0
+                ? PART.thighL
+                : PART.thighR
+              : name === 'belly'
+                ? PART.hips
+                : PART[name],
+      q = k.row * PARTS * 8 + part * 8,
+      d = this.pose,
+      t = k.p.tall ?? 1,
+      c = Math.cos(k.yaw),
+      s = Math.sin(k.yaw),
+      home = (x, y, z) => {
+        const a = c * x - s * z,
+          b = s * x + c * z,
+          [X, Y, Z, W] = [-d[q], -d[q + 1], -d[q + 2], d[q + 3]],
+          u = 2 * (Y * b - Z * y),
+          v = 2 * (Z * a - X * b),
+          w = 2 * (X * y - Y * a);
+        return [a + W * u + Y * w - Z * v, y + W * v + Z * u - X * w, b + W * w + X * v - Y * u];
+      },
+      l = c * d[q + 4] + s * d[q + 6],
+      m = c * d[q + 6] - s * d[q + 4];
+    return {
+      part,
+      at: home((p.x - k.x) / t - l, (p.y - k.y) / t - d[q + 5], (p.z - k.z) / t - m),
+      way: home(...way),
+    };
   }
 }
 

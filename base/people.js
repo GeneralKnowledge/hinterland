@@ -5,6 +5,8 @@ import { colours } from './homes.js';
 import { hunt } from './pack.js';
 import { hash, smooth } from './random.js';
 import { talk } from './talk.js';
+import { Brawl, through, rings } from './brawl.js';
+import { sweep, aimed } from './solid.js';
 
 const SLOT = 0.03,
   KIND = { human: 0, machine: 2, old: 3 },
@@ -52,6 +54,7 @@ export class People {
       uFire: homes.U.uFire,
       uBounce: homes.U.uBounce,
     });
+    this.brawls = this.crowd.moves ? new Brawl(this) : null;
   }
   // A place to be, for someone doing something during one stretch of the day.
   // to: which house they have gone to see somebody at; side: of its door, -1 or 1. Comes back as [x, z, whether it is work, what they look at].
@@ -245,10 +248,17 @@ export class People {
       wear = 0;
     if (arms || o.armed) {
       if ((gear === GEAR.none && o.armed) || gear === GEAR.spear)
-        gear = hash(p.id, 5, 897) < steel * 0.7 ? GEAR.sword : GEAR.spear;
+        gear =
+          hash(p.id, 5, 897) < steel * 0.7
+            ? this.brawls && hash(p.id, 8, 897) < 0.22
+              ? GEAR.mace
+              : GEAR.sword
+            : GEAR.spear;
+      if (this.brawls && gear !== GEAR.spear && hash(p.id, 9, 897) < 0.25 + steel * 0.6) wear += WEAR.shield;
       if (hash(p.id, 6, 897) < steel) wear += WEAR.helmet;
       if (hash(p.id, 7, 897) < steel - 0.2) wear += WEAR.plates;
     }
+    if (p.kit) ({ gear, wear } = p.kit); // somebody whose things are settled
     if (o.skin) wear += SKINS[o.skin] ?? 0;
     return {
       id: (world.tag ?? 0) * 1e5 + p.id,
@@ -465,7 +475,7 @@ export class People {
   rouse(o, how) {
     const k = o.id,
       was = this.fray.get(k);
-    if (was && was.foe === 'you' && was.mode !== 'back') return;
+    if (was && ((was.foe === 'you' && was.mode !== 'back') || was.pick)) return; // or somebody who chooses for themselves whom to fight
     const age = o.world.age(o.p),
       brave =
         o.p.job === 'guard' ||
@@ -488,6 +498,7 @@ export class People {
     const l = [];
     for (const o of this.list) {
       if (o.dead || Math.abs(o.x - st.x) > r || Math.abs(o.z - st.z) > r || o.world.age(o.p) < 16) continue;
+      if (o.world.friend?.(o.p)) continue;
       const f = this.fray.get(o.id);
       l.push({
         of: this,
@@ -497,7 +508,7 @@ export class People {
         y: o.y,
         high: 1.15 * (o.tall ?? 1),
         yaw: o.yaw,
-        foe: f?.foe === 'you' && f.mode === 'fight',
+        foe: f?.mode === 'fight' && (f.foe === 'you' || !!f.pick),
         low: f?.mode === 'down',
       });
     }
@@ -505,7 +516,9 @@ export class People {
   }
   // A blow from the one who is playing. Returns who it reached, if anyone. Children are never reached. mark: one of marks(), who it is meant for:
   // then it reaches them or nobody. blunt: armour is no help.
-  struck(st, yaw, reach, hurt, mark, blunt) {
+  // how: { name, long, high, weight }, the movement it was struck with, how far the weapon reaches, how high it is aimed and how heavy it is: then it lands
+  // on whatever is in its way (solid.js), and `part` says what. Without it, or for bodies without a pose, it always reaches them.
+  struck(st, yaw, reach, hurt, mark, blunt, how) {
     let who = null,
       best = reach + (mark ? 0.4 : 0);
     for (const o of this.list) {
@@ -520,6 +533,8 @@ export class People {
       }
     }
     if (!who) return null;
+    const hit = how && this.#strikes(who, st, yaw, best, how);
+    if (hit) return this.landed(who, hit, hurt, { weight: how.weight, blunt });
     const { world, p } = who,
       led = Object.values(world.s.folks).some(F => F.leader === p.id),
       stop = blunt ? 1 : who.wear & WEAR.plates ? 0.55 : who.wear ? 0.8 : 1,
@@ -545,12 +560,103 @@ export class People {
     }
     return { who, dead, led };
   }
+  // What of somebody a blow from whoever is playing meets. They are helped: it always reaches something.
+  #strikes(who, st, yaw, d, { name, long, high }) {
+    const solid = this.crowd.solid(who.id);
+    if (!solid) return null;
+    const dx = (who.x - st.x) / (d || 1),
+      dz = (who.z - st.z) / (d || 1),
+      hit = solid.blow(
+        aimed(sweep(this.crowd.moves, name, long), st, yaw, {
+          x: who.x,
+          y: Math.max(who.y + 0.12, Math.min(who.y + high * (who.tall ?? 1), solid.high - 0.07)),
+          z: who.z,
+        }),
+      ) ?? {
+        part: 'chest',
+        side: 0,
+        x: who.x - dx * 0.2,
+        y: solid.mid[1],
+        z: who.z - dz * 0.2,
+        dx,
+        dy: 0,
+        dz,
+        when: 0,
+      };
+    return { ...hit, fx: dx, fz: dz };
+  }
+  // The same before it does: how long after the moment it should land it will meet mark.
+  reaches(mark, st, yaw, how) {
+    const o = this.brawls && this.list.find(o => o.id === mark.id);
+    return (o && this.#strikes(o, st, yaw, Math.hypot(o.x - st.x, o.z - st.z), how)?.when) || 0;
+  }
+  // Something from whoever is playing has met one of these: hit says what and where (solid.js), with fx, fz the way from them. The same answer as struck(), and
+  // part; stopped: it did no harm; rung: it struck iron.
+  landed(who, hit, hurt, { weight = 1, blunt = false, arrow = false } = {}) {
+    const { world, p } = who,
+      led = Object.values(world.s.folks).some(F => F.leader === p.id),
+      wear = Math.max(0, who.wear ?? 0),
+      stopped = hit.part === 'shield' || hit.part === 'blade',
+      down = this.fray.get(who.id)?.mode === 'down',
+      n = stopped ? 0 : hurt * through(hit.part, wear, blunt) * (down ? 2 : 1);
+    this.alarm(world, p.folk, who.x, who.z);
+    const dead = !stopped && world.strike(p, n);
+    if (dead) {
+      const a = Math.atan2(hit.fx, hit.fz),
+        back = Math.abs(wrap(a - who.yaw)) < 1.9; // over backwards, or on their face
+      this.lie(world, p, who.x, who.z, world.s.hour / 24, down ? who.yaw : back ? a : a + Math.PI);
+      const l = this.lying.at(-1);
+      if (l?.how.p === p) l.how.fall = down ? this.fray.get(who.id)?.fell : back ? 'front' : 'behind';
+      this.onDeath?.(who, led);
+    } else {
+      this.brawls.feel(who, hit, { weight, n, arrow });
+      const f = this.fray.get(who.id);
+      if (f && !stopped && p.health < 0.28) this.brawls.drop(f, hit);
+    }
+    return { who, dead, led, part: hit.part, at: hit, stopped, rung: rings(hit.part, wear) };
+  }
+  // A blow from whoever is playing is on its way to mark, and lands in so many seconds.
+  warn(mark, secs, st, { name, long, high, arrow }) {
+    const o = this.brawls && this.list.find(o => o.id === mark.id);
+    if (o)
+      this.brawls.warn(
+        o,
+        secs,
+        st.x,
+        st.z,
+        high,
+        arrow ? 0 : -Math.sign(sweep(this.crowd.moves, name, long).ways[0][1][0]),
+        arrow ? 0 : 0.35,
+        arrow,
+      );
+  }
+  // Whoever something small meets between p and q: { of, who, hit }, the nearest of them.
+  touch(p, q) {
+    let best = null;
+    for (const o of this.brawls ? this.list : []) {
+      if (o.dead || Math.abs(o.x - p[0]) > 2.5 || Math.abs(o.z - p[2]) > 2.5 || o.world.age(o.p) < 16)
+        continue;
+      const hit = this.crowd.solid(o.id)?.line(p, q);
+      if (hit && hit.k < (best?.hit.k ?? 9)) best = { of: this, who: o, hit };
+    }
+    return best;
+  }
+  // Somebody throws themselves at mark, going that way. Whether they went down.
+  tackled(mark, dx, dz) {
+    const o = this.brawls && this.list.find(o => o.id === mark.id);
+    if (!o) return null;
+    this.alarm(o.world, o.p.folk, o.x, o.z);
+    return this.brawls.floor(o, dx, dz) ? o : null;
+  }
   // One whose blow was turned aside: they have to find their feet again.
   stagger(o) {
     const f = this.fray.get(o.id);
     if (!f) return;
     f.wind = 0;
     f.next = 1.7;
+    f.stun = 1.2;
+    f.open = 1.4;
+    f.push = 2.6;
     f.back = 0.3;
     f.bx = Math.sin(f.yaw) * 0.8;
     f.bz = Math.cos(f.yaw) * 0.8;
@@ -574,8 +680,9 @@ export class People {
         !this.friend?.(o)
       )
         this.rouse(o, 'fight');
+    if (this.brawls) return this.brawls.update(list, dt, st);
     this.hunted = 0;
-    const packs = this.#packs(at, dt, st);
+    const packs = this.packs(at, dt, st);
     for (const [id, f] of this.fray) {
       const o = at.get(id);
       f.t += dt;
@@ -708,7 +815,7 @@ export class People {
     }
   }
   // Those who hunt together (`pack` in what their people are like) are moved together. Comes back as a list of them, and whether their leap has just arrived.
-  #packs(at, dt, st) {
+  packs(at, dt, st) {
     const all = new Map(),
       by = new Map(),
       was = this.prey ?? st,
@@ -718,7 +825,18 @@ export class People {
     this.prey = { x: st.x, z: st.z };
     for (const [id, f] of this.fray) {
       const o = at.get(id);
-      if (f.mode !== 'fight' || f.foe !== 'you' || !o || o.p.dead || f.t > f.end || st.out) continue;
+      if (
+        f.mode !== 'fight' ||
+        f.foe !== 'you' ||
+        !o ||
+        o.p.dead ||
+        f.stun > 0 ||
+        f.flat > 0 ||
+        f.back > 0 ||
+        f.t > f.end ||
+        st.out
+      )
+        continue;
       if (!o.world.def(o.p.folk).pack || Math.hypot(f.x - st.x, f.z - st.z) > 45) continue;
       (by.get(o.p.folk) ?? by.set(o.p.folk, []).get(o.p.folk)).push(f);
     }

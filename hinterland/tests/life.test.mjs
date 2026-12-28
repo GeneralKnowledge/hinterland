@@ -115,3 +115,46 @@ test('a gang that is sent to a road meets the cart it was sent for, and leaves a
   }
   assert.ok(sent > 5 && spared > 0 && met > sent * 0.4, `${met} of ${sent}, ${spared} spared`);
 });
+test('a cartload is worth more where it is wanted, less when much of it comes, and never more than it cost in the same place', async () => {
+  const { GOODS, buying, selling, spare } = await import('hinterland/js/life/goods.js'),
+    { Trade } = await import('base/trade.js'),
+    { Merchant } = await import('hinterland/js/life/merchant.js'),
+    set = net();
+  let stories = 0;
+  for (let seed = 1; seed < 13; seed++) {
+    const t = new Trade(set, null, seed, null, 200.09);
+    t.advance(260.09);
+    if (Merchant.score()(t) > 1) stories++;
+    for (const n of set.nodes)
+      for (const k in GOODS) {
+        const N = t.s.nodes[n.id],
+          much = Math.min(16, spare(n, N, k));
+        if (!much) continue;
+        const paid = buying(n, N, k, much),
+          after = { ...N, stock: { ...N.stock, [k]: N.stock[k] - much } };
+        assert.ok(selling(n, after, k, much) <= paid, `${n.name} ${k}`);
+        assert.ok(selling(n, N, k, 20) < 2 * selling(n, N, k, 10) + 2);
+      }
+  }
+  assert.ok(stories >= 3, `${stories} of 12 worlds have something for a merchant`);
+});
+test("a cart of one's own is robbed like any other", async () => {
+  const { Trade } = await import('base/trade.js'),
+    set = net();
+  let robbed = 0;
+  for (let seed = 1; seed < 9; seed++) {
+    const t = new Trade(set, null, seed, null, 200);
+    t.advance(230.1);
+    const G = t.s.gangs.find(g => g.men.length > 3 && !t.s.parties.some(p => p.gang === g.id));
+    if (!G) continue;
+    const p = t.cart(t.sides[0], G.x + 300, G.z);
+    p.load.wood = 10;
+    const q = t.raid(G, 0, 10);
+    q.goal = [p.x, p.z];
+    t.advance(230.12);
+    assert.ok(t.party(p.id) && p.x === G.x + 300, 'it stands where it was put');
+    t.advance(230.8);
+    if (t.party(p.id)?.load.wood !== 10) robbed++;
+  }
+  assert.ok(robbed > 1, `${robbed}`);
+});

@@ -42,13 +42,16 @@ export function hunt(
         m.wind = 0;
         m.rush = false;
         m.away = 0.55;
-        m.next = 1.7 + 2.2 * chance();
+        m.next = 2.4 + 2.6 * chance();
         if (d < 2.1) bites.push(m);
       }
     } else if (m.away > 0) {
       m.away -= dt;
-      [tx, tz] = [m.x + (m.x - prey.x) / d, m.z + (m.z - prey.z) / d];
-      v = 4.5;
+      // back, and still running along with whoever runs
+      const bx = ((m.x - prey.x) / d) * 4.5 + (prey.vx ?? 0),
+        bz = ((m.z - prey.z) / d) * 4.5 + (prey.vz ?? 0);
+      [tx, tz] = [m.x + bx, m.z + bz];
+      v = Math.min(run, Math.hypot(bx, bz));
     } else if (m.rush) {
       [tx, tz] = [prey.x, prey.z];
       v = run;

@@ -17,10 +17,12 @@ import { smooth, hash } from './random.js';
 
 const TICK = 0.12, // how often anything is worked out, in seconds
   PAD = 0.3; // what stands of the loop before it begins, see tools/make-nature.py
+// All of it together. Reuben found 1 a touch too loud, and the wind distracting (28 December 2026).
+export const ALL = 0.7;
 // How loud each loop is at its loudest, and how far it carries.
 export const LOUD = {
-    wind: 0.42,
-    leaves: 0.62,
+    wind: 0.26,
+    leaves: 0.48,
     rain: 0.6,
     crickets: 0.12,
     brook: 0.6,
@@ -185,7 +187,7 @@ export class Nature {
     s.connect(f).connect(p).connect(g).connect(this.wall);
     if (echo) {
       const w = c.createGain();
-      w.gain.value = echo;
+      w.gain.value = echo * ALL;
       g.connect(w).connect(this.sound.verb);
       s.onended = () => w.disconnect();
     }
@@ -227,7 +229,7 @@ export class Nature {
       { wind = 0, open = 1, leaves = 0, rain = 0, insects = 0, inside = 0, spots = [], calls = {} } = w,
       set = (l, v, k = 0.35) => l.gain.setTargetAtTime(v, now, k);
     this.wall.frequency.setTargetAtTime(16000 * (650 / 16000) ** inside, now, 0.4);
-    this.out.gain.setTargetAtTime(1 - 0.45 * inside, now, 0.4);
+    this.out.gain.setTargetAtTime(ALL * (1 - 0.45 * inside), now, 0.4);
     // A gust goes over from one side to the other: the right ear has it a moment later. Leaves answer to it more than the wind itself is heard.
     [0, 1].forEach(i => {
       const g = swell(this.t - i * 0.9, 3),

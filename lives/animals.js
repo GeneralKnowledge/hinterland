@@ -382,19 +382,37 @@ export class Animals {
       r.place = b.place(to);
     }
   }
-  // Out of this world: what the traveller takes or kills. Says whether there was one.
-  lost(h, what, why = null) {
-    const { b } = this;
+  // ---- what the traveller does. what: 't12', a cow, or 'hen', 'goat', ... of household h.
+  // Bought from them for coin; or taken, and then coin is 0 and `why` the event, if anybody knows of one. Says whether there was one.
+  leaves(h, what, coin = 0, why = null) {
+    const { L, b } = this,
+      { holds } = b.get(h);
     if (what[0] === 't') {
-      if (!b.is(what)) return false;
+      if (!b.is(what) || b.get(what).end !== null) return false;
+      const o = now(b.get(what).own);
+      if (coin && o?.[0] === 'h') h = o;
       b.end(what, why);
-      return true;
+    } else if (L.has(h, what) >= 1) this.#add(h, what, -1);
+    else return false;
+    if (coin) {
+      const to = b.get(h).holds;
+      to.coin = (to.coin ?? 0) + coin;
+      L.rest.coin += coin;
     }
-    if (!(this.L.has(h, what) >= 1)) return false;
-    this.#add(h, what, -1);
     return true;
   }
-  found(h, what, n = 1) {
-    this.#add(h, what, cap(n, 1, 20));
+  // Sold to them, given, or brought back. Says what it is called from now on.
+  comes(h, { kind, name = null, coat = 0, age = 3 * YEAR, bull = false }, coin = 0, why = null) {
+    const { L, b } = this;
+    coin = Math.min(coin, L.has(h, 'coin'));
+    if (coin) {
+      this.#add(h, 'coin', -coin);
+      L.rest.coin -= coin;
+    }
+    if (kind !== 'cow') return (this.#add(h, kind, 1), kind);
+    const t = this.#calf(h, h, b.day - age, { bull, why });
+    if (name) t.name = name;
+    t.more.coat = coat;
+    return t.id;
   }
 }

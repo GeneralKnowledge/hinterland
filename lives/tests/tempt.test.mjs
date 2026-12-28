@@ -72,8 +72,10 @@ test('the traveller may do both, and is remembered for it', () => {
   L.rest.tempt.keys.push(k);
   L.tempt.returns(k, L.you);
   assert.ok(!L.tempt.keys.includes(k));
-  for (let i = 0; i < 100; i++) L.step(); // nobody drags the stranger before the leader, and nothing breaks
-  assert.ok(!events(L, 'accused').some(e => e.to === L.you));
+  for (let i = 0; i < 100; i++) L.step();
+  // The stranger may be brought before the leader like anybody, and owes the fine: they have no household it could be taken from.
+  for (const e of events(L, 'punished').filter(e => e.to === L.you))
+    assert.ok(L.b.w.debts.some(d => d.why === e.id && d.n === e.n));
   adds(L);
 });
 

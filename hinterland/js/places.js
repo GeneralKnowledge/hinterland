@@ -182,24 +182,32 @@ export class Places {
     for (const l of W.w.loads)
       if (l.by === i) {
         const day = (k * 6) / 100,
+          led = this.city.g.haulage?.has(`${this.city.name} ${i}`), // then it is not on their own back
+          room = led ? ((i % 5) - 2) * 3.4 : 0, // for a cart beside another cart
+          gear = led ? GEAR.none : GEAR.pack,
           gone = l.out - (from ?? day);
         if (gone > 0.06 || gone < -0.14) continue;
         if (gone > 0) {
           const [r, a, street] = l.from in SOURCES ? SOURCES[l.from] : SOURCES.gate;
-          return { r, a, act: 'interact', gear: GEAR.none, street };
+          return { r, a: a + room / r, act: 'interact', gear: GEAR.none, street };
         }
         const p = this.of[l.to];
         if (!p)
           return {
             r: SOURCES.brewhouse[0],
-            a: SOURCES.brewhouse[1],
+            a: SOURCES.brewhouse[1] + room / 97,
             act: 'interact',
-            gear: GEAR.pack,
+            gear,
             street: 97,
           };
+        if (led) {
+          // the donkey stays in the street, and what it has brought is taken off before the door
+          const [r, a] = this.polar(p, ...p.plan.door[0]);
+          return { r, a, act: 'interact', gear, street: p.turn ? 219 : 97, yaw: p.yaw + Math.PI };
+        }
         const s = p.plan.spots,
           q = s.look?.[1] ?? s.ostler?.[2] ?? s.server[0];
-        return this.#in(l.to, q, 'interact', { gear: GEAR.pack });
+        return this.#in(l.to, q, 'interact', { gear });
       }
     return null;
   }

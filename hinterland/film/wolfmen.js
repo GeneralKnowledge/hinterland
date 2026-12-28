@@ -142,9 +142,12 @@ const list = [
     cam: move.push({ on: 'bear', part: 'face', size: 1.8, by: 0.6, side: 30, rise: -8, fov: 26, frame: [0, 0.1] }),
   },
   {
-    // he looks up at it, and roars back
-    ...dawn({ name: 'back', seconds: 5, stop: 1.8, hand: 0.8 }, { man: him(2, t => ({ fray: 'fight', roar: t > 1.5 && t < 4.2 ? 1 : 0, look: 0 })), big: it('stand') }),
-    cam: move.push({ on: 'one', part: 'face', size: 1.3, by: 0.5, side: -28, rise: -4, fov: 26, frame: [0, 0.12] }),
+    // past its shoulder: down on all fours, and up out of that into a roar
+    ...dawn({ name: 'back', seconds: 5, stop: 2.8, hand: 1 }, { man: him(2, t => ({ act: 'idle-a', fours: t < 1.1, roar: t > 1.4 ? 1 : 0 })), big: it('stand') }),
+    cam: [
+      { at: [1.25, 1.75, -3.9], look: [0.1, 1.15, 2], fov: 30, focus: 5.8 },
+      { at: [1.2, 1.7, -3.7], look: [0.1, 1.2, 2], fov: 21, focus: 5.6 },
+    ],
   },
   // --- VI. The fight. It is stronger than he is.
   {

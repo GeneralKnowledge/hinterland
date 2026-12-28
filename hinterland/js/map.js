@@ -13,6 +13,7 @@ import { spots } from 'valley/js/folk.js';
 import { shares, reach, bend, LAKE, RING, CITIES, rise, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
 import { lived, L as lone, ask } from './lone.js';
 import { stood, G as stead } from './steading.js';
+import { sunk, pool, G as spring } from './oasis.js';
 
 // out.hue: above 0 how thick the wood is; below 0 there is sand, all of it from -1 on, and beyond that how red it is.
 // out.rock: as each land has it.
@@ -380,9 +381,17 @@ export function sample(x, z, T = clock.T) {
     if (out.hue > 0) out.hue *= 1 - lone.clear;
   }
   h = stood(x, z, h);
+  if (sand > 0.9) h = sunk(x, z, h);
+  else spring.green = 0;
   out.rock = rock;
+  if (spring.green > 0) watered(out);
   if (stead.clear > 0) worked(out);
   return (out.h = h);
+}
+// Where water comes up in the sand.
+function watered(o) {
+  o.hue = lerp(o.hue, 0.03, spring.green);
+  o.rock = spring.wet > 0 ? -spring.wet : o.rock * (1 - spring.green);
 }
 // Where a few families have cleared and dug the ground, and carried water to it where it was sand.
 function worked(o) {
@@ -424,7 +433,13 @@ where.over = (game, x, z, h, T) => {
 };
 // Where somebody lives alone, in the woods or by a lake.
 function home1(o, x, z, y, g) {
-  if (g < 2) return stood(x, z, y);
+  if (g < 2) {
+    y = stood(x, z, y);
+    if (g === ERG) return y;
+    y = sunk(x, z, y);
+    if (spring.green > 0) watered(o);
+    return y;
+  }
   y = lived(x, z, y);
   if (lone.worn > 0 && o.rock > -0.05) o.rock = lerp(o.rock, 0.24, lone.worn);
   if (lone.clear > 0 && o.hue > 0) o.hue *= 1 - lone.clear;
@@ -464,5 +479,6 @@ export function water(x, z) {
     return verdure.water(x, z);
   }
   if (w[WEALD] > 0.99) return weald.water(x, z);
+  if (w[ASHLAR] > 0.9) return pool(x, z);
   return -Infinity;
 }

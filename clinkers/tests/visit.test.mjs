@@ -73,7 +73,7 @@ const ways = {}; // by mountain; the same world each time
 const quiet = { slap() {}, clang() {}, thud() {}, step() {} };
 function enter(w, hints = [], chance = () => 0.5, o = w.list[0]) {
   // as the page does it: they have heard the steps on the hill
-  o.stranger = { at: o.s.door, loud: true };
+  o.stranger = { at: o.s.door, noise: 1 };
   for (let i = 0; i < 24; i++) {
     w.advance(w.now + 0.4 / DAY);
     o.notice();
@@ -274,4 +274,24 @@ test('the one who looks out is gone as soon as one looks that way', () => {
   if (process.env.WHO) console.log({ shown, t });
   assert.ok(t < 20, 'it stayed');
   assert.ok(shown < 2, `in view for ${shown} s`);
+});
+test('all they go by is the noise: hardly any raises no alarm, until one is right beside them', () => {
+  const run = noise => {
+    const w = world(),
+      o = w.list[0];
+    o.stranger = { at: o.s.door, noise };
+    for (let i = 0; i < 40; i++) (w.advance(w.now + 0.4 / DAY), o.notice());
+    const n = () => o.own.filter(p => ['bolt', 'lurk', 'shadow'].includes(p.act?.k)).length;
+    const far = n();
+    const p = o.own.find(p => p.act?.path && !['wood', 'slag'].includes(p.act.k));
+    o.stranger.at = p.act.path.at(-1);
+    o.stranger.noise = noise * 5;
+    for (let i = 0; i < 60; i++) (w.advance(w.now + 0.4 / DAY), o.notice());
+    return [far, n(), o.own.length, !!o.stranger.told];
+  };
+  const [a, b, n] = run(1);
+  assert.ok(a > n * 0.8 && b > n * 0.8, 'steps are heard');
+  const [c, d, , told] = run(0.02);
+  assert.equal(c, 0);
+  assert.ok(d > 0 && told, 'one came right up to them and nobody minded');
 });

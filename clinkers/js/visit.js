@@ -20,8 +20,9 @@ export const KIT = [
 export { ROOM };
 export class Visit {
   // sound: base/sound.js; hint(text, seconds); out(): they are out of the crack again.
-  constructor(warren, { sound, hint, out, chance = Math.random }) {
-    Object.assign(this, { w: warren, sound, hint, out, chance });
+  // tread: how much noise their steps make, 1 as people do.
+  constructor(warren, { sound, hint, out, chance = Math.random, tread = 1 }) {
+    Object.assign(this, { w: warren, sound, hint, out, chance, tread });
     this.hole = new Hole(warren.rock);
     const [x, y, z] = metres(warren.s.door);
     this.p = { x, y, z, yaw: Math.PI, pitch: -0.1 };
@@ -42,7 +43,7 @@ export class Visit {
     };
     this.ground = { h: (x, z) => this.hole.stand(x, this.p.y, z) ?? this.p.y, rock: () => 1, step: 0.62 };
     this.near = [{ d: { x: 0, y: 0, z: 0, yaw: 0 }, solids: [], shape: this.tight }];
-    this.w.stranger ??= { at: warren.s.door, loud: false };
+    this.w.stranger ??= { at: warren.s.door, noise: 1 };
   }
   #once(id, text) {
     if (this.said.has(id)) return;
@@ -309,7 +310,7 @@ export class Visit {
     const { p, body, w } = this,
       c = w.rock.near(this.#cell(), 3);
     if (c >= 0) w.stranger.at = c;
-    w.stranger.loud = Math.hypot(body.vx, body.vz) > 3;
+    w.stranger.noise = this.tread * (Math.hypot(body.vx, body.vz) > 3 ? 1.25 : 1);
     if ((this.due = (this.due ?? 0) - dt) < 0) {
       this.due = 0.4;
       w.notice();

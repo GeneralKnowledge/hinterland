@@ -62,6 +62,7 @@ export const HALLS = {
 }; // half as wide, half as deep, how high, in cells
 const WIDE = { forge: 3, furnace: 3, hoard: 3, cathedral: 4 }; // what is hauled there needs a wider way: the only ones a person can crawl along
 const HEAR = 50, // how far off steps are heard once the first alarm is over, in cells
+  FAINT = 0.3, // how much noise it takes for word to go round
   ALARM = 90, // seconds in which nobody at all shows itself, wherever it is
   QUIET = ['bolt', 'lurk', 'peek', 'shadow'];
 export const DOOR = [48, 14, 0]; // where the crack in the hillside is
@@ -85,7 +86,7 @@ export class Warren {
       this.#found();
     }
     this.id = this.s.id;
-    this.stranger = null; // somebody from above who is in here now: { at, loud }, set by whoever draws the game
+    this.stranger = null; // somebody from above who is in here now: { at, noise }, set by whoever draws the game
     this.world = null;
   }
   save() {
@@ -2176,18 +2177,12 @@ export class Warren {
   // ---------------------------------------------------------------- somebody from above is here now
   // They are never to be seen. From the first step in the crack word goes round: the fires are covered, what they are proud of goes with them,
   // and whoever can hear the steps runs, up the wall and into a hole, and is as quiet as it can be until the steps are far away.
-  // Whoever draws the game sets `stranger` ({ at: cell, loud }) and asks for this a few times a second.
+  // Whoever draws the game sets `stranger` ({ at: cell, noise }) and asks for this a few times a second. All they go by is the noise: 1 is somebody
+  // walking, more is running, and what is less than FAINT raises no alarm and is heard only close by. Whoever is come upon warns the others.
   notice() {
     const { stranger: x, s } = this;
     if (!x) return;
-    if (!x.told) {
-      x.told = true;
-      x.since = s.now;
-      for (const t of s.things.filter(t => t.at === 'hoard')) {
-        const p = this.own.filter(p => this.grown(p)).sort((a, b) => far(a.at, x.at) - far(b.at, x.at)).at(-1); // prettier-ignore
-        if (p) ((t.at = p.id), (t.hid = true));
-      }
-    }
+    if (!x.told && x.noise >= FAINT) this.#warn();
     // whoever is out for wood waits in the wood until it is over
     for (const { act: a } of s.people)
       if (['wood', 'slag'].includes(a?.k) && s.now > a.t0 + a.walk) a.t1 = Math.max(a.t1, s.now + 20);
@@ -2198,13 +2193,24 @@ export class Warren {
       .filter(([d]) => d < this.#earshot())
       .sort((a, b) => a[0] - b[0]);
     for (const [, p] of l.slice(0, 5)) {
+      if (!x.told) this.#warn();
       this.stop(p);
       this.#bolt(p);
     }
   }
+  // Word goes round: for a while nobody shows itself anywhere, and what they treasure goes with them.
+  #warn() {
+    const { stranger: x, s } = this;
+    x.told = true;
+    x.since = s.now;
+    for (const t of s.things.filter(t => t.at === 'hoard')) {
+      const p = this.own.filter(p => this.grown(p)).sort((a, b) => far(a.at, x.at) - far(b.at, x.at)).at(-1); // prettier-ignore
+      if (p) ((t.at = p.id), (t.hid = true));
+    }
+  }
   #earshot() {
     const { stranger: x, s } = this;
-    return s.now < x.since + ALARM ? 1e9 : x.loud ? HEAR + 12 : HEAR;
+    return s.now < x.since + ALARM ? 1e9 : HEAR * x.noise;
   }
   // Up and away, to the nearest hole that is not towards the steps.
   #bolt(p) {

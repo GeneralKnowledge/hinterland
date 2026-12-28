@@ -157,7 +157,7 @@ export class Inside {
     for (const r of s.rooms) if (r.kind === 'hoard' || r.kind === 'nests') l.push({ id: 'r' + r.id, at: r.at + 3 * W, c: r.kind === 'hoard' ? [1.5, 1.0, 0.5] : [0.5, 0.3, 0.13], r: 6, big: 0 }); // prettier-ignore
     for (const c of this.lamps) l.push({ id: 'l' + c, at: c, c: [0.8, 0.44, 0.17], r: 5, big: 0 });
     // Somebody is in here: every fire is covered and every lamp is out, as if there had been nobody for a hundred years.
-    if (this.w.stranger) for (const f of l) f.c = f.c.map(v => v * (f.r > 6 ? 0.03 : 0));
+    if (this.w.stranger?.told) for (const f of l) f.c = f.c.map(v => v * (f.r > 6 ? 0.03 : 0));
     for (const t of s.camp?.items ?? []) if (t.kind === 'lamp' && t.at === 'here') l.push({ id: 'c' + t.id, at: this.#cell([t.p[0], t.p[1] + 0.4, t.p[2]]), c: [1.5, 0.95, 0.5], r: 9 }); // prettier-ignore
     l.push({ id: 'day', at: cell(48, 16, 1), c: this.day ?? [0.9, 1.05, 1.2], r: 7, big: 0 });
     return l;
@@ -197,7 +197,7 @@ export class Inside {
       }
     }
     // what stands there
-    const out = w.stranger ? -0.4 : 0; // nothing glows any more
+    const out = w.stranger?.told ? -0.4 : 0; // nothing glows any more
     for (const q of s.spots) {
       const p = q.kind === 'sit' || q.kind === 'nest' ? metres(q.at) : q.thing;
       if (q.kind !== 'perch') this.#put(q.kind, p, q.yaw, 1, [0.3, out, 0, 0], 120);

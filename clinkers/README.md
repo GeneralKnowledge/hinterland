@@ -39,6 +39,8 @@ other, and they fight in the cathedral (`war`) until too many are dead, a leader
 
 ## Going in
 
+What they notice is only `stranger.noise` (1 is walking), set in one place, `TREAD` in main.js; see `notice()` in warren.js.
+
 Nobody is to be seen, ever; that is the whole point (Reuben, 28 December 2026). `warren.stranger` is set before anybody is in: fires are covered,
 treasures carried off, everybody runs (`bolt`) to a hiding hole (`loft`) that no person can reach or look into, and keeps quiet (`lurk`) or goes
 along unseen (`shadow`) through burrows one cell wide. Nothing else may be dug near those (`#secret`). `camp()` is what somebody leaves there:

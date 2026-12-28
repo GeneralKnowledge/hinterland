@@ -225,15 +225,21 @@ let visit = null,
   gone = null; // out for some days: { to: the day they come back, t: seconds since }
 const $black = el('<div id="black"></div>'),
   ACTS = ['camp', 'off', 'board', 'lamp'];
+const TREAD = 1; // how much noise the visitor's steps make: all that anybody in there goes by
 function goIn(back) {
   choose(null);
   // they have heard the steps on the hill before anybody is in
-  w.stranger = { at: w.s.door, loud: true };
+  w.stranger = { at: w.s.door, noise: TREAD };
   for (let i = 0; i < 24; i++) {
     peaks.advance(peaks.now + 0.4 / DAY);
     w.notice();
   }
-  visit = new Visit(w, { sound, hint: (t, s) => shell.hint(t, s), out: () => setTimeout(cameOut, 0) });
+  visit = new Visit(w, {
+    tread: TREAD,
+    sound,
+    hint: (t, s) => shell.hint(t, s),
+    out: () => setTimeout(cameOut, 0),
+  });
   document.body.classList.add('visiting');
   shell.hands.grab = true;
   shell.hint(

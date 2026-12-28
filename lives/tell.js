@@ -107,6 +107,8 @@ export class Teller {
         defaulted: () => [W(e.by), ' still can’t pay back what they owe ', W(e.to), '.'],
         forgave: () => [W(e.by), ' forgives ', W(e.to), '.'],
         quarrel: () => [W(e.by), ' has words with ', W(e.to), e.more?.over ? ` about ${e.more.over}.` : '.'],
+        madeup: () => [W(e.by), ' and ', W(e.to), ' make up.'],
+        turnedaway: () => [W(e.by), ' will not make up with ', W(e.to), '.'],
         madegood: () => [W(e.by), ` makes it good with ${n()} to `, W(e.to), '.'],
         hushed: () =>
           e.n

@@ -898,10 +898,10 @@ function path(m, A, B) {
     W = [[A.r, A.a]];
   let a = A.a;
   // inside a house one goes by its door: out of the one, and into the other
-  const same = A.via && B.via && A.place && A.place === B.place, // in the tavern, say, from the door to a stool
-    out = A.via && !same ? [...A.via].reverse() : [],
-    into = B.via && !same ? B.via : [];
-  if (same) {
+  const within = A.via && B.via && A.place === B.place && (A.place || A.via === B.via),
+    out = A.via && !within ? A.via.toReversed() : [],
+    into = B.via && !within ? B.via : [];
+  if (within) {
     if (Math.abs(A.r - B.r) + Math.abs(wrap(A.a - B.a)) > 1e-6) W.push(A.via.at(-1));
     W.push([B.r, B.a]);
     return along(W);

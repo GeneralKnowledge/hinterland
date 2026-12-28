@@ -133,6 +133,18 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | Speed | A square of country: about 1.5 ms a day. All trade: under 3 ms a day. Six years pass in one and a half seconds |
 | When something breaks | A square or a valley that can't be read is grown again from its seed; a whole game that can't be read is put aside; the page says so |
 
+## The tidy after 0.1 (Reuben, 28 December 2026: "Yes, towns first, then people")
+
+Old saves need not open, and where two parts do one job the better one stays. What went, and where its idea lives now:
+
+- **A town's people, food, houses and hunger were kept twice**, in `base/trade.js` for the roads and in `base/world.js` for the streets, and never agreed. The book is now the
+  node in trade.js, because it goes on when nobody is near. In a town that has one, world.js no longer grows, eats, builds, starves, settles or empties by itself: it only says
+  who the people are. Their work, families, illness, creeds, feuds and what they carry off go on, and are written into the book.
+- **Villages taking each other in small wars** (world.js) stays for places that are on no trade road. Whose a town is, is settled between the crowns (trade.js), and towns of one crown, or of
+  crowns at peace, do not raid each other. A banner on the pole shows whose it is; the one at the great house is still that of the people themselves.
+- **Lamath is no trade town any more**: two or three old ones who want nothing from anybody were counted as fifty people making iron.
+- **All villages were one layout**, because it was drawn from the length of their id. `plots()` in `base/homes.js` now lets each grow from where it lies.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

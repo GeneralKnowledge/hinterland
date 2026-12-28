@@ -128,6 +128,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Those who were sent away, at their fires | who and why, `lives/law.js`; bodies, day and words, `js/outcasts.js` | asks `g.outcasts`: `camps`, `glade` (where a new fire may be) |
 | The animals people keep: whose each one is, those that have got out, and those the traveller has | `js/keeping.js`; those in the pens of homesteads, in the walled pastures of hamlets and in city stables, `js/pens.js`; strays in the village pound, `#pound` there; for Birchholt and Ashcote `js/village/stock.js` with `lives/animals.js`, for everybody else `base/herds.js` | asks `g.yard`: `find`, `card`, `fate`, `take`, `lead`, `put`, `stray`, `home`, `mark`, `makes` |
 | Donkeys and carts for the loads in the cities | `js/haulage.js`; what is sent where, `base/workshops.js` | anybody may add to `g.haulage.who`; `has(id)` says whether a donkey is with them. For the roads, `g.yard.teams` |
+| How many live in each of the towns on the trade roads, their food, houses, hunger and whose they are | `s.nodes` in `base/trade.js`, always | near it, the same numbers are what `base/world.js` shows and changes (`book()` in trade.js, `share()` in world.js): whoever is killed, comes or goes in the street is written there, and there are as many people to meet as it says. Birchholt and Ashcote are counted by `js/village.js`, which writes them in |
 | Carts, gangs, garrisons, rulers, wars | `base/trade.js`, one `Trade` for the whole map | the same (`hit`, `settle`, `plunder`, `fell`) |
 | The court of each city: its great houses, who has which post, who is really obeyed, who comes next | `base/court.js`, one `Court` for each side (`trade.court(side)`, saved in `trade.s.sides[side].court`); their bodies, voices and what the traveller can do with them, `js/court.js` (`city.hall`) | asks `holder(post)`, `regent`, `ruler`, `power()`, `will(post)`, `c.reigns`; a new backer goes into `c.backers` |
 | People who live in the wild: which bands there are, what they have come to believe and do | `base/bands.js` (`trade.bands`, saved in `trade.s.bands`) | the same (`of`, `takeIn`, `leaves`) |
@@ -209,7 +210,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   built a shrine, where followers then gather. Whether anybody believes them is `lives/faith.js` as for everybody else; it never makes it rain.
   The same page lets them foretell something, pay somebody to be on their side, join what others began and ask to lead it (`lives/omens.js`, `lives/company.js`).
   Beggars and orphans come to the two places (`lives/poor.js`); whoever is fed often enough can be asked along, and `js/following.js` has them walk where the traveller walked.
-  What is not joined: their food and coin, the store `base/world.js` keeps for the same place, and that place in `base/trade.js` are still three.
+  How many they are and how many of them go hungry is written into the book of the roads (`#told`). What is not joined yet: what lies in the households'
+  own stores and purses is only in `lives/`, and what the roads bring there is only the market's.
 - `js/nerve.js` has the year of the wild animals: who is heard when, and how few packs of wolves dare to come at people.
 - `js/wilds.js` says where in the forest there are bears (one square of 900 m in four, far from houses and the lake, asleep in winter), and brings owls,
   bats and squirrels to wherever the traveller is (`base/wild.js`). A dead bear is remembered in `st.book.wild.bears`; another comes after two years.

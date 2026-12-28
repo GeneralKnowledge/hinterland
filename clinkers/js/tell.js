@@ -91,6 +91,8 @@ export class Teller {
         return `${n} came home from the wood with ${w}.`;
       case 'sunstruck':
         return `${n} stayed out too long and the sun dried it half to a husk.`;
+      case 'carved':
+        return `${n} cut it into the wall for everybody to see.`;
       case 'toy':
         return `${n} made ${w}.`;
       case 'breach':
@@ -291,7 +293,7 @@ export class Teller {
       q = this.peaks.who(a.whose),
       l = {
         dig: 'Digging', char: 'Burning charcoal', smelt: `Smelting ${a.metal}`, cook: 'Stirring the kettle', tend: 'Picking mushrooms', sow: 'Setting the bed', nurse: 'Sitting with what grows in the bed', lift: `Fetching ${this.who(a.dead)}, who is dead`, bury: `Carrying ${this.who(a.dead)} back to the bed`,
-        wood: 'Out for wood, while it is dark', slag: 'Carrying slag out', bail: 'Bailing out water', mend: 'Mending what was broken', eat: a.raw ? 'Eating raw mushrooms' : 'Eating', sleep: 'Asleep', sit: a.how === 'drum' ? 'Drumming' : 'Sitting with the others', gaze: 'Looking at what they have made', stand: 'Standing about', bout: `Fighting ${this.who(a.foe)}`, fight: `Fighting ${this.who(a.foe)}`,
+        wood: 'Out for wood, while it is dark', slag: 'Carrying slag out', bail: 'Bailing out water', mend: 'Mending what was broken', hone: q ? `Beating the dents out of ${q === p ? 'its own' : q.name + '’s'} ${WORD[a.kind]}` : 'Sharpening', carve: 'Cutting pictures into the wall', eat: a.raw ? 'Eating raw mushrooms' : 'Eating', sleep: 'Asleep', sit: a.how === 'drum' ? 'Drumming' : 'Sitting with the others', gaze: 'Looking at what they have made', stand: 'Standing about', bout: `Fighting ${this.who(a.foe)}`, fight: `Fighting ${this.who(a.foe)}`,
         charge: 'Running at them', hide: 'Hiding', visit: 'Looking round, as a guest', flee: 'Running for home', fit: 'In a rage', stare: 'Staring at you', dazzled: 'Blinded by your lamp', creep: 'Creeping up on you', chase: 'After you', strike: 'Striking at you',
         forge: a.make === 'kit' && q ? `Making ${q === p ? 'its own' : q.name + '’s'} ${WORD[a.kind]}` : { pick: 'Forging a pick', blade: 'Forging a blade', toy: 'Making something small' }[a.make], crave: { work: 'Making it at last', shout: 'Shouting for what it needs', take: 'Taking what it needs', odd: 'Looking for something odd', stash: 'Hiding stores', guard: 'Guarding its hole', feed: 'Feeding the fire', hush: 'Hiding hammers' }[a.what],
       }[a.k]; // prettier-ignore

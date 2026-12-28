@@ -35,6 +35,7 @@ const stage = new Stage(document.getElementById('view'), { sample: () => 0, out:
 let peaks, tell, inside, w, chosen, follow = false, speed = 0, still = false; // prettier-ignore
 const own = { tGlow: { value: null }, uGlowSize: { value: new THREE.Vector3(1, 1, 1) }, uCut: { value: new THREE.Vector4() }, uHole: { value: new THREE.Vector3() } }, // prettier-ignore
   zero = { x: 0, y: 0, z: 0 },
+  lamp = { at: [0, 0, 0], c: [0.17, 0.15, 0.13], r: 9 }, // a little light where one looks, for those who work in the dark
   made = new Map();
 
 // ------------------------------------------------------------------ which mountain, and what is looked at
@@ -54,7 +55,7 @@ function mountain(o) {
     ambient: [0.085, 0.08, 0.085],
     fog: [0.012, 0.011, 0.014],
     thick: 0.004,
-    lamps: [],
+    lamps: [lamp],
   });
   hall(o.s.rooms[0]);
   halls();
@@ -210,6 +211,7 @@ function update(dt) {
   // whatever stands between the eye and the place it looks at is left out
   const d = [Math.sin(st.yaw) * c, -Math.sin(st.pitch), Math.cos(st.yaw) * c];
   own.uCut.value.set(...d, d[0] * st.x + d[1] * st.y + d[2] * st.z + Math.min(st.room, st.far * 0.8));
+  lamp.at = [st.x + d[0] * 1.5, st.y + 1.2, st.z + d[2] * 1.5];
   stage.U.uTime.value += dt;
   stage.exposure = stage.U.uExp.value = 1.35;
   if ((tick -= dt) < 0) {
@@ -221,6 +223,29 @@ function update(dt) {
   }
 }
 const draw = full => stage.draw(0, { full });
+
+// What is heard: whoever hammers or digs near the place that is looked at, and the fires.
+let beat = 0;
+function noises(dt) {
+  if ((beat -= dt) > 0) return;
+  beat = 0.42 + Math.random() * 0.12;
+  const near = p =>
+      clamp(1.15 - Math.hypot(p[0] - st.x, p[1] - st.y, p[2] - st.z) / 9, 0, 1) *
+      clamp(12 / (st.far + 6), 0.2, 1),
+    pan = p => clamp(((p[0] - st.x) * Math.cos(st.yaw) - (p[2] - st.z) * Math.sin(st.yaw)) / 6, -0.8, 0.8);
+  let fire = 0;
+  for (const f of inside.fires()) fire = Math.max(fire, near(metres(f.at)));
+  sound.burn(fire * 0.6);
+  sound.update({ gust: 0.05, storm: 0, inside: 1, slide: 0, high: 0, hum: 0, bed: 0.3 });
+  let n = 0;
+  for (const { p, at } of inside.seen) {
+    const k = p.act?.k,
+      v = near(at);
+    if (v < 0.05 || n > 2 || w.where(p, w.s.now).moving || Math.random() < 0.35) continue;
+    if (['forge', 'mend', 'hone'].includes(k)) (n++, sound.clang(v * 0.55, pan(at)));
+    else if (k === 'dig' || k === 'carve') (n++, sound.knock(v * 0.4, pan(at)));
+  }
+}
 
 // ------------------------------------------------------------------ fingers and mouse
 const view = document.getElementById('view'),
@@ -395,6 +420,7 @@ if (!window.BASE_TEST)
   stage.run(dt => {
     if (!shell.paused) {
       update(dt);
+      noises(dt);
       draw(false);
     }
   });

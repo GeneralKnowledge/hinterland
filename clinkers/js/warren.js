@@ -18,6 +18,7 @@ const dY = W,
   // What makes a body broad, and what makes it long: hours of the one and of the other, by what is done.
   HEAVY = {
     dig: 1,
+    carve: 0.25,
     smelt: 1,
     char: 0.8,
     wood: 1,
@@ -32,6 +33,8 @@ const dY = W,
   },
   FINE = {
     forge: 0.65,
+    hone: 0.5,
+    carve: 0.4,
     crave: 1.6,
     cook: 0.8,
     tend: 0.9,
@@ -619,7 +622,13 @@ export class Warren {
       if (h.bars.copper > 1 && p.craft.forge > 0.35) l.push(['toy', 0.45 + 0.4 * p.temper.proud, () => take([['bar.copper', 1]], back => this.#go(p, 'forge', anvil.at, 36, { spot: anvil.id, back, make: 'toy' })), 'forge']); // prettier-ignore
     }
     // whoever has nothing made to measure, or has grown out of it, is measured; diggers first, and the bold when there is a threat
-    if (anvil && s.heads && h.coal > 0 && p.craft.forge > 0.2 && h.bars.iron > 2) {
+    if (
+      anvil &&
+      s.heads &&
+      h.coal > 0 &&
+      p.craft.forge > 0.2 &&
+      h.bars.iron + h.bars.copper + h.bars.murk > 2
+    ) {
       const k = this.#wanting();
       if (k) l.push(['kit', 0.95 + 0.5 * p.long, () => take([['bar.' + k.metal, k.bars], ['coal', 1]], back => this.#go(p, 'forge', anvil.at, 70 + 40 * k.bars, { spot: anvil.id, back, make: 'kit', kind: k.kind, metal: k.metal, bars: k.bars, whose: k.p.id })), 'forge']); // prettier-ignore
     }
@@ -640,6 +649,12 @@ export class Warren {
           'tend',
         ]);
     }
+    // when nothing is wanting there is still a smith who can't leave a thing alone, and there is always more wall
+    if (anvil && s.heads) {
+      const [o, k] = this.#worst();
+      if (k) l.push(['hone', 0.35 + 0.5 * k.wear + 0.3 * p.craft.forge, () => this.#go(p, 'hone', anvil.at, 45, { spot: anvil.id, whose: o.id, kind: k.kind }), 'forge']); // prettier-ignore
+    }
+    if (this.#doing('carve') < n * 0.3) l.push(['carve', 0.3 + 0.3 * p.temper.proud, () => this.#carve(p), 'dig']); // prettier-ignore
     const dead = s.bones.find(b => !b.by && this.day - b.day > 0.15);
     if (dead && s.spots.some(q => q.kind === 'cradle')) l.push(['bury', 1.9 + 0.6 * p.temper.kind, () => { dead.by = p.id; const c = this.rock.near(dead.at, 3); if (c >= 0 && this.#go(p, 'lift', c, 6, { dead: dead.id })) return true; dead.by = null; dead.day += 1; return false; }, 'haul']); // prettier-ignore
     const at = s.works.length && this.#doing('dig');
@@ -865,6 +880,21 @@ export class Warren {
         const q = s.spots.find(q => q.id === a.spot);
         if (q) q.broken = false;
         if (a.heads) s.heads = 1;
+        break;
+      }
+      case 'hone': {
+        const o = s.people.find(o => o.id === a.whose),
+          k = o?.kit[a.kind];
+        if (k) k.wear = Math.max(0, k.wear - 0.25 - 0.3 * p.craft.forge);
+        if (o && o !== p) this.#tie(o, p, 0.02);
+        learn('forge', 0.002);
+        break;
+      }
+      case 'carve': {
+        // mostly rings and teeth; now and then what is on its mind
+        s.made.carved = (s.made.carved ?? 0) + 1;
+        const e = this.#r('carved') < 0.06 && this.heaviest(p, this.mood(p) > 0);
+        if (e) this.#feel(p, 0.08, this.event('carved', { by: p.id, what: a.hall, w: 1 }, [e]));
         break;
       }
       case 'slag':
@@ -1285,7 +1315,40 @@ export class Warren {
         : h.bars.copper >= b.bars + 3 && b.kind === 'helm' && b.p.temper.proud > 0.6
           ? 'copper'
           : 'iron';
+    // when there is no iron it is made of what there is
+    if (h.bars[b.metal] < b.bars) b.metal = ['murk', 'copper'].find(m => h.bars[m] >= b.bars) ?? b.metal;
     return h.bars[b.metal] >= b.bars ? b : null;
+  }
+  // Whose armour or claws are the most worn, and which piece, as long as nobody has it in hand.
+  #worst() {
+    let b = [],
+      m = 0.05;
+    for (const o of this.own)
+      for (const k of Object.values(o.kit))
+        if (
+          k.wear > m &&
+          !this.s.people.some(q => q.act?.k === 'hone' && q.act.whose === o.id && q.act.kind === k.kind)
+        )
+          ((m = k.wear), (b = [o, k]));
+    return b;
+  }
+  // Goes to a bare piece of wall in one of the halls and cuts something into it.
+  #carve(p) {
+    const { rock, s } = this,
+      hall = this.#of('carve', s.rooms),
+      [a, b] = hall.half;
+    for (let i = 0; i < 6; i++) {
+      const t = 6.283 * this.#r('carve'),
+        c = rock.near(
+          hall.at + Math.round(Math.cos(t) * (a - 0.5)) + Math.round(Math.sin(t) * (b - 0.5)) * W * H,
+          2,
+        );
+      if (c < 0 || s.spots.some(q => far(q.at, c) < 2)) continue;
+      const side = [[1, 0], [W * H, 1], [-1, 2], [-W * H, 3]].filter(([d]) => rock.k[c + d] !== OPEN && rock.k[c + d + dY] !== OPEN); // prettier-ignore
+      if (!side.length || rock.k[c + dY] !== OPEN) continue;
+      return this.#go(p, 'carve', c, 50, { yaw: ((1 - side[0][1]) * Math.PI) / 2, hall: hall.id });
+    }
+    return false;
   }
   #fitted(p, a) {
     const o = this.s.people.find(o => o.id === a.whose),
@@ -1491,7 +1554,7 @@ export class Warren {
       .sort((a, b) => a[1] - b[1]);
     if (!busy('vein')) for (const [m, q] of low) if (q < 12 && this.#vein(m, s.crave === m ? s.craveWhy : null)) break; // prettier-ignore
     // when there is nothing to dig for they dig all the same
-    if (!s.works.length && s.made.dug < 12000 && n > 8 && this.#r('galleries') < 0.6) {
+    if (!s.works.length && s.made.dug < 45000 && n > 8 && this.#r('galleries') < 0.6) {
       const to = cell(
           10 + Math.floor((W - 20) * this.#r('galleries')),
           5 + Math.floor((H - 18) * this.#r('galleries')),

@@ -18,7 +18,7 @@ gives what they knew, and their grudges, to the next that grows there.
 - `js/shapes.js`, `js/folk.js` their bodies, from broad (0) to long (1), and how they move; `js/look.js` the materials; `js/merge.js` geometry.
 - `js/skin.js`, `js/inside.js` the dug-out rock, the light of the fires, and what stands in the halls.
 - `js/main.js` the page: which place or whom one looks at, and what is written.
-- `world.json` the two mountains as the page begins: world 1 after 133.6 days, shortly before a war. Made by `node clinkers/tools/grow.mjs 1 133.6`;
+- `world.json` the two mountains as the page begins: world 4 after 85 days, shortly before a theft and a war. Made by `node clinkers/tools/grow.mjs 4 85`;
   make it again after a change to how they live, and see that the war is still there (a test does).
 
 ## Trying things

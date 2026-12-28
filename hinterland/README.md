@@ -111,6 +111,11 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 - `js/roads.js` turns the villages, farms, two cities and their roads into one net; `base/trade.js` runs everything on it, player or no player:
   carts, robbers, patrols, hunters, hunger, loyalty, armouries, rulers and commanders, wars. It is plain numbers and advances by days at once.
 - `js/wayfarers.js` gives bodies to whoever of that is near, and hands back what is done to them. Also whoever hides in the deep forest.
+- What a hamlet's ground looks like grows by itself, once, when somebody first comes near. `js/homesteads/bounds.js` (`grown(o)`): people walk from the green to
+  their doors, fields and pastures the easiest way there is, then each family clears outwards until it meets a neighbour, a lane, an older track, water or ground too
+  steep. `way(o, a, b)` there is how anybody gets about: through gates and along lanes, never over a wall. `yard.js` (`yards(o)`) says what kind of boundary stands where,
+  which trees are its posts, and where barn, shed, bees, hens and dung heap have room; `farmyard.js` draws all that with `base/bounds.js` and `base/barns.js`.
+  `spots.js` is the only one that whoever fills the day (`days.js`, `work.js`) has to ask. `g.farms.closes(r)` gives the pastures near by: line, gates, and what is in the way inside.
 - Nothing useful is left lying. A robbed cart near houses is broken up for its wood within days, one along a busy road is picked over within weeks, and in the deep
   wood it goes under grass and moss over years; loose wheels, planks and barrels follow the same rule (`base/salvage.js`). Far away that is a sum, and the wood goes to the
   nearest place. Near the traveller nothing changes while it is in sight unless somebody walks up, chops it and carries it home (`js/salvage.js`). For some days after,

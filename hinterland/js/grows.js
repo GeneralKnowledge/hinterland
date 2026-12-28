@@ -7,6 +7,8 @@ import { Understorey } from 'base/understorey.js';
 import { swept } from 'base/things.js';
 import { plant as vale, growing as meadow } from 'valley/js/grows.js';
 import { plant as wood, elders, growing as floor, underfoot, KINDS as WOOD } from 'weald/js/grows.js';
+import { near } from './steading.js';
+import { yards } from './homesteads/yard.js';
 import { shares, ASHLAR, VERDURE, WEALD } from './lands.js';
 import { sample, out } from './map.js';
 import { tidy } from './steading.js';
@@ -32,7 +34,18 @@ const palms = (x, z, size) =>
       .filter(p => p.x >= x && p.x < x + size && p.z >= z && p.z < z + size)
       .map(p => ({ x: p.x, z: p.z, y: sample(p.x, p.z) - 0.25, s: p.size, kind: N + WOOD.length })),
   );
-const old = (x, z, size) => {
+// Trees that people left standing, or planted, along the boundaries of their gardens and fields: oaks and birches kept low in the forest, willows in the vale.
+const rows = (x, z, size) =>
+  near(x, z, size).flatMap(
+    o =>
+    o.dry
+      ? []
+      : yards(o)
+          .trees.filter(t => t.x >= x && t.x < x + size && t.z >= z && t.z < z + size)
+          .map(t => ({ x: t.x, z: t.z, y: sample(t.x, t.z), s: t.s * 1.05, kind: o.node.land === 'wood' ? N + (t.seed < 0.6 ? 0 : 3) : t.seed < 0.45 ? 3 : 0, row: true })), // prettier-ignore
+  );
+const old = (x, z, size) => [...rows(x, z, size), ...elder(x, z, size)];
+const elder = (x, z, size) => {
   const w = shares(x + size / 2, z + size / 2);
   if (w[ASHLAR] > 0.5) return palms(x, z, size);
   return w[WEALD] > 0.5

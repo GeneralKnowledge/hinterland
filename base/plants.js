@@ -302,6 +302,7 @@ export const greenery = ({ snow = 900, detail = 512, litter = false } = {}) => (
   uYear: { value: new THREE.Vector4() }, // foliage.js
   // the nearest fields and how their strips stand, for the ground: crops.js fills them in
   uPlotA: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, 1, 0)) },
+  uPlotC: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) },
   uPlotB: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) },
   uSoil: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
   ...(litter && {

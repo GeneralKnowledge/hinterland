@@ -7,6 +7,7 @@
 import { GEAR } from 'base/crowd.js';
 import { hash, lerp } from 'base/random.js';
 import { task, stacks } from 'base/fieldwork.js';
+import { place as within, BLUNT } from 'base/strips.js';
 import { BEDS, turn } from '../steading.js';
 import { spots, way, facing } from './spots.js';
 import { season } from './life.js';
@@ -131,14 +132,11 @@ class Place {
     yield;
   }
   *sticks(s) {
-    // to the edge of the wood, where nobody has a house or a field
-    const { o } = this,
-      a = s.r(410) * 6.283,
-      w = [0, 1, 2, 3, 4, 5]
-        .map(i => a + i * 1.05)
-        .map(b => [o.x + sin(b) * 52, o.z + cos(b) * 52])
-        .find(p => o.plots.every(q => D([q.mx, q.mz], p) > 14) && o.fields.every(f => D([o.x + f.x, o.z + f.z], p) > f.w + f.d)); // prettier-ignore
-    if (!w || o.dry) return yield* this.logs(s);
+    // to the edge of the wood, where nobody has a house, a field or a wall
+    const { sticks } = this.at,
+      w = sticks[floor(s.r(410) * sticks.length)],
+      a = w && facing([this.o.x, this.o.z], w);
+    if (!w) return yield* this.logs(s);
     for (let i = 0; i < 3; i++) {
       const b = s.r(420 + i) * 6.283;
       this.to(s, [w[0] + 3 * sin(b), w[1] + 3 * cos(b)], 0.006, {
@@ -229,7 +227,13 @@ class Place {
       F = fields[n],
       job = F && task(o, F, date, hash(o.k + n, date % 97, 1652)); // all of them at the same
     if (!job) return false;
-    const place = (u, z) => [o.x + F.x + u * F.c + z * F.s, o.z + F.z - u * F.s + z * F.c],
+    // never over its edge, which is not square and has blunt corners
+    const place = (u, z) => {
+        const a = min(F.w - 0.6, Math.abs(u)) * Math.sign(u),
+          far = min(F.d, F.d + F.w - Math.abs(a) - BLUNT) - 0.8,
+          q = within(F, a, max(-far, min(far, z)));
+        return [o.x + F.x + q[0], o.z + F.z + q[1]];
+      },
       key = n + '/' + job.n,
       no = (s.no ??= {})[key] ?? (s.no[key] = this.crew[key] = (this.crew[key] ?? 0) + 1),
       lanes = max(1, floor((job.wide - 0.8) / 1.5)),
@@ -277,7 +281,7 @@ class Place {
     } else if (job.work === 'plough' && no === 1) {
       const a = place(u, -F.d + 1),
         l = [a];
-      // furrow beside furrow, and at each end a wide turn, since two oxen cannot go about on the spot
+      // furrow beside furrow, and at each end a wide turn inside the wall, since two oxen cannot go about on the spot
       for (let i = 0; i < 4; i++) {
         const e = i % 2 ? -1 : 1,
           v = u + i * 0.35;
@@ -291,7 +295,7 @@ class Place {
           [0.35, -1],
         ])
           // prettier-ignore
-          if (i < 3 || !side) l.push(place(v + side, e * (F.d + (i < 3 || out < 0 ? out : -1))));
+          if (i < 3 || !side) l.push(place(v + side, e * (F.d - 4.2 + (i < 3 || out < 0 ? out : -1))));
       }
       // the oxen are fetched from the pen, and brought back there before the noon meal
       this.to(s, s.home.pen, 0.003, { act: 'interact' });

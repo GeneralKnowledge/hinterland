@@ -68,7 +68,7 @@ export class Teller {
           ? `${n} made ${m}’s ${WORD[w]} again, to the new measure.`
           : `${n} made ${m} ${w === 'claws' || w === 'arms' ? '' : 'a '}${WORD[w]}${e.metal === 'iron' ? '' : ' of ' + e.metal}.${e.n > 0.95 ? ' It is very fine work.' : ''}`;
       case 'outgrown':
-        return `${n} no longer fits into its ${WORD[w]}.`;
+        return `${n} no longer fitted into its ${WORD[w]}.`;
       case 'worn out':
         return `${n} wore its ${WORD[w]} down to stumps.`;
       case 'quarrel':

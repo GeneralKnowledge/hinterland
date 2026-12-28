@@ -1,6 +1,7 @@
 // Whatever lies or stands within reach, and the one button that does something with it; and the other that builds.
 import { GEAR, WEAR } from 'base/crowd.js';
 import { ARMS, SWORD, SPEAR } from 'base/arms.js';
+import { ICON } from '../life.js';
 import { CLOTHES, arm, dress, cloakLike } from '../wares.js';
 
 const LABEL = {
@@ -20,7 +21,7 @@ export function taking(g) {
     if ((grasp -= dt) > 0) return;
     grasp = 0.2;
     hand = null;
-    const { shot, short } = ARMS[st.sword];
+    const { shot } = ARMS[st.sword];
     if (st.savage) {
       // hands and teeth: nothing that was made is of any use
       for (const k of ['block', 'swap']) g.shell.offer(k, null);
@@ -30,7 +31,10 @@ export function taking(g) {
       return g.shell.offer('make', 'Howl');
     }
     g.shell.offer('block', shot ? null : 'Block');
-    g.shell.offer('swap', st.arms.length > 1 && !g.life.aboard ? short : null);
+    // what one would hold next
+    const l = [...st.arms].sort((a, b) => a - b),
+      next = l[(l.indexOf(st.sword) + 1) % l.length] ?? 0;
+    g.shell.offer('swap', l.length > 1 && !g.life.aboard ? ARMS[next].short : null, ICON[next]);
     if (inside()) {
       // whoever lives in a cave can be spoken to there
       const [o] = g.caves.lodgers.now ? g.outcasts.hands(st).sort((a, b) => a.d - b.d) : [];

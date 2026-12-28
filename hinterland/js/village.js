@@ -28,6 +28,7 @@ export class Village {
     Object.assign(this, { g, realms });
     this.clear();
     this.leaf = new Leaf({
+      low: true,
       title: () => this.b.get(this.who_).name,
       onShut: () => g.shell.play(),
       lines: () => this.#page(),

@@ -7,6 +7,7 @@ import { CLOTHES } from '../wares.js';
 import { PACE } from 'base/gait.js';
 import { Flight, Signs } from 'base/fly.js';
 import { show } from 'base/bench.js';
+import { vellum } from 'base/vellum.js';
 import * as atlas from '../atlas.js';
 import { sample, water } from '../map.js';
 import { ERG } from '../lands.js';
@@ -53,6 +54,24 @@ export function menu(g) {
       slide: [words, least, 1, () => quality.set[k], v => (quality.put(k, v), keep())],
     }),
     drawn = () => [
+      { head: 'The view' },
+      {
+        pick: [
+          'You see',
+          [
+            ['Yourself from behind', false],
+            ['Through your own eyes', true],
+          ],
+          () => !!st.first,
+          v => (view(v), shell.settings.leaf.start(true)),
+        ],
+      },
+      ...(st.first
+        ? []
+        : [
+            { slide: ['How far back', 3, 16, () => st.back, v => (st.back = v)] },
+            { slide: ['How high', -2, 6, () => st.high, v => (st.high = v)] },
+          ]),
       { head: 'Picture' },
       {
         pick: [
@@ -104,13 +123,15 @@ export function menu(g) {
       quality.auto = d.auto;
       quality.people = d.people;
     };
+  const page = name => () => shell.aside(g[name]),
+    book = vellum();
   const shell = new Shell({
     id: 'hinterland-1',
     version: VERSION,
     steps: STEPS,
     sound: sane,
     title: 'Hinterland',
-    line: 'Every road you have not taken starts here. This is 0.1 alpha, a first test.',
+    line: 'Every road you have not taken starts here.',
     fixed: true,
     touchHow:
       'The stick on the left walks; push it past its edge to run, tap it twice to keep walking. Drag anywhere else to look. Hold Strike to draw a bow, let go to shoot. Hold Block to ward off a blow. Stop beside people and they may talk. Hold Rest and time passes.',
@@ -141,14 +162,21 @@ export function menu(g) {
       sound.start();
     },
     onPause: () => sound.mute(true),
-    report: () => stage.report(),
+    report: () => `Hinterland 0.1 alpha. ${stage.report()}`,
     settings: { sound, rows: drawn, begin: again },
     doors: Friends.wanted() ? [] : [['Watch', () => g.watch.choose()]], // not among friends: their world does not stop for somebody who looks on
+    pages: [
+      ['You, and the world', page('leaf'), 'Your life, what you owe, who thinks what of you, and the news'],
+      ['What you have', page('gear'), 'In your hands, and on your back'],
+      ['The map', page('chart')],
+    ],
+    aside: 'Trying things out',
     test: Friends.wanted() ? undefined : () => g.tester,
     acts: [
       {
         id: 'strike',
         label: 'Strike',
+        icon: 'strike',
         key: 'KeyE',
         click: true,
         pad: [2, 7],
@@ -158,6 +186,7 @@ export function menu(g) {
       {
         id: 'block',
         label: 'Block',
+        icon: 'shield',
         key: 'KeyQ',
         alt: true,
         round: true,
@@ -168,6 +197,7 @@ export function menu(g) {
       {
         id: 'swap',
         label: 'Swap',
+        icon: 'sword',
         key: 'KeyX',
         round: true,
         pad: [5],
@@ -178,50 +208,7 @@ export function menu(g) {
       { id: 'make', label: 'Build', key: 'KeyB', pad: [3], hidden: true, press: g.make },
     ],
     extras: [
-      {
-        label: 'The whole world',
-        buttons: [
-          [
-            'You, and the world',
-            () => {
-              shell.aside(g.leaf);
-              return 'stay';
-            },
-          ],
-          [
-            'What you have',
-            () => {
-              shell.aside(g.gear);
-              return 'stay';
-            },
-          ],
-          [
-            'The map',
-            () => {
-              shell.aside(g.chart);
-              return 'stay';
-            },
-          ],
-          [
-            'Fly',
-            () => {
-              if (!g.flight.on) up();
-            },
-            () => g.flight.on,
-          ],
-        ],
-      },
-      {
-        label: 'The view',
-        buttons: [
-          ['Behind the traveller', () => view(false), () => !st.first],
-          ["Through the traveller's eyes", () => view(true), () => st.first],
-        ],
-        sliders: [
-          ['How far back', 3, 16, () => st.back, v => (st.back = v)],
-          ['How high', -2, 6, () => st.high, v => (st.high = v)],
-        ],
-      },
+      { label: 'Above the land', buttons: [['Fly', () => { if (!g.flight.on) up(); }, () => g.flight.on]] }, // prettier-ignore
       {
         label: 'Try the fighting',
         buttons: [
@@ -353,6 +340,13 @@ export function menu(g) {
     if (!st.first) st.back = Math.max(3, Math.min(16, st.back * (k > 0 ? 1.1 : 0.91)));
   };
   shell.onVolume = v => sound.setVolume(v);
+  for (const id of ['rest', 'pause']) document.getElementById(id).dataset.icon = id;
+  // pages are seen by whatever light there is
+  const aside = shell.aside.bind(shell),
+    pause = shell.pause.bind(shell),
+    light = () => book.hour(g.craft?.dark?.() ?? 0);
+  shell.aside = o => (light(), aside(o));
+  shell.pause = () => (light(), pause());
   document.body.append(
     Object.assign(document.createElement('button'), {
       id: 'map',
@@ -361,6 +355,7 @@ export function menu(g) {
       onclick: () => shell.aside(g.chart),
     }),
   );
+  document.getElementById('map').dataset.icon = 'map';
   addEventListener('keydown', e => {
     if (!shell.playing || e.repeat) return;
     if (e.code === 'KeyI') shell.aside(g.gear);

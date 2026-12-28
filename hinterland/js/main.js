@@ -67,6 +67,7 @@ import { Hunts } from './hunts.js';
 import { Drives } from './drives.js';
 import { inn } from './game/inn.js';
 import { menu } from './game/menu.js';
+import { facing } from './game/facing.js';
 import { pages } from './game/pages.js';
 import { news } from './game/news.js';
 import { Wild } from './wild.js';
@@ -211,6 +212,7 @@ join(g, going(g));
 join(g, { places: stops(g) });
 join(g, menu(g));
 join(g, having(g));
+join(g, facing(g)); // whom one talks to is looked in the face
 join(g, { inn: inn(g), stables: { pens: () => g.cities.flatMap(c => c.places.pens()) } }); // the stalls are filled by whoever keeps the animals
 join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the cities
 join(g, pages(g));
@@ -318,6 +320,7 @@ async function begin() {
     };
   shell.open({
     saved,
+    told: saved && g.life.now ? `${g.life.now.name}, day ${Math.floor(st.T) + 1}` : '',
     go: choice ? 'Begin' : 'Walk',
     home: 'Back to where you began',
     onGo: () => {

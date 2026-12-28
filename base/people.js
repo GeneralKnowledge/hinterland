@@ -64,6 +64,7 @@ export class People {
       uFolk: homes.U.uFolk,
       uFire: homes.U.uFire,
       uBounce: homes.U.uBounce,
+      mat: homes.mat,
     });
     this.brawls = this.crowd.moves ? new Brawl(this) : null;
   }
@@ -326,6 +327,7 @@ export class People {
         }
         if (camp) camps.push({ x: cx, y: up(cx, cz), z: cz });
         const cart = ['trade', 'aid', 'founding', 'mend'].includes(c.kind);
+        const rig = cart && carts.length < 10 ? {} : null;
         c.who.forEach((id, i) => {
           const p = s.people[id];
           if (!p) return;
@@ -351,12 +353,13 @@ export class People {
             gear: armed || p.job === 'guard' ? GEAR.spear : cart && i === 0 ? GEAR.none : GEAR.pack,
             party: c,
             doing: c.kind,
+            hauls: i === 0 ? rig : null, // the hands are on its shafts
           });
         });
-        if (cart && carts.length < 10) {
-          const x = camp ? cx + 2.6 : w.x - fx * 1.6 - fz * (-0.35 + 0.8 * side),
-            z = camp ? cz + 1 : w.z - fz * 1.6 + fx * (-0.35 + 0.8 * side);
-          carts.push({ x, z, y: up(x, z), yaw: w.yaw });
+        if (rig) {
+          const x = camp ? cx + 2.6 : w.x - fx * 1.7 - fz * (-0.35 + 0.8 * side),
+            z = camp ? cz + 1 : w.z - fz * 1.7 + fx * (-0.35 + 0.8 * side);
+          carts.push(Object.assign(rig, { x, z, y: up(x, z), yaw: w.yaw }));
         }
       }
     }
@@ -584,12 +587,21 @@ export class People {
     if (!solid) return null;
     const dx = (who.x - st.x) / (d || 1),
       dz = (who.z - st.z) / (d || 1),
+      [x, y, z] = solid.head,
       hit = solid.blow(
-        aimed(sweep(this.crowd.moves, name, long), st, yaw, {
-          x: who.x,
-          y: Math.max(who.y + 0.12, Math.min(who.y + high * (who.tall ?? 1), solid.high - 0.07)),
-          z: who.z,
-        }),
+        aimed(
+          sweep(this.crowd.moves, name, long),
+          st,
+          yaw,
+          // at the head: at wherever that is now, for they sway and lean, and a shoulder is close by
+          high > 1.5
+            ? { x, y, z }
+            : {
+                x: who.x,
+                y: Math.max(who.y + 0.12, Math.min(who.y + high * (who.tall ?? 1), solid.high - 0.07)),
+                z: who.z,
+              },
+        ),
       ) ?? {
         part: 'chest',
         side: 0,

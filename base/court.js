@@ -166,7 +166,7 @@ export class Court {
     for (let i = 0; i < HOUSES; i++) {
       const o = [S.ruler, S.commander][i],
         h = this.#house(o && { name: o.name, age: o.age + (trade.day - o.since) / YEAR, just: o.just, bold: o.bold, greed: o.greed, skill: o.skill }); // prettier-ignore
-      if (o) o.id = this.head(h).id;
+      if (o) o.id = this.members(h).find(p => p.name === o.name).id;
     }
     this.#reign({ means: 'before' }, S.ruler?.since);
     for (const k in POSTS)
@@ -424,7 +424,7 @@ export class Court {
       const H = c.held,
         over = H.by !== p.id || H.ruler !== this.S.ruler?.id || trade.day - H.day > 24;
       if (!over) {
-        const n = Math.max(0, K.food - 1) * 0.5;
+        const n = Math.max(0, K.food - 1) * 0.8;
         K.food -= n;
         H.n = tidy(H.n + n);
       } else {
@@ -439,8 +439,16 @@ export class Court {
     }
     K.food = Math.max(0, K.food);
   }
+  // While bread is kept back, what comes in goes in at the back, where nobody is told about it. Gives back how much of n that is.
+  keeps(n) {
+    const H = this.c.held;
+    if (!H) return 0;
+    H.n = tidy(H.n + n * 0.9);
+    return n * 0.9;
+  }
   // A cart has come in from the country. Whoever has the roads has a hand in it.
   toll(got, from) {
+    if (this.c.held) return this.keeps(got);
     const v = this.#takes('roads', Math.min(3, got * 0.12));
     if (v > 0.05 && from?.loyal !== undefined) from.loyal = clamp(from.loyal - 0.012 * v);
     return v;
@@ -773,7 +781,7 @@ export class Court {
     if (!all.length) all.push({ p: this.person(this.houses[0], 30 + 20 * this.r()), blood: 0 });
     // What a claimant's house can spend goes first to the guard, and then to whoever is cheapest. Only whoever wins has to pay.
     for (const o of all) {
-      let left = this.house(o.p).coin * 0.75;
+      let left = this.house(o.p).coin * 0.95;
       o.gifts = {};
       for (const b of [...backers].sort(
         (x, y) => (y.kind === 'guard') - (x.kind === 'guard') || y.weight / y.price - x.weight / x.price,
@@ -977,6 +985,14 @@ export class Court {
   // The seat is empty, and one of those who have a say is paid to say a name.
   sways(p, claimant) {
     (this.c.sway ??= {})[p.id] = claimant.id;
+  }
+  // Whom one of those with a post would like to see on the empty seat, before anybody has come to see them.
+  leaning(p) {
+    const b = this.#backers().find(b => b.id === p.id);
+    return b ? (most(this.claimants(), o => this.#likes(b, o, 0).v)?.p ?? null) : null;
+  }
+  binds(a, b, by) {
+    this.#tie(a, b, by);
   }
   // They come to rule: a relative of whoever ruled before, whose people they keep.
   enthrone(who) {

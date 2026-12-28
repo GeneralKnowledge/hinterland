@@ -613,6 +613,7 @@ export class Trade {
     }
     if (p.kind === 'cart' && N) {
       let got = 0;
+      const fed = p.load.food ?? 0;
       for (const k of GOODS) {
         N.stock[k] += p.load[k] ?? 0;
         got += p.load[k] ?? 0;
@@ -629,7 +630,7 @@ export class Trade {
         for (const c of p.news) this.#told(c);
         p.news = null;
       }
-      if (n.kind === 'city' && this.courts[N.side]) N.stock.food -= Math.min(N.stock.food, this.courts[N.side].toll(got, s.nodes[p.from])); // prettier-ignore
+      if (n.kind === 'city' && this.courts[N.side]) N.stock.food -= Math.min(N.stock.food, this.courts[N.side].toll(fed, s.nodes[p.from])); // prettier-ignore
       p.load.wares = Math.min(N.stock.wares, got * 0.3);
       N.stock.wares -= p.load.wares;
       p.wait = 5;
@@ -1330,11 +1331,14 @@ export class Trade {
     const tax = 0.8 + 0.5 * (this.courts[N.side].will('coin')?.greed ?? 0.5);
     // what its brewer, its tavern and its smith were brought is part of what a city uses up, not more on top
     const W = this.works[n.id];
-    // and a city that has plenty lives well: more beer, more pigs, more for the rats. So its store is some weeks of bread, never the harvest of ten years
-    const plenty = 1 + clamp((K.food - 170) / 150, 0, 3);
-    K.food -= Math.min(K.food, Math.max(0, 11 * tax * plenty - (W?.spent('food') ?? 0)));
-    K.food += [5, 7, 9, 3][season] * s.sky;
-    N.hunger = clamp(N.hunger + (K.food < 2 ? 0.05 : -0.1), 0, 1);
+    // and a city that has plenty lives well: more beer, more pigs, more for the rats. So its store is what a winter takes and a little over, never the harvest of ten years
+    const plenty = 1 + clamp((K.food - 600) / 300, 0, 3),
+      need = Math.max(0, 11 * tax * plenty - (W?.spent('food') ?? 0));
+    const local = [5, 7, 9, 3][season] * s.sky; // from the fields under the walls
+    K.food += local - this.courts[N.side].keeps(local);
+    const short = need > 1 ? 1 - K.food / need : 0; // how much of the day's bread was not there
+    K.food -= Math.min(K.food, need);
+    N.hunger = clamp(N.hunger + (short > 0.12 ? 0.08 * short : -0.1), 0, 1);
     const forged = W ? Math.max(W.spent('iron'), W.spent('wood')) : 0,
       made = Math.min(K.wood, K.iron, Math.max(0.6, 2.4 - forged));
     K.wood -= made;
@@ -1477,11 +1481,11 @@ export class Trade {
     const { s } = this,
       S = s.sides[id],
       court = this.courts[id];
-    if (what in POSTS && what !== 'guard') {
-      const p = court.holder(what);
+    if (what === 'regent' || (what in POSTS && what !== 'guard')) {
+      const p = what === 'regent' ? court.regent : court.holder(what);
       if (!p) return;
       court.dies(p, 'slain');
-      return this.note('slain', this.node[this.set.sides[id].seat], { by, to: id, what: POSTS[what].title, name: p.name, w: 2 }); // prettier-ignore
+      return this.note('slain', this.node[this.set.sides[id].seat], { by, to: id, what: POSTS[what]?.title ?? what, name: p.name, w: 2 }); // prettier-ignore
     }
     const was = S[what];
     if (!was) return;

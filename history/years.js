@@ -3,7 +3,8 @@
 //
 // Every person is real from birth to death, so there is nothing to make up later. What is counted, not lived, is goods, game, fish and trees.
 import { N, ALL, NB, STEP, BLOCK, DIRS, STREAM, RIVER, LAKE, SEA, makeLand, measure } from './land.js';
-import { hash, stream, clamp, far, exp, ln } from './sums.js';
+import { hash, trait, stream, clamp, far, exp, ln } from './sums.js';
+export { trait };
 import { given, family, placeName, peopleName, tongues, oldName } from './names.js';
 
 export const VERSION = 3, SPAN = 150; // the years a new world is given. It can go on for as long as anybody likes
@@ -22,7 +23,6 @@ export const RULES = { chosen: 'choose their leader by a show of hands', heir: '
 export const GRAVES = { plots: 'bury their dead beside the house', mound: 'lay their dead together under one mound', tree: 'plant a tree over each of their dead', water: 'give their dead to the water' };
 const box = (t, x, y, r) => { const W = N + 1, a = Math.max(0, x - r), b = Math.max(0, y - r), C = Math.min(N, x + r + 1), D = Math.min(N, y + r + 1); return t[D * W + C] - t[b * W + C] - t[D * W + a] + t[b * W + a]; };
 const dist = (a, b) => far(a % N - b % N, ((a / N) | 0) - ((b / N) | 0)), block = i => ((((i / N) | 0) / BLOCK) | 0) * NB + (((i % N) / BLOCK) | 0);
-export const trait = (id, what) => hash(id, what) / 4294967296; // what somebody is like: the same all their life
 const pair = (a, b) => a < b ? a * 65536 + b : b * 65536 + a;
 export const STEAD = p => p.why === 'farm' || p.why === 'fishery'; // a farmhouse or a fish hut out in the country, which sells at the market of a town
 export const SOLO = p => p.why === 'lone' || p.why === 'camp' || STEAD(p); // those, a house in the woods, a camp of raiders: none of them is a village

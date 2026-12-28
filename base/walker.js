@@ -23,6 +23,7 @@ export class Walker {
       grip: 9,
       stride: null,
       strideNow: 0.82,
+      steep: 0,
       shade: 1,
     });
   }
@@ -133,8 +134,12 @@ export class Walker {
       this.ground = true;
     }
     if (this.ground && moved > 0) {
+      const rise = onSand ? Math.abs(this.vx * gx + this.vz * gz) / (Math.hypot(this.vx, this.vz) || 1) : 0;
+      this.steep += (Math.min(0.55, rise) - this.steep) * (1 - Math.exp(-dt * 1.5));
       const stride = (this.strideNow =
-        (this.stride && dt > 0 ? this.stride(moved / dt) : want.jog ? 1.15 : 0.82) * (this.uneven ?? 1));
+        (this.stride && dt > 0 ? this.stride(moved / dt) : want.jog ? 1.15 : 0.82) *
+        (this.uneven ?? 1) *
+        (this.stride ? 1 - 0.45 * this.steep : 1)); // shorter steps up and down a slope
       this.bob += (moved / stride) * Math.PI;
       this.due += moved;
       if (this.due > stride) {

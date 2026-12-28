@@ -142,12 +142,14 @@ test('a cartload is worth more where it is wanted, less when much of it comes, a
 test("a cart of one's own is robbed like any other", async () => {
   const { Trade } = await import('base/trade.js'),
     set = net();
-  let robbed = 0;
-  for (let seed = 1; seed < 9; seed++) {
+  let robbed = 0,
+    tried = 0;
+  for (let seed = 1; seed < 17; seed++) {
     const t = new Trade(set, null, seed, null, 200);
     t.advance(230.1);
     const G = t.s.gangs.find(g => g.men.length > 3 && !t.s.parties.some(p => p.gang === g.id));
-    if (!G) continue;
+    if (!G) continue; // not every world has such a gang by then
+    tried++;
     const p = t.cart(t.sides[0], G.x + 300, G.z);
     p.load.wood = 10;
     const q = t.raid(G, 0, 10);
@@ -157,5 +159,5 @@ test("a cart of one's own is robbed like any other", async () => {
     t.advance(230.8);
     if (t.party(p.id)?.load.wood !== 10) robbed++;
   }
-  assert.ok(robbed > 1, `${robbed}`);
+  assert.ok(tried > 2 && robbed > tried / 2, `${robbed} of ${tried}`);
 });

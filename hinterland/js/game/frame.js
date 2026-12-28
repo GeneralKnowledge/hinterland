@@ -105,11 +105,15 @@ export function frame(g) {
     const shake = 0.45 * ring.roar + air.roar * (body.room ? 0.2 : 1) + felt;
     eye.x = st.x;
     eye.z = st.z;
+    const seat = g.life.chair;
+    if (seat)
+      look.low = 0.88 - (seat.y - st.y); // one sits higher than one kneels
+    else if (resting || look.sit < 0.05) look.low = 0.78;
     eye.y =
       st.y +
       1.68 -
       body.dip -
-      look.sit * 0.78 -
+      look.sit * look.low -
       body.low * 0.82 +
       Math.abs(Math.sin(body.bob)) * 0.045 -
       body.slide * 0.1;

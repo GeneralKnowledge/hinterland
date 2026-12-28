@@ -156,7 +156,7 @@ const g = {
   water,
   // How it is where the traveller is, each moving slowly to what it should be: inside a room, sitting, under trees; and how long since
   // somebody turned their head.
-  look: { inside: 0, sit: 0, shade: 0, since: 9 },
+  look: { inside: 0, sit: 0, low: 0.78, shade: 0, since: 9 },
   standing: (bearing.of = new Standing(POWERS, st)),
   ledger: new Ledger(st.book),
   date: () => st.era + st.T,

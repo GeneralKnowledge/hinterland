@@ -25,6 +25,7 @@ import { add, sub, dot, mix, unit, arm, spot, turned, handle, nearest, curl, sec
 import { smooth, noise } from './random.js';
 import { USES as FARM } from './farmtools.js';
 import { USES as HOUSE } from './housework.js';
+import { USES as CAMP } from './camptools.js';
 
 const FWD = [0, 0, 1],
   DOWN = [0, -1, 0],
@@ -174,6 +175,7 @@ export const USES = {
   pull: { walks: true, lean: 0.1, things: [{ thing: 'cart', stands: true }] },
   ...FARM,
   ...HOUSE,
+  ...CAMP,
 };
 
 // What a recorded movement is done with. The recorded right hand leads, the thing is in it, and the left hand finds the other handle.
@@ -243,6 +245,8 @@ export class Worker {
     this.swing = [0, 0];
     this.lean = this.turn = 0;
     this.name = null;
+    this.list = [];
+    this.hung = [];
   }
   // name: of USES. dt; o: { high: the height of what they work at, stands: where a cart is, in this space, as { at, X, Y, Z }, mouth: a point,
   // by: how far seat.js has moved them, ground(x, z): how high the ground is there over their feet, time: seconds into it, if that is told }.

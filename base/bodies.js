@@ -816,6 +816,70 @@ export const KINDS = {
                 ? 3
                 : +(p[1] < 0.72 || n[1] < -0.55),
   },
+  // As pigs were: long in the leg and the snout, with bristles along the back.
+  pig: {
+    tall: 0.4,
+    wide: 0.2,
+    trunk: [
+      egg([0, 0.6, -0.26], [0.165, 0.2, 0.22]),
+      egg([0, 0.55, 0.04], [0.185, 0.19, 0.36]),
+      egg([0, 0.55, 0.3], [0.165, 0.18, 0.18]),
+      cap([0, 0.62, 0.45], [0.035, 0.52, 0.52], 0.014, 0.01),
+      cap([0.035, 0.52, 0.52], [0, 0.45, 0.49], 0.01, 0.008),
+    ],
+    neck: [0, 0.6, -0.4],
+    up: 0.05,
+    down: 0.75,
+    legs: [0.1, 0.25, 0.29],
+    thick: 0.115,
+    heads: [
+      [
+        cap([0, 0.0, 0.08], [0, -0.01, -0.12], 0.155, 0.115),
+        cap([0, -0.03, -0.14], [0, -0.09, -0.34], 0.088, 0.05),
+        egg([0, -0.093, -0.365], [0.05, 0.044, 0.016]),
+        ...both(s => [
+          cap([s * 0.07, 0.09, -0.06], [s * 0.13, 0.13, -0.16], 0.04, 0.022),
+          cap([s * 0.13, 0.13, -0.16], [s * 0.14, 0.05, -0.22], 0.024, 0.01),
+        ]),
+      ],
+    ],
+    beads: [both(s => [[[s * 0.077, 0.015, -0.19], 0.0115, 3]])],
+    fur: { trunk: { n: 420, long: 0.06, lie: [0, -0.1, 1], where: p => (p.y > 0.7 ? Math.max(0, 1 - Math.abs(p.x) * 11) : 0) } }, // prettier-ignore
+    cell: 0.05,
+    fine: 0.026,
+    far: 170,
+    mark: (p, n, part) => (part === 'leg' ? (p[1] < -0.36 ? 3 : 0) : part === 'head' ? +(p[2] < -0.345) * 2 : +(n[1] < -0.6)), // prettier-ignore
+  },
+  goose: {
+    tall: 0.17,
+    wide: 0.12,
+    trunk: [
+      egg([0, 0.31, -0.02], [0.115, 0.115, 0.2]),
+      egg([0, 0.27, 0.05], [0.1, 0.09, 0.14]),
+      ...both(s => [egg([s * 0.095, 0.325, 0.05], [0.032, 0.07, 0.17])]),
+      cap([0, 0.35, 0.16], [0, 0.4, 0.27], 0.05, 0.016),
+    ],
+    neck: [0, 0.35, -0.14],
+    up: 0,
+    down: 1.9,
+    legs: [0.055, 0, 0],
+    two: true,
+    thick: 0.075,
+    heads: [
+      [
+        cap([0, -0.05, 0.03], [0, 0.1, -0.05], 0.062, 0.034),
+        cap([0, 0.1, -0.05], [0, 0.32, -0.04], 0.034, 0.027),
+        egg([0, 0.345, -0.06], [0.031, 0.032, 0.045]),
+        cap([0, 0.34, -0.09], [0, 0.325, -0.145], 0.021, 0.011),
+      ],
+    ],
+    beads: [both(s => [[[s * 0.027, 0.355, -0.068], 0.0062, 3]])],
+    cell: 0.038,
+    fine: 0.019,
+    melt: 0.03,
+    far: 110,
+    mark: (p, n, part) => (part === 'leg' ? 2 : part === 'head' ? (p[2] < -0.1 ? 2 : 0) : +(Math.abs(p[0]) > 0.085 && p[1] > 0.29)), // prettier-ignore
+  },
   // What it wears, drawn at the same place as the animal itself. A wooden saddle with two baskets and a sack:
   pack: {
     tall: 0.72,
@@ -1046,6 +1110,11 @@ export const KINDS = {
     far: 25,
     mark: () => 0,
   },
+};
+// An ox is a cow without the udder, heavier in front.
+KINDS.ox = {
+  ...KINDS.cow,
+  trunk: [...KINDS.cow.trunk.filter((_, i) => i !== 4), egg([0, 1.2, -0.46], [0.2, 0.24, 0.32])],
 };
 
 // A geometry like those of forms.js, made of flat pieces and small balls.

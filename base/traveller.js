@@ -977,9 +977,20 @@ export class Traveller {
           f1 = unit(sub(h1, e1));
         return [sh, e1, h1, add(h1, dir(ha, r.dir ?? f1, r.w), 0.13), f1];
       }
-      return [sh, e, h, add(h, ha, 0.13), fa];
+      // the back of the hand looks the way it did when this was recorded
+      return [sh, e, h, add(h, ha, 0.13), fa, this.act || this.grips ? v3(11 + i, 1, 0, 0) : undefined];
     });
     S.hand = { w: w * K, along: v3(12, 0, 0, -1), edge: v3(12, 0, -1, 0) };
+    // Whoever knows what is in these hands says where they have to be: grips(S, put), with put(i, g, k) for arm i (0 left) as arm() in grips.js gave it,
+    // k of the way there. doer.js and fight.js do.
+    this.grips?.(S, (i, g, k = 1) => {
+      const [sh, e, h, tip] = S.arms[i],
+        s = i ? 1 : -1,
+        w1 = mix(h, g.w, k),
+        [e1, h1] = bend(sh, w1, 0.27, 0.25, sub(mix(e, g.e, k), mix(sh, w1, 0.5))),
+        f = unit(mix(unit(sub(tip, h)), g.f, k));
+      S.arms[i] = [sh, e1, h1, add(h1, f, 0.13), unit(sub(h1, e1)), unit(mix(S.arms[i][5] ?? S.cr, g.back.map(v => v * s), k))]; // prettier-ignore
+    });
     void was;
     if (legs > 0)
       S.legs = S.legs.map((l, i) => {
@@ -1361,7 +1372,7 @@ export class Traveller {
         TUNIC,
         { seg: 10 },
       );
-      this.#hand(arm, h, unit(sub(tip, h)), S.cr);
+      this.#hand(arm, h, unit(sub(tip, h)), S.arms[arm][5] ?? S.cr);
     }
     this.#over(S);
     const hd = (y, z) => add(add(head, Hu, y), hf, z);
@@ -1485,7 +1496,7 @@ export class Traveller {
         ? this.armed || this.held || this.fist || G?.up > 0.3
         : G?.shield || G?.up > 0.3 || (G?.both && G.guard > 0.3),
       c = (this.shut ??= [0, 0]);
-    c[arm] += ((holds ? 1 : 0) - c[arm]) * 0.2;
+    c[arm] += ((this.closed?.[arm] ?? (holds ? 1 : 0)) - c[arm]) * 0.2; // closed: how far each hand is, for whoever says so
     this.#solid(
       ready('open' + s, () => hand(s, 0)),
       wrist,

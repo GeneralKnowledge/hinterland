@@ -19,6 +19,7 @@ for (let seed = from; seed <= to; seed++) {
         hungry += l.filter(p => L.rest.hungry[L.home(p)] > 0).length;
       },
       true,
+      true,
     ),
     { b } = L,
     ev = b.w.events.filter(e => e.day > 0),

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sixty people</title>
+    <meta
+      name="claude:search"
+      content="A small living world: about sixty people of a village and a town street, whose families come from 150 years of grown history. Watch the days pass on a painted map, tap anybody to read their life, wants, debts and what they think they know, tap an event to see why it happened and who believes what, give somebody coins or tell them a secret. A village simulator, social simulation, a people's book."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Alegreya:ital,wght@0,500;0,700;1,500&display=swap" />
+    <style>
+      :root{color-scheme:light dark;--top:#4a2433;--paper:light-dark(#fff,#1d1518);--ink:light-dark(#2a171d,#f3e9ea);--soft:light-dark(#6d565d,#bda9ae);--line:light-dark(#e6dadd,#3b2b30);--hot:light-dark(#a8281e,#ff8f78);--wash:light-dark(#f5ebec,#2c1f24)}
+      :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+      *{box-sizing:border-box;min-width:0}html,body{height:100%}
+      body{margin:0;background:var(--top);color:var(--ink);font:17px/1.45 "Alegreya Sans",system-ui,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+      button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+      :focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+      #app{height:100%;display:grid;grid-template:auto minmax(0,38%) auto minmax(0,1fr)/minmax(0,1fr)}
+      header{display:flex;align-items:center;gap:8px;padding:6px 16px;color:#fff;background:var(--top)}
+      h1{flex:1;margin:0;font:700 21px/1.1 Alegreya,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      header button{height:44px;padding:0 14px;border-radius:8px;font-weight:700;background:#ffffff24}
+      #map{position:relative;overflow:hidden}#map canvas{position:absolute;inset:0;width:100%;height:100%}
+      #day{position:absolute;left:16px;top:8px;color:#fff;font:700 20px/1.1 Alegreya,serif;text-shadow:0 1px 3px #000a;pointer-events:none}
+      #said{position:absolute;left:0;right:0;bottom:0;padding:8px 16px;background:#2a171dd9;color:#fff;font-weight:500;text-align:left;width:100%;min-height:44px}#said:empty{display:none}
+      nav{display:flex;gap:8px;padding:8px 16px;background:var(--paper);border-bottom:1px solid var(--line);align-items:center}
+      nav button{height:44px;padding:0 13px;border-radius:8px;font-weight:700;background:var(--wash);white-space:nowrap}
+      nav button.on{background:var(--hot);color:light-dark(#fff,#2a0f0a)}nav span{flex:1}
+      main{background:var(--paper);overflow-y:auto;overscroll-behavior:contain;padding:14px 16px 40px;-webkit-overflow-scrolling:touch}
+      main>*{max-width:68ch}h2{font:700 30px/1.05 Alegreya,serif;margin:2px 0 4px}h3{font:700 19px/1.2 Alegreya,serif;margin:22px 0 6px}p{margin:0 0 8px}
+      .soft{color:var(--soft)}ul{list-style:none;margin:0;padding:0}li{padding:9px 0;border-top:1px solid var(--line)}li:first-child{border:0}
+      .who{font-weight:700;color:var(--hot);padding:3px 0;margin:-3px 0;text-align:left}.more{display:block;width:100%;text-align:left}
+      time{display:block;color:var(--soft);font-size:14px}.act{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.act button,.back{min-height:44px;padding:6px 14px;border-radius:8px;background:var(--wash);font-weight:700}
+      .back{margin-bottom:10px}.people{display:flex;flex-wrap:wrap;gap:6px}.people button{min-height:44px;padding:4px 12px;border-radius:8px;background:var(--wash);font-weight:500}.people b{display:block;line-height:1.15}.people small{font-size:14px;color:var(--soft);line-height:1.15}
+      .wrong{color:var(--hot);font-weight:500}#wait{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#fff;background:var(--top);font:500 22px/1.3 Alegreya,serif;padding:20px}[hidden]{display:none!important}
+      dialog{border:0;border-radius:12px;background:var(--paper);color:var(--ink);padding:18px;max-width:min(92vw,420px)}dialog::backdrop{background:#0008}dialog button{display:block;width:100%;min-height:44px;padding:8px 14px;border-radius:8px;background:var(--wash);font-weight:700;margin-top:8px;text-align:left}dialog small{display:block;font-weight:400;color:var(--soft);font-size:15px}
+      @media(min-width:820px){#app{grid-template:auto minmax(0,1fr) auto/minmax(0,1.15fr) minmax(360px,1fr)}header{grid-column:1/3}#map{grid-column:1}nav{grid-column:1;grid-row:3;border:0}main{grid-column:2;grid-row:2/4}}
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <header><h1 id="title">Sixty people</h1><button id="new">New</button></header>
+      <div id="map"><canvas id="c"></canvas><div id="day"></div><button id="said" aria-live="polite"></button><div id="wait">Growing 150 years of history</div></div>
+      <nav><button id="play" class="on">Play</button><button id="next">Day</button><button id="season">Season</button><span></span><button id="feed">News</button><button id="all">People</button></nav>
+      <main id="main" tabindex="-1"></main>
+    </div>
+    <dialog id="again">
+      <h3 style="margin-top: 0">Begin again?</h3>
+      <button id="luck">The same people, other luck<small>Everybody starts as they did, and chance falls differently.</small></button>
+      <button id="fresh">Other people<small>A new world, another village and street. Takes some seconds.</small></button>
+      <button id="stay">Stay here</button>
+    </dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

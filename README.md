@@ -22,4 +22,7 @@ Then open http://127.0.0.1:8080. How to walk together with a friend is in [hinte
 | `hinterland/` | The game. [How it is made](hinterland/README.md), [what has been decided and why](hinterland/DECISIONS.md) |
 | `desert/`, `ashlar/`, `valley/`, `weald/` | Earlier prototypes, and the lands Hinterland is made of |
 | `building/`, `turtle/`, `picker/` | Other prototypes: an endless building, a race of baby turtles, a game put together from ticked boxes |
+| `record/` | How a world with people in it is [written down](record/README.md): persons, households, owners, events, who knows what |
+| `history/` | Grows a world: land, a few families, and 150 years |
+| `lives/` | [Sixty people](lives/README.md) of such a world, day by day |
 | `base/` | What all of them share |

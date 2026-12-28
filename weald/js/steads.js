@@ -20,6 +20,8 @@ import {
 import { Crops } from 'base/crops.js';
 import { build } from 'base/ruins.js';
 import { overgrow } from 'base/climbers.js';
+import { put } from 'base/goods.js';
+import { crooked } from 'base/handmade.js';
 import { hash, smooth } from 'base/random.js';
 import { YEAR } from 'base/world.js';
 import { sample, road, lived } from './land.js';
@@ -184,6 +186,12 @@ const BIG = {
     o(4.6, 0.6, -2.6, 0.05, 0.7, 0.05, { mat: WOOD, roll: 0.5, solid: false });
   }, // where they burn charcoal
 };
+const SIZE = {
+  brothers: { W: 6.2, D: 17, H: 3.5, top: 7.6 },
+  hold: { W: 7.6, D: 15, H: 2.9, top: 8.1 },
+  wood: { W: 6, D: 6, H: 6 },
+  free: { W: 10, D: 6, H: 2 },
+};
 const MAKE = {
   stones(b, q, g) {
     for (let i = 0; i < 13; i++) {
@@ -306,7 +314,15 @@ export class Steads extends Homes {
     this.drop(id);
     if (!s || !BIG[s] || (away >= 0 && !this.shown.has(h.id))) return;
     const b = new Mason(0.4 + hash(Math.round(h.x), 3, 932) * 0.4);
-    BIG[s](b, h.big, world, q.folk ?? Object.keys(world.s.folks)[0]);
+    // built by many hands at once, so better than most, but not by a mason
+    const { W, D, H, top } = SIZE[s],
+      draw = () => BIG[s](b, h.big, world, q.folk ?? Object.keys(world.s.folks)[0]),
+      seed = hash(Math.round(h.x), 4, 932);
+    crooked(
+      put(b, h.big.x, 0, h.big.z, h.big.yaw),
+      { seed, years: 0.7, means: 0.5, W, D, H, top, turned: true },
+      draw,
+    );
     this.thing(id, { x: h.x, y: h.y, z: h.z, yaw: 0 }, b, {
       reach: 34,
       green:

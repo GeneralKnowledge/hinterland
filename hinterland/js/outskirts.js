@@ -7,6 +7,7 @@ import { Mason } from 'base/blocks.js';
 import { Homes } from 'base/homes.js';
 import { Things } from 'base/things.js';
 import { KINDS, household, yard } from 'base/goods.js';
+import { crooked, rough } from 'base/handmade.js';
 import { fisherman, hunter, healer, boat } from 'base/cabins.js';
 import { burner, mill, sails, HUB } from 'base/oldways.js';
 import { TOUCH } from 'base/stage.js';
@@ -316,8 +317,22 @@ export class Outskirts extends Part {
       s = Math.sin(o.yaw),
       g = (x, z) => sample(o.x + x * c + z * s, o.z - x * s + z * c) - o.y,
       e = { o, at: null };
-    if (o.kind === 'fish') e.end = fisherman(b, { g, shore: o.shore, level: o.level - o.y, k: o.k });
-    else e.stack = ({ heal: healer, coal: burner, mill }[o.kind] ?? hunter)(b, { g, k: o.k });
+    // whoever lives out here built it alone, and mends it alone
+    const own = {
+      seed: hash(o.k, 2, 1511),
+      years: 0.6 + 0.4 * hash(o.k, 3, 1511),
+      means: 0.15,
+      W: 5.6,
+      D: 4.1,
+      H: 2.3,
+      top: 3.8,
+    };
+    if (o.kind === 'fish')
+      e.end = crooked(b, own, q => fisherman(q, { g, shore: o.shore, level: o.level - o.y, k: o.k }));
+    else if (o.kind === 'mill')
+      e.stack = mill(b, { g, k: o.k }); // its sails turn round a middle that has to stay where it is
+    else
+      e.stack = crooked(b, own, q => (({ heal: healer, coal: burner })[o.kind] ?? hunter)(q, { g, k: o.k }));
     e.to = (x, z) => [o.x + x * c + z * s, o.z - x * s + z * c];
     e.from = (x, z) => [(x - o.x) * c - (z - o.z) * s, (x - o.x) * s + (z - o.z) * c];
     e.yawTo = (p, q) => {
@@ -336,7 +351,7 @@ export class Outskirts extends Part {
       K = Math.round(Math.abs(h.x) + Math.abs(h.z));
     if (!n || h.sort === 'old' || h.sort === 'machine') return b;
     h.plots.slice(0, n).forEach((p, i) => {
-      if (hash(K, i, 1512) < 0.8) household(b, p.x, y, p.z, p.yaw, p, K + i * 13);
+      if (hash(K, i, 1512) < 0.8) rough(b, p.seed, q => household(q, p.x, y, p.z, p.yaw, p, K + i * 13));
     });
     const shared = this.commons.village(b, h, n, y, K, (x, z) => road(h.x + x, h.z + z));
     for (let i = 0, k = 0; i < 40 && k < 5 + n; i++) {
@@ -353,7 +368,7 @@ export class Outskirts extends Part {
         (h.well && Math.hypot(h.well.x - x, h.well.z - z) < 4)
       )
         continue;
-      yard(b, x, y(x, z), z, K + i * 17);
+      rough(b, hash(K, i, 1515), q => yard(q, x, y(x, z), z, K + i * 17));
       k++;
     }
     return b;

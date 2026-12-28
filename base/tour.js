@@ -2,6 +2,7 @@
 // times every frame, says what was going on at each slow one, and looks for faults. Nobody has to hold the phone.
 // Unlike the speed test it runs the game exactly as it is played, with sharpness giving way when frames come late.
 import { summary } from './bench.js';
+import { Leaf } from './leaf.js';
 const LOOK = 3,
   SIGHT = [24, 16],
   $ = id => document.getElementById(id),
@@ -57,6 +58,7 @@ export class Tour {
   //   flash: the light may jump there, cover: hide the picture from whoever is watching }]
   // keep() returns a function that puts the player back, which may take its time. wrong() says what is not right with where the player is, or nothing.
   // more() adds a game's own figures to each row. at() is where the player is, [x, z].
+  // main(stop, i): whether it belongs to the short test too; left out, every fifth does.
   // Whatever isn't given is taken from the speed test, so a new game has this test from its first day.
   constructor({
     game,
@@ -74,6 +76,7 @@ export class Tour {
     wrong = () => '',
     at = () => [0, 0],
     more = () => ({}),
+    main = (s, i) => i % 5 === 0,
   }) {
     Object.assign(this, {
       game,
@@ -83,6 +86,7 @@ export class Tour {
       update,
       draw,
       stops,
+      main,
       keep,
       wrong,
       at,
@@ -107,8 +111,40 @@ export class Tour {
       if (v) localStorage.setItem(this.key, JSON.stringify(v));
       else localStorage.removeItem(this.key);
     } catch {
-      /* no storage here */
+      if (v?.result) this.#note({ ...v, result: null }); // no room for all of it
     }
+  }
+
+  // What the button opens: the whole of it, the main places, or on from where the page went away.
+  choose() {
+    const all = this.stops(),
+      few = all.filter(this.main),
+      cut = this.unfinished(),
+      long = n => ((n = Math.max(1, Math.round((n * 7.2) / 60))), `about ${n} minute${n > 1 ? 's' : ''}`),
+      go = o => () => this.run(o);
+    this.home = !document.getElementById('title').hidden;
+    this.leaf ??= new Leaf({
+      title: 'The automatic test',
+      lines: () => this.lines,
+      onShut: () => (this.home ? this.shell.title() : this.shell.menu()),
+    });
+    this.lines = [
+      { text: 'It goes from place to place by itself, times every picture and looks for faults. Nobody has to hold the phone.' }, // prettier-ignore
+      ...(cut?.result
+        ? [
+            { act: [`Go on from ${cut.n + 1} of ${cut.of}`, go({ from: cut })] },
+            { text: '', small: `The page closed during the last test. It takes ${long(Math.max(0, cut.of - cut.n))}, and the results go with the first ones.` }, // prettier-ignore
+          ]
+        : []),
+      { act: ['The main places', go({ few: true })] },
+      { text: '', small: `${few.length} of them, ${long(few.length + 1)}.` },
+      { act: ['Every place', go({})] },
+      { text: '', small: `${all.length} of them, ${long(all.length + 1)}.` },
+      {
+        text: 'Stay in this app while it runs. On a cool phone with little else open the figures mean the most.',
+      },
+    ];
+    this.shell.aside(this.leaf);
   }
 
   // ---------------------------------------------------------------- one frame, seen from outside
@@ -292,6 +328,7 @@ export class Tour {
       spikes: spikes.sort((a, b) => b.ms - a.ms).slice(0, 5),
       sharp: Math.round(stage.size.scale * 100),
       calls: stage.renderer.info.render.calls,
+      ...this.#weight(),
       ...this.more(),
     });
     // Every frame looked at for a second: a picture that goes black, or jumps and jumps back.
@@ -352,6 +389,20 @@ export class Tour {
     }
     return row;
   }
+  // How much is kept for drawing, in MB: the shapes the page holds, which the graphics chip holds once more, and how many there are.
+  #weight() {
+    const seen = new Set();
+    let b = 0;
+    for (const s of [this.stage.scene, this.stage.shade])
+      s?.traverse(({ geometry: g }) => {
+        if (!g || seen.has(g)) return;
+        seen.add(g);
+        for (const a of [g.index, ...Object.values(g.attributes)])
+          b += (a?.array ?? a?.data?.array)?.byteLength ?? 0;
+      });
+    const { geometries, textures } = this.stage.renderer.info.memory;
+    return { mb: Math.round(b / 1e6), kept: geometries, textures };
+  }
   // A small picture of each stop on one sheet, for whoever reads the results.
   #print(n) {
     const v = this.stage.renderer.domElement,
@@ -371,7 +422,8 @@ export class Tour {
   }
 
   // ---------------------------------------------------------------- the whole of it
-  async run() {
+  // few: only the main places. from: what unfinished() gave, to go on with it after the place where the page went away.
+  async run({ few = false, from = null } = {}) {
     if (this.on) return;
     this.on = true;
     this.stopped = this.away = false;
@@ -400,10 +452,20 @@ export class Tour {
       back = this.keep(),
       hide = () => {
         this.away = true;
-        if (document.hidden) this.left = (this.left ?? 0) + 1;
-        else this.#awake();
+        const { result: r } = this.kept ?? {},
+          at = r1((performance.now() - this.began) / 1000);
+        if (document.hidden) {
+          this.left++;
+          r?.hidden.push({ at, doing: r.doing });
+        } else {
+          this.#awake();
+          if (r?.hidden.length) r.hidden.at(-1).back = at;
+        }
+        if (r) this.#note({ ...this.kept, hidden: document.hidden }); // if the page is closed now, it was not in front
       };
     this.left = 0;
+    const gone = () => this.kept && this.#note((this.kept = { ...this.kept, gone: true })); // closed or loaded anew, not taken away by the phone
+    addEventListener('pagehide', gone);
     const lost = () => {
         this.dead = true;
         this.stopped = true;
@@ -421,9 +483,12 @@ export class Tour {
       return r;
     };
     const store = this.#store(),
-      id = `${new Date().toISOString().replace(/[:.]/g, '-')}`,
-      started = performance.now();
-    const list = this.stops();
+      id = from?.id ?? `${new Date().toISOString().replace(/[:.]/g, '-')}`,
+      started = (this.began = performance.now());
+    if (from) few = !!from.result.few;
+    const list = this.stops().filter((s, i) => !few || this.main(s, i));
+    const first = from ? from.n : 0,
+      was = from?.result;
     const result = (this.last = {
       game: this.game,
       base: document.querySelector('meta[name=base]')?.content ?? '',
@@ -440,9 +505,18 @@ export class Tour {
       of: list.length,
       doing: '',
       done: false,
-      rows: [],
-      faults: [],
+      few,
+      rows: was?.rows ?? [],
+      faults: was?.faults ?? [],
+      hidden: was?.hidden ?? [], // when the page was not in front, in seconds
+      again: was?.again ?? [], // where the page went away and the test was taken up again
     });
+    if (from) {
+      Object.assign(result, { when: was.when, start: was.start, device: was.device });
+      const how = from.gone ? 'the page was closed or loaded anew' : from.hidden ? 'the page went away while it was not in front' : 'the page went away while it was in front'; // prettier-ignore
+      result.again.push({ after: from.n, doing: was.doing, how, when: new Date().toISOString() });
+      result.rows.push({ name: was.doing, faults: [how] });
+    }
     const cw = innerWidth > innerHeight ? 230 : 130,
       ch = Math.round((cw * innerHeight) / innerWidth);
     this.across = innerWidth > innerHeight ? 6 : 10;
@@ -455,16 +529,20 @@ export class Tour {
     try {
       for (const [n, s] of list.entries()) {
         if (this.stopped) break;
+        if (n < first) continue;
         const spent = (performance.now() - started) / 1000,
-          left = Math.max(1, Math.round(((n ? spent / n : 9.5) * (list.length - n)) / 60));
+          left = Math.max(1, Math.round(((n > first ? spent / (n - first) : 9.5) * (list.length - n)) / 60));
         line.textContent = `${n + 1} of ${list.length}: ${s.cover ? 'a hidden place, covered so that it stays a secret' : s.name}. About ${left} minute${left > 1 ? 's' : ''} left.${this.wake ? '' : ' Touch the screen now and then so that it stays on.'}`;
         result.doing = s.name;
-        this.#note({
+        this.kept = {
+          id,
           doing: s.cover ? 'a hidden place' : s.name,
           n: n + 1,
           of: list.length,
           when: result.when,
-        });
+          result,
+        };
+        this.#note({ ...this.kept, hidden: document.hidden });
         store.put(id, result);
         let row;
         try {
@@ -485,6 +563,7 @@ export class Tour {
       stage.watch = stage.hold = null;
       delete stage.draw;
       document.removeEventListener('visibilitychange', hide);
+      removeEventListener('pagehide', gone);
       view.removeEventListener('webglcontextlost', lost);
       Object.assign(hands.stick, { x: 0, y: 0 });
       hands.pushed = 0;
@@ -494,7 +573,7 @@ export class Tour {
       if (this.left) result.faults.push(`the page was left, or the screen went off, ${this.left} time(s)`);
       result.stopped = this.stopped;
       result.done = !this.stopped;
-      result.minutes = r1((performance.now() - started) / 60000);
+      result.minutes = r1((was?.minutes ?? 0) + (performance.now() - started) / 60000);
       stage.hold = () => {};
       if (!this.dead)
         try {
@@ -507,6 +586,7 @@ export class Tour {
       shell.busy = false;
       shell.ready = ready;
       this.on = false;
+      this.kept = null;
       this.#note(null);
     }
     shell.pause();

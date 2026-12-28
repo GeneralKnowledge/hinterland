@@ -29,6 +29,7 @@ import { USES as FARM } from './farmtools.js';
 import { USES as HOUSE } from './housework.js';
 import { USES as THATCHER } from './thatching.js';
 import { USES as CAMP } from './camptools.js';
+import { USES as TOYS } from './playthings.js';
 import { USES as MEALS } from './mealtools.js';
 
 const FWD = [0, 0, 1],
@@ -186,6 +187,7 @@ export const USES = {
   ...HOUSE,
   ...THATCHER,
   ...CAMP,
+  ...TOYS,
   ...MEALS,
 };
 

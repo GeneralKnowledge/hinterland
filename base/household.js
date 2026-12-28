@@ -243,6 +243,7 @@ const PIECES = {
   nook: { w: 0.8, d: 1.02, draw: board },
   lowTable: { w: 1.75, d: 1.75, free: true, draw: low },
   settle: { w: 1.35, d: 0.5, draw: (b, k) => F.settle(b, 1.3, k) },
+  wallBench: { w: 1.25, d: 0.34, draw: (b, k) => F.bench(b, 1.2, k) },
   chest: { w: 0.98, d: 0.5, top: 0.57, draw: (b, k) => F.chest(b, k, 0.92) },
   smallChest: { w: 0.7, d: 0.5, top: 0.57, draw: (b, k) => F.chest(b, k, 0.64) },
   dresser: { w: 1.32, d: 0.52, tall: true, draw: (b, k) => F.dresser(b, k, 1.25) },
@@ -686,6 +687,12 @@ export function arrange(room, facts = {}) {
     }) : chairs(table.kind, table.seats); // prettier-ignore
     for (const [x, z, yaw] of l) spot('sit', table, x, z, table.kind === 'lowTable' ? yaw - PI : yaw + PI, { seat: table.kind === 'lowTable' ? 0.14 : F.SEAT, table: true }); // prettier-ignore
     if (who.lit) lamps.push([table.x, 1.15, table.z, 0.3]);
+  }
+  // Those for whom there is no place at it sit along the wall with the bowl on their knees, as near as they can.
+  for (let i = 0, left = eat - (table?.seats ?? 0); i < 3 && left > 0; i++, left -= 2) {
+    const p = stand('wallBench', q(146 + i), p => (table ? -from(p, table) : warm(p)));
+    if (!p) break;
+    for (const e of left > 1 ? [-1, 1] : [0]) spot('sit', p, e * 0.3, 0, 0, { seat: F.SEAT });
   }
   // ---------------------------------------------------------------- what they own and what they need
   if (who.old || who.means > 0.6) {

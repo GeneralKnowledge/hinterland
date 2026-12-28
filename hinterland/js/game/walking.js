@@ -67,18 +67,29 @@ export function walking(g) {
         ? 'stone'
         : wet
           ? 'splash'
-          : dry
-            ? rock > 0.12
-              ? 'gravel'
-              : 'sand'
-            : rock > 0.14
-              ? 'earth'
-              : 'grass',
+          : g.snow.here > 0.3
+            ? 'snow'
+            : g.snow.soft(st.x, st.z) === 'mud'
+              ? 'mud'
+              : dry
+                ? rock > 0.12
+                  ? 'gravel'
+                  : 'sand'
+                : rock > 0.14
+                  ? 'earth'
+                  : 'grass',
       dry || stone ? 0.7 : 1,
       { jog, up: rise, side, leaves: dry ? 0 : look.shade }, // under trees there are leaves on the ground
     );
     if (st.first && !stone && dry)
       prints.add(
+        st.x + Math.cos(heading) * 0.13 * side,
+        st.z - Math.sin(heading) * 0.13 * side,
+        heading,
+        -side,
+      );
+    else if (st.first && !stone && !dry)
+      g.snow.marks.print(
         st.x + Math.cos(heading) * 0.13 * side,
         st.z - Math.sin(heading) * 0.13 * side,
         heading,
@@ -152,13 +163,14 @@ export function walking(g) {
             ? [Math.cos(g.clock * 3) * 14, Math.sin(g.clock * 3) * 14]
             : [WIND[0] * blow, WIND[1] * blow],
       gaze: Math.abs(wrap(st.yaw - one.yaw)) < 2 ? wrap(st.yaw - one.yaw) : 0,
-      onPlant:
-        st.first || air.dry < 0.5
-          ? null
-          : (x, z, yaw, side) => {
-              if (!inside() && body.under(x, z, st.y, ground, near) < ground.h(x, z) + 0.03)
-                prints.add(x, z, yaw + Math.PI, side);
-            },
+      onPlant: st.first
+        ? null
+        : (x, z, yaw, side) => {
+            if (!inside() && body.under(x, z, st.y, ground, near) < ground.h(x, z) + 0.03) {
+              if (air.dry > 0.5) prints.add(x, z, yaw + Math.PI, side);
+              else g.snow.marks.print(x, z, yaw + Math.PI, side);
+            }
+          },
     });
     sample(st.x, st.z);
     const wood = inside() ? 0 : Math.max(0, out.hue);

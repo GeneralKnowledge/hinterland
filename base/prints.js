@@ -3,8 +3,8 @@ import * as THREE from 'base/vendor/three.module.min.js';
 import * as SH from './glsl.js';
 export class Prints {
   // shape: a line of shader, float shape(vec2 p), for tracks that are not a person's: 1 where the ground is pressed in, p from -1 to 1 across
-  // and along. size: half its width and length. ink: a line of shader, vec3, the colour of what is pressed in; vB is the `bare` it was added with. deep: how dark, 0.13 for a foot in sand.
-  constructor(stage, n = 2600, { shape, size = [0.19, 0.32], ink, deep } = {}) {
+  // and along. size: half its width and length. ink: a line of shader, vec3, the colour of what is pressed in, and lit of an edge that the light catches; vB is the `bare` it was added with. deep: how dark, 0.13 for a foot in sand.
+  constructor(stage, n = 2600, { shape, size = [0.19, 0.32], ink, lit, deep } = {}) {
     this.stage = stage;
     this.max = n;
     this.n = 0;
@@ -22,9 +22,10 @@ export class Prints {
     g.setAttribute('aHow', this.how);
     this.o = { value: new THREE.Vector3() };
     let frag = shape ? SH.footF.replace(/float shape\(vec2 p\)\{[^]*?\n\}/, () => shape) : SH.footF;
-    if (ink) frag = frag.replace('vec3(.05,.03,.02)', () => ink);
+    if (ink) frag = frag.replace('vec3(.05,.03,.02)', () => `(${ink})`);
+    if (lit) frag = frag.replace('film(uLightCol*vec3(.3,.21,.14)*.5)', () => `(${lit})`);
     if (deep) frag = frag.replace('h*.13*vA,-.42', () => `h*${deep.toFixed(3)}*vA,-.9`);
-    const m = new THREE.Mesh(
+    const m = (this.mesh = new THREE.Mesh(
       g,
       stage.mat(
         SH.footV,
@@ -32,7 +33,7 @@ export class Prints {
         { uFootO: this.o, uFootS: { value: new THREE.Vector2(...size) } },
         { transparent: true, depthWrite: false, side: THREE.DoubleSide },
       ),
-    );
+    ));
     m.frustumCulled = false;
     m.renderOrder = 7;
     stage.scene.add(m);

@@ -52,6 +52,11 @@ function open(h, to) {
   return (kept[to] = best);
 }
 
+// Which of the houses of a place somebody lives in. n: how many of them stand.
+export const houseOf = (p, n) =>
+  (p.house ?? (p.partner ? Math.min(p.id, p.partner) : p.parents[0] ? Math.min(...p.parents) : p.id)) %
+  Math.max(1, n);
+
 export class People {
   // land: { up(x, z) what is underfoot there, posts: [{ world, road, at(i) }] where crossings are kept, clear(x, z) whether one can camp there }. day: seconds in one.
   constructor(stage, homes, land, { day = 1800, max = 72 } = {}) {
@@ -150,12 +155,7 @@ export class People {
         return k % 2 ? [Math.cos(a) * 7, Math.sin(a) * 7, 0] : [Math.cos(a) * 24, Math.sin(a) * 24, 0];
       case 'asleep':
       case 'ill': {
-        const m =
-          h.plots[
-            (p.house ??
-              (p.partner ? Math.min(p.id, p.partner) : p.parents[0] ? Math.min(...p.parents) : p.id)) %
-              Math.max(1, Math.min(h.plots.length, h.drawn ?? 3))
-          ];
+        const m = h.plots[houseOf(p, Math.min(h.plots.length, h.drawn ?? 3))];
         return [m.x - Math.sin(m.yaw) * (m.d / 2 + 0.3), m.z - Math.cos(m.yaw) * (m.d / 2 + 0.3), 0];
       }
       case 'at the door':
@@ -177,7 +177,8 @@ export class People {
       }
       // Somewhere of a game's own: at, looking at look. way: the corners they pass on their way in from outside;
       // within: a name for what is inside, so that nobody goes out and in again to get from one spot in it to another.
-      // act: the movement they make once they are there; seat: what they sit on (seat.js).
+      // act: what they do there; carry: what they bring; seat: what they sit on (seat.js); says: what they tell whoever stops beside them;
+      // turns: a round they walk instead of staying, [{ x, z, stay, act, look, carry, fast, up }] as rounds.js has them, up: how high above the ground.
       case 'there':
       case 'on their knees': {
         const own = ([x, z]) => [x - h.x, z - h.z];
@@ -245,10 +246,17 @@ export class People {
     const uses = this.crowd.moves?.uses && !inside,
       r = q => hash(p.id, k, 860 + q),
       hour = day - Math.floor(day),
-      turns = uses && u >= 1 && !B[4] && rounds(p, h, now, B, r, hour),
+      there = now === 'there',
+      turns =
+        uses &&
+        u >= 1 &&
+        !B[4] &&
+        (there
+          ? at.turns?.map(q => ({ ...q, x: q.x - h.x, z: q.z - h.z, look: q.look && [q.look[0] - h.x, q.look[1] - h.z] })) // prettier-ignore
+          : rounds(p, h, now, B, r, hour)),
       n = turns && pace(turns, gone - far / v, SLOT * this.secs - far / v);
     if (n) ({ x, z } = n);
-    if (u < 1 || n?.going) {
+    if ((u < 1 || n?.going) && !n?.up) {
       for (const m of h.plots.slice(0, h.drawn)) {
         const c = Math.cos(m.yaw),
           s = Math.sin(m.yaw),
@@ -293,8 +301,10 @@ export class People {
       gear: uses && NO_HOE.has(B[6]) ? GEAR.none : L[2],
       doing: now,
       task: B[6],
-      act: u < 1 ? (uses && bring([was, A[6]], [now, B[6]], r, hour)) || undefined : (n?.act ?? at.act),
-      seat: u < 1 ? undefined : at.seat,
+      act: u < 1 ? (uses && ((there && at.carry) || bring([was, A[6]], [now, B[6]], r, hour))) || undefined : n?.act ? n.act : there && !n?.going ? at.act : undefined, // prettier-ignore
+      seat: there && u >= 1 && !n?.going ? at.seat : undefined,
+      says: there ? at.says : undefined,
+      lift: n?.up,
     };
   }
   // On the way to where their people go at night, or back from it; nobody sees them while they are there.
@@ -416,7 +426,8 @@ export class People {
       add = (world, p, o) => {
         const d = Math.hypot(o.x - eye.x, o.z - eye.z);
         if (d > seen || world.age(p) < 1.5) return;
-        list.push({ ...this.look(world, p, o), d, y: up(o.x, o.z) });
+        // y: for whoever stands on a floor; lift: for whoever is up a ladder
+        list.push({ ...this.look(world, p, o), d, y: (o.y ?? up(o.x, o.z)) + (o.lift ?? 0) });
       };
     for (const world of worlds) {
       const { s } = world;
@@ -1030,7 +1041,7 @@ export class People {
     }
     if (this.near > 0.7 && this.quiet <= 0) {
       const n = this.said.get(who.id) ?? 0,
-        line = who.world.talk?.(who, n) ?? talk(who.world, who, n);
+        line = (n % 2 ? null : who.says) ?? who.world.talk?.(who, n) ?? talk(who.world, who, n);
       this.said.set(who.id, n + 1);
       this.now = who.id;
       this.quiet = 4.5 + line.length * 0.045;

@@ -6,6 +6,7 @@ import { Part } from './part.js';
 import { Homes } from 'base/homes.js';
 import { People } from 'base/people.js';
 import { Crops } from 'base/crops.js';
+import { GEAR } from 'base/crowd.js';
 import { Garden, CROPS, named } from 'base/garden.js';
 import { Leaf } from 'base/leaf.js';
 import { TOUCH } from 'base/stage.js';
@@ -16,6 +17,7 @@ import { sites, turn, inside, BEDS, PEN } from './steading.js';
 import { road } from './outskirts.js';
 import { Farms, pick, season, RENT, HOUSE } from './homesteads/life.js';
 import { Days } from './homesteads/days.js';
+import { AtHome } from 'base/athome.js';
 import { homestead, commons, bedAt, HEAP } from './homesteads/look.js';
 import { walls, buildings, pasture, kept, has, hung, cell } from './homesteads/farmyard.js';
 import { grown } from './homesteads/bounds.js';
@@ -105,7 +107,8 @@ export class Homesteads extends Part {
       },
     };
     this.people = new People(stage, this.homes, { up: (x, z) => deck(x, z, stage.clip.h(x, z)), clear: () => true }, { day, max: TOUCH ? 26 : 40 }); // prettier-ignore
-    this.people.more = (add, now) => this.#show(add, now);
+    this.people.more = (add, now) => (this.#show(add, now), this.#within(add, now));
+    this.inside = new AtHome();
     this.homes.also = () => this.#smoke();
     this.leaf = new Leaf({ title: () => this.title, onShut: () => g.shell.play(), lines: () => this.page() });
   }
@@ -349,7 +352,9 @@ export class Homesteads extends Part {
     const { eye, life } = this,
       hearths = [];
     this.oxen = [];
+    this.asked = [];
     this.yoked ??= this.g.yard?.teams.push(() => this.oxen);
+    this.called ??= this.g.yard?.farm.asks.push(() => this.asked);
     for (const o of this.near ?? []) {
       const d = D(o, eye);
       for (const h of life.s.at[o.id].homes) {
@@ -367,6 +372,7 @@ export class Homesteads extends Part {
           if (life.age(who) < 3 || (d > 330 && who !== seller)) continue;
           const at = this.days.where(o, h, who, day);
           if (at) add(this.world, this.#body(o, h, who), { ...at, doing: at.market ? 'market' : 'farm' });
+          for (const q of [at?.beast, at?.hens]) if (q) this.asked.push(q);
           // two oxen before the plough
           at?.team?.forEach((q, i) => this.oxen.push({ id: `ox ${who.id} ${i}`, kind: 'ox', ...q }));
         }
@@ -382,6 +388,24 @@ export class Homesteads extends Part {
       }
     }
     this.hearths = hearths;
+  }
+  // Behind the door that is open: the family at their table, at the fire or asleep.
+  #within(add, day) {
+    const now = this.g.indoors?.now,
+      t = day * this.secs,
+      dt = Math.max(0, Math.min(0.2, t - (this.saw ?? t)));
+    this.saw = t;
+    if (!now) return;
+    const [id, i] = now.h.id.split('/'),
+      o = this.near?.find(o => String(o.id) === id),
+      h = o && this.life.s.at[o.id].homes.find(h => h.i === +i);
+    if (!h) return;
+    const who = new Map(h.folk.filter(q => this.life.age(q) >= 3).map(q => [q.id, q])),
+      l = [...who.values()].flatMap(q => {
+        const at = this.days.inside(o, h, q, day);
+        return at ? [{ id: q.id, at: at.act, secs: (day - Math.floor(day) - at.since) * this.secs }] : [];
+      });
+    for (const { id, ...at } of this.inside.update(now, dt, l)) add(this.world, this.#body(o, h, who.get(id)), { ...at, gear: GEAR.none, doing: 'farm' }); // prettier-ignore
   }
   #struck(p, hurt) {
     const { o, h, who } = p.at,

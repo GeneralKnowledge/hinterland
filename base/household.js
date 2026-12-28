@@ -7,7 +7,7 @@
 // who   { seed, trade, means 0..1, heads, kids, babes, old, faith (a key of SHRINE in homely.js, or null), sand: a dry warm country, years: how long they
 //         have lived here, season 0 spring … 3 winter, lit: a fire and lights burn, short 0..1: how hungry they are, lost: how many they buried, dyes,
 //         sign, worn 0..1 how far the house itself has gone, women: how many of the grown are, if that is known }
-// plan  { items, spots: where people sit, sleep and work, lamps: [[x, y, z, strength]…], room, who }
+// plan  { items, spots: where people cook, sit, sleep and work, route(from, to): the way there on foot, start: just inside the door, lamps: [[x, y, z, strength]…], room, who }
 import { hash } from './random.js';
 import * as F from './furniture.js';
 import * as M from './homely.js';
@@ -137,6 +137,58 @@ class Ways {
           [u, t] = local(p, ...this.at(k));
         if (abs(u) < p.w / 2 + BODY * 0.8 && abs(t) < p.d / 2 + BODY * 0.8) f(k);
       }
+  }
+  cell(x, z) {
+    const i = floor((x - this.x) / STEP),
+      j = floor((z - this.z) / STEP);
+    return i < 0 || j < 0 || i >= this.n || j >= this.m ? -1 : j * this.n + i;
+  }
+  route(open, [ax, az], [bx, bz]) {
+    const close = (x, z) => {
+        let best = -1,
+          d = 2;
+        open.forEach((v, i) => {
+          if (!v) return;
+          const [u, t] = this.at(i),
+            e = hypot(u - x, t - z);
+          if (e < d) [best, d] = [i, e];
+        });
+        return best;
+      },
+      from = close(ax, az),
+      to = close(bx, bz);
+    if (from < 0 || to < 0) return null;
+    const by = new Int32Array(open.length).fill(-1),
+      l = [to];
+    by[to] = to;
+    for (let k = 0; k < l.length && by[from] < 0; k++) {
+      const i = l[k],
+        a = i % this.n;
+      for (const j of [a > 0 ? i - 1 : -1, a < this.n - 1 ? i + 1 : -1, i - this.n, i + this.n])
+        if (j >= 0 && j < open.length && open[j] && by[j] < 0) {
+          by[j] = i;
+          l.push(j);
+        }
+    }
+    if (by[from] < 0) return null;
+    const cells = [from];
+    while (cells.at(-1) !== to) cells.push(by[cells.at(-1)]);
+    // straight on for as long as nothing is in the way
+    const free = (p, q) => {
+        const n = Math.ceil(hypot(q[0] - p[0], q[1] - p[1]) / 0.08);
+        for (let i = 0; i <= n; i++)
+          if (!open[this.cell(p[0] + ((q[0] - p[0]) * i) / (n || 1), p[1] + ((q[1] - p[1]) * i) / (n || 1))]) return false; // prettier-ignore
+        return true;
+      },
+      P = cells.map(i => this.at(i)),
+      out = [[ax, az], P[0]];
+    for (let i = 0; i < P.length - 1;) {
+      let j = P.length - 1;
+      while (j > i + 1 && !free(P[i], P[j])) j--;
+      out.push(P[(i = j)]);
+    }
+    out.push([bx, bz]);
+    return out;
   }
   // Every place one can walk to from (x, z).
   from(free, x, z) {
@@ -427,7 +479,8 @@ export function arrange(room, facts = {}) {
     start = [door.x - D.ox * 0.5, door.z - D.oz * 0.5];
   let free = ways.free.slice(),
     open = ways.from(free, ...start),
-    hearth = null;
+    hearth = null,
+    stove = null;
   const room0 = open.reduce((v, i) => v + i, 0);
   high[near.i].push([near.t - wide / 2 - 0.1, near.t + wide / 2 + 0.1, 0, 3]);
   for (const v of room.windows) {
@@ -503,7 +556,7 @@ export function arrange(room, facts = {}) {
     let tries = 0;
     for (const p of l) {
       if (!fits(room.pts, p, P.free ? 0.1 : -0.005)) continue;
-      if (touch(p, mat) || solid.some(o => touch(p, o, 0.04))) continue;
+      if (touch(p, mat) || (stove && touch(p, stove)) || solid.some(o => touch(p, o, 0.04))) continue;
       if (room.posts.some(([x, z, r]) => touch(p, { x, z, yaw: 0, w: r * 2, d: r * 2 }, 0.02))) continue;
       if (P.reach) {
         // room to stand at it
@@ -573,6 +626,11 @@ export function arrange(room, facts = {}) {
     hearth = stand('openHearth', q(10), p => -1.6 * hypot(...['x', 'z'].map((a, i) => p[a] - room.pts.reduce((v, c) => v + c[i], 0) / room.pts.length))); // prettier-ignore
   hearth ??= small ? null : stand('fireplace', q(10), p => 0.3 * away(p) + (abs(p.t - E[p.wall].L / 2) < 0.6 ? 1.2 : 0), { top: room.top }); // prettier-ignore
   hearth ??= stand('brazier', q(10), p => -0.6 * abs(away(p) - 2.2));
+  // room before it for whoever cooks
+  if (hearth && !(PIECES[hearth.kind].free ?? false)) {
+    const [x, z] = at(hearth, 0, -hearth.d / 2 - 0.3);
+    stove = { x, z, yaw: hearth.yaw, w: 0.6, d: 0.55 };
+  }
   if (hearth && who.lit) {
     const y = hearth.kind === 'openHearth' || hearth.kind === 'brazier' ? 0.6 : 0.65,
       [x, z] = at(hearth, 0, PIECES[hearth.kind].free ? 0 : -0.75);
@@ -608,7 +666,7 @@ export function arrange(room, facts = {}) {
   for (const [i, kind] of (W.stand ?? []).entries()) {
     const p = stand(kind, q(30, i), bright);
     if (p && ['loom', 'bench', 'cobbling', 'dough', 'desk', 'spinning'].includes(kind))
-      spot('work', p, kind === 'spinning' ? 0.16 : 0, kind === 'spinning' ? 0 : kind === 'desk' ? -0.32 : -PIECES[kind].d / 2 - 0.3, kind === 'spinning' ? PI : 0, { trade: who.trade, seat: kind === 'desk' || kind === 'spinning' ? F.SEAT : undefined }); // prettier-ignore
+      spot('work', p, kind === 'spinning' ? 0.16 : 0, kind === 'spinning' ? 0 : kind === 'desk' ? -0.32 : -PIECES[kind].d / 2 - 0.3, PI, { trade: who.trade, seat: kind === 'desk' || kind === 'spinning' ? F.SEAT : undefined }); // prettier-ignore
   }
   // ---------------------------------------------------------------- where they eat
   const eat = max(1, who.heads - who.babes),
@@ -626,7 +684,7 @@ export function arrange(room, facts = {}) {
       const a = (i / table.seats) * 2 * PI + table.k;
       return [sin(a) * 0.66, cos(a) * 0.66, a + PI];
     }) : chairs(table.kind, table.seats); // prettier-ignore
-    for (const [x, z, yaw] of l) spot('sit', table, x, z, table.kind === 'lowTable' ? yaw - PI : yaw, { seat: table.kind === 'lowTable' ? 0.14 : F.SEAT, table: true }); // prettier-ignore
+    for (const [x, z, yaw] of l) spot('sit', table, x, z, table.kind === 'lowTable' ? yaw - PI : yaw + PI, { seat: table.kind === 'lowTable' ? 0.14 : F.SEAT, table: true }); // prettier-ignore
     if (who.lit) lamps.push([table.x, 1.15, table.z, 0.3]);
   }
   // ---------------------------------------------------------------- what they own and what they need
@@ -637,7 +695,7 @@ export function arrange(room, facts = {}) {
   if (who.faith) {
     const p = stand('altar', q(44), p => 0.4 * away(p) - (hearth ? 0 : 1));
     if (p) {
-      spot('pray', p, 0, -0.7, 0);
+      spot('pray', p, 0, -0.7, PI);
       if (who.lit) lamps.push([p.x, 1.1, p.z, 0.18]);
     }
   }
@@ -789,7 +847,22 @@ export function arrange(room, facts = {}) {
     const p = solid.find(o => PIECES[o.kind].top);
     if (p) items.push({ kind: 'mourned', x: p.x, z: p.z, y: PIECES[p.kind].top, yaw: p.yaw, k: q(98) });
   }
-  return { items, spots, lamps, room, who, hearth, area: A };
+  // Whoever cooks stands before the fire, where there is room for them once everything has its place.
+  if (hearth) {
+    const P = PIECES[hearth.kind],
+      l = (P.free ? [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * (PI / 4)) : [0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6]).flatMap(a => [[a, 0], [a, 0.15], [a, 0.3]]), // prettier-ignore
+      out = (P.free ? hypot(hearth.w, hearth.d) / 2 - 0.05 : hearth.d / 2) + BODY;
+    for (const [a, more] of l) {
+      const r = out + more,
+        [x, z] = at(hearth, P.free ? sin(a) * r : a, P.free ? -cos(a) * r : -r);
+      if (!inside(room.pts, x, z) || !open[ways.cell(x, z)]) continue;
+      spots.push({ act: 'cook', x, z, yaw: atan2(x - hearth.x, z - hearth.z) });
+      break;
+    }
+  }
+  // The way between two places in the room, round what stands there: [[x, z]…], or null. A seat or a bed is reached from the free floor beside it.
+  const route = (a, b) => ways.route(open, a, b);
+  return { items, spots, lamps, room, who, hearth, area: A, route, start };
 }
 
 // ------------------------------------------------------------------ drawing it

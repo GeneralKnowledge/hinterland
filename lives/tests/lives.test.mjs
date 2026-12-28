@@ -1,19 +1,13 @@
 // Do the sixty live by the rules: nothing out of nothing, nobody knows what they could not, and the same luck gives the same life?
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Years } from '../../history/years.js';
-import { plain } from '../../history/keep.js';
-import { fromYears } from '../../record/from-years.js';
 import { check, now } from '../../record/form.js';
 import { difference, restore, pack, unpack } from '../../record/keep.js';
 import { Book } from '../../record/book.js';
+import { grow } from '../grow.js';
 import { Lives, YEAR } from '../days.js';
 
-const grown = seed => {
-  const y = new Years({ seed });
-  while (y.y < 150) y.step();
-  return fromYears(plain(y));
-};
+const grown = seed => grow(seed).world;
 const WORLDS = [1, 5].map(grown),
   copy = o => structuredClone(o),
   live = (w, days, luck = 0) => {
@@ -94,17 +88,28 @@ test('whoever knows of something saw it, did it, worked it out, or was told by s
   );
 });
 
+// Where two worlds first differ, or null. Worlds with a whole land in them are too large for assert to show side by side.
+function apart(a, b, at = 'world') {
+  if (Object.is(a, b)) return null;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return `${at}: ${a} and ${b}`;
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const d = apart(a[k], b[k], `${at}.${k}`);
+    if (d) return d;
+  }
+  return null;
+}
+
 test('the same luck gives the same life, also when it was put away in between', async () => {
   const [w] = WORLDS,
     a = live(w, 60, 3).b.w;
-  assert.deepEqual(live(w, 60, 3).b.w, a);
+  assert.equal(apart(live(w, 60, 3).b.w, a), null);
   const half = live(w, 25, 3).b.w,
     again = new Lives(new Book(await unpack(await pack(half))));
   for (let i = 0; i < 35; i++) again.step();
-  assert.deepEqual(again.b.w, JSON.parse(JSON.stringify(a)));
+  assert.equal(apart(again.b.w, JSON.parse(JSON.stringify(a))), null);
   // as a game that keeps only what is different from its world
   const game = JSON.parse(JSON.stringify(difference(w, half)));
-  assert.deepEqual(restore(w, game), JSON.parse(JSON.stringify(half)));
+  assert.equal(apart(restore(w, game), JSON.parse(JSON.stringify(half))), null);
 });
 
 test('other luck gives other lives, and what happens does not all come to the same', () => {

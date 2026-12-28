@@ -84,6 +84,10 @@ export class Places {
         i < (q.from < 0 ? n : q.from + q.n),
     );
   }
+  // Whether the nth of the city's people works in one of these, or drinks there.
+  static has(i) {
+    return i >= 700 && i < REGULAR + 24;
+  }
   // Whether nothing else should stand there, because it is somebody's way in.
   static clear(r, a) {
     const { tavern: t } = PLOTS;

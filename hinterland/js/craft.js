@@ -2,8 +2,11 @@
 // people then make of it: somebody moves into an empty cabin, a farm feeds a town, a bridge is used, a side that takes the country takes the house.
 // None of it is needed. Everything is in the ledger (base/ledger.js), so it is still there, or still gone, whenever one comes back.
 import { Felling } from 'base/felling.js';
-import { WORKS } from 'base/works.js';
+import { WORKS, roomOf, woodOf } from 'base/works.js';
+import { fault, area, gables, middle, inside, wallAt } from 'base/plan.js';
+import { ground, wood, doorFits, hearthFor } from 'base/shaped.js';
 import { Sip } from 'base/doer.js';
+import { within } from 'base/blocks.js';
 import { hash, smooth } from 'base/random.js';
 import { bearing, YEAR } from 'base/world.js';
 import { GEAR } from 'base/crowd.js';
@@ -13,16 +16,26 @@ import { shares, CITIES, VERDURE } from './lands.js';
 const MASH = 0.6,
   RIPE = 5, // days until grain in hot water can be stirred no more, and until it is beer
   MUGS = 8;
+// Whatever has a roof and a floor one can sleep on.
+const CABINS = ['cabin', 'shaped'],
+  // What somebody has done by hand takes time, too: this much of a day for one armful of wood.
+  SPELL = 0.022,
+  ARMFULS = 12;
 const any = (l, k) => l[Math.floor(hash(k, 7, 981) * l.length)];
 export class Craft {
   constructor(g) {
     const { beasts } = g.woods;
     Object.assign(this, { g, beasts, hint: g.hint, dayOf: -1, gathered: new Set() });
     const { grove, ledger, stage } = g;
-    grove.stands = (x, z) => ledger.stands(x, z, g.date());
+    // Nothing grows back through a floor.
+    grove.stands = (x, z) => {
+      const s = ledger.stands(x, z, g.date());
+      return s < 1 && this.#under(x, z) ? 0 : s;
+    };
     // The old forest takes a lifetime to come back, its edges a few years, the valley with all its water the least.
     this.felling = new Felling(stage, grove, () => ledger, {
       sound: g.sound,
+      spare: t => this.#post(t),
       years: (x, z, t) => {
         const w = shares(x, z),
           deep = g.sample(x, z) && Math.max(0, g.out.hue);
@@ -42,6 +55,7 @@ export class Craft {
       ...also(at),
       ...this.felling
         .stumps(at.x, at.z, 70, g.date())
+        .filter(s => !this.#under(s.x, s.z))
         .slice(0, 40)
         .map(s => ({
           id: `s${s.x.toFixed(0)},${s.z.toFixed(0)}`,
@@ -68,6 +82,23 @@ export class Craft {
     g.woods.wild.hunt = beasts.hunt;
     g.smalls.hunt = beasts.hunt;
     beasts.onRush = () => g.sound.whoosh?.();
+  }
+  // Is this ground under one of the cabins, and is that tree the corner of one?
+  #under(x, z) {
+    return this.book
+      .made(x, z, 16)
+      .some(o =>
+        o.plan
+          ? inside(o.plan.pts, x - o.x, z - o.z)
+          : o.kind === 'cabin' && Math.hypot(o.x - x, o.z - z) < 2.4,
+      );
+  }
+  #post(t) {
+    return this.book
+      .made(t.x, t.z, 16, 'shaped')
+      .some(o =>
+        o.plan.pts.some((p, i) => o.plan.trees[i] && Math.hypot(o.x + p[0] - t.x, o.z + p[1] - t.z) < 0.1),
+      );
   }
   get day() {
     return this.g.date();
@@ -144,9 +175,9 @@ export class Craft {
       const k = WORKS[o.kind],
         d = at(o),
         made = this.book.s.made[o.id];
-      if (d > k.room + 3) continue;
+      if (d > roomOf(o) + 3) continue;
       if (o.done < 1 && k.wood && (made || o.ford)) {
-        const left = Math.ceil((1 - o.done) * k.wood - 0.01);
+        const left = Math.ceil((1 - o.done) * woodOf(o) - 0.01);
         l.push({
           d: 0.9,
           label: bag.wood
@@ -154,7 +185,13 @@ export class Craft {
             : `${k.name.replace(/^a /, 'The ')} needs ${left} more wood`,
           act: () => this.#work(o, k),
         });
-      } else if (made && o.kind === 'cabin' && o.owner === me && !o.lives.length && d < 3.2)
+      } else if (
+        made &&
+        CABINS.includes(o.kind) &&
+        o.owner === me &&
+        !o.lives.length &&
+        (o.plan ? inside(o.plan.pts, st.x - o.x, st.z - o.z) : d < 3.2)
+      )
         l.push({
           d: 0.6,
           label: this.dark() > 0.4 || this.day % 1 > 0.5 ? 'Sleep until morning' : 'Rest here a while',
@@ -167,6 +204,26 @@ export class Craft {
           act: () => {
             bag.food += Math.floor(o.store);
             o.store = 0;
+          },
+        });
+      const e = made && roads.works.hearths.get('work' + o.id);
+      if (e && Math.hypot(e.x - st.x, e.z - st.z) < 1.9 && Math.abs(e.y - st.y) < 1.5)
+        l.push({
+          d: 0.45,
+          label: o.warm
+            ? 'Put more wood on'
+            : bag.wood
+              ? 'Light the hearth: 1 wood'
+              : 'The hearth is cold, and there is no wood',
+          act: () => {
+            if (!bag.wood) return this.hint('Trees are wood. The axe is for more than fighting.', 5);
+            bag.wood--;
+            o.warm = Math.max(this.day, o.warm ?? 0) + 0.4;
+            one.play('kneel', {});
+            this.g.sound.whoosh?.();
+            this.book.touch();
+            roads.works.wait = 0;
+            this.hint('It draws. From outside one can see that somebody is at home.', 5);
           },
         });
       if (made && o.kind === 'brew' && o.done >= 1 && d < 2.6) l.push(this.#brew(o));
@@ -185,6 +242,7 @@ export class Craft {
         });
       }
     }
+    l.push(...roads.works.doors.hands(st).map(h => ({ ...h, d: h.d * 0.4 })));
     l.push(...this.g.edge.lads.hands(st));
     if (st.sword === 2 || st.axe) {
       const t = this.felling.before(st, yaw, 1.3);
@@ -270,9 +328,17 @@ export class Craft {
         y: o.y,
         ford: o.ford,
       });
-    st.bag.wood--;
-    m.done = Math.min(1, m.done + 1 / k.wood);
+    // An armful at a time, so that a large house is no more pressing of buttons than a small one; it is more wood, and more of the day.
+    const all = woodOf(m),
+      n = Math.min(
+        st.bag.wood,
+        m.plan ? Math.ceil(all / ARMFULS) : 1,
+        Math.max(1, Math.round((1 - m.done) * all)),
+      );
+    st.bag.wood -= n;
+    m.done = Math.min(1, m.done + n / all);
     if (m.done > 0.99) m.done = 1;
+    if (m.plan && !this.g.friends) st.T += SPELL * Math.sqrt(n);
     one.play('hammering', { arms: true });
     sound.thud(0.8);
     this.book.touch();
@@ -294,11 +360,13 @@ export class Craft {
       return this.hint('Somebody is already carrying a bed towards it.', 6);
     }
     this.hint(
-      m.kind === 'cabin'
+      CABINS.includes(m.kind)
         ? 'It is yours, for as long as you come back to it.'
         : m.kind === 'farm'
           ? 'It wants people. They tend to find such places.'
-          : 'Done.',
+          : m.kind === 'shrine'
+            ? 'It stands. What it stands for is yours to say.'
+            : 'Done.',
       6,
     );
   }
@@ -308,7 +376,7 @@ export class Craft {
     const { st } = this.g,
       l = [],
       f = this.g.facing();
-    for (const kind of ['fire', 'cabin', 'brew', 'farm', 'house']) {
+    for (const kind of ['fire', 'cabin', 'brew', 'shrine', 'farm', 'house']) {
       const k = WORKS[kind],
         r = k.room + 2.4,
         x = st.x - Math.sin(f) * r,
@@ -324,7 +392,7 @@ export class Craft {
     return l;
   }
   #fits(kind, k, x, z) {
-    const { sample, water, grove, roads } = this.g,
+    const { sample, water, grove } = this.g,
       y = sample(x, z),
       R = kind === 'fire' ? 0.8 : k.room;
     let lo = y,
@@ -339,23 +407,188 @@ export class Craft {
     const trees = grove.around(x, z, R * 0.85).length;
     if (kind !== 'fire' && trees)
       return trees === 1 ? 'A tree is in the way.' : `${trees} trees are in the way.`;
+    return this.#free(x, z, R, kind);
+  }
+  // Whoever or whatever else has a say in it.
+  #free(x, z, R, kind) {
+    const { roads } = this.g;
     if (CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 262))
       return 'Nobody builds in the city without being born there.';
     if (
       roads.works.near.some(
         o =>
           !['stump', 'grain', 'wreck', 'fire'].includes(o.kind) &&
-          Math.hypot(o.x - x, o.z - z) < R + WORKS[o.kind].room,
+          Math.hypot(o.x - x, o.z - z) < R + roomOf(o),
       )
     )
       return 'Something stands here already.';
     if (kind === 'fire') return null;
-    if (this.g.solid(x, z, R)) return 'Something stands here already.';
+    // A whole village counts as one thing, for whatever needs much room. A shrine may stand between the houses.
+    if (kind === 'shrine' ? this.#walled(x, z, R) : this.g.solid(x, z, R))
+      return 'Something stands here already.';
     if (roads.trade.nearest(x, z).d < R + 3) return 'That is the road.';
     const town = this.town(x, z);
     if (kind === 'house' && !town) return 'A house wants neighbours. Try beside a town.';
     if (town && roads.opinion(town.side) < -0.15) return `${town.name} will not have you build here.`;
     return null;
+  }
+  #walled(x, z, R) {
+    const { sample, solidAt } = this.g;
+    for (const r of [0, R / 2, R])
+      for (let i = 0; i < 8; i++) {
+        const u = x + Math.cos(i * 0.785) * r,
+          w = z + Math.sin(i * 0.785) * r;
+        if (solidAt(u, sample(u, w) + 0.5, w)) return true;
+      }
+    return false;
+  }
+  // The same for an outline somebody has drawn (base/sketch.js): { why } when it can't be, and otherwise { line, wood }.
+  judge(plan) {
+    const { pts, trees, door } = plan,
+      { sample, water, grove, roads } = this.g;
+    if (pts.length < 3) return { why: pts.length ? 'Tap where the next corner goes.' : '', line: 'Draw the walls with one finger, all the way round, or tap out the corners. Beside a tree, the tree becomes the corner post.' }; // prettier-ignore
+    const wrong = { crossed: 'The walls cross each other.', narrow: 'A corner is too narrow to build.', short: 'One wall is too short.', few: 'That is no shape yet.' }[fault(pts)]; // prettier-ignore
+    if (wrong) return { why: wrong };
+    const A = area(pts);
+    if (A < 5) return { why: 'Too small to turn round in.' };
+    if (A > 170) return { why: 'No roof of logs reaches that far.' };
+    if (!pts.some((_, i) => doorFits(plan, i, 0) !== null))
+      return { why: 'No wall is long enough for a door.' };
+    if (doorFits(plan, door.i, door.t) === null && door.put)
+      return { why: 'That wall is too short for a door.' };
+    const g = ground(pts, sample),
+      [x, z] = middle(pts),
+      r = Math.max(...pts.map(p => Math.hypot(p[0] - x, p[1] - z)));
+    if (g.hi - g.lo > 2.4)
+      return {
+        why: `The ground falls ${(g.hi - g.lo).toFixed(1)} m from one side to the other. That is too much.`,
+      };
+    for (const p of [...pts, [x, z]])
+      if (water(p[0], p[1]) > sample(p[0], p[1]) - 0.05) return { why: 'There is water here.' };
+    const inWay = grove.around(x, z, r + 2).filter(({ d }) => {
+      const t = grove.at(d.x, d.z),
+        thick = t ? this.felling.thick(t) : 0.4;
+      return (
+        !pts.some((p, i) => trees[i] && Math.hypot(p[0] - d.x, p[1] - d.z) < 0.1) &&
+        (inside(pts, d.x, d.z) || wallAt(pts, d.x, d.z).d < thick + 0.2)
+      );
+    }).length;
+    if (inWay)
+      return {
+        why: `${inWay === 1 ? 'A tree is' : `${inWay} trees are`} in the way. Pull a corner to it, go round it, or fell it first.`,
+      };
+    const near = (o, R) => inside(pts, o.x, o.z) || wallAt(pts, o.x, o.z).d < R;
+    if (roads.works.near.some(o => !['stump', 'grain', 'spilt', 'lost'].includes(o.kind) && (o.kind !== 'fire' || o.lit !== false) && near(o, o.plan ? 1 : roomOf(o)))) return { why: 'Something stands here already.' }; // prettier-ignore
+    if (this.#built(pts, x, z, r)) return { why: 'Something stands here already.' };
+    const no = this.#free(x, z, 0, 'shaped');
+    if (no) return { why: no };
+    if (pts.some((a, i) => { const b = pts[(i + 1) % pts.length]; return [0, 0.5].some(k => roads.trade.nearest(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k).d < 3.2); })) return { why: 'That is the road.' }; // prettier-ignore
+    const n = wood({ ...plan, hearth: plan.hearth === 'yes' }),
+      { bag } = this.g.st,
+      hours = Math.round(this.#spells(n) * 24),
+      posts = trees.filter(Boolean).length,
+      slope = g.hi - g.lo;
+    return {
+      wood: n,
+      line: `${A.toFixed(0)} square metres: ${n} wood and about ${hours} hours of work. You have ${bag.wood}.${posts ? ` ${posts === 1 ? 'One corner is a living tree' : `${posts} corners are living trees`}.` : ''}${slope > 0.7 ? ` The ground falls ${slope.toFixed(1)} m, so the low side gets a taller foot.` : ''}${plan.ends === 'gable' && !gables(pts).length ? ' This shape has no ends for gables, so its roof slopes all round.' : ''}`,
+    };
+  }
+  #spells(n) {
+    const a = Math.ceil(n / ARMFULS);
+    return Math.ceil(n / a) * SPELL * Math.sqrt(a);
+  }
+  // For the sheet: is this spot road, or does something stand there?
+  taken(x, z) {
+    const { lands, here, roads } = this.g;
+    return (
+      roads.trade.nearest(x, z).d < 3.2 ||
+      lands.some(
+        p =>
+          here(p) &&
+          p
+            .around(x, z, 0)
+            .some(
+              e =>
+                e.solids &&
+                !e.tree &&
+                [0.5, 1.3].some(y => within(e.solids, e.d, x, this.g.sample(x, z) + y, z)),
+            ),
+      )
+    );
+  }
+  // Does a thing that was there before reach into the outline? Asked of what one would really bump into.
+  #built(pts, x, z, r) {
+    const { lands, here, roads } = this.g;
+    return lands.some(
+      p =>
+        here(p) &&
+        p !== roads &&
+        p.around(x, z, r + 1).some(e =>
+          (e.solids ?? []).some(s => {
+            const c = Math.cos(e.d.yaw ?? 0),
+              n = Math.sin(e.d.yaw ?? 0),
+              m = [0, 0.5, 1].flatMap(a => [0, 0.5, 1].map(b => [s.lo[0] + (s.hi[0] - s.lo[0]) * a, s.lo[2] + (s.hi[2] - s.lo[2]) * b])).map(([a, b]) => [e.d.x + a * c + b * n, e.d.z - a * n + b * c]); // prettier-ignore
+            if (s.hi[0] - s.lo[0] > 60) return false;
+            return m.some(q => inside(pts, ...q) || wallAt(pts, ...q).d < 0.6);
+          }),
+        ),
+    );
+  }
+  // Four pegs or eleven, and string between them.
+  peg(plan) {
+    const told = this.judge(plan);
+    if (told.why || !told.wood) return null;
+    const [mx, mz] = middle(plan.pts),
+      x = +mx.toFixed(2),
+      z = +mz.toFixed(2),
+      pts = plan.pts.map(p => [+(p[0] - x).toFixed(3), +(p[1] - z).toFixed(3)]),
+      trees = plan.trees.map(t => +t.toFixed(3)),
+      q = {
+        pts,
+        trees,
+        floor: plan.floor ?? 'boards',
+        roof: plan.roof ?? 'straw',
+        ends: plan.ends ?? 'slope',
+      };
+    // the door: in the wall it was drawn in, or the nearest that has room for one
+    let { i, t } = plan.door;
+    if (doorFits(q, i, t) === null)
+      ({ i, t } = pts
+        .map((a, i) => {
+          const b = pts[(i + 1) % pts.length],
+            L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          return { i, t: L / 2, L };
+        })
+        .filter(w => doorFits(q, w.i, w.t) !== null)
+        .sort((a, b) => b.L - a.L)[0]);
+    q.door = { i, t: +doorFits(q, i, t).toFixed(3) };
+    if (plan.hearth === 'yes') q.hearth = hearthFor(q);
+    const town = this.town(x, z),
+      o = this.book.make({
+        kind: 'shaped',
+        x,
+        z,
+        yaw: 0,
+        by: 'you',
+        owner: 'you',
+        in: town?.id,
+        done: 0,
+        day: this.day,
+        seen: this.day,
+        plan: q,
+        wood: told.wood,
+        r: +Math.max(...pts.map(p => Math.hypot(...p))).toFixed(2),
+      });
+    this.book.touch();
+    this.g.roads.works.wait = 0;
+    const n = pts.length - trees.filter(Boolean).length,
+      count =
+        ['', 'One peg', 'Two pegs', 'Three pegs', 'Four pegs', 'Five pegs', 'Six pegs'][n] ?? `${n} pegs`;
+    this.hint(
+      `${n ? `${count} and some string.` : 'String from tree to tree.'} ${town ? `${town.name} has nothing against it.` : 'Nobody owns this ground, so it is yours.'}`,
+      6,
+    );
+    return o;
   }
   town(x, z) {
     const { trade } = this,
@@ -499,7 +732,7 @@ export class Craft {
         continue;
       }
       if (o.done < 1) continue;
-      if (o.kind === 'cabin') {
+      if (CABINS.includes(o.kind)) {
         if (!o.lives.length && gone > 10 && r < 0.05) {
           o.lives = [who()];
           o.guest = o.owner === 'you' ? o.lives[0] : null;
@@ -523,7 +756,7 @@ export class Craft {
         }
       }
       if (
-        ['cabin', 'farm'].includes(o.kind) &&
+        ['cabin', 'shaped', 'farm'].includes(o.kind) &&
         close < 700 &&
         o.owner === 'you' &&
         g.roads.opinion(N.side) < -0.3 &&
@@ -563,7 +796,7 @@ export class Craft {
         if (p.dead) return;
         const out = part > 0.02 && part < 0.66,
           u = o.kind === 'farm' ? 3 + 4 * hash(Math.floor(day * 20), i, 986) : i * 1.5 - 1.8,
-          v = o.kind === 'farm' ? -5 + 9 * hash(i, Math.floor(day * 20), 987) : -3.6;
+          v = o.kind === 'farm' ? -5 + 9 * hash(i, Math.floor(day * 20), 987) : -(o.plan ? o.r + 1 : 3.6);
         if (!out && o.kind === 'farm') return;
         add(world, p, {
           x: o.x + u * c + v * s,
@@ -571,7 +804,7 @@ export class Craft {
           yaw: o.yaw + 0.4 * i,
           act: out ? (o.kind === 'farm' ? 'farm-harvest' : 'chop-wood') : undefined,
           sit: out ? 0 : 1,
-          gear: out && o.kind === 'cabin' ? GEAR.tool : GEAR.none,
+          gear: out && o.kind !== 'farm' ? GEAR.tool : GEAR.none,
           doing: 'farm',
         });
       });

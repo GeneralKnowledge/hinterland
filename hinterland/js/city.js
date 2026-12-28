@@ -18,7 +18,7 @@ import { arm } from './wares.js';
 import { StreetLife } from './street/street.js';
 import { Quarter } from './quarter.js';
 import { Places } from './places.js';
-import { crooked, door as planks, shutters, boards, board, keepsakes } from 'base/handmade.js';
+import { crooked, rough, door as planks, shutters, boards, board, keepsakes } from 'base/handmade.js';
 import { streets, BY_WALL } from './streets.js';
 
 const TAU = Math.PI * 2,
@@ -296,7 +296,11 @@ function* build(list, CITY, kind, places) {
         return b;
       };
     }
-    const got = o.askew ? crooked(small, o.askew, () => crooked(b, o.askew, make)) : make(b),
+    const got = o.askew
+        ? crooked(small, o.askew, () => crooked(b, o.askew, make))
+        : o.rough
+          ? rough(small, o.rough, () => rough(b, o.rough, make, 0.028), 0.028)
+          : make(b),
       d = { x: CITY.x + X(r, a), z: CITY.z + Z(r, a), y: CITY.y + y, yaw },
       c = Math.cos(yaw),
       s = Math.sin(yaw),
@@ -420,7 +424,10 @@ function* build(list, CITY, kind, places) {
     if (Math.abs(wrap(a - near8(a))) * 97 < 7) continue;
     if (Places.clear(97, a)) continue; // the way into the tavern
     const r = 97 + (i % 2 ? 1.3 : -1.3);
-    thing(r, a, out(a) + (i % 2 ? Math.PI : 0), rise(r, a), b => stall(b, i), { fine: true });
+    thing(r, a, out(a) + (i % 2 ? Math.PI : 0), rise(r, a), b => stall(b, i), {
+      fine: true,
+      rough: hash(i, 8, 945),
+    });
   }
   // The two walls of the terraces, with a way up in eight places.
   for (const [R, n, gap] of [
@@ -1189,16 +1196,16 @@ export class City extends Part {
   *build() {
     const b = yield* build(this.things, this.at, this.kind, this.places),
       CITY = this.at;
+    this.stand = b.stand; // what stands in the streets: [{ r, a, what }]
+    this.boards = b.stand
+      .filter(o => o.what === 'board')
+      .map(({ r, a }) => ({ x: CITY.x + X(r, a), z: CITY.z + Z(r, a) }));
     this.rows = b.doors;
     if (this.quarter) {
       if (!this.quarter.start) this.quarter.begin(this.g.st.seed, this.g.st.era + this.g.st.T);
       while (this.quarter.tend()) yield;
     }
     this.doors = [...this.rows, ...(this.quarter?.list ?? [])];
-    this.stand = b.stand; // what stands in the streets: [{ r, a, what }]
-    this.boards = b.stand
-      .filter(o => o.what === 'board')
-      .map(({ r, a }) => ({ x: CITY.x + X(r, a), z: CITY.z + Z(r, a) }));
     const put = (m, casts = true) => {
       const o = new THREE.Mesh(m.geometry(), this.homes.mat);
       o.renderOrder = 1;
@@ -1231,7 +1238,7 @@ export class City extends Part {
       if (m.i & 1) m.pair = this.folk[m.i - 1].home.a;
       this.world.s.people[m.p.id] = m.p;
     }
-    if (this.street) this.folk.forEach(m => (m.moved = this.street.mine(m)));
+    if (this.street) this.folk.forEach(m => (m.moved = this.street.mine(m) && !Places.has(m.i)));
     this.built = true;
   }
   #grilles() {
@@ -1323,8 +1330,8 @@ export class City extends Part {
       o = l.filter(t => Math.hypot(t.d.x - x, t.d.z - z) < r + t.R);
     for (const g of this.gates)
       if (g.shut > 0.5 && g.thing && Math.hypot(g.at.x - x, g.at.z - z) < r + 6) o.push(g.thing);
-    if (this.street) o.push(...this.street.around(x, z, r));
     if (this.quarter) o.push(...this.quarter.around(x, z, r));
+    if (this.street) o.push(...this.street.around(x, z, r));
     this.places.around(x, z, r, o);
     return o;
   }
@@ -1750,12 +1757,12 @@ export class City extends Part {
   save() {
     return {
       ...this.world.s.you,
-      ...(this.street && { street: this.street.save() }),
       quarter: this.quarter?.save(),
+      ...(this.street && { street: this.street.save() }),
     };
   }
   load(y) {
-    const { street, quarter, ...you } = y ?? {};
+    const { quarter, street, ...you } = y ?? {};
     this.world.s.you = you;
     this.street?.load(street);
     if (this.quarter) {
@@ -1781,6 +1788,7 @@ export class City extends Part {
           market: [97, 0.1, 97, 0.9],
           seat: [47, SEAT, 0],
           armoury: [94, STORE, 70],
+          street: [186.5, 0.1, 188, 0.4],
         }[k] ?? (k.startsWith('in ') ? this.places.inside(k.slice(3)) : this.places.front(k)),
       x = C.x + X(r, a),
       z = C.z + Z(r, a),

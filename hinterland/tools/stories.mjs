@@ -161,7 +161,11 @@ const open = async () => {
       g.roads.advance();
       const a = errands.kinds.doers.sack(G),
         L = Math.hypot(a.x - G.x, a.z - G.z);
-      stand(a.x + ((a.x - G.x) / L) * 1.4, a.z + ((a.z - G.z) / L) * 1.4);
+      const there = () => stand(a.x + ((a.x - G.x) / L) * 1.4, a.z + ((a.z - G.z) / L) * 1.4);
+      there();
+      // sometimes one of them is awake: then it is fought out first
+      for (let i = 0; i < 12 && g.busy(); i++) run(40);
+      there();
     };
     window.how = () => {
       const j = job(),
@@ -384,6 +388,7 @@ const SETS = {
         call();
       },
       'told there is no use': () => {
+        T().jobs.s.people[job().who].bold = 0.2; // the bold ones go anyway
         meet('There is no use');
         until(() => job()?.stage === 'over');
         call();
@@ -438,7 +443,7 @@ const SETS = {
         days(30);
       },
       'beaten on the way, and helped up': () => {
-        T().jobs.hurt(party(), T().s.gangs[0].id);
+        T().jobs.hurt(party(), T().s.gangs[0]?.id);
         job().until += 9;
         game.st.bag.food = 4;
         meet('Give them something to eat');

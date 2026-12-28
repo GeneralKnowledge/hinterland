@@ -80,6 +80,10 @@ blamed the wrong person. Watched over 12 villages for six years: two to five the
   the custom of the place. One that is pushed out, or wants to be alone, may leave for the wood: at most three in ten of the grown people.
 - Whoever stands out (alone, old, strange ways, was there when somebody died) may be blamed for bad luck, and shunned.
 
+The traveller can preach as well (`invents`, `preaches`, `calls`, `performs`, `changes`, `hallows`, `leaves`): the same sum, with less credit for whoever is from nowhere, and
+a memory of how often they were wrong. Whoever is not seen for half a year is replaced. `node lives/tools/prophet.mjs 1 20 3` (half a minute) lets three kinds of them preach
+in 20 villages: asked one by one, 6% try it for a stranger, 88% for somebody who gave them bread, 0.4% for somebody who struck people.
+
 What a rite is made of (acts, whom it is for, when, where, gift, rules, paint, skins) is `base/rites.js`. A new act or wish there is all it takes to get more kinds of
 belief. `node lives/tools/faiths.mjs 1 40 8` watches many villages (a minute), `... tell 8 6` tells one. 40 villages of about 45 people over eight years, with the healer,
 28 December 2026: 12 claims a village, 1.6 groups (none in 6 villages), 50 different names, 0.6 customs, 0.5 people shunned; a group in the wood in 4 villages; 6.4 thefts and
@@ -101,6 +105,14 @@ An ordinary community in which exceptional things matter, not a peaceful one (Re
 | Worlds where somebody acts on what was done a season, or a year, before | 90%, 70% | 100%, 97% |
 
 The sixth is the narrowest: 20 worlds alone may fall below half, because one crooked town has many quarrels.
+
+## Where the dead go
+
+`graves.js`, only where `L.graves.begin({ town: [x, z], village: [x, z] })` was called, after `faith.begin`. Everybody who dies is given a plot, and `yard(place)` says who lies
+where, who visits today (`today.visits`), who comes to a burial (`today.burial`) and to the church (`today.service`, every eighth day). Only today and the last visit to each
+grave are kept, so that it stays small. The church: `church` is `{ belief, sign, by, day, done, cared, empty }`; `cared` rises while six or more come and falls while they do not.
+In 12 villages over 8 years four churches changed hands or fell empty and two were built in Ashcote. `node lives/tools/faiths.mjs 1 40 8` runs with it: groups 1.8 a village
+(1.6 without), none in 5 of 40 (6 without), so an old custom does not crowd out the new ones.
 
 ## Somebody who heals
 

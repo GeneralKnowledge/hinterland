@@ -4,6 +4,8 @@
 // Outlines are convex and may have any number of sides. Everything is drawn as single faces, not blocks, because there are hundreds of houses.
 import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, EARTH, OLD } from 'base/homes.js';
 import { hash } from 'base/random.js';
+import { put } from 'base/goods.js';
+import { keepsakes, prop, skew } from 'base/handmade.js';
 import { sides, area, LIFT } from './fabric.js';
 
 const { hypot, max, min, abs, floor, round, PI, cos, sin } = Math,
@@ -200,6 +202,24 @@ function roof(b, h, O, W, y, q) {
       face(b, up(m, h), up(O[j], eave(j)), ridge(v), ridge(w), o, look);
     } else face(b, up(O[i], eave(i)), up(O[j], eave(j)), ridge(v), ridge(u), o, look);
   };
+  // straw and shingles that were put on later lie on top of the rest, and are another colour
+  const again = i => {
+    const j = (i + 1) % n,
+      L = hypot(O[j][0] - O[i][0], O[j][1] - O[i][1]),
+      v = q(87 + i);
+    if (kind === 'slab' || kind === 'turf' || L < 3 || v > 0.75 - 0.5 * h.means) return;
+    const r0 = ridge(e ? along(O[i]) : 0),
+      r1 = ridge(e ? along(O[j]) : 0),
+      o = [S[i][0], 0.8, S[i][1]],
+      at = (u, w) => {
+        const g = mix(mix(up(O[i], eave(i)), up(O[j], eave(j)), u), mix(r0, r1, u), w);
+        return [g[0] + S[i][0] * 0.05, g[1] + 0.06, g[2] + S[i][1] * 0.05];
+      },
+      a = 0.18 + 0.4 * q(88 + i),
+      w = 0.12 + 0.3 * q(89 + i),
+      c = a + min(0.3, 1.6 / L);
+    face(b, at(a, w), at(c, w - 0.03), at(c - 0.02, w + 0.27), at(a + 0.03, w + 0.3), o, { ...look, course: look.course > 0.6 ? -0.5 : 0.95, seed: q(86) }); // prettier-ignore
+  };
   const along = p => max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / LL));
   for (let i = 0; i < n; i++) {
     skirt(flat, i);
@@ -238,6 +258,7 @@ function roof(b, h, O, W, y, q) {
       const e0 = i === (e.i + 1) % n ? 0 : i === (e.j + 1) % n ? 1 : along(O[i]),
         e1 = j === e.i ? 0 : j === e.j ? 1 : along(O[j]);
       slope(i, e0, e1);
+      again(i);
     }
   }
   return top;
@@ -254,6 +275,20 @@ const patch = (m, p, q, S, u0, u1, y0, y1, z, o, skew = 0) => {
 // A beam that stands out of the wall and has edges to be seen.
 const beam = (m, p, q, S, u0, u1, y0, y1, z, seed, mat = WOOD) =>
   patch(m, p, q, S, u0, u1, y0, y1, z, { mat, seed });
+
+// A board nailed on where something broke: l long, w wide, its middle u along the wall and y up, turned a little.
+const nailed = (m, p, q, S, u, y, l, w, turn, z, seed) => {
+  const L = hypot(q[0] - p[0], q[1] - p[1]),
+    at = (a, c) => {
+      const e = mix(p, q, (u + a * cos(turn) - c * sin(turn)) / L);
+      return [e[0] + S[0] * z, y + a * sin(turn) + c * cos(turn), e[1] + S[1] * z];
+    };
+  face(m, at(-l / 2, -w / 2), at(l / 2, -w / 2), at(l / 2, w / 2), at(-l / 2, w / 2), [S[0], 0, S[1]], {
+    mat: WOOD,
+    course: 0.85,
+    seed,
+  });
+};
 
 function burnt(b, f, h, o, q, near) {
   const stone = h.mat === 'stone',
@@ -305,7 +340,7 @@ function burnt(b, f, h, o, q, near) {
 // How high the ground floor of a house is.
 export const storey = h => {
   const u = hash(floor(h.look * 1e6), 4, 963);
-  return h.kind === 'lean' || h.kind === 'shed' ? 1.9 + 0.4 * u : 2.25 + 0.3 * u + 0.65 * h.means;
+  return h.kind === 'lean' || h.kind === 'shed' ? 1.9 + 0.4 * u : 2.35 + 0.35 * u + 0.3 * h.means;
 };
 // Where the windows are in side i of floor l, L metres long: u, their middle along it, w wide, t high. d: where the door is, if it is in there.
 export function windows(h, i, l, L, tight, d) {
@@ -373,6 +408,7 @@ export function raise(b, f, h, near) {
         ? { mat: h.reused ? OLD : STONE, seed: q(1), course: h.reused ? 0.4 : 0 }
         : wall,
     small = h.kind !== 'house' && h.kind !== 'court',
+    worn = 0.75 - 0.55 * h.means, // how much of it has been mended
     y0 = h.kind === 'court' ? LIFT : 0, // a court lies higher than the street
     H = storey(h),
     raw = h.stage !== undefined && h.stage < 1,
@@ -530,7 +566,12 @@ export function raise(b, f, h, near) {
           look.mat === OLD || look.mat === STONE ? OLD : WOOD,
         );
         for (const u of [a - 0.14, a + wide]) beam(f, p, e, s, u, u + 0.14, y0, y0 + 2, 0.11, q(22));
+        // the boards that hold the planks together, never quite level, and one more where it gave way
+        for (const [v, y] of [[0, 0.32], [1, 1.45]]) nailed(f, p, e, s, a + wide / 2, y0 + y + 0.08 * (q(24 + v) - 0.5), wide * 0.92, 0.12, 0.07 * (q(26 + v) - 0.5), 0.1, q(28)); // prettier-ignore
+        if (q(60) < worn) nailed(f, p, e, s, a + wide * (0.4 + 0.2 * q(61)), y0 + 0.6 + 0.6 * q(62), wide * 0.8, 0.17, 0.5 * (q(63) - 0.5), 0.115, q(64)); // prettier-ignore
         const c = mix(p, e, (a + wide / 2) / L);
+        if (h.kind === 'house' && air > 1.5 && h.state === 'stands' && q(65) < 0.6)
+          keepsakes(put(f, c[0], y0, c[1], Math.atan2(-s[0], -s[1])), { seed: q(66), at: 0, z: -0.12, H: 2, eaves: 2.1, out: 0.1, half: min(a + wide / 2, L - a - wide / 2), busy: 0.5 }); // prettier-ignore
         if (h.kind === 'house')
           f.block(c[0] + s[0] * 0.35, y0 - 0.3, c[1] + s[1] * 0.35, wide + 0.3, 0.45, 0.6, {
             mat: OLD,
@@ -538,6 +579,22 @@ export function raise(b, f, h, near) {
             solid: false,
           });
       }
+      const Q = v => q(700 + v + 11 * i + 37 * l);
+      if (open && L > 1.6) {
+        // where the mud fell off it has been done again, and where a plank split there is another over it
+        const u = L * (0.2 + 0.6 * Q(1)),
+          v = y + (y1 - y) * (0.2 + 0.5 * Q(2));
+        if (look.mat === DAUB && Q(0) < worn)
+          for (const k of [0, 1]) patch(f, p, e, s, max(0.2, u - 0.55 + 0.35 * k), min(L - 0.2, u + 0.3 + 0.3 * k), v - 0.25 + 0.2 * k, v + 0.3 + 0.12 * k, 0.018 + 0.008 * k, { mat: DAUB, course: Q(3) < 0.5 ? 0.9 : -0.7, seed: Q(4 + k) }, 0.18 * (Q(6) - 0.5)); // prettier-ignore
+        if (look.mat === WOOD && Q(0) < worn + 0.1)
+          for (let k = 0; k < 1 + 2 * Q(3); k++) nailed(f, p, e, s, max(0.7, min(L - 0.7, u + 0.2 * k)), v + 0.21 * k, 1 + 0.4 * Q(7 + k), 0.19, 0.16 * (Q(10 + k) - 0.5), 0.03 + 0.01 * k, Q(4 + k)); // prettier-ignore
+      }
+      // somebody was afraid that this wall would come down
+      if (!l && air > 2.6 && h.floors > 1 && L > 2.5 && d === null && Q(8) < 0.45 * worn)
+        for (const k of [0.3, 0.72]) {
+          const g = mix(p, e, k + 0.06 * (Q(9) - 0.5));
+          prop(f, [g[0] + s[0] * 1.05, 0, g[1] + s[1] * 1.05], [g[0] + s[0] * 0.03, 2.3 + 0.3 * Q(5), g[1] + s[1] * 0.03], 0.07); // prettier-ignore
+        }
       if (!open || h.kind === 'shed' || h.kind === 'lean') continue;
       const tight = air < 2.2; // a passage: light, but nobody looking in
       for (const { u, v, w, t, sill: up } of windows(h, i, l, L, tight, d)) {
@@ -562,8 +619,12 @@ export function raise(b, f, h, near) {
             { mat: WOOD, seed: q(42) },
             0.05,
           );
+        else if (q(800 + v + 7 * i + 31 * l) < 0.3 * worn)
+          for (let k = 0; k < 3; k++) nailed(f, p, e, s, u, sill + (t * (k + 0.5)) / 3, w + 0.25 + 0.2 * q(801 + v + k), t / 3.4, 0.24 * (q(810 + v + k) - 0.5), 0.1 + 0.008 * k, q(820 + v + k)); // prettier-ignore
         else if (!tight && q(500 + v + 7 * i + 31 * l) < 0.6)
-          for (const z of [-1, 1])
+          for (const z of [-1, 1]) {
+            const c = q(830 + v + 7 * i + 31 * l + 3 * z); // one hangs from its last hinge, one is gone
+            if (c < 0.14 * worn) continue;
             patch(
               f,
               p,
@@ -571,11 +632,13 @@ export function raise(b, f, h, near) {
               s,
               u + z * (w * 0.78 + 0.1) - w * 0.26,
               u + z * (w * 0.78 + 0.1) + w * 0.26,
-              sill - 0.04,
-              sill + t + 0.04,
+              sill - 0.04 - (c > 0.85 ? 0.09 : 0),
+              sill + t + 0.04 - (c > 0.85 ? 0.05 : 0.03 * c),
               0.11,
               { mat: WOOD, seed: q(43 + v), course: 0.3 },
+              c > 0.85 ? 0.13 * z : 0.03 * (c - 0.5),
             );
+          }
       }
     }
     y = y1;
@@ -628,6 +691,18 @@ export function raise(b, f, h, near) {
     }
   }
   solid(b, o, -1, y + (h.fall ? 0.4 : 0.7), wall.mat);
+  // It leans, but one that stands against another has no wall there to show, so it hardly does.
+  const xs = o.map(p => p[0]),
+    zs = o.map(p => p[1]);
+  skew([b, f], {
+    seed: q(70),
+    years: 0.4 + 0.6 * q(71),
+    means: h.means,
+    much: S.some((_, i) => shut(i)) ? 0.25 : 0.7,
+    W: max(...xs) - min(...xs),
+    D: max(...zs) - min(...zs),
+    H: y,
+  });
 }
 // The ground of the paths and yards, and what divides one yard from the next.
 export function ground(b, f, fab, mine) {

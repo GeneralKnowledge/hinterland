@@ -109,7 +109,21 @@ export class Brooks {
         for (const p of l)
           if (brook(...p).w > 0.12) all.at(-1).push(p);
           else if (all.at(-1).length) all.push([]);
-        return all.filter(q => q.length > 1);
+        return all.filter(q => q.length > 1).map(finer);
+      },
+      // more rows where it falls, a metre or so apart, or a step would be only a slope
+      finer = l => {
+        const m = [l[0]];
+        for (let k = 1; k < l.length; k++) {
+          const [a, b] = [l[k - 1], l[k]];
+          if (Math.abs(brook(...a).level - brook(...b).level) > 0.09)
+            for (let q = 1; q < 9; q++) {
+              const c = brook(a[0] + ((b[0] - a[0]) * q) / 9, a[1] + ((b[1] - a[1]) * q) / 9);
+              m.push([c.x, c.z]);
+            }
+          m.push(b);
+        }
+        return m;
       };
     for (const l of this.#lines(i * TILE, j * TILE).flatMap(wet)) {
       const y = l.map(p => brook(...p).level),

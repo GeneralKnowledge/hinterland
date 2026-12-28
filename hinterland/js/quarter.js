@@ -2,6 +2,7 @@
 // what is kept of it. It is drawn lane by lane, so that one new house does not mean building the whole quarter again.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
+import { rough } from 'base/handmade.js';
 import { Fabric, AGE } from './fabric.js';
 import { raise, ground } from './raise.js';
 
@@ -171,7 +172,7 @@ export class Quarter {
     }
     const b = new Mason(0.4);
     const low = new Mason(0.4);
-    ground(b, low, f, p => this.laneOf(part, p) === lane);
+    rough(b, 0.41 + 0.1 * i, q => ground(q, low, f, p => this.laneOf(part, p) === lane), 0.03);
     add(low, fine, 0, 0);
     add(b, near, 0, 0);
     // walls between yards are many and short: each is a thing by itself

@@ -415,6 +415,36 @@ async function contact() {
         fight.guard(false);
       }
     }
+    // a bow: pressed again as soon as an arrow is gone, sooner or later than the next can be drawn
+    const { hold: stay } = set('bow', 9),
+      frames = n => {
+        for (let i = 0; i < n; i++) g.update(1 / 60);
+      };
+    st.sword = 7;
+    r.bent = [];
+    r.soon = 0; // how often it was too early, and had to wait
+    const whole = () =>
+      [st.x, st.z, one.yaw, ...one.J.arms.flat(2), ...one.J.neck, ...one.J.head].every(Number.isFinite);
+    for (let gap = 1; gap < 30 && !r.bent.length; gap++) {
+      stay(0);
+      fight.strike();
+      frames(36);
+      fight.loose();
+      frames(gap);
+      fight.strike();
+      r.soon += +!!fight.soon;
+      for (let i = 0; i < 30 && !r.bent.length; i++) {
+        frames(1);
+        if (!whole()) r.bent.push(gap);
+      }
+      fight.loose();
+      if (!r.bent.length) frames(50);
+    }
+    // whatever ever does go wrong with the figure is over once it is put somewhere
+    Object.assign(one, { sway: [NaN, NaN], gaze: NaN, lean: NaN, tilt: NaN, low: NaN, v: NaN });
+    one.place(st, 0);
+    run(2);
+    r.mends = whole();
     // leaving while beaten, before the dark has come and gone
     fight.bitten({ x: st.x, z: st.z + 1 }, 5);
     r.beaten = !!st.out;
@@ -438,6 +468,8 @@ async function contact() {
     got.open.health < 1 && got.open.stun,
     `with nothing in the way it does, and they reel: ${how(got.open)}`,
   );
+  say(got.soon > 3 && !got.bent.length, `a bow can be drawn again at any moment after a shot ${got.bent}`);
+  say(got.mends, 'a figure that is put somewhere is whole again');
   say(
     got.beaten && got.up && !got.late,
     `leaving the arena while beaten, they stand again ${got.late ?? ''}`,

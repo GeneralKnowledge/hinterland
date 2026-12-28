@@ -1027,7 +1027,8 @@ function bog(i, j, key) {
     for (let t = 0; t <= c && !brook; t += 9)
       brook = stream(A[0] + ((C[0] - A[0]) * t) / c, A[1] + ((C[1] - A[1]) * t) / c).d < 13;
     if (brook) continue;
-    if (o.lines.some(l => l.way !== way && l.way.some(q => Math.hypot(q[0] - x, q[1] - z) < r + 34))) continue;
+    if (o.lines.some(l => l.way !== way && l.way.some(q => Math.hypot(q[0] - x, q[1] - z) < r + 34)))
+      continue;
     if (big && D(big, { x, z }) < 1.35 * big.r + 130) continue;
     if (o.places.some(p => D(p, { x, z }) < 110 + c / 2)) continue;
     if (o.ruins.some(q => D(q, { x, z }) < q.r * 1.6 + c / 2 + 10)) continue;

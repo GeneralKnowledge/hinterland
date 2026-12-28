@@ -11,6 +11,16 @@ const KINDS = {
     bright: 0.16,
     thump: 0.3,
   },
+  // grass, moss and old leaves over earth: mostly weight, and here and there a leaf
+  soft: {
+    len: 0.42,
+    dull: [240, 480],
+    heel: [0.045, 0.06],
+    push: [0.17, 0.07, 0.25],
+    grains: 9,
+    bright: 0.07,
+    thump: 0.5,
+  },
   gravel: {
     len: 0.46,
     dull: [700, 1500],
@@ -30,7 +40,7 @@ const KINDS = {
     thump: 0.75,
   },
 };
-const LEVEL = { sand: 0.062, gravel: 0.058, stone: 0.055 };
+const LEVEL = { sand: 0.062, soft: 0.024, gravel: 0.058, stone: 0.055 };
 const TAU = Math.PI * 2,
   R = (a, b) => a + (b - a) * Math.random();
 
@@ -91,7 +101,7 @@ export class Steps {
     this.ctx = ctx;
     this.out = out;
     this.verb = verb;
-    this.sets = { sand: [], gravel: [], stone: [] };
+    this.sets = { sand: [], soft: [], gravel: [], stone: [] };
     this.recent = [];
     const todo = [];
     for (let i = 0; i < 12; i++) for (const k in this.sets) todo.push(k);

@@ -8,6 +8,7 @@ import { Puffs } from './water.js';
 import { hash, smooth } from './random.js';
 import { YEAR } from './world.js';
 import { lasting, PICKED } from './salvage.js';
+import { plate } from './patches.js';
 import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD } from './stuff.js';
 import { put, stick, rock } from './goods.js';
 import {
@@ -209,7 +210,10 @@ function frame(b, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye })
       back = put(b, (H(95 + i) - 0.5) * w * 0.6, 0, d / 2 - 0.05, Math.PI),
       f = i < 2 ? side : back,
       y = foot + 0.35 + 0.35 * H(100 + i);
-    if (i % 2 === 0) boards(f, 0, y, -0.02, 0.75 + 0.5 * H(105 + i), 0.45 + 0.25 * H(110 + i), H(115 + i));
+    if (i % 2 === 0 && H(135 + i) < 0.55)
+      plate(f, 0, y - 0.3, 0, 0.95 + 0.5 * H(105 + i), 0.72 + 0.3 * H(110 + i), H(115 + i));
+    else if (i % 2 === 0)
+      boards(f, 0, y, -0.02, 0.75 + 0.5 * H(105 + i), 0.45 + 0.25 * H(110 + i), H(115 + i));
     else
       for (const j of [0, 1])
         f.block(0.25 * j, y - 0.25 + 0.1 * j, 0.02, 0.75 - 0.2 * j, 0.55, 0.06 + 0.012 * j, {

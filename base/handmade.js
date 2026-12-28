@@ -7,6 +7,7 @@
 import { hash } from './random.js';
 import { STONE, DAUB, WOOD, STRAW, IRON, EARTH } from './stuff.js';
 import { put, stick, rag, antlers } from './goods.js';
+import { patch } from './patches.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -200,6 +201,7 @@ export function fence(
     gap,
     solid = true,
     span = 2.2,
+    odd = 0.22, // how many of its stretches, once it is old, are shut with something that was never meant for a fence
   } = {},
 ) {
   const worn = clamp(years * (1.3 - 0.8 * means));
@@ -231,7 +233,15 @@ export function fence(
         if (last && (gap?.(i, k, m) || i === pts.length - 1)) post(b, q, y1, of(seed + n), kind, high, worn);
       }
       if (open) continue;
-      stretch(b, p, q, y0, y1, h, kind, high, worn, g);
+      // here and there a stretch gave way altogether, and something else was put in its place
+      if (kind !== 'wall' && h(71) < odd * worn) {
+        const back = h(72) < 0.5,
+          yaw = atan2(-(q[1] - p[1]), q[0] - p[0]) + (back ? Math.PI : 0),
+          L = hypot(q[0] - p[0], q[1] - p[1]) || 1,
+          x = (p[0] + q[0]) / 2,
+          z = (p[1] + q[1]) / 2;
+        patch(put(b, x, min(g(x, z), (y0 + y1) / 2), z, yaw), 0, 0, 0, L - 0.06, high, h(73), { slope: ((y1 - y0) / L) * (back ? -1 : 1) }); // prettier-ignore
+      } else stretch(b, p, q, y0, y1, h, kind, high, worn, g);
       if (!solid) continue;
       const d = hypot(q[0] - p[0], q[1] - p[1]) || 1,
         T2 = kind === 'wall' ? 0.26 : 0.07,

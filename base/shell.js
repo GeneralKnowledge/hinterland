@@ -403,6 +403,7 @@ export class Shell {
   }
   hint(t, s = 7) {
     const h = $('hint');
+    this.onHint?.(t, s);
     h.textContent = t;
     h.style.opacity = 1;
     clearTimeout(this.ht);

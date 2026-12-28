@@ -409,6 +409,12 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     if (v.z > 1) return r.remove();
     if (!r.isConnected) document.getElementById('view').after(r);
     r.className = m ? (m.foe || m.prey ? 'on' : 'on calm') : '';
+    r.at = [
+      v.x * 0.5 + 0.5,
+      0.5 - v.y * 0.5,
+      1.5 - 0.7 * Math.min(1, aims.t / this.arm.shot.full),
+      r.className,
+    ]; // for a television (net/screen.js)
     r.style.transform = `translate(${((v.x * 0.5 + 0.5) * size.w).toFixed(1)}px,${((0.5 - v.y * 0.5) * size.h).toFixed(1)}px) scale(${(1.5 - 0.7 * Math.min(1, aims.t / this.arm.shot.full)).toFixed(2)})`;
   }
   // An arrow has met somebody: what it met says what comes of it.

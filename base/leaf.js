@@ -1,5 +1,5 @@
 // A page to read, laid over a paused game: headings, lines and small print. Open it with shell.aside(leaf).
-//   new Leaf({ title, lines: () => [{ head } | { text, small, mark: -1..1 } | { act: [label, f], quiet } | { pick } | { slide }], onShut })
+//   new Leaf({ title, lines: () => [{ head } | { text, small, mark: -1..1 } | { act: [label, f], quiet } | { pick } | { slide } | { el: an element of its own }], onShut })
 // pick: [label, [[words, value], ...], get, set], one of a few; slide: [label, from, to, get, set].
 // title may be a function too. mark draws a bar for how good or bad something is. lines() is asked each time it is opened, so it is always up to date.
 const $ = (tag, o = {}, ...kids) => {
@@ -47,6 +47,7 @@ export class Leaf {
     if (typeof this.title === 'function') this.top.textContent = this.title();
     this.body.replaceChildren(
       ...this.lines().flatMap(l => {
+        if (l.el) return [l.el];
         if (l.head) return [$('h3', { textContent: l.head })];
         if (l.act)
           return [

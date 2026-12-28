@@ -191,6 +191,10 @@ old against new means anything there. For real frame rates open the game with `?
 `predict.js` (your own body moved at once and put right later, others drawn smoothly), `near.js` (who is told of whom), `voice.js` and
 `mic.js` (voices nearby, passed through the server), and `host.js` (the server's side, for Node only). `turtle/` is the example.
 
+- The game on a television without a cable: `screen.js` (the game's side, with its page of numbers), `tv.html` (the television's side, at /tv) and `meet.js` (where
+  they find each other, on the server). The game goes on running where it is and sends its picture, 1280 by 720 from a telephone, and its sound over WebRTC. The line
+  is a direct one: no picture passes through the server. Hints, offers and the ring of a bow are told as words, as they are not part of the picture. `hinterland/` is
+  the example: `doors` and `pages` in its `server.mjs`, `Screen` in its `game/menu.js`. `tv.html` is written in old JavaScript on purpose.
 - A game must start and be playable alone when no server answers. Put the rules in files that both the server and the page can run.
 - Private claude.ai links block connections to other hosts, so there a game can only be played alone.
 - Tested with two browsers on one server and with up to 300 simulated players. Not yet with real people or on real phones.

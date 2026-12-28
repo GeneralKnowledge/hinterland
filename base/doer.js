@@ -6,6 +6,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { Traveller } from './traveller.js';
 import { PACE } from './gait.js';
 import { THINGS, shapeOf } from './held.js';
+import { Seated, home as homed } from './seat.js';
 import { USES, Worker, arm, handle, nearest, spot, turned, curl, add, unit } from './uses.js';
 import { cross, sub } from './grips.js';
 import { chest, shoulder, lean, led } from './atwork.js';
@@ -161,6 +162,7 @@ export class Doer {
     this.one.grips = (S, put) => this.#hold(S, put);
     this.one.closed = [0, 0];
     this.work = new Worker(id);
+    this.sits = new Seated(id);
     this.hide();
   }
   hide() {
@@ -278,16 +280,31 @@ export class Doer {
   #touch(A, M) {
     const { what: W, one, stage } = this,
       t = stage.U.uTime.value + this.id * 1.7,
-      m = this.mood;
+      m = this.mood,
+      { yaw } = one,
+      lie = W.clip === 'sit-ground-idle';
+    if (W.seat || lie || this.sits.k > 0.01) {
+      const { at, seat: q } = this,
+        mine = !q ? null : q.high === undefined ? homed(q, { ...at, yaw }, 0.975) : { x: 0, y: q.high, z: 0.287, lip: 0.17 }; // prettier-ignore
+      this.sits.pose(M, A, this.dt, W.seat ? 'seat' : lie ? 'ground' : null, mine, (x, z) => {
+        const y = this.under?.(at.x + cos(yaw) * x + sin(yaw) * z, at.z + cos(yaw) * z - sin(yaw) * x, at.y);
+        return Number.isFinite(y) ? Math.min(0.5, y - at.y) : 0;
+      });
+    } else this.sits.by = [0, 0, 0];
     if (W.use) {
       const { work: w } = this,
-        c = chest(A);
-      const { yaw } = one,
+        c = chest(A),
         ground = this.under && ((x, z) => {
           const y = this.under(this.at.x + cos(yaw) * x + sin(yaw) * z, this.at.z + cos(yaw) * z - sin(yaw) * x, this.at.y);
           return Number.isFinite(y) ? Math.max(-0.4, Math.min(0.4, y - this.at.y)) : 0;
         }); // prettier-ignore
-      w.begin(W.use, this.dt, { high: this.high, mouth: this.mouth, ground, time: this.told });
+      w.begin(W.use, this.dt, {
+        high: this.high,
+        mouth: this.mouth,
+        by: this.sits.by,
+        ground,
+        time: this.told,
+      });
       if (w.want[0] || w.want[1]) {
         w.back(c, [shoulder(A, 0, c), shoulder(A, 1, c)], LONG, this.dt);
         lean(M, A, w);
@@ -349,8 +366,9 @@ export class Doer {
       ((typeof W.bend === 'function' ? W.bend(t) : (W.bend ?? 0)) - (W.back?.(t, this.id) ?? 0) - this.bent) *
       e(14);
     this.down = (this.down ?? 0) + ((W.gaze ?? 0) - (this.down ?? 0)) * e(4);
-    const y =
-      q.y - (W.swims ? W.under - 0.03 * sin(t * 2.1 + this.id) : 0) + (W.seat ? (q.seat ?? 0.42) - 0.45 : 0);
+    const y = q.y - (W.swims ? W.under - 0.03 * sin(t * 2.1 + this.id) : 0);
+    // what they sit on: a seat (seat.js), or only how high one is, just where the movement has them
+    this.seat = !W.seat ? null : typeof (q.seat ?? 0) === 'number' ? { high: q.seat ?? 0.42 } : q.seat;
     one.carried = !!(W.swims || W.flies || (W.clip && !W.walks));
     if (jump) {
       Object.assign(at, { x: q.x, y, z: q.z });
@@ -374,7 +392,8 @@ export class Doer {
     one.yaw += wrap(q.yaw - one.yaw) * e(7);
     const s = sin(one.yaw),
       c = cos(one.yaw),
-      out = ([x, h, f]) => [at.x + x * c - f * s, at.y + h * this.tall, at.z - x * s - f * c],
+      b = this.sits.by,
+      out = ([x0, h, f0], x = x0 + b[0], f = f0 - b[2]) => [at.x + x * c - f * s, at.y + (h + b[1]) * this.tall, at.z - x * s - f * c], // prettier-ignore
       way = ([x, h, f]) => [x * c - f * s, h, -x * s - f * c],
       H = W.hands?.(t, this.id, q.side ?? 1) ?? [null, null];
     // reach is [left, right]; what is to be done names the right hand first

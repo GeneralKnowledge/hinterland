@@ -4,8 +4,8 @@
 // this file asks the ground as it was before anybody lived there, through `ask`, so neither has to wait for the other.
 import { far } from 'base/lanes.js';
 import { hash, noise, smooth, lerp } from 'base/random.js';
-import { shire, mereOf, mere, fen, mine, brook, SIZE } from 'weald/js/shire.js';
 import { WIND } from 'base/dunes.js';
+import { shire, mereOf, mere, fen, mine, brook, SIZE } from 'weald/js/shire.js';
 import { YARD, CHURCH } from 'base/graves.js';
 import { LAKE } from './lands.js';
 import { millpond, basin, held } from './millpond.js';

@@ -170,7 +170,7 @@ export class Healing {
       [rack, at(rack, q.rackAt, 'interact'), 0.05],
       [bed, at(bed, q.bedAt, 'fixing-kneeling'), 0.07],
       [pot, at(pot, q.potAt, 'interact'), 0.12],
-      [seat, { act: 'sitting-idle', yaw: e.o.yaw }, 0.06],
+      [seat, { act: 'sitting-idle', seat: 'bench', yaw: e.o.yaw }, 0.06],
       [pot, at(pot, q.potAt, 'interact'), 0.09],
     ];
     for (const [p, o, long] of steps) {
@@ -178,7 +178,7 @@ export class Healing {
       add((t += 0.003), p, o);
       t += long;
     }
-    add(Math.max(0.67, t), seat, { act: 'sitting-idle', yaw: e.o.yaw });
+    add(Math.max(0.67, t), seat, { act: 'sitting-idle', seat: 'bench', yaw: e.o.yaw });
     add(0.77, door, { in: true });
     return l;
   }

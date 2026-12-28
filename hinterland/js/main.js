@@ -25,13 +25,14 @@ import { waysNear } from 'ashlar/js/land.js';
 import { sample, out, water, linkWays, home } from './map.js';
 import { tidy } from './steading.js';
 import { ground as cover } from './shade.js';
-import { forest, growing } from './grows.js';
+import { forest, growing, floorOf } from './grows.js';
 import { loneNear, hallowed } from './lone.js';
 import * as atlas from './atlas.js';
 import { Air } from './air.js';
 import { POWERS } from './powers.js';
 import { Craft } from './craft.js';
 import { Traps } from './traps.js';
+import { Salvage } from './salvage.js';
 import { Errands } from './errands.js';
 import { Life } from './life.js';
 import { Cult } from './hollow/cult.js';
@@ -79,7 +80,7 @@ const stage = new Stage(document.getElementById('view'), {
     uniforms: {
       uPave: { value: CITIES.map(() => new Vector2()) },
       ...Ways.uniforms(),
-      ...greenery({ snow: 900 }),
+      ...greenery({ snow: 900, litter: true }),
     },
   }),
   { eye, U, sky } = stage;
@@ -163,6 +164,7 @@ const g = {
 // ------------------------------------------------------------------ the parts, in the order they need each other
 join(g, country(g));
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
+join(g, { under: floorOf(g, g.woods.things) }); // what lies on the forest floor
 join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
 join(g, { paths: new Paths(g) }); // where feet have worn the ground
@@ -175,9 +177,12 @@ g.standing.mood = (a, b) => {
     S = trade?.s.sides;
   return S?.[a] && S[b] ? (trade.atWar(a, b) ? -0.75 : Math.min(0, S[a].regard[b] * 0.4)) : 0;
 };
+join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by the road
 join(g, { craft: new Craft(g) });
 join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
 join(g, { errands: new Errands(g) });
+// Whoever stands somewhere for a reason of their own speaks of that.
+g.roads.keeper = (o, n) => g.salvage.says(o, n) ?? g.errands.says(o, n) ?? g.craft.says(o, n);
 join(g, beaten(g));
 join(g, { cult: new Cult(g) });
 join(g, walking(g));

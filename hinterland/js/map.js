@@ -353,7 +353,9 @@ export const treads = new Treads();
 export const today = { day: 0 };
 const feet = (x, z, rock) => {
   const k = rock > -0.05 && !far.on ? treads.at(x, z, today.day) : 0;
-  return k > 0 ? Math.max(rock, lerp(Math.min(rock, 0.19), 0.19, k)) : rock;
+  if (!(k > 0)) return rock;
+  const bare = k > 0.9 ? 0.25 : 0.19; // from there on not a blade is left
+  return Math.max(rock, lerp(Math.min(rock, bare), bare, k));
 };
 export function sample(x, z, T = clock.T) {
   const s = land(x, z, T);

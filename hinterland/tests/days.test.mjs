@@ -110,7 +110,7 @@ test('the year shows: they reap when it is ripe, plough and sow in their time, t
     if (!stacks(d)) assert.ok(!acts.thresh && !acts.winnow, `nothing to thresh on day ${d}`);
     for (const k in acts) (seen[k] ??= []).push(acts[k]);
   }
-  for (const k of ['reap', 'tie', 'sheaf', 'sow', 'plough', 'thresh', 'winnow', 'sack', 'grind', 'bake', 'tray', 'draw', 'yoke', 'scatter', 'split', 'armful', 'faggot', 'basket', 'hamper', 'hoe', 'sweep', 'pitch']) assert.ok(seen[k], `nobody has ${k}`); // prettier-ignore
+  for (const k of ['reap', 'bind', 'bundle', 'sheaf', 'sow', 'plough', 'thresh', 'winnow', 'sack', 'grind', 'bake', 'tray', 'draw', 'yoke', 'scatter', 'split', 'armful', 'faggot', 'basket', 'hamper', 'hoe', 'sweep', 'pitch']) assert.ok(seen[k], `nobody has ${k}`); // prettier-ignore
   assert.ok(seen.reap.length < 6 && seen.sow.length < 6);
 });
 test('the same day is the same however often it is asked', () => {

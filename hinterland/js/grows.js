@@ -1,12 +1,16 @@
 // What grows: the valley's plants and the forest's, each in its own land, and both a little way over the border.
 import { KINDS as VALE, Grove } from 'base/trees.js';
 import { hash } from 'base/random.js';
+import { YEAR } from 'base/world.js';
+import { Understorey } from 'base/understorey.js';
+import { swept } from 'base/things.js';
 import { plant as vale, growing as meadow } from 'valley/js/grows.js';
-import { plant as wood, elders, growing as floor, KINDS as WOOD } from 'weald/js/grows.js';
+import { plant as wood, elders, growing as floor, underfoot, KINDS as WOOD } from 'weald/js/grows.js';
 import { near } from './steading.js';
 import { yards } from './homesteads/yard.js';
-import { sample } from './map.js';
 import { shares, VERDURE, WEALD } from './lands.js';
+import { sample, out } from './map.js';
+import { tidy } from './steading.js';
 
 const N = VALE.length;
 function plant(x, z, a, b) {
@@ -57,4 +61,25 @@ export function growing(stage) {
         }
     },
   };
+}
+// What the forest drops and what lives on it, in the forest's own land. lying: the things of the wood, for its dead trunks and stumps.
+export function floorOf(g, lying) {
+  const { stage, grove, sky, eye, U } = g,
+    year = () => (((g.date() % YEAR) + YEAR) % YEAR) / YEAR,
+    under = new Understorey(stage, {
+      grove,
+      kind: t => (t.kind < N ? null : WOOD[t.kind - N].name),
+      sample,
+      out,
+      dead: (x, z, r) => (shares(x, z)[WEALD] > 0 ? lying.near(x, z, r) : []),
+      year,
+      day: () => Math.min(1, Math.max(0, sky.sun.y * 5 - 0.5)) * (1 - g.air.rain),
+      clear: (x, z) => !swept.test(x, z) && !tidy(x, z),
+    });
+  stage.before.push(() => {
+    const w = shares(eye.x, eye.z);
+    under.quiet = w[WEALD] <= 0.02;
+    underfoot(U, eye.x, eye.z, year(), w[WEALD] / (w[VERDURE] + w[WEALD] + 1e-6));
+  });
+  return under;
 }

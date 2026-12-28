@@ -92,6 +92,7 @@ export function taking(g) {
     }
     for (const o of [
       ...roads.hands(st),
+      ...g.salvage.hands(st),
       ...cities.filter(here).flatMap(c => c.hands(st)),
       ...craft.hands(st, g.facing()),
       ...g.traps.hands(st),
@@ -104,8 +105,8 @@ export function taking(g) {
         : []),
       ...g.creed.hands(st),
       ...g.yard.hands(st),
-      ...g.bees.hands(st),
       ...g.wild.hands(st),
+      ...g.bees.hands(st),
     ])
       if (o.d < best) {
         best = o.d;

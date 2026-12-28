@@ -117,7 +117,7 @@ export function spots(o) {
       // three to a bench; the benches are look.js's
       const a = whole(i / 3) * 1.5708 + 0.6,
         w = (i % 3) * 0.5 - 0.5,
-        p = green(sin(a) * 2.66 + cos(a) * w, cos(a) * 2.66 - sin(a) * w);
+        p = green(sin(a) * 2.7 + cos(a) * w, cos(a) * 2.7 - sin(a) * w);
       return [...p, a];
     }),
     floor: before(floor, 0.9),

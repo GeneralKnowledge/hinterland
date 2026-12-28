@@ -24,25 +24,40 @@ function draw(b, o, homes, day, y) {
     straw = stacks(day),
     at = (p, yaw = 0) => put(b, p[0] - o.x, y(p[0] - o.x, p[1] - o.z), p[1] - o.z, yaw);
   if (s.middle) {
-    const f = at(s.middle),
+    const [mx, mz] = [s.middle[0] - o.x, s.middle[1] - o.z],
+      // lies as the ground does
+      on = (x, z) => y(mx + x, mz + z) - y(mx, mz),
+      f = at(s.middle),
       h = (i, q) => hash(o.k + i, q, 1645);
     // clay beaten flat, in pieces like slices of a cake, with boards on edge where the grain would jump off
-    for (let i = 0; i < 6; i++)
-      f.block(0, -0.24, 0, 4.9, 0.27 + 0.004 * i, 2.9, { mat: DAUB, yaw: i * 0.5236, seed: 0.3, ...soft });
+    const rim = i => [2.5 * Math.sin(i * 0.5236), 2.5 * Math.cos(i * 0.5236)],
+      up = ([x, z], e) => [x, on(x, z) + e, z];
+    for (let i = 0; i < 12; i += 2) {
+      const c = [[0, 0], rim(i), rim(i + 1), rim(i + 2)];
+      f.hex([...c.map(p => up(p, -0.3)), ...c.map(p => up(p, 0.035))], { mat: DAUB, seed: 0.3, ...soft });
+    }
     for (let i = 0; i < 12; i++) {
       const a = i * 0.5236 + 0.26;
       if (Math.abs(((a - s.floor[2] + 9.42) % 6.283) - 3.1416) < 0.7) continue; // open towards the green
-      f.block(Math.sin(a) * 2.62, -0.1, Math.cos(a) * 2.62, 1.42, 0.32 + 0.06 * h(i, 1), 0.05, {
-        mat: WOOD,
-        yaw: a,
-        ...soft,
-      });
+      f.block(
+        Math.sin(a) * 2.62,
+        on(2.62 * Math.sin(a), 2.62 * Math.cos(a)) - 0.2,
+        Math.cos(a) * 2.62,
+        1.42,
+        0.38 + 0.06 * h(i, 1),
+        0.05,
+        {
+          mat: WOOD,
+          yaw: a,
+          ...soft,
+        },
+      );
     }
     if (straw)
-      for (let i = 0; i < 22; i++) {
+      for (let i = 0; i < 80; i++) {
         const a = h(i, 2) * 6.283,
           r = 2.1 * Math.sqrt(h(i, 3));
-        f.block(Math.sin(a) * r, 0.02, Math.cos(a) * r, 0.5, 0.05 + 0.05 * h(i, 4), 0.35, { mat: STRAW, yaw: a * 3, tx: 0.7, tz: 0.7, ...soft }); // prettier-ignore
+        f.block(Math.sin(a) * r, on(r * Math.sin(a), r * Math.cos(a)) + 0.04 + 0.012 * (i % 4), Math.cos(a) * r, 0.62, 0.012, 0.022, { mat: STRAW, yaw: a * 3 + i, seed: h(i, 4), ...soft }); // prettier-ignore
       }
     const a = s.floor[2] + 2.5;
     if (straw > 1) sack(put(f, Math.sin(a) * 2.2, 0.03, Math.cos(a) * 2.2, a), 15);
@@ -73,7 +88,7 @@ function mill(b, k) {
   b.block(0.42, 0.0, 0.1, 0.26, 0.16, 0.26, { mat: WOOD, tx: 1.15, tz: 1.15, ...soft });
   b.block(0.42, 0.13, 0.1, 0.24, 0.04, 0.24, { mat: STRAW, tx: 0.8, tz: 0.8, ...soft });
 }
-// The ways that are walked here every day, for paths.js: [[id, points, how bare]].
+// The ways that are walked here every day, for paths.js: [[id, points, how bare, how much wider than a path]].
 export function trodden(o, homes) {
   const s = spots(o),
     l = [];
@@ -85,5 +100,9 @@ export function trodden(o, homes) {
     go('floor', s.barn ?? s.floor, 0.5);
     go('oven', s.oven, 0.45);
   }
+  // where they stand all day: the whole of the floor, and in front of the oven
+  const patch = (k, p, r) => p && l.push([k, [[p[0] - 1.7, p[1]], [p[0] + 1.7, p[1]]], 1, r]); // prettier-ignore
+  patch('threshing', s.middle, 1.7);
+  patch('baking', s.oven, 0.4);
   return l;
 }

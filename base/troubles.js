@@ -1,0 +1,387 @@
+// What befalls people who live in the wild (bands.js) and cannot be put right round their own fire: somebody has not come back, there is nothing left to
+// eat but what stands in somebody's barn, the skins they cured are gone, a village wants to be rid of them, or somebody from there wants to live as they do.
+//
+// It happens, goes on and ends with nobody there. What is behind it is decided by how things stand on that day, and most of it is nothing much:
+// the one who is missing is late, the village gets used to the noise. Whoever plays may come across it from either side, and may be too late.
+//
+// Part of base/trade.js, kept with the bands in trade.s.bands.troubles, plain data. A trouble:
+//   { id, kind, band, day, until, over: the day it ended, how: which way, by: 'you' or who else, ask: the id of who asks for help over it (needs.js) }
+//   'lost'   somebody is not back: name, i (their number), fact 'late' | 'hurt' | 'held' | 'home', node (who holds them, or where home is), way, far (hurt: from the fire)
+//   'raid'   they mean to take food: node. warned: how likely it is that somebody sits up for them; with: whoever plays keeps watch for them
+//   'hides'  n skins are gone: fact 'thief' | 'own', node, thief (folk.js) or name and i (one of their own)
+//   'drive'  a place wants them gone: node, why 'grain' | 'noise'
+//   'join'   somebody wants to live with them: node, who (folk.js), name, why 'hungry' | 'alone' | 'heard'
+// Ends (how): lost: 'back', 'brought', 'dead', 'home', 'freed'   raid: 'fed', 'took', 'caught', 'given'   hides: 'back', 'sold', 'given', 'found out'
+//   drive: 'moved', 'stood', 'quiet', 'peace'   join: 'went', 'stayed'   any: 'gone', when there is no such band any more
+import { YEAR } from './world.js';
+
+const KEPT = 6, // days one that is over is still talked about
+  NEAR = 1900, // how far away a place has anything to do with them
+  D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
+  clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
+  best = l => l.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+
+export class Troubles {
+  constructor(trade) {
+    this.trade = trade;
+    this.onEnd = () => {}; // (trouble)
+  }
+  get bands() {
+    return this.trade.bands;
+  }
+  get needs() {
+    return this.trade.needs;
+  }
+  get list() {
+    return (this.bands.s.troubles ??= []);
+  }
+  get day() {
+    return this.trade.day;
+  }
+  r() {
+    return this.trade.r('troubles');
+  }
+  one(l) {
+    return l[Math.floor(this.r() * l.length)];
+  }
+  // What a band is in the middle of, or null.
+  of(band) {
+    return this.list.find(t => t.band === band.id && !t.over) ?? null;
+  }
+  band(t) {
+    return this.bands.of(t.band);
+  }
+  man(t) {
+    return this.band(t)?.men.find(m => m.i === t.i) ?? null;
+  }
+  who(t) {
+    return this.needs?.people.person(t.who ?? t.thief) ?? null;
+  }
+  ask(t) {
+    return this.needs?.s.asks.find(a => a.id === t.ask) ?? null;
+  }
+  #note(t, kind, o = {}) {
+    const b = this.band(t) ?? { x: 0, z: 0 };
+    return this.trade.ledger?.note(kind, Math.floor(this.day), b.x, b.z, { by: t.band, w: 1, ...o });
+  }
+  // Places that have to do with them, the nearest first.
+  places(b, kind, to = NEAR) {
+    return this.trade.set.nodes
+      .filter(
+        n =>
+          n.kind !== 'city' &&
+          (!kind || n.kind === kind) &&
+          D(n, b) < to &&
+          this.trade.s.nodes[n.id].folk > 3,
+      )
+      .sort((p, q) => D(p, b) - D(q, b));
+  }
+  // The people one could talk to there. A farm has some as soon as it is asked for them.
+  folk(node, n = 3) {
+    const F = this.needs?.people;
+    if (!F) return [];
+    while (F.at(node).length < n) F.join(node);
+    return F.at(node);
+  }
+
+  // ---------------------------------------------------------------- once a day, after the bands themselves
+  dawn() {
+    if (!this.needs) return;
+    for (const t of this.list) if (!t.over) this.#goes(t);
+    if (this.list.some(t => t.over && this.day - t.over >= KEPT))
+      this.bands.s.troubles = this.list.filter(t => !t.over || this.day - t.over < KEPT);
+    for (const b of [...this.bands.list])
+      if (!this.of(b) && b.men.length > 2 && this.r() < 0.075) this.rise(b);
+  }
+  // Something comes up for this band, whatever is most likely as things are. kind: only that. Null if there is no reason for any.
+  rise(b, kind) {
+    const l = Object.entries(this.reasons(b)).filter(([k, v]) => v > 0 && (!kind || k === kind));
+    if (!l.length) return null;
+    const k = best(l.map(([k, v]) => [k, v * (0.4 + this.r())]));
+    return this[k](b);
+  }
+  // How much there is to be said for each, from what is true today.
+  reasons(b) {
+    const { s } = this.trade,
+      [town] = this.places(b, 'town'),
+      robbed = this.places(b).some(n => b.shuns[n.id] > this.day),
+      { ways } = b;
+    return {
+      lost: b.men.length > 3 ? 0.35 + (this.#winter() ? 0.3 : 0) + (robbed ? 0.3 : 0) : 0,
+      raid: b.food < b.men.length * 1.5 && this.#barn(b) ? 1.3 : 0,
+      hides: ways.skins > 0.25 && town ? 0.3 + 0.3 * ways.skins : 0,
+      drive: town
+        ? (b.shuns[town.id] > this.day ? 1 : 0) + (ways.call > 0.25 && D(town, b) < 1300 ? 0.6 : 0)
+        : 0,
+      join: town && b.men.length < 13 ? 0.25 + 0.4 * b.sure + s.nodes[town.id].hunger : 0,
+    };
+  }
+  #winter() {
+    return (((this.day % YEAR) + YEAR) % YEAR) / (YEAR / 4) >= 3;
+  }
+  #barn(b) {
+    return this.places(b, null, 2300).find(n => this.trade.s.nodes[n.id].stock.food > 6);
+  }
+  #new(b, kind, days, o) {
+    const { s } = this.bands,
+      t = {
+        id: (s.nextTrouble = (s.nextTrouble ?? 0) + 1),
+        kind,
+        band: b.id,
+        day: this.day,
+        until: this.day + days,
+        ...o,
+      };
+    this.list.push(t);
+    return t;
+  }
+  // Somebody of a place asks strangers about it. who: which of them.
+  #asks(t, role, who, o = {}) {
+    const a =
+      who &&
+      this.needs.raise(t.node, 'wild', t.until - this.day + 1, { trouble: t.id, role, pay: 0, ...o }, who);
+    if (a) t.ask = a.id;
+    return a;
+  }
+
+  // ---- how each begins
+  lost(b) {
+    const first = b.men[0],
+      m = this.one(b.men.filter(m => m !== first && !m.out)),
+      { nodes } = this.trade.s;
+    if (!m) return null;
+    const barn = this.places(b).find(n => b.shuns[n.id] > this.day),
+      home = this.trade.node[m.from],
+      full = home && nodes[m.from].hunger < 0.15 && nodes[m.from].folk > 5,
+      fact = best([
+        ['late', 0.55 + 0.5 * this.r()],
+        ['hurt', 0.25 + 0.3 * (b.ways.fours ?? 0) + (this.#winter() ? 0.3 : 0) + 0.5 * this.r()],
+        ['held', barn ? 0.7 + 0.5 * this.r() : 0],
+        ['home', full && m.why !== 'empty' ? 0.6 * (1 - b.sure) + (b.food < b.men.length ? 0.2 : 0) + 0.4 * this.r() : 0], // prettier-ignore
+      ]);
+    return this.miss(b, m, fact, fact === 'held' ? barn.id : fact === 'home' ? m.from : null);
+  }
+  miss(b, m, fact, node = null) {
+    const t = this.#new(b, 'lost', { late: 1.5, hurt: 5, held: 6, home: 6 }[fact], { name: m.n, i: m.i, fact, node, way: Math.round(628 * this.r()) / 100, far: 170 + Math.floor(230 * this.r()) }); // prettier-ignore
+    m.out = t.id;
+    if (fact === 'held') {
+      const p = this.one(this.folk(node));
+      this.#asks(t, 'keeper', p, { owes: 4 + Math.floor(6 * this.r()) });
+      this.#note(t, 'held', { by: node, to: b.id, name: m.n });
+    }
+    return t;
+  }
+  raid(b) {
+    const n = this.#barn(b);
+    if (!n) return null;
+    const wary = b.shuns[n.id] > this.day - 20,
+      t = this.#new(b, 'raid', 1.6, { node: n.id, warned: wary ? 0.4 : 0.12 });
+    this.#asks(t, 'watch', this.one(this.folk(n.id)));
+    return t;
+  }
+  hides(b) {
+    const [town] = this.places(b, 'town');
+    if (!town) return null;
+    const F = this.needs.people,
+      n = 2 + Math.floor(3 * this.r()),
+      p = this.folk(town.id).find(p => F.sells(p)),
+      own = this.one(b.men.slice(1).filter(m => !m.out)); // it was one of them, if there is nobody there who would
+    if (!p && !own) return null;
+    b.hides = Math.max(0, (b.hides ?? 0) - n);
+    return this.#new(b, 'hides', 6, p ? { n, node: town.id, fact: 'thief', thief: p.id, name: p.name } : { n, node: town.id, fact: 'own', name: own.n, i: own.i }); // prettier-ignore
+  }
+  drive(b) {
+    const [town] = this.places(b, 'town');
+    if (!town) return null;
+    const t = this.#new(b, 'drive', 7, {
+      node: town.id,
+      why: b.shuns[town.id] > this.day ? 'grain' : 'noise',
+    });
+    this.#asks(t, 'elder', this.one(this.folk(town.id)), { pay: 10 + Math.floor(8 * this.r()) });
+    return t;
+  }
+  join(b) {
+    const [town] = this.places(b, 'town');
+    if (!town) return null;
+    const F = this.needs.people,
+      l = this.folk(town.id),
+      p = l.reduce((a, q) => (F.poor(q) + F.hungry(q) + 0.3 * this.r() > F.poor(a) + F.hungry(a) ? q : a)),
+      q = l.filter(q => q !== p).sort((a, b) => F.tie(p, b) - F.tie(p, a))[0],
+      t = this.#new(b, 'join', 5, { node: town.id, who: p.id, name: p.name, why: F.hungry(p) > 0.3 || F.poor(p) > 0.6 ? 'hungry' : b.ways.call > 0.2 ? 'heard' : 'alone' }); // prettier-ignore
+    this.#asks(t, 'kin', q, { pay: 4 });
+    return t;
+  }
+
+  // ---- how it goes on, a day at a time
+  #goes(t) {
+    if (t.i !== undefined && !this.man(t)) {
+      // they may have gone off with those who made a fire of their own
+      const o = this.bands.list.find(o => o.men.some(m => m.i === t.i));
+      if (o) t.band = o.id;
+    }
+    const b = this.band(t);
+    if (!b) return this.end(t, 'gone');
+    if ((t.kind === 'lost' || t.fact === 'own') && !this.man(t)) return this.end(t, 'gone');
+    if (t.led) return; // whoever plays has them by the arm
+    ({
+      lost: () => this.#isLost(t, b),
+      raid: () => this.#isHungry(t, b),
+      hides: () => this.#areGone(t, b),
+      drive: () => this.#unwanted(t, b),
+      join: () => this.#leaving(t, b),
+    })[t.kind]();
+  }
+  #isLost(t, b) {
+    const m = this.man(t),
+      late = this.day > t.until;
+    if (t.fact === 'late' && late) {
+      b.food += 6; // it took so long because of what they are carrying
+      return this.end(t, 'back');
+    }
+    if (t.fact === 'hurt') {
+      // the others look as well
+      if (this.day - t.day > 1 && this.r() < 0.16)
+        return this.end(t, 'back', this.one(b.men.filter(o => o !== m)).n);
+      if (late && !(t.fed > this.day)) return this.dies(t);
+    }
+    if (t.fact === 'held' && late) {
+      this.#note(t, 'let go', { by: t.node, to: b.id, name: m.n });
+      b.shuns[t.node] = this.day + 40;
+      return this.end(t, 'freed', t.node);
+    }
+    if (t.fact === 'home' && late) return this.stays(t);
+  }
+  // They did not come back alive.
+  dies(t) {
+    const b = this.band(t);
+    b.men = b.men.filter(m => m.i !== t.i);
+    this.#note(t, 'died out there', { name: t.name });
+    this.end(t, 'dead');
+  }
+  // They live in a house again.
+  stays(t, by) {
+    const b = this.band(t),
+      m = this.man(t),
+      N = this.trade.s.nodes[m.from];
+    b.men = b.men.filter(o => o !== m);
+    if (N) N.folk += 1;
+    b.sure = clamp(b.sure - 0.05);
+    this.#note(t, 'came in from the wild', { to: m.from, name: m.n, what: 'homesick' });
+    this.end(t, 'home', by);
+  }
+  #isHungry(t, b) {
+    if (b.food > b.men.length * 2.2) return this.end(t, 'fed', t.fedBy);
+    if (this.day - t.day < 1) return;
+    const N = this.trade.s.nodes[t.node];
+    if (this.r() < t.warned && b.men.length > 3) {
+      // somebody was sitting in the dark there, with a rope
+      const m = this.one(b.men.slice(1).filter(m => !m.out));
+      this.end(t, 'caught', t.warner);
+      b.shuns[t.node] = this.day + 30;
+      if (m) this.miss(b, m, 'held', t.node);
+      return;
+    }
+    const k = Math.min(Math.max(0, N.stock.food - 3), b.men.length * 1.6, 12);
+    N.stock.food -= k;
+    b.food += k;
+    b.shuns[t.node] = this.day + 9;
+    if (t.with) b.own = clamp(b.own + 0.2, -1, 1); // whoever plays stood by the road for them
+    this.#note(t, 'stole food', { to: t.node, n: Math.round(k) });
+    this.end(t, 'took');
+  }
+  #areGone(t, b) {
+    if (this.day <= t.until) return;
+    if (t.fact === 'own') {
+      // sold for bread, and the bread went to somebody at home
+      const m = this.man(t);
+      b.food += 2;
+      if (m) m.sold = true;
+      return this.end(t, 'given');
+    }
+    const p = this.who(t);
+    if (p) p.coin += 4 * t.n;
+    b.ways.guests = clamp(b.ways.guests - 0.15, -1, 1);
+    this.#note(t, 'hides stolen', { by: t.node, to: b.id, n: t.n });
+    this.end(t, 'sold');
+  }
+  #unwanted(t, b) {
+    const N = this.trade.s.nodes[t.node],
+      n = this.trade.node[t.node];
+    if (b.moved > t.day) return this.end(t, 'moved');
+    if (this.day <= t.until) return;
+    // nothing has been taken since, and one can get used to a noise
+    if (t.why === 'noise' && !(b.shuns[t.node] > this.day) && !t.angry) return this.end(t, 'quiet');
+    const men = Math.min(9, N.folk * 0.16) + (t.angry ? 3 : 0);
+    if (men > b.men.length * (0.5 + 0.8 * b.sure) && this.away(t)) return;
+    b.ways.guests = clamp(b.ways.guests - 0.2, -1, 1);
+    this.#note(t, 'stood', { to: t.node });
+    this.end(t, 'stood');
+  }
+  // They pack up. False if they cannot, because somebody is with them or there is nowhere to go.
+  away(t, by) {
+    const b = this.band(t);
+    if (!this.bands.move(b)) return false;
+    this.#note(t, 'driven off', { by: by ?? t.node, to: b.id });
+    b.ways.guests = clamp(b.ways.guests - 0.1, -1, 1);
+    this.end(t, 'moved', by ?? t.node);
+    return true;
+  }
+  #leaving(t, b) {
+    if (this.day <= t.until && this.r() > 0.2) return;
+    if (this.wants(t) > 0) this.goes(t);
+    else this.end(t, 'stayed');
+  }
+  // How much more they want to go than to stay.
+  wants(t) {
+    const p = this.who(t),
+      b = this.band(t),
+      F = this.needs.people;
+    if (!p || p.gone || !b) return -1;
+    return 0.6 * F.poor(p) + 0.8 * F.hungry(p) + 0.5 * b.sure + (t.why === 'alone' ? 0.25 : 0) + (t.urged ?? 0) - 0.4 * p.care - 0.25 - (this.#winter() ? 0.3 : 0); // prettier-ignore
+  }
+  // They go, if there is room for them there.
+  goes(t, by) {
+    const p = this.who(t),
+      b = this.band(t),
+      N = this.trade.s.nodes[t.node];
+    p.gone = 'wild';
+    N.folk = Math.max(0, N.folk - 1);
+    b.men.push({ ...this.trade.man(1, { n: p.name }), from: t.node, why: t.why === 'hungry' ? 'hungry' : 'followed', since: Math.floor(this.day) }); // prettier-ignore
+    this.#note(t, 'gone wild', { by: t.node, to: b.id, name: p.name, n: 1, what: t.why === 'hungry' ? 'hungry' : 'followed' }); // prettier-ignore
+    this.end(t, 'went', by);
+  }
+  // A place and a band come to terms: so much grain put out, and nothing taken.
+  peace(t, by) {
+    const b = this.band(t),
+      N = this.trade.s.nodes[t.node],
+      k = Math.min(6, Math.max(0, N.stock.food - 6));
+    N.stock.food -= k;
+    b.food += k;
+    delete b.shuns[t.node];
+    b.ways.guests = clamp(b.ways.guests + 0.25, -1, 1);
+    this.#note(t, 'terms', { by: t.node, to: b.id, n: Math.round(k), w: 2 });
+    this.end(t, t.kind === 'raid' ? 'given' : 'peace', by);
+  }
+  // Somebody who was away is back at the fire.
+  back(t, by = 'you') {
+    const b = this.band(t);
+    if (by === 'you') {
+      b.own = clamp(Math.max(b.own, 0) + 0.45, -1, 1);
+      b.ways.guests = clamp(b.ways.guests + 0.15, -1, 1);
+      this.#note(t, 'brought back', { by: 'you', to: b.id, name: t.name, w: 2 });
+    }
+    this.end(t, 'brought', by);
+  }
+  end(t, how, by) {
+    if (t.over) return;
+    t.over = this.day;
+    t.how = how;
+    delete t.led;
+    if (by) t.by = by;
+    const m = this.man(t),
+      a = this.ask(t);
+    if (m?.out === t.id) delete m.out;
+    if (a && !a.over) this.needs.end(a, by === 'you' ? 'you' : 'other');
+    this.onEnd(t);
+  }
+}

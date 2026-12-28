@@ -14,6 +14,7 @@ import { YEAR } from './world.js';
 import { draw } from './random.js';
 import { Jobs } from './jobs.js';
 import { Bands } from './bands.js';
+import { Troubles } from './troubles.js';
 import { Needs } from './needs.js';
 import { Works } from './workshops.js';
 const STEPS = 96,
@@ -61,7 +62,7 @@ export class Trade {
     this.sides = Object.keys(set.sides);
     if (set.needs) this.needs = new Needs(this);
     if (set.jobs) this.jobs = new Jobs(this);
-    if (set.glades) this.bands = new Bands(this);
+    if (set.glades) (this.bands = new Bands(this)).troubles = new Troubles(this);
     if (state) {
       this.s = state;
       state.seed ??= state.rnd; // a save from before chance had streams

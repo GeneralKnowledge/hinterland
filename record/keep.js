@@ -1,5 +1,5 @@
 // A world as something to be put away and taken out again: made small, laid over with changes, or told as what is different from another.
-import { LISTED, FORM, VERSION, listOf, record, upgrade } from './form.js';
+import { LISTED, LISTS, FORM, VERSION, listOf, record, upgrade } from './form.js';
 
 const bytes = async (data, how) =>
   new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(how)).arrayBuffer());
@@ -13,6 +13,21 @@ export async function pack(o) {
 export async function unpack(text) {
   const b = Uint8Array.from(atob(text), c => c.charCodeAt(0));
   return JSON.parse(new TextDecoder().decode(await bytes(b, new DecompressionStream('gzip'))));
+}
+
+// The same world with the name of each field said once and not in every record: about half as long, and at once, unlike pack().
+const names = list => ['id', ...Object.keys(Object.values(LISTS[list])[0]), 'more'];
+export function terse(w) {
+  const o = { ...w, terse: {} };
+  for (const list of LISTED) {
+    o.terse[list] = names(list);
+    o[list] = w[list].map(r => o.terse[list].filter(k => k !== 'more' || k in r).map(k => r[k]));
+  }
+  return o;
+}
+export function wordy({ terse: names, ...o }) {
+  if (names) for (const list in names) o[list] = o[list].map(l => Object.fromEntries(l.map((v, i) => [names[list][i], v]))); // prettier-ignore
+  return o;
 }
 
 // A short sign for a world as it is, to know it again by.

@@ -478,6 +478,19 @@ function* build(list, CITY, kind) {
     },
     { into: C },
   );
+  // where whoever rules sits by day, before the steps
+  thing(
+    31,
+    SEAT,
+    out(SEAT) + Math.PI,
+    rise(31, SEAT),
+    b => {
+      b.block(0, -0.4, 0.06, 1.1, 0.4 + THRONE[0], 0.72, { mat: OLD });
+      b.block(0, -0.4, 0.52, 1.3, 2.7, 0.28, { mat: OLD });
+      for (const e of [-1, 1]) b.block(e * 0.56, -0.4, 0.1, 0.2, 1.1, 0.8, { mat: OLD });
+    },
+    { into: C },
+  );
   for (let i = 0; i < 24; i++) {
     const a = ((i + 0.5) * TAU) / 24;
     thing(
@@ -847,7 +860,8 @@ function path(m, A, B) {
 // the top terrace; the commander keeps to the armoury, which is the hall behind the market at STORE.
 const ROLES = { 999: 'ruler', 998: 'commander' },
   STORE = (2.5 * TAU) / 8,
-  SEAT = TAU / 8;
+  SEAT = TAU / 8, // which way from the middle
+  THRONE = [0.52, 0.32];
 for (let i = 0; i < 4; i++) {
   ROLES[990 + i] = 'by the ruler';
   ROLES[994 + i] = 'by the armoury';
@@ -864,9 +878,9 @@ function office(m, k) {
     return night
       ? at(30.5, SEAT, 'in', { in: true, street: 40 })
       : at(sits ? 31 : 44, a, sits ? 'sitting-idle' : 'idle-foldarms', {
+          seat: sits && THRONE,
           yaw: out(a) + Math.PI,
           street: 40,
-          dais: sits,
         });
   if (m.role === 'by the ruler')
     return at(night ? 32 : sits ? 33 - (back ? 2.5 : 0) : 46, a + (j * (back ? 3.4 : 2.3)) / 33, 'idle-a', {
@@ -948,8 +962,8 @@ export class City extends Part {
         if (p.health > 0.05) return false;
         world.wrong(FOLK, -0.4);
         p.dead = true;
-        this.dead[p.id - 1] = this.now;
-        this.#killed(this.folk[p.id - 1]);
+        if (this.folk[p.id - 1]) this.dead[p.id - 1] = this.now;
+        if (this.folk[p.id - 1]) this.#killed(this.folk[p.id - 1]); // others are guests
         return true;
       },
     });
@@ -1121,6 +1135,7 @@ export class City extends Part {
     o.yaw = yaw ?? m.q(22) * TAU;
     o.go = go;
     o.act = go ? null : B.act;
+    o.seat = !go && B.seat;
     o.gear = go || B.act !== 'in' ? B.gear : GEAR.none;
     o.hid = !go && B.in;
     return o;
@@ -1145,7 +1160,12 @@ export class City extends Part {
       fx = -Math.sin(eye.yaw),
       fz = -Math.cos(eye.yaw);
     let seen = 0;
+    // whoever is playing may be the one who rules here
+    const reign = this.office('ruler')?.you ? this.g.life.now : null,
+      { st } = this.g;
+    reign?.guests?.((p, q) => add(W, p, { doing: 'city', y: this.up(q.x, q.z), ...q }));
     for (const m of this.folk) {
+      if (reign && m.role === 'ruler') continue;
       if (m.p.dead) {
         if (
           m.role === 'ruler' || m.role === 'commander'
@@ -1164,13 +1184,28 @@ export class City extends Part {
         id = W.tag * 1e5 + m.p.id,
         busy = fray.has(id);
       if (o.hid && !busy) continue;
+      if (reign && !busy && !o.go && Math.hypot(o.x - st.x, o.z - st.z) < 8) {
+        o.act = m.job === 'guard' ? 'salute' : 'kneel';
+        o.gear = GEAR.none;
+        o.yaw = Math.atan2(o.x - st.x, o.z - st.z);
+      }
       if (d > see) continue;
       seen++;
       if (d < 46 || busy)
         near.push([
           busy ? -1 : d,
           m,
-          { x: o.x, z: o.z, y: o.y, yaw: o.yaw, act: o.act, gear: o.gear, go: o.go, doing: 'city' },
+          {
+            x: o.x,
+            z: o.z,
+            y: o.y,
+            yaw: o.yaw,
+            act: o.act,
+            seat: o.seat,
+            gear: o.gear,
+            go: o.go,
+            doing: 'city',
+          },
         ]);
       else if (d < 70 || dx * fx + dz * fz > 0) this.#afar(m, o, T);
     }
@@ -1316,7 +1351,9 @@ export class City extends Part {
   }
   #say(o, n) {
     const m = this.folk[o.p.id - 1],
-      T = this.#hears(m, n);
+      own = this.g.life?.says(o.p, n, m, this);
+    if (own) return own;
+    const T = this.#hears(m, n);
     if (T) return T;
     const v = this.world.you(FOLK),
       any = l => l[Math.floor(hash(m.i, n, 947) * l.length)];

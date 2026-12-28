@@ -245,8 +245,19 @@ export function cart(b, x, y, z, yaw, { broken, load = 0 } = {}) {
           { mat: WOOD, solid: false, course: 0 },
         );
       }
+  // the shafts: whoever pulls it walks between them, a hand on each (`cart` in held.js says where)
   for (const u of [-1, 1])
-    at(u * 0.36, broken ? 0.1 : 0.72, -1.35, 0.05, 0.05, 1.4, { mat: WOOD, pitch: broken ? 0.1 : 0.05 });
+    if (broken) at(u * 0.36, 0.1, -1.35, 0.05, 0.05, 1.4, { mat: WOOD, pitch: 0.1 });
+    else {
+      const ring = (w, v, r) => [[-r, -r], [r, -r], [r, r], [-r, r]].map(([p, q]) => [u * 0.36 + p, v + q, w]), // prettier-ignore
+        put = q => q.map(([U, v, w]) => [x + U * c + w * s, y + v, z - U * s + w * c]);
+      for (const [a, e] of [
+        [ring(-0.6, 0.6, 0.032), ring(-1.5, 0.87, 0.026)],
+        [ring(-1.5, 0.87, 0.026), ring(-1.62, 0.89, 0.019)],
+        [ring(-1.62, 0.89, 0.019), ring(-2.02, 0.9, 0.018)],
+      ])
+        b.hex(put([...a, ...e]), { mat: WOOD, solid: false, course: 0 });
+    }
   for (let i = 0; i < load; i++)
     at(
       ((i % 2) - 0.5) * 0.42,

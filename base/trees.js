@@ -793,6 +793,40 @@ export class Grove {
       solids: [{ planes, lo: [-r, -1, -r], hi: [r, 9, r] }],
     };
   }
+  // The trees within r of a place, as they are planted: { x, y, z, s, yaw, kind }.
+  about(x, z, r) {
+    const L = [];
+    for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
+      for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++)
+        for (const t of this.cells.get(i * 100000 + j)?.list ?? [])
+          if (Math.hypot(t.x - x, t.z - z) < r) L.push(t);
+    return L;
+  }
+  #place(t, v) {
+    const c = Math.cos(t.yaw),
+      s = Math.sin(t.yaw);
+    return { x: t.x + (c * v.x + s * v.z) * t.s, y: t.y + v.y * t.s, z: t.z + (c * v.z - s * v.x) * t.s };
+  }
+  // The trunk of one of them at a height over its foot: where the middle of it is, and how thick it is there.
+  trunk(t, high) {
+    const w = this.bones[t.kind].wood,
+      y = Math.max(0, high) / t.s;
+    let i = 0; // the first seven pieces of wood are the trunk
+    while (i < 6 && w[i][1].y < y) i++;
+    const [a, b, r0, r1] = w[i],
+      k = Math.min(1, Math.max(0, (y - a.y) / (b.y - a.y)));
+    return { ...this.#place(t, a.clone().lerp(b, k)), r: (r0 + (r1 - r0) * k) * t.s };
+  }
+  // A place to sit on one of its boughs, between two heights over its foot: { x, y, z, way: facing outwards }, or null.
+  bough(t, lo, hi, rand = Math.random) {
+    const l = this.bones[t.kind].wood.filter((w, i) => w[4] === 1 && w[2] > 0.035 && w[1].y * t.s > lo && w[1].y * t.s < hi && i % 3 === 1); // prettier-ignore
+    if (!l.length) return null;
+    const [a, b, r0, r1] = l[Math.floor(rand() * l.length)],
+      p = this.#place(t, a.clone().lerp(b, 0.5));
+    p.y += ((r0 + r1) / 2) * t.s * 0.9;
+    p.way = Math.atan2(t.x - p.x, t.z - p.z);
+    return p;
+  }
   // Tree tops near a place, for birds. Returns up to n of { x, y, z }.
   // The trees round a place are planted again, because the rule for them has changed there.
   renew(x, z, r) {

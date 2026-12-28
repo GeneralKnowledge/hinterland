@@ -1,0 +1,412 @@
+// The record in the words of one of them, talking to the stranger. Nothing is said that they do not know, and what they would rather keep to
+// themselves (lives/days.js, silent) is not said either.
+import { now } from 'record/form.js';
+import { YEAR } from 'lives/days.js';
+import { FOR, words, asks, odd } from 'base/rites.js';
+import { wind } from '../asking.js';
+
+const many = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`,
+  up = s => s[0].toUpperCase() + s.slice(1),
+  GOODS = { grain: 'grain', flour: 'flour', bread: 'bread', meat: 'fish and meat', food: 'food', eggs: 'eggs', milk: 'milk', cheese: 'cheese', wool: 'wool', herbs: 'flowers and mushrooms' }, // prettier-ignore
+  BEASTS = { cow: ['a cow', 'cows'], goat: ['a goat', 'goats'], sheep: ['a sheep', 'sheep'], hen: ['a hen', 'hens'], cock: ['a cock', 'cocks'], chick: ['a chick', 'chicks'], kid: ['a kid', 'kids'], lamb: ['a lamb', 'lambs'], dog: ['a dog', 'dogs'], cat: ['a cat', 'cats'] }; // prettier-ignore
+const beast = (k, n = 1) => BEASTS[k] && (n > 1 ? `${n} ${BEASTS[k][1]}` : BEASTS[k][0]),
+  of = e =>
+    e.what === 'coin' ? many(e.n, 'coin') : (beast(e.what, e.n) ?? `some ${GOODS[e.what] ?? 'food'}`);
+export const WORK = {
+  farmer: 'works the fields',
+  baker: 'bakes for the town',
+  weaver: 'weaves',
+  miller: 'keeps the mill',
+  guard: 'comes from a family of guards',
+  fisher: 'fishes the lake',
+  smith: 'works iron',
+  woodcutter: 'cuts wood',
+  merchant: 'trades',
+  innkeeper: 'keeps the inn',
+  healer: 'lives alone in the wood and makes medicine',
+};
+const ONE = ['wife', 'husband', 'mother', 'father'],
+  // what somebody was accused of
+  DEED = { squeezed: 'taking more than the toll', theft: 'stealing', waived: 'letting people through without the toll', lookedaway: 'looking away', hushed: 'asking money for silence', tookback: 'taking what was not theirs', spared: 'sparing a friend', slighted: 'giving a post to a friend' }; // prettier-ignore
+const NOTABLE = 0.2; // from here on a feeling is worth a word
+
+export class Said {
+  constructor(L) {
+    this.L = L;
+    this.b = L.b;
+  }
+  ago(day) {
+    const n = this.b.day - day,
+      y = Math.round(n / YEAR);
+    return n < 1 ? 'today' : n < 2 ? 'yesterday' : n < 9 ? 'a few days ago' : n < 20 ? 'a week or two ago' : n < YEAR * 0.7 ? 'earlier this year' : y <= 1 ? 'about a year ago' : `${y} years ago`; // prettier-ignore
+  }
+  // Somebody as `me` would name them; as anybody would, where me is null. how: 'by' or 'to' in the sentence.
+  name(me, id, how = 'to') {
+    const { L, b } = this;
+    if (!id) return how === 'by' ? 'somebody' : 'somebody';
+    if (id === me) return how === 'by' ? 'I' : 'me';
+    if (id === L.rest.you) return 'you';
+    if (id[0] === 'h') {
+      if (me && id === L.home(me)) return how === 'by' ? 'we' : 'us';
+      return b.members(id).length ? `${this.name(me, L.head(id))}’s house` : 'a house that stands empty now';
+    }
+    if (id[0] === 's') return b.get(id).name;
+    const kin = me && L.kin.of(me, id)?.word;
+    if (ONE.includes(kin)) return `my ${kin}`; // there is only one
+    return kin ? `my ${kin} ${b.get(id).name}` : b.get(id).name;
+  }
+  post(o) {
+    const r = this.b.get(o);
+    return r.what === 'leader' ? `the one who speaks for ${this.b.get(r.of).name}` : r.what;
+  }
+  // What happened, as a sentence without its full stop. e: an event, or an event as it is believed.
+  what(me, e) {
+    const { b } = this,
+      S = this.name(me, e.by, 'by'),
+      O = this.name(me, e.to),
+      O1 = this.name(me, e.to, 'by'),
+      were = x => (x === 'you' || x === 'we' ? 'were' : 'was'),
+      their = x => ({ I: 'my', you: 'your', we: 'our' })[x] ?? ['his', 'her'][e.to && b.get(e.to).sex] ?? 'their', // prettier-ignore
+      wish = x => (x.more?.for ? ` for ${FOR[x.more.for].wish}` : ''),
+      their1 = x => ({ I: 'my', you: 'your' })[x] ?? ['his', 'her'][e.by && b.get(e.by).sex] ?? 'their',
+      deed = this.#deed(e);
+    // prettier-ignore
+    switch (e.kind) {
+      case 'harvest': return { poor: 'the harvest was poor', fair: 'the harvest was fair', good: 'the harvest was good' }[e.what];
+      case 'waived': return `${S} let ${O} through the gate without paying the toll`;
+      case 'squeezed': return `${S} made ${O} pay ${many(e.n, 'coin')} more than the toll, and kept it`;
+      case 'theft': return `${S} stole ${of(e)} from ${O}`;
+      case 'tookback': return `${S} took ${of(e)} from ${O} to get even`;
+      case 'hungry': return `there was not enough to eat at ${this.name(me, e.who[0]) === 'us' ? 'our house' : this.name(me, e.who[0])}`;
+      case 'refused': return `${S} would not give ${O} any food`;
+      case 'helped': return `${S} gave ${O} ${of(e)} when it was needed`;
+      case 'lent': return `${S} lent ${O} ${of(e)}${e.more?.back > e.n ? `, and wants ${e.more.back} back` : ''}`;
+      case 'lentcow': return `${S} let ${O} have the cow ${b.get(e.what)?.name}, to keep and milk for half`;
+      case 'tookcow': return `${S} fetched the cow ${b.get(e.what)?.name} back from ${O}`;
+      case 'lostkey': return `${S} lost the key to ${{ I: 'my', you: 'your', we: 'our' }[S] ?? 'their'} money chest`;
+      case 'foundkey': return `${S} found the key ${O} had lost, and brought it back`;
+      case 'keptkey': return `${S} found the key ${O} had lost, and told nobody`;
+      case 'envies': return `${S} began to resent how much ${O1} ${{ I: 'have', you: 'have', we: 'have' }[O1] ?? 'has'}`;
+      case 'stood': return `${S} stood up and asked for ${this.name(me, e.to) === 'me' ? 'my' : `${O}’s`} place as leader, and ${e.n} of ${e.more.of} were for it${e.more.won ? '' : ', which was not enough'}`;
+      case 'soldcow': return `${S} sold ${O} the cow ${b.get(e.what)?.name}${e.n ? ` for ${many(e.n, 'coin')}` : ''}`;
+      case 'calved': return `the cow ${b.get(e.what)?.name} had a calf`;
+      case 'lostcow': return `the cow ${b.get(e.what)?.name} died`;
+      case 'fox': return `a fox took ${beast(e.what)} from ${O}`;
+      case 'strayed': return `${beast(e.what)} was gone from ${O}, and nobody saw who took it`;
+      case 'brought': return `${S} brought ${O} ${beast(e.what)} back`;
+      case 'returned': return `${S} gave ${O} ${of(e)}, for an old favour`;
+      case 'paid': return `${S} paid ${O} back`;
+      case 'defaulted': return `${S} never paid ${O} back`;
+      case 'forgave': return `${S} forgave ${O}`;
+      case 'quarrel': return `${S} had words with ${O}${e.more?.over ? ` about ${e.more.over}` : ''}`;
+      case 'madeup': return `${S} made peace with ${O}`;
+      case 'turnedaway': return `${S} would not make peace with ${O}`;
+      case 'madegood': return `${S} paid ${O} ${many(e.n, 'coin')} to make up for it`;
+      case 'hushed': return `${S} asked ${O} for money to keep quiet`;
+      case 'accused': return `${S} brought ${O} before the elder${deed.replace(' of ', ' for ')}`;
+      case 'punished': return `${O1} ${were(O1)} found guilty${deed}${e.n ? ` and had to pay ${many(e.n, 'coin')}` : ''}`;
+      case 'spared': return `${S} let ${O} go, with everything that spoke against ${O === 'me' ? 'me' : O === 'you' ? 'you' : 'them'}`;
+      case 'cleared': return `${S} did not believe it of ${O}`;
+      case 'dismissed': return `${O1} lost ${their(O1)} place as ${this.post(e.what)}${deed.replace(' of ', ' for ')}`;
+      case 'appointed': return `${S} made ${O} ${this.post(e.what)}`;
+      case 'slighted': return `${S} passed ${O} over for ${this.post(e.what)}`;
+      case 'missing': return `${S} counted the tolls, and ${many(e.n, 'coin')} ${e.n === 1 ? 'was' : 'were'} missing`;
+      case 'lookedaway': return `${S} found out about ${O} and said nothing`;
+      case 'ill': return `${O1} fell ill`;
+      case 'withdrew': return `${S} went to live alone in the wood`;
+      case 'shunned': return `people here stopped talking to ${O}`;
+      case 'sentfor': return `${S} sent for ${O === 'me' ? 'me' : O}, because ${this.name(me, e.who[0], 'by')} ${were(this.name(me, e.who[0], 'by'))} ill`;
+      case 'healed': return `${S} brought ${O === 'I' ? 'me' : O} through an illness`;
+      case 'lostone': return `${S} gave ${O} medicine, and ${O1} died all the same`;
+      case 'born': return `${S} had a child, ${this.b.get(e.to).name}`;
+      case 'wed': return `${S} married ${O}`;
+      case 'moved': return `${S} moved to ${this.b.get(e.place).name}`;
+      case 'takenin': return `${S} took in ${e.who.map(x => this.b.get(x).name).join(' and ')}, who had nobody left`;
+      case 'leader': return `${S} became ${e.place ? `the one who speaks for ${this.b.get(e.place).name}` : 'leader'}`;
+      case 'died': return `${this.name(me, e.day > 0 ? e.to : e.by, 'by')} died${{ age: ' of old age', illness: ' of an illness', violence: ' by somebody’s hand', birth: ' in childbirth' }[e.what] ?? ''}`;
+      case 'trade': return `${this.name(me, e.who[0], 'by')} began to bake`;
+      case 'gave': return `${S} gave ${O} ${of(e)}`;
+      case 'struck': return `${S} struck ${O}`;
+      case 'killed': return `${S} killed ${O}`;
+      case 'drought': return 'it stopped raining';
+      case 'rain': return `the rain came back, after ${many(e.n, 'day')}`;
+      case 'sign': return `${S} tried something of ${their1(S)} own, and swore${wish(e)} it had helped`;
+      case 'claimed': return `${S} told everybody who would listen what to do${wish(e)}`;
+      case 'tried': return `${S} did as ${O1} said`;
+      case 'seemed': return `${S} and ${many(e.n - 1, 'other')} did it together${wish(e)}, and then it came`;
+      case 'stricter': return `${S} said it had not been done well enough, and changed it`;
+      case 'split': return `${S} said it was being done wrongly, and began a way of ${their1(S)} own`;
+      case 'founded': return `people began to call ${S === 'I' ? 'us' : `${S} and the others`} ${b.get(e.what).name}`;
+      case 'follows': return `${S} now speaks for ${b.get(e.what).name}`;
+      case 'forbade': return `${S} forbade what ${b.get(e.what).name} do`;
+      case 'wentwild': return `${S} went to live in the wood, with ${many(e.who.length - 1, 'other')} of ${b.get(e.what).name}`;
+      case 'cameback': return `${S} came home from ${b.get(e.what).name}`;
+      case 'ended': return e.more?.how === 'custom' ? `nobody spoke of ${b.get(e.what).name} any more, because everybody does it now` : `it was over with ${b.get(e.what).name}`;
+      case 'blamed': return `${S} said that ill luck comes from ${O}`;
+      case 'shunned': return `people began to keep away from ${O}`;
+      case 'tookroad': return `${S} took to the road`;
+      case 'arrived': return `${S} came here, with something to tell everybody`;
+      case 'movedon': return `${S} went on to another place${e.more?.listened ? '' : ', because nobody listened'}`;
+      case 'stayed': return `${S} stayed, because ${many(e.n, 'person', 'people')} listened`;
+      case 'dreamt': return `${S} dreamt of ${O}`;
+      case 'rescued': return `${S} helped ${O} when nobody else did`;
+      case 'broke': return `${S} broke a promise to ${O}`;
+    }
+    return null;
+  }
+  // What a verdict goes back to, as the end of a sentence.
+  #deed(e) {
+    for (let x = e, i = 0; x && i < 5; i++) {
+      if (i && DEED[x.kind]) return ` of ${DEED[x.kind]}`;
+      x = x.why?.length ? this.b.get(x.why.at(-1)) : null;
+    }
+    return '';
+  }
+  // The same with when it was and how they know. k: what they know of it.
+  told(me, k) {
+    const e = this.L.believed(k),
+      s = this.what(me, e);
+    if (!s) return null;
+    const mine = [e.by, e.to].includes(me) || e.to === this.L.home(me),
+      how = mine
+        ? ''
+        : k.how === 'saw'
+          ? ' I was there.'
+          : k.how === 'worked out' && !mine && e.more?.trace && k.sure > 0.4
+            ? ` Nobody told me. ${this.L.home(e.by) === this.L.home(me) ? 'I saw what came home' : `There was ${e.more.trace}`}, and I can add up.`
+            : k.from && this.b.is(k.from)
+              ? ` ${up(this.name(me, k.from, 'by'))} told me${k.sure < 0.5 ? ', and I only half believe it' : ''}.`
+              : k.sure < 0.5
+                ? ' At least I think so.'
+                : '';
+    const when = this.ago(e.day);
+    return `${up(when)} ${s}.${how}`;
+  }
+  // What they would tell the stranger of all they know, the weightiest and newest first.
+  news(me, most = 4) {
+    const { L, b } = this,
+      { you } = L,
+      size = { theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, healed: 1.7, lostone: 3, withdrew: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5 }; // prettier-ignore
+    return L.known(me)
+      .filter(k => b.day - k.day < 70 && b.get(k.of).day > b.day - YEAR && !L.silent(me, k, you))
+      .filter(k => !['harvest', 'ill', 'paid', 'gave'].includes(b.get(k.of).kind) && L.believed(k).by !== you)
+      .map(k => ({ k, v: (size[b.get(k.of).kind] ?? 1) * k.sure - (b.day - b.get(k.of).day) / 25 }))
+      .sort((x, y) => y.v - x.v || x.k.id.slice(1) - y.k.id.slice(1))
+      .filter(({ k }, i, l) => {
+        // the same again, or what only led to something they tell anyway
+        const e = b.get(k.of);
+        return !l.some(({ k: o }, j) => {
+          const f = b.get(o.of);
+          return (j < i && f.kind === e.kind && f.by === e.by && f.to === e.to) || (f.kind === 'dismissed' && f.to === e.to && ['punished', 'accused'].includes(e.kind)); // prettier-ignore
+        });
+      })
+      .map(x => ({ k: x.k, text: this.told(me, x.k) }))
+      .filter(x => x.text)
+      .slice(0, most);
+  }
+  // Whose good will their house cannot do without, or who cannot do without theirs.
+  weight(me) {
+    const { L, b } = this,
+      { sway } = L,
+      h = L.home(me);
+    if (!L.rest.sway || L.age(me) < 14) return null;
+    const over = sway.houses(b.place(me)).map(x => ({ x, v: sway.needs(h, x) })).sort((x, y) => y.v - x.v)[0], // prettier-ignore
+      under = sway.behind(h).filter(x => x.v >= 0.3).length;
+    if (over?.v >= 0.3) {
+      const n = b.w.debts.filter(d => d.end === null && d.kind !== 'favour' && now(d.owes) === h && now(d.owed) === over.x).reduce((a, d) => a + d.n - d.paid, 0), // prettier-ignore
+        who = this.name(me, L.head(over.x));
+      return `We owe ${who} ${n ? many(n, 'coin') : 'a good turn'}. You think twice before you say no to somebody like that.`; // prettier-ignore
+    }
+    return under > 1 ? `${under === 2 ? 'Two houses here owe' : `${under} houses here owe`} us something. People remember that when we ask.` : null; // prettier-ignore
+  }
+  // What they do for rain, or for the sick, or no longer do; what they think of those who do; and whom they blame. The world itself never says who is right.
+  creed(me) {
+    const { L, b } = this,
+      { faith } = L,
+      out = [];
+    if (!faith.on || L.age(me) < 12) return out;
+    const how = x => words(x.rite, x.rite.who ? this.name(me, x.rite.who) : null),
+      { you } = L;
+    if (faith.drought > 12) out.push({ text: `It has not rained for ${faith.drought} days. The ground is like stone.`, small: '' }); // prettier-ignore
+    for (const x of faith.beliefs
+      .filter(o => faith.mind(o, me) > 0.05)
+      .sort((y, z) => faith.mind(z, me) - faith.mind(y, me))
+      .slice(0, 2)) {
+      // prettier-ignore
+      const c = faith.mind(x, me),
+        g = faith.group(x),
+        wish = FOR[x.rite.for].wish,
+        shy = x.rite.rules.includes('no strangers') || g?.more.forbidden;
+      if (shy && L.feel(me, you) < 0.15) {
+        out.push({ text: 'There are things we do that I do not speak of to strangers.', small: '' });
+        continue;
+      }
+      const from = b.is(x.by) ? this.name(me, x.by, 'by') : `${b.get(x.by).name}, who is dead now,`,
+        rules = asks(x.rite);
+      out.push({
+        text: x.custom && x.by !== me ? `If you want ${wish}, you ${how(x)}. It has always been done like that.` : c > 0.6 ? `For ${wish} we ${how(x)}. I know that it helps.` : c > 0.3 ? `For ${wish} we ${how(x)}. I think there is something in it.` : `They say that for ${wish} you should ${how(x)}. I have tried it. I do not know.`, // prettier-ignore
+        small: [x.custom ? '' : x.by === me ? 'I found it out myself.' : `${up(from)} began it.`, rules.length ? `And ${rules.join(', and ')}.` : '', g ? `They call us ${g.name}.` : ''].filter(Boolean).join(' '), // prettier-ignore
+      });
+    }
+    for (const g of faith.groups) {
+      const x = faith.belief(g.more.belief);
+      if (!x || faith.mind(x, me) > 0.05 || !L.grown().some(p => faith.mind(x, p) > 0.2 && b.is(p)) || !b.knows(me, g.why)) continue; // prettier-ignore
+      const f = L.feel(me, g.more.head) - 0.6 * odd(x.rite);
+      out.push({
+        text: g.more.wild ? `${up(g.name)} live out in the wood now, and ${how(x)}.` : f > 0.1 ? `${up(g.name)}? Good people. They ${how(x)}, and it harms nobody.` : f > -0.25 ? `${up(g.name)} ${how(x)}. I do not hold with it.` : `${up(g.name)}! They ${how(x)}. Somebody should put a stop to it.`, // prettier-ignore
+        small: '',
+      });
+    }
+    const bad = faith.s.blames.find(x => (x.minds[me] ?? 0) > 0.2 && b.is(x.of));
+    if (bad) out.push({ text: `If you ask me, it all began with ${this.name(me, bad.of)}. Keep your distance.`, small: '' }); // prettier-ignore
+    return out.slice(0, 4);
+  }
+  want(me, w) {
+    const { L, b } = this,
+      x = w.of && w.of[0] !== 'o' ? this.name(me, w.of) : null,
+      why = w.why && b.knows(me, w.why);
+    switch (w.what) {
+      case 'key':
+        return 'I have lost the key to our chest, and I would rather not say what is in it. If you find it, bring it to me and to nobody else.';
+      case 'food':
+        return 'There is hardly anything left to eat at home. I am asking around, and I hate it.';
+      case 'pay':
+        return `I still owe ${x}. It keeps me awake.`;
+      case 'leave':
+        return 'If it goes on like this we will have to go and live somewhere else.';
+      case 'post':
+        return `They need somebody as ${this.post(w.of)}. I would like that to be me.`;
+      case 'lead': {
+        const o = b.get(w.of),
+          old = now(o.held);
+        return old ? `${b.get(o.of).name} would do better with me than with ${this.name(me, old)}. More people here think so than say so.` : null; // prettier-ignore
+      }
+      case 'justice': {
+        const s = why && this.what(me, L.believed(why));
+        return `I am not done with ${x}.${s ? ` ${up(s)}, and I have not forgotten it.` : ''}`;
+      }
+      case 'marry': {
+        const q = L.grown()
+          .filter(y => L.fits(me, y))
+          .sort((y, z) => L.feel(me, z) - L.feel(me, y))[0];
+        return q && L.feel(me, q) > 0.25
+          ? `I think of ${b.get(q).name} more than I should. Do not say I said so.`
+          : 'I would like not to live alone for ever.';
+      }
+      case 'care': {
+        const ill = b.members(L.home(me)).find(q => b.get(q).ill);
+        return ill ? `${up(this.name(me, ill, 'by'))} is ill at home. I should be there.` : null;
+      }
+    }
+    return null;
+  }
+  // What they think of whoever lives in the wood and heals, and which way that is. A line for the page, or null.
+  healer(me) {
+    const { L, b } = this,
+      { id, s } = L.healer;
+    if (!id || me === id) return null;
+    const v = L.feel(me, id),
+      N = up(this.name(me, id, 'by')),
+      [she, her] = b.get(id).sex ? ['she', 'her'] : ['he', 'him'],
+      [x, z] = b.get(s.hut).at,
+      at = b.get(b.place(me)).at,
+      way = `in the wood, ${wind({ x: at[0], z: at[1] }, { x, z })} of here`,
+      why = [...(L.tie(me, id)?.why ?? [])].reverse().map(e => b.knows(me, e)).find(k => k && !L.silent(me, k, L.you)); // prettier-ignore
+    return {
+      text: v < -0.12 ? `${N}? The witch, you mean. She lives ${way}. I would not eat anything ${she} gives you.`.replace('She lives', `${up(she)} lives`)
+        : v > 0.2 ? `${N} lives ${way}, and knows what helps. If you are ill or hurt, go to ${her}.`
+        : `${N} lives alone ${way}, and makes medicine. Some people go to ${her}. Some would rather not say so.`,
+      small: (why && this.told(me, why)) ?? '',
+      mark: v,
+    }; // prettier-ignore
+  }
+  // Those they are fond of or cannot bear, beside their own family.
+  others(me, most = 4) {
+    const { L, b } = this;
+    return L.grown()
+      .filter(q => q !== me && q !== L.healer.id && L.home(q) !== L.home(me))
+      .map(q => ({ q, v: L.feel(me, q), kin: L.kin.of(me, q)?.near ?? 0 }))
+      .filter(x => x.v < -NOTABLE || (x.v > 0.4 && x.kin < 0.5)) // that somebody loves their mother needs no saying
+      .sort(
+        (x, y) =>
+          Math.abs(y.v) + (y.v < 0 ? 0.3 : 0) - Math.abs(x.v) - (x.v < 0 ? 0.3 : 0) ||
+          x.q.slice(1) - y.q.slice(1),
+      ) // prettier-ignore
+      .filter((x, i, l) => x.v < 0 || l.slice(0, i).filter(y => y.v > 0).length < 2)
+      .slice(0, most)
+      .map(({ q, v }) => {
+        const why = [...(L.tie(me, q)?.why ?? [])].reverse().map(e => b.knows(me, e)).find(k => k && !L.silent(me, k, L.you)), // prettier-ignore
+          n = up(this.name(me, q, 'by')),
+          s = why && this.told(me, why);
+        return {
+          q,
+          v,
+          text: v < -0.5 ? `${n}? I cannot stand the sight of ${['him', 'her'][b.get(q).sex]}.` : v < 0 ? `${n} and I do not get on.` : v > 0.65 ? `${n} is dear to me.` : `${n} is a good friend.`, // prettier-ignore
+          small: s ?? '',
+        };
+      });
+  }
+  family(me) {
+    const { L, b } = this,
+      { kin } = L,
+      r = b.get(me),
+      alive = l => l.filter(q => b.is(q)),
+      names = l => l.map(q => b.get(q).name + (b.place(q) && b.place(q) !== b.place(me) ? ` in ${b.get(b.place(q)).name}` : '')), // prettier-ignore
+      join = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]),
+      out = [],
+      wife = now(r.wed);
+    if (wife) out.push(`I am married to ${b.get(wife).name}.`);
+    else if (r.wed.length) out.push(`${b.get(r.wed.at(-1).who).name} died ${this.ago(r.wed.at(-1).until)}. We were married.`); // prettier-ignore
+    const kids = alive(kin.children(me)),
+      old = alive(kin.parents(me)),
+      same = alive(b.w.people.filter(q => q.id !== me && (kin.blood(me, q.id)?.near ?? 0) === 0.55).map(q => q.id)); // prettier-ignore
+    if (kids.length)
+      out.push(`${kids.length === 1 ? 'My child is' : 'My children are'} ${join(names(kids))}.`);
+    if (old.length) out.push(`My ${old.length > 1 ? 'parents' : kin.blood(me, old[0]).word} ${old.length > 1 ? 'are' : 'is'} ${join(names(old))}.`); // prettier-ignore
+    if (same.length) {
+      const two = ['', 'a', 'two', 'three', 'four', 'five'],
+        l = ['brother', 'sister'].map(w => [w, same.filter(q => kin.blood(me, q).word === w)]).filter(x => x[1].length); // prettier-ignore
+      out.push(`I have ${l.map(([w, q]) => `${two[q.length] ?? 'many'} ${w}${q.length > 1 ? 's' : ''}, ${join(names(q))}`).join(', and ')}.`); // prettier-ignore
+    }
+    return out.length ? out.join(' ') : 'I have nobody here who is family.';
+  }
+  // How they take the stranger, and why.
+  hail(me) {
+    const { L, b } = this,
+      { you } = L,
+      f = L.feel(me, you),
+      t = L.temper(me),
+      why = [...(L.tie(me, you)?.why ?? [])]
+        .reverse()
+        .map(e => b.knows(me, e))
+        .find(Boolean),
+      said = why && this.what(me, L.believed(why)),
+      from = why?.from && b.is(why.from) ? `${up(this.name(me, why.from, 'by'))} told me: ` : '',
+      since = said ? ` ${from ? from + said : up(said)}.` : '';
+    if (L.owed(me).some(d => b.day - d.day > 24)) return 'You still owe us money. I have not forgotten.';
+    if (f < -0.45) return `Keep away from me.${since}`;
+    if (f < -0.15) return `I know who you are.${since}`;
+    if (f > 0.3)
+      return `There you are! ${since ? `I have not forgotten.${since}` : 'Come and warm yourself.'}`;
+    if (f > 0.1) return `Good to see you again.${since}`;
+    return t.open > 0.62 ? 'A new face! Stay a moment, nobody tells me anything new.' : t.kind > 0.62 ? 'You have come a long way. Can I help you?' : t.kind < 0.35 ? 'What do you want?' : t.greedy > 0.65 ? 'Are you buying, or only looking?' : 'Good day to you.'; // prettier-ignore
+  }
+  // One after the other for somebody who only stands beside them.
+  lines(me) {
+    const { L, b } = this,
+      r = b.get(me);
+    if (L.age(me) < 12) {
+      const old = L.kin.parents(me).filter(p => b.is(p));
+      return ['Are you from the lake?', `I am ${r.name}. I am ${Math.floor(L.age(me))}.`, ...(old.length ? [`${up(this.name(me, old[0], 'by'))} says I am not to talk to you.`] : [])]; // prettier-ignore
+    }
+    const cold = L.feel(me, L.you) < -0.3,
+      l = [this.hail(me)];
+    if (cold) return l;
+    const wants = r.wants.map(w => this.want(me, w)).filter(Boolean),
+      bad = this.others(me, 2).filter(x => x.v < 0);
+    if (r.ill) l.push('I am not well. Do not come too close.');
+    l.push(...wants.slice(0, 1), ...this.news(me, 1).map(x => x.text));
+    l.push(...bad.slice(0, 1).map(x => `${x.text} ${x.small}`.trim()), ...this.news(me, 3).slice(1).map(x => x.text)); // prettier-ignore
+    return l;
+  }
+}

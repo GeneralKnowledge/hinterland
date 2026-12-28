@@ -7,7 +7,7 @@ import { Mason } from 'base/blocks.js';
 import { Homes } from 'base/homes.js';
 import { Things } from 'base/things.js';
 import { KINDS, household, yard } from 'base/goods.js';
-import { fisherman, hunter, boat } from 'base/cabins.js';
+import { fisherman, hunter, healer, boat } from 'base/cabins.js';
 import { TOUCH } from 'base/stage.js';
 import { hash, smooth, lerp } from 'base/random.js';
 import { setting } from 'valley/js/folk.js';
@@ -20,6 +20,7 @@ import { shares, ERG, ASHLAR, VERDURE, WEALD, RING } from './lands.js';
 import { sample, out, water, linkRoad, linkWays } from './map.js';
 import { loneNear } from './lone.js';
 import { Loners } from './loners.js';
+import { Lads } from './lads.js';
 import { Habitats } from './habitats.js';
 import { OverWater } from './overwater.js';
 
@@ -248,6 +249,7 @@ export class Outskirts extends Part {
     this.boats = this.#boats(9);
     this.loners = new Loners(g, this, day);
     this.people = this.loners.people;
+    this.lads = new Lads(g, this, day);
     this.homes.also = () => this.#smoke();
   }
   near(x, z, r) {
@@ -259,7 +261,7 @@ export class Outskirts extends Part {
         boat(b, { ...o, k });
         return b;
       },
-      kinds = [make({ out: true }, 0), make({}, 1)];
+      kinds = [make({ out: true }, 0), make({}, 1), make({ bare: true }, 1)];
     this.hull = kinds[1].solids;
     const geometries = kinds.map(b => b.geometry());
     return Array.from({ length: n }, () => {
@@ -282,7 +284,7 @@ export class Outskirts extends Part {
       g = (x, z) => sample(o.x + x * c + z * s, o.z - x * s + z * c) - o.y,
       e = { o, at: null };
     if (o.kind === 'fish') e.end = fisherman(b, { g, shore: o.shore, level: o.level - o.y, k: o.k });
-    else e.stack = hunter(b, { g, k: o.k });
+    else e.stack = (o.kind === 'heal' ? healer : hunter)(b, { g, k: o.k });
     e.to = (x, z) => [o.x + x * c + z * s, o.z - x * s + z * c];
     e.from = (x, z) => [(x - o.x) * c - (z - o.z) * s, (x - o.x) * s + (z - o.z) * c];
     e.yawTo = (p, q) => {
@@ -329,7 +331,7 @@ export class Outskirts extends Part {
     if ((this.looking -= dt) > 0 && !all) return;
     this.looking = 0.4;
     let left = all ? 99 : 1;
-    const near = loneNear(eye.x, eye.z, SEEN),
+    const near = loneNear(eye.x, eye.z, SEEN).filter(o => o.kind !== 'lads'),
       keep = new Set(near.map(o => o.id));
     for (const [id, e] of lone)
       if (!keep.has(id) && Math.hypot(e.o.x - eye.x, e.o.z - eye.z) > SEEN + 60) {
@@ -360,7 +362,7 @@ export class Outskirts extends Part {
   around(x, z, r) {
     const l = this.things.around(x, z, r).concat(this.habitats.around(x, z, r), this.homes.around(x, z, r));
     for (const b of this.boats)
-      if (b.at.y > -900 && Math.hypot(b.at.x - x, b.at.z - z) < r + 4)
+      if (b.at.y > -900 && !(b.own && this.g.life.aboard) && Math.hypot(b.at.x - x, b.at.z - z) < r + 4)
         l.push({ d: { ...b.at, yaw: b.on[0].rotation.y }, solids: this.hull, rooms: [] });
     return l;
   }
@@ -375,6 +377,8 @@ export class Outskirts extends Part {
   }
   // Where a fisherman's boat is at this time of day: out at first light, over to another place later on, home in the afternoon.
   boatAt(e, day) {
+    const own = this.g.life?.boatAt(e.o.id); // whoever is playing has rowed it somewhere, or lost it
+    if (own !== undefined) return own;
     const { o, to } = e,
       l = o.lake,
       h = (q, d = 0) => hash(o.k, q + 10 * d, 1521),
@@ -464,14 +468,15 @@ export class Outskirts extends Part {
       );
     this.near4 = all.slice(0, 4);
     let n = 0;
-    const show = (x, z, y, yaw, out, k) => {
+    const show = (x, z, y, yaw, kind, k) => {
       const b = this.boats[n++];
       if (!b) return;
+      b.own = kind === 2;
       b.at.x = x;
       b.at.z = z;
       b.at.y = y + 0.03 * Math.sin(t * 1.1 + k);
       b.on.forEach((m, i) => {
-        m.visible = !!out === (i === 0);
+        m.visible = i === kind;
         m.rotation.set(
           0.018 * Math.sin(t * 0.9 + k),
           yaw + 0.03 * Math.sin(t * 0.31 + k),
@@ -482,19 +487,24 @@ export class Outskirts extends Part {
     for (const e of all)
       if (e.o.kind === 'fish') {
         const b = (e.boat = this.boatAt(e, day)),
-          y = (b.y = e.o.level + 0.01);
-        show(b.x, b.z, y, b.yaw, b.out, e.o.k % 7);
-        if (hash(e.o.k, 1, 1522) < 0.6) {
+          y = e.o.level + 0.01;
+        if (b) {
+          b.y = y;
+          show(b.x, b.z, y, b.yaw, b.bare ? 2 : b.out ? 0 : 1, e.o.k % 7);
+        }
+        if (!b?.bare && hash(e.o.k, 1, 1522) < 0.6) {
           const [x, z] = e.to(e.end.x - 1.6, e.end.z + 3.4);
-          show(x, z, y, e.o.yaw + Math.PI + 0.12, false, (e.o.k % 5) + 2);
+          show(x, z, y, e.o.yaw + Math.PI + 0.12, 1, (e.o.k % 5) + 2);
         }
       }
     for (; n < this.boats.length; n++) {
       this.boats[n].at.y = -999;
       for (const m of this.boats[n].on) m.visible = false;
     }
+    this.g.healing?.update(dt);
     this.loners.update(dt, day, this.g.st, playing);
-    this.homes.update(dt, day, [], this.#lit(day), { x: 0.5, y: 0.2 });
+    this.lads.update(dt, day);
+    this.homes.update(dt, day, [], [...this.lads.lit, ...this.#lit(day)], { x: 0.5, y: 0.2 });
   }
   // Light in the windows of those who are still up.
   #lit(day) {

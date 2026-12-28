@@ -98,7 +98,7 @@ export class Loners {
       wrong: (f, by) => {
         you.alone = Math.max(-1, you.alone + by);
       },
-      strike: (p, hurt) => this.#struck(p, hurt),
+      strike: (p, hurt) => (p.of ? this.g.healing.struck(p, hurt) : this.#struck(p, hurt)),
       talk: (o, n) => this.#say(o, n),
     });
     this.people = new People(
@@ -114,6 +114,10 @@ export class Loners {
   }
   // Who lives there: one, and by the water often two. Somebody else moves in some time after one was killed.
   who(e, i, day) {
+    if (e.o.kind === 'heal') return i ? null : this.g.healing.body(); // one of the village, who has a life there: healer.js
+    // in the hut of whoever is playing there is only the other one
+    const own = this.g.life?.lives(e.o.id, i);
+    if (own === null) return null;
     const dead = this.g.ledger.deeds({ kind: 'killed alone', to: e.o.id + '/' + i }, 9),
       last = dead[0];
     if (last && day - last.day < EMPTY) return null;
@@ -135,10 +139,11 @@ export class Loners {
         dye: pick([0, 6, 9, 10, 11, 12, 2, 14], id, 5),
         seat: e.o.id + '/' + i,
       };
+    if (own) Object.assign(p, own);
     return p;
   }
   pair(e) {
-    return e.o.kind === 'fish' && hash(e.o.k, 6, 1532) < 0.6;
+    return !!this.g.life?.lives(e.o.id, 1) || (e.o.kind === 'fish' && hash(e.o.k, 6, 1532) < 0.6);
   }
   // What is underfoot: the boards of a landing stage, or of the step before the door.
   #under(x, z) {
@@ -163,7 +168,8 @@ export class Loners {
       spot = s => to(s[0], s[1]),
       l = [],
       add = (t, p, more = {}) => l.push({ t, p, ...more });
-    if (o.kind === 'fish') {
+    if (o.kind === 'heal') l.push(...this.g.healing.plan(e, WALK * this.secs));
+    else if (o.kind === 'fish') {
       const q = e.end,
         door = spot(q.door),
         end = to(q.x, q.z + 0.7),
@@ -186,12 +192,16 @@ export class Loners {
         add(0.075, net, { act: 'fixing-kneeling', yaw: e.yawTo(net, q.netAt) });
         add(0.19 + 0.03 * h(2), wood, { act: 'chop-wood', gear: GEAR.tool, yaw: low + Math.PI });
         add(0.27, rack, { act: 'interact', yaw: e.yawTo(rack, q.rackAt), gear: GEAR.basket });
-        add(0.33, seat, { act: 'sitting-idle', yaw: low });
+        add(0.33, seat, { act: 'sitting-idle', seat: 'bench', yaw: low });
         add(0.4 + 0.02 * h(3), net, { act: 'fixing-kneeling', yaw: e.yawTo(net, q.netAt) });
         add(T[4] - 0.004, end, { act: 'idle-listening', yaw: low });
         add(T[5] + 0.006, rack, { act: 'idle-talking', yaw: e.yawTo(rack, q.rackAt) + 0.8 });
       }
-      add(0.655 + 0.01 * i, i ? to(q.seat[0] + 0.7, q.seat[1]) : seat, { act: 'sitting-idle', yaw: low });
+      add(0.655 + 0.01 * i, i ? to(q.seat[0] + 0.7, q.seat[1]) : seat, {
+        act: 'sitting-idle',
+        seat: 'bench',
+        yaw: low,
+      });
       add(0.735 + 0.02 * h(4), door, { in: true });
     } else {
       const q = e.stack,
@@ -220,16 +230,16 @@ export class Loners {
         add(t, yard, { gear: GEAR.pack });
         t += D(was, yard) / WALK / this.secs;
       } else {
-        add(0.05, seat, { act: 'sitting-idle', yaw: o.yaw });
+        add(0.05, seat, { act: 'sitting-idle', seat: 'bench', yaw: o.yaw });
         t = 0.3;
       }
       add((t += 0.004), hide, { act: 'hammering', yaw: e.yawTo(hide, q.hideAt), gear: GEAR.tool });
       if (t < 0.5) {
-        add(0.5, seat, { act: 'sitting-idle', yaw: o.yaw });
+        add(0.5, seat, { act: 'sitting-idle', seat: 'bench', yaw: o.yaw });
         t = 0.53;
       }
       add((t += 0.05), chop, { act: 'chop-wood', gear: GEAR.tool, yaw: e.yawTo(chop, q.chopAt) });
-      add(Math.max(0.68, t + 0.04), seat, { act: 'sitting-idle', yaw: o.yaw });
+      add(Math.max(0.68, t + 0.04), seat, { act: 'sitting-idle', seat: 'bench', yaw: o.yaw });
       add(0.75 + 0.02 * h(3), door, { in: true });
     }
     (e.plans ??= [])[i] = { key, l };
@@ -272,8 +282,11 @@ export class Loners {
   // Where one of them is now, or null when they are indoors.
   where(e, i, day) {
     const date = Math.floor(day),
-      part = day - date,
-      l = this.#plan(e, i, date);
+      part = day - date;
+    return this.#along(e, this.#plan(e, i, date), part);
+  }
+  // Where a list of places puts somebody at that time of day.
+  #along(e, l, part) {
     let k = l.length - 1;
     while (k > 0 && l[k].t > part) k--;
     const s = l[k],
@@ -289,7 +302,8 @@ export class Loners {
             z: s.p[1],
             yaw: s.yaw ?? Math.atan2(w.p[0] - s.p[0], w.p[1] - s.p[1]),
             act: s.act,
-            gear: s.gear === GEAR.basket ? GEAR.none : (s.gear ?? GEAR.none),
+            seat: s.seat,
+            gear: s.gear === GEAR.basket && !s.holds ? GEAR.none : (s.gear ?? GEAR.none),
           };
     let x = lerp(w.p[0], s.p[0], u),
       z = lerp(w.p[1], s.p[1], u);
@@ -326,10 +340,11 @@ export class Loners {
         this.floor = b.y - 0.05;
         this.people.fray.delete(TAG * 1e5 + p.id);
         add(this.world, p, {
-          x: b.x + 0.42 * s,
-          z: b.z + 0.42 * c,
+          x: b.x + 0.25 * s,
+          z: b.z + 0.25 * c,
           yaw: b.yaw + Math.PI,
           act: 'sitting-idle',
+          seat: { x: b.x + 0.25 * s, y: b.y + 0.405, z: b.z + 0.25 * c, lip: 0.12, floor: b.y + 0.02 }, // on the middle thwart
           rides: true,
           gear: GEAR.none,
           doing: 'fishing',
@@ -337,6 +352,8 @@ export class Loners {
         this.floor = null;
       } else add(this.world, p, { ...o, doing: p.job });
     }
+    const v = e.o.kind === 'heal' && this.g.healing.guests(day % 1);
+    if (v) add(this.world, v.p, { ...this.#along(e, v.l, day % 1), doing: 'guest' });
   }
   // Whether the boat goes out that day: not when the one who rows it is dead.
   rows(e, day) {
@@ -363,8 +380,11 @@ export class Loners {
     return true;
   }
   #say({ p }, n) {
+    if (p.of) return this.g.village.line(p.of, n);
     const gone = this.g.ledger.deeds({ kind: 'killed alone', to: p.seat }, 1)[0];
     if (this.world.s.you.alone < -0.2) return 'Go away. Please.';
+    const own = this.g.life?.says(p, n);
+    if (own) return own;
     if (gone && n === 0) return 'It stood empty when I came. There was still a cup on the table.';
     const l = SAY[p.job];
     return l[(n + Math.floor(hash(p.id, 7, 1532) * l.length)) % l.length];

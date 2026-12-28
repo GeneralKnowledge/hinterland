@@ -14,6 +14,7 @@ export function cartAt(id, w, out, up, { donkey = false, camp = null } = {}) {
   const c = camp
     ? { x: camp.x, z: camp.z, y: up(camp.x, camp.z), yaw: w.yaw }
     : at(w, donkey ? 2.75 : 1.7, out, up);
+  c.id = id;
   if (donkey)
     c.beast = camp
       ? { id, ...at({ ...c, yaw: w.yaw + 0.9 }, -2.6, 1.2, up), gear: null, rest: true }

@@ -115,6 +115,11 @@ export class Keeping {
     this.lists.set(key, { raw, turn: this.turn, list });
     return list;
   }
+  // Those of the village with that name.
+  at(id) {
+    const p = this.places().find(q => q.h.id === id);
+    return p ? this.#home(p) : [];
+  }
   turn = 0;
   #changed() {
     this.turn++;
@@ -131,6 +136,7 @@ export class Keeping {
       store: p.h.store,
       pen: p.h.pen,
       list: this.#home(p),
+      led: (o, t) => this.g.edge.customs.led(p.h, o, t),
     }));
   }
   update(dt, v) {
@@ -413,6 +419,15 @@ export class Keeping {
   gone(id, how, by) {
     const o = this.#away(id);
     if (o && !o.yours) this.#lose(o, how, by);
+  }
+  // Something wild has carried it off, out of its yard and out of the books.
+  eaten(id, by) {
+    const o = this.#at(id);
+    if (!o || !this.#books(o, 'killed')) return false;
+    this.s.gone[id] = { day: this.today, how: 'killed', by };
+    for (const Y of this.farm.yards.values()) Y.beasts.delete(id);
+    this.#changed();
+    return true;
   }
   // The colour of its mark: an index into DYES (base/homes.js), or -1 for none.
   mark(id, dye) {

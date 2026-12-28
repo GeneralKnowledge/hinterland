@@ -149,6 +149,17 @@ export function pages(g) {
             },
           ],
         });
+      if (st.kit.skin)
+        l.push({
+          act: [
+            `Drink from your waterskin, ${st.kit.skin} left`,
+            () => {
+              st.kit.skin--;
+              st.hp = Math.min(1, st.hp + 0.12);
+              leaf.start();
+            },
+          ],
+        });
       if (g.creed.any)
         l.push({ act: [g.creed.mine ? 'What you preach' : 'Who goes with you', () => g.creed.open()] });
       const own = g.life.notes();

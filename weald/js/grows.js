@@ -170,6 +170,27 @@ export function growing(stage) {
   const g = o => new Cover(stage, { head: KINDS_NEAR, ...o, grows: DAMP + o.grows }),
     light =
       'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.07,.17,rock))*(1.-smoothstep(.15,.5,wet))*mix(1.,.22,smoothstep(.35,.8,wood))*(1.-.7*be*deep)*(1.-.6*fi*deep);tall=(.6+.9*m.x)*mix(1.,.55,smoothstep(.3,.7,wood));tint=smoothstep(.35,.75,textureLod(tN,W/257.,0.).x*.7+m2.y*.35);';
+  // Close by with petals, and from there on without: nobody can tell, and there are thousands of them.
+  const flowers = {
+    cell: 8,
+    per: 80,
+    size: [0.28, 0.6, 1, -0.03],
+    grows:
+      'want=smoothstep(.76,.86,ny)*(1.-smoothstep(.02,.15,rock+wet))*smoothstep(.52,.66,m.y*.6+textureLod(tN,W/190.,0.).x*.45)*mix(1.,.8,wood);tint=wood>.6?.62:floor(fract(m.x*3.+r2.y*.35)*4.)/3.;',
+    petal:
+      'if(vU.x+vU.y<.01&&h>.9||h>1.05){alb=vC.x<.2?vec3(.75,.72,.62):vC.x<.5?vec3(.62,.42,.05):vC.x<.8?vec3(.22,.20,.62):vec3(.62,.10,.13);}else alb=mix(vec3(.03,.06,.012),vec3(.09,.16,.03),h);',
+  };
+  const spring = {
+    cell: 8,
+    per: 120,
+    size: [0.42, 0.78, 1, -0.02],
+    only: (x, z) => copsesNear(x, z, 55).length > 0,
+    wants: cutOver,
+    grows:
+      'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.02,.15,rock+wet))*smoothstep(.30,.52,m.y*.6+textureLod(tN,W/70.,0.).x*.45);tint=smoothstep(.40,.58,textureLod(tN,W/44.,0.).y*.8+m2.x*.2);',
+    petal:
+      'if(vU.x+vU.y<.01&&h>.9||h>1.05){alb=vC.x>.5?vec3(.17,.19,.62):vC.x>.2?vec3(.74,.68,.24):vec3(.76,.76,.72);}else alb=mix(vec3(.03,.06,.012),vec3(.09,.17,.03),h);',
+  };
   return {
     grass: g({
       geometry: blades({ n: 9, w: 0.03, lean: 0.55, r: 0.42, joints: 2, seed: 0.31 }),
@@ -199,29 +220,34 @@ export function growing(stage) {
         'want=smoothstep(.03,.12,wet)*(1.-smoothstep(.42,.62,wet))*smoothstep(.36,.50,m.y*.45+textureLod(tN,W/60.,0.).x*.55)*.95;tint=.35;',
     }), // with their feet wet, in stands with open water between them
     flowers: g({
+      ...flowers,
       geometry: blades({ n: 5, w: 0.018, lean: 0.4, r: 0.55, joints: 2, seed: 0.41, head: 0.075 }),
-      cell: 8,
-      per: 80,
-      reach: [0, 0, 34, 48],
-      size: [0.28, 0.6, 1, -0.03],
-      grows:
-        'want=smoothstep(.76,.86,ny)*(1.-smoothstep(.02,.15,rock+wet))*smoothstep(.52,.66,m.y*.6+textureLod(tN,W/190.,0.).x*.45)*mix(1.,.8,wood);tint=wood>.6?.62:floor(fract(m.x*3.+r2.y*.35)*4.)/3.;',
-      petal:
-        'if(vU.x+vU.y<.01&&h>.9||h>1.05){alb=vC.x<.2?vec3(.75,.72,.62):vC.x<.5?vec3(.62,.42,.05):vC.x<.8?vec3(.22,.20,.62):vec3(.62,.10,.13);}else alb=mix(vec3(.03,.06,.012),vec3(.09,.16,.03),h);',
+      reach: [0, 0, 11, 16],
+    }),
+    flowersFar: g({
+      ...flowers,
+      geometry: blades({
+        n: 5,
+        w: 0.018,
+        lean: 0.4,
+        r: 0.55,
+        joints: 1,
+        seed: 0.41,
+        head: 0.075,
+        plain: true,
+      }),
+      reach: [10, 15, 34, 48],
     }), // under the trees they are all blue
     // where a wood has just been cut the light wakes what was waiting: windflowers and primroses first, then blue all over
     spring: g({
+      ...spring,
       geometry: blades({ n: 6, w: 0.02, lean: 0.4, r: 0.6, joints: 1, seed: 0.47, head: 0.095 }),
-      cell: 8,
-      per: 120,
-      reach: [0, 0, 34, 48],
-      size: [0.42, 0.78, 1, -0.02],
-      only: (x, z) => copsesNear(x, z, 55).length > 0,
-      wants: cutOver,
-      grows:
-        'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.02,.15,rock+wet))*smoothstep(.30,.52,m.y*.6+textureLod(tN,W/70.,0.).x*.45);tint=smoothstep(.40,.58,textureLod(tN,W/44.,0.).y*.8+m2.x*.2);',
-      petal:
-        'if(vU.x+vU.y<.01&&h>.9||h>1.05){alb=vC.x>.5?vec3(.17,.19,.62):vC.x>.2?vec3(.74,.68,.24):vec3(.76,.76,.72);}else alb=mix(vec3(.03,.06,.012),vec3(.09,.17,.03),h);',
+      reach: [0, 0, 11, 16],
+    }),
+    springFar: g({
+      ...spring,
+      geometry: blades({ n: 6, w: 0.02, lean: 0.4, r: 0.6, joints: 1, seed: 0.47, head: 0.095, plain: true }),
+      reach: [10, 15, 34, 48],
     }),
     // The fern that stands alone, in shade and best near water.
     ferns: g({

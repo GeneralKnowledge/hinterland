@@ -472,7 +472,7 @@ export class Small {
 
   // ---- crocodiles: by day on the bank with the mouth open, which keeps them cool; in the water only eyes and nostrils show. It never chases on land.
   #croc(p) {
-    if ((p.warm ?? 1) < 0.5 || hash(Math.round(p.x), Math.round(p.z), 994) > 0.75) return null;
+    if ((p.warm ?? 1) < 0.25 || hash(Math.round(p.x), Math.round(p.z), 994) > 0.75) return null;
     const banks = this.land.places('bank', p.x, p.z, (p.r ?? 12) + 8),
       k = banks[Math.floor(hash(Math.round(p.x), Math.round(p.z), 995) * banks.length)],
       b = this.#beast('crocodile', k?.x ?? p.x, 0, k?.z ?? p.z, k ? k.yaw + 2.6 : 0, { p, k, size: 0.85 + 0.35 * hash(Math.round(p.x), Math.round(p.z), 996), mood: k ? 'bask' : 'float', hp: 3 }); // prettier-ignore

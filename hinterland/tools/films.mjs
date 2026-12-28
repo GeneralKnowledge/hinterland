@@ -77,6 +77,7 @@ for (const [id, title] of all.filter(([id]) => !only.length || only.includes(id)
       });
     await p.waitForTimeout(250);
   }
+  await p.click('.leaf:not([hidden]) button:text-is("Close")'); // it ends at the list it was chosen from
   const r = await p.evaluate(
       from => ({
         log: game.cinema.log,

@@ -15,6 +15,7 @@ import { hash, lerp } from 'base/random.js';
 import { CITIES, rise } from './lands.js';
 import { SWORD, SPEAR } from 'base/arms.js';
 import { arm } from './wares.js';
+import { StreetLife } from './street/street.js';
 
 const TAU = Math.PI * 2,
   wrap = a => a - TAU * Math.round(a / TAU),
@@ -892,6 +893,10 @@ function office(m, k) {
   });
 }
 
+// Streets whose people are somebody, each with a trade, coin and a door (street/rules.js): so far one, inside the first gate of Meridian. store: the granary,
+// which is the hall behind the market nearest to it.
+const LIVED = { meridian: { r: 186, span: [0, TAU / 8], gate: [224, 0], store: [84, TAU / 16] } };
+
 export class City extends Part {
   constructor(g, { day, id }) {
     super();
@@ -945,11 +950,19 @@ export class City extends Part {
         if (fresh > 0) world.wrong(FOLK, armed ? -0.3 : -0.35);
         if (!armed && world.you(FOLK) > -0.95) bearing.of?.wicked(p.health < 0.05 ? 0.25 : 0.06);
         this.alert = 40;
-        if (p.health > 0.05) return false;
+        if (p.health > 0.05) {
+          if (p.street) this.street.struck(p, false);
+          return false;
+        }
         world.wrong(FOLK, -0.4);
         p.dead = true;
         if (this.folk[p.id - 1]) this.dead[p.id - 1] = this.now;
-        if (this.folk[p.id - 1]) this.#killed(this.folk[p.id - 1]); // others are guests
+        if (this.folk[p.id - 1])
+          this.#killed(this.folk[p.id - 1]); // others are guests
+        else if (p.street) {
+          this.#killed({ p, job: p.job });
+          this.street.struck(p, true);
+        }
         return true;
       },
     });
@@ -988,9 +1001,11 @@ export class City extends Part {
         this.lamps.push([X(r, a), rise(r, a) + 3.4, Z(r, a), 0.9, 0.9]);
       }
     this.lamps.push([0, rise(0, 0) + 90, 0, 9, 2]);
+    this.street = LIVED[id] ? new StreetLife(this, { ...LIVED[id], path, names: [A, B] }) : null;
+    if (this.street) this.lamps.push(...this.street.look.lamps);
   }
   get ready() {
-    return this.built;
+    return this.built && (!this.street || !!this.street.today);
   }
   get dead() {
     return ((this.g.st.cityDead ??= {})[this.name] ??= {});
@@ -1036,6 +1051,7 @@ export class City extends Part {
       if (m.i & 1) m.pair = this.folk[m.i - 1].home.a;
       this.world.s.people[m.p.id] = m.p;
     }
+    if (this.street) this.folk.forEach(m => (m.moved = this.street.mine(m)));
     this.built = true;
   }
   #grilles() {
@@ -1079,6 +1095,7 @@ export class City extends Part {
       o = l.filter(t => Math.hypot(t.d.x - x, t.d.z - z) < r + t.R);
     for (const g of this.gates)
       if (g.shut > 0.5 && g.thing && Math.hypot(g.at.x - x, g.at.z - z) < r + 6) o.push(g.thing);
+    if (this.street) o.push(...this.street.around(x, z, r));
     return o;
   }
   // Where somebody is now. Their way through a stretch of the day is worked out once, when it begins.
@@ -1149,8 +1166,23 @@ export class City extends Part {
     const reign = this.office('ruler')?.you ? this.g.life.now : null,
       { st } = this.g;
     reign?.guests?.((p, q) => add(W, p, { doing: 'city', y: this.up(q.x, q.z), ...q }));
+    const show = (m, o) => {
+      const dx = o.x - eye.x,
+        dz = o.z - eye.z,
+        d = Math.hypot(dx, dz),
+        busy = fray.has(W.tag * 1e5 + m.p.id);
+      if (d > see) return;
+      seen++;
+      if (d < 46 || busy)
+        near.push([
+          busy ? -1 : d,
+          m,
+          { x: o.x, z: o.z, y: o.y, yaw: o.yaw, act: o.act, gear: o.gear, go: o.go, doing: 'city' },
+        ]);
+      else if (d < 70 || dx * fx + dz * fz > 0) this.#afar(m, o, T);
+    };
     for (const m of this.folk) {
-      if (reign && m.role === 'ruler') continue;
+      if (m.moved || (reign && m.role === 'ruler')) continue;
       if (m.p.dead) {
         if (
           m.role === 'ruler' || m.role === 'commander'
@@ -1163,27 +1195,16 @@ export class City extends Part {
         } else continue;
       } else if (m.p.health < 1) m.p.health = Math.min(1, m.p.health + 0.00004);
       this.where(m, day, o);
-      const dx = o.x - eye.x,
-        dz = o.z - eye.z,
-        d = Math.hypot(dx, dz),
-        id = W.tag * 1e5 + m.p.id,
-        busy = fray.has(id);
+      const busy = fray.has(W.tag * 1e5 + m.p.id);
       if (o.hid && !busy) continue;
       if (reign && !busy && !o.go && Math.hypot(o.x - st.x, o.z - st.z) < 8) {
         o.act = m.job === 'guard' ? 'salute' : 'kneel';
         o.gear = GEAR.none;
         o.yaw = Math.atan2(o.x - st.x, o.z - st.z);
       }
-      if (d > see) continue;
-      seen++;
-      if (d < 46 || busy)
-        near.push([
-          busy ? -1 : d,
-          m,
-          { x: o.x, z: o.z, y: o.y, yaw: o.yaw, act: o.act, gear: o.gear, go: o.go, doing: 'city' },
-        ]);
-      else if (d < 70 || dx * fx + dz * fz > 0) this.#afar(m, o, T);
+      show(m, o);
     }
+    this.street?.each(show);
     near.sort((a, b) => a[0] - b[0]);
     near.forEach(([, m, q], i) => {
       if (i < 78)
@@ -1240,6 +1261,7 @@ export class City extends Part {
   hands(st) {
     const l = [],
       B = this.books;
+    if (this.built && this.street) l.push(...this.street.hands(st));
     if (!this.built || !B) return l;
     const x = this.at.x + X(82, STORE),
       z = this.at.z + Z(82, STORE),
@@ -1325,6 +1347,7 @@ export class City extends Part {
     );
   }
   #say(o, n) {
+    if (o.p.street) return this.street.says(o.p, n) ?? 'Hm.';
     const m = this.folk[o.p.id - 1],
       own = this.g.life?.says(o.p, n, m, this);
     if (own) return own;
@@ -1399,6 +1422,7 @@ export class City extends Part {
         }
       } while (all);
     }
+    if (this.built) this.street?.tend(all);
   }
   update(dt, { day, playing }) {
     this.now = day;
@@ -1439,6 +1463,7 @@ export class City extends Part {
     }
     this.#gate(dt, st, you, playing, far);
     this.people.update(dt, day, st, playing);
+    this.street?.draw(dt);
     this.homes.update(dt, day, [], [], { x: 0, y: 0 });
     if (playing && you < -0.45 && far < WALL && !st.out)
       for (const o of this.people.list)
@@ -1467,10 +1492,11 @@ export class City extends Part {
     this.people.lying.length = 0;
   }
   save() {
-    return { ...this.world.s.you };
+    return { ...this.world.s.you, ...(this.street && { street: this.street.save() }) };
   }
-  load(y) {
-    this.world.s.you = y ?? {};
+  load({ street, ...y } = {}) {
+    this.world.s.you = y;
+    this.street?.load(street);
     for (const i in this.dead) if (this.folk[i]) this.folk[i].p.dead = true;
   }
   // Outside the nearest gate: where somebody who was thrown out wakes up.
@@ -1489,6 +1515,7 @@ export class City extends Part {
         market: [97, 0.1, 97, 0.9],
         seat: [47, SEAT, 0],
         armoury: [94, STORE, 70],
+        street: [186.5, 0.1, 188, 0.4],
       }[k],
       x = C.x + X(r, a),
       z = C.z + Z(r, a),

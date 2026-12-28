@@ -109,6 +109,9 @@ void main(){
     #endif
     float s=vM.w>0.?signOf(q,kf):1.;alb=mix(alb,dot(alb,vec3(.33))<.085&&kf>.5&&kf<1.5?vec3(.40,.17,.06):dot(alb,vec3(.33))>.3?vec3(.10,.07,.06):vec3(.55,.50,.36),1.-smoothstep(-.02,.02,s));alb*=.75+.5*n1.x;alb*=.94+.10*sin(uv.x*300.)*sin(uv.y*300.)*near;soft=1.;}
   #endif
+  #ifndef COATS
+  if(id>9.5&&vM.y>2.5){alb=mix(vec3(.045,.085,.012),vec3(.15,.22,.035),fract(sd*7.)*.6+.4*n1.x)*(.65+.5*n3.x);if(vM.y>3.5)alb*=vec3(.62,.60,.7);soft=1.;} // course 3: something that grows there; 4: moss
+  #endif
   if(vM.w>0.&&id<9.5&&d<60.&&abs(g.y)<.6&&vL.y<2.6){vec2 k=scrawl(uv,sd);vec3 ink=k.y<1.?vec3(.025,.022,.02):k.y<2.?vec3(.30,.085,.035):vec3(.55,.53,.47);alb=mix(alb,ink,k.x*.8*(1.-smoothstep(30.,60.,d)));}
   n=normalize(n+t*bump.x+b*bump.y);vec3 c=lit(alb,n,g,vP,soft)*(1.-.35*foot*step(id,4.));if(glint>0.){c+=uLightCol*pow(sat(dot(n,normalize(uLight+V))),22.)*glint*.10*softSand(vP.xz,vP.y+uCam.y)+skyAt(reflect(-V,n))*glint*.05;}
   #ifdef COATS

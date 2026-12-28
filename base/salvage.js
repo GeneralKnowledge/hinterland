@@ -37,9 +37,30 @@ export const byDay = (day, luck) => Math.floor(day) + 0.16 + 0.36 * luck;
 export const PICKED = 0.4, // after this share of its time whatever could simply be carried off has gone
   GROWN = 0.3 * YEAR; // and after this the grass has come through it
 
+// Not everything goes. Most of what lies about was never worth the walk: it is wet through, or stone and iron, or it simply became part of the place, and the
+// grass, the moss and at last a tree have it. Near houses somebody wants the good wood, and still leaves a good third;
+// along a busy road somebody always has a use for it.
+const STAYS = { cart: 0.4, useful: 0.4, wood: 0.35, trash: 0.4 };
+export const staying = (sort, { people, busy = 0 }) =>
+  STAYS[sort] + (1 - STAYS[sort]) * (0.85 - 0.65 * busy) * (1 - near(people));
+export const OLD = 1.4 * YEAR; // from then on it looks as it always will
+// How far that has gone after so many days: '', 'grown', 'old'; and when it goes further.
+export const agedOf = days =>
+  days < GROWN
+    ? { stage: '', next: GROWN }
+    : days < OLD
+      ? { stage: 'grown', next: OLD }
+      : { stage: 'old', next: Infinity };
+
 // One place where such things are left again and again. Which of them lies there today, if any: { turn: the how-manyth it is, stage: null when there
-// is none, '', 'picked' or 'grown', until: the day on which that changes, ends: the day somebody comes for it }. a, b: whole numbers, its own.
+// is none, '', 'picked' or 'grown', until: the day on which that changes, ends: the day somebody comes for it }.
+// Where the thing there is one of those that stay, stays is true, and it only grows older: stage '', 'grown' or 'old'. a, b: whole numbers, its own.
 export function turnOf(sort, where, a, b, day) {
+  if (hash(a, b, 1711) < staying(sort, where)) {
+    const from = -6 * YEAR * Math.sqrt(hash(a, b, 1712)), // most had lain there for years before anybody began to count
+      { stage, next } = agedOf(day - from);
+    return { turn: -1, stays: true, stage, until: from + next };
+  }
   const left = 0.004 + 0.012 * near(where.people) + 0.045 * (where.busy ?? 0), // how many a day are left there
     P = Math.max(9, 1 / left + Math.min(1 / rate(sort, where), ROTS[sort])),
     phase = hash(a, b, 1701) * P,

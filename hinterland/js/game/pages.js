@@ -90,6 +90,22 @@ export function pages(g) {
           ['no', 'none'],
         ],
       },
+      {
+        key: 'inside',
+        name: 'Inside',
+        of: [
+          ['one', 'one room'],
+          ['several', 'several rooms'],
+        ],
+      },
+      {
+        key: 'make',
+        name: 'Make',
+        of: [
+          ['plain', 'plain'],
+          ['fine', 'porch, carving, painted shutters'],
+        ],
+      },
     ],
     onShut: () => shell.play(),
     done: plan => {

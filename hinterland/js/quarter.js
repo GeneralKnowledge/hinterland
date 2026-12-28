@@ -28,6 +28,7 @@ export class Quarter {
     this.grid = new Map();
     this.fabric = null;
     this.list = [];
+    this.owner = null; // (id of a house) => { name, rich, heads, trade, left }, from whoever keeps the families; a door's `i` is that id and 1000
     this.fine = [];
   }
   // A world begins, or goes on from what was kept of it. A world from before there was any of this gets a quarter as old as all the others.
@@ -158,7 +159,7 @@ export class Quarter {
   update(day, st) {
     const f = this.fabric;
     if (!f) return;
-    if (Math.floor(day) > (f.s.day ?? -1e9)) f.advance(day);
+    if (Math.floor(day) > (f.s.day ?? -1e9)) f.advance(day, this.owner);
     if (!f.changed.size) return;
     const { at: CITY } = this.city,
       l = f.s.houses.filter(h => f.changed.has(h.id));

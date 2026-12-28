@@ -478,10 +478,16 @@ export class Fabric {
     return l;
   }
   // Behind the house, reached by the passage: first a shed, then somebody lives there.
-  #behind(shed) {
+  #behind(shed, whose) {
     const r = () => this.#r(),
       { s } = this,
-      l = s.plots.filter(p => p.gap && !p.free && !s.houses.some(h => h.plot === p.id && h.kind !== 'house'));
+      l = s.plots.filter(
+        p =>
+          p.gap &&
+          !p.free &&
+          (!whose || p.id === whose.plot) &&
+          !s.houses.some(h => h.plot === p.id && h.kind !== 'house'),
+      );
     if (!l.length) return null;
     const p = l[floor(r() * l.length)],
       h = s.houses.find(h => h.plot === p.id);
@@ -775,8 +781,35 @@ export class Fabric {
     }
     return this;
   }
-  // The days since. Gives back whether anything looks different.
-  advance(day) {
+  // What the lives of those in a house do to it. who: { name, rich 0..1, heads, trade, left } as whoever knows about them says; all may be missing.
+  #lived(h, who, dt) {
+    const chance = rate => this.#r('lives') < 1 - Math.exp(-rate * dt),
+      say = (e, why) => Object.assign(e, { by: who.name, because: why }),
+      last = () => this.log.at(-1);
+    if (who.left) {
+      if (chance(2)) {
+        this.#state(h, 'empty', say(this.note('left', h.mid, { what: h.id }), who.left));
+        return;
+      }
+    }
+    if (h.kind !== 'house') return;
+    if (who.heads > 5 && chance(0.5)) {
+      // no room any more: up if it can be, otherwise into the yard
+      if (h.floors < 3 && h.size > 20 && (who.rich ?? 0.3) > 0.2) {
+        this.#higher(h);
+        say(last(), 'too many for the house');
+      } else if (this.#behind(false, h)) say(last(), 'too many for the house');
+    }
+    if (who.trade && chance(0.35) && this.#behind(true, h)) say(last(), 'work');
+    if (who.rich > 0.7 && h.mat !== 'stone' && this.s.year - h.since > 4 && chance(0.25)) {
+      const p = this.plot(h);
+      if (p) p.means = max(p.means, short(who.rich));
+      this.#worn(h);
+      say(last(), 'money');
+    }
+  }
+  // The days since. Gives back whether anything looks different. owner(id of a house) says who lives there, if anybody knows.
+  advance(day, owner) {
     const { s } = this;
     day = floor(day);
     if (s.day === null) {
@@ -788,6 +821,16 @@ export class Fabric {
       s.day++;
       const before = new Map(s.houses.map(h => [h.id, this.stage(h)]));
       this.#tick(HASTE / YEAR);
+      if (owner)
+        for (const h of [...s.houses]) {
+          const who =
+            h.state === 'stands' &&
+            h.kind !== 'shed' &&
+            h.kind !== 'lean' &&
+            this.stage(h) === 2 &&
+            owner(h.id);
+          if (who) this.#lived(h, who, HASTE / YEAR);
+        }
       for (const h of s.houses)
         if (before.has(h.id) && before.get(h.id) !== this.stage(h)) this.changed.add(h.id);
     }

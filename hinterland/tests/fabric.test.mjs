@@ -65,3 +65,21 @@ test('a fire takes neighbours, and the ground is built on again', () => {
     'somebody has built there',
   );
 });
+test('the lives of people change their houses, and it is written down why', () => {
+  const f = new Fabric(5).grow();
+  f.advance(500);
+  const house = f.s.houses.filter(h => h.kind === 'house' && h.state === 'stands'),
+    full = house.find(h => h.floors < 3 && h.size > 30),
+    empty = house.find(h => h !== full);
+  f.advance(700, id =>
+    id === full.id
+      ? { name: 'Ros', heads: 8, rich: 0.4 }
+      : id === empty.id
+        ? { name: 'Per', left: 'debts' }
+        : null,
+  );
+  const said = w => f.log.find(e => e.by === w);
+  assert.equal(said('Per')?.kind, 'left');
+  assert.equal(said('Ros')?.because, 'too many for the house');
+  sound(f);
+});

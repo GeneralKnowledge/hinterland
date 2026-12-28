@@ -778,6 +778,103 @@ const ours = new Map(),
     return v;
   };
 export { mine, gateX, gateZ };
+// ------------------------------------------------------------------ marshes
+// Where water comes down to level ground and finds no way out, a fen: a deep pool or two, shallows between hummocks, and wet ground all round.
+// At most one to a shire. It is looked for last, clear of everything people have made, so nothing else in the shire has moved because of it.
+// { id, x, z, y: its level, r, wide, long, c, s, pools: [{ x, z, r, deep }] }
+const fens = new Map();
+export function fenOf(i, j) {
+  const key = i + ',' + j;
+  let f = fens.get(key);
+  if (f !== undefined) return f;
+  if (fens.size > 2000) fens.clear();
+  f = null;
+  const a = i - I0,
+    b = j - J0,
+    h = q => hash(a * 13 + q, b, 341),
+    was = { ...B };
+  if (mine(i, j) && (h(0) < 0.62 || (a === 0 && b <= 1))) {
+    const o = shire(i, j),
+      r = 44 + 30 * h(1),
+      lake = mereOf(i, j),
+      t = h(2) * 3.14,
+      wide = 0.78 + 0.5 * h(3);
+    let best = 6;
+    for (let k = 0; k < 150; k++) {
+      const x = (i + 0.08 + 0.84 * hash(a * 151 + k, b, 342)) * SIZE,
+        z = (j + 0.08 + 0.84 * hash(a, b * 151 + k, 343)) * SIZE,
+        w = stream(x, z).d;
+      // water has to come from somewhere, but a brook that ran straight through would drain it
+      if (w < r * 1.25 + 14 || w > 128) continue;
+      const free = r * 1.35;
+      if (lake && Math.hypot(lake.x - x, lake.z - z) < lake.r * 1.7 + free + 60) continue;
+      if (o.places.some(p => D(p, { x, z }) < free + 190)) continue;
+      if (o.ruins.some(q => D(q, { x, z }) < free + q.r * 1.6 + 26)) continue;
+      if (!fits('weald', x, z, free + 90) || where.taken?.(x, z, free) || where.crossed?.(x, z, free + 24))
+        continue;
+      let y = 0,
+        low = 1e9,
+        high = -1e9;
+      for (let q = 0; q < 12; q++) {
+        const e = raw(x + Math.cos(q * 0.5236) * (r + 30), z + Math.sin(q * 0.5236) * (r + 30));
+        y += e / 12;
+        low = Math.min(low, e);
+        high = Math.max(high, e);
+      }
+      const v = high - low + 0.25 * Math.max(0, y - raw(x, z)) * -1;
+      if (v >= best) continue;
+      const way = l => l.some(q => Math.hypot(q[0] - x, q[1] - z) < free + 62);
+      if (o.lines.some(l => way(l.way)) || o.ruins.some(q => q.way && way(q.way))) continue;
+      best = v;
+      f = { x, z, y: Math.min(y, low + 1.2) - 0.8 };
+    }
+    if (f) {
+      const pools = [0, 1].map(q => {
+        const e = h(5 + q) * 6.283,
+          g = q ? r * 0.52 : r * 0.2;
+        return { x: f.x + Math.cos(e) * g, z: f.z + Math.sin(e) * g, r: q ? 6 + 4 * h(8) : 12 + 4 * h(9), deep: q ? 0.95 : 1.9 }; // prettier-ignore
+      });
+      f = { id: 'fen ' + key, ...f, r, wide, long: 1 / wide, c: Math.cos(t), s: Math.sin(t), pools };
+    }
+  }
+  Object.assign(B, was);
+  fens.set(key, f);
+  return f;
+}
+export const F = { f: null, e: 1e9 }; // the fen that has a say at a place, and how far out from its middle that is: at its own r it ends
+let fi = NaN,
+  fj = NaN,
+  lately = null;
+export function fen(x, z) {
+  const i = Math.floor(x / SIZE),
+    j = Math.floor(z / SIZE);
+  if (i !== fi || j !== fj) {
+    lately = fenOf(i, j);
+    fi = i;
+    fj = j;
+  }
+  F.f = null;
+  F.e = 1e9;
+  const f = lately;
+  if (!f) return F;
+  const dx = x - f.x,
+    dz = z - f.z,
+    q = 1.35 * f.r + 70;
+  if (dx * dx + dz * dz > q * q) return F;
+  const e = Math.hypot((dx * f.c + dz * f.s) * f.wide, (dz * f.c - dx * f.s) * f.long);
+  F.e = e + smooth(0, f.r * 0.5, e) * (9 * noise(x / 27, z / 27, 344) + 3 * noise(x / 9, z / 9, 345));
+  F.f = f;
+  return F;
+}
+export const fensNear = (x, z, d) => {
+  const l = [];
+  for (let i = Math.floor((x - d) / SIZE); i <= Math.floor((x + d) / SIZE); i++)
+    for (let j = Math.floor((z - d) / SIZE); j <= Math.floor((z + d) / SIZE); j++) {
+      const f = fenOf(i, j);
+      if (f && Math.hypot(f.x - x, f.z - z) < d + f.r) l.push(f);
+    }
+  return l;
+};
 export const shiresNear = (x, z, d) => {
   const l = [];
   for (let i = Math.floor((x - d) / SIZE); i <= Math.floor((x + d) / SIZE); i++)

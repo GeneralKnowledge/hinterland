@@ -93,8 +93,8 @@ async function walk() {
         if (!o.hid)
           for (const t of C.around(o.x, o.z, 0.1))
             for (const h of t.solids) {
-              const c = Math.cos(t.d.yaw), k = Math.sin(t.d.yaw), x = o.x - t.d.x, z = o.z - t.d.z, u = x * c - z * k, v = x * k + z * c; // prettier-ignore
-              if (h.lo[1] < 1 && h.hi[1] > 0.8 && (h.planes ?? []).every(q => q[0] * u + q[1] + q[2] * v < q[3] - 0.15) && u > h.lo[0] + 0.2 && u < h.hi[0] - 0.2 && v > h.lo[2] + 0.2 && v < h.hi[2] - 0.2) faults.push(`${m.p.name} (${o.act ?? 'walking'}, r ${o.r.toFixed(1)}) in a wall at ${S.s.u.toFixed(3)}`); // prettier-ignore
+              const c = Math.cos(t.d.yaw), k = Math.sin(t.d.yaw), x = o.x - t.d.x, z = o.z - t.d.z, y = o.y - t.d.y, u = x * c - z * k, v = x * k + z * c; // prettier-ignore
+              if (h.lo[1] < y + 1 && h.hi[1] > y + 0.8 && (h.planes ?? []).every(q => q[0] * u + q[1] * (y + 1) + q[2] * v < q[3] - 0.15) && u > h.lo[0] + 0.2 && u < h.hi[0] - 0.2 && v > h.lo[2] + 0.2 && v < h.hi[2] - 0.2) faults.push(`${m.p.name} (${o.act ?? 'walking'}, r ${o.r.toFixed(1)}) in a wall at ${S.s.u.toFixed(3)}`); // prettier-ignore
             }
       }
       for (const id of last.keys()) if (!S.s.people[id]) last.delete(id);

@@ -235,7 +235,7 @@ export class Lads {
     });
     this.#thing('brew', s.brew, P.brew, b => H.brewing(b, s.brew));
     this.#thing('rack', s.rack || null, P.rack, b => H.rackOfFish(b, s.rack));
-    this.#thing('perch', s.dock < 1 ? 1 : null, [-3, -6], b => H.stump(b)); // to fish from, until there is a landing stage
+    this.#thing('perch', s.dock < 1 && this.age > 1 ? 1 : null, [-3, -6], b => H.stump(b)); // to fish from, until there is a landing stage
     this.#thing('chop', 1, P.chop, b => {
       H.stump(b);
       chips(b, 16, 0.9);
@@ -541,15 +541,16 @@ export class Lads {
       y = one.one.yaw;
     rings.add(one.at.x - sin(y) * f, o.level, one.at.z - cos(y) * f, q.do === 'swim' ? 1.1 : 1.6, 0.55, 2);
   }
-  // A billet stands on the stump, and falls in two when the axe comes down (doer.js says when).
+  // A billet stands on the stump, and falls in two when the axe comes down.
   #billet(one) {
     const [x, z] = this.to(PLACE.chop),
       y = this.up(...PLACE.chop) + 0.45,
-      c = one ? (one.t % 2.1) - 1.28 : -1,
+      k = one?.work.t ?? 0.3, // how far through the stroke: the axe lands at 0.7 (uses.js), and is out of the way of the next billet by 0.12
+      c = (k - 0.7) * 2.05,
       u = max(0, c),
       yaw = one ? one.one.yaw : 0.4;
     for (const { m, at, s } of this.halves) {
-      m.visible = !one || c < 0.62;
+      m.visible = k > 0.12;
       const d = s * (0.002 + u * 1.1),
         fall = u * 5 * s;
       Object.assign(at, { x: x + cos(yaw) * d, y: y + 0.6 * u - 4.9 * u * u * 0.8, z: z - sin(yaw) * d });

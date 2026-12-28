@@ -71,7 +71,9 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `leaf.js` | A page of text over a paused game |
 | `beasts.js` | Deer that graze, look up and are gone; wolves that keep level after dark. With `hunt` set, wolves attack where no fire burns and deer can be killed for meat |
 | `talk.js` | What somebody says when you stop beside them, all of it true of that world |
-| `fight.js` | Blows, being hurt, being knocked out and waking up later. `st.sword`: 0 bare hands, 1 a sword, 2 a flaming axe |
+| `fight.js` | Blows that turn to whoever they are meant for (where `people` has `marks`) and step up to them, being hurt, being knocked out and waking up later. `st.sword`: 0 bare hands, 1 a sword, 2 a flaming axe |
+| `burst.js` | Sparks or dust where a blow lands |
+| `pad.js` | A game controller: buttons pressed once, the way through menus, a short shake. Every game's title, pause menu and sheets work with one |
 | `flame.js` | A flame on something carried. It lights the land and the rooms about it in a game whose stage is made with `torch: true` |
 | `worn.js` | Stairs hollowed on one side, chipped doorways, walls taken apart for their stone |
 | `ways.js` | Packed ground and wheel ruts drawn in the sand |
@@ -79,7 +81,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `water.js`, `air.js`, `birds.js` | Rivers and falls; shafts of sun, pollen, rain, and thunderstorms where a game asks (`storms: true` for `Skies`, and a `Thunder`); flocks |
 | `quality.js` | Gives up plants, shadows and clouds bit by bit when a phone falls behind, and has them back within half a minute |
 | `prints.js`, `scatter.js` | Footprints; stones and tufts around the walker |
-| `walker.js`, `hands.js` | Walking; keys, mouse and thumbs. `hands.held('Space', 'jump', 'pad0')` asks for a key, a button or a gamepad alike |
+| `walker.js`, `hands.js` | Walking; keys, mouse and thumbs. `hands.held('Space', 'jump', 'pad0')` asks for a key, a button or a gamepad alike. `fixed: true` in `new Shell` keeps the walking stick in the corner on a touchscreen, lets the whole rest of the screen look, and makes the first of `acts` a big round button; `pad` says what a controller's buttons do. See the top of `shell.js`; `hinterland/js/game/menu.js` is the example |
 | `shell.js`, `shell.css` | Title, pause menu, hints, saving. `buttons: [['jump', 'Jump']]` puts thumb buttons on a touchscreen. `aside(sheet)` opens something that fills the screen, `{ el, start(), stop() }`, and the game waits. What is kept has a number: give `version`, `steps` (how older games are brought up to it) and `sound` (can one go on with this?) |
 | `keep.js` | The keeping itself, which `shell.js` does for every game: a game that can't be read is put aside instead of written over, and whoever plays is told when nothing is being kept |
 | `sound.js`, `steps.js` | Wind, notes, thunder, `muffle(k)` for ears under water; footsteps on sand, gravel and stone |

@@ -2,7 +2,10 @@
 // starting again: whoever falls wakes where they fell, or near it, some hours later and poorer. What it does to the world is the world's business (world.js).
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Flame } from './flame.js';
-const TIME = 0.55;
+import { shake } from './pad.js';
+import { Burst } from './burst.js';
+const TIME = 0.55,
+  wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 // What can be in the hand, by st.sword: how far it reaches, how hard it hits and by how much that varies.
 const HANDS = [
   { reach: 1.8, hit: 0.14, more: 0 },
@@ -152,6 +155,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     this.arms = [null, this.mesh.geometry, blade(2)];
     this.flame = new Flame(stage);
     stage.carried.push(this.mesh, this.flame.mesh);
+    this.burst = people.marks ? new Burst(stage) : null;
     this.red = document.createElement('div');
     this.red.id = 'hurt';
     document.getElementById('view').after(this.red);
@@ -170,8 +174,39 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       d = Math.hypot(dx, dz);
     this.sound.clang?.(k / (1 + (d / 14) ** 2), Math.sin(Math.atan2(dx, -dz) + eye.yaw) * 0.7);
   }
-  strike() {
-    if (this.t < this.time || this.st.out) return;
+  // Whom a blow is meant for: whoever is nearest to where the player looks or walks, and rather somebody who means harm. Those who do not are only
+  // meant when they are looked straight at. Needs people.marks().
+  #meant() {
+    const { st, one } = this,
+      reach = HANDS[st.sword].reach;
+    let best = null,
+      least = 1e9;
+    for (const m of this.people.marks?.(st, reach + 1.7) ?? []) {
+      const d = Math.hypot(m.x - st.x, m.z - st.z),
+        to = Math.atan2(st.x - m.x, st.z - m.z),
+        a = Math.min(Math.abs(wrap(to - st.yaw)), st.first ? 9 : Math.abs(wrap(to - one.yaw)));
+      if (m.foe ? d > reach + 1.6 || (a > 1.25 && d > 2.2) : d > reach + 0.5 || a > 0.6) continue;
+      const k = d + a * 1.3 + (m.foe ? 0 : 3) + (m.low ? 3 : 0);
+      if (k < least) {
+        least = k;
+        best = m;
+      }
+    }
+    return best;
+  }
+  // at: { x, z }, something that is to be struck and is not a person, such as a tree. Otherwise the blow finds who it is meant for.
+  strike(at) {
+    if (this.st.out) return;
+    if (this.t < this.time) {
+      this.again = this.t > 0.12 && { at }; // pressed too soon: it follows as soon as this one is over
+      return;
+    }
+    this.again = null;
+    this.mark = at ? null : this.#meant();
+    this.spot = at ?? this.mark;
+    // at nobody: where the walker is going, or, standing still, where they look
+    this.way = this.one.yaw;
+    if (!this.spot && !this.st.first && this.people.marks && !(this.one.go > 0.3)) this.way = this.st.yaw;
     if (this.stage.moves) {
       const c = Fight.CHAINS[this.st.sword];
       this.link = this.t < this.time + 0.6 ? ((this.link ?? -1) + 1) % c.length : 0;
@@ -192,6 +227,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     if (Math.hypot(o.x - st.x, o.z - st.z) > 2.5) return;
     st.hp -= n * (st.wear & 32 ? 0.5 : 1) * (st.wear & 16 ? 0.75 : 1) * ((st.wear && st.coat?.soft) || 1);
     this.sore = 1;
+    shake(0.7, 160);
     if (this.t > this.time) this.one.play('hit-chest', { arms: true });
     this.#ring(st.x, st.z, st.wear ? 0.9 : 0.4);
     if (st.hp <= 0) {
@@ -219,20 +255,69 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     one.wary = this.people.hunted > 0;
     one.armed = !!st.sword;
     this.feel(dt, this.people.hunted);
+    this.#face();
+    this.burst?.update(dt);
     if (!this.hit && this.t > this.lands) {
       this.hit = true;
-      const r = this.people.struck(
-        st,
-        st.first ? st.yaw : one.yaw,
-        HANDS[st.sword].reach,
-        (st.blade?.hit ?? 1) * (HANDS[st.sword].hit + HANDS[st.sword].more * Math.random()) * this.more,
-      );
+      const { spot, mark } = this,
+        yaw = spot ? Math.atan2(st.x - spot.x, st.z - spot.z) : st.first ? st.yaw : this.way,
+        r = this.people.struck(
+          st,
+          yaw,
+          HANDS[st.sword].reach,
+          (st.blade?.hit ?? 1) * (HANDS[st.sword].hit + HANDS[st.sword].more * Math.random()) * this.more,
+          mark,
+        );
       if (r) {
-        this.#ring(st.x, st.z, r.who.wear || r.who.world.kin(r.who.p) === 'machine' ? 1 : 0.35);
+        one.caught = 0.07;
+        shake(0.45);
+        const hard = r.who && (r.who.wear || r.who.world.kin(r.who.p) === 'machine');
+        if (r.who) {
+          this.#ring(st.x, st.z, hard ? 1 : st.sword ? 0.2 : 0);
+          if (!hard) this.sound.thud?.(0.45);
+        }
+        const o = r.who ?? r.beast;
+        if (o) {
+          const d = Math.hypot(o.x - st.x, o.z - st.z) || 1,
+            dx = (o.x - st.x) / d,
+            dz = (o.z - st.z) / d;
+          this.burst?.at(o.x - dx * 0.25, st.y + (r.who ? 1.25 : 0.7), o.z - dz * 0.25, dx, dz, !!hard);
+        }
         if (r.dead) this.onKill?.(r);
-      } else this.onAir?.(st.first ? st.yaw : one.yaw, HANDS[st.sword], this.more);
+      } else this.onAir?.(yaw, HANDS[st.sword], this.more);
     }
+    if (this.again && this.t >= this.time) this.strike(this.again.at);
     this.carry(dt);
+  }
+  // While a blow is on its way the body turns to whoever it is meant for and steps up to them; between blows it keeps facing whoever means harm. gait.js does the turning.
+  #face() {
+    const { st, one, people } = this,
+      reach = HANDS[st.sword].reach;
+    one.aim = one.minds = null;
+    if (!people.marks || st.out) return;
+    if (this.t < this.time) {
+      if (this.mark && !this.hit) {
+        const m = people.marks(st, reach + 4).find(m => m.id === this.mark.id && m.of === this.mark.of);
+        if (m) this.mark = this.spot = m;
+      }
+      const s = this.spot,
+        d = s ? Math.hypot(s.x - st.x, s.z - st.z) : 0,
+        left = this.lands - this.t,
+        gap = d - Math.max(1.25, reach - 1);
+      if (this.t < this.lands + 0.12)
+        one.aim = {
+          yaw: s ? Math.atan2(st.x - s.x, st.z - s.z) : this.way,
+          go: this.mark && left > 0 && gap > 0.1 ? Math.min(7, gap / Math.max(0.06, left)) : 0,
+        };
+    } else if (people.hunted) {
+      let near = 5;
+      for (const m of people.marks(st, near)) {
+        const d = Math.hypot(m.x - st.x, m.z - st.z);
+        if (!m.foe || d > near) continue;
+        near = d;
+        one.minds = Math.atan2(st.x - m.x, st.z - m.z);
+      }
+    }
   }
   // Getting over it, sooner when nobody is after you.
   feel(dt, hunted) {
@@ -241,6 +326,14 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     if (!st.out) st.hp = Math.min(1, st.hp + dt * (hunted ? 0.004 : 0.022));
     const red = Math.min(0.95, this.sore * 0.5 + Math.max(0, 0.75 - st.hp) * 0.9);
     if (Math.abs(red - (this.was ?? 0)) > 0.02) this.red.style.opacity = this.was = red;
+  }
+  // Where nobody can be struck, such as a room: the arm still swings, and nothing comes of it.
+  idle(dt) {
+    this.t += dt;
+    this.hit = true;
+    this.one.aim = this.one.minds = null;
+    if (this.again && this.t >= this.time) this.strike(this.again.at);
+    this.carry(dt);
   }
   // Puts what is carried into the hand. By itself for places where nobody fights, such as a room.
   carry(dt) {

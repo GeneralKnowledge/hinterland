@@ -461,17 +461,35 @@ export class People {
       end: 40,
     });
   }
-  // A blow from the one who is playing. Returns who it reached, if anyone. Children are never reached.
-  struck(st, yaw, reach, hurt) {
-    let who = null,
-      best = reach;
+  // Whoever a blow could be meant for within r: [{ of, id, x, z, foe: means harm, low: has given up }]. Children are not among them.
+  marks(st, r) {
+    const l = [];
     for (const o of this.list) {
-      if (o.dead || o.world.age(o.p) < 16) continue;
+      if (o.dead || Math.abs(o.x - st.x) > r || Math.abs(o.z - st.z) > r || o.world.age(o.p) < 16) continue;
+      const f = this.fray.get(o.id);
+      l.push({
+        of: this,
+        id: o.id,
+        x: o.x,
+        z: o.z,
+        foe: f?.foe === 'you' && f.mode === 'fight',
+        low: f?.mode === 'down',
+      });
+    }
+    return l;
+  }
+  // A blow from the one who is playing. Returns who it reached, if anyone. Children are never reached. mark: one of marks(), who it is meant for:
+  // then it reaches them or nobody.
+  struck(st, yaw, reach, hurt, mark) {
+    let who = null,
+      best = reach + (mark ? 0.4 : 0);
+    for (const o of this.list) {
+      if ((mark && o.id !== mark.id) || o.dead || o.world.age(o.p) < 16) continue;
       const dx = o.x - st.x,
         dz = o.z - st.z,
         d = Math.hypot(dx, dz),
         a = Math.abs(wrap(Math.atan2(-dx, -dz) - yaw));
-      if (d < best && (a < 0.85 || d < 0.7)) {
+      if (d < best && (mark || a < 0.85 || d < 0.7)) {
         best = d;
         who = o;
       }
@@ -490,6 +508,8 @@ export class People {
       const f = this.fray.get(who.id);
       if (f) {
         f.back = 0.35;
+        f.wind = 0;
+        f.next = Math.max(f.next, 0.75); // whoever is hit has to find their feet before they strike
         f.bx = (who.x - st.x) / (best || 1);
         f.bz = (who.z - st.z) / (best || 1);
         if (p.health < 0.28) {

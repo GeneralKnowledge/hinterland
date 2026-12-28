@@ -374,18 +374,25 @@ export class Beasts {
     }
     return true;
   }
+  // What a blow could be meant for within r, as in people.js.
+  marks(st, r) {
+    if (!this.hunt) return [];
+    return (this.shown ?? [])
+      .filter(b => !b.fall && Math.hypot(b.x - st.x, b.z - st.z) < r)
+      .map(b => ({ of: this, id: b, x: b.x, z: b.z, foe: b.kind === 'wolf' }));
+  }
   // A blow at whatever stands in front, or an arrow's worth of luck: returns the beast that was hit, or null.
-  struck(st, yaw, reach, hurt) {
+  struck(st, yaw, reach, hurt, mark) {
     if (!this.hunt) return null;
     let who = null,
       best = reach + 0.5;
     for (const b of this.shown ?? []) {
-      if (b.fall) continue;
+      if (b.fall || (mark && mark.id !== b)) continue;
       const dx = b.x - st.x,
         dz = b.z - st.z,
         d = Math.hypot(dx, dz),
         a = Math.abs(wrap(Math.atan2(-dx, -dz) - yaw));
-      if (d < best && (a < 0.95 || d < 1)) {
+      if (d < best && (mark || a < 0.95 || d < 1)) {
         best = d;
         who = b;
       }

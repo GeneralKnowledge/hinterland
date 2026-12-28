@@ -545,8 +545,10 @@ export class Traveller {
     else this.idle = 0;
     const rest = this.held
       ? 'idle-torch'
-      : this.armed && this.wary
-        ? 'idle-sword'
+      : this.wary
+        ? this.armed
+          ? 'idle-sword'
+          : 'fighting-idle'
         : ['idle-a', 'idle-subtle', 'idle-a', 'idle-foldarms'][
             this.armed ? 0 : Math.floor((this.idle ?? 0) / 14) % 4
           ];
@@ -571,7 +573,9 @@ export class Traveller {
       legs = 0;
     const act = this.act;
     if (act) {
-      act.t += dt * act.rate;
+      // for a moment nothing moves as a blow meets something
+      if (this.caught > 0) this.caught -= dt;
+      else act.t += dt * act.rate;
       const end = (act.long - act.t) / act.rate;
       w = Math.min(1, act.t / act.rate / 0.07) * (act.hold ? 1 : smooth(0, 0.22, end));
       if (!act.hold && end <= 0) {

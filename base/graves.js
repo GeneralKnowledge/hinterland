@@ -8,6 +8,7 @@ import { overgrow } from './climbers.js';
 import { put, rag, rock, skull, stick, antlers } from './goods.js';
 import { flowers } from './cabins.js';
 import { wear } from './wear.js';
+import { crooked, rough, prop } from './handmade.js';
 
 const YEAR = 96,
   no = { solid: false },
@@ -104,7 +105,8 @@ const LONG = 1.85;
 const hump = (b, x, y, z, a, h, d, mat, seed) =>
   b.block(x, y - 0.5, z, a, h + 0.5, d, { mat, course: mat === STONE ? -1 : 0, tx: 0.45, tz: 0.72, seed, ...no }); // prettier-ignore
 // days: since somebody was laid there. mark: 'board', 'stone' or 'cairn'. kept: whether anybody still sees to it. small: a child's.
-export function grave(b, { days, mark = 'board', kept = true, flowered = false, small = 1, k = 0 }) {
+export const grave = (b, o) => rough(b, hash(o.k ?? 0, 0, 1700), q => buried(q, o), 0.02);
+function buried(b, { days, mark = 'board', kept = true, flowered = false, small = 1, k = 0 }) {
   const h = (n, m = 0) => hash(k, n, 1700 + m),
     old = days / YEAR,
     high = 0.4 * (1 - 0.62 * cap(old / 1.5)) * (1 - 0.85 * cap((old - 2) / 10)),
@@ -145,7 +147,9 @@ export function plot(n, { wide, deep, lines } = YARD) {
   return { x: (side ? -1 : 1) * (from + i * step) + 0.3 * (hash(n, 1, 1710) - 0.5), z: -deep / 2 + 2.6 + row * 2.7 + 0.35 * (hash(n, 2, 1710) - 0.5), yaw: 0.14 * (hash(n, 3, 1710) - 0.5) }; // prettier-ignore
 }
 // A dry wall as high as one's hip round it, with a roofed gate in front where those who carry somebody can put them down and wait.
-export function wall(b, { wide, deep } = YARD, g = level, gone = 0) {
+export const wall = (b, yard = YARD, g = level, gone = 0) =>
+  rough(b, 0.37 + 0.1 * gone, q => walled(q, yard, g, gone), 0.035);
+function walled(b, { wide, deep }, g, gone) {
   const X = wide / 2,
     Z = deep / 2,
     run = (ax, az, bx, bz, k) => {
@@ -192,7 +196,19 @@ export function wall(b, { wide, deep } = YARD, g = level, gone = 0) {
 
 // The church. to: what it is for. done: how far it is built, 0 to 1. cared: 1 mended every spring, 0 nobody has been here for years.
 // k: which one of them it is. Benches on both sides of an aisle; whoever speaks stands before the table at the far end.
-export function church(b, { to = 'sun', done = 1, cared = 1, k = 0, size = CHURCH, lit = true }) {
+// Built by people who took their time, so it leans less than their houses; the longer nobody mends it the more, and what one bumps into with it.
+export function church(b, o) {
+  const { cared = 1, k = 0, size = CHURCH } = o,
+    long = size.L + size.tower,
+    z = size.z + long / 2;
+  b.stretch = 3;
+  crooked(
+    put(b, 0, 0, z),
+    { seed: hash(k, 6, 1730), years: 1 - 0.7 * cap(cared), means: 0.3 + 0.5 * cap(cared), much: 0.45, W: size.W, D: long, H: 3.2, top: 6.5, turned: true }, // prettier-ignore
+    q => raised(put(q, 0, 0, -z), o),
+  );
+}
+function raised(b, { to = 'sun', done = 1, cared = 1, k = 0, size = CHURCH, lit = true }) {
   const { W: A, L, z: z0, tower: T, door } = size,
     t = 0.6,
     H = 3.1 + 0.3 * hash(k, 1, 1730),
@@ -262,6 +278,18 @@ export function church(b, { to = 'sun', done = 1, cared = 1, k = 0, size = CHURC
             q = [[e * (A / 2 + over), y, za], [e * (A / 2 + over), y, zb], [0, H + R, zb], [0, H + R, za]]; // prettier-ignore
           b.hex([...q, ...q.map(p => [p[0], p[1] + (roof === THATCH ? 0.32 : 0.14), p[2]])], { mat: roof, ...no, seed: 0.4 + 0.03 * i }); // prettier-ignore
         }
+    // where it leaked it has been done again, by those who still come, in what they had
+    if (done === 1 && gone < 0.5)
+      for (let i = 0; i < Math.round(3 * (1 - cared) + hash(k, 7, 1730)); i++) {
+        const e = hash(i, k + 1, 1735) < 0.5 ? -1 : 1,
+          za = z0 + 0.6 + (L - 3.4) * hash(i, k + 2, 1735),
+          zb = za + 1.3 + 0.9 * hash(i, k + 3, 1735),
+          u0 = 0.15 + 0.35 * hash(i, k + 4, 1735),
+          thick = roof === THATCH ? 0.32 : 0.14,
+          at = (u, z) => [e * (A / 2 + over) * (1 - u), H - over * slope + (R + over * slope) * u + thick - 0.03, z], // prettier-ignore
+          q = [at(u0, za), at(u0 - 0.02, zb), at(u0 + 0.27, zb - 0.06), at(u0 + 0.3, za + 0.05)];
+        b.hex([...q, ...q.map(p => [p[0], p[1] + 0.09, p[2]])], { mat: roof, course: 0.9, ...no, seed: hash(i, k, 1736) }); // prettier-ignore
+      }
     if (gone < 0.3 && done === 1) b.block(0, H + R + (roof === THATCH ? 0.2 : 0.06), z0 + L / 2, 0.36, 0.18, L + 0.5, { mat: roof, ...no }); // prettier-ignore
     if (done === 1)
       b.solidOnly([
@@ -298,6 +326,14 @@ export function church(b, { to = 'sun', done = 1, cared = 1, k = 0, size = CHURC
       b.block(-1.6 + 0.62 * (i % 4) + 0.1 * hash(i, 1, 1732), 0.3 * Math.floor(i / 4), z0 - 2.2, 0.55, 0.3, 0.42, { mat: OLD, ...no }); // prettier-ignore
     return;
   }
+  // whoever was afraid for the wall leaned what they had against it, between two of its feet
+  if (cared < 0.6) {
+    const e = hash(k, 8, 1730) < 0.5 ? -1 : 1;
+    for (const i of [0, 1]) {
+      const z = z0 + 1.1 + ((L - 2.2) * (i + 0.72)) / n;
+      prop(b, [e * (A / 2 + 1.25), -0.1, z], [e * (A / 2 + 0.03), 2.75, z + 0.1], 0.08);
+    }
+  }
   // inside
   for (const e of [-1, 1])
     for (let i = 0; i < pews(size); i++) {
@@ -330,7 +366,7 @@ export function place(n, size = CHURCH) {
 }
 // Ivy on a church: hand it over as `green` with the Mason it grows on. It climbs outside, on the tower first.
 export const green = (b, { cared = 1, seed = 0.4, g = level, size = CHURCH }) => {
-  const out = b.solids.filter(s => s.lo[2] > size.z + size.L - 0.2 || (s.lo[0] * s.hi[0] > 0 && Math.min(Math.abs(s.lo[0]), Math.abs(s.hi[0])) > size.W / 2 - 0.15)); // prettier-ignore
+  const out = b.solids.filter(s => (s.mat === STONE || s.mat === OLD) && (s.lo[2] > size.z + size.L - 0.4 || (s.lo[0] * s.hi[0] > 0 && Math.min(Math.abs(s.lo[0]), Math.abs(s.hi[0])) > size.W / 2 - 0.35))); // prettier-ignore
   return overgrow(out, { seed, floor: g, strands: Math.round(50 * (1 - cared)), ivy: Math.round(8 + 60 * (1 - cared)), tufts: Math.round(5 + 50 * (1 - cared)), long: 2 }); // prettier-ignore
 };
 

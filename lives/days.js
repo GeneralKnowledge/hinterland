@@ -1553,7 +1553,8 @@ export class Lives {
       for (const r of b.w.ties)
         if (r.a[0] === 'p' && !r.both)
           r.v =
-            Math.round(r.v * (r.v < -0.6 ? 0.95 : r.v < 0 ? 0.85 : r.v > 0.6 ? 0.99 : 0.965) * 1000) / 1000; // a grudge has to be fed
+            Math.round(r.v * (r.v < -0.6 ? 0.95 : r.v < 0 ? 0.85 : r.v > 0.6 ? 0.99 : 0.965) * 1000) / 1000 +
+            0; // a grudge has to be fed. + 0: a saved world knows no -0
   }
 
   // Small things are forgotten within half a year, larger ones within two, unless they were somebody's own. What is for ever stays.

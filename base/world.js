@@ -384,6 +384,8 @@ export class World {
         e = w.gate ?? w.way[Math.floor(w.way.length / 2)];
       return { x: e[0], z: e[1], post: p.away, doing: 'keeping watch' };
     }
+    const out = this.kept[p.home] && this.abouts?.(p, day); // whoever looks after them may know better
+    if (out) return { place: p.home, ...out };
     const rite = this.rite(p, day);
     if (rite) return { place: p.home, doing: 'worship', k: rite.k };
     const t = day - Math.floor(day) + (((p.id * 37) % 100) / 100 - 0.5) * 0.035,
@@ -394,8 +396,6 @@ export class World {
         doing: p.job === 'guard' && (p.id + Math.floor(day)) % 2 ? 'keeping watch' : 'asleep',
       };
     if (p.health < 0.55) return { ...base, doing: 'ill' };
-    const out = this.kept[p.home] && this.abouts?.(p, day); // whoever looks after them may know better
-    if (out) return { ...base, ...out };
     if (t < 0.05 || t > 0.58) return { ...base, doing: 'by the fire' };
     return { ...base, doing: t > 0.29 && t < 0.34 ? 'by the fire' : p.job };
   }

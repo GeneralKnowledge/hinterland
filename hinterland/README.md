@@ -38,6 +38,9 @@ is never on the map and nothing says where it is.
   Everything else is shown for now; later it is meant to be found by going there.
 - `js/outskirts.js` is the country between the places: what lies about in every land (`LISTS`; the busier a road, the more lies beside it), what each
   household keeps in its yard, and the houses and boats of those who live alone. `nobody.test` keeps it off ground where something else has its own things.
+- `js/lads.js` is Dag and Fenn, two friends on the south shore of the lake. What stands there follows from how many days they have been there
+  (`after`), what they do from the hour; nothing of it is saved. `lads.direct` lets a film ask for a moment. Their film is `film/lads.js`, its music
+  `film/lads_sound.py`; `tools/film.mjs` takes it.
 - `js/lone.js` says where fishermen and hunters live, and clears the ground and treads the paths there. `js/loners.js` is who they are and
   what they do all day: `where(e, i, day)` follows from the hour alone. Whoever is killed stays dead (`killed alone` in the ledger), and somebody else moves in 45 days later.
 - `js/main.js` puts the game together, and `js/game/` holds what the lands share: see "Who keeps what".
@@ -56,6 +59,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Which weapon is in the hand, what is worn, buying and selling | `having.js`; what there is and what it costs, `js/wares.js`; what each weapon does, `base/arms.js` | gives a weapon with `arm(st, i)`, clothes with `dress(st, what, id)` |
 | What is in reach, and the two buttons for it | `taking.js` | offers something in its `hands(st)` |
 | Fighting, and waking up afterwards | `beaten.js`; whom a blow is meant for, `base/fight.js`, which asks `g.crowd.marks()` | |
+| What a blow meets, and how people fight | `base/solid.js`, `base/brawl.js`; a hurt leg is remembered there while the page is open, and is not saved yet | |
 | The order of one frame, how fast time goes, the hour the sky shows | `frame.js` | calls `jumped()` after changing the hour, `dazzle()` after a doorway |
 | Whose life one is living (`st.life`), and choosing it | `js/life.js`; each kind of life in `js/life/` | asks `g.life.now`: null for nobody in particular, else `{ kind, name, home, side }` |
 | What is heard | `hearing.js`, which tells `base/nature.js` what there is round the traveller | a part offers `spots()`: where its water is heard from. Whoever hammers or chops (`act`) is heard by itself |
@@ -141,7 +145,10 @@ For a change that is meant to change nothing.
 `node hinterland/tools/cult.mjs [names]` goes under the hill as a stranger and as one of them, joins, leaves and saves.
 `node hinterland/tools/fly.mjs [names]` flies, lands in hard places, uses the map with a finger, and leaves in mid-air.
 `node hinterland/tools/friends.mjs [walk|sky|admin|rooms|line]` two browsers on one server (npm install in `server/` first; each part takes a minute or two).
-`node hinterland/tools/controls.mjs [blows] [arms] [trade] [thumbs] [desk] [pad]` whether blows and arrows reach whoever they are meant for, a shield helps, things can be bought and worn, and thumbs and a (pretended) game controller can play it.
+`node hinterland/tools/controls.mjs [blows] [arms] [contact] [trade] [thumbs] [desk] [pad]` whether blows and arrows reach whoever they are meant for, a shield helps, things can be bought and worn, and thumbs and a (pretended) game controller can play it.
+
+`node hinterland/tools/fights.mjs [bout ...] [--n 8]` fights the bouts of `js/arena.js` (menu: Try the fighting) with the same luck each time, and counts how blows
+end, how long it takes, and whether anybody stands about, stands inside somebody else or never gets to strike. Run it before and after a change to fighting.
 `node hinterland/tools/life.mjs [title] [fisher] [debt] [king] [bandit] [merchant]` chooses a life on a phone, then lives it: rows, fishes, saves, sells, and loses the boat when it is not paid for; sits on the throne, goes out with guards, and rules forty days well and not at all; sits with a band, sends it to a real cart, goes along, and asks for a place to be spared; buys, walks to the next town with the cart, sells, and is robbed. `LOOK=folder` keeps pictures.
 `node hinterland/tools/hear.mjs folder [names] [seconds]` stands in seventeen places, records what is heard there and says how loud and how shrill it is. For any change to a sound.
 `node hinterland/tools/caravan.mjs [world] [full]` lives through one lost caravan eight times, meeting somebody else first each time, and once with nobody there; the endings have to differ. `full` prints every word.

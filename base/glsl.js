@@ -609,14 +609,14 @@ void main(){
 export const figF = /* glsl */ `
 ${FRAG}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
-uniform float uShade;uniform vec3 uCloth,uTunic,uDust; // 0 cloak, 1 tunic, 2 wrappings, 3 leather, 4 skin, 5 iron, 6 rings of iron, 7 hair, 8 straw
+uniform float uShade;uniform vec3 uCloth,uTunic,uDust,uSkin,uHair; // 0 cloak, 1 tunic, 2 wrappings, 3 leather, 4 skin, 5 iron, 6 rings of iron, 7 hair, 8 straw, 9 lips, 10 teeth
 #ifdef DEEP
 uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];precision highp sampler3D;uniform sampler3D tLit,tBack;uniform vec3 uBakeAt,uBakeSize,uBake;
 #endif
 void main(){
   float d=length(vP),id=vM.x;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 g=n;
   vec2 uv=vF.xy;vec4 n1=texture2D(tN,uv*1.3+vM.z),n2=texture2D(tN,uv*5.+vM.z*3.);
-  vec3 alb=id<.5?uCloth:id<1.5?uTunic:id<2.5?vec3(.30,.245,.185):id<3.5?vec3(.095,.060,.040):id<4.5?vec3(.27,.155,.095):id<5.5?vec3(.21,.21,.205):id<6.5?vec3(.15,.15,.148):id<7.5?vec3(.055,.034,.022):vec3(.42,.33,.16);
+  vec3 alb=id<.5?uCloth:id<1.5?uTunic:id<2.5?vec3(.30,.245,.185):id<3.5?vec3(.095,.060,.040):id<4.5?uSkin:id<5.5?vec3(.21,.21,.205):id<6.5?vec3(.15,.15,.148):id<7.5?uHair:id<8.5?vec3(.42,.33,.16):id<9.5?mix(uSkin,vec3(.20,.055,.045),.55):vec3(.42,.39,.32);
   float iron=step(4.5,id)*step(id,6.5);
   alb*=.72+.56*n1.x;alb*=.86+.28*n2.y;
   float hem=smoothstep(.75,.0,vL.y);alb=mix(alb,uDust,hem*(.30+.35*n1.y)*step(id,3.5)); // sand, or mud, gets into everything low down
@@ -625,7 +625,7 @@ void main(){
   vec3 t=normalize(cross(vec3(0.,1.,.01),g)),b=cross(g,t);n=normalize(n+(t*(n1.z-.5)+b*(n1.w-.5))*.9+(t*(n2.z-.5)+b*(n2.w-.5))*.35);
   float cloth=step(id,1.5);
   if(id>5.5&&id<6.5){vec2 q=uv*vec2(95.,80.);q.x+=.5*mod(floor(q.y),2.);float far=smoothstep(3.,9.,d);alb*=mix(.35+1.3*smoothstep(.16,.03,abs(length(fract(q)-.5)-.33)),1.,far);}
-  if(id>7.5)alb*=.7+.5*sin(length(vec2(uv.y,0.))*260.)*(1.-smoothstep(3.,8.,d));
+  if(id>7.5&&id<8.5)alb*=.7+.5*sin(length(vec2(uv.y,0.))*260.)*(1.-smoothstep(3.,8.,d));
   #ifdef DEEP
   vec4 see=vec4(1.),back=vec4(0.);if(uBake.x>0.){vec3 q=(vP-uBakeAt)/uBakeSize;see=mix(see,texture(tLit,q),uBake.x);back=texture(tBack,q);back.rgb*=back.rgb*uBake.y*.7*uBake.x;}for(int i=1;i<3;i++)if(uLampC[i].w<0.){see[i]=1.;vec3 q=uLampP[i]-vP;gBlue*=1.-.92*exp(-dot(q,q)*.045);}
   vec3 c=alb*(uDeepAmb*(.7+.3*n.y)+back.rgb);

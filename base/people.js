@@ -2,6 +2,7 @@
 // (base/world.js) says who they are, where they live, what work they do and who is on the road. This only gives it a body.
 import { Crowd, GEAR, WEAR, SKINS } from './crowd.js';
 import { colours } from './homes.js';
+import { outfit, sexOf } from './clothes.js';
 import { hunt } from './pack.js';
 import { hash, smooth } from './random.js';
 import { talk } from './talk.js';
@@ -57,6 +58,7 @@ export class People {
       list: [],
       fray: new Map(),
       lying: [],
+      fits: new Map(),
       heard: new Map(),
       said: new Map(),
     });
@@ -281,21 +283,44 @@ export class People {
     // skin: a whole one of an animal; worn: more of WEAR; wound: 'face' or 'chest'
     if (o.skin) wear |= SKINS[o.skin] ?? 0;
     wear |= (o.worn ?? 0) | (o.wound ? WEAR[o.wound] : 0);
+    const hood = p.hood ?? (d.robe ? 4 : KIND[kin] || +(d.hoods || hash(p.id, 4, 897) < 0.3)),
+      id = (world.tag ?? 0) * 1e5 + p.id;
     return {
-      id: (world.tag ?? 0) * 1e5 + p.id,
+      id,
       p,
       world,
       tall,
       folk: p.dye ?? colours(world, p.folk).dye,
       tone: hash(p.id, 3, 897),
-      hood: p.hood ?? (d.robe ? 4 : KIND[kin] || +(d.hoods || hash(p.id, 4, 897) < 0.3)),
+      hood,
       stoop: kin === 'human' ? 0.02 + 0.28 * smooth(52, 74, a) + (p.health < 0.6 ? 0.15 : 0) : 0,
       work: 0,
       sit: 0,
       ...o,
       gear,
       wear,
+      fit: this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }),
     };
+  }
+  // What they have on (clothes.js): worked out once, and again if their work, their means or their age has moved on. stage.clothes(p, o), given by a game that
+  // wants this: what else it knows of them, as outfit() takes it, asked when they are first met; so how warm it is there decides for good.
+  // This is asked for everybody in every frame, so whoever is known already must cost next to nothing.
+  fit(world, p, { x, z, hood, armed }) {
+    if (!this.stage.clothes || hood > 1) return undefined;
+    const id = this.id(world, p),
+      age = world.age(p),
+      trade = p.trade ?? p.job,
+      rank = p.rank === undefined ? -1 : Math.round(p.rank * 8),
+      sort = (age < 13 ? 1 : age > 58 ? 2 : 0) + (hood ? 4 : 0) + (armed ? 8 : 0);
+    let f = this.fits.get(id);
+    if (f && f.trade === trade && f.rank === rank && f.sort === sort) return f.fit;
+    if (!f) {
+      if (this.fits.size > 3000) this.fits.clear();
+      this.fits.set(id, (f = { made: p.rank, more: this.stage.clothes(p, { x, z }) }));
+    }
+    const family = p.house ?? Math.min(p.id, p.partner ?? p.id, ...(p.parents ?? []));
+    Object.assign(f, { trade, rank, sort });
+    return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, ...f.more }).fit); // prettier-ignore
   }
   // Everyone near enough to be seen, and the carts and fires of those on the road.
   update(dt, day, st, playing) {

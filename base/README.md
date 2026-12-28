@@ -65,6 +65,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `flesh.js`, `glsl-flesh.js`, `creatures.js` | Heads, arms and legs of human proportions put together in any number, the skin they are drawn with, and what is made of them: `Climber` goes over any surface on many limbs, each set down once where the body will be, `Hands` run loose, scatter and gather again. Give them a surface, `{ at, wide, find }` |
 | `moves.js`, `moves-data.js` | 84 free movements for people: see `moves.md`. Off until a game sets `stage.moves`. `fours.js`: somebody running on hands and feet, which nobody has recorded |
 | `stride.js` | How a leg goes through a step, from heel to heel, walking and running: the traveller's own legs, and put under the recorded walks |
+| `clothes.js` | What everybody wears, from their work, means, household, sex, age and the weather, and from their own number: no two alike, and the same person always the same. Off until a game sets `stage.clothes`, a function that says what else it knows of somebody. The pieces are in `crowd.js` (bones 50 to 59), the cloth, patches and seams in `glsl-folk.js` |
 | `anatomy.js` | Heads, hair, beards and hands with fingers. In a crowd only the ten nearest have the fine ones (`FEW`, `NEAR` in `crowd.js`) |
 | `ledger.js` | What a world never forgets: deeds, felled trees, buildings and whose they are |
 | `trade.js` | Farms, towns and cities that feed each other, robbers, guards, bounties, rulers, wars. No drawing in it |

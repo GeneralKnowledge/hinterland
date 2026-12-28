@@ -7,7 +7,8 @@
     "weald",
     "record",
     "lives",
-    "history"
+    "history",
+    "legends"
   ],
   "then": "button:text-is(\"Nobody in particular\")",
   "keeps": "game.st.played = 60",

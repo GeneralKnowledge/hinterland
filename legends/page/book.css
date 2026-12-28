@@ -45,19 +45,19 @@
 .books .marks li button::before { content: ''; position: absolute; left: 0; top: 14px; width: 22px; height: 16px; background: currentColor; opacity: 0; -webkit-mask: var(--hand) center/contain no-repeat; mask: var(--hand) center/contain no-repeat; }
 .books .marks li button:hover::before, .books .marks li button:focus-visible::before, .books .marks li button[aria-current]::before { opacity: 1; color: var(--red); }
 .books .marks li button[aria-current] { color: var(--red); }
-.books .leaf { padding: clamp(22px, 4vw, 52px) max(18px, 4vw) 40px; }
-.books .leaf > h2 { color: var(--red); font-size: clamp(36px, 7vw, 48px); margin-bottom: 18px; }
-.books .leaf h3 { color: var(--red); font-size: 26px; margin: 26px 0 2px; }
-.books .leaf p { margin: 0 0 14px; max-width: 36em; }
-.books .leaf > h2 + p::first-letter { font: 600 3.6em/.74 var(--text); color: var(--red); float: left; padding: 5px 7px 0 0; }
-.books .leaf p.by { color: var(--soft); font-style: italic; font-size: 17px; line-height: 1.35; margin: -8px 0 16px; padding-left: 18px; }
-.books .leaf ul:not(.tree, .tree ul) { list-style: none; margin: 0; padding: 0; max-width: 36em; }
-.books .leaf ul:not(.tree, .tree ul) > li { padding: 10px 0; border-top: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.books .folio { padding: clamp(22px, 4vw, 52px) max(18px, 4vw) 40px; }
+.books .folio > h2 { color: var(--red); font-size: clamp(36px, 7vw, 48px); margin-bottom: 18px; }
+.books .folio h3 { color: var(--red); font-size: 26px; margin: 26px 0 2px; }
+.books .folio p { margin: 0 0 14px; max-width: 36em; }
+.books .folio > h2 + p::first-letter { font: 600 3.6em/.74 var(--text); color: var(--red); float: left; padding: 5px 7px 0 0; }
+.books .folio p.by { color: var(--soft); font-style: italic; font-size: 17px; line-height: 1.35; margin: -8px 0 16px; padding-left: 18px; }
+.books .folio ul:not(.tree, .tree ul) { list-style: none; margin: 0; padding: 0; max-width: 36em; }
+.books .folio ul:not(.tree, .tree ul) > li { padding: 10px 0; border-top: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
 .books .who { display: inline; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--red) 55%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .books .who:hover { color: var(--red); }
 .books .ask { display: block; min-height: 44px; padding: 6px 0; color: var(--blue); font-style: italic; }
 .books .ask:hover { text-decoration: underline; }
-.books .leaf p.truth, .books .card p.truth { color: var(--blue); padding-left: 18px; border-left: 2px solid var(--blue); margin: 0 0 16px; }
+.books .folio p.truth, .books .card p.truth { color: var(--blue); padding-left: 18px; border-left: 2px solid var(--blue); margin: 0 0 16px; }
 .books .turn { display: flex; justify-content: space-between; gap: 20px; margin-top: 30px; padding-top: 10px; border-top: 2px solid var(--ink); }
 .books .turn button { min-height: 48px; color: var(--red); line-height: 1.2; }
 .books .turn button:last-child { text-align: end; margin-left: auto; }

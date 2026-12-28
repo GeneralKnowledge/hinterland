@@ -7,6 +7,7 @@ import { Book } from 'record/book.js';
 import { now, upgrade } from 'record/form.js';
 import { terse, wordy } from 'record/keep.js';
 import { Lives, YEAR } from 'lives/days.js';
+import { Names } from 'legends/names.js';
 import { shire } from 'weald/js/shire.js';
 import { found, PLOTS } from './village/found.js';
 import { hut, churchyards } from './lone.js';
@@ -81,6 +82,7 @@ export class Village {
     const yard = id => churchyards().find(c => c.of === id) ?? { x: set.places[id].at[0] + 75, z: set.places[id].at[1] }, // prettier-ignore
       spot = id => [Math.round(yard(id).x), Math.round(yard(id).z)];
     this.L.graves.begin({ town: spot(TOWN), village: spot(FARM) });
+    this.names = new Names(this.L); // listens for the nicknames they give each other, and changes nothing (legends/names.js)
     this.kept = null;
     this.said = new Said(this.L);
   }
@@ -115,6 +117,7 @@ export class Village {
     const end = performance.now() + ms;
     while (this.b.day < this.today && performance.now() < end) {
       this.L.step();
+      this.names.look();
       this.#late();
     }
     return this.b.day >= this.today;

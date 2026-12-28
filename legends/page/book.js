@@ -78,7 +78,7 @@ export function books(root, from, { changed = null } = {}) {
           if (i === (n ?? -1)) m.setAttribute('aria-current', 'page');
           return el('li', '', m);
         }))),
-        n !== null || wide() ? el('article', 'leaf', el('h2', '', c.title), ...c.blocks.flatMap(block), el('div', 'turn', (n ?? 0) > 0 ? go((n ?? 0) - 1, `Back to ${chapters[(n ?? 0) - 1].title}`) : null, chapters[(n ?? 0) + 1] ? go((n ?? 0) + 1, `Next: ${chapters[(n ?? 0) + 1].title}`) : press('', () => show(), 'Close the book'))) : null),
+        n !== null || wide() ? el('article', 'folio', el('h2', '', c.title), ...c.blocks.flatMap(block), el('div', 'turn', (n ?? 0) > 0 ? go((n ?? 0) - 1, `Back to ${chapters[(n ?? 0) - 1].title}`) : null, chapters[(n ?? 0) + 1] ? go((n ?? 0) + 1, `Next: ${chapters[(n ?? 0) + 1].title}`) : press('', () => show(), 'Close the book'))) : null),
     ); // prettier-ignore
   }
   const wide = () => root.clientWidth >= 900;

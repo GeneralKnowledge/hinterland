@@ -26,7 +26,7 @@ is in the record (`record/`); nothing is made up for the telling, and reading or
     node legends/tools/bake.mjs /tmp/world.json legends/page/books.json
     node --test legends/tests/*.test.mjs                          (10 seconds)
 
-`page/books.json` is not kept here. The game starts the names itself once: `new Names(L)`, then `look()` after every `L.step()`. Without them the books work, with no nicknames in them.
+`page/books.json` is not kept here. The game listens for nicknames in `hinterland/js/village.js`. A world that nobody listened to has books too, with no nicknames in them.
 
 ## Not there yet
 

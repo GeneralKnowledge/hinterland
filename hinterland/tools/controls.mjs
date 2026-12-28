@@ -291,6 +291,7 @@ async function contact() {
       f.gear = gear;
       f.ward = ward;
       f.hold = 9;
+      if (!ward) f.open = 9; // nor do they raise anything by themselves
       f.sees = 9; // no stepping out of the way
       hold(12);
       f.sees = 9;
@@ -310,7 +311,7 @@ async function contact() {
         part: at?.part,
         rung: !!at?.rung,
         health: f.p.health,
-        stun: f.stun > 0,
+        stun: f.stun > 0 || f.mode === 'down',
         lame: !!f.lame || !!f.kneel,
       };
     };
@@ -414,7 +415,17 @@ async function contact() {
         fight.guard(false);
       }
     }
+    // leaving while beaten, before the dark has come and gone
+    fight.bitten({ x: st.x, z: st.z + 1 }, 5);
+    r.beaten = !!st.out;
     arena.stop();
+    r.late = null;
+    try {
+      arena.world.out();
+    } catch (e) {
+      r.late = e.message;
+    }
+    r.up = !st.out && st.hp > 0;
     r.given = st.sword === 2 && !st.shield; // what they had before
     return r;
   });
@@ -426,6 +437,10 @@ async function contact() {
   say(
     got.open.health < 1 && got.open.stun,
     `with nothing in the way it does, and they reel: ${how(got.open)}`,
+  );
+  say(
+    got.beaten && got.up && !got.late,
+    `leaving the arena while beaten, they stand again ${got.late ?? ''}`,
   );
   say(got.head.part === 'head', `looking up strikes the head: ${how(got.head)}`);
   say(

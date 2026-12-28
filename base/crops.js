@@ -39,6 +39,14 @@ export class Crops {
       petal:
         'vec3 gr=mix(vec3(.030,.058,.014),vec3(.10,.165,.040),h),rp=mix(vec3(.20,.14,.05),vec3(.56,.42,.17),h);alb=mix(gr,rp,smoothstep(.95,1.5,vC.x+.2*h));',
     });
+    // Only where there is a field: the squares between them would be worked out for nothing.
+    const by = 8 * 0.71;
+    this.cover.wants = (x, z) =>
+      this.field.fields.some(f => {
+        const a = x - this.field.x - f.x,
+          b = z - this.field.z - f.z;
+        return f.used && Math.abs(a * f.c - b * f.s) < f.w + by && Math.abs(a * f.s + b * f.c) < f.d + by;
+      });
     stage.before.push(() => this.#rows());
   }
   update(day) {

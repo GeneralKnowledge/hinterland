@@ -107,6 +107,10 @@ const place = (p, want) =>
       put(x, z);
       run(5);
       if (want.trees) return { x, z };
+      if (want.plain) {
+        if (!craft.plans().find(l => l.kind === 'cabin').why) return { x, z };
+        continue;
+      }
       if (!craft.judge({ pts: sq, trees: [0, 0, 0, 0], door: { i: 0, t: 4 } }).why) return { x, z };
     }
     return null;
@@ -368,7 +372,7 @@ async function slope() {
 }
 async function plain() {
   const p = await open({ viewport: { width: 1100, height: 640 } }),
-    at = await place(p, { x: -2100, z: 3500, fall: [0, 0.5] });
+    at = await place(p, { x: -2100, z: 3500, plain: true, fall: [0, 0.5] });
   const r = await p.evaluate(at => {
     put(at.x, at.z);
     run(3);

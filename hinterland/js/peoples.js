@@ -34,8 +34,9 @@ import { Village } from './village.js';
 import { Wilds } from './wilds.js';
 import { LAKE, cityAt } from './lands.js';
 
-export const HISTORY = 130,
-  DAY = 2100; // how long people have been going, in days, when one first comes to them; seconds in a day
+export const HISTORY = 130, // how long people have been going, in days, when one first comes to them
+  START = 300, // the date on which a game begins: day 12 of spring, in the fourth year (YEAR in base/world.js)
+  DAY = 2100; // seconds in a day
 // Small things lie only well inside their own land, and never on the roads that join one to another.
 const only = (things, game) => {
   const { choose } = things;

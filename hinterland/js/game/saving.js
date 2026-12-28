@@ -1,5 +1,5 @@
 // Keeping a game and going on with it; beginning a new one; and setting one aside while something else is tried out.
-import { HISTORY } from '../peoples.js';
+import { START } from '../peoples.js';
 import { begin, restore } from './state.js';
 
 export function saving(g) {
@@ -61,7 +61,7 @@ export function saving(g) {
     hush();
   }
   function afresh(seed, valley) {
-    begin(st, { seed, era: HISTORY * 2 });
+    begin(st, { seed, era: START });
     settle({}, valley);
     weather.n = 0;
   }
@@ -100,5 +100,5 @@ export function saving(g) {
       document.body.classList.add('play');
     };
   }
-  return { saved, worlds, afresh, recall, keep, era0: HISTORY * 2 };
+  return { saved, worlds, afresh, recall, keep, era0: START };
 }

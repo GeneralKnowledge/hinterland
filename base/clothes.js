@@ -1,0 +1,192 @@
+// What everybody wears, made at home and by hand: from who somebody is (their work, their means, their family, the weather where they live) and from their own
+// number, so that the same person is dressed the same wherever they are met. Nothing here draws: crowd.js has the pieces, glsl-folk.js the cloth.
+import { hash } from './random.js';
+
+// A piece each, or something about how one is coloured; one bit each. In crowd.js piece number i has bone 50 + i.
+export const KIT = {
+  gown: 1, // to the ankles
+  apron: 2,
+  cloak: 4,
+  shawl: 8,
+  coif: 16, // a linen cap, close to the head
+  kerchief: 32, // a cloth over the head and down to the shoulders
+  straw: 64, // a hat with a broad brim
+  cap: 128,
+  pouch: 256,
+  cowl: 512, // a hood that is down
+  leather: 1024, // the apron is
+  rope: 2048, // for a belt
+  strips: 4096, // of cloth wound round the shins
+  theirs: 8192, // the second colour is that of their people
+};
+const HEAD = KIT.coif | KIT.kerchief | KIT.straw | KIT.cap;
+// How `how` is put together: what it holds, and how many bits each has. clothes in glsl-folk.js takes it apart in this order.
+export const HOW = [
+  ['worn', 4], // 0 new .. 15 rags
+  ['cut', 3], // how long the tunic is: 0 above the knee .. 7 down the shin
+  ['cloth', 2], // plain, striped, checked, two wools spun together
+  ['shut', 2], // at the neck: a slit, laces, toggles, wrapped over
+  ['sleeves', 2], // like the rest, another colour below the elbow, rolled up, one that does not match
+  ['hem', 2], // plain, a band, frayed, stitched with a pattern
+  ['patches', 2],
+  ['livery', 2], // how much of it is in the colour of their people
+  ['sex', 2], // 0 not known, 1 a man, 2 a woman
+  ['on', 1],
+];
+
+// Cloth as it comes off the sheep, as it comes out of a pot at home, and as only a dyer can make it; and for where the sun is the worry.
+const RAW = [0xb3a587, 0x97896f, 0x6b5a47, 0x7a7267, 0x4c4038, 0xa89c88],
+  HOME = [0x6b4f34, 0xa0634c, 0xa8935a, 0x70828c, 0x9c7440, 0x6d7550, 0x7f5c62, 0x8a5538, 0x5c6b62, 0x8c7f52], // walnut, madder, weld, woad, onion, nettle, lichen, alder, woad over walnut, broom
+  FINE = [0x7a2a20, 0x26406a, 0x2d5030, 0x5e2646, 0x96701e, 0x29242c, 0x1f5250, 0x8c3a1e],
+  PALE = [0xc9b48c, 0xb39a70, 0xc09f70, 0x9c8f74, 0xa87f58, 0xcdbb98, 0x8f8a78, 0xa07a5c],
+  HIDE = [0x5e4630, 0x4c3826, 0x6e5236];
+
+const NEEDS = {
+  // trade: [an apron, leather, sleeves rolled up, a hat of straw, a cap, a pouch, a cloak, strips round the shins, means unless told]
+  farmer: [0.12, 0, 0.45, 0.42, 0.1, 0.15, 0.03, 0.4, 0.3],
+  gatherer: [0.4, 0, 0.35, 0.3, 0.05, 0.35, 0.03, 0.35, 0.28],
+  woodcutter: [0.1, 1, 0.35, 0.02, 0.35, 0.25, 0.08, 0.6, 0.3],
+  digger: [0.25, 1, 0.5, 0.05, 0.3, 0.1, 0.02, 0.55, 0.2],
+  maker: [0.85, 0.7, 0.55, 0, 0.2, 0.2, 0, 0.1, 0.45],
+  smith: [1, 1, 0.8, 0, 0.15, 0.1, 0, 0.1, 0.5],
+  baker: [1, 0, 0.8, 0, 0.3, 0.05, 0, 0.05, 0.42],
+  carrier: [0.15, 1, 0.6, 0.12, 0.3, 0.3, 0, 0.6, 0.15],
+  trader: [0.2, 0, 0.1, 0.05, 0.45, 0.8, 0.12, 0.05, 0.62],
+  merchant: [0, 0, 0.05, 0.12, 0.45, 0.85, 0.4, 0.15, 0.66],
+  hunter: [0, 0, 0.2, 0.05, 0.4, 0.6, 0.3, 0.7, 0.3],
+  fisher: [0.2, 1, 0.6, 0.35, 0.3, 0.3, 0.08, 0.3, 0.27],
+  healer: [0.7, 0, 0.3, 0, 0, 0.9, 0.15, 0.1, 0.35],
+  guard: [0, 0, 0.05, 0, 0, 0.3, 0.18, 0.3, 0.5],
+  leader: [0, 0, 0, 0, 0.35, 0.5, 0.55, 0, 0.82],
+  elder: [0.05, 0, 0, 0.02, 0.35, 0.25, 0.3, 0.1, 0.5],
+  faithful: [0, 0, 0, 0, 0, 0.1, 0.15, 0, 0.35],
+  beggar: [0, 0, 0.1, 0.05, 0.1, 0.15, 0.12, 0.45, 0],
+  child: [0.05, 0, 0.3, 0.12, 0.1, 0, 0, 0.1, 0.3],
+};
+const ANY = [0.12, 0, 0.2, 0.08, 0.22, 0.35, 0.1, 0.2, 0.42],
+  SHE = /(a|wen|gifu|burh|ild|run|eth|ede)$/,
+  pack = ([r, g, b]) => Math.round(r) * 65536 + Math.round(g) * 256 + Math.round(b),
+  // Colours travel as the root of how bright they are, 8 bits each.
+  root = c =>
+    [16, 8, 0].map(s => {
+      const v = ((c >> s) & 255) / 255;
+      return 255 * Math.sqrt(v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    }),
+  clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+
+// Whether somebody is a woman, 1 or 0: said, or as their name has it.
+export const sexOf = p => p.sex ?? (p.name ? +SHE.test(p.name) : undefined);
+
+// id: their own number. trade: what they do (NEEDS above; anything else is somebody of no trade in particular). rank: their means, 0 a beggar .. 1 a noble.
+// sex: 0 a man, 1 a woman. age in years. family: a number those of one household share: they dye in the same pots. warm: -1 where it freezes .. 1 a desert.
+// made: their means when the clothes were, if that has changed since: somebody put out of a good house goes on in a good coat, worn thin.
+// hood: they wear one, up. armed: with whatever they fight in over it.
+// Comes back as { fit: [kit, colour, second colour, how], what the graphics card gets, and in words: kit, main, trim, worn, cut, ... }.
+export function outfit(
+  id,
+  {
+    trade,
+    rank,
+    made = rank,
+    sex,
+    age = 30,
+    family = id,
+    warm = 0,
+    hood = false,
+    armed = false,
+    livery,
+  } = {},
+) {
+  const h = k => hash(id, k, 1561),
+    f = k => hash(family, k, 1562),
+    of = (l, v) => l[Math.floor(v * l.length) % l.length],
+    young = age < 13,
+    [apron, leather, rolled, straw, cap, pouch, cloak, strips, means] = NEEDS[young ? 'child' : trade] ?? ANY,
+    by = means + 0.3 * (f(1) - 0.5) + 0.12 * (h(1) - 0.5),
+    r = clamp(made ?? by), // what they could buy then
+    now = clamp(rank ?? by),
+    she = sex === undefined ? h(2) < 0.5 : !!sex,
+    hot = warm > 0.4,
+    cold = warm < -0.3;
+  // whose cloth: a household has two pots on, and what is left over is worn as it was shorn
+  const pots = [0, 1].map(i =>
+      f(10 + i) < (r - 0.45) * 1.5 ? of(FINE, f(20 + i)) : hot ? of(PALE, f(20 + i)) : of(HOME, f(20 + i)),
+    ),
+    raw = of(hot ? PALE : RAW, h(3)),
+    pick = v => (v < 0.45 ? pots[0] : v < 0.72 ? pots[1] : raw);
+  let main = pick(h(4) + (r < 0.2 ? 0.35 : 0)),
+    trim = pick(h(5));
+  if (trim === main) trim = main === pots[0] ? raw : pots[0];
+  if ((trade === 'hunter' || trade === 'woodcutter') && h(6) < 0.45) main = of(HIDE, h(7));
+  if (trade === 'faithful') main = of(PALE, f(3));
+  // the same pot never gives the same colour twice, and a wash and a summer take some of it
+  const worn = clamp(0.75 - 0.8 * now + 0.7 * (h(8) - 0.4) + (young ? 0.15 : 0)),
+    shade = (c, k) => {
+      const l = 0.77 + 0.2 * h(k),
+        v = root(c).map((x, i) => x * l * (1 + 0.09 * (h(k + 1 + i) - 0.5)) * [1.02, 1, 0.94][i]),
+        m = (v[0] + v[1] + v[2]) / 3;
+      return pack(v.map(x => clamp(x + (m * 1.06 - x) * (0.18 + 0.4 * worn), 0, 255)));
+    };
+  let kit = 0;
+  const has = (k, much, bit) => {
+    if (h(k) < much) kit |= bit;
+  };
+  // from the waist down
+  const long = she
+    ? young
+      ? 0.4
+      : 0.8
+    : age > 58 || trade === 'faithful' || trade === 'leader'
+      ? 0.4
+      : r > 0.75
+        ? 0.45
+        : hot
+          ? 0.35
+          : 0;
+  if (!armed) has(30, long, KIT.gown);
+  if (!armed) has(31, clamp(apron * (r > 0.8 ? 0 : 1) + (she && !young && r < 0.7 ? 0.28 : 0)), KIT.apron);
+  if (kit & KIT.apron && h(32) < leather) kit |= KIT.leather;
+  has(33, pouch, KIT.pouch);
+  if (!armed) has(34, now < 0.35 ? 0.55 : 0.08, KIT.rope);
+  if (!(kit & KIT.gown)) has(35, hot ? strips * 0.3 : strips, KIT.strips);
+  // over the shoulders; nothing over whatever armour there is
+  if (!armed && h(36) < clamp(cloak + (cold ? 0.3 : 0) + (r > 0.8 ? 0.3 : 0) - (hot ? 0.15 : 0)))
+    kit |= KIT.cloak;
+  else if (!armed && she && !young && h(37) < (hot ? 0.1 : cold ? 0.5 : 0.3)) kit |= KIT.shawl;
+  else if (!hood) has(38, hot ? 0.05 : 0.24, KIT.cowl);
+  // on the head, if there is no hood or helmet there already
+  if (!hood && !armed) {
+    const q = h(39);
+    if (hot) kit |= q < 0.55 ? KIT.kerchief : q < 0.55 + straw * 0.6 ? KIT.straw : 0;
+    else if (she && !young)
+      kit |= q < straw * 0.7 ? KIT.straw : q < 0.42 + 0.2 * straw ? KIT.kerchief : q < 0.68 ? KIT.coif : 0;
+    else
+      kit |= q < straw ? KIT.straw : q < straw + cap ? KIT.cap : q > (age > 50 ? 0.8 : 0.92) ? KIT.coif : 0;
+  }
+  if (h(40) < (armed ? 0.6 : trade === 'leader' ? 0.7 : 0.38)) kit |= KIT.theirs;
+  const o = {
+    worn: Math.round(worn * 15),
+    // what a child has on was somebody's before
+    cut: Math.floor(
+      clamp((young ? 0.35 : 0.12) + 0.62 * h(41) + (r > 0.6 ? 0.15 : 0) + (she ? 0.12 : 0), 0, 0.99) * 8,
+    ),
+    cloth: h(42) < 0.62 ? 0 : h(43) < 0.4 ? 1 : h(43) < 0.62 ? 2 : 3,
+    shut: Math.floor(h(44) * 4),
+    sleeves: h(45) < rolled ? 2 : h(46) < 0.26 ? 1 : h(46) < 0.26 + 0.35 * worn ? 3 : 0,
+    hem: r > 0.7 && h(47) < 0.7 ? 3 : worn > 0.6 && h(47) < 0.6 ? 2 : h(47) < 0.45 ? 1 : 0,
+    patches: Math.min(3, Math.floor(clamp(worn * 1.5 - 0.35) * 3.4 * (0.4 + h(48)))),
+    livery: livery ?? (trade === 'guard' ? 3 : armed ? 2 : trade === 'leader' ? 1 : 0),
+    sex: she ? 2 : 1,
+    on: 1,
+  };
+  if (o.livery > 1) Object.assign(o, { cloth: 0, patches: Math.min(1, o.patches) });
+  main = shade(main, 50);
+  trim = shade(trim, 60);
+  let how = 0,
+    at = 1;
+  for (const [k, bits] of HOW) {
+    how += o[k] * at;
+    at *= 2 ** bits;
+  }
+  return { ...o, kit, main, trim, rank: now, bare: !(kit & HEAD) && !hood, fit: [kit, main, trim, how] };
+}

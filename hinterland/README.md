@@ -63,6 +63,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Which weapon is in the hand, what is worn, buying and selling | `having.js`; what there is and what it costs, `js/wares.js`; what each weapon does, `base/arms.js` | gives a weapon with `arm(st, i)`, clothes with `dress(st, what, id)` |
 | What is in reach, and the two buttons for it | `taking.js` | offers something in its `hands(st)` |
 | Fighting, and waking up afterwards | `beaten.js`; whom a blow is meant for, `base/fight.js`, which asks `g.crowd.marks()` | |
+| What everybody has on | `base/clothes.js`, asked by `base/people.js`; how warm it is where they live comes from `main.js` | whoever makes a body gives it `trade` or `job`, `rank` (0 to 1), `sex` and `house` if known |
 | What a blow meets, and how people fight | `base/solid.js`, `base/brawl.js`; a hurt leg is remembered there while the page is open, and is not saved yet | |
 | The order of one frame, how fast time goes, the hour the sky shows | `frame.js` | calls `jumped()` after changing the hour, `dazzle()` after a doorway |
 | Whose life one is living (`st.life`), and choosing it | `js/life.js`; each kind of life in `js/life/` | asks `g.life.now`: null for nobody in particular, else `{ kind, name, home, side }` |

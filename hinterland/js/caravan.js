@@ -11,6 +11,8 @@ import { hash } from 'base/random.js';
 import { bearing } from 'base/world.js';
 import { shares, WEALD, VERDURE } from './lands.js';
 import { D, any, wind, seat } from './asking.js';
+import { SWORD } from 'base/arms.js';
+import { arm } from './wares.js';
 
 const LOAD = {
     food: ['grain', 1.2],
@@ -711,7 +713,7 @@ export class Caravan {
     }
     if (t.good === 'iron' && !st.blade) {
       st.blade = { name: `the sword from ${this.town.name}`, hit: 1.35, from: this.town.name };
-      st.sword = 1;
+      arm(st, SWORD);
       return [
         `${pay} in coin. And the smith has had this standing in a corner for years, waiting for iron to finish it. It is finished.`,
         'You have been given a sword, a good deal better than most.',

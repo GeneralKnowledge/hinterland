@@ -11,7 +11,11 @@ const CLOAK = 0,
   TUNIC = 1,
   WRAP = 2,
   LEATHER = 3,
-  SKIN = 4;
+  SKIN = 4,
+  IRON = 5,
+  MAIL = 6,
+  HAIR = 7,
+  STRAW = 8;
 const THIGH = 0.45,
   SHIN = 0.45,
   ANKLE = 0.085,
@@ -23,6 +27,7 @@ const W = 15,
 const UPPER = [5, 6, 7, 8, 9, 10, 11, 12],
   UP = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0.6, 1, 1, 1, 0, 0],
   ARM = [0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0]; // parts of moves.js
+const LINEN = [0.36, 0.285, 0.2];
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k],
   sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
@@ -60,7 +65,7 @@ const rounds = {},
 // The skin and the cloth are worked out afresh every frame, a few thousand sums each: those loops use plain
 // numbers and flat lists, because small arrays and Math.hypot there cost half of a whole frame's work.
 export class Traveller {
-  // cloth: the cloak's colour; dust: what the ground leaves on its hem
+  // cloth: the cloak's colour; dust: what the ground leaves on its hem. dress() changes clothes later on.
   constructor(stage, { cloth = [0.235, 0.105, 0.07], dust = [0.55, 0.39, 0.24] } = {}) {
     this.stage = stage;
     this.moves = stage.moves;
@@ -86,11 +91,7 @@ export class Traveller {
     }));
     this.sway = [0, 0];
     this.uShade = { value: 1 };
-    this.n = 0;
-    this.fixed = { f: [], m: [], ix: [] };
-    this.building = true;
-    this.P = new Float32Array(12000);
-    this.N = new Float32Array(12000);
+    this.worn = { cloak: true, head: 'hood', body: null };
     const c = (this.cloth = {
       x: new Float64Array(W * H * 3),
       o: new Float64Array(W * H * 3),
@@ -119,10 +120,43 @@ export class Traveller {
     delete c.links;
     c.top = Array.from({ length: 2 * W }, (_, k) => this.#cone(k % W, Math.floor(k / W)));
     this.place({ x: 0, y: 0, z: 0 }, 0);
+    const g = (this.g = new THREE.BufferGeometry());
+    this.#build();
+    const o = { side: THREE.DoubleSide },
+      worn = {
+        uShade: this.uShade,
+        uCloth: { value: new THREE.Vector3(...cloth) },
+        uTunic: { value: new THREE.Vector3(...LINEN) },
+        uDust: { value: new THREE.Vector3(...dust) },
+      };
+    this.outside = stage.mat(SH.builtV, SH.figF, worn, o);
+    this.within = stage.mat(SH.builtV, SH.figF, { ...worn, ...stage.deepU }, { ...o, defines: { DEEP: 1 } });
+    this.mesh = new THREE.Mesh(g, this.outside);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 1;
+    const twin = new THREE.Mesh(g, this.within);
+    stage.rehearse(twin);
+  }
+  // Other clothes. cloth, tunic: colours as [r, g, b]. cloak: whether there is one. head: 'hood', 'bare', 'straw' or 'helmet'. body: what is worn over the tunic: 'leather', 'mail', 'plates' or null.
+  dress({ cloth, tunic = LINEN, cloak = true, head = 'hood', body = null }) {
+    if (cloth) this.outside.uniforms.uCloth.value.set(...cloth);
+    this.outside.uniforms.uTunic.value.set(...tunic);
+    const was = this.worn;
+    if (was.cloak === cloak && was.head === head && was.body === body) return;
+    this.worn = { cloak, head, body };
+    this.g.dispose();
+    this.#build();
+  }
+  // Which points and triangles there are follows from what is worn; where they are is worked out again each frame.
+  #build() {
+    this.fixed = { f: [], m: [], ix: [] };
+    this.P = new Float32Array(15000);
+    this.N = new Float32Array(15000);
+    this.n = 0;
+    this.building = true;
     this.#shape();
     this.building = false;
-    const g = (this.g = new THREE.BufferGeometry()),
-      F = this.fixed;
+    const { g, fixed: F } = this;
     g.setAttribute(
       'position',
       (this.aP = new THREE.BufferAttribute(this.P.slice(0, this.n * 3), 3).setUsage(THREE.DynamicDrawUsage)),
@@ -136,19 +170,6 @@ export class Traveller {
     g.setIndex(F.ix);
     this.P = this.aP.array;
     this.N = this.aN.array;
-    const o = { side: THREE.DoubleSide },
-      worn = {
-        uShade: this.uShade,
-        uCloth: { value: new THREE.Vector3(...cloth) },
-        uDust: { value: new THREE.Vector3(...dust) },
-      };
-    this.outside = stage.mat(SH.builtV, SH.figF, worn, o);
-    this.within = stage.mat(SH.builtV, SH.figF, { ...worn, ...stage.deepU }, { ...o, defines: { DEEP: 1 } });
-    this.mesh = new THREE.Mesh(g, this.outside);
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 1;
-    const twin = new THREE.Mesh(g, this.within);
-    stage.rehearse(twin);
   }
   // Rest shape of the cloak round an upright body, from the feet: thread i of W, row j of H.
   #cone(i, j) {
@@ -335,7 +356,7 @@ export class Traveller {
     this.fall = (p.y - this.home.y) / dt;
     this.home = { x: p.x, y: p.y, z: p.z };
     this.#pose(p, dt, sit);
-    this.#cloak(dt, wind, slope);
+    if (this.worn.cloak) this.#cloak(dt, wind, slope);
     this.#draw();
   }
   // Hips, spine, head and hands from where the feet are.
@@ -530,6 +551,91 @@ export class Traveller {
       return [sh, e, h, add(h, fa, 0.13), fa];
     });
     if (this.moves) this.#recorded(p, dt, sit);
+    if (this.grip) this.#hold(S, this.grip);
+  }
+  // Arms that are busy with something held up, whatever the rest of the body does (fight.js says what): a shield or a weapon in the way of a blow (guard, 0 to 1), or
+  // a bow or crossbow pointed at something (up: 0 to 1, draw: how far the string is back, pitch).
+  #hold(S, { guard = 0, shield, both, shot, up = 0, draw = 0, pitch = 0 }) {
+    if (guard < 0.01 && up < 0.01) return;
+    const { F, R } = S,
+      Y = [0, 1, 0],
+      reach = (i, want, w, pole) => {
+        const [sh, e, h] = S.arms[i],
+          bent = sub(e, mix(sh, h, 0.5)),
+          [e1, h1] = bend(sh, mix(h, want, w), 0.27, 0.25, mix(bent, pole, w)),
+          fa = unit(sub(h1, e1));
+        S.arms[i] = [sh, e1, h1, add(h1, fa, 0.13), fa];
+      };
+    if (up > 0.01) {
+      // side on to a bow, nearly square to a crossbow
+      const a = (shot === 'bow' ? 1.05 : 0.3) * up,
+        c = Math.cos(a),
+        s = Math.sin(a),
+        { cr, cf } = S,
+        aim = add(
+          F.map(v => v * Math.cos(pitch)),
+          Y,
+          Math.sin(pitch),
+        );
+      S.cr = add(
+        cr.map(v => v * c),
+        cf,
+        -s,
+      );
+      S.cf = add(
+        cf.map(v => v * c),
+        cr,
+        s,
+      );
+      S.arms = S.arms.map((l, i) => {
+        const by = sub(add(add(S.neck, S.cr, (i ? 1 : -1) * 0.178), S.Up, -0.075), l[0]);
+        return [...l.slice(0, 4).map(p => add(p, by)), l[4]];
+      });
+      if (shot === 'bow') {
+        const hand = add(add(S.arms[0][0], aim, 0.49), Y, 0.05);
+        reach(0, hand, up, add(Y, R, -0.6));
+        reach(1, add(add(hand, aim, -(0.13 + 0.41 * draw)), Y, 0.015), up, add(add(Y, R, 1.4), F, -0.5));
+      } else {
+        const butt = add(S.arms[1][0], aim, 0.2);
+        reach(1, add(butt, Y, -0.04), up, add(R, Y, -0.8));
+        reach(
+          0,
+          add(add(butt, aim, 0.24), Y, -0.02),
+          up,
+          add(
+            R.map(v => -v),
+            Y,
+            -1,
+          ),
+        );
+      }
+      S.aim = aim;
+    } else if (shield) {
+      reach(
+        0,
+        add(add(add(S.chest, F, 0.36), R, -0.03), S.Up, 0.03),
+        guard,
+        add(
+          R.map(v => -v),
+          Y,
+          -0.9,
+        ),
+      );
+    } else {
+      const hand = add(add(add(S.chest, F, 0.34), R, 0.14), S.Up, -0.02);
+      reach(1, hand, guard, add(R, Y, -0.9));
+      if (both)
+        reach(
+          0,
+          add(add(hand, R, -0.17), S.Up, 0.12),
+          guard,
+          add(
+            R.map(v => -v),
+            Y,
+            -0.9,
+          ),
+        );
+    }
   }
   // Back, arms and head as people really carry them, from recorded walks, runs and ways of standing, in step with these feet; and the whole body when it strikes.
   #recorded(p, dt, sit) {
@@ -545,8 +651,10 @@ export class Traveller {
     else this.idle = 0;
     const rest = this.held
       ? 'idle-torch'
-      : this.armed && this.wary
-        ? 'idle-sword'
+      : this.wary
+        ? this.armed
+          ? (this.stance ?? 'idle-sword')
+          : 'fighting-idle'
         : ['idle-a', 'idle-subtle', 'idle-a', 'idle-foldarms'][
             this.armed ? 0 : Math.floor((this.idle ?? 0) / 14) % 4
           ];
@@ -571,7 +679,9 @@ export class Traveller {
       legs = 0;
     const act = this.act;
     if (act) {
-      act.t += dt * act.rate;
+      // for a moment nothing moves as a blow meets something
+      if (this.caught > 0) this.caught -= dt;
+      else act.t += dt * act.rate;
       const end = (act.long - act.t) / act.rate;
       w = Math.min(1, act.t / act.rate / 0.07) * (act.hold ? 1 : smooth(0, 0.22, end));
       if (!act.hold && end <= 0) {
@@ -703,7 +813,8 @@ export class Traveller {
       body[nb++] = r0 + 0.018;
       body[nb++] = r1 - r0;
     };
-    solid(S.hip, S.neck, 0.15, 0.125);
+    const thick = this.worn.body ? 0.035 : 0; // what is worn under it
+    solid(S.hip, S.neck, 0.15 + thick, 0.125 + thick);
     solid(S.waist, drop, 0.14, 0.215);
     for (const l of S.legs) {
       solid(l[0], l[1], 0.1, 0.085);
@@ -714,7 +825,11 @@ export class Traveller {
       solid(a[1], a[3], 0.065, 0.06);
     }
     const pins = top.map((c, k) =>
-      add(add(add(S.neck, S.cr, c[0]), S.cf, -c[2] + (k < W ? 0.01 : 0)), S.Up, c[1] - 1.445),
+      add(
+        add(add(S.neck, S.cr, c[0]), S.cf, -c[2] + (k < W ? 0.01 : 0) - thick * Math.max(0, c[2] * 7)),
+        S.Up,
+        c[1] - 1.445,
+      ),
     );
     for (let s = 1; s <= n; s++) {
       for (let k = 0; k < W * H; k++) {
@@ -1022,6 +1137,7 @@ export class Traveller {
         { seg: 8 },
       );
     }
+    this.#over(S);
     const hd = (y, z) => add(add(head, Hu, y), hf, z);
     this.#tube(
       [
@@ -1037,8 +1153,100 @@ export class Traveller {
       SKIN,
       { seg: 14 },
     );
-    this.#hood(head, Hu, hf, hR);
+    const { cloak, head: on } = this.worn;
+    if (on === 'helmet')
+      this.#tube(
+        [
+          [hd(-0.045, -0.012), 0.083, 0.094],
+          [hd(0.012, -0.004), 0.088, 0.108],
+          [hd(0.02, -0.003), 0.095, 0.116],
+          [hd(0.034, -0.003), 0.095, 0.116],
+          [hd(0.04, -0.004), 0.087, 0.107],
+          [hd(0.085, -0.004), 0.074, 0.092],
+          [hd(0.125, -0.006), 0.045, 0.056],
+          [hd(0.15, -0.006), 0.006, 0.008],
+        ],
+        hR,
+        IRON,
+        { seg: 16 },
+      );
+    else if (on === 'straw')
+      this.#tube(
+        [
+          [hd(0.03, 0), 0.225, 0.24],
+          [hd(0.06, 0), 0.09, 0.108],
+          [hd(0.12, -0.004), 0.078, 0.094],
+          [hd(0.15, -0.006), 0.05, 0.06],
+          [hd(0.155, -0.006), 0.006, 0.006],
+        ],
+        hR,
+        STRAW,
+        { seg: 18 },
+      );
+    if (on === 'bare' || on === 'straw' || (on === 'hood' && !cloak))
+      this.#tube(
+        [
+          [hd(-0.1, -0.052), 0.05, 0.04],
+          [hd(-0.05, -0.034), 0.074, 0.07],
+          [hd(0.01, -0.022), 0.081, 0.082],
+          [hd(0.06, -0.012), 0.079, 0.089],
+          [hd(0.1, -0.008), 0.056, 0.073],
+          [hd(0.12, -0.008), 0.008, 0.01],
+        ],
+        hR,
+        HAIR,
+        { seg: 14 },
+      );
+    if (!cloak) return;
+    if (on === 'hood') this.#hood(head, Hu, hf, hR);
     this.#sheet(this.cloth.x, W, H, CLOAK, 0.085);
+  }
+  // What is worn over the tunic: a leather jerkin, a shirt of rings down to the thigh, or plates on chest and shoulders.
+  #over(S) {
+    const { body } = this.worn;
+    if (!body) return;
+    const { waist, chest, neck, Up, Uh, hip } = S,
+      mat = { leather: LEATHER, mail: MAIL, plates: IRON }[body],
+      wide = unit(mix(S.hr, S.cr, 0.6)),
+      big = body === 'plates' ? 0.022 : 0.019,
+      ring = (c, x, z) => [c, x + big, z + big];
+    this.#tube(
+      [
+        ...(body === 'plates'
+          ? [ring(add(waist, Uh, 0.005), 0.144, 0.108)]
+          : [ring(add(hip, Uh, -0.16), 0.2, 0.158), ring(add(hip, Uh, -0.02), 0.17, 0.13)]),
+        ring(add(waist, Uh, 0.03), 0.143, 0.106),
+        ring(add(waist, Uh, 0.1), 0.148, 0.109),
+        ring(chest, 0.171, 0.123),
+        ring(add(chest, Up, 0.085), 0.174, 0.108),
+        ring(add(chest, Up, 0.128), 0.135, 0.085),
+        ring(add(neck, Up, -0.012), 0.078, 0.074),
+      ],
+      wide,
+      mat,
+      { seg: 16 },
+    );
+    if (body === 'leather') return;
+    for (const [sh, e] of S.arms)
+      this.#tube(
+        body === 'plates'
+          ? [
+              [add(sh, Up, 0.066), 0.012, 0.014],
+              [add(sh, Up, 0.05), 0.06, 0.066],
+              [add(sh, Up, 0.005), 0.087, 0.092],
+              [mix(sh, e, 0.28), 0.086, 0.088],
+              [mix(sh, e, 0.42), 0.078, 0.08],
+            ]
+          : [
+              [add(sh, Up, 0.035), 0.035, 0.036],
+              [sh, 0.071, 0.075],
+              [mix(sh, e, 0.5), 0.065, 0.068],
+              [mix(sh, e, 0.82), 0.063, 0.065],
+            ],
+        S.cr,
+        mat,
+        { seg: 10 },
+      );
   }
   // Drawn up over the head, open at the front, its peak falling back a little.
   #hood(head, up, f, r) {

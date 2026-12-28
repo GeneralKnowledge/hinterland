@@ -425,3 +425,16 @@ export function push(solids, p, r) {
     }
   return hit;
 }
+// Whether a place is inside one of the solids of something that stands at d { x, y, z, yaw }.
+export function within(solids, d, x, y, z) {
+  const c = Math.cos(d.yaw),
+    s = Math.sin(d.yaw),
+    a = x - d.x,
+    b = z - d.z,
+    p = [a * c - b * s, y - d.y, a * s + b * c];
+  return solids.some(
+    o =>
+      p.every((v, i) => v > o.lo[i] && v < o.hi[i]) &&
+      o.planes.every(q => q[0] * p[0] + q[1] * p[1] + q[2] * p[2] < q[3]),
+  );
+}

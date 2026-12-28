@@ -6,8 +6,28 @@ export const PACE = [
 ]; // from behind, through its eyes
 // st: { yaw, first }; one: the figure; body: the Walker. looked: seconds since the player last moved the look. Returns what to give body.step().
 export function gait(dt, want, { st, one, body, looked = 9 }) {
-  const P = PACE[+st.first];
-  Object.assign(body, { walk: P.walk, jog: P.jog, stride: P.stride });
+  const P = PACE[+st.first],
+    aim = one.aim;
+  // behind a raised shield, or with a bow drawn, nobody runs
+  Object.assign(body, {
+    walk: P.walk * (one.slow ? 0.65 : 1),
+    jog: one.slow ? P.walk : P.jog,
+    stride: P.stride,
+  });
+  // Striking at somebody (fight.js): the body turns to them whatever the thumb says, and takes the step that is missing, unless it is pulled away.
+  if (aim) {
+    const push = Math.min(1, Math.hypot(want.x, want.z)),
+      way = st.yaw + Math.atan2(-want.x, -want.z),
+      away = push > 0.4 && Math.cos(way - aim.yaw) < -0.2;
+    if (st.first) one.yaw = st.yaw;
+    else one.yaw += Math.max(-14 * dt, Math.min(14 * dt, wrap(aim.yaw - one.yaw)));
+    const go = aim.go > 0 && !away,
+      off = (go ? aim.yaw : way) - one.yaw,
+      k = go ? 1 : push * 0.5;
+    if (go) body.walk = aim.go;
+    body.grip = 14;
+    return { x: -Math.sin(off) * k, z: -Math.cos(off) * k, jog: false, yaw: one.yaw };
+  }
   if (st.first) {
     body.grip = 9;
     one.yaw = st.yaw;
@@ -17,6 +37,8 @@ export function gait(dt, want, { st, one, body, looked = 9 }) {
     v = Math.hypot(body.vx, body.vz);
   if (m < 0.01) {
     body.grip = 5;
+    if (one.minds !== undefined && one.minds !== null)
+      one.yaw += Math.max(-5 * dt, Math.min(5 * dt, wrap(one.minds - one.yaw) * (1 - Math.exp(-dt * 10)))); // somebody means harm: they are faced
     return { x: 0, z: 0, jog: false, yaw: one.yaw };
   }
   const to = st.yaw + Math.atan2(-want.x, -want.z),

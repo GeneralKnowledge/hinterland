@@ -23,6 +23,9 @@ about 220 KB (it was 430); trade and war with their whole history are at about 1
 
 A number may turn into somebody (a soldier is sent out), and that is the only way in. Far places stay as cheap as they are: whole days at once, no walking, no bodies.
 
+The generator (`history/`) is the exception, and no rule for the game: it is fast enough to live every one of its 4,000 to 18,000 people one by one, from birth to death. The game
+still has the three kinds, so most people of a grown world become numbers when it is brought in. (Reuben, 28 December 2026.)
+
 Turning a number into somebody never makes anybody new: ten soldiers out of a garrison of 100 leave 90, and whoever comes home and is let go of is counted again.
 Each such step is written down, so that it can be said of anybody which number they were counted in before, and when they left it.
 
@@ -116,8 +119,8 @@ aside and not written over. A state with a hole in it never replaces a good one.
 2. The record of persons, households, ties, ownership and events, with a version from the start: [`record/`](../record/README.md). The generator ends with
    a finished world in that form; the editor begins with a list of changes laid over it.
 3. A world that grows: land, a few groups of people, and some 150 years in which settlements, roads and trade come about for reasons. A small tool of its own that takes
-   seconds, so that many worlds can be compared, with the years to look through. Nobody places a town by rule. History in numbers keeps enough
-   (births, deaths, who moved, who founded what) that the persons made from it later never contradict it.
+   seconds, so that many worlds can be compared, with the years to look through. Nobody places a town by rule. Every person in it is
+   somebody from birth, so nobody has to be made up afterwards. What it measures over many worlds is in [`history/README.md`](../history/README.md). Its time-lapse stays.
    Its checks: births, deaths, moves and people made out of numbers add up; every settlement has a traceable beginning; every settlement can get food, water and what it
    lives on; people, families, events and places agree about what happened; the same seed, version and settings give the same world.
 4. A trial with about 60 people whose lives touch each other: three generations, shared households, moves between settlements, a few trades that need each other, inheritance,

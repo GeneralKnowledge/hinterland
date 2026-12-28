@@ -1,6 +1,9 @@
 // Fighting, and being laid out: who takes what, where one wakes, and what is said about it.
 import { FRAG } from 'base/glsl.js';
 import { Fight } from 'base/fight.js';
+import { ARMS, AXE } from 'base/arms.js';
+import { WEAR } from 'base/crowd.js';
+import { disarm, strip } from '../wares.js';
 import { most, ERG, ASHLAR, VERDURE, WEALD } from '../lands.js';
 
 const WAKE = {
@@ -15,17 +18,22 @@ export function beaten(g) {
   const fight = new Fight(stage, crowd, st, one, {
     frag: FRAG,
     sound,
+    stops: (x, y, z) => g.solidAt(x, y, z),
     onOut: o =>
       g.shell.blink(() => {
         // whoever did it takes what they want and leaves
         st.T += 0.35 + 0.3 * Math.random();
         const lost = [];
-        if (st.sword === 1 && Math.random() < 0.6) {
-          st.sword = 0;
-          lost.push('sword');
+        if (st.sword && st.sword !== AXE && Math.random() < 0.6) {
+          lost.push(ARMS[st.sword].short.toLowerCase());
+          disarm(st, st.sword);
+        }
+        if (st.shield && Math.random() < 0.3) {
+          st.shield = 0;
+          lost.push('shield');
         }
         if (st.wear && Math.random() < 0.4) {
-          st.wear = 0;
+          strip(st, WEAR.helmet | WEAR.plates);
           lost.push('armour');
         }
         const words = !o?.says && roads.beaten(o);

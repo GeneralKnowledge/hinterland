@@ -42,6 +42,16 @@ test('games from before saves had a number', () => {
   assert.deepEqual(s.task, [{ node: 'n1', step: 2, kind: 'waiting' }]);
   assert.equal(read({ ...played, axe: 1, sword: 1, task: [] }).sword, 1);
 });
+test('whoever had a sword when there was only one still has it', () => {
+  const st = restore(fresh(), read({ ...played, axe: 1, sword: 1, version: 1 }));
+  assert.deepEqual([st.arms, st.sword, st.dress.cloak], [[2, 1], 1, 'red']);
+});
+test('what is owned and worn is a list of its own in every game', () => {
+  const a = fresh();
+  a.arms.push(5);
+  a.closet.cloak.push('green');
+  assert.deepEqual([fresh().arms, fresh().closet.cloak], [[2], ['red']]);
+});
 test('a game with a hole in it is not gone on with', () => {
   assert.equal(read({ ...played, x: null }), null);
   assert.equal(read({ ...played, T: 'soon' }), null);

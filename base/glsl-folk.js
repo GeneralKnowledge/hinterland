@@ -119,7 +119,7 @@ void main(){
   #endif
   if(vM.w>0.&&id<9.5&&d<60.&&abs(g.y)<.6&&vL.y<2.6){vec2 k=scrawl(uv,sd);vec3 ink=k.y<1.?vec3(.025,.022,.02):k.y<2.?vec3(.30,.085,.035):vec3(.55,.53,.47);alb=mix(alb,ink,k.x*.8*(1.-smoothstep(30.,60.,d)));}
   #ifndef COATS
-  if(id<9.5&&abs(id-3.)>.5&&abs(id-6.)>.5&&vF.z<80.){ // nothing made by hand has a sharp edge: worn round, and catching the light there
+  if(id<9.5&&abs(id-3.)>.5&&abs(id-6.)>.5&&abs(id-8.)>.5&&vF.z<80.){ // nothing made by hand has a sharp edge: worn round, and catching the light there
     vec2 e=vec2(vF.z-abs(uv.x),min(uv.y,vF.w-uv.y));float r=clamp(.17*min(vF.z*2.,vF.w),.006,.055)*(.6+.8*n2.x);e=1.-clamp(e/r,0.,1.);e*=e;bump+=e*vec2(sign(uv.x),sign(uv.y-.5*vF.w))*.85*near;alb*=1.+.22*max(e.x,e.y)*near;}
   if(id<9.5&&abs(g.y)<.35&&vF.w>1.5)alb*=1.-(.46*exp(-max(vF.w-uv.y,0.)*2.1)+.10*exp(-max(vF.z-abs(uv.x),0.)*2.6))*(1.-.7*in1); // a wall is darker under its eaves
   #endif

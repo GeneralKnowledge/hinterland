@@ -4,6 +4,7 @@
 import { hash } from './random.js';
 import { among, fright, calm, TEMPER, wrap } from './kin.js';
 import { Bodies } from './bodies.js';
+import { hunt } from './pack.js';
 
 const COATS = {
     deer: [
@@ -288,6 +289,25 @@ export class Beasts {
       this.packIn = 120 + 200 * Math.random();
     }
   }
+  // The pack as one (pack.js): some behind whoever it is after, some ahead, and one or two going in. What they mean to do is kept apart in `mind`; the
+  // legs follow as well as they can. Comes back with those whose leap has just arrived. prey: { x, z, vx, vz }.
+  #together(dt, prey, out, how) {
+    const { list } = this.pack,
+      minds = list.map(b => Object.assign((b.mind ??= { b }), { x: b.x, z: b.z, yaw: b.yaw })),
+      was = minds.map(m => m.rush),
+      bites = hunt(minds, prey, dt, how);
+    minds.forEach((m, i) => {
+      const { b } = m,
+        dx = m.x - b.x,
+        dz = m.z - b.z,
+        still = Math.hypot(dx, dz) < 0.2 * dt;
+      if (b.off > 0) b.off -= dt;
+      if (m.rush && !was[i]) how.go?.(b);
+      this.#move(b, dt, still ? 0 : m.v * (b.off > 0 ? 0.6 : 1), still ? Math.atan2(b.x - prey.x, b.z - prey.z) : Math.atan2(-dx, -dz), m.wind > 0 ? -0.1 : 0.35); // prettier-ignore
+      out.push(b);
+    });
+    return bites.map(m => m.b);
+  }
   // Wolves go for deer rather than for people. They come up slowly and spread, then all run at once, after the one that is slowest: a calf, or one that
   // is old. After half a minute they give it up, and mostly they do. Afterwards they are fed, and mind nobody.
   #chase(dt, who, out, dark) {
@@ -332,28 +352,29 @@ export class Beasts {
       pack.look = 60 + 60 * Math.random();
       return false;
     }
-    list.forEach((w, i) => {
-      const a = P.way + (i / list.length) * 6.2832,
-        d = far(w, b),
-        ahead = Math.min(1.2, d / 14), // where it will be, not where it is
-        r = b.fall ? 1.3 : rush ? Math.min(5, d * 0.3) * (i % 2 ? 1 : 0.2) : 17,
-        x = b.x - Math.sin(b.yaw) * b.v * ahead + Math.sin(a) * r,
-        z = b.z - Math.cos(b.yaw) * b.v * ahead + Math.cos(a) * r,
-        g = Math.hypot(w.x - x, w.z - z),
-        n = among(list, w, { room: 1.4, hold: 99 });
-      let v = b.fall ? (g > 0.6 ? 2.5 : 0) : rush ? 9.7 : g > 3 ? (d > 60 ? 4.5 : 1.9) : 0;
-      if (w.off > 0) {
-        w.off -= dt;
-        v *= 0.6;
-      }
-      if (rush && !b.fall && d < 1.7 && !(w.off > 0)) {
-        w.off = 1.5;
+    if (rush && !b.fall) {
+      const prey = { x: b.x, z: b.z, vx: -Math.sin(b.yaw) * b.v, vz: -Math.cos(b.yaw) * b.v };
+      for (const w of this.#together(dt, prey, out, { run: 9.9 }))
         // a stag is not taken from in front
-        if (Math.random() < (b.role === 'stag' ? 0.06 : b.mum || b.lame ? 0.4 : 0.14)) this.kill(b);
-      }
-      this.#move(w, dt, v, v ? Math.atan2(w.x - x - n.x, w.z - z - n.z) : Math.atan2(w.x - b.x, w.z - b.z), b.fall ? (v ? 0.4 : 1) : rush ? 0.3 : 0.7); // prettier-ignore
-      if (far(w, who) < 260) out.push(w);
-    });
+        if (!b.fall && !(w.off > 0) && Math.random() < (b.role === 'stag' ? 0.04 : b.mum || b.lame ? 0.2 : 0.07)) this.kill(b); // prettier-ignore
+    } else
+      list.forEach((w, i) => {
+        const a = P.way + (i / list.length) * 6.2832,
+          d = far(w, b),
+          ahead = Math.min(1.2, d / 14), // where it will be, not where it is
+          r = b.fall ? 1.3 : 17,
+          x = b.x - Math.sin(b.yaw) * b.v * ahead + Math.sin(a) * r,
+          z = b.z - Math.cos(b.yaw) * b.v * ahead + Math.cos(a) * r,
+          g = Math.hypot(w.x - x, w.z - z),
+          n = among(list, w, { room: 1.4, hold: 99 });
+        let v = b.fall ? (g > 0.6 ? 2.5 : 0) : g > 3 ? (d > 60 ? 4.5 : 1.9) : 0;
+        if (w.off > 0) {
+          w.off -= dt;
+          v *= 0.6;
+        }
+        this.#move(w, dt, v, v ? Math.atan2(w.x - x - n.x, w.z - z - n.z) : Math.atan2(w.x - b.x, w.z - b.z), b.fall ? (v ? 0.4 : 1) : 0.7); // prettier-ignore
+        if (far(w, who) < 260) out.push(w);
+      });
     if (list.every(w => far(w, who) > 330)) {
       b.prey = false;
       this.pack = null;
@@ -382,17 +403,26 @@ export class Beasts {
     }
     this.closing = pack.dare > 0.25;
     if (beaten) pack.run = (pack.run ?? 0) + dt;
-    pack.t = (pack.t ?? 3) - dt;
-    const ring = 34 - 25 * Math.min(1, pack.dare * 1.3),
-      go = pack.dare > 0.75 && pack.t < 0 && !pack.list.some(b => b.rush);
-    if (go) {
-      const b = pack.list.reduce((a, q) =>
-        Math.hypot(q.x - who.x, q.z - who.z) < Math.hypot(a.x - who.x, a.z - who.z) ? q : a,
-      );
-      b.rush = 3.2;
-      pack.t = 1.6 + 2.2 * Math.random();
-      this.onRush?.(b);
+    const vx = (who.x - (pack.at?.x ?? who.x)) / dt,
+      vz = (who.z - (pack.at?.z ?? who.z)) / dt,
+      jump = Math.hypot(vx, vz) > 12; // carried off somewhere else, not run
+    pack.at = { x: who.x, z: who.z };
+    // Sure of themselves: all round, and in and out again. Four of them leave about as much time between two bites as one alone would.
+    if (pack.dare > 0.75 && !beaten && !pack.run) {
+      const prey = { x: who.x, z: who.z, vx: jump ? 0 : vx, vz: jump ? 0 : vz };
+      for (const b of this.#together(dt, prey, out, {
+        ring: 6.5,
+        run: 8.6,
+        most: 1,
+        chance: () => 2.4 + 2.4 * Math.random(),
+        go: b => this.onRush?.(b),
+      }))
+        // prettier-ignore
+        if (!safe && !(b.off > 0)) hunt.bite(b, 0.11 + 0.06 * Math.random());
+      for (const b of pack.list) this.near = Math.min(this.near, Math.hypot(b.x - who.x, b.z - who.z));
+      return true;
     }
+    const ring = 34 - 25 * Math.min(1, pack.dare * 1.3);
     let all = true;
     pack.list.forEach((b, i) => {
       const dx = b.x - who.x,
@@ -405,15 +435,6 @@ export class Beasts {
       if (beaten || pack.run) {
         to = face + Math.PI;
         v = 8;
-      } else if (b.rush > 0) {
-        b.rush -= dt;
-        v = 8.6;
-        if (d < 1.5) {
-          b.rush = 0;
-          b.off = 2.4;
-          if (!safe) hunt.bite(b, 0.11 + 0.06 * Math.random());
-        }
-        if (safe) b.rush = 0;
       } else if (b.off > 0) {
         b.off -= dt;
         to = face + Math.PI - 0.7 * pack.side;
@@ -469,7 +490,7 @@ export class Beasts {
     }
     if (!who) return null;
     who.hp = (who.hp ?? (who.kind === 'wolf' ? 0.7 : 0.5)) - hurt;
-    who.rush = 0;
+    if (who.mind) Object.assign(who.mind, { rush: false, wind: 0, away: 1.2 });
     who.off = 1.8;
     if (who.hp > 0) return who;
     this.kill(who);

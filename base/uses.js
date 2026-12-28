@@ -1,0 +1,429 @@
+// What people do with the things in held.js: where the working end is, moment by moment. Everything between two moments, and hands, arms and back
+// besides, is worked out (grips.js), so a new kind of work is a few lines in USES.
+//
+// USES.name = {
+//   long     seconds once round; it goes on for ever, and nobody is quite in step with anybody else
+//   clip     the recorded movement underneath (moves.js), which has the legs and the head; 'idle-a' unless said. walks: also done on the move
+//   seat     they sit on something 0.45 m high
+//   rests    a share of the time now and then in which they stop: the things stay where the first moment has them
+//   high     the height of what they work at, in metres, for uses that can be done at another height
+//   lean     how far the back is bent anyway. More follows by itself when something is out of reach, up to `most`
+//   things: [{ thing: a name in THINGS,
+//     grips  its handles for this use, if they are others than usual
+//     hands  which hand has each of its handles: 1 the right, -1 the left, 0 nobody. [1, -1] unless said
+//     keys   [{ u: when, 0 to 1, end: where the working end is, from: a point the handle comes from, face: which way its cutting side looks,
+//               hit: true if it stops dead there (a blow), open: how far shears are open, slide: [how far each hand is moved along its handle] }]
+//            Places are [to their right, up from the ground, in front of them], metres, for somebody 1.8 m tall.
+//            What a key leaves out is as in the key before. On a long handle the second hand is as near to `from` as it can be, unless there is a slide
+//     tied   it hangs from the end of that one of the things, by number: only which way it points is told, from `from` to `end`
+//     when   [from, until]: it is only there between these moments
+//     hang   it only hangs from the hand and swings a little; no keys }]
+//   mouth    { u: [from, there, leaves, gone] }: the end goes to the mouth between these moments
+// }
+import { THINGS } from './held.js';
+import { add, sub, dot, mix, unit, arm, spot, turned, handle, nearest, curl, second } from './grips.js';
+import { smooth, noise } from './random.js';
+import { USES as FARM } from './farmtools.js';
+
+const FWD = [0, 0, 1],
+  DOWN = [0, -1, 0],
+  { sin, cos, max, min, hypot } = Math;
+
+export const USES = {
+  sweep: { long: 1.9, lean: 0.06, things: [{ thing: 'broom', keys: [
+    { u: 0, end: [0.55, 0.01, 0.6], from: [-0.1, 1.13, 0.3], face: [0, -0.3, 1] },
+    { u: 0.42, end: [-0.22, 0.01, 0.78], from: [0.02, 1.12, 0.3] },
+    { u: 0.56, end: [-0.27, 0.09, 0.8], from: [0.03, 1.14, 0.3] },
+    { u: 0.86, end: [0.53, 0.1, 0.58], from: [-0.09, 1.16, 0.3] },
+  ] }] }, // prettier-ignore
+  hoe: { long: 2.1, lean: 0.18, things: [{ thing: 'hoe', keys: [
+    { u: 0, end: [0.16, 0.0, 0.86], from: [-0.12, 1.0, 0.24], face: DOWN },
+    { u: 0.24, end: [0.14, 0.02, 0.64], from: [-0.13, 1.04, 0.2] },
+    { u: 0.62, end: [0.2, 0.78, 1.25], from: [-0.08, 0.98, 0.24] },
+    { u: 0.7, end: [0.2, 0.8, 1.25], from: [-0.08, 0.98, 0.24] },
+    { u: 0.86, end: [0.16, -0.03, 0.9], from: [-0.12, 1.0, 0.26], hit: true },
+  ] }] }, // prettier-ignore
+  rake: { long: 2.4, lean: 0.1, things: [{ thing: 'rake', keys: [
+    { u: 0, end: [0.2, 0.03, 1.28], from: [-0.1, 1.04, 0.32], face: DOWN },
+    { u: 0.55, end: [0.18, 0.02, 0.8], from: [-0.14, 1.12, 0.2] },
+    { u: 0.66, end: [0.18, 0.15, 0.82], from: [-0.14, 1.12, 0.22] },
+    { u: 0.92, end: [0.2, 0.15, 1.28], from: [-0.1, 1.05, 0.32] },
+  ] }] }, // prettier-ignore
+  split: { long: 2.1, things: [{ thing: 'axe', keys: [
+    { u: 0, end: [0, 0.5, 0.78], from: [0.0, 0.76, 0.25], face: DOWN },
+    { u: 0.1, end: [0, 0.56, 0.77], from: [0.0, 0.82, 0.25] },
+    { u: 0.3, end: [0.06, 1.6, 0.68], from: [0.03, 1.2, 0.3], face: [0, 0.3, 1] },
+    { u: 0.48, end: [0.09, 1.95, -0.2], from: [0.04, 1.62, 0.2], face: [0, 1, 0.3], slide: [0.2, 0] },
+    { u: 0.55, end: [0.09, 1.93, -0.22], from: [0.04, 1.64, 0.19] },
+    { u: 0.64, end: [0.05, 1.72, 0.7], from: [0.03, 1.3, 0.34], face: [0, 0.2, 1], slide: [0.05, 0] },
+    { u: 0.7, end: [0, 0.48, 0.8], from: [0.0, 0.76, 0.26], face: DOWN, slide: [0, 0], hit: true },
+  ] }] }, // prettier-ignore
+  saw: { long: 1.25, lean: 0.34, high: 0.8, things: [{ thing: 'saw', hands: [1], keys: [
+    { u: 0, end: [0.02, 0.8, 0.98], from: [0.08, 0.98, 0.3], face: DOWN },
+    { u: 0.5, end: [0.02, 0.77, 0.7], from: [0.08, 0.98, 0.02] },
+  ] }], rests: 0.12, on: [null, { at: [-0.2, 0.88, 0.38], flat: [0, 1, 0] }] }, // prettier-ignore
+  // the bench or anvil is 0.55 m in front of them
+  smith: { long: 1.15, lean: 0.12, high: 0.77, rests: 0.25, things: [
+    { thing: 'hammer', hands: [1], keys: [
+      { u: 0, end: [0.02, 0.83, 0.55], from: [0.2, 0.93, 0.27], face: DOWN },
+      { u: 0.14, end: [0.03, 0.9, 0.53], from: [0.21, 0.96, 0.25] },
+      { u: 0.55, end: [0.2, 1.52, 0.3], from: [0.28, 1.28, 0.22], face: [-0.2, 0.2, 1] },
+      { u: 0.64, end: [0.2, 1.53, 0.28], from: [0.28, 1.29, 0.21] },
+      { u: 0.84, end: [0.02, 0.815, 0.55], from: [0.2, 0.92, 0.27], face: DOWN, hit: true },
+    ] },
+    { thing: 'tongs', hands: [-1], keys: [
+      { u: 0, end: [0.02, 0.785, 0.55], from: [-0.24, 0.95, 0.2], face: DOWN },
+      { u: 0.84, end: [0.02, 0.785, 0.55], from: [-0.24, 0.95, 0.2] },
+      { u: 0.9, end: [0.02, 0.8, 0.55], from: [-0.24, 0.965, 0.2] },
+    ] },
+  ] }, // prettier-ignore
+  hammer: { long: 0.95, lean: 0.12, high: 0.9, rests: 0.2, things: [{ thing: 'hammer', hands: [1], keys: [
+    { u: 0, end: [0.05, 0.94, 0.5], from: [0.2, 1.02, 0.26], face: DOWN },
+    { u: 0.5, end: [0.14, 1.32, 0.42], from: [0.24, 1.12, 0.24], face: [0, 0, 1] },
+    { u: 0.6, end: [0.14, 1.32, 0.42], from: [0.24, 1.12, 0.24] },
+    { u: 0.8, end: [0.05, 0.935, 0.5], from: [0.2, 1.02, 0.26], face: DOWN, hit: true },
+  ] }], on: [null, { at: [-0.12, 0.93, 0.44], flat: [0, 1, 0] }] }, // prettier-ignore
+  bellows: { long: 2.6, high: 1.05, things: [{ thing: 'lever', keys: [
+    { u: 0, end: [0, 1.25, 0.45], from: [0, 0.2, 0.45], face: FWD },
+    { u: 0.38, end: [0, 0.84, 0.43], from: [0, -0.2, 0.43] },
+    { u: 0.46, end: [0, 0.84, 0.43], from: [0, -0.2, 0.43] },
+  ] }] }, // prettier-ignore
+  whittle: { long: 1.5, seat: true, clip: 'sitting-idle', lean: 0.2, rests: 0.22, things: [
+    { thing: 'whittled', hands: [-1], keys: [
+      { u: 0, end: [0.03, 0.86, 0.4], from: [-0.15, 0.72, 0.31], face: [1, 0, 0] },
+      { u: 0.6, end: [0.03, 0.85, 0.39], from: [-0.15, 0.715, 0.305] },
+    ] },
+    { thing: 'knife', hands: [1], keys: [
+      { u: 0, end: [-0.03, 0.835, 0.365], from: [0.17, 0.815, 0.33], face: [0.35, 0.45, 0.8] },
+      { u: 0.5, end: [0.06, 0.9, 0.425], from: [0.25, 0.9, 0.38], face: [0.5, 0.55, 0.65] },
+      { u: 0.66, end: [0.08, 0.93, 0.42], from: [0.27, 0.92, 0.36] },
+      { u: 0.9, end: [-0.02, 0.87, 0.36], from: [0.18, 0.85, 0.32] },
+    ] },
+  ] }, // prettier-ignore
+  snip: { long: 1.7, lean: 0.1, rests: 0.15, things: [
+    { thing: 'sprig', hands: [-1], keys: [
+      { u: 0, end: [0.0, 1.22, 0.42], from: [-0.17, 1.02, 0.33], face: FWD },
+      { u: 0.5, end: [0.02, 1.2, 0.42], from: [-0.16, 1.01, 0.34] },
+    ] },
+    { thing: 'shears', hands: [1], keys: [
+      { u: 0, end: [0.03, 1.17, 0.41], from: [0.2, 1.08, 0.33], face: [0.3, 1, 0], open: 0.32 },
+      { u: 0.16, end: [0.015, 1.175, 0.415], from: [0.19, 1.085, 0.335], open: 0.02 },
+      { u: 0.3, end: [0.035, 1.18, 0.41], from: [0.2, 1.09, 0.33], open: 0.34 },
+      { u: 0.46, end: [0.02, 1.185, 0.415], from: [0.19, 1.095, 0.335], open: 0.02 },
+      { u: 0.7, end: [0.08, 1.19, 0.4], from: [0.24, 1.09, 0.32], open: 0.3 },
+    ] },
+  ] }, // prettier-ignore
+  stir: { long: 2.6, lean: 0.12, things: [{ thing: 'paddle', keys: [
+    { u: 0, end: [0.13, 0.16, 0.66], from: [0.06, 1.02, 0.34], face: FWD },
+    { u: 0.25, end: [0, 0.16, 0.8], from: [0.02, 1.02, 0.37] },
+    { u: 0.5, end: [-0.13, 0.16, 0.66], from: [-0.02, 1.02, 0.34] },
+    { u: 0.75, end: [0, 0.16, 0.53], from: [0.02, 1.02, 0.31] },
+  ] }] }, // prettier-ignore
+  // on a seat, with a table 0.72 m high or their own knee under the mug
+  drink: { long: 6.5, seat: true, clip: 'sitting-idle', high: 0.72, mouth: [0.18, 0.32, 0.55, 0.7], things: [{ thing: 'mug', hands: [1], keys: [
+    { u: 0, end: [0.12, 0.83, 0.36], from: [0.12, 0.2, 0.36], face: FWD },
+  ] }] }, // prettier-ignore
+  fish: { long: 7, seat: true, clip: 'sitting-idle', things: [{ thing: 'rod', keys: [
+    { u: 0, end: [-0.12, 1.75, 3.0], from: [0.13, 0.7, 0.28], face: DOWN },
+    { u: 0.5, end: [-0.12, 1.75, 3.0], from: [0.13, 0.7, 0.28] },
+    { u: 0.57, end: [-0.12, 2.2, 2.85], from: [0.13, 0.72, 0.28] },
+    { u: 0.62, end: [-0.12, 2.2, 2.85], from: [0.13, 0.72, 0.28] },
+    { u: 0.74, end: [-0.12, 1.75, 3.0], from: [0.13, 0.7, 0.28] },
+  ] }] }, // prettier-ignore
+  haul: { long: 1.6, lean: -0.12, things: [{ thing: 'rod', keys: [
+    { u: 0, end: [0.2, 3.1, 1.9], from: [0.13, 0.88, 0.2], face: DOWN },
+    { u: 0.5, end: [-0.2, 3.3, 1.6], from: [0.13, 0.95, 0.18] },
+  ] }] }, // prettier-ignore
+  pour: { long: 5, lean: 0.16, high: 0.7, things: [{ thing: 'bucket',
+    // by its sides: the right hand near the rim, the left under it
+    grips: [{ at: [0.125, -0.27, 0], way: [1, 0, 0], flat: true }, { at: [-0.05, -0.44, 0], way: [0, -1, 0], flat: true }], keys: [
+    { u: 0, end: [0, 1.06, 0.5], from: [0, 0.2, 0.4], face: FWD },
+    { u: 0.25, end: [0, 1.04, 0.55], from: [0, 0.6, 0.2] },
+    { u: 0.45, end: [0, 0.96, 0.62], from: [0, 1.04, 0.1] },
+    { u: 0.75, end: [0, 0.96, 0.62], from: [0, 1.08, 0.1] },
+  ] }] }, // prettier-ignore
+  // ---- carried
+  bucket: { walks: true, things: [{ thing: 'bucket', hands: [1], hang: true }] },
+  buckets: { walks: true, things: [{ thing: 'bucket', hands: [1], hang: true }, { thing: 'bucket', hands: [-1], hang: true }] }, // prettier-ignore
+  basket: { walks: true, things: [{ thing: 'basket', hands: [1], hang: true }] },
+  catch: { walks: true, things: [{ thing: 'catch', hands: [1], hang: true }] },
+  water: { walks: true, things: [{ thing: 'can', hands: [1], hang: true }] },
+  hamper: { long: 1, walks: true, lean: -0.06, things: [{ thing: 'hamper', keys: [
+    { u: 0, end: [0, 1.0, 0.36], from: [0, 0, 0.36], face: FWD },
+  ] }] }, // prettier-ignore
+  armful: { long: 1, walks: true, lean: -0.06, things: [{ thing: 'armful', keys: [
+    { u: 0, end: [0, 0.98, 0.33], from: [0, 0, 0.33], face: FWD },
+  ] }] }, // prettier-ignore
+  sack: { long: 1, walks: true, lean: 0.08, things: [{ thing: 'sack', hands: [1], keys: [
+    { u: 0, end: [0.21, 1.57, 0.0], from: [0.21, 0, 0.0], face: FWD },
+  ] }] }, // prettier-ignore
+  tray: { long: 1, walks: true, lean: -0.05, things: [{ thing: 'tray', keys: [
+    { u: 0, end: [0, 1.06, 0.42], from: [0, 0, 0.42], face: FWD },
+  ] }] }, // prettier-ignore
+  barrow: { long: 1, walks: true, lean: 0.12, things: [{ thing: 'barrow', keys: [
+    { u: 0, end: [0, 0, 1.3], from: [0, -1, 1.3], face: FWD },
+  ] }] }, // prettier-ignore
+  lantern: { long: 2.6, walks: true, things: [{ thing: 'lantern', hands: [1], keys: [
+    { u: 0, end: [0.34, 2.15, 0.44], from: [0.3, 1.1, 0.36], face: FWD },
+    { u: 0.5, end: [0.32, 2.16, 0.47], from: [0.3, 1.11, 0.36] },
+  ] }] }, // prettier-ignore
+  // sitting on the ground with one hand held out, palm up
+  beg: { long: 4, clip: 'sit-ground-idle', things: [], on: [{ at: [0.24, 0.62, 0.34], flat: DOWN }] },
+  // between the shafts of a cart that stands or rolls where it does: a person says where, holds: { x, y, z, yaw }
+  pull: { walks: true, lean: 0.1, things: [{ thing: 'cart', stands: true }] },
+  ...FARM,
+};
+
+// What a recorded movement is done with. The recorded right hand leads, the thing is in it, and the left hand finds the other handle.
+export const LED = {
+  'shovel-dig': 'spade',
+  'chop-tree': 'axe',
+  'chop-wood': 'axe',
+  hammering: 'hammer',
+  mining: 'pick',
+  'farm-watering': 'can',
+};
+
+// ---- from key to key. A value goes evenly through a key it is on its way past, and comes to rest where it turns round, so it never overshoots.
+const FIELDS = ['end', 'from', 'face', 'open', 'slide'];
+function ready(o) {
+  if (o.track) return o.track;
+  const was = { face: FWD, open: 0, slide: [0, 0] };
+  o.free = !o.keys.some(k => k.slide);
+  const rows = o.keys.map(k => FIELDS.flatMap(f => (was[f] = k[f] ?? was[f]))),
+    n = rows.length,
+    U = o.keys.map(k => k.u),
+    // slopes on the way into and out of each key
+    into = rows.map(r => r.map(() => 0)),
+    out = rows.map(r => r.map(() => 0)),
+    gap = i => (n < 2 ? 1 : U[(i + 1) % n] - U[i] + (i === n - 1 ? 1 : 0) || 1);
+  for (let i = 0; i < n && n > 1; i++) {
+    const p = (i + n - 1) % n;
+    rows[i].forEach((v, c) => {
+      const a = (v - rows[p][c]) / gap(p),
+        b = (rows[(i + 1) % n][c] - v) / gap(i);
+      if (o.keys[i].hit) into[i][c] = 2 * a;
+      else if (a * b > 0) into[i][c] = out[i][c] = (2 * a * b) / (a + b);
+    });
+  }
+  return (o.track = { rows, U, into, out, gap, n, now: rows[0].slice() });
+}
+function sample(o, u) {
+  const { rows, U, into, out, gap, n, now } = ready(o);
+  if (n < 2) return rows[0];
+  let i = n - 1;
+  while (i > 0 && U[i] > u) i--;
+  if (U[i] > u) u += 1;
+  const g = gap(U[i] > u ? n - 1 : i),
+    s = max(0, min(1, (u - U[i]) / g)),
+    j = (i + 1) % n,
+    s2 = s * s,
+    s3 = s2 * s,
+    a = 2 * s3 - 3 * s2 + 1,
+    b = (s3 - 2 * s2 + s) * g,
+    c = 3 * s2 - 2 * s3,
+    d = (s3 - s2) * g;
+  for (let q = 0; q < now.length; q++)
+    now[q] = rows[i][q] * a + out[i][q] * b + rows[j][q] * c + into[j][q] * d;
+  return now;
+}
+
+// ---- one body at work. The caller says where its shoulders are and draws the result; everything is in the body's own space: x to its right, y up
+// from the ground, z behind it, 1.8 m tall.
+const own = p => [p[0], p[1], -p[2]];
+export class Worker {
+  constructor(id = 0) {
+    this.id = id;
+    this.t = (id * 0.37) % 1;
+    this.arms = [null, null]; // left, right: what arm() gave for each
+    this.w = [0, 0]; // how much each arm is given over to it
+    this.shut = [-1, -1]; // how thick what each hand holds is; below 0: nothing
+    this.swing = [0, 0];
+    this.lean = this.turn = 0;
+    this.name = null;
+  }
+  // name: of USES. dt; o: { high: the height of what they work at, stands: where a cart is, in this space, as { at, X, Y, Z }, mouth: a point,
+  // by: how far seat.js has moved them, ground(x, z): how high the ground is there over their feet, time: seconds into it, if that is told }.
+  // Leaves in `list` what there is and where ([{ thing, T, open }]), and in `want` what each hand holds, [left, right].
+  begin(name, dt, o = {}) {
+    const U = USES[name];
+    if (name !== this.name) {
+      this.name = name;
+      this.t = U.rests || U.mouth ? 0 : this.t % 1;
+      this.arms = [null, null];
+      this.round = 0;
+    }
+    const long = (U.long ?? 1) * (0.94 + 0.12 * ((this.id * 0.618) % 1));
+    if (o.time !== undefined) this.t = (o.time / long) % 1;
+    else if (dt > 0) {
+      // now and then a breath, before the next one is begun
+      const rest = U.rests && this.t === 0 && noise(this.round * 0.77, this.id, 1951) > 0.72 - U.rests * 0.3;
+      if (rest && (this.stop = (this.stop ?? 0) + dt) < 1.6 + ((this.id * 0.37) % 1)) dt = 0;
+      else {
+        this.stop = 0;
+        this.t += dt / long;
+        if (this.t >= 1) {
+          this.t = U.rests ? 0 : this.t % 1;
+          this.round++;
+        }
+      }
+    }
+    const u = this.t,
+      by = (U.seat && o.by) || [0, 0, 0], // whoever sits elsewhere than the movement has them takes their work along
+      lift = U.high && o.high ? o.high - U.high : by[1];
+    this.use = U;
+    this.want = [null, null];
+    this.list = [];
+    this.hung = [];
+    for (const p of U.things) {
+      const K = THINGS[p.thing],
+        grips = p.grips ?? K.grips,
+        hands = p.hands ?? [1, -1];
+      if (p.hang) {
+        this.hung.push([p.thing, hands[0] > 0 ? 1 : 0]);
+        continue;
+      }
+      if (p.when && (u < p.when[0] || u > p.when[1])) continue;
+      let T,
+        slide = [0, 0],
+        open = 0;
+      if (p.stands) {
+        if (!o.stands) continue;
+        T = o.stands;
+      } else {
+        const v = sample(p, u),
+          end = [v[0] + by[0], v[1] + lift, v[2] - by[2]],
+          from = [v[3] + by[0], v[4] + lift, v[5] - by[2]];
+        if (o.ground && !U.high && end[1] < 0.3) end[1] += o.ground(end[0], -end[2]);
+        T = turned(own(sub(end, from)), own([v[6], v[7], v[8]]));
+        if (U.mouth && o.mouth) {
+          // lifted to the mouth and tipped
+          const [a, b, c, d] = U.mouth,
+            m = smooth(a, b, u) * (1 - smooth(c, d, u)),
+            tip = smooth(b - 0.06, b + 0.05, u) * (1 - smooth(c - 0.04, c + 0.05, u));
+          T = turned([0, 1 - 0.55 * tip, 0.8 * tip], [0, 0, -1]);
+          const e = own(end),
+            to = add(o.mouth, [0, -0.012, -0.012]);
+          for (let i = 0; i < 3; i++) end[i] = e[i] + (to[i] - e[i]) * m;
+          end[2] *= -1;
+          this.sip = tip;
+        }
+        T.at = [0, 0, 0];
+        T.at = sub(own(end), spot(T, K.end));
+        open = v[9];
+        slide = [v[10], v[11]];
+        if (p.free && grips[1]?.free && hands[1]) {
+          const q = nearest(T, grips[1], own(from));
+          slide = [max(grips[0].free[0], min(grips[0].free[1], q)), q];
+        }
+        this.list.push({ thing: p.thing, T, open, to: p.tied === undefined ? null : this.list[p.tied] });
+      }
+      hands.forEach((s, i) => {
+        if (s) this.want[s > 0 ? 1 : 0] = { T, h: grips[i], slide: slide[i], fast: p.stands };
+      });
+    }
+    (U.on ?? []).forEach((q, i) => {
+      if (q) this.want[i ? 0 : 1] = { rest: { at: own([q.at[0], q.at[1] + lift, q.at[2]]), way: own(q.flat), flat: true, r: 0 } }; // prettier-ignore
+    });
+    return this;
+  }
+  // How far the back has to bend and turn for both hands to get there. hinge: where it bends; S: the shoulders, left and right, when it is straight;
+  // reach: how long an arm is. Leaves it in `lean` and `turn`.
+  back(hinge, S, reach, dt) {
+    let lean = this.use.lean ?? 0,
+      turn = 0;
+    const want = this.want.map(
+      q => q && (q.rest?.at ?? spot(q.T, add(q.h.at, q.h.way ?? [0, 1, 0], q.slide))),
+    );
+    // towards the side the work is on
+    const l = want.filter(Boolean);
+    if (l.length && !this.use.walks) {
+      const m = l.reduce((a, p) => add(a, p, 1 / l.length), [0, 0, 0]);
+      turn = max(-0.45, min(0.45, 0.55 * Math.atan2(m[0] - (l.length < 2 ? 0.12 * (want[1] ? 1 : -1) : 0), 0.25 - m[2]))); // prettier-ignore
+    }
+    for (let k = 0; k < 4; k++) {
+      let short = 0;
+      want.forEach((p, i) => {
+        if (p) short = max(short, hypot(...sub(p, bent(S[i], hinge, lean, turn))) - reach * 0.93);
+      });
+      if (short < 0.004) break;
+      lean = min(this.use.most ?? (this.use.walks || this.use.seat ? 0.35 : 0.8), lean + short * 1.5);
+    }
+    const e = dt > 0 && this.set ? 1 - Math.exp(-dt * 14) : 1;
+    this.set = true;
+    this.lean += (lean - this.lean) * e;
+    this.turn += (turn - this.turn) * e;
+  }
+  // The arms. S: where the shoulders are now, left and right; body: as arm() wants it. A hand that cannot get there slides along the handle; if that is
+  // not enough the thing comes to the hand; and from something that cannot come (a cart) the hand lets go.
+  reach(S, body, dt) {
+    const hold = i => {
+      const q = this.want[i];
+      let g = q.rest;
+      if (!g) {
+        g = handle(q.T, q.h, q.slide);
+        const far = hypot(...sub(g.at, S[i])) - (body.upper + body.fore + body.palm) * 0.95;
+        if (far > 0 && q.h.free) {
+          const s = dot(sub(S[i], g.at), g.way) > 0 ? 1 : -1;
+          q.slide = max(q.h.free[0], min(q.h.free[1], q.slide + s * far * 1.3));
+          g = handle(q.T, q.h, q.slide);
+        }
+      }
+      this.shut[i] = g.flat ? -1 : g.r;
+      return (this.arms[i] = arm(S[i], i ? 1 : -1, g, body, this.arms[i]));
+    };
+    for (const i of [0, 1]) if (this.want[i]) hold(i);
+    for (let k = 0; k < 3; k++) {
+      const i = [0, 1]
+        .filter(i => this.want[i]?.T && !this.want[i].fast && this.arms[i].miss > 0.004)
+        .sort((a, b) => this.arms[b].miss - this.arms[a].miss)[0];
+      if (i === undefined) break;
+      const { T } = this.want[i];
+      T.at = add(T.at, this.arms[i].off);
+      for (const j of [0, 1]) if (this.want[j]?.T === T) hold(j);
+    }
+    for (const { T, to } of this.list ?? []) if (to) T.at = spot(to.T, THINGS[to.thing].end);
+    for (const i of [0, 1]) {
+      let on = 0;
+      if (this.want[i]) {
+        const { miss } = this.arms[i];
+        on = miss < 0.05 ? 1 : miss < 0.12 ? (0.12 - miss) / 0.07 : 0;
+      } else if (!this.hung.some(h => h[1] === i)) this.shut[i] = -1;
+      this.w[i] += (on - this.w[i]) * (dt > 0 && this.seen ? 1 - Math.exp(-dt * 11) : 1);
+    }
+    this.seen = true;
+  }
+  // What hangs from hand i, whose fist is round `at` and whose thumb points along `way`: upright, swinging a little behind the hand.
+  hang(thing, i, at, way, dt) {
+    const h = THINGS[thing].grips[0],
+      flat = unit([way[0], 0, way[2]]),
+      fast = dt > 0 && this.hangs?.[i] ? (at[2] - this.hangs[i][2]) / dt : 0,
+      s = (this.sway ??= [0, 0, 0, 0]);
+    // a weight on a short string, pulled by the hand
+    const d = min(dt, 0.05);
+    s[i + 2] += ((-max(-2, min(2, fast)) * 0.16 - s[i]) * 60 - s[i + 2] * 7) * d;
+    s[i] += s[i + 2] * d;
+    (this.hangs ??= [])[i] = at.slice();
+    this.shut[i] = h.r;
+    const Y = unit([0, 1, s[i]]),
+      // its bar goes the way the thumb does
+      a = h.way,
+      T = a[0] ? turned(Y, [flat[2], 0, -flat[0]]) : turned(Y, flat.map(v => v)); // prettier-ignore
+    T.at = [0, 0, 0];
+    T.at = sub(at, spot(T, h.at));
+    this.list.push({ thing, T, open: 0 });
+    return T;
+  }
+}
+// Where p is when the back has bent forward and turned about the hinge.
+export function bent(p, hinge, lean, turn) {
+  const [x, y, z] = sub(p, hinge),
+    c = cos(lean),
+    s = sin(lean),
+    Y = c * y + s * z,
+    Z = c * z - s * y,
+    ct = cos(turn),
+    st = sin(turn);
+  return add(hinge, [ct * x - st * Z, Y, ct * Z + st * x]);
+}
+export { arm, handle, nearest, spot, turned, curl, second, add, sub, dot, mix, unit };

@@ -1,8 +1,10 @@
 // The people of a world as someone walking through sees them: where each one is this moment and what they are at. The world
 // (base/world.js) says who they are, where they live, what work they do and who is on the road. This only gives it a body.
 import { task } from './fieldwork.js';
+import { round as rounds, bring, pace } from './rounds.js';
 import { Crowd, GEAR, WEAR, SKINS } from './crowd.js';
 import { colours } from './homes.js';
+import { outfit, sexOf } from './clothes.js';
 import { hunt } from './pack.js';
 import { hash, smooth } from './random.js';
 import { cartAt, LEADS, LONG } from './carts.js';
@@ -33,7 +35,10 @@ const LOOK = {
   'keeping watch': [0, 0, GEAR.spear],
   'by the fire': [0, 1, GEAR.none],
   'at the door': [0.35, 0, GEAR.none],
+  'on their knees': [0, 1, GEAR.none],
 };
+// Farm work that nobody takes a hoe to.
+const NO_HOE = new Set(['reap', 'glean', 'sow', 'stack', 'thresh']);
 // Where there is room for a ring of people between the houses, 27 m from the middle. to: which ring, and so from which side to begin looking.
 function open(h, to) {
   const kept = (h.rings ??= {});
@@ -59,6 +64,7 @@ export class People {
       list: [],
       fray: new Map(),
       lying: [],
+      fits: new Map(),
       heard: new Map(),
       said: new Map(),
       donkeys: null, // (party) => whether a donkey pulls its cart, in a game that draws donkeys
@@ -68,12 +74,20 @@ export class People {
       uFolk: homes.U.uFolk,
       uFire: homes.U.uFire,
       uBounce: homes.U.uBounce,
+      mat: homes.mat,
     });
     this.brawls = this.crowd.moves ? new Brawl(this) : null;
   }
   // A place to be, for someone doing something during one stretch of the day.
-  // to: which house they have gone to see somebody at; side: of its door, -1 or 1. Comes back as [x, z, whether it is work, what they look at].
-  #spot(p, h, doing, k, { to = 0, side = 0, round = null } = {}) {
+  // to: which house they have gone to see somebody at; side: of its door, -1 or 1. Comes back as
+  // [x, z, whether it is work, what they look at, the corners on the way in, what those lead into, which work in the fields].
+  #spot(
+    p,
+    h,
+    doing,
+    k,
+    { to = 0, side = 0, round = null, at = null, look = null, way = null, within = null } = {},
+  ) {
     const r = i => hash(p.id, k, 880 + i),
       a = r(1) * 6.283;
     switch (doing) {
@@ -91,12 +105,18 @@ export class People {
             h.store.z + 3 * Math.cos(a),
             1,
             [h.store.x, h.store.z],
+            null,
+            null,
             'thresh',
           ]; // nothing to do out there
-        return [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c, 1, null, job.work];
+        // what was cut goes to the store, every third time
+        if (this.crowd.moves?.uses && (job.work === 'reap' || job.work === 'glean') && k % 3 === 2)
+          return [h.store.x + 3.2 * Math.sin(a), h.store.z + 3.2 * Math.cos(a), 1, [h.store.x, h.store.z], null, null, 'stack']; // prettier-ignore
+        return [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c, 1, null, null, null, job.work];
       }
       case 'woodcutter': {
-        if (k % 3 === 0) return [h.pile.x + 1.6, h.pile.z + (r(2) - 0.5) * 2, 1];
+        if (k % 3 === 0)
+          return [h.pile.x + 1.6, h.pile.z + (r(2) - 0.5) * 2, 1, [h.pile.x, h.pile.z], null, null, 'split'];
         const b =
             (h.side > 0 ? 0 : Math.PI) +
             (hash(p.id, Math.floor(k / 3), 890) - 0.5) * 2.4 +
@@ -152,6 +172,13 @@ export class People {
           q = 2.6;
         return [m[0] + Math.cos(c) * q, m[1] + Math.sin(c) * q, 0, m];
       }
+      // Somewhere of a game's own: at, looking at look. way: the corners they pass on their way in from outside;
+      // within: a name for what is inside, so that nobody goes out and in again to get from one spot in it to another.
+      case 'there':
+      case 'on their knees': {
+        const own = ([x, z]) => [x - h.x, z - h.z];
+        return [...own(at), 0, look && own(look), way?.map(own), within];
+      }
       default:
         return [Math.cos(a) * 9, Math.sin(a) * 9, 0];
     }
@@ -170,21 +197,56 @@ export class People {
       was = fire(from);
     if (now === 'travelling' || was === 'travelling') return null;
     const A = this.#spot(p, h, was, k - 1, from),
-      B = this.#spot(p, h, now, k, at),
-      dx = B[0] - A[0],
-      dz = B[1] - A[1],
-      far = Math.hypot(dx, dz),
+      B = this.#spot(p, h, now, k, at);
+    // Whoever is somewhere in the way of these goes round it: h.shut, [{ x, z, r }] from the middle of the place.
+    if (h.shut)
+      for (const q of [A, B])
+        if (!q[4])
+          for (const o of h.shut) {
+            const d = Math.hypot(q[0] - o.x, q[1] - o.z);
+            if (d < o.r)
+              [0, 1].forEach(i => (q[i] = [o.x, o.z][i] + ((q[i] - [o.x, o.z][i]) * o.r) / (d || 1)));
+          }
+    // With corners on the way, only the leg they are on counts.
+    let legs = 0;
+    const same = A[4] && B[4] && A[5] === B[5],
+      path = [A, ...((!same && A[4]) || []).slice().reverse(), ...((!same && B[4]) || []), B];
+    for (let i = 1; i < path.length; i++) legs += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); // prettier-ignore
+    const far = legs,
       gone = (day - t0) * this.secs,
       v = Math.max(1.25, far / (SLOT * this.secs * 0.8)),
       u = far < 0.05 ? 1 : Math.min(1, (gone * v) / far);
-    let x = A[0] + dx * u,
-      z = A[1] + dz * u;
+    let m = u * far,
+      i = 1,
+      l = 0;
+    for (; i < path.length; i++) {
+      l = Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+      if (m <= l || i === path.length - 1) break;
+      m -= l;
+    }
+    const dx = path[i][0] - path[i - 1][0],
+      dz = path[i][1] - path[i - 1][1],
+      part = l ? Math.min(1, m / l) : 1;
+    let x = path[i - 1][0] + dx * part,
+      z = path[i - 1][1] + dz * part;
+    if (h.shut && u < 1 && !A[4] && !B[4])
+      for (const o of h.shut) {
+        const d = Math.hypot(x - o.x, z - o.z);
+        if (d < o.r) [x, z] = [o.x + ((x - o.x) * o.r) / (d || 1), o.z + ((z - o.z) * o.r) / (d || 1)];
+      }
     const inside = now === 'asleep' || now === 'ill';
     if (u >= 1 && inside) {
       if (!this.fray.has(this.id(world, p))) return null;
       return { x: h.x + x, z: h.z + z, yaw: 0, gear: (LOOK[p.job] ?? [0, 0, GEAR.none])[2], doing: now };
     } // hurt or roused from bed, they are still about
-    if (u < 1) {
+    // with real tools the work goes on in rounds, and nobody comes back with empty hands (rounds.js)
+    const uses = this.crowd.moves?.uses && !inside,
+      r = q => hash(p.id, k, 860 + q),
+      hour = day - Math.floor(day),
+      turns = uses && u >= 1 && !B[4] && rounds(p, h, now, B, r, hour),
+      n = turns && pace(turns, gone - far / v, SLOT * this.secs - far / v);
+    if (n) ({ x, z } = n);
+    if (u < 1 || n?.going) {
       for (const m of h.plots.slice(0, h.drawn)) {
         const c = Math.cos(m.yaw),
           s = Math.sin(m.yaw),
@@ -210,11 +272,15 @@ export class People {
     const yaw =
         u < 1
           ? Math.atan2(-dx, -dz)
-          : now === 'by the fire'
-            ? Math.atan2(x, z)
-            : B[3]
-              ? Math.atan2(-(B[3][0] - x), -(B[3][1] - z))
-              : hash(p.id, k, 896) * 6.283,
+          : n && (n.going || !n.look)
+            ? (n.yaw ?? hash(p.id, k + n.i, 896) * 6.283)
+            : n
+              ? Math.atan2(x - n.look[0], z - n.look[1])
+              : now === 'by the fire'
+                ? Math.atan2(x, z)
+                : B[3]
+                  ? Math.atan2(-(B[3][0] - x), -(B[3][1] - z))
+                  : hash(p.id, k, 896) * 6.283,
       L = LOOK[now] ?? [0, 0, GEAR.none];
     return {
       x: h.x + x,
@@ -222,9 +288,10 @@ export class People {
       yaw,
       work: u >= 1 && B[2] ? L[0] : 0,
       sit: u >= 1 ? L[1] : 0,
-      gear: L[2],
+      gear: uses && NO_HOE.has(B[6]) ? GEAR.none : L[2],
       doing: now,
-      task: B[4],
+      task: B[6],
+      act: u < 1 ? (uses && bring([was, A[6]], [now, B[6]], r, hour)) || undefined : n?.act,
     };
   }
   // On the way to where their people go at night, or back from it; nobody sees them while they are there.
@@ -294,21 +361,45 @@ export class People {
     // skin: a whole one of an animal; worn: more of WEAR; wound: 'face' or 'chest'
     if (o.skin) wear |= SKINS[o.skin] ?? 0;
     wear |= (o.worn ?? 0) | (o.wound ? WEAR[o.wound] : 0);
+    const hood = p.hood ?? (d.robe ? 4 : KIND[kin] || +(d.hoods || hash(p.id, 4, 897) < 0.3)),
+      id = (world.tag ?? 0) * 1e5 + p.id;
     return {
-      id: (world.tag ?? 0) * 1e5 + p.id,
+      id,
       p,
       world,
       tall,
       folk: p.dye ?? colours(world, p.folk).dye,
       tone: hash(p.id, 3, 897),
-      hood: p.hood ?? (d.robe ? 4 : KIND[kin] || +(d.hoods || hash(p.id, 4, 897) < 0.3)),
+      hood,
       stoop: kin === 'human' ? 0.02 + 0.28 * smooth(52, 74, a) + (p.health < 0.6 ? 0.15 : 0) : 0,
       work: 0,
       sit: 0,
       ...o,
       gear,
       wear,
+      fit: this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }),
     };
+  }
+  // What they have on (clothes.js): worked out once, and again if their work, their means or their age has moved on. stage.clothes(p, o), given by a game that
+  // wants this: what else it knows of them, as outfit() takes it, asked when they are first met; so how warm it is there decides for good.
+  // p.made: the means they had when their clothes were made, if a game remembers it.
+  // This is asked for everybody in every frame, so whoever is known already must cost next to nothing.
+  fit(world, p, { x, z, hood, armed }) {
+    if (!this.stage.clothes || hood > 1) return undefined;
+    const id = this.id(world, p),
+      age = world.age(p),
+      trade = p.trade ?? p.job,
+      rank = p.rank === undefined ? -1 : Math.round(p.rank * 8),
+      sort = (age < 13 ? 1 : age > 58 ? 2 : 0) + (hood ? 4 : 0) + (armed ? 8 : 0);
+    let f = this.fits.get(id);
+    if (f && f.trade === trade && f.rank === rank && f.sort === sort) return f.fit;
+    if (!f) {
+      if (this.fits.size > 3000) this.fits.clear();
+      this.fits.set(id, (f = { made: p.made ?? p.rank, more: this.stage.clothes(p, { x, z }) }));
+    }
+    const family = p.house ?? Math.min(p.id, p.partner ?? p.id, ...(p.parents ?? []));
+    Object.assign(f, { trade, rank, sort });
+    return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, ...f.more }).fit); // prettier-ignore
   }
   // Everyone near enough to be seen, and the carts and fires of those on the road.
   update(dt, day, st, playing) {
@@ -343,7 +434,8 @@ export class People {
         }
         if (camp) camps.push({ x: cx, y: up(cx, cz), z: cz });
         const cart = ['trade', 'aid', 'founding', 'mend'].includes(c.kind),
-          donkey = cart && !!this.donkeys?.(c);
+          rig = cart && carts.length < 10 ? {} : null,
+          donkey = !!rig && !!this.donkeys?.(c);
         c.who.forEach((id, i) => {
           const p = s.people[id];
           if (!p) return;
@@ -369,12 +461,13 @@ export class People {
             gear: armed || p.job === 'guard' ? GEAR.spear : cart && i === 0 ? GEAR.none : GEAR.pack,
             party: c,
             doing: c.kind,
+            hauls: i === 0 && !donkey ? rig : null, // the hands are on its shafts, where no donkey is between them
           });
         });
-        if (cart && carts.length < 10) {
+        if (rig) {
           const out = -0.35 + 0.8 * side,
             stands = camp ? { x: cx + 2.6, z: cz + 1 } : null;
-          carts.push(cartAt(`${world.set.name ?? ''} cart ${c.id}`, w, out, up, { donkey, camp: stands }));
+          carts.push(Object.assign(rig, cartAt(`${world.set.name ?? ''} cart ${c.id}`, w, out, up, { donkey, camp: stands }))); // prettier-ignore
         }
       }
     }

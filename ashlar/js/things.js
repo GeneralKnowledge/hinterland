@@ -3,6 +3,7 @@
 import { Things as Any } from 'base/things.js';
 import { Mason } from 'base/blocks.js';
 import { DAUB, WOOD, BURNT, STRAW, IRON, EARTH, OLD, cart } from 'base/homes.js';
+import { WORN } from 'base/leftovers.js';
 import { hash } from 'base/random.js';
 import { sample, road, field, waysNear } from './land.js';
 import { realmsNear } from './realm.js';
@@ -191,6 +192,7 @@ const KINDS = {
     },
   },
   cart: { far: 1, make: b => cart(b, 0, 0, 0, 0, { broken: true }) },
+  'cart picked': WORN['cart picked'],
   mile: {
     far: 1,
     make: b =>

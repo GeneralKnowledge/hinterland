@@ -3,7 +3,7 @@
 import { move } from '../js/director.js';
 import { BEGIN, BELL, WEEK, COUNT } from '../js/street/rules.js';
 
-const life = g => g.cities[0].street,
+const life = (g, n) => g.cities[n].street,
   market = d => d % 2 !== 0 && d % WEEK !== COUNT,
   counting = d => ((d % WEEK) + WEEK) % WEEK === COUNT;
 // who: (S, g) => [id, u] somebody and the moment of the street's day; or a moment alone. ok: which days will do. back: seconds before that moment.
@@ -17,10 +17,21 @@ const shot = (name, who, more) => ({
   ease: 'even',
   ...more,
   from(g) {
-    const L = life(g),
+    const L = life(g, more.city ?? 0),
       { st } = g,
       off = g.date() - st.T,
       o = {};
+    if (!L.today) {
+      // a city that nobody has come near yet
+      g.visit({
+        x: L.city.at.x + 186 * Math.cos(L.span[0] + 0.2),
+        z: L.city.at.z + 186 * Math.sin(L.span[0] + 0.2),
+        yaw: 0,
+        pitch: 0,
+      });
+      while (!L.city.built) L.city.tend(0, true);
+      L.tend(true);
+    }
     // the next day of the right kind on which somebody does it
     for (let d = Math.floor(L.street.now) + 1; ; d++) {
       if (more.ok && !more.ok(d)) continue;
@@ -37,7 +48,7 @@ const shot = (name, who, more) => ({
       const m = L.members.find(m => m.id === e[0]);
       if (m) L.where(m, o);
       else o.x = undefined;
-      const at = m ? o : place(L, ...(more.stand?.(L.street) ?? [186, 0.2]));
+      const at = m ? o : place(L, ...(more.stand?.(L.street) ?? [186, S.set.span[0] + 0.2]));
       return { x: at.x, y: at.y, z: at.z, yaw: more.faces ? L.turn('in', at.r, at.a) : at.yaw };
     }
   },
@@ -64,52 +75,71 @@ const when =
       }
   };
 
-export const shots = [
-  shot('oven', 0.115, {
-    faces: true,
-    stand: S => S.front(S.baker, 0.5, 0.5),
-    cam: [{ at: [-3.5, 1.7, 6], look: [0, 1.3, 0], fov: 48 }],
-  }),
-  shot(
-    'slops',
-    when(w => w[5]?.bucket, { stay: 2 }),
-    { cam: move.push({ on: 'one', size: 5, by: 0.8, side: 60, rise: 6, fov: 45 }) },
-  ),
-  shot('bread', 0.185, {
-    faces: true,
-    stand: S => S.front(S.baker, 0.5, 1),
-    cam: [{ at: [4.5, 1.8, 6], look: [0, 1.1, 0.5], fov: 48 }],
-  }),
-  shot(
-    'hawker',
-    when(w => w[5]?.tray && w[0] > 0.2, { stay: 3 }),
-    { cam: move.push({ on: 'one', size: 3, side: 25, rise: 2, fov: 35 }) },
-  ),
-  shot(
-    'porter',
-    when(w => w[5]?.load === 'grain' && w[1] - w[0] > 0.02, { k: 0.8 }),
-    { cam: move.track({ on: 'one', size: 3.6, side: 35, rise: 3, fov: 35 }) },
-  ),
-  shot('market', 0.36, {
-    ok: market,
-    stand: () => [186, 0.3],
-    cam: [{ at: [0, 5, 16], look: [0, 0.5, -10], fov: 50 }],
-  }),
-  shot('count', when((w, p, S) => S.of(p).trade === 'reckoner' && w[0] > 0.26 && w[4] === 'idle-talking', { stay: 2 }), { ok: counting, cam: move.push({ on: 'one', size: 6, side: 120, rise: 5, fov: 40 }) }), // prettier-ignore
-  shot(
-    'beggar',
-    when(w => w[5]?.begs, { stay: 300 }),
-    { cam: move.push({ on: 'one', part: 'knees', size: 2.6, side: 25, rise: 5, fov: 40 }) },
-  ),
-  shot('lord', when((w, p, S) => S.s.busy[p.id] === 2 && S.rank(S.of(p)) === 'seat' && w[4] === 'idle-foldarms', { k: 0.6 }), { cam: move.track({ on: 'one', size: 4, side: 25, rise: 3, fov: 38 }) }), // prettier-ignore
-  shot(
-    'raker',
-    when(w => w[4] === 'shovel-dig' && w[0] > 0.25, { stay: 4 }),
-    { cam: move.push({ on: 'one', size: 4, side: 50, rise: 6, fov: 40 }) },
-  ),
-  shot('evening', 0.785, {
-    stand: () => [186, 0.2],
-    cam: [{ at: [0, 2.2, 8], look: [0, 1.6, -10], fov: 50 }],
-  }),
-  shot('watch', when((w, p, S) => w[5]?.light && w[0] > BELL && p.id === S.s.watch[0], { k: 0.4 }), { cam: move.track({ on: 'one', size: 4.5, side: 30, rise: 3, fov: 38 }) }), // prettier-ignore
-];
+// In the first city or the second.
+export const shotsOf = city =>
+  [
+    [
+      'oven',
+      0.115,
+      {
+        faces: true,
+        stand: S => S.front(S.baker, 0.5, 0.5),
+        cam: [{ at: [-3.5, 1.7, 6], look: [0, 1.3, 0], fov: 48 }],
+      },
+    ],
+    [
+      'slops',
+      when(w => w[5]?.bucket, { stay: 2 }),
+      { cam: move.push({ on: 'one', size: 5, by: 0.8, side: 60, rise: 6, fov: 45 }) },
+    ],
+    [
+      'bread',
+      0.185,
+      {
+        faces: true,
+        stand: S => S.front(S.baker, 0.5, 1),
+        cam: [{ at: [4.5, 1.8, 6], look: [0, 1.1, 0.5], fov: 48 }],
+      },
+    ],
+    [
+      'hawker',
+      when(w => w[5]?.tray && w[0] > 0.2, { stay: 3 }),
+      { cam: move.push({ on: 'one', size: 3, side: 25, rise: 2, fov: 35 }) },
+    ],
+    [
+      'porter',
+      when(w => w[5]?.load === 'grain' && w[1] - w[0] > 0.02, { k: 0.8 }),
+      { cam: move.track({ on: 'one', size: 3.6, side: 35, rise: 3, fov: 35 }) },
+    ],
+    [
+      'market',
+      0.36,
+      {
+        ok: market,
+        stand: S => [186, S.set.span[0] + 0.3],
+        cam: [{ at: [0, 5, 16], look: [0, 0.5, -10], fov: 50 }],
+      },
+    ],
+    ['count', when((w, p, S) => S.of(p).trade === 'reckoner' && w[0] > 0.26 && w[4] === 'idle-talking', { stay: 2 }), { ok: counting, cam: move.push({ on: 'one', size: 6, side: 120, rise: 5, fov: 40 }) }], // prettier-ignore
+    [
+      'beggar',
+      when(w => w[5]?.begs, { stay: 300 }),
+      { cam: move.push({ on: 'one', part: 'knees', size: 2.6, side: 25, rise: 5, fov: 40 }) },
+    ],
+    ['lord', when((w, p, S) => S.s.busy[p.id] === 2 && S.rank(S.of(p)) === 'seat' && w[4] === 'idle-foldarms', { k: 0.6 }), { cam: move.track({ on: 'one', size: 4, side: 25, rise: 3, fov: 38 }) }], // prettier-ignore
+    [
+      'raker',
+      when(w => w[4] === 'rake' && w[0] > 0.25, { stay: 4 }),
+      { cam: move.push({ on: 'one', size: 4, side: 50, rise: 6, fov: 40 }) },
+    ],
+    [
+      'evening',
+      0.785,
+      {
+        stand: S => [186, S.set.span[0] + 0.2],
+        cam: [{ at: [0, 2.2, 8], look: [0, 1.6, -10], fov: 50 }],
+      },
+    ],
+    ['watch', when((w, p, S) => w[5]?.light && w[0] > BELL && p.id === S.s.watch[0], { k: 0.4 }), { cam: move.track({ on: 'one', size: 4.5, side: 30, rise: 3, fov: 38 }) }], // prettier-ignore
+  ].map(([name, who, more]) => shot(name, who, { city, ...more }));
+export const shots = shotsOf(0);

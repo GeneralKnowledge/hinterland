@@ -37,6 +37,8 @@ const SHORT = {
   carrots: 'The ground is as hard as a table. The carrots are there. They are only very short.',
   milk: 'It turns so quickly, in this weather. By the time it is here it is an opinion.',
   cheese: 'The cows are dry. It will come back. It is not a thing one can talk a cow into.',
+  onions: 'They have gone soft. One went, and told the others.',
+  cabbages: 'It was the caterpillars. They are very beautiful, in the end, and that is no help at all.',
   honey: 'The bees have not been right.',
   wax: 'It has all gone into candles, and the candles have gone where candles go.',
   mushrooms: 'It has not rained. That is the whole story, with mushrooms.',
@@ -236,9 +238,11 @@ export class Sheds {
   gossip(a) {
     const { folk, needs } = this,
       p = folk.person(a.who),
+      seen = this.w.strays.gossip(a),
       own = p && needs.s.sheds.some(o => o.who === p.id && !o.over && o.n >= 1 && ['grain', 'loot'].includes(o.holds)), // prettier-ignore
       k = p && folk.knows(p)[0],
       other = k && folk.at(a.node).find(q => q.name === k.name);
+    if (seen) return seen;
     if (other && folk.tie(p, other) > 0.5 && a.how !== 'you')
       return ['Nothing. Nothing at all. Why do you ask? Has somebody said something?'];
     if (k) {

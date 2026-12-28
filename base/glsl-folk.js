@@ -19,6 +19,9 @@ vec3 lit(vec3 alb,vec3 n,vec3 face,vec3 p,float soft){
 export const homeV = /* glsl */ `
 ${COMMON}
 uniform float uHorizon;attribute vec4 aFace,aMat;varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
+#ifdef COATS
+attribute vec4 aCoat;flat varying vec4 vC; // an animal: where its colours begin, how much of it is pied, whose mark it wears (0: nobody's), a number of its own
+#endif
 void main(){
   vec3 lp=position,ln=normal;vL=lp;
   #ifdef USE_INSTANCING
@@ -27,12 +30,19 @@ void main(){
   #ifdef FLAG
   float k=max(0.,-lp.y);lp.z+=k*k*.10*(uGust*1.4+.5*sin(uTime*1.7+k*1.4+aMat.z*9.)*(.3+uGust))+.05*k*sin(uTime*4.1-k*3.);lp.x+=k*.05*sin(uTime*1.1+aMat.z*20.);
   #endif
-  vec4 wp=modelMatrix*vec4(lp,1.);vP=wp.xyz;vN=mat3(modelMatrix)*ln;vF=aFace;vM=aMat;vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
+  vec4 wp=modelMatrix*vec4(lp,1.);vP=wp.xyz;vN=mat3(modelMatrix)*ln;vF=aFace;vM=aMat;
+  #ifdef COATS
+  vC=aCoat;
+  #endif
+  vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
 }`;
 export const homeF = /* glsl */ `
 ${FRAG}
 ${LIT}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FOLKS];uniform float uHome;
+#ifdef COATS
+flat varying vec4 vC;uniform vec3 uMarks[16];
+#endif
 uniform float uBare; // how much mud has come off the walls
 uniform vec3 uOld,uDaub; // the colour of the old stone here, and of the mud people build with
 ${SIGNS}
@@ -84,11 +94,18 @@ void main(){
     float h=hash12(i+sd*29.),lost=smoothstep(.60,.78,n1.y*.55+n2.y*.45);alb=uOld*mix(.72,1.15,h*.5+n1.x*.5)*(.80+.4*n3.x);alb*=.40+.60*smoothstep(.0,.035+.05*n2.x,w);alb*=mix(1.,.80,lost);bump=(n2.zw-.5)*(.5+.7*lost)*near+(n3.zw-.5)*.35*near;
     float c=h>.80&&w>.0?carve(uv+.5*h,.9,sd):0.;alb*=1.-.45*c*(1.-lost);alb=mix(alb,alb*vec3(.62,.58,.55),foot*.6*smoothstep(.3,.7,n1.x));}
   else if(id<8.5){alb=mix(vec3(.085,.058,.034),vec3(.15,.105,.062),n2.x)*(.7+.6*n3.x);bump=(n2.zw-.5)*.8;}
+  #ifdef COATS
+  else{ // hide, wool and feathers
+    int slot=int(id-9.5),k=slot+int(vC.x+.5);alb=uFolk[k];vec4 h1=texture2D(tN,uv*.42+vC.w*vec2(7.3,3.1));if(slot==0&&vC.y>0.)alb=mix(alb,uFolk[k+1],smoothstep(.02,.05,vC.y-1.+h1.x*.8+h1.y*.4));
+    if(vC.z>.5&&g.y>.1){float m=length(vec2(vL.x,vL.z-.33*vL.y))/(.17*vL.y);alb=mix(alb,uMarks[int(vC.z-.5)]*1.25,(1.-smoothstep(.75,.95,m+.25*(n2.x-.5)))*.85);}
+    alb*=.78+.26*n2.x+.2*n3.x;bump=(n3.zw-.5)*.5*near;soft=.6;}
+  #else
   else{int k=int(id-9.5);float kf=vM.w>0.?vM.w-1.:float(k);alb=uFolk[k];vec2 q=uv/vF.zw*vec2(1.,2.)-vec2(0.,1.);q.y*=vF.w/vF.z*.5;
     #ifdef FLAG
     q=vec2(vL.x/.5,(vL.y+1.15)/.5);
     #endif
     float s=vM.w>0.?signOf(q,kf):1.;alb=mix(alb,dot(alb,vec3(.33))<.085&&kf>.5&&kf<1.5?vec3(.40,.17,.06):dot(alb,vec3(.33))>.3?vec3(.10,.07,.06):vec3(.55,.50,.36),1.-smoothstep(-.02,.02,s));alb*=.75+.5*n1.x;alb*=.94+.10*sin(uv.x*300.)*sin(uv.y*300.)*near;soft=1.;}
+  #endif
   if(vM.w>0.&&id<9.5&&d<60.&&abs(g.y)<.6&&vL.y<2.6){vec2 k=scrawl(uv,sd);vec3 ink=k.y<1.?vec3(.025,.022,.02):k.y<2.?vec3(.30,.085,.035):vec3(.55,.53,.47);alb=mix(alb,ink,k.x*.8*(1.-smoothstep(30.,60.,d)));}
   n=normalize(n+t*bump.x+b*bump.y);vec3 c=lit(alb,n,g,vP,soft)*(1.-.35*foot*step(id,4.));if(glint>0.){c+=uLightCol*pow(sat(dot(n,normalize(uLight+V))),22.)*glint*.10*softSand(vP.xz,vP.y+uCam.y)+skyAt(reflect(-V,n))*glint*.05;}gl_FragColor=vec4(film(air(c,vP)),1.);
 }`;

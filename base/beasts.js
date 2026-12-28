@@ -1,66 +1,11 @@
 // Animals on four legs that mind their own business: deer that graze, look up and are gone; wolves that keep level with a walker
-// after dark and never come closer, unless a game lets them (`hunt`). Each is a body, a head on a neck and four legs, drawn all together.
-import * as THREE from './vendor/three.module.min.js';
-import { all, skin, capsule as cap, egg } from './forms.js';
+// after dark and never come closer, unless a game lets them (`hunt`). How they look is in bodies.js.
 import { hash } from './random.js';
-import { homeV, homeF } from './glsl-folk.js';
+import { Bodies } from './bodies.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
-  DYE = 10,
-  COATS = [0x45301d, 0x8d7a5c, 0x3b3a38, 0x6f6a5f]; // a deer's back and belly, a wolf's
-// tall: height at the hip; long: half the body. The head hangs from `neck`, the legs from hip and shoulder.
-const KINDS = {
-  deer: {
-    tall: 0.98,
-    long: 0.5,
-    wide: 0.2,
-    coat: DYE,
-    under: DYE + 1,
-    neck: [0, 1.12, -0.52],
-    up: 0.1,
-    down: 1.75,
-    walk: 0.9,
-    run: 9.5,
-    legs: [0.15, 0.42, 0.44],
-    head: k => [
-      cap([0, 0, 0.02], [0, 0.5, -0.2], 0.12, 0.075),
-      cap([0, 0.52, -0.2], [0, 0.42, -0.5], 0.085, 0.045),
-      cap([-0.05, 0.58, -0.17], [-0.17, 0.66, -0.12], 0.03, 0.02),
-      cap([0.05, 0.58, -0.17], [0.17, 0.66, -0.12], 0.03, 0.02),
-      ...(k
-        ? [-1, 1].flatMap(s => [
-            cap([s * 0.04, 0.6, -0.2], [s * 0.2, 0.86, -0.06], 0.02, 0.016),
-            cap([s * 0.2, 0.86, -0.06], [s * 0.26, 1.14, -0.2], 0.018, 0.012),
-            cap([s * 0.12, 0.74, -0.12], [s * 0.15, 0.86, -0.3], 0.016, 0.01),
-            cap([s * 0.21, 0.9, -0.07], [s * 0.36, 1.06, -0.02], 0.016, 0.01),
-            cap([s * 0.23, 1.0, -0.13], [s * 0.15, 1.16, -0.1], 0.014, 0.01),
-          ])
-        : []),
-    ],
-    tail: [cap([0, 1.12, 0.56], [0, 0.98, 0.64], 0.05, 0.03)],
-  },
-  wolf: {
-    tall: 0.66,
-    long: 0.42,
-    wide: 0.15,
-    coat: DYE + 2,
-    under: DYE + 3,
-    neck: [0, 0.74, -0.44],
-    up: 0.75,
-    down: 1.2,
-    walk: 1.3,
-    run: 8,
-    legs: [0.11, 0.36, 0.34],
-    head: () => [
-      cap([0, 0, 0.05], [0, 0.26, -0.12], 0.13, 0.1),
-      egg([0, 0.29, -0.17], [0.1, 0.09, 0.12]),
-      cap([0, 0.27, -0.24], [0, 0.23, -0.4], 0.055, 0.034),
-      cap([-0.05, 0.36, -0.12], [-0.075, 0.46, -0.1], 0.032, 0.01),
-      cap([0.05, 0.36, -0.12], [0.075, 0.46, -0.1], 0.032, 0.01),
-    ],
-    tail: [cap([0, 0.7, 0.46], [0, 0.42, 0.72], 0.06, 0.035)],
-  },
-};
+  COATS = { deer: [[0x45301d, 0x8d7a5c]], wolf: [[0x3b3a38, 0x6f6a5f]] },
+  PACE = { deer: { walk: 0.9, run: 9.5 } };
 export class Beasts {
   // land: { h(x, z), trunks(x, z, r): [{ x, z }], dark(): 0..1 how dark it is, home(i, j): whether a herd lives in that square of 420 m, or where: { x, z } }
   // hunt, for a game where wolves are to be feared and deer can be hunted: { fire(x, z): how far the nearest fire is, bite(b, n), brave: 0..1 how
@@ -68,62 +13,12 @@ export class Beasts {
   hunt = null;
   dead = [];
   constructor(stage, homes, land) {
-    const coats = Array.from({ length: 16 }, (_, i) => new THREE.Color(COATS[i % 4])),
-      mat = stage.mat(homeV, homeF, { ...homes.U, uFolk: { value: coats } }, { defines: { FOLKS: 16 } });
     this.stage = stage;
     this.land = land;
     this.herds = new Map();
     this.pack = null;
     this.packIn = 40;
-    this.at = { x: 0, y: 0, z: 0 };
-    this.sets = {};
-    for (const [name, K] of Object.entries(KINDS)) {
-      const { tall: h, long: l, wide: w } = K,
-        coat = ([, y], n) => ({ mat: n[1] < -0.55 ? K.under : K.coat, u: 0.3, v: y }),
-        geo = (parts, cell) =>
-          all(skin({ parts, cell, melt: 0.09, most: 0.02, mark: coat, seed: 0.4 })).geometry;
-      const body = geo(
-          [
-            egg([0, h + 0.1, -l * 0.62], [w * 1.08, 0.25 * h + 0.03, l * 0.55]),
-            egg([0, h + 0.1, 0], [w, 0.23 * h, l * 0.9]),
-            egg([0, h + 0.12, l * 0.7], [w * 1.05, 0.24 * h, l * 0.5]),
-            ...K.tail,
-          ],
-          0.055,
-        ),
-        leg = geo(
-          [
-            cap([0, 0.05, 0], [0, -h * 0.42, 0.03], 0.085 * h + 0.01, 0.045 * h),
-            cap([0, -h * 0.42, 0.03], [0, -h * 0.93, -0.02], 0.036 * h + 0.004, 0.028 * h),
-            cap([0, -h * 0.93, -0.02], [0, -h * 0.98, -0.06], 0.036 * h, 0.03 * h),
-          ],
-          0.035,
-        );
-      const set = (g, n) => {
-        const m = new THREE.InstancedMesh(g, mat, n);
-        m.count = 0;
-        m.visible = false;
-        m.frustumCulled = false;
-        m.renderOrder = 1;
-        stage.put(m, this.at);
-        return m;
-      };
-      this.sets[name] = {
-        K,
-        body: set(body, 24),
-        leg: set(leg, 96),
-        heads: [
-          set(geo(K.head(false), 0.032), 24),
-          name === 'deer' ? set(geo(K.head(true), 0.024), 8) : null,
-        ],
-      };
-    }
-    this.m = new THREE.Matrix4();
-    this.b = new THREE.Matrix4();
-    this.q = new THREE.Quaternion();
-    this.e = new THREE.Euler(0, 0, 0, 'YXZ');
-    this.p = new THREE.Vector3();
-    this.s = new THREE.Vector3(1, 1, 1);
+    this.bodies = new Bodies(stage, homes.U, COATS, { h: land.h });
   }
   #beast(kind, x, z, k) {
     return {
@@ -136,7 +31,7 @@ export class Beasts {
       step: k * 9,
       low: 0.5,
       size: 0.86 + 0.24 * k,
-      stag: kind === 'deer' && k > 0.8,
+      head: +(kind === 'deer' && k > 0.8), // a stag
       goal: null,
       wait: 6 * k,
       seed: k,
@@ -203,7 +98,7 @@ export class Beasts {
         for (const b of h.list) b.goal = null;
       }
       for (const b of h.list) {
-        const K = KINDS.deer;
+        const K = PACE.deer;
         let v = 0,
           to = b.yaw,
           low = 1;
@@ -243,7 +138,7 @@ export class Beasts {
       if (Math.hypot(b.x - who.x, b.z - who.z) < 260) out.push(b);
     }
     if (this.dead.length && (this.dead[0].gone > 900 || this.dead.length > 8)) this.dead.shift();
-    this.#draw(out);
+    this.bodies.draw(out);
     this.shown = out;
   }
   // Three or four of them, after dark, some way off to one side. They stop when one stops, and look.
@@ -468,80 +363,5 @@ export class Beasts {
     b.y += (land.h(b.x, b.z) - b.y) * (1 - Math.exp(-dt * 14));
     b.low += (low - b.low) * (1 - Math.exp(-dt * (low < b.low ? 5 : 1.6)));
     b.step += dt * (b.v < 3 ? b.v * 4.2 : 11 + b.v * 0.4);
-  }
-  #draw(list) {
-    const { at, m, b: B, q, e, p, s } = this,
-      n = {};
-    at.x = Math.round(this.stage.eye.x);
-    at.y = Math.round(this.stage.eye.y);
-    at.z = Math.round(this.stage.eye.z);
-    for (const k in this.sets) n[k] = [0, 0, 0];
-    for (const o of list) {
-      const S = this.sets[o.kind],
-        { K } = S,
-        c = n[o.kind];
-      if (c[0] >= 24) continue;
-      const run = Math.min(1, Math.max(0, (o.v - 2.6) / 3)),
-        t = o.step,
-        g = 0.6,
-        sl = Math.atan2(
-          this.land.h(o.x - Math.sin(o.yaw) * g, o.z - Math.cos(o.yaw) * g) -
-            this.land.h(o.x + Math.sin(o.yaw) * g, o.z + Math.cos(o.yaw) * g),
-          2 * g,
-        ),
-        hop = run * Math.max(0, Math.sin(t)) * 0.32;
-      if (o.fall)
-        B.compose(
-          p.set(o.x - at.x, o.y - at.y + K.wide * o.size * o.fall * 0.9, o.z - at.z),
-          q.setFromEuler(e.set(sl, o.yaw, 1.5 * o.fall)),
-          s.setScalar(o.size),
-        );
-      else
-        B.compose(
-          p.set(o.x - at.x, o.y - at.y + hop, o.z - at.z),
-          q.setFromEuler(e.set(sl * 0.9 + run * 0.16 * Math.cos(t), o.yaw, o.bank)),
-          s.setScalar(o.size),
-        );
-      S.body.setMatrixAt(c[0]++, B);
-      const antlers = o.stag && S.heads[1] && c[2] < 8,
-        H = S.heads[+antlers],
-        nod =
-          K.up +
-          (K.down - K.up) * o.low +
-          (o.low > 0.6 ? 0.05 * Math.sin(t * 0.6 + performance.now() / 260 + o.seed * 9) : 0) +
-          run * 0.35;
-      m.compose(p.set(...K.neck), q.setFromEuler(e.set(-nod, 0, 0)), s.setScalar(1));
-      m.premultiply(B);
-      H.setMatrixAt(antlers ? c[2]++ : c[1]++, m);
-      const [w, f, r] = K.legs,
-        amp = Math.min(0.55, o.v * 0.3) * (1 - run) + run * 0.85;
-      for (let i = 0; i < 4; i++) {
-        const front = i < 2,
-          side = i % 2 ? 1 : -1,
-          ph = run ? (front ? 0 : 2.5) + side * 0.25 : front === side > 0 ? 0 : Math.PI;
-        m.compose(
-          p.set(side * w, K.tall, front ? -f : r),
-          q.setFromEuler(e.set(amp * Math.sin(t + ph), 0, 0)),
-          s.setScalar(1),
-        );
-        m.premultiply(B);
-        S.leg.setMatrixAt((c[0] - 1) * 4 + i, m);
-      }
-    }
-    for (const k in this.sets) {
-      const S = this.sets[k],
-        c = n[k];
-      for (const [M, v] of [
-        [S.body, c[0]],
-        [S.leg, c[0] * 4],
-        [S.heads[0], c[1]],
-        [S.heads[1], c[2]],
-      ])
-        if (M) {
-          M.count = v;
-          M.visible = v > 0;
-          if (v) M.instanceMatrix.needsUpdate = true;
-        }
-    }
   }
 }

@@ -27,6 +27,7 @@ const LOOK = {
   merchant: [0, 0, GEAR.none],
   'keeping watch': [0, 0, GEAR.spear],
   'by the fire': [0, 1, GEAR.none],
+  'at the door': [0.35, 0, GEAR.none],
 };
 export class People {
   // land: { up(x, z) what is underfoot there, posts: [{ world, road, at(i) }] where crossings are kept, clear(x, z) whether one can camp there }. day: seconds in one.
@@ -52,7 +53,8 @@ export class People {
     });
   }
   // A place to be, for someone doing something during one stretch of the day.
-  #spot(p, h, doing, k) {
+  // to: which house they have gone to see somebody at.
+  #spot(p, h, doing, k, to = 0) {
     const r = i => hash(p.id, k, 880 + i),
       a = r(1) * 6.283;
     switch (doing) {
@@ -100,10 +102,22 @@ export class People {
       case 'ill': {
         const m =
           h.plots[
-            (p.partner ? Math.min(p.id, p.partner) : p.parents[0] ? Math.min(...p.parents) : p.id) %
+            (p.house ??
+              (p.partner ? Math.min(p.id, p.partner) : p.parents[0] ? Math.min(...p.parents) : p.id)) %
               Math.max(1, Math.min(h.plots.length, h.drawn ?? 3))
           ];
         return [m.x - Math.sin(m.yaw) * (m.d / 2 + 0.3), m.z - Math.cos(m.yaw) * (m.d / 2 + 0.3), 0];
+      }
+      case 'at the door':
+      case 'visiting': {
+        const m = h.plots[to % Math.max(1, Math.min(h.plots.length, h.drawn ?? 3))],
+          b = m.d / 2 + 1.5,
+          c = (hash(p.id, 6, 880) - 0.5) * 2.4;
+        return [
+          m.x - Math.sin(m.yaw) * b + Math.cos(m.yaw) * c,
+          m.z - Math.cos(m.yaw) * b - Math.sin(m.yaw) * c,
+          0,
+        ];
       }
       default:
         return [Math.cos(a) * 9, Math.sin(a) * 9, 0];
@@ -117,11 +131,13 @@ export class People {
       k = Math.floor((day + off) / SLOT),
       t0 = k * SLOT - off,
       fire = q => (q.k === undefined ? q.doing : 'by the fire'),
-      now = fire(world.where(p, t0 + 1e-4)),
-      was = fire(world.where(p, t0 - SLOT * 0.5));
+      at = world.where(p, t0 + 1e-4),
+      from = world.where(p, t0 - SLOT * 0.5),
+      now = fire(at),
+      was = fire(from);
     if (now === 'travelling' || was === 'travelling') return null;
-    const A = this.#spot(p, h, was, k - 1),
-      B = this.#spot(p, h, now, k),
+    const A = this.#spot(p, h, was, k - 1, from.to),
+      B = this.#spot(p, h, now, k, at.to),
       dx = B[0] - A[0],
       dz = B[1] - A[1],
       far = Math.hypot(dx, dz),

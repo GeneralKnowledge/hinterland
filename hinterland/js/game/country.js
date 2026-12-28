@@ -15,6 +15,7 @@ import { City } from '../city.js';
 import { Wayfarers } from '../wayfarers.js';
 import { Homesteads } from '../homesteads.js';
 import { tidy } from '../steading.js';
+import { pastured } from '../homesteads/bounds.js';
 import { Outskirts, nobody } from '../outskirts.js';
 import { Arena } from '../arena.js';
 
@@ -78,7 +79,7 @@ export function country(g) {
     [ring, () => Math.hypot(eye.x - RING.x, eye.z - RING.z) < 5000 + 2 * lift()],
   ]);
   const lands = [...near.keys()];
-  swept.test = tidy;
+  swept.test = (x, z) => tidy(x, z) || pastured(x, z);
   // Nobody lives alone right beside a city, a farm on the road or a gang.
   nobody.test = (x, z) =>
     CITIES.some(c => Math.hypot(x - c.x, z - c.z) < c.flat + 25) ||

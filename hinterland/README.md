@@ -43,6 +43,8 @@ is never on the map and nothing says where it is.
   `film/lads_sound.py`; `tools/film.mjs` takes it.
 - `js/lone.js` says where fishermen, hunters, charcoal burners and millers live, and clears the ground and treads the paths there. `js/loners.js` is who they are and
   what they do all day: `where(e, i, day)` follows from the hour alone. Whoever is killed stays dead (`killed alone` in the ledger), and somebody else moves in 45 days later.
+- The year: `season(g.date())` from `base/season.js`, a year of 96 days. Fields rotate through three courses, so in any week some strips are green, some
+  gold or bare and some resting; `base/fieldwork.js` says who has what to do there. How much food a harvest gives is still `base/trade.js` and `base/world.js`, and does not ask the strips.
 - `js/commons.js` (`g.commons`) is what a place has for everybody: oven, dovecote, stocks, pound, hay, scarecrows, signposts where roads part, what
   the cities' notice boards say, and the bells at dusk (`DUSK`). `near(kind, x, z, r)` says where any of it stands; `'hives'` is room kept for some.
   `js/streets.js` puts signs, fountains, latrines, dyed cloth, carts and boards in a city's streets. The things themselves are in `base/oldways.js`.

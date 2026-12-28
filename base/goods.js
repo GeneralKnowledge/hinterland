@@ -956,15 +956,42 @@ const lilies = (b, open) => {
     }
 };
 // A rock that water has rolled and ground until it had no corners left.
-const worn = (b, r, k) => {
+const worn = (b, r, k, x = 0, y = 0, z = 0) => {
   const h = q => hash(k, q, 1296),
-    long = 1 + 0.35 * h(1),
-    seed = h(2);
-  for (let i = 0; i < 3; i++) {
-    const o = { ...S, solid: i === 0 && r > 0.35, yaw: i * 1.0472 + 0.2 * h(3 + i), seed };
-    b.block(0, -r * 0.5, 0, r * 1.75 * long, r * 0.72, r * 1.35, { ...o, tx: 0.9, tz: 0.86 });
-    b.block(0, r * 0.22, 0, r * 1.57 * long, r * (0.24 + 0.08 * h(6 + i)), r * 1.16, { ...o, solid: false, tx: 0.55, tz: 0.5 }); // prettier-ignore
-  }
+    N = 11,
+    M = 6,
+    [A, H, D] = [r * (1 + 0.3 * h(1)), r * 0.62, r * (0.72 + 0.16 * h(2))],
+    turn = 6.283 * h(3);
+  // round, but flatter on top and under than a ball, and a little out of true
+  const at = (i, j) => {
+    const a = ((i % N) / N) * 6.283,
+      e = (j / M - 0.5) * 3.1416,
+      q = Math.max(0, Math.cos(e)) ** 0.7,
+      u = 1 + 0.1 * Math.sin(a * 2 + 6 * h(4)) + 0.07 * Math.sin(a * 3 + 6 * h(5)),
+      [px, pz] = [Math.cos(a) * q * u * A, Math.sin(a) * q * u * D],
+      v = Math.sign(e) * Math.abs(Math.sin(e)) ** 0.85;
+    return [
+      px * Math.cos(turn) - pz * Math.sin(turn),
+      v * H * (1 + (0.16 * px) / A) - 0.1 * r,
+      px * Math.sin(turn) + pz * Math.cos(turn),
+    ];
+  };
+  const point = (i, j) => {
+    const p = at(i, j),
+      n = [p[0] / A ** 2, (p[1] + 0.1 * r) / H ** 2, p[2] / D ** 2],
+      l = Math.hypot(...n) || 1;
+    b.p.push(p[0] + x, p[1] + y, p[2] + z);
+    b.n.push(...n.map(q => q / l));
+    b.f.push(p[0], p[1], 90, 90);
+    b.m.push(STONE, -4, h(6), 0);
+  };
+  for (let j = 1; j < M; j++)
+    // the lowest ring is never seen
+    for (let i = 0; i < N; i++) {
+      for (const [u, v] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) point(i + u, j + v); // prettier-ignore
+    }
+  if (r > 0.35)
+    b.solidOnly([-H, H * 0.7].flatMap(t => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + u * D * 0.8, y + t, z + v * D * 0.8]))); // prettier-ignore
 };
 // A dead trunk with nothing left on it but stumps of boughs, H high. hole: how high up the way into it is.
 const HOLE = 2.7;
@@ -1030,15 +1057,15 @@ Object.assign(KINDS, {
     far: 1,
     make: b => {
       worn(b, 0.55, 44);
-      worn(put(b, 0.8, -0.05, 0.45, 1), 0.36, 45);
-      worn(put(b, -0.65, -0.05, 0.6, 2), 0.24, 46);
+      worn(b, 0.36, 45, 0.8, -0.05, 0.45);
+      worn(b, 0.24, 46, -0.65, -0.05, 0.6);
     },
   },
   cobble: {
     make: b => {
       worn(b, 0.3, 47);
-      worn(put(b, 0.5, -0.03, 0.2, 1), 0.22, 48);
-      worn(put(b, 0.1, -0.03, 0.55, 2), 0.18, 49);
+      worn(b, 0.22, 48, 0.5, -0.03, 0.2);
+      worn(b, 0.18, 49, 0.1, -0.03, 0.55);
     },
   },
   snag1: { far: 1, make: b => trunk(b, 4.6, 0.19, 1) },

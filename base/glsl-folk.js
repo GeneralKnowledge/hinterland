@@ -96,7 +96,7 @@ void main(){
   else if(id<8.5){alb=mix(vec3(.085,.058,.034),vec3(.15,.105,.062),n2.x)*(.7+.6*n3.x);bump=(n2.zw-.5)*.8;}
   #ifdef COATS
   else{ // hide, wool and feathers
-    int slot=int(id-9.5),k=slot+int(vC.x+.5);alb=uFolk[k];vec4 h1=texture2D(tN,uv*.42+vC.w*vec2(7.3,3.1));if(slot==0&&vC.y>0.)alb=mix(alb,uFolk[k+1],smoothstep(.02,.05,vC.y-1.+h1.x*.8+h1.y*.4));
+    int slot=int(id-9.5),k=slot+int(vC.x+.5);alb=uFolk[k];vec4 h1=texture2D(tN,uv*.42+vC.w*vec2(7.3,3.1));if(slot==0&&vC.y>0.)alb=mix(alb,uFolk[k+1],smoothstep(.0,.03,(vC.y-.5)*.6-.6+h1.x*.8+h1.y*.4));
     if(vC.z>.5&&g.y>.1){float m=length(vec2(vL.x,vL.z-.33*vL.y))/(.17*vL.y);alb=mix(alb,uMarks[int(vC.z-.5)]*1.25,(1.-smoothstep(.75,.95,m+.25*(n2.x-.5)))*.85);}
     alb*=.78+.26*n2.x+.2*n3.x;bump=(n3.zw-.5)*.5*near;soft=.6;}
   #else

@@ -155,7 +155,7 @@ const list = [
   }, // prettier-ignore
   {
     // hands against its arms, and his feet slide
-    ...dawn({ name: 'wrestle', seconds: 2, hand: 1.6, stop: 4 }, { man: him(t => -1.15 + 0.45 * t, t => ({ ward: { both: true, side: 0, high: 1 }, roar: 0.5, kneel: t > 1.4, fray: 'fight' })), big: t => ({ ...it('roar', { long: 2 })(t), z: -2.2 + 0.45 * t }) }),
+    ...dawn({ name: 'wrestle', seconds: 2, hand: 1.6, stop: 4 }, { man: him(t => -1.15 + 0.45 * t, t => ({ braced: { high: 1.75 - 0.2 * t, far: 0.6, give: min(1, 0.2 + 0.4 * t) } })), big: t => ({ ...it('roar', { long: 2 })(t), z: -2.2 + 0.45 * t }) }),
     cam: [
       { at: [3.6, 0.9, -0.4], look: [0, 1.4, -1.5], fov: 34 },
       { at: [2.9, 0.9, 0.4], look: [0, 1.4, -1.0], fov: 34 },
@@ -200,15 +200,18 @@ const list = [
   },
   {
     // three red lines; only as long as it takes to see them
-    ...dawn({ name: 'wound', seconds: 2, hand: 0.6, stop: 2, from: SUNNY }, { man: him(1.6, { kneel: true, wound: 'face', stoop: 0.35 }) }),
-    cam: move.push({ on: 'one', part: 'chest', size: 0.9, by: 0.9, side: -30, rise: -4, fov: 24 }),
+    ...dawn({ name: 'wound', seconds: 2, hand: 0.6, stop: 2, from: SUNNY }, { man: him(t => 1.6 + 0.35 * t, t => ({ hurt: { face: t < 1.1 ? 1 : 0 }, wound: 'face' })) }),
+    cam: [
+      { at: [1.5, 1.25, 1.1], look: [0, 0.55, 2.1], fov: 40 },
+      { at: [1.2, 1.1, 1.8], look: [0, 0.55, 2.8], fov: 34 },
+    ],
   },
   {
     // over him, as large as the trees
-    ...dawn({ name: 'looms', seconds: 3, hand: 0.8, stop: 5.6 }, { man: him(1.6, { down: true, dead: true, old: true, wound: 'face' }), big: it('roar', { z: -0.3, long: 2.6 }) }),
+    ...dawn({ name: 'looms', seconds: 3, hand: 0.8, stop: 5.6 }, { man: him(t => 1.3 + 0.3 * t, { hurt: { face: 0 }, wound: 'face' }), big: it('roar', { z: -0.3, long: 2.6 }) }),
     cam: [
-      { at: [0.5, 0.8, 3.0], look: [0, 1.6, -0.3], fov: 52 },
-      { at: [0.4, 0.75, 2.7], look: [0, 1.9, -0.3], fov: 52 },
+      { at: [0.7, 0.95, 3.5], look: [0, 1.5, -0.3], fov: 48 },
+      { at: [0.8, 0.9, 4.2], look: [0, 1.6, -0.3], fov: 50 },
     ],
   },
   // --- VII. Then a howl, and it is not his.

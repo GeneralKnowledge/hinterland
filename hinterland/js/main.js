@@ -25,6 +25,7 @@ import { waysNear } from 'ashlar/js/land.js';
 import { sample, out, water, linkWays, home } from './map.js';
 import { ground as cover } from './shade.js';
 import { forest, growing } from './grows.js';
+import { loneNear } from './lone.js';
 import * as atlas from './atlas.js';
 import { Air } from './air.js';
 import { POWERS } from './powers.js';
@@ -38,6 +39,7 @@ import { fresh } from './game/state.js';
 import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
 import { Keeping } from './keeping.js';
+import { Healing } from './healer.js';
 import { walking } from './game/walking.js';
 import { taking } from './game/taking.js';
 import { beaten } from './game/beaten.js';
@@ -77,7 +79,7 @@ const sound = new Sound(),
   body = new Walker(st),
   prints = new Prints(stage),
   scatter = Object.assign(new Scatter(stage, sample, out), {
-    bare: (x, z) => CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 268),
+    bare: (x, z) => CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 268) || loneNear(x, z, 10).length > 0,
   }),
   plants = growing(stage),
   grove = forest(stage, FAR[0]),
@@ -142,6 +144,7 @@ const g = {
 // ------------------------------------------------------------------ the parts, in the order they need each other
 join(g, country(g));
 join(g, { yard: new Keeping(g) }); // the animals people keep
+join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
 g.standing.mood = (a, b) => {
   const { trade } = g.roads,
     S = trade?.s.sides;

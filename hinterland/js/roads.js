@@ -295,5 +295,7 @@ export function net() {
     ],
     names: NAMES,
     jobs: true,
+    leaks: true,
+    needs: true,
   };
 }

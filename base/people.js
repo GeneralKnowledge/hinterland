@@ -76,7 +76,8 @@ export class People {
     this.brawls = this.crowd.moves ? new Brawl(this) : null;
   }
   // A place to be, for someone doing something during one stretch of the day.
-  // to: which house they have gone to see somebody at; side: of its door, -1 or 1. Comes back as [x, z, whether it is work, what they look at].
+  // to: which house they have gone to see somebody at; side: of its door, -1 or 1. Comes back as
+  // [x, z, whether it is work, what they look at, the corners on the way in, what those lead into, which work in the fields].
   #spot(
     p,
     h,
@@ -101,11 +102,11 @@ export class People {
             h.store.z + 3 * Math.cos(a),
             1,
             [h.store.x, h.store.z],
-            undefined,
-            undefined,
+            null,
+            null,
             'thresh',
           ]; // nothing to do out there
-        return [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c, 1, null, undefined, undefined, job.work];
+        return [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c, 1, null, null, null, job.work];
       }
       case 'woodcutter': {
         if (k % 3 === 0) return [h.pile.x + 1.6, h.pile.z + (r(2) - 0.5) * 2, 1];

@@ -121,6 +121,10 @@ export class Mason {
         flip = true;
       }
       planes.push([nx, ny, nz, nx * mx + ny * my + nz * mz]);
+      if (o.up && ny < 0.5) {
+        k++;
+        continue; // what lies flat on something shows only its upper side
+      }
       const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
       const wb = dist(a, b) / 2,
         wt = dist(d, e) / 2,

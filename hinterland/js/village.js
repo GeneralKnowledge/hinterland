@@ -73,6 +73,8 @@ export class Village {
     this.L.company.begin(); // who goes with whom, and what comes of it (lives/company.js)
     const o = hut() ?? { x: set.places[TOWN].at[0] + 260, z: set.places[TOWN].at[1] };
     this.L.healer.begin([Math.round(o.x), Math.round(o.z)]); // somebody may go and live in the wood, and make medicine (lives/healer.js)
+    if (this.g.outcasts) this.L.law.site = (from, n) => this.g.outcasts.glade(from, n);
+    this.L.law.begin(['Hartholm', 'Meridian']); // those who will not stop are sent away (lives/law.js)
     // Where they are buried, and the church of Birchholt (lives/graves.js). Without a map there is still a place for it.
     const yard = id => churchyards().find(c => c.of === id) ?? { x: set.places[id].at[0] + 75, z: set.places[id].at[1] }, // prettier-ignore
       spot = id => [Math.round(yard(id).x), Math.round(yard(id).z)];
@@ -260,6 +262,8 @@ export class Village {
       if (t >= from && t < to)
         return { doing: 'gathering', to: r.id, round: r.at, side: r.who.indexOf(p) / r.who.length };
     }
+    const j = this.g.law?.crowd(p, t); // somebody stands in front of everybody
+    if (j) return j;
     const c = this.calls?.get(p);
     if (c && t > c.at && t < c.at + 0.075) return { doing: 'visiting', to: c.house, side: c.side };
     // Those who have nothing go from door to door, and sleep where there is a fire.
@@ -319,6 +323,10 @@ export class Village {
       small: `${Math.floor(L.age(p))} years old. ${cap(post ? `${post.what === 'leader' ? 'speaks for' : post.what + ' at'} ${b.get(post.of).name}` : L.poor.is(p) ? (L.poor.orphan(p) ? 'a child who has nobody, and begs' : 'has no house and no work, and begs') : L.age(p) < 13 ? 'a child' : (WORK[trade] ?? 'works for hire'))}.`, // prettier-ignore
       mark: L.feel(p, you),
     });
+    const law = g.law?.talks(p, again);
+    if (law) l.push(...law.lines.filter(x => x.act || !this.reply));
+    if (law?.only) return l;
+    if (L.age(p) >= 12) l.push(...(g.outcasts?.lines(p, again) ?? []));
     const heals = p === L.healer.id && g.healing;
     if (heals && L.feel(p, you) > -0.45) l.push(...heals.page(again));
     else l.push(...(g.healing?.offers(p, again) ?? []));

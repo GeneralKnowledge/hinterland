@@ -1091,7 +1091,7 @@ export class City extends Part {
       leader: () => null,
       fighters: () => [],
       own: f => world.s.you[f] ?? 0,
-      you: f => Math.max(-1, Math.min(1, world.own(f) + (bearing.of?.sway(DEF) ?? 0))),
+      you: f => Math.min(this.g.law?.bars(this) ?? 1, Math.max(-1, Math.min(1, world.own(f) + (bearing.of?.sway(DEF) ?? 0)))), // prettier-ignore
       wrong: (f, by) => {
         world.s.you[FOLK] = Math.max(-1, Math.min(1, world.own(FOLK) + by));
         bearing.of?.done(DEF, by);
@@ -1481,7 +1481,6 @@ export class City extends Part {
               name: m.p.name,
               w: 1,
             });
-    void e;
     if (seen)
       trade.want(
         side,
@@ -1489,6 +1488,7 @@ export class City extends Part {
         { ruler: 9, commander: 5 }[m.role] ?? (m.job === 'guard' ? 1.2 : 1.5),
         this.g.st.x,
         this.g.st.z,
+        e?.id,
       );
     if (m.role) this.onFell?.(m.role, m.p.name, this);
   }

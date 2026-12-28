@@ -545,7 +545,7 @@ export const WORKS = {
     },
   },
   // Where people live who have gone wild: shelters of branches and hides round a great fire, and the sign of whatever they hold to.
-  // o: { sign, big: 0..1 how much of a fire they make, many: how many sleep here }
+  // o: { sign, big: 0..1 how much of a fire they make, many: how many sleep here, poor: they came with what they could carry, and have no skins }
   wild: {
     name: 'a fire in the wild',
     wood: 0,
@@ -573,7 +573,7 @@ export const WORKS = {
         for (const [x, z] of DRUMS) b.block(x, h(x, z + 0.16) - 0.06, z + 0.16, 0.8, 0.36, 0.34, { mat: WOOD, solid: false }); // prettier-ignore
       // skins to sit on, round the fire, and one stretched to dry
       const many = Math.min(7, o.many ?? 6);
-      for (let i = 0; i < many; i++) {
+      for (let i = 0; i < many && !o.poor; i++) {
         const a = 0.9 + (i / many) * 5.1 + 0.3 * hash(i, 4, 866),
           d = 6.6 + 1.1 * hash(i, 5, 866),
           t = a + 1.2 * hash(i, 6, 866),
@@ -586,7 +586,7 @@ export const WORKS = {
       for (const [X, Z, a] of [
         [5.4, 8.2, 0.5],
         [-7.4, 5.6, -0.9],
-      ]) {
+      ].slice(o.poor ? 2 : 0)) {
         const c = Math.cos(a),
           s = Math.sin(a),
           y = h(X, Z);
@@ -594,6 +594,12 @@ export const WORKS = {
         for (const v of [0.25, 2.1])
           b.block(X, y + v, Z, 2.1, 0.07, 0.07, { mat: WOOD, yaw: a, solid: false });
         pelt(b, (u, v, w) => [X + u * c + w * s, y + 1.2 - v, Z - u * s + w * c], 1.15);
+      }
+      if (o.poor) {
+        // logs to sit on, wood that has been gathered, and somebody's things in a bundle
+        for (const [x, z, a] of [[-1.7, 2.6, 0.55], [2.9, 1.2, -1.2], [0.4, -3.1, 0.1]]) b.block(x, h(x, z) - 0.06, z, 1.7, 0.34, 0.34, { mat: WOOD, yaw: a }); // prettier-ignore
+        logs(b, -4.6, -2.2, 5, 0.4);
+        for (const [x, z, n] of [[4.9, -2.6, 0.5], [5.4, -2.1, 0.36], [-5.2, 3.4, 0.46]]) b.block(x, h(x, z) - 0.04, z, n, n * 0.8, n, { mat: STRAW, yaw: x, tx: 0.7, tz: 0.7, solid: false }); // prettier-ignore
       }
       for (const [i, [x, z, a]] of dens(o.many ?? 6).entries()) {
         const c = Math.cos(a),

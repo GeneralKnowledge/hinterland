@@ -401,7 +401,7 @@ const of = (id, k, list) => list[Math.floor(hash(id, k, 931) * list.length) % li
 const BY_HAND = {
   reap: 'reap',
   sow: 'sow',
-  plough: 'plough',
+  plough: 'hoe', // clods; whoever holds the plough itself has oxen before them
   weed: 'hoe',
   glean: 'pick-up',
   thresh: 'thresh',
@@ -453,7 +453,7 @@ export function habit(p, v, t, uses) {
       const c = g === SPEAR ? 'polearm-run' : s > 3.4 ? 'sprint' : 'jog',
         k = s / CLIPS[c][3],
         q = Math.min(1.4, Math.sqrt(k));
-      return [c, k / q, q, 0];
+      return uses?.[p.act]?.walks ? [c, k / q, q, 1, p.act] : [c, k / q, q, 0];
     }
     const c =
         g === BASKET && !uses

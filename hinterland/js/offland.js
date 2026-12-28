@@ -210,12 +210,13 @@ export function plan(loners, e, i, date) {
         sticks(woods, 0, [q.wood[0], q.wood[1] + 1]);
         d.go(woods, 0.05, { act: 'split', yaw: low + Math.PI });
       }
-      if (d.t < 0.36) sit(0.05);
+      if (d.t < 0.36) sit(0.05, 'bread');
       mend(0.02, T[4] - 0.012);
       d.go(end, 0, { act: 'idle-listening', yaw: low }).wait(T[5] + 0.012);
       d.go(rack, 0.03, { carry: 'basket', act: 'tie', yaw: face(rack, q.rackAt) + 0.8 });
     }
     d.wait(0.655 + 0.01 * i);
+    d.go(i ? spot(q.seat, 0.7) : seat, 0.03, { act: 'sup', seat: 'bench', yaw: low });
     d.go(i ? spot(q.seat, 0.7) : seat, 0, {
       act: i || h(9) < 0.5 ? 'sitting-idle' : 'whittle',
       seat: 'bench',
@@ -242,9 +243,9 @@ export function plan(loners, e, i, date) {
     d.wait(0.02 + 0.03 * i + 0.01 * h(1));
     if (i) {
       fetch();
-      d.go(mine, 0.02, { act: 'sitting-idle', ...fire });
+      d.go(mine, 0.02, { act: 'sup', ...fire });
     } else {
-      d.go(mine, 0.03, { act: 'sitting-idle', ...fire });
+      d.go(mine, 0.03, { act: 'sup', ...fire });
       look(0);
     }
     d.wait(0.14 + 0.004 * i)
@@ -255,7 +256,7 @@ export function plan(loners, e, i, date) {
     if (i && market('sack', 3, 0.52)) {
       // gone until the afternoon
     } else {
-      d.go(mine, 0.03, { act: 'sitting-idle', ...fire });
+      d.go(mine, 0.03, { act: 'bread', ...fire });
       if (i) sticks(saw, 0, q.sawAt);
       else d.go(rake, 0.06, { act: 'rake', yaw: face(rake, q.rakeAt) });
       d.wait(0.42).go(saw, 0.05, { act: 'saw', yaw: face(saw, q.sawAt) });
@@ -263,7 +264,8 @@ export function plan(loners, e, i, date) {
       else d.go(rake, 0.03, { act: 'rake', yaw: face(rake, q.rakeAt) });
     }
     look(2 + i, 0.03);
-    d.wait(0.58 + 0.01 * i).go(mine, 0, {
+    d.wait(0.58 + 0.01 * i).go(mine, 0.03, { act: 'sup', ...fire });
+    d.go(mine, 0, {
       act: i ? 'sitting-idle' : 'whittle',
       ...fire,
       yaw: face(mine, q.fireAt),
@@ -292,7 +294,7 @@ export function plan(loners, e, i, date) {
     d.go(pole, 0.03, turn);
     heave(4);
     d.wait(0.2 + 0.03 * h(2)).go(door, 0.03, { act: 'sweep', yaw: o.yaw + Math.PI });
-    sit(0.05);
+    sit(0.05, 'bread');
     heave(3);
     d.wait(0.43).go(sacks, 0.05, { act: 'tie', yaw: face(sacks, [1.5, q.deep + 2.5]) });
     d.go(pole, 0.05, turn);
@@ -329,7 +331,7 @@ export function plan(loners, e, i, date) {
         d.go(sacks, 0.004, { carry: 'hamper', act: 'pick-up', yaw: pile.yaw + 1.6 });
       }
       d.go(gate, 0.012, { act: 'idle-listening', yaw: lift.yaw });
-      sit(0.05);
+      sit(0.05, 'bread');
       inside(0.04);
       d.go(sacks, 0.05, { act: 'tie', ...pile });
       sit(0.04, 'whittle');
@@ -340,7 +342,7 @@ export function plan(loners, e, i, date) {
       d.go(bank, 0.02, { carry: 'bucket', act: 'kneel', yaw: look });
       d.go(door, 0.004, { carry: 'catch', act: 'interact', yaw: o.yaw + Math.PI });
       inside(0.06);
-      sit(0.05);
+      sit(0.05, 'bread');
       heave(4);
       d.go(sacks, 0.06, { act: 'tie', ...pile });
       d.go(door, 0.02, { act: 'sweep', yaw: o.yaw + Math.PI });
@@ -371,6 +373,11 @@ export function plan(loners, e, i, date) {
       d.go(yard, 0, spear);
       for (const [n, p] of round.entries()) {
         const k = h(20 + n);
+        // half way round is where the bread in the bag is eaten
+        if (n === 6) {
+          d.go(p, 0.02, { ...spear, act: 'munch', yaw: k * 60 });
+          continue;
+        }
         d.go(p, k < 0.5 ? 0.007 + 0.012 * k : 0, {
           ...spear,
           act: k < 0.3 ? 'kneel' : k < 0.5 ? 'idle-listening' : undefined,
@@ -378,7 +385,7 @@ export function plan(loners, e, i, date) {
         });
       }
       d.go(hide, 0.006, { gear: GEAR.pack, act: 'tie', yaw: face(hide, q.hideAt) });
-    } else if (!sold) sit(0.04);
+    } else if (!sold) sit(0.04, 'bread');
     d.go(hide, 0.05, { act: 'scrape', yaw: face(hide, q.hideAt) });
     if (sticks(chop, 0, q.chopAt) || d.t < 0.6)
       d.go(chop, 0.045, { act: 'split', yaw: face(chop, q.chopAt) });
@@ -394,6 +401,14 @@ export function plan(loners, e, i, date) {
   }
   d.go(door, 0, { in: true });
   return d.l;
+}
+// What somebody is at who is indoors, from the list of their day: something to eat before they go out and when they have come home, and then the fire and bed.
+// k: which of the list; part: the time of day; since: when they came in
+export function within(l, k, part, since, secs) {
+  if (l[k + 1] && (l[k + 1].t - part) * secs < 4) return 'leave';
+  if (!k) return l[1] && l[1].t - part < 0.024 ? 'table' : 'sleep';
+  if (k < l.length - 1) return part > 0.22 && part < 0.38 ? 'table' : 'hearth';
+  return part - since < 0.03 ? 'table' : part - since < 0.07 && part < 0.85 ? 'hearth' : 'sleep';
 }
 // Before the healer goes out in the morning: { l, t: when that is done }
 export function morning(loners, e) {

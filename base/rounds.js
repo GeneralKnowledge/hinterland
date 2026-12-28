@@ -82,7 +82,7 @@ export function pace(l, t, left, v = 1.2) {
   const n = l.length,
     way = l.map((q, i) => {
       const w = l[(i + n - 1) % n],
-        d = Math.hypot(q.x - w.x, q.z - w.z);
+        d = Math.hypot(q.x - w.x, q.z - w.z, 2.2 * ((q.up ?? 0) - (w.up ?? 0))); // up a ladder it goes slowly
       return { d, s: d / (q.fast ? v * 2 : v) };
     }),
     // they stand at the first already: its stay comes first, and its way last
@@ -91,15 +91,40 @@ export function pace(l, t, left, v = 1.2) {
   let s = t % all;
   for (let i = 0; i < n; i++) {
     const q = l[i];
-    if (s < q.stay) return { x: q.x, z: q.z, act: q.act, look: q.look, i };
+    if (s < q.stay) return { x: q.x, z: q.z, act: q.act, look: q.look, i, up: q.up };
     s -= q.stay;
     const j = (i + 1) % n,
       w = l[j];
     if (s < way[j].s) {
-      const p = stroll(q.x, q.z, w.x, w.z, s / way[j].s, i + q.x, 1.5);
-      return { x: p.x, z: p.z, act: w.carry, yaw: Math.atan2(-p.dx, -p.dz), going: true, i: j };
+      const u = s / way[j].s,
+        up = q.up || w.up ? (q.up ?? 0) + ((w.up ?? 0) - (q.up ?? 0)) * u : undefined,
+        p = stroll(q.x, q.z, w.x, w.z, u, i + q.x, up === undefined ? 1.5 : 0); // a ladder is straight
+      return { x: p.x, z: p.z, act: w.carry, yaw: Math.atan2(-p.dx, -p.dz), going: true, i: j, up };
     }
     s -= way[j].s;
   }
   return null;
+}
+// A way through these places, [[x, z], ...], and back to the first if it is closed: { long, at(m) }, at(m): { x, z, yaw } so many metres along it.
+export function track(l, closed) {
+  const n = l.length,
+    legs = [];
+  let long = 0;
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const [x, z] = l[i],
+      [X, Z] = l[(i + 1) % n],
+      d = Math.hypot(X - x, Z - z);
+    if (d < 1e-6) continue;
+    legs.push({ x, z, dx: (X - x) / d, dz: (Z - z) / d, d, from: long });
+    long += d;
+  }
+  return {
+    long,
+    at(m) {
+      m = closed ? ((m % long) + long) % long : Math.max(0, Math.min(long, m));
+      let q = legs[0];
+      for (const e of legs) if (e.from <= m) q = e; // prettier-ignore
+      return { x: q.x + q.dx * (m - q.from), z: q.z + q.dz * (m - q.from), yaw: Math.atan2(-q.dx, -q.dz) };
+    },
+  };
 }

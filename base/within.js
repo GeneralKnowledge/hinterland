@@ -587,7 +587,9 @@ export class Within {
     n.shine ??= { hall: { c: [n.mid[0], room.high / 2, n.mid[1]], h: [n.half[0] * 0.98, room.high / 2 + 0.1, n.half[1] * 0.98], dark: 1, mouth: [0, 1.4, 0] }, lamps: n.plan.lamps.slice(0, 4) }; // prettier-ignore
     n.shine.hall.mouth[0] = m.x;
     n.shine.hall.mouth[2] = m.z;
-    return { d, plan: n.shine, lamps: [1, 1, 1, 1], day: max(0.3, by) * day };
+    // Eyes made for the dark outside would see nothing but glare here: by night candles and the fire count for as much less as the picture is brighter.
+    const lamp = min(1, 1.3 / (this.stage.exposure || 1));
+    return { d, plan: n.shine, lamps: [lamp, lamp, lamp, lamp], day: max(0.3, by) * day };
   }
   // What stands near, with this house's own solid taken out and its walls and furniture put in.
   hollow(list) {

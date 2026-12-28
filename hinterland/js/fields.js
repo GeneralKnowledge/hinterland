@@ -3,7 +3,6 @@
 // been carried off by the evening; then rust and bones in the grass; at last a mound, and a name people have for the place. How it all looks is
 // base/graves.js, and how fast it goes base/wear.js. What is kept (st.book.fields) is one line for each place.
 import { Mason } from 'base/blocks.js';
-import { Birds } from 'base/birds.js';
 import { Leaf } from 'base/leaf.js';
 import { TOUCH } from 'base/stage.js';
 import { hash } from 'base/random.js';
@@ -102,7 +101,7 @@ export class Fields {
   clear() {
     for (const k of this.drawn.keys()) this.g.edge.homes.drop('field ' + k);
     this.drawn.clear();
-    this.crows(null);
+    this.fresh = null;
     this.asked = this.look = 0;
   }
   name(o) {
@@ -143,7 +142,6 @@ export class Fields {
   }
 
   update(dt) {
-    this.#fly(dt);
     if ((this.look -= dt) > 0) return;
     this.look = 0.5;
     const { g, s, drawn } = this,
@@ -173,7 +171,7 @@ export class Fields {
         g.edge.homes.drop('field ' + k);
         drawn.delete(k);
       }
-    this.crows(fresh);
+    this.fresh = fresh; // for the crows (crows.js)
   }
   #draw(o, days) {
     const b = new Mason(hash(o.k, 2, 1812)),
@@ -204,34 +202,6 @@ export class Fields {
     this.g.edge.homes.thing('field ' + o.k, { x: o.x, y, z: o.z, yaw }, b, { reach: 10 + broad(o.n) * 4, green }); // prettier-ignore
     return lies.map(x => ({ ...x, x: o.x + x.x * c + x.z * q, z: o.z - x.x * q + x.z * c }));
   }
-  // ---- the first days
-  crows(o) {
-    if (this.over === o) return;
-    this.over = o;
-    if (!o) {
-      if (this.birds) this.birds.flocks.length = 0;
-      return;
-    }
-    this.birds ??= new Birds(this.g.edge.stage, {
-      max: 16,
-      ground: (x, z) => sample(x, z),
-      perches: (x, z, r, n) =>
-        Array.from({ length: n }, () => {
-          const a = 6.283 * Math.random(),
-            q = 3 + 9 * Math.sqrt(Math.random()),
-            X = this.over.x + Math.cos(a) * q,
-            Z = this.over.z + Math.sin(a) * q;
-          return { x: X, y: sample(X, Z) + 0.04, z: Z };
-        }),
-    });
-    this.birds.flocks.length = 0;
-    this.birds.flock({ n: Math.min(14, 5 + o.n), look: 'dark', size: 0.55, home: { x: o.x, z: o.z, r: 14 }, high: 13, shy: 11, speed: 8 }); // prettier-ignore
-  }
-  #fly(dt) {
-    const { st, body } = this.g;
-    if (this.birds) this.birds.update(this.over ? dt : 0, { x: st.x, y: st.y, z: st.z, v: Math.hypot(body.vx, body.vz) }, 1); // prettier-ignore
-  }
-
   // ---- what the traveller can do there
   hands(st) {
     const out = [];

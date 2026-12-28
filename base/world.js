@@ -402,6 +402,8 @@ export class World {
         doing: p.job === 'guard' && (p.id + Math.floor(day)) % 2 ? 'keeping watch' : 'asleep',
       };
     if (p.health < 0.55) return { ...base, doing: 'ill' };
+    const own = this.custom?.(p, day); // what a game has its villagers do besides their work: a record for 'there' in people.js
+    if (own) return { ...base, doing: 'there', ...own };
     if (t < 0.05 || t > 0.58) return { ...base, doing: 'by the fire' };
     return { ...base, doing: t > 0.29 && t < 0.34 ? 'by the fire' : p.job };
   }
@@ -1730,8 +1732,9 @@ export class World {
   #clash(c, them, road, other) {
     const { s } = this;
     them = them.filter(p => p && !p.dead);
-    const us = c.who.map(i => s.people[i]);
     if (!them.length) return true;
+    const us = c.who.map(i => s.people[i]).filter(p => p && !p.dead);
+    if (!us.length) return false; // the last of them fell a moment ago, against somebody else on the same road
     const B = them[0].folk,
       a = this.might(us) * (0.6 + this.#r('fights') * 0.8),
       b = this.might(them) * (0.6 + this.#r('fights') * 0.8) * (other ? 1 : 1.25),

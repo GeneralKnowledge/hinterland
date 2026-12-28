@@ -136,6 +136,31 @@ test('a couple has something of both, and children change the house', () => {
   assert.ok(guards.length && guards.every(p => p.y > 0.2)); // out of reach
 });
 
+test('every place in a home can be walked to, and there is one to cook at', () => {
+  let n = 0,
+    lost = 0,
+    fires = 0,
+    cooks = 0;
+  every((name, room, h, plan) => {
+    if (name !== 'village' && name !== 'city') return;
+    fires += !!plan.hearth;
+    cooks += plan.spots.some(s => s.act === 'cook');
+    const solid = plan.items.filter(p => p.w && !['washing', 'rug', 'shoes'].includes(p.kind));
+    for (const s of plan.spots) {
+      const way = plan.route(plan.start, [s.x, s.z]);
+      n++;
+      if (!way) {
+        lost++;
+        continue;
+      }
+      for (const [x, z] of way.slice(1, -1))
+        assert.ok(!solid.some(p => touch(p, { x, z, yaw: 0, w: 0.1, d: 0.1 })), `${name}: a way through a ${solid.find(p => touch(p, { x, z, yaw: 0, w: 0.1, d: 0.1 }))?.kind}`); // prettier-ignore
+    }
+  });
+  console.log({ spots: n, lost, cooks: cooks / fires });
+  assert.ok(lost / n < 0.01 && cooks / fires > 0.95);
+});
+
 test('all of it can be drawn', () => {
   let most = 0,
     sum = 0,
@@ -151,4 +176,45 @@ test('all of it can be drawn', () => {
   });
   console.log({ most, mean: Math.round(sum / n) });
   assert.ok(most < 40000, `${most} triangles`);
+});
+
+test('everybody who is at home has somewhere to be, and nobody is where somebody else is', async () => {
+  const { seated, doing } = await import('base/athome.js'),
+    { USES } = await import('base/uses.js'),
+    { CLIPS } = await import('base/moves-data.js');
+  let left = 0,
+    all = 0;
+  every((name, room, h, plan) => {
+    for (const at of ['table', 'hearth', 'sleep']) {
+      const l = Array.from({ length: h.heads - h.babes }, (_, i) => ({
+          id: 50 + i,
+          at: at === 'table' && !i ? 'cook' : at,
+        })),
+        got = seated(plan, l);
+      all += l.length;
+      left += got.filter(s => !s).length;
+      const at1 = got.filter(Boolean).map(s => s.spot);
+      assert.equal(new Set(at1).size, at1.length);
+      for (const s of got)
+        if (s) {
+          const { act } = doing(s, 3);
+          assert.ok(USES[act] || CLIPS[act], act);
+        }
+    }
+  });
+  assert.ok(left < all * 0.08, `${left} of ${all} found no place`);
+});
+test('whoever sits at a table or prays has it before them, not behind', () => {
+  let n = 0;
+  every((name, room, h, { spots, items }) => {
+    for (const s of spots.filter(s => (s.act === 'sit' && s.table) || s.act === 'pray')) {
+      const o = items
+        .filter(p => (s.table ? p.seats : p.kind === 'shrine'))
+        .sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0];
+      if (!o) continue;
+      n++;
+      assert.ok(-Math.sin(s.yaw) * (o.x - s.x) - Math.cos(s.yaw) * (o.z - s.z) > 0, `${name}: back to the ${o.kind}`); // prettier-ignore
+    }
+  });
+  assert.ok(n > 200, `only ${n}`);
 });

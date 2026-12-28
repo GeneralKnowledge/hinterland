@@ -289,7 +289,8 @@ export class Minster {
   }
   // Somewhere to look at it from, for front() of the city.
   front(k) {
-    if (!this.d) return null;
+    if (!['minster', 'in minster', 'statues'].includes(k)) return null;
+    if (!this.d) this.begin(this.city.g.st.seed); // somebody goes there before the city stands
     const at = {
       minster: [3, -20, 0, 10, 0.16],
       'in minster': [0, 5.5, 0, 26, 0.08],

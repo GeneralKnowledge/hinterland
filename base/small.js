@@ -30,6 +30,7 @@ export class Small {
   //   places(kind, x, z, r): [{ id, x, y, z, yaw, r, ... }], the same each time: 'burrow' (warren: whose hole it is), 'bask' (sun 0..1),
   //     'reeds' and 'pad' (y: the water), 'bank' (yaw: towards the water), 'marsh' (warm 0..1),
   //   level(x, z): how high the water stands there, shoals(): [{ kind, x, z }], reeks(): [{ x, y, z }] what flies like }
+  //   hunters(): [{ x, z, speed }] whatever else rabbits fear
   // say(what, beast): something is heard; ring(x, z, size): something breaks the water.
   // hunt, for a game where a crocodile hurts: { off(): not now, bite(b, n) }. onCroc(what, beast): 'seen', 'comes'.
   hunt = null;
@@ -90,7 +91,7 @@ export class Small {
       out = [...this.puts],
       dark = land.dark(),
       warm = land.warm?.() ?? 1,
-      threat = [{ x: who.x, z: who.z, speed }];
+      threat = [{ x: who.x, z: who.z, speed }, ...(land.hunters?.() ?? [])];
     if ((this.look -= dt) < 0) {
       this.look = 0.7;
       this.#keep(this.near, ['burrow'], who, 90, p => this.#warren(p), family); // prettier-ignore

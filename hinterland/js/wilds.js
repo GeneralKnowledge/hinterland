@@ -193,6 +193,7 @@ export class Smalls extends Small {
           (g.habitats?.near(kind, x, z, r) ?? [])
             .map(p => (p.pool ? { ...p, ...p.pool } : p))
             .concat(this.#shore(kind, x, z, r)),
+        hunters: () => g.rovers?.threats() ?? [],
         fewer: id => this.#gone(id).n,
         lost: id => {
           const w = this.#gone(id);

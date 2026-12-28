@@ -39,6 +39,8 @@ export function skew(l, how) {
   for (const { p } of l)
     for (let i = 0; i < p.length; i += 3) [p[i], p[i + 1], p[i + 2]] = f([p[i], p[i + 1], p[i + 2]]);
 }
+// Where a point of something crooked has got to: how as for crooked(), p in the same frame.
+export const shifted = (how, p) => leaning(how).f(p);
 function leaning({
   seed = 0.5,
   years = 0.5,

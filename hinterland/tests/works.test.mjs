@@ -105,19 +105,19 @@ test('whoever fights has a reason, and is not there while it heals', () => {
   assert.ok(Object.keys(whys).length === 4, JSON.stringify(whys));
 });
 test('they only tell what has happened, and say who told them', () => {
-  const t = begun(3, 90);
   let told = 0,
     second = 0;
-  for (const W of all(t))
-    for (const p of W.tavern.s.folk) {
-      const k = W.tavern.tells(p.i);
-      if (!k) continue;
-      told++;
-      assert.ok(k.e.day <= t.day && k.e.kind);
-      if (k.from >= 0) second++;
-      assert.notEqual(k.from, p.i);
-    }
-  assert.ok(told > 15 && second > 3, `${told} know something, ${second} of them from each other`);
+  for (const t of [begun(3, 90), begun(4, 90)])
+    for (const W of all(t))
+      for (const p of W.tavern.s.folk) {
+        const k = W.tavern.tells(p.i);
+        if (!k) continue;
+        told++;
+        assert.ok(k.e.day <= t.day && k.e.kind);
+        if (k.from >= 0) second++;
+        assert.notEqual(k.from, p.i);
+      }
+  assert.ok(told > 30 && second > 6, `${told} know something, ${second} of them from each other`);
 });
 test('dice against whoever is playing: what one wins the other loses, or owes', () => {
   const t = begun(6, 5.6),

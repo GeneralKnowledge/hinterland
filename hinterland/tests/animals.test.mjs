@@ -15,7 +15,7 @@ const { World } = await import('base/world.js'),
 const ALL = ['hen', 'cock', 'chick', 'cow', 'goat', 'sheep', 'dog', 'cat'],
   { set } = shire(-1, 1);
 const land = (days = 130, state) => {
-  const w = new World(set, 5, state, 0);
+  const w = new World(set, 7, state, 0); // a world in which nobody goes hungry in the first 130 days
   if (!state) w.advance(days);
   return w;
 };

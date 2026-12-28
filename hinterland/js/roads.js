@@ -40,7 +40,6 @@ const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
     ['a', 'an', 'ek', 'en', 'eth', 'ic', 'ild', 'in', 'is', 'o', 'ow', 'ra', 'ric', 'wen'],
   ];
 const cap = s => s[0].toUpperCase() + s.slice(1);
-// Where water runs over a trade road, and which way the road goes there: places for a bridge, all in the forest's near corner.
 // The farms that are one landlord's; all others are families on ground of their own.
 const ESTATES = [
   'wood:-1,1:2:farm0',
@@ -49,10 +48,9 @@ const ESTATES = [
   'sand:0,1:1:farm1',
   'vale:bridgeend:farm0',
 ];
-export const FORDS = [
-  { id: 'a', x: -775, z: 4055, long: 9 },
-  { id: 'b', x: -960, z: 4756, long: 8 },
-];
+// Where water runs over a trade road and nobody has laid a bridge yet: the two crossings nearest to Hartholm. { id, x, z, w, dx, dz }, as `over` in
+// weald/js/shire.js; net() finds them. All others have one (bridges.js).
+export const FORDS = [];
 // Once, because the homesteads change the ground they stand on, and whoever looked for a place for them again would find another.
 let known = null;
 export const net = () => (known ??= draw());
@@ -208,7 +206,7 @@ function draw() {
     for (let f = 0; f < 2; f++) {
       let best = null,
         e = 1e9;
-      for (let k = 0; k < 40; k++) {
+      for (let k = 0; k < 90; k++) {
         const l = kept.filter(r => r.a === t.id || r.b === t.id),
           r = l[Math.floor(hash(k, f, 731 + t.x) * l.length)];
         if (!r) break;
@@ -231,7 +229,7 @@ function draw() {
           nodes.some(
             o => Math.hypot(o.x - x, o.z - z) < (o.kind === 'city' ? 330 : o.kind === 'farm' ? 180 : 190),
           ) ||
-          kept.some(o => o !== r && o.way.some(p => D(p, [x, z]) < 40))
+          kept.some(o => o.way.some(p => D(p, [x, z]) < (o === r ? 41 : 48))) // nor in the bend of a road, which would go through somebody's garden
         )
           continue;
         const v =
@@ -267,6 +265,10 @@ function draw() {
         yaw: Math.atan2(q[0] - x, q[1] - z),
       });
     }
+  const wet = shire(-1, 1).lines.flatMap(l => l.over).sort((a, b) => Math.hypot(a.x - CITIES[1].x, a.z - CITIES[1].z) - Math.hypot(b.x - CITIES[1].x, b.z - CITIES[1].z)); // prettier-ignore
+  for (const o of wet)
+    if (FORDS.length < 2 && !FORDS.some(f => Math.hypot(f.x - o.x, f.z - o.z) < 60) && kept.some(r => r.way.some(p => D(p, [o.x, o.z]) < 25)))
+      FORDS.push({ ...o, id: 'ab'[FORDS.length] }); // prettier-ignore
   // Deep in the trees, or among the rocks, well away from any road or house, but not so far that they could not get at one.
   const lairs = [];
   for (let k = 0; k < 900 && lairs.length < 26; k++) {

@@ -403,17 +403,23 @@ async function camp() {
   const c = await p.evaluate(() => {
     const g = game.roads.trade.s.gangs.find(g => game.sample(g.x, g.z) > game.water(g.x, g.z) + 1);
     put(g.x + 1, g.z + 11);
-    game.st.T = Math.floor(game.st.T) + 1.4;
-    game.jumped();
     game.view(true);
-    run(60);
+    run(10);
+    for (let i = 0; i < 60; i++) game.figure(1 / 30); // the map of roofs is made there
     const { x, y, z, w } = game.stage.U.uRoofAt.value,
       { data } = game.stage.U.uRoof.value.image,
       at = (X, Z) => data[Math.floor((Z - y) * z) * w + Math.floor((X - x) * z)] > -1e5;
-    return { x: g.x, z: g.z, y: game.sample(g.x, g.z), in: at(g.x + 2, g.z + 1), out: at(g.x + 1, g.z + 9) };
+    return {
+      x: g.x,
+      z: g.z,
+      y: game.sample(g.x, g.z),
+      tents: game.roads.works.near.some(o => o.id === g.id),
+      in: at(g.x + 2, g.z + 1),
+      out: at(g.x + 1, g.z + 9),
+    };
   });
-  say(c.in && !c.out, `no grass in a camp, and grass beside it ${JSON.stringify(c)}`);
-  await look(p, 'camp', { x: c.x + 3, y: c.y + 5, z: c.z + 12, yaw: 0.25, pitch: -0.38 });
+  say(c.tents && c.in && !c.out, `no grass in a camp, and grass beside it ${JSON.stringify(c)}`);
+  await look(p, 'camp', { x: c.x - 9, y: c.y + 5, z: c.z + 3, yaw: -1.25, pitch: -0.42 });
   await p.close();
 }
 for (const [k, f] of Object.entries({ draw, slope, plain, camp }))

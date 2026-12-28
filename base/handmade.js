@@ -25,12 +25,30 @@ export const of = seed => {
 // Draws what `draw(b)` draws, out of true, and gives back what it gives. In b's own frame: the thing stands about (0, 0), W wide (x), D deep (z),
 // its walls H high and its top at `top`; its ridge runs along x, or along z with `turned`. Nothing moves at the foot, so it still stands on its
 // ground with its doorway where it was, and nothing further off than a metre and a half moves at all, so its yard may be drawn along with it.
-export function crooked(
-  b,
-  { seed = 0.5, years = 0.5, means = 0.4, W = 5, D = 4, H = 2.2, top = H, much = 1, turned = false },
-  draw,
-) {
+export function crooked(b, how, draw) {
   if (!b.bend) return draw(b);
+  const { f, slip } = leaning(how);
+  let out;
+  b.bend(f, o => (out = draw(o)), slip);
+  return out;
+}
+// The same for something drawn already, by whatever means: l, the Masons it is in, about (0, 0). What one bumps into stays where it was, so keep `much` low.
+export function skew(l, how) {
+  const { f } = leaning(how);
+  for (const { p } of l)
+    for (let i = 0; i < p.length; i += 3) [p[i], p[i + 1], p[i + 2]] = f([p[i], p[i + 1], p[i + 2]]);
+}
+function leaning({
+  seed = 0.5,
+  years = 0.5,
+  means = 0.4,
+  W = 5,
+  D = 4,
+  H = 2.2,
+  top = H,
+  much = 1,
+  turned = false,
+}) {
   const h = of(seed),
     k = much * (0.55 + 1.05 * years) * (1.25 - 0.7 * means),
     a = h(1) * 6.283,
@@ -44,9 +62,9 @@ export function crooked(
     f1 = h(5) * 6.283,
     f2 = h(6) * 6.283,
     off = (h(7) - 0.5) * 0.35 * long; // where the ridge has sunk most is hardly ever the middle
-  let out;
-  b.bend(
-    ([x, y, z]) => {
+  return {
+    slip: uneven(seed, 0.014 + 0.02 * k),
+    f: ([x, y, z]) => {
       const near = 1 - clamp((max(abs(x) - W / 2, abs(z) - D / 2) - 0.75) / 0.8),
         u = max(0, y) * near,
         up = min(1, u / H),
@@ -62,10 +80,7 @@ export function crooked(
         z + lz * u + bow * up * sin(x * 0.95 + f2),
       ];
     },
-    o => (out = draw(o)),
-    uneven(seed, 0.014 + 0.02 * k),
-  );
-  return out;
+  };
 }
 // Only the small part of it: every piece of timber a little off by itself, its ends by about `e` metres. For yards, tools and scaffolds.
 export function rough(b, seed, draw, e = 0.022) {
@@ -465,26 +480,34 @@ export function rick(b, x, y, z, R = 1.5, H = 2.1, seed = 0.5) {
     dx = 0.14 * R * (h(2) - 0.5),
     dz = 0.14 * R * (h(3) - 0.5),
     m = { mat: STRAW, seed: h(4) };
-  for (const yaw of [0, 0.785]) {
-    const s = R * (0.86 + 0.1 * h(5 + yaw));
-    o.block(0, -0.15, 0, s, H * 0.55 + 0.15, s, { ...m, yaw, tx: 1.1, tz: 1.1, dx, dz, solid: !yaw });
-    o.block(dx, H * 0.53, dz, s * 1.12, H * 0.3, s * 1.12, {
-      ...m,
-      ...no,
-      yaw,
-      tx: 0.58,
-      tz: 0.58,
-      dx: dx * 0.6,
-      dz: dz * 0.6,
-    });
-    o.block(dx * 1.6, H * 0.82, dz * 1.6, s * 0.66, H * 0.22, s * 0.66, {
-      ...m,
-      ...no,
-      yaw,
-      tx: 0.12,
-      tz: 0.12,
-    });
-  }
+  // eight-sided, in five rounds: out a little to the shoulder, then in to a point
+  const rounds = [
+      [-0.15, 0.88],
+      [H * 0.3, 1.02 + 0.06 * h(5)],
+      [H * 0.55, 1.06],
+      [H * 0.8, 0.66 + 0.1 * h(6)],
+      [H, 0.1],
+    ],
+    at = ([y, r], a) => {
+      const k = max(0, y / H);
+      return [cos(a) * r * R * 0.55 + dx * 2.2 * k, y, sin(a) * r * R * 0.55 + dz * 2.2 * k];
+    };
+  for (let i = 1; i < rounds.length; i++)
+    for (let e = 0; e < 3; e++) {
+      const A = ((e + 0.5) / 8) * 6.2832 - 1.5708,
+        B = A + 0.7854,
+        ring = q => [at(q, Math.PI - A), at(q, A), at(q, B), at(q, Math.PI - B)];
+      o.hex([...ring(rounds[i - 1]), ...ring(rounds[i])], { ...m, ...no });
+    }
+  const wide = R * 0.46;
+  o.solidOnly(
+    [-0.15, H * 0.8].flatMap(y => [
+      [-wide, y, -wide],
+      [wide, y, -wide],
+      [wide, y, wide],
+      [-wide, y, wide],
+    ]),
+  );
   stick(o, [dx * 1.6, H * 0.9, dz * 1.6], [dx * 2.4, H * 1.17, dz * 2], 0.022, w);
   if (h(8) < 0.35) stick(o, [R * 0.95, -0.1, 0.1], [R * 0.45, H * 0.62, 0], 0.035, w); // it had begun to lean
 }

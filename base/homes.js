@@ -180,7 +180,6 @@ function frame(b, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye })
   door(b, at, F - 0.03, { seed: H(71), years, means, dye: means > 0.55 ? dye : null });
   b.block(at + 0.06, -0.3, F - 0.42, 1.05, 0.38, 0.5, {
     mat: STONE,
-    course: -1,
     ...no,
     yaw: 0.12 * (H(72) - 0.5),
     tx: 0.92,
@@ -487,7 +486,7 @@ export class Homes {
     const { eye } = this.stage;
     return Math.hypot(p.at.x - eye.x, p.at.z - eye.z) < this.slight.get(p).r + THIN;
   }
-  thing(id, d, b, { flags = [], green, reach }) {
+  thing(id, d, b, { flags = [], green, reach, bare }) {
     this.drop(id);
     const { stage } = this,
       on = [],
@@ -524,7 +523,7 @@ export class Homes {
       o.renderOrder = 1;
       on.push(stage.put(o, f.at));
     }
-    const e = { d: { ...d, yaw: d.yaw ?? 0 }, solids: b.solids, rooms: [], on, reach };
+    const e = { d: { ...d, yaw: d.yaw ?? 0 }, solids: b.solids, rooms: [], on, reach, bare };
     this.shown.set(id, e);
     return e;
   }

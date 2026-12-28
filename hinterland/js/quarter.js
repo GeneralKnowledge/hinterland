@@ -3,6 +3,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
 import { Fabric, AGE } from './fabric.js';
+import { rough } from 'base/handmade.js';
 import { raise, ground } from './raise.js';
 
 const TAU = Math.PI * 2,
@@ -157,7 +158,7 @@ export class Quarter {
       thing(b, h.mid[0], h.mid[1]);
     }
     const b = new Mason(0.4);
-    ground(b, fine, f, p => this.cellOf(p) === i);
+    rough(b, 0.41 + 0.1 * i, q => ground(q, fine, f, p => this.cellOf(p) === i), 0.03);
     add(b, near, 0, 0);
     // walls between yards are many and short: each is a thing by itself
     for (const s of b.solids) {

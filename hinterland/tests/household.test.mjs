@@ -177,3 +177,17 @@ test('all of it can be drawn', () => {
   console.log({ most, mean: Math.round(sum / n) });
   assert.ok(most < 40000, `${most} triangles`);
 });
+test('whoever sits at a table or prays has it before them, not behind', () => {
+  let n = 0;
+  every((name, room, h, { spots, items }) => {
+    for (const s of spots.filter(s => (s.act === 'sit' && s.table) || s.act === 'pray')) {
+      const o = items
+        .filter(p => (s.table ? p.seats : p.kind === 'shrine'))
+        .sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0];
+      if (!o) continue;
+      n++;
+      assert.ok(-Math.sin(s.yaw) * (o.x - s.x) - Math.cos(s.yaw) * (o.z - s.z) > 0, `${name}: back to the ${o.kind}`); // prettier-ignore
+    }
+  });
+  assert.ok(n > 200, `only ${n}`);
+});

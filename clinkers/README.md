@@ -31,11 +31,17 @@ gives what they knew, and their grudges, to the next that grows there.
 
 The outside of the mountain with its stumps, and a place in Hinterland's land.
 
+## The crusade
+
+`js/crusade.js`: one warren's own story, no second mountain needed. Somebody has a vision about the people above (`word`), enough of them believe it
+and dig a cathedral (`dig`), they arm (`arm`), march to the crack (`march`), and nobody goes out. Somebody is blamed, everybody is on one side or the
+other, and they fight in the cathedral (`war`) until too many are dead, a leader is, or it has gone on too long (`over`, for 45 days). State: `s.faith`.
+
 ## Going in
 
 Nobody is to be seen, ever; that is the whole point (Reuben, 28 December 2026). `warren.stranger` is set before anybody is in: fires are covered,
 treasures carried off, everybody runs (`bolt`) to a hiding hole (`loft`) that no person can reach or look into, and keeps quiet (`lurk`) or goes
 along unseen (`shadow`) through burrows one cell wide. Nothing else may be dug near those (`#secret`). `camp()` is what somebody leaves there:
 while they are away it is looked at (`pry`), moved, swapped or carried off by somebody with a name. `board()` shuts a way; they go through (`gnaw`).
-`peek()` is the glimpse, once in 25 minutes or so, gone in a third of a second. `tests/visit.test.mjs` walks through every hall and counts who is in view.
+`peek()` is the glimpse, once in ten hours or so in there (For testing in the menu brings one on), gone in a third of a second. `tests/visit.test.mjs` walks through every hall and counts who is in view.
 `js/visit.js` is the walking, `js/hole.js` the rock as base/under.js wants it.

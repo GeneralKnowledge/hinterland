@@ -14,6 +14,7 @@ const THE = {
     blades: 'blades',
   },
   HALL = {
+    cathedral: 'the cathedral',
     loft: 'a hole high in a wall, to hide in',
     hearth: 'a hearth',
     forge: 'a forge',
@@ -188,6 +189,24 @@ export class Teller {
         return `${n} swallowed it. Not everybody could.`;
       case 'war':
         return `${n} took down the blades: there would be war with ${o}${e.thing ? ` over ${w}` : ''}.`;
+      case 'vision':
+        return `${n} came out of the dark and said that ${w}.`;
+      case 'followers':
+        return `There were six who believed ${n}.`;
+      case 'cathedral':
+        return `The cathedral was finished, and ${e.n} of them stood in it with their heads back.`;
+      case 'march':
+        return `${n} rang for the great day: ${e.n} of them took up blades and went to the crack in the hill, to go up and put an end to the people above.`;
+      case 'sky':
+        return `They got as far as the daylight. ${w}. Nobody went out.`;
+      case 'blamed':
+        return `${n} said it was ${m} who had stopped first.`;
+      case 'civil war':
+        return `Everybody was armed already. They went to war with each other, ${w}, ${n}’s side and ${m}’s side.`;
+      case 'made up':
+        return `After ${e.days < 2 ? 'a day' : e.days + ' days'}${e.n ? ` and ${e.n} dead` : ' and a great many bruises'} they made it up. They agreed that it had been the fault of the people above.`;
+      case 'forgotten':
+        return `Nobody talked about what ${n} had said any more.`;
       case 'war came':
         return `${o} meant to have war.`;
       case 'raid':
@@ -279,6 +298,14 @@ export class Teller {
           `${this.who(o.by)} went into the bed it came out of, and it has never liked ${this.who(o.to)}.`,
         );
     }
+    const f = w.s.faith,
+      i = f?.stage === 'war' ? f.sides.findIndex(o => o.who.includes(p.id)) : -1;
+    if (i >= 0)
+      lines.push(
+        `Is on ${f.sides[i].by === p.id ? 'its own' : this.who(f.sides[i].by) + '’s'} side in the war.`,
+      );
+    else if (f && !['over', 'war'].includes(f.stage) && f.who.includes(p.id))
+      lines.push(`${f.by === p.id ? 'Knows' : 'Believes'} that ${f.what}.`);
     if (p.mute) lines.push('It does not speak.');
     const t = Object.entries(p.ties).filter(([id]) => w.s.people.some(q => q.id === id)).sort((a, b) => b[1] - a[1]); // prettier-ignore
     if (t.length && t[0][1] > 0.3)
@@ -303,7 +330,7 @@ export class Teller {
       l = {
         dig: 'Digging', char: 'Burning charcoal', smelt: `Smelting ${a.metal}`, cook: 'Stirring the kettle', tend: 'Picking mushrooms', sow: 'Setting the bed', nurse: 'Sitting with what grows in the bed', lift: `Fetching ${this.who(a.dead)}, who is dead`, bury: `Carrying ${this.who(a.dead)} back to the bed`,
         wood: 'Out for wood, while it is dark', slag: 'Carrying slag out', bail: 'Bailing out water', mend: 'Mending what was broken', hone: q ? `Beating the dents out of ${q === p ? 'its own' : q.name + '’s'} ${WORD[a.kind]}` : 'Sharpening', carve: 'Cutting pictures into the wall', eat: a.raw ? 'Eating raw mushrooms' : 'Eating', sleep: 'Asleep', sit: a.how === 'drum' ? 'Drumming' : 'Sitting with the others', gaze: 'Looking at what they have made', stand: 'Standing about', bout: `Fighting ${this.who(a.foe)}`, fight: `Fighting ${this.who(a.foe)}`,
-        charge: 'Running at them', hide: 'Hiding', visit: 'Looking round, as a guest', flee: 'Running for home', fit: 'In a rage', bolt: 'Running to hide', lurk: 'Keeping quiet', shadow: 'Going along with somebody from above, unseen', peek: 'Looking out of its hole', gnaw: 'Going through some boards', pry: 'Looking at what somebody from above left', pilfer: 'Carrying off something from above', hang: 'Putting back what it is proud of',
+        charge: 'Running at them', hide: 'Hiding', visit: 'Looking round, as a guest', flee: 'Running for home', fit: 'In a rage', bolt: 'Running to hide', lurk: 'Keeping quiet', shadow: 'Going along with somebody from above, unseen', peek: 'Looking out of its hole', preach: 'Telling them how it is', kneel: 'Listening to what will happen to the people above', muster: 'Waiting for the great day to begin', behold: 'Looking at the outside', taunt: 'Shouting what it thinks of the others', gnaw: 'Going through some boards', pry: 'Looking at what somebody from above left', pilfer: 'Carrying off something from above', hang: 'Putting back what it is proud of',
         forge: a.make === 'kit' && q ? `Making ${q === p ? 'its own' : q.name + '’s'} ${WORD[a.kind]}` : { pick: 'Forging a pick', blade: 'Forging a blade', toy: 'Making something small' }[a.make], crave: { work: 'Making it at last', shout: 'Shouting for what it needs', take: 'Taking what it needs', odd: 'Looking for something odd', stash: 'Hiding stores', guard: 'Guarding its hole', feed: 'Feeding the fire', hush: 'Hiding hammers' }[a.what],
       }[a.k]; // prettier-ignore
     return `${l ?? 'Busy'}${go && !['charge', 'bolt', 'shadow', 'pilfer', 'flee', 'bury', 'lift', 'wood', 'slag'].includes(a.k) ? ', on the way there' : ''}.`;

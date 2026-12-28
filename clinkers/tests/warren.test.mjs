@@ -54,7 +54,9 @@ test('everybody stands somewhere that is dug', () => {
 });
 
 test('a war has a cause that can be told', () => {
-  const wars = w.list.flatMap(o => o.s.log.filter(e => e.kind === 'war').map(e => [o, e]));
+  const wars = w.list.flatMap(o =>
+    o.s.log.filter(e => ['war', 'civil war'].includes(e.kind)).map(e => [o, e]),
+  );
   assert.ok(wars.length, 'the world the game begins with has a war in it');
   for (const [, e] of wars) assert.ok(t.chain(e, 5).length > 1, t.line(e));
 });
@@ -62,4 +64,22 @@ test('a war has a cause that can be told', () => {
 test('everything that happens can be said in words', () => {
   for (const o of w.list)
     for (const e of o.s.log) assert.doesNotMatch(t.line(e) ?? '', /undefined|NaN|null|\[object/, e.kind);
+});
+test('the great day comes, nobody goes out, and they fight one another instead', () => {
+  const w = new Peaks({}, JSON.parse(fs.readFileSync(new URL('../world.json', import.meta.url)))),
+    o = w.list.find(o => o.s.faith && o.s.faith.stage !== 'over'),
+    born = new Set(o.s.people.map(p => p.id));
+  w.advance(w.now + 16);
+  const l = o.s.log.map(e => e.kind),
+    at = ['vision', 'cathedral', 'march', 'sky', 'blamed', 'civil war', 'made up'].map(k => l.lastIndexOf(k));
+  assert.ok(
+    at.every((v, i) => v >= 0 && (!i || v > at[i - 1])),
+    at.join(),
+  );
+  const f = o.s.faith,
+    dead = o.s.gone.filter(p => born.has(p.id) && p.gone.how === 'slain').length;
+  assert.ok(f.sides.every(s => s.who.length >= 3));
+  assert.ok(dead < born.size * 0.4, dead + ' dead');
+  assert.ok(o.own.length > 12);
+  assert.equal(new Teller(w).chain(o.s.log[at[5]], 7).length > 4, true);
 });

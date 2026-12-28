@@ -28,6 +28,7 @@ const el = (html, parent = document.body) => {
     beds: 'Mushrooms',
     hoard: 'What they are proud of',
     loft: 'Hiding hole',
+    cathedral: 'Cathedral',
   },
   SPEEDS = [1, 5, 20, 80];
 
@@ -71,6 +72,8 @@ function hall(r) {
   follow = false;
   look([x, y + 0.8, z], 4 + r.half[0] * 0.45);
   st.room = Math.max(r.half[0], r.half[1]) * C + 0.6;
+  if (r.kind === 'cathedral')
+    Object.assign(st, { y: y + 1.6, z: z + 1, far: 9, room: 5.4, yaw: Math.PI, pitch: -0.25 });
 }
 function choose(p, go = true) {
   chosen = p;
@@ -87,7 +90,7 @@ el(`<style>
 .over{position:fixed;z-index:2;color:var(--ink);text-shadow:0 1px 3px #000}.over[hidden]{display:none}
 #top{left:max(16px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));max-width:calc(100% - 130px);pointer-events:none}#top b{font-weight:400;font-size:24px;display:block;line-height:1.15}#top span{font-size:15px;opacity:.85}
 #card{left:max(12px,env(safe-area-inset-left));bottom:calc(128px + env(safe-area-inset-bottom,0px));width:min(400px,calc(100% - 24px));max-height:30vh;overflow:auto;background:#1b1210e0;padding:12px 16px;border-radius:12px;touch-action:pan-y;font-size:15px;line-height:1.3}#card h3{margin:0;font-weight:400;font-size:21px}#card i{font-style:normal;opacity:.8;display:block;margin-bottom:6px}#card p{margin:0 0 4px}
-#bar{left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));padding:0 12px;display:flex;flex-direction:column;gap:8px;pointer-events:none}#bar>div{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;pointer-events:auto;touch-action:pan-x}#bar button{flex:none;min-height:44px;font:inherit;font-size:16px;color:var(--ink);background:#1b1210cc;border:1px solid #e3b27c55;border-radius:22px;padding:6px 16px}#bar button[aria-pressed=true]{background:#e3b27c;color:#1b1210;text-shadow:none}
+#bar{left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));padding:0 12px;display:flex;flex-direction:column;gap:8px;pointer-events:none}#bar>div{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;pointer-events:auto;touch-action:pan-x}#bar button[hidden]{display:none}#bar button{flex:none;min-height:44px;font:inherit;font-size:16px;color:var(--ink);background:#1b1210cc;border:1px solid #e3b27c55;border-radius:22px;padding:6px 16px}#bar button[aria-pressed=true]{background:#e3b27c;color:#1b1210;text-shadow:none}
 body.visiting #hint{bottom:auto;top:max(76px,12vh)}body:not(.visiting) #stick,body:not(.visiting) .offer,.visiting .over{display:none!important}#black{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;background:#000;transition:opacity .4s}body:not(.watching) .over{display:none!important}
 .told{padding:max(20px,env(safe-area-inset-top)) 20px 90px;position:fixed;inset:0;overflow:auto;background:#1b1210f5;z-index:5;touch-action:pan-y}.told>*{max-width:640px;margin-left:auto;margin-right:auto}.told h2{font-weight:400;margin-top:0}.told p{margin-top:0;margin-bottom:14px}.told small{opacity:.7;display:block;font-size:14px}.told button{position:fixed;right:20px;bottom:max(20px,env(safe-area-inset-bottom));min-height:44px;font:inherit;padding:6px 20px;border-radius:22px;border:0;background:#e3b27c;color:#1b1210}
 </style>`, document.head); // prettier-ignore
@@ -110,13 +113,56 @@ function halls() {
   const l = $bar.children[0];
   l.textContent = '';
   const n = {};
-  for (const r of w.s.rooms) {
+  for (const r of [...w.s.rooms].sort((a, b) => (b.kind === 'cathedral') - (a.kind === 'cathedral'))) {
     n[r.kind] = (n[r.kind] ?? 0) + 1;
     button(l, HALL[r.kind] + (n[r.kind] > 1 ? ' ' + n[r.kind] : ''), () => (choose(null), hall(r)));
   }
   l.many = w.s.rooms.length;
 }
 button($bar.children[1], 'Go in yourself', () => goIn());
+// The story they are in the middle of, and straight to where it goes on.
+const STORY = {
+  word: ['Somebody has had a vision', 'The cathedral'],
+  dig: ['They are digging a cathedral', 'The cathedral'],
+  arm: ['They are arming for the great day', 'The great day'],
+  march: ['It is the great day', 'The great day'],
+  war: ['They are at war with each other', 'The fighting'],
+};
+let leap = null; // time runs on, unseen, until something is so
+const $story = button($bar.children[1], '', () => {
+  const f = w.s.faith,
+    k = f?.stage;
+  if (!STORY[k] || leap) return;
+  const fighting = () => w.s.people.find(p => p.act?.k === 'fight'),
+    church = () => w.room('cathedral')[0];
+  if (k === 'arm' || k === 'march')
+    leap = {
+      done: () => f.stage === 'over' || (f.at && w.s.now > f.at + 12),
+      then: () => (look([19.6, 6.4, 2.6], 5), Object.assign(st, { yaw: 2.4, pitch: -0.25, room: 2.6 })),
+    };
+  else if (k === 'war')
+    leap = { done: () => f.stage === 'over' || fighting(), then: () => fighting() && choose(fighting()) };
+  else
+    leap = {
+      done: () => f.stage === 'over' || church(),
+      then: () => church() && (hall(church()), (st.yaw = Math.PI)),
+    };
+  choose(null);
+  leap.t = 0;
+});
+function run(dt) {
+  leap.t += dt;
+  $black.style.opacity = 1;
+  if (leap.t < 0.45) return;
+  for (const t = performance.now(); performance.now() - t < 45 && !leap.done();)
+    peaks.advance(peaks.now + 0.004);
+  if (!leap.done() && leap.t < 25) return;
+  leap.then();
+  leap = null;
+  inside.next = 0;
+  $black.style.opacity = 0;
+  halls();
+}
 button($bar.children[1], 'Somebody else', () => {
   const l = w.s.people.filter(p => p.act && p !== chosen && !out(p)),
     busy = l.filter(p => !['sit', 'sleep', 'stand', 'eat', 'gaze'].includes(p.act.k)),
@@ -290,7 +336,8 @@ function above(dt) {
   stage.deepU.uLampC.value[0].set(...lamp.c, lamp.r);
 }
 function update(dt) {
-  if (!still && !gone) peaks.advance(peaks.now + (dt * (visit ? 1 : SPEEDS[speed])) / DAY, 7);
+  if (leap) run(dt);
+  if (!still && !gone && !leap) peaks.advance(peaks.now + (dt * (visit ? 1 : SPEEDS[speed])) / DAY, 7);
   inside.out = out;
   inside.hides = hides;
   ball.setFromProjectionMatrix(m4.multiplyMatrices(stage.cam.projectionMatrix, stage.cam.matrixWorldInverse));
@@ -314,6 +361,9 @@ function update(dt) {
     card();
     const h = (w.day % 1) * 24;
     $day.textContent = `${w.own.length} of them. Day ${Math.floor(w.day)}, ${w.night ? 'night' : h < 10 ? 'morning' : h < 14 ? 'midday' : 'afternoon'} outside`;
+    const f = STORY[w.s.faith?.stage];
+    $story.hidden = !f;
+    if (f) (($story.textContent = f[1]), ($day.textContent += `. ${f[0]}`));
     if ($bar.children[0].many !== w.s.rooms.length) halls();
   }
 }
@@ -412,7 +462,7 @@ function tap(x, y) {
 
 // ------------------------------------------------------------------ title, menu and saving
 const shell = new Shell({
-  id: 'clinkers-2',
+  id: 'clinkers-3',
   title: 'Clinkers',
   line: 'Two mountains, and somebody is living in them.',
   touchHow: 'Drag to turn, pinch to come closer, two fingers to move. Tap one of them to follow it.',
@@ -443,7 +493,10 @@ const shell = new Shell({
     {
       label: 'For testing',
       fold: true,
-      buttons: [['Speed test', () => setTimeout(() => show(bench).then(() => shell.pause()), 50)]],
+      buttons: [
+        ['Let one of them look out (go in first)', () => visit?.look()],
+        ['Speed test', () => setTimeout(() => show(bench).then(() => shell.pause()), 50)],
+      ],
     },
   ],
 });

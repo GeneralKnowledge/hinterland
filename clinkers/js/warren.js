@@ -3,6 +3,7 @@
 // what they are doing (`where`). Everything that matters is an event with its causes (`why`), in the form hinterland/DECISIONS.md asks for.
 import { draw } from 'base/random.js';
 import { Rock, cell, place, far, metres, C, W, H, D, OPEN, BOARD, POOL, WATER, NAMED, ORE } from './rock.js';
+import * as crusade from './crusade.js';
 import { name, thing, KINDS, DOES, QUIRKS } from './names.js';
 
 export const DAY = 900, // seconds in one of their days, which is the day outside as well
@@ -57,8 +58,9 @@ export const HALLS = {
   beds: [6, 5, 4],
   hoard: [5, 5, 6],
   loft: [3, 2, 3],
+  cathedral: [9, 12, 15],
 }; // half as wide, half as deep, how high, in cells
-const WIDE = { forge: 3, furnace: 3, hoard: 3 }; // what is hauled there needs a wider way: the only ones a person can crawl along
+const WIDE = { forge: 3, furnace: 3, hoard: 3, cathedral: 4 }; // what is hauled there needs a wider way: the only ones a person can crawl along
 const HEAR = 50, // how far off steps are heard once the first alarm is over, in cells
   ALARM = 90, // seconds in which nobody at all shows itself, wherever it is
   QUIET = ['bolt', 'lurk', 'peek', 'shadow'];
@@ -293,7 +295,10 @@ export class Warren {
         spot('bed', ((i % 3) - 1) * 4, i < 3 ? -2 : 2, 0, i < 3 ? 2 : -2, {
           ripe: this.day + 1 + this.#r('beds'),
         });
-    else if (r.kind === 'loft')
+    else if (r.kind === 'cathedral') {
+      spot('altar', 0, 9, 0, -2);
+      for (let i = 0; i < 10; i++) spot('candles', i % 2 ? 4 : -4, -9 + 4 * (i >> 1), 0, 0);
+    } else if (r.kind === 'loft')
       for (let i = 0; i < 12; i++) spot('perch', [-2, -1, 1, 2][i % 4], Math.floor(i / 4) - 1, 0, 0);
     else if (r.kind === 'cradle')
       for (let i = 0; i < 4; i++)
@@ -310,7 +315,7 @@ export class Warren {
       wide = WIDE[kind] ?? 2;
     let best = null,
       score = 0;
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < (kind === 'cathedral' ? 500 : 90); i++) {
       const [x, y, z] = place(
           quick
             ? near
@@ -326,10 +331,13 @@ export class Warren {
           Math.round(y + (kind === 'furnace' ? 3 : kind === 'hoard' ? -4 : 0) + 9 * (this.#r('sites') - 0.6)),
           Math.round(z + Math.sin(a) * d),
         ];
-      if (c[1] < 6 || c[1] > H - 14) continue;
+      if (c[1] < 6 || c[1] > H - Math.max(14, size[2] + 3)) continue;
       if (c[0] < 4 || c[2] < 14 || c[0] > W - 5 || c[2] > D - 5) continue;
       const o = cell(...c),
-        q = rock.whole(o, size) - 0.004 * d - 0.012 * Math.abs(c[1] - y);
+        q =
+          (kind === 'cathedral' && rock.wet(o, size) ? 0 : rock.whole(o, size)) -
+          0.004 * d -
+          0.012 * Math.abs(c[1] - y);
       if (q > score) {
         score = q;
         best = [o, cell(x, y, z)];
@@ -337,13 +345,20 @@ export class Warren {
     }
     if (!best || score < 0.7) return null;
     const from = this.#edge(best[1], best[0]),
-      cells = [...rock.bore(from, best[0], 1, wide), ...rock.hall(best[0], size)];
+      cells = [
+        ...rock.bore(from, best[0], 1, wide),
+        ...(kind === 'cathedral' ? crusade.nave : rock.hall.bind(rock))(
+          ...(kind === 'cathedral' ? [rock] : []),
+          best[0],
+          size,
+        ),
+      ];
     return this.#begin({
       kind,
       at: best[0],
       cells,
       why,
-      urge: kind === 'nests' || kind === 'beds' || kind === 'cradle' ? 1.2 : 1,
+      urge: kind === 'cathedral' ? 1.7 : kind === 'nests' || kind === 'beds' || kind === 'cradle' ? 1.2 : 1,
     });
   }
   // The place in the open nearest to where one wants to get to, from a hall outwards.
@@ -470,7 +485,7 @@ export class Warren {
   #begin(o) {
     const seen = new Set(),
       cells = o.cells.filter(c => !seen.has(c) && seen.add(c) && !this.#kept(c)),
-      q = { id: this.s.next++, since: this.day, i: 0, fail: 0, by: null, ...o, cells };
+      q = { id: this.s.next++, since: this.day, i: 0, fail: 0, by: null, ...o, cells, all: cells.length };
     this.s.works.push(q);
     if (['loft', 'burrow'].includes(q.kind)) (this.s.secret ??= []).push(...cells);
     return q;
@@ -610,7 +625,10 @@ export class Warren {
   #choose(p) {
     const { s } = this;
     if (p.at && !this.rock.stand(p.at)) {
-      const c = this.rock.near(p.at, 6);
+      const { k } = this.rock;
+      let c = p.at;
+      while (k[c] === OPEN && k[c - dY] === OPEN) c -= dY; // the ground it stood on has been dug away: down one goes
+      c = this.rock.near(c, 6);
       if (c < 0 || this.rock.k[p.at] === POOL) {
         if (c < 0 || this.#r('drown') < 0.07) return this.#die(p, 'drowned', [s.wet]);
         this.#feel(p, -0.3, s.wet);
@@ -628,6 +646,7 @@ export class Warren {
       if (t && (!q || !this.#go(p, 'hang', q.at, 6, { thing: t.id }))) ((t.at = 'hoard'), (t.hid = false));
       if (p.act) return;
     }
+    if (p.rest > 0.1 && p.fed > 0.12 && crusade.act(this, p)) return;
     const child = !this.grown(p);
     if (!child && !this.stranger && this.#gnaw(p)) return;
     if (p.hp < 1 && p.fed > 0.1) p.hp = Math.min(1, p.hp + 0.02);
@@ -739,7 +758,7 @@ export class Warren {
     if (anvil && s.heads && h.coal > 0) {
       const threat = Object.values(s.others).some(o => o.war || o.regard < -0.3);
       if (h.bars.iron > 0 && h.picks < 3 + n * 0.3) l.push(['pick', 1.2 + clamp(1 - h.picks / 4, 0, 1), () => take([['bar.iron', 1], ['coal', 1]], back => this.#go(p, 'forge', anvil.at, 32, { spot: anvil.id, back, make: 'pick' })), 'forge']); // prettier-ignore
-      if (h.bars.iron > 1 && h.blades < (threat ? n * 0.6 : 3)) l.push(['blade', threat ? 1.7 : 0.5, () => take([['bar.iron', 2], ['coal', 1]], back => this.#go(p, 'forge', anvil.at, 44, { spot: anvil.id, back, make: 'blade' })), 'forge']); // prettier-ignore
+      if (h.bars.iron > 1 && h.blades < Math.max(threat ? n * 0.6 : 3, crusade.blades(this))) l.push(['blade', threat || crusade.blades(this) ? 1.7 : 0.5, () => take([['bar.iron', 2], ['coal', 1]], back => this.#go(p, 'forge', anvil.at, 44, { spot: anvil.id, back, make: 'blade' })), 'forge']); // prettier-ignore
       if (h.bars.copper > 1 && p.craft.forge > 0.35) l.push(['toy', 0.45 + 0.4 * p.temper.proud, () => take([['bar.copper', 1]], back => this.#go(p, 'forge', anvil.at, 36, { spot: anvil.id, back, make: 'toy' })), 'forge']); // prettier-ignore
     }
     // whoever has nothing made to measure, or has grown out of it, is measured; diggers first, and the bold when there is a threat
@@ -834,6 +853,9 @@ export class Warren {
     if (at < 0) {
       // nobody can get at the rest, unless the ways are not as they were
       if (!s.people.some(o => o.act?.work === q.id)) {
+        // a few corners that nobody can get at any more don't make it less of a hall
+        if (HALLS[q.kind] && q.kind !== 'loft' && q.cells.length - q.i < 0.25 * q.all)
+          return (this.#finish(q), false);
         if (q.vein !== undefined && q.i < 9) (s.shut ??= []).push(q.vein);
         s.works = s.works.filter(o => o !== q);
         if (q.kind === 'hum') this.#heard(q);
@@ -1607,6 +1629,7 @@ export class Warren {
       }
       p.heart = p.heart.filter(q => this.day - q.d < 40);
     }
+    crusade.dawn(this);
     this.#seep();
     this.#sprouts();
     this.#bell();
@@ -2464,7 +2487,7 @@ export class Warren {
       (1.1 - 0.2 * p.long)
     );
   }
-  #fight(p, foes) {
+  #fight(p, foes, soft = 1) {
     const near = foes.filter(o => far(o.at, p.at) < 4.2);
     if (!near.length) return false;
     const o = near.sort((a, b) => far(a.at, p.at) - far(b.at, p.at))[0],
@@ -2473,9 +2496,13 @@ export class Warren {
     Object.assign(p.act, { k: 'fight', yaw: this.#to(p.at, o.at), foe: o.id });
     if (this.#r('fight') < 0.3 + 0.2 * p.temper.brave) {
       const mail = 0.3 * this.worn(o, 'plate') + 0.15 * this.worn(o, 'helm') + 0.12 * this.worn(o, 'arms');
-      o.hp -= ((0.045 + 0.075 * this.#r('fight')) * this.bite(p) * (1 - mail)) / this.sizeOf(o);
+      o.hp -= (soft * (0.045 + 0.075 * this.#r('fight')) * this.bite(p) * (1 - mail)) / this.sizeOf(o);
       p.wild = Math.min(1, p.wild + 0.006);
       if (o.hp <= 0) {
+        if (!s.battle) {
+          this.#die(o, 'slain', [crusade.slain(this)], p);
+          return true;
+        }
         if (o.of === this.id) s.battle.lost++;
         else s.battle.slain++;
         const e = this.#die(o, 'slain', [s.battle.e], p);
@@ -2489,6 +2516,17 @@ export class Warren {
   }
   like(a, b, d) {
     this.#tie(a, b, d);
+  }
+  // for crusade.js
+  DEEP = dZ;
+  go(p, k, to, secs, o) {
+    return this.#go(p, k, to, secs, o);
+  }
+  build(kind, why) {
+    return this.#work(kind, null, why);
+  }
+  fight(p, foes, soft) {
+    return this.#fight(p, foes, soft);
   }
   luck(of) {
     return this.#r(of);

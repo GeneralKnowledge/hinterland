@@ -7,7 +7,7 @@ import { C, OPEN, cell, metres } from './rock.js';
 
 const cellAt = (...p) => cell(...p.map(v => Math.floor(v / C))),
   ROOM = 0.52, // how wide a gap has to be for somebody from above
-  RARE = 1500; // seconds in here for each time that one of them looks out, on the whole
+  RARE = 36000; // seconds in here for each time that one of them looks out: most people never see one
 // What they have with them, and where it is put: a step to the side, a step ahead.
 export const KIT = [
   { kind: 'lamp', name: 'your lamp', at: [0.1, 1.2] },

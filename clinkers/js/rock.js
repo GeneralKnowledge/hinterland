@@ -424,6 +424,15 @@ export class Rock {
         }
     return l.sort((p, q) => p[1] - q[1]).map(p => p[0]);
   }
+  // Whether there is water in a block about c, or right beside it.
+  wet(c, [a, b, h]) {
+    const [x, y, z] = place(c);
+    for (let Y = -2; Y <= h + 1; Y++)
+      for (let Z = -b - 2; Z <= b + 2; Z++)
+        for (let X = -a - 2; X <= a + 2; X++)
+          if (inside(x + X, y + Y, z + Z) && this.k[cell(x + X, y + Y, z + Z)] === WATER) return true;
+    return false;
+  }
   // How much of a block about c is whole rock, 0 to 1; 0 where it would run out of the mountain.
   whole(c, [a, b, h]) {
     const [x, y, z] = place(c);

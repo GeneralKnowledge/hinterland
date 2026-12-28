@@ -38,6 +38,9 @@ const MAKE = {
   roll: () => join([box([0, 0.03, 0], [0.62, 0.06, 1.7], KIND.rag), bar([-0.3, 0.12, 0.74], [0.3, 0.12, 0.74], 0.11, KIND.rag, 0.11, 10)]),
   axe: () => join([bar([-0.35, 0.03, 0], [0.35, 0.03, 0], 0.018, KIND.wood), box([0.31, 0.03, 0.07], [0.1, 0.03, 0.16], KIND.iron)]),
   button: () => join([ball(0.05, [0, 0.03, 0], KIND.bone, [1, 0.4, 1]), mushroom(0.9).translate(0.13, 0, 0.02), mushroom(1.1).translate(0.24, 0, 0), mushroom(0.8).translate(0.35, 0, 0.03)]),
+  // the great hall: a slab, and behind it one of themselves, five times as large, holding up a fire
+  altar: () => join([box([0, 0.24, 0], [1.6, 0.48, 0.7], KIND.stone), box([0, 0.5, 0], [1.8, 0.07, 0.85], KIND.iron), box([0, 0.35, 0.95], [1.9, 0.7, 1.0], KIND.stone), bar([-0.38, 0.7, 0.95], [-0.2, 1.75, 0.95], 0.2, KIND.stone, 0.17, 8), bar([0.38, 0.7, 0.95], [0.2, 1.75, 0.95], 0.2, KIND.stone, 0.17, 8), ball(0.52, [0, 2.15, 0.95], KIND.stone, [1, 1.15, 0.85], 12), ball(0.4, [0, 3.0, 0.8], KIND.stone, [1.15, 0.85, 1], 12), bar([-0.3, 3.1, 0.85], [-0.95, 3.35, 1], 0.14, KIND.stone, 0.02, 6), bar([0.3, 3.1, 0.85], [0.95, 3.35, 1], 0.14, KIND.stone, 0.02, 6), ball(0.075, [-0.17, 3.05, 0.42], KIND.ember), ball(0.075, [0.17, 3.05, 0.42], KIND.ember), bar([-0.45, 2.4, 0.9], [-0.95, 3.3, 0.75], 0.15, KIND.stone, 0.11, 7), bar([-0.95, 3.3, 0.75], [-0.4, 4.2, 0.6], 0.11, KIND.stone, 0.09, 7), bar([0.45, 2.4, 0.9], [0.95, 3.3, 0.75], 0.15, KIND.stone, 0.11, 7), bar([0.95, 3.3, 0.75], [0.4, 4.2, 0.6], 0.11, KIND.stone, 0.09, 7), turned([[0, 4.1], [0.3, 4.15], [0.5, 4.35], [0.46, 4.37], [0, 4.25]], KIND.brass, 16).translate(0, 0, 0.6), ball(0.33, [0, 4.4, 0.6], KIND.ember, [1, 0.8, 1])]),
+  candles: () => join([[0, 0, 0.34], [0.09, 0.05, 0.22], [-0.08, 0.06, 0.27], [0.02, -0.1, 0.18], [0.13, -0.06, 0.13], [-0.13, -0.05, 0.15]].flatMap(([x, z, h]) => [bar([x, 0, z], [x, h, z], 0.03, KIND.bone, 0.025, 6), ball(0.02, [x, h + 0.03, z], KIND.ember, [0.8, 1.9, 0.8], 6)])),
   // what is laid up
   ingot: () => box([0, 0.025, 0], [0.18, 0.05, 0.07], KIND.iron),
   log: () => bar([-0.28, 0.03, 0], [0.28, 0.03, 0], 0.03, KIND.wood, 0.024, 6),
@@ -72,7 +75,7 @@ const LOOKS = {
 // What somebody's work looks like: the movement (folk.js), and what is in the hand.
 const WAY = {
   dig: ['dig', 'pick'], char: ['rake', 'rake'], smelt: ['rake', 'rake'], cook: ['stir', 'ladle'], tend: ['tend'], sow: ['tend'], nurse: ['mourn'], lift: ['tend'], bury: ['mourn'], wood: ['hold'], slag: ['hold'], bail: ['tend'],
-  forge: ['hammer', 'hammer'], mend: ['hammer', 'hammer'], hone: ['hammer', 'hammer'], carve: ['hammer', 'hammer'], eat: ['eat'], sleep: ['sleep'], gaze: ['gaze'], stand: ['stand'], bout: ['brawl'], fight: ['brawl'], bolt: ['cower'], lurk: ['cower'], shadow: ['cower'], peek: ['gaze'], pry: ['gaze'], gnaw: ['dig'], pilfer: ['tend'], hang: ['gaze'], hide: ['cower'], visit: ['stand'], flee: ['stand'], charge: ['stand'], fit: ['rant'],
+  forge: ['hammer', 'hammer'], mend: ['hammer', 'hammer'], hone: ['hammer', 'hammer'], carve: ['hammer', 'hammer'], eat: ['eat'], sleep: ['sleep'], gaze: ['gaze'], stand: ['stand'], bout: ['brawl'], fight: ['brawl'], bolt: ['cower'], lurk: ['cower'], shadow: ['cower'], peek: ['gaze'], pry: ['gaze'], gnaw: ['dig'], preach: ['rant'], kneel: ['mourn'], muster: ['stand'], behold: ['cower'], taunt: ['rant'], pilfer: ['tend'], hang: ['gaze'], hide: ['cower'], visit: ['stand'], flee: ['stand'], charge: ['stand'], fit: ['rant'],
 }; // prettier-ignore
 const LOAD = { bury: 'sack', wood: 'wood', slag: 'sack', bail: 'sack' };
 
@@ -144,6 +147,10 @@ export class Inside {
         l.push({ id: q.id, at: at + W, c: [0.8, 0.33, 0.1], r: 6, p: q.thing, big: 0 });
       else if (q.kind === 'bed')
         l.push({ id: q.id, at: at + W, c: [0.05, 0.13, 0.11], r: 4, p: q.thing, big: 0 });
+      else if (q.kind === 'altar')
+        l.push({ id: q.id, at: cell(...[q.thing[0], q.thing[1] + 4.3, q.thing[2] + 0.4].map(v => Math.floor(v / C))), c: [1.5, 0.72, 0.22], r: 13, p: q.thing }); // prettier-ignore
+      else if (q.kind === 'candles')
+        l.push({ id: q.id, at: at + W, c: [0.26, 0.13, 0.045], r: 5, p: q.thing });
       else if (q.kind === 'cradle')
         l.push({ id: q.id, at: at + W, c: [0.2, 0.16, 0.07], r: 4, p: q.thing, big: 0 });
     }

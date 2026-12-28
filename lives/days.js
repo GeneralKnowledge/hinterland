@@ -5,6 +5,7 @@ import { Book } from '../record/book.js';
 import { Kin } from './kin.js';
 import { choose } from './choose.js';
 import { before } from './before.js';
+import { Land } from './land.js';
 
 export const YEAR = 96;
 export const SEASONS = ['autumn', 'winter', 'spring', 'summer']; // the year begins with the harvest
@@ -32,7 +33,7 @@ const TOLL = 0.12;
 // How people take it when they hear of somebody doing this to somebody. Below 0 is wrong.
 export const DEEDS = {
   waived: -0.15, squeezed: -0.55, theft: -0.6, refused: -0.12, defaulted: -0.35, spared: -0.4, slighted: -0.3, hushed: -0.3, tookback: -0.35,
-  helped: 0.3, lent: 0.15, returned: 0.15, repaid: 0.08, forgave: 0.2, punished: 0, appointed: 0,
+  robbed: -0.6, routed: 0.2, helped: 0.3, lent: 0.15, returned: 0.15, repaid: 0.08, forgave: 0.2, punished: 0, appointed: 0,
 }; // prettier-ignore
 const WRONG = ['waived', 'squeezed', 'theft', 'spared', 'slighted', 'hushed', 'tookback'];
 
@@ -63,7 +64,11 @@ export class Lives {
         dear: 1,
       };
       before(this);
-      this.rest.sums.begun = this.food();
+    }
+    const old = book.w.rest.lives.sums.begun && !book.w.rest.lives.land; // sixty who were kept before there was a land around them
+    this.land = new Land(this);
+    if (old || !this.rest.sums.begun) {
+      Object.assign(this.rest.sums, { grown: 0, eaten: 0, given: 0, begun: this.food() });
       this.rest.coin = this.coin();
     }
     for (const k of book.w.knows) this.#mine(k.who).push(k);
@@ -246,8 +251,7 @@ export class Lives {
   // ---- goods
   food() {
     let n = 0;
-    for (const x of [...this.b.w.households, this.b.get(this.at.town), this.b.get(this.at.village)])
-      for (const k of FOOD) n += x.holds[k] ?? 0;
+    for (const l of ['people', 'households', 'places']) for (const x of this.b.w[l]) for (const k of FOOD) n += x.holds[k] ?? 0; // prettier-ignore
     return n;
   }
   coin() {
@@ -284,13 +288,13 @@ export class Lives {
     holds[to] = (holds[to] ?? 0) + n;
     return n;
   }
-  #grow(x, what, n) {
+  grow(x, what, n) {
     if (!(n > 0)) return;
     const { holds } = this.b.get(x);
     holds[what] = (holds[what] ?? 0) + n;
     this.rest.sums.grown += n;
   }
-  #gone(x, what, n) {
+  gone(x, what, n) {
     const { holds } = this.b.get(x);
     holds[what] -= n;
     if (!holds[what]) delete holds[what];
@@ -304,9 +308,10 @@ export class Lives {
     this.trips = [];
     this.#bodies();
     this.#work();
+    this.land.morning();
     this.#market();
     this.#eat();
-    for (const p of this.grown()) if (b.is(p) && !b.get(p).ill) this.#act(p);
+    for (const p of this.grown()) if (b.is(p) && !b.get(p).ill && !this.land.away(p)) this.#act(p);
     this.#talk();
     this.#office();
     this.#month();
@@ -347,11 +352,11 @@ export class Lives {
         this.home(now(r.wed)) === this.home(p)
       ) {
         const last = Math.max(-9999, ...this.kin.children(p).map(q => b.get(q).born));
-        if (b.day - last > 1.3 * YEAR && this.chance('births') < 0.3 / YEAR) this.#birth(p);
+        if (b.day - last > 1.3 * YEAR && this.chance('births') < 0.3 / YEAR) this.birth(p);
       }
     }
   }
-  #birth(mother) {
+  birth(mother) {
     const { b } = this,
       r = b.get(mother),
       sex = this.chance('births') < 0.5 ? 1 : 0,
@@ -401,7 +406,7 @@ export class Lives {
       null
     ); // prettier-ignore
   }
-  die(p, what, why) {
+  die(p, what, why, place = this.b.place(p)) {
     const { b } = this,
       h = this.home(p),
       heir = this.heir(p),
@@ -412,7 +417,7 @@ export class Lives {
       sad = this.people().filter(q => q !== p && this.feel(q, p) > 0.3);
     // A purse of somebody who has died goes to a household, or it would never be spent
     const to = heir ? (this.home(heir) !== h && this.home(heir) ? this.home(heir) : last ? null : h) : null,
-      e = b.die(p, { heir: to, what, why, place: b.place(p) });
+      e = b.die(p, { heir: to, what, why, place });
     b.get(p).ill = null;
     for (const q of b.members(h)) this.hear(q, e);
     for (const q of sad)
@@ -434,11 +439,11 @@ export class Lives {
           this.temper(q).greedy > 0.55
         )
           this.shift(q, heir, -0.25, e);
-    this.#orphans(h, e);
+    this.orphans(h, e);
     return e;
   }
   // Children with nobody left go to the nearest relative who will have them.
-  #orphans(h, why) {
+  orphans(h, why) {
     const { b } = this;
     if (!b.is(h) || !b.members(h).length || b.members(h).some(p => this.age(p) >= 14)) return;
     const kids = b.members(h),
@@ -466,7 +471,7 @@ export class Lives {
       const { trade } = b.get(h),
         n = this.hands(h);
       if (trade === 'fisher' || trade === 'hunter') {
-        this.#grow(h, 'meat', Math.round(n * (0.8 + 2.2 * this.chance('catch'))));
+        this.grow(h, 'meat', Math.round(n * (0.8 + 2.2 * this.chance('catch'))));
         const over = this.has(h, 'meat') - Math.ceil(this.mouths(h) * 6);
         if (over > 4) this.#trade(h, town, 'meat', over, 1.1);
       } else {
@@ -499,11 +504,12 @@ export class Lives {
     rest.harvest = e;
     rest.dear = Math.round((1.9 - 0.9 * luck) * 100) / 100;
     for (const h of farms)
-      this.#grow(h, 'grain', Math.round(this.hands(h) * 300 * luck * (0.8 + 0.4 * this.chance('harvest'))));
-    // The rest of the town has fields too, and sells what the sixty cannot grow themselves; in a bad year there is less of it.
-    const need = rest.homes.reduce((a, h) => a + this.mouths(h), 0) * YEAR + 1700, // and what the bakers bake for everybody else
-      own = farms.reduce((a, h) => a + this.hands(h), 0) * 300;
-    this.#grow(town, 'grain', Math.round(Math.max(1200, need * 1.15 - own * 0.8) * luck));
+      this.grow(
+        h,
+        'grain',
+        Math.round(this.hands(h) * this.land.s.yield * luck * (0.8 + 0.4 * this.chance('harvest'))),
+      );
+    this.land.harvest(luck);
     for (const p of this.people()) if (this.age(p) > 5) this.hear(p, e);
   }
   // What a farm can spare: all but what it will eat until the next harvest.
@@ -513,9 +519,9 @@ export class Lives {
       this.has(h, 'grain') - this.mouths(h) * left * (0.75 + 0.35 * (1 - this.temper(this.head(h)).bold)),
     );
   }
+  // What grain costs in the town, which follows from what is in its store.
   grainPrice() {
-    const late = (this.b.day % YEAR) / YEAR;
-    return this.rest.dear * (0.85 + 0.45 * late);
+    return this.land.price(this.at.town);
   }
 
   // ---- buying, selling and the gate between them
@@ -553,7 +559,8 @@ export class Lives {
     open.forEach((h, i) => {
       const n = Math.min(this.has(h, 'bread'), Math.round((i ? 6 : 14) * cap(2.6 - rest.price[h], 0.2, 1.3)));
       if (this.#trade(h, town, 'bread', n, rest.price[h])) {
-        this.#gone(town, 'bread', n);
+        this.gone(town, 'bread', n);
+        this.land.s.fed = (this.land.s.fed ?? 0) + n;
         this.#sold(h, n);
       }
     });
@@ -564,7 +571,7 @@ export class Lives {
   }
   // Who goes for a household: whoever is well, grown and has no post.
   #sends(h) {
-    return this.b.members(h).filter(p => this.age(p) >= 15 && this.age(p) < 70 && !this.b.get(p).ill && !this.job(p)).sort((x, y) => this.temper(y).bold - this.temper(x).bold || id(x, y))[0]; // prettier-ignore
+    return this.b.members(h).filter(p => this.age(p) >= 15 && this.age(p) < 70 && !this.b.get(p).ill && !this.job(p) && !this.land.away(p)).sort((x, y) => this.temper(y).bold - this.temper(x).bold || id(x, y))[0]; // prettier-ignore
   }
   // A baker goes for grain, to the farm that gives the best price: dearer for those they do not like.
   #fetch(h, who, farms, want) {
@@ -584,7 +591,8 @@ export class Lives {
         this.shift(who, this.head(from), 0.015);
         this.shift(this.head(from), who, 0.015);
         this.trips.push({ who, to: from, cart: true });
-        paid += this.#gate(h, who, Math.round(n * base));
+        if (this.#lost(h, who, n)) return;
+        paid += this.gate(h, who, Math.round(n * base));
       }
     }
     if (!n) {
@@ -599,11 +607,22 @@ export class Lives {
       share = Math.floor(n / 10);
     if (share) b.take(h, mill && this.home(mill) !== h ? this.home(mill) : town, 'flour', share);
   }
+  // Between the village and the town there may be somebody waiting. Then the load is gone.
+  #lost(h, who, n) {
+    const { b } = this,
+      way = this.land.ways.reach(this.at.village).get(this.at.town);
+    if (!way || !this.land.camps().length) return false;
+    b.take(h, who, 'grain', n);
+    if (this.land.waylay(who, way.by)) return true;
+    b.take(who, h, 'grain', n);
+    return false;
+  }
   #cart(h, who, n) {
     const { town } = this.at,
       price = this.grainPrice() * 0.9;
     this.trips.push({ who, to: 'gate', cart: true });
-    this.#gate(h, who, Math.round(n * price));
+    if (this.#lost(h, who, n)) return;
+    this.gate(h, who, Math.round(n * price));
     this.#trade(h, town, 'grain', n, price);
   }
   // Food for some days, from whoever is cheap enough and not an enemy.
@@ -653,7 +672,7 @@ export class Lives {
       let left = need;
       for (const k of FOOD) {
         const n = Math.min(left, this.has(h, k));
-        if (n > 0) this.#gone(h, k, n);
+        if (n > 0) this.gone(h, k, n);
         left -= n;
       }
       const was = rest.hungry[h] ?? 0;
@@ -673,10 +692,13 @@ export class Lives {
   }
 
   // ---- the gate. Whoever stands there can take the toll, let somebody by, or take more than the toll.
-  #gate(h, who, worth) {
+  toll(worth) {
+    return Math.max(1, Math.round(worth * TOLL));
+  }
+  gate(h, who, worth) {
     const { b, rest } = this,
       { town } = this.at,
-      toll = Math.max(1, Math.round(worth * TOLL)),
+      toll = this.toll(worth),
       there = this.holder('guard of the gate').filter(g => !b.get(g).ill),
       guard =
         there[b.day % Math.max(1, there.length)] ??
@@ -1119,6 +1141,11 @@ export class Lives {
     return now(this.b.get(this.at.seat).held);
   }
   // Nobody is tried twice for the same thing. If it has been judged, or is about to be, whoever knows more of it only says so.
+  // Somebody from outside goes to the leader before they drive home.
+  complain(p, k) {
+    const who = k && this.believed(k).by;
+    if (who && this.judge() && who !== this.judge()) this.#bring(p, k, who);
+  }
   #bring(p, k, who) {
     const { rest } = this,
       key = this.root(k.of) + ' ' + who;
@@ -1235,7 +1262,7 @@ export class Lives {
     const kids = this.kin.children(p).filter(q => b.is(q) && this.home(q) === was && this.age(q) < 14);
     for (const x of [p, ...kids]) b.settle(x, h, why, 'wed');
     if (!b.members(was).length) b.close(was, h, why);
-    else this.#orphans(was, why);
+    else this.orphans(was, why);
   }
 
   // On an ordinary day, some who can give back a good turn do.
@@ -1277,7 +1304,7 @@ export class Lives {
   // ---- talk. This is the only way anything gets about.
   #talk() {
     const { b } = this,
-      l = this.grown();
+      l = this.grown().filter(p => !this.land.away(p));
     for (const p of l) {
       if (b.get(p).ill && this.chance('talk') < 0.7) continue;
       const roof = l.filter(q => q !== p && this.home(q) === this.home(p)),
@@ -1376,7 +1403,7 @@ export class Lives {
     if (b.w.events.findLast(x => x.kind === 'punished' && x.to === to)?.day === b.day) return; // it was all heard together
     if (judge === to || b.get(judge).ill) return;
     // Everybody who thinks they know who it was, and will say so. The accused has a say too.
-    const heard = this.grown().filter(p => p !== judge && p !== to).map(p => [p, b.knows(p, of)]).filter(([p, k]) => k && !this.silent(p, k, judge)).slice(0, 8); // prettier-ignore
+    const heard = [...new Set([...this.grown(), by])].filter(p => p !== judge && p !== to).map(p => [p, b.knows(p, of)]).filter(([p, k]) => k && !this.silent(p, k, judge)).slice(0, 8); // prettier-ignore
     let no = 1,
       other = 1;
     for (const [p, k] of heard) {

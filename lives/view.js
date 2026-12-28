@@ -17,14 +17,46 @@ const GROUND = [
   },
   COAT = ['#7a2f3b', '#2f5673', '#8b6b22', '#4d5b2f', '#6b3f73', '#a3532a', '#2d6a62'];
 
+// The whole land from above: where people live, who is on the way today, and where the robbers are.
+const PAPER = { '.': '#a9b36b', f: '#6f8b4d', w: '#5b93a8', r: '#7fb0bd' },
+  DOT = { town: 5.5, city: 7, village: 3.6, hamlet: 2.6, lone: 1.3 };
+
 export class View {
-  constructor(canvas, picked) {
+  constructor(canvas, picked, placed) {
+    this.wide = false; // the whole land rather than the village and the street
+    this.pan = null;
     this.c = canvas;
     this.g = canvas.getContext('2d');
     this.slots = new Map();
     this.t = 1;
     this.trips = new Map();
+    let from = null;
+    canvas.addEventListener('pointerdown', e => (from = { x: e.clientX, y: e.clientY, pan: this.pan, far: 0 }));
+    canvas.addEventListener('pointermove', e => {
+      if (!from || !this.wide) return;
+      from.far = Math.max(from.far, Math.hypot(e.clientX - from.x, e.clientY - from.y));
+      if (from.far < 8) return;
+      this.pan = [from.pan[0] - (e.clientX - from.x) / this.px, from.pan[1] - (e.clientY - from.y) / this.px];
+      this.draw();
+    });
     canvas.addEventListener('click', e => {
+      const box_ = canvas.getBoundingClientRect(),
+        moved = from?.far > 8;
+      from = null;
+      if (!this.wide) return;
+      if (moved) return;
+      let best = null,
+        near = 24;
+      for (const p of this.L.land.places()) {
+        const at = this.on(p.at),
+          d = Math.hypot(at[0] - e.clientX + box_.left, at[1] - e.clientY + box_.top);
+        if (d < near) [best, near] = [p.id, d];
+      }
+      if (best) placed(best);
+    });
+    for (const x of ['pointercancel', 'pointerleave']) canvas.addEventListener(x, () => (from = null));
+    canvas.addEventListener('click', e => {
+      if (this.wide) return;
       const box = canvas.getBoundingClientRect(),
         x = e.clientX - box.left,
         y = e.clientY - box.top;
@@ -52,6 +84,8 @@ export class View {
   }
   begin(L) {
     this.L = L;
+    this.pan = [...L.b.get(L.at.town).at];
+    this.paper = null;
     this.slots.clear();
     this.trips.clear();
     this.draw();
@@ -96,7 +130,84 @@ export class View {
       if (!this.trips.has(t.who) || worth(t) > worth(this.trips.get(t.who))) this.trips.set(t.who, t);
     this.t = 0;
   }
+  show(wide) {
+    this.wide = wide;
+    this.c.style.touchAction = wide ? 'none' : '';
+    this.draw();
+  }
+  on([x, y]) {
+    return [(x - this.pan[0]) * this.px + this.w / 2, (y - this.pan[1]) * this.px + this.h / 2];
+  }
+  land() {
+    const { g, w, h: H, L } = this,
+      { land, b } = L,
+      map = b.w.rest.map,
+      side = map ? map.n * map.cell : 16000,
+      hold = (v, half) => (half * 2 >= side ? side / 2 : Math.min(side - half, Math.max(half, v)));
+    this.px = Math.max(w, H) / Math.min(side, 16000);
+    this.pan = [hold(this.pan[0], w / 2 / this.px), hold(this.pan[1], H / 2 / this.px)];
+    g.fillStyle = PAPER['.'];
+    g.fillRect(0, 0, w, H);
+    if (map) {
+      if (!this.paper) {
+        this.paper = Object.assign(document.createElement('canvas'), { width: map.n, height: map.n });
+        const q = this.paper.getContext('2d');
+        for (let i = 0; i < map.look.length; i++) {
+          q.fillStyle = PAPER[map.look[i]];
+          q.fillRect(i % map.n, Math.floor(i / map.n), 1, 1);
+        }
+      }
+      const [x, y] = this.on([0, 0]);
+      g.drawImage(this.paper, x, y, side * this.px, side * this.px);
+    }
+    g.lineJoin = 'round';
+    g.strokeStyle = '#ead9a688';
+    g.lineWidth = 1.6;
+    const lone = new Set(b.w.places.filter(p => p.kind === 'lone').map(p => p.id));
+    for (const r of b.w.rest.roads) if (!lone.has(r.a) && !lone.has(r.b)) this.path(r.way);
+    g.textAlign = 'center';
+    g.lineWidth = 3;
+    for (const p of b.w.places) {
+      if (p.end !== null) continue;
+      const [x, y] = this.on(p.at);
+      if (x < -40 || y < -20 || x > w + 40 || y > H + 20) continue;
+      const camp = p.kind === 'camp',
+        own = p.id === L.at.town || p.id === L.at.village;
+      g.fillStyle = camp ? '#a8281e' : (land.s.hungry[p.id] ?? 0) > 3 ? '#ffb39e' : '#fff';
+      g.beginPath();
+      if (camp) {
+        g.moveTo(x, y - 6);
+        g.lineTo(x + 5.5, y + 4);
+        g.lineTo(x - 5.5, y + 4);
+      } else g.arc(x, y, DOT[p.kind] ?? 3, 0, 7);
+      g.fill();
+      if (own) {
+        g.strokeStyle = '#4a2433';
+        g.stroke();
+      }
+      if (own || p.kind === 'town' || p.kind === 'city' || p.id === this.place) {
+        g.font = `700 ${own ? 14 : 13}px Alegreya, serif`;
+        g.strokeStyle = '#2a171daa';
+        g.strokeText(p.name, x, y - 9);
+        g.fillStyle = '#fff';
+        g.fillText(p.name, x, y - 9);
+      }
+    }
+    g.textAlign = 'left';
+    for (const m of land.moves ?? []) {
+      m.line ??= land.ways.line(m.by);
+      const [x, y] = this.on(along(m.line, m.from + (m.to - m.from) * Math.min(1, this.t)));
+      if (m.band) for (let i = 0; i < 4; i++) this.body(m.who, { x: x + i * 4 - 6, y: y + (i % 2) * 2 }, false, 0);
+      else this.body(m.who, { x, y }, true, 0);
+    }
+  }
+  path(l) {
+    this.g.beginPath();
+    for (const p of l) this.g.lineTo(...this.on(p));
+    this.g.stroke();
+  }
   draw(mark = this.mark) {
+    if (this.w && this.L && this.wide) return this.land();
     const { g, w, h: H, u, L } = this;
     if (!w) return;
     const season = L ? Math.floor(((L.b.day - 1 + 96) % 96) / 24) : 3,
@@ -257,3 +368,13 @@ export class View {
   }
 }
 const mix = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+// Where one is after a part of the way.
+function along(l, part) {
+  const long = l.map((p, i) => (i ? Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0));
+  let left = long.reduce((a, v) => a + v, 0) * part;
+  for (let i = 1; i < l.length; i++) {
+    if (left <= long[i]) return [0, 1].map(k => l[i - 1][k] + (l[i][k] - l[i - 1][k]) * (left / (long[i] || 1)));
+    left -= long[i];
+  }
+  return l.at(-1);
+}

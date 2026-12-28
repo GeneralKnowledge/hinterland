@@ -3,6 +3,7 @@ import { Years } from '../history/years.js';
 import { plain } from '../history/keep.js';
 import { fromYears } from '../record/from-years.js';
 import { Book } from '../record/book.js';
+import { lay } from './ways.js';
 import { choose } from './choose.js';
 
 export function grow(seed, said = () => {}) {
@@ -13,8 +14,9 @@ export function grow(seed, said = () => {}) {
       if (y.y % 10 === 0) said({ seed, year: y.y });
     }
     const o = plain(y);
-    delete o.land; // the sixty do not look at the land
-    const world = fromYears(o);
+    const { land } = o;
+    o.land = null; // too large to carry about; lay() keeps the little of it that is needed
+    const world = lay(fromYears(o), { ...o, land });
     if (choose(new Book(world))) return { seed, world };
   }
 }

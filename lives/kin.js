@@ -10,8 +10,16 @@ export class Kin {
     const r = this.b.get(p);
     return [r.father, r.mother].filter(Boolean);
   }
+  #kids = new Map();
+  #seen = 0;
+  // Nobody is ever taken off the list of people, so only the new ones have to be looked at.
   children(p) {
-    return this.b.w.people.filter(q => q.father === p || q.mother === p).map(q => q.id);
+    const l = this.b.w.people;
+    for (; this.#seen < l.length; this.#seen++) {
+      const { id, father, mother } = l[this.#seen];
+      for (const x of [father, mother]) if (x) this.#kids.set(x, [...(this.#kids.get(x) ?? []), id]);
+    }
+    return this.#kids.get(p) ?? [];
   }
   wed(p) {
     return now(this.b.get(p).wed);

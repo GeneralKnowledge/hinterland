@@ -100,7 +100,7 @@ test('it shows whether women live there, as a rule and not always', () => {
   const at = (women, i) => arrange(ROOMS.city, { ...who(i), kids: 0, babes: 0, heads: 2, trade: null, sand: false, season: 1, short: 0, women }), // prettier-ignore
     homes = women => Array.from({ length: 200 }, (_, i) => at(women, i)),
     few = homes(0),
-    many = homes(1),
+    many = homes(2),
     mean = (l, f) => l.reduce((n, h) => n + f(h), 0) / l.length,
     has =
       (...kinds) =>
@@ -112,6 +112,53 @@ test('it shows whether women live there, as a rule and not always', () => {
   const tidy = few.filter(h => h.who.neat > mean(many, h => h.who.neat)).length;
   assert.ok(tidy > 10 && tidy < 80, `${tidy} of 200 men alone keep a tidier house than most`);
   console.log({ neat: [mean(few, h => h.who.neat), mean(many, h => h.who.neat)], cloth: [mean(few, has('hanging', 'curtain', 'flowers', 'rug')), mean(many, has('hanging', 'curtain', 'flowers', 'rug'))], tidy }); // prettier-ignore
+});
+
+test('a couple has something of both, and children change the house', () => {
+  const at = (o, i) => arrange(ROOMS.city, { ...who(i), kids: 0, babes: 0, heads: 2, trade: null, sand: false, season: 1, short: 0, ...o }), // prettier-ignore
+    homes = o => Array.from({ length: 200 }, (_, i) => at(o, i)),
+    has =
+      (...kinds) =>
+      h =>
+        h.items.some(p => kinds.includes(p.kind)),
+    his = has('antlers', 'hides', 'toolwall'),
+    hers = has('curtain', 'flowers', 'rug', 'hanging'),
+    share = (l, f) => l.filter(f).length / l.length,
+    [men, both, women] = [0, 1, 2].map(n => homes({ women: n })),
+    family = homes({ women: 1, kids: 2, heads: 4 }),
+    neat = l => l.reduce((n, h) => n + h.who.neat, 0) / l.length;
+  console.log({ blend: [men, both, women, family].map(l => share(l, h => his(h) && hers(h))), neat: [men, both, women, family].map(neat), drawn: share(family, has('drawings')) }); // prettier-ignore
+  assert.ok(share(both, h => his(h) && hers(h)) > 0.5);
+  assert.ok(share(both, h => his(h) && hers(h)) > 1.5 * share(women, h => his(h) && hers(h)));
+  assert.ok(neat(men) < neat(both) && neat(both) < neat(women) && neat(family) < neat(both));
+  assert.ok(share(family, has('drawings')) > 0.4 && share(family, has('lowPegs')) > 0.7 && !both.some(has('drawings', 'lowPegs'))); // prettier-ignore
+  const guards = homes({ trade: 'guard', women: 1, kids: 2, heads: 4 }).flatMap(h => h.items.filter(p => p.kind === 'arms')); // prettier-ignore
+  assert.ok(guards.length && guards.every(p => p.y > 0.2)); // out of reach
+});
+
+test('every place in a home can be walked to, and there is one to cook at', () => {
+  let n = 0,
+    lost = 0,
+    fires = 0,
+    cooks = 0;
+  every((name, room, h, plan) => {
+    if (name !== 'village' && name !== 'city') return;
+    fires += !!plan.hearth;
+    cooks += plan.spots.some(s => s.act === 'cook');
+    const solid = plan.items.filter(p => p.w && !['washing', 'rug', 'shoes'].includes(p.kind));
+    for (const s of plan.spots) {
+      const way = plan.route(plan.start, [s.x, s.z]);
+      n++;
+      if (!way) {
+        lost++;
+        continue;
+      }
+      for (const [x, z] of way.slice(1, -1))
+        assert.ok(!solid.some(p => touch(p, { x, z, yaw: 0, w: 0.1, d: 0.1 })), `${name}: a way through a ${solid.find(p => touch(p, { x, z, yaw: 0, w: 0.1, d: 0.1 }))?.kind}`); // prettier-ignore
+    }
+  });
+  console.log({ spots: n, lost, cooks: cooks / fires });
+  assert.ok(lost / n < 0.01 && cooks / fires > 0.95);
 });
 
 test('all of it can be drawn', () => {

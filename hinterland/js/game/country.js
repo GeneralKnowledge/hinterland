@@ -306,6 +306,7 @@ export function country(g) {
     roads,
     edge,
     farms,
+    habitats: edge.habitats, // near(kind, x, z, r): where an animal of some kind could live
     arena,
     lands,
     peopled,

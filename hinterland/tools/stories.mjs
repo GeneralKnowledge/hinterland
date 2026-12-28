@@ -1,5 +1,5 @@
 // What people do about their own troubles (js/doers.js) and Bread for the enemy (js/bread.js), each lived through several times over from the same
-// moment with something else done each time, and once with nobody there. The endings have to differ. node hinterland/tools/stories.mjs [doers|bread] [world] [full]
+// moment with something else done each time, and once with nobody there. The endings have to differ. node hinterland/tools/stories.mjs [doers|bread|armoury|needs] [world] [full]
 import { serve, browser } from '../../base/tools/browser.mjs';
 import path from 'node:path';
 const [, , only = 'all', seed = '', full] = process.argv,
@@ -65,6 +65,7 @@ const open = async () => {
       g.ledger.take(st.book);
       g.roads.begin(st.seed, o.worlds.roads);
       g.crowd.clear();
+      window.KEPT = errands.kinds.armoury.t;
     };
     window.days = n => {
       for (let i = 0; i < n * 8; i++) {
@@ -79,8 +80,12 @@ const open = async () => {
     // Goes up to o { x, z }, presses the button that begins with `label`, and says the things given, by the words on the buttons.
     window.talk = (o, ...say) => {
       stand(o.x + 1.6, o.z + 1.2);
-      const h = errands.hands(st).find(h => h.label.startsWith('Talk'));
-      if (!h) return log.push('!! nobody to talk to');
+      read('Talk', ...say);
+    };
+    window.read = (label, ...say) => {
+      for (let i = 0; i < 12 && g.busy(); i++) run(40); // a fight that comes past
+      const h = errands.hands(st).find(h => h.label.startsWith(label));
+      if (!h) return log.push(KEPT?.over ? '  (nobody there any more)' : `!! no "${label}" here`);
       h.act();
       const page = document.querySelector('.leaf:not([hidden])'),
         words = () => log.push(...[...page.querySelectorAll('p')].map(e => '  ' + e.textContent)),
@@ -166,6 +171,95 @@ const open = async () => {
           .deeds({ since: DAY }, 80)
           .filter(e => e.name === WHO || e.by === 'you' || e.to === 'you')
           .map(e => e.kind),
+      };
+    };
+    // ---- The empty armoury
+    window.A = () => errands.kinds.armoury;
+    window.a = r => A().front(r);
+    window.night = f => {
+      game.st.T = Math.floor(game.st.T) + 0.8;
+      const s = A().spot;
+      stand(s.x + 1, s.z + 1);
+      f();
+    };
+    window.armoury = () => {
+      const t = KEPT, // the record itself, also when the game has put it away
+        S = T().s.sides[SIDE],
+        r = v => Math.round(v * 100) / 100;
+      return {
+        boy: t.ran ? 'gone' : t.hanged === 'boy' ? 'hanged' : t.free ? 'free' : 'waiting',
+        by: t.freed,
+        keeper: t.hanged === 'keeper' ? 'hanged' : 'in the job',
+        arms: t.load ? 'with you' : t.back ? 'back' : 'gone',
+        rack: r(S.arms),
+        kin: T().jobs.s.list.find(j => j.id === t.job)?.how,
+        fame: Object.fromEntries(Object.entries(st.fame).map(([k, v]) => [k, r(v)])),
+        bag: { ...st.bag },
+        shield: st.shield,
+        over: !!t.over,
+      };
+    };
+    // ---- Everyday needs: a0() is the ask, and find('want', f) goes on until there is a new one of a kind with a place to stand
+    window.N = () => errands.kinds.needs;
+    window.a0 = () => T().needs.s.asks.find(a => a.id === W);
+    window.ask = (kind, f = () => true) => {
+      for (let d = 0; d < 500; d++) {
+        for (const a of T().needs.s.asks.filter(
+          a => a.kind === kind && !a.over && T().day - a.day < 1.2 && f(a),
+        )) {
+          const n = T().node[a.node];
+          st.x = n.x;
+          st.z = n.z;
+          for (let i = 0; i < 25; i++) {
+            N().wait = 0;
+            N().update(0);
+          }
+          if (!a.at || (kind === 'spite' && !a.foeAt)) continue;
+          window.W = a.id;
+          if (a.shed) window.SHED = a.shed;
+          window.NODE = a.node;
+          window.DAY = a.day;
+          return `${a.name} of ${n.name}, day ${Math.round(T().day)}, ${JSON.stringify({ good: a.good, n: a.n, pay: a.pay, in: a.shed && N().needs.people.shed(a.shed) })}`;
+        }
+        days(1);
+      }
+    };
+    window.who = (o = a0().at) => N().front(o);
+    window.shed = () => N().needs.people.shed(SHED);
+    window.door = say => {
+      const { at } = shed();
+      stand(at.x + Math.sin(at.yaw) * 1.8, at.z + Math.cos(at.yaw) * 1.8);
+      read('Try the key', say);
+    };
+    window.hour = h => {
+      st.T = Math.floor(st.T) + h;
+      g.roads.advance();
+    };
+    window.needs = () => {
+      const a = a0() ?? {},
+        w = T().needs.s.asks.find(o => o.kind === 'who' && o.day >= DAY && o.node === NODE),
+        r = v => Math.round(v * 100) / 100;
+      return {
+        how: a.how,
+        by: a.by === 'you' ? 'you' : a.by && 'another',
+        did: a.did,
+        peace: !!a.peace,
+        warned: !!a.warned,
+        shed:
+          window.SHED &&
+          (o =>
+            o && [
+              o.holds,
+              Math.floor(o.n),
+              o.thief && 'robbed',
+              o.over && 'opened',
+              N().needs.people.person(o.who)?.gone,
+            ])(shed()),
+        price: r(N().needs.price(NODE, 'food')),
+        post: N().needs.s.post[NODE]?.fed,
+        after: w && [w.name, w.how ?? 'asking'],
+        fame: Object.fromEntries(Object.entries(st.fame).map(([k, v]) => [k, r(v)])),
+        bag: structuredClone(st.bag),
       };
     };
     // ---- Bread for the enemy
@@ -291,6 +385,256 @@ const SETS = {
       },
     },
   },
+  ...Object.fromEntries(
+    ['town', 'gang', 'foe'].map(how => [
+      `armoury: gone to ${{ town: 'a town', gang: 'robbers', foe: 'the other city' }[how]}`,
+      {
+        find: `(() => { for (let i = 0; i < 1400; i++) { const t = A().t; if (t && !t.over && t.how === '${how}' && T().day - t.began < 1) { window.W = t.k; window.SIDE = t.side; window.KEPT = t; return t.n + ' spears of ' + T().set.sides[t.side].name + ' at ' + (T().node[t.to]?.name ?? t.to) + ', day ' + Math.round(T().day); } days(1); } })()`,
+        end: 'armoury()',
+        lives: {
+          'nobody there': () => days(14),
+          'the captain first, and then asleep on it': () => {
+            talk(a('captain'), 'if it was nobody');
+            days(9);
+            talk(a('captain'));
+          },
+          'the captain first, and the cart told of': () => {
+            talk(a('captain'));
+            talk(a('holder'));
+            talk(a('captain'), 'I know where they are');
+            days(4);
+            talk(a('captain'));
+          },
+          'the apprentice first, and the truth': () => {
+            talk(a('boy'), 'Where did the cart go');
+            talk(a('captain'));
+            night(() => press('Pull the cart away'));
+            talk(a('captain'), 'It was ' + KEPT.name.keeper);
+            days(1);
+            talk(a('boy'));
+          },
+          'the apprentice first, and told to run': () => {
+            talk(a('boy'), 'Run');
+            days(12);
+            talk(a('keeper'));
+          },
+          'the keeper made to talk, and paid off': () => {
+            talk(a('keeper'), 'Who has the key');
+            talk(a('boy'));
+            talk(a('keeper'), 'with a lamp', 'worth to you');
+            days(12);
+            talk(a('keeper'));
+          },
+          'the keeper made to talk, and a ditch': () => {
+            talk(a('boy'));
+            talk(a('keeper'), 'with a lamp', 'Help me get them back');
+            talk(a('holder'), A().t.how === 'town' ? 'going to hang' : 'Buy them');
+            talk(a('captain'), 'in a ditch');
+            talk(a('keeper'));
+            days(12);
+          },
+          'the keeper sent to say it': () => {
+            talk(a('boy'));
+            talk(a('keeper'), 'with a lamp', 'say so yourself');
+            days(12);
+          },
+          'taken, and kept': () => {
+            night(() => press('Pull the cart away'));
+            days(9);
+          },
+          'the wrong name': () => {
+            night(() => press('Pull the cart away'));
+            talk(a('captain'), 'It was ' + KEPT.name.boy);
+            days(3);
+            talk(a('captain'));
+          },
+        },
+      },
+    ]),
+  ),
+  'needs: something to bring': {
+    find: `ask('want', a => a.good !== 'sword')`,
+    end: 'needs()',
+    lives: {
+      'nobody there': () => days(10),
+      'promised, and brought': () => {
+        talk(who(), 'see what I can', 'Where would');
+        N().add(a0().good, a0().n);
+        talk(who(), 'Give ');
+        talk(who());
+      },
+      'promised, and forgotten': () => {
+        talk(who(), 'see what I can');
+        days(a0().until - T().day + 0.6);
+        talk(who());
+      },
+    },
+  },
+  'needs: a hungry guard': {
+    find: `ask('guard')`,
+    end: 'needs()',
+    lives: {
+      'nobody there': () => days(3),
+      'given what they asked for': () => {
+        N().add(a0().good, 1);
+        talk(who(), 'just go and eat', 'Give ');
+        talk(who());
+      },
+      'nothing on you': () => {
+        talk(who());
+        talk(who());
+      },
+    },
+  },
+  'needs: a town short of grain': {
+    find: `ask('dear')`,
+    end: 'needs()',
+    lives: {
+      'nobody there': () => days(14),
+      'all of it sold': () => {
+        game.st.bag.food = a0().n;
+        talk(who(), 'Who has grain', 'Sell ' + a0().n);
+        talk(who());
+      },
+      'some of it sold': () => {
+        game.st.bag.food = 5;
+        talk(who(), 'Sell 5');
+      },
+    },
+  },
+  'needs: a jealous neighbour': {
+    find: `ask('spite')`,
+    end: 'needs()',
+    lives: {
+      'nobody there': () => days(12),
+      'done by night, and nothing said': () => {
+        talk(who());
+        const { at, foeAt } = a0();
+        stand(N().cart(a0()).x + 1.5, N().cart(a0()).z);
+        hour(0.8);
+        press({ wheel: 'Pull', salt: 'Pour', tea: 'Change' }[a0().deed]);
+        hour(0.95);
+        talk(who(at));
+        talk(who(foeAt), 'I saw nobody');
+      },
+      'done by night, and the asker given away': () => {
+        talk(who());
+        const { foeAt } = a0();
+        stand(N().cart(a0()).x + 1.5, N().cart(a0()).z);
+        hour(0.8);
+        press({ wheel: 'Pull', salt: 'Pour', tea: 'Change' }[a0().deed]);
+        hour(0.95);
+        talk(who(foeAt), 'Ask ');
+      },
+      'done in broad daylight': () => {
+        talk(who());
+        const { foeAt } = a0();
+        stand(N().cart(a0()).x + 1.5, N().cart(a0()).z);
+        hour(0.4);
+        press({ wheel: 'Pull', salt: 'Pour', tea: 'Change' }[a0().deed]);
+        press({ wheel: 'Pull', salt: 'Pour', tea: 'Change' }[a0().deed]);
+        game.st.bag.coin = 20;
+        talk(who(foeAt), 'say sorry');
+      },
+      'the other one warned': () => {
+        talk(who(), 'Do it yourself');
+        talk(who(a0().foeAt), 'is paying people');
+      },
+      'peace made': () => {
+        talk(who());
+        talk(who(a0().foeAt), 'What is it between');
+        talk(who(), '“');
+        talk(who(a0().foeAt));
+      },
+    },
+  },
+  'needs: grain held back': {
+    // a buyer at the gate, and somebody in the same place who has a shed full
+    find: `ask('dear', a => { const o = N().needs.s.sheds.find(o => o.node === a.node && o.who !== a.who && o.holds === 'grain' && o.at !== 0 && !o.over); if (o) window.SHED = o.id; return o; })`,
+    end: 'needs()',
+    lives: {
+      'nobody there': () => days(8),
+      'the ground looked at, and told of': () => {
+        const o = shed();
+        if (o.at) {
+          stand(o.at.x + Math.sin(o.at.yaw) * 1.8, o.at.z + Math.cos(o.at.yaw) * 1.8);
+          press('Look at the shed');
+        }
+        talk(who(), 'What goes on', 'grain on the ground');
+        talk(who());
+      },
+      'told by a neighbour who was right': () => {
+        const o = shed();
+        o.known[a0().who] = o.who;
+        N().needs.people.tie = () => 0;
+        talk(who(), 'What goes on', 'Look in');
+        talk(who());
+      },
+      'told to the one who has it': () => {
+        const o = shed();
+        a0().who = o.who;
+        N().sheds.hear(o, 'nobody', 'somebody');
+        talk(who(), 'What goes on', 'Look in');
+      },
+      'told by a neighbour who was wrong': () => {
+        const o = shed(),
+          F = N().needs.people;
+        o.known[a0().who] = F.at(o.node).find(p => p.id !== o.who && p.id !== a0().who).id;
+        F.tie = () => 0;
+        talk(who(), 'What goes on', 'Look in');
+        talk(who());
+      },
+    },
+  },
+  ...Object.fromEntries(
+    ['savings', 'grain', 'loot', 'nothing'].map(b => [
+      `needs: a key to ${{ savings: 'savings', grain: 'hidden grain', loot: 'stolen coin', nothing: 'an empty shed' }[b]}`,
+      {
+        find: `ask('key', a => { const o = N().needs.people.shed(a.shed); if (o?.holds === '${b}') window.SHED = o.id; return o?.holds === '${b}'; })`,
+        end: 'needs()',
+        lives: {
+          'nobody there': () => days(9),
+          'found, and given back': () => {
+            talk(who());
+            stand(a0().lie.x + 1, a0().lie.z);
+            press('Pick up the key');
+            talk(who(), 'Give the key back');
+            talk(who());
+          },
+          'found, looked at, and said so': () => {
+            stand(a0().lie.x + 1, a0().lie.z);
+            press('Pick up the key');
+            window.door(shed().n >= 1 ? 'Leave it' : 'Walk on');
+            talk(who(), 'I have looked');
+          },
+          ...(b === 'nothing'
+            ? {}
+            : {
+                'found, emptied, and the key given back': () => {
+                  talk(who());
+                  stand(a0().lie.x + 1, a0().lie.z);
+                  press('Pick up the key');
+                  window.door('Take ');
+                  talk(who(), 'Give the key back');
+                  days(1);
+                  stand(a0().at.x + 3, a0().at.z);
+                  const w = N().needs.s.asks.find(a => a.kind === 'who' && a.shed === shed()?.id);
+                  if (w) talk(who(w.at), 'It was me');
+                },
+              }),
+          ...(b === 'grain' || b === 'loot'
+            ? {
+                'the door opened for everybody': () => {
+                  stand(a0().lie.x + 1, a0().lie.z);
+                  press('Pick up the key');
+                  window.door('Call ');
+                },
+              }
+            : {}),
+        },
+      },
+    ]),
+  ),
   'bread for the enemy': {
     find: `(() => { for (let i = 0; i < 900; i++) { const t = B().t; if (t && !t.over && ['baker', 'captain', 'elder'].every(r => t.at[r])) { window.W = t.k; window.NODE = t.node; window.SIDE = t.side; window.DAY = Math.floor(t.began); return T().node[t.node].name + ', bread in ' + T().node[t.from].name + ', day ' + Math.round(T().day); } days(1); } })()`,
     end: 'bread()',
@@ -343,7 +687,8 @@ const SETS = {
 let page;
 for (const [set, S] of Object.entries(SETS)) {
   if (only !== 'all' && !set.startsWith(only)) continue;
-  page ??= await open();
+  await page?.context().close();
+  page = await open(); // a new one for each, or a fight from the last story goes on in this one
   const worlds = seed ? [seed] : [2, 5, 10, 4];
   let found = null;
   for (const w of worlds) {

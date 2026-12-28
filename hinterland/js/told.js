@@ -88,6 +88,20 @@ export function told(e, name, when) {
       return up(`${e.by} put ${e.name} out and took ${to}.`);
     case 'crowned':
       return up(`${e.name} became ${SEAT[e.what]} of ${name(e.by)}. ${HEIR[e.what][e.sort]}`);
+    case 'hoard found':
+      return up(`${by} opened a shed in ${to}, and ${e.name} had been keeping grain in it.`);
+    case 'thief found':
+      return up(`${by} opened a shed in ${to}, and it was full of what ${e.name} had stolen.`);
+    case 'arms missing':
+      return up(`they counted the armoury of ${to}, and ${e.n} spears were not there.`);
+    case 'arms back':
+      return up(`the spears that were missing in ${to} are back${e.by === 'you' ? ', because of you' : ''}.`);
+    case 'arms found':
+      return up(`guards of ${to} found their own spears in a robbers' camp.`);
+    case 'hanged':
+      return up(`${e.name} was hanged in ${to} for selling the city's spears${e.wrong ? '. Not everybody believes it' : ''}.`); // prettier-ignore
+    case 'cleared':
+      return up(`${e.name} was let go in ${to}. It had been somebody else.`);
     case 'arms stolen':
       return up(`arms were stolen from ${to}.`);
     case 'armoury burnt':
@@ -114,7 +128,7 @@ export function told(e, name, when) {
       return up(`the men of ${by} took all there was at ${to}.`);
     case 'set out':
       return up(
-        `${e.name} left ${name(e.by)} ${{ fetch: 'to get back what was stolen', bread: `to ask for bread in ${name(e.to)}`, plea: `to complain in ${name(e.to)}`, cure: 'to fetch medicine' }[e.what]}.`,
+        `${e.name} left ${name(e.by)} ${{ fetch: 'to get back what was stolen', bread: `to ask for bread in ${name(e.to)}`, plea: `to complain in ${name(e.to)}`, cure: 'to fetch medicine', proof: 'to clear somebody they know' }[e.what]}.`,
       );
     case 'fetched':
       return up(`${e.name} of ${name(e.by)} crept into the camp of ${name(e.from)} and took the ${{ food: 'grain', wood: 'timber', wares: 'cloth and pots' }[e.what] ?? e.what} back.`); // prettier-ignore

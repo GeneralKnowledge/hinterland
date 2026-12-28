@@ -9,13 +9,16 @@ const N = 128,
   HEAD = 1.9, // lower than this over the ground it is a table, or a wall
   THIN = 0.2, // a door, or a board on its edge, is no roof
   STEP = 5,
+  ROWS = 8, // made in a frame, so that nobody feels it
   NONE = -1e6;
 
-// Heights of roofs in a square of n by n cells whose corner is x0, z0. things: as for base/walker.js; h(x, z): the ground.
-export function roofs(out, n, cell, x0, z0, things, h) {
-  out.fill(NONE);
+// Heights of roofs in a square of n by n cells whose corner is x0, z0. things: as for base/walker.js; h(x, z): the ground. from, to: only these rows.
+export function roofs(out, n, cell, x0, z0, things, h, from = 0, to = n) {
+  out.fill(NONE, from * n, to * n);
   for (const { d, solids: all } of things) {
-    const solids = (all ?? []).filter(({ lo, hi }) => Math.min(hi[0] - lo[0], hi[2] - lo[2]) > THIN);
+    const solids = (all ?? []).filter(
+      ({ lo, hi }) => hi[1] > 1 && Math.min(hi[0] - lo[0], hi[2] - lo[2]) > THIN,
+    );
     if (!solids.length) continue;
     const c = Math.cos(d.yaw ?? 0),
       s = Math.sin(d.yaw ?? 0);
@@ -28,8 +31,8 @@ export function roofs(out, n, cell, x0, z0, things, h) {
     if (top < HEAD) continue;
     const at = v => Math.max(0, Math.min(n, v)),
       i1 = at(Math.ceil((d.x + r - x0) / cell)),
-      j1 = at(Math.ceil((d.z + r - z0) / cell));
-    for (let j = at(Math.floor((d.z - r - z0) / cell)); j < j1; j++)
+      j1 = Math.min(to, at(Math.ceil((d.z + r - z0) / cell)));
+    for (let j = Math.max(from, at(Math.floor((d.z - r - z0) / cell))); j < j1; j++)
       for (let i = at(Math.floor((d.x - r - x0) / cell)); i < i1; i++) {
         const x = x0 + (i + 0.5) * cell,
           z = z0 + (j + 0.5) * cell,
@@ -51,9 +54,12 @@ export class Roofs {
     this.U.uRoof.value = this.tex;
     this.was = null;
     this.wait = 0;
+    this.next = new Float32Array(N * N); // the map being made, and how: { x0, z0, l, j }
+    this.job = null;
   }
   // around(x, z, r): what stands there; h(x, z): the ground. Looks once a second whether something has been built, or taken down.
   update(dt, x, z, around, h) {
+    if (this.job) return this.#work(h, ROWS);
     const w = this.was,
       moved = !w || Math.hypot(x - w.x, z - w.z) > STEP;
     if ((this.wait -= dt) > 0 && !moved) return;
@@ -62,10 +68,18 @@ export class Roofs {
       mark = l.reduce((v, e) => v + (e.solids?.length ?? 0) + e.d.x, 0);
     if (!moved && w.mark === mark) return;
     this.was = { x, z, mark };
-    const x0 = Math.floor(x / CELL - N / 2) * CELL,
-      z0 = Math.floor(z / CELL - N / 2) * CELL;
-    roofs(this.data, N, CELL, x0, z0, l, h);
+    const at = v => Math.floor(v / CELL - N / 2) * CELL;
+    this.job = { x0: at(x), z0: at(z), l, j: 0 };
+    if (!w) this.#work(h, N);
+  }
+  #work(h, rows) {
+    const o = this.job,
+      to = Math.min(N, o.j + rows);
+    roofs(this.next, N, CELL, o.x0, o.z0, o.l, h, o.j, to);
+    if ((o.j = to) < N) return;
+    this.job = null;
+    this.data.set(this.next);
     this.tex.needsUpdate = true;
-    this.U.uRoofAt.value.set(x0, z0, 1 / CELL, N);
+    this.U.uRoofAt.value.set(o.x0, o.z0, 1 / CELL, N);
   }
 }

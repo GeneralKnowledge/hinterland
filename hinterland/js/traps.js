@@ -13,7 +13,7 @@ import { Leaf } from 'base/leaf.js';
 import { WORKS } from 'base/works.js';
 import { bearing } from 'base/world.js';
 import { hash, smooth, lerp } from 'base/random.js';
-import { mere, brook } from 'weald/js/shire.js';
+import { mere, fen, brook } from 'weald/js/shire.js';
 import { KINDS, BASKET, feeds, named, count as heads } from './life/fish.js';
 import { LAKE } from './lands.js';
 import { sample, water, out } from './map.js';
@@ -87,8 +87,9 @@ export class Traps {
       // whoever looks after the rabbits that can be seen there counts them too
       if (best && typeof smalls?.warrens === 'function')
         best.n = smalls.warrens(x, z, 110).find(w => w.id === best.id)?.n;
-      return best;
+      if (best?.near > 0.3) return best;
     }
+    // elsewhere there are a few single ones, under roots and brambles, that nobody sees
     let best = null;
     const i = Math.floor(x / CELL),
       j = Math.floor(z / CELL);
@@ -96,8 +97,8 @@ export class Traps {
       for (let b = j - 1; b <= j + 1; b++) {
         const h = this.#burrow(a, b);
         if (!h) continue;
-        const near = 1 - smooth(18, 75, Math.hypot(h.x - x, h.z - z));
-        if (near > (best?.near ?? 0)) best = { key: `w${a},${b}`, near };
+        const near = 0.65 * (1 - smooth(18, 75, Math.hypot(h.x - x, h.z - z)));
+        if (near > (best?.near ?? 0)) best = { key: `n${a},${b}`, near };
       }
     return best;
   }
@@ -124,6 +125,8 @@ export class Traps {
     if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 45) return { key: 'lake', big: 1, level };
     const { m, e } = mere(x, z);
     if (m && e < m.r + 8) return { key: 'm' + m.id, id: m.id, big: 1, level };
+    const f = fen(x, z);
+    if (f.f && f.e < f.f.r + 4) return { key: 'f' + f.f.id, big: 0.5, level };
     return { key: `b${Math.floor(x / 400)},${Math.floor(z / 400)}`, big: 0.35, level, runs: true };
   }
   rabbits(key) {
@@ -207,7 +210,7 @@ export class Traps {
           r = 34 + 62 * hash(o.k, q, 1743),
           x = o.x + Math.cos(a) * r,
           z = o.z + Math.sin(a) * r;
-        if ((this.warren(x, z)?.near ?? 0) < (q > 45 ? 0.2 : 0.45) || !this.#way(was, [x, z])) continue;
+        if ((this.warren(x, z)?.near ?? 0) < (q > 45 ? 0.2 : 0.4) || !this.#way(was, [x, z])) continue;
         if (this.g.grove.around(x, z, 0.9).length || l.some(t => Math.hypot(t.x - x, t.z - z) < 12)) continue;
         if (l.length < 2 || this.#way([x, z], home))
           l.push({ x, z, kind: l.length === 1 && hash(o.k, 3, 1741) < 0.5 ? 'box' : 'snare', yaw: Math.atan2(was[0] - x, was[1] - z), leg: Math.hypot(x - was[0], z - was[1]) }); // prettier-ignore
@@ -333,11 +336,7 @@ export class Traps {
       if (d > 8) continue;
       if (o.kind === 'carving' && d < 1.9) l.push({ d: 1.4 + d * 0.3, label: `Pick up the ${o.what}`, act: () => this.#pickUp(o) }); // prettier-ignore
       const K = TRAPS[o.kind];
-      if (
-        !K ||
-        o.done < 1 ||
-        d > (o.kind === 'weir' ? (o.long ?? 5) * 0.5 + 2 : K.game === 'fish' ? 3.2 : 2.6)
-      )
+      if (!K || o.done < 1 || d > (o.kind === 'weir' ? (o.long ?? 5) * 0.5 + 2 : K.game === 'fish' ? 4 : 2.6))
         continue;
       if (o.of) this.#others(o, d, l);
       else l.push({ d: 0.8 + 0.3 * d, ...this.#mine(o, K, day) });

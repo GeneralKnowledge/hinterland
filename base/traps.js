@@ -2,6 +2,7 @@
 // that fish swim into and not out of, a fence of stakes across a brook that leads them to one. Only rules and plain data, no picture. Nobody has to be
 // there: twice a day, at dusk and at first light, something may have happened, and the same trap in the same place always has the same luck.
 //   const t = { kind, x, z, from: day }; settle(t, day, game)     from then on t.stage says how it stands, and t.got what is in it
+//   t.upto: how far it has been lived through (whatever else is built has a `seen` of its own in the ledger)
 //   game: { rabbits: how full the burrows near by are, 0..1, or fish: { kind: share of what the water could feed }, take(what) }
 import { hash } from './random.js';
 
@@ -28,11 +29,11 @@ export function settle(t, day, game) {
     now = half(day);
   t.stage ??= 'set';
   t.got ??= {};
-  t.seen ??= half(t.from ?? day);
+  t.upto ??= half(t.from ?? day);
   // what happened longer ago than anything keeps makes no difference any more, but it has to be lived through once
-  t.seen = Math.max(t.seen, now - 80);
-  while (t.seen < now) {
-    const n = ++t.seen;
+  t.upto = Math.max(t.upto, now - 80);
+  while (t.upto < now) {
+    const n = ++t.upto;
     if (count(t.got)) {
       if (luck(t, n, 1) < K.fox) {
         Object.assign(t, { stage: 'robbed', got: {}, since: n / 2 });
@@ -66,7 +67,7 @@ export function settle(t, day, game) {
 }
 // Somebody has emptied it and set it again.
 export function reset(t, day) {
-  return Object.assign(t, { stage: 'set', got: {}, from: day, seen: half(day), since: undefined });
+  return Object.assign(t, { stage: 'set', got: {}, from: day, upto: half(day), since: undefined });
 }
 
 // ---- rabbits in their burrows: how many there are after so many days, when there were n

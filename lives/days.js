@@ -5,6 +5,7 @@ import { Book } from '../record/book.js';
 import { Kin } from './kin.js';
 import { choose } from './choose.js';
 import { before } from './before.js';
+import { Sway } from './sway.js';
 import { Animals } from './animals.js';
 
 export const YEAR = 96;
@@ -33,7 +34,7 @@ const TOLL = 0.12;
 // How people take it when they hear of somebody doing this to somebody. Below 0 is wrong.
 export const DEEDS = {
   waived: -0.15, squeezed: -0.55, theft: -0.6, refused: -0.12, defaulted: -0.35, spared: -0.4, slighted: -0.3, hushed: -0.3, tookback: -0.35,
-  helped: 0.3, lentcow: 0.25, lent: 0.15, returned: 0.15, repaid: 0.08, forgave: 0.2, punished: 0, appointed: 0,
+  helped: 0.3, lentcow: 0.25, tookcow: -0.4, lent: 0.15, returned: 0.15, repaid: 0.08, forgave: 0.2, punished: 0, appointed: 0,
   struck: -0.6, killed: -1, gave: 0.35, // what only the stranger does
 }; // prettier-ignore
 const WRONG = ['waived', 'squeezed', 'theft', 'spared', 'slighted', 'hushed', 'tookback'];
@@ -48,6 +49,7 @@ export class Lives {
     this.#mind = new Map();
     this.animals = new Animals(this);
     this.trips = []; // who went where today, for the picture
+    this.sway = new Sway(this);
     if (!book.w.rest.lives) {
       at ??= choose(book);
       if (!at) return;
@@ -66,6 +68,7 @@ export class Lives {
         sums: { grown: 0, eaten: 0, given: 0, begun: 0 },
         dear: 1,
       };
+      if (at.sway) book.w.rest.lives.sway = true; // wealth brings influence: sway.js
       before(this);
       this.rest.sums.begun = this.food();
       this.rest.coin = this.coin();
@@ -156,7 +159,7 @@ export class Lives {
       r = this.b.add('ties', { a: p, b: q, kind: 'acquaintance', v: 0, trust: 0.45 });
       this.#ties.set(p + ' ' + q, r);
     }
-    r.v = Math.round(cap(r.v + v, -1, 1) * 1000) / 1000;
+    r.v = Math.round(cap(r.v + v, -1, 1) * 1000) / 1000 + 0; // + 0: a saved world knows no -0
     r.trust = Math.round(cap((r.trust ?? 0.45) + trust, 0, 1) * 1000) / 1000;
     r.kind = r.v > 0.35 ? 'friend' : r.v < -0.35 ? 'enemy' : 'acquaintance';
     if (why && !r.why.includes(why)) r.why = [...r.why, why].slice(-5);
@@ -340,6 +343,7 @@ export class Lives {
     for (const p of this.grown()) if (b.is(p) && !b.get(p).ill) this.#act(p);
     this.#talk();
     this.#office();
+    if (this.rest.sway) this.sway.step();
     this.#month();
     this.rest.homes = this.rest.homes.filter(
       h => b.is(h) && [this.at.town, this.at.village].includes(b.place(h)),
@@ -848,6 +852,7 @@ export class Lives {
       const own = this.hurt(p, d);
       if (own * k.sure > 0.42 || (this.temper(p).dutiful > 0.8 && k.sure > 0.6 && d.kind !== 'slighted')) want('justice', 0.25 + own * k.sure * 0.5 - 0.4 * Math.max(0, this.feel(p, d.by)), k.of, d.by); // prettier-ignore
     }
+    if (rest.sway) this.sway.wants(p, want);
     if (!now(r.wed) && this.age(p) >= 18 && this.age(p) < 45)
       want('marry', 0.3 + (this.age(p) > 24 ? 0.1 : 0));
     if (r.ill === null && b.members(h).some(q => b.get(q).ill))
@@ -869,10 +874,14 @@ export class Lives {
         post: this.#seek,
         justice: this.#justice,
         marry: this.#court,
+        lead: this.#stand,
       }[want.what]?.call(this, p, want);
       if (done || !b.is(p)) return;
     }
     if (!this.#makeUp(p)) this.#goodTurn(p);
+  }
+  #stand(p) {
+    return this.sway.stand(p);
   }
   #waited(key, days) {
     const { asked } = this.rest;
@@ -1447,7 +1456,7 @@ export class Lives {
     const proof = cap((1 - no) * (0.4 + 0.6 * other), 0, 1),
       t = this.temper(judge),
       lean = this.feel(judge, to) - this.feel(judge, by),
-      need = 0.42 + 0.45 * lean * (1.1 - t.dutiful),
+      need = 0.42 + 0.45 * (lean + this.#owes(judge, to) - this.#owes(judge, by)) * (1.1 - t.dutiful),
       guilty = proof > need,
       bent = !guilty && proof > 0.42,
       kind = guilty ? 'punished' : bent ? 'spared' : 'cleared',
@@ -1511,7 +1520,8 @@ export class Lives {
       want = p =>
         fit(p) * (0.3 + t.dutiful) +
         this.feel(judge, p) * (1.2 - t.dutiful) +
-        (this.#open('favour', judge, p) ? 0.3 : 0) -
+        (this.#open('favour', judge, p) ? 0.3 : 0) +
+        0.6 * this.#owes(judge, p) * (1.2 - t.dutiful) -
         0.55 * this.#burnt(p), // everybody would remember why the post was empty
       best = [...asks].sort((x, y) => want(y) - want(x) || id(x, y))[0],
       fair = [...asks].sort((x, y) => fit(y) - fit(x) || id(x, y))[0],
@@ -1540,6 +1550,10 @@ export class Lives {
       this.hear(judge, x);
     }
   }
+  // How much whoever decides needs somebody's good will, where wealth counts.
+  #owes(judge, p) {
+    return this.rest.sway ? this.sway.leans(judge, p) : 0;
+  }
   // A new leader, as that people does it: a child of the last, the eldest, or whoever most are fond of.
   #elect(o) {
     const { b } = this,
@@ -1547,7 +1561,7 @@ export class Lives {
       last = o.held.at(-1),
       rule = b.get(b.get(o.of).folk ?? 'f1').more?.rule ?? 'chosen',
       child = last && here.filter(p => this.kin.children(last.who).includes(p)).sort((x, y) => this.age(y) - this.age(x) || id(x, y))[0],
-      votes = p => here.reduce((a, q) => a + (q === p ? 0 : this.feel(q, p)), 0) + 0.5 * this.temper(p).bold,
+      votes = p => here.reduce((a, q) => a + (q === p ? 0 : this.feel(q, p) + this.#owes(q, p)), 0) + 0.5 * this.temper(p).bold,
       to = (rule === 'heir' && child) || [...here].sort((x, y) => (rule === 'elder' ? this.age(y) - this.age(x) : votes(y) - votes(x)) || id(x, y))[0]; // prettier-ignore
     if (!to) return;
     const post = this.job(to),

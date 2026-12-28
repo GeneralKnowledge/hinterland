@@ -101,7 +101,8 @@ export class Animals {
         give(h, 'hen', f ? some(5, 8) : some(2, 5));
         give(h, 'cock', +(f || c < 0.2));
       }
-      if (f ? this.#chance('begin') < 0.75 : this.#chance('begin') < 0.25) give(h, 'goat', f ? some(2, 3) : 1);
+      if (f ? this.#chance('begin') < 0.75 : this.#chance('begin') < 0.25)
+        give(h, 'goat', f ? some(2, 3) : 1);
       if (f && this.#chance('begin') < 0.6) give(h, 'sheep', some(4, 7));
       if (f || this.#chance('begin') < 0.4) give(h, 'dog', 1);
       if (['miller', 'innkeeper', 'baker'].includes(b.get(h).trade) || L.rest.bakers.includes(h) || this.#chance('begin') < 0.35) give(h, 'cat', 1); // prettier-ignore
@@ -184,7 +185,13 @@ export class Animals {
       if (b.day % YEAR === 10) this.#slaughter(t, k);
       return;
     }
-    if (s === 2 && this.grown(t) && !(b.day - more.calved < YEAR / 2 && more.calved !== null) && this.#chance('cows') < 0.02) { // prettier-ignore
+    if (
+      s === 2 &&
+      this.grown(t) &&
+      !(b.day - more.calved < YEAR / 2 && more.calved !== null) &&
+      this.#chance('cows') < 0.02
+    ) {
+      // prettier-ignore
       more.calved = b.day;
       const e = b.tell('calved', { to: k, what: t.id, place: b.place(k), w: 2 });
       this.#calf(o, k, b.day, { bull: this.#chance('cows') < 0.5, why: e });
@@ -239,7 +246,13 @@ export class Animals {
       { town } = L.at,
       need = L.mouths(h),
       weavers = L.rest.homes.filter(x => x !== h && b.members(x).length && b.get(x).trade === 'weaver');
-    for (const [what, keep, price] of [['eggs', 2, 1.3], ['milk', 1, 1.2], ['cheese', 4, 1.6], ['meat', 10, 1.2]]) { // prettier-ignore
+    for (const [what, keep, price] of [
+      ['eggs', 2, 1.3],
+      ['milk', 1, 1.2],
+      ['cheese', 4, 1.6],
+      ['meat', 10, 1.2],
+    ]) {
+      // prettier-ignore
       let over = Math.floor(L.has(h, what) - need * keep);
       if (over < 1 || (what === 'meat' && ['fisher', 'hunter'].includes(b.get(h).trade))) continue;
       const head = L.head(h);
@@ -306,7 +319,12 @@ export class Animals {
         return this.sell(c.id, h, PRICE.cow);
       }
     }
-    for (const [k, want, least] of [['hen', 3, 12], ['goat', farm ? 2 : 1, 40], ['sheep', farm ? 4 : 0, 70]]) { // prettier-ignore
+    for (const [k, want, least] of [
+      ['hen', 3, 12],
+      ['goat', farm ? 2 : 1, 40],
+      ['sheep', farm ? 4 : 0, 70],
+    ]) {
+      // prettier-ignore
       if (L.has(h, k) || !want || spare < least || this.#chance('buying') > 0.3) continue;
       const from = L.rest.homes.filter(x => x !== h && b.members(x).length && L.has(x, k) > want + 1 && L.feel(L.head(x), head) > -0.3).sort((x, y) => L.has(y, k) - L.has(x, k) || id(x, y))[0]; // prettier-ignore
       if (from) L.deal(from, h, k, want, PRICE[k]);

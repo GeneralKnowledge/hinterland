@@ -43,6 +43,9 @@ export function before(L) {
     const h = b.get(s).holds;
     for (const k of ['grain', 'meat']) if (h[k]) h[k] = Math.round(h[k] * YEAR); // the generator counts in what one person eats in a year
   }
+  // It also counts parts of a coin; here every coin is whole, so that it can be added up.
+  for (const { holds } of w.places)
+    if (holds.coin !== undefined && !(holds.coin = Math.round(holds.coin))) delete holds.coin;
   b.get(town).holds.coin = 6000;
   for (const h of [...homes, ...street])
     b.get(h).holds.coin = Math.round(12 + b.members(h).length * 5 + Math.min(320, b.get(h).more.wealth * 5));

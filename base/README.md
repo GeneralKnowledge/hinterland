@@ -65,6 +65,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `moves.js`, `moves-data.js` | 84 free movements for people: see `moves.md`. Off until a game sets `stage.moves` |
 | `stride.js` | How a leg goes through a step, from heel to heel, walking and running: the traveller's own legs, and put under the recorded walks |
 | `anatomy.js` | Heads, hair, beards and hands with fingers. In a crowd only the ten nearest have the fine ones (`FEW`, `NEAR` in `crowd.js`) |
+| `held.js`, `uses.js`, `grips.js`, `atwork.js` | Things that are really in people's hands. `held.js`: what there is and where its handles are; `uses.js`: what is done with it, as a few key poses of its working end (sweeping, hoeing, whittling, a sack on the shoulder); `grips.js` works out hands, arms and back; `atwork.js` does it for a crowd, `doer.js` for somebody close by. A new tool is an entry in each of the first two; then look at it with `tools/hands.mjs only=name`. Weapons say in `arms.js` where the second hand goes. Needs `stage.moves` |
 | `ledger.js` | What a world never forgets: deeds, felled trees, buildings and whose they are |
 | `trade.js` | Farms, towns and cities that feed each other, robbers, guards, bounties, rulers, wars. No drawing in it |
 | `jobs.js` | What people of those towns do about their own troubles: they go after stolen goods, for bread, for medicine, or to ask for guards, with nobody's help. Off until a game's net says `jobs: true` |

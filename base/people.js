@@ -64,6 +64,7 @@ export class People {
       uFolk: homes.U.uFolk,
       uFire: homes.U.uFire,
       uBounce: homes.U.uBounce,
+      mat: homes.mat,
     });
     this.brawls = this.crowd.moves ? new Brawl(this) : null;
   }
@@ -326,6 +327,7 @@ export class People {
         }
         if (camp) camps.push({ x: cx, y: up(cx, cz), z: cz });
         const cart = ['trade', 'aid', 'founding', 'mend'].includes(c.kind);
+        const rig = cart && carts.length < 10 ? {} : null;
         c.who.forEach((id, i) => {
           const p = s.people[id];
           if (!p) return;
@@ -351,12 +353,13 @@ export class People {
             gear: armed || p.job === 'guard' ? GEAR.spear : cart && i === 0 ? GEAR.none : GEAR.pack,
             party: c,
             doing: c.kind,
+            hauls: i === 0 ? rig : null, // the hands are on its shafts
           });
         });
-        if (cart && carts.length < 10) {
-          const x = camp ? cx + 2.6 : w.x - fx * 1.6 - fz * (-0.35 + 0.8 * side),
-            z = camp ? cz + 1 : w.z - fz * 1.6 + fx * (-0.35 + 0.8 * side);
-          carts.push({ x, z, y: up(x, z), yaw: w.yaw });
+        if (rig) {
+          const x = camp ? cx + 2.6 : w.x - fx * 1.7 - fz * (-0.35 + 0.8 * side),
+            z = camp ? cz + 1 : w.z - fz * 1.7 + fx * (-0.35 + 0.8 * side);
+          carts.push(Object.assign(rig, { x, z, y: up(x, z), yaw: w.yaw }));
         }
       }
     }

@@ -160,7 +160,7 @@ function edge(wide = 5) {
 }
 
 const UP = ':is(*,#_#_)', // outweighs what PAGE says
-  PAGE = ':is(.leaf,#menu,#title,#chart-card,.page)',
+  PAGE = ':is(.leaf,#menu,#title,#chart-card,.sketch,.page)',
   CSS = `
 .vellum{--paper:#dfcda4;--ink:#24170e;--faint:#5d4630;--red:#8f1d14;--blue:#27466b;--tint:#fff;--text:Grenze,'Palatino Linotype',Palatino,Georgia,serif;--display:'Grenze Gotisch',Grenze,Georgia,serif;
  font:19px/1.4 var(--text)}
@@ -201,10 +201,10 @@ const UP = ':is(*,#_#_)', // outweighs what PAGE says
 .vellum .leaf.low>div>p:first-child{font-size:23px;line-height:1.25}
 
 /* The way out is a seal. */
-.vellum .leaf>.shut${UP},.vellum #chart-shut${UP}{grid-area:1/2/3/3;position:sticky;top:0;right:auto;z-index:2;justify-self:end;width:50px;min-width:0;height:50px;min-height:0;padding:0;overflow:hidden;font-size:0;color:#0000;background:radial-gradient(circle at 36% 30%,#c4483a,#8f1d14 46%,#64100a);border-radius:47% 53% 44% 56%/54% 45% 55% 46%;box-shadow:inset 0 0 0 5px #7c170f,inset 1px 2px 3px 5px #d4604f88,0 1px 3px #0006;text-align:center}
-.vellum .leaf>.shut${UP}[hidden]{display:none}
-.vellum .leaf>.shut${UP}${UP}::before,.vellum #chart-shut${UP}${UP}::before{content:'';position:absolute;left:14px!important;top:14px!important;width:22px!important;height:22px!important;background:${svg(24, 24, "<path d='M5 4.500C10 9 14 14 19.500 19.500M19 4C14 10 9 14 4.500 20' fill='none' stroke='#f3d9c4' stroke-width='3' stroke-linecap='round'/>")} 0 0/100% 100%!important}
-.vellum .leaf>.shut${UP}:focus-visible,.vellum.pad .leaf>.shut${UP}:focus{outline:3px solid var(--ink);outline-offset:-1px}
+.vellum :is(.leaf,.top)>.shut${UP},.vellum #chart-shut${UP}{grid-area:1/2/3/3;position:sticky;top:0;right:auto;z-index:2;justify-self:end;width:50px;min-width:0;height:50px;min-height:0;padding:0;overflow:hidden;font-size:0;color:#0000;background:radial-gradient(circle at 36% 30%,#c4483a,#8f1d14 46%,#64100a);border-radius:47% 53% 44% 56%/54% 45% 55% 46%;box-shadow:inset 0 0 0 5px #7c170f,inset 1px 2px 3px 5px #d4604f88,0 1px 3px #0006;text-align:center}
+.vellum :is(.leaf,.top)>.shut${UP}[hidden]{display:none}
+.vellum :is(.leaf,.top)>.shut${UP}${UP}::before,.vellum #chart-shut${UP}${UP}::before{content:'';position:absolute;left:14px!important;top:14px!important;width:22px!important;height:22px!important;background:${svg(24, 24, "<path d='M5 4.500C10 9 14 14 19.500 19.500M19 4C14 10 9 14 4.500 20' fill='none' stroke='#f3d9c4' stroke-width='3' stroke-linecap='round'/>")} 0 0/100% 100%!important}
+.vellum :is(.leaf,.top)>.shut${UP}:focus-visible,.vellum.pad :is(.leaf,.top)>.shut${UP}:focus{outline:3px solid var(--ink);outline-offset:-1px}
 
 /* Choosing one of a few: a ring drawn round it. */
 .vellum .leaf .pick{gap:4px 6px;margin:12px 0 4px}
@@ -275,16 +275,36 @@ const UP = ':is(*,#_#_)', // outweighs what PAGE says
 @media(orientation:portrait){.vellum.thumbs #hint{top:calc(max(14px,env(safe-area-inset-top)) + 66px);bottom:auto}}
 
 /* The map. */
-.vellum #chart{background:#b99a63}
-.vellum #chart>canvas{filter:sepia(.5) saturate(.85) brightness(1.12)}
+.vellum #chart{background:#cbb383}
+.vellum #chart>canvas{filter:sepia(.42) saturate(.95) brightness(.97)}
 .vellum #chart-told{left:16px;top:max(16px,env(safe-area-inset-top));font:600 20px/1.2 var(--text)}
-.vellum #chart-key{top:46px;font:17px/1.3 var(--text);gap:3px}
+.vellum #chart-key{left:14px;top:calc(max(16px,env(safe-area-inset-top)) + 34px);font:17px/1.3 var(--text);gap:3px;padding:7px 14px 8px 10px;background:#1c130c9c;border-radius:10px 7px 12px 8px}
 .vellum :is(#chart-told,#chart-key){color:#fff6e2;text-shadow:0 0 3px #1c130c,0 0 8px #1c130c,0 0 2px #1c130c}
 .vellum #chart-shut${UP}{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px}
 .vellum #chart-tools button${UP}{width:52px;height:52px;font:600 21px/1 var(--text);color:#f6ead0;background:#1c130cd0;border-radius:49% 51% 47% 53%/52% 48% 53% 47%;box-shadow:inset 0 0 0 1.5px #f6ead042}
 .vellum #chart-card{inset:auto 8px max(8px,env(safe-area-inset-bottom));padding:18px 20px 12px 48px}
 .vellum #chart-card .row{display:block;margin:4px 0 0}
 .vellum #chart-card p{font-size:19px}
+
+/* Drawing a cabin. */
+.vellum .sketch{padding:16px 16px 12px 40px;gap:8px;align-items:flex-start;scrollbar-width:none}
+.vellum .sketch .top h2{font-size:34px}
+.vellum .sketch canvas{width:min(100%,calc(100dvh - 420px));border-radius:3px 6px 4px 7px;box-shadow:0 0 0 1.5px var(--ink)}
+.vellum .sketch .say b{color:var(--red);font-weight:600}
+.vellum .sketch .say{min-height:2.7em}
+.vellum .sketch .row{gap:0 32px}
+
+/* Looking on. */
+.vellum #watch{color:#f6ead0}
+.vellum #watch h2{font:500 28px/1 var(--display);color:#f6ead0;margin-bottom:5px}
+.vellum #watch p{font:19px/1.35 var(--text);text-shadow:0 0 5px #000,0 1px 2px #000}
+.vellum #watch .soon{font:17px/1.3 var(--text);color:#e9b98a}
+.vellum #watch .dark b{font:500 46px/1 var(--display)}.vellum #watch .dark span{font-size:20px}
+.vellum #watch button{font:500 18px/1.1 var(--text);color:#f6ead0;background:#1c130cb0;border-radius:13px 9px 15px 10px/10px 14px 9px 13px;box-shadow:inset 0 0 0 1.5px #f6ead042}
+.vellum #watch .row button[aria-pressed=true]{color:#24170e;background:#ead7ab}
+.vellum #watch .row button:nth-child(even){border-radius:10px 14px 9px 13px/13px 9px 14px 10px}
+.vellum #cinema{font-family:var(--text)}
+.vellum input[type=text]{font:20px/1.2 var(--text);color:var(--ink);background:${STROKE[0]} 0 100%/100% 7px no-repeat;border:0;border-radius:0;padding:8px 2px}
 
 /* On a wide screen the title and pause stand at the left, and the world beside them. */
 @media(min-width:800px){
@@ -294,7 +314,7 @@ const UP = ':is(*,#_#_)', // outweighs what PAGE says
 .vellum .leaf.low${UP}{top:max(8px,env(safe-area-inset-top));margin-right:40px;max-width:520px}
 .vellum #chart-card{margin-left:32px;max-width:460px}
 }
-@media(max-height:480px){.vellum #title{top:8px;overflow-y:auto}.vellum #title h1{font-size:62px}.vellum .leaf.low${UP}{top:8px;margin-right:8px;max-width:56vw}.vellum #hint{font-size:18px;left:50%}}
+@media(max-height:480px){.vellum #title{top:8px;left:max(8px,env(safe-area-inset-left));right:auto;width:350px;padding-top:12px;overflow-y:auto}.vellum #title h1{font-size:56px;margin-bottom:4px}.vellum #title .row{margin:0}.vellum #title button${UP}{min-height:38px;padding:5px 0 6px}.vellum #title button${UP}::before{margin-top:-4px}.vellum .leaf.low${UP}{top:8px;margin-right:8px;max-width:56vw}.vellum #hint{font-size:18px;left:50%}}
 .vellum.big :is(#hint,#menu>*,#title>*,.leaf>div,.leaf>h2){zoom:1.18}`;
 
 export function vellum() {

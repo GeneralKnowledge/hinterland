@@ -3,7 +3,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-green.js';
 import { BROAD, FINE, NEEDLE, WILLOW } from './plants.js';
-import { hash, rng, lerp } from './random.js';
+import { hash, rng, lerp, smooth } from './random.js';
 
 export const KINDS = [
   {
@@ -69,6 +69,31 @@ export const KINDS = [
     tint: [0x25361a, 0x8a9850],
   },
 ];
+// Two that people have made. A kind with `cut` is a trunk cut off at a height, with `rods` straight poles, `long`, out of the cut.
+export const POLLARD = {
+  name: 'pollard',
+  high: 8.4,
+  trunk: 0.5,
+  cut: { at: 2.7, rods: 17, long: 5, lean: 0.8, thick: 0.075 },
+  limbs: 0,
+  layer: FINE,
+  spray: 2.1,
+  sprays: 5,
+  droop: 0,
+  tint: [0x22360f, 0x8d9f48],
+};
+export const COPPICE = {
+  name: 'coppice',
+  high: 6.6,
+  trunk: 0.5,
+  cut: { at: 0.28, rods: 15, long: 6, lean: 0.5, thick: 0.055 },
+  limbs: 0,
+  layer: BROAD,
+  spray: 1.7,
+  sprays: 5,
+  droop: 0,
+  tint: [0x1f3510, 0x7d9a3c],
+};
 const V = (x, y, z) => new THREE.Vector3(x, y, z),
   UP = V(0, 1, 0);
 // The bones of a tree: pieces of wood [from, to, thick, thin, order, sway] and sprays of leaves [middle, size, heading].
@@ -94,7 +119,8 @@ export function grow(k, seed = 0.3) {
       const b = a.clone().addScaledVector(dir, len / n),
         t0 = i / n,
         t1 = (i + 1) / n,
-        f = t => r * (1 - 0.82 * t);
+        // a tree that has been cut again and again ends in a swollen fist
+        f = t => (k.cut && !order ? r * (1 - 0.14 * t + 0.42 * smooth(0.6, 1, t)) : r * (1 - 0.82 * t));
       wood.push([
         a.clone(),
         b.clone(),
@@ -123,12 +149,52 @@ export function grow(k, seed = 0.3) {
     ); // which way it runs at each joint, so that two pieces meet without a crack
     return pts;
   };
-  const trunk = limb(top, V(0.06 * (R() - 0.5), 1, 0.06 * (R() - 0.5)), H * 0.9, k.trunk, 0, 0),
+  const trunk = limb(
+      top,
+      V(0.06 * (R() - 0.5), 1, 0.06 * (R() - 0.5)),
+      k.cut ? k.cut.at : H * 0.9,
+      k.trunk,
+      0,
+      0,
+    ),
     at = t => {
       const x = Math.min(6.999, t * 7),
         i = Math.floor(x);
       return trunk[i].clone().lerp(trunk[i + 1], x - i);
     };
+  if (k.cut) {
+    // straight poles out of the place where it was last cut, all of one age
+    const { rods, long, lean, thick } = k.cut;
+    for (let i = 0; i < rods; i++) {
+      const a = i * 2.39996 + R() * 0.5,
+        el = lean * Math.sqrt((i + 0.4) / rods) * (0.8 + 0.4 * R()),
+        o = k.trunk * 0.95 * Math.sqrt((i + 0.4) / rods),
+        len = long * (0.78 + 0.34 * R()),
+        p = trunk[7].clone().add(V(Math.cos(a) * o, -0.12, Math.sin(a) * o)),
+        L = limb(
+          p,
+          V(Math.cos(a) * Math.sin(el), Math.cos(el), Math.sin(a) * Math.sin(el)),
+          len,
+          thick,
+          1,
+          0.05,
+        );
+      for (let q = 0; q < k.sprays; q++) {
+        const t = lerp(0.3, 1, (q + 0.6) / k.sprays) * 3,
+          j = Math.min(2, Math.floor(t));
+        leaves.push([
+          L[j]
+            .clone()
+            .lerp(L[j + 1], t - j)
+            .add(V(R() - 0.5, R() - 0.5, R() - 0.5).multiplyScalar(k.spray * 0.5)),
+          k.spray * (0.7 + 0.45 * R()),
+          R() * 6.28,
+          R(),
+        ]);
+      }
+    }
+    return { k, wood, leaves };
+  }
   for (let i = 0; i < k.limbs; i++) {
     const t = lerp(k.bare, 0.97, (i + 0.4) / k.limbs),
       a = i * 2.39996 + R() * 0.5,

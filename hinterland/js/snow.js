@@ -5,6 +5,7 @@ import { snows, lying, chill } from 'base/snow.js';
 import { Marks } from 'base/marks.js';
 import { smooth } from 'base/random.js';
 import { sample, water, out } from './map.js';
+import { deck } from './bridges.js';
 
 const NEAR = 48, // whose steps are seen
   EVERY = 0.12;
@@ -23,7 +24,7 @@ export class Snow {
   soft(x, z) {
     const y = sample(x, z),
       { rock, hue } = out;
-    if (hue < -0.4 || water(x, z) > y + 0.02) return null;
+    if (hue < -0.4 || water(x, z) > y + 0.02 || deck(x, z, y) > y + 0.02) return null; // boards keep no marks
     if (this.at(x, z, y) > 0.3 && rock > -0.3) return rock > 0.45 ? null : 'snow';
     if (rock < -0.05) return 'mud';
     return this.wet > 0.35 && rock > 0.08 && rock < 0.3 ? 'mud' : null;
@@ -75,6 +76,7 @@ export class Snow {
   }
   #cart(id, c, close) {
     if (!close(c)) return;
+    id = c.id ?? id; // one that comes or goes changes the places of the others in the list
     this.marks.go(id, c.x, c.z, 'cart');
     if (c.beast && !c.beast.rest) this.marks.go(id + ' beast', c.beast.x, c.beast.z, 'hoof');
   }

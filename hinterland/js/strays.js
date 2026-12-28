@@ -81,7 +81,7 @@ export class Strays {
     if (!yard || this.asks.some(a => !a.over)) return null;
     for (const n of near) {
       g.visit({ x: n.x, z: n.z, yaw: 0, pitch: 0 });
-      const l = yard.find({ at: n.id, state: 'home' }),
+      const l = yard.find({ at: n.id, state: 'home' }).filter(c => !c.words.endsWith('calf')), // those stay with their mothers
         c = kinds.map(k => l.find(c => c.kind === k)).find(c => c && yard.stray(c.id));
       if (!c) continue;
       w.here = [n];

@@ -83,9 +83,15 @@ const open = async () => {
       stand(o.x + 1.6, o.z + 1.2);
       read('Talk', ...say);
     };
+    // What the button would do that begins with `label`. Two people may stand close together, and it is for the nearest.
+    const near = label =>
+      errands
+        .hands(st)
+        .filter(h => h.label.startsWith(label))
+        .sort((a, b) => a.d - b.d)[0];
     window.read = (label, ...say) => {
       for (let i = 0; i < 12 && g.busy(); i++) run(40); // a fight that comes past
-      const h = errands.hands(st).find(h => h.label.startsWith(label));
+      const h = near(label);
       if (!h) return log.push(KEPT?.over ? '  (nobody there any more)' : `!! no "${label}" here`);
       h.act();
       const page = document.querySelector('.leaf:not([hidden])'),
@@ -115,7 +121,7 @@ const open = async () => {
       g.shell.playing = true;
     };
     window.press = label => {
-      const h = errands.hands(st).find(h => h.label.startsWith(label));
+      const h = near(label);
       log.push(h ? '* ' + h.label : `!! no "${label}" here`);
       h?.act();
     };
@@ -255,7 +261,7 @@ const open = async () => {
       for (let d = 0; d < 9 && !a0().over; d++) days(1);
     };
     // The page about the animal, and the button on it that begins with `label`.
-    window.press = label => {
+    window.leaf = label => {
       g.yard.look(a0().animal);
       const e = [...document.querySelectorAll('.leaf:not([hidden]) button')].find(e =>
         e.textContent.startsWith(label),
@@ -711,7 +717,7 @@ const SETS = {
         talk(who());
         const c = beast();
         stand(c.x + 1, c.z);
-        press('Keep');
+        leaf('Keep');
         days(0.25);
         talk(who());
       },

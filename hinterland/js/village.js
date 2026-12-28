@@ -77,6 +77,13 @@ export class Village {
   at(place) {
     return this.L && { [TOWN]: this.L.at.town, [FARM]: this.L.at.village }[place];
   }
+  // Which of the two places somebody at x, z is at, by its number in the book, or null.
+  within(x, z, far = 120) {
+    if (!this.L) return null;
+    const { set } = shire(-1, 1),
+      k = [TOWN, FARM].find(p => Math.hypot(set.places[p].at[0] - x, set.places[p].at[1] - z) < far);
+    return k ? this.at(k) : null;
+  }
   get today() {
     return Math.floor(this.g.date()) - this.from;
   }
@@ -231,7 +238,8 @@ export class Village {
     const r = L.faith.rites().find(x => x.who.includes(p)); // those who do something together today, where they live
     if (r) {
       const [from, to] = { dawn: [0, 0.045], dusk: [0.6, 0.66] }[r.when] ?? [0.68, 0.74];
-      if (t >= from && t < to) return { doing: 'gathering', to: r.id, side: r.who.indexOf(p) / r.who.length };
+      if (t >= from && t < to)
+        return { doing: 'gathering', to: r.id, round: r.at, side: r.who.indexOf(p) / r.who.length };
     }
     const c = this.calls?.get(p);
     if (c && t > c.at && t < c.at + 0.075) return { doing: 'visiting', to: c.house, side: c.side };
@@ -339,6 +347,7 @@ export class Village {
     const creed = said.creed(p);
     if (creed.length)
       l.push({ head: 'What they believe' }, ...creed.map(({ text, small }) => ({ text, small })));
+    l.push(...(g.creed?.lines(p, again) ?? []));
     const news = said.news(p);
     if (news.length) l.push({ head: 'What they have heard' }, ...news.map(({ text }) => ({ text })));
     for (const { k } of news) if (!this.heard.includes(k.of)) this.heard.push(k.of);

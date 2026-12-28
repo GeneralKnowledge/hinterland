@@ -31,6 +31,7 @@ import * as atlas from './atlas.js';
 import { Air } from './air.js';
 import { POWERS } from './powers.js';
 import { Craft } from './craft.js';
+import { Traps } from './traps.js';
 import { Errands } from './errands.js';
 import { Life } from './life.js';
 import { Cult } from './hollow/cult.js';
@@ -45,6 +46,7 @@ import { Haulage } from './haulage.js';
 import { Hives } from './bees.js';
 import { Paths } from './paths.js';
 import { Healing } from './healer.js';
+import { Creed } from './creed.js';
 import { walking } from './game/walking.js';
 import { taking } from './game/taking.js';
 import { beaten } from './game/beaten.js';
@@ -160,12 +162,14 @@ join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
 join(g, { paths: new Paths(g) }); // where feet have worn the ground
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
+join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
 g.standing.mood = (a, b) => {
   const { trade } = g.roads,
     S = trade?.s.sides;
   return S?.[a] && S[b] ? (trade.atWar(a, b) ? -0.75 : Math.min(0, S[a].regard[b] * 0.4)) : 0;
 };
 join(g, { craft: new Craft(g) });
+join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
 join(g, { errands: new Errands(g) });
 join(g, beaten(g));
 join(g, { cult: new Cult(g) });

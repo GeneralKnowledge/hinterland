@@ -48,7 +48,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `sky.js` | Sky light, sun, moon, stars |
 | `glsl.js`, `surfaces.js` | Every shader, and the sand, stone, cliff and gravel textures painted at the start |
 | `roomlight.js` | Light in rooms made of blocks, worked out once as the room opens: soft shadows, dark corners, colour off the walls |
-| `blocks.js` | `Mason` builds things from six-sided blocks; the walker bumps into them |
+| `blocks.js` | `Mason` builds things from six-sided blocks; the walker bumps into them. `geometry(true)` is only what is thinner than 16 cm, which `Homes` leaves out from far off |
 | `storms.js` | Blown sand, plumes, twisters, lightning (`strike` a place on the ground, or a `bolt` from one point to another) |
 | `stormring.js` | A circle of standing stones under a storm of its own: lightning on every tip, signs that light up, clouds turning round an open eye, wind and leaves going round, calm in the middle. `new StormRing(stage, at)`, on level ground; the game asks it for `calm`, `dark`, `roar` and `wind` |
 | `dunes.js`, `weather.js` | The shape of open sand, and weather that comes and goes over it |
@@ -58,9 +58,11 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `realms.js` | Living worlds side by side without end: opened as someone comes near, kept as they were when they leave, saved with the game |
 | `lanes.js` | Ways between places that find the easy ground, and the level ground places stand on |
 | `where.js` | Several games on one map: where each begins, what ground is its own, and whose ground runs into it |
+| `handmade.js`, `stuff.js` | Built things out of true, as people made them: `crooked` leans and sags a whole building (what one bumps into follows), `rough` puts each timber a little off, `boards` and `prop` mend, five kinds of `fence`, plank doors, shutters, ricks and small keepsakes. All from a seed, by `years` (how old) and `means` (how well off). `Mason.bend` is what it works with; `course` 0 to 1 on wood, mud and thatch is how new a piece is. Use these for anything people built instead of straight blocks |
 | `ruins.js`, `things.js`, `crops.js` | Nine kinds of ruin; small things lying about, the same ones in the same place each time (a larger game keeps places clear of them with `swept`); corn that grows and is cut, in one piece or in strips (`strips.js`) |
 | `garden.js` | Carrots, onions, cabbages, turnips, beans, pumpkins, flax and tea in small beds: how long each takes, what it gives and is worth (`CROPS`), and every plant drawn as far along as its bed is |
 | `goods.js`, `cabins.js` | Everyday things of no value, single and as litter (`KINDS`, for `things.js`), what a household keeps against its walls; a fisherman's hut, a rowing boat, a hunter's cabin |
+| `season.js`, `strips.js`, `fieldwork.js` | What time of year it is (`season(day)`: one answer for leaves, fields, work and animals) and how corn stands then (`corn(day, course)`); a field's strips and which of three courses each is on; what there is to do in a field today, sheaves and how much hay is left |
 | `oldways.js` | A windmill and its sails, a charcoal burner's camp, oven, dovecote, haystack, scarecrow, stocks, pound, signpost; trade signs (`sign(b, what)`), fountain, latrine, dyers' cloth, notice board, handcart |
 | `furniture.js` | Stools, benches, settles, three sorts of table, shelves, chests, beds, mugs, jugs, spoons, dice, candles, a hearth, a forge, anvil, tools, stalls, hay. Each takes a number: another number, another carpenter. Put them down with `put` from `goods.js` |
 | `hall.js` | A tavern, a smithy and a stable one walks into from the street: the shell always there, the furniture only near by, and plans of where people sit and work (`PLACES`). `lightHall` lights the nearest one by its fires; without it nothing changes |
@@ -79,7 +81,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `needs.js`, `folk.js` | What every place is short of, with prices that follow it, and who asks a stranger for it; a few people in each, what they have at home, what they hide, who knows of it, and what they do when nobody is looking, by need, chance, risk and whose it is. A new good is one line in `GOODS`; `from(name, f)` adds what a game knows that a place makes. Off until a game's net says `needs: true` |
 | `standing.js` | What great powers make of the player, and of the player's friends |
 | `doer.js`, `homestead.js`, `splash.js` | Somebody watched from close by, with a face and things in the hand (`DOES`: what they can do); a cabin in stages, landing stage, garden, brewing, baskets, tools; rings and drops on water |
-| `works.js` | Things built by hand, in stages: fire, cabin, a place to brew, farm, house, bridge; and camps, wrecks and stumps |
+| `works.js` | Things built by hand, in stages: fire, cabin, a place to brew, a shrine, farm, house, bridge; and camps, wrecks and stumps |
 | `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
 | `leaf.js` | A page of text over a paused game |
 | `bodies.js` | How animals look and are put together: deer, wolves, cows, goats, sheep, donkeys, oxen, pigs, geese, dogs, cats, hens, chicks, mice, owls, bats, squirrels, bears, rabbits, frogs, lizards, dragonflies, flies, fish, crocodiles. A new kind is one entry in `KINDS`. Many at once, three draw calls for each kind |

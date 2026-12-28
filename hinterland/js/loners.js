@@ -343,6 +343,8 @@ export class Loners {
     if (this.world.s.you.alone < -0.2) return 'Go away. Please.';
     const own = this.g.life?.says(p, n);
     if (own) return own;
+    const caught = this.g.traps.says(p, n);
+    if (caught) return caught;
     if (gone && n === 0) return 'It stood empty when I came. There was still a cup on the table.';
     const l = SAY[p.job];
     return l[(n + Math.floor(hash(p.id, 7, 1532) * l.length)) % l.length];

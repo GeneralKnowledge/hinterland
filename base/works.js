@@ -5,6 +5,8 @@ import { house, cart, STONE, DAUB, WOOD, THATCH, STRAW, GLOW, BURNT, EARTH, IRON
 import { hash } from './random.js';
 import { brewing } from './homestead.js';
 import { fence, crooked, rough, rick } from './handmade.js';
+import { snare, boxTrap, sunk, weir, CARVED } from './whittle.js';
+import { count } from './traps.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -164,6 +166,31 @@ export const WORKS = {
       if (k >= 1) brewing(b, o.stage ?? 'empty');
     },
   },
+  // A post with strips of cloth, a flat stone before it, and a ring of smaller ones.
+  shrine: {
+    name: 'a shrine',
+    wood: 3,
+    room: 2.4,
+    draw(b, k, o, h) {
+      if (k < 1) pegs(b, 2.2, 2.2);
+      const n = Math.round(11 * part(k, 0, 0.7));
+      for (let i = 0; i < n; i++) {
+        const a = (i / 11) * 6.283 + 0.28,
+          x = Math.sin(a) * 1.9,
+          z = Math.cos(a) * 1.9,
+          s = 0.75 + 0.5 * hash(i, 3, 866);
+        b.block(x, h(x, z) - 0.15, z, 0.38 * s, 0.55 * s, 0.3 * s, { mat: STONE, yaw: a, tx: 0.7, tz: 0.7, solid: false }); // prettier-ignore
+      }
+      if (k <= 0) return;
+      b.block(0, -0.3, 0.75, 1.15, 0.72, 0.6, { mat: STONE, tx: 0.92, tz: 0.9 });
+      if (k < 0.6) return;
+      b.block(0, -0.4, 0, 0.24, 3.0, 0.24, { mat: WOOD, tx: 0.75, tz: 0.75 });
+      b.block(0, 2.05, 0, 1.5, 0.12, 0.12, { mat: WOOD, solid: false });
+      if (k < 1) return;
+      for (let i = 0; i < 7; i++)
+        b.block(-0.63 + i * 0.21, 1.35 + 0.22 * hash(i, 4, 866), 0.02, 0.09, 0.72 - 0.22 * hash(i, 4, 866), 0.025, { mat: i % 3 ? THATCH : STRAW, roll: 0.05 * (i % 2 ? 1 : -1), solid: false }); // prettier-ignore
+    },
+  },
   farm: {
     name: 'a farm',
     wood: 18,
@@ -279,6 +306,38 @@ export const WORKS = {
         }
       }
     },
+  },
+  // Traps: what they catch is in traps.js, how they are made in whittle.js. o.stage, o.got. Those in the water stand at its surface (o.y).
+  snare: {
+    name: 'a snare',
+    wood: 0,
+    room: 0.5,
+    draw: (b, k, o, h) => snare(b, o.stage, h, Math.round(o.x * 7)),
+  },
+  box: {
+    name: 'a box trap',
+    wood: 0,
+    room: 0.7,
+    draw: (b, k, o, h) => boxTrap(b, o.stage, h, Math.round(o.x * 7)),
+  },
+  creel: {
+    name: 'a fish trap',
+    wood: 0,
+    room: 0.8,
+    draw: (b, k, o, h) => sunk(b, count(o.got), h, Math.abs(Math.round(o.x * 7))),
+  },
+  weir: {
+    name: 'a fish weir',
+    wood: 5,
+    room: 3,
+    draw: (b, k, o, h) => weir(b, Math.max(k, 0.15), o.long, count(o.got), h, Math.abs(Math.round(o.x * 7))),
+  },
+  // Something small that was whittled and put down. o.what: one of CARVED
+  carving: {
+    name: 'something whittled',
+    wood: 0,
+    room: 0.2,
+    draw: (b, k, o) => CARVED[o.what]?.(b),
   },
   stump: {
     name: 'a stump',
@@ -619,6 +678,7 @@ export class Works {
         o.long,
         o.sig,
         o.stage,
+        count(o.got),
       ].join();
       if (this.sigs.get(id) === sig || left <= 0) continue;
       left--;

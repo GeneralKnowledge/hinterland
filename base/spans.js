@@ -7,6 +7,36 @@ export function span(b, o, h) {
   const { long: L, wide: W, top: y } = o,
     r = (i, n = 0) => hash(Math.round(o.x) * 31 + i, Math.round(o.z) + n, 2112),
     soft = { solid: false };
+  if (o.sort === 'boards') {
+    // one after the other along o.way, each on whatever ground is under it or just above the wet: some doubled, one or two gone under
+    const lift = o.level - o.y;
+    for (let i = 1; i < o.way.length; i++) {
+      const [a, c] = [o.way[i - 1], o.way[i]].map(q => [q[0] - o.x, q[1] - o.z]),
+        far = Math.hypot(c[0] - a[0], c[1] - a[1]),
+        n = Math.max(1, Math.round(far / 2.4)),
+        yaw = Math.atan2(c[0] - a[0], c[1] - a[1]);
+      for (let k = 0; k < n; k++) {
+        const q = i * 7 + k,
+          t = (k + 0.5) / n,
+          e = 0.16 * (r(q, 30) - 0.5),
+          x = a[0] + (c[0] - a[0]) * t + e * Math.cos(yaw),
+          z = a[1] + (c[1] - a[1]) * t - e * Math.sin(yaw),
+          l = far / n + 0.15 + 0.35 * r(q, 31),
+          y = Math.max(h(x, z), lift - 0.04 * r(q, 32)),
+          two = r(q, 33) < 0.45,
+          turn = yaw + 0.1 * (r(q, 34) - 0.5);
+        for (const s of two ? [-1, 1] : [0])
+          b.block(x + s * 0.17 * Math.cos(yaw), y - 0.05, z - s * 0.17 * Math.sin(yaw), two ? 0.29 : 0.42 + 0.14 * r(q, 35), 0.075, l - 0.2 * r(q, 36 + s), { mat: r(q, 38 + s) < 0.5 ? OLD : WOOD, yaw: turn + 0.05 * s, roll: 0.09 * (r(q, 40 + s) - 0.5), solid: false }); // prettier-ignore
+        // a stick or a split log across, to hold it up out of the mud
+        b.block(x - (Math.sin(yaw) * l) / 2.3, y - 0.22, z - (Math.cos(yaw) * l) / 2.3, 0.8 + 0.4 * r(q, 41), 0.17, 0.15, { mat: OLD, yaw: yaw + 0.4 * (r(q, 42) - 0.5), solid: false }); // prettier-ignore
+        const [u, v] = [Math.cos(yaw) * 0.36, -Math.sin(yaw) * 0.36],
+          [p, w] = [(Math.sin(yaw) * l) / 2, (Math.cos(yaw) * l) / 2],
+          ring = up => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([m, d]) => [x + m * u + d * p, up, z + m * v + d * w]); // prettier-ignore
+        b.solidOnly([...ring(y - 0.3), ...ring(y + 0.03)]);
+      }
+    }
+    return;
+  }
   if (o.sort === 'slabs') {
     const n = Math.max(2, Math.round(L / 2.7)),
       at = i => -L / 2 + (L * i) / n;

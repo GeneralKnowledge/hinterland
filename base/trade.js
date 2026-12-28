@@ -454,6 +454,27 @@ export class Trade {
     }
     return this.s.t >= to;
   }
+  // A way through where a cart has to go round (set.cuts: [{ way }], each beginning and ending on a road): where somebody on foot is who has come m along that road.
+  #short(i, m) {
+    this.cuts ??= (this.set.cuts ?? []).flatMap(({ way }) => {
+      const [a, b] = [way[0], way.at(-1)].map(q => this.nearest(...q));
+      if (a.i !== b.i || a.d > 2 || b.d > 2) return []; // a farm stands between
+      const d = [0];
+      way.forEach((q, k) => k && d.push(d[k - 1] + Math.hypot(q[0] - way[k - 1][0], q[1] - way[k - 1][1])));
+      return [{ i: a.i, a: a.m, b: b.m, way, d }];
+    });
+    for (const c of this.cuts) {
+      const u = (m - c.a) / (c.b - c.a);
+      if (c.i !== i || u <= 0 || u >= 1) continue;
+      const g = u * c.d.at(-1);
+      let k = 1;
+      while (k < c.d.length - 1 && c.d[k] < g) k++;
+      const t = (g - c.d[k - 1]) / (c.d[k] - c.d[k - 1] || 1),
+        [A, B] = [c.way[k - 1], c.way[k]];
+      return { x: A[0] + (B[0] - A[0]) * t, z: A[1] + (B[1] - A[1]) * t };
+    }
+    return null;
+  }
   // How far between the last step and this one a moment is, for whoever draws it.
   part(day) {
     return clamp(day * STEPS - this.s.t, 0, 1);
@@ -474,9 +495,10 @@ export class Trade {
       if (this.ways[i] && near(a, p.px, p.pz) && near(b, p.x, p.z)) {
         const m = a + (b - a) * u,
           e = 2 * Math.sign(b - a),
-          c = this.on(i, m - e),
-          d = this.on(i, m + e);
-        q = { ...this.on(i, m), dx: d.x - c.x, dz: d.z - c.z };
+          at = m => (p.kind === 'walker' && this.#short(i, m)) || this.on(i, m),
+          c = at(m - e),
+          d = at(m + e);
+        q = { ...at(m), dx: d.x - c.x, dz: d.z - c.z };
       }
     }
     q ??= stroll(p.px, p.pz, p.x, p.z, u, p.id + this.s.t, 3);

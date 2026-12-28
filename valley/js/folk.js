@@ -1,15 +1,18 @@
 // Who lives in the valley and how it is laid out for them: the setting that base/world.js runs on. The names are starting points.
 // Nobody here built the old stones, and nobody knows who did.
 import { middle, river, half, sample, lived } from './land.js';
-import { hash } from 'base/random.js';
+import { hash, noise } from 'base/random.js';
 import { layOut } from 'base/homes.js';
 const E = (z, d = 0) => [river(z) + half(z) + d, z],
   W = (z, d = 0) => [river(z) - half(z) - d, z],
-  road = (f, z0, z1, d, n = Math.ceil(Math.abs(z1 - z0) / 28)) =>
+  // Beside the river, and to one side and the other as people have gone, less so near its ends.
+  road = (f, z0, z1, d, n = Math.ceil(Math.abs(z1 - z0) / 14)) =>
     Array.from({ length: n + 1 }, (_, i) => {
       const t = i / n,
-        z = z0 + (z1 - z0) * t;
-      return f(z, typeof d === 'function' ? d(t) : d);
+        z = z0 + (z1 - z0) * t,
+        s = Math.min(1, 5 * t, 5 * (1 - t)),
+        w = s * (11 * noise(z / 75, z0, 2113) + 4 * noise(z / 27, z0, 2114));
+      return f(z, d(t) + (w < 0 ? 0.35 * w : w)); // the bank is soft: they keep off it
     });
 export const FORD = -225;
 const at = {

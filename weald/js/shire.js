@@ -2,6 +2,7 @@
 // and what is left of those who were here before. All of it comes from the square's own numbers, so the forest has no edge.
 import { hash, rng, noise, smooth, lerp } from 'base/random.js';
 import { route } from 'base/lanes.js';
+import { wind, around } from 'base/winding.js';
 import { origin, fits, holds, where } from 'base/where.js';
 
 export const SIZE = 2560;
@@ -184,6 +185,31 @@ export function raw(x, z) {
   return h;
 }
 
+// Glades, where something came down once and the light got in; and the very old trees, which let nothing stand near them.
+export const glade = (x, z) =>
+  smooth(0.62, 0.76, noise(x / 131, z / 131, 31) + 0.35 * noise(x / 41, z / 41, 32));
+export const OLD = 290,
+  eldest = (i, j) =>
+    hash(i, j, 41) > 0.55
+      ? null
+      : { x: (i + 0.1 + 0.8 * hash(i, j, 42)) * OLD, z: (j + 0.1 + 0.8 * hash(i, j, 43)) * OLD };
+export function elder(x, z) {
+  const i = Math.floor(x / OLD),
+    j = Math.floor(z / OLD);
+  let b = null,
+    d = 1e9;
+  for (let a = -1; a <= 1; a++)
+    for (let c = -1; c <= 1; c++) {
+      const o = eldest(i + a, j + c);
+      if (!o) continue;
+      const e = Math.hypot(x - o.x, z - o.z);
+      if (e < d) {
+        d = e;
+        b = o;
+      }
+    }
+  return b && { ...b, d };
+}
 // ------------------------------------------------------------------ names
 const ON = [
   [
@@ -361,6 +387,88 @@ const PASSING = {
     ],
     first: ['We are a long way from the boats.'],
   }),
+};
+// Over water everybody goes the shortest way: where a way crosses a brook it is turned square to it for a few steps.
+// Gives { way, over: [{ x, z, w: half the width of the water, dx, dz: which way the way goes there }] }.
+function square(way) {
+  const over = [];
+  let out = [way[0]];
+  for (let i = 1; i < way.length; i++) {
+    const [a, b] = [way[i - 1], way[i]],
+      n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3),
+      at = t => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+    let was = line(...a);
+    for (let k = 1; k <= n; k++) {
+      const now = line(...at(k / n));
+      if (was > 0 !== now > 0) {
+        const p = at((k - was / (was - now)) / n),
+          o = brook(...p);
+        if (o.d < 6 && o.w > 0.6) {
+          let dx = line(p[0] + 2, p[1]) - line(p[0] - 2, p[1]),
+            dz = line(p[0], p[1] + 2) - line(p[0], p[1] - 2);
+          const q = Math.hypot(dx, dz) * (now > was ? 1 : -1) || 1;
+          dx /= q;
+          dz /= q;
+          over.push({ x: o.x, z: o.z, w: o.w, dx, dz });
+        }
+      }
+      was = now;
+    }
+    out.push(b);
+  }
+  over.forEach((o, i) => {
+    if (over.some((q, j) => j !== i && Math.hypot(q.x - o.x, q.z - o.z) < 34)) return; // two bends of the brook, one after the other
+    const r = o.w + 5,
+      near = q => Math.hypot(q[0] - o.x, q[1] - o.z) < r + 7,
+      e = [way[0], way.at(-1)];
+    if (e.some(near)) return;
+    let k = out.findIndex(near);
+    if (k < 0) {
+      // between two points that are both further off
+      let best = 1e9;
+      for (let j = 1; j < out.length; j++) {
+        const d = gap(out[j - 1], out[j], o.x, o.z);
+        if (d < best) [best, k] = [d, j];
+      }
+    }
+    const put = [-r, 0, r].map(t => [o.x + o.dx * t, o.z + o.dz * t]),
+      rest = out.slice(k).filter(q => !near(q));
+    out = [...out.slice(0, k), ...put, ...rest];
+  });
+  return { way: out, over };
+}
+// What people going from l.a to l.b keep off, as wind() in base/winding.js asks for it. A brook they do cross, but where it is easy: not at a
+// pool, nor where the bank is steep.
+export function rough(x, z) {
+  let c = 0.95 * (1 - glade(x, z));
+  const o = brook(x, z);
+  if (o.d < o.w + 10) c += 5 + 5 * o.pool + 3 * o.cut;
+  else if (o.d < 28) c += 0.8;
+  const t = elder(x, z);
+  if (t && t.d < 13) c += 5;
+  const { m, e } = mere(x, z);
+  if (m && e < m.r + 48) c += e < m.r + 24 ? 25 : 1.5;
+  return c;
+}
+const trouble = (places, ruins) => {
+  const old = around(ruins.map(q => ({ x: q.x, z: q.z, r: q.hidden ? 62 : q.r + 7 })));
+  return ({ a, b }) => {
+    const others = around(
+      places.filter(p => p !== a && p !== b).map(p => ({ x: p.x, z: p.z, r: 78 })),
+      4,
+    );
+    return (x, z) => {
+      let c = rough(x, z) + old(x, z) + others(x, z);
+      for (const p of places)
+        if (Math.abs(p.x - x) < 90 && Math.abs(p.z - z) < 90)
+          for (const f of p.fields) {
+            const u = x - p.x - f.x,
+              v = z - p.z - f.z;
+            if (Math.abs(u * f.c - v * f.s) < f.w + 3 && Math.abs(u * f.s + v * f.c) < f.d + 3) c += 7;
+          }
+      return c;
+    };
+  };
 };
 // Where a hill can be that has a way down in it: a quarter of an hour from the clearing, off every road, with its mouth turned away. Nothing says that it is there.
 function hide(p, ruins, places, lines, key) {
@@ -732,9 +840,12 @@ export function shire(i, j) {
           d = q.r + 6;
         return [q.x + Math.sin(a) * d, q.z + Math.cos(a) * d];
       }),
-      ...lines.flatMap(l => (l.way.length > 4 ? [l.way[l.way.length >> 1]] : [])),
     ],
-    solid: [...ruins.map(q => [q.x, q.z, q.r + 4]), ...places.map(p => [p.x, p.z, 52])],
+    solid: [
+      ...ruins.map(q => [q.x, q.z, q.r + 4]),
+      ...places.map(p => [p.x, p.z, 52]),
+      ...(lake ? [[lake.x, lake.z, lake.r * 1.3 + 10]] : []),
+    ],
   };
   if (held >= 0) {
     const den = hide(places[held], ruins, places, lines, key);
@@ -749,6 +860,15 @@ export function shire(i, j) {
       };
     }
   }
+  // Only now, when everything is there that they go round, are the ways walked: through the glades, off the steep ground and round water.
+  const hard = trouble(places, ruins),
+    trodden = new Set();
+  for (const l of lines) {
+    const { way, over } = square(wind(l.way, { height: raw, hard: hard(l), trodden }));
+    l.way.splice(0, 1e9, ...way);
+    l.over = over; // where it crosses a brook, for whoever lays a bridge there
+  }
+  set.roam.spots.push(...lines.flatMap(l => (l.way.length > 4 ? [l.way[l.way.length >> 1]] : [])));
   const COMPASS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'],
     where = (a, b) => COMPASS[Math.round(Math.atan2(b.z - a.z, b.x - a.x) / 0.7854 + 8) % 8],
     ago = d => (d < 350 ? 'a short walk' : d < 1000 ? 'half a morning' : 'a long day');

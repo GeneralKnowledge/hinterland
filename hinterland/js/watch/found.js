@@ -181,19 +181,4 @@ export const FOUND = [
       [17, 'cametrue', 'p4', null],
     ],
   },
-  {
-    id: 'war',
-    seed: 5,
-    title: 'The war that nobody won',
-    about: 'Two cities, two villages in between, and thirty-three days.',
-    tells: [
-      [-19, 'war', 'throne', 'free'],
-      [-12, 'taken', 'throne', 'free'],
-      [-9, 'taken', 'free', 'throne'],
-      [2, 'taken', 'throne', 'free'],
-      [3, 'taken', 'free', 'throne'],
-      [11, 'overthrown', 'Hildow', 'throne'],
-      [14, 'peace', 'free', 'throne'],
-    ],
-  },
 ].map(tale);

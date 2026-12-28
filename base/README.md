@@ -164,6 +164,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `effects.js` | Short game sounds made on the spot: jump, coin, hit, won, lost |
 | `bench.js` | The speed test: a game lists scenes, the test plays and times them |
 | `net/` | Many players on one server: the page kept in step, others drawn smoothly, who is near, voices nearby. See below |
+| `settings.js` | The page of settings and the sound switch: `settings: { sound, rows, begin }` in `new Shell()` |
 | `tour.js` | The automatic test: one button plays through every place and effect, times it, looks for faults and sends what it found |
 | `random.js` | Seeded noise and chance. A simulation that is saved uses `draw(s, 'weather')`: each kind of thing has a stream of its own, so that a change to one leaves the others alone |
 
@@ -178,8 +179,9 @@ One press on the title or in the pause menu, and nobody has to hold the phone. A
 frame, page errors, black or flickering pictures, and being stuck. The first stop is played again last, to see heat.
 
 A published game sends its results if its page declares `{"db":{"rules":[{"path":"runs","read":"admin","write":"admin"}]},"assets":{},"ui":{"claims":"all"}}`.
+The button offers the main places (`main(stop)`, else every fifth), every place, and to go on after the place where the page went away.
 They are in the document `runs/<time it began>`: `device`, `rows` (one a stop), `faults`, `done`, `doing` (where it was, if the page closed half
-way) and `sheet`, the id of an uploaded picture of every stop. Anywhere else there is a button that copies them.
+way), `hidden` (when the page was not in front), `again` (where the page went away, and whether it was in front) and `sheet`, the id of an uploaded picture of every stop. Anywhere else there is a button that copies them.
 `node base/tools/tour.mjs game [from to]` plays it here, with a stand-in for where results go.
 
 Tools (most need Playwright): `tools/check.mjs` and `tools/release.mjs` as above; `tools/shot.mjs` takes stills of any game;

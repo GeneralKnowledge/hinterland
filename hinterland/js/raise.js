@@ -324,8 +324,11 @@ export function raise(b, f, h, near) {
         ? { mat: h.reused ? OLD : STONE, seed: q(1), course: h.reused ? 0.4 : 0 }
         : wall,
     small = h.kind !== 'house',
-    H = h.kind === 'lean' || h.kind === 'shed' ? 1.9 + 0.4 * q(4) : 2.35 + 0.35 * q(4) + 0.3 * h.means,
-    raw = h.stage !== undefined && h.stage < 1;
+    H = h.kind === 'lean' || h.kind === 'shed' ? 1.9 + 0.4 * q(4) : 2.25 + 0.3 * q(4) + 0.65 * h.means,
+    raw = h.stage !== undefined && h.stage < 1,
+    // floors put on later: boards, or mud between posts, never quite above what they stand on
+    added = { mat: q(60) < 0.55 ? WOOD : DAUB, seed: q(61), course: 0 },
+    first = h.floors - (h.top ?? 0);
   if (h.kind === 'lean' || h.kind === 'shed') {
     // away from the wall, or from the highest neighbour
     let k =
@@ -342,32 +345,47 @@ export function raise(b, f, h, near) {
   const shut = i => near[i].free < 0.35 && near[i].other;
   for (let l = 0; l < h.floors; l++) {
     const y1 = y + (l ? H * 0.94 : H),
-      was = l > 1 && h.jetty ? h.jetty : 0,
+      later = l >= first,
       out = l && h.jetty ? h.jetty * min(l, 1.6) : 0,
-      V = out ? grown(o, i => (i === h.front && near[i].free > 1 ? min(out, near[i].free * 0.38) : 0)) : o,
-      look = l ? wall : lower,
+      V =
+        later || out
+          ? grown(o, i => {
+              const air = near[i].free,
+                front = i === h.front && air > 1 ? min(out, air * 0.38) : 0;
+              if (!later || (air < 0.35 && near[i].other)) return front;
+              const v = q(62 + i + 9 * l);
+              return v < 0.3 ? -0.35 * v : min(front + 0.75 * v, air * 0.38);
+            })
+          : o,
+      look = later ? added : l ? wall : lower,
       framed = look.mat === DAUB;
-    if (l && out && V !== W) {
-      const i = h.front,
-        j = (i + 1) % n;
-      face(b, up(W[i], y), up(W[j], y), up(V[j], y), up(V[i], y), [0, -1, 0], { mat: WOOD, seed: 0.3 });
-      for (let u = 0.08; u < 1; u += 0.17) {
-        const p = mix(W[i], W[j], u);
-        f.block(
-          p[0] + (S[i][0] * (out - was)) / 2,
-          y - 0.17,
-          p[1] + (S[i][1] * (out - was)) / 2,
-          0.14,
-          0.17,
-          out - was + 0.12,
-          {
-            mat: WOOD,
-            yaw: Math.atan2(S[i][0], S[i][1]),
-            solid: false,
-          },
-        );
+    if (l && V !== W)
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n,
+          off = p => p[0] * S[i][0] + p[1] * S[i][1],
+          step = (off(V[i]) + off(V[j]) - off(W[i]) - off(W[j])) / 2;
+        if (abs(step) < 0.03) continue;
+        // what stands out rests on joists; what stands back leaves a ledge
+        face(b, up(W[i], y), up(W[j], y), up(V[j], y), up(V[i], y), [0, -step, 0], { mat: WOOD, seed: 0.3 });
+        if (step < 0.15) continue;
+        const k = max(2, round(hypot(W[j][0] - W[i][0], W[j][1] - W[i][1]) / 0.9));
+        for (let u = 0.5; u < k; u++) {
+          const p = mix(W[i], W[j], u / k);
+          f.block(
+            p[0] + (S[i][0] * step) / 2,
+            y - 0.17,
+            p[1] + (S[i][1] * step) / 2,
+            0.14,
+            0.17,
+            step + 0.12,
+            {
+              mat: WOOD,
+              yaw: Math.atan2(S[i][0], S[i][1]),
+              solid: false,
+            },
+          );
+        }
       }
-    }
     W = V;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n,
@@ -381,6 +399,11 @@ export function raise(b, f, h, near) {
       if (!raw) face(b, up(p, l ? y : -0.9), up(e, l ? y : -0.9), up(e, y1), up(p, y1), to, look);
       if (!l && h.foot && look.mat !== OLD && look.mat !== STONE)
         beam(f, p, e, s, -0.04, L + 0.04, -0.5, 0.42 + 0.2 * q(5), 0.07, q(6), h.reused ? OLD : STONE);
+      if (h.means > 0.62 && !small && !later && !raw && !framed && look.mat !== WOOD) {
+        const cut = { mat: OLD, seed: q(70), course: 0.42 };
+        for (const u of [0, L - 0.42]) patch(f, p, e, s, u, u + 0.42, y, y1, 0.045, cut);
+        beam(f, p, e, s, 0, L, y1 - 0.14, y1 + 0.04, 0.11, q(71), OLD);
+      }
       const air = near[i].free,
         open = air > 0.9,
         T = 0.05,

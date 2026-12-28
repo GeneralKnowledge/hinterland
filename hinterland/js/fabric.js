@@ -8,7 +8,7 @@ import { YEAR } from 'base/world.js';
 
 const TAU = Math.PI * 2,
   { hypot, max, min, abs, cos, sin, atan2, round, floor } = Math;
-export const VERSION = 2;
+export const VERSION = 3;
 // The streets that go round, which are older than nobody remembers and stay clear, and the ground between them that is built on.
 export const RINGS = [150, 186, 219],
   WALLED = 95, // the year the wall and the streets inside it were made
@@ -109,13 +109,49 @@ const strip = (p, q, h, more = 0.4) => {
 };
 const ring = ([x, z], R) =>
   Array.from({ length: 8 }, (_, i) => [x + cos((i * TAU) / 8) * R, z + sin((i * TAU) / 8) * R]);
-const KEPT = {
-  plot: ['id', 'fx', 'fz', 'way', 'means', 'side', 'since', 'free', 'why', 'gap', 'against'],
-  house:
-    'id plot kind fx fz way since state at mat foot reused roof floors jetty door look means flues size why'.split(
-      ' ',
-    ),
-};
+// A house or plot in one line of text, because a browser has little room: numbers of its corners in centimetres, each from the one before.
+const facing = to => ({
+    to,
+    fx: round(cos(to / 1000) * 1000) / 1000,
+    fz: round(sin(to / 1000) * 1000) / 1000,
+  }),
+  LISTS = {
+    way: ['street', 'lane', 'alley'],
+    against: [undefined, 'terrace', 'wall'],
+    kind: ['house', 'back', 'shed', 'lean'],
+    state: ['stands', 'empty', 'ruin', 'burnt'],
+    mat: ['wood', 'daub', 'stone'],
+    roof: ['thatch', 'shingle', 'turf', 'slab'],
+    foot: [false, true],
+    reused: [false, true],
+    flues: [false, true],
+  },
+  KEPT = {
+    plots: ['id', 'to', 'way', 'means', 'side', 'since', 'free', 'why', 'gap', 'against'],
+    houses:
+      'id plot kind since state at mat foot reused roof floors top jetty door look means flues why'.split(
+        ' ',
+      ),
+  },
+  line = (o, keys) => {
+    let was = [0, 0];
+    const at = [];
+    for (const p of o.out) {
+      const q = p.map(v => round(v * 100));
+      at.push(...q.map((v, i) => (v - was[i]).toString(36)));
+      was = q;
+    }
+    return `${at.join(' ')},${keys.map(k => (LISTS[k] ? LISTS[k].indexOf(o[k]) : (o[k] ?? ''))).join()}`;
+  },
+  unline = (text, keys) => {
+    const [at, ...l] = text.split(','),
+      n = at.split(' ').map(v => parseInt(v, 36)),
+      out = [];
+    for (let i = 0, x = 0, z = 0; i < n.length; i += 2) out.push([(x += n[i]) / 100, (z += n[i + 1]) / 100]);
+    const o = { out, mid: middle(out) };
+    keys.forEach((k, i) => (o[k] = LISTS[k] ? LISTS[k][l[i]] : l[i] === '' ? null : +l[i]));
+    return o;
+  };
 // Everything is kept to the centimetre from the start, so that a world that was saved goes on exactly as one that was not.
 const snap = o => o.map(p => p.map(v => round(v * 100) / 100)),
   short = v => round(v * 1000) / 1000;
@@ -124,8 +160,10 @@ const pol = (r, a) => [cos(a) * r, sin(a) * r],
 
 export class Fabric {
   // from, to: which of the sixteen lanes the quarter lies between.
-  constructor(seed, from = 4, to = 8) {
+  // keep: ground that belongs to somebody else, [[r from, r to, a from, a to]].
+  constructor(seed, from = 4, to = 8, keep = []) {
     this.seed = seed;
+    this.keep = keep;
     this.from = (from * TAU) / LANES;
     this.to = (to * TAU) / LANES;
     this.lanes = [];
@@ -161,6 +199,7 @@ export class Fabric {
         put = (u, v) => [c * (r + side * v) - n * u, n * (r + side * v) + c * u];
       this.kept.push([put(-long / 2, 0), put(long / 2, 0), put(long / 2, deep), put(-long / 2, deep)]);
     }
+    for (const [r0, r1, a0, a1] of keep) this.kept.push([pol(r0, a0), pol(r1, a0), pol(r1, a1), pol(r0, a1)]);
     for (const o of this.kept) {
       if (area(o) < 0) o.reverse();
       o.mid = middle(o);
@@ -344,8 +383,20 @@ export class Fabric {
       ...o,
     };
     this.log.push(e);
-    if (this.s.day !== null && this.log.length > 60) this.log.splice(0, this.log.length - 60);
+    if (this.s.day !== null && this.log.length > 160) this.log.splice(0, this.log.length - 160);
     return e;
+  }
+  // What the ground is worth, 0 to 1. Nobody drew any districts: it is dear near the market and where carts pass, less so down an alley, and
+  // cheapest under the wall and by the gates, where everything arrives and nobody stays. A good street can have a poor alley behind it.
+  dear(x, z, way = 'street') {
+    const r = hypot(x, z),
+      a = atan2(z, x);
+    let v = lerp(0.92, 0.14, smooth(150, 224, r)) + 0.22 * noise(x / 38, z / 38, 965 + (this.seed % 97));
+    if (way === 'street' && abs(r - 186) < 6) v += 0.14;
+    for (const l of this.lanes) if (l.gate && abs(wrap(a - l.a)) * r < 13) v += r < 200 ? 0.16 : -0.14;
+    if (way === 'alley') v -= 0.24;
+    else if (way === 'lane') v -= 0.08;
+    return min(1, max(0, v));
   }
   // ------------------------------------------------------------------ room to build
   // Keeps an outline off the streets, the lanes and the walls. at: the point it has to keep.
@@ -358,6 +409,9 @@ export class Fabric {
       band = walled ? BANDS.find(b => r > b.lo - 0.1 && r < b.hi + 0.1) : { lo: 143, hi: 229 };
     if (!band) return null;
     o = clip(o, c, s, band.hi);
+    // whoever has a wide front follows the bend
+    for (const e of [-0.07, -0.035, 0.035, 0.07])
+      if (o.length > 2) o = clip(o, cos(a + e), sin(a + e), band.hi);
     if (o.length > 2) o = clip(o, -c, -s, -band.lo);
     for (const l of this.lanes) {
       if (o.length < 3) return null;
@@ -389,8 +443,13 @@ export class Fabric {
     }
     return o;
   }
-  // Somewhere beside a way: a threshold and which way the house will look. Paths first, then the streets too.
   #place() {
+    const p = this.#beside();
+    if (this.s.year >= WALLED) p.means = this.dear(p.x, p.z, p.way);
+    return p;
+  }
+  // Somewhere beside a way: a threshold and which way the house will look. Paths first, then the streets too.
+  #beside() {
     const r = () => this.#r(),
       walled = this.s.year >= WALLED,
       k = r();
@@ -437,7 +496,7 @@ export class Fabric {
     const r = () => this.#r(),
       { s } = this,
       early = 1 - smooth(60, 190, s.year),
-      wide = lerp(5 + 5.5 * r(), 12 + 7 * r(), early * r()),
+      wide = lerp(4.6 + 4.6 * r() + 2.6 * at.means, 12 + 7 * r(), early * r()),
       deep = lerp(7 + 8 * r(), 9 + 13 * r(), early),
       { fx, fz } = at,
       tx = -fz,
@@ -457,7 +516,7 @@ export class Fabric {
     if (!o || area(o) < lerp(15, 26, early) || narrow(o) < lerp(3.1, 3.6, early)) return null; // later any corner will do
     const F = this.#front(o, fx, fz);
     if (!F || F.long < lerp(2.6, 3.2, early)) return null;
-    const p = this.#plot(o, fx, fz, at.way, min(1, max(0, at.means + 0.55 * (r() - 0.45))), why);
+    const p = this.#plot(o, fx, fz, at.way, min(1, max(0, at.means + 0.4 * (r() - 0.5))), why);
     s.plots.push(p);
     if (!this.#build(p, why)) {
       s.plots.pop();
@@ -471,8 +530,7 @@ export class Fabric {
     return {
       id: this.s.next++,
       out,
-      fx: short(fx),
-      fz: short(fz),
+      ...facing(round(atan2(fz, fx) * 1000)),
       way,
       means: short(means),
       side: this.#r() < 0.5 ? 1 : -1,
@@ -533,7 +591,7 @@ export class Fabric {
       old = s.houses.some(
         h => h.state === 'ruin' && h.mat === 'stone' && hypot(h.mid[0] - p.mid[0], h.mid[1] - p.mid[1]) < 45,
       ), // stones for the taking
-      q = r() + 0.45 * (means - 0.4) + 0.45 * late + (old ? 0.25 : 0) - (kind === 'house' ? 0 : 0.35),
+      q = r() + 0.95 * (means - 0.45) + 0.45 * late + (old ? 0.25 : 0) - (kind === 'house' ? 0 : 0.35),
       mat = q > 1.2 ? 'stone' : q > 0.42 ? 'daub' : 'wood',
       poor = means < 0.3,
       roof =
@@ -563,7 +621,7 @@ export class Fabric {
       reused: old,
       roof,
       floors:
-        kind === 'house' ? 1 + (r() < 0.12 + 0.75 * late * (0.35 + means)) + (r() < 0.5 * late * means) : 1,
+        kind === 'house' ? 1 + (r() < 0.08 + late * (0.1 + 1.1 * means)) + (r() < 0.5 * late * means) : 1,
       jetty:
         mat === 'daub' && kind === 'house' && r() < 0.5
           ? short((p.way === 'street' ? 0.45 : 0.25) + 0.3 * r())
@@ -573,6 +631,7 @@ export class Fabric {
       means: short(means),
       flues: mat === 'stone' || late * means > 0.25,
       size: short(a),
+      top: 0, // how many of its floors were put on later
     };
     if (a < 24) h.floors = min(h.floors, 2);
     if (kind === 'shed' || kind === 'lean') h.flues = false;
@@ -646,8 +705,9 @@ export class Fabric {
     const r = () => this.#r(),
       { s } = this,
       l = [];
+    const of = new Map(s.houses.filter(h => h.kind === 'house').map(h => [h.plot, h]));
     for (const p of s.plots) {
-      const h = !p.free && s.houses.find(h => h.plot === p.id && h.kind === 'house');
+      const h = !p.free && of.get(p.id);
       if (!h) continue;
       for (const e of [-1, 1]) {
         const tx = -p.fz * e,
@@ -861,9 +921,10 @@ export class Fabric {
         if (worn && chance(0.12)) this.#worn(h);
         else if (
           h.kind === 'house' &&
-          h.floors < 3 &&
-          h.size > 24 &&
-          chance(0.0022 * (0.3 + 2 * h.means) * smooth(120, 240, s.year))
+          h.floors < 4 &&
+          h.size > 20 &&
+          this.#dearer(h) &&
+          chance(0.0022 * (0.3 + 2 * h.means) * (h.mat === 'stone' ? 5 : 1.5) * smooth(120, 240, s.year))
         )
           this.#higher(h);
       }
@@ -874,8 +935,18 @@ export class Fabric {
       if (l.length > 8) this.burn(l[floor(r() * l.length)]);
     }
   }
+  // Whether the ground is worth another floor.
+  #dearer(h) {
+    const v = this.dear(h.mid[0], h.mid[1], h.way);
+    return v > 0.3 && h.floors < (v > 0.6 ? 4 : 3);
+  }
+  // Up, where there is no room beside. On an old house it is never what the house is made of, but boards, and in a hurry.
   #higher(h) {
     h.floors++;
+    if (h.mat === 'stone' || this.s.year - h.since > 12) {
+      h.top = (h.top ?? 0) + 1;
+      if (h.roof === 'slab' || (h.roof === 'thatch' && this.s.rule)) h.roof = 'shingle';
+    }
     h.raised = this.s.year;
     this.changed.add(h.id);
     this.note('a floor more', h.mid, { what: h.id });
@@ -1103,39 +1174,31 @@ export class Fabric {
     };
   }
   // ------------------------------------------------------------------ keeping it
-  // Whole and in short: some 150 houses are to be kept, and a browser has little room. Corners in centimetres, everything else by its place in KEPT.
   save() {
-    const cm = o => o.flatMap(p => p.map(v => round(v * 100))),
-      n = v =>
-        typeof v === 'number' ? round(v * 1000) / 1000 : v === true ? 1 : v === false ? 0 : (v ?? null),
-      { plots, houses, ...s } = this.s;
+    const { plots, houses, ...s } = this.s;
     return {
       ...s,
       luck: { ...s.luck },
-      plots: plots.map(p => [cm(p.out), ...KEPT.plot.map(k => n(p[k]))]),
-      houses: houses.map(h => [cm(h.out), ...KEPT.house.map(k => n(h[k]))]),
+      plots: plots.map(p => line(p, KEPT.plots)),
+      houses: houses.map(h => line(h, KEPT.houses)),
       log: this.log.slice(-24).map(e => ({ ...e, at: e.at.map(v => round(v)) })),
     };
   }
-  static load(o, from, to) {
+  static load(o, from, to, keep) {
     if (o.v !== VERSION) throw new Error(`a quarter of form ${o.v}`);
-    const f = new Fabric(o.seed, from, to),
-      { log, ...s } = structuredClone(o),
-      full = (l, keys) => {
-        const out = [];
-        for (let i = 0; i < l[0].length; i += 2) out.push([l[0][i] / 100, l[0][i + 1] / 100]);
-        const mid = middle(out),
-          e = { out, mid };
-        keys.forEach((k, i) => (e[k] = l[i + 1]));
-        return e;
-      };
+    const f = new Fabric(o.seed, from, to, keep),
+      { log, ...s } = structuredClone(o);
     s.plots = s.plots.map(l => {
-      const p = full(l, KEPT.plot);
+      const p = unline(l, KEPT.plots);
       p.R = max(...p.out.map(q => hypot(q[0] - p.mid[0], q[1] - p.mid[1])));
-      p.against ??= undefined;
-      return p;
+      return Object.assign(p, facing(p.to));
     });
-    s.houses = s.houses.map(l => full(l, KEPT.house));
+    const of = new Map(s.plots.map(p => [p.id, p]));
+    s.houses = s.houses.map(l => {
+      const h = unline(l, KEPT.houses),
+        { fx, fz, way } = of.get(h.plot);
+      return Object.assign(h, { fx, fz, way, size: short(area(h.out)) });
+    });
     f.s = s;
     f.log = log ?? [];
     f.#tighten();

@@ -80,7 +80,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     this.sound.clang?.(k / (1 + (d / 14) ** 2), Math.sin(Math.atan2(dx, -dz) + eye.yaw) * 0.7);
   }
   get arm() {
-    return ARMS[this.st.sword];
+    return this.wild ?? ARMS[this.st.sword]; // wild: JAWS (arms.js), for as long as somebody lives like an animal
   }
   get shielded() {
     return !!this.st.shield && !this.arm.both;
@@ -89,14 +89,19 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
   // meant when they are looked straight at. Needs people.marks().
   #meant() {
     const { st, one } = this,
-      { reach } = this.arm;
+      { reach, leap = 1.7 } = this.arm;
     let best = null,
       least = 1e9;
-    for (const m of this.people.marks?.(st, reach + 1.7) ?? []) {
+    for (const m of this.people.marks?.(st, reach + leap) ?? []) {
       const d = Math.hypot(m.x - st.x, m.z - st.z),
         to = Math.atan2(st.x - m.x, st.z - m.z),
         a = Math.min(Math.abs(wrap(to - st.yaw)), st.first ? 9 : Math.abs(wrap(to - one.yaw)));
-      if (m.foe ? d > reach + 1.6 || (a > 1.25 && d > 2.2) : d > reach + 0.5 || a > 0.6) continue;
+      if (
+        m.foe || m.prey
+          ? d > reach + leap - 0.1 || (a > 1.25 && d > 2.2)
+          : d > reach + (this.arm.leap ?? 0.5) || a > 0.6
+      )
+        continue;
       const k = d + a * 1.3 + (m.foe ? 0 : 3) + (m.low ? 3 : 0);
       if (k < least) {
         least = k;
@@ -421,7 +426,10 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       if (this.t < this.lands + 0.12)
         one.aim = {
           yaw: s ? Math.atan2(st.x - s.x, st.z - s.z) : this.way,
-          go: this.mark && left > 0 && gap > 0.1 ? Math.min(7, gap / Math.max(0.06, left)) : 0,
+          go:
+            this.mark && left > 0 && gap > 0.1
+              ? Math.min(this.arm.leap ? 11 : 7, gap / Math.max(0.06, left))
+              : 0,
         };
     } else if (people.hunted) {
       let near = 5;

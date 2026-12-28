@@ -149,6 +149,86 @@ export class Moves {
     }
     return a;
   }
+  // On all fours, which nobody has recorded: worked out from where hands and feet touch the ground. ph: where in the stride, 0..1; v: metres a second;
+  // low: 0..1 crouched to spring; leap: 0..1 through a leap, or null.
+  fours(ph, v, { low = 0, leap = null } = {}, out = this.a) {
+    const fast = Math.max(0, Math.min(1, (v - 1.6) / 3.4)),
+      go = Math.min(1, v / 0.5),
+      mix = (a, b, k) => a + (b - a) * k,
+      wave = Math.sin(ph * 6.2831853),
+      D = mix(0.64, 0.34, fast), // how much of a stride a hand or a foot is on the ground
+      long = mix(1.05, 3.1, fast) * D * go;
+    let H = mix(0.62, 0.68, fast) - 0.16 * low + 0.055 * fast * Math.sin(ph * 6.2831853 + 0.6),
+      hips = -1.05 - 0.22 * fast * wave,
+      chest = -1.32 + 0.3 * fast * wave + 0.12 * low,
+      fly = 0;
+    if (leap !== null) {
+      const up = Math.sin(Math.PI * Math.max(0, Math.min(1, (leap - 0.15) / 0.85)));
+      fly = up;
+      H += 0.42 * up - 0.12 * (1 - up);
+      hips += 0.42 * up;
+      chest += 0.62 * up;
+    }
+    out.fill(0);
+    out[1] = H - JOINT[0][1];
+    const set = (i, a, roll = 0) => {
+        // about x first, then a little outwards about z
+        const p = 3 + i * 4,
+          s = Math.sin(a / 2),
+          c = Math.cos(a / 2),
+          t = Math.sin(roll / 2),
+          u = Math.cos(roll / 2);
+        out[p] = s * u;
+        out[p + 1] = s * t;
+        out[p + 2] = c * t;
+        out[p + 3] = c * u;
+      },
+      // two bones from a to b, both [forward, up]; gives how far each is swung forward from hanging. way: 1 the joint goes forward (a knee), -1 back (an elbow)
+      reach = (a, b, l1, l2, way) => {
+        const f = b[0] - a[0],
+          d = a[1] - b[1],
+          l = Math.max(0.12, Math.min((l1 + l2) * 0.995, Math.hypot(f, d))),
+          to = Math.atan2(f, d),
+          k = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + l * l - l2 * l2) / (2 * l1 * l)))),
+          q = Math.acos(Math.max(-1, Math.min(1, (l2 * l2 + l * l - l1 * l1) / (2 * l2 * l))));
+        return [to + way * k, to - way * q];
+      },
+      // where something that touches the ground is: [forward of the middle of its step, how high]
+      step = at => {
+        const u = (((ph + at) % 1) + 1) % 1;
+        if (u < D) return [long * (0.5 - u / D), 0];
+        const t = (u - D) / (1 - D),
+          e = t * t * (3 - 2 * t);
+        return [long * (e - 0.5), Math.sin(Math.PI * t) * mix(0.09, 0.2, fast) * go];
+      };
+    set(PART.hips, hips);
+    set(PART.chest, chest);
+    // Looking ahead whatever the back does.
+    set(PART.head, -0.12 - 0.12 * low + 0.1 * fast * wave);
+    const C = [0.15 * Math.sin(-hips), H + 0.15 * Math.cos(hips)], // [forward, up]
+      S = [C[0] + 0.32 * Math.sin(-chest), C[1] + 0.32 * Math.cos(chest)];
+    for (const k of [0, 1]) {
+      const side = k ? 1 : -1,
+        // at a walk the hand moves with the foot across from it; at a run both hands, then both feet
+        hand = step(mix(k ? 0.5 : 0, k ? 0.1 : 0, fast)),
+        foot = step(mix(k ? 0.27 : 0.77, k ? 0.62 : 0.53, fast));
+      let h = [S[0] + 0.06 + 0.12 * low + hand[0], 0.075 + hand[1]],
+        f = [-0.1 + 0.1 * low + foot[0], 0.16 + foot[1]];
+      if (fly) {
+        h = [mix(h[0], S[0] + 0.5, fly), mix(h[1], S[1] + 0.02, fly)];
+        f = [mix(f[0], -0.62, fly), mix(f[1], H - 0.42, fly)];
+      }
+      const [ua, fa] = reach(S, h, 0.29, 0.24, -1),
+        [th, sh] = reach([0, H - 0.02], f, 0.46, 0.385, 1);
+      set(PART.armL + k, ua, side * 0.16);
+      set(PART.foreL + k, fa, side * -0.05);
+      set(PART.handL + k, mix(1.25, fa, fly));
+      set(PART.thighL + k, th, side * 0.2);
+      set(PART.shinL + k, sh, side * -0.04);
+      set(PART.footL + k, -0.65 - 0.7 * fly);
+    }
+    return out;
+  }
   // The pose as what the graphics card wants: for every part a turn and a shift that take it from its place at rest to its place now. level: how far what is
   // in the hand is kept as it is at rest, turned only with the body (a spear held upright). Also leaves in `at` where each joint is.
   write(a, out, o, level = 0) {
@@ -333,6 +413,10 @@ export class Mover {
     this.level = 1;
     this.blow = 0;
     this.look = 0;
+    this.call = 0; // how far the head is thrown back to call: p.call, 0 to 1
+    this.roar = 0; // leaning at somebody and roaring: p.roar, 0 to 1
+    this.four = 0; // how far down on all fours: p.fours, true or false
+    this.ph = hash(id, 7, 931);
     this.reach = 1;
   }
   #go(name, quick) {
@@ -357,7 +441,7 @@ export class Mover {
       this.busy -= dt * this.rate;
       if (this.busy < 0.12) this.busy = 0;
     }
-    if (p.wind && !this.wound && !p.down)
+    if (p.wind && !this.wound && !p.down && !p.fours)
       this.once(of(p.id + Math.floor(time * 3), 6, BLOWS[p.gear ?? -1] ?? BLOWS[-1]), p.wind);
     else if (p.stung && !this.stung && !p.down && !(this.busy > 0.4))
       this.once(hash(p.id, Math.floor(time * 4), 931) < 0.5 ? 'hit-chest' : 'hit-head');
@@ -378,12 +462,15 @@ export class Mover {
     }
     if (!(this.busy > 0)) this.rate = rate;
     this.t += dt * this.rate;
+    if (p.at !== undefined && name === this.now && !(this.busy > 0)) this.t = p.at; // in time with others: the second of the clip is given
     this.wt += dt * (this.wr ?? 1);
     this.fade = Math.min(1, this.fade + dt / (this.quick ?? 0.28));
     const e = 1 - Math.exp(-dt * 6);
     this.reach += (far - this.reach) * e;
     this.level += ((this.busy > 0 || p.gear !== SPEAR ? 0 : level) - this.level) * e;
     this.look += (Math.max(-1.1, Math.min(1.1, p.look ?? 0)) - this.look) * (1 - Math.exp(-dt * 4));
+    this.call += ((p.call ?? 0) - this.call) * (1 - Math.exp(-dt * 3));
+    this.roar += ((p.roar ?? 0) - this.roar) * (1 - Math.exp(-dt * 7));
     let a = moves.sample(this.now, this.t, moves.a);
     if (/^walk|^jog|^sprint|-run$/.test(this.now)) moves.stretch(a, this.reach);
     if (this.fade < 1) {
@@ -393,9 +480,35 @@ export class Mover {
       moves.mix(b, a, k * k * (3 - 2 * k));
       a = b;
     }
+    if (this.roar > 0.02 && !p.down) {
+      const r = this.roar;
+      moves.turn(a, [PART.chest], -0.5 * r);
+      moves.turn(a, [PART.head], 0.12 * r + 0.05 * r * Math.sin(time * 31));
+      moves.turn(a, [PART.armL, PART.armR], -0.95 * r);
+      moves.turn(a, [PART.foreL, PART.foreR, PART.handL, PART.handR], 0.15 * r);
+    }
+    this.four += ((p.fours && !p.down ? 1 : 0) - this.four) * (1 - Math.exp(-dt * (p.wind ? 14 : 6)));
+    if (p.fours && p.wind && !(this.leap < 1)) this.leap = 0;
+    if (this.leap < 1) this.leap += dt / 0.62;
+    if (this.four > 0.01) {
+      const s = v / (p.tall ?? 1);
+      this.ph = (this.ph + (s * dt) / (1.05 + 2.05 * Math.max(0, Math.min(1, (s - 1.6) / 3.4)))) % 1;
+      const w = this.four;
+      moves.mix(a, moves.fours(this.ph, s, { low: p.low ?? (s < 0.4 ? 0.8 : 0), leap: this.leap < 1 ? this.leap : null }, a === moves.a ? moves.b : moves.a), w * w * (3 - 2 * w)); // prettier-ignore
+    }
     if (!p.down) {
       if (this.look) moves.turn(a, [9], -this.look, 1);
-      if (p.stoop > 0.03) moves.turn(a, [10, 5, 6, 7, 8, 11, 12], -p.stoop);
+      if (this.call > 0.02) {
+        // calling at the sky: the back bent, the head thrown back, the arms a little away and behind
+        moves.turn(a, [PART.chest], 0.38 * this.call);
+        moves.turn(a, [PART.head], 1.15 * this.call);
+        moves.turn(
+          a,
+          [PART.armL, PART.armR, PART.foreL, PART.foreR, PART.handL, PART.handR],
+          -0.35 * this.call,
+        );
+      }
+      if (p.stoop > 0.03 && this.four < 0.5) moves.turn(a, [10, 5, 6, 7, 8, 11, 12], -p.stoop);
     }
     moves.write(a, out, o, this.level);
     return moves.at;

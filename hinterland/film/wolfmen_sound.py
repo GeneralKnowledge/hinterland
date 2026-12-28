@@ -168,8 +168,8 @@ loop = lambda x: np.tile(x[int(0.3 * SR) : -int(0.3 * SR)], N // (len(x) - int(0
 wind, fire = rec("wind"), rec("fire")
 wind = loop(wind) if wind is not None else unit(band(noise(N), 100, 500)) * (0.6 + 0.4 * np.sin(U * 0.7))
 fire = loop(fire) if fire is not None else unit(band(noise(N), 90, 900)) * 0.5
-put(wind * (0.5 * span(-1, 10, 1, 3) + 1.0 * span(A["howl"] - 0.1, A["fours"], 0.4, 0.3) + 0.45 * span(A["meet"], A["rush"], 1) + 0.4 * span(A["returns"] - 0.4, LONG + 9, 1)), 0, 0.16, 0, 0.1)
-put(fire * (0.25 * span(1, A["eyes"], 4, 0.05) + 1.0 * span(A["eyes"], A["ring"], 0.05, 0.1) + 0.55 * span(A["ring"], A["howl"], 0.1, 0.03) + 0.5 * span(A["answer"], A["fours"], 0.2, 0.05) + 0.9 * span(A["returns"] - 0.3, LONG + 9, 0.6)), 0, 0.3, 0, 0.1)
+put(wind * (0.5 * span(-1, 10, 1, 3) + 1.0 * span(A["howl"] - 0.1, A["fours"], 0.4, 0.3) + 0.45 * span(A["meet"], A["rush"], 1) + 0.6 * span(A["down"], A["circle"], 0.3) + 0.7 * span(A["falls"] + 1, A["pelt"], 1) + 0.4 * span(A["pelt"] - 0.4, LONG + 9, 1)), 0, 0.16, 0, 0.1)
+put(fire * (0.25 * span(1, A["eyes"], 4, 0.05) + 1.0 * span(A["eyes"], A["round"], 0.05, 0.1) + 0.55 * span(A["round"], A["howl"], 0.1, 0.03) + 0.5 * span(A["answer"], A["fours"], 0.2, 0.05) + 0.9 * span(A["pelt"] - 0.3, LONG + 9, 0.6)), 0, 0.3, 0, 0.1)
 
 
 def wolf(i, t, g, pan):
@@ -194,9 +194,9 @@ wolf(0, 1.0, 0.16, -0.6)
 for t in (4.0, 5.0):
     hit("big", t, 0.45, 0.9)
     hit("big", t + 0.25, 0.25, 0.9)
-drone(3.0, A["ring"], 41.2, 41.2, 0.1, 5)
-play({"big": "X.o.....x.o....."}, A["eyes"], A["ring"], 0.5, 0.2)
-play({"wood": "....o.......o.o."}, A["eyes"] + 2, A["ring"], 0.7)
+drone(3.0, A["round"], 41.2, 41.2, 0.1, 5)
+play({"big": "X.o.....x.o....."}, A["eyes"], A["round"], 0.5, 0.2)
+play({"wood": "....o.......o.o."}, A["eyes"] + 2, A["round"], 0.7)
 # --- II. the ring: one more joins at each cut, and everybody stamps
 R = {
     "big": "X..x..x.X..x..x.",
@@ -206,16 +206,16 @@ R = {
     "wood": "x.o.x.o.x.o.x.oo",
 }
 some = lambda *k: {q: R[q] for q in k}
-play(some("big", "low", "wood"), A["ring"], A["feet"], 0.85)
-play(some("big", "low", "mid", "wood"), A["feet"], A["among"], 0.9)
+play(some("big", "low", "wood"), A["round"], A["drummer"], 0.85)
+play(some("big", "low", "mid", "wood"), A["drummer"], A["among"], 0.9)
 play(R, A["among"], A["above"], 0.95)
 play(R, A["above"], A["howl"] - 1, 1.0, 0.15)
 play({"mid": "ooxxxxXX", "low": "oxoxxxXX", "big": "x.x.x.XX"}, A["howl"] - 1, A["howl"], 1.0, 0.3)
-drone(A["ring"], A["howl"], 41.2, 41.2, 0.13, 0.3)
-t = A["ring"]
+drone(A["round"], A["howl"], 41.2, 41.2, 0.13, 0.3)
+t = A["round"]
 while t < A["howl"] - 1:
-    k = (t - A["ring"]) / (A["howl"] - A["ring"])
-    if t >= A["feet"]:
+    k = (t - A["round"]) / (A["howl"] - A["round"])
+    if t >= A["drummer"]:
         hoh(t + 0.5, 0.07 + 0.09 * k, 4 if t < A["among"] else 6)
     if t >= A["above"]:
         hoh(t, 0.1, 6)
@@ -261,13 +261,7 @@ for i in range(3):  # his
     put(pant(True, 0.8), A["back"] + 0.35 + 0.42 * i, 0.1, -0.1, 0.1)
 put(man(2.5), A["back"] + 1.5, 1.35, -0.05, 0.7)
 play({"low": "ooooxxxxXXXXXXXX", "mid": "....ooooxxxxXXXX"}, A["rush"] - 1, A["rush"], 0.5, 0.7, 0.0625)
-# --- VI. the fight
-drone(A["rush"], A["returns"] - 0.75, 55, 61.7, 0.15, 0.05)
-play(H, A["rush"], A["up"], 1.15)
-play({"big": "X...X...X...X.XX"}, A["up"], A["thrust"], 1.0)
-play(H, A["thrust"], A["thrust"] + 0.75, 1.2)
-
-
+# --- VI. the fight: every blow leaves less of the drums
 def whoosh(t, long, g, lo=300, hi=1800):
     n = int(long * SR)
     put(unit(band(noise(n), lo, hi)) * np.sin(np.pi * np.arange(n) / n) ** 3, t, g, 0, 0.3)
@@ -277,21 +271,63 @@ def thud(t, g):
     put(drum(44, 0.2, 0.9, 1.2, 900), t, g, 0, 0.5)
 
 
-put(bear(1.1, 78), A["swipe"] + 0.02, 0.7, 0.3, 0.4)
-whoosh(A["swipe"] + 0.25, 0.4, 0.4)
-thud(A["thrown"], 0.8)
+drone(A["rush"], A["down"], 55, 65.4, 0.15, 0.05)
+play(H, A["rush"], A["thrown"], 1.15)
+thud(A["wrestle"], 0.9)
+put(bear(1.9, 60), A["wrestle"] + 0.05, 0.75, 0.25, 0.4)
+put(man(1.5, 138), A["wrestle"] + 0.3, 0.45, -0.2, 0.3)
+whoosh(A["thrown"] - 0.2, 0.4, 0.4)
+thud(A["thrown"], 0.9)
 put(grunt(140), A["thrown"] + 0.03, 0.4, 0, 0.3)
-thud(A["thrown"] + 0.65, 0.55)
+thud(A["thrown"] + 0.6, 0.6)
+play({"big": "X.......X.......", "low": "....o.......o.oo"}, A["stick"], A["thrust"], 0.9)
 for i in range(4):
-    put(pant(i % 2 == 0), A["up"] + 0.2 + 0.42 * i, 0.12, 0, 0.1)
-put(man(1.1, 165), A["thrust"] - 0.1, 0.8, 0, 0.4)
-whoosh(A["thrust"] + 0.4, 0.35, 0.35, 600, 3500)
-thud(A["thrust"] + 0.75, 1.0)
-hit("big", A["thrust"] + 0.75, 1.2, 1.8)
+    put(pant(i % 2 == 0), A["stick"] + 0.2 + 0.42 * i, 0.12, 0, 0.1)
+play(H, A["thrust"], A["slash"] + 0.4, 1.2)
+put(man(0.8, 165), A["thrust"] - 0.1, 0.7, 0, 0.4)
+whoosh(A["thrust"] + 0.1, 0.3, 0.35, 600, 3500)
+thud(A["thrust"] + 0.35, 0.7)
+put(bear(0.9, 84), A["thrust"] + 0.35, 0.7, 0.2, 0.4)
+whoosh(A["slash"] + 0.12, 0.36, 0.6, 500, 3200)  # the paw, and everything stops with it
+hit("big", A["slash"] + 0.42, 1.2, 1.8)
+thud(A["slash"] + 0.42, 1.0)
+put(unit(band(noise(int(0.16 * SR)), 1500, 6500)) * swell(int(0.16 * SR), 0.1, 0.8), A["slash"] + 0.41, 0.3, 0.1, 0.3)
+thud(A["down"] + 0.7, 0.7)
+t = A["down"] + 0.5  # his heart, slower than before
+while t < A["come"] + 1.5:
+    hit("big", t, 0.36, 0.2)
+    hit("big", t + 0.3, 0.2, 0.2)
+    t += 1.25
+for i in range(3):
+    put(pant(i % 2 == 1, 0.8), A["wound"] + 0.1 + 0.5 * i, 0.13, -0.1, 0.1)
+drone(A["down"] + 0.5, A["come"], 34.6, 34.6, 0.16, 1.5, 0.6)
+put(bear(2.2, 58), A["looms"] + 0.15, 1.5, 0.05, 0.8)
+# the pack: one howl behind it, then sticks on sticks, then everything there is
+put(howl(3.0, 392), A["come"] + 0.5, 0.45, -0.5, 1.6)
+put(howl(2.4, 466, 0.62, 3), A["come"] + 1.9, 0.3, 0.6, 1.4)
+for i in range(12):
+    hit("wood", A["come"] + 1 + 0.25 * i, 0.9 + 0.12 * i, 0.6)
+play({"low": "ooooxxxxXXXXXXXX", "mid": "....ooooxxxxXXXX"}, A["circle"] - 1, A["circle"], 0.5, 0.7, 0.0625)
+drone(A["come"] + 1, A["falls"], 41.2, 55, 0.15, 2)
+play(R, A["circle"], A["sticks"], 1.05)
+play(H, A["sticks"], A["falls"], 1.2, 0.1)
+t = A["circle"]
+while t < A["falls"] - 0.1:
+    hoh(t, 0.17, 6)
+    t += 0.5
+put(bear(2.2, 72), A["circle"] + 0.5, 0.8, 0.1, 0.5)
+for i in range(6):
+    whoosh(A["sticks"] + 0.1 + 0.3 * i, 0.22, 0.22, 700, 3500)
+    thud(A["sticks"] + 0.27 + 0.3 * i, 0.55)
+put(bear(1.6, 90), A["sticks"] + 0.4, 0.7, 0, 0.5)
+hit("big", A["falls"], 1.2, 1.8)
+put(bear(2.0, 50), A["falls"] + 0.2, 0.55, 0, 0.8)
+thud(A["falls"] + 1.9, 1.3)
+hit("big", A["falls"] + 1.9, 0.9, 1.5)
 # --- VII. after it
 for i in range(8):  # steps in the grass
     n = int(0.22 * SR)
-    put(unit(band(noise(n), 350, 2600)) * swell(n, 0.2, 0.7), A["returns"] + 0.4 + i * 0.62, 0.05 + 0.006 * i, 0.12, 0.1)
+    put(unit(band(noise(n), 350, 2600)) * swell(n, 0.2, 0.7), A["pelt"] + 0.4 + i * 0.62, 0.05 + 0.006 * i, 0.12, 0.1)
 hit("big", A["end"] - 1, 0.5, 1.0)
 hit("big", A["end"] - 0.5, 0.6, 1.0)
 hit("big", A["end"], 1.1, 1.6)

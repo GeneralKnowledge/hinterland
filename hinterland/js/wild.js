@@ -144,6 +144,7 @@ export class Wild {
     return [Math.sin(w) * r, Math.cos(w) * r, { act: any(['fixing-kneeling', 'sit-ground-idle', 'chop-wood', 'idle-listening', 'pray'], id, k), yaw: w + 1.5 }]; // prettier-ignore
   }
   where(b, i, day, moon) {
+    if (b.film?.act) return b.film.act(i, b.film.secs);
     const n = b.men.length,
       id = num(b.men[i].i),
       drummers = b.ways.drums > 0.3 && n > 4 ? (n > 8 ? 2 : 1) : 0,
@@ -251,7 +252,7 @@ export class Wild {
         if (!o) return;
         const p = this.#person(b, m),
           { able, ...d } = this.dress(b.ways, p.id, m.since, day);
-        add(this.world, p, this.#beats({ gear: GEAR.none, ...d, ...o, fours: !!o.fours && able && b.ways.fours > 0.3, doing: 'wild' })); // prettier-ignore
+        add(this.world, p, this.#beats({ gear: GEAR.none, ...d, ...b.film?.look?.(i), ...o, fours: !!o.fours && (!!b.film || able) && b.ways.fours > 0.3, doing: 'wild' })); // prettier-ignore
       });
     }
     for (const o of this.pack) {
@@ -731,7 +732,9 @@ export class Wild {
   // For films: a camp of one's own wherever it is wanted, which does what is said at the second that is said. Nothing of it is part of the world.
   //   const f = wild.direct({ x, z, yaw, n: 10, ways: { sign: 'wolf', skins: 1, paint: 1, ink: 'ash', call: 1, drums: 1, fours: 1, rite: 'ring' }, bpm: 108 });
   //   f.at(12.5): twelve and a half seconds into the night (0 run, 14 dance, 27 howl, 36 again)      f.end()
-  direct({ x, z, yaw = 0, n = 10, ways = {}, bpm = BPM }) {
+  // act(i, secs), if given, says what each of them does instead of the rite: a place in the world and whatever else a body of crowd.js takes, or null.
+  // look(i): how each of them looks, over what their ways would make of them.
+  direct({ x, z, yaw = 0, n = 10, ways = {}, bpm = BPM, act = null, look = null }) {
     this.film = {
       id: 'film',
       name: 'the Wolfmen',
@@ -740,7 +743,7 @@ export class Wild {
       yaw,
       own: 1,
       in: true,
-      film: { secs: 0, bpm },
+      film: { secs: 0, bpm, act, look },
       men: Array.from({ length: n }, (_, i) => ({ i: 8e4 + i, n: 'X' + i, tier: 1, hp: 0.95, since: -99 })),
       ways: { sign: 'wolf', skins: 1, paint: 0.8, ink: 'ash', call: 1, drums: 1, fours: 1, night: 'full', rite: 'ring', guests: 0, fire: true, because: {}, ...ways }, // prettier-ignore
     };

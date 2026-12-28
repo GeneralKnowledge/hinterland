@@ -1,270 +1,260 @@
-// The Wolfmen: men who went wild. A fire in the wood and a ring round it, a howl at the moon, a hunt on all fours, and a bear.
-// Everything is cut to the drums (wolfmen_sound.py): 120 beats a minute, so a beat is 12 frames and a bar is 2 seconds, and every shot is whole beats.
-// In the frame of a shot -z is towards the moon; the fire is at 0. Who is in it: see wolfmen_standins.js.
+// The Wolfmen: people who went wild. A fire in the wood and a ring round it, a howl at the moon, a hunt on hands and feet, and a bear that is too much for
+// one of them, but not for all of them. Everything is cut to the drums (wolfmen_sound.py): 120 beats a minute, so a beat is 12 frames and a bar 2 seconds.
+// In the frame of a shot -z is towards the moon at night and the sun at dawn; the fire is at 0. Who is in it: wolfmen_troupe.js. `one` is the man it is about.
 import { at, move } from '../js/director.js';
-import { crew } from './wolfmen_standins.js';
+import { play as scene, GEAR } from './wolfmen_troupe.js';
 
-const { sin, cos, PI, min, max, floor } = Math,
+const { sin, cos, PI, min, max } = Math,
   GLADE = { x: -3018, z: 2579, yaw: -1.11 },
+  // the same place seen the other way, so that the low sun is on whoever is looked at
+  SUNNY = { ...GLADE, yaw: GLADE.yaw + 2.3 },
   WOOD = at('wood', 'Under the beeches'),
-  DAWN = { day: 9, T: 0.035, grade: 'cold', bright: 1.15, sky: 'fair' }, // the hunt and the bear: the first light, straight from behind the bear
   CRAG = { x: -580, z: 1350, yaw: -1.39 },
-  NIGHT = { day: 8, T: 0.75, sky: 'clear', grade: 'night', bright: 1.5, hand: 0.5, ease: 'even', stop: 2 };
-// A shot with people in it. cast: names for the first of them, and `bear`.
-const play = (o, scene) => ({
-  ...NIGHT,
-  from: GLADE,
-  cast: {
-    ...Object.fromEntries(['one', 'two', 'three'].map((n, i) => [n, g => () => crew(g).men[i].here ?? crew(g).men[0].here])),
-    ...(scene.big && { bear: g => () => crew(g).bear }),
-  },
-  set: (g, d) => crew(g).play(d, 0, scene),
-  each: (g, t, dt, d) => crew(g).play(d, dt, scene),
-  end: g => crew(g).rest(),
-  ...o,
-});
-// Round the fire: n of them, r metres from it, w how fast.
-const ring = (n = 10, r = 3.6, w = 0.42, act = 'dance') => (i, t) => {
-    if (i >= n) return null;
-    const a = (i / n) * 2 * PI + w * t;
-    return { x: r * cos(a), z: r * sin(a), yaw: Math.atan2(cos(a), sin(a)) + 0.9 * Math.sign(w), do: act };
-  },
-  still = (i, x, z, yaw, act, more) => ({ x, z, yaw, do: act, ...more }),
-  // running from a to b at v metres a second, each a little behind and beside the last
-  runs = (n, v, gap = 2.2) => (i, t) =>
-    i < n ? { x: 12 - v * t + i * gap, z: (i % 2 ? 1 : -1) * i * 0.8 + 0.25 * sin(t * 2 + i), yaw: PI / 2, do: 'fours' } : null,
+  NIGHT = { from: GLADE, day: 8, T: 0.75, sky: 'clear', grade: 'night', bright: 1.5, hand: 0.5, ease: 'even', stop: 2.8 },
+  DAWN = { ...NIGHT, day: 9, T: 0.035, grade: 'cold', bright: 1.15, sky: 'fair' },
+  night = (o, more) => scene({ ...NIGHT, ...o }, more),
+  dawn = (o, more) => scene({ ...DAWN, ...o }, more),
+  // running from x = 12 at v metres a second, each a little behind and beside the last
+  runs = (n, v, gap = 2.4) => (i, t) =>
+    i < n ? { x: 12 - v * t + i * gap, z: (i % 2 ? 1 : -1) * i * 0.9 + 0.25 * sin(t * 2 + i), yaw: PI / 2, fours: true } : null,
   // the two who meet: he at z = 2, the bear at z = -2.6, looking at each other
-  meet = (act, more) => i => (i ? null : still(0, 0, 2, 0, act, more)),
+  him = (z, more) => (i, t, s) => (i ? null : { x: 0, z: 2, yaw: 0, ...(typeof more === 'function' ? more(t, s) : more), ...(z !== null && { z: typeof z === 'function' ? z(t) : z }) }),
   // act: as base/wild.js has it; from, long: when in the shot it begins and how many seconds it takes; up: on its hind legs
-  faced = (act, { from = 0, long = 1, up = 1, till = 1 } = {}) => t => ({
-    x: 0, z: -2.6, yaw: PI, up, act: t < from ? 'stand' : act, at: max(0, min(till, (t - from) / long)),
-  }); // prettier-ignore
+  it = (act, { from = 0, long = 1, up = 1, till = 1, z = -2.6, yaw = PI } = {}) => t => ({
+    x: 0, z, yaw, up, act: t < from ? 'stand' : act, at: max(0, min(till, (t - from) / long)),
+  }),
+  // the pack closing in with sticks: r metres from the bear, which is at z = -2.6; the one it is about is not among them
+  pack = (n, r, more) => (i, t, s) => {
+    if (!i || i > n) return null;
+    const a = ((i - 0.5) / n) * 2 * PI + 0.12 * sin(t + i),
+      R = typeof r === 'function' ? r(t, i) : r;
+    return { x: R * sin(a), z: -2.6 + R * cos(a), yaw: a, gear: GEAR.spear, fray: 'fight', ...more?.(i, t, s) };
+  }; // prettier-ignore
 
 const list = [
   // --- I. Night in the wood. A far howl, one slow drum.
   {
-    ...play({}, { man: ring(10), fire: 1 }),
-    name: 'glow', // a light between the trunks, nearer
-    seconds: 6,
-    stop: 4,
+    ...night({ name: 'glow', seconds: 6, stop: 4 }, { night: 15 }),
     cam: [
       { at: [5, 2.6, 40], look: [0, 2.2, 0], fov: 22 },
       { at: [1, 1.8, 27], look: [0, 1.8, 0], fov: 22 },
     ],
   },
   {
-    ...play({}, { man: i => (i ? ring(9, 4.2)(i, 0) : still(0, 0, 3.0, 0, 'crouch')), fire: 1 }),
-    name: 'eyes', // one of them close, the fire in his face; he looks up
-    seconds: 4,
-    stop: 1.4,
-    cam: move.push({ on: 'one', part: 'face', size: 0.62, by: 0.8, side: 28, rise: -3, fov: 20, frame: [0.25, 0] }),
+    // one of them close, the fire in his face
+    ...night({ name: 'eyes', seconds: 4, stop: 2 }, { night: 15 }),
+    cam: move.push({ on: 'four', part: 'face', size: 0.9, by: 0.75, side: 28, rise: -3, fov: 20, frame: [0.25, 0] }),
   },
   // --- II. The ring. Drums, all of them.
   {
-    ...play({}, { man: ring(10), fire: 1 }),
-    name: 'ring',
-    seconds: 4,
-    stop: 5.6,
+    ...night({ name: 'round', seconds: 4, stop: 5.6 }, { night: 41 }), // on hands and feet round the fire
     cam: [
-      { at: [8.4, 1.15, 4.4], look: [0, 1.5, 0], fov: 40 },
-      { at: [4.4, 1.15, 8.4], look: [0, 1.7, 0], fov: 40 },
+      { at: [8.6, 1.0, 0.5], look: [0, 0.9, 0], fov: 36 },
+      { at: [7.6, 1.0, 4.2], look: [0, 1.0, 0], fov: 36 },
     ],
   },
   {
-    ...play({}, { man: ring(10), fire: 1 }),
-    name: 'feet',
-    seconds: 2,
-    stop: 2,
+    ...night({ name: 'drummer', seconds: 2 }, { night: 16 }),
     cam: [
-      { at: [1.6, 0.75, 6.4], look: [0, 0.45, 0], fov: 22 },
-      { at: [0.6, 0.75, 6.4], look: [0, 0.45, 0], fov: 22 },
+      { on: 'one', part: 'hands', size: 1.7, side: 100, rise: 10, fov: 26 },
+      { on: 'one', part: 'hands', size: 1.5, side: 85, rise: 10, fov: 26 },
     ],
   },
   {
-    ...play({}, { man: i => (i > 1 ? ring(10)(i, 0) : still(i, 1.1 * i - 6.0, 1.5, -PI / 2, 'drum')), fire: 1 }),
-    name: 'drummer',
-    seconds: 2,
+    ...night({ name: 'feet', seconds: 2, stop: 2.8 }, { night: 17 }),
     cam: [
-      { on: 'one', part: 'hands', size: 1.3, side: 60, rise: 6, fov: 24 },
-      { on: 'one', part: 'hands', size: 1.2, side: 40, rise: 6, fov: 24 },
+      { at: [-7.4, 0.75, 1.6], look: [0, 0.6, 0], fov: 24 },
+      { at: [-7.6, 0.75, 0.4], look: [0, 0.6, 0], fov: 24 },
     ],
   },
   {
-    ...play({}, { man: ring(10, 3.6, 0.5), fire: 1 }),
-    name: 'among', // the camera dances too
-    seconds: 4,
-    stop: 2,
-    hand: 1.4,
-    cam: move.orbit({ on: 'one', part: 'chest', size: 1.5, side: 60, by: 60, rise: 0, fov: 34, turn: true, frame: [0.2, 0] }),
+    // the camera dances too
+    ...night({ name: 'among', seconds: 4, hand: 1.4 }, { night: 14.5 }),
+    cam: move.orbit({ on: 'five', part: 'chest', size: 1.7, side: 120, by: 60, rise: 0, fov: 34, frame: [0.2, 0] }),
   },
   {
-    ...play({}, { man: ring(10), fire: 1 }),
-    name: 'above', // up with the sparks, until the moon is there
-    seconds: 6,
-    stop: 8,
-    hand: 0.2,
+    // up with the sparks, until the moon is there
+    ...night({ name: 'above', seconds: 6, stop: 8, hand: 0.2 }, { night: 17 }),
     cam: [
-      { at: [0, 2.2, 9], look: [0, 1.4, 0], fov: 46 },
-      { t: 0.5, at: [0, 7, 13], look: [0, 3, -6], fov: 46 },
-      { at: [0, 11, 16], look: [0, 27, -24], fov: 46 },
+      { at: [0, 2.2, 10], look: [0, 1.4, 0], fov: 46 },
+      { t: 0.5, at: [0, 7, 14], look: [0, 3, -6], fov: 46 },
+      { at: [0, 11, 17], look: [0, 27, -24], fov: 46 },
     ],
   },
   // --- III. The howl. The drums stop.
   {
-    ...play({ from: CRAG, T: 0.7 }, { man: i => (i ? null : still(0, 0, 0, PI / 2, 'howl')) }),
-    name: 'howl',
-    seconds: 6,
-    stop: 11,
-    hand: 0.1,
+    ...night({ name: 'howl', seconds: 6, stop: 11, hand: 0.1, from: CRAG, T: 0.7 }, { man: him(0, t => ({ yaw: PI / 2, call: t > 0.7 && t < 5.4 ? 1 : 0 })), looks: () => ({ skin: 'wolf' }) }),
     cam: [
       { at: [0, -1.0, 15], look: [0.1, 1.5, 0], fov: 13 },
       { at: [0, -1.0, 13], look: [0.1, 1.5, 0], fov: 13 },
     ],
-  },
+  }, // prettier-ignore
   {
-    ...play({}, { man: (i, t) => ({ ...ring(10, 3.6, 0)(i, 0), do: t > i * 0.12 ? 'howl' : 'stand' }), fire: 1 }),
-    name: 'answer', // the others
-    seconds: 4,
-    stop: 4,
+    // the others
+    ...night({ name: 'answer', seconds: 4, stop: 4 }, { night: 27.4 }),
     cam: [
-      { at: [-3.4, 1.0, 7.4], look: [0, 1.7, 0], fov: 36 },
-      { at: [-2.2, 1.0, 7.2], look: [0, 1.9, 0], fov: 36 },
+      { at: [-5.4, 1.0, 6.6], look: [0, 1.7, 0], fov: 36 },
+      { at: [-4.6, 1.0, 6.8], look: [0, 1.8, 0], fov: 36 },
     ],
   },
   // --- IV. The hunt. Drums, faster.
   {
-    ...play({ ...DAWN, from: WOOD }, { man: runs(1, 8) }),
-    name: 'fours',
-    seconds: 3,
-    stop: 2.8,
-    hand: 1,
-    cam: move.track({ on: 'one', part: 'knees', size: 2.2, side: 82, drift: 30, rise: 1, fov: 28, frame: [0.25, 0] }),
+    ...dawn({ name: 'fours', seconds: 3, stop: 2.8, hand: 1, from: WOOD }, { man: runs(1, 7) }),
+    cam: move.track({ on: 'one', part: 'knees', size: 2.4, side: 82, drift: 30, rise: 2, fov: 28, frame: [0.25, 0] }),
   },
   {
-    ...play({ ...DAWN, from: WOOD }, { man: runs(3, 8) }),
-    name: 'pack', // straight at the lens
-    seconds: 2,
+    // straight at the lens
+    ...dawn({ name: 'pack', seconds: 2, from: WOOD }, { man: runs(4, 7) }),
     cam: [
-      { at: [-14, 0.4, 0.8], look: ['one', 'knees'], fov: 15 },
-      { at: [-14, 0.4, 0.4], look: ['one', 'knees'], fov: 17 },
+      { at: [-14, 0.6, 0.8], look: ['one', 'knees'], fov: 15 },
+      { at: [-14, 0.6, 0.4], look: ['one', 'knees'], fov: 19 },
     ],
   },
   {
-    ...play({ ...DAWN, from: WOOD }, { man: runs(3, 8) }),
-    name: 'over', // seen from between the crowns
-    seconds: 3,
-    stop: 8,
+    // seen from between the crowns
+    ...dawn({ name: 'over', seconds: 3, stop: 8, from: WOOD }, { man: runs(5, 7) }),
     cam: [
-      { at: [6, 11, 5], look: [4, 0, 0], fov: 40 },
-      { at: [-12, 11, 5], look: [-14, 0, 0], fov: 40 },
+      { at: [8, 8, 5], look: [9, 0, 0], fov: 40 },
+      { at: [-9, 8, 5], look: [-8, 0, 0], fov: 40 },
     ],
   },
   // --- V. The bear. Everything stops.
   {
-    ...play(DAWN, { man: meet('crouch'), big: faced('stand', { up: 0 }) }),
-    name: 'meet', // over his shoulder: something large and dark
-    seconds: 4,
-    stop: 2.8,
-    pull: [0.3, 0.6],
+    // over his shoulder: something large and dark
+    ...dawn({ name: 'meet', seconds: 4, stop: 2.8, pull: [0.3, 0.6] }, { man: him(2, t => ({ fours: t < 1.2 })), big: it('stand', { up: 0 }) }),
     cam: [
-      { at: [0.7, 1.35, 4.2], look: [0, 1.1, -2], fov: 32, focus: 2 },
-      { at: [0.8, 1.3, 3.9], look: [0, 1.0, -2], fov: 32, focus: 6.4 },
+      { at: [0.7, 1.35, 4.6], look: [0, 1.0, -2], fov: 32, focus: 2.6 },
+      { at: [0.8, 1.45, 4.2], look: [0, 1.1, -2], fov: 32, focus: 6.6 },
+    ],
+  }, // prettier-ignore
+  {
+    // up on its hind legs, and the camera sinks
+    ...dawn({ name: 'rises', seconds: 4, stop: 5.6 }, { man: him(2), big: it('rear', { up: 0, from: 0.6, long: 4, till: 0.6 }) }),
+    cam: [
+      { at: [1.3, 1.2, 3.8], look: [0, 1.0, -2.6], fov: 40 },
+      { at: [1.0, 0.8, 3.4], look: [0, 1.8, -2.6], fov: 44 },
     ],
   },
   {
-    ...play(DAWN, { man: meet('crouch'), big: faced('rear', { up: 0, from: 0.6, long: 4, till: 0.6 }) }),
-    name: 'rises', // up on its hind legs, and the camera sinks
-    seconds: 4,
-    stop: 5.6,
-    cam: [
-      { at: [1.3, 1.1, 3.6], look: [0, 1.0, -2.6], fov: 40 },
-      { at: [1.0, 0.8, 3.0], look: [0, 1.7, -2.6], fov: 44 },
-    ],
-  },
-  {
-    ...play({ ...DAWN, from: { ...GLADE, yaw: GLADE.yaw + 2.3 } }, { man: meet('crouch'), big: faced('roar', { long: 2.6 }) }),
-    name: 'roar',
-    seconds: 3,
-    hand: 1.6,
-    // turned round, so that the sun is on its teeth
+    ...dawn({ name: 'roar', seconds: 3, hand: 1.6, from: SUNNY }, { big: it('roar', { long: 2.6 }) }),
     cam: move.push({ on: 'bear', part: 'face', size: 1.8, by: 0.6, side: 30, rise: -8, fov: 26, frame: [0, 0.1] }),
   },
   {
-    ...play(DAWN, { man: (i, t) => meet(t > 1.5 ? 'roar' : 'crouch')(i), big: faced('stand') }),
-    name: 'back', // he looks up at it, and roars back
-    seconds: 5,
-    stop: 1.8,
-    hand: 0.8,
-    cam: move.push({ on: 'one', part: 'face', size: 1.5, by: 0.4, side: -20, rise: 6, fov: 26 }),
+    // he looks up at it, and roars back
+    ...dawn({ name: 'back', seconds: 5, stop: 1.8, hand: 0.8 }, { man: him(2, t => ({ roar: t > 1.5 && t < 4.2 ? 1 : 0, look: 0 })), big: it('stand') }),
+    cam: move.push({ on: 'one', part: 'face', size: 1.7, by: 0.5, side: -24, rise: 4, fov: 26 }),
   },
-  // --- VI. The fight: a cut on every other beat.
+  // --- VI. The fight. It is stronger than he is.
   {
-    ...play(DAWN, { man: (i, t) => (i ? null : { ...still(0, 0, max(0.2, 5 - 5 * t), 0, 'fours') }), big: t => ({ act: 'charge', from: { x: 0, z: -16.4 }, to: { x: 0, z: -1.2 }, at: min(1, t / 2) }) }),
-    name: 'rush', // both at once, from the side
-    seconds: 2,
-    stop: 5.6,
-    hand: 1.6,
+    // both at once, from the side
+    ...dawn({ name: 'rush', seconds: 2, stop: 5.6, hand: 1.6 }, { man: him(t => max(0, 6 - 3.6 * t), t => ({ fours: true, wind: t > 1.5 ? 0.3 : 0 })), big: t => ({ act: 'charge', from: { x: 0, z: -16.4 }, to: { x: 0, z: -1.2 }, at: min(1, t / 2) }) }),
     cam: [
-      { at: [7, 1.0, 0.5], look: [0, 1.0, 0.6], fov: 34 },
+      { at: [7, 1.0, 1.5], look: [0, 1.0, 1.6], fov: 34 },
       { at: [5.6, 1.0, 0], look: [0, 1.0, -0.8], fov: 34 },
     ],
-  },
+  }, // prettier-ignore
   {
-    ...play(DAWN, { man: i => (i ? null : still(0, 0, -0.9, 0, 'duck')), big: faced('swipe') }),
-    name: 'swipe', // under the paw
-    seconds: 1,
-    hand: 2,
+    // hands against its arms, and his feet slide
+    ...dawn({ name: 'wrestle', seconds: 2, hand: 1.6, stop: 4 }, { man: him(t => -1.15 + 0.45 * t, t => ({ ward: { both: true, side: 0, high: 1 }, roar: 0.5, kneel: t > 1.4, fray: 'fight' })), big: t => ({ ...it('roar', { long: 2 })(t), z: -2.2 + 0.45 * t }) }),
     cam: [
-      { at: [3.4, 0.95, 1.3], look: [0, 1.2, -1.7], fov: 42 },
-      { at: [3.0, 0.95, 1.8], look: [0, 1.2, -1.7], fov: 42 },
+      { at: [3.6, 0.9, -0.4], look: [0, 1.4, -1.5], fov: 34 },
+      { at: [2.9, 0.9, 0.4], look: [0, 1.4, -1.0], fov: 34 },
     ],
-  },
+  }, // prettier-ignore
   {
-    ...play(DAWN, { man: (i, t) => (i ? null : still(0, 0.4, 1 + 2.5 * t, 0, 'thrown')), big: faced('swipe', { from: -0.6 }) }),
-    name: 'thrown', // past the lens
-    seconds: 1,
-    hand: 2,
+    // past the lens
+    ...dawn({ name: 'thrown', seconds: 1, hand: 2, stop: 4 }, { man: him(t => 0.4 + 4.2 * t, (t, s) => ({ x: 0.5 * t, once: s.once('fly', -0.5, { name: 'hit-knockback', from: 0.13, to: 0.62, stay: true }) })), big: it('swipe', { from: -0.6 }) }),
     cam: [
-      { at: [-1.2, 0.9, 5.4], look: [0.1, 1.2, -1], fov: 44 },
-      { at: [-1.1, 0.9, 5.6], look: [0.3, 1.0, -1], fov: 44 },
+      { at: [-1.2, 0.9, 6.4], look: [0.1, 1.2, -1], fov: 44 },
+      { at: [-1.1, 0.9, 6.6], look: [0.3, 1.0, -1], fov: 44 },
     ],
+  }, // prettier-ignore
+  {
+    // on his feet again, a pointed stick in his hands
+    ...dawn({ name: 'stick', seconds: 2, hand: 0.8 }, { man: him(2.4, { gear: GEAR.spear, fray: 'fight' }), big: t => ({ ...it('stand')(t) }) }),
+    cam: move.push({ on: 'one', part: 'chest', size: 1.9, by: 0.75, side: 205, rise: -4, fov: 30, frame: [-0.3, -0.1] }),
   },
   {
-    ...play(DAWN, { man: meet('crouch', { tool: 'pole' }), big: faced('stand') }),
-    name: 'up', // on his feet again, a pointed stick in his hands
-    seconds: 2,
-    hand: 0.8,
-    cam: move.push({ on: 'one', part: 'chest', size: 1.4, by: 0.75, side: 205, rise: -6, fov: 30, frame: [-0.3, -0.1] }),
-  },
-  {
-    ...play(DAWN, { man: (i, t) => (i ? null : still(0, 0, 0.2 - 0.9 * min(1, t), 0, 'thrust')), big: faced('flinch', { from: 0.75, long: 0.6 }) }),
-    name: 'thrust',
-    seconds: 2,
-    hand: 1.6,
-    stop: 4,
+    // it goes in, and it is not enough
+    ...dawn({ name: 'thrust', seconds: 1, hand: 1.6, stop: 4 }, { man: him(t => 0.1 - 0.9 * min(1, t / 0.35), (t, s) => ({ gear: GEAR.spear, fray: 'fight', once: s.once('thrust', -0.3, { name: 'spear-thrust', rate: 1.2 }) })), big: it('flinch', { from: 0.35, long: 0.6 }) }),
     cam: [
-      { at: [-4.8, 0.95, -0.6], look: [0, 1.3, -1.2], fov: 38 },
+      { at: [-4.6, 0.95, -0.6], look: [0, 1.4, -1.2], fov: 38 },
       { at: [-4.0, 0.95, -0.8], look: [0, 1.4, -1.4], fov: 38 },
     ],
-  },
-  // --- VII. Black, silence. Then the fire again.
+  }, // prettier-ignore
   {
-    ...play({}, { man: (i, t) => (i ? ring(9, 3.6, 0, 'stand')(i, 0) : still(0, 0.4, max(4.4, 13 - 1.15 * t), 0, 'stand')), fire: 1 }),
-    name: 'returns', // the ring is standing still; somebody comes in out of the dark behind the lens
-    seconds: 6,
-    stop: 2.8,
+    // the paw comes round, across his face; from behind him, so that it is felt more than seen
+    ...dawn({ name: 'slash', seconds: 1, hand: 2.2, stop: 4 }, { man: him(t => -1.1 + 1.4 * max(0, t - 0.4), (t, s) => ({ gear: t < 0.45 ? GEAR.spear : GEAR.none, fray: 'fight', jolt: s.once('hit', 0.42, { part: 'head', side: 1, dx: 0.8, dz: 0.6, force: 1.6 }), stung: t > 0.42 })), big: it('swipe', { from: -0.05, long: 0.95 }) }),
     cam: [
-      { at: [1.5, 1.2, 13.6], look: [0, 1.3, 0], fov: 32 },
-      { at: [1.5, 1.2, 12.2], look: [0, 1.4, 0], fov: 32 },
+      { at: [1.3, 1.5, 1.2], look: [0, 1.7, -2], fov: 46 },
+      { at: [1.2, 1.35, 1.5], look: [0, 1.6, -2], fov: 46 },
+    ],
+  }, // prettier-ignore
+  {
+    // down
+    ...dawn({ name: 'down', seconds: 2, hand: 1, stop: 3.5 }, { man: him(1.6, t => ({ down: t > 0, yaw: 0, wound: 'face' })), big: it('stand', { z: -1.8 }) }),
+    cam: [
+      { at: [1.9, 1.7, 3.9], look: [0, 0.7, 0.4], fov: 46 },
+      { at: [1.6, 1.3, 4.0], look: [0, 0.8, 0], fov: 50 },
     ],
   },
   {
-    ...play({}, { man: (i, t) => ({ ...ring(10, 3.6, 0)(i, 0), do: 'howl' }), fire: 1 }),
-    name: 'end', // all of them, small under the wood and the moon
-    seconds: 6,
-    stop: 11,
-    hand: 0,
-    ease: 'soft',
+    // three red lines; only as long as it takes to see them
+    ...dawn({ name: 'wound', seconds: 2, hand: 0.6, stop: 2, from: SUNNY }, { man: him(1.6, { kneel: true, wound: 'face', stoop: 0.35 }) }),
+    cam: move.push({ on: 'one', part: 'chest', size: 0.9, by: 0.9, side: -30, rise: -4, fov: 24 }),
+  },
+  {
+    // over him, as large as the trees
+    ...dawn({ name: 'looms', seconds: 3, hand: 0.8, stop: 5.6 }, { man: him(1.6, { down: true, dead: true, old: true, wound: 'face' }), big: it('roar', { z: -0.3, long: 2.6 }) }),
+    cam: [
+      { at: [0.5, 0.8, 3.0], look: [0, 1.6, -0.3], fov: 52 },
+      { at: [0.4, 0.75, 2.7], look: [0, 1.9, -0.3], fov: 52 },
+    ],
+  },
+  // --- VII. Then a howl, and it is not his.
+  {
+    // they stand up out of the grass, one after the other, a stick in each hand
+    ...dawn({ name: 'come', seconds: 4, stop: 5.6, hand: 0.3, from: SUNNY }, { man: (i, t) => (i && i < 9 ? { x: (i - 4.5) * 1.5 + 0.4 * sin(i * 5), z: -5 - 0.8 * cos(i * 3), yaw: PI, gear: GEAR.spear, fours: t < 0.4 + 0.22 * ((i * 5) % 8), call: i === 4 && t > 2 ? 0.9 : 0 } : null) }),
+    cam: [
+      { at: [0, 1.0, 5.2], look: [0, 1.2, -5], fov: 26 },
+      { at: [0, 1.0, 4.0], look: [0, 1.3, -5], fov: 26 },
+    ],
+  }, // prettier-ignore
+  {
+    // all round it
+    ...dawn({ name: 'circle', seconds: 3, stop: 8, hand: 0.6 }, { man: pack(8, t => 4.6 - 0.5 * t), big: t => ({ ...it('roar', { long: 2.4, from: 0.4, up: 0 })(t), yaw: PI + 1.1 * t }) }),
+    cam: [
+      { at: [5.4, 4.4, 5.6], look: [0, 0.8, -2.6], fov: 42 },
+      { at: [1.4, 4.0, 6.6], look: [0, 0.8, -2.6], fov: 42 },
+    ],
+  }, // prettier-ignore
+  {
+    ...dawn({ name: 'sticks', seconds: 2, stop: 4, hand: 1.8 }, { man: pack(8, (t, i) => 2.9 - 0.7 * max(0, sin(PI * min(1, max(0, t * 1.6 - (i % 4) * 0.45)))), (i, t, s) => ({ once: s.once('t' + i, (i % 4) * 0.28 - 0.1, { name: 'spear-thrust', rate: 1.2 }) })), big: t => ({ ...it('flinch', { long: 0.6 })(t % 0.65) }) }),
+    cam: [
+      { at: [3.9, 1.1, 2.6], look: [0, 1.4, -2.6], fov: 42 },
+      { at: [2.6, 1.1, 3.4], look: [0, 1.3, -2.6], fov: 42 },
+    ],
+  }, // prettier-ignore
+  {
+    // it goes down, and nobody makes a sound
+    ...dawn({ name: 'falls', seconds: 5, stop: 5.6, hand: 0.4 }, { man: pack(8, t => 3 + 0.35 * min(1, t), () => ({ fray: undefined })), big: it('fall', { from: 0.3, long: 2 }) }),
+    cam: [
+      { at: [5.2, 1.3, 5.2], look: [0, 1.2, -2.6], fov: 36 },
+      { at: [6.0, 2.2, 7.0], look: [0, 0.8, -2.6], fov: 36 },
+    ],
+  },
+  // --- VIII. Black. Then the fire again.
+  {
+    // somebody large comes in out of the dark; it is one of them, and it is the bear
+    ...night({ name: 'pelt', seconds: 6, stop: 2.8 }, { man: (i, t) => { if (i > 9) return null; if (i === 8) return { x: 0.5, z: max(4.6, 12.5 - 1.15 * t), yaw: 0, skin: 'bear', tall: 1.14 }; const a = ((i + 0.5) / 9) * 2 * PI; return { x: 4 * sin(a), z: 4 * cos(a), yaw: a, act: i ? 'idle-a' : 'sit-ground-idle', ...(i ? {} : { sit: 1, wound: 'face' }) }; }, ways: { fire: true } }),
+    cam: [
+      { at: [2.0, 1.4, 13.4], look: [0, 1.4, 0], fov: 32 },
+      { at: [2.0, 1.4, 11.4], look: [0, 1.4, 0], fov: 32 },
+    ],
+  }, // prettier-ignore
+  {
+    // all of them, small under the wood and the moon
+    ...night({ name: 'end', seconds: 6, stop: 11, hand: 0, ease: 'soft' }, { night: 28.5 }),
     cam: [
       { at: [0, 5, 22], look: [0, 6.5, -10], fov: 46 },
       { at: [0, 9, 32], look: [0, 13.5, -12], fov: 57 },
@@ -272,6 +262,6 @@ const list = [
   },
 ];
 // Fading takes a little off the shot it fades into, and every cut one frame; it is put back here, so that each shot begins on its beat.
-const fade = { answer: 0.3, returns: 1.2, end: 0.5 };
-export const cut = { fade, how: { returns: 'fadeblack' }, in: 1.5, out: 2 };
+const fade = { answer: 0.3, pelt: 1.2, end: 0.5 };
+export const cut = { fade, how: { pelt: 'fadeblack' }, in: 1.5, out: 2 };
 export const shots = list.map((s, i) => (i ? { ...s, seconds: s.seconds + (fade[s.name] ?? 1 / 24) } : s));

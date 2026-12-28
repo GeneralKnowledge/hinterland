@@ -16,6 +16,7 @@ import { CITIES, rise } from './lands.js';
 import { SWORD, SPEAR } from 'base/arms.js';
 import { arm } from './wares.js';
 import { USES } from 'base/uses.js';
+import { habit } from 'base/moves.js';
 import { StreetLife } from './street/street.js';
 import { Quarter } from './quarter.js';
 import { Minster } from './minster.js';
@@ -663,7 +664,11 @@ const CLIPS = [
   'walk-female',
   'walk-formal',
   'walk-carry',
+  'walk-injured',
+  'jog',
   'sprint',
+  'sitting-idle',
+  'sitting-talking',
   'hammering',
   'fixing-kneeling',
   'sit-ground-idle',
@@ -1390,8 +1395,7 @@ export class City extends Part {
     const { eye, throng, people } = this,
       o = (this.o ??= {}),
       CITY = this.at,
-      near = (this.close ??= []),
-      T = this.stage.U.uTime.value;
+      near = (this.close ??= []);
     near.length = 0;
     throng.begin();
     if (!this.built || this.asleep) {
@@ -1414,9 +1418,11 @@ export class City extends Part {
         busy = fray.has(W.tag * 1e5 + m.p.id);
       if (d > see) return;
       seen++;
-      if (d < 46 || busy)
+      // whoever has a body keeps it a little longer, or they would go to and fro at the edge
+      const has = throng.of(m).bodied >= throng.tick - 1;
+      if (d < (has ? 48 : 46) || busy || throng.lingers(m))
         near.push([
-          busy ? -1 : d,
+          busy ? -1 : has ? d * 0.95 : d,
           m,
           {
             x: o.x,
@@ -1430,8 +1436,9 @@ export class City extends Part {
             high: o.high,
             doing: 'city',
           },
+          !busy && d > 48,
         ]);
-      else if (d < 70 || this.#seen(dx, o.y + 1 - eye.y, dz, d)) this.#afar(m, o, T);
+      else if (d < 70 || this.#seen(dx, o.y + 1 - eye.y, dz, d)) this.#afar(m, o);
     };
     for (const m of this.folk) {
       if (m.moved || m.gone || (reign && m.role === 'ruler')) continue;
@@ -1458,8 +1465,11 @@ export class City extends Part {
     }
     this.street?.each(show);
     near.sort((a, b) => a[0] - b[0]);
-    near.forEach(([, m, q], i) => {
-      if (i < 78)
+    near.forEach(([, m, q, off], i) => {
+      off ||= i >= 78;
+      if (!off || (i < 86 && throng.lingers(m))) {
+        const w = throng.bodied(m, off);
+        q.from = throng.of(m);
         add(W, m.p, {
           ...q,
           act: q.act ?? undefined,
@@ -1468,7 +1478,8 @@ export class City extends Part {
           tone: m.tone,
           wear: m.role === 'ruler' ? undefined : q.wear,
         });
-      else this.#afar(m, q, T);
+        if (off || w > 0) this.#afar(m, q, w);
+      } else this.#afar(m, q);
     });
     this.seen = seen;
     throng.end();
@@ -1581,31 +1592,29 @@ export class City extends Part {
       });
     return l;
   }
-  #afar(m, o, T) {
-    const c = o.go
-      ? o.go > 2.6
-        ? 'sprint'
-        : o.gear === GEAR.basket
-          ? 'walk-carry'
-          : m.job === 'guard'
-            ? 'walk-formal'
-            : ['walk', 'walk-relaxed', 'walk-female'][m.i % 3]
-      : CLIPS.includes(USES[o.act]?.clip ?? o.act)
-        ? (USES[o.act]?.clip ?? o.act)
-        : 'idle-a';
-    this.throng.add(
+  // Somebody seen from afar. w: how much of them, while they change from a body to a picture or back (Throng).
+  #afar(m, o, w = 1) {
+    const { throng, people, world } = this,
+      id = people.id(world, m.p),
+      guard = m.job === 'guard',
+      does = (this.does ??= { sit: 0, work: 0 });
+    // the same choice their body makes
+    Object.assign(does, { id, p: m.p, gear: guard && o.gear === undefined ? GEAR.spear : o.gear, act: o.act, tall: m.tall }); // prettier-ignore
+    const q = throng.step(m, habit(does, o.go ?? 0, this.stage.U.uTime.value, USES), people.crowd.known.get(id)?.mover);
+    throng.add(
       o.x,
       o.y,
       o.z,
       o.yaw,
       m.tall,
-      c,
-      T * (o.go ? o.go / (this.g.stage.moves.pace(c) * 1.25 * m.tall) : 1) + m.i * 0.37,
+      q.clip,
+      q.t,
       m.p.dye,
       m.tone,
       m.hood,
-      m.job === 'guard' ? GEAR.spear + WEAR.helmet : -1,
-      this.people.fit(this.world, m.p, { x: o.x, z: o.z, hood: m.hood, armed: m.job === 'guard' }),
+      guard ? GEAR.spear + WEAR.helmet : -1,
+      people.fit(world, m.p, { x: o.x, z: o.z, hood: m.hood, armed: guard }),
+      w,
     );
   }
   #say(o, n) {

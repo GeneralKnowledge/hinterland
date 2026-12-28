@@ -33,6 +33,7 @@ export function hearing(g) {
 
   // Where somebody who calls could be just now.
   scene.place = kind => {
+    if (kind === 'owl' && woods.wild.caller) return woods.wild.caller;
     if (kind === 'song' || kind === 'owl') {
       const r = kind === 'owl' ? 110 : 55,
         [t] = grove.tops(st.x, st.z, r, 1);

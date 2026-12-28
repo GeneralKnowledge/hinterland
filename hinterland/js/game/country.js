@@ -179,7 +179,7 @@ export function country(g) {
   const crowd = {
     marks(...a) {
       const l = folk().flatMap(p => p.people.marks(...a));
-      return here(woods) ? l.concat(woods.beasts.marks(...a)) : l;
+      return here(woods) ? l.concat(woods.beasts.marks(...a), woods.wild.marks(...a)) : l;
     },
     struck(...a) {
       const of = a[4]?.of;
@@ -189,6 +189,11 @@ export function country(g) {
         if (r) return r;
       }
       const b = here(woods) && (!of || of === woods.beasts) && woods.beasts.struck(...a);
+      const w = !b && here(woods) && (!of || of === woods.wild) && woods.wild.struck(...a);
+      if (w) {
+        sound.thud(0.6);
+        return { beast: w };
+      }
       if (b) {
         sound.thud(0.6);
         if (b.fall && b.kind === 'wolf') g.hint('The others will think about that.', 4);

@@ -31,6 +31,7 @@ import { Things as Litter } from 'weald/js/things.js';
 import { where } from 'base/where.js';
 import { sample, water, linkWays } from './map.js';
 import { Village } from './village.js';
+import { Wilds } from './wilds.js';
 import { LAKE, cityAt } from './lands.js';
 
 export const HISTORY = 130,
@@ -508,6 +509,7 @@ export class Forest extends Part {
         return null;
       },
     });
+    this.wild = new Wilds({ __proto__: g, stage }, this.homes);
     this.birds = new Birds(stage, {
       max: TOUCH ? 90 : 140,
       ground: (x, z) => Math.max(stage.clip.h(x, z), water(x, z)),
@@ -631,6 +633,7 @@ export class Forest extends Part {
     this.people.update(dt, day, st, playing);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
     this.beasts.update(dt * Math.min(rate, 3), st, v);
+    this.wild.step(dt * Math.min(rate, 3), v);
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);
   }
   sound() {

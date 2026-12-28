@@ -155,7 +155,7 @@ ${COMMON}
 ${WIND}
 ${ROOF}
 uniform float uHorizon,uCell,uTell;uniform int uPer;uniform vec4 uReach,uSize; // reach: gone before, full from, thinning from, gone | size: least, most, width, lift
-uniform sampler2D tTile;
+uniform sampler2D tTile;uniform vec3 uGrazed[5];
 attribute vec4 aBlade; // how much it bends, how light it is, which way out of the middle it leans, layer
 varying vec3 vP,vN;varying vec4 vU;varying vec4 vC;
 uint mixi(uint h){h=(h^(h>>13u))*1274126177u;h=(h^(h>>15u))*2246822519u;return h^(h>>16u);}
@@ -170,6 +170,7 @@ void main(){
   vec4 m=textureLod(tN,w/64.,0.),m2=textureLod(tN,w/16.,0.);
   GROWS
   want*=1.-sat(-a.w*1.6);
+  for(int i=0;i<5;i++)if(uGrazed[i].z>0.)tall*=mix(1.,.24+.3*step(.93,r2.w),1.-smoothstep(uGrazed[i].z*.8,uGrazed[i].z*1.05,length(W-uGrazed[i].xy)+(m2.y-.5)*4.)); // bitten off, but for a tuft here and there that nobody likes, and longer under the fence
   float fade=smoothstep(uReach.x,uReach.y+.001,d)*(1.-smoothstep(uReach.z,uReach.w,d*(.86+.28*r2.w)));
   float s=mix(uSize.x,uSize.y,r.z*r.z*.6+r.z*.4)*tall*fade;
   if(r.w>want||s<.03||roofOver(rel)>-1e5){gl_Position=vec4(0.,0.,2.,1.);vP=vN=vec3(0.);vU=vC=vec4(0.);return;}

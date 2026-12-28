@@ -162,7 +162,10 @@ summary:focus-visible {
   font-weight: 400;
   margin: 0;
 }
-label {
+label[hidden] {
+  display: none;
+}
+label:not(.pick, [hidden]) {
   display: grid;
   gap: 4px;
   width: min(320px, 100%);
@@ -712,4 +715,18 @@ body.play.held.pad .offer {
 .pad input:focus {
   outline: 3px solid #fff;
   outline-offset: 3px;
+}
+
+/* settings.js */
+#frames {
+  position: fixed;
+  z-index: 60;
+  left: max(8px, env(safe-area-inset-left));
+  top: calc(4px + env(safe-area-inset-top));
+  font: 13px/1.3 monospace;
+  text-shadow: 0 0 4px #000;
+  pointer-events: none;
+}
+.big :is(#hint, #menu > *, #title > p, .leaf > div, .leaf > h2, #watch p, #watch h2) {
+  zoom: 1.22;
 }

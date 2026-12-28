@@ -1,6 +1,6 @@
 // The Traveler: a man alone on the road for a day and a night, filmed as one films nature.
-//   node hinterland/tools/film.mjs traveler size=1280x536 out=/tmp/traveler sound=traveler.wav
 import { move } from '../js/director.js';
+import { sites } from '../js/steading.js';
 
 // What a shot has found and needs again.
 const now = {};
@@ -53,6 +53,12 @@ const node = (g, id) => g.roads.set.nodes.find(o => o.id === id) ?? g.roads.trad
     p[0] * Math.sin(0.15) + p[2] * Math.cos(0.15),
   ],
   key = (at, look, fov, more) => ({ at: byFire(at), look: byFire(look), fov, ...more }),
+  // The deer have not heard anybody, and the one that is filmed stays where it feeds.
+  unafraid = () => {
+    Object.assign(now.herd, { mood: 'graze', t: 0 });
+    for (const b of now.herd.list) Object.assign(b, { fear: 0, from: null });
+    Object.assign(now.deer, { goal: null, wait: 99, up: false });
+  },
   // The market stall he stops at: a place on the ring of stalls round the middle of Hartholm.
   stall = (g, r, b = 0) => {
     const c = g.cities[1].at,
@@ -183,7 +189,7 @@ export const shots = [
       for (const h of g.woods.beasts.herds.values())
         for (const q of h.list) {
           const d = Math.hypot(q.x - p.x, q.z - p.z);
-          if (d < near) [near, one] = [d, q];
+          if (d < near && q.role !== 'calf') [near, one, now.herd] = [d, q, h];
         }
       // From wherever there is neither a rise nor a tree between them and the lens.
       let u = null,
@@ -204,9 +210,11 @@ export const shots = [
         if (bad < least) [least, u] = [bad, v];
       }
       now.deer = one;
+      unafraid();
       return { x: one.x + u[0] * 46, z: one.z + u[1] * 46, yaw: Math.atan2(u[0], u[1]) };
     },
     who: true,
+    each: unafraid,
     low: 2.1,
     bright: 1.05,
     grade: 'gold',
@@ -324,9 +332,9 @@ export const shots = [
     T: 0.5,
     sky: 'fair',
     from: g => {
-      const n = node(g, FARM),
-        p = hire(g).at(n, 4.6, 1.2);
-      return { x: p.x, z: p.z, yaw: n.yaw + 2.2 };
+      const o = sites.find(o => o.id === FARM),
+        f = o.fields[0];
+      return { x: o.x + f.x, z: o.z + f.z, yaw: f.yaw + 2.2 };
     },
     who: true,
     set: g => g.errands.put('hire', { farm: FARM, done: 3, day: g.date() }),
@@ -357,8 +365,10 @@ export const shots = [
         a = n.yaw + 1;
       g.visit({ ...h.at(n, -3, -2), yaw: 0, pitch: 0 });
       for (let i = 0; i < 30; i++) g.update(0.05);
-      const o = Object.values(g.roads.world.s.people).find(p => p.farm === n.id);
-      g.errands.put('hire', { farm: n.id, name: o?.name, id: o?.id, folk: o?.folk, done: 8, day: g.date() });
+      const { people } = g.roads.world.s,
+        id = 69999, // somebody of the farm, who sits down with him (js/hire.js)
+        p = (people[id] ??= { id, name: 'Edda', sex: 'f', folk: g.roads.trade.s.nodes[n.id].side, job: 'farmer', home: null, health: 1, bold: 0.4, born: -40, grudge: {}, parents: [] }); // prettier-ignore
+      g.errands.put('hire', { farm: n.id, name: p.name, id, folk: p.folk, done: 8, day: g.date() });
       return { x: q.x + Math.sin(a) * 1.7, z: q.z + Math.cos(a) * 1.7, yaw: a };
     },
     who: true,
@@ -548,12 +558,15 @@ export const shots = [
   },
 ];
 
-const words = (text, size, y, from, to) =>
-  `drawtext=font=serif:text='${text}':fontsize=h*${size}:fontcolor=white:x=(w-text_w)/2:y=h*${y}:shadowcolor=black@0.35:shadowx=1:shadowy=2:` +
-  `alpha='clip((t-${from})/1.2,0,1)*clip((${to}-t)/0.9,0,1)'`;
 export const cut = {
-  grade: words('T H E   T R A V E L E R', 0.085, 0.44, 1.8, 5.2),
   fade: { boots: 0.8, crest: 0.5, supper: 0.5, ridge: 0.8, camp: 1, lapse: 0.8, leave: 1.2 },
   in: 1.5,
   out: 2.5,
+  words: [{ text: 'T H E   T R A V E L E R', size: 0.085, y: 0.44, from: 1.8, to: 5.2, in: 1.2, out: 0.9 }],
 };
+export const title = 'The Traveler';
+export const sound = () => import('./sound/traveler.js');
+export const credits = [
+  'Guitar, violin and cello: recordings from tonejs-instruments by Nicholaus P. Brosowsky, CC BY 3.0, tuned and filtered',
+  'Sounds: Kenney and authors on OpenGameArt and Freesound, CC0',
+];

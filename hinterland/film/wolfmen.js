@@ -273,3 +273,6 @@ const list = [
 const fade = { answer: 0.3, pelt: 1.2, end: 0.5 };
 export const cut = { fade, how: { pelt: 'fadeblack' }, in: 1.5, out: 2 };
 export const shots = list.map((s, i) => (i ? { ...s, seconds: s.seconds + (fade[s.name] ?? 1 / 24) } : s));
+export const title = 'The Wolfmen';
+export const sound = () => import('./sound/wolfmen.js');
+export const credits = ['Wolves, fire and wind: recordings in the public domain (CC0)'];

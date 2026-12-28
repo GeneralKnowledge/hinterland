@@ -4,8 +4,8 @@
 // this file asks the ground as it was before anybody lived there, through `ask`, so neither has to wait for the other.
 import { far } from 'base/lanes.js';
 import { hash, noise, smooth, lerp } from 'base/random.js';
-import { shire, mereOf, mere, mine, brook, SIZE } from 'weald/js/shire.js';
 import { WIND } from 'base/dunes.js';
+import { shire, mereOf, mere, fen, mine, brook, SIZE } from 'weald/js/shire.js';
 import { LAKE } from './lands.js';
 
 export const ask = { ground: null, water: null, road: null, ways: null, wood: null, apart: null }; // map.js fills this in
@@ -187,6 +187,8 @@ function within(i, j) {
     {
       const { m: at, e } = mere(x, z);
       if (at && e < at.r + 45) continue;
+      const { f, e: fe } = fen(x, z);
+      if (f && fe < f.r + 40) continue;
     }
     if (ask.wood(x, z) < 0.8) continue;
     const y = ask.ground(x, z);

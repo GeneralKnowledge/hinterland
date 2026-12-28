@@ -5,7 +5,7 @@ import { stops as ergStops } from 'desert/js/visit.js';
 import { stops as realmStops } from 'ashlar/js/visit.js';
 import { stops as shireStops } from 'weald/js/visit.js';
 import { realm, SIZE as REALM } from 'ashlar/js/realm.js';
-import { shire, SIZE as SHIRE } from 'weald/js/shire.js';
+import { shire, fen, fensNear, SIZE as SHIRE } from 'weald/js/shire.js';
 import { sites, river, middle, SIDE } from 'valley/js/land.js';
 import { setting, homes as villages } from 'valley/js/folk.js';
 import { mouth, head } from 'valley/js/hollow.js';
@@ -107,6 +107,20 @@ export function stops(g) {
         ['The lake, where the roads part', START],
         ['The lads, on the south shore', () => facing(87.8, 2347, 85, 2334, -0.02)],
         ["A fisherman's hut", lone('fish', o => o.lake.id === 'lake', 2.4, 15)],
+        [
+          'A marsh',
+          () => {
+            const d = f => Math.hypot(f.x - LAKE.x, f.z - LAKE.z),
+              f = fensNear(LAKE.x, LAKE.z, 9000).sort((a, b) => d(a) - d(b))[0];
+            if (!f) return START();
+            // on the shore, where the pool is nearest
+            const [p] = f.pools,
+              a = Math.atan2(p.x - f.x, p.z - f.z);
+            let r = 0;
+            while (r < f.r * 2 && fen(p.x + Math.sin(a) * r, p.z + Math.cos(a) * r).e < f.r) r += 0.5;
+            return facing(p.x + Math.sin(a) * r, p.z + Math.cos(a) * r, p.x, p.z, -0.06);
+          },
+        ],
         ['The storm circle', () => facing(RING.x - 74, RING.z - 22, RING.x, RING.z, 0.16)],
         [
           'The storm circle, in the middle',
@@ -294,6 +308,7 @@ export function scenes({ st, body, skies, weather, visit, crowd, update, settle,
   });
   return [
     scene('By the lake', LAKES, 'lake', 0.12),
+    scene('A marsh', LAKES, 'marsh', 0.2),
     scene('Forest into sand', LAKES, 'Forest', 0.2),
     scene('The storm circle', LAKES, 'storm circle', 0.2),
     scene('Before the gate of Meridian', CITY, 'Meridian, before the gate', 0.2),

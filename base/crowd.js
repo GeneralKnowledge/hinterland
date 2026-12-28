@@ -1120,6 +1120,10 @@ export class Crowd {
         open,
       );
     }
+    for (const { thing, T } of k.mover.props ?? []) {
+      const at = way(T.at);
+      this.held.add(thing, { at: [k.x + at[0], k.y + at[1], k.z + at[2]], X: way(T.X), Y: way(T.Y), Z: way(T.Z) }, 1, 0); // prettier-ignore
+    }
     let gear = D[n * 4 + 2];
     // a hoe or a basket that is held for real, or was put away for now
     if (k.has && k.sit <= 0.5 && (p.gear === GEAR.tool || p.gear === GEAR.basket)) gear += -1 - p.gear;

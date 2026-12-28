@@ -390,7 +390,7 @@ export class People {
       ...o,
       gear,
       wear,
-      fit: this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }),
+      fit: o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }),
     };
   }
   // What they have on (clothes.js): worked out once, and again if their work, their means or their age has moved on. stage.clothes(p, o), given by a game that

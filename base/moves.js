@@ -1,5 +1,6 @@
 // How a body moves: recorded clips (base/moves-data.js, in the public domain), mixed into one another and handed over as where each part of a
 // figure is. A game that wants its people to use them says `stage.moves = new Moves()` before it makes them; without it they are posed as before.
+import { Gait } from './gaits.js';
 import { WORK as FIELD } from './fieldwork.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { CLIPS, FRAMES } from './moves-data.js';
@@ -1007,6 +1008,8 @@ export class Mover {
       const w = this.four;
       moves.mix(a, moves.fours(this.ph, s, { low: p.low ?? (s < 0.4 ? 0.8 : 0), leap: this.leap < 1 ? this.leap : null }, a === moves.a ? moves.b : moves.a), w * w * (3 - 2 * w)); // prettier-ignore
     }
+    if (p.gait || this.gait || p.signs !== undefined || p.strikes !== undefined)
+      (this.gait ??= new Gait(p.id)).bend(moves, a, p, v, dt, time, out, o, PART);
     if (!p.down) {
       if (this.look) moves.turn(a, [9], -this.look, 1);
       if (this.call > 0.02) {
@@ -1031,6 +1034,7 @@ export class Mover {
       moves.write(a, out, o, this.level);
       if (spear) this.#spear(moves, a, p, 0, out, o);
     }
+    this.props = this.gait?.props(moves, a, PART);
     return moves.at;
   }
 }

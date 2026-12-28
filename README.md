@@ -140,4 +140,4 @@ Hinterland is made with [three.js](https://threejs.org). The land, the plants, t
 
 ## Credits
 
-Made by [GeneralKnowledge](https://github.com/GeneralKnowledge), who also made [UNKNOWN: The Hollow](https://github.com/GeneralKnowledge/UNKNOWN), a horror game about a singing cave. The choir uses recordings from [MuseScore General](hinterland/js/hollow/VOICES.txt) by S. Christian Collins, Michael Cowgill and Frank Wen. Many of the movements come from [Mesh2Motion](base/licences/mesh2motion-assets-CC0.txt).
+Made by [GeneralKnowledge](https://github.com/GeneralKnowledge), who also made [UNKNOWN: The Hollow](https://github.com/GeneralKnowledge/UNKNOWN), a horror game about a singing cave. The choir uses recordings from [MuseScore General](hinterland/js/hollow/VOICES.txt) by S. Christian Collins, Michael Cowgill and Frank Wen. The sounds of nature are [CC0 recordings](base/licences/nature-CC0.txt) by authors on OpenGameArt and Freesound. Many of the movements come from [Mesh2Motion](base/licences/mesh2motion-assets-CC0.txt).

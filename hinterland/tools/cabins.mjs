@@ -1,6 +1,7 @@
-// Can somebody draw a cabin with a thumb, build it, live in it and find it again? node hinterland/tools/cabins.mjs [draw] [slope [triangle] [bent] [long] [round]] [plain] [camp]
+// Can somebody draw a cabin with a thumb, build it, live in it and find it again? node hinterland/tools/cabins.mjs [draw] [slope [triangle] [bent] [long] [round]] [plain] [camp] [old] [robbed]
 // draw: on a phone held upright, a stroke round some trees in the wood, a corner pulled, the door put in, built, walked into, shut, slept in, saved.
-// slope: other shapes on falling ground. plain: the cabin of one size, with its door and floor. camp: bare earth in a camp, grass round it. LOOK=folder keeps pictures.
+// slope: other shapes on falling ground. plain: the cabin of one size, with its door and floor. camp: bare earth in a camp, grass round it.
+// old: two cabins left alone for years. robbed: a ruin raised again, then found by robbers. LOOK=folder keeps pictures.
 import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -422,7 +423,146 @@ async function camp() {
   await look(p, 'camp', { x: c.x - 9, y: c.y + 5, z: c.z + 3, yaw: -1.25, pitch: -0.42 });
   await p.close();
 }
-for (const [k, f] of Object.entries({ draw, slope, plain, camp }))
+// Two cabins that nobody comes back to.
+async function pair() {
+  const p = await open({ viewport: { width: 1100, height: 640 } });
+  const l = [];
+  for (const k of [0, 1]) l.push(await place(p, { x: -2100 - 420 * k, z: 3500, fall: [0, 0.6] }));
+  await p.evaluate(async ([a, c]) => {
+    put(a.x, a.z);
+    run(3);
+    const o = game.craft
+      .plans()
+      .find(l => l.kind === 'cabin')
+      .act();
+    window.OLD = [o];
+    const plan = (pts, how) => ({ pts, trees: pts.map(() => 0), floor: 'boards', roof: 'straw', ...how });
+    put(c.x, c.z + 9);
+    run(3);
+    OLD.push(game.ledger.make({ kind: 'shaped', x: c.x, z: c.z, yaw: 0, by: 'you', owner: 'you', day: game.date(), wood: 24, r: 5,
+        plan: plan([[-4, -3], [4, -3], [4, 3], [-4, 3]], { ends: 'gable', door: { i: 0, t: 2.2 }, hearth: { i: 2, t: 4 } }) })); // prettier-ignore
+    for (const o of OLD) Object.assign(o, { done: 1, seen: game.date() });
+  }, l);
+  return p;
+}
+async function old() {
+  const p = await pair();
+  // years that nobody spends there, and what the traveller is told on coming back each time
+  for (const [n, days] of [
+    ['new', 0],
+    ['moss', 60],
+    ['leaks', 45],
+    ['open', 25],
+    ['ruin', 190],
+  ]) {
+    const r = await p.evaluate(days => {
+      const { st, craft, ledger } = game,
+        far = { x: 0, z: 2400 };
+      put(far.x, far.z);
+      for (let i = 0; i < days; i++) {
+        st.T += 1;
+        for (const o of OLD) Object.assign(o, { lives: [], raided: game.date() }); // nobody moves in this time, and no robbers yet
+        craft.update(0, { day: game.date(), playing: false });
+      }
+      for (const o of OLD) Object.assign(o, { lives: [], guest: null });
+      st.T = Math.floor(st.T) + 0.35;
+      window.SAID = [];
+      const say = (craft.say0 ??= craft.hint);
+      craft.hint = (t, s) => (SAID.push(t), say(t, s));
+      const told = [];
+      for (const o of OLD) {
+        put(o.x, o.z + 7);
+        run(3);
+        for (let i = 0; i < 45; i++) craft.update(1 / 30, { day: game.date(), playing: true });
+        st.bag.wood = 0;
+        put(o.x, o.z);
+        run(1);
+        told.push([
+          o.worn,
+          o.done,
+          SAID.splice(0)
+            .filter(t => !/Trees|taken|yours, for/.test(t))
+            .join(' / '),
+          craft
+            .hands(st, 0)
+            .map(h => h.label)
+            .join(', '),
+        ]);
+        if (!ledger.s.made[o.id]) told.push('GONE');
+      }
+      return told;
+    }, days);
+    console.log('  ' + n, JSON.stringify(r));
+    say(!r.includes('GONE') && r.every(q => q[1] === 1), `${n}: still there`);
+    for (const k of [0, 1]) {
+      const at = await p.evaluate(k => {
+        const o = OLD[k],
+          a = k ? 0.55 : o.yaw + 2.6 + Math.PI;
+        put(o.x + 14, o.z + 9);
+        run(4);
+        game.view(true);
+        for (let i = 0; i < 40; i++) game.figure(1 / 30);
+        return { x: o.x + Math.sin(a + Math.PI) * -9.5, z: o.z + Math.cos(a + Math.PI) * -9.5, y: game.sample(o.x, o.z) + 4.2, yaw: a + Math.PI, pitch: -0.24 }; // prettier-ignore
+      }, k);
+      await look(p, `old-${k}-${n}`, { ...at, yaw: at.yaw + Math.PI });
+    }
+  }
+  await p.close();
+}
+async function robbed() {
+  const p = await pair();
+  // even the ruin can be raised again; and robbers look first and burn later, and leave the walls
+  const m = await p.evaluate(() => {
+    const { st, craft } = game,
+      o = OLD[1],
+      say = [];
+    o.worn = 1;
+    put(o.x, o.z);
+    run(1);
+    st.bag.wood = 100;
+    let n = 0;
+    for (let h; (h = hand(/^(Raise|Mend)/)) && n < 40; n++) {
+      say.push(h.label);
+      h.act();
+      run(1);
+    }
+    const wood = 100 - st.bag.wood,
+      worn = o.worn,
+      bed = !!hand(/^(Sleep|Rest)/);
+    const G = craft.trade.s.gangs[0],
+      was = [G.x, G.z];
+    const steps = [];
+    put(0, 2400);
+    for (let d = 0; d < 400 && !o.burnt; d++) {
+      Object.assign(G, { x: o.x + 300, z: o.z + 300 });
+      o.lives = [];
+      o.owner = 'you';
+      st.T += 1;
+      craft.update(0, { day: game.date(), playing: false });
+      if (o.eyed !== undefined && !steps.length) steps.push(d);
+      if (o.burnt) steps.push(d);
+    }
+    [G.x, G.z] = was;
+    return { say, wood, worn, bed, steps, burnt: o.burnt, after: o.worn, done: o.done };
+  });
+  say(m.worn === 0 && m.bed && m.wood < 24, `raised again: ${JSON.stringify(m)}`);
+  say(
+    m.burnt && m.after < 1 && m.steps[1] - m.steps[0] > 4,
+    'robbers leave a mark, days later a fire, and the walls stand',
+  );
+  const at = await p.evaluate(() => {
+    const o = OLD[1];
+    game.st.T = Math.floor(game.st.T) + 1.35;
+    put(o.x + 14, o.z + 9);
+    run(4);
+    game.view(true);
+    for (let i = 0; i < 40; i++) game.figure(1 / 30);
+    return { x: o.x + 5.5, z: o.z - 8.5, y: game.sample(o.x, o.z) + 3.6, yaw: 2.55, pitch: -0.2 };
+  });
+  await look(p, 'old-1-burnt', at);
+  await p.close();
+}
+for (const [k, f] of Object.entries({ draw, slope, plain, camp, old, robbed }))
   if (!only.length || only.includes(k)) await f();
 await b.close();
 s.close();

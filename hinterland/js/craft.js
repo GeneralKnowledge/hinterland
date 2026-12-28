@@ -7,6 +7,7 @@ import { fault, area, gables, middle, inside, wallAt } from 'base/plan.js';
 import { ground, wood, doorFits, hearthFor } from 'base/shaped.js';
 import { Sip } from 'base/doer.js';
 import { within } from 'base/blocks.js';
+import { age, mending, stage, OPEN, LEAKS } from 'base/ruin.js';
 import { hash, smooth } from 'base/random.js';
 import { bearing, YEAR } from 'base/world.js';
 import { GEAR } from 'base/crowd.js';
@@ -21,6 +22,14 @@ const CABINS = ['cabin', 'shaped'],
   // What somebody has done by hand takes time, too: this much of a day for one armful of wood.
   SPELL = 0.022,
   ARMFULS = 12;
+// What one sees on coming back, by how far it has gone (base/ruin.js). Told once each time it gets worse.
+const WEAR = [
+  null,
+  'Moss on the roof, and a corner that has sunk a little. Some wood and an hour would see to it.',
+  'There is a hole in the roof, and it has rained in. Left like this it will not stand much longer.',
+  'Most of the roof is down, and the walls will be next. It can still be mended.',
+  'It has fallen in. The foot is still good, and it is still yours: it could be raised again.',
+];
 const any = (l, k) => l[Math.floor(hash(k, 7, 981) * l.length)];
 export class Craft {
   constructor(g) {
@@ -189,6 +198,7 @@ export class Craft {
         CABINS.includes(o.kind) &&
         o.owner === me &&
         !o.lives.length &&
+        !((o.worn ?? 0) > OPEN) &&
         (o.plan ? inside(o.plan.pts, st.x - o.x, st.z - o.z) : d < 3.2)
       )
         l.push({
@@ -204,6 +214,13 @@ export class Craft {
             bag.food += Math.floor(o.store);
             o.store = 0;
           },
+        });
+      const fix = made && o.done >= 1 && CABINS.includes(o.kind) && mending(o.worn ?? 0, woodOf(o));
+      if (fix)
+        l.push({
+          d: 0.8,
+          label: `${o.worn >= 1 ? 'Raise it again' : o.worn > LEAKS ? 'Mend the roof' : 'Mend it'}: ${fix} wood`,
+          act: () => this.#mend(o, fix),
         });
       const e = made && roads.works.hearths.get('work' + o.id);
       if (e && Math.hypot(e.x - st.x, e.z - st.z) < 1.9 && Math.abs(e.y - st.y) < 1.5)
@@ -305,6 +322,28 @@ export class Craft {
   }
   note(kind, o, more) {
     return this.book.note(kind, Math.floor(this.day), o.x, o.z, more);
+  }
+  // As much of it as there is wood in hand, an armful at a time. What was a hole stays to be seen, as newer straw.
+  #mend(o, all) {
+    const { st, one, sound, roads } = this.g;
+    if (!st.bag.wood) return this.hint(`It wants ${all} wood. A tree would do.`, 5);
+    const n = Math.min(st.bag.wood, all, Math.max(2, Math.ceil(woodOf(o) / ARMFULS)));
+    st.bag.wood -= n;
+    if (o.worn > LEAKS) o.patched = Math.max(o.patched ?? 0, +Math.min(0.75, o.worn).toFixed(2));
+    o.worn = +(o.worn * (1 - n / all)).toFixed(4);
+    if (!mending(o.worn, 1)) o.worn = 0;
+    if (!this.g.friends) st.T += SPELL * Math.sqrt(n);
+    one.play('hammering', { arms: true });
+    sound.thud(0.8);
+    o.seen = this.day;
+    o.told = stage(o.worn);
+    if (!o.worn) {
+      for (const k of ['burnt', 'eyed', 'warned', 'told']) delete o[k];
+      this.note('mended', o, { by: 'you', what: o.kind });
+      this.hint('Sound again. One can see where the new straw begins.', 5);
+    }
+    this.book.touch();
+    roads.works.wait = 0;
   }
   #work(o, k) {
     const { st, one, sound, roads } = this.g;
@@ -682,6 +721,9 @@ export class Craft {
   }
   #wrecked(n, by) {
     if (n.kind !== 'town') return;
+    // What stands alone round about does not get off either.
+    for (const o of this.book.made(n.x, n.z, n.r + 450))
+      if (o.done >= 1 && CABINS.includes(o.kind) && hash(Math.round(o.x), Math.round(this.day), 992) < 0.4 && Math.hypot(o.x - this.g.st.x, o.z - this.g.st.z) > 200) this.#burn(o, Math.floor(this.day), by); // prettier-ignore
     for (let i = 0, k = 0; i < 40 && k < 2; i++) {
       const a = hash(i, Math.round(n.x + this.day), 983) * 6.283,
         r = n.r * 0.55 + 45 * hash(i, 3, 984),
@@ -713,6 +755,13 @@ export class Craft {
     return !Object.values(this.book.s.made).some(o => Math.hypot(o.x - x, o.z - z) < 14);
   }
 
+  // More days than are gone through one by one: their weather all at once.
+  #ages(days) {
+    if (days > 0)
+      for (const o of Object.values(this.book.s.made))
+        if (o.done >= 1 && CABINS.includes(o.kind))
+          o.worn = age(o.worn ?? 0, days, { lived: o.lives.length > 0 });
+  }
   // ---- one day after another, wherever the traveller is
   #dawn(day) {
     const { book, trade, g } = this,
@@ -732,7 +781,7 @@ export class Craft {
       }
       if (o.done < 1) continue;
       if (CABINS.includes(o.kind)) {
-        if (!o.lives.length && gone > 10 && r < 0.05) {
+        if (!o.lives.length && gone > 10 && r < (close < 600 ? 0.02 : 0.004) && (o.worn ?? 0) < OPEN) {
           o.lives = [who()];
           o.guest = o.owner === 'you' ? o.lives[0] : null;
           this.note('moved in', o, { name: o.lives[0], to: o.owner });
@@ -740,7 +789,7 @@ export class Craft {
           this.note('left', o, { name: o.lives[0] });
           o.lives = [];
         }
-        if (!o.lives.length && gone > YEAR * 1.5) o.done = Math.max(0.6, o.done - 0.01);
+        this.#weather(o, day, gone, r);
         if (o.lives.length && o.owner === 'them') o.gift = Math.min(3, (o.gift ?? 0) + 0.04);
       }
       if (o.kind === 'farm') {
@@ -764,6 +813,66 @@ export class Craft {
         o.owner = N.side;
         o.guest = null;
         this.note('claimed', o, { by: N.side, to: 'you', what: o.kind, w: 2 });
+      }
+    }
+  }
+  // Rain, snow and the odd gale; and robbers, who look first, so that there is something to be seen before anything burns.
+  #weather(o, day, gone, r) {
+    const { st, roads } = this.g,
+      blow = hash(day, 5, 991), // the same gale for everybody
+      lived = o.lives.length > 0;
+    o.worn = +age(o.worn ?? 0, 1, {
+      lived,
+      kept: gone < 8,
+      season: Math.floor((day % YEAR) / (YEAR / 4)),
+      storm: blow > 0.985 ? (blow - 0.985) / 0.015 : 0,
+      turf: o.plan?.roof === 'grass',
+    }).toFixed(4);
+    if (lived && o.burnt && o.worn <= 0.12) delete o.burnt;
+    if (o.owner !== 'you' || lived || Math.hypot(o.x - st.x, o.z - st.z) < 200) return;
+    const G = roads.trade.s.gangs.find(
+      G => !G.held && G.men.length && Math.hypot(G.x - o.x, G.z - o.z) < 700,
+    );
+    if (!G || day - (o.raided ?? -99) < YEAR) return void delete o.eyed;
+    if (o.eyed === undefined) {
+      if (r > 0.96) o.eyed = day;
+    } else if (day - o.eyed > 4 && r > 0.9) this.#burn(o, day, G.boss);
+  }
+  // Never to the ground: it stands open and black until somebody mends it.
+  #burn(o, day, by) {
+    o.worn = Math.max(o.worn ?? 0, 0.78);
+    o.burnt = 0.6;
+    o.raided = day;
+    delete o.eyed;
+    delete o.warm;
+    this.note('burnt', o, { by, to: o.owner, what: o.kind, w: 2 });
+    this.book.touch();
+  }
+  // On coming near something of one's own.
+  #seen(st) {
+    for (const o of this.g.roads.works.near) {
+      const d = Math.hypot(o.x - st.x, o.z - st.z);
+      if (d > 26) break;
+      if (o.owner !== 'you' || o.done < 1 || !CABINS.includes(o.kind) || o.lives.length) continue;
+      const n = stage(o.worn ?? 0);
+      if (o.burnt && o.toldOf !== o.raided) {
+        o.toldOf = o.raided;
+        o.told = n;
+        return this.hint(
+          'Somebody has been here and set fire to it. The walls stand, black, and it could be mended.',
+          7,
+        );
+      }
+      if (o.eyed !== undefined && o.warned !== o.eyed) {
+        o.warned = o.eyed;
+        return this.hint(
+          'Footprints round the door that are not yours, and a mark cut into the post. Somebody has had a look at it.',
+          7,
+        );
+      }
+      if (n > (o.told ?? 0)) {
+        o.told = n;
+        return this.hint(WEAR[n], 7);
       }
     }
   }
@@ -843,6 +952,7 @@ export class Craft {
     const now = Math.floor(day);
     if (this.trade && now > this.dayOf) {
       const from = Math.max(this.dayOf + 1, now - 400);
+      this.#ages(from - this.dayOf - 1);
       for (let d = from; d <= now; d++) this.#dawn(d);
       this.dayOf = now;
     }
@@ -851,6 +961,10 @@ export class Craft {
       if (o.malt !== undefined)
         o.stage = day - o.malt < MASH ? 'mash' : day - o.malt < RIPE ? 'wait' : 'ready';
     if (!playing) return;
+    if ((this.look = (this.look ?? 0) - dt) < 0) {
+      this.look = 1;
+      this.#seen(this.g.st);
+    }
     const { beasts } = this;
     if (beasts.closing && !this.warned) {
       this.warned = true;

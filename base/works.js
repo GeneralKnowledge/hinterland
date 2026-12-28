@@ -7,6 +7,8 @@ import { brewing } from './homestead.js';
 import { draw as shaped, doorway, hearthAt, DOOR } from './shaped.js';
 import { Doors } from './doors.js';
 import { inside } from './plan.js';
+import { grassy } from './climbers.js';
+import { lost, straw, LEAKS, OPEN, WALLS } from './ruin.js';
 import { fence, crooked, rough, rick } from './handmade.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
@@ -84,7 +86,13 @@ export const WORKS = {
     draw(b, k, o) {
       const w = 5.4,
         d = 4.4,
-        h = 2.35;
+        h = 2.35,
+        { worn = 0, burnt = 0, patched = 0 } = k < 1 ? {} : o, // ruin.js
+        fallen = part(worn, WALLS, 1),
+        own = Math.abs(Math.round(o.x * 10)) / 65521,
+        lawn = [],
+        old = i => (burnt && hash(i, Math.round(o.x), 868) < burnt * 1.3 ? BURNT : WOOD),
+        down = q => Math.round(fallen * 9 * (0.35 + 0.6 * hash(q, Math.round(o.z), 869))); // rows of logs gone from a wall
       if (k < 1) pegs(b, w + 0.6, d + 0.6);
       if (k < 1 && k > 0) logs(b, w / 2 + 1.7, 0, Math.ceil(6 * (1 - k)) + 1);
       if (k <= 0) return;
@@ -101,16 +109,20 @@ export const WORKS = {
       for (let i = 0; i < n; i++) {
         const y = 0.35 + i * t * 0.98,
           long = i % 2 ? 0.35 : 0;
-        b.block(0, y, d / 2, w + long, t, 0.24, { mat: WOOD, tz: 0.8 });
+        if (i < n - down(0)) b.block(0, y, d / 2, w + long, t, 0.24, { mat: old(i), tz: 0.8 });
         for (const q of [-1, 1]) {
           const a = (w / 2 - 0.62) / 2 + long / 4;
-          if (i < 8) b.block(q * (0.62 + a), y, -d / 2, a * 2, t, 0.24, { mat: WOOD, tz: 0.8 });
-          else b.block((q * w) / 4, y, -d / 2, w / 2, t, 0.24, { mat: WOOD, tz: 0.8 });
-          b.block((q * w) / 2, y, 0, 0.24, t, d + (i % 2 ? 0 : 0.35), { mat: WOOD, tx: 0.8 });
+          if (i < n - down(2 + q)) {
+            if (i < 8) b.block(q * (0.62 + a), y, -d / 2, a * 2, t, 0.24, { mat: old(i + 20 * q), tz: 0.8 });
+            else b.block((q * w) / 4, y, -d / 2, w / 2, t, 0.24, { mat: old(i + 20 * q), tz: 0.8 });
+          }
+          if (i < n - down(6 + q))
+            b.block((q * w) / 2, y, 0, 0.24, t, d + (i % 2 ? 0 : 0.35), { mat: old(i + 50 * q), tx: 0.8 });
         }
       }
       if (k > 0.6)
-        for (let i = 0; i < 12; i++)
+        for (let i = 0; i < 12; i++) {
+          if (lost(own, 300 + i, worn, 0.75, 1.5)) continue;
           b.block(
             0,
             0.24,
@@ -123,27 +135,55 @@ export const WORKS = {
               seed: hash(i, 6, 867),
             },
           );
+        }
       if (k > 0.72) {
         const r = part(k, 0.72, 1),
           ridge = h + 0.35 + 1.55,
           rows = Math.ceil(7 * r);
         for (const q of [-1, 1])
-          b.block(q * (w / 2 - 0.1), h + 0.3, 0, 0.18, 1.55, d, {
-            mat: r > 0.4 ? WOOD : DAUB,
-            tz: 0.02,
-            solid: false,
-          });
-        b.block(0, ridge - 0.1, 0, w + 0.9, 0.18, 0.18, { mat: WOOD, solid: false });
-        for (const q of [-1, 1])
-          for (let i = 0; i < rows; i++) {
-            const u = (i + 0.5) / 7;
-            b.block(0, h + 0.12 + u * 1.75, q * (d / 2 + 0.5) * (1 - u), w + 0.9, 0.16, 0.56, {
-              mat: THATCH,
-              pitch: q * 0.62,
+          if (worn < WALLS - 0.03 + 0.03 * q)
+            b.block(q * (w / 2 - 0.1), h + 0.3, 0, 0.18, 1.55, d, {
+              mat: r > 0.4 ? old(95 + q) : DAUB,
+              tz: 0.02,
               solid: false,
             });
-          }
-        if (r >= 1)
+        if (worn < WALLS + 0.01)
+          b.block(0, ridge - 0.1, 0, w + 0.9, 0.18, 0.18, { mat: old(90), solid: false });
+        const cut = r >= 1 && (worn > 0.12 || patched),
+          U = cut ? 5 : 1;
+        if (cut)
+          for (const q of [-1, 1])
+            for (let j = 0; j < 6; j++)
+              if (!lost(own, 500 + j + 10 * q, worn, 0.66, WALLS + 0.01))
+                b.block((w + 0.5) * (j / 5 - 0.5), h + 0.88, q * (d / 4 + 0.25), 0.09, 0.09, 3.2, { mat: old(120 + j + 10 * q), pitch: q * 0.575, solid: false }); // prettier-ignore
+        for (const q of [-1, 1])
+          for (let i = 0; i < rows; i++)
+            for (let j = 0; j < U; j++) {
+              // a hole goes through two or three rows
+              const u = (i + 0.5) / 7,
+                id = 10 * (i >> 1) + j + (q > 0 ? 100 : 0),
+                fresh = cut && lost(own, id, patched);
+              if (cut && lost(own, id, straw(worn, burnt))) continue;
+              b.block(
+                (w + 0.9) * ((j + 0.5) / U - 0.5),
+                h + 0.12 + u * 1.75 + (fresh ? 0.03 : 0),
+                q * (d / 2 + 0.5) * (1 - u),
+                (w + 0.9) / U,
+                0.16,
+                0.56,
+                { mat: fresh ? STRAW : THATCH, pitch: q * 0.62, solid: worn > LEAKS },
+              );
+              if (i === 1 && worn > 0.12 && !burnt && !fresh && lost(own, id + 400, worn, 0.08, 0.7)) {
+                // seeds take root in old straw, near the eaves
+                const p = (a, v) => [
+                  (w + 0.9) * ((j + a) / U - 0.5),
+                  h + 0.27 + v * 1.75,
+                  q * (d / 2 + 0.5) * (1 - v),
+                ];
+                lawn.push([p(0, 0.02), p(1, 0.02), p(1, 0.4), p(0, 0.4)]);
+              }
+            }
+        if (r >= 1 && worn <= LEAKS)
           b.solidOnly([
             [-w / 2, h + 0.3, -d / 2],
             [w / 2, h + 0.3, -d / 2],
@@ -158,7 +198,15 @@ export const WORKS = {
       if (k >= 1) {
         b.block(-w / 2 + 1.0, 0.05, d / 2 - 1.05, 1.0, 0.4, 1.9, { mat: STRAW });
         b.block(w / 2 - 0.9, 0, d / 2 - 0.8, 1.1, 0.75, 0.7, { mat: WOOD });
-        b.block(1.5, 1.2, -d / 2 - 0.02, 0.5, 0.5, 0.3, { mat: GLOW, solid: false });
+        if (!fallen) b.block(1.5, 1.2, -d / 2 - 0.02, 0.5, 0.5, 0.3, { mat: GLOW, solid: false });
+        for (let i = 0; i < 16 * part(worn, LEAKS, 1); i++) {
+          // what came down
+          const x = (hash(i, 11, 869) - 0.5) * (w - 1.4),
+            z = (hash(i, 12, 869) - 0.5) * (d - 1.6);
+          if (i % 3 || worn < OPEN)
+            b.block(x, 0.33, z, 0.9, 0.12 + 0.2 * worn * hash(i, 13, 869), 0.7, { mat: THATCH, yaw: i, tx: 0.6, tz: 0.6, solid: false }); // prettier-ignore
+          else b.block(x, 0.4, z, 1.8, 0.16, 0.16, { mat: old(200 + i), yaw: i, roll: 0.2, solid: false });
+        }
         if (o.lives?.length) {
           logs(b, w / 2 + 1.2, 0.4, 7);
           for (let i = 0; i < 6; i++)
@@ -170,6 +218,7 @@ export const WORKS = {
             });
         }
       }
+      return { green: lawn.length ? grassy(lawn, { seed: 0.05 + 0.9 * (own % 1), per: 7 }) : null };
     },
   },
   // A tub, a kettle's worth of grain in hot water, and two barrels to leave alone. o.malt: the day it was filled; o.mugs: how many are left.
@@ -238,7 +287,7 @@ export const WORKS = {
           h: 2.3,
           seed: 0.35 + 0.3 * hash(Math.round(o.x), 3, 861),
         };
-      if (k > 0.55) house(b, P, { gone: k < 0.8 ? 0.5 : 0 });
+      if (k > 0.55) house(b, P, { gone: k < 0.8 ? 0.5 : (o.worn ?? 0) > LEAKS ? o.worn : 0 });
       else {
         logs(b, -5, 4.6, Math.ceil(10 * k) + 2);
         b.block(-5.2, -0.9, 4.6, 6.2, 0.9 + 0.4 * part(k, 0.1, 0.5), 4.4, { mat: STONE });
@@ -570,6 +619,9 @@ export class Works {
         o.long,
         o.stage,
         o.warm ? 1 : 0,
+        Math.ceil((o.worn ?? 0) * 24),
+        o.burnt ? 1 : 0,
+        o.patched,
       ].join();
       if (this.sigs.get(id) === sig || left <= 0) continue;
       left--;
@@ -603,9 +655,23 @@ export class Works {
     const h = (x, z) => this.ground(o.x + x * c + z * s, o.z - x * s + z * c) - y;
     const seed = hash(Math.round(o.x), Math.round(o.z), 867),
       draw = q => k.draw(q, o.done, o, h),
+      worn = o.done >= 1 ? (o.worn ?? 0) : 0,
       { green } =
-        (k.top
-          ? crooked(b, { seed, years: 0.4, means: 0.4, W: k.w, D: k.d, H: k.high, top: k.top }, draw)
+        (k.top || (o.plan && worn > 0.15)
+          ? crooked(
+              b,
+              {
+                seed,
+                years: k.top ? 0.4 : 0,
+                means: 0.4,
+                W: k.w ?? 1.4 * o.r,
+                D: k.d ?? 1.4 * o.r,
+                H: k.high ?? 2.6,
+                top: k.top ?? 5,
+                much: 1 + 1.6 * worn,
+              },
+              draw,
+            )
           : rough(b, seed, draw)) ?? {},
       e = o.plan && o.done >= 1 && hearthAt(o.plan, h);
     if (e)
@@ -622,7 +688,7 @@ export class Works {
       bare: k.bare,
       reach: Math.max(roomOf(o) + 2, (o.long ?? 0) / 2 + 3),
     });
-    if (!k.door || o.done < 1) return this.doors.drop(id);
+    if (!k.door || o.done < 1 || worn > OPEN) return this.doors.drop(id); // by then it has come off its hinges
     const d = k.door(o, h);
     this.doors.set(id, {
       ...d,
@@ -632,6 +698,21 @@ export class Works {
       yaw: o.yaw + d.yaw,
       open: +!!o.open,
     }).o = o;
+  }
+  // A metre outside the door of what somebody built: { x, z, yaw }, yaw looking out. Null for a thing without one.
+  doorstep(o) {
+    const k = WORKS[o.kind];
+    if (!k.door || o.done < 1) return null;
+    const y = o.y ?? this.ground(o.x, o.z),
+      c = Math.cos(o.yaw),
+      s = Math.sin(o.yaw),
+      d = k.door(o, (x, z) => this.ground(o.x + x * c + z * s, o.z - x * s + z * c) - y),
+      a = o.yaw + d.yaw;
+    return {
+      x: o.x + d.x * c + d.z * s - Math.sin(a) * 1.2,
+      z: o.z - d.x * s + d.z * c - Math.cos(a) * 1.2,
+      yaw: a,
+    };
   }
   // Every frame, for whatever moves.
   update(dt) {

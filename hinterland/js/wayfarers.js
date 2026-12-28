@@ -1,6 +1,7 @@
 // Whoever is on the roads, or lying beside them: the trade of the whole map (base/trade.js) where it can be seen, met, helped and robbed.
 // Trade says who is where and what they want; here they get bodies, and what is done to them goes back to it. Camps, broken carts
 // and what the traveller has built are drawn here too (base/works.js), because they belong to no village.
+import { deck } from './bridges.js';
 import { Part } from './part.js';
 import { Homes } from 'base/homes.js';
 import { People } from 'base/people.js';
@@ -95,7 +96,7 @@ export class Wayfarers extends Part {
       sample: g.sample,
       smoke: 0.5,
     });
-    this.up = (x, z) => stage.clip.h(x, z);
+    this.up = (x, z) => deck(x, z, stage.clip.h(x, z));
     this.people = new People(stage, this.homes, { up: this.up, clear: () => true }, { day, max: 64 });
     this.people.more = (add, now) => this.#show(add, now);
     this.people.friend = o => !!o.net?.gang && this.friendly(o.net.gang);

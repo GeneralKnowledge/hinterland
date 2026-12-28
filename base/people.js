@@ -1,5 +1,6 @@
 // The people of a world as someone walking through sees them: where each one is this moment and what they are at. The world
 // (base/world.js) says who they are, where they live, what work they do and who is on the road. This only gives it a body.
+import { stroll } from './winding.js';
 import { task } from './fieldwork.js';
 import { round as rounds, bring, pace } from './rounds.js';
 import { Crowd, GEAR, WEAR, SKINS } from './crowd.js';
@@ -226,11 +227,9 @@ export class People {
       if (m <= l || i === path.length - 1) break;
       m -= l;
     }
-    const dx = path[i][0] - path[i - 1][0],
-      dz = path[i][1] - path[i - 1][1],
-      part = l ? Math.min(1, m / l) : 1;
-    let x = path[i - 1][0] + dx * part,
-      z = path[i - 1][1] + dz * part;
+    // nobody walks along a ruler; where a way with corners is given, that is kept to
+    const { dx, dz, ...at0 } = stroll(path[i - 1][0], path[i - 1][1], path[i][0], path[i][1], l ? Math.min(1, m / l) : 1, p.id + k, path.length > 2 ? 0 : 3.5); // prettier-ignore
+    let { x, z } = at0;
     if (h.shut && u < 1 && !A[4] && !B[4])
       for (const o of h.shut) {
         const d = Math.hypot(x - o.x, z - o.z);

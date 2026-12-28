@@ -2,14 +2,30 @@
 // morning and come home in the afternoon to mend their nets. Hunters go off into the woods by a different way every morning, and are back
 // before dark to chop wood. Nobody has to be watching: where each of them is follows from the hour alone.
 // outskirts.js has their houses and boats; here is only who lives in them.
+import { deck } from './bridges.js';
 import { People } from 'base/people.js';
 import { GEAR } from 'base/crowd.js';
 import { bearing } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
 import { sample, water } from './map.js';
+import { stroll } from 'base/winding.js';
 import { plan } from './offland.js';
 import { on, joins, said, aside, HOST } from './meetings.js';
 
+// [luck, most] for stroll(): the first way with a bend in it that does not lead through more water than the straight one does.
+function dryWay(a, b, k) {
+  const wet = l => {
+    let n = 0;
+    for (let u = 0.1; u < 0.95; u += 0.1) {
+      const p = stroll(...a, ...b, u, ...l);
+      if (water(p.x, p.z) > sample(p.x, p.z) - 0.1) n++;
+    }
+    return n;
+  };
+  const most = wet([0, 0]);
+  for (let i = 0; i < 4; i++) if (wet([k + i, 4]) <= most) return [k + i, 4];
+  return [0, 0];
+}
 const NAMES = [
   [
     'Ald',
@@ -213,7 +229,7 @@ export class Loners {
         return o.y + q.y - Math.max(0, v - q.top) * 0.27;
       if (Math.abs(u) < q.half + 0.1 && v > q.deck[0] && v < q.deck[1]) return o.y + 0.32;
     }
-    return this.edge.stage.clip.h(x, z);
+    return deck(x, z, this.edge.stage.clip.h(x, z));
   }
 
   // ------------------------------------------------------------------ a day, as a list of places: { t: when they set off for it, p: where, act, yaw, sit, gear, in: indoors }
@@ -354,8 +370,9 @@ export class Loners {
             seat: s.seat,
             gear: s.gear === GEAR.basket && !s.holds ? GEAR.none : (s.gear ?? GEAR.none),
           };
-    let x = lerp(w.p[0], s.p[0], u),
-      z = lerp(w.p[1], s.p[1], u);
+    s.luck ??= dryWay(w.p, s.p, e.o.k + k);
+    const go = stroll(...w.p, ...s.p, u, ...s.luck);
+    let { x, z } = go;
     const [a, b] = e.from(x, z),
       q = e.end ?? e.stack,
       W = q.half + 0.7,
@@ -374,7 +391,7 @@ export class Loners {
     return {
       x,
       z,
-      yaw: Math.atan2(w.p[0] - s.p[0], w.p[1] - s.p[1]),
+      yaw: Math.atan2(-go.dx, -go.dz),
       act: s.carry,
       gear: s.gear ?? GEAR.none,
     };

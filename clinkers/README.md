@@ -1,0 +1,32 @@
+# Clinkers (working title)
+
+An experiment beside Hinterland, not part of it: two mountains with a small people living in each. The page only watches. Nothing in the normal game
+uses this folder.
+
+They are a fungus that walks. All of them are one creature: it grows in a dark bed, comes up as a button, and what it does from day to day makes it
+broad or long, bigger, cleverer or wilder. They dig holes too small for a human, grow mushrooms, smelt and forge, make claws and armour to the measure
+of whoever is to wear them, get odd ideas, take what is not theirs, and go to war with the other mountain. Whoever is put into the bed when dead
+gives what they knew, and their grudges, to the next that grows there.
+
+## Who keeps what
+
+- `js/rock.js` the rock in cells of 0.4 m: what is open, ore, water, ways through it. In metres: `floor`, `roof`, `fits`, `way`, `open`.
+- `js/warren.js` one mountain and everybody in it: work, hunger, liking and grudges, shape, armour, digging, the bed. No picture.
+- `js/peaks.js` both mountains, and what goes on between them: trade, theft, demands, raids, peace. `save()` gives everything back.
+- `js/tell.js` says in words what happened, and what led to it (every event has `why`, the ids of others).
+- `js/names.js` names.
+- `js/shapes.js`, `js/folk.js` their bodies, from broad (0) to long (1), and how they move; `js/look.js` the materials; `js/merge.js` geometry.
+- `js/skin.js`, `js/inside.js` the dug-out rock, the light of the fires, and what stands in the halls.
+- `js/main.js` the page: which place or whom one looks at, and what is written.
+- `world.json` the two mountains as the page begins: world 1 after 133.6 days, shortly before a war. Made by `node clinkers/tools/grow.mjs 1 133.6`;
+  make it again after a change to how they live, and see that the war is still there (a test does).
+
+## Trying things
+
+- `node --test clinkers/tests/*.test.mjs` the society by itself, a few seconds.
+- `node clinkers/tools/alone.mjs` lets worlds run with nobody watching.
+- `node clinkers/tools/designs.mjs out` pictures of the bodies and the armour.
+
+## Not there yet
+
+The outside of the mountain, going in oneself (waits for the shared mover for caves), sounds of the work, and a place in Hinterland's land.

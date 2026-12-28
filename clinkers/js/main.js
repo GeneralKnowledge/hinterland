@@ -1,0 +1,400 @@
+// Clinkers: two mountains with somebody living in them. This page only watches: the rock is left out where it would be in the way, and time can go
+// faster. Nothing that is done here changes what they do. What every game shares is in base/.
+import { Stage } from 'base/stage.js';
+import { Shell } from 'base/shell.js';
+import { Sound } from 'base/sound.js';
+import { Bench, show } from 'base/bench.js';
+import { Tour } from 'base/tour.js';
+import * as THREE from 'base/vendor/three.module.min.js';
+import { Peaks } from './peaks.js';
+import { Teller } from './tell.js';
+import { Inside } from './inside.js';
+import { DAY } from './warren.js';
+import { C, W, H, D, metres } from './rock.js';
+
+const el = (html, parent = document.body) => {
+    const t = document.createElement('template');
+    t.innerHTML = html.trim();
+    return parent.appendChild(t.content.firstChild);
+  },
+  clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
+  HALL = {
+    hearth: 'Hearth',
+    forge: 'Forge',
+    furnace: 'Furnace',
+    nests: 'Nests',
+    cradle: 'The bed',
+    beds: 'Mushrooms',
+    hoard: 'What they are proud of',
+  },
+  SPEEDS = [1, 5, 20, 80];
+
+const stage = new Stage(document.getElementById('view'), { sample: () => 0, out: { h: 0, rock: 0, hue: 0 } }),
+  sound = new Sound(),
+  st = { x: 0, y: 0, z: 0, yaw: Math.PI, pitch: -0.35, far: 13, room: 4 }; // x, y, z: what one looks at; far: from how far away
+let peaks, tell, inside, w, chosen, follow = false, speed = 0, still = false; // prettier-ignore
+const own = { tGlow: { value: null }, uGlowSize: { value: new THREE.Vector3(1, 1, 1) }, uCut: { value: new THREE.Vector4() }, uHole: { value: new THREE.Vector3() } }, // prettier-ignore
+  zero = { x: 0, y: 0, z: 0 },
+  made = new Map();
+
+// ------------------------------------------------------------------ which mountain, and what is looked at
+function mountain(o) {
+  w = o;
+  choose(null);
+  if (inside) inside.group.visible = false;
+  inside = made.get(o.id);
+  if (!inside) {
+    made.set(o.id, (inside = new Inside(o, stage, own)));
+    stage.put(inside.group, zero, false);
+  }
+  inside.group.visible = true;
+  own.tGlow.value = inside.glow.tex;
+  stage.enter({
+    objects: [inside.group],
+    ambient: [0.085, 0.08, 0.085],
+    fog: [0.012, 0.011, 0.014],
+    thick: 0.004,
+    lamps: [],
+  });
+  hall(o.s.rooms[0]);
+  halls();
+  $name.textContent = o.s.called;
+}
+function look(p, far = st.far) {
+  Object.assign(st, { x: p[0], y: p[1], z: p[2], far });
+}
+function hall(r) {
+  const [x, y, z] = metres(r.at);
+  follow = false;
+  look([x, y + 0.8, z], 4 + r.half[0] * 0.45);
+  st.room = Math.max(r.half[0], r.half[1]) * C + 0.6;
+}
+function choose(p, go = true) {
+  chosen = p;
+  follow = !!p && go;
+  if (p) {
+    if (go) st.room = Math.min(st.room, 2.4);
+    if (go) st.far = Math.min(st.far, 5);
+    card();
+  } else $card.hidden = true;
+}
+
+// ------------------------------------------------------------------ what is written over the picture
+el(`<style>
+.over{position:fixed;z-index:2;color:var(--ink);text-shadow:0 1px 3px #000}.over[hidden]{display:none}
+#top{left:max(16px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));max-width:calc(100% - 130px);pointer-events:none}#top b{font-weight:400;font-size:24px;display:block;line-height:1.15}#top span{font-size:15px;opacity:.85}
+#card{left:max(12px,env(safe-area-inset-left));bottom:calc(128px + env(safe-area-inset-bottom,0px));width:min(400px,calc(100% - 24px));max-height:30vh;overflow:auto;background:#1b1210e0;padding:12px 16px;border-radius:12px;touch-action:pan-y;font-size:15px;line-height:1.3}#card h3{margin:0;font-weight:400;font-size:21px}#card i{font-style:normal;opacity:.8;display:block;margin-bottom:6px}#card p{margin:0 0 4px}
+#bar{left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));padding:0 12px;display:flex;flex-direction:column;gap:8px;pointer-events:none}#bar>div{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;pointer-events:auto;touch-action:pan-x}#bar button{flex:none;min-height:44px;font:inherit;font-size:16px;color:var(--ink);background:#1b1210cc;border:1px solid #e3b27c55;border-radius:22px;padding:6px 16px}#bar button[aria-pressed=true]{background:#e3b27c;color:#1b1210;text-shadow:none}
+#stick,#rest{display:none!important}body:not(.watching) .over{display:none!important}
+.told{padding:max(20px,env(safe-area-inset-top)) 20px 90px;position:fixed;inset:0;overflow:auto;background:#1b1210f5;z-index:5;touch-action:pan-y}.told>*{max-width:640px;margin-left:auto;margin-right:auto}.told h2{font-weight:400;margin-top:0}.told p{margin-top:0;margin-bottom:14px}.told small{opacity:.7;display:block;font-size:14px}.told button{position:fixed;right:20px;bottom:max(20px,env(safe-area-inset-bottom));min-height:44px;font:inherit;padding:6px 20px;border-radius:22px;border:0;background:#e3b27c;color:#1b1210}
+</style>`, document.head); // prettier-ignore
+const $top = el('<div id="top" class="over"><b></b><span></span></div>'),
+  $name = $top.firstChild,
+  $day = $top.lastChild,
+  $card = el('<div id="card" class="over" hidden></div>'),
+  $bar = el('<div id="bar" class="over"><div></div><div></div></div>'),
+  button = (parent, label, f, on) => {
+    const b = el('<button></button>', parent);
+    b.textContent = label;
+    b.onclick = () => (f(), marks());
+    if (on) b.on = on;
+    return b;
+  };
+const marks = () => {
+  for (const b of $bar.querySelectorAll('button')) if (b.on) b.setAttribute('aria-pressed', b.on());
+};
+function halls() {
+  const l = $bar.children[0];
+  l.textContent = '';
+  const n = {};
+  for (const r of w.s.rooms) {
+    n[r.kind] = (n[r.kind] ?? 0) + 1;
+    button(l, HALL[r.kind] + (n[r.kind] > 1 ? ' ' + n[r.kind] : ''), () => (choose(null), hall(r)));
+  }
+  l.many = w.s.rooms.length;
+}
+button($bar.children[1], 'Somebody else', () => {
+  const l = w.s.people.filter(p => p.act && p !== chosen && !out(p)),
+    busy = l.filter(p => !['sit', 'sleep', 'stand', 'eat', 'gaze'].includes(p.act.k)),
+    q = busy.length && Math.random() < 0.8 ? busy : l;
+  if (q.length) choose(q[Math.floor(Math.random() * q.length)]);
+});
+button($bar.children[1], 'What happened', () => shell.aside(told()));
+const $fast = button(
+  $bar.children[1],
+  'Time ×1',
+  () => ((speed = (speed + 1) % SPEEDS.length), ($fast.textContent = 'Time ×' + SPEEDS[speed])),
+);
+const $other = button($bar.children[1], 'The other mountain', () => {
+  mountain(peaks.other(w));
+  $other.textContent = 'To ' + peaks.other(w).s.called;
+});
+// The history of a mountain, newest first, each thing with what led to it.
+function told() {
+  const e = el('<section class="told"><h2></h2><div></div><button>Back</button></section>');
+  e.hidden = true;
+  e.children[0].textContent = 'What happened in ' + w.s.called;
+  e.children[2].onclick = () => shell.play();
+  return {
+    el: e,
+    start() {
+      e.hidden = false;
+      const said = new Set();
+      for (const { e: q, day } of tell.news(w, 160, 2)) {
+        if (['hall', 'risen', 'fitted', 'died'].includes(q.kind) && q.why.length < 1) continue;
+        if (said.has(q.id)) continue; // a story already told is not told again by itself
+        const led = tell.chain(q, 5),
+          t = led.some(o => o !== q && said.has(o.id)) ? tell.line(q) : tell.story(q, 5);
+        for (const o of led) said.add(o.id);
+        const p = el('<p><small></small><span></span></p>', e.children[1]),
+          ago = Math.floor(w.day - day);
+        p.firstChild.textContent = ago < 1 ? 'Today' : ago < 2 ? 'Yesterday' : ago + ' days ago';
+        p.lastChild.textContent = t;
+        if (e.children[1].children.length > 40) break;
+      }
+    },
+    stop: () => e.remove(),
+  };
+}
+let shownCard = '';
+function card() {
+  if (!chosen) return;
+  const q = tell.person(w, chosen),
+    t = [q.name, q.what, ...q.lines].join('|');
+  if (t === shownCard && !$card.hidden) return;
+  shownCard = t;
+  $card.textContent = '';
+  el('<h3></h3>', $card).textContent = q.name;
+  el('<i></i>', $card).textContent = q.what[0].toUpperCase() + q.what.slice(1);
+  for (const l of q.lines) el('<p></p>', $card).textContent = l;
+  $card.hidden = false;
+}
+
+// ------------------------------------------------------------------ one frame
+const out = p => ['wood', 'slag'].includes(p.act?.k) && w.s.now > p.act.t0 + p.act.walk; // outside, where this page does not look
+const ball = new THREE.Frustum(),
+  m4 = new THREE.Matrix4(),
+  round = new THREE.Sphere(new THREE.Vector3(), 1.2);
+// Somebody out of the picture, or on the side that is cut away, need not be drawn. It goes by the picture before this one.
+function hides(p) {
+  const u = own.uCut.value;
+  round.center.set(p[0] - stage.eye.x, p[1] - stage.eye.y, p[2] - stage.eye.z);
+  return p[0] * u.x + p[1] * u.y + p[2] * u.z > u.w + 1.2 || !ball.intersectsSphere(round);
+}
+let tick = 0,
+  low = 0; // how far the picture is moved up, to leave room for what is written about somebody
+function update(dt) {
+  if (!still) peaks.advance(peaks.now + (dt * SPEEDS[speed]) / DAY, 7);
+  inside.out = out;
+  inside.hides = hides;
+  ball.setFromProjectionMatrix(m4.multiplyMatrices(stage.cam.projectionMatrix, stage.cam.matrixWorldInverse));
+  if (chosen && (chosen.gone || !w.s.people.includes(chosen))) choose(null);
+  const eye = stage.eye;
+  inside.update(dt, [st.x, st.y, st.z], 4);
+  if (follow && chosen) {
+    const q = inside.seen.find(o => o.p === chosen);
+    if (q) {
+      const k = 1 - Math.exp(-dt * 5);
+      st.x += (q.at[0] - st.x) * k;
+      st.y += (q.at[1] - st.y) * k;
+      st.z += (q.at[2] - st.z) * k;
+    }
+  }
+  const c = Math.cos(st.pitch);
+  Object.assign(eye, { x: st.x + Math.sin(st.yaw) * c * st.far, y: st.y - Math.sin(st.pitch) * st.far, z: st.z + Math.cos(st.yaw) * c * st.far, yaw: st.yaw, pitch: st.pitch, roll: 0 }); // prettier-ignore
+  low += ((chosen ? 0.24 : 0.08) - low) * (1 - Math.exp(-dt * 4));
+  const q = low * st.far * (innerWidth < innerHeight ? 1 : 0.6);
+  eye.x += Math.sin(st.yaw) * Math.sin(st.pitch) * q;
+  eye.y -= c * q;
+  eye.z += Math.cos(st.yaw) * Math.sin(st.pitch) * q;
+  // whatever stands between the eye and the place it looks at is left out
+  const d = [Math.sin(st.yaw) * c, -Math.sin(st.pitch), Math.cos(st.yaw) * c];
+  own.uCut.value.set(...d, d[0] * st.x + d[1] * st.y + d[2] * st.z + Math.min(st.room, st.far * 0.8));
+  stage.U.uTime.value += dt;
+  stage.exposure = stage.U.uExp.value = 1.35;
+  if ((tick -= dt) < 0) {
+    tick = 0.4;
+    card();
+    const h = (w.day % 1) * 24;
+    $day.textContent = `${w.own.length} of them. Day ${Math.floor(w.day)}, ${w.night ? 'night' : h < 10 ? 'morning' : h < 14 ? 'midday' : 'afternoon'} outside`;
+    if ($bar.children[0].many !== w.s.rooms.length) halls();
+  }
+}
+const draw = full => stage.draw(0, { full });
+
+// ------------------------------------------------------------------ fingers and mouse
+const view = document.getElementById('view'),
+  at = new Map();
+let moved = 0;
+view.addEventListener('pointerdown', e => {
+  if (!shell.playing) return;
+  at.set(e.pointerId, [e.clientX, e.clientY]);
+  if (at.size === 1) moved = 0;
+  view.setPointerCapture?.(e.pointerId);
+});
+view.addEventListener('pointermove', e => {
+  const o = at.get(e.pointerId);
+  if (!o || !shell.playing) return;
+  const n = [e.clientX, e.clientY],
+    dx = n[0] - o[0],
+    dy = n[1] - o[1],
+    slide = (a, b) => {
+      const k = (st.far * 1.1) / innerHeight;
+      follow = false;
+      st.x -= Math.cos(st.yaw) * a * k;
+      st.z += Math.sin(st.yaw) * a * k;
+      st.y += b * k;
+    };
+  moved += Math.hypot(dx, dy);
+  if (at.size === 1) {
+    if (e.shiftKey || e.buttons === 2) slide(dx, dy);
+    else {
+      st.yaw -= dx * 0.006;
+      st.pitch = clamp(st.pitch - dy * 0.005, -1.5, 0.5);
+    }
+  } else if (at.size === 2) {
+    const q = [...at.entries()].find(([i]) => i !== e.pointerId)[1],
+      a = Math.hypot(o[0] - q[0], o[1] - q[1]),
+      b = Math.hypot(n[0] - q[0], n[1] - q[1]);
+    st.far = clamp((st.far * a) / Math.max(20, b), 1.4, 45);
+    slide(dx / 2, dy / 2);
+  }
+  at.set(e.pointerId, n);
+  st.x = clamp(st.x, 0, W * C);
+  st.y = clamp(st.y, 0, H * C);
+  st.z = clamp(st.z, 0, D * C);
+});
+const up = e => {
+  if (at.delete(e.pointerId) && !at.size && moved < 9 && shell.playing && e.type === 'pointerup')
+    tap(e.clientX, e.clientY);
+};
+view.addEventListener('pointerup', up);
+view.addEventListener('pointercancel', up);
+view.addEventListener('contextmenu', e => e.preventDefault());
+view.addEventListener('wheel', e => (st.far = clamp(st.far * Math.exp(e.deltaY * 0.001), 1.4, 45)), {
+  passive: true,
+});
+const v3 = new THREE.Vector3();
+function tap(x, y) {
+  let b = null,
+    n = 46;
+  for (const o of inside.seen) {
+    v3.set(o.at[0] - stage.eye.x, o.at[1] - stage.eye.y, o.at[2] - stage.eye.z).project(stage.cam);
+    if (v3.z > 1) continue;
+    const d = Math.hypot((v3.x * 0.5 + 0.5) * innerWidth - x, (0.5 - v3.y * 0.5) * innerHeight - y);
+    if (d < n) {
+      n = d;
+      b = o.p;
+    }
+  }
+  choose(b);
+}
+
+// ------------------------------------------------------------------ title, menu and saving
+const shell = new Shell({
+  id: 'clinkers-1',
+  title: 'Clinkers',
+  line: 'Two mountains, and somebody is living in them.',
+  touchHow: 'Drag to turn, pinch to come closer, two fingers to move. Tap one of them to follow it.',
+  keysHow: 'Drag to turn, wheel to come closer, right button to move. Click one of them to follow it.',
+  rest: false,
+  look() {},
+  onPlay() {
+    document.body.classList.add('watching');
+    document.exitPointerLock?.();
+    sound.vol = shell.prefs.vol;
+    sound.start();
+    sound.mute(false);
+  },
+  onPause: () => (sound.mute(true), document.body.classList.remove('watching')),
+  report: () => stage.report(),
+  test: () => tester,
+  extras: [
+    {
+      label: 'For testing',
+      fold: true,
+      buttons: [['Speed test', () => setTimeout(() => show(bench).then(() => shell.pause()), 50)]],
+    },
+  ],
+});
+shell.onVolume = v => sound.setVolume(v);
+shell.state = () => ({ ...st, w: w.id, world: peaks.save() });
+const born = await (await fetch(new URL('../world.json', import.meta.url))).json();
+function begin(world) {
+  for (const i of made.values()) i.group.removeFromParent();
+  made.clear();
+  inside = null;
+  peaks = new Peaks({}, structuredClone(world));
+  tell = new Teller(peaks);
+}
+const s = shell.load(),
+  saved = !!s?.world?.warrens;
+begin(saved ? s.world : born);
+mountain((saved && peaks.by(s.w)) || peaks.list[0]);
+$other.textContent = 'To ' + peaks.other(w).s.called;
+function settle() {
+  inside.next = 0;
+  update(0);
+  while (!inside.skin.update(50));
+  update(0);
+  draw(true);
+}
+settle();
+
+const place = (name, set) => ({ name, go: 'stay', set: () => (set(), settle()) }),
+  first = k => w.s.rooms.find(r => r.kind === k) ?? w.s.rooms[0];
+const scenes = [
+  place(
+    'The hearth',
+    () => (choose(null), hall(first('hearth')), Object.assign(st, { yaw: Math.PI, pitch: -0.35 })),
+  ),
+  place(
+    'The whole mountain',
+    () => (
+      choose(null),
+      Object.assign(st, { x: (W * C) / 2, y: 6, z: (D * C) / 2, yaw: 2.6, pitch: -0.5, far: 34, room: 30 })
+    ),
+  ),
+  place('A forge', () => (choose(null), hall(first('forge')), Object.assign(st, { yaw: 2.4, pitch: -0.3 }))),
+  place('Somebody at work', () =>
+    choose(
+      w.s.people.find(p => ['dig', 'smelt', 'forge', 'cook', 'tend'].includes(p.act?.k)) ?? w.s.people[0],
+    ),
+  ),
+];
+const bench = new Bench({ stage, scenes, update, draw, keep: () => ((was => () => (Object.assign(st, was), settle()))({ ...st })) }), // prettier-ignore
+  tester = new Tour({ game: 'clinkers', shell, bench, at: () => [st.x, st.z] });
+const again = () => {
+  begin(born);
+  mountain(peaks.list[0]);
+  settle();
+};
+window.game = {
+  tester,
+  bench,
+  st,
+  stage,
+  shell,
+  update,
+  draw,
+  settle,
+  peaks: () => peaks,
+  inside: () => inside,
+  choose,
+  tap,
+  still: v => (still = v),
+};
+shell.open({
+  saved,
+  go: 'Watch',
+  home: 'To the hearth',
+  onAgain: again,
+  onHome: () => (choose(null), hall(w.s.rooms[0])),
+});
+if (!window.BASE_TEST)
+  stage.run(dt => {
+    if (!shell.paused) {
+      update(dt);
+      draw(false);
+    }
+  });

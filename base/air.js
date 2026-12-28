@@ -161,6 +161,7 @@ export class Skies {
     this.left = 260;
     this.wet = 0;
     this.held = false;
+    this.dry = false; // while this is so, no rain comes by itself
     stage.U.uCover.value.set(0.4, high, Math.random(), Math.random());
     this.rain = new Rain(stage);
     this.quality = 1;
@@ -194,6 +195,7 @@ export class Skies {
                   ? 'storm'
                   : 'rain'
                 : 'misty';
+      if (this.dry && KINDS[this.kind].rain) this.kind = 'clear';
       this.left = 180 + 260 * Math.random();
     }
     for (const q in now) now[q] += ((to[q] ?? 0) - now[q]) * k;

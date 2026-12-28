@@ -117,6 +117,14 @@ export class People {
           z = m.z - Math.cos(m.yaw) * b;
         return [x + Math.cos(m.yaw) * c, z - Math.sin(m.yaw) * c, 0, side ? [x, z] : null];
       }
+      // A few of them in a ring at the edge of the clearing, each looking to the middle. to: which ring; side: the how many-th of how many, as a part of 1.
+      case 'gathering': {
+        const b = to * 2.4,
+          c = side * 6.283,
+          m = [Math.cos(b) * 27, Math.sin(b) * 27],
+          q = 2.6;
+        return [m[0] + Math.cos(c) * q, m[1] + Math.sin(c) * q, 0, m];
+      }
       default:
         return [Math.cos(a) * 9, Math.sin(a) * 9, 0];
     }

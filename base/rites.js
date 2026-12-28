@@ -77,8 +77,8 @@ const GIFTS = ['bread', 'milk', 'eggs', 'coin', 'hen'], // in the order in which
     miller: { to: ['wind', 'lake'], act: ['turn'] },
     weaver: { to: ['tree', 'moon'], act: ['tie', 'sing'] },
     innkeeper: { to: ['fire', 'dead'], act: ['sing', 'drum'] },
-    guard: { to: ['stone', 'raven'], act: ['silence', 'walk'] },
-    merchant: { to: ['stone', 'sun'], act: ['bury'] },
+    guard: { to: ['raven', 'moon'], act: ['silence', 'walk'] },
+    merchant: { to: ['wind', 'sun'], act: ['bury'] },
   };
 
 function pick(draw, l) {
@@ -101,7 +101,7 @@ export function begin(draw, wish, of = {}, was = null) {
       ...(t.to ?? []).map(k => [k, 2.2]),
       ['dead', wish === 'grief' ? 9 : of.dead ? 1.5 : 0],
       ['moon', of.moon === 0 ? 1.8 : 0.2],
-      ['wolf', of.winter ? 1.2 : 0],
+      ['wolf', of.winter ? 1.6 : 0],
       ['fire', of.winter ? 0.9 : 0],
       ['lake', wish === 'rain' ? 0.8 : 0],
       ['sun', wish === 'harvest' ? 0.8 : 0],

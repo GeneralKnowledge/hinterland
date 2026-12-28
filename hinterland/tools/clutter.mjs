@@ -1,6 +1,6 @@
 // How much lies about, and what becomes of it: node hinterland/tools/clutter.mjs [count] [visit] [heaps]
 // count: broken carts after six years in three worlds, and man-made things beside the roads today, in two years and in six, against the same
-// places if nobody ever came for any of it. visit: somebody comes for a cart and for something by the road, and carries it home; it can be
+// places if nobody ever came for any of it, and how many of them stay for good. visit: somebody comes for a cart and for something by the road, and carries it home; it can be
 // broken up instead, but not while a story needs it. heaps: every village and hamlet has its rubbish heap, on free ground. LOOK=folder keeps pictures.
 import path from 'node:path';
 import fs from 'node:fs';
@@ -27,7 +27,8 @@ if (want('count')) {
       lost.kind === 'cart' && (w.leave(f.x, f.z), (most = Math.max(most, w.all.length)));
     t.advance(6 * YEAR);
     const { lost } = t.s.tally;
-    say(w.all.length < 8, `world ${seed}, after six years: ${lost} carts robbed, ${w.all.length} of them still lying, never more than ${most} at once`); // prettier-ignore
+    const stay = w.all.filter(o => o.stays).length;
+    say(w.all.length - stay < 8 && stay > 12 && most < 70, `world ${seed}, after six years: ${lost} carts robbed; ${stay} have grown into the place, ${w.all.length - stay} still wait for somebody, never more than ${most} in all`); // prettier-ignore
   }
 }
 if (want('visit') || want('heaps') || want('count')) {
@@ -99,12 +100,13 @@ if (want('visit') || want('heaps') || want('count')) {
       const count = (l, day) => {
         passing.day = () => day;
         t.cells.clear();
-        const n = l.reduce((v, [x, z]) => v + t.near(x, z, 60).filter(o => sortOf(o.kind.split(' ')[0])).length, 0); // prettier-ignore
-        return +(n / l.length).toFixed(1);
+        const all = l.flatMap(([x, z]) => t.near(x, z, 60).filter(o => o.turn === -1 || sortOf(o.kind.split(' ')[0]))), // prettier-ignore
+          part = v => +(v.length / l.length).toFixed(1);
+        return { all: part(all), stay: part(all.filter(o => o.turn === -1)), ids: all.filter(o => o.turn === -1).map(o => o.id).join() }; // prettier-ignore
       };
       const out = Object.entries(spots).map(([k, l]) => {
         passing.of = null;
-        const before = count(l, now);
+        const before = count(l, now).all;
         passing.of = of;
         return { k, n: l.length, before, after: [0, 192, 576].map(d => count(l, now + d)) };
       });
@@ -112,7 +114,7 @@ if (want('visit') || want('heaps') || want('count')) {
       t.cells.clear();
       return out;
     }))
-      say(Math.max(...r.after) < 0.75 * r.before, `${r.k}: ${r.before} things within 60 m before, now ${r.after[0]}; in two years ${r.after[1]}, in six ${r.after[2]} (${r.n} places)`); // prettier-ignore
+      say(r.after.every(a => a.all < 0.95 * r.before && a.stay > 0.25 * r.before && a.ids === r.after[0].ids), `${r.k}: ${r.before} things within 60 m before, now ${r.after[0].all}, in two years ${r.after[1].all}, in six ${r.after[2].all}; ${r.after[2].stay} of them are the same ones all along (${r.n} places)`); // prettier-ignore
   if (want('visit')) {
     // a cart left by the road near a village in the forest
     const v = await p.evaluate(() => {
@@ -127,7 +129,7 @@ if (want('visit') || want('heaps') || want('count')) {
           if (!best || d < best.d) best = { x, z, d };
         }
       const o = (window.o = wrecks.leave(best.x + 3.4, best.z + 2, { from: n.id })),
-        q = (window.q = wrecks.plan(o)),
+        q = (delete o.stays, (window.q = wrecks.plan(o))),
         [x, z] = free(o.x, o.z, 7.5);
       window.at = [x, z];
       stand(x, z, o.x, o.z);
@@ -177,6 +179,7 @@ if (want('visit') || want('heaps') || want('count')) {
         had = g.ledger.deeds({ kind: 'salvaged' }, 1)[0];
       // the traveller is quicker with the next one, unless a story needs it
       const c = g.roads.wrecks.leave(g.st.x + 1, g.st.z, {});
+      delete c.stays;
       g.roads.tend(9, true);
       const hand = () => g.salvage.hands(g.st).find(h => h.label.startsWith('Break')),
         { list } = g.errands,

@@ -242,7 +242,12 @@ export class Outskirts extends Part {
     this.villages = homes;
     this.homes = new Homes(stage, { homes: [], sample, road });
     this.things = new Litter(stage, this.homes.mat);
-    this.middens = new Middens(this.homes, { villages: homes, road, date: g.date });
+    this.middens = new Middens(this.homes, {
+      villages: homes,
+      road,
+      date: g.date,
+      built: id => this.commons.there.get(id),
+    });
     this.habitats = new Habitats(stage, this.homes.mat, {
       road,
       busy: (x, z) =>

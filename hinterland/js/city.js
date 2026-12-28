@@ -20,6 +20,7 @@ import { crooked, door as planks, shutters, boards, board, keepsakes } from 'bas
 import { Quarter } from './quarter.js';
 import { StreetLife } from './street/street.js';
 import { Places } from './places.js';
+import { Hall, COURT } from './court.js';
 
 const TAU = Math.PI * 2,
   wrap = a => a - TAU * Math.round(a / TAU),
@@ -947,11 +948,13 @@ function along(W) {
 const ROLES = { 999: 'ruler', 998: 'commander' },
   STORE = (2.5 * TAU) / 8,
   SEAT = TAU / 8;
+for (const i in COURT) ROLES[i] = COURT[i].role; // the ministers (court.js)
 for (let i = 0; i < 4; i++) {
   ROLES[990 + i] = 'by the ruler';
   ROLES[994 + i] = 'by the armoury';
 }
 function office(m, k) {
+  if (m.i in COURT) return Hall.spot(m.role, k, SLOT, at);
   const part = (((k * SLOT) % 1) + 1) % 1,
     night = part > 0.66 && part < 0.97,
     j = m.i & 1 ? 1 : -1,
@@ -1009,6 +1012,7 @@ export class City extends Part {
     this.eye = stage.eye;
     this.things = [];
     this.places = new Places(this);
+    this.hall = new Hall(this);
     this.grid = new Map();
     this.built = false;
     this.folk = [];
@@ -1352,7 +1356,7 @@ export class City extends Part {
       else if (d < 70 || dx * fx + dz * fz > 0) this.#afar(m, o, T);
     };
     for (const m of this.folk) {
-      if (m.moved || (reign && m.role === 'ruler')) continue;
+      if (m.moved || m.gone || (reign && m.role === 'ruler')) continue;
       if (m.p.dead) {
         if (
           m.role === 'ruler' || m.role === 'commander'
@@ -1410,22 +1414,26 @@ export class City extends Part {
       e =
         m.role === 'ruler' || m.role === 'commander'
           ? trade.fell(side, m.role, 'you')
-          : this.g.ledger.note('murdered', Math.floor(this.now), C.x, C.z, {
-              by: 'you',
-              to: side,
-              name: m.p.name,
-              w: 1,
-            });
+          : m.i in COURT
+            ? trade.fell(side, trade.court(side).post(this.hall.has(m.role)) ?? m.role, 'you')
+            : this.g.ledger.note('murdered', Math.floor(this.now), C.x, C.z, {
+                by: 'you',
+                to: side,
+                name: m.p.name,
+                w: 1,
+              });
     void e;
     if (seen)
       trade.want(
         side,
         'you',
-        { ruler: 9, commander: 5 }[m.role] ?? (m.job === 'guard' ? 1.2 : 1.5),
+        { ruler: 9, commander: 5, regent: 7 }[m.role] ??
+          (m.i in COURT ? 4 : undefined) ??
+          (m.job === 'guard' ? 1.2 : 1.5),
         this.g.st.x,
         this.g.st.z,
       );
-    if (m.role) this.onFell?.(m.role, m.p.name, this);
+    if (m.role === 'ruler' || m.role === 'commander') this.onFell?.(m.role, m.p.name, this);
   }
   // The armoury, for whoever gets as far as its racks: [{ d, label, act }]
   hands(st) {
@@ -1454,6 +1462,8 @@ export class City extends Part {
         });
     }
     this.places.hands(st, l);
+    this.hall.hands(st, l);
+    this.hall.tellable(st, l);
     if (d > 6 || B.arms < 4) return l;
     const caught = w => {
       const g = this.people.list.filter(o => o.p.job === 'guard' && !o.dead && o.d < 32);
@@ -1544,6 +1554,10 @@ export class City extends Part {
       war = trade.atWar('throne', 'free'),
       R = B.ruler,
       one = l => l[Math.floor(hash(m.i, n, 948) * l.length)];
+    if (m.i in COURT) return this.hall.says(m.role, n);
+    const q = this.trade.court(this.side).regent;
+    if (m.role === 'ruler' && q)
+      return n ? `${q.name} says I may keep the dog.` : `I am not to say anything. You can ask ${q.name}.`;
     if (m.role === 'ruler')
       return n
         ? one([
@@ -1574,6 +1588,8 @@ export class City extends Part {
       ]);
     if (B.uproar > 0.4 && n % 2 === 0)
       return `${R?.name ?? 'Nobody'}. That is who we have now. ${R?.just > 0.62 ? 'It could be worse.' : R?.just < 0.33 ? 'It could not be worse.' : 'We will see.'}`;
+    const told = this.hall.gossip(m, n);
+    if (told) return told;
     if (war && hash(m.i, n, 951) < 0.4)
       return one([
         `My son has gone to fight ${other}.`,
@@ -1637,6 +1653,7 @@ export class City extends Part {
         m.p.born = -p.age;
       }
     }
+    this.hall.update(this.folk);
     this.#gate(dt, st, you, playing, far);
     if (far < WALL + 60) this.places.update(dt, day, st, playing);
     this.people.update(dt, day, st, playing);

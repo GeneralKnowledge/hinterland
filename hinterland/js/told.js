@@ -90,13 +90,62 @@ export function told(e, name, when) {
     case 'accused':
       return up(`${name(e.by)} found its dead, and the men of ${to} standing over them.`);
     case 'slain':
-      return up(`${e.name}, ${SEAT[e.what]} of ${to}, was killed by ${by}.`);
+      return up(`${e.name}, ${SEAT[e.what] ?? e.what} of ${to}, was killed by ${by}.`);
     case 'died':
-      return up(`${e.name}, ${SEAT[e.what]} of ${to}, died at ${e.age}.`);
+      return up(`${e.name}, ${SEAT[e.what] ?? e.what} of ${to}, died at ${e.age}.`);
     case 'overthrown':
       return up(`${e.by} put ${e.name} out and took ${to}.`);
     case 'crowned':
+      if (e.what === 'ruler' && e.child !== undefined)
+        return up(`${e.name}, who is ${e.child}, became ruler of ${name(e.by)}.`);
+      if (e.what === 'ruler' && e.maker) return up(`${e.name} became ruler of ${name(e.by)}. ${{ coin: `${e.maker} was paid for that, they say.`, kin: `${e.maker} saw to it, for the family.`, secret: `${e.maker} saw to it, and nobody knows why.` }[e.for] ?? HEIR.ruler[e.sort]}`); // prettier-ignore
       return up(`${e.name} became ${SEAT[e.what]} of ${name(e.by)}. ${HEIR[e.what][e.sort]}`);
+    case 'regent':
+      return up(`${e.name} is ${e.n}, so ${e.by} rules ${to} until that is old enough.`);
+    case 'gave it back':
+      return up(`${e.name} of ${to} came of age, and ${e.by} got up and gave ${e.name} the seat.`);
+    case 'kept the seals':
+      return up(`${e.name} of ${to} came of age. ${e.by} was very glad, and stayed.`);
+    case 'would be ruler':
+      return up(`${e.name} of ${to} came of age and told ${e.by} to go. ${e.won ? `${e.by} went, with one horse` : `It was ${e.name} who went`}.`); // prettier-ignore
+    case 'everybody knows':
+      return up(`in ${to} they no longer hide it: ${e.by} decides, and ${e.name} sits there.`);
+    case 'behind the seat':
+      return up(`it is ${e.by} who rules ${to} now, and not ${e.name}, if anybody had noticed.`);
+    case 'lost their hold':
+      return up(`nobody in ${to} waits for ${e.name}'s nod any more.`);
+    case 'stood up':
+      return up(`${e.by} of ${to} tried to be rid of ${e.name}${e.won ? ', and was' : ', and learnt who the guards listen to'}.`); // prettier-ignore
+    case 'would not go':
+      return up(`${e.name}, ${e.what} of ${to}, was told to go, and did not.`);
+    case 'found taking':
+      return up(`${e.by} found out what ${e.name}, ${e.what} of ${to}, had been taking.`);
+    case 'embezzled':
+      return up(`${e.name}, ${e.what} of ${to}, had been taking what was not theirs${e.of === 'you' ? ', and you said so' : ''}.`); // prettier-ignore
+    case 'dismissed':
+      return up(
+        `${e.name} is no longer ${e.what} of ${to}${e.gone ? ', and is not to be seen there again' : ''}.`,
+      );
+    case 'appointed':
+      return up(`${e.name} became ${e.what} of ${to}${{ kin: `. ${e.by ?? 'Somebody'} is a relative`, promise: ', as had been promised', paid: ', and it was not cheap' }[e.because] ?? ''}.`); // prettier-ignore
+    case 'bribed':
+      return up(`${by} gave ${e.name} of ${to} ${e.n} in coin.`);
+    case 'held back':
+      return up(`${e.name} shut the granary of ${to}, and it was not empty.`);
+    case 'opened the granary':
+      return up(`${e.name} opened the granary of ${to}. People cheered. Some of them had counted the days.`);
+    case 'sold it back':
+      return up(`${e.name} sold ${to} its own grain.`);
+    case 'fought over the seat':
+      return up(`${e.name} would not have ${e.by} as ruler of ${to}, and ${e.n} died of it.`);
+    case 'not paid':
+      return up(`the guard of ${to} had not been paid.`);
+    case 'word broken':
+      return up(`${e.by} of ${to} had promised the house of ${e.name} something, and forgot.`);
+    case 'married':
+      return up(`${e.by} and ${e.name} of ${to} married.`);
+    case 'house ended':
+      return up(`the last of the house of ${e.name} is gone from ${to}. ${e.by} has bought the doors.`);
     case 'hoard found':
       return up(`${by} opened a shed in ${to}, and ${e.name} had been keeping grain in it.`);
     case 'thief found':

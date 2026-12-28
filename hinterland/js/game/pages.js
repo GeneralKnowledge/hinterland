@@ -81,6 +81,8 @@ export function pages(g) {
       if (land.length) l.push({ head: 'On the land' }, ...land.map(text => ({ text })));
       const asked = errands.notes();
       if (asked.length) l.push({ head: 'What you have been asked' }, ...asked.map(text => ({ text })));
+      const hall = g.cities.flatMap(c => c.hall.notes(() => leaf.start()));
+      if (hall.length) l.push({ head: 'At court' }, ...hall);
       const wild = g.wild.notes();
       if (wild.length) l.push({ head: 'People of the wild' }, ...wild);
       l.push({ head: 'Who thinks what of you' });
@@ -126,6 +128,13 @@ export function pages(g) {
             'crowned',
             'slain',
             'overthrown',
+            'regent',
+            'would be ruler',
+            'gave it back',
+            'everybody knows',
+            'dismissed',
+            'opened the granary',
+            'fought over the seat',
             'died',
             'broken',
             'went over',

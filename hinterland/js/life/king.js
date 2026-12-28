@@ -8,11 +8,12 @@ import { dress } from '../wares.js';
 import { CITIES } from '../lands.js';
 import { D, wind } from '../asking.js';
 import { told } from '../told.js';
+import { POSTS } from 'base/court.js';
+import { YEAR } from 'base/world.js';
 
 const TAX = [0.12, 0.45, 0.9], // how greedy that makes one, as base/trade.js counts it
   ROADS = [0.2, 0.55, 0.9], // how just
   STANCE = [0.1, 0.5, 0.9], // how bold
-  WORTH = [0.35, 0.7, 1.2], // coin a day from each town that pays
   RIDE = 3, // what it costs a day to have guards on every road
   ARMS = 20,
   GIFT = 25,
@@ -62,7 +63,6 @@ export class King {
       side,
       was,
       is: rand(g.st.seed) < 0.5 ? 'uncle' : 'aunt',
-      chest: 40,
       tax: 1,
       roads: 1,
       stance: 1,
@@ -71,11 +71,13 @@ export class King {
       read: g.ledger.deeds({}, 1)[0]?.id ?? 0,
       court: [],
       last: {}, // when each kind of trouble was last heard, by kind and place
-      spared: {}, // towns that pay nothing, until when
       word: null, // where one has said one would go: { town, due }
       fallen: null,
     };
     trade.enthrone(side, { name, bold: STANCE[1], just: ROADS[1], greed: TAX[1] });
+    const { c } = trade.court(side);
+    c.chest = 40; // what was left
+    c.unpaid = 0;
     return o;
   }
 
@@ -83,6 +85,13 @@ export class King {
     Object.assign(this, { g, s, wait: 0, answer: null, sits: false });
     const { set } = g.roads.trade;
     this.kind = 'king';
+    this.room = null; // whose post one is looking at
+    if (s.chest !== undefined) {
+      // a game from before the city had a treasurer
+      Object.assign(this.C.c, { chest: s.chest, spared: s.spared });
+      delete s.chest;
+      delete s.spared;
+    }
     this.seat = set.nodes.find(n => n.id === set.sides[s.side].seat);
     this.at = CITIES.find(c => c.id === this.seat.id);
     this.home = { x: this.at.x, z: this.at.z };
@@ -104,6 +113,19 @@ export class King {
   }
   get S() {
     return this.trade.s.sides[this.s.side];
+  }
+  // The court (base/court.js), and what is in the chest and whom one has let off their taxes, which are kept there.
+  get C() {
+    return this.g.roads.trade.court(this.s.side);
+  }
+  get chest() {
+    return this.C.c.chest;
+  }
+  set chest(n) {
+    this.C.c.chest = n;
+  }
+  get spared() {
+    return (this.C.c.spared ??= {});
   }
   get K() {
     return this.trade.s.nodes[this.seat.id].stock;
@@ -148,7 +170,7 @@ export class King {
       { commander: C } = S,
       v = S.regard[this.rival],
       l = [
-        `You are ${s.name}, and since this morning you rule ${this.seat.name}. ${s.was}, your ${s.is}, had the seat before you and left it warm, and not much else: ${Math.floor(s.chest)} in coin, ${this.#bread()}, arms for ${Math.round(S.arms)}.`,
+        `You are ${s.name}, and since this morning you rule ${this.seat.name}. ${s.was}, your ${s.is}, had the seat before you and left it warm, and not much else: ${Math.floor(this.chest)} in coin, ${this.#bread()}, arms for ${Math.round(S.arms)}.`,
         `${own.length} towns answer to you. ${
           hungry.length
             ? `${hungry.map(n => n.name).join(' and ')} ${hungry.length > 1 ? 'are' : 'is'} going hungry.`
@@ -165,6 +187,12 @@ export class King {
               : 'Nobody has ever said anything against it, or for it.'
         }`,
       );
+    const T = this.C.holder('coin'),
+      E = this.C.holder('ear');
+    if (T && E)
+      l.push(
+        `${T.name} keeps the coin and ${E.name} keeps the door${this.C.kin(T, E) ? ', and they are related' : ''}. They were here before you, and know where everything is.`,
+      );
     l.push(
       `${this.called(this.rival)} ${v < -0.4 ? 'is only waiting for a reason' : v < -0.15 ? 'does not like you, and did not like your ' + s.is : 'has sent nobody, which is polite'}.`,
       'People come up in the morning. Sit, and hear them. What you order is done by carts and guards, on real roads, and may go wrong there.',
@@ -172,8 +200,18 @@ export class King {
     return l;
   }
   #bread() {
-    const n = Math.round(this.K.food / 11);
-    return n > 40 ? 'bread for the whole winter' : n < 2 ? 'hardly any bread' : `bread for ${n} days`;
+    // one is told what whoever keeps the granary says there is
+    const p = this.C.holder('grain'),
+      n = Math.round((this.K.food / 11) * (p && this.#sly(p) ? 1 + Math.min(1.2, p.took / 25) : 1));
+    return n > 25 ? 'bread for the whole winter' : n < 2 ? 'hardly any bread' : `bread for ${n} days`;
+  }
+  #sly(p) {
+    return p.greed > p.just && p.greed > 0.45 && p.took > 3;
+  }
+  // Does an order go the way it was given? Through somebody who is obeyed more than one is, and wants something else, it goes slowly, or not all of it goes.
+  #slips(post) {
+    const p = this.C.holder(post);
+    return p && this.C.hold(post) > 0.4 && (p.greed > p.just || this.C.house(p).mood < -0.2) ? p : null;
   }
   #own() {
     const { trade, s } = this;
@@ -230,7 +268,35 @@ export class King {
         at: [b.x, b.z],
         w: 1.7,
       });
+    this.#ofCourt(l, day, fresh);
+    // Whoever keeps the door decides who comes through it. What one is not told comes out later, by itself.
+    const E = this.C.holder('ear');
+    if (E && this.#sly(E) && this.C.hold('ear') > 0.25)
+      for (const q of [...l]) {
+        const bad = { bread: 'grain', robbed: 'roads', told: null, gift: null }[q.kind],
+          B = bad && this.C.holder(bad);
+        if (!B || !(this.C.kin(E, B) || this.C.tie(E.house, B.house) > 0.2 || B.greed > 0.6) || rand(day, q.key.length) > 0.5) continue; // prettier-ignore
+        l.splice(l.indexOf(q), 1);
+        s.last[q.key] = day;
+        (s.kept ??= []).push({ day, name: q.name, town: q.town, by: E.name });
+      }
     return l.sort((a, b) => b.w - a.w).slice(0, 4);
+  }
+  // What the court itself brings before one.
+  #ofCourt(l, day, fresh) {
+    const { C, S, s } = this,
+      { c } = C,
+      G = C.holder('guard');
+    if (G && !s.gift && day - s.since >= 1)
+      l.push({ kind: 'gift', key: 'gift', name: G.name, n: Math.round(8 + S.men * 0.12), w: 2.2 });
+    const T = c.told;
+    if (T && C.holder(T.post)?.id === T.of) l.push({ kind: 'told', key: 'told' + T.why, post: T.post, name: T.by, w: 2.6 }); // prettier-ignore
+    for (const h of C.houses)
+      if (h.mood < -0.4 && h.id !== C.ruler?.house && fresh('house' + h.id, 14)) {
+        const p = C.head(h);
+        if (p) l.push({ kind: 'house', key: 'house' + h.id, house: h.id, name: p.name, w: 1.3 - h.mood });
+        break;
+      }
   }
   // What each of them says, and what one can say to that: [label, f], where f gives back what comes of it.
   #hear(q) {
@@ -242,7 +308,7 @@ export class King {
       sour = by => (S.sour = clamp((S.sour ?? 0) + by, 0, 0.6)),
       feel = by => (trade.regard(s.side, this.rival, by), trade.regard(this.rival, s.side, by)),
       pay = (cost, f) => () => {
-        s.chest -= cost;
+        this.chest -= cost;
         return f();
       },
       come = [
@@ -266,9 +332,12 @@ export class King {
             K.food > 16 && [
               'Send a cart of it',
               () => {
-                const got = trade.relief(s.side, q.town, 18, 3);
-                if (!got) return 'The carts are ready, but no road goes there today.';
-                loyal(0.15);
+                const slow = this.#slips('grain'),
+                  got = trade.relief(s.side, q.town, slow ? 10 : 18, 3);
+                if (!got) return this.K.food < 11 ? 'They open the store for you. There is less in it than you were told. There is nothing to send.' : 'The carts are ready, but no road goes there today.'; // prettier-ignore
+                loyal(slow ? 0.08 : 0.15);
+                if (slow)
+                  return `You say eighteen sacks. ${slow.name} writes down eighteen. You count them as they go out through the gate, and it is ${got}.`;
                 return `A cart is loaded while you watch. ${got} sacks, and three guards. If it gets there, it will be spoken of. If it does not, that will be too.`;
               },
             ],
@@ -276,7 +345,7 @@ export class King {
             [
               'Let them keep what they owe, for thirty days',
               () => {
-                s.spared[q.town] = day + 30;
+                this.spared[q.town] = day + 30;
                 loyal(0.22);
                 N.stock.food += 4;
                 return '“Then we will eat the tax.” It is not quite a joke.';
@@ -312,7 +381,7 @@ export class King {
             [
               'Halve what the town pays',
               () => {
-                s.spared[q.town] = day + 40;
+                this.spared[q.town] = day + 40;
                 loyal(0.3);
                 return '“I will tell them you asked.”';
               },
@@ -340,12 +409,15 @@ export class King {
             S.men > 14 && [
               'Send the guard after them',
               () => {
-                trade.want(s.side, q.gang, 6, ...q.at);
-                loyal(0.12);
+                const slow = this.#slips('guard');
+                trade.want(s.side, q.gang, slow ? 1.5 : 6, ...q.at);
+                loyal(slow ? 0.05 : 0.12);
+                if (slow)
+                  return `“Of course,” says ${slow.name}. Towards evening a few of them stroll out of the gate. One has brought a chair.`;
                 return `${S.commander?.name ?? 'Somebody'} nods to somebody, who nods to somebody else. They go out through the gate before noon.`;
               },
             ],
-            s.chest >= 8 && [
+            this.chest >= 8 && [
               'Pay for what was lost: 8',
               pay(8, () => {
                 loyal(0.14);
@@ -371,6 +443,134 @@ export class King {
           ],
         };
       }
+      case 'gift':
+        return {
+          who: `${q.name}, who commands the guard`,
+          text: [
+            `When somebody new sits down here, the guard drinks to them. It is an old custom. ${s.was} knew it.`,
+            `It comes to ${q.n}. They stood very still for you, that morning. They could have stood somewhere else.`,
+          ],
+          replies: [
+            this.chest >= q.n && [
+              `Pay it: ${q.n}`,
+              pay(q.n, () => {
+                s.gift = 'paid';
+                sour(-0.2);
+                const h = this.C.house(this.C.holder('guard'));
+                if (h) h.mood = clamp(h.mood + 0.3, -1, 1);
+                return 'You hear them drink to you all night. They will know the way next time.';
+              }),
+            ],
+            this.chest >= q.n / 2 && [
+              `Half of it: ${Math.round(q.n / 2)}`,
+              pay(Math.round(q.n / 2), () => {
+                s.gift = 'half';
+                sour(0.06);
+                return `“Half,” says ${q.name}. “I will tell them it was meant kindly.”`;
+              }),
+            ],
+            [
+              'The guard is paid to guard',
+              () => {
+                s.gift = 'refused';
+                sour(0.2);
+                return `It is so quiet that you hear a buckle. “As you say,” says ${q.name}.`;
+              },
+            ],
+          ],
+        };
+      case 'told': {
+        const p = this.C.holder(q.post),
+          { title } = POSTS[q.post],
+          { told: T } = this.C.c ?? {},
+          done = () => (this.C.c.told = null);
+        if (!p || !T) return { who: q.name, text: ['It is nothing. It has seen to itself.'], replies: [['Good', () => (done(), 'They seem relieved, and so are you.')]] }; // prettier-ignore
+        return {
+          who: q.name === 'a clerk' ? 'A clerk, with ink on both hands' : q.name,
+          text: [
+            `It is about ${p.name}, your ${title}. I have the two books here. They ought to say the same.`,
+            `It is ${T.n}, or more. I would be glad if you did not say that it was I.`,
+          ],
+          replies: [
+            [
+              `Let it be judged`,
+              () => {
+                done();
+                const v = this.C.accuse(q.post, q.name, T.why);
+                return v === 'refused'
+                  ? `${p.name} is sent for, and told to go, and does not go. The guards at the door are studying the ceiling. Now you know.`
+                  : v === 'warned' || v === 'nothing'
+                    ? `The judge finds that it is a matter of handwriting. ${p.name} bows to you, on the way out, a little too low.`
+                    : this.C.holder(q.post) === p
+                      ? `${p.name} pays it back, and stays. Everybody has seen it.`
+                      : `${p.name} is out of the gate, or out of the post, before the bell. The house of ${this.C.house(p)?.name ?? p.name} does not come to supper.`;
+              },
+            ],
+            [
+              `Speak to ${p.name} alone`,
+              () => {
+                done();
+                const h = this.C.house(p),
+                  n = Math.min(h.coin, T.n * 0.6);
+                h.coin -= n;
+                this.chest += n;
+                p.took = 0;
+                this.C.angers(h, 0.15);
+                this.C.c.grip[q.post] *= 0.8;
+                return `Neither of you says the word. ${Math.round(n)} in coin is found behind a cupboard. ${p.name} will be careful for a while, or careful of you.`;
+              },
+            ],
+            [
+              'You have seen nothing',
+              () => {
+                done();
+                const h = this.C.house(p);
+                h.mood = clamp(h.mood + 0.3, -1, 1);
+                this.C.c.grip[q.post] = clamp(this.C.c.grip[q.post] + 0.1);
+                return `${cap(q.name)} shuts both books. By evening ${p.name} has heard how kind you were, and what it cost.`;
+              },
+            ],
+          ],
+        };
+      }
+      case 'house': {
+        const h = this.C.c.houses[q.house],
+          free = Object.keys(POSTS).find(k => !this.C.holder(k)),
+          one = h && this.C.members(h).find(p => this.C.candidates(free ?? 'ear').includes(p));
+        return {
+          who: `${q.name}, whose house has stood here longer than yours`,
+          text: [
+            'My father used to be asked. I notice that I am not asked.',
+            h?.coin > 60
+              ? 'We have a little put by, as you know. One likes to know what it is for.'
+              : 'We are not what we were. We remember who was there when it happened.',
+          ],
+          replies: [
+            free &&
+              one && [
+                `Make ${one.name} ${POSTS[free].title}`,
+                () => {
+                  this.C.appoint(free, one.id, 'promise');
+                  return `“${one.name} is quite able,” says ${q.name}, who seems to be hearing it for the first time.`;
+                },
+              ],
+            this.chest >= 12 && [
+              'A present, for the house: 12',
+              pay(12, () => {
+                if (h) Object.assign(h, { coin: h.coin + 12, mood: clamp(h.mood + 0.4, -1, 1) });
+                return '“That was not what I meant,” but it is taken.';
+              }),
+            ],
+            [
+              'You are being asked now. Go home',
+              () => {
+                if (h) this.C.angers(h, 0.2);
+                return `${q.name} goes home. There will be a light there tonight, and visitors.`;
+              },
+            ],
+          ],
+        };
+      }
       case 'arms':
         return {
           who: `${q.name}, who commands the guard`,
@@ -381,7 +581,7 @@ export class King {
             (S.sour ?? 0) > 0.3 ? 'I have asked before.' : 'I would not ask if it could wait.',
           ],
           replies: [
-            s.chest >= ARMS && [
+            this.chest >= ARMS && [
               `Pay the smiths: ${ARMS}`,
               pay(ARMS, () => {
                 S.arms = Math.min(170, S.arms + 28);
@@ -399,8 +599,9 @@ export class King {
             [
               `Tell ${q.name} to give up the command`,
               () => {
-                S.commander = null;
-                (S.empty ??= {}).commander = trade.day;
+                if (this.C.stays('guard'))
+                  return `${q.name} looks at you for a while. “No,” says ${q.name}. Nobody else in the room has heard anything, it seems.`;
+                this.C.dismiss('guard');
                 S.uproar = clamp(S.uproar + 0.3);
                 S.sour = 0;
                 return `A sword is put down on the steps, carefully. It takes three days to find somebody else, and until then the guard belongs to nobody.`;
@@ -436,7 +637,7 @@ export class King {
             `${O.ruler?.name ?? 'My city'} asks whether you want that.`,
           ],
           replies: [
-            s.chest >= GIFT && [
+            this.chest >= GIFT && [
               `Send ${q.name} home with a gift: ${GIFT}`,
               pay(GIFT, () => {
                 feel(0.22);
@@ -509,6 +710,7 @@ export class King {
       l = [],
       say = (text, small) => l.push({ text, small }),
       turn = () => this.leaf.start();
+    if (this.room) return this.#room(this.room, l, say, turn);
     if (this.answer) say(this.answer);
     else for (const e of this.#news()) say(e);
     const q = this.open ? s.court[0] : null;
@@ -536,14 +738,30 @@ export class King {
     else say(this.answer ? 'That was the last of them for today.' : 'Nobody is waiting.');
     l.push({ head: 'What you have' });
     say(
-      `${Math.floor(s.chest)} in coin, ${this.#bread()}, ${Math.round(S.men)} guards and arms for ${Math.round(S.arms)}.`,
+      `${Math.floor(this.chest)} in coin, ${this.#bread()}, ${Math.round(S.men)} guards and arms for ${Math.round(S.arms)}.`,
     );
     for (const n of this.#own()) {
       const N = trade.s.nodes[n.id];
       l.push({
         text: n.name,
         mark: N.loyal * 2 - 1,
-        small: `${Math.round(N.folk)} people${N.hunger > 0.5 ? ', starving' : N.hunger > 0.2 ? ', hungry' : ''}${s.spared[n.id] > this.g.date() ? ', paying nothing for now' : ''}`,
+        small: `${Math.round(N.folk)} people${N.hunger > 0.5 ? ', starving' : N.hunger > 0.2 ? ', hungry' : ''}${this.spared[n.id] > this.g.date() ? ', paying nothing for now' : ''}`,
+      });
+    }
+    l.push({ head: 'Your court' });
+    say('', 'Press a name to have a word about them.');
+    for (const k in POSTS) {
+      const p = this.C.holder(k);
+      l.push({
+        quiet: true,
+        act: [
+          `${cap(POSTS[k].title)}: ${p ? p.name : 'nobody'}`,
+          () => {
+            this.room = k;
+            this.answer = null;
+            turn();
+          },
+        ],
       });
     }
     const turnOf = (what, words) => {
@@ -624,6 +842,85 @@ export class King {
       });
     return l;
   }
+  // One post, and what one can do about it. One sees what anybody would who sits here: how long, whose family, and how they are spoken to; not what they are.
+  #room(k, l, say, turn) {
+    const { C, s } = this,
+      p = C.holder(k),
+      { title, of } = POSTS[k],
+      act = (label, f, stay = true) =>
+        l.push({
+          quiet: true,
+          act: [
+            label,
+            () => {
+              this.answer = f() ?? null;
+              if (!stay) this.room = null;
+              turn();
+            },
+          ],
+        });
+    l.push({ head: cap(title) });
+    if (this.answer) say(this.answer);
+    if (p) {
+      const h = C.house(p),
+        years = Math.floor((this.trade.day - (p.since ?? this.trade.day)) / YEAR),
+        grip = C.hold(k),
+        kin = Object.keys(POSTS).filter(q => q !== k && C.holder(q) && C.kin(p, C.holder(q)));
+      say(
+        `${p.name}, ${Math.floor(C.age(p))} years old, of the house of ${h.name}${h.id === C.ruler?.house ? ', which is your own' : ''}. ${years ? `${years === 1 ? 'A year' : `${years} years`} in the post.` : 'New in the post.'}`,
+        kin.length ? `A relative of your ${kin.map(q => POSTS[q].title).join(' and your ')}.` : undefined,
+      );
+      say(
+        grip > 0.65
+          ? `You ask something about ${of}, and they all look at ${p.name} before they answer.`
+          : grip > 0.35
+            ? `${cap(of)} does what you say, when ${p.name} has said it too.`
+            : `${cap(of)} does as you say.`,
+        h.mood < -0.3 ? `The house of ${h.name} has not been to see you for some time.` : h.coin > 110 ? `The house of ${h.name} has a new gate, with a lion on it.` : undefined, // prettier-ignore
+      );
+      if (this.chest >= 5 && k !== 'guard')
+        act('Have the books counted by somebody from outside: 5', () => {
+          this.chest -= 5;
+          C.angers(h, 0.08);
+          if (p.took > 5 && rand(Math.floor(this.g.date()), p.born) < 0.75) {
+            C.c.told = { post: k, of: p.id, by: 'a clerk', n: Math.round(p.took), day: s.day };
+            s.court.push({ kind: 'told', key: 'told', post: k, name: 'a clerk', w: 3 });
+            return 'The one from outside comes back pale, and would like to speak to you alone, when you hear people.';
+          }
+          return p.took > 2 ? 'There is a little missing. There is always a little missing.' : 'It is all there. The one from outside seems disappointed.'; // prettier-ignore
+        });
+      act(`Tell ${p.name} to give it up`, () => {
+        if (C.stays(k))
+          return `${p.name} thanks you for your concern, and goes on writing. You look round for somebody to say it again to, and find nobody who has heard it.`;
+        C.dismiss(k);
+        if (k === 'guard') this.S.uproar = clamp(this.S.uproar + 0.3);
+        return `${p.name} puts the keys on the table, one at a time.`;
+      });
+    } else {
+      say('Nobody has the post. Somebody will, before long, whether you choose or not.');
+      const all = C.candidates(k)
+        .sort((a, b) => b.skill + 0.4 * C.house(b).mood - a.skill - 0.4 * C.house(a).mood)
+        .filter((p, i, l) => l.findIndex(q => q.house === p.house) === i)
+        .slice(0, 4);
+      for (const q of all) {
+        const h = C.house(q);
+        act(`Give it to ${q.name}, of the house of ${h.name}`, () => {
+          C.appoint(k, q.id);
+          return `${q.name} is ${title} from this morning. ${q.skill > 0.6 ? 'The first question is a good one.' : q.skill < 0.35 ? 'The first question is where to sit.' : 'There are no questions.'}`;
+        });
+        l.push({
+          text: '',
+          small: [
+            h.id === C.ruler?.house ? 'Your own family.' : h.coin > 80 ? 'From money.' : 'Not from money.',
+            q.skill > 0.6 ? 'Said to be able.' : q.skill < 0.35 ? 'Said to be pleasant.' : '',
+            h.mood < -0.3 ? 'The family does not like you.' : '',
+          ].join(' '),
+        });
+      }
+    }
+    act('Back', () => null, false);
+    return l;
+  }
   // Orders that stand are how the ruler is, for the world.
   #set() {
     const { s, S } = this;
@@ -639,6 +936,7 @@ export class King {
           e =>
             e.id > s.read &&
             e.w > 0 &&
+            !e.quiet &&
             (e.by === s.side || e.to === s.side || trade.s.nodes[e.to]?.side === s.side) &&
             !['sent', 'marched', 'asked'].includes(e.kind),
         )
@@ -666,6 +964,7 @@ export class King {
     Object.assign(st, { x: p.x, z: p.z, yaw: Math.atan2(this.at.x - p.x, this.at.z - p.z) });
     one.place(st, st.yaw);
     this.sits = true;
+    this.room = null;
     this.answer = null;
     this.sure = false;
     this.g.shell.aside(this.leaf);
@@ -723,13 +1022,9 @@ export class King {
       day = Math.floor(g.date());
     while (s.day < day) {
       s.day++;
-      for (const n of this.#own()) {
-        const N = trade.s.nodes[n.id];
-        if (!(s.spared[n.id] > s.day)) s.chest += WORTH[s.tax] * (1 - N.hunger) * (N.loyal > 0.15 ? 1 : 0.3);
-      }
-      s.chest -= s.roads === 2 ? RIDE : 0;
-      if (s.chest < 0) {
-        s.chest = 0;
+      this.chest -= s.roads === 2 ? RIDE : 0;
+      if (this.chest < 0) {
+        this.chest = 0;
         s.roads = 1;
         this.#set();
       }
@@ -746,6 +1041,17 @@ export class King {
         N.loyal = clamp(N.loyal - 0.3);
         this.tell(`They waited for you in ${this.called(s.word.town)}. Somebody had swept the street.`);
         s.word = null;
+      }
+      for (const q of (s.kept ?? []).filter(q => s.day - q.day > 3)) {
+        s.kept.splice(s.kept.indexOf(q), 1);
+        this.tell(`Somebody by the gate: “${q.name} from ${this.called(q.town)} stood at your door for a whole day. ${q.by} said that you were ill.”`); // prettier-ignore
+      }
+      const B = this.C.who(this.C.c.behind?.id);
+      if (B && s.day - (s.last.behind ?? -99) > 12) {
+        s.last.behind = s.day;
+        this.tell(
+          `You gave an order this morning. Everybody in the room looked at ${B.name}, and then began.`,
+        );
       }
       if (s.day === day) {
         s.court = this.#matters();
@@ -869,7 +1175,7 @@ export class King {
       ];
     const l = [
       `You are ${s.name}, and you rule ${this.seat.name}. There ${s.court.length === 1 ? 'is one person' : `are ${s.court.length} people`} waiting to be heard.`,
-      `${Math.floor(s.chest)} in coin, ${Math.round(S.men)} guards.`,
+      `${Math.floor(this.chest)} in coin, ${Math.round(S.men)} guards.`,
     ];
     if (s.word)
       l.push(

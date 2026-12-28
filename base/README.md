@@ -57,7 +57,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `people.js`, `crowd.js` | Its people as someone walking past sees them, up to 80 at once in one draw call. `people.led = { has(world, p), show(add) }` takes over those who are not at home because they go with somebody |
 | `realms.js` | Living worlds side by side without end: opened as someone comes near, kept as they were when they leave, saved with the game |
 | `lanes.js` | Ways between places that find the easy ground, and the level ground places stand on |
-| `drinkers.js` | A herd in dry country that walks to water early and late, in single file, one on guard; leaps away from whoever comes near. `hinterland/js/watering.js` is the example |
+| `drinkers.js` | A herd in dry country that walks to water early and late, in single file, one on guard; leaps away from whoever comes near. Given `trees` it eats from them and lies under them, given a `kite` it can be driven into an old stone trap, and with `hunt` it can be killed. `hinterland/js/watering.js` is the example |
 | `foliage.js` | The year as growing things show it: leaves that turn and fall, pale reeds, fresh green, and how high still water stands. `foliage(u, uYear.value)` once a day; left alone it is always summer |
 | `overwater.js` | Midges in columns over water, and dragonflies that hang and dart |
 | `where.js` | Several games on one map: where each begins, what ground is its own, and whose ground runs into it |

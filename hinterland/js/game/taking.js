@@ -20,6 +20,14 @@ export function taking(g) {
     grasp = 0.2;
     hand = null;
     const { shot, short } = ARMS[st.sword];
+    if (st.savage) {
+      // hands and teeth: nothing that was made is of any use
+      for (const k of ['block', 'swap']) g.shell.offer(k, null);
+      const [o] = g.wild.hands(st).sort((a, b) => a.d - b.d);
+      hand = o ? { kind: 'do', ...o } : null;
+      g.shell.offer('take', o?.label ?? null);
+      return g.shell.offer('make', 'Howl');
+    }
     g.shell.offer('block', shot ? null : 'Block');
     g.shell.offer('swap', st.arms.length > 1 && !g.life.aboard ? short : null);
     if (inside()) return g.shell.offer('take', null);
@@ -93,6 +101,7 @@ export function taking(g) {
       ...(here(g.edge) ? g.healing.hands(st) : []),
       ...g.yard.hands(st),
       ...g.bees.hands(st),
+      ...g.wild.hands(st),
     ])
       if (o.d < best) {
         best = o.d;
@@ -113,6 +122,7 @@ export function taking(g) {
   }
   // What the Build button does: after dark a fire at once, by day whatever there is wood for.
   function make() {
+    if (st.savage) return g.wild.call();
     const l = craft.plans();
     if (craft.dark() > 0.4) return l[0].why ? g.shell.hint(l[0].why, 4) : l[0].act();
     g.shell.aside(g.plans);

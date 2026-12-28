@@ -206,6 +206,7 @@ export class Brawl {
       (crowds.get(f.foe) ?? crowds.set(f.foe, []).get(f.foe)).push([f.D - (f.turn ? 0.7 : 0), id, f]);
     }
     for (const l of crowds.values()) l.sort((a, b) => a[0] - b[0]).forEach(([, , f], i) => (f.turn = i < 2));
+    this.packs = people.packs(at, dt, st);
     for (const [id, f] of fray) this.#one(id, f, at.get(id), at, dt, st);
   }
   #foe(f, st, at) {
@@ -226,15 +227,18 @@ export class Brawl {
         ? o.gear
         : o.p.kit
           ? o.p.kit.gear
-          : hash(o.p.id, 5, 897) < 0.5
-            ? GEAR.sword
-            : GEAR.tool;
+          : o.world.def(o.p.folk).unarmed
+            ? GEAR.none
+            : hash(o.p.id, 5, 897) < 0.5
+              ? GEAR.sword
+              : GEAR.tool;
       f.vx = f.vz = 0;
       f.way = chance() < 0.5 ? -1 : 1;
       this.#legs(o, f);
     }
     f.tired = Math.max(0, (f.tired ?? 0) - dt * 0.16);
     for (const k of ['stun', 'open', 'sees', 'stung', 'hold', 'hop', 'shy']) if (f[k] > 0) f[k] -= dt;
+    if (this.packs.has(f)) return this.#hunts(f, o, this.packs.get(f), land);
     let foe = this.#foe(f, st, at);
     if (f.pick && f.mode === 'fight' && (!foe || (f.look = (f.look ?? 0) - dt) < 0)) {
       f.look = between(0.8, 1.6);
@@ -384,6 +388,28 @@ export class Brawl {
       kneel: w && f.kneel,
       lame: f.lame,
     });
+  }
+  // One of a pack, on all fours: pack.js has moved it already, together with the others. bit: its leap has just arrived.
+  #hunts(f, o, bit, land) {
+    const { people } = this;
+    people.hunted++;
+    f.vx = f.vz = 0;
+    f.blow = f.ward = f.once = null;
+    f.lands = 0;
+    Object.assign(o, {
+      x: f.x,
+      z: f.z,
+      y: land.up(f.x, f.z),
+      yaw: f.yaw,
+      sit: 0,
+      work: 0,
+      act: undefined,
+      call: 0,
+    });
+    Object.assign(o, { doing: 'fighting', fray: f.mode, fours: true, wind: f.wind, gear: GEAR.none });
+    Object.assign(o, { stung: f.stung > 0, jolt: f.jolt, blow: null, once: null, ward: null, kneel: false });
+    if (bit)
+      people.onBlow?.(o, 0.1 * (0.7 + 0.6 * chance()), { name: 'punch-cross', long: 0.6, high: 1.25, weight: 0.9, blunt: true, yaw: f.yaw }); // prettier-ignore
   }
   // Striking, and holding something up in between.
   #blows(o, f, foe, at, { D, A, off }, dt, st) {

@@ -59,7 +59,8 @@ const hamlet = (st, fits, garden) => () => {
     [x, z] = garden ? turn(p, -5.6, 14.5) : turn(o, 5, 17);
   return garden ? facing(x, z, p.x, p.z, -0.12) : facing(x, z, o.x - 2, o.z, -0.04);
 };
-export function stops({ st, deer, meeting, sands, woods, cities, roads, errands, cult }) {
+export function stops(g) {
+  const { st, deer, meeting, sands, woods, cities, roads, errands, cult } = g;
   const cart = () => {
       roads.advance();
       const l = roads.trade.s.parties
@@ -81,6 +82,18 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
       )[0];
       return g ? facing(g.x + 30, g.z + 24, g.x, g.z) : START();
     };
+  // On the next night when they gather; the days until then go by.
+  const wild = d => {
+    roads.advance();
+    const o = g.wild.best('wolf');
+    if (!o) return START();
+    st.T = o.day - st.era;
+    st.night = null;
+    roads.advance();
+    const { b } = o,
+      a = g.wild.yaw(b) + Math.PI * 0.86;
+    return facing(b.x + Math.sin(a) * d, b.z + Math.cos(a) * d, b.x, b.z, -0.02);
+  };
   const home = builtNear(...HOME, 10, 10)[0],
     R = realm(AT.ashlar[0] / REALM, AT.ashlar[1] / REALM),
     S = shire(AT.weald[0] / SHIRE, AT.weald[1] / SHIRE),
@@ -220,6 +233,8 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
       'the forest',
       [
         ...shireStops(S),
+        ['People of the wild, round their fire', () => wild(8)],
+        ['People of the wild, from the trees', () => wild(24)],
         ...cult.stops([S.X + SHIRE / 2, S.Z + SHIRE / 2]),
         ['A lake in the forest', lone('fish', o => o.lake.id !== 'lake', 2.4, 15)],
         ["A hunter's cabin", lone('hunt', o => o.trail, 0.5, 11, -0.04)],

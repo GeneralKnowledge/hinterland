@@ -3,7 +3,7 @@
 import { CITIES, LAKE, shares, ERG, ASHLAR, WEALD } from './lands.js'; // first, because it tells the lands where they lie
 import { hash } from 'base/random.js';
 import { realm, realmsNear } from 'ashlar/js/realm.js';
-import { shire, shiresNear, meresNear, brook } from 'weald/js/shire.js';
+import { shire, shiresNear, meresNear, fensNear, brook } from 'weald/js/shire.js';
 import { waysNear as woodWays } from 'weald/js/land.js';
 import { waysNear as sandWays } from 'ashlar/js/land.js';
 import { sites as ruins } from 'valley/js/land.js';
@@ -210,7 +210,13 @@ function draw() {
       o.ruins.some(q => Math.hypot(q.x - x, q.z - z) < (q.r ?? 12) + 52),
     );
   // Nor across a brook of the forest, which is easily missed because it is narrower than the steps in which the ground is looked at.
-  const across = (x, z) => shares(x, z)[WEALD] > 0.3 && brook(x, z).d < 34;
+  // Nor in a wet hollow, or where people cut through one.
+  const across = (x, z) =>
+    shares(x, z)[WEALD] > 0.3 && (brook(x, z).d < 34 || fensNear(x, z, 80).some(f => f.short));
+  // Nor does a farm's lane leave the road where those on foot are cutting off its bend.
+  const bent = q =>
+    shares(...q)[WEALD] > 0.3 &&
+    fensNear(...q, 220).some(f => f.short && D(q, f.from) + D(q, f.to) < 1.6 * D(f.from, f.to));
   for (const t of near)
     for (let f = 0; f < 2; f++) {
       let best = null,
@@ -245,7 +251,7 @@ function draw() {
           level(x, z) +
           (shares(x, z)[ERG] > 0.2 ? 50 : 0) +
           0.004 * k +
-          (stones(x, z) || across(x, z) ? 50 : 0);
+          (stones(x, z) || across(x, z) || bent(q) ? 50 : 0);
         if (v < e) {
           e = v;
           best = { r, q, x, z };
@@ -344,8 +350,16 @@ function draw() {
     });
     if (o.estate) n.name = `the estate by ${nodes.find(q => q.id === n.to).name}`;
   }
+  // ways through a wet hollow, for whoever is on foot
+  const cuts = new Set();
+  for (const r of kept)
+    r.way.forEach((q, i) => {
+      if (i % 4 === 0 && shares(...q)[WEALD] > 0.5)
+        for (const f of fensNear(...q, 90)) if (f.short && r.way.some(p => D(p, f.from) < 1)) cuts.add(f);
+    });
   return {
     fords: FORDS,
+    cuts: [...cuts].map(f => ({ way: f.short })), // where whoever is on foot leaves the road and comes back to it further on
     glades,
     sky: 4, // the calendar begins 300 days before the first day of play (START in peoples.js), the moon on it; it comes round every 8
     sides: { throne: { name: 'Meridian', seat: 'meridian' }, free: { name: 'Hartholm', seat: 'hartholm' } },

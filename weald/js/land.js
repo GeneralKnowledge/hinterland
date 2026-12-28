@@ -144,8 +144,10 @@ export function own(x, z) {
   const { f, e: fe } = fen(x, z);
   if (f && fe < f.r + 55) {
     // a fen: hummocks a hand above the water, shallows between them, and a pool or two that nobody has seen the bottom of
-    let g = f.y - 0.04 + 0.42 * noise(x / 9, z / 9, 346) + 0.2 * noise(x / 3.7, z / 3.7, 347),
+    let g =
+        f.y - (f.short ? 0.2 : 0.04) + 0.42 * noise(x / 9, z / 9, 346) + 0.2 * noise(x / 3.7, z / 3.7, 347),
       deep = 0;
+    const small = Math.min(1, f.r / 44);
     for (const p of f.pools) {
       const d = Math.hypot(x - p.x, z - p.z) + 2.6 * noise(x / 7, z / 7, 348),
         k = smooth(p.r + 2.5, p.r - 4.5, d);
@@ -155,7 +157,7 @@ export function own(x, z) {
       }
     }
     g = lerp(g, f.y + 0.42 + 0.02 * Math.max(0, fe - f.r), smooth(f.r - 7, f.r + 1, fe));
-    h = lerp(g, h, smooth(f.r + 5, f.r + 55, fe));
+    h = lerp(g, h, smooth(f.r + 5 * small, f.r + 55 * small, fe));
     // as wet as reeds like it, and only the pools too wet for them
     wet = Math.max(wet, lerp(lerp(0.27, 0.1, smooth(f.y - 0.05, f.y + 0.3, g)), 0.95, deep) * smooth(f.r + 2, f.r - 5, fe)); // prettier-ignore
     wood *= smooth(f.r - 4, f.r + 26, fe + 9 * noise(x / 19, z / 19, 41));

@@ -3,10 +3,15 @@
 // Where a trade road still has none (FORDS in roads.js) carts are carried through, until the traveller has built one (craft.js).
 import { hash } from 'base/random.js';
 import { setting as vale } from 'valley/js/folk.js';
-import { shiresNear } from 'weald/js/shire.js';
+import { fen, bogOf, shiresNear } from 'weald/js/shire.js';
 import { sample, water } from './map.js';
 import { FORDS } from './roads.js';
 
+const off = ([ax, az], [bx, bz], x, z) => {
+  const [vx, vz] = [bx - ax, bz - az],
+    t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
+  return Math.hypot(x - ax - vx * t, z - az - vz * t);
+};
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
   RAMP = 1.8,
   known = new Map();
@@ -44,6 +49,30 @@ function made({ at, use }) {
     ...b,
     wide: 1.5 + 0.9 * Math.min(1, use),
     sort: b.long < 12 && k < 0.3 ? 'slabs' : use < 0.65 || k > 0.8 ? 'trunks' : 'planks',
+  };
+}
+// Boards from hummock to hummock through a wet hollow (`short` in weald/js/shire.js), as far as it is wet. Wide enough for one person, too narrow for a cart.
+function planks(f) {
+  const soft = f.short.map(q => fen(...q).e < f.r || water(...q) > sample(...q) - 0.1),
+    wet = f.short.slice(Math.max(0, soft.indexOf(true) - 1), soft.lastIndexOf(true) + 2),
+    x = (wet[0][0] + wet.at(-1)[0]) / 2,
+    z = (wet[0][1] + wet.at(-1)[1]) / 2;
+  return {
+    id: 'boards ' + f.id,
+    kind: 'span',
+    sort: 'boards',
+    done: 1,
+    open: true,
+    ends: [wet[0], wet.at(-1)],
+    way: wet,
+    x,
+    z,
+    y: sample(x, z),
+    level: f.y + 0.2, // of the boards, where the ground is lower: the water rises by 14 cm after winter
+    yaw: 0,
+    long: Math.hypot(wet[0][0] - wet.at(-1)[0], wet[0][1] - wet.at(-1)[1]),
+    wide: 0.55,
+    top: 0,
   };
 }
 // The valley has one brook, and the road on the western bank goes over it.
@@ -88,11 +117,15 @@ function laid(r) {
       else if (!FORDS.some(f => D(f, o) < 11)) l.push({ at: o, use: way.use });
     }
   l = l.map(made);
+  const f = bogOf(r.i, r.j);
+  if (f) l.push(planks(f));
   known.set(r.key, l);
   return l;
 }
 export const spansNear = (x, z, r) =>
-  [overBrook(), ...shiresNear(x, z, r).map(laid)].flat().filter(b => Math.hypot(b.x - x, b.z - z) < r);
+  [overBrook(), ...shiresNear(x, z, r).map(laid)]
+    .flat()
+    .filter(b => Math.hypot(b.x - x, b.z - z) < r + b.long / 2);
 // The ground of somebody who walks there: the deck, where there is one.
 const CELL = 32;
 let cx = NaN,
@@ -107,6 +140,10 @@ export function deck(x, z, y) {
     cz = j;
   }
   for (const b of here) {
+    if (b.way) {
+      if (y < b.level && b.way.some((q, i) => i && off(b.way[i - 1], q, x, z) < 0.6)) y = b.level;
+      continue;
+    }
     const c = Math.cos(b.yaw),
       s = Math.sin(b.yaw),
       u = (x - b.x) * c - (z - b.z) * s,

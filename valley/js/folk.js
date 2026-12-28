@@ -248,6 +248,13 @@ export const setting = {
     gate: { at: [middle(560) + 150, 560], iron: 60 },
   },
 };
+// The west road goes straight across the brook, not along in it.
+{
+  const { way } = setting.roads.find(r => r.id === 'west'),
+    i = way.findIndex(q => q[1] < 297),
+    j = way.findIndex(q => q[1] < 256);
+  way.splice(i, j - i, [242, 293], [239, 279], [234, 264]);
+}
 // The ground they live on. side: which way is away from the river. Fields lie on that side, behind the houses.
 const segs = new Map();
 for (const r of setting.roads)

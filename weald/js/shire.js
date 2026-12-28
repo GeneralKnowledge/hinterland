@@ -981,30 +981,103 @@ export function fenOf(i, j) {
   fens.set(key, f);
   return f;
 }
+// And perhaps a small wet hollow inside the bend of a road. Carts go round it; whoever is on foot goes straight through, and
+// has laid planks over the wettest of it. Like a fen, and with `short`: [the way through], and `from`, `to`: where it leaves the road and comes back.
+const bogs = new Map();
+export function bogOf(i, j) {
+  const key = i + ',' + j;
+  let f = bogs.get(key);
+  if (f !== undefined) return f;
+  if (bogs.size > 2000) bogs.clear();
+  const was = { ...B };
+  f = mine(i, j) ? bog(i, j, key) : null;
+  Object.assign(B, was);
+  bogs.set(key, f);
+  return f;
+}
+function bog(i, j, key) {
+  const o = shire(i, j),
+    big = fenOf(i, j),
+    lake = mereOf(i, j);
+  let best = null;
+  for (const { way } of o.lines) {
+    const far = [0];
+    for (let k = 1; k < way.length; k++)
+      far.push(far[k - 1] + Math.hypot(way[k][0] - way[k - 1][0], way[k][1] - way[k - 1][1]));
+    for (let a = 1; a < way.length - 1; a++)
+      for (let b = a + 2; b < way.length - 1 && far[b] - far[a] < 380; b++) {
+        const [A, C] = [way[a], way[b]],
+          c = Math.hypot(C[0] - A[0], C[1] - A[1]),
+          saves = (far[b] - far[a]) / c - 1,
+          v = saves / Math.sqrt(c);
+        if (c < 56 || saves < 0.07 || (best && v <= best.v)) continue;
+        const u = 0.42 + 0.16 * hash(a, b, 1351),
+          x = A[0] + (C[0] - A[0]) * u,
+          z = A[1] + (C[1] - A[1]) * u,
+          off = Math.min(...way.slice(a, b).map((q, n) => gap(q, way[a + n + 1], x, z))),
+          r = Math.min(17, 0.24 * c, off - 9); // and the road stays on firm ground
+        if (r < 10 || stream(x, z).d < r + 20) continue;
+        let brook = false;
+        for (let t = 0; t <= c && !brook; t += 9)
+          brook = stream(A[0] + ((C[0] - A[0]) * t) / c, A[1] + ((C[1] - A[1]) * t) / c).d < 13;
+        if (brook) continue;
+        if (o.lines.some(l => l.way !== way && l.way.some(q => Math.hypot(q[0] - x, q[1] - z) < r + 34)))
+          continue;
+        if (big && D(big, { x, z }) < 1.35 * big.r + 130) continue;
+        if (o.places.some(p => D(p, { x, z }) < 110 + c / 2)) continue;
+        if (o.ruins.some(q => D(q, { x, z }) < q.r * 1.6 + c / 2 + 10)) continue;
+        if (lake && Math.hypot(lake.x - x, lake.z - z) < lake.r * 1.7 + c) continue;
+        if (!fits('weald', x, z, c) || where.taken?.(x, z, c / 2) || where.crossed?.(x, z, r)) continue;
+        let low = 1e9,
+          high = -1e9;
+        for (let q = 0; q < 8; q++) {
+          const e = raw(x + Math.cos(q * 0.785) * (r + 9), z + Math.sin(q * 0.785) * (r + 9));
+          low = Math.min(low, e);
+          high = Math.max(high, e);
+        }
+        if (high - low > 2.4) continue;
+        best = { v, x, z, r, y: low - 0.15, A, C, c };
+      }
+  }
+  if (!best) return null;
+  const { x, z, r, y, A, C, c } = best,
+    [ux, uz] = [(C[0] - A[0]) / c, (C[1] - A[1]) / c],
+    side = hash(i, j, 1352) < 0.5 ? 1 : -1,
+    n = Math.ceil(c / 5),
+    short = [];
+  for (let k = 0; k <= n; k++) {
+    const t = k / n,
+      s = Math.sin(t * Math.PI) * 3.5 * noise((t * c) / 24, i * 7 + j, 1353);
+    short.push([A[0] + ux * c * t - uz * s, A[1] + uz * c * t + ux * s]);
+  }
+  return {
+    id: 'bog ' + key, x, z, y, r, wide: 1.12, long: 1 / 1.12, c: ux, s: uz, short, from: A, to: C,
+    pools: [{ x: x - uz * side * r * 0.5, z: z + ux * side * r * 0.5, r: 4.2, deep: 0.6 }],
+  }; // prettier-ignore
+}
 // How far the water of the fens stands above the level they were made for, in metres. Whoever has a year sets it (`high` in base/foliage.js).
 export const tide = { y: 0 };
 export const F = { f: null, e: 1e9 }; // the fen that has a say at a place, and how far out from its middle that is: at its own r it ends
 let fi = NaN,
   fj = NaN,
-  lately = null;
+  lately = [];
+const reaches = (f, x, z) => (x - f.x) ** 2 + (z - f.z) ** 2 <= (1.35 * f.r + 70) ** 2;
 export function fen(x, z) {
   const i = Math.floor(x / SIZE),
     j = Math.floor(z / SIZE);
   if (i !== fi || j !== fj) {
-    lately = fenOf(i, j);
+    lately = [fenOf(i, j), bogOf(i, j)].filter(Boolean);
     fi = i;
     fj = j;
   }
   F.f = null;
   F.e = 1e9;
-  const f = lately;
+  const f = lately.find(f => reaches(f, x, z));
   if (!f) return F;
   const dx = x - f.x,
-    dz = z - f.z,
-    q = 1.35 * f.r + 70;
-  if (dx * dx + dz * dz > q * q) return F;
+    dz = z - f.z;
   const e = Math.hypot((dx * f.c + dz * f.s) * f.wide, (dz * f.c - dx * f.s) * f.long);
-  F.e = e + smooth(0, f.r * 0.5, e) * (9 * noise(x / 27, z / 27, 344) + 3 * noise(x / 9, z / 9, 345));
+  F.e = e + smooth(0, f.r * 0.5, e) * Math.min(1, f.r / 44) * (9 * noise(x / 27, z / 27, 344) + 3 * noise(x / 9, z / 9, 345)); // prettier-ignore
   F.f = f;
   return F;
 }
@@ -1012,8 +1085,7 @@ export const fensNear = (x, z, d) => {
   const l = [];
   for (let i = Math.floor((x - d) / SIZE); i <= Math.floor((x + d) / SIZE); i++)
     for (let j = Math.floor((z - d) / SIZE); j <= Math.floor((z + d) / SIZE); j++) {
-      const f = fenOf(i, j);
-      if (f && Math.hypot(f.x - x, f.z - z) < d + f.r) l.push(f);
+      for (const f of [fenOf(i, j), bogOf(i, j)]) if (f && Math.hypot(f.x - x, f.z - z) < d + f.r) l.push(f);
     }
   return l;
 };
@@ -1036,6 +1108,7 @@ export function copsesOf(i, j) {
   const o = shire(i, j),
     was = { ...B },
     f = fenOf(i, j),
+    wet = bogOf(i, j),
     lake = mereOf(i, j);
   o.places.forEach((p, n) => {
     if (!p.folk) return;
@@ -1052,7 +1125,7 @@ export function copsesOf(i, j) {
       // from far off that is only a guess: ask all round it too
       if ([0, 1, 2, 3, 4, 5, 6, 7].some(q => stream(x + Math.cos(q * 0.785) * r, z + Math.sin(q * 0.785) * r).d < 17)) continue; // prettier-ignore
       if (lake && Math.hypot(lake.x - x, lake.z - z) < lake.r * 1.7 + all) continue;
-      if (f && Math.hypot(f.x - x, f.z - z) < f.r * 1.4 + all + 10) continue;
+      if ([f, wet].some(o => o && Math.hypot(o.x - x, o.z - z) < o.r * 1.4 + all + 10)) continue;
       if (l.some(c => Math.hypot(c.x - x, c.z - z) < c.r + all + 40)) continue;
       if (o.places.some(q => D(q, { x, z }) < all + 60)) continue;
       if (p.fields.some(q => Math.hypot(p.x + q.x - x, p.z + q.z - z) < all + Math.hypot(q.w, q.d))) continue;

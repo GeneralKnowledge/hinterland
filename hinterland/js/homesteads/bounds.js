@@ -57,7 +57,11 @@ function faults(o, g) {
   for (const c of cells) if (!c.gate) n += 20;
   g.crofts.forEach((c, i) => {
     const p = o.plots[i];
-    if (!p.hall) for (const q of GARDEN) if (!within1(c.line, ...turn(p, ...q))) n += 2;
+    if (!p.hall)
+      for (const q of GARDEN) {
+        const at = turn(p, ...q);
+        if (!within1(c.line, ...at) || g.closes.some(e => within1(e.line, ...at))) n += 2; // nor with a pasture's wall through it
+      }
     for (const q of p.hall ? [[0, -p.d / 2 - 0.5]] : [[0, -p.d / 2 - 0.5], [-5.2, 5.6], [1.4, 9.7], [-p.w / 2 - 1.9, 0.2]]) go(turn(p, ...q)); // prettier-ignore
   });
   for (const [i, f] of o.fields.entries()) if (g.fields[i].gate) go([o.x + f.x, o.z + f.z]);

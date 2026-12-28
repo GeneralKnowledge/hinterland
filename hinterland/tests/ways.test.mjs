@@ -49,10 +49,11 @@ test('a bridge begins and ends on dry ground, and no two are the same', () => {
   const l = spansNear(-1500, 4000, 5000);
   assert.ok(l.length > 10);
   assert.equal(new Set(l.map(b => b.id)).size, l.length);
-  assert.ok(new Set(l.map(b => b.sort)).size === 3);
+  assert.ok(new Set(l.map(b => b.sort)).size === 4);
   for (const b of l) {
     for (const [x, z] of b.ends) assert.ok(sample(x, z) > water(x, z), b.id);
-    assert.ok(b.y + b.top > water(b.x, b.z) + 0.2 && b.long < 17, b.id);
+    if (b.sort === 'boards') assert.ok(b.level > water(b.x, b.z) + 0.1 && b.long < 100, b.id);
+    else assert.ok(b.y + b.top > water(b.x, b.z) + 0.2 && b.long < 17, b.id);
   }
 });
 test('a way goes round what is hard to cross', () => {
@@ -109,4 +110,45 @@ test('a save from when the roads went elsewhere still opens, and everybody finds
   u.advance(12);
   assert.ok(u.s.parties.every(p => Number.isFinite(p.x + p.z)));
   assert.ok(Object.keys(u.s.risk).every(i => u.ways[i]));
+});
+test('a wet hollow lies inside a bend: the road stays dry, and whoever is on foot goes over it on boards', async () => {
+  const { bogOf, shire } = await import('weald/js/shire.js');
+  let n = 0;
+  for (let i = -4; i <= 0; i++)
+    for (let j = -1; j <= 4; j++) {
+      const f = bogOf(i, j);
+      if (!f) continue;
+      n++;
+      for (const l of shire(i, j).lines)
+        for (const q of steps(l.way))
+          if (D(q, [f.x, f.z]) < f.r + 25 && l.way.some(p => p === f.from))
+            assert.ok(water(...q) < sample(...q) + 0.1 || deck(...q, 0) > water(...q) || FORDS.some(o => D(q, [o.x, o.z]) < 9), f.id); // prettier-ignore
+      for (const q of steps(f.short, 0.5)) {
+        const w = water(...q);
+        if (D(q, [f.x, f.z]) < f.r) assert.ok(w < sample(...q) || deck(...q, sample(...q)) > w + 0.1, f.id);
+      }
+    }
+  assert.ok(n > 8, n + ' of them');
+});
+test('people on foot cut through, and carts do not', () => {
+  assert.ok(N.cuts.length);
+  const t = new Trade(N, null, 5),
+    [{ way }] = N.cuts,
+    a = t.nearest(...way[0]),
+    b = t.nearest(...way.at(-1)),
+    mid = way[way.length >> 1],
+    least = kind => {
+      let d = 1e9;
+      for (let u = 0; u <= 1; u += 0.01) {
+        const p = { id: 1, kind, on: [a.i, a.m, b.m] },
+          [q, r] = [t.on(a.i, a.m), t.on(a.i, b.m)];
+        Object.assign(p, { px: q.x, pz: q.z, x: r.x, z: r.z });
+        t.s.t = 0;
+        const o = t.where(p, u / 96);
+        d = Math.min(d, D([o.x, o.z], mid));
+      }
+      return d;
+    };
+  assert.ok(least('walker') < 3);
+  assert.ok(least('cart') > 9);
 });

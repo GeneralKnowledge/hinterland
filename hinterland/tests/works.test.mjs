@@ -18,7 +18,11 @@ const set = net(),
   purses = I => I.s.folk.reduce((n, p) => n + p.coin, 0) + I.store.coin;
 
 test('two years: nothing is less than nothing, there is mostly beer, and the forge is mostly hot', () => {
-  for (const seed of [1, 2, 3]) {
+  // One city may have a bad year, when nobody gets through with grain or charcoal; taken together they have not.
+  let empty = 0,
+    out = 0,
+    years = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
     const t = begun(seed);
     let days = 0,
       dry = 0,
@@ -41,11 +45,16 @@ test('two years: nothing is less than nothing, there is mostly beer, and the for
       }
     }
     assert.equal(wrong(t.s), null);
-    assert.ok(dry / days < 0.1, `dry ${dry} of ${days}`);
-    assert.ok(cold / days < 0.2, `cold ${cold} of ${days}`);
+    assert.ok(dry / days < 0.2, `dry ${dry} of ${days}`);
+    empty += dry;
+    out += cold;
+    years += days;
+    assert.ok(cold / days < 0.45, `cold ${cold} of ${days}`);
     assert.ok(loads / days > 2, `${loads} loads in ${days}`);
     assert.ok(guests / days > 6, `${guests} guests in ${days}`);
   }
+  assert.ok(empty / years < 0.06, `dry ${empty} of ${years}`);
+  assert.ok(out / years < 0.15, `cold ${out} of ${years}`);
 });
 test('when nothing is brought the beer runs out, the forge goes cold and the hay is eaten', () => {
   const t = begun(4, 10),

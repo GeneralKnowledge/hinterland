@@ -89,6 +89,7 @@ export function taking(g) {
       ...errands.hands(st),
       ...g.life.hands(st),
       ...g.village.hands(st),
+      ...(here(g.edge) ? g.healing.hands(st) : []),
       ...g.yard.hands(st),
     ])
       if (o.d < best) {

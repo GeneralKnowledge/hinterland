@@ -68,6 +68,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Saving, beginning again, setting a game aside for a test | `saving.js`, with `base/keep.js` | offers `save()` and `load()` |
 | Villagers and their quarrels, one `World` for each square of country | `base/world.js`, opened and put away by `base/realms.js` | changes it only through its methods (`strike`, `take`, `wrong`) |
 | The people of Birchholt and Ashcote: who they are, family, wants, what they know and think of each other and of the traveller | `js/village.js`, with `lives/` and `record/` | asks `g.village`: `who`, `richest`, `sets`, `back`, `tell`, `owe`, `pay`, `keys`, `found`, `returns`, `robs`, `secrets` |
+| Whoever lives in the wood and makes medicine: who it is, their stores, whom they treat | `lives/healer.js`; body, day, what grows and what the traveller can do, `js/healer.js`; the hut, `js/lone.js` and `healer` in `base/cabins.js` | asks `g.healing`: `id`, `mine` (what the traveller has picked and carries), `drink`; `g.village.L.healer`: `standing`, `becomes`, `treats` |
 | The animals people keep: whose each one is, those that have got out, and those the traveller has | `js/keeping.js`; for Birchholt and Ashcote `js/village/stock.js` with `lives/animals.js`, for everybody else `base/herds.js` | asks `g.yard`: `find`, `card`, `fate`, `take`, `lead`, `put`, `stray`, `home`, `mark`, `makes` |
 | Carts, gangs, garrisons, rulers, wars | `base/trade.js`, one `Trade` for the whole map | the same (`hit`, `settle`, `plunder`, `fell`) |
 | What must never be forgotten | `base/ledger.js` (`st.book`) | `note()` |
@@ -86,6 +87,10 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   What is not joined: their food and coin, the store `base/world.js` keeps for the same place, and that place in `base/trade.js` are still three.
 - `js/wilds.js` says where in the forest there are bears (one square of 900 m in four, far from houses and the lake, asleep in winter), and brings owls,
   bats and squirrels to wherever the traveller is (`base/wild.js`). A dead bear is remembered in `st.book.wild.bears`; another comes after two years.
+- The healer is nobody's invention: one of the people of the two places who had reason enough to go and live in the wood (`reasons` in `lives/healer.js`: a death by
+  illness in the family, being disliked, liking to be alone). Someone who is ill gets well sooner if the household sends for them, which depends on what it thinks of them.
+  Flowers and mushrooms grow at ten places round the hut, in their seasons, and what the traveller picks there the healer goes without. "Witch" is only what somebody says who
+  thinks badly of them. If they are killed, nobody knows until somebody comes to the door, and after 45 days another may go.
 - `js/keeping.js` puts hens, goats, sheep, dogs, cats and here and there a cow round the houses of every village (`base/farmyard.js`). A colour on the
   back says which household owns it. A cow is dear and slow to breed: who has two is somebody. Now and then one gets out and stands a few minutes'
   walk away; most find home after a week, some never. The traveller can buy, milk, lead away, steal, sell and bring back. Whoever is seen stealing in

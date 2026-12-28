@@ -7,7 +7,7 @@ import { Mason } from 'base/blocks.js';
 import { Homes } from 'base/homes.js';
 import { Things } from 'base/things.js';
 import { KINDS, household, yard } from 'base/goods.js';
-import { fisherman, hunter, boat } from 'base/cabins.js';
+import { fisherman, hunter, healer, boat } from 'base/cabins.js';
 import { TOUCH } from 'base/stage.js';
 import { hash, smooth, lerp } from 'base/random.js';
 import { setting } from 'valley/js/folk.js';
@@ -276,7 +276,7 @@ export class Outskirts extends Part {
       g = (x, z) => sample(o.x + x * c + z * s, o.z - x * s + z * c) - o.y,
       e = { o, at: null };
     if (o.kind === 'fish') e.end = fisherman(b, { g, shore: o.shore, level: o.level - o.y, k: o.k });
-    else e.stack = hunter(b, { g, k: o.k });
+    else e.stack = (o.kind === 'heal' ? healer : hunter)(b, { g, k: o.k });
     e.to = (x, z) => [o.x + x * c + z * s, o.z - x * s + z * c];
     e.from = (x, z) => [(x - o.x) * c - (z - o.z) * s, (x - o.x) * s + (z - o.z) * c];
     e.yawTo = (p, q) => {
@@ -491,6 +491,7 @@ export class Outskirts extends Part {
       this.boats[n].at.y = -999;
       for (const m of this.boats[n].on) m.visible = false;
     }
+    this.g.healing?.update(dt);
     this.loners.update(dt, day, this.g.st, playing);
     this.lads.update(dt, day);
     this.homes.update(dt, day, [], [...this.lads.lit, ...this.#lit(day)], { x: 0.5, y: 0.2 });

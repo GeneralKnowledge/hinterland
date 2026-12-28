@@ -377,6 +377,19 @@ export class Doers {
           return ['I was going to ask them to wait for the money. I had a whole speech.', `I will tell ${j.ill} there was somebody on the road.`]; // prettier-ignore
         },
       ]);
+    if (j.kind === 'cure' && g.healing.mine.bottles)
+      replies.push([
+        'Give them the healer’s medicine',
+        () => {
+          g.healing.mine.bottles--;
+          j.got = 1;
+          j.helped = true;
+          jobs.turn(j, 'got');
+          fame(0.15);
+          bearing.of?.wicked(-0.1);
+          return ['From the one in the wood? People say all sorts of things. No. Give it here. I do not care what they say.', `Then I can turn round. ${j.ill} will not believe how fast I was.`]; // prettier-ignore
+        },
+      ]);
     if (bag.food >= 2 && !j.fed) replies.push(this.#feed(j, fame));
     if (j.kind !== 'cure')
       replies.push([

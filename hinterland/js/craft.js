@@ -89,7 +89,7 @@ export class Craft {
       smell: () => g.st.bag.food > 0,
       bite: (b, n) => g.fight.bitten(b, n * (g.st.sword === 2 ? 0.8 : 1)),
     };
-    g.woods.wild.hunt = beasts.hunt;
+    g.woods.wild.hunt = g.vale.wild.hunt = beasts.hunt;
     g.smalls.hunt = beasts.hunt;
     beasts.onRush = () => g.sound.whoosh?.();
   }
@@ -168,7 +168,7 @@ export class Craft {
       { roads, one } = this.g,
       at = o => Math.hypot(o.x - st.x, o.z - st.z),
       me = 'you';
-    for (const b of [...this.beasts.dead, ...this.g.woods.wild.dead, ...this.g.smalls.dead])
+    for (const b of [...this.beasts.dead, ...this.g.woods.wild.dead, ...this.g.vale.wild.dead, ...this.g.smalls.dead])
       if (b.meat && at(b) < 2.6)
         l.push({
           d: at(b) * 0.5,
@@ -244,6 +244,12 @@ export class Craft {
             this.hint('It draws. From outside one can see that somebody is at home.', 5);
           },
         });
+      if (o.kind === 'tent' && o.owner === me && d < 3)
+        l.push({
+          d: 0.8,
+          label: this.#late() ? 'Sleep until morning' : 'Pack up the tent',
+          act: () => (this.#late() ? this.#turnIn(o) : this.#unpitch(o)),
+        });
       if (made && o.kind === 'brew' && o.done >= 1 && d < 2.6) l.push(this.#brew(o));
       if (made && o.guest && d < 9) {
         l.push({
@@ -276,6 +282,26 @@ export class Craft {
         });
     }
     return l;
+  }
+  #late() {
+    return this.dark() > 0.4 || this.day % 1 > 0.5;
+  }
+  #turnIn(o) {
+    const warm = this.fire(o.x, o.z) < 14;
+    this.g.sleep(
+      true,
+      warm
+        ? 'Morning. The ashes are still warm.'
+        : 'Morning. Something walked round the tent in the night, and went away.',
+    );
+  }
+  #unpitch(o) {
+    this.book.raze(o.id);
+    this.book.touch();
+    this.g.roads.works.wait = 0;
+    this.g.st.tent = 1;
+    this.g.one.play('pick-up', {});
+    this.hint('Rolled up and tied on. The grass will have stood up again by tomorrow.', 5);
   }
   // Grain and water, five days of leaving it alone, and then something to share.
   #brew(o) {
@@ -429,7 +455,36 @@ export class Craft {
         act: () => this.#plan(kind, x, z, f),
       });
     }
+    if (st.tent) {
+      const k = WORKS.tent,
+        x = st.x - Math.sin(f) * 3,
+        z = st.z - Math.cos(f) * 3;
+      l.push({
+        kind: 'tent',
+        name: k.name,
+        wood: 0,
+        why: this.#fits('tent', k, x, z),
+        act: () => this.pitch(x, z, f + Math.PI),
+      });
+    }
     return l;
+  }
+  // The tent goes up with its opening towards yaw.
+  pitch(x, z, yaw) {
+    const { st, one, sound } = this.g,
+      o = this.book.make({ kind: 'tent', x, z, yaw, by: 'you', owner: 'you', done: 1, day: this.day });
+    st.tent = 0;
+    this.book.touch();
+    this.g.roads.works.wait = 0;
+    one.play('hammering', { arms: true });
+    sound.thud?.(0.4);
+    this.hint(
+      this.fire(x, z) < 14
+        ? 'Two poles, one rope, and a fire outside. That will do.'
+        : 'Two poles and one rope. A fire would make it a home.',
+      5,
+    );
+    return o;
   }
   #fits(kind, k, x, z) {
     const { sample, water, grove } = this.g,
@@ -443,7 +498,8 @@ export class Craft {
       hi = Math.max(hi, h);
       if (water(x + Math.cos(i * 0.785) * R, z + Math.sin(i * 0.785) * R) > h) return 'There is water here.';
     }
-    if (hi - lo > (kind === 'fire' ? 0.7 : kind === 'farm' ? 2.6 : 1.5)) return 'The ground is too steep.';
+    if (hi - lo > (kind === 'fire' ? 0.7 : kind === 'farm' ? 2.6 : kind === 'tent' ? 0.8 : 1.5))
+      return 'The ground is too steep.';
     const trees = grove.around(x, z, R * 0.85).length;
     if (kind !== 'fire' && trees)
       return trees === 1 ? 'A tree is in the way.' : `${trees} trees are in the way.`;
@@ -950,6 +1006,8 @@ export class Craft {
 
   // ---- every frame
   update(dt, { day, playing }) {
+    // The pack is put down for as long as there is work in somebody's field.
+    this.g.st.pack = this.g.errands?.kinds.hire.t ? 0 : this.g.st.tent ? 1 : 2;
     this.felling.update(dt);
     const now = Math.floor(day);
     if (this.trade && now > this.dayOf) {

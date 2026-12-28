@@ -33,6 +33,7 @@ import { sample, water, linkWays } from './map.js';
 import { Village } from './village.js';
 import { Wilds } from './wilds.js';
 import { Caves } from './caves/caves.js';
+import { rough } from './caves/dwellers.js';
 import { LAKE, cityAt } from './lands.js';
 
 // Whether a place lies over a marsh or a lake of the forest's.
@@ -257,7 +258,14 @@ export class Valley extends Part {
     this.hidden = outside(stage);
     this.rooms = new Rooms(main, { st, body: g.body, one: g.one, out: () => g.outside() });
     this.rooms.add(mouth, head, () => hollow(this.ruins.face));
-    this.caves = new Caves(g, stage, this.rooms);
+    // no owls and squirrels of its own; a few bears, and bats where there is a cave for them to come out of
+    this.wild = new Wilds({ __proto__: g, stage }, this.homes, {
+      ...{ owls: null, squirrels: null, wet: rough },
+      bats: () => (this.wild.season < 3 && this.caves.roost(st.x, st.z) ? 1 - (g.air?.rain ?? 0) : 0),
+      den: (i, j) => this.caves.den(i, j),
+      roost: (x, z) => this.caves.roost(x, z),
+    });
+    this.caves = new Caves(g, stage, this.rooms, { wild: this.wild });
   }
   *build() {
     yield* this.ruins.build();
@@ -305,6 +313,7 @@ export class Valley extends Part {
     this.people.update(dt, day, st, playing);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);
+    this.wild.step(dt * Math.min(rate, 3), v);
   }
   // How much of the year's snow lies on the mountains.
   snow() {

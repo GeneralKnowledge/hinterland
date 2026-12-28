@@ -10,7 +10,7 @@
 // The boundaries, lanes and gates are bounds.js's, and what stands in the yards is yard.js's.
 import { hash } from 'base/random.js';
 import { PEN, turn } from '../steading.js';
-import { away, cellAt, grown, way as walk, WELL } from './bounds.js';
+import { away, barred, cellAt, grown, way as walk, WELL } from './bounds.js';
 import { yards, BARN, SHED } from './yard.js';
 
 export { WELL };
@@ -50,6 +50,11 @@ function off(a, b, x, z) {
     t = Math.min(1, Math.max(0, ((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v || 1)));
   return hypot(a[0] + u * t - x, a[1] + v * t - z);
 }
+// Whether somebody gets to p and about it from the green without climbing over a wall: a corner between walls may have no way in.
+const reached = (o, g, [x, z]) =>
+  Array.from({ length: 13 }, (_, i) => (i ? [x + 3 * sin(i * 0.524), z + 3 * cos(i * 0.524)] : [x, z])).every(
+    p => walk(o, [o.x, o.z], p).every((q, i, l) => !i || !barred(g, l[i - 1], q)),
+  );
 // Where the wood begins, in up to eight directions: room for somebody to look for sticks in, that nobody has walled in.
 function edges(o) {
   const g = grown(o),
@@ -62,6 +67,7 @@ function edges(o) {
         z = o.z + cos(a) * R;
       if (cellAt(o, x, z) || cells.some(c => away(c.line, x, z) < 4.2) || !o.lay(x, z)) continue;
       if (o.near.some(s => off([s[0], s[1]], [s[2], s[3]], x, z) < 7)) continue;
+      if (!reached(o, g, [x, z])) continue;
       l.push([x, z]);
       break;
     }

@@ -48,6 +48,7 @@ export function country(g) {
     lift = () => (g.flight?.on ? g.flight.lift : 0);
 
   // Each land, and whether anybody is near enough for it to be awake.
+  const high = CITIES.map(c => sample(c.x, c.z));
   const near = new Map([
     [
       old,
@@ -70,7 +71,9 @@ export function country(g) {
     ],
     ...cities.map((c, i) => [
       c,
-      () => Math.hypot(eye.x - CITIES[i].x, eye.z - CITIES[i].z) < (i ? 1500 : 3400) + 2 * lift(),
+      () =>
+        Math.hypot(eye.x - CITIES[i].x, eye.z - CITIES[i].z) <
+        (i ? 1500 : 3400) + 2 * Math.max(lift(), eye.y - high[i] - 60), // from a mountain it is seen from further off
     ]),
     [roads, () => lift() < LOW],
     [edge, () => lift() < 700],
@@ -189,7 +192,9 @@ export function country(g) {
     marks(...a) {
       const l = folk().flatMap(p => p.people.marks(...a));
       l.push(...g.smalls.marks(...a));
-      return here(woods) ? l.concat(woods.beasts.marks(...a), woods.wild.marks(...a)) : l;
+      if (here(woods)) l.push(...woods.beasts.marks(...a));
+      for (const p of [woods, vale]) if (here(p)) l.push(...p.wild.marks(...a));
+      return l;
     },
     struck(...a) {
       const of = a[4]?.of;
@@ -201,7 +206,10 @@ export function country(g) {
       const b = here(woods) && (!of || of === woods.beasts) && woods.beasts.struck(...a);
       const w =
         !b &&
-        ((here(woods) && (!of || of === woods.wild) && woods.wild.struck(...a)) ||
+        ([woods, vale].reduce(
+          (hit, p) => hit || (here(p) && (!of || of === p.wild) && p.wild.struck(...a)),
+          null,
+        ) ||
           ((!of || of === g.smalls) && g.smalls.struck(...a)));
       if (w) {
         sound.thud(0.6);

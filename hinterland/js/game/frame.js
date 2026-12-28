@@ -61,6 +61,7 @@ export function frame(g) {
       g.walk(dt);
       g.within(dt);
     }
+    g.paths.update(dt, playing);
     g.wake(dt);
     const felt = old.on
         ? old.step(dt, {
@@ -105,7 +106,13 @@ export function frame(g) {
     eye.x = st.x;
     eye.z = st.z;
     eye.y =
-      st.y + 1.68 - body.dip - look.sit * 0.78 + Math.abs(Math.sin(body.bob)) * 0.045 - body.slide * 0.1;
+      st.y +
+      1.68 -
+      body.dip -
+      look.sit * 0.78 -
+      body.low * 0.82 +
+      Math.abs(Math.sin(body.bob)) * 0.045 -
+      body.slide * 0.1;
     if (st.savage) eye.y -= 0.7 * smooth(2, 5, Math.hypot(body.vx, body.vz)); // down on one's hands
     eye.yaw = st.yaw + shake * 0.0022 * Math.sin(clock * 23);
     eye.pitch = st.pitch + shake * 0.0022 * Math.sin(clock * 31 + 1);

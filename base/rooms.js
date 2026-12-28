@@ -4,7 +4,10 @@
 // near's dark is before near.z, far's is after far.z. more: [{ geometry, at: [x, y, z], yaw, size }] for what is not made of blocks.
 // Or a room draws itself: { group, solids, floor(x, z), ... } in place of b, with group a THREE.Group that is kept from one visit to the next,
 // floor how high the ground is there, and lamps that may move: change now.lit. left() is called on the way out.
+// Or it is a whole space underground (under.js) with any number of doors: put in with space(), it lies straight under where it is said to be,
+// so nobody is turned round on the way in, and whichever door they leave by is where they are.
 import * as THREE from 'base/vendor/three.module.min.js';
+import { PORCH } from './under.js';
 
 const world = (d, x, z) => {
   const c = Math.cos(d.yaw),
@@ -25,7 +28,8 @@ export class Rooms {
     Object.assign(this, { stage, st, body, one, turned, out, now: null, doors: [], next: null });
     this.ground = {
       h: (x, z) => {
-        const { at, floor } = this.now;
+        const { at, floor, shape } = this.now;
+        if (shape) return at.y + (shape.stand(x - at.x, st.y - at.y, z - at.z) ?? st.y - at.y);
         return floor ? at.y + floor(x - at.x, z - at.z) : at.y;
       },
       rock: () => 1,
@@ -37,6 +41,18 @@ export class Rooms {
     const w = { build, ends: [near, far] };
     this.doors.push({ d: near, w, end: 0 });
     if (far) this.doors.push({ d: far, w, end: 1 });
+    return w;
+  }
+  // o: { x, y, z } where its own 0, 0, 0 is in the world; under: the space; build() gives { group, ambient, fog, thick, lamps, left } as above, and
+  // things for what stands in it.
+  space(o, under, build) {
+    const w = {
+      build,
+      o,
+      under,
+      ends: under.doors.map(d => ({ ...d, x: o.x + d.x, y: o.y + d.y, z: o.z + d.z })),
+    };
+    w.ends.forEach((d, end) => this.doors.push({ d, w, end }));
     return w;
   }
   drop(w) {
@@ -58,6 +74,15 @@ export class Rooms {
       }
       return false;
     }
+    if (now.shape) {
+      // out by whichever door it is, once across the threshold and a little further
+      for (const [i, d] of now.w.ends.entries()) {
+        const [x, z] = local(d, st.x, st.z);
+        if (z < d.z0 - PORCH + 0.75 && Math.abs(x) < d.w + 1 && Math.abs(st.y - now.down - d.y) < 3)
+          return (this.leave(i), true);
+      }
+      return false;
+    }
     const x = st.x - now.at.x,
       z = st.z - now.at.z,
       y = st.y - now.at.y,
@@ -66,7 +91,40 @@ export class Rooms {
     if (far && z > far.z + 2.2 && Math.abs(y - far.y) < 3) return (this.leave(1, (x - far.x) / far.w), true);
     return false;
   }
+  #descend(w, end) {
+    const { stage, st, one } = this,
+      { o, under } = w,
+      q = w.build(),
+      at = { x: o.x, y: o.y - 400, z: o.z, yaw: 0 },
+      d = w.ends[end];
+    this.now = {
+      ...q,
+      w,
+      at,
+      down: -400, // what is taken off every height
+      shape: under,
+      on: [stage.put(q.group, at, false)],
+      things: [{ d: at, solids: [], shape: under, rooms: [{ c: [0, 0, 0], h: [900, 900, 900] }] }, ...(q.things ?? []).map(e => ({ ...e, d: { ...e.d, x: at.x + e.d.x, y: at.y + e.d.y, z: at.z + e.d.z } }))], // prettier-ignore
+    };
+    one.mesh.material = one.within;
+    stage.scene.add(one.mesh);
+    stage.enter({
+      objects: [q.group, one.mesh],
+      ambient: q.ambient,
+      fog: q.fog,
+      thick: q.thick,
+      lamps: (this.now.lit = q.lamps.map(l => ({
+        ...l,
+        at: [at.x + l.at[0], at.y + l.at[1], at.z + l.at[2]],
+      }))),
+    });
+    const f = under.floor(st.x - o.x, d.y - o.y + 0.8, st.z - o.z);
+    st.y = f === null ? d.y - 400 : at.y + f;
+    one.place?.(st, one.yaw);
+    stage.exposure = 0.02;
+  }
   enter(w, end = 0, side = 0) {
+    if (w.under) return this.#descend(w, end);
     const { stage, st, one } = this,
       d = w.ends[0],
       q = w.build(),
@@ -110,8 +168,16 @@ export class Rooms {
   }
   leave(end = 0, side = 0) {
     const { st } = this,
-      d = this.now.w.ends[end];
+      d = this.now.w.ends[end],
+      { shape } = this.now;
     this.empty();
+    if (shape) {
+      st.y = d.y;
+      this.one.place?.(st, this.one.yaw);
+      this.body.ground = true;
+      this.body.low = 0;
+      return this.out(d);
+    }
     const p = world(d, Math.max(-0.6, Math.min(0.6, end ? side : -side)) * d.w, d.z0 - 0.9);
     Object.assign(st, { x: p[0], z: p[1], y: d.y });
     this.#turn(d.yaw - (end ? Math.PI : 0));
@@ -126,6 +192,7 @@ export class Rooms {
       if (e.object !== now.group && !now.kept?.includes(e.object.geometry)) e.object.geometry.dispose();
     }
     this.now = null;
+    this.body.low = 0;
     now.left?.();
     stage.enter(null);
     one.mesh.material = one.outside;
@@ -133,8 +200,12 @@ export class Rooms {
   }
   // Where the walker would be standing in the world, to be written down when the game is kept.
   place() {
-    const d = this.now?.w.ends[0];
-    if (!d) return null;
+    const { now, st } = this;
+    if (!now) return null;
+    // by the nearest way out
+    const [d] = [...now.w.ends.filter(d => d && (now.shape || d === now.w.ends[0]))].sort(
+      (a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z),
+    );
     const p = world(d, 0, d.z0 - 0.9);
     return { x: p[0], y: d.y, z: p[1], yaw: d.yaw, pitch: 0 };
   }

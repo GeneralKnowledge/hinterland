@@ -59,7 +59,7 @@ export function walking(g) {
     const wet = wetness(st.x, st.z) > st.y - 0.02,
       dry = air.dry > 0.5;
     sound.step(
-      stone ? 'stone' : wet || rock > (dry ? 0.12 : 0.14) ? 'gravel' : 'sand',
+      stone ? 'stone' : wet || rock > (dry ? 0.12 : 0.3) ? 'gravel' : dry ? 'sand' : 'soft',
       wet ? 1.5 : dry ? 1 : 0.8,
       { jog, up: rise, side },
     );

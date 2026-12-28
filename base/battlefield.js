@@ -92,7 +92,13 @@ export class Battlefield {
     throng?.begin();
     for (const m of battle.men) {
       const up = (m.mode === 'fight' || m.mode === 'flee') && !m.takes;
-      m.near = up && m.body;
+      const near = up && m.body;
+      if (near && !m.near) {
+        // a blow begun without a body has no movement to go on with
+        m.blow = null;
+        m.lands = 0;
+      }
+      m.near = near;
       if (m.near) fray.set(m.id, m);
       else fray.delete(m.id);
       if (m.mode === 'gone') continue;

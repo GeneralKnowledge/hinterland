@@ -3,7 +3,7 @@
 // lives/law.js's; here they have a body, a day and a voice. Where they camp is any [x, z] that glade() offers: whoever knows of caves or dens can add those.
 import { GEAR } from 'base/crowd.js';
 import { site } from 'base/bands.js';
-import { dens } from 'base/works.js';
+import { dens } from 'base/camp.js';
 import { bearing } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
 import { DAY } from './peoples.js';
@@ -285,7 +285,7 @@ export class Outcasts {
       return left === 'nobody' ? 'Nobody came to the gate to see me go. I looked.' : `I left ${left} there. I do not know what they were told.`; // prettier-ignore
     }
     const kin = L.kin.children(p).concat(L.kin.parents(p)).concat(b.get(p).wed.filter(w => w.until === null).map(w => w.who)).filter(q => b.is(q) && !L.apart(q)), // prettier-ignore
-      fed = b.w.events.findLast(e => e.kind === 'fed' && e.to === p && e.day > b.day - 40);
+      fed = b.w.events.findLast(e => e.kind === 'broughtout' && e.to === p && e.day > b.day - 40);
     return [
       kin.length ? `${kin.slice(0, 2).map(q => b.get(q).name).join(' and ')} ${kin.length > 1 ? 'are' : 'is'} still down there.` : '',
       fed && b.is(fed.by) ? `${b.get(fed.by).name} comes out sometimes, with something to eat. Do not tell anybody.` : '',

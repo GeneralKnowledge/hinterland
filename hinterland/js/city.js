@@ -19,12 +19,13 @@ import { USES } from 'base/uses.js';
 import { StreetLife } from './street/street.js';
 import { Quarter } from './quarter.js';
 import { Places } from './places.js';
+import { Rampart } from './rampart.js';
+import { NEAREST as WALL } from './wall.js';
 import { crooked, rough, door as planks, shutters, boards, board, keepsakes } from 'base/handmade.js';
 import { streets, BY_WALL } from './streets.js';
 
 const TAU = Math.PI * 2,
   wrap = a => a - TAU * Math.round(a / TAU),
-  WALL = 232,
   INNER = 140,
   HIGH = 70,
   STREETS = [82, 97, 128, 150, 186, 219],
@@ -246,6 +247,23 @@ function stall(b, k) {
       tz: 0.8,
     });
 }
+// The room behind the door of one of these houses (js/indoors.js): its ground floor, in the house's own frame.
+export function roomOf({ W, dep, h, k, dx }) {
+  const q = i => hash(k, i, 941),
+    H = (h - 0.7) / Math.max(1, Math.round(h / 3)),
+    F = 0.45 - dep / 2,
+    // a big house has several rooms: this is the one behind the door, and the others stay shut
+    left = Math.max(0.45 - W / 2, dx - 2.9 - 0.8 * q(60)),
+    right = Math.min(W / 2 - 0.45, left + 5.6 + q(61)),
+    back = Math.min(dep / 2 - 0.45, F + 4.3 + 0.9 * q(62));
+  return {
+    pts: [[left, F], [right, F], [right, back], [left, back]],
+    high: Math.min(2.7, 0.4 + H),
+    door: { x: dx, z: F, wide: 1 },
+    windows: [-1, 0, 1].map(i => ({ i, x: i * W * 0.29 })).filter(({ i, x }) => Math.abs(x - dx) >= 1.2 && q(20 + i) >= 0.25 && x > left + 0.4 && x < right - 0.4)
+      .map(({ x }) => ({ x, z: F, wide: 0.62, sill: 0.55 + H * 0.42, tall: 0.8 })),
+  }; // prettier-ignore
+}
 // All of it, some at a time: yields between parts so that a frame is never held up.
 function* build(list, CITY, kind, places) {
   const {
@@ -255,7 +273,6 @@ function* build(list, CITY, kind, places) {
   CLOTHS = kind.dyes;
   const S = Array.from({ length: LANES }, () => ({
       near: new Mason(0.5),
-      far: new Mason(0.4),
       fine: new Mason(0.3),
     })),
     doors = [],
@@ -360,7 +377,7 @@ function* build(list, CITY, kind, places) {
           make = b => house(b, W, dep, h, k + kind.look, grand, gable, askew, kind.def.dye),
           dx = mine ? make(new Mason(0.5)) : thing(r, at, yaw, rise(r, at), make, { fine: true, askew }),
           f = inward ? -1 : 1;
-        doors.push({ r: r + f * (dep / 2 + 0.9), a: at + (((inward ? 1 : -1) * dx) / r) * -1, street, i: k });
+        doors.push({ r: r + f * (dep / 2 + 0.9), a: at + (((inward ? 1 : -1) * dx) / r) * -1, street, i: k, in: mine ? null : { d: { x: CITY.x + X(r, at), y: CITY.y + rise(r, at), z: CITY.z + Z(r, at), yaw }, W, dep, h, k: k + kind.look, dx, grand, means: askew.means } }); // prettier-ignore
       }
     }
     yield;
@@ -452,73 +469,6 @@ function* build(list, CITY, kind, places) {
         }
   }
   yield;
-  // The city wall, its towers and four gates.
-  const n = 72;
-  for (let i = 0; i < n; i++) {
-    const a = ((i + 0.5) * TAU) / n,
-      half = (Math.PI * WALL) / n,
-      v = Math.abs(wrap(a - (Math.round(a / (TAU / 4)) * TAU) / 4)) * WALL;
-    if (v < half + 5) continue;
-    thing(
-      WALL,
-      a,
-      out(a),
-      rise(WALL, a),
-      b => {
-        b.block(0, -3, 0, half * 2 + 0.4, 15.5, 4.6, { mat: OLD, course: 1.1, tz: 0.86 });
-        b.block(0, 12.5, 1.7, half * 2 + 0.3, 1.1, 0.7, { mat: OLD, solid: false });
-        for (let j = 0; j < 5; j++)
-          b.block(-half + (j + 0.5) * half * 0.4, 13.6, 1.7, half * 0.22, 1, 0.7, { mat: OLD, solid: false });
-      },
-      { into: sector(a).far },
-    );
-    if (i % 3 === 1)
-      thing(
-        WALL + 1.6,
-        a + half / WALL,
-        out(a + half / WALL),
-        0,
-        b => {
-          b.block(0, -3, 0, 8.4, 22, 8.4, { mat: OLD, course: 1.1, tx: 0.88, tz: 0.88 });
-          b.block(0, 19, 0, 8.8, 1.6, 8.8, { mat: OLD, solid: false });
-          for (let j = 0; j < 8; j++)
-            b.block(X(4, (j * TAU) / 8) * 0.98, 20.6, Z(4, (j * TAU) / 8) * 0.98, 1.4, 1.1, 1.4, {
-              mat: OLD,
-              solid: false,
-            });
-          b.block(0, 8, 4.0, 1.7, 7, 0.06, { mat: 10 + FLAG, glyph: sign + 1, solid: false });
-        },
-        { into: sector(a).far },
-      );
-  }
-  for (let g = 0; g < 4; g++) {
-    const a = (g * TAU) / 4;
-    thing(
-      WALL,
-      a,
-      out(a),
-      0,
-      b => {
-        for (const s of [-1, 1]) {
-          b.block(s * 11.2, -3, 0.6, 11.5, 33, 13, { mat: OLD, course: 1.2, tx: 0.84, tz: 0.84 });
-          b.block(s * 11.2, 30, 0.6, 11.2, 2, 12.4, { mat: OLD, solid: false });
-          for (let j = 0; j < 8; j++)
-            b.block(s * 11.2 + X(5, (j * TAU) / 8), 32, 0.6 + Z(5.4, (j * TAU) / 8), 1.8, 1.5, 1.8, {
-              mat: OLD,
-              solid: false,
-            });
-          b.block(s * 11.2, 12, 6.7, 3.4, 13, 0.1, { mat: 10 + FLAG, glyph: sign + 1, solid: false });
-          b.block(s * 11.2, 34.2 - 1.2, 0.6, 2.2, 1.4, 2.2, { mat: GLOW, solid: false });
-          b.block(s * 5.1, -1, 0.6, 1.2, 11, 11, { mat: OLD, course: 0.9 });
-        }
-        b.block(0, 10, 0.6, 11.4, 9, 10.4, { mat: OLD, course: 1.1 });
-        b.block(0, 19, 0.6, 11.6, 1.2, 11, { mat: OLD, solid: false });
-        b.ring(0, 25, 3, 5, 0.9, 0.9, { mat: OLD, gap: 0.2, n: 20, solid: false });
-      },
-      { into: sector(a + 0.01).far },
-    );
-  }
-  yield;
   // In the middle: the seat of the throne, and over it the ring the city is named for.
   const C = new Mason(0.7);
   thing(
@@ -584,7 +534,7 @@ function* build(list, CITY, kind, places) {
     rise(31, SEAT),
     b => {
       b.block(0, -0.4, 0.06, 1.1, 0.4 + THRONE[0], 0.72, { mat: OLD });
-      b.block(0, -0.4, 0.52, 1.3, 2.7, 0.28, { mat: OLD });
+      b.block(0, -0.4, 0.52, 1.3, 1.65, 0.28, { mat: OLD, solid: false }); // low, to look over from behind
       for (const e of [-1, 1]) b.block(e * 0.56, -0.4, 0.1, 0.2, 1.1, 0.8, { mat: OLD });
     },
     { into: C },
@@ -799,6 +749,7 @@ const broad = s => (s === 128 || s === 150 || s === 219 ? 3 : 4);
 // Where somebody is during one stretch of the day.
 function spot(m, k, places, from) {
   if (m.role) return office(m, k);
+  if (m.round) return aloft(m, k);
   const work = places.spot(m, k, (((k * SLOT) % 1) + 1) % 1, from);
   if (work) return work;
   const { q, home, job, i } = m,
@@ -820,6 +771,8 @@ function spot(m, k, places, from) {
         gear: GEAR.spear,
         street: 219,
         post: g,
+        // they stay at their post, and if they ever leave it, go through the gate and not through its tower
+        via: (m.gateway ??= row < 2 ? [[222, a + (s * 2.6) / 222], [WALL + 7, a + (s * 2.6) / 239]] : [[r, a + v / r]]), // prettier-ignore
       });
     }
     if (i < 64) {
@@ -935,6 +888,29 @@ function spot(m, k, places, from) {
     yaw: h(5) * TAU,
   });
 }
+// Guards on the wall: half of them walk from gatehouse to gatehouse, the others stand where they can see something, looking out.
+function aloft(m, k) {
+  const { round: w, i } = m,
+    stands = i % 4 < 2,
+    n = w.length - 1,
+    u = stands
+      ? hash(i, Math.floor(k / 4), 966)
+      : (k + (i >> 2)) & 1
+        ? 0.03 + 0.1 * m.q(23)
+        : 0.97 - 0.1 * m.q(23),
+    j = Math.round(u * n);
+  return at(w[j][0], w[j][1], stands ? 'idle-a' : 'idle-listening', {
+    yaw: out(w[j][1]) + Math.PI,
+    gear: GEAR.spear,
+    street: 219,
+    j,
+  });
+}
+// Along the wall from one place on it to another.
+const between = (w, A, B) => {
+  const l = w.slice(Math.min(A.j, B.j), Math.max(A.j, B.j) + 1);
+  return A.j > B.j ? l.reverse() : l;
+};
 // The way from one spot to another by the streets: legs of [r, a] to [r, a], each straight in both. Whoever lives off a street goes by the
 // corners there are on the way to it (`via`, from the street inwards).
 function path(m, A, B) {
@@ -990,8 +966,8 @@ function along(W) {
 // the top terrace; the commander keeps to the armoury, which is the hall behind the market at STORE.
 const ROLES = { 999: 'ruler', 998: 'commander' },
   STORE = (2.5 * TAU) / 8,
-  SEAT = TAU / 8, // which way from the middle
-  THRONE = [0.52, 0.32];
+  SEAT = TAU / 8; // which way from the middle
+export const THRONE = [0.52, 0.32]; // how high, and how far its edge is from where one sits
 for (let i = 0; i < 4; i++) {
   ROLES[990 + i] = 'by the ruler';
   ROLES[994 + i] = 'by the armoury';
@@ -1144,6 +1120,7 @@ export class City extends Part {
       uBounce: this.homes.U.uBounce,
     });
     this.quarter = kind.quarter ? new Quarter(this, kind.quarter) : null;
+    this.rampart = new Rampart(this, { keep: BY_WALL, crowded: !!kind.quarter });
     this.lamps = [];
     for (const [r, n] of [
       [186, 32],
@@ -1167,13 +1144,19 @@ export class City extends Part {
   get dead() {
     return ((this.g.st.cityDead ??= {})[this.name] ??= {});
   }
+  // How high the streets and courts are, from the city's middle. Not the wall, which goes over them.
+  #floor(x, z) {
+    return this.at.y + rise(Math.hypot(x, z), Math.atan2(z, x)) + (this.quarter?.lift(x, z) ?? 0);
+  }
   up(x, z) {
     const CITY = this.at;
     const r = Math.hypot(x - CITY.x, z - CITY.z);
-    return r < WALL + 20
-      ? CITY.y +
-          rise(r, Math.atan2(z - CITY.z, x - CITY.x)) +
-          (this.quarter?.lift(x - CITY.x, z - CITY.z) ?? 0)
+    if (r > WALL - 4) {
+      const y = this.rampart.walk(x - CITY.x, z - CITY.z);
+      if (y !== null) return CITY.y + y;
+    }
+    return this.rampart.within(x - CITY.x, z - CITY.z, 3)
+      ? this.#floor(x - CITY.x, z - CITY.z)
       : this.stage.clip.h(x, z);
   }
   *build() {
@@ -1188,6 +1171,7 @@ export class City extends Part {
       if (!this.quarter.start) this.quarter.begin(this.g.st.seed, this.g.st.era + this.g.st.T);
       while (this.quarter.tend()) yield;
     }
+    while (this.rampart.tend()) yield;
     this.doors = [...this.rows, ...(this.quarter?.list ?? [])];
     const put = (m, casts = true) => {
       const o = new THREE.Mesh(m.geometry(), this.homes.mat);
@@ -1197,7 +1181,6 @@ export class City extends Part {
     };
     for (const s of b.sectors) {
       put(s.near);
-      put(s.far);
       const o = put(s.fine, false),
         g = o.geometry.boundingSphere;
       (this.fine ??= []).push([o, CITY.x + g.center.x, CITY.z + g.center.z, g.radius]);
@@ -1217,6 +1200,7 @@ export class City extends Part {
         }
     }
     this.folk = yield* settle(this.doors, this.kind);
+    this.#walls();
     for (const m of this.folk) {
       if (m.i & 1) m.pair = this.folk[m.i - 1].home.a;
       this.world.s.people[m.p.id] = m.p;
@@ -1258,6 +1242,16 @@ export class City extends Part {
         reach: 6,
       };
     }
+  }
+  // Which guards have the wall: every third of those who otherwise go round the streets.
+  #walls() {
+    const { ways } = this.rampart;
+    this.drawn = ways;
+    for (const m of this.folk)
+      if (m.job === 'guard' && m.i >= 64 && !m.role && m.i % 3 === 0) {
+        m.round = ways[Math.floor(m.i / 3) % ways.length];
+        m.k = NaN;
+      }
   }
   // Houses have come or gone. Whoever lost theirs moves in where there is room, and a new house is taken by the two who live most crowded.
   moved(added, gone) {
@@ -1315,6 +1309,7 @@ export class City extends Part {
       if (g.shut > 0.5 && g.thing && Math.hypot(g.at.x - x, g.at.z - z) < r + 6) o.push(g.thing);
     if (this.quarter) o.push(...this.quarter.around(x, z, r));
     if (this.street) o.push(...this.street.around(x, z, r));
+    o.push(...this.rampart.around(x, z, r));
     this.places.around(x, z, r, o);
     return o;
   }
@@ -1328,7 +1323,7 @@ export class City extends Part {
       m.A = m.k === k - 1 ? m.B : spot(m, k - 1, this.places, from - SLOT); // what somebody does can hang on what has happened: they start from where they were
       m.k = k;
       m.B = spot(m, k, this.places, from);
-      m.way = path(m, m.A, m.B);
+      m.way = m.round ? along(between(m.round, m.A, m.B)) : path(m, m.A, m.B);
     }
     const { way, B } = m,
       gone = (day + off - k * SLOT) * this.secs,
@@ -1355,7 +1350,7 @@ export class City extends Part {
     }
     o.x = CITY.x + Math.cos(a) * r;
     o.z = CITY.z + Math.sin(a) * r;
-    o.y = this.up(o.x, o.z);
+    o.y = m.round ? this.up(o.x, o.z) : this.#floor(o.x - CITY.x, o.z - CITY.z);
     o.yaw = yaw ?? m.q(22) * TAU;
     o.go = go;
     o.act = go ? null : B.act;
@@ -1652,7 +1647,10 @@ export class City extends Part {
     return null;
   }
   tend(dt, all) {
-    if (this.built && this.quarter && !this.asleep) while (this.quarter.tend() && all);
+    if (this.built && !this.asleep) {
+      while (this.quarter?.tend() && all);
+      while (this.rampart.tend() && all);
+    }
     if (!this.work && !this.built) this.work = this.build();
     if (this.work) {
       do {
@@ -1672,6 +1670,8 @@ export class City extends Part {
     this.asleep = far > 900;
     if (!this.built) return;
     this.quarter?.update(st.era + st.T, st);
+    this.rampart.update(dt);
+    if (this.drawn !== this.rampart.ways) this.#walls();
     this.world.s.hour = day * 24;
     const you = this.world.you(FOLK);
     this.alert = Math.max(0, this.alert - dt);
@@ -1693,6 +1693,7 @@ export class City extends Part {
       for (const [l, far] of [
         [this.fine, 130],
         [this.quarter?.fine ?? [], 85], // where houses stand close one doesn't see far
+        [this.rampart.fine, 130],
       ])
         for (const [o, x, z, r] of l) o.visible = Math.hypot(x - eye.x, z - eye.z, eye.y - CITY.y) < r + far;
     }
@@ -1706,23 +1707,24 @@ export class City extends Part {
         m.p.born = -p.age;
       }
     }
-    this.#gate(dt, st, you, playing, far);
+    this.#gate(dt, st, you, playing);
     if (far < WALL + 60) this.places.update(dt, day, st, playing);
     this.people.update(dt, day, st, playing);
     this.street?.draw(dt);
     this.homes.update(dt, day, [], [], { x: 0, y: 0 });
-    if (playing && you < -0.45 && far < WALL && !st.out)
+    if (playing && you < -0.45 && this.rampart.within(st.x - CITY.x, st.z - CITY.z) && !st.out)
       for (const o of this.people.list)
-        if (o.p.job === 'guard' && !o.dead && o.d < (this.alert ? 46 : 30)) this.people.rouse(o, 'fight'); // inside the walls and not wanted
+        if (o.p.job === 'guard' && !o.dead && o.d < (this.alert ? 46 : 30) && Math.abs(o.y - st.y) < 4)
+          this.people.rouse(o, 'fight'); // inside the walls and not wanted
   }
   // Who may come in. Guards on the gate look at whoever walks up: friends pass, strangers pass, those with a bad name find the grille down, and enemies are attacked.
-  #gate(dt, st, you, playing, far) {
-    const CITY = this.at;
+  #gate(dt, st, you, playing) {
+    const CITY = this.at,
+      outside = !this.rampart.within(st.x - CITY.x, st.z - CITY.z, 3);
     for (const g of this.gates) {
       const x = st.x - g.at.x,
         z = st.z - g.at.z,
-        d = Math.hypot(x, z),
-        outside = far > WALL + 3;
+        d = Math.hypot(x, z);
       g.want = you < -0.15 && d < 60 && (outside || you < -0.45) ? 1 : 0;
       g.shut += Math.max(-dt * 0.5, Math.min(dt * 1.4, g.want - g.shut));
       g.at.y = CITY.y + 10.2 * (1 - g.shut);
@@ -1752,6 +1754,7 @@ export class City extends Part {
       this.quarter.begin(this.g.st.seed, this.g.st.era + this.g.st.T, quarter, this.built);
       if (this.built) this.#resettle();
     }
+    if (this.built) this.rampart.look(true);
     for (const i in this.dead) if (this.folk[i]) this.folk[i].p.dead = true;
   }
   // Outside the nearest gate: where somebody who was thrown out wakes up.
@@ -1768,6 +1771,7 @@ export class City extends Part {
       [r, a, to = 0, y] =
         {
           gate: [WALL + 46, 0.03, 0],
+          wall: [218, 0.5, 260, 0.62],
           market: [97, 0.1, 97, 0.9],
           seat: [47, SEAT, 0],
           armoury: [94, STORE, 70],

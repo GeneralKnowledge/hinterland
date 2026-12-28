@@ -18,6 +18,7 @@ What makes each kind of place, what grows there, and who belongs in it. `js/habi
 | **Wood's edge** | Dry earth that is easy to dig, food on one side and cover on the other; never damp ground, never deep in fir | Grass, bushes | Rabbits: from a pair up to about 30 in a warren; foxes* | `burrow`, by `warren` |
 | **Old wood** | A great tree dies standing and goes hollow | Dead trunk, stumps of boughs | Bats, owls*, squirrels*, dormice, beetles | `hollow` |
 | **Clearing** | Where something came down and let the light in | Grass, flowers, cover all round | Deer; fawns lie hidden in the tall growth* | `glade`, `fallow` |
+| **Oasis** | Water under the sand comes near the surface in a hollow. Here: in about half the squares of lived-in desert, off the road, clear of farms, ruins and gangs* (`oasisOf` in `js/oasis.js`) | Date palms, old ones with young round the foot*, as far out as their roots reach water*; reeds and grass, then sand again | Gazelles in family herds; birds that rest on their way; frogs, small fish* | `marsh`'s kinds, and `oasesNear` |
 
 Over still water `js/overwater.js` puts midges when the sun is low, dragonflies when it is high and dry, rings where a fish has come up, and mist in the
 hour round sunrise.
@@ -28,6 +29,20 @@ Moss grows where stone stays wet, whichever way that faces: on flat tops, in the
 ground does the side matter, and then it is the one that is in shade in the middle of the day. In this world the midday sun stands over +z (`place()` in
 `base/sky.js`), so that side is -z, which is north on the map. Rocks (`base/glsl-folk.js`) and trunks (`base/glsl-green.js`) both go by it, and it can be used to find the way.
 
+## The gazelles
+
+They get most of their water from what they eat and could do without, but drink readily where they find it. That a herd comes down early and late every day, in
+single file and with one standing guard, is Claude's choice, so that there is something to wait for. When somebody comes too near they leap high with stiff legs, to show that they
+have seen them, and then run. They cannot be hunted yet.
+
+## The year
+
+`base/foliage.js` says how far on the year is, and everything green is drawn by it. A year is 96 days.
+
+- Leaves turn from the start of autumn and have come down by midwinter; the twigs stay, and the fallen leaves lie on the ground. Firs, ferns, palms and ivy keep theirs.
+- Grass and reeds go pale from late summer and stay so until spring*.
+- Marshes stand some 14 cm higher at the end of winter and 22 cm lower when summer ends*. Lilies die back for the winter*, and most flowers with them.
+
 ## From
 
 [Moss](https://www.naturalnavigator.com/the-library/the-truth-about-moss/) ·
@@ -36,4 +51,6 @@ ground does the side matter, and then it is the one that is in shade in the midd
 [Reptile rockery](https://www.discoverwildlife.com/garden-advice/how-to/make-things/how-to-make-a-reptile-rockery) ·
 [European rabbit](https://mammal.org.uk/british-mammals/european-rabbit) ·
 [Nile crocodile](https://ielc.libguides.com/sdzg/factsheets/nile_crocodile/behavior) ·
+[Dorcas gazelle](https://en.wikipedia.org/wiki/Dorcas_gazelle) ·
+[Oases](https://en.wikipedia.org/wiki/Oasis) ·
 [Trees' small habitats](https://woodlandtrust.org.uk/trees-woods-and-wildlife/habitats/microhabitats/)

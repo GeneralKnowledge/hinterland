@@ -80,15 +80,38 @@ blamed the wrong person. Watched over 12 villages for six years: two to five the
   the custom of the place. One that is pushed out, or wants to be alone, may leave for the wood: at most three in ten of the grown people.
 - Whoever stands out (alone, old, strange ways, was there when somebody died) may be blamed for bad luck, and shunned.
 
+### Those who have nothing, and who goes with whom
+
+All of it by the same sum, for everybody, after `begin()` of each. Reuben's wish, 28 December 2026: followers through kindness, cunning or being right, and a faith that may
+come to rule.
+
+- `poor.js`: people with nothing come along the road (alone, a parent with children, children with nobody), more of them when times are bad. They have no house and no
+  work and live from the doors. Some are taken on, some children are taken in, some go on, a few die in winter. `low(p)` is how little somebody has to hold on to: they
+  listen sooner, to anybody.
+- `company.js`: `draws(p, who)` says what draws somebody to somebody: having been fed when they had nothing (often, not much at once), liking, trust, faith, how many go
+  already; a house and a family hold them back. Three have a name. It ends when the bread does. What it gives is a hold on people (`hold`), which counts when somebody asks for
+  the leader's place (`sway.js`) or for the place of whoever leads a belief (`challenges`; whoever loses is put out, whoever is put out may go on with their own people).
+- Coin buys a yes (`pays`), but not from everybody. Whoever cannot be bought tells all the others; from the rest it gets about in time, and then those who believed for nothing
+  believe less. A leader who takes it allows again what they had forbidden.
+- `omens.js`: anybody may say what will happen, and by when. What it is worth when it comes true follows from how often such a thing happens there anyway. Being right about
+  something bad makes people wonder.
+- **Where a belief rules** (`#rules`): more than a year old, asks something of people, held by two thirds of the grown people and by whoever speaks for the place, who was not paid for it.
+  Then nobody works the day after it is done, everybody gives a coin a week, and other beliefs are forbidden sooner. It is over when the leader or the people let go of it.
+  `standing(x)` is `{ n, share, coin, hold, rules }`: what a city's families and rulers will need to know of any group. Cities are not joined to it yet.
+
+40 villages of about 45 people over eight years, 28 December 2026, with the churches: 9 homes a village come begging, 1.8 are taken in and 0.6 taken on, 10 people go with somebody for a time;
+of what is foretold less than a quarter comes true; 0.6 bribes and 1.1 attempts to take over a belief; 2.4 groups (none in 4 villages); a belief came to rule in 2 of the 40 (8 before there was
+a church to draw people elsewhere). After that time there are 62 people. `prophet.mjs`, 16 villages of three years: at the end 14 followers for whoever gives bread to neighbours, 13 for whoever feeds
+those who beg, 9 for a stranger who only preaches, 5 for one who pays (it got about 9 times), 4 for one who foretells at random, 3 for one who strikes people. Nobody of them came to rule a place
+in that time. Taking over a following worked in all 16, because it was only tried when it was sure: it may be too easy.
+
 The traveller can preach as well (`invents`, `preaches`, `calls`, `performs`, `changes`, `hallows`, `leaves`): the same sum, with less credit for whoever is from nowhere, and
-a memory of how often they were wrong. Whoever is not seen for half a year is replaced. `node lives/tools/prophet.mjs 1 20 3` (half a minute) lets three kinds of them preach
-in 20 villages: asked one by one, 6% try it for a stranger, 88% for somebody who gave them bread, 0.4% for somebody who struck people.
+a memory of how often they were wrong. Whoever is not seen for half a year is replaced. `node lives/tools/prophet.mjs 1 20 3` (a minute) lets six kinds of them preach
+in 20 villages, and two take over what others began: asked one by one, 10% try it for a stranger, 70% for somebody who gave them bread, 2% for somebody who struck people.
 
 What a rite is made of (acts, whom it is for, when, where, gift, rules, paint, skins) is `base/rites.js`. A new act or wish there is all it takes to get more kinds of
-belief. `node lives/tools/faiths.mjs 1 40 8` watches many villages (a minute), `... tell 8 6` tells one. 40 villages of about 45 people over eight years, with the healer,
-28 December 2026: 12 claims a village, 1.6 groups (none in 6 villages), 50 different names, 0.6 customs, 0.5 people shunned; a group in the wood in 4 villages; 6.4 thefts and
-quarrels a year, 7.8 without any of this. In 12 villages a wandering preacher ended up staying where three or more followed, in 3 of them after giving up on a place before; that
-number moves a lot with every change to the rules (3 to 10), so don't tune by it.
+belief. `node lives/tools/faiths.mjs 1 40 8` watches many villages (a minute), `... tell 8 6` tells one. In 16 of 40 villages a wandering preacher
+ended up staying where three or more followed, in 8 of them after giving up on a place before; that number moves a lot with every change to the rules, so don't tune by it.
 
 ## Good enough?
 

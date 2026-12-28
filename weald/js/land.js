@@ -2,7 +2,7 @@
 import { noise, smooth, lerp, hash } from 'base/random.js';
 import { Lanes } from 'base/lanes.js';
 import { balk } from 'base/strips.js';
-import { shiresNear, raw, brook, mere, fen, copse } from './shire.js';
+import { shiresNear, raw, brook, mere, fen, tide, copse } from './shire.js';
 import { laid } from 'base/where.js';
 
 // out.rock: above 0 bare earth, below 0 wet. out.hue: how thick the wood is.
@@ -211,7 +211,7 @@ export function water(x, z) {
   const { m, e } = mere(x, z);
   if (m && e < m.r + 12) return m.y;
   const { f, e: fe } = fen(x, z);
-  if (f && fe < f.r + 4) return f.y;
+  if (f && fe < f.r + 4) return f.y + tide.y;
   const b = brook(x, z);
   return b.d < b.w + 1 ? b.level : -Infinity;
 }

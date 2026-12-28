@@ -6,7 +6,8 @@ import { homeV, homeF } from './glsl-folk.js';
 
 const DYE = 10,
   SLOTS = 4; // colours each coat has, at least: 0 back, 1 belly or second colour, 2 horn, muzzle or comb, 3 dark: eyes, hooves, bare skin
-const both = f => [-1, 1].flatMap(f); // left and right
+const both = f => [-1, 1].flatMap(f), // left and right
+  near = (p, c, r) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < r;
 // Small things put on a skin, for what it is too coarse to show. A bead: [middle, radius or three of them, colour, { n: how many sides, wet, up, out, taper }].
 // A leaf is a flat one from a to b, as an ear is, its broad side towards `out`; a line is a tapering tube through [x, y, z, radius], as a horn is; flat: how thick it is of what it is wide.
 const leaf = (a, b, wide, slot, out, thick = 0.25, taper = 0.4) => [
@@ -807,6 +808,48 @@ export const KINDS = {
         : part === 'head'
           ? +(n[1] < -0.45 && p[2] < -0.2)
           : +(n[1] < -0.55 || p[2] > 0.63),
+  },
+  gazelle: {
+    leg: 0.032,
+    tall: 0.66,
+    wide: 0.13,
+    trunk: four(0.66, 0.33, 0.125, [cap([0, 0.78, 0.36], [0, 0.62, 0.42], 0.03, 0.014)]),
+    neck: [0, 0.78, -0.33],
+    up: 0.05,
+    down: 1.8,
+    legs: [0.09, 0.28, 0.29],
+    thick: 0.06,
+    heads: [
+      [
+        cap([0, -0.02, 0.03], [0, 0.32, -0.12], 0.075, 0.046),
+        cap([0, 0.35, -0.12], [0, 0.28, -0.32], 0.055, 0.027),
+        ...both(s => [
+          cap([s * 0.035, 0.39, -0.08], [s * 0.13, 0.45, -0.03], 0.02, 0.01),
+          cap([s * 0.022, 0.39, -0.13], [s * 0.06, 0.52, -0.06], 0.017, 0.014),
+          cap([s * 0.06, 0.52, -0.06], [s * 0.045, 0.66, 0.0], 0.014, 0.007),
+        ]),
+      ],
+    ],
+    cell: 0.05,
+    fine: 0.024,
+    far: 260,
+    // white below, with a dark line between that and the sand colour above
+    mark: (p, n, part) =>
+      part === 'leg'
+        ? p[1] < -0.6
+          ? 3
+          : 0
+        : part === 'head'
+          ? p[1] > 0.43 && Math.abs(p[0]) < 0.085
+            ? 2
+            : both(s => [near(p, [s * 0.045, 0.36, -0.18], 0.02)]).some(Boolean)
+              ? 3
+              : +(p[1] < 0.31 && p[2] < -0.13)
+          : p[1] < 0.69 || (p[2] > 0.33 && p[1] < 0.84)
+            ? 1
+            : p[1] < 0.735 && p[2] < 0.25 && p[2] > -0.25
+              ? 4
+              : 0,
   },
   wolf: {
     leg: 0.036,

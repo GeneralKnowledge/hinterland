@@ -22,6 +22,11 @@ import { yards } from './homesteads/yard.js';
 import { Gates } from 'base/bounds.js';
 import { merge } from 'base/climbers.js';
 import { works, sign } from './homesteads/work.js';
+import { seen, linen, milkhouse } from './homesteads/chores.js';
+import { ripe, take } from './homesteads/dairy.js';
+import { spots, stand } from './homesteads/spots.js';
+import { AT } from 'base/housework.js';
+import { GOODS } from 'base/needs.js';
 import { Said, goods, list } from './homesteads/said.js';
 
 const middle = l => {
@@ -69,6 +74,10 @@ export class Homesteads extends Part {
     this.life.onSold = (to, crop, n) => {
       const { stock } = roads.trade.s.nodes[to];
       if (stock.food < 60) stock.food += 0.2 * n * CROPS[crop].feeds;
+    };
+    this.life.onCheese = (to, n) => {
+      const { stock } = roads.trade.s.nodes[to];
+      if (stock.food < 60) stock.food += 2 * n;
     };
     this.life.onEnd = () => g.hint('Your year on the plot is over. Somebody else may want it now.', 8);
     this.days = new Days(this.life, day);
@@ -166,6 +175,13 @@ export class Homesteads extends Part {
         75,
       );
       put('work ' + o.id, o, 0, sign(o, A.homes, day), () => works(o, A.homes, day, g.sample), 60);
+      // from afar it stays as it was when it was last looked at closely
+      if (A.homes.some(h => h.built >= 1) && (D(o, eye) < 260 || !shown.has('linen ' + o.id))) {
+        const now = g.date(),
+          S = seen(this.days.place(o, Math.floor(now)), o, A.homes, Math.floor(now), now % 1);
+        put('linen ' + o.id, o, 0, S.hang, () => linen(o, A.homes, S), 60);
+        if (spots(o).dairy) put('dairy ' + o.id, o, 0, S.milk, () => milkhouse(o, S), 40);
+      } else for (const k of ['linen ', 'dairy ']) if (shown.has(k + o.id)) keep.add(k + o.id);
       for (const p of o.plots) {
         const h = p.hall
           ? { built: 1 }
@@ -415,6 +431,17 @@ export class Homesteads extends Part {
             if (h.built >= 1) g.hint('It has a roof, and it is yours for as long as the plot is.', 6);
           } }); // prettier-ignore
       }
+      const { dairy } = spots(o),
+        shelf = dairy && stand(dairy, [0, 0.4]),
+        k = shelf ? Math.hypot(shelf[0] - st.x, shelf[1] - st.z) : 9,
+        whose = k < 2.3 && life.s.at[o.id].homes.filter(h => ripe(h, day)).sort((a, b) => ripe(b, day) - ripe(a, day))[0]; // prettier-ignore
+      if (whose) out.push({ d: k * 0.7, label: 'Take a cheese', act: () => {
+        take(whose, day);
+        this.looking = 0;
+        g.one.play('pick-up', {});
+        this.#cheese(1);
+        this.#stolen(o, whose, { what: 'cheese', n: 1 }, this.#watched());
+      } }); // prettier-ignore
       if (job?.site === o.id && job.field && job.n < job.want) {
         const at = f => within(f, st.x - o.x - f.x, st.z - o.z - f.z),
           f = o.fields.find(f => depth(f, ...at(f)) > 0),
@@ -459,8 +486,7 @@ export class Homesteads extends Part {
           }
           bag[got.what] = (bag[got.what] ?? 0) + got.n;
           if (you) return g.hint(`You have picked ${named(got.what, got.n)}.`, 5);
-          const seen = this.people.list.some(q => !q.dead && q.world === this.world && D(q, st) < 22);
-          this.#stolen(o, h, got, seen);
+          this.#stolen(o, h, got, this.#watched());
         },
       };
     if (b.c && (you || job) && !b.w)
@@ -475,6 +501,14 @@ export class Homesteads extends Part {
         },
       };
     return null;
+  }
+  #watched() {
+    return this.people.list.some(q => !q.dead && q.world === this.world && D(q, this.g.st) < 22);
+  }
+  // Into the pack, as what it is where the game keeps goods apart, and as food where it does not.
+  #cheese(n) {
+    if (this.g.needs) this.g.needs.add('cheese', n);
+    else this.g.st.bag.food += 3 * n;
   }
   // One rule for whoever takes what somebody else has grown: it is only known if it was seen, but they can count.
   #stolen(o, h, { what, n }, seen) {
@@ -492,7 +526,8 @@ export class Homesteads extends Part {
         w: 1,
       });
     }
-    g.hint(`${named(what, n)[0].toUpperCase()}${named(what, n).slice(1)}. ${seen ? 'Somebody saw you.' : 'Nobody saw you, but they will miss them.'}`, 6); // prettier-ignore
+    const it = what === 'cheese' ? GOODS.cheese.one : named(what, n);
+    g.hint(`${it[0].toUpperCase()}${it.slice(1)}. ${seen ? 'Somebody saw you.' : 'Nobody saw you, but they will miss them.'}`, 6); // prettier-ignore
   }
   #sowing(b) {
     const { st } = this.g,
@@ -569,7 +604,20 @@ export class Homesteads extends Part {
       });
     if (!young && h.built >= 1) {
       const sale = Object.keys(h.store).map(c => ({ c, n: Math.min(6, life.spare(h, c)) })).filter(x => x.n > 0); // prettier-ignore
-      if (sale.length) l.push({ head: 'For sale' });
+      const cheeses = ripe(h, life.s.day) > 1,
+        cost = GOODS.cheese.coin - (h.regard > 0.3 ? 1 : 0);
+      if (sale.length || cheeses) l.push({ head: 'For sale' });
+      if (cheeses && st.bag.coin >= cost)
+        act(`Buy a cheese, ${cost} coin`, () => {
+          const made = life.s.day - h.cheese[0];
+          take(h, life.s.day);
+          h.coin += cost;
+          st.bag.coin -= cost;
+          this.#cheese(1);
+          this.looking = 0;
+          again(`That one was made ${made} days ago, from our own milk. We have turned it every day since.`);
+        });
+      else if (cheeses) l.push({ text: `A cheese, ${cost} coin.` });
       for (const { c, n } of sale) {
         const k = Math.max(1, Math.ceil(n * CROPS[c].coin * (h.regard > 0.3 ? 0.7 : 1)));
         if (st.bag.coin >= k)

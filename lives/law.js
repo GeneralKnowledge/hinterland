@@ -308,7 +308,7 @@ export class Law {
       if (what) {
         o.fed = b.day;
         b.take(L.home(dear), h, what, 3);
-        const e = b.tell('fed', { by: dear, to: p, what, n: 3, place: home, why: [o.why], w: 1 });
+        const e = b.tell('broughtout', { by: dear, to: p, what, n: 3, place: home, why: [o.why], w: 1 });
         for (const q of [p, dear]) L.hear(q, e);
         L.trips.push({ who: dear, to: h });
       }

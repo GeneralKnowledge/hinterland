@@ -78,6 +78,7 @@ export class Keeping {
 
   // ---- where they live: every village that is awake, as [{ key, x, z, list, ... }] for base/farmyard.js
   places() {
+    if (this.#asked) return this.#asked;
     const { g } = this,
       l = [];
     for (const [land, name] of LANDS) {
@@ -88,6 +89,7 @@ export class Keeping {
     }
     return l.concat(this.pens.places());
   }
+  #asked = null; // the same list for as long as one question takes
   #place(key) {
     return this.places().find(p => p.key === key) ?? null;
   }
@@ -273,10 +275,19 @@ export class Keeping {
   }
   // All that fit, the nearest first. at: a node of base/trade.js; state: 'home', 'away' or 'yours'.
   find({ kind, at, state, near = this.g.st, within = 400 } = {}) {
-    const l = [...this.places().flatMap(p => this.#home(p)), ...this.s.away];
+    const home = state !== 'away' && state !== 'yours', // those are never in a yard, and there are hundreds in yards
+      fits = o => (!kind || o.kind === kind) && (!at || (o.key ?? o.from.key) === at);
+    let l = this.s.away.filter(fits);
+    if (home || l.length) {
+      this.#asked = this.places();
+      try {
+        if (home) l = [...this.#asked.flatMap(p => this.#home(p)).filter(fits), ...l];
+        l = l.map(o => this.card(o.id));
+      } finally {
+        this.#asked = null;
+      }
+    }
     return l
-      .filter(o => (!kind || o.kind === kind) && (!at || (o.key ?? o.from.key) === at))
-      .map(o => this.card(o.id))
       .filter(o => (!state || o.state === state) && Math.hypot(o.x - near.x, o.z - near.z) < within)
       .sort((a, b) => Math.hypot(a.x - near.x, a.z - near.z) - Math.hypot(b.x - near.x, b.z - near.z));
   }

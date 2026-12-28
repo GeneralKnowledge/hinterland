@@ -16,6 +16,10 @@ const FARM = [['cow'], ['cow', 'cow'], ['goat', 'goat'], ['goat', 'goat', 'goat'
   ], // where nothing else would find enough
   HENS = 3;
 
+// What stands in the pen of a farm. who: `farm <site>/<plot> <name>`.
+export function kinds(who, may = FARM) {
+  return [...may[Math.floor(own(who, 61) * may.length)]];
+}
 export class Pens {
   constructor(g) {
     this.g = g;
@@ -84,11 +88,11 @@ export class Pens {
   #pen(id, name, p, may, land) {
     const { world } = this,
       who = land === 'close' ? id : `${id} ${name}`,
-      kinds = [...may[Math.floor(own(who, 61) * may.length)]];
-    if (land === 'farm' && own(who, 62) < 0.6) kinds.push(...Array(HENS).fill('hen'));
+      l = kinds(who, may);
+    if (land === 'farm' && own(who, 62) < 0.6) l.push(...Array(HENS).fill('hen'));
     world.set.places[id] = {
       name,
-      keeps: kinds.map((kind, i) => ({ id: `0.${kind}.${i}`, kind, house: 0 })),
+      keeps: l.map((kind, i) => ({ id: `0.${kind}.${i}`, kind, house: 0 })),
     };
     world.s.places[id] = { ...world.yard.pens?.[who], houses: 1, folk: id };
     world.s.places[id].coin ??= Math.round(10 + 50 * own(who, 63));

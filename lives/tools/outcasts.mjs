@@ -4,7 +4,7 @@ import { live } from './faiths.mjs';
 const a = process.argv.slice(2),
   tell = a[0] === 'tell',
   [from, to, years] = tell ? [+a[1], +a[1], +(a[2] ?? 6)] : [+(a[0] ?? 1), +(a[1] ?? 12), +(a[2] ?? 6)],
-  KINDS = ['theft', 'accused', 'punished', 'cleared', 'spared', 'banished', 'withdrew', 'fed', 'refusedhome', 'pardoned'], // prettier-ignore
+  KINDS = ['theft', 'accused', 'punished', 'cleared', 'spared', 'banished', 'withdrew', 'broughtout', 'refusedhome', 'pardoned'], // prettier-ignore
   all = [];
 for (let seed = from; seed <= to; seed++) {
   let hungry = 0,

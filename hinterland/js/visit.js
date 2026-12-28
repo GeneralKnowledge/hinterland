@@ -14,6 +14,7 @@ import { FORK, sample, out } from './map.js';
 import { caves, mouthsNear } from './caves/where.js';
 import { loneNear, churchyards } from './lone.js';
 import { sites as hamlets, turn } from './steading.js';
+import { oasesNear } from './oasis.js';
 
 const facing = (x, z, tx, tz, pitch = 0.02) => ({ x, z, yaw: Math.atan2(x - tx, z - tz), pitch });
 export const START = () => facing(FORK[0] + 6, FORK[1] + 34, LAKE.x - 20, LAKE.z - 260, 0.05);
@@ -155,6 +156,18 @@ export function stops(g) {
             let a = -c.turn + 1.05;
             if (Math.abs(Math.sin((a - c.gate) / 2)) < 0.3) a += 0.6;
             return facing(c.x + Math.cos(a) * 6, c.z + Math.sin(a) * 6, c.x + Math.cos(a) * 40, c.z + Math.sin(a) * 40, -0.08); // prettier-ignore
+          },
+        ],
+        [
+          'An oasis',
+          () => {
+            const d = o => Math.hypot(o.x - LAKE.x, o.z - LAKE.z),
+              o = oasesNear(LAKE.x, LAKE.z, 9000).sort((a, b) => d(a) - d(b))[0];
+            if (!o) return START();
+            // across the water, with the sun behind
+            const a = 0.7,
+              r = o.r + 19;
+            return facing(o.x + Math.sin(a) * r, o.z + Math.cos(a) * r, o.x, o.z, -0.03);
           },
         ],
         [
@@ -400,6 +413,7 @@ export function scenes({ st, body, skies, weather, visit, crowd, update, settle,
     scene('By the lake', LAKES, 'lake', 0.12),
     scene('A marsh', LAKES, 'marsh', 0.2),
     scene('A worked wood', LAKES, 'worked', 0.2),
+    scene('An oasis', LAKES, 'oasis', 0.2),
     scene('Forest into sand', LAKES, 'Forest', 0.2),
     scene('The storm circle', LAKES, 'storm circle', 0.2),
     scene('Before the gate of Meridian', CITY, 'Meridian, before the gate', 0.2),

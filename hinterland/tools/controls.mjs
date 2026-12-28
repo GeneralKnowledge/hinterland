@@ -331,6 +331,51 @@ async function thumbs() {
     drawn && (await p.evaluate(() => (run(3), game.fight.arrows.list.some(o => o.left > 0)))),
     'Strike draws a bow, and lets go of the arrow',
   );
+  // a finger that the phone never says was lifted: the next one walks all the same, and the bow lets go
+  const lost = await p.evaluate(async () => {
+    const { hands } = game.shell,
+      q = document.getElementById('stick').getBoundingClientRect(),
+      [x, y] = [q.x + q.width / 2, q.y + q.height / 2],
+      send = (el, type, pointerId, y, isPrimary = false) =>
+        el.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId,
+            pointerType: 'touch',
+            isPrimary,
+            clientX: x,
+            clientY: y,
+            bubbles: true,
+          }),
+        ),
+      view = document.getElementById('view'),
+      walks = (id, first) => {
+        send(view, 'pointerdown', id, y, first);
+        send(view, 'pointermove', id, y - 60);
+        return hands.want().z < -0.9;
+      },
+      real = Element.prototype.setPointerCapture;
+    Element.prototype.setPointerCapture = () => {}; // these fingers are made up
+    run(60);
+    walks(50, true);
+    send(view, 'pointermove', 50, y);
+    const second = walks(51);
+    send(view, 'pointerup', 51, y);
+    send(document.getElementById('act-strike'), 'pointerdown', 52, y);
+    run(20);
+    const drawn = !!game.fight.aims && !game.fight.aims.go,
+      after = walks(53, true),
+      loosed = !!game.fight.aims?.go;
+    run(20);
+    const free = !game.fight.aims;
+    hands.auto = false; // two quick touches of the stick walk on by themselves
+    send(view, 'pointerup', 53, y);
+    Element.prototype.setPointerCapture = real;
+    return { second, drawn, after, loosed, free, still: hands.want().z === 0 };
+  });
+  say(
+    Object.values(lost).every(Boolean),
+    `a finger the phone lost track of holds nothing up: ${JSON.stringify(lost)}`,
+  );
   // nothing lies over anything else, sideways or upright
   for (const size of [p.viewportSize(), { width: 360, height: 640 }]) {
     await p.setViewportSize(size);

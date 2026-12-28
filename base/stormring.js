@@ -417,7 +417,12 @@ export class StormRing {
     u.uAll.value = this.all;
     u.uHit.value.w *= Math.exp(-dt * 6);
     const loud = low * (1 - 0.55 * this.calm),
-      heard = (d, v) => sound && this.rolls.push({ t: d / 340, d: d + 260 + 700 * this.calm, v });
+      // near by it is all one hears; at the lake a mutter now and then; over the next town nothing
+      carry = (1 - 0.75 * smooth(150, 800, D)) * (1 - smooth(900, 2300, D)),
+      heard = (d, v) =>
+        sound &&
+        v * carry > 0.01 &&
+        this.rolls.push({ t: d / 340, d: d + 260 + 700 * this.calm, v: v * carry });
     if (this.sweep >= 0) {
       // now and then all of them, one after another in a third of a second
       this.sweep += (dt * count) / 0.33;
@@ -448,7 +453,7 @@ export class StormRing {
               Math.sin(Math.atan2(w[0] - eye.x, -(w[2] - eye.z)) + eye.yaw) * 0.7,
             );
           if (this.wait % 3 === 0) heard(d, 0.34 * loud);
-        } else if (this.wait % 5 === 0 && D < 3500) heard(d, 0.5 * low);
+        } else if (this.wait % 8 === 0) heard(d, 0.8 * low);
       }
     }
     if (this.due > 0 && (this.due -= dt) <= 0) {

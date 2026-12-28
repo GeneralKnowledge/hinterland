@@ -1,4 +1,5 @@
-// What farm animals sound like, made from a few sliding tones and some breath, as everything in sound.js is. Quiet on purpose: near is 0..1.
+// What farm animals sound like: recordings (calls-data.js, fetched when the first of them is heard), and until those are there, or where there is
+// none, something made from a few sliding tones and some breath, as everything in sound.js is. Quiet on purpose: near is 0..1.
 // voice(f): [[seconds, times f], ...] how the pitch goes; form: the hollow of the mouth, as filters [hertz, sharpness, how much].
 const CALLS = {
   hen: { n: [2, 5], gap: 0.19, len: 0.09, f: 430, bend: [1, 1.35, 0.8], form: [[900, 3, 1], [2100, 4, 0.5]], air: 0.15, v: 0.5 }, // prettier-ignore
@@ -12,11 +13,51 @@ const CALLS = {
   bark: { n: [1, 2], gap: 0.27, len: 0.14, f: 250, bend: [0.8, 1.55, 0.65], form: [[600, 2.5, 1], [1350, 3, 0.7]], air: 0.35, v: 1 }, // prettier-ignore
   cat: { n: [1, 1], gap: 0, len: 0.62, f: 520, bend: [0.9, 1.35, 1.2, 0.8], form: [[1100, 3, 1], [2400, 4, 0.5]], air: 0.04, v: 0.3 }, // prettier-ignore
 };
+// Whose recording, how loud, and how much higher or lower.
+const REAL = { hen: ['hen', 0.16, 1], crow: ['crow', 0.14, 1], cow: ['cow', 0.3, 0.85], sheep: ['sheep', 0.17, 1], goat: ['sheep', 0.15, 1.28], dog: ['dog', 0.2, 1], bark: ['dog', 0.27, 0.95], cat: ['cat', 0.12, 1] }; // prettier-ignore
+const read = new WeakMap(); // for each Sound: null while they are fetched, then { hen: [buffers], ... }
+async function fetchAll(sound) {
+  read.set(sound, null);
+  try {
+    const { VOICES } = await import('./calls-data.js'),
+      all = {};
+    for (const k in VOICES)
+      all[k] = await Promise.all(VOICES[k].map(s => sound.ctx.decodeAudioData(Uint8Array.from(atob(s), x => x.charCodeAt(0)).buffer))); // prettier-ignore
+    read.set(sound, all);
+  } catch (e) {
+    console.warn('no voices for the animals', e);
+  }
+}
+function real(sound, what, own, near, pan) {
+  if (!read.has(sound)) fetchAll(sound);
+  const [k, loud, rate] = REAL[what] ?? [],
+    l = read.get(sound)?.[k];
+  if (!l) return false;
+  const c = sound.ctx,
+    s = c.createBufferSource(),
+    f = c.createBiquadFilter(),
+    p = c.createStereoPanner(),
+    g = c.createGain(),
+    w = c.createGain();
+  s.buffer = l[Math.floor((k === 'dog' || k === 'cow' ? own : Math.random()) * l.length) % l.length]; // a dog has one bark
+  s.playbackRate.value = rate * (0.9 + 0.2 * own) * (0.98 + 0.04 * Math.random());
+  f.type = 'lowpass';
+  f.Q.value = 0.3;
+  f.frequency.value = 1200 + 9000 * near; // the air takes the high part of it first
+  p.pan.value = pan;
+  g.gain.value = near * loud;
+  w.gain.value = 0.1 + 0.3 * (1 - near);
+  s.connect(f).connect(p).connect(g).connect(sound.out);
+  if (sound.verb) g.connect(w).connect(sound.verb);
+  s.onended = () => (g.disconnect(), w.disconnect());
+  s.start();
+  return true;
+}
 // sound: a Sound that has been started; own: 0..1, the voice of this one animal.
 export function cry(sound, what, own, near, pan = 0) {
   const c = sound.ctx,
     K = CALLS[what];
-  if (!c || !K || near < 0.02) return;
+  if (!c || !K || near < 0.02 || real(sound, what, own, near, pan)) return;
   const t0 = c.currentTime + 0.02,
     out = c.createGain(),
     p = c.createStereoPanner ? c.createStereoPanner() : c.createGain();

@@ -1,0 +1,8 @@
+The recordings in calls-data.js (farm animals) and nature-data.js (wind, leaves, water, rain, birds, insects, owls, wolves, frogs, fire, voices, tools) come from
+the npm package game-sound-effects 0.2.6 by Chris Wu (https://github.com/ChrisWu132/game-sfx), which gives them as CC0 1.0:
+the ones under "opengameart" are by authors on OpenGameArt (https://opengameart.org), the ones under "freesound" by authors on
+Freesound (https://freesound.org), through the FSD50K dataset, only clips marked CC0. No credit is asked for; thanks all the same.
+
+https://creativecommons.org/publicdomain/zero/1.0/
+
+They were cut, filtered and woven into loops by base/tools/make-nature.py, which says which recording became what; those of the farm animals by base/tools/make-calls.py.

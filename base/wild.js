@@ -352,7 +352,7 @@ export class Wild {
     for (const b of this.bats) {
       const c = b.home ?? (l && b.seed < 0.7 ? l : who),
         r = b.home?.r ?? (l ? 9 : 15);
-      if ((b.wait -= dt) < 0) {
+      if ((b.wait -= dt) < 0 || !b.goal) {
         b.wait = R(0.18, 0.85);
         const a = R(0, 6.28),
           s = r * Math.sqrt(Math.random()) + (b.off ? 200 : 0),

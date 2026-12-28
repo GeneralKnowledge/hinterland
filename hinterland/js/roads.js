@@ -191,6 +191,15 @@ function draw() {
         Math.abs(sample(x + a, z + b) - h),
         water(x + a, z + b) > sample(x + a, z + b) - 0.5 ? 99 : 0,
       );
+    // a brook that slips through between those
+    for (const [a, b] of [
+      [0, 0],
+      [7, 7],
+      [-7, 7],
+      [7, -7],
+      [-7, -7],
+    ])
+      if (water(x + a, z + b) > sample(x + a, z + b) - 0.2) v = 99;
     return v;
   };
   // Not where the old stones stand: a homestead needs some sixty metres round about.

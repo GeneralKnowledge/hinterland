@@ -73,6 +73,8 @@ export function told(e, name, when) {
       return up(`${by} killed ${e.name}, who worked at ${to}.`);
     case 'helped':
       return up(`${by} fought beside ${to}.`);
+    case 'worked':
+      return `${when}, you cut barley with ${e.name} for a bowl of soup.`;
     case 'fed':
       return up(`${by} brought food to ${to} when there was none.`);
     case 'bad harvest':

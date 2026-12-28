@@ -30,12 +30,12 @@ export function pages(g) {
       { text: 'Snares, a fish trap, a spoon, a wooden horse.' },
       { act: ['Sit down and whittle', () => shell.aside(g.traps.page)] },
       ...[...craft.plans(), g.traps.plan()].flatMap(p => [
-        { head: `${p.name[0].toUpperCase()}${p.name.slice(1)}, ${p.wood} wood` },
+        { head: `${p.name[0].toUpperCase()}${p.name.slice(1)}${p.wood ? `, ${p.wood} wood` : ''}` },
         p.why
           ? { text: p.why }
           : {
               act: [
-                p.kind === 'fire' ? 'Light it here' : 'Peg it out here',
+                p.kind === 'fire' ? 'Light it here' : p.kind === 'tent' ? 'Pitch it here' : 'Peg it out here',
                 () => {
                   shell.play();
                   p.act();

@@ -213,16 +213,23 @@ export const WORKS = {
               z = -7 + i * 2.4;
             b.block(x, h(x, z) - 0.22, z, 0.8, 0.34, 2.5, { mat: EARTH, tx: 0.5, solid: false });
             if (f > 0.5)
-              for (let q = 0; q < 3; q++)
-                b.block(
-                  x + 0.15 * (q - 1),
-                  h(x, z) + 0.08,
-                  z - 0.8 + q * 0.8,
-                  0.22,
-                  0.45 + 0.35 * hash(r * 7 + i, q, 862),
-                  0.22,
-                  { mat: STRAW, tx: 0.3, tz: 0.3, solid: false },
-                );
+              for (let q = 0; q < 15; q++) {
+                // corn: thin stalks, no two alike, each with its ear
+                const a = hash(r * 7 + i, q, 862),
+                  c = hash(r * 7 + i, q, 863),
+                  u = x + 0.5 * (a - 0.5),
+                  w = z - 1.15 + q * 0.16,
+                  y = h(u, w) + 0.08,
+                  t = 0.5 + 0.3 * c;
+                b.block(u, y, w, 0.025, t, 0.025, { yaw: 3 * a, mat: STRAW, tx: 0.3, tz: 0.3, solid: false });
+                b.block(u, y + t * 0.85, w, 0.045, 0.16, 0.045, {
+                  yaw: 3 * c,
+                  mat: STRAW,
+                  tx: 0.7,
+                  tz: 0.7,
+                  solid: false,
+                });
+              }
           }
       if (f > 0) {
         fence(

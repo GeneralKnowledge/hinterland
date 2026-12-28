@@ -214,14 +214,17 @@ export class Traveller {
       }
   }
   // A recorded movement, once: a blow, a stagger. lands: in how many seconds a blow should arrive. hold: stay as it ends, until place() or play() again.
-  play(name, { lands, hold = false, rate = 1, arms = false } = {}) {
+  // loop: go round and round, as somebody does who sits by a fire.
+  play(name, { lands, hold = false, loop = false, rate = 1, arms = false } = {}) {
     if (this.moves?.has(name))
       this.act = {
         name,
         t: 0,
         rate: lands && LANDS[name] ? LANDS[name] / lands : rate,
         long: this.moves.long(name),
-        hold,
+        hold: hold || loop,
+        loop,
+        since: 0,
         arms,
       };
   }
@@ -681,9 +684,13 @@ export class Traveller {
     if (act) {
       // for a moment nothing moves as a blow meets something
       if (this.caught > 0) this.caught -= dt;
-      else act.t += dt * act.rate;
+      else {
+        act.t += dt * act.rate;
+        act.since += dt;
+      }
+      if (act.loop) act.t %= act.long;
       const end = (act.long - act.t) / act.rate;
-      w = Math.min(1, act.t / act.rate / 0.07) * (act.hold ? 1 : smooth(0, 0.22, end));
+      w = Math.min(1, act.since / 0.07) * (act.hold ? 1 : smooth(0, 0.22, end));
       if (!act.hold && end <= 0) {
         this.act = null;
         w = 0;
@@ -907,6 +914,11 @@ export class Traveller {
         x[a] = X;
         x[a + 1] = Y;
         x[a + 2] = Z;
+        // Sitting, the ground and the legs push it up from below: it may bunch, but not stand up over the head.
+        if (Y > S.neck[1] && this.air < 0.5 && S.hip[1] - home.y < 0.6) {
+          x[a + 1] = Y = S.neck[1];
+          o[a + 1] = Y;
+        }
         const g = home.y + 0.03 + (X - home.x) * slope[0] + (Z - home.z) * slope[1];
         if (this.air < 0.5 && Y < g) {
           x[a + 1] = g;

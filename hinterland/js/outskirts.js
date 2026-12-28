@@ -11,6 +11,7 @@ import { crooked, rough } from 'base/handmade.js';
 import { fisherman, hunter, healer, boat } from 'base/cabins.js';
 import { burner, mill, sails, HUB } from 'base/oldways.js';
 import { TOUCH } from 'base/stage.js';
+import { turn } from 'base/fieldwork.js';
 import { hash, smooth, lerp } from 'base/random.js';
 import { setting } from 'valley/js/folk.js';
 import { road as sandRoad, waysNear as sandWays } from 'ashlar/js/land.js';
@@ -353,7 +354,7 @@ export class Outskirts extends Part {
     h.plots.slice(0, n).forEach((p, i) => {
       if (hash(K, i, 1512) < 0.8) rough(b, p.seed, q => household(q, p.x, y, p.z, p.yaw, p, K + i * 13));
     });
-    const shared = this.commons.village(b, h, n, y, K, (x, z) => road(h.x + x, h.z + z));
+    const shared = this.commons.village(b, h, n, y, K, (x, z) => road(h.x + x, h.z + z), this.g.date());
     for (let i = 0, k = 0; i < 40 && k < 5 + n; i++) {
       const a = hash(K, i, 1513) * 6.283,
         r = 9 + 25 * hash(K, i, 1514),
@@ -402,7 +403,7 @@ export class Outskirts extends Part {
       }
     for (const h of here) {
       const q = h.world.s.places[h.id],
-        sig = `${q.folk ? Math.min(q.houses, h.plots.length) : 0},${h.world.tag ?? 0}`;
+        sig = `${q.folk ? Math.min(q.houses, h.plots.length) : 0},${h.world.tag ?? 0},${turn(this.g.date())}`;
       if (yards.get(h.id)?.sig === sig || left < 1) continue;
       left--;
       yards.set(h.id, { x: h.x, z: h.z, sig });

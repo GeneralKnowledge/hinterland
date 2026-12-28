@@ -1,19 +1,19 @@
-// A city's plan and what fills it (js/cityplan.js, js/cityfill.js), without a picture.
+// A city's plan and what fills it (base/townplan.js, base/townfill.js), without a picture.
 import './hooks.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { wrong } from './hooks.mjs';
-const { CityPlan, beside } = await import('hinterland/js/cityplan.js');
-const { CityFill } = await import('hinterland/js/cityfill.js');
+const { TownPlan, beside } = await import('base/townplan.js');
+const { TownFill } = await import('base/townfill.js');
 
 const towns = [1, 2, 3, 4, 5].map(i => {
-    const plan = new CityPlan('town' + i, 7);
-    return { plan, fill: new CityFill(plan) };
+    const plan = new TownPlan('town' + i, 7);
+    return { plan, fill: new TownFill(plan) };
   }),
   { hypot } = Math;
 
 test('the same seed gives the same city, another name another one', () => {
-  const again = new CityPlan('town1', 7);
+  const again = new TownPlan('town1', 7);
   assert.deepEqual(again.places, towns[0].plan.places);
   assert.notDeepEqual(towns[1].plan.places, towns[0].plan.places);
 });
@@ -88,5 +88,23 @@ test('every way hangs together with the others', () => {
       });
     }
     assert.equal(seen.size, plan.ways.length, plan.id);
+  }
+});
+test('small places: no ruler, no hill of their own, houses apart and in an order that only gets longer', () => {
+  for (const people of [30, 60, 120, 300]) {
+    const plan = new TownPlan('small' + people, 7, { people, first: [0, 0], toward: [30, 10] }),
+      { houses } = new TownFill(plan);
+    assert.equal(plan.place('seat'), undefined);
+    assert.equal(plan.hills.length, 0);
+    assert.deepEqual(plan.first, [0, 0]);
+    assert.ok(
+      houses.length > people / 7 && houses.length <= people / 4.6 + 1,
+      `${people} people, ${houses.length} houses`,
+    );
+    assert.equal(wrong([houses, plan.ends]), null);
+    houses.forEach((a, i) => {
+      assert.ok(plan.gap(a.x, a.z) > 2.5, 'no house stands in the road');
+      houses.slice(i + 1).forEach(b => assert.ok(hypot(a.x - b.x, a.z - b.z) > 4.5, 'two houses apart'));
+    });
   }
 });

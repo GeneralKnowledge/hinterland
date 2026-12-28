@@ -1,4 +1,4 @@
-// The plan of a city: where its water, hills, ways, gates and great buildings are, and what lies at its edge. Only sums, nothing is drawn here.
+// The plan of a place, from a hamlet to a city: where its water, hills, ways, gates and great buildings are, and what lies at its edge. Only sums, nothing is drawn here.
 // No plan is laid out. A few houses stood by the water first; the roads found their own way there; whatever came later took the place that suited it
 // then. So nothing has a place because of the middle, and what stands in one city says nothing about the next.
 // Everything is in metres from the point on the map where the city is put down, x to the east and z to the south. A way is a line of points.
@@ -7,10 +7,7 @@ import { hash, lerp, noise, smooth } from 'base/random.js';
 const TAU = Math.PI * 2,
   { min, max, abs, cos, sin, hypot, round, floor, atan2, sqrt } = Math,
   CELL = 6, // metres
-  HALF = 60, // cells from the middle to the edge of the ground looked at
-  N = HALF * 2 + 1,
-  FAR = HALF * CELL,
-  ROOM = 258, // no city goes further than this
+  CITY = 950, // people in a full city, which has 258 m of room each way
   clamp = (v, a, b) => max(a, min(b, v)),
   dist = (p, q) => hypot(p[0] - q[0], p[1] - q[1]),
   wrap = a => a - TAU * round(a / TAU);
@@ -20,23 +17,26 @@ export const named = id =>
 
 // How far a point is from a line, and where on it: [metres, metres along it].
 export function beside(pts, x, z) {
-  let b = 1e9,
+  let b = Infinity,
     at = 0,
     run = 0;
   for (let i = 1; i < pts.length; i++) {
-    const [ax, az] = pts[i - 1],
-      dx = pts[i][0] - ax,
-      dz = pts[i][1] - az,
-      l = hypot(dx, dz) || 1e-6,
-      t = clamp(((x - ax) * dx + (z - az) * dz) / (l * l), 0, 1),
-      d = hypot(x - ax - dx * t, z - az - dz * t);
+    const a = pts[i - 1],
+      dx = pts[i][0] - a[0],
+      dz = pts[i][1] - a[1],
+      ll = dx * dx + dz * dz || 1e-12,
+      t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / ll, 0, 1),
+      u = x - a[0] - dx * t,
+      v = z - a[1] - dz * t,
+      d = u * u + v * v,
+      l = sqrt(ll);
     if (d < b) {
       b = d;
       at = run + t * l;
     }
     run += l;
   }
-  return [b, at];
+  return [sqrt(b), at];
 }
 export const long = pts => pts.reduce((s, p, i) => (i ? s + dist(p, pts[i - 1]) : 0), 0);
 // The point so far along a line, and which way it goes there: [x, z, dx, dz].
@@ -75,11 +75,41 @@ function soft(pts, times = 4) {
   return pts;
 }
 
-export class CityPlan {
+// How many people it takes until somebody can live by a thing, or build it.
+const NEEDS = {
+  seat: 500,
+  church: 90,
+  market: 160,
+  armoury: 500,
+  smithy: 50,
+  stable: 220,
+  tavern: 70,
+  brewhouse: 90,
+  granary: 140,
+};
+
+export class TownPlan {
   // roads: the directions other places lie in, as angles (0 east, a quarter turn south). water: 'river', 'brook', 'spring', or nothing to leave it to chance.
   // land(x, z): how high the country round it lies, if that is known. dry: nothing runs here all year.
-  constructor(id, seed, { roads, water, land, dry = false } = {}) {
+  // people: how many live there, from a hamlet of 30 to a city. has: great buildings it has beyond what its size gives it, by kind; not: which it hasn't.
+  // wet(x, z): how far it is to water that is there already, where the place digs none of its own.
+  constructor(
+    id,
+    seed,
+    { roads, water, land, dry = false, people = CITY, has = [], not = [], wet, first, toward } = {},
+  ) {
+    // first: where the first house stood, if that is known. toward: a point it grows towards, such as a ford or a crossing.
     this.id = id;
+    this.toward = toward;
+    this.people = people;
+    this.size = clamp(sqrt(people / CITY), 0.18, 1.2);
+    this.loose = people < 400; // a village: houses with ground round them, no hill or stream of its own making
+    this.room = max(62, 258 * this.size);
+    this.half = min(60, Math.ceil((this.room + 102) / CELL)); // cells from the middle to the edge of the ground looked at
+    this.n = this.half * 2 + 1;
+    this.far = this.half * CELL;
+    this.sea = wet;
+    this.with = kind => !not.includes(kind) && (has.includes(kind) || people >= NEEDS[kind]);
     this.key = (named(id) + seed * 7919) % 1e9;
     let n = 0;
     this.r = () => hash(this.key, ++n, 2101);
@@ -90,11 +120,13 @@ export class CityPlan {
     this.roads = roads ?? this.#neighbours();
     this.#hills();
     this.#water(water);
-    this.#settled();
+    this.#settled(first);
     this.ways = [];
+    // Where the roads of the world take over from these, at the edge of the ground looked at.
+    this.ends = this.roads.map(a => ({ x: cos(a) * this.far * 0.98, z: sin(a) * this.far * 0.98, out: a }));
     this.places = [];
-    this.used = new Uint8Array(N * N);
-    for (const a of this.roads) this.#road(a);
+    this.used = new Uint8Array(this.n * this.n);
+    for (const e of this.ends) this.#road(e);
     this.#oldest();
     this.#streets();
     this.#edge();
@@ -111,6 +143,8 @@ export class CityPlan {
   }
   // ------------------------------------------------------------------ the ground
   #hills() {
+    this.hills = [];
+    if (this.loose) return;
     const { r } = this,
       a = r() * TAU,
       d = 70 + 95 * r();
@@ -161,13 +195,13 @@ export class CityPlan {
   }
   #water(kind) {
     const { r } = this;
-    kind ??= r() < 0.45 ? 'river' : 'brook';
+    kind ??= this.loose ? 'spring' : r() < 0.45 ? 'river' : 'brook';
     this.water = kind;
     if (kind === 'spring') return;
     // It comes in where the country is high and leaves where it is low, and goes round the heights between.
     const low = [];
     for (let i = 0; i < 36; i++)
-      low.push([this.land(cos((i * TAU) / 36) * FAR, sin((i * TAU) / 36) * FAR), (i * TAU) / 36]);
+      low.push([this.land(cos((i * TAU) / 36) * this.far, sin((i * TAU) / 36) * this.far), (i * TAU) / 36]);
     low.sort((p, q) => p[0] - q[0]);
     const out = low[floor(r() * 5)][1],
       from = low.filter(p => abs(wrap(p[1] - out)) > 1.7).at(-1 - floor(r() * 5))[1],
@@ -178,7 +212,7 @@ export class CityPlan {
         1 +
         1.4 * (1 + noise(x / 45, z / 45, 2105 + (this.key % 83))) +
         0.5 * max(0, this.height(x, z) - this.land(x, z)) ** 1.5,
-      p = q => [cos(q) * FAR * 0.99, sin(q) * FAR * 0.99],
+      p = q => [cos(q) * this.far * 0.99, sin(q) * this.far * 0.99],
       a = this.#way(p(from), [bend], cost, 0),
       b = this.#way(bend, [p(out)], cost, 0);
     this.river = {
@@ -190,26 +224,30 @@ export class CityPlan {
   }
   // ------------------------------------------------------------------ the first houses
   // By the water, on ground that stays dry, not far from a height to run to.
-  #settled() {
+  #settled(known) {
     let best = null;
     const { r } = this,
       crag = this.hills[0];
     for (let i = 0; i < 260; i++) {
       const a = r() * TAU,
-        d = 95 * sqrt(r()),
+        d = 95 * this.size * sqrt(r()),
         x = cos(a) * d,
         z = sin(a) * d,
-        w = this.river ? beside(this.river.pts, x, z)[0] - this.river.wide / 2 : 40 * r();
+        w = this.river
+          ? beside(this.river.pts, x, z)[0] - this.river.wide / 2
+          : this.sea
+            ? min(120, this.sea(x, z))
+            : 40 * r();
       if (w < 10) continue;
       const s =
         -abs(w - 26) / 22 -
         this.steep(x, z) * 9 -
-        abs(dist([x, z], [crag.x, crag.z]) - crag.R * 1.5) / 60 +
+        (crag ? abs(dist([x, z], [crag.x, crag.z]) - crag.R * 1.5) / 60 : 0) +
         0.7 * r();
       if (!best || s > best.s) best = { x, z, s };
     }
-    this.first = [best.x, best.z];
-    if (this.water === 'spring') this.spring = [best.x + 9, best.z - 7];
+    this.first = known ?? [best.x, best.z];
+    if (this.water === 'spring') this.spring = [this.first[0] + 9, this.first[1] - 7];
     if (this.river) {
       // where the water can be waded, and later bridged: near the first houses, where the banks are gentle
       const { pts, wide } = this.river,
@@ -240,11 +278,13 @@ export class CityPlan {
   // The easiest way from a point to the nearest of some others, over cells. used: how much less it costs where others have gone before.
   #way(from, to, cost, used = 0.5, limit = 1e9) {
     const at = p =>
-        (clamp(round(p[1] / CELL), -HALF, HALF) + HALF) * N + clamp(round(p[0] / CELL), -HALF, HALF) + HALF,
+        (clamp(round(p[1] / CELL), -this.half, this.half) + this.half) * this.n +
+        clamp(round(p[0] / CELL), -this.half, this.half) +
+        this.half,
       ends = new Set(to instanceof Set ? to : to.map(at)),
       s = at(from),
-      G = new Float64Array(N * N).fill(1e9),
-      back = new Int32Array(N * N).fill(-1),
+      G = new Float64Array(this.n * this.n).fill(1e9),
+      back = new Int32Array(this.n * this.n).fill(-1),
       heap = [[0, s]],
       up = e => {
         let i = heap.push(e) - 1;
@@ -275,17 +315,23 @@ export class CityPlan {
       if (g > limit) return null;
       if (ends.has(i)) {
         const l = [];
-        for (let k = i; k >= 0; k = back[k]) l.push([((k % N) - HALF) * CELL, (floor(k / N) - HALF) * CELL]);
+        for (let k = i; k >= 0; k = back[k])
+          l.push([((k % this.n) - this.half) * CELL, (floor(k / this.n) - this.half) * CELL]);
         return l.reverse();
       }
-      const cx = i % N,
-        cz = floor(i / N);
+      const cx = i % this.n,
+        cz = floor(i / this.n);
       for (const [dx, dz] of STEPS) {
         const x = cx + dx,
           z = cz + dz;
-        if (x < 0 || z < 0 || x >= N || z >= N) continue;
-        const j = z * N + x,
-          c = cost((x - HALF) * CELL, (z - HALF) * CELL, (cx - HALF) * CELL, (cz - HALF) * CELL);
+        if (x < 0 || z < 0 || x >= this.n || z >= this.n) continue;
+        const j = z * this.n + x,
+          c = cost(
+            (x - this.half) * CELL,
+            (z - this.half) * CELL,
+            (cx - this.half) * CELL,
+            (cz - this.half) * CELL,
+          );
         const v = g + hypot(dx, dz) * CELL * (used && this.used[j] ? c * used : c);
         if (v < G[j]) {
           G[j] = v;
@@ -313,38 +359,43 @@ export class CityPlan {
   };
   #rough(x, z) {
     this.bush ??= Float32Array.from(
-      { length: N * N },
+      { length: this.n * this.n },
       (_, i) =>
         1.1 *
         (1 +
           noise(
-            (((i % N) - HALF) * CELL) / 31,
-            ((floor(i / N) - HALF) * CELL) / 31,
+            (((i % this.n) - this.half) * CELL) / 31,
+            ((floor(i / this.n) - this.half) * CELL) / 31,
             2106 + (this.key % 79),
           )) **
           1.5,
     );
-    return this.bush[(round(z / CELL) + HALF) * N + round(x / CELL) + HALF];
+    return this.bush[(round(z / CELL) + this.half) * this.n + round(x / CELL) + this.half];
   }
   // The height and the distance to the water of every cell, looked up once. Below 0: in the water. A ford counts as a bank.
   #H(x, z) {
-    this.high ??= Float32Array.from({ length: N * N }, (_, i) =>
-      this.height(((i % N) - HALF) * CELL, (floor(i / N) - HALF) * CELL),
+    this.high ??= Float32Array.from({ length: this.n * this.n }, (_, i) =>
+      this.height(((i % this.n) - this.half) * CELL, (floor(i / this.n) - this.half) * CELL),
     );
-    return this.high[(round(z / CELL) + HALF) * N + round(x / CELL) + HALF];
+    return this.high[(round(z / CELL) + this.half) * this.n + round(x / CELL) + this.half];
   }
   #W(x, z) {
-    if (!this.river) return 99;
-    this.wet ??= Float32Array.from({ length: N * N }, (_, i) => {
-      const [d, s] = beside(this.river.pts, ((i % N) - HALF) * CELL, (floor(i / N) - HALF) * CELL),
+    if (!this.river) return this.sea ? this.sea(x, z) : 99;
+    this.wet ??= Float32Array.from({ length: this.n * this.n }, (_, i) => {
+      const [d, s] = beside(
+          this.river.pts,
+          ((i % this.n) - this.half) * CELL,
+          (floor(i / this.n) - this.half) * CELL,
+        ),
         e = d - this.river.wide / 2;
       return e < 7 && this.fords.some(f => abs(f - s) < 5) ? 8 : e;
     });
-    return this.wet[(round(z / CELL) + HALF) * N + round(x / CELL) + HALF];
+    return this.wet[(round(z / CELL) + this.half) * this.n + round(x / CELL) + this.half];
   }
   #lay(cells, kind, since) {
     if (!cells || cells.length < 2) return null;
-    for (const [x, z] of cells) this.used[(round(z / CELL) + HALF) * N + round(x / CELL) + HALF] = 1;
+    for (const [x, z] of cells)
+      this.used[(round(z / CELL) + this.half) * this.n + round(x / CELL) + this.half] = 1;
     // Where it goes along another it is that one: what is new of it is what is kept.
     const free = [];
     let part = [];
@@ -381,13 +432,21 @@ export class CityPlan {
           w = this.ways.find(w => w.cells.has(key));
         if (w) pts[e] = along(w.pts, beside(w.pts, ...p)[1]).slice(0, 2);
       }
-      this.ways.push({ kind, since, pts, long: long(pts), cells: new Set(l.map(p => p[0] + ' ' + p[1])) });
+      const X = pts.map(p => p[0]),
+        Z = pts.map(p => p[1]);
+      this.ways.push({
+        box: [min(...X), max(...X), min(...Z), max(...Z)],
+        kind,
+        since,
+        pts,
+        long: long(pts),
+        cells: new Set(l.map(p => p[0] + ' ' + p[1])),
+      });
     }
     return free;
   }
-  #road(a) {
-    const from = [cos(a) * FAR * 0.98, sin(a) * FAR * 0.98];
-    this.#lay(this.#way(from, [this.first], this.#tread, 0.42), 'road', 0);
+  #road({ x, z }) {
+    this.#lay(this.#way([x, z], [this.first], this.#tread, 0.42), 'road', 0);
   }
   // ------------------------------------------------------------------ what was there early
   #free(x, z, wide, deep, yaw, room = 1.5) {
@@ -399,9 +458,9 @@ export class CityPlan {
       for (let v = -deep / 2 - room; v <= deep / 2 + room; v += 3) {
         const X = x + u * c + v * s,
           Z = z - u * s + v * c;
-        if (abs(X) >= FAR - 6 || abs(Z) >= FAR - 6 || !this.inside(X, Z, 3)) return false;
+        if (abs(X) >= this.far - 6 || abs(Z) >= this.far - 6 || !this.inside(X, Z, 3)) return false;
         if (this.river && beside(this.river.pts, X, Z)[0] < this.river.wide / 2 + 2) return false;
-        for (const w of this.ways) if (beside(w.pts, X, Z)[0] < (w.kind === 'road' ? 3.4 : 2)) return false;
+        if (this.gap(X, Z, null, 2) < 2 || this.gap(X, Z, 'road', 3.4) < 3.4) return false;
       }
     return true;
   }
@@ -431,9 +490,9 @@ export class CityPlan {
   place(kind) {
     return this.places.find(p => p.kind === kind);
   }
-  #oldest() {
+  #seat() {
     const { r, first } = this,
-      crag = this.hills[0],
+      crag = this.hills[0] ?? { x: first[0], z: first[1] },
       road = this.ways;
     // Whoever rules lives on the height, or, where it is too steep or too far, by the water below the first houses. Some came late and took a corner.
     const how = r();
@@ -464,32 +523,46 @@ export class CityPlan {
       seat = b ?? { x: crag.x, z: crag.z, why: 'on the height' };
     }
     this.places.push({ kind: 'seat', yaw: r() * TAU, wide: 34 + 12 * r(), deep: 26 + 10 * r(), ...seat });
-    const S = this.places[0],
-      to = [S.x + sin(S.yaw) * (S.deep / 2 + 9), S.z + cos(S.yaw) * (S.deep / 2 + 9)];
+  }
+  #oldest() {
+    const { r, first } = this,
+      road = this.ways;
+    if (this.with('seat')) this.#seat();
+    const S = this.place('seat');
     // the church: by the first houses, or on a rise of its own, or where two roads part
-    const near = [first, [this.hills[1].x, this.hills[1].z], this.#fork()][floor(r() * 3)],
-      c = this.#put(
-        'church',
-        13 + 3 * r(),
-        27 + 6 * r(),
-        (x, z) => -dist([x, z], near) / 40,
-        near === first
-          ? 'where the first houses stood'
-          : near[0] === this.hills[1].x
-            ? 'on a rise of its own'
-            : 'where two roads part',
-        { set: 9, within: false },
-      );
+    const rise = this.hills[1] ? [this.hills[1].x, this.hills[1].z] : first,
+      near = [first, rise, this.#fork()][floor(r() * 3)],
+      c =
+        this.with('church') &&
+        this.#put(
+          'church',
+          (13 + 3 * r()) * (this.loose ? 0.6 : 1),
+          (27 + 6 * r()) * (this.loose ? 0.55 : 1),
+          (x, z) => -dist([x, z], near) / 40,
+          near === first
+            ? 'where the first houses stood'
+            : near === rise
+              ? 'on a rise of its own'
+              : 'where two roads part',
+          { set: 9, within: false },
+        );
     if (c) c.yaw = atan2(1, 0) + 0.35 * (r() - 0.5); // to the east, more or less
     // the market: a road that got wider, a fork that filled with stalls, or a field before the stronghold's gate
     const m = r();
-    if (m < 0.4) this.#market(this.#fork(), 'where two roads part');
+    if (!this.with('market')) return;
+    if (m < 0.4 || (m >= 0.75 && !S)) this.#market(this.#fork(), 'where two roads part');
     else if (m < 0.75) {
       const w = road.reduce((a, b) => (this.#busy(b) > this.#busy(a) ? b : a));
-      const s = clamp(beside(w.pts, ...first)[1] + (r() < 0.5 ? -1 : 1) * (35 + 45 * r()), 20, w.long - 20);
+      const s = clamp(
+        beside(w.pts, ...first)[1] + (r() < 0.5 ? -1 : 1) * (35 + 45 * r()) * this.size,
+        20,
+        w.long - 20,
+      );
       this.#market(along(w.pts, s), 'a road that grew wide', w);
     } else
       this.#market([lerp(S.x, first[0], 0.55), lerp(S.z, first[1], 0.55)], 'below the gate of whoever rules');
+    if (!S) return;
+    const to = [S.x + sin(S.yaw) * (S.deep / 2 + 9), S.z + cos(S.yaw) * (S.deep / 2 + 9)];
     this.#lay(this.#way(to, this.#net(), this.#tread, 0.5), 'street', 30);
   }
   #busy(w) {
@@ -521,6 +594,7 @@ export class CityPlan {
       if (d < b) ((b = d), (w = q));
     }
     const s0 = beside(w.pts, x, z)[1],
+      big = this.loose ? 0.6 : 1,
       three = r() < 0.45,
       [a, c, d, e, f] = [r(), r(), r(), r(), r()];
     let best = null;
@@ -530,8 +604,8 @@ export class CityPlan {
         for (const size of [1, 0.85, 0.7]) {
           const s = clamp(s0 + by, 12, w.long - 12),
             [mx, mz, dx, dz] = along(w.pts, s),
-            L = (38 + 30 * a) * size,
-            W = (17 + 13 * c) * size,
+            L = (38 + 30 * a) * size * big,
+            W = (17 + 13 * c) * size * big,
             put = (u, v) => [mx + dx * u - dz * k * v, mz + dz * u + dx * k * v],
             out = three
               ? [put(-L / 2, -3), put(L / 2, -4), put(L * 0.36, W * 1.15), put(L * 0.12, W * 1.3)]
@@ -563,27 +637,43 @@ export class CityPlan {
   // ------------------------------------------------------------------ streets
   // People want to live where it is short to the market and the water, on ground that is not steep.
   want(x, z) {
-    const m = this.place('market'),
+    const { size, first } = this,
+      m = this.place('market') ?? { x: first[0], z: first[1] },
       S = this.place('seat'),
-      road = min(...this.ways.filter(w => w.kind === 'road').map(w => beside(w.pts, x, z)[0])),
+      road = this.gap(x, z, 'road', 75),
       w = this.#W(x, z);
     return (
       1.55 -
-      dist([x, z], [m.x, m.z]) / 250 -
-      0.12 * smooth(40, 220, dist([x, z], this.first)) -
-      0.12 * smooth(60, 200, dist([x, z], [S.x, S.z])) +
+      hypot(x - m.x, z - m.z) / (250 * size) -
+      0.12 * smooth(40 * size, 220 * size, hypot(x - first[0], z - first[1])) -
+      (S ? 0.12 * smooth(60, 200, hypot(x - S.x, z - S.z)) : 0) +
       0.42 * (1 - smooth(10, 75, road)) -
       this.steep(x, z) * 2.6 -
       (w < 9 ? 0.5 : 0) +
       0.2 * noise(x / 70, z / 70, 2109 + (this.key % 73)) -
-      3 * smooth(ROOM - 30, ROOM, hypot(x, z)) -
+      3 * smooth(this.room - 30 * size, this.room, hypot(x, z)) +
+      (this.toward ? 0.35 * (1 - smooth(5, 90, hypot(x - this.toward[0], z - this.toward[1]))) : 0) -
       (this.river?.wide > 9 && this.#across(x, z) ? 0.3 : 0)
     );
   }
+  // How far it is to the nearest way, or to the nearest of one kind; no further than far.
+  gap(x, z, kind, far = 1e9) {
+    let b = far;
+    for (const w of this.ways) {
+      if (kind && w.kind !== kind) continue;
+      const o = w.box;
+      if (o[0] - x > b || x - o[1] > b || o[2] - z > b || z - o[3] > b) continue;
+      b = min(b, beside(w.pts, x, z)[0]);
+    }
+    return b;
+  }
   // Whether that is on the other side of the water from the first houses.
   #across(x, z) {
-    this.side ??= Int8Array.from({ length: N * N }, () => 0);
-    const i = (clamp(round(z / CELL), -HALF, HALF) + HALF) * N + clamp(round(x / CELL), -HALF, HALF) + HALF;
+    this.side ??= Int8Array.from({ length: this.n * this.n }, () => 0);
+    const i =
+      (clamp(round(z / CELL), -this.half, this.half) + this.half) * this.n +
+      clamp(round(x / CELL), -this.half, this.half) +
+      this.half;
     if (!this.side[i]) {
       const cut = (p, q, a, b) => {
         const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
@@ -598,18 +688,19 @@ export class CityPlan {
   }
   #streets() {
     const { r } = this;
-    for (let year = 40, i = 0; year < 320 && i < 1500; i++) {
+    const last = 40 + 280 * this.size ** 2 * (this.loose ? 0.3 : 1);
+    for (let year = 40, i = 0; year < last && i < 1500; i++) {
       const a = r() * TAU,
-        d = ROOM * sqrt(r()),
+        d = this.room * sqrt(r()),
         x = cos(a) * d,
         z = sin(a) * d;
-      if (this.want(x, z) < 0.35 + 0.5 * r() * (1 - year / 320)) continue;
+      if (this.want(x, z) < 0.35 + 0.5 * r() * (1 - year / last)) continue;
       if (
         this.#W(x, z) < 8 ||
         this.places.some(p => dist([p.x, p.z], [x, z]) < hypot(p.wide, p.deep) / 2 + 4)
       )
         continue;
-      const gap = min(...this.ways.map(w => beside(w.pts, x, z)[0])),
+      const gap = this.gap(x, z),
         need = 19 + 12 * (1 - clamp(this.want(x, z), 0, 1));
       if (gap < need || gap > need + 26) continue;
       const net = this.#net(),
@@ -622,7 +713,9 @@ export class CityPlan {
       if (r() < 0.7) {
         const others = new Set(
             [...net].filter(
-              k => dist([((k % N) - HALF) * CELL, (floor(k / N) - HALF) * CELL], end) > gap * 1.5,
+              k =>
+                dist([((k % this.n) - this.half) * CELL, (floor(k / this.n) - this.half) * CELL], end) >
+                gap * 1.5,
             ),
           ),
           on = this.#way(
@@ -630,7 +723,7 @@ export class CityPlan {
             others,
             (X, Z, u, v) =>
               this.#tread(X, Z, u, v) +
-              (this.used[(round(Z / CELL) + HALF) * N + round(X / CELL) + HALF] ? 4 : 0),
+              (this.used[(round(Z / CELL) + this.half) * this.n + round(X / CELL) + this.half] ? 4 : 0),
             0,
             420,
           );
@@ -646,7 +739,8 @@ export class CityPlan {
     for (const w of this.ways)
       for (let s = 0; s < w.long; s += 6) {
         const [x, z] = along(w.pts, s);
-        if (hypot(x, z) < ROOM - 6 && this.want(x, z) > (w.kind === 'road' ? 0.42 : 0.2)) all.push([x, z]);
+        if (hypot(x, z) < this.room - 6 && this.want(x, z) > (w.kind === 'road' ? 0.42 : 0.2))
+          all.push([x, z]);
       }
     for (const p of this.places)
       for (let k = 0; k < 8; k++)
@@ -705,8 +799,9 @@ export class CityPlan {
   // ------------------------------------------------------------------ what came later
   #later() {
     const { r, first } = this,
-      M = this.place('market'),
-      S = this.place('seat'),
+      F = { x: first[0], z: first[1] },
+      M = this.place('market') ?? F,
+      S = this.place('seat') ?? M,
       C = this.place('church') ?? M,
       gate = this.gates.length ? this.gates[floor(r() * this.gates.length)] : { x: first[0], z: first[1] },
       gate2 = this.gates.at(-1) ?? gate,
@@ -723,15 +818,15 @@ export class CityPlan {
       [(x, z) => -m(x, z) / 30, 'on the market, once a merchant’s hall'],
       [(x, z) => -to({ x: first[0], z: first[1] })(x, z) / 30, 'in the oldest hall of the town'],
     ]);
-    this.#put('armoury', 13, 21, arm, whyArm);
+    if (this.with('armoury')) this.#put('armoury', 13, 21, arm, whyArm);
     // sparks and noise: away from the church and the fine houses, by a road, with water at hand
     const [forge, whyForge] = pick([
       [(x, z) => -g(x, z) / 34 - wet(x, z) / 160, 'by a gate, for horses that come in'],
       [(x, z) => -wet(x, z) / 14 - 0.4 * smooth(120, 30, c(x, z)), 'by the water, away from the church'],
       [(x, z) => -m(x, z) / 60 - 2 * smooth(60, 25, m(x, z)), 'a street behind the market'],
     ]);
-    this.#put('smithy', 16, 9, forge, whyForge);
-    this.#put('stable', 15, 9, (x, z) => -g(x, z) / 28, 'just inside a gate');
+    if (this.with('smithy')) this.#put('smithy', 16, 9, forge, whyForge);
+    if (this.with('stable')) this.#put('stable', 15, 9, (x, z) => -g(x, z) / 28, 'just inside a gate');
     const [inn, whyInn] = pick([
       [(x, z) => -m(x, z) / 25, 'on the market'],
       [(x, z) => -g(x, z) / 30, 'by a gate, for whoever comes late'],
@@ -740,8 +835,8 @@ export class CityPlan {
         this.river ? 'by the landing' : 'across from the church',
       ],
     ]);
-    const T = this.#put('tavern', 14, 9, inn, whyInn);
-    if (T)
+    const T = this.with('tavern') && this.#put('tavern', 14, 9, inn, whyInn);
+    if (T && this.with('brewhouse'))
       this.#put(
         'brewhouse',
         9,
@@ -754,8 +849,8 @@ export class CityPlan {
       [(x, z) => -m(x, z) / 32, 'beside the market'],
       [(x, z) => -to(gate2)(x, z) / 32, 'where the grain carts come in'],
     ]);
-    this.#put('granary', 12, 19, corn, whyCorn);
-    if (this.gates.length > 1) {
+    if (this.with('granary')) this.#put('granary', 12, 19, corn, whyCorn);
+    if (this.gates.length > 1 && !this.loose) {
       const T2 = this.places.filter(p => p.kind === 'tavern')[0];
       this.#put(
         'tavern',

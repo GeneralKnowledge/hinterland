@@ -89,7 +89,7 @@ test('carts keep to the bends of the road between two steps', () => {
   for (let d = 0.02; d < 4; d += 0.004) {
     t.advance(d);
     for (const p of t.s.parties) {
-      if (!p.legs || p.goal || !p.on) continue;
+      if (!p.legs || p.goal || !p.on || p.kind === 'walker') continue; // whoever is on foot may take the short way
       const q = t.where(p, d);
       const o = t.on(p.on[0], p.on[1]);
       if (q.still || Math.hypot(o.x - p.px, o.z - p.pz) > 1) continue; // through a place, from one road to the next

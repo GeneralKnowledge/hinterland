@@ -23,7 +23,16 @@ const { Customs } = await import('hinterland/js/customs.js'),
   { sample } = await import('hinterland/js/map.js');
 
 const far = () => 50;
-function village(n, x = -1500, z = 3200) {
+// Villages lie on ground that is levelled for them, so these stand on the most level there is thereabouts.
+const LEVEL = [];
+for (let i = 0; i < 900; i++) {
+  const x = -3000 + 100 * (i % 30),
+    z = 2400 + 100 * Math.floor(i / 30),
+    l = [...Array(13).keys()].map(k => sample(x + (k && 36 * Math.cos(k)), z + (k && 36 * Math.sin(k))));
+  LEVEL.push([Math.max(...l) - Math.min(...l), x, z]);
+}
+LEVEL.sort((a, b) => a[0] - b[0]);
+function village(n) {
   const people = {},
     world = {
       s: { places: {}, people },
@@ -31,7 +40,16 @@ function village(n, x = -1500, z = 3200) {
       at: id => Object.values(people).filter(p => p.home === id),
     },
     id = 'v' + n,
-    h = { id, x: x + n * 400, z, y: 0, side: 1, fields: [{ x: 26, z: 5, w: 5, d: 7 }], spots: [{ x: 0, z: 0, r: 6 }], world };
+    h = {
+      id,
+      x: LEVEL[n][1],
+      z: LEVEL[n][2],
+      y: 0,
+      side: 1,
+      fields: [{ x: 26, z: 5, w: 5, d: 7 }],
+      spots: [{ x: 0, z: 0, r: 6 }],
+      world,
+    };
   h.y = sample(h.x, h.z);
   layOut(h, far, 9);
   world.s.places[id] = { folk: 'us', houses: h.plots.length };

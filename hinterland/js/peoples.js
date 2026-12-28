@@ -94,6 +94,7 @@ export class Sands extends Part {
       saved: 2,
       ledger: () => g.ledger,
       name: 'a',
+      book: id => g.roads?.trade?.book('sand:' + id),
       home: (p, world, r) => town(p, world, r.folks[p.folk]?.sort ?? 'human'),
       onOpen: e => extra.push(...e.homes),
       onPut(e) {
@@ -289,6 +290,11 @@ export class Valley extends Part {
     world.toward = [this.g.st.x, this.g.st.z];
     world.advance(all || this.ready ? day : Math.min(day, world.s.hour / 24 + 4));
     if (!this.ready) return;
+    // The books of its villages are the ones the roads keep too (base/trade.js).
+    const { trade } = this.g.roads ?? {};
+    for (const h of villages)
+      if (!world.books[h.id] && trade?.book('vale:' + h.id))
+        world.share(h.id, () => trade.book('vale:' + h.id));
     if ((this.looking -= dt) <= 0 || all) {
       this.looking = 1;
       if (this.homes.ground() && all !== 'soft') this.g.redraw(villages, all);
@@ -512,6 +518,7 @@ export class Forest extends Part {
       saved: 2,
       ledger: () => g.ledger,
       name: 'w',
+      book: id => g.roads?.trade?.book('wood:' + id),
     });
     this.village = new Village(g, this.realms); // the people of two places in it, who live by themselves
     this.beasts = new Beasts(stage, this.homes, {

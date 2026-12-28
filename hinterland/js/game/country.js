@@ -2,6 +2,7 @@
 import { smooth } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
 import { Quality } from 'base/quality.js';
+import { swept } from 'base/things.js';
 import { StormRing } from 'base/stormring.js';
 import { builtNear } from 'desert/js/world.js';
 import { realmsNear, realm, mine as realmAt, SIZE as REALM } from 'ashlar/js/realm.js';
@@ -12,6 +13,8 @@ import { OldDesert } from '../old-desert.js';
 import { Sands, Valley, Forest, DAY } from '../peoples.js';
 import { City } from '../city.js';
 import { Wayfarers } from '../wayfarers.js';
+import { Homesteads } from '../homesteads.js';
+import { tidy } from '../steading.js';
 import { Outskirts, nobody } from '../outskirts.js';
 
 export const FAR = TOUCH ? [1500, 620] : [1900, 900]; // how far off trees are drawn, in the valley and elsewhere
@@ -35,7 +38,8 @@ export function country(g) {
     here = p => p.stage.on,
     villages = () => [sands, vale, woods].filter(here).flatMap(p => p.villages),
     edge = new Outskirts(g, villages, DAY),
-    peopled = [sands, vale, woods, ...cities, roads, edge],
+    farms = new Homesteads(g, { day: DAY, roads }),
+    peopled = [sands, vale, woods, ...cities, roads, edge, farms],
     folk = () => peopled.filter(here),
     inside = () => old.deep || vale.rooms.now,
     lift = () => (g.flight?.on ? g.flight.lift : 0);
@@ -67,13 +71,14 @@ export function country(g) {
     ]),
     [roads, () => lift() < LOW],
     [edge, () => lift() < 700],
+    [farms, () => lift() < 700],
     [ring, () => Math.hypot(eye.x - RING.x, eye.z - RING.z) < 5000 + 2 * lift()],
   ]);
   const lands = [...near.keys()];
+  swept.test = tidy;
   // Nobody lives alone right beside a city, a farm on the road or a gang.
   nobody.test = (x, z) =>
     CITIES.some(c => Math.hypot(x - c.x, z - c.z) < c.flat + 25) ||
-    roads.set.nodes.some(n => n.kind === 'farm' && Math.hypot(n.x - x, n.z - z) < 40) ||
     roads.set.lairs.some(l => Math.hypot(l[0] - x, l[1] - z) < 28);
 
   // The country ahead is drawn up a square at a time before anybody gets there: several at once would be felt.
@@ -265,6 +270,7 @@ export function country(g) {
     cities,
     roads,
     edge,
+    farms,
     lands,
     peopled,
     here,

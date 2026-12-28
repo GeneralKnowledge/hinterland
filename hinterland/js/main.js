@@ -23,6 +23,7 @@ import { Ledger } from 'base/ledger.js';
 import { builtNear } from 'desert/js/world.js';
 import { waysNear } from 'ashlar/js/land.js';
 import { sample, out, water, linkWays, home } from './map.js';
+import { tidy } from './steading.js';
 import { ground as cover } from './shade.js';
 import { forest, growing } from './grows.js';
 import * as atlas from './atlas.js';
@@ -75,7 +76,7 @@ const sound = new Sound(),
   body = new Walker(st),
   prints = new Prints(stage),
   scatter = Object.assign(new Scatter(stage, sample, out), {
-    bare: (x, z) => CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 268),
+    bare: (x, z) => CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 268) || tidy(x, z),
   }),
   plants = growing(stage),
   grove = forest(stage, FAR[0]),

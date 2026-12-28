@@ -65,6 +65,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Villagers and their quarrels, one `World` for each square of country | `base/world.js`, opened and put away by `base/realms.js` | changes it only through its methods (`strike`, `take`, `wrong`) |
 | The people of Birchholt and Ashcote: who they are, family, wants, what they know and think of each other and of the traveller | `js/village.js`, with `lives/` and `record/` | asks `g.village`: `who`, `richest`, `sets`, `back`, `tell`, `owe`, `pay`, `keys`, `found`, `returns`, `robs` |
 | Carts, gangs, garrisons, rulers, wars | `base/trade.js`, one `Trade` for the whole map | the same (`hit`, `settle`, `plunder`, `fell`) |
+| The homesteads: which families there are, their gardens, stores and coin, and a plot the traveller rents | `js/homesteads.js`, with `js/homesteads/life.js` | asks `g.farms`: `has`, `take`, `give`, `pens` |
 | What must never be forgotten | `base/ledger.js` (`st.book`) | `note()` |
 
 `js/lands.js` has to be loaded before any of the four games: it is the first import in `main.js`.
@@ -74,6 +75,12 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 - `js/roads.js` turns the villages, farms, two cities and their roads into one net; `base/trade.js` runs everything on it, player or no player:
   carts, robbers, patrols, hunters, hunger, loyalty, armouries, rulers and commanders, wars. It is plain numbers and advances by days at once.
 - `js/wayfarers.js` gives bodies to whoever of that is near, and hands back what is done to them. Also whoever hides in the deep forest.
+- `js/homesteads.js` is every farm of that net: a green with a well, and round it up to seven families, each with a house, six garden beds and a pen, and a
+  strip in the fields beyond. Five are a landlord's estate (`ESTATES` in `js/roads.js`): a hall, whole fields, cottages, and a coin a day. How many people
+  there are, and their corn, is `base/trade.js`'s; `js/homesteads/life.js` gives the same number names, ages, houses, gardens, stores and coin, and says
+  who comes, goes, is born or builds next door. A place with five houses gets a name. `steading.js` says where it all lies and how the ground is there
+  (`settle` is called once, by `net()`), `days.js` where somebody is at any hour, `look.js` how it looks, `said.js` what they say.
+  What the traveller grows or buys is in `st.bag.goods`, by the names in `base/garden.js`.
 - `js/village.js` is Birchholt, a market place 220 m from the fishermen's hut by the lake, and Ashcote, which sells to it: about 45 people in three
   generations (`js/village/found.js` makes them from the seed) who live by the rules of `lives/README.md` whether anybody looks or not: days that have
   gone by are lived when somebody next asks. `base/world.js` only gives them bodies there (`tended`, `abouts`) and says who was struck or killed.
@@ -135,5 +142,6 @@ For a change that is meant to change nothing.
 `node hinterland/tools/controls.mjs [blows] [arms] [trade] [thumbs] [desk] [pad]` whether blows and arrows reach whoever they are meant for, a shield helps, things can be bought and worn, and thumbs and a (pretended) game controller can play it.
 `node hinterland/tools/life.mjs [title] [fisher] [debt] [king]` chooses a life on a phone, then lives it: rows, fishes, saves, sells, and loses the boat when it is not paid for; sits on the throne, goes out with guards, and rules forty days well and not at all. `LOOK=folder` keeps pictures.
 
+`node hinterland/tools/homesteads.mjs [day] [work] [plot] [grow]` follows everybody on the homesteads through a day, talks, buys, works for pay, steals, rents a plot, sows, builds, picks and sells, and watches a new house go up. `LOOK=folder` keeps pictures.
 `node hinterland/tools/caravan.mjs [world] [full]` lives through one lost caravan eight times, meeting somebody else first each time, and once with nobody there; the endings have to differ. `full` prints every word.
 `node hinterland/tools/stories.mjs [doers|bread] [world] [full]` does the same for people on errands of their own and for Bread for the enemy.

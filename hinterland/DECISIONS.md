@@ -108,6 +108,7 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | Life of a villager | Made by a birth, by coming in, or at the beginning; dies or leaves; the next day only the name is kept, for as long as anybody still speaks of them |
 | Borders between squares | Villagers never leave their square, wanderers go out at its edge. Trade knows no squares. In the finite world there are no squares |
 | Economy | Two that do not touch: villages among each other, and farms, towns and cities. To be joined, see above |
+| Farms | A farm of the trade net is a few families on ground of their own, or a landlord's estate. Trade keeps the number of people and the corn, the homesteads who they are and what grows in the gardens. Only two things go back to trade: somebody killed (`folk`), and vegetables sold in town (`stock.food`) |
 | Fights | The simulation decides when nobody is near. When somebody is, the picture plays it out blow by blow and reports back who fell. Never both for one fight |
 | Finding the way | Roads as a net for carts and soldiers, straight lines round lakes and cities for the rest. Nobody finds a way round a house on their own |
 | Speed | A square of country: about 1.5 ms a day. All trade: under 3 ms a day. Six years pass in one and a half seconds |

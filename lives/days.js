@@ -1012,6 +1012,7 @@ export class Lives {
     const { b } = this;
     n = Math.min(n, Math.floor(this.has(from, what)));
     if (!(n > 0)) return null;
+    if (this.tempt.on) more = { ...more, trace: this.tempt.trace(what, more?.key) };
     const e = b.tell(kind, {
       by: p,
       to: from,
@@ -1028,6 +1029,7 @@ export class Lives {
       this.hear(p, e);
     }
     this.#seen(e, [p, ...b.members(from)], seen);
+    this.tempt.leaves(e);
     // It is missed. By whom it was taken they can only guess: somebody poor, whom they do not like.
     const head = this.head(from),
       poor = q => (this.lasts(this.home(q)) < 4 ? 0.35 : 0) - this.feel(head, q) + 0.2 * this.chance('guess'),

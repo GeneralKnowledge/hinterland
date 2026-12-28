@@ -59,9 +59,11 @@ place that stays in the family while it can afford it, and marriages between suc
 ## Temptation
 
 `tempt.js`, only after `L.tempt.begin()`, as Hinterland's village calls it. Food stands unwatched and somebody hungry comes by; a key is lost, and
-whoever finds it brings it back or looks behind the door. Need, greed, duty and what they feel for the owner decide. Every theft, also the traveller's,
+whoever finds it brings it back or looks behind the door. Need, greed, duty, what they feel for the owner, how many eyes there are and what they
+would lose decide, so the same person may do it one week and not the next. Every theft, also the traveller's,
 goes through `L.takes`: whoever saw it knows, the robbed guess, and gossip, verdicts and grudges follow as for any other wrong.
-Watched over 12 villages for six years: one to four thefts a year among 40 to 55 people, most of the food by people who were short of it.
+Each leaves a trace, and those at home may wonder. Ten days later somebody besides the thief had it right in 179 of 193 cases, and in 105 somebody
+blamed the wrong person. Watched over 12 villages for six years: two to five thefts a year among 40 to 55 people, most of the food by people who were short of it.
 
 ## Good enough?
 

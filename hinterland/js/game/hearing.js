@@ -167,7 +167,7 @@ export function hearing(g) {
       gust: Math.max((air.gust * air.dry + green * (1 - air.dry)) * still, 0.8 * ring.roar),
       storm: Math.max(Math.max(air.storm, air.roar * 0.8) * still, 0.55 * ring.roar ** 2),
       inside: look.inside,
-      bed: real ? 0.22 + 0.43 * air.dry : 1,
+      bed: real ? 0.13 + 0.25 * air.dry : 1,
       slide: air.dry * body.slide * Math.min(1, Math.hypot(body.vx, body.vz) / 3),
       hum:
         air.dry * body.slide * 0.8 +

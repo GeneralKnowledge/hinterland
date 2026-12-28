@@ -553,6 +553,7 @@ export class People {
     f.bx = Math.sin(f.yaw) * 0.8;
     f.bz = Math.cos(f.yaw) * 0.8;
   }
+  // friend(o), given by a game: whether that one has a reason of their own not to begin on the traveller.
   #fight(list, dt, st, playing, night) {
     const at = new Map(list.map(o => [o.id, o])),
       { up } = this.land;
@@ -567,7 +568,8 @@ export class People {
             !(night && o.sit) &&
             o.d < 9 &&
             o.world.you(o.p.folk) < 0.2)) &&
-        !st.out
+        !st.out &&
+        !this.friend?.(o)
       )
         this.rouse(o, 'fight');
     this.hunted = 0;

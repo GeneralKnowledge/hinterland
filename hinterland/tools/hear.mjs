@@ -102,6 +102,7 @@ async function listen() {
         g.st.night = null;
         g.st.T = Math.floor(g.st.T) + T;
         g.visit(find());
+        g.nature.t = 100; // the same gusts each time, so that two versions can be compared
         g.nature.callers.length = g.ring.rolls.length = 0; // no thunder from where one came from
         await new Promise(r => setTimeout(r, 3500));
         window.kept = [];

@@ -140,11 +140,13 @@ export class Said {
         ? ''
         : k.how === 'saw'
           ? ' I was there.'
-          : k.from && this.b.is(k.from)
-            ? ` ${up(this.name(me, k.from, 'by'))} told me${k.sure < 0.5 ? ', and I only half believe it' : ''}.`
-            : k.sure < 0.5
-              ? ' At least I think so.'
-              : '';
+          : k.how === 'worked out' && !mine && e.more?.trace && k.sure > 0.4
+            ? ` Nobody told me. ${this.L.home(e.by) === this.L.home(me) ? 'I saw what came home' : `There was ${e.more.trace}`}, and I can add up.`
+            : k.from && this.b.is(k.from)
+              ? ` ${up(this.name(me, k.from, 'by'))} told me${k.sure < 0.5 ? ', and I only half believe it' : ''}.`
+              : k.sure < 0.5
+                ? ' At least I think so.'
+                : '';
     const when = this.ago(e.day);
     return `${up(when)} ${s}.${how}`;
   }

@@ -147,7 +147,10 @@ export class Smalls extends Small {
         get summer() {
           return !winter();
         },
-        places: (kind, x, z, r) => (g.habitats?.near(kind, x, z, r) ?? []).concat(this.#shore(kind, x, z, r)),
+        places: (kind, x, z, r) =>
+          (g.habitats?.near(kind, x, z, r) ?? [])
+            .map(p => (p.pool ? { ...p, ...p.pool } : p))
+            .concat(this.#shore(kind, x, z, r)),
         fewer: id => this.#gone(id).n,
         lost: id => {
           const w = this.#gone(id);

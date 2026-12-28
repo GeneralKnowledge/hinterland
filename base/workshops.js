@@ -5,7 +5,7 @@
 // Plain data in N.works, made when it is first asked for; chance from the stream 'works'.
 //   store   { brewhouse: { grain, wood, casks, brew: [day when a brew is ready, ...] }, tavern: { casks, beer (mugs in the open cask), food, wood, coin },
 //             smithy: { iron, charcoal, coin, shelf: { name: how many }, doing: { what, left } }, stable: { hay, coin } }
-//   loads   [{ id, what, n, from, to, by: which of the city's carriers, out: day, there: day, taken: whether it has left, you }]
+//   loads   [{ id, what, n, from, to, by: which of the city's carriers, or a name for whoever else carries it, out: day, there: day, taken: whether it has left, you }]
 //   got     { tavern: day of the last load, ... }
 import { Tavern } from './tavern.js';
 
@@ -59,6 +59,7 @@ export class Works {
       got: {},
       used: { food: 0, wood: 0, iron: 0 }, // taken out of the city's stores since the last dawn
     };
+    this.own = false; // true: somebody else sees to all the carrying (wants, send, arrive)
     this.tavern = new Tavern(this);
   }
   r() {
@@ -118,12 +119,16 @@ export class Works {
     w.got[l.to] = this.trade.day;
     this.on?.('load', l);
   }
+  // Something is simply put into a store.
+  bring(to, what, n) {
+    this.arrive({ to, what, n });
+  }
   // Every step of the trade's clock.
   step() {
     const { trade, w } = this,
       { day } = trade;
     for (const l of [...w.loads]) {
-      if (l.by === 'you') continue; // that is up to them
+      if (typeof l.by !== 'number') continue; // whoever that is says when it has arrived
       if (!l.taken && day >= l.out) {
         if (this.has({ ...l, load: l.n })) this.#leave(l);
         else w.loads = w.loads.filter(o => o !== l);
@@ -166,9 +171,9 @@ export class Works {
     const H = S.stable;
     H.hay = Math.max(0, H.hay - [1.6, 1.3, 1.6, 2.2][season]);
     // and what each will have brought today, by one of those who carry
-    w.loads = w.loads.filter(l => l.by === 'you' || l.there > day - 1);
+    w.loads = w.loads.filter(l => typeof l.by !== 'number' || l.there > day - 1);
     let k = 0;
-    for (const q of this.wants()) {
+    for (const q of this.own ? [] : this.wants()) {
       if (!this.has(q)) continue;
       if (q.what === 'hay' && season === 3 && this.r() < 0.35) continue; // hay is hard to come by in winter
       const out = tidy(Math.floor(day) + 0.06 + 0.07 * k + 0.05 * this.r());

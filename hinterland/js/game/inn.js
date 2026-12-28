@@ -43,8 +43,7 @@ export function inn(g) {
               else if (no) line = '“And what were you going to pay with?”';
               else {
                 st.ale = Math.min(6, (st.ale ?? 0) + 1);
-                st.health = Math.min(1, st.health + 0.03);
-                g.sound.gulp?.();
+                st.hp = Math.min(1, st.hp + 0.03);
                 line = ['Thin, and warm, and very welcome.', 'It tastes of the cask, and of smoke.', 'The noise in the room has become friendlier.', 'You explain something to somebody. They agree, you think.', 'Everybody in here is your friend. Nearly everybody.'][Math.min(4, st.ale - 1)]; // prettier-ignore
               }
             }),
@@ -59,7 +58,7 @@ export function inn(g) {
             st.bag.coin -= 2;
             S.coin += 2;
             S.food = Math.max(0, S.food - 0.05);
-            st.health = Math.min(1, st.health + 0.25);
+            st.hp = Math.min(1, st.hp + 0.25);
             line = 'Mostly beans. You feel better for it.';
           }),
         ],
@@ -69,10 +68,7 @@ export function inn(g) {
         'Ask what people are saying',
         counter.again(() => {
           const N = T().s.night,
-            here =
-              N?.who.length && Math.floor(g.now?.() ?? at.city.now) === N.day
-                ? N.who
-                : T().s.folk.map(p => p.i),
+            here = N?.who.length && Math.floor(at.city.now) === N.day ? N.who : T().s.folk.map(p => p.i),
             i = here[Math.floor(hash((st.asked = (st.asked ?? 0) + 1), N?.day ?? 0, 981) * here.length)],
             said = at.gossip(i, 0);
           line = said

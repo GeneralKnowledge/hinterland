@@ -143,7 +143,7 @@ float indoors(vec3 p){
 vec3 hallLight(vec3 alb,vec3 n,vec3 p){
   vec3 q=uHallD.xyz-p;float r2=dot(q,q);vec3 c=alb*(uAmbSide*.8+uLightCol*.05)*(.35+.65*sat(dot(n,q/sqrt(r2+.01))))*uHallD.w/(1.+r2*.16),w=vec3(0.);
   for(int i=0;i<4;i++){q=uHallL[i].xyz-p;r2=dot(q,q);w+=uHallL[i].w*(.3+.7*sat(dot(n,q/sqrt(r2+.01))))/(.35+r2*(.5+.035*r2))*vec3(1.,.50,.19);}
-  w+=vec3(.016,.010,.006);return c+alb*w*4.6/uExp;
+  w+=vec3(.016,.010,.006);return c+alb*w*4./uExp;
 }
 vec3 film(vec3 c){
   c=max(c*uExp,0.);

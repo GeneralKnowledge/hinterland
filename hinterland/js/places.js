@@ -467,7 +467,7 @@ export class Places {
     const { smithy: M } = W.store;
     return W.hot
       ? M.doing
-        ? `There is ${M.doing.what === 'plates' ? 'a breastplate' : `a ${{ long: 'long sword' }[M.doing.what] ?? M.doing.what}`} on the anvil.`
+        ? `There is ${M.doing.what === 'plates' ? 'a breastplate' : ({ long: 'a long sword', axe: 'an axe' }[M.doing.what] ?? `a ${M.doing.what}`)} on the anvil.`
         : 'The fire is in.'
       : M.iron < 1
         ? 'The forge is cold. There is no iron.'
@@ -523,7 +523,12 @@ export class Places {
           : k.from === -2
             ? 'I was sitting right there: '
             : 'They say on the market that ';
-    return by + line[0].toLowerCase() + line.slice(1);
+    return (
+      by +
+      (/^(A|An|The|You|They|Somebody|People|Guards|Arms|Nobody) /.test(line)
+        ? line[0].toLowerCase() + line.slice(1)
+        : line)
+    );
   }
   front(kind) {
     const p = this.of[kind],

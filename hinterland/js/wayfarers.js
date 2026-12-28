@@ -13,6 +13,7 @@ import { hash } from 'base/random.js';
 import { net } from './roads.js';
 import { shares, WEALD } from './lands.js';
 import { told } from './told.js';
+import { Wrecks } from './wrecks.js';
 
 const SEEN = 250,
   DEF = {
@@ -108,6 +109,7 @@ export class Wayfarers extends Part {
     this.busy.clear();
     this.world.s.people = {};
     const t = this.trade;
+    this.wrecks = new Wrecks(this.g.ledger, t, this.g.salvage?.ways);
     t.near = (x, z) => this.watching && Math.hypot(x - this.g.st.x, z - this.g.st.z) < SEEN;
     t.advance(this.g.date());
     t.onDeath = (p, m) => {
@@ -344,6 +346,7 @@ export class Wayfarers extends Part {
     }
     this.#lurkers(put, day);
     this.g.wild?.show(add, day);
+    this.g.salvage.figures(add, day);
     this.onShow?.(add, day);
   }
   // The deep forest, away from any road: people nobody has heard of, who hear somebody coming and are behind the trees by then. Which squares they
@@ -460,19 +463,7 @@ export class Wayfarers extends Part {
     return this.g.wild ? l.concat(this.g.wild.standing(at)) : l;
   }
   #wreck(x, z, load, p) {
-    const { g } = this;
-    g.ledger.make({
-      kind: 'wreck',
-      x: x + 2.6,
-      z: z + 1.4,
-      yaw: hash(Math.round(x), 2, 978) * 6.283,
-      by: null,
-      done: 1,
-      day: g.date(),
-      load,
-      of: p?.side,
-      from: p?.from,
-    });
+    this.wrecks.leave(x + 2.6, z + 1.4, { load, of: p?.side, from: p?.from });
   }
 
   // ---- what is done to them
@@ -596,6 +587,8 @@ export class Wayfarers extends Part {
 
   // ---- every frame
   tend(dt, all) {
+    for (const o of this.works.near)
+      if (o.kind === 'wreck' && this.g.ledger.s.made[o.id]) this.wrecks.look(o, this.g.date());
     this.works.tend(dt, this.g.st, this.g.date(), all);
   }
   around(x, z, r) {

@@ -32,6 +32,7 @@ import { Air } from './air.js';
 import { POWERS } from './powers.js';
 import { Craft } from './craft.js';
 import { Traps } from './traps.js';
+import { Salvage } from './salvage.js';
 import { Errands } from './errands.js';
 import { Life } from './life.js';
 import { Cult } from './hollow/cult.js';
@@ -162,9 +163,12 @@ g.standing.mood = (a, b) => {
     S = trade?.s.sides;
   return S?.[a] && S[b] ? (trade.atWar(a, b) ? -0.75 : Math.min(0, S[a].regard[b] * 0.4)) : 0;
 };
+join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by the road
 join(g, { craft: new Craft(g) });
 join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
 join(g, { errands: new Errands(g) });
+// Whoever stands somewhere for a reason of their own speaks of that.
+g.roads.keeper = (o, n) => g.salvage.says(o, n) ?? g.errands.says(o, n) ?? g.craft.says(o, n);
 join(g, beaten(g));
 join(g, { cult: new Cult(g) });
 join(g, walking(g));

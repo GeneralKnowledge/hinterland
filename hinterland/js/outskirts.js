@@ -8,6 +8,7 @@ import { Homes } from 'base/homes.js';
 import { Things } from 'base/things.js';
 import { KINDS, household, yard } from 'base/goods.js';
 import { crooked, rough } from 'base/handmade.js';
+import { WORN, reuse } from 'base/leftovers.js';
 import { fisherman, hunter, healer, boat } from 'base/cabins.js';
 import { burner, mill, sails, HUB, watermill, waterwheel, WHEEL } from 'base/oldways.js';
 import { TOUCH } from 'base/stage.js';
@@ -29,6 +30,7 @@ import { Habitats } from './habitats.js';
 import { OverWater } from './overwater.js';
 import { Lads } from './lads.js';
 import { Commons } from './commons.js';
+import { Middens } from './middens.js';
 
 // ------------------------------------------------------------------ every road there is, whoever's land it runs through
 const valeRows = setting.roads.flatMap(r => {
@@ -210,7 +212,7 @@ class Litter extends Things {
       mat,
       {},
       {
-        kinds: KINDS,
+        kinds: { ...KINDS, ...WORN },
         choose,
         sample,
         road,
@@ -242,6 +244,7 @@ export class Outskirts extends Part {
         Math.hypot(x - RING.x, z - RING.z) < RING.flat + 18 || settled(x, z, 46) || nobody.test(x, z),
     });
     this.over = new OverWater(stage, this.habitats);
+    this.middens = new Middens(this.homes, { villages: homes, road, date: g.date });
     this.lone = new Map();
     this.yards = new Map();
     this.looking = 0;
@@ -430,6 +433,15 @@ export class Outskirts extends Part {
       if (hash(K, i, 1512) < 0.8) rough(b, p.seed, q => household(q, p.x, y, p.z, p.yaw, p, K + i * 13));
     });
     const shared = this.commons.village(b, h, n, y, K, (x, z) => road(h.x + x, h.z + z), this.g.date());
+    // Boards, wheels and barrels in their second life: some at any time, and more where carts have been fetched home.
+    for (
+      let i = 0, m = Math.min(n, 1 + Math.round(n * 0.25) + this.g.salvage.fetched(h.id)), a = K % n;
+      i < m;
+      i++
+    ) {
+      const p = h.plots[(a + i) % n];
+      reuse(b, p.x, y, p.z, p.yaw, p, K + i * 29);
+    }
     for (let i = 0, k = 0; i < 40 && k < 5 + n; i++) {
       const a = hash(K, i, 1513) * 6.283,
         r = 9 + 25 * hash(K, i, 1514),
@@ -480,9 +492,10 @@ export class Outskirts extends Part {
         homes.drop('yard ' + id);
         yards.delete(id);
       }
+    left = this.middens.tend(eye, left);
     for (const h of here) {
       const q = h.world.s.places[h.id],
-        sig = `${q.folk ? Math.min(q.houses, h.plots.length) : 0},${h.world.tag ?? 0},${turn(this.g.date())}`;
+        sig = `${q.folk ? Math.min(q.houses, h.plots.length) : 0},${h.world.tag ?? 0},${turn(this.g.date())},${this.g.salvage.fetched(h.id)}`;
       if (yards.get(h.id)?.sig === sig || left < 1) continue;
       left--;
       yards.set(h.id, { x: h.x, z: h.z, sig });

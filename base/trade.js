@@ -1135,6 +1135,7 @@ export class Trade {
     const { s } = this,
       d = Math.floor(this.day),
       season = Math.floor((d % YEAR) / (YEAR / 4));
+    this.onDawn?.(d);
     if (d % YEAR === YEAR / 4 || s.sky === undefined) {
       const v = this.r('gangs');
       s.sky = v < 0.2 ? 0.45 + 0.2 * this.r('gangs') : v < 0.45 ? 1.2 : 1;

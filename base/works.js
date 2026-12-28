@@ -7,6 +7,7 @@ import { brewing } from './homestead.js';
 import { fence, crooked, rough, rick } from './handmade.js';
 import { snare, boxTrap, sunk, weir, CARVED } from './whittle.js';
 import { count } from './traps.js';
+import { remnant } from './leftovers.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -382,6 +383,8 @@ export const WORKS = {
     room: 2,
     draw(b, k, o) {
       let n = 0;
+      if (o.stage > 2) return; // carried off, and not yet out of the book
+      if (o.stage) return remnant(b, o.stage, o.grown);
       for (const g in o.load ?? {}) n += o.load[g];
       cart(b, 0, 0, 0, 0, { broken: true });
       for (let i = 0; i < Math.min(8, Math.ceil(n / 3)); i++)
@@ -679,6 +682,7 @@ export class Works {
         o.sig,
         o.stage,
         count(o.got),
+        o.grown,
       ].join();
       if (this.sigs.get(id) === sig || left <= 0) continue;
       left--;
@@ -698,7 +702,7 @@ export class Works {
           book.touch();
         }
         if (day - o.day > 20) book.raze(id);
-      } else if (o.kind === 'wreck' && day - o.day > 25) book.raze(id);
+      }
     }
   }
   draw(id, o) {

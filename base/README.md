@@ -81,6 +81,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `standing.js` | What great powers make of the player, and of the player's friends |
 | `doer.js`, `homestead.js`, `splash.js` | Somebody watched from close by, with a face and things in the hand (`DOES`: what they can do); a cabin in stages, landing stage, garden, brewing, baskets, tools; rings and drops on water |
 | `works.js` | Things built by hand, in stages: fire, cabin, a place to brew, a shrine, farm, house, bridge; and camps, wrecks and stumps |
+| `salvage.js`, `leftovers.js` | How long a thing of wood or iron lies before somebody takes it or the grass has it, by how many live near and how busy the road is, as a rule without state (`things.js` uses it when a game sets `passing`; off otherwise); how such a thing looks picked over or overgrown, a rubbish heap, and what old carts are made into beside a house |
 | `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
 | `leaf.js` | A page of text over a paused game |
 | `bodies.js` | How animals look and are put together: deer, wolves, cows, goats, sheep, donkeys, oxen, pigs, geese, dogs, cats, hens, chicks, mice, owls, bats, squirrels, bears, rabbits, frogs, lizards, dragonflies, flies, fish, crocodiles. A new kind is one entry in `KINDS`. Many at once, three draw calls for each kind |
@@ -100,6 +101,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `burst.js` | Sparks or dust where a blow lands |
 | `pad.js` | A game controller: buttons pressed once, the way through menus, a short shake. Every game's title, pause menu and sheets work with one |
 | `flame.js` | A flame on something carried. It lights the land and the rooms about it in a game whose stage is made with `torch: true` |
+| `wear.js` | What becomes of things nobody comes for: `wear('iron', days)` says how rusted, sunk and overgrown something is and when nothing is left; also wood, cloth, straw, bone and stone. Draws nothing |
 | `worn.js` | Stairs hollowed on one side, chipped doorways, walls taken apart for their stone |
 | `ways.js` | Packed ground and wheel ruts drawn in the sand |
 | `plants.js`, `trees.js`, `climbers.js`, `glsl-green.js` | Undergrowth, trees, ivy and roots, and how living ground is drawn |

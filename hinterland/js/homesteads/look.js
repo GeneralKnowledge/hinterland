@@ -7,6 +7,7 @@ import { fence, rick, rough, crooked, boards } from 'base/handmade.js';
 import { YEAR } from 'base/world.js';
 import { household, stacked, bucket, basket, bench, chopping, stick, put, spade, sack } from 'base/goods.js';
 import { sheaves, standing } from 'base/fieldwork.js';
+import { reuse } from 'base/leftovers.js';
 import { hash } from 'base/random.js';
 import { BEDS, PEN, PILE } from '../steading.js';
 
@@ -115,6 +116,7 @@ function draw(b, p, h, g) {
   } else {
     house(b, P, how);
     household(b, 0, g, 0, 0, P, Math.floor(p.seed * 999) + 7);
+    if (hash(Math.floor(p.seed * 999), 5, 1641) < 0.45) reuse(b, 0, g, 0, 0, P, Math.floor(p.seed * 999));
     stacked(
       put(b, PILE.x - (p.w - 5) / 2, g(PILE.x, PILE.z), PILE.z, 1.5708),
       2.2,

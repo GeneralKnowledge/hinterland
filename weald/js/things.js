@@ -2,6 +2,7 @@
 // the same place, until somebody picks it up.
 import { Things as Any } from 'base/things.js';
 import { STONE, DAUB, WOOD, BURNT, STRAW, IRON, EARTH, OLD, cart } from 'base/homes.js';
+import { WORN } from 'base/leftovers.js';
 import { hash } from 'base/random.js';
 import { sample, out, road, waysNear, glade } from './land.js';
 import { shiresNear, brook, mere } from './shire.js';
@@ -266,6 +267,8 @@ const KINDS = {
     },
   }, // somebody lives here, or did
   cart: { far: 1, make: b => cart(b, 0, 0, 0, 0, { broken: true }) },
+  'cart picked': WORN['cart picked'],
+  'cart grown': WORN['cart grown'],
   cords: {
     far: 1,
     make: b => {

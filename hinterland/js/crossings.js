@@ -8,6 +8,8 @@ const LONELY = 480, // so far from any village or farm
   FLAT = 25,
   SHUN = 27, // the middle of the yard is at least so far from any road
   NAMES = ['The Halfway House', 'The Last Candle', 'The Dry Boot', 'The Third Road', 'The Loud Goose'];
+// The ground each house of the plan covers (YARD in base/innyard.js; a test holds the two together): its middle, and half of its width and depth.
+export const FLOORS = { tavern: [1.5, 13.2, 7, 4.5], stable: [-16.6, -1.5, 4.2, 8], rooms: [17.2, 0.5, 3.1, 7.75], barn: [-14.6, 14.6, 6.75, 4.1] }; // prettier-ignore
 export const inns = []; // { id, at, name, first, x, z, y, yaw, gate: [x, z] by the road }
 const D = (a, b, x, z) => Math.hypot(a - x, b - z);
 
@@ -121,6 +123,17 @@ export function lodged(x, z, h, G) {
     h = lerp(h, o.y, 0.97 * (1 - smooth(FLAT, FLAT + 16, d)));
     G.clear = Math.max(G.clear, 1 - smooth(REACH, REACH + 12, d + 5 * n), 1 - smooth(3, 7, l));
     G.worn = Math.max(G.worn, 0.95 * (1 - smooth(11, 17, d + 4 * n)), 0.9 * smooth(2.6, 1.2, l + 0.8 * n));
+    // nothing grows through a floor
+    if (d < 34) {
+      const c = Math.cos(o.yaw),
+        e = Math.sin(o.yaw),
+        u = o.hand * ((x - o.x) * c - (z - o.z) * e),
+        v = (x - o.x) * e + (z - o.z) * c;
+      for (const k in FLOORS) {
+        const [a, b, w, q] = FLOORS[k];
+        G.worn = Math.max(G.worn, 1 - smooth(0.4, 1.4, Math.max(Math.abs(u - a) - w, Math.abs(v - b) - q)));
+      }
+    }
   }
   return h;
 }

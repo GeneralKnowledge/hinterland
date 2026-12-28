@@ -8,7 +8,8 @@ const { Trade } = await import('base/trade.js'),
   { Ledger } = await import('base/ledger.js'),
   { net } = await import('hinterland/js/roads.js'),
   { sample, out, water } = await import('hinterland/js/map.js'),
-  { swept } = await import('hinterland/js/crossings.js');
+  { swept, FLOORS } = await import('hinterland/js/crossings.js'),
+  { YARD } = await import('base/innyard.js');
 
 const set = net(),
   begun = (seed, days = 0) => {
@@ -109,4 +110,21 @@ test('a bed is paid for, and there are only so many; nobody is attacked in her y
   assert.equal(i.bed('barn', purse), true);
   t.advance(60);
   for (const p of t.s.parties) assert.ok(!(p.inn && p.fight));
+});
+test('the ground is bare under every floor', () => {
+  for (const k in YARD) {
+    const {
+        at: [x, z, a],
+        P: { W, D },
+      } = YARD[k],
+      side = Math.abs(Math.sin(a)) > 0.5;
+    assert.deepEqual(FLOORS[k], [x, z, (side ? D : W) / 2, (side ? W : D) / 2], k);
+    for (const o of set.crossings) {
+      const u = o.hand * x,
+        c = Math.cos(o.yaw),
+        s = Math.sin(o.yaw);
+      sample(o.x + u * c + z * s, o.z - u * s + z * c);
+      assert.ok(out.rock > 0.2, `${o.id} ${k}: ${out.rock}`);
+    }
+  }
 });

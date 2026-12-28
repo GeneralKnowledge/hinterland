@@ -101,7 +101,7 @@ export class Crows {
   carrion() {
     const { g } = this,
       l = [];
-    for (const b of [...g.woods.beasts.dead, ...g.woods.wild.dead, ...(g.vale.wild?.dead ?? []), ...g.yard.farm.dead, ...(g.rovers?.dead ?? [])])
+    for (const b of [...g.woods.beasts.dead, ...g.woods.wild.dead, ...(g.vale.wild?.dead ?? []), ...g.yard.farm.dead, ...(g.rovers?.dead ?? []), ...(g.ibex?.dead ?? [])])
       if (b.meat !== 0 && (b.meat > 1 || b.kind === 'sheep' || b.kind === 'goat'))
         l.push({ id: (b.crow ??= {}), x: b.x, z: b.z, y: b.kind === 'cow' || b.kind === 'ox' || b.kind === 'bear' ? 0.6 : 0.42, n: 2, r: 0.3 }); // prettier-ignore
     const o = g.fields.fresh;

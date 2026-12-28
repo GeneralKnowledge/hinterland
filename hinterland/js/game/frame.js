@@ -182,6 +182,7 @@ export function frame(g) {
       g.yard.hide();
       g.smalls.hide();
       g.rovers.hide();
+      g.ibex.hide();
       g.herons.hide();
       g.fowl.hide();
       g.bees.hide();
@@ -190,6 +191,7 @@ export function frame(g) {
       g.yard.update(dt * Math.min(rate, 3), v);
       g.smalls.update(dt * Math.min(rate, 3), st, v);
       g.rovers.step(dt * Math.min(rate, 3), v);
+      g.ibex.step(dt * Math.min(rate, 3), v);
       g.herons.step(dt * Math.min(rate, 3), v);
       g.fowl.step(dt * Math.min(rate, 3), v);
       g.bees.update(dt * Math.min(rate, 3), st, v);

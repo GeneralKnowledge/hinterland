@@ -104,13 +104,16 @@ async function arms() {
       luck = Math.random,
       r = {};
     let met = null; // whom something has met, also where they had an axe of their own in its way
-    // somebody d away in the direction a, looked at; alone: nobody else is about
+    // somebody d away in the direction a, looked at, and with no axe of their own; alone: nobody else is about
     const before = (i, d, a = 0.2) => {
       crowd.clear();
       Object.assign(st, home, { hp: 1, out: false, sword: i, shield: 0, wear: 0, pitch: 0 });
       run(2);
       const o = crowd.list
-        .filter(q => !q.dead && q.world.age(q.p) > 18 && !q.party && q.doing !== 'asleep')
+        .filter(
+          q =>
+            !q.dead && q.world.age(q.p) > 18 && !q.party && q.doing !== 'asleep' && q.p.job !== 'woodcutter',
+        )
         .sort((p, q) => p.d - q.d)[0];
       st.x = o.x + Math.sin(a) * d;
       st.z = o.z + Math.cos(a) * d;
@@ -133,7 +136,7 @@ async function arms() {
       fight.strike();
       run(18);
       o.p.health = 1;
-      return met === o;
+      return met?.id === o.id;
     }).length;
     // every move of every one of them: it is seen, it is that weapon's own, and it lands
     r.moves = [];
@@ -147,7 +150,8 @@ async function arms() {
         run(2);
         const seen = one.act?.name;
         run(20);
-        if (seen !== name || met !== o) r.moves.push(`${ARMS[i].short} ${k + 1}: ${seen}, ${o.p.health}`);
+        if (seen !== name || met?.id !== o.id)
+          r.moves.push(`${ARMS[i].short} ${k + 1}: ${seen}, ${o.p.health}`);
         o.p.health = 1;
       }
     Math.random = () => 0.4; // no bad luck

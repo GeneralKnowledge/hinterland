@@ -124,6 +124,10 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 
 ## The living world
 
+- Roads wind like old footpaths: `base/winding.js` finds the easiest way over the ground, round old trees, thick wood, ruins and water, and later roads join
+  earlier ones. Only the kings' roads are fairly straight. Where one crosses a brook there is a small bridge, no two alike (`js/bridges.js`, drawn by `base/spans.js`), but for
+  the two fords nearest Hartholm, which are the traveller's to bridge. `deck(x, z, y)` there gives the height of boards or a bridge over the ground. In some bends lies a small wet hollow
+  (`bogOf` in `weald/js/shire.js`): carts go round it, people on foot go through on planks (`net().cuts`). Whoever walks over open ground goes by `stroll()` or `stray()`, never along a ruler.
 - `js/roads.js` turns the villages, farms, two cities and their roads into one net; `base/trade.js` runs everything on it, player or no player:
   carts, robbers, patrols, hunters, hunger, loyalty, armouries, rulers and commanders, wars. It is plain numbers and advances by days at once.
 - `js/wayfarers.js` gives bodies to whoever of that is near, and hands back what is done to them. Also whoever hides in the deep forest.

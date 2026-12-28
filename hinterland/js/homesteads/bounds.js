@@ -27,7 +27,7 @@ export const front = p => turn(p, 0, -p.d / 2 - (p.hall ? 2.9 : 1.9));
 export function grown(o) {
   if (o.grown) return o.grown;
   let best = null;
-  for (let again = 0; again < 8; again++) {
+  for (let again = 0; again < 20; again++) {
     const g = make(o, again),
       n = faults(o, g);
     if (!best || n < best.n) best = { g, n };
@@ -57,7 +57,11 @@ function faults(o, g) {
   for (const c of cells) if (!c.gate) n += 20;
   g.crofts.forEach((c, i) => {
     const p = o.plots[i];
-    if (!p.hall) for (const q of GARDEN) if (!within1(c.line, ...turn(p, ...q))) n += 2;
+    if (!p.hall)
+      for (const q of GARDEN) {
+        const at = turn(p, ...q);
+        if (!within1(c.line, ...at) || g.closes.some(e => within1(e.line, ...at))) n += 2; // nor with a pasture's wall through it
+      }
     for (const q of p.hall ? [[0, -p.d / 2 - 0.5]] : [[0, -p.d / 2 - 0.5], [-5.2, 5.6], [1.4, 9.7], [-p.w / 2 - 1.9, 0.2]]) go(turn(p, ...q)); // prettier-ignore
   });
   for (const [i, f] of o.fields.entries()) if (g.fields[i].gate) go([o.x + f.x, o.z + f.z]);
@@ -343,7 +347,7 @@ function trodden(o, aims, closes, again) {
   for (let i = 0; i < N * N; i++) {
     const x = X(i),
       z = Z(i);
-    const b = built(x, z, 0.6);
+    const b = built(x, z, 0.6 + 0.12 * min(again, 10)); // if it did not come out, they keep further off the gardens
     cost[i] = b
       ? [0, 40 * (1 + again), 4000][b]
       : (o.fields.some(f => {

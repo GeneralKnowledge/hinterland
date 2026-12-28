@@ -2,8 +2,9 @@
 // them. All of it comes from the square's own numbers, so there is no edge, and going back finds the same realm.
 // realm(i, j) is the lie of the land and is cheap enough to ask for the neighbours too. What has happened to the people is in base/world.js.
 import { hash, rng } from 'base/random.js';
-import { bare } from 'base/dunes.js';
+import { bare, out as dune } from 'base/dunes.js';
 import { route } from 'base/lanes.js';
+import { wind, around } from 'base/winding.js';
 import { origin, fits, holds } from 'base/where.js';
 
 export const SIZE = 3200;
@@ -558,6 +559,15 @@ export function realm(i, j) {
       folks[o].regard[id] = v;
     }
     folks[id] = f;
+  }
+  // Where they were laid roughly, people have walked for a thousand years: round the high dunes, the bare rock and what stands about.
+  const stood = around(ruins.map(q => ({ x: q.x, z: q.z, r: (q.r ?? 12) + 7 }))),
+    trodden = new Set();
+  for (const l of lines) {
+    const others = around(places.filter(p => p !== l.a && p !== l.b).map(p => ({ x: p.x, z: p.z, r: 78 })), 4), // prettier-ignore
+      stony = () => 2.5 * Math.max(0, dune.rock - 0.4), // where raw() was asked last, which is there
+      hard = (x, z) => stony() + stood(x, z) + others(x, z);
+    l.way.splice(0, 1e9, ...wind(l.way, { height: raw, hard, trodden }));
   }
   set.roam = {
     box: [X, Z, SIZE],

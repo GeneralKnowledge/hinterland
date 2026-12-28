@@ -1,4 +1,5 @@
 // A herd that lives out in dry country and walks down to water twice a day: in single file, one of them standing guard while the others drink.
+// (Real ones could live on the water in their food; that they come every day is so that somebody can wait for them.)
 // Whoever comes too near sends them off in great leaps, and it takes them a while to dare again.
 //   const d = new Drinkers(stage, uniforms, { h(x, z), dark() }); d.pools = [{ id, x, z, r, out(angle): how far the water reaches that way }];
 //   every frame d.update(dt, who, speed, hour), hour 0..1 from sunrise.

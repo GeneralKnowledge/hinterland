@@ -7,7 +7,7 @@ import { smooth } from './random.js';
 const round = u => u - Math.floor(u);
 export function foliage(u, to = {}) {
   u = round(u);
-  to.x = smooth(0.49, 0.66, u) * (1 - smooth(0.93, 0.95, u));
+  to.x = smooth(0.49, 0.66, u) * (1 - smooth(0.86, 0.94, u));
   to.y = 1.01 * smooth(0.55, 0.78, u) * (1 - smooth(0.94, 1, u)); // buds open in the last days of winter, so that spring begins green
   to.z =
     u < 0.12 ? 0.75 * (1 - smooth(0, 0.12, u)) : 0.35 * smooth(0.36, 0.5, u) + 0.4 * smooth(0.55, 0.78, u);

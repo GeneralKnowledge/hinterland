@@ -25,7 +25,8 @@ export class Figure {
     return this.one.mesh.visible;
   }
   hide() {
-    this.one.mesh.visible = this.arm.mesh.visible = false;
+    const { arm } = this;
+    this.one.mesh.visible = arm.mesh.visible = arm.string.visible = arm.board.visible = false;
     this.arm.flame.out();
     this.fresh = true;
   }

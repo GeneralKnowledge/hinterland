@@ -185,7 +185,7 @@ export class Craft {
           label: 'Chop',
           act: () => {
             st.sword = 2;
-            this.g.fight.strike();
+            this.g.fight.strike(t);
           },
           stay: true,
         });

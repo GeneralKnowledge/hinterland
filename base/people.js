@@ -461,17 +461,38 @@ export class People {
       end: 40,
     });
   }
-  // A blow from the one who is playing. Returns who it reached, if anyone. Children are never reached.
-  struck(st, yaw, reach, hurt) {
-    let who = null,
-      best = reach;
+  // Whoever a blow could be meant for within r: [{ of, id, x, y, z, high: the middle of them above y, yaw, foe: means harm, low: has given up }]. Children are not among them.
+  marks(st, r) {
+    const l = [];
     for (const o of this.list) {
-      if (o.dead || o.world.age(o.p) < 16) continue;
+      if (o.dead || Math.abs(o.x - st.x) > r || Math.abs(o.z - st.z) > r || o.world.age(o.p) < 16) continue;
+      const f = this.fray.get(o.id);
+      l.push({
+        of: this,
+        id: o.id,
+        x: o.x,
+        z: o.z,
+        y: o.y,
+        high: 1.15 * (o.tall ?? 1),
+        yaw: o.yaw,
+        foe: f?.foe === 'you' && f.mode === 'fight',
+        low: f?.mode === 'down',
+      });
+    }
+    return l;
+  }
+  // A blow from the one who is playing. Returns who it reached, if anyone. Children are never reached. mark: one of marks(), who it is meant for:
+  // then it reaches them or nobody. blunt: armour is no help.
+  struck(st, yaw, reach, hurt, mark, blunt) {
+    let who = null,
+      best = reach + (mark ? 0.4 : 0);
+    for (const o of this.list) {
+      if ((mark && o.id !== mark.id) || o.dead || o.world.age(o.p) < 16) continue;
       const dx = o.x - st.x,
         dz = o.z - st.z,
         d = Math.hypot(dx, dz),
         a = Math.abs(wrap(Math.atan2(-dx, -dz) - yaw));
-      if (d < best && (a < 0.85 || d < 0.7)) {
+      if (d < best && (mark || a < 0.85 || d < 0.7)) {
         best = d;
         who = o;
       }
@@ -479,10 +500,10 @@ export class People {
     if (!who) return null;
     const { world, p } = who,
       led = Object.values(world.s.folks).some(F => F.leader === p.id),
-      stop = who.wear >= WEAR.plates ? 0.55 : who.wear ? 0.8 : 1,
+      stop = blunt ? 1 : who.wear >= WEAR.plates ? 0.55 : who.wear ? 0.8 : 1,
       down = this.fray.get(who.id)?.mode === 'down',
       dead = world.strike(p, hurt * stop * (down ? 2 : 1));
-    this.alarm(world, p.folk, st.x, st.z);
+    this.alarm(world, p.folk, who.x, who.z);
     if (dead) {
       this.lie(world, p, who.x, who.z, world.s.hour / 24, who.yaw);
       this.onDeath?.(who, led);
@@ -490,6 +511,8 @@ export class People {
       const f = this.fray.get(who.id);
       if (f) {
         f.back = 0.35;
+        f.wind = 0;
+        f.next = Math.max(f.next, 0.75); // whoever is hit has to find their feet before they strike
         f.bx = (who.x - st.x) / (best || 1);
         f.bz = (who.z - st.z) / (best || 1);
         if (p.health < 0.28) {
@@ -499,6 +522,16 @@ export class People {
       }
     }
     return { who, dead, led };
+  }
+  // One whose blow was turned aside: they have to find their feet again.
+  stagger(o) {
+    const f = this.fray.get(o.id);
+    if (!f) return;
+    f.wind = 0;
+    f.next = 1.7;
+    f.back = 0.3;
+    f.bx = Math.sin(f.yaw) * 0.8;
+    f.bz = Math.cos(f.yaw) * 0.8;
   }
   #fight(list, dt, st, playing) {
     const at = new Map(list.map(o => [o.id, o])),

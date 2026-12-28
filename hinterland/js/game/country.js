@@ -177,16 +177,26 @@ export function country(g) {
 
   // Everybody within reach, whichever land they are of, as one crowd: for a fight.
   const crowd = {
+    marks(...a) {
+      const l = folk().flatMap(p => p.people.marks(...a));
+      return here(woods) ? l.concat(woods.beasts.marks(...a)) : l;
+    },
     struck(...a) {
+      const of = a[4]?.of;
       for (const p of folk()) {
+        if (of && of !== p.people) continue;
         const r = p.people.struck(...a);
         if (r) return r;
       }
-      const b = here(woods) && woods.beasts.struck(...a);
+      const b = here(woods) && (!of || of === woods.beasts) && woods.beasts.struck(...a);
       if (b) {
         sound.thud(0.6);
         if (b.fall && b.kind === 'wolf') g.hint('The others will think about that.', 4);
+        return { beast: b };
       }
+    },
+    stagger(o) {
+      for (const p of folk()) p.people.stagger(o);
     },
     get hunted() {
       return folk().reduce((n, p) => n + (p.people.hunted || 0), 0);
@@ -195,7 +205,7 @@ export function country(g) {
       return folk().flatMap(p => p.people.list);
     },
     get lying() {
-      return folk().flatMap(p => p.people.lying);
+      return folk().flatMap(p => p.people.lying.map(l => ({ __proto__: l, of: p })));
     },
     fray: { clear: hush },
     clear: hush,

@@ -559,3 +559,157 @@ body:not(.play) #aloft,
 #togo[hidden] {
   display: none !important;
 }
+
+/* Controls that stay where they are, for thumbs: the stick on the left, the button that strikes on the right with the others round it. */
+.thumbs.play #stick {
+  display: block;
+  left: calc(max(26px, env(safe-area-inset-left, 0px)) + 62px);
+  bottom: max(30px, env(safe-area-inset-bottom, 0px));
+  width: 124px;
+  height: 124px;
+  margin: 0 -62px;
+  background: #1b121040;
+}
+.thumbs #stick i {
+  left: 38px;
+  top: 38px;
+  width: 48px;
+  height: 48px;
+}
+#stick.fast {
+  box-shadow: inset 0 0 0 3px var(--sand);
+}
+#stick.fast i {
+  background: var(--sand);
+}
+.thumbs .hud {
+  opacity: 0.8;
+  background: #1b121099;
+  touch-action: none;
+}
+.thumbs .offer {
+  right: max(22px, env(safe-area-inset-right, 0px));
+  min-height: 54px;
+  max-width: 62vw;
+  padding: 6px 20px;
+  line-height: 1.15;
+}
+.thumbs .offer.main {
+  width: 92px;
+  height: 92px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px #fff4e280;
+}
+.thumbs .hud:active {
+  opacity: 1;
+  background: #e3b27c80;
+}
+.thumbs #rest {
+  right: calc(max(22px, env(safe-area-inset-right, 0px)) + 106px);
+  bottom: max(30px, env(safe-area-inset-bottom, 0px));
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 16px;
+}
+/* Small ones round the big one: in a row beside it, or, held upright, one beside and one above that. */
+.offer.round {
+  display: none;
+}
+.thumbs .offer.round {
+  display: block;
+  right: calc(max(22px, env(safe-area-inset-right, 0px)) + 106px + 76px * var(--n));
+  bottom: max(30px, env(safe-area-inset-bottom, 0px));
+  width: 62px;
+  height: 62px;
+  min-height: 0;
+  padding: 0 4px;
+  border-radius: 50%;
+  font-size: 14px;
+  line-height: 1.05;
+}
+.thumbs #rest {
+  right: calc(max(22px, env(safe-area-inset-right, 0px)) + 106px + 76px * var(--rounds, 0));
+}
+.thumbs .offer.round[hidden],
+.pad .offer.round {
+  display: none !important;
+}
+@media (orientation: portrait) {
+  .thumbs {
+    --over: calc(70px + 76px * min(1, var(--rounds, 0)));
+  }
+  .thumbs .offer.round {
+    right: calc(max(22px, env(safe-area-inset-right, 0px)) + 106px);
+    bottom: calc(max(30px, env(safe-area-inset-bottom, 0px)) + 76px * var(--n));
+  }
+  .thumbs #rest {
+    right: calc(max(22px, env(safe-area-inset-right, 0px)) + 106px - 91px * min(1, var(--rounds, 0)));
+    bottom: calc(max(30px, env(safe-area-inset-bottom, 0px)) + 106px * min(1, var(--rounds, 0)));
+  }
+}
+/* Whoever a bow is aimed at. */
+#aim {
+  position: fixed;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid #fff4e280;
+  pointer-events: none;
+}
+#aim.on {
+  border-color: #ffb35c;
+}
+#aim.calm {
+  border-color: #fff4e2;
+  border-style: dashed;
+}
+.thumbs #hint {
+  bottom: 36%;
+}
+@media (orientation: landscape) {
+  .thumbs {
+    --over: 62px;
+  }
+  .thumbs #hint {
+    top: 16px;
+    bottom: auto;
+    left: 130px;
+    right: 130px;
+    padding: 0;
+    font-size: 16px;
+    line-height: 1.3;
+  }
+}
+/* With a game controller in the hand nothing is needed on the screen but what can be done here. */
+.pad #stick,
+.pad #rest,
+.pad #acts,
+.pad .offer.main {
+  visibility: hidden;
+}
+body.play.held.pad .offer {
+  display: block;
+}
+.pad .offer[data-pad]::before {
+  content: attr(data-pad);
+  display: inline-block;
+  width: 26px;
+  margin-right: 10px;
+  border-radius: 50%;
+  line-height: 26px;
+  font-size: 15px;
+  text-align: center;
+  color: #231512;
+  background: var(--sand);
+}
+.pad button:focus,
+.pad summary:focus,
+.pad input:focus {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}

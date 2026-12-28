@@ -12,9 +12,10 @@
     "node hinterland/tools/map.mjs",
     "node hinterland/tools/walk.mjs",
     "node hinterland/tools/caravan.mjs",
-    "node hinterland/tools/cult.mjs"
+    "node hinterland/tools/cult.mjs",
+    "node hinterland/tools/controls.mjs"
   ],
   "link": "https://claude.ai/artifact/PLBoGoXTaD2cTLvgoh6uGt",
   "slug": "b4d6d626-e509-42d6-9e48-8d435d342a31",
-  "live": "c870769"
+  "live": "c38d8a9"
 }

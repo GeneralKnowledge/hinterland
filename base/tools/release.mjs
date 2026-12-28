@@ -30,7 +30,10 @@ if (args[0] === '--done') {
 // live: the commit its own files are from. base: the commit its base is from, where that is another.
 const own = a => [a, `:(exclude)${a}/game.json`, `:(exclude)${a}/README.md`, `:(exclude)${a}/tools`],
   base = ['base', ':(exclude)base/README.md', ':(exclude)base/tools', ':(exclude)base/starter'];
-const since = (from, paths) => +git('rev-list', '--count', '--no-merges', `${from}..HEAD`, '--', ...paths);
+// A commit from before this repository was made is not known here: then everything counts as changed.
+const known = c => !spawnSync('git', ['-C', root, 'cat-file', '-e', `${c}^{commit}`]).status,
+  since = (from, paths) =>
+    +git('rev-list', '--count', '--no-merges', known(from) ? `${from}..HEAD` : 'HEAD', '--', ...paths);
 for (const g of all) {
   g.lacks = g.live
     ? { base: since(g.base ?? g.live, base), own: since(g.live, [g.name, ...(g.uses ?? [])].flatMap(own)) }
@@ -64,7 +67,10 @@ const tree = fs.mkdtempSync(path.join(os.tmpdir(), 'release-')),
 try {
   lay('HEAD', 'base', ...all.map(g => g.name));
   for (const g of all)
-    if (g.hold && g.live) {
+    if (g.hold && g.live && !known(g.live)) {
+      if (send.includes(g))
+        throw Error(`${g.name} is on hold, and what its link shows (${g.live}) is not in this repository.`);
+    } else if (g.hold && g.live) {
       fs.rmSync(path.join(tree, g.name), { recursive: true });
       lay(g.live, g.name);
       fs.copyFileSync(path.join(root, g.name, 'game.json'), path.join(tree, g.name, 'game.json'));

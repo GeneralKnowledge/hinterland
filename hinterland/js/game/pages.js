@@ -1,6 +1,7 @@
 // The pages one can open: what to build, who thinks what of the traveller and what has happened, and the map.
 import { YEAR } from 'base/world.js';
 import { RANKS } from 'base/trade.js';
+import { ARMS } from 'base/arms.js';
 import { Leaf } from 'base/leaf.js';
 import { Chart } from 'base/chart.js';
 import * as atlas from '../atlas.js';
@@ -58,7 +59,7 @@ export function pages(g) {
         },
         { bag } = st;
       l.push({
-        text: `You are carrying ${[bag.food && `${bag.food} of food`, bag.wood && `${bag.wood} of wood`, bag.coin && `${bag.coin} in coin`, st.sword === 2 ? 'the flaming axe' : st.sword && (st.blade?.name ?? 'a sword'), st.wear && (st.coat?.name ?? 'armour'), ...errands.loads()].filter(Boolean).join(', ') || 'nothing'}.`,
+        text: `You are carrying ${[bag.food && `${bag.food} of food`, bag.wood && `${bag.wood} of wood`, bag.coin && `${bag.coin} in coin`, ...st.arms.map(i => (i === 1 && st.blade?.name) || ARMS[i].name), st.shield && 'a shield', st.wear && (st.coat?.name ?? 'armour'), ...errands.loads()].filter(Boolean).join(', ') || 'nothing'}.`,
       });
       const asked = errands.notes();
       if (asked.length) l.push({ head: 'What you have been asked' }, ...asked.map(text => ({ text })));

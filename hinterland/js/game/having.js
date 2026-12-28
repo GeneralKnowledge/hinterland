@@ -1,0 +1,134 @@
+// What the traveller has with them: which weapon is in the hand, what they wear, and buying and selling.
+import { ARMS, AXE } from 'base/arms.js';
+import { WEAR } from 'base/crowd.js';
+import { Leaf } from 'base/leaf.js';
+import { CLOTHES, SHOPS, arm, disarm, dress, strip, looks, worth } from '../wares.js';
+
+const big = s => s[0].toUpperCase() + s.slice(1);
+export function having(g) {
+  const { st, one, sound, shell } = g;
+  const named = i => (i === 1 && st.blade?.name) || ARMS[i].name;
+  // The next weapon of those one has, or the one before.
+  function swap(way = 1) {
+    const l = [...st.arms].sort((a, b) => a - b),
+      i = l.indexOf(st.sword);
+    if (l.length < 2 && i >= 0)
+      return g.hint(`You have nothing else to fight with than ${named(st.sword)}.`, 4);
+    st.sword = l[(i + way + l.length) % l.length] ?? 0;
+    sound.swish();
+    g.hint(big(named(st.sword)) + '.', 2);
+  }
+  const own = one.outside.uniforms.uCloth.value.toArray();
+  let worn = '';
+  // Whatever changes in what is worn is seen at once, whoever changed it.
+  function clothe() {
+    const { robe } = g.cult,
+      now = [st.cult, st.wear, !!st.coat, ...Object.values(st.dress)].join();
+    if (now === worn) return;
+    worn = now;
+    const l = looks(st);
+    one.dress({ ...l, cloth: st.cult ? [robe.r, robe.g, robe.b] : (l.cloth ?? own) });
+  }
+
+  // A page whose buttons change what is on it: it stays where it was, and so does a controller's choice.
+  const page = lines => {
+    const leaf = new Leaf({ title: 'What you have', onShut: () => shell.play(), lines });
+    leaf.again = f => () => {
+      const { el } = leaf,
+        all = () => [...el.querySelectorAll('button')],
+        i = all().indexOf(document.activeElement),
+        y = el.scrollTop;
+      f();
+      leaf.start();
+      el.scrollTop = y;
+      const l = all();
+      if (i >= 0) l[Math.min(i, l.length - 1)].focus({ preventScroll: true });
+    };
+    return leaf;
+  };
+  const gear = page(() => {
+    const act = (label, f, on) => ({ act: [on ? `${label} ✓` : label, gear.again(f)], quiet: !on });
+    return [
+      { head: 'In your hand' },
+      ...[...st.arms]
+        .sort((a, b) => a - b)
+        .map(i => act(big(named(i)), () => (st.sword = i), st.sword === i)),
+      act('Nothing', () => (st.sword = 0), !st.sword),
+      ...(st.shield
+        ? [
+            {
+              text: 'You have a shield.',
+              small: ARMS[st.sword].both
+                ? 'It hangs on your back, since this takes both hands.'
+                : 'Hold Block to keep it up.',
+            },
+          ]
+        : []),
+      ...Object.entries({ cloak: 'Cloak', tunic: 'Clothes', head: 'Head' }).flatMap(([k, head]) => [
+        { head },
+        ...[...st.closet[k], ...(k === 'cloak' ? ['none'] : [])].map(id =>
+          act(big(CLOTHES[k][id].name), () => dress(st, k, id), st.dress[k] === id),
+        ),
+      ]),
+      ...(st.wear ? [{ head: 'Armour' }] : []),
+      ...(st.wear & WEAR.helmet
+        ? [{ text: 'A helmet.' }, act('Leave the helmet here', () => strip(st, WEAR.helmet))]
+        : []),
+      ...(st.wear & WEAR.plates
+        ? [
+            { text: big(st.coat?.name ?? 'plate armour') + '.' },
+            act('Leave the armour here', () => strip(st, WEAR.plates)),
+          ]
+        : []),
+    ];
+  });
+
+  // ---- buying and selling. kind: one of SHOPS
+  let shop = SHOPS.cart,
+    from = '';
+  const market = page(() => {
+    const { bag } = st,
+      l = [{ text: `${from} You have ${bag.coin} in coin.` }, { head: 'For sale' }],
+      act = (label, f) => ({ act: [label, market.again(f)] });
+    for (const o of shop.stock) {
+      if (o.has(st)) l.push({ text: `${big(o.name)}: you have one.` });
+      else if (bag.coin < o.cost) l.push({ text: `${big(o.name)}, ${o.cost} coin.`, small: o.small });
+      else {
+        l.push(
+          act(`Buy ${o.name}, ${o.cost} coin`, () => {
+            bag.coin -= o.cost;
+            o.give(st);
+          }),
+        );
+        if (o.small) l.push({ text: '', small: o.small });
+      }
+    }
+    const sell = (label, n, f) =>
+      l.push(
+        act(label, () => {
+          bag.coin += n;
+          f();
+        }),
+      );
+    l.push({ head: 'What they would take from you' });
+    if (bag.food) sell(`Sell all your food, ${bag.food} coin`, bag.food, () => (bag.food = 0));
+    if (bag.wood) sell(`Sell all your wood, ${bag.wood} coin`, bag.wood, () => (bag.wood = 0));
+    for (const i of st.arms)
+      if (i !== AXE && worth(i)) sell(`Sell ${named(i)}, ${worth(i)} coin`, worth(i), () => disarm(st, i));
+    if (l.at(-1).head)
+      l.push({
+        text: 'Nothing you have.',
+        small: 'Deer give meat and trees give wood, and people pay for both.',
+      });
+    return l;
+  });
+  function trade(kind, words = '') {
+    shop = SHOPS[kind];
+    from = words;
+    market.el.querySelector('h2').textContent = shop.title;
+    shell.aside(market);
+  }
+  // Everything at once, or one more thing, for the menu.
+  const give = i => (st.sword === i ? (st.sword = 0) : arm(st, i));
+  return { swap, clothe, gear, trade, give };
+}

@@ -12,6 +12,8 @@ import { GEAR } from 'base/crowd.js';
 import { shares, WEALD, VERDURE } from './lands.js';
 import { Caravan } from './caravan.js';
 import { D, any, wind, seat } from './asking.js';
+import { SWORD } from 'base/arms.js';
+import { arm } from './wares.js';
 
 const FIRST = [
     'Slow',
@@ -398,7 +400,7 @@ class Waiting {
       );
     } else {
       st.blade = { name: t.blade, hit: 1.55, from: this.node().name };
-      st.sword = 1;
+      arm(st, SWORD);
       this.hint(
         `You have been given ${t.blade}, a sword. It is old, it has been looked after, and it cuts half as deep again as any other.`,
         9,

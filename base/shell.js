@@ -1,6 +1,7 @@
 // Title, pause menu, hints and saving, the same in every game. A game adds its own words and buttons.
 import { Hands } from './hands.js';
 import { Keep, WORDS } from './keep.js';
+import { Pad } from './pad.js';
 const $ = id => document.getElementById(id);
 
 export class Shell {
@@ -9,6 +10,11 @@ export class Shell {
   // buttons: [[name, words]] for the right thumb, lowest first; ask hands.held(name). They only show on a touchscreen.
   // version, steps, sound: how what is kept is written down, how older games are brought up to it, and whether one can be gone on with (keep.js).
   // acts: [{ id, label, press, key, click: also the mouse's button, hidden }] for something done once, such as Talk; offer(id, label) shows one, or hides it.
+  // release: called when an act's button, key or mouse button is let go of. alt: also the mouse's other button. round: on a touchscreen with `fixed`, a small round button beside
+  // the big one; elsewhere it has only its key and its button on a controller.
+  // fixed: on a touchscreen the walking stick stays in the left corner, the rest of the screen looks, and the first of acts is a big round button in the right corner.
+  // pad: what a game controller does while playing: { hurry: [buttons], toggle: a button that hurries until one stands still, rest: a button to hold, press: { button: f } }; an act may
+  // have `pad: [buttons]` too. Pausing and menus work with a controller in every game (pad.js). padHow: the controls in words for it.
   constructor({
     id,
     title,
@@ -27,6 +33,9 @@ export class Shell {
     version,
     steps,
     sound,
+    fixed = false,
+    pad = {},
+    padHow,
   }) {
     this.id = id;
     this.keep = new Keep({ id, version, steps, sound });
@@ -65,12 +74,17 @@ export class Shell {
       stick: $('stick'),
       rest: $('rest'),
       look,
+      fixed: fixed && matchMedia('(pointer:coarse)').matches,
       onPause: () => this.pause(),
       onResume: () => !$('menu').hidden && this.play(),
     });
+    document.body.classList.toggle('thumbs', this.hands.fixed);
+    if (pad.hurry) this.hands.hurry = pad.hurry;
     const held = document.createElement('div');
     held.id = 'acts';
     this.acts = {};
+    this.ups = []; // lets go of everything that is held down
+    this.hands.gone = () => this.ups.forEach(f => f());
     for (const [name, words] of buttons) {
       const b = (this.acts[name] = document.createElement('button'));
       b.className = 'hud act';
@@ -82,32 +96,93 @@ export class Shell {
     Object.assign(
       this.acts,
       Object.fromEntries(
-        acts.map((a, i) => {
-          const b = document.createElement('button');
-          b.className = 'hud offer';
+        acts.map((a, n) => {
+          const b = document.createElement('button'),
+            i = acts.slice(0, n).filter(o => !o.round).length;
+          b.className = a.round ? 'hud offer round' : fixed && !i ? 'hud offer main' : 'hud offer';
           b.id = 'act-' + a.id;
           b.textContent = a.label;
           b.hidden = !!a.hidden;
-          b.style.bottom = 88 + 66 * i + (this.hands.touch ? 98 * buttons.length : 0) + 'px';
+          if (a.round) b.style.setProperty('--n', acts.slice(0, n).filter(o => o.round).length);
+          else
+            b.style.bottom = this.hands.fixed
+              ? `calc(${i ? `var(--over, 70px) + ${64 * i}px` : '0px'} + max(30px, env(safe-area-inset-bottom, 0px)))`
+              : 88 + 66 * i + (this.hands.touch ? 98 * buttons.length : 0) + 'px';
+          let down = false;
+          const go = () => {
+              down = true;
+              a.press();
+            },
+            up = () => {
+              if (down) a.release?.();
+              down = false;
+            };
+          this.ups.push(up);
           b.addEventListener('pointerdown', e => {
             e.preventDefault();
-            if (this.playing) a.press();
+            if (!this.playing) return;
+            if (this.hands.fixed) this.hands.lookWith(e); // the thumb that strikes can go on to turn the view
+            const { pointerId: id } = e,
+              end = e => {
+                if (e.pointerId !== id) return;
+                for (const t of ['pointerup', 'pointercancel']) removeEventListener(t, end, true);
+                up();
+              };
+            if (a.release) for (const t of ['pointerup', 'pointercancel']) addEventListener(t, end, true);
+            go();
           });
-          b.addEventListener('contextmenu', e => e.preventDefault());
+          // a long press is the game's, not the phone's
+          for (const t of ['touchstart', 'contextmenu'])
+            b.addEventListener(t, e => e.preventDefault(), { passive: false });
           $('rest').after(b);
-          if (a.key)
+          if (a.pad) b.dataset.pad = 'ABXY'[a.pad[0]] ?? '';
+          if (a.key) {
             addEventListener('keydown', e => {
-              if (e.code === a.key && !e.repeat && this.playing) a.press();
+              if (e.code === a.key && !e.repeat && this.playing) go();
             });
-          if (a.click)
-            $('view').addEventListener('pointerdown', e => {
-              if (e.pointerType === 'mouse' && e.button === 0 && this.playing && document.pointerLockElement)
-                a.press();
+            addEventListener('keyup', e => e.code === a.key && up());
+          }
+          if (a.click || a.alt) {
+            const button = a.click ? 0 : 2;
+            // the second of two buttons pressed at once comes as a move, but always as mousedown
+            $('view').addEventListener('mousedown', e => {
+              if (e.button === button && this.playing && document.pointerLockElement && !this.hands.touch)
+                go();
             });
+            addEventListener('mouseup', e => e.button === button && up());
+          }
           return [a.id, b];
         }),
       ),
     );
+    const press = { ...pad.press },
+      hold = pad.rest === undefined ? {} : { [pad.rest]: on => (this.hands.resting = on) };
+    for (const a of acts)
+      for (const i of a.pad ?? []) {
+        press[i] = () => !this.acts[a.id].hidden && !document.body.classList.contains('flying') && a.press(); // not by whether it is seen: beside a held mouse no button is
+        if (a.release) hold[i] = on => on || a.release();
+      }
+    document.body.style.setProperty('--rounds', acts.filter(a => a.round).length);
+    if (pad.toggle !== undefined) press[pad.toggle] = () => (this.hands.quick = !this.hands.quick);
+    this.pads = new Pad({
+      press,
+      hold,
+      playing: () => this.playing && !this.busy,
+      box: () => {
+        if (this.busy) return null;
+        if (this.sheet) return this.sheet.el;
+        return [$('menu'), $('title')].find(e => !e.hidden);
+      },
+      pause: () => this.pause(),
+      back: () => {
+        if (this.sheet || !$('menu').hidden) this.play();
+      },
+      onFirst: () => {
+        if (!padHow) return;
+        $('keys').textContent = this.how = padHow;
+        if (this.playing) this.hint(padHow, 12);
+      },
+    });
     this.how = this.hands.touch ? touchHow : keysHow;
     $('keys').textContent = this.how;
     for (const g of extras) {
@@ -233,6 +308,7 @@ export class Shell {
     clearTimeout(this.ht);
     $('hint').style.opacity = 0;
     this.hands.stop();
+    for (const f of this.ups) f();
     document.body.classList.remove('play');
     $('menu').hidden = false;
     for (const f of this.marks) f();

@@ -335,8 +335,8 @@ for k in range(5):
 hit(OGA + "bubbles-1", S("brew", 0.3), -27, 0, 0.8, long=3)
 steps("grass", S("bow", 0.15), S("cheers"), 0.55, -18, 0.1)
 # two mugs, a laugh, a drink
-hit(IMP + "impactWood_medium_002", S("cheers", 0.55), -10, -0.05, 1.5, 200)
-hit(IMP + "impactGlass_light_002", S("cheers", 0.55), -19, 0.05, 0.8, 300, 5000)
+hit(IMP + "impactWood_medium_002", S("cheers", 0.72), -10, -0.05, 1.5, 200)
+hit(IMP + "impactGlass_light_002", S("cheers", 0.72), -19, 0.05, 0.8, 300, 5000)
 hit(OGA + "laugh-1", S("cheers", 1.35), -18.5, -0.2, 0.94, 120, 5000)
 hit(OGA + "drink-4", S("cheers", 3.75), -20, 0.25)
 hit(OGA + "drink-5", S("cheers", 4.35), -21, 0.25, 0.9)

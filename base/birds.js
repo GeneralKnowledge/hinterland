@@ -94,7 +94,7 @@ export class Birds {
     stage.scene.add(this.mesh);
   }
   // home: { x, z, r } the ground they keep to. high: how far above it they fly. shy: how near someone may come. sits: whether they come down.
-  // On what it gives back, `spots` may be set: spots(n) gives [{ x, y, z }] to sit on, instead of the trees.
+  // On what it gives back, `wary` may be set: wary() gives [{ x, y, z }], others that they fly from; and `spots` may be set: spots(n) gives [{ x, y, z }] to sit on, instead of the trees.
   flock({
     n = 14,
     look = 'dark',
@@ -330,7 +330,9 @@ export class Birds {
       if (f.mood === 'sit') {
         let near = 1e9;
         for (const b of B) near = Math.min(near, Math.hypot(b.x - p.x, (b.y - p.y) * 0.8, b.z - p.z));
-        if (near < f.shy * (0.6 + 0.4 * Math.min(1, (p.v ?? 2) / 4))) this.#startle(f, p);
+        const other = f.wary?.().find(q => B.some(b => Math.hypot(b.x - q.x, b.z - q.z) < f.shy));
+        if (other) this.#startle(f, other);
+        else if (near < f.shy * (0.6 + 0.4 * Math.min(1, (p.v ?? 2) / 4))) this.#startle(f, p);
         else if (f.left < 0 && Math.random() < busy) {
           f.mood = 'fly';
           f.left = R(18, 45);

@@ -6,6 +6,7 @@ import { among, fright, calm, TEMPER, wrap } from './kin.js';
 import { Bodies } from './bodies.js';
 import { fresh, run, best, tired } from './breath.js';
 import { relay } from './chase.js';
+import { crosses, NET } from './drive.js';
 import { hunt } from './pack.js';
 
 const COATS = {
@@ -25,6 +26,9 @@ export class Beasts {
   hunt = null;
   trail = null;
   dead = [];
+  // nets hung across their way, [{ x, z, yaw, long }], and people other than the walker whom deer run from, [{ x, z, speed }]: both for drive.js
+  nets = [];
+  men = [];
   time = 0;
   count = 0;
   constructor(stage, homes, land, bodies = new Bodies(stage, homes.U, COATS, { h: land.h })) {
@@ -95,7 +99,7 @@ export class Beasts {
       for (const b of h.list) near = Math.min(near, Math.hypot(b.x - who.x, b.z - who.z));
       h.near = near;
       if (near > (this.#hunted(h) ? 620 : 330)) continue;
-      this.#graze(dt, h, [{ x: who.x, z: who.z, speed }, ...hunters]);
+      this.#graze(dt, h, [{ x: who.x, z: who.z, speed }, ...this.men, ...hunters]);
       if (near < 270) for (const b of h.list) if (Math.hypot(b.x - who.x, b.z - who.z) < 260) out.push(b);
     }
     this.#wolves(dt, who, out);
@@ -192,7 +196,7 @@ export class Beasts {
         h.mood = 'flee';
         h.t = 7;
         const f = (up.find(b => b.fear > 1) ?? lead).from ?? threats[0];
-        h.way = Math.atan2(f.x - lead.x, f.z - lead.z) + (Math.random() - 0.5) * 0.9;
+        h.way = this.#away(lead, threats, f) + (Math.random() - 0.5) * 0.9;
         for (const b of up) b.late = b === lead ? 0 : 0.1 + 0.5 * Math.random();
         h.ran = this.time;
         this.onRun?.(h);
@@ -212,7 +216,7 @@ export class Beasts {
         for (const b of up) b.goal = null;
       } else {
         const f = threats.reduce((a, t) => (Math.hypot(t.x - lead.x, t.z - lead.z) < Math.hypot(a.x - lead.x, a.z - lead.z) ? t : a)); // prettier-ignore
-        h.way += wrap(Math.atan2(f.x - lead.x, f.z - lead.z) - h.way) * Math.min(1, dt * 0.8);
+        h.way += wrap(this.#away(lead, threats, f) - h.way) * Math.min(1, dt * 0.8);
       }
     }
     let parts = null;
@@ -230,6 +234,13 @@ export class Beasts {
       } else if (hides && b.fear < 2) {
         lie = 1;
         low = 0.7;
+      } else if (b.held > 0) {
+        // in the net: it throws itself about, and that is what wears it out
+        b.held -= dt;
+        run(b.breath, dt, K.run, this.#how(b));
+        to = b.yaw + 1.6 * Math.sin(this.time * 9 + b.seed * 6);
+        low = 0.35 + 0.35 * Math.sin(this.time * 13 + b.seed * 9);
+        b.late = 0;
       } else if (h.mood === 'flee' && (b.late = (b.late ?? 0) - dt) < 0) {
         const n = among(up, b, T),
           at = b.mum && !b.mum.fall ? b.mum : null;
@@ -299,11 +310,93 @@ export class Beasts {
         }
       }
       b.lie = (b.lie ?? 0) + (lie - (b.lie ?? 0)) * (1 - Math.exp(-dt * 3));
-      if (h.mood !== 'flee' || b.late > 0) run(b.breath, dt, v, this.#how(b));
+      if ((h.mood !== 'flee' || b.late > 0) && !(b.held > 0)) run(b.breath, dt, v, this.#how(b));
+      const was = v > 3 && this.nets.length ? { x: b.x, z: b.z } : null;
+      b.pressed = v > 3 ? this.#pressed(b, threats) : 0;
+      if (was) to = this.#nets(b, to);
       this.#move(b, dt, v, to, low);
+      if (was) this.#tangled(b, was);
       if (wary && !b.hid) this.trail?.step(b.id, b, this.time, { tired: tired(b.breath), hurt: b.hurt ?? 0, ground: land.ground?.(b.x, b.z) ?? 0 }); // prettier-ignore
     }
     if (parts) this.#part(h, parts);
+  }
+  // Which way it goes from the one it is most afraid of; from a whole line of people, away from the line.
+  #away(b, threats, f) {
+    let x = 0,
+      z = 0,
+      n = 0;
+    for (const t of threats) {
+      const d = Math.max(4, Math.hypot(t.x - b.x, t.z - b.z));
+      if (d > 90) continue;
+      x += (t.x - b.x) / d ** 1.5;
+      z += (t.z - b.z) / d ** 1.5;
+      n++;
+    }
+    return n > 1 ? Math.atan2(x, z) : Math.atan2(f.x - b.x, f.z - b.z);
+  }
+  // Somebody is on its heels, or there are people on every side but one: then it does not look where it is going. 0..2
+  #pressed(b, threats) {
+    let n = 0,
+      near = 0;
+    for (const t of threats) {
+      const d = Math.hypot(t.x - b.x, t.z - b.z);
+      if (d < 6) return 2;
+      if (d < 11) near = 1;
+      n += d < 90;
+    }
+    return near || +(n > 2);
+  }
+  // One that is not pressed sees a net in time and goes round it.
+  #nets(b, to) {
+    if (b.pressed) return to;
+    const on = { x: b.x - Math.sin(to) * NET.sees, z: b.z - Math.cos(to) * NET.sees };
+    return this.nets.some(q => crosses(q, b, on)) ? to + (b.seed < 0.5 ? 1.2 : -1.2) : to;
+  }
+  #tangled(b, was) {
+    if (this.time < (b.free ?? 0)) return;
+    const net = this.nets.find(q => crosses(q, was, b));
+    // when two hang in it, it is down, and the others go over them
+    if (!net || (net.full > this.time && ++net.in > NET.most)) return;
+    if (!(net.full > this.time)) net.in = 1;
+    net.full = this.time + 30;
+    b.held = NET.holds * (0.5 + 0.6 * b.seed) * (b.role === 'stag' ? 0.6 : b.mum ? 1.4 : 1);
+    b.free = this.time + b.held + 4; // whoever has torn loose is not caught by the same net again
+    b.v = 0;
+    this.onHeld?.(b);
+  }
+  // What it does at a steep place: goes along it, or over it if it is pressed and it is a drop. Up a wall nobody goes. Comes back with the way it
+  // goes instead of `to`, or null.
+  #steep(b, to) {
+    const { h } = this.land,
+      on = Math.max(3, b.v * 0.6),
+      y = h(b.x, b.z),
+      rise = a => h(b.x - Math.sin(a) * on, b.z - Math.cos(a) * on) - y;
+    const e = rise(to) / on;
+    if (Math.abs(e) < 0.85) return null;
+    let turn = null;
+    for (const a of [0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4])
+      if (Math.abs(rise(to + a)) / on < 0.85 && (turn === null || Math.abs(a) < Math.abs(turn))) turn = a;
+    if (e < 0 && b.pressed && (turn === null || b.seed > 0.85 || b.pressed === 2)) return to;
+    return to + (turn ?? 2.8);
+  }
+  // Over the edge, and how it came down. b.fell: how far, all in all.
+  #falls(b, dt) {
+    const h = this.land.h(b.x, b.z);
+    b.drop += 9.8 * dt;
+    b.y -= b.drop * dt;
+    if (b.y > h) return;
+    // from what height it would have come down as hard; running down a slope is no fall
+    b.fell += (b.drop * b.drop) / 19.6;
+    b.y = h;
+    b.drop = 0;
+    b.landed = this.time;
+    if (b.kind !== 'deer' || b.fall) return;
+    if (b.fell > 5.5) this.kill(b);
+    else if (b.fell > 2.6) {
+      // it gets up, but one leg does not
+      b.broken = true;
+      b.hurt = Math.max(b.hurt ?? 0, 0.8);
+    }
   }
   #how(b) {
     const { air, land } = this;
@@ -640,7 +733,13 @@ export class Beasts {
         }
         b.turn = Math.max(-1.2, Math.min(1.2, turn));
       }
-      to += b.turn ?? 0;
+      if (v > 0.3 && (b.looks = (b.looks ?? 0) - dt) < 0) {
+        b.looks = 0.12;
+        b.along = this.#steep(b, to);
+        // one that is only strolling there thinks better of it
+        if (b.along !== null && b.goal) b.goal = null;
+      }
+      to = b.along ?? to + (b.turn ?? 0);
     }
     const off = wrap(to - b.yaw);
     b.yaw += off * (1 - Math.exp(-dt * (v > 3 ? 4 : 2)));
@@ -648,7 +747,14 @@ export class Beasts {
     b.v += (v - b.v) * (1 - Math.exp(-dt * (v > b.v ? 2.6 : 2)));
     b.x -= Math.sin(b.yaw) * b.v * dt;
     b.z -= Math.cos(b.yaw) * b.v * dt;
-    b.y += (land.h(b.x, b.z) - b.y) * (1 - Math.exp(-dt * 14));
+    const y = land.h(b.x, b.z);
+    if (b.drop || b.y - y > 0.9) {
+      if (!b.drop) {
+        b.drop = 0.01;
+        if (this.time - (b.landed ?? -9) > 2) b.fell = 0;
+      }
+      this.#falls(b, dt);
+    } else b.y += (y - b.y) * (1 - Math.exp(-dt * 14));
     b.low += (low - b.low) * (1 - Math.exp(-dt * (low < b.low ? 5 : 1.6)));
     b.step += dt * (b.v < 3 ? b.v * 4.2 : 11 + b.v * 0.4);
   }

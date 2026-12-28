@@ -2,6 +2,7 @@
 import { noise, smooth, lerp, hash } from 'base/random.js';
 import { Lanes } from 'base/lanes.js';
 import { shiresNear, raw, brook, mere, fen } from './shire.js';
+import { balk } from 'base/strips.js';
 import { laid } from 'base/where.js';
 
 // out.rock: above 0 bare earth, below 0 wet. out.hue: how thick the wood is.
@@ -127,7 +128,7 @@ export function own(x, z) {
       if (m > -6) {
         wood *= smooth(0, -6, m);
         if (m > 0 && (L ? L.used[i] : f.used))
-          worn = Math.max(worn, FIELD * smooth(0, 1.2, m + 0.1 * u) * (1 - wild));
+          worn = Math.max(worn, FIELD * smooth(0, 1.2, m + 0.1 * u) * balk(f, a) * (1 - wild));
       }
     });
   }

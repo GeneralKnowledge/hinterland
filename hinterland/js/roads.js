@@ -4,6 +4,7 @@ import { CITIES, LAKE, shares, ERG, WEALD } from './lands.js'; // first, because
 import { hash } from 'base/random.js';
 import { realm, realmsNear } from 'ashlar/js/realm.js';
 import { shire, shiresNear, meresNear, brook } from 'weald/js/shire.js';
+import { glade } from 'weald/js/land.js';
 import { setting as vale, homes as villages } from 'valley/js/folk.js';
 import { sample, out, water, home } from './map.js';
 import { settle, sites } from './steading.js';
@@ -283,6 +284,25 @@ function draw() {
     if (shares(x, z)[WEALD] > 0.5 && out.hue < 0.55) continue;
     lairs.push([Math.round(x), Math.round(z)]);
   }
+  // Where people who have gone to live in the wild could have their fire (base/bands.js): where something came down once and the light got in, level,
+  // dry, off the roads and out of sight of everybody.
+  const glades = [];
+  for (let x = -4000; x < 1200; x += 40)
+    for (let z = 1600; z < 6400; z += 40) {
+      if (glade(x, z) < 0.95 || shares(x, z)[WEALD] < 0.97) continue;
+      if (glades.some(l => D(l, [x, z]) < 420)) continue;
+      const near = Math.min(...nodes.map(o => Math.hypot(o.x - x, o.z - z)));
+      if (near < 430 || near > 2600 || kept.some(r => r.way.some(p => D(p, [x, z]) < 170))) continue;
+      const h = sample(x, z);
+      let ok = true;
+      for (let k = 0; k < 8 && ok; k++) {
+        const X = x + 13 * Math.cos(k * 0.7854),
+          Z = z + 13 * Math.sin(k * 0.7854),
+          y = sample(X, Z);
+        ok = Math.abs(y - h) < 2 && out.hue < 0.4 && water(X, Z) < y - 0.3;
+      }
+      if (ok) glades.push([x, z]);
+    }
   // Every farm is a few homesteads, or one landlord's estate: at most one to a town, and not everywhere.
   settle(
     nodes.filter(n => n.kind === 'farm'),
@@ -302,6 +322,8 @@ function draw() {
   }
   return {
     fords: FORDS,
+    glades,
+    sky: 4, // the calendar begins 260 days before the first day of play (HISTORY in peoples.js), the moon on it; it comes round every 8
     sides: { throne: { name: 'Meridian', seat: 'meridian' }, free: { name: 'Hartholm', seat: 'hartholm' } },
     nodes,
     roads: kept,

@@ -3,7 +3,7 @@
 // baskets for the fish, and after two weeks the first beer. What they do follows from the hour. Nothing is saved: it all comes from the date.
 //   lads.at(i): { head, hand, x, y, z, yaw } of either, for a camera; lads.direct: what a film wants of them instead of the day's own plan
 import * as THREE from 'base/vendor/three.module.min.js';
-import { Doer } from 'base/doer.js';
+import { Doer, DOES } from 'base/doer.js';
 import { Mason } from 'base/blocks.js';
 import { Flame } from 'base/flame.js';
 import { Puffs } from 'base/water.js';
@@ -59,6 +59,26 @@ export const after = age => ({
   baskets: age < 3 ? 0 : 1,
 });
 
+// What they say when somebody walks up, by what they are at; Dag first.
+const SAY = {
+  cabin: [
+    ['“It leans a little. So does he, and he has stood up for years.”', '“Twelve days, Fenn says. He said that twelve days ago.”'],
+    ['“Hold that end. No? Then stand there and look impressed.”', '“Every log is the last heavy one. Dag promised.”'],
+  ],
+  fish: [
+    ['“Shh. He is thinking about it.”', '“The big one lives under the landing stage. I call him Fenn.”'],
+    ['“I count them. He lets them go when he thinks I am not looking.”', '“A basket holds twelve. We have never needed to know that.”'],
+  ],
+  fire: [
+    ['“Sit. There is room, if Fenn moves his feet.”', '“We came for a week.”', '“Some nights the sky does a thing. You will know it when it does.”'],
+    ['“He tells it better every time. It was a small bear.”', '“Quiet here, was it not? Then he learned to whistle.”', '“The beer? Two weeks, and he has asked every day.”'],
+  ],
+  any: [
+    ['“Morning. Or whatever it is.”', '“The water is not cold once you have stopped feeling it.”', '“The cabbages are doing well. Do not tell them.”'],
+    ['“If you see an axe, it is mine. If it is blunt, it is his.”', '“You can stay for supper. It is fish.”', '“We were going to be farmers. Then we saw a farm.”'],
+  ],
+}; // prettier-ignore
+
 export class Lads {
   constructor(g, edge, day) {
     Object.assign(this, { g, edge, secs: day, built: {}, lit: [], direct: null, plans: [] });
@@ -100,6 +120,51 @@ export class Lads {
     Object.assign(this.cork, { visible: false, renderOrder: 1 });
     this.corkAt = { x: 0, y: 0, z: 0 };
     stage.put(this.cork, this.corkAt);
+  }
+  // What somebody who has walked up to them can do: [{ d, label, act }], as craft.js wants it.
+  hands(st) {
+    const l = [];
+    if (!this.on || !this.two || this.direct) return l;
+    const { g } = this,
+      [fx, fz] = this.to(PLACE.fire),
+      fire = hypot(st.x - fx, st.z - fz),
+      sits = this.two.filter(d => d.one.mesh.visible && DOES[d.doing]?.seat).length;
+    if (fire < 3.4 && sits === 2 && this.has.brew === 'ready')
+      l.push({
+        d: 0.8,
+        label: 'Have a beer with them',
+        act: () => {
+          g.craft.drink();
+          this.toast = g.stage.U.uTime.value;
+        },
+      });
+    if (fire < 3.4 && st.bag.wood > 0)
+      l.push({
+        d: 1.2,
+        label: 'Put wood on their fire',
+        act: () => {
+          st.bag.wood--;
+          g.one.play('pick-up', {});
+          this.toast = g.stage.U.uTime.value;
+          g.hint('“There is somebody who knows how to visit.”', 5);
+        },
+      });
+    this.two.forEach((d, i) => {
+      const far = hypot(st.x - d.at.x, st.z - d.at.z);
+      if (!d.one.mesh.visible || far > 2.6) return;
+      l.push({
+        d: far * 0.5,
+        label: `Talk to ${NAMES[i]}`,
+        act: () => {
+          const at = d.doing,
+            about = ['hammer', 'saw', 'shoulder'].includes(at) ? 'cabin' : at === 'fish' || at === 'weave' ? 'fish' : DOES[at]?.seat ? 'fire' : 'any',
+            say = SAY[about][i];
+          this.said = (this.said ?? floor(g.st.T * 7)) + 1;
+          g.hint(`${NAMES[i]}: ${say[this.said % say.length]}`, 6);
+        },
+      }); // prettier-ignore
+    });
+    return l;
   }
   // From the fireside to the world, and back.
   to([x, z]) {
@@ -225,7 +290,7 @@ export class Lads {
       sit(0.222, 'eat');
       if (age % 4 === 3) {
         // off into the woods with the bow, and back before the evening
-        const a = 0.7 + 1.6 * h(1);
+        const a = -0.7 + 0.5 * h(1);
         let t = 0.26;
         for (const [r, b] of [[34, 0], [62, 0.35], [74, 0.8], [40, 1.0]]) {
           const p = [sin(a + b) * r, cos(a + b) * r];
@@ -369,6 +434,8 @@ export class Lads {
         home++;
         return;
       }
+      if (t - (this.toast ?? -99) < 5 && q.do in DOES && DOES[q.do].seat && q.do !== 'fish')
+        Object.assign(q, { do: i ? 'laugh' : 'cheers', time: t - this.toast, side: 1, laugh: 0.8 });
       const [x, z] = this.to([q.x, q.z]),
         y = q.y ?? (['swim', 'tread'].includes(q.do) ? o.level : under(x, z));
       const was = one.doing;

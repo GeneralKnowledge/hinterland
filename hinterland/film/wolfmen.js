@@ -16,7 +16,7 @@ const { sin, cos, PI, min, max } = Math,
   dawn = (o, more) => scene({ ...DAWN, ...o }, more),
   // running from x = 12 at v metres a second, each a little behind and beside the last
   runs = (n, v, gap = 2.4) => (i, t) =>
-    i < n ? { x: 12 - v * t + i * gap, z: (i % 2 ? 1 : -1) * i * 0.9 + 0.25 * sin(t * 2 + i), yaw: PI / 2, fours: true } : null,
+    i < n ? { x: 12 - v * t + i * gap, z: (i % 2 ? 1 : -1) * i * 0.9 + 0.25 * sin(t * 2 + i), yaw: PI / 2 } : null,
   // the two who meet: he at z = 2, the bear at z = -2.6, looking at each other
   him = (z, more) => (i, t, s) => (i ? null : { x: 0, z: 2, yaw: 0, ...(typeof more === 'function' ? more(t, s) : more), ...(z !== null && { z: typeof z === 'function' ? z(t) : z }) }),
   // act: as base/wild.js has it; from, long: when in the shot it begins and how many seconds it takes; up: on its hind legs
@@ -101,23 +101,23 @@ const list = [
   },
   // --- IV. The hunt. Drums, faster.
   {
-    ...dawn({ name: 'fours', seconds: 3, stop: 2.8, hand: 1, from: WOOD }, { man: runs(1, 7) }),
-    cam: move.track({ on: 'one', part: 'knees', size: 2.0, side: 78, drift: 34, rise: 9, fov: 34, frame: [0.2, 0] }),
+    ...dawn({ name: 'run', seconds: 3, stop: 2.8, hand: 1, from: WOOD }, { man: runs(3, 5.6) }),
+    cam: move.track({ on: 'one', part: 'chest', size: 2.3, side: 78, drift: 34, rise: 4, fov: 34, frame: [0.2, 0] }),
   },
   {
     // straight at the lens
-    ...dawn({ name: 'pack', seconds: 2, from: WOOD }, { man: runs(4, 7) }),
+    ...dawn({ name: 'pack', seconds: 2, from: WOOD }, { man: runs(5, 5.6) }),
     cam: [
-      { at: [-14, 1.1, 0.8], look: ['one', 'knees'], fov: 9 },
-      { at: [-14, 0.9, 0.4], look: ['one', 'knees'], fov: 13 },
+      { at: [-12, 1.1, 0.8], look: ['one', 'chest'], fov: 11 },
+      { at: [-12, 0.9, 0.4], look: ['one', 'chest'], fov: 15 },
     ],
   },
   {
-    // seen from between the crowns
-    ...dawn({ name: 'over', seconds: 3, stop: 8, from: WOOD }, { man: runs(5, 7) }),
+    // from the branches, going along with them
+    ...dawn({ name: 'over', seconds: 3, stop: 8, from: WOOD }, { man: runs(6, 5.6) }),
     cam: [
-      { at: [8, 8, 5], look: [9, 0, 0], fov: 40 },
-      { at: [-9, 8, 5], look: [-8, 0, 0], fov: 40 },
+      { at: [5, 2.6, 5], look: [12.4, 0.9, 0], fov: 31 },
+      { at: [-10.5, 2.2, 4.6], look: [-3.6, 0.9, 0], fov: 31 },
     ],
   },
   // --- V. The bear. Everything stops.

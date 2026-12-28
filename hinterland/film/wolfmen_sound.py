@@ -168,8 +168,8 @@ loop = lambda x: np.tile(x[int(0.3 * SR) : -int(0.3 * SR)], N // (len(x) - int(0
 wind, fire = rec("wind"), rec("fire")
 wind = loop(wind) if wind is not None else unit(band(noise(N), 100, 500)) * (0.6 + 0.4 * np.sin(U * 0.7))
 fire = loop(fire) if fire is not None else unit(band(noise(N), 90, 900)) * 0.5
-put(wind * (0.5 * span(-1, 10, 1, 3) + 1.0 * span(A["howl"] - 0.1, A["fours"], 0.4, 0.3) + 0.45 * span(A["meet"], A["rush"], 1) + 0.6 * span(A["down"], A["circle"], 0.3) + 0.7 * span(A["falls"] + 1, A["pelt"], 1) + 0.4 * span(A["pelt"] - 0.4, LONG + 9, 1)), 0, 0.16, 0, 0.1)
-put(fire * (0.25 * span(1, A["eyes"], 4, 0.05) + 1.0 * span(A["eyes"], A["round"], 0.05, 0.1) + 0.55 * span(A["round"], A["howl"], 0.1, 0.03) + 0.5 * span(A["answer"], A["fours"], 0.2, 0.05) + 0.9 * span(A["pelt"] - 0.3, LONG + 9, 0.6)), 0, 0.3, 0, 0.1)
+put(wind * (0.5 * span(-1, 10, 1, 3) + 1.0 * span(A["howl"] - 0.1, A["run"], 0.4, 0.3) + 0.45 * span(A["meet"], A["rush"], 1) + 0.6 * span(A["down"], A["circle"], 0.3) + 0.7 * span(A["falls"] + 1, A["pelt"], 1) + 0.4 * span(A["pelt"] - 0.4, LONG + 9, 1)), 0, 0.16, 0, 0.1)
+put(fire * (0.25 * span(1, A["eyes"], 4, 0.05) + 1.0 * span(A["eyes"], A["round"], 0.05, 0.1) + 0.55 * span(A["round"], A["howl"], 0.1, 0.03) + 0.5 * span(A["answer"], A["run"], 0.2, 0.05) + 0.9 * span(A["pelt"] - 0.3, LONG + 9, 0.6)), 0, 0.3, 0, 0.1)
 
 
 def wolf(i, t, g, pan):
@@ -227,7 +227,7 @@ put(howl(4.3, 415), A["howl"] + 1.1, 0.6, 0.05, 1.5)
 for i, (d, f, l, g) in enumerate(((0.05, 330, 3.2, 0.15), (0.35, 440, 3.0, 0.14), (0.6, 372, 3.1, 0.14), (0.8, 495, 2.7, 0.1), (1.05, 294, 2.8, 0.14), (1.3, 415, 2.6, 0.12))):
     put(howl(l, f, 0.6 + 0.02 * i, i), A["answer"] + d, 1.7 * g, -0.8 + 0.32 * i, 1.0)
 wolf(1, A["answer"] + 1.4, 0.22, 0.8)
-play({"low": "oooooxxxxxXXXXXX"}, A["fours"] - 1, A["fours"], 0.4, 0.7, 0.0625)
+play({"low": "oooooxxxxxXXXXXX"}, A["run"] - 1, A["run"], 0.4, 0.7, 0.0625)
 # --- IV. the hunt: twice as many strokes, and breath
 H = {
     "big": "X..X..X.X..X..x.",
@@ -235,13 +235,13 @@ H = {
     "mid": "..X...X...X...Xx",
     "high": "xoxoxoxoxoxoxoxx",
 }
-play(H, A["fours"], A["meet"], 0.95, 0.2)
-t = A["fours"]
+play(H, A["run"], A["meet"], 0.95, 0.2)
+t = A["run"]
 while t < A["meet"] - 0.1:
     put(pant(True), t, 0.12, 0.15, 0.15)
     put(pant(False), t + 0.25, 0.07, 0.15, 0.15)
     t += 0.5
-drone(A["fours"], A["meet"], 46.2, 55, 0.13, 0.2)
+drone(A["run"], A["meet"], 46.2, 55, 0.13, 0.2)
 # --- V. the bear: one stroke, nothing, a heart
 hit("big", A["meet"], 1.15, 1.8)
 hit("big", A["meet"] + 0.02, 0.8, 1.8)

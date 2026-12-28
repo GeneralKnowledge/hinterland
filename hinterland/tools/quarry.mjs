@@ -167,6 +167,47 @@ await part('given rest', () => {
     l: l.map(({ log, ...r }) => ({ ...r, tired: log.at(-1).tired })),
   };
 });
+await part('a net', () => {
+  // hung by the traveller across the way of a herd, who then goes round behind it and runs at it
+  if (!homes.length) find(6);
+  const { st, woods, drives, quarry: Q } = game,
+    { beasts } = woods,
+    l = [];
+  let why = null;
+  for (let i = 0; i < homes.length; i++) {
+    herd(i + 1, homes[i]);
+    const h = [...beasts.herds.values()].sort((a, b) => a.near - b.near)[0],
+      lead = h.list.find(b => !b.hid);
+    let o = null;
+    for (let a = 0; a < 6.2 && !o; a += 0.4) {
+      Object.assign(st, { x: lead.x - Math.sin(a) * 34, z: lead.z - Math.cos(a) * 34, yaw: a });
+      const p = drives.plan();
+      why = p.why;
+      if (!why) o = p.act();
+    }
+    if (!o) continue;
+    o.done = 1;
+    for (const h of beasts.herds.values()) h.mood = 'graze';
+    game.visit({ x: lead.x + Math.sin(o.yaw) * 42, z: lead.z + Math.cos(o.yaw) * 42, yaw: o.yaw, pitch: 0 });
+    let held = 0;
+    beasts.onHeld = () => held++;
+    legs = { x: 0, z: -1, jog: true };
+    const all = [...h.list];
+    for (let t = 0; t < 22 && !held; t += 1 / 15) {
+      const b = all[0];
+      st.yaw = Math.atan2(st.x - b.x, st.z - b.z);
+      game.update(1 / 15);
+    }
+    legs = { x: 0, z: 0 };
+    Object.assign(st, { x: o.x, z: o.z });
+    game.update(1 / 15);
+    const roll = drives.hands(st)[0];
+    l.push({ held, hung: beasts.nets.length, roll: roll?.label });
+    roll?.act();
+  }
+  beasts.onHeld = null;
+  return { ok: l.length > 2 && l.some(r => r.held) && l.every(r => r.roll), l, why };
+});
 await part('tracks', () => {
   if (!homes.length) find(6);
   herd(2, homes[1]);

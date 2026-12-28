@@ -2,7 +2,7 @@
 // played back. The deer are those of beasts.js and tire as they do for the traveller, the hunter's own breath is the one in base/breath.js, and when the
 // deer is out of sight there are only its tracks to go by, and finding them takes a moment.
 //
-//   const h = g.hunts.start({ seed })     goes there, at a good hour, and begins. Which hunter and which herd follow from the seed
+//   const h = g.hunts.start({ seed, kind })   goes there, at a good hour, and begins. Which hunter and which herd follow from the seed
 //   g.hunts.on                            the same h, or null: { hunter: { x, y, z, yaw, v }, deer: the same, phase, says, tired: 0..1, secs, done, got, name }
 //   g.hunts.stop()
 //
@@ -19,11 +19,11 @@ const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
   SIGHT = 62, // how far one sees a deer between the trees
   LONG = 480; // seconds until it is given up
 let all = null;
-// Herds with a hunter within an hour's walk: [{ x, z, o: the hut }].
+// Herds, and the hut of a hunter within an hour's walk, if there is one: [{ x, z, o }].
 const places = () =>
-  (all ??= squares(-14, 2, 14, 24).list.flatMap(q => {
+  (all ??= squares(-20, -6, 20, 36).list.flatMap(q => {
     const o = q.hunters && loneNear(q.x, q.z, 900).find(o => o.kind === 'hunt');
-    return o && q.room > 3 ? [{ x: q.x, z: q.z, o }] : [];
+    return q.room > 3 ? [{ x: q.x, z: q.z, o: o || null }] : [];
   }));
 
 export class Hunts {
@@ -31,17 +31,28 @@ export class Hunts {
   constructor(g) {
     this.g = g;
   }
-  start({ seed = 1 } = {}) {
+  // kind: 'run', one hunter who wears it down; 'net' or 'cliff', several who drive a herd (drives.js).
+  start({ seed = 1, kind = 'run' } = {}) {
     this.stop();
+    const l = places(),
+      n = l.length;
+    for (let k = 0; k < n; k++) {
+      const at = l[(Math.floor(hash(seed, 1, 2301) * n) + k) % n];
+      if (kind === 'cliff' ? !this.g.drives.cliff(at) : !at.o) continue;
+      const h = this.#begin(at, seed, kind);
+      if (h) return h;
+    }
+    return null;
+  }
+  #begin(at, seed, kind) {
     const { g } = this,
-      { st, woods, edge, quarry } = g,
+      { st, woods, edge, quarry, drives } = g,
       { beasts } = woods,
-      l = places(),
-      at = l[Math.floor(hash(seed, 1, 2301) * l.length)],
       part = g.date() % 1;
     // the middle of the morning: light under the trees, and getting warm
     if (part < 0.12 || part > 0.32) g.pass((1.18 - part) % 1);
     g.visit({ x: at.x, z: at.z, yaw: 0, pitch: 0 });
+    drives.end();
     quarry.clear();
     beasts.herds.clear();
     beasts.pack = null;
@@ -51,8 +62,13 @@ export class Hunts {
     let herd = null;
     for (const h of beasts.herds.values()) if (!herd || D(h, at) < D(herd, at)) herd = h;
     if (!herd) return null;
-    const p = edge.loners.who({ o: at.o }, 0, g.date()) ?? this.#somebody(seed),
-      from = this.#beside(herd, seed),
+    const p = (at.o && edge.loners.who({ o: at.o }, 0, g.date())) ?? this.#somebody(seed);
+    if (kind !== 'run') {
+      this.on = drives.begin({ herd, p, seed, kind, watched: true });
+      if (this.on) Object.assign(st, { x: this.on.hunter.x, z: this.on.hunter.z });
+      return this.on;
+    }
+    const from = this.#beside(herd, seed),
       lead = herd.list.find(b => !b.hid);
     this.on = {
       p,
@@ -80,6 +96,7 @@ export class Hunts {
   stop() {
     if (!this.on) return;
     this.on = null;
+    this.g.drives.end();
     this.g.woods.beasts.packIn = 120;
     this.g.quarry.clear();
   }
@@ -100,7 +117,7 @@ export class Hunts {
   // Loners.js asks who else is about.
   show(add, world) {
     const h = this.on;
-    if (!h) return;
+    if (!h || h.drive) return;
     const { x, z, yaw } = h.hunter;
     add(world, h.p, { x, z, yaw, gear: GEAR.spear, doing: 'hunter', act: h.hunter.v > 0.3 ? undefined : h.act, ...(h.fray && { fray: 'fight', blow: h.blow }) }); // prettier-ignore
   }
@@ -113,7 +130,7 @@ export class Hunts {
   }
   update(dt) {
     const h = this.on;
-    if (!h || h.done) return;
+    if (!h || h.done || h.drive) return;
     const { g } = this,
       { beasts } = g.woods,
       { trail } = beasts,

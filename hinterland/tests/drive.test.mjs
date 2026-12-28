@@ -44,8 +44,14 @@ test('what crosses a net and what goes past it', () => {
 test('an edge is found where the ground falls away, and none where it does not', () => {
   const e = edge(rim(0), 0, 0);
   assert.ok(e && Math.abs(e.x - 42) < 6 && Math.abs(Math.sin(e.yaw) + 1) < 0.2, JSON.stringify(e));
-  assert.equal(edge(() => 0, 0, 0), null);
-  assert.equal(edge(x => -0.4 * x, 0, 0), null);
+  assert.equal(
+    edge(() => 0, 0, 0),
+    null,
+  );
+  assert.equal(
+    edge(x => -0.4 * x, 0, 0),
+    null,
+  );
 });
 test('a line of people drives some of them into the net, and by no means always', () => {
   const l = Array.from({ length: 30 }, (_, k) => drive(k)),

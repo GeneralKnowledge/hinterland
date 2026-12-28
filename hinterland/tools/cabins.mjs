@@ -561,7 +561,9 @@ async function robbed() {
       o = structuredClone(OLD[1]);
     Object.assign(o, { id: 'w991', x: o.x + 60, owner: 'them', lives: ['Ann'], guest: null });
     game.ledger.s.made.w991 = o;
-    const times = o.past.length;
+    const done = () => o.past.filter(l => !l.open).length,
+      begun = !!o.past.at(-1).open,
+      times = done();
     let d = 0;
     for (; d < 200 && (o.worn > 0.12 || o.burnt); d++) {
       st.T += 1;
@@ -569,7 +571,7 @@ async function robbed() {
     }
     const l = o.past.at(-1);
     delete game.ledger.s.made.w991;
-    return { d, worn: o.worn, times: o.past.length - times, open: l.open, black: l.burnt, lives: o.lives };
+    return { d, worn: o.worn, begun, times: done() - times, open: l.open, black: l.burnt, lives: o.lives };
   });
   say(
     other.times === 1 && !other.open && other.black && other.worn <= 0.13,

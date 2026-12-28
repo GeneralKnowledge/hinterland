@@ -180,6 +180,7 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
         ...cult.stops([S.X + SHIRE / 2, S.Z + SHIRE / 2]),
         ['A lake in the forest', lone('fish', o => o.lake.id !== 'lake', 2.4, 15)],
         ["A hunter's cabin", lone('hunt', o => o.trail, 0.5, 11, -0.04)],
+        ["The healer's hut", lone('heal', () => true, 0.35, 12, -0.04)],
         ['Where there are deer', () => deer({ x: S.X + SHIRE / 2, z: S.Z + SHIRE / 2, yaw: 0, pitch: 0 })],
         [
           'Where two bands are about to meet',

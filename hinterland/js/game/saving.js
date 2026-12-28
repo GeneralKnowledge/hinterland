@@ -45,6 +45,7 @@ export function saving(g) {
       p.clear();
       p.load(l[p.name]);
     }
+    g.healing.clear();
     vale.load(l.verdure);
     if (!vale.world) vale.begin(seed);
     cities.forEach((c, i) => c.load(l.cities?.[i]));

@@ -9,6 +9,7 @@ import { terse, wordy } from 'record/keep.js';
 import { Lives, YEAR } from 'lives/days.js';
 import { shire } from 'weald/js/shire.js';
 import { found, PLOTS } from './village/found.js';
+import { hut } from './lone.js';
 import { Said, WORK } from './village/said.js';
 import { Stock } from './village/stock.js';
 
@@ -66,6 +67,8 @@ export class Village {
     this.L.animals.begin(); // a game from before there were any gets them now
     this.stock = new Stock(this);
     this.L.tempt.begin(); // unwatched food and lost keys (lives/tempt.js)
+    const o = hut() ?? { x: set.places[TOWN].at[0] + 260, z: set.places[TOWN].at[1] };
+    this.L.healer.begin([Math.round(o.x), Math.round(o.z)]); // somebody may go and live in the wood, and make medicine (lives/healer.js)
     this.kept = null;
     this.said = new Said(this.L);
   }
@@ -203,6 +206,7 @@ export class Village {
       t = day - Math.floor(day),
       afoot = this.g.roads?.trade?.jobs?.afoot?.(); // who of them is on an errand, which base/trade.js keeps
     if (afoot && (afoot.has?.(p) ?? afoot.includes(p))) return { doing: 'travelling' };
+    if (this.g.healing?.away(p, t)) return { doing: 'travelling' }; // has gone to fetch the healer
     if (!b.is(p) || b.get(p).ill) return null;
     const c = this.calls?.get(p);
     if (c && t > c.at && t < c.at + 0.075) return { doing: 'visiting', to: c.house, side: c.side };
@@ -221,6 +225,10 @@ export class Village {
     return l[n % l.length];
   }
   // Somebody within reach to talk to, for the one button (game/taking.js).
+  // For whoever is seen somewhere else than here.
+  line(p, n) {
+    return this.#line(p, n);
+  }
   hands(st) {
     const out = [];
     if (!this.world || !this.ready) return out;
@@ -254,6 +262,9 @@ export class Village {
       small: `${Math.floor(L.age(p))} years old. ${cap(post ? `${post.what === 'leader' ? 'speaks for' : post.what + ' at'} ${b.get(post.of).name}` : L.age(p) < 13 ? 'a child' : (WORK[trade] ?? 'works for hire'))}.`, // prettier-ignore
       mark: L.feel(p, you),
     });
+    const heals = p === L.healer.id && g.healing;
+    if (heals && L.feel(p, you) > -0.45) l.push(...heals.page(again));
+    else l.push(...(g.healing?.offers(p, again) ?? []));
     if (st.bag.food >= 1)
       l.push({ act: [`Give something to eat (you have ${Math.floor(st.bag.food)})`, () => {
         st.bag.food--;
@@ -295,6 +306,8 @@ export class Village {
     if (wants.length) l.push({ head: 'On their mind' }, ...wants.map(text => ({ text })));
     const weight = said.weight(p);
     if (weight) l.push({ head: 'Who owes whom' }, { text: weight });
+    const healer = said.healer(p);
+    if (healer) l.push({ head: 'About the healer' }, healer);
     const others = said.others(p);
     if (others.length)
       l.push({ head: 'About the others' }, ...others.map(({ text, small, v }) => ({ text, small, mark: v })));
@@ -332,7 +345,7 @@ export class Village {
         const o = this.#stands(p);
         return near ? Math.hypot(o.x - near.x, o.z - near.z) : 0;
       },
-      l = L.grown().filter(p => (!s || b.place(p) === s) && (!trade || b.get(L.home(p)).trade === trade) && (!post || (L.job(p)?.what ?? '').startsWith(post)) && !b.get(p).ill); // prettier-ignore
+      l = L.grown().filter(p => !L.apart(p) && (!s || b.place(p) === s) && (!trade || b.get(L.home(p)).trade === trade) && (!post || (L.job(p)?.what ?? '').startsWith(post)) && !b.get(p).ill); // prettier-ignore
     const p = l.sort((x, y) => far(x) - far(y) || +(L.head(L.home(y)) === y) - +(L.head(L.home(x)) === x) || L.age(y) - L.age(x))[0]; // prettier-ignore
     return p ? this.#card(p) : null;
   }

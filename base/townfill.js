@@ -1,7 +1,7 @@
-// What fills a city's plan (cityplan.js): alleys that tuck in between the streets, houses along all of it, and something small in every gap
+// What fills the plan of a place (townplan.js): alleys that tuck in between the streets, houses along all of it, and something small in every gap
 // that is left, whatever the gap and its neighbours ask for. Only sums, nothing is drawn here.
 import { hash } from 'base/random.js';
-import { along, beside } from './cityplan.js';
+import { along, beside } from './townplan.js';
 
 const { min, cos, sin, hypot, floor, atan2 } = Math,
   FINE = 0.5, // metres to a square
@@ -16,7 +16,7 @@ const { min, cos, sin, hypot, floor, atan2 } = Math,
 export const HALF = { road: 3, street: 2, lane: 1.3, alley: 0.75 };
 const at = (x, z) => (floor(z / FINE) + SIDE / 2) * SIDE + floor(x / FINE) + SIDE / 2;
 
-export class CityFill {
+export class TownFill {
   constructor(plan) {
     this.plan = plan;
     this.what = new Uint16Array(SIDE * SIDE); // what stands on every square
@@ -31,14 +31,17 @@ export class CityFill {
     let n = 0;
     this.r = () => hash(plan.key, ++n, 2201);
     this.#ground();
-    this.#alleys();
+    if (!plan.loose) this.#alleys();
     const l = [...plan.ways].sort((a, b) => a.since - b.since);
-    this.#snugs();
-    for (const w of l) this.#row(w, 7, 13);
-    for (const w of this.alleys) this.#row(w, 4.5, 8.5);
-    for (const w of [...l, ...this.alleys]) this.#row(w, 3.6, 6);
-    this.#tops();
-    for (const w of [...l, ...this.alleys]) this.#gaps(w);
+    if (!plan.loose) this.#snugs();
+    if (plan.loose) this.#village(l);
+    else {
+      for (const w of l) this.#row(w, 7, 13);
+      for (const w of this.alleys) this.#row(w, 4.5, 8.5);
+      for (const w of [...l, ...this.alleys]) this.#row(w, 3.6, 6);
+      this.#tops();
+      for (const w of [...l, ...this.alleys]) this.#gaps(w);
+    }
     this.#behind();
   }
   #line(pts, half, v) {
@@ -229,6 +232,53 @@ export class CityFill {
         s += ok ? wide + (r() < 0.16 ? 1.2 + 3 * r() : 0.12) : 0.9;
       }
   }
+  // Houses in a village: every family takes the best spot that is left when it comes, beside a neighbour rather than alone, with some ground of
+  // its own. They come in a fixed order: ask for as many people as the land will ever feed, and take the first so many houses of the list.
+  #village(ways) {
+    const { plan, r } = this,
+      many = Math.ceil(plan.people / 4.6),
+      l = [];
+    for (const w of ways)
+      for (const k of [-1, 1])
+        for (let s = 2 + 3 * r(); s < w.long; s += 2.5 + 3 * r()) {
+          const [x, z, dx, dz] = along(w.pts, s);
+          if (!plan.inside(x, z)) continue;
+          const wide = 4.6 + 4.6 * r(),
+            deep = 5 + 5 * r(),
+            e = HALF[w.kind] + 0.6 + (r() < 0.25 ? 9 : 4) * r() + deep / 2,
+            X = x - dz * k * e,
+            Z = z + dx * k * e,
+            yaw = atan2(dz * k, -dx * k) + 0.6 * (r() - 0.5) + (r() < 0.2 ? 1.57 : 0),
+            own = 1 + 3.5 * r(),
+            mat = r() < 0.12 ? 'stone' : 'wood';
+          if (!plan.inside(X, Z, 3) || !this.#level(X, Z, yaw, wide, deep)) continue;
+          l.push({
+            v: plan.want(x, z) + 0.7 * r(),
+            own,
+            h: { x: X, z: Z, yaw, wide, deep, way: w.kind, back: false, mat },
+          });
+        }
+    while (this.houses.length < many && l.length) {
+      let b = 0;
+      l.forEach((q, i) => q.v > l[b].v && (b = i));
+      const [{ h, own }] = l.splice(b, 1);
+      if (!this.#box(h.x, h.z, h.yaw, h.wide + own * 2, h.deep + 1.6)) continue;
+      this.#box(h.x, h.z, h.yaw, h.wide, h.deep, HOUSE + this.houses.length);
+      this.houses.push(h);
+      for (const q of l) if (!q.by && hypot(q.h.x - h.x, q.h.z - h.z) < 21) ((q.by = true), (q.v += 0.45));
+    }
+  }
+  // Whether the ground under a house is level enough to put it there.
+  #level(x, z, yaw, wide, deep) {
+    const c = cos(yaw),
+      s = sin(yaw),
+      l = [-1, 1].flatMap(i =>
+        [-1, 1].map(j =>
+          this.plan.ground(x + (i * wide * c + j * deep * s) / 2, z + (j * deep * c - i * wide * s) / 2),
+        ),
+      );
+    return Math.max(...l) - min(...l) < 0.11 * (wide + deep);
+  }
   // A wooden house on an older one of stone. Whoever builds up there has to get up: by a stair outside, if a wall of the house has room for one
   // that leaves people a way past; over the landing of a neighbour who has a stair already; or through a hole in the roof below, by a ladder.
   #tops() {
@@ -355,7 +405,18 @@ export class CityFill {
   }
   // The ground behind the houses belongs to somebody too: fenced off as large as it goes, then what is left over, smaller and smaller.
   #behind() {
-    const { plan, r } = this;
+    const { plan, r } = this,
+      far = plan.loose ? 19 * 19 : 900,
+      L = plan.room + 12;
+    // which houses stand near, by squares of 30 m
+    const near = new Map(),
+      cell = (x, z) => floor(x / 30) * 1000 + floor(z / 30);
+    for (const h of this.houses)
+      for (let i = -1; i < 2; i++)
+        for (let j = -1; j < 2; j++) {
+          const k = cell(h.x + i * 30, h.z + j * 30);
+          near.get(k)?.push(h) ?? near.set(k, [h]);
+        }
     for (const [wide, deep, step, kinds] of [
       [13, 10, 4, ['orchard', 'garden', 'garden', 'pigs']],
       [9, 7, 3, ['garden', 'garden', 'yard', 'pigs', 'orchard']],
@@ -363,20 +424,20 @@ export class CityFill {
       [3.6, 3, 1.5, ['shed', 'hens', 'garden', 'yard', 'woodpile']],
       [2, 1.7, 1, ['woodpile', 'shed', 'hens']],
     ])
-      for (let X = -270; X < 270; X += step)
-        for (let Z = -270; Z < 270; Z += step) {
+      for (let X = -L; X < L; X += step)
+        for (let Z = -L; Z < L; Z += step) {
           const x = X + step * (r() - 0.5),
             z = Z + step * (r() - 0.5);
           if (this.what[at(x, z)] || !plan.inside(x, z, 5) || plan.steep(x, z) > 0.6) continue;
           let yaw = 0,
             d = 1e9;
-          for (const h of this.houses) {
+          for (const h of near.get(cell(x, z)) ?? []) {
             const e = (h.x - x) ** 2 + (h.z - z) ** 2;
             if (e < d) ((d = e), (yaw = h.yaw));
           }
           const w = wide * (0.8 + 0.4 * r()),
             e = deep * (0.8 + 0.4 * r());
-          if (d > 900 || !this.#box(x, z, yaw, w + 0.8, e + 0.8)) continue;
+          if (d > far || (plan.loose && r() > 0.45) || !this.#box(x, z, yaw, w + 0.8, e + 0.8)) continue;
           this.#box(x, z, yaw, w, e, GAP + this.gaps.length);
           this.gaps.push({
             kind: kinds[floor(r() * kinds.length)],

@@ -98,6 +98,7 @@ export function frame(g) {
     });
     const dark = shade(now);
     sky.red = dark.moon;
+    g.snow.sky(dt);
     air.update(dt, {
       covered: dark.sun,
       rate,
@@ -108,6 +109,7 @@ export function frame(g) {
       canopy: look.shade,
       level: g.share[VERDURE] > 0.5 ? level(Math.min(st.z, LAKE.z - 200)) + 2 : st.y + 1 - g.flight.lift,
     });
+    g.snow.update(dt, { inside: inside(), rate });
     if (g.flight.on) {
       const h = g.flight.lift,
         k = smooth(20, 900, h);
@@ -150,7 +152,8 @@ export function frame(g) {
       eye.pitch += shake * 0.0015 * Math.sin(clock * 31 + 1);
       eye.roll = shake * 0.002 * Math.sin(clock * 17);
     }
-    if (!inside() && !g.flight.on) g.indoors.update(dt, st, { day: Math.max(0.04, Math.min(1, sky.sun.y * 4)) });
+    if (!inside() && !g.flight.on)
+      g.indoors.update(dt, st, { day: Math.max(0.04, Math.min(1, sky.sun.y * 4)) });
     g.friends?.step(dt, playing);
     const v = Math.hypot(body.vx, body.vz),
       how = {

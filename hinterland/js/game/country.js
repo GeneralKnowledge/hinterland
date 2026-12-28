@@ -134,7 +134,6 @@ export function country(g) {
       );
     grove.far = FAR[1] + (FAR[0] - FAR[1]) * b;
     U.uTurf.value.x = grove.far * 0.91;
-    U.uTurf.value.y = vale.snow();
     plants.share(share, quality.now('plants'));
     if (reach(eye.x, eye.z)[ERG] > 0) landT = st.T; // dunes only move for somebody who can see them
   }

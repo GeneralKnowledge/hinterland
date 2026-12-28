@@ -46,6 +46,7 @@ import { country, FAR } from './game/country.js';
 import { Smalls } from './wilds.js';
 import { Keeping } from './keeping.js';
 import { indoors } from './indoors.js';
+import { Snow } from './snow.js';
 import { Haulage } from './haulage.js';
 import { Hives } from './bees.js';
 import { Paths } from './paths.js';
@@ -213,6 +214,7 @@ join(g, { inn: inn(g), stables: { pens: () => g.cities.flatMap(c => c.places.pen
 join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the cities
 join(g, pages(g));
 join(g, { life: new Life(g) });
+join(g, { snow: new Snow(g) }); // when it snows, and what everybody leaves behind in it
 join(g, { wild: new Wild(g) });
 g.wild.troubles = g.needs.troubled;
 join(g, { outcasts: new Outcasts(g) }); // those who were sent away, at their fires

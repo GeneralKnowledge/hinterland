@@ -201,7 +201,7 @@ export const fenceFor = (seed, means = 0.4) => {
           : 'rails';
 };
 // A fence along pts ([x, z] ...). g(x, z): how high the ground is there. gap(i, k, n): true where stretch k of n on side i is left open;
-// solid: whether one bumps into it.
+// solid: whether one bumps into it; bald: a land without rain, where no moss grows on the stones.
 export function fence(
   b,
   pts,
@@ -215,6 +215,7 @@ export function fence(
     gap,
     solid = true,
     span = 2.2,
+    bald = false,
   } = {},
 ) {
   const worn = clamp(years * (1.3 - 0.8 * means));
@@ -246,7 +247,7 @@ export function fence(
         if (last && (gap?.(i, k, m) || i === pts.length - 1)) post(b, q, y1, of(seed + n), kind, high, worn);
       }
       if (open) continue;
-      stretch(b, p, q, y0, y1, h, kind, high, worn, g);
+      stretch(b, p, q, y0, y1, h, kind, high, worn, g, bald ? -2 : -1);
       if (!solid) continue;
       const d = hypot(q[0] - p[0], q[1] - p[1]) || 1,
         T2 = kind === 'wall' ? 0.26 : 0.07,
@@ -300,7 +301,7 @@ function rail(b, p, q, y0, y1, a, c, h, k, r = 0.042) {
     { ...w, thin: 0.78 + 0.3 * h(k + 3), seed: h(k + 4) },
   );
 }
-function stretch(b, p, q, y0, y1, h, kind, high, worn, g) {
+function stretch(b, p, q, y0, y1, h, kind, high, worn, g, stone) {
   const d = [q[0] - p[0], q[1] - p[1]],
     L = hypot(...d) || 1,
     yaw = atan2(-d[1], d[0]),
@@ -446,7 +447,7 @@ function stretch(b, p, q, y0, y1, h, kind, high, worn, g) {
           {
             mat: STONE,
             ...no,
-            course: -1,
+            course: stone,
             yaw: yaw + 0.16 * (v - 0.5) + (fell ? 2 * u : 0),
             tx: 0.88,
             tz: 0.82,
@@ -462,7 +463,7 @@ function stretch(b, p, q, y0, y1, h, kind, high, worn, g) {
       b.block(e[0], e[1], e[2], (L / n) * 0.6 + 0.12 * u, high * (0.13 + 0.08 * u), 0.36, {
         mat: STONE,
         ...no,
-        course: -1,
+        course: stone,
         yaw,
         roll: 0.14 * (u - 0.5),
         tx: 0.8,

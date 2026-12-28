@@ -25,9 +25,9 @@ const MOST = 5, // bands on the whole map
   clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   CAUGHT = [0.94, 1.06, 1.1, 0.8]; // what a day in the wood feeds, by season, from spring on
 export const BEASTS = ['wolf', 'stag', 'bear', 'raven'];
-// How hard it is to do without a voice: a band that keeps to one of these takes up its call.
 // Those that go on four legs and hunt: whoever keeps to one long enough goes about like it.
 const PAWS = { wolf: 1, bear: 0.45 };
+// How hard it is to do without a voice: a band that keeps to one of these takes up its call.
 const VOICE = { wolf: 1, stag: 0.6, raven: 0.5, bear: 0.4 };
 
 // Whether a band with these ways gathers in the night after that day, if the moon stands as it does then. day: in days of the sky.

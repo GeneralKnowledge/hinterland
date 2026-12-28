@@ -784,6 +784,7 @@ export class Trade {
       S = s.sides[lost.side],
       n = lost.men.length - left.length,
       W = s.sides[won.side];
+    const names = [...lost.men, ...won.men].filter(m => !(m.hp > 0) && m.n).map(m => m.n); // prettier-ignore
     lost.men = left;
     const fell = won.men.length - this.alive(won).length;
     won.men = this.alive(won);
@@ -800,6 +801,8 @@ export class Trade {
           by: who(won),
           to: who(lost),
           dead: n + fell,
+          fell: n, // of them on the side that lost
+          names: names.length ? names.slice(0, 3) : undefined, // whoever buries them asks
           w: n + fell > 7 ? 2 : 1,
           goods: lost.kind === 'cart' ? Object.keys(lost.load).filter(k => lost.load[k] > 1) : undefined,
           node: lost.kind === 'cart' ? (lost.homeward ? lost.to : lost.from) : undefined,

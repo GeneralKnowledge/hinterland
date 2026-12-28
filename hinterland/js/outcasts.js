@@ -57,6 +57,9 @@ export class Outcasts {
         ...(L.rest.wild ?? []).map(id => b.get(id).at).map(([x, z]) => ({ x, z })),
       ],
       seed = Math.floor(9973 * hash(n, 3, 1621));
+    // Some go further, to a dry cave in the mountains: the fire is before it, and the rain stays out.
+    const cave = hash(n, 5, 1621) < 0.35 && site({ near: from, from: 330, to: 3500, seed, glades: this.g.caves?.camps() ?? [], taken }); // prettier-ignore
+    if (cave) return cave;
     for (const to of [1000, 2200]) {
       const at = site({ near: from, from: 330, to, seed, glades, taken });
       if (at) return at.map(Math.round);

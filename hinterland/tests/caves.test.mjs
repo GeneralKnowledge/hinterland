@@ -123,3 +123,41 @@ test('places are offered as they are: near, with a kind, and nobody gets one tha
   const deep = g.near('camp', c.o.x, c.o.z, 200).find(o => o.cave === c.id);
   assert.ok(deep.dark > 0.95 && deep.hidden > 0.9 && deep.dry === 1);
 });
+test('a few dens have a bear, out from spring to autumn and in bed in winter, and none by a village or a road', async () => {
+  const { Caves } = await import('hinterland/js/caves/caves.js'),
+    { bears } = await import('hinterland/js/caves/dwellers.js'),
+    { homes } = await import('valley/js/folk.js'),
+    dead = new Set(),
+    wild = { season: 0, gone: id => dead.has(id), young: () => 0.3 },
+    g = new Caves({}, {}, {}, { wild }),
+    l = [...bears()];
+  assert.ok(l.length >= 3 && l.length <= 8, `${l.length} bears`);
+  for (const [key, b] of l) {
+    assert.ok(homes.every(h => Math.hypot(h.x - b.x, h.z - b.z) > 300) && ask.road(b.x, b.z) > 90, b.c.id);
+    const at = key.split(',').map(Number);
+    wild.season = 1;
+    assert.equal(g.den(...at).id, b.id);
+    assert.equal(g.near('den', b.c.o.x, b.c.o.z, 30)[0].taken, 'bear');
+    wild.season = 3;
+    assert.equal(g.den(...at), null);
+    dead.add(b.id);
+    wild.season = 1;
+    assert.equal(g.den(...at), null);
+    assert.equal(g.near('den', b.c.o.x, b.c.o.z, 30)[0].taken, null);
+  }
+});
+test('bats come out of a mouth that has a dark room behind it, and people camp on level ground before a dry cave', async () => {
+  const { Caves } = await import('hinterland/js/caves/caves.js'),
+    g = new Caves({}, {}, {}),
+    [c] = caves,
+    [d] = c.plan.doors,
+    r = g.roost(c.o.x + d.x + 5, c.o.z + d.z - 20);
+  assert.ok(Math.hypot(r.x - c.o.x - d.x, r.z - c.o.z - d.z) < 1);
+  assert.equal(g.roost(0, 4000), null);
+  const l = g.camps();
+  assert.ok(l.length > 3);
+  for (const [x, z] of l) {
+    assert.ok(M.water(x, z) < M.sample(x, z) && ask.road(x, z) > 60, `${x}, ${z}`);
+    assert.ok(g.near('camp', x, z, 40).length, `${x}, ${z}: no cave`);
+  }
+});

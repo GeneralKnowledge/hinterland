@@ -80,7 +80,7 @@ export class Craft {
       smell: () => g.st.bag.food > 0,
       bite: (b, n) => g.fight.bitten(b, n * (g.st.sword === 2 ? 0.8 : 1)),
     };
-    g.woods.wild.hunt = beasts.hunt;
+    g.woods.wild.hunt = g.vale.wild.hunt = beasts.hunt;
     g.smalls.hunt = beasts.hunt;
     beasts.onRush = () => g.sound.whoosh?.();
   }
@@ -159,7 +159,7 @@ export class Craft {
       { roads, one } = this.g,
       at = o => Math.hypot(o.x - st.x, o.z - st.z),
       me = 'you';
-    for (const b of [...this.beasts.dead, ...this.g.woods.wild.dead, ...this.g.smalls.dead])
+    for (const b of [...this.beasts.dead, ...this.g.woods.wild.dead, ...this.g.vale.wild.dead, ...this.g.smalls.dead])
       if (b.meat && at(b) < 2.6)
         l.push({
           d: at(b) * 0.5,

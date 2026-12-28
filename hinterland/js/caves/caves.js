@@ -1,11 +1,12 @@
 // The caves of the valley, for the one who plays: their mouths outside, the space behind each (base/under.js), made while somebody is still
 // coming nearer, and what can be asked about them by whoever looks for a place to live: near(). plan.js says how each is laid out,
 // where.js where they are and what they do to the ground. ../../CAVES.md says why they are as they are.
-import { Mason, VOID, ROCK } from 'base/blocks.js';
+import { Mason, VOID, ROCK, PALE } from 'base/blocks.js';
 import { Cavern } from 'base/cavern.js';
 import { egg, skin, all } from 'base/forms.js';
 import { hash, noise3, smooth } from 'base/random.js';
 import { caves, mouthsNear } from './where.js';
+import { bears, camps, curled, hanging, COLOURS as SKINS } from './dwellers.js';
 
 const SEEN = 420, // how far off a mouth is built
   MAKE = 140, // how near somebody is before the inside is begun
@@ -13,11 +14,12 @@ const SEEN = 420, // how far off a mouth is built
   ASH = 102,
   STRAW = 103,
   BONE = 104,
-  COLOURS = { [WOOD]: [0.2, 0.14, 0.09], [ASH]: [0.05, 0.048, 0.045], [STRAW]: [0.36, 0.27, 0.13], [BONE]: [0.62, 0.57, 0.45] },
+  COLOURS = { [WOOD]: [0.2, 0.14, 0.09], [ASH]: [0.05, 0.048, 0.045], [STRAW]: [0.36, 0.27, 0.13], [BONE]: [0.62, 0.57, 0.45], ...SKINS },
   d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); // prettier-ignore
 
 // The rock round a mouth, and the dark in it. In the mouth's own frame: its front to -z.
-function rockface(m) {
+// lived: a bear goes in and out there.
+function rockface(m, lived) {
   const { d, c } = m,
     b = new Mason(c.seed + Math.round(d.z)),
     { w, tall } = d,
@@ -74,6 +76,10 @@ function rockface(m) {
       q = 0.2 + 0.6 * h(i + 20) ** 2;
     rock(s * (w + 0.1 + 1.7 * h(i + 30)), -0.25 * q, 0.2 - 3 * h(i + 40), q * 1.4, q * 0.8, q, { yaw: 6 * h(i + 50), roll: 0.4 * (h(i + 60) - 0.5) }); // prettier-ignore
   }
+  if (lived)
+    // what it has eaten, before the door
+    for (let i = 0; i < 16; i++)
+      b.block((h(i + 70) - 0.5) * 3.4, -0.01, -1.2 - 2.6 * h(i + 90), 0.05 + 0.05 * h(i + 110), 0.05, 0.16 + 0.3 * h(i + 130), { mat: PALE, course: 0, yaw: 6 * h(i + 150), solid: false }); // prettier-ignore
   if (!open) {
     const dark = (...o) => b.box(...o, { mat: VOID, course: 0 });
     dark(-w - 0.4, w + 0.4, -0.5, tall + 0.3, 0.95, 1.3);
@@ -141,8 +147,9 @@ const near = (a, b, x, y, z) => {
 };
 
 export class Caves {
-  constructor(g, stage, rooms) {
-    Object.assign(this, { g, stage, rooms, list: caves });
+  // wild: the bears and bats outside (wilds.js).
+  constructor(g, stage, rooms, { wild = null } = {}) {
+    Object.assign(this, { g, stage, rooms, wild, list: caves });
     this.fronts = new Map();
     this.made = new Map(); // the inside of the last few
     this.looking = 0;
@@ -167,7 +174,7 @@ export class Caves {
     let n = all ? 1e9 : 1;
     for (const m of l) {
       if (this.fronts.has(m.d) || n-- <= 0) continue;
-      const b = rockface(m),
+      const b = rockface(m, !!this.bear(m.c)),
         d = { x: m.x, y: m.y, z: m.z, yaw: m.d.yaw },
         on = stage.mesh(b, d);
       on.object.rotation.y = d.yaw;
@@ -205,6 +212,7 @@ export class Caves {
     if (window.BASE_TEST || c.cavern.build(250)) c.cavern.build();
     if (!c.cavern.making && this.making === c) this.making = null;
     this.now = c;
+    this.#within(c);
     return {
       group: c.cavern.group,
       things: [{ d: { x: 0, y: 0, z: 0, yaw: 0 }, solids: c.litter.solids }],
@@ -215,8 +223,109 @@ export class Caves {
       left: () => (this.now = null),
     };
   }
-  update() {
+  // ---- who lives there. The bear whose den this is, if it is alive.
+  bear(c) {
+    const b = c.kind === 'den' && [...bears().values()].find(b => b.c === c);
+    return b && !this.wild?.gone(b.id) ? b : null;
+  }
+  get winter() {
+    return this.wild?.season === 3;
+  }
+  // The bear of a square of 900 m, for base/wild.js: about its den from spring to autumn, and in winter in it, where only whoever goes in meets it.
+  den(i, j) {
+    const b = !this.winter && bears().get(i + ',' + j);
+    return b && this.bear(b.c) ? { ...b, small: this.wild.young(b.k) } : null;
+  }
+  // The mouth near by that bats come out of at dusk.
+  roost(x, z) {
+    const m = mouthsNear(x, z, 60)
+      .filter(m => this.places(m.c).some(p => p.kind === 'cave'))
+      .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+    return m ? { x: m.x, y: m.y, z: m.z, yaw: m.d.yaw } : null;
+  }
+  // Where people could have a fire before a dry cave: [[x, z], ...].
+  camps() {
+    return camps();
+  }
+  // Those who are at home, as somebody comes in: a bear in winter, bats by day and all winter.
+  #within(c) {
+    const { cavern, plan: p } = c,
+      { under } = p;
+    cavern.take(c.guests ?? []);
+    c.guests = [];
+    this.sleeper = null;
+    const b = this.winter && this.bear(c);
+    if (b) {
+      const [x, y, z] = p.places.find(q => q.kind === 'den').at,
+        [d] = p.doors,
+        X = x + 0.45 * Math.sin(d.yaw),
+        Z = z + 0.45 * Math.cos(d.yaw),
+        f = under.floor(X, y + 0.8, Z) ?? y,
+        on = cavern.put(curled(X, f, Z, d.yaw + 0.5, 1.05 + 0.15 * b.k, c.seed));
+      this.sleeper = { on, x: X, y: f, z: Z };
+      c.guests.push(...on);
+    }
+    this.bats = p.places
+      .filter(q => q.roof)
+      .flatMap((q, i) => cavern.put(hanging(under, q.at, c.kind === 'river' ? 34 : 9, c.seed + i)));
+    c.guests.push(...this.bats);
+  }
+  #guests(p, dark) {
+    const { g, sleeper: b } = this;
+    for (const m of this.bats) m.visible = this.winter || dark < 0.5;
+    if (!b) return;
+    // eight breaths a minute
+    const k = 1 + 0.022 * Math.sin((g.clock ?? 0) * 0.85);
+    for (const m of b.on) {
+      m.scale.y = k;
+      m.position.y = b.y * (1 - k);
+    }
+    const d = Math.hypot(p[0] - b.x, p[2] - b.z);
+    if (d < 4.5 && !b.told) {
+      b.told = true;
+      this.wild.hear('huff', { x: g.st.x, z: g.st.z, seed: 0.4 });
+      g.hint('A bear, asleep. It breathes about as often as you would like to. Go out the way you came in.', 6);
+    }
+    if (d < 1.5 && !b.woken && g.shell?.playing) {
+      b.woken = true;
+      this.wild.hear('roar', { x: g.st.x, z: g.st.z, seed: 0.4 });
+      g.shell.blink(() => this.#thrown());
+    }
+  }
+  // It was awake sooner than whoever came too near it had thought. One blow, never the last one, and they are outside.
+  #thrown() {
+    const { rooms, g } = this,
+      { st } = g;
+    if (!rooms.now?.shape) return;
+    const [d] = rooms.now.w.ends;
+    st.x = d.x - 2.4 * Math.sin(d.yaw);
+    st.z = d.z - 2.4 * Math.cos(d.yaw);
+    rooms.leave(0);
+    g.fight.bitten({ kind: 'bear', x: d.x, z: d.z }, Math.max(0, Math.min(0.2, (st.hp ?? 1) - 0.15)));
+    g.hint('You are outside, and you do not remember how. It has stayed in there. Let it sleep.', 7);
+  }
+  // What can be seen and heard before the door of somebody who should be left alone.
+  #signs() {
+    const { g } = this,
+      { st } = g;
+    if (!this.wild || !g.shell?.playing || g.lift?.() > 0) return;
+    for (const { c } of mouthsNear(st.x, st.z, 11)) {
+      if (this.warned?.has(c) || !this.bear(c)) continue;
+      (this.warned ??= new Set()).add(c);
+      g.hint(
+        this.winter
+          ? 'Bones before the hole, and warm air coming out of it. Something large is asleep in there.'
+          : 'Bones before the hole, and tracks as wide as your hand. Whoever lives here is out, and will be back.',
+        7,
+      );
+    }
+  }
+  update(dt) {
     const { now, rooms, g } = this;
+    if (!now && (this.heed = (this.heed ?? 0) - dt) < 0) {
+      this.heed = 0.7;
+      this.#signs();
+    }
     if (this.making?.cavern.build(now ? 5 : 3)) this.making = null;
     const c = now?.cavern ?? this.making?.cavern;
     if (!this.warm && c?.tris) {
@@ -234,6 +343,8 @@ export class Caves {
       { at, lit } = rooms.now,
       p = [st.x - at.x, st.y - at.y + 1, st.z - at.z],
       { under } = now.plan;
+    this.#guests([st.x - at.x, 0, st.z - at.z], smooth(0.02, -0.12, sky.sun.y));
+    if (!rooms.now) return;
     const y = under.floor(...p) ?? 0;
     // where the light is lost in a great hall the eye opens wider
     rooms.now.bright = 1 + 1.5 * smooth(3.5, 10, (under.roof(...p) ?? 0) - y);
@@ -288,7 +399,7 @@ export class Caves {
       if (Math.abs(c.o.x - x) > r + 130 || Math.abs(c.o.z - z) > r + 130) continue;
       for (const o of this.places(c))
         if (o.kind === kind && Math.hypot(o.x - x, o.z - z) < r)
-          l.push({ ...o, taken: this.taken.get(o.id) ?? null });
+          l.push({ ...o, taken: this.taken.get(o.id) ?? (kind === 'den' && this.bear(c) ? 'bear' : null) });
     }
     return l.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
   }

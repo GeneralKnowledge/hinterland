@@ -95,7 +95,8 @@ const open = async () => {
   return p;
 };
 const runs = [],
-  run = (name, fn) => (!process.argv[2] || new RegExp(process.argv[2]).test(name)) && runs.push([name, fn]);
+  run = (name, fn, fresh) =>
+    (!process.argv[2] || new RegExp(process.argv[2]).test(name)) && runs.push([name, fn, fresh]);
 run('straight on through the trees', () => {
   const g = game;
   g.visit();
@@ -140,18 +141,22 @@ run('over a brook', () => {
   }
   return go([to]);
 });
-run('two bands meet and come to blows', () => {
-  const g = game;
-  g.shell.playing = true;
-  g.meeting();
-  let most = 0;
-  for (let i = 0; i < 1400; i++) {
-    g.update(0.05);
-    if (i % 5 === 0) g.realms.tend(g.st, g.eye, false);
-    most = Math.max(most, g.people.fray.size);
-  }
-  return { arrived: most > 1, most };
-});
+run(
+  'two bands meet and come to blows',
+  () => {
+    const g = game;
+    g.shell.playing = true;
+    g.meeting();
+    let most = 0;
+    for (let i = 0; i < 1400; i++) {
+      g.update(0.05);
+      if (i % 5 === 0) g.realms.tend(g.st, g.eye, false);
+      most = Math.max(most, g.people.fray.size);
+    }
+    return { arrived: most > 1, most };
+  },
+  true,
+);
 run('kept and taken up again', () => {
   const g = game;
   g.visit(g.STOPS.find(q => q[0].includes(', a clearing'))[1]());
@@ -200,10 +205,15 @@ run('jumping about leaves nothing behind', () => {
 await Promise.all(
   [1, 2, 3].map(async () => {
     if (!runs.length) return;
-    const p = await open();
+    let p = await open();
     while (runs.length) {
-      const [name, fn] = runs.shift(),
-        r = await p.evaluate(fn).catch(e => ({ arrived: false, error: e.message.slice(0, 300) }));
+      const [name, fn, fresh] = runs.shift();
+      if (fresh) {
+        // which bands are about to meet depends on what was lived through before, and that on which page got here first
+        await p.close();
+        p = await open();
+      }
+      const r = await p.evaluate(fn).catch(e => ({ arrived: false, error: e.message.slice(0, 300) }));
       console.log(r.arrived ? 'fine  ' : 'BROKEN', name, JSON.stringify(r));
       if (!r.arrived) process.exitCode = 1;
     }

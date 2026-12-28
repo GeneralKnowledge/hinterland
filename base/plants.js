@@ -244,7 +244,7 @@ export function blades({
         p = 5;
       P.push(X, h * 1.0, Z);
       N.push(0, 1, 0);
-      U.push(0.5, 0.5);
+      U.push(0, 0); // as at its rim: this is how a shader knows a flower from its stalk
       B.push(h, 1, 0, 2);
       for (let i = 0; i < p * 2; i++) {
         const e = (i / p / 2) * 6.283,
@@ -333,7 +333,7 @@ export function bush({ n = 11, layer = FINE, size = 0.85, seed = 0.4 }) {
 // One kind of plant over all the ground near the eye.
 // cell: side of a tile, which should divide 512; per: how many to a tile; reach: [none before, all from, fewer from, none after];
 // size: [least, most, width, lift]; grows: a line of shader that sets want (0..1), tall and tint from wood, wet, rock, ny, m, m2, W; petal: one that recolours.
-// head, uniforms: anything more that grows wants to know.
+// head, uniforms: anything more that grows wants to know. only(x, z): whether there can be any at all round here; where not, it costs nothing.
 export class Cover {
   constructor(
     stage,
@@ -350,14 +350,19 @@ export class Cover {
       order = 3,
       uniforms = {},
       head = '',
+      only = null,
+      wants = null,
     },
   ) {
     this.stage = stage;
+    this.only = only;
+    this.asked = [1e9, 1e9, true];
     this.cell = cell;
     this.per = per;
     this.reach = reach;
     this.amount = 1;
     this.max = 512;
+    this.wants = wants; // (x, z) => whether any of it can grow in the square whose middle that is: the others then cost nothing
     this.data = new Float32Array(this.max * 4);
     this.tex = new THREE.DataTexture(this.data, this.max, 1, THREE.RGBAFormat, THREE.FloatType);
     const u = (this.u = {
@@ -392,7 +397,9 @@ export class Cover {
       cz = Math.floor(eye.z / cell),
       per = Math.max(1, Math.round(this.per * this.amount));
     let k = 0;
-    if (this.amount > 0 && !this.quiet && stage.lift < 90)
+    if (this.only && Math.hypot(eye.x - this.asked[0], eye.z - this.asked[1]) > 9)
+      this.asked = [eye.x, eye.z, this.only(eye.x, eye.z)];
+    if (this.asked[2] && this.amount > 0 && !this.quiet && stage.lift < 90)
       for (let j = -n; j <= n; j++)
         for (let i = -n; i <= n; i++) {
           const x = (cx + i) * cell - eye.x,
@@ -404,6 +411,7 @@ export class Cover {
             this.reach[0]
           )
             continue;
+          if (this.wants && !this.wants((cx + i + 0.5) * cell, (cz + j + 0.5) * cell)) continue;
           const y = clip.h((cx + i + 0.5) * cell, (cz + j + 0.5) * cell) - eye.y,
             e = cell * 0.7 + 2;
           box.min.set(x - 1, y - e, z - 1);

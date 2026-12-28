@@ -24,13 +24,23 @@ import { Ruins } from 'valley/js/ruins.js';
 import { Waters } from 'valley/js/waters.js';
 import { hollow, outside, mouth, head } from 'valley/js/hollow.js';
 import { glade } from 'weald/js/land.js';
-import { shiresNear, brook, SIZE as SHIRE } from 'weald/js/shire.js';
+import { shiresNear, brook, fen, mere, SIZE as SHIRE } from 'weald/js/shire.js';
 import { Brooks } from 'weald/js/brooks.js';
 import { Steads, stead } from 'weald/js/steads.js';
 import { Things as Litter } from 'weald/js/things.js';
 import { where } from 'base/where.js';
 import { sample, water, linkWays } from './map.js';
+import { Village } from './village.js';
+import { Wilds } from './wilds.js';
 import { LAKE, cityAt } from './lands.js';
+
+// Whether a place lies over a marsh or a lake of the forest's.
+const pooled = (x, z) => {
+  const { f, e } = fen(x, z);
+  if (f && e < f.r + 6) return true;
+  const o = mere(x, z);
+  return !!o.m && o.e < o.m.r + 6;
+};
 
 export const HISTORY = 130,
   DAY = 2100; // how long people have been going, in days, when one first comes to them; seconds in a day
@@ -485,6 +495,7 @@ export class Forest extends Part {
       ledger: () => g.ledger,
       name: 'w',
     });
+    this.village = new Village(g, this.realms); // the people of two places in it, who live by themselves
     this.beasts = new Beasts(stage, this.homes, {
       h: (x, z) => sample(x, z),
       trunks: (x, z, r) => grove.around(x, z, r).map(e => e.d),
@@ -506,6 +517,7 @@ export class Forest extends Part {
         return null;
       },
     });
+    this.wild = new Wilds({ __proto__: g, stage }, this.homes);
     this.birds = new Birds(stage, {
       max: TOUCH ? 90 : 140,
       ground: (x, z) => Math.max(stage.clip.h(x, z), water(x, z)),
@@ -531,10 +543,12 @@ export class Forest extends Part {
     for (const e of [...this.realms.live.values()]) this.realms.put(e);
   }
   prepare() {
+    this.village.tend();
     this.realms.tend(this.g.st, this.eye, false);
   }
   get ready() {
     const { live } = this.realms;
+    if (live.has('-1,1') && !this.village.ready) return false;
     return (
       !shiresNear(this.eye.x, this.eye.z, 1000).length ||
       (live.size > 0 && [...live.values()].every(e => e.ready))
@@ -580,7 +594,8 @@ export class Forest extends Part {
         const x = (i + hash(i, j, 954)) * C,
           z = (j + hash(i, j, 955)) * C,
           b = brook(x, z),
-          low = b.d < 26 ? 1 : hash(i, j, 956) < 0.14 && this.g.forested(x, z) ? 0.7 : 0;
+          over = pooled(x, z), // still water breathes more of it than any brook
+          low = over ? 1.6 : b.d < 26 ? 1 : hash(i, j, 956) < 0.14 && this.g.forested(x, z) ? 0.7 : 0;
         if (low)
           l.push({
             x,
@@ -598,6 +613,7 @@ export class Forest extends Part {
   }
   tend(dt, all) {
     const { eye, homes, g } = this;
+    this.village.tend();
     this.realms.tend(g.st, eye, all);
     if ((this.looking -= dt) <= 0 || all) {
       this.looking = 0.5;
@@ -619,13 +635,16 @@ export class Forest extends Part {
   }
   update(dt, { day, playing, rate, mist, v, calm }) {
     const { st, stage } = this.g,
-      w = stage.U.uBreeze.value;
+      w = stage.U.uBreeze.value,
+      dawn = smooth(0.13, 0.05, Math.abs(((day + 0.5) % 1) - 0.51)); // the cold hour, whatever the weather: day turns at sunrise
     for (const p of this.mist.list)
-      p.thick = p.low * Math.min(0.62, 0.2 * mist * (day % YEAR > YEAR / 2 ? 1.25 : 1));
+      p.thick =
+        p.low * Math.min(0.62, 0.2 * (mist + dawn * p.low * calm) * (day % YEAR > YEAR / 2 ? 1.25 : 1));
     this.mist.update();
     this.people.update(dt, day, st, playing);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
     this.beasts.update(dt * Math.min(rate, 3), st, v);
+    this.wild.step(dt * Math.min(rate, 3), v);
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);
   }
   sound() {
@@ -639,13 +658,16 @@ export class Forest extends Part {
     this.realms.advance();
   }
   save() {
-    return this.realms.save();
+    return { ...this.realms.save(), village: this.village.save() };
   }
   load(w) {
-    this.realms.load(w);
+    const { village, ...squares } = w ?? {};
+    this.realms.load(squares);
+    this.village.load(village);
   }
   clear() {
     this.realms.clear();
+    this.village.clear();
   }
   amount(v) {
     this.homes.crops.cover.amount = v;

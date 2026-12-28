@@ -357,7 +357,32 @@ export class Sound {
     o.start(t);
     o.stop(t + 1.2);
   }
-  // kind: sand, gravel or stone. loud: 1 is an ordinary step.
+  // Something hard on boards, a shield or a door: loud 0..1.
+  knock(loud, pan = 0) {
+    const c = this.ctx;
+    if (!c || loud < 0.02) return;
+    const t = c.currentTime,
+      p = c.createStereoPanner(),
+      k = 0.9 + 0.2 * Math.random();
+    p.pan.value = pan;
+    p.connect(this.out);
+    for (const [f, v, long] of [
+      [148, 0.75, 0.16],
+      [317, 0.34, 0.09],
+      [690, 0.12, 0.05],
+    ]) {
+      const o = c.createOscillator(),
+        g = c.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(f * k * 1.25, t);
+      o.frequency.exponentialRampToValueAtTime(f * k, t + 0.03);
+      g.gain.setValueAtTime(v * loud, t);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + long);
+      o.connect(g).connect(p);
+      o.start(t);
+      o.stop(t + long + 0.02);
+    }
+  }
   // Iron on iron, or on something softer: loud 0..1.
   clang(loud, pan = 0) {
     const c = this.ctx;
@@ -409,6 +434,29 @@ export class Sound {
     s.start(t, Math.random() * 5);
     s.stop(t + 0.8);
   } // a flame swung through the air
+  // Somebody whistles through two fingers, twice, to be heard across a wood. v: how loud.
+  whistle(v = 1) {
+    const c = this.ctx;
+    if (!c) return;
+    for (const [at, long] of [
+      [0, 0.22],
+      [0.32, 0.5],
+    ]) {
+      const t = c.currentTime + at,
+        o = c.createOscillator(),
+        g = c.createGain();
+      o.frequency.setValueAtTime(1500, t);
+      o.frequency.exponentialRampToValueAtTime(2350, t + long * 0.45);
+      o.frequency.exponentialRampToValueAtTime(1750, t + long);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.13 * v, t + 0.04);
+      g.gain.setValueAtTime(0.13 * v, t + long * 0.7);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + long);
+      o.connect(g).connect(this.out);
+      o.start(t);
+      o.stop(t + long + 0.02);
+    }
+  }
   // A bowstring let go of.
   twang() {
     const c = this.ctx;

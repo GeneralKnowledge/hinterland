@@ -19,6 +19,9 @@ vec3 lit(vec3 alb,vec3 n,vec3 face,vec3 p,float soft){
 export const homeV = /* glsl */ `
 ${COMMON}
 uniform float uHorizon;attribute vec4 aFace,aMat;varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
+#ifdef COATS
+attribute vec4 aCoat;flat varying vec4 vC; // an animal: where its colours begin, how much of it is pied, whose mark it wears (0: nobody's), a number of its own
+#endif
 void main(){
   vec3 lp=position,ln=normal;vL=lp;
   #ifdef USE_INSTANCING
@@ -27,12 +30,19 @@ void main(){
   #ifdef FLAG
   float k=max(0.,-lp.y);lp.z+=k*k*.10*(uGust*1.4+.5*sin(uTime*1.7+k*1.4+aMat.z*9.)*(.3+uGust))+.05*k*sin(uTime*4.1-k*3.);lp.x+=k*.05*sin(uTime*1.1+aMat.z*20.);
   #endif
-  vec4 wp=modelMatrix*vec4(lp,1.);vP=wp.xyz;vN=mat3(modelMatrix)*ln;vF=aFace;vM=aMat;vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
+  vec4 wp=modelMatrix*vec4(lp,1.);vP=wp.xyz;vN=mat3(modelMatrix)*ln;vF=aFace;vM=aMat;
+  #ifdef COATS
+  vC=aCoat;
+  #endif
+  vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
 }`;
 export const homeF = /* glsl */ `
 ${FRAG}
 ${LIT}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FOLKS];uniform float uHome;
+#ifdef COATS
+flat varying vec4 vC;uniform vec3 uMarks[16];
+#endif
 uniform float uBare; // how much mud has come off the walls
 uniform vec3 uOld,uDaub; // the colour of the old stone here, and of the mud people build with
 ${SIGNS}
@@ -66,9 +76,9 @@ void main(){
   float d=length(vP),id=vM.x;vec3 V=-vP/d,g=normalize(vN),n=g;if(dot(n,V)<0.&&id>9.5)n=g=-n;vec2 uv=vF.xy;float sd=vM.z,near=1.-smoothstep(12.,60.,d);
   vec3 t=normalize(abs(g.y)>.9?vec3(1.,0.,0.):cross(vec3(0.,1.,0.),g)),b=cross(g,t);
   vec4 n1=texture2D(tN,uv/9.+sd*7.),n2=texture2D(tN,uv/1.7+sd*3.),n3=texture2D(tN,uv*2.3+sd);vec3 alb;vec2 bump=vec2(0.);float glint=0.,soft=0.,foot=exp(-max(vL.y,0.)*1.6);
-  if(id<.5&&vM.y<-.5){ // one whole stone, as the ice left it, with moss where the rain lies
+  if(id<.5&&vM.y<-.5){ // one whole stone, as the ice left it. Moss wants to stay damp: it is on flat tops where the rain lies, near the ground on every side, and higher up only on the side the midday sun (+z, see sky.js) never dries. Course -2: sand country, none at all; -3: in full sun, only round its foot; -4: a stone in a stream, bare where the water turns it over, with some on the shaded side if it is large
     vec4 m1=texture2D(tN,uv/2.9+sd*5.);float crack=smoothstep(.045,.0,abs(n1.x-.5))*smoothstep(.45,.6,n2.y);alb=mix(vec3(.085,.084,.078),vec3(.205,.198,.178),n2.x*.55+n3.x*.45)*(.75+.5*n1.y);alb*=1.-.5*crack;alb=mix(alb,vec3(.27,.28,.21),smoothstep(.66,.74,n2.w*.5+n3.y*.5)*.5);
-    float ms=smoothstep(.42,.72,m1.x*.75+.42*g.y+.22*foot+.12*n3.x);if(vM.y<-1.5){ms=0.;alb*=vec3(1.75,1.42,1.02);}alb=mix(alb,mix(vec3(.030,.052,.010),vec3(.085,.125,.022),n3.y),ms);bump=(n2.zw-.5)*.9*near+(n3.zw-.5)*.6*near;}
+    float ms=smoothstep(.42,.72,m1.x*.62+.40*max(g.y,0.)+.30*foot-.34*(1.-foot)*sat(g.z)+.26*sat(-g.z)*(1.-.6*abs(g.y))+.12*n3.x-.04);if(vM.y<-3.5)ms=smoothstep(.62,.86,m1.x*.62+.20*max(g.y,0.)-.34*g.z+.12*n3.x)*smoothstep(.12,.4,vL.y);else if(vM.y<-2.5)ms*=foot*smoothstep(.5,.0,g.y);else if(vM.y<-1.5){ms=0.;alb*=vec3(1.75,1.42,1.02);}alb=mix(alb,mix(vec3(.030,.052,.010),vec3(.085,.125,.022),n3.y),ms);bump=(n2.zw-.5)*.9*near+(n3.zw-.5)*.6*near;}
   else if(id<.5){ // whatever stones the field gave up, laid dry
     float r=floor(uv.y/.27+n2.x*.35);vec2 q=vec2(uv.x/.46+hash11(r+sd*31.)*7.+n2.y*.25,uv.y/.27+n2.x*.35);vec2 i=floor(q),f=fract(q);float h=hash12(i+sd*57.),e=min(min(f.x,1.-f.x)*1.7,min(f.y,1.-f.y));
     alb=mix(vec3(.13,.12,.10),vec3(.33,.30,.25),h)*(.7+.6*n3.x);alb*=.35+.65*smoothstep(.0,.13,e);bump=(f-.5)*smoothstep(.22,.0,e)*1.1*near+(n3.zw-.5)*.5*near;alb=mix(alb,vec3(.075,.10,.035),smoothstep(.45,.75,n1.x+foot*.35)*.7);
@@ -84,11 +94,18 @@ void main(){
     float h=hash12(i+sd*29.),lost=smoothstep(.60,.78,n1.y*.55+n2.y*.45);alb=uOld*mix(.72,1.15,h*.5+n1.x*.5)*(.80+.4*n3.x);alb*=.40+.60*smoothstep(.0,.035+.05*n2.x,w);alb*=mix(1.,.80,lost);bump=(n2.zw-.5)*(.5+.7*lost)*near+(n3.zw-.5)*.35*near;
     float c=h>.80&&w>.0?carve(uv+.5*h,.9,sd):0.;alb*=1.-.45*c*(1.-lost);alb=mix(alb,alb*vec3(.62,.58,.55),foot*.6*smoothstep(.3,.7,n1.x));}
   else if(id<8.5){alb=mix(vec3(.085,.058,.034),vec3(.15,.105,.062),n2.x)*(.7+.6*n3.x);bump=(n2.zw-.5)*.8;}
+  #ifdef COATS
+  else{ // hide, wool and feathers
+    int slot=int(id-9.5),k=slot+int(vC.x+.5);alb=uFolk[k];vec4 h1=texture2D(tN,uv*.42+vC.w*vec2(7.3,3.1));if(slot==0&&vC.y>0.)alb=mix(alb,uFolk[k+1],smoothstep(.0,.03,(vC.y-.5)*.6-.6+h1.x*.8+h1.y*.4));
+    if(vC.z>.5&&g.y>.1){float m=length(vec2(vL.x,vL.z-.33*vL.y))/(.17*vL.y);alb=mix(alb,uMarks[int(vC.z-.5)]*1.25,(1.-smoothstep(.75,.95,m+.25*(n2.x-.5)))*.85);}
+    alb*=.78+.26*n2.x+.2*n3.x;bump=(n3.zw-.5)*.5*near;soft=.6;}
+  #else
   else{int k=int(id-9.5);float kf=vM.w>0.?vM.w-1.:float(k);alb=uFolk[k];vec2 q=uv/vF.zw*vec2(1.,2.)-vec2(0.,1.);q.y*=vF.w/vF.z*.5;
     #ifdef FLAG
     q=vec2(vL.x/.5,(vL.y+1.15)/.5);
     #endif
     float s=vM.w>0.?signOf(q,kf):1.;alb=mix(alb,dot(alb,vec3(.33))<.085&&kf>.5&&kf<1.5?vec3(.40,.17,.06):dot(alb,vec3(.33))>.3?vec3(.10,.07,.06):vec3(.55,.50,.36),1.-smoothstep(-.02,.02,s));alb*=.75+.5*n1.x;alb*=.94+.10*sin(uv.x*300.)*sin(uv.y*300.)*near;soft=1.;}
+  #endif
   if(vM.w>0.&&id<9.5&&d<60.&&abs(g.y)<.6&&vL.y<2.6){vec2 k=scrawl(uv,sd);vec3 ink=k.y<1.?vec3(.025,.022,.02):k.y<2.?vec3(.30,.085,.035):vec3(.55,.53,.47);alb=mix(alb,ink,k.x*.8*(1.-smoothstep(30.,60.,d)));}
   n=normalize(n+t*bump.x+b*bump.y);vec3 c=lit(alb,n,g,vP,soft)*(1.-.35*foot*step(id,4.));if(glint>0.){c+=uLightCol*pow(sat(dot(n,normalize(uLight+V))),22.)*glint*.10*softSand(vP.xz,vP.y+uCam.y)+skyAt(reflect(-V,n))*glint*.05;}gl_FragColor=vec4(film(air(c,vP)),1.);
 }`;
@@ -106,8 +123,19 @@ void rot(inout vec3 p,inout vec3 n,vec2 at,float a){float c=cos(a),s=sin(a);p.yz
 uniform highp sampler2D tPose;attribute vec3 aTwo; // the parts that carry this point, and how much the second does
 void part(float b,int row,vec3 p,vec3 n,out vec3 P,out vec3 N){int c=int(b+.5)*2;vec4 q=texelFetch(tPose,ivec2(c,row),0);P=p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p)+texelFetch(tPose,ivec2(c+1,row),0).xyz;N=n+2.*cross(q.xyz,cross(q.xyz,n)+q.w*n);}
 bool pose(out vec3 P,out vec3 N){
-  float b=aSkin.x,wear=floor((aDo.z+1.)/16.),g=aDo.z-wear*16.;if(b>9.5&&b<19.5&&abs(b-10.-g)>.5)return false;if(b>19.5&&mod(floor(wear/exp2(b-20.)),2.)<.5)return false;
-  vec3 p=position,n=normal,q,m;if(b>8.5&&b<9.5&&abs(aWho.z-1.)>.5&&aSkin.y>4.5&&aSkin.y<5.5)p=mix(p,vec3(0.,1.62,.01),.12);
+  float b=aSkin.x,wear=floor((aDo.z+1.)/16.),g=aDo.z-wear*16.,look=fract(aDo.w*57.31);if(b>9.5&&b<19.5&&abs(b-10.-g)>.5)return false;
+  bool cowl=aWho.z>.5&&aWho.z<1.5||aWho.z>3.5;
+  if(b>39.5){ // what somebody has one kind of
+    if(b<42.5){if(mod(wear,2.)>.5||abs(b-(cowl||look>.52&&look<.86?41.:look<.52?40.:42.))>.5)return false;} // no hair under a helmet
+    else if(b<44.5){float q=fract(aDo.w*131.7);if(aAt.w<.9||aWho.z>1.5&&aWho.z<3.5||!cowl&&look>.52&&look<.86||abs(b-(q<.36?43.:q<.58?44.:0.))>.5)return false;}
+    else if(b<46.5?(b>45.5)!=(g>-.5&&g<1.5||g>3.5||mod(floor(wear/64.),2.)>.5):(b>47.5)!=(mod(floor(wear/32.),2.)>.5||mod(floor(wear/8.),2.)>.5))return false;
+  }else if(b>19.5&&mod(floor(wear/exp2(b-20.)),2.)<.5)return false;
+  vec3 p=position,n=normal,q,m;
+  #ifndef TABLE
+  if(b>8.5&&b<9.5&&p.y>1.53||b>39.5&&b<44.5){ // nobody's face is quite like another's
+    vec3 c=p-vec3(0.,1.655,-.012);float j=fract(aDo.w*17.3)-.5,w=fract(aDo.w*29.7)-.5,t=fract(aDo.w*41.9)-.5,s=smoothstep(.0,-.09,c.y);
+    c.x*=1.+.08*w+s*(.22*j-.05);c.y*=1.+.09*t;c.z-=smoothstep(.088,.108,-c.z)*(.5+w)*.007;if(b>40.5&&b<41.5&&cowl)c=c*vec3(1.1,1.06,1.1)+vec3(0.,0.,.006);p=c+vec3(0.,1.655,-.012);}
+  #endif
   #ifdef TABLE
   int row=int(aHow.y+.5);
   #else
@@ -139,7 +167,12 @@ bool pose(out vec3 P,out vec3 N){
 export const crowdV =
   POSE +
   /* glsl */ `
-void main(){vec3 P,N;if(!pose(P,N)){gl_Position=vec4(0.,0.,2.,1.);return;}vP=P;vN=N;vF=vec4(aSkin.zw,aWho.y,aDo.w);vM=vec4(aSkin.y,aWho.x,aWho.z,0.);gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
+#if defined(MOVES)&&!defined(TABLE)
+#define HOOD (aSkin.x>40.5&&aSkin.x<41.5?1.:0.) // that hair is a hood, for those who wear one
+#else
+#define HOOD 1.
+#endif
+void main(){vec3 P,N;if(!pose(P,N)){gl_Position=vec4(0.,0.,2.,1.);return;}vP=P;vN=N;vF=vec4(aSkin.zw,aWho.y,aDo.w);vM=vec4(aSkin.y,aWho.x,aWho.z,HOOD);gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
 export const crowdF = /* glsl */ `
 ${FRAG}
 ${LIT}
@@ -147,14 +180,15 @@ ${HAND}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FOLKS];
 void main(){
   float d=length(vP),id=vM.x,tone=vF.z;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec4 n1=texture2D(tN,vF.xy*1.4+vF.w*7.),n2=texture2D(tN,vF.xy*6.+vF.w);
-  vec3 folk=uFolk[int(vM.y+.5)],alb=id<.5?mix(folk,vec3(.30,.25,.18),.15+.35*fract(tone*7.3)):id<1.5?mix(vec3(.12,.095,.07),vec3(.26,.21,.15),fract(tone*3.7)):id<2.5?mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1)):id<3.5?vec3(.085,.058,.042):id<4.5?mix(vec3(.22,.165,.10),vec3(.30,.24,.15),n1.x):vM.z>.5?folk*.8:mix(vec3(.05,.035,.025),vec3(.20,.13,.07),fract(tone*9.1));
-  float kind=vM.z,glint=0.;if(id>5.5)alb=vec3(.16,.155,.15);
+  vec3 folk=uFolk[int(vM.y+.5)],alb=id<.5?mix(folk,vec3(.30,.25,.18),.15+.35*fract(tone*7.3)):id<1.5?mix(vec3(.12,.095,.07),vec3(.26,.21,.15),fract(tone*3.7)):id<2.5?mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1)):id<3.5?vec3(.085,.058,.042):id<4.5?mix(vec3(.22,.165,.10),vec3(.30,.24,.15),n1.x):vM.z>.5&&vM.w>.5?folk*.8:mix(vec3(.05,.035,.025),vec3(.20,.13,.07),fract(tone*9.1));
+  if(id>6.5)alb=id<7.5?vec3(.42,.39,.34):id<8.5?mix(vec3(.05,.032,.02),vec3(.09,.12,.13),step(.72,fract(tone*13.7))):mix(mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1)),vec3(.21,.06,.05),.5);
+  float kind=vM.z,glint=0.;if(id>5.5&&id<6.5)alb=vec3(.16,.155,.15);
   if(kind>1.5&&kind<2.5){ // a machine: worn plate, joints of dark iron, a light behind the face
     if(id<.5&&vL.y>.95||id>.5&&id<3.5){alb=mix(vec3(.20,.195,.185),vec3(.26,.13,.065),smoothstep(.35,.75,n1.x+.25*fract(tone*5.)));alb*=.45+.55*smoothstep(.0,.08,abs(fract(vF.y*6.)-.5));glint=.6;}
-    if(id>1.5&&id<2.5&&vL.y>1.3){float a=abs(vF.x-.75);if(a<.12&&abs(vF.y-1.66)<.018){gl_FragColor=vec4(film(air(vec3(1.,.55,.15)*.8,vP)),1.);return;}}}
+    if(id>1.5&&id<2.5&&vL.y>1.3){if(vL.z<-.055&&abs(vL.x)<.06&&abs(vL.y-1.665)<.018){gl_FragColor=vec4(film(air(vec3(1.,.55,.15)*.8,vP)),1.);return;}}}
   if(kind>3.5&&(id<1.5||id>2.5&&id<3.5&&vL.y>.6||id>4.5&&id<5.5)){alb=folk*(.88+.24*fract(tone*7.3));if(id<.5&&abs(vL.x)<.155&&vL.y>1.&&vL.y<1.45){float s=handSign(vec2(vL.x,vL.y-1.235)/.155);alb=mix(alb,vec3(.55,.50,.36),1.-smoothstep(-.04,.04,s));}} // everybody in the one colour, with the open hand on it
   if(kind>2.5&&kind<3.5){alb=id<.5?mix(vec3(.42,.38,.31),folk,.25):id>1.5&&id<2.5&&vL.y>1.3?vec3(.36,.24,.08):alb;if(id>1.5&&id<2.5)glint=1.;} // the old ones, in pale robes, with faces of gilded metal
-  if(id>5.5)glint=.8;alb*=(.72+.56*n1.x)*(.88+.24*n2.x);float hem=smoothstep(.6,0.,vL.y);alb=mix(alb,vec3(.13,.10,.065),hem*.45*step(id,3.5));
+  if(id>5.5&&id<6.5)glint=.8;alb*=(.72+.56*n1.x)*(.88+.24*n2.x);float hem=smoothstep(.6,0.,vL.y);alb=mix(alb,vec3(.13,.10,.065),hem*.45*step(id,3.5));
   vec3 c=lit(alb,n,normalize(vN),vP,step(id,.5));if(glint>0.){vec3 h=normalize(uLight+V);c+=uLightCol*pow(sat(dot(n,h)),26.)*glint*.16*softSand(vP.xz,vP.y+uCam.y)+skyAt(reflect(-V,n))*glint*.07;}c*=.72+.28*smoothstep(0.,.9,vL.y);gl_FragColor=vec4(film(air(c,vP)),1.);
 }`;
 export const crowdShadeV =

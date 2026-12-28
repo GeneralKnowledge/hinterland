@@ -59,8 +59,22 @@ export function pages(g) {
         },
         { bag } = st;
       l.push({
-        text: `You are carrying ${[bag.food && `${bag.food} of food`, bag.wood && `${bag.wood} of wood`, bag.coin && `${bag.coin} in coin`, ...st.arms.map(i => (i === 1 && st.blade?.name) || ARMS[i].name), st.shield && 'a shield', st.wear && (st.coat?.name ?? 'armour'), ...errands.loads()].filter(Boolean).join(', ') || 'nothing'}.`,
+        text: `You are carrying ${[bag.food && `${bag.food} of food`, bag.wood && `${bag.wood} of wood`, bag.coin && `${bag.coin} in coin`, ...st.arms.map(i => (i === 1 && st.blade?.name) || ARMS[i].name), st.shield && 'a shield', st.wear && (st.coat?.name ?? 'armour'), ...g.farms.loads(), ...errands.loads(), ...g.life.loads(), ...g.healing.loads()].filter(Boolean).join(', ') || 'nothing'}.`,
       });
+      if (g.healing.mine.bottles && st.hp < 0.9)
+        l.push({
+          act: [
+            'Drink a medicine yourself',
+            () => {
+              g.healing.drink();
+              leaf.start();
+            },
+          ],
+        });
+      const own = g.life.notes();
+      if (own.length) l.unshift({ head: 'Your life' }, ...own.map(text => ({ text })));
+      const land = g.farms.notes();
+      if (land.length) l.push({ head: 'On the land' }, ...land.map(text => ({ text })));
       const asked = errands.notes();
       if (asked.length) l.push({ head: 'What you have been asked' }, ...asked.map(text => ({ text })));
       l.push({ head: 'Who thinks what of you' });
@@ -134,7 +148,7 @@ export function pages(g) {
     things: (...a) => {
       const o = atlas.things(...a);
       o.places.unshift(...(g.friends?.marks() ?? []));
-      o.places.push(...errands.marks());
+      o.places.push(...errands.marks(), ...g.farms.marks(), ...g.life.marks());
       return o;
     },
     about: atlas.about,

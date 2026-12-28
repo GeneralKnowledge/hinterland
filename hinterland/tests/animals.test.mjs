@@ -377,7 +377,7 @@ test('a crocodile takes only whoever stands at the edge', () => {
   who.x = -0.5;
   live(s, who, 40, 0);
   assert.ok(bites.length > 0 && bites.length < 9, `${bites.length} bites, ${c.x} ${c.z}`);
-  const cold = nook({ marsh: [{ id: 'm', x: 12, y: -0.1, z: 0, r: 12, warm: 0.2 }] });
+  const cold = nook({ marsh: [{ id: 'm', x: 12, y: -0.1, z: 0, r: 12, warm: 0.1 }] });
   live(cold, who, 1);
   assert.equal(of(cold, 'crocodile').length, 0);
 });

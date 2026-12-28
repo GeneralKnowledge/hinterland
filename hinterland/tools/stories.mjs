@@ -325,6 +325,7 @@ const SETS = {
         call();
       },
       'told there is no use': () => {
+        T().jobs.s.people[job().who].bold = 0.2; // the bold ones go anyway
         meet('There is no use');
         until(() => job()?.stage === 'over');
         call();

@@ -7,8 +7,11 @@ import { Mason } from 'base/blocks.js';
 import { Homes } from 'base/homes.js';
 import { Things } from 'base/things.js';
 import { KINDS, household, yard } from 'base/goods.js';
+import { crooked, rough } from 'base/handmade.js';
 import { fisherman, hunter, healer, boat } from 'base/cabins.js';
+import { burner, mill, sails, HUB } from 'base/oldways.js';
 import { TOUCH } from 'base/stage.js';
+import { turn } from 'base/fieldwork.js';
 import { hash, smooth, lerp } from 'base/random.js';
 import { setting } from 'valley/js/folk.js';
 import { road as sandRoad, waysNear as sandWays } from 'ashlar/js/land.js';
@@ -22,6 +25,7 @@ import { loneNear } from './lone.js';
 import { Loners } from './loners.js';
 import { Habitats } from './habitats.js';
 import { Lads } from './lads.js';
+import { Commons } from './commons.js';
 
 // ------------------------------------------------------------------ every road there is, whoever's land it runs through
 const valeRows = setting.roads.flatMap(r => {
@@ -245,10 +249,15 @@ export class Outskirts extends Part {
     this.yards = new Map();
     this.looking = 0;
     this.boats = this.#boats(9);
+    this.vanes = this.#vanes(3);
+    this.commons = new Commons(g, this);
     this.loners = new Loners(g, this, day);
     this.people = this.loners.people;
     this.lads = new Lads(g, this, day);
     this.homes.also = () => this.#smoke();
+  }
+  road(x, z) {
+    return road(x, z);
   }
   near(x, z, r) {
     return loneNear(x, z, r);
@@ -275,14 +284,56 @@ export class Outskirts extends Part {
       return { at, on };
     });
   }
+  // The sails of the nearest windmills, which go round as the wind is.
+  #vanes(n) {
+    this.turned = 0;
+    return Array.from({ length: n }, (_, k) => {
+      const b = new Mason(0.3 + 0.1 * k),
+        at = { x: 0, y: -999, z: 0 };
+      sails(b, k);
+      const m = new THREE.Mesh(b.geometry(), this.homes.mat);
+      m.visible = false;
+      m.renderOrder = 1;
+      m.rotation.order = 'YXZ';
+      this.stage.put(m, at);
+      return { at, m };
+    });
+  }
+  #turn(dt, all) {
+    const w = this.g.skies?.now.wind ?? 0.5,
+      l = all.filter(e => e.o.kind === 'mill');
+    this.turned += dt * (0.12 + 0.95 * w);
+    this.vanes.forEach(({ at, m }, i) => {
+      const e = l[i];
+      m.visible = !!e;
+      if (!e) return (at.y = -999);
+      [at.x, at.z] = e.to(HUB[0], HUB[2] - 0.35);
+      at.y = e.o.y + HUB[1];
+      m.rotation.set(0, e.o.yaw, -this.turned + e.o.k);
+    });
+  }
   #build(o) {
     const b = new Mason(hash(o.k, 1, 1511)),
       c = Math.cos(o.yaw),
       s = Math.sin(o.yaw),
       g = (x, z) => sample(o.x + x * c + z * s, o.z - x * s + z * c) - o.y,
       e = { o, at: null };
-    if (o.kind === 'fish') e.end = fisherman(b, { g, shore: o.shore, level: o.level - o.y, k: o.k });
-    else e.stack = (o.kind === 'heal' ? healer : hunter)(b, { g, k: o.k });
+    // whoever lives out here built it alone, and mends it alone
+    const own = {
+      seed: hash(o.k, 2, 1511),
+      years: 0.6 + 0.4 * hash(o.k, 3, 1511),
+      means: 0.15,
+      W: 5.6,
+      D: 4.1,
+      H: 2.3,
+      top: 3.8,
+    };
+    if (o.kind === 'fish')
+      e.end = crooked(b, own, q => fisherman(q, { g, shore: o.shore, level: o.level - o.y, k: o.k }));
+    else if (o.kind === 'mill')
+      e.stack = mill(b, { g, k: o.k }); // its sails turn round a middle that has to stay where it is
+    else
+      e.stack = crooked(b, own, q => (({ heal: healer, coal: burner })[o.kind] ?? hunter)(q, { g, k: o.k }));
     e.to = (x, z) => [o.x + x * c + z * s, o.z - x * s + z * c];
     e.from = (x, z) => [(x - o.x) * c - (z - o.z) * s, (x - o.x) * s + (z - o.z) * c];
     e.yawTo = (p, q) => {
@@ -301,8 +352,9 @@ export class Outskirts extends Part {
       K = Math.round(Math.abs(h.x) + Math.abs(h.z));
     if (!n || h.sort === 'old' || h.sort === 'machine') return b;
     h.plots.slice(0, n).forEach((p, i) => {
-      if (hash(K, i, 1512) < 0.8) household(b, p.x, y, p.z, p.yaw, p, K + i * 13);
+      if (hash(K, i, 1512) < 0.8) rough(b, p.seed, q => household(q, p.x, y, p.z, p.yaw, p, K + i * 13));
     });
+    const shared = this.commons.village(b, h, n, y, K, (x, z) => road(h.x + x, h.z + z), this.g.date());
     for (let i = 0, k = 0; i < 40 && k < 5 + n; i++) {
       const a = hash(K, i, 1513) * 6.283,
         r = 9 + 25 * hash(K, i, 1514),
@@ -311,13 +363,13 @@ export class Outskirts extends Part {
       if (
         h.plots.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 1.6) ||
         h.fields.some(f => Math.hypot(f.x - x, f.z - z) < Math.max(f.w, f.d) + 2) ||
-        (h.spots ?? []).some(p => Math.hypot(p.x - x, p.z - z) < p.r + 1.6) ||
+        (h.spots ?? []).concat(shared).some(p => Math.hypot(p.x - x, p.z - z) < p.r + 1.6) ||
         road(h.x + x, h.z + z) < 4.5 ||
         Math.hypot(h.pole.x - x, h.pole.z - z) < 2.5 ||
         (h.well && Math.hypot(h.well.x - x, h.well.z - z) < 4)
       )
         continue;
-      yard(b, x, y(x, z), z, K + i * 17);
+      rough(b, hash(K, i, 1515), q => yard(q, x, y(x, z), z, K + i * 17));
       k++;
     }
     return b;
@@ -328,6 +380,7 @@ export class Outskirts extends Part {
     this.habitats.update(all);
     if ((this.looking -= dt) > 0 && !all) return;
     this.looking = 0.4;
+    this.commons.tend(YARDS);
     let left = all ? 99 : 1;
     const near = loneNear(eye.x, eye.z, SEEN).filter(o => o.kind !== 'lads'),
       keep = new Set(near.map(o => o.id));
@@ -350,12 +403,15 @@ export class Outskirts extends Part {
       }
     for (const h of here) {
       const q = h.world.s.places[h.id],
-        sig = `${q.folk ? Math.min(q.houses, h.plots.length) : 0},${h.world.tag ?? 0}`;
+        sig = `${q.folk ? Math.min(q.houses, h.plots.length) : 0},${h.world.tag ?? 0},${turn(this.g.date())}`;
       if (yards.get(h.id)?.sig === sig || left < 1) continue;
       left--;
       yards.set(h.id, { x: h.x, z: h.z, sig });
       homes.thing('yard ' + h.id, { x: h.x, y: h.y, z: h.z, yaw: 0 }, this.#yard(h), { reach: 62 });
     }
+  }
+  hands(st) {
+    return this.commons.hands(st);
   }
   around(x, z, r) {
     const l = this.things.around(x, z, r).concat(this.habitats.around(x, z, r), this.homes.around(x, z, r));
@@ -447,14 +503,15 @@ export class Outskirts extends Part {
         continue;
       }
       const q = (e.end ?? e.stack).pipe,
+        stack = e.o.kind === 'coal', // seen above the trees from a long way off, and never out
         [X, Z] = e.to(q[0], q[2]),
         u = (t * 0.045 + (p.i % 7) / 7) % 1;
       p.x = X + 9 * u * u + 0.4 * Math.sin(p.i * 2 + u * 5);
       p.z = Z + 4 * u * u;
-      p.y = e.o.y + q[1] + u * 11;
-      p.w = 0.4 + u * 3;
-      p.h = 0.5 + u * 2.4;
-      p.thick = (e.home ? 0.5 : 0.16) * smooth(0, 0.1, u) * (1 - u);
+      p.y = e.o.y + q[1] + u * (stack ? 25 : 11);
+      p.w = 0.4 + u * (stack ? 8 : 3);
+      p.h = 0.5 + u * (stack ? 8 : 2.4);
+      p.thick = (stack ? 0.95 : e.home ? 0.5 : 0.16) * smooth(0, 0.1, u) * (1 - u);
     }
   }
   update(dt, { day, playing }) {
@@ -463,7 +520,9 @@ export class Outskirts extends Part {
       all = [...this.lone.values()].sort(
         (a, b) => Math.hypot(a.o.x - eye.x, a.o.z - eye.z) - Math.hypot(b.o.x - eye.x, b.o.z - eye.z),
       );
-    this.near4 = all.slice(0, 4);
+    this.near4 = all.filter(e => (e.end ?? e.stack).pipe).slice(0, 4);
+    this.#turn(dt, all);
+    this.commons.update(dt, day);
     let n = 0;
     const show = (x, z, y, yaw, kind, k) => {
       const b = this.boats[n++];
@@ -509,7 +568,10 @@ export class Outskirts extends Part {
       l = [];
     if (part < 0.6 || part > 0.86) return l;
     for (const e of this.near4 ?? [])
-      if (e.home) {
+      if (e.o.kind === 'coal') {
+        const [x, z] = e.to(...e.stack.fireAt);
+        l.push({ x, y: e.o.y + 0.3, z });
+      } else if (e.home) {
         const q = e.end ?? e.stack,
           [x, z] = e.to(q.half * 0.5, -q.deep - 0.4);
         l.push({ x, y: e.o.y + 1.1, z });

@@ -309,8 +309,9 @@ export function country(g) {
     cities,
     roads,
     edge,
-    habitats: edge.habitats, // near(kind, x, z, r): where an animal of some kind could live
+    commons: edge.commons, // what a village, a crossroads and a city street have for everybody
     farms,
+    habitats: edge.habitats, // near(kind, x, z, r): where an animal of some kind could live
     arena,
     lands,
     peopled,

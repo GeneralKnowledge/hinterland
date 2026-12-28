@@ -66,7 +66,7 @@ export class Wilds extends Wild {
   }
   #died(b) {
     if (b.id) this.dens[b.id] = Math.floor(this.g.date());
-    this.g.hint('The bear is dead. There is a great deal of meat on it.', 5);
+    if (!this.g.wild?.bear()) this.g.hint('The bear is dead. There is a great deal of meat on it.', 5);
   }
   // One square of 900 m in four has a bear, deep in the woods and away from everybody. In winter they sleep. A dead one's place is taken after two years.
   #den(i, j) {
@@ -147,7 +147,10 @@ export class Smalls extends Small {
         get summer() {
           return !winter();
         },
-        places: (kind, x, z, r) => (g.habitats?.near(kind, x, z, r) ?? []).concat(this.#shore(kind, x, z, r)),
+        places: (kind, x, z, r) =>
+          (g.habitats?.near(kind, x, z, r) ?? [])
+            .map(p => (p.pool ? { ...p, ...p.pool } : p))
+            .concat(this.#shore(kind, x, z, r)),
         fewer: id => this.#gone(id).n,
         lost: id => {
           const w = this.#gone(id);

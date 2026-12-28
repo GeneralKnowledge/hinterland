@@ -9,7 +9,7 @@ const YEAR = 96,
   cap = (v, a, b) => Math.min(b, Math.max(a, v)),
   id = (x, y) => +x.slice(1) - +y.slice(1);
 // What one is worth in coin.
-export const PRICE = { cow: 90, calf: 30, sheep: 14, lamb: 6, goat: 12, kid: 5, hen: 3, cock: 2, chick: 1, dog: 4, cat: 1 }; // prettier-ignore
+export const PRICE = { cow: 90, calf: 30, sheep: 14, lamb: 6, goat: 12, kid: 5, hen: 3, cock: 2, chick: 1, dog: 4, cat: 1, donkey: 45 }; // prettier-ignore
 export const GROWN = 1.5 * YEAR; // when a calf is a cow
 const YOUNG = { chick: 'hen', kid: 'goat', lamb: 'sheep' },
   // what each gives a day in autumn, winter, spring and summer, in meals

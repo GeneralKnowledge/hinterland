@@ -1,0 +1,173 @@
+import './hooks.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const { Street, RANKS, YEAR, WEEK, COUNT, SACK } = await import('../js/street/rules.js');
+const { Said } = await import('../js/street/said.js');
+
+// Twenty-seven doors on both sides of an eighth of a ring, much as city.js has them.
+const TAU = Math.PI * 2,
+  homes = Array.from({ length: 27 }, (_, i) => ({ i, r: i % 2 ? 180.6 : 191.5, a: 0.07 + (i * 0.66) / 27 })),
+  set = more => ({ homes, span: [0, TAU / 8], r: 186, gate: [224, 0], store: [84, TAU / 16], secs: 2100, names: [['Ser', 'Mar', 'Il'], ['ana', 'ek', 'is']], from: ['Birchholt', 'Ashcote'], ...more }), // prettier-ignore
+  street = (seed, more) => new Street(set(more), { seed, day: 0, past: 0 }),
+  sum = l => l.reduce((a, b) => a + b, 0),
+  text = v => JSON.stringify(v);
+
+test('the same seed gives the same street, however its days are cut up', () => {
+  const a = street(5),
+    b = street(5);
+  a.advance(60.4);
+  for (let t = 0.13; t < 60.4; t += 0.31) b.advance(t);
+  b.advance(60.4);
+  assert.equal(text(a.s), text(b.s));
+  assert.notEqual(text(a.s.people), text(street(6).s.people));
+});
+test('saved in the middle of a day and taken up again, it goes on as if nothing had happened', () => {
+  const a = street(3);
+  a.advance(40.37);
+  const b = new Street(set(), { state: JSON.parse(text(a.s)) });
+  a.advance(75.2);
+  b.advance(75.2);
+  assert.equal(text(a.s), text(b.s));
+});
+test('six years: everybody lives somewhere, and every number is one', () => {
+  for (const seed of [1, 2, 3]) {
+    const S = street(seed);
+    let poor = 0;
+    for (let d = 1; d < YEAR * 6; d++) {
+      S.advance(d + 0.5);
+      const { s } = S;
+      for (const p of Object.values(s.people)) {
+        assert.ok(S.of(p)?.folk.includes(p.id), `${p.name} belongs to nobody`);
+        const w = s.way[p.id];
+        if (w) assert.ok(w.every((q, i) => q.slice(0, 4).every(Number.isFinite) && q[1] >= q[0] && (!i || q[0] >= w[i - 1][1])), `${p.name} is in two places`); // prettier-ignore
+      }
+      for (const h of S.houses) {
+        assert.ok(h.folk.length && h.folk.every(i => s.people[i]) && RANKS.includes(S.rank(h)));
+        assert.ok(Number.isFinite(h.coin) && h.bread >= 0);
+        assert.ok(
+          h.home === null || S.houses.filter(q => q.home === h.home).length === 1,
+          'two households behind one door',
+        );
+      }
+      for (const o of homes) assert.ok(s.houses[s.doors[o.i]], 'a door that is nobody’s');
+      assert.ok(s.shop.loaves >= 0 && s.shop.sacks >= 0 && s.gutter >= 0);
+      poor += S.houses.some(h => h.home === null) ? 1 : 0;
+    }
+    const people = Object.keys(S.s.people).length;
+    assert.ok(people > 45 && people < 130, `${people} people`);
+    assert.ok(poor > YEAR, 'somebody is without a door for a good part of the time');
+    assert.ok(text(S.s).length < 160000);
+  }
+});
+test('nobody is without a door except for a reason that is written down', () => {
+  const S = street(2);
+  let n = 0;
+  for (let d = 1; d < YEAR * 5; d++) {
+    S.advance(d + 0.5);
+    for (const h of S.houses)
+      if (h.home === null) {
+        n++;
+        const e = S.event(h.fell);
+        assert.equal(e?.kind, 'put out');
+        for (const i of e.why) assert.ok(S.event(i), 'the reason behind it is remembered too');
+      }
+  }
+  assert.ok(n > 0);
+});
+test('bread is baked from what was carried up: no porters, no bread', () => {
+  const S = street(4);
+  S.advance(8.13);
+  const { shop } = S.s;
+  assert.equal(shop.loaves % SACK, 0);
+  assert.ok(shop.loaves > 0);
+  for (let d = 9; d < 14; d++) {
+    // everybody who lifts a sack is knocked down before they get there
+    for (let u = 0.16; u < 0.75; u += 0.002) {
+      S.advance(d + u);
+      for (const id in S.s.loads) S.struck(+id);
+    }
+  }
+  S.advance(14.3);
+  assert.equal(S.s.shop.loaves, 0);
+  const e = S.event(S.s.shop.none);
+  assert.equal(e.kind, 'no bread');
+});
+test('no stall stands while the wall-penny is counted, but for those who dare; none on a day of the city’s own', () => {
+  const S = street(1);
+  let stood = 0;
+  for (let d = 1; d < 90; d++) {
+    S.advance(d + 0.4);
+    const n = Object.keys(S.s.stalls).length;
+    if (((d % WEEK) + WEEK) % WEEK === COUNT) assert.ok(n <= 3, `${n} stalls on counting day`);
+    else if (d % 2) stood = Math.max(stood, n);
+    else assert.equal(n, 0);
+  }
+  assert.ok(stood >= 6, `${stood} stalls on a market day`);
+  const T = street(1, { closed: () => 'muster' });
+  for (let d = 1; d < 20; d++) {
+    T.advance(d + 0.4);
+    assert.equal(Object.keys(T.s.stalls).length, 0);
+  }
+});
+test('a load that the traveller took is carried once and paid for once', () => {
+  const S = street(1);
+  let d = 5;
+  for (; !S.offers(); d++) S.advance(d + 0.15);
+  const o = S.takes(),
+    was = S.s.shop.sacks + S.s.shop.wood + sum(S.houses.map(h => h.stuff));
+  assert.equal(S.offers(), null);
+  assert.equal(S.brings(), 1);
+  assert.ok(S.s.shop.sacks + S.s.shop.wood + sum(S.houses.map(h => h.stuff)) > was);
+  assert.ok(!S.s.orders.some(q => q.id === o.id));
+  assert.equal(S.brings(), 0);
+});
+test('everybody has something to say at every hour', () => {
+  const S = street(2),
+    said = new Said(S);
+  for (let d = 200; d < 208; d++)
+    for (const u of [0.05, 0.2, 0.4, 0.6, 0.85]) {
+      S.advance(d + u);
+      for (const p of Object.values(S.s.people)) {
+        if (S.age(p) < 3) continue;
+        for (let n = 0; n < 4; n++) {
+          const t = said.line(p.id, n, { u, what: undefined, liked: 0 });
+          assert.ok(typeof t === 'string' && t.length > 3 && !/undefined|null|NaN/.test(t), t);
+        }
+      }
+    }
+});
+
+test('where houses burn and are built: nobody lives in one that is gone, and whoever lost theirs knows how', () => {
+  const S = street(7);
+  let l = [...homes],
+    n = 0;
+  for (let d = 1; d < YEAR * 3; d++) {
+    S.advance(d + 0.6);
+    if (d % 9 === 0) {
+      const gone = l[(d * 7) % l.length].i,
+        lived = S.houses.find(h => h.home === gone);
+      l = l.filter(o => o.i !== gone);
+      if (d % 2)
+        l.push({ i: 1000 + d, r: 200, a: 0.1 + (d % 60) / 100, via: [[186, 0.3], [195, 0.31]], by: [200.1, 0.3] }); // prettier-ignore
+      else l.push({ i: 1000 + d, r: 180.6, a: 0.1 + (d % 60) / 100 });
+      S.moved(l, () => 'fire');
+      if (lived) {
+        n++;
+        assert.notEqual(lived.home, gone);
+        assert.equal(S.event(lived.fell).kind, 'lost the house');
+        assert.equal(S.event(lived.fell).what, 'fire');
+      }
+      const t = S.tells(l[0].i);
+      if (t) assert.ok(t.rich >= 0 && t.rich <= 1 && Number.isFinite(t.heads));
+    }
+    for (const h of S.houses)
+      assert.ok(h.home === null || l.some(o => o.i === h.home), 'a house that is gone');
+    for (const o of l) assert.ok(S.s.houses[S.s.doors[o.i]], 'a door that is nobody’s');
+    assert.equal(Object.keys(S.s.doors).length, l.length);
+  }
+  assert.ok(n > 10);
+  const T = new Street(set({ homes: l }), { state: JSON.parse(text(S.s)) });
+  S.advance(YEAR * 3 + 9.5);
+  T.advance(YEAR * 3 + 9.5);
+  assert.equal(text(S.s), text(T.s));
+});

@@ -344,7 +344,7 @@ export function raise(b, f, h, near) {
     const y1 = y + (l ? H * 0.94 : H),
       was = l > 1 && h.jetty ? h.jetty : 0,
       out = l && h.jetty ? h.jetty * min(l, 1.6) : 0,
-      V = out ? grown(o, i => (i === h.front && near[i].free > 3 ? out : 0)) : o,
+      V = out ? grown(o, i => (i === h.front && near[i].free > 1 ? min(out, near[i].free * 0.38) : 0)) : o,
       look = l ? wall : lower,
       framed = look.mat === DAUB;
     if (l && out && V !== W) {

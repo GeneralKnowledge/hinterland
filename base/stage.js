@@ -131,6 +131,7 @@ export class Stage extends Frame {
     this.eclipse = 0;
     this.wide = [58, 72];
     this.lift = 0;
+    this.target = null;
     this.ceil = new THREE.WebGLArrayRenderTarget(256, 256, LEVELS, {
       type: THREE.HalfFloatType,
       format: THREE.RGBAFormat,
@@ -635,7 +636,7 @@ export class Stage extends Frame {
     this.fresh = false;
     casc.forEach((c, i) => this.U.uSO.value[i].set(eye.x - c.at.x, eye.y - c.at.y, eye.z - c.at.z));
   }
-  #fit() {
+  fit() {
     const f = this.fixed,
       w = f?.w ?? innerWidth,
       h = f?.h ?? innerHeight,
@@ -699,7 +700,7 @@ export class Stage extends Frame {
   }
   draw(T, { full = false, budget = 2.5, fast = false } = {}) {
     const { eye: e, U, cam, clip, renderer: r } = this;
-    this.#fit();
+    this.fit();
     clip.update(e.x, e.z, T, budget);
     cam.rotation.set(e.pitch, e.yaw, e.roll);
     cam.position.set(0, 0, 0);
@@ -748,7 +749,7 @@ export class Stage extends Frame {
     this.#shadows(full);
     this.stars.visible = U.uNight.value > 0.01;
     this.stars.material.uniforms.uPx.value = Math.max(1.4, this.size.px * 1.35);
-    r.setRenderTarget(null);
+    r.setRenderTarget(this.target); // null: straight to the screen; otherwise a picture that lens.js develops
     if (!this.warmed) this.#dress();
     r.clear();
     r.render(this.scene, cam);
@@ -841,7 +842,7 @@ export class Stage extends Frame {
     for (const o of hid) o.visible = false;
     if (deep.sky) this.stars.visible = U.uNight.value > 0.01;
     else U.uNight.value = 0;
-    r.setRenderTarget(null);
+    r.setRenderTarget(this.target);
     r.setClearColor(0, 1);
     r.clear();
     r.render(scene, cam);
@@ -879,7 +880,7 @@ export class Stage extends Frame {
       });
     r.setRenderTarget(casc[0].rt);
     r.render(shade, casc[0].cam);
-    r.setRenderTarget(null);
+    r.setRenderTarget(this.target);
     this.fresh = true;
     r.clear();
     r.render(scene, cam);

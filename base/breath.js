@@ -25,11 +25,12 @@
 import { smooth } from './random.js';
 
 // top: metres a second in a sprint; steady: what it can keep up; wind: seconds of sprint; heat: seconds at top speed until it can no longer, on a mild
-// day; cool: seconds to lose all of that standing still; sweat: how much of that goes on while it runs; worn: seconds at top speed until its strength is gone.
+// day; cool: seconds to lose all of that standing still; sweat: how much of that goes on while it runs; worn: seconds at top speed until its strength is gone. sprints: it hunts by sprinting in turns; a person
+// keeps one pace and runs only at the very end.
 export const RUNNERS = {
-  deer: { top: 9.8, steady: 7, wind: 30, heat: 92, cool: 210, sweat: 0.1, worn: 330 },
-  calf: { top: 8.8, steady: 6, wind: 20, heat: 70, cool: 210, sweat: 0.1, worn: 200 },
-  wolf: { top: 9.4, steady: 6.6, wind: 30, heat: 190, cool: 150, sweat: 0.4, worn: 900 },
+  deer: { top: 9.8, steady: 7, wind: 30, heat: 92, cool: 330, sweat: 0.1, worn: 330 },
+  calf: { top: 8.8, steady: 6, wind: 20, heat: 70, cool: 330, sweat: 0.1, worn: 200 },
+  wolf: { sprints: true, top: 9.4, steady: 6.6, wind: 30, heat: 190, cool: 150, sweat: 0.4, worn: 900 },
   person: { top: 8, steady: 6.6, wind: 26, heat: 210, cool: 120, sweat: 0.75, worn: 1500 },
 };
 export const fresh = (kind, { stout = 1 } = {}) => ({ kind, stout, wind: 1, heat: 0, worn: 0 });

@@ -78,6 +78,7 @@ export function menu(g) {
     },
     onPause: () => sound.mute(true),
     report: () => stage.report(),
+    doors: Friends.wanted() ? [] : [['Watch', () => g.watch.choose()]], // not among friends: their world does not stop for somebody who looks on
     test: Friends.wanted() ? undefined : () => g.tester,
     acts: [
       {

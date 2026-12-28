@@ -48,6 +48,10 @@ is never on the map and nothing says where it is.
 - `js/lads.js` is Dag and Fenn, two friends on the south shore of the lake. What stands there follows from how many days they have been there
   (`after`), what they do from the hour; nothing of it is saved. `lads.direct` lets a film ask for a moment. Their film is `film/lads.js`, its music
   `film/lads_sound.py`; `tools/film.mjs` takes it.
+- `js/cinema.js` (`g.cinema`, `g.films`) plays films live in the game: `js/films.js` lists them, `film/<name>.js` holds the shots, `film/sound/` their finished
+  sound (`tools/film-sound.mjs`). The sound leads and the picture follows. The game is set aside with `keep()` and comes back as it was; whoever was indoors
+  stands at the door. `tools/films.mjs` plays them as somebody would and checks both. `tools/film.mjs name live=1 look=2 size=390x844` shows stills as a phone has them;
+  a shot may have `tall: { ... }` for what is different upright. No video files are made any more (Reuben, 28 December 2026).
 - `js/homesteads/days.js` is the working day of a whole homestead, worked out together: whoever comes to a well or an oven that is taken waits, bread needs wood
   first, the floor is used as long as there is a rick. `js/homesteads/spots.js` says where each thing stands and how one gets there round the houses,
   `js/homesteads/work.js` draws what they work with. `js/homesteads/stock.js` is what they do for their animals and with barn, shed and henhouse. `js/offland.js` does the same for those who live alone: water from the nearest bank, sticks from the wood,
@@ -84,6 +88,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | What a blow meets, and how people fight | `base/solid.js`, `base/brawl.js`; a hurt leg is remembered there while the page is open, and is not saved yet | |
 | Many people fighting: the shield wall, who loses heart and runs, who lies there hurt and is carried off | `base/battle.js` (the rules, no drawing), `base/battlefield.js` (how it is seen: the nearest 64, 40 on a phone, have bodies and real blows, the others are drawn by a `Throng` and follow the same rules in simpler form) | started by `g.arena.start('uprising')` or `'army'`; anybody else makes a `Battle`, fills it with `add` and `wall`, or calls `uprising`, and hears of it by `onFell`, `onDies` and `onOver` |
 | The order of one frame, how fast time goes, the hour the sky shows | `frame.js` | calls `jumped()` after changing the hour, `dazzle()` after a doorway |
+| What is being watched | `js/watch.js` | `g.watch.on`; while it is true the traveller is wherever the camera's subject is, unseen, and nothing is saved |
 | Whose life one is living (`st.life`), and choosing it | `js/life.js`; each kind of life in `js/life/` | asks `g.life.now`: null for nobody in particular, else `{ kind, name, home, side }` |
 | What is heard | `hearing.js`, which tells `base/nature.js` what there is round the traveller | a part offers `spots()`: where its water is heard from. Whoever hammers or chops (`act`) is heard by itself |
 | Being somewhere else at once: `visit`, `soar`, `sleep`, `pass` | `going.js` | |
@@ -212,6 +217,10 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   somebody else's is stealing: they find it so, say so, and mind if they saw it. Taking rabbits or fish leaves fewer, until they have bred again (`st.book.game`).
 - `js/craft.js` is what hands can do: felling, fires, building, and what others then make of it. Where a drawn cabin may stand, and what it costs in wood and hours, is its `judge`; the outline is checked and roofed by `base/plan.js`, drawn by `base/shaped.js`. Cabins wear day by day (`#weather`, on `base/ruin.js`): faster in winter, slowly while the owner comes by, not at all where somebody lives. Robbers leave a mark first and burn days later; a war near by burns too. A cabin is never taken off the ledger for it: even a ruin can be raised again. `js/errands.js` is what people ask for. It holds several at once, each of its own kind: a new kind is a class with the parts listed at its top, and `js/bread.js` (on `js/story.js`, which has the people, their fires and what they say) is the one to copy. People may settle a mission before the player does: see `doer` in `js/caravan.js` and `js/bread.js`. `js/needs.js` is everything small that people by the road want, many at once; `js/sheds.js` the locked sheds, the keys to them, and who knows what is in them. What they are short of and what they do about it is `base/needs.js` and `base/folk.js`, and goes on without anybody there.
   An errand starts from something in the ledger that really happened, works on the one real thing there is (that load, that camp), and ends by itself when somebody else has settled it.
+- `js/watch.js` (`g.watch`) is Watch on the title and the pause menu: it shows a scene after another, the camera following by itself. The game is set aside
+  while it is on (`saved()`, `recall()`; `shell.ready` is false, so nothing is kept) and comes back as it was. `js/watch/scenes.js` holds the scenes, how one
+  is written stands at the top of `js/watch.js`; one whose `if` says no, or whose `set` finds nobody, is passed over. Every line a scene says is read from the
+  world as it is then. The films of `js/films.js` stand in the same list.
 - `js/life.js` is who one is. A kind of life is a class with the parts listed at its top; `js/life/fisher.js` is the one to copy. Beginning one lives through up to 24 worlds
   (`js/life/seek.js`) and takes the one whose trade, robberies and hunger make the best story for it. A life uses what is really there: the driver, the cart, the store.
 - `base/ledger.js` (`st.book`) is what never gets forgotten: deeds, felled trees, buildings, a summary of each square of country.

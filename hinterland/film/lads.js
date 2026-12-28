@@ -290,7 +290,15 @@ export const shots = [
   },
 ];
 // The name comes up over the last of the night (the film is 72.4 s long) and outlasts the picture by a moment.
-const name =
-  "drawtext=font='Liberation Serif':text='T H E   L A D S':fontsize=h/9:fontcolor=0xf4ead2:x=(w-tw)/2:y=h*.42:" +
-  "alpha='min(clip((t-67.4)/1.4,0,1),clip((72.3-t)/.5,0,1))'";
-export const cut = { fade: { evening: 0.6, lights: 0.8 }, in: 1, out: 1.6, grade: name };
+export const cut = {
+  fade: { evening: 0.6, lights: 0.8 },
+  in: 1,
+  out: 1.6,
+  words: [{ text: 'The Lads', size: 0.111, y: 0.42, from: 67.4, to: 72.3, in: 1.4, out: 0.5 }],
+};
+export const title = 'The Lads';
+export const sound = () => import('./sound/lads.js');
+export const credits = [
+  'Guitar, fiddle and cello: recordings from tonejs-instruments by Nicholaus P. Brosowsky, CC BY 3.0, tuned and filtered',
+  'Sounds: Kenney and authors on OpenGameArt and Freesound, CC0',
+];

@@ -344,8 +344,8 @@ export class People {
         }
         if (camp) camps.push({ x: cx, y: up(cx, cz), z: cz });
         const cart = ['trade', 'aid', 'founding', 'mend'].includes(c.kind),
-          donkey = cart && !!this.donkeys?.(c);
-        const rig = cart && !donkey && carts.length < 10 ? {} : null; // whoever pulls it has the shafts of this very cart in hand
+          rig = cart && carts.length < 10 ? {} : null,
+          donkey = !!rig && !!this.donkeys?.(c);
         c.who.forEach((id, i) => {
           const p = s.people[id];
           if (!p) return;
@@ -371,18 +371,13 @@ export class People {
             gear: armed || p.job === 'guard' ? GEAR.spear : cart && i === 0 ? GEAR.none : GEAR.pack,
             party: c,
             doing: c.kind,
-            hauls: i === 0 ? rig : null, // the hands are on its shafts
+            hauls: i === 0 && !donkey ? rig : null, // the hands are on its shafts, where no donkey is between them
           });
         });
-        if (cart && carts.length < 10) {
+        if (rig) {
           const out = -0.35 + 0.8 * side,
             stands = camp ? { x: cx + 2.6, z: cz + 1 } : null;
-          carts.push(
-            Object.assign(
-              rig ?? {},
-              cartAt(`${world.set.name ?? ''} cart ${c.id}`, w, out, up, { donkey, camp: stands }),
-            ),
-          );
+          carts.push(Object.assign(rig, cartAt(`${world.set.name ?? ''} cart ${c.id}`, w, out, up, { donkey, camp: stands }))); // prettier-ignore
         }
       }
     }

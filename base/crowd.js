@@ -913,11 +913,11 @@ export class Crowd {
       k.sit += (p.sit * still - k.sit) * e(3);
       k.look += (Math.max(-1.1, Math.min(1.1, p.look ?? 0)) - k.look) * e(4);
       A.setXYZW(n, k.x - eye.x, k.y - eye.y, k.z - eye.z, tall);
-      H.setXYZW(n, k.yaw, k.ph, k.go, this.moves ? (p.build ?? 0) : (p.stoop ?? 0));
+      H.setXYZW(n, k.yaw, this.moves ? 0 : k.ph, k.go, this.moves ? (p.build ?? 0) : (p.stoop ?? 0));
       D.setXYZW(
         n,
         k.work,
-        this.moves ? 0 : k.sit, // with movements of their own: which hands are closed, see #things
+        k.sit,
         (this.moves && k.sit > 0.5 && p.gear !== GEAR.sword && p.gear !== GEAR.drum ? -1 : (p.gear ?? -1)) +
           (p.wear ?? 0),
         (p.id * 0.618) % 1,
@@ -942,7 +942,7 @@ export class Crowd {
           }
         }
         k.mover.show(this.moves, p, k.go * 1.35 * tall, dt, this.stage.U.uTime.value, o.pose, n * PARTS * 8);
-        if (held) this.#things(k, tall, D, n);
+        if (held) this.#things(k, tall, D, H, n);
       }
       this.n++;
     }
@@ -960,7 +960,7 @@ export class Crowd {
       for (const [id, k] of this.known) if (k.seen < this.tick - 200) this.known.delete(id);
   }
   // What somebody holds, out in the world; and it is then no longer part of their body's shape.
-  #things(k, tall, D, n) {
+  #things(k, tall, D, H, n) {
     const { busy: B, p } = k,
       c = Math.cos(k.yaw) * tall,
       s = Math.sin(k.yaw) * tall,
@@ -978,7 +978,7 @@ export class Crowd {
     // a hoe or a basket that is held for real, or was put away for now
     if (k.has && k.sit <= 0.5 && (p.gear === GEAR.tool || p.gear === GEAR.basket)) gear += -1 - p.gear;
     D.setZ(n, gear);
-    D.setY(n, (B.shut[0] ? 1 : 0) + (B.shut[1] ? 2 : 0));
+    H.setY(n, (B.shut[0] ? 1 : 0) + (B.shut[1] ? 2 : 0)); // which hands are closed
   }
   // Somebody as something that can be hit, as they were drawn last; null for whoever is not drawn, or has no pose of their own.
   solid(id) {

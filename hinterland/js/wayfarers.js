@@ -285,8 +285,8 @@ export class Wayfarers extends Part {
       }
       const wide = p.kind === 'host' ? 3 : p.men.length > 5 ? 2 : 1,
         cart = p.kind === 'cart',
-        donkey = cart && pulls(p),
-        rig = cart && !donkey ? {} : null; // whoever pulls it has the shafts of this very cart in hand
+        rig = cart ? {} : null,
+        donkey = cart && pulls(p);
       men.forEach((m, i) => {
         const row = Math.floor(i / wide),
           back = row * 1.7 + (cart && i > 0 ? 2.6 : 0) + (donkey ? (i ? LONG : 0.35) : 0),
@@ -299,13 +299,11 @@ export class Wayfarers extends Part {
           z: w.z - fz * back + fx * out,
           yaw: w.yaw,
           gear: cart && i === 0 ? GEAR.none : this.#dress(m, p).gear,
-          hauls: i === 0 ? rig : null,
+          hauls: i === 0 && !donkey ? rig : null, // the hands are on its shafts, where no donkey is between them
         });
       });
       if (cart)
-        carts.push(
-          Object.assign(rig ?? {}, cartAt(`road ${p.id}`, w, -0.35 + 0.9 * side, this.up, { donkey })),
-        );
+        carts.push(Object.assign(rig, cartAt(`road ${p.id}`, w, -0.35 + 0.9 * side, this.up, { donkey })));
     }
     for (const g of trade.s.gangs) {
       // at home, round their fire

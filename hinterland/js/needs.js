@@ -68,6 +68,14 @@ const WHY = {
       `The bees went off last week. They just went, all together, like people leaving a wedding. I need ${n}, until I find some new ones.`,
     n => `I have to be nice to somebody on market day. It will take ${n}.`,
   ],
+  wax: [
+    n =>
+      `I do my sewing at night, and I have begun to sew by feel. There are two left sleeves now. ${cap(n)}, for candles.`,
+    n =>
+      `There is a hole in the boat. It is a small hole. It is a small boat, too. ${cap(n)} would settle it.`,
+    n =>
+      `Somebody has died, and there ought to be a light in the window until morning. I said I would see to it. I need ${n}.`,
+  ],
   mushrooms: [
     n => `I used to know where they grow. I told somebody. Now I need ${n}.`,
     n => `${cap(n)}. Brown ones. If they are red with spots, then no, thank you, we have done that.`,
@@ -151,7 +159,7 @@ export class Wants {
     if (N && !N.asked) {
       N.asked = true;
       const V = this.g.village;
-      N.makes = n => this.g.yard?.makes(n.id) ?? null;
+      N.makes = n => ({ ...this.g.yard?.makes(n.id), ...this.g.bees?.makes(n.id) });
       if (V?.sets) {
         N.ask = (n, kind) => V.sets(n.id, kind);
         N.keyless = n => !!V.keys && LOCKED.includes(n.id); // they lose keys of their own there

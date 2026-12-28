@@ -28,6 +28,7 @@ export const GOODS = {
   milk: { one: 'a jug of milk', many: 'jugs of milk', coin: 1, use: 0.05, farm: 6, town: 1, share: 0.5, spoils: 0.4, asks: [1, 2, 3] }, // prettier-ignore
   cheese: { one: 'a cheese', many: 'cheeses', coin: 4, use: 0.02, farm: 1.6, town: 0.5, share: 0.4, spoils: 0.01, asks: [1, 2, 3] }, // prettier-ignore
   honey: { one: 'a jar of honey', many: 'jars of honey', coin: 5, use: 0.01, farm: 0.6, town: 0.6, share: 0.25, spoils: 0, asks: [1, 1, 2] }, // prettier-ignore
+  wax: { one: 'a cake of wax', many: 'cakes of wax', coin: 4, use: 0.008, farm: 0.4, town: 0.3, share: 0.25, spoils: 0, asks: [1, 1, 2] }, // prettier-ignore
   mushrooms: { one: 'a mushroom', many: 'mushrooms', coin: 1, use: 0.04, farm: 1, town: 5, share: 0.35, spoils: 0.2, asks: [6, 8, 10] }, // prettier-ignore
 };
 export const SMALL = Object.keys(GOODS),

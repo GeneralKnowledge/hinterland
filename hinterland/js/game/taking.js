@@ -102,6 +102,7 @@ export function taking(g) {
       ...g.creed.hands(st),
       ...g.yard.hands(st),
       ...g.wild.hands(st),
+      ...g.bees.hands(st),
     ])
       if (o.d < best) {
         best = o.d;

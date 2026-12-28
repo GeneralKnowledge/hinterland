@@ -8,7 +8,7 @@ import { wind } from '../asking.js';
 const many = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`,
   up = s => s[0].toUpperCase() + s.slice(1),
   GOODS = { grain: 'grain', flour: 'flour', bread: 'bread', meat: 'fish and meat', food: 'food', eggs: 'eggs', milk: 'milk', cheese: 'cheese', wool: 'wool', herbs: 'flowers and mushrooms' }, // prettier-ignore
-  BEASTS = { cow: ['a cow', 'cows'], goat: ['a goat', 'goats'], sheep: ['a sheep', 'sheep'], hen: ['a hen', 'hens'], cock: ['a cock', 'cocks'], chick: ['a chick', 'chicks'], kid: ['a kid', 'kids'], lamb: ['a lamb', 'lambs'], dog: ['a dog', 'dogs'], cat: ['a cat', 'cats'] }; // prettier-ignore
+  BEASTS = { cow: ['a cow', 'cows'], donkey: ['a donkey', 'donkeys'], goat: ['a goat', 'goats'], sheep: ['a sheep', 'sheep'], hen: ['a hen', 'hens'], cock: ['a cock', 'cocks'], chick: ['a chick', 'chicks'], kid: ['a kid', 'kids'], lamb: ['a lamb', 'lambs'], dog: ['a dog', 'dogs'], cat: ['a cat', 'cats'] }; // prettier-ignore
 const beast = (k, n = 1) => BEASTS[k] && (n > 1 ? `${n} ${BEASTS[k][1]}` : BEASTS[k][0]),
   of = e =>
     e.what === 'coin' ? many(e.n, 'coin') : (beast(e.what, e.n) ?? `some ${GOODS[e.what] ?? 'food'}`);

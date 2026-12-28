@@ -11,15 +11,16 @@ import { hash, smooth } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
 import { YEAR } from 'base/world.js';
 import { Leaf } from 'base/leaf.js';
+import { pulls } from './wayfarers.js';
 import { PRICE } from 'lives/animals.js';
 import { setting as valley } from 'valley/js/folk.js';
 import { sample, water } from './map.js';
 
 const LANDS = [['sand', 'sands'], ['vale', 'vale'], ['wood', 'woods']], // prettier-ignore
   // Where little grows there is nothing for cows and sheep.
-  GREEN = ['hen', 'cock', 'chick', 'cow', 'goat', 'sheep', 'dog', 'cat'],
-  DRY = ['hen', 'cock', 'chick', 'goat', 'dog', 'cat'],
-  STRAYS = ['cow', 'goat', 'sheep', 'dog', 'cat'],
+  GREEN = ['hen', 'cock', 'chick', 'cow', 'goat', 'sheep', 'donkey', 'dog', 'cat'],
+  DRY = ['hen', 'cock', 'chick', 'goat', 'donkey', 'dog', 'cat'],
+  STRAYS = ['cow', 'donkey', 'goat', 'sheep', 'dog', 'cat'],
   MOST = 16, // that the traveller can look after
   HEARD = 45,
   up = s => s[0].toUpperCase() + s.slice(1);
@@ -64,7 +65,7 @@ export class Keeping {
       dx = b.x - eye.x,
       dz = b.z - eye.z,
       d = Math.hypot(dx, dz),
-      far = { crow: 90, cow: 60, bark: 60, dog: 45 }[what] ?? 16;
+      far = { crow: 90, donkey: 80, cow: 60, bark: 60, dog: 45 }[what] ?? 16;
     if (d < 4 * far) cry(this.g.sound, what, b.seed, 1 / (1 + (d / far) ** 2), Math.sin(Math.atan2(dx, -dz) + eye.yaw) * 0.7); // prettier-ignore
   }
 
@@ -99,7 +100,7 @@ export class Keeping {
           key,
           raw: o,
           bad,
-          mark: o.mark ?? (['cow', 'goat', 'sheep'].includes(o.kind) ? Math.floor(own(`${key} ${o.house}`, 41) * 16) : -1), // prettier-ignore
+          mark: o.mark ?? (['cow', 'goat', 'sheep', 'donkey'].includes(o.kind) ? Math.floor(own(`${key} ${o.house}`, 41) * 16) : -1), // prettier-ignore
         }))
         .filter(o => !away.has(o.id));
     this.lists.set(key, { raw, turn: this.turn, list });
@@ -131,6 +132,7 @@ export class Keeping {
       v,
       this.yards(),
       this.s.away.map(o => this.#loose(o)),
+      this.#team(),
     );
     // Whoever is led has moved, and stays there when let go.
     for (const o of this.s.away) {
@@ -154,6 +156,17 @@ export class Keeping {
   #leader(o) {
     const w = this.#with.get(o.id);
     return w ? w() : o.led === 'you' ? this.g.st : null;
+  }
+  // The donkeys before the carts on the roads, and those that traders and couriers lead: anybody may add to `teams`, functions that give
+  // [{ id, x, y, z, yaw, gear: 'collar', 'pack' or null, rest: true while it stands and eats }], where they are at this moment.
+  teams = [];
+  #team() {
+    const { g } = this,
+      l = this.teams.flatMap(f => f());
+    for (const { people } of g.folk()) people.donkeys ??= pulls;
+    for (const c of [...(g.roads.carts ?? []), ...g.folk().flatMap(p => p.people.carts ?? [])])
+      if (c.beast) l.push(c.beast);
+    return l;
   }
   #loose(o) {
     return { ...o, led: () => this.#leader(o) };
@@ -308,6 +321,10 @@ export class Keeping {
       far = this.farm.land.dark() > 0.5 ? 8 : 26,
       w = this.#place(o.key ?? o.from.key)?.h.world;
     return crowd.list.some(q => q.world === w && !q.dead && Math.hypot(q.x - st.x, q.z - st.z) < far);
+  }
+  // The same for whatever else is taken in the place of that key.
+  sees(key) {
+    return this.#seen({ key });
   }
   // The traveller takes it along, with or without leave.
   take(id, { coin = 0 } = {}) {

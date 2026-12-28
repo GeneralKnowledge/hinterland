@@ -69,7 +69,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `needs.js`, `folk.js` | What every place is short of, with prices that follow it, and who asks a stranger for it; a few people in each, what they have at home, what they hide, who knows of it, and what they do when nobody is looking, by need, chance, risk and whose it is. A new good is one line in `GOODS`. Off until a game's net says `needs: true` |
 | `standing.js` | What great powers make of the player, and of the player's friends |
 | `doer.js`, `homestead.js`, `splash.js` | Somebody watched from close by, with a face and things in the hand (`DOES`: what they can do); a cabin in stages, landing stage, garden, brewing, baskets, tools; rings and drops on water |
-| `works.js` | Things built by hand, in stages: fire, cabin, a place to brew, farm, house, bridge; and camps, wrecks and stumps |
+| `works.js` | Things built by hand, in stages: fire, cabin, a place to brew, a shrine, farm, house, bridge; and camps, wrecks and stumps |
 | `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
 | `leaf.js` | A page of text over a paused game |
 | `bodies.js` | How animals look and are put together: deer, wolves, cows, goats, sheep, dogs, cats, hens, chicks, mice, owls, bats, squirrels, bears. A new kind is one entry in `KINDS`. Many at once, three draw calls for each kind |

@@ -69,7 +69,7 @@ export class People {
   }
   // A place to be, for someone doing something during one stretch of the day.
   // to: which house they have gone to see somebody at; side: of its door, -1 or 1. Comes back as [x, z, whether it is work, what they look at].
-  #spot(p, h, doing, k, { to = 0, side = 0 } = {}) {
+  #spot(p, h, doing, k, { to = 0, side = 0, round = null } = {}) {
     const r = i => hash(p.id, k, 880 + i),
       a = r(1) * 6.283;
     switch (doing) {
@@ -135,7 +135,7 @@ export class People {
       // A few of them in a ring at the edge of the clearing, each looking to the middle. to: which ring; side: the how many-th of how many, as a part of 1.
       case 'gathering': {
         const c = side * 6.283,
-          m = open(h, to),
+          m = round ? [round[0] - h.x, round[1] - h.z] : open(h, to), // round: a place of their own
           q = 2.6;
         return [m[0] + Math.cos(c) * q, m[1] + Math.sin(c) * q, 0, m];
       }

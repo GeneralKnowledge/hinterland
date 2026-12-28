@@ -4,11 +4,12 @@
 import { Vector3, Mesh } from 'base/vendor/three.module.min.js';
 import { arrow } from './arms.js';
 const FALL = 9.8,
-  MOST = 14, // how many there are before the oldest is used again
+  MOST = 24, // how many there are before the oldest is used again
   STAYS = 45;
 export class Arrows {
-  constructor(stage, mat, { stops, people, onHit }) {
-    Object.assign(this, { stage, stops, people, onHit, next: 0 });
+  // onTouch(t, o): one has met somebody (People.touch); gives 'stick', 'bounce' or 'gone'. Without people.touch() onHit is asked when one gets there.
+  constructor(stage, mat, { stops, people, onHit, onTouch }) {
+    Object.assign(this, { stage, stops, people, onHit, onTouch, next: 0 });
     this.shapes = [arrow(), arrow(true)];
     const make = () => {
       const o = { x: 0, y: 0, z: 0, mesh: new Mesh(this.shapes[0], mat), left: 0 };
@@ -46,7 +47,16 @@ export class Arrows {
   // from { x, y, z }, aim { yaw, pitch }. mark: one of marks(), or null. sure: whether it goes where it is meant to.
   shoot(from, { yaw, pitch }, mark, { speed, hurt, bolt, sure = true }) {
     const o = this.list[this.next++ % MOST];
-    Object.assign(o, from, { left: STAYS, stuck: false, hurt, yaw, mark: sure ? mark : null, t: 0 });
+    Object.assign(o, from, {
+      left: STAYS,
+      stuck: false,
+      hurt,
+      yaw,
+      bolt: !!bolt,
+      mark: sure ? mark : null,
+      t: 0,
+    });
+    o.on = o.spin = null;
     o.mesh.geometry = this.shapes[+!!bolt];
     if (mark) {
       const off = sure ? 0 : (Math.random() < 0.5 ? -1 : 1) * (0.7 + 0.5 * Math.random()),
@@ -76,11 +86,55 @@ export class Arrows {
     o.mesh.visible = true;
     o.mesh.quaternion.setFromUnitVectors(this.y, this.v.set(o.vx, o.vy, o.vz).normalize());
   }
+  // It has met somebody. Whether it goes no further.
+  #met(o, t) {
+    const v = Math.hypot(o.vx, o.vy, o.vz) || 1,
+      way = [o.vx / v, o.vy / v, o.vz / v],
+      what = this.onTouch(t, o, way);
+    o.mark = null;
+    Object.assign(o, { x: t.hit.x, y: t.hit.y, z: t.hit.z });
+    if (what === 'bounce') {
+      const back = -(0.08 + 0.1 * Math.random());
+      o.vx = o.vx * back + (Math.random() - 0.5) * 3;
+      o.vz = o.vz * back + (Math.random() - 0.5) * 3;
+      o.vy = 1.5 + 2 * Math.random();
+      o.spin = 14 + 10 * Math.random();
+      o.left = 12;
+      return true;
+    }
+    const crowd = t.of.crowd,
+      deep = o.bolt ? 0.28 : t.hit.part === 'shield' ? 0.6 : 0.56,
+      fixed =
+        what === 'stick' &&
+        crowd.fix(
+          t.who.id,
+          t.hit.part,
+          t.hit.side,
+          { x: o.x - way[0] * deep, y: o.y - way[1] * deep, z: o.z - way[2] * deep },
+          way,
+        );
+    if (fixed) o.on = { crowd, id: t.who.id, ...fixed };
+    else {
+      o.left = 0;
+      o.mesh.visible = false;
+    }
+    return true;
+  }
   update(dt) {
     for (const o of this.list) {
       if (!(o.left > 0)) continue;
       if ((o.left -= dt) <= 0) {
         o.mesh.visible = false;
+        continue;
+      }
+      if (o.on) {
+        // it goes along with whoever it is stuck in
+        const s = o.on.crowd.stuck(o.on.id, o.on);
+        o.mesh.visible = !!s;
+        if (s) {
+          Object.assign(o, { x: s.x, y: s.y, z: s.z });
+          o.mesh.quaternion.setFromUnitVectors(this.y, this.v.set(...s.way).normalize());
+        }
         continue;
       }
       if (o.stuck) continue;
@@ -96,19 +150,32 @@ export class Arrows {
         n = Math.max(1, Math.ceil((dt * Math.hypot(o.vx, o.vy, o.vz)) / 0.5)),
         h = (arrives ? Math.max(0, o.due - o.t) : dt) / n;
       for (let i = 0; i < n && !o.stuck; i++) {
+        const was = [o.x, o.y, o.z];
         o.x += o.vx * h;
         o.y += o.vy * h - (FALL / 2) * h * h;
         o.z += o.vz * h;
         o.vy -= FALL * h;
+        if (!o.spin && this.onTouch && this.people.touch) {
+          const t = this.people.touch(was, [o.x, o.y, o.z]);
+          if (t && this.#met(o, t)) break;
+        }
         if (o.t + i * h > 0.03 && this.stops(o.x, o.y, o.z)) o.stuck = true;
       }
       o.t += dt;
+      if (o.on || !(o.left > 0)) continue;
+      if (o.spin) {
+        o.mesh.rotateX(o.spin * dt);
+        if (o.stuck) o.spin = null;
+        continue;
+      }
       this.#show(o);
       if (o.stuck) {
         // in it, not in front of it
         const v = this.v;
         for (const k of ['x', 'y', 'z']) o[k] -= v[k] * 0.45;
-      } else if (arrives) {
+      } else if (arrives && m.of?.crowd?.moves)
+        o.mark = null; // it goes past them
+      else if (arrives) {
         o.left = this.onHit(o.mark, Math.atan2(-o.vx, -o.vz), o.hurt) ? 0 : o.left;
         o.mark = null;
         if (!o.left) o.mesh.visible = false;

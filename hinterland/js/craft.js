@@ -62,6 +62,7 @@ export class Craft {
       bite: (b, n) => g.fight.bitten(b, n * (g.st.sword === 2 ? 0.8 : 1)),
     };
     g.woods.wild.hunt = beasts.hunt;
+    g.smalls.hunt = beasts.hunt;
     beasts.onRush = () => g.sound.whoosh?.();
   }
   get day() {
@@ -121,7 +122,7 @@ export class Craft {
       { roads, one } = this.g,
       at = o => Math.hypot(o.x - st.x, o.z - st.z),
       me = 'you';
-    for (const b of [...this.beasts.dead, ...this.g.woods.wild.dead])
+    for (const b of [...this.beasts.dead, ...this.g.woods.wild.dead, ...this.g.smalls.dead])
       if (b.meat && at(b) < 2.6)
         l.push({
           d: at(b) * 0.5,

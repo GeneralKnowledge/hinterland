@@ -127,8 +127,13 @@ export function frame(g) {
     craft.update(dt, { day: how.day, playing: playing && !g.flight.on && !inside() });
     for (const p of folk())
       if (!deep && (!room || p === vale)) p.update(dt, g.flight.on ? { ...how, playing: false } : how);
-    if (deep || room || g.flight.lift > 250) g.yard.hide();
-    else g.yard.update(dt * Math.min(rate, 3), v);
+    if (deep || room || g.flight.lift > 250) {
+      g.yard.hide();
+      g.smalls.hide();
+    } else {
+      g.yard.update(dt * Math.min(rate, 3), v);
+      g.smalls.update(dt * Math.min(rate, 3), st, v);
+    }
     const was = stage.exposure;
     stage.light(now, dt, { inside: Math.max(look.inside, 0.6 * look.shade), storm: air.storm });
     if (deep)

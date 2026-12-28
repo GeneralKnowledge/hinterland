@@ -675,7 +675,8 @@ export class Crowd {
             k.mover.hands = (M, a, dt) => {
               const { mover: m } = k;
               k.has = holding(k.p, k.go * 1.35, m.busy > 0 ? '' : m.now, m.busy > 0 ? undefined : m.does);
-              k.busy.pose(M, a, dt, k.has, k.p, k);
+              const { eye } = this.stage;
+              k.busy.pose(M, a, dt, k.has, k.p, k, Math.hypot(k.x - eye.x, k.z - eye.z));
             };
             k.mover.second = (M, a, dt, out, o) => k.busy.second(M, a, dt, out, o, k.p, k.mover);
           }

@@ -82,9 +82,28 @@ export class AtWork {
     this.by = [0, 0, 0];
   }
   // M: the Moves, a: the pose, about to be written out. how: as holding() gave it. p: the person, k: where they are drawn { x, y, z, yaw }.
-  pose(M, a, dt, how, p, k) {
+  // far: how far off they are. Somebody who stands and works is only worked out every second or third time from there; in between they stay as they were.
+  pose(M, a, dt, how, p, k, far = 0) {
     const { w } = this,
-      name = how && (how.use ?? how.led ?? how.down);
+      name = how && (how.use ?? how.led ?? how.down),
+      every = far < 18 || !how || USES[how.use]?.walks ? 1 : far < 35 ? 2 : 3;
+    this.owed = (this.owed ?? 0) + dt;
+    if (
+      every > 1 &&
+      name === this.name &&
+      this.since > 0.4 &&
+      this.was &&
+      (this.turns = (this.turns ?? w.id) + 1) % every
+    )
+      return a.set(this.was);
+    dt = this.owed;
+    this.owed = 0;
+    this.was = null;
+    this.#work(M, a, dt, how, name, p, k);
+    if (every > 1) (this.was = this.kept ??= new Float32Array(a.length)).set(a);
+  }
+  #work(M, a, dt, how, name, p, k) {
+    const { w } = this;
     this.list = [];
     this.shut = [false, false];
     if (!how) {

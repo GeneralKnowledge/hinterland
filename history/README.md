@@ -28,7 +28,35 @@ and changes nothing there. It is a map, not a place to walk in.
   marriages, not a number that stands for them. That is how this tool works, and asks nothing of the game: there people are somebody, a number, or a figure
   in the crowd (`hinterland/DECISIONS.md`). Whoever brings a world into the game may count most of its people as numbers and keep the records of a few.
 
-## What 24 worlds say (28 December 2026, worlds 1 to 24, 32 km across, 150 years)
+## Farms, markets and silver (version 3, 28 December 2026)
+
+Reuben asked for the way trade worked "back in the day": people in farmhouses outside the town who sell at its market, towns that send food on to cities, fish huts that do the
+same, and money for ploughs, rods and clothes; and not so harsh that a bad day starves anybody or the economy falls to the floor.
+
+- **Farmhouses and fish huts** (`why` is `farm` or `fishery`, both `STEAD`) hold about three families. Families of a town of 35 people or more go there when its own good fields run out, or for better water. Each sells
+  what it doesn't need at one `market` and buys tools, clothes, pots and salt there. Its people look for husbands and wives there too, and those it has no room for move there.
+- **Towns** pass food on to whoever needs it more. `sold` is what a place sent out in the last year: `[to, which goods, how much]`.
+- **Silver** (`coin`) comes in with people from beyond the map, 10 a head, and is never made or lost: it only changes hands. Prices follow how much there is. Whoever lacks it barters for most of what is needed, so a
+  shortage slows trade and doesn't stop it. Farms pay rent and market dues; without that, all silver ended up on the farms and towns shrank by a third.
+- **Tools** wear out by trade (`KIT`). Without good ones fields, water and woods give up to a quarter less.
+- **Hunger**: grain keeps better, everybody eats a little less in a lean year, half of a shortage is shared by all, dear bread means fewer births, and deaths begin only when a third or more is missing.
+
+Worlds 1 to 24, 32 km across, year 150:
+
+| | Before | Now |
+| --- | --- | --- |
+| People | 7,460 | 8,490 |
+| Largest place | 446 | 669 |
+| Worlds with a place above 550 at the end / at some time | 8 / 12 | 14 / 19 |
+| Farmhouses and fish huts | none | 94 and 29, with 16% of everybody |
+| Deaths from hunger, of all deaths | 12% | 3% |
+| Towns of 200 or more short of a tenth of their food | 12% | 4% |
+| Food that places of 60 or more get from their farms and fish huts | none | 26% |
+| Largest fall in people over any 5 years, whole world | 9% | under 1% |
+
+Single places still fail: 45% of those that ever stood 30 years are gone. A whole world going under has not been seen, so it may now be a little too safe. Worlds kept by version 2 open, and go on under these rules.
+
+## What 24 worlds said before farms and markets (version 2, 28 December 2026, worlds 1 to 24, 32 km across, 150 years)
 
 - **Where towns grow.** Of the 155 places with 200 people or more, 89% are by a large river and 99% have fresh water within 400 m. Of any land with water in reach, 10%
   and 44% are. Around them 82% of the ground is good soil, against 54%. Nothing tells them to; families look for those things.
@@ -73,7 +101,7 @@ A year: weather, arrivals, work, trade, eating, births and deaths, weddings, who
 - Stone makes large places healthier and slower to burn, so they can grow further.
 - From outside the map come only the weather, the arrivals and the reasons for them.
 
-## The record (`version` 2)
+## The record (`version` 3)
 
 Agreed with the thread that designs Hinterland's people. Index 0 of every list is empty: 0 means none or not known. Ids are never reused, the dead stay.
 
@@ -81,7 +109,7 @@ Agreed with the thread that designs Hinterland's people. Index 0 of every list i
 | --- | --- |
 | `people` | id, name, line (family name), folk, sex, born, died, of, father, mother, wed `[who, from, until, why]`, homes `[household, from]`, came (the event that brought them) |
 | `houses` | id, line, folk, place, trade, wealth, from (household it split from), since, end, in (members), moves `[year, place, how, event]` |
-| `places` | id, name, at (cell), folk, by, mother, since, end, event, and `rows`, one a year: people, births, deaths, arrivals, leavers, children, adults, old, households, main trade, trade, wall (0 to 2), keep (0 to 2), ruler, % built in stone, guards |
+| `places` | id, name, at (cell), folk, by, mother, since, end, event, and `rows`, one a year: people, births, deaths, arrivals, leavers, children, adults, old, households, main trade, trade, wall (0 to 2), keep (0 to 2), ruler, % built in stone, guards. Also `market`, `coin` and `sold` (above) |
 | `things` | mill, smithy, inn, market, graves, bridge, fence, wall, hold, castle: place, cell, built, by, owner, holder, worker, end |
 | `posts` | leader: place, who, from, until, event |
 | `debts` | grain between places: by, to, n, year, paid, soured |

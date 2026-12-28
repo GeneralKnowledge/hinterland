@@ -82,12 +82,14 @@ def one(x, lo, hi, fade=0.03, peak=0.8):
     return x * peak / np.max(np.abs(x))
 
 
-O, F = 'opengameart/', 'freesound/'
+O, F, I = 'opengameart/', 'freesound/', 'impact-sounds/footstep_'
 leaf = [read(O + f'leaves-{i}') for i in (1, 2, 3, 4, 5)]
+# These are leaves being trodden on. Wind makes no crunch: the sharp moments are pressed flat before anything is woven from them.
+leaf = [even(even(x, 0.012, 30), 0.05, 6) for x in leaf]
 leaf = [x / np.sqrt(np.mean(x * x)) for x in leaf]
 loops = {
     'wind': rms(even(seam(band(read(O + 'wind-4'), 60, 1500), 13, 1.5)), -20),
-    'leaves': rms(even(band(weave(leaf, 13, 0.42, 0.085, (0.55, 1.0)), 250, 3800, 0.7), 1.0), -20),
+    'leaves': rms(even(band(weave(leaf, 13, 0.7, 0.09, (0.5, 0.8)), 250, 2600, 0.7), 1.0), -20),
     'brook': rms(even(band(weave([read(O + 'water_flow-1')], 13, 1.6, 0.85, (0.78, 1.02)), 150, 5200), 0.8), -20),
     'river': rms(even(band(weave([read(O + 'water_flow-2')], 13, 3.0, 1.7, (0.72, 0.95)), 90, 3800, 0.5), 0.8), -20),
     'fall': rms(even(band(weave([read(O + 'water_flow-3')], 11, 2.8, 1.2, (0.42, 0.6)), 50, 2600, 0.6)), -20),
@@ -110,6 +112,11 @@ ones = {
     'frog': [one(read(O + f'frog-{i}'), 200, 5000) for i in (1, 2)],
     'wave': [one(read(O + f'ocean_wave-{i}'), 80, 2400, 0.4) for i in (1, 2, 3, 4)],
     'hammer': [one(read(O + f'hammer-{i}'), 100, 6000) for i in (1, 2, 5)],
+    # Steps, all without an edge: on grass and fallen leaves, on trodden earth, in shallow water; and a few leaves that shift under the foot.
+    'grass': [one(read(I + f'grass_00{i}')[:int(0.45 * RATE)], 70, 1500, 0.012) for i in range(5)],
+    'earth': [one(read(I + f'carpet_00{i}'), 60, 1100, 0.01) for i in range(5)],
+    'splash': [one(read(O + f'splash-{i}'), 120, 2200, 0.03) for i in (1, 2, 4, 5)],
+    'rustle': [one(cut(leaf[k], a, a + 0.4), 500, 2600, 0.13) for k, a in ((0, 0.2), (1, 0.9), (2, 0.2), (3, 0.6), (3, 1.4), (4, 0.7))],
     'chop': [one(read(O + f'wood_chop-{i}'), 80, 6000) for i in (3, 4)],
 }
 

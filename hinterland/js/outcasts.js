@@ -3,7 +3,7 @@
 // lives/law.js's; here they have a body, a day and a voice. Where they camp is any [x, z] that glade() offers: whoever knows of caves or dens can add those.
 import { GEAR } from 'base/crowd.js';
 import { site } from 'base/bands.js';
-import { dens } from 'base/works.js';
+import { dens } from 'base/camp.js';
 import { bearing } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
 import { DAY } from './peoples.js';

@@ -7,11 +7,13 @@
 // who   { seed, trade, means 0..1, heads, kids, babes, old, faith (a key of SHRINE in homely.js, or null), sand: a dry warm country, years: how long they
 //         have lived here, season 0 spring … 3 winter, lit: a fire and lights burn, short 0..1: how hungry they are, lost: how many they buried, dyes,
 //         sign, worn 0..1 how far the house itself has gone, women: how many of the grown are, if that is known }
+// A room of a larger house (chambers.js) also has use: one of USES below, ways: further doorways to keep free, and thin: which of its walls are between rooms.
 // plan  { items, spots: where people cook, sit, sleep and work, route(from, to): the way there on foot, start: just inside the door, lamps: [[x, y, z, strength]…], room, who }
 import { hash } from './random.js';
 import * as F from './furniture.js';
 import * as M from './homely.js';
-import { antlers } from './goods.js';
+import { antlers, stick } from './goods.js';
+import { IRON, STONE, WOOD } from './homes.js';
 
 const { hypot, atan2, sin, cos, min, max, floor, round, abs, PI, sqrt } = Math,
   { put } = F,
@@ -254,6 +256,14 @@ const PIECES = {
   woodpile: { w: 0.95, d: 0.45, draw: (b, k) => M.woodpile(b, k, 0.9, 0.4 + 0.4 * k) },
   basket: { w: 0.46, d: 0.46, draw: (b, k, h) => M.fruitBasket(b, fruit(h, k), k) },
   crates: { w: 1.2, d: 0.6, draw: (b, k) => M.crates(b, k) },
+  washstand: { w: 0.6, d: 0.45, draw: washstand },
+  stool: { w: 0.42, d: 0.42, draw: (b, k) => F.stool(b, k) },
+  chair: { w: 0.55, d: 0.55, draw: (b, k) => F.chair(put(b, 0, 0, 0, PI), k) },
+  // for the great: a table for six, a stand of weapons, a chest nobody carries off, and one seat that is higher than all the others
+  trestle: { w: 2.9, d: 1.95, free: true, draw: trestle },
+  armsRack: { w: 1.9, d: 0.85, draw: (b, k, h, p) => F.rack(put(b, 0, 0, 0), 1.7, Array.from({ length: p.n }, (_, i) => ['spear', 'sword', 'shield', 'spear', 'axe', 'long', 'helmet', 'mace'][floor(hash(i, floor(k * 999), 5) * 8)])) }, // prettier-ignore
+  strongbox: { w: 1.05, d: 0.62, draw: strongbox },
+  throne: { w: 3, d: 1.9, tall: true, draw: throne },
   // by trade
   loom: { w: 1.55, d: 0.62, tall: true, reach: 0.6, draw: (b, k, h) => M.loom(b, k, dye(h, 1)) },
   wool: { w: 0.46, d: 0.46, draw: (b, k) => M.wool(b, k) },
@@ -293,6 +303,8 @@ const HANGS = {
     sharp: true,
     draw: (b, k) => put(b, -0.25, 0, 0) && M.bow(put(b, -0.25, 0, 0), k),
   },
+  banner: { w: 1.5, lo: 2.6, hi: 6.6, draw: (b, k, h) => banner(b, k, h) }, // from high up, in a hall
+  sconce: { w: 0.3, lo: 1.5, hi: 2.05, draw: sconce },
   antlers: { w: 1.0, lo: 1.35, hi: 2.05, draw: b => antlers(b, 0, 1.52, -0.05) },
   drawings: { w: 0.95, lo: 0.4, hi: 1.05, draw: (b, k, h) => M.drawings(b, k, h.kids) },
   lowPegs: { w: 0.8, lo: 0.45, hi: 1.12, draw: (b, k, h) => M.lowPegs(b, k, h.kids) },
@@ -379,6 +391,61 @@ function desk(b, k) {
   M.desk(put(b, 0, 0, 0.18), k);
   F.stool(put(b, 0, 0, -0.32), k);
 }
+function washstand(b, k, h) {
+  F.table(b, 'square', { L: 0.52, W: 0.38, k });
+  F.jug(put(b, -0.12, F.TOP, 0.04), k);
+  F.bowl(put(b, 0.12, F.TOP, -0.02), k, true);
+  if (h.home > 0.5) M.folded(put(b, 0.05, F.TOP * 0.4, 0), k, 2);
+}
+function trestle(b, k, h) {
+  const q = i => hash(floor(k * 7919), i, 2043),
+    y = F.TOP;
+  F.table(b, 'trestle', { L: 2.7, W: 0.82, k });
+  for (const e of [-1, 1]) F.bench(put(b, 0, 0, e * 0.76, 0.02 * e), 2.4, k + e);
+  if (h.means > 0.6) b.block(0, y, 0, 2.3, 0.006, 0.42, { ...F.rag(dye(h, 3)), yaw: 0.02 });
+  for (let i = 0; i < 6; i++) {
+    const o = put(b, -0.9 + 0.9 * (i % 3) + 0.1 * (q(i) - 0.5), y + 0.007, i < 3 ? -0.26 : 0.26, q(9 + i));
+    if (q(20 + i) < 0.75) (q(30 + i) < 0.5 ? F.plate : F.bowl)(o, q(40 + i));
+    if (q(50 + i) < 0.8) F.mug(put(o, 0.2, 0, 0.02), q(60 + i));
+  }
+  F.jug(put(b, 0.4 * (q(70) - 0.5), y + 0.007, 0), k);
+  F.candle(put(b, 0.62, y + 0.007, 0.03), k);
+  if (h.short < 0.6) F.loaf(put(b, -0.5, y + 0.007, 0.02, q(71)), k);
+}
+function strongbox(b, k) {
+  F.chest(b, k, 0.98);
+  for (const x of [-0.34, 0, 0.34]) b.block(x, 0.02, 0, 0.05, 0.57, 0.5, { mat: IRON, solid: false });
+  b.block(0, 0.3, -0.25, 0.14, 0.16, 0.05, { mat: IRON, solid: false });
+}
+function throne(b, k, h) {
+  b.block(0, 0, 0, 3, 0.16, 1.9, { mat: STONE, seed: k });
+  b.block(0, 0.16, 0.15, 2.1, 0.16, 1.5, { mat: STONE, seed: 1 - k });
+  const o = put(b, 0, 0.32, 0.35);
+  o.block(0, 0, 0, 0.95, 0.44, 0.7, { mat: WOOD, seed: k });
+  o.block(0, 0.44, 0.31, 0.95, 2.1, 0.1, { mat: WOOD, seed: k });
+  o.block(0, 0.45, -0.02, 0.76, 0.07, 0.56, F.rag(dye(h, 0)));
+  o.block(0, 0.62, 0.25, 0.62, 1.6, 0.03, F.rag(dye(h, 1)));
+  for (const e of [-1, 1]) {
+    o.block(e * 0.44, 0.44, 0, 0.09, 0.26, 0.66, { mat: WOOD, seed: k });
+    o.block(e * 0.43, 0, 0.31, 0.12, 2.7 + 0.04 * e, 0.12, { mat: WOOD, seed: k });
+    F.drum(o, [e * 0.43, 2.7, 0.31], [e * 0.43, 2.86, 0.31], 0.08, { mat: 13, solid: false }, 8);
+  }
+}
+function sconce(b, k) {
+  const o = { mat: IRON, solid: false };
+  b.block(0, 1.52, -0.02, 0.07, 0.24, 0.025, o);
+  stick(b, [0, 1.58, -0.02], [0, 1.6, -0.16], 0.012, o);
+  b.block(0, 1.6, -0.17, 0.1, 0.015, 0.1, o);
+  F.candle(put(b, 0, 1.615, -0.17), k);
+}
+function banner(b, k, h) {
+  const d = floor(k * 5),
+    long = 3.2 + 0.6 * hash(d, 1, 2046);
+  stick(b, [-0.75, 6.5, -0.07], [0.75, 6.5, -0.07], 0.03, { mat: WOOD, seed: k, solid: false });
+  b.block(0, 6.5 - long, -0.06, 1.25, long, 0.03, { ...F.rag(dye(h, d)), glyph: h.sign + 1 });
+  for (const y of [0.05, long - 0.3])
+    b.block(0, 6.5 - long + y, -0.08, 1.25, 0.2, 0.02, F.rag(dye(h, d + 1)));
+}
 function weighing(b, k, h) {
   F.chest(b, k, 0.95);
   M.scales(put(b, -0.2, 0.57, 0));
@@ -440,23 +507,59 @@ const WORK = {
 export const TRADES = Object.keys(WORK);
 const PLAIN = { seed: 0.5, trade: null, means: 0.35, heads: 2, kids: 0, babes: 0, old: 0, faith: null, sand: false, years: 8, season: 1, lit: true, short: 0, lost: 0, sign: 0, worn: 0 }; // prettier-ignore
 
+// What a room is for, when a house has several. fire: what burns in it, if anything; does: which of the things people do at home are done here; stand, hang, from:
+// what else is there, the most important first; many: how much of it there may be.
+const ALL = ['fire', 'sleep', 'work', 'eat', 'sit', 'pray', 'own', 'wall', 'cloth', 'under', 'wash', 'shoes', 'toys', 'mess'], // prettier-ignore
+  USES = {
+    all: { does: ALL },
+    hall: { does: ['fire', 'eat', 'sit', 'shoes', 'cloth', 'mess'], stand: ['settle', 'dresser', 'chest'], hang: ['arms', 'antlers', 'hanging', 'pegs'] }, // prettier-ignore
+    chamber: { does: ['sleep', 'cloth', 'pray'], stand: ['chest', 'washstand', 'smallChest', 'chair'], hang: ['keeps', 'pegs'], who: (h, has) => { const kids = has('children') ? 0 : h.kids, grown = max(1, h.heads - h.kids - h.babes); return { heads: (has('guests') ? min(2, grown) : grown) + h.babes + kids, kids }; } }, // prettier-ignore
+    kitchen: { does: ['fire', 'under', 'wash'], fire: 'cook', stand: ['dough', 'casks', 'smallBoard', 'sacks', 'tub', 'basket', 'woodpile', 'bucket', 'crates'], hang: ['shelf', 'shelf', 'pegs'], from: ['onions', 'ham', 'sausages', 'herbs', 'pan', 'basket', 'herbs', 'pan'], lean: ['broom', 'peel'] }, // prettier-ignore
+    children: { does: ['sleep', 'toys', 'wall'], stand: ['smallChest', 'stool', 'basket'], hang: ['drawings', 'lowPegs'], who: h => ({ heads: h.kids, babes: 0 }) }, // prettier-ignore
+    study: {
+      does: ['work', 'cloth'],
+      stand: ['desk', 'chest', 'chair', 'smallChest'],
+      hang: ['keeps', 'shelf'],
+    },
+    store: { does: ['under'], stand: ['casks', 'sacks', 'crates', 'sacks', 'casks', 'chest', 'basket', 'crates'], hang: ['shelf', 'pegs'], from: ['onions', 'ham', 'ham', 'apples', 'basket'], lean: ['broom', 'spade', 'rake'] }, // prettier-ignore
+    servants: { does: ['sleep', 'mess'], stand: ['smallChest', 'stool', 'bucket'], hang: ['pegs'], lean: ['broom'], who: () => ({ heads: 2, kids: 0, babes: 0, women: 1, means: 0.18 }) }, // prettier-ignore
+    guests: { does: ['sleep', 'cloth'], stand: ['chest', 'washstand', 'stool'], hang: ['pegs'], who: h => ({ heads: clamp(h.heads - h.kids - h.babes - 2, 1, 4), kids: 0, babes: 0 }) }, // prettier-ignore
+    chapel: { does: ['pray', 'cloth'], stand: ['candles', 'wallBench', 'wallBench'], hang: ['hanging'] },
+    throne: { does: ['fire', 'cloth'], stand: ['wallBench', 'chest', 'wallBench', 'settle', 'wallBench', 'armsRack'], hang: ['banner', 'banner', 'banner', 'banner', 'banner', 'banner', 'arms', 'hanging', 'hanging', 'antlers', 'arms', 'hanging', 'hanging'], cloth: 7 }, // prettier-ignore
+    council: {
+      does: ['cloth'],
+      stand: ['trestle', 'desk', 'chest', 'chair', 'chair'],
+      hang: ['keeps', 'hanging'],
+      cloth: 3,
+    },
+    guard: { does: ['fire', 'mess'], stand: ['armsRack', 'armsRack', 'trestle', 'wallBench', 'casks', 'pallet', 'pallet', 'pallet', 'bucket'], hang: ['arms', 'pegs', 'arms', 'pegs'] }, // prettier-ignore
+    treasury: { does: [], stand: ['strongbox', 'strongbox', 'strongbox', 'desk', 'chest', 'scales', 'strongbox', 'chest'], hang: ['keeps'] }, // prettier-ignore
+  };
 export function arrange(room, facts = {}) {
   room = { windows: [], posts: [], high: 2.2, ...room };
   room.top ??= room.high;
-  const who = { ...PLAIN, ...facts },
+  const use = USES[room.use ?? 'all'],
+    whole = !room.use,
+    // A house without a kitchen cooks in the hall, and one without a study keeps its trade there.
+    does = k => use.does.includes(k) || (room.use === 'hall' && (['under', 'wash', 'own'].includes(k) ? !has('kitchen') : k === 'work' && !has('study'))) || (room.use === 'chamber' && k === 'toys' && !has('children') && !!facts.kids), // prettier-ignore
+    has = facts.has ?? (() => false), // which other rooms there are
+    own = use.who?.({ ...PLAIN, ...facts }, has) ?? {},
+    who = { ...PLAIN, ...facts, ...own },
     s = floor(who.seed * 65521) + 11,
     q = (i, n = 0) => hash(s + n * 31, i, 1979),
     E = walls(room.pts),
     A = areaOf(room.pts),
     old = clamp(who.years / 25),
     { door } = room;
+  if (own.heads !== undefined && own.women === undefined && facts.women !== undefined)
+    who.women = (facts.women / max(1, facts.heads - facts.kids - facts.babes)) * max(1, who.heads - who.kids - who.babes); // prettier-ignore
   // How much is done to make it pretty, 0 a bare rough place .. 1. More where women live, as a rule and not always: there are men with curtains, too.
   const grown = max(1, who.heads - who.kids - who.babes),
     women = who.women === undefined ? 0.5 : min(1, who.women / grown),
     both = women > 0 && women < 1, // a home of two minds: a little of each shows
     her = both ? 0.5 + 0.3 * women : women;
-  who.home = clamp(0.15 + 0.7 * q(101) + 0.75 * (her - 0.5));
-  who.neat = clamp(0.75 * q(1) + 0.3 * who.means + 0.1 * who.old - 0.12 * who.kids + 0.1 + 0.4 * (who.home - 0.5), 0.02, 1); // prettier-ignore
+  who.home = facts.home ?? clamp(0.15 + 0.7 * q(101) + 0.75 * (her - 0.5));
+  who.neat = facts.neat ?? clamp(0.75 * q(1) + 0.3 * who.means + 0.1 * who.old - 0.12 * who.kids + 0.1 + 0.4 * (who.home - 0.5), 0.02, 1); // prettier-ignore
   // Cloth of their own colours, brighter with money: undyed, and what grows by the road, for the poor.
   if (!who.dyes) {
     const from = who.means > 0.6 ? [3, 4, 13, 7, 0, 6] : who.means > 0.3 ? [3, 0, 2, 9, 12, 11, 4] : [9, 14, 10, 5, 12, 11]; // prettier-ignore
@@ -477,7 +580,15 @@ export function arrange(room, facts = {}) {
     wide = door.wide ?? 1,
     // where one comes in, and where the door swings
     mat = { x: door.x - D.ox * 0.55, z: door.z - D.oz * 0.55, yaw: atan2(D.ox, D.oz), w: wide + 0.1, d: 1.1 },
-    start = [door.x - D.ox * 0.5, door.z - D.oz * 0.5];
+    start = [door.x - D.ox * 0.5, door.z - D.oz * 0.5],
+    // and where one goes on into the next room
+    ways2 = (room.ways ?? []).map(v => {
+      const e = E.map((e, i) => ({ e, i, t: (v.x - e.x) * e.ux + (v.z - e.z) * e.uz, far: abs((v.x - e.x) * e.ox + (v.z - e.z) * e.oz) })).filter(o => o.t > 0 && o.t < o.e.L).sort((a, b) => a.far - b.far)[0]; // prettier-ignore
+      if (!e) return null;
+      high[e.i].push([e.t - v.wide / 2 - 0.1, e.t + v.wide / 2 + 0.1, 0, 3]);
+      return { x: v.x - e.e.ox * 0.45, z: v.z - e.e.oz * 0.45, yaw: atan2(e.e.ox, e.e.oz), w: v.wide + 0.05, d: 0.9 };
+    }).filter(Boolean),
+    mats = [mat, ...ways2]; // prettier-ignore
   let free = ways.free.slice(),
     open = ways.from(free, ...start),
     hearth = null,
@@ -504,6 +615,7 @@ export function arrange(room, facts = {}) {
     let n = 0;
     for (const v of o) n += v;
     if (n < room0 * 0.22) return null;
+    for (const m of ways2) if (!o[ways.cell(m.x, m.z)]) return null;
     for (const e of [...solid, p]) {
       let ok = false;
       ways.under({ ...e, w: e.w + 0.75, d: e.d + 0.75 }, i => (ok ||= !!o[i]));
@@ -557,7 +669,8 @@ export function arrange(room, facts = {}) {
     let tries = 0;
     for (const p of l) {
       if (!fits(room.pts, p, P.free ? 0.1 : -0.005)) continue;
-      if (touch(p, mat) || (stove && touch(p, stove)) || solid.some(o => touch(p, o, 0.04))) continue;
+      if (mats.some(m => touch(p, m)) || (stove && touch(p, stove)) || solid.some(o => touch(p, o, 0.04)))
+        continue;
       if (room.posts.some(([x, z, r]) => touch(p, { x, z, yaw: 0, w: r * 2, d: r * 2 }, 0.02))) continue;
       if (P.reach) {
         // room to stand at it
@@ -615,18 +728,34 @@ export function arrange(room, facts = {}) {
     return p;
   };
   for (const p of room.taken ?? []) there({ yaw: 0, ...p }, 'taken');
+  const benches = p => {
+    for (const e of [-1, 1]) for (const x of [-0.9, 0, 0.9]) spot('sit', p, x, e * 0.72, e < 0 ? PI : 0, { seat: F.SEAT, table: true }); // prettier-ignore
+  };
+  // What somebody planned for this very place, as a master mason does for a throne: [{ kind, x, z, yaw }]
+  for (const [i, o] of (room.place ?? []).entries()) {
+    const { w, d, free } = PIECES[o.kind],
+      p = there({ w, d, free, k: q(120, i), seats: 6, ...o }, o.kind);
+    items.push(p);
+    if (o.kind === 'throne') spot('rule', p, 0, -0.1, PI, { seat: 0.75 });
+    if (o.kind === 'trestle') benches(p);
+    if (o.kind === 'candles' && who.lit) lamps.push([p.x, 1.2, p.z, 0.5]);
+  }
   // ---------------------------------------------------------------- the fire, about which a house is built
   const small = A < 9,
-    W = WORK[who.trade] ?? {};
-  if (room.hearth) {
+    W = (does('work') && WORK[who.trade]) || {},
+    // a fire of one's own to sleep by, or to write by, is what money is for
+    fire = does('fire') || (['chamber', 'study', 'guests', 'council'].includes(room.use) && who.means > 0.72 && A > 11 && q(130) < 0.65); // prettier-ignore
+  if (!fire && !room.hearth);
+  else if (room.hearth) {
     const { x, z, yaw } = room.hearth,
       [w, d] = [1.75, 1.25];
     hearth = there({ x: x - (sin(yaw) * d) / 2, z: z - (cos(yaw) * d) / 2, yaw, w, d, high: 3 }, 'fireplace');
-  } else if (who.sand) hearth = stand('clayOven', q(10), p => 0.5 * away(p) + (p.end < 0.3 ? 1 : 0)) ?? stand('brazier', q(10));
-  else if (who.means < 0.3 && A > 13 && room.top > 2.6 && q(11) < 0.75)
+  } else if (who.sand && !whole && room.use !== 'kitchen') hearth = stand('brazier', q(10));
+  else if (who.sand) hearth = stand('clayOven', q(10), p => 0.5 * away(p) + (p.end < 0.3 ? 1 : 0)) ?? stand('brazier', q(10));
+  else if (whole && who.means < 0.3 && A > 13 && room.top > 2.6 && q(11) < 0.75)
     hearth = stand('openHearth', q(10), p => -1.6 * hypot(...['x', 'z'].map((a, i) => p[a] - room.pts.reduce((v, c) => v + c[i], 0) / room.pts.length))); // prettier-ignore
-  hearth ??= small ? null : stand('fireplace', q(10), p => 0.3 * away(p) + (abs(p.t - E[p.wall].L / 2) < 0.6 ? 1.2 : 0), { top: room.top }); // prettier-ignore
-  hearth ??= stand('brazier', q(10), p => -0.6 * abs(away(p) - 2.2));
+  if (fire) hearth ??= small ? null : stand('fireplace', q(10), p => 0.3 * away(p) + (abs(p.t - E[p.wall].L / 2) < 0.6 ? 1.2 : 0), { top: room.top }); // prettier-ignore
+  if (fire) hearth ??= stand('brazier', q(10), p => -0.6 * abs(away(p) - 2.2));
   // room before it for whoever cooks
   if (hearth && !(PIECES[hearth.kind].free ?? false)) {
     const [x, z] = at(hearth, 0, -hearth.d / 2 - 0.3);
@@ -638,16 +767,16 @@ export function arrange(room, facts = {}) {
     lamps.push([x, y, z, hearth.kind === 'brazier' ? 0.4 : 0.6]);
   }
   // ---------------------------------------------------------------- where they sleep: far from the door, the little ones by the big bed
-  const big = max(1, who.heads - who.kids - who.babes),
+  const big = who.heads > who.kids + who.babes ? who.heads - who.kids - who.babes : +whole,
     pairs = [];
-  let left = big - (room.taken ?? []).filter(p => p.bed).length;
+  let left = does('sleep') ? big - (room.taken ?? []).filter(p => p.bed).length : 0;
   const two = who.means > 0.7 && room.high > 2.1 ? 'postBed' : who.means > 0.22 ? 'greatBed' : null,
     dark = p => 0.7 * away(p) + (p.end < 0.12 ? 1.2 : 0) - (who.old && hearth ? 0.3 * from(p, hearth) : 0);
   while (left > 0 && pairs.length < 3) {
     let p =
-      left > 1 && two && A > 11
+      left > 1 && two && A > (whole ? 11 : 7)
         ? (stand(two, q(20, pairs.length), dark) ?? stand('pallet', q(21, pairs.length), dark))
-        : ((who.means > 0.35 && !small && stand('bed', q(22, pairs.length), dark)) || stand('pallet', q(22, pairs.length), dark)); // prettier-ignore
+        : ((who.means > 0.35 && !(small && whole) && stand('bed', q(22, pairs.length), dark)) || stand('pallet', q(22, pairs.length), dark)); // prettier-ignore
     p ??=
       pairs.length || left < big ? null : (stand('smallPallet', q(23), dark) ?? stand('roll', q(23), dark));
     if (!p) break;
@@ -657,8 +786,9 @@ export function arrange(room, facts = {}) {
     left -= n;
   }
   const by = pairs[0] ?? room.taken?.find(p => p.bed);
-  for (let i = 0; i < min(2, who.babes); i++) stand('cradle', q(24, i), p => (by ? -2 * from(p, by) : 0));
-  for (let i = 0, n = 0; i < who.kids && n < 3; i += 2, n++) {
+  for (let i = 0; i < min(2, does('sleep') ? who.babes : 0); i++)
+    stand('cradle', q(24, i), p => (by ? -2 * from(p, by) : 0));
+  for (let i = 0, n = 0; does('sleep') && i < who.kids && n < 3; i += 2, n++) {
     const p = stand('smallPallet', q(25, i), p => (by ? -0.8 * from(p, by) : 0) + 0.3 * warm(p));
     if (p) spot('sleep', p, 0, 0.1, PI, { high: 0.16, small: true });
   }
@@ -673,8 +803,15 @@ export function arrange(room, facts = {}) {
   const eat = max(1, who.heads - who.babes),
     snug = p => 0.6 * warm(p) + (hearth && from(p, hearth) < 1.4 ? -2 : 0),
     seats = n => ({ seats: n });
+  const longTable = (k, want) => {
+    const p = stand('trestle', k, want, { seats: 6 });
+    if (p) benches(p);
+    return p;
+  };
   let table = null;
-  if (who.sand && q(40) < 0.8) table = stand('lowTable', q(41), snug, seats(clamp(eat, 2, 5)));
+  if (does('eat') && !whole && !who.sand && who.means > 0.6 && A > 22) table = longTable(q(41), snug);
+  if (table || !does('eat'));
+  else if (who.sand && q(40) < 0.8) table = stand('lowTable', q(41), snug, seats(clamp(eat, 2, 5)));
   else {
     if (eat > 2 && A > 14) table = stand('board', q(41), snug, seats(min(4, eat)));
     table ??= small ? null : stand('smallBoard', q(41), snug, seats(min(2, eat)));
@@ -685,48 +822,82 @@ export function arrange(room, facts = {}) {
       const a = (i / table.seats) * 2 * PI + table.k;
       return [sin(a) * 0.66, cos(a) * 0.66, a + PI];
     }) : chairs(table.kind, table.seats); // prettier-ignore
-    for (const [x, z, yaw] of l) spot('sit', table, x, z, table.kind === 'lowTable' ? yaw - PI : yaw + PI, { seat: table.kind === 'lowTable' ? 0.14 : F.SEAT, table: true }); // prettier-ignore
+    if (table.kind !== 'trestle') for (const [x, z, yaw] of l) spot('sit', table, x, z, table.kind === 'lowTable' ? yaw - PI : yaw + PI, { seat: table.kind === 'lowTable' ? 0.14 : F.SEAT, table: true }); // prettier-ignore
     if (who.lit) lamps.push([table.x, 1.15, table.z, 0.3]);
   }
   // Those for whom there is no place at it sit along the wall with the bowl on their knees, as near as they can.
-  for (let i = 0, left = eat - (table?.seats ?? 0); i < 3 && left > 0; i++, left -= 2) {
+  for (let i = 0, left = does('eat') ? eat - (table?.seats ?? 0) : 0; i < 3 && left > 0; i++, left -= 2) {
     const p = stand('wallBench', q(146 + i), p => (table ? -from(p, table) : warm(p)));
     if (!p) break;
     for (const e of left > 1 ? [-1, 1] : [0]) spot('sit', p, e * 0.3, 0, 0, { seat: F.SEAT });
   }
   // ---------------------------------------------------------------- what they own and what they need
-  if (who.old || who.means > 0.6) {
+  if (whole ? who.old || who.means > 0.6 : does('sit')) {
     const p = stand('settle', q(43), p => 1.2 * warm(p));
     if (p) for (const e of [-1, 1]) spot('sit', p, e * 0.32, 0, 0, { seat: F.SEAT });
   }
-  if (who.faith) {
+  if (who.faith && does('pray') && !(room.use === 'chamber' && has('chapel'))) {
     const p = stand('altar', q(44), p => 0.4 * away(p) - (hearth ? 0 : 1));
     if (p) {
       spot('pray', p, 0, -0.7, PI);
       if (who.lit) lamps.push([p.x, 1.1, p.z, 0.18]);
     }
   }
-  stand(who.means > 0.6 ? 'chest' : 'smallChest', q(45), p => (by ? -0.8 * from(p, by) : 0));
-  if (who.means > 0.55) stand('dresser', q(46), p => 0.5 * warm(p));
-  if (who.years < 1.5) stand('crates', q(47), p => -0.4 * away(p)); // not unpacked yet
-  if (who.short < 0.8) stand('sacks', q(48), p => -0.3 * away(p));
-  stand('bucket', q(49), p => -0.7 * away(p));
-  if (hearth && !who.sand) stand('woodpile', 0.2 + 0.8 * q(50) * (1 - 0.6 * who.short), p => 1.2 * warm(p));
-  if (who.short < 0.5) stand('basket', q(51), p => 0.3 * warm(p));
-  if (who.means > 0.35 && A > 15) stand('chest', q(52), dark);
-  const lean = [...(W.lean ?? []), ...(W.lean?.includes('broom') || q(53) > 0.8 ? [] : ['broom'])].slice(
-    0,
-    4,
-  );
+  if (does('own')) {
+    stand(who.means > 0.6 ? 'chest' : 'smallChest', q(45), p => (by ? -0.8 * from(p, by) : 0));
+    if (who.means > 0.55) stand('dresser', q(46), p => 0.5 * warm(p));
+    if (who.years < 1.5) stand('crates', q(47), p => -0.4 * away(p)); // not unpacked yet
+    if (who.short < 0.8) stand('sacks', q(48), p => -0.3 * away(p));
+    stand('bucket', q(49), p => -0.7 * away(p));
+    if (hearth && !who.sand) stand('woodpile', 0.2 + 0.8 * q(50) * (1 - 0.6 * who.short), p => 1.2 * warm(p));
+    if (who.short < 0.5) stand('basket', q(51), p => 0.3 * warm(p));
+    if (who.means > 0.35 && A > 15) stand('chest', q(52), dark);
+  }
+  // What belongs in a room of this kind, for as long as there is a place for it; less of it where there is less money, or less to eat.
+  const wants = { settle: p => 1.2 * warm(p), woodpile: p => 1.2 * warm(p), bucket: p => -0.7 * away(p), desk: bright, washstand: p => (by ? -0.7 * from(p, by) : 0), chair: p => 0.4 * warm(p) }; // prettier-ignore
+  const more = A > 34 && ['kitchen', 'store', 'guard', 'servants', 'chapel'].includes(room.use) ? 2 : 1; // as large as in a castle
+  for (const [i, kind] of Array(more)
+    .fill(use.stand ?? [])
+    .flat()
+    .entries()) {
+    if (['sacks', 'casks', 'basket'].includes(kind) && who.short > q(140, i)) continue;
+    if (solid.some(p => p.kind === 'desk') && kind === 'desk') continue;
+    if (kind === 'trestle') {
+      longTable(q(141, i), p => -0.3 * away(p));
+      continue;
+    }
+    const p = stand(kind, q(141, i), wants[kind] ?? (p => 0.25 * away(p)), kind === 'armsRack' ? { n: 3 + floor(5 * q(142, i)) } : {}); // prettier-ignore
+    if (!p) continue;
+    if (kind === 'candles' && who.lit) lamps.push([p.x, 1.2, p.z, 0.4]);
+    if (kind === 'desk') spot('work', p, 0, -0.32, PI, { trade: who.trade, seat: F.SEAT });
+    if (kind === 'dough') spot('work', p, 0, -PIECES.dough.d / 2 - 0.3, PI, { trade: 'baker' });
+    if (kind === 'settle' || kind === 'wallBench') for (const e of [-1, 1]) spot('sit', p, e * 0.3, 0, 0, { seat: F.SEAT }); // prettier-ignore
+    if (kind === 'chair' || kind === 'stool') spot('sit', p, 0, 0, 0, { seat: F.SEAT });
+    if (kind === 'pallet') spot('sleep', p, 0, 0.1, PI, { high: 0.16, bed: kind });
+  }
+  const lean = [
+    ...(W.lean ?? []),
+    ...(!whole || W.lean?.includes('broom') || q(53) > 0.8 ? [] : ['broom']),
+    ...(use.lean ?? []),
+  ].slice(0, 4);
   if (lean.length) stand('rakes', q(54), p => -0.4 * away(p) + (p.end < 0.1 ? 1 : 0), { with: lean });
   // ---------------------------------------------------------------- on the walls
   for (const [i, kind] of (W.hang ?? []).entries()) hang(kind, q(60, i), p => -0.3 * away(p));
-  hang('shelf', q(61), p => 0.5 * warm(p));
-  if (old * 1.2 + who.means > 0.35 + 0.4 * q(62)) hang('keeps', q(63), p => (by ? -0.3 * from(p, by) : 0));
-  hang('pegs', q(64), p => -0.6 * away(p));
+  for (const [i, kind] of (use.hang ?? []).entries()) if (kind !== 'antlers' || who.home < 0.6) hang(kind, q(143, i), p => (kind === 'arms' ? 0.3 * warm(p) : 0.1 * away(p))); // prettier-ignore
+  // A room of a larger house that has no window, or is wide, has lights on its walls: far from the others.
+  if (!whole)
+    for (let i = 0; i < min(3, floor(A / 26) + +!room.windows.length); i++) {
+      const p = hang('sconce', q(144, i), p => min(5, ...lamps.map(l => hypot(p.x - l[0], p.z - l[2]))));
+      if (p && who.lit) lamps.push([p.x, 1.75, p.z, 0.4]);
+    }
+  if (whole) {
+    hang('shelf', q(61), p => 0.5 * warm(p));
+    if (old * 1.2 + who.means > 0.35 + 0.4 * q(62)) hang('keeps', q(63), p => (by ? -0.3 * from(p, by) : 0));
+    hang('pegs', q(64), p => -0.6 * away(p));
+  }
   // What men put on a wall: what they shot, and what they work with. Alone they hang all of it; who shares a house with women has one thing up.
-  const rough = who.home < 0.38;
-  if (!rough && both && who.women !== undefined && q(110) < 0.75) {
+  const rough = whole && who.home < 0.38;
+  if (whole && !rough && both && who.women !== undefined && q(110) < 0.75) {
     const l = ['antlers', 'toolwall', ...(who.sand ? [] : ['hides'])].filter(k => !W.hang?.includes(k));
     hang(pick(l, q(111)), q(112), p => (by ? -0.2 * from(p, by) : 0) - 0.1 * away(p));
   }
@@ -734,7 +905,7 @@ export function arrange(room, facts = {}) {
   if (rough && !who.sand && !W.hang?.includes('hides') && q(104) < 0.45) hang('hides', q(105), p => 0.1 * away(p)); // prettier-ignore
   if (rough && !W.hang?.includes('toolwall') && q(106) < 0.55) hang('toolwall', q(107), p => -0.3 * away(p));
   // Children have their own corner of the wall, as high as they reach.
-  if (who.kids) {
+  if (who.kids && (whole || (does('toys') && room.use !== 'children'))) {
     hang('lowPegs', q(113), p => -0.5 * away(p));
     if (q(114) < 0.35 + 0.2 * who.kids) hang('drawings', q(115), p => 0.4 * away(p));
   }
@@ -750,7 +921,8 @@ export function arrange(room, facts = {}) {
       4,
     ),
   );
-  for (let i = 0; i < cloth; i++) hang('hanging', q(66, i), p => 0.2 * away(p));
+  for (let i = 0; i < (whole ? cloth : does('cloth') ? (use.cloth ?? min(2, cloth)) : 0); i++)
+    hang('hanging', q(66, i), p => 0.2 * away(p));
   if (who.home > 0.5 + 0.25 * q(108) && who.short < 0.7)
     for (const v of room.windows) {
       const e = E.map(e => ({ e, t: (v.x - e.x) * e.ux + (v.z - e.z) * e.uz, far: abs((v.x - e.x) * e.ox + (v.z - e.z) * e.oz) })).filter(o => o.t > 0 && o.t < o.e.L).sort((a, b) => a.far - b.far)[0]; // prettier-ignore
@@ -761,18 +933,22 @@ export function arrange(room, facts = {}) {
     }
   // ---------------------------------------------------------------- under the roof: along the walls and over the fire, where no head goes
   const beam = min(room.high - 0.04, 2.35),
-    list = [
-      ...(W.from ?? []),
-      ...(q(70) < 0.75 ? ['herbs'] : []),
-      ...(who.sand ? [] : ['onions']),
-      ...(who.means > 0.35 && who.season !== 1 && who.short < 0.4 ? ['ham', 'sausages'] : []),
-      ...(who.season >= 2 && !who.sand && q(71) < 0.6 ? ['apples'] : []),
-      ...(q(72) < 0.6 ? ['pan'] : []),
-      ...(q(73) < 0.5 ? ['basket'] : []),
-      ...(who.faith && q(74) < 0.6 ? ['charm'] : []),
-      ...(q(75) < 0.4 ? ['herbs'] : []),
-      ...(who.home > 0.65 ? ['herbs'] : []),
-    ].slice(0, round((1 - who.short * 0.7) * 9)),
+    list = !does('under')
+      ? []
+      : use.from
+        ? use.from.slice(0, round((1 - who.short * 0.7) * 9))
+        : [
+            ...(W.from ?? []),
+            ...(q(70) < 0.75 ? ['herbs'] : []),
+            ...(who.sand ? [] : ['onions']),
+            ...(who.means > 0.35 && who.season !== 1 && who.short < 0.4 ? ['ham', 'sausages'] : []),
+            ...(who.season >= 2 && !who.sand && q(71) < 0.6 ? ['apples'] : []),
+            ...(q(72) < 0.6 ? ['pan'] : []),
+            ...(q(73) < 0.5 ? ['basket'] : []),
+            ...(who.faith && q(74) < 0.6 ? ['charm'] : []),
+            ...(q(75) < 0.4 ? ['herbs'] : []),
+            ...(who.home > 0.65 ? ['herbs'] : []),
+          ].slice(0, round((1 - who.short * 0.7) * 9)),
     hung = [];
   if (beam > 1.75)
     for (const [i, what] of list.entries())
@@ -790,7 +966,7 @@ export function arrange(room, facts = {}) {
         break;
       }
   // Washing, across a corner: a shirt for everybody in the house.
-  if (beam > 1.8 && who.heads > 1 && q(77) < 0.35 + 0.15 * who.kids + 0.35 * who.babes) {
+  if (does('wash') && beam > 1.8 && who.heads > 1 && q(77) < 0.35 + 0.15 * who.kids + 0.35 * who.babes) {
     const sizes = [...Array(big).fill(1), ...Array(who.kids).fill(0.62), ...Array(who.babes).fill(0.4)];
     for (let j = 0; j < 20; j++) {
       const e = E[floor(q(78, j) * E.length)],
@@ -816,24 +992,24 @@ export function arrange(room, facts = {}) {
         break;
       }
   };
-  if (who.means < 0.4 && !who.sand) items.push({ kind: 'rushes', x: table?.x ?? start[0], z: table?.z ?? start[1], yaw: q(81) * 6, k: q(82) }); // prettier-ignore
-  if (table && who.means + 0.6 * (who.home - 0.5) > 0.55 && table.kind !== 'lowTable') items.push({ kind: 'rug', x: table.x, z: table.z, yaw: table.yaw, k: q(83), W: 2.1, D: 1.5 }); // prettier-ignore
+  if (whole && who.means < 0.4 && !who.sand) items.push({ kind: 'rushes', x: table?.x ?? start[0], z: table?.z ?? start[1], yaw: q(81) * 6, k: q(82) }); // prettier-ignore
+  if (table && table.kind !== 'trestle' && who.means + 0.6 * (who.home - 0.5) > 0.55 && table.kind !== 'lowTable') items.push({ kind: 'rug', x: table.x, z: table.z, yaw: table.yaw, k: q(83), W: 2.1, D: 1.5 }); // prettier-ignore
   if (by && who.means + 0.6 * (who.home - 0.5) > 0.4) {
     const p = { x: at(by, by.w / 2 + 0.45, -0.2)[0], z: at(by, by.w / 2 + 0.45, -0.2)[1], yaw: by.yaw + PI / 2, w: 1.2, d: 0.7 }; // prettier-ignore
     if (fits(room.pts, p) && !solid.some(o => touch(o, p)))
       items.push({ kind: 'rug', ...p, k: q(84), W: 1.1, D: 0.7 });
   }
-  if (who.kids) lie(min(6, round(who.kids * (1.5 + 1.6 * (1 - who.neat)))), 'toy', 91);
-  lie(round((1 - who.neat) * 5), 'mess', 93);
+  if (who.kids && does('toys')) lie(min(6, round(who.kids * (1.5 + 1.6 * (1 - who.neat)))), 'toy', 91);
+  if (does('mess')) lie(round((1 - who.neat) * 5), 'mess', 93);
   // shoes by the door, one pair for each who is at home in the evening
   const side = near.t + wide / 2 + 0.25 < D.L - 0.3 ? 1 : -1;
-  for (let i = 0; i < min(4, who.heads - who.babes); i++) {
+  for (let i = 0; i < min(4, does('shoes') ? who.heads - who.babes : 0); i++) {
     const t = near.t + side * (wide / 2 + 0.24 + i * 0.27),
       p = { x: D.x + D.ux * t - D.ox * 0.2, z: D.z + D.uz * t - D.oz * 0.2, yaw: atan2(D.ox, D.oz), w: 0.24, d: 0.28 }; // prettier-ignore
     if (t < 0.15 || t > D.L - 0.15 || solid.some(o => touch(o, p))) continue;
     items.push({ ...p, kind: 'shoes', k: q(95, i), s: i < big ? 1 : 0.65 });
   }
-  if (who.kids && who.years > 2) {
+  if (who.kids && who.years > 2 && does('shoes')) {
     const t = near.t - side * (wide / 2 + 0.16);
     if (t > 0.05 && t < D.L - 0.05) items.push({ kind: 'heights', x: D.x + D.ux * t, z: D.z + D.uz * t, yaw: atan2(D.ox, D.oz), k: q(96) }); // prettier-ignore
   }
@@ -855,7 +1031,7 @@ export function arrange(room, facts = {}) {
     if (p) items.push({ kind: 'mourned', x: p.x, z: p.z, y: PIECES[p.kind].top, yaw: p.yaw, k: q(98) });
   }
   // Whoever cooks stands before the fire, where there is room for them once everything has its place.
-  if (hearth) {
+  if (hearth && (whole || room.use === 'kitchen' || (room.use === 'hall' && !has('kitchen')))) {
     const P = PIECES[hearth.kind],
       l = (P.free ? [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * (PI / 4)) : [0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6]).flatMap(a => [[a, 0], [a, 0.15], [a, 0.3]]), // prettier-ignore
       out = (P.free ? hypot(hearth.w, hearth.d) / 2 - 0.05 : hearth.d / 2) + BODY;
@@ -869,7 +1045,8 @@ export function arrange(room, facts = {}) {
   }
   // The way between two places in the room, round what stands there: [[x, z]…], or null. A seat or a bed is reached from the free floor beside it.
   const route = (a, b) => ways.route(open, a, b);
-  return { items, spots, lamps, room, who, hearth, area: A, route, start };
+  // a seat somebody would have to climb over the table for is nobody's
+  return { items, spots: spots.filter(s => route(start, [s.x, s.z])), lamps, room, who, hearth, area: A, route, start }; // prettier-ignore
 }
 
 // ------------------------------------------------------------------ drawing it

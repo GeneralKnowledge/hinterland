@@ -12,6 +12,8 @@ import { LEAKS } from 'base/ruin.js';
 import { LIFT } from './fabric.js';
 import { roomOf } from './raise.js';
 import { roomOf as rowRoom } from './city.js';
+import { palace, FLOOR } from './palace.js';
+import { rise } from './lands.js';
 
 const { hypot, floor, max, min, abs, round } = Math,
   THICK = 0.3,
@@ -69,6 +71,7 @@ export function indoors(g) {
   };
 
   // ---------------------------------------------------------------- the cities
+  const castles = {};
   const cityFaith = c => (c.name === 'meridian' ? 'sun' : 'mother');
   within.from.push((x, z, r) => {
     const l = [];
@@ -77,6 +80,13 @@ export function indoors(g) {
       const X = x - c.at.x,
         Z = z - c.at.z,
         sand = c.name === 'meridian';
+      // the seat of the throne, in the middle
+      if (hypot(X, Z) < 26 + r) {
+        const k = c.name.length,
+          q = n => hash(k, n, 2048);
+        castles[c.name] ??= palace(k, sand);
+        add(l, { id: `${c.name}:throne`, d: { x: c.at.x, y: c.at.y + rise(0, 0) + FLOOR, z: c.at.z, yaw: Math.PI / 8 }, ...castles[c.name], wall: STONE, proud: 0.5, hollow: true, homes: c.homes, who: now({ seed: q(1), sand, faith: cityFaith(c), years: 60, short: 0, sign: sand ? 4 : 6, trade: 'landlord', means: 1, heads: 5, kids: 2, babes: 0, women: 1, old: 0 }) }); // prettier-ignore
+      }
       for (const d of c.doors) {
         if (abs(Math.cos(d.a) * d.r - X) > r + 2 || abs(Math.sin(d.a) * d.r - Z) > r + 2) continue;
         const id = `${c.name}:${d.i}`,

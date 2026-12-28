@@ -127,6 +127,7 @@ export function frame(g) {
       eye.pitch += shake * 0.0015 * Math.sin(clock * 31 + 1);
       eye.roll = shake * 0.002 * Math.sin(clock * 17);
     }
+    if (!inside() && !g.flight.on) g.indoors.update(dt, st, { day: Math.max(0.04, Math.min(1, sky.sun.y * 4)) });
     g.friends?.step(dt, playing);
     const v = Math.hypot(body.vx, body.vz),
       how = { day: date(), playing, rate, mist: air.mist, v, calm: sky.sun.y > 0 ? 1 - 0.8 * air.rain : 0.1 };

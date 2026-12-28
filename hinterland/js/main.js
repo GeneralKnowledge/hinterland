@@ -43,6 +43,7 @@ import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
 import { Smalls } from './wilds.js';
 import { Keeping } from './keeping.js';
+import { indoors } from './indoors.js';
 import { Haulage } from './haulage.js';
 import { Hives } from './bees.js';
 import { Paths } from './paths.js';
@@ -189,6 +190,7 @@ join(g, { errands: new Errands(g) });
 g.roads.keeper = (o, n) => g.salvage.says(o, n) ?? g.errands.says(o, n) ?? g.craft.says(o, n);
 join(g, beaten(g));
 join(g, { cult: new Cult(g) });
+join(g, { indoors: indoors(g) }); // the houses one can go into
 join(g, walking(g));
 join(g, taking(g));
 join(g, frame(g));

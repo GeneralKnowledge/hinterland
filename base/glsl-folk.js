@@ -44,6 +44,15 @@ varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FO
 #ifdef COATS
 varying vec4 vS;flat varying vec4 vC;uniform vec3 uMarks[16];
 #endif
+#ifdef CUT
+// What is left out of a house while its door is open (within.js): a box round the doorway, and the room, whose upper part may narrow with the roof.
+uniform vec4 uCutA,uCutB,uCutC,uCutD;
+bool cutAway(vec3 p){
+  float c=cos(uCutA.w),s=sin(uCutA.w);vec3 q=p-uCutA.xyz;q=vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z);if(all(lessThan(abs(q),uCutB.xyz)))return true;
+  if(uCutD.x<=0.)return false;c=cos(uCutC.w);s=sin(uCutC.w);q=p-uCutC.xyz;q=vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z);
+  return abs(q.x)<uCutD.x&&abs(q.z)<uCutD.y&&q.y>-uCutD.z&&q.y<max(0.,uCutD.w*(1.-abs(q.z)/uCutD.y));
+}
+#endif
 uniform float uBare; // how much mud has come off the walls
 uniform vec3 uOld,uDaub; // the colour of the old stone here, and of the mud people build with
 ${SIGNS}
@@ -74,6 +83,9 @@ float signOf(vec2 p,float k){ // what each people paints on its cloth
   return min(min(length(p-vec2(0.,.34)),length(p-vec2(-.32,-.2))),length(p-vec2(.32,-.2)))-.13;
 }
 void main(){
+  #ifdef CUT
+  if(cutAway(vP))discard;
+  #endif
   float d=length(vP),id=vM.x;vec3 V=-vP/d,g=normalize(vN),n=g;if(dot(n,V)<0.&&id>9.5)n=g=-n;vec2 uv=vF.xy;float sd=vM.z,near=1.-smoothstep(14.,80.,d);
   vec3 t=normalize(abs(g.y)>.9?vec3(1.,0.,0.):cross(vec3(0.,1.,0.),g)),b=cross(g,t);
   #ifndef COATS
@@ -132,7 +144,9 @@ void main(){
   #ifndef COATS
   if(id>9.5&&vM.y>2.5){alb=mix(vec3(.045,.085,.012),vec3(.15,.22,.035),fract(sd*7.)*.6+.4*n1.x)*(.65+.5*n3.x);if(vM.y>3.5)alb*=vec3(.62,.60,.7);soft=1.;} // course 3: something that grows there; 4: moss
   #endif
+  #ifndef WITHIN
   if(vM.w>0.&&id<9.5&&d<60.&&abs(g.y)<.6&&vL.y<2.6){vec2 k=scrawl(uv,sd);vec3 ink=k.y<1.?vec3(.025,.022,.02):k.y<2.?vec3(.30,.085,.035):vec3(.55,.53,.47);alb=mix(alb,ink,k.x*.8*(1.-smoothstep(30.,60.,d)));}
+  #endif
   #ifndef COATS
   if(id<9.5&&abs(id-3.)>.5&&abs(id-6.)>.5&&abs(id-8.)>.5&&vF.z<80.){ // nothing made by hand has a sharp edge: worn round, and catching the light there
     vec2 e=vec2(vF.z-abs(uv.x),min(uv.y,vF.w-uv.y));float r=clamp(.17*min(vF.z*2.,vF.w),.006,.055)*(.6+.8*n2.x);e=1.-clamp(e/r,0.,1.);e*=e;bump+=e*vec2(sign(uv.x),sign(uv.y-.5*vF.w))*.85*near;alb*=1.+.22*max(e.x,e.y)*near;}

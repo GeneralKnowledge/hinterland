@@ -136,6 +136,9 @@ export const FRAG =
 // how it is turned, where daylight comes in, and the fires and candles in it, w: how strong.
 uniform vec4 uHallC,uHallH,uHallD,uHallL[4];
 float indoors(vec3 p){
+  #ifdef WITHIN
+  return 1.; // part of the inside itself (within.js)
+  #endif
   if(uHallC.w<=0.)return 0.;vec3 q=p-uHallC.xyz;if(dot(q,q)>dot(uHallH.xyz,uHallH.xyz))return 0.;float c=cos(uHallH.w),s=sin(uHallH.w);q=vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z);
   vec3 e=uHallH.xyz-abs(q);return smoothstep(0.,.1,min(e.x,min(e.y,e.z)));
 }

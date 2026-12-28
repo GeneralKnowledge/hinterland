@@ -337,6 +337,55 @@ function burnt(b, f, h, o, q, near) {
     });
   }
 }
+// How high the ground floor of a house is.
+export const storey = h => {
+  const u = hash(floor(h.look * 1e6), 4, 963);
+  return h.kind === 'lean' || h.kind === 'shed' ? 1.9 + 0.4 * u : 2.35 + 0.35 * u + 0.3 * h.means;
+};
+// Where the windows are in side i of floor l, L metres long: u, their middle along it, w wide, t high. d: where the door is, if it is in there.
+export function windows(h, i, l, L, tight, d) {
+  const q = i => hash(floor(h.look * 1e6), i, 963),
+    k = max(0, floor((L - 0.6) / (tight ? 3 : 2.05 + 0.5 * q(23)))),
+    w = tight ? 0.4 : 0.62 + 0.25 * h.means * q(24),
+    t = tight ? 0.45 : 0.8 + 0.25 * h.means,
+    o = [];
+  for (let v = 0; v < k; v++) {
+    const u = (L * (v + 0.5)) / k + 0.3 * (q(30 + v + 7 * i + 31 * l) - 0.5);
+    if (d !== null && abs(u - d) < 1.15) continue;
+    if (q(300 + v + 7 * i + 31 * l) < (l ? 0.14 : 0.24)) continue;
+    o.push({ u, v, w, t, sill: tight ? 1.45 : 0.95 });
+  }
+  return o;
+}
+// The room behind the door of a house that stands (js/indoors.js), round its middle.
+export function roomOf(h, near, thick) {
+  const o = h.out.map(p => [p[0] - h.mid[0], p[1] - h.mid[1]]),
+    S = sides(o),
+    front = S.reduce((k, s, i) => (s[0] * h.fx + s[1] * h.fz > S[k][0] * h.fx + S[k][1] * h.fz ? i : k), 0),
+    pts = grown(o, () => -thick),
+    wins = [];
+  let door = null;
+  o.forEach((p, i) => {
+    const e = o[(i + 1) % o.length],
+      s = S[i],
+      L = hypot(e[0] - p[0], e[1] - p[1]),
+      at = u => [mix(p, e, u / L)[0] - s[0] * thick, mix(p, e, u / L)[1] - s[1] * thick];
+    let d = null;
+    if (i === front) {
+      const wide = h.kind === 'house' ? 1.05 : 0.9,
+        a = max(0.1, min(L - wide - 0.1, h.door * L - wide / 2)),
+        [x, z] = at(a + wide / 2);
+      d = h.door * L;
+      door = { x, z, wide };
+    }
+    if (near[i].free > 0.9)
+      for (const { u, w, t, sill } of windows(h, i, 0, L, near[i].free < 2.2, d)) {
+        const [x, z] = at(u);
+        wins.push({ x, z, wide: w, tall: t, sill });
+      }
+  });
+  return { pts, door, windows: wins, high: storey(h) - 0.12 };
+}
 // One building. b: what is seen from far off, f: what only matters near by. near: for each side { free, other, high } (Fabric.near).
 // Drawn round its own middle, which is given back by whoever keeps the record.
 export function raise(b, f, h, near) {
@@ -359,9 +408,9 @@ export function raise(b, f, h, near) {
         ? { mat: h.reused ? OLD : STONE, seed: q(1), course: h.reused ? 0.4 : 0 }
         : wall,
     small = h.kind !== 'house' && h.kind !== 'court',
-    y0 = h.kind === 'court' ? LIFT : 0, // a court lies higher than the street
-    H = h.kind === 'lean' || h.kind === 'shed' ? 1.9 + 0.4 * q(4) : 2.25 + 0.3 * q(4) + 0.65 * h.means,
     worn = 0.75 - 0.55 * h.means, // how much of it has been mended
+    y0 = h.kind === 'court' ? LIFT : 0, // a court lies higher than the street
+    H = storey(h),
     raw = h.stage !== undefined && h.stage < 1,
     // floors put on later: boards, or mud between posts, never quite above what they stand on
     added = { mat: q(60) < 0.55 ? WOOD : DAUB, seed: q(61), course: 0 },
@@ -547,15 +596,9 @@ export function raise(b, f, h, near) {
           prop(f, [g[0] + s[0] * 1.05, 0, g[1] + s[1] * 1.05], [g[0] + s[0] * 0.03, 2.3 + 0.3 * Q(5), g[1] + s[1] * 0.03], 0.07); // prettier-ignore
         }
       if (!open || h.kind === 'shed' || h.kind === 'lean') continue;
-      const tight = air < 2.2, // a passage: light, but nobody looking in
-        k = max(0, floor((L - 0.6) / (tight ? 3 : 2.05 + 0.5 * q(23)))),
-        w = tight ? 0.4 : 0.62 + 0.25 * h.means * q(24),
-        t = tight ? 0.45 : 0.8 + 0.25 * h.means,
-        sill = y + (tight ? 1.45 : 0.95);
-      for (let v = 0; v < k; v++) {
-        const u = (L * (v + 0.5)) / k + 0.3 * (q(30 + v + 7 * i + 31 * l) - 0.5);
-        if (d !== null && abs(u - d) < 1.15) continue;
-        if (q(300 + v + 7 * i + 31 * l) < (l ? 0.14 : 0.24)) continue;
+      const tight = air < 2.2; // a passage: light, but nobody looking in
+      for (const { u, v, w, t, sill: up } of windows(h, i, l, L, tight, d)) {
+        const sill = y + up;
         const lit = h.state === 'stands' && q(400 + v + 7 * i + 31 * l) < 0.75;
         beam(f, p, e, s, u - w / 2 - 0.09, u + w / 2 + 0.09, sill - 0.1, sill + t + 0.1, T + 0.02, q(40));
         patch(f, p, e, s, u - w / 2, u + w / 2, sill, sill + t, T + 0.035, {

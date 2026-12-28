@@ -246,6 +246,23 @@ function stall(b, k) {
       tz: 0.8,
     });
 }
+// The room behind the door of one of these houses (js/indoors.js): its ground floor, in the house's own frame.
+export function roomOf({ W, dep, h, k, dx }) {
+  const q = i => hash(k, i, 941),
+    H = (h - 0.7) / Math.max(1, Math.round(h / 3)),
+    F = 0.45 - dep / 2,
+    // a big house has several rooms: this is the one behind the door, and the others stay shut
+    left = Math.max(0.45 - W / 2, dx - 2.9 - 0.8 * q(60)),
+    right = Math.min(W / 2 - 0.45, left + 5.6 + q(61)),
+    back = Math.min(dep / 2 - 0.45, F + 4.3 + 0.9 * q(62));
+  return {
+    pts: [[left, F], [right, F], [right, back], [left, back]],
+    high: Math.min(2.7, 0.4 + H),
+    door: { x: dx, z: F, wide: 1 },
+    windows: [-1, 0, 1].map(i => ({ i, x: i * W * 0.29 })).filter(({ i, x }) => Math.abs(x - dx) >= 1.2 && q(20 + i) >= 0.25 && x > left + 0.4 && x < right - 0.4)
+      .map(({ x }) => ({ x, z: F, wide: 0.62, sill: 0.55 + H * 0.42, tall: 0.8 })),
+  }; // prettier-ignore
+}
 // All of it, some at a time: yields between parts so that a frame is never held up.
 function* build(list, CITY, kind, places) {
   const {
@@ -360,7 +377,7 @@ function* build(list, CITY, kind, places) {
           make = b => house(b, W, dep, h, k + kind.look, grand, gable, askew, kind.def.dye),
           dx = mine ? make(new Mason(0.5)) : thing(r, at, yaw, rise(r, at), make, { fine: true, askew }),
           f = inward ? -1 : 1;
-        doors.push({ r: r + f * (dep / 2 + 0.9), a: at + (((inward ? 1 : -1) * dx) / r) * -1, street, i: k });
+        doors.push({ r: r + f * (dep / 2 + 0.9), a: at + (((inward ? 1 : -1) * dx) / r) * -1, street, i: k, in: mine ? null : { d: { x: CITY.x + X(r, at), y: CITY.y + rise(r, at), z: CITY.z + Z(r, at), yaw }, W, dep, h, k: k + kind.look, dx, grand, means: askew.means } }); // prettier-ignore
       }
     }
     yield;

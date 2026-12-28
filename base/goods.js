@@ -37,6 +37,17 @@ export function put(b, x, y, z, yaw = 0) {
         b.solidOnly(q.map(p => P(...p)));
         return o;
       },
+      cover(q) {
+        b.cover?.(q.map(p => P(...p)));
+        return o;
+      },
+      loft(rows, m) {
+        b.loft(
+          rows.map(r => r.map(p => P(...p))),
+          m,
+        );
+        return o;
+      },
       // What is drawn meanwhile is bent by f, which works in this frame (Mason.bend).
       bend(f, draw, slip) {
         const back = ([X, Y, Z]) => [(X - x) * c - (Z - z) * n, Y - y, (X - x) * n + (Z - z) * c];

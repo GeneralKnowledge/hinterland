@@ -98,6 +98,8 @@ export function taking(g) {
       ...craft.hands(st, g.facing()),
       ...g.traps.hands(st),
       ...g.finds.hands(st),
+      ...g.quarry.hands(st),
+      ...g.drives.hands(st),
       ...errands.hands(st),
       ...g.life.hands(st),
       ...g.village.hands(st),

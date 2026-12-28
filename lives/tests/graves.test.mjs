@@ -60,7 +60,8 @@ test('a church is as full as what it is for has people, and is not the same in e
     const { church } = L.graves.yard(L.at.town),
       x = L.graves.of(L.at.town);
     signs.add(church.sign);
-    assert.ok(!L.b.is(church.by) || church.day > 0); // whoever began an old one is dead
+    // whoever began an old one is dead, unless others have taken it over since
+    assert.ok(!L.b.is(church.by) || church.day > 0 || L.b.get(church.why).kind === 'tookover');
     if (x) assert.deepEqual(x.shrine, { place: L.at.town, at: L.graves.yard(L.at.town).at });
     for (const { place, service } of seen.get(L)) for (const p of service?.who ?? []) assert.ok(L.graves.yard(place).church, p); // prettier-ignore
   }

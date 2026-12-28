@@ -7,7 +7,7 @@
 // open[i]: nothing stands between corner i - 1 and corner i, because the house does.
 import { hash, noise } from 'base/random.js';
 import { within, outline } from 'base/strips.js';
-import { BEDS, PEN, turn, inside } from '../steading.js';
+import { BEDS, PEN, turn, inside, near } from '../steading.js';
 
 const { hypot, min, max, floor, round, sin, cos, atan2, abs } = Math,
   STEP = 1.4,
@@ -220,6 +220,8 @@ export function within1(line, x, z) {
   }
   return on;
 }
+// Whether it is in a pasture, where nothing else should lie about.
+export const pastured = (x, z) => near(x, z, 0).some(o => grown(o).closes.some(c => within1(c.line, x, z)));
 // Outwards from a place, in n directions, until something is in the way. least and most: how far at least and at most in that direction.
 function spread(x, z, n, least, most, free) {
   const lo = [],

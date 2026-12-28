@@ -54,6 +54,8 @@ export function saving(g) {
     g.following.clear();
     g.churchyard.clear();
     g.traps.clear();
+    g.quarry.clear();
+    g.drives.end();
     vale.load(l.verdure);
     if (!vale.world) vale.begin(seed);
     cities.forEach((c, i) => c.load(l.cities?.[i]));

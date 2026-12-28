@@ -150,6 +150,7 @@ export class Homesteads extends Part {
       day = life.s.day;
     let left = all ? 99 : 1;
     this.near = sites.filter(o => D(o, eye) < SEEN + 60).sort((a, b) => D(a, eye) - D(b, eye));
+    this.#grazed();
     const keep = new Set(),
       put = (id, at, yaw, sig, make, reach, green) => {
         keep.add(id);
@@ -245,6 +246,11 @@ export class Homesteads extends Part {
       .flatMap(
         o => (yards(o), grown(o).closes.map(c => Object.assign(c, { name: this.life.s.at[o.id].name }))),
       );
+  }
+  // Where the beasts keep the grass short: the nearest pastures (base/glsl-green.js).
+  #grazed() {
+    const l = this.closes(160).sort((a, b) => D(a, this.eye) - D(b, this.eye));
+    this.g.stage.U.uGrazed.value.forEach((v, i) => (l[i] ? v.set(l[i].x, l[i].z, l[i].r) : v.set(0, 0, 0)));
   }
   #plants() {
     const beds = [];

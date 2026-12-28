@@ -11,6 +11,8 @@ export class Shell {
   // settings: { sound, rows, begin }, for a page of settings and a button for the sound (settings.js). Sound and look speed are then there and not in the pause menu.
   // rest: whether there is a button to sit down. id: where the save is kept. how: the controls in words. play/pause: called when the game starts and stops.
   // buttons: [[name, words]] for the right thumb, lowest first; ask hands.held(name). They only show on a touchscreen.
+  // pages: [[words, f, small]], for the pause menu only, right under Keep going. aside: the words of a page of its own for `extras`, so that the pause menu stays
+  // short; shell.more() opens it.
   // version, steps, sound: how what is kept is written down, how older games are brought up to it, and whether one can be gone on with (keep.js).
   // acts: [{ id, label, press, key, click: also the mouse's button, hidden }] for something done once, such as Talk; offer(id, label) shows one, or hides it.
   // release: called when an act's button, key or mouse button is let go of. alt: also the mouse's other button. round: on a touchscreen with `fixed`, a small round button beside
@@ -34,6 +36,8 @@ export class Shell {
     acts = [],
     test,
     doors = [],
+    pages = [],
+    aside,
     version,
     steps,
     sound,
@@ -84,6 +88,14 @@ export class Shell {
       }),
     );
     $('rest').hidden = !rest;
+    for (const [words, f, small] of [...pages].reverse()) {
+      const b = document.createElement('button');
+      b.className = 'quiet';
+      b.append(words);
+      if (small) b.append(Object.assign(document.createElement('small'), { textContent: small }));
+      b.onclick = f;
+      $('back').after(b);
+    }
     this.onPlay = onPlay;
     this.onPause = onPause;
     this.hands = new Hands($('view'), {
@@ -118,6 +130,7 @@ export class Shell {
           b.className = a.round ? 'hud offer round' : fixed && !i ? 'hud offer main' : 'hud offer';
           b.id = 'act-' + a.id;
           b.textContent = a.label;
+          if (a.icon) b.dataset.icon = a.icon;
           b.hidden = !!a.hidden;
           if (a.round) b.style.setProperty('--n', acts.slice(0, n).filter(o => o.round).length);
           else
@@ -153,6 +166,7 @@ export class Shell {
           $('rest').after(b);
           if (a.pad) b.dataset.pad = 'ABXY'[a.pad[0]] ?? '';
           if (a.key) {
+            b.dataset.key = a.key.replace('Key', '');
             addEventListener('keydown', e => {
               if (e.code === a.key && !e.repeat && this.playing) go();
             });
@@ -191,7 +205,8 @@ export class Shell {
       },
       pause: () => this.pause(),
       back: () => {
-        if (this.sheet || !$('menu').hidden) this.play();
+        if (this.sheet?.back) this.sheet.back();
+        else if (this.sheet || !$('menu').hidden) this.play();
       },
       onFirst: () => {
         if (!padHow) return;
@@ -232,6 +247,7 @@ export class Shell {
       }
       $('extras').append(d);
     }
+    if (aside) this.#apart(aside);
     $('pause').onclick = () => this.pause();
     $('back').onclick = () => this.play();
     $('vol').oninput = e => this.setVol(+e.target.value);
@@ -248,6 +264,13 @@ export class Shell {
         b.disabled = page === 'title'; // until the game is there
         $(page).querySelector('.row').append(b, s.button());
       }
+    }
+    if (aside) {
+      const b = document.createElement('button');
+      b.className = 'quiet';
+      b.textContent = aside;
+      b.onclick = () => this.more();
+      $('menu').querySelector('.row').append(b);
     }
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.playing) this.pause();
@@ -290,7 +313,8 @@ export class Shell {
     p.textContent = WORDS[this.unkept] ?? '';
     if (this.unkept && this.unkept !== was && this.playing) this.hint(p.textContent, 12);
   }
-  open({ saved, go, home, onGo, onAgain, onHome }) {
+  // told: a line under Keep going, about the game that is kept.
+  open({ saved, told, go, home, onGo, onAgain, onHome }) {
     // the title is up and the world is ready behind it
     this.ready = true;
     this.settings?.begin();
@@ -298,6 +322,7 @@ export class Shell {
     g.disabled = false;
     for (const b of this.doors) b.disabled = false;
     g.textContent = saved ? 'Keep going' : go;
+    if (saved && told) g.append(Object.assign(document.createElement('small'), { textContent: told }));
     $('again').hidden = !saved;
     $('kept').hidden = !this.keep.trouble;
     $('kept').textContent = WORDS[this.keep.trouble] ?? '';
@@ -321,6 +346,31 @@ export class Shell {
     $('home').onclick = () => {
       if (onHome() !== false) this.play();
     }; // any of the three that returns false has gone somewhere of its own, such as the title or a page to choose from
+  }
+  // The extras on a page of their own.
+  #apart(words) {
+    const el = document.createElement('section'),
+      h = document.createElement('h2'),
+      shut = document.createElement('button');
+    el.className = 'leaf';
+    el.id = 'more';
+    el.hidden = true;
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', (h.textContent = words));
+    shut.className = 'shut quiet';
+    shut.textContent = 'Close';
+    shut.onclick = () => this.menu();
+    el.append(h, shut, $('extras'));
+    document.body.append(el);
+    addEventListener('keydown', e => {
+      if (el.hidden || e.code !== 'Escape') return;
+      e.stopImmediatePropagation();
+      this.menu();
+    }, true); // prettier-ignore
+    this.apart = { el, start: () => this.marks.forEach(f => f()), back: () => this.menu() };
+  }
+  more() {
+    this.aside(this.apart);
   }
   #shut() {
     this.sheet?.stop?.();
@@ -395,8 +445,10 @@ export class Shell {
     }, 60);
   }
   // A button that is only there sometimes. label: what it says, or null for not now.
-  offer(id, label) {
+  // icon: the name of a drawing for it, for a look that has some (vellum.js).
+  offer(id, label, icon) {
     const b = this.acts[id];
+    if (icon && b.dataset.icon !== icon) b.dataset.icon = icon;
     if (b.hidden === !label && (!label || b.textContent === label)) return;
     b.hidden = !label;
     if (label) b.textContent = label;

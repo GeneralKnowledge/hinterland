@@ -27,6 +27,7 @@ import { USES as FARM } from './farmtools.js';
 import { USES as HOUSE } from './housework.js';
 import { USES as THATCHER } from './thatching.js';
 import { USES as CAMP } from './camptools.js';
+import { USES as TOYS } from './playthings.js';
 
 const FWD = [0, 0, 1],
   DOWN = [0, -1, 0],
@@ -183,6 +184,7 @@ export const USES = {
   ...HOUSE,
   ...THATCHER,
   ...CAMP,
+  ...TOYS,
 };
 
 // What a recorded movement is done with. The recorded right hand leads, the thing is in it, and the left hand finds the other handle.

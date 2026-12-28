@@ -170,6 +170,8 @@ export class Farmyard {
     return (Y.pasture[kind] = at ?? [y.x + 18 * Math.cos(from), y.z + 18 * Math.sin(from)]);
   }
   #spot(Y, y, b, k, t) {
+    const led = y.led?.(b.o, t); // somebody is out with them
+    if (led) return led;
     if (y.pen?.line && GRAZE.has(b.kind)) {
       // all over it by day; at night and in the rain under the shed, or as near to it as there is room
       const shed = y.pen.blocks.find(q => q.shed);
@@ -185,7 +187,8 @@ export class Farmyard {
     return this.#door(y, o.house, kind === 'dog' ? 2.2 : 1.6);
   }
 
-  // who: the walker { x, z, yaw }, and how fast. yards: [{ key, x, z, plots, drawn, fields, spots, store, pen: { x, z, yaw, w, d } if they are shut in, or for a walled pasture { x, z, line: [[x, z], ...], blocks: [{ x, z, r, shed: true for one they may lie under }] }, list: [{ id, kind, house, coat, mark }] }], places
+  // who: the walker { x, z, yaw }, and how fast. yards: [{ key, x, z, plots, drawn, fields, spots, store, led(o, t): [x, z] where somebody
+  // has taken them at that hour, or nothing; pen: { x, z, yaw, w, d } if they are shut in, or for a walled pasture { x, z, line: [[x, z], ...], blocks: [{ x, z, r, shed: true for one they may lie under }] }, list: [{ id, kind, house, coat, mark }] }], places
   // as homes.js lays them out. loose: [{ id, kind, x, z, led }]: led() says where whoever leads it is, { x, y, z, yaw }.
   // team: donkeys at work, or whatever `kind` says, [{ id, kind, x, y, z, yaw, gear: 'collar', 'pack' or null, rest }]: they are put where they are told, and only their legs are their own.
   update(dt, who, speed, yards, loose = [], team = []) {

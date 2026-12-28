@@ -102,3 +102,26 @@ export function pace(l, t, left, v = 1.2) {
   }
   return null;
 }
+// A way through these places, [[x, z], ...], and back to the first if it is closed: { long, at(m) }, at(m): { x, z, yaw } so many metres along it.
+export function track(l, closed) {
+  const n = l.length,
+    legs = [];
+  let long = 0;
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const [x, z] = l[i],
+      [X, Z] = l[(i + 1) % n],
+      d = Math.hypot(X - x, Z - z);
+    if (d < 1e-6) continue;
+    legs.push({ x, z, dx: (X - x) / d, dz: (Z - z) / d, d, from: long });
+    long += d;
+  }
+  return {
+    long,
+    at(m) {
+      m = closed ? ((m % long) + long) % long : Math.max(0, Math.min(long, m));
+      let q = legs[0];
+      for (const e of legs) if (e.from <= m) q = e; // prettier-ignore
+      return { x: q.x + q.dx * (m - q.from), z: q.z + q.dz * (m - q.from), yaw: Math.atan2(-q.dx, -q.dz) };
+    },
+  };
+}

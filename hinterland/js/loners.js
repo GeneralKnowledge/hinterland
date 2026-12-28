@@ -332,10 +332,11 @@ export class Loners {
         this.floor = b.y - 0.05;
         this.people.fray.delete(TAG * 1e5 + p.id);
         add(this.world, p, {
-          x: b.x + 0.42 * s,
-          z: b.z + 0.42 * c,
+          x: b.x + 0.25 * s,
+          z: b.z + 0.25 * c,
           yaw: b.yaw + Math.PI,
           act: 'sitting-idle',
+          seat: { x: b.x + 0.25 * s, y: b.y + 0.405, z: b.z + 0.25 * c, lip: 0.12, floor: b.y + 0.02 }, // on the middle thwart
           rides: true,
           gear: GEAR.none,
           doing: 'fishing',

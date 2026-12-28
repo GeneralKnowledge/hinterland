@@ -278,6 +278,8 @@ export class Homesteads extends Part {
   #show(add, day) {
     const { eye, life } = this,
       hearths = [];
+    this.oxen = [];
+    this.yoked ??= this.g.yard?.teams.push(() => this.oxen);
     for (const o of this.near ?? []) {
       const d = D(o, eye);
       for (const h of life.s.at[o.id].homes) {
@@ -295,6 +297,8 @@ export class Homesteads extends Part {
           if (life.age(who) < 3 || (d > 330 && who !== seller)) continue;
           const at = this.days.where(o, h, who, day);
           if (at) add(this.world, this.#body(o, h, who), { ...at, doing: at.market ? 'market' : 'farm' });
+          // two oxen before the plough
+          at?.team?.forEach((q, i) => this.oxen.push({ id: `ox ${who.id} ${i}`, kind: 'ox', ...q }));
         }
       }
     }

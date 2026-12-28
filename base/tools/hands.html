@@ -21,7 +21,9 @@
   import { Fight } from 'base/fight.js';
   import { FRAG } from 'base/glsl.js';
   import { Mason } from 'base/blocks.js';
-  import { stool } from 'base/goods.js';
+  import { stool, bench as plank } from 'base/goods.js';
+  import { trunk, jetty } from 'base/homestead.js';
+  import { seatOn } from 'base/seat.js';
 
   const out = { h: 0, rock: 0.2, hue: 0.5 },
     sample = () => ((out.rock = 0.2), (out.hue = 0.5), (out.h = 0)),
@@ -40,7 +42,17 @@
     { uFolk, uFire, uBounce } = homes.U,
     many = new Crowd(stage, { max: 8, uFolk, uFire, uBounce, mat: homes.mat }),
     rig = mesh(b => cart(b, 0, 0, 0, 0, { load: 5 })),
-    seats = [0, 1].map(() => mesh(stool));
+    seats = [0, 1].map(() => mesh(stool)),
+    // what there is to sit on: [how it is drawn, its seat, how far down the ground is]
+    block = high => b => b.block(0, 0, 0, 0.7, high, 0.4, { mat: 3 }),
+    SITS = {
+      sitlog: [b => trunk(b), 'trunk'],
+      sitbench: [plank, 'bench'],
+      sitjetty: [b => jetty(b, 1, { g: () => -1, shore: 1.95, level: 0.6, long: 1.5 }), [1.05, 0.2]],
+      sitlow: [block(0.22), [0.22, 0.2]],
+      sithigh: [block(0.95), [0.95, 0.2]],
+    };
+  const props = {};
   // Somebody who plays, with a weapon in their hands: nobody is there to be hit
   const st = { x: -0.62, y: 0, z: 0, yaw: 0, sword: 0 },
     me = new Traveller(stage),
@@ -63,6 +75,7 @@
     ['whittle', , , 1.25, 0.85], ['snip', , , 1.3, 1.1], ['stir', , , 1.9], ['drink', , , 1.4, 0.95], ['fish', , , 2, 1], ['pour', , , 1.8, 0.9],
     ['bucket', , , 2], ['buckets', , , 2], ['basket', , , 2], ['hamper', , , 2], ['armful', , , 2], ['pull', 'shoulder', , 2.4],
     ['sack', , , 2.1], ['tray', , , 2], ['barrow', , , 2.5], ['lantern', , , 2.5, 1.1], ['beg', , , 1.6, 0.6],
+    ['sitlog', , , 1.9, 0.7], ['sitbench', , , 1.9, 0.7], ['sitjetty', , , 2.4, 1.1], ['sitlow', , , 1.9, 0.6], ['sithigh', , , 2.4, 1], ['sitground', 'lie', 'sit-ground-idle', 1.6, 0.5],
     ['spear', , , 2.6, 1], ['longsword', , , 2.7, 1.1], ['guard', , , 2.4, 1], ['spearguard', , , 2.4, 1],
     ['reap', , , 2.1, 0.8], ['mow', , , 2.6], ['thresh', , , 3, 1.1], ['pitch', , , 3, 1.1], ['sow', , , 2], ['scatter', , , 2], ['winnow', , , 1.9],
     ['grind', , , 1.9], ['bake', , , 2.6], ['milk', , , 1.6, 0.8], ['draw', , , 2], ['mend', , , 1.5, 0.8], ['scrape', , , 1.9], ['tie', , , 1.9],
@@ -72,7 +85,24 @@
     ['cheers', 'cheers', 'farm-watering', 1.8, 0.9], ['roast', 'roast', 'mining', 1.9, 0.9], ['scoop', 'scoop', 'hammering', 1.9],
   ]; // prettier-ignore
   let blow = {};
+  // Two people on something: both look the way -z goes
+  const sit = (n, dt) => {
+    const [build, kind] = SITS[n],
+      P = (props[n] ??= [-0.62, 0.62].map(x => Object.assign(mesh(build), { x }))),
+      jet = n === 'sitjetty';
+    P.forEach(o => ((o.m.visible = !jet || o.x < 0), Object.assign(o.at, { x: jet ? 0 : o.x, z: jet ? 3.2 : 0 })));
+    seats.forEach(q => (q.m.visible = false));
+    const lads = [-0.62, 0.62].map(x => seatOn(kind, { x: jet ? x * 0.55 : x, y: 0, z: jet ? -0.21 : 0, yaw: 0 }));
+    one.update(dt, { x: lads[0].x, y: jet ? 1.05 : 0, z: lads[0].z, yaw: 0, do: 'sit', seat: lads[0] }, { under: () => 0 }); // prettier-ignore
+    many.show([{ id: 21, x: lads[1].x, y: jet ? 1.05 : 0, z: lads[1].z, yaw: 0, tall: 1, folk: 3, tone: 0.4, hood: 0, stoop: 0, work: 0, sit: 0, gear: -1, wear: 0, act: 'sitting-idle', seat: lads[1] }], dt); // prettier-ignore
+    return 0;
+  };
   const step = (n, dt, gone) => {
+    for (const k in props) if (k !== n) props[k].forEach(o => (o.m.visible = false));
+    if (SITS[n]) {
+      me.mesh.visible = fight.mesh.visible = rig.m.visible = false;
+      return sit(n, dt);
+    }
     const [, doer = n, act = n] = L.find(l => l[0] === n),
       walks = USES[act]?.walks,
       z = walks ? -1.25 * gone : 0,
@@ -97,8 +127,9 @@
       many.show([q], dt);
       return 0;
     }
-    one.update(dt, { x: -0.62, y: 0, z, yaw: 0, do: doer, seat: 0.42 }, { under: () => 0 });
+    one.update(dt, { x: -0.62, y: 0, z, yaw: 0, do: doer, seat: sits ? seatOn('stool', { x: -0.62, y: 0, z: z + 0.06 }) : undefined }, { under: () => 0 });
     const q = { id: 21, x: 0.62, y: 0, z, yaw: 0, tall: 1, folk: 3, tone: 0.4, hood: 0, stoop: 0, work: 0, sit: 0, gear: -1, wear: 0, act }; // prettier-ignore
+    if (USES[act]?.seat) q.seat = seatOn('stool', { x: 0.62, y: 0, z: z + 0.06 });
     rig.m.visible = act === 'pull';
     if (act === 'pull') q.hauls = Object.assign(rig.at, { x: 0.62, y: 0, z: z + 1.7, yaw: 0 });
     seats.forEach((s, i) => {
@@ -151,7 +182,7 @@
           for (const [who, g] of [['doer', fight.holds2], ['crowd', many.known.get(21).busy.g2]]) (all.far ??= {})[who] = Math.max(all.far?.[who] ?? 0, g?.miss ?? 9);
         }
         if (!FIGHTS[n]) for (const [who, k] of [['doer', one.work], ['crowd', many.known.get(21).busy.w]]) // prettier-ignore
-          if (k.use && (who === 'crowd' || one.what.use))
+          if (k?.use && (who === 'crowd' || one.what.use))
             k.want.forEach((q, i) => {
               if (q && t > 1 && (k.use || !q.fast)) miss[`${who} ${i ? 'right' : 'left'}`] = Math.max(miss[`${who} ${i ? 'right' : 'left'}`] ?? 0, k.arms[i].miss); // prettier-ignore
             });

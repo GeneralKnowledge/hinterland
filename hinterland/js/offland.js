@@ -160,7 +160,7 @@ export function plan(loners, e, i, date) {
         yaw: a + 2,
       });
     }
-    d.go(end, 0.007, { act: 'tie', carry: 'armful', yaw: h(80) * 6 });
+    d.go(end, 0.007, { act: 'bundle', carry: 'armful', yaw: h(80) * 6 });
     d.along(back(w), { carry: 'faggot' });
     d.go(to, 0.005, { carry: 'faggot', act: 'pick-up', yaw: where && face(to, where) });
     return true;
@@ -298,41 +298,54 @@ export function plan(loners, e, i, date) {
     d.go(pole, 0.05, turn);
     d.wait(0.6);
   } else if (o.kind === 'wheel') {
-    // One opens the gate in the morning, shuts it at dusk and looks at it in between; the other sees to the sacks, and to the eels.
+    // One lifts the gate in the morning and shuts it at dusk, looks at it in between, and keeps the pond from silting up. The other has the
+    // sacks, and the eels.
     const gate = spot(q.gate),
       sacks = spot(q.sacks),
       [T0, T1] = loners.gate(e, date),
-      lift = face(gate, [q.gate[0], q.gate[1] + 4]),
-      pile = face(sacks, [q.sacks[0], -q.deep]),
+      lift = { act: 'interact', yaw: face(gate, [q.gate[0], q.gate[1] + 4]) },
+      pile = { yaw: face(sacks, [q.sacks[0], -q.deep]) },
       bank = place(o, 9, rim(o, 9)),
       over = place(o, 9, 0),
       look = Math.atan2(bank[0] - over[0], bank[1] - over[1]),
+      go = D(door, gate) / d.speed,
+      inside = stay => (d.go(door), d.l.push({ t: d.t, p: door, in: true }), (d.t += stay)),
       heave = n => {
         for (let k = 0; k < n; k++) {
-          d.go(sacks, 0.005, { act: 'pick-up', yaw: pile });
+          d.go(sacks, 0.005, { act: 'pick-up', ...pile });
           d.go(door, 0, { carry: 'sack' });
           d.l.push({ t: d.t, p: door, in: true });
           d.t += 0.012;
         }
       };
     if (!i) {
-      d.wait(T0 - D(door, gate) / d.speed).go(gate, 0.012, { act: 'interact', yaw: lift });
-      d.go(door, 0.1, { in: true });
-      d.go(sacks, 0.05, { act: 'tie', yaw: pile });
-      d.go(door, 0.02, { act: 'sweep', yaw: o.yaw + Math.PI });
-      d.wait(0.33 + 0.02 * h(2)).go(gate, 0.03, { act: 'idle-listening', yaw: lift });
+      d.wait(T0 - go).go(gate, 0.012, lift);
+      d.go(door, 0.03, { act: 'sweep', yaw: o.yaw + Math.PI });
+      inside(0.05);
+      // what the brook brings down is dug out at the edge and carried away
+      d.wait(0.18);
+      for (let k = 0; k < 3; k++) {
+        d.go(bank, 0.018, { act: 'shovel-dig', yaw: look });
+        d.go(sacks, 0.004, { carry: 'hamper', act: 'pick-up', yaw: pile.yaw + 1.6 });
+      }
+      d.go(gate, 0.012, { act: 'idle-listening', yaw: lift.yaw });
       sit(0.05);
-      d.go(door, 0, { in: true });
-      d.wait(T1 - D(door, gate) / d.speed).go(gate, 0.012, { act: 'interact', yaw: lift });
+      inside(0.04);
+      d.go(sacks, 0.05, { act: 'tie', ...pile });
+      sit(0.04, 'whittle');
+      d.wait(T1 - go).go(gate, 0.012, lift);
     } else {
       d.wait(0.05 + 0.02 * h(3));
       heave(3);
-      d.go(bank, 0.05, { act: 'fixing-kneeling', carry: 'basket', yaw: look });
-      d.go(door, 0.05, { carry: 'basket', in: true });
-      d.wait(0.36);
-      sit(0.04);
+      d.go(bank, 0.02, { carry: 'bucket', act: 'kneel', yaw: look });
+      d.go(door, 0.004, { carry: 'catch', act: 'interact', yaw: o.yaw + Math.PI });
+      inside(0.06);
+      sit(0.05);
       heave(4);
-      d.wait(0.57 + 0.02 * h(4)).go(bank, 0.08, { act: 'sit-ground-idle', yaw: look });
+      d.go(door, 0.03, { act: 'sweep', yaw: o.yaw + Math.PI });
+      d.wait(0.58 + 0.02 * h(4))
+        .go(bank, 0, { act: 'sit-ground-idle', yaw: look })
+        .wait(0.7);
     }
   } else {
     const yard = spot(q.door, 0, -4.5),

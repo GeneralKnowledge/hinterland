@@ -23,6 +23,7 @@ import {
   rick,
   rough,
 } from './handmade.js';
+import { lasting, PICKED } from './salvage.js';
 
 export { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD };
 // Dyes there are to be had: ochre, slate, moss, madder, indigo, bone, plum, teal, soot, clay, olive, rust, ash blue, wine, straw, black.
@@ -336,7 +337,8 @@ export function cart(b, x, y, z, yaw, o = {}) {
     o.seed ?? 0.37,
   );
 }
-function wagon(b, x, y, z, yaw, { broken, load = 0 }) {
+// picked: what is left of a broken one when whoever came by has had it. 1: no wheels, no load, no good boards any more; 2: hardly anything.
+function wagon(b, x, y, z, yaw, { broken, picked = 0, load = 0 }) {
   const c = Math.cos(yaw),
     s = Math.sin(yaw),
     at = (u, v, w, W, H, D, m = {}) =>
@@ -345,7 +347,19 @@ function wagon(b, x, y, z, yaw, { broken, load = 0 }) {
         yaw: yaw + (m.yaw ?? 0),
         solid: false,
       }),
-    tip = broken ? 0.42 : 0;
+    tip = broken ? 0.42 : 0,
+    timber = (u, v, w, W, H, D, m) => at(u, v, w, W, H, D, { mat: WOOD, ...m });
+  if (picked) {
+    if (picked < 2) {
+      timber(0, 0.02, 0, 0.95, 0.07, 1.5, { roll: 0.1, tz: 0.9 });
+      timber(-0.46, 0.06, 0, 0.05, 0.28, 1.45, { roll: 0.1 });
+      timber(0.66, -0.02, 0.3, 0.05, 0.26, 0.9, { roll: 1.4, yaw: 0.3 }); // the other side has been prised off
+      timber(0.4, 0.03, -1.4, 0.05, 0.05, 1.3, { yaw: 0.1 });
+    }
+    timber(-0.1, 0.02, 1.05, 1.35, 0.1, 0.1, { yaw: -0.2 }); // the axle, sawn through
+    for (let i = 0; i < 3; i++) timber(0.9 - 0.8 * i, 0, -0.5 + 0.7 * hash(i, 1, 1731), 0.09, 0.03, 0.4 + 0.3 * hash(i, 2, 1731), { yaw: i * 1.3 }); // prettier-ignore
+    return;
+  }
   at(0, broken ? 0.12 : 0.55, 0, 0.95, 0.08, 1.5, { mat: WOOD, roll: tip });
   for (const u of [-1, 1])
     at(u * 0.46, (broken ? 0.2 : 0.62) - u * tip * 0.4, 0, 0.05, 0.3, 1.5, { mat: WOOD, roll: tip });
@@ -499,7 +513,7 @@ export class Homes {
     const { eye } = this.stage;
     return Math.hypot(p.at.x - eye.x, p.at.z - eye.z) < this.slight.get(p).r + THIN;
   }
-  thing(id, d, b, { flags = [], green, reach }) {
+  thing(id, d, b, { flags = [], green, reach, bare }) {
     this.drop(id);
     const { stage } = this,
       on = [],
@@ -536,7 +550,7 @@ export class Homes {
       o.renderOrder = 1;
       on.push(stage.put(o, f.at));
     }
-    const e = { d: { ...d, yaw: d.yaw ?? 0 }, solids: b.solids, rooms: [], on, reach };
+    const e = { d: { ...d, yaw: d.yaw ?? 0 }, solids: b.solids, rooms: [], on, reach, bare };
     this.shown.set(id, e);
     return e;
   }
@@ -581,13 +595,23 @@ export class Homes {
     this.more?.(all, () => left-- > 0);
     const marks = worlds
         .flatMap(w => w.s.marks.slice(-24).map(m => ({ ...m, world: w })))
-        .filter(m => Math.hypot(m.at[0] - eye.x, m.at[1] - eye.z) < far),
-      sig = marks.map(m => m.kind[0] + m.day + Math.round(m.at[0])).join();
+        .filter(
+          m => Math.hypot(m.at[0] - eye.x, m.at[1] - eye.z) < far && (m.kind !== 'wreck' || this.#left(m)),
+        ),
+      sig = marks.map(m => m.kind[0] + m.day + Math.round(m.at[0]) + (m.stage ?? '')).join();
     if (sig !== this.markSig && left > 0) {
       this.markSig = sig;
       for (const k of [...this.shown.keys()]) if (k.startsWith('mark')) this.drop(k);
       marks.forEach((m, i) => this.mark(m, i));
     }
+  }
+  // Whether anything is left by now of a cart that broke down, and how much: { stage }, see salvage.js.
+  #left(m) {
+    const people = Math.min(9e3, ...this.list.filter(h => h.world === m.world && h.world.s.places[h.id].folk).map(h => Math.hypot(h.x - m.at[0], h.z - m.at[1]) - 30)), // prettier-ignore
+      { days } = lasting('cart', { people, busy: 0.4 }, hash(m.day, Math.round(m.at[0]), 874), hash(m.day, Math.round(m.at[1]), 875)), // prettier-ignore
+      old = m.world.day - m.day;
+    m.stage = old > PICKED * days ? 1 : 0;
+    return old < days;
   }
   home(h, q, world, away) {
     const b = new Mason(hash(h.id.length, 3, 841)),
@@ -779,7 +803,7 @@ export class Homes {
       y = this.land.sample(x, z),
       b = new Mason(hash(m.day, 1, 872)),
       age = (m.world.day - m.day) / YEAR;
-    if (m.kind === 'wreck') cart(b, 0, 0, 0, hash(m.day, 2, 872) * 6, { broken: true });
+    if (m.kind === 'wreck') cart(b, 0, 0, 0, hash(m.day, 2, 872) * 6, { broken: true, picked: m.stage });
     else {
       for (let k = 0; k < 16; k++) {
         const a = k * 2.4,

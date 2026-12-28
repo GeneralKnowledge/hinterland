@@ -1,4 +1,4 @@
-// People who live off the land, and the paths they and the traveller wear: node hinterland/tools/offland.mjs [day] [work] [path] [hunt] [coal] [fish] [mill] [heal]
+// People who live off the land, and the paths they and the traveller wear: node hinterland/tools/offland.mjs [day] [work] [path] [hunt] [coal] [fish] [mill] [wheel] [heal]
 // day: what each kind of them does with a day, that they get everywhere in time, and that nobody walks through water or a wall. path: the
 // traveller goes to a river again and again until it shows, stays away until it does not. work: pictures of all they do. LOOK=folder keeps pictures.
 import path from 'node:path';
@@ -9,7 +9,7 @@ const only = process.argv.slice(2),
   s = await serve(path.resolve(import.meta.dirname, '../..')),
   b = await browser();
 if (LOOK) fs.mkdirSync(LOOK, { recursive: true });
-const KINDS = ['hunt', 'coal', 'fish', 'mill', 'heal'],
+const KINDS = ['hunt', 'coal', 'fish', 'mill', 'wheel', 'heal'],
   say = (ok, what) => {
     console.log(`${ok ? 'fine ' : 'FAULT'} ${what}`);
     if (!ok) process.exitCode = 1;

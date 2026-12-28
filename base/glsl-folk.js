@@ -141,8 +141,9 @@ bool pose(out vec3 P,out vec3 N){
   if(b>8.5&&b<9.5&&p.y>1.53||b>39.5&&b<44.5){ // nobody's face is quite like another's
     vec3 c=p-vec3(0.,1.655,-.012);float j=fract(aDo.w*17.3)-.5,w=fract(aDo.w*29.7)-.5,t=fract(aDo.w*41.9)-.5,s=smoothstep(.0,-.09,c.y);
     c.x*=1.+.08*w+s*(.22*j-.05);c.y*=1.+.09*t;c.z-=smoothstep(.088,.108,-c.z)*(.5+w)*.007;if(b>40.5&&b<41.5&&cowl)c=c*vec3(1.1,1.06,1.1)+vec3(0.,0.,.006);
-    if(aDo.y>.01){ // calling or roaring: the jaw drops, and the dark line between the lips opens with it
-      float lips=1.-smoothstep(.017,.03,abs(c.x)),o=mix(smoothstep(-.056,-.115,c.y),smoothstep(-.0555,-.0585,c.y),lips)*smoothstep(-.02,-.07,c.z)*aDo.y;c.y-=.034*o;c.z+=.012*o;c.x*=1.-.12*o;}
+    if(aDo.y>.01){ // calling or roaring: the jaw drops, the dark line between the lips opens with it, and the brows come down
+      float Y=p.y-1.655,X=abs(p.x),lips=1.-smoothstep(.018,.03,X),front=smoothstep(-.02,-.07,c.z)*aDo.y,o=mix(smoothstep(-.056,-.115,Y),smoothstep(-.0569,-.0587,Y),lips)*front;c.y-=.036*o;c.z+=.012*o;c.x*=1.-.12*o;
+      c.y-=front*smoothstep(.017,.027,Y)*(1.-smoothstep(.038,.055,Y))*(.012*(1.-smoothstep(.008,.045,X))-.003);}
     p=c+vec3(0.,1.655,-.012);}
   #endif
   if(b<8.5&&aSkin.y<2.5)p+=n*aHow.w*(b<.5?.03:.014);else if(b>19.5&&b<39.5&&(b<22.5||b>30.5))p+=n*aHow.w*(b>37.5?.014:.03); // lean or stout
@@ -193,6 +194,7 @@ void main(){
   float d=length(vP),id=vM.x,tone=vF.z;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec4 n1=texture2D(tN,vF.xy*1.4+vF.w*7.),n2=texture2D(tN,vF.xy*6.+vF.w);
   vec3 folk=uFolk[int(vM.y+.5)],alb=id<.5?mix(folk,vec3(.30,.25,.18),.15+.35*fract(tone*7.3)):id<1.5?mix(vec3(.12,.095,.07),vec3(.26,.21,.15),fract(tone*3.7)):id<2.5?mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1)):id<3.5?vec3(.085,.058,.042):id<4.5?mix(vec3(.22,.165,.10),vec3(.30,.24,.15),n1.x):vM.z>.5&&vM.z<4.5&&mod(vM.w,2.)>.5?folk*.8:mix(vec3(.05,.035,.025),vec3(.20,.13,.07),fract(tone*9.1));
   if(id>6.5&&id<9.5)alb=id<7.5?vec3(.42,.39,.34):id<8.5?mix(vec3(.05,.032,.02),vec3(.09,.12,.13),step(.72,fract(tone*13.7))):mix(mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1)),vec3(.21,.06,.05),.5);
+  if(id>7.5&&id<8.5&&vL.y<1.63)alb=vec3(.022,.009,.008); // inside the mouth
   float kind=vM.z,glint=0.;if(id>5.5&&id<6.5)alb=vec3(.16,.155,.15);
   if(id>9.5){float stag=mod(floor(vM.w/2.),2.),crow=mod(floor(vM.w/4.),2.),dark=mod(floor(vM.w/8.),2.),clump=texture2D(tN,vec2(vL.x*1.7+vL.z*1.3,vL.y*1.1)+tone*3.).x,hair=mix(texture2D(tN,vec2((vL.x+vL.z)*13.,vL.y*3.4)+tone).x,texture2D(tN,vec2((vL.x-vL.z)*31.,vL.y*8.)+tone).y,.45);hair=clamp(.5+(hair-.5)*.75+(clump-.5)*.8,0.,1.); // an animal's hide: lighter towards the edge, hair lying downwards
     alb=mix(vec3(.105,.10,.095),vec3(.27,.255,.235),fract(tone*4.3)*.6+.4*hair);alb=mix(alb,vec3(.21,.125,.06)*(.7+.6*hair),stag);alb=mix(alb,vec3(.07,.045,.03)*(.7+.7*hair),dark);alb=mix(alb,vec3(.014,.015,.02)*(.6+hair),crow);alb*=.35+.7*hair;}

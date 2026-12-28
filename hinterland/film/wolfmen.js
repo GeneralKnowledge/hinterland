@@ -2,7 +2,7 @@
 // one of them, but not for all of them. Everything is cut to the drums (wolfmen_sound.py): 120 beats a minute, so a beat is 12 frames and a bar 2 seconds.
 // In the frame of a shot -z is towards the moon at night and the sun at dawn; the fire is at 0. Who is in it: wolfmen_troupe.js. `one` is the man it is about.
 import { at, move } from '../js/director.js';
-import { play as scene, GEAR } from './wolfmen_troupe.js';
+import { play as scene, GEAR, WEAR } from './wolfmen_troupe.js';
 
 const { sin, cos, PI, min, max } = Math,
   GLADE = { x: -3018, z: 2579, yaw: -1.11 },
@@ -29,7 +29,9 @@ const { sin, cos, PI, min, max } = Math,
     const a = ((i - 0.5) / n) * 2 * PI + 0.12 * sin(t + i),
       R = typeof r === 'function' ? r(t, i) : r;
     return { x: R * sin(a), z: -2.6 + R * cos(a), yaw: a, gear: GEAR.spear, fray: 'fight', ...more?.(i, t, s) };
-  }; // prettier-ignore
+  }, // prettier-ignore
+  // the same ring, still, when it is over
+  ring = pack(8, (t, i) => 3 + 0.35 * min(1, t) + (i === 1 ? 1.1 : 0), i => ({ fray: undefined, ...(i === 1 && { x: 2.6, yaw: 0.75 }) }));
 
 const list = [
   // --- I. Night in the wood. A far howl, one slow drum.
@@ -83,10 +85,10 @@ const list = [
   },
   // --- III. The howl. The drums stop.
   {
-    ...night({ name: 'howl', seconds: 6, stop: 11, hand: 0.1, from: CRAG, T: 0.7 }, { man: him(0, t => ({ yaw: PI / 2, call: t > 0.7 && t < 5.4 ? 1 : 0 })), looks: () => ({ skin: 'wolf' }) }),
+    ...night({ name: 'howl', seconds: 6, stop: 11, hand: 0.1, from: CRAG, T: 0.7 }, { man: him(0, t => ({ yaw: PI / 2, call: t > 0.7 && t < 5.4 ? 1 : 0 })), looks: () => ({ skin: null, worn: WEAR.wolf | WEAR.bare | WEAR.loins }) }),
     cam: [
-      { at: [0, -1.0, 15], look: [0.1, 1.5, 0], fov: 13 },
-      { at: [0, -1.0, 13], look: [0.1, 1.5, 0], fov: 13 },
+      { at: [0, -0.6, 12], look: [0.1, 1.55, 0], fov: 13 },
+      { at: [0, -0.6, 10], look: [0.1, 1.6, 0], fov: 13 },
     ],
   }, // prettier-ignore
   {
@@ -100,14 +102,14 @@ const list = [
   // --- IV. The hunt. Drums, faster.
   {
     ...dawn({ name: 'fours', seconds: 3, stop: 2.8, hand: 1, from: WOOD }, { man: runs(1, 7) }),
-    cam: move.track({ on: 'one', part: 'knees', size: 2.4, side: 82, drift: 30, rise: 2, fov: 28, frame: [0.25, 0] }),
+    cam: move.track({ on: 'one', part: 'knees', size: 2.0, side: 78, drift: 34, rise: 9, fov: 34, frame: [0.2, 0] }),
   },
   {
     // straight at the lens
     ...dawn({ name: 'pack', seconds: 2, from: WOOD }, { man: runs(4, 7) }),
     cam: [
-      { at: [-14, 0.6, 0.8], look: ['one', 'knees'], fov: 15 },
-      { at: [-14, 0.6, 0.4], look: ['one', 'knees'], fov: 19 },
+      { at: [-14, 1.1, 0.8], look: ['one', 'knees'], fov: 9 },
+      { at: [-14, 0.9, 0.4], look: ['one', 'knees'], fov: 13 },
     ],
   },
   {
@@ -121,7 +123,7 @@ const list = [
   // --- V. The bear. Everything stops.
   {
     // over his shoulder: something large and dark
-    ...dawn({ name: 'meet', seconds: 4, stop: 2.8, pull: [0.3, 0.6] }, { man: him(2, t => ({ fours: t < 1.2 })), big: it('stand', { up: 0 }) }),
+    ...dawn({ name: 'meet', seconds: 4, stop: 2.8, pull: [0.3, 0.6] }, { man: him(2, t => ({ fours: t < 1.2, fray: 'fight' })), big: it('stand', { up: 0 }) }),
     cam: [
       { at: [0.7, 1.35, 4.6], look: [0, 1.0, -2], fov: 32, focus: 2.6 },
       { at: [0.8, 1.45, 4.2], look: [0, 1.1, -2], fov: 32, focus: 6.6 },
@@ -129,7 +131,7 @@ const list = [
   }, // prettier-ignore
   {
     // up on its hind legs, and the camera sinks
-    ...dawn({ name: 'rises', seconds: 4, stop: 5.6 }, { man: him(2), big: it('rear', { up: 0, from: 0.6, long: 4, till: 0.6 }) }),
+    ...dawn({ name: 'rises', seconds: 4, stop: 5.6 }, { man: him(2, { fray: 'fight' }), big: it('rear', { up: 0, from: 0.6, long: 4, till: 0.6 }) }),
     cam: [
       { at: [1.3, 1.2, 3.8], look: [0, 1.0, -2.6], fov: 40 },
       { at: [1.0, 0.8, 3.4], look: [0, 1.8, -2.6], fov: 44 },
@@ -141,8 +143,8 @@ const list = [
   },
   {
     // he looks up at it, and roars back
-    ...dawn({ name: 'back', seconds: 5, stop: 1.8, hand: 0.8 }, { man: him(2, t => ({ roar: t > 1.5 && t < 4.2 ? 1 : 0, look: 0 })), big: it('stand') }),
-    cam: move.push({ on: 'one', part: 'face', size: 1.7, by: 0.5, side: -24, rise: 4, fov: 26 }),
+    ...dawn({ name: 'back', seconds: 5, stop: 1.8, hand: 0.8 }, { man: him(2, t => ({ fray: 'fight', roar: t > 1.5 && t < 4.2 ? 1 : 0, look: 0 })), big: it('stand') }),
+    cam: move.push({ on: 'one', part: 'face', size: 1.3, by: 0.5, side: -28, rise: -4, fov: 26, frame: [0, 0.12] }),
   },
   // --- VI. The fight. It is stronger than he is.
   {
@@ -202,8 +204,8 @@ const list = [
     // three red lines; only as long as it takes to see them
     ...dawn({ name: 'wound', seconds: 2, hand: 0.6, stop: 2, from: SUNNY }, { man: him(t => 1.6 + 0.35 * t, t => ({ hurt: { face: t < 1.1 ? 1 : 0 }, wound: 'face' })) }),
     cam: [
-      { at: [1.5, 1.25, 1.1], look: [0, 0.55, 2.1], fov: 40 },
-      { at: [1.2, 1.1, 1.8], look: [0, 0.55, 2.8], fov: 34 },
+      { at: [-1.3, 1.0, 1.5], look: [0, 0.6, 2.15], fov: 34 },
+      { at: [-1.0, 0.95, 2.15], look: [0, 0.65, 2.75], fov: 27 },
     ],
   },
   {
@@ -227,23 +229,23 @@ const list = [
     // all round it
     ...dawn({ name: 'circle', seconds: 3, stop: 8, hand: 0.6 }, { man: pack(8, t => 4.6 - 0.5 * t), big: t => ({ ...it('roar', { long: 2.4, from: 0.4, up: 0 })(t), yaw: PI + 1.1 * t }) }),
     cam: [
-      { at: [5.4, 4.4, 5.6], look: [0, 0.8, -2.6], fov: 42 },
-      { at: [1.4, 4.0, 6.6], look: [0, 0.8, -2.6], fov: 42 },
+      { at: [4.6, 2.9, 4.0], look: [0, 0.7, -2.6], fov: 42 },
+      { at: [0.6, 2.4, 4.8], look: [0, 0.7, -2.6], fov: 42 },
     ],
   }, // prettier-ignore
   {
     ...dawn({ name: 'sticks', seconds: 2, stop: 4, hand: 1.8 }, { man: pack(8, (t, i) => 2.9 - 0.7 * max(0, sin(PI * min(1, max(0, t * 1.6 - (i % 4) * 0.45)))), (i, t, s) => ({ once: s.once('t' + i, (i % 4) * 0.28 - 0.1, { name: 'spear-thrust', rate: 1.2 }) })), big: t => ({ ...it('flinch', { long: 0.6 })(t % 0.65) }) }),
     cam: [
-      { at: [3.9, 1.1, 2.6], look: [0, 1.4, -2.6], fov: 42 },
-      { at: [2.6, 1.1, 3.4], look: [0, 1.3, -2.6], fov: 42 },
+      { at: [0.35, 1.2, 1.9], look: [0, 1.5, -2.6], fov: 48 },
+      { at: [-0.1, 1.15, 1.2], look: [0, 1.5, -2.6], fov: 48 },
     ],
   }, // prettier-ignore
   {
     // it goes down, and nobody makes a sound
-    ...dawn({ name: 'falls', seconds: 5, stop: 5.6, hand: 0.4 }, { man: pack(8, t => 3 + 0.35 * min(1, t), () => ({ fray: undefined })), big: it('fall', { from: 0.3, long: 2 }) }),
+    ...dawn({ name: 'falls', seconds: 5, stop: 5.6, hand: 0.4 }, { man: (i, t, s) => (i ? ring(i, t, s) : { x: -0.9, z: 1.9, yaw: -0.2, hurt: { face: 0, at: 0.2 }, wound: 'face' }), big: it('fall', { from: 0.6, long: 2.4 }) }),
     cam: [
-      { at: [5.2, 1.3, 5.2], look: [0, 1.2, -2.6], fov: 36 },
-      { at: [6.0, 2.2, 7.0], look: [0, 0.8, -2.6], fov: 36 },
+      { at: [0.5, 1.2, 4.4], look: [0, 1.4, -2.6], fov: 42 },
+      { at: [0.3, 2.1, 5.2], look: [0, 0.7, -2.6], fov: 42 },
     ],
   },
   // --- VIII. Black. Then the fire again.

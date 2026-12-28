@@ -2,7 +2,7 @@
 // bear is base/wild.js. Here they only get their marks to stand on.
 //   play(o, { night: 3 })                    their evening as it is, from its third second (gathering.js: 0 round the fire, 14 dance, 27 howl)
 //   play(o, { man: (i, t, d) => ({ x, z, yaw, ... }), big: t => ({ act, at, ... }) })     each man and the bear on their marks, in the frame of the shot
-import { GEAR, WILD } from 'base/crowd.js';
+import { GEAR, WEAR, WILD } from 'base/crowd.js';
 import { hash } from 'base/random.js';
 import { sample } from '../js/map.js';
 
@@ -95,4 +95,4 @@ export const play = (o, scene) => ({
   },
   ...o,
 });
-export { GEAR, WILD, hash };
+export { GEAR, WEAR, WILD, hash };

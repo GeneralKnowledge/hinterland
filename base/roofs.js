@@ -1,0 +1,71 @@
+// What stands under a roof: no rain falls there and no grass grows. A small map of roof heights round the eye, one number for every quarter of a
+// metre, made anew when the eye has gone a few metres or something was built. Whatever people can bump into is asked how high its topmost solid is
+// (floorAt), so a roof of any outline works by itself, as long as the finished building has solids over all of it. Drawn by nothing: base/glsl-green.js looks it up.
+import * as THREE from 'base/vendor/three.module.min.js';
+import { floorAt } from './blocks.js';
+
+const N = 128,
+  CELL = 0.25,
+  HEAD = 1.9, // lower than this over the ground it is a table, or a wall
+  THIN = 0.2, // a door, or a board on its edge, is no roof
+  STEP = 5,
+  NONE = -1e6;
+
+// Heights of roofs in a square of n by n cells whose corner is x0, z0. things: as for base/walker.js; h(x, z): the ground.
+export function roofs(out, n, cell, x0, z0, things, h) {
+  out.fill(NONE);
+  for (const { d, solids: all } of things) {
+    const solids = (all ?? []).filter(({ lo, hi }) => Math.min(hi[0] - lo[0], hi[2] - lo[2]) > THIN);
+    if (!solids.length) continue;
+    const c = Math.cos(d.yaw ?? 0),
+      s = Math.sin(d.yaw ?? 0);
+    let top = NONE,
+      r = 0;
+    for (const { lo, hi } of solids) {
+      top = Math.max(top, hi[1]);
+      r = Math.max(r, Math.hypot(Math.max(-lo[0], hi[0]), Math.max(-lo[2], hi[2])));
+    }
+    if (top < HEAD) continue;
+    const at = v => Math.max(0, Math.min(n, v)),
+      i1 = at(Math.ceil((d.x + r - x0) / cell)),
+      j1 = at(Math.ceil((d.z + r - z0) / cell));
+    for (let j = at(Math.floor((d.z - r - z0) / cell)); j < j1; j++)
+      for (let i = at(Math.floor((d.x - r - x0) / cell)); i < i1; i++) {
+        const x = x0 + (i + 0.5) * cell,
+          z = z0 + (j + 0.5) * cell,
+          a = x - d.x,
+          b = z - d.z,
+          y = floorAt(solids, a * c - b * s, top, a * s + b * c) + d.y;
+        if (y > out[j * n + i] && y > h(x, z) + HEAD) out[j * n + i] = y;
+      }
+  }
+  return out;
+}
+
+export class Roofs {
+  constructor(stage) {
+    this.U = stage.U;
+    this.data = new Float32Array(N * N).fill(NONE);
+    this.tex = new THREE.DataTexture(this.data, N, N, THREE.RedFormat, THREE.FloatType);
+    this.tex.needsUpdate = true;
+    this.U.uRoof.value = this.tex;
+    this.was = null;
+    this.wait = 0;
+  }
+  // around(x, z, r): what stands there; h(x, z): the ground. Looks once a second whether something has been built, or taken down.
+  update(dt, x, z, around, h) {
+    const w = this.was,
+      moved = !w || Math.hypot(x - w.x, z - w.z) > STEP;
+    if ((this.wait -= dt) > 0 && !moved) return;
+    this.wait = 1;
+    const l = around(x, z, (N * CELL) / 2),
+      mark = l.reduce((v, e) => v + (e.solids?.length ?? 0) + e.d.x, 0);
+    if (!moved && w.mark === mark) return;
+    this.was = { x, z, mark };
+    const x0 = Math.floor(x / CELL - N / 2) * CELL,
+      z0 = Math.floor(z / CELL - N / 2) * CELL;
+    roofs(this.data, N, CELL, x0, z0, l, h);
+    this.tex.needsUpdate = true;
+    this.U.uRoofAt.value.set(x0, z0, 1 / CELL, N);
+  }
+}

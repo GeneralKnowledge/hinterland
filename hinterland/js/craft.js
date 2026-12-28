@@ -411,7 +411,7 @@ export class Craft {
   // Whoever or whatever else has a say in it.
   #free(x, z, R, kind) {
     const { roads } = this.g;
-    if (CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 262))
+    if (CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 290))
       return 'Nobody builds in the city without being born there.';
     if (
       roads.works.near.some(

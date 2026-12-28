@@ -10,6 +10,7 @@ import * as weald from 'weald/js/land.js';
 import { gateX as sandX, gateZ as sandZ, mine as realmAt, realm, SIZE as REALM } from 'ashlar/js/realm.js';
 import { gateX as woodX, gateZ as woodZ, mine as shireAt, shire, SIZE as SHIRE } from 'weald/js/shire.js';
 import { spots } from 'valley/js/folk.js';
+import { LINES } from './wall.js';
 import { shares, reach, bend, LAKE, RING, CITIES, rise, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
 import { lived, pond, L as lone, ask } from './lone.js';
 import { stood, G as stead } from './steading.js';
@@ -117,7 +118,7 @@ const g = o => [o.x, o.z],
 const [SAND, WOOD] = CITIES;
 function cityRoads(C, { places, set }, sides) {
   const l = [];
-  set.roam.solid.push([C.x, C.z, 262]);
+  set.roam.solid.push([C.x, C.z, LINES[C.id].most + 14]);
   for (const [x, z] of sides) {
     let b = null,
       e = 0;
@@ -310,9 +311,16 @@ function town(CITY, x, z, h) {
         ).h / 60;
     CITY.y = y + 3;
   }
-  bare.k = 1 - smooth(CITY.flat - 20, CITY.flat + 30, d + 9 * noise(x / 14, z / 14, 717));
-  bare.paved = d < 250;
-  return d < 180 ? CITY.y + rise(d, Math.atan2(dz, dx)) : lerp(CITY.y, h, smooth(CITY.flat, CITY.wide, d));
+  const a = Math.atan2(dz, dx);
+  if (d < 180) {
+    bare.k = 1;
+    bare.paved = true;
+    return CITY.y + rise(d, a);
+  }
+  const g = LINES[CITY.id].ground(d, a); // level as far as the wall; beyond it a ditch, or the slope it was built on (wall.js)
+  bare.k = 1 - smooth(0, 1, g.grown + 0.22 * noise(x / 14, z / 14, 717) * Math.min(1, g.grown * 5));
+  bare.paved = d < g.R + 2;
+  return lerp(CITY.y, h, g.own) - g.dug;
 }
 function level(x, z, h) {
   bare.k = 0;

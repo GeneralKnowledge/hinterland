@@ -349,13 +349,24 @@ export class Outskirts extends Part {
     };
     if (o.kind === 'fish')
       e.end = crooked(b, own, q => fisherman(q, { g, shore: o.shore, level: o.level - o.y, k: o.k }));
-    else if (o.kind === 'mill')
-      e.stack = mill(b, { g, k: o.k }); // its sails turn round a middle that has to stay where it is
-    else if (o.kind === 'wheel') {
-      e.stack = watermill(b, { g, k: o.k, up: o.up, level: o.level - o.y, tail: o.tail - o.y }); // nor may its wheel
-      e.wet = this.#pond(o);
-    } else
+    else if (o.kind === 'mill' || o.kind === 'wheel')
+      // what turns has a middle that has to stay where it is, so a mill is only rough, not leaning
+      rough(
+        b,
+        own.seed,
+        q =>
+          (e.stack = (o.kind === 'mill' ? mill : watermill)(q, {
+            g,
+            k: o.k,
+            up: o.up,
+            level: o.level - o.y,
+            tail: o.tail - o.y,
+          })),
+        0.03,
+      );
+    else
       e.stack = crooked(b, own, q => (({ heal: healer, coal: burner })[o.kind] ?? hunter)(q, { g, k: o.k }));
+    if (o.kind === 'wheel') e.wet = this.#pond(o);
     e.to = (x, z) => [o.x + x * c + z * s, o.z - x * s + z * c];
     e.from = (x, z) => [(x - o.x) * c - (z - o.z) * s, (x - o.x) * s + (z - o.z) * c];
     e.yawTo = (p, q) => {

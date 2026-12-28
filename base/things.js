@@ -4,6 +4,7 @@
 // ok(x, z), if given: whether anything may lie just there. verge, 0..1: how many of the things within reach of a road lie right beside it.
 import * as THREE from './vendor/three.module.min.js';
 import { Mason } from './blocks.js';
+import { rough } from './handmade.js';
 import { hash } from './random.js';
 
 // Where nothing lies about, whichever things they are: a larger game with places of its own among the lands' may say.
@@ -33,7 +34,7 @@ export class Things {
     this.n = 0;
     this.names.forEach((k, i) => {
       const b = new Mason((i * 0.37) % 1);
-      kinds[k].make(b);
+      rough(b, (i * 0.61) % 1, q => kinds[k].make(q), 0.01); // whatever was made was made by hand
       this.solidsOf[k] = b.solids;
       const m = new THREE.InstancedMesh(b.geometry(), mat, MOST);
       m.frustumCulled = false;

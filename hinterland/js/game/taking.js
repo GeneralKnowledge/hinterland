@@ -22,7 +22,7 @@ export function taking(g) {
     hand = null;
     const { shot, short } = ARMS[st.sword];
     g.shell.offer('block', shot ? null : 'Block');
-    g.shell.offer('swap', st.arms.length > 1 ? short : null);
+    g.shell.offer('swap', st.arms.length > 1 && !g.life.aboard ? short : null);
     if (inside()) return g.shell.offer('take', null);
     const want = k =>
       k === 'sword'
@@ -88,12 +88,15 @@ export function taking(g) {
       ...cities.filter(here).flatMap(c => c.hands(st)),
       ...craft.hands(st, g.facing()),
       ...errands.hands(st),
+      ...g.life.hands(st),
+      ...g.village.hands(st),
+      ...g.yard.hands(st),
     ])
       if (o.d < best) {
         best = o.d;
         hand = { kind: 'do', label: o.label, act: o.act, stay: o.stay };
       }
-    g.shell.offer('make', !crowd.hunted && MAKE[making()]);
+    g.shell.offer('make', !g.life.aboard && !crowd.hunted && MAKE[making()]);
     g.shell.offer('take', hand && (hand.label ?? LABEL[hand.kind]));
   }
   // What the Build button does: after dark a fire at once, and the tent beside it; by day whatever there is wood for.

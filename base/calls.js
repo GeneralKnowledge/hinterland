@@ -1,0 +1,164 @@
+// What farm animals sound like: recordings (calls-data.js, fetched when the first of them is heard), and until those are there, or where there is
+// none, something made from a few sliding tones and some breath, as everything in sound.js is. Quiet on purpose: near is 0..1.
+// voice(f): [[seconds, times f], ...] how the pitch goes; form: the hollow of the mouth, as filters [hertz, sharpness, how much].
+const CALLS = {
+  hen: { n: [2, 5], gap: 0.19, len: 0.09, f: 430, bend: [1, 1.35, 0.8], form: [[900, 3, 1], [2100, 4, 0.5]], air: 0.15, v: 0.5 }, // prettier-ignore
+  flap: { n: [4, 6], gap: 0.075, len: 0.06, f: 0, form: [[700, 0.8, 1]], air: 1, v: 0.7 },
+  chick: { n: [2, 4], gap: 0.16, len: 0.07, f: 3300, bend: [1, 1.12, 0.8], form: [[3400, 2, 1]], air: 0, v: 0.22, soft: true }, // prettier-ignore
+  crow: { parts: [[0, 0.16, [0.8, 1, 0.95]], [0.2, 0.14, [1, 1.12, 1]], [0.38, 0.34, [1.15, 1.42, 1.3]], [0.74, 0.75, [1.3, 1.36, 0.78]]], f: 620, form: [[1250, 3, 1], [2600, 3, 0.7]], air: 0.06, v: 0.6 }, // prettier-ignore
+  cow: { n: [1, 1], gap: 0, len: 1.7, f: 118, bend: [0.86, 1.12, 0.98, 0.84], form: [[330, 4, 1], [760, 4, 0.45], [2300, 3, 0.06]], air: 0.05, v: 0.95 }, // prettier-ignore
+  sheep: { n: [1, 2], gap: 0.95, len: 0.7, f: 235, bend: [0.95, 1.05, 0.9], shake: [8.5, 0.07, 0.5], form: [[640, 3, 1], [1500, 4, 0.6]], air: 0.06, v: 0.5 }, // prettier-ignore
+  goat: { n: [1, 2], gap: 0.8, len: 0.6, f: 330, bend: [1, 1.1, 0.86], shake: [11, 0.08, 0.6], form: [[850, 3, 1], [1950, 4, 0.7]], air: 0.06, v: 0.45 }, // prettier-ignore
+  dog: { n: [1, 1], gap: 0.3, len: 0.13, f: 260, bend: [0.8, 1.5, 0.7], form: [[620, 2.5, 1], [1400, 3, 0.7]], air: 0.35, v: 0.9 }, // prettier-ignore
+  bark: { n: [1, 2], gap: 0.27, len: 0.14, f: 250, bend: [0.8, 1.55, 0.65], form: [[600, 2.5, 1], [1350, 3, 0.7]], air: 0.35, v: 1 }, // prettier-ignore
+  cat: { n: [1, 1], gap: 0, len: 0.62, f: 520, bend: [0.9, 1.35, 1.2, 0.8], form: [[1100, 3, 1], [2400, 4, 0.5]], air: 0.04, v: 0.3 }, // prettier-ignore
+  // of the woods (wild.js)
+  chuck: { n: [4, 9], gap: 0.13, len: 0.05, f: 900, bend: [1.2, 1, 0.6], form: [[1700, 3, 1], [3600, 3, 0.8]], air: 0.5, v: 0.4 }, // prettier-ignore
+  squeak: {
+    n: [2, 5],
+    gap: 0.06,
+    len: 0.02,
+    f: 5200,
+    bend: [1.2, 0.9],
+    form: [[5200, 2, 1]],
+    air: 0,
+    v: 0.06,
+    soft: true,
+  },
+  huff: {
+    n: [2, 3],
+    gap: 0.42,
+    len: 0.24,
+    f: 58,
+    bend: [1, 0.8],
+    form: [
+      [280, 1.2, 1],
+      [900, 1.2, 0.5],
+    ],
+    air: 1.6,
+    v: 1,
+  },
+  roar: { n: [1, 1], gap: 0, len: 1.5, f: 74, bend: [0.8, 1.25, 1.1, 0.7], shake: [27, 0.09, 0.7], form: [[330, 2, 1], [820, 2.5, 0.7], [1900, 3, 0.18]], air: 0.7, v: 1.5 }, // prettier-ignore
+};
+// Whose recording, how loud, and how much higher or lower.
+const ALL = 0.7; // Everything together: quiet enough not to be noticed while playing.
+const REAL = { hen: ['hen', 0.16, 1], crow: ['crow', 0.14, 1], cow: ['cow', 0.3, 0.85], sheep: ['sheep', 0.17, 1], goat: ['sheep', 0.15, 1.28], dog: ['dog', 0.2, 1], bark: ['dog', 0.27, 0.95], cat: ['cat', 0.12, 1] }; // prettier-ignore
+const read = new WeakMap(); // for each Sound: null while they are fetched, then { hen: [buffers], ... }
+async function fetchAll(sound) {
+  read.set(sound, null);
+  try {
+    const { VOICES } = await import('./calls-data.js'),
+      all = {};
+    for (const k in VOICES)
+      all[k] = await Promise.all(VOICES[k].map(s => sound.ctx.decodeAudioData(Uint8Array.from(atob(s), x => x.charCodeAt(0)).buffer))); // prettier-ignore
+    read.set(sound, all);
+  } catch (e) {
+    console.warn('no voices for the animals', e);
+  }
+}
+function real(sound, what, own, near, pan) {
+  if (!read.has(sound)) fetchAll(sound);
+  const [k, loud, rate] = REAL[what] ?? [],
+    l = read.get(sound)?.[k];
+  if (!l) return false;
+  const c = sound.ctx,
+    s = c.createBufferSource(),
+    f = c.createBiquadFilter(),
+    p = c.createStereoPanner(),
+    g = c.createGain(),
+    w = c.createGain();
+  s.buffer = l[Math.floor((k === 'dog' || k === 'cow' ? own : Math.random()) * l.length) % l.length]; // a dog has one bark
+  s.playbackRate.value = rate * (0.9 + 0.2 * own) * (0.98 + 0.04 * Math.random());
+  f.type = 'lowpass';
+  f.Q.value = 0.3;
+  f.frequency.value = 1200 + 9000 * near; // the air takes the high part of it first
+  p.pan.value = pan;
+  g.gain.value = near * loud * ALL;
+  w.gain.value = 0.1 + 0.3 * (1 - near);
+  s.connect(f).connect(p).connect(g).connect(sound.out);
+  if (sound.verb) g.connect(w).connect(sound.verb);
+  s.onended = () => (g.disconnect(), w.disconnect());
+  s.start();
+  return true;
+}
+// sound: a Sound that has been started; own: 0..1, the voice of this one animal.
+export function cry(sound, what, own, near, pan = 0) {
+  const c = sound.ctx,
+    K = CALLS[what];
+  if (!c || !K || near < 0.02 || real(sound, what, own, near, pan)) return;
+  const t0 = c.currentTime + 0.02,
+    out = c.createGain(),
+    p = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
+  if (p.pan) p.pan.value = pan;
+  out.gain.value = near * 0.16 * K.v * ALL;
+  out.connect(p);
+  p.connect(sound.out);
+  if (sound.verb) {
+    const w = c.createGain();
+    w.gain.value = 0.25 + 0.35 * (1 - near); // further off there is more echo in it
+    p.connect(w);
+    w.connect(sound.verb);
+  }
+  const mouth = K.form.map(([f, q, g]) => {
+      const b = c.createBiquadFilter(),
+        a = c.createGain();
+      b.type = 'bandpass';
+      b.frequency.value = f * (0.9 + 0.2 * own);
+      b.Q.value = q;
+      a.gain.value = g * 2.2;
+      b.connect(a);
+      a.connect(out);
+      return b;
+    }),
+    f0 = K.f * (0.86 + 0.28 * own),
+    n = K.n ? K.n[0] + Math.floor(Math.random() * (K.n[1] - K.n[0] + 1)) : 0,
+    parts = K.parts ?? Array.from({ length: n }, (_, i) => [i * K.gap * (0.85 + 0.3 * Math.random()), K.len * (0.85 + 0.3 * Math.random()), K.bend]); // prettier-ignore
+  let end = t0;
+  for (const [at, len, bend] of parts) {
+    const t = t0 + at,
+      g = c.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(1, t + Math.min(0.08, len * 0.25));
+    g.gain.setValueAtTime(1, t + len * 0.6);
+    g.gain.linearRampToValueAtTime(0, t + len);
+    for (const b of mouth) g.connect(b);
+    end = Math.max(end, t + len + 0.05);
+    if (f0) {
+      const o = c.createOscillator();
+      o.type = K.soft ? 'sine' : 'sawtooth';
+      o.frequency.setValueAtTime(f0 * bend[0], t);
+      bend.slice(1).forEach((k, i) => o.frequency.linearRampToValueAtTime(f0 * k, t + (len * (i + 1)) / (bend.length - 1))); // prettier-ignore
+      if (K.shake) {
+        const l = c.createOscillator(),
+          a = c.createGain(),
+          m = c.createGain();
+        l.frequency.value = K.shake[0] * (0.9 + 0.2 * own);
+        a.gain.value = f0 * K.shake[1];
+        m.gain.value = K.shake[2] * 0.5;
+        l.connect(a);
+        a.connect(o.frequency);
+        l.connect(m);
+        const tr = c.createGain(); // the bleat comes and goes in it
+        tr.gain.value = 1 - K.shake[2] * 0.5;
+        m.connect(tr.gain);
+        o.connect(tr);
+        tr.connect(g);
+        l.start(t);
+        l.stop(t + len + 0.02);
+      } else o.connect(g);
+      o.start(t);
+      o.stop(t + len + 0.02);
+    }
+    if (K.air && sound.noise) {
+      const s = c.createBufferSource(),
+        a = c.createGain();
+      s.buffer = sound.noise;
+      a.gain.value = K.air * 2;
+      s.connect(a);
+      a.connect(g);
+      s.start(t, Math.random() * 5, len + 0.05);
+    }
+  }
+  setTimeout(() => p.disconnect(), (end - c.currentTime) * 1000 + 300);
+}
+export const VOICES = Object.keys(CALLS);

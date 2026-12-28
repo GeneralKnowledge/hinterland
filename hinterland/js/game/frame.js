@@ -170,6 +170,9 @@ export function frame(g) {
     g.wild.update(dt, { ...how, playing: playing && !g.flight.on && !inside() });
     craft.update(dt, { day: how.day, playing: playing && !g.flight.on && !inside() });
     g.traps.update(dt, { playing: playing && !g.flight.on && !inside() });
+    g.hunts.update(dt * Math.min(rate, 3));
+    g.drives.update(dt * Math.min(rate, 3), playing && !g.flight.on && !inside());
+    g.quarry.update(dt, { playing: playing && !g.flight.on && !inside() });
     for (const p of folk())
       if (!deep && (!room || p === vale)) p.update(dt, g.flight.on ? { ...how, playing: false } : how);
     if (deep || room || g.flight.lift > 250) {

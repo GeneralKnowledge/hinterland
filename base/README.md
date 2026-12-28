@@ -117,6 +117,11 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `carts.js` | Who goes where when a cart is on the road: pulled by hand, or by a donkey with its driver beside it, untied and grazing by the camp at night. `people.donkeys = party => true` asks for one, and `Farmyard.update(…, team)` draws it; a donkey can also wear a pack saddle (`gear: 'pack'`) |
 | `kin.js` | How animals keep together and how a fright spreads from one to the next, with the studies it follows: used by the two above |
 | `pack.js` | How a pack hunts: round whoever they are after, ahead of whoever runs, one or two at a time in and out again. For anything with x, z and yaw. `people.js` uses it for folks whose `def` has `pack` |
+| `breath.js` | How long anything can run: wind for a sprint, heat from a gallop, strength that wears out; figures and sources for deer, wolves and people |
+| `trail.js` | Tracks: what a running animal leaves, how old and how tired, and which marks follow |
+| `chase.js` | Wearing something out together: `relay` (who runs in front, who cuts the corner) and `course` (a whole chase known beforehand) |
+| `drive.js` | Driving a herd into a net or over an edge: `Drive`, `crosses`, `edge` |
+| `stock.js` | How many of a kind of game live in each square over the years, with wolves, winters and hunters |
 | `talk.js` | What somebody says when you stop beside them, all of it true of that world |
 | `fight.js` | Blows that turn to whoever they are meant for (where `people` has `marks`) and step up to them, being hurt, being knocked out and waking up later. Warding off with `guard(on)`, and, given `stops`, drawing a bow with `strike()` and letting go with `loose()`. `st.sword` is what is in the hand, by its number in `arms.js` |
 | `arms.js`, `arrows.js` | Every weapon: what it does, its movements, its shape; and what flies from a bow |

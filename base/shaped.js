@@ -274,6 +274,10 @@ function cover(b, H, r, seed) {
     if (q[0][2] >= to - 0.01) return;
     const t = min(1, (to - q[0][2]) / (q[3][2] - q[0][2] || 1)),
       c = [q[0], q[1], mix(q[1], q[2], t), mix(q[0], q[3], t)].map(v => [v[0], y(v[2]), v[1]]);
+    b.hex([...c.map(v => [v[0], v[1] - 0.012, v[2]]), ...c.map(v => [v[0], v[1] + 0.05, v[2]])], {
+      mat: STRAW,
+      ...no,
+    }); // no moss grows on the inside
     b.hex([...c, ...c.map(v => [v[0], v[1] + thick, v[2]])], {
       mat: THATCH,
       solid: r >= 1,

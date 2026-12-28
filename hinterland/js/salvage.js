@@ -48,7 +48,7 @@ export function dwelling(x, z) {
   for (const c of CITIES) see(c.x, c.z, c.flat);
   best.d = Math.max(0, best.d);
   return best;
-}; // prettier-ignore
+} // prettier-ignore
 // How much goes by there, 0..1, as outskirts.js reckons it.
 export function traffic(x, z) {
   let use = 0;

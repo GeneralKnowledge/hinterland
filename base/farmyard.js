@@ -170,6 +170,12 @@ export class Farmyard {
     return (Y.pasture[kind] = at ?? [y.x + 18 * Math.cos(from), y.z + 18 * Math.sin(from)]);
   }
   #spot(Y, y, b, k, t) {
+    if (y.pen?.line && GRAZE.has(b.kind)) {
+      // all over it by day; at night and in the rain under the shed, or as near to it as there is room
+      const shed = y.pen.blocks.find(q => q.shed);
+      b.under = !!shed && (this.land.dark() > 0.6 || (this.land.rain?.() ?? 0) > 0.35);
+      return b.under ? [shed.x, shed.z] : [y.pen.x, y.pen.z];
+    }
     if (y.pen && GRAZE.has(b.kind)) return [y.x + 0.5 * Math.sin(k * 2.4), y.z + 0.5 * Math.cos(k * 2.4)];
     const { kind, o } = b,
       day = t > 0.03 && t < 0.62;
@@ -179,7 +185,7 @@ export class Farmyard {
     return this.#door(y, o.house, kind === 'dog' ? 2.2 : 1.6);
   }
 
-  // who: the walker { x, z, yaw }, and how fast. yards: [{ key, x, z, plots, drawn, fields, spots, store, pen: { x, z, yaw, w, d } if they are shut in, list: [{ id, kind, house, coat, mark }] }], places
+  // who: the walker { x, z, yaw }, and how fast. yards: [{ key, x, z, plots, drawn, fields, spots, store, pen: { x, z, yaw, w, d } if they are shut in, or for a walled pasture { x, z, line: [[x, z], ...], blocks: [{ x, z, r, shed: true for one they may lie under }] }, list: [{ id, kind, house, coat, mark }] }], places
   // as homes.js lays them out. loose: [{ id, kind, x, z, led }]: led() says where whoever leads it is, { x, y, z, yaw }.
   // team: donkeys at work, or whatever `kind` says, [{ id, kind, x, y, z, yaw, gear: 'collar', 'pack' or null, rest }]: they are put where they are told, and only their legs are their own.
   update(dt, who, speed, yards, loose = [], team = []) {
@@ -339,6 +345,7 @@ export class Farmyard {
   }
   #roam(b, y, night) {
     if (!GRAZE.has(b.kind)) return b.H.roam;
+    if (y.pen?.line) return b.under ? 1.4 : y.pen.r * 0.75;
     return y.pen ? Math.max(0.4, Math.min(y.pen.w, y.pen.d) / 2 - 0.9) : night ? 1.2 : b.H.roam;
   }
   // What company.js wants of it: go there, and there turn that way and hold itself so.
@@ -516,6 +523,7 @@ export class Farmyard {
 
   // What is in a pen stays inside its fence.
   #fence({ key, pen }) {
+    if (pen.line) return this.#wall(this.yards.get(key), pen);
     const s = Math.sin(pen.yaw),
       c = Math.cos(pen.yaw);
     for (const b of this.yards.get(key)?.beasts.values() ?? []) {
@@ -531,6 +539,45 @@ export class Farmyard {
       b.x = pen.x + c * U + s * W;
       b.z = pen.z - s * U + c * W;
       if (b.goal) b.goal = null;
+    }
+  }
+  // The same for a wall that runs as it likes: off its nearest stretch, and round what stands in there.
+  #wall(Y, { line, blocks }) {
+    for (const b of Y?.beasts.values() ?? []) {
+      if (!GRAZE.has(b.kind) || b.in) continue;
+      const room = 0.55 + b.H.wide;
+      for (const q of blocks) {
+        const dx = b.x - q.x,
+          dz = b.z - q.z,
+          d = Math.hypot(dx, dz) || 0.01,
+          r = q.r + b.H.wide * 0.6;
+        if (d > r || (q.shed && b.under)) continue;
+        b.x = q.x + (dx / d) * r;
+        b.z = q.z + (dz / d) * r;
+        b.goal = null;
+      }
+      // twice, for the corners
+      for (let k = 0; k < 2; k++) {
+        let best = 1e9,
+          X = 0,
+          Z = 0,
+          inside = false;
+        for (let i = 0; i < line.length; i++) {
+          const [ax, az] = line[i],
+            [bx, bz] = line[(i + 1) % line.length],
+            u = bx - ax,
+            v = bz - az,
+            t = cap(((b.x - ax) * u + (b.z - az) * v) / (u * u + v * v || 1), 0, 1),
+            d = Math.hypot(ax + u * t - b.x, az + v * t - b.z);
+          if (az > b.z !== bz > b.z && b.x < ax + (u * (b.z - az)) / v) inside = !inside;
+          if (d < best) [best, X, Z] = [d, ax + u * t, az + v * t];
+        }
+        if (inside && best >= room) break;
+        const s = (inside ? room - best : room + best) / (best || 0.01) / (inside ? 1 : -1);
+        b.x += (b.x - X) * s;
+        b.z += (b.z - Z) * s;
+        b.goal = null;
+      }
     }
   }
   #work(dt, who, team, out) {

@@ -3,7 +3,7 @@
 import { CITIES, LAKE, shares, ERG, WEALD } from './lands.js'; // first, because it tells the lands where they lie
 import { hash } from 'base/random.js';
 import { realm, realmsNear } from 'ashlar/js/realm.js';
-import { shire, shiresNear, meresNear } from 'weald/js/shire.js';
+import { shire, shiresNear, meresNear, brook } from 'weald/js/shire.js';
 import { setting as vale, homes as villages } from 'valley/js/folk.js';
 import { sample, out, water, home } from './map.js';
 import { settle, sites } from './steading.js';
@@ -197,6 +197,8 @@ function draw() {
     [...realmsNear(x, z, 200), ...shiresNear(x, z, 200)].some(o =>
       o.ruins.some(q => Math.hypot(q.x - x, q.z - z) < (q.r ?? 12) + 52),
     );
+  // Nor across a brook of the forest, which is easily missed because it is narrower than the steps in which the ground is looked at.
+  const across = (x, z) => shares(x, z)[WEALD] > 0.3 && brook(x, z).d < 34;
   for (const t of near)
     for (let f = 0; f < 2; f++) {
       let best = null,
@@ -227,7 +229,11 @@ function draw() {
           kept.some(o => o !== r && o.way.some(p => D(p, [x, z]) < 40))
         )
           continue;
-        const v = level(x, z) + (shares(x, z)[ERG] > 0.2 ? 50 : 0) + 0.004 * k + (stones(x, z) ? 50 : 0);
+        const v =
+          level(x, z) +
+          (shares(x, z)[ERG] > 0.2 ? 50 : 0) +
+          0.004 * k +
+          (stones(x, z) || across(x, z) ? 50 : 0);
         if (v < e) {
           e = v;
           best = { r, q, x, z };

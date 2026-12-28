@@ -62,10 +62,23 @@ test('there are as many people as trade says, in every season of two years, and 
     assert.equal(wrong(f.s), null);
   }
 });
+test('no green, house or strip lies in water, however narrow it is', () => {
+  for (const o of sites)
+    for (const [x, z, r] of [[o.x, o.z, 15], ...o.plots.map(p => [p.mx, p.mz, 9]), ...o.fields.map(f => [o.x + f.x, o.z + f.z, f.w])])
+      for (let u = -r; u <= r; u += 1.5)
+        for (let v = -r; v <= r; v += 1.5)
+          if (u * u + v * v < r * r) assert.ok(water(x + u, z + v) < sample(x + u, z + v), `${o.id}: water at ${x + u}, ${z + v}`);
+});
 test('most families can buy something in three years, and in a quiet world no place dies out', () => {
-  const { t, f, homes } = world(7, 288),
+  // One that no army has gone through, because armies burn farms.
+  const quiet = [1, 2, 3, 4, 5, 6, 7, 8, 9].find(seed => {
+    const t = new Trade(set, new Ledger({}), seed, null, 200);
+    t.advance(START + 288);
+    return !sites.some(o => t.s.nodes[o.id].burnt);
+  });
+  assert.ok(quiet, 'one world in nine is at peace');
+  const { f, homes } = world(quiet, 288),
     l = homes();
-  assert.ok(!t.s.war && !sites.some(o => t.s.nodes[o.id].burnt), 'a world without war: armies burn farms');
   assert.ok(l.filter(({ h }) => h.has.length).length > l.length * 0.5);
   assert.ok(sites.filter(o => f.s.at[o.id].homes.length).length >= sites.length - 1);
   assert.ok(

@@ -3,6 +3,8 @@
 import { Mason } from 'base/blocks.js';
 import { Homes, STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON, EARTH, OLD, cloth, layOut } from 'base/homes.js';
 import { stair, jamb, quarried, takings } from 'base/worn.js';
+import { put as place } from 'base/goods.js';
+import { crooked } from 'base/handmade.js';
 import { hash, smooth } from 'base/random.js';
 import { sample, road, extra } from './land.js';
 
@@ -385,10 +387,27 @@ export class Towns extends Homes {
       c = on ? cloth(world, on) : { mat: EARTH },
       put = STYLE[sort],
       n = Math.max(q.houses, on ? 0 : 3);
+    // mud walls sag and swell with every winter; the iron ones only stand a little askew
+    const askew = (p, o) =>
+      sort === 'old'
+        ? put(b, p, o)
+        : crooked(
+            place(b, p.x, 0, p.z, p.yaw),
+            {
+              seed: p.seed,
+              years: 0.5 + 0.5 * hash(Math.round(p.seed * 9999), 9, 711),
+              means: 0.3,
+              W: p.w,
+              D: p.d,
+              H: 2.8,
+              much: sort === 'machine' ? 0.6 : 2,
+            },
+            () => put(b, p, o),
+          );
     h.plots.forEach((p, i) => {
       const o = { gone, cloth: c, first: h.plots[0], g, h };
-      if (i < n) put(b, p, o);
-      else if (i < n + q.burnt) put(b, p, { ...o, burnt: true });
+      if (i < n) askew(p, o);
+      else if (i < n + q.burnt) askew(p, { ...o, burnt: true });
       else if (sort !== 'old' && i < n + q.burnt + 4) {
         // left long ago by whoever was here before, and used for its stones
         const c1 = Math.cos(p.yaw),

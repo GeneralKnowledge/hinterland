@@ -8,6 +8,7 @@ import { PLACES, lightHall } from 'base/hall.js';
 import { NAMES } from 'base/workshops.js';
 import { SHUT } from 'base/tavern.js';
 import { GEAR } from 'base/crowd.js';
+import { rough } from 'base/handmade.js';
 import { hash } from 'base/random.js';
 import { told } from './told.js';
 
@@ -92,6 +93,7 @@ export class Places {
   raise(thing, list, rise) {
     const { gable } = this.city.kind;
     for (const p of this.all) {
+      const askew = { seed: p.k, years: 0.8, means: 0.5, much: 0.32, W: p.P.W, D: p.P.D, H: 3.2, top: 6.5 };
       thing(
         p.r,
         p.a,
@@ -100,6 +102,7 @@ export class Places {
         b => p.P.shell(b, { gable, k: p.k, cloth: this.city.kind.dyes[3] }),
         {
           fine: true,
+          askew,
         },
       );
       p.shell = list.at(-1);
@@ -270,7 +273,7 @@ export class Places {
         smithy: () => ({ lit: W.hot, iron: Math.min(16, Math.round(S.smithy.iron)), has: this.#shelf(S) }),
         stable: () => ({ hay: Math.min(1.2, S.stable.hay / 12) }),
       }[p.kind];
-    p.P.fit(b, { k: p.k, ...(S ? o() : {}) });
+    rough(b, p.k, q => p.P.fit(q, { k: p.k, ...(S ? o() : {}) }), 0.009); // nobody here owns a straight stool
     const m = new THREE.Mesh(b.geometry(), homes.mat),
       R = b.solids.reduce(
         (v, h) => Math.max(v, Math.hypot(Math.max(-h.lo[0], h.hi[0]), Math.max(-h.lo[2], h.hi[2]))),

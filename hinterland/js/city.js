@@ -16,6 +16,7 @@ import { CITIES, rise } from './lands.js';
 import { SWORD, SPEAR } from 'base/arms.js';
 import { arm } from './wares.js';
 import { Places } from './places.js';
+import { crooked, door as planks, shutters, boards, board, keepsakes } from 'base/handmade.js';
 
 const TAU = Math.PI * 2,
   wrap = a => a - TAU * Math.round(a / TAU),
@@ -64,7 +65,7 @@ const near16 = a => (Math.round((a / TAU) * LANES) * TAU) / LANES,
 
 // ------------------------------------------------------------------ building it
 // A house of one to three floors, front towards -z.
-function house(b, w, d, h, k, grand, gable) {
+function house(b, w, d, h, k, grand, gable, how, dye) {
   const q = i => hash(k, i, 941),
     floors = Math.max(1, Math.round(h / 3)),
     door = (q(1) - 0.5) * w * 0.4,
@@ -89,8 +90,20 @@ function house(b, w, d, h, k, grand, gable) {
     for (let i = -1; i <= 1; i++) {
       const x = i * w * 0.29;
       if (!f && Math.abs(x - door) < 1.2) continue;
-      const gone = q(20 + f * 3 + i) < 0.25;
+      const gone = q(20 + f * 3 + i) < 0.25,
+        at = [x, y + (f ? H * 0.36 : H * 0.42), -D / 2 - over - 0.02];
+      if (gone && !grand && q(40 + f * 3 + i) < 0.22)
+        boards(b, at[0], at[1] + 0.45, at[2], 0.85, 0.95, q(50 + f * 3 + i));
       if (!gone) {
+        if (q(60 + f * 3 + i) < 0.55)
+          shutters(b, at[0], at[1] + 0.25, at[2] - 0.02, {
+            plain: true,
+            s: 0.7,
+            seed: q(70 + f * 3 + i),
+            years: how.years,
+            means: how.means,
+            dye: grand || q(8) < 0.35 ? CLOTHS[Math.floor(q(7) * CLOTHS.length)] : null,
+          });
         b.block(x, y + (f ? H * 0.36 : H * 0.42), -D / 2 - over - 0.01, 0.62, 0.95, 0.12, {
           mat: GLOW,
           solid: false,
@@ -123,7 +136,38 @@ function house(b, w, d, h, k, grand, gable) {
       [W / 2 - 0.15, 0, 0.3, D],
     ])
       b.block(x, y - 0.02, z, a, 0.6, c, { mat, seed, solid: false });
-  b.block(door, 0, -d / 2 - 0.02, 1.15, 2.15, 0.2, { mat: WOOD, solid: false });
+  planks(b, door, -d / 2 - 0.08, {
+    plain: true,
+    W: 1.02,
+    H: 2.0,
+    seed: q(30),
+    years: how.years,
+    means: how.means,
+    dye: grand ? dye : null,
+  });
+  if (!grand) {
+    keepsakes(b, {
+      seed: q(31),
+      at: door,
+      z: -d / 2,
+      H: 2.3,
+      eaves: 2.45,
+      out: 0.3,
+      half: w / 2,
+      busy: 0.36,
+    });
+    if (q(32) < 0.4 * how.years)
+      board(
+        b,
+        (q(33) - 0.5) * w * 0.7,
+        0.9 + q(34),
+        -d / 2 - 0.02,
+        1 + 0.6 * q(35),
+        0.5 * (q(36) - 0.5),
+        q(37),
+        0.2,
+      );
+  }
   b.block(door, 2.1, -d / 2 - 0.1, 1.7, 0.22, 0.4, { mat: OLD, solid: false });
   b.block(door, -0.4, -d / 2 - 0.45, 1.5, 0.55, 0.9, { mat: OLD });
   const top = gable ? 1 : q(12);
@@ -204,7 +248,16 @@ function* build(list, CITY, kind, places) {
         else block.apply(b, p);
         return b;
       };
-    const got = make(b),
+    b.stretch = small.stretch = 6; // there are hundreds of them
+    if (o.fine) {
+      const { hex } = b;
+      b.hex = (c, m) => {
+        if (m?.solid === false && !m.big) small.hex(c, m);
+        else hex.call(b, c, m);
+        return b;
+      };
+    }
+    const got = o.askew ? crooked(small, o.askew, () => crooked(b, o.askew, make)) : make(b),
       d = { x: CITY.x + X(r, a), z: CITY.z + Z(r, a), y: CITY.y + y, yaw },
       c = Math.cos(yaw),
       s = Math.sin(yaw),
@@ -266,8 +319,19 @@ function* build(list, CITY, kind, places) {
           h = tall * (0.6 + 0.85 * hash(k, 3, 945)),
           W = w * r * (0.9 + 0.08 * hash(k, 4, 945)),
           yaw = out(at) + (inward ? 0 : Math.PI),
-          make = b => house(b, W, dep, h, k + kind.look, grand, gable),
-          dx = mine ? make(new Mason(0.5)) : thing(r, at, yaw, rise(r, at), make, { fine: true }),
+          // town houses lean on each other; the great ones were built by masons
+          askew = {
+            seed: hash(k, 5, 945),
+            years: 0.3 + 0.7 * hash(k, 6, 945),
+            means: grand ? 0.9 : 0.25 + 0.4 * hash(k, 7, 945),
+            much: grand ? 0.35 : 0.9,
+            W,
+            D: dep,
+            H: h,
+            top: gable ? h + dep * 0.6 : h,
+          },
+          make = b => house(b, W, dep, h, k + kind.look, grand, gable, askew, kind.def.dye),
+          dx = mine ? make(new Mason(0.5)) : thing(r, at, yaw, rise(r, at), make, { fine: true, askew }),
           f = inward ? -1 : 1;
         doors.push({ r: r + f * (dep / 2 + 0.9), a: at + (((inward ? 1 : -1) * dx) / r) * -1, street, i: k });
       }

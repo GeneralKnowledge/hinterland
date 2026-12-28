@@ -32,6 +32,7 @@ import { OverWater } from './overwater.js';
 import { Watering } from './watering.js';
 import { Lads } from './lads.js';
 import { Commons } from './commons.js';
+import { Customs } from './customs.js';
 import { Middens } from './middens.js';
 
 // ------------------------------------------------------------------ every road there is, whoever's land it runs through
@@ -249,6 +250,7 @@ export class Outskirts extends Part {
     });
     this.over = new OverWater(stage, this.habitats);
     this.watering = new Watering(g, stage, this.homes);
+    this.customs = new Customs(g, this.homes, homes);
     this.middens = new Middens(this.homes, {
       villages: homes,
       road,
@@ -487,6 +489,7 @@ export class Outskirts extends Part {
     this.things.update(all);
     this.habitats.update(all);
     if (all) this.watering.tend(true);
+    this.customs.tend(eye, this.g.date(), all);
     if ((this.looking -= dt) > 0 && !all) return;
     this.looking = 0.4;
     this.commons.tend(YARDS);
@@ -525,7 +528,7 @@ export class Outskirts extends Part {
     }
   }
   hands(st) {
-    return this.commons.hands(st);
+    return this.commons.hands(st).concat(this.customs.hands(st, this.g.date()));
   }
   around(x, z, r) {
     const l = this.things.around(x, z, r).concat(this.habitats.around(x, z, r), this.homes.around(x, z, r));

@@ -81,7 +81,7 @@ export function pace(l, t, left, v = 1.2) {
   const n = l.length,
     way = l.map((q, i) => {
       const w = l[(i + n - 1) % n],
-        d = Math.hypot(q.x - w.x, q.z - w.z);
+        d = Math.hypot(q.x - w.x, q.z - w.z, 2.2 * ((q.up ?? 0) - (w.up ?? 0))); // up a ladder it goes slowly
       return { d, s: d / (q.fast ? v * 2 : v) };
     }),
     // they stand at the first already: its stay comes first, and its way last
@@ -90,13 +90,13 @@ export function pace(l, t, left, v = 1.2) {
   let s = t % all;
   for (let i = 0; i < n; i++) {
     const q = l[i];
-    if (s < q.stay) return { x: q.x, z: q.z, act: q.act, look: q.look, i };
+    if (s < q.stay) return { x: q.x, z: q.z, act: q.act, look: q.look, i, up: q.up };
     s -= q.stay;
     const j = (i + 1) % n,
       w = l[j];
     if (s < way[j].s) {
       const u = s / way[j].s;
-      return { x: q.x + (w.x - q.x) * u, z: q.z + (w.z - q.z) * u, act: w.carry, yaw: Math.atan2(q.x - w.x, q.z - w.z), going: true, i: j }; // prettier-ignore
+      return { x: q.x + (w.x - q.x) * u, z: q.z + (w.z - q.z) * u, act: w.carry, yaw: Math.atan2(q.x - w.x, q.z - w.z), going: true, i: j, up: q.up || w.up ? (q.up ?? 0) + ((w.up ?? 0) - (q.up ?? 0)) * u : undefined }; // prettier-ignore
     }
     s -= way[j].s;
   }

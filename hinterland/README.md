@@ -65,6 +65,10 @@ is never on the map and nothing says where it is.
   and turns the wheel, and it turns while `loners.grinds(e, day)`: from soon after sunrise until dusk, as long as somebody lives there to lift the gate.
 - The year: `season(g.date())` from `base/season.js`, a year of 96 days. Fields rotate through three courses, so in any week some strips are green, some
   gold or bare and some resting; `base/fieldwork.js` says who has what to do there. How much food a harvest gives is still `base/trade.js` and `base/world.js`, and does not ask the strips.
+- `js/customs.js` (`g.edge.customs`) is what villagers do besides their work, each custom in a file of its own in `js/customs/`. `plan(v, date, free)` says who does what
+  and when, `things` what stands about for it, `hands` what the traveller can do with it. It all follows from village, date and who lives there, so nothing is saved.
+  `brewing.js`: a different house brews every week or so; in Birchholt and Ashcote that household then has `holds.ale`.
+  `thatching.js`: from spring to autumn some roof is always being mended, and what was laid stays brighter for most of a year.
 - `js/commons.js` (`g.commons`) is what a place has for everybody: oven, dovecote, stocks, pound, hay, scarecrows, signposts where roads part, what
   the cities' notice boards say, and the bells at dusk (`DUSK`). `near(kind, x, z, r)` says where any of it stands; `'hives'` is room kept for some.
   `js/streets.js` puts signs, fountains, latrines, dyed cloth, carts and boards in a city's streets. The things themselves are in `base/oldways.js`.

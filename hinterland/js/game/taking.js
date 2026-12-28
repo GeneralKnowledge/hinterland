@@ -84,6 +84,7 @@ export function taking(g) {
     }
     for (const o of [
       ...roads.hands(st),
+      ...g.salvage.hands(st),
       ...cities.filter(here).flatMap(c => c.hands(st)),
       ...craft.hands(st, g.facing()),
       ...errands.hands(st),

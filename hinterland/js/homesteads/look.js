@@ -4,6 +4,7 @@ import { Mason } from 'base/blocks.js';
 import { house, cart, STONE, WOOD, EARTH, STRAW, THATCH, GLOW, BURNT, IRON } from 'base/homes.js';
 import { pegs, logs, fence } from 'base/works.js';
 import { household, stacked, bucket, basket, bench, chopping, stick, put, spade, sack } from 'base/goods.js';
+import { reuse } from 'base/leftovers.js';
 import { hash } from 'base/random.js';
 import { BEDS, PEN, PILE } from '../steading.js';
 
@@ -81,6 +82,7 @@ export function homestead(p, h, g) {
   } else {
     house(b, P, {});
     household(b, 0, g, 0, 0, P, Math.floor(p.seed * 999) + 7);
+    if (hash(Math.floor(p.seed * 999), 5, 1641) < 0.45) reuse(b, 0, g, 0, 0, P, Math.floor(p.seed * 999));
     stacked(
       put(b, PILE.x - (p.w - 5) / 2, g(PILE.x, PILE.z), PILE.z, 1.5708),
       2.2,

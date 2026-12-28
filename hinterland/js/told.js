@@ -26,6 +26,12 @@ export function told(e, name, when) {
           ? `you robbed a cart belonging to ${to}.`
           : `a cart ${e.node ? `from ${name(e.node)} ` : ''}was robbed${e.dead > 0 ? `, and ${e.dead} died` : ''}.`,
       );
+    case 'salvaged':
+      return up(
+        e.by === 'you'
+          ? 'you broke up a cart that was left by the road.'
+          : `${by} fetched home what was left of a broken cart.`,
+      );
     case 'fight':
       return up(`${by} fought ${to}${e.dead ? ` and ${e.dead} died` : ''}.`);
     case 'gathered':

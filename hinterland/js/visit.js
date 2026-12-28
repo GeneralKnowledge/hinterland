@@ -726,7 +726,10 @@ export function tour(g) {
         to(WOOD, 'Deep');
         for (const o of Object.values(g.ledger.s.made)) if (o.kind === 'fire') g.ledger.raze(o.id);
         woods.beasts.packIn = -1;
-        for (let i = 0; i < 420; i++) update(0.1);
+        for (let i = 0; i < 420; i++) {
+          update(0.1);
+          if (woods.beasts.pack) woods.beasts.pack.temper = 0; // one of the few that dare
+        }
       },
       each() {
         st.hp = 1;

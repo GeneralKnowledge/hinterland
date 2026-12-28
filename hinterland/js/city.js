@@ -569,7 +569,10 @@ function* build(list, CITY, kind, places) {
       { into: C },
     );
   }
-  const stand = streets({ thing, rise, doors, kind });
+  // where people have trades of their own, their doors say so themselves (street/look.js)
+  const on = LIVED[Object.keys(KINDS).find(k => KINDS[k] === kind)],
+    plain = doors.filter(d => !(on && d.street === on.r && d.a > on.span[0] && d.a < on.span[1])),
+    stand = streets({ thing, rise, doors: plain, kind });
   return { sectors: S, middle: C, doors, stand };
 }
 
@@ -993,7 +996,17 @@ function office(m, k) {
 
 // Streets whose people are somebody, each with a trade, coin and a door (street/rules.js): so far one, inside the first gate of Meridian. store: the granary,
 // which is the hall behind the market nearest to it.
-const LIVED = { meridian: { r: 186, span: [0, TAU / 8], gate: [224, 0], store: [84, TAU / 16] } };
+const LIVED = {
+  meridian: { r: 186, span: [0, TAU / 8], gate: [224, 0], store: [84, TAU / 16] },
+  // the middle street of the quarter that grew (quarter.js), and the alleys off it. hire: where one stands who looks for work
+  hartholm: {
+    r: 186,
+    span: [TAU / 4, TAU / 2],
+    gate: [224, TAU / 4],
+    store: [84, (3.5 * TAU) / 8],
+    hire: [217.5, TAU / 4 + 0.05],
+  },
+};
 
 export class City extends Part {
   constructor(g, { day, id }) {
@@ -1231,6 +1244,10 @@ export class City extends Part {
         move(m, d);
       }
     for (const m of folk) if (m.i & 1) m.pair = folk[m.i - 1].home.a;
+    if (this.street) {
+      for (const m of folk) m.moved = this.street.mine(m);
+      this.street.moved();
+    }
     this.onDoors?.(added, gone);
   }
   // Another world: everybody lives where they would have lived in it from the start.
@@ -1242,6 +1259,7 @@ export class City extends Part {
       m.k = NaN;
     }
     for (const m of this.folk) if (m.i & 1) m.pair = this.folk[m.i - 1].home.a;
+    if (this.street) for (const m of this.folk) m.moved = this.street.mine(m);
   }
   around(x, z, r) {
     const C = 24,

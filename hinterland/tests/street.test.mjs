@@ -136,3 +136,38 @@ test('everybody has something to say at every hour', () => {
       }
     }
 });
+
+test('where houses burn and are built: nobody lives in one that is gone, and whoever lost theirs knows how', () => {
+  const S = street(7);
+  let l = [...homes],
+    n = 0;
+  for (let d = 1; d < YEAR * 3; d++) {
+    S.advance(d + 0.6);
+    if (d % 9 === 0) {
+      const gone = l[(d * 7) % l.length].i,
+        lived = S.houses.find(h => h.home === gone);
+      l = l.filter(o => o.i !== gone);
+      if (d % 2)
+        l.push({ i: 1000 + d, r: 200, a: 0.1 + (d % 60) / 100, via: [[186, 0.3], [195, 0.31]], by: [200.1, 0.3] }); // prettier-ignore
+      else l.push({ i: 1000 + d, r: 180.6, a: 0.1 + (d % 60) / 100 });
+      S.moved(l, () => 'fire');
+      if (lived) {
+        n++;
+        assert.notEqual(lived.home, gone);
+        assert.equal(S.event(lived.fell).kind, 'lost the house');
+        assert.equal(S.event(lived.fell).what, 'fire');
+      }
+      const t = S.tells(l[0].i);
+      if (t) assert.ok(t.rich >= 0 && t.rich <= 1 && Number.isFinite(t.heads));
+    }
+    for (const h of S.houses)
+      assert.ok(h.home === null || l.some(o => o.i === h.home), 'a house that is gone');
+    for (const o of l) assert.ok(S.s.houses[S.s.doors[o.i]], 'a door that is nobody’s');
+    assert.equal(Object.keys(S.s.doors).length, l.length);
+  }
+  assert.ok(n > 10);
+  const T = new Street(set({ homes: l }), { state: JSON.parse(text(S.s)) });
+  S.advance(YEAR * 3 + 9.5);
+  T.advance(YEAR * 3 + 9.5);
+  assert.equal(text(S.s), text(T.s));
+});

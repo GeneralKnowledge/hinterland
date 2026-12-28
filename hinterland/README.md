@@ -88,7 +88,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | People who live in the wild: which bands there are, what they have come to believe and do | `base/bands.js` (`trade.bands`, saved in `trade.s.bands`) | the same (`of`, `takeIn`, `leaves`) |
 | Their fires as someone finds them, and living as one of them (`st.savage`) | `js/wild.js`; the course of a night in `js/gathering.js` | asks `g.wild`: `best`, `cards`, `direct` (for films); `g.village.wild()` may hand over cards of its own |
 | The homesteads: which families there are, their gardens, stores and coin, and a plot the traveller rents | `js/homesteads.js`, with `js/homesteads/life.js` | asks `g.farms`: `has`, `take`, `give`, `pens` |
-| The households of Meridian's street inside the first gate: who they are, whose door it is, work, coin, debts, what is ordered, sold and thrown into the gutter | `js/street/rules.js`, for `js/city.js` | asks `g.cities[0].street`: `owner(i)` for a door's number, `street.houses`; changes it only through its methods (`struck`, `sell`, `give`, `takes`, `brings`) |
+| The households of the two streets in `LIVED` (Meridian inside the first gate, the middle of Hartholm's grown quarter): who they are, whose door it is, work, coin, debts, what is ordered, sold and thrown into the gutter | `js/street/rules.js`, for `js/city.js` | asks `g.cities[n].street`: `owner(i)` for a door's number, `street.houses`; changes it only through its methods (`struck`, `sell`, `give`, `takes`, `brings`) |
 | The stores of a city's tavern, brewhouse, smithy and stable, and every load on its way to them; who owes whom at the dice | `base/workshops.js` and `base/tavern.js`, one `Works` for each city in `base/trade.js` (`trade.works`) | asks `city.places.works`: `wants`, `send`, `arrive`, `bring`, `buy`, `sell`; `own = true` if somebody else carries everything |
 | Where those buildings stand, who is in them at what hour, the fights in the tavern | `js/places.js`, one `Places` for each city (`city.places`); the counter and the dice, `js/game/inn.js` | asks `city.places`: `inside`, `front`, `gossip`; and `g.stables.pens()` for every stall of both cities |
 | What must never be forgotten | `base/ledger.js` (`st.book`) | `note()` |
@@ -112,7 +112,10 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   the granary, hawkers sell what he baked, the raker rakes when the street's chest can pay. Every other day there is a market; on the day the
   wall-penny is counted no stall may stand before noon, and while the city musters or mourns none at all. Whoever is seven weeks behind with the rent sits
   by the gate, and says how it came to that. `rules.js` is plain numbers, `said.js` words, `look.js` what is seen besides people, `street.js` the joints to the city.
-  Another street is one more line in `LIVED` in `js/city.js`.
+  Another street is one more line in `LIVED` in `js/city.js`. The second is the middle street of Hartholm's grown quarter with the alleys off it, some 55 to 70
+  doors. There houses come and go: `moved()` tells the rules which, and whoever lost theirs is out on the street with the reason. The other way round
+  `tells(i)` is what `quarter.owner` asks: too many heads get a floor more, a trade a shed, a rich owner pulls the house down for a better one, and a
+  house nobody has lived in for twelve days is given up.
 - Each city has a tavern, a smithy and a stable to walk into (`js/places.js`; the buildings are in `base/hall.js`). They work: grain becomes beer, iron and
   charcoal become tools and arms, hay is eaten. What runs low is sent for, and one of the city's carriers brings it. Without beer nobody drinks, without
   charcoal the forge is cold, and the smith sells only what has been made. Of an evening 24 regulars come and go; the dice are played for coin they
@@ -211,7 +214,7 @@ For a change that is meant to change nothing.
 
 `node hinterland/tools/fights.mjs [bout ...] [--n 8]` fights the bouts of `js/arena.js` (menu: Try the fighting) with the same luck each time, and counts how blows
 end, how long it takes, and whether anybody stands about, stands inside somebody else or never gets to strike. Run it before and after a change to fighting.
-`node hinterland/tools/street.mjs [walk] [day] [hands]` follows everybody of Meridian's street through eight days (nobody jumps or stands in a wall), buys bread, gives, carries a sack, and saves. `node hinterland/tools/film.mjs street look=1 raw=1 at=1` takes twelve moments of its day.
+`node hinterland/tools/street.mjs [walk] [day] [hands]` follows everybody of Meridian's street through eight days (nobody jumps or stands in a wall), buys bread, gives, carries a sack, and saves; `CITY=1` does it in Hartholm. `node hinterland/tools/film.mjs street look=1 raw=1 at=1` takes twelve moments of its day, `film.mjs quarter` the same in Hartholm.
 
 `node hinterland/tools/life.mjs [title] [fisher] [debt] [king] [bandit] [merchant]` chooses a life on a phone, then lives it: rows, fishes, saves, sells, and loses the boat when it is not paid for; sits on the throne, goes out with guards, and rules forty days well and not at all; sits with a band, sends it to a real cart, goes along, and asks for a place to be spared; buys, walks to the next town with the cart, sells, and is robbed. `LOOK=folder` keeps pictures.
 `node hinterland/tools/traps.mjs` makes, sets, empties and robs traps in the game, whittles, and follows a hunter and a fisherman round theirs. `LOOK=folder` keeps pictures.

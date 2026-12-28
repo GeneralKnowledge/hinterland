@@ -10,13 +10,18 @@ import { hash } from 'base/random.js';
 import { sample } from './map.js';
 import { Brewing } from './customs/brewing.js';
 import { Thatching } from './customs/thatching.js';
+import { Meals } from './customs/meals.js';
 
 const NEAR = TOUCH ? 170 : 230;
 export class Customs {
   constructor(g, homes, villages) {
     Object.assign(this, { g, homes, villages, known: new Map(), up: new Map(), looking: 0 });
     const brewing = new Brewing(g);
-    this.all = [brewing, new Thatching(g, (v, date) => brewing.at(v, date))];
+    this.all = [
+      brewing,
+      new Thatching(g, (v, date) => brewing.at(v, date)),
+      new Meals(g, (v, date) => brewing.at(v, date)),
+    ];
   }
   // A village as these see it. n: how many of its houses stand; to(p, x, z): from the front of a house (base/homes.js) into the world.
   static of(h) {

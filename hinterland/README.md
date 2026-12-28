@@ -69,6 +69,9 @@ is never on the map and nothing says where it is.
   and when, `things` what stands about for it, `hands` what the traveller can do with it. It all follows from village, date and who lives there, so nothing is saved.
   `brewing.js`: a different house brews every week or so; in Birchholt and Ashcote that household then has `holds.ale`.
   `thatching.js`: from spring to autumn some roof is always being mended, and what was laid stays brighter for most of a year.
+- `js/customs/meals.js` is when and where a village eats while the year is warm: round a pot before the door, and at noon at the edge of the field, where somebody brings
+  the basket. On the farms `js/homesteads/days.js` does it, with milking (`stock.js` says who gives milk and where the stool stands) and feeding the hens. Who is behind the
+  door of a farmhouse or hut, and at what: `Days.inside` and `Loners`, seated by `base/athome.js`.
 - `js/commons.js` (`g.commons`) is what a place has for everybody: oven, dovecote, stocks, pound, hay, scarecrows, signposts where roads part, what
   the cities' notice boards say, and the bells at dusk (`DUSK`). `near(kind, x, z, r)` says where any of it stands; `'hives'` is room kept for some.
   `js/streets.js` puts signs, fountains, latrines, dyed cloth, carts and boards in a city's streets. The things themselves are in `base/oldways.js`.

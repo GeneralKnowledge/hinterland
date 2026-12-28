@@ -31,7 +31,7 @@ function village(n, x = -1500, z = 3200) {
       at: id => Object.values(people).filter(p => p.home === id),
     },
     id = 'v' + n,
-    h = { id, x: x + n * 400, z, y: 0, side: 1, fields: [], spots: [{ x: 0, z: 0, r: 6 }], world };
+    h = { id, x: x + n * 400, z, y: 0, side: 1, fields: [{ x: 26, z: 5, w: 5, d: 7 }], spots: [{ x: 0, z: 0, r: 6 }], world };
   h.y = sample(h.x, h.z);
   layOut(h, far, 9);
   world.s.places[id] = { folk: 'us', houses: h.plots.length };
@@ -139,4 +139,33 @@ test('some roof is always due, strip by strip, and whoever is on it stands on th
     }
   }
   assert.ok(days > 40 && on > 100, `${days} days, ${on} times`);
+});
+test('most of a village has its supper round a pot, those in the fields get their dinner brought, and in winter they stay in', () => {
+  const meals = customs.all.at(-1);
+  let people = 0,
+    sup = 0,
+    fed = 0,
+    out = 0;
+  for (const h of villages) {
+    const v = of(h);
+    for (let date = 0; date < 96; date += 7) {
+      const all = [...customs.day(v, date).values()].flat(),
+        eat = all.filter(q => ['munch', 'supground'].includes(q[2].act)),
+        pots = meals.things(v, date + 0.65);
+      if (!meals.warm(date)) {
+        assert.equal(eat.length + pots.length, 0, 'they sit in the snow');
+        continue;
+      }
+      people += Object.values(h.world.s.people).filter(p => p.home === h.id && p.job !== 'guard').length;
+      const at = eat.filter(q => q[2].act === 'supground');
+      sup += at.length;
+      for (const [i, a] of at.entries())
+        for (const b of at.slice(i + 1))
+          assert.ok(Math.hypot(a[2].at[0] - b[2].at[0], a[2].at[1] - b[2].at[1]) > 0.6, 'on one another’s lap'); // prettier-ignore
+      out += h.fields.length ? 1 : 0;
+      fed += eat.some(q => q[2].carry === 'dinner') ? 1 : 0;
+    }
+  }
+  assert.ok(sup > people * 0.6, `${sup} of ${people} have a supper`);
+  assert.ok(fed > out * 0.7, `${fed} of ${out} fields are brought a dinner`);
 });

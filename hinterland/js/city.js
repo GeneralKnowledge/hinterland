@@ -22,6 +22,7 @@ import { StreetLife } from './street/street.js';
 import { Quarter } from './quarter.js';
 import { Minster } from './minster.js';
 import { Places } from './places.js';
+import { Clubs } from './clubs.js';
 import { Hall, COURT } from './court.js';
 import { Rampart } from './rampart.js';
 import { NEAREST as WALL } from './wall.js';
@@ -366,13 +367,15 @@ function* build(list, CITY, kind, places) {
         n = Math.max(1, Math.round(((end - a) * r) / wide)),
         w = (end - a) / n;
       for (let i = 0; i < n; i++, k++) {
-        const at = a + w * (i + 0.5);
+        let at = a + w * (i + 0.5);
         if (kind.quarter && l >= kind.quarter.from && l < kind.quarter.to) continue;
         if (!grand && hash(k, 2, 945) < 0.05) continue;
         const mine = Places.taken(r, l, i, n), // the tavern, the smithy or the stable stands there; whoever lived in that house lives behind it
-          h = tall * (0.6 + 0.85 * hash(k, 3, 945)),
-          W = w * r * (0.9 + 0.08 * hash(k, 4, 945)),
-          yaw = out(at) + (inward ? 0 : Math.PI),
+          h = tall * (0.6 + 0.85 * hash(k, 3, 945));
+        let W = w * r * (0.9 + 0.08 * hash(k, 4, 945));
+        const less = places.city.clubs.wedge(r, l, i, at, W, w * r); // half its ground has gone to something very narrow
+        if (less) ({ at, W } = less);
+        const yaw = out(at) + (inward ? 0 : Math.PI),
           // town houses lean on each other; the great ones were built by masons
           askew = {
             seed: hash(k, 5, 945),
@@ -400,6 +403,7 @@ function* build(list, CITY, kind, places) {
     yield;
   }
   places.raise(thing, list, rise);
+  places.city.clubs.raise(thing, list, rise);
   yield;
   // What everybody shares: eight great halls round the inside of the market.
   for (let l = 0; l < 8; l++) {
@@ -773,6 +777,7 @@ function spot(m, k, places, from) {
   if (m.round) return aloft(m, k);
   const work =
     places.spot(m, k, (((k * SLOT) % 1) + 1) % 1, from) ??
+    places.city.clubs.spot(m, k, (((k * SLOT) % 1) + 1) % 1) ??
     places.city.minster?.spot(m, from ?? k * SLOT, SLOT);
   if (work) return work;
   const { q, home, job, i } = m,
@@ -1065,6 +1070,7 @@ export class City extends Part {
     this.eye = stage.eye;
     this.things = [];
     this.places = new Places(this);
+    this.clubs = new Clubs(this);
     this.hall = new Hall(this);
     this.grid = new Map();
     this.built = false;
@@ -1345,6 +1351,7 @@ export class City extends Part {
     if (this.street) o.push(...this.street.around(x, z, r));
     o.push(...this.rampart.around(x, z, r));
     this.places.around(x, z, r, o);
+    this.clubs.around(x, z, r, o);
     this.minster?.around(x, z, r, o);
     return o;
   }
@@ -1565,6 +1572,7 @@ export class City extends Part {
         });
     }
     this.places.hands(st, l);
+    this.clubs.hands(st, l);
     this.hall.hands(st, l);
     this.hall.tellable(st, l);
     this.minster?.hands(st, l);
@@ -1639,7 +1647,7 @@ export class City extends Part {
     const m = this.folk[o.p.id - 1],
       own = this.g.life?.says(o.p, n, m, this);
     if (own) return own;
-    const T = this.places.says(m, n) ?? this.#hears(m, n);
+    const T = this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.#hears(m, n);
     if (T) return T;
     const v = this.world.you(FOLK),
       any = l => l[Math.floor(hash(m.i, n, 947) * l.length)];
@@ -1708,6 +1716,9 @@ export class City extends Part {
     if (n % 3 === 1 && hash(m.i, 6, 949) < 0.6) return this.g.roads.news(m.i % 7);
     return null;
   }
+  spots() {
+    return this.clubs.spots();
+  }
   tend(dt, all) {
     if (this.built && !this.asleep) {
       while (this.quarter?.tend() && all);
@@ -1772,6 +1783,7 @@ export class City extends Part {
     this.hall.update(this.folk);
     this.#gate(dt, st, you, playing);
     if (far < WALL + 60) this.places.update(dt, day, st, playing);
+    if (far < WALL + 60) this.clubs.update(dt);
     this.minster?.update(dt, day);
     this.people.update(dt, day, st, playing);
     this.street?.draw(dt);

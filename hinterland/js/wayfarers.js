@@ -95,7 +95,7 @@ export class Wayfarers extends Part {
     this.people = new People(stage, this.homes, { up: this.up, clear: () => true }, { day, max: 64 });
     this.people.more = (add, now) => this.#show(add, now);
     this.people.friend = o => !!o.net?.gang && this.friendly(o.net.gang);
-    this.works = new Works(this.homes, () => g.ledger, g.sample);
+    this.works = new Works(this.homes, () => g.ledger, g.sample, g.sound);
     this.works.also = at => this.#standing(at);
   }
   // ---- beginning, saving
@@ -683,6 +683,7 @@ export class Wayfarers extends Part {
     } = this;
     if (!trade) return;
     world.s.hour = day * 24;
+    this.works.update(dt);
     this.watching = this.g.lift() < 400;
     trade.you = { x: st.x, z: st.z, armed: st.sword > 0 };
     trade.advance(day, 160);

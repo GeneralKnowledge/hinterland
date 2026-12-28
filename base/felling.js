@@ -1,11 +1,11 @@
 // Cutting trees down: blows on a trunk, the fall, the log's worth of wood, and the stump that stays until the tree has grown back, years later.
 // What was cut is in the ledger (ledger.js), so it stays cut when its square is planted again. The Grove must be made with `stands`.
-//   new Felling(stage, grove, () => ledger, { years(x, z, tree), sound, wood(n, tree) })
+//   new Felling(stage, grove, () => ledger, { years(x, z, tree), sound, spare(tree) })     spare: true for one that is not to be cut, a corner post say
 import * as THREE from './vendor/three.module.min.js';
 const UP = new THREE.Vector3(0, 1, 0);
 export class Felling {
-  constructor(stage, grove, ledger, { years = () => 6, sound, onWood, onHit }) {
-    Object.assign(this, { stage, grove, ledger, years, sound, onWood, onHit });
+  constructor(stage, grove, ledger, { years = () => 6, sound, spare = () => false, onWood, onHit }) {
+    Object.assign(this, { stage, grove, ledger, years, sound, spare, onWood, onHit });
     this.cuts = new Map();
     this.down = [];
     this.axis = new THREE.Vector3();
@@ -22,7 +22,7 @@ export class Felling {
         dz = e.d.z - st.z,
         t = this.grove.at(e.d.x, e.d.z),
         d = Math.hypot(dx, dz) - (t ? this.thick(t) : 0);
-      if (!t || d > reach) continue;
+      if (!t || d > reach || this.spare(t)) continue;
       const a = Math.abs(((Math.atan2(-dx, -dz) - yaw + 9.424778) % 6.2831853) - 3.1415927);
       if (a < 1.1 && d < b) {
         b = d;

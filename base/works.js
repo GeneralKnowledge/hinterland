@@ -4,6 +4,8 @@ import { Mason } from './blocks.js';
 import { house, cart, STONE, DAUB, WOOD, THATCH, STRAW, GLOW, BURNT, EARTH, IRON } from './homes.js';
 import { hash } from './random.js';
 import { brewing } from './homestead.js';
+import { draw as shaped, doorway, DOOR } from './shaped.js';
+import { Doors } from './doors.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -106,6 +108,7 @@ export const WORKS = {
     room: 5,
     w: 5.4,
     d: 4.4,
+    door: () => ({ x: 0, y: 0.35, z: -2.2, yaw: 0, wide: 1.24, high: 1.95 }),
     draw(b, k, o) {
       const w = 5.4,
         d = 4.4,
@@ -134,6 +137,20 @@ export const WORKS = {
           b.block((q * w) / 2, y, 0, 0.24, t, d + (i % 2 ? 0 : 0.35), { mat: WOOD, tx: 0.8 });
         }
       }
+      if (k > 0.6)
+        for (let i = 0; i < 12; i++)
+          b.block(
+            0,
+            0.24,
+            (i / 11 - 0.5) * (d - 0.66),
+            w - 0.3,
+            0.12 - 0.006 * hash(i, 5, 867),
+            (d - 0.4) / 12,
+            {
+              mat: WOOD,
+              seed: hash(i, 6, 867),
+            },
+          );
       if (k > 0.72) {
         const r = part(k, 0.72, 1),
           ridge = h + 0.35 + 1.55,
@@ -193,6 +210,17 @@ export const WORKS = {
       if (k < 1 && k > 0) logs(b, 0.9, 0, Math.ceil(4 * k));
       if (k >= 1) brewing(b, o.stage ?? 'empty');
     },
+  },
+  // Of any outline: o.plan (shaped.js), o.wood what it takes, o.r how far it reaches.
+  shaped: {
+    name: 'a cabin',
+    wood: 12,
+    room: 5,
+    door(o, h) {
+      const d = doorway(o.plan, h);
+      return { ...d, wide: DOOR.wide, high: DOOR.high };
+    },
+    draw: shaped,
   },
   farm: {
     name: 'a farm',
@@ -504,10 +532,17 @@ export const WORKS = {
     },
   },
 };
+// How much room one of them takes, and how much wood, whatever its kind.
+export const roomOf = o => o.r ?? WORKS[o.kind].room,
+  woodOf = o => o.wood ?? WORKS[o.kind].wood;
 export class Works {
   // homes: Homes, whose materials and list of drawn things are used. ground(x, z): how high the ground is.
-  constructor(homes, ledger, ground) {
+  constructor(homes, ledger, ground, sound) {
     Object.assign(this, { homes, ledger, ground, near: [], sigs: new Map(), wait: 0 });
+    this.doors = new Doors(homes, {
+      sound,
+      onTurn: d => d.o && ((d.o.open = !!d.to), this.ledger().touch()),
+    });
   }
   tend(dt, at, day, all) {
     if ((this.wait -= dt) > 0 && !all) return;
@@ -523,7 +558,7 @@ export class Works {
       const id = 'work' + o.id;
       keep.add(id);
       const sig = [
-        Math.round(o.done * 20),
+        Math.round(o.done * (o.wood ?? 20)),
         o.load ? Object.values(o.load).reduce((a, v) => a + v, 0) | 0 : 0,
         Math.ceil((o.hoard ?? 0) / 3),
         o.lives?.length ? 1 : 0,
@@ -539,6 +574,7 @@ export class Works {
     for (const id of [...this.sigs.keys()])
       if (!keep.has(id)) {
         homes.drop(id);
+        this.doors.drop(id);
         this.sigs.delete(id);
       }
     for (const id in book.s.made) {
@@ -558,10 +594,25 @@ export class Works {
       s = Math.sin(o.yaw),
       b = new Mason(hash(Math.round(o.x), Math.round(o.z), 864)),
       k = WORKS[o.kind];
-    k.draw(b, o.done, o, (x, z) => this.ground(o.x + x * c + z * s, o.z - x * s + z * c) - y);
+    const h = (x, z) => this.ground(o.x + x * c + z * s, o.z - x * s + z * c) - y;
+    k.draw(b, o.done, o, h);
     this.homes.thing(id, { x: o.x, y, z: o.z, yaw: o.yaw }, b, {
-      reach: Math.max(k.room + 2, (o.long ?? 0) / 2 + 3),
+      reach: Math.max(roomOf(o) + 2, (o.long ?? 0) / 2 + 3),
     });
+    if (!k.door || o.done < 1) return this.doors.drop(id);
+    const d = k.door(o, h);
+    this.doors.set(id, {
+      ...d,
+      x: o.x + d.x * c + d.z * s,
+      y: y + d.y,
+      z: o.z - d.x * s + d.z * c,
+      yaw: o.yaw + d.yaw,
+      open: +!!o.open,
+    }).o = o;
+  }
+  // Every frame, for whatever moves.
+  update(dt) {
+    this.doors.update(dt);
   }
   // Fires that burn within r of a place.
   fires(x, z, r) {

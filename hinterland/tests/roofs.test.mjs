@@ -4,19 +4,22 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const { roofs } = await import('base/roofs.js'),
   { Mason } = await import('base/blocks.js'),
-  { WORKS } = await import('base/works.js');
+  { WORKS } = await import('base/works.js'),
+  { barn, shed } = await import('base/barns.js'),
+  { put } = await import('base/goods.js'),
+  { rick } = await import('base/handmade.js');
 const N = 64,
   CELL = 0.25,
   flat = () => 10;
 // The map of one thing standing at 100, 50, turned by yaw; at(x, z): the roof over a place, in its own directions.
-function over(solids, yaw = 0) {
+function over(solids, yaw = 0, covers = []) {
   const map = roofs(
     new Float32Array(N * N),
     N,
     CELL,
     92,
     42,
-    [{ d: { x: 100, y: 10, z: 50, yaw }, solids }],
+    [{ d: { x: 100, y: 10, z: 50, yaw }, solids, covers }],
     flat,
   );
   return (x, z) => {
@@ -89,4 +92,40 @@ test('the game keeps the map of roofs up to date', async () => {
     s = await readFile(new URL('../js/game/walking.js', import.meta.url), 'utf8');
   assert.match(s, /new Roofs\(stage\)/);
   assert.match(s, /roofs\.update\(/);
+});
+test('no grass grows in a shed or a barn, however low the roof is, and nobody bumps into that roof', () => {
+  const b = new Mason(0.5);
+  shed(put(b, 0, 0, 0, 0.4), { w: 3, d: 2, seed: 0.3 }, () => 0);
+  barn(put(b, 0, 0, 5), { seed: 0.3 }, () => 0);
+  const at = over(b.solids, 0.7, b.covers),
+    [c, s] = [Math.cos(0.4), Math.sin(0.4)];
+  for (const [u, t] of [[0, -1], [-1.2, -0.3], [1.2, -1.9], [-1.2, -1.9]]) assert.ok(at(u * c + t * s, -u * s + t * c) > 10, `shed ${u} ${t}`); // prettier-ignore
+  for (const [x, z] of [
+    [0, 5],
+    [2.6, 6.8],
+    [-2.6, 3.2],
+  ])
+    assert.ok(at(x, z) > 12, `barn ${x} ${z}`);
+  assert.ok(at(0, 2) < 0);
+  for (const q of b.solids)
+    assert.ok(Math.min(q.hi[0] - q.lo[0], q.hi[2] - q.lo[2]) < 1.5, 'only walls and posts are solid');
+});
+test('a haystack looks outwards on every side and has no holes', () => {
+  const b = new Mason(0.5);
+  rick(b, 0, 0, 0, 1.5, 2, 0.3);
+  const { p, n } = b;
+  let out = 0,
+    round = 0;
+  for (let i = 0; i < p.length; i += 9) {
+    if (b.f[(i / 3) * 4 + 2] !== 90) continue; // the stick and the wisps
+    const P = k => p.slice(i + 3 * k, i + 3 * k + 3),
+      [a, q, r] = [P(0), P(1), P(2)],
+      u = q.map((v, k) => v - a[k]),
+      v = r.map((w, k) => w - a[k]),
+      f = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    round++;
+    if (f[0] * n[i] + f[1] * n[i + 1] + f[2] * n[i + 2] > 0 && n[i] * a[0] + n[i + 2] * a[2] > -0.05) out++;
+  }
+  assert.equal(round, 144);
+  assert.equal(out, round);
 });

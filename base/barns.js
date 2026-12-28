@@ -32,9 +32,28 @@ const wall = (b, x0, z0, x1, z1, high) => {
   b.solidOnly([-0.5, high].flatMap(y => [[x0 - x, y, z0 - z], [x1 - x, y, z1 - z], [x1 + x, y, z1 + z], [x0 + x, y, z0 + z]])); // prettier-ignore
 };
 // A slope of thatch: a and b along its foot, c and d along its top, each [x, y, z]; thick at the foot, where the straw is cut.
-const slope = (o, a, b, c, d, thick = 0.26, mat = THATCH) =>
-  o.hex([...[a, b, c, d].map(([x, y, z]) => [x, y, z]), ...[a, b, c, d].map(([x, y, z]) => [x, y + thick, z])], { mat, ...no }); // prettier-ignore
+const slope = (o, a, b, c, d, thick = 0.26, mat = THATCH) => {
+  const q = [a, b, c, d, ...[a, b, c, d].map(([x, y, z]) => [x, y + thick, z])];
+  o.hex(q, { mat, ...no });
+  o.cover(q);
+};
 
+// Hay or straw thrown down in a heap with no edges to it, W by D and H high in the middle.
+const strewn = (o, x, y, z, W, H, D, seed) => {
+  const h = of(seed),
+    n = 14;
+  o.loft(
+    [[0, 1], [0.45, 0.93], [0.8, 0.74], [0.97, 0.4], [1, 0.03]].map(([t, r], j) =>
+      Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * 6.2832,
+          [c, s] = [Math.cos(a), Math.sin(a)],
+          k = (r * (1 - 0.16 * h(50 + i + n * j))) / 2 / (Math.abs(c) ** 4 + Math.abs(s) ** 4) ** 0.25; // rounder than the walls it lies between
+        return [x + W * k * c, y + H * t * (1 - 0.2 * h(150 + i + n * j)), z + D * k * s];
+      }),
+    ),
+    { mat: STRAW, course: 1, seed, above: H < 0.4 },
+  ); // prettier-ignore
+};
 // A barn, w wide (x) and d deep: a stone foot, boards on a frame, thatch, and a doorway in the front wide enough for a cart, one leaf of it standing open.
 // full: 0 to 1, how much hay is in it. stone: the walls are of stone up to the roof, for a land without timber.
 export function barn(
@@ -91,8 +110,8 @@ export function barn(
       const s = at > 0 ? -1 : 1,
         a = W / 2 - 0.3,
         q = 1.1 + 1.6 * full;
-      o.block(s * (a - q / 2), 0, 0.25, q, 0.6 + 1.3 * full, D - 1, { mat: STRAW, ...no, tx: 0.8, tz: 0.86, seed: h(12) }); // prettier-ignore
-      if (full > 0.5) o.block(0, H + 0.1, 0.2, W * 0.7, 0.7, D * 0.45, { mat: STRAW, ...no, tz: 0.4, seed: h(13) }); // prettier-ignore
+      strewn(o, s * (a - q / 2), -0.1, 0.25, q, 0.7 + 1.3 * full, D - 0.8, h(12));
+      if (full > 0.5) strewn(o, 0, H + 0.1, 0.2, W * 0.7, 0.7, D * 0.45, h(13));
     }
     wall(o, l, n, at - gap, n, H);
     wall(o, at + gap, n, r, n, H);
@@ -151,7 +170,7 @@ export function shed(
     }
   });
   if (beasts) {
-    b.block(0, g(0, -D / 2) - 0.08, -D / 2, W - 0.3, 0.14, D - 0.3, { mat: STRAW, ...no, tx: 0.93, tz: 0.9 });
+    strewn(b, 0, g(0, -D / 2) - 0.1, -D / 2, W - 0.2, 0.2, D - 0.2, h(15));
     rack(put(b, 0, g(0, -0.3), -0.35), W * 0.6, h);
   } else {
     // a rail with pegs, and what hangs there
@@ -213,7 +232,7 @@ export function rack(b, W = 1.6, h = of(0.5)) {
   for (const e of [-1, 1]) stick(b, [(e * W) / 2, -0.2, 0], [(e * W) / 2, 1.15, 0.05], 0.04);
   for (const y of [0.55, 1.1]) stick(b, [-W / 2 - 0.1, y, -0.05 - 0.3 * (y - 0.55)], [W / 2 + 0.1, y, -0.05 - 0.3 * (y - 0.55)], 0.03); // prettier-ignore
   for (let i = 0; i < W / 0.22; i++) stick(b, [-W / 2 + 0.1 + i * 0.22, 0.5, -0.04], [-W / 2 + 0.1 + i * 0.22, 1.14, -0.24], 0.012); // prettier-ignore
-  b.block(0, 0.56, 0, W * 0.92, 0.5 + 0.2 * h(41), 0.3, { mat: STRAW, ...no, tz: 1.25, tx: 0.9 });
+  b.block(0, 0.56, 0, W * 0.92, 0.5 + 0.2 * h(41), 0.3, { mat: STRAW, course: 1, ...no, tz: 1.25, tx: 0.9 });
 }
 // Bees: baskets of straw on a bench, their little doors to -z, under a board or two.
 export function skeps(b, n = 3, seed = 0.5) {

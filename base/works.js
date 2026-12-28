@@ -11,7 +11,7 @@ import { inside } from './plan.js';
 import { grassy } from './climbers.js';
 import { lost, straw, LEAKS, OPEN, WALLS } from './ruin.js';
 import { fence, crooked, rough, rick } from './handmade.js';
-import { snare, boxTrap, sunk, weir, CARVED } from './whittle.js';
+import { snare, boxTrap, sunk, weir, deerNet, CARVED } from './whittle.js';
 import { count } from './traps.js';
 import { remnant } from './leftovers.js';
 
@@ -412,6 +412,12 @@ export const WORKS = {
     wood: 5,
     room: 3,
     draw: (b, k, o, h) => weir(b, Math.max(k, 0.15), o.long, count(o.got), h, Math.abs(Math.round(o.x * 7))),
+  },
+  net: {
+    name: 'a net for deer',
+    wood: 4,
+    room: 1,
+    draw: (b, k, o, h) => deerNet(b, Math.max(k, 0.15), o.long, h, Math.abs(Math.round(o.x * 7))),
   },
   // Something small that was whittled and put down. o.what: one of CARVED
   carving: {

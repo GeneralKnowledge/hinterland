@@ -216,10 +216,10 @@ test('every kind that is drawn has what drawing it needs', () => {
 // ---- deer and wolves
 const { Beasts } = await import('base/beasts.js');
 let tries = 0;
-const deer = (o = {}, find = () => true) => {
+const deer = (o = {}, find = () => true, from = 0) => {
   let q = (tries += 77);
   Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647; // the same every time
-  for (let k = 0; k < 400; k++) {
+  for (let k = from; k < from + 400; k++) {
     const B = new Beasts(null, null, { h: () => 0, trunks: () => [], dark: () => 0, home: (i, j) => (i === k && !j ? { x: k * 420 + 210, z: 210 } : null), ...o }, { draw() {} }); // prettier-ignore
     B.update(0.05, { x: k * 420 + 210, z: 480 }, 0);
     const [h] = B.herds.values();
@@ -275,7 +275,8 @@ test('wolves hunt deer at night, mostly for nothing', () => {
     kills = 0,
     nan = 0;
   for (let n = 0; n < 60; n++) {
-    const { B, at } = deer({ dark: () => 1 }),
+    // another herd and another season each time
+    const { B, at } = deer({ dark: () => 1, season: () => n % 4, home: (i, j) => (i === n * 7 && !j ? { x: i * 420 + 210, z: 210 } : null) }, () => true, n * 7), // prettier-ignore
       who = { x: at.x + 120, z: at.z };
     B.packIn = -1;
     let was = null;

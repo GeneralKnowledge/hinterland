@@ -157,6 +157,8 @@ export class Loners {
     );
     this.people.more = (add, now) => {
       for (const e of edge.lone.values()) this.#show(e, add, now);
+      this.g.hunts?.show(add, this.world);
+      this.g.drives?.show(add, this.world);
     };
     void world;
   }
@@ -258,6 +260,12 @@ export class Loners {
             if (Math.abs(v - y) > D(w, p) * 0.2 * 0.6 || water(x, z) > v - 0.1) return false;
             y = v;
           }
+          // a brook can lie between two of these steps: up to the knee they wade
+          for (let u = 0.05; u < 1; u += 0.05) {
+            const x = lerp(w[0], p[0], u),
+              z = lerp(w[1], p[1], u);
+            if (water(x, z) > sample(x, z) + 0.5) return false;
+          }
           return true;
         })
       )
@@ -320,7 +328,7 @@ export class Loners {
     e.home = false;
     for (let i = 0; i < (this.pair(e) ? 2 : 1); i++) {
       const p = this.who(e, i, day);
-      if (!p) continue;
+      if (!p || p === this.g.hunts?.on?.p || p === this.g.drives?.party?.p) continue;
       const o = this.where(e, i, day);
       if (!o || !o.boat) e.home = true;
       if (!o) continue;

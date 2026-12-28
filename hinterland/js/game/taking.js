@@ -21,7 +21,7 @@ export function taking(g) {
     hand = null;
     const { shot, short } = ARMS[st.sword];
     g.shell.offer('block', shot ? null : 'Block');
-    g.shell.offer('swap', st.arms.length > 1 ? short : null);
+    g.shell.offer('swap', st.arms.length > 1 && !g.life.aboard ? short : null);
     if (inside()) return g.shell.offer('take', null);
     const want = k =>
       k === 'sword'
@@ -87,6 +87,7 @@ export function taking(g) {
       ...cities.filter(here).flatMap(c => c.hands(st)),
       ...craft.hands(st, g.facing()),
       ...errands.hands(st),
+      ...g.life.hands(st),
     ])
       if (o.d < best) {
         best = o.d;
@@ -95,6 +96,7 @@ export function taking(g) {
     g.shell.offer(
       'make',
       st.bag.wood > 0 &&
+        !g.life.aboard &&
         !crowd.hunted &&
         (craft.dark() > 0.4 && craft.fire(st.x, st.z) > 11
           ? 'Light a fire'

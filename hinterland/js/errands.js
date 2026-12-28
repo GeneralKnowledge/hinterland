@@ -592,6 +592,9 @@ export class Errands {
   update(dt) {
     for (const k of this.list) k.update(dt);
   }
+  talk(who) {
+    return this.#talk(who);
+  }
   go(kind = 'waiting', who) {
     this.g.roads.advance();
     return this.kinds[kind].go(who);

@@ -94,5 +94,5 @@ export function saving(g) {
       document.body.classList.add('play');
     };
   }
-  return { saved, worlds, afresh, recall, keep };
+  return { saved, worlds, afresh, recall, keep, era0: HISTORY * 2 };
 }

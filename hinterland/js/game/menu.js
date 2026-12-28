@@ -85,7 +85,7 @@ export function menu(g) {
         key: 'KeyE',
         click: true,
         pad: [2, 7],
-        press: () => fight.strike(),
+        press: () => g.life.strike() || fight.strike(),
         release: () => fight.loose(),
       },
       {
@@ -105,7 +105,7 @@ export function menu(g) {
         round: true,
         pad: [5],
         hidden: true,
-        press: () => g.swap(),
+        press: () => g.life.aboard || g.swap(),
       },
       { id: 'take', label: 'Take', key: 'KeyT', pad: [0], hidden: true, press: g.pick },
       { id: 'make', label: 'Build', key: 'KeyB', pad: [3], hidden: true, press: g.make },

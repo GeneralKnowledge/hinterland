@@ -1,0 +1,226 @@
+// Does a life work from beginning to end? Lives it the way somebody at the keys would, only faster: node hinterland/tools/life.mjs [title] [fisher] [debt]
+// title: choosing one, on a phone. fisher: rowing out, fishing, stepping ashore, selling, paying. debt: not paying. LOOK=folder keeps pictures.
+import path from 'node:path';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import { serve, browser } from '../../base/tools/browser.mjs';
+const { devices } = createRequire(import.meta.url)('playwright'),
+  only = process.argv.slice(2),
+  { LOOK } = process.env,
+  s = await serve(path.resolve(import.meta.dirname, '../..')),
+  b = await browser();
+if (LOOK) fs.mkdirSync(LOOK, { recursive: true });
+const say = (ok, what) => {
+  console.log(`${ok ? 'fine ' : 'FAULT'} ${what}`);
+  if (!ok) process.exitCode = 1;
+};
+async function open(ctx, test = true) {
+  const p = await (await b.newContext(ctx)).newPage();
+  p.on('pageerror', e => say(false, e.stack));
+  await p.addInitScript(test => {
+    window.BASE_TEST = test;
+    window.BASE_DETAIL = 64;
+    window.run = n => {
+      for (let i = 0; i < n; i++) game.update(1 / 30);
+    };
+    window.hand = like => game.life.hands(game.st).find(h => like.test(h.label));
+    window.reply = like =>
+      [...document.querySelectorAll('button')].find(
+        e => e.getClientRects().length && !e.closest('[hidden]') && like.test(e.textContent),
+      );
+  }, test);
+  await p.goto(s.url + 'hinterland/index.html');
+  await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
+    timeout: 200000,
+  });
+  return p;
+}
+const look = async (p, name) => {
+  if (!LOOK) return;
+  await p.evaluate(() => {
+    game.update(0.001);
+    game.draw(true);
+  });
+  await p.screenshot({ path: path.join(LOOK, name + '.png') });
+};
+// A fisherman in a world that is always the same.
+const fisher = async p => {
+  await p.evaluate(async () => {
+    const { Fisher } = await import('./js/life/fisher.js');
+    await game.life.begin(Fisher, { seed: 525478 });
+    game.shell.play();
+    game.weather.next = 1e9;
+    run(20);
+  });
+  return p;
+};
+async function title() {
+  const p = await open({ ...devices['iPhone 13'], deviceScaleFactor: 1 }, false);
+  await look(p, 'title');
+  const tap = like => p.evaluate(l => reply(new RegExp(l)).click(), like);
+  await tap('^Begin$');
+  await p.waitForSelector('button:text-is("A fisherman")');
+  await look(p, 'who');
+  await tap('^A fisherman');
+  await p.waitForSelector('button:has-text("Begin"):visible', { timeout: 60000 });
+  await look(p, 'story');
+  await tap('^Begin$');
+  await p.waitForFunction(() => game.shell.playing, null, { timeout: 20000 });
+  const got = await p.evaluate(() => {
+    const { hut } = game.life.now;
+    return Math.hypot(game.st.x - hut.x, game.st.z - hut.z);
+  });
+  say(got < 20, `begins ${got.toFixed(0)} m from the hut`);
+  await p.waitForTimeout(1500);
+  await look(p, 'first');
+}
+async function fishing() {
+  const p = await fisher(await open({ viewport: { width: 640, height: 400 } }));
+  await look(p, 'hut');
+  const out = await p.evaluate(() => {
+    const { st } = game,
+      f = game.life.now,
+      { e } = f,
+      [x, z] = e.to(e.end.x, e.end.z + 0.6);
+    game.set({ x, z, y: game.ground.h(x, z), yaw: f.hut.yaw });
+    run(8);
+    const h = hand(/boat/);
+    h?.act();
+    run(5);
+    return { h: !!h, aboard: !!f.aboard, wet: st.y - f.hut.level };
+  });
+  say(out.h && out.aboard, 'one can get into the boat from the landing stage');
+  await p.keyboard.down('KeyW');
+  const far = await p.evaluate(() => {
+    const { st } = game,
+      { water } = game.life.now,
+      D = q => Math.hypot(q.x - st.x, q.z - st.z),
+      from = { x: st.x, z: st.z };
+    for (let i = 0; i < 90; i++) {
+      const q = [...water.shoal].sort((a, b) => D(a) - D(b))[0];
+      if (D(q) < 8) break;
+      st.yaw = Math.atan2(st.x - q.x, st.z - q.z);
+      run(15);
+    }
+    return { rowed: D(from), left: Math.min(...water.shoal.map(D)) };
+  });
+  await p.keyboard.up('KeyW');
+  say(far.rowed > 15 && far.left < 9, `${far.rowed.toFixed(0)} m rowed, to where the rings are`);
+  await look(p, 'rowed');
+  const got = await p.evaluate(() => {
+    const f = game.life.now,
+      { water, s } = f;
+    let n = 0;
+    for (; n < 30 * 150; n++) {
+      const l = water.line;
+      if (!l || ((l.state === 'bite' || l.state === 'tired') && l.t > 0.35)) game.life.strike();
+      run(1);
+    }
+    return { n: Object.values(s.fish).reduce((a, b) => a + b, 0), word: game.life.now.word };
+  });
+  say(got.n >= 3, `${got.n} fish in two and a half minutes`);
+  await p.evaluate(() => {
+    const { water } = game.life.now;
+    for (let n = 0; n < 900 && water.line?.state !== 'wait'; n++) {
+      if (!water.line) water.cast();
+      run(1);
+    }
+    run(12);
+  });
+  await look(p, 'line');
+  const shore = await p.evaluate(() => {
+    const f = game.life.now,
+      { st } = game;
+    f.water.reel();
+    // the net, and the whole of what is there kept and taken up again
+    hand(/Set the net/).act();
+    const kept = structuredClone(game.shell.state());
+    game.recall(kept);
+    game.settle(true);
+    const f2 = game.life.now;
+    const other = f2 !== f && f2.s.net.state === 'down';
+    f2.water.board();
+    run(3);
+    const [x, z] = f2.e.to(f2.e.end.x + 1.55, f2.e.end.z + 1.6);
+    Object.assign(f2.s.boat, { x, z });
+    Object.assign(st, { x, z });
+    run(3);
+    const h = hand(/ashore/);
+    h?.act();
+    run(30);
+    return { other, h: !!h, dry: st.y - f2.hut.level, aboard: f2.aboard };
+  });
+  say(shore.other, 'a game that is kept knows who one is, and where the net is');
+  say(shore.h && !shore.aboard && shore.dry > 0.2, `ashore again, ${shore.dry.toFixed(2)} m above the water`);
+  const mate = await p.evaluate(() => {
+    const f = game.life.now,
+      { e, s } = f,
+      l = game.edge.loners.world;
+    const q = game.edge.loners.who(e, 1, game.date());
+    return {
+      name: q.name === s.mate.name,
+      alone: game.edge.loners.who(e, 0, game.date()),
+      say: [0, 1, 2, 3].map(n => l.talk({ p: q }, n)),
+    };
+  });
+  say(mate.name && mate.alone === null, `at home: ${mate.say.join(' / ')}`);
+  const shop = await p.evaluate(async () => {
+    const f = game.life.now,
+      { st } = game;
+    game.set({ x: f.town.x, z: f.town.z });
+    game.visit({ x: f.town.x, z: f.town.z, yaw: 0, pitch: 0 });
+    run(10);
+    const at = f.store();
+    game.set({ x: at.x + 5, z: at.z });
+    run(10);
+    st.bag.coin = 30;
+    const h = hand(/Sell/);
+    h?.act();
+    return { h: h?.label, food: f.N.stock.food };
+  });
+  await look(p, 'counter');
+  const sold = await p.evaluate(food => {
+    const f = game.life.now,
+      { st } = game;
+    reply(/^Sell all/)?.click();
+    const mid = st.bag.coin,
+      more = f.N.stock.food > food;
+    return { mid, more, page: document.querySelector('.leaf:not([hidden])')?.textContent };
+  }, shop.food);
+  say(sold.mid > 30 && sold.more, `sold for ${sold.mid - 30}, and it is in the town's store: ${sold.page}`);
+}
+async function debt() {
+  const p = await fisher(await open({ viewport: { width: 320, height: 200 } }));
+  const got = await p.evaluate(() => {
+    const f = game.life.now,
+      { st } = game,
+      heard = [];
+    const { hint } = game.shell;
+    game.shell.hint = (t, n) => (heard.push(t), hint.call(game.shell, t, n));
+    for (let d = 0; d < 8; d++) {
+      st.T = Math.floor(st.T) + 0.7;
+      const [x, z] = f.e.to(...f.e.end.door);
+      game.set({ x, z });
+      run(8);
+      const h = hand(/sleep/);
+      if (!h) return { d, heard, hands: f.hands(st) };
+      st.T = Math.floor(st.T) + 1.05;
+      run(400);
+    }
+    return {
+      heard,
+      taken: f.s.owe.taken,
+      boat: f.s.boat,
+      notes: f.notes(),
+      says: f.says({ seat: f.s.hut + '/1' }, 0),
+    };
+  });
+  say(got.taken && !got.boat, 'whoever does not pay loses the boat');
+  console.log(JSON.stringify(got, null, 1));
+}
+const all = { title, fisher: fishing, debt };
+const run = k => (!only.length || only.includes(k)) && all[k]().catch(e => say(false, `${k}: ${e.message}`));
+await Promise.all([run('fisher'), run('debt')]);
+await run('title'); // by itself: it draws all the time
+await b.close();
+s.close();

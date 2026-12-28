@@ -18,9 +18,9 @@ import { sample, water } from './map.js';
 
 const LANDS = [['sand', 'sands'], ['vale', 'vale'], ['wood', 'woods']], // prettier-ignore
   // Where little grows there is nothing for cows and sheep.
-  GREEN = ['hen', 'cock', 'chick', 'cow', 'goat', 'sheep', 'donkey', 'dog', 'cat'],
+  GREEN = ['hen', 'cock', 'chick', 'cow', 'goat', 'sheep', 'donkey', 'ox', 'pig', 'goose', 'dog', 'cat'],
   DRY = ['hen', 'cock', 'chick', 'goat', 'donkey', 'dog', 'cat'],
-  STRAYS = ['cow', 'donkey', 'goat', 'sheep', 'dog', 'cat'],
+  STRAYS = ['cow', 'donkey', 'ox', 'pig', 'goat', 'sheep', 'dog', 'cat'],
   MOST = 16, // that the traveller can look after
   HEARD = 45,
   up = s => s[0].toUpperCase() + s.slice(1);
@@ -65,7 +65,7 @@ export class Keeping {
       dx = b.x - eye.x,
       dz = b.z - eye.z,
       d = Math.hypot(dx, dz),
-      far = { crow: 90, donkey: 80, cow: 60, bark: 60, dog: 45 }[what] ?? 16;
+      far = { crow: 90, donkey: 80, goose: 40, pig: 22, cow: 60, bark: 60, dog: 45 }[what] ?? 16;
     if (d < 4 * far) cry(this.g.sound, what, b.seed, 1 / (1 + (d / far) ** 2), Math.sin(Math.atan2(dx, -dz) + eye.yaw) * 0.7); // prettier-ignore
   }
 
@@ -100,7 +100,7 @@ export class Keeping {
           key,
           raw: o,
           bad,
-          mark: o.mark ?? (['cow', 'goat', 'sheep', 'donkey'].includes(o.kind) ? Math.floor(own(`${key} ${o.house}`, 41) * 16) : -1), // prettier-ignore
+          mark: o.mark ?? (['cow', 'goat', 'sheep', 'donkey', 'ox', 'pig'].includes(o.kind) ? Math.floor(own(`${key} ${o.house}`, 41) * 16) : -1), // prettier-ignore
         }))
         .filter(o => !away.has(o.id));
     this.lists.set(key, { raw, turn: this.turn, list });
@@ -262,10 +262,10 @@ export class Keeping {
     if (!o) return 'an animal';
     const young = { cow: 'calf', goat: 'kid', sheep: 'lamb' }[o.kind],
       w = o.young ? young : o.bull ? 'bull' : o.kind;
-    return o.name ? `${o.name}, a ${w}` : `a ${w}`;
+    return `${o.name ? `${o.name}, ` : ''}${w === 'ox' ? 'an' : 'a'} ${w}`;
   }
   #the(o) {
-    return o.name ?? `the ${this.word(o).slice(2)}`;
+    return o.name ?? `the ${this.word(o).replace(/^an? /, '')}`;
   }
   worth(o) {
     return Math.max(1, Math.round((PRICE[o.kind] ?? 3) * (o.young ? 0.4 : 1)));
@@ -521,7 +521,7 @@ export class Keeping {
       },
       act = (label, f, quiet) => l.push({ act: [label, f], quiet }),
       it = this.#the(o),
-      held = ['hen', 'cock', 'cat'].includes(o.kind);
+      held = ['hen', 'cock', 'goose', 'cat'].includes(o.kind);
     if (state === 'home') {
       const place = this.#place(o.key).h,
         kept = place.world.kept[place.id],

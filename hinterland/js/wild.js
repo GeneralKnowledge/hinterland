@@ -15,7 +15,7 @@ import { TIERS } from 'base/trade.js';
 import { bearing, YEAR } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
 import { DAY } from './peoples.js';
-import { sample, water } from './map.js';
+import { sample, water, treads } from './map.js';
 import { rite, voices, ROUND, CALL, BPM, R } from './gathering.js';
 
 const TAG = 923,
@@ -40,6 +40,8 @@ export class Wild {
       joined: {},
       angry: new Map(),
       days: new Map(),
+      trod: new Map(),
+      helped: {},
     });
     const you = f => this.of(f)?.own ?? 0,
       world = (this.world = {
@@ -350,6 +352,58 @@ export class Wild {
       add(this.world, p, { ...d, x: o.x, z: o.z, yaw: o.yaw, fours: true, wind: o.wind, gear: GEAR.none, doing: 'pack', net: { pack: true } }); // prettier-ignore
     }
   }
+  // Where they go every day the ground shows it: to the water, up to whoever keeps watch, and out to where they set off to hunt.
+  #tread(day) {
+    const { eye } = this.g.stage;
+    for (const [id, o] of this.trod) {
+      const b = this.bands.of(id),
+        gone = !b || Math.round(b.x) !== o.x;
+      if (!gone && flat(b, eye) < 380) continue;
+      for (const k of o.ids) treads.lay(k, null, gone ? 0.7 : 0, day);
+      this.trod.delete(id);
+    }
+    for (const b of this.bands.list) {
+      if (this.trod.has(b.id) || flat(b, eye) > 320) continue;
+      const { water: w } = this.#land(b),
+        { post, meet } = this.plan(b, day),
+        x = Math.round(b.x),
+        ids = [];
+      for (const [k, to, share] of [
+        ['water', w, 0.85],
+        ['watch', post, 0.6],
+        ['out', meet, 0.7],
+      ]) {
+        if (!to) continue;
+        const long = Math.hypot(...to),
+          l = [],
+          n = Math.ceil(long / 6);
+        for (let i = 0; i <= n; i++) {
+          const q = 12 + ((long - 12) * i) / n,
+            off = 1.4 * Math.sin((i / n) * Math.PI) * (hash(x, i, 1554) - 0.5) * 2;
+          l.push(this.#out(b, (to[0] / long) * q + (to[1] / long) * off, (to[1] / long) * q - (to[0] / long) * off)); // prettier-ignore
+        }
+        const id = `wild ${b.id} ${x} ${k}`;
+        treads.lay(id, l, share, day);
+        ids.push(id);
+      }
+      // and round the fire, and to where they work
+      const ring = (r, from, to) => Array.from({ length: 13 }, (_, i) => this.#out(b, Math.sin(from + ((to - from) * i) / 12) * r, Math.cos(from + ((to - from) * i) / 12) * r)); // prettier-ignore
+      for (const [k, l] of [
+        ['fire', ring(3.3, 0, 6.283)],
+        ['round', ring(4.7, 0, 6.283)],
+        ...dens(b.men.length).map(([X, Z], i) => ['den ' + i, [0.4, 0.62, 0.84].map(q => this.#out(b, X * q, Z * q))]), // prettier-ignore
+        ['yard', ring(13.1, -0.75, 0.5)],
+        ['work', [AT.frames[1], AT.kill, AT.beam, AT.skins, AT.pile].map(q => this.#out(b, q[0], q[1] - 0.9))],
+        ['in', [[0, 13.1], [0.4, 8.4], [0, 3.3]].map(q => this.#out(b, ...q))],
+      ]) {
+        const id = `wild ${b.id} ${x} ${k}`;
+        treads.lay(id, l, 0.9, day);
+        ids.push(id);
+      }
+      this.trod.set(b.id, { x, ids });
+      return;
+    }
+  }
   // Round the trees that stand in the way.
   #between(o) {
     for (const { d } of this.g.grove.around(o.x, o.z, 1.2)) {
@@ -500,6 +554,8 @@ export class Wild {
     if (this.alarm) this.#alarmed();
     if (!playing || st.out || g.flight.on || g.inside()) return;
     if ((this.wait -= dt) > 0) return;
+    this.#tread(day);
+    this.#along(day);
     const past = 0.25 - this.wait;
     this.wait = 0.25;
     this.#flee();
@@ -603,10 +659,15 @@ export class Wild {
     if (savage)
       for (const o of g.woods.beasts.dead ?? [])
         if (o.meat && flat(o, st) < 2.6) l.push({ d: 0.1, label: 'Eat', act: () => this.#eat(o) });
+    this.#carrying(st, l);
     if (!b || !b.men.length || g.crowd.hunted || (b.own ?? 0) < -0.45) return l;
     const d = flat(b, st),
       by = g.roads.people.list.some(o => o.world === this.world && !o.dead && Math.hypot(o.x - st.x, o.z - st.z) < 3.2), // prettier-ignore
       real = !!this.bands.of(b.id);
+    if (real) {
+      l.push(...(this.troubles?.hands(b, st) ?? []));
+      this.#work(b, st, day, l);
+    }
     if (by && real && st.bag.food > 0 && !savage) {
       const n = Math.min(4, st.bag.food);
       l.push({
@@ -646,6 +707,135 @@ export class Wild {
     if (d < 9.5 && b.in && !savage && this.can(b))
       l.push({ d: 1, label: 'Become one of them', act: () => this.join(b) });
     return l;
+  }
+  // ---- taking part in what they do
+  // A deer one has killed oneself is worth more to them than any coin.
+  #carrying(st, l) {
+    const { g } = this,
+      friend = this.bands?.list
+        .filter(b => ((b.own ?? 0) > 0.05 || b.in || st.savage?.id === b.id) && flat(b, st) < 900)
+        .sort((p, q) => flat(p, st) - flat(q, st))[0];
+    if (this.load) {
+      const b = this.bands.of(this.load.id);
+      if (!b) this.load = null;
+      else if (flat(b, st) < 16)
+        l.push({
+          d: 0.05,
+          label: 'Lay the deer down',
+          act: () => {
+            this.bands.brought(b, 'deer', this.load.meat * 2);
+            this.load = null;
+            g.one.play('pick-up', {});
+            g.hint(any(['Nobody says anything. Then two of them have it by the legs, and the knives are out.', 'They look at the deer, and at you, and at the deer. Somebody makes room by the fire.', 'One of the children touches its ear. “That one is ours,” somebody tells it. “It was brought.”'], Math.floor(this.day)), 7); // prettier-ignore
+          },
+        });
+      return;
+    }
+    if (!friend) return;
+    for (const o of g.woods.beasts.dead ?? [])
+      if (o.meat && o.kind === 'deer' && flat(o, st) < 2.6)
+        l.push({
+          d: 0.12,
+          label: 'Take it to the camp',
+          act: () => {
+            this.load = { id: friend.id, meat: o.meat };
+            o.meat = 0;
+            o.gone = Math.max(o.gone, 899);
+            g.one.play('pick-up', {});
+            g.hint(`It is heavy, and still warm. ${friend.name[0].toUpperCase()}${friend.name.slice(1)} are ${Math.round(flat(friend, st) / 50) * 50} metres away.`, 7); // prettier-ignore
+          },
+        });
+  }
+  // Once a day for each: k is what was done.
+  #once(b, k, by, words) {
+    this.helped[`${b.id} ${k}`] = Math.floor(this.day);
+    b.own = Math.min(1, (b.own ?? 0) + by);
+    this.g.hint(words, 7);
+  }
+  #work(b, st, day, l) {
+    const { g } = this,
+      u = part(day),
+      { savage } = st;
+    if (b.film || u > DUSK) return;
+    const P = this.plan(b, day),
+      y = yardAt(P, b, u),
+      near = (x, z, r) => Math.hypot(...[0, 1].map(i => this.#out(b, x, z)[i] - [st.x, st.z][i])) < r,
+      done = k => this.helped[`${b.id} ${k}`] === Math.floor(day),
+      n = Math.min(4, st.bag.wood, 9 - Math.round(b.wood ?? 0));
+    if (!savage && n > 0 && near(AT.pile[0], AT.pile[1], 3))
+      l.push({
+        d: 0.6,
+        label: `Put wood on their pile (${n})`,
+        act: () => {
+          st.bag.wood -= n;
+          this.bands.brought(b, 'wood', n);
+          g.one.play('pick-up', {});
+          g.hint('You lay it with the rest. Somebody straightens it afterwards, when they think you are not looking.', 6); // prettier-ignore
+        },
+      });
+    const at = AT.frames.findIndex((f, i) => y.racks[i] !== undefined && near(f[0], f[1], 2));
+    if (!savage && at >= 0 && !done('hide'))
+      l.push({
+        d: 0.5,
+        label: 'Work the hide',
+        act: () => {
+          g.one.play('hammering', { arms: true });
+          if (b.racks[at]) b.racks[at].since--;
+          this.#once(b, 'hide', 0.06, 'You rub fat into it with the flat of a stone until your arms are lead. It will be done a day sooner.'); // prettier-ignore
+        },
+      });
+    if (near(P.post[0], P.post[1], 4) && !done('watch'))
+      l.push({
+        d: 0.5,
+        label: 'Keep watch for a while',
+        act: () =>
+          g.shell.blink(() => {
+            st.T += 0.03;
+            for (const p of g.folk()) p.advance?.();
+            g.jumped();
+            this.#once(b, 'watch', 0.06, this.#seen(b));
+          }),
+      });
+  }
+  // What there is to be seen from where they keep watch: something that is so.
+  #seen(b) {
+    const { st, woods, roads } = this.g,
+      side = o => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round((Math.atan2(o.x - st.x, st.z - o.z) / 6.2832) * 8 + 8) % 8], // prettier-ignore
+      close = (l, r) => l.filter(o => flat(o, st) < r).sort((p, q) => flat(p, st) - flat(q, st))[0],
+      gang = close(roads.trade.s.gangs ?? [], 900),
+      herd = close([...woods.beasts.herds.values()].map(h => h.list[0]).filter(Boolean), 420),
+      other = close(this.bands.list.filter(o => o !== b), 1600); // prettier-ignore
+    if (gang) return `Nothing moves for a long time. Then a thread of smoke, to the ${side(gang)}: somebody who lives off the road has a fire there. The camp will want to know.`; // prettier-ignore
+    if (herd) return `You sit so still that the wood forgets you. To the ${side(herd)}, not far, there are deer.`;
+    if (other) return `When the wind turns you smell another fire, a long way to the ${side(other)}. You are not the only ones out here.`; // prettier-ignore
+    return 'You sit so still that a wren lands on your boot. Nobody comes. That is what a good watch is like.';
+  }
+  // Whoever runs with those who hunt, from the camp to the kill, has hunted with them.
+  #along(day) {
+    const { st, hint } = this.g,
+      u = part(day);
+    for (const b of this.bands.list) {
+      if (flat(b, st) > 330 || (b.own ?? 0) < 0.1) continue;
+      const P = this.plan(b, day),
+        done = k => this.helped[`${b.id} ${k}`] === Math.floor(day),
+        close = (p, r) => p && Math.hypot(this.#out(b, ...p)[0] - st.x, this.#out(b, ...p)[1] - st.z) < r;
+      if (!P.meet || living(b.ways) !== 'hunt') continue;
+      if (u > P.set - 0.02 && u < P.set && close(P.meet, 30) && !done('call')) {
+        this.helped[`${b.id} call`] = Math.floor(day);
+        hint(this.can(b) ? 'They are going hunting. One of them looks back at you. You could run with them.' : 'They are going hunting. One of them nods at the wood, and at you. You could go with them.', 7); // prettier-ignore
+      }
+      if (P.kill && u > P.kill.u && u < P.kill.up + 0.01 && close([P.kill.x, P.kill.z], 32) && !done('hunt'))
+        this.#once(b, 'hunt', 0.15, 'It was over before you had your breath back. Somebody wipes a thumb across your forehead. It is warm.'); // prettier-ignore
+    }
+  }
+  // Somebody without a place anywhere comes to live with the nearest who will have them: { i, n, why, from, since }. The band, or null.
+  takesIn(m, at = this.g.st, far = 2600) {
+    return (
+      this.bands?.list
+        .filter(b => (b.ways.guests ?? 0) > -0.3 && flat(b, at) < far)
+        .sort((p, q) => flat(p, at) - flat(q, at))
+        .find(b => this.bands.joins(b, m)) ?? null
+    );
   }
   can(b) {
     return (b.ways.fours ?? 0) > 0.3;
@@ -843,13 +1033,16 @@ export class Wild {
   }
 
   // ---------------------------------------------------------------- what they say
-  #say({ p }, n) {
+  #say(o, n) {
+    const { p } = o;
     const b = this.of(p.folk),
       { m } = p,
       { ledger } = this.g,
       { trade } = this.g.roads,
       own = b?.own ?? 0;
     if (!b) return '...';
+    const told = this.troubles?.says(o, b);
+    if (told) return told;
     if (own < -0.4) return any(['Go. While you can.', 'You should not have come back.'], p.id, n);
     const { ways } = b,
       place = id => trade.node[id]?.name ?? 'a village',
@@ -863,6 +1056,8 @@ export class Wild {
           followed: `In ${from} I had a bed and a door. I heard them one night, over the hills. I could not sleep after that.`,
         }[m.why],
       ];
+    const job = this.#job(b, p.id);
+    if (job) l.unshift(job);
     if (BEASTS.includes(ways.sign)) {
       const A = { wolf: 'The wolves', stag: 'The stags', bear: 'The bear', raven: 'The ravens' }[ways.sign];
       l.push(
@@ -888,6 +1083,36 @@ export class Wild {
     else if (b.food !== undefined && b.food < b.men.length) l.push('We have not eaten since yesterday.');
     const all = l.filter(Boolean);
     return all[(n + (p.id % all.length)) % all.length];
+  }
+  // What they say of their work, and of how it went today.
+  #job(b, id) {
+    if (b.home || b.film) return null;
+    const day = this.g.date(),
+      u = part(day),
+      P = this.plan(b, day),
+      job = P.job.get(id),
+      back = u > P.home,
+      { fours = 0, skins = 0 } = b.ways;
+    if (job === 'child') return any(['I can already do it. Listen. No, wait. Listen.', 'I carried three sticks. Big ones.', 'He says I am too loud to hunt. I am not loud!'], id, Math.floor(day)); // prettier-ignore
+    if (!job) return null;
+    return {
+      hunt: !back
+        ? null
+        : P.catch === 'deer'
+          ? 'We had one this morning. It took all of us, and the way home was longer than the way out.'
+          : P.catch
+            ? 'Hares. It is something. You skin a great many hares before you are full.'
+            : 'Nothing today. We lay there until our knees were wet, and then a jay told everybody.',
+      gather: back && !P.catch ? 'Somebody has been there before us. Boar, or people.' : 'The wood is full of things to eat. Most of them make you ill once.', // prettier-ignore
+      seek: back && !P.catch ? 'We walked all morning and found a shoe.' : 'Everybody leaves something behind. You only have to go and look.', // prettier-ignore
+      scout: u > 0.36 ? 'I go all the way round, every morning. If there is somebody, I see them before they see us.' : null,
+      hides: (b.racks?.length ?? 0) > 0 ? 'Scrape it while it is wet, or you may as well throw it away. Then five days on the frame. Do not hurry it.' : 'I do the hides. When there are any.', // prettier-ignore
+      watch: 'Somebody has to look the other way while the others sleep.',
+      water: 'Water is heavier in the afternoon. Try it, if you do not believe me.',
+      needle: skins > 0.4 ? 'Every one of them comes to me in the end. Nobody here has two sleeves that are alike.' : 'Give me that. No, take it off first. There is a hole in it.', // prettier-ignore
+      wood: (b.wood ?? 4) < 3 ? 'The pile is low. It is always low.' : 'I fetch wood. We burn it. I fetch wood.',
+      young: fours > 0.3 ? 'They learn it faster than we did. They never had to forget how to walk.' : 'They ask me things all day long. Where does the fire sleep, and so on.', // prettier-ignore
+    }[job];
   }
   // Lines for “You, and the world”.
   notes() {

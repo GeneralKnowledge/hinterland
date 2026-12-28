@@ -170,6 +170,7 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
     t.go(ring(24), fours ? 1.3 : 1.1, armed).until(set + (fours ? 0.075 : 0.125), { ...armed, act: fours ? undefined : 'idle-listening', yaw: look(...ring(24), ...K) }); // prettier-ignore
     t.go(ring(got === 'deer' ? 1.0 : 6), fours ? 7.5 : 3.2, armed);
   });
+  Object.assign(P, { meet, set });
   const there = max(...hunters.map(id => T(id).t));
   if (how === 'hunt') {
     const [x, z] = far;
@@ -203,7 +204,7 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
         k = (t1 - l.t0 - lag) / (l.t1 - l.t0),
         x1 = l.x0 + (l.x1 - l.x0) * k,
         z1 = l.z0 + (l.z1 - l.z0) * k;
-      S.until(l.t0 + lag, { act: 'under', yaw: l.more.yaw });
+      if (S.x !== l.x0 || S.z !== l.z0) S.go([l.x0, l.z0], hypot(S.x - l.x0, S.z - l.z0) / max(0.5, (l.t0 + lag - S.t) * SECS), { act: 'under' }); // prettier-ignore
       S.legs.push({ t0: S.t, t1, x0: S.x, z0: S.z, x1, z1, more: { ...l.more, act: 'under' } });
       Object.assign(S, { t: t1, x: x1, z: z1 });
     }
@@ -418,7 +419,7 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
       w.go(by(AT.pile, 0.9, k * 0.4), 1, { act: 'armful' }).stay(0.004, kneel);
     });
     sit(t, t.t + 0.08);
-    if (t.t < 0.36) trip(t, 77);
+    if (t.t < 0.36 && need > 0) trip(t, 77);
   }
 
   // ---- everybody who is there eats at the same time

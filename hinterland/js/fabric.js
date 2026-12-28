@@ -1023,7 +1023,7 @@ export class Fabric {
           this.g.bands.some(b =>
             all[0].out.every(q => {
               const r = hypot(...q);
-              return r > b.lo - 0.8 && r < b.hi + 0.5;
+              return r > b.lo - 0.25 && r < b.hi + 0.25;
             }),
           ) &&
           !this.g.bands.some(

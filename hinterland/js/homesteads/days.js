@@ -143,7 +143,7 @@ class Place {
       });
       yield;
     }
-    this.to(s, w, 0.006, { act: 'tie', carry: 'armful', yaw: a });
+    this.to(s, w, 0.006, { act: 'bundle', carry: 'armful', yaw: a });
     yield;
     this.to(s, s.home.wash, 0.004, { act: 'pick-up', carry: 'faggot' });
     yield;
@@ -241,7 +241,7 @@ class Place {
     } else if (job.work === 'reap') {
       // behind the reapers: bound, and set up in the rows where it dries
       const q = this.cut ?? [...place(u, z), ahead];
-      this.to(s, q, 0.012, { act: 'tie' });
+      this.to(s, q, 0.012, { act: 'bind' });
       yield;
       const r = [
         ...place(job.u + (s.r(450 + s.l.length) - 0.5) * (job.wide - 2), (s.r(451 + s.l.length) - 0.5) * F.d),

@@ -159,7 +159,7 @@ export function plan(loners, e, i, date) {
         yaw: a + 2,
       });
     }
-    d.go(end, 0.007, { act: 'tie', carry: 'armful', yaw: h(80) * 6 });
+    d.go(end, 0.007, { act: 'bundle', carry: 'armful', yaw: h(80) * 6 });
     d.along(back(w), { carry: 'faggot' });
     d.go(to, 0.005, { carry: 'faggot', act: 'pick-up', yaw: where && face(to, where) });
     return true;

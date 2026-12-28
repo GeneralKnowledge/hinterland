@@ -74,6 +74,7 @@ The young are grey until winter*. Nobody can hunt either yet.
 `base/foliage.js` says how far on the year is, and everything green is drawn by it. A year is 96 days.
 
 - Leaves turn from the start of autumn and have come down by midwinter; the twigs stay, and the fallen leaves lie on the ground. Firs, ferns, palms and ivy keep theirs.
+- Snow (`base/snow.js`): above about 900 m it lies all year, and in winter down to about 440 m. That is only the rim of the green valley; the rest of the land has no mountains. Lower down it falls three to five times a winter, on days that differ every year and in every world. Most falls whiten only the hills and the colder places, about one in four covers everything but the sand, and each melts within a few days. How cold a place is, is a choice, not measured from anything*.
 - Grass and reeds go pale from late summer and stay so until spring*.
 - Marshes stand some 14 cm higher at the end of winter and 22 cm lower when summer ends*. Lilies die back for the winter*, and most flowers with them.
 

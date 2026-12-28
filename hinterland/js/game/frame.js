@@ -98,6 +98,7 @@ export function frame(g) {
     });
     const dark = shade(now);
     sky.red = dark.moon;
+    g.snow.sky(dt);
     air.update(dt, {
       covered: dark.sun,
       rate,
@@ -108,6 +109,7 @@ export function frame(g) {
       canopy: look.shade,
       level: g.share[VERDURE] > 0.5 ? level(Math.min(st.z, LAKE.z - 200)) + 2 : st.y + 1 - g.flight.lift,
     });
+    g.snow.update(dt, { inside: inside(), rate });
     if (g.flight.on) {
       const h = g.flight.lift,
         k = smooth(20, 900, h);

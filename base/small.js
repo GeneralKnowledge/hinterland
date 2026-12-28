@@ -26,10 +26,11 @@ export const COATS = {
 const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, fish: 36, pike: 2, crocodile: 3 };
 
 export class Small {
-  // land: { h(x, z), dark(): 0..1, warm(): 0..1 how warm the day is, summer: true when insects fly,
+  // land: { h(x, z), dark(): 0..1, warm(): 0..1 how warm the day is, summer: true when insects fly, frogs(): how much there is of them, 0..1 (all, if left out),
   //   places(kind, x, z, r): [{ id, x, y, z, yaw, r, ... }], the same each time: 'burrow' (warren: whose hole it is), 'bask' (sun 0..1),
   //     'reeds' and 'pad' (y: the water), 'bank' (yaw: towards the water), 'marsh' (warm 0..1),
   //   level(x, z): how high the water stands there, shoals(): [{ kind, x, z }], reeks(): [{ x, y, z }] what flies like }
+  //   hunters(): [{ x, z, speed }] whatever else rabbits fear
   // say(what, beast): something is heard; ring(x, z, size): something breaks the water.
   // hunt, for a game where a crocodile hurts: { off(): not now, bite(b, n) }. onCroc(what, beast): 'seen', 'comes'.
   hunt = null;
@@ -90,11 +91,13 @@ export class Small {
       out = [...this.puts],
       dark = land.dark(),
       warm = land.warm?.() ?? 1,
-      threat = [{ x: who.x, z: who.z, speed }];
+      threat = [{ x: who.x, z: who.z, speed }, ...(land.hunters?.() ?? [])];
     if ((this.look -= dt) < 0) {
       this.look = 0.7;
       this.#keep(this.near, ['burrow'], who, 90, p => this.#warren(p), family); // prettier-ignore
-      this.#keep(this.frogs, ['pad', 'reeds', 'bank'], who, 28, p => (hash(Math.round(p.x * 7), Math.round(p.z * 7), 990) < 0.4 ? this.#sits('frog', p) : null)); // prettier-ignore
+      const many = 0.4 * (land.frogs?.() ?? 1);
+      if (!many) this.frogs.clear(); // asleep in the mud
+      this.#keep(this.frogs, many ? ['pad', 'reeds', 'bank'] : [], who, 28, p => (hash(Math.round(p.x * 7), Math.round(p.z * 7), 990) < many ? this.#sits('frog', p) : null)); // prettier-ignore
       this.#keep(this.lizards, ['bask'], who, 26, p => (p.r < 2.5 && hash(Math.round(p.x * 7), Math.round(p.z * 7), 991) < 0.6 ? this.#sits('lizard', p) : null)); // prettier-ignore
       this.#keep(this.crocs, ['marsh'], who, 130, p => this.#croc(p));
       this.#swim(who);

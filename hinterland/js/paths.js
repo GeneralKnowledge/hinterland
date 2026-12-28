@@ -1,6 +1,7 @@
 // The paths nobody laid (base/treads.js): the traveller's own, wherever they go often enough, and those of the people who live off the land, from
 // their door to the water and into the wood (offland.js), and of every homestead: to the well, the field, the oven (homesteads/work.js). Where nobody walks any more they grow over: after somebody has died, or moved away.
 // The traveller's are kept with the game. Everybody else's are said again whenever their house is near.
+import { fensNear } from 'weald/js/shire.js';
 import { treads, today } from './map.js';
 import { trodden } from './offland.js';
 import { trodden as farmed } from './homesteads/work.js';
@@ -26,6 +27,7 @@ export class Paths {
     this.t = LOOKS;
     this.#homes(day);
     this.#farms(day);
+    this.#short(day);
     const l = treads
       .changed(day)
       ?.filter(b => Math.hypot((b[0] + b[2]) / 2 - g.eye.x, (b[1] + b[3]) / 2 - g.eye.z) < NEAR);
@@ -58,6 +60,21 @@ export class Paths {
       }
       return;
     }
+  }
+  // Through a wet hollow instead of round it.
+  #short(day) {
+    const { st } = this.g,
+      l = fensNear(st.x, st.z, 260).filter(f => f.short);
+    for (const id of this.laid.keys())
+      if (id.startsWith('bog ') && !l.some(f => f.id === id)) {
+        treads.lay(id, null, 0, day);
+        this.laid.delete(id);
+      }
+    for (const f of l)
+      if (!this.laid.has(f.id)) {
+        treads.lay(f.id, f.short, 0.8, day);
+        this.laid.set(f.id, [f.id]);
+      }
   }
   // The homesteads near by, one at a time; the ways change when somebody builds a house, or the last of a family is gone.
   #farms(day) {

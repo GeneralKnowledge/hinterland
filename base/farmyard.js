@@ -3,6 +3,7 @@
 // Which animals there are is for whoever calls (herds.js, or a game's own books); this gives each of them a body and something to do.
 import * as THREE from './vendor/three.module.min.js';
 import { Bodies, KINDS } from './bodies.js';
+import { Company } from './company.js';
 import { own } from './herds.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
@@ -21,14 +22,14 @@ export const COATS = {
   sheep: [[0xc9c0a8, 0xb5aa90, 0x5d5345, 0x1f1b18], [0xb8ab8e, 0xa69a7c, 0x5d5345, 0x6b5c48], [0x4b4036, 0x5a4d40, 0x5d5345, 0x1a1613]], // prettier-ignore
   dog: [[0x5a4027, 0x94795a, 0, 0x0d0b0a], [0x1d1b1a, 0x8d7455, 0, 0x0d0b0a], [0x857256, 0xb3a283, 0, 0x0d0b0a], [0x55524c, 0x8f897c, 0, 0x0d0b0a]], // prettier-ignore
   cat: [[0x6b5a44, 0xa89a82, 0x8b9a2c, 0x111111], [0x9a5a24, 0xc8a884, 0x8b9a2c, 0x111111], [0x1c1a19, 0x2c2927, 0xa8a02c, 0x0a0a0a], [0x77736b, 0xb9b3a6, 0x8b9a2c, 0x111111]], // prettier-ignore
-  hen: [[0x7a3a18, 0x5a2a14, 0xa81c12, 0xb98a34], [0xc9c2b2, 0xaaa294, 0xa81c12, 0xb98a34], [0x2a2522, 0x3d352e, 0xa81c12, 0x8a7440], [0xa9825a, 0x84603c, 0xa81c12, 0xb98a34]], // prettier-ignore
+  hen: [[0x7a3a18, 0x5a2a14, 0xa81c12, 0xb98a34, 0x120e0b], [0xc9c2b2, 0xaaa294, 0xa81c12, 0xb98a34, 0x120e0b], [0x2a2522, 0x3d352e, 0xa81c12, 0x8a7440, 0x120e0b], [0xa9825a, 0x84603c, 0xa81c12, 0xb98a34, 0x120e0b]], // prettier-ignore
   cock: [
-    [0x9a4a14, 0x14281f, 0xb01810, 0xb98a34],
-    [0xb9925a, 0x1c1a19, 0xb01810, 0xb98a34],
+    [0x9a4a14, 0x14281f, 0xb01810, 0xb98a34, 0x120e0b],
+    [0xb9925a, 0x1c1a19, 0xb01810, 0xb98a34, 0x120e0b],
   ],
   chick: [
-    [0xd9b545, 0, 0, 0xb98a34],
-    [0x8a6a35, 0, 0, 0xb98a34],
+    [0xd9b545, 0, 0, 0xb98a34, 0x120e0b],
+    [0x8a6a35, 0, 0, 0xb98a34, 0x120e0b],
   ],
   mouse: [[0x54483c]],
 };
@@ -169,6 +170,14 @@ export class Farmyard {
     return (Y.pasture[kind] = at ?? [y.x + 18 * Math.cos(from), y.z + 18 * Math.sin(from)]);
   }
   #spot(Y, y, b, k, t) {
+    const led = y.led?.(b.o, t); // somebody is out with them
+    if (led) return led;
+    if (y.pen?.line && GRAZE.has(b.kind)) {
+      // all over it by day; at night and in the rain under the shed, or as near to it as there is room
+      const shed = y.pen.blocks.find(q => q.shed);
+      b.under = !!shed && (this.land.dark() > 0.6 || (this.land.rain?.() ?? 0) > 0.35);
+      return b.under ? [shed.x, shed.z] : [y.pen.x, y.pen.z];
+    }
     if (y.pen && GRAZE.has(b.kind)) return [y.x + 0.5 * Math.sin(k * 2.4), y.z + 0.5 * Math.cos(k * 2.4)];
     const { kind, o } = b,
       day = t > 0.03 && t < 0.62;
@@ -178,7 +187,8 @@ export class Farmyard {
     return this.#door(y, o.house, kind === 'dog' ? 2.2 : 1.6);
   }
 
-  // who: the walker { x, z, yaw }, and how fast. yards: [{ key, x, z, plots, drawn, fields, spots, store, pen: { x, z, yaw, w, d } if they are shut in, list: [{ id, kind, house, coat, mark }] }], places
+  // who: the walker { x, z, yaw }, and how fast. yards: [{ key, x, z, plots, drawn, fields, spots, store, led(o, t): [x, z] where somebody
+  // has taken them at that hour, or nothing; pen: { x, z, yaw, w, d } if they are shut in, or for a walled pasture { x, z, line: [[x, z], ...], blocks: [{ x, z, r, shed: true for one they may lie under }] }, list: [{ id, kind, house, coat, mark }] }], places
   // as homes.js lays them out. loose: [{ id, kind, x, z, led }]: led() says where whoever leads it is, { x, y, z, yaw }.
   // team: donkeys at work, or whatever `kind` says, [{ id, kind, x, y, z, yaw, gear: 'collar', 'pack' or null, rest }]: they are put where they are told, and only their legs are their own.
   update(dt, who, speed, yards, loose = [], team = []) {
@@ -186,6 +196,7 @@ export class Farmyard {
     const t = this.land.part(),
       out = [],
       far = (x, z) => Math.hypot(x - who.x, z - who.z);
+    this.today = this.asks.flatMap(f => f());
     for (const y of yards) {
       const d = far(y.x, y.z);
       let Y = this.yards.get(y.key);
@@ -193,10 +204,20 @@ export class Farmyard {
         this.yards.delete(y.key);
         continue;
       }
-      if (!Y) this.yards.set(y.key, (Y = { list: null, beasts: new Map(), pasture: {} }));
+      if (!Y)
+        this.yards.set(
+          y.key,
+          (Y = {
+            list: null,
+            beasts: new Map(),
+            pasture: {},
+            company: new Company(this.say, this.land.trunks),
+          }),
+        );
       Y.seen = true;
       if (Y.list !== y.list) this.#sync(Y, y, t);
-      const count = {};
+      const count = {},
+        turn = [];
       for (const b of Y.beasts.values()) {
         const n = GRAZE.has(b.kind) ? b.o.house : `${b.kind}${b.o.house}`,
           k = (count[n] = (count[n] ?? -1) + 1);
@@ -206,10 +227,16 @@ export class Farmyard {
           continue;
         }
         b.home = this.#spot(Y, y, b, k, t);
-        if (b.kind === 'chick') {
-          const hen = [...Y.beasts.values()].find(h => h.kind === 'hen' && h.o.house === b.o.house);
-          if (hen && b.home) b.home = [hen.x, hen.z];
-        }
+        turn.push(b);
+      }
+      // nobody sees from further off how they deal with each other
+      const night = this.land.dark() > 0.6,
+        near = turn.filter(b => b.home && !b.in && b.far < 45);
+      for (const b of turn) b.act = b.about = null;
+      if (near.length)
+        Y.company.update(dt, near, { who, night, home: b => b.home, roam: b => this.#roam(b, y, night) });
+      this.#asked(y.key, turn);
+      for (const b of turn) {
         this.#live(Math.min(b.owes, 0.2), b, who, speed, y);
         b.owes = 0;
         if (!b.in) out.push(b);
@@ -240,6 +267,30 @@ export class Farmyard {
     this.#ropes();
     this.#noise(dt, t);
   }
+  // Who has been asked for something by the people of the place: anybody may add to `asks`, functions that give
+  // [{ key: which yard, kind, n: the how manieth of that kind, x, z, yaw }]                    she comes and stands there, and the others of the pen keep out of the way, ahead of her
+  // [{ key, fowl: true, x, z, r }]                                                             hens and geese come running to what is thrown down there
+  asks = [];
+  #asked(key, l) {
+    for (const a of this.today) {
+      if (a.key !== key) continue;
+      if (a.fowl) {
+        for (const b of l) {
+          if (!FOWL.has(b.kind) || b.in || !b.home) continue;
+          const s = b.seed * 6.283,
+            r = a.r * (0.35 + 0.65 * own(b.id, 27));
+          b.act = { x: a.x + Math.sin(s) * r, z: a.z + Math.cos(s) * r, yaw: s, v: 1.5, low: 0.55 + 0.45 * Math.sin(performance.now() / 160 + s * 9) }; // prettier-ignore
+        }
+        continue;
+      }
+      const all = l.filter(b => GRAZE.has(b.kind) && !b.in),
+        she = all.filter(b => b.kind === a.kind).sort((p, q) => (p.id < q.id ? -1 : 1))[a.n];
+      if (!she) continue;
+      for (const b of all) if (b !== she && b.act) b.act = null;
+      she.act = { x: a.x, z: a.z, yaw: a.yaw, low: 0.12, turn: 0.25 * Math.sin(performance.now() / 2300 + she.seed * 9) }; // prettier-ignore
+      for (const b of all) if (b !== she) b.about = [a.x - 2.3 * Math.sin(a.yaw), a.z - 2.3 * Math.cos(a.yaw), 0.6]; // prettier-ignore
+    }
+  }
   #sync(Y, y, t) {
     Y.list = y.list;
     const stay = new Set(y.list.map(o => o.id));
@@ -269,6 +320,7 @@ export class Farmyard {
   }
   // Out of the houses, and off the fire.
   #clear(b, y) {
+    if (y.pen && GRAZE.has(b.kind)) return; // there is no house in there, and #fence sees to the rest
     const m = b.H.wide;
     for (const p of y.plots.slice(0, y.drawn)) {
       const ex = b.x - y.x - p.x,
@@ -308,7 +360,7 @@ export class Farmyard {
           dz = b.z - a.z;
         if (Math.abs(dx) > r || Math.abs(dz) > r) continue;
         const d = Math.hypot(dx, dz) || 0.01;
-        if (d > r) continue;
+        if (d > r || (a.act?.touch && b.act?.touch)) continue;
         const push = ((r - d) / d) * 0.12,
           A = a.lie > 0.5 && b.lie < 0.5 ? 0 : b.H.wide / (a.H.wide + b.H.wide), // the heavier gives way less
           B = b.lie > 0.5 && a.lie < 0.5 ? 0 : 1 - b.H.wide / (a.H.wide + b.H.wide);
@@ -320,6 +372,44 @@ export class Farmyard {
   }
   scare(b, x, z, t = 2.5) {
     b.fear = { x, z, t };
+  }
+  // A dog that has seen something: it barks, and is after it for a while, though never far from home. at: { x, z }, which may move.
+  bay(b, at, t = 7) {
+    b.after = { at, t };
+  }
+  #roam(b, y, night) {
+    if (!GRAZE.has(b.kind)) return b.H.roam;
+    if (y.pen?.line) return b.under ? 1.4 : y.pen.r * 0.75;
+    return y.pen ? Math.max(0.4, Math.min(y.pen.w, y.pen.d) / 2 - 0.9) : night ? 1.2 : b.H.roam;
+  }
+  // What company.js wants of it: go there, and there turn that way and hold itself so.
+  #act(b, dt, y) {
+    const a = b.act,
+      d = Math.hypot(b.x - a.x, b.z - a.z),
+      ease = k => 1 - Math.exp(-dt * k);
+    b.goal = null;
+    if (d > (b.there ? 0.7 : 0.4) * Math.min(1, 0.35 + b.H.wide * 1.6)) {
+      b.there = false;
+      b.wag = 0;
+      this.#go(b, dt, a.x, a.z, a.v ?? b.H.walk, Math.min(a.low ?? 0, 0.6), y);
+      return;
+    }
+    // the last of the way it only shuffles, without turning about
+    const k = ease(a.slide ?? 3);
+    b.there = d < 0.12 || b.there;
+    b.x += (a.x - b.x) * k;
+    b.z += (a.z - b.z) * k;
+    const turn = wrap((a.yaw ?? b.yaw) - b.yaw),
+      by = turn * ease(b.H.wide < 0.2 ? 6 : 2.4);
+    b.yaw += by;
+    b.step += d * k * 5 + Math.abs(by) * 1.5;
+    if (Math.abs(turn) > 0.5) b.there = false;
+    b.v = b.v < 0.02 ? 0 : b.v * Math.exp(-dt * 6);
+    b.y += (this.land.h(b.x, b.z) - b.y) * ease(14);
+    b.low += ((a.low ?? 0) - b.low) * ease(9);
+    b.lie += ((a.lie ?? 0) - b.lie) * ease(1.8);
+    b.wag = a.wag ?? 0;
+    this.#look(b, dt * 2.5, a.turn ?? 0);
   }
   #live(dt, b, who, speed, y) {
     const { H, kind } = b,
@@ -345,6 +435,11 @@ export class Farmyard {
       b.fear = { x: who.x, z: who.z, t: GRAZE.has(kind) ? 1.1 : 1.6 };
       if (FOWL.has(kind) && speed > 2.5) this.say('flap', b);
     }
+    const { act } = b,
+      tip = act && !b.fear && b.there ? (act.tip ?? 0) : 0;
+    b.tip = Math.abs((b.tip ?? 0) - tip) < 0.004 ? tip : b.tip + (tip - b.tip) * (1 - Math.exp(-dt * 9));
+    b.bank = act && !b.fear && b.there ? (act.roll ?? 0) : 0;
+    if (b.wag && !act) b.wag = 0;
     if (b.fear) {
       const f = b.fear,
         a = Math.atan2(f.x - b.x, f.z - b.z) + 0.5 * (b.seed - 0.5),
@@ -361,19 +456,17 @@ export class Farmyard {
     }
     if (kind === 'dog' && this.#dog(dt, b, who, d, to, speed, night, y)) return;
     const away = Math.hypot(b.x - b.home[0], b.z - b.home[1]),
-      roam =
-        GRAZE.has(kind) && y.pen
-          ? Math.max(0.4, Math.min(y.pen.w, y.pen.d) / 2 - 0.9)
-          : GRAZE.has(kind) && night
-            ? 1.2
-            : H.roam;
+      roam = this.#roam(b, y, night);
+    if (act && away < roam * 2 + 6) return this.#act(b, dt, y);
+    b.there = false;
     if (away > roam * 1.6 + 1) {
       const k = b.seed * 6.28;
       return this.#go(b, dt, b.home[0] + Math.sin(k) * roam * 0.4, b.home[1] + Math.cos(k) * roam * 0.4, away > 12 ? H.walk * 2 : H.walk * 1.3, 0.1, y); // prettier-ignore
     }
     if (GRAZE.has(kind) && night) return this.#rest(b, dt, y);
     if ((b.wait -= dt) < 0) {
-      b.goal = b.goal ? null : [b.home[0] + roam * (Math.random() * 2 - 1), b.home[1] + roam * (Math.random() * 2 - 1)]; // prettier-ignore
+      const [cx, cz, r] = b.about ?? [...b.home, roam];
+      b.goal = b.goal ? null : [cx + r * (Math.random() * 2 - 1), cz + r * (Math.random() * 2 - 1)];
       b.wait = b.goal ? 9 : (FOWL.has(kind) ? 1.5 : 6) + (FOWL.has(kind) ? 5 : 14) * Math.random();
       b.pose = Math.random();
     }
@@ -384,7 +477,10 @@ export class Farmyard {
       watch = d < 7 && b.pose > 0.4;
     this.#move(b, dt, 0, b.yaw, watch ? 0 : GRAZE.has(kind) ? 1 : FOWL.has(kind) ? +(b.pose < 0.8) : 0, y);
     b.lie += ((sits ? 1 : 0) - b.lie) * (1 - Math.exp(-dt * 2.5));
-    this.#look(b, dt, watch ? wrap(to - b.yaw) : 0);
+    // a pig pushes its snout through the ground from side to side
+    const root = kind === 'pig' ? 0.42 * Math.sin(b.seed * 9 + (b.dig = (b.dig ?? 0) + dt * 2.6)) : 0;
+    if (kind === 'pig' && !watch) b.low += 0.1 * Math.sin(b.dig * 3.1) * dt * 5;
+    this.#look(b, dt, watch ? wrap(to - b.yaw) : root);
   }
   #rest(b, dt, y) {
     this.#move(b, dt, 0, b.yaw, 0.12, y);
@@ -396,6 +492,18 @@ export class Farmyard {
   }
   // By day it trots up to whoever comes, sniffs, wags and goes home again. At night it barks and keeps between them and the door.
   #dog(dt, b, who, d, to, speed, night, y) {
+    const { after } = b;
+    if (after) {
+      if ((after.t -= dt) < 0 || Math.hypot(after.at.x - b.home[0], after.at.z - b.home[1]) > 55)
+        b.after = null;
+      if ((b.bark = (b.bark ?? 0) - dt) < 0) {
+        b.bark = 0.35 + 0.5 * Math.random();
+        this.say('bark', b);
+      }
+      b.lie += (0 - b.lie) * (1 - Math.exp(-dt * 6));
+      this.#move(b, dt, b.H.run * 0.9, Math.atan2(b.x - after.at.x, b.z - after.at.z), 0, y);
+      return true;
+    }
     const mine = Math.hypot(who.x - b.home[0], who.z - b.home[1]);
     b.met = Math.max(0, (b.met ?? 0) - dt);
     if (b.o.bad || night) {
@@ -461,6 +569,7 @@ export class Farmyard {
 
   // What is in a pen stays inside its fence.
   #fence({ key, pen }) {
+    if (pen.line) return this.#wall(this.yards.get(key), pen);
     const s = Math.sin(pen.yaw),
       c = Math.cos(pen.yaw);
     for (const b of this.yards.get(key)?.beasts.values() ?? []) {
@@ -476,6 +585,45 @@ export class Farmyard {
       b.x = pen.x + c * U + s * W;
       b.z = pen.z - s * U + c * W;
       if (b.goal) b.goal = null;
+    }
+  }
+  // The same for a wall that runs as it likes: off its nearest stretch, and round what stands in there.
+  #wall(Y, { line, blocks }) {
+    for (const b of Y?.beasts.values() ?? []) {
+      if (!GRAZE.has(b.kind) || b.in) continue;
+      const room = 0.55 + b.H.wide;
+      for (const q of blocks) {
+        const dx = b.x - q.x,
+          dz = b.z - q.z,
+          d = Math.hypot(dx, dz) || 0.01,
+          r = q.r + b.H.wide * 0.6;
+        if (d > r || (q.shed && b.under)) continue;
+        b.x = q.x + (dx / d) * r;
+        b.z = q.z + (dz / d) * r;
+        b.goal = null;
+      }
+      // twice, for the corners
+      for (let k = 0; k < 2; k++) {
+        let best = 1e9,
+          X = 0,
+          Z = 0,
+          inside = false;
+        for (let i = 0; i < line.length; i++) {
+          const [ax, az] = line[i],
+            [bx, bz] = line[(i + 1) % line.length],
+            u = bx - ax,
+            v = bz - az,
+            t = cap(((b.x - ax) * u + (b.z - az) * v) / (u * u + v * v || 1), 0, 1),
+            d = Math.hypot(ax + u * t - b.x, az + v * t - b.z);
+          if (az > b.z !== bz > b.z && b.x < ax + (u * (b.z - az)) / v) inside = !inside;
+          if (d < best) [best, X, Z] = [d, ax + u * t, az + v * t];
+        }
+        if (inside && best >= room) break;
+        const s = (inside ? room - best : room + best) / (best || 0.01) / (inside ? 1 : -1);
+        b.x += (b.x - X) * s;
+        b.z += (b.z - Z) * s;
+        b.goal = null;
+      }
     }
   }
   #work(dt, who, team, out) {

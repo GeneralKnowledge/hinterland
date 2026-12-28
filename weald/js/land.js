@@ -1,14 +1,16 @@
 // The ground of the forest: one function of place gives its height, how wet or bare it is, and how thickly the trees stand.
 import { noise, smooth, lerp, hash } from 'base/random.js';
-import { Lanes } from 'base/lanes.js';
+import { Lanes, far } from 'base/lanes.js';
 import { balk } from 'base/strips.js';
-import { shiresNear, raw, brook, mere, fen, copse } from './shire.js';
+import { shiresNear, raw, beck, brook, mere, fen, tide, copse, glade } from './shire.js';
+export { glade, OLD, eldest, elder } from './shire.js';
 import { laid } from 'base/where.js';
 
 // out.rock: above 0 bare earth, below 0 wet. out.hue: how thick the wood is.
 export const out = { h: 0, rock: 0, hue: 0 };
 export const lived = new Map(); // for each clearing that is open now: { wild: 0..1 how far the forest has it back, used: [which fields are dug] }
-const FIELD = 0.16,
+const DRY = { f: null, c: null, e: 1e9 },
+  FIELD = 0.16,
   TROD = 0.24;
 const lanes = new Lanes({
   near: shiresNear,
@@ -26,31 +28,6 @@ const lanes = new Lanes({
 });
 export const road = (x, z) => lanes.road(x, z),
   waysNear = (x, z, r) => lanes.ways(x, z, r);
-// Glades, where something came down once and the light got in; and the very old trees, which let nothing stand near them.
-export const glade = (x, z) =>
-  smooth(0.62, 0.76, noise(x / 131, z / 131, 31) + 0.35 * noise(x / 41, z / 41, 32));
-export const OLD = 290,
-  eldest = (i, j) =>
-    hash(i, j, 41) > 0.55
-      ? null
-      : { x: (i + 0.1 + 0.8 * hash(i, j, 42)) * OLD, z: (j + 0.1 + 0.8 * hash(i, j, 43)) * OLD };
-export function elder(x, z) {
-  const i = Math.floor(x / OLD),
-    j = Math.floor(z / OLD);
-  let b = null,
-    d = 1e9;
-  for (let a = -1; a <= 1; a++)
-    for (let c = -1; c <= 1; c++) {
-      const o = eldest(i + a, j + c);
-      if (!o) continue;
-      const e = Math.hypot(x - o.x, z - o.z);
-      if (e < d) {
-        d = e;
-        b = o;
-      }
-    }
-  return b && { ...b, d };
-}
 // How far outside the nearest field of a village a place is, below 0 inside it; 99 where there is none near.
 export function field(x, z) {
   let b = 99;
@@ -68,7 +45,7 @@ export function own(x, z) {
     wood = 1 - glade(x, z),
     worn = 0,
     wet = 0;
-  const b = brook(x, z),
+  const b = beck, // raw() has just asked for it here
     { d: bd, level, w, pool, cut } = b,
     t = lanes.at(x, z);
   let best = 1e9,
@@ -165,11 +142,13 @@ export function own(x, z) {
     }
     wood *= smooth(m.r + 5, m.r + 34, e + 9 * noise(x / 19, z / 19, 41));
   }
-  const { f, e: fe } = fen(x, z);
+  const { f, e: fe } = far.eye ? DRY : fen(x, z); // 2 km off no fen or worked wood can be made out, and to find one all the ways of its shire have to be found first
   if (f && fe < f.r + 55) {
     // a fen: hummocks a hand above the water, shallows between them, and a pool or two that nobody has seen the bottom of
-    let g = f.y - 0.04 + 0.42 * noise(x / 9, z / 9, 346) + 0.2 * noise(x / 3.7, z / 3.7, 347),
+    let g =
+        f.y - (f.short ? 0.2 : 0.04) + 0.42 * noise(x / 9, z / 9, 346) + 0.2 * noise(x / 3.7, z / 3.7, 347),
       deep = 0;
+    const small = Math.min(1, f.r / 44);
     for (const p of f.pools) {
       const d = Math.hypot(x - p.x, z - p.z) + 2.6 * noise(x / 7, z / 7, 348),
         k = smooth(p.r + 2.5, p.r - 4.5, d);
@@ -179,7 +158,7 @@ export function own(x, z) {
       }
     }
     g = lerp(g, f.y + 0.42 + 0.02 * Math.max(0, fe - f.r), smooth(f.r - 7, f.r + 1, fe));
-    h = lerp(g, h, smooth(f.r + 5, f.r + 55, fe));
+    h = lerp(g, h, smooth(f.r + 5 * small, f.r + 55 * small, fe));
     // as wet as reeds like it, and only the pools too wet for them
     wet = Math.max(wet, lerp(lerp(0.27, 0.1, smooth(f.y - 0.05, f.y + 0.3, g)), 0.95, deep) * smooth(f.r + 2, f.r - 5, fe)); // prettier-ignore
     wood *= smooth(f.r - 4, f.r + 26, fe + 9 * noise(x / 19, z / 19, 41));
@@ -192,7 +171,7 @@ export function own(x, z) {
     if (f) near = Math.max(near, smooth(f.r + 45, f.r + 8, fe + n));
     wet = Math.max(wet, 0.009 * near);
   }
-  const { c, e: ce, part, open } = copse(x, z);
+  const { c, e: ce, part, open } = far.eye ? DRY : copse(x, z);
   if (c && ce < c.r + 12) {
     // a bank to keep cattle out, its ditch on their side, and inside as much light as the last cutting has let in
     const bank = Math.exp(-(((ce - c.r) / 1.25) ** 2)),
@@ -211,7 +190,7 @@ export function water(x, z) {
   const { m, e } = mere(x, z);
   if (m && e < m.r + 12) return m.y;
   const { f, e: fe } = fen(x, z);
-  if (f && fe < f.r + 4) return f.y;
+  if (f && fe < f.r + 4) return f.y + tide.y;
   const b = brook(x, z);
   return b.d < b.w + 1 ? b.level : -Infinity;
 }

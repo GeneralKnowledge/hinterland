@@ -20,7 +20,7 @@ const no = { solid: false },
 
 // ------------------------------------------------------------------ walls with holes in them
 // A wall along x from x0 to x1 at z, th thick, from y0 to y1, with openings [{ x, w, y0, y1 }].
-function wall(b, x0, x1, z, th, y0, y1, holes, o, turned) {
+export function wall(b, x0, x1, z, th, y0, y1, holes, o, turned) {
   const box = (a, c, l, h) => {
     if (c - a < 0.02 || h - l < 0.02) return;
     if (turned) b.box(z - th / 2, z + th / 2, l, h, a, c, o);
@@ -38,7 +38,7 @@ function wall(b, x0, x1, z, th, y0, y1, holes, o, turned) {
   box(x, x1, y0, y1);
 }
 // An unglazed window with two shutters as shops had them: the upper one hooked up as a little roof, the lower let down as a board to put things on.
-function hatch(b, x, z, wide, y0, y1, k) {
+export function hatch(b, x, z, wide, y0, y1, k) {
   const half = (y1 - y0) / 2;
   b.block(x, y0 - 0.06, z - 0.2, wide + 0.2, 0.07, 0.5, { ...w, seed: q(k, 1) });
   b.block(x, y1 - 0.02, z - 0.2 - half * 0.45, wide + 0.1, 0.045, half, {
@@ -57,13 +57,13 @@ function hatch(b, x, z, wide, y0, y1, k) {
     b.block(x + e * (wide / 2 + 0.05), y0 - 0.06, z, 0.11, y1 - y0 + 0.15, 0.34, { ...w, seed: q(k, 5 + e) });
   }
 }
-function frame(b, x, z, wide, y1, k) {
+export function frame(b, x, z, wide, y1, k) {
   for (const e of [-1, 1])
     b.block(x + e * (wide / 2 + 0.07), 0, z, 0.16, y1 + 0.05, 0.42, { ...w, seed: q(k, 9 + e) });
   b.block(x, y1, z, wide + 0.5, 0.2, 0.44, { ...w, seed: q(k, 11) });
 }
 // A pitched roof over W by D, from height y, thick with straw, and its gable ends.
-function pitched(b, W, D, y, rise, k, mat = DAUB) {
+export function pitched(b, W, D, y, rise, k, mat = DAUB) {
   const over = 0.5,
     th = 0.34,
     s = rise / (D / 2);
@@ -78,6 +78,17 @@ function pitched(b, W, D, y, rise, k, mat = DAUB) {
     b.hex([...G, ...G.map(([a, , c]) => [a, y + rise, c * 0.02])], { mat, seed: q(k, 21), ...no, big: true });
   }
   b.block(0, y + rise + th - 0.12, 0, W + 0.8, 0.18, 0.36, { mat: 6, ...no, big: true });
+}
+
+// The same where it seldom rains: beams, a flat roof of earth, and a low wall round it.
+export function flat(b, W, D, y, k, mat = DAUB) {
+  b.block(0, y, 0, W + 0.2, 0.24, D + 0.3, { mat, seed: q(k, 40) });
+  for (const e of [-1, 1]) {
+    b.block(0, y + 0.22, e * (D / 2), W + 0.2, 0.42 + 0.1 * q(k, 41 + e), 0.3, { mat, ...no, big: true, seed: q(k, 43 + e) }); // prettier-ignore
+    b.block(e * (W / 2), y + 0.22, 0, 0.3, 0.4 + 0.1 * q(k, 45 + e), D, { mat, ...no, big: true, seed: q(k, 47 + e) }); // prettier-ignore
+  }
+  for (let i = 0; i < Math.round(W / 1.3); i++)
+    b.block(-W / 2 + 0.7 + 1.3 * i + 0.3 * (q(k, 50 + i) - 0.5), y - 0.16, -D / 2 - 0.3, 0.13, 0.14, 0.7, { ...w, seed: q(k, 70 + i) }); // prettier-ignore
 }
 
 // ------------------------------------------------------------------ the tavern: one big room below, beds for guests above
@@ -98,12 +109,19 @@ export const tavern = {
       const c = Math.cos(t.yaw),
         s = Math.sin(t.yaw);
       F.seats(t.kind, t.L).forEach(([x, z, a], i) => {
-        const o = { x: t.x + x * c + z * s, z: t.z - x * s + z * c, yaw: a + t.yaw, table: n, i };
+        const o = {
+          x: t.x + x * c + z * s,
+          z: t.z - x * s + z * c,
+          yaw: a + t.yaw,
+          table: n,
+          i,
+          seat: [F.SEAT, 0.14],
+        }; // on the middle of it: see seat.js
         (t.dice ? dice : sit).push(o);
       });
     });
     const hearth = [];
-    for (const [x, z] of [[-5.2, -0.34], [-4.55, -0.34], [-5.2, 2.79], [-4.55, 2.79]]) hearth.push({ x, z, yaw: z < 1 ? PI : 0 }); // prettier-ignore
+    for (const [x, z] of [[-5.2, -0.48], [-4.55, -0.48], [-5.2, 2.93], [-4.55, 2.93]]) hearth.push({ x, z, yaw: z < 1 ? PI : 0, seat: [F.SEAT, 0.19] }); // prettier-ignore
     return {
       W,
       D,
@@ -122,8 +140,8 @@ export const tavern = {
           { x: 0.9, z: 0.1 },
         ],
         bench: [
-          { x: 2.2, z: -D / 2 - 0.95, yaw: 0 },
-          { x: 3.0, z: -D / 2 - 0.95, yaw: 0 },
+          { x: 2.2, z: -D / 2 - 0.95, yaw: 0, seat: [F.SEAT, 0.14] },
+          { x: 3.0, z: -D / 2 - 0.95, yaw: 0, seat: [F.SEAT, 0.14] },
         ],
       },
     };

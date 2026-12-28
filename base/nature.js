@@ -157,7 +157,7 @@ export class Nature {
     }
   }
   #run(buffer, long, pan, at = Math.random()) {
-    const c = this.sound.ctx,
+    const c = this.wall.context, // the sound may have been turned off meanwhile
       s = c.createBufferSource(),
       f = c.createBiquadFilter(),
       p = c.createStereoPanner(),
@@ -175,7 +175,7 @@ export class Nature {
   // One recording, once. h: as heard() gives it.
   #once(kind, h, { loud = 1, echo = 0, rate = 1, one = null, after = 0 } = {}) {
     const v = h.gain * loud;
-    if (!this.ready || v < 0.0015) return;
+    if (!this.ready || v < 0.0015 || !this.sound.ctx) return;
     const c = this.sound.ctx,
       s = c.createBufferSource(),
       f = c.createBiquadFilter(),

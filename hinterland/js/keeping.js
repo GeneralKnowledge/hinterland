@@ -46,6 +46,7 @@ export class Keeping {
         trunks: (x, z, r) => g.grove.around(x, z, r).map(e => e.d),
         dark: () => smooth(0.02, -0.12, g.sky.sun.y),
         part: () => g.date() % 1,
+        rain: () => g.air?.rain ?? 0,
         wet: (x, z) => water(x, z) > sample(x, z) - 0.1,
       },
       { share: TOUCH ? 0.6 : 1, say: (what, b) => this.#say(what, b) },
@@ -77,6 +78,7 @@ export class Keeping {
 
   // ---- where they live: every village that is awake, as [{ key, x, z, list, ... }] for base/farmyard.js
   places() {
+    if (this.#asked) return this.#asked;
     const { g } = this,
       l = [];
     for (const [land, name] of LANDS) {
@@ -87,6 +89,7 @@ export class Keeping {
     }
     return l.concat(this.pens.places());
   }
+  #asked = null; // the same list for as long as one question takes
   #place(key) {
     return this.places().find(p => p.key === key) ?? null;
   }
@@ -112,6 +115,11 @@ export class Keeping {
     this.lists.set(key, { raw, turn: this.turn, list });
     return list;
   }
+  // Those of the village with that name.
+  at(id) {
+    const p = this.places().find(q => q.h.id === id);
+    return p ? this.#home(p) : [];
+  }
   turn = 0;
   #changed() {
     this.turn++;
@@ -128,6 +136,7 @@ export class Keeping {
       store: p.h.store,
       pen: p.h.pen,
       list: this.#home(p),
+      led: (o, t) => this.g.edge.customs.led(p.h, o, t),
     }));
   }
   update(dt, v) {
@@ -272,10 +281,19 @@ export class Keeping {
   }
   // All that fit, the nearest first. at: a node of base/trade.js; state: 'home', 'away' or 'yours'.
   find({ kind, at, state, near = this.g.st, within = 400 } = {}) {
-    const l = [...this.places().flatMap(p => this.#home(p)), ...this.s.away];
+    const home = state !== 'away' && state !== 'yours', // those are never in a yard, and there are hundreds in yards
+      fits = o => (!kind || o.kind === kind) && (!at || (o.key ?? o.from.key) === at);
+    let l = this.s.away.filter(fits);
+    if (home || l.length) {
+      this.#asked = this.places();
+      try {
+        if (home) l = [...this.#asked.flatMap(p => this.#home(p)).filter(fits), ...l];
+        l = l.map(o => this.card(o.id));
+      } finally {
+        this.#asked = null;
+      }
+    }
     return l
-      .filter(o => (!kind || o.kind === kind) && (!at || (o.key ?? o.from.key) === at))
-      .map(o => this.card(o.id))
       .filter(o => (!state || o.state === state) && Math.hypot(o.x - near.x, o.z - near.z) < within)
       .sort((a, b) => Math.hypot(a.x - near.x, a.z - near.z) - Math.hypot(b.x - near.x, b.z - near.z));
   }
@@ -401,6 +419,15 @@ export class Keeping {
   gone(id, how, by) {
     const o = this.#away(id);
     if (o && !o.yours) this.#lose(o, how, by);
+  }
+  // Something wild has carried it off, out of its yard and out of the books.
+  eaten(id, by) {
+    const o = this.#at(id);
+    if (!o || !this.#books(o, 'killed')) return false;
+    this.s.gone[id] = { day: this.today, how: 'killed', by };
+    for (const Y of this.farm.yards.values()) Y.beasts.delete(id);
+    this.#changed();
+    return true;
   }
   // The colour of its mark: an index into DYES (base/homes.js), or -1 for none.
   mark(id, dye) {

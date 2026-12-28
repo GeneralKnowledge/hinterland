@@ -849,25 +849,6 @@ export class Rampart {
       t => hypot(t.d.x - x, t.d.z - z) < r + t.R,
     );
   }
-  // What people know of it: always something that can be seen in the stone.
-  said(n) {
-    const l = this.w?.log.filter(e => e.what !== 'siege' && (e.what !== 'begun' || n % 4 === 0)) ?? [],
-      e = l[n % (l.length || 1)];
-    if (!e) return null;
-    const p = this.w.parts[e.part],
-      ago = 320 - e.year,
-      when = e.day !== undefined ? 'not long ago' : ago < 45 ? 'when my mother was small' : ago < 100 ? 'in my grandfather’s time' : 'long before anybody I know was born', // prettier-ignore
-      last = p?.mends.at(-1)?.style,
-      where = p && (p.gate !== null ? 'beside the gate' : 'between the towers');
-    return {
-      begun:
-        'The big stones at the bottom are the first wall. Nobody knows how they lifted them. My uncle says he does.',
-      breach: `They got in ${when}, ${where}. ${p?.breach ? 'You can still put your arm through it.' : 'You can see it in the stone. It is a different colour there.'}`,
-      held: `The wall came down ${when}, ${where}, and people stood in the hole until it was dark. Then they filled it with ${last === 'brick' ? 'brick, because there was nothing else' : last === 'cut' ? 'good stone' : 'whatever lay about'}.`,
-      rich: `They made the wall higher ${when}. There was money that year. You can tell by how small the stones are.`,
-      poor: `A piece of the wall fell off ${when}, and nobody had leaned on it. We put it back ourselves.`,
-    }[e.what];
-  }
   // The height of the walk on top above the ground of the city, or null beside it. x, z from the middle.
   walk(x, z) {
     return this.w ? walk(this.w, x, z) : null;

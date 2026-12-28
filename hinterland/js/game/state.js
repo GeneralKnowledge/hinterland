@@ -23,12 +23,15 @@ export const fresh = () => ({
   dress: { cloak: 'red', tunic: 'linen', head: 'hood' }, // see wares.js
   closet: { cloak: ['red'], tunic: ['linen'], head: ['hood', 'bare'] },
   soft: 1, // how much of a blow what is worn under the armour lets through
+  tent: 1, // whether a tent is on the back, not standing somewhere
+  pack: 1, // how the pack looks: 1 with the tent on it, 2 without (craft.js sees to it)
   cult: false,
   fame: {},
   evil: 0,
   cityDead: {},
   kit: {}, // what has been made with a knife, to set or to keep: js/traps.js
   bag: { food: 0, wood: 0, coin: 0, goods: {} }, // goods: { tea: 2, ... }, by the names in base/garden.js and base/needs.js
+  herds: {}, // the day of each gazelle killed, by oasis: js/watering.js
   book: {}, // what base/ledger.js keeps
   life: null, // whose life it is, and how it stands: js/life.js
   task: null,

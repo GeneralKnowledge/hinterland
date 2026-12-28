@@ -21,6 +21,26 @@ const KINDS = {
     bright: 0.07,
     thump: 0.5,
   },
+  // pressed together under the heel: a long dull squeak, hardly any weight
+  snow: {
+    len: 0.5,
+    dull: [900, 1700],
+    heel: [0.055, 0.085],
+    push: [0.2, 0.09, 0.55],
+    grains: 60,
+    bright: 0.12,
+    thump: 0.16,
+  },
+  // it gives, and does not like to let go again
+  mud: {
+    len: 0.52,
+    dull: [300, 720],
+    heel: [0.035, 0.07],
+    push: [0.26, 0.05, 1],
+    grains: 14,
+    bright: 0.1,
+    thump: 0.42,
+  },
   gravel: {
     len: 0.46,
     dull: [700, 1500],
@@ -40,7 +60,7 @@ const KINDS = {
     thump: 0.75,
   },
 };
-const LEVEL = { sand: 0.062, soft: 0.024, gravel: 0.058, stone: 0.055 };
+const LEVEL = { sand: 0.062, soft: 0.024, gravel: 0.058, stone: 0.055, snow: 0.024, mud: 0.026 };
 const TAU = Math.PI * 2,
   R = (a, b) => a + (b - a) * Math.random();
 
@@ -101,7 +121,7 @@ export class Steps {
     this.ctx = ctx;
     this.out = out;
     this.verb = verb;
-    this.sets = { sand: [], soft: [], gravel: [], stone: [] };
+    this.sets = { sand: [], soft: [], gravel: [], stone: [], snow: [], mud: [] };
     this.recent = [];
     const todo = [];
     for (let i = 0; i < 12; i++) for (const k in this.sets) todo.push(k);

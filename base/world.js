@@ -4,6 +4,7 @@
 //
 // Three levels of detail. Once a day: stores, work, hunger, births, weather, what each people decides. Once an hour: whoever is on a road.
 // Any moment: where(person, day) works out what one person is doing, for a game that wants to show it. Nobody is spared because they are watched.
+import { stray, stroll } from './winding.js';
 import { draw } from './random.js';
 import { herding, gain, lack, spend } from './herds.js';
 export const GOODS = { grain: 1, timber: 1.2, tools: 5, cures: 3 };
@@ -401,6 +402,8 @@ export class World {
         doing: p.job === 'guard' && (p.id + Math.floor(day)) % 2 ? 'keeping watch' : 'asleep',
       };
     if (p.health < 0.55) return { ...base, doing: 'ill' };
+    const own = this.custom?.(p, day); // what a game has its villagers do besides their work: a record for 'there' in people.js
+    if (own) return { ...base, doing: 'there', ...own };
     if (t < 0.05 || t > 0.58) return { ...base, doing: 'by the fire' };
     return { ...base, doing: t > 0.29 && t < 0.34 ? 'by the fire' : p.job };
   }
@@ -425,11 +428,12 @@ export class World {
         dz = c.Q[1] - z,
         go = this.abroad(),
         k = go ? clamp(day * HOURS - this.s.hour, 0, 1) : 1,
-        far = Math.hypot(dx, dz);
+        far = Math.hypot(dx, dz),
+        q = stroll(x, z, ...c.Q, k, c.id + this.s.hour, 5);
       return {
-        x: x + dx * k,
-        z: z + dz * k,
-        yaw: far > 1 ? Math.atan2(-dx, -dz) : c.id,
+        x: q.x,
+        z: q.z,
+        yaw: far > 1 ? Math.atan2(-q.dx, -q.dz) : c.id,
         still: !go || far < 1,
       };
     }
@@ -1598,10 +1602,11 @@ export class World {
       else this.#back(c);
       return;
     }
-    const k = Math.min(1, c.pace / far);
+    const k = Math.min(1, c.pace / far),
+      a = Math.atan2(gz, gx) + stray(c.id, s.hour, far, c.pace);
     c.Q = this.#round(
-      here[0] + gx * k,
-      here[1] + gz * k,
+      here[0] + Math.cos(a) * far * k,
+      here[1] + Math.sin(a) * far * k,
       far * (1 - k) < 1 ? null : [gz / far, -gx / far],
       c.goal,
       here,
@@ -1727,8 +1732,9 @@ export class World {
   #clash(c, them, road, other) {
     const { s } = this;
     them = them.filter(p => p && !p.dead);
-    const us = c.who.map(i => s.people[i]);
     if (!them.length) return true;
+    const us = c.who.map(i => s.people[i]).filter(p => p && !p.dead);
+    if (!us.length) return false; // the last of them fell a moment ago, against somebody else on the same road
     const B = them[0].folk,
       a = this.might(us) * (0.6 + this.#r('fights') * 0.8),
       b = this.might(them) * (0.6 + this.#r('fights') * 0.8) * (other ? 1 : 1.25),

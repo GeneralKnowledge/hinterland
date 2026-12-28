@@ -15,9 +15,10 @@ What makes each kind of place, what grows there, and who belongs in it. `js/habi
 | **Worked wood** | A third of it cut to the ground every few years (`copsesOf`, one near each village that people live in), inside a bank and ditch that keep cattle out | Stools with many poles, all of one age in each part; a few tall oaks; where it was cut last, windflowers, primroses and bluebells | Butterflies and nightingales*, dormice in the middle-aged part* | `copse` |
 | **Pollards** | Trees cut again and again 2 to 3 m up, out of the reach of cattle: along lanes, round fields, on wood banks (`pollard` in `weald/js/grows.js`) | Thick short trunk, a head of poles | Owls and bats in the old ones* | the trees, kind `pollard` |
 | **Stone in the sun** | Open sky, ground leaning to the midday sun, long grass and gaps to slip into | Bare stone with lichen, moss only round its foot | Lizards, adders* | `bask`, by `sun` |
-| **Wood's edge** | Dry earth that is easy to dig, food on one side and cover on the other; never damp ground, never deep in fir | Grass, bushes | Rabbits: from a pair up to about 30 in a warren; foxes* | `burrow`, by `warren` |
+| **Wood's edge** | Dry earth that is easy to dig, food on one side and cover on the other; never damp ground, never deep in fir | Grass, bushes | Rabbits: from a pair up to about 30 in a warren; a fox in every second one* | `burrow`, by `warren` |
 | **Old wood** | A great tree dies standing and goes hollow | Dead trunk, stumps of boughs | Bats, owls*, squirrels*, dormice, beetles | `hollow` |
 | **Clearing** | Where something came down and let the light in | Grass, flowers, cover all round | Deer; fawns lie hidden in the tall growth* | `glade`, `fallow` |
+| **Oasis** | Water under the sand comes near the surface in a hollow. Here: in about half the squares of lived-in desert, off the road, clear of farms, ruins and gangs* (`oasisOf` in `js/oasis.js`) | Date palms, old ones with young round the foot*, as far out as their roots reach water*; reeds and grass, then sand again | Gazelles in family herds; birds that rest on their way; frogs, small fish* | `marsh`'s kinds, and `oasesNear` |
 
 Over still water `js/overwater.js` puts midges when the sun is low, dragonflies when it is high and dry, rings where a fish has come up, and mist in the
 hour round sunrise.
@@ -28,6 +29,55 @@ Moss grows where stone stays wet, whichever way that faces: on flat tops, in the
 ground does the side matter, and then it is the one that is in shade in the middle of the day. In this world the midday sun stands over +z (`place()` in
 `base/sky.js`), so that side is -z, which is north on the map. Rocks (`base/glsl-folk.js`) and trunks (`base/glsl-green.js`) both go by it, and it can be used to find the way.
 
+## The gazelles
+
+They get most of their water from what they eat and could do without, but drink readily where they find it. That a herd comes down early and late every day, in
+single file and with one standing guard, is Claude's choice, so that there is something to wait for. When somebody comes too near they leap high with stiff legs, to show that they
+have seen them, and then run.
+
+Round each oasis stand umbrella acacias (`js/steppe.js`). In the morning and evening the herd eats from them, some up on their hind legs, since what hangs lowest has been
+eaten; at noon it lies in their shade. Young acacias come up where it rests: grazing animals eat the pods and carry the seeds about. At many oases lies an old
+trap, a "desert kite": two low walls that come together over a hundred metres, and a ring of stones with bones in it. Gazelles would sooner run along a low wall than leap it, so a herd that is walked towards the mouth runs down between them;
+it stays in the ring as long as somebody stands before the gap. They are hunted like deer, for 3 of meat, and a herd needs 24 days* to make up for each one lost (`st.herds`).
+
+## Foxes and wild boar
+
+`js/rovers.js` says where they live, `base/rovers.js` how. A fox takes over rabbits' holes and makes them larger, so its earth is in a warren. It comes out in the last light,
+stands still to hear a mouse under the grass, and comes down on it from above; it eats from what lies dead, and lies in wait for rabbits. It stalks a hen low and then rushes it. It takes
+one a day* at most, only one that is out of doors, and none where a dog has seen it. Cubs play before the earth in late spring. That it lives in the earth all year is Claude's
+choice: most of the time a real one lies up in the bushes.
+
+About half the villages* have boar that live off their fields, and there are others deep in the wood. Sows and their young keep together, old boars are alone. They lie close together in thick wood by day and
+go out in the dark: two nights in three* to a field, otherwise to the floor of the wood, and what they turned over can be seen there the next day. (It does the harvest no harm yet.) The young are striped until the middle
+of summer. They keep out of people's way. That a sow with young stands and warns before she comes, and that one charge never kills anybody in good health, are Claude's choices*. A boar has 9 of meat, a fox 1; a sounder that has
+been killed stays away for a year*, a fox's earth is empty for half a year* (`st.book.wild.rovers`).
+
+## Herons and vultures
+
+A heron stands motionless in the shallows or wades slowly, and stabs at fish and frogs; in flight its neck is bent and its legs trail. On the lake it goes to where the shoals are near the
+bank*, so whoever fishes can go by it. It is up and away when somebody is within some 25 m*. At night it sits in a tree.
+
+Vultures leave their rocks when the air rises from the warm ground, spread out and search; when one goes down, the others come too. Here a dozen* hang over the dry lands from an hour after sunrise until
+well before sunset*, gather over a dead animal, come down one by one and leave only bones after some minutes*. An old gazelle dies about one night in five* at each oasis, without the herd growing smaller.
+There are no crows where there are vultures*.
+
+## Ducks and swans
+
+Ducks feed at the surface and tip over in water shallow enough to reach the ground, so they keep to the shallow bays of a lake, marsh pools, millponds and the slow pools of a brook. Only the mother has the
+ducklings with her, in late spring and summer; in winter there are more ducks, from the north. They fly up when somebody is within some 9 m, sooner if in a hurry*, and swim away before that.
+
+Swans live in pairs and are fierce about their water: one pair to a lake*. With young beside them the cob raises his wings, hisses and comes on. Here he never does more than that*, and they do not fly*.
+The young are grey until winter*. Nobody can hunt either yet.
+
+## The year
+
+`base/foliage.js` says how far on the year is, and everything green is drawn by it. A year is 96 days.
+
+- Leaves turn from the start of autumn and have come down by midwinter; the twigs stay, and the fallen leaves lie on the ground. Firs, ferns, palms and ivy keep theirs.
+- Snow (`base/snow.js`): above about 900 m it lies all year, and in winter down to about 440 m. That is only the rim of the green valley; the rest of the land has no mountains. Lower down it falls three to five times a winter, on days that differ every year and in every world. Most falls whiten only the hills and the colder places, about one in four covers everything but the sand, and each melts within a few days. How cold a place is, is a choice, not measured from anything*.
+- Grass and reeds go pale from late summer and stay so until spring*.
+- Marshes stand some 14 cm higher at the end of winter and 22 cm lower when summer ends*. Lilies die back for the winter*, and most flowers with them.
+
 ## From
 
 [Moss](https://www.naturalnavigator.com/the-library/the-truth-about-moss/) ·
@@ -36,4 +86,16 @@ ground does the side matter, and then it is the one that is in shade in the midd
 [Reptile rockery](https://www.discoverwildlife.com/garden-advice/how-to/make-things/how-to-make-a-reptile-rockery) ·
 [European rabbit](https://mammal.org.uk/british-mammals/european-rabbit) ·
 [Nile crocodile](https://ielc.libguides.com/sdzg/factsheets/nile_crocodile/behavior) ·
+[Dorcas gazelle](https://en.wikipedia.org/wiki/Dorcas_gazelle) ·
+[Oases](https://en.wikipedia.org/wiki/Oasis) ·
+[Desert kites](https://en.wikipedia.org/wiki/Desert_kite) ·
+[Umbrella thorn](https://en.wikipedia.org/wiki/Vachellia_tortilis) ·
+[Acacia seeds carried by grazing animals](https://www.cambridge.org/core/journals/journal-of-tropical-ecology/article/dispersal-of-acacia-seeds-by-ungulates-and-ostriches-in-an-african-savanna/4941148A8BCBEB27B465A6B238EAD158) ·
+[Red fox: earths](https://www.wildlifeonline.me.uk/animals/article/red-fox-dens-earths-resting-sites) ·
+[Red fox: hunting](https://www.wildlifeonline.me.uk/animals/article/red-fox-diet-hunting-strategies-behaviour) ·
+[Wild boar](https://www.wildlifeonline.me.uk/animals/species/wild-boar) ·
+[Grey heron](https://www.countryfile.com/animal-facts/birds/heron-facts) ·
+[Griffon vulture](https://www.ebsco.com/research-starters/zoology/griffon-vulture) ·
+[Mallard](https://canalrivertrust.org.uk/things-to-do/canal-and-river-wildlife/a-spotters-guide-to-waterway-wildlife/duck/mallard) ·
+[Mute swan](https://www.allaboutbirds.org/guide/Mute_Swan/life-history) ·
 [Trees' small habitats](https://woodlandtrust.org.uk/trees-woods-and-wildlife/habitats/microhabitats/)

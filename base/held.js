@@ -24,6 +24,10 @@ import { TOOLS, drum, wicker } from './homestead.js';
 import { stick, put, rag } from './goods.js';
 import { hash } from './random.js';
 import { THINGS as FARM } from './farmtools.js';
+import { THINGS as HOUSE } from './housework.js';
+import { THINGS as CAMP } from './camptools.js';
+import { THINGS as TOYS } from './playthings.js';
+import { THINGS as MEALS } from './mealtools.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -216,9 +220,9 @@ export const THINGS = {
   // lies along the shoulder; one hand on top of its front end keeps it there
   sack: {
     build(b) {
-      drum(b, [0, 0, 0.3], [0, 0.02, 0.05], 0.12, { ...T, thin: 1.3 });
-      drum(b, [0, 0.02, 0.05], [0, 0, -0.24], 0.156, { ...T, thin: 0.75 });
-      drum(b, [0, 0, -0.24], [0, -0.01, -0.3], 0.05, { ...T, thin: 1.4 });
+      drum(b, [0, 0, 0.3], [0, 0.02, 0.05], 0.12, { ...T, course: 0.2, thin: 1.3 });
+      drum(b, [0, 0.02, 0.05], [0, 0, -0.24], 0.156, { ...T, course: 0.2, thin: 0.75 });
+      drum(b, [0, 0, -0.24], [0, -0.01, -0.3], 0.05, { ...T, course: 0.2, thin: 1.4 });
     },
     grips: [{ at: [0.03, 0.115, -0.2], way: [0.2, 1, -0.25], flat: true }],
     end: [0, 0, 0],
@@ -271,6 +275,10 @@ export const THINGS = {
   // Held where they stand, not carried: whoever draws them says where they are (`holds`, see uses.js). The shafts of cart() in homes.js.
   cart: { grips: [1, -1].map(s => ({ at: [s * 0.36, 0.895, -1.76], way: [0, 0, -1], r: 0.021, free: [-0.12, 0.2] })), end: [0, 0, 0] }, // prettier-ignore
   ...FARM,
+  ...HOUSE,
+  ...CAMP,
+  ...TOYS,
+  ...MEALS,
 };
 
 const shapes = {};
@@ -287,8 +295,8 @@ export function shapeOf(name, half = 0) {
 
 // Every thing in every hand of a crowd: one draw for each kind there is. begin(), add(name, T, open) for each, end().
 export class Held {
-  constructor(stage, mat, max = 48) {
-    Object.assign(this, { stage, mat, max, kinds: new Map(), base: { x: 0, y: 0, z: 0 } });
+  constructor(stage, mat, max = 48, into = null) {
+    Object.assign(this, { stage, mat, max, into, kinds: new Map(), base: { x: 0, y: 0, z: 0 } });
     this.m = new THREE.Matrix4();
     this.q = new THREE.Matrix4();
   }
@@ -307,7 +315,8 @@ export class Held {
         const o = new THREE.InstancedMesh(shapeOf(name, half), this.mat, this.max);
         o.frustumCulled = false;
         o.renderOrder = 1;
-        this.stage.put(o, this.base);
+        this.stage.put(o, this.base, !this.into);
+        this.into?.add(o);
         this.kinds.set(name + half, (e = { o, n: 0 }));
       }
       if (e.n >= this.max) return;

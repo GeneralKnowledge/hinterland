@@ -7,7 +7,10 @@
 // Part of base/trade.js, made where its setting has `glades`: [[x, z], ...] places to camp, and `sky`: how many days the moon is behind the calendar.
 // Kept in trade.s.bands, plain data: { list: [band], next }. A band:
 //   { id, name, x, z, moved, men: [{ i, n, tier, hp, from: a node, why: 'hungry' | 'robbed' | 'empty' | 'followed', since }], food, sure: 0..1 how much
-//     they hold to their customs, own: -1..1 what they make of whoever is playing, in: whether that one was taken in, shuns: { node: day }, past: other names, ways }
+//     they hold to their customs, own: -1..1 what they make of whoever is playing, in: whether that one was taken in, shuns: { node: day }, past: other names, ways,
+//     young: children, who take part in no fight; today: { day, got: 'deer' | 'small' | null }, what the hunt brings home; racks: [{ kind, since }] hides that are
+//     being worked, hides: how many are done, wood: loads on the pile }. A man with `out` is not there, and one with `made` has had clothes made for them.
+// How they spend a day is in campday.js; here only what comes of it is kept.
 // ways is all that a picture needs to know, and may come from elsewhere just as well (cards): every field may change, or be missing:
 //   sign     'wolf' | 'stag' | 'bear' | 'raven', whose skin they wear, or anything else they turn to ('moon', 'lake', 'fire' ...), or null
 //   fours: 0..1 how many of them run and hunt on hands and feet, as the animal does
@@ -16,8 +19,11 @@
 //   guests   -1..1, whether a stranger is welcome. because: { field: the id of the event it comes from }
 import { YEAR } from './world.js';
 import { heavens } from './moon.js';
+import { hash } from './random.js';
+import { caught, loads, number } from './campday.js';
 
-const MOST = 5, // bands on the whole map
+const YOUNG = ['Wren', 'Pip', 'Ansel', 'Tilly', 'Moss', 'Edda', 'Robin', 'Hob', 'Linnet', 'Bram'],
+  MOST = 5, // bands on the whole map
   FULL = 15, // people in one
   FAR = 2700, // how far somebody walks to find them
   BEFORE = 150, // days the first ones have been out there when the world begins
@@ -144,6 +150,9 @@ export class Bands {
       in: false,
       shuns: {},
       past: [],
+      racks: [],
+      hides: 0,
+      wood: 4,
       ways: {
         sign: null,
         skins: 0,
@@ -174,6 +183,7 @@ export class Bands {
   // ---------------------------------------------------------------- once a day, after everything else in base/trade.js
   dawn() {
     const { s } = this;
+    this.troubles?.dawn(); // what may befall them, in a game that has that
     for (const n of this.trade.set.nodes) this.#restless(n);
     for (const b of [...s.list]) this.#live(b, this.day);
   }
@@ -204,6 +214,7 @@ export class Bands {
       had = b.food;
     b.food = clamp(b.food + n * ((CAUGHT[season] + 0.05 * (b.ways.fours ?? 0)) * luck - 0.96), 0, n * 7);
     for (const m of b.men) m.hp = Math.min(0.95, m.hp + 0.2);
+    this.#work(b, day, luck, season);
     // What the wood does to them. It counts for more when things are bad.
     const need = had < n ? 1 : had < n * 3 ? 0.5 : 0.15,
       v = this.r();
@@ -226,6 +237,45 @@ export class Bands {
     if (gathers(b.ways, this.sky(day)) && b.men.length > 7) this.#crowd(b);
     if (day - b.moved > 26 + (b.men[0].i % 20)) this.move(b);
     if (b.men.length >= FULL && b.ways.night && this.list.length < MOST) this.#split(b);
+  }
+  // What yesterday's work has left, and what today brings home. Nothing here is drawn from the band's own chances, so that it changes no story.
+  #work(b, day, luck, season) {
+    const { ways } = b,
+      racks = (b.racks ??= []),
+      today = Math.floor(day),
+      n = b.men.length;
+    b.young ??= this.#young(b, today);
+    if (b.today?.got === 'deer' && b.today.day < today && racks.length < 3)
+      racks.push({ kind: 'deer', since: b.today.day });
+    b.today = { day: today, got: caught(ways, luck, n) };
+    // a hide is five days on its frame
+    const done = racks.filter(r => today - r.since >= 5).length;
+    b.racks = racks.filter(r => today - r.since < 5);
+    b.hides = Math.min(9, (b.hides ?? 0) + done);
+    // from a hide somebody has a coat, who until then goes about in what they came in
+    const bare = (ways.skins ?? 0) > 0.2 && b.hides >= 1 && b.men.find(m => m.made === undefined && today - m.since > 2); // prettier-ignore
+    if (bare) {
+      bare.made = today;
+      b.hides--;
+    }
+    const night = gathers(ways, this.sky(today) - 1);
+    b.wood = clamp((b.wood ?? 4) + loads(b) - 2 - (night ? 3 : 0) - (season === 3 ? 1 : 0), 0, 9);
+    for (const c of [...b.young])
+      if (c.age + (today - c.since) / YEAR >= 14 && b.men.length < FULL) {
+        b.young = b.young.filter(o => o !== c);
+        b.men.push({ ...this.trade.man(1, { n: c.n }), from: b.from, why: 'born', since: today });
+      }
+  }
+  // Some had children with them when they left.
+  #young(b, day) {
+    const seed = number(b.id),
+      n = b.men.length < 4 ? 0 : Math.floor(hash(seed, 1, 1983) * 3.4);
+    return Array.from({ length: n }, (_, k) => ({
+      i: 9e4 + (seed % 1000) * 8 + k,
+      n: YOUNG[Math.floor(hash(seed, k, 1984) * YOUNG.length)],
+      age: 5 + Math.floor(7 * hash(seed, k, 1985)),
+      since: day,
+    }));
   }
   // Whom they think it was that helped them. Once they have an animal, it was that one.
   #beast(b) {
@@ -426,6 +476,10 @@ export class Bands {
         own: b.own / 2,
         in: b.in,
         past: [b.name],
+        young: [],
+        racks: [],
+        hides: 0,
+        today: null,
       };
     b.food *= 2 / 3;
     if (this.r() < 0.5) {
@@ -461,6 +515,22 @@ export class Bands {
     b.in = false;
     b.own = -0.3;
     this.#note(b, 'left the wild', { by: 'you', to: b.id, w: 1 });
+  }
+  // Somebody from elsewhere goes to live with them: { i, n, why, from, since }, as in `men`. False if there is no room.
+  joins(b, m) {
+    if (b.men.length >= FULL) return false;
+    b.men.push({ tier: 1, hp: 0.95, ...m, since: Math.floor(this.day) });
+    this.#note(b, 'gone wild', { by: m.from ?? null, to: b.id, name: m.n, n: 1, what: m.why ?? 'followed' });
+    return true;
+  }
+  // Whoever is playing has brought them wood, or a kill.
+  brought(b, what, n = 1) {
+    if (what === 'wood') b.wood = clamp((b.wood ?? 0) + n, 0, 9);
+    else {
+      b.food += n;
+      if ((b.racks ??= []).length < 3) b.racks.push({ kind: 'deer', since: Math.floor(this.day) });
+    }
+    b.own = clamp(b.own + (what === 'wood' ? 0.03 * n : 0.2), -1, 1);
   }
   takeIn(b) {
     b.in = true;

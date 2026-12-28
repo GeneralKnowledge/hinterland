@@ -39,14 +39,56 @@ export function noise(x, z, s) {
     fz = z - iz;
   fx = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
   fz = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
-  const a = hash(ix, iz, s),
-    b = hash(ix + 1, iz, s),
-    c = hash(ix, iz + 1, s),
-    d = hash(ix + 1, iz + 1, s);
-  return (a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz) * 2 - 1;
+  // hash() at the four corners, written out, because most of the time a game takes to begin goes into this
+  const X = Math.imul(ix, 374761393),
+    U = (X + 374761393) | 0,
+    S = Math.imul((s ?? 0) + SEED, 1442695041),
+    Z = Math.imul(iz, 668265263),
+    V = ((Z + 668265263) | 0) ^ S,
+    W = Z ^ S;
+  let a = X ^ W,
+    b = U ^ W,
+    c = X ^ V,
+    d = U ^ V;
+  a = Math.imul(a ^ (a >>> 13), 1274126177);
+  b = Math.imul(b ^ (b >>> 13), 1274126177);
+  c = Math.imul(c ^ (c >>> 13), 1274126177);
+  d = Math.imul(d ^ (d >>> 13), 1274126177);
+  a = Math.imul(a ^ (a >>> 15), 2246822519);
+  b = Math.imul(b ^ (b >>> 15), 2246822519);
+  c = Math.imul(c ^ (c >>> 15), 2246822519);
+  d = Math.imul(d ^ (d >>> 15), 2246822519);
+  a = (a ^ (a >>> 16)) >>> 0;
+  b = (b ^ (b >>> 16)) >>> 0;
+  c = (c ^ (c >>> 16)) >>> 0;
+  d = (d ^ (d >>> 16)) >>> 0;
+  return ((a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz) / 4294967296) * 2 - 1;
 }
 export const smooth = (a, b, x) => {
   x = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return x * x * (3 - 2 * x);
 };
 export const lerp = (a, b, t) => a + (b - a) * t;
+// The same in three directions, for rock.
+export function noise3(x, y, z, s) {
+  const i = Math.floor(x),
+    j = Math.floor(y),
+    k = Math.floor(z);
+  let u = x - i,
+    v = y - j,
+    w = z - k;
+  u = u * u * (3 - 2 * u);
+  v = v * v * (3 - 2 * v);
+  w = w * w * (3 - 2 * w);
+  const at = (a, b, c) => hash(a + Math.imul(b, 7349), c, s),
+    f = (b, c) => {
+      const p = at(i, b, c);
+      return p + (at(i + 1, b, c) - p) * u;
+    },
+    g = c => {
+      const p = f(j, c);
+      return p + (f(j + 1, c) - p) * v;
+    },
+    p = g(k);
+  return (p + (g(k + 1) - p) * w) * 2 - 1;
+}

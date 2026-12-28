@@ -27,9 +27,12 @@ import { loneNear, hallowed } from './lone.js';
 import { edge, place, GATE, FACE } from './millpond.js';
 import { Loners } from './loners.js';
 import { Habitats } from './habitats.js';
+import { yearOf } from './grows.js';
 import { OverWater } from './overwater.js';
+import { Watering } from './watering.js';
 import { Lads } from './lads.js';
 import { Commons } from './commons.js';
+import { Customs } from './customs.js';
 import { Middens } from './middens.js';
 
 // ------------------------------------------------------------------ every road there is, whoever's land it runs through
@@ -243,9 +246,17 @@ export class Outskirts extends Part {
       road,
       busy: (x, z) =>
         Math.hypot(x - RING.x, z - RING.z) < RING.flat + 18 || settled(x, z, 46) || nobody.test(x, z),
+      year: () => yearOf(g.date()),
     });
     this.over = new OverWater(stage, this.habitats);
-    this.middens = new Middens(this.homes, { villages: homes, road, date: g.date });
+    this.watering = new Watering(g, stage, this.homes);
+    this.customs = new Customs(g, this.homes, homes, { secs: day, road });
+    this.middens = new Middens(this.homes, {
+      villages: homes,
+      road,
+      date: g.date,
+      built: id => this.commons.there.get(id),
+    });
     this.lone = new Map();
     this.yards = new Map();
     this.looking = 0;
@@ -477,6 +488,8 @@ export class Outskirts extends Part {
     const { eye, lone, homes, yards } = this;
     this.things.update(all);
     this.habitats.update(all);
+    if (all) this.watering.tend(true);
+    this.customs.tend(eye, this.g.date(), all);
     if ((this.looking -= dt) > 0 && !all) return;
     this.looking = 0.4;
     this.commons.tend(YARDS);
@@ -515,10 +528,12 @@ export class Outskirts extends Part {
     }
   }
   hands(st) {
-    return this.commons.hands(st);
+    return this.commons
+      .hands(st)
+      .concat(this.customs.hands(st, this.g.date()), this.g.wayside?.hands(st) ?? []);
   }
   around(x, z, r) {
-    const l = this.things.around(x, z, r).concat(this.habitats.around(x, z, r), this.homes.around(x, z, r));
+    const l = this.things.around(x, z, r).concat(this.habitats.around(x, z, r), this.homes.around(x, z, r), this.g.wayside?.around(x, z, r) ?? []); // prettier-ignore
     for (const b of this.boats)
       if (b.at.y > -900 && !(b.own && this.g.life.aboard) && Math.hypot(b.at.x - x, b.at.z - z) < r + 4)
         l.push({ d: { ...b.at, yaw: b.on[0].rotation.y }, solids: this.hull, rooms: [] });
@@ -618,16 +633,18 @@ export class Outskirts extends Part {
       p.thick = (stack ? 0.95 : e.home ? 0.5 : 0.16) * smooth(0, 0.1, u) * (1 - u);
     }
   }
-  update(dt, { day, playing, calm }) {
+  update(dt, { day, playing, calm, v }) {
     this.over.update(dt, { calm });
+    this.watering.update(dt, { day, calm, v });
     const t = this.stage.U.uTime.value,
       { eye } = this,
       all = [...this.lone.values()].sort(
         (a, b) => Math.hypot(a.o.x - eye.x, a.o.z - eye.z) - Math.hypot(b.o.x - eye.x, b.o.z - eye.z),
       );
-    this.near4 = all.filter(e => (e.end ?? e.stack).pipe).slice(0, 4);
+    this.near4 = [...(this.g.wayside?.chimneys(eye) ?? []), ...all.filter(e => (e.end ?? e.stack).pipe)].slice(0, 4); // prettier-ignore
     this.#turn(dt, day, all);
     this.commons.update(dt, day);
+    this.customs.update(this.g.date(), eye);
     let n = 0;
     const show = (x, z, y, yaw, kind, k) => {
       const b = this.boats[n++];
@@ -664,14 +681,22 @@ export class Outskirts extends Part {
     }
     this.g.healing?.update(dt);
     this.g.churchyard?.update(dt);
+    this.g.feastday?.update(dt);
     this.g.fields?.update(dt);
+    this.g.wayside?.update(dt, this.g.st, playing);
     this.loners.update(dt, day, this.g.st, playing);
     this.lads.update(dt, day);
     this.homes.update(
       dt,
       day,
       [],
-      [...this.lads.lit, ...this.#lit(day), ...(this.g.churchyard?.lit(day) ?? [])],
+      [
+        ...this.lads.lit,
+        ...this.#lit(day),
+        ...(this.g.churchyard?.lit(day) ?? []),
+        ...(this.g.feastday?.lit(day) ?? []),
+        ...(this.g.wayside?.lit(day) ?? []),
+      ],
       { x: 0.5, y: 0.2 },
     );
   }

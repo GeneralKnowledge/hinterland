@@ -7,10 +7,14 @@ import { fault, area, gables, middle, inside, wallAt } from 'base/plan.js';
 import { ground, wood, doorFits, hearthFor } from 'base/shaped.js';
 import { Sip } from 'base/doer.js';
 import { within } from 'base/blocks.js';
+import { age, mending, stage, OPEN, LEAKS } from 'base/ruin.js';
+import { begin, finish, ages } from 'base/mended.js';
 import { hash, smooth } from 'base/random.js';
 import { bearing, YEAR } from 'base/world.js';
 import { GEAR } from 'base/crowd.js';
+import { nerve } from './nerve.js';
 import { FORDS } from './roads.js';
+import { bank, spansNear } from './bridges.js';
 import { shares, CITIES, VERDURE } from './lands.js';
 
 const MASH = 0.6,
@@ -21,6 +25,14 @@ const CABINS = ['cabin', 'shaped'],
   // What somebody has done by hand takes time, too: this much of a day for one armful of wood.
   SPELL = 0.022,
   ARMFULS = 12;
+// What one sees on coming back, by how far it has gone (base/ruin.js). Told once each time it gets worse.
+const WEAR = [
+  null,
+  'Moss on the roof, and a corner that has sunk a little. Some wood and an hour would see to it.',
+  'There is a hole in the roof, and it has rained in. Left like this it will not stand much longer.',
+  'Most of the roof is down, and the walls will be next. It can still be mended.',
+  'It has fallen in. The foot is still good, and it is still yours: it could be raised again.',
+];
 const any = (l, k) => l[Math.floor(hash(k, 7, 981) * l.length)];
 export class Craft {
   constructor(g) {
@@ -67,20 +79,21 @@ export class Craft {
           done: 1,
         })),
       ...this.#fords(at),
+      ...spansNear(at.x, at.z, 260),
     ];
     roads.onShow = (add, day) => {
       this.#dwellers(add, day);
       this.more?.(add, day);
     };
     beasts.hunt = {
-      brave: 0.022,
+      brave: pack => nerve(Math.floor((g.date() % YEAR) / (YEAR / 4)), g.st.bag.food > 0, pack),
       fire: (x, z) => this.fire(x, z),
       off: () => !!g.st.out || g.lift() > 0 || g.busy() || g.wild.spared(),
       smell: () => g.st.bag.food > 0,
       bite: (b, n) => g.fight.bitten(b, n * (g.st.sword === 2 ? 0.8 : 1)),
     };
-    g.woods.wild.hunt = beasts.hunt;
-    g.smalls.hunt = beasts.hunt;
+    g.woods.wild.hunt = g.vale.wild.hunt = beasts.hunt;
+    g.smalls.hunt = g.rovers.hunt = beasts.hunt;
     beasts.onRush = () => g.sound.whoosh?.();
   }
   // Is this ground under one of the cabins, and is that tree the corner of one?
@@ -120,6 +133,11 @@ export class Craft {
       }
       return !!o;
     };
+    // a bridge that was built before the roads went where they do now
+    for (const o of Object.values(book.s.made)) {
+      const f = o.kind === 'bridge' && FORDS.find(f => f.id === o.ford);
+      if (f && Math.hypot(o.x - f.x, o.z - f.z) > 12) Object.assign(o, this.bank(f));
+    }
     trade.onTaken = (n, by) => this.#wrecked(n, by);
   }
   // How far away the nearest fire is, anybody's.
@@ -158,7 +176,7 @@ export class Craft {
       { roads, one } = this.g,
       at = o => Math.hypot(o.x - st.x, o.z - st.z),
       me = 'you';
-    for (const b of [...this.beasts.dead, ...this.g.woods.wild.dead, ...this.g.smalls.dead])
+    for (const b of [...this.beasts.dead, ...this.g.woods.wild.dead, ...this.g.vale.wild.dead, ...this.g.smalls.dead, ...(this.g.edge.watering?.herd.dead ?? []), ...(this.g.rovers?.dead ?? [])])
       if (b.meat && at(b) < 2.6)
         l.push({
           d: at(b) * 0.5,
@@ -190,6 +208,7 @@ export class Craft {
         CABINS.includes(o.kind) &&
         o.owner === me &&
         !o.lives.length &&
+        !((o.worn ?? 0) > OPEN) &&
         (o.plan ? inside(o.plan.pts, st.x - o.x, st.z - o.z) : d < 3.2)
       )
         l.push({
@@ -205,6 +224,13 @@ export class Craft {
             bag.food += Math.floor(o.store);
             o.store = 0;
           },
+        });
+      const fix = made && o.done >= 1 && CABINS.includes(o.kind) && mending(o.worn ?? 0, woodOf(o));
+      if (fix)
+        l.push({
+          d: 0.8,
+          label: `${o.worn >= 1 ? 'Raise it again' : o.worn > LEAKS ? 'Mend the roof' : 'Mend it'}: ${fix} wood`,
+          act: () => this.#mend(o, fix),
         });
       const e = made && roads.works.hearths.get('work' + o.id);
       if (e && Math.hypot(e.x - st.x, e.z - st.z) < 1.9 && Math.abs(e.y - st.y) < 1.5)
@@ -225,6 +251,12 @@ export class Craft {
             roads.works.wait = 0;
             this.hint('It draws. From outside one can see that somebody is at home.', 5);
           },
+        });
+      if (o.kind === 'tent' && o.owner === me && d < 3)
+        l.push({
+          d: 0.8,
+          label: this.#late() ? 'Sleep until morning' : 'Pack up the tent',
+          act: () => (this.#late() ? this.#turnIn(o) : this.#unpitch(o)),
         });
       if (made && o.kind === 'brew' && o.done >= 1 && d < 2.6) l.push(this.#brew(o));
       if (made && o.guest && d < 9) {
@@ -258,6 +290,26 @@ export class Craft {
         });
     }
     return l;
+  }
+  #late() {
+    return this.dark() > 0.4 || this.day % 1 > 0.5;
+  }
+  #turnIn(o) {
+    const warm = this.fire(o.x, o.z) < 14;
+    this.g.sleep(
+      true,
+      warm
+        ? 'Morning. The ashes are still warm.'
+        : 'Morning. Something walked round the tent in the night, and went away.',
+    );
+  }
+  #unpitch(o) {
+    this.book.raze(o.id);
+    this.book.touch();
+    this.g.roads.works.wait = 0;
+    this.g.st.tent = 1;
+    this.g.one.play('pick-up', {});
+    this.hint('Rolled up and tied on. The grass will have stood up again by tomorrow.', 5);
   }
   // Grain and water, five days of leaving it alone, and then something to share.
   #brew(o) {
@@ -306,6 +358,45 @@ export class Craft {
   }
   note(kind, o, more) {
     return this.book.note(kind, Math.floor(this.day), o.x, o.z, more);
+  }
+  // As much of it as there is wood in hand, an armful at a time. What was done stays to be seen (base/mended.js).
+  #mend(o, all) {
+    const { st, one, sound, roads } = this.g;
+    if (!st.bag.wood) return this.hint(`It wants ${all} wood. A tree would do.`, 5);
+    const n = Math.min(st.bag.wood, all, Math.max(2, Math.ceil(woodOf(o) / ARMFULS)));
+    st.bag.wood -= n;
+    const had = o.rests?.at(-1);
+    if (o.worn > 0.2) begin(o, this.day);
+    if (o.rests?.at(-1) !== had)
+      this.hint(
+        'One end is past saving. You leave its stones where they lie, and build on what still stands.',
+        7,
+      );
+    o.worn = +(o.worn * (1 - n / all)).toFixed(4);
+    if (!mending(o.worn, 1)) o.worn = 0;
+    if (!this.g.friends) st.T += SPELL * Math.sqrt(n);
+    one.play('hammering', { arms: true });
+    sound.thud(0.8);
+    o.seen = this.day;
+    o.told = stage(o.worn);
+    if (!o.worn) {
+      for (const k of ['burnt', 'eyed', 'warned', 'told']) delete o[k];
+      this.note('mended', o, { by: 'you', what: o.kind });
+      const old = o.past?.findLast(l => l.open);
+      finish(o, this.day);
+      this.hint(
+        !(old?.worn > LEAKS)
+          ? 'Sound again.'
+          : old.burnt
+            ? 'Sound again. The black logs stay in the wall, between the new ones.'
+            : old.worn > 0.9
+              ? 'It stands again, and not as it was. One can see what is old and what is not.'
+              : 'Sound again. One can see each place where you mended it.',
+        6,
+      );
+    }
+    this.book.touch();
+    roads.works.wait = 0;
   }
   #work(o, k) {
     const { st, one, sound, roads } = this.g;
@@ -389,7 +480,36 @@ export class Craft {
         act: () => this.#plan(kind, x, z, f),
       });
     }
+    if (st.tent) {
+      const k = WORKS.tent,
+        x = st.x - Math.sin(f) * 3,
+        z = st.z - Math.cos(f) * 3;
+      l.push({
+        kind: 'tent',
+        name: k.name,
+        wood: 0,
+        why: this.#fits('tent', k, x, z),
+        act: () => this.pitch(x, z, f + Math.PI),
+      });
+    }
     return l;
+  }
+  // The tent goes up with its opening towards yaw.
+  pitch(x, z, yaw) {
+    const { st, one, sound } = this.g,
+      o = this.book.make({ kind: 'tent', x, z, yaw, by: 'you', owner: 'you', done: 1, day: this.day });
+    st.tent = 0;
+    this.book.touch();
+    this.g.roads.works.wait = 0;
+    one.play('hammering', { arms: true });
+    sound.thud?.(0.4);
+    this.hint(
+      this.fire(x, z) < 14
+        ? 'Two poles, one rope, and a fire outside. That will do.'
+        : 'Two poles and one rope. A fire would make it a home.',
+      5,
+    );
+    return o;
   }
   #fits(kind, k, x, z) {
     const { sample, water, grove } = this.g,
@@ -403,7 +523,8 @@ export class Craft {
       hi = Math.max(hi, h);
       if (water(x + Math.cos(i * 0.785) * R, z + Math.sin(i * 0.785) * R) > h) return 'There is water here.';
     }
-    if (hi - lo > (kind === 'fire' ? 0.7 : kind === 'farm' ? 2.6 : 1.5)) return 'The ground is too steep.';
+    if (hi - lo > (kind === 'fire' ? 0.7 : kind === 'farm' ? 2.6 : kind === 'tent' ? 0.8 : 1.5))
+      return 'The ground is too steep.';
     const trees = grove.around(x, z, R * 0.85).length;
     if (kind !== 'fire' && trees)
       return trees === 1 ? 'A tree is in the way.' : `${trees} trees are in the way.`;
@@ -431,16 +552,6 @@ export class Craft {
     if (kind === 'house' && !town) return 'A house wants neighbours. Try beside a town.';
     if (town && roads.opinion(town.side) < -0.15) return `${town.name} will not have you build here.`;
     return null;
-  }
-  #walled(x, z, R) {
-    const { sample, solidAt } = this.g;
-    for (const r of [0, R / 2, R])
-      for (let i = 0; i < 8; i++) {
-        const u = x + Math.cos(i * 0.785) * r,
-          w = z + Math.sin(i * 0.785) * r;
-        if (solidAt(u, sample(u, w) + 0.5, w)) return true;
-      }
-    return false;
   }
   // The same for an outline somebody has drawn (base/sketch.js): { why } when it can't be, and otherwise { line, wood }.
   judge(plan) {
@@ -590,6 +701,16 @@ export class Craft {
     );
     return o;
   }
+  #walled(x, z, R) {
+    const { sample, solidAt } = this.g;
+    for (const r of [0, R / 2, R])
+      for (let i = 0; i < 8; i++) {
+        const u = x + Math.cos(i * 0.785) * r,
+          w = z + Math.sin(i * 0.785) * r;
+        if (solidAt(u, sample(u, w) + 0.5, w)) return true;
+      }
+    return false;
+  }
   town(x, z) {
     const { trade } = this,
       n = trade?.nearNode({ x, z }, q => q.kind === 'town');
@@ -649,40 +770,13 @@ export class Craft {
     });
   }
   bank(f) {
-    if (f.bank) return f.bank;
-    const { sample, roads } = this.g,
-      q = roads.trade.nearest(f.x, f.z),
-      a = roads.trade.on(q.i, q.m - 9),
-      b = roads.trade.on(q.i, q.m + 9),
-      L = Math.hypot(b.x - a.x, b.z - a.z),
-      ux = (b.x - a.x) / L,
-      uz = (b.z - a.z) / L;
-    let best = null;
-    for (let o = -9; o <= 9; o += 0.5)
-      for (let long = 6; long <= 15; long += 0.5) {
-        const x = f.x + ux * o,
-          z = f.z + uz * o,
-          h0 = sample(x - (ux * long) / 2, z - (uz * long) / 2),
-          h1 = sample(x + (ux * long) / 2, z + (uz * long) / 2),
-          w = this.g.water(x, z),
-          lo = Math.min(h0, h1);
-        if (lo < w + 0.25) continue;
-        const v = Math.abs(h0 - h1) * 6 + long;
-        if (!best || v < best.v) best = { v, x, z, long: long + 0.8, high: Math.max(h0, h1) + 0.08 };
-      }
-    best ??= { x: f.x, z: f.z, long: f.long + 4, high: this.g.water(f.x, f.z) + 0.5 };
-    const y = sample(best.x, best.z);
-    return (f.bank = {
-      x: best.x,
-      z: best.z,
-      long: best.long,
-      y,
-      top: best.high - y,
-      yaw: Math.atan2(ux, uz),
-    });
+    return (f.bank ??= bank(f));
   }
   #wrecked(n, by) {
     if (n.kind !== 'town') return;
+    // What stands alone round about does not get off either.
+    for (const o of this.book.made(n.x, n.z, n.r + 450))
+      if (o.done >= 1 && CABINS.includes(o.kind) && hash(Math.round(o.x), Math.round(this.day), 992) < 0.4 && Math.hypot(o.x - this.g.st.x, o.z - this.g.st.z) > 200) this.#burn(o, Math.floor(this.day), by); // prettier-ignore
     for (let i = 0, k = 0; i < 40 && k < 2; i++) {
       const a = hash(i, Math.round(n.x + this.day), 983) * 6.283,
         r = n.r * 0.55 + 45 * hash(i, 3, 984),
@@ -714,6 +808,12 @@ export class Craft {
     return !Object.values(this.book.s.made).some(o => Math.hypot(o.x - x, o.z - z) < 14);
   }
 
+  // More days than are gone through one by one: their weather all at once.
+  #ages(days) {
+    if (days > 0)
+      for (const o of Object.values(this.book.s.made))
+        if (o.done >= 1 && CABINS.includes(o.kind)) this.#wear(o, days, { lived: o.lives.length > 0 });
+  }
   // ---- one day after another, wherever the traveller is
   #dawn(day) {
     const { book, trade, g } = this,
@@ -733,7 +833,7 @@ export class Craft {
       }
       if (o.done < 1) continue;
       if (CABINS.includes(o.kind)) {
-        if (!o.lives.length && gone > 10 && r < 0.05) {
+        if (!o.lives.length && gone > 10 && r < (close < 600 ? 0.02 : 0.004) && (o.worn ?? 0) < OPEN) {
           o.lives = [who()];
           o.guest = o.owner === 'you' ? o.lives[0] : null;
           this.note('moved in', o, { name: o.lives[0], to: o.owner });
@@ -741,7 +841,7 @@ export class Craft {
           this.note('left', o, { name: o.lives[0] });
           o.lives = [];
         }
-        if (!o.lives.length && gone > YEAR * 1.5) o.done = Math.max(0.6, o.done - 0.01);
+        this.#weather(o, day, gone, r);
         if (o.lives.length && o.owner === 'them') o.gift = Math.min(3, (o.gift ?? 0) + 0.04);
       }
       if (o.kind === 'farm') {
@@ -765,6 +865,75 @@ export class Craft {
         o.owner = N.side;
         o.guest = null;
         this.note('claimed', o, { by: N.side, to: 'you', what: o.kind, w: 2 });
+      }
+    }
+  }
+  // Whoever lives in it mends it as well, bit by bit, and that is seen just like what the traveller does.
+  #wear(o, days, how) {
+    if (how.lived && o.worn > 0.2) begin(o, this.day);
+    o.worn = +age(o.worn ?? 0, days, how).toFixed(4);
+    if (how.lived && o.worn <= 0.12) {
+      finish(o, this.day);
+      delete o.burnt;
+    }
+    ages(o, this.day);
+  }
+  // Rain, snow and the odd gale; and robbers, who look first, so that there is something to be seen before anything burns.
+  #weather(o, day, gone, r) {
+    const { st, roads } = this.g,
+      blow = hash(day, 5, 991), // the same gale for everybody
+      lived = o.lives.length > 0;
+    this.#wear(o, 1, {
+      lived,
+      kept: gone < 8,
+      season: Math.floor((day % YEAR) / (YEAR / 4)),
+      storm: blow > 0.985 ? (blow - 0.985) / 0.015 : 0,
+      turf: o.plan?.roof === 'grass',
+    });
+    if (o.owner !== 'you' || lived || Math.hypot(o.x - st.x, o.z - st.z) < 200) return;
+    const G = roads.trade.s.gangs.find(
+      G => !G.held && G.men.length && Math.hypot(G.x - o.x, G.z - o.z) < 700,
+    );
+    if (!G || day - (o.raided ?? -99) < YEAR) return void delete o.eyed;
+    if (o.eyed === undefined) {
+      if (r > 0.96) o.eyed = day;
+    } else if (day - o.eyed > 4 && r > 0.9) this.#burn(o, day, G.boss);
+  }
+  // Never to the ground: it stands open and black until somebody mends it.
+  #burn(o, day, by) {
+    o.worn = Math.max(o.worn ?? 0, 0.78);
+    o.burnt = 0.6;
+    o.raided = day;
+    delete o.eyed;
+    delete o.warm;
+    this.note('burnt', o, { by, to: o.owner, what: o.kind, w: 2 });
+    this.book.touch();
+  }
+  // On coming near something of one's own.
+  #seen(st) {
+    for (const o of this.g.roads.works.near) {
+      const d = Math.hypot(o.x - st.x, o.z - st.z);
+      if (d > 26) break;
+      if (o.owner !== 'you' || o.done < 1 || !CABINS.includes(o.kind) || o.lives.length) continue;
+      const n = stage(o.worn ?? 0);
+      if (o.burnt && o.toldOf !== o.raided) {
+        o.toldOf = o.raided;
+        o.told = n;
+        return this.hint(
+          'Somebody has been here and set fire to it. The walls stand, black, and it could be mended.',
+          7,
+        );
+      }
+      if (o.eyed !== undefined && o.warned !== o.eyed) {
+        o.warned = o.eyed;
+        return this.hint(
+          'Footprints round the door that are not yours, and a mark cut into the post. Somebody has had a look at it.',
+          7,
+        );
+      }
+      if (n > (o.told ?? 0)) {
+        o.told = n;
+        return this.hint(WEAR[n], 7);
       }
     }
   }
@@ -840,10 +1009,13 @@ export class Craft {
 
   // ---- every frame
   update(dt, { day, playing }) {
+    // The pack is put down for as long as there is work in somebody's field.
+    this.g.st.pack = this.g.errands?.kinds.hire.t ? 0 : this.g.st.tent ? 1 : 2;
     this.felling.update(dt);
     const now = Math.floor(day);
     if (this.trade && now > this.dayOf) {
       const from = Math.max(this.dayOf + 1, now - 400);
+      this.#ages(from - this.dayOf - 1);
       for (let d = from; d <= now; d++) this.#dawn(d);
       this.dayOf = now;
     }
@@ -852,6 +1024,10 @@ export class Craft {
       if (o.malt !== undefined)
         o.stage = day - o.malt < MASH ? 'mash' : day - o.malt < RIPE ? 'wait' : 'ready';
     if (!playing) return;
+    if ((this.look = (this.look ?? 0) - dt) < 0) {
+      this.look = 1;
+      this.#seen(this.g.st);
+    }
     const { beasts } = this;
     if (beasts.closing && !this.warned) {
       this.warned = true;

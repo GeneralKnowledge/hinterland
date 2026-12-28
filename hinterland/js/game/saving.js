@@ -49,9 +49,15 @@ export function saving(g) {
       p.load(l[p.name]);
     }
     g.healing.clear();
+    g.creed.was = g.creed.draft = g.creed.omen = g.creed.then = null;
+    g.creed.offers = {};
+    g.following.clear();
     g.churchyard.clear();
-    g.creed.was = g.creed.draft = null;
+    g.feastday.clear();
+    g.wayside.clear();
     g.traps.clear();
+    g.quarry.clear();
+    g.drives.end();
     vale.load(l.verdure);
     if (!vale.world) vale.begin(seed);
     cities.forEach((c, i) => c.load(l.cities?.[i]));

@@ -4,6 +4,18 @@
 const CALLS = {
   hen: { n: [2, 5], gap: 0.19, len: 0.09, f: 430, bend: [1, 1.35, 0.8], form: [[900, 3, 1], [2100, 4, 0.5]], air: 0.15, v: 0.5 }, // prettier-ignore
   flap: { n: [4, 6], gap: 0.075, len: 0.06, f: 0, form: [[700, 0.8, 1]], air: 1, v: 0.7 },
+  clapper: {
+    n: [3, 5],
+    gap: 0.13,
+    len: 0.035,
+    f: 0,
+    form: [
+      [1150, 5, 1],
+      [2300, 6, 0.5],
+    ],
+    air: 1,
+    v: 0.8,
+  }, // two boards, to scare birds
   chick: { n: [2, 4], gap: 0.16, len: 0.07, f: 3300, bend: [1, 1.12, 0.8], form: [[3400, 2, 1]], air: 0, v: 0.22, soft: true }, // prettier-ignore
   crow: { parts: [[0, 0.16, [0.8, 1, 0.95]], [0.2, 0.14, [1, 1.12, 1]], [0.38, 0.34, [1.15, 1.42, 1.3]], [0.74, 0.75, [1.3, 1.36, 0.78]]], f: 620, form: [[1250, 3, 1], [2600, 3, 0.7]], air: 0.06, v: 0.6 }, // prettier-ignore
   cow: { n: [1, 1], gap: 0, len: 1.7, f: 118, bend: [0.86, 1.12, 0.98, 0.84], form: [[330, 4, 1], [760, 4, 0.45], [2300, 3, 0.06]], air: 0.05, v: 0.95 }, // prettier-ignore
@@ -83,6 +95,7 @@ const CALLS = {
     air: 0.45,
     v: 0.4,
   },
+  quack: { n: [2, 6], gap: 0.2, len: 0.13, f: 300, bend: [1.1, 1, 0.75], form: [[1250, 3, 1], [2500, 3, 0.8]], air: 0.3, v: 0.34 }, // prettier-ignore
   goose: {
     n: [1, 4],
     gap: 0.34,
@@ -96,6 +109,31 @@ const CALLS = {
     air: 0.15,
     v: 0.42,
   },
+  hiss: {
+    n: [1, 1],
+    gap: 0,
+    len: 0.9,
+    f: 0,
+    form: [
+      [2500, 1.1, 1],
+      [5200, 1.4, 0.6],
+    ],
+    air: 1,
+    v: 0.3,
+  }, // a gander's
+  knock: {
+    n: [1, 1],
+    gap: 0,
+    len: 0.05,
+    f: 210,
+    bend: [1.3, 0.8],
+    form: [
+      [420, 2, 1],
+      [1500, 2, 0.5],
+    ],
+    air: 0.3,
+    v: 0.8,
+  }, // horn on horn
   thump: {
     n: [1, 2],
     gap: 0.5,
@@ -107,6 +145,9 @@ const CALLS = {
     v: 1.2,
     soft: true,
   },
+  magpie: { n: [5, 11], gap: 0.082, len: 0.05, f: 1050, bend: [1.15, 1, 0.7], form: [[1900, 2.5, 1], [3300, 3, 0.8]], air: 0.9, v: 0.42 }, // prettier-ignore
+  fox: { n: [1, 3], gap: 1.5, len: 0.85, f: 640, bend: [0.8, 1.25, 1.1, 0.6], shake: [31, 0.1, 0.6], form: [[1300, 3, 1], [2700, 3, 0.8]], air: 0.4, v: 0.55 }, // prettier-ignore
+  heron: { n: [1, 2], gap: 0.7, len: 0.32, f: 250, bend: [1.1, 1, 0.8], shake: [44, 0.22, 0.8], form: [[950, 3, 1], [2100, 3, 0.8]], air: 0.6, v: 0.45 }, // prettier-ignore
   chuck: { n: [4, 9], gap: 0.13, len: 0.05, f: 900, bend: [1.2, 1, 0.6], form: [[1700, 3, 1], [3600, 3, 0.8]], air: 0.5, v: 0.4 }, // prettier-ignore
   squeak: {
     n: [2, 5],
@@ -141,10 +182,11 @@ const read = new WeakMap(); // for each Sound: null while they are fetched, then
 async function fetchAll(sound) {
   read.set(sound, null);
   try {
-    const { VOICES } = await import('./calls-data.js'),
+    const c = sound.ctx,
+      { VOICES } = await import('./calls-data.js'),
       all = {};
     for (const k in VOICES)
-      all[k] = await Promise.all(VOICES[k].map(s => sound.ctx.decodeAudioData(Uint8Array.from(atob(s), x => x.charCodeAt(0)).buffer))); // prettier-ignore
+      all[k] = await Promise.all(VOICES[k].map(s => c.decodeAudioData(Uint8Array.from(atob(s), x => x.charCodeAt(0)).buffer))); // prettier-ignore
     read.set(sound, all);
   } catch (e) {
     console.warn('no voices for the animals', e);

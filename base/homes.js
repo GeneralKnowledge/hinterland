@@ -7,12 +7,14 @@ import { overgrow, leafMat, leafShade } from './climbers.js';
 import { Puffs } from './water.js';
 import { hash, smooth } from './random.js';
 import { YEAR } from './world.js';
+import { plate } from './patches.js';
 import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD } from './stuff.js';
 import { put, stick, rock } from './goods.js';
 import {
   heap,
   of,
   crooked,
+  shifted,
   boards,
   prop,
   door,
@@ -113,7 +115,7 @@ export function house(b, p, o) {
     gone = o.gone ?? 0,
     years = Math.min(1, (o.years ?? 0.25 + 0.7 * H(41)) + gone * 0.5),
     means = gone ? 0 : (o.means ?? 0.15 + 0.6 * H(42)),
-    r = d * (0.52 + 0.12 * seed),
+    r = rises(p),
     at = Math.max(-0.5, Math.min(0.5, seed - 0.5)) * w * 0.35,
     wall = o.burnt ? 0.4 + 0.7 * seed : h * (gone > 0.75 ? 0.75 : 1),
     foot = Math.min(wall, 0.85);
@@ -142,6 +144,35 @@ export function house(b, p, o) {
   crooked(me, how, q =>
     frame(q, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye: o.dye ?? null }),
   );
+}
+// How high the ridge stands over the walls.
+const rises = p => p.d * (0.52 + 0.12 * p.seed),
+  OVER = 0.55, // how far the thatch comes out over the wall
+  THICK = 0.34;
+// The thatch of a house as house() draws it, for whoever works on it. o: as for house(). e: which slope, -1 the front; x: along the ridge; u: 0 at the
+// eaves, 1 at the ridge; out: so far above the straw.
+//   on(e, x, u, out)          that point, [x, y, z] in the frame of the house, wherever the roof has sagged to
+//   lay(b, e, x0, x1, u0, u1, { thick, course, seed })   new straw over the old, b in the same frame. course: 1 bright and new, 0 as old as the rest
+export function roofOf(p, o = {}) {
+  const { w, d, h, seed } = p,
+    H = of(seed),
+    r = rises(p),
+    k = r / (d / 2),
+    how = { seed, years: o.years ?? 0.25 + 0.7 * H(41), means: o.means ?? 0.15 + 0.6 * H(42), W: w, D: d, H: h, top: h + r }, // prettier-ignore
+    at = (e, x, u, t) => [x, h - OVER * k + (r + OVER * k) * u + t, e * (d / 2 + OVER) * (1 - u)];
+  return {
+    half: w / 2 + 0.4,
+    on: (e, x, u, out = 0) => shifted(how, at(e, x, u, THICK + out)),
+    lay(b, e, x0, x1, u0, u1, { thick = 0.07, course = 1, seed: s = 0.5 } = {}) {
+      const A = [at(e, x0, u0, THICK - 0.03), at(e, x1, u0, THICK - 0.03), at(e, x1, u1, THICK - 0.03), at(e, x0, u1, THICK - 0.03)]; // prettier-ignore
+      crooked(
+        b,
+        how,
+        q =>
+        q.hex([...A, ...A.map(c => [c[0], c[1] + thick + 0.03, c[2]])], { mat: THATCH, solid: false, course, seed: s }), // prettier-ignore
+      );
+    },
+  };
 }
 function frame(b, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye }) {
   const no = { solid: false },
@@ -210,7 +241,10 @@ function frame(b, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye })
       back = put(b, (H(95 + i) - 0.5) * w * 0.6, 0, d / 2 - 0.05, Math.PI),
       f = i < 2 ? side : back,
       y = foot + 0.35 + 0.35 * H(100 + i);
-    if (i % 2 === 0) boards(f, 0, y, -0.02, 0.75 + 0.5 * H(105 + i), 0.45 + 0.25 * H(110 + i), H(115 + i));
+    if (i % 2 === 0 && H(135 + i) < 0.55)
+      plate(f, 0, y - 0.3, 0, 0.95 + 0.5 * H(105 + i), 0.72 + 0.3 * H(110 + i), H(115 + i));
+    else if (i % 2 === 0)
+      boards(f, 0, y, -0.02, 0.75 + 0.5 * H(105 + i), 0.45 + 0.25 * H(110 + i), H(115 + i));
     else
       for (const j of [0, 1])
         f.block(0.25 * j, y - 0.25 + 0.1 * j, 0.02, 0.75 - 0.2 * j, 0.55, 0.06 + 0.012 * j, {
@@ -251,9 +285,9 @@ function frame(b, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye })
   ]);
 }
 function roof(b, { w, d, wall, r, ridge, H, gone, bad, seed }) {
-  const over = 0.55,
+  const over = OVER,
     k = r / (d / 2),
-    th = 0.34,
+    th = THICK,
     no = { solid: false },
     n = Math.round(seed * 999),
     // a piece of the slope on side e, from x0 to x1 and from u0 (the eaves) to u1 (the ridge), standing out by `out`
@@ -324,9 +358,10 @@ function roof(b, { w, d, wall, r, ridge, H, gone, bad, seed }) {
       });
   }
 }
+// picked: what is left of a broken one when whoever came by has had it. 1: no wheels, no load, no good boards any more; 2: hardly anything.
 export function cart(b, x, y, z, yaw, o = {}) {
   rough(b, o.seed ?? 0.37, q => wagon(q, x, y, z, yaw, o));
-  if (o.broken) return;
+  if (o.broken || o.picked) return;
   // one side was stove in once, and boarded up
   boards(
     put(b, x, y, z, yaw + ((o.seed ?? 0) < 0.5 ? 1.5708 : -1.5708)),
@@ -366,34 +401,12 @@ function wagon(b, x, y, z, yaw, { broken, picked = 0, load = 0 }) {
     at(u * 0.46, (broken ? 0.2 : 0.62) - u * tip * 0.4, 0, 0.05, 0.3, 1.5, { mat: WOOD, roll: tip });
   for (const u of [-1, 1])
     if (broken && u > 0) at(1.5, 0.02, 0.6, 0.09, 0.9, 0.9, { mat: WOOD, roll: 1.45 });
-    else
-      for (let i = 0; i < 4; i++) {
-        const a = (i * Math.PI) / 4;
-        b.hex(
-          [
-            [-0.05, -0.12],
-            [0.05, -0.12],
-            [0.05, 0.12],
-            [-0.05, 0.12],
-          ]
-            .flatMap(([p, q]) => [[p, q, -0.46]])
-            .concat(
-              [
-                [-0.05, -0.12],
-                [0.05, -0.12],
-                [0.05, 0.12],
-                [-0.05, 0.12],
-              ].map(([p, q]) => [p, q, 0.46]),
-            )
-            .map(([p, q, r]) => {
-              const Y = q * Math.cos(a) - r * Math.sin(a),
-                Z = q * Math.sin(a) + r * Math.cos(a),
-                U = u * 0.54 + p;
-              return [x + U * c + Z * s, y + 0.47 + Y, z - U * s + Z * c];
-            }),
-          { mat: WOOD, solid: false, course: 0 },
-        );
-      }
+    else {
+      // a wheel of boards on its hub
+      const to = U => [x + u * U * c, y + 0.47, z - u * U * s];
+      b.round(to(0.49), to(0.58), 0.47, 0.47, { mat: WOOD, seed: 0.5 + 0.1 * u }, 12);
+      b.round(to(0.58), to(0.67), 0.1, 0.07, { mat: WOOD, caps: 2 }, 6);
+    }
   // the shafts: whoever pulls it walks between them, a hand on each (`cart` in held.js says where)
   for (const u of [-1, 1])
     if (broken) at(u * 0.36, 0.1, -1.35, 0.05, 0.05, 1.4, { mat: WOOD, pitch: 0.1 });
@@ -415,7 +428,7 @@ function wagon(b, x, y, z, yaw, { broken, picked = 0, load = 0 }) {
       0.42,
       0.34,
       0.6,
-      { mat: STRAW, tx: 0.75, tz: 0.8 },
+      { mat: STRAW, course: 0.5, tx: 0.75, tz: 0.8 },
     );
 }
 
@@ -500,6 +513,10 @@ export class Homes {
     this.stage.put(o, at);
     list.push({ o, at });
   }
+  // The same stuff in a room underground, by the light of its lamps.
+  get deep() {
+    return (this.deep_ ??= this.stage.mat(homeV, homeF, { ...this.U, ...this.stage.deepU }, { side: THREE.DoubleSide, defines: { FOLKS: 16, DEEP: 1, WITHIN: 1 } })); // prettier-ignore
+  }
   drop(id) {
     const e = this.shown.get(id);
     if (!e) return;
@@ -551,7 +568,15 @@ export class Homes {
       o.renderOrder = 1;
       on.push(stage.put(o, f.at));
     }
-    const e = { d: { ...d, yaw: d.yaw ?? 0 }, solids: b.solids, rooms: [], on, reach, bare };
+    const e = {
+      d: { ...d, yaw: d.yaw ?? 0 },
+      solids: b.solids,
+      covers: b.covers,
+      rooms: [],
+      on,
+      reach,
+      bare,
+    };
     this.shown.set(id, e);
     return e;
   }

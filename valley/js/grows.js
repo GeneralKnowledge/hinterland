@@ -33,6 +33,16 @@ export function plant(x, z, a, b) {
   return { kind, size, y: y - 0.25 - 0.5 * slope };
 }
 export function growing(stage) {
+  // Close by with petals, and from there on without: nobody can tell, and there are thousands of them.
+  const flowers = {
+    cell: 8,
+    per: 70,
+    size: [0.35, 0.85, 1, -0.03],
+    grows:
+      'want=smoothstep(.76,.86,ny)*(1.-smoothstep(.02,.15,rock+wet))*(1.-smoothstep(.12,.40,wood))*smoothstep(.50,.66,m.y*.6+textureLod(tN,W/330.,0.).x*.45);tint=floor(fract(m.x*3.+r2.y*.35)*4.)/3.;',
+    petal:
+      'if(vU.x+vU.y<.01&&h>.9||h>1.05){vec3 q=vC.x<.2?vec3(.75,.72,.62):vC.x<.5?vec3(.62,.42,.05):vC.x<.8?vec3(.30,.16,.52):vec3(.62,.10,.13);alb=q;}else alb=mix(vec3(.03,.06,.012),vec3(.09,.16,.03),h);',
+  };
   const g = o => new Cover(stage, o),
     meadow =
       'want=smoothstep(.72,.84,ny)*(1.-smoothstep(.07,.17,rock))*(1.-smoothstep(.12,.45,wet))*mix(1.,.30,smoothstep(.25,.6,wood));tall=(.55+.95*m.x)*mix(1.,.62,smoothstep(.2,.6,wood));tint=smoothstep(.35,.75,textureLod(tN,W/257.,0.).x*.7+m2.y*.35);';
@@ -67,21 +77,38 @@ export function growing(stage) {
       geometry: blades({ n: 9, w: 0.035, lean: 0.25, r: 0.4, joints: 2, seed: 0.13 }),
       cell: 8,
       per: 60,
-      reach: [0, 0, 55, 80],
+      reach: [0, 0, 20, 28],
+      size: [1.0, 2.1, 0.8, -0.2],
+      grows:
+        'want=smoothstep(.03,.12,wet)*(1.-smoothstep(.42,.62,wet))*smoothstep(.42,.56,m.y)*.95;tint=.35;',
+    }),
+    reedsFar: g({
+      geometry: blades({ n: 9, w: 0.035, lean: 0.25, r: 0.4, joints: 1, seed: 0.13 }),
+      cell: 8,
+      per: 60,
+      reach: [19, 27, 55, 80],
       size: [1.0, 2.1, 0.8, -0.2],
       grows:
         'want=smoothstep(.03,.12,wet)*(1.-smoothstep(.42,.62,wet))*smoothstep(.42,.56,m.y)*.95;tint=.35;',
     }),
     flowers: g({
+      ...flowers,
       geometry: blades({ n: 5, w: 0.018, lean: 0.4, r: 0.55, joints: 2, seed: 0.41, head: 0.075 }),
-      cell: 8,
-      per: 70,
-      reach: [0, 0, 34, 48],
-      size: [0.35, 0.85, 1, -0.03],
-      grows:
-        'want=smoothstep(.76,.86,ny)*(1.-smoothstep(.02,.15,rock+wet))*(1.-smoothstep(.12,.40,wood))*smoothstep(.50,.66,m.y*.6+textureLod(tN,W/330.,0.).x*.45);tint=floor(fract(m.x*3.+r2.y*.35)*4.)/3.;',
-      petal:
-        'if(vU.x+vU.y<.01&&h>.9||h>1.05){vec3 q=vC.x<.2?vec3(.75,.72,.62):vC.x<.5?vec3(.62,.42,.05):vC.x<.8?vec3(.30,.16,.52):vec3(.62,.10,.13);alb=q;}else alb=mix(vec3(.03,.06,.012),vec3(.09,.16,.03),h);',
+      reach: [0, 0, 11, 16],
+    }),
+    flowersFar: g({
+      ...flowers,
+      geometry: blades({
+        n: 5,
+        w: 0.018,
+        lean: 0.4,
+        r: 0.55,
+        joints: 1,
+        seed: 0.41,
+        head: 0.075,
+        plain: true,
+      }),
+      reach: [10, 15, 34, 48],
     }),
     ferns: g({
       geometry: fronds({ n: 8, w: 0.46, arch: 1 }),

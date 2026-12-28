@@ -41,6 +41,7 @@ export const WORKS = {
     name: 'a fire',
     wood: 1,
     room: 1.4,
+    bare: 1.5, // no grass this far round it, for roofs.js
     quick: true,
     draw(b, k, o) {
       for (let i = 0; i < 8; i++) {
@@ -442,6 +443,7 @@ export const WORKS = {
     name: 'a camp',
     wood: 0,
     room: 6,
+    bare: 5.2,
     draw(b, k, o, h) {
       WORKS.fire.draw(b, 1, {});
       for (const [x, z, yaw] of [
@@ -592,6 +594,7 @@ export class Works {
     else this.hearths.delete(id);
     this.homes.thing(id, { x: o.x, y, z: o.z, yaw: o.yaw }, b, {
       green,
+      bare: k.bare,
       reach: Math.max(roomOf(o) + 2, (o.long ?? 0) / 2 + 3),
     });
     if (!k.door || o.done < 1) return this.doors.drop(id);

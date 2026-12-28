@@ -486,7 +486,7 @@ export class Homes {
     const { eye } = this.stage;
     return Math.hypot(p.at.x - eye.x, p.at.z - eye.z) < this.slight.get(p).r + THIN;
   }
-  thing(id, d, b, { flags = [], green, reach }) {
+  thing(id, d, b, { flags = [], green, reach, bare }) {
     this.drop(id);
     const { stage } = this,
       on = [],
@@ -523,7 +523,7 @@ export class Homes {
       o.renderOrder = 1;
       on.push(stage.put(o, f.at));
     }
-    const e = { d: { ...d, yaw: d.yaw ?? 0 }, solids: b.solids, rooms: [], on, reach };
+    const e = { d: { ...d, yaw: d.yaw ?? 0 }, solids: b.solids, rooms: [], on, reach, bare };
     this.shown.set(id, e);
     return e;
   }

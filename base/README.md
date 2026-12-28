@@ -77,6 +77,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `plan.js` | The sums of a building's outline, however many corners it has: whether it can be built, what is inside, and the roof that fits it, sloping on all sides or with gables. No drawing in it |
 | `shaped.js` | One building from a plan: `{ pts, trees, door, floor, roof, ends, hearth }`. Walls with a foot that reaches the ground, posts or living trees at the corners, straw or turf, hearth and chimney. The plan is all that is kept; the look is worked out from it |
 | `doors.js` | Doors that open and shut and are solid while shut, for whatever stands in `Homes` |
+| `roofs.js` | Where rain and grass stay out: under every roof, whatever its outline; and no grass where a thing says `bare` (a camp, a fire) |
 | `sketch.js` | The sheet on which a building is drawn with a thumb or a mouse. It knows no rules: the game says what is allowed (`judge`) and what it costs |
 | `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
 | `leaf.js` | A page of text over a paused game |
@@ -88,7 +89,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `talk.js` | What somebody says when you stop beside them, all of it true of that world |
 | `fight.js` | Blows that turn to whoever they are meant for (where `people` has `marks`) and step up to them, being hurt, being knocked out and waking up later. Warding off with `guard(on)`, and, given `stops`, drawing a bow with `strike()` and letting go with `loose()`. `st.sword` is what is in the hand, by its number in `arms.js` |
 | `arms.js`, `arrows.js` | Every weapon: what it does, its movements, its shape; and what flies from a bow |
-| `solid.js`, `brawl.js` | Only with `stage.moves`. `solid.js`: somebody's pose as something that can be hit (head, trunk, arms, legs, shield, blade), and a recorded blow as the way its weapon goes, so that what is met first decides what comes of it. `brawl.js`: people who fight: warding, stepping aside, waiting for an opening, taking turns, reeling, being knocked flat, limping, kneeling. `people.js` uses it by itself |
+| `solid.js`, `brawl.js` | Only with `stage.moves`. `solid.js`: somebody's pose as something that can be hit (head, trunk, arms, legs, shield, blade), and a recorded blow as the way its weapon goes, so that what is met first decides what comes of it. `brawl.js`: people who fight: warding, stepping aside, waiting for an opening, taking turns, reeling, being knocked flat, limping, kneeling. `people.js` uses it by itself. Two poses are there for whoever films or writes a scene: `braced { high, far, give, at }` against something larger, `hurt { face, at }` on the ground, dragging themselves backwards |
 | `burst.js` | Sparks or dust where a blow lands |
 | `pad.js` | A game controller: buttons pressed once, the way through menus, a short shake. Every game's title, pause menu and sheets work with one |
 | `flame.js` | A flame on something carried. It lights the land and the rooms about it in a game whose stage is made with `torch: true` |

@@ -176,6 +176,10 @@ export class Solid {
   get high() {
     return this.caps[0].b[1];
   }
+  // Where a blow meant for the head should go: a little above the middle of it.
+  get head() {
+    return along(this.caps[0].a, this.caps[0].b, 0.85);
+  }
 }
 
 // ---- the way a weapon goes in a recorded blow

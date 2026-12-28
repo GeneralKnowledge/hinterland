@@ -22,7 +22,7 @@ export const ALL = 0.7;
 // How loud each loop is at its loudest, and how far it carries.
 export const LOUD = {
     wind: 0.26,
-    leaves: 0.48,
+    leaves: 0.2,
     rain: 0.6,
     crickets: 0.12,
     brook: 0.6,

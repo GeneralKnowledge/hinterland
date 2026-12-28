@@ -102,6 +102,7 @@ export class Traveller {
     this.moves = stage.moves;
     this.yaw = 0;
     this.lean = 0;
+    this.stoop = 0; // how far down under a low roof: walker.js says (low)
     this.tilt = 0;
     this.go = 0;
     this.fast = 0;
@@ -323,6 +324,7 @@ export class Traveller {
   // body: the Walker. under(x, z, y): the height of what a foot would stand on. onPlant(x, z, yaw, side) each time one lands.
   // sit 0..1 kneels; air: off the ground; wind [x, z] in metres a second; slope [dy/dx, dy/dz] underfoot.
   update(dt, p, body, { under, onPlant, sit = 0, air = false, wind = [0, 0], slope = [0, 0], gaze = 0 }) {
+    this.stoop = body.low ?? 0;
     if (Math.hypot(p.x - this.was.x, p.z - this.was.z) > 3 || Math.abs(p.y - this.home.y) > 6)
       this.place(p, this.yaw);
     if (dt <= 0) {
@@ -553,7 +555,8 @@ export class Traveller {
       { fast, go } = this,
       breath = Math.sin(this.clock * 1.5) * (1 - go);
     const bob = -Math.cos(6.2832 * (u - lerp(0.1, 0.36, fast))) * lerp(0.022, 0.04, fast) * go;
-    const own = HIP - lerp(0.012, lerp(0.027, 0.055, fast), go) + bob - 0.6 * sit + 0.004 * breath;
+    const own =
+      HIP - lerp(0.012, lerp(0.027, 0.055, fast), go) + bob - 0.6 * sit - 0.4 * this.stoop + 0.004 * breath;
     // Lower, if a leg would not reach the ground otherwise: never far, and never at once. A leg that is still too short is simply straight.
     let low = 0;
     for (const g of this.feet)
@@ -570,7 +573,7 @@ export class Traveller {
     this.pel = dt ? own - this.low : HIP;
     p = { x: p.x, y: this.ride ?? p.y, z: p.z };
     const S = (this.J ??= {});
-    const lean = this.lean + 0.1 * sit,
+    const lean = this.lean + 0.1 * sit + 0.85 * this.stoop,
       Up = unit(add(add([0, 1, 0], F, Math.tan(lean)), R, this.tilt - 0.03 * q * (1 - fast))),
       hip = (S.hip = add(
         add([p.x, p.y + this.pel, p.z], F, -0.05 * fast - 0.02),
@@ -867,6 +870,8 @@ export class Traveller {
       if (this.held) M.mix(A, M.sample('idle-torch', this.clock, B), 0.85, ARM);
     }
     M.turn(A, UPPER, -Math.max(-0.2, Math.min(0.4, this.lean - (0.045 + 0.17 * fast) * go)));
+    // bent double, but looking where they are going
+    if (this.stoop > 0.01) M.spin(A, UPPER, [1, 0, 0], -1.05 * this.stoop);
     let w = 0,
       legs = 0;
     const act = this.act;

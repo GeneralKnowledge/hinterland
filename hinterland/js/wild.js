@@ -695,7 +695,8 @@ export class Wild {
             this.joined[k] = done + 1;
             b.own = Math.min(1, (b.own ?? 0) + 0.2);
             if (!done) return g.hint(calls ? 'It comes out thin. Two of them turn round. Then somebody answers.' : 'They look at you, and make a little room.', 5); // prettier-ignore
-            const wanted = (ways.guests ?? 0) + b.own > -0.1;
+            // whoever has been sent away from where people live is halfway to being one of them
+            const wanted = (ways.guests ?? 0) + b.own + (g.law.sent ? 0.25 : 0) > -0.1;
             if (wanted && real && !b.in) {
               this.bands.takeIn(b);
               g.hint(this.can(b) ? 'They make room for you as if you had always been there. You could stay, and be as they are.' : 'They make room for you as if you had always been there. You will be welcome at this fire.', 8); // prettier-ignore

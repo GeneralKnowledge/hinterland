@@ -3,12 +3,13 @@
 // in, leaves or is killed there is somebody here. Nothing here is drawn, and everything it remembers is plain data in `s`.
 //
 // s: { day, seed, luck, next, job: what the traveller has said they would do, at: { [site id]: { name, purse, lord, homes: [home], you } } }
-// home: { i: which plot, line, since, built 0..1, coin, store: { crop: n }, has: [], thin, regard, folk: [{ id, name, sex, born }], beds: [{ c, g }], seen }
+// home: { i: which plot, line, since, built 0..1, coin, store: { crop: n }, has: [], thin, regard, milk, cheese: dairy.js, folk: [{ id, name, sex, born }], beds: [{ c, g }], seen }
 // you: { i, since, till, built, wood, beds, name }: a plot the traveller rents
 import { draw, hash } from 'base/random.js';
 import { YEAR } from 'base/world.js';
 import { CROPS } from 'base/garden.js';
 import { BEDS } from '../steading.js';
+import { dairy } from './dairy.js';
 
 export const RENT = 8, // coin a year for a plot
   WAGE = 1, // coin a day for a grown worker on an estate
@@ -334,7 +335,10 @@ export class Farms {
       A.purse -= pay;
       h.coin += pay;
     }
-    if (this.sells(h, day)) this.#market(o, h);
+    const market = this.sells(h, day),
+      cheeses = dairy(o, h, day, market);
+    if (cheeses) this.onCheese?.(o.node.to, cheeses);
+    if (market) this.#market(o, h);
     const want = WANTS.find(w => !h.has.includes(w.id));
     if (want && h.coin >= want.cost + 4) {
       h.coin -= want.cost;

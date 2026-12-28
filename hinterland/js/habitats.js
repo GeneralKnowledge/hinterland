@@ -10,11 +10,14 @@
 //   burrow  one hole, looking out of it; `warren` is the same for all that belong together
 //   hollow  a hole in a dead trunk, y how high              glade   a clearing with cover round it
 //   fallow  tall growth where something small lies hidden   stream  a rock in running water, y its top
+//   pool    deep slow water at the head of a step in a brook, y its surface       fall    where it drops into the next, y the water above
+//   log     a trunk lying over a brook, to be walked on, along its yaw's side      roots   an undercut bank with roots hanging in the water
+//   copse   a worked wood, all of it (copsesNear in weald/js/shire.js)
 // bask, bank and marsh have `warm`, 0..1: how near the desert is.
 import { Things } from 'base/things.js';
-import { KINDS, PADS, DOOR } from 'base/goods.js';
+import { KINDS, PADS, DOOR, SPAN } from 'base/goods.js';
 import { hash, noise } from 'base/random.js';
-import { brook, fen, fensNear, mere } from 'weald/js/shire.js';
+import { brook, copse, copsesNear, fen, fensNear, mere } from 'weald/js/shire.js';
 import { shares, ERG, ASHLAR, WEALD, LAKE } from './lands.js';
 import { sample, out, water } from './map.js';
 import { loneNear } from './lone.js';
@@ -22,7 +25,7 @@ import { loneNear } from './lone.js';
 const CELL = 22, // as things.js has it
   FIVE = 5, // so many cells to a side of what is looked for more widely: warrens, hollow trees, glades
   WIDE = CELL * FIVE,
-  MESH = ['lilies', 'lilies in flower', 'slab', 'boulder1', 'boulder2', 'cobble', 'snag1', 'snag2', 'hollow', 'hole'], // prettier-ignore
+  MESH = ['lilies', 'lilies in flower', 'slab', 'boulder1', 'boulder2', 'cobble', 'snag1', 'snag2', 'hollow', 'hole', 'stool', 'poles', 'over', 'roots'], // prettier-ignore
   TOP = { slab: 0.35, boulder1: 0.44, boulder2: 0.28, cobble: 0.15 };
 const deep = (x, z) => water(x, z) - sample(x, z);
 // Does the water stand still here? Anything else that is wet runs.
@@ -166,10 +169,11 @@ class Places extends Things {
         }
       }
     // brooks are narrow: go to the nearest bit of one instead of hoping to hit it
+    if (w[WEALD] > 0.99) this.#brook(it, i, j, h, free);
     if (w[WEALD] > 0.99)
       for (let k = 0; k < 12; k++) {
         const b = { ...brook((i + h(k, 20)) * CELL, (j + h(k, 21)) * CELL) };
-        if (b.d > 14 || b.w < 0.8 || noise(b.x / 31, b.z / 31, 1612) < -0.2) continue;
+        if (b.d > 14 || b.w < 0.8 || (!b.fall && noise(b.x / 31, b.z / 31, 1612) < -0.2)) continue;
         const a = h(k, 22) * 6.283,
           q = b.w * (0.15 + 1.1 * h(k, 23)),
           x = b.x + Math.cos(a) * q,
@@ -185,6 +189,7 @@ class Places extends Things {
           continue;
         this.#stone(it, x, z, b.level, h(k, 24), h(k, 25), b.w);
       }
+    if (w[WEALD] > 0.99) this.#cut(it, i, j, h, free);
     const at = wet || Math.hypot(X - LAKE.x, Z - LAKE.z) < LAKE.r + 60;
     for (let k = 0; k < (at ? 8 : 1); k++) {
       const x = (i + h(k, 30)) * CELL,
@@ -219,6 +224,65 @@ class Places extends Things {
       )
         // prettier-ignore
         this.#slab(it, x, y, z, h(k, 34), [gx, gz], sun, false);
+    }
+  }
+  // Along a brook: the pools and falls it is made of, a trunk that came down across it, roots where it has eaten into its bank.
+  #brook(it, i, j, h, free) {
+    const inside = (x, z) => Math.floor(x / CELL) === i && Math.floor(z / CELL) === j;
+    let pool = false,
+      fall = false,
+      log = false;
+    for (let k = 0; k < 10; k++) {
+      const x0 = (i + h(k, 40)) * CELL,
+        z0 = (j + h(k, 41)) * CELL,
+        b = { ...brook(x0, z0) };
+      if (b.d > 16 || b.d < 0.3 || b.w < 0.8 || !inside(b.x, b.z) || still(b.x, b.z)) continue;
+      if (this.o.road(b.x, b.z) < 9 || loneNear(b.x, b.z, 14).length) continue;
+      if (b.pool > 0.7 && !pool) {
+        pool = true;
+        this.#offer(it, 'pool', b.x, b.level, b.z, { r: b.w });
+      }
+      if (b.fall > 0.4 && !fall) {
+        fall = true;
+        this.#offer(it, 'fall', b.x, b.level, b.z, { r: b.w });
+      }
+      const far = Math.hypot(x0 - b.x, z0 - b.z),
+        ax = (x0 - b.x) / far, // straight across, towards this side
+        az = (z0 - b.z) / far;
+      if (brook(b.x, b.z).d > 0.6) continue; // seen from so far that this is not its middle after all
+      if (!log && b.w > 1.1 && b.w < 3 && h(0, 42) < 0.16 && free(b.x, b.z, 3)) {
+        // both ends have to lie on the ground, and at one height, or it is no way over
+        const [p, q] = [-1, 1].map(s => sample(b.x + ax * s * (SPAN - 0.8), b.z + az * s * (SPAN - 0.8))),
+          y = (p + q) / 2 + 0.12;
+        if (Math.abs(p - q) < 0.4 && y > b.level + 0.45 && y < b.level + 1.7) {
+          log = true;
+          const yaw = Math.atan2(-az, ax);
+          this.#put(it, 'over', b.x, y, b.z, yaw);
+          this.#offer(it, 'log', b.x, y + 0.3, b.z, { yaw, r: SPAN });
+        }
+      } else if (b.cut > 0.8 && b.pool > 0.1 && h(k, 43) < 0.5) {
+        const x = b.x + ax * (b.w + 0.2),
+          z = b.z + az * (b.w + 0.2);
+        if (!inside(x, z) || !free(x, z, 3.5)) continue;
+        const yaw = Math.atan2(ax, az);
+        this.#put(it, 'roots', x, b.level, z, yaw);
+        this.#offer(it, 'roots', x, b.level, z, { yaw, r: 1.2 });
+      }
+    }
+  }
+  // Where a worked wood was cut last: the stools, and poles waiting for the cart.
+  #cut(it, i, j, h, free) {
+    for (let k = 0; k < 16; k++) {
+      const x = (i + h(k, 50)) * CELL,
+        z = (j + h(k, 51)) * CELL,
+        { c, e, part, open } = copse(x, z);
+      if (!c) return;
+      if (part || e > c.r - 3.5 || open || !free(x, z, 2.6)) continue;
+      const y = sample(x, z),
+        slope = lie(x, z);
+      if (h(k, 52) < 0.09 && Math.hypot(...slope) < 0.2)
+        this.#put(it, 'poles', x, y, z, h(k, 53) * 6.283, slope);
+      else this.#put(it, 'stool', x, y, z, h(k, 53) * 6.283, slope);
     }
   }
   #slab(it, x, y, z, k, slope, sun, wet) {
@@ -325,6 +389,16 @@ export class Habitats {
   near(kind, x, z, r) {
     if (kind === 'marsh')
       return fensNear(x, z, r).map(f => ({ id: f.id, kind, x: f.x, y: f.y, z: f.z, yaw: 0, r: f.r, pool: f.pools[0], warm: warm(f.x, f.z) })); // prettier-ignore
+    if (kind === 'copse')
+      return copsesNear(x, z, r).map(c => ({
+        id: c.id,
+        kind,
+        x: c.x,
+        y: sample(c.x, c.z),
+        z: c.z,
+        yaw: 0,
+        r: c.r,
+      }));
     const l = [];
     for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
       for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++)

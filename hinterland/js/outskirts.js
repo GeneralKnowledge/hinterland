@@ -25,6 +25,7 @@ import { Loners } from './loners.js';
 import { Habitats } from './habitats.js';
 import { Lads } from './lads.js';
 import { Commons } from './commons.js';
+import { OverWater } from './overwater.js';
 
 // ------------------------------------------------------------------ every road there is, whoever's land it runs through
 const valeRows = setting.roads.flatMap(r => {
@@ -244,6 +245,7 @@ export class Outskirts extends Part {
       busy: (x, z) =>
         Math.hypot(x - RING.x, z - RING.z) < RING.flat + 18 || settled(x, z, 46) || nobody.test(x, z),
     });
+    this.over = new OverWater(stage, this.habitats);
     this.lone = new Map();
     this.yards = new Map();
     this.looking = 0;
@@ -513,7 +515,8 @@ export class Outskirts extends Part {
       p.thick = (stack ? 0.95 : e.home ? 0.5 : 0.16) * smooth(0, 0.1, u) * (1 - u);
     }
   }
-  update(dt, { day, playing }) {
+  update(dt, { day, playing, calm }) {
+    this.over.update(dt, { calm });
     const t = this.stage.U.uTime.value,
       { eye } = this,
       all = [...this.lone.values()].sort(

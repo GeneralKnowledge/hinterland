@@ -1,4 +1,5 @@
 // What people make and wear, and the people themselves when there are many of them.
+import { SNOW } from './snow.js';
 import { COMMON, FRAG, SIGNS } from './glsl.js';
 
 // An open hand, the fingers up: below 0 inside it. p: about -1 to 1.
@@ -49,6 +50,7 @@ vec4 glassOf(vec2 uv,float sd,float w){
 `;
 export const homeF = /* glsl */ `
 ${FRAG}
+${SNOW}
 ${LIT}
 ${GLASS}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FOLKS];uniform float uHome;
@@ -174,6 +176,11 @@ void main(){
   if(id<9.5&&abs(id-3.)>.5&&abs(id-6.)>.5&&abs(id-8.)>.5&&vF.z<80.){ // nothing made by hand has a sharp edge: worn round, and catching the light there
     vec2 e=vec2(vF.z-abs(uv.x),min(uv.y,vF.w-uv.y));float r=clamp(.17*min(vF.z*2.,vF.w),.006,.055)*(.6+.8*n2.x);e=1.-clamp(e/r,0.,1.);e*=e;bump+=e*vec2(sign(uv.x),sign(uv.y-.5*vF.w))*.85*near;alb*=1.+.22*max(e.x,e.y)*near;}
   if(id<9.5&&abs(g.y)<.35&&vF.w>1.5)alb*=1.-(.46*exp(-max(vF.w-uv.y,0.)*2.1)+.10*exp(-max(vF.z-abs(uv.x),0.)*2.6))*(1.-.7*in1); // a wall is darker under its eaves
+  #endif
+  #ifndef COATS
+  #ifndef WITHIN
+  if(uSnow.w>0.){float s=snowOn(vP.xz,vP.y+uCam.y,g.y)*(1.-in1);alb=mix(alb,WHITE,s);bump*=1.-.8*s;} // what falls on roofs, walls and stones
+  #endif
   #endif
   n=normalize(n+t*bump.x+b*bump.y);vec3 c=lit(alb,n,g,vP,soft)*(1.-.35*foot*step(id,4.));
   #ifndef COATS

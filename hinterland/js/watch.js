@@ -13,7 +13,7 @@
 //   over(g, w): true once there is nothing more to see, and the next scene comes
 //   own: true: its world is begun anew each time; once: true: after the last beat comes the next scene
 //   end(g, w) }
-// In a beat: T: the hour, as a share of the day from sunrise; left out, time goes on. say: words, or (g, w) => words, asked again and again.
+// In a beat: T: the hour, as a share of the day from sunrise, or (g, w) => hour; left out, time goes on. say: words, or (g, w) => words, asked again and again.
 //   who(g, w): { x, y, z, yaw } of whoever is followed, now, or null while they can't be seen; then the camera looks at `at(g, w)`, a place.
 //   far: metres from them. high: how far above their eyes, in degrees. side: from where, 0 in front of them. secs: how long, 24 if left out.
 //   each(g, w, dt): anything else, each frame. day: it is on that day of the world. card: words between it and the one before.
@@ -272,17 +272,18 @@ export class Watch {
     this.t = 0;
     this.said = -1;
     if (b.day !== undefined) this.until(b.day);
-    if (b.T !== undefined) this.hour(b.T);
+    const T = typeof b.T === 'function' ? b.T(g, this) : b.T;
+    if (T !== undefined) this.hour(T);
     b.set?.(g, this);
     let p = this.#subject();
     if (p) this.go({ x: p.x, z: p.z });
-    if (b.who && b.T !== undefined && !b.who(g, this)) {
+    if (b.who && T !== undefined && !b.who(g, this)) {
       // indoors just now: a little later, if they come out before long
-      for (let k = 1; k < 8 && !b.who(g, this); k++) this.later(b.T + 0.017 * k);
-      if (!b.who(g, this)) this.later(b.T);
+      for (let k = 1; k < 8 && !b.who(g, this); k++) this.later(T + 0.017 * k);
+      if (!b.who(g, this)) this.later(T);
       if ((p = this.#subject())) this.go({ x: p.x, z: p.z });
     }
-    if (b.T !== undefined) g.jumped();
+    if (T !== undefined) g.jumped();
     this.cam = null;
     this.#look(0);
     this.#picture(true);

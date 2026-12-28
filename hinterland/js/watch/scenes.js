@@ -5,6 +5,7 @@ import { YEAR } from 'base/world.js';
 import { hash } from 'base/random.js';
 import { loneNear, churchyards } from '../lone.js';
 import { sites as hamlets } from '../steading.js';
+import { on, said, CALLED, HOST } from '../meetings.js';
 import { LAKE } from '../lands.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
@@ -53,6 +54,31 @@ const alone = (g, { it }) => {
     return `${it.p.name} is ${does}.`;
   },
   home = (g, { it }) => ({ x: it.o.x, z: it.o.z, yaw: it.o.yaw });
+
+// ---------------------------------------------------------------- two people who run into each other (meetings.js)
+const meets = (g, w) => {
+    // the first day on which it happens somewhere by daylight
+    for (let k = 0; k < 6; k++, w.until(w.day + 1)) {
+      const date = Math.floor(g.date());
+      // first those who have a pause in the middle of the day: every house that is looked at takes a second or two
+      const l = ['wheel', 'coal', 'mill', 'hunt', 'fish'].flatMap(k => loneNear(LAKE.x, LAKE.z, 9000).filter(o => o.kind === k && on(o, date))); // prettier-ignore
+      for (const o of l) {
+        w.go({ x: o.x + 6, z: o.z + 6 }, 0.1);
+        const { loners, lone } = g.edge,
+          e = [...lone.values()].find(e => e.o.id === o.id),
+          m = e && loners.meeting(e, date);
+        if (!m || m.at[0] > 0.55) continue;
+        const v = loners.caller(m),
+          h = loners.who(e, HOST[o.kind], g.date());
+        if (v.dead || !h) continue;
+        const part = () => g.date() - date;
+        return { o, e, m, v, h, part, now: () => loners.stands(e, m, part()) };
+      }
+    }
+    return null;
+  },
+  caller = (g, { it }) => ({ ...it.now(), y: g.crowd.list.find(o => o.doing === 'caller')?.y }),
+  where = (g, { it }) => ({ x: it.m.p[0], z: it.m.p[1], yaw: it.o.yaw });
 
 // ---------------------------------------------------------------- somebody of the street in a city, by trade or by how they stand
 const street = (n, fits) => (g, w) => {
@@ -238,7 +264,7 @@ const LIVES = [
       { T: 0.13, secs: 26, who: alone, at: home, far: 6, side: 160, say: 'Then out by a way that was not yesterday’s, so that nothing learns to expect it.' }, // prettier-ignore
       { T: 0.24, secs: 22, who: alone, at: home, far: 11, high: 14, side: 60, say: 'Some days there is nothing at all.' }, // prettier-ignore
       { T: 0.56, secs: 22, who: alone, at: home, say: busy }, // prettier-ignore
-      { T: 0.7, secs: 24, who: alone, at: home, side: 25, say: (g, { it }) => `${it.p.name} sits outside until it is dark. Nobody comes here.` }, // prettier-ignore
+      { T: 0.7, secs: 24, who: alone, at: home, side: 25, say: (g, { it }) => `${it.p.name} sits outside until it is dark. Hardly anybody comes here.` }, // prettier-ignore
     ],
   },
   {
@@ -347,6 +373,18 @@ const LIVES = [
 ];
 
 const MOMENTS = [
+  {
+    id: 'meeting',
+    title: 'Two people run into each other',
+    about: 'Somebody who lives alone, and somebody who comes by. They swap a thing or a word, and part.',
+    once: true,
+    set: meets,
+    beats: [
+      { T: (g, w) => w.it.m.at[0] - 0.008, secs: 17, who: caller, at: where, far: 6, side: 30, say: (g, { it }) => `This is ${it.v.name}, ${CALLED[it.m.s[1]]}. They have come by before, now and then.` }, // prettier-ignore
+      { T: (g, w) => w.it.m.at[0], secs: 54, who: caller, at: where, far: 5, high: 8, side: 75, say: (g, { it }) => { const s = said(it.m, it.part(), it.h.name, it.v.name); return s ? `${it[s.by].name}: “${s.text}”` : ''; } }, // prettier-ignore
+      { T: (g, w) => w.it.m.at[1] + 0.001, secs: 18, who: caller, at: where, far: 7, side: 150, say: (g, { it }) => `That was all. ${it.v.name} goes on, and ${it.h.name} has work to do.` }, // prettier-ignore
+    ],
+  },
   {
     id: 'uprising',
     title: 'Ten shields against fifty peasants',

@@ -60,6 +60,8 @@ is never on the map and nothing says where it is.
   killed in the night with crows on it, its bones for a week after, and the cold fire where a hunter halts. All of it follows from the square and the date.
 - `js/lone.js` says where fishermen, hunters, charcoal burners and millers live, and clears the ground and treads the paths there. `js/loners.js` is who they are and
   what they do all day: `where(e, i, day)` follows from the hour alone. Whoever is killed stays dead (`killed alone` in the ledger), and somebody else moves in 45 days later.
+- `js/meetings.js`: now and then somebody comes by one of them (a hermit, a pedlar, an old soldier), they stand together for a minute, and something changes
+  hands. A new pair is one line in `MET`: the house, who comes, what each carries off, and what is said. To look: `tools/offland.mjs meet`.
 - `js/millpond.js` finds the stretch of brook where a watermill can stand and shapes its ground: the bank, the pond, the way the water goes on.
   `edge(o, x, z)` says how far one is from the water, `rim` where one can walk beside it. `lone.pond` gives `water()` its height, `js/outskirts.js` lays the water
   and turns the wheel, and it turns while `loners.grinds(e, day)`: from soon after sunrise until dusk, as long as somebody lives there to lift the gate.

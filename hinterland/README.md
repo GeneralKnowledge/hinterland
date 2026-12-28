@@ -61,6 +61,7 @@ is never on the map and nothing says where it is.
 - `js/rovers.js` (`g.rovers`, on `base/rovers.js`) is the foxes and wild boar: which warrens have a fox (`earths`), where boar lie up (`sounders`), where they
   turn the ground over in the night after a given day (`feed(e, day)`, which follows from the day alone) and what is seen of it the next morning. A stolen hen goes through `g.yard.eaten()`.
 - `js/herons.js` (`g.herons`, on `base/waders.js`): one heron to a stretch of shore; on the lake it stands where the shoals of `life/fish.js` are nearest to the bank.
+- `js/waterfowl.js` (`g.fowl`, on `base/fowl.js`): where ducks and swans are: `waters()` gives the bays of the lake and the meres, marsh pools, slow pools in brooks, millponds.
 - `js/vultures.js` (`g.vultures`): over the dry lands by day, and down one after another to what has died there; a dozen of them eat the meat off it (`meat`). `aged(id, rest, day)` says
   where an old gazelle has died in the night.
 - `js/lone.js` says where fishermen, hunters, charcoal burners and millers live, and clears the ground and treads the paths there. `js/loners.js` is who they are and

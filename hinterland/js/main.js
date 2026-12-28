@@ -36,6 +36,7 @@ import { Salvage } from './salvage.js';
 import { Crows } from './crows.js';
 import { Herons } from './herons.js';
 import { Vultures } from './vultures.js';
+import { Waterfowl } from './waterfowl.js';
 import { Finds } from './finds.js';
 import { Errands } from './errands.js';
 import { Life } from './life.js';
@@ -178,6 +179,7 @@ join(g, country(g));
 join(g, { rovers: new Foragers(g) }); // foxes and wild boar
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
 join(g, { herons: new Herons(g) }); // one to a stretch of shore, where the fish are
+join(g, { fowl: new Waterfowl(g) }); // ducks and swans on still water
 join(g, { under: floorOf(g, g.woods.things) }); // what lies on the forest floor
 join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey

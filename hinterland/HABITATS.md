@@ -61,6 +61,14 @@ Vultures leave their rocks when the air rises from the warm ground, spread out a
 well before sunset*, gather over a dead animal, come down one by one and leave only bones after some minutes*. An old gazelle dies about one night in five* at each oasis, without the herd growing smaller.
 There are no crows where there are vultures*.
 
+## Ducks and swans
+
+Ducks feed at the surface and tip over in water shallow enough to reach the ground, so they keep to the shallow bays of a lake, marsh pools, millponds and the slow pools of a brook. Only the mother has the
+ducklings with her, in late spring and summer; in winter there are more ducks, from the north. They fly up when somebody is within some 9 m, sooner if in a hurry*, and swim away before that.
+
+Swans live in pairs and are fierce about their water: one pair to a lake*. With young beside them the cob raises his wings, hisses and comes on. Here he never does more than that*, and they do not fly*.
+The young are grey until winter*. Nobody can hunt either yet.
+
 ## The year
 
 `base/foliage.js` says how far on the year is, and everything green is drawn by it. A year is 96 days.
@@ -87,4 +95,6 @@ There are no crows where there are vultures*.
 [Wild boar](https://www.wildlifeonline.me.uk/animals/species/wild-boar) ·
 [Grey heron](https://www.countryfile.com/animal-facts/birds/heron-facts) ·
 [Griffon vulture](https://www.ebsco.com/research-starters/zoology/griffon-vulture) ·
+[Mallard](https://canalrivertrust.org.uk/things-to-do/canal-and-river-wildlife/a-spotters-guide-to-waterway-wildlife/duck/mallard) ·
+[Mute swan](https://www.allaboutbirds.org/guide/Mute_Swan/life-history) ·
 [Trees' small habitats](https://woodlandtrust.org.uk/trees-woods-and-wildlife/habitats/microhabitats/)

@@ -1,9 +1,10 @@
-// Herons (base/waders.js) and vultures (js/vultures.js): that a heron stands and stabs and leaves when somebody comes, and that vultures come down one after another.
+// Herons (base/waders.js), vultures (js/vultures.js), ducks and swans (base/fowl.js): that a heron stands and stabs and leaves when somebody comes, and that vultures come down one after another.
 import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.matchMedia ??= () => ({ matches: false });
 const { Waders, DEEP } = await import('base/waders.js'),
+  { Fowl } = await import('base/fowl.js'),
   { Vultures, aloft, aged } = await import('hinterland/js/vultures.js'),
   { sample } = await import('hinterland/js/map.js'),
   { AT } = await import('hinterland/js/lands.js');
@@ -109,4 +110,61 @@ test('at night there are none, and an old gazelle dies about one night in five',
   let n = 0;
   for (let d = 0; d < 400; d++) n += !!aged('oasis 1', [0, 0], d);
   assert.ok(n > 50 && n < 110, `${n}`);
+});
+
+// A round pond, 1.2 m deep in the middle, dry from 16 m out.
+function pond(p, { year = 0.28, dark = () => 0 } = {}) {
+  seeded();
+  const said = [],
+    f = new Fowl(stage([0, 0]), {}, { h: (x, z) => 0.075 * Math.hypot(x, z) - 1.2, level: () => 0, dark, year: () => year, pools: () => [{ id: 'p', x: 0, z: 0, r: 15, ducks: 0, swans: 0, ...p }] }, { bodies: { draw() {} }, say: w => said.push(w) }), // prettier-ignore
+    run = (t, who, v = 0, each = () => {}) => { for (let i = 0; i < t; i += 0.05) { f.update(0.05, { y: 0, ...who }, v); each(f.shown); } }; // prettier-ignore
+  return { f, said, run };
+}
+const afloat = b =>
+  [b.x, b.y, b.z, b.yaw, b.low, b.look, b.tip].every(Number.isFinite) && Math.hypot(b.x, b.z) < 16;
+test('ducks stay on the water, stand on their heads now and then, fly up from whoever comes near and come back when it is quiet', () => {
+  const { f, said, run } = pond({ ducks: 5 });
+  let upside = 0;
+  run(200, { x: 60, z: 0 }, 0, l => {
+    assert.ok(l.length === 5 && l.every(afloat));
+    upside += l.some(b => b.tip < -1);
+  });
+  assert.ok(upside > 20);
+  const [b] = f.shown;
+  run(4, { x: b.x + 4, z: b.z }, 1.5);
+  assert.ok(said.includes('quack'));
+  assert.equal(f.shown.length, 0);
+  run(150, { x: 60, z: 0 });
+  assert.ok(f.shown.length === 5 && f.shown.every(afloat));
+});
+test('ducklings go behind their mother in a row in summer, and there are none in winter', () => {
+  const { f, run } = pond({ ducks: 2, young: 6 });
+  let row = 0,
+    n = 0;
+  run(120, { x: 40, z: 0 }, 0, l => {
+    const y = l.filter(b => b.kind === 'duckling');
+    n++;
+    row += y.length === 6 && y.every((b, i) => !i || Math.hypot(b.x - y[i - 1].x, b.z - y[i - 1].z) < 0.8);
+  });
+  assert.ok(row / n > 0.85, `${row / n}`);
+  const w = pond({ ducks: 2, young: 6 }, { year: 0.9 });
+  w.run(5, { x: 60, z: 0 });
+  assert.equal(w.f.shown.length, 2);
+});
+test('a pair of swans with young threatens whoever comes close, never leaves the water, and lets be who goes', () => {
+  for (const young of [0, 4]) {
+    const { f, said, run } = pond({ swans: 2, young });
+    run(20, { x: 60, z: 0 });
+    const cob = f.shown[0],
+      who = { x: cob.x + 5, z: cob.z };
+    let up = 0;
+    run(6, who, 0.5, l => {
+      up += l.some(b => b.kind === 'busk');
+      assert.ok(l.every(afloat) && l.length === 2 + young);
+    });
+    assert.equal(up > 20, young > 0);
+    assert.equal(said.includes('hiss'), young > 0);
+    run(8, { x: 60, z: 0 });
+    assert.ok(f.shown.every(b => b.kind !== 'busk'));
+  }
 });

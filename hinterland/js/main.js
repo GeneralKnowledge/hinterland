@@ -37,6 +37,7 @@ import { Errands } from './errands.js';
 import { Life } from './life.js';
 import { Cult } from './hollow/cult.js';
 import { Friends } from './friends.js';
+import { Cinema } from './cinema.js';
 import { START, stops, scenes, tour } from './visit.js';
 import { fresh } from './game/state.js';
 import { join } from './game/join.js';
@@ -232,7 +233,8 @@ const { shell, inside, quality, keep } = g,
             'fell through the floor of a room'
           : !g.weather.held && st.y < sample(st.x, st.z) - 1.2 && 'under the ground',
   });
-join(g, { bench, tester });
+join(g, { bench, tester, cinema: new Cinema(g) });
+join(g, { films: g.cinema });
 
 // ------------------------------------------------------------------ beginning
 const breath = () => new Promise(r => setTimeout(r));

@@ -30,7 +30,7 @@ export function tag(o, s) {
     m = t * 2.5,
     turn = s / 23,
     k = floor(turn),
-    f = smooth(0.25, 0.45, turn - k);
+    f = smooth(0.08, 0.62, turn - k);
   return Array.from({ length: o.n }, (_, i) => {
     // whoever is behind gets in front of the next while they run
     const place = q => (((i + q) % o.n) + o.n) % o.n,

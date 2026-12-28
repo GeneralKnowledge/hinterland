@@ -1,6 +1,7 @@
 // The ground of the forest: one function of place gives its height, how wet or bare it is, and how thickly the trees stand.
 import { noise, smooth, lerp, hash } from 'base/random.js';
 import { Lanes } from 'base/lanes.js';
+import { balk } from 'base/strips.js';
 import { shiresNear, raw, brook, mere, fen, copse } from './shire.js';
 import { laid } from 'base/where.js';
 
@@ -138,7 +139,7 @@ export function own(x, z) {
       if (m > -6) {
         wood *= smooth(0, -6, m);
         if (m > 0 && (L ? L.used[i] : f.used))
-          worn = Math.max(worn, FIELD * smooth(0, 1.2, m + 0.1 * u) * (1 - wild));
+          worn = Math.max(worn, FIELD * smooth(0, 1.2, m + 0.1 * u) * balk(f, a) * (1 - wild));
       }
     });
   }
@@ -182,6 +183,14 @@ export function own(x, z) {
     // as wet as reeds like it, and only the pools too wet for them
     wet = Math.max(wet, lerp(lerp(0.27, 0.1, smooth(f.y - 0.05, f.y + 0.3, g)), 0.95, deep) * smooth(f.r + 2, f.r - 5, fe)); // prettier-ignore
     wood *= smooth(f.r - 4, f.r + 26, fe + 9 * noise(x / 19, z / 19, 41));
+  }
+  // ground that is only damp, near water: too little for reeds or mud, enough for ferns and moss (`wet` up to 0.009, see DAMP in grows.js)
+  if (wet < 0.009) {
+    const n = 9 * noise(x / 21, z / 21, 349);
+    let near = smooth(w + 30, w + 5, bd + n);
+    if (m) near = Math.max(near, smooth(m.r + 42, m.r + 10, e + n));
+    if (f) near = Math.max(near, smooth(f.r + 45, f.r + 8, fe + n));
+    wet = Math.max(wet, 0.009 * near);
   }
   const { c, e: ce, part, open } = copse(x, z);
   if (c && ce < c.r + 12) {

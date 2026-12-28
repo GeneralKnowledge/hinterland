@@ -39,7 +39,7 @@ test('six years in three worlds, and every number is still one', () => {
   for (const seed of [1, 2, 3]) {
     const t = begun(seed, 6 * YEAR);
     assert.equal(wrong(t.s), null);
-    assert.ok(JSON.stringify(t.s).length < 80e3);
+    assert.ok(JSON.stringify(t.s).length < 115e3); // needs.js has 25 of it, the taverns and their guests 10, bands.js 7
     for (const S of Object.values(t.s.sides))
       assert.ok(S.men >= 0 && S.men <= 220 && S.arms >= 0, `${S.men} men, ${S.arms} arms`);
     for (const N of Object.values(t.s.nodes)) for (const k in N.stock) assert.ok(N.stock[k] > -0.001, k);
@@ -149,4 +149,17 @@ test('those who defend their own town do not become soldiers of the city', () =>
   assert.ok(!t.party(p.id) || p.homeward, 'the host is beaten');
   assert.ok(t.ledger.deeds({ kind: 'fight', by: other }, 1).length, 'by the people of the town');
   assert.equal(t.s.sides[other].men, men);
+});
+test('nobody walks up and down a shore for ever', () => {
+  const t = begun(3),
+    at = {};
+  for (let d = 0; d < 300; d++) {
+    t.advance(d);
+    for (const p of t.s.parties) {
+      if (p.kind !== 'walker' && p.kind !== 'patrol') continue;
+      const a = (at[p.id] ??= { x: p.x, z: p.z, d });
+      if (Math.hypot(p.x - a.x, p.z - a.z) > 40) at[p.id] = { x: p.x, z: p.z, d };
+      else assert.ok(d - a.d < 9, `a ${p.kind} near ${Math.round(p.x)}, ${Math.round(p.z)}`);
+    }
+  }
 });

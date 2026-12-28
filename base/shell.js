@@ -278,24 +278,23 @@ export class Shell {
     }
     $('fade').style.opacity = 0;
     g.onclick = () => {
-      onGo?.();
-      this.play();
+      if (onGo?.() !== false) this.play();
     };
     $('again').onclick = () => {
-      onAgain();
-      this.play();
+      if (onAgain() !== false) this.play();
     };
     $('home').textContent = home;
     $('home').onclick = () => {
       if (onHome() !== false) this.play();
-    }; // an onHome that returns false has gone somewhere of its own, such as the title
+    }; // any of the three that returns false has gone somewhere of its own, such as the title or a page to choose from
+  }
+  #shut() {
+    this.sheet?.stop?.();
+    if (this.sheet) this.sheet.el.hidden = true;
+    this.sheet = null;
   }
   play() {
-    if (this.sheet) {
-      this.sheet.stop?.();
-      this.sheet.el.hidden = true;
-      this.sheet = null;
-    }
+    this.#shut();
     $('title').hidden = $('menu').hidden = true;
     this.playing = true;
     document.body.classList.add('play');
@@ -325,6 +324,7 @@ export class Shell {
   // Back to the title, with the game stopped behind it.
   title() {
     if (this.playing) this.pause();
+    this.#shut();
     $('menu').hidden = true;
     $('title').hidden = false;
   }
@@ -334,6 +334,7 @@ export class Shell {
   // Something that takes the whole screen for a while, such as a map, with the game stopped behind it. play() takes it away again. It may have start() and stop().
   aside(o) {
     this.pause();
+    this.#shut();
     $('menu').hidden = $('title').hidden = true;
     this.sheet = o;
     o.el.hidden = false;

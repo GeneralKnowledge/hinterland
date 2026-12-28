@@ -33,6 +33,11 @@ export function hearing(g) {
 
   // Where somebody who calls could be just now.
   scene.place = kind => {
+    if (kind === 'owl' && woods.wild.caller) return woods.wild.caller;
+    if (kind === 'frog') {
+      const f = g.smalls.croaker;
+      if (f) return f;
+    }
     if (kind === 'song' || kind === 'owl') {
       const r = kind === 'owl' ? 110 : 55,
         [t] = grove.tops(st.x, st.z, r, 1);
@@ -69,6 +74,7 @@ export function hearing(g) {
         const f = !room && p.homes?.fire;
         if (f) spots.push({ kind: 'fire', x: f[0], y: f[1], z: f[2], loud: Math.min(1, f[3] ?? 1) });
       }
+    if (!deep && !room) spots.push(...g.edge.spots()); // the water going over at a mill
     if (out) {
       const dx = st.x - LAKE.x,
         dz = st.z - LAKE.z,

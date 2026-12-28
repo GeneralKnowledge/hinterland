@@ -97,7 +97,7 @@ export function frame(g) {
     U.uCover.value.y = Math.max(1200, eye.y + 900); // the higher, the further one sees; and the clouds stay overhead
     if (playing) standing.fade(dt / DAY);
     look.inside += (body.room - look.inside) * (1 - Math.exp(-dt / 1.1));
-    look.sit += ((resting ? 1 : 0) - look.sit) * (1 - Math.exp(-dt * 2.2));
+    look.sit += ((resting || g.life.sits ? 1 : 0) - look.sit) * (1 - Math.exp(-dt * 2.2));
     body.dip *= Math.exp(-dt * 5);
     g.shell.hands.poll(dt);
     look.since += dt;
@@ -106,6 +106,7 @@ export function frame(g) {
     eye.z = st.z;
     eye.y =
       st.y + 1.68 - body.dip - look.sit * 0.78 + Math.abs(Math.sin(body.bob)) * 0.045 - body.slide * 0.1;
+    if (st.savage) eye.y -= 0.7 * smooth(2, 5, Math.hypot(body.vx, body.vz)); // down on one's hands
     eye.yaw = st.yaw + shake * 0.0022 * Math.sin(clock * 23);
     eye.pitch = st.pitch + shake * 0.0022 * Math.sin(clock * 31 + 1);
     eye.roll =
@@ -123,9 +124,23 @@ export function frame(g) {
     const v = Math.hypot(body.vx, body.vz),
       how = { day: date(), playing, rate, mist: air.mist, v, calm: sky.sun.y > 0 ? 1 - 0.8 * air.rain : 0.1 };
     if (playing && !g.flight.on && !inside()) errands.update(dt);
+    if (!inside()) g.life.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
+    if (playing && !inside()) g.creed.update();
+    g.wild.update(dt, { ...how, playing: playing && !g.flight.on && !inside() });
     craft.update(dt, { day: how.day, playing: playing && !g.flight.on && !inside() });
+    g.traps.update(dt, { playing: playing && !g.flight.on && !inside() });
     for (const p of folk())
       if (!deep && (!room || p === vale)) p.update(dt, g.flight.on ? { ...how, playing: false } : how);
+    if (deep || room || g.flight.lift > 250) {
+      g.yard.hide();
+      g.smalls.hide();
+      g.bees.hide();
+    } else {
+      g.haulage.update(dt * Math.min(rate, 3));
+      g.yard.update(dt * Math.min(rate, 3), v);
+      g.smalls.update(dt * Math.min(rate, 3), st, v);
+      g.bees.update(dt * Math.min(rate, 3), st, v);
+    }
     const was = stage.exposure;
     stage.light(now, dt, { inside: Math.max(look.inside, 0.6 * look.shade), storm: air.storm });
     if (deep)
@@ -133,6 +148,7 @@ export function frame(g) {
     else if (room)
       U.uExp.value = stage.exposure = lit += (0.95 * (room.bright ?? 1) - lit) * (1 - Math.exp(-dt * 1.3));
     else lit = 0.02;
+    if (st.savage) U.uExp.value = stage.exposure * (1 + 0.9 * craft.dark()); // eyes that have got used to it
     if (playing) quality.update(dt);
     ways.update(dt);
     if (air.dry > 0 || prints.n) prints.update(dt, (0.6 + 1.2 * air.gust + 40 * air.storm ** 2) * rate);
@@ -152,7 +168,11 @@ export function frame(g) {
       fresh = false;
     }
     if (!inside()) g.tend(1 / 60, false);
-    stage.draw(g.landT, { full, budget: g.shell.hands.resting ? 6 : 2.5, fast: rate > 3 });
+    stage.draw(g.landT, {
+      full,
+      budget: stage.patience ?? (g.shell.hands.resting ? 6 : 2.5),
+      fast: rate > 3,
+    });
   }
   // The hour has jumped: the sky is there at once, and the next picture is a complete one.
   function jumped() {

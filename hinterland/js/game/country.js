@@ -2,6 +2,7 @@
 import { smooth } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
 import { Quality } from 'base/quality.js';
+import { swept } from 'base/things.js';
 import { StormRing } from 'base/stormring.js';
 import { builtNear } from 'desert/js/world.js';
 import { realmsNear, realm, mine as realmAt, SIZE as REALM } from 'ashlar/js/realm.js';
@@ -12,6 +13,8 @@ import { OldDesert } from '../old-desert.js';
 import { Sands, Valley, Forest, DAY } from '../peoples.js';
 import { City } from '../city.js';
 import { Wayfarers } from '../wayfarers.js';
+import { Homesteads } from '../homesteads.js';
+import { tidy } from '../steading.js';
 import { Outskirts, nobody } from '../outskirts.js';
 import { Arena } from '../arena.js';
 
@@ -36,8 +39,9 @@ export function country(g) {
     here = p => p.stage.on,
     villages = () => [sands, vale, woods].filter(here).flatMap(p => p.villages),
     edge = new Outskirts(g, villages, DAY),
+    farms = new Homesteads(g, { day: DAY, roads }),
     arena = new Arena(g, edge.homes, DAY),
-    peopled = [sands, vale, woods, ...cities, roads, edge, arena],
+    peopled = [sands, vale, woods, ...cities, roads, edge, farms, arena],
     folk = () => peopled.filter(here),
     inside = () => old.deep || vale.rooms.now,
     lift = () => (g.flight?.on ? g.flight.lift : 0);
@@ -69,14 +73,15 @@ export function country(g) {
     ]),
     [roads, () => lift() < LOW],
     [edge, () => lift() < 700],
+    [farms, () => lift() < 700],
     [arena, () => arena.on],
     [ring, () => Math.hypot(eye.x - RING.x, eye.z - RING.z) < 5000 + 2 * lift()],
   ]);
   const lands = [...near.keys()];
+  swept.test = tidy;
   // Nobody lives alone right beside a city, a farm on the road or a gang.
   nobody.test = (x, z) =>
     CITIES.some(c => Math.hypot(x - c.x, z - c.z) < c.flat + 25) ||
-    roads.set.nodes.some(n => n.kind === 'farm' && Math.hypot(n.x - x, n.z - z) < 40) ||
     roads.set.lairs.some(l => Math.hypot(l[0] - x, l[1] - z) < 28);
 
   // The country ahead is drawn up a square at a time before anybody gets there: several at once would be felt.
@@ -182,7 +187,8 @@ export function country(g) {
   const crowd = {
     marks(...a) {
       const l = folk().flatMap(p => p.people.marks(...a));
-      return here(woods) ? l.concat(woods.beasts.marks(...a)) : l;
+      l.push(...g.smalls.marks(...a));
+      return here(woods) ? l.concat(woods.beasts.marks(...a), woods.wild.marks(...a)) : l;
     },
     struck(...a) {
       const of = a[4]?.of;
@@ -192,10 +198,23 @@ export function country(g) {
         if (r) return r;
       }
       const b = here(woods) && (!of || of === woods.beasts) && woods.beasts.struck(...a);
+      const w =
+        !b &&
+        ((here(woods) && (!of || of === woods.wild) && woods.wild.struck(...a)) ||
+          ((!of || of === g.smalls) && g.smalls.struck(...a)));
+      if (w) {
+        sound.thud(0.6);
+        return { beast: w };
+      }
       if (b) {
         sound.thud(0.6);
         if (b.fall && b.kind === 'wolf') g.hint('The others will think about that.', 4);
         return { beast: b };
+      }
+      const y = !of && g.yard.struck(...a);
+      if (y) {
+        sound.thud(0.5);
+        return { beast: y };
       }
     },
     warn(mark, ...a) {
@@ -249,6 +268,7 @@ export function country(g) {
         plants.share(share, v);
         for (const p of peopled) p.amount(v);
         ring.amount(v);
+        if (g.under) g.under.amount = v;
         grove.amount = 0.45 + 0.55 * v;
         grove.near = 25 + 28 * v;
         grove.mid = 90 + 65 * v;
@@ -286,9 +306,12 @@ export function country(g) {
     sands,
     vale,
     woods,
+    village: woods.village,
     cities,
     roads,
     edge,
+    commons: edge.commons, // what a village, a crossroads and a city street have for everybody
+    farms,
     habitats: edge.habitats, // near(kind, x, z, r): where an animal of some kind could live
     arena,
     lands,

@@ -1,0 +1,617 @@
+// The homesteads: small farms of families, some by themselves and some on a landlord's ground, where they can be seen, talked to, worked for and
+// bought from. Who lives there and what becomes of them is homesteads/life.js, whether or not anybody is near; where they lie is steading.js;
+// how it looks look.js; where somebody is at this hour days.js; what they say said.js. Here all of that gets a body, and the traveller a hand in it.
+import { Part } from './part.js';
+import { Homes } from 'base/homes.js';
+import { People } from 'base/people.js';
+import { Crops } from 'base/crops.js';
+import { Garden, CROPS, named } from 'base/garden.js';
+import { Leaf } from 'base/leaf.js';
+import { TOUCH } from 'base/stage.js';
+import { bearing } from 'base/world.js';
+import { standing, turn as harvest } from 'base/fieldwork.js';
+import { hash, smooth } from 'base/random.js';
+import { sites, turn, inside, BEDS, PEN } from './steading.js';
+import { road } from './outskirts.js';
+import { Farms, pick, season, RENT, HOUSE } from './homesteads/life.js';
+import { Days } from './homesteads/days.js';
+import { homestead, commons, bedAt, HEAP } from './homesteads/look.js';
+import { Said, goods, list } from './homesteads/said.js';
+
+const TAG = 924,
+  SEEN = TOUCH ? 400 : 540,
+  PLAIN = [0, 8, 9, 10, 11, 14, 5], // what can be dyed at home
+  FINE = [3, 4, 7, 2, 6, 12, 13], // what is bought
+  D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
+  many = (n, a) => `${n} ${a}${n === 1 ? '' : 's'}`,
+  LABEL = {
+    plough: ['Dig the strip', 'shovel-dig'],
+    sow: ['Sow the strip', 'farm-plantseed'],
+    weed: ['Weed the corn', 'fixing-kneeling'],
+    reap: ['Cut the corn', 'farm-harvest'],
+    glean: ['Gather what is left', 'pick-up'],
+  };
+export class Homesteads extends Part {
+  constructor(g, { day, roads }) {
+    super();
+    const stage = (this.stage = g.stage.part());
+    Object.assign(this, {
+      g,
+      roads,
+      name: 'farms',
+      eye: stage.eye,
+      secs: day,
+      shown: new Map(),
+      looking: 0,
+      folk: new Map(),
+    });
+    this.homes = new Homes(stage, { homes: [], sample: g.sample, road });
+    this.garden = new Garden(stage, g.sample, { reach: TOUCH ? 60 : 85 });
+    this.life = new Farms(sites, () => roads.trade);
+    this.life.note = (kind, o, more) => g.ledger.note(kind, this.life.s.day, o.x, o.z, more);
+    // Carrots fill a stomach in town as well as grain does: what is sold there is eaten there.
+    this.life.onSold = (to, crop, n) => {
+      const { stock } = roads.trade.s.nodes[to];
+      if (stock.food < 60) stock.food += 0.2 * n * CROPS[crop].feeds;
+    };
+    this.life.onEnd = () => g.hint('Your year on the plot is over. Somebody else may want it now.', 8);
+    this.days = new Days(this.life, day);
+    this.said = new Said(this.life, o => roads.name1(o.node.to));
+    // The strips, sown and cut like the fields of a village: with a world of their own that says how the place stands.
+    const places = {},
+      sky = { rain: 1 };
+    this.corn = sites.map(o => {
+      places[o.id] = { folk: 'free', blight: 1 };
+      return { id: o.id, x: o.x, z: o.z, wild: 0, fields: o.fields, world: { s: { places, sky } } };
+    });
+    Object.assign(this, { places, sky });
+    this.crops = new Crops(stage, () => this.corn);
+    this.world = {
+      ...roads.world,
+      tag: TAG,
+      s: { ...roads.world.s, people: {}, parties: [], log: [], marks: [], places: {}, roads: {} },
+      age: p => -p.born,
+      strike: (p, hurt) => this.#struck(p, hurt),
+      talk: ({ p }, n) => {
+        const { o, h, who } = p.at,
+          l = this.said.lines(o, h, who);
+        return l[n % l.length];
+      },
+    };
+    this.people = new People(stage, this.homes, { up: (x, z) => stage.clip.h(x, z), clear: () => true }, { day, max: TOUCH ? 26 : 40 }); // prettier-ignore
+    this.people.more = (add, now) => this.#show(add, now);
+    this.homes.also = () => this.#smoke();
+    this.leaf = new Leaf({ title: () => this.title, onShut: () => g.shell.play(), lines: () => this.page() });
+  }
+  // ------------------------------------------------------------------ beginning, saving, days going by
+  begin(seed, state) {
+    this.folk.clear();
+    this.days.clear();
+    this.life.begin(seed, this.g.date(), state);
+    this.#ground();
+    const { trade } = this.roads;
+    trade.needs?.from('homesteads', node => this.life.makes(node));
+  }
+  save() {
+    return this.life.s;
+  }
+  advance() {
+    this.life.advance(this.g.date());
+    this.days.clear();
+    this.#ground();
+  }
+  // Nobody has cleared the plots that are still to be had. True: the ground has to be drawn again somewhere near.
+  #ground() {
+    let near = null;
+    for (const o of sites) {
+      const A = this.life.s.at[o.id],
+        gone = o.plots.map(p => !p.hall && A.you?.i !== p.i && !A.homes.some(h => h.i === p.i));
+      if (o.gone && gone.every((v, i) => v === o.gone[i])) continue;
+      if (o.gone && D(o, this.eye) < 900) near = o;
+      o.gone = gone;
+    }
+    if (near) this.g.redraw([near]);
+  }
+  amount(v) {
+    const r = (this.garden.reach = (TOUCH ? 38 : 50) + 35 * v);
+    this.garden.mat.uniforms.uReachG.value = r;
+  }
+
+  // ------------------------------------------------------------------ what stands there
+  tend(dt, all) {
+    if ((this.looking -= dt) > 0 && !all) return;
+    this.looking = 0.35;
+    const { eye, shown, homes, life, g } = this,
+      day = life.s.day;
+    let left = all ? 99 : 1;
+    this.near = sites.filter(o => D(o, eye) < SEEN + 60).sort((a, b) => D(a, eye) - D(b, eye));
+    const keep = new Set(),
+      put = (id, at, yaw, sig, make, reach) => {
+        keep.add(id);
+        if (shown.get(id) === sig || left < 1) return;
+        left--;
+        shown.set(id, sig);
+        const y = g.sample(at.x, at.z);
+        homes.thing(id, { x: at.x, y, z: at.z, yaw }, make(y), { reach });
+      };
+    for (const o of this.near) {
+      if (D(o, eye) > SEEN && !shown.has('green ' + o.id)) continue;
+      const A = life.s.at[o.id],
+        f = season(day);
+      if (!A.homes.length && !A.you) continue;
+      put(
+        'green ' + o.id,
+        o,
+        0,
+        harvest(day) + (f > 0.68 && f < 0.88 ? 'cut' : ''),
+        () => commons(o, { cut: f > 0.68 && f < 0.88, day }, g.sample),
+        75,
+      );
+      for (const p of o.plots) {
+        const h = p.hall
+          ? { built: 1 }
+          : A.you?.i === p.i
+            ? { ...A.you, you: true }
+            : A.homes.find(h => h.i === p.i);
+        if (!h) continue;
+        const n = h.store ? Object.values(h.store).reduce((a, v) => a + v, 0) : 0,
+          sig = [Math.floor(h.built * 9), h.has?.join('') ?? '', n > 12 ? 2 : +(n > 0), !!h.you].join();
+        put(`${o.id}/${p.i}`, p, p.yaw, sig, y => homestead(p, { ...h, day, few: o.estate && !h.you ? 3 : undefined }, (u, v) => g.sample(...turn(p, u, v)) - y), 15); // prettier-ignore
+      }
+    }
+    for (const id of shown.keys())
+      if (!keep.has(id)) {
+        homes.drop(id);
+        shown.delete(id);
+      }
+    this.#plants();
+  }
+  #plants() {
+    const beds = [];
+    for (const o of this.near) {
+      if (D(o, this.eye) > 160) break;
+      for (const { h, p } of this.#gardens(o))
+        h.beds.forEach((b, i) => {
+          if (b.c) beds.push({ id: `${o.k}/${p.i}/${i}`, ...bedAt(p, i, turn), crop: b.c, grown: b.g, old: b.g >= 1 && (b.old ?? 0) > CROPS[b.c].keeps * 0.6 && !CROPS[b.c].again, high: HEAP }); // prettier-ignore
+        });
+    }
+    this.garden.show(beds);
+  }
+  #gardens(o) {
+    const A = this.life.s.at[o.id],
+      l = A.homes.map(h => ({ h, p: o.plots[h.i] }));
+    if (A.you) l.push({ h: A.you, p: o.plots[A.you.i], you: true });
+    return l;
+  }
+  around(x, z, r) {
+    return this.homes.around(x, z, r);
+  }
+  update(dt, { day, playing }) {
+    const { life, crops, eye } = this;
+    if (Math.floor(day) !== life.s.day) {
+      life.advance(day);
+      this.#ground();
+      const { trade } = this.roads;
+      this.sky.rain = trade.s.sky < 0.6 ? 0.4 : 1;
+      for (const o of sites) this.places[o.id].folk = life.s.at[o.id].homes.length ? 'free' : null;
+    }
+    if ((this.asking = (this.asking ?? 0) - dt) < 0) {
+      this.asking = 40;
+      this.#lords();
+    }
+    crops.update(day);
+    this.world.s.hour = day * 24;
+    this.people.update(dt, day, this.g.st, playing);
+    const part = day % 1,
+      fires = part > 0.6 && part < 0.93 ? (this.near ?? []).slice(0, 3).filter(o => D(o, eye) < 400 && this.places[o.id].folk) : []; // prettier-ignore
+    for (const o of fires) o.fire ??= { x: o.x, y: this.g.sample(o.x, o.z), z: o.z };
+    this.homes.update(dt, day, [], fires.map(o => o.fire), { x: 0.5, y: 0.2 }); // prettier-ignore
+  }
+  // The richest house of a town that has people of its own holds the land there: whoever that is this year.
+  #lords() {
+    const { village } = this.g;
+    if (!village?.ready || !village.richest) return;
+    for (const o of sites) {
+      const r = o.estate && village.richest(o.node.to);
+      if (r) this.life.s.at[o.id].lord = { id: r.id, name: r.name, line: null };
+    }
+  }
+  // From the ridges of the nearest houses, thickest when they cook.
+  #smoke() {
+    const t = this.stage.U.uTime.value,
+      part = this.g.date() % 1,
+      l = this.hearths ?? [];
+    for (const p of this.homes.puffs) {
+      const e = l[Math.floor(p.i / 5)];
+      if (!e) {
+        p.thick = 0;
+        p.y = -999;
+        continue;
+      }
+      const u = (t * 0.045 + (p.i % 5) / 5) % 1;
+      p.x = e.x + 9 * u * u + 0.4 * Math.sin(p.i * 2 + u * 5);
+      p.z = e.z + 4 * u * u;
+      p.y = e.y + u * 10;
+      p.w = 0.4 + u * 2.8;
+      p.h = 0.5 + u * 2.3;
+      p.thick = (part > 0.24 && part < 0.36 ? 0.45 : part > 0.55 && part < 0.8 ? 0.5 : 0.2) * smooth(0, 0.1, u) * (1 - u); // prettier-ignore
+    }
+  }
+
+  // ------------------------------------------------------------------ who is about
+  // Somebody as People wants them. They are made anew each time the game is opened; what lasts is in life.js.
+  #body(o, h, who) {
+    let p = this.folk.get(who.id);
+    if (!p) {
+      const r = q => hash(who.id, q, 1671);
+      p = { id: who.id, name: who.name, sex: who.sex, job: 'farmer', home: null, health: 1, bold: 0.15 + 0.6 * r(1), grudge: {}, parents: [], r: r(2) }; // prettier-ignore
+      this.folk.set(who.id, p);
+      if (this.folk.size > 500) this.folk.clear();
+    }
+    p.at = { o, h, who };
+    p.folk = this.roads.trade.s.nodes[o.id].side;
+    p.born = -this.life.age(who);
+    p.house = h.folk[0]?.id ?? who.id;
+    p.rank = h.has.includes('clothes') ? 0.7 : 0.3;
+    const l = h.has.includes('clothes') ? FINE : PLAIN;
+    p.dye = l[Math.floor(p.r * l.length)];
+    return p;
+  }
+  #show(add, day) {
+    const { eye, life } = this,
+      hearths = [];
+    for (const o of this.near ?? []) {
+      const d = D(o, eye);
+      for (const h of life.s.at[o.id].homes) {
+        if (h.built >= 1 && hearths.length < 6) {
+          const p = o.plots[h.i];
+          hearths.push({
+            x: p.x,
+            y: this.g.sample(p.x, p.z) + p.h + p.d * (0.52 + 0.12 * p.seed) + 0.2,
+            z: p.z,
+          });
+        }
+        if (d > 330 && !life.sells(h, day)) continue;
+        const seller = life.sells(h, day) && this.days.seller(h);
+        for (const who of h.folk) {
+          if (life.age(who) < 3 || (d > 330 && who !== seller)) continue;
+          const at = this.days.where(o, h, who, day);
+          if (at) add(this.world, this.#body(o, h, who), { ...at, doing: at.market ? 'market' : 'farm' });
+        }
+      }
+    }
+    // whoever has gone to market is there, however far off their own house is
+    for (const o of sites) {
+      if (this.near?.includes(o) || D(o, eye) > 1100) continue;
+      for (const h of life.s.at[o.id].homes) {
+        const who = life.sells(h, day) && this.days.seller(h),
+          at = who && this.days.where(o, h, who, day);
+        if (at?.market) add(this.world, this.#body(o, h, who), { ...at, doing: 'market' });
+      }
+    }
+    this.hearths = hearths;
+  }
+  #struck(p, hurt) {
+    const { o, h, who } = p.at,
+      { trade } = this.roads,
+      N = trade.s.nodes[o.id];
+    p.health -= hurt;
+    this.world.wrong(p.folk, -0.25);
+    bearing.of?.wicked(p.health < 0.05 ? 0.2 : 0.05);
+    h.regard = Math.min(h.regard, -0.6);
+    if (p.health > 0.05) return false;
+    N.folk = Math.max(0, N.folk - 1);
+    this.life.killed(o, who.id);
+    this.folk.delete(who.id);
+    const day = Math.floor(this.g.date()),
+      e = this.g.ledger.note('killed', day, o.x, o.z, { by: 'you', to: o.id, name: who.name, w: 2 });
+    p.dead = this.g.date();
+    trade.crime(p.folk, 'you', o.x, o.z, 1.4, {}, e);
+    if (N.folk > 0) trade.want(p.folk, 'you', 1.4, o.x, o.z);
+    return true;
+  }
+
+  // ------------------------------------------------------------------ what the traveller can do there
+  hands(st) {
+    const out = [],
+      { life, g } = this,
+      day = life.s.day;
+    for (const q of this.people.list) {
+      const d = D(q, st);
+      if (d < 2.4 && !q.dead && !q.fray && !this.people.fray.has(q.id)) out.push({ d: d * 0.8 + (this.life.age(q.p.at.who) < 13 ? 0.7 : 0), // somebody grown, if there is one
+          label: `Talk to ${q.p.name}`, stay: true, act: () => this.talk(q.p) }); // prettier-ignore
+    }
+    for (const o of this.near ?? []) {
+      if (D(o, st) > 80) break;
+      const { job } = life.s;
+      for (const { h, p, you } of this.#gardens(o)) {
+        const [x, z] = inside(o, p, st.x, st.z);
+        if (Math.abs(x) > 9 || z < -5 || z > 13) continue;
+        h.beds.forEach((b, i) => {
+          const B = BEDS[i],
+            d = 0.7 + Math.max(0, Math.abs(x - B.x) - B.w / 2) + Math.max(0, Math.abs(z - B.z) - B.d / 2);
+          if (d > 1.6) return;
+          const act = this.#bed(o, h, b, you, job?.site === o.id && job.i === h.i && job);
+          if (act) out.push({ d, ...act });
+        });
+        if (you && h.built < 1 && Math.abs(x) < p.w / 2 + 2 && Math.abs(z) < p.d / 2 + 2)
+          out.push({ d: 1.5, stay: true, label: st.bag.wood >= 1 ? `Build with your wood (${h.wood} of ${HOUSE})` : `A house takes ${HOUSE} wood`, act: () => { // prettier-ignore
+            if (st.bag.wood < 1) return g.hint('Fell a tree, and bring the wood here.', 4);
+            st.bag.wood--;
+            h.wood++;
+            h.built = Math.min(1, h.wood / HOUSE);
+            g.one.play('hammering', { arms: true });
+            g.sound.thud(0.3);
+            this.looking = 0;
+            if (h.built >= 1) g.hint('It has a roof, and it is yours for as long as the plot is.', 6);
+          } }); // prettier-ignore
+      }
+      if (job?.site === o.id && job.field && job.n < job.want) {
+        const f = o.fields.find(f => {
+            const a = (st.x - o.x - f.x) * f.c - (st.z - o.z - f.z) * f.s,
+              b = (st.x - o.x - f.x) * f.s + (st.z - o.z - f.z) * f.c;
+            return Math.abs(a) < f.w && Math.abs(b) < f.d;
+          }),
+          a = f && (st.x - o.x - f.x) * f.c - (st.z - o.z - f.z) * f.s,
+          k = f && LABEL[standing(o, f, day).find(q => Math.abs(q.u - a) <= q.wide / 2)?.work];
+        if (k && (!job.at || Math.hypot(job.at[0] - st.x, job.at[1] - st.z) > 2.2))
+          out.push({ d: 2.2, label: `${k[0]} (${job.n} of ${job.want})`, stay: true, act: () => {
+            job.at = [st.x, st.z];
+            g.one.play(k[1], {});
+            this.#did(job);
+          } }); // prettier-ignore
+      }
+    }
+    return out;
+  }
+  #did(job) {
+    job.n++;
+    if (job.n >= job.want) this.g.hint(`That is enough. ${job.who} will want to pay you.`, 6);
+  }
+  #bed(o, h, b, you, job) {
+    const { g } = this,
+      { st } = g,
+      bag = (st.bag.goods ??= {}),
+      ripe = b.c && b.g >= 1;
+    if (you && !b.c)
+      return {
+        label: 'Sow this bed',
+        stay: true,
+        act: () => this.#open('What to sow', () => this.#sowing(b)),
+      };
+    if (ripe)
+      return {
+        label: you || job ? `Pick the ${b.c}` : `Take the ${b.c}`,
+        act: () => {
+          const got = pick(b);
+          g.one.play('pick-up', {});
+          this.looking = 0;
+          if (job) {
+            h.store[got.what] = (h.store[got.what] ?? 0) + got.n;
+            this.#did(job);
+            return g.hint(`${named(got.what, got.n)}, for the ${h.line}s.`, 4);
+          }
+          bag[got.what] = (bag[got.what] ?? 0) + got.n;
+          if (you) return g.hint(`You have picked ${named(got.what, got.n)}.`, 5);
+          const seen = this.people.list.some(q => !q.dead && q.world === this.world && D(q, st) < 22);
+          this.#stolen(o, h, got, seen);
+        },
+      };
+    if (b.c && (you || job) && !b.w)
+      return {
+        label: `Weed and water the ${b.c}`,
+        stay: true,
+        act: () => {
+          b.w = 1;
+          g.one.play('fixing-kneeling', {});
+          if (job) this.#did(job);
+          else g.hint(`${CROPS[b.c].days * (1 - b.g) > 1.5 ? `About ${Math.ceil((1 - b.g) * CROPS[b.c].days)} days yet, sooner if you water them.` : 'Nearly there.'}`, 4); // prettier-ignore
+        },
+      };
+    return null;
+  }
+  // One rule for whoever takes what somebody else has grown: it is only known if it was seen, but they can count.
+  #stolen(o, h, { what, n }, seen) {
+    const { g } = this;
+    h.regard = Math.max(-1, h.regard - (seen ? 0.5 : 0.12));
+    if (seen) {
+      for (const q of this.life.s.at[o.id].homes) if (q !== h) q.regard = Math.max(-1, q.regard - 0.15);
+      this.world.wrong(this.roads.trade.s.nodes[o.id].side, -0.06);
+      bearing.of?.wicked(0.03);
+      g.ledger.note('stole crops', this.life.s.day, o.x, o.z, {
+        by: 'you',
+        to: o.id,
+        name: `the ${h.line}s`,
+        what,
+        w: 1,
+      });
+    }
+    g.hint(`${named(what, n)[0].toUpperCase()}${named(what, n).slice(1)}. ${seen ? 'Somebody saw you.' : 'Nobody saw you, but they will miss them.'}`, 6); // prettier-ignore
+  }
+  #sowing(b) {
+    const { st } = this.g,
+      day = this.life.s.day,
+      o = this.on;
+    return Object.keys(CROPS).flatMap(c => {
+      const C = CROPS[c],
+        f = season(day),
+        now = f >= C.sow[0] && f <= C.sow[1] && !(o?.dry && !C.dry);
+      return now
+        ? [
+            { act: [`${c[0].toUpperCase()}${c.slice(1)}${st.bag.coin >= 1 ? ', 1 coin for seed' : ''}`, () => {
+              if (st.bag.coin >= 1) st.bag.coin--;
+              Object.assign(b, { c, g: 0, old: 0 });
+              this.looking = 0;
+              this.g.shell.play();
+              this.g.one.play('farm-plantseed', {});
+            }] },
+            { text: '', small: `About ${C.days} days. A bed gives ${named(c, C.gives)}${C.again ? ', and then more every week or two' : ''}, worth ${C.coin * C.gives} coin.` },
+          ]
+        : [];
+    }).concat(season(day) > 0.7 ? [{ text: 'It is too late in the year to sow anything.' }] : []); // prettier-ignore
+  }
+  #open(title, lines) {
+    this.title = title;
+    this.page = lines;
+    this.on = this.near[0];
+    this.g.shell.aside(this.leaf);
+  }
+  talk(p) {
+    this.reply = null;
+    this.#open(p.name, () => this.#talking(p));
+  }
+  #talking(p) {
+    const { o, h, who } = p.at,
+      { life, said, g } = this,
+      { st } = g,
+      A = life.s.at[o.id],
+      bag = (st.bag.goods ??= {}),
+      l = [{ text: this.reply ?? said.hail(o, h, who), small: said.who(o, h, who), mark: h.regard }],
+      again = text => {
+        this.reply = text;
+        this.leaf.start();
+      },
+      act = (label, f) => l.push({ act: [label, f] }),
+      young = life.age(who) < 12,
+      { job } = life.s;
+    if (h.regard < -0.35) {
+      if (st.bag.coin >= 6) act('Give 6 coin for what was taken', () => {
+        st.bag.coin -= 6;
+        h.coin += 6;
+        h.regard += 0.35;
+        again('Well. That is more than I expected from you.');
+      }); // prettier-ignore
+      return l;
+    }
+    if (job && job.site === o.id && job.i === h.i && job.n >= job.want)
+      act('The work is done', () => {
+        delete life.s.job;
+        for (const q of o.estate ? A.homes : [h]) q.regard = Math.min(1, q.regard + (q === h ? 0.2 : 0.08));
+        const from = o.estate ? A.purse : h.coin,
+          pay = Math.min(6, Math.floor(from));
+        if (pay >= 3) {
+          if (o.estate) A.purse -= pay;
+          else h.coin -= pay;
+          st.bag.coin += pay;
+          return again(`So it is. ${many(pay, 'coin')}, and thank you.${o.estate ? ` It comes out of ${said.lord(A)}’s chest, not mine.` : ''}`); // prettier-ignore
+        }
+        const c = Object.keys(h.store).sort((x, y) => h.store[y] - h.store[x])[0],
+          n = c ? life.take(`${o.id}/${h.i}`, c, 6) : 0;
+        if (n) bag[c] = (bag[c] ?? 0) + n;
+        else st.bag.food += 2;
+        again(`We have no coin to give you. Take ${n ? named(c, n) : 'bread for two days'}, please.`);
+      });
+    if (!young && h.built >= 1) {
+      const sale = Object.keys(h.store).map(c => ({ c, n: Math.min(6, life.spare(h, c)) })).filter(x => x.n > 0); // prettier-ignore
+      if (sale.length) l.push({ head: 'For sale' });
+      for (const { c, n } of sale) {
+        const k = Math.max(1, Math.ceil(n * CROPS[c].coin * (h.regard > 0.3 ? 0.7 : 1)));
+        if (st.bag.coin >= k)
+          act(`Buy ${named(c, n)}, ${k} coin`, () => {
+            life.take(`${o.id}/${h.i}`, c, n);
+            h.coin += k;
+            st.bag.coin -= k;
+            bag[c] = (bag[c] ?? 0) + n;
+            again('They were in the ground this morning.');
+          });
+        else l.push({ text: `${named(c, n)}, ${k} coin.` });
+      }
+      l.push({ head: 'Work' });
+      if (!job || job.day < life.s.day)
+        act('Ask if there is work', () => {
+          const beds = h.beds.filter(b => b.c && (b.g >= 1 || !b.w)).length,
+            field = !beds || o.estate;
+          if (field && !o.fields.some(f => standing(o, f, life.s.day).some(q => q.work && q.work !== 'glean'))) return again('There is nothing to do out there just now. Come back in a week or two.'); // prettier-ignore
+          life.s.job = {
+            site: o.id,
+            i: h.i,
+            who: who.name,
+            n: 0,
+            want: field ? 6 : Math.min(4, beds),
+            field,
+            day: life.s.day,
+          };
+          again(field ? `There is work. ${o.estate ? `The big fields, out there: ${said.lord(A)} pays by the day.` : 'Our strip, out there. You will see the others.'} Do six stretches of it and come back to me.` : `Look behind the house. Pick what is ripe and weed the rest, ${many(life.s.job.want, 'bed')}, and come back to me.`); // prettier-ignore
+        });
+      else if (job.n < job.want)
+        l.push({ text: `You are working for ${job.who}: ${job.n} of ${job.want} done.` });
+      if (st.bag.food >= 1 && h.thin > 0.3)
+        act(`Give them some of your food (you have ${Math.floor(st.bag.food)})`, () => {
+          st.bag.food--;
+          h.thin = Math.max(0, h.thin - 0.4);
+          h.regard = Math.min(1, h.regard + 0.15);
+          again('You did not have to do that. Thank you.');
+        });
+      const free = !A.you && !o.estate && o.plots.some(q => !q.hall && !A.homes.some(k => k.i === q.i));
+      if (free) {
+        l.push({ head: 'Ground of your own' });
+        if (st.bag.coin >= RENT)
+          act(`Take the empty plot for a year, ${RENT} coin`, () => {
+            const you = life.rent(o);
+            if (!you) return again('Somebody else has just asked for it.');
+            st.bag.coin -= RENT;
+            h.coin += RENT;
+            this.#ground();
+            this.looking = 0;
+            again('Then it is yours until this day next year. We will dig the beds over for you. The seed you bring yourself.');
+          });
+        else l.push({ text: `There is a plot nobody has. ${RENT} coin for the year, and you dig it yourself.` });
+      } else if (A.you) l.push({ head: 'Ground of your own' }, { text: `You have the plot here for another ${many(A.you.till - life.s.day, 'day')}. A house on it takes ${HOUSE} wood.` }); // prettier-ignore
+    }
+    if (young) return l;
+    l.push({ head: 'The garden' }, { text: said.garden(o, h) }, { head: 'The house' }, { text: said.house(o, h).join(' ') }, { head: 'The place' }, { text: said.place(o) }); // prettier-ignore
+    if (o.estate) l.push({ text: said.hall(o) });
+    return l;
+  }
+  loads() {
+    return goods(this.g.st.bag.goods ?? {});
+  }
+  notes() {
+    const l = [],
+      { job } = this.life.s;
+    if (job && job.day >= this.life.s.day - 1) l.push(job.n < job.want ? `You are working for ${job.who} near ${this.roads.name1(this.life.site[job.site].node.to)}: ${job.n} of ${job.want} done.` : `${job.who} near ${this.roads.name1(this.life.site[job.site].node.to)} owes you for your work.`); // prettier-ignore
+    for (const o of sites) {
+      const { you } = this.life.s.at[o.id];
+      if (!you) continue;
+      const c = [...new Set(you.beds.filter(b => b.c).map(b => b.c))],
+        ripe = [...new Set(you.beds.filter(b => b.c && b.g >= 1).map(b => b.c))];
+      l.push(`You have a plot near ${this.roads.name1(o.node.to)}. ${ripe.length ? `The ${list(ripe)} can be picked.` : c.length ? `You have sown ${list(c)}.` : 'Nothing is sown.'}`); // prettier-ignore
+    }
+    return l;
+  }
+  // The plot the traveller has, and hamlets that have a name: for the map.
+  marks() {
+    return sites.flatMap(o => {
+      const { you, name } = this.life.s.at[o.id],
+        p = you && o.plots[you.i];
+      return [
+        ...(name ? [{ x: o.x, z: o.z, name, mark: 'farm' }] : []),
+        ...(p ? [{ x: p.x, z: p.z, name: 'Your plot', mark: 'home' }] : []),
+      ];
+    });
+  }
+
+  // ------------------------------------------------------------------ for the other parts of the game
+  // Homesteads with some of it to spare, the nearest first: { id, name, x, z, n, cost }. cost: coin for one.
+  has(what, near) {
+    return CROPS[what] ? this.life.has(what, near) : [];
+  }
+  take(id, what, n) {
+    return this.life.take(id, what, n);
+  }
+  give(id, what, n) {
+    return this.life.give(id, what, n);
+  }
+  // The pens there are, for whoever keeps animals in them: { id, name, x, z, yaw, w, d }.
+  pens() {
+    return sites.flatMap(o =>
+      this.life.s.at[o.id].homes
+        .filter(h => h.built >= 1)
+        .map(h => {
+          const p = o.plots[h.i],
+            [x, z] = turn(p, PEN.x, PEN.z);
+          return { id: `${o.id}/${h.i}`, name: `the ${h.line}s`, x, z, yaw: p.yaw, w: PEN.w, d: PEN.d };
+        }),
+    );
+  }
+}

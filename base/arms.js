@@ -4,10 +4,27 @@ import * as THREE from 'base/vendor/three.module.min.js';
 // By number, as st.sword keeps it; numbers are in people's saves, so a new one goes at the end.
 // name, short: what it is called, and what fits on a small button. reach in metres, hit: how hard, and more: by how much that varies.
 // long: metres from the hand to its tip; weight: how much it shakes whoever it hits, 1 for a good blow.
-// both: takes both hands, so no shield. ward: how much of a blow still gets through when it is held up against one (a shield does better).
+// both: takes both hands, so no shield. other: where the second hand may be, in stretches of metres from the first, the point ahead (grips.js). ward: how much of a blow still gets through when it is held up against one (a shield does better).
 // wary: how somebody stands with it when there is trouble. chain: what follows what when one keeps on striking: movement, how long it takes, when it lands,
 // how much harder it is, and whether it sweeps everybody in front. back: how much harder it hits somebody who faces away. blunt: armour is no help against it.
 // shot: it shoots: { draw: seconds until it is ready to let go, full: until it is drawn all the way, speed in metres a second, far, wait: seconds until the next }.
+// What somebody has who has given up everything else: hands and teeth, and a leap from further off than anybody expects. Not one of ARMS: nobody owns it.
+export const JAWS = {
+  name: 'your hands and teeth',
+  short: 'Teeth',
+  long: 0,
+  weight: 0.9,
+  reach: 2,
+  leap: 3.4,
+  hit: 0.34,
+  more: 0.14,
+  ward: 0.9,
+  wary: 'fighting-idle',
+  chain: [
+    ['punch-cross', 0.72, 0.36, 1], // only for where it lands: whoever goes on all fours is drawn leaping
+    ['melee-hook', 0.72, 0.36, 1.25],
+  ],
+};
 export const ARMS = [
   {
     name: 'your bare hands',
@@ -83,6 +100,7 @@ export const ARMS = [
     hit: 0.4,
     more: 0.15,
     both: true,
+    other: [[-0.62, -0.18], [0.2, 0.6]], // prettier-ignore
     ward: 0.45,
     wary: 'polearm-idle',
     chain: [
@@ -100,6 +118,7 @@ export const ARMS = [
     hit: 0.68,
     more: 0.25,
     both: true,
+    other: [[-0.2, -0.1]],
     ward: 0.35,
     wary: 'idle-sword',
     chain: [

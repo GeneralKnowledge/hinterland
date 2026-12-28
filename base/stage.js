@@ -131,6 +131,7 @@ export class Stage extends Frame {
     this.eclipse = 0;
     this.wide = [58, 72];
     this.lift = 0;
+    this.target = null;
     this.ceil = new THREE.WebGLArrayRenderTarget(256, 256, LEVELS, {
       type: THREE.HalfFloatType,
       format: THREE.RGBAFormat,
@@ -204,12 +205,19 @@ export class Stage extends Frame {
       uEmber: u(new THREE.Vector4()),
       uDim: u(new THREE.Vector3(1, 1, 1)),
       uMan: u(new THREE.Vector4()),
+      uRoof: u(null), // roofs.js, for a game that has it: how high the roof is, and where: corner x, z, cells in a metre, cells
+      uRoofAt: u(new THREE.Vector4(0, 0, 0, 0)), // its own 1 at the end would be a roof over everything
       uUnder: u(new THREE.Vector4(0, 0, 26, 1)),
       uCover: u(new THREE.Vector4(0, 1400, 0, 0)),
       uMist: u(new THREE.Vector4(0, 0, 20, 0.2)),
       uCloud: u(0),
       uStormy: u(0),
       uDusk: u(0),
+      uAur: u(0),
+      uHallC: u(new THREE.Vector4()), // the inside of a house near by (hall.js)
+      uHallH: u(new THREE.Vector4(1, 1, 1, 0)),
+      uHallD: u(new THREE.Vector4()),
+      uHallL: u(Array.from({ length: 4 }, () => new THREE.Vector4())),
     };
     Object.assign(this.U, uniforms);
     this.before = []; // called once a frame when the eye is set and before anything is drawn
@@ -485,7 +493,6 @@ export class Stage extends Frame {
           uMoon: u(sky.moon),
           uMoonB: u(1),
           uEcl: u(0),
-          uAur: u(0),
           uHalo: u(0),
         },
         { side: THREE.DoubleSide, depthWrite: false },
@@ -534,6 +541,13 @@ export class Stage extends Frame {
     this.amb ??= [new THREE.Color(), new THREE.Color()];
     this.amb[0].copy(sky.ambUp).multiplyScalar(a);
     this.amb[1].copy(sky.ambSide).multiplyScalar(a);
+    const north = U.uAur.value * sky.night; // the northern lights lie on the land as well
+    if (north > 0)
+      for (const c of this.amb) {
+        c.r += 0.0008 * north;
+        c.g += 0.0062 * north;
+        c.b += 0.0036 * north;
+      }
     U.uAmbUp.value = this.amb[0];
     U.uAmbSide.value = this.amb[1];
     const A = this.amb[0],
@@ -628,7 +642,7 @@ export class Stage extends Frame {
     this.fresh = false;
     casc.forEach((c, i) => this.U.uSO.value[i].set(eye.x - c.at.x, eye.y - c.at.y, eye.z - c.at.z));
   }
-  #fit() {
+  fit() {
     const f = this.fixed,
       w = f?.w ?? innerWidth,
       h = f?.h ?? innerHeight,
@@ -692,7 +706,7 @@ export class Stage extends Frame {
   }
   draw(T, { full = false, budget = 2.5, fast = false } = {}) {
     const { eye: e, U, cam, clip, renderer: r } = this;
-    this.#fit();
+    this.fit();
     clip.update(e.x, e.z, T, budget);
     cam.rotation.set(e.pitch, e.yaw, e.roll);
     cam.position.set(0, 0, 0);
@@ -741,7 +755,7 @@ export class Stage extends Frame {
     this.#shadows(full);
     this.stars.visible = U.uNight.value > 0.01;
     this.stars.material.uniforms.uPx.value = Math.max(1.4, this.size.px * 1.35);
-    r.setRenderTarget(null);
+    r.setRenderTarget(this.target); // null: straight to the screen; otherwise a picture that lens.js develops
     if (!this.warmed) this.#dress();
     r.clear();
     r.render(this.scene, cam);
@@ -834,7 +848,7 @@ export class Stage extends Frame {
     for (const o of hid) o.visible = false;
     if (deep.sky) this.stars.visible = U.uNight.value > 0.01;
     else U.uNight.value = 0;
-    r.setRenderTarget(null);
+    r.setRenderTarget(this.target);
     r.setClearColor(0, 1);
     r.clear();
     r.render(scene, cam);
@@ -872,7 +886,7 @@ export class Stage extends Frame {
       });
     r.setRenderTarget(casc[0].rt);
     r.render(shade, casc[0].cam);
-    r.setRenderTarget(null);
+    r.setRenderTarget(this.target);
     this.fresh = true;
     r.clear();
     r.render(scene, cam);

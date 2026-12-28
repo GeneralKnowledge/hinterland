@@ -2,10 +2,12 @@
 // made into one net out of the roads each land has for itself.
 import { CITIES, LAKE, shares, ERG, WEALD } from './lands.js'; // first, because it tells the lands where they lie
 import { hash } from 'base/random.js';
-import { realm } from 'ashlar/js/realm.js';
-import { shire, meresNear } from 'weald/js/shire.js';
+import { realm, realmsNear } from 'ashlar/js/realm.js';
+import { shire, shiresNear, meresNear, brook } from 'weald/js/shire.js';
+import { glade } from 'weald/js/land.js';
 import { setting as vale, homes as villages } from 'valley/js/folk.js';
 import { sample, out, water, home } from './map.js';
+import { settle, sites } from './steading.js';
 
 const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
   NAMES = [
@@ -35,11 +37,22 @@ const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
   ];
 const cap = s => s[0].toUpperCase() + s.slice(1);
 // Where water runs over a trade road, and which way the road goes there: places for a bridge, all in the forest's near corner.
+// The farms that are one landlord's; all others are families on ground of their own.
+const ESTATES = [
+  'wood:-1,1:2:farm0',
+  'wood:-1,1:1:farm0',
+  'sand:0,1:3:farm1',
+  'sand:0,1:1:farm1',
+  'vale:bridgeend:farm0',
+];
 export const FORDS = [
   { id: 'a', x: -775, z: 4055, long: 9 },
   { id: 'b', x: -960, z: 4756, long: 8 },
 ];
-export function net() {
+// Once, because the homesteads change the ground they stand on, and whoever looked for a place for them again would find another.
+let known = null;
+export const net = () => (known ??= draw());
+function draw() {
   const places = [],
     lines = home.lines.map((l, i) => ({ way: l.way, king: i === 3 || i === 4 }));
   for (const c of CITIES)
@@ -180,6 +193,13 @@ export function net() {
       );
     return v;
   };
+  // Not where the old stones stand: a homestead needs some sixty metres round about.
+  const stones = (x, z) =>
+    [...realmsNear(x, z, 200), ...shiresNear(x, z, 200)].some(o =>
+      o.ruins.some(q => Math.hypot(q.x - x, q.z - z) < (q.r ?? 12) + 52),
+    );
+  // Nor across a brook of the forest, which is easily missed because it is narrower than the steps in which the ground is looked at.
+  const across = (x, z) => shares(x, z)[WEALD] > 0.3 && brook(x, z).d < 34;
   for (const t of near)
     for (let f = 0; f < 2; f++) {
       let best = null,
@@ -210,7 +230,11 @@ export function net() {
           kept.some(o => o !== r && o.way.some(p => D(p, [x, z]) < 40))
         )
           continue;
-        const v = level(x, z) + (shares(x, z)[ERG] > 0.2 ? 50 : 0) + 0.004 * k;
+        const v =
+          level(x, z) +
+          (shares(x, z)[ERG] > 0.2 ? 50 : 0) +
+          0.004 * k +
+          (stones(x, z) || across(x, z) ? 50 : 0);
         if (v < e) {
           e = v;
           best = { r, q, x, z };
@@ -260,8 +284,46 @@ export function net() {
     if (shares(x, z)[WEALD] > 0.5 && out.hue < 0.55) continue;
     lairs.push([Math.round(x), Math.round(z)]);
   }
+  // Where people who have gone to live in the wild could have their fire (base/bands.js): where something came down once and the light got in, level,
+  // dry, off the roads and out of sight of everybody.
+  const glades = [];
+  for (let x = -4000; x < 1200; x += 40)
+    for (let z = 1600; z < 6400; z += 40) {
+      if (glade(x, z) < 0.95 || shares(x, z)[WEALD] < 0.97) continue;
+      if (glades.some(l => D(l, [x, z]) < 420)) continue;
+      const near = Math.min(...nodes.map(o => Math.hypot(o.x - x, o.z - z)));
+      if (near < 430 || near > 2600 || kept.some(r => r.way.some(p => D(p, [x, z]) < 170))) continue;
+      const h = sample(x, z);
+      let ok = true;
+      for (let k = 0; k < 8 && ok; k++) {
+        const X = x + 13 * Math.cos(k * 0.7854),
+          Z = z + 13 * Math.sin(k * 0.7854),
+          y = sample(X, Z);
+        ok = Math.abs(y - h) < 2 && out.hue < 0.4 && water(X, Z) < y - 0.3;
+      }
+      if (ok) glades.push([x, z]);
+    }
+  // Every farm is a few homesteads, or one landlord's estate: at most one to a town, and not everywhere.
+  settle(
+    nodes.filter(n => n.kind === 'farm'),
+    kept,
+    { ground: sample, water },
+    n => ESTATES.includes(n.id),
+    towns,
+  );
+  for (const o of sites) {
+    const n = nodes.find(q => q.id === o.id);
+    Object.assign(n, {
+      folk: Math.min(14, 4.4 * o.plots.length - 3),
+      room: Math.round(4.6 * o.plots.length),
+      hands: 14,
+    });
+    if (o.estate) n.name = `the estate by ${nodes.find(q => q.id === n.to).name}`;
+  }
   return {
     fords: FORDS,
+    glades,
+    sky: 4, // the calendar begins 300 days before the first day of play (START in peoples.js), the moon on it; it comes round every 8
     sides: { throne: { name: 'Meridian', seat: 'meridian' }, free: { name: 'Hartholm', seat: 'hartholm' } },
     nodes,
     roads: kept,
@@ -272,5 +334,9 @@ export function net() {
       ...CITIES.map(c => [c.x, c.z, 255]),
     ],
     names: NAMES,
+    jobs: true,
+    works: true,
+    leaks: true,
+    needs: true,
   };
 }

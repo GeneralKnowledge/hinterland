@@ -313,6 +313,49 @@ export function flesh({ k, wood, leaves }, fine = 1, seed = 0.5) {
     for (let i = 0; i < sides; i++)
       I.push(row[i], row[i + sides + 1], row[i + 1], row[i + 1], row[i + sides + 1], row[i + sides + 2]);
   }
+  // Roots that run out from the foot along the ground and dive under it. Only for kinds that say how many.
+  const own = rng(seed + 0.23); // luck of their own, or the leaves would change with them
+  if (k.roots && fine >= 1)
+    for (let q = 0; q < k.roots; q++) {
+      const a = ((q + 0.25 + 0.5 * own()) / k.roots) * 6.2832,
+        len = k.trunk * (3.2 + 3.4 * own()),
+        bend = (own() - 0.5) * 1.3,
+        thick = k.trunk * (0.2 + 0.1 * own()),
+        rows = [0, 0.1, 0.24, 0.42, 0.68, 1].map(u => {
+          const e = a + bend * u * u + 0.035 * Math.sin(u * 8 + q * 2),
+            d = k.trunk * 0.7 + len * u,
+            w = thick * (1.5 * (1 - u) ** 6 + 1 - 0.75 * u),
+            y = k.trunk * 0.75 * (1 - u) ** 5 + 0.28 - 0.3 * u * u, // a tree stands 0.28 m deep
+            c = V(Math.cos(e), 0, Math.sin(e)),
+            side = V(-c.z, 0, c.x);
+          return [-1.25, -0.72, 0, 0.72, 1.25].map(s =>
+            push(
+              c
+                .clone()
+                .multiplyScalar(d)
+                .addScaledVector(side, s * w)
+                .setY(y + w * (0.4 - 0.95 * s * s)),
+              side
+                .clone()
+                .multiplyScalar(s * 0.9)
+                .add(V(c.x * 0.3, 0.75, c.z * 0.3))
+                .normalize(),
+              [0.07 * s + q * 0.31, 0, -1, 0],
+              [0.6, 0],
+            ),
+          );
+        });
+      for (let i = 0; i < rows.length - 1; i++)
+        for (let s = 0; s < 4; s++)
+          I.push(
+            rows[i][s],
+            rows[i][s + 1],
+            rows[i + 1][s],
+            rows[i][s + 1],
+            rows[i + 1][s + 1],
+            rows[i + 1][s],
+          );
+    }
   const every = Math.round(1 / fine),
     big = fine < 1 ? Math.sqrt(every) * 0.74 : 1;
   leaves.forEach(([c, size, a, old], i) => {
@@ -792,6 +835,40 @@ export class Grove {
       d: { x: t.x, y: t.y, z: t.z, yaw: 0 },
       solids: [{ planes, lo: [-r, -1, -r], hi: [r, 9, r] }],
     };
+  }
+  // The trees within r of a place, as they are planted: { x, y, z, s, yaw, kind }.
+  about(x, z, r) {
+    const L = [];
+    for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
+      for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++)
+        for (const t of this.cells.get(i * 100000 + j)?.list ?? [])
+          if (Math.hypot(t.x - x, t.z - z) < r) L.push(t);
+    return L;
+  }
+  #place(t, v) {
+    const c = Math.cos(t.yaw),
+      s = Math.sin(t.yaw);
+    return { x: t.x + (c * v.x + s * v.z) * t.s, y: t.y + v.y * t.s, z: t.z + (c * v.z - s * v.x) * t.s };
+  }
+  // The trunk of one of them at a height over its foot: where the middle of it is, and how thick it is there.
+  trunk(t, high) {
+    const w = this.bones[t.kind].wood,
+      y = Math.max(0, high) / t.s;
+    let i = 0; // the first seven pieces of wood are the trunk
+    while (i < 6 && w[i][1].y < y) i++;
+    const [a, b, r0, r1] = w[i],
+      k = Math.min(1, Math.max(0, (y - a.y) / (b.y - a.y)));
+    return { ...this.#place(t, a.clone().lerp(b, k)), r: (r0 + (r1 - r0) * k) * t.s };
+  }
+  // A place to sit on one of its boughs, between two heights over its foot: { x, y, z, way: facing outwards }, or null.
+  bough(t, lo, hi, rand = Math.random) {
+    const l = this.bones[t.kind].wood.filter((w, i) => w[4] === 1 && w[2] > 0.035 && w[1].y * t.s > lo && w[1].y * t.s < hi && i % 3 === 1); // prettier-ignore
+    if (!l.length) return null;
+    const [a, b, r0, r1] = l[Math.floor(rand() * l.length)],
+      p = this.#place(t, a.clone().lerp(b, 0.5));
+    p.y += ((r0 + r1) / 2) * t.s * 0.9;
+    p.way = Math.atan2(t.x - p.x, t.z - p.z);
+    return p;
   }
   // Tree tops near a place, for birds. Returns up to n of { x, y, z }.
   // The trees round a place are planted again, because the rule for them has changed there.

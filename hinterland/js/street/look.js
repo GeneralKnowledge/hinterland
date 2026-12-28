@@ -3,10 +3,11 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
 import { WOOD, IRON, STRAW, EARTH, OLD, GLOW } from 'base/homes.js';
-import { put, stick, wheel, sack, bucket, barrel, basket, rag } from 'base/goods.js';
+import { put, stick, sack, bucket, barrel, basket, rag } from 'base/goods.js';
 import { waterV } from 'base/glsl-green.js';
 import { FRAG } from 'base/glsl.js';
-import { rough } from 'base/handmade.js';
+import { rough, heap as earth } from 'base/handmade.js';
+import { THINGS } from 'base/held.js';
 import { hash } from 'base/random.js';
 
 const X = (r, a) => Math.cos(a) * r,
@@ -206,7 +207,7 @@ export class Look {
         r = set.r + (i % 2 ? 1 : -1) * (0.75 + 0.7 * hash(i, 4, 972)),
         k = 0.5 + 0.9 * hash(i, 5, 972),
         p = put(heap, X(r, a), 0, Z(r, a), i);
-      p.block(0, -0.1, 0, 1.0 * k, 0.3 * k, 0.8 * k, { mat: EARTH, ...no, tx: 0.45, tz: 0.4 });
+      earth(p, 0, 0, 0, 0.55 * k, 0.24 * k, hash(i, 6, 972));
       for (let j = 0; j < 4; j++) p.block((hash(i, j, 973) - 0.5) * k, 0.12 * k, (hash(i, j, 974) - 0.5) * 0.7 * k, 0.2, 0.05, 0.08, { mat: [STRAW, WOOD, 15, 20][j], ...no, yaw: j * 1.3, roll: 0.4 }); // prettier-ignore
     }
     this.still = this.mesh(b, this.at);
@@ -247,6 +248,8 @@ export class Look {
   }
   // At each door, what tells whose it is; new when somebody has moved.
   doors() {
+    if (this.signs && --this.wait > 0) return; // once a second is often enough to look
+    this.wait = 60;
     const { life } = this,
       S = life.street,
       { set } = life,
@@ -429,7 +432,7 @@ export class Look {
     }
     S.houses.filter(h => h.home === null).forEach(h => this.one('bed', b => { b.block(0, 0, 0, 1.5, 0.12, 0.75, { mat: STRAW, ...no }).block(0.1, 0.1, 0, 1.2, 0.07, 0.7, rag(8, { yaw: 0.1 })); basket(put(b, 1.05, 0, 0.1)); }, ...this.here(...S.nook(h)), out(S.nook(h)[1]) + 1.57)); // prettier-ignore
     let lamp = 0;
-    for (const { o, more, load, tray, tall = 1 } of people) {
+    for (const { m, o, more, load, tall = 1 } of people) {
       if (!more && !load) continue;
       const f = [-Math.sin(o.yaw), -Math.cos(o.yaw)],
         q = [Math.cos(o.yaw), -Math.sin(o.yaw)],
@@ -438,18 +441,13 @@ export class Look {
           o.y + up * tall,
           o.z + f[1] * ahead + q[1] * right,
         ];
-      if (load === 'grain' || (load && load !== 'wood')) this.one('carried', b => { b.block(0, -0.1, 0, 0.36, 0.17, 0.8, { mat: STRAW, ...no, tx: 1.08, tz: 1.06 }).block(0, 0.07, 0, 0.38, 0.16, 0.84, { mat: STRAW, ...no, tx: 0.55, tz: 0.82 }); }, ...at(-0.06, 0.23, 1.42), o.yaw); // prettier-ignore
-      else if (load) this.one('billets', b => { for (let i = 0; i < 7; i++) b.block((i % 3) * 0.12 - 0.12, 0.1 * Math.floor(i / 3) - 0.05, 0.05 * (i % 2), 0.1, 0.1, 0.95, w); }, ...at(-0.06, 0.23, 1.44), o.yaw); // prettier-ignore
-      if (tray) {
-        const n = Math.min(3, Math.ceil(tray.n / 8));
-        this.one('tray' + n, b => { b.block(0, 0, 0, 0.8, 0.05, 0.5, w).block(0, 0.05, -0.24, 0.8, 0.05, 0.03, w).block(0, 0.05, 0.24, 0.8, 0.05, 0.03, w); for (let i = 0; i < n * 3; i++) loaf(b, -0.27 + 0.27 * (i % 3), 0.06 + 0.1 * Math.floor(i / 6), (Math.floor(i / 3) % 2) * 0.2 - 0.1, 0.2 * i); }, ...at(0.42, 0, 1.0), o.yaw); // prettier-ignore
-      }
-      if (more?.barrow) this.one('barrow', b => { b.block(0, 0.42, 0, 0.62, 0.32, 0.85, { ...w, tx: 1.25, tz: 1.2 }).block(0, 0.7, 0, 0.6, 0.14, 0.8, { mat: EARTH, ...no, tx: 0.5, tz: 0.6 }); wheel(put(b, 0, 0, -0.72), 0.26, 0); for (const x of [-0.33, 0.33]) { stick(b, [x, 0.42, -0.75], [x, 0.72, 0.95], 0.028); stick(b, [x, 0.45, 0.3], [x, 0, 0.4], 0.028); } }, ...(o.go ? at(1.0, 0, 0) : at(0.3, 1.1, 0)), o.yaw); // prettier-ignore
-      if (more?.bucket && !tray) this.one('bucket', b => bucket(b), ...at(0.3, 0.25, 0.5), o.yaw);
+      // what the people hold is drawn with them; this is for whoever plays, and for a barrow that has been set down
+      if (load && !m) load === 'wood' ? this.one('billets', THINGS.armful.build, ...at(0.33, 0, 0.98), o.yaw) : this.one('carried', THINGS.sack.build, ...at(0, 0.21, 1.57), o.yaw); // prettier-ignore
+      if (more?.barrow && !o.go) this.one('barrow', THINGS.barrow.build, ...at(0.9, 1.0, 0), o.yaw);
+      if (more?.bucket && !o.go) this.one('bucket', b => bucket(b), ...at(0.3, 0.25, 0.5), o.yaw);
       if (more?.light && lamp < 2) {
-        const [x, y, z] = at(0.5, -0.36, 1.35);
-        this.one('lantern', b => { b.block(0, 0, 0, 0.17, 0.24, 0.17, { mat: GLOW, ...no }).block(0, 0.24, 0, 0.23, 0.05, 0.23, { mat: IRON, ...no }).block(0, -0.04, 0, 0.23, 0.04, 0.23, { mat: IRON, ...no }); stick(b, [0, 0.55, 0], [0.02, 0.3, 0], 0.008, { mat: IRON, ...no }); stick(b, [0, 0.55, 0], [0, 0.3, 0.75], 0.016); }, x, y, z, o.yaw); // prettier-ignore
-        Object.assign(this.lamps[lamp++], [x - this.at.x, y + 0.12 - this.at.y, z - this.at.z, 0.6, 0.7]);
+        const [x, y, z] = at(0.64, 0.34, 2.0); // where the flame of theirs is (base/held.js)
+        Object.assign(this.lamps[lamp++], [x - this.at.x, y - this.at.y, z - this.at.z, 0.6, 0.7]);
       }
     }
     void OLD;

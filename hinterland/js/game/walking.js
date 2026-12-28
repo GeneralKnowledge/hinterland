@@ -57,9 +57,19 @@ export function walking(g) {
     const wet = wetness(st.x, st.z) > st.y - 0.02,
       dry = air.dry > 0.5;
     sound.step(
-      stone ? 'stone' : wet || rock > (dry ? 0.12 : 0.14) ? 'gravel' : 'sand',
-      wet ? 1.5 : dry ? 1 : 0.8,
-      { jog, up: rise, side },
+      stone
+        ? 'stone'
+        : wet
+          ? 'splash'
+          : dry
+            ? rock > 0.12
+              ? 'gravel'
+              : 'sand'
+            : rock > 0.14
+              ? 'earth'
+              : 'grass',
+      dry || stone ? 0.7 : 1,
+      { jog, up: rise, side, leaves: dry ? 0 : look.shade }, // under trees there are leaves on the ground
     );
     if (st.first && !stone && dry)
       prints.add(
@@ -86,7 +96,7 @@ export function walking(g) {
       ground,
       around,
       onStep,
-      onLand: v => v > 3 && sound.step('sand', 2.2),
+      onLand: v => v > 3 && sound.step(air.dry > 0.5 ? 'sand' : 'grass', 1.8),
       still: g.shell.hands.resting,
     });
     if (vale.rooms.step() || inside() || !stood) return;

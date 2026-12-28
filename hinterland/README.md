@@ -38,6 +38,7 @@ is never on the map and nothing says where it is.
   Everything else is shown for now; later it is meant to be found by going there.
 - `js/outskirts.js` is the country between the places: what lies about in every land (`LISTS`; the busier a road, the more lies beside it), what each
   household keeps in its yard, and the houses and boats of those who live alone. `nobody.test` keeps it off ground where something else has its own things.
+- `js/habitats.js` is where animals could live, and why there: `HABITATS.md`. Marshes themselves are ground, `fenOf` in `weald/js/shire.js`.
 - `js/lads.js` is Dag and Fenn, two friends on the south shore of the lake. What stands there follows from how many days they have been there
   (`after`), what they do from the hour; nothing of it is saved. `lads.direct` lets a film ask for a moment. Their film is `film/lads.js`, its music
   `film/lads_sound.py`; `tools/film.mjs` takes it.
@@ -84,6 +85,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   generations (`js/village/found.js` makes them from the seed) who live by the rules of `lives/README.md` whether anybody looks or not: days that have
   gone by are lived when somebody next asks. `base/world.js` only gives them bodies there (`tended`, `abouts`) and says who was struck or killed.
   `js/village/said.js` puts what one of them knows into their own words. What the traveller does to one of them gets about like any other news.
+  What they come to believe (`lives/faith.js`) can be heard on their page and seen at dawn or dusk, when they gather for it. In their drought no rain falls over the
+  forest, and it rains the day the drought breaks. `g.village.wild()` says who of them has gone to live in the wood for it, and how they look.
   What is not joined: their food and coin, the store `base/world.js` keeps for the same place, and that place in `base/trade.js` are still three.
 - `js/wilds.js` says where in the forest there are bears (one square of 900 m in four, far from houses and the lake, asleep in winter), and brings owls,
   bats and squirrels to wherever the traveller is (`base/wild.js`). A dead bear is remembered in `st.book.wild.bears`; another comes after two years.
@@ -118,7 +121,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 The link is the address with `#k=` and a key on the end. FRIEND's lets somebody walk along; ADMIN's also gives going to anybody, bringing them, looking
 round unseen, and the hour and the weather for all. Without a right key the page is a game for one. `KEPT` names a file for the seed, day and weather.
 
-- Shared: the land, the hour, the weather, and where everybody is, what they hold, and when they strike or sit. The server keeps the hour and the weather.
+- Shared: the land, the hour, the weather, and where everybody is, what they hold and wear, and when they strike, guard or sit. Arrows are not. The server keeps the hour and the weather.
 - NOT shared: people, animals, fights, what has been taken, felled or built, trade, who has died in the cities, desert storms. Each page works those out for itself, from the same seed.
 - A page is believed about where its walker is. That is fine among friends; a game against strangers needs base/net/predict.js on both sides.
 - Time hurries only when everybody rests. Whatever sets `st.T`, `st.night` or `skies` in the admin's page is noticed and passed on; in a friend's it is put back.

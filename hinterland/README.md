@@ -41,8 +41,11 @@ is never on the map and nothing says where it is.
 - `js/lads.js` is Dag and Fenn, two friends on the south shore of the lake. What stands there follows from how many days they have been there
   (`after`), what they do from the hour; nothing of it is saved. `lads.direct` lets a film ask for a moment. Their film is `film/lads.js`, its music
   `film/lads_sound.py`; `tools/film.mjs` takes it.
-- `js/lone.js` says where fishermen and hunters live, and clears the ground and treads the paths there. `js/loners.js` is who they are and
+- `js/lone.js` says where fishermen, hunters, charcoal burners and millers live, and clears the ground and treads the paths there. `js/loners.js` is who they are and
   what they do all day: `where(e, i, day)` follows from the hour alone. Whoever is killed stays dead (`killed alone` in the ledger), and somebody else moves in 45 days later.
+- `js/commons.js` (`g.commons`) is what a place has for everybody: oven, dovecote, stocks, pound, hay, scarecrows, signposts where roads part, what
+  the cities' notice boards say, and the bells at dusk (`DUSK`). `near(kind, x, z, r)` says where any of it stands; `'hives'` is room kept for some.
+  `js/streets.js` puts signs, fountains, latrines, dyed cloth, carts and boards in a city's streets. The things themselves are in `base/oldways.js`.
 - `js/main.js` puts the game together, and `js/game/` holds what the lands share: see "Who keeps what".
 
 ## Who keeps what
@@ -125,7 +128,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 The link is the address with `#k=` and a key on the end. FRIEND's lets somebody walk along; ADMIN's also gives going to anybody, bringing them, looking
 round unseen, and the hour and the weather for all. Without a right key the page is a game for one. `KEPT` names a file for the seed, day and weather.
 
-- Shared: the land, the hour, the weather, and where everybody is, what they hold, and when they strike or sit. The server keeps the hour and the weather.
+- Shared: the land, the hour, the weather, and where everybody is, what they hold and wear, and when they strike, guard or sit. Arrows are not. The server keeps the hour and the weather.
 - NOT shared: people, animals, fights, what has been taken, felled or built, trade, who has died in the cities, desert storms. Each page works those out for itself, from the same seed.
 - A page is believed about where its walker is. That is fine among friends; a game against strangers needs base/net/predict.js on both sides.
 - Time hurries only when everybody rests. Whatever sets `st.T`, `st.night` or `skies` in the admin's page is noticed and passed on; in a friend's it is put back.

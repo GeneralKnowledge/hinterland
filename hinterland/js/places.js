@@ -256,7 +256,17 @@ export class Places {
     return p.plan.spots.berth.map((q, i) => {
       const [x, z] = this.world(p, q.x, q.z),
         m = city.folk[[704, 420, 431, 442, 453][i] ?? 460 + i];
-      return { id: `${city.name}:stall:${i}`, x, y: p.d.y, z, yaw: p.yaw, w: 2.1, d: 2.7, owner: { name: m.p.name, id: m.p.id }, city: city.name };
+      return {
+        id: `${city.name}:stall:${i}`,
+        x,
+        y: p.d.y,
+        z,
+        yaw: p.yaw,
+        w: 2.1,
+        d: 2.7,
+        owner: { name: m.p.name, id: m.p.id },
+        city: city.name,
+      };
     });
   }
 

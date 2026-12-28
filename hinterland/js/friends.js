@@ -7,8 +7,10 @@ import { Figure } from 'base/figure.js';
 import { Signs } from 'base/fly.js';
 import { WIND } from 'base/dunes.js';
 import { FRAG } from 'base/glsl.js';
+import { ARMS } from 'base/arms.js';
 import { about } from './atlas.js';
 import { DAY } from './peoples.js';
+import { CLOTHES, looks } from './wares.js';
 
 const SIT = 1,
   AIR = 2,
@@ -17,6 +19,8 @@ const SIT = 1,
   AWAY = 16,
   KNEEL = 32,
   ROBE = 64,
+  SHIELD = 128,
+  GUARD = 256,
   SEEN = 350,
   DRAWN = 4; // flags; how far off a figure is still drawn, and how many are
 const CLOTH = [
@@ -198,12 +202,23 @@ export class Friends {
     if (at) this.#moved(q, at, this.clock.now(performance.now() / 1000));
   }
   #moved(p, at, now) {
-    const [x, y, z, yaw, gaze, bits, sword, room, rx, ry, rz] = at,
+    const [x, y, z, yaw, gaze, bits, sword, room, rx, ry, rz, worn = ''] = at,
       [X, Y, Z] = room ? [rx, ry, rz] : [x, y, z];
     if (p.at && (p.at[7] !== room || Math.hypot(X - p.line.b.x, Z - p.line.b.z) > 40)) p.line = new Theirs();
     p.line.heard(now, { x: X, y: Y, z: Z, yaw });
     if (bits & STRIKE && !(p.bits & STRIKE)) p.struck = true;
-    Object.assign(p, { at, bits, gaze, sword });
+    if (worn !== p.worn || (bits ^ p.bits) & ROBE) p.look = this.#look(worn, !!(bits & ROBE));
+    Object.assign(p, { at, bits, gaze, worn, sword: ARMS[sword] ? sword : 0 });
+  }
+
+  // What somebody wears, from what #at says of it; anything not known here is what everybody starts in.
+  #look(worn, cult) {
+    const [cloak, tunic, head, wear, coat] = worn.split(' '),
+      known = (k, id) => (Object.hasOwn(CLOTHES[k], id) ? id : Object.keys(CLOTHES[k])[0]),
+      dress = { cloak: known('cloak', cloak), tunic: known('tunic', tunic), head: known('head', head) },
+      { robe } = this.cult,
+      l = looks({ dress, wear: +wear || 0, coat: coat === '1', cult });
+    return cult ? { ...l, cloth: [robe.r, robe.g, robe.b] } : l;
   }
 
   // ---------------------------------------------------------------- what is said
@@ -237,12 +252,15 @@ export class Friends {
         (fight.t < 0.3 ? STRIKE : 0) |
         (busy ? AWAY : 0) |
         (this.cult.kneeling ? KNEEL : 0) |
-        (st.cult ? ROBE : 0),
+        (st.cult ? ROBE : 0) |
+        (st.shield ? SHIELD : 0) |
+        (Math.max(fight.shut ?? 0, fight.up) > 0.5 ? GUARD : 0),
       st.sword,
       room,
       n(st.x),
       n(st.y),
       n(st.z),
+      [st.dress.cloak, st.dress.tunic, st.dress.head, st.wear, +!!st.coat].join(' '),
     ];
   }
   join() {
@@ -375,7 +393,7 @@ export class Friends {
       let f = figures.find(f => f.p === p) ?? figures.find(f => !f.p);
       if (!f) figures.push((f = this.#figure()));
       f.p = p;
-      f.wear(p.bits & ROBE ? this.cult.robe : null);
+      if (f.look !== p.look) f.dress((f.look = p.look));
       const room = mine ? stage.deep : null;
       f.into(room);
       if (p.struck) {
@@ -389,7 +407,16 @@ export class Friends {
         flat = d >= 60;
       f.update(
         dt,
-        { ...q, yaw: o.yaw, gaze: p.gaze, sit: p.bits & SIT, air, sword: p.sword },
+        {
+          ...q,
+          yaw: o.yaw,
+          gaze: p.gaze,
+          sit: p.bits & SIT,
+          air,
+          sword: p.sword,
+          shield: p.bits & SHIELD,
+          guard: p.bits & GUARD,
+        },
         {
           under: flat ? () => q.y : (x, z, y) => this.body.under(x, z, y, g, things),
           wind: mine ? [0, 0] : WIND.map(v => v * (1 + 6 * this.g.air.gust * this.g.air.dry)),

@@ -17,6 +17,7 @@ import { SWORD, SPEAR } from 'base/arms.js';
 import { arm } from './wares.js';
 import { Places } from './places.js';
 import { crooked, door as planks, shutters, boards, board, keepsakes } from 'base/handmade.js';
+import { streets } from './streets.js';
 
 const TAU = Math.PI * 2,
   wrap = a => a - TAU * Math.round(a / TAU),
@@ -564,7 +565,8 @@ function* build(list, CITY, kind, places) {
       { into: C },
     );
   }
-  return { sectors: S, middle: C, doors };
+  const stand = streets({ thing, rise, doors, kind });
+  return { sectors: S, middle: C, doors, stand };
 }
 
 // ------------------------------------------------------------------ who lives there
@@ -1090,6 +1092,10 @@ export class City extends Part {
     const b = yield* build(this.things, this.at, this.kind, this.places),
       CITY = this.at;
     this.doors = b.doors;
+    this.stand = b.stand; // what stands in the streets: [{ r, a, what }]
+    this.boards = b.stand
+      .filter(o => o.what === 'board')
+      .map(({ r, a }) => ({ x: CITY.x + X(r, a), z: CITY.z + Z(r, a) }));
     const put = (m, casts = true) => {
       const o = new THREE.Mesh(m.geometry(), this.homes.mat);
       o.renderOrder = 1;

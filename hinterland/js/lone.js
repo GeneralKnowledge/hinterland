@@ -1,9 +1,11 @@
-// Where those live who live by themselves: fishermen round every lake, hunters off in the woods with a path of their own to the road, and a healer.
+// Where those live who live by themselves: fishermen round every lake, hunters off in the woods with a path of their own to the road, a healer,
+// charcoal burners, and the windmills outside the villages with whoever keeps them.
 // Only where, and how the ground is there: outskirts.js builds them and says what they do all day. The ground asks this file (map.js), and
 // this file asks the ground as it was before anybody lived there, through `ask`, so neither has to wait for the other.
 import { far } from 'base/lanes.js';
 import { hash, noise, smooth, lerp } from 'base/random.js';
 import { shire, mereOf, mere, mine, brook, SIZE } from 'weald/js/shire.js';
+import { WIND } from 'base/dunes.js';
 import { LAKE } from './lands.js';
 
 export const ask = { ground: null, water: null, road: null, ways: null, wood: null, apart: null }; // map.js fills this in
@@ -216,8 +218,94 @@ function within(i, j) {
     const c = apart(o, l);
     if (c) l.push(c);
   }
+  // Those who were here before keep their places: what comes below only fills in between them.
+  const c = coal(i, j, o, l);
+  if (c) l.push(c);
+  l.push(...o.places.map((p, k) => mill(p, k, o, l)).filter(Boolean));
   known.set(key, l);
   return l;
+}
+// How uneven the ground is within r of a place.
+function rough(x, z, y, r) {
+  let v = 0;
+  for (let q = 0; q < 8; q++)
+    v = Math.max(v, Math.abs(ask.ground(x + r * Math.cos(q * 0.785), z + r * Math.sin(q * 0.785)) - y));
+  return v;
+}
+const wet = (x, z, by) => {
+  const { m, e } = mere(x, z);
+  return brook(x, z).d < by || (m && e < m.r + by);
+};
+// A charcoal burner wants thick wood, and a road near enough to carry sacks to.
+function coal(i, j, o, l) {
+  if (hash(i, j, 1431) > 0.8) return null;
+  for (let t = 0; t < 70; t++) {
+    const x = (i + 0.06 + 0.88 * hash(i * 61 + t, j, 1432)) * SIZE,
+      z = (j + 0.06 + 0.88 * hash(i, j * 61 + t, 1433)) * SIZE,
+      r = ask.road(x, z);
+    if (r < 30 || wet(x, z, 30) || ask.apart(x, z) < 60 || ask.wood(x, z) < 0.75) continue;
+    if (o.places.some(p => D(p.x, p.z, x, z) < 190) || o.ruins.some(q => D(q.x, q.z, x, z) < q.r + 45))
+      continue;
+    if (l.some(e => D(e.x, e.z, x, z) < 230)) continue;
+    const y = ask.ground(x, z);
+    if (rough(x, z, y, 9) > 2) continue;
+    const c = {
+      id: `coal ${i},${j}`,
+      kind: 'coal',
+      x,
+      z,
+      y,
+      yaw: 6.283 * hash(i, j, 1434),
+      k: Math.floor(1e4 * hash(Math.round(x), Math.round(z), 1435)),
+      clear: 13,
+      trod: 8,
+      flat: 9,
+      trail: null,
+    };
+    trail(c);
+    if (c.trail) return c;
+  }
+  return null;
+}
+// A windmill stands on the highest open ground near a village, facing the wind. Birchholt has a miller, so it has a mill.
+function mill(p, k, o, l) {
+  if (!p.folk || (p.id !== NEAR && hash(Math.round(p.x), Math.round(p.z), 1436) > 0.6)) return null;
+  let best = null,
+    worth = -1e9;
+  for (let t = 0; t < 90; t++) {
+    const a = t * 2.4 + 6 * hash(Math.round(p.x), t, 1437),
+      d = 74 + 0.6 * t,
+      x = p.x + Math.cos(a) * d,
+      z = p.z + Math.sin(a) * d;
+    if (ask.road(x, z) < 15 || wet(x, z, 20) || ask.apart(x, z) < 40) continue;
+    if (p.fields.some(f => D(p.x + f.x, p.z + f.z, x, z) < Math.max(f.w, f.d) + 13)) continue;
+    if (
+      o.places.some(q => q !== p && D(q.x, q.z, x, z) < 90) ||
+      o.ruins.some(q => D(q.x, q.z, x, z) < q.r + 25)
+    )
+      continue;
+    if (l.some(e => D(e.x, e.z, x, z) < 70)) continue;
+    const y = ask.ground(x, z),
+      e = rough(x, z, y, 6),
+      v = y - 2.5 * e - 6 * ask.wood(x, z);
+    if (e < 1.6 && dry(x, z, 1) && v > worth) [best, worth] = [{ x, z, y }, v];
+  }
+  if (!best) return null;
+  const c = {
+    id: 'mill ' + p.id,
+    kind: 'mill',
+    of: p.id,
+    ...best,
+    yaw: 0,
+    k: Math.floor(1e4 * hash(Math.round(best.x), Math.round(best.z), 1438)),
+    clear: 20,
+    trod: 4.5,
+    flat: 5,
+    trail: null,
+  };
+  trail(c);
+  c.yaw = Math.atan2(WIND[0], WIND[1]);
+  return c;
 }
 // The way feet have made from the door to the nearest road, if that is not too far and there is no water between.
 function trail(c) {

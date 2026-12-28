@@ -2,7 +2,8 @@
 import './hooks.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { Mason } = await import('base/blocks.js'),
+const { Mason, within } = await import('base/blocks.js'),
+  { church, place, CHURCH } = await import('base/graves.js'),
   { put } = await import('base/goods.js'),
   { crooked, rough, fence, FENCES, rick, TRINKETS, trinket } = await import('base/handmade.js'),
   { house, cart, WOOD } = await import('base/homes.js');
@@ -84,4 +85,37 @@ test('carts, ricks and keepsakes are sound', () => {
   sound(drawn(b => rough(b, 0.2, q => q.block(0, 0, 0, 1, 1, 1, { mat: WOOD }))));
   for (const name in TRINKETS)
     for (const s of [0.1, 0.5, 0.9]) sound(drawn(b => trinket(b, name, 0, 0, 0, 0, s)));
+});
+
+test('a church leans more the longer nobody mends it, and one can always walk in and sit down', () => {
+  const solids = (cared, k) => {
+    const b = new Mason(0.4);
+    church(b, { cared, k });
+    assert.ok(b.p.every(Number.isFinite));
+    return b.solids;
+  };
+  const d = { x: 0, y: 0, z: 0, yaw: 0 };
+  for (let k = 0; k < 12; k++)
+    for (const cared of [0, 0.3, 0.7, 1]) {
+      const l = solids(cared, k);
+      // from before the door up the aisle, as wide as somebody is, and up to two metres high
+      for (let z = CHURCH.z - 1; z < CHURCH.z + CHURCH.L - 2.4; z += 0.2)
+        for (const x of [-0.3, 0, 0.3])
+          for (const y of [0.4, 1.2, 1.9])
+            assert.ok(!within(l, d, x, y, z), `in the way at ${x}, ${y}, ${z}`);
+      for (let n = 0; n < 12; n++) {
+        const p = place(n);
+        assert.ok(!within(l, d, p.x, 1.2, p.z), `place ${n} is in a wall`);
+      }
+    }
+  const off = cared => {
+    // how far the top of the tower stands from over its foot, on average
+    let v = 0;
+    for (let k = 0; k < 12; k++) {
+      const t = solids(cared, k).reduce((a, s) => (s.hi[1] > a.hi[1] ? s : a));
+      v += Math.abs(t.lo[0] + t.hi[0]) / 24;
+    }
+    return v;
+  };
+  assert.ok(off(0) > 1.5 * off(1) && off(0) < 0.5, `${off(1)} kept, ${off(0)} left alone`);
 });

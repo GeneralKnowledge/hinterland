@@ -13,10 +13,13 @@ each tree and each dead trunk is asked what lies about it (`base/understorey.js`
 | **Bushes** | Hazel, holly, bramble. Under beech hardly any, except where the canopy breaks; holly stands deep shade | Hazel in light oak wood, bramble thickets in gaps, holly in the dark |
 | **Ferns** | Lady fern and others in damp shade. Bracken up to 2 m, on drained ground, never on marsh; rust-red in autumn | Single ferns thick within some 30 m of water, thin elsewhere; bracken in great stands where it is dry and lighter*, and it turns in autumn |
 | **Low plants** | Wood sorrel, bluebells, mosses | Sorrel over moss |
-| **Moss on the ground** | Leaves that lie for years bury it* | Little under beech, more where it is damp and under fir |
+| **Moss on the ground** | Leaves that lie for years bury it* | Cushions in every wood, fewer under beech, most where it is damp and under fir. More in spring and summer than once the new leaves are down* |
 | **Leaves** | Beech leaves decay slowly and lie thick, and few plants come through | Oak leaves, beech leaves or needles, whichever tree stands there; brighter in autumn |
 | **Dead wood** | 50 to 200 m³ on a hectare of old beech wood, three quarters of it lying | Boughs under one large tree in three, trunks with bark, moss and broken stubs. Less than in life, or nobody could walk* |
 | **Roots** | Run out along the surface* | On every near tree, 4 to 8 |
+
+**Greener than life.** Reuben found the first floor "maybe a little too brown" (28 December 2026). So the old leaves are greyer than they were, thin moss and seedlings
+show between them, and grass and ferns stand in beech woods too, a few. Autumn is still the brown time.
 
 ## Mushrooms
 

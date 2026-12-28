@@ -37,11 +37,7 @@ export function put(b, x, y, z, yaw = 0) {
       // What is drawn meanwhile is bent by f, which works in this frame (Mason.bend).
       bend(f, draw, slip) {
         const back = ([X, Y, Z]) => [(X - x) * c - (Z - z) * n, Y - y, (X - x) * n + (Z - z) * c];
-        b.bend(
-          p => P(...f(back(p))),
-          () => draw(o),
-          slip,
-        );
+        b.bend(f && (p => P(...f(back(p)))), () => draw(o), slip);
         return o;
       },
     };

@@ -51,10 +51,10 @@ export class Mason {
     this.gates = [];
   } // gates: doorways that lead somewhere else
   // Everything drawn meanwhile is bent: f([x, y, z]) says where a point goes, what one bumps into follows, and long pieces are drawn in
-  // several stretches so that they really curve. slip(corners, o) may move a piece as a whole first. handmade.js has the bends.
+  // several stretches so that they really curve. slip(corners, o) may move a piece as a whole first; f may be null if that is all. handmade.js has the bends.
   bend(f, draw, slip) {
     const { bent, slips } = this;
-    this.bent = bent ? p => bent(f(p)) : f;
+    this.bent = bent && f ? p => bent(f(p)) : (f ?? bent);
     if (slip) this.slips = slip;
     draw(this);
     this.bent = bent;
@@ -63,7 +63,8 @@ export class Mason {
   }
   // Eight corners: four below, four above, each going round the same way.
   hex(c, o = {}) {
-    if (this.bent) return this.#curved(this.slips?.(c, o) ?? c, o);
+    if (this.slips) c = this.slips(c, o);
+    if (this.bent) return this.#curved(c, o);
     const { mat = PALE, course = 0, glyph = 0, solid = true } = o,
       seed = o.seed ?? this.r();
     const planes = [];
@@ -145,7 +146,7 @@ export class Mason {
     return this;
   }
   #curved(c, o) {
-    const { bent } = this,
+    const { bent, slips } = this,
       seed = o.seed ?? this.r(),
       far = (i, j) => Math.hypot(c[i][0] - c[j][0], c[i][1] - c[j][1], c[i][2] - c[j][2]),
       cut = (...l) => Math.max(1, Math.min(5, Math.round(Math.max(...l) / STRETCH))),
@@ -154,10 +155,11 @@ export class Mason {
       ny = cut(far(0, 4), far(1, 5), far(2, 6));
     if (o.solid !== false || nx * ny * nz === 1) {
       // what is bumped into, and whatever is too short to curve
-      this.bent = null;
+      this.bent = this.slips = null;
       const k = [this.p.length, this.n.length, this.f.length, this.m.length];
       this.hex(c.map(bent), { ...o, seed });
       this.bent = bent;
+      this.slips = slips;
       if (nx * ny * nz === 1) return this;
       [this.p.length, this.n.length, this.f.length, this.m.length] = k;
     }

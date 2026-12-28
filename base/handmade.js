@@ -22,53 +22,64 @@ export const of = seed => {
 };
 
 // ------------------------------------------------------------------ bending
-// Draws what `draw(b)` draws, out of true. In b's own frame: the thing stands about (0, 0), W wide (x), D deep (z), its walls H high and
-// its top at `top`. Nothing moves at the foot, so it still stands on its ground and its doorway stays where it was.
+// Draws what `draw(b)` draws, out of true, and gives back what it gives. In b's own frame: the thing stands about (0, 0), W wide (x), D deep (z),
+// its walls H high and its top at `top`; its ridge runs along x, or along z with `turned`. Nothing moves at the foot, so it still stands on its
+// ground with its doorway where it was, and nothing further off than a metre and a half moves at all, so its yard may be drawn along with it.
 export function crooked(
   b,
-  { seed = 0.5, years = 0.5, means = 0.4, W = 5, D = 4, H = 2.2, top = H, much = 1 },
+  { seed = 0.5, years = 0.5, means = 0.4, W = 5, D = 4, H = 2.2, top = H, much = 1, turned = false },
   draw,
 ) {
   if (!b.bend) return draw(b);
   const h = of(seed),
-    k = much * (0.35 + 0.95 * years) * (1.25 - 0.7 * means),
+    k = much * (0.55 + 1.05 * years) * (1.25 - 0.7 * means),
     a = h(1) * 6.283,
     lean = 0.028 * k * (0.35 + h(2)),
     lx = cos(a) * lean,
     lz = sin(a) * lean * 0.8,
-    sag = 0.2 * k * (0.4 + h(3)) * clamp(W / 6, 0.4, 1.5),
+    long = turned ? D : W,
+    sag = 0.2 * k * (0.4 + h(3)) * clamp(long / 6, 0.4, 1.5),
     sink = 0.05 * k * (h(4) - 0.5) * 2, // one end has gone down
     bow = 0.045 * k,
     f1 = h(5) * 6.283,
     f2 = h(6) * 6.283,
-    off = (h(7) - 0.5) * 0.35 * W; // where the ridge has sunk most is hardly ever the middle
+    off = (h(7) - 0.5) * 0.35 * long; // where the ridge has sunk most is hardly ever the middle
+  let out;
   b.bend(
     ([x, y, z]) => {
-      const u = max(0, y),
+      const near = 1 - clamp((max(abs(x) - W / 2, abs(z) - D / 2) - 0.75) / 0.8),
+        u = max(0, y) * near,
         up = min(1, u / H),
-        q = clamp((x - off) / (W * 0.62), -1, 1),
-        high = top > H ? clamp((y - H * 0.95) / (top - H)) : 0;
+        t = turned ? z : x,
+        q = clamp((t - off) / (long * 0.62), -1, 1),
+        high = top > H ? clamp((y - H * 0.95) / (top - H)) * near : 0;
       return [
         x + lx * u + bow * up * sin(z * 1.1 + f1),
         y +
-          (up * sink * x) / (W / 2) -
+          (up * sink * t) / (long / 2) -
           sag * high * (1 - q * q) +
           0.35 * bow * up * sin(x * 1.7 + z * 0.9 + f2),
         z + lz * u + bow * up * sin(x * 0.95 + f2),
       ];
     },
-    draw,
+    o => (out = draw(o)),
     uneven(seed, 0.014 + 0.02 * k),
   );
+  return out;
 }
-// Each piece of timber lies a little off by itself, its ends by about `e` metres.
-export function uneven(seed, e = 0.025) {
+// Only the small part of it: every piece of timber a little off by itself, its ends by about `e` metres. For yards, tools and scaffolds.
+export function rough(b, seed, draw, e = 0.022) {
+  if (!b.bend) return draw(b);
+  let out;
+  b.bend(null, o => (out = draw(o)), uneven(seed, e));
+  return out;
+}
+function uneven(seed, e) {
   const k = whole(seed);
-  let n = 0;
   return (c, o) => {
     if (o.mat !== WOOD || o.true) return c;
-    const i = n++,
-      m = [0, 1, 2].map(j => c.reduce((a, p) => a + p[j] / 8, 0)),
+    const m = [0, 1, 2].map(j => c.reduce((a, p) => a + p[j] / 8, 0)),
+      i = round(m[0] * 40) * 7919 + round(m[1] * 40) * 131 + round(m[2] * 40), // by where it is, so that more can be built beside it later
       L = max(0.6, ...c.map(p => hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]))),
       a = ((hash(k, i, 1402) - 0.5) * 2 * e) / L,
       t = ((hash(k, i, 1403) - 0.5) * 2 * e) / L,
@@ -432,19 +443,50 @@ function stretch(b, p, q, y0, y1, h, kind, high, worn, g) {
       const u = hash(whole(h(5)), i, 1407),
         t = (i + 0.5) / (n * 1.6);
       if (abs(t - low) < 0.24 || u < 0.08) continue;
-      const e = at(t, high * 0.76, 0.04 * (u - 0.5));
-      b.block(e[0], e[1], e[2], 0.17 + 0.12 * u, high * (0.18 + 0.13 * u), 0.36, {
+      const e = at(t, high * 0.74, 0.04 * (u - 0.5));
+      b.block(e[0], e[1], e[2], (L / n) * 0.6 + 0.12 * u, high * (0.13 + 0.08 * u), 0.36, {
         mat: STONE,
         ...no,
         course: -1,
         yaw,
-        roll: 0.35 * (u - 0.35),
+        roll: 0.14 * (u - 0.5),
         tx: 0.8,
         tz: 0.75,
         seed: u,
       });
     }
   }
+}
+
+// A stack of hay or sheaves on (x, y, z), R across the foot: trodden round by whoever built it, and never quite under its own middle.
+export function rick(b, x, y, z, R = 1.5, H = 2.1, seed = 0.5) {
+  const h = of(seed),
+    o = put(b, x, y, z, h(1) * 6.283),
+    dx = 0.14 * R * (h(2) - 0.5),
+    dz = 0.14 * R * (h(3) - 0.5),
+    m = { mat: STRAW, seed: h(4) };
+  for (const yaw of [0, 0.785]) {
+    const s = R * (0.86 + 0.1 * h(5 + yaw));
+    o.block(0, -0.15, 0, s, H * 0.55 + 0.15, s, { ...m, yaw, tx: 1.1, tz: 1.1, dx, dz, solid: !yaw });
+    o.block(dx, H * 0.53, dz, s * 1.12, H * 0.3, s * 1.12, {
+      ...m,
+      ...no,
+      yaw,
+      tx: 0.58,
+      tz: 0.58,
+      dx: dx * 0.6,
+      dz: dz * 0.6,
+    });
+    o.block(dx * 1.6, H * 0.82, dz * 1.6, s * 0.66, H * 0.22, s * 0.66, {
+      ...m,
+      ...no,
+      yaw,
+      tx: 0.12,
+      tz: 0.12,
+    });
+  }
+  stick(o, [dx * 1.6, H * 0.9, dz * 1.6], [dx * 2.4, H * 1.17, dz * 2], 0.022, w);
+  if (h(8) < 0.35) stick(o, [R * 0.95, -0.1, 0.1], [R * 0.45, H * 0.62, 0], 0.035, w); // it had begun to lean
 }
 
 // ------------------------------------------------------------------ doors and shutters, front to -z, standing on y 0

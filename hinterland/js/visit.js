@@ -12,6 +12,7 @@ import { mouth, head } from 'valley/js/hollow.js';
 import { LAKE, RING, AT, shares, ERG, ASHLAR, WEALD } from './lands.js';
 import { FORK, sample, out } from './map.js';
 import { loneNear } from './lone.js';
+import { sites as hamlets, turn } from './steading.js';
 
 const facing = (x, z, tx, tz, pitch = 0.02) => ({ x, z, yaw: Math.atan2(x - tx, z - tz), pitch });
 export const START = () => facing(FORK[0] + 6, FORK[1] + 34, LAKE.x - 20, LAKE.z - 260, 0.05);
@@ -49,6 +50,15 @@ const lone =
       b = o.yaw + a;
     return facing(o.x - Math.sin(b) * d, o.z - Math.cos(b) * d, o.x, o.z, pitch);
   };
+// Among the homesteads: on the green, or behind a house with its garden before one. The nearest to where one is that suits.
+const hamlet = (st, fits, garden) => () => {
+  const o = hamlets
+      .filter(fits)
+      .sort((a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z))[0],
+    p = o.plots[1],
+    [x, z] = garden ? turn(p, -5.6, 14.5) : turn(o, 5, 17);
+  return garden ? facing(x, z, p.x, p.z, -0.12) : facing(x, z, o.x - 2, o.z, -0.04);
+};
 export function stops({ st, deer, meeting, sands, woods, cities, roads, errands, cult }) {
   const cart = () => {
       roads.advance();
@@ -158,6 +168,10 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
           ['Somebody beaten beside the road', 'hurt'],
           ['Somebody who has come home', 'home'],
         ].map(([n, k]) => [n, () => errands.go('doers', k)]),
+        ['Homesteads by the road', hamlet(st, o => !o.estate)],
+        ['A garden behind a house', hamlet(st, o => !o.estate && !o.dry, true)],
+        ["A landlord's estate", hamlet(st, o => o.estate)],
+        ['Homesteads in the sand', hamlet(st, o => o.dry && !o.estate)],
         ['A cart on the road', cart],
         ['Where a gang lives', lair],
       ],
@@ -268,6 +282,7 @@ export function scenes({ st, body, skies, weather, visit, crowd, update, settle,
     scene('Before the gate of Meridian', CITY, 'Meridian, before the gate', 0.2),
     scene('The market of Meridian', CITY, 'Meridian, the market', 0.2),
     scene('The market of Hartholm', CITY, 'Hartholm, the market', 0.75),
+    scene('Among the homesteads', CITY, 'Homesteads by the road', 0.12),
     scene('Under the aqueduct', VALE, 'aqueduct', 0.16),
     scene('The great fall', VALE, 'great fall', 0.14),
     scene('Rain in the valley', VALE, 'aqueduct', 0.25, { sky: 'rain' }),

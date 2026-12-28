@@ -20,6 +20,8 @@ import {
   trinket,
   fence,
   fenceFor,
+  rick,
+  rough,
 } from './handmade.js';
 
 export { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD };
@@ -321,7 +323,21 @@ function roof(b, { w, d, wall, r, ridge, H, gone, bad, seed }) {
       });
   }
 }
-export function cart(b, x, y, z, yaw, { broken, load = 0 } = {}) {
+export function cart(b, x, y, z, yaw, o = {}) {
+  rough(b, o.seed ?? 0.37, q => wagon(q, x, y, z, yaw, o));
+  if (o.broken) return;
+  // one side was stove in once, and boarded up
+  boards(
+    put(b, x, y, z, yaw + ((o.seed ?? 0) < 0.5 ? 1.5708 : -1.5708)),
+    0.15,
+    0.78,
+    -0.5,
+    0.62,
+    0.22,
+    o.seed ?? 0.37,
+  );
+}
+function wagon(b, x, y, z, yaw, { broken, load = 0 }) {
   const c = Math.cos(yaw),
     s = Math.sin(yaw),
     at = (u, v, w, W, H, D, m = {}) =>
@@ -441,7 +457,7 @@ export class Homes {
     });
     for (let i = 0; i < 10; i++) {
       const b = new Mason(0.3 + i * 0.05);
-      cart(b, 0, 0, 0, 0, { load: 4 + (i % 4) });
+      cart(b, 0, 0, 0, 0, { load: 4 + (i % 4), seed: hash(i, 9, 831) });
       const o = new THREE.Mesh(b.geometry(), this.mat),
         at = { x: 0, y: -999, z: 0 };
       o.visible = false;
@@ -585,17 +601,37 @@ export class Homes {
       const { store: s, pile: t } = h,
         stacks = Math.min(6, Math.round(world.days(h.id) / 14)),
         logs = Math.min(5, Math.round(q.stock.timber / 14));
-      for (const x of [-1, 1])
-        for (const z of [-1, 1])
-          b.block(s.x + x * 1.3, -0.2, s.z + z * 1.3, 0.3, 0.75, 0.3, { mat: STONE, tx: 0.7, tz: 0.7 });
-      b.block(s.x, 0.5, s.z, 3.1, 1.5, 3.1, { mat: WOOD });
-      b.block(s.x, 2, s.z, 3.9, 1.7, 3.9, { mat: THATCH, tx: 0.05, tz: 0.05, solid: false });
+      // the store: up on stones, so that the mice stay out, and boarded over wherever they got in
+      const K = of(hash(h.id.length, Math.round(h.x), 858));
+      crooked(
+        put(b, s.x, 0, s.z, 0),
+        { seed: K(0), years: 0.6, means: 0.4, W: 3.1, D: 3.1, H: 2, top: 3.7 },
+        o => {
+          for (const x of [-1, 1])
+            for (const z of [-1, 1])
+              o.block(x * 1.3, -0.2, z * 1.3, 0.3, 0.75, 0.3, { mat: STONE, tx: 0.7, tz: 0.7 });
+          o.block(0, 0.5, 0, 3.1, 1.5, 3.1, { mat: WOOD, true: true });
+          for (const x of [-1, 1])
+            for (const z of [-1, 1])
+              o.block(x * 1.52, 0.42, z * 1.52, 0.17, 1.66, 0.17, {
+                mat: WOOD,
+                solid: false,
+                seed: K(5 + x + z * 3),
+              });
+          door(put(o, 0, 0.5, 0), 0.3, -1.6, { W: 0.8, H: 1.2, seed: K(1), years: 0.7, means: 0.3 });
+          boards(put(o, -1.56, 0, 0.3, 1.5708), 0, 1.15, 0, 0.9, 0.5, K(2));
+          stick(o, [0.3, -0.1, -2.5], [0.3, 0.52, -1.62], 0.05, { mat: WOOD, solid: false });
+          for (const u of [0.35, 0.7])
+            o.block(0.3, -0.1 + 0.62 * u - 0.03, -2.5 + 0.88 * u, 0.5, 0.05, 0.12, {
+              mat: WOOD,
+              solid: false,
+            });
+          o.block(0, 2, 0, 3.9, 1.7, 3.9, { mat: THATCH, tx: 0.05, tz: 0.05, solid: false });
+        },
+      );
       for (let i = 0; i < stacks; i++) {
-        const a = i * 1.05 + 0.6,
-          x = s.x + Math.cos(a) * 3.3,
-          z = s.z + Math.sin(a) * 3.3;
-        b.block(x, -0.1, z, 1.3, 1.15, 1.3, { mat: STRAW, tx: 0.9, tz: 0.9, yaw: a });
-        b.block(x, 1.05, z, 1.4, 0.8, 1.4, { mat: STRAW, tx: 0.08, tz: 0.08, yaw: a, solid: false });
+        const a = i * 1.05 + 0.6;
+        rick(b, s.x + Math.cos(a) * 3.4, 0, s.z + Math.sin(a) * 3.4, 1.3, 1.9, K(10 + i));
       }
       for (let i = 0; i < logs * 3; i++) {
         const row = i % 5,

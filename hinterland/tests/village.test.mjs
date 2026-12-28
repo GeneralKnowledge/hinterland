@@ -49,7 +49,8 @@ function game(seed = 5, day = 260) {
 }
 
 test('every seed has its two places, with families that go back three generations and everything they live by', () => {
-  for (let seed = 0; seed < 60; seed++) {
+  // The last four need more tries than most.
+  for (const seed of [...Array(60).keys(), 998900, 1078090, 1386931, 799820]) {
     const o = found({ seed, town: set.places[TOWN], village: set.places[FARM] });
     assert.ok(o, `seed ${seed}`);
     assert.deepEqual(check(o.world), []);

@@ -231,6 +231,9 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   while it is on (`saved()`, `recall()`; `shell.ready` is false, so nothing is kept) and comes back as it was. `js/watch/scenes.js` holds the scenes, how one
   is written stands at the top of `js/watch.js`; one whose `if` says no, or whose `set` finds nobody, is passed over. Every line a scene says is read from the
   world as it is then. The films of `js/films.js` stand in the same list.
+- Watch at speed: Normal, Fast (4 times) and Faster (10) let the whole world go faster, in steps of a tenth of a second; a telephone that can't keep up goes as fast as
+  it can. It falls back to Normal when whoever is followed begins something new, or just before what a scene's `next` says is coming, which is also where Skip ahead
+  goes. `next` judges from how things stand (how tired the deer is); nothing is played through beforehand.
 - `js/watch/found.js` holds stories that happened by themselves, each in a world of its own: a seed and a choice of events, no more. `js/watch/tales.js` plays one,
   day by day, in the words of the world's own record; an event that is not there ends it. `tools/seek-stories.mjs` finds them, by living through many worlds
   with nobody in them. After any change to the rules run `node hinterland/tools/seek-stories.mjs check`: other rules make other worlds.

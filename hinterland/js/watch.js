@@ -12,6 +12,10 @@
 //   beats: [{ T, secs, say, who, at, far, high, side, each }]      one after the other, with a cut between; after the last it begins again
 //   over(g, w): true once there is nothing more to see, and the next scene comes
 //   own: true: its world is begun anew each time; once: true: after the last beat comes the next scene
+//   next(g, w): { n, what, secs } of the part of it that is still to come: its number, going up; what it is, as words after "Next: "; in about how many
+//     seconds, if that can be known; or near: true, just before. Fast forward ends there, unless it is dull, and Skip ahead goes to it. null: nothing more
+//     is to come.
+//   news(g, w): whatever changes when something begins that is worth seeing at an ordinary pace; left out, it is what they are doing
 //   end(g, w) }
 // In a beat: T: the hour, as a share of the day from sunrise; left out, time goes on. say: words, or (g, w) => words, asked again and again.
 //   who(g, w): { x, y, z, yaw } of whoever is followed, now, or null while they can't be seen; then the camera looks at `at(g, w)`, a place.
@@ -28,13 +32,19 @@ const $ = id => document.getElementById(id),
   RAD = Math.PI / 180,
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   ORDER = ['Lives', 'Stories that happened', 'Moments'],
+  PACE = [1, 4, 10], // how fast the world goes by: Normal, Fast, Faster
+  STEP = 0.1, // seconds of the world at a time, however fast: hunts and fights are not to be stepped over
+  about = s =>
+    s < 8 ? 'any moment now' : s < 50 ? `in about ${Math.ceil(s / 10) * 10} seconds` : s < 80 ? 'in about a minute' : s < 105 ? 'in about a minute and a half' : `in about ${Math.round(s / 60)} minutes`, // prettier-ignore
+  soon = o => +(o.near || o.secs < 4),
   STYLE = `#watch{position:fixed;inset:0;z-index:25;touch-action:none;color:#fff4e2}#watch[hidden]{display:none}
 #watch .dark{position:absolute;inset:0;background:#1b1210;opacity:0;transition:opacity .5s;pointer-events:none;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:0 max(24px,calc(50vw - 300px))}
 #watch .dark b{font-size:30px;font-weight:normal}#watch .dark span{opacity:.8}
 #watch .foot{position:absolute;left:0;right:0;bottom:0;padding:44px max(16px,calc(50vw - 340px)) calc(14px + env(safe-area-inset-bottom));background:linear-gradient(0deg,#1b1210e6 45%,#1b121000);pointer-events:none}
 #watch h2{margin:0 0 2px;font-size:20px;font-weight:normal;color:#e3b27c}#watch p{margin:0 0 10px;min-height:2.9em;text-shadow:0 1px 3px #000}
-#watch .row{display:flex;gap:8px;pointer-events:auto}#watch .row button{flex:1 1 0;min-width:0;min-height:48px;padding:6px 4px;font-size:16px}
-@media (max-height:480px){#watch p{min-height:1.5em;margin-bottom:6px}#watch h2{font-size:17px}#watch .foot{padding-top:24px}}`;
+#watch .soon{display:block;margin:-4px 0 10px;font-size:15px;color:#e3b27c;text-shadow:0 1px 3px #000}#watch .soon:empty{display:none}
+#watch .rows{display:grid;gap:8px}#watch .row{display:flex;gap:8px;pointer-events:auto}#watch .row button[aria-pressed=true]{background:#e3b27c;color:#1b1210}#watch .row button{flex:1 1 0;min-width:0;min-height:48px;padding:6px 4px;font-size:16px}
+@media (max-height:480px){#watch p{min-height:1.5em;margin-bottom:6px}#watch h2{font-size:17px}#watch .foot{padding-top:24px}#watch .rows{grid-template-columns:4fr 3fr}}`;
 
 export class Watch {
   constructor(g) {
@@ -48,11 +58,15 @@ export class Watch {
     el.id = 'watch';
     el.hidden = true;
     el.innerHTML =
-      '<div class="dark"><b></b><span></span></div><div class="foot"><h2></h2><p role="status"></p><div class="row"><button data-k="before" aria-label="The one before">Previous</button><button class="quiet" data-k="on">Skip ahead</button><button class="quiet" data-k="list">List</button><button data-k="next">Next</button></div></div>';
+      '<div class="dark"><b></b><span></span></div><div class="foot"><h2></h2><p role="status"></p><small class="soon"></small><div class="rows"><div class="row"><button class="quiet" data-k="0">Normal</button><button class="quiet" data-k="1">Fast</button><button class="quiet" data-k="2">Faster</button><button class="quiet" data-k="on">Skip ahead</button></div><div class="row"><button class="quiet" data-k="before" aria-label="The one before">Previous</button><button class="quiet" data-k="list">List</button><button class="quiet" data-k="next">Next</button></div></div></div>';
     document.body.append(el);
-    [this.dark, this.head, this.text] = ['.dark', 'h2', '.foot p'].map(q => el.querySelector(q));
-    const does = { before: () => this.step(-1), next: () => this.step(1), on: () => this.skip(), list: () => this.choose() }; // prettier-ignore
+    [this.dark, this.head, this.text, this.soon] = ['.dark', 'h2', '.foot p', '.soon'].map(q =>
+      el.querySelector(q),
+    );
+    const does = { before: () => this.step(-1), next: () => this.step(1), on: () => this.skip(), list: () => this.choose(), 0: () => this.pace(0), 1: () => this.pace(1), 2: () => this.pace(2) }; // prettier-ignore
     for (const b of el.querySelectorAll('button')) b.onclick = () => does[b.dataset.k]();
+    this.paces = [0, 1, 2].map(k => el.querySelector(`[data-k="${k}"]`));
+    this.pace(0);
     this.#fingers(el);
     this.leaf = new Leaf({ title: 'Watch', lines: () => this.#lines(), onShut: () => this.leave() });
     // Whatever means to go on playing goes back to the game that was set aside.
@@ -61,7 +75,7 @@ export class Watch {
     shell.play = () => (this.was ? this.leave() : play());
     addEventListener('keydown', e => {
       if (!this.on || shell.sheet !== this.sheet) return;
-      const f = { ArrowRight: does.next, ArrowLeft: does.before, Space: does.on, Escape: does.list }[e.code];
+      const f = { ArrowRight: does.next, ArrowLeft: does.before, Space: does.on, Escape: does.list, KeyF: () => this.pace((this.fast + 1) % 3) }[e.code];
       if (!f) return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -134,6 +148,7 @@ export class Watch {
     }
   }
   #over() {
+    this.pace(0);
     this.now?.end?.(this.g, this);
     this.now = null;
   }
@@ -155,7 +170,8 @@ export class Watch {
     this.on = false;
     this.last = s;
     this.head.textContent = s.title;
-    this.text.textContent = '';
+    this.text.textContent = this.soon.textContent = '';
+    this.pace(0);
     this.dark.children[0].textContent = s.title;
     this.dark.children[1].textContent = s.about;
     this.dark.style.opacity = 1;
@@ -177,6 +193,7 @@ export class Watch {
     skies.set(s.sky ?? 'fair');
     skies.jump();
     this.now = s;
+    this.near = 0;
     this.i = -1;
     let it = null;
     try {
@@ -239,7 +256,105 @@ export class Watch {
     return f;
   }
   skip() {
-    if (this.now && this.on) this.#cut();
+    if (!this.now || !this.on) return;
+    if (this.now.next) this.#rush();
+    else this.#cut();
+  }
+
+  // ---------------------------------------------------------------- faster than it happens
+  // 0 to 2. The whole world goes faster, not a picture of it; how much, a slow telephone decides (#live).
+  pace(k) {
+    const { sound, shell } = this.g;
+    if (k !== this.fast) {
+      // quick steps and quick birds are no sound for anything: what is left is the wind, low
+      const quiet = k > 0;
+      if (sound.ctx && quiet !== !!this.quiet) {
+        sound.muffle(quiet ? 0.8 : 0, 0.15);
+        sound.setVolume(shell.prefs.vol * (quiet ? 0.35 : 1));
+      }
+      if (quiet) sound.step = () => {};
+      else delete sound.step;
+      this.quiet = quiet;
+    }
+    this.fast = k;
+    this.held = 0; // how long it has gone at this
+    if (k === 0) this.speed = Math.min(this.speed ?? 1, 2);
+    this.paces.forEach((b, i) => b.setAttribute('aria-pressed', i === k));
+  }
+  // Lives through so many seconds of the world. Gives how many it were: what can't be done in the time a picture has is left for later.
+  #live(secs) {
+    const { g, beat: b } = this,
+      { st } = g,
+      n = Math.max(1, Math.ceil(secs / STEP - 0.01)),
+      from = performance.now();
+    for (let i = 1; i <= n; i++) {
+      const p = this.#subject();
+      if (p) Object.assign(st, { x: p.x, z: p.z, y: p.y, yaw: this.cam?.a ?? 0, pitch: 0 });
+      st.hp = 1;
+      g.update(secs / n);
+      b.each?.(g, this, secs / n);
+      const took = performance.now() - from;
+      if (i < n && (took + took / i > 22 || this.now.over?.(g, this))) return (secs * i) / n;
+    }
+    return secs;
+  }
+  // Has something begun that is worth seeing at an ordinary pace?
+  #news(secs) {
+    const { g, now, beat: b } = this;
+    if (now.next) {
+      const o = now.next(g, this),
+        at = o ? o.n + soon(o) : 99,
+        was = this.near;
+      this.near = Math.max(was, at);
+      return at > was && was > 0 && !(o?.dull && !soon(o));
+    }
+    let is;
+    if (now.news) is = now.news(g, this);
+    else if (b.sky) is = g.stage.eclipse > 0.85 ? 'dark' : 'go';
+    else {
+      const o = b.who?.(g, this),
+        { spot } = this;
+      this.spot = o && { x: o.x, z: o.z };
+      const going = o && spot && Math.hypot(o.x - spot.x, o.z - spot.z) > 0.25 * secs;
+      is = !o || going ? 'go' : (o.act ?? 'still').replace(/^idle.*/, 'still');
+    }
+    // to stand still for a breath, or to go on with the same, is nothing new
+    if (is === 'go' || is === 'still') return false;
+    const was = this.doing;
+    this.doing = is;
+    return is !== was && this.held > 0.5 && (was !== undefined || !!now.news || !!b.sky);
+  }
+  // On to the next part of it, which is lived through all the same, only without looking.
+  async #rush() {
+    const { g, now, turn } = this,
+      first = now.next(g, this);
+    if (!first) return void this.step(1);
+    this.on = false;
+    this.pace(0);
+    this.dark.children[0].textContent = 'A little later';
+    this.dark.children[1].textContent = '';
+    this.dark.style.opacity = 1;
+    await new Promise(r => setTimeout(r, 350));
+    for (let t = 0; t < 600;) {
+      const until = performance.now() + 28;
+      let o, there;
+      do {
+        if (turn !== this.turn || this.now !== now || g.shell.sheet !== this.sheet) return;
+        this.#live(STEP);
+        t += STEP;
+        o = now.next(g, this);
+        there = !o || o.n > first.n || soon(o) > soon(first) || now.over?.(g, this);
+      } while (!there && performance.now() < until);
+      if (there) break;
+      await new Promise(r => setTimeout(r));
+    }
+    this.near = 0;
+    this.cam = null;
+    this.said = -1;
+    this.#look(0);
+    this.#picture(true);
+    this.on = true;
+    this.dark.style.opacity = 0;
   }
   #cut() {
     const { beats, once } = this.now,
@@ -266,13 +381,17 @@ export class Watch {
     const { g } = this,
       { beats } = this.now,
       n = i % beats.length;
-    if (n < this.i && beats[n].T !== undefined) this.day++; // the next day of the same life
+    const b = beats[n],
+      { T: now } = g.st;
+    if (n < this.i && b.T !== undefined) this.day++; // the next day of the same life
+    if (b.T !== undefined && b.day === undefined) while (this.day + b.T < now - 0.02) this.day++; // and time never goes back
     this.i = n;
-    const b = (this.beat = beats[n]);
+    this.beat = b;
     this.t = 0;
+    this.doing = this.spot = undefined;
     this.said = -1;
     if (b.day !== undefined) this.until(b.day);
-    if (b.T !== undefined) this.hour(b.T);
+    if (b.T !== undefined) this.hour(b.day === undefined ? Math.max(b.T, now - this.day) : b.T);
     b.set?.(g, this);
     let p = this.#subject();
     if (p) this.go({ x: p.x, z: p.z });
@@ -300,15 +419,25 @@ export class Watch {
   frame(dt) {
     const { g, beat: b } = this,
       { st } = g;
-    this.t += dt;
     if (this.now.over?.(g, this)) return void this.step(1);
-    if (this.t > (b.secs ?? 24)) return this.#cut();
-    const p = this.#subject();
-    if (p) Object.assign(st, { x: p.x, z: p.z, y: p.y, yaw: this.cam?.a ?? 0, pitch: 0 });
-    st.hp = 1;
-    g.update(dt);
-    b.each?.(g, this, dt);
-    this.#look(dt);
+    const next = this.now.beats[this.i + 1],
+      // a day goes on at any pace until the hour at which the next thing is to be seen
+      reached = this.fast > 0 && next?.T !== undefined && next.day === undefined && st.T >= this.day + next.T; // prettier-ignore
+    if (reached || this.t > (b.secs ?? 24)) {
+      if (!reached && !(next && next.T === undefined)) this.pace(0); // elsewhere, or another hour
+      return this.#cut();
+    }
+    this.held += dt;
+    this.speed += (PACE[this.fast] - this.speed) * (1 - Math.exp(-dt * 4));
+    if (Math.abs(this.speed - PACE[this.fast]) < 0.05) this.speed = PACE[this.fast];
+    const secs = this.#live(dt * this.speed);
+    this.t += this.now.next || this.now.news ? secs : dt;
+    if (this.#news(secs) && this.fast) {
+      this.pace(0);
+      this.said = 0;
+      if (b.T !== undefined && st.T - this.day < 0.94) this.t = Math.min(this.t, (b.secs ?? 24) - 14);
+    }
+    this.#look(dt, secs);
     this.#picture(false);
     if ((this.said -= dt) < 0) {
       this.said = 1;
@@ -321,6 +450,9 @@ export class Watch {
         this.said = 1e9;
       }
       if (t && t !== this.text.textContent) this.text.textContent = t;
+      const o = this.now.next?.(g, this);
+      t = o ? `Next: ${o.what}${o.secs === undefined ? '' : ', ' + about(o.secs)}.` : '';
+      if (t !== this.soon.textContent) this.soon.textContent = t;
     }
   }
   #picture(full) {
@@ -361,7 +493,8 @@ export class Watch {
     }
     return k;
   }
-  #look(dt) {
+  // secs: how much of the world's time went by in the same time.
+  #look(dt, secs = dt) {
     const { g, beat: b } = this,
       { eye } = g.stage,
       p = this.#subject();
@@ -373,8 +506,9 @@ export class Watch {
       return;
     }
     const far = (b.far ?? (p.body ? 5.5 : 13)) * (this.nearer ?? 1),
-      rise = (b.high ?? 9) * RAD,
-      near = g.walls(p.x, p.z, far + 1);
+      hurry = Math.min(1, (this.speed - 1) / 3), // then it keeps a little higher, and lets the trees go by
+      rise = ((b.high ?? 9) + 7 * hurry) * RAD,
+      near = g.walls(p.x, p.z, far + 1).filter(e => !e.tree || hurry < 0.5);
     let { cam: c } = this;
     if (!c) {
       // from the side it was asked for, or the nearest to it that is open
@@ -391,13 +525,13 @@ export class Watch {
       }
       c = this.cam = { a, x: p.x, y: p.y, z: p.z, k: this.#free(p, a, rise, far, near), shut: 0, turn: b.turn ?? 1 }; // prettier-ignore
     }
-    const ease = k => 1 - Math.exp(-dt * k);
-    c.x += (p.x - c.x) * ease(5);
-    c.z += (p.z - c.z) * ease(5);
-    c.y += (p.y - c.y) * ease(3);
+    const ease = (k, t = dt) => 1 - Math.exp(-t * k);
+    c.x += (p.x - c.x) * ease(5, secs);
+    c.z += (p.z - c.z) * ease(5, secs);
+    c.y += (p.y - c.y) * ease(3, (dt + secs) / 2);
     if ((this.hand = Math.max(0, (this.hand ?? 0) - dt)) === 0) c.a += dt * 0.035 * c.turn;
     const k = this.#free(p, c.a, rise + (this.lift ?? 0), far, near);
-    c.k += (k - c.k) * (k < c.k ? ease(9) : ease(1.2));
+    c.k += (k - c.k) * (k < c.k ? ease(9, Math.max(dt, secs * 0.6)) : ease(1.2));
     c.shut = k < 0.45 && !this.hand ? c.shut + dt : 0;
     if (c.shut > 1.5) return ((this.cam = null), this.#look(0)); // a better place, with a cut
     const d = Math.max(0.9, far * c.k * 0.97),

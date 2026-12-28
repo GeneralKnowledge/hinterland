@@ -6,7 +6,7 @@ import { Folk, Copies } from './folk.js';
 import { join, bar, box, turned, of, mushroom, KIND } from './shapes.js';
 import { thingV, thingF } from './look.js';
 import { Skin, Glow } from './skin.js';
-import { C, W, H, OPEN, POOL, metres, cell } from './rock.js';
+import { C, W, H, OPEN, BOARD, POOL, metres, cell } from './rock.js';
 
 const ball = (r, p, k, s = [1, 1, 1], seg = 9) =>
     of(new THREE.SphereGeometry(r, seg, 6).scale(...s).translate(...p), k),
@@ -30,6 +30,14 @@ const MAKE = {
   cradle: () => join([...ring(12, (x, z, i) => bar([x * 0.5, 0, z * 0.38], [x * 0.56, 0.3 + 0.03 * (i % 3), z * 0.43], 0.075, KIND.wood, 0.07, 5)), ball(0.5, [0, 0.12, 0], KIND.leather, [1, 0.3, 0.77], 14), of(new THREE.TorusGeometry(0.53, 0.014, 5, 20).rotateX(Math.PI / 2).scale(1, 1, 0.77).translate(0, 0.2, 0), KIND.iron)]),
   sprout: () => join([bar([0, 0, 0], [0.01, 0.2, 0], 0.09, KIND.bone, 0.07, 9), turned([[0.0, 0.36], [0.09, 0.34], [0.16, 0.27], [0.18, 0.2], [0.06, 0.21]], KIND.cap, 14), bar([0.06, 0.1, 0.03], [0.13, 0.15, 0.06], 0.02, KIND.bone, 0.012, 5), bar([-0.06, 0.1, 0.03], [-0.13, 0.14, 0.07], 0.02, KIND.bone, 0.012, 5)]),
   lamp: () => join([bar([0, 0.1, 0], [0, 0, 0], 0.004, KIND.iron), turned([[0.0, 0.0], [0.04, -0.02], [0.045, -0.035]], KIND.brass, 8), turned([[0.045, -0.11], [0.048, -0.13], [0, -0.135]], KIND.brass, 8), ball(0.032, [0, -0.075, 0], KIND.ember, [1, 1.2, 1], 7)]),
+  // what somebody from above has with them, and what they shut a way with: a piece as wide and high as a cell
+  planks: () => join([0.1, 0.3].map((y, i) => box([0, y, 0.01 * i], [0.42, 0.185, 0.04], KIND.wood, [0, 0, 0.012 - 0.03 * i])).concat(bar([0.12, 0, -0.04], [0.1, 0.4, -0.04], 0.022, KIND.wood))),
+  light: () => join([turned([[0, 0], [0.09, 0], [0.09, 0.03], [0.05, 0.05]], KIND.brass, 12), ball(0.05, [0, 0.12, 0], KIND.ember, [1, 1.5, 1]), ...ring(4, (x, z) => bar([x * 0.075, 0.03, z * 0.075], [x * 0.075, 0.23, z * 0.075], 0.006, KIND.iron)), turned([[0.09, 0.22], [0.04, 0.29], [0, 0.3]], KIND.brass, 12), of(new THREE.TorusGeometry(0.06, 0.006, 5, 14).translate(0, 0.35, 0), KIND.iron)]),
+  ingots: () => join([[-0.11, 0], [0.11, 0], [0, 0.07]].map(([z, y]) => box([0, 0.035 + y, z], [0.34, 0.07, 0.13], KIND.iron))),
+  bag: () => join([ball(0.2, [0, 0.16, 0], KIND.leather, [1, 0.85, 0.8], 12), bar([0, 0.3, 0], [0.02, 0.4, 0], 0.04, KIND.leather, 0.07)]),
+  roll: () => join([box([0, 0.03, 0], [0.62, 0.06, 1.7], KIND.rag), bar([-0.3, 0.12, 0.74], [0.3, 0.12, 0.74], 0.11, KIND.rag, 0.11, 10)]),
+  axe: () => join([bar([-0.35, 0.03, 0], [0.35, 0.03, 0], 0.018, KIND.wood), box([0.31, 0.03, 0.07], [0.1, 0.03, 0.16], KIND.iron)]),
+  button: () => join([ball(0.05, [0, 0.03, 0], KIND.bone, [1, 0.4, 1]), mushroom(0.9).translate(0.13, 0, 0.02), mushroom(1.1).translate(0.24, 0, 0), mushroom(0.8).translate(0.35, 0, 0.03)]),
   // what is laid up
   ingot: () => box([0, 0.025, 0], [0.18, 0.05, 0.07], KIND.iron),
   log: () => bar([-0.28, 0.03, 0], [0.28, 0.03, 0], 0.03, KIND.wood, 0.024, 6),
@@ -45,6 +53,7 @@ const MAKE = {
   lid: () => join([of(new THREE.CylinderGeometry(0.2, 0.2, 0.035, 14).rotateX(Math.PI / 2).translate(0, 0.2, 0), KIND.iron), of(new THREE.TorusGeometry(0.19, 0.014, 5, 16).translate(0, 0.2, 0), KIND.brass), ball(0.03, [0.1, 0.2, -0.03], KIND.brass)]),
   grip: () => join([bar([0, 0, 0], [0, 0.12, 0], 0.045, KIND.iron, 0.04, 8), ...[-1.5, -0.5, 0.5, 1.5].flatMap(i => [bar([i * 0.022, 0.12, 0], [i * 0.028, 0.2, -0.02], 0.012, KIND.iron), bar([i * 0.028, 0.2, -0.02], [i * 0.026, 0.23, -0.075], 0.011, KIND.iron, 0.005)]), bar([0.04, 0.07, 0], [0.085, 0.13, -0.04], 0.013, KIND.iron, 0.007)]),
 }; // prettier-ignore
+const CAMP = { lamp: 'light', iron: 'ingots', food: 'bag', pot: 'pot', bed: 'roll', axe: 'axe' }; // what somebody from above has with them
 const LOOKS = {
   blade: 'blade',
   spike: 'spike',
@@ -63,7 +72,7 @@ const LOOKS = {
 // What somebody's work looks like: the movement (folk.js), and what is in the hand.
 const WAY = {
   dig: ['dig', 'pick'], char: ['rake', 'rake'], smelt: ['rake', 'rake'], cook: ['stir', 'ladle'], tend: ['tend'], sow: ['tend'], nurse: ['mourn'], lift: ['tend'], bury: ['mourn'], wood: ['hold'], slag: ['hold'], bail: ['tend'],
-  forge: ['hammer', 'hammer'], mend: ['hammer', 'hammer'], hone: ['hammer', 'hammer'], carve: ['hammer', 'hammer'], eat: ['eat'], sleep: ['sleep'], gaze: ['gaze'], stand: ['stand'], bout: ['brawl'], fight: ['brawl'], strike: ['brawl'], stare: ['stand'], creep: ['gaze'], dazzled: ['cower'], hide: ['cower'], visit: ['stand'], flee: ['stand'], charge: ['stand'], chase: ['stand'], fit: ['rant'],
+  forge: ['hammer', 'hammer'], mend: ['hammer', 'hammer'], hone: ['hammer', 'hammer'], carve: ['hammer', 'hammer'], eat: ['eat'], sleep: ['sleep'], gaze: ['gaze'], stand: ['stand'], bout: ['brawl'], fight: ['brawl'], bolt: ['cower'], lurk: ['cower'], shadow: ['cower'], peek: ['gaze'], pry: ['gaze'], gnaw: ['dig'], pilfer: ['tend'], hang: ['gaze'], hide: ['cower'], visit: ['stand'], flee: ['stand'], charge: ['stand'], fit: ['rant'],
 }; // prettier-ignore
 const LOAD = { bury: 'sack', wood: 'wood', slag: 'sack', bail: 'sack' };
 
@@ -140,9 +149,13 @@ export class Inside {
     }
     for (const r of s.rooms) if (r.kind === 'hoard' || r.kind === 'nests') l.push({ id: 'r' + r.id, at: r.at + 3 * W, c: r.kind === 'hoard' ? [1.5, 1.0, 0.5] : [0.5, 0.3, 0.13], r: 6, big: 0 }); // prettier-ignore
     for (const c of this.lamps) l.push({ id: 'l' + c, at: c, c: [0.8, 0.44, 0.17], r: 5, big: 0 });
+    // Somebody is in here: every fire is covered and every lamp is out, as if there had been nobody for a hundred years.
+    if (this.w.stranger) for (const f of l) f.c = f.c.map(v => v * (f.r > 6 ? 0.03 : 0));
+    for (const t of s.camp?.items ?? []) if (t.kind === 'lamp' && t.at === 'here') l.push({ id: 'c' + t.id, at: this.#cell([t.p[0], t.p[1] + 0.4, t.p[2]]), c: [1.5, 0.95, 0.5], r: 9 }); // prettier-ignore
     l.push({ id: 'day', at: cell(48, 16, 1), c: this.day ?? [0.9, 1.05, 1.2], r: 7, big: 0 });
     return l;
   }
+  #cell = p => cell(...p.map(v => Math.floor(v / C)));
   // A lamp every few steps where the ways are, on a wall, always at the same places.
   #lamps() {
     const { rock, s } = this.w,
@@ -169,7 +182,7 @@ export class Inside {
       this.next = 1.5;
       if (!this.lamps || this.dug.length > 60) this.lamps = this.#lamps();
       this.lit = this.fires();
-      const key = this.lit.map(f => f.id + f.c[0]).join();
+      const key = this.lit.map(f => f.id + f.c[0] + '@' + f.at).join();
       if (key !== this.key || this.dug.length > 25) {
         this.glow.set(this.lit, this.dug);
         this.key = key;
@@ -177,15 +190,18 @@ export class Inside {
       }
     }
     // what stands there
+    const out = w.stranger ? -0.4 : 0; // nothing glows any more
     for (const q of s.spots) {
       const p = q.kind === 'sit' || q.kind === 'nest' ? metres(q.at) : q.thing;
-      this.#put(q.kind, p, q.yaw, 1, [0.3, 0, 0, 0], 120);
+      if (q.kind !== 'perch') this.#put(q.kind, p, q.yaw, 1, [0.3, out, 0, 0], 120);
       if (q.kind === 'bed')
         this.#put('crop', p, q.yaw, 0.25 + 0.75 * Math.max(0, Math.min(1, 1 - (q.ripe - w.day) / 1.7)));
       if (q.kind === 'cradle' && q.sprout) this.#put('sprout', [p[0], p[1] + 0.16, p[2]], 0, 0.3 + (0.9 * Math.min(1, (w.day - q.sprout.day) / 6)), [0.5, 0, 0, 0]); // prettier-ignore
       if (q.kind === 'store') this.#stock(q, p);
     }
-    for (const c of this.lamps) this.#put('lamp', [((c % W) + 0.5) * C, ((Math.floor(c / W) % H) + 0.95) * C, (Math.floor(c / W / H) + 0.5) * C], 0, 1, [0, 1, 0, 0]); // prettier-ignore
+    for (const c of this.lamps) this.#put('lamp', [((c % W) + 0.5) * C, ((Math.floor(c / W) % H) + 0.95) * C, (Math.floor(c / W / H) + 0.5) * C], 0, 1, [0, out || 1, 0, 0]); // prettier-ignore
+    for (const b of s.boards ?? []) for (const c of b.cells) if (rock.k[c] === BOARD) this.#put('planks', metres(c), b.along ? Math.PI / 2 : 0, 1, [hash(c, 5, 1), 0, 0, 0], 400); // prettier-ignore
+    for (const t of s.camp?.items ?? []) if (t.at === 'here') this.#put(CAMP[t.kind] ?? 'button', t.p, t.yaw, 1, [0, 1, 0, 0]); // prettier-ignore
     // what they are proud of, on the shelves; what one of them carries is with whoever has it
     const shelves = s.spots.filter(q => q.kind === 'shelf');
     this.shown = [];
@@ -289,7 +305,7 @@ export class Inside {
       }
       const young = w.grown(p) ? 0 : 1 - (w.day - p.born) / 9,
         size = w.sizeOf(p);
-      const o = { p: [x, y, z], f, u, size, seed: p.look, long: p.long, wild: p.wild, pale: Math.max(young, w.stage(p) === 'old' ? 0.3 : 0), kit, act: q.moving ? (load ? (load === 'sack' ? 'lug' : 'carry') : a?.k === 'flee' ? 'cower' : 'stand') : act, t, gone: q.walked, moving: q.moving, tool: q.moving && !['fight', 'charge'].includes(a?.k) ? null : tool === 'pick' && a?.claws ? null : tool, load, gear: [...p.wears, ...(w.stage(p) === 'old' ? ['shelves'] : []), ...(['smith', 'forge'].includes(a?.k) || p.craft.forge > 0.8 ? ['apron'] : [])], heat: 0, eyes: 1, fear: a && ['hide', 'flee', 'dazzled'].includes(a.k) ? 1 : 0 }; // prettier-ignore
+      const o = { p: [x, y, z], f, u, size, seed: p.look, long: p.long, wild: p.wild, pale: Math.max(young, w.stage(p) === 'old' ? 0.3 : 0), kit, act: q.moving ? (load ? (load === 'sack' ? 'lug' : 'carry') : ['flee', 'bolt', 'shadow'].includes(a?.k) ? 'cower' : 'stand') : act, t, gone: q.walked, moving: q.moving, tool: q.moving && !['fight', 'charge'].includes(a?.k) ? null : tool === 'pick' && a?.claws ? null : tool, load, gear: [...p.wears, ...(w.stage(p) === 'old' ? ['shelves'] : []), ...(['smith', 'forge'].includes(a?.k) || p.craft.forge > 0.8 ? ['apron'] : [])], heat: 0, eyes: 1, fear: a && ['hide', 'flee', 'bolt'].includes(a.k) ? 1 : 0 }; // prettier-ignore
       if (this.glance) o.look = this.glance(p, [x, y, z], q.yaw);
       if (!this.hides?.([x, y + 0.45 * size, z])) folk.add(o);
       this.seen.push({ p, at: [x, y + 0.45 * size, z], size });

@@ -108,7 +108,7 @@ void main(){
   self=vec3(0.);
   #else
   if(k>=8.&&k<9.)self*=1.;
-  if(k<1.5||(k>1.5&&k<3.5)){float h=vS.z;self+=h*h*vec3(3.,.75,.12)*(.6+.8*b.x);} // iron out of the fire
+  if(k<1.5||(k>1.5&&k<3.5)){float h=max(vS.z,0.);self+=h*h*vec3(3.,.75,.12)*(.6+.8*b.x);} // iron out of the fire
   #endif
   if(k>3.5&&k<4.5){ // an eye: black, a ring of brass, and it throws a light back the way it came
     vec3 l=normalize(vL);float r=length(l.xy),slit=length(l.xy*vec2(1.,2.6)),back=pow(sat(dot(g,V)),3.);vec3 L=vec3(0.);for(int i=0;i<3;i++){vec3 q=uLampP[i]-vP;float r2=dot(q,q);L+=uLampC[i].rgb*sat(dot(normalize(q),V))/(1.+r2*.05);}

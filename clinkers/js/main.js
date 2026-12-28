@@ -9,6 +9,7 @@ import * as THREE from 'base/vendor/three.module.min.js';
 import { Peaks } from './peaks.js';
 import { Teller } from './tell.js';
 import { Inside } from './inside.js';
+import { Visit } from './visit.js';
 import { DAY } from './warren.js';
 import { C, W, H, D, metres } from './rock.js';
 
@@ -26,6 +27,7 @@ const el = (html, parent = document.body) => {
     cradle: 'The bed',
     beds: 'Mushrooms',
     hoard: 'What they are proud of',
+    loft: 'Hiding hole',
   },
   SPEEDS = [1, 5, 20, 80];
 
@@ -86,7 +88,7 @@ el(`<style>
 #top{left:max(16px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));max-width:calc(100% - 130px);pointer-events:none}#top b{font-weight:400;font-size:24px;display:block;line-height:1.15}#top span{font-size:15px;opacity:.85}
 #card{left:max(12px,env(safe-area-inset-left));bottom:calc(128px + env(safe-area-inset-bottom,0px));width:min(400px,calc(100% - 24px));max-height:30vh;overflow:auto;background:#1b1210e0;padding:12px 16px;border-radius:12px;touch-action:pan-y;font-size:15px;line-height:1.3}#card h3{margin:0;font-weight:400;font-size:21px}#card i{font-style:normal;opacity:.8;display:block;margin-bottom:6px}#card p{margin:0 0 4px}
 #bar{left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));padding:0 12px;display:flex;flex-direction:column;gap:8px;pointer-events:none}#bar>div{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;pointer-events:auto;touch-action:pan-x}#bar button{flex:none;min-height:44px;font:inherit;font-size:16px;color:var(--ink);background:#1b1210cc;border:1px solid #e3b27c55;border-radius:22px;padding:6px 16px}#bar button[aria-pressed=true]{background:#e3b27c;color:#1b1210;text-shadow:none}
-#stick,#rest{display:none!important}body:not(.watching) .over{display:none!important}
+body.visiting #hint{bottom:auto;top:max(76px,12vh)}body:not(.visiting) #stick,body:not(.visiting) .offer,.visiting .over{display:none!important}#black{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;background:#000;transition:opacity .4s}body:not(.watching) .over{display:none!important}
 .told{padding:max(20px,env(safe-area-inset-top)) 20px 90px;position:fixed;inset:0;overflow:auto;background:#1b1210f5;z-index:5;touch-action:pan-y}.told>*{max-width:640px;margin-left:auto;margin-right:auto}.told h2{font-weight:400;margin-top:0}.told p{margin-top:0;margin-bottom:14px}.told small{opacity:.7;display:block;font-size:14px}.told button{position:fixed;right:20px;bottom:max(20px,env(safe-area-inset-bottom));min-height:44px;font:inherit;padding:6px 20px;border-radius:22px;border:0;background:#e3b27c;color:#1b1210}
 </style>`, document.head); // prettier-ignore
 const $top = el('<div id="top" class="over"><b></b><span></span></div>'),
@@ -114,6 +116,7 @@ function halls() {
   }
   l.many = w.s.rooms.length;
 }
+button($bar.children[1], 'Go in yourself', () => goIn());
 button($bar.children[1], 'Somebody else', () => {
   const l = w.s.people.filter(p => p.act && p !== chosen && !out(p)),
     busy = l.filter(p => !['sit', 'sleep', 'stand', 'eat', 'gaze'].includes(p.act.k)),
@@ -171,6 +174,88 @@ function card() {
   $card.hidden = false;
 }
 
+// ------------------------------------------------------------------ going in oneself
+let visit = null,
+  gone = null; // out for some days: { to: the day they come back, t: seconds since }
+const $black = el('<div id="black"></div>'),
+  ACTS = ['camp', 'off', 'board', 'lamp'];
+function goIn(back) {
+  choose(null);
+  // they have heard the steps on the hill before anybody is in
+  w.stranger = { at: w.s.door, loud: true };
+  for (let i = 0; i < 24; i++) {
+    peaks.advance(peaks.now + 0.4 / DAY);
+    w.notice();
+  }
+  visit = new Visit(w, { sound, hint: (t, s) => shell.hint(t, s), out: () => setTimeout(cameOut, 0) });
+  document.body.classList.add('visiting');
+  shell.hands.grab = true;
+  shell.hint(
+    back ??
+      `A crack in the hill. All round it are stumps${w.s.made.trees > 20 ? `, ${Math.round(w.s.made.trees / 10) * 10} or so` : ''}, cut knee high with very small strokes. It is quiet.`,
+    9,
+  );
+}
+function leave() {
+  if (!visit) return;
+  visit.quit();
+  visit = gone = null;
+  $black.style.opacity = 0;
+  document.body.classList.remove('visiting');
+  shell.hands.grab = false;
+  document.exitPointerLock?.();
+  for (const id of ACTS) shell.offer(id, null);
+  Object.assign(st, { yaw: Math.PI, pitch: -0.35 });
+  hall(w.s.rooms[0]);
+}
+function cameOut() {
+  if (w.s.camp) return goOff();
+  leave();
+  shell.hint('You are out again. An old mine, and nobody in it.', 9);
+}
+// Two or three days somewhere else. In here they go by as they would have, in a few seconds with nothing to see.
+function goOff() {
+  visit.quit();
+  gone = { to: peaks.now + 2 + Math.random(), t: 0 };
+  for (const id of ACTS) shell.offer(id, null);
+}
+function away(dt) {
+  gone.t += dt;
+  $black.style.opacity = Math.min(1, gone.t * 2);
+  if (gone.t < 0.6) return;
+  if (gone.there) {
+    if (gone.t > gone.there + 0.4) ((gone = null), ($black.style.opacity = 0));
+    return;
+  }
+  if (!peaks.advance(gone.to, 14) || gone.t < 2) return;
+  gone.there = gone.t;
+  inside.next = 0;
+  goIn('Two days later. Your things are further in, where you left them.');
+}
+// One frame of it. The light is in the hand, a little to the right.
+function visiting(dt) {
+  if (gone) away(dt);
+  if (!visit.over) visit.update(dt, shell.playing && !gone ? shell.hands.want() : { x: 0, z: 0 });
+  const { p } = visit,
+    e = visit.eye();
+  Object.assign(stage.eye, e);
+  Object.assign(st, { x: p.x, y: p.y + 0.5, z: p.z, yaw: p.yaw, far: 4 }); // where the ears are
+  own.uCut.value.set(0, 0, 0, 0);
+  const s = Math.sin(p.yaw),
+    c = Math.cos(p.yaw);
+  lamp.at = [e.x + c * 0.25 - s * 0.2, e.y - 0.25, e.z - s * 0.25 - c * 0.2];
+  const k = visit.lamp ? 0.95 + 0.05 * Math.sin(stage.U.uTime.value * 11) : 0.04;
+  stage.deepU.uLampC.value[0].set(0.3 * k, 0.2 * k, 0.11 * k, 7);
+  if (gone || visit.over) return;
+  shell.offer('camp', visit.canCamp() ? 'Put your things down' : null);
+  shell.offer('off', w.s.camp ? 'Go away for two days' : null);
+  shell.offer(
+    'board',
+    visit.boards() ? 'Take the boards down' : w.s.camp && visit.way() ? 'Board it up' : null,
+  );
+  shell.offer('lamp', visit.lamp ? 'Light off' : 'Light on');
+}
+
 // ------------------------------------------------------------------ one frame
 const out = p => ['wood', 'slag'].includes(p.act?.k) && w.s.now > p.act.t0 + p.act.walk; // outside, where this page does not look
 const ball = new THREE.Frustum(),
@@ -184,13 +269,32 @@ function hides(p) {
 }
 let tick = 0,
   low = 0; // how far the picture is moved up, to leave room for what is written about somebody
+// Looking in from above: the eye is so far from the place it looks at, and that place a little above the middle of the picture.
+function above(dt) {
+  const { eye } = stage,
+    c = Math.cos(st.pitch),
+    d = [Math.sin(st.yaw) * c, -Math.sin(st.pitch), Math.cos(st.yaw) * c];
+  low += ((chosen ? 0.24 : 0.08) - low) * (1 - Math.exp(-dt * 4));
+  const q = low * st.far * (innerWidth < innerHeight ? 1 : 0.6);
+  Object.assign(eye, {
+    x: st.x + d[0] * st.far + Math.sin(st.yaw) * Math.sin(st.pitch) * q,
+    y: st.y + d[1] * st.far - c * q,
+    z: st.z + d[2] * st.far + Math.cos(st.yaw) * Math.sin(st.pitch) * q,
+    yaw: st.yaw,
+    pitch: st.pitch,
+    roll: 0,
+  });
+  // whatever stands between the eye and the place it looks at is left out
+  own.uCut.value.set(...d, d[0] * st.x + d[1] * st.y + d[2] * st.z + Math.min(st.room, st.far * 0.8));
+  lamp.at = [st.x + d[0] * 1.5, st.y + 1.2, st.z + d[2] * 1.5];
+  stage.deepU.uLampC.value[0].set(...lamp.c, lamp.r);
+}
 function update(dt) {
-  if (!still) peaks.advance(peaks.now + (dt * SPEEDS[speed]) / DAY, 7);
+  if (!still && !gone) peaks.advance(peaks.now + (dt * (visit ? 1 : SPEEDS[speed])) / DAY, 7);
   inside.out = out;
   inside.hides = hides;
   ball.setFromProjectionMatrix(m4.multiplyMatrices(stage.cam.projectionMatrix, stage.cam.matrixWorldInverse));
   if (chosen && (chosen.gone || !w.s.people.includes(chosen))) choose(null);
-  const eye = stage.eye;
   inside.update(dt, [st.x, st.y, st.z], 4);
   if (follow && chosen) {
     const q = inside.seen.find(o => o.p === chosen);
@@ -201,19 +305,10 @@ function update(dt) {
       st.z += (q.at[2] - st.z) * k;
     }
   }
-  const c = Math.cos(st.pitch);
-  Object.assign(eye, { x: st.x + Math.sin(st.yaw) * c * st.far, y: st.y - Math.sin(st.pitch) * st.far, z: st.z + Math.cos(st.yaw) * c * st.far, yaw: st.yaw, pitch: st.pitch, roll: 0 }); // prettier-ignore
-  low += ((chosen ? 0.24 : 0.08) - low) * (1 - Math.exp(-dt * 4));
-  const q = low * st.far * (innerWidth < innerHeight ? 1 : 0.6);
-  eye.x += Math.sin(st.yaw) * Math.sin(st.pitch) * q;
-  eye.y -= c * q;
-  eye.z += Math.cos(st.yaw) * Math.sin(st.pitch) * q;
-  // whatever stands between the eye and the place it looks at is left out
-  const d = [Math.sin(st.yaw) * c, -Math.sin(st.pitch), Math.cos(st.yaw) * c];
-  own.uCut.value.set(...d, d[0] * st.x + d[1] * st.y + d[2] * st.z + Math.min(st.room, st.far * 0.8));
-  lamp.at = [st.x + d[0] * 1.5, st.y + 1.2, st.z + d[2] * 1.5];
+  if (visit) visiting(dt);
+  else above(dt);
   stage.U.uTime.value += dt;
-  stage.exposure = stage.U.uExp.value = 1.35;
+  stage.exposure = stage.U.uExp.value = visit ? 0.95 : 1.35;
   if ((tick -= dt) < 0) {
     tick = 0.4;
     card();
@@ -240,7 +335,7 @@ function noises(dt) {
   let n = 0;
   for (const { p, at } of inside.seen) {
     const k = p.act?.k,
-      v = near(at);
+      v = near(at) * (visit && !['lurk', 'bolt', 'shadow', 'peek'].includes(k) ? 0.5 : 1);
     if (v < 0.05 || n > 2 || w.where(p, w.s.now).moving || Math.random() < 0.35) continue;
     if (['forge', 'mend', 'hone'].includes(k)) (n++, sound.clang(v * 0.55, pan(at)));
     else if (k === 'dig' || k === 'carve') (n++, sound.knock(v * 0.4, pan(at)));
@@ -252,14 +347,14 @@ const view = document.getElementById('view'),
   at = new Map();
 let moved = 0;
 view.addEventListener('pointerdown', e => {
-  if (!shell.playing) return;
+  if (!shell.playing || visit) return;
   at.set(e.pointerId, [e.clientX, e.clientY]);
   if (at.size === 1) moved = 0;
   view.setPointerCapture?.(e.pointerId);
 });
 view.addEventListener('pointermove', e => {
   const o = at.get(e.pointerId);
-  if (!o || !shell.playing) return;
+  if (!o || !shell.playing || visit) return;
   const n = [e.clientX, e.clientY],
     dx = n[0] - o[0],
     dy = n[1] - o[1],
@@ -323,7 +418,17 @@ const shell = new Shell({
   touchHow: 'Drag to turn, pinch to come closer, two fingers to move. Tap one of them to follow it.',
   keysHow: 'Drag to turn, wheel to come closer, right button to move. Click one of them to follow it.',
   rest: false,
-  look() {},
+  look: (dx, dy) => {
+    if (!visit) return;
+    visit.p.yaw -= dx;
+    visit.p.pitch = clamp(visit.p.pitch - dy, -1.4, 1.4);
+  },
+  acts: [
+    { id: 'camp', key: 'KeyE', press: () => visit?.canCamp() && visit.camp() },
+    { id: 'off', key: 'KeyO', press: () => visit && !gone && goOff() },
+    { id: 'board', key: 'KeyB', press: () => visit?.board() },
+    { id: 'lamp', key: 'KeyL', press: () => visit && (visit.lamp = !visit.lamp) },
+  ],
   onPlay() {
     document.body.classList.add('watching');
     document.exitPointerLock?.();
@@ -342,6 +447,7 @@ const shell = new Shell({
     },
   ],
 });
+shell.hands.grab = false;
 shell.onVolume = v => sound.setVolume(v);
 shell.state = () => ({ ...st, w: w.id, world: peaks.save() });
 const born = await (await fetch(new URL('../world.json', import.meta.url))).json();
@@ -395,6 +501,7 @@ const again = () => {
   settle();
 };
 window.game = {
+  visit: () => visit,
   tester,
   bench,
   st,
@@ -412,9 +519,9 @@ window.game = {
 shell.open({
   saved,
   go: 'Watch',
-  home: 'To the hearth',
+  home: 'Look in from above',
   onAgain: again,
-  onHome: () => (choose(null), hall(w.s.rooms[0])),
+  onHome: () => (leave(), choose(null), hall(w.s.rooms[0])),
 });
 if (!window.BASE_TEST)
   stage.run(dt => {

@@ -3,12 +3,12 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { hash } from 'base/random.js';
 import { rockV, rockF, waterF } from './look.js';
-import { C, W, H, D, OPEN, POOL, IRON, COPPER, MURK, far } from './rock.js';
+import { C, W, H, D, OPEN, BOARD, POOL, IRON, COPPER, MURK, far } from './rock.js';
 
 const dY = W,
   dZ = W * H,
   Q = 16; // cells along the side of a piece
-const hollow = k => k === OPEN || k === POOL;
+const hollow = k => k === OPEN || k === POOL || k === BOARD; // boards stand in a way that is still there
 
 export class Skin {
   constructor(rock, mat) {

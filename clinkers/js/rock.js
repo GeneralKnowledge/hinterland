@@ -12,6 +12,7 @@ export const C = 0.4,
   COPPER = 3,
   MURK = 4,
   WATER = 5, // a pocket nobody has found yet
+  BOARD = 7, // shut with planks by somebody from above
   POOL = 6; // open, and under water
 export const ORE = { iron: IRON, copper: COPPER, murk: MURK },
   NAMED = { [IRON]: 'iron', [COPPER]: 'copper', [MURK]: 'murk' };
@@ -67,6 +68,7 @@ export class Rock {
     this.no = new Int32Array(N);
     this.many = 1;
     this.pools = new Set(); // cells under water
+    this.shut = []; // what has been boarded up, for whoever goes by how much room there is
     this.dug = []; // what has been opened since, for the fields to catch up with
     this.lost = 0;
     this.fields.clear();
@@ -153,6 +155,24 @@ export class Rock {
     this.dug.push(c);
     if (by.some(o => !this.stand(o))) this.lost = this.version; // a floor or a wall somebody held on to has gone
     return was;
+  }
+  // Whether whoever stands in b could see somebody in a.
+  sight(a, b) {
+    const p = place(a).map((v, i) => v + (i === 1 ? 1 : 0)),
+      q = place(b).map((v, i) => v + (i === 1 ? 3 : 0)),
+      n = Math.ceil(2 * Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]));
+    for (let i = 1; i < n; i++) {
+      const c = this.k[cell(...p.map((v, j) => Math.round(v + ((q[j] - v) * i) / n)))];
+      if (c !== OPEN && c !== POOL) return false;
+    }
+    return true;
+  }
+  board(c) {
+    if (this.k[c] !== OPEN) return;
+    this.fill(c, BOARD);
+    this.shut.push(c);
+    this.lost = this.version;
+    this.fields.clear();
   }
   fill(c, kind) {
     if (this.k[c] === POOL) this.pools.delete(c);

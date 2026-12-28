@@ -14,6 +14,7 @@ const THE = {
     blades: 'blades',
   },
   HALL = {
+    loft: 'a hole high in a wall, to hide in',
     hearth: 'a hearth',
     forge: 'a forge',
     furnace: 'a furnace',
@@ -146,11 +147,19 @@ export class Teller {
           fled: `Somebody from above got as far as the first bend and ran. They left ${w}.`,
         }[e.how];
       case 'stolen':
-        return e.you
-          ? `You took ${w}.`
-          : o
-            ? `${n} of ${o} went home with ${w}.`
-            : `Somebody from above got away with ${w}.`;
+        return o ? `${n} of ${o} went home with ${w}.` : `Somebody from above got away with ${w}.`;
+      case 'camp':
+        return 'Somebody from above came in and put their things down, and nobody showed itself.';
+      case 'boarded':
+        return 'Somebody from above shut a way with boards.';
+      case 'gnawed':
+        return `${n} went through the boards.`;
+      case 'moved':
+        return `${n} had a look at ${w} and put it somewhere else.`;
+      case 'gift':
+        return `${n} left ${w} beside what somebody from above had put down.`;
+      case 'pilfered':
+        return `${n} carried off ${w}, which somebody from above had left.`;
       case 'returned':
         return `${cap(w)} is back where it belongs.`;
       case 'road':
@@ -294,10 +303,10 @@ export class Teller {
       l = {
         dig: 'Digging', char: 'Burning charcoal', smelt: `Smelting ${a.metal}`, cook: 'Stirring the kettle', tend: 'Picking mushrooms', sow: 'Setting the bed', nurse: 'Sitting with what grows in the bed', lift: `Fetching ${this.who(a.dead)}, who is dead`, bury: `Carrying ${this.who(a.dead)} back to the bed`,
         wood: 'Out for wood, while it is dark', slag: 'Carrying slag out', bail: 'Bailing out water', mend: 'Mending what was broken', hone: q ? `Beating the dents out of ${q === p ? 'its own' : q.name + '’s'} ${WORD[a.kind]}` : 'Sharpening', carve: 'Cutting pictures into the wall', eat: a.raw ? 'Eating raw mushrooms' : 'Eating', sleep: 'Asleep', sit: a.how === 'drum' ? 'Drumming' : 'Sitting with the others', gaze: 'Looking at what they have made', stand: 'Standing about', bout: `Fighting ${this.who(a.foe)}`, fight: `Fighting ${this.who(a.foe)}`,
-        charge: 'Running at them', hide: 'Hiding', visit: 'Looking round, as a guest', flee: 'Running for home', fit: 'In a rage', stare: 'Staring at you', dazzled: 'Blinded by your lamp', creep: 'Creeping up on you', chase: 'After you', strike: 'Striking at you',
+        charge: 'Running at them', hide: 'Hiding', visit: 'Looking round, as a guest', flee: 'Running for home', fit: 'In a rage', bolt: 'Running to hide', lurk: 'Keeping quiet', shadow: 'Going along with somebody from above, unseen', peek: 'Looking out of its hole', gnaw: 'Going through some boards', pry: 'Looking at what somebody from above left', pilfer: 'Carrying off something from above', hang: 'Putting back what it is proud of',
         forge: a.make === 'kit' && q ? `Making ${q === p ? 'its own' : q.name + '’s'} ${WORD[a.kind]}` : { pick: 'Forging a pick', blade: 'Forging a blade', toy: 'Making something small' }[a.make], crave: { work: 'Making it at last', shout: 'Shouting for what it needs', take: 'Taking what it needs', odd: 'Looking for something odd', stash: 'Hiding stores', guard: 'Guarding its hole', feed: 'Feeding the fire', hush: 'Hiding hammers' }[a.what],
       }[a.k]; // prettier-ignore
-    return `${l ?? 'Busy'}${go && !['charge', 'chase', 'creep', 'flee', 'bury', 'lift', 'wood', 'slag'].includes(a.k) ? ', on the way there' : ''}.`;
+    return `${l ?? 'Busy'}${go && !['charge', 'bolt', 'shadow', 'pilfer', 'flee', 'bury', 'lift', 'wood', 'slag'].includes(a.k) ? ', on the way there' : ''}.`;
   }
   // The days worth telling, newest first: [{ day, text, e }]
   news(w, n = 12, least = 1) {

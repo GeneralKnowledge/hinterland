@@ -1,4 +1,4 @@
 {
   "title": "Clinkers",
-  "checks": ["node --test clinkers/tests/warren.test.mjs"]
+  "checks": ["node --test clinkers/tests/*.test.mjs"]
 }

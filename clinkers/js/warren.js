@@ -2,7 +2,7 @@
 // It runs from one thing done to the next, so it gives the same whether it is watched or not, and somebody's place at any moment follows from
 // what they are doing (`where`). Everything that matters is an event with its causes (`why`), in the form hinterland/DECISIONS.md asks for.
 import { draw } from 'base/random.js';
-import { Rock, cell, place, far, metres, C, W, H, D, OPEN, POOL, WATER, NAMED, ORE } from './rock.js';
+import { Rock, cell, place, far, metres, C, W, H, D, OPEN, BOARD, POOL, WATER, NAMED, ORE } from './rock.js';
 import { name, thing, KINDS, DOES, QUIRKS } from './names.js';
 
 export const DAY = 900, // seconds in one of their days, which is the day outside as well
@@ -12,6 +12,7 @@ export const DAY = 900, // seconds in one of their days, which is the day outsid
   OLD = 215; // and from here on they are old
 const dY = W,
   dZ = W * H,
+  inside = (x, y, z, m) => x >= m && y >= 4 && z >= m && x < W - m && y < H - m && z < D - m,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   TEMPERS = ['hot', 'greedy', 'proud', 'curious', 'brave', 'kind'],
   CRAFTS = ['dig', 'smelt', 'forge', 'tend', 'haul'],
@@ -55,8 +56,12 @@ export const HALLS = {
   cradle: [5, 4, 4],
   beds: [6, 5, 4],
   hoard: [5, 5, 6],
+  loft: [3, 2, 3],
 }; // half as wide, half as deep, how high, in cells
 const WIDE = { forge: 3, furnace: 3, hoard: 3 }; // what is hauled there needs a wider way: the only ones a person can crawl along
+const HEAR = 50, // how far off steps are heard once the first alarm is over, in cells
+  ALARM = 90, // seconds in which nobody at all shows itself, wherever it is
+  QUIET = ['bolt', 'lurk', 'peek', 'shadow'];
 export const DOOR = [48, 14, 0]; // where the crack in the hillside is
 
 export const WORD = { claws: 'claws', helm: 'helm', arms: 'arm and shin plates', plate: 'breastplate' };
@@ -72,13 +77,13 @@ export class Warren {
       this.s = {
         id, seed, called, born, now: born * DAY, luck: {}, next: 1, people: [], gone: [], rooms: [], spots: [], works: [], things: [], log: [], bones: [], bell: null, others: {}, battle: null, crews: [],
         have: { iron: 0, copper: 0, murk: 0, wood: 24, coal: 10, slag: 0, caps: 60, stew: 12, picks: 14, blades: 0, bars: { iron: 3, copper: 1, murk: 0 }, odd: [] },
-        heads: 1, dayDone: born, planned: 0, stir: 0, peak: 0, made: { picks: 0, bars: 0, dug: 0, slag: 0 },
+        heads: 1, dayDone: born, planned: 0, stir: 0, peak: 0, made: { picks: 0, bars: 0, dug: 0, slag: 0, trees: 0 },
       }; // prettier-ignore
       this.rock = new Rock(seed);
       this.#found();
     }
     this.id = this.s.id;
-    this.stranger = null; // somebody from above who is in here now: { at, lamp, took }, set by whoever draws the game
+    this.stranger = null; // somebody from above who is in here now: { at, loud }, set by whoever draws the game
     this.world = null;
   }
   save() {
@@ -241,7 +246,7 @@ export class Warren {
     const { s, rock } = this,
       [x, y, z] = place(r.at),
       id = s.next++;
-    s.rooms.push({ id, kind: r.kind, at: r.at, half: HALLS[r.kind], since: this.day });
+    s.rooms.push({ id, kind: r.kind, at: r.at, half: HALLS[r.kind], since: this.day, ...(r.mouth && { mouth: r.mouth, of: r.of }) }); // prettier-ignore
     // a spot: where the thing is (from the middle of the hall), and on which side one stands to use it
     const spot = (kind, ox, oz, dx, dz, more) => {
       const want = cell(x + ox + dx, y, z + oz + dz),
@@ -288,6 +293,8 @@ export class Warren {
         spot('bed', ((i % 3) - 1) * 4, i < 3 ? -2 : 2, 0, i < 3 ? 2 : -2, {
           ripe: this.day + 1 + this.#r('beds'),
         });
+    else if (r.kind === 'loft')
+      for (let i = 0; i < 12; i++) spot('perch', [-2, -1, 1, 2][i % 4], Math.floor(i / 4) - 1, 0, 0);
     else if (r.kind === 'cradle')
       for (let i = 0; i < 4; i++)
         spot('cradle', ((i % 2) - 0.5) * 5, i < 2 ? -2 : 2, 0, i < 2 ? 2 : -2, { rich: 0.6, sprout: null });
@@ -304,7 +311,14 @@ export class Warren {
     let best = null,
       score = 0;
     for (let i = 0; i < 90; i++) {
-      const [x, y, z] = place(quick ? near : this.#of('sites', s.rooms).at),
+      const [x, y, z] = place(
+          quick
+            ? near
+            : this.#of(
+                'sites',
+                s.rooms.filter(o => o.kind !== 'loft'),
+              ).at,
+        ),
         a = 6.283 * this.#r('sites'),
         d = size[0] + 9 + 13 * this.#r('sites'),
         c = [
@@ -336,10 +350,18 @@ export class Warren {
   #edge(from, to) {
     let b = from,
       e = 1e9;
+    const lofts = this.room('loft').map(r => r.at); // nothing wide is ever dug from where they hide
     const d = this.rock.field(from),
       { no } = this.rock;
     for (let c = 0; c < no.length; c++)
-      if (no[c] && d[no[c]] && d[no[c]] < 420 && this.rock.floored(c) && this.rock.wall(c)) {
+      if (
+        no[c] &&
+        d[no[c]] &&
+        d[no[c]] < 420 &&
+        this.rock.floored(c) &&
+        this.rock.wall(c) &&
+        !lofts.some(o => far(o, c) < 10)
+      ) {
         const q = far(c, to) + d[no[c]] * 0.035;
         if (q < e) {
           e = q;
@@ -347,6 +369,85 @@ export class Warren {
         }
       }
     return b;
+  }
+  // A place to hide: a hole high in the wall of a hall, too small for anybody from above, with a bend in it and a hollow behind.
+  #loft(r, why) {
+    const { rock, s } = this,
+      [x, y, z] = place(r.at),
+      [a, b, h] = r.half,
+      solid = c => ![OPEN, POOL, WATER].includes(rock.k[c]);
+    let best = null,
+      score = 0;
+    for (let i = 0; i < 260; i++) {
+      const [u, v] = [[1, 0], [0, 1], [-1, 0], [0, -1]][Math.floor(this.#r('lofts') * 4)], // prettier-ignore
+        side = Math.round((this.#r('lofts') - 0.5) * 1.2 * (u ? b : a)),
+        Y = y + 4 + Math.floor(this.#r('lofts') * (h - 4)),
+        turn = this.#r('lofts') < 0.5 ? 1 : -1;
+      let [X, Z] = u ? [x, z + side] : [x + side, z],
+        n = 0;
+      if (!inside(X + 14 * u, Y, Z + 14 * v, 6) || rock.k[cell(X, Y, Z)] !== OPEN) continue;
+      while (n++ < 14 && rock.k[cell(X, Y, Z)] === OPEN && rock.k[cell(X, Y + 1, Z)] === OPEN)
+        ((X += u), (Z += v));
+      const mouth = cell(X, Y, Z),
+        l = [],
+        go = (q, w, m, up) => {
+          for (let k = 0; k < m; k++) {
+            l.push(cell(X, Y0, Z), cell(X, Y0 + 1, Z));
+            ((X += q), (Z += w));
+            if (k === m - 1 && up) (l.push(cell(X, Y0, Z), cell(X, Y0 + 1, Z)), Y0++);
+          }
+        };
+      let Y0 = Y;
+      go(u, v, 3, 1);
+      go(v * turn, u * turn, 3, 1);
+      go(v * turn, u * turn, 3, 0);
+      if (!inside(X, Y0, Z, 7)) continue;
+      const at = cell(X, Y0, Z),
+        whole = rock.whole(at, HALLS.loft);
+      // nothing open near the way in, after its first steps, nor near the hollow: thin rock crumbles, and it could be looked into
+      const shut = (c, r) => {
+        for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let d = -r; d <= r; d++) if (!solid(c + a + b * dY + d * dZ)) return false; // prettier-ignore
+        return true;
+      };
+      if (whole < 0.9 || !l.every(solid) || !l.slice(6).every(c => shut(c, 2))) continue;
+      const hollow = rock.hall(at, HALLS.loft);
+      if (!hollow.every(c => shut(c, 2))) continue;
+      const q = whole * 8 + (Y - y);
+      if (q > score) {
+        score = q;
+        best = { at, mouth, cells: [...l, ...hollow] };
+      }
+    }
+    return best && this.#begin({ kind: 'loft', of: r.id, ...best, why: [why], urge: 1.5 });
+  }
+  // From one of these holes to another, only for them: so that there are always two ways out of it, whatever anybody puts in the halls.
+  #burrow() {
+    const { rock, s } = this,
+      l = this.room('loft'),
+      met = (a, b) => s.burrows?.some(o => o.includes(a.id) && o.includes(b.id)),
+      ways = r => (s.burrows ?? []).filter(o => o.includes(r.id)).length;
+    const pairs = l.flatMap(a => l.filter(b => a !== b && ways(a) < 2 && !met(a, b)).map(b => [a, b, far(a.at, b.at) + 25 * ways(a)])); // prettier-ignore
+    const hidden = new Set(s.secret);
+    for (const [a, b] of pairs.sort((p, q) => p[2] - q[2]).slice(0, 8)) {
+      // one step at a time, so that it is one of them wide and one of them high; and never through a hall, where it could be looked into
+      let [x, y, z] = place(a.at);
+      const to = place(b.at),
+        cells = [];
+      for (let i = 0; i < 300 && (x !== to[0] || y !== to[1] || z !== to[2]); i++) {
+        cells.push(cell(x, y, z), cell(x, y + 1, z));
+        const dx = to[0] - x,
+          dy = to[1] - y,
+          dz = to[2] - z;
+        if (dy && Math.abs(dx) + Math.abs(dz) <= Math.abs(dy) * 1.2) y += Math.sign(dy);
+        else if (Math.abs(dx) > Math.abs(dz) || (dx && this.#r('lofts') < 0.35)) x += Math.sign(dx);
+        else z += Math.sign(dz);
+      }
+      const free = c => [OPEN, POOL, WATER].includes(rock.k[c]);
+      if (cells.some(c => [0, 1, -1, 2, -2, dZ, -dZ, 2 * dZ, -2 * dZ, dY, -dY, 2 * dY, -2 * dY].some(o => free(c + o) && !hidden.has(c + o)))) continue; // prettier-ignore
+      (s.burrows ??= []).push([a.id, b.id]);
+      return this.#begin({ kind: 'burrow', at: b.at, cells: cells.filter(c => !free(c)), why: [], urge: 1.2 }); // prettier-ignore
+    }
+    return null;
   }
   // What is under somebody's place, or under where all ways start, is not dug away.
   #kept(c) {
@@ -357,11 +458,21 @@ export class Warren {
     }
     return this.keep.c.has(c);
   }
+  // Where they hide, and the ways there, with the rock round them: nobody digs into that from anywhere else, or it could be looked into.
+  #secret(c) {
+    const l = (this.s.secret ??= []);
+    if (this.hush?.n !== l.length) {
+      this.hush = { n: l.length, c: new Set() };
+      for (const o of l) for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) for (let z = -2; z <= 2; z++) this.hush.c.add(o + x + y * dY + z * dZ); // prettier-ignore
+    }
+    return this.hush.c.has(c);
+  }
   #begin(o) {
     const seen = new Set(),
       cells = o.cells.filter(c => !seen.has(c) && seen.add(c) && !this.#kept(c)),
       q = { id: this.s.next++, since: this.day, i: 0, fail: 0, by: null, ...o, cells };
     this.s.works.push(q);
+    if (['loft', 'burrow'].includes(q.kind)) (this.s.secret ??= []).push(...cells);
     return q;
   }
   #finish(q) {
@@ -478,6 +589,7 @@ export class Warren {
     if (a.dead)
       for (const b of this.s.bones) if (b.id === a.dead) ((b.by = null), a.k === 'bury' && (b.at = p.at));
     if (a.back) a.back.forEach(([what, n]) => this.#add(what, n));
+    if (a.k === 'pilfer') this.#pilfered(p, this.s.camp?.items.find(t => t.id === a.item) ?? { at: 'gone' });
     if (a.cells) {
       const q = this.s.works.find(q => q.id === a.work);
       if (q) q.cells.splice(q.i, 0, ...a.cells.filter(c => this.rock.k[c] !== OPEN));
@@ -506,10 +618,18 @@ export class Warren {
       p.at = c;
     }
     if (p.lost > 4 || !this.rock.field(s.rooms[0].at)[this.rock.no[p.at]]) this.#unstick(p);
+    if (this.stranger && this.#hush(p)) return;
     if (p.of !== this.id) return this.#visitor(p);
     if (s.battle && this.#war(p)) return;
-    if (this.stranger && this.#watch(p)) return;
+    if (!this.stranger) {
+      p.hid = null;
+      const t = s.things.find(t => t.hid && t.at === p.id),
+        q = t && (this.spots('shelf')[0] ?? this.spots('store')[0]);
+      if (t && (!q || !this.#go(p, 'hang', q.at, 6, { thing: t.id }))) ((t.at = 'hoard'), (t.hid = false));
+      if (p.act) return;
+    }
     const child = !this.grown(p);
+    if (!child && !this.stranger && this.#gnaw(p)) return;
     if (p.hp < 1 && p.fed > 0.1) p.hp = Math.min(1, p.hp + 0.02);
     if (p.fed < 0.35 && this.#eat(p)) return;
     if (p.rest < 0.12 || (p.hp < 0.35 && p.rest < 0.8)) return this.#sleep(p);
@@ -523,6 +643,7 @@ export class Warren {
       if (k && k[2]()) return;
       return this.#rest(p);
     }
+    if (!this.stranger && this.#pry(p)) return;
     if (this.#r('idle') < 0.13 - 0.05 * this.mood(p)) return this.#rest(p);
     const l = this.#jobs(p)
       .map(j => [
@@ -860,6 +981,7 @@ export class Warren {
         learn('tend');
         break;
       case 'wood':
+        s.made.trees = (s.made.trees ?? 0) + 0.25; // four go for a tree, at night
         this.#abroad(p, a);
         break;
       case 'char':
@@ -882,6 +1004,25 @@ export class Warren {
         if (a.heads) s.heads = 1;
         break;
       }
+      case 'hang': {
+        const t = s.things.find(t => t.id === a.thing);
+        if (t && t.at === p.id) ((t.at = 'hoard'), (t.hid = false));
+        break;
+      }
+      case 'gnaw': {
+        const b = this.s.boards?.find(b => b.e === a.board);
+        if (!b || b.gap !== null) break;
+        b.gap = a.cell;
+        for (const c of [a.cell, a.cell + dY]) if (this.rock.k[c] === BOARD) this.rock.dig(c);
+        this.event('gnawed', { by: p.id, w: 2 }, [b.e]);
+        break;
+      }
+      case 'pry':
+        this.#pried(p, a);
+        break;
+      case 'pilfer':
+        this.#pilfered(p, s.camp?.items.find(t => t.id === a.item) ?? { at: 'gone' });
+        break;
       case 'hone': {
         const o = s.people.find(o => o.id === a.whose),
           k = o?.kit[a.kind];
@@ -933,6 +1074,7 @@ export class Warren {
     if (a.claws) this.#wear(p, 'claws', a.cells.length / 2600);
     else p.pick -= a.cells.length;
     const work = s.works.find(q => q.id === a.work);
+    const theirs = ['loft', 'burrow'].includes(work?.kind);
     for (const c of a.cells) {
       // who digs with care hears water behind the rock and lets it be; who is driven hears nothing
       if (
@@ -941,7 +1083,7 @@ export class Warren {
         this.#r('water') > 0.012 * (1.3 - p.craft.dig)
       )
         continue;
-      if (this.#kept(c)) continue;
+      if (this.#kept(c) || (!theirs && this.#secret(c))) continue; // prettier-ignore
       const was = rock.dig(c);
       s.made.dug++;
       if (NAMED[was]) s.have[NAMED[was]] += 0.7;
@@ -1549,6 +1691,16 @@ export class Warren {
     else if (n > 17 && this.room('forge').length < 2 && !busy('forge')) this.#work('forge', null, []);
     else if (s.things.some(t => t.at !== 'gone') && !this.room('hoard').length && !busy('hoard'))
       this.#work('hoard', null, [s.things[0].e]);
+    // somebody from above has been in here once, or it is only a matter of time: one hiding hole to a hall, and more while there are too few
+    if (s.rooms.length > 4 && !busy('loft')) {
+      const few = this.spots('perch').length < n * 1.3,
+        many = o => s.rooms.filter(q => q.of === o.id).length,
+        l = s.rooms
+          .filter(o => o.kind !== 'loft' && many(o) < (few ? 3 : 1))
+          .sort((a, b) => many(a) - many(b));
+      for (const o of l.slice(0, 5)) if (this.#loft(o, this.#last('comer'))) break;
+    }
+    if (!busy('burrow') && !busy('loft')) this.#burrow();
     const low = ['iron', 'copper', 'murk']
       .map(m => [m, h[m] / (m === 'iron' ? 2.4 : 1) + h.bars[m] * 2 + (s.crave === m ? -9 : 0)])
       .sort((a, b) => a[1] - b[1]);
@@ -1999,68 +2151,205 @@ export class Warren {
   }
 
   // ---------------------------------------------------------------- somebody from above is here now
-  #watch(p) {
+  // They are never to be seen. From the first step in the crack word goes round: the fires are covered, what they are proud of goes with them,
+  // and whoever can hear the steps runs, up the wall and into a hole, and is as quiet as it can be until the steps are far away.
+  // Whoever draws the game sets `stranger` ({ at: cell, loud }) and asks for this a few times a second.
+  notice() {
     const { stranger: x, s } = this;
-    if (p.act?.k === 'sleep') return false;
-    const d = far(p.at, x.at);
-    if (d > (x.took ? 60 : 17) || !this.grown(p)) return false;
-    const c = this.rock.near(x.at, 5);
-    if (c < 0) return false;
-    if (x.took || x.struck) {
-      // they come, from everywhere, and the first ones wait for the others
-      if (p.temper.brave < 0.25)
-        return this.#go(p, 'hide', this.spots('nest')[0]?.at ?? p.at, 8, { pose: 'cower', pace: 1.5 });
-      if (d < 5) {
-        this.#stand(p, 1.6);
-        Object.assign(p.act, { k: 'strike', yaw: this.#to(p.at, x.at) });
-        x.hit?.(p);
-        return true;
+    if (!x) return;
+    if (!x.told) {
+      x.told = true;
+      x.since = s.now;
+      for (const t of s.things.filter(t => t.at === 'hoard')) {
+        const p = this.own.filter(p => this.grown(p)).sort((a, b) => far(a.at, x.at) - far(b.at, x.at)).at(-1); // prettier-ignore
+        if (p) ((t.at = p.id), (t.hid = true));
       }
-      const path = this.rock.route(p.at, c);
-      if (!path) return false;
-      return this.#go(p, 'chase', path[Math.min(path.length - 1, 14)], 0.2, { pace: 1.9 });
     }
-    if (p.obs) return false; // it has better things to do
-    if (d < 5) {
-      if (this.#r('watch') < 0.5) return false;
-      this.#stand(p, 3 + 3 * this.#r('watch'));
-      Object.assign(p.act, {
-        k: x.lamp && p.temper.brave < 0.5 ? 'dazzled' : 'stare',
-        yaw: this.#to(p.at, x.at),
-      });
+    // whoever is out for wood waits in the wood until it is over
+    for (const { act: a } of s.people)
+      if (['wood', 'slag'].includes(a?.k) && s.now > a.t0 + a.walk) a.t1 = Math.max(a.t1, s.now + 20);
+    const l = s.people
+      .filter(p => p.act && !(['wood', 'slag'].includes(p.act.k) && s.now > p.act.t0 + p.act.walk))
+      .filter(p => !QUIET.includes(p.act.k))
+      .map(p => [far(cell(...this.where(p).p.map(v => Math.floor(v / C))), x.at), p])
+      .filter(([d]) => d < this.#earshot())
+      .sort((a, b) => a[0] - b[0]);
+    for (const [, p] of l.slice(0, 5)) {
+      this.stop(p);
+      this.#bolt(p);
+    }
+  }
+  #earshot() {
+    const { stranger: x, s } = this;
+    return s.now < x.since + ALARM ? 1e9 : x.loud ? HEAR + 12 : HEAR;
+  }
+  // Up and away, to the nearest hole that is not towards the steps.
+  #bolt(p) {
+    const { stranger: x, s } = this,
+      taken = new Set(s.people.filter(o => o !== p).map(o => o.hid));
+    p.hid = null;
+    const l = this.spots('perch')
+      .filter(q => !taken.has(q.id) && this.rock.k[q.at] !== POOL && !this.rock.sight(q.at, x.at))
+      .map(q => [far(q.at, p.at) + Math.max(0, 14 - far(q.at, x.at)) * 2, q])
+      .sort((a, b) => a[0] - b[0]);
+    for (const [, q] of l.slice(0, 6)) {
+      const path = this.rock.route(p.at, q.at);
+      if (!path || (far(p.at, x.at) > 8 && path.some(c => far(c, x.at) < 6))) continue;
+      p.hid = q.id;
+      return this.#go(p, 'bolt', q.at, 1 + 2 * this.#r('hush'), { pace: 3 });
+    }
+    // no hole left: as far away as there is
+    for (const r of [...s.rooms].sort((a, b) => far(b.at, x.at) - far(a.at, x.at)).slice(0, 4)) {
+      const c = this.rock.near(r.at + Math.round(4 * (this.#r('hush') - 0.5)), 4);
+      if (c >= 0 && this.#go(p, 'bolt', c, 3, { pace: 3 })) return true;
+    }
+    this.#stand(p, 2);
+    p.act.k = 'lurk';
+    return true;
+  }
+  // Up there, or out of hearing. False when it may go on with what it was about.
+  #hush(p) {
+    const d = far(p.at, this.stranger.at);
+    if (p.hid && d < this.#earshot() + 10 && !this.rock.sight(p.at, this.stranger.at)) {
+      if (this.#r('hush') < 0.15 + 0.35 * p.temper.curious && this.#shadow(p)) return true;
+      this.#stand(p, 5 + 14 * this.#r('hush'));
+      p.act.k = 'lurk';
       return true;
     }
-    if (p.temper.curious > (x.lamp ? 0.7 : 0.3) && this.#r('watch') < 0.4) {
-      const path = this.rock.route(p.at, c);
-      if (path && path.length > 7)
-        return this.#go(p, 'creep', path[Math.min(path.length - 5, 9)], 2.5, {
-          pace: 0.6,
-          yaw: this.#to(path[Math.min(path.length - 5, 9)], x.at),
-        });
-    }
-    void s;
+    p.hid = null;
+    return d < this.#earshot() && this.#bolt(p);
+  }
+  // Goes along with whoever is in here, from hole to hole, by ways that nobody else can use: to the one from which there is the most to see.
+  #shadow(p) {
+    const { stranger: x, s } = this,
+      taken = new Set(s.people.map(o => o.hid)),
+      q = this.spots('perch')
+        .filter(q => !taken.has(q.id) && far(q.at, x.at) > 7 && !this.rock.sight(q.at, x.at))
+        .sort((a, b) => far(a.at, x.at) - far(b.at, x.at))[0];
+    if (!q || far(q.at, x.at) > far(p.at, x.at) - 6) return false;
+    const path = this.rock.route(p.at, q.at),
+      holes = this.room('loft');
+    if (!path || path.some(c => this.#wide(c) && !holes.some(r => this.#within(c, r)))) return false;
+    if (!this.#go(p, 'shadow', q.at, 4, { pace: 0.8 })) return false;
+    p.hid = q.id;
+    return true;
+  }
+  // Whether somebody from above would have room here.
+  #wide(c) {
+    const { k } = this.rock,
+      free = c => k[c] === OPEN || k[c] === POOL;
+    for (const x of [-1, 1]) for (const z of [-dZ, dZ]) if (free(c + x) && free(c + z) && free(c + x + z)) return true; // prettier-ignore
     return false;
+  }
+  #within(c, { at, half: [a, b, h] }, m = 0) {
+    const p = place(c),
+      q = place(at);
+    return (
+      Math.abs(p[0] - q[0]) <= a + m &&
+      Math.abs(p[2] - q[2]) <= b + m &&
+      p[1] >= q[1] - 1 - m &&
+      p[1] < q[1] + h + m
+    );
+  }
+  // One of those who hide looks out of its hole. Gives back who, or null; it stays until secs are over or it is told to go (duck).
+  peek(secs) {
+    const { stranger: x } = this;
+    const l = this.room('loft').filter(r => far(r.mouth, x.at) > 9 && far(r.mouth, x.at) < 38);
+    for (const p of this.own) {
+      if (p.act?.k !== 'lurk' || !this.grown(p)) continue;
+      const r = l.find(r => far(r.at, p.at) < 7);
+      if (!r || !this.rock.stand(r.mouth)) continue;
+      const hid = p.hid;
+      this.stop(p);
+      if (!this.#go(p, 'peek', r.mouth, secs, { pace: 0.5, yaw: this.#to(r.mouth, x.at) })) continue;
+      p.hid = hid;
+      return p;
+    }
+    return null;
+  }
+  duck(p) {
+    this.stop(p);
+    const q = this.s.spots.find(q => q.id === p.hid);
+    if (!q || !this.#go(p, 'bolt', q.at, 2, { pace: 3 })) this.#bolt(p);
   }
   #to(a, b) {
     const p = place(a),
       q = place(b);
     return Math.atan2(q[0] - p[0], q[2] - p[2]);
   }
-  // Something of theirs is taken, by somebody from above who is here now.
-  taken(t) {
-    t.at = 'above';
-    if (this.stranger) this.stranger.took = t.id;
-    const e = this.event('stolen', { what: t.name, thing: t.id, you: true, w: 3 }, [t.e]);
-    for (const p of this.own) {
-      this.#feel(p, p.id === t.by ? -0.9 : -0.25, e);
-      if (p.act?.k !== 'sleep' && far(p.at, this.stranger?.at ?? p.at) < 40) this.stop(p);
-    }
-    return e;
+
+  // ---------------------------------------------------------------- what somebody from above has left in here
+  // things: [{ kind, name, n, p: [x, y, z], yaw }]
+  camp(things) {
+    const { s } = this,
+      e = this.event('camp', { w: 2 });
+    s.camp = { e: e.id, items: things.map(t => ({ ...t, id: s.next++, at: 'here' })) };
+    for (const p of this.own) this.#feel(p, -0.05, e);
+    return s.camp;
   }
-  back(t, how) {
-    t.at = 'hoard';
-    const e = this.event('returned', { what: t.name, thing: t.id, how, w: 2 }, [this.#last('stolen')]);
-    for (const p of this.own) this.#feel(p, 0.2, e);
+  // A way is boarded up by somebody from above. along: how the boards lie, 0 across, 1 into the mountain.
+  board(cells, along) {
+    for (const c of cells) this.rock.board(c);
+    const e = this.event('boarded', { w: 2 });
+    (this.s.boards ??= []).push({ e: e.id, cells, along, gap: null });
+  }
+  unboard(b) {
+    for (const c of b.cells) if (this.rock.k[c] === BOARD) this.rock.dig(c);
+    this.s.boards = this.s.boards.filter(o => o !== b);
+  }
+  // Wood is softer than what they live in. Whoever comes to it first goes through, and what is left is a hole of its own size.
+  #gnaw(p) {
+    const b = this.s.boards?.find(b => b.gap === null && !this.s.people.some(o => o.act?.board === b.e));
+    if (!b) return false;
+    const { rock } = this,
+      step = b.along ? 1 : dZ;
+    for (const c of b.cells) {
+      if (rock.k[c - dY] === BOARD || rock.k[c + dY] !== BOARD) continue;
+      for (const o of [c + step, c - step]) if (rock.stand(o) && this.#go(p, 'gnaw', o, 25, { board: b.e, cell: c, yaw: this.#to(o, c) })) return true; // prettier-ignore
+    }
+    return false;
+  }
+  // When the steps have gone they come down and look at all of it. Some goes, some is only put elsewhere, and now and then they leave something.
+  #pry(p) {
+    const { s } = this;
+    if (!s.camp || !this.grown(p) || s.now < (s.camp.quiet ?? 0) || this.#r('camp') > 0.02 + 0.1 * p.temper.curious) return false; // prettier-ignore
+    const l = s.camp.items.filter(t => t.at === 'here' && !t.gift);
+    if (!l.length) return false;
+    const t = this.#of('camp', l),
+      c = this.rock.near(cell(...t.p.map(v => Math.floor(v / C + 0.01))), 4);
+    s.camp.quiet = s.now + DAY * (0.15 + 0.5 * this.#r('camp')); // it is talked about for a while before the next one dares
+    return c >= 0 && this.#go(p, 'pry', c, 7 + 9 * this.#r('camp'), { item: t.id, pace: 0.7 });
+  }
+  #pried(p, a) {
+    const { s } = this,
+      t = s.camp?.items.find(t => t.id === a.item);
+    if (!t || t.at !== 'here') return;
+    const want = { iron: 0.75, lamp: 0.7, pot: 0.5, food: 0.35 }[t.kind] ?? 0.25,
+      dice = this.#r('camp');
+    if (dice < want * (0.6 + 0.6 * p.temper.greedy)) {
+      const store = this.spots('store')[0] ?? this.spots('nest')[0];
+      t.at = p.id;
+      if (!store || !this.#go(p, 'pilfer', store.at, 3, { item: t.id, load: 'sack' })) this.#pilfered(p, t);
+    } else if (dice < 0.85) {
+      const c = this.rock.near(p.at + Math.round(9 * (this.#r('camp') - 0.5)) + dZ * Math.round(9 * (this.#r('camp') - 0.5)), 5); // prettier-ignore
+      if (c < 0) return;
+      const [x, y, z] = place(c);
+      Object.assign(t, { p: [(x + this.#r('camp')) * C, y * C, (z + this.#r('camp')) * C], yaw: 6.283 * this.#r('camp'), moved: p.id }); // prettier-ignore
+      this.event('moved', { by: p.id, what: t.name, w: 1 }, [s.camp.e]);
+    } else if (s.camp.items.filter(t => t.gift).length < 3) {
+      const name = this.#of('camp', ['a button on a thread', 'a row of three mushrooms', 'a very small door', 'a tooth, not a person’s']); // prettier-ignore
+      s.camp.items.push({ id: s.next++, kind: 'gift', name, p: t.p.map((v, i) => v + [0.35, 0, 0.1][i]), yaw: 6.283 * this.#r('camp'), at: 'here', gift: p.id }); // prettier-ignore
+      this.event('gift', { by: p.id, what: name, w: 1 }, [s.camp.e]);
+    }
+  }
+  #pilfered(p, t) {
+    const { s } = this;
+    if (t.at === 'gone') return;
+    t.at = 'gone';
+    if (t.kind === 'iron') s.have.bars.iron += t.n ?? 4;
+    else if (t.kind === 'food') s.have.stew += 4;
+    else s.have.odd.push({ what: t.name, e: s.camp.e });
+    this.#feel(p, 0.2, this.event('pilfered', { by: p.id, what: t.name, w: 2 }, [s.camp.e]));
   }
 
   // ---------------------------------------------------------------- the other mountain (peaks.js decides who goes and why)

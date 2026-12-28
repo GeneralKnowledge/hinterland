@@ -982,7 +982,7 @@ for (let i = 0; i < 4; i++) {
   ROLES[994 + i] = 'by the armoury';
 }
 function office(m, k) {
-  if (m.i in COURT) return Hall.spot(m.role, k, SLOT, at);
+  if (m.i in COURT) return Hall.spot(m, k, SLOT, at);
   const part = (((k * SLOT) % 1) + 1) % 1,
     night = part > 0.66 && part < 0.97,
     j = m.i & 1 ? 1 : -1,

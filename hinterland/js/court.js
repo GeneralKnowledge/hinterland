@@ -16,13 +16,24 @@ const TAU = Math.PI * 2,
   out = a => Math.PI / 2 - a,
   many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`,
   cap = s => s[0].toUpperCase() + s.slice(1);
-// Which of the city's thousand they are, what they wear, and where they are by day: [r, a, street, what they do].
+// Which of the city's thousand they are, what they wear, and where they are by day: [r, a, street, what they do]; there: in Hartholm, whose granary and
+// first gate are on another side.
 export const COURT = {
   985: { role: 'ear', dye: 13, at: [32.4, SEAT + 1.5 / 32, 40, 'idle-listening'] },
   986: { role: 'coin', dye: 4, at: [44, SEAT + 0.3, 40, 'idle-foldarms'] },
   987: { role: 'judge', dye: 15, at: [44, SEAT - 0.3, 40, 'idle-subtle'] },
-  988: { role: 'grain', dye: 9, at: [83.4, STORE + 1.6 / 83, 82, 'idle-foldarms'] },
-  989: { role: 'roads', dye: 7, at: [204, 0.03, 186, 'idle-listening'] },
+  988: {
+    role: 'grain',
+    dye: 9,
+    at: [83.4, STORE + 1.6 / 83, 82, 'idle-foldarms'],
+    there: [83.4, (3.5 * TAU) / 8 + 1.6 / 83, 82, 'idle-foldarms'],
+  },
+  989: {
+    role: 'roads',
+    dye: 7,
+    at: [204, 0.03, 186, 'idle-listening'],
+    there: [204, TAU / 4 + 0.03, 186, 'idle-listening'],
+  },
   984: { role: 'regent', dye: 6, at: [32.4, SEAT - 1.5 / 32, 40, 'idle-foldarms'] },
 };
 const BY = Object.fromEntries(Object.entries(COURT).map(([i, o]) => [o.role, { ...o, i: +i }]));
@@ -47,9 +58,9 @@ export class Hall {
     const p = this.has(role);
     return p && (role === 'regent' || p !== this.court.regent) ? p : null;
   }
-  static spot(role, k, slot, make) {
+  static spot(m, k, slot, make) {
     const part = (((k * slot) % 1) + 1) % 1,
-      [r, a, street, act] = BY[role].at,
+      [r, a, street, act] = m.post ?? BY[m.role].at,
       night = part > 0.66 && part < 0.97,
       yaw = out(a) + Math.PI;
     return night ? make(r, a, 'in', { in: true, street }) : make(r, a, act, { yaw, street });
@@ -62,6 +73,10 @@ export class Hall {
       const m = folk[BY[role].i],
         p = this.here(role);
       if (!m) continue;
+      if (!m.post) {
+        m.post = (this.city.name !== 'meridian' && BY[role].there) || BY[role].at;
+        Object.assign(m.p, { rank: 1, trade: role === 'coin' || role === 'judge' ? 'reckoner' : 'landlord' }); // what they wear (base/clothes.js)
+      }
       m.gone = !p;
       if (!p || m.p.name === p.name) continue;
       Object.assign(m.p, { name: p.name, dye: BY[role].dye, born: -court.age(p), health: 1, dead: false });
@@ -71,6 +86,7 @@ export class Hall {
     const r = folk[999],
       R = court.ruler,
       age = R ? court.age(R) : 40;
+    if (r) Object.assign(r.p, { rank: 1, trade: 'leader' });
     if (r) r.tall = age < 16 ? 0.5 + (0.45 * age) / 16 : 1;
   }
 
@@ -87,7 +103,7 @@ export class Hall {
       strong = role !== 'regent' && court.hold(role) > 0.6,
       sly = p.greed > 0.55 && p.greed > p.just;
     const l = {
-      regent: [`${R} is ${Math.floor(court.age(court.ruler))}. Until that is a better number, you may speak to me.`, 'It is a great deal of work, and I would give it up tomorrow. Not today.'],
+      regent: [`${R} is ${court.ruler ? Math.floor(court.age(court.ruler)) : "young"}. Until that is a better number, you may speak to me.`, 'It is a great deal of work, and I would give it up tomorrow. Not today.'],
       ear: [strong ? `${R} is resting. I will say you were here, if it seems useful.` : 'Wait there. I will ask whether you can be heard.', sly ? 'Everybody tells me things. I never ask them to.' : 'I write down who comes. It is a long book, and most of it is weather.'],
       coin: [c.unpaid > 3 ? 'The guard has been told Thursday. I did not say which.' : c.chest < 15 ? 'There is enough. There is enough if nobody asks.' : 'Every coin is counted twice.', sly ? 'Twice, by me.' : 'The second time by somebody who does not like me. It works very well.'],
       grain: [c.held ? 'The granary is shut. There are reasons. They have been written down.' : court.N.stock.food < 40 ? 'I can see the floor. I had hoped not to see it before spring.' : 'Bread for the city. It leaves by the front door, with a porter under it.', sly ? 'There are rats. You would not believe what they can carry.' : 'I sleep above it. One hears a mouse.'],

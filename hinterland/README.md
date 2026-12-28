@@ -177,7 +177,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   paints itself and sits still at the new one, and most are only people round a fire. No band is written down anywhere, nor its name. `js/wild.js` shows them from
   nothing but a card of `ways` (listed at the top of `bands.js`): a new sign, rite or paint is one more value there, not a new faction. They growl before they bite.
   Food, and joining in twice, gets the traveller taken in; one who then becomes one of them runs on hands and feet, leaps, calls a pack, and can hold no tool.
-- `base/troubles.js` is what befalls such a band and cannot be put right round its own fire: somebody does not come back, they are hungry and there is a barn, their skins
+- `base/troubles.js` is what befalls such a band and cannot be put right round its own fire: somebody does not come back, a child has strayed, they are hungry and there is a barn, their skins
   are gone, a village wants them away, somebody wants to join. Which it is, and what is behind it, follows from the season, their food, what they have stolen and how much
   they hold together; most of it ends as nothing much, with nobody there. `js/troubles.js` is both sides of it for whoever plays: the fire, the road outside the village
   (asks of the kind `wild` in `js/needs.js`), and somebody lying in the wood. A man with `out` set is not at the camp.

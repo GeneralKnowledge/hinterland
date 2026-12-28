@@ -222,7 +222,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     return {
       name,
       long: arm.long,
-      high: name === 'two-handed-overhead-slam' ? 1.6 : low ? 0.45 : up ? 1.58 : (AT[name] ?? 1.22),
+      high: name === 'two-handed-overhead-slam' ? 1.6 : low ? 0.45 : up ? 1.62 : (AT[name] ?? 1.22),
       weight: arm.weight * (this.more > 1.4 ? 1.3 : 1) * (this.rush ?? 1),
     };
   }

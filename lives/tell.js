@@ -102,6 +102,13 @@ export class Teller {
         ],
         helped: () => [W(e.by), ` gives ${n()} to `, W(e.to), '.'],
         lent: () => [W(e.by), ` lends ${n()} to `, W(e.to), '.'],
+        lentcow: () => [
+          W(e.by),
+          ' lets ',
+          W(e.to),
+          ` keep the cow ${b.get(e.what)?.name}, for half the milk.`,
+        ],
+        tookcow: () => [W(e.by), ' fetches the cow ', `${b.get(e.what)?.name}`, ' back from ', W(e.to), '.'],
         envies: () => [W(e.by), ' resents how much ', W(e.to), ' has.'],
         stood: () => [
           W(e.by),

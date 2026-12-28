@@ -20,7 +20,7 @@ export class Sway {
   // What a household has, in coin.
   wealth(h) {
     const { L } = this;
-    return L.wealth?.(h) ?? L.has(h, 'coin') + Math.round(L.meals(h) * 0.9);
+    return L.wealth(h);
   }
   houses(place) {
     const { b, L } = this;
@@ -57,6 +57,7 @@ export class Sway {
       const l = this.houses(place);
       if (l.length < 3) continue;
       if (b.day % 4 === 0) this.#lends(l);
+      if (b.day % 8 === 0) this.#cows(l);
       if (b.day % 24 === 0) this.#envy(l);
     }
   }
@@ -94,6 +95,53 @@ export class Sway {
       if (!gift) b.owe(to, h, 'coin', back, { kind: 'money', why: e });
       else if (!L.kin.of(q, p)) b.owe(q, p, null, 1, { kind: 'favour', why: e });
     }
+  }
+  // Whoever has two cows or more lets one stand with somebody who has none: the milk is shared, and so is the good will.
+  // It lasts as long as they get on.
+  #cows(l) {
+    const { b, L } = this;
+    for (const h of l) {
+      const p = L.head(h),
+        { own } = L.herd(h);
+      if (L.age(p) < 18 || !own.length) continue;
+      const out = own.filter(t => now(t.live) !== h && b.is(now(t.live))),
+        lost = out.find(t => L.feel(p, L.head(now(t.live))) < -0.4) ?? (own.length === out.length && L.lasts(h) < 2 ? out[0] : null); // prettier-ignore
+      if (lost) {
+        this.#fetch(p, lost, null);
+        continue;
+      }
+      const t = own.find(c => now(c.live) === h && L.animals.grown(c) && !c.more.bull);
+      if (!t || own.length - out.length < 2 || L.chance('sway') > 0.12 + 0.25 * L.temper(p).kind + 0.15 * L.temper(p).bold) continue; // prettier-ignore
+      const to = l
+        .filter(
+          x =>
+            x !== h &&
+            L.hands(x) &&
+            !L.herd(x).kept.length &&
+            L.feel(p, L.head(x)) > 0 &&
+            L.feel(L.head(x), p) > -0.3,
+        ) // prettier-ignore
+        .sort((x, y) => this.wealth(x) - this.wealth(y) || id(x, y))[0];
+      if (to) L.lendCow(t.id, to);
+    }
+  }
+  // Fetched back, and everybody sees her led through the street.
+  #fetch(p, t, why) {
+    const { b, L } = this,
+      h = now(t.live),
+      q = L.head(h),
+      e = b.tell('tookcow', {
+        by: p,
+        to: q,
+        what: t.id,
+        place: b.place(h),
+        why: [why].filter(Boolean),
+        w: 2,
+      });
+    L.takeBack(t.id, e);
+    L.hear(p, e);
+    L.hear(q, e);
+    L.trips.push({ who: p, to: h });
   }
   // Those who would like to be somebody themselves, and see one house above them all.
   #envy(l) {
@@ -174,6 +222,13 @@ export class Sway {
     }
     L.shift(old, p, won ? -0.55 : -0.35, e, -0.2);
     L.shift(p, old, won ? -0.1 : -0.25, e);
+    // Who keeps a cow of theirs and did not speak for them may see her fetched back.
+    const t = L.temper(p);
+    if (!won && t.kind < 0.55)
+      for (const c of L.herd(L.home(p)).own) {
+        const k = now(c.live);
+        if (k && k !== L.home(p) && k !== L.home(old) && !pro.includes(L.head(k))) this.#fetch(p, c, e);
+      }
     for (const q of l) {
       if (q === p || q === old) continue;
       const yes = pro.includes(q);

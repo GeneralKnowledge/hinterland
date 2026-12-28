@@ -73,6 +73,8 @@ export class Said {
       case 'refused': return `${S} would not give ${O} any food`;
       case 'helped': return `${S} gave ${O} ${of(e)} when it was needed`;
       case 'lent': return `${S} lent ${O} ${of(e)}${e.more?.back > e.n ? `, and wants ${e.more.back} back` : ''}`;
+      case 'lentcow': return `${S} let ${O} have the cow ${b.get(e.what)?.name}, to keep and milk for half`;
+      case 'tookcow': return `${S} fetched the cow ${b.get(e.what)?.name} back from ${O}`;
       case 'envies': return `${S} began to resent how much ${O1} ${{ I: 'have', you: 'have', we: 'have' }[O1] ?? 'has'}`;
       case 'stood': return `${S} stood up and asked for ${this.name(me, e.to) === 'me' ? 'my' : `${O}’s`} place as leader, and ${e.n} of ${e.more.of} were for it${e.more.won ? '' : ', which was not enough'}`;
       case 'returned': return `${S} gave ${O} ${of(e)}, for an old favour`;

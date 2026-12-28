@@ -36,12 +36,16 @@ about what they want most. Talk. Those with a post count, judge and appoint. Har
 - **Whoever is caught** is careful for a year, and is not given a post again soon. Whoever was passed over does not ask again for a while.
 - **Making up**: some weeks after words were said, one may go to the other and hold out a hand. It is not always taken. A grudge that nothing feeds fades.
 
+**Since the generator's worlds have farms and silver** the sixth question is on the edge: 45% healed over worlds 1 to 72 (59% over the first 24 before).
+There are more quarrels in those worlds. Nothing was tuned for it.
+
 ## What wealth brings
 
 `sway.js`, only where `rest.sway` is set, as Hinterland's village does; the sixty were measured without it. A house with more than the others lends to
 those who are short. Whoever owes it, or keeps a cow of its, needs its good will (`needs`), and that counts beside what they feel: when a post is
 given, when somebody is judged, and when the head of such a house stands up and asks for the leader's place. Whoever loses it does not forget.
-Watched over 15 villages for ten years: somebody stood up in 12 of them, and won about half the time; in some the richest house never led.
+Whoever has two cows lets one stand with somebody who has none, and may fetch her back from a house that did not speak for them.
+Watched over 28 villages with cows for six years: somebody stood up in 21 of them, and won about half the time; in some the richest house never led.
 What a noble house over generations would need, in `history/`: debts between households, land and animals that are inherited undivided, a leader's
 place that stays in the family while it can afford it, and marriages between such houses.
 

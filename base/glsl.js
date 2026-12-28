@@ -508,12 +508,22 @@ void main(){
   gl_FragColor=vec4(c,0.,0.,1.);
 }`;
 
+// Curtains of light in the night sky; v: which way one looks. uAur: how much of it there is. The sky draws it, and still water gives it back.
+export const AURORA = /* glsl */ `
+uniform float uAur;
+vec3 aurora(vec3 v){float az=atan(v.z,v.x)/6.2831853;vec3 au=vec3(0.);
+    for(int i=0;i<3;i++){float f=float(i),w0=textureLod(tN,vec2(az*(2.+f)+f*.31,uTime*.0016+f*.2),0.).x,base=.10+.16*f+.30*(w0-.5);
+      float k=v.y-base,cur=smoothstep(0.,.03,k)*exp(-max(k,0.)*(6.-f))*(.35+.9*textureLod(tN,vec2(az*24.+w0*2.,uTime*.006),0.).x)*smoothstep(.35,.6,textureLod(tN,vec2(az*3.+f*.4,.7+uTime*.002),0.).x);
+      au+=cur*mix(vec3(.12,1.,.52),vec3(.62,.22,.95),smoothstep(.0,.35,k));}
+    return au*.085*uAur*uNight;}`;
+
 // One triangle over the whole screen, a safe step inside the far limit. As a box right at the limit it lost
 // whole faces, and left black squares, on chips that round the other way.
 export const skyV = `varying vec3 vD;void main(){vD=vec3(position.x/projectionMatrix[0][0],position.y/projectionMatrix[1][1],-1.)*mat3(viewMatrix);gl_Position=vec4(position.xy,.999998,1.);}`;
 export const skyF = /* glsl */ `
 ${FRAG}
-uniform sampler2D tMilky;uniform mat3 uTurn;uniform vec3 uMoon;uniform float uMoonB,uEcl,uAur,uHalo;
+${AURORA}
+uniform sampler2D tMilky;uniform mat3 uTurn;uniform vec3 uMoon;uniform float uMoonB,uEcl,uHalo;
 varying vec3 vD;
 void main(){
   vec3 v=normalize(vD);if(uUnder.x>0.){gl_FragColor=vec4(film(waterCol(v)),1.);return;}gBlue=.18;
@@ -539,11 +549,7 @@ void main(){
   if(uEcl>0.&&cs>.9){vec3 x=normalize(cross(vec3(0.,1.,0.),uSun)),y=cross(uSun,x);vec2 q=vec2(dot(v,x),dot(v,y));float r=length(q);
     float gap=smoothstep(.10,.34,abs(atan(q.x,-q.y)));float ray=textureLod(tN,vec2(atan(q.y,q.x)/6.2831853*3.,.3+uTime*.002),0.).x;
     c+=uEcl*vec3(1.,.93,.82)*(gap*(2.6*exp(-pow((r-.034)/.0028,2.))+.55*exp(-max(r-.034,0.)*(26.+60.*ray))*step(.034,r)));c*=1.-uEcl*smoothstep(.0325,.0315,r);}
-  if(uAur>0.&&v.y>.03){float az=atan(v.z,v.x)/6.2831853;vec3 au=vec3(0.);
-    for(int i=0;i<3;i++){float f=float(i),w0=textureLod(tN,vec2(az*(2.+f)+f*.31,uTime*.0016+f*.2),0.).x,base=.10+.16*f+.30*(w0-.5);
-      float k=v.y-base,cur=smoothstep(0.,.03,k)*exp(-max(k,0.)*(6.-f))*(.35+.9*textureLod(tN,vec2(az*24.+w0*2.,uTime*.006),0.).x)*smoothstep(.35,.6,textureLod(tN,vec2(az*3.+f*.4,.7+uTime*.002),0.).x);
-      au+=cur*mix(vec3(.12,1.,.52),vec3(.62,.22,.95),smoothstep(.0,.35,k));}
-    c+=au*.085*uAur*uNight;}
+  if(uAur>0.&&v.y>.03)c+=aurora(v);
   // clouds: thin and high on most days, a lid when a storm is coming
   if(uCloud>0.&&v.y>.0){
     vec2 q=v.xz/(v.y+.07)*.16+uWind*uTime*.0011;float hi=1.-uStormy;

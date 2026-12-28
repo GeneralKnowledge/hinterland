@@ -210,6 +210,7 @@ export class Stage extends Frame {
       uCloud: u(0),
       uStormy: u(0),
       uDusk: u(0),
+      uAur: u(0),
     };
     Object.assign(this.U, uniforms);
     this.before = []; // called once a frame when the eye is set and before anything is drawn
@@ -485,7 +486,6 @@ export class Stage extends Frame {
           uMoon: u(sky.moon),
           uMoonB: u(1),
           uEcl: u(0),
-          uAur: u(0),
           uHalo: u(0),
         },
         { side: THREE.DoubleSide, depthWrite: false },
@@ -534,6 +534,13 @@ export class Stage extends Frame {
     this.amb ??= [new THREE.Color(), new THREE.Color()];
     this.amb[0].copy(sky.ambUp).multiplyScalar(a);
     this.amb[1].copy(sky.ambSide).multiplyScalar(a);
+    const north = U.uAur.value * sky.night; // the northern lights lie on the land as well
+    if (north > 0)
+      for (const c of this.amb) {
+        c.r += 0.0008 * north;
+        c.g += 0.0062 * north;
+        c.b += 0.0036 * north;
+      }
     U.uAmbUp.value = this.amb[0];
     U.uAmbSide.value = this.amb[1];
     const A = this.amb[0],

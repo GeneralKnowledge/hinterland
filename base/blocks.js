@@ -24,6 +24,20 @@ const FACES = [
   [7, 6, 5, 4],
   [0, 1, 2, 3],
 ];
+const STRETCH = 1.5; // metres of a bent piece drawn as one
+// Which way a four-cornered face looks; nothing if it has no surface.
+const normal = (...L) => {
+  const n = [0, 0, 0];
+  for (let i = 0; i < 4; i++) {
+    const p = L[i],
+      q = L[(i + 1) % 4];
+    n[0] += (p[1] - q[1]) * (p[2] + q[2]);
+    n[1] += (p[2] - q[2]) * (p[0] + q[0]);
+    n[2] += (p[0] - q[0]) * (p[1] + q[1]);
+  }
+  const l = Math.hypot(...n);
+  return l < 1e-6 ? null : n.map(v => v / l);
+};
 
 export class Mason {
   constructor(seed) {
@@ -36,8 +50,20 @@ export class Mason {
     this.rooms = [];
     this.gates = [];
   } // gates: doorways that lead somewhere else
+  // Everything drawn meanwhile is bent: f([x, y, z]) says where a point goes, what one bumps into follows, and long pieces are drawn in
+  // several stretches so that they really curve. slip(corners, o) may move a piece as a whole first. handmade.js has the bends.
+  bend(f, draw, slip) {
+    const { bent, slips } = this;
+    this.bent = bent ? p => bent(f(p)) : f;
+    if (slip) this.slips = slip;
+    draw(this);
+    this.bent = bent;
+    this.slips = slips;
+    return this;
+  }
   // Eight corners: four below, four above, each going round the same way.
   hex(c, o = {}) {
+    if (this.bent) return this.#curved(this.slips?.(c, o) ?? c, o);
     const { mat = PALE, course = 0, glyph = 0, solid = true } = o,
       seed = o.seed ?? this.r();
     const planes = [];
@@ -116,6 +142,65 @@ export class Mason {
         }
       this.solids.push({ planes, lo, hi, mat });
     }
+    return this;
+  }
+  #curved(c, o) {
+    const { bent } = this,
+      seed = o.seed ?? this.r(),
+      far = (i, j) => Math.hypot(c[i][0] - c[j][0], c[i][1] - c[j][1], c[i][2] - c[j][2]),
+      cut = (...l) => Math.max(1, Math.min(5, Math.round(Math.max(...l) / STRETCH))),
+      nx = cut(far(0, 1), far(3, 2), far(4, 5)),
+      nz = cut(far(0, 3), far(1, 2), far(4, 7)),
+      ny = cut(far(0, 4), far(1, 5), far(2, 6));
+    if (o.solid !== false || nx * ny * nz === 1) {
+      // what is bumped into, and whatever is too short to curve
+      this.bent = null;
+      const k = [this.p.length, this.n.length, this.f.length, this.m.length];
+      this.hex(c.map(bent), { ...o, seed });
+      this.bent = bent;
+      if (nx * ny * nz === 1) return this;
+      [this.p.length, this.n.length, this.f.length, this.m.length] = k;
+    }
+    const { mat = PALE, course = 0, glyph = 0 } = o,
+      mid = [0, 1, 2].map(i => c.reduce((a, p) => a + p[i] / 8, 0));
+    FACES.forEach((F, k) => {
+      const [a, b, d, e] = F.map(i => c[i]),
+        nu = k === 2 || k === 3 ? nz : nx,
+        nv = k > 3 ? nz : ny,
+        len = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]),
+        wb = len(a, b) / 2,
+        wt = len(d, e) / 2,
+        h = Math.hypot(...[0, 1, 2].map(i => (d[i] + e[i] - a[i] - b[i]) / 2)),
+        grid = [];
+      for (let v = 0; v <= nv; v++)
+        for (let u = 0; u <= nu; u++) {
+          const s = u / nu,
+            t = v / nv,
+            w = wb + (wt - wb) * t,
+            p = [0, 1, 2].map(i => (a[i] + (b[i] - a[i]) * s) * (1 - t) + (e[i] + (d[i] - e[i]) * s) * t);
+          grid.push([bent(p), (2 * s - 1) * w, h * t, w]);
+        }
+      // the same way round for the whole face
+      const n0 = normal(a, b, d, e),
+        out =
+          n0 && [0, 1, 2].reduce((q, i) => q + n0[i] * ((a[i] + b[i] + d[i] + e[i]) / 4 - mid[i]), 0) >= 0;
+      if (!n0) return;
+      for (let v = 0; v < nv; v++)
+        for (let u = 0; u < nu; u++) {
+          const i = v * (nu + 1) + u,
+            Q = [grid[i], grid[i + 1], grid[i + nu + 2], grid[i + nu + 1]],
+            n = normal(...Q.map(q => q[0]));
+          if (!n) continue;
+          for (const j of out ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
+            const [p, x, y, w] = Q[j];
+            this.p.push(p[0], p[1], p[2]);
+            if (out) this.n.push(n[0], n[1], n[2]);
+            else this.n.push(-n[0], -n[1], -n[2]);
+            this.f.push(x, y, w, h);
+            this.m.push(mat, course, seed, k < 4 ? glyph : 0);
+          }
+        }
+    });
     return this;
   }
   // Ground made small, as on a table: (n + 1)^2 points, and at(i, j) gives [x, y, z] for each.

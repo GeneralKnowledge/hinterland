@@ -6,6 +6,7 @@ import { pegs, logs } from 'base/works.js';
 import { fence, rick, rough, crooked, boards } from 'base/handmade.js';
 import { YEAR } from 'base/world.js';
 import { household, stacked, bucket, basket, bench, chopping, stick, put, spade, sack } from 'base/goods.js';
+import { sheaves, standing } from 'base/fieldwork.js';
 import { hash } from 'base/random.js';
 import { BEDS, PEN, PILE } from '../steading.js';
 
@@ -146,12 +147,12 @@ function draw(b, p, h, g) {
   }
 }
 // What everybody there has together: a well and a fire on the green with benches, a scarecrow in each field, ricks after the harvest.
-export function commons(o, { cut }, g) {
+export function commons(o, { cut, day }, g) {
   const b = new Mason(hash(o.k, 1, 1642));
-  rough(b, hash(o.k, 2, 1642), q => green(q, o, cut, g), 0.05);
+  rough(b, hash(o.k, 2, 1642), q => green(q, o, cut, day, g), 0.05);
   return b;
 }
-function green(b, o, cut, g) {
+function green(b, o, cut, day, g) {
   const y = (x, z) => g(o.x + x, o.z + z) - g(o.x, o.z);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * 6.283;
@@ -202,9 +203,13 @@ function green(b, o, cut, g) {
     b.block(x, t + 1.6, z, 0.26, 0.28, 0.26, { mat: STRAW, yaw: f.yaw, ...soft });
     b.block(x, t + 1.86, z, 0.5, 0.07, 0.5, { mat: STRAW, yaw: f.yaw + 0.4, ...soft });
     if (i === 0) spade(put(b, ...(q => [q[0], y(...q), q[1]])(at(-f.w - 1, -f.d + 2)), 0.4), 0.2);
+    sheaves(b, o, f, day, y);
+    const u = j => (hash(o.k + i, j, 1643) - 0.5) * 1.5 * f.w,
+      strip = cut ? standing(o, f, day) : [];
     if (cut)
       for (let j = 0; j < 4; j++) {
-        const [X, Z] = at((hash(o.k + i, j, 1643) - 0.5) * 1.5 * f.w, (j / 3 - 0.5) * 1.4 * f.d);
+        if (strip.find(q => Math.abs(q.u - u(j)) <= q.wide / 2)?.what !== 'stubble') continue; // not in the way of what grows
+        const [X, Z] = at(u(j), (j / 3 - 0.5) * 1.4 * f.d);
         rick(b, X, y(X, Z), Z, 1.5, 2.1, hash(o.k + i, j, 1644));
       }
   }

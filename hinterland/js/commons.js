@@ -4,6 +4,7 @@
 import { Mason } from 'base/blocks.js';
 import { put } from 'base/goods.js';
 import { oven, dovecote, haystack, scarecrow, stocks, pound, signpost } from 'base/oldways.js';
+import { sheaves, stacks } from 'base/fieldwork.js';
 import { hash } from 'base/random.js';
 import { ASHLAR, shares } from './lands.js';
 import { sample, water } from './map.js';
@@ -31,8 +32,8 @@ export class Commons {
     return l;
   }
   // The things of one village into b, which is drawn in the village's own frame. n: how many houses have somebody in them; y: the ground;
-  // K: this village's own luck; road(x, z): how far the nearest road is. Gives back the room they take: [{ x, z, r }].
-  village(b, h, n, y, K, road) {
+  // K: this village's own luck; road(x, z): how far the nearest road is; day: for what the season leaves there. Gives back the room they take: [{ x, z, r }].
+  village(b, h, n, y, K, road, day) {
     const luck = (q, p) => hash(K, q, 1631) < p,
       took = [],
       all = [],
@@ -72,11 +73,13 @@ export class Commons {
     if (luck(2, strict ? 0.7 : 0.35)) place('dovecote', 2.7, 24, dovecote);
     if (luck(3, 0.6)) place('pound', 3.7, 27, pound);
     if (!sand) {
-      for (let i = 0; i < 1 + Math.round(2 * hash(K, 4, 1631)); i++)
-        place('hay', 2.7, 22, (q, k) => haystack(q, k));
+      const hay = 1 + Math.round(2 * hash(K, 4, 1631)),
+        left = Math.ceil((hay * stacks(day)) / 3); // as many as there are at this time of year
+      for (let i = 0; i < hay; i++) place('hay', 2.7, 22, (q, k) => i < left && haystack(q, k));
       if (luck(5, 0.5)) place('hives', 1.4, 20);
     }
     for (const [i, f] of h.fields.entries()) {
+      if (n && f.used) sheaves(b, h, f, day, y);
       if (hash(K, i, 1634) > 0.55) continue;
       const x = f.x + (hash(K, i, 1635) - 0.5) * f.w * 0.7,
         z = f.z + (hash(K, i, 1636) - 0.5) * f.d * 0.7,

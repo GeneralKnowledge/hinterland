@@ -242,6 +242,112 @@ export const WORKS = {
       }
     },
   },
+  // Canvas over a ridge pole: open towards -z, one flap tied back, and somebody's blanket inside.
+  tent: {
+    name: 'your tent',
+    wood: 0,
+    room: 2,
+    draw(b, k, o, h) {
+      const W = 1.02,
+        L = 1.3,
+        H = 1.42,
+        LINEN = 10 + (o.dye ?? 5),
+        sheet = (P, Q, R, S, out) => {
+          // two threads of cloth thick, so that it is seen from both sides
+          const t = p => [p[0] + out[0] * 0.018, p[1] + out[1] * 0.018, p[2] + out[2] * 0.018];
+          b.hex([P, Q, R, S, t(P), t(Q), t(R), t(S)], { mat: LINEN, course: 0, seed: 0.4, solid: false });
+        },
+        side = (q, u, v) => {
+          const z = -L + 2 * L * u,
+            slack = Math.sin(Math.PI * v) * (0.055 + 0.03 * Math.sin(3 * Math.PI * u) ** 2),
+            x = q * (W * v - slack * 0.8),
+            y = H * (1 - v) - 0.07 * Math.sin(Math.PI * u) * (1 - v) - slack * 0.55;
+          return [x, v > 0.99 ? h(x, z) - 0.02 : y, z];
+        };
+      for (const q of [-1, 1])
+        for (let i = 0; i < 6; i++)
+          for (let j = 0; j < 4; j++)
+            sheet(
+              side(q, i / 6, j / 4),
+              side(q, (i + 1) / 6, j / 4),
+              side(q, (i + 1) / 6, (j + 1) / 4),
+              side(q, i / 6, (j + 1) / 4),
+              [q * 0.8, 0.6, 0],
+            );
+      // the back is laced shut; in front one half hangs loose and the other is tied to the side
+      const top = z => [0, H - 0.02, z];
+      for (const q of [-1, 1])
+        for (let j = 0; j < 4; j++) {
+          const a = side(q, 1, j / 4),
+            c = side(q, 1, (j + 1) / 4);
+          sheet([0, a[1], L], a, c, [0, c[1], L], [0, 0, 1]);
+        }
+      for (let j = 0; j < 4; j++) {
+        const a = side(1, 0, j / 4),
+          c = side(1, 0, (j + 1) / 4),
+          to = v => 0.16 + 0.28 * v;
+        sheet(
+          [a[0] * to(j / 4), a[1], -L - 0.05 * j],
+          a,
+          c,
+          [c[0] * to((j + 1) / 4), c[1], -L - 0.05 * (j + 1)],
+          [0, 0, -1],
+        );
+      }
+      const e = side(-1, 0, 0.55),
+        f = side(-1, 0, 1);
+      sheet(top(-L), e, [f[0] * 0.92, f[1] + 0.1, -L], [f[0] * 0.74, 0.34, -L - 0.09], [0, 0, -1]);
+      for (const z of [-L - 0.04, L + 0.04]) {
+        for (const q of [-1, 1])
+          b.block(q * 0.52, h(0, z) - 0.06, z, 0.045, H + 0.3, 0.045, {
+            mat: WOOD,
+            roll: q * 0.35,
+            solid: false,
+          });
+        // a rope to a peg, fore and aft
+        const s = Math.sign(z),
+          out = z + s * 1.15,
+          g = h(0, out),
+          n = 5;
+        for (let i = 0; i < n; i++) {
+          const y0 = H + (g + 0.06 - H) * (i / n),
+            y1 = H + (g + 0.06 - H) * ((i + 1) / n),
+            z0 = z + (out - z) * (i / n),
+            z1 = z + (out - z) * ((i + 1) / n);
+          b.hex(
+            [-0.008, 0.008].flatMap(t => [
+              [-0.008, y0 + t, z0],
+              [0.008, y0 + t, z0],
+              [0.008, y1 + t, z1],
+              [-0.008, y1 + t, z1],
+            ]),
+            { mat: STRAW, solid: false },
+          );
+        }
+        b.block(0, g - 0.1, out, 0.04, 0.24, 0.04, { mat: WOOD, pitch: s * 0.4, solid: false });
+      }
+      b.block(0, H - 0.03, 0, 0.055, 0.055, 2 * L + 0.34, { mat: WOOD, solid: false });
+      for (const q of [-1, 1])
+        for (const u of [0.05, 0.5, 0.95]) {
+          const z = -L + 2 * L * u,
+            x = q * (W + 0.07);
+          b.block(x, h(x, z) - 0.1, z, 0.035, 0.2, 0.035, { mat: WOOD, roll: -q * 0.4, solid: false });
+        }
+      b.block(0.1, h(0, 0) - 0.02, 0.1, 0.8, 0.09, 1.9, { mat: 10 + 8, tx: 0.92, tz: 0.97, solid: false });
+      b.block(0.1, h(0, 0.85) + 0.05, 0.85, 0.5, 0.12, 0.26, { mat: STRAW, tx: 0.8, tz: 0.6, solid: false });
+      const low = Math.min(h(-W, 0), h(W, 0)) - 0.2;
+      b.solidOnly([
+        [-W, low, -L],
+        [W, low, -L],
+        [W, low, L],
+        [-W, low, L],
+        [-0.05, H, -L],
+        [0.05, H, -L],
+        [0.05, H, L],
+        [-0.05, H, L],
+      ]);
+    },
+  },
   bridge: {
     name: 'a bridge',
     wood: 10,

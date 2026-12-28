@@ -23,6 +23,8 @@ export const fresh = () => ({
   dress: { cloak: 'red', tunic: 'linen', head: 'hood' }, // see wares.js
   closet: { cloak: ['red'], tunic: ['linen'], head: ['hood', 'bare'] },
   soft: 1, // how much of a blow what is worn under the armour lets through
+  tent: 1, // whether a tent is on the back, not standing somewhere
+  pack: 1, // how the pack looks: 1 with the tent on it, 2 without (craft.js sees to it)
   cult: false,
   fame: {},
   evil: 0,

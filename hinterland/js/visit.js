@@ -122,6 +122,7 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
             [`${c.title}, the armoury`, 'armoury'],
           ].map(([n, k]) => [n, () => c.front(k)]),
         ),
+        ['A farm that could use a hand', () => errands.go('hire') ?? START()],
         ['Where somebody needs help', () => errands.go() ?? START()],
         ...[
           ['The lost caravan: its owner', 'merchant'],

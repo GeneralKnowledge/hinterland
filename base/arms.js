@@ -365,6 +365,44 @@ export function shield() {
   }
   return b.done();
 }
+// What somebody carries who sleeps outdoors: a sack with a flap, the tent rolled up across the top of it, a blanket below and a pot at the side.
+// The back it lies against is at z = 0, up is +y. rolled: whether the tent is on it.
+export function pack(rolled = true) {
+  const b = new Shape(),
+    SACK = [0.155, 0.115, 0.066],
+    FLAP = [0.115, 0.076, 0.042],
+    CLOTH = [0.25, 0.22, 0.155],
+    WOOL = [0.085, 0.09, 0.07],
+    STRAP = [0.07, 0.045, 0.028];
+  const roll = (y, z, r, half, k) => {
+    const N = 9,
+      at = (i, x, q = r) => [x, y + Math.cos((i / N) * 6.2831853) * q, z + Math.sin((i / N) * 6.2831853) * q];
+    for (let i = 0; i < N; i++) {
+      b.face(at(i, -half), at(i, half), at(i + 1, half), k);
+      b.face(at(i, -half), at(i + 1, half), at(i + 1, -half), k);
+      for (const s of [-1, 1]) {
+        const dark = k.map(v => v * 0.55);
+        b.face([s * half, y, z], at(i, s * half, r * 0.55), at(i + 1, s * half, r * 0.55), k);
+        b.face(at(i, s * half, r * 0.55), at(i, s * half), at(i + 1, s * half), dark);
+        b.face(at(i, s * half, r * 0.55), at(i + 1, s * half), at(i + 1, s * half, r * 0.55), dark);
+      }
+      for (const x of [-0.6, 0.6]) {
+        const u = x * half,
+          q = r + 0.007;
+        b.face(at(i, u - 0.014, q), at(i, u + 0.014, q), at(i + 1, u + 0.014, q), STRAP);
+        b.face(at(i, u - 0.014, q), at(i + 1, u + 0.014, q), at(i + 1, u - 0.014, q), STRAP);
+      }
+    }
+  };
+  b.rod([0, -0.25, 0.1], [0, 0.02, 0.115], [0.155, 0.085], [0.17, 0.105], SACK)
+    .rod([0, 0.02, 0.115], [0, 0.17, 0.09], [0.17, 0.105], [0.135, 0.07], SACK)
+    .rod([0, 0.05, 0.12], [0, 0.185, 0.09], [0.176, 0.112], [0.14, 0.076], FLAP)
+    .rod([0, -0.16, 0.115], [0, 0.07, 0.125], [0.02, 0.092], [0.02, 0.112], STRAP);
+  roll(-0.29, 0.1, 0.07, 0.2, WOOL);
+  if (rolled) roll(0.25, 0.075, 0.085, 0.36, CLOTH);
+  b.rod([0.205, -0.2, 0.11], [0.205, -0.09, 0.11], [0.045, 0.05], [0.055, 0.06], IRON);
+  return b.done();
+}
 // Its end at the origin, flying along +y. bolt: a short one, for a crossbow.
 export function arrow(bolt) {
   const b = new Shape(),

@@ -365,6 +365,7 @@ export class Wayfarers extends Part {
               continue;
             }
             p.folk = N.side;
+            if (this.engaged?.(id)) continue; // sitting down to eat (hire.js)
             const k = Math.floor(day / 0.05 + hash(id, 4, 972)),
               u = 1.2 + 8 * hash(id, k, 974),
               v = -8 + 14 * hash(k, id, 974),

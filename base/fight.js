@@ -5,7 +5,7 @@ import { smooth } from './random.js';
 import { Flame } from './flame.js';
 import { shake } from './pad.js';
 import { Burst } from './burst.js';
-import { ARMS, AXE, SPEAR, SHIELD, STRINGS, shape, shield, Cord } from './arms.js';
+import { ARMS, AXE, SPEAR, SHIELD, STRINGS, shape, shield, pack, Cord } from './arms.js';
 import { Arrows } from './arrows.js';
 const TIME = 0.55,
   PARRY = 0.35, // how long after raising a guard a blow is turned aside altogether
@@ -49,6 +49,8 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       };
     this.mesh = thing(shape(1));
     this.board = thing(shield());
+    this.pack = thing(pack());
+    this.packs = [this.pack.geometry]; // with the tent on it, and without
     this.cord = new Cord();
     this.string = thing(this.cord.geometry);
     this.arrows = stops
@@ -66,6 +68,8 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     stage.put(this.mesh, this.at);
     stage.put(this.string, this.at);
     stage.put(this.board, (this.boardAt = { x: 0, y: 0, z: 0 }));
+    stage.put(this.pack, (this.packAt = { x: 0, y: 0, z: 0 }));
+    stage.carried.push(this.pack);
     people.onBlow = (o, n) => this.#hurt(o, n);
     people.onClash = (x, z) => this.#ring(x, z, 0.5);
     this.y = new THREE.Vector3(0, 1, 0);
@@ -467,6 +471,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       mesh.scale.setScalar(st.sword === AXE ? 1.18 : 1);
     }
     this.#board(J, left);
+    this.#pack(J);
     this.string.visible = seen && !!shot;
     if (st.sword !== AXE || !right) flame.out();
     if (!seen) {
@@ -549,7 +554,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     if (!board.visible) return;
     const { F, R, chest, Up, cf } = J,
       g = this.shielded ? (one.grip?.guard ?? 0) : 0,
-      back = this.arm.both,
+      back = this.arm.both && !st.pack, // where a pack already is, the shield stays on the arm
       [, e, h] = arm,
       z = this.Z2;
     if (back) {
@@ -575,6 +580,27 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       .normalize();
     X.crossVectors(a, z);
     board.quaternion.setFromRotationMatrix(this.M.makeBasis(X, a, z));
+  }
+  // On the back, over the cloak. st.pack: 0 none, 1 with a tent rolled up on it, 2 without.
+  #pack(J) {
+    const { st, one, pack: m, packAt, X, a } = this,
+      z = this.Z2;
+    m.visible = !!(st.pack && J?.chest && one.mesh.visible);
+    if (!m.visible) return;
+    m.geometry = this.packs[st.pack === 2 ? 1 : 0] ?? (this.packs[1] = pack(false));
+    const { chest, Up, cf } = J;
+    z.set(-cf[0], -cf[1], -cf[2]);
+    Object.assign(packAt, {
+      x: chest[0] + z.x * 0.185 + Up[0] * 0.02,
+      y: chest[1] + z.y * 0.185 + Up[1] * 0.02,
+      z: chest[2] + z.z * 0.185 + Up[2] * 0.02,
+    });
+    z.normalize();
+    a.set(...Up)
+      .addScaledVector(z, -(Up[0] * z.x + Up[1] * z.y + Up[2] * z.z))
+      .normalize();
+    X.crossVectors(a, z);
+    m.quaternion.setFromRotationMatrix(this.M.makeBasis(X, a, z));
   }
   // A bow or crossbow, its string, and what lies on it.
   #hang(J, left, right) {

@@ -11,6 +11,7 @@ import { Leaf } from 'base/leaf.js';
 import { GEAR } from 'base/crowd.js';
 import { shares, WEALD, VERDURE } from './lands.js';
 import { Caravan } from './caravan.js';
+import { Hire } from './hire.js';
 import { D, any, wind, seat } from './asking.js';
 import { SWORD } from 'base/arms.js';
 import { arm } from './wares.js';
@@ -535,7 +536,7 @@ export class Errands {
     this.g = g;
     const { craft } = g,
       o = { hint: g.hint, all: this, talk: who => this.#talk(who) };
-    this.kinds = { waiting: new Waiting(g, o), caravan: new Caravan(g, o) };
+    this.kinds = { waiting: new Waiting(g, o), caravan: new Caravan(g, o), hire: new Hire(g, o) };
     this.list = Object.values(this.kinds);
     const { roads } = g,
       also = roads.works.also;
@@ -546,6 +547,7 @@ export class Errands {
     roads.onHoard = G => {
       for (const k of this.list) k.hoarded?.(G);
     };
+    roads.engaged = id => this.list.some(k => k.busy?.(id));
     roads.pals = gang => this.list.some(k => k.pals?.(gang));
   }
   get book() {

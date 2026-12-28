@@ -4,7 +4,7 @@
 // and `Seated` puts a sitting body there: hips on top, thighs over the edge, feet on the ground, or hanging if it is too far down.
 //   seatOn('stool', { x, y, z, yaw })          for something from goods.js or homestead.js that stands there; yaw: the way they look, as a body's
 //   seatOn('bench', { x, y, z, yaw }, 0.4)     0.4 m to their right of its middle
-//   seat: 'bench'                             one of SEATS, right where they are
+//   seat: 'bench'                             one of SEATS, or [high, lip], right where they are
 //   seatOn(1.2, ...)                           anything else that is so high; or [high, lip]
 // One of a crowd has it as `seat`, with a movement in which one sits (act: 'sitting-idle', or a use from uses.js that sits); so has a Doer (doer.js).
 import { PART, JOINT, OFF } from './moves.js';
@@ -108,7 +108,7 @@ export class Seated {
 }
 // A seat as somebody at { x, y, z, yaw } sees it, who is `tall`.
 export function home(s, { x, y, z, yaw }, tall = 1) {
-  if (typeof s === 'string') s = seatOn(s, { x, y, z, yaw });
+  if (typeof s === 'string' || Array.isArray(s)) s = seatOn(s, { x, y, z, yaw });
   if (s?.y === undefined) return null;
   const [c, n] = [cos(yaw), sin(yaw)],
     [u, v] = [(s.x - x) / tall, (s.z - z) / tall];

@@ -47,7 +47,7 @@ export function walking(g) {
       if (inside()) return (old.deep ?? vale.rooms.now).things;
       let l = grove.around(x, z, r + 2);
       for (const p of lands) if (here(p)) l = l.concat(p.around(x, z, r));
-      return l;
+      return g.indoors.hollow(l);
     },
     around = r => walls(st.x, st.z, r),
     // Whether something stands there, or the ground, that an arrow would not go through.

@@ -44,6 +44,15 @@ varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FO
 #ifdef COATS
 flat varying vec4 vC;uniform vec3 uMarks[16];
 #endif
+#ifdef CUT
+// What is left out of a house while its door is open (within.js): a box round the doorway, and the room, whose upper part may narrow with the roof.
+uniform vec4 uCutA,uCutB,uCutC,uCutD;
+bool cutAway(vec3 p){
+  float c=cos(uCutA.w),s=sin(uCutA.w);vec3 q=p-uCutA.xyz;q=vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z);if(all(lessThan(abs(q),uCutB.xyz)))return true;
+  if(uCutD.x<=0.)return false;c=cos(uCutC.w);s=sin(uCutC.w);q=p-uCutC.xyz;q=vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z);
+  return abs(q.x)<uCutD.x&&abs(q.z)<uCutD.y&&q.y>-uCutD.z&&q.y<max(0.,uCutD.w*(1.-abs(q.z)/uCutD.y));
+}
+#endif
 uniform float uBare; // how much mud has come off the walls
 uniform vec3 uOld,uDaub; // the colour of the old stone here, and of the mud people build with
 ${SIGNS}
@@ -74,6 +83,9 @@ float signOf(vec2 p,float k){ // what each people paints on its cloth
   return min(min(length(p-vec2(0.,.34)),length(p-vec2(-.32,-.2))),length(p-vec2(.32,-.2)))-.13;
 }
 void main(){
+  #ifdef CUT
+  if(cutAway(vP))discard;
+  #endif
   float d=length(vP),id=vM.x;vec3 V=-vP/d,g=normalize(vN),n=g;if(dot(n,V)<0.&&id>9.5)n=g=-n;vec2 uv=vF.xy;float sd=vM.z,near=1.-smoothstep(12.,60.,d);
   vec3 t=normalize(abs(g.y)>.9?vec3(1.,0.,0.):cross(vec3(0.,1.,0.),g)),b=cross(g,t);
   vec4 n1=texture2D(tN,uv/9.+sd*7.),n2=texture2D(tN,uv/1.7+sd*3.),n3=texture2D(tN,uv*2.3+sd);vec3 alb;vec2 bump=vec2(0.);float glint=0.,soft=0.,foot=exp(-max(vL.y,0.)*1.6),in1=indoors(vP);foot*=1.-.8*in1; // the rain does not get in there

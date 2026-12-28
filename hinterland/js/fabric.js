@@ -8,17 +8,20 @@ import { YEAR } from 'base/world.js';
 
 const TAU = Math.PI * 2,
   { hypot, max, min, abs, cos, sin, atan2, round, floor } = Math;
-export const VERSION = 1;
+export const VERSION = 2;
 // The streets that go round, which are older than nobody remembers and stay clear, and the ground between them that is built on.
 export const RINGS = [150, 186, 219],
   WALLED = 95, // the year the wall and the streets inside it were made
   AGE = 320; // how old the quarter is on the first day of play
+// Only the ways from the gates and the middle street are wide enough for two carts. The other two streets take one, and everything else is on foot.
 const BANDS = [
-    { lo: 142.1, hi: 145, against: 'terrace' },
-    { lo: 155.2, hi: 180.3 },
-    { lo: 191.7, hi: 213.5 },
-    { lo: 225.4, hi: 229.6, against: 'wall' },
+    { lo: 142.1, hi: 147.5, against: 'terrace' },
+    { lo: 152.1, hi: 182.4 },
+    { lo: 189.3, hi: 216.6 },
+    { lo: 221.1, hi: 229.6, against: 'wall' },
   ],
+  RAMP = 173.5, // so far out the ways up to the terrace reach, which are wider than the streets that lead to them
+  GATE = 213, // from here on there is room inside a gate
   LANES = 16,
   SICK = 171, // the year of the sickness
   HASTE = 3, // years go by faster for the houses than for the people while somebody plays, or nobody would ever see any of it
@@ -104,6 +107,8 @@ const strip = (p, q, h, more = 0.4) => {
     [p[0] - x * more - z * h, p[1] - z * more + x * h],
   ];
 };
+const ring = ([x, z], R) =>
+  Array.from({ length: 8 }, (_, i) => [x + cos((i * TAU) / 8) * R, z + sin((i * TAU) / 8) * R]);
 const KEPT = {
   plot: ['id', 'fx', 'fz', 'way', 'means', 'side', 'since', 'free', 'why', 'gap', 'against'],
   house:
@@ -125,7 +130,42 @@ export class Fabric {
     this.to = (to * TAU) / LANES;
     this.lanes = [];
     for (let l = from; l <= to; l++)
-      this.lanes.push({ a: (l * TAU) / LANES, half: l % 4 === 0 ? 10.3 : l % 2 === 0 ? 5.9 : 2.3 });
+      this.lanes.push(
+        l % 4 === 0
+          ? { a: (l * TAU) / LANES, half: 3.6, ramp: 9.4, gate: 6.6 }
+          : l % 2 === 0
+            ? { a: (l * TAU) / LANES, half: 1.9, ramp: 5.4 }
+            : { a: (l * TAU) / LANES, half: 1.1 },
+      );
+    // what has to stay open besides: the ways up, the places inside the gates, the fountains
+    const across = (l, r0, r1, h) => [pol(r0, l.a), pol(r1, l.a)].flatMap((p, i) => [-1, 1].map(e => [p[0] - sin(l.a) * h * (i ? e : -e), p[1] + cos(l.a) * h * (i ? e : -e)])); // prettier-ignore
+    this.kept = this.lanes.flatMap(l => [
+      ...(l.ramp ? [across(l, 139, RAMP, l.ramp)] : []),
+      ...(l.gate ? [across(l, GATE, 231, l.gate)] : []),
+    ]);
+    for (let i = 0; i < 4; i++) {
+      const a = ((2 * i + 0.75) * TAU) / 8;
+      if (a > this.from && a < this.to) this.kept.push(ring(pol(146.2, a), 2.4));
+    }
+    // little squares along the middle street, where the stalls stand: side 1 is the outer one
+    this.squares = [0.127, 0.375, 0.623, 0.872].map((u, i) => ({
+      r: 186,
+      a: this.from + u * (this.to - this.from),
+      side: i % 2 ? -1 : 1,
+      long: 12,
+      deep: 5.7,
+    }));
+    for (const { r, a, side, long, deep } of this.squares) {
+      const c = cos(a),
+        n = sin(a),
+        put = (u, v) => [c * (r + side * v) - n * u, n * (r + side * v) + c * u];
+      this.kept.push([put(-long / 2, 0), put(long / 2, 0), put(long / 2, deep), put(-long / 2, deep)]);
+    }
+    for (const o of this.kept) {
+      if (area(o) < 0) o.reverse();
+      o.mid = middle(o);
+      o.R = max(...o.map(p => hypot(p[0] - o.mid[0], p[1] - o.mid[1])));
+    }
     this.log = [];
     this.changed = new Set(); // what stands otherwise than it did when somebody last looked
     this.s = { v: VERSION, seed, luck: {}, year: 0, day: null, next: 1, plots: [], houses: [], rule: false };
@@ -162,37 +202,123 @@ export class Fabric {
       return l;
     };
     const w = this.well;
-    this.alleys = [
+    const ways = [
       tread(pol(227, from + 0.05), w, -7 - 5 * r()),
       tread(w, pol(227, to - 0.05), -22 - 8 * r()),
       tread(w, pol(147, from + span * (0.42 + 0.04 * r())), 5 * (r() - 0.5)),
       tread(pol(152, from + span * (0.8 + 0.08 * r())), pol(222, from + span * (0.63 + 0.04 * r())), 5),
-    ].map((pts, i) => {
-      let s = 0;
-      const at = pts.map((p, j) => (s += j ? hypot(p[0] - pts[j - 1][0], p[1] - pts[j - 1][1]) : 0)),
-        out = [];
-      for (let j = 1; j < pts.length; j++)
-        for (const R of RINGS) {
-          const a = hypot(...pts[j - 1]) - R,
-            b = hypot(...pts[j]) - R;
-          if (a * b <= 0) out.push({ s: lerp(at[j - 1], at[j], a / (a - b || 1)), street: R });
+    ];
+    const thin = [2.4, 1.9, 2.6, 1.8];
+    // Behind the houses, from one lane to the next, and through between them: ways that are only as wide as whoever uses them.
+    const n = this.lanes.length - 1,
+      one = span / n;
+    for (let l = 0; l < n; l++)
+      for (const [mid, lo, hi] of [
+        [167.4, 150, 186],
+        [203, 186, 219],
+      ]) {
+        const a = from + l * one,
+          k = r() * 99,
+          pts = [];
+        for (let i = 0; i <= 14; i++)
+          pts.push(pol(mid + 5 * noise(i / 4, k, 963) * sin((i * Math.PI) / 14), a + (one * i) / 14));
+        ways.push(pts);
+        thin.push(1.25 + 0.6 * r());
+        for (const u of [0.18, 0.5, 0.8]) {
+          const at = a + one * (u + 0.1 * (r() - 0.5));
+          ways.push(tread(pol(lo, at), pol(hi, at + 0.12 * one * (r() - 0.5)), 3 * (r() - 0.5)));
+          thin.push(1.2 + 0.7 * r());
         }
-      return { i, pts, at, long: s, out, width: 0 };
+      }
+    this.alleys = ways.map((pts, i) => {
+      let s = 0;
+      const at = pts.map((p, j) => (s += j ? hypot(p[0] - pts[j - 1][0], p[1] - pts[j - 1][1]) : 0));
+      return { i, pts, at, long: s, width: 0, thin: thin[i], old: i < 4 };
     });
+    this.#ways();
     this.#tighten();
+  }
+  // All the ways on foot as one net: from any place in it the shortest way out to a street. Each knot: { x, z, on: next knot out, far, street }.
+  #ways() {
+    const lines = [
+        ...this.alleys.map(w => w.pts),
+        ...this.lanes.map(l => [140, 160, 172, 186, 203, 219, 226].map(r => pol(r, l.a))),
+      ],
+      knots = [],
+      knot = (x, z) => (knots.push({ x, z, to: [], far: 1e9, on: null, street: 0 }), knots.length - 1),
+      join = (a, b) => {
+        const d = hypot(knots[a].x - knots[b].x, knots[a].z - knots[b].z);
+        knots[a].to.push([b, d]);
+        knots[b].to.push([a, d]);
+      },
+      cuts = lines.map(l => l.slice(1).map(() => []));
+    for (let i = 0; i < lines.length; i++)
+      for (let j = i + 1; j < lines.length; j++)
+        for (let a = 1; a < lines[i].length; a++)
+          for (let b = 1; b < lines[j].length; b++) {
+            const p = lines[i][a - 1],
+              q = lines[i][a],
+              u = lines[j][b - 1],
+              v = lines[j][b];
+            if (hypot(p[0] - u[0], p[1] - u[1]) > 50) continue;
+            const x = q[0] - p[0],
+              z = q[1] - p[1],
+              X = v[0] - u[0],
+              Z = v[1] - u[1],
+              d = x * Z - z * X;
+            if (abs(d) < 1e-9) continue;
+            const s = ((u[0] - p[0]) * Z - (u[1] - p[1]) * X) / d,
+              t = ((u[0] - p[0]) * z - (u[1] - p[1]) * x) / d;
+            if (s < -0.01 || s > 1.01 || t < -0.01 || t > 1.01) continue;
+            const k = knot(p[0] + x * s, p[1] + z * s);
+            cuts[i][a - 1].push([s, k]);
+            cuts[j][b - 1].push([t, k]);
+          }
+    lines.forEach((l, i) => {
+      let was = knot(...l[0]);
+      for (let a = 1; a < l.length; a++) {
+        const L = hypot(l[a][0] - l[a - 1][0], l[a][1] - l[a - 1][1]),
+          n = max(1, round(L / 2.5)),
+          all = [...cuts[i][a - 1]];
+        for (let j = 1; j <= n; j++)
+          all.push([j / n, knot(lerp(l[a - 1][0], l[a][0], j / n), lerp(l[a - 1][1], l[a][1], j / n))]);
+        for (const [, k] of all.sort((a, b) => a[0] - b[0])) {
+          const p = knots[was],
+            q = knots[k];
+          // where it crosses a street there is a way out
+          const R = RINGS.find(R => (hypot(p.x, p.z) - R) * (hypot(q.x, q.z) - R) <= 0);
+          if (R) {
+            const u = (hypot(p.x, p.z) - R) / (hypot(p.x, p.z) - hypot(q.x, q.z) || 1),
+              o = knot(lerp(p.x, q.x, u), lerp(p.z, q.z, u));
+            Object.assign(knots[o], { far: 0, street: R });
+            join(was, o);
+            join(o, k);
+          } else join(was, k);
+          was = k;
+        }
+      }
+    });
+    const todo = knots.filter(k => k.street);
+    while (todo.length) {
+      const k = todo.shift();
+      for (const [j, d] of k.to) {
+        const n = knots[j];
+        if (n.far > k.far + d + 1e-6) {
+          Object.assign(n, { far: k.far + d, on: k, street: k.street });
+          todo.push(n);
+        }
+      }
+    }
+    this.net = knots.filter(k => k.street);
   }
   // Paths begin wide. Whoever builds beside one takes a little of it.
   #tighten() {
     const { year } = this.s;
     for (const w of this.alleys) {
-      w.width = lerp(5.4, [3, 2.7, 3.1, 2.3][w.i], smooth(20, 190, year));
+      w.width = lerp(w.old ? 5.4 : 2.6, w.thin, smooth(20, 190, year));
       w.strips = w.pts.slice(1).map((q, j) => strip(w.pts[j], q, w.width / 2));
     }
-    const R = lerp(9, 5.2, smooth(30, 200, year));
-    this.court = Array.from({ length: 8 }, (_, i) => [
-      this.well[0] + cos((i * TAU) / 8) * R,
-      this.well[1] + sin((i * TAU) / 8) * R,
-    ]);
+    this.court = ring(this.well, lerp(9, 5, smooth(30, 200, year)));
   }
   along(w, s) {
     let j = 1;
@@ -240,6 +366,9 @@ export class Fabric {
         v = at[0] * nx + at[1] * nz;
       o = v > 0 ? clip(o, -nx, -nz, -l.half) : clip(o, nx, nz, -l.half);
     }
+    for (const k of this.kept)
+      if (o?.length > 2 && hypot(k.mid[0] - at[0], k.mid[1] - at[1]) < k.R + 24) o = giveWay(o, k, 0, at);
+    if (!o) return null;
     return o.length > 2 && inside(o, at[0], at[1], 0.3) ? o : null;
   }
   // The room there is for somebody who would like o.
@@ -265,8 +394,8 @@ export class Fabric {
     const r = () => this.#r(),
       walled = this.s.year >= WALLED,
       k = r();
-    if (!walled || k < 0.3) {
-      const w = this.alleys[floor(r() * (this.s.year < 30 ? 3 : 4))],
+    if (!walled || k < 0.5) {
+      const w = this.alleys[floor(r() * (this.s.year < 30 ? 3 : walled ? this.alleys.length : 4))],
         p = this.along(w, r() * w.long),
         side = r() < 0.5 ? -1 : 1,
         nx = -p.tz * side,
@@ -274,14 +403,14 @@ export class Fabric {
         v = w.width / 2 + 0.12 + 0.5 * r() * r();
       return { x: p.x + nx * v, z: p.z + nz * v, fx: -nx, fz: -nz, way: 'alley', means: 0.12 };
     }
-    if (k < 0.4) {
+    if (k < 0.6) {
       const l = this.lanes[floor(r() * this.lanes.length)],
         side = l === this.lanes[0] ? 1 : l === this.lanes.at(-1) ? -1 : r() < 0.5 ? 1 : -1,
         b = BANDS[r() < 0.5 ? 1 : 2],
         R = lerp(b.lo + 3, b.hi - 3, r()),
         nx = -sin(l.a) * side,
         nz = cos(l.a) * side,
-        v = l.half + 0.05 + 0.5 * r();
+        v = (R < RAMP ? (l.ramp ?? l.half) : l.half) + 0.05 + 0.3 * r();
       return {
         x: cos(l.a) * R + nx * v,
         z: sin(l.a) * R + nz * v,
@@ -292,11 +421,13 @@ export class Fabric {
       };
     }
     const [R, f, means] = [
-        [155.3, -1, 0.6],
-        [180.2, 1, 0.45],
-        [191.8, -1, 0.45],
-        [213.4, 1, 0.2],
-      ][floor(r() * 4)],
+        [152.2, -1, 0.6],
+        [182.3, 1, 0.45],
+        [189.4, -1, 0.45],
+        [216.5, 1, 0.2],
+        [221.2, -1, 0.15], // with their backs to the wall
+        [147.4, 1, 0.3],
+      ][floor(r() * 6)],
       a = lerp(this.from, this.to, r()),
       v = R - f * 0.9 * r() * r();
     return { x: cos(a) * v, z: sin(a) * v, fx: cos(a) * f, fz: sin(a) * f, way: 'street', means };
@@ -306,8 +437,8 @@ export class Fabric {
     const r = () => this.#r(),
       { s } = this,
       early = 1 - smooth(60, 190, s.year),
-      wide = lerp(6.2 + 5.5 * r(), 12 + 7 * r(), early * r()),
-      deep = 9 + 13 * r(),
+      wide = lerp(5 + 5.5 * r(), 12 + 7 * r(), early * r()),
+      deep = lerp(7 + 8 * r(), 9 + 13 * r(), early),
       { fx, fz } = at,
       tx = -fz,
       tz = fx,
@@ -323,9 +454,9 @@ export class Fabric {
     ];
     if (area(o) < 0) o.reverse();
     o = this.#room(o, door);
-    if (!o || area(o) < 26 || narrow(o) < 3.6) return null;
+    if (!o || area(o) < lerp(15, 26, early) || narrow(o) < lerp(3.1, 3.6, early)) return null; // later any corner will do
     const F = this.#front(o, fx, fz);
-    if (!F || F.long < 3.2) return null;
+    if (!F || F.long < lerp(2.6, 3.2, early)) return null;
     const p = this.#plot(o, fx, fz, at.way, min(1, max(0, at.means + 0.55 * (r() - 0.45))), why);
     s.plots.push(p);
     if (!this.#build(p, why)) {
@@ -386,7 +517,7 @@ export class Fabric {
     }
     const w = reach(o, tx, tz) + reach(o, -tx, -tz);
     if (w > room * 1.55) o = clip(o, -tx, -tz, reach(o, -tx, -tz) - (w - room * (1.05 + 0.4 * r()))); // the rest is garden
-    if (o.length < 3 || area(o) < 17 || narrow(o) < 3.1) return null;
+    if (o.length < 3 || area(o) < 14 || narrow(o) < 3) return null;
     p.free = null;
     const h = this.#house(p, o, 'house', why);
     return h;
@@ -434,7 +565,9 @@ export class Fabric {
       floors:
         kind === 'house' ? 1 + (r() < 0.12 + 0.75 * late * (0.35 + means)) + (r() < 0.5 * late * means) : 1,
       jetty:
-        mat === 'daub' && kind === 'house' && r() < 0.5 && p.way !== 'alley' ? short(0.45 + 0.3 * r()) : 0,
+        mat === 'daub' && kind === 'house' && r() < 0.5
+          ? short((p.way === 'street' ? 0.45 : 0.25) + 0.3 * r())
+          : 0,
       door: F.long < 3.4 ? 0.5 : short(0.28 + 0.44 * r()),
       look: short(r()),
       means: short(means),
@@ -547,7 +680,7 @@ export class Fabric {
       out = b.against === 'wall',
       a = lerp(this.from, this.to, r()),
       w = 3 + 4.5 * r(),
-      d = out ? 2.5 + 1.5 * r() : 2 + 0.7 * r(),
+      d = out ? 5 + 3.4 * r() : 3.4 + 2.2 * r(),
       R = out ? b.hi - d : b.lo + d,
       f = out ? -1 : 1,
       fx = cos(a) * f,
@@ -672,7 +805,7 @@ export class Fabric {
   // How many households would live here if there were room.
   #want() {
     const y = this.s.year,
-      n = 46 * smooth(0, 110, y) + 130 * smooth(WALLED, 300, y) + 14 * smooth(300, 420, y);
+      n = 46 * smooth(0, 110, y) + 300 * smooth(WALLED, 300, y) + 14 * smooth(300, 420, y);
     return n * (1 - 0.34 * smooth(SICK - 1, SICK + 1, y) * (1 - smooth(SICK + 8, SICK + 62, y)));
   }
   #tick(dt) {
@@ -693,15 +826,19 @@ export class Fabric {
     // people come, or grow up and need a house
     let n = max(0, want - have) * 0.3 * dt + (s.day === null ? 0 : 0.5 * dt);
     n = floor(n) + (r() < n % 1);
-    for (let i = 0; i < n; i++)
-      for (let k = 0; k < 14; k++) {
-        const q = r(),
-          old = q < 0.3 && this.#reuse();
-        if (old || (q < 0.45 && this.#again())) break;
-        if (q < 0.72 ? this.#settle() : q < 0.88 ? this.#divide() : s.year > 130 && this.#behind(false))
-          break;
+    for (let i = 0, room = true; i < n && room; i++) {
+      room = false; // whoever finds none has looked everywhere, and nobody else tries this year
+      for (let k = 0; k < 24 && !room; k++) {
+        const q = r();
+        room = !!(
+          (q < 0.3 && this.#reuse()) ||
+          (q < 0.45 && this.#again()) ||
+          (q < 0.72 ? this.#settle() : q < 0.88 ? this.#divide() : s.year > 130 && this.#behind(false))
+        );
       }
-    if (s.year > WALLED + 25 && chance(0.55 * smooth(WALLED, 250, s.year))) this.#lean();
+    }
+    if (s.year > WALLED + 25 && chance(0.9))
+      for (let i = 0; i < 1 + 2 * smooth(WALLED, 250, s.year); i++) this.#lean();
     if (s.year > 60 && chance(0.7)) this.#behind(true);
     for (const h of [...s.houses]) {
       const age = s.year - h.at;
@@ -926,30 +1063,26 @@ export class Fabric {
         via.push(l[2], [ix + h.fx * v, iz + h.fz * v]);
       }
     }
-    if (h.way === 'alley') {
-      const from = via[0] ?? [x, z];
-      let best = null;
-      for (const w of this.alleys)
-        for (let j = 0; j < w.pts.length; j++) {
-          const e = hypot(w.pts[j][0] - from[0], w.pts[j][1] - from[1]);
-          if (!best || e < best.e) best = { w, s: w.at[j], e };
-        }
-      const { w, s } = best,
-        out = w.out.reduce((b, o) => (!b || abs(o.s - s) < abs(b.s - s) ? o : b), null);
-      if (out) {
-        d.street = out.street;
-        const path = [],
-          side = h.id % 2 ? 1 : -1,
-          n = max(1, round(abs(out.s - s) / 5));
-        for (let i = 0; i <= n; i++) {
-          const q = this.along(w, lerp(out.s, s, i / n));
-          // round the well, not through it
-          const e = hypot(q.x - this.well[0], q.z - this.well[1]),
-            v = side * max(0, 2.2 - e);
-          path.push([q.x - q.tz * v, q.z + q.tx * v]);
-        }
-        via.unshift(...path);
+    if (h.way !== 'street') {
+      const from = via[0] ?? [x, z],
+        side = h.id % 2 ? 1 : -1,
+        path = [];
+      let k = null,
+        near = 1e9;
+      for (const n of this.net) {
+        const e = hypot(n.x - from[0], n.z - from[1]);
+        if (e < near) [k, near] = [n, e];
       }
+      if (k) d.street = k.street;
+      for (let was = k; k; was = k, k = k.on) {
+        // round the well, not through it
+        const e = hypot(k.x - this.well[0], k.z - this.well[1]),
+          next = k.on ?? was,
+          L = hypot(next.x - k.x, next.z - k.z) || 1,
+          v = side * max(0, 2.2 - e);
+        path.unshift([k.x - ((next.z - k.z) / L) * v, k.z + ((next.x - k.x) / L) * v]);
+      }
+      via.unshift(...path);
     }
     if (via.length) d.via = via.map(to);
     return d;
@@ -964,6 +1097,7 @@ export class Fabric {
     return {
       well: this.well,
       court: this.court,
+      squares: this.squares,
       alleys: this.alleys.map(w => ({ pts: w.pts, width: w.width })),
       empty: this.s.plots.filter(p => p.free !== null).map(p => ({ out: p.out, mid: p.mid, since: p.free })),
     };

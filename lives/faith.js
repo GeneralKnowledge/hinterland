@@ -289,6 +289,16 @@ export class Faith {
     return x;
   }
 
+  // A custom older than this record can tell: by whom and when it was begun, and how sure those are who hold to it now. For graves.js.
+  keeps({ by, place, day, rite, minds }) {
+    const { b, s } = this,
+      x = { id: ++s.n, by, day, from: null, rite, minds, heard: {}, hits: 3, misses: 1, last: null, hope: null, group: null, custom: place, end: null }; // prettier-ignore
+    x.why = b.tell('custom', { by, place, n: Object.keys(minds).length, day, w: 3, more: { belief: x.id } });
+    rite.because = { act: x.why, to: x.why };
+    s.beliefs.push(x);
+    return x;
+  }
+
   // ---- the traveller, who may have something to say as well. Nobody helps them: the same trust, the same coincidences, the same neighbours.
   yours(p) {
     return !!p && p === this.L.rest.you;

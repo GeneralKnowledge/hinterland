@@ -546,8 +546,8 @@ export class Lads {
     line.visible = cork.visible = !!l;
     if (!l) return;
     const { one } = l,
-      { grip: g, dir: D } = one,
-      tip = [g.x + D.x * 2.9, g.y + D.y * 2.9, g.z + D.z * 2.9],
+      tip = one.has?.name === 'rod' ? one.has.end : [one.at.x, one.at.y + 1, one.at.z],
+      g = one.at,
       y = one.one.yaw,
       bite = l.q.do === 'haul' ? 1 : 0,
       to = [g.x - sin(y) * 6.2 + 0.25 * sin(t * 0.31), o.level + 0.012 * sin(t * 2.3) - 0.09 * bite * Math.abs(sin(t * 7)), g.z - cos(y) * 6.2 + 0.2 * sin(t * 0.23)],

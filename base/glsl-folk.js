@@ -135,7 +135,7 @@ bool pose(out vec3 P,out vec3 N){
   if(b>39.5){ // what somebody has one kind of
     if(b<42.5){if(mod(wear,2.)>.5||(mod(floor(wear/16.),2.)+mod(floor(wear/64.),2.)+mod(floor(wear/256.),2.)+mod(floor(wear/1024.),2.)>.5)||abs(b-(wild?look<.62?41.:look<.88?40.:42.:cowl||look>.52&&look<.86?41.:look<.52?40.:42.))>.5)return false;} // no hair under a helmet or an animal's head
     else if(b<44.5){float q=fract(aDo.w*131.7);if(aAt.w<.9||aWho.z>1.5&&aWho.z<3.5||!wild&&!cowl&&look>.52&&look<.86||abs(b-(wild?q<.25?43.:q<.85?44.:0.:q<.36?43.:q<.58?44.:0.))>.5)return false;}
-    else if((b>45.5)!=(g>-.5&&g<1.5||g>3.5))return false;
+    else if(b<46.5?(b>45.5)!=(g>-.5&&g<1.5||g>3.5||aDo.y>1.5):(b>47.5)!=(mod(aDo.y,2.)>.5||mod(floor(wear/8.),2.)>.5))return false;
   }else if(b>19.5&&mod(floor(wear/exp2(b-20.)),2.)<.5)return false;
   vec3 p=position,n=normal,q,m;
   #ifndef TABLE

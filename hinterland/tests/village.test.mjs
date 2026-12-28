@@ -262,7 +262,8 @@ test('what people come to believe can be heard from them, and seen when they gat
 
 test('the healer is spoken of as each of them sees it, and comes to them only when sent for', () => {
   const said = new Set();
-  for (const seed of [2, 5, 8]) {
+  // In some places nobody thinks badly of them, so it looks on until both have been heard.
+  for (let seed = 2; seed < 20 && (seed < 5 || said.size < 2); seed++) {
     const g = game(seed);
     g.wake();
     const { L, b, said: S } = g.village;

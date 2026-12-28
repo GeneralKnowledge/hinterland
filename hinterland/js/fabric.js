@@ -811,7 +811,9 @@ export class Fabric {
   // How far the ground there lies above the street.
   lift(x, z) {
     for (const c of this.closes()) {
-      if (hypot(x - c.p.mid[0], z - c.p.mid[1]) > c.p.R) continue;
+      const u = x - c.p.mid[0],
+        v = z - c.p.mid[1];
+      if (u * u + v * v > c.p.R * c.p.R) continue;
       if (inside(c.court, x, z, -0.01)) return LIFT;
       if (inside(c.ways[1], x, z, -0.01))
         return LIFT * min(1, max(0, (x * c.along[0] + z * c.along[1] - c.from) / c.leg));

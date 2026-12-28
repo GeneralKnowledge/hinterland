@@ -223,12 +223,12 @@ export class Quarter {
   }
   // How far the ground lies above the street there: x, z from the middle of the city.
   lift(x, z) {
-    const a = (((Math.atan2(z, x) + TAU) % TAU) * 16) / TAU,
-      inner = Math.hypot(x, z) < 141;
-    return (
-      this.parts.find(p => a < p.to && a >= p.from && (p.where === 'inner') === inner)?.fabric?.lift(x, z) ??
-      0
-    );
+    if (x * x + z * z < 141 * 141) return 0; // no closes on the terrace. This is asked for everybody, every frame.
+    for (const { where, fabric } of this.parts) {
+      const y = where === 'outer' && fabric ? fabric.lift(x, z) : 0;
+      if (y) return y;
+    }
+    return 0;
   }
   around(x, z, r) {
     return (this.grid.get(Math.floor(x / C) * 4096 + Math.floor(z / C)) ?? []).filter(

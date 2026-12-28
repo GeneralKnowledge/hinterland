@@ -25,6 +25,7 @@ import { add, sub, dot, mix, unit, arm, spot, turned, handle, nearest, curl, sec
 import { smooth, noise } from './random.js';
 import { USES as FARM } from './farmtools.js';
 import { USES as HOUSE } from './housework.js';
+import { USES as THATCHER } from './thatching.js';
 import { USES as CAMP } from './camptools.js';
 
 const FWD = [0, 0, 1],
@@ -180,6 +181,7 @@ export const USES = {
   pull: { walks: true, lean: 0.1, things: [{ thing: 'cart', stands: true }] },
   ...FARM,
   ...HOUSE,
+  ...THATCHER,
   ...CAMP,
 };
 

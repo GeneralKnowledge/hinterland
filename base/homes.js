@@ -14,6 +14,7 @@ import {
   heap,
   of,
   crooked,
+  shifted,
   boards,
   prop,
   door,
@@ -114,7 +115,7 @@ export function house(b, p, o) {
     gone = o.gone ?? 0,
     years = Math.min(1, (o.years ?? 0.25 + 0.7 * H(41)) + gone * 0.5),
     means = gone ? 0 : (o.means ?? 0.15 + 0.6 * H(42)),
-    r = d * (0.52 + 0.12 * seed),
+    r = rises(p),
     at = Math.max(-0.5, Math.min(0.5, seed - 0.5)) * w * 0.35,
     wall = o.burnt ? 0.4 + 0.7 * seed : h * (gone > 0.75 ? 0.75 : 1),
     foot = Math.min(wall, 0.85);
@@ -143,6 +144,35 @@ export function house(b, p, o) {
   crooked(me, how, q =>
     frame(q, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye: o.dye ?? null }),
   );
+}
+// How high the ridge stands over the walls.
+const rises = p => p.d * (0.52 + 0.12 * p.seed),
+  OVER = 0.55, // how far the thatch comes out over the wall
+  THICK = 0.34;
+// The thatch of a house as house() draws it, for whoever works on it. o: as for house(). e: which slope, -1 the front; x: along the ridge; u: 0 at the
+// eaves, 1 at the ridge; out: so far above the straw.
+//   on(e, x, u, out)          that point, [x, y, z] in the frame of the house, wherever the roof has sagged to
+//   lay(b, e, x0, x1, u0, u1, { thick, course, seed })   new straw over the old, b in the same frame. course: 1 bright and new, 0 as old as the rest
+export function roofOf(p, o = {}) {
+  const { w, d, h, seed } = p,
+    H = of(seed),
+    r = rises(p),
+    k = r / (d / 2),
+    how = { seed, years: o.years ?? 0.25 + 0.7 * H(41), means: o.means ?? 0.15 + 0.6 * H(42), W: w, D: d, H: h, top: h + r }, // prettier-ignore
+    at = (e, x, u, t) => [x, h - OVER * k + (r + OVER * k) * u + t, e * (d / 2 + OVER) * (1 - u)];
+  return {
+    half: w / 2 + 0.4,
+    on: (e, x, u, out = 0) => shifted(how, at(e, x, u, THICK + out)),
+    lay(b, e, x0, x1, u0, u1, { thick = 0.07, course = 1, seed: s = 0.5 } = {}) {
+      const A = [at(e, x0, u0, THICK - 0.03), at(e, x1, u0, THICK - 0.03), at(e, x1, u1, THICK - 0.03), at(e, x0, u1, THICK - 0.03)]; // prettier-ignore
+      crooked(
+        b,
+        how,
+        q =>
+        q.hex([...A, ...A.map(c => [c[0], c[1] + thick + 0.03, c[2]])], { mat: THATCH, solid: false, course, seed: s }), // prettier-ignore
+      );
+    },
+  };
 }
 function frame(b, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye }) {
   const no = { solid: false },
@@ -255,9 +285,9 @@ function frame(b, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye })
   ]);
 }
 function roof(b, { w, d, wall, r, ridge, H, gone, bad, seed }) {
-  const over = 0.55,
+  const over = OVER,
     k = r / (d / 2),
-    th = 0.34,
+    th = THICK,
     no = { solid: false },
     n = Math.round(seed * 999),
     // a piece of the slope on side e, from x0 to x1 and from u0 (the eaves) to u1 (the ridge), standing out by `out`

@@ -81,7 +81,7 @@ export function pace(l, t, left, v = 1.2) {
   const n = l.length,
     way = l.map((q, i) => {
       const w = l[(i + n - 1) % n],
-        d = Math.hypot(q.x - w.x, q.z - w.z);
+        d = Math.hypot(q.x - w.x, q.z - w.z, 2.2 * ((q.up ?? 0) - (w.up ?? 0))); // up a ladder it goes slowly
       return { d, s: d / (q.fast ? v * 2 : v) };
     }),
     // they stand at the first already: its stay comes first, and its way last

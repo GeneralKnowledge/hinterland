@@ -63,8 +63,9 @@ test('there are as many people as trade says, in every season of two years, and 
   }
 });
 test('most families can buy something in three years, and in a quiet world no place dies out', () => {
-  const { f, homes } = world(9, 288),
+  const { t, f, homes } = world(7, 288),
     l = homes();
+  assert.ok(!t.s.war && !sites.some(o => t.s.nodes[o.id].burnt), 'a world without war: armies burn farms');
   assert.ok(l.filter(({ h }) => h.has.length).length > l.length * 0.5);
   assert.ok(sites.filter(o => f.s.at[o.id].homes.length).length >= sites.length - 1);
   assert.ok(

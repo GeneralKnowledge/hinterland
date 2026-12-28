@@ -29,9 +29,16 @@ await p.evaluate(async () => {
   const { sites, turn, BEDS, inside } = await import('./js/steading.js');
   document.getElementById('title').hidden = true;
   Object.assign(window, { sites, turn, BEDS, inside });
-  window.o = sites.find(o => o.id === 'wood:-1,1:3:farm1');
   window.f = game.farms;
   window.home = (at = o) => f.life.s.at[at.id];
+  // Families of their own in the forest, with a plot to spare, whom no army has driven out.
+  window.o = sites.find(
+    o =>
+      o.id.startsWith('wood') &&
+      !home(o).lord &&
+      home(o).homes.length > 2 &&
+      home(o).homes.length < o.plots.length,
+  );
   window.go = (x, z, t) => {
     game.set({ x, z, yaw: 0, pitch: 0, ...(t && { T: Math.floor(game.st.T) + t }) });
     game.shell.play();

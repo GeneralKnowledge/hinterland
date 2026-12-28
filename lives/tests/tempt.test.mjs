@@ -72,9 +72,40 @@ test('the traveller may do both, and is remembered for it', () => {
   L.rest.tempt.keys.push(k);
   L.tempt.returns(k, L.you);
   assert.ok(!L.tempt.keys.includes(k));
-  for (let i = 0; i < 100; i++) L.step(); // nobody drags the stranger before the leader, and nothing breaks
-  assert.ok(!events(L, 'accused').some(e => e.to === L.you));
+  for (let i = 0; i < 100; i++) L.step();
+  // The stranger may be brought before the leader like anybody, and owes the fine: they have no household it could be taken from.
+  for (const e of events(L, 'punished').filter(e => e.to === L.you))
+    assert.ok(L.b.w.debts.some(d => d.why === e.id && d.n === e.n));
   adds(L);
+});
+
+test('no theft is hidden from everybody: something lies there, and mostly somebody could tell', () => {
+  let n = 0,
+    known = 0;
+  for (const L of MANY)
+    for (const e of events(L, 'theft').filter(x => x.day < L.b.day - 10 && x.day > L.b.day - YEAR)) {
+      assert.ok(e.more.trace);
+      n++;
+      known += L.people().some(
+        q => q !== e.by && L.b.knows(q, e.id) && L.believed(L.b.knows(q, e.id)).by === e.by,
+      );
+    }
+  assert.ok(known > n * 0.7, `${known} of ${n}`);
+});
+
+test('the same person takes more easily when hungry, and less when somebody would see it', () => {
+  const L = live(4, 1),
+    h = L.rest.homes.find(x => L.b.members(x).length > 3),
+    p = L.grown().find(q => L.home(q) !== h && !L.job(q)),
+    own = L.home(p),
+    was = L.tempt.need(p),
+    risk = L.tempt.risk(p, h);
+  L.rest.hungry[own] = 4;
+  assert.ok(L.tempt.need(p) > was);
+  L.b.get(h).holds.dog = 0;
+  const quiet = L.tempt.risk(p, h);
+  L.b.get(h).holds.dog = 1;
+  assert.ok(L.tempt.risk(p, h) > quiet && risk > 0);
 });
 
 test('without it, no key is lost', () => assert.ok(!events(live(2, YEAR, false), 'lostkey').length));

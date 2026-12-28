@@ -17,7 +17,7 @@ import * as sand from 'ashlar/js/land.js';
 import { mine as realmAt, realm, realmsNear, SIZE as REALM } from 'ashlar/js/realm.js';
 import { Towns, town } from 'ashlar/js/towns.js';
 import { Things as Relics } from 'ashlar/js/things.js';
-import { sites, river, half, middle, level, SIDE, END } from 'valley/js/land.js';
+import { sites, river, half, middle, level, SIDE, END, brook as stream } from 'valley/js/land.js';
 import { setting, homes as villages } from 'valley/js/folk.js';
 import { Homes } from 'valley/js/homes.js';
 import { Ruins } from 'valley/js/ruins.js';
@@ -307,6 +307,36 @@ export class Valley extends Part {
       fall += m.loud / (1 + (Math.hypot(m.x - eye.x, m.y - eye.y, m.z - eye.z) / m.r) ** 2);
     const d = Math.max(0, Math.abs(st.x - river(st.z)) - half(st.z), st.z - END);
     return { river: 1 / (1 + (d / 16) ** 2), fall: Math.min(1, fall) };
+  }
+  spots() {
+    const { st } = this.g,
+      now = this.rooms.now;
+    if (now) return [{ kind: 'fall', x: now.at.x, z: Math.min(st.z, now.at.z), loud: 0.5, near: 9 }];
+    const l = this.waters.marks.map(m => ({
+        kind: 'fall',
+        x: m.x,
+        y: m.y,
+        z: m.z,
+        loud: m.loud,
+        near: m.r * 0.6,
+      })),
+      z = Math.min(st.z, END),
+      x = river(z),
+      w = half(z);
+    l.push({ kind: 'river', x: x + Math.max(-w, Math.min(w, st.x - x)), y: level(z), z, loud: 1 });
+    for (let i = 1; i < stream.length; i++) {
+      const [ax, az, ay] = stream[i - 1],
+        [bx, bz] = stream[i],
+        t = Math.max(
+          0,
+          Math.min(
+            1,
+            ((st.x - ax) * (bx - ax) + (st.z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2),
+          ),
+        );
+      l.push({ kind: 'brook', x: ax + (bx - ax) * t, y: ay, z: az + (bz - az) * t, loud: 1 });
+    }
+    return l;
   }
   advance() {
     this.world.advance(this.g.date());
@@ -606,6 +636,9 @@ export class Forest extends Part {
   sound() {
     const [river, fall] = this.brooks.sound(this.g.st.x, this.g.st.z);
     return { river, fall };
+  }
+  spots() {
+    return this.brooks.spots(this.g.st.x, this.g.st.z);
   }
   advance() {
     this.realms.advance();

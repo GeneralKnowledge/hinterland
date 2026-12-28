@@ -10,6 +10,7 @@ import { Lives, YEAR } from 'lives/days.js';
 import { shire } from 'weald/js/shire.js';
 import { found, PLOTS } from './village/found.js';
 import { Said, WORK } from './village/said.js';
+import { Stock } from './village/stock.js';
 
 const KEY = '-1,1',
   TOWN = KEY + ':2',
@@ -32,7 +33,7 @@ export class Village {
     });
   }
   clear() {
-    this.L = this.b = this.world = null;
+    this.L = this.b = this.world = this.stock = null;
     this.done = -1; // the last day the bodies were told of
     this.kept = null;
     this.reply = null;
@@ -62,9 +63,15 @@ export class Village {
       this.L = new Lives(this.b, o.at);
     }
     this.L.rest.sway = true; // wealth brings influence (lives/sway.js)
+    this.L.animals.begin(); // a game from before there were any gets them now
+    this.stock = new Stock(this);
     this.L.tempt.begin(); // unwatched food and lost keys (lives/tempt.js)
     this.kept = null;
     this.said = new Said(this.L);
+  }
+  // The place in the book for one of base/world.js.
+  at(place) {
+    return this.L && { [TOWN]: this.L.at.town, [FARM]: this.L.at.village }[place];
   }
   get today() {
     return Math.floor(this.g.date()) - this.from;
@@ -260,6 +267,14 @@ export class Village {
         L.give(p, 'coin', 5, you);
         again(L.temper(p).greedy > 0.6 ? 'Now you are somebody I like to see.' : 'For me? Then thank you.');
       }] }); // prettier-ignore
+    for (const o of this.stock.wares(L.home(p)))
+      if (st.bag.coin >= o.price && L.feel(p, you) > -0.3)
+        l.push({ act: [`Buy ${o.words} for ${o.price} ${o.price > 1 ? 'coins' : 'coin'} (you have ${Math.floor(st.bag.coin)})`, () => {
+          if (!L.sell(p, o.what, o.n, o.price)) return this.leaf.start();
+          st.bag.coin -= o.price;
+          st.bag.food += o.food;
+          again(o.what === 'eggs' ? 'Laid this morning. Mind how you carry them.' : 'Eat it soon, or it will not be as good.');
+        }] }); // prettier-ignore
     const due = L.owed(p).reduce((n, d) => n + d.n - d.paid, 0);
     if (due && st.bag.coin >= 1)
       l.push({ act: [`Pay back what you owe (${due} coins)`, () => {
@@ -377,6 +392,32 @@ export class Village {
   returns(key) {
     const k = this.#lost(key);
     return k ? this.L.tempt.returns(k, this.L.you) : 0;
+  }
+  // Every wrong of the last days that is hidden from somebody, and all the ways to the truth: what lies there to be seen (trace), and who saw, heard
+  // or guessed what, how sure they are, whom they take it for, and whether they would tell the traveller.
+  secrets(days = 60) {
+    this.#catch();
+    const { L, b } = this;
+    if (!L) return [];
+    const name = x => (x ? (b.get(x).name ?? null) : null);
+    return b.w.events
+      .filter(
+        e =>
+          e.day > b.day - days &&
+          e.by &&
+          ['theft', 'tookback', 'squeezed', 'hushed', 'keptkey'].includes(e.kind),
+      ) // prettier-ignore
+      .map(e => ({
+        ...{ id: e.id, kind: e.kind, by: e.by, name: name(e.by), to: e.to, what: e.what, n: e.n, day: e.day, trace: e.more?.trace ?? null }, // prettier-ignore
+        because: e.more?.because ?? null,
+        knows: L.people()
+          .map(p => ({ p, k: b.knows(p, e.id) }))
+          .filter(x => x.k)
+          .map(({ p, k }) => {
+            const { by } = L.believed(k);
+            return { id: p, name: name(p), how: k.how, from: name(k.from), sure: k.sure, blames: by, right: by === e.by, tells: !L.silent(p, k, L.you) }; // prettier-ignore
+          }),
+      }));
   }
   // They take something out of a house. Says how much it came to. seen: whether somebody saw them do it; left out, it is chance.
   robs(house, { what = 'coin', n = 1, key = null, seen = null } = {}) {

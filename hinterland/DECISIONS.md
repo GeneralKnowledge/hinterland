@@ -33,6 +33,11 @@ A world from the generator, where everybody has a name, is brought to these thre
 forebears and everybody who ever held a post, and makes numbers of all the others. In three worlds 2,649 to 4,677 living became 219 to 241 by name and
 the rest in numbers, place by place, with nobody lost, at under half the size.
 
+**Buildings of a city** (Reuben, 28 December 2026: "The town shouldn't just look as though it grew organically"). What a building is, its outline, age, stuff, plot and
+state, is kept apart from how it looks, which is worked out from that record and from its neighbours each time it is drawn. Townscaper's principle is taken from there, not
+its grid and its puzzle pieces: outlines are free, so there is nothing to fit together. The past and the days of play go by the same rules. A quarter is saved whole (about 45 KB),
+so that a change to the rules never changes a city somebody already lives in. Before all quarters of both cities grow like this, that has to be about halved.
+
 ## Identity
 
 Now: ids are unique within one simulation and never used twice, also not for the dead. `World.who(id)` finds the living and the gone.

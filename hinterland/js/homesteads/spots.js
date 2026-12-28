@@ -4,6 +4,8 @@
 //                  middle, ovenAt, rickAt: where those things are themselves, seats: [[x, z, yaw], ...] about the fire, sticks: [[x, z], ...] at the edge of the wood, with 4 m of room, fields: [[x, z, yaw], ...] before the gate of each,
 //                  closes: [{ gate, in: [x, z], shed, trough }, ...], plots: [{ door, yard, quern, wash, pen, shed, barn, coop, bees, dung, rick }, ...] by number }
 //                barn is the landlord's, where there is one; everybody else's own is in plots. byre is the shed in the nearest pasture.
+//                  washing, linen, dairy: the middle of the wash place, the line and the dairy (base/housework.js) as [x, z, yaw], or null
+//                  stand(at, p): p, a place of theirs in AT, in the world;  churn: in each of plots, where somebody stands at it }
 //   way(o, a, b) the points from one place to another, both included: it depends on nothing else, so the same walk is the same every time
 // The boundaries, lanes and gates are bounds.js's, and what stands in the yards is yard.js's.
 import { hash } from 'base/random.js';
@@ -19,12 +21,12 @@ const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
 export const facing = (p, q) => atan2(p[0] - q[0], p[1] - q[1]);
 
 // Round pieces of common ground, on the green or just outside it, out of everybody's way: where corn is threshed, and where bread is baked.
-function free(o, r, n, taken) {
+function free(o, r, n, taken, most = 260) {
   const g = grown(o),
     cells = [...g.crofts, ...g.fields, ...g.closes],
     ways = g.lanes.flatMap(l => l.slice(1).map((q, i) => [l[i], q]));
   for (const room of [0.5, 0.15])
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < most; i++) {
       const a = hash(o.k, n, 1991) * 6.283 + i * 2.399,
         R = 5 + r + i * 0.07,
         x = o.x + sin(a) * R,
@@ -89,7 +91,23 @@ export function spots(o) {
     if (c) taken.push(c);
     return c;
   });
-  o.stands = [oven && [oven[0], oven[1], 1.9], rick && [rick[0], rick[1], 1.7]].filter(Boolean);
+  // where they wash, hang it up and make cheese: each with its front to the green
+  const [washing, linen, dairy] = [
+    [3, 4],
+    [2.5, 5],
+    [2.6, 6],
+  ].map(([r, n]) => {
+    const c = free(o, r, n, taken, 640);
+    if (c) taken.push(c);
+    return c && [c[0], c[1], atan2(c[0] - o.x, c[1] - o.z)];
+  });
+  o.stands = [
+    oven && [oven[0], oven[1], 1.9],
+    rick && [rick[0], rick[1], 1.7],
+    washing && [washing[0], washing[1], 2.9],
+    linen && [linen[0], linen[1], 2.3],
+    dairy && [dairy[0], dairy[1], 2.5],
+  ].filter(Boolean);
   // from the side the green is on
   const before = (c, r) => {
       if (!c) return null;
@@ -126,6 +144,9 @@ export function spots(o) {
     ovenAt: oven && [oven[0], oven[1], before(oven, 1)[2]],
     rick: before(rick, 1.9),
     rickAt: rick,
+    washing,
+    linen,
+    dairy,
     barn: null,
     byre: closes.map(c => c.shed).find(Boolean) ?? null,
     closes,
@@ -149,6 +170,7 @@ export function spots(o) {
         bees: front(y.bees, 1.3),
         dung: front(y.dung, 1.5),
         rick: front(y.rick, 1.6),
+        churn: [...turn(p, -p.w / 2 + 0.75, -p.d / 2 - 0.5), p.yaw],
       };
     }),
   };
@@ -158,4 +180,6 @@ export function spots(o) {
   return s;
 }
 // What stands on the green has to be known first, or the first walk would be another than the second.
-export const way = (o, a, b) => (spots(o), walk(o, a.slice(0, 2), b.slice(0, 2)));
+export const way = (o, a, b) => (spots(o), [...walk(o, a.slice(0, 2), b.slice(0, 2))]);
+// A place in AT of base/housework.js, for what stands at `at`.
+export const stand = (at, [x, z, a = 0]) => [...turn({ x: at[0], z: at[1], yaw: at[2] }, x, z), at[2] + a];

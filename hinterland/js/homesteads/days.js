@@ -11,6 +11,7 @@ import { place as within, BLUNT } from 'base/strips.js';
 import { BEDS, turn } from '../steading.js';
 import { spots, way, facing } from './spots.js';
 import { season } from './life.js';
+import { morning, chore } from './chores.js';
 
 const WALK = 1.25,
   NOON = 0.295,
@@ -104,6 +105,12 @@ class Place {
       go(q, { act: n % 2 ? 'idle-talking' : 'idle-listening', carry: more.carry, yaw: facing(q, p) });
       s.t = max(s.t, this.busy[use]);
       this.busy[use + '#']--;
+      // from there only the last few steps, not the whole way again
+      if (more.l) {
+        let i = more.l.length - 1;
+        while (i > 1 && D(more.l[i - 1], p) < 4) i--;
+        more.l = [s.at, ...more.l.slice(i)];
+      }
     }
     go(p, { ...more, yaw });
     if (use) this.busy[use] = s.t + stay;
@@ -371,6 +378,7 @@ class Place {
     if (k === 0 || s.grown === 1) yield* this.water(s);
     if (k === 1 || s.grown === 1) yield* this.feed(s);
     if (k === 2) yield* this.logs(s);
+    yield* morning(this, s);
     if (bakes) yield* this.bread(s);
     // the threshing floor and the garden, for whoever the fields do not need: all of them in winter, one in four otherwise
     const near = !this.winter && s.r(2) < (this.o.estate ? 0.12 : 0.28),
@@ -379,7 +387,8 @@ class Place {
         const v = s.r(10 + s.l.length);
         if (this.straw > 0 && at.floor && v < (this.winter ? 0.62 : 0.4)) return yield* this.corn(s);
         if (!this.winter && v < 0.75) return yield* this.garden(s);
-        if (v < 0.86) return yield* this.sticks(s);
+        if (v < 0.8) return yield* this.sticks(s);
+        if (yield* chore(this, s)) return;
         this.to(s, s.home.yard, 0.016, { act: 'sweep' });
         yield;
       }.bind(this);
@@ -391,6 +400,7 @@ class Place {
     else if (k > 1 && s.t < 0.6) yield* this.logs(s);
     // whatever they came home with is put away, and the yard is seen to
     while (s.t < DUSK - 0.02) {
+      if (yield* chore(this, s)) continue;
       if (s.r(20 + s.l.length) < 0.5) this.to(s, s.home.quern, 0.02, { act: 'grind' });
       else this.to(s, s.home.yard, 0.014, { act: 'sweep' });
       yield;
@@ -404,7 +414,8 @@ class Place {
       if (s.t > NOON - 0.02 && !s.ate) {
         s.ate = true;
         yield* this.noon(s);
-      } else if (v < 0.35) this.to(s, s.home.quern, 0.035, { act: 'grind' });
+      } else if (v < 0.5 && (yield* chore(this, s))) continue;
+      else if (v < 0.35) this.to(s, s.home.quern, 0.035, { act: 'grind' });
       else if (v < 0.5) this.to(s, s.home.yard, 0.016, { act: 'sweep' });
       else if (v < 0.65 && !this.winter) yield* this.garden(s);
       else (this.bench(s, v < 0.85 ? 'whittle' : 'sitting-idle'), (s.t += 0.03));
@@ -506,7 +517,8 @@ export class Days {
       sig = homes.map(h => h.i + (h.built >= 1 ? 'b' : 'n') + h.folk.map(q => q.id)).join(),
       old = this.kept.get(o.id);
     if (old && old.date === date && old.sig === sig) return old.all;
-    const { all } = new Place(this, o, date);
+    const { all, house } = new Place(this, o, date);
+    all.house = house; // see chores.js
     this.kept.set(o.id, { date, sig, all });
     if (this.kept.size > 24) this.kept.delete(this.kept.keys().next().value);
     return all;

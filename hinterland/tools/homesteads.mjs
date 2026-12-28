@@ -1,7 +1,7 @@
-// The homesteads as somebody meets them: node hinterland/tools/homesteads.mjs [day] [work] [plot] [grow]
+// The homesteads as somebody meets them: node hinterland/tools/homesteads.mjs [day] [work] [plot] [grow] [cheese]
 // day: everybody somewhere sensible at every hour, nobody inside a wall, and whoever goes to market gets there. work: talking, buying, working for
 // pay, taking what is not theirs. plot: renting ground, sowing, watering, picking, building, selling, saving. grow: a new house goes up beside
-// the others. LOOK=folder keeps pictures.
+// the others. cheese: one bought from the family that made it, one taken from the shelf. LOOK=folder keeps pictures.
 import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
@@ -83,7 +83,39 @@ const look = async name => {
     });
     await p.screenshot({ path: path.join(LOOK, name + '.png') });
   },
-  parts = { day, work, plot, grow };
+  parts = { day, work, plot, grow, cheese };
+async function cheese() {
+  const r = await p.evaluate(async () => {
+    const { spots, stand } = await import('./js/homesteads/spots.js'),
+      l = home().homes,
+      h = l.find(h => h.built >= 1 && h.folk.length > 1),
+      all = () => l.reduce((n, q) => n + (q.cheese?.length ?? 0), 0),
+      mine = () => game.needs?.s?.pack?.cheese ?? game.st.bag.goods?.cheese ?? game.st.bag.food;
+    for (const q of l) q.cheese = [f.life.s.day - 40, f.life.s.day - 30, f.life.s.day - 20];
+    h.regard = 0;
+    game.st.bag.coin = 20;
+    const out = { met: !!meet(at => at.h === h), before: [all(), mine(), h.coin] };
+    reply(/Buy a cheese/)?.click();
+    out.bought = [all(), mine(), h.coin, game.st.bag.coin, words().slice(0, 120)];
+    game.shell.play();
+    const q = stand(spots(o).dairy, [0, -0.6]);
+    game.set({ x: q[0], z: q[1] });
+    run(2);
+    const take = hand(/Take a cheese/);
+    take?.act();
+    out.taken = [!!take, all(), mine(), Math.min(...l.map(q => q.regard))];
+    return out;
+  });
+  console.log(JSON.stringify(r));
+  say(
+    r.met && r.bought[0] === r.before[0] - 1 && r.bought[2] > r.before[2] && r.bought[3] < 20,
+    'a cheese is bought from the family that made it',
+  );
+  say(
+    r.taken[0] && r.taken[1] === r.before[0] - 2 && r.taken[3] < 0,
+    'one is taken from the shelf, and is missed',
+  );
+}
 async function day() {
   const r = await p.evaluate(() => {
     const faults = [],

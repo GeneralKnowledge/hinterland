@@ -183,6 +183,7 @@ async function band() {
         out = {};
       // three who are of that kind, and have been given something to eat
       while (L.law.outcasts().length < 3) for (let i = 0; i < 9; i++) (game.st.T++, v.tend());
+      game.roads.advance(); // the carts and gangs live through those days as well
       const c = game.outcasts.camps().sort((x, y) => y.men.length - x.men.length)[0];
       for (const q of c.men) {
         Object.assign(v.b.get(q).temper, { bold: 0.9, dutiful: 0.1 });
@@ -204,13 +205,19 @@ async function band() {
       out.left = L.law.outcasts().length;
       game.st.T += 2;
       run(60);
-      const h = now?.hands({ x: now.G.x, z: now.G.z });
+      out.after =
+        now?.G?.men.length ??
+        game.ledger
+          .deeds({}, 6)
+          .map(e => e.kind + ' ' + (e.name ?? ''))
+          .join();
+      const h = now?.G && now.hands({ x: now.G.x, z: now.G.z });
       h?.[0]?.act();
       run(2);
       out.fire = [...document.querySelectorAll('button')].filter(e => e.getClientRects().length).map(e => e.textContent).join(' / '); // prettier-ignore
       return out;
     });
-  say(o.kind === 'bandit' && o.boss && o.gang.length >= 2 && o.gang.length <= o.men, `a band of ${o.gang}. ${o.text} >> ${o.fire}`); // prettier-ignore
+  say(o.kind === 'bandit' && o.boss && o.gang?.length >= 2 && o.after >= 2 && o.gang.length <= o.men, `a band of ${o.gang}, two days later ${o.after}. ${o.text} >> ${o.fire}`); // prettier-ignore
   await look(p, 'band');
   await p.close();
 }

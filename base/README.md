@@ -53,7 +53,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `stormring.js` | A circle of standing stones under a storm of its own: lightning on every tip, signs that light up, clouds turning round an open eye, wind and leaves going round, calm in the middle. `new StormRing(stage, at)`, on level ground; the game asks it for `calm`, `dark`, `roar` and `wind` |
 | `dunes.js`, `weather.js` | The shape of open sand, and weather that comes and goes over it |
 | `world.js` | A living world without a picture: factions, settlements, named people, food, trade, disputes, leaders, and what caused what. Runs in Node too |
-| `homes.js`, `glsl-folk.js` | Its towns: houses, walls, banners, fires, smoke, carts and marks on the land, in the colours of whoever holds them |
+| `homes.js`, `glsl-folk.js` | Its towns: houses, walls, banners, fires, smoke, carts and marks on the land, in the colours of whoever holds them. How stone, mud, timber, shingles and thatch look is all in `homeF`: relief, worn edges and the dark under the eaves are worked out in the shader from `aFace` (where on a face, and how large it is), so they cost no polygons |
 | `people.js`, `crowd.js` | Its people as someone walking past sees them, up to 80 at once in one draw call |
 | `realms.js` | Living worlds side by side without end: opened as someone comes near, kept as they were when they leave, saved with the game |
 | `lanes.js` | Ways between places that find the easy ground, and the level ground places stand on |

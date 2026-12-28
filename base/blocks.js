@@ -131,7 +131,7 @@ export class Mason {
         this.p.push(q[0][0], q[0][1], q[0][2]);
         this.n.push(nx, ny, nz);
         this.f.push(q[1], q[2], q[3], h);
-        this.m.push(mat, course, seed, k < 4 ? glyph : 0);
+        this.m.push(mat, course, seed, k < 4 || glyph < 0 ? glyph : 0);
       }
       k++;
     }
@@ -217,7 +217,7 @@ export class Mason {
             if (out) this.n.push(n[0], n[1], n[2]);
             else this.n.push(-n[0], -n[1], -n[2]);
             this.f.push(x, y, w, h);
-            this.m.push(mat, course, seed, k < 4 ? glyph : 0);
+            this.m.push(mat, course, seed, k < 4 || glyph < 0 ? glyph : 0);
           }
         }
     });

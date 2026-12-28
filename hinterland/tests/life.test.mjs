@@ -122,10 +122,12 @@ test('a cartload is worth more where it is wanted, less when much of it comes, a
     { Merchant } = await import('hinterland/js/life/merchant.js'),
     set = net();
   let stories = 0;
-  for (let seed = 1; seed < 13; seed++) {
+  // about one world in three has a story for a merchant; twelve were too few to tell that from luck
+  for (let seed = 1; seed < 37; seed++) {
     const t = new Trade(set, null, seed, null, 200.09);
     t.advance(260.09);
     if (Merchant.score()(t) > 1) stories++;
+    if (seed > 12) continue;
     for (const n of set.nodes)
       for (const k in GOODS) {
         const N = t.s.nodes[n.id],
@@ -137,7 +139,7 @@ test('a cartload is worth more where it is wanted, less when much of it comes, a
         assert.ok(selling(n, N, k, 20) < 2 * selling(n, N, k, 10) + 2);
       }
   }
-  assert.ok(stories >= 3, `${stories} of 12 worlds have something for a merchant`);
+  assert.ok(stories >= 6, `${stories} of 36 worlds have something for a merchant`);
 });
 test("a cart of one's own is robbed like any other", async () => {
   const { Trade } = await import('base/trade.js'),

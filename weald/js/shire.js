@@ -584,6 +584,7 @@ export function shire(i, j) {
         d: 13 + 3 * r(),
         c: Math.cos(a),
         s: Math.sin(a),
+        strips: 4.4, // each family has its own
         used: !!p.folk,
       };
     });

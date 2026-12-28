@@ -12,6 +12,7 @@ import { mouth, head } from 'valley/js/hollow.js';
 import { LAKE, RING, AT, shares, ERG, ASHLAR, WEALD } from './lands.js';
 import { FORK, sample, out } from './map.js';
 import { loneNear } from './lone.js';
+import { sites as hamlets, turn } from './steading.js';
 
 const facing = (x, z, tx, tz, pitch = 0.02) => ({ x, z, yaw: Math.atan2(x - tx, z - tz), pitch });
 export const START = () => facing(FORK[0] + 6, FORK[1] + 34, LAKE.x - 20, LAKE.z - 260, 0.05);
@@ -49,6 +50,15 @@ const lone =
       b = o.yaw + a;
     return facing(o.x - Math.sin(b) * d, o.z - Math.cos(b) * d, o.x, o.z, pitch);
   };
+// Among the homesteads: on the green, or behind a house with its garden before one. The nearest to where one is that suits.
+const hamlet = (st, fits, garden) => () => {
+  const o = hamlets
+      .filter(fits)
+      .sort((a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z))[0],
+    p = o.plots[1],
+    [x, z] = garden ? turn(p, -5.6, 14.5) : turn(o, 5, 17);
+  return garden ? facing(x, z, p.x, p.z, -0.12) : facing(x, z, o.x - 2, o.z, -0.04);
+};
 export function stops({ st, deer, meeting, sands, woods, cities, roads, errands, cult }) {
   const cart = () => {
       roads.advance();
@@ -82,6 +92,7 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
       'where the lands meet',
       [
         ['The lake, where the roads part', START],
+        ['The lads, on the south shore', () => facing(87.8, 2347, 85, 2334, -0.02)],
         ["A fisherman's hut", lone('fish', o => o.lake.id === 'lake', 2.4, 15)],
         [
           'A marsh',
@@ -180,6 +191,37 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
           ['The lost caravan: somebody with a boot', 'agent'],
           ['The lost caravan: the broken cart', 'wreck'],
         ].map(([n, k]) => [n, () => errands.go('caravan', k)]),
+        ...[
+          ['Bread for the enemy: somebody who bakes at night', 'baker'],
+          ['Bread for the enemy: the captain', 'captain'],
+          ['Bread for the enemy: somebody with a key', 'elder'],
+        ].map(([n, k]) => [n, () => errands.go('bread', k)]),
+        ...[
+          ['Somebody who needs fish for pies', 'fish'],
+          ['Somebody who is short of something', 'want'],
+          ['A hungry guard', 'guard'],
+          ['A town that pays well for grain', 'dear'],
+          ["Somebody who can't bear a neighbour", 'spite'],
+          ['Somebody who has lost a key', 'key'],
+        ].map(([n, k]) => [n, () => errands.go('needs', k)]),
+        ...[
+          ['The empty armoury: the captain', 'captain'],
+          ['The empty armoury: whoever has the key', 'keeper'],
+          ['The empty armoury: somebody hiding', 'boy'],
+          ['The empty armoury: whoever has the spears', 'holder'],
+        ].map(([n, k]) => [n, () => errands.go('armoury', k)]),
+        ...[
+          ['Somebody on an errand of their own', undefined],
+          ['Somebody going after stolen goods', 'fetch'],
+          ['Somebody fetching medicine', 'cure'],
+          ['Somebody looking for bread', 'bread'],
+          ['Somebody beaten beside the road', 'hurt'],
+          ['Somebody who has come home', 'home'],
+        ].map(([n, k]) => [n, () => errands.go('doers', k)]),
+        ['Homesteads by the road', hamlet(st, o => !o.estate)],
+        ['A garden behind a house', hamlet(st, o => !o.estate && !o.dry, true)],
+        ["A landlord's estate", hamlet(st, o => o.estate)],
+        ['Homesteads in the sand', hamlet(st, o => o.dry && !o.estate)],
         ['A cart on the road', cart],
         ['Where a gang lives', lair],
       ],
@@ -217,6 +259,7 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
         ...cult.stops([S.X + SHIRE / 2, S.Z + SHIRE / 2]),
         ['A lake in the forest', lone('fish', o => o.lake.id !== 'lake', 2.4, 15)],
         ["A hunter's cabin", lone('hunt', o => o.trail, 0.5, 11, -0.04)],
+        ["The healer's hut", lone('heal', () => true, 0.35, 12, -0.04)],
         ['Where there are deer', () => deer({ x: S.X + SHIRE / 2, z: S.Z + SHIRE / 2, yaw: 0, pitch: 0 })],
         [
           'Where two bands are about to meet',
@@ -291,6 +334,7 @@ export function scenes({ st, body, skies, weather, visit, crowd, update, settle,
     scene('Before the gate of Meridian', CITY, 'Meridian, before the gate', 0.2),
     scene('The market of Meridian', CITY, 'Meridian, the market', 0.2),
     scene('The market of Hartholm', CITY, 'Hartholm, the market', 0.75),
+    scene('Among the homesteads', CITY, 'Homesteads by the road', 0.12),
     scene('Under the aqueduct', VALE, 'aqueduct', 0.16),
     scene('The great fall', VALE, 'great fall', 0.14),
     scene('Rain in the valley', VALE, 'aqueduct', 0.25, { sky: 'rain' }),
@@ -643,6 +687,7 @@ export function tour(g) {
     },
     go(LAKES, 'The lake, where the roads part', 0.605, { name: 'Sunset by the lake' }),
     go(LAKES, 'The lake, where the roads part', 0.8, { name: 'Night by the lake' }),
+    go(LAKES, 'The lads, on the south shore', 0.64, { name: 'An evening with the lads' }),
     go(VALE, 'The bridge', 0.02, { name: 'Sunrise in mist', sky: 'misty' }),
     go(VALE, 'Under the aqueduct', 0.25, { name: 'Rain in the valley', sky: 'rain' }),
     go(LAKES, 'The lake, where the roads part', 0.3, {

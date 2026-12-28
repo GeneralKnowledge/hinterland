@@ -3,6 +3,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { CLIPS, FRAMES } from './moves-data.js';
 import { hash } from './random.js';
+import { stepping } from './stride.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {
@@ -27,7 +28,7 @@ export const PART = {
 const N = 15,
   WIDE = 3 + N * 4;
 // Where each part turns about, at rest, and which part carries it.
-const JOINT = [
+export const JOINT = [
     [0, 0.95, 0],
     [-0.09, 0.93, 0],
     [0.09, 0.93, 0],
@@ -74,6 +75,7 @@ export class Moves {
       b = new Uint8Array(s.length);
     for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
     this.d = new Int16Array(b.buffer);
+    stepping(this.d, CLIPS, WIDE);
     this.a = new Float64Array(WIDE);
     this.b = new Float64Array(WIDE);
     this.c = new Float64Array(WIDE);
@@ -383,15 +385,16 @@ const of = (id, k, list) => list[Math.floor(hash(id, k, 931) * list.length) % li
   TOOL = 0,
   BASKET = 3;
 const WORK = {
-  farmer: ['shovel-dig', 'farm-harvest', 'farm-plantseed', 'farm-watering'],
+  farmer: ['hoe', 'shovel-dig', 'farm-harvest', 'rake', 'farm-plantseed', 'hoe', 'farm-watering'],
   woodcutter: ['chop-tree', 'chop-wood'],
   digger: ['mining', 'shovel-dig'],
   gatherer: ['farm-harvest', 'pick-up'],
   smith: ['hammering'],
   mason: ['hammering', 'fixing-kneeling'],
 };
-// p: someone as the crowd is told of them; v: how fast they go; t: the time. Returns [clip, how fast it runs, how far the steps stretch, how upright the spear].
-export function habit(p, v, t) {
+// p: someone as the crowd is told of them; v: how fast they go; t: the time. Returns [clip, how fast it runs, how far the steps stretch, how upright the spear,
+// what they do with their hands on top of it]. uses: what there is of that (USES in uses.js), for games that have it.
+export function habit(p, v, t, uses) {
   const g = p.gear ?? -1,
     id = p.id,
     tall = p.tall ?? 1,
@@ -427,7 +430,7 @@ export function habit(p, v, t) {
       return [c, k / q, q, 0];
     }
     const c =
-        g === BASKET
+        g === BASKET && !uses
           ? 'walk-carry'
           : bad || p.lame
             ? 'walk-injured'
@@ -436,8 +439,10 @@ export function habit(p, v, t) {
               : of(id, 2, ['walk', 'walk-relaxed', 'walk-relaxed', 'walk-female', 'walk']),
       k = s / CLIPS[c][3],
       q = Math.max(0.8, Math.min(1.5, Math.sqrt(k)));
-    return [c, k / q, q, 1];
+    return [c, k / q, q, 1, uses?.[p.act]?.walks ? p.act : undefined];
   }
+  const does = c => (c in CLIPS ? [c, 1, 1, 0] : uses?.[c] ? [uses[c].clip ?? 'idle-a', 1, 1, 1, c] : ['shovel-dig', 1, 1, 0]); // prettier-ignore
+  if (uses?.[p.act]) return does(p.act);
   if (p.act && p.act in CLIPS) return [p.act, 1, 1, 1];
   const slow = Math.floor(t / 9 + id * 0.37);
   if (p.sit > 0.5)
@@ -456,7 +461,8 @@ export function habit(p, v, t) {
       0,
     ];
   if (p.work > 0)
-    return [of(id + (p.doing === 'farmer' ? slow >> 1 : 0), 4, WORK[p.doing] ?? WORK.farmer), 1, 1, 0];
+    return does(of(id + (p.doing === 'farmer' ? slow >> 1 : 0), 4, WORK[p.doing] ?? WORK.farmer));
+  if (uses && p.doing === 'at the door' && !p.talks && hash(id, 7, 931) < 0.3) return does('sweep');
   if (g === SPEAR) return ['idle-a', 1, 1, 1];
   if (Math.abs(p.look ?? 0) > 0.01 || p.talks) return [slow % 3 ? 'idle-listening' : 'idle-talking', 1, 1, 1];
   return [
@@ -705,7 +711,7 @@ export class Mover {
   // they have felt; caught { back }, their own blow has met something, and with back it was turned aside; ward { shield, both, side, high }, what they hold up;
   // kneel, lame. See brawl.js. braced { high, far, give, at } and hurt { face, at }: the two poses above; whoever asks also moves them.
   show(moves, p, v, dt, time, out, o) {
-    const [name, rate, far, level] = habit(p, v, time);
+    const [name, rate, far, level, use] = habit(p, v, time, moves.uses);
     if (p.down && !this.fell) {
       this.busy = 0; // falling comes before anything else, also before feeling the blow that did it
       this.stay = false;
@@ -832,8 +838,16 @@ export class Mover {
       if (this.look) moves.turn(a, [9], -this.look, 1);
       if (p.stoop > 0.03) moves.turn(a, [10, 5, 6, 7, 8, 11, 12], -p.stoop);
     }
+    this.does = use;
+    this.hands?.(moves, a, dt); // things held, if the crowd draws them: atwork.js
     moves.write(a, out, o, this.level);
-    if (p.gear === SPEAR && (p.fray === 'fight' || this.lays > 0.01)) this.#spear(moves, a, p, dt, out, o);
+    const spear = p.gear === SPEAR && (p.fray === 'fight' || this.lays > 0.01);
+    if (spear) this.#spear(moves, a, p, dt, out, o);
+    // the other hand on what takes both: atwork.js again
+    if (this.second?.(moves, a, dt, out, o)) {
+      moves.write(a, out, o, this.level);
+      if (spear) this.#spear(moves, a, p, 0, out, o);
+    }
     return moves.at;
   }
 }

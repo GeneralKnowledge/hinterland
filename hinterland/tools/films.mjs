@@ -24,9 +24,7 @@ const all = await p.evaluate(async () =>
   // Presses Play and gives the game as it would be saved at that moment. The same again as soon as the film is over: the world does not wait for long.
   press = title =>
     p.evaluate(title => {
-      const button = [...document.querySelectorAll('.leaf button')].find(
-          b => b.textContent === `Play ${title}`,
-        ),
+      const button = [...document.querySelectorAll('.leaf button')].find(b => b.textContent === title),
         was = JSON.stringify(game.shell.state());
       window.after = null;
       button.click();
@@ -47,7 +45,7 @@ if (from === 'menu') {
 }
 for (const [id, title] of all.filter(([id]) => !only.length || only.includes(id))) {
   const t0 = Date.now();
-  await p.click(`#${from} button:text-is("Films")`);
+  await p.click(`#${from} button:text-is("Watch")`);
   const before = await press(title);
   let at = -1,
     begun = 0,

@@ -11,12 +11,15 @@
 //   set(g, w):                     gets everything ready. Gives what the beats need, as w.it; null: there is nothing of the kind in this world
 //   beats: [{ T, secs, say, who, at, far, high, side, each }]      one after the other, with a cut between; after the last it begins again
 //   over(g, w): true once there is nothing more to see, and the next scene comes
+//   own: true: its world is begun anew each time; once: true: after the last beat comes the next scene
 //   end(g, w) }
 // In a beat: T: the hour, as a share of the day from sunrise; left out, time goes on. say: words, or (g, w) => words, asked again and again.
 //   who(g, w): { x, y, z, yaw } of whoever is followed, now, or null while they can't be seen; then the camera looks at `at(g, w)`, a place.
 //   far: metres from them. high: how far above their eyes, in degrees. side: from where, 0 in front of them. secs: how long, 24 if left out.
-//   each(g, w, dt): anything else, each frame.
+//   each(g, w, dt): anything else, each frame. day: it is on that day of the world. card: words between it and the one before.
+//   sky: 'sun' or 'moon', to look up at it from `at` instead.
 import { Leaf } from 'base/leaf.js';
+import { heavens } from 'base/moon.js';
 import { sample, water } from './map.js';
 import { SCENES } from './watch/scenes.js';
 import { FOUND } from './watch/found.js';
@@ -24,7 +27,7 @@ import { FOUND } from './watch/found.js';
 const $ = id => document.getElementById(id),
   RAD = Math.PI / 180,
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
-  ORDER = ['Lives', 'Moments', 'Stories that happened'],
+  ORDER = ['Lives', 'Stories that happened', 'Moments'],
   STYLE = `#watch{position:fixed;inset:0;z-index:25;touch-action:none;color:#fff4e2}#watch[hidden]{display:none}
 #watch .dark{position:absolute;inset:0;background:#1b1210;opacity:0;transition:opacity .5s;pointer-events:none;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:0 max(24px,calc(50vw - 300px))}
 #watch .dark b{font-size:30px;font-weight:normal}#watch .dark span{opacity:.8}
@@ -158,7 +161,7 @@ export class Watch {
     this.#over();
     // The same world for all that name none, and a new one wherever the last has moved on or was somebody else's.
     const key = `${s.seed ?? this.was.seed}+${s.ahead ?? 0}`;
-    if (this.fresh !== key) {
+    if (this.fresh !== key || s.own) {
       g.afresh(s.seed ?? this.was.seed);
       if (s.ahead) st.T += s.ahead;
       this.fresh = key;
@@ -200,6 +203,15 @@ export class Watch {
     st.night = null;
     for (const p of this.g.folk()) p.advance();
   }
+  // Lives through the days up to that one, wherever the traveller is. tools/seek-stories.mjs goes the same way, so that a story it finds is there again.
+  until(day) {
+    const { village } = this.g;
+    while (this.day < day) {
+      this.day++;
+      this.hour(0.02);
+      village.who();
+    }
+  }
   later(T) {
     this.hour(T);
     this.g.update(0);
@@ -226,18 +238,25 @@ export class Watch {
     if (this.now && this.on) this.#cut();
   }
   #cut() {
-    this.dark.children[0].textContent = this.dark.children[1].textContent = '';
+    const { beats, once } = this.now,
+      next = beats[(this.i + 1) % beats.length];
+    if (once && this.i === beats.length - 1) return void this.step(1);
+    this.dark.children[0].textContent = next.card ?? '';
+    this.dark.children[1].textContent = '';
     this.dark.style.transition = 'none';
     this.dark.style.opacity = 1;
     const turn = this.turn;
     this.on = false;
-    setTimeout(() => {
-      if (turn !== this.turn || !this.now) return;
-      this.#beat(this.i + 1);
-      this.on = this.g.shell.sheet === this.sheet;
-      this.dark.style.transition = '';
-      this.dark.style.opacity = 0;
-    }, 60);
+    setTimeout(
+      () => {
+        if (turn !== this.turn || !this.now) return;
+        this.#beat(this.i + 1);
+        this.on = this.g.shell.sheet === this.sheet;
+        this.dark.style.transition = '';
+        this.dark.style.opacity = 0;
+      },
+      next.card ? 1300 : 60,
+    );
   }
   #beat(i) {
     const { g } = this,
@@ -248,6 +267,7 @@ export class Watch {
     const b = (this.beat = beats[n]);
     this.t = 0;
     this.said = -1;
+    if (b.day !== undefined) this.until(b.day);
     if (b.T !== undefined) this.hour(b.T);
     b.set?.(g, this);
     let p = this.#subject();
@@ -342,6 +362,12 @@ export class Watch {
       { eye } = g.stage,
       p = this.#subject();
     if (!p) return;
+    if (b.sky) {
+      // looking up at the sun or the moon, with the ground still in the picture
+      const [x, y, z] = heavens(g.st.T)[b.sky];
+      Object.assign(eye, { x: p.x, z: p.z, y: Math.max(sample(p.x, p.z), water(p.x, p.z)) + 1.7, yaw: Math.atan2(-x, -z), pitch: Math.asin(y) - 0.28, roll: 0 }); // prettier-ignore
+      return;
+    }
     const far = (b.far ?? (p.body ? 5.5 : 13)) * (this.nearer ?? 1),
       rise = (b.high ?? 9) * RAD,
       near = g.walls(p.x, p.z, far + 1);

@@ -153,6 +153,8 @@ g.standing.mood = (a, b) => {
 };
 join(g, { craft: new Craft(g) });
 join(g, { errands: new Errands(g) });
+// Whoever stands somewhere for a reason of their own speaks of that.
+g.roads.keeper = (o, n) => g.errands.says(o, n) ?? g.craft.says(o, n);
 join(g, beaten(g));
 join(g, { cult: new Cult(g) });
 join(g, walking(g));

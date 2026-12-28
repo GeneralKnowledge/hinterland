@@ -33,19 +33,21 @@ const TOLL = 0.12;
 export const DEEDS = {
   waived: -0.15, squeezed: -0.55, theft: -0.6, refused: -0.12, defaulted: -0.35, spared: -0.4, slighted: -0.3, hushed: -0.3, tookback: -0.35,
   helped: 0.3, lent: 0.15, returned: 0.15, repaid: 0.08, forgave: 0.2, punished: 0, appointed: 0,
+  struck: -0.6, killed: -1, gave: 0.35, // what only the stranger does
 }; // prettier-ignore
 const WRONG = ['waived', 'squeezed', 'theft', 'spared', 'slighted', 'hushed', 'tookback'];
 
 export class Lives {
   // book: a world that is open. Without `rest.lives` in it, sixty are chosen and given what they need to begin.
-  constructor(book) {
+  // at: which ones, where somebody knows already: { town, village, homes, street, mill, seat }, as choose() would say it.
+  constructor(book, at = null) {
     this.b = book;
     this.kin = new Kin(book);
     this.#ties = new Map(book.w.ties.map(r => [r.a + ' ' + r.b, r]));
     this.#mind = new Map();
     this.trips = []; // who went where today, for the picture
     if (!book.w.rest.lives) {
-      const at = choose(book);
+      at ??= choose(book);
       if (!at) return;
       book.w.rest.lives = {
         at,
@@ -1572,15 +1574,60 @@ export class Lives {
   }
 
   // ---- from outside: a stranger who gives something, or says something
-  give(p, what, n) {
+  // by: this.you, where they are to remember who it was.
+  give(p, what, n, by = null) {
     const { b } = this,
-      e = b.tell('gift', { to: p, what, n, place: b.place(p), w: 2 });
+      e = b.tell(by ? 'gave' : 'gift', { by, to: p, what, n, place: b.place(p), w: 2 });
     const { holds } = b.get(this.home(p));
     holds[what] = (holds[what] ?? 0) + n;
     if (what === 'coin') this.rest.coin += n;
     else this.rest.sums.given += n;
     this.hear(p, e);
     return e;
+  }
+  // The stranger as one of the people they know: they can be fond of them, owe them, and talk about them. Lives nowhere, and is nobody's child.
+  get you() {
+    return (this.rest.you ??= this.b.add('people', { name: 'the stranger' }).id);
+  }
+  // Something the stranger did to somebody. Whoever is in the same place may see it, and it gets about like anything else.
+  did(kind, p, { n = null, what = null, w = 2, seen = 0.5 } = {}) {
+    const { b, you } = this,
+      e = b.tell(kind, { by: you, to: p, n, what, place: b.place(p), w });
+    this.hear(p, e);
+    for (const q of this.grown()) if (q !== p && b.place(q) === b.place(p) && this.chance('seen') < seen) this.hear(q, e, { sure: 0.9 }); // prettier-ignore
+    return e;
+  }
+  // Coin the stranger borrows from a household, and brings back. What they have in hand is not in these books.
+  lend(p, n) {
+    const { b, you } = this,
+      h = this.home(p);
+    n = Math.min(n, this.has(h, 'coin'));
+    if (!(n > 0)) return 0;
+    const e = b.tell('lent', { by: p, to: you, what: 'coin', n, place: b.place(p), w: 1 });
+    b.get(h).holds.coin -= n;
+    this.rest.coin -= n;
+    this.hear(p, e);
+    b.owe(you, h, 'coin', n, { kind: 'money', why: e });
+    return n;
+  }
+  owed(p) {
+    const h = this.home(p);
+    return this.b.w.debts.filter(d => d.end === null && now(d.owes) === this.rest.you && now(d.owed) === h);
+  }
+  repay(p, n) {
+    const { b } = this,
+      h = this.home(p);
+    let paid = 0;
+    for (const d of this.owed(p)) {
+      const part = Math.min(n - paid, d.n - d.paid);
+      if (!(part > 0)) break;
+      const { holds } = b.get(h);
+      holds.coin = (holds.coin ?? 0) + part;
+      this.rest.coin += part;
+      paid += part;
+      this.hear(p, b.pay(d.id, part, { by: this.you, to: h, w: 1 }));
+    }
+    return paid;
   }
   // A stranger is believed as far as somebody is ready to believe strangers.
   say(p, e) {

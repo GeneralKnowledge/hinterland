@@ -5,12 +5,15 @@ import { all, skin, capsule as cap, egg } from './forms.js';
 import { homeV, homeF } from './glsl-folk.js';
 
 const DYE = 10,
-  SLOTS = 4; // colours each coat has: 0 back, 1 belly or second colour, 2 horn, muzzle or comb, 3 dark: eyes, hooves, bare skin
+  SLOTS = 4; // colours each coat has, at least: 0 back, 1 belly or second colour, 2 horn, muzzle or comb, 3 dark: eyes, hooves, bare skin
 const near = (p, c, r) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < r,
   both = f => [-1, 1].flatMap(f); // left and right
 
 // tall: height at the hip. trunk: the body and tail. The head hangs from `neck`, and is raised (up) and lowered (down) by those angles; the legs
 // hang from hip and shoulder: [how far apart, how far forward, how far back]. mark(p, n, part): which colour a point has.
+// Some have more: limb(h): the parts of a leg, where the usual one will not do; tail: { at, parts, turn: [low, high] }, a tail that moves;
+// wings: { at, near, tip }, each half of a wing as an outline [across, along], and how far out the second begins; beads: small round things put on
+// a head, each head its own [[middle, radius or three of them, colour], ...]; jaw: { at, open, parts, beads }, one that opens; hip: [height, how far back], about which it stands up.
 // heads: one, or more to choose from by `o.head`. thick: of the legs. cell: how finely it is made. far: from where on nobody sees it any more.
 const belly = (p, n) => +(n[1] < -0.55);
 const four = (h, l, w, tail) => [
@@ -82,7 +85,240 @@ const hen = cock => ({
           ? 1
           : +(Math.abs(p[0]) > 0.075),
 });
+const owlHead = shut => [
+  ...both(s => [
+    [[s * 0.034, 0.05, -0.076], shut ? 0.0225 : 0.0215, shut ? 0 : 2],
+    ...(shut ? [] : [[[s * 0.0355, 0.05, -0.0885], 0.0128, 3]]),
+  ]),
+  [[0, 0.028, -0.094], 0.0095, 3],
+  [[0, 0.018, -0.099], 0.006, 3],
+];
 export const KINDS = {
+  owl: {
+    tall: 0.06,
+    wide: 0.09,
+    trunk: [
+      egg([0, 0.142, -0.12], [0.074, 0.07, 0.07]),
+      egg([0, 0.135, -0.03], [0.09, 0.09, 0.13]),
+      egg([0, 0.12, 0.07], [0.07, 0.066, 0.12]),
+      egg([0, 0.115, 0.2], [0.055, 0.016, 0.1]),
+      egg([0, 0.12, 0.24], [0.062, 0.012, 0.07]),
+    ],
+    neck: [0, 0.15, -0.13],
+    up: 0,
+    down: 0.7,
+    hip: [0.06, 0.05],
+    legs: [0.032, -0.04, 0.04],
+    two: true,
+    thick: 0.24,
+    heads: [0, 1].map(() => [
+      egg([0, 0.045, -0.008], [0.086, 0.076, 0.074]),
+      egg([0, 0.043, -0.05], [0.074, 0.066, 0.034]),
+      ...both(s => [cap([s * 0.036, 0.1, -0.03], [s * 0.056, 0.165, -0.012], 0.017, 0.004)]),
+    ]),
+    beads: [owlHead(false), owlHead(true)],
+    wings: {
+      at: [0.06, 0.15, -0.07],
+      out: 0.21,
+      bars: 5,
+      near: [
+        [0, -0.05],
+        [0.1, -0.075],
+        [0.21, -0.08],
+        [0.215, 0.12],
+        [0.1, 0.13],
+        [0, 0.11],
+      ],
+      tip: [
+        [0, -0.08],
+        [0.12, -0.07],
+        [0.22, -0.03],
+        [0.265, 0.03],
+        [0.245, 0.045],
+        [0.25, 0.075],
+        [0.21, 0.07],
+        [0.2, 0.105],
+        [0.15, 0.09],
+        [0.13, 0.125],
+        [0.07, 0.105],
+        [0, 0.12],
+      ],
+    },
+    cell: 0.019,
+    fine: 0.0125,
+    melt: 0.03,
+    far: 160,
+    mark: (p, n, part) =>
+      part === 'leg'
+        ? 1
+        : part === 'head'
+          ? p[2] < -0.052 && Math.hypot(p[0], (p[1] - 0.042) * 1.1) < 0.058
+            ? 1
+            : p[1] > 0.14
+              ? 3
+              : 0
+          : p[2] < 0.12 && n[1] < -0.1
+            ? Math.sin(p[0] * 210 + 2 * Math.sin(p[2] * 41)) > 0.72 // streaks down the breast
+              ? 0
+              : 1
+            : Math.sin(p[2] * 130 + 2.6 * Math.sin(p[0] * 90)) > 0.86
+              ? 1
+              : 0,
+  },
+  bat: {
+    tall: 0.01,
+    wide: 0.02,
+    trunk: [
+      egg([0, 0, 0.005], [0.017, 0.016, 0.034]),
+      egg([0, 0.004, -0.036], [0.013, 0.012, 0.015]),
+      ...both(s => [cap([s * 0.007, 0.012, -0.036], [s * 0.012, 0.028, -0.036], 0.006, 0.003)]),
+    ],
+    neck: [0, 0, 0],
+    up: 0,
+    down: 0,
+    legs: [0, 0, 0],
+    heads: [],
+    wings: {
+      at: [0.01, 0.005, -0.015],
+      out: 0.085,
+      near: [
+        [0, -0.012],
+        [0.05, -0.034],
+        [0.085, -0.03],
+        [0.09, 0.05],
+        [0.055, 0.03],
+        [0.03, 0.062],
+        [0, 0.045],
+      ],
+      tip: [
+        [0, -0.03],
+        [0.06, -0.026],
+        [0.125, 0.012],
+        [0.09, 0.012],
+        [0.075, 0.045],
+        [0.045, 0.022],
+        [0.005, 0.05],
+      ],
+    },
+    cell: 0.009,
+    melt: 0.01,
+    far: 60,
+    mark: (p, n) => +(n[1] < -0.4),
+  },
+  squirrel: {
+    tall: 0.05,
+    wide: 0.035,
+    trunk: [egg([0, 0.072, -0.03], [0.029, 0.031, 0.048]), egg([0, 0.073, 0.03], [0.037, 0.04, 0.05])],
+    neck: [0, 0.088, -0.068],
+    up: 0,
+    down: 1,
+    hip: [0.045, 0.045],
+    legs: [0.022, 0.04, 0.045],
+    limb: () => [
+      cap([0, 0.01, 0], [0, -0.028, 0.006], 0.014, 0.008),
+      cap([0, -0.028, 0.006], [0, -0.044, -0.018], 0.0075, 0.006),
+    ],
+    leg: 0.14,
+    heads: [
+      [
+        cap([0, -0.012, 0.012], [0, 0.008, -0.01], 0.022, 0.02),
+        egg([0, 0.016, -0.02], [0.022, 0.021, 0.027]),
+        egg([0, 0.009, -0.041], [0.013, 0.012, 0.012]),
+        ...both(s => [cap([s * 0.013, 0.032, -0.012], [s * 0.017, 0.062, -0.006], 0.0075, 0.0025)]),
+      ],
+    ],
+    beads: [[...both(s => [[[s * 0.0185, 0.021, -0.03], 0.0052, 3]]), [[0, 0.012, -0.053], 0.004, 3]]],
+    // from low behind it while it runs to a plume up its back while it sits
+    tail: {
+      at: [0, 0.075, 0.068],
+      turn: [0.1, 1.7],
+      parts: [
+        cap([0, 0, 0], [0, 0.004, 0.06], 0.014, 0.027),
+        cap([0, 0.004, 0.06], [0, 0.012, 0.13], 0.028, 0.03),
+        cap([0, 0.012, 0.13], [0, -0.022, 0.18], 0.029, 0.015),
+      ],
+    },
+    cell: 0.0125,
+    fine: 0.0085,
+    melt: 0.014,
+    far: 70,
+    mark: (p, n, part) =>
+      part === 'head' ? +(p[1] < 0.008 && n[1] < -0.2) : part === 'trunk' ? +(n[1] < -0.5) : 0,
+  },
+  bear: {
+    tall: 0.6,
+    wide: 0.36,
+    trunk: [
+      egg([0, 0.82, -0.44], [0.3, 0.34, 0.36]),
+      egg([0, 1.02, -0.4], [0.18, 0.17, 0.26]), // the hump over its shoulders
+      egg([0, 0.78, 0.02], [0.34, 0.35, 0.52]),
+      egg([0, 0.8, 0.44], [0.33, 0.35, 0.36]),
+      egg([0, 0.86, 0.78], [0.06, 0.07, 0.06]),
+    ],
+    neck: [0, 0.9, -0.66],
+    up: 0,
+    down: 1,
+    hip: [0.62, 0.46],
+    legs: [0.2, 0.46, 0.46],
+    limb: () => [
+      cap([0, 0.12, 0], [0, -0.26, 0.02], 0.17, 0.115),
+      cap([0, -0.26, 0.02], [0, -0.5, 0], 0.115, 0.09),
+      cap([0, -0.525, 0.03], [0, -0.535, -0.13], 0.075, 0.066),
+    ],
+    leg: 0.1,
+    heads: [
+      [
+        cap([0, -0.08, 0.14], [0, 0.03, -0.1], 0.23, 0.17),
+        egg([0, 0.06, -0.2], [0.165, 0.15, 0.17]),
+        cap([0, 0.05, -0.3], [0, 0.026, -0.47], 0.085, 0.054),
+        ...both(s => [egg([s * 0.125, 0.2, -0.14], [0.055, 0.06, 0.03])]),
+      ],
+    ],
+    beads: [
+      [
+        ...both(s => [
+          [[s * 0.073, 0.112, -0.332], 0.0165, 3],
+          [[s * 0.026, -0.022, -0.474], [0.0085, 0.027, 0.009], 4],
+          ...[0, 1, 2].map(i => [[s * 0.036, -0.02, -0.42 + i * 0.03], [0.008, 0.014, 0.014], 4]),
+          [[s * 0.007, -0.02, -0.494], [0.0075, 0.012, 0.006], 4],
+          [[s * 0.018, -0.02, -0.489], [0.0075, 0.013, 0.006], 4],
+        ]),
+        [[0, 0.05, -0.517], [0.036, 0.026, 0.022], 3],
+      ],
+    ],
+    jaw: {
+      at: [0, -0.02, -0.26],
+      open: 0.62,
+      parts: [cap([0, -0.014, 0.03], [0, -0.02, -0.196], 0.064, 0.042)],
+      beads: [
+        ...both(s => [
+          [[s * 0.026, 0.02, -0.205], [0.0085, 0.027, 0.0085], 4],
+          ...[0, 1, 2].map(i => [[s * 0.031, 0.018, -0.165 + i * 0.03], [0.007, 0.012, 0.013], 4]),
+          [[s * 0.008, 0.014, -0.219], [0.0065, 0.011, 0.005], 4],
+        ]),
+        [[0, 0.017, -0.11], [0.025, 0.011, 0.085], 5],
+      ],
+    },
+    cell: 0.075,
+    fine: 0.036,
+    far: 260,
+    mark: (p, n, part) =>
+      part === 'head'
+        ? p[2] < -0.3 && n[1] < -0.72 && Math.abs(p[0]) < 0.05
+          ? 5
+          : p[2] < -0.36
+            ? 2
+            : 0
+        : part === 'jaw'
+          ? n[1] > 0.55
+            ? 5
+            : 2
+          : part === 'leg'
+            ? p[1] < -0.49
+              ? 3
+              : 0
+            : +(n[1] < -0.6),
+  },
   deer: {
     leg: 0.036,
     tall: 0.98,
@@ -347,19 +583,131 @@ export const KINDS = {
   },
 };
 
+// A geometry like those of forms.js, made of flat pieces and small balls.
+const plain = (P, N, M, I) => {
+  const g = new THREE.BufferGeometry(),
+    f = (d, k) => new THREE.BufferAttribute(new Float32Array(d), k);
+  g.setAttribute('position', f(P, 3));
+  g.setAttribute('normal', f(N, 3));
+  g.setAttribute(
+    'aFace',
+    f(
+      M.flatMap((_, i) => [P[i * 3 + 2] + P[i * 3] * 0.7, P[i * 3 + 1], 90, 90]),
+      4,
+    ),
+  );
+  g.setAttribute(
+    'aMat',
+    f(
+      M.flatMap(m => [DYE + m, 0, 0.4, 0]),
+      4,
+    ),
+  );
+  g.setIndex(I);
+  return g;
+};
+// Half a wing, the same above and below, so that turned over it is the other side's.
+// bars: how many dark and light ones cross it, for feathers.
+const blade = (l, bars = 0) => {
+  const P = [],
+    N = [],
+    M = [],
+    I = [],
+    n = l.length,
+    c = l.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n], [0, 0]);
+  for (const s of [1, -1]) {
+    const o = P.length / 3;
+    for (const [x, z] of [c, ...l]) {
+      P.push(x, s * 0.0025, z);
+      N.push(0, s, 0);
+      M.push(s > 0 ? 0 : 1);
+    }
+    for (let i = 0; i < n; i++) {
+      const a = o + 1 + i,
+        b = o + 1 + ((i + 1) % n);
+      I.push(o, ...(s > 0 ? [b, a] : [a, b]));
+    }
+  }
+  if (bars) {
+    // cut across, and each piece coloured by itself
+    P.length = N.length = M.length = I.length = 0;
+    const wide = Math.max(...l.map(p => p[0])),
+      ends = x => {
+        const z = [];
+        l.forEach((a, i) => {
+          const b = l[(i + 1) % n];
+          if (a[0] <= x !== b[0] <= x) z.push(a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]));
+        });
+        return [Math.min(...z), Math.max(...z)];
+      },
+      cuts = bars * 2,
+      rows = 4,
+      at = Array.from({ length: cuts + 1 }, (_, i) => (0.002 + (0.985 * (i % 2 ? i + 0.45 : i)) / cuts) * wide).map(x => [x, ...ends(x)]); // prettier-ignore
+    for (const s of [1, -1])
+      for (let i = 0; i < cuts; i++)
+        for (let j = 0; j < rows; j++) {
+          const o = P.length / 3,
+            dark = i % 2 && j > 0;
+          for (const [a, k] of [
+            [at[i], j],
+            [at[i + 1], j],
+            [at[i + 1], j + 1],
+            [at[i], j + 1],
+          ]) {
+            // prettier-ignore
+            P.push(a[0], s * 0.0025, a[1] + ((a[2] - a[1]) * k) / rows);
+            N.push(0, s, 0);
+            M.push(s > 0 ? (dark ? 1 : 0) : dark ? 0 : 1);
+          }
+          I.push(...(s > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]).map(q => q + o));
+        }
+  }
+  return plain(P, N, M, I);
+};
+const beaded = (g, beads) => {
+  const from = k => [...g.attributes[k].array],
+    P = from('position'),
+    N = from('normal'),
+    F = from('aFace'),
+    M = from('aMat'),
+    I = [...g.index.array];
+  for (const [c, r, slot] of beads) {
+    const b = new THREE.SphereGeometry(1, 12, 8).scale(...(r.length ? r : [r, r, r])),
+      o = P.length / 3,
+      p = b.attributes.position.array;
+    for (let i = 0; i < p.length; i += 3) {
+      P.push(p[i] + c[0], p[i + 1] + c[1], p[i + 2] + c[2]);
+      F.push(0, 0, 90, 90);
+      M.push(DYE + slot, 0, 0.4, 0);
+    }
+    N.push(...b.attributes.normal.array);
+    I.push(...[...b.index.array].map(i => i + o));
+  }
+  const q = new THREE.BufferGeometry(),
+    f = (d, k) => new THREE.BufferAttribute(new Float32Array(d), k);
+  q.setAttribute('position', f(P, 3));
+  q.setAttribute('normal', f(N, 3));
+  q.setAttribute('aFace', f(F, 4));
+  q.setAttribute('aMat', f(M, 4));
+  q.setIndex(I);
+  return q;
+};
+
 // coats: { deer: [[back, belly, horn, dark], ...], ... }, only for the kinds that are wanted. at most `many` of each are drawn.
 // Then draw([{ kind, x, y, z, yaw, size, step, v, low, coat, ... }]) every frame, nearest first if there may be too many.
 export class Bodies {
   constructor(stage, uniforms, coats, { many = 24, h }) {
     this.stage = stage;
+    this.coats = coats;
     this.h = h; // how high the ground is
     this.at = { x: 0, y: 0, z: 0 };
     this.sets = {};
     const l = [];
     this.first = {};
     for (const k in coats) {
-      this.first[k] = l.length / SLOTS;
-      for (const c of coats[k]) for (let i = 0; i < SLOTS; i++) l.push(new THREE.Color(c[i] ?? c[0]));
+      this.first[k] = l.length;
+      const n = this.slots(k);
+      for (const c of coats[k]) for (let i = 0; i < n; i++) l.push(new THREE.Color(c[i] ?? c[0]));
     }
     this.marks = uniforms.uFolk;
     this.mat = stage.mat(
@@ -368,15 +716,20 @@ export class Bodies {
       { ...uniforms, uFolk: { value: l }, uMarks: uniforms.uFolk },
       { defines: { FOLKS: l.length, COATS: 1 } },
     );
-    this.coats = coats;
     this.many = many;
     for (const k in coats) this.#make(k);
     this.m = new THREE.Matrix4();
+    this.over = [new THREE.Matrix4(), new THREE.Matrix4().makeRotationZ(Math.PI)];
     this.b = new THREE.Matrix4();
+    this.w = new THREE.Matrix4();
+    this.q2 = new THREE.Quaternion();
     this.q = new THREE.Quaternion();
     this.e = new THREE.Euler(0, 0, 0, 'YXZ');
     this.p = new THREE.Vector3();
     this.s = new THREE.Vector3(1, 1, 1);
+  }
+  slots(k) {
+    return Math.max(SLOTS, this.coats[k][0].length);
   }
   #make(kind) {
     const K = KINDS[kind],
@@ -412,30 +765,42 @@ export class Bodies {
       leg: K.legs[0]
         ? set(
             geo(
-              K.two
-                ? [
-                    cap([0, 0.02 * h, 0], [0, -h * 0.9, 0], thick * h * 0.9, thick * h * 0.7),
-                    cap([0, -h * 0.94, 0], [0, -h * 0.96, -h * 0.34], thick * h * 0.7, thick * h * 0.45),
-                  ]
-                : [
-                    cap([0, 0.05, 0], [0, -h * 0.42, 0.03 * h], thick * h + 0.01, 0.55 * thick * h),
-                    cap([0, -h * 0.42, 0.03 * h], [0, -h * 0.93, -0.02 * h], 0.45 * thick * h + 0.004, 0.36 * thick * h), // prettier-ignore
-                    cap([0, -h * 0.93, -0.02 * h], [0, -h * 0.98, -0.06 * h], 0.46 * thick * h, 0.4 * thick * h), // prettier-ignore
-                  ],
+              K.limb
+                ? K.limb(h)
+                : K.two
+                  ? [
+                      cap([0, 0.02 * h, 0], [0, -h * 0.9, 0], thick * h * 0.9, thick * h * 0.7),
+                      cap([0, -h * 0.94, 0], [0, -h * 0.96, -h * 0.34], thick * h * 0.7, thick * h * 0.45),
+                    ]
+                  : [
+                      cap([0, 0.05, 0], [0, -h * 0.42, 0.03 * h], thick * h + 0.01, 0.55 * thick * h),
+                      cap([0, -h * 0.42, 0.03 * h], [0, -h * 0.93, -0.02 * h], 0.45 * thick * h + 0.004, 0.36 * thick * h), // prettier-ignore
+                      cap([0, -h * 0.93, -0.02 * h], [0, -h * 0.98, -0.06 * h], 0.46 * thick * h, 0.4 * thick * h), // prettier-ignore
+                    ],
               K.two ? thick * h * 1.2 : (K.leg ?? 0.05) * h,
               'leg',
             ),
             n * (K.two ? 2 : 4),
           )
         : null,
-      heads: K.heads.map((p, i) => set(geo(p, fine(i), 'head'), K.many?.[i] ?? n)),
+      heads: K.heads.map((p, i) => {
+        const g = geo(p, fine(i), 'head');
+        return set(K.beads ? beaded(g, K.beads[i]) : g, K.many?.[i] ?? n);
+      }),
+      jaw: K.jaw ? set(beaded(geo(K.jaw.parts, fine(0) * 0.6, 'jaw'), K.jaw.beads), n) : null,
+      tail: K.tail ? set(geo(K.tail.parts, fine(0) * 1.3, 'tail'), n) : null,
+      near: K.wings ? set(blade(K.wings.near, K.wings.bars), n * 2) : null,
+      tip: K.wings ? set(blade(K.wings.tip, K.wings.bars), n * 2) : null,
     };
   }
   // Each: head: which of its heads; low 0..1: how far the head is down; bank: leaning into a turn; fall 0..1: dead on its side; lie 0..1: resting;
   // coat; pied 0..1: how much of its back has the second colour; mark: a colour of the peoples (homes.js, DYES) painted on it, and -1 for none;
-  // look: the head turned aside; hop: off the ground.
+  // look: the head turned aside; hop: off the ground; tip: standing up about its hips, legs hanging down and the head level (or, with climb, up
+  // something steep, legs and all, and swing: which way up that it goes); tail 0..1: how high it is;
+  // jaw 0..1: how far open; reach: [how far forward the right foreleg is raised, how far across, how much of that there is 0..1];
+  // wings: beat: where in the stroke, flap: how far they go, rise: how high they are held, fold 0..1: laid back along the body.
   draw(list) {
-    const { at, m, b: B, q, e, p, s, h } = this,
+    const { at, m, b: B, w: W, q, q2, e, p, s, h } = this,
       now = performance.now();
     at.x = Math.round(this.stage.eye.x);
     at.y = Math.round(this.stage.eye.y);
@@ -450,7 +815,8 @@ export class Bodies {
         run = K.two ? 0 : Math.min(1, Math.max(0, (o.v / (K.tall < 0.6 ? 0.6 : 1) - 2.6) / 3)),
         t = o.step,
         g = Math.max(0.05, 0.6 * Math.min(1, K.tall)),
-        sl = K.tall < 0.05 ? 0 : Math.atan2(h(o.x - Math.sin(o.yaw) * g, o.z - Math.cos(o.yaw) * g) - h(o.x + Math.sin(o.yaw) * g, o.z + Math.cos(o.yaw) * g), 2 * g), // prettier-ignore
+        tip = o.tip ?? 0,
+        sl = K.tall < 0.05 || o.climb || K.wings ? 0 : Math.atan2(h(o.x - Math.sin(o.yaw) * g, o.z - Math.cos(o.yaw) * g) - h(o.x + Math.sin(o.yaw) * g, o.z + Math.cos(o.yaw) * g), 2 * g), // prettier-ignore
         hop = run * Math.max(0, Math.sin(t)) * 0.32 * K.tall + (o.hop ?? 0),
         lie = o.lie ?? 0;
       if (o.fall)
@@ -465,7 +831,15 @@ export class Bodies {
           q.setFromEuler(e.set(sl * 0.9 + run * 0.16 * Math.cos(t), o.yaw + (o.wag ?? 0), o.bank ?? 0)),
           s.setScalar(o.size),
         );
-      const coat = [this.first[o.kind] * SLOTS + (o.coat ?? 0) * SLOTS, o.pied ?? 0, (o.mark ?? -1) + 1, o.seed ?? 0], // prettier-ignore
+      if (tip) {
+        const [y, z] = o.climb ? [0, 0] : (K.hip ?? [0, 0]);
+        B.multiply(W.makeTranslation(0, y, z));
+        B.multiply(W.makeRotationFromEuler(e.set(tip, 0, 0)));
+        if (o.climb) B.multiply(W.makeRotationFromEuler(e.set(0, o.swing ?? 0, 0)));
+        B.multiply(W.makeTranslation(0, -y, -z));
+      }
+      const level = o.climb ? 0 : tip,
+        coat = [this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind), o.pied ?? 0, (o.mark ?? -1) + 1, o.seed ?? 0], // prettier-ignore
         put = (M, j) => {
           M.setMatrixAt(j, m);
           M.geometry.attributes.aCoat.setXYZW(j, coat[0], coat[1], M === S.body ? coat[2] : 0, coat[3]);
@@ -481,9 +855,40 @@ export class Bodies {
             : 0) + // prettier-ignore
           run * 0.35 +
           (K.two && o.v > 0.05 ? 0.14 * Math.sin(t * 2) : 0);
-        m.compose(p.set(...K.neck), q.setFromEuler(e.set(-nod, o.look ?? 0, 0)), s.setScalar(1));
+        q.setFromEuler(e.set(-nod, o.look ?? 0, 0));
+        if (level) q.premultiply(q2.setFromEuler(e.set(-level, 0, 0)));
+        m.compose(p.set(...K.neck), q, s.setScalar(1));
         m.premultiply(B);
         put(head, head.count++);
+        if (S.jaw) {
+          W.compose(p.set(...K.jaw.at), q.setFromEuler(e.set(0.11 - K.jaw.open * (o.jaw ?? 0), 0, 0)), s);
+          m.multiply(W);
+          put(S.jaw, S.jaw.count++);
+        }
+      }
+      if (S.tail) {
+        const [a, b] = K.tail.turn;
+        m.compose(p.set(...K.tail.at), q.setFromEuler(e.set(-(a + (b - a) * (o.tail ?? 0)) - level * 0.35, 0, 0)), s.setScalar(1)); // prettier-ignore
+        m.premultiply(B);
+        put(S.tail, S.tail.count++);
+      }
+      if (S.near) {
+        const fold = o.fold ?? 0,
+          flap = (o.flap ?? 0) * (1 - fold),
+          up = (o.rise ?? 0) * (1 - fold) + flap * Math.sin(o.beat ?? 0) - 0.95 * fold,
+          up2 = flap * 0.7 * Math.sin((o.beat ?? 0) - 1.1) - 0.1 * (1 - fold),
+          [x, y, z] = K.wings.at;
+        for (const c of [1, -1]) {
+          const over = c < 0 ? Math.PI : 0; // the left one is the right one turned over
+          W.compose(p.set(c * x, y, z), q.setFromEuler(e.set(0, -c * 1.42 * fold, 0)).premultiply(q2.setFromEuler(e.set(0, 0, c * up))), s.setScalar(1)); // prettier-ignore
+          W.premultiply(B);
+          m.makeRotationZ(over).premultiply(W);
+          put(S.near, S.near.count++);
+          m.compose(p.set(c * K.wings.out * (1 - 0.45 * fold), 0, 0), q.setFromEuler(e.set(0, -c * 0.12 * fold, 0)).premultiply(q2.setFromEuler(e.set(0, 0, c * up2))), s.setScalar(1 - 0.35 * fold)); // prettier-ignore
+          m.multiply(this.over[over ? 1 : 0]);
+          m.premultiply(W);
+          put(S.tip, S.tip.count++);
+        }
       }
       if (!S.leg) continue;
       const [w, f, r] = K.legs,
@@ -502,9 +907,13 @@ export class Bodies {
               : front === side > 0
                 ? 0
                 : Math.PI;
+        const arm = front && side > 0 && o.reach,
+          swing = amp * Math.sin(t + ph) * (1 - lie) + lie * (front ? 1.42 : 1.5) - level * (front && !K.two ? 0.45 : 1); // prettier-ignore
         m.compose(
           p.set(side * w, K.tall, front ? -f : r),
-          q.setFromEuler(e.set((amp * Math.sin(t + ph)) * (1 - lie) + lie * (front ? 1.42 : 1.5), 0, 0)), // prettier-ignore
+          q.setFromEuler(
+            e.set(arm ? arm[0] * arm[2] + swing * (1 - arm[2]) : swing, 0, arm ? arm[1] * arm[2] : 0),
+          ),
           s.setScalar(1),
         );
         m.premultiply(B);
@@ -521,6 +930,6 @@ export class Bodies {
   }
   #meshes(k) {
     const S = this.sets[k];
-    return [S.body, S.leg, ...S.heads].filter(Boolean);
+    return [S.body, S.leg, S.jaw, S.tail, S.near, S.tip, ...S.heads].filter(Boolean);
   }
 }

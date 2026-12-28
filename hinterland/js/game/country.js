@@ -13,6 +13,7 @@ import { Sands, Valley, Forest, DAY } from '../peoples.js';
 import { City } from '../city.js';
 import { Wayfarers } from '../wayfarers.js';
 import { Outskirts, nobody } from '../outskirts.js';
+import { Arena } from '../arena.js';
 
 export const FAR = TOUCH ? [1500, 620] : [1900, 900]; // how far off trees are drawn, in the valley and elsewhere
 const LOW = 1500; // higher up than this, houses and whoever lives in them are too small to be seen
@@ -35,7 +36,8 @@ export function country(g) {
     here = p => p.stage.on,
     villages = () => [sands, vale, woods].filter(here).flatMap(p => p.villages),
     edge = new Outskirts(g, villages, DAY),
-    peopled = [sands, vale, woods, ...cities, roads, edge],
+    arena = new Arena(g, edge.homes, DAY),
+    peopled = [sands, vale, woods, ...cities, roads, edge, arena],
     folk = () => peopled.filter(here),
     inside = () => old.deep || vale.rooms.now,
     lift = () => (g.flight?.on ? g.flight.lift : 0);
@@ -67,6 +69,7 @@ export function country(g) {
     ]),
     [roads, () => lift() < LOW],
     [edge, () => lift() < 700],
+    [arena, () => arena.on],
     [ring, () => Math.hypot(eye.x - RING.x, eye.z - RING.z) < 5000 + 2 * lift()],
   ]);
   const lands = [...near.keys()];
@@ -179,7 +182,7 @@ export function country(g) {
   const crowd = {
     marks(...a) {
       const l = folk().flatMap(p => p.people.marks(...a));
-      return here(woods) ? l.concat(woods.beasts.marks(...a)) : l;
+      return here(woods) ? l.concat(woods.beasts.marks(...a), woods.wild.marks(...a)) : l;
     },
     struck(...a) {
       const of = a[4]?.of;
@@ -189,6 +192,11 @@ export function country(g) {
         if (r) return r;
       }
       const b = here(woods) && (!of || of === woods.beasts) && woods.beasts.struck(...a);
+      const w = !b && here(woods) && (!of || of === woods.wild) && woods.wild.struck(...a);
+      if (w) {
+        sound.thud(0.6);
+        return { beast: w };
+      }
       if (b) {
         sound.thud(0.6);
         if (b.fall && b.kind === 'wolf') g.hint('The others will think about that.', 4);
@@ -200,6 +208,19 @@ export function country(g) {
         return { beast: y };
       }
     },
+    warn(mark, ...a) {
+      mark.of?.warn?.(mark, ...a);
+    },
+    reaches: (mark, ...a) => mark.of?.reaches?.(mark, ...a) ?? 0,
+    touch(...a) {
+      let best = null;
+      for (const p of folk()) {
+        const r = p.people.touch(...a);
+        if (r && r.hit.k < (best?.hit.k ?? 9)) best = r;
+      }
+      return best;
+    },
+    tackled: (mark, ...a) => mark.of?.tackled?.(mark, ...a),
     stagger(o) {
       for (const p of folk()) p.people.stagger(o);
     },
@@ -219,6 +240,15 @@ export function country(g) {
     },
     set onClash(f) {
       for (const p of peopled) p.people.onClash = f;
+    },
+    set onWind(f) {
+      for (const p of peopled) p.people.onWind = f;
+    },
+    set guarded(f) {
+      for (const p of peopled) p.people.guarded = f;
+    },
+    set onMeet(f) {
+      for (const p of peopled) p.people.onMeet = f;
     },
   };
 
@@ -271,6 +301,7 @@ export function country(g) {
     roads,
     edge,
     habitats: edge.habitats, // near(kind, x, z, r): where an animal of some kind could live
+    arena,
     lands,
     peopled,
     here,

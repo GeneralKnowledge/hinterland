@@ -7,7 +7,7 @@ import { Mason } from 'base/blocks.js';
 import { Homes } from 'base/homes.js';
 import { Things } from 'base/things.js';
 import { KINDS, household, yard } from 'base/goods.js';
-import { fisherman, hunter, boat } from 'base/cabins.js';
+import { fisherman, hunter, healer, boat } from 'base/cabins.js';
 import { TOUCH } from 'base/stage.js';
 import { hash, smooth, lerp } from 'base/random.js';
 import { setting } from 'valley/js/folk.js';
@@ -21,6 +21,7 @@ import { sample, out, water, linkRoad, linkWays } from './map.js';
 import { loneNear } from './lone.js';
 import { Loners } from './loners.js';
 import { Habitats } from './habitats.js';
+import { Lads } from './lads.js';
 
 // ------------------------------------------------------------------ every road there is, whoever's land it runs through
 const valeRows = setting.roads.flatMap(r => {
@@ -246,6 +247,7 @@ export class Outskirts extends Part {
     this.boats = this.#boats(9);
     this.loners = new Loners(g, this, day);
     this.people = this.loners.people;
+    this.lads = new Lads(g, this, day);
     this.homes.also = () => this.#smoke();
   }
   near(x, z, r) {
@@ -280,7 +282,7 @@ export class Outskirts extends Part {
       g = (x, z) => sample(o.x + x * c + z * s, o.z - x * s + z * c) - o.y,
       e = { o, at: null };
     if (o.kind === 'fish') e.end = fisherman(b, { g, shore: o.shore, level: o.level - o.y, k: o.k });
-    else e.stack = hunter(b, { g, k: o.k });
+    else e.stack = (o.kind === 'heal' ? healer : hunter)(b, { g, k: o.k });
     e.to = (x, z) => [o.x + x * c + z * s, o.z - x * s + z * c];
     e.from = (x, z) => [(x - o.x) * c - (z - o.z) * s, (x - o.x) * s + (z - o.z) * c];
     e.yawTo = (p, q) => {
@@ -327,7 +329,7 @@ export class Outskirts extends Part {
     if ((this.looking -= dt) > 0 && !all) return;
     this.looking = 0.4;
     let left = all ? 99 : 1;
-    const near = loneNear(eye.x, eye.z, SEEN),
+    const near = loneNear(eye.x, eye.z, SEEN).filter(o => o.kind !== 'lads'),
       keep = new Set(near.map(o => o.id));
     for (const [id, e] of lone)
       if (!keep.has(id) && Math.hypot(e.o.x - eye.x, e.o.z - eye.z) > SEEN + 60) {
@@ -496,8 +498,10 @@ export class Outskirts extends Part {
       this.boats[n].at.y = -999;
       for (const m of this.boats[n].on) m.visible = false;
     }
+    this.g.healing?.update(dt);
     this.loners.update(dt, day, this.g.st, playing);
-    this.homes.update(dt, day, [], this.#lit(day), { x: 0.5, y: 0.2 });
+    this.lads.update(dt, day);
+    this.homes.update(dt, day, [], [...this.lads.lit, ...this.#lit(day)], { x: 0.5, y: 0.2 });
   }
   // Light in the windows of those who are still up.
   #lit(day) {

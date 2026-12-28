@@ -535,3 +535,166 @@ export function hunter(b, { g, k = 0 }) {
     pipe: [C, 4.35, 0.2],
   }; // where whoever lives here stands and sits
 }
+
+// ------------------------------------------------------------------ apart from everybody
+const STEM = rag(10),
+  YARROW = [5, 5, 14, 5],
+  CAPS = [9, 11, 0];
+// A clump of flowers, and one of mushrooms, big enough to be seen between the ferns. k: which of them.
+export function flowers(b, k = 0, n = 15, r = 0.75) {
+  const bell = hash(k, 1, 1330) < 0.35; // tall purple ones among the white
+  for (let i = 0; i < n; i++) {
+    const h = q => hash(i, q + k * 9, 1331),
+      a = h(1) * 6.283,
+      d = r * Math.sqrt(h(2)),
+      x = Math.cos(a) * d,
+      z = Math.sin(a) * d,
+      t = 0.32 + 0.3 * h(3),
+      X = x + 0.1 * (h(4) - 0.5),
+      Z = z + 0.1 * (h(5) - 0.5);
+    stick(b, [x, -0.05, z], [X, t, Z], 0.008, STEM);
+    for (let j = 0; j < 2; j++) b.block(x + 0.05 * (j ? 1 : -1), t * (0.25 + 0.25 * j), z, 0.13, 0.015, 0.045, { ...STEM, yaw: h(6 + j) * 6, roll: 0.4 }); // prettier-ignore
+    if (bell && i % 3 === 0)
+      for (let j = 0; j < 5; j++) b.block(X, t + j * 0.055, Z, 0.075 - j * 0.01, 0.045, 0.075 - j * 0.01, { ...rag(6), yaw: j }); // prettier-ignore
+    else
+      for (let j = 0; j < 4; j++)
+        b.block(X + 0.045 * Math.cos(j * 1.57 + a), t - 0.01 * j, Z + 0.045 * Math.sin(j * 1.57 + a), 0.07, 0.022, 0.07, { ...rag(YARROW[(i + j) % 4]), yaw: j + a, tx: 0.7, tz: 0.7 }); // prettier-ignore
+  }
+}
+export function mushrooms(b, k = 0, n = 13, r = 0.6) {
+  for (let i = 0; i < n; i++) {
+    const h = q => hash(i, q + k * 9, 1332),
+      a = h(1) * 6.283,
+      d = r * Math.sqrt(h(2)),
+      x = Math.cos(a) * d,
+      z = Math.sin(a) * d,
+      t = 0.07 + 0.12 * h(3),
+      s = 0.09 + 0.1 * h(4),
+      o = { ...rag(CAPS[k % 3]), tx: 0.75, tz: 0.75, yaw: a };
+    b.block(x, -0.03, z, 0.035, t + 0.03, 0.035, { ...B, yaw: a });
+    b.block(x, t - 0.01, z, s, 0.035, s, o).block(x, t + 0.024, z, s * 0.72, 0.03, s * 0.72, o);
+  }
+}
+// A bunch hung up by its stalks, heads down.
+const bunch = (b, x, y, z, i) => {
+  stick(b, [x, y, z], [x, y - 0.16, z], 0.018, STEM);
+  b.block(x, y - 0.36, z, 0.13, 0.2, 0.11, { ...rag([10, 14, 6, 5, 2][i % 5]), tx: 0.5, tz: 0.5, yaw: i });
+};
+// The hut of somebody who gathers and brews: low, crooked, with a roof that comes down nearly to the ground. In front of it a fire with a pot over it,
+// racks where things dry, beds with something in them, and two hives.
+export function healer(b, { g, k = 0 }) {
+  const h = q => hash(k, q, 1335),
+    L = 4.6 + 0.5 * h(1),
+    D = 3.7,
+    H = 2.0,
+    E1 = -D / 2 - 0.56, // under the edge of the roof
+    low = Math.min(g(-L / 2, -D / 2), g(L / 2, -D / 2), g(-L / 2, D / 2), g(L / 2, D / 2)),
+    X = -L * 0.16,
+    F = -D / 2 - 0.12,
+    Q = (x, z, yaw = 0) => put(b, x, g(x, z), z, yaw);
+  b.block(0, low - 0.5, 0, L + 0.3, 0.75 - low, D + 0.3, { mat: STONE, course: 0.25 });
+  b.block(0, 0.2, 0, L, H - 0.2, D, { mat: DAUB, tx: 0.98, tz: 0.98 });
+  for (const x of [-L / 2, X - 0.62, X + 0.62, L * 0.4, L / 2])
+    for (const e of [-1, 1]) b.block(x, 0.1, (e * D) / 2, 0.15, H, 0.15, { ...w, roll: 0.05 * (hash(Math.round(x * 9), e + 2, 1336) - 0.5) }); // prettier-ignore
+  for (const e of [-1, 1]) {
+    b.block(0, H - 0.1, (e * D) / 2, L + 0.3, 0.16, 0.18, w);
+    for (let i = 0; i < 5; i++) b.block((e * L) / 2, H + i * 0.32, 0, 0.12, 0.33, D * (1 - (i + 0.5) / 5.4), { mat: DAUB, ...no }); // prettier-ignore
+  }
+  roof(b, L, D, H, 1.85, { over: 0.45, th: 0.34, mat: THATCH });
+  b.block(0, H + 2.12, 0, L + 0.95, 0.14, 0.34, { mat: STRAW, ...no });
+  door(put(b, 0, 0.08, 0), X, F, 1.55);
+  pane(b, L * 0.24, 0.8, F, 0.4);
+  b.block(X, -0.2, F - 0.5, 1.2, 0.27, 0.6, { mat: STONE });
+  const C = L / 2 + 0.35;
+  b.block(C, -0.5, 0.3, 0.8, 2.4, 1.1, { mat: STONE, course: 0.25, tx: 0.75, tz: 0.75 });
+  b.block(C - 0.03, 1.85, 0.3, 0.52, 2.0, 0.58, { mat: STONE, course: 0.25, tx: 0.9, tz: 0.9 });
+  // under the eaves
+  stick(b, [-L / 2, 1.5, E1], [L / 2, 1.5, E1], 0.02);
+  for (let i = 0; i < 9; i++) {
+    const x = -L / 2 + 0.25 + (i * (L - 0.5)) / 8;
+    if (Math.abs(x - X) > 0.55) bunch(b, x, 1.5, E1, i);
+  }
+  // the pot
+  const px = 1.0,
+    pz = F - 4.0,
+    f = Q(px, pz);
+  for (let i = 0; i < 9; i++) f.block(Math.cos(i * 0.698) * 0.62, -0.08, Math.sin(i * 0.698) * 0.62, 0.3, 0.26, 0.24, { mat: STONE, ...no, yaw: -i * 0.698, tx: 0.8, tz: 0.8 }); // prettier-ignore
+  for (let i = 0; i < 5; i++) f.block(0, 0.02 + i * 0.03, 0, 0.72, 0.09, 0.1, { mat: i % 2 ? GLOW : BURNT, ...no, yaw: i * 0.75 }); // prettier-ignore
+  for (let i = 0; i < 3; i++) stick(f, [Math.cos(i * 2.09) * 0.85, -0.05, Math.sin(i * 2.09) * 0.85], [0, 1.75, 0], 0.03, W); // prettier-ignore
+  stick(f, [0, 1.7, 0], [0, 0.95, 0], 0.01, I);
+  for (const [y, s, t] of [[0.42, 0.42, 0.1], [0.52, 0.56, 0.24], [0.76, 0.5, 0.08]]) for (const a of [0, 0.785]) f.block(0, y, 0, s, t, s, { ...I, yaw: a }); // prettier-ignore
+  f.block(0, 0.82, 0, 0.42, 0.03, 0.42, rag(10));
+  stick(f, [0.05, 0.7, 0], [0.32, 1.25, 0.12], 0.018);
+  stool(Q(px - 1.35, pz + 0.5, 0.4));
+  // two racks: bunches on one, strings of mushrooms on the other
+  const rx = -L / 2 - 1.7,
+    rz = -2.4;
+  for (const [j, z] of [rz, rz + 1.7].entries()) {
+    const r = Q(rx, z, 0.2);
+    for (const x of [-1, 1])
+      for (const e of [-1, 1]) stick(r, [x, -0.1, e * 0.4], [x, 1.6, -e * 0.05], 0.03, W);
+    stick(r, [-1.15, 1.5, 0], [1.15, 1.5, 0], 0.022);
+    for (let i = 0; i < 7; i++) {
+      const x = -0.85 + i * 0.28;
+      if (!j) bunch(r, x, 1.5, 0, i + 2);
+      else {
+        stick(r, [x, 1.5, 0], [x, 0.8, 0], 0.004, T);
+        for (let q = 0; q < 6; q++) r.block(x, 0.82 + q * 0.11, 0, 0.1, 0.03, 0.09, { ...rag(CAPS[(i + q) % 3]), yaw: q }); // prettier-ignore
+      }
+    }
+  }
+  // beds, with an edge of split wood
+  const bx = L / 2 + 2.9,
+    bz = -1.6;
+  for (let j = 0; j < 3; j++) {
+    const q = Q(bx + 0.2, bz + j * 1.75, 0.04 * j);
+    q.block(0, -0.15, 0, 2.7, 0.3, 1.1, { mat: EARTH, ...no, tx: 0.95, tz: 0.9 });
+    for (const e of [-1, 1])
+      q.block(0, -0.1, e * 0.6, 2.9, 0.26, 0.07, w).block(e * 1.42, -0.1, 0, 0.07, 0.26, 1.2, w);
+    for (let i = 0; i < 6; i++) {
+      const p = put(q, -1.1 + i * 0.44, 0.14, 0.12 * (i % 2 ? 1 : -1));
+      if (j === 1) flowers(p, i + 3, 4, 0.17);
+      else for (let n = 0; n < 6; n++) p.block(0, 0, 0, 0.32, 0.06 + 0.05 * n * (j ? 1 : 0.5), 0.05, { ...rag(j ? 2 : 10), yaw: n * 0.52, tx: 0.5 }); // prettier-ignore
+    }
+  }
+  // hives of straw, on a plank
+  const v = Q(-L / 2 - 2.6, 3.1, 0.5);
+  v.block(0, 0.35, 0, 1.9, 0.07, 0.6, W);
+  for (const x of [-0.75, 0.75]) v.block(x, -0.2, 0, 0.12, 0.56, 0.45, W);
+  for (const x of [-0.45, 0.45])
+    for (let i = 0; i < 6; i++) for (const a of [0, 0.785]) v.block(x, 0.42 + i * 0.085, 0, 0.5 * Math.sqrt(1 - (i / 6.6) ** 2), 0.09, 0.5 * Math.sqrt(1 - (i / 6.6) ** 2), { ...T, yaw: a }); // prettier-ignore
+  // against the wall, and about
+  const n = Q(L * 0.24, F - 0.42);
+  bench(n);
+  for (let i = 0; i < 5; i++)
+    n.block(-0.5 + i * 0.24, 0.46, 0.05, 0.1, 0.12 + 0.08 * h(80 + i), 0.1, {
+      mat: i % 2 ? DAUB : EARTH,
+      ...no,
+    }); // jars
+  stacked(Q(0.2, D / 2 + 0.55), 2.4, 0.9);
+  barrel(Q(L / 2 - 0.05, F - 0.5));
+  bucket(Q(px + 1.1, pz - 0.5));
+  for (const [x, z] of [[X + 1.05, F - 0.8], [rx + 1.5, rz - 0.7], [bx - 1.7, bz + 1.6]]) basket(Q(x, z)); // prettier-ignore
+  mushrooms(put(b, rx + 1.5, g(rx + 1.5, rz - 0.7) + 0.24, rz - 0.7), 1, 7, 0.12);
+  for (let i = 0; i < 5; i++) {
+    const a = h(90 + i) * 6.283,
+      q = 5.5 + 5 * h(100 + i);
+    twigs(Q(Math.cos(a) * q, Math.sin(a) * q), 7, 0.8, i + k);
+  }
+  return {
+    half: L / 2,
+    deep: D / 2,
+    door: [X, F - 0.6],
+    yard: [X - 0.4, F - 3.2],
+    seat: [L * 0.24 + 0.55, F - 0.42],
+    herbs: [L * 0.02, F - 1.25],
+    herbsAt: [L * 0.02, F - 0.42],
+    pot: [px - 0.2, pz - 1.15],
+    potAt: [px, pz],
+    rack: [rx + 0.1, rz - 1.1],
+    rackAt: [rx, rz],
+    bed: [bx - 1.75, bz + 0.85],
+    bedAt: [bx, bz + 0.85],
+    pipe: [C, 3.95, 0.3],
+  }; // where whoever lives here stands and sits
+}

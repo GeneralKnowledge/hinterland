@@ -485,6 +485,7 @@ export class People {
   }
   // Everyone near who is on the side of whoever was struck: some come at the one who did it, the others run.
   alarm(world, folk, x, z, r = 32) {
+    if (world.calm?.(x, z)) return; // nobody minds, here
     for (const o of this.list)
       if (o.world === world && o.p.folk === folk && !o.dead && Math.hypot(o.x - x, o.z - z) < r)
         this.rouse(o);
@@ -846,7 +847,7 @@ export class People {
     }
     if (this.now === who.id && !who.party && !who.fray) {
       who.work = 0;
-      who.yaw = who.sit ? who.yaw : Math.atan2(-(st.x - who.x), -(st.z - who.z));
+      who.yaw = who.sit || who.seat ? who.yaw : Math.atan2(-(st.x - who.x), -(st.z - who.z));
       who.look = 0;
     }
   }

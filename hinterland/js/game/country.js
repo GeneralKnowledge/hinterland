@@ -305,6 +305,7 @@ export function country(g) {
     cities,
     roads,
     edge,
+    commons: edge.commons, // what a village, a crossroads and a city street have for everybody
     farms,
     arena,
     lands,

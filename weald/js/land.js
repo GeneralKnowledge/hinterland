@@ -1,6 +1,7 @@
 // The ground of the forest: one function of place gives its height, how wet or bare it is, and how thickly the trees stand.
 import { noise, smooth, lerp, hash } from 'base/random.js';
 import { Lanes } from 'base/lanes.js';
+import { balk } from 'base/strips.js';
 import { shiresNear, raw, brook, mere } from './shire.js';
 import { laid } from 'base/where.js';
 
@@ -127,7 +128,7 @@ export function own(x, z) {
       if (m > -6) {
         wood *= smooth(0, -6, m);
         if (m > 0 && (L ? L.used[i] : f.used))
-          worn = Math.max(worn, FIELD * smooth(0, 1.2, m + 0.1 * u) * (1 - wild));
+          worn = Math.max(worn, FIELD * smooth(0, 1.2, m + 0.1 * u) * balk(f, a) * (1 - wild));
       }
     });
   }

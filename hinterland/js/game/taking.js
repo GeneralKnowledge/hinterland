@@ -97,6 +97,7 @@ export function taking(g) {
       ...errands.hands(st),
       ...g.life.hands(st),
       ...g.village.hands(st),
+      ...g.farms.hands(st),
       ...(here(g.edge) ? g.healing.hands(st) : []),
       ...g.yard.hands(st),
       ...g.wild.hands(st),

@@ -631,7 +631,8 @@ export class Forest extends Part {
     this.mist.update();
     this.people.update(dt, day, st, playing);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
-    this.beasts.update(dt * Math.min(rate, 3), st, v);
+    const seen = this.g.hunts?.on?.hunter; // somebody else is hunting: it is them the deer watch
+    this.beasts.update(dt * Math.min(rate, 3), seen ?? st, seen?.v ?? v);
     this.wild.step(dt * Math.min(rate, 3), v);
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);
   }

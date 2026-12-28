@@ -57,6 +57,7 @@ import { hearing } from './game/hearing.js';
 import { going } from './game/going.js';
 import { having } from './game/having.js';
 import { Quarry } from './quarry.js';
+import { Hunts } from './hunts.js';
 import { inn } from './game/inn.js';
 import { menu } from './game/menu.js';
 import { pages } from './game/pages.js';
@@ -180,6 +181,7 @@ join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by t
 join(g, { craft: new Craft(g) });
 join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
 join(g, { quarry: new Quarry(g) }); // deer that are run down on foot, and their tracks
+join(g, { hunts: new Hunts(g) }); // a hunter who does the same, to be watched
 join(g, { errands: new Errands(g) });
 // Whoever stands somewhere for a reason of their own speaks of that.
 g.roads.keeper = (o, n) => g.salvage.says(o, n) ?? g.errands.says(o, n) ?? g.craft.says(o, n);

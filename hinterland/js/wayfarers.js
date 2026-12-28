@@ -5,6 +5,7 @@ import { Part } from './part.js';
 import { Homes } from 'base/homes.js';
 import { People } from 'base/people.js';
 import { GEAR } from 'base/crowd.js';
+import { cartAt, LEADS, LONG } from 'base/carts.js';
 import { Trade, TIERS, RANKS, GOODS } from 'base/trade.js';
 import { Works } from 'base/works.js';
 import { bearing, YEAR } from 'base/world.js';
@@ -38,6 +39,8 @@ const SEEN = 250,
 const LOAD = { food: 'grain', wood: 'timber', iron: 'iron', wares: 'cloth and pots' },
   any = (l, a, b) => l[Math.floor(hash(a, b, 971) * l.length)];
 export const WEIGHT = { food: 'food', wood: 'wood', coin: 'coin' };
+// Which carts a donkey pulls: seven in ten, and one's own only when one has a donkey for it (p.beast).
+export const pulls = p => p.beast ?? (!p.own && hash(p.id, 3, 977) < 0.7);
 export class Wayfarers extends Part {
   constructor(g, { day }) {
     super();
@@ -275,15 +278,19 @@ export class Wayfarers extends Part {
             sit: 1,
           });
         });
-        if (p.kind === 'cart') carts.push({ x: cx + 3, y: this.up(cx + 3, cz + 1), z: cz + 1, yaw: w.yaw });
+        if (p.kind === 'cart') carts.push(cartAt(`road ${p.id}`, w, 0, this.up, { donkey: pulls(p), camp: { x: cx + 3, z: cz + 1 } })); // prettier-ignore
         continue;
       }
       const wide = p.kind === 'host' ? 3 : p.men.length > 5 ? 2 : 1,
-        cart = p.kind === 'cart';
+        cart = p.kind === 'cart',
+        donkey = cart && pulls(p);
       men.forEach((m, i) => {
         const row = Math.floor(i / wide),
-          back = row * 1.7 + (cart && i > 0 ? 2.6 : 0),
-          out = (wide > 1 ? ((i % wide) - (wide - 1) / 2) * 1.15 : i % 2 ? 0.55 : -0.35) + 0.9 * side;
+          back = row * 1.7 + (cart && i > 0 ? 2.6 : 0) + (donkey ? (i ? LONG : 0.35) : 0),
+          out =
+            (wide > 1 && !(donkey && !i) ? ((i % wide) - (wide - 1) / 2) * 1.15 : i % 2 ? 0.55 : -0.35) +
+            0.9 * side +
+            (donkey && !i ? LEADS : 0);
         put(p, m, {
           x: w.x - fx * back - fz * out,
           z: w.z - fz * back + fx * out,
@@ -291,11 +298,7 @@ export class Wayfarers extends Part {
           gear: cart && i === 0 ? GEAR.none : this.#dress(m, p).gear,
         });
       });
-      if (cart) {
-        const x = w.x - fx * 1.7 - fz * (-0.35 + 0.9 * side),
-          z = w.z - fz * 1.7 + fx * (-0.35 + 0.9 * side);
-        carts.push({ x, z, y: this.up(x, z), yaw: w.yaw });
-      }
+      if (cart) carts.push(cartAt(`road ${p.id}`, w, -0.35 + 0.9 * side, this.up, { donkey }));
     }
     for (const g of trade.s.gangs) {
       // at home, round their fire

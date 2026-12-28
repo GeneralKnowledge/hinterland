@@ -756,7 +756,7 @@ export class Wayfarers extends Part {
         E = this.busy.get(p.id);
       let go = false;
       if (p.gang) {
-        const friend = v > 0.25 || this.pals?.(p.gang);
+        const friend = v > 0.25 || this.pals?.(p.gang) || this.g.life?.pals(p.gang);
         go =
           !friend &&
           d <
@@ -915,6 +915,8 @@ export class Wayfarers extends Part {
   #say(o, n) {
     const kept = (o.p.keeps || o.net?.kind === 'walker') && this.keeper?.(o, n);
     if (kept) return kept;
+    const own = o.net && this.g.life?.says(o.p, n, o.net);
+    if (own) return own;
     if (!o.net) return 'Fair walking to you.';
     const p = o.net,
       { trade } = this,

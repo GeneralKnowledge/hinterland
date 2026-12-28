@@ -9,9 +9,10 @@
 import { Leaf } from 'base/leaf.js';
 import { Fisher } from './life/fisher.js';
 import { King } from './life/king.js';
+import { Bandit } from './life/bandit.js';
 import { seek } from './life/seek.js';
 
-const KINDS = [Fisher, King];
+const KINDS = [Fisher, King, Bandit];
 export class Life {
   constructor(g) {
     this.g = g;
@@ -125,6 +126,10 @@ export class Life {
   }
   loads() {
     return this.now?.loads?.() ?? [];
+  }
+  // Is that gang one's own?
+  pals(gang) {
+    return !!this.now?.pals?.(gang);
   }
   lives(id, i) {
     return this.now?.lives?.(id, i);

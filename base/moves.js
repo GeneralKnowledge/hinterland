@@ -265,7 +265,7 @@ export function habit(p, v, t) {
     id = p.id,
     tall = p.tall ?? 1,
     bad = (p.p?.health ?? 1) < 0.5;
-  if (p.down) return [of(id, 1, ['death-a', 'death-b', 'death-c', 'death-d']), 1, 1, 0];
+  if (p.down) return [of(id, 1, ['death-a', 'death-b', 'death-c', 'death-d']), 1.5, 1, 0];
   if (v > 0.25 && !p.rides) {
     // rides: carried along by something, so it is not their legs that move them
     const s = v / tall;
@@ -352,13 +352,14 @@ export class Mover {
   }
   show(moves, p, v, dt, time, out, o) {
     const [name, rate, far, level] = habit(p, v, time);
-    if (this.busy > 0 && !p.down) {
+    if (p.down) this.busy = 0; // falling comes before anything else, also before feeling the blow that did it
+    if (this.busy > 0) {
       this.busy -= dt * this.rate;
       if (this.busy < 0.12) this.busy = 0;
     }
     if (p.wind && !this.wound && !p.down)
       this.once(of(p.id + Math.floor(time * 3), 6, BLOWS[p.gear ?? -1] ?? BLOWS[-1]), p.wind);
-    else if (p.stung && !this.stung && !(this.busy > 0.4))
+    else if (p.stung && !this.stung && !p.down && !(this.busy > 0.4))
       this.once(hash(p.id, Math.floor(time * 4), 931) < 0.5 ? 'hit-chest' : 'hit-head');
     this.wound = !!p.wind;
     this.stung = !!p.stung;

@@ -71,7 +71,8 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `leaf.js` | A page of text over a paused game |
 | `beasts.js` | Deer that graze, look up and are gone; wolves that keep level after dark. With `hunt` set, wolves attack where no fire burns and deer can be killed for meat |
 | `talk.js` | What somebody says when you stop beside them, all of it true of that world |
-| `fight.js` | Blows that turn to whoever they are meant for (where `people` has `marks`) and step up to them, being hurt, being knocked out and waking up later. `st.sword`: 0 bare hands, 1 a sword, 2 a flaming axe |
+| `fight.js` | Blows that turn to whoever they are meant for (where `people` has `marks`) and step up to them, being hurt, being knocked out and waking up later. Warding off with `guard(on)`, and, given `stops`, drawing a bow with `strike()` and letting go with `loose()`. `st.sword` is what is in the hand, by its number in `arms.js` |
+| `arms.js`, `arrows.js` | Every weapon: what it does, its movements, its shape; and what flies from a bow |
 | `burst.js` | Sparks or dust where a blow lands |
 | `pad.js` | A game controller: buttons pressed once, the way through menus, a short shake. Every game's title, pause menu and sheets work with one |
 | `flame.js` | A flame on something carried. It lights the land and the rooms about it in a game whose stage is made with `torch: true` |

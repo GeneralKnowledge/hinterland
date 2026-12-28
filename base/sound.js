@@ -406,6 +406,28 @@ export class Sound {
     s.start(t, Math.random() * 5);
     s.stop(t + 0.8);
   } // a flame swung through the air
+  // A bowstring let go of.
+  twang() {
+    const c = this.ctx;
+    if (!c) return;
+    const t = c.currentTime;
+    for (const [f0, f1, v, long] of [
+      [170, 118, 0.22, 0.2],
+      [520, 390, 0.05, 0.09],
+    ]) {
+      const o = c.createOscillator(),
+        g = c.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(f1, t + long);
+      g.gain.setValueAtTime(v, t);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + long);
+      o.connect(g).connect(this.out);
+      o.start(t);
+      o.stop(t + long + 0.02);
+    }
+    this.swish();
+  }
   swish() {
     const c = this.ctx;
     if (!c) return;

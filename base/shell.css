@@ -614,14 +614,72 @@ body:not(.play) #aloft,
   border-radius: 50%;
   font-size: 16px;
 }
+/* Small ones round the big one: in a row beside it, or, held upright, one beside and one above that. */
+.offer.round {
+  display: none;
+}
+.thumbs .offer.round {
+  display: block;
+  right: calc(max(22px, env(safe-area-inset-right, 0px)) + 106px + 76px * var(--n));
+  bottom: max(30px, env(safe-area-inset-bottom, 0px));
+  width: 62px;
+  height: 62px;
+  min-height: 0;
+  padding: 0 4px;
+  border-radius: 50%;
+  font-size: 14px;
+  line-height: 1.05;
+}
+.thumbs #rest {
+  right: calc(max(22px, env(safe-area-inset-right, 0px)) + 106px + 76px * var(--rounds, 0));
+}
+.thumbs .offer.round[hidden],
+.pad .offer.round {
+  display: none !important;
+}
+@media (orientation: portrait) {
+  .thumbs {
+    --over: calc(70px + 76px * min(1, var(--rounds, 0)));
+  }
+  .thumbs .offer.round {
+    right: calc(max(22px, env(safe-area-inset-right, 0px)) + 106px);
+    bottom: calc(max(30px, env(safe-area-inset-bottom, 0px)) + 76px * var(--n));
+  }
+  .thumbs #rest {
+    right: calc(max(22px, env(safe-area-inset-right, 0px)) + 106px - 91px * min(1, var(--rounds, 0)));
+    bottom: calc(max(30px, env(safe-area-inset-bottom, 0px)) + 106px * min(1, var(--rounds, 0)));
+  }
+}
+/* Whoever a bow is aimed at. */
+#aim {
+  position: fixed;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid #fff4e280;
+  pointer-events: none;
+}
+#aim.on {
+  border-color: #ffb35c;
+}
+#aim.calm {
+  border-color: #fff4e2;
+  border-style: dashed;
+}
 .thumbs #hint {
   bottom: 36%;
 }
 @media (orientation: landscape) {
+  .thumbs {
+    --over: 62px;
+  }
   .thumbs #hint {
-    bottom: 26px;
-    left: 180px;
-    right: 220px;
+    top: 16px;
+    bottom: auto;
+    left: 130px;
+    right: 130px;
     padding: 0;
     font-size: 16px;
     line-height: 1.3;

@@ -379,7 +379,16 @@ export class Beasts {
     if (!this.hunt) return [];
     return (this.shown ?? [])
       .filter(b => !b.fall && Math.hypot(b.x - st.x, b.z - st.z) < r)
-      .map(b => ({ of: this, id: b, x: b.x, z: b.z, foe: b.kind === 'wolf' }));
+      .map(b => ({
+        of: this,
+        id: b,
+        x: b.x,
+        y: b.y ?? this.land.h(b.x, b.z),
+        z: b.z,
+        high: b.kind === 'deer' ? 0.95 : 0.6,
+        foe: b.kind === 'wolf',
+        prey: b.kind === 'deer',
+      }));
   }
   // A blow at whatever stands in front, or an arrow's worth of luck: returns the beast that was hit, or null.
   struck(st, yaw, reach, hurt, mark) {

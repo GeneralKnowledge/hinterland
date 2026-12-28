@@ -8,7 +8,12 @@ export const PACE = [
 export function gait(dt, want, { st, one, body, looked = 9 }) {
   const P = PACE[+st.first],
     aim = one.aim;
-  Object.assign(body, { walk: P.walk, jog: P.jog, stride: P.stride });
+  // behind a raised shield, or with a bow drawn, nobody runs
+  Object.assign(body, {
+    walk: P.walk * (one.slow ? 0.65 : 1),
+    jog: one.slow ? P.walk : P.jog,
+    stride: P.stride,
+  });
   // Striking at somebody (fight.js): the body turns to them whatever the thumb says, and takes the step that is missing, unless it is pulled away.
   if (aim) {
     const push = Math.min(1, Math.hypot(want.x, want.z)),

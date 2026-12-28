@@ -5,6 +5,7 @@
 import { Leaf } from 'base/leaf.js';
 import { Book } from 'record/book.js';
 import { now, upgrade } from 'record/form.js';
+import { terse, wordy } from 'record/keep.js';
 import { Lives, YEAR } from 'lives/days.js';
 import { shire } from 'weald/js/shire.js';
 import { found, PLOTS } from './village/found.js';
@@ -47,7 +48,7 @@ export class Village {
         const o = JSON.parse(this.kept);
         this.from = o.from;
         this.heard = o.heard;
-        this.b = new Book(upgrade(o.world));
+        this.b = new Book(upgrade(wordy(o.world)));
         this.L = new Lives(this.b);
       } catch (e) {
         console.warn('The village could not be read, and begins again.', e);
@@ -191,9 +192,12 @@ export class Village {
   #abouts(p, day) {
     const { L, b } = this,
       t = day - Math.floor(day),
-      c = this.calls?.get(p);
+      afoot = this.g.roads?.trade?.jobs?.afoot?.(); // who of them is on an errand, which base/trade.js keeps
+    if (afoot && (afoot.has?.(p) ?? afoot.includes(p))) return { doing: 'travelling' };
+    if (!b.is(p) || b.get(p).ill) return null;
+    const c = this.calls?.get(p);
     if (c && t > c.at && t < c.at + 0.075) return { doing: 'visiting', to: c.house, side: c.side };
-    if (t < 0.05 || t > 0.58 || (t > 0.29 && t < 0.34) || !b.is(p) || L.age(p) < 13 || L.job(p)) return null;
+    if (t < 0.05 || t > 0.58 || (t > 0.29 && t < 0.34) || L.age(p) < 13 || L.job(p)) return null;
     const h = L.home(p),
       { trade } = b.get(h);
     return ['weaver', 'baker', 'smith', 'miller', 'innkeeper'].includes(trade)
@@ -369,7 +373,9 @@ export class Village {
 
   // ---------------------------------------------------------------- kept with the game
   save() {
-    return this.L ? JSON.stringify({ from: this.from, heard: this.heard, world: this.b.w }) : this.kept;
+    return this.L
+      ? JSON.stringify({ from: this.from, heard: this.heard, world: terse(this.b.w) })
+      : this.kept;
   }
   load(text) {
     this.clear();

@@ -23,12 +23,15 @@ export const fresh = () => ({
   dress: { cloak: 'red', tunic: 'linen', head: 'hood' }, // see wares.js
   closet: { cloak: ['red'], tunic: ['linen'], head: ['hood', 'bare'] },
   soft: 1, // how much of a blow what is worn under the armour lets through
+  tent: 1, // whether a tent is on the back, not standing somewhere
+  pack: 1, // how the pack looks: 1 with the tent on it, 2 without (craft.js sees to it)
   cult: false,
   fame: {},
   evil: 0,
   cityDead: {},
   bag: { food: 0, wood: 0, coin: 0 },
   book: {}, // what base/ledger.js keeps
+  life: null, // whose life it is, and how it stands: js/life.js
   task: null,
   blade: null,
   coat: null,
@@ -67,7 +70,7 @@ export function restore(st, saved) {
 
 // ---- how a game is written down. Whenever that changes: VERSION one up, one more step at the end of STEPS, and a test in tests/state.test.mjs
 // that an older game is still taken up. base/keep.js counts the steps through.
-export const VERSION = 2;
+export const VERSION = 3;
 export const STEPS = [
   // 0, everything before 28 December 2026
   s => {
@@ -80,6 +83,11 @@ export const STEPS = [
   // 1, when there was nothing to own but one sword
   s => {
     s.arms = s.sword === 1 ? [2, 1] : [2];
+    return s;
+  },
+  // 2, when everybody was nobody in particular
+  s => {
+    s.life = null;
     return s;
   },
 ];

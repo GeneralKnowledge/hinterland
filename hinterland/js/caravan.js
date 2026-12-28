@@ -71,6 +71,10 @@ export class Caravan {
   get store() {
     return this.trade.s.nodes[this.t.node];
   }
+  // Somebody of this town who has gone after the same goods by themselves.
+  get doer() {
+    return this.trade.jobs?.about(this.t.id);
+  }
   get what() {
     return LOAD[this.t.good][0];
   }
@@ -102,6 +106,7 @@ export class Caravan {
         !n ||
         n.kind !== 'town' ||
         G.men.length < 2 ||
+        trade.jobs?.s.list.some(j => j.stage === 'yours' && j.gang === M.by) || // you have promised that pile to somebody (doers.js)
         s.nodes[n.id].folk < 6 ||
         M.told ||
         (busy && !busy.over && Math.hypot(busy.wx - M.x, busy.wz - M.z) < 40)
@@ -576,6 +581,27 @@ export class Caravan {
         text.push(
           'They say it was brought in on foot, by one person. I am not asking you anything. I am telling you what they say.',
         );
+    } else if (t.went === 'kin') {
+      const J = this.doer,
+        w = J?.name ?? t.wentBy;
+      if (!J || J.how === 'done')
+        text.push(
+          `It is back. ${w} went out there and took it from under their noses. ${w}, who will not go down to the cellar without a lamp.`,
+          'You look as if you had been going to offer. That was kind of you, if you were.',
+        );
+      else if (J.how === 'kept')
+        text.push(
+          `${w} went to get it. ${w} got it, they say. And then the road went two ways, and ${w} took the other one.`,
+          'I taught that one to count.',
+        );
+      else if (J.stage === 'over')
+        text.push(
+          `${w} had it. In both arms, on the way home. I would give the whole cart not to know that.`,
+        );
+      else
+        text.push(
+          `Somebody saw ${w} on the way back, with a sack. I am standing here so as not to be seen running to meet it.`,
+        );
     } else if (t.went === 'eaten' || t.went === 'lost')
       text.push(
         G
@@ -608,6 +634,23 @@ export class Caravan {
               : 'Nothing yet. I look at the road more than I should.',
         );
       t.heard = true;
+      const J = this.doer;
+      if (J && J.stage !== 'over' && J.stage !== 'yours')
+        text.push(
+          J.stage === 'back'
+            ? `${J.name} went after it. They say ${J.name} is on the way home, and walking like somebody with empty hands.`
+            : `${J.name} has gone after it. ${J.is ? `${J.of}'s ${J.is}. ` : ''}Alone, on foot. I said it was foolish, and then I stood here and watched.`,
+        );
+      else if (J?.how === 'dead')
+        text.push(
+          `${J.name} went after it. I am not asking anybody else to go. If you do, it is not because I asked.`,
+        );
+      else if (J?.how === 'joined')
+        text.push(
+          `${J.name} went after it, and is living with them now. So they know which of my doors does not shut.`,
+        );
+      else if (J?.how === 'empty')
+        text.push(`${J.name} has been, and came home with nothing. I said thank you. It took me a moment.`);
       replies.push(
         [
           'Where did it happen?',
@@ -1333,8 +1376,9 @@ export class Caravan {
       }
     }
     if (!t.went && !t.load && t.left < 1) {
-      t.went = t.good === 'food' ? 'eaten' : 'lost';
-      t.wentBy = t.gang;
+      const J = this.doer;
+      t.went = J?.got ? 'kin' : t.good === 'food' ? 'eaten' : 'lost'; // somebody from the town was quicker (doers.js), or nobody was quick enough
+      t.wentBy = J?.got ? J.name : t.gang;
       t.wentDay = day;
     } // nothing left to bring back
     if (t.planted && !t.found && !t.shown && day > t.planted + 0.6) {

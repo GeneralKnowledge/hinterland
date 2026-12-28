@@ -3,6 +3,7 @@ import * as THREE from 'base/vendor/three.module.min.js';
 
 // By number, as st.sword keeps it; numbers are in people's saves, so a new one goes at the end.
 // name, short: what it is called, and what fits on a small button. reach in metres, hit: how hard, and more: by how much that varies.
+// long: metres from the hand to its tip; weight: how much it shakes whoever it hits, 1 for a good blow.
 // both: takes both hands, so no shield. ward: how much of a blow still gets through when it is held up against one (a shield does better).
 // wary: how somebody stands with it when there is trouble. chain: what follows what when one keeps on striking: movement, how long it takes, when it lands,
 // how much harder it is, and whether it sweeps everybody in front. back: how much harder it hits somebody who faces away. blunt: armour is no help against it.
@@ -11,6 +12,8 @@ export const ARMS = [
   {
     name: 'your bare hands',
     short: 'Hands',
+    long: 0,
+    weight: 0.55,
     reach: 1.8,
     hit: 0.14,
     more: 0,
@@ -25,6 +28,8 @@ export const ARMS = [
   {
     name: 'a sword',
     short: 'Sword',
+    long: 0.95,
+    weight: 0.8,
     reach: 2.6,
     hit: 0.42,
     more: 0.2,
@@ -39,6 +44,8 @@ export const ARMS = [
   {
     name: 'the flaming axe',
     short: 'Axe',
+    long: 0.95,
+    weight: 1.15,
     reach: 2.7,
     hit: 0.6,
     more: 0.25,
@@ -53,6 +60,8 @@ export const ARMS = [
   {
     name: 'a dagger',
     short: 'Dagger',
+    long: 0.42,
+    weight: 0.45,
     reach: 1.9,
     hit: 0.27,
     more: 0.1,
@@ -68,6 +77,8 @@ export const ARMS = [
   {
     name: 'a spear',
     short: 'Spear',
+    long: 1.5,
+    weight: 0.85,
     reach: 3.5,
     hit: 0.4,
     more: 0.15,
@@ -83,6 +94,8 @@ export const ARMS = [
   {
     name: 'a long sword',
     short: 'Long sword',
+    long: 1.25,
+    weight: 1.2,
     reach: 3,
     hit: 0.68,
     more: 0.25,
@@ -97,6 +110,8 @@ export const ARMS = [
   {
     name: 'a mace',
     short: 'Mace',
+    long: 0.75,
+    weight: 1.25,
     reach: 2.3,
     hit: 0.48,
     more: 0.2,
@@ -112,6 +127,8 @@ export const ARMS = [
   {
     name: 'a bow',
     short: 'Bow',
+    long: 0,
+    weight: 0.55,
     reach: 1.8,
     hit: 0.6,
     more: 0.2,
@@ -122,6 +139,8 @@ export const ARMS = [
   {
     name: 'a crossbow',
     short: 'Crossbow',
+    long: 0,
+    weight: 0.55,
     reach: 1.8,
     hit: 1,
     more: 0.25,
@@ -363,6 +382,44 @@ export function shield() {
     ring(R, 0.004, R - 0.005, -0.016, IRON);
     ring(R - 0.005, -0.016, 0, 0.026, [0.25, 0.165, 0.1]);
   }
+  return b.done();
+}
+// What somebody carries who sleeps outdoors: a sack with a flap, the tent rolled up across the top of it, a blanket below and a pot at the side.
+// The back it lies against is at z = 0, up is +y. rolled: whether the tent is on it.
+export function pack(rolled = true) {
+  const b = new Shape(),
+    SACK = [0.155, 0.115, 0.066],
+    FLAP = [0.115, 0.076, 0.042],
+    CLOTH = [0.25, 0.22, 0.155],
+    WOOL = [0.085, 0.09, 0.07],
+    STRAP = [0.07, 0.045, 0.028];
+  const roll = (y, z, r, half, k) => {
+    const N = 9,
+      at = (i, x, q = r) => [x, y + Math.cos((i / N) * 6.2831853) * q, z + Math.sin((i / N) * 6.2831853) * q];
+    for (let i = 0; i < N; i++) {
+      b.face(at(i, -half), at(i, half), at(i + 1, half), k);
+      b.face(at(i, -half), at(i + 1, half), at(i + 1, -half), k);
+      for (const s of [-1, 1]) {
+        const dark = k.map(v => v * 0.55);
+        b.face([s * half, y, z], at(i, s * half, r * 0.55), at(i + 1, s * half, r * 0.55), k);
+        b.face(at(i, s * half, r * 0.55), at(i, s * half), at(i + 1, s * half), dark);
+        b.face(at(i, s * half, r * 0.55), at(i + 1, s * half), at(i + 1, s * half, r * 0.55), dark);
+      }
+      for (const x of [-0.6, 0.6]) {
+        const u = x * half,
+          q = r + 0.007;
+        b.face(at(i, u - 0.014, q), at(i, u + 0.014, q), at(i + 1, u + 0.014, q), STRAP);
+        b.face(at(i, u - 0.014, q), at(i + 1, u + 0.014, q), at(i + 1, u - 0.014, q), STRAP);
+      }
+    }
+  };
+  b.rod([0, -0.25, 0.1], [0, 0.02, 0.115], [0.155, 0.085], [0.17, 0.105], SACK)
+    .rod([0, 0.02, 0.115], [0, 0.17, 0.09], [0.17, 0.105], [0.135, 0.07], SACK)
+    .rod([0, 0.05, 0.12], [0, 0.185, 0.09], [0.176, 0.112], [0.14, 0.076], FLAP)
+    .rod([0, -0.16, 0.115], [0, 0.07, 0.125], [0.02, 0.092], [0.02, 0.112], STRAP);
+  roll(-0.29, 0.1, 0.07, 0.2, WOOL);
+  if (rolled) roll(0.25, 0.075, 0.085, 0.36, CLOTH);
+  b.rod([0.205, -0.2, 0.11], [0.205, -0.09, 0.11], [0.045, 0.05], [0.055, 0.06], IRON);
   return b.done();
 }
 // Its end at the origin, flying along +y. bolt: a short one, for a crossbow.

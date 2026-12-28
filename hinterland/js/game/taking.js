@@ -10,6 +10,7 @@ const LABEL = {
   armour: 'Take the armour',
 };
 
+const MAKE = { fire: 'Light a fire', tent: 'Pitch your tent', any: 'Build' };
 export function taking(g) {
   const { st, sound, sands, woods, roads, cities, here, inside, crowd, craft, errands } = g;
   let hand = null,
@@ -21,7 +22,7 @@ export function taking(g) {
     hand = null;
     const { shot, short } = ARMS[st.sword];
     g.shell.offer('block', shot ? null : 'Block');
-    g.shell.offer('swap', st.arms.length > 1 ? short : null);
+    g.shell.offer('swap', st.arms.length > 1 && !g.life.aboard ? short : null);
     if (inside()) return g.shell.offer('take', null);
     const want = k =>
       k === 'sword'
@@ -87,27 +88,30 @@ export function taking(g) {
       ...cities.filter(here).flatMap(c => c.hands(st)),
       ...craft.hands(st, g.facing()),
       ...errands.hands(st),
+      ...g.life.hands(st),
+      ...g.village.hands(st),
+      ...g.yard.hands(st),
     ])
       if (o.d < best) {
         best = o.d;
         hand = { kind: 'do', label: o.label, act: o.act, stay: o.stay };
       }
-    g.shell.offer(
-      'make',
-      st.bag.wood > 0 &&
-        !crowd.hunted &&
-        (craft.dark() > 0.4 && craft.fire(st.x, st.z) > 11
-          ? 'Light a fire'
-          : craft.dark() > 0.4
-            ? null
-            : 'Build'),
-    );
+    g.shell.offer('make', !g.life.aboard && !crowd.hunted && MAKE[making()]);
     g.shell.offer('take', hand && (hand.label ?? LABEL[hand.kind]));
   }
-  // What the Build button does: after dark a fire at once, by day whatever there is wood for.
+  // What the Build button does: after dark a fire at once, and the tent beside it; by day whatever there is wood for.
+  function making() {
+    const wood = st.bag.wood > 0;
+    if (craft.dark() <= 0.4) return wood || st.tent ? 'any' : null;
+    return wood && craft.fire(st.x, st.z) > 11 ? 'fire' : st.tent ? 'tent' : null;
+  }
   function make() {
-    const l = craft.plans();
-    if (craft.dark() > 0.4) return l[0].why ? g.shell.hint(l[0].why, 4) : l[0].act();
+    const what = making();
+    if (!what) return;
+    if (what !== 'any') {
+      const p = craft.plans().find(q => q.kind === what);
+      return p.why ? g.shell.hint(p.why, 4) : p.act();
+    }
     g.shell.aside(g.plans);
   }
   function pick() {

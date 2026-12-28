@@ -49,6 +49,9 @@ const lone =
       b = o.yaw + a;
     return facing(o.x - Math.sin(b) * d, o.z - Math.cos(b) * d, o.x, o.z, pitch);
   };
+// Standing at a place that looks down on another (tools/lookouts.mjs finds them).
+const over = (x, z, to) => ({ x, z, yaw: Math.atan2(x - to.x, z - to.z), pitch: -0.12 });
+
 export function stops({ st, deer, meeting, sands, woods, cities, roads, errands, cult }) {
   const cart = () => {
       roads.advance();
@@ -82,6 +85,7 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
       'where the lands meet',
       [
         ['The lake, where the roads part', START],
+        ['The lads, on the south shore', () => facing(88.4, 2349, 90, 2332, -0.02)],
         ["A fisherman's hut", lone('fish', o => o.lake.id === 'lake', 2.4, 15)],
         ['The storm circle', () => facing(RING.x - 74, RING.z - 22, RING.x, RING.z, 0.16)],
         [
@@ -122,6 +126,7 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
             [`${c.title}, the armoury`, 'armoury'],
           ].map(([n, k]) => [n, () => c.front(k)]),
         ),
+        ['A farm that could use a hand', () => errands.go('hire') ?? START()],
         ['Where somebody needs help', () => errands.go() ?? START()],
         ...[
           ['The lost caravan: its owner', 'merchant'],
@@ -130,6 +135,19 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
           ['The lost caravan: somebody with a boot', 'agent'],
           ['The lost caravan: the broken cart', 'wreck'],
         ].map(([n, k]) => [n, () => errands.go('caravan', k)]),
+        ...[
+          ['Bread for the enemy: somebody who bakes at night', 'baker'],
+          ['Bread for the enemy: the captain', 'captain'],
+          ['Bread for the enemy: somebody with a key', 'elder'],
+        ].map(([n, k]) => [n, () => errands.go('bread', k)]),
+        ...[
+          ['Somebody on an errand of their own', undefined],
+          ['Somebody going after stolen goods', 'fetch'],
+          ['Somebody fetching medicine', 'cure'],
+          ['Somebody looking for bread', 'bread'],
+          ['Somebody beaten beside the road', 'hurt'],
+          ['Somebody who has come home', 'home'],
+        ].map(([n, k]) => [n, () => errands.go('doers', k)]),
         ['A cart on the road', cart],
         ['Where a gang lives', lair],
       ],
@@ -167,6 +185,7 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
         ...cult.stops([S.X + SHIRE / 2, S.Z + SHIRE / 2]),
         ['A lake in the forest', lone('fish', o => o.lake.id !== 'lake', 2.4, 15)],
         ["A hunter's cabin", lone('hunt', o => o.trail, 0.5, 11, -0.04)],
+        ['Above Hartholm, on the ridge', () => over(-752, 1332, cities[1].at)],
         ['Where there are deer', () => deer({ x: S.X + SHIRE / 2, z: S.Z + SHIRE / 2, yaw: 0, pitch: 0 })],
         [
           'Where two bands are about to meet',
@@ -591,6 +610,7 @@ export function tour(g) {
     },
     go(LAKES, 'The lake, where the roads part', 0.605, { name: 'Sunset by the lake' }),
     go(LAKES, 'The lake, where the roads part', 0.8, { name: 'Night by the lake' }),
+    go(LAKES, 'The lads, on the south shore', 0.64, { name: 'An evening with the lads' }),
     go(VALE, 'The bridge', 0.02, { name: 'Sunrise in mist', sky: 'misty' }),
     go(VALE, 'Under the aqueduct', 0.25, { name: 'Rain in the valley', sky: 'rain' }),
     go(LAKES, 'The lake, where the roads part', 0.3, {

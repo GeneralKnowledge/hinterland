@@ -94,6 +94,7 @@ export class Wayfarers extends Part {
     this.up = (x, z) => stage.clip.h(x, z);
     this.people = new People(stage, this.homes, { up: this.up, clear: () => true }, { day, max: 64 });
     this.people.more = (add, now) => this.#show(add, now);
+    this.people.friend = o => !!o.net?.gang && this.friendly(o.net.gang);
     this.works = new Works(this.homes, () => g.ledger, g.sample);
     this.works.also = at => this.#standing(at);
   }
@@ -259,6 +260,10 @@ export class Wayfarers extends Part {
         continue;
       }
       p.hides = null;
+      if (p.down) {
+        put(p, men[0], { x: cx, z: cz, yaw: Math.atan2(cx - w.x, cz - w.z), sit: 1, gear: GEAR.none });
+        continue;
+      }
       if (p.camp && p.kind !== 'host') {
         fires.push({ x: cx, y: this.up(cx, cz), z: cz });
         men.forEach((m, i) => {
@@ -365,6 +370,7 @@ export class Wayfarers extends Part {
               continue;
             }
             p.folk = N.side;
+            if (this.engaged?.(id)) continue; // sitting down to eat (hire.js)
             const k = Math.floor(day / 0.05 + hash(id, 4, 972)),
               u = 1.2 + 8 * hash(id, k, 974),
               v = -8 + 14 * hash(k, id, 974),
@@ -735,6 +741,10 @@ export class Wayfarers extends Part {
     go(B, A, b, a);
   }
   // Who goes for the traveller, and who has finished with them.
+  // A gang that has a reason of its own to leave the traveller alone: a promise made on an errand, or because they are one of them.
+  friendly(gang) {
+    return !!(this.pals?.(gang) || this.g.life?.pals(gang));
+  }
   #watch(dt, st) {
     const day = this.g.date(),
       { people, trade, world } = this,
@@ -752,7 +762,7 @@ export class Wayfarers extends Part {
         E = this.busy.get(p.id);
       let go = false;
       if (p.gang) {
-        const friend = v > 0.25 || this.pals?.(p.gang);
+        const friend = v > 0.25 || this.friendly(p.gang);
         go =
           !friend &&
           d <
@@ -857,6 +867,7 @@ export class Wayfarers extends Part {
           o.p.folk !== 'gang' &&
           !o.dead &&
           !o.fray &&
+          !o.net?.own &&
           this.opinion(o.p.folk) > -0.4
         )
           if (Math.hypot(o.x - st.x, o.z - st.z) < 3)
@@ -879,9 +890,10 @@ export class Wayfarers extends Part {
         )
           add({ x: o.x, z: o.z }, 'Take back what they stole', () => {
             this.gain(G.hoard, G.loot);
+            const had = G.hoard;
             G.hoard = {};
             G.loot = 0;
-            this.onHoard?.(G);
+            this.onHoard?.(G, had);
           });
       }
     }
@@ -908,8 +920,10 @@ export class Wayfarers extends Part {
 
   // ---- what they say
   #say(o, n) {
-    const kept = o.p.keeps && this.keeper?.(o, n);
+    const kept = (o.p.keeps || o.net?.kind === 'walker') && this.keeper?.(o, n);
     if (kept) return kept;
+    const own = o.net && this.g.life?.says(o.p, n, o.net);
+    if (own) return own;
     if (!o.net) return 'Fair walking to you.';
     const p = o.net,
       { trade } = this,
@@ -996,6 +1010,13 @@ export class Wayfarers extends Part {
             'left empty',
             'settled',
             'goods returned',
+            'bread given',
+            'came home',
+            'joined them',
+            'burnt',
+            'opened its gate',
+            'taken away',
+            'never came back',
             'goods sold',
             'blamed',
             'plot shown',

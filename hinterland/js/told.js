@@ -58,6 +58,8 @@ export function told(e, name, when) {
       return up(`${by} killed ${e.name}, who worked at ${to}.`);
     case 'helped':
       return up(`${by} fought beside ${to}.`);
+    case 'worked':
+      return `${when}, you cut barley with ${e.name} for a bowl of soup.`;
     case 'fed':
       return up(`${by} brought food to ${to} when there was none.`);
     case 'bad harvest':
@@ -102,6 +104,50 @@ export function told(e, name, when) {
       return up(`${e.n} marched out of ${by}, for ${name(e.node)}.`);
     case 'goods returned':
       return up(`${by} brought ${to} the ${e.what} it had lost${e.half ? ', or half of it' : ''}.`);
+    case 'opened its gate':
+      return up(`${by} was hungry, and opened its gate to ${to}.`);
+    case 'informed on':
+      return up(`you said ${e.name}'s name to somebody who wrote it down.`);
+    case 'taken away':
+      return up(`${e.name}, who baked in ${to}, was taken away for sending bread to ${name(e.node)}.`);
+    case 'burnt':
+      return up(`the men of ${by} burnt ${to}.`);
+    case 'foraged':
+      return up(`the men of ${by} took all there was at ${to}.`);
+    case 'set out':
+      return up(
+        `${e.name} left ${name(e.by)} ${{ fetch: 'to get back what was stolen', bread: `to ask for bread in ${name(e.to)}`, plea: `to complain in ${name(e.to)}`, cure: 'to fetch medicine' }[e.what]}.`,
+      );
+    case 'fetched':
+      return up(`${e.name} of ${name(e.by)} crept into the camp of ${name(e.from)} and took the ${{ food: 'grain', wood: 'timber', wares: 'cloth and pots' }[e.what] ?? e.what} back.`); // prettier-ignore
+    case 'bread given':
+      return up(`${by} gave ${e.name} bread for ${to}${e.war ? ', in the middle of the war' : ''}.`);
+    case 'bread stolen':
+      return up(`${e.name} of ${name(e.by)} took a sack of grain from ${to}.`);
+    case 'heard':
+      return up(`${e.who ?? by} listened to ${e.name} of ${to}, and promised guards for the road.`);
+    case 'not heard':
+      return up(`${e.name} of ${to} walked all the way to ${name(e.by)}, and nobody there listened.`);
+    case 'came home':
+      return up(`${e.name} came home to ${name(e.by)} with the ${{ food: 'grain', wood: 'timber', wares: 'cloth and pots' }[e.what] ?? e.what}.`); // prettier-ignore
+    case 'came home empty':
+      return up(`${e.name} came home to ${name(e.by)} with nothing.`);
+    case 'got well':
+      return up(`${e.who} in ${to} got well. ${e.by === 'you' ? 'You' : e.name} brought the medicine.`);
+    case 'died waiting':
+      return up(`${e.name} died in ${to}. ${e.of} had gone for medicine.`);
+    case 'waylaid':
+      return up(`${e.name} of ${to} was robbed on the road by ${by}, and left sitting there.`);
+    case 'joined them':
+      return up(`${e.name} left ${name(e.by)} to get something back from ${to}, and stayed with them.`);
+    case 'never came back':
+      return up(
+        e.by
+          ? `${e.name} of ${to} was killed by ${by}, on an errand for the town.`
+          : `${e.name} left ${to} on an errand, and never came back.`,
+      );
+    case 'promise broken':
+      return up(`you told ${e.name} of ${to} that you would see to it, and did not.`);
     case 'goods sold':
       return up(`${e.what} with the marks of ${to} on it was sold in ${name(e.node)}.`);
     case 'blamed':

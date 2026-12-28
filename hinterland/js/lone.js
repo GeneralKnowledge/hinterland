@@ -57,10 +57,28 @@ function shore(l, a, k, taken) {
 }
 const first = { ...LAKE, id: 'lake' };
 let round = null;
+// Two friends who came to the south shore with an axe and a kettle: lads.js has their story.
+const LADS = { x: 90, z: 2340 };
 export const byLake = () => {
   if (!round) {
     first.y = LAKE.y;
     round = [];
+    const y = ask.ground(LADS.x, LADS.z);
+    round.push({
+      id: 'lads',
+      kind: 'lads',
+      ...LADS,
+      y,
+      yaw: 0,
+      shore: 6.6,
+      level: LAKE.y,
+      lake: first,
+      k: 7,
+      clear: 21,
+      trod: 4.5,
+      flat: 0,
+      trail: null,
+    });
     for (const [k, a] of [-0.62, 2.35, 3.5, 1.05].entries()) {
       const o = shore(first, a, k, round);
       if (o) round.push(o);

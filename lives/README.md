@@ -36,6 +36,35 @@ about what they want most. Talk. Those with a post count, judge and appoint. Har
 - **Whoever is caught** is careful for a year, and is not given a post again soon. Whoever was passed over does not ask again for a while.
 - **Making up**: some weeks after words were said, one may go to the other and hold out a hand. It is not always taken. A grudge that nothing feeds fades.
 
+**Since the generator's worlds have farms and silver** the sixth question is on the edge: 45% healed over worlds 1 to 72 (59% over the first 24 before).
+There are more quarrels in those worlds. Nothing was tuned for it.
+
+## Animals
+
+`animals.js`, only where `rest.animals` is set (`animals.begin()`), as Hinterland's village does; the sixty were measured without it. Hens, goats and sheep
+are amounts in what a household holds; a cow is a thing with a name, an owner (`own`) and a keeper (`live`). There are three at the start, two of them with one
+family. They give eggs, milk, cheese, wool and meat, sold to neighbours and in town through the same `take` as everything else. Over six years in six worlds
+three cows became 6 to 23, and there was less hunger and theft than without. If life gets too easy, lower `EGGS` and `MILK` first.
+
+## What wealth brings
+
+`sway.js`, only where `rest.sway` is set, as Hinterland's village does; the sixty were measured without it. A house with more than the others lends to
+those who are short. Whoever owes it, or keeps a cow of its, needs its good will (`needs`), and that counts beside what they feel: when a post is
+given, when somebody is judged, and when the head of such a house stands up and asks for the leader's place. Whoever loses it does not forget.
+Whoever has two cows lets one stand with somebody who has none, and may fetch her back from a house that did not speak for them.
+Watched over 28 villages with cows for six years: somebody stood up in 21 of them, and won about half the time; in some the richest house never led.
+What a noble house over generations would need, in `history/`: debts between households, land and animals that are inherited undivided, a leader's
+place that stays in the family while it can afford it, and marriages between such houses.
+
+## Temptation
+
+`tempt.js`, only after `L.tempt.begin()`, as Hinterland's village calls it. Food stands unwatched and somebody hungry comes by; a key is lost, and
+whoever finds it brings it back or looks behind the door. Need, greed, duty, what they feel for the owner, how many eyes there are and what they
+would lose decide, so the same person may do it one week and not the next. Every theft, also the traveller's,
+goes through `L.takes`: whoever saw it knows, the robbed guess, and gossip, verdicts and grudges follow as for any other wrong.
+Each leaves a trace, and those at home may wonder. Ten days later somebody besides the thief had it right in 179 of 193 cases, and in 105 somebody
+blamed the wrong person. Watched over 12 villages for six years: two to five thefts a year among 40 to 55 people, most of the food by people who were short of it.
+
 ## Good enough?
 
 An ordinary community in which exceptional things matter, not a peaceful one (Reuben). The limits were set before the first run. 60 worlds of three years, 28 December 2026:

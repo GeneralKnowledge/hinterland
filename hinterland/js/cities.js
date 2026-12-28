@@ -1,0 +1,330 @@
+// The two great cities as they lie on the ground: their plan (base/townplan.js), what fills it (base/townfill.js), how high every place in them is,
+// and the ways through them as one net. map.js founds them, because it knows the land; everybody else asks here where something is:
+// cities.meridian.place('armoury'). Everything is in metres from the middle of a city, x to the east and z to the south.
+import { smooth } from 'base/random.js';
+import { TownPlan, along, beside, long } from 'base/townplan.js';
+import { TownFill, HALF } from 'base/townfill.js';
+
+const { min, max, hypot, floor, round, abs } = Math,
+  STEP = 3, // metres between two heights
+  EDGE = 348, // as far as the plan has a say in how the ground lies
+  SEED = 7,
+  // What is known about each before anybody drew it. roads: the ways other places lie in. The sand has a river bed that is dry all year but for a day or two.
+  KNOWN = {
+    meridian: { roads: [-1.54, 0.11, 1.8, 2.71], water: 'river', dry: true },
+    hartholm: { roads: [0, 1.53], water: 'brook' },
+  };
+export const cities = {};
+
+export class Site {
+  // land(x, z): how high the country is there, on the map, without the city
+  constructor(at, land) {
+    this.id = at.id;
+    this.at = at;
+    // the country round it, carried inwards: whatever hump lay in the middle is not known any more
+    const ring = [];
+    for (let x = -340; x <= 340; x += 20)
+      for (let z = -340; z <= 340; z += 20) {
+        const r = hypot(x, z);
+        if (r > 250 && r < 340) ring.push([x, z, land(at.x + x, at.z + z)]);
+      }
+    const mean = ring.reduce((s, p) => s + p[2], 0) / ring.length;
+    at.y = mean;
+    const grid = new Map(),
+      far = (x, z) => {
+        const k = round(x / 12) * 4096 + round(z / 12);
+        let v = grid.get(k);
+        if (v === undefined) {
+          const X = round(x / 12) * 12,
+            Z = round(z / 12) * 12;
+          let s = 0,
+            w = 0;
+          for (const p of ring) {
+            const k = 1 / ((p[0] - X) ** 2 + (p[1] - Z) ** 2 + 400) ** 1.2;
+            s += k * (p[2] - mean);
+            w += k;
+          }
+          grid.set(k, (v = s / w));
+        }
+        return v;
+      },
+      wide = (x, z) => {
+        // between the corners of a square of 12 m
+        const i = floor(x / 12) * 12,
+          j = floor(z / 12) * 12,
+          u = (x - i) / 12,
+          v = (z - j) / 12;
+        return (
+          (far(i, j) * (1 - u) + far(i + 12, j) * u) * (1 - v) +
+          (far(i, j + 12) * (1 - u) + far(i + 12, j + 12) * u) * v
+        );
+      };
+    this.plan = new TownPlan(at.id, SEED, { ...KNOWN[at.id], land: wide });
+    // every height once
+    const n = (this.n = 2 * Math.ceil((EDGE + 6) / STEP) + 1),
+      h = (this.high = new Float32Array(n * n)),
+      o = (this.out = new Float32Array(n * n)), // how far outside its edge, 0 inside
+      half = (n - 1) / 2,
+      loop = [...this.plan.line, this.plan.line[0]];
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        const x = (i - half) * STEP,
+          z = (j - half) * STEP;
+        h[j * n + i] = this.plan.ground(x, z);
+        o[j * n + i] = this.plan.inside(x, z) ? 0 : beside(loop, x, z)[0];
+      }
+  }
+  #read(l, x, z) {
+    const { n } = this,
+      half = (n - 1) / 2,
+      a = min(n - 1.001, max(0, x / STEP + half)),
+      b = min(n - 1.001, max(0, z / STEP + half)),
+      i = floor(a),
+      j = floor(b),
+      u = a - i,
+      v = b - j,
+      k = j * n + i;
+    return (l[k] * (1 - u) + l[k + 1] * u) * (1 - v) + (l[k + n] * (1 - u) + l[k + n + 1] * u) * v;
+  }
+  // How high it is to stand there, above the level of the city.
+  y(x, z) {
+    return this.#read(this.high, x, z);
+  }
+  // How many metres outside the edge of the city, 0 inside it.
+  outside(x, z) {
+    return this.#read(this.out, x, z);
+  }
+  // How much the plan has a say there: 1 as far as its edge and a little beyond, then less and less. A river bed goes on for a while.
+  own(x, z) {
+    const r = max(abs(x), abs(z));
+    if (r > EDGE) return 0;
+    return (1 - smooth(8, 85, this.outside(x, z))) * (1 - smooth(EDGE - 40, EDGE, r));
+  }
+  get fill() {
+    return (this.filled ??= new TownFill(this.plan));
+  }
+  get net() {
+    return (this.knots ??= new Net(this));
+  }
+  get places() {
+    return this.plan.places;
+  }
+  place(kind) {
+    return this.plan.place(kind);
+  }
+  // From a place's own frame to the city's: x to its left as one looks out of its door, z out of the door.
+  from(p, x, z) {
+    const c = Math.cos(p.yaw),
+      s = Math.sin(p.yaw);
+    return [p.x + x * c + z * s, p.z - x * s + z * c];
+  }
+}
+export function found(at, land) {
+  return (cities[at.id] = new Site(at, land));
+}
+
+// ------------------------------------------------------------------ the ways
+// Every way of a city as one net. way(a, b): the shortest way on foot from one place to another, as points.
+export class Net {
+  constructor({ plan, fill }) {
+    const lines = [
+        ...plan.ways.map(w => ({ ...w, half: HALF[w.kind] })),
+        ...fill.alleys.map(w => ({ ...w, half: HALF.alley })),
+      ],
+      knots = (this.knots = []),
+      by = new Map(),
+      // two ways that come within a step of each other are joined
+      knot = (x, z, half) => {
+        const i = round(x / 1.2),
+          j = round(z / 1.2);
+        for (let a = -1; a < 2; a++)
+          for (let b = -1; b < 2; b++) {
+            const k = by.get((i + a) * 4096 + j + b);
+            if (k !== undefined && hypot(knots[k].x - x, knots[k].z - z) < 1.1) {
+              knots[k].half = max(knots[k].half, half);
+              return k;
+            }
+          }
+        by.set(i * 4096 + j, knots.length);
+        knots.push({ x, z, half, to: [] });
+        return knots.length - 1;
+      },
+      join = (a, b) => {
+        if (a === b || knots[a].to.some(t => t[0] === b)) return;
+        const d = hypot(knots[a].x - knots[b].x, knots[a].z - knots[b].z);
+        knots[a].to.push([b, d]);
+        knots[b].to.push([a, d]);
+      };
+    this.lines = lines;
+    for (const w of lines) {
+      const L = long(w.pts),
+        n = max(1, round(L / 3));
+      let was = -1;
+      for (let i = 0; i <= n; i++) {
+        const [x, z] = along(w.pts, (i / n) * L);
+        if (hypot(x, z) > 340) {
+          was = -1;
+          continue;
+        }
+        const k = knot(x, z, w.half);
+        if (was >= 0) join(was, k);
+        was = k;
+      }
+      // where it begins and ends it meets another, which may have its knots elsewhere
+      for (const p of [w.pts[0], w.pts.at(-1)])
+        if (hypot(...p) < 330) {
+          const k = knot(...p, w.half),
+            near = knots
+              .map((q, i) => [hypot(q.x - p[0], q.z - p[1]), i])
+              .filter(([d, i]) => i !== k && d < 3.4)
+              .sort((a, b) => a[0] - b[0]);
+          for (const [, i] of near.slice(0, 2)) join(k, i);
+        }
+    }
+    // a market is a way everywhere
+    for (const p of plan.places)
+      if (p.out) {
+        const m = knot(p.x, p.z, 4);
+        knots.forEach((q, i) => {
+          if (i !== m && within(p.out, q.x, q.z, 1.5)) join(m, i);
+        });
+        if (!knots[m].to.length) {
+          const near = knots.map((q, i) => [hypot(q.x - p.x, q.z - p.z), i]).sort((a, b) => a[0] - b[0]);
+          for (const [, i] of near.slice(1, 4)) join(m, i);
+        }
+      }
+    // only what hangs together counts
+    let best = [];
+    const seen = new Set();
+    for (let i = 0; i < knots.length; i++) {
+      if (seen.has(i)) continue;
+      const l = [i];
+      seen.add(i);
+      for (const k of l) for (const [t] of knots[k].to) if (!seen.has(t)) (seen.add(t), l.push(t));
+      if (l.length > best.length) best = l;
+    }
+    this.main = new Set(best);
+    // where to look for the nearest
+    this.cells = new Map();
+    for (const k of best) {
+      const c = this.#cell(knots[k].x, knots[k].z);
+      if (!this.cells.has(c)) this.cells.set(c, []);
+      this.cells.get(c).push(k);
+    }
+    this.trees = new Map();
+  }
+  #cell(x, z) {
+    return floor(x / 12) * 1000 + floor(z / 12);
+  }
+  // The nearest place on a way: the number of its knot.
+  near(x, z) {
+    let b = -1,
+      d = 1e9;
+    for (let R = 1; b < 0 && R < 60; R *= 3)
+      for (let i = -R; i <= R; i++)
+        for (let j = -R; j <= R; j++)
+          for (const k of this.cells.get(this.#cell(x + i * 12, z + j * 12)) ?? []) {
+            const q = this.knots[k],
+              e = hypot(q.x - x, q.z - z);
+            if (e < d) ((d = e), (b = k));
+          }
+    return b;
+  }
+  // From every knot the next one on the way to this one. People go to the same places again and again.
+  #tree(to) {
+    let t = this.trees.get(to);
+    if (t) {
+      this.trees.delete(to); // the last used is the last to go
+      this.trees.set(to, t);
+      return t;
+    }
+    const { knots } = this,
+      far = new Float64Array(knots.length).fill(1e9),
+      on = new Int16Array(knots.length).fill(-1),
+      heap = [];
+    far[to] = 0;
+    const push = (d, k) => {
+        let i = heap.push([d, k]) - 1;
+        const e = heap[i];
+        while (i) {
+          const p = (i - 1) >> 1;
+          if (heap[p][0] <= d) break;
+          heap[i] = heap[p];
+          i = p;
+        }
+        heap[i] = e;
+      },
+      pop = () => {
+        const top = heap[0],
+          e = heap.pop();
+        if (heap.length) {
+          let i = 0;
+          for (;;) {
+            let c = 2 * i + 1;
+            if (c >= heap.length) break;
+            if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++;
+            if (heap[c][0] >= e[0]) break;
+            heap[i] = heap[c];
+            i = c;
+          }
+          heap[i] = e;
+        }
+        return top;
+      };
+    push(0, to);
+    while (heap.length) {
+      const [d, k] = pop();
+      if (d > far[k]) continue;
+      for (const [j, l] of knots[k].to) {
+        // whoever can choose takes the wider way
+        const e = d + l * (knots[j].half < 1 ? 1.35 : 1);
+        if (e < far[j] - 1e-4) {
+          far[j] = e;
+          on[j] = k;
+          push(e, j);
+        }
+      }
+    }
+    t = { far, on };
+    this.trees.set(to, t);
+    if (this.trees.size > 220) this.trees.delete(this.trees.keys().next().value);
+    return t;
+  }
+  // side: -1 to 1, how far to one side of the way somebody keeps, seen the way they go. Gives points between a and b, without either.
+  way(a, b, side = 0) {
+    const s = this.near(...a),
+      e = this.near(...b),
+      { on } = this.#tree(e),
+      l = [];
+    for (let k = s, n = 0; k >= 0 && n < 900; k = on[k], n++) {
+      l.push(k);
+      if (k === e) break;
+    }
+    if (l.at(-1) !== e) return [];
+    const q = l.map(k => this.knots[k]);
+    // nobody goes back a step to get onto the way
+    if (q.length > 1 && hypot(q[1].x - a[0], q[1].z - a[1]) < hypot(q[1].x - q[0].x, q[1].z - q[0].z))
+      q.shift();
+    if (q.length > 1 && hypot(q.at(-2).x - b[0], q.at(-2).z - b[1]) < hypot(q.at(-2).x - q.at(-1).x, q.at(-2).z - q.at(-1).z)) q.pop(); // prettier-ignore
+    if (!side) return q.map(p => [p.x, p.z]);
+    return q.map((p, i) => {
+      const u = q[max(0, i - 1)],
+        v = q[min(q.length - 1, i + 1)],
+        dx = v.x - u.x,
+        dz = v.z - u.z,
+        d = hypot(dx, dz) || 1,
+        w = side * max(0, p.half - 0.45);
+      return [p.x - (dz / d) * w, p.z + (dx / d) * w];
+    });
+  }
+}
+export function within(l, x, z, by = 0) {
+  let k = false;
+  for (let i = 0, j = l.length - 1; i < l.length; j = i++)
+    if (
+      l[i][1] > z !== l[j][1] > z &&
+      x < ((l[j][0] - l[i][0]) * (z - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]
+    )
+      k = !k;
+  return k || (by > 0 && beside([...l, l[0]], x, z)[0] < by);
+}

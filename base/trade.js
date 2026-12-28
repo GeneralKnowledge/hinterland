@@ -660,6 +660,7 @@ export class Trade {
       if (!lying && us > them * 1.6 && d < 45) this.fight(g, o);
       return;
     }
+    if (this.gang(g.gang)?.spares?.includes(o.homeward ? o.to : o.from)) return; // somebody asked them not to
     if (d < 42 && (lying || !g.homeward) && us > them * 0.75) this.fight(g, o);
   }
   // Two companies of different cities, each with its own opinion of the other.
@@ -1037,7 +1038,12 @@ export class Trade {
       }
     }
     if (!best) return;
-    const [i, m, q] = best,
+    this.raid(g, best[0], best[1]);
+  }
+  // A gang goes out to lie in wait beside road i, m metres along it.
+  raid(g, i, m) {
+    if (s_party(this.s, g)) return null;
+    const q = this.on(i, m),
       a = this.on(i, m + 2),
       dx = a.x - q.x,
       dz = a.z - q.z,
@@ -1056,6 +1062,48 @@ export class Trade {
       },
     );
     if (p) p.from = null;
+    return p;
+  }
+  // The carts on the road now that a gang could be waiting for, if it left at once: [{ p, i, m, x, z, d: how far from its camp, in: steps until then }]
+  passing(g, far = 1250) {
+    const l = [];
+    for (const p of this.s.parties) {
+      if (p.kind !== 'cart' || p.fight || !p.legs || p.goal) continue;
+      let gone = 0,
+        best = null;
+      for (let k = p.leg; k < p.legs.length; k++) {
+        const [i, on] = p.legs[k],
+          w = this.ways[i],
+          from = k === p.leg ? p.gone : 0;
+        for (let u = from + 40; u < w.long; u += 50) {
+          const m = on ? u : w.long - u,
+            q = this.on(i, m),
+            d = D(q, g),
+            wait = (gone + u - from) / 24 + p.wait,
+            n = this.nearNode(q);
+          if (d > far || wait < d / 29 + 3 || wait > d / 29 + 50) continue;
+          if (n && D(n, q) < (n.kind === 'city' ? 420 : 170)) continue;
+          if (!best || d < best.d) best = { p, i, m, ...q, d, in: wait };
+        }
+        gone += w.long - from;
+      }
+      if (best) l.push(best);
+    }
+    return l.sort((a, b) => a.d - b.d);
+  }
+  // A gang packs up and makes its fire somewhere else. False if there is nowhere, or they are out.
+  shift(g) {
+    if (s_party(this.s, g)) return false;
+    const l = this.set.lairs
+      .filter(
+        ([x, z]) =>
+          Math.hypot(x - g.x, z - g.z) > 400 &&
+          this.s.gangs.every(o => o === g || Math.hypot(o.x - x, o.z - z) > 500),
+      )
+      .sort((a, b) => Math.hypot(a[0] - g.x, a[1] - g.z) - Math.hypot(b[0] - g.x, b[1] - g.z))[0];
+    if (!l) return false;
+    [g.x, g.z] = l;
+    return true;
   }
 
   // ---------------------------------------------------------------- once a day

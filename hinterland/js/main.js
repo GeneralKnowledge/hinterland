@@ -61,6 +61,7 @@ import { menu } from './game/menu.js';
 import { pages } from './game/pages.js';
 import { news } from './game/news.js';
 import { Wild } from './wild.js';
+import { Watch } from './watch.js';
 import { saving } from './game/saving.js';
 
 // ------------------------------------------------------------------ the traveller, the ground and the sky
@@ -201,6 +202,8 @@ join(g, saving(g));
 // Others who are playing, where a server gave out this page (server/server.mjs); otherwise null.
 join(g, { friends: Friends.wanted() ? new Friends(g) : null });
 
+join(g, { watch: new Watch(g) }); // looking on, without playing
+
 // ------------------------------------------------------------------ the tests that can be started from the menu
 const { shell, inside, quality, keep } = g,
   bench = new Bench({ stage, update: g.update, draw: g.draw, keep, scenes: scenes(g) }),
@@ -312,8 +315,13 @@ async function begin() {
     },
     onHome: () => g.visit(g.life.now?.start()),
   });
+  g.watch.open();
   if (!window.BASE_TEST)
     stage.run(dt => {
+      if (g.watch.on) {
+        g.watch.frame(dt);
+        return true;
+      }
       if (!shell.paused) {
         g.update(dt);
         g.draw(false);

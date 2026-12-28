@@ -71,6 +71,7 @@ export function pages(g) {
             },
           ],
         });
+      if (g.creed.mine) l.push({ act: ['What you preach', () => g.creed.open()] });
       const own = g.life.notes();
       if (own.length) l.unshift({ head: 'Your life' }, ...own.map(text => ({ text })));
       const asked = errands.notes();

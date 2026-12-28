@@ -45,6 +45,10 @@ is never on the map and nothing says where it is.
 - `js/lads.js` is Dag and Fenn, two friends on the south shore of the lake. What stands there follows from how many days they have been there
   (`after`), what they do from the hour; nothing of it is saved. `lads.direct` lets a film ask for a moment. Their film is `film/lads.js`, its music
   `film/lads_sound.py`; `tools/film.mjs` takes it.
+- `js/cinema.js` (`g.cinema`, `g.films`) plays films live in the game: `js/films.js` lists them, `film/<name>.js` holds the shots, `film/sound/` their finished
+  sound (`tools/film-sound.mjs`). The sound leads and the picture follows. The game is set aside with `keep()` and comes back as it was; whoever was indoors
+  stands at the door. `tools/films.mjs` plays them as somebody would and checks both. `tools/film.mjs name live=1 look=2 size=390x844` shows stills as a phone has them;
+  a shot may have `tall: { ... }` for what is different upright. No video files are made any more (Reuben, 28 December 2026).
 - `js/lone.js` says where fishermen, hunters, charcoal burners and millers live, and clears the ground and treads the paths there. `js/loners.js` is who they are and
   what they do all day: `where(e, i, day)` follows from the hour alone. Whoever is killed stays dead (`killed alone` in the ledger), and somebody else moves in 45 days later.
 - `js/millpond.js` finds the stretch of brook where a watermill can stand and shapes its ground: the bank, the pond, the way the water goes on.

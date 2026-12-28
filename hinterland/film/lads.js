@@ -68,7 +68,7 @@ export const shots = [
     ...lads(3, (i, t) =>
       i
         ? walk([12, 6], [2, 1.5], t / 8, 'carry')
-        : { x: P.chop[0] - 0.45, z: P.chop[1] + 0.85, yaw: -0.49, do: 'split', time: t + 1.45 },
+        : { x: P.chop[0] - 0.45, z: P.chop[1] + 0.85, yaw: -0.49, do: 'split', time: t + 1.41 },
     ),
     name: 'split',
     seconds: 3.4,
@@ -104,7 +104,7 @@ export const shots = [
       t => 1 + 12.05 * min(1, t / 6.6),
       (i, t) => {
         const n = floor(t * 1.9 + i * 0.5),
-          k = (n * 3 + i * 2) % 5,
+          k = (n * 3 + i) % 5, // never both at the same place
           done = t > 6.5,
           [x, z] = done ? cab(-0.2 + i * 0.95, -3.7) : cab(-2.2 + k * 1.1, -3.05);
         return {
@@ -135,7 +135,7 @@ export const shots = [
     stop: 1.8,
     pull: [0.5, 0.72],
     cam: [
-      { at: [1.75, 0.95, -1.5], look: [0.4, 0.7, 0], fov: 23, focus: [0.5, 0.72, -0.15] },
+      { at: [1.75, 0.95, -1.5], look: [0.36, 0.82, 0.05], fov: 26, focus: [0.5, 0.72, -0.15] },
       { at: [1.35, 1.12, -1.9], look: [0.05, 0.92, 0.2], fov: 25, focus: [-0.45, 1.2, 0.25] },
     ],
   },
@@ -145,7 +145,7 @@ export const shots = [
         ? { x: on(0)[0] + 0.45, z: -14.35, yaw: 0, seat: 'pier', pier: true, do: t > 2.4 ? 'laugh' : 'sit' }
         : {
             x: on(0)[0] - 0.42,
-            z: t > 2 ? -13.9 : -14.35,
+            z: -14.35 + 0.45 * min(1, Math.max(0, t - 2) / 0.45),
             yaw: 0,
             seat: 'pier',
             pier: true,
@@ -157,8 +157,8 @@ export const shots = [
     T: 0.575,
     stop: 2.8,
     cam: [
-      { at: [-9.8, 0.05, -17.8], look: [-5.4, 0.45, -14.6], fov: 29 },
-      { at: [-8.8, 0.35, -18.6], look: [-5.4, 0.75, -14.7], fov: 30 },
+      { at: [-10.6, 0.1, -18.3], look: [-5.9, 0.5, -14.9], fov: 34 },
+      { at: [-9.6, 0.4, -19.4], look: [-5.8, 0.85, -14.9], fov: 35 },
     ],
   },
   {
@@ -240,7 +240,7 @@ export const shots = [
     ...lads(14.6, (i, t) =>
       t < 2.7
         ? log(i, 'cheers', { time: t + 0.1, laugh: 0.3 + 0.5 * min(1, t) })
-        : log(i, 'drink', { time: 1.0 - 2.3 * i + Math.max(0, t - 2.7 - 0.6 * i), laugh: 0.3 }),
+        : log(i, 'drink', { time: 1.1 + Math.max(0, t - 2.7 - 0.6 * i), laugh: 0.3 }),
     ),
     name: 'cheers',
     seconds: 5.5,
@@ -290,7 +290,15 @@ export const shots = [
   },
 ];
 // The name comes up over the last of the night (the film is 72.4 s long) and outlasts the picture by a moment.
-const name =
-  "drawtext=font='Liberation Serif':text='T H E   L A D S':fontsize=h/9:fontcolor=0xf4ead2:x=(w-tw)/2:y=h*.42:" +
-  "alpha='min(clip((t-67.4)/1.4,0,1),clip((72.3-t)/.5,0,1))'";
-export const cut = { fade: { evening: 0.6, lights: 0.8 }, in: 1, out: 1.6, grade: name };
+export const cut = {
+  fade: { evening: 0.6, lights: 0.8 },
+  in: 1,
+  out: 1.6,
+  words: [{ text: 'The Lads', size: 0.111, y: 0.42, from: 67.4, to: 72.3, in: 1.4, out: 0.5 }],
+};
+export const title = 'The Lads';
+export const sound = () => import('./sound/lads.js');
+export const credits = [
+  'Guitar, fiddle and cello: recordings from tonejs-instruments by Nicholaus P. Brosowsky, CC BY 3.0, tuned and filtered',
+  'Sounds: Kenney and authors on OpenGameArt and Freesound, CC0',
+];

@@ -52,6 +52,15 @@ go out in the dark: two nights in three* to a field, otherwise to the floor of t
 of summer. They keep out of people's way. That a sow with young stands and warns before she comes, and that one charge never kills anybody in good health, are Claude's choices*. A boar has 9 of meat, a fox 1; a sounder that has
 been killed stays away for a year*, a fox's earth is empty for half a year* (`st.book.wild.rovers`).
 
+## Herons and vultures
+
+A heron stands motionless in the shallows or wades slowly, and stabs at fish and frogs; in flight its neck is bent and its legs trail. On the lake it goes to where the shoals are near the
+bank*, so whoever fishes can go by it. It is up and away when somebody is within some 25 m*. At night it sits in a tree.
+
+Vultures leave their rocks when the air rises from the warm ground, spread out and search; when one goes down, the others come too. Here a dozen* hang over the dry lands from an hour after sunrise until
+well before sunset*, gather over a dead animal, come down one by one and leave only bones after some minutes*. An old gazelle dies about one night in five* at each oasis, without the herd growing smaller.
+There are no crows where there are vultures*.
+
 ## The year
 
 `base/foliage.js` says how far on the year is, and everything green is drawn by it. A year is 96 days.
@@ -76,4 +85,6 @@ been killed stays away for a year*, a fox's earth is empty for half a year* (`st
 [Red fox: earths](https://www.wildlifeonline.me.uk/animals/article/red-fox-dens-earths-resting-sites) ·
 [Red fox: hunting](https://www.wildlifeonline.me.uk/animals/article/red-fox-diet-hunting-strategies-behaviour) ·
 [Wild boar](https://www.wildlifeonline.me.uk/animals/species/wild-boar) ·
+[Grey heron](https://www.countryfile.com/animal-facts/birds/heron-facts) ·
+[Griffon vulture](https://www.ebsco.com/research-starters/zoology/griffon-vulture) ·
 [Trees' small habitats](https://woodlandtrust.org.uk/trees-woods-and-wildlife/habitats/microhabitats/)

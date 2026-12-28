@@ -214,6 +214,7 @@ join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the 
 join(g, pages(g));
 join(g, { life: new Life(g) });
 join(g, { wild: new Wild(g) });
+g.wild.troubles = g.needs.troubled;
 join(g, { outcasts: new Outcasts(g) }); // those who were sent away, at their fires
 join(g, { law: new Law(g) }); // what is known against the traveller, and what is done about it
 news(g);

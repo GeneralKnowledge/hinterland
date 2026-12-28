@@ -224,6 +224,32 @@ export function told(e, name, when) {
       return up(`${e.name}, who lived in the forest, was caught stealing in ${by}.`);
     case 'came in from the wild':
       return up(`${e.name} came home to ${to} out of the forest.`);
+    case 'held':
+      return up(
+        `in ${by} they caught ${e.name}, one of ${to}, in the barn, and did not know what to do next.`,
+      );
+    case 'let go':
+      return up(`${by} let ${e.name} go back to ${to}. The fence is mended.`);
+    case 'died out there':
+      return up(`${e.name}, who lived with ${by}, lay in the forest and was not found in time.`);
+    case 'brought back':
+      return up(`${by} brought ${e.name} back to ${to}.`);
+    case 'child returned':
+      return up(`somebody from ${by} brought ${e.name}, a child who had strayed, back to ${to}.`);
+    case 'child fetched':
+      return up(`${by} came to ${to} at night to fetch a child, ${e.name}, and broke nothing.`);
+    case 'child kept':
+      return up(`${e.name}, a child of ${to}, is growing up in ${by}, in a bed.`);
+    case 'friends':
+      return up(`${e.name} of ${by} brought a child back to ${to}, and has gone out there ever since.`);
+    case 'hides stolen':
+      return up(`somebody from ${by} sold skins that belonged to ${to}.`);
+    case 'driven off':
+      return up(`${to} packed up and went, because of ${by}.`);
+    case 'stood':
+      return up(`people from ${to} went out with torches against ${by}, and came home again.`);
+    case 'terms':
+      return up(`${by} puts out grain for ${to} now, and nobody takes any.`);
     case 'scattered':
       return up(`there is nobody left of ${e.name}.`);
     case 'killed a bear':

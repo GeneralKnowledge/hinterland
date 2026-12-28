@@ -879,7 +879,6 @@ export class Traveller {
         M.mix(A, B, w, act.arms ? UP : legs > 0.5 ? null : UP);
       }
     }
-    this.touch?.(A, M); // whoever moves this body may bend the pose once more: base/doer.js does
     // thrown forward at somebody, arms first
     this.dives = (this.dives ?? 0) + ((this.dive ? 1 : 0) - (this.dives ?? 0)) * (1 - Math.exp(-dt * 16));
     if (this.dives > 0.01) {
@@ -895,6 +894,7 @@ export class Traveller {
       }
     }
     this.jolts?.bend(M, A, dt);
+    this.touch?.(A, M); // whoever moves this body may bend the pose once more: base/doer.js does
     const at = M.write(A, out, 0),
       y = this.yaw,
       c = Math.cos(y),
@@ -1281,7 +1281,8 @@ export class Traveller {
         [add(waist, up, 0.09), 0.146, 0.106],
         [chest, 0.168, 0.118],
         [add(chest, Up, 0.09), 0.172, 0.105],
-        [add(chest, Up, 0.135), 0.13, 0.08],
+        [add(chest, Up, 0.118), 0.162, 0.094],
+        [add(chest, Up, 0.138), 0.125, 0.076],
         [neck, 0.062, 0.062],
         [add(neck, Hu, 0.012), 0.058, 0.06],
         [add(neck, Hu, 0.014), 0.05, 0.052],
@@ -1329,9 +1330,9 @@ export class Traveller {
         [
           [mix(sh, e, -0.2), 0.0005, 0.0005],
           [mix(sh, e, -0.185), 0.026, 0.028],
-          [mix(sh, e, -0.12), 0.049, 0.052],
-          [sh, 0.062, 0.066],
-          [mix(sh, e, 0.5), 0.055, 0.058],
+          [mix(sh, e, -0.11), 0.045, 0.05],
+          [sh, 0.057, 0.063],
+          [mix(sh, e, 0.5), 0.053, 0.057],
           [e, 0.047, 0.05],
           [mix(e, h, 0.4), 0.048, 0.05],
           [mix(e, h, 0.95), 0.052, 0.054],

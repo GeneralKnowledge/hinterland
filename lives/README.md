@@ -65,6 +65,27 @@ goes through `L.takes`: whoever saw it knows, the robbed guess, and gossip, verd
 Each leaves a trace, and those at home may wonder. Ten days later somebody besides the thief had it right in 179 of 193 cases, and in 105 somebody
 blamed the wrong person. Watched over 12 villages for six years: two to five thefts a year among 40 to 55 people, most of the food by people who were short of it.
 
+## What people come to believe
+
+`faith.js`, only after `L.faith.begin()`. There is no list of religions, prophets or wild peoples. There are these rules, and what comes out has its own acts, name and end:
+
+- It is dry for as long as it is dry, from a stream of chance that nothing else touches. A drought costs harvest and makes grain dear. **Whether it rains never
+  depends on what anybody does**, and the world never says who is right.
+- Whoever worries (no rain, somebody ill, a death, a poor field, a lost animal) may try something. If things then get better, some take it for the reason.
+- They tell others. Whether these try it too is a sum: trust in who says it, liking, their own need, how many already do, how often it came true, what it costs.
+  The trust is the one that a debt paid or a promise broken also moves.
+- Being wrong costs trust. The rite then gets stricter or changes, somebody is blamed, or people drop it. Whoever nobody listens to any more may take to the road, and
+  tries elsewhere. In a drought strangers with a claim of their own come by.
+- Enough believers who do it together become a group with a leader, and neighbours give it a name after what they see of it. Groups split, are forbidden, end, or become
+  the custom of the place. One that is pushed out, or wants to be alone, may leave for the wood: at most three in ten of the grown people.
+- Whoever stands out (alone, old, strange ways, was there when somebody died) may be blamed for bad luck, and shunned.
+
+What a rite is made of (acts, whom it is for, when, where, gift, rules, paint, skins) is `base/rites.js`. A new act or wish there is all it takes to get more kinds of
+belief. `node lives/tools/faiths.mjs 1 40 8` watches many villages (a minute), `... tell 8 6` tells one. 40 villages of about 45 people over eight years, with the healer,
+28 December 2026: 12 claims a village, 1.6 groups (none in 6 villages), 50 different names, 0.6 customs, 0.5 people shunned; a group in the wood in 4 villages; 6.4 thefts and
+quarrels a year, 7.8 without any of this. In 12 villages a wandering preacher ended up staying where three or more followed, in 3 of them after giving up on a place before; that
+number moves a lot with every change to the rules (3 to 10), so don't tune by it.
+
 ## Good enough?
 
 An ordinary community in which exceptional things matter, not a peaceful one (Reuben). The limits were set before the first run. 60 worlds of three years, 28 December 2026:

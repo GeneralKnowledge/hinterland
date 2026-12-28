@@ -383,12 +383,12 @@ function sole() {
     );
   return (soles = m.geometry(0.01));
 }
-function limb(leg, rough, loose, seg = 9) {
+function limb(leg, rough, loose, own, seg = 9) {
   // loose: only the hand
   const T = [],
     N = [],
     I = [],
-    G = GIRTH[+leg],
+    G = own?.girth ?? GIRTH[+leg],
     at = t => {
       let i = 1;
       while (i < G.length - 1 && G[i][0] < t) i++;
@@ -413,13 +413,13 @@ function limb(leg, rough, loose, seg = 9) {
         c = a + seg + 1;
       I.push(a, a + 1, c, a + 1, c + 1, c);
     }
-  const h = leg ? sole() : palm(rough),
+  const h = own?.end ?? (leg ? sole() : palm(rough)),
     b = T.length / 4,
     p = h.attributes.position,
     n = h.attributes.normal,
     l = h.attributes.aLook;
   for (let i = 0; i < p.count; i++) {
-    T.push(1 + +leg, p.getX(i), p.getY(i), p.getZ(i));
+    T.push(own ? 1 : 1 + +leg, p.getX(i), p.getY(i), p.getZ(i));
     N.push(n.getX(i), n.getY(i), n.getZ(i), l.getX(i));
   }
   for (const i of h.index.array) I.push(b + i);
@@ -434,9 +434,11 @@ const KEYS = ['iA', 'iB', 'iC', 'iU', 'iF'];
 // Many arms (or legs) at once. In one another's company they cost one drawing. rough: for those seen only from some way off.
 export class Limbs {
   // mat(vertex, fragment, defines): makes the material, so that a game can say where they are lit.
-  constructor(mat, max, { leg = false, rough = false, still = false, loose = false, defines } = {}) {
+  // own: { girth, end } for limbs that are not human: how thick at each place ([[along, radius]], 0 the shoulder, 1 the elbow, 2 the wrist), and
+  // the hand or foot as a geometry from a Mould (wrist at the origin, fingers along +y, bending beyond 0.08; the back of the hand towards +z).
+  constructor(mat, max, { leg = false, rough = false, still = false, loose = false, own, defines } = {}) {
     this.max = max;
-    this.g = limb(leg, rough, loose);
+    this.g = limb(leg, rough, loose, own);
     this.a = {};
     for (const k of KEYS)
       this.g.setAttribute(

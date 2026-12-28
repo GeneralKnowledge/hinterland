@@ -64,6 +64,9 @@ export const LANDS = {
   'kick-front': 0.37,
   'chop-tree': 0.15,
 };
+const LEFT = [PART.armL, PART.foreL, PART.handL],
+  RIGHT = [PART.armR, PART.foreR, PART.handR],
+  TRUNK = [PART.belly, PART.chest].filter(i => i !== undefined);
 
 export class Moves {
   constructor() {
@@ -73,6 +76,7 @@ export class Moves {
     this.d = new Int16Array(b.buffer);
     this.a = new Float64Array(WIDE);
     this.b = new Float64Array(WIDE);
+    this.c = new Float64Array(WIDE);
     this.at = new Float64Array(PARTS * 3);
   }
   has(name) {
@@ -149,6 +153,94 @@ export class Moves {
     }
     return a;
   }
+  // Turns parts about any line [x, y, z] (one long), as seen from the front of the body.
+  spin(a, parts, [ax, ay, az], angle) {
+    const s = Math.sin(angle / 2),
+      w = Math.cos(angle / 2),
+      x = ax * s,
+      y = ay * s,
+      z = az * s;
+    for (const i of parts) {
+      const p = 3 + i * 4,
+        X = a[p],
+        Y = a[p + 1],
+        Z = a[p + 2],
+        W = a[p + 3];
+      a[p] = w * X + x * W + y * Z - z * Y;
+      a[p + 1] = w * Y + y * W + z * X - x * Z;
+      a[p + 2] = w * Z + z * W + x * Y - y * X;
+      a[p + 3] = w * W - x * X - y * Y - z * Z;
+    }
+    return a;
+  }
+  // Points a part somewhere, by weight w: what hangs down at rest goes along down, what lies towards x at rest turns as near to out as it can.
+  point(a, part, down, out, w = 1) {
+    const l = Math.hypot(...down) || 1,
+      Y = down.map(v => -v / l),
+      k = out[0] * Y[0] + out[1] * Y[1] + out[2] * Y[2],
+      X = out.map((v, i) => v - Y[i] * k),
+      m = Math.hypot(...X) || 1;
+    for (let i = 0; i < 3; i++) X[i] /= m;
+    const Z = [X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]],
+      q = turned(X, Y, Z),
+      p = 3 + part * 4,
+      s = a[p] * q[0] + a[p + 1] * q[1] + a[p + 2] * q[2] + a[p + 3] * q[3] < 0 ? -w : w;
+    for (let c = 0; c < 4; c++) a[p + c] = a[p + c] * (1 - w) + q[c] * s;
+    return a;
+  }
+  // An arm bends so that its hand gets to `to`, in the body's own space, or as near as it can. side: 0 left, 1 right; elbow: which way that points.
+  // out, o: where the pose is written to, to find the shoulder; it has to be written once more afterwards.
+  reach(a, side, to, elbow, out, o, w = 1) {
+    this.write(a, out, o);
+    const { at } = this,
+      up = PART.armL + side,
+      low = PART.foreL + side,
+      hand = PART.handL + side,
+      S = [0, 1, 2].map(i => at[up * 3 + i]),
+      A = Math.hypot(...OFF[low]),
+      B = Math.hypot(...OFF[hand]),
+      v = to.map((q, i) => q - S[i]),
+      l = Math.hypot(...v) || 1,
+      d = Math.max(0.12, Math.min(A + B - 0.01, l)),
+      n = v.map(q => q / l),
+      along = (A * A - B * B + d * d) / (2 * d),
+      off = Math.sqrt(Math.max(0, A * A - along * along)),
+      k = elbow[0] * n[0] + elbow[1] * n[1] + elbow[2] * n[2],
+      e = elbow.map((q, i) => q - n[i] * k),
+      m = Math.hypot(...e) || 1,
+      E = n.map((q, i) => q * along + (e[i] / m) * off);
+    this.point(a, up, E, [1, 0, 0], w);
+    for (const i of [low, hand])
+      this.point(
+        a,
+        i,
+        n.map((q, c) => q * d - E[c]),
+        [1, 0, 0],
+        w,
+      );
+  }
+  // Whatever strikes in a recorded blow goes higher, or lower, by turning at the shoulder.
+  raise(a, name, angle) {
+    if (name === 'kick-front') return this.spin(a, [PART.thighL, PART.shinL], [1, 0, 0], angle * 0.6);
+    const both = /two-handed|spear/.test(name);
+    this.spin(a, name === 'punch-jab' ? LEFT : both ? [...LEFT, ...RIGHT] : RIGHT, [1, 0, 0], angle * 0.8);
+    this.spin(a, TRUNK, [1, 0, 0], angle * 0.2);
+  }
+  // Turns a hand so that what it holds, which goes the way -z does at rest, goes along f.
+  along(a, part, f, w = 1) {
+    const l = Math.hypot(...f) || 1,
+      Z = f.map(v => -v / l),
+      m = Math.hypot(Z[0], Z[2]) || 1,
+      X = m > 0.05 ? [Z[2] / m, 0, -Z[0] / m] : [1, 0, 0],
+      Y = [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]];
+    return this.point(
+      a,
+      part,
+      Y.map(v => -v),
+      X,
+      w,
+    );
+  }
   // The pose as what the graphics card wants: for every part a turn and a shift that take it from its place at rest to its place now. level: how far what is
   // in the hand is kept as it is at rest, turned only with the body (a spear held upright). Also leaves in `at` where each joint is.
   write(a, out, o, level = 0) {
@@ -205,6 +297,26 @@ export class Moves {
     );
     return at;
   }
+  // What stands upright in the hand at rest (a spear) goes along way instead. Call it after write().
+  lay(out, o, way) {
+    const l = Math.hypot(...way) || 1,
+      [x, y, z] = way.map(v => v / l),
+      w = Math.sqrt(Math.max(0.0005, (1 + y) / 2)),
+      j = PART.handR * 3,
+      { at } = this;
+    this.#put(
+      out,
+      o + PART.grip * 8,
+      z / (2 * w),
+      0,
+      -x / (2 * w),
+      w,
+      JOINT[PART.handR],
+      at[j],
+      at[j + 1],
+      at[j + 2],
+    );
+  }
   #put(out, q, x, y, z, w, r, X, Y, Z) {
     const tx = 2 * (y * r[2] - z * r[1]),
       ty = 2 * (z * r[0] - x * r[2]),
@@ -237,6 +349,24 @@ export class Moves {
     return { at, rows: rows.length, texture: poses(d, rows.length) };
   }
 }
+// The turn that takes the axes to X, Y and Z.
+function turned(X, Y, Z) {
+  const t = X[0] + Y[1] + Z[2];
+  if (t > 0) {
+    const s = 0.5 / Math.sqrt(t + 1);
+    return [(Y[2] - Z[1]) * s, (Z[0] - X[2]) * s, (X[1] - Y[0]) * s, 0.25 / s];
+  }
+  if (X[0] > Y[1] && X[0] > Z[2]) {
+    const s = 2 * Math.sqrt(1 + X[0] - Y[1] - Z[2]);
+    return [0.25 * s, (Y[0] + X[1]) / s, (Z[0] + X[2]) / s, (Y[2] - Z[1]) / s];
+  }
+  if (Y[1] > Z[2]) {
+    const s = 2 * Math.sqrt(1 + Y[1] - X[0] - Z[2]);
+    return [(Y[0] + X[1]) / s, 0.25 * s, (Z[1] + Y[2]) / s, (Z[0] - X[2]) / s];
+  }
+  const s = 2 * Math.sqrt(1 + Z[2] - X[0] - Y[1]);
+  return [(Z[0] + X[2]) / s, (Z[1] + Y[2]) / s, 0.25 * s, (X[1] - Y[0]) / s];
+}
 export function poses(d, rows) {
   const t = new THREE.DataTexture(d, PARTS * 2, rows, THREE.RGBAFormat, THREE.FloatType);
   t.minFilter = t.magFilter = THREE.NearestFilter;
@@ -249,6 +379,7 @@ export function poses(d, rows) {
 const of = (id, k, list) => list[Math.floor(hash(id, k, 931) * list.length) % list.length],
   SPEAR = 1,
   SWORD = 4,
+  MACE = 5,
   TOOL = 0,
   BASKET = 3;
 const WORK = {
@@ -265,10 +396,30 @@ export function habit(p, v, t) {
     id = p.id,
     tall = p.tall ?? 1,
     bad = (p.p?.health ?? 1) < 0.5;
-  if (p.down) return [of(id, 1, ['death-a', 'death-b', 'death-c', 'death-d']), 1.5, 1, 0];
+  // fall: whether what struck them came from in front, so that they go over backwards, or from behind
+  if (p.down)
+    return [
+      of(
+        id,
+        1,
+        p.fall === 'front'
+          ? ['death-b', 'death-c', 'death-d']
+          : p.fall
+            ? ['death-a']
+            : ['death-a', 'death-b', 'death-c', 'death-d'],
+      ),
+      1.5,
+      1,
+      0,
+    ];
   if (v > 0.25 && !p.rides) {
     // rides: carried along by something, so it is not their legs that move them
     const s = v / tall;
+    // stepping round somebody they face. aside: how much of the way they go is to their right; ahead: how much is forwards
+    if (p.fray === 'fight' && s < 2.3 && !p.lame) {
+      if (Math.abs(p.aside ?? 0) > 0.6) return [p.aside > 0 ? 'strafe-right' : 'strafe-left', s / 0.95, 1, 0];
+      if ((p.ahead ?? 1) < -0.5) return ['walk-backwards', s / CLIPS['walk-backwards'][3], 1, 0];
+    }
     if (s > 2.3) {
       const c = g === SPEAR ? 'polearm-run' : s > 3.4 ? 'sprint' : 'jog',
         k = s / CLIPS[c][3],
@@ -278,7 +429,7 @@ export function habit(p, v, t) {
     const c =
         g === BASKET
           ? 'walk-carry'
-          : bad
+          : bad || p.lame
             ? 'walk-injured'
             : p.act === 'march'
               ? 'walk-formal'
@@ -295,7 +446,7 @@ export function habit(p, v, t) {
     return [
       g === SPEAR
         ? 'polearm-idle'
-        : g === SWORD
+        : g === SWORD || g === MACE
           ? 'idle-sword'
           : g === TOOL
             ? 'one-hand-weapon-idle'
@@ -315,13 +466,194 @@ export function habit(p, v, t) {
     1,
   ];
 }
-const BLOWS = {
+export const BLOWS = {
   [SPEAR]: ['spear-thrust'],
   [SWORD]: ['sword-regular-a', 'sword-regular-b', 'sword-attack'],
+  [MACE]: ['sword-regular-a', 'sword-regular-b', 'two-handed-overhead-slam'],
   [TOOL]: ['two-handed-overhead-slam', 'two-handed-horizontal-swing'],
   '-1': ['punch-cross', 'melee-hook', 'kick-front'],
 };
+// ---- what a body does about being hit, on top of whatever it is doing
+const HIGH = [10, 5, 6, 7, 8, 11, 12, 9],
+  LEGS = Array(N).fill(0),
+  over = (x, z) => [z, 0, -x]; // the line about which something upright leans towards x, z
+for (const i of ['hips', 'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR']) LEGS[PART[i]] = 1;
+// Head, chest and legs each give way to a blow and come back, a little past where they were. push() is one blow; bend() is called every frame.
+export class Jolts {
+  constructor() {
+    this.s = { head: [0, 0, 0, 0, 0, 0], chest: [0, 0, 0, 0, 0, 0], leg: [0, 0, 0, 0, 0, 0] }; // towards x, towards z, turned about, and how fast each
+    this.side = 1;
+    this.on = false;
+  }
+  // part, side: from Solid; x, z: which way it pushes, as seen from the front of the body (-z is forwards); force: 1 is a good blow.
+  push({ part, side = 0 }, x, z, force) {
+    const { head, chest, leg } = this.s,
+      f = Math.min(2, force),
+      add = (q, k, turn = 0) => {
+        q[3] = Math.max(-16, Math.min(16, q[3] + x * k * f));
+        q[4] = Math.max(-16, Math.min(16, q[4] + z * k * f));
+        q[5] = Math.max(-14, Math.min(14, q[5] + turn * f));
+      };
+    this.on = true;
+    if (part === 'head') {
+      add(head, 14, -x * 9);
+      add(chest, 4, -x * 2);
+    } else if (part === 'leg') {
+      this.side = side || 1;
+      add(leg, 12);
+      add(chest, -5);
+      add(head, -3);
+    } else if (part === 'arm') {
+      add(chest, 5, side * z * 7 - x * 2);
+      add(head, 2);
+    } else if (part === 'belly') {
+      add(chest, -9); // folded over it
+      add(head, -5);
+    } else if (part === 'shield' || part === 'blade') {
+      add(chest, 4, (part === 'shield' ? -1 : 1) * z * 3);
+      add(head, 1.5);
+    } else {
+      add(chest, 9, -x * 5);
+      add(head, -7); // the head is left behind for a moment
+    }
+  }
+  bend(moves, a, dt) {
+    if (!this.on) return;
+    let sum = 0;
+    const n = Math.max(1, Math.ceil(dt / 0.017)),
+      h = dt / n;
+    for (const k in this.s) {
+      const q = this.s[k];
+      for (let i = 0; i < n; i++)
+        for (let c = 0; c < 3; c++) {
+          q[c + 3] += (-130 * q[c] - 9.5 * q[c + 3]) * h;
+          q[c] += q[c + 3] * h;
+        }
+      for (const v of q) sum += Math.abs(v);
+    }
+    if (sum < 0.02) {
+      for (const k in this.s) this.s[k].fill(0);
+      this.on = false;
+      return;
+    }
+    const lean = (q, parts, most) => {
+      const m = Math.hypot(q[0], q[1]);
+      if (m > 1e-4) moves.spin(a, parts, over(q[0] / m, q[1] / m), Math.min(most, m));
+      if (Math.abs(q[2]) > 1e-4) moves.spin(a, parts, [0, 1, 0], Math.max(-most, Math.min(most, q[2])));
+    };
+    const { head, chest, leg } = this.s;
+    lean(leg, this.side < 0 ? [1, 3, 13] : [2, 4, 14], 0.7);
+    lean(chest, HIGH, 0.75);
+    lean(head, [PART.head], 0.95);
+  }
+}
+// Two poses that are held for as long as somebody asks for them. t: how far along in its own movement, 1 for once round.
+// Braced against something larger: a foot dug in behind, both hands up against it. high: how high its arms are, in metres; far: how far in front;
+// give: 0 to 1, how much they are giving way.
+export function braced(moves, a, k, { high = 1.5, far = 0.62, give = 0 }, t, out, o) {
+  const s = Math.sin(t * 6.283),
+    low = 0.13 * give + 0.012 * s,
+    { point } = moves,
+    leg = (part, way) => point.call(moves, a, part, way, [1, 0, 0], k);
+  // the front knee bends, the leg behind holds; giving way, both go lower and tread a little
+  leg(PART.thighL, [-0.14, -0.78 + low * 1.4, -0.62 - 0.06 * s * give]);
+  leg(PART.shinL, [-0.03, -0.96, 0.3 + low]);
+  leg(PART.thighR, [0.16, -0.84, 0.42 - 0.2 * give + 0.06 * s * give]);
+  leg(PART.shinR, [0.05, -0.72, 0.68 + low]);
+  leg(PART.footL, [0, -1, 0]);
+  point.call(moves, a, PART.footR, [0, -0.86, 0.5], [1, 0, 0], k);
+  const lean = 0.42 - 0.3 * give + 0.02 * s,
+    down = [0, -Math.cos(lean), Math.sin(lean)];
+  point.call(moves, a, PART.hips, [0, -Math.cos(lean * 0.5), Math.sin(lean * 0.5)], [1, 0, 0.1], k);
+  point.call(moves, a, PART.chest, down, [1, 0, 0.12 * s], k);
+  // the face is turned aside from it
+  point.call(moves, a, PART.head, [0, -Math.cos(lean * 0.6), Math.sin(lean * 0.6)], [0.9, 0, -0.42], k);
+  a[0] *= 1 - k;
+  a[1] = a[1] * (1 - k) + (-0.1 - low) * k;
+  a[2] = a[2] * (1 - k) + 0.08 * give * k;
+  for (const side of [0, 1])
+    moves.reach(
+      a,
+      side,
+      [(side ? 1 : -1) * 0.21, high + 0.02 * s * (side ? 1 : -1), -(far - 0.14 * give)],
+      [side ? 0.7 : -0.7, -0.8, 0.2],
+      out,
+      o,
+      k,
+    );
+}
+// Hurt, on the ground: on their back, up on the left elbow, a hand over the face, pushing themselves backwards with their heels. face: 0 to 1, whether the
+// hand is there. Once round takes them DRAGS metres backwards, the way they do not face.
+export const DRAGS = 0.42;
+export function hurt(moves, a, k, { face = 1 }, t, out, o) {
+  const u = t - Math.floor(t),
+    push = 0.5 - 0.5 * Math.cos(6.283 * u), // the right heel, and half a turn later the left one
+    pull = Math.sin(6.283 * u);
+  moves.mix(a, moves.sample('laytoidle', moves.long('laytoidle') * (0.335 + 0.018 * pull), moves.c), k);
+  [
+    [PART.thighL, PART.shinL, -1, 1 - push],
+    [PART.thighR, PART.shinR, 1, push],
+  ].forEach(([thigh, shin, x, q]) => {
+    // q: how far that leg is stretched out
+    moves.point(a, thigh, [0.22 * x, 0.72 - 0.62 * q, -0.75], [1, 0, 0], k);
+    moves.point(a, shin, [0.05 * x, -0.95 + 0.72 * q, -0.32 - 0.6 * q], [1, 0, 0], k);
+  });
+  if (face > 0.01) {
+    moves.write(a, out, o);
+    const { at } = moves,
+      h = PART.head * 3,
+      c = a.subarray(3 + PART.head * 4, 7 + PART.head * 4),
+      // from the neck to the front of the face, turned as the head is
+      v = [0.02, 0.13, -0.13],
+      tx = 2 * (c[1] * v[2] - c[2] * v[1]),
+      ty = 2 * (c[2] * v[0] - c[0] * v[2]),
+      tz = 2 * (c[0] * v[1] - c[1] * v[0]),
+      to = [
+        at[h] + v[0] + c[3] * tx + c[1] * tz - c[2] * ty,
+        at[h + 1] + v[1] + c[3] * ty + c[2] * tx - c[0] * tz,
+        at[h + 2] + v[2] + c[3] * tz + c[0] * ty - c[1] * tx,
+      ];
+    moves.reach(a, 1, to, [0.9, -0.1, -0.5], out, o, k * face);
+  }
+}
+// Arms that hold something in the way of a blow, by k: a shield on the left, or what is in the right hand. side: -1 to 1, where the blow comes from as they see
+// it (1 is their right); high: -1 at the legs, 1 at the head.
+export function ward(moves, a, k, { shield, both }, side, high) {
+  if (k < 0.01) return;
+  const lift = high > 0 ? high * 0.55 : high * 0.35;
+  if (shield) {
+    const fa = [0.93, 0.22 + lift * 0.5, -0.28 - 0.15 * side],
+      out = [0.45 * side, 0.12 * high, -1];
+    moves.point(a, PART.armL, [0.06 + 0.3 * side, -0.72 + lift, -0.72], [1, 0, 0], k);
+    for (const i of [PART.foreL, PART.handL])
+      moves.point(
+        a,
+        i,
+        fa,
+        out.map(v => -v),
+        k,
+      );
+    return;
+  }
+  const over = Math.max(0, side),
+    tip = high < -0.4 ? [-0.55 + 1.1 * over, -0.72, -0.35] : [-0.88 + 1.5 * over, 0.62 + 0.2 * over, -0.28],
+    fa = [-0.4 + 0.45 * over, 0.42 + lift, -0.82];
+  moves.point(a, PART.armR, [-0.12 + 0.25 * over, -0.66 + lift, -0.74], [1, 0, 0], k);
+  moves.point(a, PART.foreR, fa, [1, 0, 0], k);
+  // the hand turns so that what is in it, which goes the way -z does, lies across
+  const l = Math.hypot(...tip),
+    f = tip.map(v => v / l);
+  moves.along(a, PART.handR, f, k);
+  if (both) {
+    moves.point(a, PART.armL, [0.25, -0.5 + lift, -0.8], [1, 0, 0], k);
+    moves.point(a, PART.foreL, [0.35, 0.65 + lift, -0.6], [1, 0, 0], k);
+  }
+}
 // One body going from one thing to the next. show() is called once a frame with what they do now.
+const HOLDS = [
+  ['braced', braced],
+  ['hurt', hurt],
+];
 export class Mover {
   constructor(id) {
     this.id = id;
@@ -343,24 +675,93 @@ export class Mover {
     this.fade = this.was ? 0 : 1;
     this.quick = quick;
   }
-  // Something done once, over whatever else goes on: a blow, or being hit. lands: in how many seconds the blow should arrive.
-  once(name, lands) {
+  // Something done once, over whatever else goes on: a blow, or being hit. lands: in how many seconds the blow should arrive. rate, from, to: how
+  // fast, and which stretch of it, 0 to 1; stay: it ends there and is held until something else is asked for.
+  once(name, lands, { rate, from = 0, to = 1, stay = false } = {}) {
+    const long = CLIPS[name][2];
     this.#go(name, 0.09);
-    this.t = 0;
-    this.busy = CLIPS[name][2];
-    this.rate = lands && LANDS[name] ? LANDS[name] / lands : 1;
+    this.t = from * long;
+    this.busy = (to - from) * long;
+    this.stay = stay;
+    this.rate = rate ?? (lands && LANDS[name] ? LANDS[name] / lands : 1);
   }
+  // A spear in a fight points at whoever it is meant for; in a thrust it goes the way the hand does, and warding it lies across.
+  #spear(moves, a, p, dt, out, o) {
+    const q = 3 + PART.handR * 4,
+      [x, y, z, w] = [a[q], a[q + 1], a[q + 2], a[q + 3]],
+      hand = [-2 * (x * z + w * y), -2 * (y * z - w * x), 2 * (x * x + y * y) - 1],
+      on = p.fray === 'fight' && !p.down,
+      thrust = on && this.busy > 0 && this.now === 'spear-thrust',
+      k = 1 - Math.exp(-dt * 16);
+    this.lays = (this.lays ?? 0) + ((on ? 1 : 0) - (this.lays ?? 0)) * (1 - Math.exp(-dt * 9));
+    const g = this.wards,
+      to = thrust ? hand : g > 0.3 ? hand : [0, 0.3, -0.95];
+    this.lie ??= [0, 1, 0];
+    for (let i = 0; i < 3; i++) this.lie[i] += (to[i] - this.lie[i]) * (thrust ? 1 - Math.exp(-dt * 30) : k);
+    const l = this.lays;
+    moves.lay(out, o, [this.lie[0] * l, this.lie[1] * l + 1 - l, this.lie[2] * l]);
+  }
+  // p may also say: blow { name, lands }, a new one each time they strike; act once { name, rate, from, to, stay }; jolt { part, side, dx, dz, force }, a blow
+  // they have felt; caught { back }, their own blow has met something, and with back it was turned aside; ward { shield, both, side, high }, what they hold up;
+  // kneel, lame. See brawl.js. braced { high, far, give, at } and hurt { face, at }: the two poses above; whoever asks also moves them.
   show(moves, p, v, dt, time, out, o) {
     const [name, rate, far, level] = habit(p, v, time);
-    if (p.down) this.busy = 0; // falling comes before anything else, also before feeling the blow that did it
-    if (this.busy > 0) {
-      this.busy -= dt * this.rate;
-      if (this.busy < 0.12) this.busy = 0;
+    if (p.down && !this.fell) {
+      this.busy = 0; // falling comes before anything else, also before feeling the blow that did it
+      this.stay = false;
     }
-    if (p.wind && !this.wound && !p.down)
-      this.once(of(p.id + Math.floor(time * 3), 6, BLOWS[p.gear ?? -1] ?? BLOWS[-1]), p.wind);
-    else if (p.stung && !this.stung && !p.down && !(this.busy > 0.4))
-      this.once(hash(p.id, Math.floor(time * 4), 931) < 0.5 ? 'hit-chest' : 'hit-head');
+    this.fell = !!p.down;
+    if (this.held > 0) this.held -= dt;
+    else if (this.busy > 0) {
+      this.busy -= dt * this.rate;
+      if (this.busy < (this.stay ? 0.001 : 0.12)) this.busy = this.stay ? 0.001 : 0;
+      if (this.back && (this.back -= dt) <= 0) this.busy = this.back = 0;
+    }
+    if (!p.down) {
+      if (p.once !== this.did) {
+        this.did = p.once;
+        if (p.once) this.once(p.once.name, 0, p.once);
+        else if (this.stay) this.busy = 0;
+        this.stay = !!p.once?.stay;
+      }
+      if (p.blow && p.blow !== this.struck && !this.stay) {
+        this.aims = p.blow.up ?? 0;
+        this.back = 0;
+        this.once(p.blow.name, p.blow.lands);
+      } else if (!p.blow && p.wind && !this.wound)
+        this.once(of(p.id + Math.floor(time * 3), 6, BLOWS[p.gear ?? -1] ?? BLOWS[-1]), p.wind);
+      else if (p.stung && !this.stung && !this.stay && (p.jolt ? p.jolt.force > 0.4 : !(this.busy > 0.4)))
+        this.once(
+          p.jolt
+            ? p.jolt.part === 'head'
+              ? 'hit-head'
+              : 'hit-chest'
+            : hash(p.id, Math.floor(time * 4), 931) < 0.5
+              ? 'hit-chest'
+              : 'hit-head',
+        );
+      if (p.caught && p.caught !== this.met) {
+        this.held = p.caught.back ? 0.09 : 0.05;
+        if (p.caught.back) {
+          this.rate = -Math.abs(this.rate) * 0.55;
+          this.back = 0.16;
+          this.busy = 9;
+        }
+      }
+    }
+    if (p.jolt && p.jolt !== this.felt) {
+      const c = Math.cos(p.yaw),
+        s = Math.sin(p.yaw);
+      (this.jolts ??= new Jolts()).push(
+        p.jolt,
+        c * p.jolt.dx - s * p.jolt.dz,
+        s * p.jolt.dx + c * p.jolt.dz,
+        p.jolt.force,
+      );
+    }
+    this.felt = p.jolt;
+    this.met = p.caught;
+    this.struck = p.blow;
     this.wound = !!p.wind;
     this.stung = !!p.stung;
     if (!(this.busy > 0) && name !== this.now) {
@@ -377,7 +778,7 @@ export class Mover {
             : 0;
     }
     if (!(this.busy > 0)) this.rate = rate;
-    this.t += dt * this.rate;
+    if (!(this.held > 0) && !(this.stay && this.busy <= 0.001)) this.t += dt * this.rate;
     this.wt += dt * (this.wr ?? 1);
     this.fade = Math.min(1, this.fade + dt / (this.quick ?? 0.28));
     const e = 1 - Math.exp(-dt * 6);
@@ -393,11 +794,46 @@ export class Mover {
       moves.mix(b, a, k * k * (3 - 2 * k));
       a = b;
     }
+    const ease = (k, to, up, down = up) => k + (to - k) * (1 - Math.exp(-dt * (to > k ? up : down)));
+    // a blow goes as high as it is aimed
+    this.raise = ease(
+      this.raise ?? 0,
+      this.busy > 0 && p.blow && this.now === p.blow.name ? this.aims : 0,
+      12,
+      12,
+    );
+    if (Math.abs(this.raise) > 0.01) moves.raise(a, this.now, this.raise);
+    this.kneels = ease(this.kneels ?? 0, p.kneel && !p.down ? 1 : 0, 7, 3);
+    if (this.kneels > 0.01) moves.mix(a, moves.sample('kneel', 2.9, moves.c), this.kneels, LEGS);
+    this.wards = ease(
+      this.wards ?? 0,
+      p.ward && !p.down && !(this.busy > 0 && !p.ward.through) ? 1 : 0,
+      22,
+      11,
+    );
+    if (this.wards > 0.01) {
+      if (p.ward) {
+        this.kind = p.ward;
+        this.side = ease(this.side ?? 0, p.ward.side ?? 0, 14);
+        this.high = ease(this.high ?? 0, p.ward.high ?? 0, 14);
+      }
+      ward(moves, a, this.wards, this.kind, this.side, this.high);
+    }
+    // held for as long as they are asked for; `at` says how far along, otherwise it goes by itself, or with the ground they cover
+    for (const [name, f] of HOLDS) {
+      const w = (this[name] = ease(this[name] ?? 0, p[name] && !p.down ? 1 : 0, 9, 5));
+      if (w < 0.01) continue;
+      if (p[name]) this.holds = p[name];
+      this.turns = (this.turns ?? 0) + dt * (name === 'hurt' ? v / DRAGS : 0.45 + v * 0.8);
+      f(moves, a, w, this.holds, this.holds.at ?? this.turns, out, o);
+    }
+    this.jolts?.bend(moves, a, dt);
     if (!p.down) {
       if (this.look) moves.turn(a, [9], -this.look, 1);
       if (p.stoop > 0.03) moves.turn(a, [10, 5, 6, 7, 8, 11, 12], -p.stoop);
     }
     moves.write(a, out, o, this.level);
+    if (p.gear === SPEAR && (p.fray === 'fight' || this.lays > 0.01)) this.#spear(moves, a, p, dt, out, o);
     return moves.at;
   }
 }

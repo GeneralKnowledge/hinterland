@@ -357,7 +357,32 @@ export class Sound {
     o.start(t);
     o.stop(t + 1.2);
   }
-  // kind: sand, gravel or stone. loud: 1 is an ordinary step.
+  // Something hard on boards, a shield or a door: loud 0..1.
+  knock(loud, pan = 0) {
+    const c = this.ctx;
+    if (!c || loud < 0.02) return;
+    const t = c.currentTime,
+      p = c.createStereoPanner(),
+      k = 0.9 + 0.2 * Math.random();
+    p.pan.value = pan;
+    p.connect(this.out);
+    for (const [f, v, long] of [
+      [148, 0.75, 0.16],
+      [317, 0.34, 0.09],
+      [690, 0.12, 0.05],
+    ]) {
+      const o = c.createOscillator(),
+        g = c.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(f * k * 1.25, t);
+      o.frequency.exponentialRampToValueAtTime(f * k, t + 0.03);
+      g.gain.setValueAtTime(v * loud, t);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + long);
+      o.connect(g).connect(p);
+      o.start(t);
+      o.stop(t + long + 0.02);
+    }
+  }
   // Iron on iron, or on something softer: loud 0..1.
   clang(loud, pan = 0) {
     const c = this.ctx;

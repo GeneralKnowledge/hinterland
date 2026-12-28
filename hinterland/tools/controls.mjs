@@ -1,4 +1,4 @@
-// Can one play it with thumbs, and with a game controller, and does a blow reach whoever it is meant for? node hinterland/tools/controls.mjs [blows] [arms] [trade] [thumbs] [desk] [pad]
+// Can one play it with thumbs, and with a game controller, and does a blow reach whoever it is meant for? node hinterland/tools/controls.mjs [blows] [arms] [contact] [trade] [thumbs] [desk] [pad]
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { serve, browser } from '../../base/tools/browser.mjs';
@@ -70,13 +70,20 @@ async function blows() {
             g.folk()
               .find(l => l.people.list.includes(o))
               .people.rouse(o, 'fight');
-          const was = (o.p.health = 1);
+          const P = g.folk().find(l => l.people.list.includes(o)).people,
+            { landed } = P;
+          let met = false; // a shield or a blade in the way counts too
+          P.landed = function (...a) {
+            met = true;
+            return landed.apply(this, a);
+          };
+          o.p.health = 1;
           fight.t = 9;
           fight.strike();
           run(14);
-          const hit = o.p.health < was || !!o.p.dead;
+          delete P.landed;
           o.p.health = 1; // or they lie in bed the next time
-          return hit === lands;
+          return met === lands;
         }).length,
     );
   }, WAYS);
@@ -235,6 +242,259 @@ async function arms() {
     'raised just in time it turns the blow aside, and they lose their footing',
   );
   say(got.ms < 4, `a drawn bow costs ${got.ms.toFixed(1)} ms a frame here, with the rest of the fighting`);
+}
+// What a blow or an arrow meets decides what comes of it, for them and for whoever plays (base/solid.js, base/brawl.js), and one can throw oneself at
+// somebody and roll away. In the arena, where everybody stands where they are put.
+async function contact() {
+  const p = await open({ viewport: { width: 320, height: 200 } });
+  const got = await p.evaluate(async () => {
+    const g = game,
+      { st, one, fight, arena } = g,
+      { people } = arena,
+      { keys } = g.shell.hands,
+      r = {};
+    g.shell.playing = g.shell.hands.on = true;
+    g.weather.next = 1e9;
+    // the other one stands d away, looks at the traveller and does nothing until told to
+    const set = (kind, d, kit) => {
+      keys.clear();
+      fight.guard(false);
+      arena.start(kind);
+      run(1);
+      const f = [...people.fray.values()][0],
+        o = () => people.list[0],
+        hold = (k = 1) => {
+          Object.assign(f, {
+            x: arena.at[0],
+            z: arena.at[1],
+            vx: 0,
+            vz: 0,
+            next: 9,
+            hop: 0,
+            round: 9,
+            way: 0,
+          });
+          if (k) run(k);
+        };
+      if (kit) f.p.kit = kit;
+      Object.assign(st, { x: arena.at[0], z: arena.at[1] + d, yaw: 0, pitch: 0, hp: 1 });
+      one.yaw = 0;
+      hold(3);
+      Object.assign(fight, { t: 9, wait: 0, reel: 0, tired: 0, limp: 0 });
+      return { f, o, hold };
+    };
+    const { WEAR, GEAR } = await import('base/crowd.js'),
+      SWORD = GEAR.sword,
+      BOARD = WEAR.shield;
+    const blow = (ward, pitch, wear, gear = SWORD) => {
+      const { f, hold } = set('plain', 1.5, { gear, wear });
+      f.gear = gear;
+      f.ward = ward;
+      f.hold = 9;
+      if (!ward) f.open = 9; // nor do they raise anything by themselves
+      f.sees = 9; // no stepping out of the way
+      hold(12);
+      f.sees = 9;
+      st.pitch = pitch;
+      let at = null;
+      const { landed } = people;
+      people.landed = function (who, hit, ...a) {
+        const q = landed.call(this, who, hit, ...a);
+        at = q;
+        return q;
+      };
+      fight.link = -1;
+      fight.strike();
+      run(12);
+      delete people.landed;
+      return {
+        part: at?.part,
+        rung: !!at?.rung,
+        health: f.p.health,
+        stun: f.stun > 0 || f.mode === 'down',
+        lame: !!f.lame || !!f.kneel,
+      };
+    };
+    r.shield = blow({ shield: true, both: false, side: 0, high: 0.15 }, 0, BOARD);
+    r.open = blow(null, 0, 0);
+    r.head = blow(null, 0.3, 0, GEAR.none);
+    // an arm may be in the way
+    for (let i = 0; i < 6 && r.helmet?.part !== 'head'; i++)
+      r.helmet = blow(null, 0.3, WEAR.helmet, GEAR.none);
+    r.leg = blow(null, -0.8, 0, GEAR.none);
+    // arrows
+    const shot = (wear, ward) => {
+      const { f, hold } = set('bow', 9, { gear: SWORD, wear });
+      f.ward = ward;
+      f.hold = 99;
+      hold(12);
+      fight.arrows.list.forEach(a => (a.left = 0));
+      let at = null;
+      const { landed } = people;
+      people.landed = function (...a) {
+        return (at = landed.apply(this, a));
+      };
+      fight.strike();
+      for (let i = 0; i < 40; i++) hold();
+      fight.loose();
+      for (let i = 0; i < 25; i++) hold();
+      delete people.landed;
+      return { part: at?.part, health: f.p.health, stuck: fight.arrows.list.some(a => a.on) };
+    };
+    r.arrow = shot(0, null);
+    r.stopped = shot(BOARD, { shield: true, both: false, side: 0, high: 0.15 });
+    // whoever has just been hit in the face does not strike straight away
+    {
+      const { f, o } = set('plain', 1.4);
+      f.next = 0.05;
+      people.brawls.feel(o(), { part: 'head', side: 0, dx: 1, dy: 0, dz: 0 }, { weight: 0.6 });
+      let n = 0;
+      while (!(f.lands > 0) && n++ < 90) run(1);
+      r.wait = n / 30;
+    }
+    // on one knee they go on fighting
+    {
+      const { f, o } = set('plain', 1.4);
+      people.brawls.leg(f.p, 0.9);
+      people.brawls.feel(o(), { part: 'leg', side: 1, dx: 1, dy: 0, dz: 0 }, { weight: 1 });
+      f.next = 0.5;
+      let n = 0;
+      while (!(f.lands > 0) && n++ < 200) run(1);
+      r.knee = f.kneel && f.lands > 0;
+    }
+    // at a full run
+    for (const kind of ['bare', 'shield']) {
+      const { f, hold } = set(kind, 9);
+      keys.add('KeyW').add('ShiftLeft');
+      let n = 0;
+      while (st.z - arena.at[1] > 3.2 && n++ < 200) hold();
+      fight.strike();
+      for (let i = 0; i < 25 && !(f.flat > 0); i++) hold();
+      r[kind + 'Run'] = f.flat > 0;
+      run(40);
+    }
+    // a tap of Block on the move
+    {
+      const { hold } = set('shield', 1.6);
+      keys.add('KeyD');
+      hold(12);
+      const { x } = st;
+      fight.guard(true);
+      hold(3);
+      fight.guard(false);
+      hold(2);
+      r.rolls = !!fight.rolls;
+      hold(20);
+      r.far = Math.abs(st.x - x);
+      keys.clear();
+    }
+    // a guard is of use only against what it faces
+    {
+      const { o } = set('shield', 1.5);
+      // from in front, and then from behind
+      for (const [side, z] of [
+        ['front', -1.5],
+        ['back', 1.5],
+      ]) {
+        one.yaw = st.yaw = 0;
+        fight.guard(true);
+        fight.t = 9;
+        run(12);
+        fight.reel = 0;
+        fight.since = 9;
+        one.yaw = 0;
+        st.hp = 1;
+        const back = people.onBlow({ ...o(), x: st.x, y: st.y, z: st.z + z }, 0.2, {
+          name: 'sword-attack',
+          long: 0.93,
+          high: 1.22,
+          weight: 0.8,
+          yaw: z > 0 ? 0 : Math.PI,
+        });
+        r[side] = { stopped: !!back?.stopped, lost: 1 - st.hp };
+        fight.guard(false);
+      }
+    }
+    // a bow: pressed again as soon as an arrow is gone, sooner or later than the next can be drawn
+    const { hold: stay } = set('bow', 9),
+      frames = n => {
+        for (let i = 0; i < n; i++) g.update(1 / 60);
+      };
+    st.sword = 7;
+    r.bent = [];
+    r.soon = 0; // how often it was too early, and had to wait
+    const whole = () =>
+      [st.x, st.z, one.yaw, ...one.J.arms.flat(2), ...one.J.neck, ...one.J.head].every(Number.isFinite);
+    for (let gap = 1; gap < 30 && !r.bent.length; gap++) {
+      stay(0);
+      fight.strike();
+      frames(36);
+      fight.loose();
+      frames(gap);
+      fight.strike();
+      r.soon += +!!fight.soon;
+      for (let i = 0; i < 30 && !r.bent.length; i++) {
+        frames(1);
+        if (!whole()) r.bent.push(gap);
+      }
+      fight.loose();
+      if (!r.bent.length) frames(50);
+    }
+    // whatever ever does go wrong with the figure is over once it is put somewhere
+    Object.assign(one, { sway: [NaN, NaN], gaze: NaN, lean: NaN, tilt: NaN, low: NaN, v: NaN });
+    one.place(st, 0);
+    run(2);
+    r.mends = whole();
+    // leaving while beaten, before the dark has come and gone
+    fight.bitten({ x: st.x, z: st.z + 1 }, 5);
+    r.beaten = !!st.out;
+    arena.stop();
+    r.late = null;
+    try {
+      arena.world.out();
+    } catch (e) {
+      r.late = e.message;
+    }
+    r.up = !st.out && st.hp > 0;
+    r.given = st.sword === 2 && !st.shield; // what they had before
+    return r;
+  });
+  const how = o => JSON.stringify(o);
+  say(
+    got.shield.part === 'shield' && got.shield.health === 1,
+    `a blow on a shield does no harm: ${how(got.shield)}`,
+  );
+  say(
+    got.open.health < 1 && got.open.stun,
+    `with nothing in the way it does, and they reel: ${how(got.open)}`,
+  );
+  say(got.soon > 3 && !got.bent.length, `a bow can be drawn again at any moment after a shot ${got.bent}`);
+  say(got.mends, 'a figure that is put somewhere is whole again');
+  say(
+    got.beaten && got.up && !got.late,
+    `leaving the arena while beaten, they stand again ${got.late ?? ''}`,
+  );
+  say(got.head.part === 'head', `looking up strikes the head: ${how(got.head)}`);
+  say(
+    got.helmet.rung && got.helmet.health > got.head.health + 0.1,
+    `a helmet turns most of that: ${how(got.helmet)}`,
+  );
+  say(got.leg.part === 'leg' && got.leg.lame, `looking down strikes a leg, and they limp: ${how(got.leg)}`);
+  say(got.arrow.health < 1 && got.arrow.stuck, `an arrow stays in whoever it hits: ${how(got.arrow)}`);
+  say(
+    got.stopped.part === 'shield' && got.stopped.health === 1,
+    `a shield stops an arrow: ${how(got.stopped)}`,
+  );
+  say(got.wait > 0.5, `somebody hit in the face needs ${got.wait.toFixed(1)} s before they strike`);
+  say(got.knee, 'on one knee they still strike');
+  say(
+    got.bareRun && got.shieldRun,
+    'at a full run one can throw somebody over, with bare hands and behind a shield',
+  );
+  say(got.rolls && got.far > 1.5, `a tap of Block on the move rolls ${got.far.toFixed(1)} m`);
+  say(got.front.stopped && got.front.lost < 0.05, `a shield held towards a blow stops it: ${how(got.front)}`);
+  say(!got.back.stopped && got.back.lost > 0.05, `held the other way it does not: ${how(got.back)}`);
+  say(got.given, 'after the arena they have what they had');
 }
 // Buying, wearing, losing, and what is left after saving.
 async function trade() {
@@ -635,7 +895,7 @@ async function controller() {
   );
 }
 // One after the other: two of these at once are too slow to answer a touch.
-for (const [name, f] of Object.entries({ blows, arms, trade, thumbs, desk, pad: controller }))
+for (const [name, f] of Object.entries({ blows, arms, contact, trade, thumbs, desk, pad: controller }))
   if (!only.length || only.includes(name)) await f();
 await b.close();
 s.close();

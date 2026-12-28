@@ -1026,7 +1026,11 @@ const SETS = {
         fire();
         kin('coming tonight');
         until();
-        kin();
+        // whoever sat up may be the one who holds the rope now, and stands elsewhere with that
+        const { id, who } = T().bands.troubles.ask(tr());
+        if (T().needs.s.asks.some(a => a.id > id && a.who === who))
+          log.push('  (has somebody on a rope now)');
+        else kin();
       },
       'a sack put out': () => {
         T().needs.people.person(T().bands.troubles.ask(tr()).who).care = 0.8;

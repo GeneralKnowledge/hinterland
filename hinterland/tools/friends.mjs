@@ -1,4 +1,4 @@
-// Two real browsers on one real server: node hinterland/tools/friends.mjs [walk|sky|admin|rooms|cave|line, or all] [folder for pictures]. The one who looks after it and a friend
+// Two real browsers on one real server: node hinterland/tools/friends.mjs [walk|sky|admin|rooms|gear|cave|line, or all] [folder for pictures]. The one who looks after it and a friend
 // join, see each other walk, strike and rest, share the hour and the weather; going to them, bringing them, looking round unseen; what a
 // friend may not do; a cut line; a stranger. Needs npm install in hinterland/server. Exits with 1 if any of it fails.
 import fs from 'fs';
@@ -360,6 +360,84 @@ try {
     await goto('Go to');
     await until('she can go there too', () => A.evaluate(() => game.flight.on && game.flight.lift > 100));
     for (const p of [A, B]) await p.evaluate(() => game.visit());
+  }
+  if (on('gear')) {
+    // what the other wears and holds is seen, and each new weapon is carried and used without a fault
+    const seen = () =>
+        A.evaluate(() => {
+          const f = game.friends.figures.find(f => f.p);
+          if (!f) return null;
+          const c = f.one.outside.uniforms.uCloth.value;
+          return {
+            ...f.one.worn,
+            cloth: [c.x, c.y, c.z],
+            sword: f.at.sword,
+            board: f.arm.board.visible,
+            guard: f.up,
+          };
+        }),
+      wear = o =>
+        B.evaluate(o => {
+          Object.assign(game.st, { ...o, dress: { ...game.st.dress, ...o.dress } });
+        }, o),
+      shot = async (name, back = 3) => {
+        if (!pics) return;
+        fs.mkdirSync(pics, { recursive: true });
+        const q = await B.evaluate(() => ({ x: game.st.x, z: game.st.z, yaw: game.one.yaw }));
+        await A.evaluate(
+          ({ q, back }) => {
+            const a = q.yaw + 0.5; // in front of the other, looking at them
+            game.st.first = true;
+            game.visit({
+              x: q.x - Math.sin(a) * back,
+              z: q.z - Math.cos(a) * back,
+              yaw: a + Math.PI,
+              pitch: -0.1,
+            });
+            game.quality.use('high');
+            game.stage.fixed = null;
+          },
+          { q, back },
+        );
+        await A.setViewportSize({ width: 640, height: 480 });
+        await rest(6000);
+        await A.screenshot({ path: `${pics}/${name}.png`, timeout: 120000 });
+        await A.evaluate(() => {
+          game.st.first = false;
+          game.quality.use('low');
+          game.stage.fixed = { w: 160, h: 90, px: 1 };
+        });
+        await A.setViewportSize({ width: 320, height: 180 });
+      };
+    await wear({ sword: 4, shield: 1, wear: 0, dress: { cloak: 'blue', tunic: 'leather', head: 'straw' } });
+    await until('his blue cloak, leather jerkin, straw hat, spear and shield', async () => {
+      const o = await seen();
+      return (
+        o?.head === 'straw' &&
+        o.body === 'leather' &&
+        o.board &&
+        o.sword === 4 &&
+        Math.abs(o.cloth[2] - 0.125) < 1e-6
+      );
+    });
+    await shot('gear-straw');
+    await wear({ sword: 7, shield: 0, wear: 48, dress: { cloak: 'none' } });
+    await until('then a helmet, armour and a bow, and no cloak or shield', async () => {
+      const o = await seen();
+      return o?.head === 'helmet' && o.body === 'plates' && !o.cloak && !o.board && o.sword === 7;
+    });
+    await shot('gear-bow');
+    for (const i of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
+      await wear({ sword: i, shield: 1 });
+      await B.evaluate(() => game.fight.strike());
+      await until(`weapon ${i} is carried and used`, async () => (await seen()).sword === i);
+      await rest(700);
+    }
+    await wear({ sword: 2, shield: 0, wear: 0, dress: { cloak: 'red', tunic: 'linen', head: 'hood' } });
+    await until('and back to what everybody starts in', async () => {
+      const o = await seen();
+      return o?.head === 'hood' && o.cloak && !o.body && !o.board;
+    });
   }
   if (on('cave')) {
     // down in the hill: not the valley's room, though both hold somebody; kneeling there together doesn't hurry the hour, and the robe is seen

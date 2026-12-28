@@ -345,7 +345,7 @@ export function blades({
         p = 5;
       P.push(X, h * 1.0, Z);
       N.push(0, 1, 0);
-      U.push(0.5, 0.5);
+      U.push(0, 0); // as at its rim: this is how a shader knows a flower from its stalk
       B.push(h, 1, 0, 2);
       for (let i = 0; i < p * 2; i++) {
         const e = (i / p / 2) * 6.283,

@@ -9,10 +9,18 @@ What makes each kind of place, what grows there, and who belongs in it. `js/habi
 | **Warm marsh** | The same, near the desert (`warm`) | The same | Crocodiles: in the water at night, out to bask from mid-morning, back in the afternoon; on dull days they stay in longer. A male keeps some 60 m of shore, so one or two to a marsh | `marsh`, `bank`, `bask` with `water` |
 | **Still lake** | A brook held up in a hollow | Lilies in drifts where it is 0.3 to 2 m deep* | Small fish in shoals, large ones alone, ducks*, dragonflies | `pad`, `bank` |
 | **Brook** | Falling water leaves boulders, cobbles, gravel; it runs in riffles and pools | Rounded stones, bare where the water rolls them; moss only on the shaded side of the large ones; reeds at the lip | Trout, kingfishers, herons, mink; dippers and otters on the rocks* | `stream` |
+| **Pool and fall** | A brook goes down by steps (`steps` in `weald/js/shire.js`): slow deep water, then a short drop. On the flat the step is long, and is a riffle | Nothing in the pool; boulders at the lip | Trout lie in the pool and face the current*, dippers under the fall* | `pool`, `fall` |
+| **Eaten bank** | The outer side of a bend, where the pool is deepest, stands steep (`cut`) | The stool of an alder on its own washed roots | Otters under the roots*, kingfishers in the bare earth* | `roots` |
+| **Log over the water** | A tree that came down across a brook narrow enough | | Everything that would rather not get wet; can be walked on | `log` |
+| **Worked wood** | A third of it cut to the ground every few years (`copsesOf`, one near each village that people live in), inside a bank and ditch that keep cattle out | Stools with many poles, all of one age in each part; a few tall oaks; where it was cut last, windflowers, primroses and bluebells | Butterflies and nightingales*, dormice in the middle-aged part* | `copse` |
+| **Pollards** | Trees cut again and again 2 to 3 m up, out of the reach of cattle: along lanes, round fields, on wood banks (`pollard` in `weald/js/grows.js`) | Thick short trunk, a head of poles | Owls and bats in the old ones* | the trees, kind `pollard` |
 | **Stone in the sun** | Open sky, ground leaning to the midday sun, long grass and gaps to slip into | Bare stone with lichen, moss only round its foot | Lizards, adders* | `bask`, by `sun` |
 | **Wood's edge** | Dry earth that is easy to dig, food on one side and cover on the other; never damp ground, never deep in fir | Grass, bushes | Rabbits: from a pair up to about 30 in a warren; foxes* | `burrow`, by `warren` |
 | **Old wood** | A great tree dies standing and goes hollow | Dead trunk, stumps of boughs | Bats, owls*, squirrels*, dormice, beetles | `hollow` |
 | **Clearing** | Where something came down and let the light in | Grass, flowers, cover all round | Deer; fawns lie hidden in the tall growth* | `glade`, `fallow` |
+
+Over still water `js/overwater.js` puts midges when the sun is low, dragonflies when it is high and dry, rings where a fish has come up, and mist in the
+hour round sunrise.
 
 ## Moss
 

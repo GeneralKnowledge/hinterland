@@ -64,6 +64,23 @@ test('loads for the tavern are taken up and brought, and lost with whoever carri
   S.struck(+id);
   assert.equal(at[q.id], 'lost');
 });
+test('where there is no work people do something else or go, and few are without a door', () => {
+  let none = 0,
+    all = 0;
+  const kinds = new Set();
+  for (const seed of [1, 2, 3]) {
+    const S = street(seed);
+    for (let d = 1; d < YEAR * 4; d++) {
+      S.advance(d + 0.5);
+      none += S.houses.filter(h => h.home === null).length;
+      all += S.houses.length;
+      assert.ok(S.houses.filter(h => h.trade === 'raker').length < 3);
+      for (const e of S.s.log) kinds.add(e.kind);
+    }
+  }
+  assert.ok(none / all > 0.004 && none / all < 0.09, `${none / all} without a door`);
+  assert.ok(kinds.has('took other work') && kinds.has('went away'));
+});
 test('six years: everybody lives somewhere, and every number is one', () => {
   for (const seed of [1, 2, 3]) {
     const S = street(seed);

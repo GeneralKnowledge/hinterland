@@ -2,6 +2,7 @@
 // there is, whose it is and who lives in it is in the ledger (ledger.js); this draws what is near and says what can be bumped into.
 import { Mason } from './blocks.js';
 import { house, cart, STONE, DAUB, WOOD, THATCH, STRAW, GLOW, BURNT, EARTH, IRON } from './homes.js';
+import { dens, DRUMS, yard } from './camp.js';
 import { hash } from './random.js';
 import { brewing } from './homestead.js';
 import { fence, crooked, rough, rick } from './handmade.js';
@@ -536,6 +537,13 @@ export const WORKS = {
       }
     },
   },
+  // What their work leaves standing beside it (camp.js). o: as yard() there takes it.
+  yard: {
+    name: 'where they work',
+    wood: 0,
+    room: 19,
+    draw: (b, k, o, h) => yard(b, o, h, pelt),
+  },
   house: {
     name: 'a house',
     wood: 14,
@@ -563,19 +571,12 @@ export const WORKS = {
     },
   },
 };
-// Where those who live round such a fire sleep, and where they drum: [x, z, which way it faces] from the fire.
-export const dens = many =>
-  Array.from({ length: Math.max(2, Math.min(6, Math.ceil(many / 2))) }, (_, i) => {
-    const a = 0.5 + (i / Math.max(2, Math.min(6, Math.ceil(many / 2)))) * 5.2 + 0.3 * hash(i, 2, 866),
-      d = 10.2 + 1.2 * hash(i, 3, 866);
-    return [Math.sin(a) * d, Math.cos(a) * d, a];
-  });
 // The skin of a beast, spread out: at(across, along, off its back) gives where. A bear's is about 1.6 across.
-function pelt(b, at, size = 1) {
+function pelt(b, at, size = 1, mat = EARTH) {
   const seed = b.r(),
     part = (...q) => {
       const c = [0, 0.05].flatMap(w => q.map(([u, v]) => at(u * size, v * size, w)));
-      b.hex(c, { mat: EARTH, course: -1, seed, solid: false });
+      b.hex(c, { mat, course: -1, seed, solid: false });
     };
   part([-0.3, -0.6], [0.3, -0.6], [0.36, 0], [-0.36, 0]);
   part([-0.36, 0], [0.36, 0], [0.32, 0.62], [-0.32, 0.62]);
@@ -588,10 +589,6 @@ function pelt(b, at, size = 1) {
     ])
       part([s * 0.26, v - 0.1], [s * 0.72, e - 0.07], [s * 0.7, e + 0.09], [s * 0.3, v + 0.14]);
 }
-export const DRUMS = [
-  [0.9, 6.3],
-  [-0.9, 6.6],
-];
 export class Works {
   // homes: Homes, whose materials and list of drawn things are used. ground(x, z): how high the ground is.
   constructor(homes, ledger, ground) {

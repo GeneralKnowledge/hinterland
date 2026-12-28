@@ -21,6 +21,7 @@ export class Beasts {
   // quickly they dare, smell(): whether the walker carries meat }. Then struck() hits what is near, and `dead` holds what lies there, with `meat` on it.
   hunt = null;
   dead = [];
+  led = []; // deer that somebody else says where they go: lead(), drive(), and fell() or let()
   constructor(stage, homes, land, bodies = new Bodies(stage, homes.U, COATS, { h: land.h })) {
     this.stage = stage;
     this.land = land;
@@ -46,6 +47,24 @@ export class Beasts {
       seed: k,
       bank: 0,
     };
+  }
+  // A deer of a hunt that is told, and not found out: it is at (x, z), goes where drive() sends it, and lies where it is after fell(), with no meat on it for
+  // whoever comes by, because it is somebody's already. let(): it is gone, or has been carried off.
+  lead(x, z, yaw = 0) {
+    const b = Object.assign(this.#beast('deer', x, z, 0.62), { yaw, head: 1, size: 1.04 });
+    this.led.push(b);
+    return b;
+  }
+  drive(b, dt, v, yaw, low = 0) {
+    this.#move(b, Math.min(dt, 0.1), v, yaw, low);
+  }
+  fell(b) {
+    this.let(b);
+    this.dead.push(Object.assign(b, { fall: 0.01, gone: 0, v: 0, meat: 0, lie: 0 }));
+  }
+  let(b) {
+    this.led = this.led.filter(o => o !== b);
+    this.dead = this.dead.filter(o => o !== b);
   }
   // who: the walker { x, z }, and how fast it goes.
   update(dt, who, speed) {
@@ -80,6 +99,7 @@ export class Beasts {
       if (near < 270) for (const b of h.list) if (Math.hypot(b.x - who.x, b.z - who.z) < 260) out.push(b);
     }
     this.#wolves(dt, who, out);
+    for (const b of this.led) if (Math.hypot(b.x - who.x, b.z - who.z) < 260) out.push(b);
     for (const b of this.dead) {
       b.gone += dt;
       b.fall = Math.min(1, (b.fall ?? 0) + dt * 2.6);

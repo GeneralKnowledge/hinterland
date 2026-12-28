@@ -9,11 +9,13 @@ import { JAWS } from 'base/arms.js';
 import { hunt, follow } from 'base/pack.js';
 import { gathers, site, BEASTS } from 'base/bands.js';
 import { heavens } from 'base/moon.js';
-import { dens, DRUMS } from 'base/works.js';
+import { dens, DRUMS, AT } from 'base/camp.js';
+import { plan, at as during, yardAt, living } from 'base/campday.js';
 import { TIERS } from 'base/trade.js';
-import { bearing } from 'base/world.js';
+import { bearing, YEAR } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
 import { DAY } from './peoples.js';
+import { sample, water } from './map.js';
 import { rite, voices, ROUND, CALL, BPM, R } from './gathering.js';
 
 const TAG = 923,
@@ -37,6 +39,7 @@ export class Wild {
       wait: 0,
       joined: {},
       angry: new Map(),
+      days: new Map(),
     });
     const you = f => this.of(f)?.own ?? 0,
       world = (this.world = {
@@ -113,43 +116,101 @@ export class Wild {
   }
 
   // ---------------------------------------------------------------- where each of them is
-  // What one of them is at during one stretch of the day: [x, z, more], from the fire and turned with it.
+  // From the fire and turned with the camp, to a place in the world.
+  #out(b, x, z) {
+    const yaw = this.yaw(b),
+      c = Math.cos(yaw),
+      s = Math.sin(yaw);
+    return [b.x + x * c + z * s, b.z - x * s + z * c];
+  }
+  // What the ground is like round a camp, for campday.js: looked at once, for as long as they stay.
+  #land(b) {
+    if (b.film) return {};
+    const k = [b.id, Math.round(b.x), Math.round(b.z)].join();
+    if (this.lands?.k !== k) {
+      const dry = (x, z) => {
+          const [X, Z] = this.#out(b, x, z);
+          return sample(X, Z) > water(X, Z) + 0.25;
+        },
+        land = { dry, high: (x, z) => sample(...this.#out(b, x, z)), water: null };
+      for (let r = 26; r < 190 && !land.water; r += 6)
+        for (let i = 0; i < 40 && !land.water; i++) {
+          const a = i * 0.157;
+          if (dry(Math.sin(a) * r, Math.cos(a) * r)) continue;
+          let q = r;
+          while (q > r - 7 && !dry(Math.sin(a) * q, Math.cos(a) * q)) q -= 0.4;
+          land.water = [Math.sin(a) * q, Math.cos(a) * q];
+        }
+      this.lands = { k, land };
+    }
+    return this.lands.land;
+  }
+  #danced(b, day) {
+    return gathers(b.ways, (this.bands ? this.bands.sky(day) : day) - 1);
+  }
+  // Their working day, made once when it is first asked for, so that nobody is somewhere else all of a sudden when one of them is gone.
+  plan(b, day) {
+    const D = Math.floor(day),
+      had = this.days.get(b.id);
+    if (had?.day === D && had.x === b.x) return had.P;
+    const P = plan(b, D, {
+      wake: this.#danced(b, D) ? 0.15 : 0.05,
+      gathers: gathers(b.ways, this.bands ? this.bands.sky(D) : D),
+      land: this.#land(b),
+    });
+    if (this.days.size > 12) this.days.clear();
+    this.days.set(b.id, { day: D, x: b.x, P });
+    return P;
+  }
+  // What one of them is at during one stretch of the evening or the night: [x, z, more], from the fire and turned with it. By day the plan says it.
   #spot(b, i, k, day) {
     const p = part(k * SLOT + SLOT / 2),
-      m = b.men[i],
-      id = num(m.i),
       n = b.men.length,
-      h = q => hash(id, k * 7 + q, 1544),
-      a = (i / n) * 6.283 + 0.4,
-      den = () => {
-        const l = dens(n),
-          [x, z, y] = l[i % l.length],
-          s = i < l.length ? -0.5 : 0.5;
-        return [
-          x + Math.cos(y) * s,
-          z - Math.sin(y) * s,
-          { act: 'sleeping', yaw: y + Math.PI / 2, asleep: true },
-        ];
-      },
-      sit = () => [Math.sin(a) * 3.1, Math.cos(a) * 3.1, { act: 'sit-ground-idle', sit: 1, yaw: a }];
+      a = (i / n) * 6.283 + 0.4;
     if (b.home && !b.film) return null;
-    if (p > LATE || p < 0.02) return den();
-    if (p > DUSK - 0.02) return p > 0.82 ? den() : sit();
-    const danced = gathers(b.ways, (this.bands ? this.bands.sky(day) : day) - 1);
-    if (p < (danced ? 0.16 : 0.05)) return den();
-    const v = h(1);
-    if (v < 0.42) {
-      const w = hash(id, Math.floor(day) * 3 + (v > 0.2), 1545) * 6.283; // out in the wood, after something
-      return [Math.sin(w) * 62, Math.cos(w) * 62, { away: true, fours: true }];
+    if (this.#light(b, k, day)) {
+      const o = during(this.plan(b, day), num(b.men[i].i), part(day));
+      return o && [o.x, o.z, o];
     }
-    if (v < 0.6) return sit();
-    if (v < 0.72) return den();
-    const w = h(2) * 6.283,
-      r = 5.5 + 3 * h(3);
-    return [Math.sin(w) * r, Math.cos(w) * r, { act: any(['fixing-kneeling', 'sit-ground-idle', 'chop-wood', 'idle-listening', 'pray'], id, k), yaw: w + 1.5 }]; // prettier-ignore
+    if (p > DUSK - 0.02 && p < 0.82)
+      return [Math.sin(a) * 3.1, Math.cos(a) * 3.1, { act: 'sit-ground-idle', sit: 1, yaw: a }];
+    const l = dens(n),
+      [x, z, y] = l[i % l.length],
+      s = i < l.length ? -0.5 : 0.5;
+    return [
+      x + Math.cos(y) * s,
+      z - Math.sin(y) * s,
+      { act: 'sleeping', yaw: y + Math.PI / 2, asleep: true },
+    ];
+  }
+  #light(b, k, day) {
+    const p = part(k * SLOT + SLOT / 2);
+    return p < DUSK - 0.02 && p > (this.#danced(b, day) ? 0.16 : 0.05);
+  }
+  // One of the young: with the others by day, by the fire but out of the way in the evening, and early in bed.
+  child(b, i, day) {
+    const p = part(day),
+      yaw = this.yaw(b);
+    let o;
+    if (p < DUSK) o = during(this.plan(b, day), num(b.young[i].i), p);
+    else {
+      const l = dens(b.men.length),
+        [x, z, y] = l[(i + 1) % l.length],
+        a = 0.55 + i * 0.5,
+        A = [Math.sin(a) * 7.6, Math.cos(a) * 7.6],
+        k = Math.min(1, Math.max(0, ((p - 0.79 - 0.01 * i) * DAY * 1.2) / Math.hypot(x - A[0], z - A[1])));
+      o =
+        k >= 1
+          ? { x, z, act: 'sleeping', yaw: y + Math.PI / 2 }
+          : { x: lerp(A[0], x, k), z: lerp(A[1], z, k), ...(k > 0 ? { yaw: Math.atan2(A[0] - x, A[1] - z) } : { yaw: a, act: this.gathering(b, day) ? 'clapping' : 'sit-ground-idle', sit: 1 }) }; // prettier-ignore
+    }
+    if (!o) return null;
+    const [x, z] = this.#out(b, o.x, o.z);
+    return { ...o, x, z, yaw: o.yaw + yaw };
   }
   where(b, i, day, moon) {
     if (b.film?.act) return b.film.act(i, b.film.secs);
+    if (b.men[i].out) return null;
     const n = b.men.length,
       id = num(b.men[i].i),
       drummers = this.drummers(b),
@@ -184,20 +245,24 @@ export class Wild {
       },
       B = at(k, day);
     if (!B) return null;
+    if (!b.film && this.#light(b, k, day)) {
+      const [x, z] = this.#out(b, B[0], B[1]),
+        o = B[2];
+      return { ...o, x, z, yaw: (o.yaw ?? 0) + yaw, tree: Math.hypot(B[0], B[1]) > 19 };
+    }
     const A = b.film ? B : (at(k - 1, t0) ?? B),
       far = Math.hypot(B[0] - A[0], B[1] - A[1]),
-      v = B[2].fours || A[2].away ? 3.4 : 1.3,
+      v = B[2].fours ? 3.4 : 1.3,
       u = far < 0.6 ? 1 : Math.min(1, ((day - t0) * DAY * v) / far);
-    if (u >= 1 && B[2].away) return null;
     const x = lerp(A[0], B[0], u),
       z = lerp(A[1], B[1], u),
       c = Math.cos(yaw),
       s = Math.sin(yaw),
       going = u < 1,
-      { x: _x, z: _z, away: _a, ...more } = B[2];
+      { x: _x, z: _z, ...more } = B[2];
     return {
       busy: gather && !!B[2].beats,
-      ...(going ? { fours: B[2].fours || A[2].away } : more),
+      ...(going ? { fours: B[2].fours } : more),
       x: b.x + x * c + z * s,
       z: b.z - x * s + z * c,
       yaw: (going ? Math.atan2(A[0] - B[0], A[1] - B[1]) : (more.yaw ?? 0)) + yaw,
@@ -226,9 +291,9 @@ export class Wild {
     return p;
   }
   // new: somebody who only just came still looks like where they came from.
-  dress(ways, id, since = -99, day = 0, first = false) {
+  dress(ways, id, since = -99, day = 0, first = false, made = undefined) {
     const has = (k, q) => hash(id, q, 1548) < (ways[k] ?? 0),
-      raw = day - since > 12,
+      raw = day - since > 12 || made !== undefined,
       { wear, ...body } = raw ? guise(id, { sign: ways.sign, skins: ways.skins ?? 0, first }) : { wear: 0 };
     return {
       ...body,
@@ -252,25 +317,57 @@ export class Wild {
     this.world.s.hour = day * 24;
     const moon = this.#moon(day);
     for (const b of this.cards()) {
-      if (Math.hypot(b.x - eye.x, b.z - eye.z) > SEEN + 60) continue;
+      const far = Math.hypot(b.x - eye.x, b.z - eye.z);
+      if (far > SEEN + 270) continue; // whoever hunts or scouts goes that far from the fire
       const gather = this.gathering(b, day),
         big = this.big(b);
-      if (b.ways.fire !== false && (!b.home || gather))
+      if (far < SEEN + 60 && b.ways.fire !== false && (!b.home || gather))
         roads.fires.push({ x: b.x, y: roads.up(b.x, b.z) + (gather ? 0.5 * big : 0), z: b.z, wide: gather ? 1.4 + 1.3 * big : 1.2, hot: gather ? 1.2 : 0.8 }); // prettier-ignore
       b.men.forEach((m, i) => {
         if (this.pack.some(o => o.m === m)) return;
         const o = this.where(b, i, day, moon);
-        if (!o) return;
+        if (!o || Math.hypot(o.x - eye.x, o.z - eye.z) > 260) return;
+        if (o.tree) this.#between(o);
+        if (o.watch) this.#watches(b, o);
         const p = this.#person(b, m),
-          { able, ...d } = this.dress(b.ways, p.id, m.since, day, i === this.first(b)),
+          { able, ...d } = this.dress(b.ways, p.id, m.since, day, i === this.first(b), m.made),
           worn = d.worn | (m.pelt ? SKINS[m.pelt] : 0) | (m.scar ? WEAR.scar : 0);
         add(this.world, p, this.#beats({ gear: GEAR.none, ...d, worn, ...b.film?.look?.(i), ...o, fours: !!o.fours && (!!b.film || able) && b.ways.fours > 0.3, doing: 'wild' })); // prettier-ignore
+      });
+      if (b.home || b.film) continue;
+      (b.young ?? []).forEach((m, i) => {
+        const o = m.out ? null : this.child(b, i, day);
+        if (!o) return;
+        const p = this.#person(b, m);
+        p.born = -(m.age + (day - m.since) / YEAR);
+        const { wear: _w, tall: _t, build: _b, ...d } = guise(p.id, { sign: b.ways.sign, skins: 0.4 * (b.ways.skins ?? 0) });
+        add(this.world, p, { gear: GEAR.none, ...d, ...o, fours: !!o.fours, doing: 'wild' });
       });
     }
     for (const o of this.pack) {
       const p = this.#person(o.b, o.m),
         { able: _, ...d } = this.dress(o.b.ways, p.id);
       add(this.world, p, { ...d, x: o.x, z: o.z, yaw: o.yaw, fours: true, wind: o.wind, gear: GEAR.none, doing: 'pack', net: { pack: true } }); // prettier-ignore
+    }
+  }
+  // Round the trees that stand in the way.
+  #between(o) {
+    for (const { d } of this.g.grove.around(o.x, o.z, 1.2)) {
+      const c = Math.hypot(o.x - d.x, o.z - d.z) || 1;
+      if (c < 0.9) {
+        o.x = d.x + ((o.x - d.x) / c) * 0.9;
+        o.z = d.z + ((o.z - d.z) / c) * 0.9;
+      }
+    }
+  }
+  // Whoever keeps watch looks at whoever comes.
+  #watches(b, o) {
+    const { st } = this.g,
+      d = Math.hypot(o.x - st.x, o.z - st.z);
+    if (d < 45 && !b.in) o.yaw = Math.atan2(o.x - st.x, o.z - st.z);
+    if (d < 34 && !b.in && this.met.get('watch' + b.id) !== Math.floor(this.day)) {
+      this.met.set('watch' + b.id, Math.floor(this.day));
+      this.alarm = { x: o.x, z: o.z, call: b.ways.call > 0.15, b };
     }
   }
   drummers({ ways, men }) {
@@ -285,13 +382,17 @@ export class Wild {
   }
   // The camps themselves, for base/works.js.
   standing(at) {
+    const day = this.day ?? this.g.date();
     return this.cards()
       .filter(b => !b.home && flat(b, at) < 420)
-      .map(b => {
+      .flatMap(b => {
         const big = Math.round(this.big(b) * 4) / 4,
           sign = b.ways.sign ?? null,
           drums = b.ways.drums > 0.3;
-        return { id: 'wild' + b.id, kind: 'wild', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, sign, big, drums, many: b.men.length, sig: [sign, big, drums, dens(b.men.length).length, Math.round(b.x)].join('.') }; // prettier-ignore
+        const camp = { id: 'wild' + b.id, kind: 'wild', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, sign, big, drums, many: b.men.length, sig: [sign, big, drums, dens(b.men.length).length, Math.round(b.x)].join('.') }; // prettier-ignore
+        if (b.film) return [camp];
+        const y = yardAt(this.plan(b, day), b, part(day));
+        return [camp, { id: 'yard' + b.id, kind: 'yard', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, ...y, sig: [y.kill, y.beam, y.wood, y.skins, y.racks.map(r => (r === undefined ? '-' : +(r > 0.34))).join(''), Math.round(b.x)].join('.') }]; // prettier-ignore
       });
   }
 
@@ -301,6 +402,7 @@ export class Wild {
     if (!nature?.ready) return;
     for (const b of this.cards()) {
       const d = flat(b, st);
+      if (d < 260 && !b.film && !b.home) this.#lesson(b, day);
       if (d > 1100 || !this.gathering(b, day)) {
         this.heard.delete(b.id);
         continue;
@@ -335,6 +437,57 @@ export class Wild {
     }
   }
 
+  // The young learn to call, and one of the old shows them.
+  #lesson(b, day) {
+    const u = part(day),
+      was = this.taught ?? u;
+    this.taught = u;
+    if (u <= was || u - was > 0.002) return;
+    for (const c of this.plan(b, day).howls ?? [])
+      if (was < c.u && u >= c.u) {
+        const [x, z] = this.#out(b, -4.4, 7.4);
+        this.g.nature.strike('howl', { x, y: this.g.roads.up(x, z) + (c.small ? 0.9 : 1.5), z, loud: c.small ? 0.35 : 0.5 }, c.small ? 1.15 : 0.7); // prettier-ignore
+      }
+  }
+  // The deer of a hunt, for as long as somebody is there to see it: it feeds, it runs, it lies there until they lift it.
+  #quarry(dt, day) {
+    const { woods, stage } = this.g,
+      { beasts } = woods,
+      u = part(day),
+      { eye } = stage;
+    let on = null;
+    for (const b of this.bands.list) {
+      if (Math.hypot(b.x - eye.x, b.z - eye.z) > SEEN + 230) continue;
+      const K = this.plan(b, day).kill;
+      if (K && u > K.u - 0.03 && u < K.up + 0.004) on = { b, K };
+    }
+    const q = this.deer;
+    if (q && (!on || on.b.id !== q.id)) {
+      beasts.let(q.o);
+      this.deer = null;
+    }
+    if (!on) return;
+    const { K, b } = on,
+      [x, z] = this.#out(b, K.x, K.z),
+      a = K.yaw,
+      left = (K.u - u) * DAY,
+      RUN = 2.6;
+    if (!this.deer) {
+      const back = left > RUN ? 13 : 0;
+      this.deer = { id: b.id, o: beasts.lead(x + Math.sin(a) * back, z + Math.cos(a) * back, a) };
+      if (left <= 0) beasts.fell(this.deer.o);
+      return;
+    }
+    const { o } = this.deer;
+    if (o.fall) return;
+    if (left <= 0) return beasts.fell(o);
+    if (left > RUN) beasts.drive(o, dt, 0, a, left > 5 ? 1 : 0);
+    else {
+      const d = Math.hypot(o.x - x, o.z - z);
+      beasts.drive(o, dt, Math.min(9, d / Math.max(0.2, left) + 1.2), Math.atan2(o.x - x, o.z - z), 0);
+    }
+  }
+
   // ---------------------------------------------------------------- meeting them
   update(dt, { day, playing }) {
     const { g } = this,
@@ -343,6 +496,8 @@ export class Wild {
     this.#sound(dt, day);
     this.#self(dt);
     this.#hunt(dt, playing);
+    this.#quarry(dt, day);
+    if (this.alarm) this.#alarmed();
     if (!playing || st.out || g.flight.on || g.inside()) return;
     if ((this.wait -= dt) > 0) return;
     const past = 0.25 - this.wait;
@@ -385,6 +540,15 @@ export class Wild {
       b.own = Math.min(own, -0.2);
       this.#rise(b, here, b.ways.fours > 0.3 ? 'They drop to their hands and spread out round you.' : 'They have had enough of you.'); // prettier-ignore
     }
+  }
+  // The one on watch has seen somebody.
+  #alarmed() {
+    const { x, z, call, b } = this.alarm,
+      { nature, hint, roads } = this.g;
+    this.alarm = null;
+    if ((b.own ?? 0) > 0.5) return;
+    if (call) nature?.strike('howl', { x, y: roads.up(x, z) + 1.4, z, loud: 0.6 }, 1.0);
+    hint(call ? 'Somebody up there has seen you. One short call, and the camp knows.' : 'Somebody is standing between the trees, looking at you.', 5); // prettier-ignore
   }
   #sight(b, name) {
     const { ways } = b,

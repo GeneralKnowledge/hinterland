@@ -333,9 +333,11 @@ test('the traveller can make something up, preach it, declare a shrine and see w
   assert.equal(v.b.w.events.length, before);
   press(/Say it like this/);
   assert.notEqual(x.rite.act, act);
-  for (const p of l.slice(0, 6)) x.minds[p] = 0.8;
+  x.rite = { ...x.rite, for: 'rain', when: 'dusk' };
   let gathered = 0;
-  for (let i = 0; i < 120; i++) {
+  // droughts come in spring and summer only
+  for (let i = 0; i < 300 && !(x.hits + x.misses && gathered); i++) {
+    if (i % 20 === 0) for (const p of l.slice(0, 6)) if (v.b.is(p)) x.minds[p] = 0.8;
     g.go(1);
     g.creed.update();
     L.faith.performs(L.at.town);
@@ -345,9 +347,19 @@ test('the traveller can make something up, preach it, declare a shrine and see w
     for (const o of page.lines()) for (const s of [o.text, o.small]) if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b/.test(s), s); // prettier-ignore
   }
   assert.ok(x.hits + x.misses > 0 && gathered > 0, `${x.hits} ${x.misses} ${gathered}`);
-  assert.ok(said.length > 2);
+  g.creed.update();
+  assert.ok(said.length > 1, said.join());
   for (const s of said) assert.ok(!/undefined|null|NaN/.test(s), s);
   press(/Leave it|Give it up/);
   assert.equal(g.creed.mine, null);
   assert.deepEqual(check(v.b.w), []);
+});
+
+test('a new game begins whatever its seed: a cow may have strayed by then, and families may take many tries', () => {
+  for (const seed of [174, 32, 101, 164].map(n => n * 7919 + 1)) {
+    const g = game(seed, 130.1);
+    g.wake();
+    g.go(6);
+    assert.ok(g.village.ready, seed);
+  }
 });

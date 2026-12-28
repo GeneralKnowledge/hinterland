@@ -17,7 +17,10 @@ const copy = o => JSON.parse(JSON.stringify(o)),
 test('most do not believe a stranger, more believe somebody who was good to them, hardly any somebody who struck them', () => {
   const part = l => sum(l, r => r.joined) / sum(l, r => r.asked);
   assert.ok(part(strange) < 0.4, `${part(strange)}`);
-  assert.ok(part(kind) > part(strange) && part(strange) > part(rough), [kind, strange, rough].map(part).join());
+  assert.ok(
+    part(kind) > part(strange) && part(strange) > part(rough),
+    [kind, strange, rough].map(part).join(),
+  );
   assert.ok(sum(strange, r => r.most) > sum(rough, r => r.most));
   assert.ok(sum([...strange, ...kind], r => r.misses) > 0, 'it does not always come true');
   for (const r of [...strange, ...kind, ...rough]) assert.deepEqual(r.faults, []);
@@ -48,7 +51,10 @@ test('it can be changed, given a shrine, put away with the game, and left to oth
   assert.equal(faith.invents(RITE), null, 'one at a time');
   const x = faith.mine;
   faith.hallows(town, [10, 20]);
-  for (const p of L.grown().filter(q => b.place(q) === town).slice(0, 5)) x.minds[p] = 0.8;
+  for (const p of L.grown()
+    .filter(q => b.place(q) === town)
+    .slice(0, 5))
+    x.minds[p] = 0.8;
   faith.changes('act', 'howl');
   assert.equal(x.rite.act, 'howl');
   assert.equal(x.rite.where, 'shrine');

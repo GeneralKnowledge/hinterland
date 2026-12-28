@@ -33,6 +33,7 @@ const $ = id => document.getElementById(id),
 #watch .dark b{font-size:30px;font-weight:normal}#watch .dark span{opacity:.8}
 #watch .foot{position:absolute;left:0;right:0;bottom:0;padding:44px max(16px,calc(50vw - 340px)) calc(14px + env(safe-area-inset-bottom));background:linear-gradient(0deg,#1b1210e6 45%,#1b121000);pointer-events:none}
 #watch h2{margin:0 0 2px;font-size:20px;font-weight:normal;color:#e3b27c}#watch p{margin:0 0 10px;min-height:2.9em;text-shadow:0 1px 3px #000}
+#watch .hush{position:absolute;z-index:1;top:calc(10px + env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));min-height:44px;padding:6px 14px;font-size:15px;background:#1b121066}
 #watch .row{display:flex;gap:8px;pointer-events:auto}#watch .row button{flex:1 1 0;min-width:0;min-height:48px;padding:6px 4px;font-size:16px}
 @media (max-height:480px){#watch p{min-height:1.5em;margin-bottom:6px}#watch h2{font-size:17px}#watch .foot{padding-top:24px}}`;
 
@@ -53,6 +54,8 @@ export class Watch {
     [this.dark, this.head, this.text] = ['.dark', 'h2', '.foot p'].map(q => el.querySelector(q));
     const does = { before: () => this.step(-1), next: () => this.step(1), on: () => this.skip(), list: () => this.choose() }; // prettier-ignore
     for (const b of el.querySelectorAll('button')) b.onclick = () => does[b.dataset.k]();
+    if (g.shell.settings)
+      el.append(Object.assign(g.shell.settings.button(true), { className: 'quiet hush' }));
     this.#fingers(el);
     this.leaf = new Leaf({ title: 'Watch', lines: () => this.#lines(), onShut: () => this.leave() });
     // Whatever means to go on playing goes back to the game that was set aside.

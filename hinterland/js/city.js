@@ -1412,7 +1412,8 @@ export class City extends Part {
     const { fray } = people,
       W = this.world,
       far = Math.hypot(eye.x - CITY.x, eye.z - CITY.z),
-      see = far > 700 ? 0 : 460;
+      share = this.g.quality?.people ?? 1, // Settings: how many people are drawn
+      see = far > 700 ? 0 : 460 * (0.4 + 0.6 * share);
     let seen = 0;
     // whoever is playing may be the one who rules here
     const reign = this.office('ruler')?.you ? this.g.life.now : null,
@@ -1470,7 +1471,7 @@ export class City extends Part {
     this.street?.each(show);
     near.sort((a, b) => a[0] - b[0]);
     near.forEach(([, m, q], i) => {
-      if (i < 78)
+      if (i < 78 * share)
         add(W, m.p, {
           ...q,
           act: q.act ?? undefined,

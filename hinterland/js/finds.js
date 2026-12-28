@@ -80,21 +80,6 @@ export class Finds {
     this.laid = new Set();
     this.things = new Map(); // what is drawn: id: { e, x, z, say }
     this.body = null;
-    // the crows: nowhere, until there is something to sit on
-    this.crows = { x: 0, z: 1e6, r: 16 };
-    this.flock = g.woods.birds.flock({ n: 6, look: 'dark', size: 0.85, home: this.crows, high: 13, shy: 13, speed: 8, spread: 0.6 }); // prettier-ignore
-    this.flock.spots = n => this.#round(n);
-  }
-  // Two or three on the deer, the others hop about it and wait.
-  #round(n) {
-    const { x, z } = this.crows;
-    return Array.from({ length: n }, (_, i) => {
-      const a = i * 2.4 + z,
-        d = i < 2 ? 0.25 : 1.1 + 0.35 * i,
-        X = x + sin(a) * d,
-        Z = z + cos(a) * d;
-      return { x: X, y: sample(X, Z) + (i < 2 ? 0.42 : 0.02), z: Z };
-    });
   }
   update(dt) {
     if ((this.t -= dt) > 0) return;
@@ -124,7 +109,7 @@ export class Finds {
         for (const k of ['cover', 'water']) treads.lay(`deer ${key} ${k}`, null, 0, day);
         this.laid.delete(key);
       }
-    this.#kill(fresh, day - floor(day));
+    this.#kill(fresh);
     if (here)
       for (const [id, e] of g.edge.lone) {
         const p = e.o.kind === 'hunt' && this.#halt(e, date);
@@ -155,22 +140,16 @@ export class Finds {
     }
   }
   // The deer itself is one of those that lie there after a hunt (beasts.js), so that it can be cut up like any other.
-  #kill(q, part) {
+  #kill(q) {
     const { beasts } = this.g.woods,
       id = q && `${q.date} ${floor(q.x)}`;
     if (this.body?.id !== id) {
       if (this.body) beasts.dead = beasts.dead.filter(b => b !== this.body.b);
       this.body = null;
-      Object.assign(this.crows, { x: 0, z: 1e6 });
       if (q) {
         const b = { kind: 'deer', x: q.x, z: q.z, y: sample(q.x, q.z), yaw: q.yaw, v: 0, step: 0, low: 0.5, size: 0.95, head: 0, seed: hash(q.date, 1, 1998), bank: 0, fall: 1, gone: 0, meat: 2, lie: 0 }; // prettier-ignore
         this.body = { id, b, x: q.x, z: q.z };
         if (this.g.st.book.eaten === id) b.meat = 0;
-        Object.assign(this.crows, { x: q.x, z: q.z });
-        this.flock.mood = 'fly';
-        this.flock.left = 0;
-        for (const c of this.flock.birds)
-          Object.assign(c, { x: q.x + 9 * (Math.random() - 0.5), y: b.y + 14, z: q.z + 9 * (Math.random() - 0.5), spot: null, down: false }); // prettier-ignore
       }
     }
     if (!this.body) return;
@@ -179,8 +158,6 @@ export class Finds {
     beasts.dead = [...beasts.dead.filter(o => o !== b), b];
     b.gone = 0;
     if (!b.meat) this.g.st.book.eaten = id;
-    // they sleep in the trees like everybody else, and what is only bones by evening is nothing to them
-    this.crows.z = part < 0.68 && b.meat ? this.body.z : 1e6;
   }
   // Where a hunter sits down at midday, the same place for a dozen days: { x, z, n }.
   #halt(e, date) {

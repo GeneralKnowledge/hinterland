@@ -36,6 +36,13 @@ export class Air {
     return this.skies.now.storm;
   }
   get rain() {
+    return this.falls * (1 - this.skies.cold);
+  }
+  get snow() {
+    return this.falls * this.skies.cold;
+  }
+  // What comes down, whichever it is.
+  get falls() {
     return this.skies.now.rain * (1 - this.dry * (1 - this.wild)) * (1 - (this.ring?.calm ?? 0));
   }
   get mist() {
@@ -53,7 +60,7 @@ export class Air {
     skies.update(dt * Math.min(rate, 8), f);
     const dull = stage.overcast,
       S = stage.dome.material.uniforms;
-    skies.rain.update(this.rain > 0.2 ? this.rain : 0);
+    skies.fall(this.falls > 0.2 ? this.falls : 0);
     U.uCover.value.x *= wet;
     if (U.uCover.value.x < 0.02) U.uCover.value.x = 0;
     U.uTurf.value.z *= wet;

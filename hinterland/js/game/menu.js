@@ -259,6 +259,8 @@ export function menu(g) {
             ['Rain', 'rain'],
             ['Thunderstorm', 'storm'],
             ['Misty', 'misty'],
+            ['Snowfall', 'snow'],
+            ['Clear, after snow', 'white'],
           ].map(([n, k]) => [
             n,
             () => {

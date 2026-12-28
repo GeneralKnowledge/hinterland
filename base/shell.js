@@ -71,7 +71,7 @@ export class Shell {
       for (const x of [b, c]) {
         x.hidden = false;
         x.textContent = 'Run the automatic test';
-        x.onclick = () => test().run();
+        x.onclick = () => test().choose();
       }
       c.disabled = true;
       this.test = test;
@@ -331,7 +331,7 @@ export class Shell {
       const cut = this.test().unfinished(),
         p = $('testing');
       if (cut) {
-        p.textContent = `The page closed during the last automatic test, at ${cut.n} of ${cut.of}: ${cut.doing}. Claude can see how far it got.`;
+        p.textContent = `The page closed during the last automatic test, at ${cut.n} of ${cut.of}: ${cut.doing}. ${cut.result ? 'The test button can take it up from there.' : 'Claude can see how far it got.'}`;
         p.hidden = false;
       }
     }

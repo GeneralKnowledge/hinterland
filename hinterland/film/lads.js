@@ -289,4 +289,8 @@ export const shots = [
     ],
   },
 ];
-export const cut = { fade: { evening: 0.6, lights: 0.8 }, in: 1, out: 1.6 };
+// The name comes up over the last of the night (the film is 72.4 s long) and outlasts the picture by a moment.
+const name =
+  "drawtext=font='Liberation Serif':text='T H E   L A D S':fontsize=h/9:fontcolor=0xf4ead2:x=(w-tw)/2:y=h*.42:" +
+  "alpha='min(clip((t-67.4)/1.4,0,1),clip((72.3-t)/.5,0,1))'";
+export const cut = { fade: { evening: 0.6, lights: 0.8 }, in: 1, out: 1.6, grade: name };

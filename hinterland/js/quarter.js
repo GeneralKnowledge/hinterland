@@ -1,7 +1,7 @@
 // The part of a city that grew by itself (fabric.js), one quarter or more, as part of that city: its houses to be seen and bumped into, its doors, its days, and
 // what is kept of it. It is drawn lane by lane, so that one new house does not mean building the whole quarter again.
 import * as THREE from 'base/vendor/three.module.min.js';
-import { Mason } from 'base/blocks.js';
+import { Mason, given } from 'base/blocks.js';
 import { rough } from 'base/handmade.js';
 import { Soil, soilMesh } from 'base/soil.js';
 import { Fabric, AGE } from './fabric.js';
@@ -200,7 +200,7 @@ export class Quarter {
       [near, true],
       [fine, false],
     ]) {
-      const o = new THREE.Mesh(m.geometry(), homes.mat);
+      const o = new THREE.Mesh(given(m.geometry()), homes.mat);
       o.renderOrder = 1;
       cell.meshes.push(stage.put(o, CITY, casts));
     }

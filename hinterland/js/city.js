@@ -6,7 +6,7 @@
 // Everything in it is given as r and a: how far from the middle, and in which direction.
 import { Part } from './part.js';
 import * as THREE from 'base/vendor/three.module.min.js';
-import { Mason } from 'base/blocks.js';
+import { Mason, given } from 'base/blocks.js';
 import { Homes, STONE, DAUB, WOOD, GLOW, IRON, STRAW, OLD, THATCH } from 'base/homes.js';
 import { People } from 'base/people.js';
 import { Throng, GEAR, WEAR } from 'base/crowd.js';
@@ -1207,7 +1207,7 @@ export class City extends Part {
     this.minster?.begin(this.g.st.seed);
     this.doors = [...this.rows, ...(this.quarter?.list ?? [])];
     const put = (m, casts = true) => {
-      const o = new THREE.Mesh(m.geometry(), this.homes.mat);
+      const o = new THREE.Mesh(given(m.geometry()), this.homes.mat);
       o.renderOrder = 1;
       this.stage.put(o, CITY, casts);
       return o;
@@ -1613,7 +1613,11 @@ export class City extends Part {
       does = (this.does ??= { sit: 0, work: 0 });
     // the same choice their body makes
     Object.assign(does, { id, p: m.p, gear: guard && o.gear === undefined ? GEAR.spear : o.gear, act: o.act, tall: m.tall }); // prettier-ignore
-    const q = throng.step(m, habit(does, o.go ?? 0, this.stage.U.uTime.value, USES), people.crowd.known.get(id)?.mover);
+    const q = throng.step(
+      m,
+      habit(does, o.go ?? 0, this.stage.U.uTime.value, USES),
+      people.crowd.known.get(id)?.mover,
+    );
     throng.add(
       o.x,
       o.y,

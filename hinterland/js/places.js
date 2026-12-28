@@ -3,7 +3,7 @@
 // fought about is worked out in base/workshops.js and base/tavern.js, whether anybody is near or not. Here it is only shown, and handed to whoever plays.
 // One for each city (city.js): city.places. An inn beside the road (wayside.js) is a Places of its own, with houses of its own.
 import * as THREE from 'base/vendor/three.module.min.js';
-import { Mason } from 'base/blocks.js';
+import { Mason, given } from 'base/blocks.js';
 import { PLACES, lightHall } from 'base/hall.js';
 import { NAMES } from 'base/workshops.js';
 import { SHUT } from 'base/tavern.js';
@@ -352,7 +352,7 @@ export class Places {
         }),
       0.009,
     ); // nobody here owns a straight stool
-    const m = new THREE.Mesh(b.geometry(), homes.mat),
+    const m = new THREE.Mesh(given(b.geometry()), homes.mat),
       R = b.solids.reduce(
         (v, h) => Math.max(v, Math.hypot(Math.max(-h.lo[0], h.hi[0]), Math.max(-h.lo[2], h.hi[2]))),
         0,

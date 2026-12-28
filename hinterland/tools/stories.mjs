@@ -72,6 +72,7 @@ const open = async () => {
         st.T += 0.125;
         g.roads.advance();
         for (const k of errands.list) {
+          if (k.wait > 1e6) continue;
           k.wait = 0;
           k.update(0);
         }
@@ -125,6 +126,7 @@ const open = async () => {
       const p = party();
       if (!p) return log.push('!! not on the road');
       errands.put('caravan', null); // or the same pile may be that story's, and nobody gives it away twice
+      errands.kinds.caravan.wait = 1e9; // and it is not to begin just now
       const w = T().where(p, g.date());
       stand(w.x + 3, w.z);
       const o = g.crowd.list.find(o => o.net === p);
@@ -214,7 +216,7 @@ const open = async () => {
             N().wait = 0;
             N().update(0);
           }
-          if (!a.at || (kind === 'spite' && !a.foeAt)) continue;
+          if (!a.at || (kind === 'spite' && !a.foeAt) || !f(a)) continue; // f again: by now it is known where things stand
           window.W = a.id;
           if (a.shed) window.SHED = a.shed;
           window.NODE = a.node;

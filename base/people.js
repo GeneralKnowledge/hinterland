@@ -584,12 +584,21 @@ export class People {
     if (!solid) return null;
     const dx = (who.x - st.x) / (d || 1),
       dz = (who.z - st.z) / (d || 1),
+      [x, y, z] = solid.head,
       hit = solid.blow(
-        aimed(sweep(this.crowd.moves, name, long), st, yaw, {
-          x: who.x,
-          y: Math.max(who.y + 0.12, Math.min(who.y + high * (who.tall ?? 1), solid.high - 0.07)),
-          z: who.z,
-        }),
+        aimed(
+          sweep(this.crowd.moves, name, long),
+          st,
+          yaw,
+          // at the head: at wherever that is now, for they sway and lean, and a shoulder is close by
+          high > 1.5
+            ? { x, y, z }
+            : {
+                x: who.x,
+                y: Math.max(who.y + 0.12, Math.min(who.y + high * (who.tall ?? 1), solid.high - 0.07)),
+                z: who.z,
+              },
+        ),
       ) ?? {
         part: 'chest',
         side: 0,

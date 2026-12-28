@@ -160,6 +160,25 @@ export function boards(b, x, y, z, W = 0.8, H = 0.5, seed = 0.5) {
       );
   }
 }
+// A heap of earth, about r across each way from its middle and h high: tipped out by the load, so it is a few lumps run together, not one.
+// The ground lies at y. How round it looks is the work of homeF.
+export function heap(b, x, y, z, r = 0.5, h = 0.3, seed = 0.5, o = {}) {
+  const q = of(seed),
+    lump = (dx, dz, s, k, i) =>
+      b.block(x + dx * r, y - 0.12, z + dz * r, 1.9 * r * s, 0.12 + h * k, 1.6 * r * s, {
+        mat: EARTH,
+        ...no,
+        tx: 0.42 + 0.12 * q(i),
+        tz: 0.38 + 0.14 * q(i + 9),
+        yaw: 6.283 * q(i + 18),
+        dx: 0.16 * r * (q(i + 27) - 0.5),
+        seed: q(i + 36),
+        ...o,
+      });
+  lump(0, 0, 0.92, 1, 1);
+  lump(0.38 * (q(2) - 0.5), 0.38 * (q(3) - 0.5), 1.12, 0.62, 2);
+  lump(0.55 * (q(4) < 0.5 ? -1 : 1), 0.7 * (q(5) - 0.5), 0.72, 0.5, 3);
+}
 // A pole that keeps something from leaning any further: from the ground at p to where it holds at q.
 export const prop = (b, p, q, r = 0.05) => {
   stick(b, [p[0], p[1] - 0.25, p[2]], q, r, { ...w, mat: WOOD, course: 0.25, thin: 0.85 });

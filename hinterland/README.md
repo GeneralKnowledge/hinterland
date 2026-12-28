@@ -103,8 +103,11 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   Each night everybody's next day is laid out as stretches of place and time, then it takes its course: the baker bakes what porters carried from
   the granary, hawkers sell what he baked, the raker rakes when the street's chest can pay. Every other day there is a market; on the day the
   wall-penny is counted no stall may stand before noon, and while the city musters or mourns none at all. Whoever is seven weeks behind with the rent sits
-  by the gate, and says how it came to that. `rules.js` is plain numbers, `said.js` words, `look.js` what is seen besides people, `street.js` the joints to the city.
-  Another street is one more line in `LIVED` in `js/city.js`. The second is the middle street of Hartholm's grown quarter with the alleys off it, some 55 to 70
+  by the gate, and says how it came to that. `rules.js` is plain numbers, `pack.js` how they are saved, `said.js` words, `look.js` what is seen besides people, `street.js` the joints to the city.
+  What they wear follows from trade, rank and household (`base/clothes.js`), and what they carry is held as `base/uses.js` says. Early in the morning porters with
+  nothing to do take over loads for the tavern, the smithy and the stable from the city's own carriers (`places.wants()`), each with a donkey (`hauls()` in
+  `street.js`, drawn by `js/haulage.js`); what they leave, the carriers bring as before. Where `fabric.open().squares` names little squares, the stalls stand there.
+  Another street is one more line in `LIVED` in `js/city.js`. The second is the middle street of Hartholm's grown quarter with the alleys off it, some 75 to 100
   doors. There houses come and go: `moved()` tells the rules which, and whoever lost theirs is out on the street with the reason. The other way round
   `tells(i)` is what `quarter.owner` asks: too many heads get a floor more, a trade a shed, a rich owner pulls the house down for a better one, and a
   house nobody has lived in for twelve days is given up.

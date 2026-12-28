@@ -2,6 +2,7 @@ import './hooks.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { Street, RANKS, YEAR, WEEK, COUNT, SACK } = await import('../js/street/rules.js');
+const { pack, unpack } = await import('../js/street/pack.js');
 const { Said } = await import('../js/street/said.js');
 
 // Twenty-seven doors on both sides of an eighth of a ring, much as city.js has them.
@@ -28,6 +29,40 @@ test('saved in the middle of a day and taken up again, it goes on as if nothing 
   a.advance(75.2);
   b.advance(75.2);
   assert.equal(text(a.s), text(b.s));
+});
+test('written down in a third of the room, it is the same street', () => {
+  const a = street(3);
+  a.advance(40.37);
+  const kept = text(pack(a.s)),
+    b = new Street(set(), { state: unpack(JSON.parse(kept)) });
+  assert.ok(kept.length < text(a.s).length * 0.6, `${kept.length} of ${text(a.s).length}`);
+  assert.equal(unpack(a.s), a.s, 'one from before that is taken as it is');
+  a.advance(75.2);
+  b.advance(75.2);
+  assert.equal(text(a.s), text(b.s));
+});
+test('loads for the tavern are taken up and brought, and lost with whoever carries them', () => {
+  let n = 1;
+  const at = {},
+    haul = {
+      wants: () => [{ id: n++, what: 'casks', at: [101.6, 0.3], door: [103, 0.166] }, { id: n++, what: 'hay', at: [221, 0.02], door: [205, 0.09] }], // prettier-ignore
+      takes: id => (at[id] = 'sent'),
+      lift: id => ((at[id] = 'taken'), true),
+      bring: (id, good) => (at[id] = good ? 'there' : 'lost'),
+    },
+    S = street(4, { haul });
+  S.advance(6.99);
+  const l = Object.values(at);
+  assert.ok(l.filter(v => v === 'there').length > 3, l.join());
+  assert.ok(!l.includes('taken'), l.join());
+  let id;
+  for (let t = 7; !id && t < 20; t += 0.01) {
+    S.advance(t);
+    id = Object.keys(S.s.hauls).find(i => S.s.hauls[i].l[0].at === 1);
+  }
+  const q = S.s.hauls[id].l[0];
+  S.struck(+id);
+  assert.equal(at[q.id], 'lost');
 });
 test('six years: everybody lives somewhere, and every number is one', () => {
   for (const seed of [1, 2, 3]) {

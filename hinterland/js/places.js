@@ -84,6 +84,27 @@ export class Places {
         i < (q.from < 0 ? n : q.from + q.n),
     );
   }
+  // What the city's carriers were to bring to the houses of work today and have not set out with, for porters who are somebody (street/rules.js):
+  // where each load is, and the door it goes to. One they take on has by: 'porter', and is theirs to bring.
+  wants() {
+    const W = this.works;
+    if (!W) return [];
+    for (const l of W.w.loads.filter(l => l.by === 'porter')) W.arrive(l, false); // yesterday's, that never came
+    return W.w.loads
+      .filter(l => typeof l.by === 'number' && !l.taken && l.out > W.trade.day)
+      .map(({ id, what, from, to }) => {
+        const p = this.of[to];
+        return {
+          id,
+          what,
+          at: (SOURCES[from] ?? SOURCES.gate).slice(0, 2),
+          door: p ? this.polar(p, ...p.plan.door[0]) : SOURCES.brewhouse.slice(0, 2),
+        };
+      });
+  }
+  load(id) {
+    return this.works?.w.loads.find(l => l.id === id);
+  }
   // Whether nothing else should stand there, because it is somebody's way in.
   static clear(r, a) {
     const { tavern: t } = PLOTS;

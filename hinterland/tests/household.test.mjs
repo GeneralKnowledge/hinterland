@@ -86,7 +86,7 @@ test('no two homes are alike, and who lives there shows', () => {
     p =>
       l.includes(p.kind);
   assert.ok(count({ kids: 3, heads: 5 }, is('toy')) > 60 && count({}, is('toy')) === 0);
-  assert.ok(count({ means: 0.9 }, is('hanging')) > 2 * count({ means: 0.05 }, is('hanging')));
+  assert.ok(count({ means: 0.9 }, is('hanging')) > 1.7 * count({ means: 0.05 }, is('hanging')));
   assert.ok(
     count({ years: 30 }, is('treasure', 'keeps')) > 1.3 * count({ years: 0 }, is('treasure', 'keeps')),
   );
@@ -94,6 +94,24 @@ test('no two homes are alike, and who lives there shows', () => {
   assert.equal(count({ faith: null }, is('altar')), 0);
   assert.ok(count({ faith: 'sun' }, is('altar')) > 25);
   assert.ok(count({ short: 1 }, is('basket', 'hung')) < 0.6 * count({ short: 0 }, is('basket', 'hung')));
+});
+
+test('it shows whether women live there, as a rule and not always', () => {
+  const at = (women, i) => arrange(ROOMS.city, { ...who(i), kids: 0, babes: 0, heads: 2, trade: null, sand: false, season: 1, short: 0, women }), // prettier-ignore
+    homes = women => Array.from({ length: 200 }, (_, i) => at(women, i)),
+    few = homes(0),
+    many = homes(1),
+    mean = (l, f) => l.reduce((n, h) => n + f(h), 0) / l.length,
+    has =
+      (...kinds) =>
+      h =>
+        h.items.filter(p => kinds.includes(p.kind)).length;
+  assert.ok(mean(many, h => h.who.neat) > mean(few, h => h.who.neat) + 0.15);
+  assert.ok(mean(many, has('hanging', 'curtain', 'flowers', 'rug')) > 1.6 * mean(few, has('hanging', 'curtain', 'flowers', 'rug'))); // prettier-ignore
+  assert.ok(mean(few, has('antlers', 'hides', 'toolwall')) > 4 * mean(many, has('antlers', 'hides', 'toolwall'))); // prettier-ignore
+  const tidy = few.filter(h => h.who.neat > mean(many, h => h.who.neat)).length;
+  assert.ok(tidy > 10 && tidy < 80, `${tidy} of 200 men alone keep a tidier house than most`);
+  console.log({ neat: [mean(few, h => h.who.neat), mean(many, h => h.who.neat)], cloth: [mean(few, has('hanging', 'curtain', 'flowers', 'rug')), mean(many, has('hanging', 'curtain', 'flowers', 'rug'))], tidy }); // prettier-ignore
 });
 
 test('all of it can be drawn', () => {

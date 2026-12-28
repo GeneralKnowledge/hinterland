@@ -89,6 +89,8 @@ const look = async name => {
 
 async function stand() {
   for (const role of ['ruler', 'guard', 'ear', 'coin', 'judge', 'grain', 'roads']) {
+    const r = await p.evaluate(role => before(role), role),
+      l = await p.evaluate(() => labels());
     const [no, why] = await p.evaluate(
       k => [k !== 'ruler' && (!K.holder(k) || K.holder(k) === K.regent), K.regent?.name],
       role,
@@ -97,8 +99,6 @@ async function stand() {
       say(true, `${role}: nobody has the post today, or the regent does (${why ?? 'no regent'})`);
       continue;
     }
-    const r = await p.evaluate(role => before(role), role),
-      l = await p.evaluate(() => labels());
     say(r && r.d < 4 && !r.others, `${role}: ${JSON.stringify(r)} ${role === 'ruler' ? '' : l}`);
     if (role !== 'ruler') say(l.some(t => t.includes(r?.name)), `${role} can be spoken to`); // prettier-ignore
     await look('stand-' + role);
@@ -166,6 +166,7 @@ async function child() {
     // the youngest of the claimants gets it
     const kid = K.folk.filter(q => K.age(q) < 14 && K.age(q) > 3).sort((a, b) => K.age(b) - K.age(a))[0];
     if (!kid) return null;
+    (K.c.late ??= { id: 'nobody', name: '', house: kid.house, of: [], line: [] }).line = [kid.id];
     K.choose({ but: K.folk.filter(q => q !== kid).map(q => q.id) });
     return { kid: kid.name, age: K.age(K.ruler), regent: K.regent?.name };
   });

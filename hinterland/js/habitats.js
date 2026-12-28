@@ -22,7 +22,7 @@ const CELL = 22, // as things.js has it
   FIVE = 5, // so many cells to a side of what is looked for more widely: warrens, hollow trees, glades
   WIDE = CELL * FIVE,
   MESH = ['lilies', 'lilies in flower', 'slab', 'boulder1', 'boulder2', 'cobble', 'snag1', 'snag2', 'hollow', 'hole'], // prettier-ignore
-  TOP = { slab: 0.35, boulder1: 0.5, boulder2: 0.35, cobble: 0.16 };
+  TOP = { slab: 0.35, boulder1: 0.44, boulder2: 0.28, cobble: 0.15 };
 const deep = (x, z) => water(x, z) - sample(x, z);
 // Does the water stand still here? Anything else that is wet runs.
 export function still(x, z) {

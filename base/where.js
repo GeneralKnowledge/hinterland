@@ -1,6 +1,7 @@
 // Lets several games stand on one map. Each game says where its own ground begins with origin(), asks fits() before it puts anything
 // somewhere, and hands its height through laid(), so that another game's ground can run into it. On its own, a game has the whole map.
 // A map of several fills `where` in before any of them is loaded.
+// taken(x, z, r): ground a lake or a marsh may not have. crossed(x, z, r): whether a road of the map's own comes that near.
 export const where = { at: {}, fits: null, over: null, more: {} };
 export const origin = game => where.at[game] ?? [0, 0];
 export const fits = (game, x, z, r = 0) => !where.fits || where.fits(game, x, z, r);

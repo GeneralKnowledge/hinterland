@@ -5,6 +5,7 @@ import { Part } from './part.js';
 import { Homes } from 'base/homes.js';
 import { People } from 'base/people.js';
 import { GEAR } from 'base/crowd.js';
+import { cartAt, LEADS, LONG } from 'base/carts.js';
 import { Trade, TIERS, RANKS, GOODS } from 'base/trade.js';
 import { Works } from 'base/works.js';
 import { bearing, YEAR } from 'base/world.js';
@@ -38,6 +39,8 @@ const SEEN = 250,
 const LOAD = { food: 'grain', wood: 'timber', iron: 'iron', wares: 'cloth and pots' },
   any = (l, a, b) => l[Math.floor(hash(a, b, 971) * l.length)];
 export const WEIGHT = { food: 'food', wood: 'wood', coin: 'coin' };
+// Which carts a donkey pulls: seven in ten, and one's own only when one has a donkey for it (p.beast).
+export const pulls = p => p.beast ?? (!p.own && hash(p.id, 3, 977) < 0.7);
 export class Wayfarers extends Part {
   constructor(g, { day }) {
     super();
@@ -275,27 +278,30 @@ export class Wayfarers extends Part {
             sit: 1,
           });
         });
-        if (p.kind === 'cart') carts.push({ x: cx + 3, y: this.up(cx + 3, cz + 1), z: cz + 1, yaw: w.yaw });
+        if (p.kind === 'cart') carts.push(cartAt(`road ${p.id}`, w, 0, this.up, { donkey: pulls(p), camp: { x: cx + 3, z: cz + 1 } })); // prettier-ignore
         continue;
       }
       const wide = p.kind === 'host' ? 3 : p.men.length > 5 ? 2 : 1,
-        cart = p.kind === 'cart';
+        cart = p.kind === 'cart',
+        rig = cart ? {} : null,
+        donkey = cart && pulls(p);
       men.forEach((m, i) => {
         const row = Math.floor(i / wide),
-          back = row * 1.7 + (cart && i > 0 ? 2.6 : 0),
-          out = (wide > 1 ? ((i % wide) - (wide - 1) / 2) * 1.15 : i % 2 ? 0.55 : -0.35) + 0.9 * side;
+          back = row * 1.7 + (cart && i > 0 ? 2.6 : 0) + (donkey ? (i ? LONG : 0.35) : 0),
+          out =
+            (wide > 1 && !(donkey && !i) ? ((i % wide) - (wide - 1) / 2) * 1.15 : i % 2 ? 0.55 : -0.35) +
+            0.9 * side +
+            (donkey && !i ? LEADS : 0);
         put(p, m, {
           x: w.x - fx * back - fz * out,
           z: w.z - fz * back + fx * out,
           yaw: w.yaw,
           gear: cart && i === 0 ? GEAR.none : this.#dress(m, p).gear,
+          hauls: i === 0 && !donkey ? rig : null, // the hands are on its shafts, where no donkey is between them
         });
       });
-      if (cart) {
-        const x = w.x - fx * 1.7 - fz * (-0.35 + 0.9 * side),
-          z = w.z - fz * 1.7 + fx * (-0.35 + 0.9 * side);
-        carts.push({ x, z, y: this.up(x, z), yaw: w.yaw });
-      }
+      if (cart)
+        carts.push(Object.assign(rig, cartAt(`road ${p.id}`, w, -0.35 + 0.9 * side, this.up, { donkey })));
     }
     for (const g of trade.s.gangs) {
       // at home, round their fire
@@ -340,6 +346,7 @@ export class Wayfarers extends Part {
       });
     }
     this.#lurkers(put, day);
+    this.g.wild?.show(add, day);
     this.onShow?.(add, day);
   }
   // The deep forest, away from any road: people nobody has heard of, who hear somebody coming and are behind the trees by then. Which squares they
@@ -364,6 +371,7 @@ export class Wayfarers extends Part {
           out.hue > 0.72 &&
           this.trade.nearest(x, z).d > 170 &&
           !this.set.nodes.some(n => Math.hypot(n.x - x, n.z - z) < 480) &&
+          !this.trade.bands?.list.some(b => Math.hypot(b.x - x, b.z - z) < 380) &&
           !ledger.deeds({ kind: 'cleared', x, z, r: 60, since: day - YEAR }, 1).length;
         const n = 3 + Math.floor(3 * hash(i, j, 994));
         l.set(k, {
@@ -452,7 +460,7 @@ export class Wayfarers extends Part {
           done: 1,
           hoard: Object.values(g.hoard ?? {}).reduce((a, v) => a + v, 0),
         });
-    return l;
+    return this.g.wild ? l.concat(this.g.wild.standing(at)) : l;
   }
   #wreck(x, z, load, p) {
     const { g } = this;
@@ -624,7 +632,7 @@ export class Wayfarers extends Part {
     this.homes.update(
       dt,
       day,
-      people.carts.concat(this.carts ?? []),
+      people.carts.concat(this.carts ?? [], this.g.haulage?.carts ?? []),
       (this.fires ?? []).concat(
         this.works.fires(st.x, st.z, 200).map(o => ({ x: o.x, y: o.y ?? this.up(o.x, o.z), z: o.z })),
       ),
@@ -931,6 +939,13 @@ export class Wayfarers extends Part {
             'goods sold',
             'blamed',
             'plot shown',
+            'gone wild',
+            'called',
+            'stole food',
+            'drove off',
+            'scattered',
+            'taken in',
+            'killed a bear',
           ],
           since: this.trade.day - 40,
         },

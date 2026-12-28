@@ -10,7 +10,7 @@ import { sheaves, standing } from 'base/fieldwork.js';
 import { place } from 'base/strips.js';
 import { hash } from 'base/random.js';
 import { BEDS, PEN, PILE } from '../steading.js';
-import { WELL } from './bounds.js';
+import { WELL } from './spots.js';
 
 export const HEAP = 0.14; // how high a bed is over the ground
 const soft = { solid: false },

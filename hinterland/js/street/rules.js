@@ -69,6 +69,7 @@ export class Street {
         what = why(+i) ?? 'gone';
       if (what === 'money' && s.houses[own]) s.houses[own].coin -= PRICE; // a better house on the same ground is not free
       if (h) {
+        h.was = this.rank(h);
         h.fell = this.tell('lost the house', {
           by: this.head(h).id,
           place: +i,
@@ -146,6 +147,10 @@ export class Street {
     if (this.owns(h).length >= 4 || h.trade === 'reckoner') return 'seat';
     if (this.s.doors[h.home] === h.id) return 'key';
     return HIRED.has(h.trade) ? 'hand' : 'tenant';
+  }
+  // What somebody could afford when their clothes were made: a good coat lasts a year after the house is gone.
+  wore(h) {
+    return h.was && this.s.d - (this.event(h.fell)?.day ?? -YEAR) < YEAR ? h.was : this.rank(h);
   }
   of(p) {
     return this.s.houses[p.home];
@@ -988,6 +993,7 @@ export class Street {
       const p = this.head(own),
         wait = 3 + 4 * p.kind + 3 * (own.likes[h.id] ?? 0);
       if (h.late > wait) {
+        h.was = this.rank(h);
         h.fell = this.tell('put out', { by: p.id, to: this.head(h).id, place: h.home, n: h.late * RENT, w: 3, why: [h.sick, h.owing].filter(i => i && this.event(i)) }); // prettier-ignore
         h.home = null;
         h.late = 0;

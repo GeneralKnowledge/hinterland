@@ -26,7 +26,10 @@ export function pages(g) {
         text: 'Draw its walls on the ground with a finger, round what is there. Trees can be its corners.',
       },
       { act: ['Draw it', () => shell.aside(sketch)] },
-      ...craft.plans().flatMap(p => [
+      { head: 'Something small, with a knife' },
+      { text: 'Snares, a fish trap, a spoon, a wooden horse.' },
+      { act: ['Sit down and whittle', () => shell.aside(g.traps.page)] },
+      ...[...craft.plans(), g.traps.plan()].flatMap(p => [
         { head: `${p.name[0].toUpperCase()}${p.name.slice(1)}, ${p.wood} wood` },
         p.why
           ? { text: p.why }
@@ -117,7 +120,7 @@ export function pages(g) {
         },
         { bag } = st;
       l.push({
-        text: `You are carrying ${[bag.food && `${bag.food} of food`, bag.wood && `${bag.wood} of wood`, bag.coin && `${bag.coin} in coin`, ...st.arms.map(i => (i === 1 && st.blade?.name) || ARMS[i].name), st.shield && 'a shield', st.wear && (st.coat?.name ?? 'armour'), ...g.farms.loads(), ...errands.loads(), ...g.life.loads(), ...g.healing.loads(), ...g.fields.loads()].filter(Boolean).join(', ') || 'nothing'}.`,
+        text: `You are carrying ${[bag.food && `${bag.food} of food`, bag.wood && `${bag.wood} of wood`, bag.coin && `${bag.coin} in coin`, ...st.arms.map(i => (i === 1 && st.blade?.name) || ARMS[i].name), st.shield && 'a shield', st.wear && (st.coat?.name ?? 'armour'), ...g.farms.loads(), ...errands.loads(), ...g.life.loads(), ...g.healing.loads(), ...g.fields.loads(), ...g.traps.loads()].filter(Boolean).join(', ') || 'nothing'}.`,
       });
       if (g.healing.mine.bottles && st.hp < 0.9)
         l.push({
@@ -136,6 +139,8 @@ export function pages(g) {
       if (land.length) l.push({ head: 'On the land' }, ...land.map(text => ({ text })));
       const asked = errands.notes();
       if (asked.length) l.push({ head: 'What you have been asked' }, ...asked.map(text => ({ text })));
+      const wild = g.wild.notes();
+      if (wild.length) l.push({ head: 'People of the wild' }, ...wild);
       l.push({ head: 'Who thinks what of you' });
       if (st.evil > 0.08)
         l.push({
@@ -192,6 +197,10 @@ export function pages(g) {
             'road given up',
             'bad harvest',
             'murdered',
+            'called',
+            'scattered',
+            'taken in',
+            'killed a bear',
           ],
         },
         14,
@@ -207,7 +216,13 @@ export function pages(g) {
     things: (...a) => {
       const o = atlas.things(...a);
       o.places.unshift(...(g.friends?.marks() ?? []));
-      o.places.push(...errands.marks(), ...g.farms.marks(), ...g.life.marks(), ...g.fields.marks());
+      o.places.push(
+        ...errands.marks(),
+        ...g.farms.marks(),
+        ...g.life.marks(),
+        ...g.fields.marks(),
+        ...g.wild.marks(),
+      );
       return o;
     },
     about: atlas.about,

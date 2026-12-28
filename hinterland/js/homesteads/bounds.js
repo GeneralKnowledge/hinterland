@@ -476,6 +476,9 @@ export function way(o, a, b, g = grown(o)) {
   const A = cellAt(o, ...a, g),
     B = cellAt(o, ...b, g);
   if (A && B && (A.gate === B.gate || A === B)) return about(A, a, b);
+  // from one place in the wood to the next, not by way of the village
+  const wild = q => long(q, [o.x, o.z]) > GREEN + 2.5;
+  if (!A && !B && wild(a) && wild(b) && open(g, a, b)) return [a, b];
   const out = leaving(o, A, a, g),
     into = leaving(o, B, b, g);
   // two lanes that begin as one part where they part, not on the green
@@ -491,28 +494,115 @@ const barred = (g, a, b) =>
   );
 const tidy = l => l.filter((q, i) => !i || long(q, l[i - 1]) > 0.05);
 // From a place to the green.
-function leaving(o, c, a, { lanes }) {
+function leaving(o, c, a, g) {
+  const { lanes } = g;
   const on = q => hypot(q[0] - o.x, q[1] - o.z);
   if (!c) {
     if (on(a) < GREEN + 2.5) return [a];
-    let best = null; // outside everything: to the nearest lane
-    for (const l of lanes)
-      l.forEach((q, i) => {
-        const d = long(q, a);
-        if (!best || d < best.d) best = { d, l, i };
-      });
-    return [a, ...best.l.slice(0, best.i + 1).filter(q => on(q) > GREEN).reverse()]; // prettier-ignore
+    // outside everything: round whatever is walled to the nearest lane, and along that
+    const { l: go, lane, i } = outside(o, g, a);
+    return [...go, ...lanes[lane].slice(0, i + 1).filter(q => on(q) > GREEN).reverse()]; // prettier-ignore
   }
-  const { gate: g } = c;
-  if (!g) return [a];
+  const { gate } = c;
+  if (!gate) return [a];
   // a step before it and a step after it, or less where the wall turns sharply beside it
   const step = (e, on) => {
-      const at = d => [g.x + e * d * sin(g.yaw), g.z + e * d * cos(g.yaw)];
+      const at = d => [gate.x + e * d * sin(gate.yaw), gate.z + e * d * cos(gate.yaw)];
       return at([1, 0.7, 0.45].find(d => within1(c.line, ...at(d)) === on) ?? 0.25);
     },
     ins = (c.ins ??= step(-1, true)),
     beyond = (c.beyond ??= step(1, false));
   return [...about(c, a, ins), beyond, ...c.out.filter(q => on(q) > GREEN)];
+}
+const WIDER = N + 48, // as wide as that, because a pasture may go beyond the net the lanes are found with
+  EDGE = (WIDER * STEP) / 2;
+// The common ground round the hamlet as a net: from every square of it, which square is next on the way to the nearest lane, and never through a wall.
+function commons(o, g) {
+  const cells = [...g.crofts, ...g.fields, ...g.closes],
+    next = new Int32Array(WIDER * WIDER).fill(-2), // -2: walled in, or not seen yet
+    lane = new Int32Array(WIDER * WIDER),
+    at = i => [o.x - EDGE + ((i % WIDER) + 0.5) * STEP, o.z - EDGE + (floor(i / WIDER) + 0.5) * STEP],
+    shut = new Uint8Array(WIDER * WIDER),
+    q = [];
+  for (const c of cells) {
+    const xs = c.line.map(p => p[0]),
+      zs = c.line.map(p => p[1]),
+      a = v => max(0, min(WIDER - 1, floor((v + EDGE) / STEP)));
+    for (let i = a(min(...xs) - o.x - 1); i <= a(max(...xs) - o.x + 1); i++)
+      for (let j = a(min(...zs) - o.z - 1); j <= a(max(...zs) - o.z + 1); j++) {
+        const p = at(j * WIDER + i);
+        if (within1(c.line, ...p) || away(c.line, ...p) < 0.5) shut[j * WIDER + i] = 1;
+      }
+  }
+  g.lanes.forEach((l, n) =>
+    l.forEach((p, k) => {
+      const i = floor((p[1] - o.z + EDGE) / STEP) * WIDER + floor((p[0] - o.x + EDGE) / STEP);
+      if (!(i >= 0 && i < WIDER * WIDER) || next[i] !== -2 || cellAt(o, ...p, g)) return;
+      next[i] = -1;
+      lane[i] = n * 1000 + k;
+      q.push(i);
+    }),
+  );
+  for (let k = 0; k < q.length; k++) {
+    const i = q[k],
+      a = i % WIDER,
+      b = floor(i / WIDER);
+    for (const [u, v] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+      [1, 1],
+      [-1, 1],
+      [1, -1],
+      [-1, -1],
+    ]) {
+      // prettier-ignore
+      const j = i + u + v * WIDER;
+      if (a + u < 0 || a + u >= WIDER || b + v < 0 || b + v >= WIDER || shut[j] || next[j] !== -2) continue;
+      if (u && v && (shut[i + u] || shut[i + v * WIDER])) continue;
+      next[j] = i;
+      lane[j] = lane[i];
+      q.push(j);
+    }
+  }
+  return { next, lane, at };
+}
+function outside(o, g, a) {
+  const { next, lane, at } = (g.commons ??= commons(o, g)),
+    c = v => max(0, min(WIDER - 1, floor((v + EDGE) / STEP))),
+    [x, z] = [c(a[0] - o.x), c(a[1] - o.z)];
+  let i = -1;
+  for (let r = 0, d = 1e9; r < 12 && i < 0; r++)
+    for (let u = -r; u <= r; u++)
+      for (let v = -r; v <= r; v++) {
+        if (max(abs(u), abs(v)) !== r || x + u < 0 || x + u >= WIDER || z + v < 0 || z + v >= WIDER) continue;
+        const j = (z + v) * WIDER + x + u,
+          e = long(at(j), a);
+        if (next[j] !== -2 && e < d && !barred(g, a, at(j))) ((d = e), (i = j));
+      }
+  if (i < 0) i = g.lanes[0] && next.findIndex(n => n === -1); // walled in all round: nobody can stand there, but a walk has to have an end
+  const l = [a];
+  for (let j = i; j >= 0; j = next[j]) l.push(at(j));
+  while (i >= 0 && next[i] >= 0) i = next[i];
+  const n = floor(lane[i] / 1000),
+    k = lane[i] % 1000;
+  l.push(g.lanes[n][k]);
+  // straight on wherever nothing is in the way
+  const short = [a];
+  for (let j = 0; j < l.length - 1;) {
+    let m = l.length - 1;
+    while (m > j + 1 && !open(g, l[j], l[m])) m--;
+    short.push(l[(j = m)]);
+  }
+  return { l: short, lane: n, i: k };
+}
+// Whether one can walk straight from a to b with room to spare on either side.
+function open(g, a, b) {
+  const L = long(a, b) || 1,
+    u = ((b[1] - a[1]) / L) * 0.45,
+    v = (-(b[0] - a[0]) / L) * 0.45;
+  return [0, 1, -1].every(e => !barred(g, [a[0] + u * e, a[1] + v * e], [b[0] + u * e, b[1] + v * e]));
 }
 // Within one garden round the corners of the house; within a field or a pasture straight there, or by its middle if the wall bends in between.
 function about(c, a, b) {
@@ -553,6 +643,7 @@ function past(o, a, b) {
   for (const [x, z, r] of [
     [o.x, o.z, 1.5],
     [o.x + WELL[0], o.z + WELL[1], 1.7],
+    ...(o.stands ?? []), // an oven or a rick: spots.js
   ]) {
     // prettier-ignore
     const t = (x - a[0]) * u[0] + (z - a[1]) * u[1],

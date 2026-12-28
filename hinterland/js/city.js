@@ -729,6 +729,7 @@ function* settle(doors, kind) {
         name: A[Math.floor(q(5) * A.length)] + B[Math.floor(q(6) * B.length)],
         folk: FOLK,
         job: job === 'guard' ? 'guard' : 'townsman',
+        trade: child ? 'child' : job,
         home: 'city',
         health: 1,
         bold: job === 'guard' ? 1 : 0.2 * q(7),
@@ -1142,16 +1143,16 @@ export class City extends Part {
   *build() {
     const b = yield* build(this.things, this.at, this.kind, this.places),
       CITY = this.at;
+    this.stand = b.stand; // what stands in the streets: [{ r, a, what }]
+    this.boards = b.stand
+      .filter(o => o.what === 'board')
+      .map(({ r, a }) => ({ x: CITY.x + X(r, a), z: CITY.z + Z(r, a) }));
     this.rows = b.doors;
     if (this.quarter) {
       if (!this.quarter.fabric) this.quarter.begin(this.g.st.seed, this.g.st.era + this.g.st.T);
       while (this.quarter.tend()) yield;
     }
     this.doors = [...this.rows, ...(this.quarter?.list ?? [])];
-    this.stand = b.stand; // what stands in the streets: [{ r, a, what }]
-    this.boards = b.stand
-      .filter(o => o.what === 'board')
-      .map(({ r, a }) => ({ x: CITY.x + X(r, a), z: CITY.z + Z(r, a) }));
     const put = (m, casts = true) => {
       const o = new THREE.Mesh(m.geometry(), this.homes.mat);
       o.renderOrder = 1;
@@ -1184,7 +1185,7 @@ export class City extends Part {
       if (m.i & 1) m.pair = this.folk[m.i - 1].home.a;
       this.world.s.people[m.p.id] = m.p;
     }
-    if (this.street) this.folk.forEach(m => (m.moved = this.street.mine(m)));
+    if (this.street) this.folk.forEach(m => (m.moved = this.street.mine(m) && !Places.has(m.i)));
     this.built = true;
   }
   #grilles() {
@@ -1278,6 +1279,7 @@ export class City extends Part {
       if (g.shut > 0.5 && g.thing && Math.hypot(g.at.x - x, g.at.z - z) < r + 6) o.push(g.thing);
     if (this.street) o.push(...this.street.around(x, z, r));
     if (this.quarter) o.push(...this.quarter.around(x, z, r));
+    if (this.street) o.push(...this.street.around(x, z, r));
     this.places.around(x, z, r, o);
     return o;
   }
@@ -1409,7 +1411,8 @@ export class City extends Part {
           ...q,
           act: q.act ?? undefined,
           armed: m.job === 'guard',
-          hood: undefined,
+          hood: m.hood,
+          tone: m.tone,
           wear: m.role === 'ruler' ? undefined : q.wear,
         });
       else this.#afar(m, q, T);
@@ -1542,6 +1545,7 @@ export class City extends Part {
       m.tone,
       m.hood,
       m.job === 'guard' ? GEAR.spear + WEAR.helmet : -1,
+      this.people.fit(this.world, m.p, { x: o.x, z: o.z, hood: m.hood, armed: m.job === 'guard' }),
     );
   }
   #say(o, n) {
@@ -1729,6 +1733,7 @@ export class City extends Part {
           market: [97, 0.1, 97, 0.9],
           seat: [47, SEAT, 0],
           armoury: [94, STORE, 70],
+          street: [186.5, 0.1, 188, 0.4],
         }[k] ?? (k.startsWith('in ') ? this.places.inside(k.slice(3)) : this.places.front(k)),
       x = C.x + X(r, a),
       z = C.z + Z(r, a),

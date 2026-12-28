@@ -27,7 +27,7 @@ const P = await Promise.all(
     });
     await p.goto(`http://localhost:${s.address().port}/${game}/`);
     await p.waitForFunction(() => window.game?.bench && !document.getElementById('go').disabled, null, {
-      timeout: 60000,
+      timeout: 180000,
     });
     return p;
   }),

@@ -25,6 +25,7 @@ import { Water } from 'base/water.js';
 import { loneNear, hallowed } from './lone.js';
 import { edge, place, GATE, FACE } from './millpond.js';
 import { Loners } from './loners.js';
+import { Habitats } from './habitats.js';
 import { Lads } from './lads.js';
 import { Commons } from './commons.js';
 
@@ -242,6 +243,11 @@ export class Outskirts extends Part {
     this.villages = homes;
     this.homes = new Homes(stage, { homes: [], sample, road });
     this.things = new Litter(stage, this.homes.mat);
+    this.habitats = new Habitats(stage, this.homes.mat, {
+      road,
+      busy: (x, z) =>
+        Math.hypot(x - RING.x, z - RING.z) < RING.flat + 18 || settled(x, z, 46) || nobody.test(x, z),
+    });
     this.lone = new Map();
     this.yards = new Map();
     this.looking = 0;
@@ -463,6 +469,7 @@ export class Outskirts extends Part {
   tend(dt, all) {
     const { eye, lone, homes, yards } = this;
     this.things.update(all);
+    this.habitats.update(all);
     if ((this.looking -= dt) > 0 && !all) return;
     this.looking = 0.4;
     this.commons.tend(YARDS);
@@ -503,7 +510,7 @@ export class Outskirts extends Part {
     return this.commons.hands(st);
   }
   around(x, z, r) {
-    const l = this.things.around(x, z, r).concat(this.homes.around(x, z, r));
+    const l = this.things.around(x, z, r).concat(this.habitats.around(x, z, r), this.homes.around(x, z, r));
     for (const b of this.boats)
       if (b.at.y > -900 && !(b.own && this.g.life.aboard) && Math.hypot(b.at.x - x, b.at.z - z) < r + 4)
         l.push({ d: { ...b.at, yaw: b.on[0].rotation.y }, solids: this.hull, rooms: [] });
@@ -676,6 +683,6 @@ export class Outskirts extends Part {
     return l;
   }
   amount(v) {
-    this.things.amount = 0.35 + 0.65 * v;
+    this.things.amount = this.habitats.things.amount = 0.35 + 0.65 * v;
   }
 }

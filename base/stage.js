@@ -206,7 +206,7 @@ export class Stage extends Frame {
       uDim: u(new THREE.Vector3(1, 1, 1)),
       uMan: u(new THREE.Vector4()),
       uRoof: u(null), // roofs.js, for a game that has it: how high the roof is, and where: corner x, z, cells in a metre, cells
-      uRoofAt: u(new THREE.Vector4()),
+      uRoofAt: u(new THREE.Vector4(0, 0, 0, 0)),
       uUnder: u(new THREE.Vector4(0, 0, 26, 1)),
       uCover: u(new THREE.Vector4(0, 1400, 0, 0)),
       uMist: u(new THREE.Vector4(0, 0, 20, 0.2)),
@@ -214,6 +214,10 @@ export class Stage extends Frame {
       uStormy: u(0),
       uDusk: u(0),
       uAur: u(0),
+      uHallC: u(new THREE.Vector4()), // the inside of a house near by (hall.js)
+      uHallH: u(new THREE.Vector4(1, 1, 1, 0)),
+      uHallD: u(new THREE.Vector4()),
+      uHallL: u(Array.from({ length: 4 }, () => new THREE.Vector4())),
     };
     Object.assign(this.U, uniforms);
     this.before = []; // called once a frame when the eye is set and before anything is drawn

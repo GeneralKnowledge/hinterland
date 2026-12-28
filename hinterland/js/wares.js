@@ -90,6 +90,7 @@ export function cloakLike(c) {
 
 // ---- buying: [{ name, cost, has(st), give(st), what it is good for }]
 const weapon = (i, small) => ({
+    i,
     name: ARMS[i].name,
     cost: COST[i],
     small,
@@ -167,5 +168,9 @@ export const SHOPS = {
     ],
   },
 };
+// What each thing in the smith's shop is called on the smith's shelf (base/workshops.js).
+export const SHELF = new Map(
+  Object.entries({ ...W, shield: SHIELD, helmet: HELMET, plates: PLATES }).map(([k, o]) => [o, k]),
+);
 // What a trader gives for a weapon.
 export const worth = i => Math.floor((COST[i] ?? 0) / 2);

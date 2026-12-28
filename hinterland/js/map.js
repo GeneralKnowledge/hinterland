@@ -2,7 +2,8 @@
 import './lands.js';
 import { where } from 'base/where.js';
 import { noise, smooth, lerp } from 'base/random.js';
-import { Lanes } from 'base/lanes.js';
+import { Lanes, far } from 'base/lanes.js';
+import { Treads } from 'base/treads.js';
 import * as erg from 'desert/js/world.js';
 import * as ashlar from 'ashlar/js/land.js';
 import * as verdure from 'valley/js/land.js';
@@ -194,6 +195,17 @@ export const FORK = fork,
       line(0.4, fork, [980, 1960], [1750, 1690], [2700, 1330], [3700, 900], [4900, 480]),
     ],
   };
+// Whether one of these roads comes within r: a marsh keeps clear of them.
+const spans = home.lines.map(l => ({
+  l,
+  box: [Math.min(...l.way.map(q => q[0])), Math.min(...l.way.map(q => q[1])), Math.max(...l.way.map(q => q[0])), Math.max(...l.way.map(q => q[1]))], // prettier-ignore
+}));
+where.crossed = (x, z, r) =>
+  spans.some(
+    ({ l, box: b }) =>
+      x > b[0] - r && x < b[2] + r && z > b[1] - r && z < b[3] + r &&
+      l.way.some(q => Math.hypot(q[0] - x, q[1] - z) < r + 45),
+  ); // prettier-ignore
 // Where people of one land have their edge towards the other's, each gate is joined to the nearest one across the border.
 const joined = new Map();
 export function across(i, j) {
@@ -336,6 +348,13 @@ level(RING.x, RING.z, 0);
 for (const c of CITIES) level(c.x, c.z, 0);
 
 // ------------------------------------------------------------------ all of it
+// Where feet have worn the ground: paths.js says who walked where. Wind smooths sand over sooner than anybody can wear it.
+export const treads = new Treads();
+export const today = { day: 0 };
+const feet = (x, z, rock) => {
+  const k = rock > -0.05 && !far.on ? treads.at(x, z, today.day) : 0;
+  return k > 0 ? Math.max(rock, lerp(Math.min(rock, 0.19), 0.19, k)) : rock;
+};
 export function sample(x, z, T = clock.T) {
   const s = land(x, z, T);
   let { h, rock, wood, sand } = s;
@@ -370,7 +389,7 @@ export function sample(x, z, T = clock.T) {
     if (out.hue > 0) out.hue *= 1 - lone.clear;
   }
   h = stood(x, z, h);
-  out.rock = rock;
+  out.rock = sand < 0.5 ? feet(x, z, rock) : rock;
   if (stead.clear > 0) worked(out);
   return (out.h = h);
 }
@@ -420,6 +439,7 @@ function home1(o, x, z, y, g) {
   if (lone.wet > 0) o.rock = Math.min(o.rock, -lone.wet);
   if (lone.clear > 0 && o.hue > 0) o.hue *= 1 - lone.clear;
   y = stood(x, z, y);
+  o.rock = feet(x, z, o.rock);
   if (stead.clear > 0) worked(o);
   return y;
 }

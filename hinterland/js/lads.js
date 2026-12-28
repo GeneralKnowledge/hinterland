@@ -10,6 +10,7 @@ import { Puffs } from 'base/water.js';
 import { Rings, Splash } from 'base/splash.js';
 import * as H from 'base/homestead.js';
 import { put, stacked, chips } from 'base/goods.js';
+import { CARVED } from 'base/whittle.js';
 import { TOUCH } from 'base/stage.js';
 import { hash, smooth, lerp } from 'base/random.js';
 import { sample } from './map.js';
@@ -71,7 +72,7 @@ const SAY = {
   ],
   fire: [
     ['“Sit. There is room, if Fenn moves his feet.”', '“We came for a week.”', '“Some nights the sky does a thing. You will know it when it does.”'],
-    ['“He tells it better every time. It was a small bear.”', '“Quiet here, was it not? Then he learned to whistle.”', '“The beer? Two weeks, and he has asked every day.”'],
+    ['“It is a horse. It is nearly a horse.”', '“He tells it better every time. It was a small bear.”', '“Quiet here, was it not? Then he learned to whistle.”', '“The beer? Two weeks, and he has asked every day.”'],
   ],
   any: [
     ['“Morning. Or whatever it is.”', '“The water is not cold once you have stopped feeling it.”', '“The cabbages are doing well. Do not tell them.”'],
@@ -240,6 +241,11 @@ export class Lads {
     this.#thing('pile', s.pile > 0 ? n(s.pile, 6) : null, P.pile, b =>
       stacked(b, 2.4, 0.25 + 0.95 * n(s.pile, 6)),
     );
+    // what Fenn has whittled so far stands on the ends of the trunk
+    const carved = min(4, floor((this.age - 1) / 4));
+    this.#thing('carved', carved > 0 ? carved : null, P.trunk, b => {
+      for (let i = 0; i < carved; i++) CARVED[['bird', 'bear', 'horse', 'cup'][i]](put(b, (i % 2 ? 1 : -1) * (1.12 + 0.1 * i), 0.4, 0.05 * i, 0.7 * i + 0.4)); // prettier-ignore
+    });
     const left = floor((s.cabin < 0.62 ? 1 - s.cabin / 0.62 : 0) * 12 + 0.99); // logs that are waiting to be put up
     this.#thing('logs', s.cabin > 0 && left ? left : null, P.logs, b => {
       for (let i = 0, y = 0, r = 5; i < left; r--, y += 0.25)
@@ -350,7 +356,7 @@ export class Lads {
       return { do: talks === i ? 'chat' : 'laugh', laugh: smooth(2.5, 4.5, t) * (1 - smooth(7.5, 9, t)) };
     if (q < 0.6) return { do: beer ? 'drink' : 'eat' };
     if (q < 0.8) return { do: talks === i ? 'chat' : beer ? 'drink' : 'sit' };
-    return { do: 'sit' };
+    return { do: i ? 'whittle' : 'sit' }; // Fenn cannot leave a piece of wood alone
   }
   where(i, day) {
     const date = floor(day),
@@ -540,8 +546,8 @@ export class Lads {
     line.visible = cork.visible = !!l;
     if (!l) return;
     const { one } = l,
-      { grip: g, dir: D } = one,
-      tip = [g.x + D.x * 2.9, g.y + D.y * 2.9, g.z + D.z * 2.9],
+      tip = one.has?.name === 'rod' ? one.has.end : [one.at.x, one.at.y + 1, one.at.z],
+      g = one.at,
       y = one.one.yaw,
       bite = l.q.do === 'haul' ? 1 : 0,
       to = [g.x - sin(y) * 6.2 + 0.25 * sin(t * 0.31), o.level + 0.012 * sin(t * 2.3) - 0.09 * bite * Math.abs(sin(t * 7)), g.z - cos(y) * 6.2 + 0.2 * sin(t * 0.23)],

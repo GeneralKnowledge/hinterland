@@ -16,6 +16,7 @@ import { road } from './outskirts.js';
 import { Farms, pick, season, RENT, HOUSE } from './homesteads/life.js';
 import { Days } from './homesteads/days.js';
 import { homestead, commons, bedAt, HEAP } from './homesteads/look.js';
+import { works, sign } from './homesteads/work.js';
 import { Said, goods, list } from './homesteads/said.js';
 
 const TAG = 924,
@@ -90,7 +91,7 @@ export class Homesteads extends Part {
     this.life.begin(seed, this.g.date(), state);
     this.#ground();
     const { trade } = this.roads;
-    if (trade.needs) trade.needs.makes = node => this.life.makes(node);
+    trade.needs?.from('homesteads', node => this.life.makes(node));
   }
   save() {
     return this.life.s;
@@ -147,6 +148,7 @@ export class Homesteads extends Part {
         () => commons(o, { cut: f > 0.68 && f < 0.88, day }, g.sample),
         75,
       );
+      put('work ' + o.id, o, 0, sign(o, A.homes, day), () => works(o, A.homes, day, g.sample), 60);
       for (const p of o.plots) {
         const h = p.hall
           ? { built: 1 }
@@ -156,7 +158,7 @@ export class Homesteads extends Part {
         if (!h) continue;
         const n = h.store ? Object.values(h.store).reduce((a, v) => a + v, 0) : 0,
           sig = [Math.floor(h.built * 9), h.has?.join('') ?? '', n > 12 ? 2 : +(n > 0), !!h.you].join();
-        put(`${o.id}/${p.i}`, p, p.yaw, sig, y => homestead(p, { ...h, few: o.estate && !h.you ? 3 : undefined }, (u, v) => g.sample(...turn(p, u, v)) - y), 15); // prettier-ignore
+        put(`${o.id}/${p.i}`, p, p.yaw, sig, y => homestead(p, { ...h, day, few: o.estate && !h.you ? 3 : undefined }, (u, v) => g.sample(...turn(p, u, v)) - y), 15); // prettier-ignore
       }
     }
     for (const id of shown.keys())
@@ -244,13 +246,15 @@ export class Homesteads extends Part {
     let p = this.folk.get(who.id);
     if (!p) {
       const r = q => hash(who.id, q, 1671);
-      p = { id: who.id, name: who.name, job: 'farmer', home: null, health: 1, bold: 0.15 + 0.6 * r(1), grudge: {}, parents: [], r: r(2) }; // prettier-ignore
+      p = { id: who.id, name: who.name, sex: who.sex, job: 'farmer', home: null, health: 1, bold: 0.15 + 0.6 * r(1), grudge: {}, parents: [], r: r(2) }; // prettier-ignore
       this.folk.set(who.id, p);
       if (this.folk.size > 500) this.folk.clear();
     }
     p.at = { o, h, who };
     p.folk = this.roads.trade.s.nodes[o.id].side;
     p.born = -this.life.age(who);
+    p.house = h.folk[0]?.id ?? who.id;
+    p.rank = h.has.includes('clothes') ? 0.7 : 0.3;
     const l = h.has.includes('clothes') ? FINE : PLAIN;
     p.dye = l[Math.floor(p.r * l.length)];
     return p;

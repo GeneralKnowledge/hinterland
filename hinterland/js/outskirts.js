@@ -7,6 +7,7 @@ import { Mason } from 'base/blocks.js';
 import { Homes } from 'base/homes.js';
 import { Things } from 'base/things.js';
 import { KINDS, household, yard } from 'base/goods.js';
+import { crooked, rough } from 'base/handmade.js';
 import { fisherman, hunter, healer, boat } from 'base/cabins.js';
 import { burner, mill, sails, HUB, watermill, waterwheel, WHEEL } from 'base/oldways.js';
 import { TOUCH } from 'base/stage.js';
@@ -24,6 +25,7 @@ import { Water } from 'base/water.js';
 import { loneNear } from './lone.js';
 import { edge, place, GATE, FACE } from './millpond.js';
 import { Loners } from './loners.js';
+import { Habitats } from './habitats.js';
 import { Lads } from './lads.js';
 import { Commons } from './commons.js';
 
@@ -169,7 +171,7 @@ const LISTS = {
   }),
   waste: bare({ outcrop: 3, pebbles: 7, rock1: 5, rock2: 5, rock3: 4, drybush: 4, deadwood: 2, bones: 1 }), // nobody has dropped anything in the old desert
 };
-const settled = (x, z, r) =>
+export const settled = (x, z, r) =>
   [...realmsNear(x, z, r), ...shiresNear(x, z, r)].some(
     o =>
       o.places.some(p => Math.hypot(p.x - x, p.z - z) < r) ||
@@ -240,6 +242,11 @@ export class Outskirts extends Part {
     this.villages = homes;
     this.homes = new Homes(stage, { homes: [], sample, road });
     this.things = new Litter(stage, this.homes.mat);
+    this.habitats = new Habitats(stage, this.homes.mat, {
+      road,
+      busy: (x, z) =>
+        Math.hypot(x - RING.x, z - RING.z) < RING.flat + 18 || settled(x, z, 46) || nobody.test(x, z),
+    });
     this.lone = new Map();
     this.yards = new Map();
     this.looking = 0;
@@ -331,15 +338,29 @@ export class Outskirts extends Part {
       s = Math.sin(o.yaw),
       g = (x, z) => sample(o.x + x * c + z * s, o.z - x * s + z * c) - o.y,
       e = { o, at: null };
-    if (o.kind === 'fish') e.end = fisherman(b, { g, shore: o.shore, level: o.level - o.y, k: o.k });
-    else
-      e.stack = ({ heal: healer, coal: burner, mill, wheel: watermill }[o.kind] ?? hunter)(b, {
+    // whoever lives out here built it alone, and mends it alone
+    const own = {
+      seed: hash(o.k, 2, 1511),
+      years: 0.6 + 0.4 * hash(o.k, 3, 1511),
+      means: 0.15,
+      W: 5.6,
+      D: 4.1,
+      H: 2.3,
+      top: 3.8,
+    };
+    if (o.kind === 'fish')
+      e.end = crooked(b, own, q => fisherman(q, { g, shore: o.shore, level: o.level - o.y, k: o.k }));
+    else if (o.kind === 'mill' || o.kind === 'wheel')
+      // what turns on it turns round a middle that has to stay where it is
+      e.stack = (o.kind === 'mill' ? mill : watermill)(b, {
         g,
         k: o.k,
         up: o.up,
         level: o.level - o.y,
         tail: o.tail - o.y,
       });
+    else
+      e.stack = crooked(b, own, q => (({ heal: healer, coal: burner })[o.kind] ?? hunter)(q, { g, k: o.k }));
     if (o.kind === 'wheel') e.wet = this.#pond(o);
     e.to = (x, z) => [o.x + x * c + z * s, o.z - x * s + z * c];
     e.from = (x, z) => [(x - o.x) * c - (z - o.z) * s, (x - o.x) * s + (z - o.z) * c];
@@ -416,7 +437,7 @@ export class Outskirts extends Part {
       K = Math.round(Math.abs(h.x) + Math.abs(h.z));
     if (!n || h.sort === 'old' || h.sort === 'machine') return b;
     h.plots.slice(0, n).forEach((p, i) => {
-      if (hash(K, i, 1512) < 0.8) household(b, p.x, y, p.z, p.yaw, p, K + i * 13);
+      if (hash(K, i, 1512) < 0.8) rough(b, p.seed, q => household(q, p.x, y, p.z, p.yaw, p, K + i * 13));
     });
     const shared = this.commons.village(b, h, n, y, K, (x, z) => road(h.x + x, h.z + z), this.g.date());
     for (let i = 0, k = 0; i < 40 && k < 5 + n; i++) {
@@ -433,7 +454,7 @@ export class Outskirts extends Part {
         (h.well && Math.hypot(h.well.x - x, h.well.z - z) < 4)
       )
         continue;
-      yard(b, x, y(x, z), z, K + i * 17);
+      rough(b, hash(K, i, 1515), q => yard(q, x, y(x, z), z, K + i * 17));
       k++;
     }
     return b;
@@ -441,6 +462,7 @@ export class Outskirts extends Part {
   tend(dt, all) {
     const { eye, lone, homes, yards } = this;
     this.things.update(all);
+    this.habitats.update(all);
     if ((this.looking -= dt) > 0 && !all) return;
     this.looking = 0.4;
     this.commons.tend(YARDS);
@@ -481,7 +503,7 @@ export class Outskirts extends Part {
     return this.commons.hands(st);
   }
   around(x, z, r) {
-    const l = this.things.around(x, z, r).concat(this.homes.around(x, z, r));
+    const l = this.things.around(x, z, r).concat(this.habitats.around(x, z, r), this.homes.around(x, z, r));
     for (const b of this.boats)
       if (b.at.y > -900 && !(b.own && this.g.life.aboard) && Math.hypot(b.at.x - x, b.at.z - z) < r + 4)
         l.push({ d: { ...b.at, yaw: b.on[0].rotation.y }, solids: this.hull, rooms: [] });
@@ -646,6 +668,6 @@ export class Outskirts extends Part {
     return l;
   }
   amount(v) {
-    this.things.amount = 0.35 + 0.65 * v;
+    this.things.amount = this.habitats.things.amount = 0.35 + 0.65 * v;
   }
 }

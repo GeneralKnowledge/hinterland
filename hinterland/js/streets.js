@@ -12,7 +12,12 @@ export function streets({ thing: draw, rise, doors, kind }) {
   const stand = [],
     thing = (what, r, a, ...o) => (stand.push({ r, a, what }), draw(r, a, ...o));
   const fine = { fine: true },
-    near0 = a => Math.abs(a - TAU * Math.round(a / TAU)) < GATE;
+    near0 = a => Math.abs(a - TAU * Math.round(a / TAU)) < GATE,
+    // in a quarter that grew, houses and sheds lean on the wall themselves
+    full = a =>
+      kind.quarter &&
+      ((a / TAU + 1) % 1) * 16 > kind.quarter.from &&
+      ((a / TAU + 1) % 1) * 16 < kind.quarter.to;
   // A trade keeps to its own street, mostly.
   for (const d of doors) {
     const h = q => hash(d.i + kind.look, q, 1641),
@@ -33,7 +38,7 @@ export function streets({ thing: draw, rise, doors, kind }) {
   // Along the inside of the wall, where there is room and nobody has to live next to it.
   const by = [],
     wall = (what, r, a, make, w) => {
-      if (near0(a) && w) return;
+      if ((near0(a) && w) || full(a)) return;
       by.push([a, w]);
       thing(what, r, a, out(a), rise(r, a), make, fine);
     };
@@ -43,14 +48,16 @@ export function streets({ thing: draw, rise, doors, kind }) {
   for (let i = 0; i < 3; i++) wall('dyers', 225.8, 1.1 + i * 1.72, b => dyers(b, i + kind.look, dyes), 6);
   for (let i = 0; i < 22; i++) {
     const a = ((i + 0.2 + 0.6 * hash(i, kind.look, 1642)) * TAU) / 22;
-    if (by.some(([q, w]) => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) * 226 < w + 2)) continue;
+    if (full(a) || by.some(([q, w]) => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) * 226 < w + 2))
+      continue;
     if (Math.abs(a - Math.round(a / (TAU / 4)) * (TAU / 4)) * 226 < 24) continue;
     thing('cart', 226.4, a, out(a) + 1.2 + hash(i, 1, 1643), rise(226, a), b => handcart(b, i), fine);
   }
   // Where whoever comes in has to walk past.
   for (let i = 0; i < 4; i++) {
-    const a = (i * TAU) / 4 + (i ? 0.115 : -0.2),
-      r = 224;
+    let a = (i * TAU) / 4 + (i ? 0.115 : -0.2);
+    if (full(a)) a = (i * TAU) / 4 - 0.115;
+    const r = 224;
     thing('board', r, a, out(a), rise(r, a), b => board(b, i), fine);
   }
   return stand;

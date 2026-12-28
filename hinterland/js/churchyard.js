@@ -6,6 +6,7 @@ import { Leaf } from 'base/leaf.js';
 import { hash } from 'base/random.js';
 import { CHURCH, YARD, church, grave, green, place, plot, wall } from 'base/graves.js';
 import { put } from 'base/goods.js';
+import { lightHall } from 'base/hall.js';
 import { FOR, words } from 'base/rites.js';
 import { YEAR } from 'lives/days.js';
 import { built, churchyards } from './lone.js';
@@ -59,6 +60,7 @@ export class Churchyard {
     const { g, drawn } = this,
       { eye } = g;
     let left = 1;
+    this.#dim(eye);
     for (const o of churchyards()) {
       const y = Math.hypot(o.x - eye.x, o.z - eye.z) < SEEN && this.#of(o),
         ids = [o.id + ' church', o.id + ' graves'];
@@ -115,6 +117,23 @@ export class Churchyard {
       grave(put(b, at.x, g(at.x, at.z), at.z, at.yaw), { days, mark: r.mark, kept: kept(r), k: r.n + o.k, small: old < 3 ? 0.55 : old < 13 ? 0.75 : 1, flowered: r.flowers !== null && book.day - r.flowers < FRESH }); // prettier-ignore
     }
     this.g.edge.homes.thing(id, o, b, { reach: 24 });
+  }
+  // It is darker under a roof that holds: the nearest church, if it has one.
+  #dim({ x, z }) {
+    const { stage } = this.g,
+      far = o => Math.hypot(o.x - x, o.z - z),
+      o = churchyards().filter(o => far(o) < 60).sort((a, b) => far(a) - far(b))[0], // prettier-ignore
+      c = o && this.#of(o)?.church;
+    if (!c || c.done < 1 || c.cared < 0.45) return void (this.dark && ((this.dark = false), lightHall(stage, this, null))); // prettier-ignore
+    this.dark = true;
+    const { W, L, z: z0 } = CHURCH,
+      h = [W / 2 - 0.25, 3.8, L / 2 - 0.2], // into the walls, which lean
+      altar = z0 + L - 1.5;
+    lightHall(stage, this, {
+      d: o,
+      plan: { hall: { c: [0, 3.4, z0 + L / 2], h, dark: 0.7, mouth: [0, 1.9, z0 + 1.5] }, lamps: [[-0.5, 1.5, altar, 0.5], [0.5, 1.5, altar, 0.5]] }, // prettier-ignore
+      day: 2.6 * (1 - stage.sky.night),
+    });
   }
   // The windows while people are in there after dark.
   lit(day) {

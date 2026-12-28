@@ -49,11 +49,9 @@ export class Soil {
       this.#tri(a, d, c);
     });
   }
-  // A piece of open earth.
-  patch(o, y, { wide = 0.55, moss = 0.15 } = {}) {
-    const v = o.map(([x, z]) => [x, y, z, 1, moss]);
-    for (let i = 1; i < v.length - 1; i++) this.#tri(v[0], v[i], v[i + 1]);
-    this.#rim(o, y, wide, 1, moss);
+  // The edge of a piece of open earth, which is itself drawn as EARTH like anything solid: there is no need to see through its middle.
+  fray(o, y, { wide = 0.6 } = {}) {
+    this.#rim(o, y, wide, 1, 0);
   }
   // What lies along the foot of something that stands there.
   foot(o, y, { wide = 0.6, full = 0.75, moss = 0.6 } = {}) {

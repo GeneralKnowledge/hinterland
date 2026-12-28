@@ -105,7 +105,7 @@ void main(){
   {vec3 p1=dFdx(vP),p2=dFdy(vP);vec2 u1=dFdx(uv),u2=dFdy(uv);float k=u1.x*u2.y-u2.x*u1.y;vec3 T=(p1*u2.y-p2*u1.y)*sign(k),B=(p2*u1.x-p1*u2.x)*sign(k);float l1=dot(T,T),l2=dot(B,B);if(l1>1e-14&&l2>1e-14){t=T*inversesqrt(l1);b=B*inversesqrt(l2);}} // across and up this very face, however it is turned
   #endif
   vec4 n1=texture2D(tN,uv/9.+sd*7.),n2=texture2D(tN,uv/1.7+sd*3.),n3=texture2D(tN,uv*2.3+sd);vec3 alb;vec2 bump=vec2(0.);float glint=0.,soft=0.,odd=0.,foot=exp(-max(vL.y,0.)*1.6),in1=indoors(vP);foot*=1.-.8*in1; // the rain does not get in there
-  float fine=1.-smoothstep(5.,17.,d),over=in1*(vP.y-uHallC.y+uHallH.y),smoke=in1*step(.01,uHallC.w)*smoothstep(.45,1.05,over/max(uHallH.y*2.,.1)+.5*(n1.y-.5)); // what only shows from near by; how high above the floor of the room; how much smoke has settled there
+  float fine=1.-smoothstep(4.,11.,d),over=in1*(vP.y-uHallC.y+uHallH.y),smoke=in1*step(.01,uHallC.w)*smoothstep(.45,1.05,over/max(uHallH.y*2.,.1)+.5*(n1.y-.5)); // what only shows from near by; how high above the floor of the room; how much smoke has settled there
   if(id<.5&&vM.y<-.5){ // one whole stone, as the ice left it. Moss wants to stay damp: it is on flat tops where the rain lies, near the ground on every side, and higher up only on the side the midday sun (+z, see sky.js) never dries. Course -2: sand country, none at all; -3: in full sun, only round its foot; -4: a stone in a stream, bare where the water turns it over, with some on the shaded side if it is large
     vec4 m1=texture2D(tN,uv/2.9+sd*5.);float crack=smoothstep(.045,.0,abs(n1.x-.5))*smoothstep(.45,.6,n2.y);alb=mix(vec3(.085,.084,.078),vec3(.205,.198,.178),n2.x*.55+n3.x*.45)*(.75+.5*n1.y);alb*=1.-.5*crack;alb=mix(alb,vec3(.27,.28,.21),smoothstep(.66,.74,n2.w*.5+n3.y*.5)*.5);
     float ms=smoothstep(.42,.72,m1.x*.62+.40*max(g.y,0.)+.30*foot-.34*(1.-foot)*sat(g.z)+.26*sat(-g.z)*(1.-.6*abs(g.y))+.12*n3.x-.04);if(vM.y<-3.5)ms=smoothstep(.62,.86,m1.x*.62+.20*max(g.y,0.)-.34*g.z+.12*n3.x)*smoothstep(.12,.4,vL.y);else if(vM.y<-2.5)ms*=foot*smoothstep(.5,.0,g.y);else if(vM.y<-1.5){ms=0.;alb*=vec3(1.75,1.42,1.02);}ms*=1.-in1;alb=mix(alb,mix(vec3(.030,.052,.010),vec3(.085,.125,.022),n3.y),ms);bump=(n2.zw-.5)*.9*near+(n3.zw-.5)*.6*near;}
@@ -120,7 +120,7 @@ void main(){
     #ifndef COATS
     if(fine>0.){ // the strokes of whoever smoothed it, now one way and now another, and the chopped straw in it
       float w1=smoothstep(.46,.54,m1.x+.3*(n2.y-.5));mat2 M=mat2(.83,.56,-.56,.83);vec2 q=mix(M*uv,uv*M,w1);vec4 s1=texture2D(tN,q*vec2(.55,3.4)+sd*5.);bump+=(s1.zw-.5)*vec2(.25,.95)*fine;alb*=1.+(s1.x-.5)*.26*fine;
-      float st=straw(uv+sd,.13,.0016+.0007*d)*fine*(1.-.5*vM.y);alb=mix(alb,uDaub*vec3(1.22,1.02,.62),st*.55);bump+=vec2(st)*.12;}
+      float st=in1>0.?straw(uv+sd,.13,.0016+.0007*d)*fine*(1.-.5*vM.y):0.;alb=mix(alb,uDaub*vec3(1.22,1.02,.62),st*.55);bump+=vec2(st)*.12;}
     if(in1>0.)alb*=1.-.20*in1*smoothstep(.30,.0,abs(over-.95+.5*(n1.x-.5)))*smoothstep(.45,.65,n2.x*.6+m1.y*.4); // where hands and backs have rubbed it
     #endif
     if(gone1>0.){vec2 q=vec2(uv.x/.42+.5*mod(floor(uv.y/.15),2.),uv.y/.15),f=fract(q);float h=hash12(floor(q)+sd*9.),e=min(min(f.x,1.-f.x)*2.6,min(f.y,1.-f.y));alb=mix(alb,uDaub*mix(.55,.95,h)*(.5+.5*smoothstep(.0,.16,e)),gone1*mix(.55,1.,near));bump=mix(bump,(f-.5)*smoothstep(.2,.0,e)*.9*near,gone1);alb*=1.-.35*gone1*(1.-gone1)*4.*near;}} // the bricks under it
@@ -131,7 +131,7 @@ void main(){
     float gr=texture2D(tN,vec2(q.x*.12+sd*5.,q.y*2.4+sd*9.)).x,p=fract(q.y/.21+sd);alb=mix(vec3(.10,.070,.042),vec3(.25,.185,.115),gr*.7+n1.x*.4);float h=hash11(row+sd*43.),e=min(p,1.-p);bump=vec2((h-.5)*.12,(gr-.5)*1.1+(p-.5)*smoothstep(.26,.0,e)*1.5);
     #ifndef COATS
     if(fine>0.){
-      vec4 f1=texture2D(tN,vec2(q.x*.55+sd*3.,q.y*9.+h));float crack=smoothstep(.70,.80,texture2D(tN,vec2(q.x*.30+h*7.,q.y*6.1+sd*3.)).x);
+      vec4 f1=texture2D(tN,vec2(q.x*.55+sd*3.,q.y*9.+h));float crack=smoothstep(.66,.76,f1.y);
       alb*=(1.+(f1.x-.5)*.55*fine)*(1.-.42*crack*fine)*(1.-.55*knot);bump+=vec2((f1.z-.5)*.10,(f1.w-.5)*.75+crack*.30)*fine;
       if(vF.z>.6&&vF.w>.6||vF.w>2.6&&vF.z>.35){ // a floor or a wall of boards: none is as long as the house, and each is nailed down at its ends
         float x=q.x/2.3+h*7.,l=(.5-abs(fract(x)-.5))*2.3,k=smoothstep(.0,.012,l);e=min(e,l/.21);bump.x+=(fract(x)>.5?1.:-1.)*smoothstep(.03,.0,l)*.8*fine;alb*=mix(.92,1.10,fract(h*31.+floor(x)*.37))*mix(1.,k,.6*fine);
@@ -164,8 +164,8 @@ void main(){
     float h=hash12(i+sd*29.);odd=step(.80,fract(h*83.))*step(.01,vM.y);float lost=smoothstep(.60,.78,n1.y*.55+n2.y*.45);alb=uOld*mix(.72,1.15,h*.5+n1.x*.5)*(.80+.4*n3.x);float big=step(80.,vF.z);alb*=mix(mix(.40,.60,big),1.,smoothstep(.0,.035+.05*n2.x,w));alb*=mix(1.,.80,lost);bump=((n2.zw-.5)*(.6+.8*lost)+(n3.zw-.5)*.5)*near;if(vM.y>0.)bump+=(f-.5)*smoothstep(.07,.0,w)*1.5*near;
     
     #ifndef COATS
-    if(fine>0.){float a=(fract(h*41.)-.5)*1.6,c=cos(a),s=sin(a);vec2 q=mat2(c,-s,s,c)*uv;vec4 t1=texture2D(tN,q*vec2(9.,.9)+h*5.),t2=texture2D(tN,uv*5.3+h);float flat1=smoothstep(.85,.97,g.y)*in1; // the marks of the chisel, each stone its own way; under feet they are gone
-      alb*=1.+(t1.x-.5)*.15*fine*(1.-flat1);bump+=((t1.z-.5)*vec2(c,-s)*.55*(1.-flat1)+(t2.zw-.5)*.55)*fine;float chip=smoothstep(.045,.0,w-.055*smoothstep(.60,.80,t2.x*.5+n3.y*.5))*step(.0,vM.y);alb*=1.-.30*chip*fine;
+    if(fine>0.){float a=(fract(h*41.)-.5)*1.6,c=cos(a),s=sin(a);vec2 q=mat2(c,-s,s,c)*uv;vec4 t1=texture2D(tN,q*vec2(9.,.9)+h*5.);float flat1=smoothstep(.85,.97,g.y)*in1; // the marks of the chisel, each stone its own way; under feet they are gone
+      alb*=1.+(t1.x-.5)*.15*fine*(1.-flat1);bump+=((t1.z-.5)*vec2(c,-s)*.55*(1.-flat1))*fine;float chip=smoothstep(.045,.0,w-.055*smoothstep(.56,.74,n3.y))*step(.0,vM.y);alb*=1.-.30*chip*fine;
       if(flat1>0.){float worn=smoothstep(.42,.64,n1.x);bump+=(f-.5)*.35*flat1;alb*=mix(1.,mix(.80,1.22,worn),flat1);}}
     #endif
     float c=h>(vM.w<-.5?.94:.80)&&w>.0&&g.y<.7&&(vM.w>-.5||vM.w<-4.5)?carve(uv+.5*h,.9,sd):0.;alb*=1.-.45*c*(1.-lost);alb=mix(alb,alb*vec3(.62,.58,.55),foot*.6*smoothstep(.3,.7,n1.x));}

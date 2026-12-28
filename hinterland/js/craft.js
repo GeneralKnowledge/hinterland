@@ -8,6 +8,7 @@ import { ground, wood, doorFits, hearthFor } from 'base/shaped.js';
 import { Sip } from 'base/doer.js';
 import { within } from 'base/blocks.js';
 import { age, mending, stage, OPEN, LEAKS } from 'base/ruin.js';
+import { begin, finish, ages } from 'base/mended.js';
 import { hash, smooth } from 'base/random.js';
 import { bearing, YEAR } from 'base/world.js';
 import { GEAR } from 'base/crowd.js';
@@ -351,13 +352,19 @@ export class Craft {
   note(kind, o, more) {
     return this.book.note(kind, Math.floor(this.day), o.x, o.z, more);
   }
-  // As much of it as there is wood in hand, an armful at a time. What was a hole stays to be seen, as newer straw.
+  // As much of it as there is wood in hand, an armful at a time. What was done stays to be seen (base/mended.js).
   #mend(o, all) {
     const { st, one, sound, roads } = this.g;
     if (!st.bag.wood) return this.hint(`It wants ${all} wood. A tree would do.`, 5);
     const n = Math.min(st.bag.wood, all, Math.max(2, Math.ceil(woodOf(o) / ARMFULS)));
     st.bag.wood -= n;
-    if (o.worn > LEAKS) o.patched = Math.max(o.patched ?? 0, +Math.min(0.75, o.worn).toFixed(2));
+    const had = o.rests?.at(-1);
+    if (o.worn > 0.2) begin(o, this.day);
+    if (o.rests?.at(-1) !== had)
+      this.hint(
+        'One end is past saving. You leave its stones where they lie, and build on what still stands.',
+        7,
+      );
     o.worn = +(o.worn * (1 - n / all)).toFixed(4);
     if (!mending(o.worn, 1)) o.worn = 0;
     if (!this.g.friends) st.T += SPELL * Math.sqrt(n);
@@ -368,7 +375,18 @@ export class Craft {
     if (!o.worn) {
       for (const k of ['burnt', 'eyed', 'warned', 'told']) delete o[k];
       this.note('mended', o, { by: 'you', what: o.kind });
-      this.hint('Sound again. One can see where the new straw begins.', 5);
+      const old = o.past?.findLast(l => l.open);
+      finish(o, this.day);
+      this.hint(
+        !(old?.worn > LEAKS)
+          ? 'Sound again.'
+          : old.burnt
+            ? 'Sound again. The black logs stay in the wall, between the new ones.'
+            : old.worn > 0.9
+              ? 'It stands again, and not as it was. One can see what is old and what is not.'
+              : 'Sound again. One can see each place where you mended it.',
+        6,
+      );
     }
     this.book.touch();
     roads.works.wait = 0;
@@ -817,8 +835,7 @@ export class Craft {
   #ages(days) {
     if (days > 0)
       for (const o of Object.values(this.book.s.made))
-        if (o.done >= 1 && CABINS.includes(o.kind))
-          o.worn = age(o.worn ?? 0, days, { lived: o.lives.length > 0 });
+        if (o.done >= 1 && CABINS.includes(o.kind)) this.#wear(o, days, { lived: o.lives.length > 0 });
   }
   // ---- one day after another, wherever the traveller is
   #dawn(day) {
@@ -874,19 +891,28 @@ export class Craft {
       }
     }
   }
+  // Whoever lives in it mends it as well, bit by bit, and that is seen just like what the traveller does.
+  #wear(o, days, how) {
+    if (how.lived && o.worn > 0.2) begin(o, this.day);
+    o.worn = +age(o.worn ?? 0, days, how).toFixed(4);
+    if (how.lived && o.worn <= 0.12) {
+      finish(o, this.day);
+      delete o.burnt;
+    }
+    ages(o, this.day);
+  }
   // Rain, snow and the odd gale; and robbers, who look first, so that there is something to be seen before anything burns.
   #weather(o, day, gone, r) {
     const { st, roads } = this.g,
       blow = hash(day, 5, 991), // the same gale for everybody
       lived = o.lives.length > 0;
-    o.worn = +age(o.worn ?? 0, 1, {
+    this.#wear(o, 1, {
       lived,
       kept: gone < 8,
       season: Math.floor((day % YEAR) / (YEAR / 4)),
       storm: blow > 0.985 ? (blow - 0.985) / 0.015 : 0,
       turf: o.plan?.roof === 'grass',
-    }).toFixed(4);
-    if (lived && o.burnt && o.worn <= 0.12) delete o.burnt;
+    });
     if (o.owner !== 'you' || lived || Math.hypot(o.x - st.x, o.z - st.z) < 200) return;
     const G = roads.trade.s.gangs.find(
       G => !G.held && G.men.length && Math.hypot(G.x - o.x, G.z - o.z) < 700,

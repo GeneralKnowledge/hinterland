@@ -1,7 +1,7 @@
 // The tavern, the smithy and the stable of a great city: where they stand, what is in them, who works and who sits there, and what can be done there.
 // The buildings and their insides are made in base/hall.js; what there is in the stores, who comes in the evening, what is said, owed and
 // fought about is worked out in base/workshops.js and base/tavern.js, whether anybody is near or not. Here it is only shown, and handed to whoever plays.
-// One for each city (city.js): city.places.
+// One for each city (city.js): city.places. An inn beside the road (wayside.js) is a Places of its own, with houses of its own.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
 import { PLACES, lightHall } from 'base/hall.js';
@@ -54,7 +54,12 @@ const WHY = {
 export class Places {
   constructor(city) {
     this.city = city;
-    this.all = Object.entries(PLOTS).map(([kind, q], i) => {
+    this.all = this.plots().map(p => ({ ...p, plan: p.P.plan() }));
+    this.of = Object.fromEntries(this.all.map(p => [p.kind, p]));
+  }
+  // What stands there: [{ kind, P: one of PLACES, k, yaw, ... }].
+  plots() {
+    return Object.entries(PLOTS).map(([kind, q], i) => {
       const P = PLACES[kind];
       return {
         kind,
@@ -62,10 +67,8 @@ export class Places {
         ...q,
         k: hash(i, city.kind.look, 971),
         yaw: Math.PI / 2 - q.a + q.turn,
-        plan: P.plan(),
       };
     });
-    this.of = Object.fromEntries(this.all.map(p => [p.kind, p]));
   }
   // The trade's side of it: stores, loads, the tavern's guests.
   get works() {
@@ -312,9 +315,14 @@ export class Places {
   #sign(p, W) {
     const S = W?.store;
     if (!S) return 'x';
+    if (p.P.state) return JSON.stringify(this.state(p));
     if (p.kind === 'tavern') return [S.tavern.wood > 0, Math.min(4, Math.ceil(S.tavern.casks))].join();
     if (p.kind === 'smithy') return [W.hot, Math.round(S.smithy.iron), ...this.#shelf(S)].join();
     return Math.round(S.stable.hay / 3) + '';
+  }
+  // For houses that say themselves what can be seen in them: out of what the works have.
+  state(p) {
+    return p.P.state(this.works.store[p.kind]);
   }
   #shelf(S) {
     return Object.entries(S.smithy.shelf).flatMap(([k, n]) => Array(n).fill(k));
@@ -329,7 +337,7 @@ export class Places {
         smithy: () => ({ lit: W.hot, iron: Math.min(16, Math.round(S.smithy.iron)), has: this.#shelf(S) }),
         stable: () => ({ hay: Math.min(1.2, S.stable.hay / 12) }),
       }[p.kind];
-    rough(b, p.k, q => p.P.fit(q, { k: p.k, ...(S ? o() : {}) }), 0.009); // nobody here owns a straight stool
+    rough(b, p.k, q => p.P.fit(q, { k: p.k, ...(!S ? {} : p.P.state ? this.state(p) : o()) }), 0.009); // nobody here owns a straight stool
     const m = new THREE.Mesh(b.geometry(), homes.mat),
       R = b.solids.reduce(
         (v, h) => Math.max(v, Math.hypot(Math.max(-h.lo[0], h.hi[0]), Math.max(-h.lo[2], h.hi[2]))),

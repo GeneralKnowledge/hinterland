@@ -53,6 +53,7 @@ export function saving(g) {
     g.creed.offers = {};
     g.following.clear();
     g.churchyard.clear();
+    g.wayside.clear();
     g.traps.clear();
     g.quarry.clear();
     g.drives.end();

@@ -15,6 +15,7 @@ import { LINES } from './wall.js';
 import { shares, reach, bend, LAKE, RING, CITIES, rise, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
 import { lived, pond, L as lone, ask } from './lone.js';
 import { stood, G as stead } from './steading.js';
+import { lodged } from './crossings.js';
 import { sunk, pool, G as spring } from './oasis.js';
 import { cut, cutting } from './caves/where.js';
 
@@ -402,7 +403,7 @@ export function sample(x, z, T = clock.T) {
     if (out.hue > 0) out.hue *= 1 - lone.clear;
     if (s.vale > 0.99) h = opened(out, x, z, h);
   }
-  h = stood(x, z, h);
+  h = lodged(x, z, stood(x, z, h), stead);
   if (sand > 0.9) h = sunk(x, z, h);
   else spring.green = 0;
   out.rock = sand < 0.5 ? feet(x, z, rock) : rock;
@@ -464,7 +465,7 @@ where.over = (game, x, z, h, T) => {
 // Where somebody lives alone, in the woods or by a lake.
 function home1(o, x, z, y, g) {
   if (g < 2) {
-    y = stood(x, z, y);
+    y = lodged(x, z, stood(x, z, y), stead);
     if (g === ERG) return y;
     y = sunk(x, z, y);
     if (spring.green > 0) watered(o);
@@ -475,7 +476,7 @@ function home1(o, x, z, y, g) {
   if (lone.wet > 0) o.rock = Math.min(o.rock, -lone.wet);
   if (lone.clear > 0 && o.hue > 0) o.hue *= 1 - lone.clear;
   if (g === VERDURE) y = opened(o, x, z, y);
-  y = stood(x, z, y);
+  y = lodged(x, z, stood(x, z, y), stead);
   o.rock = feet(x, z, o.rock);
   if (stead.clear > 0) worked(o);
   return y;

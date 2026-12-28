@@ -15,6 +15,7 @@ import { City } from '../city.js';
 import { Wayfarers } from '../wayfarers.js';
 import { Homesteads } from '../homesteads.js';
 import { tidy } from '../steading.js';
+import { swept as yarded } from '../crossings.js';
 import { pastured } from '../homesteads/bounds.js';
 import { Outskirts, nobody } from '../outskirts.js';
 import { Arena } from '../arena.js';
@@ -82,11 +83,12 @@ export function country(g) {
     [ring, () => Math.hypot(eye.x - RING.x, eye.z - RING.z) < 5000 + 2 * lift()],
   ]);
   const lands = [...near.keys()];
-  swept.test = (x, z) => tidy(x, z) || pastured(x, z);
+  swept.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z);
   // Nobody lives alone right beside a city, a farm on the road or a gang.
   nobody.test = (x, z) =>
     CITIES.some(c => Math.hypot(x - c.x, z - c.z) < c.flat + 25) ||
-    roads.set.lairs.some(l => Math.hypot(l[0] - x, l[1] - z) < 28);
+    roads.set.lairs.some(l => Math.hypot(l[0] - x, l[1] - z) < 28) ||
+    yarded(x, z, 12);
 
   // The country ahead is drawn up a square at a time before anybody gets there: several at once would be felt.
   const drawn = new Set();

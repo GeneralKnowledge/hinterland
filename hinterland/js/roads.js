@@ -1,6 +1,6 @@
 // The setting for trade (base/trade.js): which villages, farms and cities there are round the two great cities, and the roads that join them,
 // made into one net out of the roads each land has for itself.
-import { CITIES, LAKE, shares, ERG, ASHLAR, WEALD } from './lands.js'; // first, because it tells the lands where they lie
+import { CITIES, LAKE, RING, shares, ERG, ASHLAR, WEALD } from './lands.js'; // first, because it tells the lands where they lie
 import { hash } from 'base/random.js';
 import { realm, realmsNear } from 'ashlar/js/realm.js';
 import { shire, shiresNear, meresNear, brook } from 'weald/js/shire.js';
@@ -12,6 +12,7 @@ import { setting as vale, homes as villages } from 'valley/js/folk.js';
 import { sample, out, water, home } from './map.js';
 import { settle, sites } from './steading.js';
 import { loneNear } from './lone.js';
+import { settle as lodge } from './crossings.js';
 
 const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
   NAMES = [
@@ -342,8 +343,21 @@ function draw() {
     });
     if (o.estate) n.name = `the estate by ${nodes.find(q => q.id === n.to).name}`;
   }
+  // Where roads meet far from everybody, a house beside the road.
+  const crossings = lodge(nodes, kept, {
+    ground: sample,
+    water,
+    free: (x, z) =>
+      !stones(x, z) &&
+      !across(x, z) &&
+      old(x, z) > 45 &&
+      !loneNear(x, z, 70).length &&
+      Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 45 &&
+      Math.hypot(x - RING.x, z - RING.z) > RING.wide + 40,
+  });
   return {
     fords: FORDS,
+    crossings,
     glades,
     sky: 4, // the calendar begins 300 days before the first day of play (START in peoples.js), the moon on it; it comes round every 8
     sides: { throne: { name: 'Meridian', seat: 'meridian' }, free: { name: 'Hartholm', seat: 'hartholm' } },

@@ -20,7 +20,7 @@ const no = { solid: false },
 
 // ------------------------------------------------------------------ walls with holes in them
 // A wall along x from x0 to x1 at z, th thick, from y0 to y1, with openings [{ x, w, y0, y1 }].
-function wall(b, x0, x1, z, th, y0, y1, holes, o, turned) {
+export function wall(b, x0, x1, z, th, y0, y1, holes, o, turned) {
   const box = (a, c, l, h) => {
     if (c - a < 0.02 || h - l < 0.02) return;
     if (turned) b.box(z - th / 2, z + th / 2, l, h, a, c, o);
@@ -38,7 +38,7 @@ function wall(b, x0, x1, z, th, y0, y1, holes, o, turned) {
   box(x, x1, y0, y1);
 }
 // An unglazed window with two shutters as shops had them: the upper one hooked up as a little roof, the lower let down as a board to put things on.
-function hatch(b, x, z, wide, y0, y1, k) {
+export function hatch(b, x, z, wide, y0, y1, k) {
   const half = (y1 - y0) / 2;
   b.block(x, y0 - 0.06, z - 0.2, wide + 0.2, 0.07, 0.5, { ...w, seed: q(k, 1) });
   b.block(x, y1 - 0.02, z - 0.2 - half * 0.45, wide + 0.1, 0.045, half, {
@@ -57,13 +57,13 @@ function hatch(b, x, z, wide, y0, y1, k) {
     b.block(x + e * (wide / 2 + 0.05), y0 - 0.06, z, 0.11, y1 - y0 + 0.15, 0.34, { ...w, seed: q(k, 5 + e) });
   }
 }
-function frame(b, x, z, wide, y1, k) {
+export function frame(b, x, z, wide, y1, k) {
   for (const e of [-1, 1])
     b.block(x + e * (wide / 2 + 0.07), 0, z, 0.16, y1 + 0.05, 0.42, { ...w, seed: q(k, 9 + e) });
   b.block(x, y1, z, wide + 0.5, 0.2, 0.44, { ...w, seed: q(k, 11) });
 }
 // A pitched roof over W by D, from height y, thick with straw, and its gable ends.
-function pitched(b, W, D, y, rise, k, mat = DAUB) {
+export function pitched(b, W, D, y, rise, k, mat = DAUB) {
   const over = 0.5,
     th = 0.34,
     s = rise / (D / 2);

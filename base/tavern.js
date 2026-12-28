@@ -42,6 +42,10 @@ export class Tavern {
   get day() {
     return this.works.trade.day;
   }
+  // Where it stands: a city, or beside a road (inns.js), where the works have `at`.
+  get at() {
+    return this.works.at ?? this.works.trade.node[this.works.node];
+  }
   get open() {
     const h = this.day % 1;
     return h > OPEN - 0.3 && h < SHUT;
@@ -74,7 +78,7 @@ export class Tavern {
     }
     S.food = Math.max(0, S.food - 0.35);
     S.wood = Math.max(0, S.wood - 0.2);
-    S.coin = Math.min(S.coin, 120 + 0.6 * (S.coin - 120)); // the brewer, the baker and the city have their share
+    if (!this.works.keeps) S.coin = Math.min(S.coin, 120 + 0.6 * (S.coin - 120)); // the brewer, the baker and the city have their share
     s.log = s.log.filter(e => day - e.day < 30).slice(-20);
     this.#hear(day);
   }
@@ -82,7 +86,7 @@ export class Tavern {
   #hear(day) {
     const { trade } = this.works,
       deeds = trade.ledger?.deeds({ since: day - OLD }, 24) ?? [],
-      { x, z } = trade.node[this.works.node];
+      { x, z } = this.at;
     for (const e of deeds) {
       if (e.kind === 'tavern fight' && e.node !== this.works.node) continue;
       if (e.w < 1 && e.node !== this.works.node) continue;
@@ -103,7 +107,7 @@ export class Tavern {
   #evening(day) {
     const { s, r } = this,
       S = this.store,
-      who = s.folk.filter(p => p.hurt <= day && p.coin >= PRICE && r() < p.thirst),
+      who = s.folk.filter(p => p.hurt <= day && p.coin >= PRICE && r() < p.thirst * (this.works.comes ?? 1)),
       N = (s.night = { day, who: who.map(p => p.i), beer: {}, dice: [], throws: [], fight: null });
     for (const p of who) {
       const n = this.draw(Math.min(p.coin, 1 + Math.floor(4 * p.thirst * r() + r())));
@@ -135,6 +139,7 @@ export class Tavern {
   // Three dice each, the highest takes the pot. Coin only ever goes from one to another.
   #dice(N, who, day) {
     const { r } = this,
+      S = this.store,
       at = who
         .filter(p => p.dice > 0.35 && p.coin >= 1 && !(day - p.known < 25)) // nobody throws with a cheat, for a while
         .sort((a, b) => b.dice - a.dice)
@@ -168,6 +173,14 @@ export class Tavern {
             if (best.owes[p.i]) this.#even(p, best);
           }
         }
+      // where the house has a share in it, that comes out of the pot
+      const { cut = 0 } = this.works;
+      if (cut) {
+        const n = Math.min(best.coin, this.r() < cut * stake * (pot.length - 1) ? 1 : 0);
+        best.coin -= n;
+        S.coin += n;
+        N.cut = (N.cut ?? 0) + n;
+      }
       N.throws.push({ at: 0.53 + (0.17 * k) / rounds, by: best.i, n: top, pot: stake * (pot.length - 1) });
     }
   }
@@ -237,7 +250,7 @@ export class Tavern {
     W.grudge[L.i] = 0.1;
     L.grudge[W.i] = clamp((L.grudge[W.i] ?? 0) + 0.3 * r() + 0.1, 0, 1);
     if (f.why === 'cheat') b.known = s.night.day;
-    const n = works.trade.node[works.node],
+    const n = this.at,
       e = works.trade.note('tavern fight', n, { node: works.node, who: this.name(W.i), of: this.name(L.i), what: f.why, ...(f.n ? { n: f.n } : {}), w: 0 }); // prettier-ignore
     if (e) for (const i of s.night.who) s.folk[i].know.push([e.id, -2, s.night.day]); // they were there
     s.log.push({ day: s.night.day, a: f.a, b: f.b, why: f.why, won: w, seen });

@@ -24,6 +24,7 @@ import { builtNear } from 'desert/js/world.js';
 import { waysNear } from 'ashlar/js/land.js';
 import { sample, out, water, linkWays, home } from './map.js';
 import { tidy } from './steading.js';
+import { swept } from './crossings.js';
 import { ground as cover } from './shade.js';
 import { forest, growing, floorOf } from './grows.js';
 import { loneNear, hallowed } from './lone.js';
@@ -54,6 +55,7 @@ import { Creed } from './creed.js';
 import { Following } from './following.js';
 import { Churchyard } from './churchyard.js';
 import { Fields } from './fields.js';
+import { Wayside } from './wayside.js';
 import { walking } from './game/walking.js';
 import { taking } from './game/taking.js';
 import { beaten } from './game/beaten.js';
@@ -103,6 +105,7 @@ const sound = new Sound(),
     bare: (x, z) =>
       CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 268) ||
       tidy(x, z) ||
+      swept(x, z, 3) ||
       loneNear(x, z, 10).length > 0 ||
       hallowed(x, z),
   }),
@@ -183,6 +186,7 @@ join(g, { following: new Following(g) }); // who goes with the traveller
 join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
 join(g, { churchyard: new Churchyard(g) }); // where Birchholt and Ashcote bury their dead
 join(g, { fields: new Fields(g) }); // where people have fought
+join(g, { wayside: new Wayside(g) }); // the inns beside the road, far from any town
 g.standing.mood = (a, b) => {
   const { trade } = g.roads,
     S = trade?.s.sides;
@@ -209,7 +213,10 @@ join(g, going(g));
 join(g, { places: stops(g) });
 join(g, menu(g));
 join(g, having(g));
-join(g, { inn: inn(g), stables: { pens: () => g.cities.flatMap(c => c.places.pens()) } }); // the stalls are filled by whoever keeps the animals
+join(g, {
+  inn: inn(g),
+  stables: { pens: () => [...g.cities.flatMap(c => c.places.pens()), ...g.wayside.pens()] },
+}); // the stalls are filled by whoever keeps the animals
 join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the cities
 join(g, pages(g));
 join(g, { life: new Life(g) });

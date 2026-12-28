@@ -103,7 +103,7 @@ export const tavern = {
       });
     });
     const hearth = [];
-    for (const [x, z] of [[-5.2, -0.5], [-4.55, -0.5], [-5.2, 2.95], [-4.55, 2.95]]) hearth.push({ x, z, yaw: z < 1 ? PI : 0 }); // prettier-ignore
+    for (const [x, z] of [[-5.2, -0.34], [-4.55, -0.34], [-5.2, 2.79], [-4.55, 2.79]]) hearth.push({ x, z, yaw: z < 1 ? PI : 0 }); // prettier-ignore
     return {
       W,
       D,

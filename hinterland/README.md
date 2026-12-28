@@ -79,6 +79,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | People who live in the wild: which bands there are, what they have come to believe and do | `base/bands.js` (`trade.bands`, saved in `trade.s.bands`) | the same (`of`, `takeIn`, `leaves`) |
 | Their fires as someone finds them, and living as one of them (`st.savage`) | `js/wild.js`; the course of a night in `js/gathering.js` | asks `g.wild`: `best`, `cards`, `direct` (for films); `g.village.wild()` may hand over cards of its own |
 | The homesteads: which families there are, their gardens, stores and coin, and a plot the traveller rents | `js/homesteads.js`, with `js/homesteads/life.js` | asks `g.farms`: `has`, `take`, `give`, `pens` |
+| The households of Meridian's street inside the first gate: who they are, whose door it is, work, coin, debts, what is ordered, sold and thrown into the gutter | `js/street/rules.js`, for `js/city.js` | asks `g.cities[0].street`: `owner(i)` for a door's number, `street.houses`; changes it only through its methods (`struck`, `sell`, `give`, `takes`, `brings`) |
 | What must never be forgotten | `base/ledger.js` (`st.book`) | `note()` |
 
 `js/lands.js` has to be loaded before any of the four games: it is the first import in `main.js`.
@@ -94,6 +95,13 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   who comes, goes, is born or builds next door. A place with five houses gets a name. `steading.js` says where it all lies and how the ground is there
   (`settle` is called once, by `net()`), `days.js` where somebody is at any hour, `look.js` how it looks, `said.js` what they say.
   What the traveller grows or buys is in `st.bag.goods`, by the names in `base/garden.js`.
+- `js/street/` is one street of Meridian, r 186 from the first gate to the next ramp: 27 doors and about 80 people instead of the numbers that lived there.
+  One is `seat`, `key`, `tenant`, `hand` or `doorless` by whose door it is, never by birth, and it shows in clothes, at the door and in who steps aside.
+  Each night everybody's next day is laid out as stretches of place and time, then it takes its course: the baker bakes what porters carried from
+  the granary, hawkers sell what he baked, the raker rakes when the street's chest can pay. Every other day there is a market; on the day the
+  wall-penny is counted no stall may stand before noon, and while the city musters or mourns none at all. Whoever is seven weeks behind with the rent sits
+  by the gate, and says how it came to that. `rules.js` is plain numbers, `said.js` words, `look.js` what is seen besides people, `street.js` the joints to the city.
+  Another street is one more line in `LIVED` in `js/city.js`.
 - `js/village.js` is Birchholt, a market place 220 m from the fishermen's hut by the lake, and Ashcote, which sells to it: about 45 people in three
   generations (`js/village/found.js` makes them from the seed) who live by the rules of `lives/README.md` whether anybody looks or not: days that have
   gone by are lived when somebody next asks. `base/world.js` only gives them bodies there (`tended`, `abouts`) and says who was struck or killed.
@@ -187,6 +195,8 @@ For a change that is meant to change nothing.
 
 `node hinterland/tools/fights.mjs [bout ...] [--n 8]` fights the bouts of `js/arena.js` (menu: Try the fighting) with the same luck each time, and counts how blows
 end, how long it takes, and whether anybody stands about, stands inside somebody else or never gets to strike. Run it before and after a change to fighting.
+`node hinterland/tools/street.mjs [walk] [day] [hands]` follows everybody of Meridian's street through eight days (nobody jumps or stands in a wall), buys bread, gives, carries a sack, and saves. `node hinterland/tools/film.mjs street look=1 raw=1 at=1` takes twelve moments of its day.
+
 `node hinterland/tools/life.mjs [title] [fisher] [debt] [king] [bandit] [merchant]` chooses a life on a phone, then lives it: rows, fishes, saves, sells, and loses the boat when it is not paid for; sits on the throne, goes out with guards, and rules forty days well and not at all; sits with a band, sends it to a real cart, goes along, and asks for a place to be spared; buys, walks to the next town with the cart, sells, and is robbed. `LOOK=folder` keeps pictures.
 `node hinterland/tools/traps.mjs` makes, sets, empties and robs traps in the game, whittles, and follows a hunter and a fisherman round theirs. `LOOK=folder` keeps pictures.
 `node hinterland/tools/hear.mjs folder [names] [seconds]` stands in seventeen places, records what is heard there and says how loud and how shrill it is. For any change to a sound.

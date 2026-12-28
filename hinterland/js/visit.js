@@ -158,6 +158,7 @@ export function stops(g) {
             [`${c.title}, the market`, 'market'],
             [`${c.title}, before the ruler`, 'seat'],
             [`${c.title}, the armoury`, 'armoury'],
+            ...(c.street ? [[`${c.title}, the street inside the gate`, 'street']] : []),
           ].map(([n, k]) => [n, () => c.front(k)]),
         ),
         ['Where somebody needs help', () => errands.go() ?? START()],

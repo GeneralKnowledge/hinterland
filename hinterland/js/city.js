@@ -18,7 +18,7 @@ import { arm } from './wares.js';
 import { StreetLife } from './street/street.js';
 import { Quarter } from './quarter.js';
 import { Places } from './places.js';
-import { crooked, door as planks, shutters, boards, board, keepsakes } from 'base/handmade.js';
+import { crooked, rough, door as planks, shutters, boards, board, keepsakes } from 'base/handmade.js';
 import { streets } from './streets.js';
 
 const TAU = Math.PI * 2,
@@ -261,7 +261,11 @@ function* build(list, CITY, kind, places) {
         return b;
       };
     }
-    const got = o.askew ? crooked(small, o.askew, () => crooked(b, o.askew, make)) : make(b),
+    const got = o.askew
+        ? crooked(small, o.askew, () => crooked(b, o.askew, make))
+        : o.rough
+          ? rough(small, o.rough, () => rough(b, o.rough, make, 0.028), 0.028)
+          : make(b),
       d = { x: CITY.x + X(r, a), z: CITY.z + Z(r, a), y: CITY.y + y, yaw },
       c = Math.cos(yaw),
       s = Math.sin(yaw),
@@ -385,7 +389,10 @@ function* build(list, CITY, kind, places) {
     if (Math.abs(wrap(a - near8(a))) * 97 < 7) continue;
     if (Places.clear(97, a)) continue; // the way into the tavern
     const r = 97 + (i % 2 ? 1.3 : -1.3);
-    thing(r, a, out(a) + (i % 2 ? Math.PI : 0), rise(r, a), b => stall(b, i), { fine: true });
+    thing(r, a, out(a) + (i % 2 ? Math.PI : 0), rise(r, a), b => stall(b, i), {
+      fine: true,
+      rough: hash(i, 8, 945),
+    });
   }
   // The two walls of the terraces, with a way up in eight places.
   for (const [R, n, gap] of [

@@ -61,7 +61,7 @@ export class Craft {
     beasts.hunt = {
       brave: 0.022,
       fire: (x, z) => this.fire(x, z),
-      off: () => !!g.st.out || g.lift() > 0 || g.busy(),
+      off: () => !!g.st.out || g.lift() > 0 || g.busy() || g.wild.spared(),
       smell: () => g.st.bag.food > 0,
       bite: (b, n) => g.fight.bitten(b, n * (g.st.sword === 2 ? 0.8 : 1)),
     };

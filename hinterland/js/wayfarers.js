@@ -388,6 +388,7 @@ export class Wayfarers extends Part {
             });
           }
         }
+    this.g.wild?.show(add, day);
     this.onShow?.(add, day);
   }
   // The deep forest, away from any road: people nobody has heard of, who hear somebody coming and are behind the trees by then. Which squares they
@@ -412,6 +413,7 @@ export class Wayfarers extends Part {
           out.hue > 0.72 &&
           this.trade.nearest(x, z).d > 170 &&
           !this.set.nodes.some(n => Math.hypot(n.x - x, n.z - z) < 480) &&
+          !this.trade.bands?.list.some(b => Math.hypot(b.x - x, b.z - z) < 380) &&
           !ledger.deeds({ kind: 'cleared', x, z, r: 60, since: day - YEAR }, 1).length;
         const n = 3 + Math.floor(3 * hash(i, j, 994));
         l.set(k, {
@@ -510,7 +512,7 @@ export class Wayfarers extends Part {
           done: 1,
           hoard: Object.values(g.hoard ?? {}).reduce((a, v) => a + v, 0),
         });
-    return l;
+    return this.g.wild ? l.concat(this.g.wild.standing(at)) : l;
   }
   #wreck(x, z, load, p) {
     const { g } = this;
@@ -1019,6 +1021,12 @@ export class Wayfarers extends Part {
             'goods sold',
             'blamed',
             'plot shown',
+            'gone wild',
+            'called',
+            'stole food',
+            'drove off',
+            'scattered',
+            'taken in',
           ],
           since: this.trade.day - 40,
         },

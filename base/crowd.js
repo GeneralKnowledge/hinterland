@@ -3,6 +3,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-folk.js';
 import { Mover, PART, PARTS, poses } from './moves.js';
+import { Solid, BOARD, moved } from './solid.js';
 const CLOTH = 0,
   HOSE = 1,
   SKIN = 2,
@@ -10,6 +11,7 @@ const CLOTH = 0,
   WOOD = 4,
   HAIR = 5,
   IRON = 6,
+  FUR = 7,
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 
 // moved: for a body posed by clips (moves.js), whose limbs bend smoothly and where every point says which two parts carry it.
@@ -21,7 +23,7 @@ export function shape(moved = false, far = false) {
   // Rings [x, y, z, half width, half depth] of n points, closed at both ends if they are small there. lean: which way along the tube is up its rings.
   const tube = (bone, mat, rings, n = 7, flat = false) => {
     if (far) {
-      if (bone === 10 || (bone > 11 && bone < 15) || bone === 21) return;
+      if (bone === 10 || (bone > 11 && bone < 15) || bone > 20) return;
       n = bone === 0 ? 6 : bone === 11 ? 3 : 4;
     }
     if (moved && !far && !flat && bone < 9)
@@ -268,6 +270,80 @@ export function shape(moved = false, far = false) {
     true,
   );
   tube(
+    15,
+    WOOD,
+    [
+      [0.23, 0.84, 0.12, 0.018, 0.018],
+      [0.23, 0.84, -0.5, 0.016, 0.016],
+    ],
+    5,
+    true,
+  );
+  tube(
+    15,
+    IRON,
+    [
+      [0.23, 0.84, -0.47, 0.02, 0.02],
+      [0.23, 0.84, -0.52, 0.055, 0.055],
+      [0.23, 0.84, -0.6, 0.062, 0.062],
+      [0.23, 0.84, -0.67, 0.045, 0.045],
+      [0.23, 0.84, -0.7, 0.01, 0.01],
+    ],
+    6,
+    true,
+  );
+  // a round shield on the left arm: boards, a rim and a boss
+  if (moved) {
+    const [cx, cy, cz] = BOARD.at,
+      disc = (mat, rings, n) => {
+        const b = P.length / 3;
+        for (const [out, r] of rings)
+          for (let i = 0; i <= n; i++) {
+            const t = (i / n) * 6.2831853;
+            P.push(cx - out, cy + Math.cos(t) * r, cz + Math.sin(t) * r);
+            N.push(-1, Math.cos(t) * 0.25, Math.sin(t) * 0.25);
+            S.push(23, mat, i / n, 1.2 + r);
+          }
+        for (let j = 0; j < rings.length - 1; j++)
+          for (let i = 0; i < n; i++) {
+            const a = b + j * (n + 1) + i,
+              c = a + n + 1;
+            I.push(a, a + 1, c, a + 1, c + 1, c);
+          }
+      },
+      n = far ? 8 : 16;
+    disc(
+      WOOD,
+      [
+        [0.03, 0],
+        [0.025, 0.15],
+        [0, 0.3],
+        [-0.02, 0.3],
+        [-0.005, 0],
+      ],
+      n,
+    );
+    disc(
+      IRON,
+      [
+        [0.004, 0.292],
+        [0.012, 0.315],
+        [-0.022, 0.325],
+        [-0.026, 0.292],
+      ],
+      n,
+    );
+    disc(
+      IRON,
+      [
+        [0.075, 0],
+        [0.065, 0.04],
+        [0.03, 0.075],
+      ],
+      far ? 5 : 10,
+    );
+  }
+  tube(
     20,
     IRON,
     [
@@ -322,6 +398,80 @@ export function shape(moved = false, far = false) {
     ],
     9,
   );
+  // An animal's hide over the shoulders and down the back, and its head on top of one's own: a muzzle with ears, antlers, or a beak.
+  tube(
+    22,
+    FUR,
+    [
+      [0, 1.63, 0.075, 0.075, 0.07],
+      [0, 1.52, 0.09, 0.13, 0.085],
+      [0, 1.44, 0.07, 0.235, 0.12],
+      [0, 1.32, 0.09, 0.245, 0.125],
+      [0, 1.1, 0.1, 0.2, 0.115],
+      [0, 0.86, 0.12, 0.2, 0.11],
+      [0, 0.6, 0.15, 0.15, 0.07],
+      [0, 0.44, 0.17, 0.03, 0.02],
+    ],
+    10,
+  );
+  tube(
+    24,
+    FUR,
+    [
+      [0, 1.72, 0.13, 0.085, 0.085],
+      [0, 1.76, 0.02, 0.105, 0.075],
+      [0, 1.785, -0.08, 0.085, 0.055],
+      [0, 1.75, -0.17, 0.048, 0.038],
+      [0, 1.71, -0.245, 0.036, 0.028],
+      [0, 1.695, -0.265, 0.012, 0.012],
+    ],
+    8,
+    true,
+  );
+  for (const s of [-1, 1]) {
+    tube(
+      24,
+      FUR,
+      [
+        [s * 0.062, 1.8, 0.0, 0.034, 0.02],
+        [s * 0.075, 1.87, 0.01, 0.022, 0.013],
+        [s * 0.082, 1.93, 0.015, 0.003, 0.003],
+      ],
+      5,
+    );
+    const horn = l =>
+      tube(
+        25,
+        WOOD,
+        l.map(([x, y, z, r]) => [s * x, y, z, r, r]),
+        5,
+      );
+    horn([[0.04, 1.74, 0, 0.016], [0.13, 1.9, 0.05, 0.014], [0.22, 2.04, 0.05, 0.011], [0.21, 2.2, -0.03, 0.004]]); // prettier-ignore
+    horn([
+      [0.12, 1.88, 0.045, 0.011],
+      [0.12, 1.98, -0.06, 0.008],
+      [0.11, 2.05, -0.12, 0.003],
+    ]);
+    horn([
+      [0.21, 2.02, 0.05, 0.01],
+      [0.29, 2.09, 0.03, 0.007],
+      [0.34, 2.18, 0.0, 0.003],
+    ]);
+  }
+  tube(
+    26,
+    FUR,
+    [
+      [0, 1.7, 0.13, 0.08, 0.085],
+      [0, 1.75, 0.02, 0.1, 0.075],
+      [0, 1.76, -0.08, 0.07, 0.055],
+      [0, 1.74, -0.13, 0.03, 0.03],
+      [0, 1.7, -0.23, 0.018, 0.022],
+      [0, 1.65, -0.29, 0.003, 0.004],
+    ],
+    7,
+    true,
+  );
   const g = new THREE.InstancedBufferGeometry(),
     a = (d, k) => new THREE.BufferAttribute(new Float32Array(d), k);
   g.setAttribute('position', a(P, 3));
@@ -368,20 +518,38 @@ function carried(P, S) {
           : y > 1.0
             ? [PART.armL + R, PART.foreL + R, r(1.2, 1.06, y)]
             : [PART.foreL + R, PART.handL + R, r(0.93, 0.86, y)];
+    else if (b === 23) q = [PART.foreL, 0, 0];
     else if (b === 9) q = [PART.head, PART.chest, S[i * 4 + 1] === SKIN ? r(1.53, 1.47, y) * 0.7 : 0];
     else
       q = [
-        b === 20 ? PART.head : b === 21 ? PART.chest : b === 12 || b === 13 ? PART.chest : PART.grip,
+        b === 20 || b > 22
+          ? PART.head
+          : b === 21
+            ? PART.chest
+            : b === 12 || b === 13
+              ? PART.chest
+              : PART.grip,
         0,
         0,
       ];
+    if (b === 22)
+      q = y > 1.5 ? [PART.head, PART.chest, r(1.62, 1.5, y)] : [PART.chest, PART.hips, r(1.25, 0.95, y)];
     if (b === 21 && Math.abs(x) > 0.15 && y > 1.3) q = [PART.chest, PART.armL + R, 0.4];
     o.push(...q);
   }
   return o;
 }
-export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4 },
-  WEAR = { helmet: 16, plates: 32 };
+export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4, mace: 5 },
+  WEAR = { helmet: 16, plates: 32, shield: 128, hide: 64, muzzle: 256, antlers: 512, beak: 1024, dark: 2048 }, // dark: only the colour of the hide
+  // Whole skins, by the animal they came from.
+  SKINS = {
+    wolf: WEAR.hide + WEAR.muzzle,
+    bear: WEAR.hide + WEAR.muzzle + WEAR.dark,
+    stag: WEAR.hide + WEAR.antlers,
+    raven: WEAR.hide + WEAR.beak,
+  },
+  // `hood` for somebody who has lived outside: bare arms, wild hair, and what they have painted themselves with, if anything.
+  WILD = { none: 5, ash: 6, clay: 7, red: 8, blue: 9 };
 export class Crowd {
   // uFolk: { value: [colour of each people] }; uFire: { value: Vector4 }, the nearest fire and how strong it is.
   constructor(
@@ -457,15 +625,22 @@ export class Crowd {
       k.seen = this.tick;
       const dx = p.x - k.x,
         dz = p.z - k.z,
-        moved = Math.hypot(dx, dz),
-        v = dt > 0 ? moved / dt : 0,
+        far = Math.hypot(dx, dz),
+        v = dt > 0 ? far / dt : 0,
         tall = p.tall ?? 1;
+      if (this.moves && far > 1e-4) {
+        // which way they go, as they see it
+        const c = Math.cos(k.yaw),
+          s = Math.sin(k.yaw);
+        p.aside = (c * dx - s * dz) / far;
+        p.ahead = -(s * dx + c * dz) / far;
+      }
       k.x = p.x;
       k.z = p.z;
-      k.y += (p.y - k.y) * (moved > 0 ? e(12) : 1);
+      k.y += (p.y - k.y) * (far > 0 ? e(12) : 1);
       k.go += (Math.min(this.moves ? 4 : 1.6, v / (1.35 * tall)) - k.go) * e(7);
-      k.ph += (moved / (0.68 * tall * (0.55 + 0.45 * Math.max(0.6, k.go)))) * 3.14159 * (v > 0.05 ? 1 : 0);
-      k.yaw += wrap(p.yaw - k.yaw) * e(5);
+      k.ph += (far / (0.68 * tall * (0.55 + 0.45 * Math.max(0.6, k.go)))) * 3.14159 * (v > 0.05 ? 1 : 0);
+      k.yaw += wrap(p.yaw - k.yaw) * e(p.fray ? 14 : 5);
       const still = k.go < 0.25 ? 1 : 0;
       k.work += ((p.down ? 2 : p.work * still) - k.work) * e(p.down ? 9 : 5);
       k.sit += (p.sit * still - k.sit) * e(3);
@@ -480,6 +655,8 @@ export class Crowd {
         (p.id * 0.618) % 1,
       );
       W.setXYZW(n, p.folk, p.tone ?? 0.5, +(p.hood ?? 0), k.look);
+      k.row = n;
+      k.p = p;
       if (this.moves)
         (k.mover ??= new Mover(p.id)).show(
           this.moves,
@@ -497,6 +674,86 @@ export class Crowd {
     if (this.moves) this.poses.needsUpdate = true;
     if (this.tick % 240 === 0)
       for (const [id, k] of this.known) if (k.seen < this.tick - 200) this.known.delete(id);
+  }
+  // Somebody as something that can be hit, as they were drawn last; null for whoever is not drawn, or has no pose of their own.
+  solid(id) {
+    const k = this.known.get(id);
+    if (!this.moves || !k || k.seen !== this.tick || k.row === undefined) return null;
+    if (k.made !== this.tick) {
+      const { p } = k,
+        wear = Math.max(0, p.wear ?? 0);
+      k.made = this.tick;
+      k.solid = Solid.from(
+        this.pose,
+        k.row * PARTS * 8,
+        { x: k.x, y: k.y, z: k.z, yaw: k.yaw, tall: p.tall },
+        { gear: p.gear, board: !!(wear & WEAR.shield), guard: k.mover.wards ?? 0 },
+      );
+    }
+    return k.solid;
+  }
+  // Where something fixed to one of their parts is now: at and way as `fix` gave them.
+  stuck(id, { part, at, way }) {
+    const k = this.known.get(id);
+    if (!this.moves || !k || k.seen !== this.tick) return null;
+    const o = k.row * PARTS * 8,
+      t = k.p.tall ?? 1,
+      c = Math.cos(k.yaw),
+      s = Math.sin(k.yaw),
+      a = moved(this.pose, o, part, at),
+      b = moved(
+        this.pose,
+        o,
+        part,
+        at.map((v, i) => v + way[i]),
+      ),
+      v = b.map((e, i) => e - a[i]);
+    return {
+      x: k.x + (c * a[0] + s * a[2]) * t,
+      y: k.y + a[1] * t,
+      z: k.z + (c * a[2] - s * a[0]) * t,
+      way: [c * v[0] + s * v[2], v[1], c * v[2] - s * v[0]],
+    };
+  }
+  // The other way about: a place and a direction in the world, as they are for one part of somebody at rest.
+  fix(id, name, side, p, way) {
+    const k = this.known.get(id);
+    if (!this.moves || !k || k.row === undefined) return null;
+    const part =
+        name === 'shield'
+          ? PART.foreL
+          : name === 'arm'
+            ? side < 0
+              ? PART.foreL
+              : PART.foreR
+            : name === 'leg'
+              ? side < 0
+                ? PART.thighL
+                : PART.thighR
+              : name === 'belly'
+                ? PART.hips
+                : PART[name],
+      q = k.row * PARTS * 8 + part * 8,
+      d = this.pose,
+      t = k.p.tall ?? 1,
+      c = Math.cos(k.yaw),
+      s = Math.sin(k.yaw),
+      home = (x, y, z) => {
+        const a = c * x - s * z,
+          b = s * x + c * z,
+          [X, Y, Z, W] = [-d[q], -d[q + 1], -d[q + 2], d[q + 3]],
+          u = 2 * (Y * b - Z * y),
+          v = 2 * (Z * a - X * b),
+          w = 2 * (X * y - Y * a);
+        return [a + W * u + Y * w - Z * v, y + W * v + Z * u - X * w, b + W * w + X * v - Y * u];
+      },
+      l = c * d[q + 4] + s * d[q + 6],
+      m = c * d[q + 6] - s * d[q + 4];
+    return {
+      part,
+      at: home((p.x - k.x) / t - l, (p.y - k.y) / t - d[q + 5], (p.z - k.z) / t - m),
+      way: home(...way),
+    };
   }
 }
 

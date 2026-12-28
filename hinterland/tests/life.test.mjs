@@ -88,7 +88,7 @@ test('a gang that is sent to a road meets the cart it was sent for, and leaves a
   let sent = 0,
     met = 0,
     spared = 0;
-  for (let seed = 1; seed < 40; seed++) {
+  for (let seed = 1; seed < 56; seed++) {
     const t = new Trade(set, new Ledger(), seed, null, 200);
     t.advance(260.09);
     for (const g of t.s.gangs) {

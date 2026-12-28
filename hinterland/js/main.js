@@ -48,6 +48,7 @@ import { having } from './game/having.js';
 import { menu } from './game/menu.js';
 import { pages } from './game/pages.js';
 import { news } from './game/news.js';
+import { Wild } from './wild.js';
 import { saving } from './game/saving.js';
 
 // ------------------------------------------------------------------ the traveller, the ground and the sky
@@ -160,6 +161,7 @@ join(g, menu(g));
 join(g, having(g));
 join(g, pages(g));
 join(g, { life: new Life(g) });
+join(g, { wild: new Wild(g) });
 news(g);
 join(g, saving(g));
 // Others who are playing, where a server gave out this page (server/server.mjs); otherwise null.

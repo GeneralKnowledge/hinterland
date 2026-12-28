@@ -1,0 +1,586 @@
+// People who fight, one step after another: closing in, going round each other, striking, warding off, being hit, going down on one knee, being knocked
+// flat and getting up again. What a blow does follows from what it meets (solid.js): a shield or a blade in its way stops it, a helmet turns an edge, a
+// hurt leg leaves somebody limping or on one knee and still swinging. Works on the entries of People.fray; only for crowds whose bodies have poses of
+// their own (moves.js).
+import { GEAR, WEAR } from './crowd.js';
+import { BLOWS, LANDS } from './moves.js';
+import { sweep, aimed, raised, BEFORE } from './solid.js';
+import { hash } from './random.js';
+
+const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
+  chance = () => Math.random(),
+  between = (a, b) => a + (b - a) * Math.random(),
+  // by what is in the hand: how far it reaches beyond the hand, how near they come, how heavy a blow of it is, whether an edge or not, seconds between blows
+  ARMED = {
+    [GEAR.none]: { long: 0, near: 1.15, weight: 0.55, blunt: true, rest: [0.5, 1.3] },
+    [GEAR.tool]: { long: 0.8, near: 1.45, weight: 1.15, both: true, rest: [1, 2] },
+    [GEAR.spear]: { long: 1.4, near: 2.2, weight: 0.8, both: true, rest: [0.8, 1.7] },
+    [GEAR.sword]: { long: 0.93, near: 1.65, weight: 0.8, rest: [0.7, 1.6] },
+    [GEAR.mace]: { long: 0.68, near: 1.45, weight: 1.25, blunt: true, rest: [1, 1.9] },
+  },
+  AIMS = [
+    ['chest', 1.22, 0.5],
+    ['head', 1.58, 0.28],
+    ['leg', 0.5, 0.22],
+  ];
+export const armed = gear => ARMED[gear] ?? ARMED[GEAR.none];
+// How much of a blow comes through to somebody: by the part, and what is worn there.
+export function through(part, wear, blunt) {
+  const k = { head: 1.55, chest: 1, belly: 0.95, arm: 0.6, leg: 0.6 }[part] ?? 1;
+  if (part === 'head' && wear & WEAR.helmet) return k * (blunt ? 0.75 : 0.25);
+  if ((part === 'chest' || part === 'belly' || part === 'arm') && wear & WEAR.plates)
+    return k * (blunt ? 0.8 : 0.42);
+  return k;
+}
+export const rings = (part, wear) =>
+  (part === 'head' && !!(wear & WEAR.helmet)) ||
+  ((part === 'chest' || part === 'belly') && !!(wear & WEAR.plates));
+
+export class Brawl {
+  constructor(people) {
+    this.people = people;
+    this.legs = new WeakMap(); // how badly somebody's leg is hurt, by who they are
+    this.clock = 0;
+  }
+  get moves() {
+    return this.people.crowd.moves;
+  }
+  skill(o) {
+    const { p } = o;
+    return (
+      p.skill ??
+      (p.job === 'guard' || p.job === 'commander'
+        ? 0.7
+        : p.job === 'leader'
+          ? 0.65
+          : o.party || o.armed
+            ? 0.5
+            : 0.12 + 0.25 * (p.bold ?? 0.3))
+    );
+  }
+  leg(p, more = 0) {
+    const v = Math.min(1.2, (this.legs.get(p) ?? 0) + more);
+    if (more) this.legs.set(p, v);
+    return v;
+  }
+  shielded(o, f) {
+    return !!(Math.max(0, o.wear ?? 0) & WEAR.shield) && !armed(f.gear).both;
+  }
+
+  // ---- being struck at
+  // A blow is on its way to o and lands in so many seconds: they may see it coming. x, z: where it comes from; high: how high it is aimed; side: from which
+  // side it comes, as they see it. hard: 0 to 1, how hard it is to read.
+  // arrow: there is no stepping out of its way, only putting something up.
+  warn(o, secs, x, z, high, side, hard = 0, arrow = false) {
+    const f = this.people.fray.get(o.id);
+    if (arrow && f?.ward?.shield) return void (f.hold = secs + 0.3); // it stays up
+    if (!f || f.mode !== 'fight' || f.stun > 0 || f.flat > 0 || f.open > 0 || f.sees > 0) return;
+    if (f.lands > 0 && f.lands < 0.25) return; // busy with a blow of their own
+    if (Math.abs(wrap(Math.atan2(f.x - x, f.z - z) - f.yaw)) > 1.1) return;
+    f.sees = secs + 0.1;
+    const s = this.skill(o) * (1 - 0.45 * hard),
+      board = this.shielded(o, f),
+      bare = f.gear === GEAR.none;
+    if (arrow && !board) return;
+    if (!arrow && !(f.kneel || f.lame) && chance() < s * (bare ? 0.3 : 0.14)) {
+      // out of the way of it
+      f.lands = 0;
+      f.blow = null;
+      f.hop = 0.42;
+      f.ward = null;
+      const d = Math.hypot(f.x - x, f.z - z) || 1;
+      f.hx = (f.x - x) / d;
+      f.hz = (f.z - z) / d;
+      f.once = { name: 'dodge-back', rate: 1.9 };
+      return;
+    }
+    if (bare || chance() > s * (arrow ? 1.6 : board ? 1.3 : 1.05)) {
+      if (f.ward && !board) f.ward = null;
+      return;
+    }
+    f.lands = 0;
+    f.blow = null;
+    // most of them also see how high it comes
+    const up = high > 1.45 ? 1 : high < 0.7 ? -1 : 0.15;
+    f.ward = this.#ward(o, f, side, chance() < 0.45 + 0.5 * s ? up : 0.15);
+    f.hold = secs + 0.3;
+  }
+  #ward(o, f, side = 0, high = 0.15) {
+    return { shield: this.shielded(o, f), both: armed(f.gear).both, side, high };
+  }
+  // What o feels of something that has met them. hit: from Solid, with dx, dz the way it went; weight: 1 is a good blow. n: how much harm it did.
+  // Returns whether it was stopped.
+  feel(o, hit, { weight = 1, n = 0, arrow = false } = {}) {
+    const f = this.people.fray.get(o.id),
+      l = Math.hypot(hit.dx, hit.dz) || 1,
+      dx = hit.dx / l,
+      dz = hit.dz / l,
+      stops = hit.part === 'shield' || hit.part === 'blade',
+      wear = Math.max(0, o.wear ?? 0),
+      rung = rings(hit.part, wear);
+    if (!f) return stops;
+    f.jolt = { part: hit.part, side: hit.side, dx, dz, force: weight * (stops ? 0.45 : rung ? 0.75 : 1) };
+    // pushed along the way it went, and away from whoever did it
+    const px = dx * 0.5 + (hit.fx ?? dx) * 0.8,
+      pz = dz * 0.5 + (hit.fz ?? dz) * 0.8;
+    if (stops) {
+      if (!arrow) {
+        f.back = 0.12 * weight;
+        f.push = 1.6 * weight;
+        f.bx = px;
+        f.bz = pz;
+      }
+      f.next = Math.min(f.next, between(0.15, 0.5)); // an answer comes soon after
+      // holding against one after another wears the arm out; and some are too heavy to hold against at all
+      f.tired = (f.tired ?? 0) + (arrow ? 0.1 : weight * (hit.part === 'shield' ? 0.3 : 0.42));
+      if (
+        f.tired > 1 ||
+        (weight > 0.95 && !arrow && chance() < (hit.part === 'shield' ? 0.25 : 0.5) * weight)
+      ) {
+        f.tired = 0;
+        f.open = 0.95;
+        f.ward = null;
+        f.next = Math.max(f.next, 0.9);
+      }
+      return true;
+    }
+    f.ward = null;
+    f.blow = null;
+    f.lands = 0;
+    f.hop = 0;
+    f.stung = 0.3;
+    f.back = 0.2 + 0.12 * weight;
+    f.push = arrow ? 0.9 : 2.3 * weight;
+    f.bx = px;
+    f.bz = pz;
+    // nobody swings straight after that
+    f.stun = Math.max(
+      f.stun ?? 0,
+      0.35 + 0.45 * weight * (hit.part === 'head' ? 1.35 : 1) * (rung ? 0.7 : 1),
+    );
+    f.next = Math.max(f.next, f.stun + between(0.1, 0.5));
+    if (hit.part === 'leg') {
+      this.leg(o.p, n * 0.9 + 0.12 * weight);
+      this.#legs(o, f);
+    }
+    if (!arrow && !f.kneel && weight > 1.05 && chance() < 0.3 * weight && hit.part !== 'leg')
+      this.floor(o, px, pz);
+    return false;
+  }
+  #legs(o, f) {
+    const v = this.leg(o.p);
+    f.lame = v > 0.2;
+    f.kneel = v > 0.55;
+  }
+  // Knocked off their feet, that way.
+  floor(o, dx, dz, secs = between(1.1, 1.8)) {
+    const f = this.people.fray.get(o.id);
+    if (!f || f.flat > 0 || f.mode === 'down') return false;
+    f.flat = secs + 1.05;
+    f.blow = f.ward = null;
+    f.lands = f.hop = 0;
+    f.back = 0.45;
+    f.push = 3.4;
+    f.bx = dx;
+    f.bz = dz;
+    f.yaw = Math.atan2(dx, dz);
+    f.next = f.flat + between(0.3, 0.9);
+    f.once = { name: 'hit-knockback', from: 0.13, to: 0.62, rate: 1.35, stay: true };
+    return true;
+  }
+
+  // ---- one step for everybody
+  update(list, dt, st) {
+    const { people } = this,
+      { fray } = people,
+      at = new Map(list.map(o => [o.id, o]));
+    this.clock += dt;
+    people.hunted = 0;
+    // who is nearest to whom: only so many can get at one at a time, the others go round and wait
+    const crowds = new Map();
+    for (const [id, f] of fray) {
+      if (f.mode !== 'fight') continue;
+      const foe = this.#foe(f, st, at);
+      if (!foe) continue;
+      f.D = Math.hypot(foe.x - f.x, foe.z - f.z);
+      (crowds.get(f.foe) ?? crowds.set(f.foe, []).get(f.foe)).push([f.D - (f.turn ? 0.7 : 0), id, f]);
+    }
+    for (const l of crowds.values()) l.sort((a, b) => a[0] - b[0]).forEach(([, , f], i) => (f.turn = i < 2));
+    this.packs = people.packs(at, dt, st);
+    for (const [id, f] of fray) this.#one(id, f, at.get(id), at, dt, st);
+  }
+  #foe(f, st, at) {
+    return f.foe === 'you' ? st : (this.people.fray.get(f.foe) ?? at.get(f.foe));
+  }
+  #one(id, f, o, at, dt, st) {
+    const { people } = this,
+      { fray, land } = people;
+    f.t += dt;
+    if (!o || (o.p.dead && !f.dies) || f.t > f.end + 30) return void fray.delete(id);
+    if (f.dies && f.t > f.end) {
+      people.lie(f.world, f.p, f.x, f.z, f.world.s.hour / 24, f.yaw);
+      o.d = 1e9;
+      return;
+    }
+    if (f.gear === undefined) {
+      f.gear = [GEAR.spear, GEAR.sword, GEAR.tool, GEAR.mace].includes(o.gear)
+        ? o.gear
+        : o.p.kit
+          ? o.p.kit.gear
+          : o.world.def(o.p.folk).unarmed
+            ? GEAR.none
+            : hash(o.p.id, 5, 897) < 0.5
+              ? GEAR.sword
+              : GEAR.tool;
+      f.vx = f.vz = 0;
+      f.way = chance() < 0.5 ? -1 : 1;
+      this.#legs(o, f);
+    }
+    f.tired = Math.max(0, (f.tired ?? 0) - dt * 0.16);
+    for (const k of ['stun', 'open', 'sees', 'stung', 'hold', 'hop', 'shy']) if (f[k] > 0) f[k] -= dt;
+    if (this.packs.has(f)) return this.#hunts(f, o, this.packs.get(f), land);
+    let foe = this.#foe(f, st, at);
+    if (f.pick && f.mode === 'fight' && (!foe || (f.look = (f.look ?? 0) - dt) < 0)) {
+      f.look = between(0.8, 1.6);
+      f.foe = f.pick(f, o) ?? f.foe;
+      foe = this.#foe(f, st, at);
+    }
+    const D = foe ? Math.hypot(foe.x - f.x, foe.z - f.z) : 99,
+      A = armed(f.gear);
+    o.doing = f.mode === 'fight' ? 'fighting' : f.mode;
+    let tx = o.x,
+      tz = o.z,
+      vx = 0,
+      vz = 0,
+      turn = 0;
+    if (f.flat > 0) {
+      f.flat -= dt;
+      if (f.flat < 1.05 && f.once?.stay) f.once = { name: 'laytoidle', from: 0.08, rate: 1.4 };
+      if (f.flat <= 0) f.once = null;
+    } else if (f.mode === 'fight') {
+      if (!foe || D > 45 || f.t > f.end || (f.foe === 'you' && st.out)) {
+        if (!f.pick) f.mode = 'back';
+      } else {
+        if (f.foe === 'you') people.hunted++;
+        o.gear = f.gear;
+        const to = Math.atan2(f.x - foe.x, f.z - foe.z),
+          ux = (foe.x - f.x) / (D || 1),
+          uz = (foe.z - f.z) / (D || 1);
+        turn = f.stun > 0 ? 1.5 : f.lands > 0 ? 2.2 : f.kneel ? 3 : 8;
+        f.yaw += Math.max(-turn * dt, Math.min(turn * dt, wrap(to - f.yaw)));
+        const off = Math.abs(wrap(to - f.yaw)),
+          near = f.turn ? A.near : 3.3;
+        if (f.hop > 0) {
+          vx = f.hx * 3.4;
+          vz = f.hz * 3.4;
+        } else if (f.kneel) {
+          if (D > near) [vx, vz] = [ux * 0.35, uz * 0.35];
+        } else if (!(f.stun > 0)) {
+          if (f.lands > 0) {
+            if (D > A.near - 0.25) [vx, vz] = [ux * 1.7, uz * 1.7]; // stepping into it
+          } else {
+            const go =
+              f.shy > 0 ? -1.6 : D > near + 1.9 ? 4.2 : D > near + 0.15 ? 1.9 : D < near - 0.45 ? -1.3 : 0;
+            if ((f.round = (f.round ?? 0) - dt) < 0) {
+              f.round = between(0.7, 2.4);
+              f.way = chance() < (f.waits > 0 ? 0 : 0.3) ? 0 : chance() < 0.5 ? -1 : 1;
+            }
+            const s = D < near + 1.6 ? f.way * (f.waits > 0 ? 1.7 : f.turn ? 0.75 : 1.15) : 0;
+            vx = ux * go - uz * s;
+            vz = uz * go + ux * s;
+            // running in, somebody with nothing much in their hands may simply throw themselves at them
+            if (go > 4 && D < near + 2.4 && f.gear <= 0 && f.foe !== 'you' && !f.threw && chance() < dt * 2) {
+              f.threw = true;
+              const q = at.get(f.foe);
+              if (q && this.floor(q, ux, uz)) {
+                f.once = { name: 'roll', from: 0.05, to: 0.8, rate: 1.7 };
+                f.next = 1.2;
+                people.onClash?.(f.x, f.z, 0.15);
+              }
+            }
+          }
+        }
+        if (f.lame) {
+          const v = Math.hypot(vx, vz),
+            k = v > 1.15 ? 1.15 / v : 1;
+          vx *= k;
+          vz *= k;
+        }
+        this.#blows(o, f, foe, at, { D, A, off }, dt, st);
+      }
+    }
+    if (f.mode === 'flee') {
+      if (f.t > 14 || D > 60) f.mode = 'back';
+      else {
+        tx = f.x + ((f.x - st.x) / (D || 1)) * 9 + Math.sin(id + f.t) * 3;
+        tz = f.z + ((f.z - st.z) / (D || 1)) * 9;
+        const d = Math.hypot(tx - f.x, tz - f.z) || 1,
+          v = f.lame ? 1.4 : 4.7;
+        vx = ((tx - f.x) / d) * v;
+        vz = ((tz - f.z) / d) * v;
+      }
+    }
+    if (f.mode === 'down') {
+      o.down = true;
+      o.fall = f.fell;
+      if (f.t > 20 && !f.pick) {
+        f.mode = 'flee';
+        f.t = 0;
+        f.once = null;
+      }
+    }
+    if (f.mode === 'back') {
+      const d = Math.hypot(tx - f.x, tz - f.z);
+      if (d < 0.6 || f.t > f.end + 25) return void fray.delete(id);
+      vx = ((tx - f.x) / d) * 1.5;
+      vz = ((tz - f.z) / d) * 1.5;
+    }
+    if (f.back > 0) {
+      f.back -= dt;
+      const k = (f.push ?? 2.6) * Math.min(1, 0.35 + f.back * 3);
+      f.x += f.bx * k * dt;
+      f.z += f.bz * k * dt;
+      f.vx = f.vz = 0;
+    } else {
+      if (vx || vz)
+        for (const [k, g] of fray)
+          if (k !== id && g.mode !== 'down') {
+            const a = f.x - g.x,
+              b = f.z - g.z,
+              e = Math.hypot(a, b);
+            if (e < 1.15 && e > 0.01) {
+              vx += (a / e) * 1.6 * (1.25 - e);
+              vz += (b / e) * 1.6 * (1.25 - e);
+            }
+          }
+      const k = 1 - Math.exp(-dt * 9);
+      f.vx += (vx - f.vx) * k;
+      f.vz += (vz - f.vz) * k;
+      f.x += f.vx * dt;
+      f.z += f.vz * dt;
+      if (f.mode !== 'fight' && Math.hypot(f.vx, f.vz) > 0.3)
+        f.yaw += Math.max(-7 * dt, Math.min(7 * dt, wrap(Math.atan2(-f.vx, -f.vz) - f.yaw)));
+    }
+    // nobody stands inside whoever is playing
+    const a = f.x - st.x,
+      b = f.z - st.z,
+      e = Math.hypot(a, b);
+    if (e < 0.75 && e > 0.01 && f.mode !== 'down' && !(f.flat > 0)) {
+      f.x = st.x + (a / e) * 0.75;
+      f.z = st.z + (b / e) * 0.75;
+    }
+    const w = f.mode === 'fight' && !(f.flat > 0);
+    Object.assign(o, {
+      x: f.x,
+      z: f.z,
+      y: land.up(f.x, f.z),
+      yaw: f.yaw,
+      sit: 0,
+      work: 0,
+      act: undefined,
+      fray: f.mode,
+      stung: f.stung > 0,
+      jolt: f.jolt,
+      blow: f.blow,
+      caught: f.caught,
+      once: f.mode === 'down' ? null : f.once,
+      ward: w ? f.ward : null,
+      kneel: w && f.kneel,
+      lame: f.lame,
+    });
+  }
+  // One of a pack, on all fours: pack.js has moved it already, together with the others. bit: its leap has just arrived.
+  #hunts(f, o, bit, land) {
+    const { people } = this;
+    people.hunted++;
+    f.vx = f.vz = 0;
+    f.blow = f.ward = f.once = null;
+    f.lands = 0;
+    Object.assign(o, {
+      x: f.x,
+      z: f.z,
+      y: land.up(f.x, f.z),
+      yaw: f.yaw,
+      sit: 0,
+      work: 0,
+      act: undefined,
+      call: 0,
+    });
+    Object.assign(o, { doing: 'fighting', fray: f.mode, fours: true, wind: f.wind, gear: GEAR.none });
+    Object.assign(o, { stung: f.stung > 0, jolt: f.jolt, blow: null, once: null, ward: null, kneel: false });
+    if (bit)
+      people.onBlow?.(o, 0.1 * (0.7 + 0.6 * chance()), { name: 'punch-cross', long: 0.6, high: 1.25, weight: 0.9, blunt: true, yaw: f.yaw }); // prettier-ignore
+  }
+  // Striking, and holding something up in between.
+  #blows(o, f, foe, at, { D, A, off }, dt, st) {
+    const { people } = this,
+      s = this.skill(o);
+    if (f.lands > 0) {
+      f.lands -= dt;
+      const quick = LANDS[f.name] / f.blow.lands;
+      if (!f.cut && f.lands <= BEFORE / quick) {
+        // it is on its way round: when will it meet something?
+        f.cut = true;
+        const w = this.#meets(o, f, foe, at, { D, A, off }, st, true);
+        if (w) f.lands = Math.max(1e-3, f.lands + w.when / quick);
+      }
+      if (f.lands > 0) return;
+      f.next = between(...A.rest) * (1.35 - 0.5 * s) * (f.kneel ? 1.3 : 1);
+      this.#land(o, f, foe, at, { D, A, off }, st);
+      return;
+    }
+    if (f.stun > 0 || f.hop > 0) return;
+    if (f.ward && !(f.hold > 0)) f.ward = null;
+    f.next -= dt;
+    // Is what they hold up in the way? Then rather go round it, or wait until it comes down, though not for ever.
+    if (f.waits > 0) {
+      f.waits -= dt;
+      if (this.#covered(f, foe, at)) f.next = Math.max(f.next, 0.05);
+      else {
+        f.waits = 0;
+        f.next = Math.min(f.next, 0.08);
+      }
+    } else if (
+      f.next < 0 &&
+      f.turn &&
+      !f.kneel &&
+      D < A.near + 0.35 &&
+      !f.dared &&
+      this.#covered(f, foe, at)
+    ) {
+      f.dared = true;
+      if (chance() < 0.35 + 0.5 * s) {
+        f.waits = between(0.7, 1.9);
+        if (!f.way) f.way = chance() < 0.5 ? -1 : 1;
+        f.round = f.waits;
+        return;
+      }
+    }
+    if (f.next < 0 && f.turn && D < A.near + (f.kneel ? 0.5 : 0.35) && off < 0.5 && !(f.open > 0)) {
+      const l = BLOWS[f.gear] ?? BLOWS[-1],
+        name = l[Math.floor(chance() * l.length)],
+        slam = name === 'two-handed-overhead-slam',
+        q = chance();
+      let k = 0,
+        i = 0;
+      while (i < 2 && (k += AIMS[i][2]) < q) i++;
+      f.dared = false;
+      f.aim = slam ? AIMS[1] : AIMS[i];
+      f.lands = (slam ? 0.72 : 0.52) + 0.1 * (1 - s);
+      if (f.gear === GEAR.none && f.aim === AIMS[2]) f.aim = AIMS[0];
+      f.cut = false;
+      f.blow = { name, lands: f.lands, up: raised(sweep(this.moves, name, A.long), f.aim[1], o.tall) };
+      f.ward = null;
+      f.name = name;
+      if (f.foe === 'you') people.onWind?.({ x: f.x, z: f.z, high: f.aim[1], secs: f.lands });
+      else {
+        const q = at.get(f.foe),
+          w = sweep(this.moves, name, A.long);
+        if (q) this.warn(q, f.lands, f.x, f.z, f.aim[1], -Math.sign(w.ways[0][1][0]), 0.1);
+      }
+      return;
+    }
+    // behind a shield most of the time; a blade is only held up now and then
+    if (!f.ward && f.gear !== GEAR.none && !(f.open > 0) && D < 4.5 && f.next > 0.25) {
+      const board = this.shielded(o, f);
+      if (chance() < dt * (board ? 2.2 : 0.35) * (0.3 + s)) {
+        f.ward = this.#ward(o, f, between(-0.3, 0.3), chance() < 0.2 ? 0.7 : 0.1);
+        f.hold = Math.min(f.next, between(0.5, board ? 1.6 : 0.8));
+      }
+    }
+  }
+  // Whether whoever they fight has something up between them.
+  #covered(f, foe, at) {
+    if (f.foe === 'you') return !!this.people.guarded?.(f.x, f.z);
+    return (
+      !!foe.ward &&
+      Math.abs(wrap(Math.atan2(foe.x - f.x, foe.z - f.z) - foe.yaw)) < (foe.ward.shield ? 1.1 : 0.7)
+    );
+  }
+  // What the blow that is under way meets, or null. asks: only to know when.
+  #meets(o, f, foe, at, { D, A, off }, st, asks) {
+    const { people } = this,
+      [, high] = f.aim,
+      heavy = f.name === 'two-handed-overhead-slam' ? 1.3 : 1;
+    if (D > A.near + 0.95 || off > 0.95) return null;
+    if (f.foe === 'you') {
+      o.x = f.x;
+      o.z = f.z;
+      return people.onBlow?.(o, (o.world.kin(o.p) === 'old' ? 0.26 : 0.13) * (0.7 + 0.6 * chance()) * heavy, {
+        name: f.name,
+        long: A.long,
+        high,
+        weight: A.weight * heavy,
+        blunt: A.blunt,
+        yaw: f.yaw,
+        asks,
+      });
+    }
+    const q = at.get(f.foe),
+      solid = q && people.crowd.solid(f.foe);
+    if (!solid) return null;
+    const luck = asks ? 0 : 0.08;
+    return solid.blow(
+      aimed(sweep(this.moves, f.name, A.long), { x: f.x, y: o.y, z: f.z, tall: o.tall }, f.yaw, {
+        x: foe.x + between(-luck, luck),
+        y: q.y + Math.min(high * (q.tall ?? 1), solid.high - q.y - 0.08),
+        z: foe.z + between(-luck, luck),
+      }),
+    );
+  }
+  #land(o, f, foe, at, how, st) {
+    const hit = this.#meets(o, f, foe, at, how, st),
+      { D, A } = how,
+      weight = A.weight * (f.name === 'two-handed-overhead-slam' ? 1.3 : 1);
+    if (!hit) return;
+    if (f.foe === 'you') {
+      f.caught = { back: hit.stopped };
+      return;
+    }
+    hit.fx = (foe.x - f.x) / (D || 1);
+    hit.fz = (foe.z - f.z) / (D || 1);
+    this.meet(o, at.get(f.foe), hit, { weight, blunt: A.blunt, hurt: 0.17 * weight * between(0.75, 1.25) });
+    f.caught = { back: hit.part === 'shield' || hit.part === 'blade' };
+  }
+  // One of them has hit another. Whether it does any harm is the world's to say: harm(p, n, by) gives whether it killed them; without it nobody is hurt by it.
+  meet(o, q, hit, { weight, blunt, hurt }) {
+    const { people } = this,
+      wear = Math.max(0, q.wear ?? 0),
+      stops = hit.part === 'shield' || hit.part === 'blade',
+      n = stops ? 0 : hurt * through(hit.part, wear, blunt),
+      real = !!q.world.harm;
+    this.feel(q, hit, { weight, n: real ? n : 0 });
+    if (!stops && real) {
+      const dead = q.world.harm(q.p, n, o),
+        f = people.fray.get(q.id);
+      if (!dead && q.p.health < 0.28 && f) this.drop(f, hit);
+    }
+    people.onMeet?.(q, hit, { hard: stops || rings(hit.part, wear), wood: hit.part === 'shield', weight });
+  }
+  // They have had enough, and go down.
+  drop(f, hit) {
+    if (f.mode === 'down') return;
+    f.mode = 'down';
+    f.t = 0;
+    f.flat = 0;
+    f.once = f.blow = f.ward = null;
+    const x = hit?.fx ?? hit?.dx ?? 0,
+      z = hit?.fz ?? hit?.dz ?? 0,
+      a = Math.atan2(x, z); // facing whoever did it
+    f.fell = Math.abs(wrap(a - f.yaw)) < 1.9 ? 'front' : 'behind';
+    f.yaw = f.fell === 'front' ? a : a + Math.PI;
+    // those of their own who see it draw back a moment
+    for (const q of this.people.fray.values())
+      if (
+        q !== f &&
+        q.mode === 'fight' &&
+        q.p &&
+        q.p.folk === f.p?.folk &&
+        Math.hypot(q.x - f.x, q.z - f.z) < 6
+      )
+        if (chance() < 0.6) {
+          q.shy = between(0.4, 0.9);
+          q.next = Math.max(q.next, q.shy + 0.2);
+        }
+  }
+}

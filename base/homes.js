@@ -654,7 +654,7 @@ export class Homes {
         near.push([e, h]);
       }
     }
-    for (const c of camps) lamps.push([c.x, c.y + 0.35, c.z, 1.2, 0.9]);
+    for (const c of camps) lamps.push([c.x, c.y + 0.35, c.z, c.wide ?? 1.2, c.hot ?? 0.9]);
     near.sort((a, b) => a[0] - b[0]);
     const ask = lamps.map(l => [Math.hypot(l[0] - eye.x, l[2] - eye.z), l]).sort((a, b) => a[0] - b[0])[0];
     this.fire = ask && ask[0] < 160 ? ask[1] : null;

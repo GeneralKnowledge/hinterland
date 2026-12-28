@@ -242,7 +242,9 @@ export class Homesteads extends Part {
   closes(r = 260) {
     return (this.near ?? [])
       .filter(o => D(o, this.eye) < r && this.life.s.at[o.id].homes.length)
-      .flatMap(o => (yards(o), grown(o).closes));
+      .flatMap(
+        o => (yards(o), grown(o).closes.map(c => Object.assign(c, { name: this.life.s.at[o.id].name }))),
+      );
   }
   #plants() {
     const beds = [];

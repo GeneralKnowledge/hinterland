@@ -61,6 +61,21 @@ test('a bear asleep in its den lies still until somebody comes right up to it', 
   const on = meet(1, { den, near: 1.5 });
   assert.equal([...on.W.bears.values()].filter(Boolean)[0].b.asleep, false);
 });
+test('a bear that roams keeps out of the water and off the cliffs', () => {
+  let q = 77;
+  Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  // a stream on both sides of its home
+  const wet = (x, z) => Math.abs(Math.abs(x) - 22) < 5,
+    W = new Wild({}, null, { h: () => 0, trunks: () => [], dark: () => 0.6, wet }, { bodies: { draw() {} } }),
+    b = W.put('bear', 0, 0, 0);
+  let went = 0;
+  for (let i = 0; i < 20000; i++) {
+    W.update(0.1, { x: 0, z: 150 }, 0, []);
+    went = Math.max(went, Math.abs(b.z));
+    assert.ok(!wet(b.x, b.z), `in it at ${b.x.toFixed(1)}`);
+  }
+  assert.ok(went > 20, 'it does go about');
+});
 test('few packs of wolves dare to come at people, more in winter and after meat', () => {
   const packs = Array.from({ length: 400 }, (_, i) => ({ temper: i / 400 })),
     dare = (s, m) => packs.filter(p => nerve(s, m, p) > 0).length / 400;

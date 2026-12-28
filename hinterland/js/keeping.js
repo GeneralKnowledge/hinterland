@@ -46,6 +46,7 @@ export class Keeping {
         trunks: (x, z, r) => g.grove.around(x, z, r).map(e => e.d),
         dark: () => smooth(0.02, -0.12, g.sky.sun.y),
         part: () => g.date() % 1,
+        rain: () => g.air?.rain ?? 0,
         wet: (x, z) => water(x, z) > sample(x, z) - 0.1,
       },
       { share: TOUCH ? 0.6 : 1, say: (what, b) => this.#say(what, b) },

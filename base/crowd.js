@@ -1369,8 +1369,9 @@ export class Throng {
     at.aFit.setXYZW(n, fit[0], fit[1], fit[2], fit[3]);
     if (o === this.bodies) return void at.aHow.setXYZW(n, yaw, first + Math.floor(u * rows), 0, 0);
     const s = p.strips[Math.floor(u * p.strips.length)],
-      side = Math.round(((yaw - Math.atan2(-X, -Z)) / 6.2831853) * SIDES);
-    at.aCell.setXYZW(n, (s % ACROSS) * SIDES + (((side % SIDES) + SIDES) % SIDES), Math.floor(s / ACROSS), w, 0);
+      away = yaw - Math.atan2(-X, -Z), // 0: they turn their back
+      side = Math.round((away / 6.2831853) * SIDES);
+    at.aCell.setXYZW(n, (s % ACROSS) * SIDES + (((side % SIDES) + SIDES) % SIDES), Math.floor(s / ACROSS), w, Math.cos(away));
     at.aBox.setXYZW(n, p.box[0], p.box[1], p.box[2], Pictures.stretch(p, high));
   }
   end() {

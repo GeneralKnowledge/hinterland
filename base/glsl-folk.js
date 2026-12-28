@@ -421,7 +421,14 @@ vec3 clothes(vec3 alb,float id,vec3 folk,vec3 skin,float hood,float near,vec4 n1
       alb*=1.-.3*near*step(abs(abs(a)-1.57+.03*(n1.x-.5)),.016); // the seams down the sides
     }else if(arm&&near>0.&&bits(how,15.,2.)>1.5&&bare<.5&&x*(mine-.5)>0.){float o=length(vec2(q.x-.03,(y-1.11)*.8))-.042;alb=mix(alb,mix(two,vec3(.17,.12,.08),.5),step(o,0.));alb=mix(alb,vec3(.42,.36,.25),near*step(abs(o+.005),.0018)*step(.45,fract(y*55.+q.x*30.)));}
     if(bare<.5){alb=mix(alb,vec3(dot(alb,vec3(.33)))*1.1,.22*worn);alb*=1.+worn*.7*(n1.y-.5);}
-  }else if(id<1.5)alb=mix(alb,two*.55,.3+.4*mine);
+    #ifdef PLAIN
+    if(bits(kit,2.,1.)>.5)alb=mix(alb,two,step(.02,vL.z)*step(.36,y)); // a cloak
+    #endif
+  }else if(id<1.5){alb=mix(alb,two*.55,.3+.4*mine);
+    #ifdef PLAIN
+    if(bits(kit,2.,1.)>.5)alb=mix(alb,two,step(.02,vL.z)*step(.36,y));
+    #endif
+  }
   else if(id>2.5&&id<3.5){
     if(vPart<.5){alb*=.7+1.3*mine;if(bits(kit,11.,1.)>.5)alb=vec3(.30,.235,.135)*(.55+.6*step(.4,fract(a*22.+y*60.)));}
     else if(vPart<4.5){alb*=.75+1.1*fract(me*23.7);if(bits(kit,12.,1.)>.5&&y>.11)alb=mix(vec3(.27,.23,.17),two,.35)*(.55+.55*smoothstep(.0,.22,fract(y*15.+a*.16)));}
@@ -487,7 +494,7 @@ precision highp float;varying vec3 vFace;flat varying vec2 vWhat;uniform float u
 void main(){vec3 n=normalize(vFace);if(n.z<0.)n=-n;float id=vWhat.y;bool board=mod(floor(floor((uGear+1.)/16.)/524288.),2.)>.5; // behind a painted shield nobody sees what hair there is
   oWhat=id<.5?vec4(1.,0.,0.,0.):id<1.5?vec4(0.,1.,0.,0.):id<2.5?vec4(0.,0.,1.,0.):(id>4.5&&id<5.5&&!board)||(board&&vWhat.x>38.5&&id>3.5&&id<4.5)?vec4(0.,0.,0.,1.):vec4(0.);
   float k=1.-dot(oWhat,vec4(1.)),iron=step(5.5,id)*step(id,6.5);oFace=vec4(k*(1.-iron),k*iron,n.xy*.5+.5);}`;
-// And the pictures as they are seen. aCell: which one, and how much of it there is; aBox: how large it is, and how much taller it is to be drawn.
+// And the pictures as they are seen. aCell: which one, how much of it there is, and how much one sees of their back; aBox: how large it is, and how much taller it is to be drawn.
 export const pictureV = /* glsl */ `
 ${COMMON}
 uniform vec3 uFrom;uniform float uHorizon,uPx;uniform vec4 uCells;uniform vec3 uFolk[FOLKS];attribute vec4 aAt,aDo,aWho,aFit,aCell,aBox;
@@ -504,6 +511,7 @@ void main(){
   if(aFit.w>0.&&kind<1.5){
     float how=aFit.w,kit=aFit.x,worn=bits(how,0.,4.)/15.,w=bits(how,7.,2.);vec3 own=mix(vec3(dot(folk,vec3(.33))),folk,.78)*.92,one=mix(dyed(aFit.y),own,bits(how,17.,2.)*.24),two=bits(kit,13.,1.)>.5?own*1.05:dyed(aFit.z);
     vCloth=mix(one,two,w<.5?0.:w<1.5?.15:w<2.5?.28:.22);vCloth=mix(vCloth,vec3(dot(vCloth,vec3(.33)))*1.1,.22*worn);vHose=mix(vHose,two*.55,.3+.4*mine);if(aDo.z<.5)vDark*=.75+1.1*fract(me*23.7);
+    if(bits(kit,2.,1.)>.5){float k=.12+.8*smoothstep(-.25,.6,aCell.w);vCloth=mix(vCloth,two,k);vHose=mix(vHose,two,k*.7);} // a cloak
     if(kind>.5)vHair=two*.85;if(bits(kit,6.,1.)>.5)vHair=vec3(.40,.31,.15);else if(bits(kit,4.,1.)>.5)vHair=vec3(.31,.28,.21);else if(bits(kit,5.,1.)>.5||bits(kit,7.,1.)>.5)vHair=two;
   }else if(kind>4.5){float way=fract(me*77.7);vCloth=(way<.2?vec3(.27,.25,.21):way<.4?vec3(.09,.065,.05):way<.55?vec3(.24,.12,.06):way<.7?vec3(.16,.15,.10):vec3(.19,.135,.085))*.95;}
   else if(kind>3.5)vCloth=vHose=vHair=folk*(.88+.24*fract(tone*7.3));else if(kind>2.5)vCloth=mix(vec3(.42,.38,.31),folk,.25);

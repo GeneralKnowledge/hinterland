@@ -3,11 +3,12 @@ import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rng } from '../../base/random.js';
-const { area, tidy, fault, roof, strips, inside, simple, middle, inset, clip } = await import('base/plan.js');
+const { area, tidy, fault, roof, strips, inside, simple, middle, inset, clip, gables } =
+  await import('base/plan.js');
 
 const flat = q => Math.abs(area(q)),
-  covers = (p, what) => {
-    const { pieces, most } = roof(p),
+  covers = (p, what, how) => {
+    const { pieces, most } = roof(p, 0, how),
       A = area(p),
       sum = pieces.reduce((s, o) => s + flat(o.q), 0);
     assert.ok(
@@ -58,6 +59,30 @@ test('the roof stands out over the walls all the way round', () => {
     { pieces } = roof(p, 0.4),
     sum = pieces.reduce((s, o) => s + flat(o.q), 0);
   assert.ok(Math.abs(sum - (48 + 32 * 0.4 + 4 * 0.16)) < 0.01, sum);
+});
+test('with gables, and as a lean-to, it still covers everything', () => {
+  const r = rng(0.13);
+  let n = 0;
+  for (const k in SHAPES) {
+    const p = tidy(SHAPES[k]),
+      g = gables(p);
+    if (g.length) n++;
+    covers(p, k + ' gabled', { still: i => g.includes(i) });
+    if (!['L', 'U', 'T', 'cross'].includes(k)) covers(p, k + ' leaning', { still: i => i > 0 });
+  }
+  assert.ok(n >= 4, `${n} have gables`);
+  for (n = 0; n < 500; n++) {
+    const m = 3 + Math.floor(r() * 5),
+      p = tidy(
+        Array.from({ length: m }, (_, i) => {
+          const a = ((i + 0.6 * r()) / m) * 6.2832;
+          return [5 * Math.cos(a), 4 * Math.sin(a)];
+        }),
+      ),
+      up = p.map(() => r() < 0.5);
+    if (up.every(Boolean)) up[0] = false;
+    covers(p, 'round shape ' + n, { still: i => up[i] });
+  }
 });
 test('what is wrong with a shape is said', () => {
   assert.equal(fault([[0, 0], [5, 5], [5, 0], [0, 5]]), 'crossed'); // prettier-ignore

@@ -275,6 +275,12 @@ const SHAPES = {
   long: [[-6, -2], [5, -3.2], [6.4, 1.2], [-5, 2.6]],
   round: Array.from({ length: 9 }, (_, i) => [3.4 * Math.cos(i * 0.698), 3.4 * Math.sin(i * 0.698)]),
 }; // prettier-ignore
+const HOW = {
+  triangle: { ends: 'gable' },
+  bent: { ends: 'gable', roof: 'grass', hearth: 'yes' },
+  long: { ends: 'gable', floor: 'earth', hearth: 'yes' },
+  round: { roof: 'grass', hearth: 'yes' },
+};
 async function slope() {
   const p = await open({ viewport: { width: 1100, height: 640 } });
   let k = 0;
@@ -289,9 +295,9 @@ async function slope() {
       continue;
     }
     const r = await p.evaluate(
-      async ({ at, pts, earth }) => {
+      async ({ at, pts, how }) => {
         const l = (await import('base/plan.js')).tidy(pts).map(q => [at.x + q[0], at.z + q[1]]),
-          plan = { pts: l, trees: l.map(() => 0), door: { i: 0, t: 2.4 }, floor: earth ? 'earth' : 'boards' },
+          plan = { pts: l, trees: l.map(() => 0), door: { i: 0, t: 2.4 }, floor: 'boards', ...how },
           v = game.craft.judge(plan);
         if (v.why) return v;
         put(at.x, at.z);
@@ -305,10 +311,40 @@ async function slope() {
         game.jumped();
         return { ...v, ...b, solids: e?.solids.length };
       },
-      { at, pts: SHAPES[name], earth: k === 2 },
+      { at, pts: SHAPES[name], how: HOW[name] },
     );
     say(!r.why, `${name}: ${r.why ?? r.line} ${r.n} turns, ${r.hours?.toFixed(1)} hours, ${r.solids} solids`);
     if (r.why) continue;
+    if (HOW[name].hearth) {
+      const lit = await p.evaluate(() => {
+        const { st, roads } = game,
+          e = [...roads.works.hearths.values()].find(e => e.o.id === O.id),
+          l = Math.hypot(e.x - O.x, e.z - O.z) || 1;
+        put(e.x - ((e.x - O.x) / l) * 1.2, e.z - ((e.z - O.z) / l) * 1.2);
+        st.y = e.y - 0.2;
+        st.bag.wood = 3;
+        const h = hand(/hearth/);
+        h?.act();
+        run(20);
+        return { label: h?.label, wood: st.bag.wood, warm: O.warm > game.date(), smoke: roads.homes.puffs.filter(p => p.thick > 0).length }; // prettier-ignore
+      });
+      say(
+        lit.warm && lit.wood === 2 && lit.smoke > 3,
+        `a fire on the hearth, and smoke: ${JSON.stringify(lit)}`,
+      );
+      if (LOOK) {
+        await p.evaluate(() => {
+          const e = [...game.roads.works.hearths.values()].find(e => e.o.id === O.id);
+          game.view(true);
+          Object.assign(game.st, { yaw: Math.atan2(game.st.x - e.x, game.st.z - e.z), pitch: -0.1 });
+          game.st.x += Math.sin(game.st.yaw) * 1.3;
+          game.st.z += Math.cos(game.st.yaw) * 1.3;
+          run(6);
+        });
+        await look(p, name + '-hearth');
+        await p.evaluate(at => { put(at.x + 14, at.z + 9); run(5); }, at); // prettier-ignore
+      }
+    }
     const c = await p.evaluate(
       at => {
         const h = game.sample;

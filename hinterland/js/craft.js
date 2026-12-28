@@ -3,8 +3,8 @@
 // None of it is needed. Everything is in the ledger (base/ledger.js), so it is still there, or still gone, whenever one comes back.
 import { Felling } from 'base/felling.js';
 import { WORKS, roomOf, woodOf } from 'base/works.js';
-import { fault, area, middle, inside, wallAt } from 'base/plan.js';
-import { ground, wood, doorFits } from 'base/shaped.js';
+import { fault, area, gables, middle, inside, wallAt } from 'base/plan.js';
+import { ground, wood, doorFits, hearthFor } from 'base/shaped.js';
 import { Sip } from 'base/doer.js';
 import { within } from 'base/blocks.js';
 import { hash, smooth } from 'base/random.js';
@@ -203,6 +203,26 @@ export class Craft {
           act: () => {
             bag.food += Math.floor(o.store);
             o.store = 0;
+          },
+        });
+      const e = made && roads.works.hearths.get('work' + o.id);
+      if (e && Math.hypot(e.x - st.x, e.z - st.z) < 1.9 && Math.abs(e.y - st.y) < 1.5)
+        l.push({
+          d: 0.45,
+          label: o.warm
+            ? 'Put more wood on'
+            : bag.wood
+              ? 'Light the hearth: 1 wood'
+              : 'The hearth is cold, and there is no wood',
+          act: () => {
+            if (!bag.wood) return this.hint('Trees are wood. The axe is for more than fighting.', 5);
+            bag.wood--;
+            o.warm = Math.max(this.day, o.warm ?? 0) + 0.4;
+            one.play('kneel', {});
+            this.g.sound.whoosh?.();
+            this.book.touch();
+            roads.works.wait = 0;
+            this.hint('It draws. From outside one can see that somebody is at home.', 5);
           },
         });
       if (made && o.kind === 'brew' && o.done >= 1 && d < 2.6) l.push(this.#brew(o));
@@ -448,14 +468,14 @@ export class Craft {
     const no = this.#free(x, z, 0, 'shaped');
     if (no) return { why: no };
     if (pts.some((a, i) => { const b = pts[(i + 1) % pts.length]; return [0, 0.5].some(k => roads.trade.nearest(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k).d < 3.2); })) return { why: 'That is the road.' }; // prettier-ignore
-    const n = wood(plan),
+    const n = wood({ ...plan, hearth: plan.hearth === 'yes' }),
       { bag } = this.g.st,
       hours = Math.round(this.#spells(n) * 24),
       posts = trees.filter(Boolean).length,
       slope = g.hi - g.lo;
     return {
       wood: n,
-      line: `${A.toFixed(0)} square metres: ${n} wood and about ${hours} hours of work. You have ${bag.wood}.${posts ? ` ${posts === 1 ? 'One corner is a living tree' : `${posts} corners are living trees`}.` : ''}${slope > 0.7 ? ` The ground falls ${slope.toFixed(1)} m, so the low side gets a taller foot.` : ''}`,
+      line: `${A.toFixed(0)} square metres: ${n} wood and about ${hours} hours of work. You have ${bag.wood}.${posts ? ` ${posts === 1 ? 'One corner is a living tree' : `${posts} corners are living trees`}.` : ''}${slope > 0.7 ? ` The ground falls ${slope.toFixed(1)} m, so the low side gets a taller foot.` : ''}${plan.ends === 'gable' && !gables(pts).length ? ' This shape has no ends for gables, so its roof slopes all round.' : ''}`,
     };
   }
   #spells(n) {
@@ -508,7 +528,13 @@ export class Craft {
       z = +mz.toFixed(2),
       pts = plan.pts.map(p => [+(p[0] - x).toFixed(3), +(p[1] - z).toFixed(3)]),
       trees = plan.trees.map(t => +t.toFixed(3)),
-      q = { pts, trees, floor: plan.floor ?? 'boards' };
+      q = {
+        pts,
+        trees,
+        floor: plan.floor ?? 'boards',
+        roof: plan.roof ?? 'straw',
+        ends: plan.ends ?? 'slope',
+      };
     // the door: in the wall it was drawn in, or the nearest that has room for one
     let { i, t } = plan.door;
     if (doorFits(q, i, t) === null)
@@ -521,6 +547,7 @@ export class Craft {
         .filter(w => doorFits(q, w.i, w.t) !== null)
         .sort((a, b) => b.L - a.L)[0]);
     q.door = { i, t: +doorFits(q, i, t).toFixed(3) };
+    if (plan.hearth === 'yes') q.hearth = hearthFor(q);
     const town = this.town(x, z),
       o = this.book.make({
         kind: 'shaped',

@@ -3,6 +3,7 @@
 //   fault(pts)       why it can't be built on, in a word: 'few', 'crossed', 'narrow' (a corner too sharp), 'short' (a wall too short), or null
 //   roof(pts, over)  the one roof that fits it, whatever its shape: every wall carries a slope, all of them equally steep, and where two slopes meet
 //                    there is a hip, a valley or a ridge (a straight skeleton: the outline is shrunk evenly and what its walls sweep over is the roof)
+//   gables(pts)      which walls would be the gables, if it is to have any: the ends of the long way through it
 //   clip(pts, a, b)  what is left of it on one side of a line; inset(pts, d): the same shape, smaller all round
 //   strips(pts, w)   it as boards lie on a floor: four-cornered pieces w wide, side by side
 //   simple(stroke)   the few corners somebody meant who drew it with a finger
@@ -130,20 +131,30 @@ export function fault(p, { side = 0.9, sharp = 0.6 } = {}) {
 }
 
 // ------------------------------------------------------------------ the roof
-// Two walls that have moved in by t: where they meet, and which way that point goes as t grows.
+// Two walls that move in side by side, each at its own speed s: which way their corner goes meanwhile.
 function corner(e, f) {
   const k = cross(e.n, f.n);
-  if (abs(k) < 1e-5) return dot(e.n, f.n) > 0 ? [e.n[0], e.n[1]] : [0, 0]; // in one line; or face to face, and then it is over
-  return [(f.n[1] - e.n[1]) / k, (e.n[0] - f.n[0]) / k];
+  if (abs(k) < 1e-5) return dot(e.n, f.n) > 0 ? [e.n[0] * e.s, e.n[1] * e.s] : [0, 0]; // in one line; or face to face, and then it is over
+  return [(e.s * f.n[1] - f.s * e.n[1]) / k, (e.n[0] * f.s - f.n[0] * e.s) / k];
+}
+// Where they meet at t. at: where, if they are in one line.
+function crossing(e, f, t, at) {
+  const k = cross(e.n, f.n),
+    a = e.c + e.s * t,
+    b = f.c + f.s * t;
+  return abs(k) < 1e-5 ? at : [(a * f.n[1] - b * e.n[1]) / k, (e.n[0] * b - f.n[0] * a) / k];
 }
 // Gives { pieces: [{ i: which wall, q: [[x, z, t] * 4] }], peaks: [[x, z, t]], most }, t being how far that point is from the nearest walls, level.
 // q begins with the lower edge. over: how far the roof stands out beyond the outline (t is below 0 there).
-export function roof(pts, over = 0) {
+// still(i): true for a wall that carries no slope and goes straight up to the roof instead, as a gable; its pieces are upright, and say so (still).
+// Two of them facing each other make a gabled roof, all but one a lean-to; never all. verge: how far the roof stands out over those.
+export function roof(pts, over = 0, { still = () => false, verge = 0 } = {}) {
   const n = pts.length,
     E = pts.map((a, i) => {
       const u = unit(sub(pts[(i + 1) % n], a)),
-        w = [-u[1], u[0]];
-      return { i, u, n: w, c: dot(w, a) };
+        w = [-u[1], u[0]],
+        up = still(i);
+      return { i, u, n: w, c: dot(w, a) - (up ? verge : 0), s: up ? 0 : 1 };
     }),
     pieces = [],
     peaks = [];
@@ -155,14 +166,14 @@ export function roof(pts, over = 0) {
       const q = [at(a, a.s), at(b, a.s), at(b, t), at(a, t)],
         w = [a.s, a.s, t, t];
       if (max(hypot(...sub(q[1], q[0])), hypot(...sub(q[2], q[3]))) < 1e-3) return;
-      pieces.push({ i: a.e.i, q: q.map((p, k) => [...p, w[k]]) });
+      pieces.push({ i: a.e.i, still: !a.e.s, q: q.map((p, k) => [...p, w[k]]) });
     };
   let loops = [
       pts.map((p, i) => {
         const a = E[(i + n - 1) % n],
           b = E[i],
           v = corner(a, b);
-        return { p: add(p, v, -over), t: -over, e: b, before: a, v, s: -over };
+        return { p: crossing(a, b, -over, add(p, v, -over)), t: -over, e: b, before: a, v, s: -over };
       }),
     ],
     now = -over;
@@ -188,8 +199,8 @@ export function roof(pts, over = 0) {
             const b = l[(j + 1) % l.length];
             if (a === r || b === r) return;
             const e = a.e,
-              gap = dot(e.n, at(r, now)) - e.c - now,
-              rate = dot(e.n, r.v) - 1;
+              gap = dot(e.n, at(r, now)) - e.c - e.s * now,
+              rate = dot(e.n, r.v) - e.s;
             if (rate > -1e-9 || gap < -1e-6) return;
             const t = now + max(0, -gap / rate);
             if (next && t >= next.t - 1e-9) return;
@@ -244,6 +255,24 @@ export function roof(pts, over = 0) {
     }
   }
   return { pieces, peaks, most: peaks.reduce((a, p) => max(a, p[2]), 0) };
+}
+
+export function gables(pts) {
+  const n = pts.length,
+    U = pts.map((a, i) => sub(pts[(i + 1) % n], a)),
+    // the way most of the walls run
+    long = U.map(u => unit(u))
+      .map(u => ({ u, w: U.reduce((s, v) => s + abs(dot(u, v)), 0) }))
+      .sort((a, b) => b.w - a.w)[0].u;
+  return U.map((u, i) => i).filter(
+    i =>
+      abs(dot(unit(U[i]), long)) < 0.45 &&
+      hypot(...U[i]) > 1.4 &&
+      turn(pts, i) > 0.3 &&
+      turn(pts, (i + 1) % n) > 0.3 &&
+      abs(dot(unit(U[(i + n - 1) % n]), long)) > 0.6 &&
+      abs(dot(unit(U[(i + 1) % n]), long)) > 0.6,
+  );
 }
 
 // ------------------------------------------------------------------ the floor

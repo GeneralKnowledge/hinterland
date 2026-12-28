@@ -1,17 +1,21 @@
 // A cabin over any outline (plan.js): log walls on a stone foot that goes down to wherever the ground is, one roof that fits, a floor, a doorway and
 // small windows, and living trees for corner posts where the outline goes through them. draw() shows it as far as it has got; the rest are sums.
-//   plan: { pts: [[x, z] ...] round (0, 0), trees: [how thick the tree at each corner is, or 0], door: { i: wall, t: metres along it }, floor: 'boards' | 'earth' }
-import { STONE, WOOD, THATCH, STRAW, EARTH } from './homes.js';
-import { area, around, inside, roof, strips } from './plan.js';
+//   plan: { pts: [[x, z] ...] round (0, 0), trees: [how thick the tree at each corner is, or 0], door: { i: wall, t: metres along it }, floor: 'boards' | 'earth',
+//     roof: 'straw' | 'grass', ends: 'slope' | 'gable', hearth: { i, t } or nothing }
+import { STONE, WOOD, THATCH, STRAW, EARTH, GLOW, BURNT } from './homes.js';
+import { grassy } from './climbers.js';
+import { area, around, gables, inside, roof, strips } from './plan.js';
 import { hash } from './random.js';
 
-const { hypot, min, max, ceil, round, floor, atan2, cos, sin } = Math,
+const { hypot, min, max, ceil, round, floor, atan2, cos, sin, abs } = Math,
   no = { solid: false },
   part = (k, a, b) => max(0, min(1, (k - a) / (b - a)));
 export const WALL = 2.3, // from the floor to where the roof begins
   LOG = 0.25,
   DOOR = { wide: 1.12, high: 1.96 };
-const EAVES = 0.42;
+const EAVES = 0.42,
+  VERGE = 0.32, // how far the roof stands out over a gable
+  MOSS = 20; // cloth dyed olive: what one sees between the blades
 
 // What it takes: a plain cabin of 5.4 by 4.4 comes to 12, as it always has. A tree that stands there already is a post nobody has to cut.
 export const wood = plan =>
@@ -20,7 +24,8 @@ export const wood = plan =>
     round(
       0.36 * around(plan.pts) +
         (plan.floor === 'earth' ? 0.16 : 0.2) * area(plan.pts) -
-        0.5 * plan.trees.filter(Boolean).length,
+        0.5 * plan.trees.filter(Boolean).length +
+        (plan.hearth ? 2 : 0),
     ),
   );
 // How the ground lies under it: { lo, hi }. h(x, z): its height.
@@ -54,7 +59,8 @@ export function wall(pts, i) {
 // Heights: the floor lies as high as the highest ground inside, so nothing comes up through it.
 export function heights(plan, h) {
   const g = ground(plan.pts, h),
-    r = roof(plan.pts, EAVES),
+    up = plan.ends === 'gable' ? gables(plan.pts) : [],
+    r = roof(plan.pts, EAVES, { still: i => up.includes(i), verge: VERGE }),
     pitch = max(0.36, min(0.85, 2.7 / r.most)),
     base = g.hi + (plan.floor === 'earth' ? 0.02 : 0.1);
   return { ...g, base, top: base + WALL, roof: r, pitch, ridge: base + WALL + r.most * pitch };
@@ -75,12 +81,35 @@ export function doorFits(plan, i, t) {
   return hi < lo ? null : max(lo, min(hi, t));
 }
 
+// Where the hearth goes: the longest wall without a door in it, in the middle; nowhere if every wall is short.
+export function hearthFor(plan) {
+  const l = plan.pts
+    .map((_, i) => ({ i, L: wall(plan.pts, i).L }))
+    .filter(w => w.i !== plan.door.i && w.L > 2.2)
+    .sort((a, b) => b.L - a.L)[0];
+  return l ? { i: l.i, t: +(l.L / 2).toFixed(2) } : null;
+}
+// The place of the fire in it, and how high its stack goes.
+export function hearthAt(plan, h) {
+  if (!plan.hearth) return null;
+  const w = wall(plan.pts, plan.hearth.i),
+    H = heights(plan, h),
+    at = s => [w.a[0] + w.u[0] * plan.hearth.t + w.n[0] * s, w.a[1] + w.u[1] * plan.hearth.t + w.n[1] * s];
+  return {
+    w,
+    at,
+    base: H.base,
+    lo: H.lo,
+    fire: at(0.52),
+    top: max(H.top + 1.6, min(H.ridge + 0.55, H.top + 2.6)),
+  };
+}
 export function draw(b, k, o, h) {
   const { plan } = o,
     { pts, trees } = plan,
     n = pts.length;
   if (k < 1) string(b, pts, trees, h);
-  if (k <= 0) return;
+  if (k <= 0) return {};
   const H = heights(plan, h),
     { base, top } = H,
     seed = q => hash(round(o.x * 10), q, 1501),
@@ -134,7 +163,8 @@ export function draw(b, k, o, h) {
           ? [w.L * 0.5]
           : []
       : [door - 1.7, door + 1.7])
-      if (t > 0.75 && t < w.L - 0.75) holes.push([t - 0.3, t + 0.3, 1.05, 1.62]);
+      if (t > 0.75 && t < w.L - 0.75 && !(plan.hearth?.i === i && abs(t - plan.hearth.t) < 1.15))
+        holes.push([t - 0.3, t + 0.3, 1.05, 1.62]);
     const spans = (y0, y1) => {
       let l = [[from, to]];
       for (const [t0, t1, a, c] of holes)
@@ -200,9 +230,38 @@ export function draw(b, k, o, h) {
       });
     }
   }
-  if (k > 0.7) cover(b, H, part(k, 0.7, 0.93), seed);
+  if (plan.hearth && k > 0.45) hearth(b, plan, h, k, o.warm);
+  const lawn = k > 0.7 ? cover(b, H, part(k, 0.7, 0.93), seed, plan) : [];
   if (k > 0.9) boards(b, plan, H, h, seed);
   if (k < 1) pile(b, pts, h, k);
+  return { green: lawn.length ? grassy(lawn, { seed: seed(77) * 0.9 + 0.05 }) : null };
+}
+// Field stones: two cheeks, a slab over them, and the stack that goes up through the roof.
+function hearth(b, plan, h, k, warm) {
+  const { w, at, base, lo, top } = hearthAt(plan, h),
+    up = base + (top - base) * part(k, 0.45, 0.85),
+    st = (t, s, y0, y1, W, D, m = {}) => {
+      const [x, z] = at(s);
+      b.block(x + w.u[0] * t, y0, z + w.u[1] * t, W, y1 - y0, D, { mat: STONE, yaw: w.yaw, ...m });
+    };
+  st(0, 0.62, lo - 0.4, base + 0.07, 1.7, 1.15); // what it all stands on, and where the ashes fall
+  for (const e of [-1, 1]) st(e * 0.62, 0.45, base, min(up, base + 0.95), 0.36, 0.64);
+  st(0, 0.17, base, min(up, base + 0.95), 1.0, 0.12);
+  if (up > base + 0.95) st(0, 0.45, base + 0.95, min(up, base + 1.25), 1.62, 0.7);
+  if (up > base + 1.25) st(0, 0.44, base + 1.25, min(up, base + 1.85), 1.5, 0.64, { tx: 0.6, tz: 0.9 });
+  if (up > base + 1.85) st(0, 0.43, base + 1.84, up, 0.88, 0.58, { tx: 0.86, tz: 0.9 });
+  if (up >= top - 0.01) for (const e of [-1, 1]) st(e * 0.33, 0.43, top - 0.02, top + 0.14, 0.16, 0.56, no);
+  if (k < 1) return;
+  for (let i = 0; i < 4; i++) {
+    const [x, z] = at(0.5 + 0.09 * (i % 2)),
+      mat = warm && i % 2 ? GLOW : BURNT;
+    b.block(x, base + 0.08 + 0.07 * i, z, 0.62 - 0.06 * i, 0.09, 0.1, {
+      mat,
+      yaw: w.yaw + (i - 1.5) * 0.25,
+      ...no,
+    });
+  }
+  if (warm) st(0, 0.5, base + 0.08, base + 0.55, 0.34, 0.16, { mat: GLOW, tx: 0.15, tz: 0.4, ...no });
 }
 function string(b, pts, trees, h) {
   pts.forEach((p, i) => {
@@ -233,10 +292,12 @@ function string(b, pts, trees, h) {
   });
 }
 // The roof, r of it: first the poles where its slopes meet, then the thatch from the eaves up.
-function cover(b, H, r, seed) {
+function cover(b, H, r, seed, plan) {
   const { pieces, peaks, most } = H.roof,
     y = t => H.top + 0.1 + t * H.pitch,
-    thick = 0.26;
+    grass = plan.roof === 'grass',
+    lawn = [], // what of it is overgrown, for climbers.js
+    thick = grass ? 0.2 : 0.26;
   const pole = (p, q, s) => {
     const d = [q[0] - p[0], q[1] - p[1]],
       L = hypot(...d);
@@ -257,7 +318,24 @@ function cover(b, H, r, seed) {
       { mat: WOOD, ...no },
     );
   };
-  pieces.forEach(({ q }, i) => {
+  pieces.forEach(({ i: side, still, q }, i) => {
+    if (still) {
+      // a gable: boards standing on the wall, up to the roof
+      if (r < 0.35 || q[3][2] <= 0) return;
+      const { n } = wall(plan.pts, side),
+        c = q.map((v, j) => {
+          const o = q[3 - j],
+            t = v[2] < 0 ? -v[2] / (o[2] - v[2]) : 0;
+          return [
+            v[0] + (o[0] - v[0]) * t + n[0] * VERGE,
+            y(max(0, v[2])) - 0.02,
+            v[1] + (o[1] - v[1]) * t + n[1] * VERGE,
+          ];
+        }),
+        [A, B] = [-0.09, 0.09].map(s => c.map(v => [v[0] + n[0] * s, v[1], v[2] + n[1] * s]));
+      b.hex([A[0], A[1], B[1], B[0], A[3], A[2], B[2], B[3]], { mat: WOOD, seed: 0.3 });
+      return;
+    }
     pole(q[1], q[2], 0.07);
     if (
       hypot(q[2][0] - q[3][0], q[2][1] - q[3][1]) > 0.3 &&
@@ -279,16 +357,28 @@ function cover(b, H, r, seed) {
       ...no,
     }); // no moss grows on the inside
     b.hex([...c, ...c.map(v => [v[0], v[1] + thick, v[2]])], {
-      mat: THATCH,
+      mat: grass ? EARTH : THATCH,
       solid: r >= 1,
       seed: 0.2 + 0.6 * seed(700) + 0.02 * (i % 3),
     });
+    if (grass && r >= 1) {
+      const sod = d => c.map(v => [v[0], v[1] + thick + d, v[2]]);
+      b.hex([...sod(-0.01), ...sod(0.03)], { mat: MOSS, ...no, seed: 0.4 });
+      lawn.push(sod(0.03));
+    }
   });
   // a wide roof is held up in the middle, from the floor
   if (most > 2.9) {
-    const got = [];
+    const got = [],
+      { hearth: q } = plan,
+      w = q && wall(plan.pts, q.i),
+      fire = q && [w.a[0] + w.u[0] * q.t + w.n[0], w.a[1] + w.u[1] * q.t + w.n[1]];
     for (const p of [...peaks].sort((a, c) => c[2] - a[2]))
-      if (p[2] > 2.4 && got.every(g => hypot(g[0] - p[0], g[1] - p[1]) > 2.6)) {
+      if (
+        p[2] > 2.4 &&
+        inside(plan.pts, p[0], p[1]) &&
+        got.every(g => hypot(g[0] - p[0], g[1] - p[1]) > 2.6)
+      ) {
         got.push(p);
         b.block(p[0], H.lo - 0.4, p[1], 0.26, y(p[2]) - 0.1 - H.lo + 0.4, 0.26, {
           mat: WOOD,
@@ -296,6 +386,7 @@ function cover(b, H, r, seed) {
         });
       }
   }
+  return lawn;
 }
 // Sawn boards, level and with air under them; or the ground itself, cleared and trodden hard, going up and down as it does.
 function boards(b, plan, H, h, seed) {

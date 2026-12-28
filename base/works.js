@@ -4,8 +4,9 @@ import { Mason } from './blocks.js';
 import { house, cart, STONE, DAUB, WOOD, THATCH, STRAW, GLOW, BURNT, EARTH, IRON } from './homes.js';
 import { hash } from './random.js';
 import { brewing } from './homestead.js';
-import { draw as shaped, doorway, DOOR } from './shaped.js';
+import { draw as shaped, doorway, hearthAt, DOOR } from './shaped.js';
 import { Doors } from './doors.js';
+import { inside } from './plan.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -539,7 +540,8 @@ export const roomOf = o => o.r ?? WORKS[o.kind].room,
 export class Works {
   // homes: Homes, whose materials and list of drawn things are used. ground(x, z): how high the ground is.
   constructor(homes, ledger, ground, sound) {
-    Object.assign(this, { homes, ledger, ground, near: [], sigs: new Map(), wait: 0 });
+    Object.assign(this, { homes, ledger, ground, near: [], sigs: new Map(), hearths: new Map(), wait: 0 });
+    homes.also = () => this.#smoke();
     this.doors = new Doors(homes, {
       sound,
       onTurn: d => d.o && ((d.o.open = !!d.to), this.ledger().touch()),
@@ -556,6 +558,7 @@ export class Works {
     );
     let left = all ? 99 : 1;
     for (const o of this.near) {
+      if (o.warm && o.warm < day) delete o.warm;
       const id = 'work' + o.id;
       keep.add(id);
       const sig = [
@@ -566,6 +569,7 @@ export class Works {
         o.lit === false ? 0 : 1,
         o.long,
         o.stage,
+        o.warm ? 1 : 0,
       ].join();
       if (this.sigs.get(id) === sig || left <= 0) continue;
       left--;
@@ -576,6 +580,7 @@ export class Works {
       if (!keep.has(id)) {
         homes.drop(id);
         this.doors.drop(id);
+        this.hearths.delete(id);
         this.sigs.delete(id);
       }
     for (const id in book.s.made) {
@@ -596,8 +601,19 @@ export class Works {
       b = new Mason(hash(Math.round(o.x), Math.round(o.z), 864)),
       k = WORKS[o.kind];
     const h = (x, z) => this.ground(o.x + x * c + z * s, o.z - x * s + z * c) - y;
-    k.draw(b, o.done, o, h);
+    const { green } = k.draw(b, o.done, o, h) ?? {},
+      e = o.plan && o.done >= 1 && hearthAt(o.plan, h);
+    if (e)
+      this.hearths.set(id, {
+        o,
+        x: o.x + e.fire[0],
+        y: y + e.base + 0.25,
+        z: o.z + e.fire[1],
+        top: y + e.top + 0.1,
+      });
+    else this.hearths.delete(id);
     this.homes.thing(id, { x: o.x, y, z: o.z, yaw: o.yaw }, b, {
+      green,
       reach: Math.max(roomOf(o) + 2, (o.long ?? 0) / 2 + 3),
     });
     if (!k.door || o.done < 1) return this.doors.drop(id);
@@ -615,8 +631,37 @@ export class Works {
   update(dt) {
     this.doors.update(dt);
   }
-  // Fires that burn within r of a place.
+  // Fires that burn within r of a place, in the open, or on a hearth in the same room: walls keep that light in.
   fires(x, z, r) {
-    return this.near.filter(o => o.kind === 'fire' && o.lit !== false && Math.hypot(o.x - x, o.z - z) < r);
+    const near = o => Math.hypot(o.x - x, o.z - z) < r;
+    return this.near
+      .filter(o => o.kind === 'fire' && o.lit !== false && near(o))
+      .concat(
+        [...this.hearths.values()].filter(
+          e => e.o.warm && near(e) && inside(e.o.plan.pts, x - e.o.x, z - e.o.z),
+        ),
+      );
+  }
+  // Out of the chimneys under which something burns.
+  #smoke() {
+    const { stage, puffs } = this.homes,
+      t = stage.U.uTime.value,
+      w = stage.U.uBreeze?.value,
+      l = [...this.hearths.values()].filter(e => e.o.warm);
+    for (const p of puffs) {
+      const e = l[Math.floor(p.i / 6)];
+      if (!e) {
+        p.thick = 0;
+        p.y = -999;
+        continue;
+      }
+      const u = (t * 0.05 + (p.i % 6) / 6) % 1;
+      p.x = e.x + (w?.x ?? 1) * 7 * u * u + 0.35 * Math.sin(p.i * 2 + u * 5);
+      p.z = e.z + (w?.y ?? 0.4) * 7 * u * u;
+      p.y = e.top + u * 9;
+      p.w = 0.3 + u * 2.6;
+      p.h = 0.4 + u * 2.2;
+      p.thick = 0.5 * Math.min(1, u * 9) * (1 - u);
+    }
   }
 }

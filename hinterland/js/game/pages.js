@@ -56,10 +56,35 @@ export function pages(g) {
     say: plan => craft.judge(plan),
     options: [
       {
-        key: 'floor',
+        key: 'roof',
+        name: 'Roof',
         of: [
-          ['boards', 'Boards on the floor'],
-          ['earth', 'Trodden earth'],
+          ['straw', 'straw'],
+          ['grass', 'grass'],
+        ],
+      },
+      {
+        key: 'ends',
+        name: 'Ends',
+        of: [
+          ['slope', 'sloping'],
+          ['gable', 'gables'],
+        ],
+      },
+      {
+        key: 'floor',
+        name: 'Floor',
+        of: [
+          ['boards', 'boards'],
+          ['earth', 'trodden earth'],
+        ],
+      },
+      {
+        key: 'hearth',
+        name: 'Hearth',
+        of: [
+          ['yes', 'yes, and a chimney'],
+          ['no', 'none'],
         ],
       },
     ],

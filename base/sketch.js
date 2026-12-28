@@ -1,7 +1,7 @@
 // A sheet to draw an outline on, seen from above with whoever holds it in the middle: one stroke of a finger draws the whole shape, and then any
 // corner can be pulled about. A tap on the ground puts a corner there, a tap on a wall puts the door there. Open it with shell.aside(sketch).
 //   new Sketch({ title, me: () => ({ x, z, yaw }), ground(x, z), wet(x, z), trees(x, z, r) => [{ x, z, r }], blocks(x, z) => bool,
-//     say(plan) => { why, line }, done(plan), onShut, options: [{ key, of: [[value, label] ...] }] })
+//     say(plan) => { why, line }, done(plan), onShut, options: [{ key, name, of: [[value, label] ...] }] })
 // plan: { pts: [[x, z] ...] in the world, trees: [the trunk's thickness at each corner, or 0], door: { i, t }, and the options }
 import { simple, tidy, wallAt, inside } from './plan.js';
 
@@ -12,7 +12,7 @@ const WIDE = 24, // metres from one side of the sheet to the other
     e.append(...kids);
     return e;
   };
-const CSS = `.sketch{position:fixed;inset:0;z-index:30;overflow:auto;background:#1b1916;color:#e9e2d3;font:16px/1.45 Georgia,serif;display:flex;flex-flow:column;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));box-sizing:border-box}.sketch[hidden]{display:none}.sketch .top{display:flex;width:100%;max-width:640px;align-items:center;justify-content:space-between}.sketch h2{font-size:20px;font-weight:normal;margin:0}.sketch canvas{position:static;height:auto;width:min(100%,640px,calc(100dvh - 250px));min-width:240px;aspect-ratio:1;touch-action:none;border-radius:6px;cursor:crosshair;flex:none}.sketch .say{width:100%;max-width:640px;min-height:3em}.sketch .say b{font-weight:normal;color:#e8a07a}.sketch .row{display:flex;flex-wrap:wrap;gap:8px;width:100%;max-width:640px}.sketch button{min-height:44px;margin:0}.sketch button[aria-pressed=true]{outline:2px solid #d8b77a}.sketch button:disabled{opacity:.4}@media(orientation:landscape) and (max-height:560px){.sketch{display:grid;grid-template-columns:auto minmax(220px,1fr);grid-template-rows:auto 1fr auto auto;justify-content:center;align-items:start;column-gap:18px}.sketch canvas{grid-row:1/5;width:calc(100dvh - 28px)}.sketch .top,.sketch .say,.sketch .row{grid-column:2;max-width:380px}}`;
+const CSS = `.sketch{position:fixed;inset:0;z-index:30;overflow:auto;background:#1b1916;color:#e9e2d3;font:16px/1.45 Georgia,serif;display:flex;flex-flow:column;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));box-sizing:border-box}.sketch[hidden]{display:none}.sketch .top{display:flex;width:100%;max-width:640px;align-items:center;justify-content:space-between}.sketch h2{font-size:20px;font-weight:normal;margin:0}.sketch canvas{position:static;height:auto;width:min(100%,640px,calc(100dvh - 310px));min-width:240px;aspect-ratio:1;touch-action:none;border-radius:6px;cursor:crosshair;flex:none}.sketch .say{width:100%;max-width:640px;min-height:3em}.sketch .say b{font-weight:normal;color:#e8a07a}.sketch .row{display:flex;flex-wrap:wrap;gap:8px;width:100%;max-width:640px}.sketch button{min-height:44px;margin:0}.sketch button:disabled{opacity:.4}@media(orientation:landscape) and (max-height:560px){.sketch{display:grid;grid-template-columns:auto minmax(220px,1fr);grid-template-rows:auto 1fr auto auto;justify-content:center;align-items:start;column-gap:18px}.sketch canvas{grid-row:1/5;width:calc(100dvh - 28px)}.sketch .top,.sketch .say,.sketch .row{grid-column:2;max-width:380px}}`;
 
 export class Sketch {
   constructor(o) {
@@ -29,21 +29,18 @@ export class Sketch {
     this.again = $('button', { className: 'quiet', textContent: 'Start again', onclick: () => this.clear() });
     this.chosen = {};
     const kinds = $('div', { className: 'row' });
-    for (const { key, of } of o.options ?? []) {
-      this.chosen[key] = of[0][0];
-      const bs = of.map(([v, label]) =>
-        $('button', {
-          className: 'quiet',
-          textContent: label,
-          onclick: () => {
-            this.chosen[key] = v;
-            bs.forEach((b, i) => b.setAttribute('aria-pressed', of[i][0] === v));
-            this.show();
-          },
-        }),
-      );
-      bs.forEach((b, i) => b.setAttribute('aria-pressed', !i));
-      kinds.append(...bs);
+    // each is one button that goes on to the next
+    for (const { key, name, of } of o.options ?? []) {
+      let k = 0;
+      const b = $('button', { className: 'quiet', onclick: () => set((k + 1) % of.length) }),
+        set = n => {
+          k = n;
+          this.chosen[key] = of[k][0];
+          b.textContent = `${name}: ${of[k][1]}`;
+        };
+      set(0);
+      b.addEventListener('click', () => this.show());
+      kinds.append(b);
     }
     this.el.append(
       $(

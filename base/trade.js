@@ -314,6 +314,7 @@ export class Trade {
         p.goal = [g.x, g.z];
         p.legs = null;
         p.lying = false;
+        p.wait = 0; // they have what they lay there for
         p.homeward = true;
         return;
       }
@@ -452,7 +453,16 @@ export class Trade {
     if (s.t % STEPS === 0) this.#dawn();
   }
   #mind(p, light) {
-    const slow = p.kind === 'cart' ? 24 : p.kind === 'host' ? 25 : p.kind === 'flight' ? 60 : 29;
+    const slow =
+      p.pace && !p.homeward
+        ? p.pace
+        : p.kind === 'cart'
+          ? 24
+          : p.kind === 'host'
+            ? 25
+            : p.kind === 'flight'
+              ? 60
+              : 29;
     if (p.down) {
       p.px = p.x;
       p.pz = p.z;
@@ -1040,8 +1050,8 @@ export class Trade {
     if (!best) return;
     this.raid(g, best[0], best[1]);
   }
-  // A gang goes out to lie in wait beside road i, m metres along it.
-  raid(g, i, m) {
+  // A gang goes out to lie in wait beside road i, m metres along it. pace: metres in a step, where they are in a hurry.
+  raid(g, i, m, pace) {
     if (s_party(this.s, g)) return null;
     const q = this.on(i, m),
       a = this.on(i, m + 2),
@@ -1057,6 +1067,7 @@ export class Trade {
       {
         gang: g.id,
         men: g.men,
+        ...(pace && { pace }),
         goal: [q.x - (dz / l) * 13 * side, q.z + (dx / l) * 13 * side],
         road: [q.x, q.z],
       },
@@ -1065,7 +1076,7 @@ export class Trade {
     return p;
   }
   // The carts on the road now that a gang could be waiting for, if it left at once: [{ p, i, m, x, z, d: how far from its camp, in: steps until then }]
-  passing(g, far = 1250) {
+  passing(g, far = 1250, pace = 29) {
     const l = [];
     for (const p of this.s.parties) {
       if (p.kind !== 'cart' || p.fight || !p.legs || p.goal) continue;
@@ -1081,15 +1092,15 @@ export class Trade {
             d = D(q, g),
             wait = (gone + u - from) / 24 + p.wait,
             n = this.nearNode(q);
-          if (d > far || wait < d / 29 + 3 || wait > d / 29 + 50) continue;
+          if (d > far || wait < d / pace + 3 || wait > d / pace + 50) continue;
           if (n && D(n, q) < (n.kind === 'city' ? 420 : 170)) continue;
-          if (!best || d < best.d) best = { p, i, m, ...q, d, in: wait };
+          if (!best || wait < best.in) best = { p, i, m, ...q, d, in: wait };
         }
         gone += w.long - from;
       }
       if (best) l.push(best);
     }
-    return l.sort((a, b) => a.d - b.d);
+    return l.sort((a, b) => a.in - b.in);
   }
   // A gang packs up and makes its fire somewhere else. False if there is nowhere, or they are out.
   shift(g) {

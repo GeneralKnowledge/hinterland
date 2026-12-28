@@ -312,8 +312,18 @@ async function king() {
 async function bandit() {
   const p = await open({ viewport: { width: 640, height: 400 } });
   const at = await p.evaluate(async () => {
-    const { Bandit } = await import('./js/life/bandit.js');
-    await game.life.begin(Bandit, { seed: 16 });
+    const { Bandit } = await import('./js/life/bandit.js'),
+      { seek } = await import('./js/life/seek.js');
+    let n = 0;
+    const { seed } = await seek({
+      set: game.roads.set,
+      date: game.era0 + 0.09,
+      score: Bandit.score(),
+      seed: () => ++n,
+      most: 10,
+      long: 60,
+    });
+    await game.life.begin(Bandit, { seed });
     game.shell.play();
     game.weather.next = 1e9;
     run(30);
@@ -337,7 +347,15 @@ async function bandit() {
   });
   await look(p, 'boss');
   const went = await p.evaluate(() => {
-    const b = reply(/^The cart/),
+    // the one with the fewest to guard it
+    const all = [...document.querySelectorAll('button')].filter(e => /^The cart/.test(e.textContent)),
+      many = e =>
+        /nobody to guard/.test(e.textContent)
+          ? 0
+          : /one guard/.test(e.textContent)
+            ? 1
+            : +/(\d+) guards/.exec(e.textContent)[1],
+      b = all.sort((p, q) => many(p) - many(q))[0],
       text = b?.textContent;
     b?.click();
     run(2);
@@ -351,7 +369,7 @@ async function bandit() {
       { coin } = bag;
     let lay = 0,
       fought = false;
-    for (let i = 0; i < 300 && f.party && !(fought && !f.party.fight); i++) {
+    for (let i = 0; i < 300 && f.party && f.s.got === 0; i++) {
       const q = f.party;
       if (q.fight) fought = true;
       if (q.lying) lay++;
@@ -372,6 +390,7 @@ async function bandit() {
   const rest = await p.evaluate(() => {
     const f = game.life.now;
     for (let i = 0; i < 200 && f.party; i++) {
+      if (f.party.fight) run(30); // somebody else has found them on the way home
       game.st.T += 0.5 / 96;
       game.roads.advance();
     }
@@ -382,7 +401,9 @@ async function bandit() {
     const was = f.G.boss,
       click = like => {
         game.visit({ x: f.G.x + 2.2, z: f.G.z, yaw: Math.PI / 2, pitch: 0 });
-        hand(/Talk to|Say what/).act();
+        const h = hand(/Talk to|Say what/);
+        if (!h) throw new Error('nobody at the fire');
+        h.act();
         const b = reply(like);
         b?.click();
         return !!b;

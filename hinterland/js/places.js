@@ -398,7 +398,9 @@ export class Places {
             smithy: [warm ? 1 : 0.15, 1],
             stable: [1, 1],
           }[best?.kind];
-    lightHall(stage, this, best && { d: best.d, plan: best.plan, lamps });
+    // Eyes made for the dark outside would see nothing but glare in here (as in base/within.js).
+    const dim = Math.min(1, 1.3 / (stage.exposure || 1));
+    lightHall(stage, this, best && { d: best.d, plan: best.plan, lamps: (lamps ?? [1, 1, 1, 1]).map(v => v * dim) }); // prettier-ignore
     this.fire = warm ? best.plan.lamps[0] : null;
     if (W && best?.kind === 'tavern' && playing) this.#evening(dt, day, st, W);
     else this.fight = null;

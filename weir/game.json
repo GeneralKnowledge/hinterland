@@ -3,5 +3,8 @@
   "keeps": "game.st.played = 30",
   "checks": [
     "node --test weir/tests/flow.test.mjs weir/tests/carve.test.mjs weir/tests/life.test.mjs"
-  ]
+  ],
+  "link": "https://claude.ai/artifact/41EGGkJHnihFQ2AFxeeLTd",
+  "slug": "185396fb-d23e-4e73-b154-9f5f3a01c52c",
+  "live": "f316713"
 }

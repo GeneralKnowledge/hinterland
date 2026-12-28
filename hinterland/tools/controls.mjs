@@ -1,4 +1,4 @@
-// Can one play it with thumbs, and with a game controller, and does a blow reach whoever it is meant for? node hinterland/tools/controls.mjs [blows] [arms] [trade] [thumbs] [pad]
+// Can one play it with thumbs, and with a game controller, and does a blow reach whoever it is meant for? node hinterland/tools/controls.mjs [blows] [arms] [trade] [thumbs] [desk] [pad]
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { serve, browser } from '../../base/tools/browser.mjs';
@@ -86,7 +86,8 @@ async function blows() {
 async function arms() {
   const p = await open({ viewport: { width: 320, height: 200 } });
   const got = await p.evaluate(async () => {
-    const g = game,
+    const { ARMS } = await import('base/arms.js'),
+      g = game,
       { st, one, crowd, fight, body } = g;
     await g.bench.scenes.find(s => s.name === 'A town by day').set();
     g.shell.playing = true;
@@ -122,6 +123,22 @@ async function arms() {
       o.p.health = 1;
       return hit;
     }).length;
+    // every move of every one of them: it is seen, it is that weapon's own, and it lands
+    r.moves = [];
+    for (let i = 0; i < 7; i++)
+      for (let k = 0; k < ARMS[i].chain.length; k++) {
+        const o = before(i, 1.7),
+          [name] = ARMS[i].chain[k];
+        fight.link = k - 1;
+        fight.t = fight.time;
+        fight.strike();
+        run(2);
+        const seen = one.act?.name;
+        run(20);
+        if (seen !== name || !(o.p.health < 9))
+          r.moves.push(`${ARMS[i].short} ${k + 1}: ${seen}, ${o.p.health}`);
+        o.p.health = 1;
+      }
     Math.random = () => 0.4; // no bad luck
     r.shots = [7, 8].map(
       i =>
@@ -200,6 +217,7 @@ async function arms() {
     return r;
   });
   say(got.melee === 7, `every weapon lands: ${got.melee} of 7`);
+  say(!got.moves.length, `every move of every weapon is seen and lands ${got.moves.join('; ')}`);
   say(
     got.shots[0] === 5 && got.shots[1] === 5,
     `a bow and a crossbow reach somebody far off: ${got.shots} of 5`,
@@ -263,8 +281,61 @@ async function trade() {
     run(3);
     r.armour = one.worn.body === 'plates' && one.worn.head === 'helmet' && !one.worn.cloak;
     r.kept = JSON.stringify(g.shell.state().closet.cloak) === '["red","green"]';
+    // everything on every shelf, one after the other, and every weapon back again
+    const { SHOPS, worth } = await import('/hinterland/js/wares.js'),
+      wrong = [];
+    Object.assign(st, { arms: [2], sword: 2, shield: 0, wear: 0, coat: null });
+    st.closet = { cloak: ['red'], tunic: ['linen'], head: ['hood'] };
+    st.dress = { cloak: 'red', tunic: 'linen', head: 'hood' };
+    r.wares = 0;
+    for (const [kind, { stock }] of Object.entries(SHOPS))
+      for (const o of stock) {
+        if (o.has(st)) continue;
+        st.bag.coin = 100;
+        g.trade(kind);
+        if (!press(`Buy ${o.name}, `) || !o.has(st) || st.bag.coin !== 100 - o.cost) wrong.push(o.name);
+        r.wares++;
+        g.shell.play();
+        run(1); // worn or held, and drawn
+      }
+    r.own = structuredClone({ arms: st.arms, closet: st.closet, wear: st.wear, shield: st.shield });
+    for (const i of st.arms.filter(i => worth(i))) {
+      st.bag.coin = 0;
+      g.trade('smith');
+      const name = (await import('base/arms.js')).ARMS[i].name;
+      if (!press(`Sell ${name}, `) || st.arms.includes(i) || st.bag.coin !== worth(i))
+        wrong.push('selling ' + name);
+    }
+    g.shell.play();
+    r.wrong = wrong;
+    // left on, to be found again after the page is closed
+    Object.assign(st, { arms: r.own.arms, sword: 7, shield: 1 });
+    Object.assign(st.dress, { cloak: 'blue', tunic: 'leather', head: 'straw' });
+    run(3);
+    r.had = JSON.stringify([st.arms, st.sword, st.shield, st.wear, st.dress, st.closet, st.bag]);
+    st.played = 60; // less than that is not gone on with
+    g.shell.save();
     return r;
   });
+  await p.reload();
+  await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
+    timeout: 200000,
+  });
+  await p.click('#go');
+  const back = await p.evaluate(() => {
+    const { st, one } = game;
+    run(3);
+    return {
+      has: JSON.stringify([st.arms, st.sword, st.shield, st.wear, st.dress, st.closet, st.bag]),
+      worn: one.worn.body === 'plates' && one.worn.head === 'helmet' && !!one.worn.cloak,
+    };
+  });
+  say(
+    !got.wrong.length,
+    `each of ${got.wares} things can be bought, and each weapon sold ${got.wrong.join('; ')}`,
+  );
+  say(back.has === got.had && back.worn, `all of it is still there, and worn, when the page is opened again`);
+  if (back.has !== got.had) console.log(got.had, back.has);
   say(got.stalls.length === 3, `the market sells: ${got.stalls.join('; ')}`);
   for (const [k, what] of Object.entries({
     bought: 'what is bought is paid for, and in the hand',
@@ -398,6 +469,101 @@ async function thumbs() {
     say(!over.length, `${size.width} by ${size.height}: no button lies over another ${over.join(', ')}`);
   }
 }
+// Keys and a mouse, and every way of putting a bow down: one walks on afterwards.
+async function desk() {
+  const p = await open({ viewport: { width: 640, height: 400 } }),
+    { keyboard, mouse } = p,
+    look = f => p.evaluate(f);
+  await p.click('#go');
+  await look(async () => {
+    await game.bench.scenes.find(s => s.name === 'By the lake').set();
+    game.shell.playing = true;
+    game.weather.next = 1e9;
+    Object.assign(game.st, { arms: [2, 1, 7, 8], sword: 1, shield: 1, hp: 1 });
+    run(10);
+  });
+  // how fast one walks, with W held
+  const walk = async () => {
+    await keyboard.down('KeyW');
+    const v = await look(() => (run(40), Math.hypot(game.body.vx, game.body.vz)));
+    await keyboard.up('KeyW');
+    await look(() => run(30));
+    return v;
+  };
+  const v = await walk();
+  say(v > 1, `W walks: ${v.toFixed(1)} m a second`);
+  await keyboard.down('ShiftLeft');
+  const fast = await walk();
+  await keyboard.up('ShiftLeft');
+  say(fast > v * 1.4, `and with Shift one runs: ${fast.toFixed(1)}`);
+  await p.waitForFunction(() => document.pointerLockElement, null, { timeout: 5000 }).catch(() => {});
+  const yaw = await look(() => game.st.yaw);
+  await mouse.move(300, 200);
+  await mouse.move(360, 200);
+  say((await look(() => game.st.yaw)) !== yaw, 'the mouse looks round');
+  await look(() => run(60));
+  await mouse.down();
+  say(await look(() => game.fight.t < 0.1), 'a click strikes');
+  await mouse.up();
+  await look(() => run(60));
+  await mouse.down({ button: 'right' });
+  const up = await look(() => game.fight.guards);
+  await mouse.up({ button: 'right' });
+  say(up && !(await look(() => game.fight.guards)), 'the right button blocks');
+  await keyboard.press('KeyX');
+  say((await look(() => game.st.sword)) === 2, 'X changes weapons');
+  const ways = {
+    'a quick press': [() => keyboard.press('KeyE')],
+    'a full draw': [() => keyboard.down('KeyE'), () => look(() => run(40)), () => keyboard.up('KeyE')],
+    'held for ten seconds': [
+      () => keyboard.down('KeyE'),
+      () => look(() => run(300)),
+      () => keyboard.up('KeyE'),
+    ],
+    'another weapon taken while it is drawn': [
+      () => keyboard.down('KeyE'),
+      () => look(() => run(15)),
+      () => keyboard.press('KeyX'),
+      () => look(() => run(5)),
+      () => keyboard.up('KeyE'),
+    ],
+    'paused while it is drawn': [
+      () => keyboard.down('KeyE'),
+      () => look(() => (run(15), game.shell.pause(), run(5))),
+      () => keyboard.up('KeyE'),
+      () => look(() => game.shell.play()),
+    ],
+    'beaten down while it is drawn': [
+      () => keyboard.down('KeyE'),
+      () => look(() => (run(15), (game.st.out = true), run(5), (game.st.out = false), (game.st.hp = 1))),
+      () => keyboard.up('KeyE'),
+    ],
+    'Block held first': [
+      () => look(() => (game.st.sword = 1)),
+      () => keyboard.down('KeyQ'),
+      () => look(() => run(5)),
+      () => look(() => (game.st.sword = 7)),
+      () => keyboard.press('KeyE'),
+      () => look(() => run(20)),
+      () => keyboard.up('KeyQ'),
+    ],
+  };
+  for (const sword of [7, 8]) {
+    const slow = [];
+    for (const [what, steps] of Object.entries(ways)) {
+      await p.evaluate(sword => Object.assign(game.st, { sword, hp: 1, out: false }), sword);
+      await look(() => run(75));
+      for (const f of steps) await f();
+      await look(() => run(20));
+      const now = await walk();
+      if (!(now > v * 0.9)) slow.push(`${what}: ${now.toFixed(1)}`);
+    }
+    say(
+      !slow.length,
+      `one walks on after ${sword === 7 ? 'a bow' : 'a crossbow'}, however it was put down ${slow.join('; ')}`,
+    );
+  }
+}
 async function controller() {
   const p = await open({ viewport: { width: 640, height: 360 } }),
     wait = t => new Promise(r => setTimeout(r, t)),
@@ -469,7 +635,7 @@ async function controller() {
   );
 }
 // One after the other: two of these at once are too slow to answer a touch.
-for (const [name, f] of Object.entries({ blows, arms, trade, thumbs, pad: controller }))
+for (const [name, f] of Object.entries({ blows, arms, trade, thumbs, desk, pad: controller }))
   if (!only.length || only.includes(name)) await f();
 await b.close();
 s.close();

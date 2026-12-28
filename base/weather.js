@@ -33,6 +33,7 @@ export class Weather {
       held: null,
     });
     this.bolts = new Lightning(stage);
+    this.reckoned = false; // true: the game has eclipses of its own (moon.js), and none come by chance
     this.grains = new Grains(stage);
     this.plumes = new Plumes(stage, W);
     Twister.rehearse(stage);
@@ -42,7 +43,8 @@ export class Weather {
     if (this.n === 1) return 'devil';
     if (this.n === 2) return 'wall';
     const r = Math.random();
-    if (this.n > 4 && r < 0.2) return night ? 'aurora' : Math.random() < 0.5 ? 'eclipse' : 'seven';
+    if (this.n > 4 && r < 0.2)
+      return night ? 'aurora' : !this.reckoned && Math.random() < 0.5 ? 'eclipse' : 'seven';
     return r < 0.42 ? 'wall' : r < 0.58 ? 'devil' : r < 0.78 ? 'thunder' : 'tornado';
   }
   start(kind, quick) {

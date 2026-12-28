@@ -493,6 +493,7 @@ export class Stage extends Frame {
           uMoon: u(sky.moon),
           uMoonB: u(1),
           uEcl: u(0),
+          uRed: u(0),
           uHalo: u(0),
         },
         { side: THREE.DoubleSide, depthWrite: false },
@@ -510,7 +511,7 @@ export class Stage extends Frame {
           uBack: u(this.back),
           uMoon: u(sky.moon),
           uPx: u(2),
-          uNight: U.uNight,
+          uNight: u(0),
           uTime: U.uTime,
           uStorm: U.uStorm,
           uGone: u(0),
@@ -569,6 +570,8 @@ export class Stage extends Frame {
     U.uNight.value = sky.night;
     this.dome.material.uniforms.uMoonB.value = sky.moonBright;
     this.dome.material.uniforms.uEcl.value = e;
+    this.dome.material.uniforms.uRed.value = sky.red;
+    this.stars.material.uniforms.uNight.value = Math.max(sky.night, 0.8 * smooth(0.85, 1, e)); // the brightest come out when the sun is covered
     this.tm.makeRotationAxis(this.wheel, T * Math.PI * 2 + (this.spin ?? 0));
     this.back.setFromMatrix4(this.tm);
     this.turn.copy(this.back).transpose();

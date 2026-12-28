@@ -45,7 +45,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `ground.js` | Endless ground from one function, `sample(x, z)`. When the land itself changes, call `stage.clip.stale()`: it is made again in the background. `stage.settle()` does it at once and stops the picture for a moment |
 | `fly.js` | Flying over the land to see how it lies: `Flight` moves the traveller, `Signs` puts names over places. Call `stage.rise(height)` every frame, `stage.rise(0, true)` after landing. Not switched on unless a game makes one |
 | `chart.js` | A map to drag, zoom and tap, painted from the same rule as the ground, however far it goes. Open it with `shell.aside(chart)` |
-| `sky.js` | Sky light, sun, moon, stars |
+| `sky.js` | Sky light, sun, moon, stars. `eclipses(seed)` in `moon.js` says when the sun or the moon goes dark, by a round of 23 moons; a game that wants it sets `stage.eclipse` and `sky.red` from its `at(time)` |
 | `glsl.js`, `surfaces.js` | Every shader, and the sand, stone, cliff and gravel textures painted at the start |
 | `roomlight.js` | Light in rooms made of blocks, worked out once as the room opens: soft shadows, dark corners, colour off the walls |
 | `blocks.js` | `Mason` builds things from six-sided blocks; the walker bumps into them. `geometry(true)` is only what is thinner than 16 cm, which `Homes` leaves out from far off |

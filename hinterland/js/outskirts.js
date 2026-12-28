@@ -250,7 +250,7 @@ export class Outskirts extends Part {
     });
     this.over = new OverWater(stage, this.habitats);
     this.watering = new Watering(g, stage, this.homes);
-    this.customs = new Customs(g, this.homes, homes);
+    this.customs = new Customs(g, this.homes, homes, { secs: day, road });
     this.middens = new Middens(this.homes, {
       villages: homes,
       road,
@@ -642,6 +642,7 @@ export class Outskirts extends Part {
     this.near4 = all.filter(e => (e.end ?? e.stack).pipe).slice(0, 4);
     this.#turn(dt, day, all);
     this.commons.update(dt, day);
+    this.customs.update(this.g.date(), eye);
     let n = 0;
     const show = (x, z, y, yaw, kind, k) => {
       const b = this.boats[n++];

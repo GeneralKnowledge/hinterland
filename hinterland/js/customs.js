@@ -1,4 +1,4 @@
-// What villagers do besides their work, some on one day and some on another: they brew, and later mend a roof or mind the geese. base/world.js knows nothing of
+// What villagers do besides their work, some on one day and some on another: they brew, mend a roof, and send the children out with the geese. base/world.js knows nothing of
 // it: nothing here changes what a village has or who lives there. Who does what follows from the village, the date and who is at home that day, so nothing is kept.
 //   a custom: plan(v, date, free) says who does what: [[person, from, to, what]], from and to as parts of the day, `what` as 'there' in base/people.js has it
 //             things(v, day): [{ id, sig, make }] what stands about for it now; make() gives { at, b, reach } to draw
@@ -10,13 +10,15 @@ import { hash } from 'base/random.js';
 import { sample } from './map.js';
 import { Brewing } from './customs/brewing.js';
 import { Thatching } from './customs/thatching.js';
+import { Children } from './customs/children.js';
 
 const NEAR = TOUCH ? 170 : 230;
 export class Customs {
-  constructor(g, homes, villages) {
+  constructor(g, homes, villages, how) {
     Object.assign(this, { g, homes, villages, known: new Map(), up: new Map(), looking: 0 });
     const brewing = new Brewing(g);
-    this.all = [brewing, new Thatching(g, (v, date) => brewing.at(v, date))];
+    this.children = new Children(g, how);
+    this.all = [brewing, new Thatching(g, (v, date) => brewing.at(v, date)), this.children];
   }
   // A village as these see it. n: how many of its houses stand; to(p, x, z): from the front of a house (base/homes.js) into the world.
   static of(h) {
@@ -112,6 +114,15 @@ export class Customs {
         this.homes.drop(id);
         this.up.delete(id);
       }
+  }
+  // Every moment: what moves by itself along with somebody.
+  update(day, eye) {
+    this.children.update(this.near ?? [], day, eye);
+  }
+  // Where somebody has taken an animal of that village at that hour, t, for the yards (js/keeping.js); nothing if it is where it always is.
+  led(h, o, t) {
+    const v = this.known.get(h.id);
+    return v?.h === h && v.n ? this.children.led(v, o, Math.floor(this.g.date()) + t) : null;
   }
   hands(st, day) {
     return (this.near ?? []).flatMap(v => (Math.hypot(v.h.x - st.x, v.h.z - st.z) < 60 ? this.all.flatMap(c => c.hands(v, st, day)) : [])); // prettier-ignore

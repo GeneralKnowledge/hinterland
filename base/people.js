@@ -99,9 +99,11 @@ export class People {
             h.store.z + 3 * Math.cos(a),
             1,
             [h.store.x, h.store.z],
+            undefined,
+            undefined,
             'thresh',
           ]; // nothing to do out there
-        return [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c, 1, null, job.work];
+        return [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c, 1, null, undefined, undefined, job.work];
       }
       case 'woodcutter': {
         if (k % 3 === 0) return [h.pile.x + 1.6, h.pile.z + (r(2) - 0.5) * 2, 1];
@@ -267,7 +269,7 @@ export class People {
       sit: u >= 1 ? L[1] : 0,
       gear: L[2],
       doing: now,
-      task: B[4],
+      task: B[6],
     };
   }
   // On the way to where their people go at night, or back from it; nobody sees them while they are there.

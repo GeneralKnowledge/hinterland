@@ -3,6 +3,7 @@
 import { Mason } from './blocks.js';
 import { house, cart, STONE, DAUB, WOOD, THATCH, STRAW, GLOW, BURNT, EARTH, IRON } from './homes.js';
 import { hash } from './random.js';
+import { brewing } from './homestead.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -180,6 +181,17 @@ export const WORKS = {
             });
         }
       }
+    },
+  },
+  // A tub, a kettle's worth of grain in hot water, and two barrels to leave alone. o.malt: the day it was filled; o.mugs: how many are left.
+  brew: {
+    name: 'a place to brew',
+    wood: 4,
+    room: 2.2,
+    draw(b, k, o) {
+      if (k < 1) pegs(b, 3.4, 1.5);
+      if (k < 1 && k > 0) logs(b, 0.9, 0, Math.ceil(4 * k));
+      if (k >= 1) brewing(b, o.stage ?? 'empty');
     },
   },
   farm: {
@@ -451,6 +463,7 @@ export class Works {
         o.lives?.length ? 1 : 0,
         o.lit === false ? 0 : 1,
         o.long,
+        o.stage,
       ].join();
       if (this.sigs.get(id) === sig || left <= 0) continue;
       left--;

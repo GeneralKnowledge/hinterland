@@ -72,7 +72,9 @@ export class Said {
       case 'hungry': return `there was not enough to eat at ${this.name(me, e.who[0]) === 'us' ? 'our house' : this.name(me, e.who[0])}`;
       case 'refused': return `${S} would not give ${O} any food`;
       case 'helped': return `${S} gave ${O} ${of(e)} when it was needed`;
-      case 'lent': return `${S} lent ${O} ${of(e)}`;
+      case 'lent': return `${S} lent ${O} ${of(e)}${e.more?.back > e.n ? `, and wants ${e.more.back} back` : ''}`;
+      case 'envies': return `${S} began to resent how much ${O1} ${{ I: 'have', you: 'have', we: 'have' }[O1] ?? 'has'}`;
+      case 'stood': return `${S} stood up and asked for ${this.name(me, e.to) === 'me' ? 'my' : `${O}’s`} place as leader, and ${e.n} of ${e.more.of} were for it${e.more.won ? '' : ', which was not enough'}`;
       case 'returned': return `${S} gave ${O} ${of(e)}, for an old favour`;
       case 'paid': return `${S} paid ${O} back`;
       case 'defaulted': return `${S} never paid ${O} back`;
@@ -137,7 +139,7 @@ export class Said {
   news(me, most = 4) {
     const { L, b } = this,
       { you } = L,
-      size = { theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, slighted: 2, dismissed: 3, punished: 2.5, died: 3, wed: 2.5, born: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5 }; // prettier-ignore
+      size = { theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, envies: 0.8, wed: 2.5, born: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5 }; // prettier-ignore
     return L.known(me)
       .filter(k => b.day - k.day < 70 && b.get(k.of).day > b.day - YEAR && !L.silent(me, k, you))
       .filter(k => !['harvest', 'ill', 'paid', 'gave'].includes(b.get(k.of).kind) && L.believed(k).by !== you)
@@ -155,6 +157,21 @@ export class Said {
       .filter(x => x.text)
       .slice(0, most);
   }
+  // Whose good will their house cannot do without, or who cannot do without theirs.
+  weight(me) {
+    const { L, b } = this,
+      { sway } = L,
+      h = L.home(me);
+    if (!L.rest.sway || L.age(me) < 14) return null;
+    const over = sway.houses(b.place(me)).map(x => ({ x, v: sway.needs(h, x) })).sort((x, y) => y.v - x.v)[0], // prettier-ignore
+      under = sway.behind(h).filter(x => x.v >= 0.3).length;
+    if (over?.v >= 0.3) {
+      const n = b.w.debts.filter(d => d.end === null && d.kind !== 'favour' && now(d.owes) === h && now(d.owed) === over.x).reduce((a, d) => a + d.n - d.paid, 0), // prettier-ignore
+        who = this.name(me, L.head(over.x));
+      return `We owe ${who} ${n ? many(n, 'coin') : 'a good turn'}. You think twice before you say no to somebody like that.`; // prettier-ignore
+    }
+    return under > 1 ? `${under === 2 ? 'Two houses here owe' : `${under} houses here owe`} us something. People remember that when we ask.` : null; // prettier-ignore
+  }
   want(me, w) {
     const { L, b } = this,
       x = w.of && w.of[0] !== 'o' ? this.name(me, w.of) : null,
@@ -168,6 +185,11 @@ export class Said {
         return 'If it goes on like this we will have to go and live somewhere else.';
       case 'post':
         return `They need somebody as ${this.post(w.of)}. I would like that to be me.`;
+      case 'lead': {
+        const o = b.get(w.of),
+          old = now(o.held);
+        return old ? `${b.get(o.of).name} would do better with me than with ${this.name(me, old)}. More people here think so than say so.` : null; // prettier-ignore
+      }
       case 'justice': {
         const s = why && this.what(me, L.believed(why));
         return `I am not done with ${x}.${s ? ` ${up(s)}, and I have not forgotten it.` : ''}`;

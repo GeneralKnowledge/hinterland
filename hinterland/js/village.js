@@ -61,6 +61,7 @@ export class Village {
       this.b = new Book(o.world);
       this.L = new Lives(this.b, o.at);
     }
+    this.L.rest.sway = true; // wealth brings influence (lives/sway.js)
     this.kept = null;
     this.said = new Said(this.L);
   }
@@ -276,6 +277,8 @@ export class Village {
       .filter(Boolean)
       .slice(0, 2);
     if (wants.length) l.push({ head: 'On their mind' }, ...wants.map(text => ({ text })));
+    const weight = said.weight(p);
+    if (weight) l.push({ head: 'Who owes whom' }, { text: weight });
     const others = said.others(p);
     if (others.length)
       l.push({ head: 'About the others' }, ...others.map(({ text, small, v }) => ({ text, small, mark: v })));

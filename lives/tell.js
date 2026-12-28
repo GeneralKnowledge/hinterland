@@ -102,6 +102,13 @@ export class Teller {
         ],
         helped: () => [W(e.by), ` gives ${n()} to `, W(e.to), '.'],
         lent: () => [W(e.by), ` lends ${n()} to `, W(e.to), '.'],
+        envies: () => [W(e.by), ' resents how much ', W(e.to), ' has.'],
+        stood: () => [
+          W(e.by),
+          ' asks for the place of ',
+          W(e.to),
+          ` as leader. ${e.n} of ${e.more.of} are for it.`,
+        ],
         returned: () => [W(e.by), ' returns a favour: ', `${n()} for `, W(e.to), '.'],
         paid: () => [W(e.by), ` pays back ${n()} to `, W(e.to), '.'],
         defaulted: () => [W(e.by), ' still can’t pay back what they owe ', W(e.to), '.'],
@@ -278,6 +285,7 @@ export class Teller {
       post: [`To become ${w.of ? this.post(w.of) : 'somebody'}`],
       justice: ['To settle something with ', x],
       marry: ['Somebody to marry'],
+      lead: ['To lead the place'],
       care: ['Somebody at home to get well'],
     }[w.what];
   }

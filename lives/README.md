@@ -36,6 +36,15 @@ about what they want most. Talk. Those with a post count, judge and appoint. Har
 - **Whoever is caught** is careful for a year, and is not given a post again soon. Whoever was passed over does not ask again for a while.
 - **Making up**: some weeks after words were said, one may go to the other and hold out a hand. It is not always taken. A grudge that nothing feeds fades.
 
+## What wealth brings
+
+`sway.js`, only where `rest.sway` is set, as Hinterland's village does; the sixty were measured without it. A house with more than the others lends to
+those who are short. Whoever owes it, or keeps a cow of its, needs its good will (`needs`), and that counts beside what they feel: when a post is
+given, when somebody is judged, and when the head of such a house stands up and asks for the leader's place. Whoever loses it does not forget.
+Watched over 15 villages for ten years: somebody stood up in 12 of them, and won about half the time; in some the richest house never led.
+What a noble house over generations would need, in `history/`: debts between households, land and animals that are inherited undivided, a leader's
+place that stays in the family while it can afford it, and marriages between such houses.
+
 ## Good enough?
 
 An ordinary community in which exceptional things matter, not a peaceful one (Reuben). The limits were set before the first run. 60 worlds of three years, 28 December 2026:

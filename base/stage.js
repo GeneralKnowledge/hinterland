@@ -205,6 +205,8 @@ export class Stage extends Frame {
       uEmber: u(new THREE.Vector4()),
       uDim: u(new THREE.Vector3(1, 1, 1)),
       uMan: u(new THREE.Vector4()),
+      uRoof: u(null), // roofs.js, for a game that has it: how high the roof is, and where: corner x, z, cells in a metre, cells
+      uRoofAt: u(new THREE.Vector4()),
       uUnder: u(new THREE.Vector4(0, 0, 26, 1)),
       uCover: u(new THREE.Vector4(0, 1400, 0, 0)),
       uMist: u(new THREE.Vector4(0, 0, 20, 0.2)),

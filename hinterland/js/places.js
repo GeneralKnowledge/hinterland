@@ -91,7 +91,7 @@ export class Places {
   }
   // Walls and roofs, once. thing: as city.js builds everything; rise: how high a place is.
   raise(thing, list, rise) {
-    const { gable } = this.city.kind;
+    const gable = !!this.city.kind.gable;
     for (const p of this.all) {
       const askew = { seed: p.k, years: 0.8, means: 0.5, much: 0.32, W: p.P.W, D: p.P.D, H: 3.2, top: 6.5 };
       thing(
@@ -246,6 +246,18 @@ export class Places {
       );
     }
     return null;
+  }
+
+  // The stalls of the stable, for whoever keeps the animals (js/keeping.js): one for each, with whose it is. They are filled from there.
+  pens() {
+    const p = this.of.stable,
+      { city } = this;
+    if (!p.d || !city.folk.length) return [];
+    return p.plan.spots.berth.map((q, i) => {
+      const [x, z] = this.world(p, q.x, q.z),
+        m = city.folk[[704, 420, 431, 442, 453][i] ?? 460 + i];
+      return { id: `${city.name}:stall:${i}`, x, y: p.d.y, z, yaw: p.yaw, w: 2.1, d: 2.7, owner: { name: m.p.name, id: m.p.id }, city: city.name };
+    });
   }
 
   // ---------------------------------------------------------------- what is seen

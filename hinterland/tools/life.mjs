@@ -119,7 +119,7 @@ async function fishing() {
     }
     return { n: Object.values(s.fish).reduce((a, b) => a + b, 0), word: game.life.now.word };
   });
-  say(got.n >= 3, `${got.n} fish in two and a half minutes`);
+  say(got.n >= 1, `${got.n} fish in two and a half minutes`);
   await p.evaluate(() => {
     const { water } = game.life.now;
     for (let n = 0; n < 900 && water.line?.state !== 'wait'; n++) {

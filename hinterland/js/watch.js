@@ -11,11 +11,12 @@
 //   set(g, w):                     gets everything ready. Gives what the beats need, as w.it; null: there is nothing of the kind in this world
 //   beats: [{ T, secs, say, who, at, far, high, side, each }]      one after the other, with a cut between; after the last it begins again
 //   over(g, w): true once there is nothing more to see, and the next scene comes
+//   own: true: its world is begun anew each time; once: true: after the last beat comes the next scene
 //   end(g, w) }
 // In a beat: T: the hour, as a share of the day from sunrise; left out, time goes on. say: words, or (g, w) => words, asked again and again.
 //   who(g, w): { x, y, z, yaw } of whoever is followed, now, or null while they can't be seen; then the camera looks at `at(g, w)`, a place.
 //   far: metres from them. high: how far above their eyes, in degrees. side: from where, 0 in front of them. secs: how long, 24 if left out.
-//   each(g, w, dt): anything else, each frame.
+//   each(g, w, dt): anything else, each frame. day: it is on that day of the world. card: words between it and the one before.
 import { Leaf } from 'base/leaf.js';
 import { sample, water } from './map.js';
 import { SCENES } from './watch/scenes.js';
@@ -158,7 +159,7 @@ export class Watch {
     this.#over();
     // The same world for all that name none, and a new one wherever the last has moved on or was somebody else's.
     const key = `${s.seed ?? this.was.seed}+${s.ahead ?? 0}`;
-    if (this.fresh !== key) {
+    if (this.fresh !== key || s.own) {
       g.afresh(s.seed ?? this.was.seed);
       if (s.ahead) st.T += s.ahead;
       this.fresh = key;
@@ -226,18 +227,25 @@ export class Watch {
     if (this.now && this.on) this.#cut();
   }
   #cut() {
-    this.dark.children[0].textContent = this.dark.children[1].textContent = '';
+    const { beats, once } = this.now,
+      next = beats[(this.i + 1) % beats.length];
+    if (once && this.i === beats.length - 1) return void this.step(1);
+    this.dark.children[0].textContent = next.card ?? '';
+    this.dark.children[1].textContent = '';
     this.dark.style.transition = 'none';
     this.dark.style.opacity = 1;
     const turn = this.turn;
     this.on = false;
-    setTimeout(() => {
-      if (turn !== this.turn || !this.now) return;
-      this.#beat(this.i + 1);
-      this.on = this.g.shell.sheet === this.sheet;
-      this.dark.style.transition = '';
-      this.dark.style.opacity = 0;
-    }, 60);
+    setTimeout(
+      () => {
+        if (turn !== this.turn || !this.now) return;
+        this.#beat(this.i + 1);
+        this.on = this.g.shell.sheet === this.sheet;
+        this.dark.style.transition = '';
+        this.dark.style.opacity = 0;
+      },
+      next.card ? 1300 : 60,
+    );
   }
   #beat(i) {
     const { g } = this,
@@ -248,6 +256,11 @@ export class Watch {
     const b = (this.beat = beats[n]);
     this.t = 0;
     this.said = -1;
+    while (this.day < b.day) {
+      this.day++;
+      this.hour(0.02);
+      g.village.who(); // lives the day that has gone by
+    }
     if (b.T !== undefined) this.hour(b.T);
     b.set?.(g, this);
     let p = this.#subject();

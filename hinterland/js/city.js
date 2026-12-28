@@ -755,6 +755,8 @@ const at = (r, a, act, o = {}) => ({
   ),
   ...o,
 });
+// How far apart people stand across a street: two of them are narrower than the others.
+const broad = s => (s === 150 || s === 219 ? 3 : 4);
 // Where somebody is during one stretch of the day.
 function spot(m, k, places, from) {
   if (m.role) return office(m, k);
@@ -838,7 +840,7 @@ function spot(m, k, places, from) {
   if (job === 'carrier') {
     const up = k % 2;
     return at(
-      up ? 97 + (h(5) - 0.5) * 6 : 219 - 2 + 3 * h(5),
+      up ? 97 + (h(5) - 0.5) * 6 : 219 - 1.2 + 2.4 * h(5),
       a0 + (h(6) - 0.5) * 0.5,
       up ? 'interact' : 'idle-subtle',
       { street: up ? 97 : 219, gear: GEAR.basket },
@@ -846,7 +848,7 @@ function spot(m, k, places, from) {
   }
   if (job === 'child')
     return at(
-      home.street + (h(5) - 0.5) * 4,
+      home.street + (h(5) - 0.5) * broad(home.street),
       a0 + ((h(6) - 0.5) * 80) / home.street,
       h(7) < 0.3 ? 'sit-ground-idle' : h(7) < 0.5 ? 'dance-simple' : 'idle-subtle',
       { street: home.street },
@@ -860,7 +862,7 @@ function spot(m, k, places, from) {
       S = STREETS[1 + Math.floor(H(1) * 5)],
       A2 = (i & 1 ? (m.pair ?? a0) : a0) + (H(2) - 0.5) * 0.9;
     return at(
-      S + (H(3) - 0.5) * 4,
+      S + (H(3) - 0.5) * broad(S),
       A2 + (s * 0.55) / S,
       (i + Math.floor(k)) & 1 ? 'idle-talking' : 'idle-listening',
       { yaw: out(A2) + (s * Math.PI) / 2, street: S },
@@ -889,7 +891,7 @@ function spot(m, k, places, from) {
     );
   }
   const S = STREETS[Math.floor(h(8) * 6)];
-  return at(S + (h(9) - 0.5) * 4, wander(1.3), h(3) < 0.15 ? 'sit-ground-idle' : stand, {
+  return at(S + (h(9) - 0.5) * broad(S), wander(1.3), h(3) < 0.15 ? 'sit-ground-idle' : stand, {
     street: S,
     yaw: h(5) * TAU,
   });
@@ -897,7 +899,7 @@ function spot(m, k, places, from) {
 // The way from one spot to another by the streets: legs of [r, a] to [r, a], each straight in both. Whoever lives off a street goes by the
 // corners there are on the way to it (`via`, from the street inwards).
 function path(m, A, B) {
-  const off = (m.q(20) - 0.5) * 3.4,
+  const off = (m.q(20) - 0.5) * 2.8,
     W = [[A.r, A.a]];
   let a = A.a;
   // inside a house one goes by its door: out of the one, and into the other

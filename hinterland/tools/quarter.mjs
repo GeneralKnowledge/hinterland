@@ -65,7 +65,7 @@ const got = await p.evaluate(
     out.blocked = 0;
     for (const r of [150, 186, 219])
       for (let a = Math.PI / 2; a < Math.PI; a += 0.004)
-        for (const v of [-2, 0, 2]) {
+        for (const v of r === 186 ? [-3, 0, 3] : [-1.8, 0, 1.8]) {
           const w = c.at,
             x = w.x + Math.cos(a) * (r + v),
             z = w.z + Math.sin(a) * (r + v);
@@ -77,8 +77,10 @@ const got = await p.evaluate(
                   s.planes.every(e => e[0] * (x - t.d.x) + e[1] * 1 + e[2] * (z - t.d.z) < e[3]),
                 ),
               )
-          )
+          ) {
             out.blocked++;
+            (out.by ??= []).push([r + v, +a.toFixed(3)]);
+          }
         }
     // nothing that stands in the streets is in the way of the houses
     out.stuck = c.stand

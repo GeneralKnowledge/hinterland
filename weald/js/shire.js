@@ -861,6 +861,8 @@ export function fenOf(i, j) {
   fens.set(key, f);
   return f;
 }
+// How far the water of the fens stands above the level they were made for, in metres. Whoever has a year sets it (`high` in base/foliage.js).
+export const tide = { y: 0 };
 export const F = { f: null, e: 1e9 }; // the fen that has a say at a place, and how far out from its middle that is: at its own r it ends
 let fi = NaN,
   fj = NaN,

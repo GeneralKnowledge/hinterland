@@ -254,6 +254,7 @@ export function growing(stage) {
     // Hazel: many stems from one root, above a head's height where there is light, seldom under closed oak, never under beech.
     bushes: g({
       ragged: true,
+      sheds: true,
       wants: where((wood, be, fi) => be < 0.97 && fi < 0.97),
       geometry: shrub({ stems: 9, layer: BROAD, size: 0.42 }),
       cell: 16,

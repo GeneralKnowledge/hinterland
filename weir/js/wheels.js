@@ -2,6 +2,7 @@
 //
 //   small   under a brook's bank, its paddles pushed by the stream                 up to 2 m across
 //   over    fed from above by a leat; the weight of the water turns it             as high as the fall, at most 3.5 m
+//   dam     beside a dam, filled at half its height through a notch in the crest   1.2 to 3 m
 //   river   large paddles in a race beside a river                                 up to 5.1 m, as at Greenwich
 //
 // Medieval limits: wood, leather and pegs. A tide mill of the 12th century dug up at Greenwich had a
@@ -14,6 +15,7 @@ const G = 9.81,
 export const KINDS = {
   small: { name: 'a small paddle wheel', most: 2, least: 1.2, share: 0.22, top: 1.5 * HP, wood: 'one oak, two weeks for two carpenters' },
   over: { name: 'an overshot wheel', most: 3.5, least: 1.5, share: 0.62, top: 8 * HP, wood: 'three oaks, two months for four, and the leat' },
+  dam: { name: 'a wheel on a dam', most: 3, least: 1.2, share: 0.5, top: 5 * HP, wood: 'two oaks, a month for three carpenters, and the dam' },
   river: { name: 'a large river wheel', most: 5.1, least: 3, share: 0.25, top: 6 * HP, wood: 'eight oaks, a year for a mill with ten hands' },
 };
 // What needs how much, in watts at the shaft, and how fast its own part goes for one turn of the wheel.
@@ -37,9 +39,9 @@ export class Wheel {
       { r } = this,
       rim = this.spin * r;
     let push = 0;
-    if (this.kind === 'over') {
+    if (this.kind === 'over' || this.kind === 'dam') {
       // buckets fill, ride down half a turn and empty; the faster the rim, the less is in each, and past a point it is thrown out again
-      const most = 0.16 * this.wide * Math.max(0.4, rim), // what the buckets can take at this speed, cubic metres a second
+      const most = (this.kind === 'dam' ? 0.3 : 0.16) * this.wide * Math.max(0.4, rim), // what the buckets can take at this speed, cubic metres a second
         slow = Math.max(this.spin, 0.4 / r);
       push = ((RHO * G * Math.min(q, most) * Math.min(head, 2 * r) * K.share) / slow) * Math.max(0, 1 - (rim / 2.7) ** 2);
     } else {
@@ -61,13 +63,27 @@ export class Wheel {
     this.was = this.on;
     const hold = use / Math.max(0.35, this.spin);
     // what it could give at its best speed, for whoever asks
-    const best = this.kind === 'over' ? RHO * G * q * Math.min(head, 2 * r) * K.share : (0.5 * RHO * Math.min(q / Math.max(0.1, v), this.wide * 0.55) * v ** 3 * K.share) / 0.6;
+    const best = this.kind === 'over' || this.kind === 'dam' ? RHO * G * Math.min(q, 0.45 * this.wide) * Math.min(head, 2 * r) * K.share : (0.5 * RHO * Math.min(q / Math.max(0.1, v), this.wide * 0.55) * v ** 3 * K.share) / 0.6;
     this.watts += (Math.min(K.top, best * Math.max(0, 1 - Math.max(0, drowned - 0.12) * 2.5)) - this.watts) * (1 - Math.exp(-dt / 4));
     const force = push - hold - (this.spin > 0.02 ? drag : Math.min(drag, push));
     this.spin = Math.max(0, this.spin + (force / (this.heavy * r)) * dt);
-    this.spin = Math.min(this.spin, (this.kind === 'over' ? 3.2 : Math.max(0.05, v)) / r);
+    this.spin = Math.min(this.spin, (this.kind === 'over' || this.kind === 'dam' ? 3.2 : Math.max(0.05, v)) / r);
     this.turn += this.spin * dt;
     this.idle = this.spin < 0.05;
+    // why it does no work, in words, for whoever wonders
+    this.why = this.on.length
+      ? ''
+      : drowned > 0.2 + (this.kind === 'river' ? 0.2 : 0)
+        ? 'the water below stands too high and holds it back'
+        : this.kind === 'over' || this.kind === 'dam'
+          ? q < 0.02
+            ? 'no water reaches it'
+            : head < 0.35
+              ? 'the water hardly drops here: a higher dam would drive it'
+              : 'there is too little water for work'
+          : v < 0.5
+            ? 'the water is too still to push it: it needs a stream, or the drop of a dam'
+            : 'the stream only just turns it: a dam would give it strength';
   }
   get rpm() {
     return (this.spin * 60) / 6.2831853;
@@ -75,11 +91,17 @@ export class Wheel {
 }
 // Whether a wheel can stand at a place, how large, and what it could drive: { kind, r, wide, watts, works } or { no }.
 // deep: metres of water, v: how fast, across: how wide the stream is, fall: metres it can be made to drop here.
-export function site({ deep, v, across, fall = 0 }) {
+// dam: true beside a dam; then across is how much runs over it, cubic metres a second.
+export function site({ deep, v, across, fall = 0, dam = false }) {
   if (fall >= KINDS.over.least + 0.3) {
     const r = Math.min(KINDS.over.most, fall - 0.3) / 2,
       q = Math.min(0.35, deep * v * across);
     return able('over', r, 0.9, RHO * G * q * 2 * r * KINDS.over.share);
+  }
+  if (dam) {
+    if (fall < 0.32) return { no: `The water drops only ${Math.round(Math.max(0, fall) * 100)} cm here. Let the pond fill, or raise the dam.` };
+    const r = Math.min(KINDS.dam.most, Math.max(KINDS.dam.least, fall * 1.5)) / 2;
+    return able('dam', r, 1.1, RHO * G * Math.min(0.45, across) * Math.min(fall, 2 * r) * KINDS.dam.share);
   }
   if (deep < 0.16) return { no: 'The water is too shallow. The paddles would scrape the stones.' };
   if (v < 0.55) return { no: 'The water is too slow here to push a wheel round.' };

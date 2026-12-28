@@ -99,7 +99,7 @@ export class Mills {
     m.renderOrder = 1;
     if (moving) m.frustumCulled = false;
     this.stage.put(m, at);
-    if (!moving) this.things.push({ d: { yaw: 0, ...at }, solids: b.solids });
+    if (!moving) this.things.push({ d: { yaw: 0, ...at }, solids: b.solids, mesh: m });
     return m;
   }
   #brook(feed) {
@@ -317,43 +317,95 @@ export class Mills {
     }, this.gateAt, true);
     this.open = 1;
   }
-  // Somebody's own wheel in the stream: at { x, y: its middle, z }, along: which way the water runs.
-  own(site, at, yaw, feed) {
+  // Somebody's own wheel: at { x, y: its middle, z }, yaw: which way the water runs. side: towards which end of the shaft the bank is, reach: how
+  // far off; there a small floor on posts carries what the wheel drives, so that one sees what it is good for.
+  own(site, at, yaw, feed, { side = 1, reach = 1.2, floor = -0.8 } = {}) {
     const wheel = new Wheel({ kind: site.kind, r: site.r, wide: site.wide, feed, work: ['knocker', 'hammer', 'stone'] }),
       h = site.wide / 2 + 0.18,
-      parts = [];
-    const posts = this.#mesh(b => {
+      big = site.watts > 200, // a hammer and stones, or only a clapper
+      z0 = side * (h + reach),
+      far = side * (h + reach + (big ? 2.3 : 0.5)),
+      C = Math.cos(yaw),
+      N = Math.sin(yaw),
+      world = (x, y, z) => ({ x: at.x + x * C + z * N, y: at.y + y, z: at.z - x * N + z * C }),
+      meshes = [];
+    const made = (f, p, moving) => {
+      const m = this.#mesh(f, p, moving);
+      meshes.push(m);
+      if (moving) {
+        m.rotation.order = 'YXZ';
+        m.rotation.y = yaw;
+      }
+      return m;
+    };
+    made(b => {
       for (const s of [-1, 1]) {
         const o = put(b, 0, 0, 0, yaw);
-        o.block(0, -site.r - 0.9, s * h, 0.17, site.r + 1.15, 0.17, w);
-        o.block(0, 0.02, s * h, 0.36, 0.1, 0.2, w);
+        o.block(0, -site.r - 0.9, s * h, 0.17, site.r + 1.0, 0.17, w);
+        o.block(0, -0.2, s * h, 0.36, 0.1, 0.2, w);
       }
+      const o = put(b, 0, 0, 0, yaw);
+      if (site.kind === 'dam') {
+        // the planked notch and the chute out of it
+        const y = site.lip - at.y;
+        o.block(-site.r * 0.62 - 0.35, y - 0.09, 0, site.r * 0.75 + 0.7, 0.07, site.wide + 0.1, w);
+        for (const s of [-1, 1]) o.block(-site.r * 0.62 - 0.35, y - 0.06, s * (site.wide / 2 + 0.06), site.r * 0.75 + 0.7, 0.4, 0.06, w);
+      }
+      if (big) {
+        const m = (z0 + far) / 2;
+        for (let i = 0; i < 8; i++) o.block(0.1, floor - 0.07, m + (i - 3.5) * 0.3, 2.7, 0.07, 0.285, w);
+        for (const x of [-1.1, 1.3]) for (const e of [z0, far]) o.block(x, floor - 2.4, e, 0.15, 2.4, 0.15, w);
+        // the frame under the stones, the anvil, and the hammer's bearing
+        const zs = side * (h + reach + 1.65);
+        for (const x of [-0.55, 0.55]) for (const q of [-0.5, 0.5]) o.block(x, floor, zs + q, 0.11, 0.62 - floor, 0.11, w);
+        o.block(0, 0.58, zs, 1.35, 0.09, 1.25, w);
+        const zh = side * (h + reach + 0.4);
+        o.block(-1.3, floor, zh, 0.36, 0.42, 0.34, w);
+        o.block(-1.3, floor + 0.42, zh, 0.27, 0.13, 0.2, I);
+        for (const s of [-1, 1]) o.block(-0.55, floor, zh + s * 0.16, 0.1, 0.66, 0.08, w);
+        o.block(0.95, floor, zs - side * 0.3, 0.36, 0.42, 0.5, { mat: DAUB, tx: 0.8, tz: 0.8, ...no });
+        o.block(1.0, floor, zs + side * 0.32, 0.38, 0.4, 0.5, { mat: DAUB, tx: 0.8, tz: 0.8, ...no });
+      } else o.block(0.28, -0.75, far - side * 0.12, 0.06, 0.9, 0.16, w);
     }, at);
-    const turn = this.#mesh(b => {
-      wheelShape(b, site.r, site.wide, site.kind);
-      shaft(b, -h - 0.15, h + 0.5, 0.075);
-      for (let i = 0; i < 3; i++) stick(b, [0, 0, h + 0.35], [Math.cos(i * 2.0944) * 0.26, Math.sin(i * 2.0944) * 0.26, h + 0.35], 0.03, w);
+    const turn = made(b => {
+      wheelShape(b, site.r, site.wide, site.kind === 'dam' ? 'over' : site.kind);
+      shaft(b, Math.min(-h - 0.12, far), Math.max(h + 0.12, far), site.kind === 'small' ? 0.075 : 0.1);
+      const cams = side * (big ? h + reach + 0.4 : h + reach + 0.38);
+      for (let i = 0; i < 3; i++) stick(b, [0, 0, cams], [Math.cos(i * 2.0944) * 0.3, Math.sin(i * 2.0944) * 0.3, cams], 0.035, w);
+      if (big) b.ring(0, 0, side * (h + reach + 1.15), 0.42, 0.09, 0.08, { n: 16, gap: 0, ...w });
     }, at, true);
-    turn.rotation.order = 'YXZ';
-    turn.rotation.y = yaw;
-    const m = { wheel, name: 'Your wheel', x: at.x, z: at.z, posts, turn, yours: true };
-    m.move = () => {
-      turn.rotation.z = wheel.turn % 6.2832;
-      const p = Math.floor((wheel.turn * 3) / 6.2832);
-      if (p !== m.beat && wheel.on.includes('knocker')) this.sound('knock', at.x, at.z);
-      m.beat = p;
+    const hammer = big && made(b => {
+          b.block(-0.2, -0.05, 0, 1.55, 0.11, 0.1, w);
+          b.block(-0.75, -0.16, 0, 0.17, 0.28, 0.15, I);
+        }, world(-0.55, floor + 0.6, side * (h + reach + 0.4)), true), // prettier-ignore
+      stone = big && made(b => {
+          b.pillar(0, 0, 0, 0.46, 0.45, 0.15, { mat: STONE, course: 0 });
+          b.pillar(0, 0.1, 0, 0.05, 0.05, 0.5, w);
+          b.block(0.28, 0.15, 0, 0.08, 0.05, 0.08, I);
+        }, world(0, 0.86, side * (h + reach + 1.65)), true); // prettier-ignore
+    if (big)
+      made(b => b.pillar(0, 0, 0, 0.48, 0.48, 0.17, { mat: STONE, course: 0 }), world(0, 0.67, side * (h + reach + 1.65)));
+    const m = { wheel, name: 'Your wheel', x: at.x, z: at.z, meshes, yours: true, notch: site.notch };
+    m.move = dt => {
+      turn.rotation.z = (site.kind === 'dam' ? -1 : 1) * (wheel.turn % 6.2832);
+      const p = ((wheel.turn * 3) / 6.2832) % 1,
+        on = wheel.on.includes('hammer');
+      if (hammer) hammer.rotation.z = on ? -0.4 * (p < 0.72 ? p / 0.72 : Math.max(0, 1 - ((p - 0.72) / 0.12) ** 2)) : 0;
+      if (stone && wheel.on.includes('stone')) stone.rotation.y -= wheel.spin * 5 * dt;
+      if (p < (m.was ?? 0) && (on || wheel.on.includes('knocker'))) this.sound(on ? 'clang' : 'knock', at.x, at.z);
+      m.was = p;
     };
     this.wheels.push(m);
     return m;
   }
   remove(m) {
     this.wheels.splice(this.wheels.indexOf(m), 1);
-    for (const o of [m.posts, m.turn]) {
+    for (const o of m.meshes) {
       const e = [...this.stage.placed].find(p => p.object === o);
       this.stage.take(e);
       o.geometry.dispose();
     }
-    this.things = this.things.filter(t => Math.hypot(t.d.x - m.x, t.d.z - m.z) > 0.01);
+    this.things = this.things.filter(t => !m.meshes.includes(t.mesh));
   }
   update(dt) {
     for (const m of this.wheels) {

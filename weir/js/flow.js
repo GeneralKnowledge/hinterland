@@ -51,6 +51,24 @@ export class Flow {
     this.came += m;
     this.wet(c);
   }
+  // Years go by: what lies above a dam and lower than `level` stands full. from: a square of the pond. Gives how many squares that is; none are
+  // filled if the water would find a way out over the edge.
+  fill(from, level) {
+    const seen = new Set([from]),
+      l = [from];
+    for (let k = 0; k < l.length; k++)
+      for (const o of [l[k] - 1, l[k] + 1, l[k] - this.nx, l[k] + this.nx]) {
+        const i = o % this.nx;
+        if (i < 1 || i > this.nx - 2 || o < this.nx || o >= this.nx * (this.nz - 1)) return 0;
+        if (this.bed[o] < level && !seen.has(o)) (seen.add(o), l.push(o));
+      }
+    for (const c of l) {
+      const m = (level - this.bed[c] - this.h[c]) * this.size ** 2;
+      if (m > 0) this.pour(c, m);
+    }
+    this.deepest = Math.max(this.deepest, ...l.slice(0, 1).map(c => this.h[c]), level - Math.min(...l.map(c => this.bed[c])));
+    return l.length;
+  }
   volume() {
     let v = 0;
     for (const h of this.h) v += h;

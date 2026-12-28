@@ -4,7 +4,7 @@ import { Mason } from 'base/blocks.js';
 import { WOOD, EARTH, STRAW } from 'base/homes.js';
 import { hash } from 'base/random.js';
 
-const MOST = { stick: 3600, log: 700, mud: 700 };
+const MOST = { stick: 7000, log: 900, mud: 1100 };
 export class Sticks {
   constructor(stage, mat, flow, dams) {
     Object.assign(this, { stage, flow, dams, at: { x: 0, y: 0, z: 0 } });
@@ -76,7 +76,7 @@ export class Sticks {
       return;
     }
     // sticks every way, most with their thick end upstream and leaning on the slope below; mud and stones on the pond's side
-    const n = Math.min(26, Math.ceil(o.top * 24));
+    const n = Math.min(46, Math.ceil(o.top * 22));
     for (let i = 0; i < n; i++) {
       const h = (i + r(i)) / n,
         out = (1 - h) * (0.55 + 0.5 * o.top),

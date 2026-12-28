@@ -19,16 +19,20 @@ import { Quality } from 'base/quality.js';
 import { Bench, show } from 'base/bench.js';
 import { Tour } from 'base/tour.js';
 import { smooth } from 'base/random.js';
-import { sample, out, mid, bedAt, riverZ, riverBed, HEAD, FOOT, RIVER, WEIR, MILL, MILL2, RACE2, LEAT } from './land.js';
+import { sample, out, mid, bedAt, riverZ, riverBed, HEAD, FOOT, RIVER, WEIR, MILL, MILL2, RACE2, LEAT, OLD } from './land.js';
 import { valley, passing, feeds, WEATHER } from './valley.js';
 import { Skin } from './skin.js';
 import { Sticks } from './sticks.js';
 import { Mills } from './mills.js';
-import { Dams } from './dams.js';
+import { Dams, NOTCH } from './dams.js';
 import { Beavers } from './beavers.js';
 import { Felled } from './felled.js';
 import { site, WORK } from './wheels.js';
 import { growing, forest } from './grows.js';
+import { Life } from './pools.js';
+import { Leaning, freeOf } from './leaning.js';
+import { Shoal } from './shoal.js';
+import { COATS } from './kinds.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   DAY = 1500,
@@ -53,7 +57,7 @@ const sound = new Sound(),
   body = new Walker(st),
   plants = growing(stage),
   felled = [];
-const grove = forest(stage, TOUCH ? 380 : 560, (x, z) => (felled.some(f => Math.hypot(f[0] - x, f[1] - z) < 0.1) ? 0 : 1)),
+const grove = forest(stage, TOUCH ? 380 : 560, (x, z) => (!freeOf(x, z) || felled.some(f => Math.hypot(f[0] - x, f[1] - z) < 0.1) ? 0 : 1)),
   skies = new Skies(stage, { high: 900 }),
   homes = new Homes(stage, { homes: [], road: () => 99, sample, dry: () => 1 }),
   one = new Traveller(stage, { cloth: [0.085, 0.024, 0.018], dust: [0.1, 0.075, 0.045] }),
@@ -100,7 +104,10 @@ mills = new Mills(stage, homes.mat, feeds(V));
 mills.sound = hear;
 skin = new Skin(stage, flow, V.built);
 sticks = new Sticks(stage, homes.mat, flow, dams);
-const bodies = new Bodies(stage, homes.U, { beaver: [[0x4a2f1b, 0x6e4c30, 0xb7702a, 0x15110e]] }, { h: (x, z) => sample(x, z), many: 8 });
+const bodies = new Bodies(stage, homes.U, { beaver: [[0x4a2f1b, 0x6e4c30, 0xb7702a, 0x15110e]], ...COATS }, { h: (x, z) => sample(x, z), many: { beaver: 24, duck: 40, swan: 14, heron: 3, fish: 4, deer: 6 } });
+const leaning = new Leaning(stage, grove, homes.mat),
+  shoal = new Shoal(stage),
+  leaps = [];
 const colony = () =>
   (beavers = new Beavers({
     flow,
@@ -124,6 +131,35 @@ const colony = () =>
     },
   }));
 colony();
+const life = new Life({
+  flow,
+  ground: (x, z) => sample(x, z),
+  shade: leaning.shade,
+  blocked: (x, z) => {
+    const c = flow.cell(x, z);
+    return dams.at.get(c)?.top > 0.05 || V.built.has(c) || beavers.lodges.some(l => Math.hypot(l.x - x, l.z - z) < 2.3) || mills.wheels.some(m => Math.hypot(m.x - x, m.z - z) < 1.7);
+  },
+  on: (what, x, z, k, yaw) => {
+    const y = flow.level(x, z);
+    if (!Number.isFinite(y)) return;
+    rings.add(x, y, z, what === 'rise' ? 0.7 : 1.3 * k, 0.6, 2.4);
+    if (what === 'leap') leaps.push({ x, y, z, yaw, k, t: 0 });
+    if (what === 'land' || what === 'up') {
+      splash.at(x, y, z, 0.5 * k);
+      hear('slap', x, z);
+    } else if (what !== 'rise') hear('set', x, z);
+  },
+});
+let soaked = 0;
+// Trees that a pond has come up round.
+function soak() {
+  const d = beavers.dam;
+  if (!d?.wide) return;
+  for (const t of grove.about(d.at.x, d.at.z - 34, 62)) if (flow.h[flow.cell(t.x, t.z)] > 0.4) {
+      trees.drown(t);
+      felled.push([t.x, t.z]);
+    } // prettier-ignore
+}
 // The river goes on past where it is reckoned, and the spring comes down over the rocks.
 const beyond = [-1, 1].map(s => {
   const l = [];
@@ -182,12 +218,17 @@ function water(dt) {
     beavers.update(t, st.fast ? null : { x: st.x, z: st.z, still: Math.hypot(body.vx, body.vz) < 0.4 });
     left -= t;
   }
+  life.update(Math.min(0.1, dt), { x: st.x, z: st.z, still: Math.hypot(body.vx, body.vz) < 0.4 });
+  if ((soaked -= dt * k) < 0) {
+    soaked = 60;
+    soak();
+  }
   trees.update(dt * Math.min(4, k), beavers.logs);
   mills.update(dt * Math.min(4, k));
   const carried = [];
   for (const b of beavers.list)
     if (b.load) carried.push({ x: b.x - Math.sin(b.yaw) * 0.42, y: b.y + 0.2 * b.size, z: b.z - Math.cos(b.yaw) * 0.42, yaw: b.yaw + 1.35 });
-  sticks.update(beavers.lodge ? [beavers.lodge] : [], carried);
+  sticks.update(beavers.lodges, carried);
   bodies.draw(
     beavers.list.map(b => ({
       kind: 'beaver',
@@ -202,8 +243,24 @@ function water(dt) {
       tail: b.tail,
       tip: b.mood === 'gnaw' ? 0.75 : 0,
       seed: b.id,
-    })),
-  );
+    })).concat(
+      life.birds.filter(b => b.mood !== 'wait').map(b => ({
+        kind: b.kind, coat: b.coat, x: b.x, z: b.z, yaw: b.yaw, size: b.size, step: b.step, v: b.v, seed: b.id,
+        y: b.y + (b.mood === 'be' && b.kind !== 'heron' ? 0.008 * Math.sin(clock * 1.7 + b.id * 20) - 0.02 : 0),
+        low: b.low, tip: b.kind === 'duck' ? -1.35 * b.tip : 0, fold: b.fold, flap: 0.75, rise: 0.12, beat: clock * (b.kind === 'duck' ? 26 : 9) + b.id * 9,
+        look: b.mood === 'be' ? 0.5 * Math.sin(clock * 0.23 + b.id * 30) : 0,
+      })),
+      life.deer,
+      leaps.map(l => ({ kind: 'fish', x: l.x - Math.sin(l.yaw) * l.t * 0.9, z: l.z - Math.cos(l.yaw) * l.t * 0.9, y: l.y + 2.4 * l.t - 4.9 * l.t * l.t, yaw: l.yaw, size: 1 + l.k * 0.5, step: 0, v: 0, low: 0, climb: true, tip: 1.1 - 4.4 * l.t, swing: 0 })),
+    ),
+  ); // prettier-ignore
+  for (const l of [...leaps])
+    if ((l.t += dt) > 0.5) {
+      leaps.splice(leaps.indexOf(l), 1);
+      rings.add(l.x - Math.sin(l.yaw) * 0.45, l.y, l.z - Math.cos(l.yaw) * 0.45, 1.2, 0.8, 2.2);
+      hear('set', l.x, l.z);
+    }
+  shoal.draw(life.fish, (x, z) => flow.level(x, z), clock);
   if ((told -= dt) < 0) {
     told = 0.5;
     for (const b of beavers.list)
@@ -308,30 +365,48 @@ function breakDam() {
   say(d.kind === 'stick' ? 'You tear a hole in the dam. Somebody will hear the water run.' : 'The logs go, and the water after them.', 5);
   return n;
 }
-function wheelHere() {
-  const mine = mills.wheels.find(m => m.yours && Math.hypot(m.x - st.x, m.z - st.z) < 5);
-  if (mine) {
-    mills.remove(mine);
-    return offers();
-  }
-  const n = nearWater();
-  if (!n) return say('Stand by the water and look at it.');
-  if (mills.wheels.filter(m => m.yours).length > 5) return say('That is enough wheels for one brook.');
-  // the best square within reach: a carpenter would look for it as well
-  let best = null,
-    most = 0;
-  for (let a = -3; a <= 3; a++)
-    for (let b = -3; b <= 3; b++) {
-      const c = n[2] + a + b * flow.nx,
-        v = Math.hypot(...flow.speed(c)),
-        k = Math.min(flow.h[c], 0.5) * v ** 3;
-      if (flow.h[c] > 0.14 && !dams.at.get(c)?.top && !V.built.has(c) && k > most) {
-        most = k;
-        best = c;
-      }
+// What a wheel would do here: the plan of one, or { no: why not }. On a dam it is set below the crest, anywhere else where the stream is strongest.
+function wheelPlan() {
+  const n = nearWater(),
+    [fx, fz] = n ?? front(1.5),
+    d = dams.near(fx, fz, 4.5);
+  if (d?.kind === 'stick') return { no: 'This dam is theirs. They would only build it up again.' };
+  if (d) {
+    // two squares side by side, near where one looks, over the bed of the stream
+    let best = null,
+      least = 1e9;
+    for (const c of d.row) {
+      const o = dams.at.get(c),
+        o2 = dams.at.get(c + 1);
+      if (!(o?.top > 0.3) || !(o2?.top > 0.3) || o.firm || o2.firm) continue;
+      const [x, z] = flow.at(c),
+        s = Math.hypot(x + 0.375 - fx, z - fz) + 2.5 * (flow.ground[c] - flow.ground[d.row.reduce((a, b) => (flow.ground[b] < flow.ground[a] ? b : a))]);
+      if (s < least) ((least = s), (best = c));
     }
-  const c = best ?? n[2],
-    [vx, vz] = flow.speed(c),
+    if (best === null) return { no: 'There is no room for a wheel on this dam.' };
+    const nx = flow.nx,
+      up = best - 2 * nx,
+      low = best + 4 * nx,
+      yUp = flow.bed[up] + flow.h[up],
+      yLow = Math.max(flow.bed[low] + flow.h[low], flow.ground[best + 2 * nx] + 0.12),
+      over = d.row.reduce((q, c) => q + Math.max(0, flow.qz[c + nx]) * flow.size, 0),
+      s = site({ dam: true, fall: yUp - yLow, across: Math.max(over, 0.55 * passing(flow, flow.at(best)[1] - 6)) });
+    if (s.no) return s;
+    const [x, z] = flow.at(best);
+    return { s: { ...s, notch: [best, best + 1], lip: d.crest - NOTCH }, x: x + 0.375, z: z + 0.45 + s.r, y: yLow + s.r - 0.06, vx: 0, vz: 1, up, low, dam: d };
+  }
+  if (!n) return { no: 'Stand by the water and look at it.' };
+  let c = n[2],
+    most = 0;
+  // the best square within reach: a carpenter would look for it as well
+  for (let a = -5; a <= 5; a++)
+    for (let b = -5; b <= 5; b++) {
+      const o = n[2] + a + b * flow.nx,
+        v = Math.hypot(...flow.speed(o)),
+        k = Math.min(flow.h[o], 0.5) * v ** 3;
+      if (flow.h[o] > 0.16 && !dams.at.get(o)?.top && !V.built.has(o) && k > most) ((most = k), (c = o));
+    }
+  const [vx, vz] = flow.speed(c),
     v = Math.hypot(vx, vz);
   let wide = 0;
   for (const s of [-1, 1])
@@ -342,21 +417,95 @@ function wheelHere() {
       wide += 0.75;
     }
   const s = site({ deep: flow.h[c], v, across: wide });
-  if (s.no) return say(s.no, 7);
+  if (s.no) return { no: v < 0.55 ? 'The water is too still here to push a wheel. Find where it runs, or build a dam and stand beside it.' : s.no };
   const [x, z] = flow.at(c);
-  if (mills.wheels.some(m => Math.hypot(m.x - x, m.z - z) < 3.4)) return say('There is a wheel here already.');
-  mills.own(s, { x, y: flow.ground[c] + 0.08 + s.r, z }, Math.atan2(-vz, vx), () => {
-    const u = Math.hypot(...flow.speed(c)),
-      h = flow.h[c];
-    return { q: u * Math.min(h, 0.6) * s.wide, v: u, head: 0, drowned: Math.max(0, h - s.r * 0.9) };
-  });
+  return { s, x, z, y: flow.ground[c] + 0.08 + s.r, vx, vz, c };
+}
+// One ready made, to see how it goes: a dam of logs with its pond full and a wheel on it. Goes to it.
+function example() {
+  const z = 40,
+    seen = () => ((m = mills.wheels.find(w => w.yours && Math.abs(w.z - z) < 8)) => m && visit(facing(m.x + 5, m.z + 4.5, m.x, m.z, -0.15)))();
+  if (mills.wheels.some(w => w.yours && Math.abs(w.z - z) < 8)) return seen();
+  visit(facing(mid(z) + 4, z + 4, mid(z), z, -0.15));
+  let d = dams.near(mid(z), z, 5);
+  if (!d) {
+    const p = dams.plan(mid(z), z);
+    if (p.no) return say(p.no, 8);
+    d = dams.lay('log', p.row, p.crest);
+  }
+  for (const c of d.row) if (dams.short(c) > 0) dams.raise(c, dams.short(c));
+  pass(240);
+  visit(facing(mid(z) + 4, z + 4, mid(z), z, -0.15));
+  wheelHere();
+  pass(30);
+  seen();
+}
+const DOES = { knocker: 'a clapper that scares birds', hammer: 'a hammer', stone: 'a hammer and a millstone', fulling: 'a hammer', saw: 'a hammer and a millstone' };
+const strength = w => {
+  const hp = w / 745.7;
+  return hp < 0.1 ? 'less than a tenth of a horse' : hp < 0.95 ? `${hp.toFixed(1)} of a horse` : `${hp.toFixed(1)} horses`;
+};
+function wheelHere() {
+  const mine = mills.wheels.find(m => m.yours && Math.hypot(m.x - st.x, m.z - st.z) < 5);
+  if (mine) {
+    for (const c of mine.notch ?? []) {
+      const o = dams.at.get(c);
+      if (o) ((o.firm = false), building.some(b => b.d === o.dam) || building.push({ d: o.dam, wait: 0 }));
+    }
+    mills.remove(mine);
+    stage.dirty();
+    return offers();
+  }
+  if (mills.wheels.filter(m => m.yours).length > 5) return say('That is enough wheels for one brook.');
+  const p = wheelPlan();
+  if (p.no) return say(p.no, 8);
+  if (mills.wheels.some(m => Math.hypot(m.x - p.x, m.z - p.z) < 3.4)) return say('There is a wheel here already.');
+  const { s, x, y, z, vx, vz } = p,
+    yaw = Math.atan2(-vz, vx),
+    // towards which bank, and how far off that is
+    ax = [Math.sin(yaw), Math.cos(yaw)],
+    dry = k => {
+      for (let q = 0.6; q < 8; q += 0.4) if (!(flow.h[flow.cell(x + ax[0] * k * q, z + ax[1] * k * q)] > 0.1)) return q;
+      return 9;
+    },
+    side = dry(1) < dry(-1) ? 1 : -1,
+    reach = Math.max(0.7, Math.min(4.5, dry(side) - s.wide / 2)),
+    e = s.wide / 2 + 0.2 + reach + 1.2,
+    floor = Math.max(-0.85, sample(x + ax[0] * side * e, z + ax[1] * side * e) + 0.12 - y);
+  if (s.notch) {
+    for (const c of s.notch) {
+      dams.at.get(c).firm = true;
+      dams.raise(c, dams.short(c));
+    }
+  }
+  const foot = y - s.r;
+  mills.own(
+    s,
+    { x, y, z },
+    yaw,
+    s.notch
+      ? () => {
+          const o = s.notch.reduce((q, c) => q + Math.max(0, flow.qz[c + flow.nx]) * flow.size, 0),
+            a = flow.bed[p.up] + flow.h[p.up],
+            b = flow.bed[p.low] + flow.h[p.low];
+          return { q: o, v: 1, head: Math.max(0, a - Math.max(b, foot)), drowned: Math.max(0, b - foot - 0.1) };
+        }
+      : () => {
+          const u = Math.hypot(...flow.speed(p.c)),
+            h = flow.h[p.c];
+          return { q: u * Math.min(h, 0.6) * s.wide, v: u, head: 0, drowned: Math.max(0, h - s.r * 0.9) };
+        },
+    { side, reach, floor: Math.min(floor, -0.45) },
+  );
   stage.dirty();
   hear('knock', x, z);
-  const best2 = s.works.at(-1),
-    hp = s.watts / 745.7;
   say(
-    `${s.kind === 'river' ? 'A large wheel' : 'A small wheel'}, ${(s.r * 2).toFixed(1)} m across. The water gives it ${hp < 0.1 ? 'less than a tenth of a horse' : hp < 0.95 ? `${hp.toFixed(1)} of a horse` : `the strength of ${hp.toFixed(1)} horses`}: ${best2 ? `enough for ${WORK[best2].name}.` : 'it turns, and that is all.'}`,
-    8,
+    s.notch
+      ? `A wheel on the dam. The water drops ${(p.s.r ? flow.bed[p.up] + flow.h[p.up] - foot : 0).toFixed(1)} m on to it: ${strength(s.watts)}, enough for ${DOES[s.works.at(-1)] ?? 'nothing yet'}.`
+      : s.watts > 300
+        ? `The stream gives this wheel ${strength(s.watts)}, enough for ${DOES[s.works.at(-1)]}.`
+        : `The stream gives this wheel ${strength(s.watts)}: enough for ${DOES[s.works.at(-1)] ?? 'turning, and no more'}. For real work, build a dam and set a wheel on it.`,
+    9,
   );
 }
 function sluice() {
@@ -385,12 +534,25 @@ function gauge() {
     big = mills.wheels[1],
     near = mills.wheels.filter(w => Math.hypot(w.x - st.x, w.z - st.z) < 45),
     doing = w =>
-      w.wheel.idle ? 'stands still' : `${w.wheel.rpm.toFixed(0)} turns a minute${w.wheel.on.length ? `, ${w.wheel.on.map(k => ({ stone: 'grinding', hammer: 'hammering', saw: 'sawing', fulling: 'fulling cloth', knocker: 'knocking' })[k]).join(', ')}` : ', too weak to work'}`,
+      w.wheel.idle ? `stands still, ${w === m && !mills.open ? 'the leat is shut' : w.wheel.why || 'getting going'}` : `${w.wheel.rpm.toFixed(0)} turns a minute${w.wheel.on.length ? `, ${w.wheel.on.map(k => ({ stone: 'grinding', hammer: 'hammering', saw: 'sawing', fulling: 'fulling cloth', knocker: 'clapping' })[k]).join(', ')}` : `, but ${w.wheel.why || 'getting going'}`}`,
     c = nearWater()?.[2],
     lines = [`Brook ${litres(passing(flow, Math.max(HEAD + 6, Math.min(FOOT - 8, st.z))))} here, ${litres(flow.sources[0].rate)} from the spring`];
   if (c) lines.push(`${(flow.h[c] * 100).toFixed(0)} cm deep, ${Math.hypot(...flow.speed(c)).toFixed(1)} m/s`);
-  if (Math.abs(st.z + 60) < 75) lines.push(`Beavers: ${beavers.news.toLowerCase()}${beavers.dam && beavers.built < 0.93 ? `, ${Math.round(beavers.built * 100)}%` : ''}`);
+  if (Math.abs(st.z + 60) < 85) lines.push(`Beavers: ${beavers.news.toLowerCase()}${beavers.dam && beavers.built < 0.93 ? `, ${Math.round(beavers.built * 100)}%` : ''}`);
+  near.sort((a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z));
   for (const w of near.slice(0, 2)) lines.push(`${w.name}: ${doing(w)}`);
+  if (nearWater() && !near.some(w => Math.hypot(w.x - st.x, w.z - st.z) < 5)) {
+    const p = wheelPlan();
+    lines.push(p.no ? `A wheel here: no. ${p.no}` : `A wheel ${p.s.notch ? 'on this dam' : 'here'} would drive ${DOES[p.s.works.at(-1)] ?? 'nothing'}`);
+  }
+  const at = life.pool(st);
+  if (at && Math.hypot(at.x - st.x, at.z - st.z) < 12 + Math.sqrt(at.area)) {
+    const n = {};
+    for (const b of life.birds) if (life.pool(b) === at) n[b.child ? 'young' : b.kind] = (n[b.child ? 'young' : b.kind] ?? 0) + 1;
+    const f = life.fish.filter(o => life.pool(o) === at).length,
+      some = (k, one, more) => (n[k] ? `, ${n[k]} ${n[k] === 1 ? one : more}` : '');
+    lines.push(`Quiet water, ${at.area.toFixed(0)} m², ${at.most.toFixed(1)} m deep: ${f} fish${some('duck', 'duck', 'ducks')}${some('swan', 'swan', 'swans')}${some('heron', 'heron', 'herons')}${some('young', 'young one', 'young ones')}`);
+  }
   if (st.fast) lines.push(`Time runs ${HURRY} times as fast`);
   box.textContent = lines.join('\n');
   return { m, big };
@@ -400,10 +562,10 @@ function gauge() {
 const top = (x, z) => {
     const h = sample(x, z),
       o = dams.at.get(flow.cell(x, z));
-    return o?.top > 0.1 ? Math.max(h, flow.ground[flow.cell(x, z)] + o.top) : h;
+    return Math.max(h, o?.top > 0.1 ? flow.ground[flow.cell(x, z)] + o.top : h, leaning.top(x, z, st.y));
   },
   ground = { h: top, rock: () => Math.max(0, out.rock) },
-  walls = (x, z, r) => mills.things.filter(t => Math.hypot(t.d.x - x, t.d.z - z) < r + 14),
+  walls = (x, z, r) => [...mills.things.filter(t => Math.hypot(t.d.x - x, t.d.z - z) < r + 14), ...leaning.solids.filter(t => Math.hypot(t.d.x - x, t.d.z - z) < r + 2)],
   around = r => grove.around(st.x, st.z, r + 2).concat(walls(st.x, st.z, r));
 function onStep({ stone, rock, up, jog, side }) {
   const wet = flow.level(st.x, st.z) > st.y - 0.02;
@@ -564,14 +726,22 @@ function pass(secs) {
   trees.update(9, beavers.logs, secs);
   trees.update(9, beavers.logs, 0);
   for (let i = 0; i < 300; i++) mills.update(0.1);
+  soak();
+  life.survey(true);
   skin.update();
   sticks.stale = true;
 }
+// Years: the family, the dam and the pond as they would be by then.
+function years(n) {
+  beavers.years(n);
+  for (let i = 0; i < 3; i++) trees.update(9, [], 999);
+  pass(40);
+}
 // The valley as it was: no dams, no beavers' work, the trees back.
 function afresh() {
+  for (const m of mills.wheels.filter(m => m.yours)) mills.remove(m);
   for (const d of [...dams.list]) dams.remove(d);
   building = [];
-  for (const m of mills.wheels.filter(m => m.yours)) mills.remove(m);
   trees.clear();
   const cut = felled.splice(0);
   if (cut.length) grove.renew(mid(-60), -60, 140);
@@ -584,12 +754,17 @@ const facing = (x, z, tx, tz, pitch = -0.08) => ({ x, z, yaw: Math.atan2(x - tx,
 const STOPS = [
   ['Where the brook begins', () => facing(mid(-108) + 5, -106, mid(-124), -128, 0.05)],
   ['Where the beavers live', () => HOME],
+  ['The old bend, a quiet pond', () => facing(OLD.x + 13, OLD.z + 9, OLD.x, OLD.z - 1, -0.14)],
+  ['A tree one can cross by', () => ((t = leaning.list.find(o => o.across && o.z > -20)) => facing(t.x - t.dx * 4, t.z + 5.5, t.x + t.dx * 4, t.z, -0.1))()],
   ['The spillway and the leat', () => facing(mid(38) - 6, 50, mid(38) + 2, 38)],
   ['The mill by the brook', () => facing(MILL.brook - 2.5, 61, MILL.wheel.x, 65.5)],
   ['The large mill on the river', () => facing(MILL2.x - 15, RACE2.z0 - 5, MILL2.x - 1, RACE2.z - 0.5)],
 ];
 const beaverSpot = () => {
-  const d = beavers.dam?.at;
+  const d = beavers.dam?.at,
+    w = beavers.dam?.wide;
+  // a great one is seen from the bank, over the length of it
+  if (w > 9) return facing(d.x + w + 1.5, d.z + 6, d.x - w * 0.4, d.z - 14, -0.13);
   return d ? facing(d.x + 7.5, d.z + 9.5, d.x - 1, d.z - 2, -0.12) : HOME;
 };
 
@@ -598,9 +773,9 @@ const shell = new Shell({
   title: 'Weir',
   line: 'Put something in its way, and see where it goes.',
   touchHow:
-    'Left thumb walks, right thumb looks. By the water you can build a dam, raise it, break it, or set a wheel. Faster makes ponds fill and beavers work while you watch. Above shows the valley from the air.',
+    'Left thumb walks, right thumb looks. By the water you can build a dam, raise it, break it, or set a wheel; a wheel on a dam does real work. Faster makes ponds fill and beavers work while you watch. Above shows the valley from the air.',
   keysHow:
-    'W A S D to walk, Shift to go faster. E builds a dam or raises it, B breaks it, R sets a wheel, H hurries time, G looks from above. Escape pauses.',
+    'W A S D to walk, Shift to go faster. E builds a dam or raises it, B breaks it, R sets a wheel (on a dam it does real work), H hurries time, G looks from above. Escape pauses.',
   rest: false,
   look: (dx, dy) => {
     looked = 0;
@@ -624,7 +799,7 @@ const shell = new Shell({
   extras: [
     {
       label: 'Go to',
-      buttons: [...STOPS.map(([n, f]) => [n, () => shell.blink(() => visit(f()))]), ["The beavers' dam", () => shell.blink(() => visit(beaverSpot()))]],
+      buttons: [...STOPS.map(([n, f]) => [n, () => shell.blink(() => visit(f()))]), ['A dam with a wheel, ready made', () => shell.blink(example)], ["The beavers' dam", () => shell.blink(() => visit(beaverSpot()))]],
     },
     {
       label: 'What comes down the brook',
@@ -640,6 +815,7 @@ const shell = new Shell({
       buttons: [
         ['Ten minutes', () => shell.blink(() => (pass(600), settle()))],
         ['Half an hour: the beavers build', () => shell.blink(() => (pass(1800), settle()))],
+        ['Ten years: the great dam', () => shell.blink(() => (years(10), visit(beaverSpot())))],
         ['Put the valley back as it was', () => shell.blink(() => (afresh(), pass(240), visit(HOME)))],
       ],
     },
@@ -703,14 +879,16 @@ const scene = (name, at, T, more = () => {}) => ({
 });
 const scenes = [
   scene('The brook', () => HOME, 0.1),
-  scene('The mill by the brook', STOPS[3][1], 0.14),
-  scene('The large mill on the river', STOPS[4][1], 0.12),
+  scene('The mill by the brook', STOPS[5][1], 0.14),
+  scene('The large mill on the river', STOPS[6][1], 0.12),
   scene("The beavers' pond", beaverSpot, 0.16, () => beavers.built < 0.9 && !window.QUICK && pass(1500)),
   scene('From above, in a hurry', beaverSpot, 0.2, () => {
     above(true);
     st.fast = true;
   }),
-  scene('A flood', STOPS[2][1], 0.3, () => (weather('storm'), pass(60))),
+  scene('The old bend, with ducks', STOPS[2][1], 0.18, () => life.survey(true)),
+  scene('The great dam', beaverSpot, 0.2, () => (beavers.dam?.wide ?? 0) < 9 && !window.QUICK && years(10)),
+  scene('A flood', STOPS[4][1], 0.3, () => (weather('storm'), pass(60))),
 ];
 const keep = () => {
   const was = { ...st };
@@ -732,7 +910,7 @@ const bench = new Bench({ stage, scenes, update, draw, keep }),
 window.game = {
   bench, tester, st, stage, U, eye, body, shell, flow, dams, mills, skin, sticks, trees, grove, quality, skies, V, STOPS, HOME, sample, out,
   get beavers() { return beavers; },
-  visit, pass, weather, above, afresh, buildDam, breakDam, wheelHere, sluice, build, update, draw, settle, beaverSpot, mid, facing, box,
+  visit, pass, weather, above, afresh, buildDam, breakDam, wheelHere, sluice, build, update, draw, settle, beaverSpot, mid, facing, box, life, leaning, years, wheelPlan, example, walk, gauge,
   set: o => {
     Object.assign(st, o);
     if (o.y === undefined) st.y = top(st.x, st.z);
@@ -760,6 +938,7 @@ async function begin() {
   quality.push();
   await programs;
   visit({ x: st.x, z: st.z, yaw: st.yaw, pitch: st.pitch });
+  life.survey(true);
   // the trees have to stand before the beavers look round
   grove.update(true);
   stage.mark('first picture');

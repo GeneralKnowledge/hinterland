@@ -28,7 +28,7 @@ function stripped(g, keep) {
 const UP = new THREE.Vector3(0, 1, 0);
 export class Felled {
   constructor(stage, grove, mat, sound) {
-    Object.assign(this, { stage, grove, sound, down: [], cut: [], stumps: [] });
+    Object.assign(this, { stage, grove, sound, down: [], cut: [], dead: [] });
     const b = new Mason(0.6);
     b.pillar(0, -0.3, 0, 1, 0.9, 0.55, { mat: WOOD, course: 0 });
     b.pillar(0, 0.25, 0, 0.9, 0.12, 0.3, { mat: STRAW, course: 0 });
@@ -61,6 +61,16 @@ export class Felled {
     this.down.push({ m, e, at, t, n, old: 0, g: m.geometry, keep: 1, a: 0.02, v: 0.05, dir: Math.atan2(to.x - t.x, to.z - t.z) });
     return n;
   }
+  // The pond has come up round one: it dies on its feet, and stands there grey for years.
+  drown(t) {
+    if (this.dead.length > 27) return;
+    this.grove.take(t);
+    this.cut.push([t.x, t.z]);
+    const m = this.grove.single(t);
+    m.geometry = stripped(m.geometry, 0);
+    m.rotation.y = t.yaw;
+    this.dead.push(this.stage.put(m, { x: t.x, y: t.y, z: t.z }));
+  }
   // What the beavers have taken of it by now. logs: theirs.
   // old: how much time has gone by for the leaves, where that is more than was drawn.
   update(dt, logs, old = dt) {
@@ -85,6 +95,8 @@ export class Felled {
   }
   clear() {
     for (const f of this.down) this.stage.take(f.e);
+    for (const e of this.dead) this.stage.take(e);
+    this.dead.length = 0;
     this.down.length = 0;
     this.cut.length = 0;
     this.mesh.count = 0;

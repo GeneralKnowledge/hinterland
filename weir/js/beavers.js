@@ -7,6 +7,10 @@ import { SIZE, mid, bedAt } from './land.js';
 const HIGH = 0.95, // of a dam over the bed in the middle
   LOAD = 0.15, // metres one load raises one square of the dam
   REACH = 48, // how far from the water they go for wood: most stay within 30 m, few go beyond 60
+  // A family that does well makes its dam higher and longer every year. The largest known is about 850 m long; high ones stand over
+  // four metres. Here the valley's sides are the end of it.
+  MOST = { high: 2.7, long: 58, homes: 3, family: 7 },
+  YEAR = 170, // seconds of the brook's time in which a year of theirs passes
   SWIM = 0.24; // from this depth on they float
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -21,11 +25,29 @@ export class Beavers {
     });
     this.dam = null;
     this.logs = []; // felled trees with wood still on them: { x, z, left }
-    this.lodge = null; // { x, z, y, done: 0..1 }
+    this.lodges = []; // { x, z, y, done: 0..1 }, the first the oldest
+    this.age = 0; // years since the first dam held
+    this.year = 0;
+    this.ids = many;
     this.sites = null;
     this.seen = null;
     this.scare = null;
     this.news = 'Looking for a place to live';
+  }
+  get lodge() {
+    return this.lodges[0] ?? null;
+  }
+  get old() {
+    return this.list.filter(b => b.size > 0.9).length;
+  }
+  // How much there is still to eat within reach of the water.
+  get food() {
+    const at = this.dam?.at;
+    return at ? this.trees(at.x, at.z - 20, this.reach).length : 0;
+  }
+  // They go no further from the water than they dare, but a wider pond brings the water nearer to more trees.
+  get reach() {
+    return REACH + (this.dam?.wide ?? 0);
   }
   // Every place along the brook, weighed: the best first.
   survey() {
@@ -105,6 +127,85 @@ export class Beavers {
       }
     }
     this.logs = this.logs.filter(l => l.left > 0);
+    if (this.dam?.done && this.lodge?.done >= 1 && (this.year += dt) > YEAR) {
+      this.year = 0;
+      this.#spring();
+    }
+  }
+  // A year has gone well: young are born, last year's are a size larger, and the dam is to be higher.
+  #spring() {
+    this.age++;
+    for (const b of this.list) b.size = Math.min(1, b.size + 0.2);
+    const food = this.food,
+      room = this.lodges.filter(l => l.done >= 1).length * MOST.family;
+    let born = 0;
+    if (food > 10)
+      for (let i = 0; i < Math.min(4, 2 + Math.floor(this.rand() * 3), room - this.list.length); i++) {
+        const o = this.lodges[this.lodges.length - 1];
+        this.list.push({ id: this.ids++, x: o.x + this.rand(), z: o.z + 1.6, y: 0, yaw: this.rand() * 6, v: 0, step: 0, mood: 'rest', wait: 5 + 20 * this.rand(), size: 0.42, load: 0, under: 0, tail: 0 }); // prettier-ignore
+        born++;
+      }
+    // too many for one house: some of the grown ones begin another
+    if (this.list.length >= room && this.lodges.length < MOST.homes) {
+      const l = this.#home();
+      if (l) this.lodges.push(l);
+    }
+    const more = food > 6 && this.#higher(0.16 + 0.035 * Math.min(6, this.old));
+    this.news = food <= 6 ? 'They have eaten the wood bare. The family stays as it is' : `Year ${this.age}: ${born ? `${born} young ones` : 'no young'}, ${this.list.length} beavers${more ? ', and the dam is to be higher' : ''}`; // prettier-ignore
+  }
+  // The same dam, by so much higher, as far out to the sides as it then has to go.
+  #higher(by) {
+    const d = this.dam,
+      f = this.flow,
+      base = f.ground[f.cell(d.at.x, d.at.z)],
+      crest = Math.min(base + MOST.high, d.crest + by);
+    if (crest < d.crest + 0.05) return false;
+    const row = this.dams.line(d.at.x, d.at.z, crest, 1.1, MOST.long);
+    if (!row || this.dams.list.some(o => o !== d && o.row.some(c => row.includes(c)))) return false;
+    // never so high that the water would stand over the rocks at the head of the valley
+    if (crest > bedAt(-116) + 2.1) return false;
+    this.dams.extend(d, row, crest);
+    d.done = false;
+    const xs = row.map(c => f.at(c)[0]);
+    d.wide = (Math.max(...xs) - Math.min(...xs)) / 2;
+    d.long = d.wide * 2;
+    // a house whose floor gets wet is built up
+    for (const l of this.lodges) l.y = Math.max(l.y, crest - 0.6);
+    return true;
+  }
+  // Years nobody sees: what would be built in them stands, the pond is full, and the trees are down. fell as ever.
+  years(n) {
+    if (!this.#settle()) return;
+    const d = this.dam,
+      f = this.flow,
+      finish = () => {
+        for (const c of d.row) if (this.dams.short(c) > 0.02) this.dams.raise(c, this.dams.short(c));
+        d.done = true;
+        const above = f.cell(d.at.x, d.at.z - 2.5);
+        f.fill(above, d.crest - 0.02);
+        if (!this.lodge) {
+          const l = this.#home();
+          if (l) this.lodges.push(l);
+        }
+        for (const l of this.lodges) l.done = 1;
+      };
+    finish();
+    for (let k = 0; k < n; k++) {
+      this.year = 0;
+      this.#spring();
+      const was = this.rand;
+      for (let t = 0; t < 1 + this.old / 2; t++) {
+        const w = this.#wood({ x: d.at.x, z: d.at.z - 10, id: -1 });
+        if (!w?.tree) break;
+        this.fell(w.tree, { x: mid(w.tree.z), z: w.tree.z });
+        w.tree.gone = true;
+      }
+      this.rand = was;
+      finish();
+    }
+    this.logs = [];
+    for (const b of this.list) Object.assign(b, { ...this.#pool(), mood: 'rest', wait: 10 + 30 * this.rand(), goal: null, log: null, tree: null, load: 0, spot: null }); // prettier-ignore
+    this.news = `After ${this.age} years: ${this.list.length} beavers, ${this.lodges.length === 1 ? 'one lodge' : `${this.lodges.length} lodges`}`;
   }
   #go(b, to, dt, near = 0.5) {
     const d = Math.hypot(to.x - b.x, to.z - b.z),
@@ -167,7 +268,7 @@ export class Beavers {
         b.v = 0;
         if (!this.dam && !this.#settle()) return void (b.mood = 'rest');
         const c = this.gap(this.dam),
-          home = this.dam.done && !(this.lodge?.done >= 1);
+          home = this.dam.done && (!this.lodge || this.lodges.some(l => l.done < 1));
         if (c === null && !home) return void Object.assign(b, { mood: 'rest', wait: 12 + 20 * this.rand(), goal: this.#pool() });
         // the nearest wood that is lying about, or else a tree
         const at = this.#wood(b);
@@ -216,10 +317,14 @@ export class Beavers {
             const [x, z] = this.flow.at(c);
             b.spot = { x, z: z - 0.7 }; // from the pond's side
           } else if (this.dam.done) {
-            this.lodge ??= this.#home();
-            if (!this.lodge) return void Object.assign(b, { mood: 'rest', load: 0, wait: 10 });
+            if (!this.lodge) {
+              const l = this.#home();
+              if (l) this.lodges.push(l);
+            }
+            const l = this.lodges.find(o => o.done < 1);
+            if (!l) return void Object.assign(b, { mood: 'rest', load: 0, wait: 10 });
             const a = this.rand() * 6.283;
-            b.spot = { x: this.lodge.x + Math.cos(a) * 1.5, z: this.lodge.z + Math.sin(a) * 1.5 };
+            b.spot = { x: l.x + Math.cos(a) * 1.5, z: l.z + Math.sin(a) * 1.5 };
           } else return void Object.assign(b, { mood: 'rest', load: 0, wait: 6 });
         }
         if (!this.#go(b, b.spot, dt, 0.5)) return;
@@ -233,8 +338,9 @@ export class Beavers {
           this.dams.raise(b.cell, Math.min(LOAD * (0.8 + 0.5 * this.rand()), Math.max(0, this.dams.short(b.cell)) + 0.04));
           this.onSound('set', b);
         } else if (this.lodge) {
-          this.lodge.done = Math.min(1, this.lodge.done + 1 / 26);
-          if (this.lodge.done >= 1) this.news = 'At home in the lodge. They mend the dam when they hear water run';
+          const l = this.lodges.find(o => o.done < 1) ?? this.lodge;
+          l.done = Math.min(1, l.done + 1 / 26);
+          if (l.done >= 1) this.news = 'At home in the lodge. They mend the dam when they hear water run';
         }
         Object.assign(b, { mood: 'think', load: 0, spot: null });
         return;
@@ -258,16 +364,16 @@ export class Beavers {
   }
   #wood(b) {
     const at = this.dam.at,
-      log = this.logs.filter(l => l.left > 0 && Math.abs(l.z - at.z) < 70).sort((p, q) => far(p, b) - far(q, b))[0];
+      log = this.logs.filter(l => l.left > 0 && Math.abs(l.z - at.z) < 80).sort((p, q) => far(p, b) - far(q, b))[0];
     if (log) return { log, tree: null };
     let best = null,
       least = 1e9;
     const taken = this.list.map(o => o.tree);
     // thin ones by the water first; upstream, so that the wood can float down
-    for (const t of this.trees(at.x, at.z - 14, REACH)) {
+    for (const t of this.trees(at.x, at.z - 14, this.reach + 6)) {
       if (t.gone || taken.includes(t)) continue;
       const dry = Math.abs(t.x - mid(t.z));
-      if (dry > REACH * 0.8) continue;
+      if (dry > this.reach * 0.8) continue;
       const cost = dry + 0.5 * Math.hypot(t.x - at.x, t.z - at.z) + 60 * t.r;
       if (cost < least) {
         least = cost;
@@ -278,8 +384,9 @@ export class Beavers {
   }
   #pool() {
     const at = this.dam?.at ?? { z: this.to };
-    const z = at.z - 2 - 12 * this.rand();
-    return { x: mid(z) + 3 * (this.rand() - 0.5), z };
+    const z = at.z - 2 - (12 + (this.dam?.wide ?? 0)) * this.rand(),
+      x = mid(z) + (3 + (this.dam?.wide ?? 0) * 0.9) * (this.rand() - 0.5);
+    return this.deep(x, z) > SWIM ? { x, z } : { x: mid(z), z };
   }
   #hide(b) {
     let best = { x: mid(b.z), z: b.z },
@@ -302,10 +409,10 @@ export class Beavers {
       at = this.dam.at;
     let best = null,
       most = -1e9;
-    for (let z = at.z - 5; z > at.z - 26; z -= SIZE)
+    for (let z = at.z - 5; z > at.z - 26 - 9 * this.lodges.length; z -= SIZE)
       for (let x = mid(z) - 14; x < mid(z) + 14; x += SIZE) {
         const c = f.cell(x, z);
-        if (c < 0 || f.h[c] < 0.4) continue;
+        if (c < 0 || f.h[c] < 0.4 || this.lodges.some(l => Math.hypot(l.x - x, l.z - z) < 9)) continue;
         const s = -Math.abs(f.h[c] - 0.65) * 3 - Math.hypot(...f.speed(c)) * 6 - Math.abs(at.z - 12 - z) * 0.06 + Math.min(4, Math.abs(x - mid(z))) * 0.4;
         if (s > most) {
           most = s;
@@ -315,6 +422,6 @@ export class Beavers {
     return best;
   }
   save() {
-    return { lodge: this.lodge, logs: this.logs };
+    return { lodges: this.lodges, logs: this.logs };
   }
 }

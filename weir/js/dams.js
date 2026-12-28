@@ -9,6 +9,7 @@ export const LIMIT = {
   long: 26, // metres from bank to bank
   strong: 1.1, // square metres a second: a stream that carries logs away while they are being set
 };
+export const NOTCH = 0.2; // how much lower a dam is where it feeds a wheel
 const BREAKS = { log: 0.4, stick: 0.42 }, // how much may run over one metre of it, cubic metres a second
   LEAK = { log: 0.05, stick: 0.03 };
 
@@ -23,7 +24,7 @@ export class Dams {
   }
   // The squares of a line across the valley from (x, z), square to the brook's fall, that lie lower than `crest`. bow: how far its middle is
   // pushed downstream. Rows run along x; squares that touch at a corner shut the water off as well.
-  line(x, z, crest, bow = 0) {
+  line(x, z, crest, bow = 0, long = LIMIT.long) {
     const f = this.flow,
       c0 = f.cell(x, z);
     if (c0 < 0) return null;
@@ -42,7 +43,7 @@ export class Dams {
         was = j;
         if (f.ground[c] >= crest) break;
         row.push(c);
-        if (k * f.size > LIMIT.long) return null;
+        if (k * f.size > long) return null;
       }
       far += Math.abs(s);
     }
@@ -53,6 +54,15 @@ export class Dams {
     this.list.push(d);
     for (const c of row) this.at.set(c, { top: this.at.get(c)?.top ?? 0, kind, dam: d });
     return d;
+  }
+  // A dam that is to be higher, and so longer.
+  extend(d, row, crest) {
+    d.crest = crest;
+    for (const c of row)
+      if (!this.at.has(c)) {
+        this.at.set(c, { top: 0, kind: d.kind, dam: d });
+        d.row.push(c);
+      }
   }
   // How much of a square's height is there, in metres over the ground.
   raise(c, by) {
@@ -73,7 +83,7 @@ export class Dams {
   }
   short(c) {
     const o = this.at.get(c);
-    return o.dam.crest - this.flow.ground[c] - o.top;
+    return o.dam.crest - (o.firm ? NOTCH : 0) - this.flow.ground[c] - o.top;
   }
   #leaks() {
     const f = this.flow;
@@ -86,7 +96,7 @@ export class Dams {
     const f = this.flow;
     let moved = false;
     for (const [c, o] of this.at) {
-      if (o.top <= 0) continue;
+      if (o.top <= 0 || o.firm) continue; // the notch over a wheel is planked
       const q = Math.max(Math.abs(f.qz[c]), Math.abs(f.qz[c + f.nx]), Math.abs(f.qx[c]), Math.abs(f.qx[c + 1]));
       o.run = q;
       const over = q - BREAKS[o.kind];

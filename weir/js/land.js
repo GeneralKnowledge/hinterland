@@ -2,7 +2,7 @@
 // goes by along the foot of it (eastwards, +x). A mill stands two thirds of the way down, with its own
 // bank and spillway across the brook, a leat that leads water along the hillside, and a race that takes it back below the wheel. A larger
 // one stands in the river itself, in a race between the shore and a row of piles.
-import { noise, smooth, lerp } from 'base/random.js';
+import { noise, smooth, lerp, hash } from 'base/random.js';
 
 export const SIZE = 0.75, // one square of the water, in metres
   GRID = { nx: 160, nz: 384, size: SIZE, x0: -60, z0: -132 },
@@ -11,13 +11,45 @@ export const SIZE = 0.75, // one square of the water, in metres
   RIVER = { z: 137, half: 7, bed: -0.9, fall: 0.0022 };
 export const out = { h: 0, rock: 0, hue: 0 };
 // The middle of the brook, and its bed.
-export const mid = z => 7 * Math.sin(z / 31 + 0.6) * smooth(66, 20, z) + 2.6 * Math.sin(z / 13) * smooth(52, 10, z) - 6;
+export const mid = z => 7 * Math.sin(z / 31 + 0.6) * smooth(66, 20, z) + 2.6 * Math.sin(z / 13) * smooth(52, 10, z) - 6 + 4.6 * Math.sin((z - 76) / 7.6) * smooth(76, 86, z) * smooth(127, 117, z);
 export const bedAt = z =>
   -0.55 + 0.005 * (FOOT - z) + 0.0095 * Math.max(0, 42 - z) + 2.3 * (1 - smooth(43, 59, z));
 // The river: its middle, and its bed at x.
 export const riverZ = x => RIVER.z + 5 * Math.sin((x + 6) / 70) ** 2 + 2.5 * noise(x / 60, 5, 23) * smooth(30, 90, Math.abs(x));
 export const riverBed = x => RIVER.bed - RIVER.fall * (x + 6);
 const half = z => 1.9 + 0.35 * noise(z / 9, 3, 11);
+// Where the brook bends hardest it digs into the outer bank: a wide, deep hole where the water hardly moves. Found from the shape of the brook.
+const turn = z => (mid(z + 3) + mid(z - 3) - 2 * mid(z)) / 9;
+export const HOLES = [];
+for (let z = HEAD + 12; z < FOOT - 8; z += 0.5) {
+  const t = Math.abs(turn(z));
+  if (t > 0.011 && t >= Math.abs(turn(z - 0.5)) && t > Math.abs(turn(z + 0.5)) && !(z > 8 && z < 78))
+    HOLES.push({ z, side: -Math.sign(turn(z)), big: Math.min(1, t / 0.03) * (0.8 + 0.4 * hash(Math.round(z), 1, 31)) });
+}
+const hole = z => {
+  let k = 0,
+    side = 1;
+  for (const o of HOLES) {
+    const g = o.big * smooth(8.5, 2.5, Math.abs(z - o.z - 1.5));
+    if (g > k) ((k = g), (side = o.side));
+  }
+  return { k, side };
+};
+// A bend the brook has left: it cut through the neck, and the old bed stays as a pond, open to the brook only at its lower end.
+export const OLD = { x: mid(103) + 17.5, z: 103, r: 8.2, wide: 2.7, bed: bedAt(108) - 0.42 };
+const oldBed = (x, z) => {
+  const dx = x - OLD.x,
+    dz = z - OLD.z,
+    a = Math.atan2(dz, dx), // the arc is open towards the brook
+    gap = Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))),
+    ring = Math.abs(Math.hypot(dx, dz * 0.86) - OLD.r) + 6 * smooth(0.75, 0.35, gap);
+  // the ditch from its lower horn to the brook
+  const bx = mid(113),
+    hx = OLD.x - OLD.r * 0.72,
+    hz = OLD.z + OLD.r * 0.72,
+    t = Math.max(0, Math.min(1, ((x - hx) * (bx - hx) + (z - hz) * (113 - hz)) / ((bx - hx) ** 2 + (113 - hz) ** 2)));
+  return { d: ring, ditch: Math.hypot(x - hx - (bx - hx) * t, z - hz - (113 - hz) * t) };
+};
 // How wide the level floor beside the brook is: here a neck, there a meadow.
 const floor = z => lerp(4 + 12 * (0.5 + 0.5 * Math.sin(z / 19 + 2.2)) ** 1.4, 7, smooth(20, 40, z));
 
@@ -87,7 +119,9 @@ const RACE = [
 export function sample(x, z) {
   const c = mid(z),
     d = Math.abs(x - c),
-    w = half(z),
+    dug = hole(z),
+    outer = dug.k > 0 && (x - c) * dug.side > 0 ? dug.k : 0,
+    w = half(z) + 4.6 * outer,
     b = bedAt(z),
     f = floor(z) * (x > c ? 1 : 0.85),
     wild = noise(x / 23, z / 23, 12),
@@ -114,12 +148,20 @@ export function sample(x, z) {
   }
   // the bed of the brook
   if (z > HEAD - 4 && z < rz && d < w + 3) {
-    const deep = b + 0.1 * noise(x / 1.7, z / 1.7, 17) + 0.14 * noise(x / 6, z / 6, 18);
+    const deep = b - 0.62 * dug.k * smooth(w, w * 0.45, d) + 0.1 * noise(x / 1.7, z / 1.7, 17) + 0.14 * noise(x / 6, z / 6, 18);
     // steep on the outside of a bend, a shelving bank on the inside; stones here, grass down to the water there
     const inner = Math.max(0, Math.min(1, (mid(z + 6) + mid(z - 6) - 2 * c) * Math.sign(x - c) * 0.8)) * smooth(29, 18, z),
       stony = noise(x / 9, z / 9, 20) + 0.5 * noise(x / 2.5, z / 2.5, 26) + 0.8 * inner;
     h = lerp(h, Math.min(h, deep), smooth(w + 1.1 + 2 * inner, w * 0.62, d + 0.35 * noise(x / 2.3, z / 2.3, 19)));
     wet = smooth(w + 0.7 + 1.5 * stony, w - 0.9 + 0.9 * stony, d);
+  }
+  if (z > 88 && z < 118 && x > c - 2) {
+    const o = oldBed(x, z),
+      e = o.d + 0.5 * noise(x / 3, z / 3, 27),
+      g = o.ditch + 0.25 * noise(x / 2, z / 2, 28);
+    h = lerp(h, Math.min(h, OLD.bed + 0.1 * noise(x / 3, z / 3, 29)), smooth(OLD.wide + 0.6, OLD.wide * 0.35, e));
+    h = lerp(h, Math.min(h, bedAt(112) + 0.02), smooth(1.5, 0.5, g));
+    wet = Math.max(wet, smooth(OLD.wide + 0.2, OLD.wide - 1.4, e), smooth(1.2, 0.5, g));
   }
   if (rd < RIVER.half + 4) {
     const e = rd + 0.6 * noise(x / 4, z / 4, 24);
@@ -175,7 +217,8 @@ function woods(x, z, d, f, a, toLeat) {
   return (
     Math.max(0, Math.min(1, smooth(f + 1, f + 13, d + 6 * n) * lerp(1, smooth(RIVER.z + 8, RIVER.z + 24, z + 5 * n), smooth(FOOT - 46, FOOT - 22, z)) + 0.5 * smooth(0.1, 0.45, n))) *
     smooth(RIVER.half + 1, RIVER.half + 5, Math.abs(z - riverZ(x))) *
-    smooth(2.6, 6, d) *
+    smooth(2.6 + 4.6 * hole(z).k, 6 + 4.6 * hole(z).k, d) *
+    (z > 86 && z < 120 ? smooth(OLD.r + 4, OLD.r + 9, Math.hypot(x - OLD.x, z - OLD.z)) : 1) *
     smooth(4, 12, a) *
     smooth(2.5, 6, toLeat) *
     smooth(12, 20, Math.hypot(x - MILL2.x, z - MILL2.z))

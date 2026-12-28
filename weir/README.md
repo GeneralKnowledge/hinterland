@@ -15,7 +15,9 @@ The rules draw nothing and run in Node; the drawing only looks at them.
 | `js/beavers.js` | What beavers look for, fell, carry, build and mend |
 | `js/wheels.js` | What a wheel gets out of the water; `site()` says whether one can stand somewhere |
 | `land/carve.js` | Rain, cutting, lakes, the sea; `river(i)` says what a river is like and good for |
-| `js/skin.js`, `sticks.js`, `mills.js`, `felled.js`, `grows.js`, `main.js`, `land/atlas.js` | How it looks, and the controls |
+| `js/pools.js` | Where water is quiet, and who lives there because of it |
+| `js/leaning.js` | Living trees that lean over the water, and how one walks on those that reach across |
+| `js/skin.js`, `sticks.js`, `shoal.js`, `kinds.js`, `mills.js`, `felled.js`, `grows.js`, `main.js`, `land/atlas.js` | How it looks, and the controls |
 
 Checks: `node --test weir/tests/*.test.mjs` (about a minute). A picture of the valley's water without a browser: `node weir/tools/plan.mjs out.ppm [seconds] [weather]`.
 
@@ -39,6 +41,21 @@ them, build, and put up a lodge once the pond is deep enough to dive in. They me
 hide from somebody who walks up. Distances from the USGS review SIR 2025-5039-A (most cutting within 30 m of the water, hardly any past 100 m).
 A tree takes a minute here and a night or more in life.
 
+A year is about three minutes once the dam holds and there is a lodge (`years(n)` leaps over them). Then young are born, last year's grow, and if there is
+wood within reach the dam goes higher and longer, which widens the pond and brings more wood within reach. It ends at 2.7 m high, about 30 m long, with
+three lodges and 21 beavers: because the wood is eaten or the valley has no more room. Beavers do build higher in life (over 4 m) and very much longer
+(about 850 m in Canada). Trees the pond comes up round die standing. When a great dam goes, 60 m³/s come down a brook that carries 0.7.
+
+## Quiet water
+
+Nobody marks a pool. `pools()` finds, in the running water, every stretch deeper than 26 cm and slower than 24 cm a second: holes on the outside of sharp
+bends, the old bend the brook has left, a mill's bank, a beavers' pond. Its size says how many ducks, swans, herons and fish live there. They come
+by themselves, some at a time, and leave when it runs dry. Fish keep to the shade of leaning trees and away from herons and people. Deer come to drink.
+The ducks, swans, heron and fish in `kinds.js` are stand-ins: a kind of the same name in `base/bodies.js` is used instead of them.
+
+Leaning trees stand where the bank has been washed out: the trunk goes out over the water and bends up again towards the light. Three lie right across
+and can be walked over. They are set with the land; a flood does not yet tip new ones.
+
 ## The land
 
 Land rises, rain runs to the lowest neighbour, and running water cuts by the "stream power" rule, solved from the sea upwards (after Braun and Willett 2013).
@@ -55,6 +72,8 @@ gives about 20 m. A river wide enough to part two towns therefore has to bring w
 - People dam a brook: logs and stakes, up to 1.5 m high and 26 m to each side. A strong stream carries the logs off before they hold. Towns did shut
   large rivers, but low and with oak piles in years of work: the Bazacle at Toulouse, 400 m, first named in 1177.
 - Wheels: under a brook 1.2 to 2.4 m across; in a river up to about 5 m, as the 12th-century tide mill at Greenwich; filled from above up to 4.5 m.
+  On a dam, 1.2 to 3 m, filled at half their height through a notch in the crest: a drop of a metre drives a hammer. `Wheel.why` says in words why
+  one stands still, and `wheelPlan()` what one would do here before it is built.
   Pushed from below they give a tenth to three horses, filled from above up to about six.
 - What they drive, and from how much: a knocker 15 W, a hammer 350 W, fulling 500 W, a millstone 900 W, a saw 1,500 W.
 

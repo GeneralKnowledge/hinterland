@@ -10,6 +10,7 @@ import { YEAR } from './world.js';
 import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD } from './stuff.js';
 import { put, stick, rock } from './goods.js';
 import {
+  heap,
   of,
   crooked,
   boards,
@@ -680,14 +681,15 @@ export class Homes {
       }
       if (q.dig) {
         for (let i = 0; i < 7; i++)
-          b.block(
+          heap(
+            b,
             h.dig.x + (hash(i, 1, 851) - 0.5) * 4,
-            -0.2,
+            0,
             h.dig.z + (hash(i, 2, 851) - 0.5) * 4,
-            0.6 + hash(i, 3, 851),
-            0.3 + 0.5 * hash(i, 4, 851),
-            0.6,
-            { mat: i % 3 ? EARTH : IRON, yaw: i, tx: 0.7, tz: 0.7, solid: false },
+            0.35 + 0.45 * hash(i, 3, 851),
+            0.15 + 0.4 * hash(i, 4, 851),
+            hash(i, 5, 851),
+            { mat: i % 3 ? EARTH : IRON },
           );
         b.block(h.dig.x, -0.2, h.dig.z + 2.6, 1.5, 1.3, 1.3, { mat: STONE, tx: 0.7, tz: 0.7 });
         b.block(h.dig.x, 0.3, h.dig.z + 1.92, 0.5, 0.45, 0.12, { mat: GLOW, solid: false });

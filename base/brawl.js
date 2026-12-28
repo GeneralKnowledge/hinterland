@@ -2,6 +2,8 @@
 // flat and getting up again. What a blow does follows from what it meets (solid.js): a shield or a blade in its way stops it, a helmet turns an edge, a
 // hurt leg leaves somebody limping or on one knee and still swinging. Works on the entries of People.fray; only for crowds whose bodies have poses of
 // their own (moves.js).
+// An entry can say more about how somebody fights: fists: with bare hands, whatever they carry, and they go back to what they were doing afterwards; takes: how many
+// blows they stand, where no harm is done (no world.harm), and onDown(f) when that was the last; keep(f): puts them back inside whatever walls there are.
 import { GEAR, WEAR } from './crowd.js';
 import { BLOWS, LANDS } from './moves.js';
 import { sweep, aimed, raised, BEFORE } from './solid.js';
@@ -222,13 +224,15 @@ export class Brawl {
       return;
     }
     if (f.gear === undefined) {
-      f.gear = [GEAR.spear, GEAR.sword, GEAR.tool, GEAR.mace].includes(o.gear)
-        ? o.gear
-        : o.p.kit
-          ? o.p.kit.gear
-          : hash(o.p.id, 5, 897) < 0.5
-            ? GEAR.sword
-            : GEAR.tool;
+      f.gear = f.fists
+        ? GEAR.none
+        : [GEAR.spear, GEAR.sword, GEAR.tool, GEAR.mace].includes(o.gear)
+          ? o.gear
+          : o.p.kit
+            ? o.p.kit.gear
+            : hash(o.p.id, 5, 897) < 0.5
+              ? GEAR.sword
+              : GEAR.tool;
       f.vx = f.vz = 0;
       f.way = chance() < 0.5 ? -1 : 1;
       this.#legs(o, f);
@@ -320,7 +324,7 @@ export class Brawl {
       o.down = true;
       o.fall = f.fell;
       if (f.t > 20 && !f.pick) {
-        f.mode = 'flee';
+        f.mode = f.fists ? 'back' : 'flee';
         f.t = 0;
         f.once = null;
       }
@@ -365,6 +369,7 @@ export class Brawl {
       f.x = st.x + (a / e) * 0.75;
       f.z = st.z + (b / e) * 0.75;
     }
+    f.keep?.(f); // walls, where there are any
     const w = f.mode === 'fight' && !(f.flat > 0);
     Object.assign(o, {
       x: f.x,
@@ -528,8 +533,15 @@ export class Brawl {
       const dead = q.world.harm(q.p, n, o),
         f = people.fray.get(q.id);
       if (!dead && q.p.health < 0.28 && f) this.drop(f, hit);
-    }
+    } else if (!stops) this.#takes(q, hit);
     people.onMeet?.(q, hit, { hard: stops || rings(hit.part, wear), wood: hit.part === 'shield', weight });
+  }
+  // A brawl with bare hands, where nobody dies of it: somebody who can take so many blows (`takes`) goes down after the last of them.
+  #takes(q, hit) {
+    const f = this.people.fray.get(q.id);
+    if (!(f?.takes > 0) || --f.takes > 0) return;
+    this.drop(f, hit);
+    f.onDown?.(f);
   }
   // They have had enough, and go down.
   drop(f, hit) {

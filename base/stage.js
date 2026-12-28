@@ -214,6 +214,10 @@ export class Stage extends Frame {
       uStormy: u(0),
       uDusk: u(0),
       uAur: u(0),
+      uHallC: u(new THREE.Vector4()), // the inside of a house near by (hall.js)
+      uHallH: u(new THREE.Vector4(1, 1, 1, 0)),
+      uHallD: u(new THREE.Vector4()),
+      uHallL: u(Array.from({ length: 4 }, () => new THREE.Vector4())),
     };
     Object.assign(this.U, uniforms);
     this.before = []; // called once a frame when the eye is set and before anything is drawn

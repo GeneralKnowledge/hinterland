@@ -323,7 +323,9 @@ export class StreetLife {
   }
   #at([, , r, a]) {
     // a door in a yard or an alley is come to by its corners, however far from the street it is
-    const o = this.set.homes.find(o => o.via && Math.abs(o.r - r) < 0.01 && Math.abs(o.a - a) < 1e-4);
+    // so is the place beside it, where they work
+    const near = (q, b) => Math.abs(q - r) < 0.01 && Math.abs(b - a) < 1e-4,
+      o = this.set.homes.find(o => o.via && (near(o.r, o.a) || (o.by && near(...o.by))));
     if (o) return { r, a, street: this.r, via: o.via };
     return { r, a, street: r > 176 ? (r > 205 ? 219 : this.r) : r > 112 ? 128 : r > 90 ? 97 : 84 };
   }

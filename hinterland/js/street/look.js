@@ -6,7 +6,7 @@ import { WOOD, IRON, STRAW, EARTH, OLD, GLOW } from 'base/homes.js';
 import { put, stick, sack, bucket, barrel, basket, rag } from 'base/goods.js';
 import { waterV } from 'base/glsl-green.js';
 import { FRAG } from 'base/glsl.js';
-import { rough } from 'base/handmade.js';
+import { rough, heap as earth } from 'base/handmade.js';
 import { THINGS } from 'base/held.js';
 import { hash } from 'base/random.js';
 
@@ -207,7 +207,7 @@ export class Look {
         r = set.r + (i % 2 ? 1 : -1) * (0.75 + 0.7 * hash(i, 4, 972)),
         k = 0.5 + 0.9 * hash(i, 5, 972),
         p = put(heap, X(r, a), 0, Z(r, a), i);
-      p.block(0, -0.1, 0, 1.0 * k, 0.3 * k, 0.8 * k, { mat: EARTH, ...no, tx: 0.45, tz: 0.4 });
+      earth(p, 0, 0, 0, 0.55 * k, 0.24 * k, hash(i, 6, 972));
       for (let j = 0; j < 4; j++) p.block((hash(i, j, 973) - 0.5) * k, 0.12 * k, (hash(i, j, 974) - 0.5) * 0.7 * k, 0.2, 0.05, 0.08, { mat: [STRAW, WOOD, 15, 20][j], ...no, yaw: j * 1.3, roll: 0.4 }); // prettier-ignore
     }
     this.still = this.mesh(b, this.at);

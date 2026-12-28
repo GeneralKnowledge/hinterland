@@ -35,8 +35,10 @@ the rest in numbers, place by place, with nobody lost, at under half the size.
 
 **Buildings of a city** (Reuben, 28 December 2026: "The town shouldn't just look as though it grew organically"). What a building is, its outline, age, stuff, plot and
 state, is kept apart from how it looks, which is worked out from that record and from its neighbours each time it is drawn. Townscaper's principle is taken from there, not
-its grid and its puzzle pieces: outlines are free, so there is nothing to fit together. The past and the days of play go by the same rules. A quarter is saved whole (about 45 KB),
-so that a change to the rules never changes a city somebody already lives in. Before all quarters of both cities grow like this, that has to be about halved.
+its grid and its puzzle pieces: outlines are free, so there is nothing to fit together. The past and the days of play go by the same rules. The city is saved whole
+(about 250 KB for all of Hartholm inside the walls), so that a change to the rules never changes a city somebody already lives in. Rich and poor districts are not
+drawn on a map: they follow from what the ground is worth (near the market, on a street, away from the wall), and so do floors added on top of old houses. Courts
+with a few doors round them come about when a yard is built up. Only the ways from the gates and the middle street are wide enough for two carts.
 
 ## Identity
 

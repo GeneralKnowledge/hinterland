@@ -125,6 +125,20 @@ export class Clip {
   stale() {
     for (const v of this.lv) v.old = true;
   }
+  // Only a small part of the land has changed, such as a path worn into it: that part of the finer squares is made again at once.
+  patch(x0, z0, x1, z1) {
+    for (let l = this.low; l < this.top && this.lv[l].s <= 1; l++) {
+      const v = this.lv[l],
+        h = N / 2 - 1,
+        a = Math.max(Math.floor(x0 / v.s), v.cx - h),
+        b = Math.min(Math.ceil(x1 / v.s) + 1, v.cx + h),
+        c = Math.max(Math.floor(z0 / v.s), v.cz - h),
+        d = Math.min(Math.ceil(z1 / v.s) + 1, v.cz + h);
+      if (a >= b || c >= d) continue;
+      this.fill(l, a, b, c, d);
+      if (this.job?.l === l) v.old = true; // what is being made in the background may still have it as it was
+    }
+  }
   // Everything at once: used when the walker arrives somewhere new.
   reset(l, x, z, T) {
     const v = this.lv[l],

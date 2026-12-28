@@ -6,7 +6,7 @@ import { hash } from './random.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
-function pegs(b, w, d) {
+export function pegs(b, w, d) {
   for (const x of [-1, 1])
     for (const z of [-1, 1])
       b.block((x * w) / 2, -0.2, (z * d) / 2, 0.09, 0.85, 0.09, { mat: WOOD, solid: false });
@@ -15,7 +15,7 @@ function pegs(b, w, d) {
     b.block((s * w) / 2, 0.5, 0, 0.025, 0.025, d, { mat: STRAW, solid: false });
   }
 }
-function logs(b, x, z, n, yaw = 0) {
+export function logs(b, x, z, n, yaw = 0) {
   for (let i = 0; i < Math.min(n, 12); i++) {
     const row = i % 4,
       up = Math.floor(i / 4);
@@ -30,7 +30,8 @@ function logs(b, x, z, n, yaw = 0) {
     );
   }
 }
-function fence(b, pts, h, gap) {
+// Two rails between posts, along pts ([x, z]); h(x, z): the ground there. gap(i, k, n): true for a piece that is left out, the k-th of n on side i.
+export function fence(b, pts, h, gap) {
   for (let i = 1; i < pts.length; i++) {
     const [x0, z0] = pts[i - 1],
       [x1, z1] = pts[i],

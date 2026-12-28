@@ -164,14 +164,33 @@ async function fishing() {
     };
   });
   say(mate.name && mate.alone === null, `at home: ${mate.say.join(' / ')}`);
+  // to the town on foot, as the crow flies, and a little to one side whenever something is in the way
+  await p.evaluate(() => game.visit(game.life.now.start()));
+  await p.keyboard.down('KeyW');
+  const way = await p.evaluate(() => {
+    const f = game.life.now,
+      { st } = game,
+      D = () => Math.hypot(st.x - f.store().x, st.z - f.store().z);
+    let n = 0,
+      off = 0;
+    for (; n < 700 && D() > 8; n++) {
+      const x = st.x,
+        z = st.z;
+      st.yaw = Math.atan2(st.x - f.store().x, st.z - f.store().z) + off;
+      run(15);
+      off = Math.hypot(st.x - x, st.z - z) < 0.3 ? (off || 0.4) * -1.5 : off * 0.6;
+      if (Math.abs(off) > 3) off = 0.5;
+    }
+    return { left: D(), min: n / 120 };
+  });
+  await p.keyboard.up('KeyW');
+  say(
+    way.left < 9,
+    `on foot to the town's store in ${way.min.toFixed(1)} minutes, ${way.left.toFixed(0)} m left`,
+  );
   const shop = await p.evaluate(async () => {
     const f = game.life.now,
       { st } = game;
-    game.set({ x: f.town.x, z: f.town.z });
-    game.visit({ x: f.town.x, z: f.town.z, yaw: 0, pitch: 0 });
-    run(10);
-    const at = f.store();
-    game.set({ x: at.x + 5, z: at.z });
     run(10);
     st.bag.coin = 30;
     const h = hand(/Sell/);

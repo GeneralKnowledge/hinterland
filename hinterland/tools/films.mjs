@@ -68,10 +68,15 @@ for (const [id, title] of all.filter(([id]) => !only.length || only.includes(id)
       await p.waitForTimeout(700);
       await p.screenshot({ path: path.join(o.out, `${id}-${shown}.jpg`), type: 'jpeg' });
     }
-    if (o.stop && q.t > +o.stop) {
-      await p.mouse.click(width / 2, height / 2);
-      await p.click('#cinema button', { timeout: 2000 }).catch(() => {}); // it goes away again when nobody presses it: then another tap
-    }
+    if (o.stop && q.t > +o.stop)
+      // a tap, and then whatever lies under a finger where Stop is; both at once, because here a picture can take longer than Stop stays
+      await p.evaluate(() => {
+        const el = document.getElementById('cinema'),
+          at = el?.querySelector('button').getBoundingClientRect();
+        if (!at) return;
+        el.dispatchEvent(new PointerEvent('pointerdown'));
+        document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2).click();
+      });
     await p.waitForTimeout(250);
   }
   const r = await p.evaluate(

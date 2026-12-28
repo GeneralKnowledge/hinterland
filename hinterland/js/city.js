@@ -33,6 +33,8 @@ const X = (r, a) => Math.cos(a) * r,
   Z = (r, a) => Math.sin(a) * r,
   out = a => Math.PI / 2 - a; // out: the yaw that turns +z outwards
 const FOLK = 'city';
+// Ground for a cathedral and the square before it, level, 52 m along the streets by 24. Houses stand there until it is put into `keep` below.
+export const CATHEDRAL = [152.1, 181.5, 4.734, 5.083];
 // A piece of ground nobody has built on, about 26 m by 24, for a church and its graves: [r from, r to, a from, a to].
 export const CHURCH = [154.6, 180.6, 3.659, 3.802];
 // What sets one apart from the other. gable: pitched roofs. first: what is said about the place itself.

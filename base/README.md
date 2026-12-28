@@ -80,8 +80,13 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `needs.js`, `folk.js` | What every place is short of, with prices that follow it, and who asks a stranger for it; a few people in each, what they have at home, what they hide, who knows of it, and what they do when nobody is looking, by need, chance, risk and whose it is. A new good is one line in `GOODS`; `from(name, f)` adds what a game knows that a place makes. Off until a game's net says `needs: true` |
 | `standing.js` | What great powers make of the player, and of the player's friends |
 | `doer.js`, `homestead.js`, `splash.js` | Somebody watched from close by, with a face and things in the hand (`DOES`: what they can do); a cabin in stages, landing stage, garden, brewing, baskets, tools; rings and drops on water |
-| `works.js` | Things built by hand, in stages: fire, cabin, a place to brew, a shrine, farm, house, bridge; and camps, wrecks and stumps |
+| `works.js` | Things built by hand, in stages: fire, cabin, a building of any outline, a place to brew, a shrine, farm, house, bridge; and camps, wrecks and stumps |
 | `salvage.js`, `leftovers.js` | How long a thing of wood or iron lies before somebody takes it or the grass has it, by how many live near and how busy the road is, as a rule without state (`things.js` uses it when a game sets `passing`; off otherwise); how such a thing looks picked over or overgrown, a rubbish heap, and what old carts are made into beside a house |
+| `plan.js` | The sums of a building's outline, however many corners it has: whether it can be built, what is inside, and the roof that fits it, sloping on all sides or with gables. No drawing in it |
+| `shaped.js` | One building from a plan: `{ pts, trees, door, floor, roof, ends, hearth }`. Walls with a foot that reaches the ground, posts or living trees at the corners, straw or turf, hearth and chimney. The plan is all that is kept; the look is worked out from it |
+| `doors.js` | Doors that open and shut and are solid while shut, for whatever stands in `Homes` |
+| `roofs.js` | Where rain and grass stay out: under every roof, whatever its outline; and no grass where a thing says `bare` (a camp, a fire) |
+| `sketch.js` | The sheet on which a building is drawn with a thumb or a mouse. It knows no rules: the game says what is allowed (`judge`) and what it costs |
 | `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
 | `leaf.js` | A page of text over a paused game |
 | `bodies.js` | How animals look and are put together: deer, wolves, cows, goats, sheep, donkeys, oxen, pigs, geese, dogs, cats, hens, chicks, mice, owls, bats, squirrels, bears, rabbits, frogs, lizards, dragonflies, flies, fish, crocodiles. A new kind is one entry in `KINDS`. Many at once, three draw calls for each kind |

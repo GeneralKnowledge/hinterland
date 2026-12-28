@@ -34,6 +34,9 @@ vec4 leavesAt(vec2 w,float layer,float pick){vec2 a=w/1.6,b=vec2(w.x*.5-w.y*.375
 const ROOF = /* glsl */ `
 uniform highp sampler2D uRoof;uniform vec4 uRoofAt;
 float roofOver(vec2 rel){vec2 q=(uCam.xz-uRoofAt.xy+rel)*uRoofAt.z;if(uRoofAt.w<1.||min(q.x,q.y)<0.||max(q.x,q.y)>=uRoofAt.w)return -1e6;return texelFetch(uRoof,ivec2(q),0).r;}
+// The same as a share, 0 to 1, with a soft edge: how much of the ground there is bare.
+float keptBare(vec2 rel){vec2 h=vec2(.5/max(uRoofAt.z,1.),0.),q=(uCam.xz-uRoofAt.xy+rel)*uRoofAt.z-.5,f=fract(q);rel-=h.xx;vec2 w=h.xy*2.;
+  return mix(mix(step(-1e5,roofOver(rel)),step(-1e5,roofOver(rel+w)),f.x),mix(step(-1e5,roofOver(rel+w.yx)),step(-1e5,roofOver(rel+w.xx)),f.x),f.y);}
 `;
 export const turfF = /* glsl */ `
 ${FRAG}
@@ -101,7 +104,7 @@ void main(){
       bump+=vec2(A.z,-A.w)*cos(row+n2.x*2.)*near*S.z*.55;break;}
     alb=mix(alb,mix(field,e*1.25,path),dug);shadeW*=1.-dug;}
   // trodden earth where a roof keeps the rain off
-  if(d<20.&&roofOver(rel)>-1e5){alb=mix(vec3(.090,.064,.040),vec3(.165,.122,.078),n2.x*.5+n3.x*.5)*(.65+.7*g4.x);shadeW=0.;}
+  if(d<20.){float in1=smoothstep(.3,.7,keptBare(rel)+(n3.x-.5)*.5);if(in1>0.){alb=mix(alb,mix(vec3(.084,.052,.027),vec3(.158,.105,.059),n2.x*.5+n3.x*.5)*(.65+.7*g4.x),in1);shadeW*=1.-in1;}}
   // living rock, seen from whichever side it faces, with green on its ledges
   float cover=max(smoothstep(.22,.55,bare1+(n2.x-.5)*.35),smoothstep(.70,.52,n.y+(n1.x-.5)*.16));vec3 nr=n;
   float snow=smoothstep(uTurf.y,uTurf.y+260.,y+(n1.x-.5)*160.)*smoothstep(.52,.74,n.y);cover=max(cover,smoothstep(uTurf.y-260.,uTurf.y,y+(n0.x-.5)*240.));

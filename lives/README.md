@@ -80,6 +80,10 @@ blamed the wrong person. Watched over 12 villages for six years: two to five the
   the custom of the place. One that is pushed out, or wants to be alone, may leave for the wood: at most three in ten of the grown people.
 - Whoever stands out (alone, old, strange ways, was there when somebody died) may be blamed for bad luck, and shunned.
 
+The traveller can preach as well (`invents`, `preaches`, `calls`, `performs`, `changes`, `hallows`, `leaves`): the same sum, with less credit for whoever is from nowhere, and
+a memory of how often they were wrong. Whoever is not seen for half a year is replaced. `node lives/tools/prophet.mjs 1 20 3` (half a minute) lets three kinds of them preach
+in 20 villages: asked one by one, 6% try it for a stranger, 88% for somebody who gave them bread, 0.4% for somebody who struck people.
+
 What a rite is made of (acts, whom it is for, when, where, gift, rules, paint, skins) is `base/rites.js`. A new act or wish there is all it takes to get more kinds of
 belief. `node lives/tools/faiths.mjs 1 40 8` watches many villages (a minute), `... tell 8 6` tells one. 40 villages of about 45 people over eight years, with the healer,
 28 December 2026: 12 claims a village, 1.6 groups (none in 6 villages), 50 different names, 0.6 customs, 0.5 people shunned; a group in the wood in 4 villages; 6.4 thefts and

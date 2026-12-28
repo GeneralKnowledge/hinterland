@@ -133,7 +133,7 @@ export class Said {
       case 'sign': return `${S} tried something of ${their1(S)} own, and swore${wish(e)} it had helped`;
       case 'claimed': return `${S} told everybody who would listen what to do${wish(e)}`;
       case 'tried': return `${S} did as ${O1} said`;
-      case 'seemed': return `${S} and ${many(e.n - 1, 'other')} did it together${wish(e)}, and then it came`;
+      case 'seemed': return e.n > 1 ? `${S} and ${many(e.n - 1, 'other')} did it together${wish(e)}, and then it came` : `${S} did it alone${wish(e)}, and then it came`;
       case 'stricter': return `${S} said it had not been done well enough, and changed it`;
       case 'split': return `${S} said it was being done wrongly, and began a way of ${their1(S)} own`;
       case 'founded': return `people began to call ${S === 'I' ? 'us' : `${S} and the others`} ${b.get(e.what).name}`;

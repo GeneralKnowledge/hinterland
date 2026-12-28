@@ -297,7 +297,9 @@ export class Craft {
         ? 'It is yours, for as long as you come back to it.'
         : m.kind === 'farm'
           ? 'It wants people. They tend to find such places.'
-          : 'Done.',
+          : m.kind === 'shrine'
+            ? 'It stands. What it stands for is yours to say.'
+            : 'Done.',
       6,
     );
   }
@@ -307,7 +309,7 @@ export class Craft {
     const { st } = this.g,
       l = [],
       f = this.g.facing();
-    for (const kind of ['fire', 'cabin', 'brew', 'farm', 'house']) {
+    for (const kind of ['fire', 'cabin', 'brew', 'shrine', 'farm', 'house']) {
       const k = WORKS[kind],
         r = k.room + 2.4,
         x = st.x - Math.sin(f) * r,
@@ -349,12 +351,24 @@ export class Craft {
     )
       return 'Something stands here already.';
     if (kind === 'fire') return null;
-    if (this.g.solid(x, z, R)) return 'Something stands here already.';
+    // A whole village counts as one thing, for whatever needs much room. A shrine may stand between the houses.
+    if (kind === 'shrine' ? this.#walled(x, z, R) : this.g.solid(x, z, R))
+      return 'Something stands here already.';
     if (roads.trade.nearest(x, z).d < R + 3) return 'That is the road.';
     const town = this.town(x, z);
     if (kind === 'house' && !town) return 'A house wants neighbours. Try beside a town.';
     if (town && roads.opinion(town.side) < -0.15) return `${town.name} will not have you build here.`;
     return null;
+  }
+  #walled(x, z, R) {
+    const { sample, solidAt } = this.g;
+    for (const r of [0, R / 2, R])
+      for (let i = 0; i < 8; i++) {
+        const u = x + Math.cos(i * 0.785) * r,
+          w = z + Math.sin(i * 0.785) * r;
+        if (solidAt(u, sample(u, w) + 0.5, w)) return true;
+      }
+    return false;
   }
   town(x, z) {
     const { trade } = this,

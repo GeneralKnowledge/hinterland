@@ -1,0 +1,264 @@
+// Crows and magpies near whoever walks there, and what they are up to. By day the crows go about in small parties, on the fields and at the wood's edge;
+// where something has died they come over it one party after another, go round high above for a while and come down, so circling crows say where to
+// look. When the sun goes down they all fly to one wood, others from further off join them there, and they go round over it until it is dark. Magpies
+// keep to people's houses in twos and threes, and come to a carcass after the crows. In the dry lands there are none.
+// What they do follows from the hour and from what lies there; nothing is saved.
+//   carrion()   { id, x, z, y, n, r } for each: what lies there now, how many parties it is worth, how far round it they sit. finds.js and fields.js have
+//               more than what was killed just now: a deer that wolves had in the night, and a place where people fought.
+import { Birds } from 'base/birds.js';
+import { cry } from 'base/calls.js';
+import { hash } from 'base/random.js';
+import { TOUCH } from 'base/stage.js';
+import { YEAR } from 'base/world.js';
+import { shares, VERDURE, WEALD } from './lands.js';
+import { sample, water } from './map.js';
+
+const SMELL = 420, // from how far off they come to it
+  AWAY = 170, // whoever is further off than this did not see how they got there
+  NOTICE = 14, // seconds until the first of them has seen it
+  { sin, cos, floor, hypot, random, sqrt } = Math,
+  D = (a, b) => hypot(a.x - b.x, a.z - b.z),
+  // look, how many, how near one may come
+  PARTIES = [
+    ['dark', 13, 17],
+    ['dark', 10, 19],
+    ['dark', 8, 16],
+    ['pied', 3, 12],
+    ['pied', 2, 12],
+  ];
+// What they are doing at an hour, 0 at sunrise: out for the day, on the way to the wood where they sleep, asleep there.
+export const hour = part => (part > 0.655 || part < 0.004 ? 'sleep' : part > 0.565 ? 'home' : 'out');
+// The wood where all of them round here sleep, one for each square of 700 m, the same for ever. wood(x, z): 0..1, how thick it stands.
+export function roost(x, z, wood) {
+  let best = null;
+  const S = 700,
+    ci = floor(x / S),
+    cj = floor(z / S);
+  for (let i = ci - 1; i <= ci + 1; i++)
+    for (let j = cj - 1; j <= cj + 1; j++)
+      for (let k = 0; k < 6; k++) {
+        const p = { x: (i + hash(i, j, 2300 + k)) * S, z: (j + hash(j, i, 2300 + k)) * S, r: 38 };
+        if (wood(p.x, p.z) < 0.55) continue;
+        // close enough to be seen, and not over whoever is there
+        if (D(p, { x, z }) < 420 && (!best || D(p, { x, z }) < D(best, { x, z }))) best = p;
+        break;
+      }
+  return best;
+}
+const over = c => ({ x: c.x, z: c.z, r: 13 + c.r });
+
+export class Crows {
+  constructor(g) {
+    this.g = g;
+    this.t = 0;
+    this.seen = new Map(); // what lies there: when it was first seen
+    this.told = null;
+    const { stage } = g.edge;
+    this.birds = new Birds(stage, {
+      max: TOUCH ? 60 : 110,
+      ground: (x, z) => Math.max(sample(x, z), water(x, z)),
+      perches: (x, z, r, n) => g.grove.tops(x, z, r, n),
+      call: (what, x, y, z, f) => this.#call(what, x, y, z, f),
+    });
+    const put = ([look, n, shy], i) => {
+      const f = this.birds.flock({ n, look, size: look === 'pied' ? 0.4 : 0.64, home: { x: 0, z: 1e6, r: 40 }, high: 15, shy, speed: look === 'pied' ? 8 : 9.5 }); // prettier-ignore
+      f.i = i;
+      f.spots = m => this.#spots(f, m);
+      return f;
+    };
+    this.parties = PARTIES.map(put);
+    // those from further off, who are only here for the night
+    this.strangers = (TOUCH ? [20] : [26, 22]).map((n, i) => put(['dark', n, 17], 10 + i));
+  }
+  // On the ground: round what lies there, or here and there on a field. Otherwise in the trees.
+  #spots(f, n) {
+    const { at } = f,
+      { x, z } = f.home;
+    f.pecks = !(f.asleep || (!at && (!f.field || random() < 0.35)));
+    if (!f.pecks) return null;
+    return Array.from({ length: n }, (_, i) => {
+      const a = i * 2.4 + z + (at ? 0 : random()),
+        // two of them on it, the others hop about it and wait
+        on = at && f.i < 1 && i < 2 && at.y,
+        d = on ? 0.25 : at ? at.r + 0.9 + 0.38 * i : 13 * sqrt(random()),
+        X = x + sin(a) * d,
+        Z = z + cos(a) * d;
+      return { x: X, y: sample(X, Z) + (on || 0.01), z: Z };
+    }).filter(p => water(p.x, p.z) < p.y);
+  }
+  #call(what, x, y, z, f) {
+    const { g } = this,
+      { eye } = g.stage,
+      dx = x - eye.x,
+      dz = z - eye.z,
+      near = 1 / (1 + (hypot(dx, y - eye.y, dz) / 28) ** 1.6),
+      pan = sin(Math.atan2(dx, -dz) + eye.yaw) * 0.7;
+    f.seed ??= random();
+    if (f.kind === 'pied') cry(g.sound, 'magpie', f.seed, near, pan);
+    else g.sound.bird(what, f.size, f.seed, near, pan);
+  }
+  // Everything dead that lies about in the open, by day.
+  carrion() {
+    const { g } = this,
+      l = [];
+    for (const b of [...g.woods.beasts.dead, ...g.woods.wild.dead, ...(g.vale.wild?.dead ?? []), ...g.yard.farm.dead])
+      if (b.meat !== 0 && (b.meat > 1 || b.kind === 'sheep' || b.kind === 'goat'))
+        l.push({ id: (b.crow ??= {}), x: b.x, z: b.z, y: b.kind === 'cow' || b.kind === 'ox' || b.kind === 'bear' ? 0.6 : 0.42, n: 2, r: 0.3 }); // prettier-ignore
+    const o = g.fields.fresh;
+    if (o) l.push({ id: o, x: o.x, z: o.z, y: 0, n: 3, r: Math.min(9, 2 + o.n * 0.4) });
+    return l;
+  }
+  // Where a party spends an hour or two when nobody has died: by the houses, on the fields, at the edge of the wood.
+  #haunt(f) {
+    const { g } = this,
+      { st } = g,
+      pied = f.kind === 'pied',
+      k = (f.moves = (f.moves ?? f.i * 17) + 1),
+      by = [
+        ...g.woods.villages.filter(h => D(h, st) < 380).map(h => ({ x: h.x, z: h.z, r: pied ? 45 : 95 })),
+        ...g.farms.closes(300).map(c => ({ x: c.x, z: c.z, r: pied ? c.r + 6 : c.r * 0.6 })),
+      ];
+    for (let i = 0; i < 12; i++) {
+      const c = by.length && i < 7 ? by[floor(hash(k, f.i + i, 2310) * by.length)] : null,
+        a = 6.283 * hash(k, f.i + i, 2311),
+        d = c ? c.r * (0.6 + 0.4 * hash(k, f.i + i, 2312)) : 70 + 150 * hash(k, f.i + i, 2312),
+        p = { x: (c ?? st).x + sin(a) * d, z: (c ?? st).z + cos(a) * d, r: 26 },
+        w = shares(p.x, p.z);
+      // magpies are never far from a house
+      if ((pied && !c) || w[WEALD] + w[VERDURE] < 0.6 || water(p.x, p.z) > sample(p.x, p.z) - 0.05) continue;
+      f.field = !!c;
+      return p;
+    }
+    return null;
+  }
+  // Sends one of them there; it is simply there already, if nobody could have seen it come.
+  #to(f, home, { high = 15, round = 12, there = false } = {}) {
+    const { st } = this.g,
+      far = o => hypot(o.x - st.x, o.z - st.z) > AWAY;
+    if (there || (far(f.home) && (far(home) || D(f.home, home) > 700)))
+      this.birds.put(f, home, { high, round: there ? 0 : round }); // prettier-ignore
+    else this.birds.go(f, home, { high, round });
+    f.until = this.now + 60 + 120 * random();
+  }
+  #away(f) {
+    f.home = { x: 0, z: 1e6, r: 40 };
+    f.at = null;
+    f.asleep = false;
+    for (const b of f.birds) b.z = 1e6;
+  }
+  #look() {
+    const { g, now } = this,
+      { st } = g,
+      what = hour(g.date() % 1),
+      w = shares(st.x, st.z),
+      green = w[WEALD] + w[VERDURE] > 0.5,
+      all = [...this.parties, ...this.strangers];
+    if (!green || g.inside()) return all.forEach(f => f.home.z < 1e5 && this.#away(f));
+    if (what !== 'out') {
+      const thick = (x, z) => Math.min(1, g.grove.about(x, z, 24).length / 7);
+      if (!this.night || D(this.night, st) > 520) this.night = roost(st.x, st.z, thick);
+      const n = this.night;
+      if (!n) return all.forEach(f => f.home.z < 1e5 && !f.asleep && this.#away(f));
+      for (const f of all) {
+        if (f.home === n) {
+          // round and round over the wood, and into it when it is dark
+          if (what === 'home') f.left = Math.max(f.left, 4);
+          else if (!f.asleep) {
+            f.asleep = true;
+            f.left = Math.min(f.left, 3 * random());
+          } else if (f.mood === 'sit') f.left = 60;
+          if (what === 'home' && f.mood === 'fly' && random() < 0.3) this.#call('song', f.birds[0].x, f.birds[0].y, f.birds[0].z, f); // prettier-ignore
+          continue;
+        }
+        if (f.kind === 'pied') {
+          // magpies sleep where they are
+          f.at = null;
+          f.asleep = true;
+          if (f.home.z > 1e5) continue;
+          if (f.mood === 'sit' && what === 'sleep') f.left = 60;
+          continue;
+        }
+        const late = f.i < 10 ? f.i * 9 : 12 + (f.i - 10) * 16;
+        if (what === 'home' && now < (this.dusk ??= now) + late) continue;
+        f.at = null;
+        f.field = false;
+        if (f.i >= 10 && what === 'home') {
+          // out of the evening sky, from the far side
+          const a = Math.atan2(n.x - st.x, n.z - st.z) + (f.i % 2 ? 0.9 : -0.8);
+          this.birds.put(f, { x: n.x + sin(a) * 330, z: n.z + cos(a) * 330, r: 30 }, { high: 42, round: 9 });
+          this.birds.go(f, n, { high: 34, round: 9 });
+        } else this.#to(f, n, { high: 32, there: what === 'sleep' });
+        f.asleep = what === 'sleep';
+      }
+      return;
+    }
+    this.night = this.dusk = null;
+    for (const f of this.strangers) {
+      if (f.home.z > 1e5) continue;
+      if (f.asleep) {
+        // at first light they go back where they came from
+        f.asleep = false;
+        const a = Math.atan2(f.home.x - st.x, f.home.z - st.z) + 0.8 * (f.i % 2 ? 1 : -1);
+        this.birds.go(f, { x: f.home.x + sin(a) * 600, z: f.home.z + cos(a) * 600, r: 30 }, { high: 34, round: 1e3 }); // prettier-ignore
+      } else if (hypot(f.birds[0].x - st.x, f.birds[0].z - st.z) > 500) this.#away(f);
+    }
+    // what lies there, the nearest first
+    const dead = this.carrion()
+        .filter(c => D(c, st) < SMELL)
+        .sort((a, b) => D(a, st) - D(b, st)),
+      ids = new Set(dead.map(c => c.id));
+    for (const k of this.seen.keys()) if (!ids.has(k)) this.seen.delete(k);
+    for (const c of dead)
+      if (!this.seen.has(c.id)) this.seen.set(c.id, { t: now, old: D(c, st) > AWAY * 0.6 });
+    const left = [...dead];
+    for (const f of this.parties) {
+      f.asleep = false;
+      if (f.at && !ids.has(f.at.id)) {
+        f.at = null;
+        f.until = 0;
+      }
+      // the crows by how many it is worth, then the magpies
+      const pied = f.kind === 'pied',
+        c = f.at
+          ? null
+          : left.find(c => {
+              const s = this.seen.get(c.id),
+                n = this.parties.filter(o => o.at?.id === c.id && (o.kind === 'pied') === pied).length;
+              return n < (pied ? 1 : c.n) && (s.old || now - s.t > NOTICE + n * 16 + (pied ? 30 : 0));
+            });
+      if (c) {
+        const there = this.seen.get(c.id).old && D(c, st) > 60;
+        f.at = c;
+        f.field = false;
+        this.#to(f, over(c), { high: pied ? 24 : 36, round: pied ? 4 : 26, there });
+      } else if (!f.at && (now > (f.until ?? 0) || D(f.home, st) > 420)) {
+        const h = this.#haunt(f);
+        if (h) this.#to(f, h, { high: pied ? 7 : 15, round: 8 * random() });
+        else if (f.home.z < 1e5) this.#away(f);
+        else f.until = now + 20;
+      }
+    }
+    const c = this.parties[0].at;
+    if (
+      c &&
+      !this.told &&
+      D(c, st) > 45 &&
+      D(c, st) < 260 &&
+      this.parties[0].mood === 'fly' &&
+      g.shell?.playing
+    ) {
+      this.told = true;
+      g.hint('Crows, going round and round over one place. Something has died there.', 6);
+    }
+  }
+  update(dt, { v = 0, calm = 1 } = {}) {
+    const { st } = this.g;
+    this.now = (this.now ?? 0) + dt;
+    if ((this.t -= dt) <= 0) {
+      this.t = 1;
+      this.#look();
+    }
+    const winter = (this.g.date() % YEAR) / YEAR > 0.75;
+    this.birds.update(dt, { x: st.x, y: st.y, z: st.z, v }, winter ? calm * 0.6 : calm);
+  }
+}

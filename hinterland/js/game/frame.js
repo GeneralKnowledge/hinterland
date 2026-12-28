@@ -165,6 +165,7 @@ export function frame(g) {
     if (!inside()) g.life.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (playing && !inside()) g.creed.update();
     if (playing && !inside()) g.following.update(dt);
+    g.crows.update(dt * Math.min(rate, 4), how);
     g.outcasts.update(dt, playing && !g.flight.on && !inside());
     g.law.update(dt, playing && !g.flight.on && !inside());
     g.wild.update(dt, { ...how, playing: playing && !g.flight.on && !inside() });

@@ -33,6 +33,7 @@ import { POWERS } from './powers.js';
 import { Craft } from './craft.js';
 import { Traps } from './traps.js';
 import { Salvage } from './salvage.js';
+import { Crows } from './crows.js';
 import { Finds } from './finds.js';
 import { Errands } from './errands.js';
 import { Life } from './life.js';
@@ -189,6 +190,7 @@ g.standing.mood = (a, b) => {
 join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by the road
 join(g, { craft: new Craft(g) });
 join(g, { finds: new Finds(g) }); // deer trails, what the wolves left, cold fires
+join(g, { crows: new Crows(g) }); // crows and magpies, and what they gather round
 join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
 join(g, { quarry: new Quarry(g) }); // deer that are run down on foot, and their tracks
 join(g, { drives: new Drives(g) }); // nets, and hunters who drive deer together

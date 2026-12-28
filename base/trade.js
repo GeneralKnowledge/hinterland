@@ -1222,25 +1222,25 @@ export class Trade {
       const p = S[what];
       if (!p) continue;
       const age = p.age + (d - p.since) / YEAR;
-      if (this.r('rulers') < 0.0005 * Math.exp((age - 40) * 0.11)) {
+      if (this.r('rulers') < 0.0005 * Math.exp((age - 40) * 0.11) && !p.you) {
         S[what] = null;
         (S.empty ??= {})[what] = d;
         if (what === 'ruler') S.uproar = Math.min(1, S.uproar + 0.3);
         this.note('died', this.node[seat], { to: id, what, name: p.name, age: Math.round(age), w: 2 });
       } else if (
         what === 'ruler' &&
-        S.commander &&
-        S.uproar < 0.2 &&
-        s.nodes[seat].hunger + S.weary * 0.4 + p.greed * 0.3 > 0.42 &&
-        S.commander.bold > 0.45 &&
-        this.r('rulers') < 0.015
+        this.restless(id) &&
+        (!p.you || d - p.since > 6) &&
+        this.r('rulers') < (p.you ? 0.08 : 0.015)
       ) {
         const c = S.commander;
         S.commander = null;
         (S.empty ??= {}).commander = d;
         S.ruler = { ...c, since: d, age: c.age + (d - c.since) / YEAR };
         S.uproar = 0.8;
+        S.sour = 0;
         this.note('overthrown', this.node[seat], { to: id, by: c.name, name: p.name, w: 3 });
+        if (p.you) this.onFallen?.(id, c);
       }
     }
     const R0 = S.ruler,
@@ -1392,12 +1392,11 @@ export class Trade {
               B = s.sides[b],
               v = Math.min(A.regard[b] - this.#greed(a, b), B.regard[a] - this.#greed(b, a));
             if (v < -0.56 && A.weary < 0.5 && B.weary < 0.5) {
-              s.war = { of: [a, b], since: this.day };
-              const [x, y] = A.regard[b] < B.regard[a] ? [a, b] : [b, a],
-                why = this.ledger?.deeds({ kind: ['accused', 'slain', 'fight'], since: this.day - 40 }, 1)[0];
-              this.note('war', this.node[this.set.sides[y].seat], { by: x, to: y, why: why?.id, w: 3 });
-              this.onWar?.(x, y);
-              return;
+              // whoever is played is not the one who begins it, unless they say so
+              const [x, y] = (A.ruler?.you ? false : B.ruler?.you || A.regard[b] < B.regard[a])
+                ? [a, b]
+                : [b, a];
+              return this.declare(x, y);
             }
           }
       return;
@@ -1504,6 +1503,60 @@ export class Trade {
     for (const p of s.parties) if (p.kind === 'host' && !p.fight) this.back(p);
     this.note('peace', this.node[this.set.sides[a].seat], { by: a, to: b, won, w: 3 });
     this.onPeace?.(a, b, won);
+  }
+
+  // Whether the commander of a city has begun to look at the seat: bold enough, and with something to point at.
+  restless(id) {
+    const S = this.s.sides[id],
+      { hunger } = this.s.nodes[this.set.sides[id].seat];
+    return (
+      !!S.commander &&
+      S.uproar < 0.2 &&
+      hunger + S.weary * 0.4 + (S.ruler?.greed ?? 0) * 0.3 + (S.sour ?? 0) > 0.42 &&
+      S.commander.bold > 0.45
+    );
+  }
+  declare(x, y) {
+    if (this.s.war || x === y) return false;
+    this.s.war = { of: [x, y].sort(), since: this.day };
+    const why = this.ledger?.deeds({ kind: ['accused', 'slain', 'fight'], since: this.day - 40 }, 1)[0];
+    this.note('war', this.node[this.set.sides[y].seat], { by: x, to: y, why: why?.id, w: 3 });
+    this.onWar?.(x, y);
+    return true;
+  }
+  // One side asks the other to stop. They do, if they have had enough of it themselves or are losing.
+  sue(id) {
+    const { war, sides } = this.s;
+    if (!war?.of.includes(id)) return false;
+    const foe = sides[war.of.find(o => o !== id)];
+    if (foe.weary < 0.35 && foe.men > sides[id].men * 0.6 && (foe.ruler?.bold ?? 0) > 0.3) return false;
+    this.#peace();
+    return true;
+  }
+
+  // ---------------------------------------------------------------- whoever is playing rules
+  // who: { name, bold, just, greed }, as any ruler, but they do not die in their sleep, and their commander loses patience sooner
+  // (S.sour, 0..1, is how much of it has gone already). onFallen(id, by) when they are put out.
+  enthrone(id, who) {
+    const S = this.s.sides[id];
+    S.sour = 0;
+    return (S.ruler = { age: 34, skill: 0.5, ...who, since: this.day, you: true });
+  }
+  // A cart of food out of the city's own store, by the road like any other. Gives back how much was on it, or 0.
+  relief(id, to, n, guards = 3) {
+    const { seat } = this.set.sides[id],
+      K = this.s.nodes[seat].stock;
+    n = Math.floor(Math.min(n, K.food - 6));
+    if (n < 4) return 0;
+    const p = this.#send('cart', id, seat, {
+      to,
+      relief: true,
+      men: [this.#man(0), ...Array.from({ length: guards }, () => this.#man(1))],
+      load: { food: n },
+    });
+    if (!p) return 0;
+    K.food -= n;
+    return n;
   }
 
   // ---------------------------------------------------------------- whoever is playing

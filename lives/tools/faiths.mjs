@@ -23,6 +23,7 @@ export function live(seed, years, faith = true, look = null, graves = faith, law
     L.omens.begin();
     L.signs.begin(seed);
     L.company.begin();
+    L.feasts.begin();
   }
   if (law) L.law.begin(['Hartholm', 'Meridian']);
   if (graves) L.graves.begin({ town: [80, 0], village: [980, 0] });

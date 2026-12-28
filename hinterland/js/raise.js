@@ -704,19 +704,20 @@ export function raise(b, f, h, near) {
     H: y,
   });
 }
-// The ground of the paths and yards, and what divides one yard from the next.
-export function ground(b, f, fab, mine) {
-  const flat = (o, mat, seed, y) => {
+// The ground of the paths and yards (soil: base/soil.js), and what divides one yard from the next.
+export function ground(b, f, fab, mine, soil) {
+  const flat = (o, seed, y) => {
       for (let i = 1; i < o.length - 1; i++)
-        face(f, up(o[0], y), up(o[i], y), up(o[i + 1], y), up(o[0], y), [0, 1, 0], { mat, seed });
+        face(f, up(o[0], y), up(o[i], y), up(o[i + 1], y), up(o[0], y), [0, 1, 0], { mat: EARTH, seed });
+      soil.fray(o, y);
     },
     { s } = fab;
   for (const w of fab.alleys)
     w.strips.forEach((o, i) => {
-      if (mine(o[0])) flat(o, EARTH, 0.31, 0.05 + 0.002 * (i % 2));
+      if (mine(o[0])) flat(o, 0.31, 0.05 + 0.002 * (i % 2));
     });
   if (mine(fab.well)) {
-    flat(fab.court, EARTH, 0.7, 0.056);
+    flat(fab.court, 0.31, 0.056);
     const [x, z] = fab.well;
     for (let i = 0; i < 8; i++) {
       const a = (i * PI) / 4;
@@ -740,7 +741,7 @@ export function ground(b, f, fab, mine) {
       m = mix(court[0], court[2], 0.5),
       long = o => abs((o[2][0] - o[0][0]) * along[0] + (o[2][1] - o[0][1]) * along[1]),
       deep = o => abs((o[2][1] - o[0][1]) * along[0] - (o[2][0] - o[0][0]) * along[1]);
-    for (const o of ways) flat(o, EARTH, 0.4, 0.06);
+    for (const o of ways) flat(o, 0.31, 0.06);
     b.block(m[0], -0.3, m[1], long(court), LIFT + 0.3, deep(court), { ...stone, course: 0.5 });
     for (const { at, run, wide, high } of steps)
       b.block(at[0], -0.2, at[1], run + 0.02, high + 0.2, wide, stone);
@@ -750,7 +751,7 @@ export function ground(b, f, fab, mine) {
     const S = sides(p.out),
       own = s.houses.filter(h => h.plot === p.id),
       q = i => hash(p.id, i, 964);
-    flat(p.out, EARTH, q(1), 0.042);
+    flat(p.out, 0.31, 0.042);
     p.out.forEach((A, i) => {
       const B = p.out[(i + 1) % p.out.length],
         L = hypot(B[0] - A[0], B[1] - A[1]),

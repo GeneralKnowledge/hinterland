@@ -51,7 +51,17 @@ export function indoors(g) {
       return { season: s, ...o, lit };
     },
     tell = (id, who) =>
-      [id, who.season, who.heads, who.women, who.kids, who.trade, round(who.means * 6), +who.lit].join();
+      [
+        id,
+        who.season,
+        who.heads,
+        who.women,
+        who.kids,
+        who.babes,
+        who.trade,
+        round(who.means * 6),
+        +who.lit,
+      ].join();
   const add = (l, o) => {
     if (!o.room.door || o.room.pts.length < 3) return;
     o.sig = tell(o.id, o.who);

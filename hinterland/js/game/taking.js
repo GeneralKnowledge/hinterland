@@ -31,7 +31,12 @@ export function taking(g) {
     }
     g.shell.offer('block', shot ? null : 'Block');
     g.shell.offer('swap', st.arms.length > 1 && !g.life.aboard ? short : null);
-    if (inside()) return g.shell.offer('take', null);
+    if (inside()) {
+      // whoever lives in a cave can be spoken to there
+      const [o] = g.caves.lodgers.now ? g.outcasts.hands(st).sort((a, b) => a.d - b.d) : [];
+      hand = o ? { kind: 'do', ...o } : null;
+      return g.shell.offer('take', o?.label ?? null);
+    }
     const want = k =>
       k === 'sword'
         ? !st.arms.includes(SWORD)

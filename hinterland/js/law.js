@@ -324,6 +324,7 @@ export class Law {
     o.record.push({ day, w: v.w });
     o.record = o.record.slice(-10);
     o.known = [];
+    g.roads.trade.caught(side); // whoever is out looking for you goes home
     const W = g.roads.trade.s.wanted[side];
     if (W?.you) delete W.you; // it has been judged, and nobody else is sent for it
     (g.roads.told ??= {})[side] = -1;

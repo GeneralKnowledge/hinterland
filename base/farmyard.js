@@ -196,6 +196,7 @@ export class Farmyard {
     const t = this.land.part(),
       out = [],
       far = (x, z) => Math.hypot(x - who.x, z - who.z);
+    this.today = this.asks.flatMap(f => f());
     for (const y of yards) {
       const d = far(y.x, y.z);
       let Y = this.yards.get(y.key);
@@ -234,6 +235,7 @@ export class Farmyard {
       for (const b of turn) b.act = b.about = null;
       if (near.length)
         Y.company.update(dt, near, { who, night, home: b => b.home, roam: b => this.#roam(b, y, night) });
+      this.#asked(y.key, turn);
       for (const b of turn) {
         this.#live(Math.min(b.owes, 0.2), b, who, speed, y);
         b.owes = 0;
@@ -265,6 +267,30 @@ export class Farmyard {
     this.#ropes();
     this.#noise(dt, t);
   }
+  // Who has been asked for something by the people of the place: anybody may add to `asks`, functions that give
+  // [{ key: which yard, kind, n: the how manieth of that kind, x, z, yaw }]                    she comes and stands there, and the others of the pen keep out of the way, ahead of her
+  // [{ key, fowl: true, x, z, r }]                                                             hens and geese come running to what is thrown down there
+  asks = [];
+  #asked(key, l) {
+    for (const a of this.today) {
+      if (a.key !== key) continue;
+      if (a.fowl) {
+        for (const b of l) {
+          if (!FOWL.has(b.kind) || b.in || !b.home) continue;
+          const s = b.seed * 6.283,
+            r = a.r * (0.35 + 0.65 * own(b.id, 27));
+          b.act = { x: a.x + Math.sin(s) * r, z: a.z + Math.cos(s) * r, yaw: s, v: 1.5, low: 0.55 + 0.45 * Math.sin(performance.now() / 160 + s * 9) }; // prettier-ignore
+        }
+        continue;
+      }
+      const all = l.filter(b => GRAZE.has(b.kind) && !b.in),
+        she = all.filter(b => b.kind === a.kind).sort((p, q) => (p.id < q.id ? -1 : 1))[a.n];
+      if (!she) continue;
+      for (const b of all) if (b !== she && b.act) b.act = null;
+      she.act = { x: a.x, z: a.z, yaw: a.yaw, low: 0.12, turn: 0.25 * Math.sin(performance.now() / 2300 + she.seed * 9) }; // prettier-ignore
+      for (const b of all) if (b !== she) b.about = [a.x - 2.3 * Math.sin(a.yaw), a.z - 2.3 * Math.cos(a.yaw), 0.6]; // prettier-ignore
+    }
+  }
   #sync(Y, y, t) {
     Y.list = y.list;
     const stay = new Set(y.list.map(o => o.id));
@@ -294,6 +320,7 @@ export class Farmyard {
   }
   // Out of the houses, and off the fire.
   #clear(b, y) {
+    if (y.pen && GRAZE.has(b.kind)) return; // there is no house in there, and #fence sees to the rest
     const m = b.H.wide;
     for (const p of y.plots.slice(0, y.drawn)) {
       const ex = b.x - y.x - p.x,

@@ -142,7 +142,7 @@ function shelter(o, c, i, pieces) {
       if (L < 3 || L > 6.4 || D([x, z], gate) < 5) return;
       let n = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L]; // inwards
       if ((c.x - x) * n[0] + (c.z - z) * n[1] < 0) n = [-n[0], -n[1]];
-      if (!within1(c.line, x + n[0] * 3.4, z + n[1] * 3.4) || !within1(c.line, x + n[0] * 1.2, z + n[1] * 1.2)) return; // prettier-ignore
+      if ([1.1, 1.8, 3.4].some(k => !within1(c.line, x + n[0] * k, z + n[1] * k))) return;
       const e = (trees ? 20 : 0) + hash(o.k + i, Math.round(L * 40), 1635);
       if (!best || e > best.e) best = { e, trees, x: x + n[0] * (trees ? 0 : 0.7), z: z + n[1] * (trees ? 0 : 0.7), yaw: atan2(-n[0], -n[1]), w: trees ? L : 3.4 }; // prettier-ignore
     };

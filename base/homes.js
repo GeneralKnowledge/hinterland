@@ -401,34 +401,12 @@ function wagon(b, x, y, z, yaw, { broken, picked = 0, load = 0 }) {
     at(u * 0.46, (broken ? 0.2 : 0.62) - u * tip * 0.4, 0, 0.05, 0.3, 1.5, { mat: WOOD, roll: tip });
   for (const u of [-1, 1])
     if (broken && u > 0) at(1.5, 0.02, 0.6, 0.09, 0.9, 0.9, { mat: WOOD, roll: 1.45 });
-    else
-      for (let i = 0; i < 4; i++) {
-        const a = (i * Math.PI) / 4;
-        b.hex(
-          [
-            [-0.05, -0.12],
-            [0.05, -0.12],
-            [0.05, 0.12],
-            [-0.05, 0.12],
-          ]
-            .flatMap(([p, q]) => [[p, q, -0.46]])
-            .concat(
-              [
-                [-0.05, -0.12],
-                [0.05, -0.12],
-                [0.05, 0.12],
-                [-0.05, 0.12],
-              ].map(([p, q]) => [p, q, 0.46]),
-            )
-            .map(([p, q, r]) => {
-              const Y = q * Math.cos(a) - r * Math.sin(a),
-                Z = q * Math.sin(a) + r * Math.cos(a),
-                U = u * 0.54 + p;
-              return [x + U * c + Z * s, y + 0.47 + Y, z - U * s + Z * c];
-            }),
-          { mat: WOOD, solid: false, course: 0 },
-        );
-      }
+    else {
+      // a wheel of boards on its hub
+      const to = U => [x + u * U * c, y + 0.47, z - u * U * s];
+      b.round(to(0.49), to(0.58), 0.47, 0.47, { mat: WOOD, seed: 0.5 + 0.1 * u }, 12);
+      b.round(to(0.58), to(0.67), 0.1, 0.07, { mat: WOOD, caps: 2 }, 6);
+    }
   // the shafts: whoever pulls it walks between them, a hand on each (`cart` in held.js says where)
   for (const u of [-1, 1])
     if (broken) at(u * 0.36, 0.1, -1.35, 0.05, 0.05, 1.4, { mat: WOOD, pitch: 0.1 });
@@ -450,7 +428,7 @@ function wagon(b, x, y, z, yaw, { broken, picked = 0, load = 0 }) {
       0.42,
       0.34,
       0.6,
-      { mat: STRAW, tx: 0.75, tz: 0.8 },
+      { mat: STRAW, course: 0.5, tx: 0.75, tz: 0.8 },
     );
 }
 
@@ -534,6 +512,10 @@ export class Homes {
     o.visible = false;
     this.stage.put(o, at);
     list.push({ o, at });
+  }
+  // The same stuff in a room underground, by the light of its lamps.
+  get deep() {
+    return (this.deep_ ??= this.stage.mat(homeV, homeF, { ...this.U, ...this.stage.deepU }, { side: THREE.DoubleSide, defines: { FOLKS: 16, DEEP: 1, WITHIN: 1 } })); // prettier-ignore
   }
   drop(id) {
     const e = this.shown.get(id);

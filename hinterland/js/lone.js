@@ -429,15 +429,22 @@ function trail(c, about = 0.3) {
   const ux = (best[0] - c.x) / d,
     uz = (best[1] - c.z) / d,
     n = Math.ceil(d / 12),
-    l = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n,
-      side = Math.sin(t * Math.PI) * 14 * noise((t * d) / 55, c.k, 1411),
-      x = c.x + ux * d * t - uz * side,
-      z = c.z + uz * d * t + ux * side;
-    if (!dry(x, z, 0.2)) return;
-    l.push([x, z]);
-  }
+    // wide bends with small ones in them, as wide as the ground allows
+    bend = most => {
+      const l = [];
+      for (let i = 0; i <= n; i++) {
+        const t = i / n,
+          big = most * noise((t * d) / 130, c.k, 1411),
+          side = Math.sin(t * Math.PI) * (big + Math.min(9, 0.06 * d) * noise((t * d) / 36, c.k, 1413)),
+          x = c.x + ux * d * t - uz * side,
+          z = c.z + uz * d * t + ux * side;
+        if (!dry(x, z, 0.2)) return null;
+        l.push([x, z]);
+      }
+      return l;
+    },
+    l = bend(Math.min(55, 0.24 * d)) ?? bend(Math.min(14, 0.1 * d));
+  if (!l) return;
   c.trail = l;
   c.yaw = Math.atan2(-ux, -uz) + about * (hash(c.k, 1, 1412) - 0.5); // its door is on that side
 }

@@ -23,9 +23,10 @@ const SAYS = {
   wood: ['I am carrying more than my brother did. You can tell him that.', 'It is always me. I counted.', 'The big ones are for the bottom. I do not take the big ones.'], // prettier-ignore
   play: ['You are it!', 'You cannot play. You are too tall.', 'We are not allowed to be here, so we have to be quiet about it.', 'I won. We do not know yet at what.', 'It is not over until somebody cries.'], // prettier-ignore
 };
-const MORNING = [0.05, 0.28],
-  NOON = [0.345, 0.505],
-  EVENING = [0.515, 0.62],
+// between the meals (meals.js)
+const MORNING = [0.07, 0.268],
+  NOON = [0.352, 0.505],
+  EVENING = [0.515, 0.598],
   SECS = 2100,
   { floor, max, min, hypot, sin, cos, atan2, PI } = Math,
   any = (l, ...k) => l[floor(hash(...k, 2081) * l.length)];
@@ -159,8 +160,7 @@ export class Children {
         // the day in seconds of work: [until when, ...]
         [a, b] = MORNING,
         [c, d] = NOON,
-        early = 0.02, // they are on the way while the others still eat
-        work = (t, secs) => (max(0, min(t, b) - (a - early)) + max(0, min(t, d) - c)) * secs,
+        work = (t, secs) => (max(0, min(t, b) - a) + max(0, min(t, d) - c)) * secs,
         metres = (day, secs) => {
           const m = work(day - floor(day), secs) * V,
             all = work(1, secs) * V,
@@ -192,7 +192,7 @@ export class Children {
           return { x: q.x + 0.95 * cos(q.yaw), z: q.z - 0.95 * sin(q.yaw), yaw: q.yaw, going: q.go && !rest(day), act: 'switch' }; // prettier-ignore
         };
       for (const [k, hours] of [
-        [0, [a - early, b]],
+        [0, [a, b]],
         [1, [c, d]],
       ]) {
         // prettier-ignore
@@ -201,7 +201,7 @@ export class Children {
       }
       note.team = (day, secs) => {
         const t = day - floor(day);
-        if (t < a - early || t > d) return [];
+        if (t < a || t > d) return [];
         return [-0.51, 0.51].map((w, i) => {
           const q = on(day, secs, 3.3);
           return { x: q.x + w * cos(q.yaw), z: q.z - w * sin(q.yaw), yaw: q.yaw, rest: rest(day) || !q.go };
@@ -252,11 +252,13 @@ export class Children {
           b = step(n) + (step(n + 1) - step(n)) * part,
           x = q.x + (3 + (R - 3) * min(1, s / 9)) * sin(b),
           z = q.z + (3 + (R - 3) * min(1, s / 9)) * cos(b),
-          act = ['switch', 'sit-ground-idle', 'idle-subtle', 'sit-ground-idle', 'switch'][n % 5];
+          t = day - floor(day),
+          noon = t > MORNING[1] && t < NOON[0], // they have their bread with them
+          act = noon ? 'munch' : ['switch', 'sit-ground-idle', 'idle-subtle', 'sit-ground-idle', 'switch'][n % 5]; // prettier-ignore
         return { x, z, look: q && [q.x, q.z], act, going: part < 1 };
       };
     note.led = { kind, house, at: flock };
-    [MORNING, NOON].forEach((hours, k) => give(child, k ? hours : [hours[0], 0.345], { at: door, live, says: any(SAYS.herd, date, k) })); // prettier-ignore
+    [MORNING, NOON].forEach((hours, k) => give(child, k ? hours : [hours[0], NOON[0]], { at: door, live, says: any(SAYS.herd, date, k) })); // prettier-ignore
   }
   // Up and down what has just been sown, with a clapper; and the crows up, round and down again behind them.
   #crows(v, date, take, give, note) {

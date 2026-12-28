@@ -15,6 +15,7 @@ import { hash, lerp } from 'base/random.js';
 import { CITIES, rise } from './lands.js';
 import { SWORD, SPEAR } from 'base/arms.js';
 import { arm } from './wares.js';
+import { Soil, soilMesh } from 'base/soil.js';
 import { USES } from 'base/uses.js';
 import { StreetLife } from './street/street.js';
 import { Quarter } from './quarter.js';
@@ -50,6 +51,7 @@ const KINDS = {
     daub: 0xc9a77c,
     old: 0xc2a87c,
     dyes: [0, 2, 3, 4, 6, 7, 9, 11, 12, 13],
+    sand: true, // what the wind leaves along the walls
     look: 500,
     rival: 'Hartholm',
   },
@@ -280,6 +282,7 @@ function* build(list, CITY, kind, places) {
   const S = Array.from({ length: LANES }, () => ({
       near: new Mason(0.5),
       fine: new Mason(0.3),
+      soil: new Soil(0.3, { sand: kind.sand }),
     })),
     doors = [],
     sector = a => S[((Math.floor((a / TAU) * LANES) % LANES) + LANES) % LANES];
@@ -380,7 +383,14 @@ function* build(list, CITY, kind, places) {
             H: h,
             top: gable ? h + dep * 0.6 : h,
           },
-          make = b => house(b, W, dep, h, k + kind.look, grand, gable, askew, kind.def.dye),
+          make = b => (
+            sector(at).soil.square(X(r, at), Z(r, at), W, dep, yaw, rise(r, at) + 0.05, {
+              wide: kind.sand ? 1.1 : 0.55,
+              full: 0.8,
+              moss: 0.7,
+            }),
+            house(b, W, dep, h, k + kind.look, grand, gable, askew, kind.def.dye)
+          ),
           dx = mine ? make(new Mason(0.5)) : thing(r, at, yaw, rise(r, at), make, { fine: true, askew }),
           f = inward ? -1 : 1;
         doors.push({ r: r + f * (dep / 2 + 0.9), a: at + (((inward ? 1 : -1) * dx) / r) * -1, street, i: k, in: mine ? null : { d: { x: CITY.x + X(r, at), y: CITY.y + rise(r, at), z: CITY.z + Z(r, at), yaw }, W, dep, h, k: k + kind.look, dx, grand, means: askew.means } }); // prettier-ignore
@@ -1199,6 +1209,7 @@ export class City extends Part {
     };
     for (const s of b.sectors) {
       put(s.near);
+      this.stage.put(soilMesh(s.soil, this.stage, this.homes), CITY, false);
       const o = put(s.fine, false),
         g = o.geometry.boundingSphere;
       (this.fine ??= []).push([o, CITY.x + g.center.x, CITY.z + g.center.z, g.radius]);
@@ -1401,7 +1412,8 @@ export class City extends Part {
     const { fray } = people,
       W = this.world,
       far = Math.hypot(eye.x - CITY.x, eye.z - CITY.z),
-      see = far > 700 ? 0 : 460;
+      share = this.g.quality?.people ?? 1, // Settings: how many people are drawn
+      see = far > 700 ? 0 : 460 * (0.4 + 0.6 * share);
     let seen = 0;
     // whoever is playing may be the one who rules here
     const reign = this.office('ruler')?.you ? this.g.life.now : null,
@@ -1459,7 +1471,7 @@ export class City extends Part {
     this.street?.each(show);
     near.sort((a, b) => a[0] - b[0]);
     near.forEach(([, m, q], i) => {
-      if (i < 78)
+      if (i < 78 * share)
         add(W, m.p, {
           ...q,
           act: q.act ?? undefined,

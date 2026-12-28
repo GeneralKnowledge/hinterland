@@ -1,5 +1,6 @@
 // A page to read, laid over a paused game: headings, lines and small print. Open it with shell.aside(leaf).
-//   new Leaf({ title, lines: () => [{ head } | { text, small, mark: -1..1 } | { act: [label, f], quiet }], onShut })
+//   new Leaf({ title, lines: () => [{ head } | { text, small, mark: -1..1 } | { act: [label, f], quiet } | { pick } | { slide }], onShut })
+// pick: [label, [[words, value], ...], get, set], one of a few; slide: [label, from, to, get, set].
 // title may be a function too. mark draws a bar for how good or bad something is. lines() is asked each time it is opened, so it is always up to date.
 const $ = (tag, o = {}, ...kids) => {
   const e = Object.assign(document.createElement(tag), o);
@@ -10,7 +11,7 @@ if (!document.getElementById('leaf-style'))
   document.head.append(
     $('style', {
       id: 'leaf-style',
-      textContent: `.leaf{position:fixed;inset:0;z-index:30;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:rgba(18,16,14,.93);color:#e9e2d3;padding:calc(18px + env(safe-area-inset-top)) max(20px,calc(50vw - 330px)) calc(40px + env(safe-area-inset-bottom));font:16px/1.5 Georgia,serif}.leaf[hidden]{display:none}.leaf h2{font-size:22px;font-weight:normal;margin:0 90px 14px 0}.leaf h3{font-size:16px;font-weight:normal;color:#d8b77a;margin:22px 0 4px}.leaf p{margin:3px 0}.leaf small{display:block;color:#b3a994;font-size:14px;margin:0 0 6px}.leaf .shut{position:fixed;top:calc(14px + env(safe-area-inset-top));right:max(18px,calc(50vw - 330px));min-height:44px;min-width:70px}.leaf div>button{display:block;margin:10px 0;min-height:44px;max-width:100%;text-align:left}.leaf .bar{position:relative;height:6px;background:#3a342b;border-radius:3px;margin:5px 0 3px}.leaf .bar i{position:absolute;top:0;bottom:0;border-radius:3px}`,
+      textContent: `.leaf{position:fixed;inset:0;z-index:30;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:rgba(18,16,14,.93);color:#e9e2d3;padding:calc(18px + env(safe-area-inset-top)) max(20px,calc(50vw - 330px)) calc(40px + env(safe-area-inset-bottom));font:16px/1.5 Georgia,serif}.leaf[hidden]{display:none}.leaf h2{font-size:22px;font-weight:normal;margin:0 90px 14px 0}.leaf h3{font-size:16px;font-weight:normal;color:#d8b77a;margin:22px 0 4px}.leaf p{margin:3px 0}.leaf small{display:block;color:#b3a994;font-size:14px;margin:0 0 6px}.leaf .shut{position:fixed;top:calc(14px + env(safe-area-inset-top));right:max(18px,calc(50vw - 330px));min-height:44px;min-width:70px}.leaf div>button{display:block;margin:10px 0;min-height:44px;max-width:100%;text-align:left}.leaf .pick{display:flex;width:auto;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 6px}.leaf .pick span{flex:1 1 150px}.leaf .pick input{flex:2 1 180px;min-height:44px;accent-color:#e3b27c}.leaf .pick.many span{flex-basis:100%}.leaf .pick>button{margin:0;padding:6px 18px}.leaf .bar{position:relative;height:6px;background:#3a342b;border-radius:3px;margin:5px 0 3px}.leaf .bar i{position:absolute;top:0;bottom:0;border-radius:3px}`,
     }),
   );
 export class Leaf {
@@ -41,7 +42,8 @@ export class Leaf {
     for (const n of ['pointerdown', 'touchstart', 'wheel'])
       this.el.addEventListener(n, e => e.stopPropagation(), { passive: true });
   }
-  start() {
+  // still: only to show what has changed, without going back to the top
+  start(still) {
     if (typeof this.title === 'function') this.top.textContent = this.title();
     this.body.replaceChildren(
       ...this.lines().flatMap(l => {
@@ -50,6 +52,32 @@ export class Leaf {
           return [
             $('button', { className: l.quiet ? 'quiet' : '', textContent: l.act[0], onclick: l.act[1] }),
           ];
+        if (l.pick) {
+          const [label, of, get, set] = l.pick,
+            all = of.map(([words, v]) => {
+              const b = $('button', { className: 'quiet', textContent: words });
+              b.onclick = () => (set(v), show());
+              return [b, v];
+            }),
+            show = () => all.forEach(([b, v]) => b.setAttribute('aria-pressed', get() === v)),
+            row = $(
+              'div',
+              { className: of.length > 2 ? 'pick many' : 'pick' },
+              $('span', { textContent: label }),
+              ...all.map(([b]) => b),
+            );
+          row.setAttribute('role', 'group');
+          row.setAttribute('aria-label', label);
+          show();
+          return [row];
+        }
+        if (l.slide) {
+          const [label, min, max, get, set] = l.slide,
+            i = $('input', { type: 'range', min, max, step: (max - min) / 100 });
+          i.value = get();
+          i.oninput = () => set(+i.value);
+          return [$('label', { className: 'pick' }, $('span', { textContent: label }), i)];
+        }
         const o = [$('p', { textContent: l.text })];
         if (l.mark !== undefined) {
           const i = $('i'),
@@ -61,7 +89,7 @@ export class Leaf {
         return o;
       }),
     );
-    this.el.scrollTop = 0;
+    if (still !== true) this.el.scrollTop = 0;
   }
   stop() {}
 }

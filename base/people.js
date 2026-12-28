@@ -1,5 +1,6 @@
 // The people of a world as someone walking through sees them: where each one is this moment and what they are at. The world
 // (base/world.js) says who they are, where they live, what work they do and who is on the road. This only gives it a body.
+import { stroll } from './winding.js';
 import { task } from './fieldwork.js';
 import { round as rounds, bring, pace } from './rounds.js';
 import { Crowd, GEAR, WEAR, SKINS } from './crowd.js';
@@ -235,11 +236,9 @@ export class People {
       if (m <= l || i === path.length - 1) break;
       m -= l;
     }
-    const dx = path[i][0] - path[i - 1][0],
-      dz = path[i][1] - path[i - 1][1],
-      part = l ? Math.min(1, m / l) : 1;
-    let x = path[i - 1][0] + dx * part,
-      z = path[i - 1][1] + dz * part;
+    // nobody walks along a ruler; where a way with corners is given, that is kept to
+    const { dx, dz, ...at0 } = stroll(path[i - 1][0], path[i - 1][1], path[i][0], path[i][1], l ? Math.min(1, m / l) : 1, p.id + k, path.length > 2 ? 0 : 3.5); // prettier-ignore
+    let { x, z } = at0;
     if (h.shut && u < 1 && !A[4] && !B[4])
       for (const o of h.shut) {
         const d = Math.hypot(x - o.x, z - o.z);
@@ -313,7 +312,7 @@ export class People {
       gear: uses && NO_HOE.has(B[6]) ? GEAR.none : L[2],
       doing: now,
       task: B[6],
-      act: u < 1 ? (uses && ((there && at.carry) || bring([was, A[6]], [now, B[6]], r, hour))) || undefined : n ? n.act : there ? at.act : undefined, // prettier-ignore
+      act: u < 1 ? (uses && ((there && at.carry) || bring([was, A[6]], [now, B[6]], r, hour))) || undefined : n?.act ? n.act : there && !n?.going ? at.act : undefined, // prettier-ignore
       seat: there && u >= 1 && !n?.going ? (n?.seat ?? at.seat) : undefined,
       says: there ? at.says : undefined,
       lift: n?.up,
@@ -438,7 +437,8 @@ export class People {
       add = (world, p, o) => {
         const d = Math.hypot(o.x - eye.x, o.z - eye.z);
         if (d > seen || world.age(p) < 1.5) return;
-        list.push({ ...this.look(world, p, o), d, y: up(o.x, o.z) + (o.lift ?? 0) });
+        // y: for whoever stands on a floor; lift: for whoever is up a ladder
+        list.push({ ...this.look(world, p, o), d, y: (o.y ?? up(o.x, o.z)) + (o.lift ?? 0) });
       };
     for (const world of worlds) {
       const { s } = world;

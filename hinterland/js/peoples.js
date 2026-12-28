@@ -1,5 +1,6 @@
 // The three lands where people live. Each is its own game's (ashlar/, valley/, weald/), with what that game's main.js does to keep it
 // going, and is switched off whole when nobody is near enough to see it.
+import { deck } from './bridges.js';
 import { Part } from './part.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { TOUCH } from 'base/stage.js';
@@ -206,7 +207,7 @@ export class Valley extends Part {
     this.homes = new Homes(stage);
     this.villages = villages;
     this.up = (x, z) => {
-      let y = stage.clip.h(x, z);
+      let y = deck(x, z, stage.clip.h(x, z));
       if (Math.abs(z - span.z) < 9 && Math.abs(x - span.x) < hw + 16) {
         const e = Math.abs(x - span.x);
         y = Math.max(
@@ -245,7 +246,7 @@ export class Valley extends Part {
     );
     this.ledges = [];
     this.birds = new Birds(stage, {
-      max: TOUCH ? 130 : 220,
+      max: TOUCH ? 420 : 760, // some of them are bats
       ground: (x, z) => Math.max(stage.clip.h(x, z), water(x, z)),
       perches: (x, z, r, n) => {
         const near = this.ledges.filter(p => Math.hypot(p.x - x, p.z - z) < r * 1.6);
@@ -265,7 +266,7 @@ export class Valley extends Part {
       den: (i, j) => this.caves.den(i, j),
       roost: (x, z) => this.caves.roost(x, z),
     });
-    this.caves = new Caves(g, stage, this.rooms, { wild: this.wild });
+    this.caves = new Caves(g, stage, this.rooms, { wild: this.wild, birds: this.birds });
   }
   *build() {
     yield* this.ruins.build();
@@ -492,7 +493,7 @@ export class Forest extends Part {
       stage,
       this.homes,
       {
-        up: (x, z) => stage.clip.h(x, z),
+        up: (x, z) => deck(x, z, stage.clip.h(x, z)),
         clear: (x, z) => {
           const b = brook(x, z);
           return b.d > b.w + 2;

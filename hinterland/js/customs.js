@@ -3,7 +3,8 @@
 //   a custom: plan(v, date, free) says who does what: [[person, from, to, what]], from and to as parts of the day, `what` as 'there' in base/people.js has it
 //             things(v, day): [{ id, sig, make }] what stands about for it now; make() gives { at, b, reach } to draw
 //             hands(v, st, day): what the traveller can do with it
-// v: a village, see `of`. Whoever is spoken for by one custom is not free for the next.
+// v: a village, see `of`. Whoever is spoken for by one custom is not free for the next, unless that one `shares`: then plan() also gets clear(person, from, to), whether they have
+// nothing on between those hours.
 import { houseOf } from 'base/people.js';
 import { TOUCH } from 'base/stage.js';
 import { hash } from 'base/random.js';
@@ -11,6 +12,7 @@ import { sample } from './map.js';
 import { Brewing } from './customs/brewing.js';
 import { Thatching } from './customs/thatching.js';
 import { Children } from './customs/children.js';
+import { Meals } from './customs/meals.js';
 
 const NEAR = TOUCH ? 170 : 230;
 export class Customs {
@@ -18,7 +20,12 @@ export class Customs {
     Object.assign(this, { g, homes, villages, known: new Map(), up: new Map(), looking: 0 });
     const brewing = new Brewing(g);
     this.children = new Children(g, how);
-    this.all = [brewing, new Thatching(g, (v, date) => brewing.at(v, date)), this.children];
+    this.all = [
+      brewing,
+      new Thatching(g, (v, date) => brewing.at(v, date)),
+      this.children,
+      new Meals(g, (v, date) => brewing.at(v, date)), // last: they eat when nothing else is on
+    ];
   }
   // A village as these see it. n: how many of its houses stand; to(p, x, z): from the front of a house (base/homes.js) into the world.
   static of(h) {
@@ -83,7 +90,8 @@ export class Customs {
       for (const [p, ...what] of c.plan(
         v,
         date,
-        free.filter(q => !all.has(q.id)),
+        c.shares ? free : free.filter(q => !all.has(q.id)),
+        (q, from, to) => (all.get(q.id) ?? []).every(([a, b]) => to <= a || from >= b),
       )) {
         if (!all.has(p.id)) all.set(p.id, []);
         all.get(p.id).push(what);

@@ -4,12 +4,22 @@ import { where } from 'base/where.js';
 import { noise, smooth, lerp } from 'base/random.js';
 import { Lanes, far } from 'base/lanes.js';
 import { Treads } from 'base/treads.js';
+import { wind, around } from 'base/winding.js';
 import * as erg from 'desert/js/world.js';
 import * as ashlar from 'ashlar/js/land.js';
 import * as verdure from 'valley/js/land.js';
 import * as weald from 'weald/js/land.js';
-import { gateX as sandX, gateZ as sandZ, mine as realmAt, realm, SIZE as REALM } from 'ashlar/js/realm.js';
-import { gateX as woodX, gateZ as woodZ, mine as shireAt, shire, SIZE as SHIRE } from 'weald/js/shire.js';
+import {
+  gateX as sandX,
+  gateZ as sandZ,
+  mine as realmAt,
+  realm,
+  realmsNear,
+  raw as dunes,
+  SIZE as REALM,
+} from 'ashlar/js/realm.js';
+import { gateX as woodX, gateZ as woodZ, mine as shireAt, shire, shiresNear, raw as hills, rough, SIZE as SHIRE } from 'weald/js/shire.js'; // prettier-ignore
+import { out as dune } from 'base/dunes.js';
 import { spots } from 'valley/js/folk.js';
 import { LINES } from './wall.js';
 import { shares, reach, bend, LAKE, RING, CITIES, rise, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
@@ -80,30 +90,61 @@ function land(x, z, T) {
 
 // ------------------------------------------------------------------ the roads between
 // Out of the valley and round the lake: one way into the forest, one to the towns in the sand, and one to where the old desert has covered it.
-const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
-  line = (use, ...p) => ({
-    a: { x: p[0][0], z: p[0][1] },
-    b: { x: p.at(-1)[0], z: p.at(-1)[1] },
-    way: soft(p),
-    use,
-  });
-function soft(p) {
-  let l = [];
-  p.forEach((q, i) => {
-    const o = p[i + 1];
-    l.push(q);
-    if (o) {
-      const n = Math.max(1, Math.round(Math.hypot(o[0] - q[0], o[1] - q[1]) / 90));
-      for (let k = 1; k < n; k++) l.push([lerp(q[0], o[0], k / n), lerp(q[1], o[1], k / n)]);
-    }
-  });
-  for (let k = 0; k < 5; k++)
-    l = l.map((q, i) =>
-      i && i < l.length - 1
-        ? [(l[i - 1][0] + 2 * q[0] + l[i + 1][0]) / 4, (l[i - 1][1] + 2 * q[1] + l[i + 1][1]) / 4]
-        : q,
-    );
-  return l;
+const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+// The land as whoever first walked there found it, and how hard going it is (base/winding.js). Not own() of the forest: that asks where marshes
+// are, and those are only looked for when the roads are known.
+const W = { hard: 0 },
+  gone = new Set(); // where one of the roads of this file goes already, the next one keeps to it
+function found(x, z) {
+  const w = [...shares(x, z)];
+  let h = 0,
+    c = 0;
+  if (w[ERG] > 0) {
+    h += w[ERG] * erg.own(x, z, 0);
+    c += w[ERG] * 2.5 * Math.max(0, erg.out.rock - 0.4);
+  }
+  if (w[ASHLAR] > 0) {
+    h += w[ASHLAR] * dunes(x, z);
+    c += w[ASHLAR] * 2.5 * Math.max(0, dune.rock - 0.4);
+  }
+  if (w[VERDURE] > 0) {
+    h += w[VERDURE] * valley(x, z);
+    c += w[VERDURE] * (0.9 * verdure.out.hue + 3 * Math.max(0, verdure.out.rock - 0.4));
+    if (w[VERDURE] > 0.5 && Math.abs(x - verdure.river(z)) < verdure.half(z) + 9 && z < LAKE.z) c += 25;
+  }
+  if (w[WEALD] > 0) {
+    h += w[WEALD] * hills(x, z);
+    c += w[WEALD] * rough(x, z, true);
+  }
+  W.hard = c;
+  return h;
+}
+const KEEP = around([{ ...LAKE, r: LAKE.r + 34 }, { ...RING, r: RING.wide + 8 }, ...CITIES.map(c => ({ ...c, r: LINES[c.id].most + 26 }))], 25); // prettier-ignore
+// A road by way of some points, each [x, z] or [x, z, true]: there it really goes, because another one begins there; near the others it goes as people
+// found it easiest. free: how much it winds; a king's road was laid out, and does so least. head, tail: what is joined to it as it is.
+function line(use, { free = 1, head = [], tail = [], trodden = gone }, ...p) {
+  const xs = p.map(q => q[0]),
+    zs = p.map(q => q[1]),
+    x = (Math.min(...xs) + Math.max(...xs)) / 2,
+    z = (Math.min(...zs) + Math.max(...zs)) / 2,
+    r = Math.max(...xs) - x + Math.max(...zs) - z + 200,
+    set = [...realmsNear(x, z, r), ...shiresNear(x, z, r)],
+    ends = [p[0], p.at(-1)],
+    old = around(
+      set.flatMap(o => o.ruins).filter(q => !ends.some(e => Math.hypot(e[0] - q.x, e[1] - q.z) < 60)).map(q => ({ x: q.x, z: q.z, r: q.hidden ? 62 : (q.r ?? 12) + 7 }))), // prettier-ignore
+    homes = around(
+      set.flatMap(o => o.places).filter(q => !ends.some(e => Math.hypot(e[0] - q.x, e[1] - q.z) < 130)).map(q => ({ x: q.x, z: q.z, r: 78 })), 4), // prettier-ignore
+    hard = (x, z) => W.hard + KEEP(x, z) + old(x, z) + homes(x, z),
+    way = [[...p[0].slice(0, 2)]];
+  let leg = [p[0]];
+  for (const q of p.slice(1)) {
+    leg.push(q);
+    if (!q[2] && q !== p.at(-1)) continue;
+    way.push(...wind(leg.map(o => o.slice(0, 2)), { height: found, hard, free, wide: free < 0.5 ? 70 : 170, step: 18, trodden }).slice(1)); // prettier-ignore
+    leg = [q];
+  }
+  const all = [...head, ...way, ...tail];
+  return { a: { x: all[0][0], z: all[0][1] }, b: { x: all.at(-1)[0], z: all.at(-1)[1] }, way: all, use };
 }
 // From a gate on inwards along its own country's road, as far as that country still shares the ground with another.
 function inward(o, land, g) {
@@ -142,7 +183,7 @@ function cityRoads(C, { places, set }, sides) {
       l.push(
         line(
           0.7,
-          [C.x + x * 236, C.z + z * 236],
+          { head: [[C.x + x * 236, C.z + z * 236]] }, // straight before the gate
           [C.x + x * 330, C.z + z * 330],
           [lerp(C.x + x * 330, b.x, 0.5) + 60 * z, lerp(C.z + z * 330, b.z, 0.5) + 60 * x],
           [b.x - 50 * Math.sign(b.x - C.x), b.z],
@@ -154,38 +195,38 @@ function cityRoads(C, { places, set }, sides) {
 export const FORK = fork,
   home = {
     lines: [
-      line(0.9, spots.mouth, E(1200, 62), E(1500, 66), E(1800, 74), [LAKE.x + 215, LAKE.z - 190], fork),
+      line(0.9, {}, spots.mouth, E(1200, 62), E(1500, 66), E(1800, 74), [LAKE.x + 215, LAKE.z - 190], fork),
       line(
         0.85,
+        { tail: inward(realm(0, 1), ASHLAR, sandZ(0, 1)) },
         fork,
-        [LAKE.x + 300, LAKE.z + 170],
+        [LAKE.x + 300, LAKE.z + 170, true],
         [LAKE.x + 420, LAKE.z + 460],
         [toSand[0] - 260, toSand[1] - 330],
         toSand,
-        ...inward(realm(0, 1), ASHLAR, sandZ(0, 1)),
       ),
       line(
         0.75,
+        { tail: inward(shire(-1, 1), WEALD, woodZ(-1, 1)) },
         [LAKE.x + 300, LAKE.z + 170],
         [LAKE.x + 90, LAKE.z + 262],
         [LAKE.x - 190, LAKE.z + 300],
-        [toWood[0] + 330, toWood[1] - 60],
+        [toWood[0] + 330, toWood[1] - 60, true],
         toWood,
-        ...inward(shire(-1, 1), WEALD, woodZ(-1, 1)),
       ),
       line(
         0.85,
+        { free: 0.2, tail: [[SAND.x, SAND.z - 236]] },
         toSand,
         [lerp(toSand[0], SAND.x, 0.5), 3420],
         [SAND.x, SAND.z - 330],
-        [SAND.x, SAND.z - 236],
       ),
       line(
         0.85,
+        { free: 0.2, tail: [[WOOD.x + 236, WOOD.z]] },
         [toWood[0] + 330, toWood[1] - 60],
         [lerp(toWood[0] + 330, WOOD.x + 330, 0.5), WOOD.z - 50],
         [WOOD.x + 330, WOOD.z],
-        [WOOD.x + 236, WOOD.z],
       ),
       ...cityRoads(SAND, realm(0, 1), [
         [1, 0],
@@ -196,7 +237,7 @@ export const FORK = fork,
         [0, 1],
         [-1, 0],
       ]),
-      line(0.4, fork, [980, 1960], [1750, 1690], [2700, 1330], [3700, 900], [4900, 480]),
+      line(0.4, {}, fork, [980, 1960], [1750, 1690], [2700, 1330], [3700, 900], [4900, 480]),
     ],
   };
 // Whether one of these roads comes within r: a marsh keeps clear of them.
@@ -247,11 +288,14 @@ export function across(i, j) {
       lines.push(
         line(
           0.7,
-          ...inward(realm(i, j), ASHLAR, p).reverse(),
+          {
+            head: inward(realm(i, j), ASHLAR, p).reverse(),
+            tail: inward(shire(m, n), WEALD, q),
+            trodden: null,
+          }, // the same whatever was asked before
           g(p),
           [lerp(p.x, q.x, 0.5) + 30, lerp(p.z, q.z, 0.5) - 30],
           g(q),
-          ...inward(shire(m, n), WEALD, q),
         ),
       );
     }

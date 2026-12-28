@@ -16,9 +16,11 @@
 //            Places are [to their right, up from the ground, in front of them], metres, for somebody 1.8 m tall.
 //            What a key leaves out is as in the key before. On a long handle the second hand is as near to `from` as it can be, unless there is a slide
 //     tied   it hangs from the end of that one of the things, by number: only which way it points is told, from `from` to `end`
+//     still  in a use with a mouth: this one stays where it is. level: it goes to the mouth without being tipped, like a spoon
+//     fixed  it stands on the ground, and does not come along when they sit higher or lower
 //     when   [from, until]: it is only there between these moments
 //     hang   it only hangs from the hand and swings a little; no keys }]
-//   mouth    { u: [from, there, leaves, gone] }: the end goes to the mouth between these moments
+//   mouth    [from, there, leaves, gone]: the end goes to the mouth between these moments, and is tipped there like a mug
 // }
 import { THINGS } from './held.js';
 import { add, sub, dot, mix, unit, arm, spot, turned, handle, nearest, curl, second } from './grips.js';
@@ -28,6 +30,7 @@ import { USES as HOUSE } from './housework.js';
 import { USES as THATCHER } from './thatching.js';
 import { USES as CAMP } from './camptools.js';
 import { USES as TOYS } from './playthings.js';
+import { USES as MEALS } from './mealtools.js';
 
 const FWD = [0, 0, 1],
   DOWN = [0, -1, 0],
@@ -185,6 +188,7 @@ export const USES = {
   ...THATCHER,
   ...CAMP,
   ...TOYS,
+  ...MEALS,
 };
 
 // What a recorded movement is done with. The recorded right hand leads, the thing is in it, and the left hand finds the other handle.
@@ -292,7 +296,7 @@ export class Worker {
     this.hung = [];
     for (const p of U.things) {
       const K = THINGS[p.thing],
-        grips = p.grips ?? K.grips,
+        grips = p.grips ?? K.grips ?? [],
         hands = p.hands ?? [1, -1];
       if (p.hang) {
         this.hung.push([p.thing, hands[0] > 0 ? 1 : 0]);
@@ -307,16 +311,17 @@ export class Worker {
         T = o.stands;
       } else {
         const v = sample(p, u),
-          end = [v[0] + by[0], v[1] + lift, v[2] - by[2]],
-          from = [v[3] + by[0], v[4] + lift, v[5] - by[2]];
+          [x, y, z] = p.fixed ? [0, 0, 0] : [by[0], lift, by[2]],
+          end = [v[0] + x, v[1] + y, v[2] - z],
+          from = [v[3] + x, v[4] + y, v[5] - z];
         if (o.ground && !U.high && end[1] < 0.3) end[1] += o.ground(end[0], -end[2]);
         T = turned(own(sub(end, from)), own([v[6], v[7], v[8]]));
-        if (U.mouth && o.mouth) {
+        if (U.mouth && o.mouth && !p.still) {
           // lifted to the mouth and tipped
           const [a, b, c, d] = U.mouth,
             m = smooth(a, b, u) * (1 - smooth(c, d, u)),
             tip = smooth(b - 0.06, b + 0.05, u) * (1 - smooth(c - 0.04, c + 0.05, u));
-          T = turned([0, 1 - 0.55 * tip, 0.8 * tip], [0, 0, -1]);
+          if (!p.level) T = turned([0, 1 - 0.55 * tip, 0.8 * tip], [0, 0, -1]);
           const e = own(end),
             to = add(o.mouth, [0, -0.012, -0.012]);
           for (let i = 0; i < 3; i++) end[i] = e[i] + (to[i] - e[i]) * m;

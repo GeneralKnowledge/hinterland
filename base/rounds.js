@@ -6,6 +6,7 @@
 //                               `at`, or null: they stay where they are and do what they always did. act undefined: that same thing
 //   bring(was, now, r)          an act for the way between two stretches, or undefined
 
+import { stroll } from './winding.js';
 const { sin, cos } = Math,
   dark = part => part > 0.66 || part < 0.02; // part: of the day, which begins at dawn
 export function round(p, h, doing, at, r, part) {
@@ -95,8 +96,10 @@ export function pace(l, t, left, v = 1.2) {
     const j = (i + 1) % n,
       w = l[j];
     if (s < way[j].s) {
-      const u = s / way[j].s;
-      return { x: q.x + (w.x - q.x) * u, z: q.z + (w.z - q.z) * u, act: w.carry, yaw: Math.atan2(q.x - w.x, q.z - w.z), going: true, i: j, up: q.up || w.up ? (q.up ?? 0) + ((w.up ?? 0) - (q.up ?? 0)) * u : undefined }; // prettier-ignore
+      const u = s / way[j].s,
+        up = q.up || w.up ? (q.up ?? 0) + ((w.up ?? 0) - (q.up ?? 0)) * u : undefined,
+        p = stroll(q.x, q.z, w.x, w.z, u, i + q.x, up === undefined ? 1.5 : 0); // a ladder is straight
+      return { x: p.x, z: p.z, act: w.carry, yaw: Math.atan2(-p.dx, -p.dz), going: true, i: j, up };
     }
     s -= way[j].s;
   }

@@ -13,10 +13,10 @@ import { hut, churchyards } from './lone.js';
 import { Said, WORK } from './village/said.js';
 import { Stock } from './village/stock.js';
 
-const KEY = '-1,1',
-  TOWN = KEY + ':2',
-  FARM = KEY + ':3', // where they are, as weald/js/shire.js numbers its places
-  FIRST = 50000, // their ids in base/world.js begin here, far from any it gives out
+const KEY = '-1,1';
+export const TOWN = KEY + ':2',
+  FARM = KEY + ':3'; // where they are, as weald/js/shire.js numbers its places
+const FIRST = 50000, // their ids in base/world.js begin here, far from any it gives out
   HARVEST = YEAR / 2, // the record's year begins with the harvest, the game's in spring
   BUDGET = 5; // milliseconds a frame for days that have to be caught up with
 // What base/world.js knows them to be doing by day.
@@ -71,6 +71,7 @@ export class Village {
     this.L.poor.begin(); // those who have nothing (lives/poor.js)
     this.L.omens.begin(); // what somebody says will happen (lives/omens.js)
     this.L.signs.begin(this.g.st.seed); // when the sun goes dark, and who knows of it (lives/signs.js)
+    this.L.feasts.begin(); // the four days a year that everybody keeps (lives/feasts.js)
     this.L.company.begin(); // who goes with whom, and what comes of it (lives/company.js)
     const o = hut() ?? { x: set.places[TOWN].at[0] + 260, z: set.places[TOWN].at[1] };
     this.L.healer.begin([Math.round(o.x), Math.round(o.z)]); // somebody may go and live in the wood, and make medicine (lives/healer.js)
@@ -264,6 +265,8 @@ export class Village {
     if (!b.is(p) || b.get(p).ill) return null;
     const yard = this.g.churchyard?.abouts(p, t); // at a grave, or in the church
     if (yard) return yard;
+    const feast = this.g.feastday?.abouts(p, t); // four days a year, and the days before
+    if (feast) return feast;
     const r = L.faith.rites().find(x => x.who.includes(p)); // those who do something together today, where they live
     if (r) {
       const [from, to] = { dawn: [0, 0.045], dusk: [0.6, 0.66] }[r.when] ?? [0.68, 0.74];
@@ -334,6 +337,7 @@ export class Village {
     const law = g.law?.talks(p, again);
     if (law) l.push(...law.lines.filter(x => x.act || !this.reply));
     if (law?.only) return l;
+    if (!this.reply) l.push(...(g.feastday?.lines(p, again) ?? []));
     if (L.age(p) >= 12) l.push(...(g.outcasts?.lines(p, again) ?? []));
     const heals = p === L.healer.id && g.healing;
     if (heals && L.feel(p, you) > -0.45) l.push(...heals.page(again));

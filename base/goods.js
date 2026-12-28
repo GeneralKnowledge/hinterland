@@ -33,8 +33,11 @@ export function put(b, x, y, z, yaw = 0) {
         );
         return o;
       },
-      solidOnly(q) {
-        b.solidOnly(q.map(p => P(...p)));
+      solidOnly(q, m) {
+        b.solidOnly(
+          q.map(p => P(...p)),
+          m,
+        );
         return o;
       },
       cover(q) {
@@ -48,6 +51,7 @@ export function put(b, x, y, z, yaw = 0) {
         );
         return o;
       },
+      round: b.round && ((p, q, r, R, m, k) => (b.round(P(...p), P(...q), r, R, m, k), o)),
       // What is drawn meanwhile is bent by f, which works in this frame (Mason.bend).
       bend(f, draw, slip) {
         const back = ([X, Y, Z]) => [(X - x) * c - (Z - z) * n, Y - y, (X - x) * n + (Z - z) * c];
@@ -136,36 +140,30 @@ export function wheel(b, R = 0.5, roll = 0.25, gone = 0) {
     );
 }
 export const barrel = (b, solid = true) => {
-  for (const yaw of [0, 0.785])
-    b.block(0, 0, 0, 0.46, 0.42, 0.46, { ...W, solid: solid && !yaw, yaw, tx: 1.22, tz: 1.22 }).block(
-      0,
-      0.42,
-      0,
-      0.56,
-      0.42,
-      0.56,
-      { ...w, yaw, tx: 0.82, tz: 0.82 },
-    );
-  for (const y of [0.16, 0.62])
-    for (const yaw of [0, 0.785]) b.block(0, y, 0, 0.54, 0.05, 0.54, { ...I, yaw });
+  const m = { ...w, caps: 0, seed: 0.35 };
+  b.round([0, 0, 0], [0, 0.42, 0], 0.255, 0.305, m);
+  b.round([0, 0.42, 0], [0, 0.84, 0], 0.305, 0.255, { ...m, caps: 2 });
+  for (const [y, r] of [[0.13, 0.279], [0.65, 0.286]]) b.round([0, y, 0], [0, y + 0.05, 0], r, r, { ...I, caps: 0 }); // prettier-ignore
+  if (solid) b.solidOnly([0, 0.84].flatMap(y => [[-0.27, y, -0.27], [0.27, y, -0.27], [0.27, y, 0.27], [-0.27, y, 0.27]]), WOOD); // prettier-ignore
 };
 export const bucket = (b, tip) => {
-  if (tip) b.block(0, 0.13, 0, 0.26, 0.28, 0.26, { ...w, roll: 1.45, tx: 1.2, tz: 1.2 });
+  if (tip) b.round([-0.14, 0.14, 0], [0.13, 0.16, 0], 0.115, 0.145, w);
   else {
-    b.block(0, 0, 0, 0.24, 0.28, 0.24, { ...w, tx: 1.25, tz: 1.25 });
+    b.round([0, 0, 0], [0, 0.28, 0], 0.12, 0.15, { ...w, caps: 2 });
     stick(b, [-0.14, 0.27, 0], [0, 0.45, 0.02], 0.008, I);
     stick(b, [0.14, 0.27, 0], [0, 0.45, 0.02], 0.008, I);
   }
 };
-export const basket = b =>
-  b
-    .block(0, 0, 0, 0.36, 0.22, 0.36, { ...T, tx: 1.25, tz: 1.25 })
-    .block(0, 0.22, 0, 0.5, 0.05, 0.5, { ...w, yaw: 0.4 });
-export const sack = (b, dye = 14) =>
-  b
-    .block(0, -0.02, 0, 0.42, 0.34, 0.34, { ...T, tx: 0.86, tz: 0.8 })
-    .block(0.02, 0.3, 0, 0.32, 0.16, 0.24, { ...T, tx: 0.4, tz: 0.4 })
-    .block(0.02, 0.42, 0, 0.1, 0.03, 0.1, rag(dye));
+export const basket = b => {
+  b.round([0, 0, 0], [0, 0.22, 0], 0.18, 0.24, { ...T, caps: 2 });
+  b.round([0, 0.2, 0], [0, 0.25, 0], 0.25, 0.255, { ...T, caps: 0 });
+};
+// Sacking: course 0.5 on STRAW is woven.
+export const sack = (b, dye = 14) => {
+  b.round([0, -0.02, 0], [0.01, 0.24, 0], 0.2, 0.215, { ...T, course: 0.5, caps: 0 });
+  b.round([0.01, 0.24, 0], [0.02, 0.43, 0], 0.215, 0.05, { ...T, course: 0.5 });
+  b.block(0.02, 0.42, 0, 0.1, 0.03, 0.1, rag(dye));
+};
 export const stool = b => {
   b.block(0, 0.36, 0, 0.38, 0.06, 0.34, w);
   for (const [x, z] of [
@@ -265,7 +263,7 @@ export const horse = b => {
 export const hide = b => {
   for (const x of [-0.75, 0.75]) b.block(x, -0.2, 0, 0.07, 2.1, 0.07, w);
   for (const y of [0.25, 1.7]) b.block(0, y, 0, 1.7, 0.06, 0.06, w);
-  const flap = (x, y, X, Y, a, c, m = E, z = 0) =>
+  const flap = (x, y, X, Y, a, c, m = { ...E, course: -1, seed: 0.05 }, z = 0) =>
     b.hex(
       [
         [x - a, y, z],
@@ -287,8 +285,8 @@ export const hide = b => {
     flap(e * 0.52, 0.42, e * 0.24, 0.7, 0.05, 0.13);
     flap(e * 0.3, 1.25, e * 0.56, 1.52, 0.12, 0.05);
   }
-  flap(0, 0.66, 0, 0.95, 0.1, 0.24, { ...T, seed: 0.3 }, -0.012);
-  flap(0, 0.95, 0, 1.3, 0.24, 0.12, { ...T, seed: 0.3 }, -0.012); // the skin of a deer, legs and all, and a paler belly
+  flap(0, 0.66, 0, 0.95, 0.1, 0.24, { ...E, course: -1, seed: 0.3 }, -0.012);
+  flap(0, 0.95, 0, 1.3, 0.24, 0.12, { ...E, course: -1, seed: 0.3 }, -0.012); // the skin of a deer, legs and all, and a paler belly
   for (const [x, y] of [
     [-0.5, 0.45],
     [0.5, 0.45],
@@ -803,6 +801,10 @@ const bare = make => ({
         b.hex(q, m);
         return this;
       },
+      round(...l) {
+        b.round(...l);
+        return this;
+      },
       solidOnly(q) {
         b.solidOnly(q);
         return this;
@@ -950,7 +952,7 @@ const lilies = (b, open) => {
     const y = 0.012 + 0.006 * (i % 3),
       a0 = 6.283 * hash(i, 4, 1291),
       P = (a, k, v) => [x + Math.cos(a) * r * k, y + v, z + Math.sin(a) * r * k],
-      look = rag(i % 4 === 1 ? 10 : 2, { seed: hash(i, 5, 1291) });
+      look = rag(i % 4 === 1 ? 10 : 2, { seed: hash(i, 5, 1291), up: true });
     // round, but for the one slit every lily leaf has
     for (let q = 0; q < 4; q++) {
       const a = [0, 0.71, 1.42].map(e => a0 + 0.3 + q * 1.42 + e),

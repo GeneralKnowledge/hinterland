@@ -14,6 +14,7 @@ import { bearing, YEAR } from 'base/world.js';
 import { GEAR } from 'base/crowd.js';
 import { nerve } from './nerve.js';
 import { FORDS } from './roads.js';
+import { bank, spansNear } from './bridges.js';
 import { shares, CITIES, VERDURE } from './lands.js';
 
 const MASH = 0.6,
@@ -78,6 +79,7 @@ export class Craft {
           done: 1,
         })),
       ...this.#fords(at),
+      ...spansNear(at.x, at.z, 260),
     ];
     roads.onShow = (add, day) => {
       this.#dwellers(add, day);
@@ -131,6 +133,11 @@ export class Craft {
       }
       return !!o;
     };
+    // a bridge that was built before the roads went where they do now
+    for (const o of Object.values(book.s.made)) {
+      const f = o.kind === 'bridge' && FORDS.find(f => f.id === o.ford);
+      if (f && Math.hypot(o.x - f.x, o.z - f.z) > 12) Object.assign(o, this.bank(f));
+    }
     trade.onTaken = (n, by) => this.#wrecked(n, by);
   }
   // How far away the nearest fire is, anybody's.
@@ -763,37 +770,7 @@ export class Craft {
     });
   }
   bank(f) {
-    if (f.bank) return f.bank;
-    const { sample, roads } = this.g,
-      q = roads.trade.nearest(f.x, f.z),
-      a = roads.trade.on(q.i, q.m - 9),
-      b = roads.trade.on(q.i, q.m + 9),
-      L = Math.hypot(b.x - a.x, b.z - a.z),
-      ux = (b.x - a.x) / L,
-      uz = (b.z - a.z) / L;
-    let best = null;
-    for (let o = -9; o <= 9; o += 0.5)
-      for (let long = 6; long <= 15; long += 0.5) {
-        const x = f.x + ux * o,
-          z = f.z + uz * o,
-          h0 = sample(x - (ux * long) / 2, z - (uz * long) / 2),
-          h1 = sample(x + (ux * long) / 2, z + (uz * long) / 2),
-          w = this.g.water(x, z),
-          lo = Math.min(h0, h1);
-        if (lo < w + 0.25) continue;
-        const v = Math.abs(h0 - h1) * 6 + long;
-        if (!best || v < best.v) best = { v, x, z, long: long + 0.8, high: Math.max(h0, h1) + 0.08 };
-      }
-    best ??= { x: f.x, z: f.z, long: f.long + 4, high: this.g.water(f.x, f.z) + 0.5 };
-    const y = sample(best.x, best.z);
-    return (f.bank = {
-      x: best.x,
-      z: best.z,
-      long: best.long,
-      y,
-      top: best.high - y,
-      yaw: Math.atan2(ux, uz),
-    });
+    return (f.bank ??= bank(f));
   }
   #wrecked(n, by) {
     if (n.kind !== 'town') return;

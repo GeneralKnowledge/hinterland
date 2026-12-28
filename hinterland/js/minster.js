@@ -2,6 +2,7 @@
 // base/great.js, base/statues.js and base/light.js. They stand on ground that nobody builds on (`keep` of the quarter, city.js).
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
+import { Soil, soilMesh } from 'base/soil.js';
 import { great, hallOf, pews, plan } from 'base/great.js';
 import { monument } from 'base/statues.js';
 import { Light } from 'base/light.js';
@@ -105,6 +106,7 @@ export class Minster {
     this.inner = this.#put('near', near);
     this.fine = this.#put('fine', fine);
     this.glass = this.#put('glass', glass, false);
+    this.#feet();
     yield;
     const hall = hallOf(m.rec);
     this.light ??= new Light(city.stage);
@@ -116,6 +118,26 @@ export class Minster {
       R: P.end + 14,
       reach: 60,
     });
+  }
+  // Dirt and moss along the foot of the walls and round whatever statues stand there.
+  #feet() {
+    const { P } = this,
+      y = 0.055 - FLOOR,
+      soil = new Soil(0.7),
+      long = (w, a, b) => soil.square(0, (a + b) / 2, 2 * w, b - a, 0, y, { wide: 0.95, full: 0.9, moss: 0.8 }), // prettier-ignore
+      { z1, zc, z2, R } = P;
+    long(P.side + 0.6, -0.2, z1);
+    long(P.wing + 0.5, z1, zc);
+    if (z2 > zc) {
+      long(P.half + 0.6, zc, z2);
+      soil.foot(Array.from({ length: 9 }, (_, i) => [Math.cos((i * Math.PI) / 8) * (R + 0.35), z2 + Math.sin((i * Math.PI) / 8) * (R + 0.35)]), y, { wide: 0.95, full: 0.9, moss: 0.8 }); // prettier-ignore
+    }
+    soil.square(0, -1.05, 4.4, 1.7, 0, y, { wide: 0.5, moss: 0.3 });
+    for (const s of this.list ?? []) soil.square(...SPOTS[s.at], 2.36, 2.36, 0, y, { wide: 0.45, full: 0.8, moss: 0.8 }); // prettier-ignore
+    this.#take('feet');
+    const o = soilMesh(soil, this.city.stage, this.city.homes);
+    o.rotation.y = this.d.yaw;
+    this.meshes.set('feet', this.city.stage.put(o, this.d, false));
   }
   #statue(s) {
     const id = 'st ' + s.at,
@@ -160,6 +182,7 @@ export class Minster {
       if (this.things.get('st ' + s.at)?.sig === sig) continue;
       this.#statue(s);
       this.things.get('st ' + s.at).sig = sig;
+      this.#feet();
       return void (this.look = 0.1); // one at a time
     }
   }
@@ -266,7 +289,8 @@ export class Minster {
   }
   // Somewhere to look at it from, for front() of the city.
   front(k) {
-    if (!this.d) return null;
+    if (!['minster', 'in minster', 'statues'].includes(k)) return null;
+    if (!this.d) this.begin(this.city.g.st.seed); // somebody goes there before the city stands
     const at = {
       minster: [3, -20, 0, 10, 0.16],
       'in minster': [0, 5.5, 0, 26, 0.08],

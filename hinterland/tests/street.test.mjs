@@ -37,6 +37,9 @@ test('written down in a third of the room, it is the same street', () => {
     b = new Street(set(), { state: unpack(JSON.parse(kept)) });
   assert.ok(kept.length < text(a.s).length * 0.6, `${kept.length} of ${text(a.s).length}`);
   assert.equal(unpack(a.s), a.s, 'one from before that is taken as it is');
+  const old = structuredClone(a.s);
+  delete old.bare;
+  assert.ok(new Street(set(), { state: old }).s.bare, 'and one from before empty houses were noted down');
   a.advance(75.2);
   b.advance(75.2);
   assert.equal(text(a.s), text(b.s));

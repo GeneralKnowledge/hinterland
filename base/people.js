@@ -304,6 +304,7 @@ export class People {
   }
   // What they have on (clothes.js): worked out once, and again if their work, their means or their age has moved on. stage.clothes(p, o), given by a game that
   // wants this: what else it knows of them, as outfit() takes it, asked when they are first met; so how warm it is there decides for good.
+  // p.made: the means they had when their clothes were made, if a game remembers it.
   // This is asked for everybody in every frame, so whoever is known already must cost next to nothing.
   fit(world, p, { x, z, hood, armed }) {
     if (!this.stage.clothes || hood > 1) return undefined;
@@ -316,7 +317,7 @@ export class People {
     if (f && f.trade === trade && f.rank === rank && f.sort === sort) return f.fit;
     if (!f) {
       if (this.fits.size > 3000) this.fits.clear();
-      this.fits.set(id, (f = { made: p.rank, more: this.stage.clothes(p, { x, z }) }));
+      this.fits.set(id, (f = { made: p.made ?? p.rank, more: this.stage.clothes(p, { x, z }) }));
     }
     const family = p.house ?? Math.min(p.id, p.partner ?? p.id, ...(p.parents ?? []));
     Object.assign(f, { trade, rank, sort });

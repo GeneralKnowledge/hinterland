@@ -36,6 +36,7 @@ function full(world, id) {
   const q = world.s.places[id],
     P = world.set.places[id],
     may = herding.of?.(world, id);
+  if (P.keeps) return P.keeps; // a place where somebody else has settled it: [{ id: 'house.kind.number', kind, house }]
   if (!may || !q?.folk || world.def(q.folk)?.kin === 'machine') return [];
   const n = Math.min(10, q.houses),
     soil = P.soil ?? 0.6,
@@ -133,6 +134,7 @@ export function spend(world, id, { best = false, many = 1 } = {}) {
 }
 // Who of those who live there it belongs to: the oldest in that house, as people.js gives everybody a house.
 export function keeper(world, id, house) {
+  if (world.keeper) return world.keeper(id, house);
   const q = world.s.places[id],
     n = Math.max(1, Math.min(10, q.houses)),
     at = p => (p.house ?? (p.partner ? Math.min(p.id, p.partner) : p.parents[0] ? Math.min(...p.parents) : p.id)) % n, // prettier-ignore

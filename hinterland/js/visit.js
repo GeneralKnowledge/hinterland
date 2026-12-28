@@ -153,6 +153,7 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
           ['A town that pays well for grain', 'dear'],
           ["Somebody who can't bear a neighbour", 'spite'],
           ['Somebody who has lost a key', 'key'],
+          ['Somebody whose animal has got out', 'stray'],
         ].map(([n, k]) => [n, () => errands.go('needs', k)]),
         ...[
           ['The empty armoury: the captain', 'captain'],

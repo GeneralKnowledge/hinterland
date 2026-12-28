@@ -25,17 +25,21 @@ import { waysNear } from 'ashlar/js/land.js';
 import { sample, out, water, linkWays, home } from './map.js';
 import { ground as cover } from './shade.js';
 import { forest, growing } from './grows.js';
+import { loneNear } from './lone.js';
 import * as atlas from './atlas.js';
 import { Air } from './air.js';
 import { POWERS } from './powers.js';
 import { Craft } from './craft.js';
 import { Errands } from './errands.js';
+import { Life } from './life.js';
 import { Cult } from './hollow/cult.js';
 import { Friends } from './friends.js';
 import { START, stops, scenes, tour } from './visit.js';
 import { fresh } from './game/state.js';
 import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
+import { Keeping } from './keeping.js';
+import { Healing } from './healer.js';
 import { walking } from './game/walking.js';
 import { taking } from './game/taking.js';
 import { beaten } from './game/beaten.js';
@@ -74,7 +78,7 @@ const sound = new Sound(),
   body = new Walker(st),
   prints = new Prints(stage),
   scatter = Object.assign(new Scatter(stage, sample, out), {
-    bare: (x, z) => CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 268),
+    bare: (x, z) => CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 268) || loneNear(x, z, 10).length > 0,
   }),
   plants = growing(stage),
   grove = forest(stage, FAR[0]),
@@ -138,6 +142,8 @@ const g = {
 
 // ------------------------------------------------------------------ the parts, in the order they need each other
 join(g, country(g));
+join(g, { yard: new Keeping(g) }); // the animals people keep
+join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
 g.standing.mood = (a, b) => {
   const { trade } = g.roads,
     S = trade?.s.sides;
@@ -156,6 +162,7 @@ join(g, { places: stops(g) });
 join(g, menu(g));
 join(g, having(g));
 join(g, pages(g));
+join(g, { life: new Life(g) });
 news(g);
 join(g, saving(g));
 // Others who are playing, where a server gave out this page (server/server.mjs); otherwise null.
@@ -233,22 +240,44 @@ async function begin() {
   if (saved) g.settle(true);
   else g.visit();
   stage.mark('first picture');
+  // Friends walk in one world that is already there, and the tests want the same beginning every time.
+  const choice = !friends && !window.BASE_TEST,
+    choose = nobody => {
+      const play = () => {
+        shell.play();
+        teach();
+      };
+      g.life.choose({
+        nobody: () => {
+          nobody();
+          play();
+        },
+        done: play,
+        back: () => shell.title(),
+      });
+      return false;
+    };
   shell.open({
     saved,
-    go: 'Walk',
-    home: 'Back to the lake',
+    go: choice ? 'Begin' : 'Walk',
+    home: 'Back to where you began',
     onGo: () => {
+      if (choice && !saved) return choose(() => {});
       friends?.join();
       if (!saved && st.played < 5) teach();
     },
     onAgain: () => {
-      anew();
-      friends?.settle(false);
-      g.visit();
-      friends?.join();
+      const nobody = () => {
+        anew();
+        friends?.settle(false);
+        g.visit();
+        friends?.join();
+      };
+      if (choice) return choose(nobody);
+      nobody();
       teach();
     },
-    onHome: () => g.visit(),
+    onHome: () => g.visit(g.life.now?.start()),
   });
   if (!window.BASE_TEST)
     stage.run(dt => {

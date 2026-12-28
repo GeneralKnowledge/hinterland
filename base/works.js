@@ -3,6 +3,7 @@
 import { Mason } from './blocks.js';
 import { house, cart, STONE, DAUB, WOOD, THATCH, STRAW, GLOW, BURNT, EARTH, IRON } from './homes.js';
 import { hash } from './random.js';
+import { brewing } from './homestead.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -182,6 +183,17 @@ export const WORKS = {
       }
     },
   },
+  // A tub, a kettle's worth of grain in hot water, and two barrels to leave alone. o.malt: the day it was filled; o.mugs: how many are left.
+  brew: {
+    name: 'a place to brew',
+    wood: 4,
+    room: 2.2,
+    draw(b, k, o) {
+      if (k < 1) pegs(b, 3.4, 1.5);
+      if (k < 1 && k > 0) logs(b, 0.9, 0, Math.ceil(4 * k));
+      if (k >= 1) brewing(b, o.stage ?? 'empty');
+    },
+  },
   farm: {
     name: 'a farm',
     wood: 18,
@@ -357,6 +369,72 @@ export const WORKS = {
         });
     },
   },
+  // A cart with something long on it, wrapped so that nobody asks.
+  bundles: {
+    name: 'a cart, with a cloth over it',
+    wood: 0,
+    room: 2,
+    draw(b, k, o) {
+      cart(b, 0, 0, 0, 0, {});
+      for (let i = 0; i < 6; i++)
+        b.block(-0.5 + (i % 3) * 0.5, 0.95 + Math.floor(i / 3) * 0.26, 0.15 + 0.1 * (i % 2), 0.4, 0.25, 2.5, { mat: i % 4 ? THATCH : WOOD, yaw: 0.03 * (i - 2), solid: false }); // prettier-ignore
+    },
+  },
+  // A small shed with one strong door.
+  locker: {
+    name: 'a shed with a lock',
+    wood: 0,
+    room: 1.6,
+    draw(b, k, o) {
+      for (const [x, z, w, d] of [
+        [-0.95, 0, 0.12, 1.8],
+        [0.95, 0, 0.12, 1.8],
+        [0, -0.9, 2, 0.12],
+        [-0.68, 0.9, 0.55, 0.12],
+        [0.68, 0.9, 0.55, 0.12],
+      ])
+        b.block(x, -0.4, z, w, 2.35, d, { mat: WOOD });
+      b.block(0, -0.1, 0.9, 0.84, 1.85, 0.1, { mat: o.open ? STONE : THATCH });
+      b.block(0.28, 0.85, 0.97, 0.12, 0.16, 0.06, { mat: STONE, solid: false });
+      b.block(0, 1.95, 0, 2.4, 0.14, 2.3, { mat: THATCH, pitch: 0.12, solid: false });
+    },
+  },
+  // Something small that somebody has lost, with a rag tied to it.
+  lost: {
+    name: 'a rag, with something tied to it',
+    wood: 0,
+    room: 0.3,
+    draw(b, k, o, h) {
+      b.block(0, h(0, 0) + 0.02, 0, 0.5, 0.05, 0.3, { mat: STRAW, yaw: 0.6, solid: false });
+      b.block(0.22, h(0.22, 0.1) + 0.03, 0.1, 0.26, 0.05, 0.07, { mat: STONE, yaw: 0.2, solid: false });
+    },
+  },
+  // Grain on the ground.
+  spilt: {
+    name: 'grain on the ground',
+    wood: 0,
+    room: 0.3,
+    draw(b, k, o, h) {
+      for (let i = 0; i < 16; i++) {
+        const x = Math.sin(i * 2.4) * (0.1 + i * 0.045),
+          z = Math.cos(i * 2.4) * (0.1 + i * 0.05) + i * 0.05;
+        b.block(x, h(x, z) + 0.01, z, 0.2 - i * 0.006, 0.03, 0.13, { mat: STRAW, yaw: i, solid: false });
+      }
+    },
+  },
+  // A board on two trestles, and baskets on it.
+  stall: {
+    name: 'a stall',
+    wood: 0,
+    room: 1.6,
+    draw(b, k, o) {
+      for (const x of [-0.95, 0.95]) b.block(x, -0.2, 0, 0.1, 1.0, 0.7, { mat: WOOD });
+      b.block(0, 0.8, 0, 2.4, 0.07, 0.9, { mat: WOOD });
+      for (let i = 0; i < 5; i++) b.pillar(-0.95 + i * 0.47, 0.87, i % 2 ? 0.12 : -0.14, 0.14, 0.2, 0.2, { mat: i % 3 ? STRAW : THATCH, solid: false }); // prettier-ignore
+      for (const x of [-1.15, 1.15]) b.block(x, -0.2, -0.5, 0.08, 2.5, 0.08, { mat: WOOD, solid: false });
+      b.block(0, 2.2, -0.1, 2.6, 0.05, 1.5, { mat: THATCH, pitch: 0.2, solid: false });
+    },
+  },
   camp: {
     name: 'a camp',
     wood: 0,
@@ -451,6 +529,7 @@ export class Works {
         o.lives?.length ? 1 : 0,
         o.lit === false ? 0 : 1,
         o.long,
+        o.stage,
       ].join();
       if (this.sigs.get(id) === sig || left <= 0) continue;
       left--;

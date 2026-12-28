@@ -189,7 +189,8 @@ const LIVES = {
     talk('captain', 'I know where they are camped', 'How long');
     for (let i = 0; i < 9 && !K().t.end; i++) days(1);
     talk('captain');
-    talk('merchant', 'They kept the other half');
+    if (K().t.went === 'guards') talk('merchant', 'They kept the other half');
+    else talk('merchant'); // the guards went, and were too late or too few
   },
   'the captain first, and an axe': () => {
     talk('captain');

@@ -272,5 +272,8 @@ export function net() {
       ...CITIES.map(c => [c.x, c.z, 255]),
     ],
     names: NAMES,
+    jobs: true,
+    leaks: true,
+    needs: true,
   };
 }

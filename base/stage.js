@@ -285,6 +285,7 @@ export class Stage extends Frame {
         return q;
       }),
       p = Object.assign(Object.create(this), {
+        root: this.root ?? this,
         scene: g[0],
         solid: g[1],
         shade: g[2],

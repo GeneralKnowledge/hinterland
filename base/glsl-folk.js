@@ -283,17 +283,29 @@ void main(){
 // 10 a tool, 11 a spear, 12 a pack, 13 a basket, 14 a sword; 20 a helmet, 21 plates on chest and shoulders, 22 a hide, 24 a muzzle and ears, 25 antlers, 26 a beak. Forward is -z.
 const BITS = `float bits(float v,float from,float n){return mod(floor(v/exp2(from)),exp2(n));}
 `;
+// PLAIN: the shape has no clothes of its own, so a gown is a long tunic and a hat a colour of hair; TABLE: and it is posed from a table (Throng).
 const POSE = /* glsl */ `
 ${COMMON}
 uniform vec3 uFrom;uniform float uHorizon;
 attribute vec4 aSkin; // bone, stuff, across, along
+#ifdef SITS
+attribute vec4 aHow;
+#else
 attribute vec4 aAt,aHow,aDo,aWho; // where, how tall | heading, where in the step, how fast 0..1.6, stoop | working, sitting (with MOVES: how far the mouth is open, 0..1), what is carried, seed | people, tone, hood, turn of the head
 attribute vec4 aFit; // clothes.js: which pieces, first and second colour, how they are made
+#endif
 ${BITS}varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
 void rot(inout vec3 p,inout vec3 n,vec2 at,float a){float c=cos(a),s=sin(a);p.yz-=at;p.yz=vec2(c*p.y-s*p.z,s*p.y+c*p.z);p.yz+=at;n.yz=vec2(c*n.y-s*n.z,s*n.y+c*n.z);} // above 0 swings what hangs forward
 #ifdef MOVES
 #ifndef TABLE
 attribute float aRow; // whose they are in tPose
+#endif
+#ifdef SITS
+uniform float uGear;uniform vec4 uKit;
+#define aAt vec4(0.,0.,0.,1.)
+#define aDo vec4(0.,0.,uGear,.3)
+#define aWho vec4(0.)
+#define aFit uKit
 #endif
 uniform highp sampler2D tPose;attribute vec3 aTwo; // the parts that carry this point, and how much the second does
 void part(float b,int row,vec3 p,vec3 n,out vec3 P,out vec3 N){int c=int(b+.5)*2;vec4 q=texelFetch(tPose,ivec2(c,row),0);P=p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p)+texelFetch(tPose,ivec2(c+1,row),0).xyz;N=n+2.*cross(q.xyz,cross(q.xyz,n)+q.w*n);}
@@ -314,7 +326,7 @@ bool pose(out vec3 P,out vec3 N){
     else if(b<46.5?(b>45.5)!=(g>-.5&&g<1.5||g>3.5||shut>1.5):(b>47.5)!=(mod(shut,2.)>.5||mod(floor(wear/8.),2.)>.5))return false;
   }else if(b>19.5&&mod(floor(wear/exp2(b-20.)),2.)<.5)return false;
   vec3 p=position,n=normal,q,m;
-  #ifndef TABLE
+  #ifndef PLAIN
   if(b>8.5&&b<9.5&&p.y>1.53||b>39.5&&b<44.5){ // nobody's face is quite like another's
     vec3 c=p-vec3(0.,1.655,-.012);float j=fract(aDo.w*17.3)-.5,w=fract(aDo.w*29.7)-.5,t=fract(aDo.w*41.9)-.5,s=smoothstep(.0,-.09,c.y);
     c.x*=1.+.08*w+s*(.22*j-.05);c.y*=1.+.09*t;c.z-=smoothstep(.088,.108,-c.z)*(.5+w)*.007;if(b>40.5&&b<41.5&&cowl)c=c*vec3(1.1,1.06,1.1)+vec3(0.,0.,.006);
@@ -324,7 +336,7 @@ bool pose(out vec3 P,out vec3 N){
     p=c+vec3(0.,1.655,-.012);}
   #endif
   if(aFit.w>0.&&b<.5&&aSkin.y<.5&&p.y<.95){float l=gown?.8:.62+.115*bits(aFit.w,4.,3.); // how long the tunic is
-    #ifdef TABLE
+    #ifdef PLAIN
     if(gown)l=2.1;
     #endif
     p.y=.95-(.95-p.y)*l;}
@@ -336,7 +348,7 @@ bool pose(out vec3 P,out vec3 N){
   #endif
   if(p.y<.97&&(b<.5||b>32.5&&b<33.5)){vec4 h=texelFetch(tPose,ivec2(0,row),0);p.y=.97-(.97-p.y)*mix(.42,1.,smoothstep(.2,.8,1.-2.*(h.x*h.x+h.z*h.z)));} // on all fours, or on one's back, a skirt rides up
   part(aTwo.x,row,p,n,q,m);if(aTwo.z>0.){vec3 q2,m2;part(aTwo.y,row,p,n,q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
-  #ifndef TABLE
+  #ifndef PLAIN
   if(p.y<.97&&(b>49.5&&b<51.5||b<.5&&(gown||bits(aFit.x,1.,1.)>.5))){vec3 q2,m2;part(0.,row,p,n,q2,m2);q=mix(q2,q,mix(gown?.62:.8,1.,bits(aFit.x,18.,3.)/7.));} // a step does not take the whole of a gown or an apron with it
   #endif
   vL=p;q*=aAt.w;float y=aHow.x,cy=cos(y),sy=sin(y);P=vec3(cy*q.x+sy*q.z,q.y,-sy*q.x+cy*q.z)+aAt.xyz+uFrom;N=vec3(cy*m.x+sy*m.z,m.y,-sy*m.x+cy*m.z);return true;
@@ -364,7 +376,7 @@ bool pose(out vec3 P,out vec3 N){
 export const crowdV =
   POSE +
   /* glsl */ `
-#if defined(MOVES)&&!defined(TABLE)
+#if defined(MOVES)&&!defined(PLAIN)
 #define HOOD (aSkin.x>40.5&&aSkin.x<41.5?1.:0.) // that hair is a hood, for those who wear one
 #else
 #define HOOD 1.
@@ -378,7 +390,7 @@ ${HAND}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FOLKS];
 flat varying vec4 vOne,vTwo;flat varying float vPart;
 ${BITS}
-#ifdef TABLE
+#ifdef PLAIN
 #define NEARBY 0.
 #else
 #define NEARBY 1.-smoothstep(12.,34.,d)
@@ -416,12 +428,19 @@ vec3 clothes(vec3 alb,float id,vec3 folk,vec3 skin,float hood,float near,vec4 n1
       alb*=1.-.3*near*step(abs(abs(a)-1.57+.03*(n1.x-.5)),.016); // the seams down the sides
     }else if(arm&&near>0.&&bits(how,15.,2.)>1.5&&bare<.5&&x*(mine-.5)>0.){float o=length(vec2(q.x-.03,(y-1.11)*.8))-.042;alb=mix(alb,mix(two,vec3(.17,.12,.08),.5),step(o,0.));alb=mix(alb,vec3(.42,.36,.25),near*step(abs(o+.005),.0018)*step(.45,fract(y*55.+q.x*30.)));}
     if(bare<.5){alb=mix(alb,vec3(dot(alb,vec3(.33)))*1.1,.22*worn);alb*=1.+worn*.7*(n1.y-.5);}
-  }else if(id<1.5)alb=mix(alb,two*.55,.3+.4*mine);
+    #ifdef PLAIN
+    if(bits(kit,2.,1.)>.5)alb=mix(alb,two,step(.02,vL.z)*step(.36,y)); // a cloak
+    #endif
+  }else if(id<1.5){alb=mix(alb,two*.55,.3+.4*mine);
+    #ifdef PLAIN
+    if(bits(kit,2.,1.)>.5)alb=mix(alb,two,step(.02,vL.z)*step(.36,y));
+    #endif
+  }
   else if(id>2.5&&id<3.5){
     if(vPart<.5){alb*=.7+1.3*mine;if(bits(kit,11.,1.)>.5)alb=vec3(.30,.235,.135)*(.55+.6*step(.4,fract(a*22.+y*60.)));}
     else if(vPart<4.5){alb*=.75+1.1*fract(me*23.7);if(bits(kit,12.,1.)>.5&&y>.11)alb=mix(vec3(.27,.23,.17),two,.35)*(.55+.55*smoothstep(.0,.22,fract(y*15.+a*.16)));}
   }else if(id>4.5&&id<5.5){if(hood>.5)alb=two*.85;
-    #ifdef TABLE
+    #ifdef PLAIN
     if(bits(kit,6.,1.)>.5)alb=vec3(.40,.31,.15);else if(bits(kit,4.,1.)>.5)alb=vec3(.31,.28,.21);else if(bits(kit,5.,1.)>.5||bits(kit,7.,1.)>.5)alb=two;
     #endif
   }
@@ -468,6 +487,54 @@ void main(){
 export const crowdShadeV =
   POSE +
   `void main(){vec3 P,N;if(!pose(P,N)){gl_Position=vec4(0.,0.,2.,1.);return;}gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
+// Somebody sitting for their picture (pictures.js): seen from far away, turned a little further in each cell. What is kept of them is how much of each dot is
+// cloth, hose, skin, hair; leather and wood, iron; and which way it faces, all three times how much of the dot they fill.
+export const sitV =
+  POSE +
+  /* glsl */ `
+attribute vec2 aSlot;uniform vec4 uBox;uniform vec2 uGrid;varying vec3 vFace;flat varying vec2 vWhat;
+void main(){vec3 P,N;if(!pose(P,N)){gl_Position=vec4(0.,0.,2.,1.);return;}
+  float c=cos(uBox.w),s=sin(uBox.w);vFace=vec3(N.x,N.y*c-N.z*s,N.y*s+N.z*c);vWhat=aSkin.xy;
+  vec2 q=vec2(P.x/uBox.x*.5+.5,(P.y*c-P.z*s-uBox.y)/(uBox.z-uBox.y));gl_Position=vec4((aSlot+q)/uGrid*2.-1.,-(P.y*s+P.z*c)*.2,1.);}`;
+export const sitF = /* glsl */ `
+precision highp float;varying vec3 vFace;flat varying vec2 vWhat;uniform float uGear;layout(location=0) out vec4 oWhat;layout(location=1) out vec4 oFace;
+void main(){vec3 n=normalize(vFace);if(n.z<0.)n=-n;float id=vWhat.y;bool board=mod(floor(floor((uGear+1.)/16.)/524288.),2.)>.5; // behind a painted shield nobody sees what hair there is
+  oWhat=id<.5?vec4(1.,0.,0.,0.):id<1.5?vec4(0.,1.,0.,0.):id<2.5?vec4(0.,0.,1.,0.):(id>4.5&&id<5.5&&!board)||(board&&vWhat.x>38.5&&id>3.5&&id<4.5)?vec4(0.,0.,0.,1.):vec4(0.);
+  float k=1.-dot(oWhat,vec4(1.)),iron=step(5.5,id)*step(id,6.5);oFace=vec4(k*(1.-iron),k*iron,n.xy*.5+.5);}`;
+// And the pictures as they are seen. aCell: which one, how much of it there is, and how much one sees of their back; aBox: how large it is, and how much taller it is to be drawn.
+export const pictureV = /* glsl */ `
+${COMMON}
+uniform vec3 uFrom;uniform float uHorizon,uPx;uniform vec4 uCells;uniform vec3 uFolk[FOLKS];attribute vec4 aAt,aDo,aWho,aFit,aCell,aBox;
+varying vec2 vU;varying vec4 vP;flat varying vec3 vCloth,vHose,vSkin,vHair,vDark,vR,vT;flat varying vec2 vHow;
+${BITS}vec3 dyed(float v){vec3 c=vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.;return c*c;}
+void main(){
+  vec3 at=aAt.xyz+uFrom;float s=aAt.w,d=length(at);vec3 f=-normalize(at+vec3(0.,.9*s,0.));vR=normalize(vec3(f.z,0.,-f.x)+vec3(1e-5,0.,0.));vT=cross(f,vR);
+  vec3 p=at+(vR*position.x*aBox.x+vT*mix(aBox.y,aBox.z,position.y)*aBox.w+f*.25)*s;vP=vec4(p,(p.y-at.y)/s);
+  vU=(aCell.xy+vec2(position.x*.5+.5,position.y))/uCells.xy;vHow=vec2(clamp(log2(uCells.w/((aBox.z-aBox.y)*s)*d/uPx),0.,3.),aCell.z);
+  // the colours that crowdF gives them, as they are when nobody can see the pattern any more
+  float tone=aWho.y,kind=aWho.z,me=aDo.w,mine=fract(me*7.13),wear=floor((aDo.z+1.)/16.);vec3 folk=uFolk[int(aWho.x+.5)];
+  vCloth=mix(folk,vec3(.30,.25,.18),.15+.35*fract(tone*7.3));vHose=mix(vec3(.12,.095,.07),vec3(.26,.21,.15),fract(tone*3.7));vSkin=mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1));
+  vHair=kind>.5&&kind<4.5?folk*.8:mix(vec3(.05,.035,.025),vec3(.20,.13,.07),fract(tone*9.1));vDark=aDo.z>.5?vec3(.20,.155,.10):vec3(.085,.058,.042);
+  if(aFit.w>0.&&kind<1.5){
+    float how=aFit.w,kit=aFit.x,worn=bits(how,0.,4.)/15.,w=bits(how,7.,2.);vec3 own=mix(vec3(dot(folk,vec3(.33))),folk,.78)*.92,one=mix(dyed(aFit.y),own,bits(how,17.,2.)*.24),two=bits(kit,13.,1.)>.5?own*1.05:dyed(aFit.z);
+    vCloth=mix(one,two,w<.5?0.:w<1.5?.15:w<2.5?.28:.22);vCloth=mix(vCloth,vec3(dot(vCloth,vec3(.33)))*1.1,.22*worn);vHose=mix(vHose,two*.55,.3+.4*mine);if(aDo.z<.5)vDark*=.75+1.1*fract(me*23.7);
+    if(bits(kit,2.,1.)>.5){float k=.12+.8*smoothstep(-.25,.6,aCell.w);vCloth=mix(vCloth,two,k);vHose=mix(vHose,two,k*.7);} // a cloak
+    if(kind>.5)vHair=two*.85;if(bits(kit,6.,1.)>.5)vHair=vec3(.40,.31,.15);else if(bits(kit,4.,1.)>.5)vHair=vec3(.31,.28,.21);else if(bits(kit,5.,1.)>.5||bits(kit,7.,1.)>.5)vHair=two;
+  }else if(kind>4.5){float way=fract(me*77.7);vCloth=(way<.2?vec3(.27,.25,.21):way<.4?vec3(.09,.065,.05):way<.55?vec3(.24,.12,.06):way<.7?vec3(.16,.15,.10):vec3(.19,.135,.085))*.95;}
+  else if(kind>3.5)vCloth=vHose=vHair=folk*(.88+.24*fract(tone*7.3));else if(kind>2.5)vCloth=mix(vec3(.42,.38,.31),folk,.25);
+  if(mod(floor(wear/524288.),2.)>.5)vHair=mix(vec3(.26,.20,.125),folk,.8);
+  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+export const pictureF = /* glsl */ `
+${FRAG}
+${LIT}
+uniform sampler2D tWhat,tFace;uniform float uHard;varying vec2 vU;varying vec4 vP;flat varying vec3 vCloth,vHose,vSkin,vHair,vDark,vR,vT;flat varying vec2 vHow;
+void main(){
+  vec4 a=textureLod(tWhat,vU,vHow.x),b=textureLod(tFace,vU,vHow.x);float all=a.x+a.y+a.z+a.w+b.x+b.y,much=min(1.,all*(1.+.06*vHow.x))*vHow.y;if(much<(uHard>0.?.5:.06))discard;
+  vec3 p=vP.xyz,alb=(vCloth*a.x+vHose*a.y+vSkin*a.z+vHair*a.w+vDark*b.x+vec3(.16,.155,.15)*b.y)/all;vec2 q=clamp(b.zw/all*2.-1.,-1.,1.);vec3 n=normalize(vR*q.x+vT*q.y+cross(vR,vT)*sqrt(max(.02,1.-dot(q,q))));
+  alb=mix(alb*.85,vec3(.13,.10,.065),smoothstep(.6,0.,vP.w)*.45);vec3 c=lit(alb,n,n,p,a.x/all) /* .85: belts, seams and folds, as they come out on average */*(.72+.28*smoothstep(0.,.9,vP.w));
+  if(b.y>.02){vec3 V=-normalize(p);c+=b.y/all*(uLightCol*pow(sat(dot(n,normalize(uLight+V))),26.)*.13*softSand(p.xz,p.y+uCam.y)+skyAt(reflect(-V,n))*.056);}
+  gl_FragColor=vec4(film(air(c,p)),uHard>0.?1.:much);
+}`;
 export const glowV = /* glsl */ `
 ${COMMON}
 uniform vec3 uFrom;attribute vec4 aAt;attribute float aSeed;varying vec2 vQ;varying float vA;

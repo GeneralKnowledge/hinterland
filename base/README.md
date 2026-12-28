@@ -68,7 +68,8 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `trade.js` | Farms, towns and cities that feed each other, robbers, guards, bounties, rulers, wars. No drawing in it |
 | `jobs.js` | What people of those towns do about their own troubles: they go after stolen goods, for bread, for medicine, or to ask for guards, with nobody's help. Off until a game's net says `jobs: true` |
 | `standing.js` | What great powers make of the player, and of the player's friends |
-| `works.js` | Things built by hand, in stages: fire, cabin, farm, house, bridge; and camps, wrecks and stumps |
+| `doer.js`, `homestead.js`, `splash.js` | Somebody watched from close by, with a face and things in the hand (`DOES`: what they can do); a cabin in stages, landing stage, garden, brewing, baskets, tools; rings and drops on water |
+| `works.js` | Things built by hand, in stages: fire, cabin, a place to brew, farm, house, bridge; and camps, wrecks and stumps |
 | `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
 | `leaf.js` | A page of text over a paused game |
 | `bodies.js` | How animals look and are put together: deer, wolves, cows, goats, sheep, dogs, cats, hens, chicks, mice. A new kind is one entry in `KINDS`. Many at once, three draw calls for each kind |

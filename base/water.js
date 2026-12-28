@@ -14,6 +14,46 @@ function strip(rows, cols) {
   return I;
 }
 
+// Water that gives back what is really there: the picture as it stands before any water is drawn is kept, and water looks into it.
+// One for each stage. stage.glass 0..1 says how much; at 0, as it begins, it costs nothing.
+function glass(stage) {
+  while (Object.hasOwn(stage, 'show')) stage = Object.getPrototypeOf(stage); // from a part to the whole
+  if (stage.mirror) return stage.mirror;
+  const none = new THREE.DataTexture(new Uint8Array(4), 1, 1),
+    m = (stage.mirror = {
+      tex: { value: none },
+      how: { value: new THREE.Vector4(1, 1, 0, 1) },
+    });
+  none.needsUpdate = true;
+  const o = new THREE.Mesh(
+    new THREE.PlaneGeometry(1e-6, 1e-6),
+    new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, colorWrite: false }),
+  );
+  let copy = null;
+  o.frustumCulled = false;
+  o.renderOrder = 6.5; // after the sky and the stars, before the water
+  const size = new THREE.Vector2();
+  o.onBeforeRender = r => {
+    r.getDrawingBufferSize(size);
+    if (copy?.image.width !== size.x || copy.image.height !== size.y) {
+      copy?.dispose();
+      copy = new THREE.FramebufferTexture(size.x, size.y);
+      copy.minFilter = copy.magFilter = THREE.LinearFilter;
+      m.tex.value = copy;
+    }
+    r.copyFramebufferToTexture(copy);
+  };
+  o.visible = false;
+  stage.scene.add(o);
+  stage.before.push(() => {
+    const k = stage.glass ?? 0;
+    o.visible = k > 0;
+    const c = stage.cam;
+    m.how.value.set(c.aspect, 1, k, 1 / Math.tan((c.fov * Math.PI) / 360));
+  });
+  return m;
+}
+
 export class Water {
   constructor(stage) {
     this.stage = stage;
@@ -21,7 +61,7 @@ export class Water {
     this.mat = stage.mat(
       G.waterV,
       G.waterF,
-      { uTrees: this.trees },
+      { uTrees: this.trees, tGlass: glass(stage).tex, uGlass: glass(stage).how },
       { transparent: true, depthWrite: true, side: THREE.DoubleSide },
     );
     this.sheet = stage.mat(

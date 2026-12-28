@@ -4,7 +4,9 @@ import { BOUTS } from '../arena.js';
 import { YEAR } from 'base/world.js';
 import { hash } from 'base/random.js';
 import { loneNear, churchyards } from '../lone.js';
+import { shire } from 'weald/js/shire.js';
 import { sites as hamlets } from '../steading.js';
+import { on, said, CALLED, HOST } from '../meetings.js';
 import { LAKE } from '../lands.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
@@ -53,6 +55,31 @@ const alone = (g, { it }) => {
     return `${it.p.name} is ${does}.`;
   },
   home = (g, { it }) => ({ x: it.o.x, z: it.o.z, yaw: it.o.yaw });
+
+// ---------------------------------------------------------------- two people who run into each other (meetings.js)
+const meets = (g, w) => {
+    // the first day on which it happens somewhere by daylight
+    for (let k = 0; k < 6; k++, w.until(w.day + 1)) {
+      const date = Math.floor(g.date());
+      // first those who have a pause in the middle of the day: every house that is looked at takes a second or two
+      const l = ['wheel', 'coal', 'mill', 'hunt', 'fish'].flatMap(k => loneNear(LAKE.x, LAKE.z, 9000).filter(o => o.kind === k && on(o, date))); // prettier-ignore
+      for (const o of l) {
+        w.go({ x: o.x + 6, z: o.z + 6 }, 0.1);
+        const { loners, lone } = g.edge,
+          e = [...lone.values()].find(e => e.o.id === o.id),
+          m = e && loners.meeting(e, date);
+        if (!m || m.at[0] > 0.55) continue;
+        const v = loners.caller(m),
+          h = loners.who(e, HOST[o.kind], g.date());
+        if (v.dead || !h) continue;
+        const part = () => g.date() - date;
+        return { o, e, m, v, h, part, now: () => loners.stands(e, m, part()) };
+      }
+    }
+    return null;
+  },
+  caller = (g, { it }) => ({ ...it.now(), y: g.crowd.list.find(o => o.doing === 'caller')?.y }),
+  where = (g, { it }) => ({ x: it.m.p[0], z: it.m.p[1], yaw: it.o.yaw });
 
 // ---------------------------------------------------------------- somebody of the street in a city, by trade or by how they stand
 const street = (n, fits) => (g, w) => {
@@ -238,7 +265,7 @@ const LIVES = [
       { T: 0.13, secs: 26, who: alone, at: home, far: 6, side: 160, say: 'Then out by a way that was not yesterday’s, so that nothing learns to expect it.' }, // prettier-ignore
       { T: 0.24, secs: 22, who: alone, at: home, far: 11, high: 14, side: 60, say: 'Some days there is nothing at all.' }, // prettier-ignore
       { T: 0.56, secs: 22, who: alone, at: home, say: busy }, // prettier-ignore
-      { T: 0.7, secs: 24, who: alone, at: home, side: 25, say: (g, { it }) => `${it.p.name} sits outside until it is dark. Nobody comes here.` }, // prettier-ignore
+      { T: 0.7, secs: 24, who: alone, at: home, side: 25, say: (g, { it }) => `${it.p.name} sits outside until it is dark. Hardly anybody comes here.` }, // prettier-ignore
     ],
   },
   {
@@ -347,6 +374,18 @@ const LIVES = [
 ];
 
 const MOMENTS = [
+  {
+    id: 'meeting',
+    title: 'Two people run into each other',
+    about: 'Somebody who lives alone, and somebody who comes by. They swap a thing or a word, and part.',
+    once: true,
+    set: meets,
+    beats: [
+      { T: (g, w) => w.it.m.at[0] - 0.008, secs: 17, who: caller, at: where, far: 6, side: 30, say: (g, { it }) => `This is ${it.v.name}, ${CALLED[it.m.s[1]]}. They have come by before, now and then.` }, // prettier-ignore
+      { T: (g, w) => w.it.m.at[0], secs: 54, who: caller, at: where, far: 5, high: 8, side: 75, say: (g, { it }) => { const s = said(it.m, it.part(), it.h.name, it.v.name); return s ? `${it[s.by].name}: “${s.text}”` : ''; } }, // prettier-ignore
+      { T: (g, w) => w.it.m.at[1] + 0.001, secs: 18, who: caller, at: where, far: 7, side: 150, say: (g, { it }) => `That was all. ${it.v.name} goes on, and ${it.h.name} has work to do.` }, // prettier-ignore
+    ],
+  },
   {
     id: 'uprising',
     title: 'Ten shields against fifty peasants',
@@ -601,6 +640,49 @@ const MOMENTS = [
     ],
   },
   {
+    id: 'feast',
+    title: 'A feast day in Birchholt',
+    about:
+      'Four days a year everybody eats together. What is on the tables is what they have really brought.',
+    if: g => !!g.feastday,
+    set: feastDay(0.47),
+    beats: [
+      {
+        secs: 22,
+        at: (g, { it }) => it.green,
+        far: 17,
+        high: 7,
+        side: 150,
+        say: (g, { it }) => `It is ${it.f.name}. ${it.f.who.length} people sit down today.`,
+      },
+      {
+        secs: 30,
+        who: (g, w) => mourner(g, w, w.it.f.who),
+        at: (g, { it }) => it.green,
+        far: 4.5,
+        say: (g, { it }) =>
+          ({ good: 'There is plenty this time.', fair: 'There is just enough.', poor: 'There is hardly anything this time.' })[it.f.how], // prettier-ignore
+      },
+    ],
+  },
+  {
+    id: 'feastfire',
+    title: 'The evening of a feast',
+    about: 'Round the fire, once the tables are empty.',
+    if: g => !!g.feastday,
+    set: feastDay(0.695),
+    beats: [
+      {
+        secs: 30,
+        at: (g, { it }) => it.green,
+        far: 14,
+        high: 4,
+        side: 120,
+        say: (g, { it }) => `In Birchholt they call it ${it.f.name}.`,
+      },
+    ],
+  },
+  {
     id: 'burial',
     title: 'Somebody is buried',
     about: 'Those who knew them stand round the grave.',
@@ -657,6 +739,27 @@ function yardDay(fits, hour) {
         if (!today || !yard || !fits(today)) continue;
         w.go({ x: yard.x, z: yard.z }, hour(g, today));
         return { L, today, yard, name };
+      }
+      w.day++;
+    }
+    return null;
+  };
+}
+// The next feast day of Birchholt; the days before it go by.
+function feastDay(hour) {
+  return (g, w) => {
+    const { village } = g;
+    for (let d = 0; d < 60; d++) {
+      w.hour(0.02);
+      village.who(); // lives the days that have gone by
+      const { L } = village,
+        f = L?.feasts?.today(L.at.town),
+        h = f && g.woods.villages.find(v => v.id === '-1,1:2'),
+        [x, z] = h ? [h.x, h.z] : (shire(-1, 1).set.places['-1,1:2']?.at ?? []);
+      if (f) {
+        const green = { x, z, y: 0 };
+        w.go(green, hour);
+        return { L, f, green, yard: green };
       }
       w.day++;
     }

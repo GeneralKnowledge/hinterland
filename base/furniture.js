@@ -254,7 +254,7 @@ export function jug(b, k = 0) {
 }
 export function bowl(b, k = 0, full = false) {
   drum(b, [0, 0, 0], [0, 0.055, 0], 0.045, { ...(q(k, 1) < 0.5 ? C : w), seed: q(k, 2), thin: 1.8 });
-  if (full) drum(b, [0, 0.046, 0], [0, 0.058, 0], 0.074, { mat: STRAW, ...no, seed: 0.4 });
+  if (full) drum(b, [0, 0.046, 0], [0, 0.058, 0], 0.074, { mat: STRAW, course: 0.2, ...no, seed: 0.4 });
 }
 export const bowls = (b, k = 0) => {
   for (let i = 0; i < 2 + q(k, 1) * 3; i++) bowl(put(b, 0, i * 0.027, 0), k + i);

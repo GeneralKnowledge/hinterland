@@ -39,7 +39,8 @@ void main(){
   float open=vS.w*vS.w;
   vec3 c=alb*(uDeepAmb*(.7+.3*n.y)*open+uDay*vS.x*vS.x*(.62+.38*dot(n,g)*(.7+.6*dot(n-g,vec3(.3,1.,.2)))))*under(vP);
   for(int i=1;i<3;i++){vec3 l=uLampP[i]-vP;float r2=dot(l,l),R=uLampC[i].w;l/=sqrt(r2+1e-4);if(uLampC[i].r<=0.)continue;
-    float f=1./(1.+r2/(R*R)),k=dot(n,l);gBlue*=1.-.92*exp(-r2*.03);
+    float f=1./(1.+r2/(R*R)),k=dot(n,l);if(R>0.)f*=1.-smoothstep(1.7*R,3.2*R,sqrt(r2)); // a fire that burns in one place does not shine through the rock into the next
+   gBlue*=1.-.92*exp(-r2*.03);
     c+=alb*lamp(uLampC[i].rgb)*f*(.90*sat(k*.9+.1)+.05)*mix(open,1.,.45);
     c+=uLampC[i].rgb*vec3(1.,.9,.75)*pow(sat(dot(n,normalize(l+V))),mix(18.,70.,wet))*f*(wet*.34+lime*.10)*open;}
   c=mix(uDeepFog.rgb,c,exp(-d*uDeepFog.w));gl_FragColor=vec4(film(c),1.);

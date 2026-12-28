@@ -164,7 +164,10 @@ export class Wall {
       this.to = n ? Math.atan2(-ax, -az) : null;
       // closing up all round, and opening out again when nobody has been behind them for a while
       this.calm = behind ? 0 : this.calm + 0.35;
-      const round = this.ring ? this.calm < 5 : behind >= Math.max(2, men.length * 0.12);
+      // (two walls that have run into each other have some of each behind the other, and are not surrounded)
+      const round = this.ring
+        ? this.calm < 5
+        : behind >= Math.max(2, men.length * 0.12) && close > men.length * 1.2;
       if (round !== this.ring && this.loose < 0.6) {
         this.ring = round;
         this.places();
@@ -384,8 +387,13 @@ export class Battle {
       lost = this.fallen[side] / Math.max(1, this.began[side]);
     m.heart += m.heart < top ? 0.012 : 0;
     if (m.post && us > 2)
-      m.heart += 0.012; // whoever has somebody at each shoulder stands longer
+      m.heart += m.heart < top + 0.15 ? 0.012 : 0; // whoever has somebody at each shoulder stands longer
     else if (them > us * 2) m.heart -= 0.015;
+    // Drill holds against a mob, not against losing: once a third of them are down, those who are getting the worst of it begin to think of home.
+    if (m.post && lost > 0.25) {
+      const theirs = this.fallen[1 - side] / Math.max(1, this.began[1 - side]);
+      m.heart -= 0.22 * (lost - 0.25) * (lost > theirs ? 1 : 0.35);
+    }
     if (this.over !== null) return;
     if (m.mode === 'flee') {
       // some of them turn round, when nobody is after them and the others still stand
@@ -667,8 +675,16 @@ export class Battle {
           : 0.0003
         : q.wound === 'neck'
           ? 0.006
-          : 0.0005 + 0.001 * this.r();
+          : left > 0.15 && this.r() < 0.55
+            ? 0 // bad enough to lie there, not bad enough to die of
+            : 0.0005 + 0.001 * this.r();
     q.moves = left > 0.1 ? 1 : 0;
+    // How they lie there: face down, dragging themselves along by the elbows (one struck in the back may have no use of the legs at all), sitting up over a
+    // leg that no longer carries, bent round a belly wound, or on the back.
+    q.legs = q.wound === 'leg' || (q.falls === 'behind' && this.r() < 0.4) ? 0 : 1;
+    q.lies =
+      q.falls === 'behind' ? 'belly' : q.wound === 'leg' ? 'sits' : q.wound === 'belly' ? 'curled' : 'back';
+    if (q.wound === 'belly' ? q.hand < 0.6 : q.lies === 'back' && q.hand < 0.35) q.lies = 'curled';
     this.fallen[q.side]++;
     this.shock(q, q.chief ? 20 : 6, q.chief ? 0.2 : 0.034);
     if (left <= 0) this.#dies(q);
@@ -686,18 +702,58 @@ export class Battle {
     q.t += dt;
     q.health -= q.bleeds * dt;
     if (q.health <= 0) return this.#dies(q);
-    if (q.led || !q.moves || q.t < 2.5) {
+    // a hand goes up to whoever comes by on their feet
+    if ((q.look -= dt) < 0) {
+      q.look = 0.8;
+      q.asks = q.lies === 'back' && q.t > 4 && this.men.some(m => m.mode === 'fight' && m !== q.led && D(m, q) < 4.5); // prettier-ignore
+    }
+    if (q.rolls) {
+      // over onto the other side of them: halfway through they face the other way
+      const R = q.rolls;
+      R.t += dt;
+      q.crawl = 0;
+      if (R.t > 0.9 && !R.half) {
+        R.half = true;
+        q.flips = (q.flips ?? 0) + 1;
+        q.yaw += Math.PI;
+      }
+      if (R.t > 1.5) {
+        q.lies = R.to;
+        q.rolls = null;
+      }
+      return;
+    }
+    // After a while of holding on to it they try to get away as well, some pushing with their heels and most of them face down.
+    if (q.moves && !q.led && !q.tried && q.lies !== 'belly' && q.t > 6 + 24 * q.hand) {
+      q.tried = true;
+      this.turns(q, q.lies !== 'back' || q.hand > 0.55 ? 'belly' : 'back');
+    }
+    if (q.led || !q.moves || q.t < 2.5 || q.lies === 'sits' || q.lies === 'curled') {
       q.crawl = 0;
       return;
     }
     const turn = Math.sin(q.t * (0.22 + 0.2 * q.hand) + q.hand * 20);
     q.crawl = turn > 0.25 ? 0.16 + 0.12 * q.health : 0;
     if (!q.crawl) return;
-    // backwards, and so towards their own
-    if (q.home)
-      q.yaw += clamp(wrap(Math.atan2(q.home[0] - q.x, q.home[1] - q.z) - q.yaw), -0.25 * dt, 0.25 * dt);
-    q.x += Math.sin(q.yaw) * q.crawl * dt;
-    q.z += Math.cos(q.yaw) * q.crawl * dt;
+    // towards their own: head first, which is backwards for somebody on their back
+    const way = q.lies === 'belly' ? -1 : 1;
+    if (q.home) {
+      const to = Math.atan2(way * (q.home[0] - q.x), way * (q.home[1] - q.z));
+      q.yaw += clamp(wrap(to - q.yaw), -0.25 * dt, 0.25 * dt);
+    }
+    if (!q.legs) q.crawl *= 0.7;
+    q.x += way * Math.sin(q.yaw) * q.crawl * dt;
+    q.z += way * Math.cos(q.yaw) * q.crawl * dt;
+  }
+
+  // Which way somebody's head lies: 1 behind them, on their back, -1 in front, face down.
+  head(q) {
+    return q.lies === 'belly' || (q.lies === 'curled' && q.falls === 'behind') ? -1 : 1;
+  }
+  // To lie another way: at once if the head stays where it is, otherwise they have to roll over.
+  turns(q, to) {
+    if (this.head(q) === (to === 'belly' ? -1 : 1)) q.lies = to;
+    else q.rolls ??= { to, t: 0, half: false };
   }
 
   // ---- afterwards
@@ -720,10 +776,10 @@ export class Battle {
     if ((this.tend = (this.tend ?? 2) - dt) > 0) return;
     this.tend = 0.6;
     const free = this.men.filter(
-        m => m.side === this.over && m.mode === 'fight' && !m.takes && m.health > 0.4 && m.leg < 0.2,
+        m => m.side === this.over && m.mode === 'fight' && !m.takes && m.health > 0.25 && m.leg < 0.4,
       ),
       lie = this.men.filter(m => m.mode === 'hurt' && !m.led);
-    if (free.length < 2) return;
+    if (!free.length) return;
     let best = null,
       least = 1e9;
     for (const q of lie) {
@@ -790,7 +846,8 @@ export class Battle {
       }
       return;
     }
-    if (T.t < 1.6) return; // bending down to them
+    if (T.t < 1.6 || q.rolls) return; // bending down to them
+    if (q.lies !== 'back') return this.turns(q, 'back');
     const h = q.home ?? [q.x, q.z + 20],
       a = Math.atan2(h[0] - q.x, h[1] - q.z);
     if (T.what === 'drags') {

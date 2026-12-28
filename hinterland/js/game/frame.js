@@ -167,8 +167,9 @@ export function frame(g) {
     if (playing && !g.flight.on && !inside()) errands.update(dt);
     if (!inside()) g.life.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (playing && !inside()) g.creed.update();
+    if (playing && !inside()) g.feastday.hears();
     if (playing && !inside()) g.following.update(dt);
-    g.outcasts.update(dt, playing && !g.flight.on && !inside());
+    g.outcasts.update(dt, playing && !g.flight.on && (!inside() || !!g.caves.lodgers.now));
     g.law.update(dt, playing && !g.flight.on && !inside());
     g.wild.update(dt, { ...how, playing: playing && !g.flight.on && !inside() });
     craft.update(dt, { day: how.day, playing: playing && !g.flight.on && !inside() });

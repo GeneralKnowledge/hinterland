@@ -12,6 +12,7 @@ import { sample, water } from '../map.js';
 import { ERG } from '../lands.js';
 import { BOUTS } from '../arena.js';
 import { Friends } from '../friends.js';
+import { PRESETS } from 'base/quality.js';
 import { VERSION, STEPS, sound as sane } from './state.js';
 
 export function menu(g) {
@@ -40,6 +41,69 @@ export function menu(g) {
         weather.start(k, true);
       },
     ]);
+  // Settings: how much is drawn. Everything together is kept under one name.
+  const keep = () =>
+      shell.settings.put('drawn', {
+        name: quality.name,
+        set: { ...quality.set },
+        auto: quality.auto,
+        people: quality.people,
+      }),
+    part = (words, k, least) => ({
+      slide: [words, least, 1, () => quality.set[k], v => (quality.put(k, v), keep())],
+    }),
+    drawn = () => [
+      { head: 'Picture' },
+      {
+        pick: [
+          'How much is drawn',
+          [
+            ['Less', 'low'],
+            ['Middling', 'medium'],
+            ['Everything', 'high'],
+          ],
+          () => quality.name,
+          k => (quality.use(k), keep(), shell.settings.leaf.start(true)),
+        ],
+      },
+      { text: '', small: 'Less is faster, and keeps a telephone cooler.' },
+      {
+        pick: [
+          'Ease off by itself when it is slow',
+          [
+            ['Yes', true],
+            ['No', false],
+          ],
+          () => quality.auto,
+          v => {
+            quality.auto = v;
+            if (!v) quality.use(quality.name === 'own' ? 'high' : quality.name);
+            keep();
+            shell.settings.leaf.start(true);
+          },
+        ],
+      },
+      part('Sharpness', 'sharp', 0.45),
+      part('Plants', 'plants', 0.1),
+      part('Shadows', 'shadows', 0.3),
+      part('Clouds and mist', 'clouds', 0),
+      {
+        slide: [
+          'People in the cities',
+          0.2,
+          1,
+          () => quality.people ?? 1,
+          v => ((quality.people = v), keep()),
+        ],
+      },
+    ],
+    again = ({ drawn: d }) => {
+      if (!d) return;
+      quality.use(d.name in PRESETS ? d.name : 'high');
+      if (d.name === 'own') for (const k in d.set) quality.put(k, d.set[k]);
+      quality.auto = d.auto;
+      quality.people = d.people;
+    };
   const shell = new Shell({
     id: 'hinterland-1',
     version: VERSION,
@@ -78,6 +142,7 @@ export function menu(g) {
     },
     onPause: () => sound.mute(true),
     report: () => stage.report(),
+    settings: { sound, rows: drawn, begin: again },
     doors: Friends.wanted() ? [] : [['Watch', () => g.watch.choose()]], // not among friends: their world does not stop for somebody who looks on
     test: Friends.wanted() ? undefined : () => g.tester,
     acts: [
@@ -272,31 +337,6 @@ export function menu(g) {
               return 'stay';
             },
           ],
-        ],
-      },
-      {
-        label: 'How much is drawn',
-        buttons: [
-          ['Less', 'low'],
-          ['Middling', 'medium'],
-          ['Everything', 'high'],
-        ]
-          .map(([n, k]) => [n, () => quality.use(k), () => quality.name === k])
-          .concat([
-            [
-              'Ease off when it is slow',
-              () => {
-                quality.auto = !quality.auto;
-                if (!quality.auto) quality.use(quality.name === 'own' ? 'high' : quality.name);
-              },
-              () => quality.auto,
-            ],
-          ]),
-        sliders: [
-          ['Plants', 0.1, 1, () => quality.set.plants, v => quality.put('plants', v)],
-          ['Shadows', 0.3, 1, () => quality.set.shadows, v => quality.put('shadows', v)],
-          ['Sharpness', 0.45, 1, () => quality.set.sharp, v => quality.put('sharp', v)],
-          ['Clouds and mist', 0, 1, () => quality.set.clouds, v => quality.put('clouds', v)],
         ],
       },
       { label: 'How fast it runs here', buttons: [['Speed test, about three minutes', () => show(g.bench)]] },

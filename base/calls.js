@@ -166,10 +166,11 @@ const read = new WeakMap(); // for each Sound: null while they are fetched, then
 async function fetchAll(sound) {
   read.set(sound, null);
   try {
-    const { VOICES } = await import('./calls-data.js'),
+    const c = sound.ctx,
+      { VOICES } = await import('./calls-data.js'),
       all = {};
     for (const k in VOICES)
-      all[k] = await Promise.all(VOICES[k].map(s => sound.ctx.decodeAudioData(Uint8Array.from(atob(s), x => x.charCodeAt(0)).buffer))); // prettier-ignore
+      all[k] = await Promise.all(VOICES[k].map(s => c.decodeAudioData(Uint8Array.from(atob(s), x => x.charCodeAt(0)).buffer))); // prettier-ignore
     read.set(sound, all);
   } catch (e) {
     console.warn('no voices for the animals', e);

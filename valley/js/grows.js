@@ -77,7 +77,16 @@ export function growing(stage) {
       geometry: blades({ n: 9, w: 0.035, lean: 0.25, r: 0.4, joints: 2, seed: 0.13 }),
       cell: 8,
       per: 60,
-      reach: [0, 0, 55, 80],
+      reach: [0, 0, 20, 28],
+      size: [1.0, 2.1, 0.8, -0.2],
+      grows:
+        'want=smoothstep(.03,.12,wet)*(1.-smoothstep(.42,.62,wet))*smoothstep(.42,.56,m.y)*.95;tint=.35;',
+    }),
+    reedsFar: g({
+      geometry: blades({ n: 9, w: 0.035, lean: 0.25, r: 0.4, joints: 1, seed: 0.13 }),
+      cell: 8,
+      per: 60,
+      reach: [19, 27, 55, 80],
       size: [1.0, 2.1, 0.8, -0.2],
       grows:
         'want=smoothstep(.03,.12,wet)*(1.-smoothstep(.42,.62,wet))*smoothstep(.42,.56,m.y)*.95;tint=.35;',

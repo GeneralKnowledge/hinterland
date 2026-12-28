@@ -665,6 +665,7 @@ export class Stage extends Frame {
   // Somewhere new, all at once.
   // A room of its own, away from the world: only it is drawn, by its own lamps. sky: whether it is open above.
   // lamps: [{ at:[x,y,z] in the world, c:[r,g,b], r: reach }], at most three. null to come back out.
+  // before(): called each time before it is drawn, when the eye is set.
   // things: what the walker bumps into there, [{ d: { x, y, z, yaw }, solids }]. Given these, the room's light is worked
   // out as it opens: lamps throw soft shadows, corners are darker, and walls hand on their colour.
   enter(deep) {
@@ -745,7 +746,10 @@ export class Stage extends Frame {
         (0.05 + 0.05 * this.overcast + 0.24 * U.uNight.value) * light * power,
       );
     }
-    if (this.deep) return this.#drawDeep();
+    if (this.deep) {
+      this.deep.before?.();
+      return this.#drawDeep();
+    }
     const { low, top } = clip,
       n = top - low;
     if (full || low < (this.shaded ?? low)) for (let l = low; l < top; l++) this.#shadeDunes(l);

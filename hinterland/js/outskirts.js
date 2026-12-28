@@ -675,6 +675,7 @@ export class Outskirts extends Part {
     }
     this.g.healing?.update(dt);
     this.g.churchyard?.update(dt);
+    this.g.feastday?.update(dt);
     this.g.fields?.update(dt);
     this.loners.update(dt, day, this.g.st, playing);
     this.lads.update(dt, day);
@@ -682,7 +683,12 @@ export class Outskirts extends Part {
       dt,
       day,
       [],
-      [...this.lads.lit, ...this.#lit(day), ...(this.g.churchyard?.lit(day) ?? [])],
+      [
+        ...this.lads.lit,
+        ...this.#lit(day),
+        ...(this.g.churchyard?.lit(day) ?? []),
+        ...(this.g.feastday?.lit(day) ?? []),
+      ],
       { x: 0.5, y: 0.2 },
     );
   }

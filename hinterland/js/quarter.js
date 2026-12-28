@@ -3,6 +3,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
 import { rough } from 'base/handmade.js';
+import { Soil, soilMesh } from 'base/soil.js';
 import { Fabric, AGE } from './fabric.js';
 import { raise, ground } from './raise.js';
 
@@ -133,7 +134,8 @@ export class Quarter {
       { at: CITY, stage, homes } = city,
       cell = this.cells[i],
       near = new Mason(0.5),
-      fine = new Mason(0.3);
+      fine = new Mason(0.3),
+      soil = new Soil(lane + 0.4);
     for (const o of cell.meshes) {
       stage.take(o);
       o.object.geometry.dispose();
@@ -172,7 +174,7 @@ export class Quarter {
     }
     const b = new Mason(0.4);
     const low = new Mason(0.4);
-    rough(b, 0.41 + 0.1 * lane, q => ground(q, low, f, p => this.laneOf(part, p) === lane), 0.03);
+    rough(b, 0.41 + 0.1 * lane, q => ground(q, low, f, p => this.laneOf(part, p) === lane, soil), 0.03);
     add(low, fine, 0, 0);
     add(b, near, 0, 0);
     // walls between yards are many and short: each is a thing by itself
@@ -201,6 +203,13 @@ export class Quarter {
       const o = new THREE.Mesh(m.geometry(), homes.mat);
       o.renderOrder = 1;
       cell.meshes.push(stage.put(o, CITY, casts));
+    }
+    for (const h of f.s.houses)
+      if (this.laneOf(part, h.mid) === lane && h.state === 'stands')
+        soil.foot(h.out, 0.065, { wide: 0.5, full: 0.7, moss: 0.75 });
+    if (soil.p.length) {
+      const o = soilMesh(soil, stage, homes);
+      cell.meshes.push(stage.put(o, { ...CITY, y: CITY.y + part.y }, false));
     }
     this.fine = this.cells
       .filter(c => c.meshes[1])

@@ -6,11 +6,12 @@
 //         place of a fire in a wall that was built with the house; door: { x, z, wide }, a point on the outline; windows: [{ x, z, wide, sill }]; posts: [[x, z, r]] }
 // who   { seed, trade, means 0..1, heads, kids, babes, old, faith (a key of SHRINE in homely.js, or null), sand: a dry warm country, years: how long they
 //         have lived here, season 0 spring … 3 winter, lit: a fire and lights burn, short 0..1: how hungry they are, lost: how many they buried, dyes,
-//         sign, worn 0..1 how far the house itself has gone }
+//         sign, worn 0..1 how far the house itself has gone, women: how many of the grown are, if that is known }
 // plan  { items, spots: where people sit, sleep and work, lamps: [[x, y, z, strength]…], room, who }
 import { hash } from './random.js';
 import * as F from './furniture.js';
 import * as M from './homely.js';
+import { antlers } from './goods.js';
 
 const { hypot, atan2, sin, cos, min, max, floor, round, abs, PI, sqrt } = Math,
   { put } = F,
@@ -212,6 +213,13 @@ const PIECES = {
   pots: { w: 0.8, d: 0.55, draw: (b, k) => M.pots(b, k, 6) },
   casks: { w: 1.4, d: 0.95, draw: (b, k) => F.casks(b, 2, k, 1) },
   anvil: { w: 0.6, d: 0.6, free: true, draw: (b, k) => F.anvil(b, k) },
+  millstones: {
+    w: 2.1,
+    d: 1.3,
+    tall: true,
+    reach: 0.5,
+    draw: (b, k) => M.millstones(put(b, -0.35, 0, 0), k),
+  },
   staves: { w: 0.9, d: 0.5, draw: (b, k) => M.woodpile(b, k, 0.85, 0.35) },
   candles: { w: 1.0, d: 0.5, draw: candles },
   rakes: { w: 0.9, d: 0.42, tall: true, draw: (b, k, h, p) => M.lean(b, k, p.with) },
@@ -226,6 +234,7 @@ const HANGS = {
   net: { w: 1.6, lo: 0.8, hi: 1.85, draw: (b, k) => M.net(b, k) },
   hides: { w: 1.6, lo: 0.7, hi: 1.75, draw: (b, k) => M.hides(b, k) },
   bow: { w: 0.8, lo: 0.9, hi: 2.1, draw: (b, k) => put(b, -0.25, 0, 0) && M.bow(put(b, -0.25, 0, 0), k) },
+  antlers: { w: 1.0, lo: 1.35, hi: 2.05, draw: b => antlers(b, 0, 1.52, -0.05) },
   arms: { w: 1.1, lo: 1, hi: 1.9, draw: (b, k, h) => M.arms(put(b, -0.15, 0, 0), k, dye(h, 0)) },
 };
 const fruit = (h, k) => M.fruitOf(h.sand, h.season, k);
@@ -250,7 +259,7 @@ function board(b, k, h, p) {
     o = wall ? put(b, 0, 0, kind === 'nook' ? 0.24 : 0.28) : b,
     y = F.TOP;
   F.table(o, q(1) < 0.3 && kind === 'board' ? 'trestle' : 'square', { L, W, k });
-  if (h.means > 0.55)
+  if (h.means + 0.5 * (h.home - 0.5) > 0.55)
     o.block(0, y, 0, L * 0.8, 0.006, W + 0.04, { ...F.rag(dye(h, 3)), yaw: (q(2) - 0.5) * 0.05 });
   const n = max(1, p.seats),
     S = chairs(kind, n);
@@ -270,7 +279,7 @@ function board(b, k, h, p) {
   if (h.short < 0.4 && q(34) < 0.45) M.cheese(put(mid, -0.3, 0, 0.12, q(35) * 6), k);
   if (h.lit) F.candle(put(mid, -0.18, 0, -0.1), k);
   F.jug(put(mid, L * 0.36, 0, 0.12, q(36) * 6), k);
-  if (h.season < 2 && h.means + q(37) > 1) M.flowers(put(mid, -0.05, 0, 0.18), k);
+  if (h.season < 3 && 0.5 * h.means + h.home + q(37) > 1.35) M.flowers(put(mid, -0.05, 0, 0.18), k);
 }
 function low(b, k, h, p) {
   M.rug(b, k, 1.7, 1.5, cloths(h));
@@ -352,6 +361,7 @@ const WORK = {
   farmer: { stand: ['sacks', 'basket'], lean: ['rake', 'flail', 'spade'], from: ['maize', 'onions'] },
   labourer: { lean: ['spade', 'rake'] },
   miller: { stand: ['sacks', 'sacks'], hang: ['pegs'] },
+  mill: { stand: ['millstones', 'sacks', 'sacks'], lean: ['broom', 'spade'] }, // the miller who lives where the stones are
   fisher: { hang: ['net'], stand: ['basket'], lean: ['oar', 'oar', 'spear'], from: ['fish', 'fish'] },
   hunter: { hang: ['bow', 'hides'], lean: ['spear', 'spear'], from: ['ham', 'sausages'] },
   healer: { stand: ['pots'], hang: ['shelf', 'keeps'], from: ['herbs', 'herbs', 'herbs', 'charm'] },
@@ -379,7 +389,11 @@ export function arrange(room, facts = {}) {
     A = areaOf(room.pts),
     old = clamp(who.years / 25),
     { door } = room;
-  who.neat = clamp(0.75 * q(1) + 0.3 * who.means + 0.1 * who.old - 0.12 * who.kids + 0.1, 0.02, 1);
+  // How much is done to make it pretty, 0 a bare rough place .. 1. More where women live, as a rule and not always: there are men with curtains, too.
+  const grown = max(1, who.heads - who.kids - who.babes),
+    her = who.women === undefined ? 0.5 : who.women > 0 ? 0.7 + 0.3 * min(1, who.women / grown) : 0;
+  who.home = clamp(0.15 + 0.7 * q(101) + 0.75 * (her - 0.5));
+  who.neat = clamp(0.75 * q(1) + 0.3 * who.means + 0.1 * who.old - 0.12 * who.kids + 0.1 + 0.4 * (who.home - 0.5), 0.02, 1); // prettier-ignore
   // Cloth of their own colours, brighter with money: undyed, and what grows by the road, for the poor.
   if (!who.dyes) {
     const from = who.means > 0.6 ? [3, 4, 13, 7, 0, 6] : who.means > 0.3 ? [3, 0, 2, 9, 12, 11, 4] : [9, 14, 10, 5, 12, 11]; // prettier-ignore
@@ -632,8 +646,32 @@ export function arrange(room, facts = {}) {
   hang('shelf', q(61), p => 0.5 * warm(p));
   if (old * 1.2 + who.means > 0.35 + 0.4 * q(62)) hang('keeps', q(63), p => (by ? -0.3 * from(p, by) : 0));
   hang('pegs', q(64), p => -0.6 * away(p));
-  const cloth = round(clamp(who.means * 2.4 + old + (who.sand ? 1 : 0) - 0.6 + q(65) * 0.8, 0, 4));
+  // What men alone put on a wall: what they shot, and what they work with.
+  const rough = who.home < 0.38;
+  if (rough && q(102) < 0.7) hang('antlers', q(103), p => 0.6 * warm(p));
+  if (rough && !who.sand && !W.hang?.includes('hides') && q(104) < 0.45) hang('hides', q(105), p => 0.1 * away(p)); // prettier-ignore
+  if (rough && !W.hang?.includes('toolwall') && q(106) < 0.55) hang('toolwall', q(107), p => -0.3 * away(p));
+  const cloth = round(
+    clamp(
+      who.means * 2.4 +
+        old +
+        (who.sand ? 1 : 0) -
+        0.6 +
+        q(65) * 0.8 +
+        (0.8 + 2.6 * who.means) * (who.home - 0.5),
+      0,
+      4,
+    ),
+  );
   for (let i = 0; i < cloth; i++) hang('hanging', q(66, i), p => 0.2 * away(p));
+  if (who.home > 0.5 + 0.25 * q(108) && who.short < 0.7)
+    for (const v of room.windows) {
+      const e = E.map(e => ({ e, t: (v.x - e.x) * e.ux + (v.z - e.z) * e.uz, far: abs((v.x - e.x) * e.ox + (v.z - e.z) * e.oz) })).filter(o => o.t > 0 && o.t < o.e.L).sort((a, b) => a.far - b.far)[0]; // prettier-ignore
+      if (!e || e.far > 0.6) continue;
+      const H = (v.tall ?? 0.75) + 0.16,
+        y = min((v.sill ?? 0.95) + H - 0.06, room.high - 0.05);
+      items.push({ kind: 'curtain', x: e.e.x + e.e.ux * e.t - e.e.ox * 0.08, z: e.e.z + e.e.uz * e.t - e.e.oz * 0.08, y, yaw: atan2(e.e.ox, e.e.oz), k: q(109), W: (v.wide ?? 0.6) + 0.1, H }); // prettier-ignore
+    }
   // ---------------------------------------------------------------- under the roof: along the walls and over the fire, where no head goes
   const beam = min(room.high - 0.04, 2.35),
     list = [
@@ -646,6 +684,7 @@ export function arrange(room, facts = {}) {
       ...(q(73) < 0.5 ? ['basket'] : []),
       ...(who.faith && q(74) < 0.6 ? ['charm'] : []),
       ...(q(75) < 0.4 ? ['herbs'] : []),
+      ...(who.home > 0.65 ? ['herbs'] : []),
     ].slice(0, round((1 - who.short * 0.7) * 9)),
     hung = [];
   if (beam > 1.75)
@@ -691,8 +730,8 @@ export function arrange(room, facts = {}) {
       }
   };
   if (who.means < 0.4 && !who.sand) items.push({ kind: 'rushes', x: table?.x ?? start[0], z: table?.z ?? start[1], yaw: q(81) * 6, k: q(82) }); // prettier-ignore
-  if (table && who.means > 0.6 && table.kind !== 'lowTable') items.push({ kind: 'rug', x: table.x, z: table.z, yaw: table.yaw, k: q(83), W: 2.1, D: 1.5 }); // prettier-ignore
-  if (by && who.means > 0.4) {
+  if (table && who.means + 0.6 * (who.home - 0.5) > 0.55 && table.kind !== 'lowTable') items.push({ kind: 'rug', x: table.x, z: table.z, yaw: table.yaw, k: q(83), W: 2.1, D: 1.5 }); // prettier-ignore
+  if (by && who.means + 0.6 * (who.home - 0.5) > 0.4) {
     const p = { x: at(by, by.w / 2 + 0.45, -0.2)[0], z: at(by, by.w / 2 + 0.45, -0.2)[1], yaw: by.yaw + PI / 2, w: 1.2, d: 0.7 }; // prettier-ignore
     if (fits(room.pts, p) && !solid.some(o => touch(o, p)))
       items.push({ kind: 'rug', ...p, k: q(84), W: 1.1, D: 0.7 });
@@ -719,7 +758,9 @@ export function arrange(room, facts = {}) {
     for (let i = 0; i < n; i++) {
       const [x, z] = at(p, ((i + 0.5) / n - 0.5) * p.w * 0.8, 0.03 - 0.08 * q(97, i)),
         u = hash(floor(p.k * 9999), i, 1999);
-      items.push({ kind: u < 0.35 ? 'folded' : u < 0.8 ? 'treasure' : who.lit ? 'candle' : 'beaker', x, z, y, yaw: p.yaw + (u - 0.5), k: hash(floor(p.k * 9999), i, 2001) }); // prettier-ignore
+      const posy =
+        who.season < 3 && who.home > 0.55 && i === 0 && hash(floor(p.k * 9999), 7, 2003) < who.home; // from the garden, or the wayside
+      items.push({ kind: posy ? 'flowers' : u < 0.35 ? 'folded' : u < 0.8 ? 'treasure' : who.lit ? 'candle' : 'beaker', x, z, y, yaw: p.yaw + (u - 0.5), k: hash(floor(p.k * 9999), i, 2001) }); // prettier-ignore
     }
   }
   if (who.lost && !who.faith) {
@@ -739,6 +780,8 @@ const SMALL = {
   mess: (b, p) =>
     [M.folded, F.beaker, b => F.stick(b, [0, 0.02, 0], [0.4, 0.02, 0.1], 0.02), F.plate, (b, k) => M.shoes(b, k, 1, 0)][floor(p.k * 5)](b, p.k, 1), // prettier-ignore
   shoes: (b, p, h) => M.shoes(b, p.k, p.s, h.neat),
+  curtain: (b, p, h) => M.curtain(b, p.k, p.W, p.H, dye(h, 1)),
+  flowers: (b, p) => M.flowers(b, p.k),
   heights: (b, p, h) => M.heights(b, p.k, h.kids),
   folded: (b, p) => M.folded(b, p.k, 1 + floor(p.k * 4)),
   treasure: (b, p) => M.treasure(b, p.k),

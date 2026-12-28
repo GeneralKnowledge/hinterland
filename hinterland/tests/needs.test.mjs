@@ -103,7 +103,7 @@ test('what is stolen turns up in the shed of whoever stole it, and goes back', (
   F.rob(o, p);
   const loot = t.needs.s.sheds.find(o => o.holds === 'loot');
   assert.deepEqual([loot.who, loot.n, loot.from], [p.id, 20, q.id]);
-  const ask = t.needs.s.asks.find(a => a.kind === 'who' && a.who === q.id);
+  const ask = t.needs.s.asks.find(a => a.kind === 'who' && a.who === q.id && a.shed === o.id);
   assert.equal(ask.thief, p.id);
   const had = q.coin;
   assert.equal(F.accuse(o.node, q.name, 'you'), null); // the wrong name

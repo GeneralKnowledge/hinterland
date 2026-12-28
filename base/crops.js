@@ -20,32 +20,29 @@ export class Crops {
       uFieldD: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, // how it is bent (strips.js)
       uStand: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, // for each course, and for a field left alone: how tall, how ripe, how thick
     });
-    this.cover = new Cover(stage, {
-      geometry: blades({
-        n: 7,
-        w: 0.022,
-        lean: 0.22,
-        r: 0.16,
-        joints: 2,
-        seed: 0.37,
-        least: 0.8,
-        head: 0.05,
-      }),
-      cell: 8,
-      per: 230,
-      reach: [0, 0, 60, 95],
-      size: [0.75, 1.0, 1.0, -0.03],
-      tell: 0.4,
-      uniforms: F,
-      head: `uniform vec4 uFieldA[4],uFieldB[4],uFieldD[4],uStand[4];uniform vec2 uFieldC[4];float patch_;${COURSE}${BENT}`,
-      grows:
-        'want=0.;patch_=.5;float ripe=0.;for(int i=0;i<4;i++){vec4 A=uFieldA[i],B=uFieldB[i];if(B.x<=0.)continue;vec2 q=rel-A.xy;q=vec2(q.x*A.z-q.y*A.w,q.x*A.w+q.y*A.z);q=bent(q,B.xy,uFieldD[i]);if(abs(q.x)<B.x-.6&&abs(q.y)<B.y-.6&&(uFieldD[i].x==0.||B.x+B.y-abs(q.x)-abs(q.y)>7.)){float w=uFieldC[i].x,s=uFieldC[i].y,u=(q.x+B.x)/max(w,.01),n=0.;if(w>0.){if(abs(fract(u)-.5)*w>w*.5-.4)continue;n=floor(u);}patch_=fract(n*.37+.21*max(s,0.));vec4 S=s<0.?uStand[3]:uStand[int(courseOf(n,s)+.5)];want=B.w*S.z;tall=B.z*S.x*(.85+.3*patch_);ripe=S.y;if(fract(q.x/.95)>.42+.3*S.y)want=0.;}}tint=ripe*(1.+.5*patch_)+ripe*.5;',
-      petal:
-        'vec3 gr=mix(vec3(.030,.058,.014),vec3(.10,.165,.040),h),rp=mix(vec3(.20,.14,.05),vec3(.56,.42,.17),h);alb=mix(gr,rp,smoothstep(.95,1.5,vC.x+.2*h));',
+    const ear = { n: 7, w: 0.022, lean: 0.22, r: 0.16, joints: 2, seed: 0.37, least: 0.8, head: 0.05 },
+      kind = {
+        cell: 8,
+        per: 230,
+        size: [0.75, 1.0, 1.0, -0.03],
+        tell: 0.4,
+        uniforms: F,
+        head: `uniform vec4 uFieldA[4],uFieldB[4],uFieldD[4],uStand[4];uniform vec2 uFieldC[4];float patch_;${COURSE}${BENT}`,
+        grows:
+          'want=0.;patch_=.5;float ripe=0.;for(int i=0;i<4;i++){vec4 A=uFieldA[i],B=uFieldB[i];if(B.x<=0.)continue;vec2 q=rel-A.xy;q=vec2(q.x*A.z-q.y*A.w,q.x*A.w+q.y*A.z);q=bent(q,B.xy,uFieldD[i]);if(abs(q.x)<B.x-.6&&abs(q.y)<B.y-.6&&(uFieldD[i].x==0.||B.x+B.y-abs(q.x)-abs(q.y)>7.)){float w=uFieldC[i].x,s=uFieldC[i].y,u=(q.x+B.x)/max(w,.01),n=0.;if(w>0.){if(abs(fract(u)-.5)*w>w*.5-.4)continue;n=floor(u);}patch_=fract(n*.37+.21*max(s,0.));vec4 S=s<0.?uStand[3]:uStand[int(courseOf(n,s)+.5)];want=B.w*S.z;tall=B.z*S.x*(.85+.3*patch_);ripe=S.y;if(fract(q.x/.95)>.42+.3*S.y)want=0.;}}tint=ripe*(1.+.5*patch_)+ripe*.5;',
+        petal:
+          'vec3 gr=mix(vec3(.030,.058,.014),vec3(.10,.165,.040),h),rp=mix(vec3(.20,.14,.05),vec3(.56,.42,.17),h);alb=mix(gr,rp,smoothstep(.95,1.5,vC.x+.2*h));',
+      };
+    // Every ear with its grain close by; from there on they have four corners, for there are fifty thousand of them.
+    this.cover = new Cover(stage, { ...kind, geometry: blades(ear), reach: [0, 0, 13, 20] });
+    this.far = new Cover(stage, {
+      ...kind,
+      geometry: blades({ ...ear, joints: 1, plain: true }),
+      reach: [12, 19, 60, 95],
     });
     // Only where there is a field: the squares between them would be worked out for nothing.
     const by = 8 * 0.71;
-    this.cover.wants = (x, z) =>
+    this.cover.wants = this.far.wants = (x, z) =>
       this.field?.fields.some(f => {
         if (!f.used) return false;
         const [u, v] = within(f, x - this.field.x - f.x, z - this.field.z - f.z);
@@ -103,6 +100,7 @@ export class Crops {
     this.cover.quiet = this.sown <= 0 || fd > 190;
   }
   #rows() {
+    Object.assign(this.far, { amount: this.cover.amount, quiet: this.cover.quiet }); // others only set the one
     const { eye } = this.stage;
     const h = this.field;
     if (h)

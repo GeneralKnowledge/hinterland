@@ -19,8 +19,9 @@ export function age(worn, days, { lived, kept, season = 0, storm = 0, turf } = {
   return Math.min(1, worn + (days * rate) / (YEARS * 96) + 0.05 * storm * (kept ? 0.5 : 1));
 }
 // Is this piece gone at that age? Whatever is gone once stays gone as it gets older. a: when the first of its kind go, b: when the last have gone.
-export const lost = (seed, i, worn, a = LEAKS, b = STRAW) =>
-  hash(Math.floor(seed * 65521), i, 1601) < part(worn, a, b) ** 1.3;
+// n: how often it has been mended before (mended.js): it never breaks in the same places twice.
+export const lost = (seed, i, worn, a = LEAKS, b = STRAW, n = 0) =>
+  hash(Math.floor(seed * 65521) + n * 4099, i, 1601) < part(worn, a, b) ** 1.3;
 export const stage = worn => (worn < 0.2 ? 0 : worn < LEAKS ? 1 : worn < OPEN ? 2 : worn < 1 ? 3 : 4);
 // Straw burns away before wood does: how old a roof looks after a fire.
 export const straw = (worn, burnt) => (burnt && worn > 0.2 ? Math.min(1, worn + 0.15) : worn);

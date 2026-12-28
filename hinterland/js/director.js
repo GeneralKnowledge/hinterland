@@ -1,6 +1,6 @@
 // The camera of a film: shots that are data, played in the game as it is, a frame at a time. Nothing here is a set: what a shot shows is
 // the game's own country at an hour of its own day. tools/film.mjs steps it and writes the pictures; film/ holds the lists of shots.
-// base/lens.js makes the picture look filmed.
+// base/lens.js makes the picture look filmed. js/cinema.js plays a whole film live, in the game.
 //
 // A shot: { name, seconds,
 //   T: 0.55 or [0.55, 0.8],   the hour, as a share of the day from dawn, or the hours it runs through: that is a time-lapse
@@ -18,6 +18,9 @@
 //   walk: [[x, z], ...],      the traveller walks this way, in the frame of `from`. pace: metres a second (1.4). It brings `who` with it
 //   hold: 0,                  what is in their hand, by its number in base/arms.js; nothing, unless the shot says so
 //   cast: { baker: (g, d) => d.near(o => o.p.job === 'baker') },   names for whoever else is followed. 'hero' is always the traveller
+//                             walk and cam may both be (g, d) => what they are, for a way that is found in the country, such as a road
+//   alone: true,              nobody else is on the road for as long as it lasts
+//   tall: { ... },            what is different when the picture is higher than it is wide, as on a telephone held upright
 //   play: true,               the game takes them for played: they walk by g.body and the days go on
 //   set(g, d), each(g, t, dt, d), late(g, t, dt, d), end(g, d) }   anything else; t in seconds
 //
@@ -32,8 +35,9 @@
 //   focus: metres, a name as in `look`, or a place [x, up, z]; left out, whoever or whatever is looked at. A new one in a later key pulls focus.
 import { sample, water, out } from './map.js';
 import { lerp, smooth, noise } from 'base/random.js';
-import { Lens } from 'base/lens.js';
+import { Lens, RAYS } from 'base/lens.js';
 
+const WIDE = 2.39; // a film's picture is so many times as wide as it is high
 const RAD = Math.PI / 180,
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   span = (v, u, or) => (v === undefined ? or : Array.isArray(v) ? lerp(v[0], v[1], u) : v),
@@ -146,15 +150,46 @@ export const at =
   };
 
 export class Director {
-  constructor(g, { lens = true } = {}) {
+  // live: it is watched while it is made. Then a cut may not take long: ground that is there already is not made again.
+  constructor(g, { lens = true, live = false } = {}) {
     this.g = g;
+    this.live = live;
+    const { stage } = g,
+      { glass, patience, wide } = stage;
+    this.was = { glass, patience, wide };
     this.shot = null;
     this.t = 0;
     this.day = Math.floor(g.st.T); // the same for every shot that does not name one, whichever is taken first
     g.stage.glass = 1; // the lakes give back the mountains and the sky
-    g.stage.patience = 40; // ms a frame for ground still being made: nobody is waiting
-    this.lens = lens ? new Lens(g.stage) : null;
+    g.stage.patience = live ? 3 : 40; // ms a frame for ground still being made: nobody is waiting, unless it is live
+    this.lens = lens ? new Lens(g.stage, { rays: live ? RAYS.live : RAYS.film }) : null;
+    if (live) {
+      stage.clip.album = new Map();
+      stage.settle = (T, l) => {
+        if (l !== undefined) return;
+        for (let i = 0; i < 2; i++) stage.clip.update(stage.eye.x, stage.eye.z, T, 0); // what is remembered, then what it lacks at its edges
+        stage.frame = 0;
+      };
+    }
     this.lens?.on(true);
+  }
+  // The camera goes back to the game.
+  close() {
+    this.finish();
+    const { stage } = this.g;
+    this.lens?.on(false);
+    Object.assign(stage, this.was);
+    if (this.live) {
+      stage.clip.album = null;
+      delete stage.settle;
+    }
+    stage.rise(0, true);
+    stage.size.w = 0; // and has its own lens again
+  }
+  // How high the view has to be where the picture is narrower than a film's, so that what was side by side stays in it: part of the way,
+  // because people should not get too small either.
+  #room(fov, a) {
+    return a >= WIDE ? fov : (360 / Math.PI) * Math.atan(Math.tan((fov * RAD) / 2) * (WIDE / a) ** 0.5);
   }
   // From the shot's own frame into the world, and the height of the ground (or the water) there.
   place([x, up, z]) {
@@ -308,7 +343,8 @@ export class Director {
       low = Math.max(sample(x, z), water(x, z)) + (shot.low ?? 0.25),
       y = Math.max(y0, low),
       f = g.stage.fixed ?? { w: innerWidth, h: innerHeight },
-      tan = Math.tan((c.fov * RAD) / 2);
+      fov = this.live ? this.#room(c.fov, f.w / f.h) : c.fov,
+      tan = Math.tan((fov * RAD) / 2);
     Object.assign(eye, {
       x: x + 0.6 * h * noise(t * 0.6, 1.7, 1904),
       z: z + 0.6 * h * noise(t * 0.6, 4.7, 1905),
@@ -321,12 +357,12 @@ export class Director {
       roll: c.roll + 0.5 * h * noise(t * 0.5, 5.3, 1903),
     });
     this.lift = y - low;
-    if (Math.abs(cam.fov - c.fov) > 0.001) {
-      g.stage.wide = [c.fov, c.fov * 1.25];
-      cam.fov = c.fov;
+    if (Math.abs(cam.fov - fov) > 0.001) {
+      g.stage.wide = [fov, fov];
+      cam.fov = fov;
       cam.updateProjectionMatrix();
     }
-    this.lens?.set({ focus: c.focus, stop: c.stop });
+    this.lens?.set({ focus: c.focus, stop: c.stop, fov: c.fov });
   }
   // From which side nothing stands between the camera and whoever it is on, for the whole of the shot. Says what is still in the way.
   // Only for shots whose keys are all `on` somebody. Turns them all by as little as it has to; `fixed: true` in a shot leaves them alone.
@@ -396,7 +432,9 @@ export class Director {
   // Everything as it is at the beginning of a shot. A film is the same every time it is taken.
   begin(shot) {
     const { g } = this,
-      { st, stage, skies } = g;
+      { st, stage, skies } = g,
+      f0 = stage.fixed ?? { w: innerWidth, h: innerHeight };
+    if (shot.tall && f0.h > f0.w) shot = { ...shot, ...shot.tall };
     this.shot = shot;
     this.t = 0;
     this.cast = {};
@@ -405,12 +443,16 @@ export class Director {
     this.at = new Map();
     this.shift = 0;
     this.path = null;
-    this.keys = shot.cam;
-    const n = this.keys.length;
-    this.T = this.keys.map((q, i) => q.t ?? (n > 1 ? i / (n - 1) : 0));
     const f = (typeof shot.from === 'function' ? shot.from(g) : shot.from) ?? { x: 0, z: 0, y: 0 };
     this.frame = { yaw: 0, ...f, y: f.y ?? sample(f.x, f.z) };
-    this.hero = !!(shot.who || shot.walk);
+    const made = v => (typeof v === 'function' ? v(g, this) : v),
+      way = made(shot.walk);
+    this.keys = made(shot.cam);
+    const n = this.keys.length;
+    this.T = this.keys.map((q, i) => q.t ?? (n > 1 ? i / (n - 1) : 0));
+    this.hero = !!(shot.who || way);
+    const { crowd } = g;
+    if (shot.alone) crowd.show = (l, dt) => Object.getPrototypeOf(crowd).show.call(crowd, [], dt);
     g.shell.playing = !!(shot.play || shot.walk);
     st.night = null;
     st.T = this.#hour();
@@ -425,7 +467,7 @@ export class Director {
     this.want ??= hands.want;
     hands.want = () => ({ x: 0, z: 0, jog: false });
     if (this.hero) {
-      const w = shot.walk?.map(([x, z]) => this.place([x, 0, z])).map(p => [p[0], p[2]]),
+      const w = way?.map(([x, z]) => this.place([x, 0, z])).map(p => [p[0], p[2]]),
         a = w?.[0] ?? [this.frame.x, this.frame.z],
         b = w?.[1];
       g.visit({ x: a[0], z: a[1], yaw: b ? Math.atan2(a[0] - b[0], a[1] - b[1]) : this.frame.yaw, pitch: 0 });
@@ -506,6 +548,7 @@ export class Director {
       U.uMan.value.w = 1;
     } else {
       one.mesh.visible = stage.bodySeen = false;
+      for (const m of [g.fight.mesh, g.fight.board, g.fight.pack]) m.visible = false; // what they carry, too
       U.uMan.value.w = 0;
     }
     if (fast && dt) {
@@ -543,6 +586,7 @@ export class Director {
     const { g, shot } = this;
     if (!shot) return;
     shot.end?.(g, this);
+    delete g.crowd.show;
     if (this.want) g.shell.hands.want = this.want;
     this.want = null;
     g.air.aurora?.(null);

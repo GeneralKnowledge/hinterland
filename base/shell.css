@@ -618,7 +618,7 @@ body:not(.play) #aloft,
 .offer.round {
   display: none;
 }
-.thumbs .offer.round {
+.thumbs.play .offer.round {
   display: block;
   right: calc(max(22px, env(safe-area-inset-right, 0px)) + 106px + 76px * var(--n));
   bottom: max(30px, env(safe-area-inset-bottom, 0px));
@@ -633,7 +633,7 @@ body:not(.play) #aloft,
 .thumbs #rest {
   right: calc(max(22px, env(safe-area-inset-right, 0px)) + 106px + 76px * var(--rounds, 0));
 }
-.thumbs .offer.round[hidden],
+.thumbs.play .offer.round[hidden],
 .pad .offer.round {
   display: none !important;
 }
@@ -641,7 +641,7 @@ body:not(.play) #aloft,
   .thumbs {
     --over: calc(70px + 76px * min(1, var(--rounds, 0)));
   }
-  .thumbs .offer.round {
+  .thumbs.play .offer.round {
     right: calc(max(22px, env(safe-area-inset-right, 0px)) + 106px);
     bottom: calc(max(30px, env(safe-area-inset-bottom, 0px)) + 76px * var(--n));
   }

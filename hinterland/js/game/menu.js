@@ -46,7 +46,7 @@ export function menu(g) {
     steps: STEPS,
     sound: sane,
     title: 'Hinterland',
-    line: 'Every road you have not taken starts here.',
+    line: 'Every road you have not taken starts here. This is 0.1 alpha, a first test.',
     fixed: true,
     touchHow:
       'The stick on the left walks; push it past its edge to run, tap it twice to keep walking. Drag anywhere else to look. Hold Strike to draw a bow, let go to shoot. Hold Block to ward off a blow. Stop beside people and they may talk. Hold Rest and time passes.',
@@ -78,6 +78,7 @@ export function menu(g) {
     },
     onPause: () => sound.mute(true),
     report: () => stage.report(),
+    doors: Friends.wanted() ? [] : [['Watch', () => g.watch.choose()]], // not among friends: their world does not stop for somebody who looks on
     test: Friends.wanted() ? undefined : () => g.tester,
     acts: [
       {

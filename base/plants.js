@@ -336,6 +336,7 @@ export function blades({
   seed = 0.3,
   least = 0.55,
   head = 0,
+  plain = false, // a flower that is only seen from afar: four corners, no petals
 }) {
   const R = rng(seed),
     P = [],
@@ -381,6 +382,17 @@ export function blades({
         Z = z + Math.sin(o) * k,
         m = P.length / 3,
         p = 5;
+      if (plain) {
+        for (let i = 0; i < 4; i++) {
+          const e = i * 1.571 + t;
+          P.push(X + Math.cos(e) * head * 0.8, h + 0.28 * head, Z + Math.sin(e) * head * 0.8);
+          N.push(Math.cos(e) * 0.4, 1, Math.sin(e) * 0.4);
+          U.push(0, 0);
+          B.push(h, 1, 0, 1);
+        }
+        I.push(m, m + 2, m + 1, m, m + 3, m + 2);
+        continue;
+      }
       P.push(X, h * 1.0, Z);
       N.push(0, 1, 0);
       U.push(0, 0); // as at its rim: this is how a shader knows a flower from its stalk

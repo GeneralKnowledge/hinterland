@@ -279,6 +279,40 @@ function leaf(wide, HIGH, seed) {
   return b;
 }
 
+// What of a geometry comes within R of (x, z) in its own frame, apart from the rest: the same points, drawn in two goes. The hole costs the graphics card
+// something on everything it is asked of, so it is only asked of the house that has it and not of the whole street.
+function parted(g, x, z, R) {
+  const P = g.attributes.position,
+    p = P.array,
+    w = P.itemSize,
+    I = g.index?.array,
+    n = I ? I.length : P.count,
+    far = new Uint32Array(n);
+  let a = 0,
+    b = n;
+  for (let i = 0; i < n; i += 3) {
+    const [u, v, t] = I ? [I[i], I[i + 1], I[i + 2]] : [i, i + 1, i + 2],
+      away =
+        max(p[u * w], p[v * w], p[t * w]) < x - R ||
+        min(p[u * w], p[v * w], p[t * w]) > x + R ||
+        max(p[u * w + 2], p[v * w + 2], p[t * w + 2]) < z - R ||
+        min(p[u * w + 2], p[v * w + 2], p[t * w + 2]) > z + R;
+    const j = away ? a : (b -= 3);
+    far[j] = u;
+    far[j + 1] = v;
+    far[j + 2] = t;
+    if (away) a += 3;
+  }
+  if (a === n) return null; // none of it is
+  const o = new THREE.BufferGeometry();
+  o.attributes = { ...g.attributes };
+  o.setIndex(new THREE.BufferAttribute(far, 1));
+  o.boundingSphere = g.boundingSphere;
+  o.boundingBox = g.boundingBox;
+  if (a) o.addGroup(0, a, 0);
+  o.addGroup(a, n - a, 1);
+  return o;
+}
 export class Within {
   constructor(stage, { sound, onOpen } = {}) {
     Object.assign(this, { stage, sound, onOpen, from: [], now: null, wait: 0, inside: false, at: [] });
@@ -287,6 +321,7 @@ export class Within {
     this.mats = new Map(); // of each Homes: what is drawn inside, and its houses with the hole in them
     this.swapped = new Map();
     this.hollowed = new WeakMap();
+    this.clear = new WeakSet(); // geometries that have nothing of this house
     stage.before.push(() => this.#aim());
   }
   of(homes) {
@@ -406,6 +441,7 @@ export class Within {
   drop() {
     const n = this.now;
     if (!n) return;
+    this.clear = new WeakSet();
     this.#mend();
     for (const p of n.on) {
       this.stage.take(p);
@@ -417,7 +453,12 @@ export class Within {
     this.hollowed = new WeakMap();
   }
   #mend() {
-    for (const [o, was] of this.swapped) o.material = was;
+    for (const [o, { material, geometry, part }] of this.swapped) {
+      o.material = material;
+      if (o.geometry === part) o.geometry = geometry;
+      part.attributes = {}; // they are the house's own, and stay
+      part.dispose();
+    }
     this.swapped.clear();
   }
   // Whatever of a house is drawn round here is drawn with a hole in it as long as the door stands open or somebody is inside.
@@ -426,14 +467,26 @@ export class Within {
       { homes } = n.h,
       { cut } = this.of(homes),
       c = new THREE.Vector3();
+    for (const [o, { material, part }] of this.swapped)
+      if (o.geometry !== part) {
+        // built anew by whoever keeps it
+        o.material = material;
+        this.swapped.delete(o);
+      }
     for (const { object: o, at } of this.stage.placed) {
-      if (o.material !== homes.mat || !o.geometry) continue;
+      if (o.material !== homes.mat || !o.geometry || this.clear.has(o.geometry)) continue;
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       const { center, radius } = o.geometry.boundingSphere;
       c.copy(center).applyAxisAngle(o.up, o.rotation.y);
       if (hypot(at.x + c.x - n.door[0], at.z + c.z - n.door[1]) > radius + n.R) continue;
-      this.swapped.set(o, o.material);
-      o.material = cut;
+      const part = parted(o.geometry, ...toLocal({ x: at.x, z: at.z, yaw: o.rotation.y }, ...toWorld(n.h.d, ...n.mid)), n.R + 1); // prettier-ignore
+      if (!part) {
+        this.clear.add(o.geometry);
+        continue;
+      }
+      this.swapped.set(o, { material: o.material, geometry: o.geometry, part });
+      o.material = [o.material, cut];
+      o.geometry = part;
     }
   }
   #aim() {
@@ -474,20 +527,26 @@ export class Within {
     this.sound?.thud?.(0.25);
     if (to) this.onOpen?.(n);
   }
-  // The button for whoever stands at a door: [{ d, label, act }]. The room is only built when somebody opens.
+  // The button for whoever stands at a door: [{ d, label, act }]. The room is only built when somebody opens. In a narrow lane two doors are in reach:
+  // then it is the one they look at.
   hands(st, reach = 1.9) {
-    const n = this.now;
+    const n = this.now,
+      l = [],
+      look = (x, z, far) => far - (0.7 * ((st.x - x) * sin(st.yaw) + (st.z - z) * cos(st.yaw))) / (far || 1);
     if (n && !n.h.open) {
-      const far = hypot(n.door[0] - st.x, n.door[1] - st.z);
+      const [x, z] = n.door,
+        far = hypot(x - st.x, z - st.z);
       if (far < reach && abs(n.h.d.y - st.y) < 1.5)
-        return [
-          { d: far, label: n.to ? 'Shut the door' : 'Open the door', act: () => this.turn(n.to ? 0 : 1) },
-        ];
-      if (this.inside) return [];
+        l.push({ d: far, by: look(x, z, far), label: n.to ? 'Shut the door' : 'Open the door', act: () => this.turn(n.to ? 0 : 1) }); // prettier-ignore
     }
-    const [best] = this.at;
-    if (!best || best.h.open || best.far > reach) return [];
-    return [{ d: best.far, label: 'Open the door', act: () => (this.build(best.h), this.turn(1)) }];
+    if (!this.inside)
+      for (const { h, far } of this.at)
+        if (!h.open && far <= reach && h.id !== n?.h.id)
+          l.push({ d: far, by: look(...toWorld(h.d, h.room.door.x, h.room.door.z), far), label: 'Open the door', act: () => (this.build(h), this.turn(1)) }); // prettier-ignore
+    return l
+      .sort((a, b) => a.by - b.by)
+      .slice(0, 1)
+      .map(({ d, label, act }) => ({ d, label, act }));
   }
   update(dt, st, { day = 1 } = {}) {
     let n = this.now;

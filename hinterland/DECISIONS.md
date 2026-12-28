@@ -35,8 +35,10 @@ the rest in numbers, place by place, with nobody lost, at under half the size.
 
 **Buildings of a city** (Reuben, 28 December 2026: "The town shouldn't just look as though it grew organically"). What a building is, its outline, age, stuff, plot and
 state, is kept apart from how it looks, which is worked out from that record and from its neighbours each time it is drawn. Townscaper's principle is taken from there, not
-its grid and its puzzle pieces: outlines are free, so there is nothing to fit together. The past and the days of play go by the same rules. A quarter is saved whole (about 45 KB),
-so that a change to the rules never changes a city somebody already lives in. Before all quarters of both cities grow like this, that has to be about halved.
+its grid and its puzzle pieces: outlines are free, so there is nothing to fit together. The past and the days of play go by the same rules. The city is saved whole
+(about 250 KB for all of Hartholm inside the walls), so that a change to the rules never changes a city somebody already lives in. Rich and poor districts are not
+drawn on a map: they follow from what the ground is worth (near the market, on a street, away from the wall), and so do floors added on top of old houses. Courts
+with a few doors round them come about when a yard is built up. Only the ways from the gates and the middle street are wide enough for two carts.
 
 ## Identity
 
@@ -114,6 +116,7 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | Borders between squares | Villagers never leave their square, wanderers go out at its edge. Trade knows no squares. In the finite world there are no squares |
 | Economy | Two that do not touch: villages among each other, and farms, towns and cities. To be joined, see above |
 | Farms | A farm of the trade net is a few families on ground of their own, or a landlord's estate. Trade keeps the number of people and the corn, the homesteads who they are and what grows in the gardens. Only two things go back to trade: somebody killed (`folk`), and vegetables sold in town (`stock.food`) |
+| The ground of a farm | Grown, not laid out (Reuben, 28 December 2026: "natural looking, old time, not industrial, from the sky, bunch of rectangles"). Follows from the place alone, so nothing is saved. If a wall would come out across a way or a garden outside its own wall, it is grown again with another beginning, up to eight times |
 | Workshops in the cities | Their stores are filled out of what the city already uses up, so they cost the farms nothing more. Kept in the city's node as `works`, made when first needed, so older saves go on |
 | A tavern's evening | Worked out whole when it opens, from the day's own stream of chance, so that it is the same whether anybody looks or not. If the traveller sees the fight, how it ended is what they saw |
 | Fights | The simulation decides when nobody is near. When somebody is, the picture plays it out blow by blow and reports back who fell. Never both for one fight |

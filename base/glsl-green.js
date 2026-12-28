@@ -1,6 +1,6 @@
 // What living ground is drawn with: turf, forest floor and wet banks; leaves, blades and bark; water; mist and shafts of sun.
 import { COMMON, FRAG, heat, AURORA } from './glsl.js';
-import { COURSE } from './strips.js';
+import { BENT, COURSE } from './strips.js';
 
 // The wind over a field: gusts travel, and everything that grows reads the same ones.
 export const WIND = /* glsl */ `
@@ -46,8 +46,8 @@ ${LITTER}
 ${ROOF}
 uniform vec4 uTurf; // plants drawn on top this far out; snow line; how wet everything is; how far the crops are: 0 bare, 1 green, above 1 ripe
 // fields near enough to be told apart: [middle, turn], [half as wide, half as deep, how wide a strip, its number or -1]; for each course [green, straw, bare, weeds]
-uniform vec4 uPlotA[12],uPlotB[12],uSoil[4];
-${COURSE}
+uniform vec4 uPlotA[12],uPlotB[12],uPlotC[12],uSoil[4]; // C: how it is bent
+${COURSE}${BENT}
 varying vec3 vP;
 void main(){
   vec2 rel=vP.xz;float d=length(vP);vec3 V=-vP/d;vec4 a=clipTex(tA,rel);
@@ -59,7 +59,7 @@ void main(){
   vec3 mead=mix(vec3(.052,.092,.026),vec3(.125,.150,.042),smoothstep(.25,.8,n0.x*.6+n1.y*.4));mead=mix(mead,vec3(.205,.190,.070),smoothstep(.62,.95,n1.x*.55+big.x*.5)*.55);
   mead*=.70+.60*n2.x;mead*=mix(1.,.62+.76*n3.y,1.-smoothstep(10.,60.,d));
   // forest floor: litter, moss and earth
-  vec4 g4=texture(tM,vec3(w/2.6,3.));
+  vec4 g4=texture(tM,vec3(w/2.56,3.));
   vec3 litter=mix(vec3(.060,.040,.022),vec3(.125,.080,.038),g4.y)*(.6+.8*g4.x),moss=mix(vec3(.045,.085,.014),vec3(.095,.150,.024),n2.y*.6+n3.x*.4);
   float ms=smoothstep(.40,.62,n1.y*.55+n2.x*.45);vec3 woodland=mix(litter,moss,ms);
   vec2 lay=vec2(0.);
@@ -68,12 +68,14 @@ void main(){
   if(shed>0.){
     vec2 at=rel*min(1.,150./max(d,1.));float be=beechAt(at),fi=firAt(at),j=(n1.x-.5)*.5+(n3.y-.5)*.5,damp=smoothstep(.001,.008,wet);
     float layer=fi+j>.5?2.:be+j>.5?1.:0.;vec4 t=leavesAt(w,layer,texture2D(tN,w/32.).x+(n3.x-.5)*.15);
-    vec3 lo=layer>1.5?vec3(.030,.020,.013):vec3(.030,.019,.011),hi=layer>1.5?vec3(.105,.064,.037):layer>.5?mix(vec3(.160,.098,.054),vec3(.150,.066,.030),t.y):mix(vec3(.168,.122,.078),vec3(.112,.064,.034),t.y);
-    float fresh=smoothstep(.52,.66,uFloor.y)*(1.-smoothstep(.85,1.,uFloor.y));hi*=1.+.18*fresh*vec3(1.,.7,.3);
+    vec3 lo=layer>1.5?vec3(.030,.020,.013):vec3(.030,.019,.011),hi=layer>1.5?vec3(.092,.062,.038):layer>.5?mix(vec3(.128,.092,.055),vec3(.122,.068,.036),t.y):mix(vec3(.134,.108,.070),vec3(.094,.064,.037),t.y);
+    float fresh=smoothstep(.52,.66,uFloor.y)*(1.-smoothstep(.85,1.,uFloor.y));hi*=1.+.35*fresh*vec3(1.,.6,.2);
     vec3 fall=mix(lo,hi,t.x*t.x*.75+t.x*.25)*(.42+.55*n1.y+.42*n0.y)*mix(1.,.68,damp);fall=mix(vec3(dot(fall,vec3(.35,.5,.15))),fall,.86);
-    // moss where it is damp and where nothing has buried it: least under beech, whose leaves lie for years
-    float g=n1.y*.55+n2.x*.45+.10*damp+.05*fi-.16*be,mo=smoothstep(.0,.07,g-.58-.10*t.x);
-    fall=mix(fall,mix(vec3(.022,.034,.009),vec3(.056,.074,.020),n2.y*.4+n3.x*.6)*(.72+.5*t.x),mo);
+    // moss where it is damp and where nothing has buried it: least under beech, whose leaves lie for years, and less once the new leaves are down
+    float g=n1.y*.55+n2.x*.45+.10*damp+.05*fi-.07*be-.05*fresh,mo=smoothstep(.0,.10,g-.475-.12*t.x);
+    // seedlings and thin moss come up between the leaves around it
+    fall=mix(fall,vec3(.046,.066,.020)*(.5+t.x),.55*smoothstep(-.14,.04,g-.475)*(1.-.6*fresh));
+    fall=mix(fall,mix(vec3(.026,.044,.011),vec3(.068,.098,.026),n2.y*.4+n3.x*.6)*(.72+.5*t.x),mo);
     woodland=mix(woodland,fall,shed);lay=(t.zw-.5)*1.5*(1.-mo)*shed*(1.-smoothstep(9.,34.,d));ms=mix(ms,mo,shed);
   }
   #endif
@@ -95,7 +97,7 @@ void main(){
   float dug=smoothstep(.05,.13,bare1)*(1.-smoothstep(.27,.36,bare1))*smoothstep(.72,.9,n.y);
   if(dug>0.){float path=smoothstep(.17,.21,bare1);vec3 e=mix(vec3(.095,.066,.040),vec3(.185,.140,.090),n2.x*.5+n3.x*.5)*(.65+.7*g4.x);
     vec3 crop=uTurf.w<1.?mix(vec3(.060,.110,.026),vec3(.115,.150,.040),n2.y):mix(vec3(.30,.225,.075),vec3(.42,.32,.12),n2.y);float far=smoothstep(12.,60.,d);vec3 field=mix(e,crop,min(uTurf.w,1.)*(.8*far+.15));
-    for(int i=0;i<12;i++){vec4 A=uPlotA[i],B=uPlotB[i];if(B.x<=0.)break;vec2 q=rel-A.xy;q=vec2(q.x*A.z-q.y*A.w,q.x*A.w+q.y*A.z);if(abs(q.x)>B.x+1.5||abs(q.y)>B.y+1.5)continue;
+    for(int i=0;i<12;i++){vec4 A=uPlotA[i],B=uPlotB[i];if(B.x<=0.)break;vec2 q=rel-A.xy;q=vec2(q.x*A.z-q.y*A.w,q.x*A.w+q.y*A.z);q=bent(q,B.xy,uPlotC[i]);if(abs(q.x)>B.x+1.5||abs(q.y)>B.y+1.5)continue;
       vec4 S=B.w<0.?uSoil[3]:uSoil[int(courseOf(B.z>0.?floor((q.x+B.x)/B.z):0.,B.w)+.5)];
       float row=q.x*6.6139,near=1.-smoothstep(25.,70.,d),clod=n3.x*.6+g4.x*.4;
       vec3 gr=mix(vec3(.050,.095,.022),vec3(.105,.150,.038),n2.y),st=mix(vec3(.27,.205,.075),vec3(.40,.31,.125),n2.y);
@@ -105,6 +107,14 @@ void main(){
     alb=mix(alb,mix(field,e*1.25,path),dug);shadeW*=1.-dug;}
   // trodden earth where a roof keeps the rain off
   if(d<20.){float in1=smoothstep(.3,.7,keptBare(rel)+(n3.x-.5)*.5);if(in1>0.){alb=mix(alb,mix(vec3(.084,.052,.027),vec3(.158,.105,.059),n2.x*.5+n3.x*.5)*(.65+.7*g4.x),in1);shadeW*=1.-in1;}}
+  // what lies loose stands up from the ground: small stones and clods, dead leaves, and the grass in tufts with earth between them
+  float leaf=0.;
+  #ifdef LITTER
+  leaf=shed*shadeW; // there the leaves have a relief of their own
+  #endif
+  if(d<50.&&leaf<1.){float by=(1.-leaf)*(1.-smoothstep(14.,50.,d)),bare2=max(dug,shadeW*(1.-ms*.75)*(1.-crowns));vec4 n5=texture2D(tN,w*1.5);
+    float tuft=(1.-max(dug,shadeW))*(1.-steep);bump+=((g4.zw-.5)*(2.3*bare2+.4*tuft)+(n5.zw-.5)*(.9-.4*bare2))*by;
+    alb*=mix(1.,mix(.50+1.0*n5.x,.84+.32*g4.x,bare2),by);alb=mix(alb,soil*1.15,tuft*by*.55*smoothstep(.50,.30,n5.x*.6+n3.x*.4));}
   // living rock, seen from whichever side it faces, with green on its ledges
   float cover=max(smoothstep(.22,.55,bare1+(n2.x-.5)*.35),smoothstep(.70,.52,n.y+(n1.x-.5)*.16));vec3 nr=n;
   float snow=smoothstep(uTurf.y,uTurf.y+260.,y+(n1.x-.5)*160.)*smoothstep(.52,.74,n.y);cover=max(cover,smoothstep(uTurf.y-260.,uTurf.y,y+(n0.x-.5)*240.));

@@ -160,6 +160,25 @@ export function boards(b, x, y, z, W = 0.8, H = 0.5, seed = 0.5) {
       );
   }
 }
+// A heap of earth, about r across each way from its middle and h high: tipped out by the load, so it is a few lumps run together, not one.
+// The ground lies at y. How round it looks is the work of homeF.
+export function heap(b, x, y, z, r = 0.5, h = 0.3, seed = 0.5, o = {}) {
+  const q = of(seed),
+    lump = (dx, dz, s, k, i) =>
+      b.block(x + dx * r, y - 0.12, z + dz * r, 1.9 * r * s, 0.12 + h * k, 1.6 * r * s, {
+        mat: EARTH,
+        ...no,
+        tx: 0.42 + 0.12 * q(i),
+        tz: 0.38 + 0.14 * q(i + 9),
+        yaw: 6.283 * q(i + 18),
+        dx: 0.16 * r * (q(i + 27) - 0.5),
+        seed: q(i + 36),
+        ...o,
+      });
+  lump(0, 0, 0.92, 1, 1);
+  lump(0.38 * (q(2) - 0.5), 0.38 * (q(3) - 0.5), 1.12, 0.62, 2);
+  lump(0.55 * (q(4) < 0.5 ? -1 : 1), 0.7 * (q(5) - 0.5), 0.72, 0.5, 3);
+}
 // A pole that keeps something from leaning any further: from the ground at p to where it holds at q.
 export const prop = (b, p, q, r = 0.05) => {
   stick(b, [p[0], p[1] - 0.25, p[2]], q, r, { ...w, mat: WOOD, course: 0.25, thin: 0.85 });
@@ -201,7 +220,7 @@ export const fenceFor = (seed, means = 0.4) => {
           : 'rails';
 };
 // A fence along pts ([x, z] ...). g(x, z): how high the ground is there. gap(i, k, n): true where stretch k of n on side i is left open;
-// solid: whether one bumps into it.
+// solid: whether one bumps into it; bald: a land without rain, where no moss grows on the stones.
 export function fence(
   b,
   pts,
@@ -215,6 +234,7 @@ export function fence(
     gap,
     solid = true,
     span = 2.2,
+    bald = false,
   } = {},
 ) {
   const worn = clamp(years * (1.3 - 0.8 * means));
@@ -246,7 +266,7 @@ export function fence(
         if (last && (gap?.(i, k, m) || i === pts.length - 1)) post(b, q, y1, of(seed + n), kind, high, worn);
       }
       if (open) continue;
-      stretch(b, p, q, y0, y1, h, kind, high, worn, g);
+      stretch(b, p, q, y0, y1, h, kind, high, worn, g, bald ? -2 : -1);
       if (!solid) continue;
       const d = hypot(q[0] - p[0], q[1] - p[1]) || 1,
         T2 = kind === 'wall' ? 0.26 : 0.07,
@@ -300,7 +320,7 @@ function rail(b, p, q, y0, y1, a, c, h, k, r = 0.042) {
     { ...w, thin: 0.78 + 0.3 * h(k + 3), seed: h(k + 4) },
   );
 }
-function stretch(b, p, q, y0, y1, h, kind, high, worn, g) {
+function stretch(b, p, q, y0, y1, h, kind, high, worn, g, stone) {
   const d = [q[0] - p[0], q[1] - p[1]],
     L = hypot(...d) || 1,
     yaw = atan2(-d[1], d[0]),
@@ -446,7 +466,7 @@ function stretch(b, p, q, y0, y1, h, kind, high, worn, g) {
           {
             mat: STONE,
             ...no,
-            course: -1,
+            course: stone,
             yaw: yaw + 0.16 * (v - 0.5) + (fell ? 2 * u : 0),
             tx: 0.88,
             tz: 0.82,
@@ -462,7 +482,7 @@ function stretch(b, p, q, y0, y1, h, kind, high, worn, g) {
       b.block(e[0], e[1], e[2], (L / n) * 0.6 + 0.12 * u, high * (0.13 + 0.08 * u), 0.36, {
         mat: STONE,
         ...no,
-        course: -1,
+        course: stone,
         yaw,
         roll: 0.14 * (u - 0.5),
         tx: 0.8,

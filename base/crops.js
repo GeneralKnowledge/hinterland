@@ -42,7 +42,7 @@ export class Crops {
     // Only where there is a field: the squares between them would be worked out for nothing.
     const by = 8 * 0.71;
     this.cover.wants = (x, z) =>
-      this.field.fields.some(f => {
+      this.field?.fields.some(f => {
         const a = x - this.field.x - f.x,
           b = z - this.field.z - f.z;
         return f.used && Math.abs(a * f.c - b * f.s) < f.w + by && Math.abs(a * f.s + b * f.c) < f.d + by;

@@ -1327,7 +1327,6 @@ export class City extends Part {
     o.yaw = yaw ?? m.q(22) * TAU;
     o.go = go;
     o.act = go ? null : B.act;
-    o.seat = !go && B.seat;
     o.gear = go || B.act !== 'in' ? B.gear : GEAR.none;
     o.hid = !go && B.in;
     o.seat = !go && B.seat;

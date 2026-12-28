@@ -33,6 +33,7 @@ const LOOK = {
   'keeping watch': [0, 0, GEAR.spear],
   'by the fire': [0, 1, GEAR.none],
   'at the door': [0.35, 0, GEAR.none],
+  'on their knees': [0, 1, GEAR.none],
 };
 // Where there is room for a ring of people between the houses, 27 m from the middle. to: which ring, and so from which side to begin looking.
 function open(h, to) {
@@ -74,7 +75,13 @@ export class People {
   }
   // A place to be, for someone doing something during one stretch of the day.
   // to: which house they have gone to see somebody at; side: of its door, -1 or 1. Comes back as [x, z, whether it is work, what they look at].
-  #spot(p, h, doing, k, { to = 0, side = 0, round = null } = {}) {
+  #spot(
+    p,
+    h,
+    doing,
+    k,
+    { to = 0, side = 0, round = null, at = null, look = null, way = null, within = null } = {},
+  ) {
     const r = i => hash(p.id, k, 880 + i),
       a = r(1) * 6.283;
     switch (doing) {
@@ -153,6 +160,13 @@ export class People {
           q = 2.6;
         return [m[0] + Math.cos(c) * q, m[1] + Math.sin(c) * q, 0, m];
       }
+      // Somewhere of a game's own: at, looking at look. way: the corners they pass on their way in from outside;
+      // within: a name for what is inside, so that nobody goes out and in again to get from one spot in it to another.
+      case 'there':
+      case 'on their knees': {
+        const own = ([x, z]) => [x - h.x, z - h.z];
+        return [...own(at), 0, look && own(look), way?.map(own), within];
+      }
       default:
         return [Math.cos(a) * 9, Math.sin(a) * 9, 0];
     }
@@ -171,15 +185,43 @@ export class People {
       was = fire(from);
     if (now === 'travelling' || was === 'travelling') return null;
     const A = this.#spot(p, h, was, k - 1, from),
-      B = this.#spot(p, h, now, k, at),
-      dx = B[0] - A[0],
-      dz = B[1] - A[1],
-      far = Math.hypot(dx, dz),
+      B = this.#spot(p, h, now, k, at);
+    // Whoever is somewhere in the way of these goes round it: h.shut, [{ x, z, r }] from the middle of the place.
+    if (h.shut)
+      for (const q of [A, B])
+        if (!q[4])
+          for (const o of h.shut) {
+            const d = Math.hypot(q[0] - o.x, q[1] - o.z);
+            if (d < o.r)
+              [0, 1].forEach(i => (q[i] = [o.x, o.z][i] + ((q[i] - [o.x, o.z][i]) * o.r) / (d || 1)));
+          }
+    // With corners on the way, only the leg they are on counts.
+    let legs = 0;
+    const same = A[4] && B[4] && A[5] === B[5],
+      path = [A, ...((!same && A[4]) || []).slice().reverse(), ...((!same && B[4]) || []), B];
+    for (let i = 1; i < path.length; i++) legs += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); // prettier-ignore
+    const far = legs,
       gone = (day - t0) * this.secs,
       v = Math.max(1.25, far / (SLOT * this.secs * 0.8)),
       u = far < 0.05 ? 1 : Math.min(1, (gone * v) / far);
-    let x = A[0] + dx * u,
-      z = A[1] + dz * u;
+    let m = u * far,
+      i = 1,
+      l = 0;
+    for (; i < path.length; i++) {
+      l = Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+      if (m <= l || i === path.length - 1) break;
+      m -= l;
+    }
+    const dx = path[i][0] - path[i - 1][0],
+      dz = path[i][1] - path[i - 1][1],
+      part = l ? Math.min(1, m / l) : 1;
+    let x = path[i - 1][0] + dx * part,
+      z = path[i - 1][1] + dz * part;
+    if (h.shut && u < 1 && !A[4] && !B[4])
+      for (const o of h.shut) {
+        const d = Math.hypot(x - o.x, z - o.z);
+        if (d < o.r) [x, z] = [o.x + ((x - o.x) * o.r) / (d || 1), o.z + ((z - o.z) * o.r) / (d || 1)];
+      }
     const inside = now === 'asleep' || now === 'ill';
     if (u >= 1 && inside) {
       if (!this.fray.has(this.id(world, p))) return null;

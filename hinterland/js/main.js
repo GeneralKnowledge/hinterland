@@ -26,7 +26,7 @@ import { sample, out, water, linkWays, home } from './map.js';
 import { tidy } from './steading.js';
 import { ground as cover } from './shade.js';
 import { forest, growing, floorOf } from './grows.js';
-import { loneNear } from './lone.js';
+import { loneNear, hallowed } from './lone.js';
 import * as atlas from './atlas.js';
 import { Air } from './air.js';
 import { POWERS } from './powers.js';
@@ -47,6 +47,8 @@ import { Haulage } from './haulage.js';
 import { Hives } from './bees.js';
 import { Healing } from './healer.js';
 import { Creed } from './creed.js';
+import { Churchyard } from './churchyard.js';
+import { Fields } from './fields.js';
 import { walking } from './game/walking.js';
 import { taking } from './game/taking.js';
 import { beaten } from './game/beaten.js';
@@ -88,7 +90,10 @@ const sound = new Sound(),
   prints = new Prints(stage),
   scatter = Object.assign(new Scatter(stage, sample, out), {
     bare: (x, z) =>
-      CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 268) || tidy(x, z) || loneNear(x, z, 10).length > 0,
+      CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 268) ||
+      tidy(x, z) ||
+      loneNear(x, z, 10).length > 0 ||
+      hallowed(x, z),
   }),
   plants = growing(stage),
   grove = forest(stage, FAR[0]),
@@ -158,6 +163,8 @@ join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
 join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
+join(g, { churchyard: new Churchyard(g) }); // where Birchholt and Ashcote bury their dead
+join(g, { fields: new Fields(g) }); // where people have fought
 g.standing.mood = (a, b) => {
   const { trade } = g.roads,
     S = trade?.s.sides;

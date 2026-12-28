@@ -11,7 +11,7 @@ import { setting, homes as villages } from 'valley/js/folk.js';
 import { mouth, head } from 'valley/js/hollow.js';
 import { LAKE, RING, AT, shares, ERG, ASHLAR, WEALD } from './lands.js';
 import { FORK, sample, out } from './map.js';
-import { loneNear } from './lone.js';
+import { loneNear, churchyards } from './lone.js';
 import { sites as hamlets, turn } from './steading.js';
 
 const facing = (x, z, tx, tz, pitch = 0.02) => ({ x, z, yaw: Math.atan2(x - tx, z - tz), pitch });
@@ -60,7 +60,7 @@ const hamlet = (st, fits, garden) => () => {
   return garden ? facing(x, z, p.x, p.z, -0.12) : facing(x, z, o.x - 2, o.z, -0.04);
 };
 export function stops(g) {
-  const { st, deer, meeting, sands, woods, cities, roads, errands, cult } = g;
+  const { st, deer, meeting, sands, woods, cities, roads, errands, cult, fields } = g;
   const cart = () => {
       roads.advance();
       const l = roads.trade.s.parties
@@ -94,6 +94,18 @@ export function stops(g) {
       a = g.wild.yaw(b) + Math.PI * 0.86;
     return facing(b.x + Math.sin(a) * d, b.z + Math.cos(a) * d, b.x, b.z, -0.02);
   };
+  // A churchyard from in front of its gate; a field where many lie, the first in that order.
+  const yard = (id, u, v, U) => () => {
+      const o = churchyards().find(c => c.of === id),
+        c = Math.cos(o.yaw),
+        s = Math.sin(o.yaw),
+        at = (a, b) => [o.x + a * c + b * s, o.z - a * s + b * c];
+      return facing(...at(u, v), ...at(U, 0), 0);
+    },
+    battle = (order, fits) => () => {
+      const o = fields.s.list.filter(f => f.n > 6 && fits(f)).sort(order)[0];
+      return o ? facing(o.x + 3, o.z + 12, o.x, o.z, -0.12) : START();
+    };
   const home = builtNear(...HOME, 10, 10)[0],
     R = realm(AT.ashlar[0] / REALM, AT.ashlar[1] / REALM),
     S = shire(AT.weald[0] / SHIRE, AT.weald[1] / SHIRE),
@@ -286,6 +298,22 @@ export function stops(g) {
         ['A watermill', lone('wheel', () => true, 2.5, 20, 0.05)],
         ['Charcoal burners', lone('coal', () => true, 0.4, 13, -0.04)],
         ["The healer's hut", lone('heal', () => true, 0.35, 12, -0.04)],
+        ['The church and graveyard of Birchholt', yard('-1,1:2', 9, -22, 0)],
+        ['The graveyard of Ashcote', yard('-1,1:3', 9, -22, 0)],
+        [
+          'Where people have just fought',
+          battle(
+            (a, b) => b.day - a.day,
+            o => o.by !== null,
+          ),
+        ],
+        [
+          'A mound nobody remembers',
+          battle(
+            (a, b) => b.day - a.day,
+            o => o.by === null,
+          ),
+        ],
         ['Where there are deer', () => deer({ x: S.X + SHIRE / 2, z: S.Z + SHIRE / 2, yaw: 0, pitch: 0 })],
         [
           'Where two bands are about to meet',

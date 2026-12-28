@@ -7,7 +7,7 @@
 import { GEAR, SKINS, WEAR, WILD, guise, Crowd } from 'base/crowd.js';
 import { JAWS } from 'base/arms.js';
 import { hunt, follow } from 'base/pack.js';
-import { gathers, BEASTS } from 'base/bands.js';
+import { gathers, site, BEASTS } from 'base/bands.js';
 import { heavens } from 'base/moon.js';
 import { dens, DRUMS } from 'base/works.js';
 import { TIERS } from 'base/trade.js';
@@ -80,6 +80,11 @@ export class Wild {
   }
   // All there are, whoever thought of them.
   cards() {
+    // those of Birchholt and Ashcote who leave over what they believe look for a glade as well
+    const faith = this.g.village?.L?.faith;
+    if (faith && !faith.site)
+      faith.site = (from, group) =>
+        site({ near: from, from: 300, to: 1500, seed: Math.floor(97 * hash(num(group.id ?? 0), 1, 1553)), glades: this.g.roads.trade.set.glades ?? [], taken: this.bands?.list }); // prettier-ignore
     return [
       ...(this.bands?.list ?? []),
       ...(this.g.village?.wild?.() ?? []),

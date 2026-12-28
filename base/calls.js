@@ -12,8 +12,36 @@ const CALLS = {
   dog: { n: [1, 1], gap: 0.3, len: 0.13, f: 260, bend: [0.8, 1.5, 0.7], form: [[620, 2.5, 1], [1400, 3, 0.7]], air: 0.35, v: 0.9 }, // prettier-ignore
   bark: { n: [1, 2], gap: 0.27, len: 0.14, f: 250, bend: [0.8, 1.55, 0.65], form: [[600, 2.5, 1], [1350, 3, 0.7]], air: 0.35, v: 1 }, // prettier-ignore
   cat: { n: [1, 1], gap: 0, len: 0.62, f: 520, bend: [0.9, 1.35, 1.2, 0.8], form: [[1100, 3, 1], [2400, 4, 0.5]], air: 0.04, v: 0.3 }, // prettier-ignore
+  // of the woods (wild.js)
+  chuck: { n: [4, 9], gap: 0.13, len: 0.05, f: 900, bend: [1.2, 1, 0.6], form: [[1700, 3, 1], [3600, 3, 0.8]], air: 0.5, v: 0.4 }, // prettier-ignore
+  squeak: {
+    n: [2, 5],
+    gap: 0.06,
+    len: 0.02,
+    f: 5200,
+    bend: [1.2, 0.9],
+    form: [[5200, 2, 1]],
+    air: 0,
+    v: 0.06,
+    soft: true,
+  },
+  huff: {
+    n: [2, 3],
+    gap: 0.42,
+    len: 0.24,
+    f: 58,
+    bend: [1, 0.8],
+    form: [
+      [280, 1.2, 1],
+      [900, 1.2, 0.5],
+    ],
+    air: 1.6,
+    v: 1,
+  },
+  roar: { n: [1, 1], gap: 0, len: 1.5, f: 74, bend: [0.8, 1.25, 1.1, 0.7], shake: [27, 0.09, 0.7], form: [[330, 2, 1], [820, 2.5, 0.7], [1900, 3, 0.18]], air: 0.7, v: 1.5 }, // prettier-ignore
 };
 // Whose recording, how loud, and how much higher or lower.
+const ALL = 0.7; // Everything together: quiet enough not to be noticed while playing.
 const REAL = { hen: ['hen', 0.16, 1], crow: ['crow', 0.14, 1], cow: ['cow', 0.3, 0.85], sheep: ['sheep', 0.17, 1], goat: ['sheep', 0.15, 1.28], dog: ['dog', 0.2, 1], bark: ['dog', 0.27, 0.95], cat: ['cat', 0.12, 1] }; // prettier-ignore
 const read = new WeakMap(); // for each Sound: null while they are fetched, then { hen: [buffers], ... }
 async function fetchAll(sound) {
@@ -45,7 +73,7 @@ function real(sound, what, own, near, pan) {
   f.Q.value = 0.3;
   f.frequency.value = 1200 + 9000 * near; // the air takes the high part of it first
   p.pan.value = pan;
-  g.gain.value = near * loud;
+  g.gain.value = near * loud * ALL;
   w.gain.value = 0.1 + 0.3 * (1 - near);
   s.connect(f).connect(p).connect(g).connect(sound.out);
   if (sound.verb) g.connect(w).connect(sound.verb);
@@ -62,7 +90,7 @@ export function cry(sound, what, own, near, pan = 0) {
     out = c.createGain(),
     p = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
   if (p.pan) p.pan.value = pan;
-  out.gain.value = near * 0.16 * K.v;
+  out.gain.value = near * 0.16 * K.v * ALL;
   out.connect(p);
   p.connect(sound.out);
   if (sound.verb) {

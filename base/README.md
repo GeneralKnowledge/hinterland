@@ -70,9 +70,10 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `works.js` | Things built by hand, in stages: fire, cabin, farm, house, bridge; and camps, wrecks and stumps |
 | `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
 | `leaf.js` | A page of text over a paused game |
-| `bodies.js` | How animals look and are put together: deer, wolves, cows, goats, sheep, dogs, cats, hens, chicks, mice. A new kind is one entry in `KINDS`. Many at once, three draw calls for each kind |
+| `bodies.js` | How animals look and are put together: deer, wolves, cows, goats, sheep, dogs, cats, hens, chicks, mice, owls, bats, squirrels, bears. A new kind is one entry in `KINDS`. Many at once, three draw calls for each kind |
 | `farmyard.js`, `calls.js` | The animals people keep, near by: they graze, peck, are shut in at night, bark at strangers, follow on a rope or are carried; and their voices. Off until a game makes a `Farmyard` |
 | `herds.js` | Which house of a place in `world.js` keeps which animals, and what was taken, eaten, brought. Off until a game sets `herding.of` |
+| `wild.js` | Animals of the woods, a few at a time near the walker: an owl on a bough that turns its head, blinks and glides off, or takes a mouse; bats after sunset, most near a fire; squirrels that keep the trunk between you and them; seldom a bear, which stands up to look, warns, and comes only for whoever stays too close or is near its cubs. For films: `put('owl' or 'bats' or 'squirrel' or 'bear', x, y, z, yaw)`, `send(owl, place)`, `pose(bear, { act, at })`. Off until a game makes a `Wild` |
 | `beasts.js` | Deer that graze, look up and are gone; wolves that keep level after dark. With `hunt` set, wolves attack where no fire burns and deer can be killed for meat |
 | `talk.js` | What somebody says when you stop beside them, all of it true of that world |
 | `fight.js` | Blows that turn to whoever they are meant for (where `people` has `marks`) and step up to them, being hurt, being knocked out and waking up later. Warding off with `guard(on)`, and, given `stops`, drawing a bow with `strike()` and letting go with `loose()`. `st.sword` is what is in the hand, by its number in `arms.js` |

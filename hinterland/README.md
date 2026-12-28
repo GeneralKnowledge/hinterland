@@ -13,6 +13,8 @@ about 12.8 km, pulled out of shape by `bend()` in `js/lands.js`, each one of the
 The storm circle (`base/stormring.js`) stands east of the lake where the grass runs into the sand, at `RING` in `js/lands.js`; `level()` in
 `js/map.js` makes the ground flat and bare for it. It is a part of its own, like the lands. `js/air.js` takes its wind, its darkness and its calm from it.
 
+The forest is one kind of wood, old oak and beech; what lies and grows on its floor, where and why: [`FOREST-FLOOR.md`](FOREST-FLOOR.md).
+
 ## The people of the open hand
 
 A people of the forest like the others (`cult` in `SORTS`, `weald/js/shire.js`): they farm, trade, marry and quarrel. Only their dark red

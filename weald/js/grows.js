@@ -102,7 +102,8 @@ export function underfoot({ uKindP, uKindQ, uFloor }, x, z, year, how = 1) {
   uFloor.value.set(how, year, 0, 0);
 }
 // `be`, `fi`: how much beech and fir there is; `damp`: near water. Under beech hardly anything grows, for want of light and for the leaves that lie there for years.
-const DAMP = 'float be=beechAt(rel),fi=firAt(rel),damp=smoothstep(.001,.008,wet),deep=smoothstep(.5,.85,wood);';
+const DAMP =
+  'float be=beechAt(rel),fi=firAt(rel),damp=smoothstep(.001,.008,wet),deep=smoothstep(.5,.85,wood);';
 // What sort of ground a tile is, looked up once: no plant is asked for where it could not stand anyway. ok is given how thick the wood is, how much beech, how much fir.
 const sorts = new Map();
 const where = ok => (x, z) => {

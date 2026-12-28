@@ -39,7 +39,10 @@ import { START, stops, scenes, tour } from './visit.js';
 import { fresh } from './game/state.js';
 import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
+import { Smalls } from './wilds.js';
 import { Keeping } from './keeping.js';
+import { Haulage } from './haulage.js';
+import { Hives } from './bees.js';
 import { Healing } from './healer.js';
 import { Creed } from './creed.js';
 import { Churchyard } from './churchyard.js';
@@ -55,6 +58,7 @@ import { inn } from './game/inn.js';
 import { menu } from './game/menu.js';
 import { pages } from './game/pages.js';
 import { news } from './game/news.js';
+import { Wild } from './wild.js';
 import { saving } from './game/saving.js';
 
 // ------------------------------------------------------------------ the traveller, the ground and the sky
@@ -97,6 +101,11 @@ const sound = new Sound(),
     return w[ERG] > 0.99 || w[VERDURE] > 0.99 ? l : w[ASHLAR] > 0 ? waysNear(x, z, r).concat(l) : l;
   });
 stage.moves ??= new Moves();
+// Everybody has clothes of their own (base/clothes.js), light ones where the sun is strong.
+stage.clothes = (p, { x, z }) => {
+  const w = shares(x, z);
+  return { warm: w[ERG] + 0.7 * w[ASHLAR] - 0.35 * w[WEALD] };
+};
 const one = new Traveller(stage),
   camera = new Follow(eye);
 stage.body = one.mesh;
@@ -151,7 +160,9 @@ const g = {
 
 // ------------------------------------------------------------------ the parts, in the order they need each other
 join(g, country(g));
+join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
 join(g, { yard: new Keeping(g) }); // the animals people keep
+join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
 join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
 join(g, { churchyard: new Churchyard(g) }); // where Birchholt and Ashcote bury their dead
@@ -174,8 +185,10 @@ join(g, { places: stops(g) });
 join(g, menu(g));
 join(g, having(g));
 join(g, { inn: inn(g), stables: { pens: () => g.cities.flatMap(c => c.places.pens()) } }); // the stalls are filled by whoever keeps the animals
+join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the cities
 join(g, pages(g));
 join(g, { life: new Life(g) });
+join(g, { wild: new Wild(g) });
 news(g);
 join(g, saving(g));
 // Others who are playing, where a server gave out this page (server/server.mjs); otherwise null.

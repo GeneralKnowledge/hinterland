@@ -13,6 +13,8 @@ const TAU = Math.PI * 2,
     rule: 'No more straw on the roofs. That is what they have decided. They do not say who pays for boards.',
     built: 'Somebody is building again, down by the spring. In the gap. You would not think there was a gap.',
     'built back': 'They have put a house in the yard now. Behind the house. With people in it.',
+    close:
+      'Four doors where there was one yard. You go in sideways, and up some steps, and there they all are, looking at each other.',
     'worn out': 'They are taking an old house down. My grandmother was born in it. She said it leaned then.',
     'a floor more':
       'If they cannot go out they go up. One day we will hand each other bread across the street.',
@@ -20,6 +22,7 @@ const TAU = Math.PI * 2,
   };
 
 const WIDE = 4, // lanes in one quarter: from one gate to the next
+  UP = 6, // how high the terrace lies
   APART = 100000; // the houses of the other quarters are numbered from here, and from twice as much, and so on
 
 export class Quarter {
@@ -30,18 +33,28 @@ export class Quarter {
     this.from = from;
     this.to = to;
     this.parts = [];
-    for (let l = from; l < to; l += WIDE)
-      this.parts.push({
-        from: l,
-        to: l + WIDE,
-        shift: (((l - main + 16) % 16) / WIDE) * APART,
-        keep: keep.filter(k => Math.floor(((k[2] + k[3]) / 2 / TAU) * (16 / WIDE)) === l / WIDE),
-        fabric: null,
-        kept: null, // what was saved of it, as long as nobody has come near
-        list: [],
-      });
+    for (const where of ['outer', 'inner'])
+      for (let l = from; l < to; l += WIDE)
+        this.parts.push({
+          where,
+          key: where === 'outer' ? l : `in${l}`,
+          from: l,
+          to: l + WIDE,
+          y: where === 'outer' ? 0 : UP,
+          shift: (((l - main + 16) % 16) / WIDE + (where === 'outer' ? 0 : 4)) * APART,
+          keep: keep
+            .filter(k => k[1] < 141 === (where === 'inner'))
+            .filter(k => Math.floor(((k[2] + k[3]) / 2 / TAU) * (16 / WIDE)) === l / WIDE),
+          fabric: null,
+          kept: null, // what was saved of it, as long as nobody has come near
+          list: [],
+        });
     this.main = this.parts.find(p => !p.shift);
-    this.cells = Array.from({ length: to - from }, () => ({ meshes: [], things: [], dirty: false }));
+    this.cells = Array.from({ length: this.parts.length * WIDE }, () => ({
+      meshes: [],
+      things: [],
+      dirty: false,
+    }));
     this.grid = new Map();
     this.list = [];
     this.owner = null; // (id of a house) => { name, rich, heads, trade, left }, from whoever keeps the families; a door's `i` is that id and 1000
@@ -56,7 +69,7 @@ export class Quarter {
     this.growing = null;
     for (const p of this.parts) {
       p.fabric = null;
-      p.kept = kept?.[p.from] ?? null;
+      p.kept = kept?.[p.key] ?? null;
       p.list = [];
     }
     this.list = [];
@@ -69,12 +82,12 @@ export class Quarter {
       let f = null;
       if (p.kept)
         try {
-          f = Fabric.load(p.kept, p.from, p.to, p.keep);
+          f = Fabric.load(p.kept, p.from, p.to, p.keep, p.where);
         } catch (e) {
           console.warn('a quarter could not be read and is grown again', e);
         }
       if (!f) {
-        f = new Fabric(seed + (p.shift / APART) * 7919, p.from, p.to, p.keep);
+        f = new Fabric(seed + (p.shift / APART) * 7919, p.from, p.to, p.keep, p.where);
         for (let y = 10; y <= AGE; y += 10) {
           f.grow(y);
           yield;
@@ -98,12 +111,10 @@ export class Quarter {
   get ready() {
     return this.grown && this.cells.every(c => !c.dirty);
   }
-  cellOf(p) {
+  // Which of its four lanes something in one part lies in.
+  laneOf(part, p) {
     const a = Math.atan2(p[1], p[0]);
-    return Math.max(
-      0,
-      Math.min(this.cells.length - 1, Math.floor((((a + TAU) % TAU) / TAU) * 16) - this.from),
-    );
+    return Math.max(0, Math.min(WIDE - 1, Math.floor((((a + TAU) % TAU) / TAU) * 16) - part.from));
   }
   // One lane, if any has to be built or built again. True while there is more to do.
   tend() {
@@ -115,7 +126,9 @@ export class Quarter {
     }
     const i = this.cells.findIndex(c => c.dirty);
     if (i < 0) return false;
-    const f = this.parts[Math.floor(i / WIDE)].fabric,
+    const part = this.parts[Math.floor(i / WIDE)],
+      lane = i % WIDE,
+      f = part.fabric,
       { city } = this,
       { at: CITY, stage, homes } = city,
       cell = this.cells[i],
@@ -129,7 +142,7 @@ export class Quarter {
     cell.things = [];
     cell.dirty = false;
     const add = (b, g, x, z) => {
-      for (let i = 0; i < b.p.length; i += 3) g.p.push(b.p[i] + x, b.p[i + 1], b.p[i + 2] + z);
+      for (let i = 0; i < b.p.length; i += 3) g.p.push(b.p[i] + x, b.p[i + 1] + part.y, b.p[i + 2] + z);
       for (const v of b.n) g.n.push(v);
       for (const v of b.f) g.f.push(v);
       for (const v of b.m) g.m.push(v);
@@ -141,7 +154,7 @@ export class Quarter {
         for (const a of [h.lo[0], h.hi[0]])
           for (const c of [h.lo[2], h.hi[2]]) R = Math.max(R, Math.hypot(a, c));
       cell.things.push({
-        d: { x: CITY.x + x, z: CITY.z + z, y: CITY.y, yaw: 0 },
+        d: { x: CITY.x + x, z: CITY.z + z, y: CITY.y + part.y, yaw: 0 },
         solids: b.solids,
         rooms: [],
         R,
@@ -149,7 +162,7 @@ export class Quarter {
       });
     };
     for (const h of f.s.houses) {
-      if (this.cellOf(h.mid) !== i) continue;
+      if (this.laneOf(part, h.mid) !== lane) continue;
       const b = new Mason(h.look),
         s = new Mason(h.look);
       raise(b, s, { ...h, stage: f.stage(h) }, f.near(h));
@@ -158,7 +171,9 @@ export class Quarter {
       thing(b, h.mid[0], h.mid[1]);
     }
     const b = new Mason(0.4);
-    rough(b, 0.41 + 0.1 * i, q => ground(q, fine, f, p => this.cellOf(p) === i), 0.03);
+    const low = new Mason(0.4);
+    rough(b, 0.41 + 0.1 * lane, q => ground(q, low, f, p => this.laneOf(part, p) === lane), 0.03);
+    add(low, fine, 0, 0);
     add(b, near, 0, 0);
     // walls between yards are many and short: each is a thing by itself
     for (const s of b.solids) {
@@ -206,6 +221,15 @@ export class Quarter {
       }
     return this.cells.some(c => c.dirty);
   }
+  // How far the ground lies above the street there: x, z from the middle of the city.
+  lift(x, z) {
+    const a = (((Math.atan2(z, x) + TAU) % TAU) * 16) / TAU,
+      inner = Math.hypot(x, z) < 141;
+    return (
+      this.parts.find(p => a < p.to && a >= p.from && (p.where === 'inner') === inner)?.fabric?.lift(x, z) ??
+      0
+    );
+  }
   around(x, z, r) {
     return (this.grid.get(Math.floor(x / C) * 4096 + Math.floor(z / C)) ?? []).filter(
       t => Math.hypot(t.d.x - x, t.d.z - z) < r + t.R,
@@ -244,6 +268,6 @@ export class Quarter {
     return e.length ? SAID[e.at(-1 - (n % e.length)).kind] : null;
   }
   save() {
-    return Object.fromEntries(this.parts.map(p => [p.from, p.fabric?.save() ?? p.kept]).filter(([, v]) => v));
+    return Object.fromEntries(this.parts.map(p => [p.key, p.fabric?.save() ?? p.kept]).filter(([, v]) => v));
   }
 }

@@ -1,0 +1,124 @@
+// Loads that go through a city with a donkey: hay, grain, firewood and casks on a small cart behind it, iron, charcoal and bread in its baskets.
+// What is sent where, and who takes it, is settled elsewhere (base/workshops.js for the city's own carriers). Here the donkey follows whoever that
+// is through the streets, waits where they stop, and stays with them, empty, until nobody is looking.
+//
+// Anybody may add to `who`: functions that give [{ id, what, due, full, at(o), up(x, z) }], those who have a load to take today: what it is, whether it is
+// still to come or on its way (due) and already on the cart (full), where they are now ({ x, z, yaw, go, hid if they are indoors }), and the ground. has(id) says whether a donkey is with them, so that they carry nothing themselves.
+
+const CART = new Set(['hay', 'grain', 'wood', 'casks']),
+  NEAR = 130, // from how far off anybody looks
+  LEAD = 1.65, // how far behind whoever leads it its middle is
+  POLE = 1.65, // from there to the middle of the cart
+  wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
+
+// b, a donkey { x, z, yaw, cart: { x, z, yaw } or null }, goes after p, and the cart is dragged after it.
+export function follow(b, p, dt) {
+  const dx = p.x - b.x,
+    dz = p.z - b.z,
+    d = Math.hypot(dx, dz);
+  if (d > 12) return set(b, p);
+  if (d > LEAD) {
+    const v = Math.min((d - LEAD) * 4, (p.go || 0) * 1.4 + 0.8),
+      turn = wrap(Math.atan2(-dx, -dz) - b.yaw);
+    b.yaw += turn * (1 - Math.exp(-dt * (1 + 3 * v)));
+    const go = Math.min(v * dt, d - LEAD);
+    b.x += (dx / d) * go;
+    b.z += (dz / d) * go;
+  }
+  if (b.cart) drag(b);
+}
+function drag({ x, z, cart: c }) {
+  const dx = x - c.x,
+    dz = z - c.z,
+    d = Math.hypot(dx, dz) || 1;
+  c.yaw = Math.atan2(-dx, -dz);
+  c.x = x - (dx / d) * POLE;
+  c.z = z - (dz / d) * POLE;
+}
+// Behind them, where they have come from.
+export function set(b, p) {
+  const s = Math.sin(p.yaw ?? 0),
+    c = Math.cos(p.yaw ?? 0);
+  b.yaw = p.yaw ?? 0;
+  b.x = p.x + s * LEAD;
+  b.z = p.z + c * LEAD;
+  if (b.cart) Object.assign(b.cart, { x: b.x + s * POLE, z: b.z + c * POLE, yaw: b.yaw });
+}
+
+export class Haulage {
+  carts = []; // for homes.js, which draws them
+  who = [];
+  #with = new Map();
+  #t = 0;
+  constructor(g) {
+    this.g = g;
+    for (const c of g.cities) this.who.push(() => this.#carriers(c));
+    g.yard.teams.push(() => [...this.#with.values()].filter(b => b.near).map(b => b.beast));
+  }
+  // The city's own: those who have something to fetch today, from the morning on.
+  #carriers(city) {
+    const W = city.places.works,
+      l = [],
+      up = (x, z) => city.up(x, z);
+    if (!W || !city.built || city.asleep) return l;
+    for (const q of W.w.loads) {
+      const m = city.folk[q.by];
+      if (!m || m.p.dead || l.some(o => o.id === `${city.name} ${q.by}`)) continue;
+      l.push({
+        id: `${city.name} ${q.by}`,
+        what: q.what,
+        due: true,
+        full: !!q.taken,
+        up,
+        at: o => city.where(m, city.now, o),
+      });
+    }
+    // and those who still have a donkey with them
+    for (const [id, b] of this.#with) {
+      const [name, i] = id.split(' ');
+      if (name === city.name && city.folk[i] && !city.folk[i].p.dead && !l.some(o => o.id === id))
+        l.push({
+          id,
+          what: b.what,
+          due: false,
+          full: false,
+          up,
+          at: o => city.where(city.folk[i], city.now, o),
+        });
+    }
+    return l;
+  }
+  has(id) {
+    return this.#with.has(id);
+  }
+  update(dt) {
+    const { g } = this,
+      { st } = g,
+      stay = new Set();
+    for (const f of this.who)
+      for (const q of f()) {
+        const p = q.at((this.o ??= {})),
+          far = Math.hypot(p.x - st.x, p.z - st.z);
+        let b = this.#with.get(q.id);
+        if (!b) {
+          // it is there before anybody comes, and does not appear out of the air
+          if (p.hid || !q.due || (far < 50 && this.#t > 1)) continue;
+          const cart = CART.has(q.what) ? { x: 0, z: 0, yaw: 0 } : null;
+          this.#with.set(q.id, (b = { x: 0, z: 0, yaw: 0, cart, what: q.what }));
+          set(b, p);
+        }
+        const from = Math.hypot(b.x - st.x, b.z - st.z);
+        if (!q.due && from > 60) continue; // done, and out of sight
+        stay.add(q.id);
+        b.near = from < NEAR;
+        if (p.hid) {
+          if (from > 60) set(b, p);
+        } else follow(b, p, dt);
+        b.beast = { id: `haul ${q.id}`, x: b.x, y: q.up(b.x, b.z), z: b.z, yaw: b.yaw, gear: b.cart ? 'collar' : 'pack', rest: !p.go }; // prettier-ignore
+        if (b.cart) Object.assign(b.cart, { y: q.up(b.cart.x, b.cart.z), empty: !q.full });
+      }
+    for (const id of this.#with.keys()) if (!stay.has(id)) this.#with.delete(id);
+    this.#t += dt;
+    this.carts = [...this.#with.values()].filter(b => b.cart && b.near).map(b => b.cart);
+  }
+}

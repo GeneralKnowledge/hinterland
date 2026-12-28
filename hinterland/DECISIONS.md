@@ -35,8 +35,10 @@ the rest in numbers, place by place, with nobody lost, at under half the size.
 
 **Buildings of a city** (Reuben, 28 December 2026: "The town shouldn't just look as though it grew organically"). What a building is, its outline, age, stuff, plot and
 state, is kept apart from how it looks, which is worked out from that record and from its neighbours each time it is drawn. Townscaper's principle is taken from there, not
-its grid and its puzzle pieces: outlines are free, so there is nothing to fit together. The past and the days of play go by the same rules. A quarter is saved whole (about 45 KB),
-so that a change to the rules never changes a city somebody already lives in. Before all quarters of both cities grow like this, that has to be about halved.
+its grid and its puzzle pieces: outlines are free, so there is nothing to fit together. The past and the days of play go by the same rules. The city is saved whole
+(about 250 KB for all of Hartholm inside the walls), so that a change to the rules never changes a city somebody already lives in. Rich and poor districts are not
+drawn on a map: they follow from what the ground is worth (near the market, on a street, away from the wall), and so do floors added on top of old houses. Courts
+with a few doors round them come about when a yard is built up. Only the ways from the gates and the middle street are wide enough for two carts.
 
 ## Identity
 
@@ -118,6 +120,8 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | A tavern's evening | Worked out whole when it opens, from the day's own stream of chance, so that it is the same whether anybody looks or not. If the traveller sees the fight, how it ended is what they saw |
 | Fights | The simulation decides when nobody is near. When somebody is, the picture plays it out blow by blow and reports back who fell. Never both for one fight |
 | What a blow does | Follows from what it meets on its way, the same for the player and everybody else (Reuben, 28 December 2026). Recorded movement, bent towards the blow; no ragdolls and no physics engine. Whoever plays gets two kinds of help: a blow of theirs turns to somebody near, and what they hold up moves to the height of the blow by itself. It has to face it |
+| New peoples | Come out of the simulation and vary; none is placed or named by hand (Reuben, 28 December 2026, about the Wolfmen). What is made by hand is the pieces: signs, skins, rites, calls |
+| Clothes | Everybody's are made by hand and their own (Reuben, 28 December 2026). They follow from who somebody is and their number (`base/clothes.js`), so nothing is saved. A people's colour shows on its guards, and on hoods, hems and shawls of the rest |
 | Finding the way | Roads as a net for carts and soldiers, straight lines round lakes and cities for the rest. Nobody finds a way round a house on their own |
 | Speed | A square of country: about 1.5 ms a day. All trade: under 3 ms a day. Six years pass in one and a half seconds |
 | When something breaks | A square or a valley that can't be read is grown again from its seed; a whole game that can't be read is put aside; the page says so |

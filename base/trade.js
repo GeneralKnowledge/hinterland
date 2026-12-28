@@ -8,10 +8,12 @@
 //     folk: how many live there at first, room: how many can, hands: how many it takes for a whole harvest }],
 //   roads: [{ a, b, way: [[x, z], ...], king }] a and b nodes or crossings, lairs: [[x, z], ...] where a gang could hide, solid: [[x, z, r], ...] what is walked round,
 //   names: [first parts, last parts], jobs: true if people of the towns should see to their own troubles (jobs.js),
+//   glades: [[x, z], ...] and sky where people may go to live in the wild (bands.js),
 //   works: true if the cities have a tavern, a smithy and a stable that are run (workshops.js) }
 import { YEAR } from './world.js';
 import { draw } from './random.js';
 import { Jobs } from './jobs.js';
+import { Bands } from './bands.js';
 import { Needs } from './needs.js';
 import { Works } from './workshops.js';
 const STEPS = 96,
@@ -59,6 +61,7 @@ export class Trade {
     this.sides = Object.keys(set.sides);
     if (set.needs) this.needs = new Needs(this);
     if (set.jobs) this.jobs = new Jobs(this);
+    if (set.glades) this.bands = new Bands(this);
     if (state) {
       this.s = state;
       state.seed ??= state.rnd; // a save from before chance had streams
@@ -1177,6 +1180,7 @@ export class Trade {
     this.needs?.dawn();
     this.#avenge();
     this.#war();
+    this.bands?.dawn();
     this.known.clear();
     for (const i in s.risk) s.risk[i] *= 0.975;
     s.scenes = s.scenes.filter(c => this.day - c.day < 8);

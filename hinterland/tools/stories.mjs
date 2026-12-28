@@ -83,9 +83,15 @@ const open = async () => {
       stand(o.x + 1.6, o.z + 1.2);
       read('Talk', ...say);
     };
+    // What the button would do that begins with `label`. Two people may stand close together, and it is for the nearest.
+    const near = label =>
+      errands
+        .hands(st)
+        .filter(h => h.label.startsWith(label))
+        .sort((a, b) => a.d - b.d)[0];
     window.read = (label, ...say) => {
       for (let i = 0; i < 12 && g.busy(); i++) run(40); // a fight that comes past
-      const h = errands.hands(st).find(h => h.label.startsWith(label));
+      const h = near(label);
       if (!h) return log.push(KEPT?.over ? '  (nobody there any more)' : `!! no "${label}" here`);
       h.act();
       const page = document.querySelector('.leaf:not([hidden])'),
@@ -115,7 +121,7 @@ const open = async () => {
       g.shell.playing = true;
     };
     window.press = label => {
-      const h = errands.hands(st).find(h => h.label.startsWith(label));
+      const h = near(label);
       log.push(h ? '* ' + h.label : `!! no "${label}" here`);
       h?.act();
     };
@@ -227,6 +233,59 @@ const open = async () => {
       }
     };
     window.who = (o = a0().at) => N().front(o);
+    // An animal gets out, and it goes on until somebody has it in that way (or nobody, for null).
+    window.lose = (hold, kinds) => {
+      for (const n of T().set.nodes.filter(n => n.kind === 'town'))
+        for (let i = 0; i < 6; i++) {
+          stand(n.x, n.z);
+          for (const a of T().needs.s.asks) if (a.kind === 'stray' && !a.over) N().needs.end(a, 'late');
+          for (const o of [...g.yard.s.away]) g.yard.home(o.id, null);
+          const a = N().strays.begin(kinds);
+          if (!a) break;
+          for (let d = 0; d < 5 && !a.over && (hold ? !a.holdAt || !a.at : !a.at); d++) {
+            for (let k = 0; k < 30; k++) {
+              N().wait = 0;
+              N().update(0);
+            }
+            if (hold ? !a.holdAt || !a.at : !a.at) days(1);
+          }
+          if (a.over || (a.hold ?? null) !== hold || !a.at) continue;
+          window.W = a.id;
+          window.NODE = a.node;
+          window.DAY = a.day;
+          return `${a.name} of ${T().node[a.node].name}, ${a.words} of ${a.whose}, pays ${a.pay}${hold ? `; ${a.holds} has it, ${a.fee}` : ''}`;
+        }
+    };
+    // Nobody does anything, until it has ended by itself.
+    window.wait = () => {
+      for (let d = 0; d < 9 && !a0().over; d++) days(1);
+    };
+    // The page about the animal, and the button on it that begins with `label`.
+    window.leaf = label => {
+      g.yard.look(a0().animal);
+      const e = [...document.querySelectorAll('.leaf:not([hidden]) button')].find(e =>
+        e.textContent.startsWith(label),
+      );
+      log.push(e ? `  > ${e.textContent}` : `!! no "${label}" on the page of the animal`);
+      e?.click();
+      g.shell.play();
+      run(4);
+    };
+    window.beast = () => g.yard.card(a0().animal);
+    window.stray = () => {
+      const a = a0();
+      return {
+        how: a.how,
+        by: a.by && 'another',
+        lost: a.lost,
+        beast: ((f = g.yard.fate(a.animal)) => f?.how ?? f)(),
+        paid: !!a.paid,
+        paidFor: !!a.paidFor,
+        coin: [a.who, a.holder].map(p => Math.round(N().needs.people.person(p)?.coin ?? -1)),
+        fame: Object.fromEntries(Object.entries(st.fame).map(([k, v]) => [k, Math.round(v * 100) / 100])),
+        bag: st.bag.coin,
+      };
+    };
     window.shed = () => N().needs.people.shed(SHED);
     window.door = say => {
       const { at } = shed();
@@ -637,6 +696,93 @@ const SETS = {
       },
     ]),
   ),
+  'needs: an animal that has got out': {
+    find: `lose(null, ['goat', 'cow', 'sheep'])`,
+    end: 'stray()',
+    lives: {
+      'nobody there': () => wait(),
+      'found, and handed over': () => {
+        talk(who(), 'Where was it');
+        const c = beast();
+        stand(c.x + 1, c.z);
+        game.yard.take(a0().animal);
+        run(3);
+        stand(who().x + 2, who().z + 1);
+        game.yard.lead(a0().animal, null);
+        game.yard.put(a0().animal, who().x + 3, who().z);
+        talk(who(), 'Hand it over');
+        talk(who());
+      },
+      'found, and kept': () => {
+        talk(who());
+        const c = beast();
+        stand(c.x + 1, c.z);
+        leaf('Keep');
+        days(0.25);
+        talk(who());
+      },
+    },
+  },
+  'needs: somebody wants coin for it': {
+    find: `lose('ransom')`,
+    end: 'stray()',
+    lives: {
+      'nobody there': () => wait(),
+      'paid for, and handed over': () => {
+        game.st.bag.coin = a0().fee;
+        talk(who(a0().holdAt), 'in coin for it');
+        game.yard.lead(a0().animal, null);
+        game.yard.put(a0().animal, who().x + 3, who().z);
+        talk(who(), 'Hand it over');
+      },
+      'told that they are neighbours': () => {
+        N().needs.people.person(a0().holder).care = 0.9;
+        talk(who(a0().holdAt), 'your neighbours');
+        talk(who(a0().holdAt));
+      },
+    },
+  },
+  'needs: somebody has taken it in': {
+    find: `lose('keep', ['cat', 'dog'])`,
+    end: 'stray()',
+    lives: {
+      'nobody there': () => wait(),
+      'told where it is': () => {
+        talk(who());
+        N().needs.people.person(a0().holder).care = 0.4;
+        talk(who(a0().holdAt), 'looking for it');
+        talk(who(), 'by the fire');
+      },
+      'and nothing said': () => {
+        talk(who(a0().holdAt), 'have not seen it');
+        talk(who());
+      },
+    },
+  },
+  'needs: it was sold': {
+    find: `lose('bought', ['cow', 'goat', 'sheep'])`,
+    end: 'stray()',
+    lives: {
+      'nobody there': () => wait(),
+      'found out, and told': () => {
+        talk(who(), 'Where was it');
+        talk(who(a0().holdAt));
+        talk(who(), 'says that you sold it', 'Tell ');
+        talk(who());
+      },
+      'found out, and nothing said': () => {
+        talk(who(a0().holdAt));
+        talk(who(), 'says that you sold it', 'not heard anything');
+      },
+      'bought back': () => {
+        game.st.bag.coin = a0().fee;
+        talk(who(a0().holdAt), 'in coin for it');
+        game.yard.lead(a0().animal, null);
+        game.yard.put(a0().animal, who().x + 3, who().z);
+        talk(who(), 'Hand it over');
+      },
+    },
+  },
   'bread for the enemy': {
     find: `(() => { for (let i = 0; i < 900; i++) { const t = B().t; if (t && !t.over && ['baker', 'captain', 'elder'].every(r => t.at[r])) { window.W = t.k; window.NODE = t.node; window.SIDE = t.side; window.DAY = Math.floor(t.began); return T().node[t.node].name + ', bread in ' + T().node[t.from].name + ', day ' + Math.round(T().day); } days(1); } })()`,
     end: 'bread()',

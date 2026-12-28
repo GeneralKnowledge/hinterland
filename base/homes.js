@@ -380,8 +380,19 @@ function wagon(b, x, y, z, yaw, { broken, load = 0 }) {
           { mat: WOOD, solid: false, course: 0 },
         );
       }
+  // the shafts: whoever pulls it walks between them, a hand on each (`cart` in held.js says where)
   for (const u of [-1, 1])
-    at(u * 0.36, broken ? 0.1 : 0.72, -1.35, 0.05, 0.05, 1.4, { mat: WOOD, pitch: broken ? 0.1 : 0.05 });
+    if (broken) at(u * 0.36, 0.1, -1.35, 0.05, 0.05, 1.4, { mat: WOOD, pitch: 0.1 });
+    else {
+      const ring = (w, v, r) => [[-r, -r], [r, -r], [r, r], [-r, r]].map(([p, q]) => [u * 0.36 + p, v + q, w]), // prettier-ignore
+        put = q => q.map(([U, v, w]) => [x + U * c + w * s, y + v, z - U * s + w * c]);
+      for (const [a, e] of [
+        [ring(-0.6, 0.6, 0.032), ring(-1.5, 0.87, 0.026)],
+        [ring(-1.5, 0.87, 0.026), ring(-1.62, 0.89, 0.019)],
+        [ring(-1.62, 0.89, 0.019), ring(-2.02, 0.9, 0.018)],
+      ])
+        b.hex(put([...a, ...e]), { mat: WOOD, solid: false, course: 0 });
+    }
   for (let i = 0; i < load; i++)
     at(
       ((i % 2) - 0.5) * 0.42,
@@ -463,15 +474,17 @@ export class Homes {
       }
       this.#lights();
     });
-    for (let i = 0; i < 10; i++) {
-      const b = new Mason(0.3 + i * 0.05);
-      cart(b, 0, 0, 0, 0, { load: 4 + (i % 4), seed: hash(i, 9, 831) });
-      const o = new THREE.Mesh(b.geometry(), this.mat),
-        at = { x: 0, y: -999, z: 0 };
-      o.visible = false;
-      stage.put(o, at);
-      this.carts.push({ o, at });
-    }
+    this.empty = []; // carts with nothing on them, made when one is asked for
+    for (let i = 0; i < 10; i++) this.#cart(this.carts, i, 4 + (i % 4));
+  }
+  #cart(list, i, load) {
+    const b = new Mason(0.3 + i * 0.05);
+    cart(b, 0, 0, 0, 0, { load, seed: hash(i, 9, 831) });
+    const o = new THREE.Mesh(b.geometry(), this.mat),
+      at = { x: 0, y: -999, z: 0 };
+    o.visible = false;
+    this.stage.put(o, at);
+    list.push({ o, at });
   }
   drop(id) {
     const e = this.shown.get(id);
@@ -807,7 +820,7 @@ export class Homes {
     for (const e of this.shown.values()) if (Math.hypot(e.d.x - x, e.d.z - z) < r + e.reach) l.push(e);
     return l;
   }
-  // Smoke by day, firelight by night, crops by the season, and carts where their people are. fires: camps on the road.
+  // Smoke by day, firelight by night, crops by the season, and carts where their people are ({ x, y, z, yaw, empty }). fires: camps on the road.
   update(dt, day, carts, camps, wind) {
     const { eye, U } = this.stage,
       dark = (this.dark = smooth(0.12, -0.05, this.stage.sky.sun.y)),
@@ -825,7 +838,7 @@ export class Homes {
         near.push([e, h]);
       }
     }
-    for (const c of camps) lamps.push([c.x, c.y + 0.35, c.z, 1.2, 0.9]);
+    for (const c of camps) lamps.push([c.x, c.y + 0.35, c.z, c.wide ?? 1.2, c.hot ?? 0.9]);
     near.sort((a, b) => a[0] - b[0]);
     const ask = lamps.map(l => [Math.hypot(l[0] - eye.x, l[2] - eye.z), l]).sort((a, b) => a[0] - b[0])[0];
     this.fire = ask && ask[0] < 160 ? ask[1] : null;
@@ -846,8 +859,10 @@ export class Homes {
       p.h = 0.8 + t * 3;
       p.thick = 0.55 * this.thin * smooth(0, 0.12, t) * (1 - t) * (part > 0.7 ? 0.35 : 1);
     }
-    this.carts.forEach((c, i) => {
-      const w = carts[i];
+    const bare = carts.filter(w => w.empty),
+      full = bare.length ? carts.filter(w => !w.empty) : carts;
+    while (this.empty.length < Math.min(4, bare.length)) this.#cart(this.empty, this.empty.length, 0);
+    const put = (c, w) => {
       c.o.visible = !!w;
       if (w) {
         c.at.x = w.x;
@@ -855,7 +870,9 @@ export class Homes {
         c.at.z = w.z;
         c.o.rotation.y = w.yaw;
       }
-    });
+    };
+    this.carts.forEach((c, i) => put(c, full[i]));
+    this.empty.forEach((c, i) => put(c, bare[i]));
     this.also?.(dt, day);
   }
   #lights() {

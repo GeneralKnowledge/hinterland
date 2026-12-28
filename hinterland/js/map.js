@@ -195,6 +195,17 @@ export const FORK = fork,
       line(0.4, fork, [980, 1960], [1750, 1690], [2700, 1330], [3700, 900], [4900, 480]),
     ],
   };
+// Whether one of these roads comes within r: a marsh keeps clear of them.
+const spans = home.lines.map(l => ({
+  l,
+  box: [Math.min(...l.way.map(q => q[0])), Math.min(...l.way.map(q => q[1])), Math.max(...l.way.map(q => q[0])), Math.max(...l.way.map(q => q[1]))], // prettier-ignore
+}));
+where.crossed = (x, z, r) =>
+  spans.some(
+    ({ l, box: b }) =>
+      x > b[0] - r && x < b[2] + r && z > b[1] - r && z < b[3] + r &&
+      l.way.some(q => Math.hypot(q[0] - x, q[1] - z) < r + 45),
+  ); // prettier-ignore
 // Where people of one land have their edge towards the other's, each gate is joined to the nearest one across the border.
 const joined = new Map();
 export function across(i, j) {

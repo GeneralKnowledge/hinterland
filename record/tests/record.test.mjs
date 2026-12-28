@@ -163,6 +163,31 @@ test('ten guards out of a hundred leave ninety, and it can be said where each ca
   assert.match(check(b.w)[0], /does not add up/);
 });
 
+test('a town under a ruler, and what a place leaves behind when it ends', () => {
+  const { b, ford, street, mill, guards, son, house } = small(),
+    seat = b.add('posts', { what: 'lord', of: street, since: 0 }).id;
+  b.pass(seat, 'held', son);
+  const e = b.tell('swore', { by: ford, to: street, w: 3 });
+  b.pass(ford, 'under', street, e, 'swore');
+  b.pass(house, 'own', street);
+  const debt = b.owe(street, mill, 'grain', 3);
+  whole(b);
+  const round = copy(b.w);
+  round.places[1].under.push({ ...round.places[0].under[0], who: ford });
+  assert.match(check(round).join(), /answers to itself/);
+  b.on(9);
+  assert.throws(() => b.end(street), /still lives/);
+  const left = b.tell('empty', { place: street, w: 3 });
+  b.move(guards, ford, left);
+  b.end(street, left);
+  whole(b);
+  assert.equal(now(b.get(ford).under), null);
+  assert.equal(now(b.get(house).own), null);
+  assert.equal(now(b.get(debt).owes), null);
+  assert.equal(b.get(seat).end, 9);
+  assert.throws(() => b.end(street, left), /already/);
+});
+
 test('an event is never changed', () => {
   const { b, son } = small(),
     e = b.get(b.tell('sang', { by: son }));

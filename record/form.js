@@ -53,6 +53,7 @@ export const LISTS = {
       since: 'day',
       end: 'day?',
       why: 'e?',
+      under: '<psg>', // whom it answers to: a ruler, or the place where the ruler sits
       holds: 'goods',
     },
   },
@@ -298,6 +299,7 @@ export function check(w, most = 50) {
   const HELD = {
     people: ['homes'],
     households: ['places'],
+    places: ['under'],
     things: ['own', 'live', 'work'],
     groups: ['members'],
     posts: ['held'],
@@ -311,6 +313,17 @@ export function check(w, most = 50) {
           if (gone(x.who)) say(r.id, k, 'is still', x.who, 'who is gone');
           if ((r.end ?? null) !== null) say(r.id, 'is gone but', k, 'is still', x.who);
         }
+  for (const s of w.places) {
+    // Up from ruler to ruler, and never round in a circle.
+    const seen = new Set();
+    for (let at = s.id; at?.[0] === 's'; at = now(get(at).under)) {
+      if (seen.has(at)) {
+        say(s.id, 'answers to itself in the end');
+        break;
+      }
+      seen.add(at);
+    }
+  }
   for (const e of w.events) {
     if (![0, 1, 2, 3].includes(e.w)) say(e.id, 'has weight', e.w);
     for (const y of e.why)

@@ -238,6 +238,7 @@ export class Book {
     for (const d of w.debts) if (d.end === null) for (const k of ['owes', 'owed']) on(d.id, k);
     for (const o of w.posts) if (now(o.held) === who) this.pass(o.id, 'held', null, e);
     for (const g of w.groups) this.leave(g.id, 'members', who, e);
+    for (const s of w.places) if (now(s.under) === who) this.pass(s.id, 'under', null, e); // power is not inherited by itself
     if (heir) for (const [what, n] of Object.entries(this.get(who).holds)) this.take(who, heir, what, n);
   }
   // Nobody lives there any more, or it burnt down, or fell.
@@ -245,7 +246,10 @@ export class Book {
     const r = this.get(id);
     if (this.members(id).length) throw Error('Somebody still lives at ' + id);
     if (id[0] === 'p' || id[0] === 'h') throw Error('People die');
-    for (const k of ['own', 'live', 'work', 'members', 'held', 'owes', 'owed'])
+    if (r.end !== null) throw Error(id + ' has ended already');
+    for (const o of this.w.posts) if (o.of === id && o.end === null) this.end(o.id, why);
+    this.#leaves(id, null, why);
+    for (const k of ['own', 'live', 'work', 'members', 'held', 'owes', 'owed', 'under'])
       if (r[k]) this.#stop(r[k], why);
     r.end = this.day;
   }

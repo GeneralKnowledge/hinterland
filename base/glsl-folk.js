@@ -85,7 +85,7 @@ void main(){
     float ms=(1.-in1)*smoothstep(.42,.72,m1.x*.75+.42*g.y+.22*foot+.12*n3.x);if(vM.y<-1.5){ms=0.;alb*=vec3(1.75,1.42,1.02);}alb=mix(alb,mix(vec3(.030,.052,.010),vec3(.085,.125,.022),n3.y),ms);bump=(n2.zw-.5)*.9*near+(n3.zw-.5)*.6*near;}
   else if(id<.5){ // whatever stones the field gave up, laid dry
     float r=floor(uv.y/.27+n2.x*.35);vec2 q=vec2(uv.x/.46+hash11(r+sd*31.)*7.+n2.y*.25,uv.y/.27+n2.x*.35);vec2 i=floor(q),f=fract(q);float h=hash12(i+sd*57.),e=min(min(f.x,1.-f.x)*1.7,min(f.y,1.-f.y));
-    alb=mix(vec3(.13,.12,.10),vec3(.33,.30,.25),h)*(.7+.6*n3.x);alb*=.35+.65*smoothstep(.0,.13,e);bump=((f-.5)*smoothstep(.34,.0,e)*2.1+(vec2(h,fract(h*37.))-.5)*.35+(n3.zw-.5)*.7)*near;alb=mix(alb,vec3(.075,.10,.035),smoothstep(.45,.75,n1.x+foot*.35)*.7*(1.-in1));
+    alb=mix(vec3(.13,.12,.10),vec3(.33,.30,.25),h)*(.7+.6*n3.x);alb*=.35+.65*smoothstep(.0,.13,e);bump=((f-.5)*smoothstep(.34,.0,e)*2.1+(vec2(h,fract(h*37.))-.5)*.35+(n3.zw-.5)*.7)*near;alb=mix(alb,vec3(.075,.10,.035),smoothstep(.45,.75,n1.x+foot*.35)*.7*(1.-in1)*step(-5.5,vM.w));
   }else if(id<1.5){vec4 m1=texture2D(tN,mat2(.8,.6,-.6,.8)*uv/5.3+sd*11.);float gone1=uBare*smoothstep(.60,.63,m1.x*.62+n1.y*.38+.10*foot+(n2.x-.5)*.10);alb=uDaub*mix(.80,1.2,n1.x)*(.86+.22*n2.x)*mix(.86,1.1,m1.y);alb*=1.-.45*foot*smoothstep(.3,.7,n2.y+.2);alb*=1.-.16*smoothstep(.5,.75,texture2D(tN,vec2(uv.x/1.3+sd,uv.y/11.)).x);alb*=1.+.3*vM.y;bump=(n1.zw-.5)*.9+(n2.zw-.5)*1.1+(n3.zw-.5)*.7*near;
     // put on by hand: a little of it thicker, a little thinner, and fine cracks where it dried
     alb*=.90+.20*smoothstep(.35,.65,n2.y);alb*=1.-.42*near*smoothstep(.022,.0,abs(m1.y-.5))*smoothstep(.50,.62,n1.y+.2*(n2.x-.5));
@@ -103,7 +103,7 @@ void main(){
   else if(id>8.5&&id<9.5){ // squared, laid without mortar, and handled for a thousand years since
     float H=max(vM.y,.2),L=H*1.9,r=floor(uv.y/H),w=0.;vec2 i=vec2(0.),f=vec2(.5);if(vM.y>0.){float x=uv.x/L+.5*mod(r,2.)+.31*hash11(r+sd*13.);i=vec2(floor(x),r);f=vec2(fract(x),fract(uv.y/H));w=min(min(f.x,1.-f.x)*L,min(f.y,1.-f.y)*H);}else w=min(vF.z-abs(uv.x),min(uv.y,vF.w-uv.y));
     float h=hash12(i+sd*29.),lost=smoothstep(.60,.78,n1.y*.55+n2.y*.45);alb=uOld*mix(.72,1.15,h*.5+n1.x*.5)*(.80+.4*n3.x);alb*=.40+.60*smoothstep(.0,.035+.05*n2.x,w);alb*=mix(1.,.80,lost);bump=((n2.zw-.5)*(.6+.8*lost)+(n3.zw-.5)*.5)*near;if(vM.y>0.)bump+=(f-.5)*smoothstep(.07,.0,w)*1.5*near;
-    float c=h>.80&&w>.0?carve(uv+.5*h,.9,sd):0.;alb*=1.-.45*c*(1.-lost);alb=mix(alb,alb*vec3(.62,.58,.55),foot*.6*smoothstep(.3,.7,n1.x));}
+    float c=h>.80&&w>.0&&(vM.w>-.5||vM.w<-4.5)?carve(uv+.5*h,.9,sd):0.;alb*=1.-.45*c*(1.-lost);alb=mix(alb,alb*vec3(.62,.58,.55),foot*.6*smoothstep(.3,.7,n1.x));}
   else if(id<8.5){alb=mix(vec3(.085,.058,.034),vec3(.15,.105,.062),n2.x)*(.7+.6*n3.x);bump=(n2.zw-.5)*.8;}
   #ifdef COATS
   else{ // hide, wool and feathers
@@ -117,6 +117,9 @@ void main(){
     #endif
     float s=vM.w>0.?signOf(q,kf):1.;alb=mix(alb,dot(alb,vec3(.33))<.085&&kf>.5&&kf<1.5?vec3(.40,.17,.06):dot(alb,vec3(.33))>.3?vec3(.10,.07,.06):vec3(.55,.50,.36),1.-smoothstep(-.02,.02,s));alb*=.75+.5*n1.x;alb*=.94+.10*sin(uv.x*300.)*sin(uv.y*300.)*near;soft=1.;}
   #endif
+  if(vM.w<-.5&&(id<.5||id>8.5)){ // a great wall: its stone from one quarry or another, washed by the rain, and never the same for long
+    vec3 q=vM.w>-1.5?vec3(1.38,1.26,1.02):vM.w>-2.5?vec3(1.34,1.16,.90):vM.w>-3.5?vec3(1.30,.74,.50):vM.w>-4.5?vec3(1.62,1.52,1.32):mix(vec3(.98,.93,.84),vec3(.80,.82,.84),fract(sd*7.3));if(vM.w<-5.5)q=vec3(1.75,1.36,.92);float a=texture2D(tN,vL.xz/61.+vec2(vL.y/37.,sd)).x,s=texture2D(tN,vec2(uv.x/1.7+sd*3.,uv.y/19.)).x,l=max(vF.w-uv.y,0.);
+    alb*=q*(.80+.42*a)*(1.-.42*smoothstep(.46,.78,s)*exp(-l*.22)*step(2.5,vF.w));}
   if(vM.w>0.&&id<9.5&&d<60.&&abs(g.y)<.6&&vL.y<2.6){vec2 k=scrawl(uv,sd);vec3 ink=k.y<1.?vec3(.025,.022,.02):k.y<2.?vec3(.30,.085,.035):vec3(.55,.53,.47);alb=mix(alb,ink,k.x*.8*(1.-smoothstep(30.,60.,d)));}
   #ifndef COATS
   if(id<9.5&&abs(id-3.)>.5&&abs(id-6.)>.5&&abs(id-8.)>.5&&vF.z<80.){ // nothing made by hand has a sharp edge: worn round, and catching the light there

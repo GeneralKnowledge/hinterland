@@ -38,12 +38,12 @@ test('troubles come up, end by themselves, and most of them were nothing much', 
       for (const o of T.list)
         assert.ok(o.over || d - o.day < 14, `${o.kind} ${o.fact} has gone on for ${d - o.day} days`);
       for (const b of t.bands.list)
-        for (const m of b.men)
+        for (const m of [...b.men, ...(b.young ?? [])])
           assert.ok(!m.out || T.list.some(o => o.id === m.out && !o.over), `${m.n} is away for nothing`);
     }
     assert.equal(wrong(t.s.bands), null);
   }
-  assert.equal(new Set(ends.map(o => o.kind)).size, 5, JSON.stringify(how));
+  assert.equal(new Set(ends.map(o => o.kind)).size, 6, JSON.stringify(how));
   const lost = ends.filter(o => o.kind === 'lost');
   assert.ok(lost.filter(o => o.fact === 'late').length > lost.length * 0.3, 'late, as a rule');
   assert.ok(how['lost dead'] > 0 && how['lost dead'] < lost.length * 0.3, JSON.stringify(how));
@@ -81,6 +81,23 @@ test('a band that is fed goes nowhere, one that is expected loses somebody, and 
   assert.ok(a.T.of(a.b)?.fact === 'held', 'and that is the next trouble');
   assert.equal(run(({ b, o }) => ((b.food = b.men.length * 0.9), (o.warned = 0))).o.how, 'took');
 });
+test('a child that strayed comes back, or stays, and a house that looked after it is left alone', () => {
+  const { t, T, b, o } = given(2, 'child', (T, b) => {
+    b.young = [{ i: 91234, n: 'Pip', age: 7, since: 1 }];
+    return T.child(b, 'kept');
+  });
+  assert.equal(b.young[0].out, o.id);
+  assert.ok(T.ask(o));
+  T.friends(o, 'you');
+  assert.ok(!b.young[0].out);
+  b.food = 0;
+  assert.equal(T.reasons(b).drive, 0);
+  for (let i = 0; i < 5; i++) assert.notEqual(T.raid(b)?.node, o.node);
+  const p = T.child(b, 'kept'),
+    N = t.s.nodes[p.node].folk;
+  T.keeps(p);
+  assert.ok(!b.young.length && t.s.nodes[p.node].folk === N + 1);
+});
 test('two sides can come to terms, and then nothing is stolen for it', () => {
   const { t, T, b, o } = given(2, 'drive'),
     N = t.s.nodes[o.node];
@@ -94,7 +111,19 @@ test('two sides can come to terms, and then nothing is stolen for it', () => {
 test('everything that befalls them can be told', () => {
   const t = begun(4, 200);
   for (const e of t.ledger.s.deeds.filter(e =>
-    ['held', 'let go', 'died out there', 'hides stolen', 'driven off', 'stood', 'terms'].includes(e.kind),
+    [
+      'held',
+      'let go',
+      'died out there',
+      'hides stolen',
+      'driven off',
+      'stood',
+      'terms',
+      'child returned',
+      'child fetched',
+      'child kept',
+      'friends',
+    ].includes(e.kind),
   ))
     // prettier-ignore
     assert.ok(!told(e, id => id).toLowerCase().startsWith(e.kind + '.'), e.kind);

@@ -2,9 +2,9 @@
 // village, or in a wood where somebody is whistling through their teeth. Each has two sides, and either side may be the first one met. An enemy of the band
 // meets the other side of it, and bringing somebody home is a way to stop being one.
 //
-// Belongs to needs.js: whoever asks for help in a place is one of its asks, of the kind 'wild', with { trouble, role: 'elder' | 'keeper' | 'watch' | 'kin' }.
+// Belongs to needs.js: whoever asks for help in a place is one of its asks, of the kind 'wild', with { trouble, role: 'elder' | 'keeper' | 'watch' | 'kin' | 'finder' }.
 // The others stand somewhere because of the trouble itself, which keeps where: at. led: 'you' while the traveller has them by the arm.
-import { bearing } from 'base/world.js';
+import { bearing, YEAR } from 'base/world.js';
 import { D, any, wind } from './asking.js';
 
 const cap = s => s[0].toUpperCase() + s.slice(1),
@@ -65,11 +65,11 @@ export class Troubled {
       if (t.over || t.at !== undefined) continue;
       const b = this.T.band(t),
         n = t.node && this.node(t);
-      if (t.fact === 'hurt' && b && D(b, g.st) < 700)
+      if ((t.fact === 'hurt' || t.fact === 'wood') && b && D(b, g.st) < 700)
         return (t.at = this.#ground(b.x + Math.sin(t.way) * t.far, b.z + Math.cos(t.way) * t.far));
       if (n && D(n, g.st) < 700 && (t.fact === 'home' || t.fact === 'thief' || t.kind === 'join'))
         return (t.at = w.sit(n, { best: 120 }) ?? 0);
-      if (t.fact === 'held' && this.T.ask(t)?.at) {
+      if ((t.fact === 'held' || t.fact === 'kept') && this.T.ask(t)?.at) {
         const p = w.beside(this.T.ask(t).at, 2.2, 0.9);
         return (t.at = { x: r1(p.x), z: r1(p.z), yaw: p.yaw });
       }
@@ -82,19 +82,30 @@ export class Troubled {
       m = b && this.T.man(t);
     if (!m) return {};
     const { able: _, ...d } = this.g.wild.dress(b.ways, m.i, m.since, this.w.day);
+    if (t.kind === 'child') for (const k of ['wear', 'tall', 'build']) delete d[k];
     return d;
   }
   *people() {
     for (const t of this.list) {
       if (!t.at || t.dead) continue;
-      const o = { key: 'wild' + t.id, at: t.at, t, n: this.node(t) ?? this.w.trade.node[this.T.band(t)?.from] ?? this.w.trade.set.nodes[0], role: 'lone' }; // prettier-ignore
+      const o = { key: 'wild' + t.id, at: t.at, t, n: this.node(t) ?? this.w.trade.node[this.T.band(t)?.from] ?? this.w.trade.set.nodes[0], role: 'lone', ...(t.kind === 'child' && { born: this.#born(t) }) }; // prettier-ignore
       if (t.led)
-        yield { ...o, exact: true, look: { ...(t.kind === 'lost' && this.#wild(t)), act: undefined } };
+        yield {
+          ...o,
+          exact: true,
+          look: { ...(['lost', 'child'].includes(t.kind) && this.#wild(t)), act: undefined },
+        };
       else if (t.over) continue;
       else if (t.kind === 'lost')
         yield { ...o, exact: t.fact !== 'home', look: t.fact === 'home' ? {} : { ...this.#wild(t), act: 'sit-ground-idle', sit: 1 } }; // prettier-ignore
+      else if (t.kind === 'child')
+        yield { ...o, exact: true, look: { ...(t.fact === 'wood' && this.#wild(t)), act: 'sit-ground-idle', sit: 1 } }; // prettier-ignore
       else if (t.kind === 'join' || (t.kind === 'hides' && !t.got)) yield o;
     }
+  }
+  #born(t) {
+    const c = this.T.man(t);
+    return c ? -(c.age + (this.w.day - c.since) / YEAR) : -8;
   }
   // Every frame: whoever is being brought along. And whether that has come to anything.
   update(dt) {
@@ -119,7 +130,7 @@ export class Troubled {
       if (d > 0.25) t.at = { x: t.at.x + (to.x - t.at.x) * s, z: t.at.z + (to.z - t.at.z) * s, yaw: Math.atan2(t.at.x - to.x, t.at.z - to.z) }; // prettier-ignore
       const home = D(b, st);
       // They see who it is that is coming, and who is holding on to them.
-      if (home < 70 && b.own < -0.3 && t.kind === 'lost') {
+      if (home < 70 && b.own < -0.3 && ['lost', 'child'].includes(t.kind)) {
         b.own = -0.25;
         w.hint(`Somebody at the fire stands up, and says a name. Nobody reaches for anything.`, 6);
       }
@@ -150,6 +161,8 @@ export class Troubled {
     }
     T.back(t);
     bearing.of?.wicked(-0.06);
+    if (t.kind === 'child')
+      return w.hint(`${t.name} lets go of your hand and runs, and then they are all telling ${t.name} off at once. Nobody lets go of ${t.name} for the rest of the day.`, 8); // prettier-ignore
     w.hint(
       `${any(['Nobody says anything. One of them puts both hands on', 'They are all up at once, and all of them have to touch', 'Somebody laughs, and has to stop, and holds on to'], t.id)} ${t.name}. Then they look at you, and it is another look than before.`,
       8,
@@ -179,7 +192,7 @@ export class Troubled {
   hands(b, st) {
     const t = b && (this.T?.of(b) ?? this.list.findLast(t => t.band === b.id && this.w.day - t.over < 1.5)),
       l = [];
-    if (!t || t.led || (t.over && !t.told) || this.g.busy()) return l;
+    if (!t || t.led || (t.over && !t.told && t.by !== 'you') || this.g.busy()) return l;
     const { people } = this.g.roads,
       o = people.list
         .filter(o => o.p.folk === b.id && !o.dead && o.act !== 'sleeping')
@@ -196,13 +209,15 @@ export class Troubled {
   found(st) {
     const l = [];
     for (const t of this.list) {
-      if (!t.at || t.over || t.kind !== 'lost' || !['hurt', 'held'].includes(t.fact) || D(t.at, st) > 2.8)
+      if (!t.at || t.over || !['hurt', 'held', 'wood', 'kept'].includes(t.fact) || D(t.at, st) > 2.8)
         continue;
       if (t.led) {
         l.push({ d: 1.4, label: `Let ${t.name} sit down`, act: () => void delete t.led });
         continue;
       }
-      if (t.fact === 'hurt')
+      if (t.kind === 'child')
+        l.push({ d: 0.3, label: 'Take the child by the hand', act: () => this.#hand(t) });
+      else if (t.fact === 'hurt')
         l.push({ d: 0.1, label: 'Let them lean on you', act: () => this.#lead(t, `${t.name} weighs hardly anything. “Not fast,” says ${t.name}. “I have been fast.”`) }); // prettier-ignore
       else l.push({ d: 0.3, label: 'Cut the rope', act: () => this.#cut(t) });
     }
@@ -212,6 +227,23 @@ export class Troubled {
     t.met ??= this.w.day;
     t.led = 'you';
     this.w.hint(words, 7);
+  }
+  // A child goes with anybody, which is why somebody looks after it.
+  #hand(t) {
+    const { w } = this,
+      a = this.T.ask(t);
+    if (t.fact === 'kept') {
+      if (!this.dark && a) return w.hint(`${a.name} has not said yes. ${a.name} has put the needle down.`, 5);
+      w.like(this.node(t), -0.1);
+      if (a) a.cut = true;
+    }
+    this.#comes(t);
+    this.#lead(t, `${t.name} takes two of your fingers, and holds them the whole way, and asks what they are for.`); // prettier-ignore
+  }
+  // From now on it is wherever whoever plays leaves it.
+  #comes(t) {
+    t.fact = 'wood';
+    t.until = Math.max(t.until, this.w.day + 2);
   }
   #cut(t) {
     const { w } = this,
@@ -295,6 +327,41 @@ export class Troubled {
             },
           ],
         );
+    } else if (t.kind === 'child') {
+      const a = T.ask(t),
+        at = t.node ? this.node(t) : { x: b.x + Math.sin(t.way) * 99, z: b.z + Math.cos(t.way) * 99 };
+      text.push(
+        `${t.name} is not where ${t.name} sleeps. The place was still warm, says one. It was cold, says another. They have been saying that since it was light.`,
+        'Everybody thought that somebody else was looking.',
+      );
+      if (!t.lifted)
+        replies.push([
+          'Look where the child sleeps',
+          () => {
+            t.lifted = true;
+            if (t.fact === 'asleep') {
+              T.end(t, 'back', 'you');
+              b.own = Math.min(1, b.own + 0.1);
+              return ['There is a heap of skins beside it, and the heap is breathing.', `${t.name} was cold, and crept under. They have been calling right over it all morning. Nobody wants to be the first to laugh, and then somebody is.`]; // prettier-ignore
+            }
+            t.asked = true;
+            return [`You lift the skins, and there are only skins. There are small feet in the ash, and they go ${wind(b, at)}.`, t.fact === 'kept' ? `They do not wander. They go to where one can see the smoke of ${this.node(t).name}.` : 'They go round every puddle, and through every second one.']; // prettier-ignore
+          },
+        ]);
+      if (t.fact === 'kept' && a?.met)
+        replies.push([
+          `“${t.name} is in ${this.node(t).name}, with ${a.name}.”`,
+          () => {
+            b.own = Math.min(1, b.own + 0.15);
+            if (b.men.length > 5 && b.sure > 0.35) {
+              w.like(this.node(t), -0.06);
+              T.fetch(t, 'you');
+              return ['In a house?', `They go, all of them. They do not break anything. ${a.name} wakes up, and the window is full of faces, and ${t.name} is waving at them.`]; // prettier-ignore
+            }
+            t.nudged = (t.nudged ?? 0) + 0.2;
+            return ['Then it is warm, says one. Then it is gone, says another.', 'If we go there they will count us. You go. Say that we are not angry. Say that it has left its stick here.']; // prettier-ignore
+          },
+        ]);
     } else if (t.kind === 'raid') {
       if (!trusted)
         text.push('They are blacking their faces out of the fire. When you come nearer they are only warming their hands.'); // prettier-ignore
@@ -487,6 +554,15 @@ export class Troubled {
   }
   #after(t) {
     const by = t.by === 'you';
+    if (t.kind === 'child')
+      return {
+        back: t.fact === 'asleep' ? `${t.name} was under the skins the whole time. We have agreed not to talk about it.` : `${t.name} is back, and has seen a snail, and we have heard everything about it.`, // prettier-ignore
+        brought: `${t.name} says that you have cold fingers. That is meant well.`,
+        returned: `Somebody came out of ${this.node(t)?.name} with ${t.name} by the hand, and stood there, and did not know how one knocks on a wood.`, // prettier-ignore
+        friends: 'We have somebody there now. They bring socks. We do not know yet what one does with them.',
+        fetched: `${t.name} is here. ${t.name} asks when there will be a bed.`,
+        kept: `We put something to eat where ${t.name} slept. It is always gone in the morning. It is the birds. We know that it is the birds.`, // prettier-ignore
+      }[t.how] ?? 'It is over.'; // prettier-ignore
     return (
       {
         back: t.kind === 'hides' ? 'The skins are there. We take turns looking at them.' : `${t.name} is back. ${t.fact === 'late' ? 'There was a deer, and it was far, and it was heavy. That is all it was.' : `${t.by} found them. They had been whistling the whole time, and everybody thought that it was a bird.`}`, // prettier-ignore
@@ -527,7 +603,7 @@ export class Troubled {
     return { text: o.text, replies: [...o.replies, w.sheds.ask(a)] };
   }
   #role(a, t) {
-    return { elder: () => this.#elder(a, t), keeper: () => this.#keeper(a, t), watch: () => this.#watch(a, t), kin: () => this.#kin(a, t) }[a.role](); // prettier-ignore
+    return { elder: () => this.#elder(a, t), keeper: () => this.#keeper(a, t), watch: () => this.#watch(a, t), kin: () => this.#kin(a, t), finder: () => this.#finder(a, t) }[a.role](); // prettier-ignore
   }
   #pay(a, n = a.pay) {
     a.paid = this.w.day;
@@ -701,6 +777,87 @@ export class Troubled {
     );
     return { text, replies };
   }
+  // ---- they have found a child, and washed it
+  #finder(a, t) {
+    const { w, T } = this,
+      b = T.band(t),
+      n = this.node(t),
+      p = this.folk.person(a.who),
+      care = p?.care ?? 0.5,
+      replies = [];
+    if (!t.over && t.fact !== 'kept')
+      return {
+        text: [
+          a.cut
+            ? 'The bed is empty. The window was open. I had only closed my eyes.'
+            : `Hold the hand, will you? It runs off. It is a wild one. It said so itself, very politely.`,
+        ],
+        replies,
+      };
+    if (t.over)
+      return {
+        text: [
+          {
+            brought: a.cut ? 'Somebody came in the night and took it. I hope that it was somebody who had a right to.' : 'It is with its own people. I have the shirt here. It folds up very small.', // prettier-ignore
+            back: 'They found it, I am told. That is good. That is what one wants.',
+            returned: `I took it back myself. They stood up, all of them. I had been going to say something, and then I only gave them the shirt.`,
+            friends: `I go out there on Sundays. They have a place for me on the log. One smells of smoke for days, and I do not wash it out at once.`,
+            fetched:
+              'I woke up, and they were all at the window, quite quiet. I opened it. What else does one do?',
+            kept: `${t.name} is asleep. ${t.name} sleeps in the bed now, and not under it. Speak softly.`,
+          }[t.how] ?? 'It is over.',
+        ],
+        replies,
+      };
+    const text =
+      w.fresh || !a.told
+        ? [
+            `This one stood at the well when it got light, and was talking to the bucket. ${t.name}, it says. I have washed it. It took three buckets, and the third one was still brown.`,
+            any(['The shirt was here already. It was made for somebody, and then it was not needed.', 'It ate with both hands, and then it put its head on the table and was asleep. I have not had a head on that table for a long time.', 'I have only the one room. I had always thought that it was full.'], t.id), // prettier-ignore
+          ]
+        : [`${t.name} has asked me why the house does not go anywhere.`];
+    a.told = true;
+    replies.push(
+      [
+        '“Somebody is looking for that child.”',
+        () => {
+          if (care + (t.nudged ?? 0) > 0.55) {
+            this.#comes(t);
+            t.led = 'you';
+            t.met ??= w.day;
+            return ['I know. I heard them, last night. I thought, one more night.', `Take it. ${cap(wind(n, b))}, is it not? Take it now, before I have finished this sleeve.`]; // prettier-ignore
+          }
+          t.nudged = (t.nudged ?? 0) + 0.2;
+          return [
+            'Then they should have looked before. It has slept in a bed. Did you see how it sleeps in a bed?',
+            'I am not saying no. I am saying, not today.',
+          ];
+        },
+      ],
+      [
+        '“Come along, and see where it lives.”',
+        () => {
+          if (care + (t.nudged ?? 0) < 0.3) return ['Out there? With my shoes?'];
+          if (b.ways.guests + b.own <= -0.15)
+            return ['I went as far as the trees. Something growled, and I do not think that it was the dog.', 'You would have to talk to them first. Do they talk?']; // prettier-ignore
+          T.friends(t, 'you');
+          b.own = Math.min(1, b.own + 0.2);
+          w.like(n, 0.06);
+          return ['Now? I have nothing to bring. One cannot go to people and bring nothing.', `${a.name} takes the bread, and the shirt, and ${t.name}, and walks into the wood as if it were somebody's kitchen.`]; // prettier-ignore
+        },
+      ],
+      [
+        '“Keep it. It is warm here.”',
+        () => {
+          T.keeps(t, 'you');
+          w.like(n, 0.04);
+          bearing.of?.wicked(0.06);
+          return ['Do you think so? I did not like to think it by myself.', 'Then I shall leave the sleeves long. They grow so fast.']; // prettier-ignore
+        },
+      ],
+    );
+    return { text, replies };
+  }
   // ---- somebody is sitting up
   #watch(a, t) {
     const { w, T } = this,
@@ -825,6 +982,31 @@ export class Troubled {
     t.met ??= w.day;
     if (t.kind === 'join') return this.#bundle(t, b, first);
     if (t.over) return { text: ['It is all right now.'], replies };
+    if (t.kind === 'child') {
+      if (t.fact === 'wood') {
+        replies.push([
+          'Hold out a hand',
+          () => {
+            this.#comes(t);
+            t.led = 'you';
+            return [
+              `Your fingers are cold. The fire is ${wind(t.at, b)} of here, I think, but I am only small.`,
+            ];
+          },
+        ]);
+        return { text: [first ? 'I am not lost. I am here. It is the fire that is lost.' : 'It is still lost.', 'I went up that tree, and I saw it, and I came down, and it was gone. I have done it four times.'], replies }; // prettier-ignore
+      }
+      if (!t.wish)
+        replies.push([
+          '“Do you want to go home?”',
+          () => {
+            t.wish = true;
+            t.nudged = (t.nudged ?? 0) + 0.25;
+            return ['Yes. But the sleeve is not finished, and then somebody would be sad.', `${T.ask(t)?.name ?? 'Somebody'} has heard it, and goes on sewing, and has sewn the sleeve to the table cloth.`]; // prettier-ignore
+          },
+        ]);
+      return { text: [first ? 'There is a box here, and one gets into it, and then it is called a bed.' : 'I have been in the bed again.', 'Are they cross? I only wanted to see where the smoke goes. It does not go anywhere. It just stops.'], replies }; // prettier-ignore
+    }
     if (t.kind === 'hides') {
       const k = 4 * t.n,
         p = T.who(t),
@@ -980,6 +1162,7 @@ export class Troubled {
     const t = this.T?.of(b);
     if (!t || (b.own < -0.05 && !b.in)) return null;
     return {
+      child: `${t.name}? Is ${t.name} with you? Look behind you. Sometimes ${t.name} is behind one.`,
       lost: `Have you seen ${t.name}? No. You would have said so.`,
       raid: 'Is that food? No. It is only a bag.',
       hides: 'Somebody has been here. Smell the branch.',
@@ -991,10 +1174,12 @@ export class Troubled {
   hears() {
     const { st } = this.g;
     for (const t of this.list)
-      if (t.fact === 'hurt' && t.at && !t.over && !t.led && !t.near && D(t.at, st) < 65) {
+      if (['hurt', 'wood'].includes(t.fact) && t.at && !t.over && !t.led && !t.near && D(t.at, st) < 65) {
         t.near = true;
         this.w.hint(
-          `Somebody is whistling, ${wind(st, t.at)} of you, not very well, and always the same three notes.`,
+          t.kind === 'child'
+            ? `Somebody small is howling, ${wind(st, t.at)} of you. It is quite a good howl, and then it has to stop and sniff.`
+            : `Somebody is whistling, ${wind(st, t.at)} of you, not very well, and always the same three notes.`,
           7,
         );
       }
@@ -1008,6 +1193,7 @@ export class Troubled {
     return (
       {
         lost: t.fact === 'held' ? `They have one of ${who} on a rope in ${at}. People walk past twice.` : t.fact === 'home' ? `Somebody has come back to ${at} out of the wood. Sits on the bench, and wears a hat, and growls when the dog does.` : null, // prettier-ignore
+        child: `In ${at} there is a very small shirt on the line, and beside it a skin with ears. Nobody there has a child that size.`,
         hides:
           t.fact === 'thief' ? `${t.name} in ${at} is selling skins. ${t.name} is afraid of rabbits.` : null,
         drive: `In ${at} they are looking for somebody who would say something to ${who}. Nobody has slept enough to do it well.`,
@@ -1032,6 +1218,13 @@ export class Troubled {
             : t.met ? `${t.name}, one of ${who}, lies in the wood and cannot walk.`
             : `${t.name} has not come back to the fire of ${who}.${t.asked && t.at && t.fact === 'hurt' ? ` ${cap(wind(b, t.at))} of it, they think.` : ''}`, // prettier-ignore
         );
+      else if (t.kind === 'child')
+        l.push(
+          t.led ? `You have ${t.name} by the hand. The fire of ${who} is ${wind(this.g.st, b)} of here.`
+            : t.fact === 'kept' && (t.met || a?.met) ? `${t.name}, a child of ${who}, is in ${at}, and ${a?.name ?? 'somebody'} is sewing sleeves for it.`
+            : t.met ? `${t.name}, a child of ${who}, sits under a tree in the wood.`
+            : `${t.name}, a child of ${who}, is not where it sleeps.${t.asked ? ' There are small feet in the ash.' : ''}`, // prettier-ignore
+        );
       else if (t.kind === 'raid')
         l.push(t.heard ? `${cap(who)} are hungry, and mean to go to the barn of ${at}.` : a?.met ? `${a.name} sits up at night in ${at}, with a bell.` : `${cap(who)} are up to something.`); // prettier-ignore
       else if (t.kind === 'hides')
@@ -1049,11 +1242,14 @@ export class Troubled {
       for (const t of T.list) if (t.band === b.id && !t.over) T.end(t, 'gone');
       const m = b.men.find((m, i) => i && !m.out),
         n = T.places(b, fact === 'home' ? null : 'town')[0],
-        t = fact
-          ? m && (fact === 'hurt' || n)
-            ? T.miss(b, m, fact, fact === 'hurt' ? null : n.id)
-            : null
-          : T[kind](b);
+        t =
+          kind === 'child'
+            ? T.child(b, fact)
+            : fact
+              ? m && (fact === 'hurt' || n)
+                ? T.miss(b, m, fact, fact === 'hurt' ? null : n.id)
+                : null
+              : T[kind](b);
       if (t) return t;
     }
     return null;

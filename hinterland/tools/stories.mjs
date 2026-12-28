@@ -327,7 +327,7 @@ const open = async () => {
     window.kin = (...say) => talk(N().front(T().bands.troubles.ask(tr()).at), ...say);
     window.them = (...say) => {
       const { at, fact } = tr();
-      talk(fact === 'hurt' || fact === 'held' ? at : N().front(at), ...say);
+      talk(['hurt', 'held', 'wood', 'kept'].includes(fact) ? at : N().front(at), ...say);
     };
     // At the fire, by day, beside whoever is awake.
     window.fire = (...say) => {
@@ -928,6 +928,72 @@ const SETS = {
         kin('Let them work');
         until();
         kin();
+      },
+    },
+  },
+  'wild: a child somebody has washed': {
+    find: `band('child', 'kept')`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'handed over': () => {
+        them('want to go home');
+        kin('Somebody is looking');
+        if (!tr().led) kin('Somebody is looking');
+        lead(wolves());
+        kin();
+        fire();
+      },
+      'both of them': () => {
+        kin('Come along');
+        kin();
+        fire();
+      },
+      'the band told': () => {
+        fire('Look where');
+        kin();
+        fire('is in');
+        until();
+        kin();
+      },
+      'left there': () => {
+        kin('Keep it');
+        kin();
+        fire();
+      },
+      'taken by night, by an enemy': () => {
+        wolves().own = -0.9;
+        them();
+        game.st.T = Math.floor(game.st.T) + 0.8;
+        game.roads.advance();
+        stand(tr().at.x + 1, tr().at.z);
+        press('Take the child');
+        lead(wolves());
+        kin();
+      },
+    },
+  },
+  'wild: a child under a tree': {
+    find: `band('child', 'wood')`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'taken to the fire': () => {
+        fire('Look where');
+        them('Hold out');
+        lead(wolves());
+        fire();
+      },
+    },
+  },
+  'wild: a child nobody looked for properly': {
+    find: `band('child', 'asleep')`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'the skins lifted': () => {
+        fire('Look where');
+        fire();
       },
     },
   },

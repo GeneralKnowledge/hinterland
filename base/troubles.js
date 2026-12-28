@@ -7,12 +7,14 @@
 // Part of base/trade.js, kept with the bands in trade.s.bands.troubles, plain data. A trouble:
 //   { id, kind, band, day, until, over: the day it ended, how: which way, by: 'you' or who else, ask: the id of who asks for help over it (needs.js) }
 //   'lost'   somebody is not back: name, i (their number), fact 'late' | 'hurt' | 'held' | 'home', node (who holds them, or where home is), way, far (hurt: from the fire)
+//   'child'  one of their young is not where it sleeps: name, i, fact 'asleep' (under the skins) | 'wood' | 'kept' (node, where somebody has taken it in), way, far
 //   'raid'   they mean to take food: node. warned: how likely it is that somebody sits up for them; with: whoever plays keeps watch for them
 //   'hides'  n skins are gone: fact 'thief' | 'own', node, thief (folk.js) or name and i (one of their own)
 //   'drive'  a place wants them gone: node, why 'grain' | 'noise'
 //   'join'   somebody wants to live with them: node, who (folk.js), name, why 'hungry' | 'alone' | 'heard'
 // Ends (how): lost: 'back', 'brought', 'dead', 'home', 'freed'   raid: 'fed', 'took', 'caught', 'given'   hides: 'back', 'sold', 'given', 'found out'
-//   drive: 'moved', 'stood', 'quiet', 'peace'   join: 'went', 'stayed'   any: 'gone', when there is no such band any more
+//   child: 'back', 'brought', 'returned', 'friends', 'kept', 'fetched'   drive: 'moved', 'stood', 'quiet', 'peace'   join: 'went', 'stayed'   any: 'gone', when there is no such band any more
+// A band has friends: { node: person } where a child of theirs was looked after: they take nothing there, and nobody there wants them gone.
 import { YEAR } from './world.js';
 import { plan, number } from './campday.js';
 
@@ -53,7 +55,8 @@ export class Troubles {
     return this.bands.of(t.band);
   }
   man(t) {
-    return this.band(t)?.men.find(m => m.i === t.i) ?? null;
+    const b = this.band(t);
+    return (t.kind === 'child' ? b?.young : b?.men)?.find(m => m.i === t.i) ?? null;
   }
   who(t) {
     return this.needs?.people.person(t.who ?? t.thief) ?? null;
@@ -111,9 +114,11 @@ export class Troubles {
       lost: b.men.length > 3 ? 0.35 + (this.#winter() ? 0.3 : 0) + (robbed ? 0.3 : 0) : 0,
       raid: b.food < b.men.length * 1.5 && this.#barn(b) ? 1.3 : 0,
       hides: (b.hides ?? 0) >= 2 && town ? 0.25 + 0.25 * ways.skins : 0,
-      drive: town
-        ? (b.shuns[town.id] > this.day ? 1 : 0) + (ways.call > 0.25 && D(town, b) < 1300 ? 0.6 : 0)
-        : 0,
+      child: b.young?.some(c => !c.out) ? 0.4 : 0,
+      drive:
+        town && !b.friends?.[town.id]
+          ? (b.shuns[town.id] > this.day ? 1 : 0) + (ways.call > 0.25 && D(town, b) < 1300 ? 0.6 : 0)
+          : 0,
       join: town && b.men.length < 13 ? 0.25 + 0.4 * b.sure + s.nodes[town.id].hunger : 0,
     };
   }
@@ -121,7 +126,9 @@ export class Troubles {
     return (((this.day % YEAR) + YEAR) % YEAR) / (YEAR / 4) >= 3;
   }
   #barn(b) {
-    return this.places(b, null, 2300).find(n => this.trade.s.nodes[n.id].stock.food > 6);
+    return this.places(b, null, 2300).find(
+      n => this.trade.s.nodes[n.id].stock.food > 6 && !b.friends?.[n.id],
+    );
   }
   #new(b, kind, days, o) {
     const { s } = this.bands,
@@ -175,6 +182,26 @@ export class Troubles {
     }
     return t;
   }
+  child(b, fact) {
+    const c = this.one((b.young ?? []).filter(c => !c.out)),
+      [town] = this.places(b, 'town');
+    if (!c || (fact === 'kept' && !town)) return null;
+    fact ??= best([
+      ['asleep', 0.6 + 0.4 * this.r()],
+      ['wood', 0.4 + 0.5 * this.r()],
+      ['kept', town && D(town, b) < 1500 ? 0.4 + 0.5 * this.r() : 0],
+    ]);
+    const node = fact === 'kept' ? town.id : null,
+      t = this.#new(b, 'child', fact === 'asleep' ? 0.5 : 3, { name: c.n, i: c.i, fact, node, way: Math.round(628 * this.r()) / 100, far: 110 + Math.floor(120 * this.r()) }); // prettier-ignore
+    c.out = t.id;
+    if (node)
+      this.#asks(
+        t,
+        'finder',
+        this.folk(node).reduce((a, p) => (p.care > a.care ? p : a)),
+      );
+    return t;
+  }
   raid(b) {
     const n = this.#barn(b);
     if (!n) return null;
@@ -225,10 +252,11 @@ export class Troubles {
     }
     const b = this.band(t);
     if (!b) return this.end(t, 'gone');
-    if ((t.kind === 'lost' || t.fact === 'own') && !this.man(t)) return this.end(t, 'gone');
+    if ((['lost', 'child'].includes(t.kind) || t.fact === 'own') && !this.man(t)) return this.end(t, 'gone');
     if (t.led) return; // whoever plays has them by the arm
     ({
       lost: () => this.#isLost(t, b),
+      child: () => this.#isSmall(t, b),
       raid: () => this.#isHungry(t, b),
       hides: () => this.#areGone(t, b),
       drive: () => this.#unwanted(t, b),
@@ -254,6 +282,49 @@ export class Troubles {
       return this.end(t, 'freed', t.node);
     }
     if (t.fact === 'home' && late) return this.stays(t);
+  }
+  // A child is found, sooner or later. Where somebody has taken it in, it is for that one to say, and then for the band.
+  #isSmall(t, b) {
+    const late = this.day > t.until;
+    if (t.fact !== 'kept') {
+      if (late || (t.fact === 'wood' && this.day - t.day > 1 && this.r() < 0.5)) this.end(t, 'back');
+      return;
+    }
+    if (!late) return;
+    const p = this.who({ who: this.ask(t)?.who }),
+      N = this.trade.s.nodes[t.node];
+    if ((p?.care ?? 0.5) + 0.3 * b.ways.guests + (t.nudged ?? 0) - N.hunger * 0.4 > 0.5) {
+      b.ways.guests = clamp(b.ways.guests + 0.15, -1, 1);
+      this.#note(t, 'child returned', { by: t.node, to: b.id, name: t.name });
+      this.end(t, 'returned', t.node);
+    } else if (b.men.length > 5 && b.sure > 0.35) this.fetch(t);
+    else this.keeps(t);
+  }
+  // They go and get it themselves, at night, all of them.
+  fetch(t, by) {
+    const b = this.band(t);
+    b.ways.guests = clamp(b.ways.guests - 0.15, -1, 1);
+    this.#note(t, 'child fetched', { by: b.id, to: t.node, name: t.name });
+    this.end(t, 'fetched', by ?? b.id);
+  }
+  // It grows up in a house.
+  keeps(t, by) {
+    const b = this.band(t),
+      c = this.man(t);
+    b.young = b.young.filter(o => o !== c);
+    this.trade.s.nodes[t.node].folk += 1;
+    b.sure = clamp(b.sure - 0.08);
+    this.#note(t, 'child kept', { by: t.node, to: b.id, name: t.name });
+    this.end(t, 'kept', by);
+  }
+  // Whoever took it in comes along to the fire, and sees where it lives.
+  friends(t, by) {
+    const b = this.band(t);
+    (b.friends ??= {})[t.node] = this.ask(t)?.who ?? null;
+    delete b.shuns[t.node];
+    b.ways.guests = clamp(b.ways.guests + 0.3, -1, 1);
+    this.#note(t, 'friends', { by: t.node, to: b.id, name: this.ask(t)?.name, w: 2 });
+    this.end(t, 'friends', by);
   }
   // They did not come back alive.
   dies(t) {

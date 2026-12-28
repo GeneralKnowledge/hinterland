@@ -241,6 +241,8 @@ export function stops(g) {
           ['People of the wild: one of them has not come back', 'lost', 'hurt'],
           ['People of the wild: one of them is on a rope', 'lost', 'held'],
           ['People of the wild: one of them has gone home', 'lost', 'home'],
+          ['People of the wild: a child is missing', 'child', 'kept'],
+          ['People of the wild: a child in the wood', 'child', 'wood'],
           ['People of the wild: a hungry night', 'raid'],
           ['People of the wild: their skins are gone', 'hides'],
           ['People of the wild: a village wants them gone', 'drive'],

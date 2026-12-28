@@ -338,6 +338,7 @@ export class Wants {
         else if (o.a && !o.a.dead) this.#slain(o);
         continue;
       }
+      if (o.born) p.born = o.born; // a child, whom nobody can strike
       p.dye = id % 8;
       add(world, p, { ...(o.exact ? o.at : this.front(o.at)), gear: guard ? GEAR.spear : GEAR.none, doing: 'wait', act: o.role === 'foe' || guard ? 'idle-foldarms' : 'idle-subtle', ...o.look }); // prettier-ignore
     }

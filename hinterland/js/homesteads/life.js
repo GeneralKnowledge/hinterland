@@ -1,0 +1,446 @@
+// The families on the homesteads: who they are, what they sow and pick, eat, sell and buy, day by day, whether or not anybody looks. How many people
+// a place has, and its grain, is trade's (base/trade.js: folk, stock.food); here that number has names, houses and gardens. Whoever is born, moves
+// in, leaves or is killed there is somebody here. Nothing here is drawn, and everything it remembers is plain data in `s`.
+//
+// s: { day, seed, luck, next, job: what the traveller has said they would do, at: { [site id]: { name, purse, lord, homes: [home], you } } }
+// home: { i: which plot, line, since, built 0..1, coin, store: { crop: n }, has: [], thin, regard, folk: [{ id, name, sex, born }], beds: [{ c, g }], seen }
+// you: { i, since, till, built, wood, beds, name }: a plot the traveller rents
+import { draw, hash } from 'base/random.js';
+import { YEAR } from 'base/world.js';
+import { CROPS } from 'base/garden.js';
+import { BEDS } from '../steading.js';
+
+export const RENT = 8, // coin a year for a plot
+  WAGE = 1, // coin a day for a grown worker on an estate
+  FULL = 5.2, // people in a house before the young want one of their own
+  BUILD = 14, // days a family takes to put up a house
+  HOUSE = 12; // wood in a house, for somebody who builds it alone
+const FIRST = [
+    'Ald',
+    'Bren',
+    'Cor',
+    'Dag',
+    'Edda',
+    'Fenn',
+    'Gar',
+    'Hild',
+    'Isk',
+    'Jor',
+    'Kett',
+    'Lorn',
+    'Mard',
+    'Nev',
+    'Orr',
+    'Pell',
+    'Rusk',
+    'Sig',
+    'Tor',
+    'Wen',
+  ],
+  LAST = [
+    ['ek', 'en', 'ic', 'in', 'o', 'ric', 'ow'],
+    ['a', 'an', 'eth', 'ild', 'is', 'ra', 'wen'],
+  ],
+  LINES = [
+    'Ashdown',
+    'Barley',
+    'Birch',
+    'Brook',
+    'Cobb',
+    'Dell',
+    'Fallow',
+    'Furrow',
+    'Gale',
+    'Garth',
+    'Hale',
+    'Hay',
+    'Heath',
+    'Hollin',
+    'Kell',
+    'Lea',
+    'Marl',
+    'Mead',
+    'Oakes',
+    'Penn',
+    'Quill',
+    'Reed',
+    'Rook',
+    'Sorrel',
+    'Tarn',
+    'Thatch',
+    'Thistle',
+    'Wick',
+    'Wold',
+    'Yarrow',
+  ],
+  STEAD = ['stead', 'garth', 'croft', 'ley', 'worthy', 'ton'];
+// What coin turns into, in the order they want it, and what it changes.
+export const WANTS = [
+  { id: 'plough', name: 'a plough', cost: 18 }, // more from every bed: the strips take less of the day
+  { id: 'clothes', name: 'new clothes', cost: 12 },
+  { id: 'loom', name: 'a loom', cost: 26 },
+  { id: 'cart', name: 'a cart', cost: 34 }, // more gets to market
+]; // prettier-ignore
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const count = store => Object.values(store).reduce((a, n) => a + n, 0);
+export const season = day => (((day % YEAR) + YEAR) % YEAR) / YEAR;
+const sows = (crop, day) => {
+  const f = season(day),
+    [a, b] = CROPS[crop].sow;
+  return f >= a && f <= b;
+};
+// One day of one bed. b: { c: crop or null, g: how far along, 1 is ripe, w: watered or weeded today }
+export function grow(b, day, sky = 1) {
+  if (!b.c) return;
+  const C = CROPS[b.c],
+    cold = season(day) > 0.76;
+  if (b.g < 1) {
+    if (!cold || C.again)
+      b.g = Math.min(1, b.g + (((b.w ? 1.35 : 1) * clamp(sky, 0.5, 1.15)) / C.days) * (cold ? 0.15 : 1));
+    b.old = 0;
+  } else {
+    b.old = (b.old ?? 0) + 1;
+    if (b.old > C.keeps && !C.again) Object.assign(b, { c: null, g: 0, old: 0 }); // nobody came for it
+  }
+  b.w = 0;
+}
+// Everything that is on it, or nothing. good: how well it was looked after.
+export function pick(b, good = 1) {
+  if (!b.c || b.g < 1) return null;
+  const C = CROPS[b.c],
+    what = b.c,
+    n = Math.max(1, Math.round(C.gives * good));
+  if (C.again) Object.assign(b, { g: C.again, old: 0 });
+  else Object.assign(b, { c: null, g: 0, old: 0 });
+  return { what, n };
+}
+
+export class Farms {
+  // sites: steading.js; trade(): the Trade there is now.
+  constructor(sites, trade) {
+    Object.assign(this, { sites, trade });
+    this.site = Object.fromEntries(sites.map(o => [o.id, o]));
+  }
+  r(of) {
+    return draw(this.s, of);
+  }
+  one(of, l) {
+    return l[Math.floor(this.r(of) * l.length)];
+  }
+  // ---- beginning
+  begin(seed, day, state) {
+    const today = Math.floor(day);
+    if (state) {
+      this.s = state;
+      for (const o of this.sites) state.at[o.id] ??= this.#found(o, today);
+    } else {
+      this.s = { seed, luck: {}, next: 1, day: today - 40, at: {} };
+      for (const o of this.sites) this.s.at[o.id] = this.#found(o, today - 40);
+    }
+    this.advance(today);
+  }
+  #name(sex) {
+    return this.one('names', FIRST) + this.one('names', LAST[sex]);
+  }
+  #line(A) {
+    const free = LINES.filter(l => !A.homes.some(h => h.line === l));
+    return this.one('names', free.length ? free : LINES);
+  }
+  #person(sex, age, day) {
+    return { id: this.s.next++, name: this.#name(sex), sex, born: Math.round(day - age * YEAR) };
+  }
+  age(p) {
+    return (this.s.day - p.born) / YEAR;
+  }
+  #found(o, day) {
+    const A = { name: null, purse: o.estate ? 60 : 0, lord: null, homes: [], you: null };
+    if (o.estate) A.lord = { name: this.#name(+(this.r('names') < 0.35)), line: this.one('names', LINES) };
+    let n = this.#folk(o);
+    // Whole families to begin with: two grown and their children, now and then a parent.
+    while (n > 0 && this.#room(o, A)) {
+      const k = Math.min(n, 3 + Math.floor(3 * this.r('families')));
+      A.homes.push(
+        this.#home(
+          o,
+          A,
+          day - Math.floor(9 * YEAR * this.r('families')),
+          Math.max(1, n - k < 2 ? n : k),
+          day,
+          1,
+        ),
+      );
+      n -= Math.max(1, n - k < 2 ? n : k);
+    }
+    return A;
+  }
+  #folk(o) {
+    return Math.max(0, Math.round(this.trade()?.s.nodes[o.id]?.folk ?? 0));
+  }
+  // The next plot that nobody has. The landlord's own house stands whatever happens, and has nobody in it who works.
+  #room(o, A) {
+    return o.plots.find(p => !p.hall && !A.homes.some(h => h.i === p.i) && A.you?.i !== p.i) ?? null;
+  }
+  #home(o, A, since, n, day, built) {
+    const p = this.#room(o, A),
+      line = this.#line(A),
+      a = 22 + 22 * this.r('families'),
+      folk = [this.#person(0, a, day)];
+    if (n > 1) folk.push(this.#person(1, a - 3 + 5 * this.r('families'), day));
+    for (let k = 2; k < n; k++) folk.push(k === 4 && a < 34 ? this.#person(+(this.r('families') < 0.6), a + 27, day) : this.#person(+(this.r('families') < 0.5), Math.max(1, (a - 21) * this.r('families')), day)); // prettier-ignore
+    const h = { i: p.i, line, since, built, coin: Math.round(3 + 9 * this.r('families')), store: {}, has: [], thin: 0, regard: 0, folk, beds: BEDS.map(() => ({ c: null, g: 0 })) }; // prettier-ignore
+    // What this family has always grown, tea only where it rains, and only some.
+    const all = Object.keys(CROPS).filter(c => c !== 'tea' && (!o.dry || CROPS[c].dry));
+    h.likes = [];
+    while (h.likes.length < Math.min(4, all.length))
+      h.likes.push(...all.splice(Math.floor(this.r('families') * all.length), 1));
+    if (!o.dry && (p.i % 3 === 1 || this.r('families') < 0.15)) h.likes.unshift('tea');
+    return h;
+  }
+
+  // ---- days
+  advance(day) {
+    const to = Math.floor(day);
+    if (this.s.job && this.s.job.day < to - 2) delete this.s.job;
+    if (to - this.s.day > 400) this.s.day = to - 400;
+    while (this.s.day < to) this.#step();
+  }
+  #step() {
+    const { s } = this,
+      day = ++s.day,
+      trade = this.trade(),
+      sky = trade?.s.sky ?? 1;
+    for (const o of this.sites) {
+      const A = s.at[o.id],
+        N = trade?.s.nodes[o.id];
+      if (!N) continue;
+      this.#people(o, A, N, day);
+      if (o.estate) A.purse = Math.min(400, A.purse + 0.42 * N.folk * (N.hunger > 0.5 ? 0.3 : 1)); // the grain of the big fields is the landlord's
+      for (const h of A.homes) this.#household(o, A, h, day, sky);
+      if (A.you) this.#yours(A, day, sky);
+      if (!A.name && A.homes.filter(h => h.built >= 1).length > 4) {
+        A.name = (A.homes[0].line + STEAD[Math.floor(hash(o.k, 3, 1631) * STEAD.length)]).replace(
+          'lll',
+          'll',
+        );
+        this.note?.('became a hamlet', o, { to: o.id, name: A.name, w: 3 });
+      }
+    }
+  }
+  // Trade says how many there are. Whoever is too many or too few here comes or goes, one after another, for a reason.
+  #people(o, A, N, day) {
+    const want = this.#folk(o),
+      all = () => A.homes.reduce((n, h) => n + h.folk.length, 0);
+    let now = all();
+    if (want === 0) {
+      if (A.homes.length) A.homes = [];
+      return;
+    }
+    while (now > want) {
+      // whoever is oldest, or else a grown child who goes to look for something else
+      const h = [...A.homes].sort((x, y) => y.folk.length - x.folk.length)[0],
+        old = h.folk.find(p => this.age(p) > 62),
+        p = old ?? h.folk.find(p => this.age(p) > 16 && p !== h.folk[0]) ?? h.folk.at(-1);
+      this.#gone(A, h, p);
+      now--;
+    }
+    while (now < want) {
+      const homes = A.homes.filter(h => h.built >= 1),
+        young = homes.filter(h => h.folk.length < FULL && h.folk.some(p => p.sex === 1 && this.age(p) > 18 && this.age(p) < 42) && !h.folk.some(p => this.age(p) < 0.9)), // prettier-ignore
+        going = A.homes.find(h => h.built < 1 && h.folk.length < 4);
+      if (going) {
+        going.folk.push(this.#person(+(going.folk.length === 1), going.folk.length < 2 ? 20 + 8 * this.r('families') : 1 + 6 * this.r('families'), day)); // prettier-ignore
+      } else if (want - now > 1 && this.#room(o, A)) {
+        // more than one at once: somebody has come with a family, and begins with a peg and a string
+        const h = this.#home(o, A, day, Math.min(3, want - now), day, 0);
+        A.homes.push(h);
+        now += h.folk.length - 1;
+        this.note?.('new homestead', o, { to: o.id, name: `the ${h.line}s`, w: 2 });
+      } else if (young.length) {
+        const h = young[Math.floor(this.r('families') * young.length)],
+          p = this.#person(+(this.r('families') < 0.5), 0, day);
+        h.folk.push(p);
+        h.born = { name: p.name, day };
+      } else if (this.#room(o, A) && homes.some(h => h.folk.length > 4)) {
+        // the eldest child of a full house builds next door; the one who is counted now is whoever they married
+        const from = homes.filter(h => h.folk.length > 4).sort((x, y) => y.folk.length - x.folk.length)[0],
+          e = from.folk.slice(2).filter(p => this.age(p) > 17 && this.age(p) < 45)[0],
+          h = this.#home(o, A, day, 2, day, 0);
+        if (e) {
+          from.folk = from.folk.filter(p => p !== e);
+          h.folk = [e, this.#person(1 - e.sex, this.age(e), day)];
+          h.line = from.line;
+          h.of = from.i;
+        } else now++;
+        A.homes.push(h);
+        this.note?.('new homestead', o, { to: o.id, name: `${h.folk[0].name} ${h.line}`, w: 2 });
+      } else {
+        const h = [...A.homes].sort((x, y) => x.folk.length - y.folk.length)[0];
+        h?.folk.push(this.#person(+(this.r('families') < 0.5), 16 + 20 * this.r('families'), day));
+      }
+      if (!A.homes.length) break;
+      now++;
+    }
+  }
+  #gone(A, h, p) {
+    h.folk = h.folk.filter(q => q !== p);
+    if (h.folk.length) return;
+    A.homes = A.homes.filter(q => q !== h);
+  }
+  hands(h) {
+    return h.folk.filter(p => this.age(p) > 12 && this.age(p) < 68).length;
+  }
+  #household(o, A, h, day, sky) {
+    if (h.built < 1) {
+      h.built = Math.min(1, h.built + 1 / BUILD);
+      if (h.built > 0.995) {
+        h.built = 1;
+        h.since = day;
+      }
+    }
+    const hands = this.hands(h),
+      beds = o.estate ? h.beds.slice(0, 3) : h.beds, // whoever works for somebody else has less ground of their own
+      good = (h.has.includes('plough') ? 1.15 : 1) * clamp(0.6 + 0.2 * hands, 0.6, 1.1);
+    let work = hands;
+    for (const [i, b] of beds.entries()) {
+      grow(b, day, sky);
+      if (work > 0 && b.c && b.g >= 1 && ((b.old ?? 0) > 1 + (i % 3) || CROPS[b.c].again)) {
+        const got = pick(b, good);
+        h.store[got.what] = (h.store[got.what] ?? 0) + got.n;
+        work--;
+      } else if (work > 0 && !b.c && h.built > 0.6 && this.r('sowing') < 0.4) {
+        const can = h.likes.filter(c => sows(c, day)),
+          tea = can.includes('tea') && !h.beds.some(q => q.c === 'tea');
+        if (can.length) {
+          b.c = tea ? 'tea' : can.filter(c => c !== 'tea').sort((x, y) => beds.filter(q => q.c === x).length - beds.filter(q => q.c === y).length)[0] ?? can[0]; // prettier-ignore
+          b.g = 0;
+          work--;
+        }
+      }
+    }
+    // They eat bread every day, which is trade's; beside it whatever there is most of. A day without only makes them thin.
+    let hunger = h.folk.length * 0.35;
+    for (const c of Object.keys(h.store)
+      .filter(c => CROPS[c].feeds)
+      .sort((x, y) => h.store[y] - h.store[x])) {
+      const n = Math.min(h.store[c], Math.ceil(hunger / CROPS[c].feeds));
+      if (hunger <= 0) break;
+      h.store[c] -= n;
+      hunger -= n * CROPS[c].feeds;
+      if (!h.store[c]) delete h.store[c];
+    }
+    h.thin = clamp(h.thin + (hunger > 0 ? 0.03 : -0.15), 0, 1);
+    if (o.estate) {
+      const pay = Math.min(A.purse, WAGE * 0.5 * hands);
+      A.purse -= pay;
+      h.coin += pay;
+    }
+    if (this.sells(h, day)) this.#market(o, h);
+    const want = WANTS.find(w => !h.has.includes(w.id));
+    if (want && h.coin >= want.cost + 4) {
+      h.coin -= want.cost;
+      h.has.push(want.id);
+      h.bought = { what: want.name, day };
+    } else if (!want && h.coin > 60) h.coin -= 1; // whoever has everything lives a little better
+  }
+  // Every fifth day somebody of each house walks to town with a basket.
+  sells(h, day) {
+    return h.built >= 1 && (Math.floor(day) + h.i * 2) % 5 === 0;
+  }
+  spare(h, c) {
+    const keep = CROPS[c].feeds ? Math.ceil((h.folk.length * 1.2) / CROPS[c].feeds) : 1;
+    return Math.max(0, Math.floor((h.store[c] ?? 0) - keep));
+  }
+  #market(o, h) {
+    let room = h.has.includes('cart') ? 40 : 16;
+    h.sold = {};
+    for (const c in h.store) {
+      const n = Math.min(room, this.spare(h, c));
+      if (n < 1) continue;
+      room -= n;
+      this.#take(h, c, n);
+      h.sold[c] = n;
+      h.coin += Math.round(n * CROPS[c].coin * 0.8 * 2) / 2;
+      this.onSold?.(o.node.to, c, n);
+    }
+  }
+  #take(h, c, n) {
+    h.store[c] -= n;
+    if (h.store[c] <= 0) delete h.store[c];
+  }
+  #yours(A, day, sky) {
+    const { you } = A;
+    for (const b of you.beds) grow(b, day, sky);
+    if (day >= you.till) {
+      A.you = null;
+      this.onEnd?.(you);
+    }
+  }
+
+  // ---- for anybody else
+  home(o, i) {
+    return this.s.at[o.id]?.homes.find(h => h.i === i) ?? null;
+  }
+  // Somebody was killed. Trade has already counted one less.
+  killed(o, id) {
+    const A = this.s.at[o.id];
+    for (const h of A.homes) {
+      const p = h.folk.find(q => q.id === id);
+      if (!p) continue;
+      for (const q of A.homes) q.regard = -1;
+      this.#gone(A, h, p);
+      return p;
+    }
+    return null;
+  }
+  // Homesteads with something in store, the nearest first: { id, name, x, z, n, cost }.
+  has(what, near) {
+    const l = [];
+    for (const o of this.sites)
+      for (const h of this.s.at[o.id].homes) {
+        const n = this.spare(h, what);
+        if (n < 1) continue;
+        const p = o.plots[h.i];
+        l.push({ id: `${o.id}/${h.i}`, name: `the ${h.line}s`, x: p.x, z: p.z, n, cost: CROPS[what].coin, d: near ? Math.hypot(p.x - near.x, p.z - near.z) : 0 }); // prettier-ignore
+      }
+    return l.sort((a, b) => a.d - b.d);
+  }
+  #of(id) {
+    const [, site, i] = /^(.*)\/(\d+)$/.exec(id) ?? [];
+    return this.s.at[site]?.homes.find(h => h.i === +i) ?? null;
+  }
+  take(id, what, n = 1) {
+    const h = this.#of(id);
+    n = Math.min(n, Math.floor(h?.store[what] ?? 0));
+    if (n > 0) this.#take(h, what, n);
+    return n;
+  }
+  give(id, what, n = 1) {
+    const h = this.#of(id);
+    if (!h) return 0;
+    if (what === 'coin') h.coin += n;
+    else h.store[what] = (h.store[what] ?? 0) + n;
+    return n;
+  }
+  // How many of each a place brings to market in a day, about: for trade.needs.
+  makes(node) {
+    const A = this.s.at[node.id];
+    if (!A) return null;
+    const l = {};
+    for (const h of A.homes)
+      for (const b of h.beds) if (b.c) l[b.c] = (l[b.c] ?? 0) + CROPS[b.c].gives / CROPS[b.c].days;
+    return l;
+  }
+  rent(o) {
+    const A = this.s.at[o.id],
+      p = this.#room(o, A);
+    if (!p || A.you) return null;
+    return (A.you = {
+      i: p.i,
+      since: this.s.day,
+      till: this.s.day + YEAR,
+      built: 0,
+      wood: 0,
+      beds: BEDS.map(() => ({ c: null, g: 0 })),
+    });
+  }
+}

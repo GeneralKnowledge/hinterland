@@ -27,8 +27,8 @@ export const fresh = () => ({
   fame: {},
   evil: 0,
   cityDead: {},
-  bag: { food: 0, wood: 0, coin: 0 },
   kit: {}, // what has been made with a knife, to set or to keep: js/traps.js
+  bag: { food: 0, wood: 0, coin: 0, goods: {} }, // goods: { tea: 2, ... }, by the names in base/garden.js and base/needs.js
   book: {}, // what base/ledger.js keeps
   life: null, // whose life it is, and how it stands: js/life.js
   task: null,
@@ -69,7 +69,7 @@ export function restore(st, saved) {
 
 // ---- how a game is written down. Whenever that changes: VERSION one up, one more step at the end of STEPS, and a test in tests/state.test.mjs
 // that an older game is still taken up. base/keep.js counts the steps through.
-export const VERSION = 3;
+export const VERSION = 4;
 export const STEPS = [
   // 0, everything before 28 December 2026
   s => {
@@ -87,6 +87,11 @@ export const STEPS = [
   // 2, when everybody was nobody in particular
   s => {
     s.life = null;
+    return s;
+  },
+  // 3, when nobody grew anything but corn
+  s => {
+    s.bag = { food: 0, wood: 0, coin: 0, ...s.bag, goods: s.bag?.goods ?? {} };
     return s;
   },
 ];

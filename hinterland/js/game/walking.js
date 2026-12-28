@@ -155,7 +155,7 @@ export function walking(g) {
         ) > 0.8;
     }
     one.mesh.visible = stage.bodySeen;
-    if (inside()) g.fight.carry(dt);
+    if (inside()) g.fight.idle(dt);
     else g.fight.update(dt);
     U.uMan.value.set(st.x - eye.x, st.y - eye.y, st.z - eye.z, stage.bodySeen && !aloft ? 1 : 0);
   }

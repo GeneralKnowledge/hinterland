@@ -44,8 +44,21 @@ export function menu(g) {
     sound: sane,
     title: 'Hinterland',
     line: 'Every road you have not taken starts here.',
+    fixed: true,
     touchHow:
-      'Left thumb walks, and further out goes faster. Right thumb looks. Tap the left side twice to keep walking. Stop beside people and they may talk. Strike when you have to. Hold Rest and time passes.',
+      'The stick on the left walks; push it past its edge to run, tap it twice to keep walking. Drag anywhere else to look. Strike turns you to whoever means you harm. Stop beside people and they may talk. Hold Rest and time passes.',
+    padHow:
+      'Left stick walks, right stick looks, the left trigger hurries. X or the right trigger strikes. A takes or does what is offered, Y builds. Hold B to rest. Press the right stick to change the view. View is the map, Menu pauses, and up on the cross flies.',
+    pad: {
+      hurry: [6],
+      toggle: 10,
+      rest: 1,
+      press: {
+        8: () => shell.aside(g.chart),
+        11: () => view(!st.first),
+        12: () => (flight.on ? g.down() : up()),
+      },
+    },
     keysHow:
       'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes. T takes what lies at your feet. V changes the view, M is the map and G flies. Hold R to rest while time passes. Escape pauses.',
     look: (dx, dy) => {
@@ -61,9 +74,9 @@ export function menu(g) {
     report: () => stage.report(),
     test: Friends.wanted() ? undefined : () => g.tester,
     acts: [
-      { id: 'strike', label: 'Strike', key: 'KeyE', click: true, press: () => fight.strike() },
-      { id: 'take', label: 'Take', key: 'KeyT', hidden: true, press: g.pick },
-      { id: 'make', label: 'Build', key: 'KeyB', hidden: true, press: g.make },
+      { id: 'strike', label: 'Strike', key: 'KeyE', click: true, pad: [2, 7], press: () => fight.strike() },
+      { id: 'take', label: 'Take', key: 'KeyT', pad: [0], hidden: true, press: g.pick },
+      { id: 'make', label: 'Build', key: 'KeyB', pad: [3], hidden: true, press: g.make },
     ],
     extras: [
       {

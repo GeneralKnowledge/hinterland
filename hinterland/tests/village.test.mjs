@@ -150,7 +150,10 @@ test('a kindness is remembered, a loan is paid back or held against one, and coi
   assert.ok(f > 0.1);
   g.go(60);
   assert.ok(L.feel(lender.id, L.you) < f, 'the rest was never paid');
-  assert.equal(v.pay(lender.id, 'coin', 40), 6);
+  // the six that were left, and what somebody who does not pay may be fined on top (lives/law.js)
+  const due = L.owed(lender.id).reduce((n, d) => n + d.n - d.paid, 0);
+  assert.ok(due >= 6 && due <= 20, `${due}`);
+  assert.equal(v.pay(lender.id, 'coin', 40), due);
   assert.equal(L.coin(), L.rest.coin);
   assert.deepEqual(check(v.b.w), []);
 });

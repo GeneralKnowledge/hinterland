@@ -132,8 +132,9 @@ export class Wayfarers extends Part {
         this.onBroken?.(gang);
       }
     };
-    t.onWanted = (side, by, W) => {
+    t.onWanted = (side, by, W, w, e) => {
       if (by !== 'you') return;
+      this.g.law?.heard(side, w, e);
       const r = t.rank(W.heat),
         k = (this.told ??= {});
       if (r > (k[side] ?? -1))
@@ -344,6 +345,7 @@ export class Wayfarers extends Part {
     }
     this.#lurkers(put, day);
     this.g.wild?.show(add, day);
+    this.g.outcasts?.show(add, day);
     this.onShow?.(add, day);
   }
   // The deep forest, away from any road: people nobody has heard of, who hear somebody coming and are behind the trees by then. Which squares they
@@ -457,7 +459,7 @@ export class Wayfarers extends Part {
           done: 1,
           hoard: Object.values(g.hoard ?? {}).reduce((a, v) => a + v, 0),
         });
-    return this.g.wild ? l.concat(this.g.wild.standing(at)) : l;
+    return l.concat(this.g.wild?.standing(at) ?? [], this.g.outcasts?.standing(at) ?? []);
   }
   #wreck(x, z, load, p) {
     const { g } = this;

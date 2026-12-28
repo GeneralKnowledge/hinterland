@@ -81,6 +81,8 @@ export function pages(g) {
       if (land.length) l.push({ head: 'On the land' }, ...land.map(text => ({ text })));
       const asked = errands.notes();
       if (asked.length) l.push({ head: 'What you have been asked' }, ...asked.map(text => ({ text })));
+      const law = g.law.notes();
+      if (law.length) l.push({ head: 'What is held against you' }, ...law);
       const wild = g.wild.notes();
       if (wild.length) l.push({ head: 'People of the wild' }, ...wild);
       l.push({ head: 'Who thinks what of you' });
@@ -122,6 +124,8 @@ export function pages(g) {
           kind: [
             'war',
             'peace',
+            'judged',
+            'let back',
             'taken',
             'crowned',
             'slain',

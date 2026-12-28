@@ -371,6 +371,7 @@ export class Healing {
     if (L.feel(sim.id, L.you) > 0.1 && w)
       l.push({ head: 'Why they live here' }, { text: {
         grief: `${lost ? `${name(lost)} lay ill, and` : 'One of mine lay ill, and'} nobody knew what to do. I did not either. Now I do, a little.`,
+        banished: 'They sent me away, down there. In front of everybody. Now some of the same people come up here after dark, and call me by my name.',
         shunned: 'They had begun to stop talking when I came in. Out here nobody stops talking.',
         quiet: 'I like people. I like them one at a time.',
       }[w.more.reason] }); // prettier-ignore

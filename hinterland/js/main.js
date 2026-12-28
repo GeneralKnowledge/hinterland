@@ -57,6 +57,8 @@ import { menu } from './game/menu.js';
 import { pages } from './game/pages.js';
 import { news } from './game/news.js';
 import { Wild } from './wild.js';
+import { Law } from './law.js';
+import { Outcasts } from './outcasts.js';
 import { saving } from './game/saving.js';
 
 // ------------------------------------------------------------------ the traveller, the ground and the sky
@@ -177,6 +179,8 @@ join(g, { inn: inn(g), stables: { pens: () => g.cities.flatMap(c => c.places.pen
 join(g, pages(g));
 join(g, { life: new Life(g) });
 join(g, { wild: new Wild(g) });
+join(g, { outcasts: new Outcasts(g) }); // those who were sent away, at their fires
+join(g, { law: new Law(g) }); // what is known against the traveller, and what is done about it
 news(g);
 join(g, saving(g));
 // Others who are playing, where a server gave out this page (server/server.mjs); otherwise null.

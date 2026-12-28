@@ -106,6 +106,16 @@ An ordinary community in which exceptional things matter, not a peaceful one (Re
 
 The sixth is the narrowest: 20 worlds alone may fall below half, because one crooked town has many quarrels.
 
+## Those who will not stop
+
+`law.js`, only where `L.law.begin([names of other towns])` was called (the game does; the sixty were measured without it). The rules themselves are pure and in `base/law.js`,
+where the cities use them too: what each crime weighs, how earlier verdicts fade over three years, and from which sum somebody is warned, fined, shamed or banished. How hard
+the judge is and what they feel for whoever stands there moves the sum. Only what somebody saw, was told or worked out can be brought, so the wrong one is judged at times.
+Whoever is sent away lives at a fire in the wood (`rest.law.camps`; `L.law.site` may choose where) from what they catch, or in the healer's hut if it is empty and they are of that
+kind. Kin bring food, some steal at night, and now and then somebody comes who was sent away from another town, or goes on. The way back is counted in days: staying away, paying,
+kindness, people who speak for them, and making it up to those they wronged. `stands(p)` says how it stands, `asks(p)` is asking. For others: `offence(p, kind, why, by)`.
+`node lives/tools/outcasts.mjs 1 20 6` counts verdicts, `... tell 7 6` tells one village. In 20 villages over six years each: about 10 warned, 4 fined, 2 shamed, 1 sent away.
+
 ## Somebody who heals
 
 `healer.js`, only where `L.healer.begin([x, z])` was called (the game does; the sixty were measured without it). When there is no healer, somebody who is free to go and has

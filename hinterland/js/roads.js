@@ -1,12 +1,16 @@
 // The setting for trade (base/trade.js): which villages, farms and cities there are round the two great cities, and the roads that join them,
 // made into one net out of the roads each land has for itself.
-import { CITIES, LAKE, shares, ERG, WEALD } from './lands.js'; // first, because it tells the lands where they lie
+import { CITIES, LAKE, shares, ERG, ASHLAR, WEALD } from './lands.js'; // first, because it tells the lands where they lie
 import { hash } from 'base/random.js';
 import { realm, realmsNear } from 'ashlar/js/realm.js';
 import { shire, shiresNear, meresNear, brook } from 'weald/js/shire.js';
+import { waysNear as woodWays } from 'weald/js/land.js';
+import { waysNear as sandWays } from 'ashlar/js/land.js';
+import { sites as ruins } from 'valley/js/land.js';
 import { setting as vale, homes as villages } from 'valley/js/folk.js';
 import { sample, out, water, home } from './map.js';
 import { settle, sites } from './steading.js';
+import { loneNear } from './lone.js';
 
 const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
   NAMES = [
@@ -283,11 +287,20 @@ function draw() {
     if (shares(x, z)[WEALD] > 0.5 && out.hue < 0.55) continue;
     lairs.push([Math.round(x), Math.round(z)]);
   }
+  // Ways that were there before the farms: the forest's own tracks, the desert's, and the trail to a hut in the trees.
+  const trail = o => (o.trail ?? []).slice(1).map((p, i) => [...o.trail[i], ...p]);
+  const paths = (x, z, r) => {
+    const w = [...shares(x, z)];
+    return [...loneNear(x, z, 460).flatMap(trail), ...(w[WEALD] > 0 ? woodWays(x, z, r) : []), ...(w[ASHLAR] > 0 ? sandWays(x, z, r).filter(s => !s[7]) : [])]; // prettier-ignore
+  };
+  // How far it is to the nearest of the valley's ruins: its aqueduct goes right across.
+  const old = (x, z) =>
+    Math.min(...ruins.map(s => (s.type === 'aqueduct' ? Math.max(Math.abs(z - s.z) - 7, Math.abs(x - s.x) - 420) : Math.hypot(x - s.x, z - s.z) - 0.6 * s.clear))); // prettier-ignore
   // Every farm is a few homesteads, or one landlord's estate: at most one to a town, and not everywhere.
   settle(
     nodes.filter(n => n.kind === 'farm'),
     kept,
-    { ground: sample, water },
+    { ground: sample, water, old, paths },
     n => ESTATES.includes(n.id),
     towns,
   );

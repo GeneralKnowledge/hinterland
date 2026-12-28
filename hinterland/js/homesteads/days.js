@@ -3,60 +3,15 @@
 //   place: { t: when they set off, p: [x, z], act, yaw, gear, in: indoors }
 import { GEAR } from 'base/crowd.js';
 import { hash, lerp } from 'base/random.js';
-import { BEDS, PEN, inside, turn } from '../steading.js';
+import { BEDS, PEN, turn } from '../steading.js';
+import { place, BLUNT } from 'base/strips.js';
+import { way, WELL } from './bounds.js';
 import { task, WORK } from 'base/fieldwork.js';
 import { season } from './life.js';
-import { WELL } from './look.js';
 
 const WALK = 1.25,
   D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const door = p => turn(p, (p.seed - 0.5) * p.w * 0.35, -p.d / 2 - 0.5),
-  front = p => turn(p, 0, -Math.max(p.d / 2 + 2.6, Math.hypot(p.w, p.d) / 2 + 0.9));
-// The way from one place to another without going through anybody's house or garden: round the house's own corner, and round other homesteads.
-// p, q: whose ground each is on, or none.
-function route(o, a, p, b, q) {
-  const kind = (r, x) => {
-      const [u, v] = inside(o, r, ...x);
-      return v > r.d / 2 + 0.3 ? 2 : v > -r.d / 2 - 0.3 && Math.abs(u) > r.w / 2 ? Math.sign(u) : 0; // behind it, to one side, before it
-    },
-    out = (r, x) => {
-      const k = kind(r, x),
-        corner = (e, v) => turn(r, e * (r.w / 2 + 1.2), v);
-      return k === 2
-        ? [corner(1, r.d / 2 + 0.9), corner(1, -r.d / 2 - 1)]
-        : k
-          ? [corner(k, -r.d / 2 - 1)]
-          : [];
-    };
-  if (p && p === q) return kind(p, a) === kind(p, b) ? [a, b] : [a, ...out(p, a), ...out(p, b).reverse(), b];
-  const l = [a];
-  if (p) l.push(...out(p, a), front(p));
-  const to = q ? front(q) : b;
-  l.push(...past(o, l.at(-1), to, p, q, 4), to);
-  if (q) l.push(...out(q, b).reverse(), b);
-  return l;
-}
-// The steps aside between two places: round whatever homestead lies in the way, and then the same again for each half.
-function past(o, a, b, p, q, deep) {
-  const len = D(a, b);
-  if (!deep || len < 0.5) return [];
-  const [ux, uz] = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
-  let worst = null;
-  for (const r of o.plots) {
-    const own = r === p || r === q,
-      [cx, cz] = own ? [r.x, r.z] : [r.mx, r.mz],
-      R = own ? Math.hypot(r.w, r.d) / 2 + 0.3 : 9,
-      u = (cx - a[0]) * ux + (cz - a[1]) * uz;
-    if (u < 0.3 || u > len - 0.3) continue;
-    const off = (cz - a[1]) * ux - (cx - a[0]) * uz;
-    if (Math.abs(off) < R && (!worst || R - Math.abs(off) > worst.in))
-      worst = { in: R - Math.abs(off), cx, cz, s: off > 0 ? 1 : -1, R };
-  }
-  if (!worst) return [];
-  const { cx, cz, s, R } = worst,
-    c = [cx + uz * s * (R + 0.7), cz - ux * s * (R + 0.7)];
-  return [...past(o, a, c, p, q, deep - 1), c, ...past(o, c, b, p, q, deep - 1)];
-}
+const door = p => turn(p, (p.seed - 0.5) * p.w * 0.35, -p.d / 2 - 0.5);
 const long = l => l.reduce((v, q, i) => v + (i ? D(q, l[i - 1]) : 0), 0);
 export function along(l, m) {
   for (let i = 1; i < l.length; i++) {
@@ -146,8 +101,9 @@ export class Days {
           const F = fields[(o.estate ? Math.floor(3 * r(100 + (i >> 1))) : h.i) % fields.length],
             job = task(o, F, date, r(120 + i)),
             u = job ? job.u + (r(130 + i) - 0.5) * (job.wide - 1.4) : 0,
-            z = (r(140 + i) - 0.5) * 1.8 * F.d,
-            w = [o.x + F.x + u * F.c + z * F.s, o.z + F.z - u * F.s + z * F.c];
+            z = (r(140 + i) - 0.5) * 1.8 * Math.min(F.d, F.d + F.w - Math.abs(u) - BLUNT - 1.5),
+            q = place(F, u, z),
+            w = [o.x + F.x + q[0], o.z + F.z + q[1]];
           if (job) {
             add(t, w, null, { act: WORK[job.work][i % WORK[job.work].length], yaw: F.yaw + (r(160 + i) < 0.5 ? 0 : Math.PI), gear: ['weed', 'glean'].includes(job.work) ? GEAR.none : GEAR.tool }); // prettier-ignore
             done = true;
@@ -187,7 +143,7 @@ export class Days {
     let free = -1;
     for (const [i, e] of l.entries()) {
       const w = l[i - 1];
-      e.l = !w ? [e.p] : e.way > 0 ? [...route(o, w.p, w.on, o.way[0], null), ...o.way.slice(1), e.p] : e.way < 0 ? [w.p, ...[...o.way].reverse(), e.p] : route(o, w.p, w.on, e.p, e.on); // prettier-ignore
+      e.l = !w ? [e.p] : e.way > 0 ? [...way(o, w.p, o.way[0]), ...o.way.slice(1), e.p] : e.way < 0 ? [w.p, ...[...o.way].reverse(), e.p] : way(o, w.p, e.p); // prettier-ignore
       e.long = long(e.l);
       e.speed = WALK * (e.fast ? 1.9 : 1);
       e.from = Math.max(e.t, free);

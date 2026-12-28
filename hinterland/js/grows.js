@@ -3,6 +3,9 @@ import { KINDS as VALE, Grove } from 'base/trees.js';
 import { hash } from 'base/random.js';
 import { plant as vale, growing as meadow } from 'valley/js/grows.js';
 import { plant as wood, elders, growing as floor, KINDS as WOOD } from 'weald/js/grows.js';
+import { near } from './steading.js';
+import { yards } from './homesteads/yard.js';
+import { sample } from './map.js';
 import { shares, VERDURE, WEALD } from './lands.js';
 
 const N = VALE.length;
@@ -17,7 +20,18 @@ function plant(x, z, a, b) {
   if (t) t.kind += N;
   return t;
 }
-const old = (x, z, size) => {
+// Trees that people left standing, or planted, along the boundaries of their gardens and fields: oaks and birches kept low in the forest, willows in the vale.
+const rows = (x, z, size) =>
+  near(x, z, size).flatMap(
+    o =>
+    o.dry
+      ? []
+      : yards(o)
+          .trees.filter(t => t.x >= x && t.x < x + size && t.z >= z && t.z < z + size)
+          .map(t => ({ x: t.x, z: t.z, y: sample(t.x, t.z), s: t.s * 1.05, kind: o.node.land === 'wood' ? N + (t.seed < 0.6 ? 0 : 3) : t.seed < 0.45 ? 3 : 0, row: true })), // prettier-ignore
+  );
+const old = (x, z, size) => [...rows(x, z, size), ...elder(x, z, size)];
+const elder = (x, z, size) => {
   const w = shares(x + size / 2, z + size / 2);
   return w[WEALD] > 0.5
     ? elders(x, z, size)

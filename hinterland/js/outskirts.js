@@ -9,7 +9,7 @@ import { Things } from 'base/things.js';
 import { KINDS, household, yard } from 'base/goods.js';
 import { crooked, rough } from 'base/handmade.js';
 import { fisherman, hunter, healer, boat } from 'base/cabins.js';
-import { burner, mill, sails, HUB } from 'base/oldways.js';
+import { burner, mill, sails, HUB, watermill, waterwheel, WHEEL } from 'base/oldways.js';
 import { TOUCH } from 'base/stage.js';
 import { turn } from 'base/fieldwork.js';
 import { hash, smooth, lerp } from 'base/random.js';
@@ -21,7 +21,9 @@ import { shiresNear } from 'weald/js/shire.js';
 import { lived } from 'valley/js/land.js';
 import { shares, ERG, ASHLAR, VERDURE, WEALD, RING } from './lands.js';
 import { sample, out, water, linkRoad, linkWays } from './map.js';
+import { Water } from 'base/water.js';
 import { loneNear } from './lone.js';
+import { edge, place, GATE, FACE } from './millpond.js';
 import { Loners } from './loners.js';
 import { Habitats } from './habitats.js';
 import { OverWater } from './overwater.js';
@@ -244,7 +246,10 @@ export class Outskirts extends Part {
     this.yards = new Map();
     this.looking = 0;
     this.boats = this.#boats(9);
-    this.vanes = this.#vanes(3);
+    this.vanes = this.#vanes(3, sails);
+    this.wheels = this.#vanes(2, waterwheel);
+    this.water = new Water(stage);
+    this.water.trees.value.set(0.5, 0);
     this.commons = new Commons(g, this);
     this.loners = new Loners(g, this, day);
     this.people = this.loners.people;
@@ -279,13 +284,13 @@ export class Outskirts extends Part {
       return { at, on };
     });
   }
-  // The sails of the nearest windmills, which go round as the wind is.
-  #vanes(n) {
+  // What goes round on the nearest mills: sails as the wind is, and wheels while their gate is up.
+  #vanes(n, draw) {
     this.turned = 0;
     return Array.from({ length: n }, (_, k) => {
       const b = new Mason(0.3 + 0.1 * k),
         at = { x: 0, y: -999, z: 0 };
-      sails(b, k);
+      draw(b, k);
       const m = new THREE.Mesh(b.geometry(), this.homes.mat);
       m.visible = false;
       m.renderOrder = 1;
@@ -294,7 +299,7 @@ export class Outskirts extends Part {
       return { at, m };
     });
   }
-  #turn(dt, all) {
+  #turn(dt, day, all) {
     const w = this.g.skies?.now.wind ?? 0.5,
       l = all.filter(e => e.o.kind === 'mill');
     this.turned += dt * (0.12 + 0.95 * w);
@@ -305,6 +310,21 @@ export class Outskirts extends Part {
       [at.x, at.z] = e.to(HUB[0], HUB[2] - 0.35);
       at.y = e.o.y + HUB[1];
       m.rotation.set(0, e.o.yaw, -this.turned + e.o.k);
+    });
+    const { eye } = this;
+    this.wheels.forEach(({ at, m }, i) => {
+      const e = all.filter(e => e.o.kind === 'wheel')[i];
+      m.visible = !!e && Math.hypot(e.o.x - eye.x, e.o.z - eye.z) < 260;
+      if (!m.visible) return (at.y = -999);
+      const { o } = e,
+        open = this.loners.grinds(e, day);
+      [at.x, at.z] = e.to(o.up * WHEEL.x, WHEEL.z);
+      at.y = o.tail + 1.5;
+      // it takes a while to get going, and to stop
+      e.speed = lerp(e.speed ?? (open ? 1 : 0), open ? 1 : 0, 1 - Math.exp(-dt * 0.5));
+      e.turned = (e.turned ?? o.k) + dt * 0.95 * e.speed;
+      for (const w of e.wet.wheel) w.object.visible = open;
+      m.rotation.set(0, o.yaw, -o.up * e.turned);
     });
   }
   #build(o) {
@@ -327,7 +347,10 @@ export class Outskirts extends Part {
       e.end = crooked(b, own, q => fisherman(q, { g, shore: o.shore, level: o.level - o.y, k: o.k }));
     else if (o.kind === 'mill')
       e.stack = mill(b, { g, k: o.k }); // its sails turn round a middle that has to stay where it is
-    else
+    else if (o.kind === 'wheel') {
+      e.stack = watermill(b, { g, k: o.k, up: o.up, level: o.level - o.y, tail: o.tail - o.y }); // nor may its wheel
+      e.wet = this.#pond(o);
+    } else
       e.stack = crooked(b, own, q => (({ heal: healer, coal: burner })[o.kind] ?? hunter)(q, { g, k: o.k }));
     e.to = (x, z) => [o.x + x * c + z * s, o.z - x * s + z * c];
     e.from = (x, z) => [(x - o.x) * c - (z - o.z) * s, (x - o.x) * s + (z - o.z) * c];
@@ -337,6 +360,63 @@ export class Outskirts extends Part {
     };
     this.homes.thing(o.id, o, b, { reach: 24 });
     return e;
+  }
+  // The pond of a watermill, what goes over the boards, and what goes down the trough to the wheel as long as that gate is open.
+  #pond(o) {
+    const { water } = this,
+      { level: y, tail } = o,
+      flow = { dx: -o.ux, dz: -o.uz },
+      row = (s, t, half, h, speed, white = 0) => {
+        const [x, z] = place(o, s, t);
+        return { x, z, y: () => h, half, ...flow, speed, white: () => white };
+      },
+      mid = [Math.min(15, o.long * 0.5), o.lean * 0.6],
+      [mx, mz] = place(o, ...mid),
+      [a, b] = GATE,
+      over = (from, to, s, h, drop, reach) =>
+        water.fall(
+          Array.from({ length: 7 }, (_, i) => {
+            const [x, z] = place(o, s, lerp(from, to, i / 6));
+            return [x, h, z];
+          }),
+          drop,
+          [-o.ux, -o.uz],
+          reach,
+          0.75,
+          0.3 + 0.4 * hash(o.k, 3, 1511),
+        ),
+      wheel = b - 0.45 - 0.5; // the middle of the trough
+    const pond = water.disc(
+      mx,
+      y,
+      mz,
+      q => {
+        const c = Math.cos(q),
+          s = Math.sin(q);
+        let r = 1;
+        while (r < 60 && edge(o, mx + c * r, mz + s * r) < 0.75) r += 0.5;
+        return r;
+      },
+      undefined,
+      6,
+    );
+    const lip = [2.6, 1, -0.4, FACE - 0.06].map(s => row(s, (a + b) / 2, (b - a) / 2, y + 0.012, 0.9 - 0.2 * s, s < 0 ? 0.25 : 0)); // prettier-ignore
+    const trough = [FACE - 0.05, -1.8, -2.5].map(s => row(s, wheel, 0.46, y - 0.14, 2.2, 0.35));
+    return {
+      all: [pond, water.ribbon(lip, 5, 0), over(a, b - 1.15, FACE - 0.08, y + 0.01, y - tail, 0.55)],
+      wheel: [
+        water.ribbon(trough, 3, 0),
+        over(wheel - 0.44, wheel + 0.44, -2.5, y - 0.14, y - tail - 0.1, 0.3),
+      ],
+    };
+  }
+  // Water that can be heard, for hearing.js.
+  spots() {
+    const l = [];
+    for (const { o, wet } of this.lone.values())
+      if (wet && Math.hypot(o.cx - this.eye.x, o.cz - this.eye.z) < 90)
+        l.push({ kind: 'fall', x: o.cx, y: o.tail, z: o.cz, loud: 0.42, near: 9 });
+    return l;
   }
   // The yard of a village: something against the walls of most of its houses, and something in the open between them.
   #yard(h) {
@@ -382,6 +462,10 @@ export class Outskirts extends Part {
     for (const [id, e] of lone)
       if (!keep.has(id) && Math.hypot(e.o.x - eye.x, e.o.z - eye.z) > SEEN + 60) {
         homes.drop(id);
+        for (const w of e.wet ? [...e.wet.all, ...e.wet.wheel] : []) {
+          this.stage.take(w);
+          w.object.geometry.dispose();
+        }
         lone.delete(id);
       }
     for (const o of near)
@@ -517,7 +601,7 @@ export class Outskirts extends Part {
         (a, b) => Math.hypot(a.o.x - eye.x, a.o.z - eye.z) - Math.hypot(b.o.x - eye.x, b.o.z - eye.z),
       );
     this.near4 = all.filter(e => (e.end ?? e.stack).pipe).slice(0, 4);
-    this.#turn(dt, all);
+    this.#turn(dt, day, all);
     this.commons.update(dt, day);
     let n = 0;
     const show = (x, z, y, yaw, kind, k) => {

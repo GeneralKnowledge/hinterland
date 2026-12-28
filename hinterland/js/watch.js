@@ -201,6 +201,15 @@ export class Watch {
     st.night = null;
     for (const p of this.g.folk()) p.advance();
   }
+  // Lives through the days up to that one, wherever the traveller is. tools/seek-stories.mjs goes the same way, so that a story it finds is there again.
+  until(day) {
+    const { village } = this.g;
+    while (this.day < day) {
+      this.day++;
+      this.hour(0.02);
+      village.who();
+    }
+  }
   later(T) {
     this.hour(T);
     this.g.update(0);
@@ -256,11 +265,7 @@ export class Watch {
     const b = (this.beat = beats[n]);
     this.t = 0;
     this.said = -1;
-    while (this.day < b.day) {
-      this.day++;
-      this.hour(0.02);
-      g.village.who(); // lives the day that has gone by
-    }
+    if (b.day !== undefined) this.until(b.day);
     if (b.T !== undefined) this.hour(b.T);
     b.set?.(g, this);
     let p = this.#subject();

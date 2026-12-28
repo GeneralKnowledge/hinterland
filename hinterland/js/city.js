@@ -644,6 +644,7 @@ function* settle(doors, kind) {
         name: A[Math.floor(q(5) * A.length)] + B[Math.floor(q(6) * B.length)],
         folk: FOLK,
         job: job === 'guard' ? 'guard' : 'townsman',
+        trade: child ? 'child' : job,
         home: 'city',
         health: 1,
         bold: job === 'guard' ? 1 : 0.2 * q(7),
@@ -1191,7 +1192,8 @@ export class City extends Part {
           ...q,
           act: q.act ?? undefined,
           armed: m.job === 'guard',
-          hood: undefined,
+          hood: m.hood,
+          tone: m.tone,
           wear: m.role === 'ruler' ? undefined : q.wear,
         });
       else this.#afar(m, q, T);
@@ -1322,6 +1324,7 @@ export class City extends Part {
       m.tone,
       m.hood,
       m.job === 'guard' ? GEAR.spear + WEAR.helmet : -1,
+      this.people.fit(this.world, m.p, { x: o.x, z: o.z, hood: m.hood, armed: m.job === 'guard' }),
     );
   }
   #say(o, n) {

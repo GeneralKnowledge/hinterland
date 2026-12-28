@@ -112,6 +112,7 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | Fights | The simulation decides when nobody is near. When somebody is, the picture plays it out blow by blow and reports back who fell. Never both for one fight |
 | What a blow does | Follows from what it meets on its way, the same for the player and everybody else (Reuben, 28 December 2026). Recorded movement, bent towards the blow; no ragdolls and no physics engine. Whoever plays gets two kinds of help: a blow of theirs turns to somebody near, and what they hold up moves to the height of the blow by itself. It has to face it |
 | New peoples | Come out of the simulation and vary; none is placed or named by hand (Reuben, 28 December 2026, about the Wolfmen). What is made by hand is the pieces: signs, skins, rites, calls |
+| Clothes | Everybody's are made by hand and their own (Reuben, 28 December 2026). They follow from who somebody is and their number (`base/clothes.js`), so nothing is saved. A people's colour shows on its guards, and on hoods, hems and shawls of the rest |
 | Finding the way | Roads as a net for carts and soldiers, straight lines round lakes and cities for the rest. Nobody finds a way round a house on their own |
 | Speed | A square of country: about 1.5 ms a day. All trade: under 3 ms a day. Six years pass in one and a half seconds |
 | When something breaks | A square or a valley that can't be read is grown again from its seed; a whole game that can't be read is put aside; the page says so |

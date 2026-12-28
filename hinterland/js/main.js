@@ -91,6 +91,11 @@ const sound = new Sound(),
     return w[ERG] > 0.99 || w[VERDURE] > 0.99 ? l : w[ASHLAR] > 0 ? waysNear(x, z, r).concat(l) : l;
   });
 stage.moves ??= new Moves();
+// Everybody has clothes of their own (base/clothes.js), light ones where the sun is strong.
+stage.clothes = (p, { x, z }) => {
+  const w = shares(x, z);
+  return { warm: w[ERG] + 0.7 * w[ASHLAR] - 0.35 * w[WEALD] };
+};
 const one = new Traveller(stage),
   camera = new Follow(eye);
 stage.body = one.mesh;

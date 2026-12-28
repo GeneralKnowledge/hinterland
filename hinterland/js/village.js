@@ -178,6 +178,11 @@ export class Village {
         id: id(p),
         name: r.name,
         born: r.born + this.from,
+        sex: r.sex,
+        rank:
+          L.job(p)?.what === 'leader'
+            ? undefined
+            : Math.round(8 * (0.12 + 0.6 * (1 - Math.exp(-L.wealth(L.home(p)) / 160)))) / 8, // what their house has shows in what they wear
         job: this.#job(p),
         bold: t.bold,
         kind: t.kind,

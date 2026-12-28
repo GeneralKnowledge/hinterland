@@ -1601,6 +1601,7 @@ export class City extends Part {
       ]);
     const seen = n % 3 === 2 && hash(m.i, 7, 949) < 0.5 && this.quarter?.news(this.now, m.i);
     if (seen) return seen;
+    if (n % 3 === 2 && hash(m.i, 8, 949) < 0.3) return this.rampart.said(m.i);
     if (n % 3 === 1 && hash(m.i, 6, 949) < 0.6) return this.g.roads.news(m.i % 7);
     return null;
   }
@@ -1729,7 +1730,7 @@ export class City extends Part {
       [r, a, to = 0, y] =
         {
           gate: [WALL + 46, 0.03, 0],
-          wall: [218, 0.5, 260, 0.62],
+          wall: [WALL + 24, 3.42, WALL, 3.52],
           market: [97, 0.1, 97, 0.9],
           seat: [47, SEAT, 0],
           armoury: [94, STORE, 70],

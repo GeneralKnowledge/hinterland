@@ -3,6 +3,7 @@
 import { now } from 'record/form.js';
 import { YEAR } from 'lives/days.js';
 import { FOR, words, asks, odd } from 'base/rites.js';
+import { OMENS } from 'lives/omens.js';
 import { wind } from '../asking.js';
 
 const many = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`,
@@ -123,7 +124,7 @@ export class Said {
       case 'moved': return `${S} moved to ${this.b.get(e.place).name}`;
       case 'takenin': return `${S} took in ${e.who.map(x => this.b.get(x).name).join(' and ')}, who had nobody left`;
       case 'leader': return `${S} became ${e.place ? `the one who speaks for ${this.b.get(e.place).name}` : 'leader'}`;
-      case 'died': return `${this.name(me, e.day > 0 ? e.to : e.by, 'by')} died${{ age: ' of old age', illness: ' of an illness', violence: ' by somebody’s hand', birth: ' in childbirth' }[e.what] ?? ''}`;
+      case 'died': return `${this.name(me, e.day > 0 ? e.to : e.by, 'by')} died${{ age: ' of old age', illness: ' of an illness', violence: ' by somebody’s hand', hunger: ' of hunger and cold', birth: ' in childbirth' }[e.what] ?? ''}`;
       case 'trade': return `${this.name(me, e.who[0], 'by')} began to bake`;
       case 'gave': return `${S} gave ${O} ${of(e)}`;
       case 'struck': return `${S} struck ${O}`;
@@ -154,6 +155,21 @@ export class Said {
       case 'stayed': return `${S} stayed, because ${many(e.n, 'person', 'people')} listened`;
       case 'dreamt': return `${S} dreamt of ${O}`;
       case 'rescued': return `${S} helped ${O} when nobody else did`;
+      case 'fed': return `${S} gave ${O} something to eat at the door`;
+      case 'camebegging': return `${S} came here with nothing${e.who.length > 1 ? `, and ${many(e.who.length - 1, 'child', 'children')}` : ''}`;
+      case 'tookon': return `${S} found work and a roof for ${O}`;
+      case 'wenton': return `${S} went on, because there was nothing here for ${{ I: 'me' }[S] ?? 'them'}`;
+      case 'goeswith': return `${S} began to go about with ${O}`;
+      case 'wentaway': return `${S} had enough of going about with ${O}`;
+      case 'gathered': return `people began to talk of ${b.get(e.what).name}, ${e.n} of them`;
+      case 'bribed': return e.more.took ? `${S} paid ${O} ${many(e.n, 'coin')} to be on ${their1(S)} side` : `${S} offered ${O} ${many(e.n, 'coin')} to be on ${their1(S)} side, and ${O1} would not have it`;
+      case 'lifted': return `${S} allowed again what ${b.get(e.what).name} do`;
+      case 'ousted': return e.more.won ? `${S} pushed ${O} out${e.what ? `, and leads ${b.get(e.what).name} now` : ''}` : `${S} wanted to push ${O} out${e.what ? ` of ${b.get(e.what).name}` : ''}, and only ${e.n} of ${e.more.of} were for it`;
+      case 'ruled': return `${b.get(e.place).name} began to be ruled by what ${b.get(e.what).name} believe`;
+      case 'unruled': return `it was over with the rule of ${e.what ? b.get(e.what).name : 'the believers'} in ${b.get(e.place).name}`;
+      case 'foretold': return `${S} said that ${OMENS[e.more.omen].says}`;
+      case 'cametrue': return `${S} had said that ${OMENS[e.more.omen].says}, and so it was`;
+      case 'notcome': return `${S} had said that ${OMENS[e.more.omen].says}, and nothing came of it`;
       case 'broke': return `${S} broke a promise to ${O}`;
     }
     return null;
@@ -190,7 +206,7 @@ export class Said {
   news(me, most = 4) {
     const { L, b } = this,
       { you } = L,
-      size = { theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, raised: 4, tookover: 3.4, fellempty: 2, reopened: 2, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, healed: 1.7, lostone: 3, withdrew: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5 }; // prettier-ignore
+      size = { theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, raised: 4, tookover: 3.4, fellempty: 2, reopened: 2, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, healed: 1.7, lostone: 3, withdrew: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5, tookon: 1.6, camebegging: 1.3, fed: 0.6, wenton: 0.8, goeswith: 0.8, wentaway: 0.6, gathered: 2.2, bribed: 3, lifted: 2, ousted: 3.4, ruled: 4, unruled: 4, foretold: 0.8, cametrue: 2.2, notcome: 0.9 }; // prettier-ignore
     return L.known(me)
       .filter(k => b.day - k.day < 70 && b.get(k.of).day > b.day - YEAR && !L.silent(me, k, you))
       .filter(k => !['harvest', 'ill', 'paid', 'gave'].includes(b.get(k.of).kind) && L.believed(k).by !== you)
@@ -252,6 +268,11 @@ export class Said {
         small: [x.custom ? '' : x.by === me ? 'I found it out myself.' : `${up(from)} began it.`, rules.length ? `And ${rules.join(', and ')}.` : '', g ? `They call us ${g.name}.` : ''].filter(Boolean).join(' '), // prettier-ignore
       });
     }
+    const rule = L.company.rule(b.place(me)),
+      lead = rule && faith.group(rule);
+    if (lead) out.push({ text: faith.mind(rule, me) > 0.05 ? `${b.get(b.place(me)).name} belongs to ${lead.name} now, as it should. On the day it is done nobody works.` : L.temper(me).dutiful > 0.55 ? `${up(lead.name)} say what is done in ${b.get(b.place(me)).name}. I keep to it.` : `Since ${lead.name} have the say here, one pays for what one does not even believe in.`, small: '' }); // prettier-ignore
+    const with_ = L.company.of(me);
+    if (with_ && with_ !== you) out.push({ text: `I go with ${this.name(me, with_)}. ${L.poor.fed(me, with_) > 1 ? 'There is always something to eat.' : 'I would go anywhere.'}`, small: '' }); // prettier-ignore
     for (const g of faith.groups) {
       const x = faith.belief(g.more.belief);
       if (!x || faith.mind(x, me) > 0.05 || !L.grown().some(p => faith.mind(x, p) > 0.2 && b.is(p)) || !b.knows(me, g.why)) continue; // prettier-ignore
@@ -400,12 +421,18 @@ export class Said {
     const { L, b } = this,
       r = b.get(me);
     if (L.age(me) < 12) {
+      if (L.poor.is(me)) return ['Have you got something to eat?', L.poor.orphan(me) ? 'There is only me.' : 'We are going to stay here, if they let us.', ...(L.company.of(me) === L.rest.you ? ['Where are we going?'] : [])]; // prettier-ignore
       const old = L.kin.parents(me).filter(p => b.is(p));
       return ['Are you from the lake?', `I am ${r.name}. I am ${Math.floor(L.age(me))}.`, ...(old.length ? [`${up(this.name(me, old[0], 'by'))} says I am not to talk to you.`] : [])]; // prettier-ignore
     }
     const cold = L.feel(me, L.you) < -0.3,
       l = [this.hail(me)];
     if (cold) return l;
+    if (L.poor.is(me))
+      l.push(
+        'Have you something to eat? Anything.',
+        L.temper(me).bold > 0.5 ? 'I had a house once. It burnt down.' : 'We do not stay long anywhere.',
+      );
     const wants = r.wants.map(w => this.want(me, w)).filter(Boolean),
       bad = this.others(me, 2).filter(x => x.v < 0);
     if (r.ill) l.push('I am not well. Do not come too close.');

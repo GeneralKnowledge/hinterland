@@ -305,7 +305,9 @@ export class Faith {
   }
   // What the traveller preaches, if anything.
   get mine() {
-    return this.on && this.L.rest.you ? (this.beliefs.find(x => this.yours(x.by) && !x.left) ?? null) : null;
+    return this.on && this.L.rest.you
+      ? (this.beliefs.find(x => this.yours(x.led ?? x.by) && !x.left) ?? null)
+      : null;
   }
   // Whoever is not heard of for half a year is not asked any more.
   leads(x) {
@@ -439,6 +441,23 @@ export class Faith {
       unknown: this.yours(p) ? -part(0.14 * (1 - cap(L.feel(q, p) / 0.25, 0, 1))) : 0, // from nowhere, and of no family
       seen: x.shrine && x.shrine.place === this.b.place(q) ? 0.08 : 0, // something stands there for it
       duty: g?.more.forbidden ? -part(0.4 * t.dutiful) : 0,
+      ...(L.company.on && this.#standing(q, p, x)),
+    };
+  }
+  // The same, from what p is to q beside what they say (poor.js, omens.js, company.js).
+  #standing(q, p, x) {
+    const { L } = this,
+      place = this.b.place(q),
+      rule = L.company.rule(place),
+      crowd = L.company.with(p).filter(o => o !== q).length;
+    return {
+      low: part(0.4 * L.poor.low(q)), // whoever has nothing to hold on to
+      fed: part(Math.min(0.3, 0.05 * L.poor.fed(q, p))),
+      with: L.company.of(q) === p ? 0.2 : 0,
+      seer: part(cap(0.12 * L.omens.seer(p, place), -0.25, 0.3)), // they knew what would happen
+      crowd: part(Math.min(4, crowd) * 0.05 * (L.temper(q).kind - 0.35)), // to some it speaks for somebody that beggars go with them, to others against
+      sham: L.company.sham(q, p) ? -0.3 : 0,
+      rule: rule ? part((rule === x ? 0.3 : -0.3) * L.temper(q).dutiful) : 0,
     };
   }
   // saw: they have just seen it come true, after they had been told that it would.
@@ -594,7 +613,7 @@ export class Faith {
   head(x) {
     const { b, L } = this,
       g = this.group(x),
-      first = g?.more.head ?? x.by;
+      first = x.led ?? g?.more.head ?? x.by;
     if (this.yours(first)) return this.leads(x) ? first : (this.believers(x)[0] ?? first);
     if (b.is(first) && L.home(first) && this.mind(x, first) > 0.1) return first;
     return this.believers(x)[0] ?? x.by;
@@ -604,6 +623,53 @@ export class Faith {
     const { b, L } = this,
       h = this.head(x);
     return (!this.yours(h) && b.place(h)) || x.shrine?.place || x.where || b.place(this.believers(x)[0] ?? '') || L.at.town; // prettier-ignore
+  }
+  // The traveller does as they do, as one of them. Whoever leads it wants to know them a little, the more so if it is kept from strangers.
+  admits(x) {
+    const h = this.head(x),
+      shy = x.rite.rules.includes('no strangers') || this.group(x)?.more.forbidden;
+    return !this.mine && !this.yours(h) && this.b.is(h) && this.L.feel(h, this.L.you) > (shy ? 0.2 : 0.05);
+  }
+  enters(x) {
+    if (!this.admits(x)) return false;
+    x.minds[this.L.you] = 0.5;
+    this.s.part = x.id;
+    return true;
+  }
+  // What the traveller is one of, but does not lead.
+  get part() {
+    const x = this.on && this.s.part ? this.belief(this.s.part) : null;
+    return x && x.end === null && this.L.rest.you && this.mind(x, this.L.rest.you) && !this.yours(this.head(x)) ? x : null; // prettier-ignore
+  }
+  // They did it together today, and the traveller was there. Those who were get to know them.
+  attends(place) {
+    const { L, b } = this,
+      x = this.part;
+    if (!x || x.last !== b.day || x.where !== place || this.s.attended === b.day) return null;
+    this.s.attended = b.day;
+    for (const p of x.with) L.shift(p, L.you, 0.05 * (1 - Math.max(0, L.feel(p, L.you))), null, 0.03);
+    return x.with;
+  }
+  // It has another head now. Whoever was put out may go on with those who are theirs.
+  passes(x, p, was, why) {
+    const { b, L } = this,
+      g = this.group(x);
+    x.led = p;
+    x.left = undefined;
+    x.seen = b.day;
+    if (g) g.more.head = p;
+    if (this.yours(p)) this.s.part = null;
+    if (b.is(was) && L.home(was)) {
+      const y = this.#splits(x, was);
+      if (!y) this.#stops(x, was, why);
+    }
+  }
+  // p is no longer one of them.
+  puts(x, p, why) {
+    if (this.yours(p)) {
+      delete x.minds[p];
+      this.s.part = null;
+    } else this.#stops(x, p, why);
   }
   // The same thing done in another way by those who trust them more.
   #splits(x, p) {
@@ -633,7 +699,7 @@ export class Faith {
       sure = l.filter(p => x.minds[p] > 0.42 && (!this.of(p) || this.of(p) === g));
     if (!l.length) {
       if (g) this.#over(x, g, 'nobody left');
-      if (!this.yours(x.by) || x.left) x.end = b.day; // the traveller may go on alone
+      if (!this.yours(x.led ?? x.by) || x.left) x.end = b.day; // the traveller may go on alone
       return;
     }
     if (!g && !x.custom && sure.length >= 4 && new Set(sure.map(p => L.home(p))).size > 1 && x.hits > 1 && b.day - x.day > 24 && b.day - (x.over ?? -999) > YEAR) this.#founds(x, sure); // prettier-ignore
@@ -663,7 +729,9 @@ export class Faith {
       !more.forbidden &&
       !this.mind(x, lead) &&
       b.day - g.since > 16 &&
-      this.chance() < strange * (0.3 + 0.6 * L.temper(lead).dutiful - 0.5 * L.feel(lead, head))
+      this.chance() <
+        (L.company.rule(place) && L.company.rule(place) !== x ? 0.5 : 0) +
+          strange * (0.3 + 0.6 * L.temper(lead).dutiful - 0.5 * L.feel(lead, head))
     ) {
       // prettier-ignore
       more.forbidden = b.tell('forbade', { by: lead, to: head, place, what: g.id, why: [g.why], w: 2, more: { because: { strange: part(strange), duty: L.temper(lead).dutiful, tie: part(L.feel(lead, head)) } } }); // prettier-ignore
@@ -876,7 +944,8 @@ export class Faith {
       (b.members(L.home(q)).length === 1 ? 0.12 : 0) +
       (s.road[q] ? 0.2 : 0) +
       (b.w.events.some(e => e.kind === 'lostone' && e.by === q && b.day - e.day < YEAR) ? 0.3 : 0) +
-      (L.age(q) > 58 && !now(r.wed) ? 0.08 : 0)
+      (L.age(q) > 58 && !now(r.wed) ? 0.08 : 0) +
+      Math.min(0.3, 0.12 * L.omens.dark(q, b.place(q))) // how did they know?
     );
   }
   #shuns(x) {
@@ -1027,7 +1096,9 @@ export class Faith {
     const { L, b, s } = this,
       sex = this.chance('road') < 0.5 ? 0 : 1,
       like = b.w.people.filter(p => p.sex === sex && p.name && p.id !== L.rest.you && !b.w.people.some(q => q.name === p.name && b.is(q.id))), // prettier-ignore
-      name = like[Math.floor(this.chance('road') * like.length)]?.name ?? 'Nameless',
+      name =
+        like[Math.floor(this.chance('road') * like.length)]?.name ??
+        L.poor.name(sex, () => this.chance('road')),
       e = b.tell('heardof', { place: this.road, w: 1 }),
       h = b.household({ trade: 'wanderer', folk: b.get(L.at.town).folk }, this.road, e, 'road'),
       p = b.person({ name, sex, born: Math.round(b.day - (24 + 38 * this.chance('road')) * YEAR), folk: b.get(L.at.town).folk }, h, e), // prettier-ignore

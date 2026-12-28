@@ -48,6 +48,7 @@ import { Hives } from './bees.js';
 import { Paths } from './paths.js';
 import { Healing } from './healer.js';
 import { Creed } from './creed.js';
+import { Following } from './following.js';
 import { Churchyard } from './churchyard.js';
 import { Fields } from './fields.js';
 import { walking } from './game/walking.js';
@@ -169,6 +170,7 @@ join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
 join(g, { paths: new Paths(g) }); // where feet have worn the ground
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
+join(g, { following: new Following(g) }); // who goes with the traveller
 join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
 join(g, { churchyard: new Churchyard(g) }); // where Birchholt and Ashcote bury their dead
 join(g, { fields: new Fields(g) }); // where people have fought

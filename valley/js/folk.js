@@ -289,6 +289,7 @@ export const homes = Object.entries(setting.places)
           s: Math.sin(yaw),
           w: 14 + 3 * hash(i, id.length, 803),
           d: 12.5,
+          strips: 4.4, // each family has its own
           used: false,
         };
       });

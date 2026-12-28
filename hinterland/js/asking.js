@@ -5,7 +5,7 @@ export const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
   WINDS = ['north', 'north-west', 'west', 'south-west', 'south', 'south-east', 'east', 'north-east'];
 export const wind = (from, to) =>
   WINDS[Math.round((Math.atan2(from.x - to.x, from.z - to.z) / 6.2831853) * 8 + 8) % 8];
-// Beside a road, `from` to `to` metres away from `at`, as near as can be to `best`, and on the side that `towards` is on. not: places to keep away from.
+// Beside a road, `from` to `to` metres away from `at`, as near as can be to `best`, and on the side that `towards` is on. not: places to keep away from. clear: no trees there, within that many metres (2.2 for true).
 export function seat(g, trade, at, towards, { from, to, best: want, off = 6.5, not = [], clear = false }) {
   let best = null;
   for (let i = 0; i < trade.ways.length; i++)
@@ -25,7 +25,9 @@ export function seat(g, trade, at, towards, { from, to, best: want, off = 6.5, n
         if (
           g.water(x, z) > g.sample(x, z) - 0.2 ||
           Math.abs(g.sample(x + 2, z) - g.sample(x - 2, z)) > 1.2 ||
-          (clear && (g.grove.around(x, z, 2.2).length || g.roads.works.near.some(o => D(o, { x, z }) < 4)))
+          (clear &&
+            (g.grove.around(x, z, clear > 1 ? clear : 2.2).length ||
+              g.roads.works.near.some(o => D(o, { x, z }) < 4)))
         )
           continue;
         best = { v, x, z, yaw: Math.atan2(x - p.x, z - p.z) };

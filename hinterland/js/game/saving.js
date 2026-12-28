@@ -25,6 +25,7 @@ export function saving(g) {
     const { out: _, ...o } = st;
     return {
       ...o,
+      ...g.arena.lent(),
       ...(g.flight.on && { ...g.foothold(st.x, st.z), y: undefined, pitch: 0 }),
       ...old.place(),
       ...vale.rooms.place(),
@@ -36,6 +37,7 @@ export function saving(g) {
     weald: woods.save(),
     cities: cities.map(c => c.save()),
     roads: roads.save(),
+    farms: g.farms.save(),
   });
   shell.state = () => ({ ...saved(), worlds: worlds() });
   // Every part of the world is given what it had, or begins anew. In this order: the roads and the standing need the ledger, and what
@@ -45,12 +47,14 @@ export function saving(g) {
       p.clear();
       p.load(l[p.name]);
     }
+    g.healing.clear();
     vale.load(l.verdure);
     if (!vale.world) vale.begin(seed);
     cities.forEach((c, i) => c.load(l.cities?.[i]));
     standing.begin();
     ledger.take(st.book);
     roads.begin(st.seed, l.roads);
+    g.farms.begin(st.seed, l.farms);
     craft.begin();
     hush();
   }
@@ -94,5 +98,5 @@ export function saving(g) {
       document.body.classList.add('play');
     };
   }
-  return { saved, worlds, afresh, recall, keep };
+  return { saved, worlds, afresh, recall, keep, era0: HISTORY * 2 };
 }

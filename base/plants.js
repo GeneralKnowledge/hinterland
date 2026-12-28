@@ -358,6 +358,7 @@ export class Cover {
     this.reach = reach;
     this.amount = 1;
     this.max = 512;
+    this.wants = null; // (x, z) => whether any of it can grow in the square whose middle that is: the others then cost nothing
     this.data = new Float32Array(this.max * 4);
     this.tex = new THREE.DataTexture(this.data, this.max, 1, THREE.RGBAFormat, THREE.FloatType);
     const u = (this.u = {
@@ -404,6 +405,7 @@ export class Cover {
             this.reach[0]
           )
             continue;
+          if (this.wants && !this.wants((cx + i + 0.5) * cell, (cz + j + 0.5) * cell)) continue;
           const y = clip.h((cx + i + 0.5) * cell, (cz + j + 0.5) * cell) - eye.y,
             e = cell * 0.7 + 2;
           box.min.set(x - 1, y - e, z - 1);

@@ -1,7 +1,14 @@
 // How a figure seen from behind answers the thumb: it turns before it goes, leans into a run, and the look swings slowly round after it.
+import { smooth } from './random.js';
+
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 export const PACE = [
-  { walk: 2.1, jog: 5.4, stride: v => Math.max(0.46, 0.5 + 0.205 * v), runAt: 1.55 },
+  {
+    walk: 2.1,
+    jog: 5.4,
+    stride: v => Math.max(0.42, 0.48 + 0.162 * v + 0.26 * smooth(2.4, 4.6, v)),
+    runAt: 1.55,
+  },
   { walk: 3.6, jog: 7, stride: null, runAt: 1 },
 ]; // from behind, through its eyes
 // st: { yaw, first }; one: the figure; body: the Walker. looked: seconds since the player last moved the look. Returns what to give body.step().

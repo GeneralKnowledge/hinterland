@@ -82,7 +82,14 @@ export const CALLS = {
 // 2026). Until the recordings are there, sound.js has something else for them. RUSTLE: the few leaves that shift under a foot.
 export const STEPS = { grass: 0.034, earth: 0.036, splash: 0.07 },
   RUSTLE = 0.012;
-const STRIKES = { hammer: [0.24, 12], chop: [0.4, 14] };
+// What is done once, and is heard once: [how loud, near]. More: which recording it is made from, how it is bent, how much of it comes back off the hills.
+const STRIKES = {
+  hammer: [0.24, 12],
+  chop: [0.4, 14],
+  howl: [0.26, 52, { of: 'wolf', bend: [0.6, 0.78], echo: 0.6 }], // a man's throat, lower than a wolf's
+  roar: [0.34, 16, { of: 'wolf', bend: [0.36, 0.42], echo: 0.25 }],
+  drum: [0.42, 17, { of: 'chop', bend: [0.36, 0.4], echo: 0.16 }],
+};
 
 // How a sound over there arrives here: how loud (gain), from which side (pan, -1 to 1), and how much of its height is left (dull, in Hz).
 export function heard(spot, ear, near) {
@@ -225,10 +232,10 @@ export class Nature {
       );
     return true;
   }
-  // A blow with a tool, somewhere: hammer or chop.
-  strike(kind, at) {
-    const [loud, near] = STRIKES[kind];
-    this.#once(kind, heard(at, this.ear, near), { loud, echo: 0.08, rate: R(0.9, 1.08) });
+  // A blow with a tool, somewhere: hammer or chop; or a voice or a drum. rate: how high, if it is always to be the same one.
+  strike(kind, at, rate) {
+    const [loud, near, { of = kind, bend = [0.9, 1.08], echo = 0.08 } = {}] = STRIKES[kind];
+    this.#once(of, heard(at, this.ear, near), { loud, echo, rate: rate ?? R(...bend) });
   }
   update(dt, w) {
     const c = this.sound.ctx;

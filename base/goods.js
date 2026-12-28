@@ -1,7 +1,7 @@
 // Everyday things, built with a Mason in the stuff of homes.js: what people use, drop, lose and leave lying, and the few plain buildings
 // of those who live by themselves. None of it is worth anything. It is there because somebody was.
 import { hash } from './random.js';
-import { STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON, EARTH } from './homes.js';
+import { STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON, EARTH } from './stuff.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -32,6 +32,12 @@ export function put(b, x, y, z, yaw = 0) {
       },
       solidOnly(q) {
         b.solidOnly(q.map(p => P(...p)));
+        return o;
+      },
+      // What is drawn meanwhile is bent by f, which works in this frame (Mason.bend).
+      bend(f, draw, slip) {
+        const back = ([X, Y, Z]) => [(X - x) * c - (Z - z) * n, Y - y, (X - x) * n + (Z - z) * c];
+        b.bend(f && (p => P(...f(back(p)))), () => draw(o), slip);
         return o;
       },
     };

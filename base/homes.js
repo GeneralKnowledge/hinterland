@@ -7,17 +7,25 @@ import { overgrow, leafMat, leafShade } from './climbers.js';
 import { Puffs } from './water.js';
 import { hash, smooth } from './random.js';
 import { YEAR } from './world.js';
+import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD } from './stuff.js';
+import { put, stick, rock } from './goods.js';
+import {
+  of,
+  crooked,
+  boards,
+  prop,
+  door,
+  shutters,
+  keepsakes,
+  trinket,
+  fence,
+  fenceFor,
+  rick,
+  rough,
+} from './handmade.js';
+import { lasting, PICKED } from './salvage.js';
 
-export const STONE = 0,
-  DAUB = 1,
-  WOOD = 2,
-  THATCH = 3,
-  BURNT = 4,
-  GLOW = 5,
-  STRAW = 6,
-  IRON = 7,
-  EARTH = 8,
-  OLD = 9;
+export { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD };
 // Dyes there are to be had: ochre, slate, moss, madder, indigo, bone, plum, teal, soot, clay, olive, rust, ash blue, wine, straw, black.
 export const DYES = [
   0x85693a, 0x4a5058, 0x2f4a26, 0x6e2a1f, 0x262f52, 0xa39a84, 0x4a2a44, 0x1f4c4a, 0x2c2a28, 0x9a5f45,
@@ -95,21 +103,22 @@ export function layOut(h, road, most) {
   h.pole = { x: 3.4 * -h.side, z: 3.4 };
 }
 
+// One house, p: { x, z, yaw, w, d, h, seed } in the frame of its place, y 0 the yard, front to -z of its own.
+// o: gone (0 to 1, how far it has fallen in since they left), burnt, years and means (see handmade.js), dye (whose colour the door has).
 export function house(b, p, o) {
-  // local frame of the place, y 0 the yard
-  const { w, d, h, yaw, seed } = p,
-    c = Math.cos(yaw),
-    s = Math.sin(yaw),
-    at = (x, y, z, W, H, D, m = {}) =>
-      b.block(p.x + x * c + z * s, y, p.z - x * s + z * c, W, H, D, { ...m, yaw: yaw + (m.yaw ?? 0) }),
-    t = 0.36,
+  const { w, d, h, seed } = p,
+    H = of(seed),
+    me = put(b, p.x, 0, p.z, p.yaw),
+    gone = o.gone ?? 0,
+    years = Math.min(1, (o.years ?? 0.25 + 0.7 * H(41)) + gone * 0.5),
+    means = gone ? 0 : (o.means ?? 0.15 + 0.6 * H(42)),
     r = d * (0.52 + 0.12 * seed),
-    door = (seed - 0.5) * w * 0.35,
-    gone = o.gone ?? 0; // front is towards the fire: +z in its own frame turned round
-  const wall = o.burnt ? 0.4 + 0.7 * seed : h * (gone > 0.75 ? 0.75 : 1),
+    at = Math.max(-0.5, Math.min(0.5, seed - 0.5)) * w * 0.35,
+    wall = o.burnt ? 0.4 + 0.7 * seed : h * (gone > 0.75 ? 0.75 : 1),
     foot = Math.min(wall, 0.85);
-  at(0, -1, 0, w, foot + 1, d, { mat: STONE, tx: 0.985, tz: 0.98 });
   if (o.burnt) {
+    me.block(0, -1, 0, w, foot + 1, d, { mat: STONE, tx: 0.985, tz: 0.98 });
+    const k = Math.round(seed * 999);
     for (const [x, z] of [
       [-1, -1],
       [1, -1],
@@ -117,92 +126,219 @@ export function house(b, p, o) {
       [-1, 1],
       [0, -1],
     ])
-      if (hash(Math.round(seed * 999), x * 3 + z, 821) > 0.2)
-        at(
-          x * (w / 2 - 0.2),
-          0,
-          z * (d / 2 - 0.2),
-          0.2,
-          1 + 1.9 * hash(Math.round(seed * 999), x + z * 5, 822),
-          0.2,
-          { mat: BURNT, pitch: 0.12 * z, roll: 0.14 * x, solid: false },
-        );
-    at(0.3, wall - 0.3, 0.2, w * 0.7, 0.24, 0.22, { mat: BURNT, yaw: 0.6, roll: 0.25, solid: false });
-    at(-0.6, 0, 0, w * 0.6, wall * 0.45, d * 0.6, { mat: BURNT, tx: 0.6, tz: 0.5, solid: false });
+      if (hash(k, x * 3 + z, 821) > 0.2)
+        me.block(x * (w / 2 - 0.2), 0, z * (d / 2 - 0.2), 0.2, 1 + 1.9 * hash(k, x + z * 5, 822), 0.2, {
+          mat: BURNT,
+          pitch: 0.12 * z,
+          roll: 0.14 * x,
+          solid: false,
+        });
+    me.block(0.3, wall - 0.3, 0.2, w * 0.7, 0.24, 0.22, { mat: BURNT, yaw: 0.6, roll: 0.25, solid: false });
+    me.block(-0.6, 0, 0, w * 0.6, wall * 0.45, d * 0.6, { mat: BURNT, tx: 0.6, tz: 0.5, solid: false });
     return;
   }
-  at(0, foot, 0, w - 0.1, wall - foot, d - 0.1, { mat: DAUB });
-  for (const x of [-1, 1])
-    for (const z of [-1, 1])
-      at(x * (w / 2 - 0.06), foot - 0.1, z * (d / 2 - 0.06), 0.2, wall - foot + 0.15, 0.2, {
-        mat: WOOD,
-        solid: false,
-      });
-  at(0, wall - 0.1, d / 2, w + 0.1, 0.18, 0.14, { mat: WOOD, solid: false });
-  at(0, wall - 0.1, -d / 2, w + 0.1, 0.18, 0.14, { mat: WOOD, solid: false });
-  if (gone < 0.75) at(0, wall, 0, w - 0.16, r, d - 0.1, { mat: DAUB, tz: 0.02, solid: false });
-  at(door, -0.05, -d / 2 - 0.02, 0.98, 1.72, 0.14, { mat: WOOD, solid: false });
-  at(door, 1.62, -d / 2 - 0.04, 1.3, 0.16, 0.2, { mat: WOOD, solid: false });
-  if (!gone)
-    for (const x of [door + 1.35, door - 1.5])
-      if (Math.abs(x) < w / 2 - 0.5) {
-        at(x, 1.05, -d / 2 - 0.0, 0.42, 0.42, 0.12, { mat: GLOW, solid: false });
-        at(x, 1.24, -d / 2 - 0.03, 0.46, 0.05, 0.14, { mat: WOOD, solid: false });
-      }
-  const ridge = wall + r,
-    over = 0.55,
-    P = (x, y, z) => [p.x + x * c + z * s, y, p.z - x * s + z * c],
-    k = r / (d / 2),
-    th = 0.34;
-  for (const z of [-1, 1]) {
-    const parts = gone ? 4 : 1;
-    for (let i = 0; i < parts; i++) {
-      if (gone && hash(Math.round(seed * 999) + i, z + 2, 823) < gone) continue;
-      const x0 = -w / 2 - 0.4 + ((w + 0.8) * i) / parts,
-        x1 = x0 + (w + 0.8) / parts,
-        y0 = wall - over * k,
-        z0 = z * (d / 2 + over),
-        A = [P(x0, y0, z0), P(x1, y0, z0), P(x1, ridge, 0), P(x0, ridge, 0)];
-      b.hex([...A, ...A.map(q => [q[0], q[1] + th, q[2]])], {
-        mat: THATCH,
-        solid: false,
-        seed: seed * 0.9 + i * 0.02,
-      });
-    }
-    if (gone)
-      for (let i = 0; i < 6; i++) {
-        const x = -w / 2 + 0.2 + ((w - 0.4) * i) / 5;
-        if (hash(i, Math.round(seed * 999), 824) > gone * 0.8)
-          b.hex(
-            [
-              P(x - 0.06, wall, (z * d) / 2),
-              P(x + 0.06, wall, (z * d) / 2),
-              P(x + 0.06, ridge, 0),
-              P(x - 0.06, ridge, 0),
-              P(x - 0.06, wall + 0.14, (z * d) / 2),
-              P(x + 0.06, wall + 0.14, (z * d) / 2),
-              P(x + 0.06, ridge + 0.14, 0),
-              P(x - 0.06, ridge + 0.14, 0),
-            ],
-            { mat: WOOD, solid: false },
-          );
-      }
-  }
-  if (!gone) at(0, ridge + th - 0.12, 0, w + 0.9, 0.2, 0.36, { mat: STRAW, solid: false });
-  b.solidOnly(
-    [
-      [-w / 2, wall, -d / 2],
-      [w / 2, wall, -d / 2],
-      [w / 2, wall, d / 2],
-      [-w / 2, wall, d / 2],
-      [-w / 2, ridge, -0.1],
-      [w / 2, ridge, -0.1],
-      [w / 2, ridge, 0.1],
-      [-w / 2, ridge, 0.1],
-    ].map(q => P(...q)),
+  const how = { seed, years, means, W: w, D: d, H: wall, top: wall + r };
+  crooked(me, how, q =>
+    frame(q, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye: o.dye ?? null }),
   );
 }
-export function cart(b, x, y, z, yaw, { broken, load = 0 } = {}) {
+function frame(b, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye }) {
+  const no = { solid: false },
+    timber = { mat: WOOD, ...no },
+    F = -d / 2,
+    bad = years * (1.25 - means),
+    ridge = wall + r;
+  b.block(0, -1, 0, w, foot + 1, d, { mat: STONE, tx: 0.985, tz: 0.98 });
+  b.block(0, foot, 0, w - 0.1, wall - foot, d - 0.1, { mat: DAUB });
+  // posts, no two hewn alike, and the beam that lies on them
+  for (const x of [-1, 1])
+    for (const z of [-1, 1]) {
+      const k = H(x * 2 + z + 60),
+        t = 0.17 + 0.07 * k;
+      b.block(x * (w / 2 - 0.06), foot - 0.1, z * (d / 2 - 0.06), t, wall - foot + 0.15, t, {
+        ...timber,
+        tx: 0.8 + 0.25 * k,
+        dx: 0.05 * (k - 0.5),
+      });
+    }
+  for (const z of [-1, 1])
+    b.block(0, wall - 0.1, (z * d) / 2, w + 0.1 + 0.2 * H(65 + z), 0.18, 0.14, { ...timber, true: true });
+  if (gone < 0.75) b.block(0, wall, 0, w - 0.16, r, d - 0.1, { mat: DAUB, tz: 0.02, ...no });
+  // the timbers one sees in the gable and along the front
+  for (const e of [-1, 1]) {
+    const X = e * (w / 2 - 0.03);
+    b.block(X, wall - 0.05, 0, 0.12, 0.16, d - 0.2, timber);
+    if (gone < 0.75) b.block(X, wall, 0.1 * (H(67 + e) - 0.5), 0.12, r * 0.86, 0.13, timber);
+    if (H(70 + e) < 0.6)
+      stick(
+        b,
+        [e * (w / 2 - 0.12), foot + 0.05, F - 0.01],
+        [e * (w / 2 - 0.75), wall - 0.05, F - 0.01],
+        0.055,
+        timber,
+      );
+  }
+  door(b, at, F - 0.03, { seed: H(71), years, means, dye: means > 0.55 ? dye : null });
+  b.block(at + 0.06, -0.3, F - 0.42, 1.05, 0.38, 0.5, {
+    mat: STONE,
+    ...no,
+    yaw: 0.12 * (H(72) - 0.5),
+    tx: 0.92,
+    tz: 0.85,
+  });
+  if (!gone)
+    for (const [i, x] of [at + 1.35, at - 1.5].entries())
+      if (Math.abs(x) < w / 2 - 0.5) {
+        const y = 1.05 + 0.09 * (H(73 + i) - 0.5),
+          s = 0.38 + 0.09 * H(75 + i);
+        if (H(77 + i) < 0.3 * bad) {
+          boards(b, x, y + s / 2, F - 0.02, s + 0.25, s + 0.12, H(79 + i)); // it broke in some storm, and glass or horn costs money
+          continue;
+        }
+        b.block(x, y, F, s, s, 0.12, { mat: GLOW, ...no });
+        b.block(x, y + s * 0.45, F - 0.03, s + 0.04, 0.05, 0.14, timber);
+        b.block(x + 0.02, y, F - 0.03, 0.045, s, 0.14, timber);
+        b.block(x, y - 0.08, F - 0.06, s + 0.3, 0.08, 0.2, timber);
+        shutters(b, x, y, F - 0.04, { s, seed: H(81 + i), years, means, dye: means > 0.45 ? dye : null });
+      }
+  // where the wall has been seen to: fresh daub, or boards over a hole
+  for (let i = 0; i < 4; i++) {
+    if (H(85 + i) > 0.55 * bad) continue;
+    const e = H(90 + i) < 0.5 ? -1 : 1,
+      side = put(b, e * (w / 2 - 0.05), 0, (H(95 + i) - 0.5) * d * 0.45, e > 0 ? -Math.PI / 2 : Math.PI / 2),
+      back = put(b, (H(95 + i) - 0.5) * w * 0.6, 0, d / 2 - 0.05, Math.PI),
+      f = i < 2 ? side : back,
+      y = foot + 0.35 + 0.35 * H(100 + i);
+    if (i % 2 === 0) boards(f, 0, y, -0.02, 0.75 + 0.5 * H(105 + i), 0.45 + 0.25 * H(110 + i), H(115 + i));
+    else
+      for (const j of [0, 1])
+        f.block(0.25 * j, y - 0.25 + 0.1 * j, 0.02, 0.75 - 0.2 * j, 0.55, 0.06 + 0.012 * j, {
+          mat: DAUB,
+          ...no,
+          course: H(120 + i) < 0.5 ? 0.6 : -0.5,
+          tx: 0.8,
+          dx: 0.06,
+          roll: 0.15 * j,
+        });
+  }
+  if (bad > 0.62 && H(125) < 0.6) {
+    const e = H(126) < 0.5 ? -1 : 1,
+      z = (H(127) - 0.5) * d * 0.5;
+    prop(b, [e * (w / 2 + 0.95), 0, z], [e * (w / 2 - 0.02), wall * 0.88, z], 0.07);
+  }
+  roof(b, { w, d, wall, r, ridge, H, gone, bad, seed });
+  if (gone < 0.4)
+    keepsakes(b, {
+      seed: H(130),
+      at,
+      z: F,
+      eaves: wall - 0.28,
+      out: 0.42,
+      half: w / 2,
+      busy: gone ? 0.2 : 0.55 + 0.35 * means,
+    });
+  if (!gone && H(131) < 0.12) trinket(b, 'bird', -w / 2 - 0.2, ridge + 0.4, 0, 0, H(132));
+  b.solidOnly([
+    [-w / 2, wall, -d / 2],
+    [w / 2, wall, -d / 2],
+    [w / 2, wall, d / 2],
+    [-w / 2, wall, d / 2],
+    [-w / 2, ridge, -0.1],
+    [w / 2, ridge, -0.1],
+    [w / 2, ridge, 0.1],
+    [-w / 2, ridge, 0.1],
+  ]);
+}
+function roof(b, { w, d, wall, r, ridge, H, gone, bad, seed }) {
+  const over = 0.55,
+    k = r / (d / 2),
+    th = 0.34,
+    no = { solid: false },
+    n = Math.round(seed * 999),
+    // a piece of the slope on side e, from x0 to x1 and from u0 (the eaves) to u1 (the ridge), standing out by `out`
+    slope = (e, x0, x1, u0, u1, out, thick, m) => {
+      const P = (x, u, t) => [x, wall - over * k + (r + over * k) * u + t, e * (d / 2 + over) * (1 - u)],
+        A = [P(x0, u0, out), P(x1, u0, out), P(x1, u1, out), P(x0, u1, out)];
+      b.hex([...A, ...A.map(q => [q[0], q[1] + thick, q[2]])], { mat: THATCH, ...no, ...m });
+    };
+  for (const e of [-1, 1]) {
+    const parts = gone ? 4 : 1;
+    for (let i = 0; i < parts; i++) {
+      if (gone && hash(n + i, e + 2, 823) < gone) continue;
+      const x0 = -w / 2 - 0.4 + ((w + 0.8) * i) / parts;
+      slope(e, x0, x0 + (w + 0.8) / parts, 0, 1, 0, th, { seed: seed * 0.9 + i * 0.02 });
+    }
+    if (gone) {
+      for (let i = 0; i < 6; i++) {
+        const x = -w / 2 + 0.2 + ((w - 0.4) * i) / 5;
+        if (hash(i, n, 824) > gone * 0.8)
+          stick(b, [x, wall + 0.05, (e * d) / 2], [x, ridge + 0.05, 0], 0.07, {
+            mat: WOOD,
+            ...no,
+            thin: 0.9,
+          });
+      }
+      continue;
+    }
+    // straw laid where it leaked, this year's or last year's
+    for (let i = 0; i < 2; i++)
+      if (H(140 + i + e * 3) < 0.25 + 0.5 * bad) {
+        const x = (H(145 + i + e * 3) - 0.5) * (w - 1),
+          a = 0.5 + 0.55 * H(150 + i + e * 3),
+          u = 0.12 + 0.45 * H(155 + i + e * 3);
+        slope(e, x - a, x + a, u, u + 0.22 + 0.15 * H(160 + i + e * 3), th - 0.02, 0.06, {
+          course: 0.35 + 0.65 * H(165 + i + e * 3),
+          seed: H(170 + i + e * 3),
+        });
+      }
+    // poles and a stone or two, where the wind once had it
+    if (H(175 + e) < 0.35 * bad + 0.08) {
+      const y = u => wall - over * k + (r + over * k) * u + th + 0.05,
+        z = u => e * (d / 2 + over) * (1 - u);
+      stick(b, [-w / 2 - 0.3, y(0.3), z(0.3)], [w / 2 + 0.2, y(0.36), z(0.36)], 0.035, { mat: WOOD, ...no });
+      for (let i = 0; i < 3; i++)
+        rock(put(b, (H(180 + i) - 0.5) * w, y(0.32) + 0.03, z(0.32) + 0.1 * e, i), 0.13, i + n, false);
+    }
+  }
+  if (gone) return;
+  // the ridge: straw folded over, pinned down with crossed sticks
+  for (let i = 0; i < 3; i++) {
+    const L = (w + 0.9) / 3;
+    b.block((i - 1) * L, ridge + th - 0.14 + 0.03 * H(185 + i), 0, L + 0.04, 0.2, 0.42 + 0.08 * H(188 + i), {
+      mat: STRAW,
+      ...no,
+      tz: 0.7,
+      seed: H(191 + i),
+    });
+  }
+  const m = Math.round((w + 0.6) / 0.75);
+  for (let i = 0; i < m; i++) {
+    const x = -w / 2 - 0.2 + ((w + 0.4) * (i + 0.3 + 0.4 * hash(n, i, 825))) / m,
+      s = 0.1 * (hash(n, i, 826) - 0.5);
+    for (const e of [-1, 1])
+      stick(b, [x + s, ridge + th - 0.16, e * 0.34], [x + 0.1 * e, ridge + th + 0.2, -e * 0.1], 0.018, {
+        mat: WOOD,
+        ...no,
+        thin: 0.7,
+      });
+  }
+}
+export function cart(b, x, y, z, yaw, o = {}) {
+  rough(b, o.seed ?? 0.37, q => wagon(q, x, y, z, yaw, o));
+  if (o.broken) return;
+  // one side was stove in once, and boarded up
+  boards(
+    put(b, x, y, z, yaw + ((o.seed ?? 0) < 0.5 ? 1.5708 : -1.5708)),
+    0.15,
+    0.78,
+    -0.5,
+    0.62,
+    0.22,
+    o.seed ?? 0.37,
+  );
+}
+// picked: what is left of a broken one when whoever came by has had it. 1: no wheels, no load, no good boards any more; 2: hardly anything.
+function wagon(b, x, y, z, yaw, { broken, picked = 0, load = 0 }) {
   const c = Math.cos(yaw),
     s = Math.sin(yaw),
     at = (u, v, w, W, H, D, m = {}) =>
@@ -211,7 +347,19 @@ export function cart(b, x, y, z, yaw, { broken, load = 0 } = {}) {
         yaw: yaw + (m.yaw ?? 0),
         solid: false,
       }),
-    tip = broken ? 0.42 : 0;
+    tip = broken ? 0.42 : 0,
+    timber = (u, v, w, W, H, D, m) => at(u, v, w, W, H, D, { mat: WOOD, ...m });
+  if (picked) {
+    if (picked < 2) {
+      timber(0, 0.02, 0, 0.95, 0.07, 1.5, { roll: 0.1, tz: 0.9 });
+      timber(-0.46, 0.06, 0, 0.05, 0.28, 1.45, { roll: 0.1 });
+      timber(0.66, -0.02, 0.3, 0.05, 0.26, 0.9, { roll: 1.4, yaw: 0.3 }); // the other side has been prised off
+      timber(0.4, 0.03, -1.4, 0.05, 0.05, 1.3, { yaw: 0.1 });
+    }
+    timber(-0.1, 0.02, 1.05, 1.35, 0.1, 0.1, { yaw: -0.2 }); // the axle, sawn through
+    for (let i = 0; i < 3; i++) timber(0.9 - 0.8 * i, 0, -0.5 + 0.7 * hash(i, 1, 1731), 0.09, 0.03, 0.4 + 0.3 * hash(i, 2, 1731), { yaw: i * 1.3 }); // prettier-ignore
+    return;
+  }
   at(0, broken ? 0.12 : 0.55, 0, 0.95, 0.08, 1.5, { mat: WOOD, roll: tip });
   for (const u of [-1, 1])
     at(u * 0.46, (broken ? 0.2 : 0.62) - u * tip * 0.4, 0, 0.05, 0.3, 1.5, { mat: WOOD, roll: tip });
@@ -245,8 +393,19 @@ export function cart(b, x, y, z, yaw, { broken, load = 0 } = {}) {
           { mat: WOOD, solid: false, course: 0 },
         );
       }
+  // the shafts: whoever pulls it walks between them, a hand on each (`cart` in held.js says where)
   for (const u of [-1, 1])
-    at(u * 0.36, broken ? 0.1 : 0.72, -1.35, 0.05, 0.05, 1.4, { mat: WOOD, pitch: broken ? 0.1 : 0.05 });
+    if (broken) at(u * 0.36, 0.1, -1.35, 0.05, 0.05, 1.4, { mat: WOOD, pitch: 0.1 });
+    else {
+      const ring = (w, v, r) => [[-r, -r], [r, -r], [r, r], [-r, r]].map(([p, q]) => [u * 0.36 + p, v + q, w]), // prettier-ignore
+        put = q => q.map(([U, v, w]) => [x + U * c + w * s, y + v, z - U * s + w * c]);
+      for (const [a, e] of [
+        [ring(-0.6, 0.6, 0.032), ring(-1.5, 0.87, 0.026)],
+        [ring(-1.5, 0.87, 0.026), ring(-1.62, 0.89, 0.019)],
+        [ring(-1.62, 0.89, 0.019), ring(-2.02, 0.9, 0.018)],
+      ])
+        b.hex(put([...a, ...e]), { mat: WOOD, solid: false, course: 0 });
+    }
   for (let i = 0; i < load; i++)
     at(
       ((i % 2) - 0.5) * 0.42,
@@ -259,6 +418,7 @@ export function cart(b, x, y, z, yaw, { broken, load = 0 } = {}) {
     );
 }
 
+const THIN = 65; // from how far off thin things are still drawn
 export class Homes {
   // land: { homes, road(x, z), sample(x, z), dry(x, z) }. Each home carries its own world, so there can be many worlds side by side.
   constructor(stage, land) {
@@ -279,6 +439,7 @@ export class Homes {
     this.leaf = leafMat(stage);
     this.shade = leafShade(stage);
     this.shown = new Map();
+    this.slight = new Map(); // what is drawn of thin things, and how far it reaches round its place
     this.fires = [];
     this.carts = [];
     this.thin = land.smoke ?? 1;
@@ -318,35 +479,59 @@ export class Homes {
     stage.scene.add(m);
     stage.before.push(() => {
       this.from.value.set(0, 0, 0);
+      for (const p of this.slight.keys()) {
+        const near = this.#close(p);
+        if (near === p.object.visible) continue;
+        p.object.visible = near;
+        stage.dirty();
+      }
       this.#lights();
     });
-    for (let i = 0; i < 10; i++) {
-      const b = new Mason(0.3 + i * 0.05);
-      cart(b, 0, 0, 0, 0, { load: 4 + (i % 4) });
-      const o = new THREE.Mesh(b.geometry(), this.mat),
-        at = { x: 0, y: -999, z: 0 };
-      o.visible = false;
-      stage.put(o, at);
-      this.carts.push({ o, at });
-    }
+    this.empty = []; // carts with nothing on them, made when one is asked for
+    for (let i = 0; i < 10; i++) this.#cart(this.carts, i, 4 + (i % 4));
+  }
+  #cart(list, i, load) {
+    const b = new Mason(0.3 + i * 0.05);
+    cart(b, 0, 0, 0, 0, { load, seed: hash(i, 9, 831) });
+    const o = new THREE.Mesh(b.geometry(), this.mat),
+      at = { x: 0, y: -999, z: 0 };
+    o.visible = false;
+    this.stage.put(o, at);
+    list.push({ o, at });
   }
   drop(id) {
     const e = this.shown.get(id);
     if (!e) return;
     for (const p of e.on) {
       this.stage.take(p);
+      this.slight.delete(p);
       p.object.geometry.dispose();
     }
     this.shown.delete(id);
   }
-  thing(id, d, b, { flags = [], green, reach }) {
+  #close(p) {
+    const { eye } = this.stage;
+    return Math.hypot(p.at.x - eye.x, p.at.z - eye.z) < this.slight.get(p).r + THIN;
+  }
+  thing(id, d, b, { flags = [], green, reach, bare }) {
     this.drop(id);
     const { stage } = this,
       on = [],
-      m = new THREE.Mesh(b.geometry(), this.mat);
-    m.rotation.y = d.yaw ?? 0;
-    m.renderOrder = 1;
-    if (b.p.length) on.push(stage.put(m, d));
+      thin = b.slight.reduce((a, [p, q]) => a + q - p, 0),
+      split = thin > 600 && thin < b.p.length / 3; // rails, nails and sticks apart, to be left out from far off
+    for (const part of split ? [false, true] : [undefined]) {
+      if (!b.p.length) break;
+      const m = new THREE.Mesh(b.geometry(part), this.mat);
+      m.rotation.y = d.yaw ?? 0;
+      m.renderOrder = 1;
+      const p = stage.put(m, d);
+      on.push(p);
+      if (part) {
+        const { center: c, radius } = m.geometry.boundingSphere;
+        this.slight.set(p, { r: Math.hypot(c.x, c.z) + radius });
+        m.visible = this.#close(p);
+      }
+    }
     if (green) {
       const l = new THREE.Mesh(green, this.leaf);
       l.rotation.y = d.yaw ?? 0;
@@ -365,7 +550,7 @@ export class Homes {
       o.renderOrder = 1;
       on.push(stage.put(o, f.at));
     }
-    const e = { d: { ...d, yaw: d.yaw ?? 0 }, solids: b.solids, rooms: [], on, reach };
+    const e = { d: { ...d, yaw: d.yaw ?? 0 }, solids: b.solids, rooms: [], on, reach, bare };
     this.shown.set(id, e);
     return e;
   }
@@ -410,13 +595,23 @@ export class Homes {
     this.more?.(all, () => left-- > 0);
     const marks = worlds
         .flatMap(w => w.s.marks.slice(-24).map(m => ({ ...m, world: w })))
-        .filter(m => Math.hypot(m.at[0] - eye.x, m.at[1] - eye.z) < far),
-      sig = marks.map(m => m.kind[0] + m.day + Math.round(m.at[0])).join();
+        .filter(
+          m => Math.hypot(m.at[0] - eye.x, m.at[1] - eye.z) < far && (m.kind !== 'wreck' || this.#left(m)),
+        ),
+      sig = marks.map(m => m.kind[0] + m.day + Math.round(m.at[0]) + (m.stage ?? '')).join();
     if (sig !== this.markSig && left > 0) {
       this.markSig = sig;
       for (const k of [...this.shown.keys()]) if (k.startsWith('mark')) this.drop(k);
       marks.forEach((m, i) => this.mark(m, i));
     }
+  }
+  // Whether anything is left by now of a cart that broke down, and how much: { stage }, see salvage.js.
+  #left(m) {
+    const people = Math.min(9e3, ...this.list.filter(h => h.world === m.world && h.world.s.places[h.id].folk).map(h => Math.hypot(h.x - m.at[0], h.z - m.at[1]) - 30)), // prettier-ignore
+      { days } = lasting('cart', { people, busy: 0.4 }, hash(m.day, Math.round(m.at[0]), 874), hash(m.day, Math.round(m.at[1]), 875)), // prettier-ignore
+      old = m.world.day - m.day;
+    m.stage = old > PICKED * days ? 1 : 0;
+    return old < days;
   }
   home(h, q, world, away) {
     const b = new Mason(hash(h.id.length, 3, 841)),
@@ -430,7 +625,8 @@ export class Homes {
     }
     const g = (x, z) => this.land.sample(h.x + x, h.z + z) - h.y;
     h.plots.forEach((p, i) => {
-      if (i < q.houses) house(b, p, { gone });
+      if (i < q.houses)
+        house(b, p, { gone, dye: on ? colours(world, on).dye : null, ...(i ? {} : { means: 0.8 }) });
       else if (i < q.houses + q.burnt) house(b, p, { burnt: true });
     });
     for (let i = 0; i < 9; i++) {
@@ -465,17 +661,37 @@ export class Homes {
       const { store: s, pile: t } = h,
         stacks = Math.min(6, Math.round(world.days(h.id) / 14)),
         logs = Math.min(5, Math.round(q.stock.timber / 14));
-      for (const x of [-1, 1])
-        for (const z of [-1, 1])
-          b.block(s.x + x * 1.3, -0.2, s.z + z * 1.3, 0.3, 0.75, 0.3, { mat: STONE, tx: 0.7, tz: 0.7 });
-      b.block(s.x, 0.5, s.z, 3.1, 1.5, 3.1, { mat: WOOD });
-      b.block(s.x, 2, s.z, 3.9, 1.7, 3.9, { mat: THATCH, tx: 0.05, tz: 0.05, solid: false });
+      // the store: up on stones, so that the mice stay out, and boarded over wherever they got in
+      const K = of(hash(h.id.length, Math.round(h.x), 858));
+      crooked(
+        put(b, s.x, 0, s.z, 0),
+        { seed: K(0), years: 0.6, means: 0.4, W: 3.1, D: 3.1, H: 2, top: 3.7 },
+        o => {
+          for (const x of [-1, 1])
+            for (const z of [-1, 1])
+              o.block(x * 1.3, -0.2, z * 1.3, 0.3, 0.75, 0.3, { mat: STONE, tx: 0.7, tz: 0.7 });
+          o.block(0, 0.5, 0, 3.1, 1.5, 3.1, { mat: WOOD, true: true });
+          for (const x of [-1, 1])
+            for (const z of [-1, 1])
+              o.block(x * 1.52, 0.42, z * 1.52, 0.17, 1.66, 0.17, {
+                mat: WOOD,
+                solid: false,
+                seed: K(5 + x + z * 3),
+              });
+          door(put(o, 0, 0.5, 0), 0.3, -1.6, { W: 0.8, H: 1.2, seed: K(1), years: 0.7, means: 0.3 });
+          boards(put(o, -1.56, 0, 0.3, 1.5708), 0, 1.15, 0, 0.9, 0.5, K(2));
+          stick(o, [0.3, -0.1, -2.5], [0.3, 0.52, -1.62], 0.05, { mat: WOOD, solid: false });
+          for (const u of [0.35, 0.7])
+            o.block(0.3, -0.1 + 0.62 * u - 0.03, -2.5 + 0.88 * u, 0.5, 0.05, 0.12, {
+              mat: WOOD,
+              solid: false,
+            });
+          o.block(0, 2, 0, 3.9, 1.7, 3.9, { mat: THATCH, tx: 0.05, tz: 0.05, solid: false });
+        },
+      );
       for (let i = 0; i < stacks; i++) {
-        const a = i * 1.05 + 0.6,
-          x = s.x + Math.cos(a) * 3.3,
-          z = s.z + Math.sin(a) * 3.3;
-        b.block(x, -0.1, z, 1.3, 1.15, 1.3, { mat: STRAW, tx: 0.9, tz: 0.9, yaw: a });
-        b.block(x, 1.05, z, 1.4, 0.8, 1.4, { mat: STRAW, tx: 0.08, tz: 0.08, yaw: a, solid: false });
+        const a = i * 1.05 + 0.6;
+        rick(b, s.x + Math.cos(a) * 3.4, 0, s.z + Math.sin(a) * 3.4, 1.3, 1.9, K(10 + i));
       }
       for (let i = 0; i < logs * 3; i++) {
         const row = i % 5,
@@ -541,42 +757,32 @@ export class Homes {
       });
       b.block(x, y - 0.12, z + 0.75, 0.7, 0.24, 1.3, { mat: EARTH, tx: 0.6, tz: 0.8, solid: false });
     }
-    if (q.wall)
-      for (let i = 0, n = 150; i < n; i++) {
-        const a = (i / n) * 6.283,
-          R = 43,
-          x = Math.cos(a) * R,
-          z = Math.sin(a) * R;
+    if (q.wall) {
+      // put up in a hurry, by whoever was there, each stretch in their own way
+      const n = 60,
+        R = 43,
+        P = i => [Math.cos((i / n) * 6.283) * R, Math.sin((i / n) * 6.283) * R],
+        k = h.id.length;
+      for (let i = 0; i < n; i++) {
+        const [x, z] = P(i),
+          part = Math.floor(i / 4);
         if (
-          hash(Math.floor(i / 10), h.id.length, 853) > [0, 0.45, 0.8, 1.1][q.wall] ||
-          this.land.road(h.x + x, h.z + z) < 4 ||
-          h.fields.some(f => Math.abs(x - f.x) < f.w + 1 && Math.abs(z - f.z) < f.d + 1) ||
+          hash(part, k, 853) > [0, 0.45, 0.8, 1.1][q.wall] ||
+          this.land.road(h.x + x, h.z + z) < 5.5 ||
+          h.fields.some(f => Math.abs(x - f.x) < f.w + 2.5 && Math.abs(z - f.z) < f.d + 2.5) ||
           (gone && hash(i, 7, 854) < gone)
         )
           continue;
-        const y = g(x, z),
-          H = 1.7 + 0.35 * q.wall + 0.35 * hash(i, 1, 855);
-        b.block(x, y - 0.6, z, 0.26, H + 0.6, 0.26, { mat: WOOD, yaw: a, solid: i % 2 === 0 });
-        b.block(x, y + H, z, 0.26, 0.3, 0.26, { mat: WOOD, tx: 0.1, tz: 0.1, yaw: a, solid: false });
-        const a1 = a + 6.283 / n,
-          X = Math.cos(a1) * R,
-          Z = Math.sin(a1) * R,
-          Y = g(X, Z);
-        for (const u of [0.45, 0.95, 1.4].slice(0, q.wall))
-          b.hex(
-            [
-              [x, y + u, z],
-              [X, Y + u, Z],
-              [X * 1.002, Y + u, Z * 1.002],
-              [x * 1.002, y + u, z * 1.002],
-              [x, y + u + 0.13, z],
-              [X, Y + u + 0.13, Z],
-              [X * 1.002, Y + u + 0.13, Z * 1.002],
-              [x * 1.002, y + u + 0.13, z * 1.002],
-            ],
-            { mat: WOOD, solid: u < 0.5 },
-          );
+        const seed = hash(part, k, 856);
+        fence(b, [P(i), P(i + 1)], g, {
+          seed: hash(i, k, 857),
+          kind: q.wall > 2 && seed < 0.7 ? 'pales' : fenceFor(seed, 0.35),
+          high: 1 + 0.22 * q.wall,
+          years: 0.4 + gone * 0.6,
+          means: 0.35,
+        });
       }
+    }
     const green =
       gone > 0.2
         ? overgrow(b.solids, {
@@ -597,7 +803,7 @@ export class Homes {
       y = this.land.sample(x, z),
       b = new Mason(hash(m.day, 1, 872)),
       age = (m.world.day - m.day) / YEAR;
-    if (m.kind === 'wreck') cart(b, 0, 0, 0, hash(m.day, 2, 872) * 6, { broken: true });
+    if (m.kind === 'wreck') cart(b, 0, 0, 0, hash(m.day, 2, 872) * 6, { broken: true, picked: m.stage });
     else {
       for (let k = 0; k < 16; k++) {
         const a = k * 2.4,
@@ -636,7 +842,7 @@ export class Homes {
     for (const e of this.shown.values()) if (Math.hypot(e.d.x - x, e.d.z - z) < r + e.reach) l.push(e);
     return l;
   }
-  // Smoke by day, firelight by night, crops by the season, and carts where their people are. fires: camps on the road.
+  // Smoke by day, firelight by night, crops by the season, and carts where their people are ({ x, y, z, yaw, empty }). fires: camps on the road.
   update(dt, day, carts, camps, wind) {
     const { eye, U } = this.stage,
       dark = (this.dark = smooth(0.12, -0.05, this.stage.sky.sun.y)),
@@ -654,7 +860,7 @@ export class Homes {
         near.push([e, h]);
       }
     }
-    for (const c of camps) lamps.push([c.x, c.y + 0.35, c.z, 1.2, 0.9]);
+    for (const c of camps) lamps.push([c.x, c.y + 0.35, c.z, c.wide ?? 1.2, c.hot ?? 0.9]);
     near.sort((a, b) => a[0] - b[0]);
     const ask = lamps.map(l => [Math.hypot(l[0] - eye.x, l[2] - eye.z), l]).sort((a, b) => a[0] - b[0])[0];
     this.fire = ask && ask[0] < 160 ? ask[1] : null;
@@ -675,8 +881,10 @@ export class Homes {
       p.h = 0.8 + t * 3;
       p.thick = 0.55 * this.thin * smooth(0, 0.12, t) * (1 - t) * (part > 0.7 ? 0.35 : 1);
     }
-    this.carts.forEach((c, i) => {
-      const w = carts[i];
+    const bare = carts.filter(w => w.empty),
+      full = bare.length ? carts.filter(w => !w.empty) : carts;
+    while (this.empty.length < Math.min(4, bare.length)) this.#cart(this.empty, this.empty.length, 0);
+    const put = (c, w) => {
       c.o.visible = !!w;
       if (w) {
         c.at.x = w.x;
@@ -684,7 +892,9 @@ export class Homes {
         c.at.z = w.z;
         c.o.rotation.y = w.yaw;
       }
-    });
+    };
+    this.carts.forEach((c, i) => put(c, full[i]));
+    this.empty.forEach((c, i) => put(c, bare[i]));
     this.also?.(dt, day);
   }
   #lights() {

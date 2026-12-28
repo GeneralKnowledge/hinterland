@@ -42,8 +42,9 @@ const pooled = (x, z) => {
   return !!o.m && o.e < o.m.r + 6;
 };
 
-export const HISTORY = 130,
-  DAY = 2100; // how long people have been going, in days, when one first comes to them; seconds in a day
+export const HISTORY = 130, // how long people have been going, in days, when one first comes to them
+  START = 300, // the date on which a game begins: day 12 of spring, in the fourth year (YEAR in base/world.js)
+  DAY = 2100; // seconds in a day
 // Small things lie only well inside their own land, and never on the roads that join one to another.
 const only = (things, game) => {
   const { choose } = things;
@@ -500,6 +501,7 @@ export class Forest extends Part {
       h: (x, z) => sample(x, z),
       trunks: (x, z, r) => grove.around(x, z, r).map(e => e.d),
       dark: () => smooth(0.02, -0.12, stage.sky.sun.y),
+      season: () => Math.floor((g.date() % YEAR) / (YEAR / 4)),
       home(i, j) {
         // where there is grass, and nobody lives
         if (hash(i, j, 951) > 0.6) return null;
@@ -517,6 +519,7 @@ export class Forest extends Part {
         return null;
       },
     });
+    this.beasts.onCry = (what, b) => this.wild.hear(what, b);
     this.wild = new Wilds({ __proto__: g, stage }, this.homes);
     this.birds = new Birds(stage, {
       max: TOUCH ? 90 : 140,

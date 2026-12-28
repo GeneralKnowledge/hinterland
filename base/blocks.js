@@ -38,6 +38,14 @@ const normal = (...L) => {
   return l < 1e-6 ? null : n.map(v => v / l);
 };
 
+// Where a point lies on a wall that is one with its neighbours: metres along it, metres up, and no edge near.
+const laid = ([x, y, z], nx, ny, nz) => {
+  const l = Math.hypot(nx, nz);
+  if (Math.abs(ny) > 0.9 || l < 1e-6) return [x, z, 90, 90];
+  const s = nx + 0.01 * nz < 0 ? -1 : 1; // both faces of a wall count the same way
+  return [((x * -nz + z * nx) / l) * s, y, 90, 90];
+};
+
 export class Mason {
   constructor(seed) {
     this.r = rng(seed);
@@ -62,7 +70,8 @@ export class Mason {
     this.slips = slips;
     return this;
   }
-  // Eight corners: four below, four above, each going round the same way.
+  // Eight corners: four below, four above, each going round the same way. o.lay: it is one piece of a larger wall, whose courses run on
+  // from piece to piece, with no edge of its own.
   hex(c, o = {}) {
     if (this.slips) c = this.slips(c, o);
     if (this.bent) return this.#curved(c, o);
@@ -130,7 +139,8 @@ export class Mason {
         const q = P[i];
         this.p.push(q[0][0], q[0][1], q[0][2]);
         this.n.push(nx, ny, nz);
-        this.f.push(q[1], q[2], q[3], h);
+        if (o.lay) this.f.push(...laid(q[0], nx, ny, nz));
+        else this.f.push(q[1], q[2], q[3], h);
         this.m.push(mat, course, seed, k < 4 || glyph < 0 ? glyph : 0);
       }
       k++;
@@ -198,7 +208,7 @@ export class Mason {
             t = v / nv,
             w = wb + (wt - wb) * t,
             p = [0, 1, 2].map(i => (a[i] + (b[i] - a[i]) * s) * (1 - t) + (e[i] + (d[i] - e[i]) * s) * t);
-          grid.push([bent(p), (2 * s - 1) * w, h * t, w]);
+          grid.push([bent(p), (2 * s - 1) * w, h * t, w, p]);
         }
       // the same way round for the whole face
       const n0 = normal(a, b, d, e),
@@ -212,11 +222,12 @@ export class Mason {
             n = normal(...Q.map(q => q[0]));
           if (!n) continue;
           for (const j of out ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
-            const [p, x, y, w] = Q[j];
+            const [p, x, y, w, was] = Q[j];
             this.p.push(p[0], p[1], p[2]);
             if (out) this.n.push(n[0], n[1], n[2]);
             else this.n.push(-n[0], -n[1], -n[2]);
-            this.f.push(x, y, w, h);
+            if (o.lay) this.f.push(...laid(was, ...n0));
+            else this.f.push(x, y, w, h);
             this.m.push(mat, course, seed, k < 4 || glyph < 0 ? glyph : 0);
           }
         }

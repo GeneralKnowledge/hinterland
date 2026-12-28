@@ -125,6 +125,10 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `pad.js` | A game controller: buttons pressed once, the way through menus, a short shake. Every game's title, pause menu and sheets work with one |
 | `flame.js` | A flame on something carried. It lights the land and the rooms about it in a game whose stage is made with `torch: true` |
 | `graves.js` | Graves, a churchyard wall with its gate, a church to walk into (size, what it is for, how far it is built and how well it is kept are all handed over), a mound for many, and what lies about where people fought |
+| `great-past.js` | The past of a great building as a record: who added which part in which year, fires, repairs, a change of faith, church to castle and back. `aim` turns a church so that the sun or moon stands in its altar windows at the hour its faith prays. Plain data, no drawing |
+| `great.js` | Draws such a record: each part in the manner of whoever built it, with an inside to walk into, coloured glass, and where people sit (`pews`) |
+| `light.js` | Coloured light through the windows of a hall: on the floor and as beams in the air, only from windows the sun or moon really stands in |
+| `statues.js` | Statues with a plinth: rulers, gods, heroes. They weather, lose a nose or a head, get another head, are pulled down, have flowers |
 | `wear.js` | What becomes of things nobody comes for: `wear('iron', days)` says how rusted, sunk and overgrown something is and when nothing is left; also wood, cloth, straw, bone and stone. Draws nothing |
 | `worn.js` | Stairs hollowed on one side, chipped doorways, walls taken apart for their stone |
 | `ways.js` | Packed ground and wheel ruts drawn in the sand |

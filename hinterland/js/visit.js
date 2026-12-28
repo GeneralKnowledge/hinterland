@@ -232,6 +232,13 @@ export function stops(g) {
             [`${c.title}, before the ruler`, 'seat'],
             [`${c.title}, the armoury`, 'armoury'],
             ...(c.street ? [[`${c.title}, the street inside the gate`, 'street']] : []),
+            ...(c.minster
+              ? [
+                  [`${c.title}, the cathedral`, 'minster'],
+                  [`${c.title}, inside the cathedral`, 'in minster'],
+                  [`${c.title}, the statues`, 'statues'],
+                ]
+              : []),
             [`${c.title}, the tavern`, 'tavern'],
             [`${c.title}, inside the tavern`, 'in tavern'],
             [`${c.title}, the smithy`, 'smithy'],

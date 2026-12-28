@@ -5,6 +5,9 @@ import { Within } from 'base/within.js';
 import { hash } from 'base/random.js';
 import { colours, DAUB, STONE, WOOD, OLD } from 'base/homes.js';
 import { YEAR } from 'base/world.js';
+import { INNER } from 'base/cabins.js';
+import { room as cabin } from 'base/shaped.js';
+import { LEAKS } from 'base/ruin.js';
 import { LIFT } from './fabric.js';
 import { roomOf } from './raise.js';
 import { roomOf as rowRoom } from './city.js';
@@ -33,7 +36,7 @@ const count = (l, f) => l.reduce((n, v) => n + !!f(v), 0),
   };
 
 export function indoors(g) {
-  const { st, stage, cities, sands, vale, woods, farms, here, sound } = g,
+  const { st, stage, cities, sands, vale, woods, farms, edge, here, sound } = g,
     within = new Within(stage, { sound }),
     season = () => floor((((g.date() % YEAR) + YEAR) % YEAR) / (YEAR / 4)),
     dark = () => {
@@ -197,6 +200,39 @@ export function indoors(g) {
         if (h.hall) Object.assign(who, { heads: 3, kids: 0, trade: 'landlord' });
         cot(l, farms.homes, `${o.id}/${p.i}`, p, g.sample(p.x, p.z), who);
       }
+    }
+    return l;
+  });
+  // ---------------------------------------------------------------- the woods and the lakes: whoever lives alone, and cabins somebody built
+  const trade = { fish: 'fisher', hunt: 'hunter', heal: 'healer' };
+  within.from.push((x, z, r) => {
+    const l = [];
+    if (here(edge))
+      for (const { o } of edge.lone.values()) {
+        const I = INNER[o.kind]?.(o.k);
+        if (!I || hypot(o.x - x, o.z - z) > r + 6) continue;
+        const u = n => hash(o.k, n, 2025),
+          t = I.thick + 0.06,
+          [X, Z] = [I.L / 2 - t, I.D / 2 - t],
+          who = { seed: u(1), trade: trade[o.kind], heads: 1 + (u(2) < 0.25), means: 0.15 + 0.35 * u(3), years: 2 + 30 * u(4), old: +(u(5) < 0.4), faith: u(6) < 0.6 ? { fish: 'water', hunt: 'beast', heal: 'mother' }[o.kind] : null }; // prettier-ignore
+        const room = { pts: [[-X, -Z], [X, -Z], [X, Z], [-X, Z]], high: I.high - I.floor - 0.05, top: I.top - I.floor - 0.25, door: { x: I.door, z: -Z, wide: 0.88, high: 1.72 }, windows: [{ x: I.pane, z: -Z, wide: 0.42, tall: 0.42, sill: 1 }] }; // prettier-ignore
+        add(l, { id: `lone ${o.id}`, d: { x: o.x, y: o.y + I.floor, z: o.z, yaw: o.yaw }, room, wall: o.kind === 'heal' ? DAUB : WOOD, thick: t, proud: 0.2, hollow: true, homes: edge.homes, who: now(who) }); // prettier-ignore
+      }
+    // What the traveller builds stays as empty as they leave it. Whoever moves in brings their things.
+    const { works } = g.roads;
+    for (const o of g.ledger.made(x, z, r + 8)) {
+      if (o.done < 1 || !o.lives?.length || (o.worn ?? 0) > LEAKS || (o.kind !== 'cabin' && !o.plan))
+        continue;
+      const u = n => hash(round(o.x), n + round(o.z), 2026),
+        y = o.y ?? g.sample(o.x, o.z),
+        c = Math.cos(o.yaw),
+        s = Math.sin(o.yaw),
+        R = o.plan ? cabin(o.plan, (a, b) => g.sample(o.x + a * c + b * s, o.z - a * s + b * c) - y) : null,
+        who = { seed: u(1), trade: ['hunter', 'woodcutter', 'farmer', 'shepherd'][floor(4 * u(2))], heads: o.lives.length, means: 0.12 + 0.3 * u(3), years: max(0.1, (g.date() - o.day) / YEAR), faith: u(4) < 0.4 ? 'mother' : null }; // prettier-ignore
+      const room = R
+        ? { pts: R.pts, high: R.top - R.floor, top: R.top - R.floor + 1, door: R.door, windows: R.windows.map(w => ({ ...w, sill: w.low })), posts: R.posts.map(p => [...p, 0.14]), hearth: R.hearth && { x: R.hearth.x, z: R.hearth.z, yaw: R.hearth.yaw + Math.PI } } // prettier-ignore
+        : { pts: [[-2.5, -2], [2.5, -2], [2.5, 2], [-2.5, 2]], high: 2.2, top: 3.7, door: { x: 0, z: -2, wide: 1.24 }, windows: [{ x: 1.5, z: -2, wide: 0.5, sill: 0.85 }], taken: [{ x: -1.7, z: 1.15, w: 1, d: 1.9, bed: true }, { x: 1.8, z: 1.4, w: 1.1, d: 0.7 }] }; // prettier-ignore
+      add(l, { id: `work ${o.id}`, d: { x: o.x, y: y + (R ? R.floor : 0.36), z: o.z, yaw: o.yaw }, room, open: true, homes: works.homes, who: now(who) }); // prettier-ignore
     }
     return l;
   });

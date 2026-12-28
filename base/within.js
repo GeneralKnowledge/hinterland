@@ -4,7 +4,8 @@
 //   const within = new Within(stage, { sound })
 //   within.from.push((x, z, r) => [house…])   whoever has houses says which doors are near: { id, d: { x, y, z, yaw } the frame it stands in, room as in
 //                                             household.js in that frame, who, thick: how thick its walls are, wall: DAUB, STONE or WOOD, proud: how far the painted door stands out of the wall, hollow: it is drawn
-//                                             as solid blocks, which have to be cut out of the room too, homes: the Homes that draws it, sig: changes when what
+//                                             as solid blocks, which have to be cut out of the room too, homes: the Homes that draws it, open: it has a real room already, which only
+//                                             wants furniture, sig: changes when what
 //                                             is to be seen in there does }
 //   within.update(dt, st), within.hands(st) for the button, within.hollow(list) for whatever is bumped into.
 import * as THREE from './vendor/three.module.min.js';
@@ -324,7 +325,7 @@ export class Within {
         const off = e => hypot(...[(room.door.x - e.x) * e.ox + (room.door.z - e.z) * e.oz, max(0, -((room.door.x - e.x) * e.ux + (room.door.z - e.z) * e.uz), (room.door.x - e.x) * e.ux + (room.door.z - e.z) * e.uz - e.L)]); // prettier-ignore
         return off(e) < off(a) ? e : a;
       });
-    const solids = shell(b, room, { thick, above: h.above, wall: h.wall ?? DAUB, means: plan.who.means, seed: plan.who.seed }); // prettier-ignore
+    const solids = h.open ? [] : shell(b, room, { thick, above: h.above, wall: h.wall ?? DAUB, means: plan.who.means, seed: plan.who.seed }); // prettier-ignore
     rough(b, plan.who.seed, o => furnish(o, plan), 0.012 * (1.3 - plan.who.means));
     solids.push(...b.solids);
     const m = new THREE.Mesh(b.geometry(), mat);
@@ -368,11 +369,11 @@ export class Within {
       swing: -side * (e.ox * e.uz > e.oz * e.ux ? 1 : -1), // into the room
       to: 0,
       open: 0,
-      on: [stage.put(m, d, false), stage.put(lm, at, false)],
+      on: [stage.put(m, d, false), ...(h.open ? [] : [stage.put(lm, at, false)])],
       leaf: lm,
       solids,
-      closed: [...solids, shut],
-      thing: { d, solids: [...solids, shut], rooms: [{ c: [mid[0], room.high / 2, mid[1]], h: [half[0], room.high / 2, half[1]] }], R, reach: R }, // prettier-ignore
+      closed: h.open ? solids : [...solids, shut],
+      thing: { d, solids: h.open ? solids : [...solids, shut], rooms: h.open ? [] : [{ c: [mid[0], room.high / 2, mid[1]], h: [half[0], room.high / 2, half[1]] }], R, reach: R }, // prettier-ignore
       R,
       door: toWorld(d, room.door.x, room.door.z),
       // where a point in the wall of the house is taken to be part of it
@@ -464,7 +465,7 @@ export class Within {
   // The button for whoever stands at a door: [{ d, label, act }].
   hands(st, reach = 1.9) {
     const n = this.now;
-    if (!n) return [];
+    if (!n || n.h.open) return [];
     const far = hypot(n.door[0] - st.x, n.door[1] - st.z);
     if (far > reach || abs(n.h.d.y - st.y) > 1.5) return [];
     return [{ d: far, label: n.to ? 'Shut the door' : 'Open the door', act: () => this.turn(n.to ? 0 : 1) }];
@@ -483,7 +484,7 @@ export class Within {
           this.build(best.h);
       }
       n = this.now;
-      if (n && (n.open > 0 || this.inside)) this.#open();
+      if (n && !n.h.open && (n.open > 0 || this.inside)) this.#open();
     }
     if (!n) return;
     if (n.open !== n.to) {
@@ -496,13 +497,13 @@ export class Within {
         if (!this.inside) this.#mend();
       } else this.#open();
     }
-    const lit = this.inside || n.open > 0;
+    const lit = this.inside || n.open > 0 || !!n.h.open;
     lightHall(this.stage, this, lit ? this.#light(n, day) : null);
   }
   #light(n, day) {
     const { room, d } = n.h,
       win = (room.windows ?? [])[0],
-      by = n.open * 2.2 + 0.9 * min(3, (room.windows ?? []).length),
+      by = (n.h.open ? 0.7 : n.open) * 2.2 + 0.9 * min(3, (room.windows ?? []).length),
       m = n.open > 0.3 || !win ? room.door : win;
     n.shine ??= { hall: { c: [n.mid[0], room.high / 2, n.mid[1]], h: [n.half[0] * 0.98, room.high / 2 + 0.1, n.half[1] * 0.98], dark: 1, mouth: [0, 1.4, 0] }, lamps: n.plan.lamps.slice(0, 4) }; // prettier-ignore
     n.shine.hall.mouth[0] = m.x;
@@ -513,6 +514,7 @@ export class Within {
   hollow(list) {
     const n = this.now;
     if (!n) return list;
+    if (n.h.open) return [...list, n.thing];
     const l = list.map(e => {
       if (!e.solids?.length || hypot(e.d.x - n.h.d.x, e.d.z - n.h.d.z) > 90) return e;
       let o = this.hollowed.get(e.solids);

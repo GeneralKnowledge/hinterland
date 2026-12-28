@@ -449,6 +449,9 @@ export class Fisher {
       owe.taken = true;
       s.boat = null;
       g.ledger.note('claimed', day, this.hut.x, this.hut.z, { by: s.town, to: 'you', what: 'boat', w: 2 });
+      // the market place hears of it, and those who lend there remember
+      const lender = g.village?.who({ trade: 'merchant', at: s.town });
+      if (lender) g.village.tell(lender.id, 'broke', { what: 'coin', n: owe.left });
       this.tell(`${owe.to} came with a handcart and two others, and took the boat. The day was past.`);
     }
     this.#cart();

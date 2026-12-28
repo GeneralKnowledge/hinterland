@@ -4,8 +4,12 @@
     "desert",
     "ashlar",
     "valley",
-    "weald"
+    "weald",
+    "record",
+    "lives",
+    "history"
   ],
+  "then": "button:text-is(\"Nobody in particular\")",
   "keeps": "game.st.played = 60",
   "checks": [
     "node --test hinterland/tests/*.test.mjs",
@@ -13,7 +17,8 @@
     "node hinterland/tools/walk.mjs",
     "node hinterland/tools/caravan.mjs",
     "node hinterland/tools/cult.mjs",
-    "node hinterland/tools/controls.mjs"
+    "node hinterland/tools/controls.mjs",
+    "node hinterland/tools/life.mjs"
   ],
   "link": "https://claude.ai/artifact/PLBoGoXTaD2cTLvgoh6uGt",
   "slug": "b4d6d626-e509-42d6-9e48-8d435d342a31",

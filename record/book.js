@@ -42,8 +42,9 @@ export class Book {
     const r = this.get(id);
     return (r.dead ?? r.end ?? null) === null;
   }
+  // Always in the same order, so that a world that was put away goes on as if it had not been.
   members(id) {
-    return [...(this.#in.get(id) ?? [])];
+    return [...(this.#in.get(id) ?? [])].sort((x, y) => x.slice(1) - y.slice(1));
   }
   home(p) {
     return now(this.get(p).homes);

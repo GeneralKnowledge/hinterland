@@ -17,7 +17,7 @@ export class Life {
     this.raw = null;
     this.one = null;
     this.lines = [];
-    this.leaf = new Leaf({ title: 'Who will you be?', lines: () => this.lines, onShut: () => this.shut() });
+    this.leaf = new Leaf({ title: () => this.title, lines: () => this.lines, onShut: () => this.shut() });
   }
   // The life there is now. A game that is taken up again, or set aside for a test, brings another object with it.
   get now() {
@@ -32,10 +32,8 @@ export class Life {
   }
   // ---- choosing
   #page(title, lines, shut) {
-    const { el } = this.leaf;
-    el.querySelector('h2').textContent = title;
-    el.setAttribute('aria-label', title);
-    el.querySelector('.shut').hidden = !shut;
+    this.title = title;
+    this.leaf.el.querySelector('.shut').hidden = !shut;
     this.shut = shut ?? (() => {});
     this.lines = lines;
     if (this.g.shell.sheet === this.leaf) this.leaf.start();

@@ -35,7 +35,10 @@ const ring = (n = 10, r = 3.6, w = 0.42, act = 'dance') => (i, t) => {
     i < n ? { x: 12 - v * t + i * gap, z: (i % 2 ? 1 : -1) * i * 0.8 + 0.25 * sin(t * 2 + i), yaw: PI / 2, do: 'fours' } : null,
   // the two who meet: he at z = 2, the bear at z = -2.6, looking at each other
   meet = (act, more) => i => (i ? null : still(0, 0, 2, 0, act, more)),
-  faced = (tall, more = {}) => () => ({ x: 0, z: -2.6, yaw: PI, tall, ...more });
+  // act: as base/wild.js has it; from, long: when in the shot it begins and how many seconds it takes; up: on its hind legs
+  faced = (act, { from = 0, long = 1, up = 1, till = 1 } = {}) => t => ({
+    x: 0, z: -2.6, yaw: PI, up, act: t < from ? 'stand' : act, at: max(0, min(till, (t - from) / long)),
+  }); // prettier-ignore
 
 const list = [
   // --- I. Night in the wood. A far howl, one slow drum.
@@ -158,7 +161,7 @@ const list = [
   },
   // --- V. The bear. Everything stops.
   {
-    ...play(DAWN, { man: meet('crouch'), big: faced(false) }),
+    ...play(DAWN, { man: meet('crouch'), big: faced('stand', { up: 0 }) }),
     name: 'meet', // over his shoulder: something large and dark
     seconds: 4,
     stop: 2.8,
@@ -169,7 +172,7 @@ const list = [
     ],
   },
   {
-    ...play(DAWN, { man: meet('crouch'), big: t => faced(t > 1)() }),
+    ...play(DAWN, { man: meet('crouch'), big: faced('rear', { up: 0, from: 0.6, long: 4, till: 0.6 }) }),
     name: 'rises', // up on its hind legs, and the camera sinks
     seconds: 4,
     stop: 5.6,
@@ -179,14 +182,15 @@ const list = [
     ],
   },
   {
-    ...play(DAWN, { man: meet('crouch'), big: faced(true, { lean: -0.12 }) }),
+    ...play({ ...DAWN, from: { ...GLADE, yaw: GLADE.yaw + 2.3 } }, { man: meet('crouch'), big: faced('roar', { long: 2.6 }) }),
     name: 'roar',
     seconds: 3,
     hand: 1.6,
-    cam: move.push({ on: 'bear', part: 'face', size: 1.7, by: 0.6, side: 22, rise: -14, fov: 26 }),
+    // turned round, so that the sun is on its teeth
+    cam: move.push({ on: 'bear', part: 'face', size: 1.8, by: 0.6, side: 30, rise: -8, fov: 26, frame: [0, 0.1] }),
   },
   {
-    ...play(DAWN, { man: (i, t) => meet(t > 1.5 ? 'roar' : 'crouch')(i), big: faced(true) }),
+    ...play(DAWN, { man: (i, t) => meet(t > 1.5 ? 'roar' : 'crouch')(i), big: faced('stand') }),
     name: 'back', // he looks up at it, and roars back
     seconds: 5,
     stop: 1.8,
@@ -195,7 +199,7 @@ const list = [
   },
   // --- VI. The fight: a cut on every other beat.
   {
-    ...play(DAWN, { man: (i, t) => (i ? null : { ...still(0, 0, max(0.2, 5 - 5 * t), 0, 'fours') }), big: t => faced(false)() }),
+    ...play(DAWN, { man: (i, t) => (i ? null : { ...still(0, 0, max(0.2, 5 - 5 * t), 0, 'fours') }), big: t => ({ act: 'charge', from: { x: 0, z: -16.4 }, to: { x: 0, z: -1.2 }, at: min(1, t / 2) }) }),
     name: 'rush', // both at once, from the side
     seconds: 2,
     stop: 5.6,
@@ -206,7 +210,7 @@ const list = [
     ],
   },
   {
-    ...play(DAWN, { man: i => (i ? null : still(0, 0, -0.9, 0, 'duck')), big: faced(true) }),
+    ...play(DAWN, { man: i => (i ? null : still(0, 0, -0.9, 0, 'duck')), big: faced('swipe') }),
     name: 'swipe', // under the paw
     seconds: 1,
     hand: 2,
@@ -216,7 +220,7 @@ const list = [
     ],
   },
   {
-    ...play(DAWN, { man: (i, t) => (i ? null : still(0, 0.4, 1 + 2.5 * t, 0, 'thrown')), big: faced(true) }),
+    ...play(DAWN, { man: (i, t) => (i ? null : still(0, 0.4, 1 + 2.5 * t, 0, 'thrown')), big: faced('swipe', { from: -0.6 }) }),
     name: 'thrown', // past the lens
     seconds: 1,
     hand: 2,
@@ -226,14 +230,14 @@ const list = [
     ],
   },
   {
-    ...play(DAWN, { man: meet('crouch', { tool: 'pole' }), big: faced(true) }),
+    ...play(DAWN, { man: meet('crouch', { tool: 'pole' }), big: faced('stand') }),
     name: 'up', // on his feet again, a pointed stick in his hands
     seconds: 2,
     hand: 0.8,
     cam: move.push({ on: 'one', part: 'chest', size: 1.4, by: 0.75, side: 205, rise: -6, fov: 30, frame: [-0.3, -0.1] }),
   },
   {
-    ...play(DAWN, { man: (i, t) => (i ? null : still(0, 0, 0.2 - 0.9 * min(1, t), 0, 'thrust')), big: faced(true) }),
+    ...play(DAWN, { man: (i, t) => (i ? null : still(0, 0, 0.2 - 0.9 * min(1, t), 0, 'thrust')), big: faced('flinch', { from: 0.75, long: 0.6 }) }),
     name: 'thrust',
     seconds: 2,
     hand: 1.6,

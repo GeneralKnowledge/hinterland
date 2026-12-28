@@ -1,10 +1,9 @@
-// Stand-ins for The Wolfmen, only to try cameras with: plain men, a pile of wood that burns, and a bear made of blocks. None of it is for the film.
-// The Wolfmen, their camp and the bear are the game's own (base/bands.js, base/beasts.js); once they are there this file goes.
+// Who is in The Wolfmen. The bear is the game's own (base/wild.js). The men and their fire are stand-ins, only to try cameras with: once the
+// Wolfmen are in the game (base/bands.js) those go.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Doer, DOES } from 'base/doer.js';
 import { Mason } from 'base/blocks.js';
 import { Flame } from 'base/flame.js';
-import { BURNT, WOOD } from 'base/homes.js';
 import { TOOLS } from 'base/homestead.js';
 import { stick } from 'base/goods.js';
 import { hash } from 'base/random.js';
@@ -30,22 +29,7 @@ Object.assign(DOES, {
   drum: { clip: 'drumming' },
 });
 
-const bear = {
-  four: b => {
-    const o = { mat: BURNT, solid: false };
-    b.block(0, 0.55, 0, 0.8, 0.8, 1.7, o);
-    b.block(0, 0.8, -1.05, 0.5, 0.5, 0.6, o);
-    b.block(0, 0.82, -1.42, 0.24, 0.24, 0.3, { ...o, mat: WOOD });
-    for (const x of [-0.28, 0.28]) for (const z of [-0.6, 0.6]) b.block(x, 0, z, 0.26, 0.6, 0.3, o);
-  },
-  tall: b => {
-    const o = { mat: BURNT, solid: false };
-    for (const x of [-0.28, 0.28]) b.block(x, 0, 0, 0.32, 0.7, 0.4, o);
-    b.block(0, 0.6, 0, 0.95, 1.4, 0.75, o);
-    b.block(0, 1.95, -0.1, 0.5, 0.5, 0.55, o);
-    b.block(0, 2.02, -0.45, 0.24, 0.24, 0.3, { ...o, mat: WOOD });
-    for (const x of [-0.55, 0.55]) b.block(x, 1.35, -0.45, 0.24, 0.26, 0.7, o);
-  },
+const built = {
   wood: b => {
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * 2 * PI + hash(i, 1, 1),
@@ -68,9 +52,9 @@ class Crew {
     })); // prettier-ignore
     this.at = {};
     this.mesh = {};
-    for (const k in bear) {
+    for (const k in built) {
       const b = new Mason(0.4);
-      bear[k](b);
+      built[k](b);
       const m = (this.mesh[k] = new THREE.Mesh(b.geometry(), mat));
       Object.assign(m, { frustumCulled: false, visible: false });
       m.rotation.order = 'YXZ';
@@ -79,7 +63,7 @@ class Crew {
     }
     this.flames = [0, 1, 2, 3, 4].map(() => new Flame(stage, [1.5, 2.1]));
   }
-  // man(i, t): what each does, in the frame of the shot; big(t): { x, z, yaw, tall, lean }; fire: 0..1
+  // man(i, t): what each does, in the frame of the shot; big(t): what the bear does, as Wild.pose() takes it, in the same frame; fire: 0..1
   play(d, dt, { man, big, fire = 0 }) {
     const { mesh, at, flames } = this,
       under = (x, z) => sample(x, z),
@@ -93,14 +77,15 @@ class Crew {
       m.here = { x, y: under(x, z), z, yaw: q.yaw + yaw, tall: m.tall, sit: 0 };
     });
     for (const k in mesh) mesh[k].visible = false;
-    const q = big?.(t);
+    const { wild } = this.g.woods,
+      q = big?.(t),
+      to = o => (([x, , z]) => ({ x, z }))(d.place([o.x, 0, o.z]));
     if (q) {
-      const k = q.tall ? 'tall' : 'four',
-        [x, , z] = d.place([q.x, 0, q.z]);
-      Object.assign(at[k], { x, y: under(x, z), z });
-      mesh[k].rotation.set(q.lean ?? 0, q.yaw + yaw, 0);
-      mesh[k].visible = true;
-      this.bear = { x, y: under(x, z), z, yaw: q.yaw + yaw, tall: q.tall ? 1.45 : 0.75, sit: 0 };
+      const a = to(q.from ?? q);
+      this.big ??= wild.put('bear', a.x, undefined, a.z, 0, { coat: 0, size: 1.25 });
+      wild.pose(this.big, q.from ? { ...q, from: a, to: to(q.to) } : { ...q, ...a, yaw: q.yaw + yaw });
+      const { x, z } = this.big;
+      this.bear = { x, y: under(x, z), z, yaw: this.big.yaw, tall: q.up || q.act === 'rear' ? 1.42 : 0.8, sit: 0 };
     }
     if (fire) {
       const [x, , z] = d.place([0, 0, 0]),
@@ -118,5 +103,7 @@ class Crew {
     this.men.forEach(m => m.hide());
     for (const k in this.mesh) this.mesh[k].visible = false;
     this.flames.forEach(f => f.out());
+    if (this.big) this.g.woods.wild.take(this.big);
+    this.big = null;
   }
 }

@@ -398,6 +398,8 @@ const BY_HAND = {
   weed: 'hoe',
   glean: 'pick-up',
   thresh: 'thresh',
+  stack: 'pitch',
+  split: 'split',
 };
 const WORK = {
   ...FIELD,

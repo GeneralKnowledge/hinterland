@@ -80,7 +80,7 @@ const open = async () => {
     };
     // Goes up to o { x, z }, presses the button that begins with `label`, and says the things given, by the words on the buttons.
     window.talk = (o, ...say) => {
-      stand(o.x + 1.6, o.z + 1.2);
+      stand(o.x + 0.6, o.z + 0.5);
       read('Talk', ...say);
     };
     // What the button would do that begins with `label`. Two people may stand close together, and it is for the nearest.

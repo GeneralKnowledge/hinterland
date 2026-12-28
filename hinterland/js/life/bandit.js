@@ -10,6 +10,7 @@ const WORTH = { food: 0.7, wood: 0.6, iron: 1.3, wares: 2.2 },
   AWAY = 0.1,
   BOSS = 0.45,
   NEAR = 130;
+const HURRY = 58; // metres in a step: about twice a walk, so that nobody has to stroll behind them for a quarter of an hour
 const rand = (k, n = 1) => hash(k, n, 1561),
   cap = s => s[0].toUpperCase() + s.slice(1);
 
@@ -22,10 +23,11 @@ function best(trade) {
       town = trade.nearNode(G, n => n.kind === 'town' && s.nodes[n.id].folk > 5);
     if (party || G.held || G.men.length < 4 || !town || D(town, G) > 1500) continue;
     const N = s.nodes[town.id],
-      carts = trade.passing(G),
+      carts = trade.passing(G, 1250, HURRY),
       heat = Math.max(...trade.sides.map(id => trade.heat(id, G.id))),
       v =
         Math.min(2, carts.length) +
+        (carts[0]?.in < 24 ? 1.5 : 0) +
         (carts.some(c => c.p.from === town.id) ? 1.5 : 0) +
         (N.trader ? 0.6 : 0) +
         N.hunger +
@@ -137,7 +139,7 @@ export class Bandit {
   }
   #carts() {
     const { G } = this;
-    return G && !this.party ? this.trade.passing(G).slice(0, 3) : [];
+    return G && !this.party ? this.trade.passing(G, 1250, HURRY).slice(0, 3) : [];
   }
 
   // ---------------------------------------------------------------- by the fire
@@ -184,13 +186,13 @@ export class Bandit {
       const own = [c.p.from, c.p.to].includes(s.town) && c.p.men[0]?.n === s.cousin;
       if (own) text.push(`One of the carts on the road is ${s.cousin}'s.`);
       replies.push([
-        `The cart ${this.#what(c)}, on the road ${wind(G, c)} of here`,
+        `The cart ${this.#what(c)}, on the road about ${Math.max(1, Math.round(c.d / 100)) * 100} metres ${wind(G, c)} of here`,
         () => {
-          const p = trade.raid(G, c.i, c.m);
+          const p = trade.raid(G, c.i, c.m, HURRY);
           if (!p) return '“Not now.”';
           G.next = trade.day + 1.5;
           s.last = { day, cart: c.p.id };
-          return `${s.boss ? 'They get up before you have finished.' : `“That one, then,” says ${G.boss}.`} They take what they fight with and go ${wind(G, c)}. Go with them, and you will have a proper share. Stay, and you will have what is left.`;
+          return `${s.boss ? 'They get up before you have finished.' : `“That one, then,” says ${G.boss}.`} They take what they fight with and go ${wind(G, c)}, at a trot. Go with them, and you will have a proper share. Stay, and you will have what is left.`;
         },
       ]);
     }

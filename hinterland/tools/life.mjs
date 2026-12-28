@@ -312,8 +312,18 @@ async function king() {
 async function bandit() {
   const p = await open({ viewport: { width: 640, height: 400 } });
   const at = await p.evaluate(async () => {
-    const { Bandit } = await import('./js/life/bandit.js');
-    await game.life.begin(Bandit, { seed: 16 });
+    const { Bandit } = await import('./js/life/bandit.js'),
+      { seek } = await import('./js/life/seek.js');
+    let n = 0;
+    const { seed } = await seek({
+      set: game.roads.set,
+      date: game.era0 + 0.09,
+      score: Bandit.score(),
+      seed: () => ++n,
+      most: 10,
+      long: 60,
+    });
+    await game.life.begin(Bandit, { seed });
     game.shell.play();
     game.weather.next = 1e9;
     run(30);
@@ -372,6 +382,7 @@ async function bandit() {
   const rest = await p.evaluate(() => {
     const f = game.life.now;
     for (let i = 0; i < 200 && f.party; i++) {
+      if (f.party.fight) run(30); // somebody else has found them on the way home
       game.st.T += 0.5 / 96;
       game.roads.advance();
     }
@@ -382,7 +393,9 @@ async function bandit() {
     const was = f.G.boss,
       click = like => {
         game.visit({ x: f.G.x + 2.2, z: f.G.z, yaw: Math.PI / 2, pitch: 0 });
-        hand(/Talk to|Say what/).act();
+        const h = hand(/Talk to|Say what/);
+        if (!h) throw new Error('nobody at the fire');
+        h.act();
         const b = reply(like);
         b?.click();
         return !!b;

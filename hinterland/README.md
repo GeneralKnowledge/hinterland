@@ -127,7 +127,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 The link is the address with `#k=` and a key on the end. FRIEND's lets somebody walk along; ADMIN's also gives going to anybody, bringing them, looking
 round unseen, and the hour and the weather for all. Without a right key the page is a game for one. `KEPT` names a file for the seed, day and weather.
 
-- Shared: the land, the hour, the weather, and where everybody is, what they hold, and when they strike or sit. The server keeps the hour and the weather.
+- Shared: the land, the hour, the weather, and where everybody is, what they hold and wear, and when they strike, guard or sit. Arrows are not. The server keeps the hour and the weather.
 - NOT shared: people, animals, fights, what has been taken, felled or built, trade, who has died in the cities, desert storms. Each page works those out for itself, from the same seed.
 - A page is believed about where its walker is. That is fine among friends; a game against strangers needs base/net/predict.js on both sides.
 - Time hurries only when everybody rests. Whatever sets `st.T`, `st.night` or `skies` in the admin's page is noticed and passed on; in a friend's it is put back.

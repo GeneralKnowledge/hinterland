@@ -5,13 +5,13 @@ import { stops as ergStops } from 'desert/js/visit.js';
 import { stops as realmStops } from 'ashlar/js/visit.js';
 import { stops as shireStops } from 'weald/js/visit.js';
 import { realm, SIZE as REALM } from 'ashlar/js/realm.js';
-import { shire, fen, fensNear, SIZE as SHIRE } from 'weald/js/shire.js';
+import { shire, brook, copsesNear, fen, fensNear, SIZE as SHIRE } from 'weald/js/shire.js';
 import { sites, river, middle, SIDE } from 'valley/js/land.js';
 import { setting, homes as villages } from 'valley/js/folk.js';
 import { mouth, head } from 'valley/js/hollow.js';
 import { LAKE, RING, AT, shares, ERG, ASHLAR, WEALD } from './lands.js';
 import { FORK, sample, out } from './map.js';
-import { loneNear } from './lone.js';
+import { loneNear, churchyards } from './lone.js';
 import { sites as hamlets, turn } from './steading.js';
 
 const facing = (x, z, tx, tz, pitch = 0.02) => ({ x, z, yaw: Math.atan2(x - tx, z - tz), pitch });
@@ -60,7 +60,7 @@ const hamlet = (st, fits, garden) => () => {
   return garden ? facing(x, z, p.x, p.z, -0.12) : facing(x, z, o.x - 2, o.z, -0.04);
 };
 export function stops(g) {
-  const { st, deer, meeting, sands, woods, cities, roads, errands, cult } = g;
+  const { st, deer, meeting, sands, woods, cities, roads, errands, cult, fields } = g;
   const cart = () => {
       roads.advance();
       const l = roads.trade.s.parties
@@ -94,6 +94,18 @@ export function stops(g) {
       a = g.wild.yaw(b) + Math.PI * 0.86;
     return facing(b.x + Math.sin(a) * d, b.z + Math.cos(a) * d, b.x, b.z, -0.02);
   };
+  // A churchyard from in front of its gate; a field where many lie, the first in that order.
+  const yard = (id, u, v, U) => () => {
+      const o = churchyards().find(c => c.of === id),
+        c = Math.cos(o.yaw),
+        s = Math.sin(o.yaw),
+        at = (a, b) => [o.x + a * c + b * s, o.z - a * s + b * c];
+      return facing(...at(u, v), ...at(U, 0), 0);
+    },
+    battle = (order, fits) => () => {
+      const o = fields.s.list.filter(f => f.n > 6 && fits(f)).sort(order)[0];
+      return o ? facing(o.x + 3, o.z + 12, o.x, o.z, -0.12) : START();
+    };
   const home = builtNear(...HOME, 10, 10)[0],
     R = realm(AT.ashlar[0] / REALM, AT.ashlar[1] / REALM),
     S = shire(AT.weald[0] / SHIRE, AT.weald[1] / SHIRE),
@@ -119,6 +131,42 @@ export function stops(g) {
             let r = 0;
             while (r < f.r * 2 && fen(p.x + Math.sin(a) * r, p.z + Math.cos(a) * r).e < f.r) r += 0.5;
             return facing(p.x + Math.sin(a) * r, p.z + Math.cos(a) * r, p.x, p.z, -0.06);
+          },
+        ],
+        [
+          'A worked wood',
+          () => {
+            const d = c => Math.hypot(c.x - LAKE.x, c.z - LAKE.z),
+              c = copsesNear(LAKE.x, LAKE.z, 4000).sort((a, b) => d(a) - d(b))[0];
+            if (!c) return START();
+            // from the middle, over the part that was cut last
+            let a = -c.turn + 1.05;
+            if (Math.abs(Math.sin((a - c.gate) / 2)) < 0.3) a += 0.6;
+            return facing(c.x + Math.cos(a) * 6, c.z + Math.sin(a) * 6, c.x + Math.cos(a) * 40, c.z + Math.sin(a) * 40, -0.08); // prettier-ignore
+          },
+        ],
+        [
+          'A fall in a brook',
+          () => {
+            for (let k = 0; k < 9000; k++) {
+              const r = 900 + k * 0.3,
+                b = {
+                  ...brook(
+                    LAKE.x - 900 + Math.cos(k * 2.4) * r * 0.6,
+                    LAKE.z + 1400 + Math.sin(k * 2.4) * r * 0.6,
+                  ),
+                };
+              if (b.w < 2 || b.fall < 0.6 || brook(b.x, b.z).d > 0.5) continue;
+              // from below: where the water stands a step lower, a few metres off
+              for (let a = 0; a < 6.28; a += 0.3) {
+                const x = b.x + Math.cos(a) * 8,
+                  z = b.z + Math.sin(a) * 8,
+                  o = brook(x, z);
+                if (o.d < 0.7 && o.level < b.level - 0.45 && o.level > b.level - 1)
+                  return facing(x, z, b.x, b.z, -0.16);
+              }
+            }
+            return START();
           },
         ],
         ['The storm circle', () => facing(RING.x - 74, RING.z - 22, RING.x, RING.z, 0.16)],
@@ -256,8 +304,25 @@ export function stops(g) {
         ['A lake in the forest', lone('fish', o => o.lake.id !== 'lake', 2.4, 15)],
         ["A hunter's cabin", lone('hunt', o => o.trail, 0.5, 11, -0.04)],
         ['A windmill', lone('mill', () => true, 0.5, 17, 0.12)],
+        ['A watermill', lone('wheel', () => true, 2.5, 20, 0.05)],
         ['Charcoal burners', lone('coal', () => true, 0.4, 13, -0.04)],
         ["The healer's hut", lone('heal', () => true, 0.35, 12, -0.04)],
+        ['The church and graveyard of Birchholt', yard('-1,1:2', 9, -22, 0)],
+        ['The graveyard of Ashcote', yard('-1,1:3', 9, -22, 0)],
+        [
+          'Where people have just fought',
+          battle(
+            (a, b) => b.day - a.day,
+            o => o.by !== null,
+          ),
+        ],
+        [
+          'A mound nobody remembers',
+          battle(
+            (a, b) => b.day - a.day,
+            o => o.by === null,
+          ),
+        ],
         ['Where there are deer', () => deer({ x: S.X + SHIRE / 2, z: S.Z + SHIRE / 2, yaw: 0, pitch: 0 })],
         [
           'Where two bands are about to meet',
@@ -326,6 +391,7 @@ export function scenes({ st, body, skies, weather, visit, crowd, update, settle,
   return [
     scene('By the lake', LAKES, 'lake', 0.12),
     scene('A marsh', LAKES, 'marsh', 0.2),
+    scene('A worked wood', LAKES, 'worked', 0.2),
     scene('Forest into sand', LAKES, 'Forest', 0.2),
     scene('The storm circle', LAKES, 'storm circle', 0.2),
     scene('Before the gate of Meridian', CITY, 'Meridian, before the gate', 0.2),

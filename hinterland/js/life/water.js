@@ -152,19 +152,20 @@ export class Water {
       boat.yaw = wrap(boat.yaw + turn * 1.05 * dt);
       A.v += (Math.max(0, Math.cos(off)) * push * (want.jog ? 3.4 : 2.2) - A.v) * (1 - Math.exp(-dt * 1.1));
     } else A.v *= Math.exp(-dt * 0.55);
-    const x = boat.x - Math.sin(boat.yaw) * A.v * dt,
-      z = boat.z - Math.cos(boat.yaw) * A.v * dt;
-    // aground: only the way out is open
-    if (
-      this.#afloat(x, z, boat.yaw) ||
-      (!this.#afloat(boat.x, boat.z, boat.yaw) && deep(x, z) > deep(boat.x, boat.z))
-    ) {
-      boat.x = x;
-      boat.z = z;
-    } else {
+    // aground: only the way out is open. Against the landing stage or a shallow it slides along, as a boat does.
+    const free = this.#afloat(boat.x, boat.z, boat.yaw),
+      way = [0, 0.6, -0.6, 1.2, -1.2].find(a => {
+        const x = boat.x - Math.sin(boat.yaw + a) * A.v * Math.cos(a) * dt,
+          z = boat.z - Math.cos(boat.yaw + a) * A.v * Math.cos(a) * dt;
+        if (!this.#afloat(x, z, boat.yaw) && (free || deep(x, z) <= deep(boat.x, boat.z))) return false;
+        boat.x = x;
+        boat.z = z;
+        return true;
+      });
+    if (way === undefined) {
       if (A.v > 0.8) this.g.sound.thud(0.25);
       A.v = 0;
-    }
+    } else if (way) A.v *= Math.exp(-dt * 0.9);
     const before = Math.floor(this.stroke);
     if (push > 0.1) this.stroke += dt * (want.jog ? 0.85 : 0.6);
     if (Math.floor(this.stroke) !== before) {

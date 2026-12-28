@@ -3,7 +3,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { CLIPS, FRAMES } from './moves-data.js';
 import { hash } from './random.js';
-import { stepping } from './steps.js';
+import { stepping } from './stride.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {

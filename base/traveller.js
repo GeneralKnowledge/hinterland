@@ -6,7 +6,7 @@ import * as THREE from 'base/vendor/three.module.min.js';
 import * as SH from './glsl.js';
 import { smooth, lerp } from './random.js';
 import { STUFF, head as skull, locks, hand } from './anatomy.js';
-import { ANKLE, TIP, HIGH, along, rolled } from './steps.js';
+import { ANKLE, TIP, HIGH, along, rolled } from './stride.js';
 import { PART, PARTS, LANDS, Jolts } from './moves.js';
 
 const CLOAK = 0,

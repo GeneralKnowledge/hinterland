@@ -195,12 +195,15 @@ async function hands() {
       S().s.shop.loaves === n - 3 && game.st.bag.food === 1,
       `bread bought: ${n} loaves, then ${S().s.shop.loaves}`,
     );
-    const h = S().houses.find(h => h.home === null);
-    if (h) {
-      const m = L.members.find(m => m.id === h.folk[0]);
-      go(186, A + 0.3, 186, A + 0.4, 0.4);
-      const e = L.walk.find(e => e.m === m);
-      game.set({ x: e.o.x + 1, z: e.o.z });
+    go(186, A + 0.3, 186, A + 0.4, 0.4);
+    const e = L.walk.find(e => e.m?.rank === 'doorless' && !e.o.hid && !e.o.go);
+    if (e) {
+      const { m } = e,
+        h = S().of(S().s.people[m.id]);
+      // from the middle of the street, which is always free
+      const q = 1.4 / Math.hypot(C.at.x - e.o.x, C.at.z - e.o.z),
+        k = e.o.r > 186 ? q : -q;
+      game.set({ x: e.o.x + (C.at.x - e.o.x) * k, z: e.o.z + (C.at.z - e.o.z) * k });
       run(2);
       const c = h.bread;
       hand(new RegExp(`Give ${m.p.name} bread`))?.act();
@@ -208,7 +211,7 @@ async function hands() {
         h.bread > c,
         `bread given to ${m.p.name}, who says: ${[0, 1, 2, 3].map(n => L.says(m.p, n)).join(' / ')}`,
       );
-    } else ok(true, 'nobody without a door in this world');
+    } else ok(true, 'nobody without a door sits on the street in this world');
     go(...L.opts.store, 90, L.opts.store[1], 0.18);
     const at = hand(/Carry/);
     at?.act();
@@ -226,26 +229,30 @@ async function hands() {
       );
     }
     go(186, A + 0.3, 186, A + 0.4, 0.2);
-    let e;
-    for (let i = 0; i < 600 && !e; i++) {
+    let porter;
+    for (let i = 0; i < 600 && !porter; i++) {
       run(5, 0.2);
-      e = L.walk.find(e => e.m && e.load && !e.o.hid);
+      porter = L.walk.find(e => e.m && e.load && !e.o.hid);
     }
-    if (e) {
+    if (porter) {
       const was = S().s.orders.length;
-      C.world.strike(e.m.p, 0.8);
+      C.world.strike(porter.m.p, 0.8);
       ok(
         S().s.orders.length === was - 1 && S().s.lost,
-        `${e.m.p.name} was knocked down and the ${e.load} is lost`,
+        `${porter.m.p.name} was knocked down and the ${porter.load} is lost`,
       );
-      ok(S().s.people[e.m.id].held, 'and will not work for some days');
+      ok(S().s.people[porter.m.id].held, 'and will not work for some days');
     }
     L.tend(true);
-    const kept = JSON.stringify(S().s);
+    const text = () => JSON.stringify({ ...S().s, way: 0 }), // of a day only what is left of it is kept
+      kept = text();
     const all = game.worlds();
     L.load(JSON.parse(JSON.stringify(all.cities[game.cities.indexOf(C)])).street);
     L.tend(true);
-    ok(JSON.stringify(S().s) === kept, `saved and taken up again (${Math.round(kept.length / 1000)} KB)`);
+    ok(
+      text() === kept,
+      `saved and taken up again (${Math.round(JSON.stringify(all.cities[game.cities.indexOf(C)].street).length / 1000)} KB)`,
+    );
     return out;
   });
   for (const [ok, t] of r) say(ok, t);

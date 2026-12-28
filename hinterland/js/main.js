@@ -36,6 +36,7 @@ import { START, stops, scenes, tour } from './visit.js';
 import { fresh } from './game/state.js';
 import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
+import { Keeping } from './keeping.js';
 import { walking } from './game/walking.js';
 import { taking } from './game/taking.js';
 import { beaten } from './game/beaten.js';
@@ -138,6 +139,7 @@ const g = {
 
 // ------------------------------------------------------------------ the parts, in the order they need each other
 join(g, country(g));
+join(g, { yard: new Keeping(g) }); // the animals people keep
 g.standing.mood = (a, b) => {
   const { trade } = g.roads,
     S = trade?.s.sides;

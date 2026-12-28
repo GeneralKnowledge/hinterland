@@ -10,6 +10,7 @@ import { Lives, YEAR } from 'lives/days.js';
 import { shire } from 'weald/js/shire.js';
 import { found, PLOTS } from './village/found.js';
 import { Said, WORK } from './village/said.js';
+import { Stock } from './village/stock.js';
 
 const KEY = '-1,1',
   TOWN = KEY + ':2',
@@ -32,7 +33,7 @@ export class Village {
     });
   }
   clear() {
-    this.L = this.b = this.world = null;
+    this.L = this.b = this.world = this.stock = null;
     this.done = -1; // the last day the bodies were told of
     this.kept = null;
     this.reply = null;
@@ -62,8 +63,14 @@ export class Village {
       this.L = new Lives(this.b, o.at);
     }
     this.L.rest.sway = true; // wealth brings influence (lives/sway.js)
+    this.L.animals.begin(); // a game from before there were any gets them now
+    this.stock = new Stock(this);
     this.kept = null;
     this.said = new Said(this.L);
+  }
+  // The place in the book for one of base/world.js.
+  at(place) {
+    return this.L && { [TOWN]: this.L.at.town, [FARM]: this.L.at.village }[place];
   }
   get today() {
     return Math.floor(this.g.date()) - this.from;
@@ -259,6 +266,14 @@ export class Village {
         L.give(p, 'coin', 5, you);
         again(L.temper(p).greedy > 0.6 ? 'Now you are somebody I like to see.' : 'For me? Then thank you.');
       }] }); // prettier-ignore
+    for (const o of this.stock.wares(L.home(p)))
+      if (st.bag.coin >= o.price && L.feel(p, you) > -0.3)
+        l.push({ act: [`Buy ${o.words} for ${o.price} ${o.price > 1 ? 'coins' : 'coin'} (you have ${Math.floor(st.bag.coin)})`, () => {
+          if (!L.sell(p, o.what, o.n, o.price)) return this.leaf.start();
+          st.bag.coin -= o.price;
+          st.bag.food += o.food;
+          again(o.what === 'eggs' ? 'Laid this morning. Mind how you carry them.' : 'Eat it soon, or it will not be as good.');
+        }] }); // prettier-ignore
     const due = L.owed(p).reduce((n, d) => n + d.n - d.paid, 0);
     if (due && st.bag.coin >= 1)
       l.push({ act: [`Pay back what you owe (${due} coins)`, () => {

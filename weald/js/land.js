@@ -1,15 +1,16 @@
 // The ground of the forest: one function of place gives its height, how wet or bare it is, and how thickly the trees stand.
 import { noise, smooth, lerp, hash } from 'base/random.js';
-import { Lanes } from 'base/lanes.js';
+import { Lanes, far } from 'base/lanes.js';
 import { balk } from 'base/strips.js';
-import { shiresNear, raw, brook, mere, fen, tide, copse, glade } from './shire.js';
+import { shiresNear, raw, beck, brook, mere, fen, tide, copse, glade } from './shire.js';
 export { glade, OLD, eldest, elder } from './shire.js';
 import { laid } from 'base/where.js';
 
 // out.rock: above 0 bare earth, below 0 wet. out.hue: how thick the wood is.
 export const out = { h: 0, rock: 0, hue: 0 };
 export const lived = new Map(); // for each clearing that is open now: { wild: 0..1 how far the forest has it back, used: [which fields are dug] }
-const FIELD = 0.16,
+const DRY = { f: null, c: null, e: 1e9 },
+  FIELD = 0.16,
   TROD = 0.24;
 const lanes = new Lanes({
   near: shiresNear,
@@ -44,7 +45,7 @@ export function own(x, z) {
     wood = 1 - glade(x, z),
     worn = 0,
     wet = 0;
-  const b = brook(x, z),
+  const b = beck, // raw() has just asked for it here
     { d: bd, level, w, pool, cut } = b,
     t = lanes.at(x, z);
   let best = 1e9,
@@ -141,7 +142,7 @@ export function own(x, z) {
     }
     wood *= smooth(m.r + 5, m.r + 34, e + 9 * noise(x / 19, z / 19, 41));
   }
-  const { f, e: fe } = fen(x, z);
+  const { f, e: fe } = far.eye ? DRY : fen(x, z); // 2 km off no fen or worked wood can be made out, and to find one all the ways of its shire have to be found first
   if (f && fe < f.r + 55) {
     // a fen: hummocks a hand above the water, shallows between them, and a pool or two that nobody has seen the bottom of
     let g =
@@ -170,7 +171,7 @@ export function own(x, z) {
     if (f) near = Math.max(near, smooth(f.r + 45, f.r + 8, fe + n));
     wet = Math.max(wet, 0.009 * near);
   }
-  const { c, e: ce, part, open } = copse(x, z);
+  const { c, e: ce, part, open } = far.eye ? DRY : copse(x, z);
   if (c && ce < c.r + 12) {
     // a bank to keep cattle out, its ditch on their side, and inside as much light as the last cutting has let in
     const bank = Math.exp(-(((ce - c.r) / 1.25) ** 2)),

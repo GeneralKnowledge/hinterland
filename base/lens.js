@@ -31,11 +31,13 @@ export const GRADES = {
   night: { warm: 0.25, sat: 0.95, hard: 0.25, lift: 0.006, glow: 0.2, grain: 0.028, edge: 0.3 },
 };
 const MOVERS = 8;
+// How many times each point looks round for what is blurred, how far to look, and along a movement.
+export const RAYS = { film: [72, 12, 14], live: [22, 6, 6] };
 
 export class Lens {
-  constructor(stage) {
+  constructor(stage, { rays: [many, few, along] = RAYS.film } = {}) {
     this.stage = stage;
-    this.now = { focus: 10, stop: 2.8, shutter: 0.5, grade: GRADES.film, bright: 1 };
+    this.now = { focus: 10, stop: 2.8, shutter: 0.5, grade: GRADES.film, bright: 1, fov: null };
     this.movers = []; // [{ id, x, y, z, tall }]: whoever goes their own way, so that they are sharp when the camera goes along with them
     this.was = null;
     this.last = new Map();
@@ -83,12 +85,12 @@ void main(){vec4 m=textureLod(tB,vU,0.);float asp=uPx.x/uPx.y,most=uLens.z,px=uP
   vec3 c=m.rgb;float w=1.,over=0.;
   float turn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2831853;
   // how far to look: as far as anything near by reaches
-  float R=abs(m.a);for(int i=0;i<12;i++){float a=float(i)*2.39996+turn,r=sqrt((float(i)+.5)/12.)*most;R=max(R,max(0.,-textureLod(tB,vU+vec2(cos(a)*asp,sin(a))*r,0.).a));}
+  float R=abs(m.a);for(int i=0;i<${few};i++){float a=float(i)*2.39996+turn,r=sqrt((float(i)+.5)/${few}.)*most;R=max(R,max(0.,-textureLod(tB,vU+vec2(cos(a)*asp,sin(a))*r,0.).a));}
   if(R<px*.5){gl_FragColor=vec4(m.rgb,0.);return;}
-  for(int i=0;i<72;i++){float a=float(i)*2.39996+turn,r=sqrt((float(i)+.5)/72.)*R;vec4 s=textureLod(tB,vU+vec2(cos(a)*asp,sin(a))*r,0.);
+  for(int i=0;i<${many};i++){float a=float(i)*2.39996+turn,r=sqrt((float(i)+.5)/${many}.)*R;vec4 s=textureLod(tB,vU+vec2(cos(a)*asp,sin(a))*r,0.);
     float reach=s.a>m.a?min(abs(s.a),max(abs(m.a),0.)+px*.5):abs(s.a); // what lies behind does not spread over what is sharp in front of it
     float k=smoothstep(r-px,r+px*.5,reach);c+=s.rgb*k;w+=k;if(s.a<-px)over+=k;}
-  gl_FragColor=vec4(c/w,max(smoothstep(px*.35,px*1.6,abs(m.a)),clamp(over/72.*3.,0.,1.)));}`);
+  gl_FragColor=vec4(c/w,max(smoothstep(px*.35,px*1.6,abs(m.a)),clamp(over/${many}.*3.,0.,1.)));}`);
     this.hot = mat(`varying vec2 vU;uniform sampler2D tB;uniform vec2 uPx;
 void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++)c+=textureLod(tB,vU+(vec2(i&1,i>>1)-.5)*uPx*4.,0.).rgb;c*=.25;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*(.12+.88*smoothstep(.45,1.4,m)),1.);}`);
     this.soft = mat(`varying vec2 vU;uniform sampler2D tC;uniform vec2 uDir;
@@ -112,7 +114,7 @@ void main(){
     vec3 went=vec3(0.);for(int i=0;i<${MOVERS};i++){vec3 e=p-uWho[i].xyz;vec2 g=uWent[i].xz;float n=length(g);g=n>.002?g/n:vec2(1.,0.);float along=dot(e.xz,g),off=abs(e.x*g.y-e.z*g.x);if(uWho[i].w>0.&&along>-1.3&&along<.75&&off<(n>.002?.34:.9)&&e.y>-.1&&e.y<uWho[i].w+.4)went=uWent[i];}
     vec4 t=uThen*vec4(p-went,1.);if(t.w>.01){v=(vU-(t.xy/t.w*.5+.5))*uMove;float l=length(v*vec2(uPx.y/uPx.x,1.));v*=min(1.,.045/max(l,1e-6));if(l<uPx.y*.6)v=vec2(0.);}}
   if(v==vec2(0.))c=seen(vU);
-  else{float j=h12(gl_FragCoord.xy+uSeed);c=vec3(0.);for(int i=0;i<14;i++)c+=quick(clamp(vU+v*((float(i)+j)/14.-.5),.001,.999));c/=14.;}
+  else{float j=h12(gl_FragCoord.xy+uSeed);c=vec3(0.);for(int i=0;i<${along};i++)c+=quick(clamp(vU+v*((float(i)+j)/${along}.-.5),.001,.999));c/=${along}.;}
   vec3 g=textureLod(tG0,vU,0.).rgb*.45+textureLod(tG1,vU,0.).rgb*.33+textureLod(tG2,vU,0.).rgb*vec3(.27,.21,.17);
   c+=g*uGrade2.x;
   vec2 e=(vU-.5)*vec2(uPx.y/uPx.x,1.);c*=1.-uGrade2.z*smoothstep(.25,1.35,length(e));
@@ -134,6 +136,7 @@ void main(){
     }
   }
   // focus: in metres. stop: the f-number, lower is softer. shutter: which share of the time between two pictures it is open. grade: one of GRADES or one's own.
+  // fov: the lens the shot was meant for, where the picture shows more than that (a telephone held upright); null, and it is the camera's own.
   set(o) {
     Object.assign(this.now, o);
     if (typeof this.now.grade === 'string') this.now.grade = GRADES[this.now.grade];
@@ -189,12 +192,14 @@ void main(){
   develop() {
     const { stage, U, now, w, h } = this,
       { cam, eye, renderer: r } = stage,
-      g = now.grade;
+      g = now.grade,
+      tan = f => Math.tan((f * Math.PI) / 360),
+      fov = now.fov ?? cam.fov;
     U.tC.value = this.pic.texture;
     U.tZ.value = this.pic.depthTexture;
     U.uNF.value.set(cam.near, cam.far);
     U.uPx.value.set(1 / w, 1 / h);
-    U.uLens.value.set(now.focus, blurOf(cam.fov, now.stop, now.focus), 0.032, 0);
+    U.uLens.value.set(now.focus, (blurOf(fov, now.stop, now.focus) * tan(fov)) / tan(cam.fov), 0.032, 0);
     U.uSeed.value = (U.uSeed.value * 1.37 + 17.13) % 911;
     // where everything stood at the last note()
     const { was } = this;

@@ -11,7 +11,7 @@ import { hash } from './random.js';
 export const swept = { test: () => false };
 // What does not lie for ever. of(kind, x, z, a, b, day): null for what stays, otherwise what salvage.js says of that place on that day (turnOf);
 // a, b are whole numbers of its own. A thing is drawn as `kind stage` where kinds has that, and swapped only while nobody looks, unless
-// somebody has come for it (ends). Whoever sets it says who that is.
+// somebody has come for it (ends). What stays for good (stays) keeps its place, and may be another thing altogether (as: a kind). Whoever sets it says who that is.
 export const passing = { of: null, sort: () => null, day: () => 0 };
 const UNSEEN = 120,
   RETRY = 0.01;
@@ -82,20 +82,25 @@ export class Things {
           stage = old.stage;
         }
         if (stage === null) continue;
-        // another time it is another thing of the same sort, and it lies a little elsewhere
-        const sort = passing.sort(kind);
-        h = q => hash(i * 7 + k + t.turn * 8191, j, 784 + q);
-        for (let n = 0; n < 9; n++) {
-          const other = which(q => hash(i * 7 + k + t.turn * 8191, j, 7840 + n * 10 + q));
-          if (other && passing.sort(other) === sort) {
-            kind = other;
-            break;
+        const at = as => `${as.replace(/ dry$/, '')} ${stage}`;
+        if (t.stays) {
+          const as = t.as && kinds[t.as] ? t.as : kind;
+          kind = name = kinds[at(as)] ? at(as) : as;
+        } else {
+          // another time it is another thing of the same sort, and it lies a little elsewhere
+          const sort = passing.sort(kind);
+          h = q => hash(i * 7 + k + t.turn * 8191, j, 784 + q);
+          for (let n = 0; n < 9; n++) {
+            const other = which(q => hash(i * 7 + k + t.turn * 8191, j, 7840 + n * 10 + q));
+            if (other && passing.sort(other) === sort) {
+              kind = other;
+              break;
+            }
           }
+          x = (i + h(3)) * BIG;
+          z = (j + h(4)) * BIG;
+          name = stage && kinds[at(kind)] ? at(kind) : kind;
         }
-        x = (i + h(3)) * BIG;
-        z = (j + h(4)) * BIG;
-        const worn = `${kind.replace(/ dry$/, '')} ${stage}`;
-        name = stage && kinds[worn] ? worn : kind;
         t.stage = stage;
       }
       const d = road(x, z);

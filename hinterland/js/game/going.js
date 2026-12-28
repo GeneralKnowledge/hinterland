@@ -18,7 +18,7 @@ export function going(g) {
     one.lastYaw = undefined;
     if (!first) one.yaw = st.yaw;
   }
-  const sleep = long =>
+  const sleep = (long, words = 'Morning. Nobody came to the door.') =>
     g.shell.blink(() => {
       const now = st.T % 1;
       st.T = long ? Math.floor(st.T) + (now > 0.05 ? 1 : 0) + 0.03 : st.T + 0.08;
@@ -26,10 +26,7 @@ export function going(g) {
       for (const p of folk()) p.advance();
       hush();
       g.jumped();
-      g.shell.hint(
-        long ? 'Morning. Nobody came to the door.' : 'You sit for a while with your back to the logs.',
-        5,
-      );
+      g.shell.hint(long ? words : 'You sit for a while with your back to the logs.', 5);
     });
   // Up in the air. The traveller is not there: only the look is, and where it is counts as where they are.
   function aloft(dt) {

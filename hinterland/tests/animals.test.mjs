@@ -146,15 +146,19 @@ test('a bear warns before it comes, and lets go of whoever leaves', () => {
   w.onBear = what => told.push(what);
   const b = w.put('bear', 0, 0, 0),
     who = { x: 40, z: 0 };
+  b.wait = 60; // up and about
   pass(w, who, 5);
   assert.equal(told.length, 0, 'it minds nobody at 40 m');
   who.x = 24;
   pass(w, who, 1, 1);
   assert.equal(told[0], 'seen');
   assert.equal(bites.length, 0);
+  const { random } = Math;
+  Math.random = () => 0.9; // this one means it; how often they do is in wild.test.mjs
   pass(w, () => ({ x: b.x + 4, z: b.z }), 5, 1);
   assert.equal(bites.length, 0, 'keeping ahead of it is enough');
   pass(w, { x: b.x + 4, z: b.z }, 3);
+  Math.random = random;
   assert.ok(told.indexOf('warns') > 0 && told.indexOf('comes') > told.indexOf('warns'), told.join());
   assert.ok(bites.length > 0);
   const n = bites.length;
@@ -212,10 +216,10 @@ test('every kind that is drawn has what drawing it needs', () => {
 // ---- deer and wolves
 const { Beasts } = await import('base/beasts.js');
 let tries = 0;
-const deer = (o = {}, find = () => true) => {
+const deer = (o = {}, find = () => true, from = 0) => {
   let q = (tries += 77);
   Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647; // the same every time
-  for (let k = 0; k < 400; k++) {
+  for (let k = from; k < from + 400; k++) {
     const B = new Beasts(null, null, { h: () => 0, trunks: () => [], dark: () => 0, home: (i, j) => (i === k && !j ? { x: k * 420 + 210, z: 210 } : null), ...o }, { draw() {} }); // prettier-ignore
     B.update(0.05, { x: k * 420 + 210, z: 480 }, 0);
     const [h] = B.herds.values();
@@ -271,7 +275,8 @@ test('wolves hunt deer at night, mostly for nothing', () => {
     kills = 0,
     nan = 0;
   for (let n = 0; n < 60; n++) {
-    const { B, at } = deer({ dark: () => 1 }),
+    // another herd and another season each time
+    const { B, at } = deer({ dark: () => 1, season: () => n % 4, home: (i, j) => (i === n * 7 && !j ? { x: i * 420 + 210, z: 210 } : null) }, () => true, n * 7), // prettier-ignore
       who = { x: at.x + 120, z: at.z };
     B.packIn = -1;
     let was = null;

@@ -134,8 +134,9 @@ export class Wayfarers extends Part {
         this.onBroken?.(gang);
       }
     };
-    t.onWanted = (side, by, W) => {
+    t.onWanted = (side, by, W, w, e) => {
       if (by !== 'you') return;
+      this.g.law?.heard(side, w, e);
       const r = t.rank(W.heat),
         k = (this.told ??= {});
       if (r > (k[side] ?? -1))
@@ -349,6 +350,7 @@ export class Wayfarers extends Part {
     }
     this.#lurkers(put, day);
     this.g.wild?.show(add, day);
+    this.g.outcasts?.show(add, day);
     this.g.salvage.figures(add, day);
     this.onShow?.(add, day);
   }
@@ -463,7 +465,7 @@ export class Wayfarers extends Part {
           done: 1,
           hoard: Object.values(g.hoard ?? {}).reduce((a, v) => a + v, 0),
         });
-    return this.g.wild ? l.concat(this.g.wild.standing(at)) : l;
+    return l.concat(this.g.wild?.standing(at) ?? [], this.g.outcasts?.standing(at) ?? []);
   }
   #wreck(x, z, load, p) {
     this.wrecks.leave(x + 2.6, z + 1.4, { load, of: p?.side, from: p?.from });
@@ -908,6 +910,14 @@ export class Wayfarers extends Part {
             'crowned',
             'slain',
             'overthrown',
+            'regent',
+            'would be ruler',
+            'gave it back',
+            'everybody knows',
+            'would not go',
+            'dismissed',
+            'opened the granary',
+            'fought over the seat',
             'died',
             'broken',
             'went over',

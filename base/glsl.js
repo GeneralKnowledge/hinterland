@@ -136,6 +136,9 @@ export const FRAG =
 // how it is turned, where daylight comes in, and the fires and candles in it, w: how strong.
 uniform vec4 uHallC,uHallH,uHallD,uHallL[4];
 float indoors(vec3 p){
+  #ifdef WITHIN
+  return 1.; // part of the inside itself (within.js)
+  #endif
   if(uHallC.w<=0.)return 0.;vec3 q=p-uHallC.xyz;if(dot(q,q)>dot(uHallH.xyz,uHallH.xyz))return 0.;float c=cos(uHallH.w),s=sin(uHallH.w);q=vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z);
   vec3 e=uHallH.xyz-abs(q);return smoothstep(0.,.1,min(e.x,min(e.y,e.z)));
 }
@@ -536,7 +539,7 @@ export const skyV = `varying vec3 vD;void main(){vD=vec3(position.x/projectionMa
 export const skyF = /* glsl */ `
 ${FRAG}
 ${AURORA}
-uniform sampler2D tMilky;uniform mat3 uTurn;uniform vec3 uMoon;uniform float uMoonB,uEcl,uHalo;
+uniform sampler2D tMilky;uniform mat3 uTurn;uniform vec3 uMoon;uniform float uMoonB,uEcl,uHalo,uRed;
 varying vec3 vD;
 void main(){
   vec3 v=normalize(vD);if(uUnder.x>0.){gl_FragColor=vec4(film(waterCol(v)),1.);return;}gBlue=.18;
@@ -554,7 +557,7 @@ void main(){
     vec2 q=vec2(dot(v,x),dot(v,y))/R;float r2=dot(q,q);
     if(r2<1.){vec3 n=x*q.x+y*q.y-uMoon*sqrt(1.-r2);vec4 k=texture(tM,vec3(q*.23+.31,3.)),k2=texture(tM,vec3(q*.61+.12,3.));n=normalize(n-x*(k.z-.5)*.55-y*(k.w-.5)*.55-x*(k2.z-.5)*.35-y*(k2.w-.5)*.35);float li=sat(dot(n,uSun)*1.5)+.012;
       float m=smoothstep(.30,.68,texture2D(tN,q*.10+.4).x*.7+texture2D(tN,q*.33).x*.3)*.85+.15*k.y;
-      float a=smoothstep(1.,.95,r2);c=mix(c,c*.35+vec3(1.,.95,.86)*mix(.30,.075,uMoonB)*li*(.26+1.05*m),a*uNight);}
+      float a=smoothstep(1.,.95,r2);c=mix(c,c*.35+vec3(1.,.95,.86)*mix(.30,.075,uMoonB)*li*(.26+1.05*m)*mix(vec3(1.),vec3(.50,.13,.05),uRed),a*uNight);}
   }
   c+=vec3(.6,.74,1.)*.012*pow(sat(cm),420.)*uMoonB*uNight+vec3(.42,.60,1.)*.0045*pow(sat(cm),26.)*uMoonB*uNight;
   if(uHalo>0.&&cs>0.){float a=acos(clamp(cs,-1.,1.));c+=uSunDisc*uHalo*(.34*exp(-pow((a-.384)/.014,2.))+.10*exp(-pow((a-.41)/.05,2.)))*vec3(1.1,1.,.92)*step(.0,v.y);}

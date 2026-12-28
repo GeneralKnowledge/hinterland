@@ -38,7 +38,7 @@ export function round(p, h, doing, at, r, part) {
     case 'merchant': {
       // out of the store, counted, and spoken about
       const s = [h.store.x + (x - h.store.x) * 0.72, h.store.z + (z - h.store.z) * 0.72];
-      return [here(10, r(40) < 0.5 ? 'idle-talking' : 'idle-foldarms'), leg(s, 3, 'pick-up', { look: [h.store.x, h.store.z] }), here(4, r(41) < 0.5 ? 'tie' : 'pick-up', { carry: r(42) < 0.6 ? 'sack' : 'hamper' })]; // prettier-ignore
+      return [here(10, r(40) < 0.5 ? 'idle-talking' : 'idle-foldarms'), leg(s, 3, 'pick-up', { look: [h.store.x, h.store.z] }), here(4, r(41) < 0.5 ? 'interact' : 'pick-up', { carry: r(42) < 0.6 ? 'sack' : 'hamper' })]; // prettier-ignore
     }
     case 'child': {
       const n = 3 + Math.floor(3 * r(43));

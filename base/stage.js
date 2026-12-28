@@ -207,6 +207,7 @@ export class Stage extends Frame {
       uMan: u(new THREE.Vector4()),
       uRoof: u(null), // roofs.js, for a game that has it: how high the roof is, and where: corner x, z, cells in a metre, cells
       uRoofAt: u(new THREE.Vector4(0, 0, 0, 0)),
+      uGrazed: u(Array.from({ length: 5 }, () => new THREE.Vector3())), // x, z and how wide: where beasts keep the grass short
       uUnder: u(new THREE.Vector4(0, 0, 26, 1)),
       uCover: u(new THREE.Vector4(0, 1400, 0, 0)),
       uMist: u(new THREE.Vector4(0, 0, 20, 0.2)),
@@ -214,7 +215,7 @@ export class Stage extends Frame {
       uStormy: u(0),
       uDusk: u(0),
       uAur: u(0),
-      uHallC: u(new THREE.Vector4()), // the inside of a house near by (hall.js)
+      uHallC: u(new THREE.Vector4(0, 0, 0, 0)), // the inside of a house near by (hall.js); w 0: there is none
       uHallH: u(new THREE.Vector4(1, 1, 1, 0)),
       uHallD: u(new THREE.Vector4()),
       uHallL: u(Array.from({ length: 4 }, () => new THREE.Vector4())),
@@ -493,6 +494,7 @@ export class Stage extends Frame {
           uMoon: u(sky.moon),
           uMoonB: u(1),
           uEcl: u(0),
+          uRed: u(0),
           uHalo: u(0),
         },
         { side: THREE.DoubleSide, depthWrite: false },
@@ -510,7 +512,7 @@ export class Stage extends Frame {
           uBack: u(this.back),
           uMoon: u(sky.moon),
           uPx: u(2),
-          uNight: U.uNight,
+          uNight: u(0),
           uTime: U.uTime,
           uStorm: U.uStorm,
           uGone: u(0),
@@ -569,6 +571,8 @@ export class Stage extends Frame {
     U.uNight.value = sky.night;
     this.dome.material.uniforms.uMoonB.value = sky.moonBright;
     this.dome.material.uniforms.uEcl.value = e;
+    this.dome.material.uniforms.uRed.value = sky.red;
+    this.stars.material.uniforms.uNight.value = Math.max(sky.night, 0.8 * smooth(0.85, 1, e)); // the brightest come out when the sun is covered
     this.tm.makeRotationAxis(this.wheel, T * Math.PI * 2 + (this.spin ?? 0));
     this.back.setFromMatrix4(this.tm);
     this.turn.copy(this.back).transpose();

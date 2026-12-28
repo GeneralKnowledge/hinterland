@@ -3,6 +3,7 @@ import './hooks.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { Mason, within } = await import('base/blocks.js'),
+  { patch, ODD } = await import('base/patches.js'),
   { church, place, CHURCH } = await import('base/graves.js'),
   { put } = await import('base/goods.js'),
   { crooked, rough, fence, FENCES, rick, TRINKETS, trinket } = await import('base/handmade.js'),
@@ -85,6 +86,29 @@ test('carts, ricks and keepsakes are sound', () => {
   sound(drawn(b => rough(b, 0.2, q => q.block(0, 0, 0, 1, 1, 1, { mat: WOOD }))));
   for (const name in TRINKETS)
     for (const s of [0.1, 0.5, 0.9]) sound(drawn(b => trinket(b, name, 0, 0, 0, 0, s)));
+});
+test('whatever shuts a gap fills it, stays inside it, and is the same each time', () => {
+  for (const what of Object.keys(ODD))
+    for (let i = 0; i < 12; i++) {
+      const make = b => patch(b, 0, 0, 0, 2.1, 1.05, i / 12, { what }),
+        b = drawn(make);
+      sound(b);
+      assert.deepEqual(b.p, drawn(make).p);
+      assert.equal(b.solids.length, 0, 'the fence itself is what one bumps into');
+      const x = b.p.filter((_, j) => j % 3 === 0),
+        y = b.p.filter((_, j) => j % 3 === 1);
+      assert.ok(
+        Math.min(...x) > -1.5 && Math.max(...x) < 1.5 && Math.min(...x) < -0.8 && Math.max(...x) > 0.8,
+        what,
+      );
+      assert.ok(Math.max(...y) > 0.75 && Math.max(...y) < 1.6, `${what} ${Math.max(...y)}`);
+    }
+});
+test('an old poor fence is mended with odd things, a new one is not, and one still walks through where it is open', () => {
+  const at = (years, odd) => drawn(b => fence(b, [[0, 0], [66, 0]], () => 0, { kind: 'rails', seed: 0.3, years, means: 0, odd, gap: (i, k) => k === 2 })); // prettier-ignore
+  assert.notDeepEqual(at(1).p, at(1, 0).p);
+  assert.deepEqual(at(0).p, at(0, 0).p);
+  assert.deepEqual(at(1).solids.length, at(1, 0).solids.length);
 });
 
 test('a church leans more the longer nobody mends it, and one can always walk in and sit down', () => {

@@ -93,6 +93,7 @@ export class Birds {
     stage.scene.add(this.mesh);
   }
   // home: { x, z, r } the ground they keep to. high: how far above it they fly. shy: how near someone may come. sits: whether they come down.
+  // On what it gives back, `spots` may be set: spots(n) gives [{ x, y, z }] to sit on, instead of the trees.
   flock({
     n = 14,
     look = 'dark',
@@ -145,7 +146,7 @@ export class Birds {
     const { home } = f,
       a = R(0, 6.28),
       d = f.home.r * Math.sqrt(Math.random()) * 0.8,
-      P = this.perches(home.x + Math.cos(a) * d, home.z + Math.sin(a) * d, 34 * f.spread, f.birds.length);
+      P = f.spots?.(f.birds.length) ?? this.perches(home.x + Math.cos(a) * d, home.z + Math.sin(a) * d, 34 * f.spread, f.birds.length); // prettier-ignore
     if (!P.length) {
       f.mood = 'fly';
       f.left = R(12, 30);

@@ -11,17 +11,21 @@ import { sites, tidy } from './steading.js';
 const SEEN = TOUCH ? 110 : 150,
   STEPS = 6; // how many heights of it are drawn
 export class Middens {
-  // villages(): every one that is awake; road(x, z): metres to the nearest road; date(): today
-  constructor(homes, { villages, road, date }) {
-    Object.assign(this, { homes, villages, road, date, at: new Map(), shown: new Map() });
+  // villages(): every one that is awake; road(x, z): metres to the nearest road; date(): today; built(id): what a village has
+  // in common and where ([{ x, z, r }]), or nothing yet
+  constructor(homes, { villages, road, date, built }) {
+    Object.assign(this, { homes, villages, road, date, built, at: new Map(), shown: new Map() });
   }
   // Somewhere behind the houses, off the road and not in anybody's garden or field. Looked for once.
   #village(h) {
-    const K = Math.round(Math.abs(h.x) + Math.abs(h.z));
+    const K = Math.round(Math.abs(h.x) + Math.abs(h.z)),
+      common = this.built(h.id);
+    if (!common) return null; // not laid out yet: the next time
     return this.#find(h, K, 26, 44, (x, z, X, Z) =>
       h.plots.every(p => Math.hypot(p.x - x, p.z - z) > p.r + 3.5) &&
       h.fields.every(f => Math.hypot(f.x - x, f.z - z) > Math.max(f.w, f.d) + 2.5) &&
       (h.spots ?? []).every(p => Math.hypot(p.x - x, p.z - z) > p.r + 3) &&
+      common.every(p => Math.hypot(p.x - X, p.z - Z) > p.r + 2.5) &&
       !(h.well && Math.hypot(h.well.x - x, h.well.z - z) < 12) && !tidy(X, Z)); // prettier-ignore
   }
   #hamlet(o) {

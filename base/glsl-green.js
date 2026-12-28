@@ -1,6 +1,6 @@
 // What living ground is drawn with: turf, forest floor and wet banks; leaves, blades and bark; water; mist and shafts of sun.
 import { COMMON, FRAG, heat, AURORA } from './glsl.js';
-import { COURSE } from './strips.js';
+import { BENT, COURSE } from './strips.js';
 
 // The wind over a field: gusts travel, and everything that grows reads the same ones.
 export const WIND = /* glsl */ `
@@ -60,8 +60,8 @@ ${LITTER}
 ${ROOF}
 uniform vec4 uTurf; // plants drawn on top this far out; snow line; how wet everything is; how far the crops are: 0 bare, 1 green, above 1 ripe
 // fields near enough to be told apart: [middle, turn], [half as wide, half as deep, how wide a strip, its number or -1]; for each course [green, straw, bare, weeds]
-uniform vec4 uPlotA[12],uPlotB[12],uSoil[4];
-${COURSE}
+uniform vec4 uPlotA[12],uPlotB[12],uPlotC[12],uSoil[4]; // C: how it is bent
+${COURSE}${BENT}
 varying vec3 vP;
 void main(){
   vec2 rel=vP.xz;float d=length(vP);vec3 V=-vP/d;vec4 a=clipTex(tA,rel);
@@ -117,7 +117,7 @@ void main(){
   float dug=smoothstep(.05,.13,bare1)*(1.-smoothstep(.27,.36,bare1))*smoothstep(.72,.9,n.y);
   if(dug>0.){float path=smoothstep(.17,.21,bare1);vec3 e=mix(vec3(.095,.066,.040),vec3(.185,.140,.090),n2.x*.5+n3.x*.5)*(.65+.7*g4.x);
     vec3 crop=uTurf.w<1.?mix(vec3(.060,.110,.026),vec3(.115,.150,.040),n2.y):mix(vec3(.30,.225,.075),vec3(.42,.32,.12),n2.y);float far=smoothstep(12.,60.,d);vec3 field=mix(e,crop,min(uTurf.w,1.)*(.8*far+.15));
-    for(int i=0;i<12;i++){vec4 A=uPlotA[i],B=uPlotB[i];if(B.x<=0.)break;vec2 q=rel-A.xy;q=vec2(q.x*A.z-q.y*A.w,q.x*A.w+q.y*A.z);if(abs(q.x)>B.x+1.5||abs(q.y)>B.y+1.5)continue;
+    for(int i=0;i<12;i++){vec4 A=uPlotA[i],B=uPlotB[i];if(B.x<=0.)break;vec2 q=rel-A.xy;q=vec2(q.x*A.z-q.y*A.w,q.x*A.w+q.y*A.z);q=bent(q,B.xy,uPlotC[i]);if(abs(q.x)>B.x+1.5||abs(q.y)>B.y+1.5)continue;
       vec4 S=B.w<0.?uSoil[3]:uSoil[int(courseOf(B.z>0.?floor((q.x+B.x)/B.z):0.,B.w)+.5)];
       float row=q.x*6.6139,near=1.-smoothstep(25.,70.,d),clod=n3.x*.6+g4.x*.4;
       vec3 gr=mix(vec3(.050,.095,.022),vec3(.105,.150,.038),n2.y),st=mix(vec3(.27,.205,.075),vec3(.40,.31,.125),n2.y);
@@ -175,7 +175,7 @@ ${COMMON}
 ${WIND}
 ${ROOF}
 uniform float uHorizon,uCell,uTell;uniform int uPer;uniform vec4 uReach,uSize; // reach: gone before, full from, thinning from, gone | size: least, most, width, lift
-uniform sampler2D tTile;
+uniform sampler2D tTile;uniform vec3 uGrazed[5];
 attribute vec4 aBlade; // how much it bends, how light it is, which way out of the middle it leans, layer
 varying vec3 vP,vN;varying vec4 vU;varying vec4 vC;
 uint mixi(uint h){h=(h^(h>>13u))*1274126177u;h=(h^(h>>15u))*2246822519u;return h^(h>>16u);}
@@ -190,6 +190,7 @@ void main(){
   vec4 m=textureLod(tN,w/64.,0.),m2=textureLod(tN,w/16.,0.);
   GROWS
   want*=1.-sat(-a.w*1.6);
+  for(int i=0;i<5;i++)if(uGrazed[i].z>0.)tall*=mix(1.,.24+.3*step(.93,r2.w),1.-smoothstep(uGrazed[i].z*.8,uGrazed[i].z*1.05,length(W-uGrazed[i].xy)+(m2.y-.5)*4.)); // bitten off, but for a tuft here and there that nobody likes, and longer under the fence
   float fade=smoothstep(uReach.x,uReach.y+.001,d)*(1.-smoothstep(uReach.z,uReach.w,d*(.86+.28*r2.w)));
   float s=mix(uSize.x,uSize.y,r.z*r.z*.6+r.z*.4)*tall*fade;
   if(r.w>want||s<.03||roofOver(rel)>-1e5){gl_Position=vec4(0.,0.,2.,1.);vP=vN=vec3(0.);vU=vC=vec4(0.);return;}

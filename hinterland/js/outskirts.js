@@ -249,7 +249,12 @@ export class Outskirts extends Part {
     });
     this.over = new OverWater(stage, this.habitats);
     this.watering = new Watering(g, stage, this.homes);
-    this.middens = new Middens(this.homes, { villages: homes, road, date: g.date });
+    this.middens = new Middens(this.homes, {
+      villages: homes,
+      road,
+      date: g.date,
+      built: id => this.commons.there.get(id),
+    });
     this.lone = new Map();
     this.yards = new Map();
     this.looking = 0;

@@ -91,6 +91,11 @@ function* wash(P, s) {
     yield;
     P.to(s, to, 0.012, { act: 'wring', l: [s.at, s.at] });
     yield;
+    if (s.t > 0.26) {
+      // nobody walks home for a piece of bread
+      P.to(s, to, 0.014, { act: 'munch', l: [s.at, s.at] });
+      yield;
+    }
     P.to(s, stand(washing, [0, -2.1]), 0, { ...dirty, l: [s.at, ...b.l.slice(1, -1).reverse()].concat([stand(washing, [0, -2.1]).slice(0, 2)]) }); // prettier-ignore
   } else {
     const q = A.beat[+front];

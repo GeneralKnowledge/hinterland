@@ -402,6 +402,8 @@ export class World {
         doing: p.job === 'guard' && (p.id + Math.floor(day)) % 2 ? 'keeping watch' : 'asleep',
       };
     if (p.health < 0.55) return { ...base, doing: 'ill' };
+    const own = this.custom?.(p, day); // what a game has its villagers do besides their work: a record for 'there' in people.js
+    if (own) return { ...base, doing: 'there', ...own };
     if (t < 0.05 || t > 0.58) return { ...base, doing: 'by the fire' };
     return { ...base, doing: t > 0.29 && t < 0.34 ? 'by the fire' : p.job };
   }

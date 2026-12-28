@@ -4,12 +4,13 @@
 // outskirts.js has their houses and boats; here is only who lives in them.
 import { deck } from './bridges.js';
 import { People } from 'base/people.js';
+import { AtHome } from 'base/athome.js';
 import { GEAR } from 'base/crowd.js';
 import { bearing } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
 import { sample, water } from './map.js';
 import { stroll } from 'base/winding.js';
-import { plan } from './offland.js';
+import { plan, within } from './offland.js';
 import { on, joins, said, aside, HOST } from './meetings.js';
 
 // [luck, most] for stroll(): the first way with a bend in it that does not lead through more water than the straight one does.
@@ -172,8 +173,10 @@ export class Loners {
       { up: (x, z) => this.floor ?? this.#under(x, z), clear: () => true },
       { day, max: 14 },
     );
+    this.home = new AtHome();
     this.people.more = (add, now) => {
       for (const e of edge.lone.values()) this.#show(e, add, now);
+      this.#within(add, now);
       this.g.hunts?.show(add, this.world);
       this.g.drives?.show(add, this.world);
     };
@@ -349,6 +352,32 @@ export class Loners {
     const date = Math.floor(day),
       part = day - date;
     return this.#along(e, this.#plan(e, i, date), part);
+  }
+  // The same for whoever is indoors: { at, secs } for base/athome.js, or null.
+  inside(e, i, day) {
+    const date = Math.floor(day),
+      part = day - date,
+      l = this.#plan(e, i, date);
+    let k = l.length - 1;
+    while (k > 0 && l[k].t > part) k--;
+    if (!l[k].in) return null;
+    const since = l[k].t + (k ? D(l[k - 1].p, l[k].p) / WALK / this.secs : 0);
+    if (part < since) return null;
+    return { at: within(l, k, part, since, this.secs), secs: (part - since) * this.secs };
+  }
+  // Behind the door that is open.
+  #within(add, day) {
+    const now = this.g.indoors?.now,
+      dt = Math.max(0, (day - (this.saw ?? day)) * this.secs),
+      e = now && [...this.edge.lone.values()].find(e => `lone ${e.o.id}` === now.h.id);
+    this.saw = day;
+    if (!e) return;
+    const l = [0, 1].slice(0, this.pair(e) ? 2 : 1).flatMap(i => {
+      const p = this.who(e, i, day),
+        at = p && this.inside(e, i, day);
+      return at ? [{ id: p.id, p, ...at }] : [];
+    });
+    for (const { id, ...at } of this.home.update(now, dt, l)) add(this.world, l.find(o => o.id === id).p, { ...at, gear: GEAR.none, doing: 'home' }); // prettier-ignore
   }
   // Where a list of places puts somebody at that time of day.
   #along(e, l, part) {

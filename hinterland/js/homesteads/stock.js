@@ -2,7 +2,10 @@
 // to its heap, hay and water for the cattle, a look at the bees. days.js asks morning() and evening() once a day and idle() of the old; they are written
 // like the days there. The pastures belong to all of a hamlet, so the houses take turns, a day each. Where everything stands is spots.js, and which of it
 // a family has is farmyard.js. The cattle keep their own hours in the pasture (they lie by its shed at night), and nobody has to drive them.
+import { kinds } from '../pens.js';
 import { has } from './farmyard.js';
+import { milk } from './dairy.js';
+import { way } from './spots.js';
 
 // What this one's house has that they can walk to: the places of spots.js, or null.
 export function own(P, s) {
@@ -23,6 +26,59 @@ function* water(P, s, c) {
   P.to(s, P.at.well, 0.011, { act: 'draw', carry: 'yoke', use: 'well' });
   yield;
   P.to(s, c.trough, 0.008, { act: 'pour', carry: 'yoke' });
+  yield;
+}
+// Whom one milks in the pen of this house: how far from the stool her middle is and how far she stands forward of it, how long it takes, and how.
+const YIELDS = {
+  cow: { off: 0.72, on: 0.6, long: 0.02, act: 'milk' },
+  goat: { off: 0.6, on: 0.26, long: 0.009, act: 'milklow' },
+  sheep: { off: 0.6, on: 0.28, long: 0.006, act: 'milklow' },
+};
+// One after the other is milked, before breakfast and again before dusk, and the milk goes home in the pail. She stands still for it, and the others keep to the
+// back of the pen: `beast` says which one is asked and where to (see `asks` in base/farmyard.js).
+export function* milking(P, s) {
+  const { o, date } = P,
+    { h, home } = s;
+  if (milk(o, h, date) < 0.8) return;
+  const l = kinds(`farm ${o.id}/${h.i} the ${h.line}s`).filter(k => YIELDS[k]),
+    [x, z, yaw] = home.milk,
+    // in plan: ahead of whoever sits there, and the way she looks
+    [ax, az] = [-Math.sin(yaw), -Math.cos(yaw)],
+    turned = yaw - Math.PI / 2,
+    [bx, bz] = [-Math.sin(turned), -Math.cos(turned)];
+  for (const [n, kind] of l.entries()) {
+    const Y = YIELDS[kind];
+    const beast = { key: `farm ${o.id}/${h.i}`, kind, n, x: x + ax * Y.off + bx * Y.on, z: z + az * Y.off + bz * Y.on, yaw: turned }; // prettier-ignore
+    // the next one has to be fetched
+    if (n) P.to(s, home.milk, 0.004, { act: 'idle-subtle', carry: 'pail', l: [s.at, s.at], beast });
+    P.to(s, home.milk, Y.long, {
+      act: Y.act,
+      seat: 'stool',
+      carry: n ? undefined : 'pail',
+      l: n ? [s.at, s.at] : [...way(o, s.at, home.into[0]), home.into[1], [x, z]],
+      beast,
+    });
+    yield;
+  }
+  P.to(s, home.wash, 0.003, {
+    act: 'pick-up',
+    carry: 'pail',
+    l: [s.at, home.into[1], ...way(o, home.into[0], home.wash)],
+  });
+  yield;
+}
+// Grain or scraps thrown down before the door, and the hens come running to it.
+export function* hens(P, s) {
+  if (!own(P, s).coop) return;
+  const [x, z, yaw] = s.home.yard;
+  P.to(s, [x, z, yaw], 0.009, { act: 'scatter', carry: 'basket', hens: { key: `farm ${P.o.id}/${s.h.i}`, fowl: true, x: x - 1.1 * Math.sin(yaw), z: z - 1.1 * Math.cos(yaw), r: 0.75 } }); // prettier-ignore
+  yield;
+}
+// Shut in before the fox is about.
+export function* shut(P, s) {
+  const { coop } = own(P, s);
+  if (!coop) return;
+  P.to(s, coop, 0.004, { act: 'interact' });
   yield;
 }
 export function* morning(P, s) {

@@ -1,5 +1,5 @@
 // The tools and loads of people who live off the land, and how each is used: entries for THINGS in held.js and USES in uses.js, where the form of both
-// is explained. Reaping, threshing, winnowing, grinding, baking, milking, ploughing, drawing water, and what is carried from one of them to the next.
+// is explained. Reaping, threshing, winnowing, grinding, baking, ploughing, drawing water, and what is carried from one of them to the next.
 import { WOOD, IRON, STRAW, DAUB } from './homes.js';
 import { TOOLS, drum, wicker } from './homestead.js';
 import { stick, put } from './goods.js';
@@ -359,12 +359,6 @@ export const USES = {
     { u: 0.62, end: [0.03, 1.0, 1.1], from: [0.05, 1.04, 0.15] },
     { u: 0.8, end: [0.03, 1.02, 1.1], from: [0.05, 1.04, 0.15] },
   ] }] }, // prettier-ignore
-  // on a low stool against her side, a hand going down as the other comes up
-  milk: { long: 0.95, seat: true, clip: 'sitting-idle', lean: 0.42, rests: 0.1, things: [1, -1].map(s => (
-    { thing: 'hold', hands: [s], keys: [
-      { u: 0, end: [s * 0.075, 0.6 + s * 0.03, 0.6], from: [s * 0.075, 0, 0.6], face: FWD },
-      { u: 0.5, end: [s * 0.075, 0.6 - s * 0.03, 0.6], from: [s * 0.075, 0, 0.6] },
-    ] })) }, // prettier-ignore
   // hand over hand on the rope of a well
   draw: { long: 1.7, lean: 0.14, things: [0, 1].map(i => (
     { thing: 'hold', hands: [i ? -1 : 1], keys: [

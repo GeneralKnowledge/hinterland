@@ -192,6 +192,13 @@ export class Village {
       q.houses = Math.min(PLOTS, Math.max(q.houses, housed.length));
       q.stock.grain = Math.max(60, homes.reduce((n, h) => n + L.meals(h), 0)); // prettier-ignore
       for (const g of ['timber', 'tools', 'cures']) q.stock[g] = Math.max(q.stock[g], 25);
+      // what they have brewed, as long as there is any: js/customs.js
+      const ale = this.g.edge?.customs?.ale(place, house, Math.floor(this.g.date())) ?? {};
+      for (const h in ale) {
+        const { holds } = b.get(h);
+        if (ale[h]) holds.ale = ale[h];
+        else delete holds.ale;
+      }
     }
     this.#visits();
   }

@@ -2,7 +2,7 @@
 // whoever fills the day (days.js) only asks here, so that a barn can be moved without anybody walking into its wall.
 //   spots(o)     { well, wood, fire, floor, oven, rick, barn, byre: [x, z, yaw] in the world, with yaw the way somebody looks who works there, or null
 //                  middle, ovenAt, rickAt: where those things are themselves, seats: [[x, z, yaw], ...] about the fire, sticks: [[x, z], ...] at the edge of the wood, with 4 m of room, fields: [[x, z, yaw], ...] before the gate of each,
-//                  closes: [{ gate, in: [x, z], shed, trough }, ...], plots: [{ door, yard, quern, wash, pen, shed, barn, coop, bees, dung, rick, churn }, ...] by number
+//                  closes: [{ gate, in: [x, z], shed, trough }, ...], plots: [{ door, yard, quern, wash, pen, shed, barn, coop, bees, dung, rick, churn, milk, into }, ...] by number
 //                  washing, linen, dairy: the middle of the wash place, the line and the dairy (base/housework.js) as [x, z, yaw], or null }
 //   stand(at, p) p, a place of theirs in AT there, in the world
 //                barn is the landlord's, where there is one; everybody else's own is in plots. byre is the shed in the nearest pasture.
@@ -170,6 +170,8 @@ export function spots(o) {
         quern: [...mill, p.yaw],
         wash: [...turn(p, p.w / 2 - 0.6, -p.d / 2 - 1.3), p.yaw + Math.PI],
         pen: [...turn(p, PEN.x - PEN.w / 2 - 0.7, PEN.z), p.yaw - Math.PI / 2],
+        milk: [...turn(p, PEN.x - 0.4, PEN.z - 1.15), p.yaw - Math.PI / 2],
+        into: [-0.7, 0.6].map(e => turn(p, PEN.x - PEN.w / 2 + e, PEN.z - PEN.d / 2 + 0.93)),
         barn: front(y.barn, BARN.d / 2 + 0.9),
         shed: front(y.shed, SHED.d / 2 + 0.8),
         coop: front(y.coop, 1.2),

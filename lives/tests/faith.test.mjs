@@ -82,6 +82,18 @@ test('whoever is not believed in one place may be right in another', () => {
   assert.ok(stayed.some(({ L, e }) => events(L, 'movedon').some(o => o.by === e.by && o.day < e.day)));
 });
 
+test('nobody who is shunned leaves a husband, a wife or small children for it', () => {
+  for (const L of MANY)
+    for (const e of events(L, 'withdrew', 'tookroad').filter(o =>
+      o.why.some(i => L.b.get(i).kind === 'shunned'),
+    )) {
+      const r = L.b.get(e.by);
+      assert.ok(!r.wed.some(w => w.since <= e.day && (w.until === null || w.until > e.day)), e.id);
+      for (const q of L.kin.children(e.by).map(i => L.b.get(i)))
+        assert.ok((q.dead !== null && q.dead <= e.day) || e.day - q.born >= 14 * YEAR, e.id);
+    }
+});
+
 test('it goes on the same after it was put away', () => {
   const a = live(8, 3),
     b = new Lives(new Book(JSON.parse(JSON.stringify(a.b.w))), JSON.parse(JSON.stringify(a.rest)));

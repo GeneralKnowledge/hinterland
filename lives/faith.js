@@ -759,9 +759,11 @@ export class Faith {
     for (const q of here) L.hear(q, x.shunned, { sure: 0.9 });
     for (const q of l) L.shift(x.of, q, -0.25, x.shunned);
     // To the wood by themselves (lives/healer.js), or on the road, or they stay and bear it.
-    if (this.of(x.of)) return;
+    // Whoever has a husband, a wife or small children does not leave them for it.
+    if (this.of(x.of) || now(b.get(x.of).wed)) return;
+    if (L.kin.children(x.of).some(q => b.is(q) && L.age(q) < 14)) return;
     if (L.healer.becomes(x.of, 'shunned', x.shunned)) return;
-    if (!now(b.get(x.of).wed) && L.temper(x.of).bold > 0.45 && !L.kin.children(x.of).some(q => b.is(q) && L.age(q) < 14)) this.#sets(x.of, x.shunned); // prettier-ignore
+    if (L.temper(x.of).bold > 0.45) this.#sets(x.of, x.shunned);
   }
 
   // ---- on the road: whoever has been wrong too often in front of the same people, and believes in it all the same, looks for others

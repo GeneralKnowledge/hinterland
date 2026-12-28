@@ -12,6 +12,7 @@ import { TOUCH } from 'base/stage.js';
 import { YEAR } from 'base/world.js';
 import { Leaf } from 'base/leaf.js';
 import { pulls } from './wayfarers.js';
+import { Pens } from './pens.js';
 import { PRICE } from 'lives/animals.js';
 import { setting as valley } from 'valley/js/folk.js';
 import { sample, water } from './map.js';
@@ -26,9 +27,12 @@ const LANDS = [['sand', 'sands'], ['vale', 'vale'], ['wood', 'woods']], // prett
   up = s => s[0].toUpperCase() + s.slice(1);
 herding.of = ({ set }, id) => (set === valley || set.places[id]?.woods >= 0.9 ? GREEN : DRY);
 
+// Whose it is. A family is called 'the Thatches'.
+const whose = who => `${who.name}${who.many ? '’' : '’s'}`;
 export class Keeping {
   constructor(g) {
     this.g = g;
+    this.pens = new Pens(g);
     this.lists = new Map();
     this.wait = 0;
     this.last = null; // the dog that was stroked last
@@ -79,7 +83,7 @@ export class Keeping {
       for (const h of p.villages)
         if (h.world?.s.places[h.id]?.folk) l.push({ land, h, key: `${land}:${h.id}` });
     }
-    return l;
+    return l.concat(this.pens.places());
   }
   #place(key) {
     return this.places().find(p => p.key === key) ?? null;
@@ -120,6 +124,7 @@ export class Keeping {
       fields: p.h.fields,
       spots: p.h.spots,
       store: p.h.store,
+      pen: p.h.pen,
       list: this.#home(p),
     }));
   }
@@ -240,7 +245,7 @@ export class Keeping {
       return w ? { id: w, name: village.b.get(w).name } : { id: null, name: 'nobody' };
     }
     const w = keeper(p.h.world, p.h.id, o.house);
-    return { id: w?.id ?? null, name: w?.name ?? 'the village' };
+    return { id: w?.id ?? null, name: w?.name ?? 'the village', many: w?.many };
   }
   card(id) {
     const o = this.#away(id) ?? this.#at(id);
@@ -313,6 +318,7 @@ export class Keeping {
       done = lose(world, id, o.id.startsWith(key + '/') ? o.id.slice(key.length + 1) : o.id);
     if (done && how === 'bought') q.coin += opts.coin;
     else if (done && opts.seen) world.wrong(q.folk, -0.06 - Math.min(0.3, this.worth(o) / 300));
+    this.pens.keep(id);
     return done;
   }
   // Does anybody who lives here see what the traveller does?
@@ -320,7 +326,9 @@ export class Keeping {
     const { st, crowd } = this.g,
       far = this.farm.land.dark() > 0.5 ? 8 : 26,
       w = this.#place(o.key ?? o.from.key)?.h.world;
-    return crowd.list.some(q => q.world === w && !q.dead && Math.hypot(q.x - st.x, q.z - st.z) < far);
+    return crowd.list.some(
+      q => (q.world === w || w === this.pens.world) && !q.dead && Math.hypot(q.x - st.x, q.z - st.z) < far,
+    );
   }
   // The same for whatever else is taken in the place of that key.
   sees(key) {
@@ -416,6 +424,7 @@ export class Keeping {
     gain(world, id, { id: o.id.startsWith(p.key + '/') ? o.id.slice(p.key.length + 1) : o.id, kind: o.kind });
     q.coin -= Math.min(q.coin, coin);
     if (!coin) world.wrong(q.folk, Math.min(0.15, this.worth(o) / 400));
+    this.pens.keep(id);
     return o.id;
   }
   // The place the traveller stands in, and what somebody there would give: { name, coin, person } or null.
@@ -432,7 +441,7 @@ export class Keeping {
       return b ? { p, name: village.b.get(b[0]).name, person: b[0], coin: stolen ? 0 : b[1] } : null;
     }
     if (world.you(q.folk) < -0.3) return null;
-    return { p, name: up(name), coin: stolen ? 0 : Math.min(Math.floor(q.coin), Math.round(this.worth(o) * 0.8)) }; // prettier-ignore
+    return { p, name: p.h.pen ? name : up(name), coin: stolen ? 0 : Math.min(Math.floor(q.coin), Math.round(this.worth(o) * 0.8)) }; // prettier-ignore
   }
 
   // ---- blows
@@ -445,7 +454,7 @@ export class Keeping {
     b.meat = Math.round(b.meat * (o.young ? 0.4 : 1));
     if (!o.yours) {
       this.#books(o, 'killed', { seen });
-      this.g.hint(seen ? `That was ${this.#owner(o).name}’s, and somebody saw it.` : `That belonged to ${this.#owner(o).name}.`, 5); // prettier-ignore
+      this.g.hint(seen ? `That was ${whose(this.#owner(o))}, and somebody saw it.` : `That belonged to ${this.#owner(o).name}.`, 5); // prettier-ignore
     }
     this.s.gone[b.id] = { day: this.today, how: 'killed', by: 'you' };
     if (this.#away(b.id)) this.#off(o);
@@ -531,7 +540,7 @@ export class Keeping {
         price = kept ? stock.price(o.raw) : cold || ['dog', 'cat'].includes(o.kind) ? null : Math.ceil(this.worth(o) * 1.15), // prettier-ignore
         asleep = this.farm.land.part() > 0.7;
       l.push({
-        text: `${up(it)} belongs to ${who.name}, here in ${up(name)}.`,
+        text: `${up(it)} belongs to ${who.name}${who.name === name ? '' : `, here in ${up(name)}`}.`,
         small: `Worth about ${coins(this.worth(o))}.${o.mark >= 0 ? ' The colour on its back says whose it is.' : ''}`,
       });
       if (asleep) l.push({ text: 'Everybody is asleep. There is nobody to ask.' });
@@ -559,7 +568,9 @@ export class Keeping {
           this.home(o.id);
           st.bag.food += 1;
           st.bag.coin += thanks;
-          done(`“I had given up.” ${who.name} gives you something to eat, and ${coins(thanks)}.`);
+          done(
+            `“${who.many ? 'We' : 'I'} had given up.” ${who.many ? 'They give' : `${who.name} gives`} you something to eat, and ${coins(thanks)}.`,
+          );
         });
       act(`Keep ${it}`, () => {
         if (!this.#room()) return done();
@@ -569,17 +580,20 @@ export class Keeping {
         done('Nobody saw.');
       }, true); // prettier-ignore
     } else {
-      l.push({ text: `${up(it)} is yours.${o.from.stolen ? ` It was ${who.name}’s once, and ${who.name} would know it.` : ''}`, small: `Worth about ${coins(this.worth(o))}.` }); // prettier-ignore
+      l.push({ text: `${up(it)} is yours.${o.from.stolen ? ` It was ${whose(who)} once, and ${who.name} would know it.` : ''}`, small: `Worth about ${coins(this.worth(o))}.` }); // prettier-ignore
       this.#yields(l, o);
       const b = this.#buyer(o);
       if (b?.coin)
-        act(`Sell ${it} to ${b.person ? b.name : `somebody in ${b.name}`} for ${coins(b.coin)}`, () => {
-          this.#join(b.p, o, b.coin, 'sold', b.person);
-          this.s.gone[o.id] = { day: this.today, how: 'sold', by: 'you' };
-          this.#off(o);
-          st.bag.coin += b.coin;
-          done(`${b.name}: ${coins(b.coin)}.`);
-        });
+        act(
+          `Sell ${it} to ${b.person || b.p.h.pen ? b.name : `somebody in ${b.name}`} for ${coins(b.coin)}`,
+          () => {
+            this.#join(b.p, o, b.coin, 'sold', b.person);
+            this.s.gone[o.id] = { day: this.today, how: 'sold', by: 'you' };
+            this.#off(o);
+            st.bag.coin += b.coin;
+            done(`${up(b.name)}: ${coins(b.coin)}.`);
+          },
+        );
       if (
         o.from.stolen &&
         this.#place(o.from.key) &&
@@ -588,7 +602,7 @@ export class Keeping {
         // prettier-ignore
         act(`Give ${it} back`, () => {
           this.home(o.id);
-          done(`${who.name} looks at you for a long time, and says nothing.`);
+          done(who.many ? 'They look at you for a long time, and say nothing.' : `${who.name} looks at you for a long time, and says nothing.`);
         });
       else if (b)
         act(`Give ${it} to ${b.person ? b.name : 'them'}, for nothing`, () => {
@@ -622,6 +636,7 @@ export class Keeping {
       else {
         place.world.s.places[place.id].coin += w.price;
         this.s.had[key] = this.today;
+        this.pens.keep(place.id);
       }
       st.bag.coin -= w.price;
       this.#got(what, w.n, w.food);

@@ -143,6 +143,10 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   crowns at peace, do not raid each other. A banner on the pole shows whose it is; the one at the great house is still that of the people themselves.
 - **Lamath is no trade town any more**: two or three old ones who want nothing from anybody were counted as fifty people making iron.
 - **All villages were one layout**, because it was drawn from the length of their id. `plots()` in `base/homes.js` now lets each grow from where it lies.
+- **Villages stood on the flattest spots**, whatever was there. Now the ways across a land come first, and people stay where it is good to: where ways meet, by a brook or a lake
+  with fish, where a well needn't be dug deep, on level ground (`settle()` in `base/worth.js`, the same for forest and desert). How many houses a place has follows from the
+  same reasons, from three to thirteen. Marshes are looked for afterwards and keep away. The villages of the valley are still written down by hand.
+- **Farmhands bound sheaves in one field that had been cut in another**, and a farm could have a field 250 m away by its lanes. Both are gone.
 
 ## Next
 

@@ -508,12 +508,22 @@ void main(){
   gl_FragColor=vec4(c,0.,0.,1.);
 }`;
 
+// Curtains of light in the night sky; v: which way one looks. uAur: how much of it there is. The sky draws it, and still water gives it back.
+export const AURORA = /* glsl */ `
+uniform float uAur;
+vec3 aurora(vec3 v){float az=atan(v.z,v.x)/6.2831853;vec3 au=vec3(0.);
+    for(int i=0;i<3;i++){float f=float(i),w0=textureLod(tN,vec2(az*(2.+f)+f*.31,uTime*.0016+f*.2),0.).x,base=.10+.16*f+.30*(w0-.5);
+      float k=v.y-base,cur=smoothstep(0.,.03,k)*exp(-max(k,0.)*(6.-f))*(.35+.9*textureLod(tN,vec2(az*24.+w0*2.,uTime*.006),0.).x)*smoothstep(.35,.6,textureLod(tN,vec2(az*3.+f*.4,.7+uTime*.002),0.).x);
+      au+=cur*mix(vec3(.12,1.,.52),vec3(.62,.22,.95),smoothstep(.0,.35,k));}
+    return au*.085*uAur*uNight;}`;
+
 // One triangle over the whole screen, a safe step inside the far limit. As a box right at the limit it lost
 // whole faces, and left black squares, on chips that round the other way.
 export const skyV = `varying vec3 vD;void main(){vD=vec3(position.x/projectionMatrix[0][0],position.y/projectionMatrix[1][1],-1.)*mat3(viewMatrix);gl_Position=vec4(position.xy,.999998,1.);}`;
 export const skyF = /* glsl */ `
 ${FRAG}
-uniform sampler2D tMilky;uniform mat3 uTurn;uniform vec3 uMoon;uniform float uMoonB,uEcl,uAur,uHalo;
+${AURORA}
+uniform sampler2D tMilky;uniform mat3 uTurn;uniform vec3 uMoon;uniform float uMoonB,uEcl,uHalo;
 varying vec3 vD;
 void main(){
   vec3 v=normalize(vD);if(uUnder.x>0.){gl_FragColor=vec4(film(waterCol(v)),1.);return;}gBlue=.18;
@@ -539,11 +549,7 @@ void main(){
   if(uEcl>0.&&cs>.9){vec3 x=normalize(cross(vec3(0.,1.,0.),uSun)),y=cross(uSun,x);vec2 q=vec2(dot(v,x),dot(v,y));float r=length(q);
     float gap=smoothstep(.10,.34,abs(atan(q.x,-q.y)));float ray=textureLod(tN,vec2(atan(q.y,q.x)/6.2831853*3.,.3+uTime*.002),0.).x;
     c+=uEcl*vec3(1.,.93,.82)*(gap*(2.6*exp(-pow((r-.034)/.0028,2.))+.55*exp(-max(r-.034,0.)*(26.+60.*ray))*step(.034,r)));c*=1.-uEcl*smoothstep(.0325,.0315,r);}
-  if(uAur>0.&&v.y>.03){float az=atan(v.z,v.x)/6.2831853;vec3 au=vec3(0.);
-    for(int i=0;i<3;i++){float f=float(i),w0=textureLod(tN,vec2(az*(2.+f)+f*.31,uTime*.0016+f*.2),0.).x,base=.10+.16*f+.30*(w0-.5);
-      float k=v.y-base,cur=smoothstep(0.,.03,k)*exp(-max(k,0.)*(6.-f))*(.35+.9*textureLod(tN,vec2(az*24.+w0*2.,uTime*.006),0.).x)*smoothstep(.35,.6,textureLod(tN,vec2(az*3.+f*.4,.7+uTime*.002),0.).x);
-      au+=cur*mix(vec3(.12,1.,.52),vec3(.62,.22,.95),smoothstep(.0,.35,k));}
-    c+=au*.085*uAur*uNight;}
+  if(uAur>0.&&v.y>.03)c+=aurora(v);
   // clouds: thin and high on most days, a lid when a storm is coming
   if(uCloud>0.&&v.y>.0){
     vec2 q=v.xz/(v.y+.07)*.16+uWind*uTime*.0011;float hi=1.-uStormy;
@@ -603,14 +609,14 @@ void main(){
 export const figF = /* glsl */ `
 ${FRAG}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
-uniform float uShade;uniform vec3 uCloth,uTunic,uDust; // 0 cloak, 1 tunic, 2 wrappings, 3 leather, 4 skin, 5 iron, 6 rings of iron, 7 hair, 8 straw
+uniform float uShade;uniform vec3 uCloth,uTunic,uDust,uSkin,uHair; // 0 cloak, 1 tunic, 2 wrappings, 3 leather, 4 skin, 5 iron, 6 rings of iron, 7 hair, 8 straw, 9 lips, 10 teeth
 #ifdef DEEP
 uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];precision highp sampler3D;uniform sampler3D tLit,tBack;uniform vec3 uBakeAt,uBakeSize,uBake;
 #endif
 void main(){
   float d=length(vP),id=vM.x;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 g=n;
   vec2 uv=vF.xy;vec4 n1=texture2D(tN,uv*1.3+vM.z),n2=texture2D(tN,uv*5.+vM.z*3.);
-  vec3 alb=id<.5?uCloth:id<1.5?uTunic:id<2.5?vec3(.30,.245,.185):id<3.5?vec3(.095,.060,.040):id<4.5?vec3(.27,.155,.095):id<5.5?vec3(.21,.21,.205):id<6.5?vec3(.15,.15,.148):id<7.5?vec3(.055,.034,.022):vec3(.42,.33,.16);
+  vec3 alb=id<.5?uCloth:id<1.5?uTunic:id<2.5?vec3(.30,.245,.185):id<3.5?vec3(.095,.060,.040):id<4.5?uSkin:id<5.5?vec3(.21,.21,.205):id<6.5?vec3(.15,.15,.148):id<7.5?uHair:id<8.5?vec3(.42,.33,.16):id<9.5?mix(uSkin,vec3(.20,.055,.045),.55):vec3(.42,.39,.32);
   float iron=step(4.5,id)*step(id,6.5);
   alb*=.72+.56*n1.x;alb*=.86+.28*n2.y;
   float hem=smoothstep(.75,.0,vL.y);alb=mix(alb,uDust,hem*(.30+.35*n1.y)*step(id,3.5)); // sand, or mud, gets into everything low down
@@ -619,7 +625,7 @@ void main(){
   vec3 t=normalize(cross(vec3(0.,1.,.01),g)),b=cross(g,t);n=normalize(n+(t*(n1.z-.5)+b*(n1.w-.5))*.9+(t*(n2.z-.5)+b*(n2.w-.5))*.35);
   float cloth=step(id,1.5);
   if(id>5.5&&id<6.5){vec2 q=uv*vec2(95.,80.);q.x+=.5*mod(floor(q.y),2.);float far=smoothstep(3.,9.,d);alb*=mix(.35+1.3*smoothstep(.16,.03,abs(length(fract(q)-.5)-.33)),1.,far);}
-  if(id>7.5)alb*=.7+.5*sin(length(vec2(uv.y,0.))*260.)*(1.-smoothstep(3.,8.,d));
+  if(id>7.5&&id<8.5)alb*=.7+.5*sin(length(vec2(uv.y,0.))*260.)*(1.-smoothstep(3.,8.,d));
   #ifdef DEEP
   vec4 see=vec4(1.),back=vec4(0.);if(uBake.x>0.){vec3 q=(vP-uBakeAt)/uBakeSize;see=mix(see,texture(tLit,q),uBake.x);back=texture(tBack,q);back.rgb*=back.rgb*uBake.y*.7*uBake.x;}for(int i=1;i<3;i++)if(uLampC[i].w<0.){see[i]=1.;vec3 q=uLampP[i]-vP;gBlue*=1.-.92*exp(-dot(q,q)*.045);}
   vec3 c=alb*(uDeepAmb*(.7+.3*n.y)+back.rgb);

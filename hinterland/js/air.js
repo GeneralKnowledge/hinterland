@@ -26,6 +26,10 @@ export class Air {
   get held() {
     return this.weather.held;
   }
+  // Northern lights as somebody wants them, 0..1, for a film; null: as the nights have them.
+  aurora(k) {
+    this.north = k;
+  }
   // How much of a thunderstorm there is, 0..1. It is the one kind of rain that comes over the sand as well.
   get wild() {
     return this.skies.now.storm;
@@ -101,6 +105,17 @@ export class Air {
         U.uCloud.value = U.uStormy.value = 0;
         stage.stars.material.uniforms.uVeil.value = 0;
       }
+    }
+    // On some clear nights the northern lights stand over the woods. The old desert has its own (weather.js).
+    if (wet > 0) {
+      const night = Math.floor(now),
+        k =
+          this.north ??
+          (hash(night, 4, 61) < 0.22
+            ? smooth(0.7, 0.76, f) * (1 - smooth(0.9, 0.96, f)) * (0.55 + 0.45 * hash(night, 5, 61))
+            : 0) *
+            (1 - Math.min(1, 1.6 * stage.overcast));
+      S.uAur.value = Math.max(this.clear ? 0 : S.uAur.value, wet * k);
     }
     if (calm > 0.3) weather.grains.mesh.visible = weather.plumes.mesh.visible = false;
     if (wind) {

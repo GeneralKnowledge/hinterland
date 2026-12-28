@@ -58,21 +58,32 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `realms.js` | Living worlds side by side without end: opened as someone comes near, kept as they were when they leave, saved with the game |
 | `lanes.js` | Ways between places that find the easy ground, and the level ground places stand on |
 | `where.js` | Several games on one map: where each begins, what ground is its own, and whose ground runs into it |
-| `ruins.js`, `things.js`, `crops.js` | Nine kinds of ruin; small things lying about, the same ones in the same place each time; corn that grows and is cut |
+| `ruins.js`, `things.js`, `crops.js` | Nine kinds of ruin; small things lying about, the same ones in the same place each time (a larger game keeps places clear of them with `swept`); corn that grows and is cut, in one piece or in strips (`strips.js`) |
+| `garden.js` | Carrots, onions, cabbages, turnips, beans, pumpkins, flax and tea in small beds: how long each takes, what it gives and is worth (`CROPS`), and every plant drawn as far along as its bed is |
 | `goods.js`, `cabins.js` | Everyday things of no value, single and as litter (`KINDS`, for `things.js`), what a household keeps against its walls; a fisherman's hut, a rowing boat, a hunter's cabin |
 | `rooms.js` | Caves and halls reached through a door in open ground. They are built when someone comes near. A room may also draw itself: give `group`, `solids`, `lamps` (they may move: `now.lit`) and `floor(x, z)`, and no far door |
 | `flesh.js`, `glsl-flesh.js`, `creatures.js` | Heads, arms and legs of human proportions put together in any number, the skin they are drawn with, and what is made of them: `Climber` goes over any surface on many limbs, each set down once where the body will be, `Hands` run loose, scatter and gather again. Give them a surface, `{ at, wide, find }` |
 | `moves.js`, `moves-data.js` | 84 free movements for people: see `moves.md`. Off until a game sets `stage.moves` |
+| `stride.js` | How a leg goes through a step, from heel to heel, walking and running: the traveller's own legs, and put under the recorded walks |
+| `anatomy.js` | Heads, hair, beards and hands with fingers. In a crowd only the ten nearest have the fine ones (`FEW`, `NEAR` in `crowd.js`) |
 | `ledger.js` | What a world never forgets: deeds, felled trees, buildings and whose they are |
 | `trade.js` | Farms, towns and cities that feed each other, robbers, guards, bounties, rulers, wars. No drawing in it |
+| `jobs.js` | What people of those towns do about their own troubles: they go after stolen goods, for bread, for medicine, or to ask for guards, with nobody's help. Off until a game's net says `jobs: true` |
+| `needs.js`, `folk.js` | What every place is short of, with prices that follow it, and who asks a stranger for it; a few people in each, what they have at home, what they hide, who knows of it, and what they do when nobody is looking, by need, chance, risk and whose it is. A new good is one line in `GOODS`. Off until a game's net says `needs: true` |
 | `standing.js` | What great powers make of the player, and of the player's friends |
-| `works.js` | Things built by hand, in stages: fire, cabin, farm, house, bridge; and camps, wrecks and stumps |
+| `doer.js`, `homestead.js`, `splash.js` | Somebody watched from close by, with a face and things in the hand (`DOES`: what they can do); a cabin in stages, landing stage, garden, brewing, baskets, tools; rings and drops on water |
+| `works.js` | Things built by hand, in stages: fire, cabin, a place to brew, farm, house, bridge; and camps, wrecks and stumps |
 | `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
 | `leaf.js` | A page of text over a paused game |
+| `bodies.js` | How animals look and are put together: deer, wolves, cows, goats, sheep, dogs, cats, hens, chicks, mice, owls, bats, squirrels, bears. A new kind is one entry in `KINDS`. Many at once, three draw calls for each kind |
+| `farmyard.js`, `calls.js` | The animals people keep, near by: they graze, peck, are shut in at night, bark at strangers, follow on a rope or are carried; and their voices. Off until a game makes a `Farmyard` |
+| `herds.js` | Which house of a place in `world.js` keeps which animals, and what was taken, eaten, brought. Off until a game sets `herding.of` |
+| `wild.js` | Animals of the woods, a few at a time near the walker: an owl on a bough that turns its head, blinks and glides off, or takes a mouse; bats after sunset, most near a fire; squirrels that keep the trunk between you and them; seldom a bear, which stands up to look, warns, and comes only for whoever stays too close or is near its cubs. For films: `put('owl' or 'bats' or 'squirrel' or 'bear', x, y, z, yaw)`, `send(owl, place)`, `pose(bear, { act, at })`. Off until a game makes a `Wild` |
 | `beasts.js` | Deer that graze, look up and are gone; wolves that keep level after dark. With `hunt` set, wolves attack where no fire burns and deer can be killed for meat |
 | `talk.js` | What somebody says when you stop beside them, all of it true of that world |
 | `fight.js` | Blows that turn to whoever they are meant for (where `people` has `marks`) and step up to them, being hurt, being knocked out and waking up later. Warding off with `guard(on)`, and, given `stops`, drawing a bow with `strike()` and letting go with `loose()`. `st.sword` is what is in the hand, by its number in `arms.js` |
 | `arms.js`, `arrows.js` | Every weapon: what it does, its movements, its shape; and what flies from a bow |
+| `solid.js`, `brawl.js` | Only with `stage.moves`. `solid.js`: somebody's pose as something that can be hit (head, trunk, arms, legs, shield, blade), and a recorded blow as the way its weapon goes, so that what is met first decides what comes of it. `brawl.js`: people who fight: warding, stepping aside, waiting for an opening, taking turns, reeling, being knocked flat, limping, kneeling. `people.js` uses it by itself |
 | `burst.js` | Sparks or dust where a blow lands |
 | `pad.js` | A game controller: buttons pressed once, the way through menus, a short shake. Every game's title, pause menu and sheets work with one |
 | `flame.js` | A flame on something carried. It lights the land and the rooms about it in a game whose stage is made with `torch: true` |

@@ -9,13 +9,15 @@ export const BROAD = 0,
   NEEDLE = 2,
   FERN = 3,
   IVY = 4,
-  WILLOW = 5;
+  WILLOW = 5,
+  TWIGS = 6, // a spray in winter
+  FROND = 7; // of a palm: its foot at the bottom of the picture
 // Red is how light a leaf is, green how yellow, and the last channel its shape.
 function paint(n) {
   const c = document.createElement('canvas');
   c.width = c.height = n;
   const g = c.getContext('2d', { willReadFrequently: true }),
-    all = new Uint8Array(n * n * 4 * 6),
+    all = new Uint8Array(n * n * 4 * 8),
     S = n / 512;
   const col = (l, y) =>
     `rgb(${Math.max(0, Math.min(255, l * 255))},${Math.max(0, Math.min(255, y * 255))},0)`;
@@ -52,7 +54,7 @@ function paint(n) {
     g.lineTo(x1 * S, y1 * S);
     g.stroke();
   };
-  for (let L = 0; L < 6; L++) {
+  for (let L = 0; L < 8; L++) {
     g.clearRect(0, 0, n, n);
     const r = rng(0.13 + L * 0.17),
       R = (a, b) => a + (b - a) * r();
@@ -131,6 +133,36 @@ function paint(n) {
           twig(256, y, 256 + s * len, y - len * 0.22, 2.6);
         }
       }
+    } else if (L === FROND) {
+      // stiff narrow leaflets on either side of a rib, folded forward, with light between them
+      for (let i = 0; i < 40; i++) {
+        const t = i / 40,
+          y = 470 - t * 440,
+          len = 228 * Math.min(1, 0.35 + 2.6 * t) * (1 - 0.72 * t ** 2.2);
+        for (const s of [-1, 1]) {
+          const a = -Math.PI / 2 + s * (1.12 - 0.62 * t + R(-0.09, 0.09));
+          leaf(256, y + R(-3, 3), a, len * R(0.88, 1.06), 6.2, 0.4 + 0.3 * t + R(-0.12, 0.16), R(0.1, 0.6));
+        }
+      }
+      twig(256, 512, 256, 20, 9);
+    } else if (L === TWIGS) {
+      const branch = (x, y, a, len, w) => {
+        let X = x,
+          Y = y;
+        for (let i = 0; i < 4; i++) {
+          a += R(-0.3, 0.3);
+          const p = X + (Math.cos(a) * len) / 4,
+            q = Y + (Math.sin(a) * len) / 4;
+          if (Math.hypot(p - 256, q - 256) > 246) return;
+          g.lineCap = 'round';
+          twig(X, Y, p, q, w * (1 - i * 0.14));
+          if (w > 2.2 && r() < 0.85)
+            branch(p, q, a + (i % 2 ? 1 : -1) * R(0.4, 0.9), len * R(0.36, 0.7), w * 0.66);
+          X = p;
+          Y = q;
+        }
+      };
+      for (let i = 0; i < 5; i++) branch(256, 256, i * 1.257 + R(-0.5, 0.5), R(150, 260), 5.2);
     } else
       for (let k = 0; k < 15; k++) {
         const x0 = 34 + k * 32 + R(-9, 9),
@@ -157,7 +189,7 @@ function paint(n) {
       all[o + i + 3] = a;
     }
   }
-  const t = new THREE.DataArrayTexture(all, n, n, 6);
+  const t = new THREE.DataArrayTexture(all, n, n, 8);
   t.format = THREE.RGBAFormat;
   t.type = THREE.UnsignedByteType;
   t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -267,6 +299,7 @@ export const greenery = ({ snow = 900, detail = 512, litter = false } = {}) => (
   tL: { value: paint(detail) },
   uBreeze: { value: new THREE.Vector4(1, 0, 0.5, 0) },
   uTurf: { value: new THREE.Vector4(1700, snow, 0, 0) },
+  uYear: { value: new THREE.Vector4() }, // foliage.js
   ...(litter && {
     tF: { value: carpet(detail) },
     uKindP: { value: new THREE.Vector3() },
@@ -606,6 +639,7 @@ export function shrub({ stems = 7, layer = BROAD, size = 0.42, lean = 0.5, seed 
 // cell: side of a tile, which should divide 512; per: how many to a tile; reach: [none before, all from, fewer from, none after];
 // size: [least, most, width, lift]; grows: a line of shader that sets want (0..1), tall and tint from wood, wet, rock, ny, m, m2, W; petal: one that recolours.
 // head, uniforms: anything more that grows wants to know. only(x, z): whether there can be any at all round here; where not, it costs nothing.
+// ragged: its pictures get a torn edge. sheds: its leaves turn and fall with the year (foliage.js).
 // lies: flat on the ground and leaning with it, as fallen leaves do.
 export class Cover {
   constructor(
@@ -626,6 +660,7 @@ export class Cover {
       only = null,
       lies = false,
       ragged = false,
+      sheds = false,
       wants = null,
     },
   ) {
@@ -656,7 +691,7 @@ export class Cover {
         .replace('void main(){', head + 'void main(){'),
       (leaves ? G.frondF : G.bladeF).replace('PETAL', petal),
       u,
-      { side: THREE.DoubleSide, alphaToCoverage: false, defines: ragged ? { RAGGED: 1 } : {} },
+      { side: THREE.DoubleSide, alphaToCoverage: false, defines: { ...(ragged && { RAGGED: 1 }), ...(sheds && { SHEDS: 1 }) } }, // prettier-ignore
     );
     this.g = geometry;
     this.mesh = new THREE.Mesh(geometry, m);

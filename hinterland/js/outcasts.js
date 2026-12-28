@@ -7,6 +7,8 @@ import { dens } from 'base/works.js';
 import { bearing } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
 import { DAY } from './peoples.js';
+import { wind } from './asking.js';
+import { Bandit } from './life/bandit.js';
 
 const TAG = 924,
   SEEN = 255,
@@ -190,10 +192,45 @@ export class Outcasts {
     return true;
   }
 
+  // ---------------------------------------------------------------- what can become of them, and of whoever sits down with them
+  // Would they rob carts, if somebody said it first? About 0 is undecided.
+  #wild(p) {
+    const { L } = this.g.village,
+      t = L.temper(p);
+    return 0.5 * t.bold + 0.3 * t.greedy - 0.6 * t.dutiful + 0.6 * L.feel(p, L.you) + (L.lasts(L.home(p)) < 1.5 ? 0.3 : 0) - 0.12; // prettier-ignore
+  }
+  // They take to the road together, and whoever is playing is their boss (life/bandit.js). Those who do not want to stay where they are.
+  #bandits(again) {
+    const { g, near, sim } = this,
+      { b, L } = g.village,
+      yes = near.men.filter(p => !b.get(p).ill && L.age(p) > 14 && this.#wild(p) > 0),
+      no = near.men.filter(p => !yes.includes(p));
+    if (yes.length < 2)
+      return again(yes.length ? `${b.get(yes[0]).name} looks up. Nobody else does. Two are not a band, they are two people who will be found in a ditch.` : 'Nobody says anything. “We were sent away for less,” says somebody then. “I would like to keep my head.”'); // prettier-ignore
+    const names = yes.map(p => b.get(p).name),
+      at = { x: near.x, z: near.z };
+    for (const p of yes) sim.goes(p);
+    // their fire is where they already have one, unless somebody stays behind at it
+    if (no.length) [at.x, at.z] = this.glade([near.x, near.z], Math.floor(g.date())) ?? [near.x + 40, near.z];
+    g.st.life = Bandit.gathers(g, at, names);
+    this.near = null;
+    g.shell.play();
+    g.hint(`${names.join(' and ')} ${names.length > 2 ? 'are all' : 'are'} looking at you. “Well? Where?” ${no.length ? `The new fire is ${wind({ x: g.st.x, z: g.st.z }, at)} of here.` : 'Talk to them by the fire.'}`, 10); // prettier-ignore
+  }
+  // Others who live out here, and do not ask where one comes from.
+  #others(p) {
+    const { g } = this,
+      at = this.camps().find(c => c.men.includes(p)),
+      o = at && (g.wild?.cards() ?? []).filter(x => x.ways && (x.ways.guests ?? 0) > -0.3 && flat(x, at) < 3500).sort((x, y) => flat(x, at) - flat(y, at))[0]; // prettier-ignore
+    if (!o) return null;
+    const n = Math.max(1, Math.round(flat(o, at) / 100)) * 100;
+    return `There are some who have gone further than we have, ${n > 900 ? `${(n / 1000).toFixed(1).replace('.0', '')} kilometres` : `${n} metres`} ${wind(at, o)} of here. ${(o.ways.fours ?? 0) > 0.3 ? 'They run on their hands, and wear skins.' : 'They have their own ways, and a fire at night.'} They do not ask what you did either.`; // prettier-ignore
+  }
+
   // ---------------------------------------------------------------- what they have to say. [{ head } | { text, small }]
-  lines(p) {
-    const { sim } = this,
-      { L, b } = this.g.village,
+  lines(p, again) {
+    const { sim, g } = this,
+      { L, b } = g.village,
       o = sim?.out(p);
     if (!o || L.healer.id === p) return [];
     const { you } = L.rest,
@@ -204,6 +241,12 @@ export class Outcasts {
       others = b.members(b.place(p)).flatMap(h => b.members(h)).filter(q => q !== p); // prettier-ignore
     if (mine) l.push({ text: L.feel(p, you) < -0.2 ? 'And now you. I hope you like it here as much as you deserve.' : 'So they have sent you away as well. Sit down. Nobody here will ask, and everybody here will tell you.' }); // prettier-ignore
     l.push({ text: others.length ? `${others.length === 1 ? `Besides me there is only ${b.get(others[0]).name}` : `There are ${others.length + 1} of us`}. We eat what we catch. ${L.lasts(L.home(p)) < 1.5 ? 'Lately that is not much.' : 'It is enough, mostly.'}` : `There is nobody else at this fire. ${L.lasts(L.home(p)) < 1.5 ? 'And not much on it.' : ''}`.trim() }); // prettier-ignore
+    const further = this.#others(p);
+    if (further) l.push({ text: further });
+    // Whoever has been sent away themselves is listened to. Whoever has the seat of a city has better things to do.
+    const { now } = g.life ?? {};
+    if (again && g.law.sent && this.near?.men.includes(p) && now?.kind !== 'king' && !(now?.kind === 'bandit' && !now.s.out))
+      l.push({ act: ['Say that carts go by, not far from here', () => this.#bandits(again)] }, { text: '', small: `Whoever wants to comes with you, and you would be a band.${now && !now.s?.out ? ' What you were until now would be over.' : ''}` }); // prettier-ignore
     return l;
   }
   why(p) {

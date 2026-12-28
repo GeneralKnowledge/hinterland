@@ -12,6 +12,10 @@ const pick = (o, u) => {
   return Object.keys(o).find(k => (n -= o[k]) < 0) ?? Object.keys(o)[0];
 };
 const YEAR = 96,
+  ENDS = [
+    ['ric', 'stan', 'mund', 'red', 'helm', 'gar', 'ulf', 'wig'],
+    ['wen', 'gifu', 'burh', 'ild', 'run', 'a'],
+  ], // how names end, his and hers
   GRAVE = ['killed', 'struck', 'defaulted', 'bribed', 'forbidden'], // what days.js does not bring before anybody by itself
   FULL = 6, // so many share a fire
   FIRST = 2, // how many were out there before anybody looked
@@ -207,12 +211,22 @@ export class Law {
     s.out[to].camp = camp;
     for (const q of b.members(camp).flatMap(h => b.members(h))) if (!go.includes(q)) L.hear(q, e);
   }
+  // A name as people have them here, that nobody alive has: the beginning of one and the end of another.
+  #name(sex) {
+    const { b } = this,
+      ends = ENDS[sex],
+      like = b.w.people.filter(p => p.sex === sex && p.name).map(p => p.name),
+      used = new Set(b.w.people.filter(p => b.is(p.id)).map(p => p.name)),
+      stems = [...new Set(like.map(n => n.slice(0, -(ends.find(x => n.endsWith(x)) ?? '').length || undefined)))].filter(x => x.length > 1), // prettier-ignore
+      free = stems.flatMap(a => ends.map(z => a + z)).filter(n => !used.has(n));
+    return free[Math.floor(this.#chance() * free.length)] ?? like[0];
+  }
   // Judged somewhere else, by the same law, until it was too much there. What they did follows from what they are like, as here.
   #stranger(ago = 3 + 30 * this.#chance()) {
     const { L, b, s } = this,
       any = l => l[Math.floor(this.#chance() * l.length)],
       sex = this.#chance() < 0.6 ? 0 : 1,
-      names = b.w.people.filter(p => p.sex === sex && p.name && p.id !== L.rest.you && !b.w.people.some(q => q.name === p.name && b.is(q.id))), // prettier-ignore
+      name = this.#name(sex),
       temper = Object.fromEntries(['bold', 'kind', 'greedy', 'dutiful', 'open'].map(k => [k, part(0.05 + 0.9 * this.#chance())])), // prettier-ignore
       { bold, greedy, dutiful } = temper,
       poor = this.#chance(),
@@ -230,7 +244,7 @@ export class Law {
     }
     const e = b.tell('sentoff', { day: Math.round(b.day - ago), w: 3, n: times, more: { town: any(this.towns), for: kind, poor: poor > 0.55, wronged, left: any(['a wife', 'a child', 'a mother', 'a house', 'nobody', 'nobody']) } }), // prettier-ignore
       { folk } = b.get(L.at.town),
-      p = b.person({ name: names.length ? any(names).name : 'Nameless', sex, folk, born: Math.round(b.day - (20 + 38 * this.#chance()) * YEAR), temper }), // prettier-ignore
+      p = b.person({ name, sex, folk, born: Math.round(b.day - (20 + 38 * this.#chance()) * YEAR), temper }), // prettier-ignore
       camp = this.#fire(L.at.town, p, null),
       h = b.household({ trade: 'outcast', folk }, camp, e, 'banished');
     if (b.get(e).more.left === 'a wife' && sex) b.get(e).more.left = 'a husband';
@@ -240,6 +254,10 @@ export class Law {
     s.out[p] = { day: b.get(e).day, from: null, town: b.get(e).more.town, why: e, need: 0, root: null, camp, asked: b.day, refused: 0 }; // prettier-ignore
     for (const q of b.members(camp).flatMap(x => b.members(x))) L.hear(q, e, { how: q === p ? 'saw' : 'told' }); // prettier-ignore
     return p;
+  }
+  // They have something better to do than to sit here: for a game in which others take them in.
+  goes(p) {
+    if (this.outcasts().includes(p)) this.#goesOn(p);
   }
   // They go on to another wood, where nobody knows them yet.
   #goesOn(p) {

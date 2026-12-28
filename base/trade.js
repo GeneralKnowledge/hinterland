@@ -1017,6 +1017,19 @@ export class Trade {
     this.note('gathered', g, { by: g.id, name: g.name, w: 1 });
     return g;
   }
+  // People who are there already make a band of their own, at a place of their own. names: who, but for the boss, who is nobody trade knows.
+  joinUp(at, boss, names) {
+    const { s } = this,
+      g = {
+        ...{ id: 'g' + s.next++, name: `${boss}'s band`, boss, x: at.x, z: at.z },
+        men: names.map(n => ({ ...this.#man(1), n })),
+        ...{ loot: 4, hoard: {}, bold: 0.5, since: this.day, next: this.day + 1 },
+      };
+    s.gangs.push(g);
+    (s.names ??= {})[g.id] = g.name;
+    this.note('gathered', g, { by: g.id, name: g.name, w: 1 });
+    return g;
+  }
   #broken(g, by) {
     const { s } = this;
     s.gangs = s.gangs.filter(o => o !== g);

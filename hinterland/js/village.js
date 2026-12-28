@@ -297,7 +297,7 @@ export class Village {
     const law = g.law?.talks(p, again);
     if (law) l.push(...law.lines.filter(x => x.act || !this.reply));
     if (law?.only) return l;
-    if (L.age(p) >= 12) l.push(...(g.outcasts?.lines(p) ?? []));
+    if (L.age(p) >= 12) l.push(...(g.outcasts?.lines(p, again) ?? []));
     const heals = p === L.healer.id && g.healing;
     if (heals && L.feel(p, you) > -0.45) l.push(...heals.page(again));
     else l.push(...(g.healing?.offers(p, again) ?? []));

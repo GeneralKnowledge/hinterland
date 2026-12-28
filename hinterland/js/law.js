@@ -464,6 +464,10 @@ export class Law {
     if ((this.shout += 0.5) > 7)
       for (const o of men.slice(0, 3)) if (!o.fray) g.woods.people.rouse(o, 'fight');
   }
+  // Is there any place that has sent them away?
+  get sent() {
+    return !!this.banished || this.g.cities.some(c => this.kept.cities[c.side]?.out);
+  }
   // What is known of them, for the page about oneself.
   notes() {
     const l = [],

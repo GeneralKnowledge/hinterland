@@ -1,6 +1,6 @@
-// Being judged, in the real game: node hinterland/tools/law.mjs [village] [city] [fire]. LOOK=folder keeps pictures.
+// Being judged, in the real game: node hinterland/tools/law.mjs [village] [city] [fire] [band]. LOOK=folder keeps pictures.
 // village: steals from doors in Birchholt in front of people until it is enough, and comes back. city: gives themselves up, is sent away, stands at
-// the gate, is let in again. fire: those who live in the wood because of it.
+// the gate, is let in again. fire: those who live in the wood because of it. band: making bandits of them.
 import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
@@ -174,7 +174,47 @@ async function fire() {
   await look(p, 'their-story');
   await p.close();
 }
-const all = { village, city, fire };
+// Sent away oneself, and those at the fire asked whether they would come along to the road.
+async function band() {
+  const p = await open(),
+    o = await p.evaluate(() => {
+      const v = game.village,
+        { L } = v,
+        out = {};
+      // three who are of that kind, and have been given something to eat
+      while (L.law.outcasts().length < 3) for (let i = 0; i < 9; i++) (game.st.T++, v.tend());
+      const c = game.outcasts.camps().sort((x, y) => y.men.length - x.men.length)[0];
+      for (const q of c.men) {
+        Object.assign(v.b.get(q).temper, { bold: 0.9, dutiful: 0.1 });
+        L.give(q, 'bread', 6, L.you);
+      }
+      game.law.city('free').out = { day: Math.floor(game.date()), need: 60, coin: 0, asked: 0, good: 0 };
+      hour(0.4);
+      game.visit({ x: c.x + 1.8, z: c.z + 6, yaw: 0.3, pitch: -0.15 });
+      run(60);
+      v.talk(c.men[0]);
+      out.text = text();
+      out.men = c.men.length;
+      press(/carts go by/);
+      run(120);
+      const { now } = game.life;
+      out.kind = now?.kind;
+      out.boss = now?.s.boss;
+      out.gang = now?.G?.men.map(m => m.n);
+      out.left = L.law.outcasts().length;
+      game.st.T += 2;
+      run(60);
+      const h = now?.hands({ x: now.G.x, z: now.G.z });
+      h?.[0]?.act();
+      run(2);
+      out.fire = [...document.querySelectorAll('button')].filter(e => e.getClientRects().length).map(e => e.textContent).join(' / '); // prettier-ignore
+      return out;
+    });
+  say(o.kind === 'bandit' && o.boss && o.gang.length >= 2 && o.gang.length <= o.men, `a band of ${o.gang}. ${o.text} >> ${o.fire}`); // prettier-ignore
+  await look(p, 'band');
+  await p.close();
+}
+const all = { village, city, fire, band };
 for (const k in all) if (!only.length || only.includes(k)) await all[k](); // one after the other: each draws the whole world
 await b.close();
 s.close();

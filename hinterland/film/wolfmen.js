@@ -58,8 +58,8 @@ const list = [
   {
     ...night({ name: 'drummer', seconds: 2 }, { night: 16 }),
     cam: [
-      { on: 'one', part: 'hands', size: 1.7, side: 100, rise: 10, fov: 26 },
-      { on: 'one', part: 'hands', size: 1.5, side: 85, rise: 10, fov: 26 },
+      { on: 'one', part: 0.85, size: 1.9, side: -89, rise: 16, fov: 50, frame: [-0.4, -0.12] },
+      { on: 'one', part: 0.85, size: 1.6, side: -95, rise: 15, fov: 50, frame: [-0.4, -0.12] },
     ],
   },
   {

@@ -1247,6 +1247,7 @@ export class Trade {
       K.food += [1.5, 2.2, 3, 0.6][season] * s.sky;
       K[n.craft] = Math.min(60, K[n.craft] + 0.085 * N.folk * (1 - 0.6 * N.hunger));
       N.hunger = clamp(N.hunger + (K.food < 1 ? 0.1 : K.food < 8 ? 0.02 : -0.12), 0, 1);
+      for (const k of ['wood', 'iron', 'wares']) if (k !== n.craft) K[k] *= 0.94; // what comes from elsewhere is used up
       if (!N.out && K.food > 26) {
         const need = this.nearNode(
           n,
@@ -1757,6 +1758,27 @@ export class Trade {
       if (q.d < 80) this.s.risk[q.i] = Math.min(1.5, (this.s.risk[q.i] ?? 0) + 0.35);
     }
     p.slain = p.hurt = 0;
+  }
+  // A cart of the traveller's own, with somebody to lead it. It stands where it is put (x, z): whoever plays moves it. What is on it is its load, and
+  // gangs, hunters and armies make of it what they make of any cart.
+  cart(side, x, z, guards = 0) {
+    return this.#send(
+      'cart',
+      side,
+      { id: null, x, z },
+      {
+        own: true,
+        goal: [x, z],
+        wait: 1e9,
+        men: [this.#man(0), ...Array.from({ length: guards }, () => this.#man(1))],
+      },
+    );
+  }
+  // One more to walk beside it.
+  join(p) {
+    p.men.push(this.#man(1));
+    p.count = p.men.length;
+    return p.men.at(-1);
   }
   heat(side, who = 'you') {
     return this.s.wanted[side]?.[who]?.heat ?? 0;

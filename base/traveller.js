@@ -292,7 +292,10 @@ export class Traveller {
   // A recorded movement, once: a blow, a stagger. lands: in how many seconds a blow should arrive. hold: stay as it ends, until place() or play() again.
   // loop: go round and round, as somebody does who sits by a fire.
   // from, to: which stretch of it, 0 to 1. whole: the legs too, also on the move.
-  play(name, { lands, hold = false, loop = false, rate = 1, arms = false, from = 0, to = 1, whole = false } = {}) {
+  play(
+    name,
+    { lands, hold = false, loop = false, rate = 1, arms = false, from = 0, to = 1, whole = false } = {},
+  ) {
     if (this.moves?.has(name))
       this.act = {
         name,

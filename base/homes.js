@@ -1,7 +1,7 @@
 // What people have built, drawn from how their world (world.js) stands: houses, stores, fields, graves, banners, the span over the bridge, and
 // what is left lying about when things have gone badly. Nothing here decides anything. It reads the world and shows it.
 import * as THREE from './vendor/three.module.min.js';
-import { Mason } from './blocks.js';
+import { Mason, given } from './blocks.js';
 import { homeV, homeF, glowV, glowF } from './glsl-folk.js';
 import { overgrow, leafMat, leafShade } from './climbers.js';
 import { Puffs } from './water.js';
@@ -628,7 +628,7 @@ export class Homes {
       split = thin > 600 && thin < b.p.length / 3; // rails, nails and sticks apart, to be left out from far off
     for (const part of split ? [false, true] : [undefined]) {
       if (!b.p.length) break;
-      const m = new THREE.Mesh(b.geometry(part), this.mat);
+      const m = new THREE.Mesh(given(b.geometry(part)), this.mat);
       m.rotation.y = d.yaw ?? 0;
       m.renderOrder = 1;
       const p = stage.put(m, d);

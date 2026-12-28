@@ -4,6 +4,9 @@
 import { People } from 'base/people.js';
 import { GEAR, WEAR } from 'base/crowd.js';
 import { hash } from 'base/random.js';
+import { Battle, uprising } from 'base/battle.js';
+import { Battlefield } from 'base/battlefield.js';
+import { TOUCH } from 'base/stage.js';
 import { Part } from './part.js';
 import { START } from './visit.js';
 
@@ -65,6 +68,19 @@ export const BOUTS = {
   two: { name: 'One against two', sizes: [0, 2], arms: ARMED },
   five: { name: 'Five against five', sizes: [4, 5], arms: ARMED },
   watch: { name: 'Watch five against five', sizes: [5, 5], watch: true },
+  // many: a battle (base/battle.js), to the death, and then the wounded are seen to
+  uprising: {
+    name: 'Watch ten soldiers against fifty peasants',
+    many: { soldiers: 10, peasants: 50 },
+    watch: true,
+    arms: { sword: 0, shield: 0 },
+  },
+  army: {
+    name: 'Watch fifty soldiers against five hundred peasants',
+    many: { soldiers: 50, peasants: 500, spears: true, apart: 40 },
+    watch: true,
+    arms: { sword: 0, shield: 0 },
+  },
 };
 export class Arena extends Part {
   constructor(g, homes, day) {
@@ -123,9 +139,10 @@ export class Arena extends Part {
       this.stage,
       homes,
       { up: (x, z) => this.stage.clip.h(x, z), clear: () => true },
-      { day, max: 12 },
+      { day, max: 160 },
     );
     this.people.more = add => {
+      if (this.field) return this.field.show(add);
       for (const p of Object.values(s.people))
         if (!p.dead) add(this.world, p, { x: p.at[0], z: p.at[1], yaw: p.at[2], gear: p.kit.gear });
     };
@@ -168,8 +185,13 @@ export class Arena extends Part {
     this.was ??= Object.fromEntries(LENT.map(k => [k, st[k]]));
     this.bout = kind;
     this.round = this.won = this.lost = 0;
-    const { arms } = BOUTS[kind],
-      to = ([x, z]) => g.visit({ x, z: z + 11, yaw: 0, pitch: -0.06 });
+    const { arms, many } = BOUTS[kind],
+      to = ([x, z]) =>
+        g.visit(
+          many
+            ? { x: x + (many.peasants > 100 ? 26 : 15), z: z + 5, yaw: 1.45, pitch: -0.12 }
+            : { x, z: z + 11, yaw: 0, pitch: -0.06 },
+        );
     if (arms) Object.assign(st, arms, { wear: 0 });
     this.world.s.people = {};
     this.people.fray.clear();
@@ -193,6 +215,7 @@ export class Arena extends Part {
     this.people.fray.clear();
     this.people.lying.length = 0;
     this.stage.show(false);
+    this.#clears();
     Object.assign(g.st, was);
     g.visit({ x: was.x, z: was.z, yaw: was.yaw, pitch: was.pitch });
   }
@@ -201,6 +224,8 @@ export class Arena extends Part {
     return this.was ?? {};
   }
   #begin() {
+    this.#clears();
+    if (BOUTS[this.bout].many) return this.#musters(BOUTS[this.bout].many);
     const { sizes, watch, apart = 5, kits, leg } = BOUTS[this.bout],
       { st, body, one } = this.g,
       { s } = this.world,
@@ -219,7 +244,7 @@ export class Arena extends Part {
     }
     SIDES.forEach(({ id: folk }, side) => {
       for (let i = 0; i < sizes[side]; i++) {
-        const id = this.round * 20 + side * 10 + i,
+        const id = this.round * 200 + side * 100 + i,
           n = side || watch ? i : i + 1, // whoever is playing stands in the middle of theirs
           [gear, wear] = kits ? kits[(this.round - 1 + i) % kits.length] : KITS[(i + side) % KITS.length],
           x = X + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 1.9,
@@ -255,6 +280,54 @@ export class Arena extends Part {
         if (leg && side) this.people.brawls.leg(p, leg[(this.round - 1) % leg.length]);
       }
     });
+  }
+  #clears() {
+    this.field?.stop();
+    this.battle = this.field = null;
+  }
+  // Two sides who mean it. Everybody is somebody new each time.
+  #musters(many) {
+    const [x, z] = this.at,
+      { s } = this.world;
+    this.round++;
+    this.wait = 0;
+    this.over = false;
+    s.people = {};
+    this.people.fray.clear();
+    this.people.lying.length = 0;
+    this.battle = new Battle({ seed: this.round * 7919 });
+    uprising(this.battle, {
+      x,
+      z,
+      ...many,
+      who: (side, i) => {
+        const id = this.round * 2000 + side * 1000 + i,
+          p = (s.people[id] = {
+            id,
+            name: NAMES[id % NAMES.length],
+            folk: SIDES[side].id,
+            job: side ? 'farmer' : 'guard',
+            trade: side ? ['farmer', 'woodcutter', 'digger', 'gatherer'][i % 4] : undefined,
+            home: null,
+            health: 1,
+            bold: 0.5,
+            born: -20 - 30 * hash(id, 4, 1601),
+            grudge: {},
+            parents: [],
+          });
+        return { id: this.people.id(this.world, p), p, world: this.world };
+      },
+    });
+    this.field = new Battlefield(this.people, this.battle, { near: TOUCH ? 40 : 64 });
+    this.battle.onOver = won => {
+      const [a, b] = this.battle.tally();
+      this.g.hint(
+        won === 0
+          ? `The wall held. ${b.hurt + b.dead} peasants are down and ${b.ran} ran; of ${a.of} soldiers ${a.stand} still stand.`
+          : `The wall is broken. It cost ${b.hurt + b.dead} peasants.`,
+        7,
+      );
+    };
   }
   #up(folk) {
     const l = [];
@@ -309,13 +382,16 @@ export class Arena extends Part {
       const { was } = this;
       if (st.out) fight.wake();
       for (const k of ['sword', 'shield', 'wear', 'hp']) st[k] = was[k];
-      this.bout = this.was = null;
+      this.bout = this.was = this.#clears();
       this.people.fray.clear();
       this.world.s.people = {};
       this.stage.show(false);
       return;
     }
-    if (this.over) {
+    if (this.field) {
+      this.field.update(dt);
+      if (this.battle.after > 90) this.#begin();
+    } else if (this.over) {
       if ((this.wait -= dt) < 0) {
         if (st.out) fight.wake();
         this.#begin();

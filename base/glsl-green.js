@@ -68,12 +68,14 @@ void main(){
   if(shed>0.){
     vec2 at=rel*min(1.,150./max(d,1.));float be=beechAt(at),fi=firAt(at),j=(n1.x-.5)*.5+(n3.y-.5)*.5,damp=smoothstep(.001,.008,wet);
     float layer=fi+j>.5?2.:be+j>.5?1.:0.;vec4 t=leavesAt(w,layer,texture2D(tN,w/32.).x+(n3.x-.5)*.15);
-    vec3 lo=layer>1.5?vec3(.030,.020,.013):vec3(.030,.019,.011),hi=layer>1.5?vec3(.105,.064,.037):layer>.5?mix(vec3(.160,.098,.054),vec3(.150,.066,.030),t.y):mix(vec3(.168,.122,.078),vec3(.112,.064,.034),t.y);
-    float fresh=smoothstep(.52,.66,uFloor.y)*(1.-smoothstep(.85,1.,uFloor.y));hi*=1.+.18*fresh*vec3(1.,.7,.3);
+    vec3 lo=layer>1.5?vec3(.030,.020,.013):vec3(.030,.019,.011),hi=layer>1.5?vec3(.092,.062,.038):layer>.5?mix(vec3(.128,.092,.055),vec3(.122,.068,.036),t.y):mix(vec3(.134,.108,.070),vec3(.094,.064,.037),t.y);
+    float fresh=smoothstep(.52,.66,uFloor.y)*(1.-smoothstep(.85,1.,uFloor.y));hi*=1.+.35*fresh*vec3(1.,.6,.2);
     vec3 fall=mix(lo,hi,t.x*t.x*.75+t.x*.25)*(.42+.55*n1.y+.42*n0.y)*mix(1.,.68,damp);fall=mix(vec3(dot(fall,vec3(.35,.5,.15))),fall,.86);
-    // moss where it is damp and where nothing has buried it: least under beech, whose leaves lie for years
-    float g=n1.y*.55+n2.x*.45+.10*damp+.05*fi-.16*be,mo=smoothstep(.0,.07,g-.58-.10*t.x);
-    fall=mix(fall,mix(vec3(.022,.034,.009),vec3(.056,.074,.020),n2.y*.4+n3.x*.6)*(.72+.5*t.x),mo);
+    // moss where it is damp and where nothing has buried it: least under beech, whose leaves lie for years, and less once the new leaves are down
+    float g=n1.y*.55+n2.x*.45+.10*damp+.05*fi-.07*be-.05*fresh,mo=smoothstep(.0,.10,g-.475-.12*t.x);
+    // seedlings and thin moss come up between the leaves around it
+    fall=mix(fall,vec3(.046,.066,.020)*(.5+t.x),.55*smoothstep(-.14,.04,g-.475)*(1.-.6*fresh));
+    fall=mix(fall,mix(vec3(.026,.044,.011),vec3(.068,.098,.026),n2.y*.4+n3.x*.6)*(.72+.5*t.x),mo);
     woodland=mix(woodland,fall,shed);lay=(t.zw-.5)*1.5*(1.-mo)*shed*(1.-smoothstep(9.,34.,d));ms=mix(ms,mo,shed);
   }
   #endif

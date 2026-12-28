@@ -70,7 +70,7 @@ export class Churchyard {
       }
       // Whoever has nothing to do there walks round it.
       const h = g.woods.villages.find(v => v.id === o.of);
-      if (h && !h.shut) h.shut = [{ x: o.x - h.x, z: o.z - h.z, r: 22 }];
+      if (h && !h.shut?.some(q => q.yard)) h.shut = [...(h.shut ?? []), { x: o.x - h.x, z: o.z - h.z, r: 22, yard: true }]; // prettier-ignore
       if (y.church && !o.church) built(o);
       const { church: c } = y,
         day = g.village.b.day,

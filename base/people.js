@@ -177,6 +177,7 @@ export class People {
       }
       // Somewhere of a game's own: at, looking at look. way: the corners they pass on their way in from outside;
       // within: a name for what is inside, so that nobody goes out and in again to get from one spot in it to another.
+      // act: the movement they make once they are there; seat: what they sit on (seat.js).
       case 'there':
       case 'on their knees': {
         const own = ([x, z]) => [x - h.x, z - h.z];
@@ -292,7 +293,8 @@ export class People {
       gear: uses && NO_HOE.has(B[6]) ? GEAR.none : L[2],
       doing: now,
       task: B[6],
-      act: u < 1 ? (uses && bring([was, A[6]], [now, B[6]], r, hour)) || undefined : n?.act,
+      act: u < 1 ? (uses && bring([was, A[6]], [now, B[6]], r, hour)) || undefined : (n?.act ?? at.act),
+      seat: u < 1 ? undefined : at.seat,
     };
   }
   // On the way to where their people go at night, or back from it; nobody sees them while they are there.

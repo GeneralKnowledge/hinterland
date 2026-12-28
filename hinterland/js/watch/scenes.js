@@ -4,6 +4,7 @@ import { BOUTS } from '../arena.js';
 import { YEAR } from 'base/world.js';
 import { hash } from 'base/random.js';
 import { loneNear, churchyards } from '../lone.js';
+import { shire } from 'weald/js/shire.js';
 import { sites as hamlets } from '../steading.js';
 import { on, said, CALLED, HOST } from '../meetings.js';
 import { LAKE } from '../lands.js';
@@ -639,6 +640,49 @@ const MOMENTS = [
     ],
   },
   {
+    id: 'feast',
+    title: 'A feast day in Birchholt',
+    about:
+      'Four days a year everybody eats together. What is on the tables is what they have really brought.',
+    if: g => !!g.feastday,
+    set: feastDay(0.47),
+    beats: [
+      {
+        secs: 22,
+        at: (g, { it }) => it.green,
+        far: 17,
+        high: 7,
+        side: 150,
+        say: (g, { it }) => `It is ${it.f.name}. ${it.f.who.length} people sit down today.`,
+      },
+      {
+        secs: 30,
+        who: (g, w) => mourner(g, w, w.it.f.who),
+        at: (g, { it }) => it.green,
+        far: 4.5,
+        say: (g, { it }) =>
+          ({ good: 'There is plenty this time.', fair: 'There is just enough.', poor: 'There is hardly anything this time.' })[it.f.how], // prettier-ignore
+      },
+    ],
+  },
+  {
+    id: 'feastfire',
+    title: 'The evening of a feast',
+    about: 'Round the fire, once the tables are empty.',
+    if: g => !!g.feastday,
+    set: feastDay(0.695),
+    beats: [
+      {
+        secs: 30,
+        at: (g, { it }) => it.green,
+        far: 14,
+        high: 4,
+        side: 120,
+        say: (g, { it }) => `In Birchholt they call it ${it.f.name}.`,
+      },
+    ],
+  },
+  {
     id: 'burial',
     title: 'Somebody is buried',
     about: 'Those who knew them stand round the grave.',
@@ -695,6 +739,27 @@ function yardDay(fits, hour) {
         if (!today || !yard || !fits(today)) continue;
         w.go({ x: yard.x, z: yard.z }, hour(g, today));
         return { L, today, yard, name };
+      }
+      w.day++;
+    }
+    return null;
+  };
+}
+// The next feast day of Birchholt; the days before it go by.
+function feastDay(hour) {
+  return (g, w) => {
+    const { village } = g;
+    for (let d = 0; d < 60; d++) {
+      w.hour(0.02);
+      village.who(); // lives the days that have gone by
+      const { L } = village,
+        f = L?.feasts?.today(L.at.town),
+        h = f && g.woods.villages.find(v => v.id === '-1,1:2'),
+        [x, z] = h ? [h.x, h.z] : (shire(-1, 1).set.places['-1,1:2']?.at ?? []);
+      if (f) {
+        const green = { x, z, y: 0 };
+        w.go(green, hour);
+        return { L, f, green, yard: green };
       }
       w.day++;
     }

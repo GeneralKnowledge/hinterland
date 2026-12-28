@@ -38,6 +38,8 @@ is never on the map and nothing says where it is.
   Everything else is shown for now; later it is meant to be found by going there.
 - `js/outskirts.js` is the country between the places: what lies about in every land (`LISTS`; the busier a road, the more lies beside it), what each
   household keeps in its yard, and the houses and boats of those who live alone. `nobody.test` keeps it off ground where something else has its own things.
+- `js/habitats.js` is where animals could live, and why there: `HABITATS.md`. Marshes themselves are ground, `fenOf` in `weald/js/shire.js`.
+- `js/overwater.js` is what stirs over still water: midges, dragonflies, rings where a fish came up. Worked woods are ground too, `copsesOf` beside `fenOf`.
 - `js/lone.js` says where fishermen and hunters live, and clears the ground and treads the paths there. `js/loners.js` is who they are and
   what they do all day: `where(e, i, day)` follows from the hour alone. Whoever is killed stays dead (`killed alone` in the ledger), and somebody else moves in 45 days later.
 - `js/main.js` puts the game together, and `js/game/` holds what the lands share: see "Who keeps what".

@@ -1,7 +1,7 @@
 // The ground of the forest: one function of place gives its height, how wet or bare it is, and how thickly the trees stand.
 import { noise, smooth, lerp, hash } from 'base/random.js';
 import { Lanes } from 'base/lanes.js';
-import { shiresNear, raw, brook, mere } from './shire.js';
+import { shiresNear, raw, brook, mere, fen, copse } from './shire.js';
 import { laid } from 'base/where.js';
 
 // out.rock: above 0 bare earth, below 0 wet. out.hue: how thick the wood is.
@@ -50,6 +50,17 @@ export function elder(x, z) {
     }
   return b && { ...b, d };
 }
+// How far outside the nearest field of a village a place is, below 0 inside it; 99 where there is none near.
+export function field(x, z) {
+  let b = 99;
+  for (const { p } of lanes.at(x, z).pads)
+    for (const f of p?.fields ?? []) {
+      const dx = x - p.x - f.x,
+        dz = z - p.z - f.z;
+      b = Math.min(b, -Math.min(f.w - Math.abs(dx * f.c - dz * f.s), f.d - Math.abs(dx * f.s + dz * f.c)));
+    }
+  return b;
+}
 export const sample = (x, z) => laid('weald', x, z, own(x, z));
 export function own(x, z) {
   let h = raw(x, z),
@@ -57,7 +68,7 @@ export function own(x, z) {
     worn = 0,
     wet = 0;
   const b = brook(x, z),
-    { d: bd, level, w } = b,
+    { d: bd, level, w, pool, cut } = b,
     t = lanes.at(x, z);
   let best = 1e9,
     by = 0,
@@ -134,8 +145,14 @@ export function own(x, z) {
   h += 0.22 * noise(x / 6.3, z / 6.3, 37) + 0.35 * noise(x / 17, z / 17, 38) * wood; // roots, hollows, places where trees fell
   if (bd < w + 9) {
     h = lerp(h, level + 0.42, 1 - smooth(w, w + 8, bd));
-    h = lerp(h, level - 0.62 + 0.16 * noise(x / 2.7, z / 2.7, 39), 1 - smooth(w * 0.35, w + 0.7, bd));
-    wet = 1 - smooth(w - 0.4, w + 2.6, bd + 0.8 * noise(x / 4, z / 4, 40));
+    const steep = cut * smooth(5, 12, best); // but nobody leads a road over it there
+    h = lerp(h, Math.max(h, level + 1.15), steep * smooth(w + 0.3, w + 1.1, bd) * smooth(w + 9, w + 4, bd));
+    h = lerp(
+      h,
+      level - 0.62 - 0.6 * pool + 0.16 * noise(x / 2.7, z / 2.7, 39),
+      1 - smooth(w * 0.35, w + 0.7, bd),
+    );
+    wet = 1 - smooth(w - 0.4, w + 2.6 - 1.9 * steep, bd + 0.8 * noise(x / 4, z / 4, 40));
     wood *= smooth(w + 0.5, w + 5, bd);
   }
   const { m, e } = mere(x, z);
@@ -147,6 +164,35 @@ export function own(x, z) {
     }
     wood *= smooth(m.r + 5, m.r + 34, e + 9 * noise(x / 19, z / 19, 41));
   }
+  const { f, e: fe } = fen(x, z);
+  if (f && fe < f.r + 55) {
+    // a fen: hummocks a hand above the water, shallows between them, and a pool or two that nobody has seen the bottom of
+    let g = f.y - 0.04 + 0.42 * noise(x / 9, z / 9, 346) + 0.2 * noise(x / 3.7, z / 3.7, 347),
+      deep = 0;
+    for (const p of f.pools) {
+      const d = Math.hypot(x - p.x, z - p.z) + 2.6 * noise(x / 7, z / 7, 348),
+        k = smooth(p.r + 2.5, p.r - 4.5, d);
+      if (k > 0) {
+        g = lerp(g, f.y - p.deep, k);
+        deep = Math.max(deep, k);
+      }
+    }
+    g = lerp(g, f.y + 0.42 + 0.02 * Math.max(0, fe - f.r), smooth(f.r - 7, f.r + 1, fe));
+    h = lerp(g, h, smooth(f.r + 5, f.r + 55, fe));
+    // as wet as reeds like it, and only the pools too wet for them
+    wet = Math.max(wet, lerp(lerp(0.27, 0.1, smooth(f.y - 0.05, f.y + 0.3, g)), 0.95, deep) * smooth(f.r + 2, f.r - 5, fe)); // prettier-ignore
+    wood *= smooth(f.r - 4, f.r + 26, fe + 9 * noise(x / 19, z / 19, 41));
+  }
+  const { c, e: ce, part, open } = copse(x, z);
+  if (c && ce < c.r + 12) {
+    // a bank to keep cattle out, its ditch on their side, and inside as much light as the last cutting has let in
+    const bank = Math.exp(-(((ce - c.r) / 1.25) ** 2)),
+      ditch = Math.exp(-(((ce - c.r - 2.7) / 1.1) ** 2));
+    h += (0.85 * bank - 0.5 * ditch) * (1 - open);
+    wood = lerp([0.05, 0.52, 0.72][part], wood, smooth(c.r - 1, c.r + 5, ce));
+    wood *= 1 - 0.7 * open * smooth(c.r + 8, c.r, ce);
+    worn *= smooth(c.r - 4, c.r + 4, ce);
+  }
   worn *= 1 - wet;
   out.rock = worn > 0.02 && worn > wet ? worn : -wet;
   out.hue = Math.max(0, Math.min(1, wood));
@@ -155,6 +201,8 @@ export function own(x, z) {
 export function water(x, z) {
   const { m, e } = mere(x, z);
   if (m && e < m.r + 12) return m.y;
+  const { f, e: fe } = fen(x, z);
+  if (f && fe < f.r + 4) return f.y;
   const b = brook(x, z);
   return b.d < b.w + 1 ? b.level : -Infinity;
 }

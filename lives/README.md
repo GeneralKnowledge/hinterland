@@ -6,6 +6,7 @@ written anywhere. It stands beside the game and changes nothing in it.
 
     python3 -m http.server 8000           # in the folder above, then open localhost:8000/lives/
     node --test lives/tests/*.test.mjs    # 20 seconds
+    node lives/tools/judge.mjs 1 60       # good enough? 60 worlds of three years, a minute and a half
     node lives/tools/worlds.mjs 1 20      # 20 worlds side by side; `luck 1 20`: one world lived 20 ways
 
 | File | What it does |
@@ -31,6 +32,25 @@ about what they want most. Talk. Those with a post count, judge and appoint. Har
   whoever was robbed suspects somebody they do not like. People act on what they believe.
 - **A wrong**: forgiven, talked out, taken back, reported to the leader, or worth money for silence. The leader weighs what witnesses say, and whom they like.
 - **A matter is judged once**, with all that somebody had done until then. Nobody pays twice for silence about the same thing.
+
+- **Whoever is caught** is careful for a year, and is not given a post again soon. Whoever was passed over does not ask again for a while.
+- **Making up**: some weeks after words were said, one may go to the other and hold out a hand. It is not always taken. A grudge that nothing feeds fades.
+
+## Good enough?
+
+An ordinary community in which exceptional things matter, not a peaceful one (Reuben). The limits were set before the first run. 60 worlds of three years, 28 December 2026:
+
+| Question | Good enough | Measured |
+| --- | --- | --- |
+| Serious disputes a year | 2 to 15 in the middle world, never above 25 | 5.7, at most 23.3 |
+| Weeks in which more than one in ten quarrel | at most 2% | 0.0% |
+| Feelings that are good ones | 60% in the middle world, never below 50% | 95%, at least 74% |
+| Good turns for each wrong or quarrel; weeks without a dispute | 2; 95% | 5.2; 98% |
+| Disputes with a cause that can be named | all | all |
+| Quarrels no longer held against the other a year later | half | 57% (89 of 155) |
+| Worlds where somebody acts on what was done a season, or a year, before | 90%, 70% | 100%, 97% |
+
+The sixth is the narrowest: 20 worlds alone may fall below half, because one crooked town has many quarrels.
 
 ## Rules
 

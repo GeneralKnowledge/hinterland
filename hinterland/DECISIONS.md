@@ -29,6 +29,10 @@ still has the three kinds, so most people of a grown world become numbers when i
 Turning a number into somebody never makes anybody new: ten soldiers out of a garrison of 100 leave 90, and whoever comes home and is let go of is counted again.
 Each such step is written down, so that it can be said of anybody which number they were counted in before, and when they left it.
 
+A world from the generator, where everybody has a name, is brought to these three kinds by `record/fold.js`. It keeps by name whoever is needed, with their
+forebears and everybody who ever held a post, and makes numbers of all the others. In three worlds 2,649 to 4,677 living became 219 to 241 by name and
+the rest in numbers, place by place, with nobody lost, at under half the size.
+
 ## Identity
 
 Now: ids are unique within one simulation and never used twice, also not for the dead. `World.who(id)` finds the living and the gone.
@@ -122,6 +126,9 @@ aside and not written over. A state with a hole in it never replaces a good one.
 4. A trial with about 60 people whose lives touch each other: three generations, shared households, moves between settlements, a few trades that need each other, inheritance,
    debts and favours, knowledge that spreads imperfectly, one abuse of power, and consequences that last. By a first estimate a person with ties, knowledge and past takes 8 KB, so 60 fit in a browser's 5 MB, and from about 500
    on a save may have to be compressed or forget sooner. Measure before deciding, also how much a phone's browser really gives.
-5. The two simulations on that one world, with one person and one event as written here.
+   Done in `lives/`. What counts as good enough is in `lives/tools/judge.mjs`, and it passes; no more tuning without a new reason.
+5. The simulations on that one world, with one person and one event as written here. Three jobs, not one (Reuben, 28 December 2026):
+   a. every settlement has one economic state that everybody asks; b. the sixty are connected to those settlements; c. the old villages in squares and the
+   doubled trade are retired. a and b are tried out beside the game first. c waits for the finite world, and nothing before it depends on it.
 
 The chosen world is saved whole. The game never runs the generator, neither while somebody plays nor to open a save. Until 5 no new system is built on `Realms` or on the endless map, because the finite world replaces both.

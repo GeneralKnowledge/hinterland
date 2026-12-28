@@ -688,13 +688,14 @@ export class Lives {
       own = this.home(guard) === h,
       poor = this.has(h, 'coin') < 25 ? 0.3 : 0,
       hard = this.lasts(this.home(guard)) < 3 || this.has(this.home(guard), 'coin') < 15 ? 0.3 : 0,
-      risk = captain
-        ? cap(
-            0.12 + 0.35 * this.temper(captain).dutiful - 0.35 * this.feel(captain, guard) + (rest.watch ?? 0),
-            0,
-            1,
-          )
-        : 0.02,
+      risk = cap(
+        (captain
+          ? 0.12 + 0.35 * this.temper(captain).dutiful - 0.35 * this.feel(captain, guard) + (rest.watch ?? 0)
+          : 0.02) +
+          0.45 * this.#burnt(guard),
+        0,
+        1,
+      ),
       debt = b.w.debts.some(
         d => d.kind === 'favour' && d.end === null && now(d.owes) === guard && now(d.owed) === who,
       )
@@ -754,6 +755,10 @@ export class Lives {
     }
     return paid;
   }
+  // Whoever has been found guilty is watched, and knows it. It wears off within a year.
+  #burnt(p) {
+    return (this.rest.burnt?.[p] ?? []).reduce((a, day) => a + Math.max(0, 1 - (this.b.day - day) / YEAR), 0);
+  }
   #open(kind, by, to) {
     return this.b.w.debts.find(
       d => d.kind === kind && d.end === null && now(d.owes) === by && now(d.owed) === to,
@@ -794,7 +799,9 @@ export class Lives {
       if ((rest.hungry[h] ?? 0) > 14) want('leave', 0.8, this.#hunger(h));
     }
     const empty = this.posts().find(o => !now(o.held) && o.of === b.place(p));
-    if (empty && this.age(p) >= 18 && this.age(p) < 60 && !this.job(p)) want('post', 0.2 + 0.5 * this.temper(p).bold + (this.has(h, 'coin') < 40 ? 0.2 : 0), empty.held.at(-1)?.end ?? null, empty.id); // prettier-ignore
+    // Nobody goes asking again and again where they were passed over.
+    const proud = this.#mine(p).some(k => b.get(k.of).kind === 'slighted' && b.get(k.of).to === p && b.day - k.day < 1.5 * YEAR); // prettier-ignore
+    if (empty && !proud && this.age(p) >= 18 && this.age(p) < 60 && !this.job(p)) want('post', 0.2 + 0.5 * this.temper(p).bold + (this.has(h, 'coin') < 40 ? 0.2 : 0), empty.held.at(-1)?.end ?? null, empty.id); // prettier-ignore
     for (const k of this.#mine(p)) {
       const d = this.believed(k);
       if (
@@ -802,6 +809,7 @@ export class Lives {
         !d.by ||
         d.by === p ||
         b.day - k.day > 60 ||
+        (rest.tried?.[this.root(k.of) + ' ' + d.by] && d.kind !== 'spared' && d.kind !== 'slighted') || // it has been judged, and paid for
         rest.settled[p + ' ' + this.root(k.of)] ||
         !b.is(d.by)
       )
@@ -833,7 +841,7 @@ export class Lives {
       }[want.what]?.call(this, p, want);
       if (done || !b.is(p)) return;
     }
-    this.#goodTurn(p);
+    if (!this.#makeUp(p)) this.#goodTurn(p);
   }
   #waited(key, days) {
     const { asked } = this.rest;
@@ -1232,6 +1240,31 @@ export class Lives {
     else this.#orphans(was, why);
   }
 
+  // Words were said, and some weeks have passed. Whoever is kind or misses the other goes over and holds out a hand; it is not always taken.
+  #makeUp(p) {
+    const { b, rest } = this;
+    if (this.chance('making up') > 0.04 + 0.08 * this.temper(p).kind) return false;
+    const e = b.w.events.findLast(
+      x =>
+        x.kind === 'quarrel' &&
+        (x.by === p || x.to === p) &&
+        b.day - x.day > 16 &&
+        b.day - (rest.settled['made up ' + x.id] ?? -99) > 48, // a hand that was not taken may be held out once more
+    );
+    const q = e && (e.by === p ? e.to : e.by);
+    if (!q || !b.is(q) || !this.home(q) || this.feel(p, q) > 0.35 || this.feel(p, q) < -0.55) return false;
+    if (this.feel(p, q) + 0.5 * this.temper(p).kind + 0.2 * this.temper(p).open < 0.05) return false;
+    const taken = this.feel(q, p) + 0.6 * this.temper(q).kind > -0.2,
+      x = b.tell(taken ? 'madeup' : 'turnedaway', { by: taken ? p : q, to: taken ? q : p, place: b.place(q), why: [e.id], w: 1 }); // prettier-ignore
+    rest.settled['made up ' + e.id] = taken ? 1e9 : b.day;
+    for (const y of [p, q]) this.hear(y, x);
+    this.trips.push({ who: p, to: this.home(q) });
+    if (taken)
+      for (const [y, z] of [[p, q], [q, p]]) this.shift(y, z, Math.max(0.15, -0.6 * (this.tie(y, z)?.v ?? 0)), x, 0.08); // prettier-ignore
+    else this.shift(p, q, -0.1, x);
+    return true;
+  }
+
   // On an ordinary day, some who can give back a good turn do.
   #goodTurn(p) {
     const { b } = this;
@@ -1414,6 +1447,7 @@ export class Lives {
     for (const p of this.grown())
       if (b.place(p) === town || p === by || p === to) this.hear(p, v, { sure: 0.95 });
     if (guilty) {
+      ((this.rest.burnt ??= {})[to] ??= []).push(b.day);
       // Everything they had done until today is judged with it.
       this.rest.cases = this.rest.cases.filter(x => x.to !== to);
       for (const x of b.w.events)
@@ -1445,7 +1479,8 @@ export class Lives {
       want = p =>
         fit(p) * (0.3 + t.dutiful) +
         this.feel(judge, p) * (1.2 - t.dutiful) +
-        (this.#open('favour', judge, p) ? 0.3 : 0),
+        (this.#open('favour', judge, p) ? 0.3 : 0) -
+        0.55 * this.#burnt(p), // everybody would remember why the post was empty
       best = [...asks].sort((x, y) => want(y) - want(x) || id(x, y))[0],
       fair = [...asks].sort((x, y) => fit(y) - fit(x) || id(x, y))[0],
       bent = fair !== best && fit(fair) > fit(best) + 0.12,
@@ -1517,7 +1552,9 @@ export class Lives {
     if (b.day % 24 === 0)
       for (const r of b.w.ties)
         if (r.a[0] === 'p' && !r.both)
-          r.v = Math.round(r.v * (Math.abs(r.v) > 0.6 ? 0.99 : 0.965) * 1000) / 1000;
+          r.v =
+            Math.round(r.v * (r.v < -0.6 ? 0.95 : r.v < 0 ? 0.85 : r.v > 0.6 ? 0.99 : 0.965) * 1000) / 1000 +
+            0; // a grudge has to be fed. + 0: a saved world knows no -0
   }
 
   // Small things are forgotten within half a year, larger ones within two, unless they were somebody's own. What is for ever stays.

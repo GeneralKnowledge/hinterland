@@ -299,7 +299,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
   #draw() {
     if (this.aims || !this.arrows) return;
     if (this.wait > 0) return void (this.soon = true);
-    this.aims = { t: 0, go: false };
+    this.aims = { t: 0, go: false, yaw: this.st.yaw, pitch: this.st.pitch };
     this.sound.creak?.();
   }
   // The button has been let go of.
@@ -327,7 +327,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     return { x, y: y + 1.45, z };
   }
   #bow(dt) {
-    const { st, one, aims } = this,
+    const { st } = this,
       { shot } = this.arm;
     this.wait = Math.max(0, this.wait - dt);
     if (!shot || st.out || !this.arrows) {
@@ -339,6 +339,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       this.soon = false;
       this.#draw();
     }
+    const { aims } = this;
     if (!aims) return this.ring?.remove();
     aims.t += dt;
     if (aims.shot === undefined) {

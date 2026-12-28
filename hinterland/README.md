@@ -119,6 +119,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   forest, and it rains the day the drought breaks. `g.village.wild()` says who of them has gone to live in the wood for it, and how they look.
   `js/creed.js` lets the traveller do the same: make up a rite, preach it to one of them or to the whole place, do it with whoever comes, and declare something they
   built a shrine, where followers then gather. Whether anybody believes them is `lives/faith.js` as for everybody else; it never makes it rain.
+  The same page lets them foretell something, pay somebody to be on their side, join what others began and ask to lead it (`lives/omens.js`, `lives/company.js`).
+  Beggars and orphans come to the two places (`lives/poor.js`); whoever is fed often enough can be asked along, and `js/following.js` has them walk where the traveller walked.
   What is not joined: their food and coin, the store `base/world.js` keeps for the same place, and that place in `base/trade.js` are still three.
 - `js/wilds.js` says where in the forest there are bears (one square of 900 m in four, far from houses and the lake, asleep in winter), and brings owls,
   bats and squirrels to wherever the traveller is (`base/wild.js`). A dead bear is remembered in `st.book.wild.bears`; another comes after two years.

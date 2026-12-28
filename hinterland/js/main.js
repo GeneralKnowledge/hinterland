@@ -45,6 +45,7 @@ import { Keeping } from './keeping.js';
 import { Hives } from './bees.js';
 import { Healing } from './healer.js';
 import { Creed } from './creed.js';
+import { Following } from './following.js';
 import { walking } from './game/walking.js';
 import { taking } from './game/taking.js';
 import { beaten } from './game/beaten.js';
@@ -154,6 +155,7 @@ join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
 join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
+join(g, { following: new Following(g) }); // who goes with the traveller
 join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
 g.standing.mood = (a, b) => {
   const { trade } = g.roads,

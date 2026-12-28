@@ -68,10 +68,21 @@ export class Village {
     this.stock = new Stock(this);
     this.L.tempt.begin(); // unwatched food and lost keys (lives/tempt.js)
     this.L.faith.begin(Math.floor(this.from - (this.g.st.era ?? 0))); // what they make of droughts, illness and graves (lives/faith.js), under the moon that is in the sky
+    this.L.poor.begin(); // those who have nothing (lives/poor.js)
+    this.L.omens.begin(); // what somebody says will happen (lives/omens.js)
+    this.L.company.begin(); // who goes with whom, and what comes of it (lives/company.js)
     const o = hut() ?? { x: set.places[TOWN].at[0] + 260, z: set.places[TOWN].at[1] };
     this.L.healer.begin([Math.round(o.x), Math.round(o.z)]); // somebody may go and live in the wood, and make medicine (lives/healer.js)
     this.kept = null;
     this.said = new Said(this.L);
+  }
+  // Those who go with the traveller and could get up and walk now, by their number in base/world.js.
+  follows() {
+    const { L, b } = this;
+    if (!L.rest.you) return [];
+    const l = L.company.with(L.you),
+      small = l.flatMap(p => b.members(L.home(p)).filter(q => L.age(q) < 7 && !l.includes(q))); // who is carried or led by the hand
+    return [...new Set([...l, ...small])].filter(p => !b.get(p).ill && b.place(p)).map(p => FIRST + +p.slice(1)); // prettier-ignore
   }
   // The place in the book for one of base/world.js.
   at(place) {
@@ -158,8 +169,9 @@ export class Village {
     ]) {
       const homes = b.members(s),
         house = ((rest.house ??= {})[s] ??= {});
-      for (const h in house) if (!homes.includes(h)) delete house[h];
-      for (const h of homes) {
+      const housed = homes.filter(h => !L.poor.is(h));
+      for (const h in house) if (!housed.includes(h)) delete house[h];
+      for (const h of housed) {
         const taken = Object.values(house);
         house[h] ??= [...Array(99).keys()].find(i => !taken.includes(i));
       }
@@ -168,7 +180,7 @@ export class Village {
         place,
         homes.flatMap(h => b.members(h)).map(p => this.#body(p, house)),
       );
-      q.houses = Math.min(PLOTS, Math.max(q.houses, homes.length));
+      q.houses = Math.min(PLOTS, Math.max(q.houses, housed.length));
       q.stock.grain = Math.max(60, homes.reduce((n, h) => n + L.meals(h), 0)); // prettier-ignore
       for (const g of ['timber', 'tools', 'cures']) q.stock[g] = Math.max(q.stock[g], 25);
     }
@@ -192,7 +204,7 @@ export class Village {
         partner: wed ? id(wed) : null,
         parents: L.kin.parents(p).map(id),
         house: house[L.home(p)],
-        dye: L.job(p) ? undefined : (house[L.home(p)] * 5 + 3) % 16, // a household wears one colour; whoever has a post, that of the place
+        dye: L.job(p) ? undefined : L.poor.is(p) ? [5, 8, 1][id(p) % 3] : (house[L.home(p)] * 5 + 3) % 16, // a household wears one colour; whoever has a post, that of the place
         hood: +(id(p) % 4 === 0),
         ill: !!r.ill,
       };
@@ -238,6 +250,11 @@ export class Village {
     }
     const c = this.calls?.get(p);
     if (c && t > c.at && t < c.at + 0.075) return { doing: 'visiting', to: c.house, side: c.side };
+    // Those who have nothing go from door to door, and sleep where there is a fire.
+    if (L.poor.is(p)) {
+      const n = Object.keys(L.rest.house?.[b.place(p)] ?? {}).length;
+      return t < 0.06 || t > 0.56 || !n ? { doing: 'by the fire' } : { doing: 'at the door', to: (+p.slice(1) + Math.floor(t * 12) * 3) % n }; // prettier-ignore
+    }
     if (t < 0.05 || t > 0.58 || (t > 0.29 && t < 0.34) || L.age(p) < 13 || L.job(p)) return null;
     const h = L.home(p),
       { trade } = b.get(h);
@@ -287,7 +304,7 @@ export class Village {
       trade = b.get(L.home(p)).trade;
     l.push({
       text: this.reply ?? said.hail(p),
-      small: `${Math.floor(L.age(p))} years old. ${cap(post ? `${post.what === 'leader' ? 'speaks for' : post.what + ' at'} ${b.get(post.of).name}` : L.age(p) < 13 ? 'a child' : (WORK[trade] ?? 'works for hire'))}.`, // prettier-ignore
+      small: `${Math.floor(L.age(p))} years old. ${cap(post ? `${post.what === 'leader' ? 'speaks for' : post.what + ' at'} ${b.get(post.of).name}` : L.poor.is(p) ? (L.poor.orphan(p) ? 'a child who has nobody, and begs' : 'has no house and no work, and begs') : L.age(p) < 13 ? 'a child' : (WORK[trade] ?? 'works for hire'))}.`, // prettier-ignore
       mark: L.feel(p, you),
     });
     const heals = p === L.healer.id && g.healing;
@@ -298,7 +315,7 @@ export class Village {
         st.bag.food--;
         const short = L.lasts(L.home(p)) < 3;
         L.give(p, 'bread', 4, you);
-        again(short ? 'We had almost nothing left. I will not forget this.' : 'That is kind of you.');
+        again(L.poor.is(p) ? L.company.of(p) === you ? 'You always have something for us.' : 'Bless you. There are days when nobody opens.' : L.age(p) < 14 ? 'For me? Thank you! I will tell them at home.' : short ? 'We had almost nothing left. I will not forget this.' : 'That is kind of you.');
       }] }); // prettier-ignore
     if (st.bag.coin >= 5)
       l.push({ act: [`Give 5 coins (you have ${Math.floor(st.bag.coin)})`, () => {
@@ -306,6 +323,7 @@ export class Village {
         L.give(p, 'coin', 5, you);
         again(L.temper(p).greedy > 0.6 ? 'Now you are somebody I like to see.' : 'For me? Then thank you.');
       }] }); // prettier-ignore
+    l.push(...(g.creed?.beside(p, again) ?? []));
     for (const o of this.stock.wares(L.home(p)))
       if (st.bag.coin >= o.price && L.feel(p, you) > -0.3)
         l.push({ act: [`Buy ${o.words} for ${o.price} ${o.price > 1 ? 'coins' : 'coin'} (you have ${Math.floor(st.bag.coin)})`, () => {

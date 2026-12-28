@@ -17,14 +17,19 @@ export function live(seed, years, faith = true, look = null) {
   L.animals.begin();
   L.tempt.begin();
   L.healer.begin([500, 300]);
-  if (faith) L.faith.begin();
+  if (faith) {
+    L.faith.begin();
+    L.poor.begin();
+    L.omens.begin();
+    L.company.begin();
+  }
   for (let i = 0; i < years * YEAR; i++) {
     L.step();
     look?.(L);
   }
   return L;
 }
-const KINDS = 'drought rain sign claimed tried seemed stricter split founded follows forbade wentwild cameback ended custom blamed shunned tookroad arrived movedon stayed notseen heardof dreamt withdrew healed'.split(' '); // prettier-ignore
+const KINDS = 'drought rain sign claimed tried seemed stricter split founded follows forbade wentwild cameback ended custom blamed shunned tookroad arrived movedon stayed notseen heardof dreamt withdrew healed camebegging takenin tookon wenton goeswith gathered foretold cametrue notcome bribed ousted ruled unruled'.split(' '); // prettier-ignore
 export function sums(seed, years, faith = true) {
   const t = Date.now();
   const L = live(seed, years, faith),
@@ -37,7 +42,7 @@ export function sums(seed, years, faith = true) {
   if (L.coin() !== L.rest.coin) faults.push(`coin ${L.coin()} is not ${L.rest.coin}`);
   if (L.food() !== s.begun + s.grown + s.given - s.eaten) faults.push('food does not add up');
   const say = x => ({ rite: x.rite, day: x.day, end: x.end, hits: x.hits, misses: x.misses, joined: x.joined ?? 0, n: L.faith.believers(x).length, by: names(x.by), words: words(x.rite, x.rite.who && names(x.rite.who)), asks: asks(x.rite), custom: x.custom && names(x.custom) }), // prettier-ignore
-    groups = b.w.groups.map(g => ({ name: g.name, since: g.since, end: g.end, most: g.members.length, wild: !!g.more.camp, belief: L.faith.belief(g.more.belief) && say(L.faith.belief(g.more.belief)) })); // prettier-ignore
+    groups = b.w.groups.filter(g => g.kind === 'following').map(g => ({ name: g.name, since: g.since, end: g.end, most: g.members.length, wild: !!g.more.camp, belief: L.faith.belief(g.more.belief) && say(L.faith.belief(g.more.belief)) })); // prettier-ignore
   return {
     seed, n, faults, groups,
     people: L.people().length,
@@ -91,6 +96,6 @@ else if (isMainThread && process.argv[1]?.endsWith('faiths.mjs')) {
       k = 0;
     for (const [i, x] of g.entries()) for (const y of g.slice(i + 1)) (d += apart(x, y)), k++; // prettier-ignore
     console.log('\nmean of', all.length, 'villages,', years, 'years:', KINDS.map(k => `${k} ${mean(r => r.n[k])}`).join(', ')); // prettier-ignore
-    console.log(`groups ${mean(r => r.groups.length)}, none in ${all.filter(r => !r.groups.length).length}; names ${new Set(all.flatMap(r => r.groups.map(x => x.name))).size}; apart ${(d / k).toFixed(2)}; customs ${mean(r => r.customs.length)}; preachers who found people ${all.filter(r => r.right.length).length}, after failing elsewhere ${all.filter(r => r.right.some(w => w.before)).length}; bad ${mean(r => r.bad)}, hungry ${mean(r => r.hungry)}, died ${mean(r => r.died)}, people ${mean(r => r.people)}, ${mean(r => r.kb)} KB, ${mean(r => r.ms)} ms; faults ${all.filter(r => r.faults.length).length}`); // prettier-ignore
+    console.log(`groups ${mean(r => r.groups.length)}, none in ${all.filter(r => !r.groups.length).length}; names ${new Set(all.flatMap(r => r.groups.map(x => x.name))).size}; apart ${(d / k).toFixed(2)}; customs ${mean(r => r.customs.length)}; preachers who found people ${all.filter(r => r.right.length).length}, after failing elsewhere ${all.filter(r => r.right.some(w => w.before)).length}; bad ${mean(r => r.bad)}, hungry ${mean(r => r.hungry)}, died ${mean(r => r.died)}, people ${mean(r => r.people)}, ${mean(r => r.kb)} KB, ${mean(r => r.ms)} ms; a belief ruled in ${all.filter(r => r.n.ruled).length}; faults ${all.filter(r => r.faults.length).length}`); // prettier-ignore
   }
 }

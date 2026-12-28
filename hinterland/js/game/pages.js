@@ -74,7 +74,8 @@ export function pages(g) {
             },
           ],
         });
-      if (g.creed.mine) l.push({ act: ['What you preach', () => g.creed.open()] });
+      if (g.creed.any)
+        l.push({ act: [g.creed.mine ? 'What you preach' : 'Who goes with you', () => g.creed.open()] });
       const own = g.life.notes();
       if (own.length) l.unshift({ head: 'Your life' }, ...own.map(text => ({ text })));
       const land = g.farms.notes();

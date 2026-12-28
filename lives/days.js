@@ -7,6 +7,7 @@ import { choose } from './choose.js';
 import { before } from './before.js';
 import { Sway } from './sway.js';
 import { Tempt } from './tempt.js';
+import { Healer } from './healer.js';
 import { Animals, PRICE } from './animals.js';
 
 export const YEAR = 96;
@@ -36,6 +37,7 @@ const TOLL = 0.12;
 export const DEEDS = {
   waived: -0.15, squeezed: -0.55, theft: -0.6, refused: -0.12, defaulted: -0.35, spared: -0.4, slighted: -0.3, hushed: -0.3, tookback: -0.35,
   helped: 0.3, lentcow: 0.25, tookcow: -0.4, foundkey: 0.25, keptkey: -0.3, lent: 0.15, returned: 0.15, repaid: 0.08, forgave: 0.2, punished: 0, appointed: 0,
+  healed: 0.4, lostone: -0.35, // healer.js
   struck: -0.6, killed: -1, gave: 0.35, brought: 0.4, // what only the stranger does
 }; // prettier-ignore
 const WRONG = ['waived', 'squeezed', 'theft', 'spared', 'slighted', 'hushed', 'tookback'];
@@ -52,6 +54,7 @@ export class Lives {
     this.trips = []; // who went where today, for the picture
     this.sway = new Sway(this);
     this.tempt = new Tempt(this);
+    this.healer = new Healer(this);
     if (!book.w.rest.lives) {
       at ??= choose(book);
       if (!at) return;
@@ -105,6 +108,10 @@ export class Lives {
   }
   grown() {
     return this.people().filter(p => this.age(p) >= 14);
+  }
+  // Do they live out in the wild, away from both places? rest.wild: which places count as that (healer.js).
+  apart(p) {
+    return !!this.rest.wild?.includes(this.b.place(p));
   }
   // Who decides for a household: the eldest who is not too old for it.
   head(h) {
@@ -197,9 +204,12 @@ export class Lives {
   #takes(p, d, by) {
     const size = DEEDS[d.kind] ?? 0,
       hurt = this.hurt(p, d),
+      to = this.victim(d),
       gains = d.kind === 'waived' && d.to && this.feel(p, d.to) > 0.3;
     if (d.kind === 'refused' && hurt < 0.3) return 0;
     if (gains) return size * 0.6;
+    // Those who only hear of it say that people get well by themselves, too. One such story after another does not make a friend.
+    if (d.kind === 'healed' && this.home(p) !== this.home(to)) return this.feel(p, by) > 0.2 ? 0 : -0.4 * size * hurt * this.trust(p, by); // prettier-ignore
     return -size * hurt * (1 - 0.6 * Math.max(0, this.feel(p, by)));
   }
   // How much it is p's own matter, from 0 to 1.
@@ -347,9 +357,10 @@ export class Lives {
     this.#office();
     if (this.rest.sway) this.sway.step();
     this.tempt.step();
+    this.healer.step();
     this.#month();
     this.rest.homes = this.rest.homes.filter(
-      h => b.is(h) && [this.at.town, this.at.village].includes(b.place(h)),
+      h => b.is(h) && [this.at.town, this.at.village, ...(this.rest.wild ?? [])].includes(b.place(h)),
     );
   }
 
@@ -370,10 +381,18 @@ export class Lives {
         });
         for (const q of b.members(this.home(p))) this.hear(q, r.ill);
       } else if (r.ill) {
-        const days = b.day - b.get(r.ill).day;
-        if (this.chance('death') < (age < 3 ? 0.008 : age > 65 ? 0.03 : age > 45 ? 0.008 : 0.003) * thin)
+        const days = b.day - b.get(r.ill).day,
+          { ill } = r,
+          helped = this.healer.helps(p); // somebody has given them medicine
+        if (
+          this.chance('death') <
+          (age < 3 ? 0.008 : age > 65 ? 0.03 : age > 45 ? 0.008 : 0.003) * thin * (helped ? 0.4 : 1)
+        )
           this.die(p, 'illness', [r.ill]);
-        else if (days > 3 && this.chance('illness') < 0.16) r.ill = null;
+        else if (days > (helped ? 1 : 3) && this.chance('illness') < (helped ? 0.4 : 0.16)) {
+          r.ill = null;
+          this.healer.well(p, ill);
+        }
       } else if (age > 55 && this.chance('death') < ((age - 50) * (age - 50)) / 9000 / YEAR)
         this.die(p, 'age', []);
       if (
@@ -472,6 +491,7 @@ export class Lives {
           this.temper(q).greedy > 0.55
         )
           this.shift(q, heir, -0.25, e);
+    this.healer.lost(p, h, e);
     this.#orphans(h, e);
     return e;
   }
@@ -508,7 +528,10 @@ export class Lives {
         const over = this.has(h, 'meat') - Math.ceil(this.mouths(h) * 6);
         if (over > 4) this.#trade(h, town, 'meat', over, 1.1);
       } else {
-        const wage = Math.min(Math.round(n * (WAGE[trade] ?? 3)), this.has(town, 'coin'));
+        const wage = Math.min(
+          Math.round(n * (rest.wild?.includes(b.place(h)) ? 1 : (WAGE[trade] ?? 3))),
+          this.has(town, 'coin'),
+        );
         if (wage > 0) b.take(town, h, 'coin', wage);
       }
       for (const p of b.members(h)) {
@@ -869,6 +892,7 @@ export class Lives {
   }
   #act(p) {
     const { b } = this;
+    if (this.apart(p)) return; // they keep out of it
     for (const want of this.#wants(p)) {
       if (this.chance('will') > 0.35 + want.push * 0.6) continue;
       const done = {
@@ -1257,7 +1281,7 @@ export class Lives {
   fits(p, q) {
     const x = this.b.get(p),
       y = this.b.get(q);
-    return x.sex !== y.sex && !now(x.wed) && !now(y.wed) && this.age(p) >= 17 && this.age(q) >= 17 && this.age(q) < 48 && Math.abs(this.age(p) - this.age(q)) < 12 && !(this.kin.blood(p, q)?.near >= 0.25) && this.home(p) !== this.home(q); // prettier-ignore
+    return x.sex !== y.sex && !now(x.wed) && !now(y.wed) && this.age(p) >= 17 && this.age(q) >= 17 && this.age(q) < 48 && Math.abs(this.age(p) - this.age(q)) < 12 && !(this.kin.blood(p, q)?.near >= 0.25) && this.home(p) !== this.home(q) && !this.apart(p) && !this.apart(q); // prettier-ignore
   }
   #court(p) {
     const { b } = this,
@@ -1664,6 +1688,12 @@ export class Lives {
     else this.rest.sums.given += n;
     this.hear(p, e);
     return e;
+  }
+  // Coin the stranger pays somebody for something that is in nobody's books.
+  earns(p, n) {
+    const { holds } = this.b.get(this.home(p));
+    holds.coin = (holds.coin ?? 0) + n;
+    this.rest.coin += n;
   }
   // The stranger as one of the people they know: they can be fond of them, owe them, and talk about them. Lives nowhere, and is nobody's child.
   get you() {

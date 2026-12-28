@@ -25,6 +25,7 @@ export function saving(g) {
     const { out: _, ...o } = st;
     return {
       ...o,
+      ...g.arena.lent(),
       ...(g.flight.on && { ...g.foothold(st.x, st.z), y: undefined, pitch: 0 }),
       ...old.place(),
       ...vale.rooms.place(),
@@ -45,6 +46,7 @@ export function saving(g) {
       p.clear();
       p.load(l[p.name]);
     }
+    g.healing.clear();
     vale.load(l.verdure);
     if (!vale.world) vale.begin(seed);
     cities.forEach((c, i) => c.load(l.cities?.[i]));

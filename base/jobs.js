@@ -4,7 +4,7 @@
 // whoever is playing can meet them, help them, be there before them, or hear about it afterwards. Nobody waits for the player: it all goes on alone.
 //
 // Kept in trade.s.jobs, plain data:
-//   list    { id, kind: 'fetch'|'bread'|'plea'|'cure', node: whose trouble it is, who: a person's id, party, day, stage, ... }. stage:
+//   list    { id, kind: 'fetch'|'bread'|'plea'|'cure'|'proof', node: whose trouble it is, who: a person's id, party, day, stage, ... }. stage:
 //           'out' on the way there, 'back' on the way home, 'hurt' sitting by the road, 'yours' the player has taken it over, 'over' with `how`
 //   people  { id: { id, name, node, is, of, bold, honest, went, did, last } } who has ever gone for a town and lived. The same ones go again.
 const MOST = 6, // out at once on the whole map
@@ -48,6 +48,11 @@ export class Jobs {
   }
   store(j) {
     return this.trade.s.nodes[j.node];
+  }
+
+  // A game sends somebody of a town: kind, to a spot { x, z }, with whatever else belongs to it. Null if nobody goes.
+  send(kind, node, at, o) {
+    return this.for(node) ? null : this.#start(kind, this.trade.node[node], { goal: [at.x, at.z] }, { x: at.x, z: at.z, ...o }); // prettier-ignore
   }
 
   // Which of the people a game knows (ask) are on the road now, and so not at home.
@@ -117,6 +122,7 @@ export class Jobs {
         ...goal,
       });
     if (!walker) return null;
+    if (p.folk && o.of) j.is = 'neighbour'; // the family is somebody else's to tell
     if (kind === 'cure') {
       const k = p.kin?.length && p.kin[Math.floor(this.r() * p.kin.length)]; // one of their own, where they have any
       j.ill = k ? k[1] : trade.name('jobs', [p.name, trade.node[j.to].name, n.name]);
@@ -353,6 +359,20 @@ export class Jobs {
     p.dark = W.bold > 0.4;
   }
 
+  // Something that would clear somebody they know, from wherever it is said to be (send). They only want to see it, and to bring one piece of it home.
+  proof(j, p) {
+    const W = this.s.people[j.who],
+      v = this.r(),
+      luck = 0.42 + 0.25 * W.bold + (j.help ?? 0) + (this.#company(p) ? 0.3 : 0);
+    if (v < luck) {
+      j.got = 1;
+      return this.#turn(j, p, 'got');
+    }
+    if (v < luck + 0.2 || !j.gang) return this.#turn(j, p, 'afraid');
+    p.men[0].hp = 0.15;
+    this.hurt(p, j.gang);
+  }
+
   // Back at their own door.
   #home(j, p) {
     const { trade } = this,
@@ -378,6 +398,10 @@ export class Jobs {
       if (W) W.did++;
       trade.note('came home', this.home(j), { by: j.node, name: j.name, what: j.good ?? 'food', n: Math.round(n), from: j.kind === 'bread' ? j.to : j.gang, why: j.event, w: 1 }); // prettier-ignore
       if (j.with === 'you' || j.helped) this.onThanks?.(j);
+      return this.#over(j, 'done');
+    }
+    if (j.kind === 'proof' && j.found === 'got') {
+      if (W) W.did++;
       return this.#over(j, 'done');
     }
     if (j.kind === 'plea') {

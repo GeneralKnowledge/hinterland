@@ -13,6 +13,8 @@ import { shares, WEALD, VERDURE } from './lands.js';
 import { Caravan } from './caravan.js';
 import { Doers } from './doers.js';
 import { Bread } from './bread.js';
+import { Armoury } from './armoury.js';
+import { Wants } from './needs.js';
 import { D, any, wind, seat } from './asking.js';
 import { SWORD } from 'base/arms.js';
 import { arm } from './wares.js';
@@ -542,6 +544,8 @@ export class Errands {
       caravan: new Caravan(g, o),
       doers: new Doers(g, o),
       bread: new Bread(g, o),
+      armoury: new Armoury(g, o),
+      needs: new Wants(g, o),
     };
     this.list = Object.values(this.kinds);
     const { roads } = g,

@@ -3,12 +3,16 @@
 // None of it is needed. Everything is in the ledger (base/ledger.js), so it is still there, or still gone, whenever one comes back.
 import { Felling } from 'base/felling.js';
 import { WORKS } from 'base/works.js';
+import { Sip } from 'base/doer.js';
 import { hash, smooth } from 'base/random.js';
 import { bearing, YEAR } from 'base/world.js';
 import { GEAR } from 'base/crowd.js';
 import { FORDS } from './roads.js';
 import { shares, CITIES, VERDURE } from './lands.js';
 
+const MASH = 0.6,
+  RIPE = 5, // days until grain in hot water can be stirred no more, and until it is beer
+  MUGS = 8;
 const any = (l, k) => l[Math.floor(hash(k, 7, 981) * l.length)];
 export class Craft {
   constructor(g) {
@@ -94,6 +98,7 @@ export class Craft {
     for (const o of [
       ...this.book.made(x, z, 80, 'fire').filter(o => o.lit !== false),
       ...(roads.fires ?? []),
+      ...this.g.edge.lads.lit,
       ...this.g.folk().flatMap(p => p.people.camps ?? []),
     ])
       d = Math.min(d, Math.hypot(o.x - x, o.z - z));
@@ -164,6 +169,7 @@ export class Craft {
             o.store = 0;
           },
         });
+      if (made && o.kind === 'brew' && o.done >= 1 && d < 2.6) l.push(this.#brew(o));
       if (made && o.guest && d < 9) {
         l.push({
           d: 0.7,
@@ -179,6 +185,7 @@ export class Craft {
         });
       }
     }
+    l.push(...this.g.edge.lads.hands(st));
     if (st.sword === 2 || st.axe) {
       const t = this.felling.before(st, yaw, 1.3);
       if (t)
@@ -193,6 +200,47 @@ export class Craft {
         });
     }
     return l;
+  }
+  // Grain and water, five days of leaving it alone, and then something to share.
+  #brew(o) {
+    const { bag } = this.g.st,
+      age = o.malt === undefined ? null : this.day - o.malt,
+      days = Math.ceil(RIPE - age),
+      d = 0.7;
+    if (age === null)
+      return {
+        d,
+        label: bag.food >= 2 ? 'Brew: 2 of food' : 'Brewing takes 2 of food',
+        act: () => {
+          if (bag.food < 2) return this.hint('Grain, water and patience. The grain is what is missing.', 5);
+          bag.food -= 2;
+          Object.assign(o, { malt: this.day, mugs: MUGS, stage: 'mash' });
+          this.book.touch();
+          this.g.one.play('hammering', { arms: true });
+          this.hint('It smells of bread. Five days, and nobody is to lift the lid.', 6);
+        },
+      };
+    if (age < RIPE)
+      return {
+        d,
+        label: `It wants ${days === 1 ? 'one more day' : `${days} more days`}`,
+        act: () => this.hint(any(['It mutters to itself in there.', 'Not yet. It knows when.', 'Lifting the lid does not help.'], this.day * 9), 4), // prettier-ignore
+      };
+    return {
+      d,
+      label: `Drink, ${o.mugs} left`,
+      act: () => {
+        this.drink();
+        if (--o.mugs <= 0) for (const k of ['malt', 'mugs', 'stage']) delete o[k];
+        this.book.touch();
+      },
+    };
+  }
+  drink() {
+    const { g } = this;
+    (this.sip ??= new Sip(g.stage, g.one, g.edge.homes.mat)).start();
+    g.st.hp = Math.min(1, g.st.hp + 0.25);
+    this.hint(any(['Cloudy, and rather good.', 'It tastes of the barrel, and of having waited.', 'That goes down to the feet.'], this.day * 31), 4); // prettier-ignore
   }
   near(o, f) {
     const n = this.trade.nearNode(o);
@@ -260,7 +308,7 @@ export class Craft {
     const { st } = this.g,
       l = [],
       f = this.g.facing();
-    for (const kind of ['fire', 'cabin', 'farm', 'house']) {
+    for (const kind of ['fire', 'cabin', 'brew', 'farm', 'house']) {
       const k = WORKS[kind],
         r = k.room + 2.4,
         x = st.x - Math.sin(f) * r,
@@ -566,6 +614,10 @@ export class Craft {
       for (let d = from; d <= now; d++) this.#dawn(d);
       this.dayOf = now;
     }
+    this.sip?.update(dt);
+    for (const o of this.g.roads.works.near)
+      if (o.malt !== undefined)
+        o.stage = day - o.malt < MASH ? 'mash' : day - o.malt < RIPE ? 'wait' : 'ready';
     if (!playing) return;
     const { beasts } = this;
     if (beasts.closing && !this.warned) {

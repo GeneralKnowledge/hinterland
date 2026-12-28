@@ -566,6 +566,19 @@ export class Fisher {
           ][(n >> 1) % 2];
     return null;
   }
+  // For whoever asks for fish by the road (js/needs.js): how many there are, and n of them given away, the small ones first.
+  fishes() {
+    return count(this.s.fish);
+  }
+  spend(n) {
+    const { fish } = this.s;
+    for (const k of Object.keys(KINDS)) {
+      const m = Math.min(n, fish[k] ?? 0);
+      if (!m) continue;
+      n -= m;
+      if (!(fish[k] -= m)) delete fish[k];
+    }
+  }
   loads() {
     const { fish } = this.s;
     return count(fish) ? [named(fish)] : [];

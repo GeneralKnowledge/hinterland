@@ -5,7 +5,7 @@
 import { own } from 'base/herds.js';
 
 const FARM = [['cow'], ['cow', 'cow'], ['goat', 'goat'], ['goat', 'goat', 'goat'], ['sheep', 'sheep', 'sheep'], ['pig', 'pig'], ['pig', 'pig', 'pig'], ['donkey'], ['ox', 'ox']], // prettier-ignore
-  STALL = [['donkey'], ['donkey'], ['donkey'], ['goat', 'goat'], ['cow'], ['ox']],
+  STALL = [['donkey'], ['donkey'], ['donkey'], ['ox'], ['goat'], ['cow']],
   HENS = 3;
 
 export class Pens {

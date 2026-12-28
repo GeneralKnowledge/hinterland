@@ -61,14 +61,27 @@ export class Wild {
     return b;
   }
   // A bear does as it is told, the same each time for the same moment, so that a shot can be taken again. act: 'stand', 'walk', 'charge', 'rear',
-  // 'roar', 'swipe' or 'flinch'; at: 0..1, how far through it. x, z, yaw: where; for 'walk' and 'charge', { from, to } instead: at runs from one
+  // 'roar', 'swipe', 'flinch' or 'fall' (from where it stands down on its side, dead); at: 0..1, how far through it. side: 1 or -1, the paw that strikes,
+  // the side it turns to, or falls on; high: how far over the ground a swipe goes across, in metres, as far as it can reach. x, z, yaw: where; for 'walk' and 'charge', { from, to } instead: at runs from one
   // to the other. up 0..1: on its hind legs meanwhile. It goes back to its own ways with pose(b, null).
   pose(b, how) {
     b.posed = !!how;
     if (!how) return;
     const { act = 'stand', at = 0, from, to: end, up = 0 } = how;
     let { x = b.x, z = b.z, yaw = b.yaw } = how;
-    Object.assign(b, { v: 0, bank: 0, wag: 0, low: 0.15, jaw: 0, look: 0, reach: null, up, step: 0 });
+    Object.assign(b, {
+      v: 0,
+      bank: 0,
+      wag: 0,
+      low: 0.15,
+      jaw: 0,
+      look: 0,
+      reach: null,
+      up,
+      step: 0,
+      fall: 0,
+      lie: 0,
+    });
     if (from && end) {
       const d = far(from, end) * at;
       x = from.x + (end.x - from.x) * at;
@@ -84,11 +97,11 @@ export class Wild {
       b.bank = 0.045 * b.up * Math.sin(at * 15);
       b.look = 0.25 * Math.sin(at * 9);
     }
-    this.#act(b, act, at);
+    this.#act(b, act, at, how);
     b.tip = 1.2 * b.up + (b.lean ?? 0);
   }
   // The part of it that a film and the wild have in common.
-  #act(b, act, at) {
+  #act(b, act, at, { side = 1, high } = {}) {
     const hump = (a, c, d, e) => smooth(a, c, at) * (1 - smooth(d, e, at));
     b.lean = 0;
     if (act === 'roar') {
@@ -101,16 +114,32 @@ export class Wild {
       const lift = smooth(0, 0.32, at),
         cut = smooth(0.36, 0.56, at),
         k = lift * (1 - smooth(0.7, 1, at));
-      b.reach = [2.1 - 1.3 * cut, 0.75 - 1.75 * cut, k];
-      b.wag = -0.22 * lift * (1 - cut) + 0.4 * cut * (1 - smooth(0.62, 1, at));
+      let end = 0.8;
+      if (high !== undefined) {
+        // from the shoulder, which is higher the further it stands up, to a paw at that height
+        const up = 1.2 * (b.up ?? 0),
+          shoulder = 0.62 + 0.92 * Math.sin(up) - 0.02 * Math.cos(up);
+        end = Math.acos(Math.max(-1, Math.min(1, (shoulder - high / b.size) / 0.53))) - up;
+      }
+      b.reach = [end + 1.3 * (1 - cut), side * (0.75 - 1.75 * cut), k, side];
+      b.wag = side * (-0.22 * lift * (1 - cut) + 0.4 * cut * (1 - smooth(0.62, 1, at)));
       b.jaw = 0.55 * k;
     } else if (act === 'flinch') {
       const k = hump(0, 0.14, 0.3, 1);
-      b.bank = 0.16 * k;
-      b.wag = 0.2 * k;
-      b.look = -0.7 * k;
+      b.bank = side * 0.16 * k;
+      b.wag = side * 0.2 * k;
+      b.look = side * -0.7 * k;
       b.low = 0.15 + 0.35 * k;
       b.jaw = 0.4 * k;
+    } else if (act === 'fall') {
+      // the hind legs give way, it comes down on its forelegs, those give way too, and it rolls over
+      b.up = (b.up ?? 0) * (1 - smooth(0.05, 0.45, at) ** 1.5);
+      b.lie = 0.75 * smooth(0.25, 0.5, at) * (1 - smooth(0.5, 0.8, at));
+      b.fall = side * (smooth(0.42, 0.8, at) ** 1.6 - 0.05 * hump(0.78, 0.84, 0.84, 0.95));
+      b.low = 0.15 + 0.6 * smooth(0.1, 0.6, at);
+      b.look = side * 0.35 * hump(0, 0.15, 0.3, 0.6);
+      b.jaw = 0.5 * hump(0, 0.12, 0.4, 0.75) + 0.16 * smooth(0.7, 1, at);
+      b.wag = side * 0.25 * smooth(0.1, 0.7, at);
     }
   }
   // An owl lets go and flies to a place. sits: whether it settles there; otherwise it flies on and is gone.

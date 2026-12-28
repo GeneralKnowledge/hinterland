@@ -48,29 +48,42 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `sky.js` | Sky light, sun, moon, stars |
 | `glsl.js`, `surfaces.js` | Every shader, and the sand, stone, cliff and gravel textures painted at the start |
 | `roomlight.js` | Light in rooms made of blocks, worked out once as the room opens: soft shadows, dark corners, colour off the walls |
-| `blocks.js` | `Mason` builds things from six-sided blocks; the walker bumps into them |
+| `blocks.js` | `Mason` builds things from six-sided blocks; the walker bumps into them. `geometry(true)` is only what is thinner than 16 cm, which `Homes` leaves out from far off |
 | `storms.js` | Blown sand, plumes, twisters, lightning (`strike` a place on the ground, or a `bolt` from one point to another) |
 | `stormring.js` | A circle of standing stones under a storm of its own: lightning on every tip, signs that light up, clouds turning round an open eye, wind and leaves going round, calm in the middle. `new StormRing(stage, at)`, on level ground; the game asks it for `calm`, `dark`, `roar` and `wind` |
 | `dunes.js`, `weather.js` | The shape of open sand, and weather that comes and goes over it |
 | `world.js` | A living world without a picture: factions, settlements, named people, food, trade, disputes, leaders, and what caused what. Runs in Node too |
-| `homes.js`, `glsl-folk.js` | Its towns: houses, walls, banners, fires, smoke, carts and marks on the land, in the colours of whoever holds them |
+| `homes.js`, `glsl-folk.js` | Its towns: houses, walls, banners, fires, smoke, carts and marks on the land, in the colours of whoever holds them. How stone, mud, timber, shingles and thatch look is all in `homeF`: relief, worn edges and the dark under the eaves are worked out in the shader from `aFace` (where on a face, and how large it is), so they cost no polygons |
 | `people.js`, `crowd.js` | Its people as someone walking past sees them, up to 80 at once in one draw call |
 | `realms.js` | Living worlds side by side without end: opened as someone comes near, kept as they were when they leave, saved with the game |
 | `lanes.js` | Ways between places that find the easy ground, and the level ground places stand on |
 | `where.js` | Several games on one map: where each begins, what ground is its own, and whose ground runs into it |
+| `handmade.js`, `stuff.js` | Built things out of true, as people made them: `crooked` leans and sags a whole building (what one bumps into follows), `rough` puts each timber a little off, `boards` and `prop` mend, five kinds of `fence`, plank doors, shutters, ricks and small keepsakes. All from a seed, by `years` (how old) and `means` (how well off). `Mason.bend` is what it works with; `course` 0 to 1 on wood, mud and thatch is how new a piece is. Use these for anything people built instead of straight blocks |
 | `ruins.js`, `things.js`, `crops.js` | Nine kinds of ruin; small things lying about, the same ones in the same place each time (a larger game keeps places clear of them with `swept`); corn that grows and is cut, in one piece or in strips (`strips.js`) |
 | `garden.js` | Carrots, onions, cabbages, turnips, beans, pumpkins, flax and tea in small beds: how long each takes, what it gives and is worth (`CROPS`), and every plant drawn as far along as its bed is |
 | `goods.js`, `cabins.js` | Everyday things of no value, single and as litter (`KINDS`, for `things.js`), what a household keeps against its walls; a fisherman's hut, a rowing boat, a hunter's cabin |
+| `season.js`, `strips.js`, `fieldwork.js` | What time of year it is (`season(day)`: one answer for leaves, fields, work and animals) and how corn stands then (`corn(day, course)`); a field's strips and which of three courses each is on; what there is to do in a field today, sheaves and how much hay is left |
+| `oldways.js` | A windmill and its sails, a watermill and its wheel (`WHEEL` says where the water goes), a charcoal burner's camp, oven, dovecote, haystack, scarecrow, stocks, pound, signpost; trade signs (`sign(b, what)`), fountain, latrine, dyers' cloth, notice board, handcart |
+| `furniture.js` | Stools, benches, settles, three sorts of table, shelves, chests, beds, mugs, jugs, spoons, dice, candles, a hearth, a forge, anvil, tools, stalls, hay. Each takes a number: another number, another carpenter. Put them down with `put` from `goods.js` |
+| `hall.js` | A tavern, a smithy and a stable one walks into from the street: the shell always there, the furniture only near by, and plans of where people sit and work (`PLACES`). `lightHall` lights the nearest one by its fires; without it nothing changes |
+| `workshops.js`, `tavern.js` | No drawing in them. What brewhouse, tavern, smithy and stable have in store, use, run out of and send for; and a tavern's evenings: regulars, beer, dice for coin, debts, gossip, quarrels with a reason. Off until a game's net says `works: true` |
 | `rooms.js` | Caves and halls reached through a door in open ground. They are built when someone comes near. A room may also draw itself: give `group`, `solids`, `lamps` (they may move: `now.lit`) and `floor(x, z)`, and no far door |
 | `flesh.js`, `glsl-flesh.js`, `creatures.js` | Heads, arms and legs of human proportions put together in any number, the skin they are drawn with, and what is made of them: `Climber` goes over any surface on many limbs, each set down once where the body will be, `Hands` run loose, scatter and gather again. Give them a surface, `{ at, wide, find }` |
 | `moves.js`, `moves-data.js` | 84 free movements for people: see `moves.md`. Off until a game sets `stage.moves` |
+| `stride.js` | How a leg goes through a step, from heel to heel, walking and running: the traveller's own legs, and put under the recorded walks |
+| `anatomy.js` | Heads, hair, beards and hands with fingers. In a crowd only the ten nearest have the fine ones (`FEW`, `NEAR` in `crowd.js`) |
 | `ledger.js` | What a world never forgets: deeds, felled trees, buildings and whose they are |
 | `trade.js` | Farms, towns and cities that feed each other, robbers, guards, bounties, rulers, wars. No drawing in it |
 | `jobs.js` | What people of those towns do about their own troubles: they go after stolen goods, for bread, for medicine, or to ask for guards, with nobody's help. Off until a game's net says `jobs: true` |
 | `needs.js`, `folk.js` | What every place is short of, with prices that follow it, and who asks a stranger for it; a few people in each, what they have at home, what they hide, who knows of it, and what they do when nobody is looking, by need, chance, risk and whose it is. A new good is one line in `GOODS`. Off until a game's net says `needs: true` |
 | `standing.js` | What great powers make of the player, and of the player's friends |
 | `doer.js`, `homestead.js`, `splash.js` | Somebody watched from close by, with a face and things in the hand (`DOES`: what they can do); a cabin in stages, landing stage, garden, brewing, baskets, tools; rings and drops on water |
-| `works.js` | Things built by hand, in stages: fire, cabin, a place to brew, farm, house, bridge; and camps, wrecks and stumps |
+| `works.js` | Things built by hand, in stages: fire, cabin, a building of any outline, a place to brew, a shrine, farm, house, bridge; and camps, wrecks and stumps |
+| `plan.js` | The sums of a building's outline, however many corners it has: whether it can be built, what is inside, and the roof that fits it, sloping on all sides or with gables. No drawing in it |
+| `shaped.js` | One building from a plan: `{ pts, trees, door, floor, roof, ends, hearth }`. Walls with a foot that reaches the ground, posts or living trees at the corners, straw or turf, hearth and chimney. The plan is all that is kept; the look is worked out from it |
+| `doors.js` | Doors that open and shut and are solid while shut, for whatever stands in `Homes` |
+| `roofs.js` | Where rain and grass stay out: under every roof, whatever its outline; and no grass where a thing says `bare` (a camp, a fire) |
+| `sketch.js` | The sheet on which a building is drawn with a thumb or a mouse. It knows no rules: the game says what is allowed (`judge`) and what it costs |
 | `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
 | `leaf.js` | A page of text over a paused game |
 | `bodies.js` | How animals look and are put together: deer, wolves, cows, goats, sheep, dogs, cats, hens, chicks, mice, owls, bats, squirrels, bears. A new kind is one entry in `KINDS`. Many at once, three draw calls for each kind |
@@ -81,10 +94,12 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `talk.js` | What somebody says when you stop beside them, all of it true of that world |
 | `fight.js` | Blows that turn to whoever they are meant for (where `people` has `marks`) and step up to them, being hurt, being knocked out and waking up later. Warding off with `guard(on)`, and, given `stops`, drawing a bow with `strike()` and letting go with `loose()`. `st.sword` is what is in the hand, by its number in `arms.js` |
 | `arms.js`, `arrows.js` | Every weapon: what it does, its movements, its shape; and what flies from a bow |
-| `solid.js`, `brawl.js` | Only with `stage.moves`. `solid.js`: somebody's pose as something that can be hit (head, trunk, arms, legs, shield, blade), and a recorded blow as the way its weapon goes, so that what is met first decides what comes of it. `brawl.js`: people who fight: warding, stepping aside, waiting for an opening, taking turns, reeling, being knocked flat, limping, kneeling. `people.js` uses it by itself |
+| `solid.js`, `brawl.js` | Only with `stage.moves`. `solid.js`: somebody's pose as something that can be hit (head, trunk, arms, legs, shield, blade), and a recorded blow as the way its weapon goes, so that what is met first decides what comes of it. `brawl.js`: people who fight: warding, stepping aside, waiting for an opening, taking turns, reeling, being knocked flat, limping, kneeling. `people.js` uses it by itself. Two poses are there for whoever films or writes a scene: `braced { high, far, give, at }` against something larger, `hurt { face, at }` on the ground, dragging themselves backwards |
 | `burst.js` | Sparks or dust where a blow lands |
 | `pad.js` | A game controller: buttons pressed once, the way through menus, a short shake. Every game's title, pause menu and sheets work with one |
 | `flame.js` | A flame on something carried. It lights the land and the rooms about it in a game whose stage is made with `torch: true` |
+| `graves.js` | Graves, a churchyard wall with its gate, a church to walk into (size, what it is for, how far it is built and how well it is kept are all handed over), a mound for many, and what lies about where people fought |
+| `wear.js` | What becomes of things nobody comes for: `wear('iron', days)` says how rusted, sunk and overgrown something is and when nothing is left; also wood, cloth, straw, bone and stone. Draws nothing |
 | `worn.js` | Stairs hollowed on one side, chipped doorways, walls taken apart for their stone |
 | `ways.js` | Packed ground and wheel ruts drawn in the sand |
 | `plants.js`, `trees.js`, `climbers.js`, `glsl-green.js` | Undergrowth, trees, ivy and roots, and how living ground is drawn |

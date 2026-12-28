@@ -1,5 +1,6 @@
 // What living ground is drawn with: turf, forest floor and wet banks; leaves, blades and bark; water; mist and shafts of sun.
 import { COMMON, FRAG, heat, AURORA } from './glsl.js';
+import { COURSE } from './strips.js';
 
 // The wind over a field: gusts travel, and everything that grows reads the same ones.
 export const WIND = /* glsl */ `
@@ -16,9 +17,21 @@ vec3 leafLight(vec3 alb,vec3 n,vec3 V,float sun,float ao,float thin){
   return c+alb*(am*.52+uLightCol*vec3(.060,.080,.026)*max(uLight.y,.05))*ao+alb*flash(n)*ao;
 }`;
 
+// How high the roof over a place is (base/roofs.js), or far below everything. rel: from the eye.
+const ROOF = /* glsl */ `
+uniform highp sampler2D uRoof;uniform vec4 uRoofAt;
+float roofOver(vec2 rel){vec2 q=(uCam.xz-uRoofAt.xy+rel)*uRoofAt.z;if(uRoofAt.w<1.||min(q.x,q.y)<0.||max(q.x,q.y)>=uRoofAt.w)return -1e6;return texelFetch(uRoof,ivec2(q),0).r;}
+// The same as a share, 0 to 1, with a soft edge: how much of the ground there is bare.
+float keptBare(vec2 rel){vec2 h=vec2(.5/max(uRoofAt.z,1.),0.),q=(uCam.xz-uRoofAt.xy+rel)*uRoofAt.z-.5,f=fract(q);rel-=h.xx;vec2 w=h.xy*2.;
+  return mix(mix(step(-1e5,roofOver(rel)),step(-1e5,roofOver(rel+w)),f.x),mix(step(-1e5,roofOver(rel+w.yx)),step(-1e5,roofOver(rel+w.xx)),f.x),f.y);}
+`;
 export const turfF = /* glsl */ `
 ${FRAG}
+${ROOF}
 uniform vec4 uTurf; // plants drawn on top this far out; snow line; how wet everything is; how far the crops are: 0 bare, 1 green, above 1 ripe
+// fields near enough to be told apart: [middle, turn], [half as wide, half as deep, how wide a strip, its number or -1]; for each course [green, straw, bare, weeds]
+uniform vec4 uPlotA[12],uPlotB[12],uSoil[4];
+${COURSE}
 varying vec3 vP;
 void main(){
   vec2 rel=vP.xz;float d=length(vP);vec3 V=-vP/d;vec4 a=clipTex(tA,rel);
@@ -50,7 +63,17 @@ void main(){
   // earth that people keep bare: dug fields, which show their crop from far off, and trodden ways
   float dug=smoothstep(.05,.13,bare1)*(1.-smoothstep(.27,.36,bare1))*smoothstep(.72,.9,n.y);
   if(dug>0.){float path=smoothstep(.17,.21,bare1);vec3 e=mix(vec3(.095,.066,.040),vec3(.185,.140,.090),n2.x*.5+n3.x*.5)*(.65+.7*g4.x);
-    vec3 crop=uTurf.w<1.?mix(vec3(.060,.110,.026),vec3(.115,.150,.040),n2.y):mix(vec3(.30,.225,.075),vec3(.42,.32,.12),n2.y);alb=mix(alb,mix(mix(e,crop,min(uTurf.w,1.)*.8*smoothstep(12.,60.,d)+min(uTurf.w,1.)*.15),e*1.25,path),dug);shadeW*=1.-dug;}
+    vec3 crop=uTurf.w<1.?mix(vec3(.060,.110,.026),vec3(.115,.150,.040),n2.y):mix(vec3(.30,.225,.075),vec3(.42,.32,.12),n2.y);float far=smoothstep(12.,60.,d);vec3 field=mix(e,crop,min(uTurf.w,1.)*(.8*far+.15));
+    for(int i=0;i<12;i++){vec4 A=uPlotA[i],B=uPlotB[i];if(B.x<=0.)break;vec2 q=rel-A.xy;q=vec2(q.x*A.z-q.y*A.w,q.x*A.w+q.y*A.z);if(abs(q.x)>B.x+1.5||abs(q.y)>B.y+1.5)continue;
+      vec4 S=B.w<0.?uSoil[3]:uSoil[int(courseOf(B.z>0.?floor((q.x+B.x)/B.z):0.,B.w)+.5)];
+      float row=q.x*6.6139,near=1.-smoothstep(25.,70.,d),clod=n3.x*.6+g4.x*.4;
+      vec3 gr=mix(vec3(.050,.095,.022),vec3(.105,.150,.038),n2.y),st=mix(vec3(.27,.205,.075),vec3(.40,.31,.125),n2.y);
+      field=e*(1.-.22*S.z)*(1.+near*S.z*.34*sin(row+n2.x*2.));
+      field=mix(field,gr,S.x*(.15+.75*far));field=mix(field,st*(.75+.5*clod),S.y*(.42+.48*far));field=mix(field,mead,S.w*smoothstep(.25,.6,n2.x*.5+n3.y*.35+S.w*.35));
+      bump+=vec2(A.z,-A.w)*cos(row+n2.x*2.)*near*S.z*.55;break;}
+    alb=mix(alb,mix(field,e*1.25,path),dug);shadeW*=1.-dug;}
+  // trodden earth where a roof keeps the rain off
+  if(d<20.){float in1=smoothstep(.3,.7,keptBare(rel)+(n3.x-.5)*.5);if(in1>0.){alb=mix(alb,mix(vec3(.084,.052,.027),vec3(.158,.105,.059),n2.x*.5+n3.x*.5)*(.65+.7*g4.x),in1);shadeW*=1.-in1;}}
   // living rock, seen from whichever side it faces, with green on its ledges
   float cover=max(smoothstep(.22,.55,bare1+(n2.x-.5)*.35),smoothstep(.70,.52,n.y+(n1.x-.5)*.16));vec3 nr=n;
   float snow=smoothstep(uTurf.y,uTurf.y+260.,y+(n1.x-.5)*160.)*smoothstep(.52,.74,n.y);cover=max(cover,smoothstep(uTurf.y-260.,uTurf.y,y+(n0.x-.5)*240.));
@@ -89,6 +112,7 @@ void main(){
 export const coverV = /* glsl */ `
 ${COMMON}
 ${WIND}
+${ROOF}
 uniform float uHorizon,uCell,uTell;uniform int uPer;uniform vec4 uReach,uSize; // reach: gone before, full from, thinning from, gone | size: least, most, width, lift
 uniform sampler2D tTile;
 attribute vec4 aBlade; // how much it bends, how light it is, which way out of the middle it leans, layer
@@ -107,7 +131,7 @@ void main(){
   want*=1.-sat(-a.w*1.6);
   float fade=smoothstep(uReach.x,uReach.y+.001,d)*(1.-smoothstep(uReach.z,uReach.w,d*(.86+.28*r2.w)));
   float s=mix(uSize.x,uSize.y,r.z*r.z*.6+r.z*.4)*tall*fade;
-  if(r.w>want||s<.03){gl_Position=vec4(0.,0.,2.,1.);vP=vN=vec3(0.);vU=vC=vec4(0.);return;}
+  if(r.w>want||s<.03||roofOver(rel)>-1e5){gl_Position=vec4(0.,0.,2.,1.);vP=vN=vec3(0.);vU=vC=vec4(0.);return;}
   float an=r2.x*6.2831853,c=cos(an),q=sin(an);vec3 p=position*vec3(uSize.z*s,s,uSize.z*s);p.xz=mat2(c,-q,q,c)*p.xz;
   vec3 nn=normal;nn.xz=mat2(c,-q,q,c)*nn.xz;
   // slope, wind, and whoever pushes through
@@ -379,10 +403,11 @@ export const moteF = `varying float vA,vK;void main(){float a=exp(-dot(gl_PointC
 // Rain: streaks that fall past the eye.
 export const rainV = /* glsl */ `
 ${COMMON}
+${ROOF}
 attribute vec4 aR;uniform float uRain;varying float vA;
 void main(){const float B=22.;vec3 p=aR.xyz*B;p.y-=uTime*(9.+3.*aR.w);p.xz+=uWind*uTime*2.2;p=mod(p-vec3(uCamMod.x,uCam.y,uCamMod.y),B)-B*.5;
   float g=groundAt(p.xz,0)-uCam.y;vec3 f=normalize(vec3(uWind.x*.22,-1.,uWind.y*.22)),s=normalize(cross(f,normalize(p)));p+=f*position.y*.42+s*position.x*(.0035+.0007*length(p));
-  vA=uRain*step(aR.w,uRain*1.2)*(1.-smoothstep(7.,11.,length(p.xz)))*smoothstep(.5,2.,length(p))*step(g,p.y);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+  vA=uRain*step(aR.w,uRain*1.2)*(1.-smoothstep(7.,11.,length(p.xz)))*smoothstep(.5,2.,length(p))*step(g,p.y)*step(roofOver(p.xz),p.y+uCam.y);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
 export const rainF = `${FRAG}
 varying float vA;void main(){gl_FragColor=vec4(film(uAmbUp*.55+uLightCol*.05),vA*.30);}`;
 // Birds: a body and two wings that beat. aWing: how far out on a wing this point is, and which side.

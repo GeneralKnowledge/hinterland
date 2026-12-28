@@ -1,20 +1,22 @@
-// Corn in the fields of the nearest village: sown, green, ripe and cut as the year goes, thin after a blight or a drought.
+// Corn in the fields of the nearest village: sown, green, ripe and cut as the year goes (season.js), thin after a blight or a drought.
+// It also tells the ground (glsl-green.js) which fields are near, so that it shows furrows, stubble and what has gone to grass.
 import * as THREE from './vendor/three.module.min.js';
 import { Cover, blades } from './plants.js';
-import { smooth } from './random.js';
-import { YEAR } from './world.js';
+import { corn, season } from './season.js';
+import { COURSE, seedOf } from './strips.js';
 
 export class Crops {
   // homes(): the villages, each { x, z, world, id, wild, fields: [{ x, z, c, s, w, d, used, strips }] }. The stage must have the greenery uniforms.
-  // strips: a field that several families share, each with a strip so many metres wide and grass between them; every strip is sown on another
-  // day, and one or two lie fallow.
+  // strips: a field that several families share, each with a strip so many metres wide and grass between them; the strips
+  // are on different courses, so some are green while others are bare.
   constructor(stage, homes) {
     this.stage = stage;
     this.homes = homes;
     const F = (this.F = {
       uFieldA: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1, 0)) },
       uFieldB: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
-      uFieldC: { value: Array.from({ length: 4 }, () => new THREE.Vector2()) }, // how wide a strip is, and a number of its own
+      uFieldC: { value: Array.from({ length: 4 }, () => new THREE.Vector2()) }, // how wide a strip is; the field's own number, or -1: nobody works it
+      uStand: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, // for each course, and for a field left alone: how tall, how ripe, how thick
     });
     this.cover = new Cover(stage, {
       geometry: blades({
@@ -33,9 +35,9 @@ export class Crops {
       size: [0.75, 1.0, 1.0, -0.03],
       tell: 0.4,
       uniforms: F,
-      head: 'uniform vec4 uFieldA[4],uFieldB[4],uTurf;uniform vec2 uFieldC[4];float patch_;',
+      head: `uniform vec4 uFieldA[4],uFieldB[4],uStand[4];uniform vec2 uFieldC[4];float patch_;${COURSE}`,
       grows:
-        'want=0.;patch_=.5;for(int i=0;i<4;i++){vec4 A=uFieldA[i],B=uFieldB[i];if(B.x<=0.)continue;vec2 q=rel-A.xy;q=vec2(q.x*A.z-q.y*A.w,q.x*A.w+q.y*A.z);if(abs(q.x)<B.x-.6&&abs(q.y)<B.y-.6&&fract(q.x/.95)<.42){float w=uFieldC[i].x,u=(q.x+B.x)/max(w,.01);if(w>0.){if(abs(fract(u)-.5)*w>w*.5-.4)continue;patch_=fract(sin(floor(u)*12.99+uFieldC[i].y*78.23)*437.585);if(patch_<.13)continue;}want=B.w;tall=B.z*(.8+.4*patch_);}}tint=uTurf.w*(.8+.4*patch_);',
+        'want=0.;patch_=.5;float ripe=0.;for(int i=0;i<4;i++){vec4 A=uFieldA[i],B=uFieldB[i];if(B.x<=0.)continue;vec2 q=rel-A.xy;q=vec2(q.x*A.z-q.y*A.w,q.x*A.w+q.y*A.z);if(abs(q.x)<B.x-.6&&abs(q.y)<B.y-.6){float w=uFieldC[i].x,s=uFieldC[i].y,u=(q.x+B.x)/max(w,.01),n=0.;if(w>0.){if(abs(fract(u)-.5)*w>w*.5-.4)continue;n=floor(u);}patch_=fract(n*.37+.21*max(s,0.));vec4 S=s<0.?uStand[3]:uStand[int(courseOf(n,s)+.5)];want=B.w*S.z;tall=B.z*S.x*(.85+.3*patch_);ripe=S.y;if(fract(q.x/.95)>.42+.3*S.y)want=0.;}}tint=ripe*(1.+.5*patch_)+ripe*.5;',
       petal:
         'vec3 gr=mix(vec3(.030,.058,.014),vec3(.10,.165,.040),h),rp=mix(vec3(.20,.14,.05),vec3(.56,.42,.17),h);alb=mix(gr,rp,smoothstep(.95,1.5,vC.x+.2*h));',
     });
@@ -51,20 +53,22 @@ export class Crops {
   }
   update(day) {
     const { eye, U } = this.stage,
-      y = ((day % YEAR) / YEAR) * 4,
-      k = Math.floor(y),
-      f = y - k,
-      tall = k === 0 ? 0.05 + 0.35 * f : k === 1 ? 0.4 + 0.6 * f : k === 2 && f < 0.72 ? 1 : 0.12;
+      now = [0, 1, 2].map(c => corn(day, c)),
+      { k, f } = season(day);
+    now.forEach((o, c) => {
+      this.F.uStand.value[c].set(o.tall, o.ripe, o.thick, 0);
+      U.uSoil?.value[c].set(
+        Math.max(0, o.thick - o.straw) * (o.what === 'stubble' ? 0 : 1),
+        Math.max(o.ripe * o.thick, o.straw),
+        o.bare,
+        o.weeds,
+      );
+    });
+    this.F.uStand.value[3].set(0.8, k === 2 ? 1 : 0, 0.3, 0);
+    U.uSoil?.value[3].set(0.1, 0, 0, 0.9);
+    // fields too far off to be told apart: all of them together
     U.uTurf.value.w =
-      k === 0
-        ? smooth(0.1, 1, f) * 0.45
-        : k === 1
-          ? 0.45 + 0.5 * f
-          : k === 2
-            ? f < 0.72
-              ? 1 + smooth(0, 0.35, f)
-              : 0
-            : 0;
+      k === 0 ? 0.25 + 0.5 * f : k === 1 ? (f < 0.4 ? 0.8 : 1.3) : k === 2 ? (f < 0.4 ? 1.3 : 0.2) : 0.2;
     const homes = this.homes();
     let field = null,
       fd = 1e9;
@@ -90,10 +94,11 @@ export class Crops {
             : s.sky.rain < 0.6
               ? 0.6
               : 0.95
-          : 0.25 * (1 - field.wild)
+          : 1 - field.wild
         : 0;
-    this.tall = (q.folk ? tall : 0.8) * (q.blight < 0.5 || s.sky.rain < 0.6 ? 0.7 : 1);
-    this.cover.quiet = this.sown <= 0 || (k === 3 && q.folk) || fd > 190;
+    this.tall = q.folk && (q.blight < 0.5 || s.sky.rain < 0.6) ? 0.7 : 1;
+    this.alone = !q.folk;
+    this.cover.quiet = this.sown <= 0 || fd > 190;
   }
   #rows() {
     const { eye } = this.stage;
@@ -109,7 +114,38 @@ export class Crops {
         }
         A.set(h.x + p.x - eye.x, h.z + p.z - eye.z, p.c, p.s);
         B.set(p.w, p.d, this.tall, this.sown);
-        this.F.uFieldC.value[i].set(p.strips ?? 0, (Math.abs(Math.round(h.x + p.x)) % 97) / 97);
+        this.F.uFieldC.value[i].set(p.strips ?? 0, this.alone ? -1 : seedOf(h, p));
       }
+    this.#soil();
+  }
+  // The nearest fields of every land, for the ground. Every land has Crops of its own; the list is kept with the uniform they share.
+  #soil() {
+    const { eye, U } = this.stage;
+    if (!U.uPlotA) return;
+    const all = (U.uPlotA.of ??= new Map()),
+      n = U.uPlotA.value.length;
+    if (
+      (this.wait = (this.wait ?? 0) - 1) < 0 ||
+      Math.hypot(eye.x - this.from[0], eye.z - this.from[1]) > 20
+    ) {
+      this.wait = 40;
+      this.from = [eye.x, eye.z];
+      const l = [];
+      for (const h of this.homes())
+        for (const f of h.fields)
+          if (f.used) l.push({ h, f, d: Math.hypot(h.x + f.x - eye.x, h.z + f.z - eye.z) });
+      all.set(this, l.sort((a, b) => a.d - b.d).slice(0, n)); // prettier-ignore
+      U.uPlotA.nearest = [...all.values()].flat().sort((a, b) => a.d - b.d).slice(0, n); // prettier-ignore
+    }
+    for (let i = 0; i < n; i++) {
+      const o = U.uPlotA.nearest?.[i];
+      if (!o) {
+        U.uPlotB.value[i].set(0, 0, 0, 0);
+        continue;
+      }
+      const { h, f } = o;
+      U.uPlotA.value[i].set(h.x + f.x - eye.x, h.z + f.z - eye.z, f.c, f.s);
+      U.uPlotB.value[i].set(f.w, f.d, f.strips ?? 0, h.world.s.places[h.id].folk ? seedOf(h, f) : -1);
+    }
   }
 }

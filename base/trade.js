@@ -7,11 +7,13 @@
 // set: { sides: { id: { name, seat: a node } }, nodes: [{ id, name, kind: 'farm'|'town'|'city', x, z, side, craft: 'wood'|'iron', to: the node it sells to; for a farm also
 //     folk: how many live there at first, room: how many can, hands: how many it takes for a whole harvest }],
 //   roads: [{ a, b, way: [[x, z], ...], king }] a and b nodes or crossings, lairs: [[x, z], ...] where a gang could hide, solid: [[x, z, r], ...] what is walked round,
-//   names: [first parts, last parts], jobs: true if people of the towns should see to their own troubles (jobs.js) }
+//   names: [first parts, last parts], jobs: true if people of the towns should see to their own troubles (jobs.js),
+//   works: true if the cities have a tavern, a smithy and a stable that are run (workshops.js) }
 import { YEAR } from './world.js';
 import { draw } from './random.js';
 import { Jobs } from './jobs.js';
 import { Needs } from './needs.js';
+import { Works } from './workshops.js';
 const STEPS = 96,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -63,6 +65,10 @@ export class Trade {
       for (const p of state.parties) this.#join(p);
       for (const n of set.nodes) state.nodes[n.id] ??= this.#place(n);
     } else this.#begin(seed, day);
+    // the houses of work in the cities (workshops.js), by the city's node
+    this.works = set.works
+      ? Object.fromEntries(set.nodes.filter(n => n.kind === 'city').map(n => [n.id, new Works(this, n.id)]))
+      : {};
   }
   // Chance, a stream for each kind of thing (random.js).
   r(of) {
@@ -453,6 +459,7 @@ export class Trade {
         for (let i = 0; i < 60 && s.fights.includes(f); i++) this.round(f);
       }
     this.#meet();
+    for (const id in this.works) this.works[id].step();
     if (s.t % STEPS === 0) this.#dawn();
   }
   #mind(p, light) {
@@ -784,6 +791,7 @@ export class Trade {
       S = s.sides[lost.side],
       n = lost.men.length - left.length,
       W = s.sides[won.side];
+    const names = [...lost.men, ...won.men].filter(m => !(m.hp > 0) && m.n).map(m => m.n); // prettier-ignore
     lost.men = left;
     const fell = won.men.length - this.alive(won).length;
     won.men = this.alive(won);
@@ -800,6 +808,8 @@ export class Trade {
           by: who(won),
           to: who(lost),
           dead: n + fell,
+          fell: n, // of them on the side that lost
+          names: names.length ? names.slice(0, 3) : undefined, // whoever buries them asks
           w: n + fell > 7 ? 2 : 1,
           goods: lost.kind === 'cart' ? Object.keys(lost.load).filter(k => lost.load[k] > 1) : undefined,
           node: lost.kind === 'cart' ? (lost.homeward ? lost.to : lost.from) : undefined,
@@ -1310,10 +1320,13 @@ export class Trade {
     const S = side;
     if (!S) return;
     const tax = 0.8 + 0.5 * (S.ruler?.greed ?? 0.5);
-    K.food -= Math.min(K.food, 11 * tax);
+    // what its brewer, its tavern and its smith were brought is part of what a city uses up, not more on top
+    const W = this.works[n.id];
+    K.food -= Math.min(K.food, Math.max(0, 11 * tax - (W?.spent('food') ?? 0)));
     K.food += [5, 7, 9, 3][season] * s.sky;
     N.hunger = clamp(N.hunger + (K.food < 2 ? 0.05 : -0.1), 0, 1);
-    const made = Math.min(K.wood, K.iron, 2.4);
+    const forged = W ? Math.max(W.spent('iron'), W.spent('wood')) : 0,
+      made = Math.min(K.wood, K.iron, Math.max(0.6, 2.4 - forged));
     K.wood -= made;
     K.iron -= made;
     S.arms = Math.min(170, S.arms + made * 0.9);
@@ -1326,6 +1339,7 @@ export class Trade {
             give = Math.min(26, K[k] - 6);
           if (give > 9) cart(this.set.sides[o].seat, { [k]: give }, safe + 1);
         }
+    W?.dawn(season);
   }
   // A town gives its city something and wants something back: roads that can be used, and not to be bled white. One that gets neither looks round for another.
   #loyal(n, N, S) {

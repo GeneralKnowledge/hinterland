@@ -4,16 +4,12 @@
 import { GEAR } from 'base/crowd.js';
 import { hash, lerp } from 'base/random.js';
 import { BEDS, PEN, inside, turn } from '../steading.js';
+import { task, WORK } from 'base/fieldwork.js';
 import { season } from './life.js';
 import { WELL } from './look.js';
 
 const WALK = 1.25,
-  D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
-  FIELDWORK = [
-    ['shovel-dig', 'farm-plantseed'], // spring
-    ['farm-watering', 'fixing-kneeling'],
-    ['farm-harvest', 'farm-harvest'],
-  ];
+  D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const door = p => turn(p, (p.seed - 0.5) * p.w * 0.35, -p.d / 2 - 0.5),
   front = p => turn(p, 0, -Math.max(p.d / 2 + 2.6, Math.hypot(p.w, p.d) / 2 + 0.9));
 // The way from one place to another without going through anybody's house or garden: round the house's own corner, and round other homesteads.
@@ -132,7 +128,6 @@ export class Days {
       const beds = h.beds.slice(0, h.few ?? 9),
         n = 11,
         old_ = age > 62,
-        q = Math.min(2, Math.floor(f * 4)),
         fields = o.fields;
       for (let i = 0; i < n; i++) {
         const t = 0.02 + 0.055 * i + 0.022 * r(i),
@@ -147,14 +142,16 @@ export class Days {
           continue;
         }
         if (!winter && !old_ && fields.length && v < (o.estate ? 0.72 : 0.42)) {
-          // a family's strips lie side by side; whoever works for the landlord works all over the field
+          // wherever the season has something to do
           const F = fields[(o.estate ? Math.floor(3 * r(100 + (i >> 1))) : h.i) % fields.length],
-            m = F.strips ? Math.floor((2 * F.w) / F.strips) : 0,
-            u = m ? ((h.i % m) + 0.5) * F.strips - F.w : (r(120 + i) - 0.5) * 1.8 * F.w,
+            job = task(o, F, date, r(120 + i)),
+            u = job ? job.u + (r(130 + i) - 0.5) * (job.wide - 1.4) : 0,
             z = (r(140 + i) - 0.5) * 1.8 * F.d,
             w = [o.x + F.x + u * F.c + z * F.s, o.z + F.z - u * F.s + z * F.c];
-          add(t, w, null, { act: FIELDWORK[q][i % 2], yaw: F.yaw + (r(160 + i) < 0.5 ? 0 : Math.PI), gear: q === 1 ? GEAR.none : GEAR.tool }); // prettier-ignore
-          done = true;
+          if (job) {
+            add(t, w, null, { act: WORK[job.work][i % WORK[job.work].length], yaw: F.yaw + (r(160 + i) < 0.5 ? 0 : Math.PI), gear: ['weed', 'glean'].includes(job.work) ? GEAR.none : GEAR.tool }); // prettier-ignore
+            done = true;
+          }
         } else if (v < 0.78 && !winter) {
           const k = Math.floor(r(180 + i) * beds.length),
             b = beds[k],

@@ -104,7 +104,7 @@ export class Sway {
       const p = L.head(h),
         { own } = L.herd(h);
       if (L.age(p) < 18 || !own.length) continue;
-      const out = own.filter(t => now(t.live) !== h && b.is(now(t.live))),
+      const out = own.filter(t => now(t.live) && now(t.live) !== h && b.is(now(t.live))), // one that has strayed is with nobody
         lost = out.find(t => L.feel(p, L.head(now(t.live))) < -0.4) ?? (own.length === out.length && L.lasts(h) < 2 ? out[0] : null); // prettier-ignore
       if (lost) {
         this.#fetch(p, lost, null);

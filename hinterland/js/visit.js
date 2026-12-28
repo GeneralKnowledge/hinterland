@@ -11,7 +11,7 @@ import { setting, homes as villages } from 'valley/js/folk.js';
 import { mouth, head } from 'valley/js/hollow.js';
 import { LAKE, RING, AT, shares, ERG, ASHLAR, WEALD } from './lands.js';
 import { FORK, sample, out } from './map.js';
-import { loneNear } from './lone.js';
+import { loneNear, churchyards } from './lone.js';
 import { sites as hamlets, turn } from './steading.js';
 
 const facing = (x, z, tx, tz, pitch = 0.02) => ({ x, z, yaw: Math.atan2(x - tx, z - tz), pitch });
@@ -59,7 +59,7 @@ const hamlet = (st, fits, garden) => () => {
     [x, z] = garden ? turn(p, -5.6, 14.5) : turn(o, 5, 17);
   return garden ? facing(x, z, p.x, p.z, -0.12) : facing(x, z, o.x - 2, o.z, -0.04);
 };
-export function stops({ st, deer, meeting, sands, woods, cities, roads, errands, cult }) {
+export function stops({ st, deer, meeting, sands, woods, cities, roads, errands, cult, fields }) {
   const cart = () => {
       roads.advance();
       const l = roads.trade.s.parties
@@ -80,6 +80,18 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
         (a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z),
       )[0];
       return g ? facing(g.x + 30, g.z + 24, g.x, g.z) : START();
+    };
+  // A churchyard from in front of its gate; a field where many lie, the first in that order.
+  const yard = (id, u, v, U) => () => {
+      const o = churchyards().find(c => c.of === id),
+        c = Math.cos(o.yaw),
+        s = Math.sin(o.yaw),
+        at = (a, b) => [o.x + a * c + b * s, o.z - a * s + b * c];
+      return facing(...at(u, v), ...at(U, 0), 0);
+    },
+    battle = (order, fits) => () => {
+      const o = fields.s.list.filter(f => f.n > 6 && fits(f)).sort(order)[0];
+      return o ? facing(o.x + 3, o.z + 12, o.x, o.z, -0.12) : START();
     };
   const home = builtNear(...HOME, 10, 10)[0],
     R = realm(AT.ashlar[0] / REALM, AT.ashlar[1] / REALM),
@@ -131,6 +143,13 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
             [`${c.title}, the market`, 'market'],
             [`${c.title}, before the ruler`, 'seat'],
             [`${c.title}, the armoury`, 'armoury'],
+            ...(c.street ? [[`${c.title}, the street inside the gate`, 'street']] : []),
+            [`${c.title}, the tavern`, 'tavern'],
+            [`${c.title}, inside the tavern`, 'in tavern'],
+            [`${c.title}, the smithy`, 'smithy'],
+            [`${c.title}, inside the smithy`, 'in smithy'],
+            [`${c.title}, the stable`, 'stable'],
+            [`${c.title}, inside the stable`, 'in stable'],
           ].map(([n, k]) => [n, () => c.front(k)]),
         ),
         ['Where somebody needs help', () => errands.go() ?? START()],
@@ -209,7 +228,26 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
         ...cult.stops([S.X + SHIRE / 2, S.Z + SHIRE / 2]),
         ['A lake in the forest', lone('fish', o => o.lake.id !== 'lake', 2.4, 15)],
         ["A hunter's cabin", lone('hunt', o => o.trail, 0.5, 11, -0.04)],
+        ['A windmill', lone('mill', () => true, 0.5, 17, 0.12)],
+        ['A watermill', lone('wheel', () => true, 2.5, 20, 0.05)],
+        ['Charcoal burners', lone('coal', () => true, 0.4, 13, -0.04)],
         ["The healer's hut", lone('heal', () => true, 0.35, 12, -0.04)],
+        ['The church and graveyard of Birchholt', yard('-1,1:2', 9, -22, 0)],
+        ['The graveyard of Ashcote', yard('-1,1:3', 9, -22, 0)],
+        [
+          'Where people have just fought',
+          battle(
+            (a, b) => b.day - a.day,
+            o => o.by !== null,
+          ),
+        ],
+        [
+          'A mound nobody remembers',
+          battle(
+            (a, b) => b.day - a.day,
+            o => o.by === null,
+          ),
+        ],
         ['Where there are deer', () => deer({ x: S.X + SHIRE / 2, z: S.Z + SHIRE / 2, yaw: 0, pitch: 0 })],
         [
           'Where two bands are about to meet',
@@ -282,6 +320,7 @@ export function scenes({ st, body, skies, weather, visit, crowd, update, settle,
     scene('Before the gate of Meridian', CITY, 'Meridian, before the gate', 0.2),
     scene('The market of Meridian', CITY, 'Meridian, the market', 0.2),
     scene('The market of Hartholm', CITY, 'Hartholm, the market', 0.75),
+    scene('In the tavern of an evening', CITY, 'Hartholm, inside the tavern', 0.6),
     scene('Among the homesteads', CITY, 'Homesteads by the road', 0.12),
     scene('Under the aqueduct', VALE, 'aqueduct', 0.16),
     scene('The great fall', VALE, 'great fall', 0.14),

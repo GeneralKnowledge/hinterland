@@ -135,6 +135,7 @@ const atFarm = (g, { it }) => {
   return q ? { x: q.x, y: q.y, z: q.z, yaw: q.yaw, act: q.act } : null;
 };
 const FARMWORK = {
+  hoe: 'hoeing between the rows',
   'farm-watering': 'watering the beds',
   'farm-harvest': 'bringing in what is ripe',
   'farm-plant-seed': 'putting seed in the ground',
@@ -148,6 +149,27 @@ const FARMWORK = {
   'sitting-talking': 'talking with the neighbours',
   'idle-listening': 'listening to somebody',
 };
+
+// ---------------------------------------------------------------- what is still to come in a hunt, as watch.js asks for it
+// It is not played through beforehand, so how long is judged from how it stands: how far the herd still is, and how tired the deer. How it ends nobody knows.
+const running = h => {
+    const { phase, tired: t } = h;
+    if (h.done || phase === 'struck' || phase === 'lost') return null;
+    if (phase === 'creep') return { n: 1, what: 'the chase', secs: (flat(h.deer, h.hunter) - 40) / 1.7 };
+    if (phase === 'spent' || t > 0.68) return { n: 4, what: 'close enough for the spear', secs: phase === 'spent' ? 0 : 130 * (0.93 - t) }; // prettier-ignore
+    if (phase === 'run' && !h.unseen)
+      return { n: 2, what: 'it gets out of sight, and there are only its tracks' };
+    h.unseen = true;
+    return { n: 3, what: phase === 'track' ? 'the deer tires, if the tracks hold' : 'the deer begins to tire', secs: 130 * (0.7 - t), dull: true }; // prettier-ignore
+  },
+  driving = h => {
+    const { phase, drive, all } = h;
+    if (h.done || phase === 'struck' || phase === 'lost') return null;
+    if (phase === 'creep') return { n: 1, what: 'the drive', secs: 9 - h.secs };
+    if (phase === 'spent') return { n: 3, what: 'they reach it, or it gets away' };
+    const d = Math.min(...all.filter(b => !b.hid).map(b => flat(b, drive.goal)));
+    return { n: 2, what: `the ${h.kind === 'cliff' ? 'edge' : 'net'}, if they go that way. The nearest deer is ${Math.round(d)} metres from it`, near: d < 28 }; // prettier-ignore
+  };
 
 // ---------------------------------------------------------------- the scenes
 const LIVES = [
@@ -177,7 +199,9 @@ const LIVES = [
       const h = g.hunts.start({ seed, kind });
       return h ? { h } : null;
     },
-    over: (g, { it }) => it.h.done,
+    // when they went home with nothing, that is still to be read
+    over: (g, { it }) => it.h.done && (it.h.phase !== 'lost' || (it.read ??= performance.now() + 7000) < performance.now()), // prettier-ignore
+    next: (g, { it }) => (it.h.drive ? driving : running)(it.h),
     beats: [
       [60, 6, 10, 150],
       [14, 14, 16, 60],
@@ -391,6 +415,7 @@ const MOMENTS = [
     title: 'Ten shields against fifty peasants',
     about: 'Soldiers in a line, and a village that has had enough.',
     if: () => 'uprising' in BOUTS,
+    news: g => (g.arena.battle?.over ?? null) !== null || 'go',
     set(g) {
       g.arena.start('uprising');
       return {};
@@ -558,6 +583,10 @@ const MOMENTS = [
     id: 'wolves',
     title: 'Wolves after a deer',
     about: 'They pick the weakest, and mostly they still go hungry.',
+    news(g) {
+      const { pack } = g.woods.beasts;
+      return pack?.prey?.b ? 'chosen' : pack ? 'come' : 'go';
+    },
     set(g, w) {
       const d = g.places.flatMap(p => p.list).find(s => s[0] === 'Where there are deer');
       w.hour(0.76);

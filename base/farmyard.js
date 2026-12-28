@@ -181,7 +181,7 @@ export class Farmyard {
 
   // who: the walker { x, z, yaw }, and how fast. yards: [{ key, x, z, plots, drawn, fields, spots, store, pen: { x, z, yaw, w, d } if they are shut in, list: [{ id, kind, house, coat, mark }] }], places
   // as homes.js lays them out. loose: [{ id, kind, x, z, led }]: led() says where whoever leads it is, { x, y, z, yaw }.
-  // team: donkeys at work, [{ id, x, y, z, yaw, gear: 'collar', 'pack' or null, rest }]: they are put where they are told, and only their legs are their own.
+  // team: donkeys at work, or whatever `kind` says, [{ id, kind, x, y, z, yaw, gear: 'collar', 'pack' or null, rest }]: they are put where they are told, and only their legs are their own.
   update(dt, who, speed, yards, loose = [], team = []) {
     dt = Math.min(dt, 0.1);
     const t = this.land.part(),
@@ -540,7 +540,10 @@ export class Farmyard {
       seen.add(o.id);
       let b = this.team.get(o.id);
       if (!b)
-        this.team.set(o.id, (b = this.#beast({ id: String(o.id), kind: 'donkey', house: 0 }, o.x, o.z)));
+        this.team.set(
+          o.id,
+          (b = this.#beast({ id: String(o.id), kind: o.kind ?? 'donkey', house: 0 }, o.x, o.z)),
+        );
       const d = Math.hypot(o.x - b.x, o.z - b.z),
         v = d > 3 || !dt ? b.v : Math.min(6, d / dt);
       b.v += (v - b.v) * (1 - Math.exp(-dt * 6));

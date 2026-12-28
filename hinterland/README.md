@@ -45,6 +45,10 @@ is never on the map and nothing says where it is.
 - `js/lads.js` is Dag and Fenn, two friends on the south shore of the lake. What stands there follows from how many days they have been there
   (`after`), what they do from the hour; nothing of it is saved. `lads.direct` lets a film ask for a moment. Their film is `film/lads.js`, its music
   `film/lads_sound.py`; `tools/film.mjs` takes it.
+- `js/homesteads/days.js` is the working day of a whole homestead, worked out together: whoever comes to a well or an oven that is taken waits, bread needs wood
+  first, the floor is used as long as there is a rick. `js/homesteads/spots.js` says where each thing stands and how one gets there round the houses,
+  `js/homesteads/work.js` draws what they work with. `js/offland.js` does the same for those who live alone: water from the nearest bank, sticks from the wood,
+  goods to the road. `js/paths.js` wears the ways all of them take, and the traveller's own, into the ground. To look: `tools/homesteads.mjs day`, `tools/offland.mjs`.
 - `js/lone.js` says where fishermen, hunters, charcoal burners and millers live, and clears the ground and treads the paths there. `js/loners.js` is who they are and
   what they do all day: `where(e, i, day)` follows from the hour alone. Whoever is killed stays dead (`killed alone` in the ledger), and somebody else moves in 45 days later.
 - `js/millpond.js` finds the stretch of brook where a watermill can stand and shapes its ground: the bank, the pond, the way the water goes on.
@@ -104,6 +108,11 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 - `js/roads.js` turns the villages, farms, two cities and their roads into one net; `base/trade.js` runs everything on it, player or no player:
   carts, robbers, patrols, hunters, hunger, loyalty, armouries, rulers and commanders, wars. It is plain numbers and advances by days at once.
 - `js/wayfarers.js` gives bodies to whoever of that is near, and hands back what is done to them. Also whoever hides in the deep forest.
+- What a hamlet's ground looks like grows by itself, once, when somebody first comes near. `js/homesteads/bounds.js` (`grown(o)`): people walk from the green to
+  their doors, fields and pastures the easiest way there is, then each family clears outwards until it meets a neighbour, a lane, an older track, water or ground too
+  steep. `way(o, a, b)` there is how anybody gets about: through gates and along lanes, never over a wall. `yard.js` (`yards(o)`) says what kind of boundary stands where,
+  which trees are its posts, and where barn, shed, bees, hens and dung heap have room; `farmyard.js` draws all that with `base/bounds.js` and `base/barns.js`.
+  `spots.js` is the only one that whoever fills the day (`days.js`, `work.js`) has to ask. `g.farms.closes(r)` gives the pastures near by: line, gates, and what is in the way inside.
 - Nothing useful is left lying. A robbed cart near houses is broken up for its wood within days, one along a busy road is picked over within weeks, and in the deep
   wood it goes under grass and moss over years; loose wheels, planks and barrels follow the same rule (`base/salvage.js`). Far away that is a sum, and the wood goes to the
   nearest place. Near the traveller nothing changes while it is in sight unless somebody walks up, chops it and carries it home (`js/salvage.js`). For some days after,

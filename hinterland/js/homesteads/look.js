@@ -7,9 +7,11 @@ import { fence, rick, rough, crooked, boards } from 'base/handmade.js';
 import { YEAR } from 'base/world.js';
 import { household, stacked, bucket, basket, bench, chopping, stick, put, spade, sack } from 'base/goods.js';
 import { sheaves, standing } from 'base/fieldwork.js';
+import { place } from 'base/strips.js';
 import { reuse } from 'base/leftovers.js';
 import { hash } from 'base/random.js';
 import { BEDS, PEN, PILE } from '../steading.js';
+import { WELL } from './spots.js';
 
 export const HEAP = 0.14; // how high a bed is over the ground
 const soft = { solid: false },
@@ -19,16 +21,33 @@ const soft = { solid: false },
 export function heaps(b, beds, g) {
   for (const { x, z, w, d, yaw = 0 } of beds) {
     const c = Math.cos(yaw),
-      s = Math.sin(yaw);
-    for (let i = 0; i < 3; i++) {
-      const v = ((i + 0.5) / 3 - 0.5) * d,
-        X = x + v * s,
-        Z = z + v * c;
-      b.block(X, g(X, Z) - 0.25, Z, w, 0.25 + HEAP, d / 3 + 0.12, {
+      s = Math.sin(yaw),
+      n = 4,
+      // dug by hand: no edge is straight, and no two ends are equally wide
+      r = q => hash(Math.round(x * 50), Math.round(z * 50) + q, 1647) - 0.5,
+      edge = i => {
+        const v = (i / n - 0.5) * (d + 0.1),
+          e = i === 0 || i === n ? -0.07 : 0.05;
+        return [-1, 1].map(k => [
+          k * (w / 2 + e + 0.13 * r(i * 2 + k)),
+          v + 0.16 * r(i * 2 + k + 20) * (e < 0),
+        ]);
+      },
+      at = ([u, v], k, y) => {
+        const U = u * k,
+          V = v * (k < 1 ? 0.95 : 1),
+          X = x + U * c + V * s,
+          Z = z - U * s + V * c;
+        return [X, g(X, Z) + y, Z];
+      };
+    for (let i = 0; i < n; i++) {
+      const [p, q] = edge(i),
+        [t, o] = edge(i + 1),
+        l = [p, q, o, t],
+        up = HEAP * (0.85 + 0.3 * (r(i + 40) + 0.5));
+      b.hex([...l.map(e => at(e, 1, -0.2)), ...l.map(e => at(e, 0.86, up))], {
         mat: EARTH,
-        yaw,
-        tx: 0.9,
-        tz: 0.97,
+        seed: 0.4,
         ...soft,
       });
     }
@@ -190,7 +209,10 @@ function green(b, o, cut, day, g) {
   bucket(put(b, wx, wy + 0.85, wz));
   chopping(put(b, -4.6, y(-4.6, 3.4), 3.4, 0.7));
   for (const [i, f] of o.fields.entries()) {
-    const at = (u, v) => [f.x + u * f.c + v * f.s, f.z - u * f.s + v * f.c],
+    const at = (u, v) => {
+        const [a, c] = place(f, u, v);
+        return [f.x + a, f.z + c];
+      },
       [x, z] = at(f.strips ? -f.w + 2 * f.strips : 1.5, 2),
       t = y(x, z);
     b.block(x, t - 0.3, z, 0.08, 2.2, 0.08, { mat: WOOD, ...soft }); // a scarecrow
@@ -216,7 +238,6 @@ function green(b, o, cut, day, g) {
       }
   }
 }
-export const WELL = [4.4, -2.6];
 // Where a bed lies in the world, for the plants.
 export const bedAt = (p, i, turn) => {
   const [x, z] = turn(p, BEDS[i].x, BEDS[i].z);

@@ -688,13 +688,14 @@ export class Lives {
       own = this.home(guard) === h,
       poor = this.has(h, 'coin') < 25 ? 0.3 : 0,
       hard = this.lasts(this.home(guard)) < 3 || this.has(this.home(guard), 'coin') < 15 ? 0.3 : 0,
-      risk = captain
-        ? cap(
-            0.12 + 0.35 * this.temper(captain).dutiful - 0.35 * this.feel(captain, guard) + (rest.watch ?? 0),
-            0,
-            1,
-          )
-        : 0.02,
+      risk = cap(
+        (captain
+          ? 0.12 + 0.35 * this.temper(captain).dutiful - 0.35 * this.feel(captain, guard) + (rest.watch ?? 0)
+          : 0.02) +
+          0.45 * this.#burnt(guard),
+        0,
+        1,
+      ),
       debt = b.w.debts.some(
         d => d.kind === 'favour' && d.end === null && now(d.owes) === guard && now(d.owed) === who,
       )
@@ -754,6 +755,10 @@ export class Lives {
     }
     return paid;
   }
+  // Whoever has been found guilty is watched, and knows it. It wears off within a year.
+  #burnt(p) {
+    return (this.rest.burnt?.[p] ?? []).reduce((a, day) => a + Math.max(0, 1 - (this.b.day - day) / YEAR), 0);
+  }
   #open(kind, by, to) {
     return this.b.w.debts.find(
       d => d.kind === kind && d.end === null && now(d.owes) === by && now(d.owed) === to,
@@ -802,6 +807,7 @@ export class Lives {
         !d.by ||
         d.by === p ||
         b.day - k.day > 60 ||
+        (rest.tried?.[this.root(k.of) + ' ' + d.by] && d.kind !== 'spared' && d.kind !== 'slighted') || // it has been judged, and paid for
         rest.settled[p + ' ' + this.root(k.of)] ||
         !b.is(d.by)
       )
@@ -1414,6 +1420,7 @@ export class Lives {
     for (const p of this.grown())
       if (b.place(p) === town || p === by || p === to) this.hear(p, v, { sure: 0.95 });
     if (guilty) {
+      ((this.rest.burnt ??= {})[to] ??= []).push(b.day);
       // Everything they had done until today is judged with it.
       this.rest.cases = this.rest.cases.filter(x => x.to !== to);
       for (const x of b.w.events)
@@ -1445,7 +1452,8 @@ export class Lives {
       want = p =>
         fit(p) * (0.3 + t.dutiful) +
         this.feel(judge, p) * (1.2 - t.dutiful) +
-        (this.#open('favour', judge, p) ? 0.3 : 0),
+        (this.#open('favour', judge, p) ? 0.3 : 0) -
+        0.55 * this.#burnt(p), // everybody would remember why the post was empty
       best = [...asks].sort((x, y) => want(y) - want(x) || id(x, y))[0],
       fair = [...asks].sort((x, y) => fit(y) - fit(x) || id(x, y))[0],
       bent = fair !== best && fit(fair) > fit(best) + 0.12,

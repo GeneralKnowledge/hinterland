@@ -437,4 +437,6 @@ const BENT = ['waived', 'squeezed', 'spared', 'slighted', 'lookedaway', 'theft']
     theft: 'theft',
     waived: 'letting carts by without toll',
     lookedaway: 'looking away',
+    hushed: 'asking money for silence',
+    tookback: 'helping themselves to what was not theirs',
   };

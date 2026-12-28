@@ -249,7 +249,7 @@ export const shots = [
   {
     // Market day in Hartholm.
     name: 'market',
-    seconds: 5,
+    seconds: 3.4,
     T: 0.16,
     sky: 'fair',
     from: g => {
@@ -287,10 +287,41 @@ export const shots = [
     },
   },
   {
+    // Over the counter.
+    name: 'trade',
+    seconds: 3.4,
+    T: 0.16,
+    sky: 'fair',
+    from: g => {
+      const n = Math.round((2.6 * 44) / 6.2831853 - 0.5),
+        m = n % 2 ? -1 : 1,
+        [a, b] = [stall(g, 97 + m * 1.2), stall(g, 97 - m)];
+      now.side = m;
+      now.took = false;
+      return { x: a[0], z: a[1], yaw: Math.atan2(a[0] - b[0], a[1] - b[1]) };
+    },
+    who: true,
+    each: (g, t) => {
+      if (t > 0.7 && !now.took) {
+        now.took = true;
+        g.one.play('pickup-table');
+      }
+    },
+    ease: 'even',
+    hand: 0.6,
+    stop: 1.8,
+    grade: 'gold',
+    fixed: true,
+    cam: [
+      { on: 'hero', part: 1.38, size: 2.0, side: 30, rise: 4, fov: 24, frame: [0.25, 0] },
+      { on: 'hero', part: 1.42, size: 1.25, side: 18, rise: 2, fov: 24, frame: [0.2, 0] },
+    ],
+  },
+  {
     // A hand with the harvest, for his supper.
     name: 'farm',
     seconds: 4.5,
-    T: 0.2,
+    T: 0.5,
     sky: 'fair',
     from: g => {
       const n = node(g, FARM),
@@ -298,6 +329,8 @@ export const shots = [
       return { x: p.x, z: p.z, yaw: n.yaw + 2.2 };
     },
     who: true,
+    set: g => g.errands.put('hire', { farm: FARM, done: 3, day: g.date() }),
+    end: g => g.errands.put('hire', null),
     each: g => {
       if (!g.one.act) g.one.play('farm-harvest');
     },
@@ -306,19 +339,10 @@ export const shots = [
     stop: 2.8,
     warm: 40,
     grade: 'gold',
-    cam: (g, d) => {
-      const n = node(g, FARM),
-        at = (u, v) => {
-          const p = hire(g).at(n, u, v);
-          return inside(d.frame, [p.x, p.z]);
-        },
-        a = at(8.2, -3.4),
-        b = at(6.8, -3.2);
-      return [
-        { at: [a[0], 2.1, a[1]], look: ['hero', 0.75], fov: 36 },
-        { at: [b[0], 1.8, b[1]], look: ['hero', 0.8], fov: 32 },
-      ];
-    },
+    cam: [
+      { on: 'hero', part: 0.85, size: 2.3, side: -52, rise: 9, fov: 28, frame: [-0.2, 0] },
+      { on: 'hero', part: 0.9, size: 1.6, side: -30, rise: 7, fov: 28, frame: [-0.15, 0] },
+    ],
   },
   {
     // And the supper.
@@ -343,6 +367,7 @@ export const shots = [
       sit(g);
     },
     each: sit,
+    end: g => g.errands.put('hire', null),
     ease: 'even',
     hand: 0.5,
     stop: 2.4,
@@ -394,8 +419,14 @@ export const shots = [
     sky: 'fair',
     from: () => CAMP,
     who: true,
-    set: camp,
-    end: g => (g.st.tent = 1), // he takes it along
+    set: g => {
+      camp(g);
+      now.bats = g.woods.wild.put('bats', CAMP.x - 2.5, g.st.y + 4, 698.4, 0, { many: 14, r: 5 });
+    },
+    end: g => {
+      g.st.tent = 1; // he takes it along
+      g.woods.wild.take(now.bats);
+    },
     each: sit,
     ease: 'even',
     hand: 0.3,
@@ -420,6 +451,60 @@ export const shots = [
     warm: 40,
     grade: 'night',
     cam: [key([2.2, 1.15, -2.3], [0, 0.72, 0.1], 26), key([1.7, 1.1, -2.1], [0, 0.78, 0.1], 22)],
+  },
+  {
+    // Somebody else is awake.
+    name: 'owl',
+    seconds: 3.4,
+    T: 0.8,
+    sky: 'clear',
+    from: () => CAMP,
+    who: true,
+    set: (g, d) => {
+      camp(g);
+      const fire = [CAMP.x, 698.1],
+        l = g.grove
+          .about(CAMP.x, 700, 60)
+          .map(t => [Math.hypot(t.x - fire[0], t.z - fire[1]), g.grove.bough(t, 2.6, 8)])
+          .filter(([r, p]) => p && r > 12)
+          .sort((a, b) => a[0] - b[0]),
+        p = l[0][1],
+        r = Math.hypot(p.x - fire[0], p.z - fire[1]);
+      now.owl = g.woods.wild.put('owl', p.x, p.y, p.z, p.way);
+      now.perch = { ...p, u: [(p.x - fire[0]) / r, (p.z - fire[1]) / r] };
+      const { u } = now.perch,
+        at = (m, up, side) => [
+          ...inside(d.frame, [p.x + u[0] * m - u[1] * side, p.z + u[1] * m + u[0] * side]).toSpliced(
+            1,
+            0,
+            p.y + up - d.frame.y,
+          ),
+        ];
+      d.keys = [
+        { at: at(2.6, 0.35, 0.5), look: at(0, 0.18, 0.2), fov: 20 },
+        { at: at(2.3, 0.3, 0.2), look: at(0, 0.18, 0.15), fov: 18 },
+      ];
+    },
+    each: (g, t) => {
+      sit(g);
+      const { u } = now.perch,
+        to = Math.atan2(-u[0], -u[1]) - now.perch.way;
+      now.owl.turn = t > 1.3 ? to : 0;
+    },
+    end: g => {
+      g.st.tent = 1;
+      g.woods.wild.take(now.owl);
+    },
+    ease: 'even',
+    hand: 0.3,
+    stop: 2,
+    warm: 30,
+    grade: 'night',
+    bright: 1.7,
+    cam: [
+      { at: [0, 5, 10], look: [0, 1, 0], fov: 20 },
+      { at: [0, 5, 10], look: [0, 1, 0], fov: 20 },
+    ],
   },
   {
     // The night goes over him.

@@ -1,20 +1,25 @@
-"""The sound of The Traveler, made from nothing but arithmetic: python3 traveler-sound.py out.wav (needs numpy).
+"""Music and sounds of The Traveler, note by note from recordings of a guitar, a violin and a cello, and recorded sounds of what is seen.
 
-A plucked string, a low whistle and a soft drone, over wind, birds, steps, a market, a fire, an owl and a wolf.
-Lengths and fades have to be the same as in traveler.js; STEPS are the moments the game puts a foot down, read off the game."""
-import sys, wave
+  mkdir x && cd x && for p in tonejs-instrument-guitar-acoustic-wav@1.1.0 tonejs-instrument-violin-wav@1.1.0 \\
+      tonejs-instrument-cello-wav@1.1.0 game-sound-effects@0.2.6; do mkdir $p && npm pack -s $p | xargs -I{} tar xzf {} -C $p; done
+  python3 hinterland/film/traveler-sound.py x out.wav
+
+Needs numpy and ffmpeg. Licences: traveler-sound.txt. Lengths and fades have to be the same as in traveler.js; STEPS are the moments
+the game puts a foot down, read off the game (onPlant in base/traveller.js). The country comes first here and the music lies behind it."""
+import glob, os, subprocess, sys
 import numpy as np
 
 SR = 44100
+src, out = sys.argv[1:3]
 rng = np.random.default_rng(7)
 SHOTS = [("dawn", 6, 0), ("boots", 2.6, .8), ("path", 4.6, 0), ("face", 3, 0), ("deep", 5.5, 0), ("deer", 4, 0),
-         ("crest", 7.5, .5), ("market", 5, 0), ("farm", 4.5, 0), ("supper", 4.5, .5), ("ridge", 8, .8), ("camp", 5.5, 1),
-         ("embers", 4.5, 0), ("lapse", 9, .8), ("leave", 8, 1.2)]
-STEPS = {"boots": [.08, .71, 1.38, 2], "path": [.29, .92, 1.54, 2.17, 2.83, 3.46, 4.08], "face": [.17, .92, 1.63, 2.38],
-         "deep": [.46, 1.13, 1.79, 2.42, 3.04, 3.71, 4.33, 4.96],
-         "crest": [.42, 1.04, 1.63, 2.25, 2.88, 3.46, 4.08, 4.71, 5.38, 6.04, 6.67, 7.29],
-         "market": [.5, 1.13, 1.79, 2.38, 2.96, 3.5],
-         "leave": [.46, 1.13, 1.83, 2.46, 3.08, 3.75, 4.38, 5.08, 5.71, 6.38, 7.04, 7.71]}
+         ("crest", 7.5, .5), ("market", 3.4, 0), ("trade", 3.4, 0), ("farm", 4.5, 0), ("supper", 4.5, .5), ("ridge", 8, .8),
+         ("camp", 5.5, 1), ("embers", 4.5, 0), ("owl", 3.4, 0), ("lapse", 9, .8), ("leave", 8, 1.2)]
+STEPS = {"boots": [.33, .92, 1.5, 2.08], "path": [.54, 1.13, 1.67, 2.21, 2.75, 3.29, 3.88, 4.46], "face": [.33, 1, 1.63, 2.29, 2.92],
+         "deep": [.5, 1.08, 1.71, 2.33, 2.92, 3.5, 4.13, 4.75, 5.33],
+         "crest": [0, .46, .88, 1.33, 1.83, 2.29, 2.75, 3.21, 3.71, 4.21, 4.71, 5.21, 5.71, 6.21, 6.71, 7.21],
+         "market": [.46, 1, 1.54, 2.13, 2.67, 3.17],
+         "leave": [.54, 1.13, 1.67, 2.25, 2.83, 3.42, 4, 4.63, 5.21, 5.83, 6.42, 6.96, 7.54]}
 at, end, t = {}, {}, 0
 for name, long, fade in SHOTS:
     long, fade = round(long * 24) / 24, round(fade * 24) / 24
@@ -24,246 +29,239 @@ for name, long, fade in SHOTS:
 LONG = t
 N = int(LONG * SR)
 T = np.arange(N) / SR
+db = lambda v: 10 ** (v / 20)
+rms = lambda x: np.sqrt((x ** 2).mean() + 1e-15)
 
 
 def band(x, lo, hi):
     """Only what lies between two pitches, with soft edges."""
-    F = np.fft.rfft(x)
-    f = np.fft.rfftfreq(len(x), 1 / SR)
-    return np.fft.irfft(F / np.sqrt(1 + (lo / np.maximum(f, 1)) ** 4) / np.sqrt(1 + (f / hi) ** 4), len(x))
+    n = len(x) + SR // 4
+    q = np.fft.rfftfreq(n, 1 / SR) + 1e-9
+    return np.fft.irfft(np.fft.rfft(x, n) / (1 + (q / hi) ** 4) / (1 + (lo / q) ** 4), n)[:len(x)]
 
 
-def noise(n, lo, hi):
-    x = band(rng.standard_normal(n), lo, hi)
-    return x / np.std(x)
+def read(path):
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True)
+    return np.frombuffer(r.stdout, np.float32).astype(float)
 
 
 def level(*points):
-    """A line through (second, loudness)."""
+    """A line through (second, how much)."""
     return np.interp(T, [p[0] for p in points], [p[1] for p in points])
 
 
-def during(a, b, rise=.5, fall=.5):
-    return level((at[a] - rise / 2, 0), (at[a] + rise / 2, 1), (end[b] - fall / 2, 1), (end[b] + fall / 2, 0))
+def during(a, b, r=.4):
+    return level((at[a] - r, 0), (at[a] + .1, 1), (end[b] - .1, 1), (end[b] + r, 0))
 
 
 def put(bus, t, x, loud=1, pan=0):
     i = int(t * SR)
-    if i >= N or i < 0:
-        return
-    x = x[:N - i] * loud
-    bus[0, i:i + len(x)] += x * np.sqrt((1 - pan) / 2) * 1.41
-    bus[1, i:i + len(x)] += x * np.sqrt((1 + pan) / 2) * 1.41
+    x = x[max(0, -i):max(0, N - i)] * loud
+    i = max(0, i)
+    a = (pan + 1) * np.pi / 4
+    bus[0, i:i + len(x)] += x * np.cos(a) * 1.414
+    bus[1, i:i + len(x)] += x * np.sin(a) * 1.414
 
 
-def hz(m):
-    return 440 * 2 ** ((m - 69) / 12)
+guitar, bows, seen, bed = (np.zeros((2, N)) for _ in range(4))
+
+# ------------------------------------------------------------------ the instruments
+STEP = dict(C=0, D=2, E=4, F=5, G=7, A=9, B=11)
+hz = lambda m: 440 * 2 ** ((m - 69) / 12)
 
 
-def pluck(m, long=3.5, bright=.5):
-    """A gut string: partials that die away the faster the higher they are."""
-    n = int(long * SR)
-    t = np.arange(n) / SR
-    f = hz(m)
-    x = np.zeros(n)
-    for k in range(1, 15):
-        if f * k > 9000:
-            break
-        x += np.sin(np.pi * k * .23) / k ** (1.7 - bright) * np.sin(2 * np.pi * f * k * np.sqrt(1 + 6e-5 * k * k) * t) \
-            * np.exp(-t * (.75 + .5 * k * (f / 220) ** .5))
-    x[:220] *= np.linspace(0, 1, 220)
-    x += .04 * noise(n, 900, 4000) * np.exp(-t * 90)
-    return x * np.minimum(1, (long - t) / .3)
-
-
-def whistle(m, long, bend=0):
-    n = int(long * SR)
-    t = np.arange(n) / SR
-    vib = .0045 * np.sin(2 * np.pi * 5.1 * t) * np.clip((t - .35) / .6, 0, 1)
-    f = hz(m) * (1 + vib - bend * np.exp(-t * 16))
-    p = 2 * np.pi * np.cumsum(f) / SR
-    env = np.minimum(1, t / .09) * np.minimum(1, (long - t) / .22)
-    return (np.sin(p) + .2 * np.sin(2 * p) + .07 * np.sin(3 * p) + .035 * noise(n, 1200, 5000)) * env
-
-
-dry, wet, nature = np.zeros((2, N)), np.zeros((2, N)), np.zeros((2, N))
-
-# ---- the tune: D dorian, a slow three
-BEAT = .46
-CHORDS = {"Dm": [38, 50, 57, 62, 65, 69], "C": [36, 48, 55, 60, 64, 67], "F": [41, 53, 57, 60, 65, 69],
-          "G": [43, 50, 55, 59, 62, 67], "Am": [45, 52, 57, 60, 64, 69], "Bb": [46, 53, 58, 62, 65, 70]}
-SONG = ["Dm", "Dm", "C", "G", "Dm", "F", "C", "Am", "Bb", "F", "C", "Dm", "G", "Dm", "F", "C", "Am", "Bb", "C", "Dm", "Dm",
-        "Dm", "Bb", "F", "C", "Dm", "G", "Dm", "Dm"]
-bar, start = BEAT * 6, 1.6
-quiet = lambda t: .5 if at["camp"] < t < at["lapse"] else 1
-for b, c in enumerate(SONG):
-    t0 = start + b * bar
-    if t0 > at["leave"] + 5.2:
-        break
-    ch = CHORDS[c]
-    thin = at["camp"] - .5 < t0 < at["lapse"] - .5
-    for k, s in enumerate([0, 2, 3, 4, 5, 3]):
-        if (thin and k in (1, 2, 4, 5)) or (b < 2 and k in (1, 4)):
+def load(kind):
+    """{ note: (recording, how far it lies from that note in half tones) }"""
+    bank = {}
+    for p in glob.glob(f"{src}/tonejs-instrument-{kind}-wav@*/package/*.wav"):
+        n = os.path.basename(p)[:-4]
+        if " " in n:
             continue
-        t = t0 + k * BEAT + rng.normal(0, .009)
-        x = pluck(ch[s] + (0 if s else 0), bright=.45)
-        put(dry, t, x, (.17 if k else .22) * quiet(t) * rng.uniform(.85, 1.1), -.15 + .08 * s)
-        put(wet, t, x, .09 * quiet(t))
-# the last chord
-for k, m in enumerate([38, 50, 57, 62, 66, 69, 74]):
-    x = pluck(m, 5)
-    put(dry, at["leave"] + 5.6 + .07 * k, x, .17)
-    put(wet, at["leave"] + 5.6 + .07 * k, x, .12)
-# the whistle: at the ridge over the valley, above the city, and in the morning
-def tune(t0, notes, loud):
-    for m, beats in notes:
+        m, x = STEP[n[0]] + ("s" in n) + 12 * (int(n[-1]) + 1), read(p)
+        k = band(np.abs(x), 1, 30)
+        x = x[max(0, (k > .25 * k[:SR * 2].max()).argmax() - int(.03 * SR)):]
+        y = x[SR // 3:SR // 3 + SR]
+        X = np.abs(np.fft.rfft(y * np.hanning(len(y)), 1 << 19))
+        w, q = np.arange(-.6, .61, .02), np.arange(1, 7)
+        bank[m] = x, w[np.argmax([(np.interp(hz(m + d) * q, np.arange(len(X)) * SR / (1 << 19), X) / q ** .5).sum() for d in w])]
+    assert bank, kind
+    return bank
+
+
+GUITAR, VIOLIN, CELLO = load("guitar-acoustic"), load("violin"), load("cello")
+
+
+def tone(bank, m, skip, long):
+    k = min(bank, key=lambda q: (abs(q - m), q))
+    x, off = bank[k]
+    r = 2 ** ((m - k - off) / 12)
+    x = x[int(skip * SR):]
+    x = np.interp(np.arange(0, min(len(x) - 1, int(long * SR * r)), r), np.arange(len(x)), x)
+    return x
+
+
+# as loud as it seems, on good speakers or on a phone, whichever makes more of it
+seems = lambda x: max(rms(band(x, 90, 9000)), 1.6 * rms(band(x, 380, 9000)))
+memo = {}
+
+
+def pluck(m, t, loud, long=2.6, pan=-.15):
+    if m not in memo:
+        x = band(tone(GUITAR, m, 0, 5), 70, 5000)
+        memo[m] = x / seems(x[:int(.45 * SR)])
+    x = memo[m][:int((long + .3) * SR)].copy()
+    x *= np.clip((len(x) - np.arange(len(x))) / (.3 * SR), 0, 1)
+    put(guitar, t, x, loud * .1, pan)
+
+
+def bow(bank, notes, t, beat, loud, pan, hi):
+    """notes: (midi, beats), one after another; 0 is a rest."""
+    last = 0
+    for m, b in notes:
+        d = b * beat
         if m:
-            x = whistle(m, beats * BEAT * 1.02, .03)
-            put(dry, t0, x, loud * .45, .2)
-            put(wet, t0, x, loud)
-        t0 += beats * BEAT
+            x = band(tone(bank, m, .5 if last else 0, d + .25), 150 if bank is VIOLIN else 60, hi)
+            v, L = np.arange(len(x)) / SR, len(x) / SR
+            x = x / seems(x[int(.05 * SR):]) * np.minimum(1, v / (.12 if last else .3)) * np.clip((L - v) / .24, 0, 1)
+            put(bows, t, x * (.75 + .25 * np.sin(np.pi * np.clip(v / d, 0, 1))), loud * .1, pan)
+        t, last = t + d, m
 
 
-on_bar = lambda name, more=0: start + bar * (np.ceil((at[name] + more - start) / bar))
-tune(on_bar("crest", -1), [(74, 3), (77, 2), (76, 1), (74, 2), (72, 1), (69, 4), (0, 1), (72, 1), (74, 4)], .075)
-tune(on_bar("ridge", -.5), [(69, 1), (74, 3), (76, 1), (77, 3), (76, 1), (74, 1), (72, 2), (74, 5)], .075)
-tune(on_bar("lapse", 1), [(62, 3), (65, 3), (67, 3), (69, 6)], .05)
-tune(on_bar("leave", -.6), [(74, 3), (77, 2), (76, 1), (74, 2), (72, 1), (74, 5)], .07)
-# a drone that swells where the country opens
-swell = level((0, 0), (4, .5), (at["boots"], .22), (at["crest"], .25), (at["crest"] + 4, 1), (at["market"], .3),
-              (at["ridge"], .35), (at["ridge"] + 4, 1), (at["camp"], .45), (at["embers"] + 1, .15), (at["lapse"], .3),
-              (at["lapse"] + 6, 1.1), (at["leave"], .45), (at["leave"] + 5, .8), (LONG, 0))
-for m, loud in [(38, .5), (45, .4), (50, .5), (57, .35), (62, .22), (69, .1)]:
-    for side in (0, 1):
-        x = np.zeros(N)
-        for d in (-.05, .04):
-            f = hz(m + d + .03 * side)
-            for k in range(1, 6):
-                x += np.sin(2 * np.pi * f * k * T + rng.uniform(0, 6.28)) / k ** 1.9
-        x *= swell * loud * (.85 + .15 * np.sin(2 * np.pi * T / rng.uniform(5, 9)))
-        dry[side] += .016 * x
-        wet[side] += .02 * x
+# ------------------------------------------------------------------ the tune: D dorian, a slow three
+BEAT = .47
+BAR, START = BEAT * 6, 1.7
+CHORDS = {"Dm": (38, 50, 57, 62, 65), "C": (43, 48, 55, 60, 64), "F": (41, 53, 57, 60, 65), "G": (43, 50, 55, 59, 62),
+          "Am": (45, 52, 57, 60, 64), "Bb": (46, 53, 58, 62, 65), "D5": (38, 50, 57, 62, 69)}
+SONG = ["D5", "Dm", "C", "G", "Dm", "F", "C", "Am", "Bb", "F", "C", "Dm", "G", "Dm", "F", "C", "Am", "Bb", "C", "Dm", "D5", "Dm", "D5",
+        "Bb", "F", "C", "Dm", "G", "Dm", "C", "Dm", "Dm"]
+FINE = at["leave"] + 5.7
+for b, c in enumerate(SONG):
+    t0, ch = START + b * BAR, CHORDS[c]
+    if t0 > FINE - BAR * .7:
+        break
+    still = at["camp"] - .5 < t0 < at["lapse"] - .5  # by the fire there is hardly any music
+    for k, s in enumerate((0, 2, 3, 4, 3, 2)):
+        if (still and k not in (0, 3)) or (b < 2 and k in (1, 4, 5)):
+            continue
+        pluck(ch[s], t0 + k * BEAT + rng.normal(0, .008), (.5 if k == 0 else .4 if k == 3 else .32) * (.6 if still else 1))
+    if not still and b > 2:
+        bow(CELLO, [(ch[0] if ch[0] > 40 else ch[0] + 12, 6)], t0, BEAT, .34, .2, 1400)
+for k, m in enumerate((38, 50, 57, 62, 66, 69)):
+    pluck(m, FINE + .08 * k, .42, 4.5)
+bow(CELLO, [(50, 7)], FINE, BEAT, .3, .2, 1400)
+bar_at = lambda name, more=0: START + BAR * np.round((at[name] + more - START) / BAR)
+for name, more, loud, notes in [("crest", .5, .5, [(62, 3), (65, 2), (64, 1), (62, 2), (60, 1), (57, 4)]),
+                                ("ridge", 1, .5, [(69, 3), (74, 3), (72, 2), (69, 1), (67, 2), (69, 4)]),
+                                ("lapse", 2, .42, [(62, 3), (65, 3), (67, 2), (65, 1), (69, 6)]),
+                                ("leave", 1, .5, [(74, 3), (72, 2), (69, 1), (67, 2), (65, 1), (62, 4)])]:
+    bow(VIOLIN, notes, bar_at(name, more), BEAT, loud, .35, 3600)
 
-# ---- the country
-gusts = np.interp(T, np.arange(0, LONG + 2, 1.7), rng.uniform(.35, 1, int((LONG + 2) / 1.7) + 1))
-height = level((0, .9), (at["boots"], .35), (at["crest"], .4), (at["crest"] + 4, 1.1), (at["market"], .15), (at["ridge"], .3),
-               (at["ridge"] + 1.5, 1.4), (at["camp"], .5), (at["lapse"], .4), (at["lapse"] + 7, .7), (at["leave"], .5), (LONG, .6))
-for side in (0, 1):
-    nature[side] += .022 * height * gusts * noise(N, 150, 650) + .006 * height * gusts * noise(N, 1500, 5000)
-
-
-def chirp(kind):
-    out = []
-    f0 = rng.uniform(2600, 5200)
-    for _ in range(rng.integers(2, 7)):
-        n = int(rng.uniform(.05, .13) * SR)
-        u = np.linspace(0, 1, n)
-        f = f0 * (1 + rng.uniform(-.25, .25) * u + (.05 * np.sin(2 * np.pi * u * 4) if kind else 0))
-        out += [np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * u) ** 1.5, np.zeros(int(rng.uniform(.03, .1) * SR))]
-    return np.concatenate(out)
+# ------------------------------------------------------------------ what is seen
+OGA, IMP, RPG, FRE = "opengameart/", "impact-sounds/", "rpg-audio/", "freesound/"
+got = {}
 
 
-for a, b, many in [("dawn", "dawn", 7), ("boots", "deep", 26), ("deer", "deer", 5), ("crest", "crest", 4), ("farm", "farm", 6),
-                   ("supper", "supper", 2), ("leave", "leave", 11)]:
-    for _ in range(many):
-        c, t, far = chirp(rng.integers(0, 2)), rng.uniform(at[a], end[b] - .6), rng.uniform(.25, 1)
-        put(nature, t, c, .022 * far, rng.uniform(-.9, .9))
-        put(wet, t, c, .012)
+def sound(name, lo=60, hi=9000):
+    if (name, lo, hi) not in got:
+        x = band(read(f"{src}/game-sound-effects@0.2.6/package/public/sounds/{name}.mp3"), lo, hi)
+        got[name, lo, hi] = x / np.abs(x).max()
+    return got[name, lo, hi]
 
 
-def step(hard):
-    n = int(.22 * SR)
-    t = np.arange(n) / SR
-    thud = noise(n, 60, 240) * np.exp(-t * 38)
-    grit = noise(n, 900, 5200) * np.exp(-t * 26) * (.4 + rng.random(n)) * np.minimum(1, t / .012)
-    return thud * .8 + grit * (.55 if not hard else .3)
+def hit(name, t, peak, pan=0., pitch=1., lo=60, hi=9000, long=None):
+    x = sound(name, lo, hi)
+    x = np.interp(np.arange(0, len(x) - 1, pitch), np.arange(len(x)), x)[:int(long * SR) if long else None]
+    n = min(len(x) // 3, int(.3 * SR) if long else int(.05 * SR))
+    x[-n:] *= np.linspace(1, 0, n)
+    put(seen, t, x, db(peak), pan)
 
 
-LOUD = {"boots": .085, "path": .045, "face": .04, "deep": .036, "crest": .032, "market": .035, "leave": .03}
+def under(names, shape, loud, lo, hi, pan=0.):
+    """One recording after another, woven together under the picture; shape says how loud, in time."""
+    o, t, j = np.zeros(N + SR * 20), 0., 0
+    while t < LONG:
+        x = sound(names[j % len(names)], lo, hi)
+        x = x / rms(x)
+        f = int(min(.8, len(x) / SR / 4) * SR)
+        w = np.ones(len(x))
+        w[:f] = np.sin(np.linspace(0, np.pi / 2, f)) ** 2
+        w[-f:] = np.cos(np.linspace(0, np.pi / 2, f)) ** 2
+        i = int(t * SR)
+        o[i:i + len(x)] += x * w
+        t += (len(x) - f) / SR
+        j += 1
+    put(bed, 0, o[:N] * shape, db(loud), pan)
+
+
+wind = level((0, .7), (at["boots"], .3), (at["crest"], .4), (at["crest"] + 4, 1.2), (at["market"], .2), (at["ridge"], .3), (at["ridge"] + 1.5, 1.4),
+             (at["camp"], .4), (at["lapse"], .4), (at["lapse"] + 7, .7), (at["leave"], .5), (LONG, .7))
+under([OGA + "wind-1"], wind, -38, 120, 3000)
+wood = during("boots", "deer") + .35 * during("farm", "farm") + .5 * during("leave", "leave") + .4 * during("dawn", "dawn")
+under([OGA + "forest-5", OGA + "forest-4"], wood, -36, 500, 8000)
+under([OGA + "crickets-1"], during("camp", "lapse", 1), -46, 1500, 7000, .4)
+under([OGA + "campfire-2"], .8 * during("supper", "supper") + during("camp", "camp", .6) + 1.4 * during("embers", "embers", .1) + .25 * during("owl", "owl", .1)
+      + .5 * during("lapse", "lapse", .5), -35, 110, 7000)
+under([OGA + "crowd-1"], during("market", "trade", .1), -38, 200, 4000)
+for name, dt, k, peak, pan in [("dawn", 1.2, 1, -26, .6), ("dawn", 3.8, 3, -28, -.6), ("path", 1.4, 3, -24, -.5), ("face", .7, 1, -24, .6),
+                               ("deep", 2.6, 3, -27, .4), ("deer", .5, 1, -28, -.6), ("farm", 1.2, 3, -28, .6), ("leave", 1.5, 1, -26, .5),
+                               ("leave", 5, 3, -30, -.5)]:
+    hit(f"{OGA}bird-{k}", at[name] + dt, peak, pan, lo=900, hi=7000, long=3)
+PEAK = dict(boots=-13, path=-18, face=-20, deep=-20, crest=-21, market=-19, leave=-21)
 for name, l in STEPS.items():
     for k, s in enumerate(l):
-        far = 1 - .75 * s / 8 if name in ("deep", "crest", "leave") else 1
-        put(nature, at[name] + s, step(name == "market"), LOUD[name] * far * rng.uniform(.8, 1.15), .12 * (-1) ** k)
+        away = -1.6 * s if name in ("deep", "crest", "leave") else 0  # the camera stays behind
+        kind = "concrete" if name == "market" else "grass"
+        hit(f"{IMP}footstep_{kind}_00{rng.integers(0, 5)}", at[name] + s, PEAK[name] + away + rng.uniform(-2, 1), .1 * (-1) ** k, rng.uniform(.9, 1.08))
+        if name in ("boots", "path", "face") and k % 2:
+            hit(f"{RPG}handleSmallLeather{'2' if k % 4 == 1 else ''}", at[name] + s + .08, PEAK[name] - 10, .1, .85)
+for t, k in ((.5, 2), (1.1, 3), (1.7, 2), (4.1, 3), (4.7, 2)):
+    hit(f"{OGA}hammer-{k}", at["market"] + t, -29, .6, .9, 200, 6000)
+hit(RPG + "handleCoins", at["trade"] + 1.5, -19, .1)
+hit(RPG + "cloth2", at["trade"] + .8, -24, 0)
+for t in (.5, 1.9, 3.3):
+    hit(RPG + "knifeSlice", at["farm"] + t, -24, .1, .8)
+    hit(OGA + "leaves-1", at["farm"] + t + .1, -23, .1, 1.1)
+hit(RPG + "metalPot1", at["supper"] + 1.1, -25, .3, .9)
+for t in (.6, 1.9, 2.6, 4):
+    hit(OGA + "wing_flap-1", at["camp"] + t, -31, rng.uniform(-.7, .7), 1.9, 300, 7000, .5)
+hit(FRE + "wolf_howl-1", at["embers"] + .5, -20, .55, 1, 150, 3000)
+hit(FRE + "wolf_howl-2", at["lapse"] + 1, -27, -.5, .95, 150, 2200)
+hit(FRE + "owl-1", at["owl"] + .5, -18, -.1, 1, 150, 4000, 2.8)
+hit(FRE + "owl-2", at["lapse"] + 4.6, -29, .6, 1, 150, 3000)
 
-# the market: voices without words, and a smith
-for side in (0, 1):
-    m = np.zeros(N)
-    for v in range(9):
-        f = rng.uniform(280, 800)
-        talk = np.interp(T, np.arange(0, LONG + 1, .13), np.maximum(0, rng.normal(.1, .6, int((LONG + 1) / .13) + 1)))
-        m += noise(N, f * .8, f * 1.25) * talk
-    nature[side] += .012 * m * during("market", "market", .1, .1)
-for t in (.6, 1.25, 1.9, 3.1, 3.75, 4.4):
-    n = int(.7 * SR)
-    u = np.arange(n) / SR
-    put(nature, at["market"] + t, sum(np.sin(2 * np.pi * f * u) * np.exp(-u * d) for f, d in [(1870, 9), (3130, 13), (4710, 18)]), .008, .5)
-
-# the sickle
-for t in (.7, 2.1, 3.5):
-    n = int(.4 * SR)
-    u = np.linspace(0, 1, n)
-    put(nature, at["farm"] + t, noise(n, 1800, 7000) * np.sin(np.pi * u ** .6) ** 3, .03)
-
-# fires
-fire = np.maximum(during("supper", "supper") * .8, during("camp", "lapse", 1, 1) * level((0, 1), (at["embers"], 1), (at["embers"] + .1, 1.3),
-                                                                                          (end["embers"], 1.3), (end["embers"] + .6, .6)))
-crack = np.zeros(N)
-for i in rng.integers(0, N - 3000, int(LONG * 13)):
-    n = rng.integers(150, 1400)
-    crack[i:i + n] += rng.standard_normal(n) * np.exp(-np.arange(n) / (n / 5)) * rng.random() ** 3
-crack = band(crack, 700, 7000)
-for side in (0, 1):
-    nature[side] += fire * (.012 * noise(N, 90, 420) * gusts + .3 * np.roll(crack, side * 25))
-# crickets
-cricket = np.sin(2 * np.pi * 4350 * T) * np.clip(np.sin(2 * np.pi * 27 * T), 0, 1) * (np.sin(2 * np.pi * .9 * T) > .1)
-night = during("camp", "lapse", 1.5, 1.2)
-nature[0] += .0045 * band(cricket, 3500, 5500) * night
-nature[1] += .003 * np.roll(cricket, 9000) * night
+# ------------------------------------------------------------------ a room for it, the balance, and out
+n = int(2.2 * SR)
+size = 1 << int(np.ceil(np.log2(N + n)))
+tails = [band(rng.standard_normal(n), 220, 4000) * np.exp(-np.arange(n) / SR * 3.2) * np.minimum(1, np.arange(n) / 900) for _ in range(2)]
+room = lambda x: np.stack([np.fft.irfft(np.fft.rfft(x[c], size) * np.fft.rfft(tails[c] / np.sqrt((tails[c] ** 2).sum()), size), size)[:N] for c in (0, 1)])
 
 
-def owl():
-    out = []
-    for long, gap in [(.28, .3), (.12, .1), (.12, .1), (.62, 0)]:
-        n = int(long * SR)
-        u = np.linspace(0, 1, n)
-        f = 375 * (1 + .05 * np.sin(np.pi * u))
-        out += [np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * u) ** .7, np.zeros(int(gap * SR))]
-    return np.concatenate(out)
+def even(x, ratio, over=0.):
+    """Holds back what is louder than the rest, quick to catch and slow to let go, so that no note stands out."""
+    h = 220
+    e = np.sqrt((x ** 2).sum(0)[:N // h * h].reshape(-1, h).mean(1) + 1e-12)
+    e = 20 * np.log10(np.maximum.reduce([e, np.roll(e, -1), np.roll(e, -2)]))
+    for i in range(1, len(e)):
+        e[i] = max(e[i], e[i - 1] - .12)
+    g = -np.maximum(0, e - np.median(e[e > -60]) - over) * (1 - 1 / ratio)
+    g = np.convolve(np.pad(g, 2, "edge"), np.ones(5) / 5, "valid")
+    return x * db(np.interp(np.arange(N) / h, np.arange(len(g)), g))
 
 
-def howl(f0, long):
-    n = int(long * SR)
-    u = np.linspace(0, 1, n)
-    f = f0 * np.interp(u, [0, .14, .3, .75, 1], [.62, .93, 1, .97, .7]) * (1 + .006 * np.sin(2 * np.pi * 4.6 * u * long))
-    p = 2 * np.pi * np.cumsum(f) / SR
-    return (np.sin(p) + .45 * np.sin(2 * p) + .16 * np.sin(3 * p) + .03 * noise(n, 400, 1500)) * np.sin(np.pi * u ** .8) ** .8
-
-
-for t, l, p in [(at["camp"] + 2.6, .035, -.6), (at["lapse"] + 3.6, .028, .6)]:
-    put(nature, t, owl(), l, p)
-    put(wet, t, owl(), l * 1.3, p)
-for t, f, long, l, p in [(at["embers"] + .8, 470, 3.2, .03, .55), (at["embers"] + 2.7, 560, 2.7, .02, -.2),
-                         (at["lapse"] + 1.0, 420, 3.4, .015, .8)]:
-    put(nature, t, howl(f, long), l * .5, p)
-    put(wet, t, howl(f, long), l * 1.8, p)
-
-# ---- a wide valley answers
-n = int(3.2 * SR)
-u = np.arange(n) / SR
-size = 2 ** int(np.ceil(np.log2(N + n)))
-room = np.zeros((2, N))
-for side in (0, 1):
-    ir = band(rng.standard_normal(n), 180, 4200) * np.exp(-u * 2.1) * np.minimum(1, u / .02)
-    ir /= np.sqrt(np.sum(ir ** 2))
-    room[side] = np.fft.irfft(np.fft.rfft(wet[side], size) * np.fft.rfft(ir, size), size)[:N]
-mix = .8 * dry + .6 * room + 1.9 * nature
-mix *= level((0, 0), (1.2, 1), (LONG - 2.4, 1), (LONG, 0))
-mix = np.tanh(mix / np.max(np.abs(mix)) * 1.1) * .9
-with wave.open(sys.argv[1], "wb") as w:
-    w.setnchannels(2)
-    w.setsampwidth(2)
-    w.setframerate(SR)
-    w.writeframes((mix.T * 32767).astype("<i2").tobytes())
+guitar = even(guitar, 4)
+music = even(.75 * guitar + .22 * room(guitar) + bows + .45 * room(bows), 2.5, 2)
+music *= db(-25.5) / rms(music)
+country = 1.1 * seen + .3 * room(seen) + bed
+# the music steps back while something is to be heard
+e = np.sqrt(np.convolve((seen ** 2).sum(0)[::441], np.ones(5) / 5, "same"))
+d = np.clip(e / .1, 0, 1) * (1 - db(-5))
+for i in range(1, len(d)):
+    d[i] = max(d[i], d[i - 1] * .965)
+d = np.convolve(np.pad(d, 6, "edge"), np.ones(13) / 13, "valid")
+music *= 1 - np.interp(np.arange(N) / 441, np.arange(len(d)), d)
+mix = (music + country) * db(5) * level((0, 0), (1, 1), (LONG - 2.2, 1), (LONG, 0))
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-af",
+                "alimiter=limit=0.8:attack=4:release=80:level=false", out], input=mix.T.astype("<f4").tobytes(), check=True)
 print(f"{LONG:.2f} s", {k: round(v, 2) for k, v in at.items()})
-for name, x in [("music", dry), ("room", room), ("country", nature)]:
-    print(name, *(f"{k}:{20 * np.log10(np.std(x[:, int(at[k] * SR):int(end[k] * SR)]) + 1e-9):.0f}" for k in at))
+for name, x in [("music", music), ("country", country)]:
+    print(name, *(f"{k}:{20 * np.log10(rms(x[:, int(at[k] * SR):int(end[k] * SR)])):.0f}" for k in at))

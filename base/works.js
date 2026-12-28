@@ -414,7 +414,7 @@ export const WORKS = {
     draw(b, k, o) {
       let n = 0;
       if (o.stage > 2) return; // carried off, and not yet out of the book
-      if (o.stage) return remnant(b, o.stage, o.grown);
+      if (o.stage) return remnant(b, o.stage, o.grown, o.dry);
       for (const g in o.load ?? {}) n += o.load[g];
       cart(b, 0, 0, 0, 0, { broken: true });
       for (let i = 0; i < Math.min(8, Math.ceil(n / 3)); i++)

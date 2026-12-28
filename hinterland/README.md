@@ -116,11 +116,13 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   steep. `way(o, a, b)` there is how anybody gets about: through gates and along lanes, never over a wall. `yard.js` (`yards(o)`) says what kind of boundary stands where,
   which trees are its posts, and where barn, shed, bees, hens and dung heap have room; `farmyard.js` draws all that with `base/bounds.js` and `base/barns.js`.
   `spots.js` is the only one that whoever fills the day (`days.js`, `work.js`) has to ask. `g.farms.closes(r)` gives the pastures near by: line, gates, and what is in the way inside.
-- Nothing useful is left lying. A robbed cart near houses is broken up for its wood within days, one along a busy road is picked over within weeks, and in the deep
-  wood it goes under grass and moss over years; loose wheels, planks and barrels follow the same rule (`base/salvage.js`). Far away that is a sum, and the wood goes to the
-  nearest place. Near the traveller nothing changes while it is in sight unless somebody walks up, chops it and carries it home (`js/salvage.js`). For some days after,
-  more of that place's houses have a wagon's boards, a wheel or a bench made of a tailboard against the wall (`REUSED` in `base/leftovers.js`). What would not even burn lies on
-  the rubbish heap at the edge of each village and homestead (`js/middens.js`), which grows through the year and is spread on the fields in spring.
+- What is left lying becomes part of the place, or of somebody's house. About a third of it near houses, and most of it where few people pass, stays for good: it sinks in,
+  gets moss and ferns, and after a year and a half a cart has a birch growing up through it (in the sand it is half buried instead). The same one is always in the same place.
+  The rest is fetched: near houses within days, along a busy road within weeks (`base/salvage.js`). A robbed cart is picked over once and then, about every third time, stays too
+  (`stays` in the ledger; no two within 80 m, at most 60). Far away that is a sum, and the wood goes to the nearest place. Near the traveller nothing changes while it is in
+  sight unless somebody walks up, chops it and carries it home (`js/salvage.js`). For some days after, more of that place's houses have a wagon's boards, a wheel or a bench made
+  of a tailboard against the wall (`REUSED` in `base/leftovers.js`). What nobody has a use for lies on the rubbish heap at the edge of each village and homestead
+  (`js/middens.js`), which grows through the year and is spread on the fields in spring. What somebody made with care is never fetched: only the kinds in `SORT` are.
 - `js/homesteads.js` is every farm of that net: a green with a well, and round it up to seven families, each with a house, six garden beds and a pen, and a
   strip in the fields beyond. Five are a landlord's estate (`ESTATES` in `js/roads.js`): a hall, whole fields, cottages, and a coin a day. How many people
   there are, and their corn, is `base/trade.js`'s; `js/homesteads/life.js` gives the same number names, ages, houses, gardens, stores and coin, and says
@@ -259,7 +261,7 @@ end, how long it takes, and whether anybody stands about, stands inside somebody
 `node hinterland/tools/hear.mjs folder [names] [seconds]` stands in seventeen places, records what is heard there and says how loud and how shrill it is. For any change to a sound.
 
 `node hinterland/tools/homesteads.mjs [day] [work] [plot] [grow]` follows everybody on the homesteads through a day, talks, buys, works for pay, steals, rents a plot, sows, builds, picks and sells, and watches a new house go up. `LOOK=folder` keeps pictures.
-`node hinterland/tools/clutter.mjs [count] [visit] [heaps]` counts what lies about after two years and six, against the same places if nobody ever came for any of it; watches
+`node hinterland/tools/clutter.mjs [count] [visit] [heaps]` counts what lies about after two years and six, against the same places if nobody ever came for any of it, and how much of it stays for good; watches
 somebody come for a cart; and looks for a rubbish heap in every village, in nobody's way. `LOOK=folder` keeps pictures.
 
 `node hinterland/tools/cabins.mjs [draw] [slope [triangle] [bent] [long] [round]] [plain] [camp]` draws a cabin between trees with a thumb and builds it, tries its door, walls, floor and bed; builds other shapes on a slope and lights their hearths. `LOOK=folder` keeps pictures.

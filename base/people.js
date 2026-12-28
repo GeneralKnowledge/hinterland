@@ -1,7 +1,8 @@
 // The people of a world as someone walking through sees them: where each one is this moment and what they are at. The world
 // (base/world.js) says who they are, where they live, what work they do and who is on the road. This only gives it a body.
-import { Crowd, GEAR, WEAR } from './crowd.js';
+import { Crowd, GEAR, WEAR, SKINS } from './crowd.js';
 import { colours } from './homes.js';
+import { hunt } from './pack.js';
 import { hash, smooth } from './random.js';
 import { talk } from './talk.js';
 import { Brawl, through, rings } from './brawl.js';
@@ -277,6 +278,9 @@ export class People {
       if (hash(p.id, 7, 897) < steel - 0.2) wear += WEAR.plates;
     }
     if (p.kit) ({ gear, wear } = p.kit); // somebody whose things are settled
+    // skin: a whole one of an animal; worn: more of WEAR; wound: 'face' or 'chest'
+    if (o.skin) wear |= SKINS[o.skin] ?? 0;
+    wear |= (o.worn ?? 0) | (o.wound ? WEAR[o.wound] : 0);
     return {
       id: (world.tag ?? 0) * 1e5 + p.id,
       p,
@@ -554,7 +558,7 @@ export class People {
     if (hit) return this.landed(who, hit, hurt, { weight: how.weight, blunt });
     const { world, p } = who,
       led = Object.values(world.s.folks).some(F => F.leader === p.id),
-      stop = blunt ? 1 : who.wear >= WEAR.plates ? 0.55 : who.wear ? 0.8 : 1,
+      stop = blunt ? 1 : who.wear & WEAR.plates ? 0.55 : who.wear ? 0.8 : 1,
       down = this.fray.get(who.id)?.mode === 'down',
       dead = world.strike(p, hurt * stop * (down ? 2 : 1));
     this.alarm(world, p.folk, who.x, who.z);
@@ -708,6 +712,7 @@ export class People {
         this.rouse(o, 'fight');
     if (this.brawls) return this.brawls.update(list, dt, st);
     this.hunted = 0;
+    const packs = this.packs(at, dt, st);
     for (const [id, f] of this.fray) {
       const o = at.get(id);
       f.t += dt;
@@ -730,13 +735,32 @@ export class People {
         f.gear =
           o.gear === GEAR.spear || o.gear === GEAR.sword || o.gear === GEAR.tool
             ? o.gear
-            : hash(o.p.id, 5, 897) < 0.5
-              ? GEAR.sword
-              : GEAR.tool;
+            : o.world.def(o.p.folk).unarmed
+              ? GEAR.none
+              : hash(o.p.id, 5, 897) < 0.5
+                ? GEAR.sword
+                : GEAR.tool;
       if (f.mode === 'fight') {
         if (!foe || D > 45 || f.t > f.end || (f.foe === 'you' && st.out)) f.mode = 'back';
         else {
           if (f.foe === 'you') this.hunted++;
+          if (packs.has(f)) {
+            // moved already, with the others
+            Object.assign(o, {
+              x: f.x,
+              z: f.z,
+              y: up(f.x, f.z),
+              yaw: f.yaw,
+              sit: 0,
+              work: 0,
+              act: undefined,
+            });
+            Object.assign(o, { fray: f.mode, wind: f.wind, fours: true, gear: GEAR.none, call: 0 });
+            if (packs.get(f)) this.onBlow?.(o, 0.1 * (0.7 + 0.6 * Math.random()));
+            o.stung = f.back > 0;
+            if (f.back > 0) f.back -= dt;
+            continue;
+          }
           tx = foe.x;
           tz = foe.z;
           v = D > 1.65 ? 4.1 : 0;
@@ -820,12 +844,44 @@ export class People {
       if (f.mode !== 'fight') o.work = 0;
     }
   }
+  // Those who hunt together (`pack` in what their people are like) are moved together. Comes back as a list of them, and whether their leap has just arrived.
+  packs(at, dt, st) {
+    const all = new Map(),
+      by = new Map(),
+      was = this.prey ?? st,
+      k = dt > 0 ? 1 / dt : 0,
+      v = [(st.x - was.x) * k, (st.z - was.z) * k],
+      fast = Math.hypot(...v) > 12 ? 0 : 1; // put somewhere else, not run there
+    this.prey = { x: st.x, z: st.z };
+    for (const [id, f] of this.fray) {
+      const o = at.get(id);
+      if (
+        f.mode !== 'fight' ||
+        f.foe !== 'you' ||
+        !o ||
+        o.p.dead ||
+        f.stun > 0 ||
+        f.flat > 0 ||
+        f.back > 0 ||
+        f.t > f.end ||
+        st.out
+      )
+        continue;
+      if (!o.world.def(o.p.folk).pack || Math.hypot(f.x - st.x, f.z - st.z) > 45) continue;
+      (by.get(o.p.folk) ?? by.set(o.p.folk, []).get(o.p.folk)).push(f);
+    }
+    for (const l of by.values()) {
+      const bit = hunt(l, { x: st.x, z: st.z, vx: v[0] * fast, vz: v[1] * fast }, dt);
+      for (const f of l) all.set(f, bit.includes(f));
+    }
+    return all;
+  }
   // Stand by someone and they look up; stay, and they say what is on their mind.
   #meet(list, dt, st, playing) {
     let who = null,
       best = 3.1;
     for (const o of list) {
-      if (o.dead) continue;
+      if (o.dead || o.busy) continue; // busy: with something that is not left for a stranger
       const d = Math.hypot(o.x - st.x, o.z - st.z);
       if ((d < 7 && o.doing !== 'child') || d < 4) {
         const a = wrap(Math.atan2(-(st.x - o.x), -(st.z - o.z)) - o.yaw);

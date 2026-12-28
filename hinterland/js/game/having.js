@@ -11,6 +11,7 @@ export function having(g) {
   const named = i => (i === 1 && st.blade?.name) || ARMS[i].name;
   // The next weapon of those one has, or the one before.
   function swap(way = 1) {
+    if (st.savage) return;
     const l = [...st.arms].sort((a, b) => a - b),
       i = l.indexOf(st.sword);
     if (l.length < 2 && i >= 0)
@@ -49,6 +50,20 @@ export function having(g) {
   };
   const gear = page(() => {
     const act = (label, f, on) => ({ act: [on ? `${label} ✓` : label, gear.again(f)], quiet: !on });
+    if (st.savage)
+      return [
+        { text: 'Nothing. You live on hands and feet, and what you had lies under a root.' },
+        {
+          act: [
+            'Stand up, and be a person again',
+            () => {
+              g.wild.leave();
+              shell.play();
+            },
+          ],
+        },
+        { text: '', small: 'Those you ran with will take it badly.' },
+      ];
     return [
       { head: 'In your hand' },
       ...[...st.arms]

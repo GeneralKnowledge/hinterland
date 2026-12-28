@@ -64,11 +64,12 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `oldways.js` | A windmill and its sails, a charcoal burner's camp, oven, dovecote, haystack, scarecrow, stocks, pound, signpost; trade signs (`sign(b, what)`), fountain, latrine, dyers' cloth, notice board, handcart |
 | `rooms.js` | Caves and halls reached through a door in open ground. They are built when someone comes near. A room may also draw itself: give `group`, `solids`, `lamps` (they may move: `now.lit`) and `floor(x, z)`, and no far door |
 | `flesh.js`, `glsl-flesh.js`, `creatures.js` | Heads, arms and legs of human proportions put together in any number, the skin they are drawn with, and what is made of them: `Climber` goes over any surface on many limbs, each set down once where the body will be, `Hands` run loose, scatter and gather again. Give them a surface, `{ at, wide, find }` |
-| `moves.js`, `moves-data.js` | 84 free movements for people: see `moves.md`. Off until a game sets `stage.moves` |
+| `moves.js`, `moves-data.js` | 84 free movements for people: see `moves.md`. Off until a game sets `stage.moves`. `fours.js`: somebody running on hands and feet, which nobody has recorded |
 | `stride.js` | How a leg goes through a step, from heel to heel, walking and running: the traveller's own legs, and put under the recorded walks |
 | `anatomy.js` | Heads, hair, beards and hands with fingers. In a crowd only the ten nearest have the fine ones (`FEW`, `NEAR` in `crowd.js`) |
 | `ledger.js` | What a world never forgets: deeds, felled trees, buildings and whose they are |
 | `trade.js` | Farms, towns and cities that feed each other, robbers, guards, bounties, rulers, wars. No drawing in it |
+| `bands.js`, `moon.js` | People of those towns who go to live in the wild, and what they make of it: whose skins they wear, whether they howl, when they gather, how they take a stranger. Off until a game's net has `glades`. `moon.js`: where sun and moon stand on any day |
 | `jobs.js` | What people of those towns do about their own troubles: they go after stolen goods, for bread, for medicine, or to ask for guards, with nobody's help. Off until a game's net says `jobs: true` |
 | `needs.js`, `folk.js` | What every place is short of, with prices that follow it, and who asks a stranger for it; a few people in each, what they have at home, what they hide, who knows of it, and what they do when nobody is looking, by need, chance, risk and whose it is. A new good is one line in `GOODS`. Off until a game's net says `needs: true` |
 | `standing.js` | What great powers make of the player, and of the player's friends |
@@ -81,6 +82,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `herds.js` | Which house of a place in `world.js` keeps which animals, and what was taken, eaten, brought. Off until a game sets `herding.of` |
 | `wild.js` | Animals of the woods, a few at a time near the walker: an owl on a bough that turns its head, blinks and glides off, or takes a mouse; bats after sunset, most near a fire; squirrels that keep the trunk between you and them; seldom a bear, which stands up to look, warns, and comes only for whoever stays too close or is near its cubs. For films: `put('owl' or 'bats' or 'squirrel' or 'bear', x, y, z, yaw)`, `send(owl, place)`, `pose(bear, { act, at })`. Off until a game makes a `Wild` |
 | `beasts.js` | Deer that graze, look up and are gone; wolves that keep level after dark. With `hunt` set, wolves attack where no fire burns and deer can be killed for meat |
+| `pack.js` | How a pack hunts: round whoever they are after, ahead of whoever runs, one or two at a time in and out again. For anything with x, z and yaw. `people.js` uses it for folks whose `def` has `pack` |
 | `talk.js` | What somebody says when you stop beside them, all of it true of that world |
 | `fight.js` | Blows that turn to whoever they are meant for (where `people` has `marks`) and step up to them, being hurt, being knocked out and waking up later. Warding off with `guard(on)`, and, given `stops`, drawing a bow with `strike()` and letting go with `loose()`. `st.sword` is what is in the hand, by its number in `arms.js` |
 | `arms.js`, `arrows.js` | Every weapon: what it does, its movements, its shape; and what flies from a bow |

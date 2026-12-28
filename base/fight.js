@@ -889,6 +889,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
   // The left hand on what takes both, while there is something to do with it. The weapon goes where the right hand and the blow take it; the left hand
   // follows, and lets go of what it cannot reach. S, put: see `grips` in traveller.js.
   #second(S, put) {
+    if (!this.arm.other) return; // another weapon was taken up since the last frame
     const { st, one, arm } = this,
       [sh, , h, tip] = S.arms[0],
       [, , H, , fa] = S.arms[1],

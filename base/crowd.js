@@ -7,6 +7,7 @@ import { Mover, PART, PARTS, poses } from './moves.js';
 import { Solid, BOARD, moved } from './solid.js';
 import { hash } from './random.js';
 import { USES } from './uses.js';
+import { Seated, home } from './seat.js';
 import { Held } from './held.js';
 import { AtWork, holding } from './atwork.js';
 const CLOTH = 0,
@@ -20,6 +21,10 @@ const CLOTH = 0,
   IRIS = 8,
   LIPS = 9,
   FUR = 10,
+  SECOND = 11, // cloth of the second colour; clothes.js says which
+  PLAITED = 12, // straw
+  LINEN = 13,
+  APRON = 14, // linen or leather
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 
 // What the ready-made heads and hands (anatomy.js) are of, in these numbers; and the numbers of the pieces of which everybody has some: a cut of hair or a hood,
@@ -462,6 +467,7 @@ export function shape(moved = false, far = false, fine = false) {
     ],
     9,
   );
+  if (moved && !far) garments(tube, { P, N, S, I }, fine);
   const plain = I.length; // what only the wild wear comes last, and is left out of the draw while nobody there has any of it
   if (moved && !far) worn(tube, { P, N, S, I }, fine);
   const g = new THREE.InstancedBufferGeometry(),
@@ -473,6 +479,43 @@ export function shape(moved = false, far = false, fine = false) {
   g.userData.plain = plain;
   if (moved) g.setAttribute('aTwo', a(carried(P, S), 3));
   return g;
+}
+// Cloth laid round somebody, open in front; or behind, for front = -1. rows: [y, how far back its middle is, half as wide, how deep, how far round it comes: 1.57 to the sides].
+function wrapped({ P, N, S, I }, bone, mat, rows, n, front = 1) {
+  const b = P.length / 3;
+  rows.forEach(([y, back, w, d, round]) => {
+    for (let i = 0; i <= n; i++) {
+      const a = ((i / n) * 2 - 1) * round,
+        x = Math.sin(a),
+        z = Math.cos(a) * front;
+      P.push(x * w, y, back + z * d);
+      N.push(x, 0.15, z);
+      S.push(bone, mat, a * w, y);
+    }
+  });
+  for (let j = 0; j < rows.length - 1; j++)
+    for (let i = 0; i < n; i++) {
+      const a = b + j * (n + 1) + i,
+        c = a + n + 1;
+      I.push(a, a + 1, c, a + 1, c + 1, c);
+    }
+}
+// The pieces of clothes.js, bone 50 and up in the order of KIT there. Under all of them is the tunic everybody has.
+function garments(tube, o, fine) {
+  const n = fine ? 15 : 9;
+  tube(50, CLOTH, [[0, 1.0, 0, 0.152, 0.112], [0, 0.88, 0, 0.18, 0.142], [0, 0.72, 0, 0.21, 0.178], [0, 0.54, 0, 0.234, 0.208], [0, 0.34, 0, 0.256, 0.234], [0, 0.11, 0, 0.276, 0.258]], n); // prettier-ignore
+  wrapped(o, 51, APRON, [[1.33, 0, 0.17, 0.134, 0.5], [1.16, 0, 0.172, 0.138, 0.6], [1.03, 0, 0.166, 0.13, 0.95], [0.9, 0, 0.19, 0.158, 1.0], [0.74, 0, 0.218, 0.19, 1.0], [0.56, 0, 0.242, 0.216, 0.95], [0.44, 0, 0.254, 0.228, 0.9]], fine ? 9 : 5, -1); // prettier-ignore
+  wrapped(o, 52, SECOND, [[1.53, 0.0, 0.075, 0.08, 2.5], [1.49, 0.0, 0.19, 0.13, 2.2], [1.4, 0.0, 0.275, 0.158, 1.9], [1.2, 0.0, 0.262, 0.18, 1.55], [0.96, 0.01, 0.262, 0.2, 1.4], [0.72, 0.02, 0.272, 0.225, 1.3], [0.48, 0.03, 0.282, 0.245, 1.2], [0.36, 0.03, 0.286, 0.25, 1.15]], n); // prettier-ignore
+  tube(52, IRON, [[0.05, 1.475, -0.128, 0.004, 0.004], [0.05, 1.468, -0.136, 0.018, 0.008], [0.05, 1.446, -0.142, 0.018, 0.008], [0.05, 1.438, -0.138, 0.004, 0.004]], 6); // prettier-ignore
+  tube(53, SECOND, [[0, 1.535, 0.008, 0.075, 0.08], [0, 1.5, 0.006, 0.145, 0.11], [0, 1.43, 0, 0.226, 0.132], [0, 1.33, 0, 0.246, 0.14], [0, 1.24, 0.01, 0.246, 0.142], [0, 1.235, 0.01, 0.2, 0.12]], n); // prettier-ignore
+  // On the head. What goes round the face is open in front as far down as the brow, and closed over the crown.
+  wrapped(o, 54, LINEN, [[1.565, 0.0, 0.09, 0.1, 1.55], [1.62, 0.0, 0.102, 0.116, 1.6], [1.7, 0.0, 0.106, 0.122, 1.75], [1.742, 0.0, 0.102, 0.118, 3.1416], [1.785, 0.002, 0.078, 0.092, 3.1416], [1.812, 0.004, 0.02, 0.024, 3.1416]], n); // prettier-ignore
+  wrapped(o, 55, SECOND, [[1.36, 0.03, 0.2, 0.12, 1.3], [1.46, 0.02, 0.17, 0.115, 1.6], [1.545, 0.005, 0.102, 0.106, 1.9], [1.62, 0.0, 0.103, 0.118, 1.65], [1.7, 0.0, 0.108, 0.125, 1.75], [1.742, 0.0, 0.104, 0.121, 3.1416], [1.788, 0.004, 0.08, 0.095, 3.1416], [1.818, 0.008, 0.02, 0.024, 3.1416]], n); // prettier-ignore
+  tube(56, PLAITED, [[0, 1.73, 0, 0.09, 0.105], [0, 1.725, 0, 0.235, 0.25], [0, 1.735, 0, 0.235, 0.25], [0, 1.755, 0, 0.108, 0.125], [0, 1.83, 0.002, 0.088, 0.102], [0, 1.85, 0.002, 0.03, 0.034]], fine ? 18 : 11); // prettier-ignore
+  tube(57, SECOND, [[0, 1.715, 0.004, 0.1, 0.116], [0, 1.72, 0.004, 0.11, 0.126], [0, 1.76, 0.004, 0.108, 0.124], [0, 1.765, 0.004, 0.102, 0.118], [0, 1.82, 0.01, 0.078, 0.088], [0, 1.845, 0.014, 0.014, 0.016]], n); // prettier-ignore
+  tube(58, BOOT, [[-0.135, 1.03, -0.09, 0.02, 0.012], [-0.14, 0.99, -0.105, 0.045, 0.026], [-0.144, 0.92, -0.12, 0.056, 0.036], [-0.144, 0.88, -0.122, 0.044, 0.028], [-0.144, 0.87, -0.122, 0.01, 0.01]], 7); // prettier-ignore
+  tube(59, SECOND, [[0, 1.545, 0.012, 0.072, 0.078], [0, 1.55, 0.016, 0.094, 0.1], [0, 1.515, 0.02, 0.118, 0.118], [0, 1.47, 0.006, 0.176, 0.122], [0, 1.39, 0, 0.226, 0.136], [0, 1.385, 0, 0.18, 0.11]], n); // prettier-ignore
+  tube(59, SECOND, [[0, 1.55, 0.09, 0.06, 0.03], [0, 1.5, 0.13, 0.085, 0.05], [0, 1.4, 0.15, 0.05, 0.036], [0, 1.31, 0.15, 0.01, 0.01]], 7); // prettier-ignore
 }
 // What people wear who live outside, and one thing they carry. Each is a piece of its own, there for whoever has its bit in `wear` (WEAR below).
 function worn(tube, { P, N, S, I }, fine) {
@@ -712,7 +755,7 @@ function carried(P, S) {
             : [PART.foreL + R, PART.handL + R, r(0.93, 0.86, y)];
     else if (b === OWN.open || b === OWN.shut) q = [PART.foreR, PART.handR, r(0.93, 0.88, y)];
     else if (b === OWN.openL || b === OWN.shutL) q = [PART.foreL, PART.handL, r(0.93, 0.88, y)];
-    else if (b >= 40) q = [PART.head, 0, 0];
+    else if (b >= 40 && b < 50) q = [PART.head, 0, 0];
     else if (b === 23) q = [PART.foreL, 0, 0];
     else if (b === 9) q = [PART.head, PART.chest, S[i * 4 + 1] === SKIN ? r(1.53, 1.47, y) * 0.7 : 0];
     else
@@ -729,9 +772,9 @@ function carried(P, S) {
         0,
         0,
       ];
-    if (b === 22 || b === 31 || b === 32) {
+    if (b === 22 || b === 31 || b === 32 || b === 52 || b === 53 || b === 59) {
       // over the back it bends with it, at the shoulders with the arms, and what hangs lower goes with the legs
-      const leg = b === 22 ? r(1.0, 0.7, y) * (0.45 + 0.35 * r(0, 0.1, Math.abs(x))) : 0;
+      const leg = b === 22 || b === 52 ? r(1.0, 0.7, y) * (0.45 + 0.35 * r(0, 0.1, Math.abs(x))) : 0;
       q = leg
         ? [PART.hips, PART.thighL + R, leg]
         : y > 1.5
@@ -741,12 +784,23 @@ function carried(P, S) {
             : [PART.chest, PART.hips, r(1.25, 0.98, y)];
     }
     if (b === 33) q = [PART.hips, PART.thighL + R, r(0.97, 0.62, y) * r(0, 0.075, Math.abs(x)) * 0.92];
+    // a gown: from the hips to the thighs, and below the knee to the shins. glsl-folk.js holds it back from following every step.
+    if (b === 50 || (b === 51 && y < 0.97))
+      q =
+        y > 0.5
+          ? [PART.hips, PART.thighL + R, r(0.97, 0.62, y) * r(0, 0.06, Math.abs(x)) * 0.92]
+          : [PART.thighL + R, PART.shinL + R, r(0.5, 0.34, y) * 0.8];
+    else if (b === 51) q = [PART.hips, PART.chest, r(0.98, 1.32, y)];
+    if (b > 53 && b < 58) q = [PART.head, PART.chest, r(1.56, 1.44, y)];
+    if (b === 58) q = [PART.hips, PART.thighL, 0.3];
     if (b === 38) q = [y > 0.8 ? PART.foreL + R : PART.shinL + R, 0, 0];
     if (b === 21 && Math.abs(x) > 0.15 && y > 1.3) q = [PART.chest, PART.armL + R, 0.4];
     o.push(...q);
   }
   return o;
 }
+const NONE = [0, 0, 0, 0], // nobody in particular's clothes
+  SITS = 2 ** 18; // with the first number of `fit`, above what clothes.js has in it: how far they have sat down, in 7 steps
 const FEW = 10, // how many have fingers at once
   NEAR = 16; // metres
 export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4, mace: 5, drum: 6 },
@@ -818,7 +872,7 @@ export class Crowd {
       o = { max, n: 0, at: {}, shapes: dark ? [g, dark] : [g] },
       u = { ...this.uniforms },
       defines = { FOLKS: u.uFolk.value.length };
-    for (const k of ['aAt', 'aHow', 'aDo', 'aWho']) {
+    for (const k of ['aAt', 'aHow', 'aDo', 'aWho', 'aFit']) {
       o.at[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(
         THREE.DynamicDrawUsage,
       );
@@ -844,7 +898,7 @@ export class Crowd {
     stage.shade.add(o.shadow);
     return o;
   }
-  // list: [{ id, x, y, z, yaw, tall, build (0; -1 lean .. 1 stout), folk, tone, hood, stoop, work, sit, gear, look }]. dt in seconds. Returns nothing; what each is doing now is in `known`.
+  // list: [{ id, x, y, z, yaw, tall, build (0; -1 lean .. 1 stout), folk, tone, hood, stoop, work, sit, gear, look, fit (clothes.js) }]. dt in seconds. Returns nothing; what each is doing now is in `known`.
   show(list, dt) {
     const { eye } = this.stage;
     this.tick++;
@@ -872,7 +926,8 @@ export class Crowd {
           : this.rest;
       if (o.n >= o.max) continue;
       const n = o.n++,
-        { aAt: A, aHow: H, aDo: D, aWho: W } = o.at;
+        { aAt: A, aHow: H, aDo: D, aWho: W, aFit: F } = o.at,
+        fit = p.fit ?? NONE;
       let k = this.known.get(p.id);
       if (!k || Math.hypot(p.x - k.x, p.z - k.z) > 5)
         this.known.set(
@@ -923,6 +978,7 @@ export class Crowd {
         (p.id * 0.618) % 1,
       );
       W.setXYZW(n, p.folk, p.tone ?? 0.5, +(p.hood ?? 0), k.look);
+      F.setXYZW(n, fit[0] + Math.round(k.sit * 7) * SITS, fit[1], fit[2], fit[3]);
       k.row = n;
       k.pose = o.pose;
       k.p = p;
@@ -935,7 +991,20 @@ export class Crowd {
             k.mover.hands = (M, a, dt) => {
               const { mover: m } = k;
               k.has = holding(k.p, k.go * 1.35, m.busy > 0 ? '' : m.now, m.busy > 0 ? undefined : m.does);
-              const { eye } = this.stage;
+              const { eye } = this.stage,
+                sits = /^sitting/.test(m.now) ? 'seat' : m.now === 'sit-ground-idle' ? 'ground' : null;
+              if (sits || k.seat) {
+                const q = home(k.p.seat, k, k.p.tall ?? 1);
+                (k.seat ??= new Seated(k.p.id)).pose(
+                  M,
+                  a,
+                  dt,
+                  m.busy > 0 ? null : sits,
+                  q,
+                  () => q?.floor ?? 0,
+                );
+                k.busy.by1 = k.seat.by;
+              }
               k.busy.pose(M, a, dt, k.has, k.p, k, Math.hypot(k.x - eye.x, k.z - eye.z));
             };
             k.mover.second = (M, a, dt, out, o) => k.busy.second(M, a, dt, out, o, k.p, k.mover);
@@ -1079,7 +1148,7 @@ export class Throng {
     this.from = { value: new THREE.Vector3() };
     this.n = 0;
     const at = (this.at = {});
-    for (const k of ['aAt', 'aHow', 'aDo', 'aWho']) {
+    for (const k of ['aAt', 'aHow', 'aDo', 'aWho', 'aFit']) {
       at[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(
         THREE.DynamicDrawUsage,
       );
@@ -1109,7 +1178,7 @@ export class Throng {
     this.base = { x: eye.x, y: eye.y, z: eye.z };
   }
   // One more. clip: what they do; t: how many seconds into it.
-  add(x, y, z, yaw, tall, clip, t, folk, tone, hood, gear) {
+  add(x, y, z, yaw, tall, clip, t, folk, tone, hood, gear, fit = NONE) {
     const { at, base: b, n } = this;
     if (n >= this.max) return;
     const [first, rows, long] = this.table.at[clip] ?? this.table.at['idle-a'],
@@ -1118,6 +1187,7 @@ export class Throng {
     at.aHow.setXYZW(n, yaw, first + Math.floor((u - Math.floor(u)) * rows), 0, 0);
     at.aDo.setXYZW(n, 0, 0, gear, tone);
     at.aWho.setXYZW(n, folk, tone, hood, 0);
+    at.aFit.setXYZW(n, fit[0], fit[1], fit[2], fit[3]);
     this.n = n + 1;
   }
   end() {

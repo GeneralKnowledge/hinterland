@@ -9,6 +9,7 @@ import { Garden, CROPS, named } from 'base/garden.js';
 import { Leaf } from 'base/leaf.js';
 import { TOUCH } from 'base/stage.js';
 import { bearing } from 'base/world.js';
+import { standing, turn as harvest } from 'base/fieldwork.js';
 import { hash, smooth } from 'base/random.js';
 import { sites, turn, inside, BEDS, PEN } from './steading.js';
 import { road } from './outskirts.js';
@@ -23,8 +24,13 @@ const TAG = 924,
   FINE = [3, 4, 7, 2, 6, 12, 13], // what is bought
   D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
   many = (n, a) => `${n} ${a}${n === 1 ? '' : 's'}`,
-  WORK = ['Dig the strip', 'Weed the corn', 'Cut the corn'],
-  ACT = ['shovel-dig', 'fixing-kneeling', 'farm-harvest'];
+  LABEL = {
+    plough: ['Dig the strip', 'shovel-dig'],
+    sow: ['Sow the strip', 'farm-plantseed'],
+    weed: ['Weed the corn', 'fixing-kneeling'],
+    reap: ['Cut the corn', 'farm-harvest'],
+    glean: ['Gather what is left', 'pick-up'],
+  };
 export class Homesteads extends Part {
   constructor(g, { day, roads }) {
     super();
@@ -137,8 +143,8 @@ export class Homesteads extends Part {
         'green ' + o.id,
         o,
         0,
-        f > 0.68 && f < 0.98 ? 'cut' : '',
-        () => commons(o, { cut: f > 0.68 && f < 0.98 }, g.sample),
+        harvest(day) + (f > 0.68 && f < 0.88 ? 'cut' : ''),
+        () => commons(o, { cut: f > 0.68 && f < 0.88, day }, g.sample),
         75,
       );
       for (const p of o.plots) {
@@ -238,13 +244,15 @@ export class Homesteads extends Part {
     let p = this.folk.get(who.id);
     if (!p) {
       const r = q => hash(who.id, q, 1671);
-      p = { id: who.id, name: who.name, job: 'farmer', home: null, health: 1, bold: 0.15 + 0.6 * r(1), grudge: {}, parents: [], r: r(2) }; // prettier-ignore
+      p = { id: who.id, name: who.name, sex: who.sex, job: 'farmer', home: null, health: 1, bold: 0.15 + 0.6 * r(1), grudge: {}, parents: [], r: r(2) }; // prettier-ignore
       this.folk.set(who.id, p);
       if (this.folk.size > 500) this.folk.clear();
     }
     p.at = { o, h, who };
     p.folk = this.roads.trade.s.nodes[o.id].side;
     p.born = -this.life.age(who);
+    p.house = h.folk[0]?.id ?? who.id;
+    p.rank = h.has.includes('clothes') ? 0.7 : 0.3;
     const l = h.has.includes('clothes') ? FINE : PLAIN;
     p.dye = l[Math.floor(p.r * l.length)];
     return p;
@@ -344,11 +352,12 @@ export class Homesteads extends Part {
               b = (st.x - o.x - f.x) * f.s + (st.z - o.z - f.z) * f.c;
             return Math.abs(a) < f.w && Math.abs(b) < f.d;
           }),
-          k = Math.min(2, Math.floor(season(day) * 4));
-        if (f && (!job.at || Math.hypot(job.at[0] - st.x, job.at[1] - st.z) > 2.2))
-          out.push({ d: 2.2, label: `${WORK[k]} (${job.n} of ${job.want})`, stay: true, act: () => {
+          a = f && (st.x - o.x - f.x) * f.c - (st.z - o.z - f.z) * f.s,
+          k = f && LABEL[standing(o, f, day).find(q => Math.abs(q.u - a) <= q.wide / 2)?.work];
+        if (k && (!job.at || Math.hypot(job.at[0] - st.x, job.at[1] - st.z) > 2.2))
+          out.push({ d: 2.2, label: `${k[0]} (${job.n} of ${job.want})`, stay: true, act: () => {
             job.at = [st.x, st.z];
-            g.one.play(ACT[k], {});
+            g.one.play(k[1], {});
             this.#did(job);
           } }); // prettier-ignore
       }
@@ -512,7 +521,7 @@ export class Homesteads extends Part {
         act('Ask if there is work', () => {
           const beds = h.beds.filter(b => b.c && (b.g >= 1 || !b.w)).length,
             field = !beds || o.estate;
-          if (field && (!o.fields.length || season(life.s.day) > 0.72)) return again('Not now, with the ground like this. Come back in spring.'); // prettier-ignore
+          if (field && !o.fields.some(f => standing(o, f, life.s.day).some(q => q.work && q.work !== 'glean'))) return again('There is nothing to do out there just now. Come back in a week or two.'); // prettier-ignore
           life.s.job = {
             site: o.id,
             i: h.i,
@@ -522,7 +531,7 @@ export class Homesteads extends Part {
             field,
             day: life.s.day,
           };
-          again(field ? `There is always work. ${o.estate ? `The big fields, out there: ${said.lord(A)} pays by the day.` : 'Our strip, out there. You will see the others.'} Do six stretches of it and come back to me.` : `Look behind the house. Pick what is ripe and weed the rest, ${many(life.s.job.want, 'bed')}, and come back to me.`); // prettier-ignore
+          again(field ? `There is work. ${o.estate ? `The big fields, out there: ${said.lord(A)} pays by the day.` : 'Our strip, out there. You will see the others.'} Do six stretches of it and come back to me.` : `Look behind the house. Pick what is ripe and weed the rest, ${many(life.s.job.want, 'bed')}, and come back to me.`); // prettier-ignore
         });
       else if (job.n < job.want)
         l.push({ text: `You are working for ${job.who}: ${job.n} of ${job.want} done.` });

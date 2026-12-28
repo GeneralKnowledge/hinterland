@@ -4,16 +4,12 @@
 import { GEAR } from 'base/crowd.js';
 import { hash, lerp } from 'base/random.js';
 import { BEDS, PEN, inside, turn } from '../steading.js';
+import { task, WORK } from 'base/fieldwork.js';
 import { season } from './life.js';
-import { WELL } from './look.js';
+import { WELL, BENCHES } from './look.js';
 
 const WALK = 1.25,
-  D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
-  FIELDWORK = [
-    ['shovel-dig', 'farm-plantseed'], // spring
-    ['farm-watering', 'fixing-kneeling'],
-    ['farm-harvest', 'farm-harvest'],
-  ];
+  D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const door = p => turn(p, (p.seed - 0.5) * p.w * 0.35, -p.d / 2 - 0.5),
   front = p => turn(p, 0, -Math.max(p.d / 2 + 2.6, Math.hypot(p.w, p.d) / 2 + 0.9));
 // The way from one place to another without going through anybody's house or garden: round the house's own corner, and round other homesteads.
@@ -97,9 +93,19 @@ export class Days {
       f = season(date),
       l = [],
       at = door(p),
-      green = (x, z) => turn(o, x, z),
+      green = (x, z) => [o.x + x, o.z + z], // what stands there is not turned with the place (commons() in look.js)
       add = (t, q, on, more = {}) => l.push({ t, p: q, on, ...more }),
-      face = (q, x, z) => Math.atan2(q[0] - x, q[1] - z);
+      face = (q, x, z) => Math.atan2(q[0] - x, q[1] - z),
+      // round the fire on the green: two on each bench, everybody else on the ground in between
+      round = n => {
+        const i = n % 16,
+          a = BENCHES[(i >> 1) % 4] + (i < 8 ? 0 : 0.785 + (i & 1 ? 0.2 : -0.2)),
+          u = i < 8 ? (i & 1 ? 0.36 : -0.36) : 0;
+        return {
+          p: green(Math.sin(a) * 2.7 + Math.cos(a) * u, Math.cos(a) * 2.7 - Math.sin(a) * u),
+          sits: { yaw: a, ...(i < 8 ? { seat: 'bench' } : { act: 'sit-ground-idle' }) },
+        };
+      };
     add(-1, at, p, { in: true });
     if (h.built < 1) {
       // everybody who can puts up the house
@@ -116,7 +122,7 @@ export class Days {
         const a = r(i) * 6.283,
           d = 3.5 + 4.5 * r(20 + i),
           q = r(40 + i) < 0.7 ? [green(Math.sin(a) * d, Math.cos(a) * d), null] : [turn(p, PEN.x - PEN.w / 2 - 0.8, PEN.z - 1 + 2 * r(60 + i)), p]; // prettier-ignore
-        add(0.05 + i * 0.05 + 0.02 * r(60 + i), ...q, { act: ['idle-subtle', 'kneel', 'idle-listening', 'sitting-idle'][Math.floor(4 * r(80 + i))], fast: r(90 + i) < 0.5 }); // prettier-ignore
+        add(0.05 + i * 0.05 + 0.02 * r(60 + i), ...q, { act: ['idle-subtle', 'kneel', 'idle-listening', 'sit-ground-idle'][Math.floor(4 * r(80 + i))], fast: r(90 + i) < 0.5 }); // prettier-ignore
       }
     } else if (farms.sells(h, date) && this.seller(h) === who && o.way.length > 2) {
       const end = o.way.at(-1),
@@ -132,7 +138,6 @@ export class Days {
       const beds = h.beds.slice(0, h.few ?? 9),
         n = 11,
         old_ = age > 62,
-        q = Math.min(2, Math.floor(f * 4)),
         fields = o.fields;
       for (let i = 0; i < n; i++) {
         const t = 0.02 + 0.055 * i + 0.022 * r(i),
@@ -141,20 +146,21 @@ export class Days {
         let done = false;
         const noon = i === 5;
         if (noon) {
-          const a = r(30) * 6.283,
-            w = green(Math.sin(a) * 2.75, Math.cos(a) * 2.75);
-          add(t, w, null, { act: 'sitting-idle', yaw: face(w, o.x, o.z) });
+          const q = round(who.id + Math.floor(3 * r(30)));
+          add(t, q.p, null, { ...q.sits, act: q.sits.act ?? 'sitting-idle' });
           continue;
         }
         if (!winter && !old_ && fields.length && v < (o.estate ? 0.72 : 0.42)) {
-          // a family's strips lie side by side; whoever works for the landlord works all over the field
+          // wherever the season has something to do
           const F = fields[(o.estate ? Math.floor(3 * r(100 + (i >> 1))) : h.i) % fields.length],
-            m = F.strips ? Math.floor((2 * F.w) / F.strips) : 0,
-            u = m ? ((h.i % m) + 0.5) * F.strips - F.w : (r(120 + i) - 0.5) * 1.8 * F.w,
+            job = task(o, F, date, r(120 + i)),
+            u = job ? job.u + (r(130 + i) - 0.5) * (job.wide - 1.4) : 0,
             z = (r(140 + i) - 0.5) * 1.8 * F.d,
             w = [o.x + F.x + u * F.c + z * F.s, o.z + F.z - u * F.s + z * F.c];
-          add(t, w, null, { act: FIELDWORK[q][i % 2], yaw: F.yaw + (r(160 + i) < 0.5 ? 0 : Math.PI), gear: q === 1 ? GEAR.none : GEAR.tool }); // prettier-ignore
-          done = true;
+          if (job) {
+            add(t, w, null, { act: WORK[job.work][i % WORK[job.work].length], yaw: F.yaw + (r(160 + i) < 0.5 ? 0 : Math.PI), gear: ['weed', 'glean'].includes(job.work) ? GEAR.none : GEAR.tool }); // prettier-ignore
+            done = true;
+          }
         } else if (v < 0.78 && !winter) {
           const k = Math.floor(r(180 + i) * beds.length),
             b = beds[k],
@@ -171,18 +177,17 @@ export class Days {
           { act: 'interact', yaw: face(w, ...green(...WELL)), gear: GEAR.basket },
           { act: 'chop-wood', yaw: face(w, ...green(-4.6, 3.4)), gear: GEAR.tool },
           { act: 'farm-watering', yaw: p.yaw - Math.PI / 2 },
-          { act: old_ ? 'sitting-idle' : 'idle-foldarms', yaw: p.yaw },
+          { act: old_ ? 'sit-ground-idle' : 'idle-foldarms', yaw: p.yaw },
           { act: winter ? 'chop-wood' : 'interact', yaw: p.yaw - Math.PI / 2, gear: GEAR.tool },
         ][z]); // prettier-ignore
       }
     }
     // the evening on the green, for as long as it is warm
     if (l.at(-1).t < 0.66 && f < 0.8) {
-      const a = ((who.id * 0.618) % 1) * 6.283,
-        q = green(Math.sin(a) * 2.8, Math.cos(a) * 2.8);
-      add(0.655 + 0.012 * r(300), q, null, {
-        act: r(301) < 0.3 ? 'sitting-talking' : 'sitting-idle',
-        yaw: face(q, o.x, o.z),
+      const q = round(who.id);
+      add(0.655 + 0.012 * r(300), q.p, null, {
+        ...q.sits,
+        act: q.sits.act ?? (r(301) < 0.3 ? 'sitting-talking' : 'sitting-idle'),
       });
     }
     add(0.725 + 0.03 * r(302), at, p, { in: true });
@@ -223,6 +228,6 @@ export class Days {
       };
     }
     if (s.in) return null;
-    return { x: s.p[0], z: s.p[1], yaw: s.yaw ?? 0, act: s.act, gear: s.act?.startsWith('farm') || s.gear === GEAR.basket ? GEAR.none : (s.gear ?? GEAR.none), market: s.way && 2 }; // prettier-ignore
+    return { x: s.p[0], z: s.p[1], yaw: s.yaw ?? 0, act: s.act, seat: s.seat, gear: s.act?.startsWith('farm') || s.gear === GEAR.basket ? GEAR.none : (s.gear ?? GEAR.none), market: s.way && 2 }; // prettier-ignore
   }
 }

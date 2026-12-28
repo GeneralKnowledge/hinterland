@@ -144,7 +144,7 @@ export class Said {
         s.shop.price > 1.2 ? 'Yes, it costs more. So does the grain. Shout at the granary.' : 'A penny a loaf. It was a penny a loaf for my mother.',
       ); // prettier-ignore
     else if (h.trade === 'porter' || h.trade === 'labourer')
-      l.push('One stands by the gate at first light and tries to look strong.', 'Two pence a sack. Down there it is a sack, up here it is two sacks.', 'They took the one with the hammer today. I should buy a hammer.'); // prettier-ignore
+      l.push(...(h.turned ? [`I was ${CALL[street.event(h.turned)?.what] ?? 'something else'} once. Nobody needs another one.`] : []), 'One stands by the gate at first light and tries to look strong.', 'Two pence a sack. Down there it is a sack, up here it is two sacks.', 'They took the one with the hammer today. I should buy a hammer.'); // prettier-ignore
     else if (h.trade === 'guard')
       l.push(
         'By day I look at strangers, by night at cats.',
@@ -161,8 +161,8 @@ export class Said {
     if (rank === 'key') l.push('This door is mine. Nobody can put me out of it but me.');
     if (rank === 'tenant' && lord)
       l.push(`The house is ${lord.name}’s. The nails I put in it are ${lord.name}’s now, too.`);
-    const e = [...s.log].reverse().find(e => ['put out', 'lost the house', 'bought their door', 'has a door again', 'died', 'sold their door', 'fined'].includes(e.kind) && s.d - e.day < 24 && e.by !== p.id && e.to !== p.id); // prettier-ignore
-    if (e) l.push({ 'lost the house': `${this.name(e.by)}’s house is gone. ${e.what === 'fire' ? 'One hearth, and half the lane carried buckets.' : 'One day there is a wall there and one day there is not.'}`, 'put out': `${this.name(e.to)} has been put out. ${this.name(e.by)} had the door off the hinges by noon.`, 'bought their door': `${this.name(e.by)} has a door of their own now. We are very happy for them. Very.`, 'has a door again': `${this.name(e.by)} has a room again, after all that.`, died: `${this.name(e.who)} died. ${e.what === 'illness' ? 'It was the fever.' : 'Just like that.'}`, 'sold their door': `${this.name(e.by)} sold the house and still lives in it. As a tenant!`, fined: `They took ${this.name(e.by)}’s stall away, for a table with a cloth on it.` }[e.kind]); // prettier-ignore
+    const e = [...s.log].reverse().find(e => ['put out', 'lost the house', 'bought their door', 'has a door again', 'died', 'sold their door', 'fined', 'went away', 'took other work'].includes(e.kind) && s.d - e.day < 24 && e.by !== p.id && e.to !== p.id); // prettier-ignore
+    if (e) l.push({ 'lost the house': `${this.name(e.by)}’s house is gone. ${e.what === 'fire' ? 'One hearth, and half the lane carried buckets.' : 'One day there is a wall there and one day there is not.'}`, 'put out': `${this.name(e.to)} has been put out. ${this.name(e.by)} had the door off the hinges by noon.`, 'bought their door': `${this.name(e.by)} has a door of their own now. We are very happy for them. Very.`, 'has a door again': `${this.name(e.by)} has a room again, after all that.`, died: `${this.name(e.who)} died. ${e.what === 'illness' ? 'It was the fever.' : 'Just like that.'}`, 'sold their door': `${this.name(e.by)} sold the house and still lives in it. As a tenant!`, fined: `They took ${this.name(e.by)}’s stall away, for a table with a cloth on it.`, 'went away': `${e.name ?? 'Somebody'} has gone, with the whole family. There was nothing to do here that anybody pays for.`, 'took other work': `${this.name(e.by)} carries stones at the wall now. The old work did not feed them.` }[e.kind]); // prettier-ignore
     if (!l.length)
       l.push(
         'One gets by.',

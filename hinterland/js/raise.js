@@ -359,9 +359,9 @@ export function raise(b, f, h, near) {
         ? { mat: h.reused ? OLD : STONE, seed: q(1), course: h.reused ? 0.4 : 0 }
         : wall,
     small = h.kind !== 'house' && h.kind !== 'court',
-    worn = 0.75 - 0.55 * h.means, // how much of it has been mended
     y0 = h.kind === 'court' ? LIFT : 0, // a court lies higher than the street
     H = h.kind === 'lean' || h.kind === 'shed' ? 1.9 + 0.4 * q(4) : 2.25 + 0.3 * q(4) + 0.65 * h.means,
+    worn = 0.75 - 0.55 * h.means, // how much of it has been mended
     raw = h.stage !== undefined && h.stage < 1,
     // floors put on later: boards, or mud between posts, never quite above what they stand on
     added = { mat: q(60) < 0.55 ? WOOD : DAUB, seed: q(61), course: 0 },
@@ -541,7 +541,7 @@ export function raise(b, f, h, near) {
           for (let k = 0; k < 1 + 2 * Q(3); k++) nailed(f, p, e, s, max(0.7, min(L - 0.7, u + 0.2 * k)), v + 0.21 * k, 1 + 0.4 * Q(7 + k), 0.19, 0.16 * (Q(10 + k) - 0.5), 0.03 + 0.01 * k, Q(4 + k)); // prettier-ignore
       }
       // somebody was afraid that this wall would come down
-      if (!l && air > 2.6 && h.floors > 1 && L > 2.5 && d === null && Q(8) < 0.45 * worn)
+      if (!l && !y0 && air > 2.6 && h.floors > 1 && L > 2.5 && d === null && Q(8) < 0.45 * worn)
         for (const k of [0.3, 0.72]) {
           const g = mix(p, e, k + 0.06 * (Q(9) - 0.5));
           prop(f, [g[0] + s[0] * 1.05, 0, g[1] + s[1] * 1.05], [g[0] + s[0] * 0.03, 2.3 + 0.3 * Q(5), g[1] + s[1] * 0.03], 0.07); // prettier-ignore

@@ -96,6 +96,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Carts, gangs, garrisons, rulers, wars | `base/trade.js`, one `Trade` for the whole map | the same (`hit`, `settle`, `plunder`, `fell`) |
 | People who live in the wild: which bands there are, what they have come to believe and do | `base/bands.js` (`trade.bands`, saved in `trade.s.bands`) | the same (`of`, `takeIn`, `leaves`) |
 | Their fires as someone finds them, and living as one of them (`st.savage`) | `js/wild.js`; the course of a night in `js/gathering.js` | asks `g.wild`: `best`, `cards`, `direct` (for films); `g.village.wild()` may hand over cards of its own |
+| Milk and cheese of a homestead, and its household work: washing days, the line, the dairy, churning, spinning | `js/homesteads/dairy.js` (numbers, in `h.milk` and `h.cheese`), `js/homesteads/chores.js` (who does it when, and how it looks at that hour) | `days.js` asks `morning` and `chore`; the farm people's milking should follow `milk(o, h, day)` |
 | The homesteads: which families there are, their gardens, stores and coin, and a plot the traveller rents | `js/homesteads.js`, with `js/homesteads/life.js` | asks `g.farms`: `has`, `take`, `give`, `pens` |
 | The households of the two streets in `LIVED` (Meridian inside the first gate, the middle of Hartholm's grown quarter): who they are, whose door it is, work, coin, debts, what is ordered, sold and thrown into the gutter | `js/street/rules.js`, for `js/city.js` | asks `g.cities[n].street`: `owner(i)` for a door's number, `street.houses`; changes it only through its methods (`struck`, `sell`, `give`, `takes`, `brings`) |
 | The stores of a city's tavern, brewhouse, smithy and stable, and every load on its way to them; who owes whom at the dice | `base/workshops.js` and `base/tavern.js`, one `Works` for each city in `base/trade.js` (`trade.works`) | asks `city.places.works`: `wants`, `send`, `arrive`, `bring`, `buy`, `sell`; `own = true` if somebody else carries everything |
@@ -131,8 +132,13 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   Each night everybody's next day is laid out as stretches of place and time, then it takes its course: the baker bakes what porters carried from
   the granary, hawkers sell what he baked, the raker rakes when the street's chest can pay. Every other day there is a market; on the day the
   wall-penny is counted no stall may stand before noon, and while the city musters or mourns none at all. Whoever is seven weeks behind with the rent sits
-  by the gate, and says how it came to that. `rules.js` is plain numbers, `said.js` words, `look.js` what is seen besides people, `street.js` the joints to the city.
-  Another street is one more line in `LIVED` in `js/city.js`. The second is the middle street of Hartholm's grown quarter with the alleys off it, some 55 to 70
+  by the gate, and says how it came to that. `rules.js` is plain numbers, `pack.js` how they are saved, `said.js` words, `look.js` what is seen besides people, `street.js` the joints to the city.
+  Whoever is behind with the rent though fit to work turns to other work once a week (`#work()`), or the household leaves; there is one raker, and the baker bakes
+  what was sold the day before. So about one family in twenty is without a door, and each of them can say why.
+  What they wear follows from trade, rank and household (`base/clothes.js`), and what they carry is held as `base/uses.js` says. Early in the morning porters with
+  nothing to do take over loads for the tavern, the smithy and the stable from the city's own carriers (`places.wants()`), each with a donkey (`hauls()` in
+  `street.js`, drawn by `js/haulage.js`); what they leave, the carriers bring as before. Where `fabric.open().squares` names little squares, the stalls stand there.
+  Another street is one more line in `LIVED` in `js/city.js`. The second is the middle street of Hartholm's grown quarter with the alleys off it, some 75 to 100
   doors. There houses come and go: `moved()` tells the rules which, and whoever lost theirs is out on the street with the reason. The other way round
   `tells(i)` is what `quarter.owner` asks: too many heads get a floor more, a trade a shed, a rich owner pulls the house down for a better one, and a
   house nobody has lived in for twelve days is given up.

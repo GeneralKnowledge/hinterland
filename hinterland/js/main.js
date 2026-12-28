@@ -164,7 +164,7 @@ join(g, going(g));
 join(g, { places: stops(g) });
 join(g, menu(g));
 join(g, having(g));
-join(g, { inn: inn(g) });
+join(g, { inn: inn(g), stables: { pens: () => g.cities.flatMap(c => c.places.pens()) } }); // the stalls are filled by whoever keeps the animals
 join(g, pages(g));
 join(g, { life: new Life(g) });
 news(g);

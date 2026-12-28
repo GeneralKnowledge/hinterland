@@ -76,7 +76,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Carts, gangs, garrisons, rulers, wars | `base/trade.js`, one `Trade` for the whole map | the same (`hit`, `settle`, `plunder`, `fell`) |
 | The homesteads: which families there are, their gardens, stores and coin, and a plot the traveller rents | `js/homesteads.js`, with `js/homesteads/life.js` | asks `g.farms`: `has`, `take`, `give`, `pens` |
 | The stores of a city's tavern, brewhouse, smithy and stable, and every load on its way to them; who owes whom at the dice | `base/workshops.js` and `base/tavern.js`, one `Works` for each city in `base/trade.js` (`trade.works`) | asks `city.places.works`: `wants`, `send`, `arrive`, `bring`, `buy`, `sell`; `own = true` if somebody else carries everything |
-| Where those buildings stand, who is in them at what hour, the fights in the tavern | `js/places.js`, one `Places` for each city (`city.places`); the counter and the dice, `js/game/inn.js` | asks `city.places`: `inside`, `front`, `pens`, `gossip` |
+| Where those buildings stand, who is in them at what hour, the fights in the tavern | `js/places.js`, one `Places` for each city (`city.places`); the counter and the dice, `js/game/inn.js` | asks `city.places`: `inside`, `front`, `gossip`; and `g.stables.pens()` for every stall of both cities |
 | What must never be forgotten | `base/ledger.js` (`st.book`) | `note()` |
 
 `js/lands.js` has to be loaded before any of the four games: it is the first import in `main.js`.

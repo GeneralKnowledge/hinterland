@@ -458,6 +458,7 @@ export function shape(moved = false, far = false, fine = false) {
     ],
     9,
   );
+  const plain = I.length; // what only the wild wear comes last, and is left out of the draw while nobody there has any of it
   if (moved && !far) worn(tube, { P, N, S, I }, fine);
   const g = new THREE.InstancedBufferGeometry(),
     a = (d, k) => new THREE.BufferAttribute(new Float32Array(d), k);
@@ -465,6 +466,7 @@ export function shape(moved = false, far = false, fine = false) {
   g.setAttribute('normal', a(N, 3));
   g.setAttribute('aSkin', a(S, 4));
   g.setIndex(I);
+  g.userData.plain = plain;
   if (moved) g.setAttribute('aTwo', a(carried(P, S), 3));
   return g;
 }
@@ -755,6 +757,7 @@ export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4,
   },
   // `hood` for somebody who has lived outside: bare arms, wild hair, and what they have painted themselves with, if anything.
   WILD = { none: 5, ash: 6, clay: 7, red: 8, blue: 9 };
+const FURS = ~(WEAR.helmet | WEAR.plates | WEAR.shield); // whatever is not armour
 // What the one with this number puts on out there, so that no two look alike: { wear, tall, build }. sign: the animal they all hold to, or null; first: whoever
 // leads them. Everything follows from the number, so it is the same every time.
 export function guise(id, { sign = null, skins = 1, first = false } = {}) {
@@ -838,6 +841,7 @@ export class Crowd {
     this.n = this.rest.n = 0;
     this.base = { x: eye.x, y: eye.y, z: eye.z };
     let close = 0;
+    const wild = list.some(p => p.gear === GEAR.drum || (p.wear ?? 0) & FURS);
     if (this.few) {
       // how near one must be to have a face: as near as leaves room for all who do
       this.few.n = 0;
@@ -924,7 +928,10 @@ export class Crowd {
       this.n++;
     }
     for (const o of this.few ? [this.rest, this.few] : [this.rest]) {
-      for (const s of o.shapes) s.instanceCount = o.n;
+      for (const s of o.shapes) {
+        s.instanceCount = o.n;
+        s.setDrawRange(0, wild ? Infinity : s.userData.plain);
+      }
       o.mesh.visible = o.shadow.visible = o.n > 0;
       for (const k in o.at) o.at[k].needsUpdate = true;
       if (this.moves) o.poses.needsUpdate = true;

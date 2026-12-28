@@ -158,6 +158,8 @@ export class Village {
         partner: wed ? id(wed) : null,
         parents: L.kin.parents(p).map(id),
         house: house[L.home(p)],
+        dye: L.job(p) ? undefined : (house[L.home(p)] * 5 + 3) % 16, // a household wears one colour; whoever has a post, that of the place
+        hood: +(id(p) % 4 === 0),
         ill: !!r.ill,
       };
     if (r.ill) o.health = Math.min(was?.health ?? 1, 0.5);
@@ -183,14 +185,14 @@ export class Village {
       if (!host || h === to || b.place(to) !== b.place(h) || this.calls.has(host)) continue;
       const at = 0.35 + 0.17 * ((+who.slice(1) * 0.618) % 1),
         house = L.rest.house[b.place(to)][to];
-      for (const x of [who, host]) this.calls.set(x, { at, house });
+      for (const x of [who, host]) this.calls.set(x, { at, house, side: x === who ? 1 : -1 });
     }
   }
   #abouts(p, day) {
     const { L, b } = this,
       t = day - Math.floor(day),
       c = this.calls?.get(p);
-    if (c && t > c.at && t < c.at + 0.075) return { doing: 'visiting', to: c.house };
+    if (c && t > c.at && t < c.at + 0.075) return { doing: 'visiting', to: c.house, side: c.side };
     if (t < 0.05 || t > 0.58 || (t > 0.29 && t < 0.34) || !b.is(p) || L.age(p) < 13 || L.job(p)) return null;
     const h = L.home(p),
       { trade } = b.get(h);

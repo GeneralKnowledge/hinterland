@@ -1,7 +1,7 @@
 // The two great cities as they lie on the ground: their plan (base/townplan.js), what fills it (base/townfill.js), how high every place in them is,
 // and the ways through them as one net. map.js founds them, because it knows the land; everybody else asks here where something is:
 // cities.meridian.place('armoury'). Everything is in metres from the middle of a city, x to the east and z to the south.
-import { smooth } from 'base/random.js';
+import { lerp, smooth } from 'base/random.js';
 import { TownPlan, along, beside, long } from 'base/townplan.js';
 import { TownFill, HALF } from 'base/townfill.js';
 
@@ -60,6 +60,7 @@ export class Site {
         );
       };
     this.plan = new TownPlan(at.id, SEED, { ...KNOWN[at.id], land: wide });
+    this.#stream();
     // every height once
     const n = (this.n = 2 * Math.ceil((EDGE + 6) / STEP) + 1),
       h = (this.high = new Float32Array(n * n)),
@@ -70,9 +71,95 @@ export class Site {
       for (let i = 0; i < n; i++) {
         const x = (i - half) * STEP,
           z = (j - half) * STEP;
-        h[j * n + i] = this.plan.ground(x, z);
+        h[j * n + i] = this.#dug(x, z, this.plan.ground(x, z));
         o[j * n + i] = this.plan.inside(x, z) ? 0 : beside(loop, x, z)[0];
       }
+    this.bridges = this.brook ? this.#bridges() : [];
+  }
+  // Water runs down all the way. Where the hills would have it otherwise it has cut deeper. brook: { pts, at (metres along it), y (of the water) at each, half,
+  // ends: the pool it comes up in and the one where it goes into the ground, some way outside the walls }
+  #stream() {
+    const { river } = this.plan;
+    if (!river || river.dry) return;
+    const L = long(river.pts),
+      rows = [];
+    for (let s = 0; s <= L; s += 4) {
+      const [x, z] = along(river.pts, s);
+      if (max(abs(x), abs(z)) < EDGE - 44) rows.push([x, z, this.plan.ground(x, z)]);
+    }
+    const mean = l => l.reduce((t, r) => t + r[2], 0) / l.length;
+    if (mean(rows.slice(0, 12)) < mean(rows.slice(-12))) rows.reverse();
+    let y = 1e9;
+    for (const r of rows) r[3] = y = min(y - 0.002, r[2] + 0.45);
+    const half = river.wide / 2,
+      pool = (r, w) => ({ x: r[0], z: r[1], y: r[3], r: w });
+    this.brook = {
+      pts: rows.map(r => [r[0], r[1]]),
+      y: rows.map(r => r[3]),
+      half,
+      ends: [pool(rows[0], half + 2.5), pool(rows.at(-1), half + 8)],
+    };
+  }
+  #dug(x, z, h) {
+    if (!this.brook) return h;
+    const w = this.water(x, z, 9);
+    if (w === null) return h;
+    const { half, pts, ends } = this.brook;
+    let d = beside(pts, x, z)[0] - half;
+    for (const e of ends) d = min(d, hypot(x - e.x, z - e.z) - e.r);
+    return d > 0
+      ? lerp(max(w + 0.95 * smooth(0.1, 2.2, d), min(h, w + 0.95 + 0.6 * d)), h, smooth(4, 9, d))
+      : min(h, w - 0.2 - 0.6 * smooth(0, -1.8, d));
+  }
+  // How high the water stands there, or null. by: how far beside it one still wants to know.
+  water(x, z, by = 0.4) {
+    if (!this.brook) return null;
+    const { pts, y, half, ends } = this.brook;
+    for (const e of ends) if (hypot(x - e.x, z - e.z) < e.r + by) return e.y;
+    const [d, s] = beside(pts, x, z);
+    if (d > half + by) return null;
+    let l = 0,
+      i = 1;
+    for (; i < pts.length - 1; i++) {
+      const e = hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (l + e >= s) break;
+      l += e;
+    }
+    return y[i];
+  }
+  // Wherever a way crosses the water: { a, b: where it leaves one bank and comes to the other, top: how high the deck is, half, kind }
+  #bridges() {
+    const l = [];
+    for (const w of this.plan.ways) {
+      const L = long(w.pts);
+      let from = null;
+      for (let s = 0; s <= L; s += 0.5) {
+        const [x, z] = along(w.pts, s),
+          wet = this.water(x, z, 2.2) !== null;
+        if (wet && from === null) from = s;
+        if (from !== null && (!wet || s + 0.5 > L)) {
+          const a = along(w.pts, max(0, from - 0.5)),
+            b = along(w.pts, s);
+          if (s - from > 1.5 && (l.every(q => hypot(q.a[0] - a[0], q.a[1] - a[1]) > 3 || hypot(q.b[0] - b[0], q.b[1] - b[1]) > 3)))
+            l.push({ a: [a[0], a[1]], b: [b[0], b[1]], top: max(this.y(...a), this.y(...b)) + 0.3, half: HALF[w.kind], kind: w.kind }); // prettier-ignore
+          from = null;
+        }
+      }
+    }
+    return l;
+  }
+  // How high one walks there: over the bridges, and on the ground everywhere else.
+  floor(x, z) {
+    const y = this.y(x, z);
+    for (const { a, b, top, half } of this.bridges) {
+      const dx = b[0] - a[0],
+        dz = b[1] - a[1],
+        l = hypot(dx, dz),
+        t = ((x - a[0]) * dx + (z - a[1]) * dz) / l;
+      if (t < -1.8 || t > l + 1.8 || abs((x - a[0]) * dz - (z - a[1]) * dx) / l > half + 0.3) continue;
+      return max(y, top + 0.05 - 0.44 * max(0, -t, t - l)); // up to the deck, along it and down again (base/spans.js)
+    }
+    return y;
   }
   #read(l, x, z) {
     const { n } = this,
@@ -99,6 +186,10 @@ export class Site {
     const r = max(abs(x), abs(z));
     if (r > EDGE) return 0;
     return (1 - smooth(8, 85, this.outside(x, z))) * (1 - smooth(EDGE - 40, EDGE, r));
+  }
+  // How far from the middle its edge is, where it is furthest.
+  get most() {
+    return (this.far ??= max(...this.plan.line.map(p => hypot(...p))));
   }
   get fill() {
     return (this.filled ??= new TownFill(this.plan));

@@ -66,6 +66,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `ledger.js` | What a world never forgets: deeds, felled trees, buildings and whose they are |
 | `trade.js` | Farms, towns and cities that feed each other, robbers, guards, bounties, rulers, wars. No drawing in it |
 | `jobs.js` | What people of those towns do about their own troubles: they go after stolen goods, for bread, for medicine, or to ask for guards, with nobody's help. Off until a game's net says `jobs: true` |
+| `needs.js`, `folk.js` | What every place is short of, with prices that follow it, and who asks a stranger for it; a few people in each, what they have at home, what they hide, who knows of it, and what they do when nobody is looking, by need, chance, risk and whose it is. A new good is one line in `GOODS`. Off until a game's net says `needs: true` |
 | `standing.js` | What great powers make of the player, and of the player's friends |
 | `works.js` | Things built by hand, in stages: fire, cabin, farm, house, bridge; and camps, wrecks and stumps |
 | `felling.js` | Cutting trees down; needs a `Grove` with `stands` |

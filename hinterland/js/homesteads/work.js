@@ -8,7 +8,7 @@ import { oven } from 'base/oldways.js';
 import { stacks } from 'base/fieldwork.js';
 import { hash } from 'base/random.js';
 import { turn } from '../steading.js';
-import { spots, way } from './spots.js';
+import { spots, stand, way } from './spots.js';
 
 const soft = { solid: false };
 // changes when anything here does
@@ -107,7 +107,9 @@ export function trodden(o, homes) {
   const patch = (k, p, r) => p && l.push([k, [[p[0] - 1.7, p[1]], [p[0] + 1.7, p[1]]], 1, r]); // prettier-ignore
   patch('threshing', s.middle, 1.7);
   patch('baking', s.oven, 0.4);
-  patch('washed', s.washing, 1.6);
-  patch('milked', s.dairy, 1.4);
+  // further apart than two points of a path may be without becoming one, for a way ends in the middle of these
+  const along = (k, p, r) => p && l.push([k, [stand(p, [-2.4, 0]), stand(p, [2.4, 0])], 1, r]);
+  along('washed', s.washing, 1.5);
+  along('milked', s.dairy, 1.6);
   return l;
 }

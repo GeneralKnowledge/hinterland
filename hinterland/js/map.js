@@ -12,7 +12,7 @@ import { gateX as sandX, gateZ as sandZ, mine as realmAt, realm, SIZE as REALM }
 import { gateX as woodX, gateZ as woodZ, mine as shireAt, shire, SIZE as SHIRE } from 'weald/js/shire.js';
 import { spots } from 'valley/js/folk.js';
 import { shares, reach, bend, LAKE, RING, CITIES, rise, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
-import { lived, L as lone, ask } from './lone.js';
+import { lived, pond, L as lone, ask } from './lone.js';
 import { stood, G as stead } from './steading.js';
 
 // out.hue: above 0 how thick the wood is; below 0 there is sand, all of it from -1 on, and beyond that how red it is.
@@ -387,6 +387,7 @@ export function sample(x, z, T = clock.T) {
   if (w0 > 0) {
     h = lived(x, z, h);
     if (lone.worn > 0 && rock > -0.05) rock = lerp(rock, 0.24, lone.worn);
+    if (lone.wet > 0) rock = Math.min(rock, -lone.wet);
     if (out.hue > 0) out.hue *= 1 - lone.clear;
   }
   h = stood(x, z, h);
@@ -437,6 +438,7 @@ function home1(o, x, z, y, g) {
   if (g < 2) return stood(x, z, y);
   y = lived(x, z, y);
   if (lone.worn > 0 && o.rock > -0.05) o.rock = lerp(o.rock, 0.24, lone.worn);
+  if (lone.wet > 0) o.rock = Math.min(o.rock, -lone.wet);
   if (lone.clear > 0 && o.hue > 0) o.hue *= 1 - lone.clear;
   y = stood(x, z, y);
   o.rock = feet(x, z, o.rock);
@@ -474,6 +476,6 @@ export function water(x, z) {
     if (d < LAKE.r + 45) return LAKE.y;
     return verdure.water(x, z);
   }
-  if (w[WEALD] > 0.99) return weald.water(x, z);
+  if (w[WEALD] > 0.99) return pond(x, z) ?? weald.water(x, z);
   return -Infinity;
 }

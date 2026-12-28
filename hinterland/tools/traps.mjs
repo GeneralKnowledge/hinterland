@@ -135,7 +135,11 @@ await part('a fish trap', () => {
   run(20);
   const t = g.roads.works.near.find(o => o.kind === 'creel' && o.by === 'you'),
     food = st.bag.food;
-  for (let d = 0; d < 5 && !Object.keys(t.got ?? {}).length; d++) later(1); // some days nothing goes in
+  // some days nothing goes in, and some nights an otter is there first
+  for (let d = 0; d < 12 && !Object.keys(t.got ?? {}).length; d++) {
+    if (t.stage === 'robbed') hand(/again$/)?.act();
+    later(1);
+  }
   if (!hand(/^Lift/))
     return {
       ok: false,

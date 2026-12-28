@@ -4,6 +4,7 @@
 import { hash, rng } from 'base/random.js';
 import { bare, out as dune } from 'base/dunes.js';
 import { route } from 'base/lanes.js';
+import { settle, households } from 'base/worth.js';
 import { wind, around } from 'base/winding.js';
 import { origin, fits, holds } from 'base/where.js';
 
@@ -271,25 +272,48 @@ export function realm(i, j) {
         m = Math.max(m, Math.abs(h(u + a, v + b) - h(u, v)));
       return m;
     };
-  // places: the flattest spots, well apart
-  const spots = [];
+  // Places: nobody has said where. There were ways across the sand first, round the dunes, and people stayed where the ways meet, on level ground, and
+  // where a well needn't be dug deep. Water stands at much the same height under all of it, so that is wherever the land lies low.
+  const gates = [gateX(i, j), gateX(i + 1, j), gateZ(i, j), gateZ(i, j + 1)],
+    ways = [route(H, N, CELL, X, Z, gates[0], gates[1]), route(H, N, CELL, X, Z, gates[2], gates[3])],
+    grid = (x, z) => h(Math.round((x - X) / CELL), Math.round((z - Z) / CELL)),
+    under = (u, v) => {
+      let low = 1e9;
+      for (let a = -5; a <= 5; a += 5) for (let b = -5; b <= 5; b += 5) low = Math.min(low, h(u + a, v + b));
+      return low;
+    },
+    spots = [];
   for (let v = 6; v <= N - 6; v += 1)
-    for (let u = 6; u <= N - 6; u += 1)
-      spots.push([steep(u, v) + 5 * r() + (first ? Math.hypot(u - 16, v - 16) * 0.2 : 0), u, v]);
-  spots.sort((a, b) => a[0] - b[0]);
+    for (let u = 6; u <= N - 6; u += 1) {
+      const s = steep(u, v),
+        luck = 0.6 * r() - 0.03 * s - (first ? Math.hypot(u - 16, v - 16) * 0.03 : 0);
+      spots.push([X + u * CELL, Z + v * CELL, s > 34 ? luck - 3 : luck]);
+    }
   const want = first ? 6 : 4 + Math.floor(3 * r()),
-    places = [];
-  for (const [s, u, v] of spots) {
-    if (places.length >= want) break;
-    if (s > 34 && places.length > 2) break;
-    const x = X + u * CELL + 30 * (r() - 0.5),
-      z = Z + v * CELL + 30 * (r() - 0.5);
-    if (places.every(p => Math.hypot(p.x - x, p.z - z) > 640)) places.push({ x, z });
-  }
+    places = settle(
+      want,
+      spots,
+      {
+        height: grid,
+        wet: () => 0,
+        water: (x, z) => {
+          const u = Math.round((x - X) / CELL),
+            v = Math.round((z - Z) / CELL);
+          return 45 + 14 * (h(u, v) - under(u, v)); // as long a way as it is to dig
+        },
+        ways,
+      },
+      { r: 50, apart: 680, good: -1, cares: { fork: 1.6 } },
+    ).map(({ x, z, why, from }) => ({
+      x: x + 30 * (r() - 0.5),
+      z: z + 30 * (r() - 0.5),
+      why,
+      from,
+    }));
   while (places.length < 3) {
     const x = X + (0.25 + 0.5 * r()) * SIZE,
       z = Z + (0.25 + 0.5 * r()) * SIZE;
-    if (places.every(p => Math.hypot(p.x - x, p.z - z) > 500)) places.push({ x, z });
+    if (places.every(p => Math.hypot(p.x - x, p.z - z) > 500)) places.push({ x, z, why: {}, from: [] });
   }
   // who: people always, and then whoever else has ended up here. The first realm has one of each.
   const sorts = first
@@ -372,6 +396,7 @@ export function realm(i, j) {
           ? word(r, 2, f.tongue)
           : pick(r, PLACE[0]) + ' ' + cap(pick(r, PLACE[1]));
     p.R = s === 'old' ? 34 : 46;
+    p.plots = s === 'old' ? 3 : households(p.why, 4, 13, hash(i - I0, j - J0, 330 + k)); // so many houses the place has a living for
     const human = !s || s === 'human' || s === 'zealot';
     p.fields = human ? 1 + Math.floor(3 * r()) : 0;
     set.places[p.id] = {
@@ -383,19 +408,18 @@ export function realm(i, j) {
           ? 3 + Math.floor(3 * r())
           : s === 'machine'
             ? 8 + Math.floor(6 * r())
-            : 11 + Math.floor(9 * r())
+            : Math.round(1.6 * p.plots) + Math.floor(4 * r())
         : 0,
       soil: k === 0 ? 0.95 : 0.5 + 0.45 * r(),
       woods: 0.45 + 0.4 * r(),
       herbs: 0.3 + 0.6 * r(),
       fields: 5 + p.fields * 3,
-      room: s === 'old' ? 6 : 22,
+      room: s === 'old' ? 6 : Math.max(15, 2.4 * p.plots),
       forge: s === 'machine' ? 1 : 0.35,
     };
   });
   // roads: the shortest net that joins everybody, one loop more, and a way out on every side
-  const gates = [gateX(i, j), gateX(i + 1, j), gateZ(i, j), gateZ(i, j + 1)],
-    lines = [],
+  const lines = [],
     D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
     join = (a, b, use) => {
       const way = route(H, N, CELL, X, Z, a, b);

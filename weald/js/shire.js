@@ -2,6 +2,7 @@
 // and what is left of those who were here before. All of it comes from the square's own numbers, so the forest has no edge.
 import { hash, rng, noise, smooth, lerp } from 'base/random.js';
 import { route } from 'base/lanes.js';
+import { settle, households } from 'base/worth.js';
 import { wind, around } from 'base/winding.js';
 import { origin, fits, holds, where } from 'base/where.js';
 
@@ -601,30 +602,48 @@ export function shire(i, j) {
         m = Math.max(m, Math.abs(at(H, u + a, v + b) - at(H, u, v)));
       return m;
     };
-  const spots = [];
+  // Nobody has said where a village is to be. There were ways through the wood first, from one side to the other round the hills, and people
+  // stayed where it was good to stay: where the ways meet, by a brook, on level ground, near a lake with fish in it.
+  const gates = [gateX(i, j), gateX(i + 1, j), gateZ(i, j), gateZ(i, j + 1)],
+    ways = [route(H, N, CELL, X, Z, gates[0], gates[1]), route(H, N, CELL, X, Z, gates[2], gates[3])],
+    grid = A => (x, z) => {
+      const u = Math.max(0, Math.min(N - 0.001, (x - X) / CELL)),
+        v = Math.max(0, Math.min(N - 0.001, (z - Z) / CELL)),
+        a = Math.floor(u),
+        b = Math.floor(v);
+      return lerp(
+        lerp(at(A, a, b), at(A, a + 1, b), u - a),
+        lerp(at(A, a, b + 1), at(A, a + 1, b + 1), u - a),
+        v - b,
+      );
+    },
+    spots = [];
   for (let v = 6; v <= N - 6; v++)
     for (let u = 6; u <= N - 6; u++)
-      if (at(W, u, v) > 85)
-        spots.push([
-          steep(u, v) +
-            4 * r() +
-            (at(W, u, v) > 200 ? 3 : 0) +
-            (first ? Math.hypot(u - 16, v - 16) * 0.3 : 0) +
-            (ashore(X + u * CELL, Z + v * CELL, 125) ? 0 : 1e3),
-          u,
-          v,
-        ]);
-  spots.sort((a, b) => a[0] - b[0]);
+      if (at(W, u, v) > 85) {
+        const x = X + u * CELL,
+          z = Z + v * CELL,
+          luck = 0.5 * r() - 0.03 * steep(u, v) - (first ? Math.hypot(u - 16, v - 16) * 0.04 : 0);
+        if (ashore(x, z, 125)) spots.push([x, z, luck]);
+      }
   const want = first ? 4 : 2 + Math.floor(2.6 * r()),
-    places = [];
-  for (const [, u, v] of spots) {
-    if (places.length >= want) break;
-    const p = { x: X + u * CELL, z: Z + v * CELL };
-    if (places.every(q => D(p, q) > 720)) places.push(p);
-  }
+    shore = (x, z) => (lake ? Math.max(0, Math.hypot(x - lake.x, z - lake.z) - lake.r) : Infinity),
+    brooks = grid(W),
+    places = settle(
+      want,
+      spots,
+      {
+        height: grid(H),
+        wet: () => 0, // what is wet all year looks for its place after they have (fenOf), and never near them
+        water: (x, z) => Math.min(brooks(x, z), shore(x, z)),
+        ways,
+        near: lake ? [{ x: lake.x, z: lake.z, gives: 'fish' }] : [],
+      },
+      { r: 48, apart: 720, cares: { fork: 1.8 } },
+    ).map(({ x, z, why, from }) => ({ x, z, why, from }));
   while (places.length < 2) {
     const p = { x: X + (0.25 + 0.5 * r()) * SIZE, z: Z + (0.25 + 0.5 * r()) * SIZE };
-    if (places.every(q => D(p, q) > 600) && ashore(p.x, p.z, 125)) places.push(p);
+    if (places.every(q => D(p, q) > 600) && ashore(p.x, p.z, 125)) places.push({ ...p, why: {}, from: [] });
   }
   if (lake)
     for (let v = 0; v <= N; v++)
@@ -678,6 +697,7 @@ export function shire(i, j) {
     p.y = mild(p.x, p.z, 45);
     p.name = pick(r, NEAR) + pick(r, END);
     p.R = 42;
+    p.plots = households(p.why, 3, 11, hash(i - I0, j - J0, 330 + k)); // so many houses the place has a living for
     p.folk = !first && k && r() < 0.18 && k !== held ? undefined : ids[k];
     p.side = r() < 0.5 ? 1 : -1;
     const s = folks[p.folk]?.sort,
@@ -701,17 +721,16 @@ export function shire(i, j) {
       name: p.name,
       at: [p.x, p.z],
       folk: p.folk,
-      people: p.folk ? 9 + Math.floor(8 * r()) + (k === held ? 7 : 0) : 0,
+      people: p.folk ? Math.round(1.6 * p.plots) + Math.floor(3 * r()) + (k === held ? 7 : 0) : 0,
       soil: s === 'free' ? 0.95 : 0.55 + 0.35 * r(),
       woods: 1,
       herbs: s === 'wood' ? 1 : 0.6,
       fields: 4 + n * 2.5,
-      room: k === held ? 26 : 20,
+      room: Math.max(k === held ? 26 : 14, 2.4 * p.plots),
       forge: s === 'hold' ? 0.8 : 0.3,
     };
   });
-  const gates = [gateX(i, j), gateX(i + 1, j), gateZ(i, j), gateZ(i, j + 1)],
-    lines = [],
+  const lines = [],
     join = (a, b, use) => {
       const way = route(H, N, CELL, X, Z, a, b);
       lines.push({ a, b, way, use });

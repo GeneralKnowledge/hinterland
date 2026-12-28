@@ -55,7 +55,7 @@ export function town(p, world, sort) {
     }),
   };
   h.spots = [{ x: 0, z: 0, r: 6 }];
-  layOut(h, road, 13);
+  layOut(h, road, p.plots ?? 13);
   const w = 6.283 * hash(Math.round(p.x), Math.round(p.z), 703);
   h.well = { x: 7.1 * Math.cos(w), z: 7.1 * Math.sin(w) };
   if (sort === 'old') {

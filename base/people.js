@@ -1,5 +1,6 @@
 // The people of a world as someone walking through sees them: where each one is this moment and what they are at. The world
 // (base/world.js) says who they are, where they live, what work they do and who is on the road. This only gives it a body.
+import { task } from './fieldwork.js';
 import { Crowd, GEAR, WEAR } from './crowd.js';
 import { colours } from './homes.js';
 import { hash, smooth } from './random.js';
@@ -77,10 +78,19 @@ export class People {
         if (!h.fields.length) return [h.store.x + 3, h.store.z, 1];
         const f = h.fields[p.id % h.fields.length],
           g = h.fields.filter(q => q.used),
-          q = g.length ? g[p.id % g.length] : f,
-          u = (r(2) - 0.5) * 1.7 * q.w,
+          q = g.length ? g[(p.id + (k >> 2)) % g.length] : f,
+          job = task(h, q, h.world?.day ?? 0, r(4)),
+          u = job ? job.u + (r(2) - 0.5) * (job.wide - 1.2) : (r(2) - 0.5) * 1.7 * q.w,
           v = (r(3) - 0.5) * 1.7 * q.d;
-        return [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c, 1];
+        if (!job)
+          return [
+            h.store.x + 3 * Math.sin(a),
+            h.store.z + 3 * Math.cos(a),
+            1,
+            [h.store.x, h.store.z],
+            'thresh',
+          ]; // nothing to do out there
+        return [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c, 1, null, job.work];
       }
       case 'woodcutter': {
         if (k % 3 === 0) return [h.pile.x + 1.6, h.pile.z + (r(2) - 0.5) * 2, 1];
@@ -211,6 +221,7 @@ export class People {
       sit: u >= 1 ? L[1] : 0,
       gear: L[2],
       doing: now,
+      task: B[4],
     };
   }
   // On the way to where their people go at night, or back from it; nobody sees them while they are there.

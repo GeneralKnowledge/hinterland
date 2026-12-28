@@ -5,6 +5,7 @@ import { colours } from './homes.js';
 import { outfit, sexOf } from './clothes.js';
 import { hunt } from './pack.js';
 import { hash, smooth } from './random.js';
+import { cartAt, LEADS, LONG } from './carts.js';
 import { talk } from './talk.js';
 import { Brawl, through, rings } from './brawl.js';
 import { sweep, aimed } from './solid.js';
@@ -61,12 +62,14 @@ export class People {
       fits: new Map(),
       heard: new Map(),
       said: new Map(),
+      donkeys: null, // (party) => whether a donkey pulls its cart, in a game that draws donkeys
     });
     this.crowd = new Crowd(stage, {
       max,
       uFolk: homes.U.uFolk,
       uFire: homes.U.uFire,
       uBounce: homes.U.uBounce,
+      mat: homes.mat,
     });
     this.brawls = this.crowd.moves ? new Brawl(this) : null;
   }
@@ -355,7 +358,9 @@ export class People {
           cz = w.z + fx * side * 7;
         }
         if (camp) camps.push({ x: cx, y: up(cx, cz), z: cz });
-        const cart = ['trade', 'aid', 'founding', 'mend'].includes(c.kind);
+        const cart = ['trade', 'aid', 'founding', 'mend'].includes(c.kind),
+          rig = cart && carts.length < 10 ? {} : null,
+          donkey = !!rig && !!this.donkeys?.(c);
         c.who.forEach((id, i) => {
           const p = s.people[id];
           if (!p) return;
@@ -370,8 +375,8 @@ export class People {
               doing: 'camp',
             });
           }
-          const back = i * 1.7 + (cart && i > 0 ? 2.4 : 0),
-            out = (i % 2 ? 0.55 : -0.35) + 0.8 * side,
+          const back = i * 1.7 + (cart && i > 0 ? 2.4 : 0) + (donkey ? (i ? LONG : 0.35) : 0),
+            out = (i % 2 ? 0.55 : -0.35) + 0.8 * side + (donkey && !i ? LEADS : 0),
             armed = c.kind === 'raid' || c.kind === 'war' || c.kind === 'patrol' || c.kind === 'band';
           add(world, p, {
             x: w.x - fx * back - fz * out,
@@ -381,12 +386,13 @@ export class People {
             gear: armed || p.job === 'guard' ? GEAR.spear : cart && i === 0 ? GEAR.none : GEAR.pack,
             party: c,
             doing: c.kind,
+            hauls: i === 0 && !donkey ? rig : null, // the hands are on its shafts, where no donkey is between them
           });
         });
-        if (cart && carts.length < 10) {
-          const x = camp ? cx + 2.6 : w.x - fx * 1.6 - fz * (-0.35 + 0.8 * side),
-            z = camp ? cz + 1 : w.z - fz * 1.6 + fx * (-0.35 + 0.8 * side);
-          carts.push({ x, z, y: up(x, z), yaw: w.yaw });
+        if (rig) {
+          const out = -0.35 + 0.8 * side,
+            stands = camp ? { x: cx + 2.6, z: cz + 1 } : null;
+          carts.push(Object.assign(rig, cartAt(`${world.set.name ?? ''} cart ${c.id}`, w, out, up, { donkey, camp: stands }))); // prettier-ignore
         }
       }
     }
@@ -515,6 +521,7 @@ export class People {
   }
   // Everyone near who is on the side of whoever was struck: some come at the one who did it, the others run.
   alarm(world, folk, x, z, r = 32) {
+    if (world.calm?.(x, z)) return; // nobody minds, here
     for (const o of this.list)
       if (o.world === world && o.p.folk === folk && !o.dead && Math.hypot(o.x - x, o.z - z) < r)
         this.rouse(o);
@@ -613,12 +620,21 @@ export class People {
     if (!solid) return null;
     const dx = (who.x - st.x) / (d || 1),
       dz = (who.z - st.z) / (d || 1),
+      [x, y, z] = solid.head,
       hit = solid.blow(
-        aimed(sweep(this.crowd.moves, name, long), st, yaw, {
-          x: who.x,
-          y: Math.max(who.y + 0.12, Math.min(who.y + high * (who.tall ?? 1), solid.high - 0.07)),
-          z: who.z,
-        }),
+        aimed(
+          sweep(this.crowd.moves, name, long),
+          st,
+          yaw,
+          // at the head: at wherever that is now, for they sway and lean, and a shoulder is close by
+          high > 1.5
+            ? { x, y, z }
+            : {
+                x: who.x,
+                y: Math.max(who.y + 0.12, Math.min(who.y + high * (who.tall ?? 1), solid.high - 0.07)),
+                z: who.z,
+              },
+        ),
       ) ?? {
         part: 'chest',
         side: 0,
@@ -928,7 +944,7 @@ export class People {
     }
     if (this.now === who.id && !who.party && !who.fray) {
       who.work = 0;
-      who.yaw = who.sit ? who.yaw : Math.atan2(-(st.x - who.x), -(st.z - who.z));
+      who.yaw = who.sit || who.seat ? who.yaw : Math.atan2(-(st.x - who.x), -(st.z - who.z));
       who.look = 0;
     }
   }

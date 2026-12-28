@@ -5,7 +5,7 @@ import { stops as ergStops } from 'desert/js/visit.js';
 import { stops as realmStops } from 'ashlar/js/visit.js';
 import { stops as shireStops } from 'weald/js/visit.js';
 import { realm, SIZE as REALM } from 'ashlar/js/realm.js';
-import { shire, SIZE as SHIRE } from 'weald/js/shire.js';
+import { shire, fen, fensNear, SIZE as SHIRE } from 'weald/js/shire.js';
 import { sites, river, middle, SIDE } from 'valley/js/land.js';
 import { setting, homes as villages } from 'valley/js/folk.js';
 import { mouth, head } from 'valley/js/hollow.js';
@@ -107,6 +107,20 @@ export function stops(g) {
         ['The lake, where the roads part', START],
         ['The lads, on the south shore', () => facing(87.8, 2347, 85, 2334, -0.02)],
         ["A fisherman's hut", lone('fish', o => o.lake.id === 'lake', 2.4, 15)],
+        [
+          'A marsh',
+          () => {
+            const d = f => Math.hypot(f.x - LAKE.x, f.z - LAKE.z),
+              f = fensNear(LAKE.x, LAKE.z, 9000).sort((a, b) => d(a) - d(b))[0];
+            if (!f) return START();
+            // on the shore, where the pool is nearest
+            const [p] = f.pools,
+              a = Math.atan2(p.x - f.x, p.z - f.z);
+            let r = 0;
+            while (r < f.r * 2 && fen(p.x + Math.sin(a) * r, p.z + Math.cos(a) * r).e < f.r) r += 0.5;
+            return facing(p.x + Math.sin(a) * r, p.z + Math.cos(a) * r, p.x, p.z, -0.06);
+          },
+        ],
         ['The storm circle', () => facing(RING.x - 74, RING.z - 22, RING.x, RING.z, 0.16)],
         [
           'The storm circle, in the middle',
@@ -144,6 +158,13 @@ export function stops(g) {
             [`${c.title}, the market`, 'market'],
             [`${c.title}, before the ruler`, 'seat'],
             [`${c.title}, the armoury`, 'armoury'],
+            ...(c.street ? [[`${c.title}, the street inside the gate`, 'street']] : []),
+            [`${c.title}, the tavern`, 'tavern'],
+            [`${c.title}, inside the tavern`, 'in tavern'],
+            [`${c.title}, the smithy`, 'smithy'],
+            [`${c.title}, inside the smithy`, 'in smithy'],
+            [`${c.title}, the stable`, 'stable'],
+            [`${c.title}, inside the stable`, 'in stable'],
           ].map(([n, k]) => [n, () => c.front(k)]),
         ),
         ['Where somebody needs help', () => errands.go() ?? START()],
@@ -166,6 +187,7 @@ export function stops(g) {
           ['A town that pays well for grain', 'dear'],
           ["Somebody who can't bear a neighbour", 'spite'],
           ['Somebody who has lost a key', 'key'],
+          ['Somebody whose animal has got out', 'stray'],
         ].map(([n, k]) => [n, () => errands.go('needs', k)]),
         ...[
           ['The empty armoury: the captain', 'captain'],
@@ -224,6 +246,8 @@ export function stops(g) {
         ...cult.stops([S.X + SHIRE / 2, S.Z + SHIRE / 2]),
         ['A lake in the forest', lone('fish', o => o.lake.id !== 'lake', 2.4, 15)],
         ["A hunter's cabin", lone('hunt', o => o.trail, 0.5, 11, -0.04)],
+        ['A windmill', lone('mill', () => true, 0.5, 17, 0.12)],
+        ['Charcoal burners', lone('coal', () => true, 0.4, 13, -0.04)],
         ["The healer's hut", lone('heal', () => true, 0.35, 12, -0.04)],
         ['Where there are deer', () => deer({ x: S.X + SHIRE / 2, z: S.Z + SHIRE / 2, yaw: 0, pitch: 0 })],
         [
@@ -292,11 +316,13 @@ export function scenes({ st, body, skies, weather, visit, crowd, update, settle,
   });
   return [
     scene('By the lake', LAKES, 'lake', 0.12),
+    scene('A marsh', LAKES, 'marsh', 0.2),
     scene('Forest into sand', LAKES, 'Forest', 0.2),
     scene('The storm circle', LAKES, 'storm circle', 0.2),
     scene('Before the gate of Meridian', CITY, 'Meridian, before the gate', 0.2),
     scene('The market of Meridian', CITY, 'Meridian, the market', 0.2),
     scene('The market of Hartholm', CITY, 'Hartholm, the market', 0.75),
+    scene('In the tavern of an evening', CITY, 'Hartholm, inside the tavern', 0.6),
     scene('Among the homesteads', CITY, 'Homesteads by the road', 0.12),
     scene('Under the aqueduct', VALE, 'aqueduct', 0.16),
     scene('The great fall', VALE, 'great fall', 0.14),

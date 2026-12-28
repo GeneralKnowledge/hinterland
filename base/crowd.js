@@ -6,6 +6,9 @@ import { STUFF, head, locks, hand } from './anatomy.js';
 import { Mover, PART, PARTS, poses } from './moves.js';
 import { Solid, BOARD, moved } from './solid.js';
 import { hash } from './random.js';
+import { USES } from './uses.js';
+import { Held } from './held.js';
+import { AtWork, holding } from './atwork.js';
 const CLOTH = 0,
   HOSE = 1,
   SKIN = 2,
@@ -24,7 +27,7 @@ const CLOTH = 0,
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 
 // What the ready-made heads and hands (anatomy.js) are of, in these numbers; and the numbers of the pieces of which everybody has some: a cut of hair or a hood,
-// a beard or none, a right hand that is open or closed round something. glsl-folk.js decides who has which.
+// a beard or none, hands that are open or closed round something. glsl-folk.js decides who has which.
 const OF = {
     [STUFF.skin]: SKIN,
     [STUFF.hair]: HAIR,
@@ -33,7 +36,7 @@ const OF = {
     [STUFF.lips]: LIPS,
     [STUFF.mouth]: IRIS,
   },
-  OWN = { short: 40, long: 41, bald: 42, stubble: 43, full: 44, open: 45, shut: 46 },
+  OWN = { short: 40, long: 41, bald: 42, stubble: 43, full: 44, open: 45, shut: 46, openL: 47, shutL: 48 },
   FACE = [0, 1.655, -0.012],
   WRIST = [0.23, 0.9, 0];
 
@@ -145,8 +148,9 @@ export function shape(moved = false, far = false, fine = false) {
       [s * 0.23, 0.92, 0, 0.04, 0.042],
     ]);
     if (fine) {
-      piece(s > 0 ? OWN.open : 7, hand(s), [s * WRIST[0], WRIST[1], WRIST[2]]);
-      if (s > 0) piece(OWN.shut, hand(s, 1), WRIST);
+      const at = [s * WRIST[0], WRIST[1], WRIST[2]];
+      piece(s > 0 ? OWN.open : OWN.openL, hand(s), at);
+      piece(s > 0 ? OWN.shut : OWN.shutL, hand(s, 0.92), at);
     } else
       tube(
         7 + o,
@@ -749,6 +753,7 @@ function carried(P, S) {
             ? [PART.armL + R, PART.foreL + R, r(1.2, 1.06, y)]
             : [PART.foreL + R, PART.handL + R, r(0.93, 0.86, y)];
     else if (b === OWN.open || b === OWN.shut) q = [PART.foreR, PART.handR, r(0.93, 0.88, y)];
+    else if (b === OWN.openL || b === OWN.shutL) q = [PART.foreL, PART.handL, r(0.93, 0.88, y)];
     else if (b >= 40 && b < 50) q = [PART.head, 0, 0];
     else if (b === 23) q = [PART.foreL, 0, 0];
     else if (b === 9) q = [PART.head, PART.chest, S[i * 4 + 1] === SKIN ? r(1.53, 1.47, y) * 0.7 : 0];
@@ -834,14 +839,19 @@ export function guise(id, { sign = null, skins = 1, first = false } = {}) {
   return { wear, tall: 0.9 + 0.2 * h(10), build: h(11) + h(12) - 0.7 };
 }
 export class Crowd {
-  // uFolk: { value: [colour of each people] }; uFire: { value: Vector4 }, the nearest fire and how strong it is.
+  // uFolk: { value: [colour of each people] }; uFire: { value: Vector4 }, the nearest fire and how strong it is. mat: what things made with a Mason
+  // are drawn with. With it (and stage.moves) people really hold their tools, baskets and buckets (uses.js); without, these are part of the body's shape.
   constructor(
     stage,
-    { max = 64, uFolk, uFire, uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) } },
+    { max = 64, uFolk, uFire, uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) }, mat },
   ) {
     this.stage = stage;
     this.max = max;
     this.moves = stage.moves;
+    if (mat && this.moves) {
+      this.held = new Held(stage, mat, max * 2);
+      this.moves.uses = USES;
+    }
     this.from = { value: new THREE.Vector3() };
     this.known = new Map();
     this.n = 0;
@@ -892,6 +902,7 @@ export class Crowd {
     const { eye } = this.stage;
     this.tick++;
     this.n = this.rest.n = 0;
+    this.held?.begin();
     this.base = { x: eye.x, y: eye.y, z: eye.z };
     let close = 0;
     const wild = list.some(p => p.gear === GEAR.drum || (p.wear ?? 0) & FURS);
@@ -956,7 +967,7 @@ export class Crowd {
       k.sit += (p.sit * still - k.sit) * e(3);
       k.look += (Math.max(-1.1, Math.min(1.1, p.look ?? 0)) - k.look) * e(4);
       A.setXYZW(n, k.x - eye.x, k.y - eye.y, k.z - eye.z, tall);
-      H.setXYZW(n, k.yaw, k.ph, k.go, this.moves ? (p.build ?? 0) : (p.stoop ?? 0));
+      H.setXYZW(n, k.yaw, this.moves ? 0 : k.ph, k.go, this.moves ? (p.build ?? 0) : (p.stoop ?? 0));
       D.setXYZW(
         n,
         k.work,
@@ -970,18 +981,27 @@ export class Crowd {
       k.row = n;
       k.pose = o.pose;
       k.p = p;
-      if (this.moves)
-        (k.mover ??= new Mover(p.id)).show(
-          this.moves,
-          p,
-          k.go * 1.35 * tall,
-          dt,
-          this.stage.U.uTime.value,
-          o.pose,
-          n * PARTS * 8,
-        );
+      if (this.moves) {
+        const { held } = this;
+        if (!k.mover) {
+          k.mover = new Mover(p.id);
+          if (held) {
+            k.busy = new AtWork(p.id);
+            k.mover.hands = (M, a, dt) => {
+              const { mover: m } = k;
+              k.has = holding(k.p, k.go * 1.35, m.busy > 0 ? '' : m.now, m.busy > 0 ? undefined : m.does);
+              const { eye } = this.stage;
+              k.busy.pose(M, a, dt, k.has, k.p, k, Math.hypot(k.x - eye.x, k.z - eye.z));
+            };
+            k.mover.second = (M, a, dt, out, o) => k.busy.second(M, a, dt, out, o, k.p, k.mover);
+          }
+        }
+        k.mover.show(this.moves, p, k.go * 1.35 * tall, dt, this.stage.U.uTime.value, o.pose, n * PARTS * 8);
+        if (held) this.#things(k, tall, D, H, n);
+      }
       this.n++;
     }
+    this.held?.end();
     for (const o of this.few ? [this.rest, this.few] : [this.rest]) {
       for (const s of o.shapes) {
         s.instanceCount = o.n;
@@ -993,6 +1013,27 @@ export class Crowd {
     }
     if (this.tick % 240 === 0)
       for (const [id, k] of this.known) if (k.seen < this.tick - 200) this.known.delete(id);
+  }
+  // What somebody holds, out in the world; and it is then no longer part of their body's shape.
+  #things(k, tall, D, H, n) {
+    const { busy: B, p } = k,
+      c = Math.cos(k.yaw) * tall,
+      s = Math.sin(k.yaw) * tall,
+      way = v => [c * v[0] + s * v[2], v[1] * tall, c * v[2] - s * v[0]];
+    for (const { thing, T, open } of B.list) {
+      const at = way(T.at);
+      this.held.add(
+        thing,
+        { at: [k.x + at[0], k.y + at[1], k.z + at[2]], X: way(T.X), Y: way(T.Y), Z: way(T.Z) },
+        1,
+        open,
+      );
+    }
+    let gear = D.getZ(n);
+    // a hoe or a basket that is held for real, or was put away for now
+    if (k.has && k.sit <= 0.5 && (p.gear === GEAR.tool || p.gear === GEAR.basket)) gear += -1 - p.gear;
+    D.setZ(n, gear);
+    H.setY(n, (B.shut[0] ? 1 : 0) + (B.shut[1] ? 2 : 0)); // which hands are closed
   }
   // Somebody as something that can be hit, as they were drawn last; null for whoever is not drawn, or has no pose of their own.
   solid(id) {

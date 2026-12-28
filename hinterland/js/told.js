@@ -27,6 +27,8 @@ export function told(e, name, when) {
           ? `you robbed a cart belonging to ${to}.`
           : `a cart ${e.node ? `from ${name(e.node)} ` : ''}was robbed${e.dead > 0 ? `, and ${e.dead} died` : ''}.`,
       );
+    case 'tavern fight':
+      return up(`${e.who} and ${e.of} fought in the tavern in ${name(e.node)}, ${{ debt: `over ${e.n} coin`, cheat: 'over the dice', grudge: 'as they do', beer: 'over nothing' }[e.what]}.`); // prettier-ignore
     case 'fight':
       return up(`${by} fought ${to}${e.dead ? ` and ${e.dead} died` : ''}.`);
     case 'gathered':

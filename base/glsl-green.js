@@ -16,8 +16,14 @@ vec3 leafLight(vec3 alb,vec3 n,vec3 V,float sun,float ao,float thin){
   return c+alb*(am*.52+uLightCol*vec3(.060,.080,.026)*max(uLight.y,.05))*ao+alb*flash(n)*ao;
 }`;
 
+// How high the roof over a place is (base/roofs.js), or far below everything. rel: from the eye.
+const ROOF = /* glsl */ `
+uniform highp sampler2D uRoof;uniform vec4 uRoofAt;
+float roofOver(vec2 rel){vec2 q=(uCam.xz-uRoofAt.xy+rel)*uRoofAt.z;if(uRoofAt.w<1.||min(q.x,q.y)<0.||max(q.x,q.y)>=uRoofAt.w)return -1e6;return texelFetch(uRoof,ivec2(q),0).r;}
+`;
 export const turfF = /* glsl */ `
 ${FRAG}
+${ROOF}
 uniform vec4 uTurf; // plants drawn on top this far out; snow line; how wet everything is; how far the crops are: 0 bare, 1 green, above 1 ripe
 varying vec3 vP;
 void main(){
@@ -51,6 +57,8 @@ void main(){
   float dug=smoothstep(.05,.13,bare1)*(1.-smoothstep(.27,.36,bare1))*smoothstep(.72,.9,n.y);
   if(dug>0.){float path=smoothstep(.17,.21,bare1);vec3 e=mix(vec3(.095,.066,.040),vec3(.185,.140,.090),n2.x*.5+n3.x*.5)*(.65+.7*g4.x);
     vec3 crop=uTurf.w<1.?mix(vec3(.060,.110,.026),vec3(.115,.150,.040),n2.y):mix(vec3(.30,.225,.075),vec3(.42,.32,.12),n2.y);alb=mix(alb,mix(mix(e,crop,min(uTurf.w,1.)*.8*smoothstep(12.,60.,d)+min(uTurf.w,1.)*.15),e*1.25,path),dug);shadeW*=1.-dug;}
+  // trodden earth where a roof keeps the rain off
+  if(d<20.&&roofOver(rel)>-1e5){alb=mix(vec3(.090,.064,.040),vec3(.165,.122,.078),n2.x*.5+n3.x*.5)*(.65+.7*g4.x);shadeW=0.;}
   // living rock, seen from whichever side it faces, with green on its ledges
   float cover=max(smoothstep(.22,.55,bare1+(n2.x-.5)*.35),smoothstep(.70,.52,n.y+(n1.x-.5)*.16));vec3 nr=n;
   float snow=smoothstep(uTurf.y,uTurf.y+260.,y+(n1.x-.5)*160.)*smoothstep(.52,.74,n.y);cover=max(cover,smoothstep(uTurf.y-260.,uTurf.y,y+(n0.x-.5)*240.));
@@ -89,6 +97,7 @@ void main(){
 export const coverV = /* glsl */ `
 ${COMMON}
 ${WIND}
+${ROOF}
 uniform float uHorizon,uCell,uTell;uniform int uPer;uniform vec4 uReach,uSize; // reach: gone before, full from, thinning from, gone | size: least, most, width, lift
 uniform sampler2D tTile;
 attribute vec4 aBlade; // how much it bends, how light it is, which way out of the middle it leans, layer
@@ -107,7 +116,7 @@ void main(){
   want*=1.-sat(-a.w*1.6);
   float fade=smoothstep(uReach.x,uReach.y+.001,d)*(1.-smoothstep(uReach.z,uReach.w,d*(.86+.28*r2.w)));
   float s=mix(uSize.x,uSize.y,r.z*r.z*.6+r.z*.4)*tall*fade;
-  if(r.w>want||s<.03){gl_Position=vec4(0.,0.,2.,1.);vP=vN=vec3(0.);vU=vC=vec4(0.);return;}
+  if(r.w>want||s<.03||roofOver(rel)>-1e5){gl_Position=vec4(0.,0.,2.,1.);vP=vN=vec3(0.);vU=vC=vec4(0.);return;}
   float an=r2.x*6.2831853,c=cos(an),q=sin(an);vec3 p=position*vec3(uSize.z*s,s,uSize.z*s);p.xz=mat2(c,-q,q,c)*p.xz;
   vec3 nn=normal;nn.xz=mat2(c,-q,q,c)*nn.xz;
   // slope, wind, and whoever pushes through
@@ -197,13 +206,13 @@ uniform vec3 uBark; // for trees whose bark is not brown
 void main(){
   float d=length(vP);if(vT.w<.999&&hash12(gl_FragCoord.xy)>vT.w)discard;
   vec3 V=-vP/d,n=normalize(vN);float s,y=vP.y+uCam.y;
-  if(vL.z<0.){ // bark, and the moss that likes its shaded side and its foot
+  if(vL.z<0.){ // bark, and the moss that likes its foot and the side the midday sun (+z) never dries; it stays there whatever the hour
     vec4 k=texture(tM,vec3(vL.x*4.+.05*sin(vL.y*1.3),vL.y/11.,2.)),n2=texture2D(tN,vec2(vL.x*1.5,vL.y/9.));vec3 b=normalize(cross(vec3(0.,1.,0.),n)+1e-4);
     vec3 alb=mix(vec3(.052,.038,.026),vec3(.165,.128,.092),k.y*.6+k.x*.4)*(.6+.8*k.x);
     #ifdef BARK
     alb*=mix(vec3(1.),uBark,smoothstep(.2,.55,k.x*.5+k.y*.5+.25*n2.y));
     #endif
-    float gy=y-groundAt(vP.xz,int(lodAt(vP.xz)));float ms=smoothstep(.46,.70,n2.x*.7+.32*exp(-gy*.35)+.20*n.y-.16*dot(n.xz,normalize(uLight.xz+1e-4)));
+    float gy=y-groundAt(vP.xz,int(lodAt(vP.xz)));float ms=smoothstep(.46,.70,n2.x*.7+.32*exp(-gy*.35)+.20*n.y-.16*n.z);
     alb=mix(alb,mix(vec3(.018,.036,.008),vec3(.056,.084,.020),k.x),ms*.85);n=normalize(n+b*(k.z-.5)*1.7+vec3(0.,k.w-.5,0.)*.4);
     s=softSand(vP.xz,y);if(s>0.&&dot(vN,uLight)>-.1)s*=builtShadow(vP,normalize(vN));
     vec3 am=mix(uAmbSide*vec3(.8,1.,.65),uAmbUp,sat(n.y*.5+.5));vec3 c=alb*uLightCol*s*sat(dot(n,uLight))*.34+alb*(am*.40+uLightCol*.05*max(uLight.y,.05))*(.35+.65*vT.x)+alb*flash(n);
@@ -379,10 +388,11 @@ export const moteF = `varying float vA,vK;void main(){float a=exp(-dot(gl_PointC
 // Rain: streaks that fall past the eye.
 export const rainV = /* glsl */ `
 ${COMMON}
+${ROOF}
 attribute vec4 aR;uniform float uRain;varying float vA;
 void main(){const float B=22.;vec3 p=aR.xyz*B;p.y-=uTime*(9.+3.*aR.w);p.xz+=uWind*uTime*2.2;p=mod(p-vec3(uCamMod.x,uCam.y,uCamMod.y),B)-B*.5;
   float g=groundAt(p.xz,0)-uCam.y;vec3 f=normalize(vec3(uWind.x*.22,-1.,uWind.y*.22)),s=normalize(cross(f,normalize(p)));p+=f*position.y*.42+s*position.x*(.0035+.0007*length(p));
-  vA=uRain*step(aR.w,uRain*1.2)*(1.-smoothstep(7.,11.,length(p.xz)))*smoothstep(.5,2.,length(p))*step(g,p.y);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+  vA=uRain*step(aR.w,uRain*1.2)*(1.-smoothstep(7.,11.,length(p.xz)))*smoothstep(.5,2.,length(p))*step(g,p.y)*step(roofOver(p.xz),p.y+uCam.y);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
 export const rainF = `${FRAG}
 varying float vA;void main(){gl_FragColor=vec4(film(uAmbUp*.55+uLightCol*.05),vA*.30);}`;
 // Birds: a body and two wings that beat. aWing: how far out on a wing this point is, and which side.

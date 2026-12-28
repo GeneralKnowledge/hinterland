@@ -84,7 +84,7 @@ export class Homesteads extends Part {
     this.life.begin(seed, this.g.date(), state);
     this.#ground();
     const { trade } = this.roads;
-    if (trade.needs) trade.needs.makes = node => this.life.makes(node);
+    trade.needs?.from('homesteads', node => this.life.makes(node));
   }
   save() {
     return this.life.s;
@@ -150,7 +150,7 @@ export class Homesteads extends Part {
         if (!h) continue;
         const n = h.store ? Object.values(h.store).reduce((a, v) => a + v, 0) : 0,
           sig = [Math.floor(h.built * 9), h.has?.join('') ?? '', n > 12 ? 2 : +(n > 0), !!h.you].join();
-        put(`${o.id}/${p.i}`, p, p.yaw, sig, y => homestead(p, { ...h, few: o.estate && !h.you ? 3 : undefined }, (u, v) => g.sample(...turn(p, u, v)) - y), 15); // prettier-ignore
+        put(`${o.id}/${p.i}`, p, p.yaw, sig, y => homestead(p, { ...h, day, few: o.estate && !h.you ? 3 : undefined }, (u, v) => g.sample(...turn(p, u, v)) - y), 15); // prettier-ignore
       }
     }
     for (const id of shown.keys())

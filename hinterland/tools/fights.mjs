@@ -25,7 +25,11 @@ await p.waitForFunction(() => window.game && !document.getElementById('go').disa
 });
 const kinds = args.length
   ? args
-  : await p.evaluate(async () => Object.keys((await import('/hinterland/js/arena.js')).BOUTS));
+  : await p.evaluate(async () =>
+      Object.entries((await import('/hinterland/js/arena.js')).BOUTS)
+        .filter(([, b]) => !b.many)
+        .map(([k]) => k),
+    );
 for (const kind of kinds) {
   const r = await p.evaluate(
     async ([kind, N]) => {

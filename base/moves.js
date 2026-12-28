@@ -1,9 +1,11 @@
 // How a body moves: recorded clips (base/moves-data.js, in the public domain), mixed into one another and handed over as where each part of a
 // figure is. A game that wants its people to use them says `stage.moves = new Moves()` before it makes them; without it they are posed as before.
+import { WORK as FIELD } from './fieldwork.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { CLIPS, FRAMES } from './moves-data.js';
 import { hash } from './random.js';
 import { stepping } from './stride.js';
+import { fours, strideOf } from './fours.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {
@@ -154,6 +156,10 @@ export class Moves {
       a[p + 3] = c * W - x * X - y * Y;
     }
     return a;
+  }
+  // On all fours (fours.js). ph: where in the stride, 0..1; v: metres a second; how: { low: 0..1 crouched to spring, leap: 0..1 through a leap, or null }.
+  fours(ph, v, how, out = this.a) {
+    return fours(out, PART, JOINT[0][1], ph, v, how);
   }
   // Turns parts about any line [x, y, z] (one long), as seen from the front of the body.
   spin(a, parts, [ax, ay, az], angle) {
@@ -333,17 +339,19 @@ export class Moves {
     out[q + 7] = 1;
   }
   // A table of finished poses for people too far off to be worth mixing: every clip named, a row a moment. at[name] = [first row, rows, seconds].
+  // names: of clips, or { name, long, pose(moves, t, out, o), level } for what is not simply one of them.
   table(names, rate = 10) {
     const rows = [];
     const at = {};
     for (const n of names) {
-      const long = CLIPS[n][2],
+      const long = n.long ?? CLIPS[n][2],
         k = Math.max(2, Math.round(long * rate));
-      at[n] = [rows.length, k, long];
+      at[n.name ?? n] = [rows.length, k, long];
       for (let i = 0; i < k; i++) rows.push([n, (i / k) * long]);
     }
     const d = new Float32Array(rows.length * PARTS * 8);
     rows.forEach(([n, t], i) => {
+      if (n.pose) return void this.write(n.pose(this, t, d, i * PARTS * 8), d, i * PARTS * 8, n.level ?? 0);
       const a = this.sample(n, t);
       if (/^walk/.test(n)) this.stretch(a, 1.25);
       this.write(a, d, i * PARTS * 8, /^polearm/.test(n) ? 0 : 1);
@@ -384,7 +392,20 @@ const of = (id, k, list) => list[Math.floor(hash(id, k, 931) * list.length) % li
   MACE = 5,
   TOOL = 0,
   BASKET = 3;
+// The same with the right thing in their hands, where a game has uses (uses.js).
+const BY_HAND = {
+  reap: 'reap',
+  sow: 'sow',
+  plough: 'plough',
+  weed: 'hoe',
+  glean: 'pick-up',
+  thresh: 'thresh',
+  stack: 'pitch',
+  split: 'split',
+};
 const WORK = {
+  ...FIELD,
+  thresh: ['chop-wood', 'pick-up'],
   farmer: ['hoe', 'shovel-dig', 'farm-harvest', 'rake', 'farm-plantseed', 'hoe', 'farm-watering'],
   woodcutter: ['chop-tree', 'chop-wood'],
   digger: ['mining', 'shovel-dig'],
@@ -460,8 +481,11 @@ export function habit(p, v, t, uses) {
       1,
       0,
     ];
+  if (p.work > 0 && uses && BY_HAND[p.task]) return does(BY_HAND[p.task]);
   if (p.work > 0)
-    return does(of(id + (p.doing === 'farmer' ? slow >> 1 : 0), 4, WORK[p.doing] ?? WORK.farmer));
+    return does(
+      of(id + (p.doing === 'farmer' ? slow >> 1 : 0), 4, WORK[p.task] ?? WORK[p.doing] ?? WORK.farmer),
+    );
   if (uses && p.doing === 'at the door' && !p.talks && hash(id, 7, 931) < 0.3) return does('sweep');
   if (g === SPEAR) return ['idle-a', 1, 1, 1];
   if (Math.abs(p.look ?? 0) > 0.01 || p.talks) return [slow % 3 ? 'idle-listening' : 'idle-talking', 1, 1, 1];
@@ -501,7 +525,7 @@ export class Jolts {
         q[5] = Math.max(-14, Math.min(14, q[5] + turn * f));
       };
     this.on = true;
-    if (part === 'head') {
+    if (part === 'head' || part === 'neck') {
       add(head, 14, -x * 9);
       add(chest, 4, -x * 2);
     } else if (part === 'leg') {
@@ -622,6 +646,28 @@ export function hurt(moves, a, k, { face = 1 }, t, out, o) {
     moves.reach(a, 1, to, [0.9, -0.1, -0.5], out, o, k * face);
   }
 }
+// One of two who walk side by side, an arm round the other. side: -1 for whoever has the other on their left, 1 on their right; hurt: it is they who lean.
+function leans(moves, a, k, { side, hurt }, t, out, o) {
+  moves.spin(a, [PART.chest, PART.head], [0, 0, 1], (hurt ? -0.2 : 0.05) * side * k);
+  const i = side < 0 ? 0 : 1;
+  moves.reach(
+    a,
+    i,
+    hurt ? [side * 0.52, 1.46, -0.02] : [side * 0.42, 1.06, 0.12],
+    [side * 0.6, -0.5, 0.4],
+    out,
+    o,
+    k,
+  );
+}
+// Bent over somebody on the ground whom they pull along by the shoulders, or are only looking at.
+function drags(moves, a, k, _, t, out, o) {
+  moves.turn(a, [PART.chest], -0.85 * k);
+  moves.turn(a, [PART.hips], -0.25 * k);
+  moves.turn(a, [PART.thighL, PART.thighR], 0.3 * k);
+  for (const s of [-1, 1])
+    moves.reach(a, s < 0 ? 0 : 1, [s * 0.2, 0.52, -0.66], [s * 0.5, 0.3, 0.6], out, o, k);
+}
 // Arms that hold something in the way of a blow, by k: a shield on the left, or what is in the right hand. side: -1 to 1, where the blow comes from as they see
 // it (1 is their right); high: -1 at the legs, 1 at the head.
 export function ward(moves, a, k, { shield, both }, side, high) {
@@ -659,6 +705,8 @@ export function ward(moves, a, k, { shield, both }, side, high) {
 const HOLDS = [
   ['braced', braced],
   ['hurt', hurt],
+  ['leans', leans],
+  ['drags', drags],
 ];
 export class Mover {
   constructor(id) {
@@ -671,6 +719,10 @@ export class Mover {
     this.level = 1;
     this.blow = 0;
     this.look = 0;
+    this.call = 0; // how far the head is thrown back to call: p.call, 0 to 1
+    this.roar = 0; // leaning at somebody and roaring: p.roar, 0 to 1
+    this.four = 0; // how far down on all fours: p.fours, true or false
+    this.ph = hash(id, 7, 931);
     this.reach = 1;
   }
   #go(name, quick) {
@@ -734,12 +786,12 @@ export class Mover {
         this.aims = p.blow.up ?? 0;
         this.back = 0;
         this.once(p.blow.name, p.blow.lands);
-      } else if (!p.blow && p.wind && !this.wound)
+      } else if (!p.blow && p.wind && !this.wound && !p.fours)
         this.once(of(p.id + Math.floor(time * 3), 6, BLOWS[p.gear ?? -1] ?? BLOWS[-1]), p.wind);
       else if (p.stung && !this.stung && !this.stay && (p.jolt ? p.jolt.force > 0.4 : !(this.busy > 0.4)))
         this.once(
           p.jolt
-            ? p.jolt.part === 'head'
+            ? p.jolt.part === 'head' || p.jolt.part === 'neck'
               ? 'hit-head'
               : 'hit-chest'
             : hash(p.id, Math.floor(time * 4), 931) < 0.5
@@ -785,12 +837,15 @@ export class Mover {
     }
     if (!(this.busy > 0)) this.rate = rate;
     if (!(this.held > 0) && !(this.stay && this.busy <= 0.001)) this.t += dt * this.rate;
+    if (p.at !== undefined && name === this.now && !(this.busy > 0)) this.t = p.at; // in time with others: the second of the clip is given
     this.wt += dt * (this.wr ?? 1);
     this.fade = Math.min(1, this.fade + dt / (this.quick ?? 0.28));
     const e = 1 - Math.exp(-dt * 6);
     this.reach += (far - this.reach) * e;
     this.level += ((this.busy > 0 || p.gear !== SPEAR ? 0 : level) - this.level) * e;
     this.look += (Math.max(-1.1, Math.min(1.1, p.look ?? 0)) - this.look) * (1 - Math.exp(-dt * 4));
+    this.call += ((p.call ?? 0) - this.call) * (1 - Math.exp(-dt * 3));
+    this.roar += ((p.roar ?? 0) - this.roar) * (1 - Math.exp(-dt * 7));
     let a = moves.sample(this.now, this.t, moves.a);
     if (/^walk|^jog|^sprint|-run$/.test(this.now)) moves.stretch(a, this.reach);
     if (this.fade < 1) {
@@ -834,9 +889,35 @@ export class Mover {
       f(moves, a, w, this.holds, this.holds.at ?? this.turns, out, o);
     }
     this.jolts?.bend(moves, a, dt);
+    if (this.roar > 0.02 && !p.down) {
+      const r = this.roar;
+      moves.turn(a, [PART.chest], -0.5 * r);
+      moves.turn(a, [PART.head], 0.12 * r + 0.05 * r * Math.sin(time * 31));
+      moves.turn(a, [PART.armL, PART.armR], -0.95 * r);
+      moves.turn(a, [PART.foreL, PART.foreR, PART.handL, PART.handR], 0.15 * r);
+    }
+    this.four += ((p.fours && !p.down ? 1 : 0) - this.four) * (1 - Math.exp(-dt * (p.wind ? 14 : 6)));
+    if (p.fours && p.wind && !(this.leap < 1)) this.leap = 0;
+    if (this.leap < 1) this.leap += dt / 0.62;
+    if (this.four > 0.01) {
+      const s = v / (p.tall ?? 1);
+      this.ph = (this.ph + (s * dt) / strideOf(s)) % 1;
+      const w = this.four;
+      moves.mix(a, moves.fours(this.ph, s, { low: p.low ?? (s < 0.4 ? 0.8 : 0), leap: this.leap < 1 ? this.leap : null }, a === moves.a ? moves.b : moves.a), w * w * (3 - 2 * w)); // prettier-ignore
+    }
     if (!p.down) {
       if (this.look) moves.turn(a, [9], -this.look, 1);
-      if (p.stoop > 0.03) moves.turn(a, [10, 5, 6, 7, 8, 11, 12], -p.stoop);
+      if (this.call > 0.02) {
+        // calling at the sky: the back bent, the head thrown back, the arms a little away and behind
+        moves.turn(a, [PART.chest], 0.38 * this.call);
+        moves.turn(a, [PART.head], 1.15 * this.call);
+        moves.turn(
+          a,
+          [PART.armL, PART.armR, PART.foreL, PART.foreR, PART.handL, PART.handR],
+          -0.35 * this.call,
+        );
+      }
+      if (p.stoop > 0.03 && this.four < 0.5) moves.turn(a, [10, 5, 6, 7, 8, 11, 12], -p.stoop);
     }
     this.does = use;
     this.hands?.(moves, a, dt); // things held, if the crowd draws them: atwork.js

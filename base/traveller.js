@@ -8,6 +8,7 @@ import { smooth, lerp } from './random.js';
 import { STUFF, head as skull, locks, hand } from './anatomy.js';
 import { ANKLE, TIP, HIGH, along, rolled } from './stride.js';
 import { PART, PARTS, LANDS, Jolts } from './moves.js';
+import { Seated, home as homed } from './seat.js';
 
 const CLOAK = 0,
   TUNIC = 1,
@@ -29,7 +30,8 @@ const W = 15,
   LAPS = 5; // the cloak: threads across, threads down, how often it is put right each step
 const UPPER = [5, 6, 7, 8, 9, 10, 11, 12],
   UP = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0.6, 1, 1, 1, 0, 0],
-  ARM = [0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0]; // parts of moves.js
+  ARM = [0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0], // parts of moves.js
+  LEGS = [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1];
 const NOW = { y: 0, slant: 0 };
 const LINEN = [0.36, 0.285, 0.2],
   FAIR = [0.27, 0.155, 0.095],
@@ -100,6 +102,7 @@ export class Traveller {
     this.moves = stage.moves;
     this.yaw = 0;
     this.lean = 0;
+    this.stoop = 0; // how far down under a low roof: walker.js says (low)
     this.tilt = 0;
     this.go = 0;
     this.fast = 0;
@@ -295,8 +298,12 @@ export class Traveller {
     this.home.z += dz;
   }
   // A recorded movement, once: a blow, a stagger. lands: in how many seconds a blow should arrive. hold: stay as it ends, until place() or play() again.
+  // loop: go round and round, as somebody does who sits by a fire.
   // from, to: which stretch of it, 0 to 1. whole: the legs too, also on the move.
-  play(name, { lands, hold = false, rate = 1, arms = false, from = 0, to = 1, whole = false } = {}) {
+  play(
+    name,
+    { lands, hold = false, loop = false, rate = 1, arms = false, from = 0, to = 1, whole = false } = {},
+  ) {
     if (this.moves?.has(name))
       this.act = {
         name,
@@ -304,7 +311,9 @@ export class Traveller {
         whole,
         rate: lands && LANDS[name] ? LANDS[name] / lands : rate,
         long: to * this.moves.long(name),
-        hold,
+        hold: hold || loop,
+        loop,
+        since: 0,
         arms,
       };
   }
@@ -321,6 +330,7 @@ export class Traveller {
   // body: the Walker. under(x, z, y): the height of what a foot would stand on. onPlant(x, z, yaw, side) each time one lands.
   // sit 0..1 kneels; air: off the ground; wind [x, z] in metres a second; slope [dy/dx, dy/dz] underfoot.
   update(dt, p, body, { under, onPlant, sit = 0, air = false, wind = [0, 0], slope = [0, 0], gaze = 0 }) {
+    this.stoop = body.low ?? 0;
     if (Math.hypot(p.x - this.was.x, p.z - this.was.z) > 3 || Math.abs(p.y - this.home.y) > 6)
       this.place(p, this.yaw);
     if (dt <= 0) {
@@ -536,12 +546,13 @@ export class Traveller {
     for (const i of [0, 1]) this.sway[i] += (ba[i] - this.sway[i]) * ease(6);
     this.fall = (p.y - this.home.y) / dt;
     this.home = { x: p.x, y: p.y, z: p.z };
-    this.#pose(p, dt, sit);
+    this.#pose(p, dt, this.seat && this.moves ? 0 : sit, sit);
     if (this.worn.cloak) this.#cloak(dt, wind, slope);
     this.#draw();
   }
   // Hips, spine, head and hands from where the feet are.
-  #pose(p, dt, sit) {
+  // sit: how far on their knees; sat: how far down on `this.seat` (seat.js), if whoever moves them has set that
+  #pose(p, dt, sit, sat = 0) {
     const y = this.yaw,
       F = [-Math.sin(y), 0, -Math.cos(y)],
       R = [Math.cos(y), 0, -Math.sin(y)],
@@ -550,7 +561,8 @@ export class Traveller {
       { fast, go } = this,
       breath = Math.sin(this.clock * 1.5) * (1 - go);
     const bob = -Math.cos(6.2832 * (u - lerp(0.1, 0.36, fast))) * lerp(0.022, 0.04, fast) * go;
-    const own = HIP - lerp(0.012, lerp(0.027, 0.055, fast), go) + bob - 0.6 * sit + 0.004 * breath;
+    const own =
+      HIP - lerp(0.012, lerp(0.027, 0.055, fast), go) + bob - 0.6 * sit - 0.4 * this.stoop + 0.004 * breath;
     // Lower, if a leg would not reach the ground otherwise: never far, and never at once. A leg that is still too short is simply straight.
     let low = 0;
     for (const g of this.feet)
@@ -567,7 +579,7 @@ export class Traveller {
     this.pel = dt ? own - this.low : HIP;
     p = { x: p.x, y: this.ride ?? p.y, z: p.z };
     const S = (this.J ??= {});
-    const lean = this.lean + 0.1 * sit,
+    const lean = this.lean + 0.1 * sit + 0.85 * this.stoop,
       Up = unit(add(add([0, 1, 0], F, Math.tan(lean)), R, this.tilt - 0.03 * q * (1 - fast))),
       hip = (S.hip = add(
         add([p.x, p.y + this.pel, p.z], F, -0.05 * fast - 0.02),
@@ -738,7 +750,7 @@ export class Traveller {
         h = add(e, fa, 0.25);
       return [sh, e, h, add(h, fa, 0.13), fa];
     });
-    if (this.moves) this.#recorded(p, dt, sit);
+    if (this.moves) this.#recorded(p, dt, sit, this.seat ? sat : 0);
     if (this.grip) this.#hold(S, this.grip);
   }
   // Arms that are busy with something held up, whatever the rest of the body does (fight.js says what): a shield or a weapon in the way of a blow (guard, 0 to 1), or
@@ -826,7 +838,7 @@ export class Traveller {
     }
   }
   // Back, arms and head as people really carry them, from recorded walks, runs and ways of standing, in step with these feet; and the whole body when it strikes.
-  #recorded(p, dt, sit) {
+  #recorded(p, dt, sit, sat) {
     const M = this.moves,
       S = this.J,
       { go, fast } = this,
@@ -864,16 +876,22 @@ export class Traveller {
       if (this.held) M.mix(A, M.sample('idle-torch', this.clock, B), 0.85, ARM);
     }
     M.turn(A, UPPER, -Math.max(-0.2, Math.min(0.4, this.lean - (0.045 + 0.17 * fast) * go)));
+    // bent double, but looking where they are going
+    if (this.stoop > 0.01) M.spin(A, UPPER, [1, 0, 0], -1.05 * this.stoop);
     let w = 0,
       legs = 0;
     const act = this.act;
     if (act) {
       // for a moment nothing moves as a blow meets something
       if (this.caught > 0) this.caught -= dt;
-      else act.t += dt * act.rate * (act.back ? -0.55 : 1);
+      else {
+        act.t += dt * act.rate * (act.back ? -0.55 : 1);
+        act.since += dt;
+      }
+      if (act.loop) act.t %= act.long;
       if (act.back && !(this.caught > 0) && (act.back -= dt) <= 0) act.t = act.long;
       const end = (act.long - act.t) / act.rate;
-      w = Math.min(1, act.t / act.rate / 0.07) * (act.hold ? 1 : smooth(0, 0.22, end));
+      w = Math.min(1, act.since / 0.07) * (act.hold ? 1 : smooth(0, 0.22, end));
       if (!act.hold && end <= 0) {
         this.act = null;
         w = 0;
@@ -897,6 +915,18 @@ export class Traveller {
         M.point(A, PART.armL + i, [0.25 * s, -0.25, -1], [1, 0, 0], k);
         M.point(A, PART.foreL + i, [-0.2 * s, -0.05, -1], [1, 0, 0], k);
       }
+    }
+    if (sat > 0.01 || this.on?.k > 0.01) {
+      M.mix(A, M.sample('sitting-idle', this.clock, B), sat * (1 - w));
+      M.mix(A, B, sat, LEGS);
+      (this.on ??= new Seated()).pose(
+        M,
+        A,
+        dt,
+        sat > 0.01 ? 'seat' : null,
+        homed(this.seat, { x: p.x, y: p.y, z: p.z, yaw: this.yaw }, 0.975),
+      );
+      legs = Math.max(legs, sat, this.on.k);
     }
     this.jolts?.bend(M, A, dt);
     this.touch?.(A, M); // whoever moves this body may bend the pose once more: base/doer.js does
@@ -1136,6 +1166,11 @@ export class Traveller {
         x[a] = X;
         x[a + 1] = Y;
         x[a + 2] = Z;
+        // Sitting, the ground and the legs push it up from below: it may bunch, but not stand up over the head.
+        if (Y > S.neck[1] && this.air < 0.5 && S.hip[1] - home.y < 0.6) {
+          x[a + 1] = Y = S.neck[1];
+          o[a + 1] = Y;
+        }
         const g = home.y + 0.03 + (X - home.x) * slope[0] + (Z - home.z) * slope[1];
         if (this.air < 0.5 && Y < g) {
           x[a + 1] = g;

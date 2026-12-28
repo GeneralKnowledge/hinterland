@@ -1,0 +1,187 @@
+// What the people of the street say, and what there is to read about them: only what is so, taken from rules.js. Whoever sits by the wall can say why.
+import { hash } from 'base/random.js';
+import { RANKS, WEEK, BELL, SHUT, COUNT } from './rules.js';
+
+const FELL = {
+    'lost the house': (n, w) => `${{ fire: 'It burned. We got out with what we had on.', money: `${n('to')} wanted a better house where ours stood.`, 'worn out': 'They took the house down over our heads. It leaned too much, they said.' }[w.what] ?? 'The house we lived in is gone.'} There was no other we could pay for.`,
+    'put out': (n, w) => `I had a door on this street. ${n('by')} wanted ${Math.round(w.n / 7)} weeks of rent, and I did not have one.`,
+    'sold their door': (n, w) => `I sold my own door to ${n('to')}. Then I paid rent for it.`,
+  },
+  SELLS = {
+    greens: 'Greens! They came through the gate this morning on somebody’s back, and that is why they cost what they cost.',
+    cheese: 'Cheese from the hills. I may not buy it before the bell, and after the bell there is none. So do not ask.',
+    fish: 'Fish! Yesterday’s is the cheap one. You will find me honest about it.',
+    eggs: 'Eggs. I carry each of them up here as if it were somebody’s child.',
+  },
+  WHY = {
+    hurt: (n, w) => `It began with ${w.what === 'grain' ? 'a sack of grain' : `a load of ${w.what}`}. Something in my back went, right there on the ramp.`,
+    'fell ill': () => 'It began with the fever. You do not earn lying down.',
+    died: (n, w) => `It began when ${w.name} died. ${w.name} earned the bread.`,
+    struck: (n, w) => (w.by === 'you' ? 'It began the day you knocked me down.' : 'It began with a blow on the head.'),
+    lent: n => `It began with ten pence from ${n('by')}. It is never ten pence that you give back.`,
+    'sold their door': n => `Before that I sold ${n('to')} my own door.`,
+  },
+  FROM = {
+    'no land': 'There was land for one of us, and I have a brother.',
+    work: 'They said there was always work here. There is. It is just never mine.',
+    hunger: 'The store was empty by midwinter. We walked.',
+    kin: 'I had a cousin here. I never found the house.',
+  },
+  LOAD = { grain: 'Grain', wood: 'Firewood', yarn: 'Yarn', leather: 'Hides', clay: 'Clay', tallow: 'Tallow', staves: 'Staves' },
+  CALL = { landlord: 'who has houses to let', reckoner: 'the reckoner', baker: 'the baker', guard: 'of the guard', porter: 'a porter', hawker: 'who sells bread in the street', labourer: 'who works by the day', raker: 'the raker', spinner: 'who spins', weaver: 'the weaver', cobbler: 'the cobbler', potter: 'the potter', chandler: 'the candle maker', cooper: 'the cooper' }; // prettier-ignore
+
+export class Said {
+  constructor(street) {
+    this.street = street;
+  }
+  name(id) {
+    const { s } = this.street;
+    return id === 'you'
+      ? 'you'
+      : (s.people[id]?.name ??
+          s.log.find(e => e.kind === 'died' && e.who === id)?.name ??
+          'somebody who has gone');
+  }
+  call(h) {
+    return CALL[h.trade];
+  }
+  tale(e, map) {
+    return map[e?.kind]?.(k => this.name(e[k]), e);
+  }
+  // Why somebody has no door, in one or two sentences.
+  fell(h) {
+    const { street } = this,
+      e = street.event(h.fell),
+      why = e?.why.map(i => street.event(i)).find(w => w && WHY[w.kind]);
+    return [e && this.tale(e, FELL), why && this.tale(why, WHY)].filter(Boolean);
+  }
+  // now: { u } the hour, what: what they are at (the last entry of their stretch), n: how often they have been spoken to
+  line(id, n, { u, what = {}, liked = 0 }) {
+    const { street } = this,
+      { s } = street,
+      p = s.people[id],
+      h = p && street.of(p);
+    if (!h) return null;
+    const rank = street.rank(h),
+      age = street.age(p),
+      any = l => l[Math.floor(hash(id, n, 961) * l.length)],
+      l = [],
+      own = h.home !== null && s.houses[s.doors[h.home]],
+      lord = own && street.head(own);
+    if (p.held) return 'Keep away from me.';
+    if (h.likes.you < -0.3) return any(['I know who you are. Go on walking.', 'Not with you.']);
+    if (age < 14) {
+      if (street.foul > 0.6) l.push('The stream goes all the way to the gate now. I sent a boat.');
+      if (h.hungry > 1) l.push('Is that bread? Do you have bread?');
+      if (Object.keys(s.stalls).length)
+        l.push('If you help them pack up they sometimes give you what fell off.');
+      l.push('The one everybody steps aside for never looks down. We put things in the way.', 'I am not supposed to go past the baker’s.', `When I am big I will be ${['a guard', 'the reckoner', 'a porter, but a strong one'][id % 3]}.`); // prettier-ignore
+      return any(l);
+    }
+    if (h.home === null) {
+      const why = this.fell(h);
+      if (n < why.length) return why[n];
+      if (liked > 0.2) l.push('It was you who gave us something. I had not forgotten.');
+      l.push(FROM[street.event(h.came)?.because] ?? 'I am not from here.');
+      if (h.coin >= 1)
+        l.push(`I have ${Math.floor(h.coin)} pence. With twenty-four somebody would let us a room.`);
+      l.push('They step round one. They do not look, but they always know exactly where one is.');
+      if (street.houses.some(q => q.home === null && q !== h))
+        l.push('There is a place by the gate where the wind does not come. The watch lets us be, mostly.');
+      if (what?.begs) l.push('The ones who give are never the ones you would think.');
+      return any(l);
+    }
+    if (s.trays[id]) return s.trays[id].n > 2 ? any([`Bread! This morning’s bread! ${s.trays[id].n} left.`, 'I pay for what I do not bring back. So buy something.']) : 'Sold out. Ask at the oven.'; // prettier-ignore
+    const o = s.orders.find(o => o.id === s.loads[id]);
+    if (o) {
+      const to = s.houses[o.to];
+      return any([
+        `Mind your back! ${LOAD[o.what]}, for ${street.head(to)?.name}.`,
+        `Cannot stop. If I put this down I will not get it up again.`,
+      ]);
+    }
+    if (what?.light) return u > BELL || u < 0.1 ? any(['The bell has gone. Have you somewhere to be?', 'It is mostly cats.', 'You would not believe what people do at night, when they think it is dark.']) : null; // prettier-ignore
+    if (s.shut && n === 0) return { muster: 'No stalls today. They want the street clear for the men.', mourning: 'Shutters down, all day. Somebody has died up there.' }[s.shut] ?? 'The street is closed today.'; // prettier-ignore
+    const stall = Object.values(s.stalls).find(t => t.h === h.id);
+    if (stall && what?.yaw === 'gutter') {
+      l.push(SELLS[stall.ware] ?? 'Made behind that door there. I can show you the marks on my hands.');
+      if (stall.n < 4) l.push('That is nearly all of it. You should have got up earlier.');
+      if (s.count && u < 0.42) return 'I know what day it is. If you see the reckoner, cough.';
+      return any(l);
+    }
+    // what is going on
+    if (s.count && u < 0.42)
+      l.push(
+        h.coin < 2
+          ? 'Is the reckoner past our door yet? No. I am not in. You have not seen me.'
+          : 'Counting day. No stalls until the reckoner is through.',
+      );
+    if (street.foul > 0.7)
+      l.push(
+        'Step over it, not in it. It has not been raked for days.',
+        s.chest < 4
+          ? 'Smell that? There is nothing in the chest to pay a raker with.'
+          : 'You stop smelling it after a year. They say.',
+      );
+    if (s.lost) l.push('A sack went over in the street this morning. There will be less bread.');
+    if (h.late) l.push(`${lord.name} has been waiting ${h.late === 1 ? 'a week' : `${h.late} weeks`} for the rent. ${lord.kind > 0.5 ? 'And asks so politely.' : 'I hear every step on the stairs.'}`); // prettier-ignore
+    if (h.hungry > 1) l.push('We have had better weeks. Water is good, if you boil it with an onion.');
+    const d = s.debts.find(d => d.owes === h.id),
+      c = s.debts.find(d => d.owed === h.id);
+    if (d)
+      l.push(
+        `I owe ${street.head(s.houses[d.owed])?.name} ${Math.ceil(d.n)} pence, so I say good morning first.`,
+      );
+    if (c && rank !== 'seat')
+      l.push(
+        `${street.head(s.houses[c.owes])?.name} owes me ${Math.ceil(c.n)} pence. You would think that made me the happier one.`,
+      );
+    // what they are
+    if (h.trade === 'baker')
+      l.push(
+        s.shop.open && s.shop.loaves > 0 ? `${s.shop.loaves} left. When they are gone they are gone.` : u < SHUT && u > 0.13 ? 'Sold out. I bake what I am brought, and no more.' : 'The oven is lit when you are all still snoring.',
+        s.shop.sacks > 2 ? `${s.shop.sacks} sacks in the back. I sleep well with ${s.shop.sacks} sacks in the back.` : 'I have hardly a sack left. If the porters do not come, nobody eats.',
+        s.shop.price > 1.2 ? 'Yes, it costs more. So does the grain. Shout at the granary.' : 'A penny a loaf. It was a penny a loaf for my mother.',
+      ); // prettier-ignore
+    else if (h.trade === 'porter' || h.trade === 'labourer')
+      l.push(...(h.turned ? [`I was ${CALL[street.event(h.turned)?.what] ?? 'something else'} once. Nobody needs another one.`] : []), 'One stands by the gate at first light and tries to look strong.', 'Two pence a sack. Down there it is a sack, up here it is two sacks.', 'They took the one with the hammer today. I should buy a hammer.'); // prettier-ignore
+    else if (h.trade === 'guard')
+      l.push(
+        'By day I look at strangers, by night at cats.',
+        'I live here. People forget that when they see the spear.',
+      );
+    else if (h.trade === 'raker')
+      l.push('Everybody holds their nose and nobody holds a rake.', `There are ${Math.round(s.chest)} pence in the street’s chest. I am the one who keeps count.`); // prettier-ignore
+    else if (h.trade === 'reckoner')
+      l.push('One penny in two is for the wall. Nobody ever asks about the other one.', 'People are so often out, on the day I come.'); // prettier-ignore
+    else if (h.trade === 'landlord')
+      l.push(`${street.owns(h).length} doors on this street are mine. People think that is all roof and no leaks.`, 'They step aside for me. I have never asked them to.'); // prettier-ignore
+    else if (h.stuff <= 0 && h.trade !== 'spinner' && h.trade !== 'hawker')
+      l.push('I am out of everything. I have asked for more. One waits.');
+    if (rank === 'key') l.push('This door is mine. Nobody can put me out of it but me.');
+    if (rank === 'tenant' && lord)
+      l.push(`The house is ${lord.name}’s. The nails I put in it are ${lord.name}’s now, too.`);
+    const e = [...s.log].reverse().find(e => ['put out', 'lost the house', 'bought their door', 'has a door again', 'died', 'sold their door', 'fined', 'went away', 'took other work'].includes(e.kind) && s.d - e.day < 24 && e.by !== p.id && e.to !== p.id); // prettier-ignore
+    if (e) l.push({ 'lost the house': `${this.name(e.by)}’s house is gone. ${e.what === 'fire' ? 'One hearth, and half the lane carried buckets.' : 'One day there is a wall there and one day there is not.'}`, 'put out': `${this.name(e.to)} has been put out. ${this.name(e.by)} had the door off the hinges by noon.`, 'bought their door': `${this.name(e.by)} has a door of their own now. We are very happy for them. Very.`, 'has a door again': `${this.name(e.by)} has a room again, after all that.`, died: `${this.name(e.who)} died. ${e.what === 'illness' ? 'It was the fever.' : 'Just like that.'}`, 'sold their door': `${this.name(e.by)} sold the house and still lives in it. As a tenant!`, fined: `They took ${this.name(e.by)}’s stall away, for a table with a cloth on it.`, 'went away': `${e.name ?? 'Somebody'} has gone, with the whole family. There was nothing to do here that anybody pays for.`, 'took other work': `${this.name(e.by)} carries stones at the wall now. The old work did not feed them.` }[e.kind]); // prettier-ignore
+    if (!l.length)
+      l.push(
+        'One gets by.',
+        'It is a loud street. You stop hearing it.',
+        'You learn who everybody is by what they carry.',
+      );
+    return any(l);
+  }
+  // One line about each household, for the tools and the curious.
+  list() {
+    const { street } = this;
+    return street.houses
+      .map(h => ({ rank: street.rank(h), h }))
+      .sort((a, b) => RANKS.indexOf(a.rank) - RANKS.indexOf(b.rank) || b.h.coin - a.h.coin)
+      .map(({ rank, h }) => `${rank.padEnd(9)} ${street.head(h).name.padEnd(9)} ${CALL[h.trade].padEnd(32)} ${String(Math.round(h.coin)).padStart(5)}p  owes ${Math.round(street.owes(h))}${h.home === null ? '  ' + this.fell(h).join(' ') : ''}`); // prettier-ignore
+  }
+  today() {
+    const { s } = this.street,
+      day = ((s.d % WEEK) + WEEK) % WEEK;
+    return s.shut ?? (day === COUNT ? 'the wall-penny is counted' : s.market ? 'market' : 'an ordinary day');
+  }
+}

@@ -15,12 +15,17 @@
 //               hit: true if it stops dead there (a blow), open: how far shears are open, slide: [how far each hand is moved along its handle] }]
 //            Places are [to their right, up from the ground, in front of them], metres, for somebody 1.8 m tall.
 //            What a key leaves out is as in the key before. On a long handle the second hand is as near to `from` as it can be, unless there is a slide
+//     tied   it hangs from the end of that one of the things, by number: only which way it points is told, from `from` to `end`
+//     when   [from, until]: it is only there between these moments
 //     hang   it only hangs from the hand and swings a little; no keys }]
 //   mouth    { u: [from, there, leaves, gone] }: the end goes to the mouth between these moments
 // }
 import { THINGS } from './held.js';
 import { add, sub, dot, mix, unit, arm, spot, turned, handle, nearest, curl, second } from './grips.js';
 import { smooth, noise } from './random.js';
+import { USES as FARM } from './farmtools.js';
+import { USES as HOUSE } from './housework.js';
+import { USES as CAMP } from './camptools.js';
 
 const FWD = [0, 0, 1],
   DOWN = [0, -1, 0],
@@ -168,6 +173,9 @@ export const USES = {
   beg: { long: 4, clip: 'sit-ground-idle', things: [], on: [{ at: [0.24, 0.62, 0.34], flat: DOWN }] },
   // between the shafts of a cart that stands or rolls where it does: a person says where, holds: { x, y, z, yaw }
   pull: { walks: true, lean: 0.1, things: [{ thing: 'cart', stands: true }] },
+  ...FARM,
+  ...HOUSE,
+  ...CAMP,
 };
 
 // What a recorded movement is done with. The recorded right hand leads, the thing is in it, and the left hand finds the other handle.
@@ -237,6 +245,8 @@ export class Worker {
     this.swing = [0, 0];
     this.lean = this.turn = 0;
     this.name = null;
+    this.list = [];
+    this.hung = [];
   }
   // name: of USES. dt; o: { high: the height of what they work at, stands: where a cart is, in this space, as { at, X, Y, Z }, mouth: a point,
   // by: how far seat.js has moved them, ground(x, z): how high the ground is there over their feet, time: seconds into it, if that is told }.
@@ -279,6 +289,7 @@ export class Worker {
         this.hung.push([p.thing, hands[0] > 0 ? 1 : 0]);
         continue;
       }
+      if (p.when && (u < p.when[0] || u > p.when[1])) continue;
       let T,
         slide = [0, 0],
         open = 0;
@@ -311,7 +322,7 @@ export class Worker {
           const q = nearest(T, grips[1], own(from));
           slide = [max(grips[0].free[0], min(grips[0].free[1], q)), q];
         }
-        this.list.push({ thing: p.thing, T, open });
+        this.list.push({ thing: p.thing, T, open, to: p.tied === undefined ? null : this.list[p.tied] });
       }
       hands.forEach((s, i) => {
         if (s) this.want[s > 0 ? 1 : 0] = { T, h: grips[i], slide: slide[i], fast: p.stands };
@@ -377,6 +388,7 @@ export class Worker {
       T.at = add(T.at, this.arms[i].off);
       for (const j of [0, 1]) if (this.want[j]?.T === T) hold(j);
     }
+    for (const { T, to } of this.list ?? []) if (to) T.at = spot(to.T, THINGS[to.thing].end);
     for (const i of [0, 1]) {
       let on = 0;
       if (this.want[i]) {

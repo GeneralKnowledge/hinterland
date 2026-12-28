@@ -146,15 +146,19 @@ test('a bear warns before it comes, and lets go of whoever leaves', () => {
   w.onBear = what => told.push(what);
   const b = w.put('bear', 0, 0, 0),
     who = { x: 40, z: 0 };
+  b.wait = 60; // up and about
   pass(w, who, 5);
   assert.equal(told.length, 0, 'it minds nobody at 40 m');
   who.x = 24;
   pass(w, who, 1, 1);
   assert.equal(told[0], 'seen');
   assert.equal(bites.length, 0);
+  const { random } = Math;
+  Math.random = () => 0.9; // this one means it; how often they do is in wild.test.mjs
   pass(w, () => ({ x: b.x + 4, z: b.z }), 5, 1);
   assert.equal(bites.length, 0, 'keeping ahead of it is enough');
   pass(w, { x: b.x + 4, z: b.z }, 3);
+  Math.random = random;
   assert.ok(told.indexOf('warns') > 0 && told.indexOf('comes') > told.indexOf('warns'), told.join());
   assert.ok(bites.length > 0);
   const n = bites.length;
@@ -207,4 +211,251 @@ test('every kind that is drawn has what drawing it needs', () => {
     assert.ok(K.tall > 0 && K.trunk.length && K.neck.length === 3 && K.legs.length === 3, k);
     if (K.beads) assert.equal(K.beads.length, K.heads.length, k);
   }
+});
+
+// ---- deer and wolves
+const { Beasts } = await import('base/beasts.js');
+let tries = 0;
+const deer = (o = {}, find = () => true, from = 0) => {
+  let q = (tries += 77);
+  Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647; // the same every time
+  for (let k = from; k < from + 400; k++) {
+    const B = new Beasts(null, null, { h: () => 0, trunks: () => [], dark: () => 0, home: (i, j) => (i === k && !j ? { x: k * 420 + 210, z: 210 } : null), ...o }, { draw() {} }); // prettier-ignore
+    B.update(0.05, { x: k * 420 + 210, z: 480 }, 0);
+    const [h] = B.herds.values();
+    if (h && find(h)) return { B, h, at: { x: k * 420 + 210, z: 210 } };
+  }
+};
+const roles = h => h.list.map(b => b.role);
+test('hinds keep together with their calves, and stags apart, but for one in autumn', () => {
+  const calves = h => h.list.some(b => b.mum),
+    { h, B, at } = deer({}, calves);
+  assert.ok(roles(h).includes('lead') && !roles(h).includes('stag'), roles(h).join());
+  for (let i = 0; i < 6000; i++) B.update(0.1, { x: at.x, z: at.z + 270 }, 0);
+  for (const b of h.list) {
+    const o = b.mum ?? h.list[0],
+      d = Math.hypot(b.x - o.x, b.z - o.z);
+    assert.ok(d < 26, `${b.role} is ${d.toFixed(0)} m from its own`);
+  }
+  assert.equal(roles(deer({ season: () => 2 }, calves).h).filter(r => r === 'stag').length, 1);
+  const alone = deer({}, h => h.list[0].role === 'stag').h;
+  assert.ok(roles(alone).every(r => r === 'stag') && alone.list.length < 4);
+});
+test('one of them barks, all look up, and all of them run', () => {
+  const { h, B, at } = deer({}, h => h.list.some(b => b.mum)),
+    cries = [];
+  B.onCry = what => cries.push(what);
+  const who = { x: at.x, z: at.z + 90 };
+  const was = h.list.map(b => [b.x, b.z]);
+  for (let i = 0; i < 1400 && h.mood !== 'flee'; i++) {
+    who.z -= 0.075;
+    B.update(0.05, who, 1.5);
+  }
+  assert.equal(h.mood, 'flee');
+  assert.deepEqual(cries, ['deer']);
+  for (let i = 0; i < 100; i++) B.update(0.05, who, 0);
+  h.list.forEach((b, i) => assert.ok(Math.hypot(b.x - was[i][0], b.z - was[i][1]) > 20, b.role + ' stayed'));
+});
+test('a new calf lies still in the fern when the others run', () => {
+  const { h, B } = deer({ season: () => 0 }, h => h.list.some(b => b.hid)),
+    c = h.list.find(b => b.hid),
+    who = { x: c.x + 5, z: c.z };
+  let ran = false;
+  for (let i = 0; i < 300; i++) {
+    B.update(0.05, who, 5);
+    ran ||= h.mood === 'flee';
+  }
+  assert.ok(c.hid && c.v < 0.1 && ran);
+  who.x = c.x + 1;
+  for (let i = 0; i < 60; i++) B.update(0.05, who, 5);
+  assert.ok(!c.hid && c.v > 3, `${c.hid} ${c.v} ${h.mood}`);
+});
+test('wolves hunt deer at night, mostly for nothing', () => {
+  let hunts = 0,
+    kills = 0,
+    nan = 0;
+  for (let n = 0; n < 60; n++) {
+    // another herd and another season each time
+    const { B, at } = deer({ dark: () => 1, season: () => n % 4, home: (i, j) => (i === n * 7 && !j ? { x: i * 420 + 210, z: 210 } : null) }, () => true, n * 7), // prettier-ignore
+      who = { x: at.x + 120, z: at.z };
+    B.packIn = -1;
+    let was = null;
+    for (let i = 0; i < 2400; i++) {
+      B.update(0.05, who, 0);
+      const p = B.pack?.prey;
+      if (p && p !== was) hunts++;
+      was = p;
+      for (const b of B.shown) if (!isFinite(b.x + b.z + b.yaw + b.low)) nan++;
+    }
+    kills += B.dead.length;
+  }
+  assert.equal(nan, 0);
+  assert.ok(hunts > 30 && kills > 0 && kills < hunts * 0.45, `${hunts} hunts, ${kills} deer`);
+});
+
+// ---- small life
+const { Small } = await import('base/small.js');
+const nook = (places = {}, o = {}) => {
+  Math.random = (
+    q => () =>
+      (q = (q * 16807) % 2147483647) / 2147483647
+  )(4711);
+  const said = [],
+    s = new Small(null, null, { h: x => (x > 0 ? -2 : 0), level: x => (x > 0 ? -0.1 : -1e9), dark: () => 0.5, warm: () => 1, places: (kind, x, z, r) => (places[kind] ?? []).filter(p => Math.hypot(p.x - x, p.z - z) < r), ...o }, { bodies: { draw() {} }, say: what => said.push(what) }); // prettier-ignore
+  s.said = said;
+  return s;
+};
+const live = (s, who, secs, speed = 0) => {
+  for (let i = 0; i < secs * 20; i++) {
+    s.update(0.05, who, speed);
+    for (const b of s.shown) assert.ok(isFinite(b.x + b.y + b.z + b.yaw + (b.tip ?? 0) + b.tail), b.kind);
+  }
+};
+const of = (s, kind) => s.shown.filter(b => b.kind === kind);
+test('rabbits feed near their holes, one drums, and there are none', () => {
+  const burrow = [0, 1, 2].map(i => ({
+      id: 'h' + i,
+      warren: 'w',
+      x: -40 - 4 * i,
+      y: 0,
+      z: 3 * i,
+      yaw: 0,
+      r: 0.2,
+    })),
+    s = nook({ burrow }),
+    who = { x: -90, z: 0 };
+  live(s, who, 60);
+  assert.ok(of(s, 'rabbit').length > 3);
+  for (const b of of(s, 'rabbit'))
+    assert.ok(Math.min(...burrow.map(h => Math.hypot(h.x - b.x, h.z - b.z))) < 22);
+  who.x = -56;
+  live(s, who, 8, 2);
+  assert.equal(of(s, 'rabbit').length, 0);
+  assert.ok(s.said.includes('thump'));
+  who.x = -100;
+  live(s, who, 130);
+  assert.ok(of(s, 'rabbit').length > 1, 'they come out again');
+});
+test('a frog jumps in, away from whoever comes, and is back later', () => {
+  const s = nook({ bank: Array.from({ length: 12 }, (_, i) => ({ id: 'b' + i, x: 0, y: 0, z: i * 1.7, yaw: -1.57, r: 0.5 })) }), // prettier-ignore
+    who = { x: -9, z: 9 };
+  live(s, who, 2);
+  const [f] = of(s, 'frog');
+  assert.ok(f);
+  Object.assign(who, { x: f.x - 1.4, z: f.z });
+  live(s, who, 1, 1);
+  assert.ok(f.away > 0 && f.x > 0.3 && s.said.includes('plop'));
+  who.x = -9;
+  live(s, who, 80);
+  assert.ok(!(f.away > 0));
+});
+test('small fish keep together, and part round whoever wades in', () => {
+  const s = nook({}, { shoals: () => [{ kind: 'roach', x: 20, z: 0 }] }),
+    wide = () => {
+      const l = of(s, 'fish'),
+        x = l.reduce((a, b) => a + b.x, 0) / l.length,
+        z = l.reduce((a, b) => a + b.z, 0) / l.length;
+      return Math.max(...l.map(b => Math.hypot(b.x - x, b.z - z)));
+    };
+  live(s, { x: 0, z: 0 }, 40);
+  const calm = wide();
+  assert.ok(of(s, 'fish').length > 8 && calm < 1.6, `${calm}`);
+  const [f] = of(s, 'fish');
+  live(s, { x: f.x, z: f.z }, 1.2, 1);
+  assert.ok(wide() > calm);
+});
+test('a crocodile takes only whoever stands at the edge', () => {
+  let s, c;
+  for (let z = 0; z < 60 && !c; z += 7) {
+    s = nook({ marsh: [{ id: 'm', x: 12, y: -0.1, z, r: 12, warm: 1 }], bank: [{ id: 'b', x: -0.5, y: 0, z, yaw: -1.57, r: 1 }] }); // prettier-ignore
+    s.update(0.05, { x: -60, z }, 0);
+    c = [...s.crocs.values()].find(Boolean);
+  }
+  const bites = [],
+    who = { x: -60, z: c.z };
+  s.hunt = { off: () => false, bite: (b, n) => bites.push(n) };
+  assert.equal(c.mood, 'bask');
+  who.x = -10;
+  live(s, who, 30, 1);
+  assert.equal(c.mood, 'float');
+  assert.equal(bites.length, 0);
+  who.x = -0.5;
+  live(s, who, 40, 0);
+  assert.ok(bites.length > 0 && bites.length < 9, `${bites.length} bites, ${c.x} ${c.z}`);
+  const cold = nook({ marsh: [{ id: 'm', x: 12, y: -0.1, z: 0, r: 12, warm: 0.1 }] });
+  live(cold, who, 1);
+  assert.equal(of(cold, 'crocodile').length, 0);
+});
+test('what is caught in a warren is missed, and a snared one tugs until it is done', () => {
+  const burrow = [0, 1].map(i => ({ id: 'h' + i, warren: 'w', x: -40 - 4 * i, y: 0, z: 0, yaw: 0, r: 0.2 })),
+    lost = {},
+    s = nook({ burrow }, { fewer: id => lost[id] ?? 0, lost: id => (lost[id] = (lost[id] ?? 0) + 1) }),
+    [w] = s.warrens(-40, 0, 50);
+  assert.equal(s.warrens(-40, 0, 50).length, 1);
+  live(s, { x: -100, z: 0 }, 30);
+  assert.ok(s.caught('w'));
+  assert.equal(s.warrens(-40, 0, 50)[0].n, w.n - 1);
+  while (s.caught('w'));
+  live(s, { x: -100, z: 0 }, 1);
+  assert.equal(of(s, 'rabbit').length, 0);
+  const b = s.snared(-50, 5);
+  live(s, { x: -60, z: 0 }, 20);
+  assert.ok(!b.fall && Math.hypot(b.x + 50, b.z - 5) < 0.8);
+  b.done = true;
+  live(s, { x: -60, z: 0 }, 2);
+  assert.equal(b.fall, 1);
+  s.take(b);
+  live(s, { x: -60, z: 0 }, 1);
+  assert.equal(of(s, 'rabbit').length, 0);
+});
+
+// ---- bees
+const { Bees, ripe, jars } = await import('base/bees.js');
+const swarm = (o = {}) => {
+  Math.random = (
+    q => () =>
+      (q = (q * 16807) % 2147483647) / 2147483647
+  )(4711);
+  let stings = 0,
+    warned = 0;
+  const nest = { id: 'n', kind: 'skep', x: 0, y: 0, z: 0, yaw: 0 },
+    b = new Bees(null, null, { h: () => 0, warm: () => 1, nests: () => [nest], mouth: () => ({ x: 0, y: 0.5, z: -0.3 }), flower: () => true, ...o }, { bodies: { draw() {} }, sting: () => stings++, warn: () => warned++ }), // prettier-ignore
+    go = (who, secs) => {
+      stings = 0;
+      for (let i = 0; i < secs * 20; i++) {
+        b.update(0.05, who);
+        for (const q of b.bees) assert.ok(isFinite(q.x + q.y + q.z + q.yaw));
+      }
+      return stings;
+    };
+  return { b, nest, go, warned: () => warned };
+};
+test('bees mind their own business until somebody opens the nest', () => {
+  const { b, nest, go, warned } = swarm();
+  assert.equal(go({ x: 3, z: 0 }, 40), 0);
+  assert.ok(b.bees.length > 8);
+  assert.equal(warned(), 0);
+  go({ x: 0.8, z: 0 }, 9);
+  assert.equal(warned(), 1, 'the guards mind whoever stays');
+  go({ x: 9, z: 0 }, 30);
+  b.rob(nest);
+  assert.ok(go({ x: 1, z: 0 }, 12) > 5);
+  go({ x: 4, z: 0 }, 30);
+  assert.equal(go({ x: 4, z: 0 }, 20), 0, 'they calm down');
+  b.rob(nest);
+  assert.equal(go({ x: 60, z: 0 }, 10), 0, 'nobody is followed that far');
+});
+test('smoke, water and cold', () => {
+  const plain = swarm(),
+    smoke = swarm({ smoke: () => true }),
+    wet = swarm({ safe: () => true }),
+    cold = swarm({ warm: () => 0 });
+  const n = [plain, smoke, wet, cold].map(s => (s.b.rob(s.nest), s.go({ x: 1, z: 0 }, 10)));
+  assert.ok(n[1] < n[0] / 3 && n[2] === 0 && n[3] < n[0] / 2, n.join());
+});
+test('a nest is fullest in autumn, and needs half a year', () => {
+  assert.ok(ripe(60) > ripe(30) && ripe(60) > ripe(10) && ripe(60) > ripe(80));
+  assert.equal(jars('comb', 60), 4);
+  assert.equal(jars('comb', 60, 60), 0);
+  assert.ok(jars('skep', 60, 36) > 0 && jars('skep', 60, 36) < 3);
 });

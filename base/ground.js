@@ -40,6 +40,7 @@ export class Clip {
     this.bH = new Float32Array(N * N);
     this.bR = new Float32Array(N * N * 2);
     this.bA = new Uint16Array(N * N * 4);
+    this.album = null; // new Map(): squares that were made at once are kept, and laid down again when somebody is put back there (js/cinema.js)
   }
   // The height kept nearest to a place, for things that only need it roughly: far quicker than sample().
   h(x, z) {
@@ -125,6 +126,20 @@ export class Clip {
   stale() {
     for (const v of this.lv) v.old = true;
   }
+  // Only a small part of the land has changed, such as a path worn into it: that part of the finer squares is made again at once.
+  patch(x0, z0, x1, z1) {
+    for (let l = this.low; l < this.top && this.lv[l].s <= 1; l++) {
+      const v = this.lv[l],
+        h = N / 2 - 1,
+        a = Math.max(Math.floor(x0 / v.s), v.cx - h),
+        b = Math.min(Math.ceil(x1 / v.s) + 1, v.cx + h),
+        c = Math.max(Math.floor(z0 / v.s), v.cz - h),
+        d = Math.min(Math.ceil(z1 / v.s) + 1, v.cz + h);
+      if (a >= b || c >= d) continue;
+      this.fill(l, a, b, c, d);
+      if (this.job?.l === l) v.old = true; // what is being made in the background may still have it as it was
+    }
+  }
   // Everything at once: used when the walker arrives somewhere new.
   reset(l, x, z, T) {
     const v = this.lv[l],
@@ -133,8 +148,42 @@ export class Clip {
     v.cz = Math.round(z / v.s);
     v.T = T;
     v.old = false;
-    this.fill(l, v.cx - h, v.cx + h, v.cz - h, v.cz + h);
     if (this.job?.l === l) this.job = null;
+    if (this.#recall(l)) return;
+    this.fill(l, v.cx - h, v.cx + h, v.cz - h, v.cz + h);
+    this.#keep(l);
+  }
+  #keep(l) {
+    if (!this.album) return;
+    const o = l * N * N,
+      { cx, cz, T } = this.lv[l],
+      all = this.album.get(l) ?? [];
+    this.album.set(l, all);
+    all.push({
+      cx,
+      cz,
+      T,
+      H: this.H.slice(o, o + N * N),
+      A: this.A.slice(o * 4, (o + N * N) * 4),
+    });
+  }
+  // The square as it was when somebody last stood there. What is missing at its edges is made up by update().
+  #recall(l) {
+    const v = this.lv[l],
+      far = e => Math.max(Math.abs(e.cx - v.cx), Math.abs(e.cz - v.cz)),
+      e = this.album?.get(l)?.reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
+    if (!e || far(e) > 40) return false;
+    const o = l * N * N,
+      from = THREE.DataUtils.fromHalfFloat;
+    this.H.set(e.H, o);
+    this.A.set(e.A, o * 4);
+    for (let i = 0; i < N * N; i++) {
+      this.RK[(o + i) * 2] = from(e.A[i * 4 + 2]);
+      this.RK[(o + i) * 2 + 1] = from(e.A[i * 4 + 3]);
+    }
+    Object.assign(v, { cx: e.cx, cz: e.cz, old: e.T !== v.T, T: e.T });
+    this.touch(l);
+    return true;
   }
   update(x, z, T, ms) {
     const h = N / 2,

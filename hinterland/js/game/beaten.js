@@ -20,8 +20,8 @@ export function beaten(g) {
     sound,
     stops: (x, y, z) => g.solidAt(x, y, z),
     onOut: o =>
-      o?.world?.out
-        ? g.shell.blink(o.world.out)
+      (o?.world?.out ?? g.law.takes(o))
+        ? g.shell.blink(o?.world?.out ?? g.law.takes(o))
         : g.shell.blink(() => {
             // whoever did it takes what they want and leaves
             st.T += 0.35 + 0.3 * Math.random();
@@ -38,7 +38,7 @@ export function beaten(g) {
               strip(st, WEAR.helmet | WEAR.plates);
               lost.push('armour');
             }
-            const words = !o?.says && roads.beaten(o);
+            const words = !o?.says && (g.wild.beaten(o) ?? roads.beaten(o));
             for (const p of folk()) p.advance();
             fight.wake();
             const h = villages().reduce(

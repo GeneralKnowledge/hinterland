@@ -23,15 +23,19 @@ export const fresh = () => ({
   dress: { cloak: 'red', tunic: 'linen', head: 'hood' }, // see wares.js
   closet: { cloak: ['red'], tunic: ['linen'], head: ['hood', 'bare'] },
   soft: 1, // how much of a blow what is worn under the armour lets through
+  tent: 1, // whether a tent is on the back, not standing somewhere
+  pack: 1, // how the pack looks: 1 with the tent on it, 2 without (craft.js sees to it)
   cult: false,
   fame: {},
   evil: 0,
   cityDead: {},
+  kit: {}, // what has been made with a knife, to set or to keep: js/traps.js
   bag: { food: 0, wood: 0, coin: 0, goods: {} }, // goods: { tea: 2, ... }, by the names in base/garden.js and base/needs.js
   book: {}, // what base/ledger.js keeps
   life: null, // whose life it is, and how it stands: js/life.js
   task: null,
   blade: null,
+  savage: null, // which people of the wild they have become one of, since when, and how those live: js/wild.js
   coat: null,
   night: null, // the day on which it stays night, if it does
   alone: 0, // how long and how far somebody has walked in the old desert
@@ -68,7 +72,7 @@ export function restore(st, saved) {
 
 // ---- how a game is written down. Whenever that changes: VERSION one up, one more step at the end of STEPS, and a test in tests/state.test.mjs
 // that an older game is still taken up. base/keep.js counts the steps through.
-export const VERSION = 4;
+export const VERSION = 5;
 export const STEPS = [
   // 0, everything before 28 December 2026
   s => {
@@ -91,6 +95,11 @@ export const STEPS = [
   // 3, when nobody grew anything but corn
   s => {
     s.bag = { food: 0, wood: 0, coin: 0, ...s.bag, goods: s.bag?.goods ?? {} };
+    return s;
+  },
+  // 4, when nobody could go wild
+  s => {
+    s.savage = null;
     return s;
   },
 ];

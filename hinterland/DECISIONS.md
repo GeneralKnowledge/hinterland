@@ -33,6 +33,13 @@ A world from the generator, where everybody has a name, is brought to these thre
 forebears and everybody who ever held a post, and makes numbers of all the others. In three worlds 2,649 to 4,677 living became 219 to 241 by name and
 the rest in numbers, place by place, with nobody lost, at under half the size.
 
+**Buildings of a city** (Reuben, 28 December 2026: "The town shouldn't just look as though it grew organically"). What a building is, its outline, age, stuff, plot and
+state, is kept apart from how it looks, which is worked out from that record and from its neighbours each time it is drawn. Townscaper's principle is taken from there, not
+its grid and its puzzle pieces: outlines are free, so there is nothing to fit together. The past and the days of play go by the same rules. The city is saved whole
+(about 250 KB for all of Hartholm inside the walls), so that a change to the rules never changes a city somebody already lives in. Rich and poor districts are not
+drawn on a map: they follow from what the ground is worth (near the market, on a street, away from the wall), and so do floors added on top of old houses. Courts
+with a few doors round them come about when a yard is built up. Only the ways from the gates and the middle street are wide enough for two carts.
+
 ## Identity
 
 Now: ids are unique within one simulation and never used twice, also not for the dead. `World.who(id)` finds the living and the gone.
@@ -109,8 +116,18 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | Borders between squares | Villagers never leave their square, wanderers go out at its edge. Trade knows no squares. In the finite world there are no squares |
 | Economy | Two that do not touch: villages among each other, and farms, towns and cities. To be joined, see above |
 | Farms | A farm of the trade net is a few families on ground of their own, or a landlord's estate. Trade keeps the number of people and the corn, the homesteads who they are and what grows in the gardens. Only two things go back to trade: somebody killed (`folk`), and vegetables sold in town (`stock.food`) |
+| The ground of a farm | Grown, not laid out (Reuben, 28 December 2026: "natural looking, old time, not industrial, from the sky, bunch of rectangles"). Follows from the place alone, so nothing is saved. If a wall would come out across a way or a garden outside its own wall, it is grown again with another beginning, up to eight times |
+| Cheese | Every wheel on a shelf is made of milk that the animals in that pen give, on the day somebody can be seen making it. In summer it is put by, in autumn it is ripe, in winter it is eaten and sold. Animals the traveller has stolen are not taken off the milk yet |
+| Workshops in the cities | Their stores are filled out of what the city already uses up, so they cost the farms nothing more. Kept in the city's node as `works`, made when first needed, so older saves go on |
+| A tavern's evening | Worked out whole when it opens, from the day's own stream of chance, so that it is the same whether anybody looks or not. If the traveller sees the fight, how it ended is what they saw |
+| Power at a court | Counted from what somebody does and never set or scripted (from what Reuben asked for on 28 December 2026: ministers who may be stronger than the king, kingmakers, regents). Most courts are ordinary. Kept with the side, made when first needed, so older saves go on |
+| Bread in a city | A store above what a winter takes is used up faster, and hunger follows from how much of the day's bread is missing. Before, stores grew for ever and no city could go hungry |
+| Inside of homes | Never saved: the same people in the same house give the same room, and when who lives there changes, so does the room, once the door is shut and nobody is inside. One house is open at a time. |
 | Fights | The simulation decides when nobody is near. When somebody is, the picture plays it out blow by blow and reports back who fell. Never both for one fight |
 | What a blow does | Follows from what it meets on its way, the same for the player and everybody else (Reuben, 28 December 2026). Recorded movement, bent towards the blow; no ragdolls and no physics engine. Whoever plays gets two kinds of help: a blow of theirs turns to somebody near, and what they hold up moves to the height of the blow by itself. It has to face it |
+| New peoples | Come out of the simulation and vary; none is placed or named by hand (Reuben, 28 December 2026, about the Wolfmen). What is made by hand is the pieces: signs, skins, rites, calls |
+| A day in a wild camp | Told, not simulated: a pure function of the band and the day (`base/campday.js`), so it costs nothing far away and is the same for a friend. Only what comes of it is kept: hides, wood, food, who has clothes. Which band does what follows from its `ways` |
+| Clothes | Everybody's are made by hand and their own (Reuben, 28 December 2026). They follow from who somebody is and their number (`base/clothes.js`), so nothing is saved. A people's colour shows on its guards, and on hoods, hems and shawls of the rest |
 | Finding the way | Roads as a net for carts and soldiers, straight lines round lakes and cities for the rest. Nobody finds a way round a house on their own |
 | Speed | A square of country: about 1.5 ms a day. All trade: under 3 ms a day. Six years pass in one and a half seconds |
 | When something breaks | A square or a valley that can't be read is grown again from its seed; a whole game that can't be read is put aside; the page says so |

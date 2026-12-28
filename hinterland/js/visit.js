@@ -11,8 +11,10 @@ import { setting, homes as villages } from 'valley/js/folk.js';
 import { mouth, head } from 'valley/js/hollow.js';
 import { LAKE, RING, AT, shares, ERG, ASHLAR, WEALD } from './lands.js';
 import { FORK, sample, out } from './map.js';
-import { loneNear } from './lone.js';
+import { caves, mouthsNear } from './caves/where.js';
+import { loneNear, churchyards } from './lone.js';
 import { sites as hamlets, turn } from './steading.js';
+import { oasesNear } from './oasis.js';
 
 const facing = (x, z, tx, tz, pitch = 0.02) => ({ x, z, yaw: Math.atan2(x - tx, z - tz), pitch });
 export const START = () => facing(FORK[0] + 6, FORK[1] + 34, LAKE.x - 20, LAKE.z - 260, 0.05);
@@ -50,6 +52,8 @@ const lone =
       b = o.yaw + a;
     return facing(o.x - Math.sin(b) * d, o.z - Math.cos(b) * d, o.x, o.z, pitch);
   };
+// Standing at a place that looks down on another (tools/lookouts.mjs finds them).
+const over = (x, z, to) => ({ x, z, yaw: Math.atan2(x - to.x, z - to.z), pitch: -0.12 });
 // Among the homesteads: on the green, or behind a house with its garden before one. The nearest to where one is that suits.
 const hamlet = (st, fits, garden) => () => {
   const o = hamlets
@@ -59,7 +63,19 @@ const hamlet = (st, fits, garden) => () => {
     [x, z] = garden ? turn(p, -5.6, 14.5) : turn(o, 5, 17);
   return garden ? facing(x, z, p.x, p.z, -0.12) : facing(x, z, o.x - 2, o.z, -0.04);
 };
-export function stops({ st, deer, meeting, sands, woods, cities, roads, errands, cult }) {
+// Before the mouth of a cave, d metres off.
+const cave = (c, i, d) => () => {
+    const m = c.plan.doors[i],
+      x = c.o.x + m.x,
+      z = c.o.z + m.z;
+    return facing(x - Math.sin(m.yaw) * d, z - Math.cos(m.yaw) * d, x, z, 0.05);
+  },
+  caveOf = (kind, st) =>
+    mouthsNear(st.x, st.z, 1e5)
+      .filter(m => m.c.kind === kind && m.y < 90)
+      .sort((a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z))[0].c;
+export function stops(g) {
+  const { st, deer, meeting, sands, woods, cities, roads, errands, cult, fields } = g;
   const cart = () => {
       roads.advance();
       const l = roads.trade.s.parties
@@ -80,6 +96,30 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
         (a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z),
       )[0];
       return g ? facing(g.x + 30, g.z + 24, g.x, g.z) : START();
+    };
+  // On the next night when they gather; the days until then go by.
+  const wild = d => {
+    roads.advance();
+    const o = g.wild.best('wolf');
+    if (!o) return START();
+    st.T = o.day - st.era;
+    st.night = null;
+    roads.advance();
+    const { b } = o,
+      a = g.wild.yaw(b) + Math.PI * 0.86;
+    return facing(b.x + Math.sin(a) * d, b.z + Math.cos(a) * d, b.x, b.z, -0.02);
+  };
+  // A churchyard from in front of its gate; a field where many lie, the first in that order.
+  const yard = (id, u, v, U) => () => {
+      const o = churchyards().find(c => c.of === id),
+        c = Math.cos(o.yaw),
+        s = Math.sin(o.yaw),
+        at = (a, b) => [o.x + a * c + b * s, o.z - a * s + b * c];
+      return facing(...at(u, v), ...at(U, 0), 0);
+    },
+    battle = (order, fits) => () => {
+      const o = fields.s.list.filter(f => f.n > 6 && fits(f)).sort(order)[0];
+      return o ? facing(o.x + 3, o.z + 12, o.x, o.z, -0.12) : START();
     };
   const home = builtNear(...HOME, 10, 10)[0],
     R = realm(AT.ashlar[0] / REALM, AT.ashlar[1] / REALM),
@@ -118,6 +158,18 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
             let a = -c.turn + 1.05;
             if (Math.abs(Math.sin((a - c.gate) / 2)) < 0.3) a += 0.6;
             return facing(c.x + Math.cos(a) * 6, c.z + Math.sin(a) * 6, c.x + Math.cos(a) * 40, c.z + Math.sin(a) * 40, -0.08); // prettier-ignore
+          },
+        ],
+        [
+          'An oasis',
+          () => {
+            const d = o => Math.hypot(o.x - LAKE.x, o.z - LAKE.z),
+              o = oasesNear(LAKE.x, LAKE.z, 9000).sort((a, b) => d(a) - d(b))[0];
+            if (!o) return START();
+            // across the water, with the sun behind
+            const a = 0.7,
+              r = o.r + 19;
+            return facing(o.x + Math.sin(a) * r, o.z + Math.cos(a) * r, o.x, o.z, -0.03);
           },
         ],
         [
@@ -181,8 +233,23 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
             [`${c.title}, the market`, 'market'],
             [`${c.title}, before the ruler`, 'seat'],
             [`${c.title}, the armoury`, 'armoury'],
+            ...(c.street ? [[`${c.title}, the street inside the gate`, 'street']] : []),
+            ...(c.minster
+              ? [
+                  [`${c.title}, the cathedral`, 'minster'],
+                  [`${c.title}, inside the cathedral`, 'in minster'],
+                  [`${c.title}, the statues`, 'statues'],
+                ]
+              : []),
+            [`${c.title}, the tavern`, 'tavern'],
+            [`${c.title}, inside the tavern`, 'in tavern'],
+            [`${c.title}, the smithy`, 'smithy'],
+            [`${c.title}, inside the smithy`, 'in smithy'],
+            [`${c.title}, the stable`, 'stable'],
+            [`${c.title}, inside the stable`, 'in stable'],
           ].map(([n, k]) => [n, () => c.front(k)]),
         ),
+        ['A farm that could use a hand', () => errands.go('hire') ?? START()],
         ['Where somebody needs help', () => errands.go() ?? START()],
         ...[
           ['The lost caravan: its owner', 'merchant'],
@@ -203,7 +270,19 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
           ['A town that pays well for grain', 'dear'],
           ["Somebody who can't bear a neighbour", 'spite'],
           ['Somebody who has lost a key', 'key'],
+          ['Somebody whose animal has got out', 'stray'],
         ].map(([n, k]) => [n, () => errands.go('needs', k)]),
+        ...[
+          ['People of the wild: one of them has not come back', 'lost', 'hurt'],
+          ['People of the wild: one of them is on a rope', 'lost', 'held'],
+          ['People of the wild: one of them has gone home', 'lost', 'home'],
+          ['People of the wild: a child is missing', 'child', 'kept'],
+          ['People of the wild: a child in the wood', 'child', 'wood'],
+          ['People of the wild: a hungry night', 'raid'],
+          ['People of the wild: their skins are gone', 'hides'],
+          ['People of the wild: a village wants them gone', 'drive'],
+          ['People of the wild: somebody with a bundle', 'join'],
+        ].map(([n, k, f]) => [n, () => g.needs.troubled.go(k, f)]),
         ...[
           ['The empty armoury: the captain', 'captain'],
           ['The empty armoury: whoever has the key', 'keeper'],
@@ -241,6 +320,11 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
         ['The temple in the tree', site('temple', 8, -62, 0.08, 0.14)],
         ['The face by the river', site('head', 5, -28, 0.1)],
         ['The ring in the wood', site('round', 4, -30)],
+        ['A cave where a stream once came out', cave(caves[0], 0, 11)],
+        ['The same cave, its high mouth', cave(caves[0], 1, 9)],
+        ['A dry cave', () => cave(caveOf('dry', st), 0, 9)()],
+        ["A bear's kind of hole", () => cave(caveOf('den', st), 0, 8)()],
+        ['Under a shelf of rock', () => cave(caveOf('shelter', st), 0, 10)()],
         ...villages.map(h => [
           setting.places[h.id].name.replace('the S', 'The S'),
           () => ({ x: h.x - h.side * 26, z: h.z + 30, yaw: h.side > 0 ? -0.72 : 0.72, pitch: 0 }),
@@ -256,10 +340,32 @@ export function stops({ st, deer, meeting, sands, woods, cities, roads, errands,
       'the forest',
       [
         ...shireStops(S),
+        ['People of the wild, round their fire', () => wild(8)],
+        ['People of the wild, from the trees', () => wild(24)],
         ...cult.stops([S.X + SHIRE / 2, S.Z + SHIRE / 2]),
         ['A lake in the forest', lone('fish', o => o.lake.id !== 'lake', 2.4, 15)],
         ["A hunter's cabin", lone('hunt', o => o.trail, 0.5, 11, -0.04)],
+        ['Above Hartholm, on the ridge', () => over(-752, 1332, cities[1].at)],
+        ['A windmill', lone('mill', () => true, 0.5, 17, 0.12)],
+        ['A watermill', lone('wheel', () => true, 2.5, 20, 0.05)],
+        ['Charcoal burners', lone('coal', () => true, 0.4, 13, -0.04)],
         ["The healer's hut", lone('heal', () => true, 0.35, 12, -0.04)],
+        ['The church and graveyard of Birchholt', yard('-1,1:2', 9, -22, 0)],
+        ['The graveyard of Ashcote', yard('-1,1:3', 9, -22, 0)],
+        [
+          'Where people have just fought',
+          battle(
+            (a, b) => b.day - a.day,
+            o => o.by !== null,
+          ),
+        ],
+        [
+          'A mound nobody remembers',
+          battle(
+            (a, b) => b.day - a.day,
+            o => o.by === null,
+          ),
+        ],
         ['Where there are deer', () => deer({ x: S.X + SHIRE / 2, z: S.Z + SHIRE / 2, yaw: 0, pitch: 0 })],
         [
           'Where two bands are about to meet',
@@ -329,11 +435,13 @@ export function scenes({ st, body, skies, weather, visit, crowd, update, settle,
     scene('By the lake', LAKES, 'lake', 0.12),
     scene('A marsh', LAKES, 'marsh', 0.2),
     scene('A worked wood', LAKES, 'worked', 0.2),
+    scene('An oasis', LAKES, 'oasis', 0.2),
     scene('Forest into sand', LAKES, 'Forest', 0.2),
     scene('The storm circle', LAKES, 'storm circle', 0.2),
     scene('Before the gate of Meridian', CITY, 'Meridian, before the gate', 0.2),
     scene('The market of Meridian', CITY, 'Meridian, the market', 0.2),
     scene('The market of Hartholm', CITY, 'Hartholm, the market', 0.75),
+    scene('In the tavern of an evening', CITY, 'Hartholm, inside the tavern', 0.6),
     scene('Among the homesteads', CITY, 'Homesteads by the road', 0.12),
     scene('Under the aqueduct', VALE, 'aqueduct', 0.16),
     scene('The great fall', VALE, 'great fall', 0.14),
@@ -654,7 +762,10 @@ export function tour(g) {
         to(WOOD, 'Deep');
         for (const o of Object.values(g.ledger.s.made)) if (o.kind === 'fire') g.ledger.raze(o.id);
         woods.beasts.packIn = -1;
-        for (let i = 0; i < 420; i++) update(0.1);
+        for (let i = 0; i < 420; i++) {
+          update(0.1);
+          if (woods.beasts.pack) woods.beasts.pack.temper = 0; // one of the few that dare
+        }
       },
       each() {
         st.hp = 1;

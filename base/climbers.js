@@ -7,7 +7,12 @@ import { rng } from './random.js';
 
 const inside = (s, p, skip, e = 0.02) => {
   for (const q of s.planes)
-    if (q !== skip && q[0] * p[0] + q[1] * p[1] + q[2] * p[2] > q[3] + e) return false;
+    // the top of something that leans lies lower at one end than at the other
+    if (
+      q !== skip &&
+      q[0] * p[0] + q[1] * p[1] + q[2] * p[2] > q[3] + (q[1] > 0.9 && q[1] < 0.99999 ? 0.3 : e)
+    )
+      return false;
   return true;
 };
 class Leaves {
@@ -47,6 +52,32 @@ class Leaves {
       this.T.push(deep, r());
     }
     this.I.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  // Five blades of grass out of one root, z long. Each is one triangle that takes its colour from the middle of a leaf picture.
+  tuft(p, n, z, a) {
+    const { r } = this;
+    for (let i = 0; i < 5; i++) {
+      const e = a + i * 1.2566 + 0.7 * r(),
+        c = Math.cos(e),
+        q = Math.sin(e),
+        w = 0.011 + 0.012 * r(),
+        l = z * (0.65 + 0.7 * r()),
+        out = l * (0.15 + 0.6 * r()),
+        x = p[0] + c * 0.04,
+        y = p[2] + q * 0.04,
+        u = 0.42 + 0.16 * r(),
+        v = 0.42 + 0.16 * r(),
+        t = r(),
+        b = this.P.length / 3;
+      this.P.push(x - q * w, p[1] - 0.02, y + c * w, x + q * w, p[1] - 0.02, y - c * w);
+      this.P.push(x + (c + n[0] * 0.5) * out, p[1] + l, y + (q + n[2] * 0.5) * out);
+      for (let k = 0; k < 3; k++) {
+        this.N.push(n[0] + c * 0.35, n[1], n[2] + q * 0.35);
+        this.F.push(u + k * 0.004, v, 0, k === 2 ? 0.05 : 0);
+        this.T.push(k === 2 ? 1 : 0.35, t);
+      }
+      this.I.push(b, b + 1, b + 2);
+    }
   }
   geometry() {
     const g = new THREE.BufferGeometry(),
@@ -223,6 +254,93 @@ export function overgrow(
         0.06,
         0.6 + 0.4 * r(),
       );
+    }
+  }
+  return L.I.length ? L.geometry() : null;
+}
+// Grass on whatever slopes: quads as [[x, y, z] * 4], going round. per: tufts to a square metre.
+export function grassy(quads, { seed = 0.4, per = 30 } = {}) {
+  const r = rng(seed),
+    L = new Leaves(r),
+    sub = (a, b) => a.map((v, i) => v - b[i]),
+    cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  for (const q of quads)
+    for (const [a, b, c] of [
+      [q[0], q[1], q[2]],
+      [q[0], q[2], q[3]],
+    ]) {
+      const u = sub(b, a),
+        v = sub(c, a),
+        w = cross(u, v),
+        area = Math.hypot(...w) / 2;
+      if (area < 0.02) continue;
+      const n = w.map(k => (k * Math.sign(w[1])) / (2 * area)),
+        most = area * per;
+      for (let i = 0; i < most; i++) {
+        if (i + 1 > most && r() > most - i) break;
+        let s = r(),
+          t = r();
+        if (s + t > 1) [s, t] = [1 - s, 1 - t];
+        const p = a.map((k, j) => k + u[j] * s + v[j] * t),
+          e = r() * 6.283,
+          z = 0.14 + 0.2 * r();
+        L.tuft(p, n, z, e);
+      }
+    }
+  return L.I.length ? L.geometry() : null;
+}
+// Several of these made into one.
+export function merge(l) {
+  if (l.length === 1) return l[0];
+  const g = new THREE.BufferGeometry(),
+    I = [];
+  let n = 0;
+  for (const e of l) {
+    for (const i of e.index.array) I.push(i + n);
+    n += e.attributes.position.count;
+  }
+  for (const [name, a] of Object.entries(l[0].attributes)) {
+    const d = new Float32Array(n * a.itemSize);
+    let at = 0;
+    for (const e of l) {
+      d.set(e.attributes[name].array, at);
+      at += e.attributes[name].array.length;
+    }
+    g.setAttribute(name, new THREE.BufferAttribute(d, a.itemSize));
+  }
+  g.setIndex(I);
+  g.computeBoundingSphere();
+  return g;
+}
+// Hedges, all in one mesh. rows: [{ pts: [[x, z] ...], high, wide, seed }]; g(x, z): the ground. Never the same height for long, thin at the foot,
+// with shoots that nobody has cut standing out of the top.
+export function hedge(rows, g) {
+  const r = rng(rows[0].seed),
+    L = new Leaves(r);
+  for (const { pts, high, wide } of rows) {
+    const f = 6.283 * r();
+    let d = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const [a, b] = [pts[i - 1], pts[i]],
+        l = Math.hypot(b[0] - a[0], b[1] - a[1]),
+        n = Math.max(1, Math.round(l / 0.42)),
+        side = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+      for (let k = 0; k < n; k++) {
+        const t = (k + r()) / n,
+          x = a[0] + (b[0] - a[0]) * t,
+          z = a[1] + (b[1] - a[1]) * t,
+          y = g(x, z),
+          D = d + l * t,
+          H = high * (1 + 0.2 * Math.sin(D * 0.7 + f) + 0.13 * Math.sin(D * 1.9 + 2 * f));
+        for (const e of [-1, 1])
+          for (const v of [0.28, 0.68]) {
+            const o = e * wide * (0.34 + 0.16 * r()) * (v < 0.5 ? 1 : 0.8);
+            L.card([x + side[0] * o, y + H * (v + 0.16 * (r() - 0.5)), z + side[1] * o], [side[0] * e, 0.25, side[1] * e], 0.75 + 0.35 * r(), r() * 6.283, r() < 0.7 ? FINE : IVY, 0.04 + 0.1 * v, v < 0.5 ? 0.35 : 0.75); // prettier-ignore
+          }
+        L.card([x, y + H * 0.94, z], [0.3 * (r() - 0.5), 1, 0.3 * (r() - 0.5)], 0.7 + 0.3 * r(), r() * 6.283, FINE, 0.14, 1); // prettier-ignore
+        if (r() < 0.16) L.card([x, y + H * 1.2, z], [r() - 0.5, 0.3, r() - 0.5], 0.7, 0.4 * (r() - 0.5), FINE, 0.3, 0.95, 1.3); // prettier-ignore
+      }
+      d += l;
     }
   }
   return L.I.length ? L.geometry() : null;

@@ -9,6 +9,7 @@ import { World, YEAR } from 'base/world.js';
 import { People } from 'base/people.js';
 import { Birds } from 'base/birds.js';
 import { Beasts } from 'base/beasts.js';
+import { herdAt } from './deer.js';
 import { Puffs } from 'base/water.js';
 import { Rooms } from 'base/rooms.js';
 import { build } from 'base/ruins.js';
@@ -23,7 +24,6 @@ import { Homes } from 'valley/js/homes.js';
 import { Ruins } from 'valley/js/ruins.js';
 import { Waters } from 'valley/js/waters.js';
 import { hollow, outside, mouth, head } from 'valley/js/hollow.js';
-import { glade } from 'weald/js/land.js';
 import { shiresNear, brook, fen, mere, SIZE as SHIRE } from 'weald/js/shire.js';
 import { Brooks } from 'weald/js/brooks.js';
 import { Steads, stead } from 'weald/js/steads.js';
@@ -32,6 +32,8 @@ import { where } from 'base/where.js';
 import { sample, water, linkWays } from './map.js';
 import { Village } from './village.js';
 import { Wilds } from './wilds.js';
+import { Caves } from './caves/caves.js';
+import { rough } from './caves/dwellers.js';
 import { LAKE, cityAt } from './lands.js';
 
 // Whether a place lies over a marsh or a lake of the forest's.
@@ -42,8 +44,9 @@ const pooled = (x, z) => {
   return !!o.m && o.e < o.m.r + 6;
 };
 
-export const HISTORY = 130,
-  DAY = 2100; // how long people have been going, in days, when one first comes to them; seconds in a day
+export const HISTORY = 130, // how long people have been going, in days, when one first comes to them
+  START = 300, // the date on which a game begins: day 12 of spring, in the fourth year (YEAR in base/world.js)
+  DAY = 2100; // seconds in a day
 // Small things lie only well inside their own land, and never on the roads that join one to another.
 const only = (things, game) => {
   const { choose } = things;
@@ -255,6 +258,14 @@ export class Valley extends Part {
     this.hidden = outside(stage);
     this.rooms = new Rooms(main, { st, body: g.body, one: g.one, out: () => g.outside() });
     this.rooms.add(mouth, head, () => hollow(this.ruins.face));
+    // no owls and squirrels of its own; a few bears, and bats where there is a cave for them to come out of
+    this.wild = new Wilds({ __proto__: g, stage }, this.homes, {
+      ...{ owls: null, squirrels: null, wet: rough },
+      bats: () => (this.wild.season < 3 && this.caves.roost(st.x, st.z) ? 1 - (g.air?.rain ?? 0) : 0),
+      den: (i, j) => this.caves.den(i, j),
+      roost: (x, z) => this.caves.roost(x, z),
+    });
+    this.caves = new Caves(g, stage, this.rooms, { wild: this.wild });
   }
   *build() {
     yield* this.ruins.build();
@@ -282,6 +293,7 @@ export class Valley extends Part {
       if (this.homes.ground() && all !== 'soft') this.g.redraw(villages, all);
       this.homes.tend(this.g.st, all);
     }
+    this.caves.tend(dt, all);
     if (!this.rooms.now) this.ruins.tend(this.g.st, all);
   }
   around(x, z, r) {
@@ -289,16 +301,19 @@ export class Valley extends Part {
     return this.ruins.around(x, z, r).concat(
       this.homes.around(x, z, r),
       this.hidden.filter(e => Math.hypot(e.d.x - x, e.d.z - z) < e.r + r),
+      this.caves.around(x, z, r),
     );
   }
   update(dt, { day, playing, rate, mist, v, calm }) {
     const { st, stage } = this.g,
       w = stage.U.uBreeze.value;
     this.waters.update(dt, st, mist);
+    this.caves.update(dt);
     if (this.rooms.now || !this.ready) return;
     this.people.update(dt, day, st, playing);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);
+    this.wild.step(dt * Math.min(rate, 3), v);
   }
   // How much of the year's snow lies on the mountains.
   snow() {
@@ -307,6 +322,7 @@ export class Valley extends Part {
   }
   sound() {
     const { st, eye } = { st: this.g.st, eye: this.eye };
+    if (this.rooms.now?.shape) return { river: 0, fall: this.caves.loud(), leaves: 0 };
     if (this.rooms.now) {
       const q = st.z - this.rooms.now.at.z;
       return { river: 0, fall: 0.5 / (1 + (Math.max(0, q) / 9) ** 2), leaves: 0.12 * smooth(24, 40, q) };
@@ -320,6 +336,7 @@ export class Valley extends Part {
   spots() {
     const { st } = this.g,
       now = this.rooms.now;
+    if (now?.shape) return this.caves.spots();
     if (now) return [{ kind: 'fall', x: now.at.x, z: Math.min(st.z, now.at.z), loud: 0.5, near: 9 }];
     const l = this.waters.marks.map(m => ({
         kind: 'fall',
@@ -500,23 +517,10 @@ export class Forest extends Part {
       h: (x, z) => sample(x, z),
       trunks: (x, z, r) => grove.around(x, z, r).map(e => e.d),
       dark: () => smooth(0.02, -0.12, stage.sky.sun.y),
-      home(i, j) {
-        // where there is grass, and nobody lives
-        if (hash(i, j, 951) > 0.6) return null;
-        for (let k = 0; k < 12; k++) {
-          const x = (i + 0.1 + 0.8 * hash(i, j, 960 + k)) * 420,
-            z = (j + 0.1 + 0.8 * hash(j, i, 960 + k)) * 420;
-          if (
-            glade(x, z) > 0.8 &&
-            g.forested(x, z) &&
-            brook(x, z).d > 25 &&
-            shiresNear(x, z, 10).every(o => o.places.every(p => Math.hypot(p.x - x, p.z - z) > 190))
-          )
-            return { x, z };
-        }
-        return null;
-      },
+      season: () => Math.floor((g.date() % YEAR) / (YEAR / 4)),
+      home: herdAt,
     });
+    this.beasts.onCry = (what, b) => this.wild.hear(what, b);
     this.wild = new Wilds({ __proto__: g, stage }, this.homes);
     this.birds = new Birds(stage, {
       max: TOUCH ? 90 : 140,
@@ -643,7 +647,8 @@ export class Forest extends Part {
     this.mist.update();
     this.people.update(dt, day, st, playing);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
-    this.beasts.update(dt * Math.min(rate, 3), st, v);
+    const seen = this.g.hunts?.on?.hunter; // somebody else is hunting: it is them the deer watch
+    this.beasts.update(dt * Math.min(rate, 3), seen ?? st, seen?.v ?? v);
     this.wild.step(dt * Math.min(rate, 3), v);
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);
   }

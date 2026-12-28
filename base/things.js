@@ -4,10 +4,17 @@
 // ok(x, z), if given: whether anything may lie just there. verge, 0..1: how many of the things within reach of a road lie right beside it.
 import * as THREE from './vendor/three.module.min.js';
 import { Mason } from './blocks.js';
+import { rough } from './handmade.js';
 import { hash } from './random.js';
 
 // Where nothing lies about, whichever things they are: a larger game with places of its own among the lands' may say.
 export const swept = { test: () => false };
+// What does not lie for ever. of(kind, x, z, a, b, day): null for what stays, otherwise what salvage.js says of that place on that day (turnOf);
+// a, b are whole numbers of its own. A thing is drawn as `kind stage` where kinds has that, and swapped only while nobody looks, unless
+// somebody has come for it (ends). What stays for good (stays) keeps its place, and may be another thing altogether (as: a kind). Whoever sets it says who that is.
+export const passing = { of: null, sort: () => null, day: () => 0 };
+const UNSEEN = 120,
+  RETRY = 0.01;
 const BIG = 22,
   MOST = 46;
 export class Things {
@@ -27,7 +34,7 @@ export class Things {
     this.n = 0;
     this.names.forEach((k, i) => {
       const b = new Mason((i * 0.37) % 1);
-      kinds[k].make(b);
+      rough(b, (i * 0.61) % 1, q => kinds[k].make(q), 0.01); // whatever was made was made by hand
       this.solidsOf[k] = b.solids;
       const m = new THREE.InstancedMesh(b.geometry(), mat, MOST);
       m.frustumCulled = false;
@@ -38,26 +45,64 @@ export class Things {
       this.sets[k] = m;
     });
     this.last = null;
+    this.day = 0;
+    this.next = Infinity; // the day on which something in sight changes
     this.amount = 1;
   }
   // What lies in one cell: nothing, one thing, or a few. Worked out once.
   cell(i, j) {
     const key = i + ',' + j;
-    let c = this.cells.get(key);
-    if (c) return c;
+    const was = this.cells.get(key);
+    if (was && !(this.day >= was.until)) return was;
     if (this.cells.size > 6000) this.cells.clear();
-    c = [];
+    const c = [],
+      watched =
+        was && Math.hypot((i + 0.5) * BIG - this.stage.eye.x, (j + 0.5) * BIG - this.stage.eye.z) < UNSEEN;
+    c.until = Infinity;
     this.cells.set(key, c);
     const { kinds, sample, road } = this,
       got = this.choose(i, j, (i + 0.5) * BIG, (j + 0.5) * BIG);
     if (!got) return c;
     const [n, which] = got;
     for (let k = 0; k < n; k++) {
-      const h = q => hash(i * 7 + k, j, 784 + q),
+      let h = q => hash(i * 7 + k, j, 784 + q),
         kind = which(h);
       if (!kind) continue;
       let x = (i + h(3)) * BIG,
-        z = (j + h(4)) * BIG;
+        z = (j + h(4)) * BIG,
+        name = kind;
+      const t = passing.of?.(kind, x, z, i * 7 + k, j, this.day);
+      if (t) {
+        c.until = Math.min(c.until, t.until);
+        const old = watched && was.find(o => o.k === k);
+        let { stage } = t;
+        if (watched && stage !== null && (old?.turn !== t.turn || old.stage !== stage)) {
+          c.until = Math.min(c.until, this.day + RETRY);
+          if (old?.turn !== t.turn) continue; // it will be there when one comes back
+          stage = old.stage;
+        }
+        if (stage === null) continue;
+        const at = as => `${as.replace(/ dry$/, '')} ${stage}`;
+        if (t.stays) {
+          const as = t.as && kinds[t.as] ? t.as : kind;
+          kind = name = kinds[at(as)] ? at(as) : as;
+        } else {
+          // another time it is another thing of the same sort, and it lies a little elsewhere
+          const sort = passing.sort(kind);
+          h = q => hash(i * 7 + k + t.turn * 8191, j, 784 + q);
+          for (let n = 0; n < 9; n++) {
+            const other = which(q => hash(i * 7 + k + t.turn * 8191, j, 7840 + n * 10 + q));
+            if (other && passing.sort(other) === sort) {
+              kind = other;
+              break;
+            }
+          }
+          x = (i + h(3)) * BIG;
+          z = (j + h(4)) * BIG;
+          name = stage && kinds[at(kind)] ? at(kind) : kind;
+        }
+        t.stage = stage;
+      }
       const d = road(x, z);
       if (d < 3.6 || (d < 14 && h(8) < this.verge)) {
         const w = this.#beside(
@@ -88,8 +133,9 @@ export class Things {
       } // what is wide lies on the ground all round, or not at all
       const bury = o.wide ? 0 : o.far ? 0.35 * h(5) ** 2 : 0.05 * h(5);
       c.push({
-        id: key + ':' + k,
-        kind,
+        id: key + ':' + k + (t ? '~' + t.turn : ''),
+        ...(t && { k, turn: t.turn, stage: t.stage, ends: t.ends }),
+        kind: name,
         x,
         z,
         y: y - bury,
@@ -123,9 +169,13 @@ export class Things {
   }
   near(x, z, r) {
     const l = [];
+    if (passing.of) this.day = passing.day();
     for (let i = Math.floor((x - r) / BIG); i <= Math.floor((x + r) / BIG); i++)
-      for (let j = Math.floor((z - r) / BIG); j <= Math.floor((z + r) / BIG); j++)
-        for (const o of this.cell(i, j)) if (!this.taken[o.id] && Math.hypot(o.x - x, o.z - z) < r) l.push(o);
+      for (let j = Math.floor((z - r) / BIG); j <= Math.floor((z + r) / BIG); j++) {
+        const c = this.cell(i, j);
+        this.next = Math.min(this.next, c.until);
+        for (const o of c) if (!this.taken[o.id] && Math.hypot(o.x - x, o.z - z) < r) l.push(o);
+      }
     return l;
   }
   around(x, z, r) {
@@ -138,8 +188,9 @@ export class Things {
       cx = Math.floor(eye.x / 11),
       cz = Math.floor(eye.z / 11),
       key = cx + ',' + cz + ',' + this.n;
-    if (!force && this.last === key) return;
+    if (!force && this.last === key && !(passing.of && passing.day() >= this.next)) return;
     this.last = key;
+    this.next = Infinity;
     const R = 175 * (0.5 + 0.5 * this.amount),
       r = 78 * (0.5 + 0.5 * this.amount),
       count = {};

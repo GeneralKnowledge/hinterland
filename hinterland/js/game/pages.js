@@ -4,6 +4,7 @@ import { RANKS } from 'base/trade.js';
 import { ARMS } from 'base/arms.js';
 import { Leaf } from 'base/leaf.js';
 import { Chart } from 'base/chart.js';
+import { Sketch } from 'base/sketch.js';
 import * as atlas from '../atlas.js';
 import { POWERS } from '../powers.js';
 import { told } from '../told.js';
@@ -20,13 +21,21 @@ export function pages(g) {
         text: `You have ${st.bag.wood} wood. A plan costs nothing: peg it out, then bring the wood a piece at a time.`,
         small: 'Nobody needs you to build anything.',
       },
-      ...craft.plans().flatMap(p => [
-        { head: `${p.name[0].toUpperCase()}${p.name.slice(1)}, ${p.wood} wood` },
+      { head: 'A cabin of any shape' },
+      {
+        text: 'Draw its walls on the ground with a finger, round what is there. Trees can be its corners.',
+      },
+      { act: ['Draw it', () => shell.aside(sketch)] },
+      { head: 'Something small, with a knife' },
+      { text: 'Snares, a fish trap, a spoon, a wooden horse.' },
+      { act: ['Sit down and whittle', () => shell.aside(g.traps.page)] },
+      ...[...craft.plans(), g.traps.plan(), g.drives.plan()].flatMap(p => [
+        { head: `${p.name[0].toUpperCase()}${p.name.slice(1)}${p.wood ? `, ${p.wood} wood` : ''}` },
         p.why
           ? { text: p.why }
           : {
               act: [
-                p.kind === 'fire' ? 'Light it here' : 'Peg it out here',
+                p.kind === 'fire' ? 'Light it here' : p.kind === 'tent' ? 'Pitch it here' : 'Peg it out here',
                 () => {
                   shell.play();
                   p.act();
@@ -35,6 +44,58 @@ export function pages(g) {
             },
       ]),
     ],
+  });
+  const sketch = new Sketch({
+    title: 'Draw a cabin',
+    me: () => ({ x: st.x, z: st.z, yaw: g.facing() }),
+    ground: g.sample,
+    wet: (x, z) => g.water(x, z) > g.sample(x, z),
+    trees: (x, z, r) =>
+      g.grove.around(x, z, r).map(({ d }) => {
+        const t = g.grove.at(d.x, d.z);
+        return { x: d.x, z: d.z, r: t ? craft.felling.thick(t) : 0.4 };
+      }),
+    blocks: (x, z) => craft.taken(x, z),
+    say: plan => craft.judge(plan),
+    options: [
+      {
+        key: 'roof',
+        name: 'Roof',
+        of: [
+          ['straw', 'straw'],
+          ['grass', 'grass'],
+        ],
+      },
+      {
+        key: 'ends',
+        name: 'Ends',
+        of: [
+          ['slope', 'sloping'],
+          ['gable', 'gables'],
+        ],
+      },
+      {
+        key: 'floor',
+        name: 'Floor',
+        of: [
+          ['boards', 'boards'],
+          ['earth', 'trodden earth'],
+        ],
+      },
+      {
+        key: 'hearth',
+        name: 'Hearth',
+        of: [
+          ['yes', 'yes, and a chimney'],
+          ['no', 'none'],
+        ],
+      },
+    ],
+    onShut: () => shell.play(),
+    done: plan => {
+      shell.play();
+      craft.peg(plan);
+    },
   });
   // Who thinks what of the traveller, and why; and what has happened lately.
   const leaf = new Leaf({
@@ -59,8 +120,9 @@ export function pages(g) {
         },
         { bag } = st;
       l.push({
-        text: `You are carrying ${[bag.food && `${bag.food} of food`, bag.wood && `${bag.wood} of wood`, bag.coin && `${bag.coin} in coin`, ...st.arms.map(i => (i === 1 && st.blade?.name) || ARMS[i].name), st.shield && 'a shield', st.wear && (st.coat?.name ?? 'armour'), ...g.farms.loads(), ...errands.loads(), ...g.life.loads(), ...g.healing.loads()].filter(Boolean).join(', ') || 'nothing'}.`,
+        text: `You are carrying ${[bag.food && `${bag.food} of food`, bag.wood && `${bag.wood} of wood`, bag.coin && `${bag.coin} in coin`, ...st.arms.map(i => (i === 1 && st.blade?.name) || ARMS[i].name), st.shield && 'a shield', st.wear && (st.coat?.name ?? 'armour'), ...g.farms.loads(), ...errands.loads(), ...g.life.loads(), ...g.healing.loads(), ...g.traps.loads(), ...g.fields.loads()].filter(Boolean).join(', ') || 'nothing'}.`,
       });
+      if (g.healing.mine.learned) l.push({ text: 'You know how the healer makes a medicine: two handfuls of flowers and one of mushrooms, at any fire.' }); // prettier-ignore
       if (g.healing.mine.bottles && st.hp < 0.9)
         l.push({
           act: [
@@ -71,12 +133,20 @@ export function pages(g) {
             },
           ],
         });
+      if (g.creed.any)
+        l.push({ act: [g.creed.mine ? 'What you preach' : 'Who goes with you', () => g.creed.open()] });
       const own = g.life.notes();
       if (own.length) l.unshift({ head: 'Your life' }, ...own.map(text => ({ text })));
       const land = g.farms.notes();
       if (land.length) l.push({ head: 'On the land' }, ...land.map(text => ({ text })));
       const asked = errands.notes();
       if (asked.length) l.push({ head: 'What you have been asked' }, ...asked.map(text => ({ text })));
+      const hall = g.cities.flatMap(c => c.hall.notes(() => leaf.start()));
+      if (hall.length) l.push({ head: 'At court' }, ...hall);
+      const law = g.law.notes();
+      if (law.length) l.push({ head: 'What is held against you' }, ...law);
+      const wild = g.wild.notes();
+      if (wild.length) l.push({ head: 'People of the wild' }, ...wild);
       l.push({ head: 'Who thinks what of you' });
       if (st.evil > 0.08)
         l.push({
@@ -116,10 +186,19 @@ export function pages(g) {
           kind: [
             'war',
             'peace',
+            'judged',
+            'let back',
             'taken',
             'crowned',
             'slain',
             'overthrown',
+            'regent',
+            'would be ruler',
+            'gave it back',
+            'everybody knows',
+            'dismissed',
+            'opened the granary',
+            'fought over the seat',
             'died',
             'broken',
             'went over',
@@ -133,6 +212,10 @@ export function pages(g) {
             'road given up',
             'bad harvest',
             'murdered',
+            'called',
+            'scattered',
+            'taken in',
+            'killed a bear',
           ],
         },
         14,
@@ -148,7 +231,13 @@ export function pages(g) {
     things: (...a) => {
       const o = atlas.things(...a);
       o.places.unshift(...(g.friends?.marks() ?? []));
-      o.places.push(...errands.marks(), ...g.farms.marks(), ...g.life.marks());
+      o.places.push(
+        ...errands.marks(),
+        ...g.farms.marks(),
+        ...g.life.marks(),
+        ...g.wild.marks(),
+        ...g.fields.marks(),
+      );
       return o;
     },
     about: atlas.about,
@@ -181,5 +270,5 @@ export function pages(g) {
       ],
     ],
   });
-  return { plans, leaf, chart };
+  return { plans, sketch, leaf, chart };
 }

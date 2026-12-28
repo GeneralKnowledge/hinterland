@@ -9,6 +9,9 @@ import { GOODS, SMALL, some } from 'base/needs.js';
 import { D, any, wind, seat } from './asking.js';
 import { disarm } from './wares.js';
 import { Sheds } from './sheds.js';
+import { Strays } from './strays.js';
+import { Troubled } from './troubles.js';
+import { CROPS } from 'base/garden.js';
 import * as load from './life/goods.js'; // grain and wood cost the same here as on a merchant's cart
 
 const FAR = 520, // from here on somebody has a place to stand
@@ -67,6 +70,14 @@ const WHY = {
     n =>
       `The bees went off last week. They just went, all together, like people leaving a wedding. I need ${n}, until I find some new ones.`,
     n => `I have to be nice to somebody on market day. It will take ${n}.`,
+  ],
+  wax: [
+    n =>
+      `I do my sewing at night, and I have begun to sew by feel. There are two left sleeves now. ${cap(n)}, for candles.`,
+    n =>
+      `There is a hole in the boat. It is a small hole. It is a small boat, too. ${cap(n)} would settle it.`,
+    n =>
+      `Somebody has died, and there ought to be a light in the window until morning. I said I would see to it. I need ${n}.`,
   ],
   mushrooms: [
     n => `I used to know where they grow. I told somebody. Now I need ${n}.`,
@@ -141,6 +152,9 @@ export class Wants {
   constructor(g, { hint, all, talk }) {
     Object.assign(this, { g, hint, all, talk, kind: 'needs', wait: 0.7 });
     this.sheds = new Sheds(this);
+    this.strays = new Strays(this);
+    this.troubled = new Troubled(this);
+    if (g.wild) g.wild.troubles = this.troubled;
     g.needs = this; // add(good, n) puts something into the traveller's pack, for whatever gives eggs or tea
   }
   get trade() {
@@ -151,7 +165,8 @@ export class Wants {
     if (N && !N.asked) {
       N.asked = true;
       const V = this.g.village;
-      N.makes = n => this.g.yard?.makes(n.id) ?? null;
+      N.from('animals', n => this.g.yard?.makes(n.id));
+      N.from('bees', n => this.g.bees?.makes(n.id));
       if (V?.sets) {
         N.ask = (n, kind) => V.sets(n.id, kind);
         N.keyless = n => !!V.keys && LOCKED.includes(n.id); // they lose keys of their own there
@@ -171,7 +186,9 @@ export class Wants {
   get about() {
     const { st } = this.g;
     return (this.here = this.trade.set.nodes.filter(
-      n => n.kind !== 'farm' && D(n, st) < FAR + (n.kind === 'city' ? 240 : 0),
+      n =>
+        D(n, st) < FAR + (n.kind === 'city' ? 240 : 0) &&
+        (n.kind !== 'farm' || this.needs.s.asks.some(a => a.node === n.id && a.kind === 'wild')),
     ));
   }
   get asks() {
@@ -241,22 +258,26 @@ export class Wants {
   }
 
   // ---------------------------------------------------------------- where they are
-  // One new place to stand at a time: it is a long look along every road.
-  #settle() {
-    const { trade, g, t } = this,
-      far = n => trade.nearNode(n, o => o !== n) ?? n,
+  // A place by a road outside n, clear of everybody else's. The search goes along every road, so it is asked for once and kept.
+  sit(n, o = {}) {
+    const { trade, g } = this,
+      city = n.kind === 'city',
       not = [
         ...this.all.book.flatMap(o => [o, ...Object.values(o.at ?? {}), ...Object.values(o.stalls ?? {})]),
         ...(trade.jobs?.s.list.map(j => j.seat) ?? []),
-        ...this.needs.s.asks.flatMap(a => [a.at, a.foeAt]),
+        ...this.needs.s.asks.flatMap(a => [a.at, a.foeAt, a.holdAt]),
         ...this.needs.s.sheds.map(o => o.at),
-      ].filter(o => Number.isFinite(o?.x)),
-      sit = (n, o = {}) => {
-        const city = n.kind === 'city';
-        return seat(g, trade, n, far(n), { from: city ? 262 : 58, to: city ? 620 : 210, best: city ? 300 : 80, off: 5, not, clear: true, ...o }); // prettier-ignore
-      };
+        ...this.troubled.list.map(t => t.at),
+      ].filter(o => Number.isFinite(o?.x));
+    return seat(g, trade, n, trade.nearNode(n, o => o !== n) ?? n, { from: city ? 262 : 58, to: city ? 620 : 210, best: city ? 300 : 80, off: 5, not, clear: true, ...o }); // prettier-ignore
+  }
+  // One new place at a time.
+  #settle() {
+    const { t } = this,
+      sit = (n, o) => this.sit(n, o);
     for (const n of this.here) {
-      if (t.stalls[n.id] === undefined) return (t.stalls[n.id] = sit(n, { off: 6 }) ?? 0);
+      if (t.stalls[n.id] === undefined && n.kind !== 'farm')
+        return (t.stalls[n.id] = sit(n, { off: 6 }) ?? 0);
       for (const a of this.needs.s.asks) {
         if (a.node !== n.id || a.over || a.shed) continue;
         if (a.at === undefined) return (a.at = sit(n) ?? 0);
@@ -267,10 +288,14 @@ export class Wants {
     }
   }
   update(dt) {
+    if (this.needs) this.troubled.update(dt);
     if ((this.wait -= dt) > 0 || !this.needs) return;
     this.wait = 0.8;
     void this.about;
     this.#settle();
+    this.troubled.settle();
+    this.troubled.hears();
+    this.strays.update((n, o) => this.sit(n, o));
     this.sheds.update();
   }
   front(at) {
@@ -288,6 +313,8 @@ export class Wants {
       if (a.kind === 'spite' && a.foeAt && !this.#since(a, a.foeId))
         yield { key: 'foe' + a.id, at: a.foeAt, a, n: this.node(a), role: 'foe' };
     }
+    yield* this.strays.people();
+    yield* this.troubled.people();
   }
   // Whether that person is standing here by now with a newer trouble.
   #since(a, who) {
@@ -307,11 +334,13 @@ export class Wants {
       let p = world.s.people[id];
       if (p?.name !== name || p.role !== o.key) p = world.s.people[id] = { id, name, folk: this.trade.s.nodes[o.n.id].side, job: guard ? 'guard' : 'elder', home: null, health: 1, bold: guard ? 0.9 : 0.1, born: -20 - (id % 41), grudge: {}, parents: [], keeps: 'needs', role: o.key }; // prettier-ignore
       if (p.dead) {
-        if (o.a && !o.a.dead) this.#slain(o);
+        if (o.t) this.troubled.slain(o.t);
+        else if (o.a && !o.a.dead) this.#slain(o);
         continue;
       }
+      if (o.born) p.born = o.born; // a child, whom nobody can strike
       p.dye = id % 8;
-      add(world, p, { ...this.front(o.at), gear: guard ? GEAR.spear : GEAR.none, doing: 'wait', act: o.role === 'foe' || guard ? 'idle-foldarms' : 'idle-subtle' }); // prettier-ignore
+      add(world, p, { ...(o.exact ? o.at : this.front(o.at)), gear: guard ? GEAR.spear : GEAR.none, doing: 'wait', act: o.role === 'foe' || guard ? 'idle-foldarms' : 'idle-subtle', ...o.look }); // prettier-ignore
     }
   }
   #slain({ a, n }) {
@@ -320,8 +349,10 @@ export class Wants {
     this.trade.want(this.trade.s.nodes[n.id].side, 'you', 1.5, a.at.x, a.at.z);
     this.g.ledger.note('killed', Math.floor(this.day), n.x, n.z, { by: 'you', to: n.id, name: a.name, w: 1 });
   }
-  name({ a, n, role }) {
+  name({ a, n, role, t }) {
+    if (t) return t.name;
     if (role === 'foe') return a.foe;
+    if (role === 'holder') return a.holds;
     if (a) return a.name;
     return any(['Marda', 'Pellow', 'Osk', 'Hild', 'Jorin', 'Wenna', 'Corra', 'Tam'], Math.round(n.x + n.z));
   }
@@ -352,14 +383,15 @@ export class Wants {
     const l = [];
     if (!this.needs || this.g.busy()) return l;
     for (const o of this.people()) {
-      const d = D(this.front(o.at), st);
-      if (d > 3.4) continue;
+      const d = D(o.exact ? o.at : this.front(o.at), st);
+      if (d > 3.4 || o.t?.led) continue;
       l.push({
         d: 0.12 + d * 0.05,
-        label: o.role === 'stall' ? 'See what is for sale' : (o.role === 'foe' ? o.a.metFoe : o.a.met) ? `Talk to ${this.name(o)}` : 'Talk', // prettier-ignore
+        label: o.role === 'stall' ? 'See what is for sale' : (o.t ? o.t.met : o.role === 'foe' || o.role === 'holder' ? o.a.metFoe : o.a.met) ? `Talk to ${this.name(o)}` : 'Talk', // prettier-ignore
         act: () => {
-          this.fresh = o.a && !(o.role === 'foe' ? o.a.metFoe : o.a.met);
-          if (o.a) o.a[o.role === 'foe' ? 'metFoe' : 'met'] ??= this.day;
+          const foe = o.role === 'foe' || o.role === 'holder';
+          this.fresh = o.a && !(foe ? o.a.metFoe : o.a.met);
+          if (o.a) o.a[foe ? 'metFoe' : 'met'] ??= this.day;
           this.talk(() => ({ name: this.#title(o), ...this[o.role](o.a ?? o.n, o) }));
           this.fresh = false;
         },
@@ -369,10 +401,12 @@ export class Wants {
       if (a.kind === 'spite' && a.met && !a.did && !a.over && a.foeAt && D(this.cart(a), st) < 3)
         l.push({ d: 0.05, label: DEED[a.deed].do, act: () => this.#deed(a) });
     this.sheds.hands(st, l);
+    l.push(...this.troubled.found(st));
     return l;
   }
-  #title({ a, n, role }) {
-    const name = this.name({ a, n, role });
+  #title({ a, n, role, t }) {
+    const name = this.name({ a, n, role, t });
+    if (t && t.kind === 'lost' && t.fact !== 'home') return `${name}, who lives in the wood`;
     return (
       {
         stall: `${name}, who sells what there is in ${n.name}`,
@@ -730,6 +764,18 @@ export class Wants {
   key(a) {
     return this.sheds.lost(a);
   }
+  stray(a) {
+    return this.strays.looks(a);
+  }
+  holder(a) {
+    return this.strays.has(a);
+  }
+  wild(a) {
+    return this.troubled.asks(a);
+  }
+  lone(_, { t }) {
+    return this.troubled.lone(t);
+  }
 
   // ---------------------------------------------------------------- said, written and carried
   says(o) {
@@ -744,8 +790,12 @@ export class Wants {
           : any(['You there. You look like somebody who goes places.', 'Have you a moment? It is only a small thing.', 'Excuse me. You are not from here. That is good.'], o.p.id); // prettier-ignore
   }
   rumour(n) {
+    const wild = this.troubled.rumour(n);
+    if (wild) return wild;
     const l =
-      this.needs?.s.asks.filter(a => !a.over && !a.met && ['dear', 'want', 'key'].includes(a.kind)) ?? [];
+      this.needs?.s.asks.filter(
+        a => !a.over && !a.met && ['dear', 'want', 'key', 'stray'].includes(a.kind),
+      ) ?? [];
     if (!l.length || n % 3 !== 0) return null;
     const a = l.sort((p, q) => D(this.node(p), this.g.st) - D(this.node(q), this.g.st))[(n / 3) % Math.min(5, l.length)], // prettier-ignore
       at = this.node(a);
@@ -753,12 +803,13 @@ export class Wants {
     return {
       dear: `In ${at.name} they are paying ${a.pay} for a measure of grain. ${a.pay}! I would carry it there on my head.`,
       want: `${a.name} in ${at.name} is asking everybody for ${this.words(a.good, a.n)}. ${a.good === 'sword' ? 'We are all a little worried.' : 'I had none.'}`,
+      stray: `They have lost a ${a.beast} in ${at.name}. ${a.name} is asking everybody. Even me, and I was asleep.`,
       key: `${a.name} in ${at.name} has lost a key, and is walking about looking at the ground.`,
     }[a.kind];
   }
   notes() {
     if (!this.needs) return [];
-    const l = this.sheds.notes();
+    const l = [...this.sheds.notes(), ...this.strays.notes(), ...this.troubled.notes()];
     for (const a of this.needs?.s.asks ?? []) {
       if (a.over || (!a.met && !a.found)) continue;
       const at = this.node(a).name,
@@ -779,7 +830,7 @@ export class Wants {
   }
   load() {
     const l = Object.entries(this.g.st.bag.goods ?? {})
-      .filter(([k, n]) => n > 0 && k in GOODS)
+      .filter(([k, n]) => n > 0 && k in GOODS && !(k in CROPS)) // homesteads.js says those
       .map(([k, n]) => some(k, n));
     if (this.needs?.s.asks.some(a => a.found && !a.given && !a.over)) l.push('a key with a rag on it');
     return l.join(', ') || null;
@@ -788,6 +839,7 @@ export class Wants {
   go(kind) {
     const { trade, g, needs } = this;
     if (!needs) return null;
+    if (kind === 'stray') this.strays.begin();
     let a = null;
     for (let n = 0; n < 60; n++) {
       const l = needs.s.asks

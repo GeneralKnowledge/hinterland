@@ -90,6 +90,7 @@ export function cloakLike(c) {
 
 // ---- buying: [{ name, cost, has(st), give(st), what it is good for }]
 const weapon = (i, small) => ({
+    i,
     name: ARMS[i].name,
     cost: COST[i],
     small,
@@ -124,6 +125,13 @@ const weapon = (i, small) => ({
     has: st => !!(st.wear & WEAR.plates),
     give: st => (st.wear |= WEAR.plates),
   };
+const TENT = {
+  name: 'a tent',
+  cost: 9,
+  small: 'Canvas, two poles and a rope. Pitch it anywhere that is level.',
+  has: st => !!st.tent,
+  give: st => (st.tent = 1),
+};
 const W = {
   sword: weapon(SWORD, 'Quick enough, and goes with a shield.'),
   dagger: weapon(DAGGER, 'Short and very fast. From behind it hits three times as hard.'),
@@ -152,6 +160,7 @@ export const SHOPS = {
       ...['green', 'russet', 'blue'].map(id => cloth('tunic', id)),
       cloth('tunic', 'leather', 'Takes some of the sting out of a blow.'),
       cloth('head', 'straw'),
+      TENT,
     ],
   },
   cart: {
@@ -164,8 +173,13 @@ export const SHOPS = {
       cloth('cloak', 'wool'),
       cloth('cloak', 'green'),
       cloth('head', 'straw'),
+      TENT,
     ],
   },
 };
+// What each thing in the smith's shop is called on the smith's shelf (base/workshops.js).
+export const SHELF = new Map(
+  Object.entries({ ...W, shield: SHIELD, helmet: HELMET, plates: PLATES }).map(([k, o]) => [o, k]),
+);
 // What a trader gives for a weapon.
 export const worth = i => Math.floor((COST[i] ?? 0) / 2);

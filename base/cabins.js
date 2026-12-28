@@ -25,6 +25,7 @@ import {
   wheel,
   rock,
 } from './goods.js';
+import { CARVED } from './whittle.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -33,7 +34,7 @@ const no = { solid: false },
   I = { mat: IRON, ...no },
   B = { mat: DAUB, ...no };
 // Two slopes from eaves to ridge, of boards or of thatch. Their eaves run along x.
-function roof(b, W1, D, y, r, o = {}) {
+export function roof(b, W1, D, y, r, o = {}) {
   const { over = 0.45, th = 0.16, mat = WOOD, boards = 1 } = o,
     k = r / (D / 2);
   for (const e of [-1, 1])
@@ -61,14 +62,14 @@ function roof(b, W1, D, y, r, o = {}) {
     [-W1 / 2, y + r, 0.1],
   ]);
 }
-const door = (b, x, z, h = 1.75) => {
+export const door = (b, x, z, h = 1.75) => {
   b.block(x, 0, z, 0.86, h, 0.1, w);
   for (const y of [0.35, 1.3]) b.block(x, y, z - 0.05, 0.8, 0.09, 0.05, w);
   b.block(x + 0.3, 0.85, z - 0.08, 0.05, 0.14, 0.05, I);
   for (const e of [-1, 1]) b.block(x + e * 0.5, 0, z, 0.13, h + 0.1, 0.16, w);
   b.block(x, h + 0.02, z, 1.2, 0.14, 0.18, w);
 };
-const pane = (b, x, y, z, s = 0.42) => {
+export const pane = (b, x, y, z, s = 0.42) => {
   b.block(x, y, z, s, s, 0.08, { mat: GLOW, ...no });
   b.block(x, y + s / 2 - 0.02, z - 0.02, s + 0.04, 0.04, 0.1, w);
   b.block(x, y, z - 0.02, 0.04, s, 0.1, w);
@@ -149,6 +150,24 @@ const pots = b => {
 }; // eel pots, woven
 
 // shore: how far in front the water begins; level: how high it stands; k: which of them this is.
+// What is behind the doors of these, for whoever lets somebody in (within.js): the walls' length and depth, how high floor, eaves and ridge are, how
+// thick the walls, and where door and window are along the front. The same numbers as in the drawings below.
+export const INNER = {
+  fish(k) {
+    const L = 4.2 + 0.8 * hash(k, 1, 1310);
+    return { L, D: 3.3, floor: 0.34, high: 2.29, top: 3.55, thick: 0.1, door: -L * 0.18, pane: L * 0.27 };
+  },
+  hunt(k) {
+    const L = 5.2 + 0.9 * hash(k, 1, 1320);
+    return { L, D: 4.1, floor: 0.09, high: 2.32, top: 3.9, thick: 0.28, door: -L * 0.2, pane: L * 0.24 };
+  },
+  heal(k) {
+    const L = 4.6 + 0.5 * hash(k, 1, 1335);
+    return { L, D: 3.7, floor: 0.26, high: 1.98, top: 3.8, thick: 0.16, door: -L * 0.16, pane: L * 0.24 };
+  },
+  // the watermill of oldways.js
+  wheel: () => ({ L: 6.4, D: 4.6, floor: 0.36, high: 2.48, top: 4.6, thick: 0.12, door: -0.5, pane: 1.75 }),
+};
 export function fisherman(b, { g, shore, level, k = 0, landing = true }) {
   const h = q => hash(k, q, 1310),
     L = 4.2 + 0.8 * h(1),
@@ -487,7 +506,12 @@ export function hunter(b, { g, k = 0 }) {
   horse(Q(-L / 2 - 3.6, -1.2, 1.1));
   hide(Q(L / 2 + 1.2, -3.6, -0.5));
   hide(Q(L / 2 + 3.3, -2.9, -0.8));
-  bench(Q(L * 0.24, F - 0.35));
+  const seat = Q(L * 0.24, F - 0.35),
+    made = ['bear', 'bird', 'cup', 'horse', 'spoon'].filter((_, i) => h(80 + i) < 0.45); // long evenings, and a knife
+  bench(seat);
+  made.forEach((k, i) =>
+    CARVED[k](put(seat, -0.62 + 0.17 * i, 0.44, 0.08 * (h(85 + i) - 0.5), h(90 + i) * 3)),
+  );
   barrel(Q(L / 2 - 0.1, F - 0.5));
   bucket(Q(L / 2 - 0.75, F - 0.75));
   spade(Q(X - 0.85, F - 0.12), 0.1);

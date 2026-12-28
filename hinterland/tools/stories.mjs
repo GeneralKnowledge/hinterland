@@ -1,5 +1,5 @@
 // What people do about their own troubles (js/doers.js) and Bread for the enemy (js/bread.js), each lived through several times over from the same
-// moment with something else done each time, and once with nobody there. The endings have to differ. node hinterland/tools/stories.mjs [doers|bread|armoury|needs] [world] [full]
+// moment with something else done each time, and once with nobody there. The endings have to differ. node hinterland/tools/stories.mjs [doers|bread|armoury|needs|wild] [world] [full]
 import { serve, browser } from '../../base/tools/browser.mjs';
 import path from 'node:path';
 const [, , only = 'all', seed = '', full] = process.argv,
@@ -80,12 +80,17 @@ const open = async () => {
     };
     // Goes up to o { x, z }, presses the button that begins with `label`, and says the things given, by the words on the buttons.
     window.talk = (o, ...say) => {
-      stand(o.x + 1.6, o.z + 1.2);
+      stand(o.x + 0.6, o.z + 0.5);
       read('Talk', ...say);
     };
+    // What the button would do that begins with `label`. Two people may stand close together, and it is for the nearest.
+    const near = label =>
+      [...errands.hands(st), ...g.wild.hands(st)]
+        .filter(h => h.label.startsWith(label))
+        .sort((a, b) => a.d - b.d)[0];
     window.read = (label, ...say) => {
       for (let i = 0; i < 12 && g.busy(); i++) run(40); // a fight that comes past
-      const h = errands.hands(st).find(h => h.label.startsWith(label));
+      const h = near(label);
       if (!h) return log.push(KEPT?.over ? '  (nobody there any more)' : `!! no "${label}" here`);
       h.act();
       const page = document.querySelector('.leaf:not([hidden])'),
@@ -115,7 +120,7 @@ const open = async () => {
       g.shell.playing = true;
     };
     window.press = label => {
-      const h = errands.hands(st).find(h => h.label.startsWith(label));
+      const h = near(label);
       log.push(h ? '* ' + h.label : `!! no "${label}" here`);
       h?.act();
     };
@@ -155,7 +160,11 @@ const open = async () => {
       g.roads.advance();
       const a = errands.kinds.doers.sack(G),
         L = Math.hypot(a.x - G.x, a.z - G.z);
-      stand(a.x + ((a.x - G.x) / L) * 1.4, a.z + ((a.z - G.z) / L) * 1.4);
+      const there = () => stand(a.x + ((a.x - G.x) / L) * 1.4, a.z + ((a.z - G.z) / L) * 1.4);
+      there();
+      // sometimes one of them is awake: then it is fought out first
+      for (let i = 0; i < 12 && g.busy(); i++) run(40);
+      there();
     };
     window.how = () => {
       const j = job(),
@@ -227,6 +236,145 @@ const open = async () => {
       }
     };
     window.who = (o = a0().at) => N().front(o);
+    // An animal gets out, and it goes on until somebody has it in that way (or nobody, for null).
+    window.lose = (hold, kinds) => {
+      for (const n of T().set.nodes.filter(n => n.kind === 'town'))
+        for (let i = 0; i < 6; i++) {
+          stand(n.x, n.z);
+          for (const a of T().needs.s.asks) if (a.kind === 'stray' && !a.over) N().needs.end(a, 'late');
+          for (const o of [...g.yard.s.away]) g.yard.home(o.id, null);
+          const a = N().strays.begin(kinds);
+          if (!a) break;
+          for (let d = 0; d < 5 && !a.over && (hold ? !a.holdAt || !a.at : !a.at); d++) {
+            for (let k = 0; k < 30; k++) {
+              N().wait = 0;
+              N().update(0);
+            }
+            if (hold ? !a.holdAt || !a.at : !a.at) days(1);
+          }
+          if (a.over || (a.hold ?? null) !== hold || !a.at) continue;
+          window.W = a.id;
+          window.NODE = a.node;
+          window.DAY = a.day;
+          return `${a.name} of ${T().node[a.node].name}, ${a.words} of ${a.whose}, pays ${a.pay}${hold ? `; ${a.holds} has it, ${a.fee}` : ''}`;
+        }
+    };
+    // Nobody does anything, until it has ended by itself.
+    window.wait = () => {
+      for (let d = 0; d < 9 && !a0().over; d++) days(1);
+    };
+    // The page about the animal, and the button on it that begins with `label`.
+    window.leaf = label => {
+      g.yard.look(a0().animal);
+      const e = [...document.querySelectorAll('.leaf:not([hidden]) button')].find(e =>
+        e.textContent.startsWith(label),
+      );
+      log.push(e ? `  > ${e.textContent}` : `!! no "${label}" on the page of the animal`);
+      e?.click();
+      g.shell.play();
+      run(4);
+    };
+    window.beast = () => g.yard.card(a0().animal);
+    window.stray = () => {
+      const a = a0();
+      return {
+        how: a.how,
+        by: a.by && 'another',
+        lost: a.lost,
+        beast: ((f = g.yard.fate(a.animal)) => f?.how ?? f)(),
+        paid: !!a.paid,
+        paidFor: !!a.paidFor,
+        coin: [a.who, a.holder].map(p => Math.round(N().needs.people.person(p)?.coin ?? -1)),
+        fame: Object.fromEntries(Object.entries(st.fame).map(([k, v]) => [k, Math.round(v * 100) / 100])),
+        bag: st.bag.coin,
+      };
+    };
+    // A band in the wood has a trouble of that kind, and it goes on until everybody in it has a place.
+    window.band = (kind, fact, f = () => true) => {
+      const b = [...T().bands.list].sort((p, q) => q.men.length - p.men.length).find(f);
+      if (!b) return;
+      stand(b.x + 30, b.z);
+      b.own = 0.3;
+      const t = N().troubled.begin(kind, fact);
+      if (!t || t.band !== b.id) return;
+      window.TR = t.id;
+      window.KEPT_BAND = b.id;
+      place();
+      const a = T().bands.troubles.ask(t);
+      return `${b.name}, ${b.men.length} of them, ${t.name ?? ''} ${t.fact ?? t.why ?? ''} ${t.node ? T().node[t.node].name : ''}${a ? `, ${a.name} asks` : ''}`;
+    };
+    window.tr = () => T().bands.s.troubles.find(t => t.id === TR);
+    // Until it has ended by itself.
+    window.until = () => {
+      for (let i = 0; i < 24 && !tr().over; i++) days(0.5);
+    };
+    window.wolves = () => T().bands.of(KEPT_BAND);
+    // Everybody in it gets a place to stand: as when one has walked there.
+    window.place = () => {
+      const t = tr(),
+        n = t.node && T().node[t.node],
+        a = T().bands.troubles.ask(t);
+      for (const p of [n, wolves()])
+        if (p) {
+          stand(p.x + 40, p.z);
+          for (let i = 0; i < 20; i++) {
+            N().wait = 0;
+            N().update(0);
+          }
+        }
+      if (a && !a.at) log.push('!! nowhere for who asks');
+    };
+    window.kin = (...say) => talk(N().front(T().bands.troubles.ask(tr()).at), ...say);
+    window.them = (...say) => {
+      const { at, fact } = tr();
+      talk(['hurt', 'held', 'wood', 'kept'].includes(fact) ? at : N().front(at), ...say);
+    };
+    // At the fire, by day, beside whoever is awake.
+    window.fire = (...say) => {
+      const day = Math.floor(st.T);
+      for (let i = 0; i < 30; i++) {
+        stand(wolves().x + 5, wolves().z + 5);
+        const o = g.roads.people.list.find(o => o.p.folk === wolves().id && !o.dead && o.act !== 'sleeping');
+        if (o) {
+          stand(o.x + 1.2, o.z);
+          if (errands.hands && g.wild.hands(st).some(h => h.label.startsWith('Ask')))
+            return read('Ask', ...say);
+        }
+        st.T = day + ((st.T - day + 0.03) % 1);
+        g.roads.advance();
+      }
+      log.push('!! nobody awake at the fire');
+    };
+    // Walks to p with whoever holds on.
+    window.lead = p => {
+      const from = { x: st.x, z: st.z },
+        n = Math.ceil(Math.hypot(p.x - from.x, p.z - from.z) / 8);
+      for (let i = 1; i <= n && !tr().over; i++) {
+        st.x = from.x + ((p.x - from.x) * i) / n;
+        st.z = from.z + ((p.z - from.z) * i) / n;
+        for (let k = 0; k < 12; k++) N().troubled.update(0.1);
+      }
+    };
+    window.wild = () => {
+      const t = tr(),
+        b = wolves(),
+        r = v => Math.round(v * 100) / 100;
+      return {
+        how: t?.how,
+        by: t?.by === 'you' ? 'you' : t?.by && 'another',
+        men: b?.men.length,
+        out: b?.men.filter(m => m.out).length,
+        own: b && r(b.own),
+        sure: b && r(b.sure),
+        food: b && Math.round(b.food),
+        hides: b?.hides,
+        next: T()
+          .bands.troubles.list.filter(o => o.band === KEPT_BAND && o.id !== TR)
+          .map(o => o.kind + ' ' + (o.fact ?? o.why ?? '')),
+        fame: Object.fromEntries(Object.entries(st.fame).map(([k, v]) => [k, r(v)])),
+        bag: [st.bag.coin, Math.round(st.bag.food)],
+      };
+    };
     window.shed = () => N().needs.people.shed(SHED);
     window.door = say => {
       const { at } = shed();
@@ -325,6 +473,7 @@ const SETS = {
         call();
       },
       'told there is no use': () => {
+        T().jobs.s.people[job().who].bold = 0.2; // the bold ones go anyway
         meet('There is no use');
         until(() => job()?.stage === 'over');
         call();
@@ -379,7 +528,7 @@ const SETS = {
         days(30);
       },
       'beaten on the way, and helped up': () => {
-        T().jobs.hurt(party(), T().s.gangs[0].id);
+        T().jobs.hurt(party(), T().s.gangs[0]?.id);
         job().until += 9;
         game.st.bag.food = 4;
         meet('Give them something to eat');
@@ -637,6 +786,369 @@ const SETS = {
       },
     ]),
   ),
+  'needs: an animal that has got out': {
+    find: `lose(null, ['goat', 'cow', 'sheep'])`,
+    end: 'stray()',
+    lives: {
+      'nobody there': () => wait(),
+      'found, and handed over': () => {
+        talk(who(), 'Where was it');
+        const c = beast();
+        stand(c.x + 1, c.z);
+        game.yard.take(a0().animal);
+        run(3);
+        stand(who().x + 2, who().z + 1);
+        game.yard.lead(a0().animal, null);
+        game.yard.put(a0().animal, who().x + 3, who().z);
+        talk(who(), 'Hand it over');
+        talk(who());
+      },
+      'found, and kept': () => {
+        talk(who());
+        const c = beast();
+        stand(c.x + 1, c.z);
+        leaf('Keep');
+        days(0.25);
+        talk(who());
+      },
+    },
+  },
+  'needs: somebody wants coin for it': {
+    find: `lose('ransom')`,
+    end: 'stray()',
+    lives: {
+      'nobody there': () => wait(),
+      'paid for, and handed over': () => {
+        game.st.bag.coin = a0().fee;
+        talk(who(a0().holdAt), 'in coin for it');
+        game.yard.lead(a0().animal, null);
+        game.yard.put(a0().animal, who().x + 3, who().z);
+        talk(who(), 'Hand it over');
+      },
+      'told that they are neighbours': () => {
+        N().needs.people.person(a0().holder).care = 0.9;
+        talk(who(a0().holdAt), 'your neighbours');
+        talk(who(a0().holdAt));
+      },
+    },
+  },
+  'needs: somebody has taken it in': {
+    find: `lose('keep', ['cat', 'dog'])`,
+    end: 'stray()',
+    lives: {
+      'nobody there': () => wait(),
+      'told where it is': () => {
+        talk(who());
+        N().needs.people.person(a0().holder).care = 0.4;
+        talk(who(a0().holdAt), 'looking for it');
+        talk(who(), 'by the fire');
+      },
+      'and nothing said': () => {
+        talk(who(a0().holdAt), 'have not seen it');
+        talk(who());
+      },
+    },
+  },
+  'needs: it was sold': {
+    find: `lose('bought', ['cow', 'goat', 'sheep'])`,
+    end: 'stray()',
+    lives: {
+      'nobody there': () => wait(),
+      'found out, and told': () => {
+        talk(who(), 'Where was it');
+        talk(who(a0().holdAt));
+        talk(who(), 'says that you sold it', 'Tell ');
+        talk(who());
+      },
+      'found out, and nothing said': () => {
+        talk(who(a0().holdAt));
+        talk(who(), 'says that you sold it', 'not heard anything');
+      },
+      'bought back': () => {
+        game.st.bag.coin = a0().fee;
+        talk(who(a0().holdAt), 'in coin for it');
+        game.yard.lead(a0().animal, null);
+        game.yard.put(a0().animal, who().x + 3, who().z);
+        talk(who(), 'Hand it over');
+      },
+    },
+  },
+  'wild: hurt in the wood': {
+    find: `band('lost', 'hurt')`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'brought to the fire': () => {
+        game.st.bag.food = 2;
+        fire('Which way');
+        them('something to eat', 'Hold out');
+        lead(wolves());
+        fire();
+      },
+      'brought to a bed': () => {
+        them('Hold out');
+        lead(T().node[wolves().men.find(m => m.i === tr().i).from]);
+      },
+      'an enemy brings them': () => {
+        wolves().own = -0.9;
+        them('Hold out');
+        lead(wolves());
+      },
+    },
+  },
+  'wild: held in a village': {
+    find: `band('lost', 'held')`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'paid for': () => {
+        game.st.bag.coin = 20;
+        kin('Pay for');
+        kin();
+      },
+      'cut loose': () => {
+        them();
+        game.st.T = Math.floor(game.st.T) + 0.8;
+        game.roads.advance();
+        stand(tr().at.x + 1, tr().at.z);
+        press('Cut the rope');
+        lead(wolves());
+        kin();
+      },
+      'the band told': () => {
+        kin();
+        fire('They have');
+        kin();
+      },
+      'the camp given away': () => {
+        kin('The others are');
+        days(3);
+      },
+      'let them work': () => {
+        kin('Let them work');
+        until();
+        kin();
+      },
+    },
+  },
+  'wild: a child somebody has washed': {
+    find: `band('child', 'kept')`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'handed over': () => {
+        them('want to go home');
+        kin('Somebody is looking');
+        if (!tr().led) kin('Somebody is looking');
+        lead(wolves());
+        kin();
+        fire();
+      },
+      'both of them': () => {
+        kin('Come along');
+        kin();
+        fire();
+      },
+      'the band told': () => {
+        fire('Look where');
+        kin();
+        fire('is in');
+        until();
+        kin();
+      },
+      'left there': () => {
+        kin('Keep it');
+        kin();
+        fire();
+      },
+      'taken by night, by an enemy': () => {
+        wolves().own = -0.9;
+        them();
+        game.st.T = Math.floor(game.st.T) + 0.8;
+        game.roads.advance();
+        stand(tr().at.x + 1, tr().at.z);
+        press('Take the child');
+        lead(wolves());
+        kin();
+      },
+    },
+  },
+  'wild: a child under a tree': {
+    find: `band('child', 'wood')`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'taken to the fire': () => {
+        fire('Look where');
+        them('Hold out');
+        lead(wolves());
+        fire();
+      },
+    },
+  },
+  'wild: a child nobody looked for properly': {
+    find: `band('child', 'asleep')`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'the skins lifted': () => {
+        fire('Look where');
+        fire();
+      },
+    },
+  },
+  'wild: gone home': {
+    find: `band('lost', 'home')`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'told that it is so': () => {
+        them('looking for you');
+        if (!tr().over) fire('has gone home');
+      },
+      'told that they are dead': () => {
+        them();
+        fire('is dead');
+        fire();
+      },
+    },
+  },
+  'wild: a hungry night': {
+    find: `(b => { for (const o of T().bands.list) o.food = o.men.length; return band('raid'); })()`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'food for them': () => {
+        game.st.bag.food = 60;
+        fire('Put down');
+      },
+      'the other side warned': () => {
+        fire();
+        kin('coming tonight');
+        until();
+        // whoever sat up may be the one who holds the rope now, and stands elsewhere with that
+        const { id, who } = T().bands.troubles.ask(tr());
+        if (T().needs.s.asks.some(a => a.id > id && a.who === who))
+          log.push('  (has somebody on a rope now)');
+        else kin();
+      },
+      'a sack put out': () => {
+        T().needs.people.person(T().bands.troubles.ask(tr()).who).care = 0.8;
+        kin('Put a sack');
+        days(1);
+        kin();
+      },
+      'standing by the road': () => {
+        wolves().in = true;
+        fire('stand by the road');
+        until();
+      },
+      'sent elsewhere': () => {
+        fire('sitting up for you');
+        until();
+      },
+    },
+  },
+  'wild: skins stolen': {
+    find: `(b => { for (const p of Object.values(T().needs.s.folk)) if (+p.id.slice(1) % 3 === 0) { p.coin = 0; p.care = 0.3; } return band('hides'); })()`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'bought back': () => {
+        fire('Look under');
+        game.st.bag.coin = 40;
+        them('Buy them');
+        fire('Give them the skins');
+      },
+      'frightened out of them': () => {
+        them('know where you live');
+        fire('Give them the skins');
+      },
+      'the name said': () => {
+        fire('Look under');
+        them();
+        fire('It was');
+      },
+    },
+  },
+  'wild: one of their own': {
+    find: `(b => { for (const p of Object.values(T().needs.s.folk)) p.coin = 50; return band('hides'); })()`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'it was a bear': () => {
+        fire('Look under');
+        fire('no boots');
+        fire('It was a bear');
+      },
+      'the name said': () => {
+        fire('Look under');
+        fire('no boots');
+        fire('It was ' + tr().name);
+        fire();
+      },
+      'food for the mother': () => {
+        game.st.bag.food = 6;
+        fire('Look under');
+        fire('no boots');
+        fire('Give 4');
+      },
+    },
+  },
+  'wild: a village wants them gone': {
+    find: `band('drive')`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'told to go': () => {
+        kin();
+        fire('They want you gone');
+        kin();
+      },
+      'come to terms': () => {
+        kin('What have they done');
+        fire('Would you leave');
+        kin('They will keep away');
+        kin();
+      },
+      'a lie': () => {
+        kin('They have gone');
+        until();
+        kin();
+      },
+      torches: () => {
+        kin('Take torches');
+        until();
+        kin();
+      },
+    },
+  },
+  'wild: somebody with a bundle': {
+    find: `band('join')`,
+    end: 'wild()',
+    lives: {
+      'nobody there': () => until(),
+      'taken to them': () => {
+        them('Come. I will');
+        lead(wolves());
+        kin();
+      },
+      'talked out of it': () => {
+        kin('What do they want');
+        them('has seen the bundle');
+        if (!tr().over) them('They are cold');
+        if (!tr().over) them('They are cold');
+        kin();
+      },
+      'the good shoes': () => {
+        them();
+        kin('should go');
+        them('good shoes');
+        until();
+        kin();
+      },
+    },
+  },
   'bread for the enemy': {
     find: `(() => { for (let i = 0; i < 900; i++) { const t = B().t; if (t && !t.over && ['baker', 'captain', 'elder'].every(r => t.at[r])) { window.W = t.k; window.NODE = t.node; window.SIDE = t.side; window.DAY = Math.floor(t.began); return T().node[t.node].name + ', bread in ' + T().node[t.from].name + ', day ' + Math.round(T().day); } days(1); } })()`,
     end: 'bread()',

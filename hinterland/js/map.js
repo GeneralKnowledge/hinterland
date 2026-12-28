@@ -2,7 +2,8 @@
 import './lands.js';
 import { where } from 'base/where.js';
 import { noise, smooth, lerp } from 'base/random.js';
-import { Lanes } from 'base/lanes.js';
+import { Lanes, far } from 'base/lanes.js';
+import { Treads } from 'base/treads.js';
 import * as erg from 'desert/js/world.js';
 import * as ashlar from 'ashlar/js/land.js';
 import * as verdure from 'valley/js/land.js';
@@ -10,9 +11,12 @@ import * as weald from 'weald/js/land.js';
 import { gateX as sandX, gateZ as sandZ, mine as realmAt, realm, SIZE as REALM } from 'ashlar/js/realm.js';
 import { gateX as woodX, gateZ as woodZ, mine as shireAt, shire, SIZE as SHIRE } from 'weald/js/shire.js';
 import { spots } from 'valley/js/folk.js';
+import { LINES } from './wall.js';
 import { shares, reach, bend, LAKE, RING, CITIES, rise, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
-import { lived, L as lone, ask } from './lone.js';
+import { lived, pond, L as lone, ask } from './lone.js';
 import { stood, G as stead } from './steading.js';
+import { sunk, pool, G as spring } from './oasis.js';
+import { cut, cutting } from './caves/where.js';
 
 // out.hue: above 0 how thick the wood is; below 0 there is sand, all of it from -1 on, and beyond that how red it is.
 // out.rock: as each land has it.
@@ -36,7 +40,7 @@ function valley(x, z) {
   o.hue *= smooth(r + 10, r + 70, e);
   return (o.h = h);
 }
-const S = { h: 0, rock: 0, wood: 0, sand: 0, red: 0 };
+const S = { h: 0, rock: 0, wood: 0, sand: 0, red: 0, vale: 0 };
 // The land without the roads that join one part to another.
 function land(x, z, T) {
   const w = [...shares(x, z)];
@@ -66,6 +70,7 @@ function land(x, z, T) {
     wood += w[WEALD] * weald.out.hue;
   }
   S.h = h;
+  S.vale = w[VERDURE];
   S.rock = rock;
   S.wood = s < 1 ? wood / (1 - s) : 0;
   S.red = s > 0 ? red / s : 0;
@@ -117,7 +122,7 @@ const g = o => [o.x, o.z],
 const [SAND, WOOD] = CITIES;
 function cityRoads(C, { places, set }, sides) {
   const l = [];
-  set.roam.solid.push([C.x, C.z, 262]);
+  set.roam.solid.push([C.x, C.z, LINES[C.id].most + 14]);
   for (const [x, z] of sides) {
     let b = null,
       e = 0;
@@ -321,9 +326,16 @@ function town(CITY, x, z, h) {
         ).h / 60;
     CITY.y = y + 3;
   }
-  bare.k = 1 - smooth(CITY.flat - 20, CITY.flat + 30, d + 9 * noise(x / 14, z / 14, 717));
-  bare.paved = d < 250;
-  return d < 180 ? CITY.y + rise(d, Math.atan2(dz, dx)) : lerp(CITY.y, h, smooth(CITY.flat, CITY.wide, d));
+  const a = Math.atan2(dz, dx);
+  if (d < 180) {
+    bare.k = 1;
+    bare.paved = true;
+    return CITY.y + rise(d, a);
+  }
+  const g = LINES[CITY.id].ground(d, a); // level as far as the wall; beyond it a ditch, or the slope it was built on (wall.js)
+  bare.k = 1 - smooth(0, 1, g.grown + 0.22 * noise(x / 14, z / 14, 717) * Math.min(1, g.grown * 5));
+  bare.paved = d < g.R + 2;
+  return lerp(CITY.y, h, g.own) - g.dug;
 }
 function level(x, z, h) {
   bare.k = 0;
@@ -347,6 +359,15 @@ level(RING.x, RING.z, 0);
 for (const c of CITIES) level(c.x, c.z, 0);
 
 // ------------------------------------------------------------------ all of it
+// Where feet have worn the ground: paths.js says who walked where. Wind smooths sand over sooner than anybody can wear it.
+export const treads = new Treads();
+export const today = { day: 0 };
+const feet = (x, z, rock) => {
+  const k = rock > -0.05 && !far.on ? treads.at(x, z, today.day) : 0;
+  if (!(k > 0)) return rock;
+  const bare = k > 0.9 ? 0.25 : 0.19; // from there on not a blade is left
+  return Math.max(rock, lerp(Math.min(rock, bare), bare, k));
+};
 export function sample(x, z, T = clock.T) {
   const s = land(x, z, T);
   let { h, rock, wood, sand } = s;
@@ -377,12 +398,30 @@ export function sample(x, z, T = clock.T) {
   if (w0 > 0) {
     h = lived(x, z, h);
     if (lone.worn > 0 && rock > -0.05) rock = lerp(rock, 0.24, lone.worn);
+    if (lone.wet > 0) rock = Math.min(rock, -lone.wet);
     if (out.hue > 0) out.hue *= 1 - lone.clear;
+    if (s.vale > 0.99) h = opened(out, x, z, h);
   }
   h = stood(x, z, h);
-  out.rock = rock;
+  if (sand > 0.9) h = sunk(x, z, h);
+  else spring.green = 0;
+  out.rock = sand < 0.5 ? feet(x, z, rock) : rock;
+  if (spring.green > 0) watered(out);
   if (stead.clear > 0) worked(out);
   return (out.h = h);
+}
+// Where water comes up in the sand.
+function watered(o) {
+  o.hue = lerp(o.hue, 0.03, spring.green);
+  o.rock = spring.wet > 0 ? -spring.wet : o.rock * (1 - spring.green);
+}
+// Before the mouth of a cave: level ground, and nothing growing in the way.
+function opened(o, x, z, h) {
+  h = cut(x, z, h);
+  if (cutting.bare > 0) {
+    if (o.hue > 0) o.hue *= 1 - cutting.bare;
+  }
+  return h;
 }
 // Where a few families have cleared and dug the ground, and carried water to it where it was sand.
 function worked(o) {
@@ -424,11 +463,20 @@ where.over = (game, x, z, h, T) => {
 };
 // Where somebody lives alone, in the woods or by a lake.
 function home1(o, x, z, y, g) {
-  if (g < 2) return stood(x, z, y);
+  if (g < 2) {
+    y = stood(x, z, y);
+    if (g === ERG) return y;
+    y = sunk(x, z, y);
+    if (spring.green > 0) watered(o);
+    return y;
+  }
   y = lived(x, z, y);
   if (lone.worn > 0 && o.rock > -0.05) o.rock = lerp(o.rock, 0.24, lone.worn);
+  if (lone.wet > 0) o.rock = Math.min(o.rock, -lone.wet);
   if (lone.clear > 0 && o.hue > 0) o.hue *= 1 - lone.clear;
+  if (g === VERDURE) y = opened(o, x, z, y);
   y = stood(x, z, y);
+  o.rock = feet(x, z, o.rock);
   if (stead.clear > 0) worked(o);
   return y;
 }
@@ -463,6 +511,7 @@ export function water(x, z) {
     if (d < LAKE.r + 45) return LAKE.y;
     return verdure.water(x, z);
   }
-  if (w[WEALD] > 0.99) return weald.water(x, z);
+  if (w[WEALD] > 0.99) return pond(x, z) ?? weald.water(x, z);
+  if (w[ASHLAR] > 0.9) return pool(x, z);
   return -Infinity;
 }

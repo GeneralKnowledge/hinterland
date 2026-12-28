@@ -14,6 +14,7 @@
 //   end        the point of it that does the work, which uses.js says the place of
 //   glow       where its flame is; the light itself is the caller's to make
 //   level      in a recorded movement it is kept upright, tipped forward by this angle, whatever the recorded wrist does
+//   bare       true: there is nothing to draw, only somewhere for a hand to be
 //   parts      2: made of two halves that open like shears; build is given 0 or 1
 // }
 import * as THREE from 'base/vendor/three.module.min.js';
@@ -22,6 +23,9 @@ import { WOOD, IRON, STRAW } from './homes.js';
 import { TOOLS, drum, wicker } from './homestead.js';
 import { stick, put, rag } from './goods.js';
 import { hash } from './random.js';
+import { THINGS as FARM } from './farmtools.js';
+import { THINGS as HOUSE } from './housework.js';
+import { THINGS as CAMP } from './camptools.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -268,6 +272,9 @@ export const THINGS = {
   },
   // Held where they stand, not carried: whoever draws them says where they are (`holds`, see uses.js). The shafts of cart() in homes.js.
   cart: { grips: [1, -1].map(s => ({ at: [s * 0.36, 0.895, -1.76], way: [0, 0, -1], r: 0.021, free: [-0.12, 0.2] })), end: [0, 0, 0] }, // prettier-ignore
+  ...FARM,
+  ...HOUSE,
+  ...CAMP,
 };
 
 const shapes = {};
@@ -296,6 +303,7 @@ export class Held {
   }
   // T: where it is in the world, as turned() and grips.js have it; k: how large; open: how far shears are open, as an angle.
   add(name, { at, X, Y, Z }, k = 1, open = 0) {
+    if (THINGS[name].bare) return;
     const { base: b, m, q } = this;
     for (let half = 0; half < (THINGS[name].parts ?? 1); half++) {
       let e = this.kinds.get(name + half);

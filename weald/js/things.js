@@ -2,6 +2,7 @@
 // the same place, until somebody picks it up.
 import { Things as Any } from 'base/things.js';
 import { STONE, DAUB, WOOD, BURNT, STRAW, IRON, EARTH, OLD, cart } from 'base/homes.js';
+import { WORN } from 'base/leftovers.js';
 import { hash } from 'base/random.js';
 import { sample, out, road, waysNear, glade } from './land.js';
 import { shiresNear, brook, mere } from './shire.js';
@@ -12,30 +13,16 @@ const no = { solid: false },
   S = { mat: STONE, course: -1 },
   I = { mat: IRON, ...no },
   bone = { mat: DAUB, ...no };
-// A trunk lying down, in eight-sided lengths: thick at -z, thin at +z, sunk a little.
-const log = (b, L, r0, r1, y = 0, x = 0, o = {}) => {
+// A trunk lying down, thick at -z, thin at +z, sunk a little. Only what one bumps into: base/understorey.js draws it, with its bark, its moss and what grows on it.
+const log = (b, L, r0, r1, y = 0, x = 0) => {
   const n = Math.max(2, Math.round(L / 2));
   for (let i = 0; i < n; i++) {
     const a = r0 + ((r1 - r0) * i) / n,
       c = r0 + ((r1 - r0) * (i + 1)) / n,
       z0 = -L / 2 + (L * i) / n,
-      z1 = z0 + L / n;
-    for (const q of [0, 0.785]) {
-      const P = (r, z) =>
-        [
-          [-1, -1],
-          [1, -1],
-          [1, 1],
-          [-1, 1],
-        ].map(([u, v]) => {
-          const X = u * r * 0.76,
-            Y = v * r * 0.76,
-            C = Math.cos(q),
-            D = Math.sin(q);
-          return [x + X * C - Y * D, y + r * 0.7 + X * D + Y * C, z];
-        });
-      b.hex([...P(a, z0), ...P(c, z1)], { ...W, seed: 0.3, solid: q === 0, ...o });
-    }
+      P = (r, z) =>
+        [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + u * r * 0.76, y + r * 0.7 + v * r * 0.76, z]); // prettier-ignore
+    b.solidOnly([...P(a, z0), ...P(c, z0 + L / n)]);
   }
 };
 const skull = (b, x, y, z, yaw) =>
@@ -87,13 +74,6 @@ const KINDS = {
   rotten: {
     make: b => {
       log(b, 4.5, 0.42, 0.38, -0.25);
-      for (let i = 0; i < 8; i++)
-        b.block(0.36 - 0.1 * (i % 3), 0.1 + 0.07 * (i % 4), -1.6 + i * 0.45, 0.24, 0.035, 0.2, {
-          mat: STRAW,
-          ...no,
-          tx: 0.7,
-          tz: 0.7,
-        });
     },
   },
   stump: {
@@ -287,6 +267,9 @@ const KINDS = {
     },
   }, // somebody lives here, or did
   cart: { far: 1, make: b => cart(b, 0, 0, 0, 0, { broken: true }) },
+  'cart picked': WORN['cart picked'],
+  'cart grown': WORN['cart grown'],
+  'cart old': WORN['cart old'],
   cords: {
     far: 1,
     make: b => {

@@ -1,28 +1,50 @@
-// Animals on four legs that mind their own business: deer that graze, look up and are gone; wolves that keep level with a walker
-// after dark and never come closer, unless a game lets them (`hunt`). How they look is in bodies.js.
+// Animals on four legs that mind their own business: deer in families that graze, look up when one of them barks, and are gone; wolves that hunt
+// them after dark, and keep level with a walker and never come closer, unless a game lets them (`hunt`). How they look is in bodies.js, how they
+// keep together and take fright in kin.js.
 import { hash } from './random.js';
+import { among, fright, calm, TEMPER, wrap } from './kin.js';
 import { Bodies } from './bodies.js';
+import { fresh, run, best, tired } from './breath.js';
+import { relay } from './chase.js';
+import { crosses, NET } from './drive.js';
+import { hunt } from './pack.js';
 
-const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
-  COATS = { deer: [[0x45301d, 0x8d7a5c]], wolf: [[0x3b3a38, 0x6f6a5f]] },
+const COATS = {
+    deer: [
+      [0x45301d, 0x8d7a5c, 0x7a6547, 0x110d0a],
+      [0x5a3d22, 0x9c8560, 0x7a6547, 0x110d0a],
+    ],
+    wolf: [[0x3b3a38, 0x857d6e, 0xb8912c, 0x0b0a09]],
+  },
   PACE = { deer: { walk: 0.9, run: 9.5 } };
 export class Beasts {
-  // land: { h(x, z), trunks(x, z, r): [{ x, z }], dark(): 0..1 how dark it is, home(i, j): whether a herd lives in that square of 420 m, or where: { x, z } }
+  // land: { h(x, z), trunks(x, z, r): [{ x, z }], dark(): 0..1 how dark it is, home(i, j): whether a herd lives in that square of 420 m, or where: { x, z },
+  //   season(): 0 spring to 3 winter, if a game has them; warm(), snow(): for breath.js; ground(x, z): for trail.js; fewer(i, j): how many of a herd have
+  //   been killed, lost(i, j): one more is }. trail: a Trail, for a game where deer that were put to flight can be followed. onCry(what, beast): 'deer' for the bark of one that has seen something, 'stag' in autumn.
   // hunt, for a game where wolves are to be feared and deer can be hunted: { fire(x, z): how far the nearest fire is, bite(b, n), brave: 0..1 how
-  // quickly they dare, smell(): whether the walker carries meat }. Then struck() hits what is near, and `dead` holds what lies there, with `meat` on it.
+  // quickly they dare, or a function of the pack that gives it: a pack for which it is less than nothing only watches for a while and goes its way, smell(): whether the walker carries meat }. Then struck() hits what is near, and `dead` holds what lies there, with `meat` on it.
   hunt = null;
+  trail = null;
   dead = [];
-  constructor(stage, homes, land) {
+  led = []; // deer that somebody else says where they go: lead(), drive(), and fell() or let()
+  // nets hung across their way, [{ x, z, yaw, long }], and people other than the walker whom deer run from, [{ x, z, speed }]: both for drive.js
+  nets = [];
+  men = [];
+  time = 0;
+  count = 0;
+  constructor(stage, homes, land, bodies = new Bodies(stage, homes.U, COATS, { h: land.h })) {
     this.stage = stage;
     this.land = land;
     this.herds = new Map();
     this.pack = null;
     this.packIn = 40;
-    this.bodies = new Bodies(stage, homes.U, COATS, { h: land.h });
+    this.bodies = bodies;
   }
   #beast(kind, x, z, k) {
     return {
+      id: ++this.count,
       kind,
+      breath: fresh(kind, { stout: 0.88 + 0.26 * k }),
       x,
       z,
       y: this.land.h(x, z),
@@ -38,6 +60,24 @@ export class Beasts {
       bank: 0,
     };
   }
+  // A deer of a hunt that is told, and not found out: it is at (x, z), goes where drive() sends it, and lies where it is after fell(), with no meat on it for
+  // whoever comes by, because it is somebody's already. let(): it is gone, or has been carried off.
+  lead(x, z, yaw = 0) {
+    const b = Object.assign(this.#beast('deer', x, z, 0.62), { yaw, head: 1, size: 1.04 });
+    this.led.push(b);
+    return b;
+  }
+  drive(b, dt, v, yaw, low = 0) {
+    this.#move(b, Math.min(dt, 0.1), v, yaw, low);
+  }
+  fell(b) {
+    this.let(b);
+    this.dead.push(Object.assign(b, { fall: 0.01, gone: 0, v: 0, meat: 0, lie: 0 }));
+  }
+  let(b) {
+    this.led = this.led.filter(o => o !== b);
+    this.dead = this.dead.filter(o => o !== b);
+  }
   // who: the walker { x, z }, and how fast it goes.
   update(dt, who, speed) {
     const { land, herds } = this,
@@ -45,6 +85,8 @@ export class Beasts {
       ci = Math.floor(who.x / C),
       cj = Math.floor(who.z / C);
     dt = Math.min(dt, 0.1);
+    this.time += dt;
+    this.air = { warm: land.warm?.() ?? 0.5, snow: land.snow?.() ?? 0 };
     if (this.ci !== ci || this.cj !== cj) {
       this.ci = ci;
       this.cj = cj;
@@ -55,83 +97,33 @@ export class Beasts {
           const l = land.home(i, j);
           if (!l) continue;
           const x = l.x ?? (i + 0.2 + 0.6 * hash(i, j, 921)) * C,
-            z = l.z ?? (j + 0.2 + 0.6 * hash(i, j, 922)) * C,
-            n = 3 + Math.floor(5 * hash(i, j, 923));
-          herds.set(k, {
-            i,
-            j,
-            x,
-            z,
-            mood: 'graze',
-            t: 0,
-            list: Array.from({ length: n }, (_, q) =>
-              this.#beast(
-                'deer',
-                x + 14 * (hash(q, i, 924 + j) - 0.5),
-                z + 14 * (hash(q, j, 925 + i) - 0.5),
-                hash(q, i * 31 + j, 926),
-              ),
-            ),
-          });
+            z = l.z ?? (j + 0.2 + 0.6 * hash(i, j, 922)) * C;
+          const list = this.#family(i, j, x, z);
+          // hinds that were killed are not there; whoever is left of a herd is
+          for (let n = land.fewer?.(i, j) ?? 0; n > 0 && list.length; n--) {
+            const [gone] = list.splice(
+              list.findLastIndex(b => !b.mum),
+              1,
+            );
+            for (const b of list) if (b.mum === gone) b.mum = b.hid = null;
+          }
+          for (const b of list) b.y = land.h(b.x, b.z);
+          if (list.length) herds.set(k, { i, j, x, z, mood: 'graze', t: 0, list });
         }
       for (const [k, h] of herds) if (Math.abs(h.i - ci) > 2 || Math.abs(h.j - cj) > 2) herds.delete(k);
     }
-    const out = [];
+    const out = [],
+      hunters = this.pack?.prey ? this.pack.list.map(b => ({ x: b.x, z: b.z, speed: b.v })) : [];
     for (const h of herds.values()) {
       let near = 1e9;
       for (const b of h.list) near = Math.min(near, Math.hypot(b.x - who.x, b.z - who.z));
       h.near = near;
-      if (near > 330) continue;
-      h.t -= dt;
-      if (h.mood === 'graze' && near < (speed > 3 ? 62 : speed > 0.5 ? 44 : 20)) {
-        h.mood = 'look';
-        h.t = 1.4 + 2.2 * Math.random();
-      } else if (h.mood === 'look' && ((h.t < 0 && near < 40) || near < 15)) {
-        h.mood = 'flee';
-        h.t = 7;
-        h.way = Math.atan2(who.x - h.list[0].x, who.z - h.list[0].z) + (Math.random() - 0.5) * 0.9;
-      } else if (h.mood === 'look' && h.t < -5) h.mood = 'graze';
-      else if (h.mood === 'flee' && h.t < 0 && near > 95) {
-        h.mood = 'graze';
-        h.x = h.list[0].x;
-        h.z = h.list[0].z;
-        for (const b of h.list) b.goal = null;
-      }
-      for (const b of h.list) {
-        const K = PACE.deer;
-        let v = 0,
-          to = b.yaw,
-          low = 1;
-        if (h.mood === 'flee') {
-          v = K.run * (0.85 + 0.3 * b.seed);
-          to = h.way + (b.seed - 0.5) * 0.7;
-          low = 0;
-        } else if (h.mood === 'look') {
-          low = 0;
-          to = b.yaw + Math.max(-1, Math.min(1, wrap(Math.atan2(b.x - who.x, b.z - who.z) - b.yaw))) * 0.3;
-        } else {
-          if ((b.wait -= dt) < 0) {
-            b.goal = b.goal ? null : [h.x + 22 * (Math.random() - 0.5), h.z + 22 * (Math.random() - 0.5)];
-            b.wait = b.goal ? 9 : 5 + 14 * Math.random();
-          }
-          if (b.goal) {
-            const dx = b.x - b.goal[0],
-              dz = b.z - b.goal[1];
-            if (Math.hypot(dx, dz) > 1) {
-              v = K.walk;
-              to = Math.atan2(dx, dz);
-              low = 0.75;
-            } else {
-              b.goal = null;
-              b.wait = 8;
-            }
-          }
-        }
-        this.#move(b, dt, v, to, low);
-        if (near < 260) out.push(b);
-      }
+      if (near > (this.#hunted(h) ? 620 : 330)) continue;
+      this.#graze(dt, h, [{ x: who.x, z: who.z, speed }, ...this.men, ...hunters]);
+      if (near < 270) for (const b of h.list) if (Math.hypot(b.x - who.x, b.z - who.z) < 260) out.push(b);
     }
     this.#wolves(dt, who, out);
+    for (const b of this.led) if (Math.hypot(b.x - who.x, b.z - who.z) < 260) out.push(b);
     for (const b of this.dead) {
       b.gone += dt;
       b.fall = Math.min(1, (b.fall ?? 0) + dt * 2.6);
@@ -141,7 +133,302 @@ export class Beasts {
     this.bodies.draw(out);
     this.shown = out;
   }
-  // Three or four of them, after dark, some way off to one side. They stop when one stops, and look.
+  // Has it been made to run in the last minute or two? Then it is wary, runs farther, and leaves a trail that can be followed.
+  #hunted(h) {
+    return h.ran !== undefined && this.time - h.ran < 150;
+  }
+  // The one that cannot keep up leaves the others and tries to hide.
+  #part(h, b) {
+    h.list.splice(h.list.indexOf(b), 1);
+    for (const c of h.list) if (c.mum === b) c.mum = null;
+    b.mum = null;
+    const o = { i: h.i, j: h.j, x: b.x, z: b.z, mood: 'flee', t: 5, ran: h.ran, alone: true, list: [b] };
+    o.way = h.way + (b.seed < 0.5 ? 1 : -1) * (0.7 + 0.5 * b.seed);
+    b.home = b.home ?? `${h.i},${h.j}`;
+    this.herds.set('alone ' + b.id, o);
+    this.onPart?.(b);
+  }
+  // Who lives there: an old hind that leads, her daughters and most years a calf with each; or stags by themselves. In autumn one stag is with them.
+  #family(i, j, x, z) {
+    const season = this.land.season?.() ?? 1,
+      at = (q, r = 10) => [x + r * (hash(q, i, 924 + j) - 0.5), z + r * (hash(q, j, 925 + i) - 0.5)],
+      one = (q, o) => Object.assign(this.#beast('deer', ...at(q), hash(q, i * 31 + j, 926)), { head: 0 }, o),
+      k = (q, s) => hash(q, i * 17 + j, s),
+      // heavy antlers, and in autumn they hardly eat
+      stag = q => one(q, { role: 'stag', head: 1, size: 1.02 + 0.12 * k(q, 927), breath: fresh('deer', { stout: season === 2 ? 0.78 : 0.94 }) }); // prettier-ignore
+    if (hash(i, j, 928) < 0.24) return Array.from({ length: season === 2 ? 1 : 1 + Math.floor(3 * hash(i, j, 923)) }, (_, q) => stag(q)); // prettier-ignore
+    const list = Array.from({ length: 3 + Math.floor(3 * hash(i, j, 923)) }, (_, q) =>
+      one(q, {
+        role: q ? 'hind' : 'lead',
+        size: q ? 0.88 + 0.1 * k(q, 927) : 0.99,
+        // about one in eight is old or not well
+        breath: fresh('deer', { stout: q && k(q, 932) < 0.13 ? 0.66 : 0.88 + 0.26 * k(q, 933) }),
+      }),
+    );
+    for (const mum of [...list])
+      if (k(list.indexOf(mum), 929) < 0.6) {
+        const q = 10 + list.length,
+          c = one(q, {
+            role: 'calf',
+            mum,
+            coat: 1,
+            breath: fresh('calf', { stout: [0.6, 0.8, 0.95, 1][season] }),
+            pied: season < 2 ? 0.3 : 0,
+            size: [0.36, 0.48, 0.58, 0.66][season] + 0.04 * k(q, 927),
+          });
+        c.x = mum.x + 1.4;
+        c.z = mum.z + 0.6;
+        if (season === 0) c.hid = { x: x + 26 * (k(q, 930) - 0.5), z: z + 26 * (k(q, 931) - 0.5) }; // left lying in the fern while she feeds
+        if (c.hid) Object.assign(c, c.hid);
+        list.push(c);
+      }
+    if (season === 2) list.push(stag(9));
+    return list;
+  }
+  #graze(dt, h, threats) {
+    const { land } = this,
+      { list } = h,
+      // one that is worn out lets somebody come nearer, one that was chased looks out farther
+      worn = tired(list[0]?.breath ?? { heat: 0, worn: 0, wind: 1 }),
+      wary = this.#hunted(h),
+      // one that has left the others lies flat under the ferns until it has its breath back, and lets people walk past
+      hides = h.alone && h.mood !== 'flee' && worn > 0.12,
+      T = hides
+        ? { ...TEMPER.deer, sees: 8, flees: 7 - 3 * worn }
+        : {
+            ...TEMPER.deer,
+            sees: TEMPER.deer.sees * (wary ? 1.3 : 1),
+            // somebody who comes running is not waited for
+            flees: TEMPER.deer.flees * (wary || threats[0].speed > 5 ? 1.7 : 1) * (1 - 0.72 * worn),
+          },
+      up = list.filter(b => !b.hid),
+      lead = up[0];
+    if (!lead) return;
+    h.t -= dt;
+    if (h.mood !== 'flee') {
+      const first = fright(up, threats, T, dt);
+      if (first && h.mood === 'graze') {
+        h.mood = 'look';
+        h.t = 1.4 + 2.2 * Math.random();
+        if (list.length > 1) this.onCry?.('deer', first);
+      }
+      const near = Math.min(...up.map(b => b.close));
+      if (up.some(b => b.fear > 1) || (h.mood === 'look' && h.t < 0 && near < 40)) {
+        h.mood = 'flee';
+        h.t = 7;
+        const f = (up.find(b => b.fear > 1) ?? lead).from ?? threats[0];
+        h.way = this.#away(lead, threats, f) + (Math.random() - 0.5) * 0.9;
+        for (const b of up) b.late = b === lead ? 0 : 0.1 + 0.5 * Math.random();
+        h.ran = this.time;
+        this.onRun?.(h);
+      } else if (h.mood === 'look' && h.t < -5) {
+        h.mood = 'graze';
+        calm(up);
+      }
+    } else if (h.t < 0) {
+      const near = Math.min(...threats.map(t => Math.hypot(t.x - lead.x, t.z - lead.z)));
+      if (near > (wary ? 92 - 50 * worn : 95)) {
+        // some way off they stop and look back
+        h.mood = 'look';
+        h.t = -1;
+        h.x = lead.x;
+        h.z = lead.z;
+        calm(up);
+        for (const b of up) b.goal = null;
+      } else {
+        const f = threats.reduce((a, t) => (Math.hypot(t.x - lead.x, t.z - lead.z) < Math.hypot(a.x - lead.x, a.z - lead.z) ? t : a)); // prettier-ignore
+        h.way += wrap(this.#away(lead, threats, f) - h.way) * Math.min(1, dt * 0.8);
+      }
+    }
+    let parts = null;
+    for (const b of list) {
+      const K = PACE.deer;
+      let v = 0,
+        to = b.yaw,
+        low = 1,
+        lie = 0;
+      if (b.hid) {
+        // a very young one stays where it was left, flat on the ground, until somebody nearly treads on it
+        lie = 1;
+        low = 0.9;
+        if (threats.some(t => Math.hypot(t.x - b.x, t.z - b.z) < 2.6)) b.hid = null;
+      } else if (hides && b.fear < 2) {
+        lie = 1;
+        low = 0.7;
+      } else if (b.held > 0) {
+        // in the net: it throws itself about, and that is what wears it out
+        b.held -= dt;
+        run(b.breath, dt, K.run, this.#how(b));
+        to = b.yaw + 1.6 * Math.sin(this.time * 9 + b.seed * 6);
+        low = 0.35 + 0.35 * Math.sin(this.time * 13 + b.seed * 9);
+        b.late = 0;
+      } else if (h.mood === 'flee' && (b.late = (b.late ?? 0) - dt) < 0) {
+        const n = among(up, b, T),
+          at = b.mum && !b.mum.fall ? b.mum : null;
+        v = run(b.breath, dt, K.run * (0.88 + 0.16 * b.seed) * (b.mum ? 0.93 : 1), this.#how(b));
+        let x = -Math.sin(h.way) * 6 + n.vx * 0.5 + n.x * 0.8,
+          z = -Math.cos(h.way) * 6 + n.vz * 0.5 + n.z * 0.8;
+        if (at) {
+          x += (at.x - b.x) * 0.5;
+          z += (at.z - b.z) * 0.5;
+        } else if (b !== lead && !b.prey) {
+          x += (lead.x - b.x) * 0.12;
+          z += (lead.z - b.z) * 0.12;
+        }
+        to = Math.atan2(-x, -z);
+        low = 0.3 * tired(b.breath);
+        if (b.breath.down) {
+          // it can no more: it stands with its head low, and turns to whoever comes
+          const f = threats.reduce((a, t) => (Math.hypot(t.x - b.x, t.z - b.z) < Math.hypot(a.x - b.x, a.z - b.z) ? t : a)); // prettier-ignore
+          v = 0;
+          to = Math.atan2(b.x - f.x, b.z - f.z);
+          low = 0.55;
+        }
+        if (list.length > 1 && b !== lead && tired(b.breath) > 0.6 && tired(lead.breath) < tired(b.breath) - 0.12) parts = b; // prettier-ignore
+      } else if (b.fear) {
+        // all heads up, and turned to where it comes from
+        low = 0;
+        const f = b.from ?? threats[0];
+        to = b.yaw + Math.max(-1, Math.min(1, wrap(Math.atan2(b.x - f.x, b.z - f.z) - b.yaw))) * 0.3;
+      } else {
+        if (b === lead && Math.random() < dt / 90) {
+          h.x += 50 * (Math.random() - 0.5);
+          h.z += 50 * (Math.random() - 0.5);
+        }
+        if ((b.wait -= dt) < 0) {
+          const c = b.mum && !b.mum.fall ? b.mum : b === lead ? h : lead,
+            r = b.mum ? 3 : b === lead ? 14 : 13;
+          b.goal = b.goal ? null : [c.x + r * (Math.random() - 0.5), c.z + r * (Math.random() - 0.5)];
+          b.wait = b.goal ? 9 : (b.mum ? 3 : 5) + 12 * Math.random();
+          b.up = !b.goal && Math.random() < 0.3; // one or another always has its head up
+        }
+        const n = among(up, b, T);
+        if (n.near < 1.1 && !b.goal) b.goal = [b.x + n.x * 1.5, b.z + n.z * 1.5];
+        if (b.goal) {
+          const dx = b.x - b.goal[0],
+            dz = b.z - b.goal[1],
+            d = Math.hypot(dx, dz);
+          if (d > 1) {
+            v = d > 14 ? 2.4 : K.walk;
+            to = Math.atan2(dx - n.x, dz - n.z);
+            low = d > 14 ? 0.2 : 0.75;
+          } else {
+            b.goal = null;
+            b.wait = 4 + 8 * Math.random();
+          }
+        } else if (b.up) low = 0.1;
+        if (b.role === 'stag' && (this.land.season?.() ?? 1) === 2) {
+          b.call = (b.call ?? 20 * Math.random()) - dt;
+          if (b.call < 0) {
+            b.call = 14 + 40 * Math.random();
+            b.bells = 2.4;
+            this.onCry?.('stag', b);
+          }
+          if ((b.bells = (b.bells ?? 0) - dt) > 0) {
+            v = 0;
+            low = -0.35; // the muzzle goes up when it roars
+          }
+        }
+      }
+      b.lie = (b.lie ?? 0) + (lie - (b.lie ?? 0)) * (1 - Math.exp(-dt * 3));
+      if ((h.mood !== 'flee' || b.late > 0) && !(b.held > 0)) run(b.breath, dt, v, this.#how(b));
+      const was = v > 3 && this.nets.length ? { x: b.x, z: b.z } : null;
+      b.pressed = v > 3 ? this.#pressed(b, threats) : 0;
+      if (was) to = this.#nets(b, to);
+      this.#move(b, dt, v, to, low);
+      if (was) this.#tangled(b, was);
+      if (wary && !b.hid) this.trail?.step(b.id, b, this.time, { tired: tired(b.breath), hurt: b.hurt ?? 0, ground: land.ground?.(b.x, b.z) ?? 0 }); // prettier-ignore
+    }
+    if (parts) this.#part(h, parts);
+  }
+  // Which way it goes from the one it is most afraid of; from a whole line of people, away from the line.
+  #away(b, threats, f) {
+    let x = 0,
+      z = 0,
+      n = 0;
+    for (const t of threats) {
+      const d = Math.max(4, Math.hypot(t.x - b.x, t.z - b.z));
+      if (d > 90) continue;
+      x += (t.x - b.x) / d ** 1.5;
+      z += (t.z - b.z) / d ** 1.5;
+      n++;
+    }
+    return n > 1 ? Math.atan2(x, z) : Math.atan2(f.x - b.x, f.z - b.z);
+  }
+  // Somebody is on its heels, or there are people on every side but one: then it does not look where it is going. 0..2
+  #pressed(b, threats) {
+    let n = 0,
+      near = 0;
+    for (const t of threats) {
+      const d = Math.hypot(t.x - b.x, t.z - b.z);
+      if (d < 6) return 2;
+      if (d < 11) near = 1;
+      n += d < 90;
+    }
+    return near || +(n > 2);
+  }
+  // One that is not pressed sees a net in time and goes round it, or at a full gallop two out of five do.
+  #nets(b, to) {
+    if (b.pressed || (b.v > 6 && b.seed < 0.6)) return to;
+    const on = { x: b.x - Math.sin(to) * NET.sees, z: b.z - Math.cos(to) * NET.sees };
+    return this.nets.some(q => crosses(q, b, on)) ? to + (b.seed < 0.5 ? 1.2 : -1.2) : to;
+  }
+  #tangled(b, was) {
+    if (this.time < (b.free ?? 0)) return;
+    const net = this.nets.find(q => crosses(q, was, b));
+    // when two hang in it, it is down, and the others go over them
+    if (!net || (net.full > this.time && ++net.in > NET.most)) return;
+    if (!(net.full > this.time)) net.in = 1;
+    net.full = this.time + 30;
+    b.held = NET.holds * (0.5 + 0.6 * b.seed) * (b.role === 'stag' ? 0.6 : b.mum ? 1.4 : 1);
+    b.free = this.time + b.held + 4; // whoever has torn loose is not caught by the same net again
+    b.v = 0;
+    this.onHeld?.(b);
+  }
+  // What it does at a steep place: goes along it, or over it if it is pressed and it is a drop. Up a wall nobody goes. Comes back with the way it
+  // goes instead of `to`, or null.
+  #steep(b, to) {
+    const { h } = this.land,
+      on = Math.max(3, b.v * 0.6),
+      y = h(b.x, b.z),
+      rise = a => h(b.x - Math.sin(a) * on, b.z - Math.cos(a) * on) - y;
+    const e = rise(to) / on;
+    if (Math.abs(e) < 0.85) return null;
+    let turn = null;
+    for (const a of [0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4])
+      if (Math.abs(rise(to + a)) / on < 0.85 && (turn === null || Math.abs(a) < Math.abs(turn))) turn = a;
+    if (e < 0 && b.pressed && (turn === null || b.seed > 0.85 || b.pressed === 2)) return to;
+    return to + (turn ?? 2.8);
+  }
+  // Over the edge, and how it came down. b.fell: how far, all in all.
+  #falls(b, dt) {
+    const h = this.land.h(b.x, b.z);
+    b.drop += 9.8 * dt;
+    b.y -= b.drop * dt;
+    if (b.y > h) return;
+    // from what height it would have come down as hard; running down a slope is no fall
+    b.fell += (b.drop * b.drop) / 19.6;
+    b.y = h;
+    b.drop = 0;
+    b.landed = this.time;
+    if (b.kind !== 'deer' || b.fall) return;
+    if (b.fell > 5.5) this.kill(b);
+    else if (b.fell > 2.6) {
+      // it gets up, but one leg does not
+      b.broken = true;
+      b.hurt = Math.max(b.hurt ?? 0, 0.8);
+    }
+  }
+  #how(b) {
+    const { air, land } = this;
+    return {
+      warm: air.warm,
+      snow: air.snow,
+      hurt: Math.min(1, (b.hurt ?? 0) + (b.lame ? 0.45 : 0)),
+      wet: land.ground?.(b.x, b.z) === 'water',
+    };
+  }
+  // Three to five of them, after dark, some way off to one side. They stop when one stops, and look.
   #wolves(dt, who, out) {
     const dark = this.land.dark();
     if (!this.pack) {
@@ -149,7 +436,7 @@ export class Beasts {
         const a = Math.random() * 6.283;
         this.pack = {
           side: Math.random() < 0.5 ? 1 : -1,
-          list: Array.from({ length: 3 + Math.floor(2 * Math.random()) }, (_, i) =>
+          list: Array.from({ length: 3 + Math.floor(3 * Math.random()) }, (_, i) =>
             this.#beast(
               'wolf',
               who.x + Math.sin(a) * (85 + 5 * i),
@@ -161,14 +448,19 @@ export class Beasts {
       }
       return;
     }
+    if (this.#chase(dt, who, out, dark)) return;
     if (this.hunt && this.#stalk(dt, who, out, dark)) return;
+    const { pack } = this;
+    // Most want nothing to do with people: they look for a minute or three, and then there is something else in the wood.
+    pack.watch = (pack.watch ?? 60 + 120 * Math.random()) - dt;
+    const shy = pack.watch < 0 && this.hunt && this.#dares() < 0;
     let gone = true;
-    this.pack.list.forEach((b, i) => {
+    pack.list.forEach((b, i) => {
       const dx = b.x - who.x,
         dz = b.z - who.z,
         d = Math.hypot(dx, dz) || 1,
         a = Math.atan2(dx, dz),
-        want = dark > 0.5 ? 36 + 9 * i : 400,
+        want = dark > 0.5 && !shy ? 36 + 9 * i : 400,
         face = Math.atan2(dx, dz);
       let v = 0,
         to = face;
@@ -192,8 +484,124 @@ export class Beasts {
     });
     if (gone) {
       this.pack = null;
+      this.packIn = (shy ? 300 : 120) + 200 * Math.random();
+    }
+  }
+  #dares() {
+    const { brave = 0.02 } = this.hunt;
+    return typeof brave === 'function' ? brave(this.pack) : brave;
+  }
+  // The pack as one (pack.js): some behind whoever it is after, some ahead, and one or two going in. What they mean to do is kept apart in `mind`; the
+  // legs follow as well as they can. Comes back with those whose leap has just arrived. prey: { x, z, vx, vz }.
+  #together(dt, prey, out, how) {
+    const { list } = this.pack,
+      minds = list.map(b => Object.assign((b.mind ??= { b }), { x: b.x, z: b.z, yaw: b.yaw })),
+      was = minds.map(m => m.rush),
+      bites = hunt(minds, prey, dt, how);
+    minds.forEach((m, i) => {
+      const { b } = m,
+        dx = m.x - b.x,
+        dz = m.z - b.z,
+        still = Math.hypot(dx, dz) < 0.2 * dt;
+      if (b.off > 0) b.off -= dt;
+      if (m.rush && !was[i]) how.go?.(b);
+      this.#move(b, dt, still ? 0 : how.tires ? run(b.breath, dt, m.v * (b.off > 0 ? 0.6 : 1), this.air) : m.v * (b.off > 0 ? 0.6 : 1), still ? Math.atan2(b.x - prey.x, b.z - prey.z) : Math.atan2(-dx, -dz), m.wind > 0 ? -0.1 : 0.35); // prettier-ignore
+      out.push(b);
+    });
+    return bites.map(m => m.b);
+  }
+  // Still some way behind it: chase.js says who runs in front and who cuts the corner.
+  #relay(dt, b, out) {
+    const { list } = this.pack;
+    relay(list, b, this.pack).forEach(({ x, z, v }, i) => {
+      const w = list[i];
+      this.#move(w, dt, run(w.breath, dt, v, this.air), Math.atan2(w.x - x, w.z - z), 0.3);
+      out.push(w);
+    });
+  }
+  // Wolves go for deer rather than for people. They come up slowly and spread, then all run at once, after the one that is slowest: a calf, or one that
+  // is old. After half a minute they give it up, and mostly they do. Afterwards they are fed, and mind nobody.
+  #chase(dt, who, out, dark) {
+    const { pack } = this,
+      { list } = pack,
+      c = list[0],
+      far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+    if (pack.run || (pack.dare ?? 0) > 0.3) return ((pack.prey = null), false);
+    if (!pack.prey) {
+      if (pack.fed || dark < 0.7 || (pack.look = (pack.look ?? 8) - dt) > 0) return false;
+      pack.look = 12 + 20 * Math.random();
+      let h = null;
+      for (const q of this.herds.values())
+        if (q.near < 300 && q.list.some(b => !b.hid) && far(q.list[0], c) < 210 && (!h || far(q.list[0], c) < far(h.list[0], c))) h = q; // prettier-ignore
+      if (!h) return false;
+      const up = h.list.filter(b => !b.hid),
+        weak = b => b.size + 0.3 * b.seed;
+      pack.prey = { h, b: up.reduce((a, b) => (weak(b) < weak(a) ? b : a)), t: 0, way: Math.random() * 6.28 };
+      if (Math.random() < 0.3) pack.prey.b.lame = true;
+    }
+    const P = pack.prey,
+      { b } = P;
+    P.t += dt;
+    if (b.fall) {
+      // they lie round it and eat
+      P.fed = (P.fed ?? 0) + dt;
+      b.left = (b.left ?? b.meat) - dt * 0.025;
+      b.meat = Math.min(b.meat, Math.max(0, Math.ceil(b.left)));
+      if (P.fed > 90 || far(who, b) < 9) {
+        pack.prey = null;
+        pack.fed = true;
+      }
+    }
+    let near = 1e9;
+    for (const w of list) near = Math.min(near, far(w, b));
+    const rush = P.rush !== undefined || P.h.mood === 'flee' || near < 20;
+    if (rush && !b.fall) P.rush = (P.rush ?? 0) + dt;
+    b.prey = true;
+    // They go on for as long as it is getting slower and they are not. A sound one is given up after half a minute; one that is failing they follow for longer.
+    const worn = tired(b.breath),
+      poor = b.lame || b.hurt || b.breath.stout < 0.75,
+      fit = list.reduce((a, w) => Math.max(a, best(w.breath)), 0);
+    if (
+      ((P.rush > 26 && (near > (poor ? 90 : 40) || (near > 14 && worn < 0.4 && !poor) || fit < 5)) ||
+        P.rush > (poor ? 110 : 70) ||
+        P.t > 150) &&
+      !b.fall
+    ) {
+      b.prey = false;
+      pack.prey = null;
+      pack.look = 60 + 60 * Math.random();
+      return false;
+    }
+    if (rush && !b.fall && near > 9) this.#relay(dt, b, out);
+    else if (rush && !b.fall) {
+      const prey = { x: b.x, z: b.z, vx: -Math.sin(b.yaw) * b.v, vz: -Math.cos(b.yaw) * b.v };
+      for (const w of this.#together(dt, prey, out, { run: 9.9, tires: true }))
+        // a stag is not taken from in front
+        if (!b.fall && !(w.off > 0) && Math.random() < (b.role === 'stag' ? 0.03 : b.lame ? 0.16 : b.mum ? 0.12 : 0.06) + 0.2 * worn) this.kill(b); // prettier-ignore
+    } else
+      list.forEach((w, i) => {
+        const a = P.way + (i / list.length) * 6.2832,
+          d = far(w, b),
+          ahead = Math.min(1.2, d / 14), // where it will be, not where it is
+          r = b.fall ? 1.3 : 17,
+          x = b.x - Math.sin(b.yaw) * b.v * ahead + Math.sin(a) * r,
+          z = b.z - Math.cos(b.yaw) * b.v * ahead + Math.cos(a) * r,
+          g = Math.hypot(w.x - x, w.z - z),
+          n = among(list, w, { room: 1.4, hold: 99 });
+        let v = b.fall ? (g > 0.6 ? 2.5 : 0) : g > 3 ? (d > 60 ? 4.5 : 1.9) : 0;
+        if (w.off > 0) {
+          w.off -= dt;
+          v *= 0.6;
+        }
+        this.#move(w, dt, v, v ? Math.atan2(w.x - x - n.x, w.z - z - n.z) : Math.atan2(w.x - b.x, w.z - b.z), b.fall ? (v ? 0.4 : 1) : 0.7); // prettier-ignore
+        if (far(w, who) < 260) out.push(w);
+      });
+    if (list.every(w => far(w, who) > 330)) {
+      b.prey = false;
+      this.pack = null;
       this.packIn = 120 + 200 * Math.random();
     }
+    return true;
   }
   // They come closer ring by ring, as long as nothing burns near by; then one at a time they run in, bite and turn away. Once half are dead the rest are gone.
   #stalk(dt, who, out, dark) {
@@ -206,7 +614,7 @@ export class Beasts {
       Math.min(
         1,
         (pack.dare ?? 0) +
-          dt * (safe ? -0.12 : beaten ? -1 : (hunt.brave ?? 0.02) * (hunt.smell?.() ? 2 : 1)),
+          dt * (safe || pack.fed ? -0.12 : beaten ? -1 : this.#dares() * (hunt.smell?.() ? 2 : 1)),
       ),
     );
     this.near = 1e9;
@@ -216,17 +624,26 @@ export class Beasts {
     }
     this.closing = pack.dare > 0.25;
     if (beaten) pack.run = (pack.run ?? 0) + dt;
-    pack.t = (pack.t ?? 3) - dt;
-    const ring = 34 - 25 * Math.min(1, pack.dare * 1.3),
-      go = pack.dare > 0.75 && pack.t < 0 && !pack.list.some(b => b.rush);
-    if (go) {
-      const b = pack.list.reduce((a, q) =>
-        Math.hypot(q.x - who.x, q.z - who.z) < Math.hypot(a.x - who.x, a.z - who.z) ? q : a,
-      );
-      b.rush = 3.2;
-      pack.t = 1.6 + 2.2 * Math.random();
-      this.onRush?.(b);
+    const vx = (who.x - (pack.at?.x ?? who.x)) / dt,
+      vz = (who.z - (pack.at?.z ?? who.z)) / dt,
+      jump = Math.hypot(vx, vz) > 12; // carried off somewhere else, not run
+    pack.at = { x: who.x, z: who.z };
+    // Sure of themselves: all round, and in and out again. Four of them leave about as much time between two bites as one alone would.
+    if (pack.dare > 0.75 && !beaten && !pack.run) {
+      const prey = { x: who.x, z: who.z, vx: jump ? 0 : vx, vz: jump ? 0 : vz };
+      for (const b of this.#together(dt, prey, out, {
+        ring: 6.5,
+        run: 8.6,
+        most: 1,
+        chance: () => 2.4 + 2.4 * Math.random(),
+        go: b => this.onRush?.(b),
+      }))
+        // prettier-ignore
+        if (!safe && !(b.off > 0)) hunt.bite(b, 0.11 + 0.06 * Math.random());
+      for (const b of pack.list) this.near = Math.min(this.near, Math.hypot(b.x - who.x, b.z - who.z));
+      return true;
     }
+    const ring = 34 - 25 * Math.min(1, pack.dare * 1.3);
     let all = true;
     pack.list.forEach((b, i) => {
       const dx = b.x - who.x,
@@ -239,15 +656,6 @@ export class Beasts {
       if (beaten || pack.run) {
         to = face + Math.PI;
         v = 8;
-      } else if (b.rush > 0) {
-        b.rush -= dt;
-        v = 8.6;
-        if (d < 1.5) {
-          b.rush = 0;
-          b.off = 2.4;
-          if (!safe) hunt.bite(b, 0.11 + 0.06 * Math.random());
-        }
-        if (safe) b.rush = 0;
       } else if (b.off > 0) {
         b.off -= dt;
         to = face + Math.PI - 0.7 * pack.side;
@@ -303,7 +711,7 @@ export class Beasts {
     }
     if (!who) return null;
     who.hp = (who.hp ?? (who.kind === 'wolf' ? 0.7 : 0.5)) - hurt;
-    who.rush = 0;
+    if (who.mind) Object.assign(who.mind, { rush: false, wind: 0, away: 1.2 });
     who.off = 1.8;
     if (who.hp > 0) return who;
     this.kill(who);
@@ -316,7 +724,7 @@ export class Beasts {
         h.list.splice(i, 1);
         h.mood = 'flee';
         h.t = 8;
-        h.way = Math.random() * 6.283;
+        h.way ??= Math.random() * 6.283;
       }
     }
     const l = this.pack?.list,
@@ -333,8 +741,10 @@ export class Beasts {
     b.fall = 0.01;
     b.gone = 0;
     b.v = 0;
-    b.meat = b.kind === 'deer' ? 5 : 1;
+    b.meat = b.kind === 'deer' ? (b.mum ? 2 : 5) : 1;
+    b.lie = 0;
     this.dead.push(b);
+    if (b.kind === 'deer') this.onDead?.(b);
   }
   #move(b, dt, v, to, low) {
     const { land } = this;
@@ -352,15 +762,36 @@ export class Beasts {
         }
         b.turn = Math.max(-1.2, Math.min(1.2, turn));
       }
-      to += b.turn ?? 0;
+      if (v > 0.3 && (b.looks = (b.looks ?? 0) - dt) < 0) {
+        b.looks = 0.12;
+        b.along = this.#steep(b, to);
+        // one that is only strolling there thinks better of it
+        if (b.along !== null && b.goal) b.goal = null;
+      }
+      to = b.along ?? to + (b.turn ?? 0);
     }
     const off = wrap(to - b.yaw);
     b.yaw += off * (1 - Math.exp(-dt * (v > 3 ? 4 : 2)));
     b.bank += ((v > 3 ? -off * 0.25 : 0) - b.bank) * (1 - Math.exp(-dt * 4));
     b.v += (v - b.v) * (1 - Math.exp(-dt * (v > b.v ? 2.6 : 2)));
-    b.x -= Math.sin(b.yaw) * b.v * dt;
-    b.z -= Math.cos(b.yaw) * b.v * dt;
-    b.y += (land.h(b.x, b.z) - b.y) * (1 - Math.exp(-dt * 14));
+    const x = b.x - Math.sin(b.yaw) * b.v * dt,
+      z = b.z - Math.cos(b.yaw) * b.v * dt;
+    // whoever only walks does not step off an edge
+    if (b.v < 3 && !b.drop && land.h(b.x, b.z) - land.h(x, z) > 1.1 * b.v * dt + 0.04) {
+      b.v = 0;
+      b.goal = null;
+    } else {
+      b.x = x;
+      b.z = z;
+    }
+    const y = land.h(b.x, b.z);
+    if (b.drop || b.y - y > 0.9) {
+      if (!b.drop) {
+        b.drop = 0.01;
+        if (this.time - (b.landed ?? -9) > 2) b.fell = 0;
+      }
+      this.#falls(b, dt);
+    } else b.y += (y - b.y) * (1 - Math.exp(-dt * 14));
     b.low += (low - b.low) * (1 - Math.exp(-dt * (low < b.low ? 5 : 1.6)));
     b.step += dt * (b.v < 3 ? b.v * 4.2 : 11 + b.v * 0.4);
   }

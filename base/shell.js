@@ -6,6 +6,7 @@ const $ = id => document.getElementById(id);
 
 export class Shell {
   // test: gives the game's Tour (tour.js). A button for it is then on the title and in the pause menu.
+  // doors: [[words, f]], quiet buttons on the title and in the pause menu alike, for a page of its own.
   // rest: whether there is a button to sit down. id: where the save is kept. how: the controls in words. play/pause: called when the game starts and stops.
   // buttons: [[name, words]] for the right thumb, lowest first; ask hands.held(name). They only show on a touchscreen.
   // version, steps, sound: how what is kept is written down, how older games are brought up to it, and whether one can be gone on with (keep.js).
@@ -30,6 +31,7 @@ export class Shell {
     extras = [],
     acts = [],
     test,
+    doors = [],
     version,
     steps,
     sound,
@@ -67,6 +69,17 @@ export class Shell {
       c.disabled = true;
       this.test = test;
     }
+    this.doors = doors.flatMap(([words, f]) =>
+      [$('again'), $('home')].map((after, i) => {
+        const b = document.createElement('button');
+        b.className = 'quiet';
+        b.textContent = words;
+        b.disabled = !i;
+        b.onclick = f;
+        after.after(b);
+        return b;
+      }),
+    );
     $('rest').hidden = !rest;
     this.onPlay = onPlay;
     this.onPause = onPause;
@@ -263,6 +276,7 @@ export class Shell {
     this.ready = true;
     const g = $('go');
     g.disabled = false;
+    for (const b of this.doors) b.disabled = false;
     g.textContent = saved ? 'Keep going' : go;
     $('again').hidden = !saved;
     $('kept').hidden = !this.keep.trouble;

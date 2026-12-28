@@ -95,6 +95,17 @@ export class Folk {
       tie,
     };
   }
+  // p has come across an animal that somebody is looking for. 'home': they bring it back; 'ransom': they tie it up and want coin for it; 'keep': a cat or
+  // a dog, and nobody else at home. friend: what p is to whoever is looking.
+  finds(p, node, { pet = false, friend = 0 } = {}) {
+    const alone = hash(num(p.id), 3, 1613) < 0.35;
+    if (pet && alone && friend < 0.5) return 'keep';
+    return this.poor(p) + 0.5 * (1 - p.care) > 0.3 + 0.5 * this.watched(node) + 0.9 * friend + 0.3 * p.care ? 'ransom' : 'home'; // prettier-ignore
+  }
+  // p would sell what is not theirs to sell, and say that it was lost: out of want for the most part. Once they have been paid they are not in want.
+  sells(p) {
+    return this.poor(p) + 0.9 * (1 - p.care) > 0.95;
+  }
   // Does it. Gives back what became of it.
   meets(p, o, key = false) {
     const { does } = this.decide(p, o, key);
@@ -215,7 +226,7 @@ export class Folk {
     }
     for (const o of s.sheds) if (!o.over) this.#day(o);
     s.sheds = s.sheds.filter(o => (o.over ? needs.day - o.over < KEEPS : o.n >= 1 || s.asks.some(a => a.shed === o.id))); // prettier-ignore
-    const used = new Set([...s.sheds.flatMap(o => [o.who, o.from, o.thief]), ...s.asks.flatMap(a => [a.who, a.thief, a.foeId])]); // prettier-ignore
+    const used = new Set([...s.sheds.flatMap(o => [o.who, o.from, o.thief]), ...s.asks.flatMap(a => [a.who, a.thief, a.foeId, a.holder])]); // prettier-ignore
     for (const p of Object.values(s.folk))
       if (p.gone && !used.has(p.id)) {
         delete s.folk[p.id];

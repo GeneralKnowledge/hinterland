@@ -2,7 +2,7 @@
 import { noise, smooth, lerp, hash } from 'base/random.js';
 import { Lanes } from 'base/lanes.js';
 import { balk } from 'base/strips.js';
-import { shiresNear, raw, brook, mere, fen, copse } from './shire.js';
+import { shiresNear, raw, brook, mere, fen, tide, copse } from './shire.js';
 import { laid } from 'base/where.js';
 
 // out.rock: above 0 bare earth, below 0 wet. out.hue: how thick the wood is.
@@ -184,6 +184,14 @@ export function own(x, z) {
     wet = Math.max(wet, lerp(lerp(0.27, 0.1, smooth(f.y - 0.05, f.y + 0.3, g)), 0.95, deep) * smooth(f.r + 2, f.r - 5, fe)); // prettier-ignore
     wood *= smooth(f.r - 4, f.r + 26, fe + 9 * noise(x / 19, z / 19, 41));
   }
+  // ground that is only damp, near water: too little for reeds or mud, enough for ferns and moss (`wet` up to 0.009, see DAMP in grows.js)
+  if (wet < 0.009) {
+    const n = 9 * noise(x / 21, z / 21, 349);
+    let near = smooth(w + 30, w + 5, bd + n);
+    if (m) near = Math.max(near, smooth(m.r + 42, m.r + 10, e + n));
+    if (f) near = Math.max(near, smooth(f.r + 45, f.r + 8, fe + n));
+    wet = Math.max(wet, 0.009 * near);
+  }
   const { c, e: ce, part, open } = copse(x, z);
   if (c && ce < c.r + 12) {
     // a bank to keep cattle out, its ditch on their side, and inside as much light as the last cutting has let in
@@ -203,7 +211,7 @@ export function water(x, z) {
   const { m, e } = mere(x, z);
   if (m && e < m.r + 12) return m.y;
   const { f, e: fe } = fen(x, z);
-  if (f && fe < f.r + 4) return f.y;
+  if (f && fe < f.r + 4) return f.y + tide.y;
   const b = brook(x, z);
   return b.d < b.w + 1 ? b.level : -Infinity;
 }

@@ -26,9 +26,10 @@ const MANY = { owl: 3, bat: 14, squirrel: 5, bear: 5, mouse: 2 },
 export class Wild {
   // land: { h(x, z), dark(): 0..1, trees: a Grove or null, wet(x, z), trunks(x, z, r): [{ x, z }],
   //   bats(), squirrels(), owls(): how much there is of each just now, 0..1; den(i, j): whether a bear lives in that square of 900 m:
-  //   { id, x, z, cubs } or null }. Any of the last four may be left out, and then there are none.
+  //   { id, x, z, cubs, small: how big the cubs are, asleep: for the winter, and then x, y, z, yaw is the bed } or null };
+  //   roost(x, z): the cave or hollow the bats come out of, { x, y, z, yaw }, or nothing. Any of the last five may be left out.
   // say(what, beast): something is heard. hunt, for a game where bears hurt: { fire(x, z): how far the nearest fire is, off(): not now,
-  //   bite(b, n) }. onBear(what, bear): 'seen', 'warns' or 'comes', each once for each time somebody bothers it.
+  //   bite(b, n) }. onBear(what, bear): 'seen', 'warns', 'comes' or 'sleeps', each once for each time somebody bothers it.
   hunt = null;
   onBear = null;
   dead = [];
@@ -61,14 +62,27 @@ export class Wild {
     return b;
   }
   // A bear does as it is told, the same each time for the same moment, so that a shot can be taken again. act: 'stand', 'walk', 'charge', 'rear',
-  // 'roar', 'swipe' or 'flinch'; at: 0..1, how far through it. x, z, yaw: where; for 'walk' and 'charge', { from, to } instead: at runs from one
+  // 'roar', 'swipe', 'flinch' or 'fall' (from where it stands down on its side, dead); at: 0..1, how far through it. side: 1 or -1, the paw that strikes,
+  // the side it turns to, or falls on; high: how far over the ground a swipe goes across, in metres, as far as it can reach. x, z, yaw: where; for 'walk' and 'charge', { from, to } instead: at runs from one
   // to the other. up 0..1: on its hind legs meanwhile. It goes back to its own ways with pose(b, null).
   pose(b, how) {
     b.posed = !!how;
     if (!how) return;
     const { act = 'stand', at = 0, from, to: end, up = 0 } = how;
     let { x = b.x, z = b.z, yaw = b.yaw } = how;
-    Object.assign(b, { v: 0, bank: 0, wag: 0, low: 0.15, jaw: 0, look: 0, reach: null, up, step: 0 });
+    Object.assign(b, {
+      v: 0,
+      bank: 0,
+      wag: 0,
+      low: 0.15,
+      jaw: 0,
+      look: 0,
+      reach: null,
+      up,
+      step: 0,
+      fall: 0,
+      lie: 0,
+    });
     if (from && end) {
       const d = far(from, end) * at;
       x = from.x + (end.x - from.x) * at;
@@ -84,11 +98,11 @@ export class Wild {
       b.bank = 0.045 * b.up * Math.sin(at * 15);
       b.look = 0.25 * Math.sin(at * 9);
     }
-    this.#act(b, act, at);
+    this.#act(b, act, at, how);
     b.tip = 1.2 * b.up + (b.lean ?? 0);
   }
   // The part of it that a film and the wild have in common.
-  #act(b, act, at) {
+  #act(b, act, at, { side = 1, high } = {}) {
     const hump = (a, c, d, e) => smooth(a, c, at) * (1 - smooth(d, e, at));
     b.lean = 0;
     if (act === 'roar') {
@@ -101,16 +115,32 @@ export class Wild {
       const lift = smooth(0, 0.32, at),
         cut = smooth(0.36, 0.56, at),
         k = lift * (1 - smooth(0.7, 1, at));
-      b.reach = [2.1 - 1.3 * cut, 0.75 - 1.75 * cut, k];
-      b.wag = -0.22 * lift * (1 - cut) + 0.4 * cut * (1 - smooth(0.62, 1, at));
+      let end = 0.8;
+      if (high !== undefined) {
+        // from the shoulder, which is higher the further it stands up, to a paw at that height
+        const up = 1.2 * (b.up ?? 0),
+          shoulder = 0.62 + 0.92 * Math.sin(up) - 0.02 * Math.cos(up);
+        end = Math.acos(Math.max(-1, Math.min(1, (shoulder - high / b.size) / 0.53))) - up;
+      }
+      b.reach = [end + 1.3 * (1 - cut), side * (0.75 - 1.75 * cut), k, side];
+      b.wag = side * (-0.22 * lift * (1 - cut) + 0.4 * cut * (1 - smooth(0.62, 1, at)));
       b.jaw = 0.55 * k;
     } else if (act === 'flinch') {
       const k = hump(0, 0.14, 0.3, 1);
-      b.bank = 0.16 * k;
-      b.wag = 0.2 * k;
-      b.look = -0.7 * k;
+      b.bank = side * 0.16 * k;
+      b.wag = side * 0.2 * k;
+      b.look = side * -0.7 * k;
       b.low = 0.15 + 0.35 * k;
       b.jaw = 0.4 * k;
+    } else if (act === 'fall') {
+      // the hind legs give way, it comes down on its forelegs, those give way too, and it rolls over
+      b.up = (b.up ?? 0) * (1 - smooth(0.05, 0.45, at) ** 1.5);
+      b.lie = 0.75 * smooth(0.25, 0.5, at) * (1 - smooth(0.5, 0.8, at));
+      b.fall = side * (smooth(0.42, 0.8, at) ** 1.6 - 0.05 * hump(0.78, 0.84, 0.84, 0.95));
+      b.low = 0.15 + 0.6 * smooth(0.1, 0.6, at);
+      b.look = side * 0.35 * hump(0, 0.15, 0.3, 0.6);
+      b.jaw = 0.5 * hump(0, 0.12, 0.4, 0.75) + 0.16 * smooth(0.7, 1, at);
+      b.wag = side * 0.25 * smooth(0.1, 0.7, at);
     }
   }
   // An owl lets go and flies to a place. sits: whether it settles there; otherwise it flies on and is gone.
@@ -315,7 +345,12 @@ export class Wild {
       this.wait.bat = R(0.5, 2.5);
       if (wild.length < want) {
         const a = R(0, 6.28);
-        this.bats.push(this.#bat({ x: who.x + Math.sin(a) * 38, z: who.z + Math.cos(a) * 38 }));
+        const door = land.roost?.(who.x, who.z);
+        if (door)
+          this.bats.push(
+            Object.assign(this.#bat(door), { x: door.x, y: door.y + 1, z: door.z, yaw: door.yaw }),
+          );
+        else this.bats.push(this.#bat({ x: who.x + Math.sin(a) * 38, z: who.z + Math.cos(a) * 38 }));
       } else if (wild.length > want) wild[0].off = true;
     }
     let l = null;
@@ -323,7 +358,7 @@ export class Wild {
     for (const b of this.bats) {
       const c = b.home ?? (l && b.seed < 0.7 ? l : who),
         r = b.home?.r ?? (l ? 9 : 15);
-      if ((b.wait -= dt) < 0) {
+      if ((b.wait -= dt) < 0 || !b.goal) {
         b.wait = R(0.18, 0.85);
         const a = R(0, 6.28),
           s = r * Math.sqrt(Math.random()) + (b.off ? 200 : 0),
@@ -481,9 +516,13 @@ export class Wild {
   }
 
   // ---- bears
-  #bear(b, x, z, cubs) {
+  // As they are: alone but for a mother with her young, abroad at dusk and dawn and lying up in cover by day, asleep from the start of winter to
+  // its end. They go away from people if they can. Nearly every charge is a bluff that ends a few steps off; one that has been hurt, or has young
+  // behind it, may mean it, and then it is over when whoever it was is down or gone.
+  // https://www.euronatur.org/fileadmin/docs/arten/Baer/LEAFLET-How-to-behave-in-bear-areas-ENGLISH.pdf
+  #bear(b, x, z, cubs, small = 0.4) {
     Object.assign(b, { mood: 'roam', t: 0, hp: 2.8, up: 0, home: { x, z }, yaw: b.yaw });
-    const kids = Array.from({ length: cubs }, (_, i) => this.#beast('bear', x + 2 + i, this.land.h(x + 2 + i, z + 1), z + 1, 0, { size: 0.4 + 0.05 * i, coat: b.coat, cub: true, hp: 0.5, mum: b })); // prettier-ignore
+    const kids = Array.from({ length: cubs }, (_, i) => this.#beast('bear', x + 2 + i, this.land.h(x + 2 + i, z + 1), z + 1, 0, { size: small + 0.05 * i, coat: b.coat, cub: true, hp: 0.5, mum: b })); // prettier-ignore
     return { b, kids };
   }
   #bears(dt, who, speed, dark, out) {
@@ -498,7 +537,8 @@ export class Wild {
           const k = i + ',' + j;
           if (this.bears.has(k)) continue;
           const d = land.den(i, j);
-          this.bears.set(k, d && this.#bear(this.#beast('bear', d.x, land.h(d.x, d.z), d.z, 6.28 * hash(i, j, 971), { id: d.id, size: 0.92 + 0.2 * hash(i, j, 972), coat: Math.floor(3 * hash(i, j, 973)) }), d.x, d.z, d.cubs ?? 0)); // prettier-ignore
+          this.bears.set(k, d && this.#bear(this.#beast('bear', d.x, land.h(d.x, d.z), d.z, 6.28 * hash(i, j, 971), { id: d.id, size: 0.92 + 0.2 * hash(i, j, 972), coat: Math.floor(3 * hash(i, j, 973)) }), d.x, d.z, d.cubs ?? 0, d.small)); // prettier-ignore
+          if (d?.asleep) this.#bed(this.bears.get(k), d);
         }
       for (const k of this.bears.keys()) {
         const [i, j] = k.split(',').map(Number);
@@ -511,13 +551,18 @@ export class Wild {
       const { b, kids } = e,
         d = far(b, who);
       if (d > 300 && !b.put) continue;
-      if (!b.fall) {
+      if (!b.fall || b.posed) {
         this.near = Math.min(this.near, d);
         if (!b.posed) this.#mind(e, dt, who, d, speed);
         if (d < 260) out.push(b);
       }
       for (const [i, c] of kids.entries()) {
         // cubs keep near her, play a little, and run when she is cross
+        if (c.asleep) {
+          if (d < 200) out.push(c);
+          continue;
+        }
+        c.lie = to(c.lie ?? 0, +(!!b.rest && far(c, b) < 4), dt);
         const m = b.fall ? null : b,
           g = far(c, b);
         let v = 0,
@@ -538,13 +583,37 @@ export class Wild {
       }
     }
   }
+  #bed({ b, kids }, d) {
+    Object.assign(b, { asleep: true, y: d.y ?? b.y, yaw: d.yaw ?? b.yaw, lie: 1 });
+    kids.forEach((c, i) =>
+      Object.assign(c, { asleep: true, x: b.x + 0.5 + 0.3 * i, y: b.y, z: b.z + 0.5, lie: 1 }),
+    );
+  }
+  // Whether a bear is asleep in that place just now.
+  sleeper(p) {
+    return [...this.bears.values()].some(e => e?.b.asleep && far(e.b, p) < (p.r ?? 2) + 2);
+  }
+  // true as long as it goes on sleeping. It hears somebody come in, and it is slow to get up.
+  #sleeps({ b, kids }, d, speed) {
+    if (d < (speed > 0.4 ? 9 : 5) && !b.stirs) {
+      b.stirs = true;
+      this.say('huff', b);
+      this.onBear?.('sleeps', b);
+    }
+    if (d > 20) b.stirs = false;
+    if (d > 2.4 && !(b.hurt > 0)) return true;
+    for (const c of [b, ...kids]) c.asleep = false;
+    return false;
+  }
   #mind(e, dt, who, d, speed) {
     const { b, kids } = e,
+      young = kids.some(c => !c.fall),
       { hunt } = this,
       cub = Math.min(1e9, ...kids.map(c => far(c, who))),
       safe = !hunt || hunt.off?.() || hunt.fire(who.x, who.z) < 9,
       close = Math.min(d, cub * 0.55), // to come near a cub is to come nearer than you are
       angry = b.hurt > 0;
+    if (b.asleep && this.#sleeps(e, d, speed)) return;
     b.t -= dt;
     b.hurt = Math.max(0, (b.hurt ?? 0) - dt);
     let v = 0,
@@ -556,29 +625,33 @@ export class Wild {
       b.t = t;
     };
     if (b.calm) b.mood = 'roam';
-    else if (b.mood === 'roam' && close < (speed > 3 ? 46 : speed > 0.4 ? 32 : 18)) {
-      mood('look', R(2.5, 4.5));
+    else if (b.mood === 'roam' && close < (speed > 3 ? 46 : speed > 0.4 ? 32 : 18) * (b.rest ? 0.65 : 1)) {
+      b.rest = false;
+      mood('look', young ? R(5, 8) : R(2.5, 4.5)); // she waits for them to be off first
       this.say('huff', b);
       this.onBear?.('seen', b);
     }
     if (angry && b.mood !== 'charge' && b.mood !== 'leave' && !safe) mood('charge', 7);
     if (b.mood === 'roam') {
-      if ((b.wait -= dt) < 0) {
+      if ((b.wait -= dt) < 0 && (b.rest = !b.rest && this.land.dark() < 0.05 && Math.random() < 0.6)) {
+        b.wait = R(60, 180);
+        b.goal = null;
+      } else if (b.wait < 0) {
         b.goal = b.goal ? null : { x: b.home.x + R(-60, 60), z: b.home.z + R(-60, 60) };
-        if (b.goal && this.land.wet?.(b.goal.x, b.goal.z)) b.goal = null;
+        if (b.goal && !this.#dry(b, b.goal)) b.goal = null;
         b.wait = b.goal ? 40 : R(6, 20);
       }
       if (b.goal) {
         v = 0.95;
         to_ = way(b, b.goal);
         low = 0.45;
-        if (far(b, b.goal) < 2) b.goal = null;
-      } else low = 0.95; // grubbing about in the leaves
+        if (far(b, b.goal) < 2 || !this.#dry(b, b.goal, 3)) b.goal = null;
+      } else low = b.rest ? 0.7 : 0.95; // grubbing about in the leaves
     } else if (b.mood === 'look') {
       // up on its hind legs, to see and smell who that is
       up = 1;
       to_ = way(b, who);
-      if (close < 11) {
+      if (close < (young ? 16 : 11)) {
         mood('warn', 2.2);
         this.say('roar', b);
         this.onBear?.('warns', b);
@@ -588,8 +661,10 @@ export class Wild {
       low = 0.55;
       v = b.t > 1.4 ? 3.5 : 0; // two steps that are meant to be seen
       if (b.t < 0) {
-        if (close < 9 && !safe) {
+        if (close < (young ? 13 : 9) && !safe) {
           mood('charge', 7);
+          b.bluff = Math.random() < (young ? 0.4 : 0.8);
+          b.blows = 0;
           this.onBear?.('comes', b);
         } else mood('leave', 12);
       }
@@ -603,11 +678,15 @@ export class Wild {
         b.off = 1.7;
         this.say('roar', b);
         if (!safe) hunt.bite(b, R(0.24, 0.36));
+        if ((b.blows = (b.blows ?? 0) + 1) > (young ? 1 : 0) && !angry) b.t = Math.min(b.t, 1.2);
+      } else if (b.bluff && !angry && d < 5) {
+        this.say('roar', b);
+        mood('leave', 14);
       }
       if (safe || b.t < 0 || d > 34) mood('leave', 14);
     } else {
       to_ = way(b, who) + Math.PI + 0.35 * Math.sin(b.seed * 9);
-      v = d < 25 || angry ? 5.5 : 1.7;
+      v = angry || d < (young ? 14 : 25) ? 5.5 : young ? 1.2 : 1.7;
       if (close < 7 && b.t < 10 && !safe) mood('warn', 1.6);
       if (b.t < 0) {
         mood('roam', 0);
@@ -616,6 +695,7 @@ export class Wild {
       }
     }
     b.up = to(b.up, up, dt * 3.2);
+    b.lie = to(b.lie ?? 0, +(b.mood === 'roam' && !!b.rest), dt * 1.2);
     this.#go(b, dt, v, to_, low);
     b.jaw = to(b.jaw ?? 0, 0, dt * 6);
     Object.assign(b, { reach: null, wag: 0, look: to(b.look, 0, dt * 4) });
@@ -624,6 +704,18 @@ export class Wild {
     else if (b.off > 0.7) this.#act(b, 'swipe', 1.7 - b.off);
     else b.lean = 0;
     b.tip = 1.2 * b.up + b.lean;
+  }
+  // Whether it can walk from a towards b, for as far as `most` metres, without coming where land.wet says it would rather not go. Once it stands in such
+  // a place itself, any way out will do.
+  #dry(a, b, most = 1e9) {
+    const { wet } = this.land,
+      d = far(a, b);
+    if (!wet || wet(a.x, a.z)) return !wet?.(b.x, b.z);
+    for (let s = 1.5; s < Math.min(d, most) + 1.5; s += 1.5) {
+      const k = Math.min(1, s / d);
+      if (wet(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k)) return false;
+    }
+    return true;
   }
   #go(b, dt, v, to_, low) {
     const { land } = this;

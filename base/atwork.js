@@ -176,6 +176,7 @@ export class AtWork {
       THINGS[thing].level === undefined ? null : { T, h, slide: 0, fast: true },
     ];
     w.hung = [];
+    w.list = [];
     if (w.want[0] || w.want[1]) {
       const c = chest(a);
       w.reach([shoulder(a, 0, c), shoulder(a, 1, c)], BODY, dt);

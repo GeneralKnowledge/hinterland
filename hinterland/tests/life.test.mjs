@@ -122,10 +122,12 @@ test('a cartload is worth more where it is wanted, less when much of it comes, a
     { Merchant } = await import('hinterland/js/life/merchant.js'),
     set = net();
   let stories = 0;
-  for (let seed = 1; seed < 13; seed++) {
+  // about one world in three has a story for a merchant; twelve were too few to tell that from luck
+  for (let seed = 1; seed < 37; seed++) {
     const t = new Trade(set, null, seed, null, 200.09);
     t.advance(260.09);
     if (Merchant.score()(t) > 1) stories++;
+    if (seed > 12) continue;
     for (const n of set.nodes)
       for (const k in GOODS) {
         const N = t.s.nodes[n.id],
@@ -137,17 +139,19 @@ test('a cartload is worth more where it is wanted, less when much of it comes, a
         assert.ok(selling(n, N, k, 20) < 2 * selling(n, N, k, 10) + 2);
       }
   }
-  assert.ok(stories >= 3, `${stories} of 12 worlds have something for a merchant`);
+  assert.ok(stories >= 6, `${stories} of 36 worlds have something for a merchant`);
 });
 test("a cart of one's own is robbed like any other", async () => {
   const { Trade } = await import('base/trade.js'),
     set = net();
-  let robbed = 0;
-  for (let seed = 1; seed < 9; seed++) {
+  let robbed = 0,
+    tried = 0;
+  for (let seed = 1; seed < 17; seed++) {
     const t = new Trade(set, null, seed, null, 200);
     t.advance(230.1);
     const G = t.s.gangs.find(g => g.men.length > 3 && !t.s.parties.some(p => p.gang === g.id));
-    if (!G) continue;
+    if (!G) continue; // not every world has such a gang by then
+    tried++;
     const p = t.cart(t.sides[0], G.x + 300, G.z);
     p.load.wood = 10;
     const q = t.raid(G, 0, 10);
@@ -157,5 +161,5 @@ test("a cart of one's own is robbed like any other", async () => {
     t.advance(230.8);
     if (t.party(p.id)?.load.wood !== 10) robbed++;
   }
-  assert.ok(robbed > 1, `${robbed}`);
+  assert.ok(tried > 2 && robbed > tried / 2, `${robbed} of ${tried}`);
 });

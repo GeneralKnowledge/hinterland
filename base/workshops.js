@@ -99,6 +99,12 @@ export class Works {
     if (out <= this.trade.day) this.#leave(l);
     return l;
   }
+  // Whoever else carries it takes it up. False if there is none of it.
+  lift(l) {
+    if (!l.taken && !this.has({ ...l, load: l.n })) return false;
+    if (!l.taken) this.#leave(l);
+    return true;
+  }
   #leave(l) {
     if (l.from === 'brewhouse') this.store.brewhouse[l.what] -= l.n;
     else {

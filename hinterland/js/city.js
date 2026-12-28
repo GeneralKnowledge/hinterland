@@ -15,6 +15,7 @@ import { hash, lerp } from 'base/random.js';
 import { CITIES, rise } from './lands.js';
 import { SWORD, SPEAR } from 'base/arms.js';
 import { arm } from './wares.js';
+import { USES } from 'base/uses.js';
 import { StreetLife } from './street/street.js';
 import { Quarter } from './quarter.js';
 import { Places } from './places.js';
@@ -1461,7 +1462,7 @@ export class City extends Part {
         add(W, m.p, {
           ...q,
           act: q.act ?? undefined,
-          armed: m.job === 'guard',
+          armed: m.job === 'guard' && q.act !== 'lantern',
           hood: m.hood,
           tone: m.tone,
           wear: m.role === 'ruler' ? undefined : q.wear,
@@ -1581,8 +1582,8 @@ export class City extends Part {
           : m.job === 'guard'
             ? 'walk-formal'
             : ['walk', 'walk-relaxed', 'walk-female'][m.i % 3]
-      : CLIPS.includes(o.act)
-        ? o.act
+      : CLIPS.includes(USES[o.act]?.clip ?? o.act)
+        ? (USES[o.act]?.clip ?? o.act)
         : 'idle-a';
     this.throng.add(
       o.x,

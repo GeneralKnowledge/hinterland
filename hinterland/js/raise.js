@@ -590,7 +590,7 @@ export function raise(b, f, h, near) {
           for (let k = 0; k < 1 + 2 * Q(3); k++) nailed(f, p, e, s, max(0.7, min(L - 0.7, u + 0.2 * k)), v + 0.21 * k, 1 + 0.4 * Q(7 + k), 0.19, 0.16 * (Q(10 + k) - 0.5), 0.03 + 0.01 * k, Q(4 + k)); // prettier-ignore
       }
       // somebody was afraid that this wall would come down
-      if (!l && air > 2.6 && h.floors > 1 && L > 2.5 && d === null && Q(8) < 0.45 * worn)
+      if (!l && !y0 && air > 2.6 && h.floors > 1 && L > 2.5 && d === null && Q(8) < 0.45 * worn)
         for (const k of [0.3, 0.72]) {
           const g = mix(p, e, k + 0.06 * (Q(9) - 0.5));
           prop(f, [g[0] + s[0] * 1.05, 0, g[1] + s[1] * 1.05], [g[0] + s[0] * 0.03, 2.3 + 0.3 * Q(5), g[1] + s[1] * 0.03], 0.07); // prettier-ignore

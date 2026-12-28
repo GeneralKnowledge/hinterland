@@ -109,8 +109,8 @@ aside and not written over. A state with a hole in it never replaces a good one.
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.
-2. On paper: the record of persons, households, ties, ownership and events, with a version from the start, as part of the form of the world's data; and
-   where the generator ends and the editor begins.
+2. The record of persons, households, ties, ownership and events, with a version from the start: [`record/`](../record/README.md). The generator ends with
+   a finished world in that form; the editor begins with a list of changes laid over it.
 3. A world that grows: land, a few groups of people, and some 150 years in which settlements, roads and trade come about for reasons. A small tool of its own that takes
    seconds, so that many worlds can be compared, with the years to look through. Nobody places a town by rule. History in numbers keeps enough
    (births, deaths, who moved, who founded what) that the persons made from it later never contradict it.

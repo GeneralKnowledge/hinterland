@@ -62,7 +62,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Title, menu, keys and buttons; the pages; news at the foot of the picture | `menu.js`, `pages.js`, `news.js` | `g.hint(line, seconds)` |
 | Saving, beginning again, setting a game aside for a test | `saving.js`, with `base/keep.js` | offers `save()` and `load()` |
 | Villagers and their quarrels, one `World` for each square of country | `base/world.js`, opened and put away by `base/realms.js` | changes it only through its methods (`strike`, `take`, `wrong`) |
-| The people of Birchholt and Ashcote: who they are, family, wants, what they know and think of each other and of the traveller | `js/village.js`, with `lives/` and `record/` | asks `g.village`: `who`, `richest`, `sets`, `back`, `tell`, `owe`, `pay`, `keys`, `found`, `returns`, `robs` |
+| The people of Birchholt and Ashcote: who they are, family, wants, what they know and think of each other and of the traveller | `js/village.js`, with `lives/` and `record/` | asks `g.village`: `who`, `richest`, `sets`, `back`, `tell`, `owe`, `pay`, `keys`, `found`, `returns`, `robs`, `secrets` |
 | Carts, gangs, garrisons, rulers, wars | `base/trade.js`, one `Trade` for the whole map | the same (`hit`, `settle`, `plunder`, `fell`) |
 | What must never be forgotten | `base/ledger.js` (`st.book`) | `note()` |
 

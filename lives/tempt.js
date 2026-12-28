@@ -1,10 +1,12 @@
 // Temptation. Food stands unwatched and somebody hungry comes by; a key lies in the lane, and whoever picks it up knows that it opens something.
-// What they do follows from their need, from what they are like, and from what they feel for whoever it belongs to. Every theft goes the same way
+// What they do follows from their need, from the risk, from what they are like, and from what they feel for whoever it belongs to. So the same person
+// may walk past today and not next week. Every theft goes the same way
 // (L.takes in days.js): who saw it knows, the others guess, and what comes of it is the neighbours' business.
 // Only where rest.tempt is set (begin): the sixty of lives/ were measured without it.
 const cap = (v, a, b) => Math.min(b, Math.max(a, v)),
   id = (x, y) => +x.slice(1) - +y.slice(1),
   part = v => Math.round(v * 100) / 100,
+  TRACES = ['a line of footprints', 'a torn scrap of cloth', 'a dropped button', 'a trail of crumbs'],
   FOOD = ['bread', 'cheese', 'meat', 'eggs', 'grain'];
 
 export class Tempt {
@@ -13,7 +15,8 @@ export class Tempt {
     this.b = L.b;
   }
   begin() {
-    this.L.rest.tempt ??= { keys: [], n: 0 };
+    this.L.rest.tempt ??= { keys: [], traces: [], n: 0 };
+    this.L.rest.tempt.traces ??= [];
   }
   get on() {
     return !!this.L.rest?.tempt;
@@ -31,6 +34,18 @@ export class Tempt {
     return cap(1 - L.lasts(h) / 4, 0, 1) * 0.8 + Math.min(0.4, 0.1 * (L.rest.hungry[h] ?? 0));
   }
 
+  // How likely it is that somebody sees it: the more there are at home, the more so, and a dog barks. This is also how often somebody does.
+  eyes(h) {
+    const { L, b } = this,
+      home = b.members(h).filter(q => L.age(q) > 7).length;
+    return cap(0.12 + 0.05 * home + (L.has(h, 'dog') ? 0.12 : 0), 0, 0.6);
+  }
+  // What it holds them back: being seen, and what they would lose by it. Whoever has a post has more to lose, and so has whoever was caught before.
+  risk(p, h) {
+    const { L } = this;
+    return this.eyes(h) * (0.5 + (L.job(p) ? 0.5 : 0) + 0.8 * Math.min(1, L.burnt(p))) * (1.3 - 0.6 * L.temper(p).bold); // prettier-ignore
+  }
+
   step() {
     const { L, b } = this;
     if (!this.on) return;
@@ -41,6 +56,36 @@ export class Tempt {
       if (this.#chance() < 0.012) this.#loses(homes);
     }
     for (const k of [...this.keys]) this.#key(k);
+    for (const x of [...L.rest.tempt.traces]) this.#read(x);
+  }
+  // What lies there afterwards, to be seen by whoever looks. An event is never changed, so it is asked for before.
+  trace(what, key) {
+    if (key) return 'the key, still in the lock';
+    return TRACES[Math.floor(this.#chance() * (what === 'coin' ? 3 : 4))];
+  }
+  // What a theft leaves behind, so that nothing is ever hidden from everybody: something on the ground, and those at home, who wonder where it came from.
+  // Called for every theft, also the traveller's.
+  leaves(e) {
+    const { L, b } = this;
+    if (!this.on) return;
+    const ev = b.get(e),
+      h = ev.by !== L.rest.you && L.home(ev.by);
+    if (h) for (const q of b.members(h)) if (q !== ev.by && L.age(q) > 11 && this.#chance() < 0.5) L.hear(q, e, { how: 'worked out', sure: 0.6 }); // prettier-ignore
+    L.rest.tempt.traces.push({ e, day: b.day });
+  }
+  // Rain takes it after some weeks. Until then a neighbour may see it and think of whose it is.
+  #read(x) {
+    const { L, b } = this,
+      { tempt } = L.rest,
+      ev = b.get(x.e),
+      gone = () => (tempt.traces = tempt.traces.filter(o => o !== x));
+    if (b.day - x.day > 24 || !b.is(ev.by)) return gone();
+    if (this.#chance() > 0.05) return;
+    const homes = L.rest.homes.filter(h => b.is(h) && b.place(h) === ev.place && b.members(h).length),
+      q = this.#passes(homes, L.home(ev.by));
+    if (!q || L.age(q) < 14) return;
+    L.hear(q, x.e, { how: 'worked out', sure: 0.55 });
+    gone();
   }
   // Who comes by, of those who don't live there.
   #passes(homes, h) {
@@ -62,10 +107,11 @@ export class Tempt {
       need = this.need(p),
       // some went without breakfast, and children think less about it
       pull = need + 0.3 * this.#chance() + 0.3 * t.greedy + (L.age(p) < 15 ? 0.12 : 0),
-      hold = 0.35 + 0.35 * t.dutiful + 0.35 * Math.max(0, f) - 0.25 * Math.max(0, -f) + 0.25 * Math.min(1, L.burnt(p)); // prettier-ignore
+      risk = this.risk(p, h),
+      hold = 0.2 + 0.35 * t.dutiful + 0.35 * Math.max(0, f) - 0.25 * Math.max(0, -f) + risk; // prettier-ignore
     if (pull < hold) return;
     const what = FOOD.find(k => L.has(h, k) >= 6),
-      e = L.takes(p, h, { what, n: 2 + Math.round(3 * cap(need, 0, 1)), why: need > 0.3 ? L.hungerOf(L.home(p)) : null, w: 2, seen: 0.35, more: { unwatched: true, because: { need: part(need), greed: t.greedy, duty: t.dutiful, tie: part(f) } } }); // prettier-ignore
+      e = L.takes(p, h, { what, n: 2 + Math.round(3 * cap(need, 0, 1)), why: need > 0.3 ? L.hungerOf(L.home(p)) : null, w: 2, seen: this.eyes(h), more: { unwatched: true, because: { need: part(need), risk: part(risk), greed: t.greedy, duty: t.dutiful, tie: part(f) } } }); // prettier-ignore
     if (!e || this.#chance() > 0.3) return;
     // Somebody comes out of the door. Whoever is kind sees that they are hungry, and lets it be.
     L.hear(owner, e, { how: 'saw', sure: 1 });
@@ -108,11 +154,12 @@ export class Tempt {
       need = this.need(p),
       poor = L.has(L.home(p), 'coin') < 25 ? 0.15 : 0,
       pull = 0.5 * t.greedy + 0.2 * t.bold + 0.5 * need + poor + 0.3 * this.#chance(),
-      hold = 0.3 + 0.45 * t.dutiful + 0.5 * Math.max(0, f) - 0.3 * Math.max(0, -f) + 0.3 * Math.min(1, L.burnt(p)); // prettier-ignore
+      risk = this.risk(p, k.of),
+      hold = 0.15 + 0.45 * t.dutiful + 0.5 * Math.max(0, f) - 0.3 * Math.max(0, -f) + risk; // prettier-ignore
     if (L.age(p) < 14 || pull < hold) return this.returns(k, p);
     k.by = p;
     k.from = b.day;
-    k.kept = b.tell('keptkey', { by: p, to: owner, place: b.place(k.of), why: [k.why], w: 1, more: { because: { greed: t.greedy, need: part(need), duty: t.dutiful, tie: part(f) } } }); // prettier-ignore
+    k.kept = b.tell('keptkey', { by: p, to: owner, place: b.place(k.of), why: [k.why], w: 1, more: { because: { greed: t.greedy, need: part(need), risk: part(risk), duty: t.dutiful, tie: part(f) } } }); // prettier-ignore
     L.hear(p, k.kept);
     L.sees(k.kept, [p, ...b.members(k.of)], 0.3);
   }
@@ -124,7 +171,7 @@ export class Tempt {
     // Who had heard that the key was with them needs no long guessing.
     const knew = b.members(k.of).some(q => b.knows(q, k.kept));
     if (coin >= 10)
-      L.takes(k.by, k.of, { what: 'coin', n: Math.min(60, Math.floor(coin * 0.3)), why: k.kept, w: 3, seen: 0.25, clue: knew, more: { key: true, because: b.get(k.kept).more.because } }); // prettier-ignore
+      L.takes(k.by, k.of, { what: 'coin', n: Math.min(60, Math.floor(coin * 0.3)), why: k.kept, w: 3, seen: this.eyes(k.of), clue: knew, more: { key: true, because: b.get(k.kept).more.because } }); // prettier-ignore
     else L.shift(k.by, owner, -0.02);
     this.#ends(k);
   }

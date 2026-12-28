@@ -378,6 +378,32 @@ export class Village {
     const k = this.#lost(key);
     return k ? this.L.tempt.returns(k, this.L.you) : 0;
   }
+  // Every wrong of the last days that is hidden from somebody, and all the ways to the truth: what lies there to be seen (trace), and who saw, heard
+  // or guessed what, how sure they are, whom they take it for, and whether they would tell the traveller.
+  secrets(days = 60) {
+    this.#catch();
+    const { L, b } = this;
+    if (!L) return [];
+    const name = x => (x ? (b.get(x).name ?? null) : null);
+    return b.w.events
+      .filter(
+        e =>
+          e.day > b.day - days &&
+          e.by &&
+          ['theft', 'tookback', 'squeezed', 'hushed', 'keptkey'].includes(e.kind),
+      ) // prettier-ignore
+      .map(e => ({
+        ...{ id: e.id, kind: e.kind, by: e.by, name: name(e.by), to: e.to, what: e.what, n: e.n, day: e.day, trace: e.more?.trace ?? null }, // prettier-ignore
+        because: e.more?.because ?? null,
+        knows: L.people()
+          .map(p => ({ p, k: b.knows(p, e.id) }))
+          .filter(x => x.k)
+          .map(({ p, k }) => {
+            const { by } = L.believed(k);
+            return { id: p, name: name(p), how: k.how, from: name(k.from), sure: k.sure, blames: by, right: by === e.by, tells: !L.silent(p, k, L.you) }; // prettier-ignore
+          }),
+      }));
+  }
   // They take something out of a house. Says how much it came to. seen: whether somebody saw them do it; left out, it is chance.
   robs(house, { what = 'coin', n = 1, key = null, seen = null } = {}) {
     this.#catch();

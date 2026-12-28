@@ -213,6 +213,9 @@ test('a lost key can be found by the traveller, brought back or used, and somebo
   v.found(902);
   assert.equal(v.robs(house, { what: 'coin', n: 10, key: 902 }), 10);
   assert.equal(v.keys().length, 0);
+  const [theft] = v.secrets(5).filter(x => x.by === L.you);
+  assert.equal(theft.trace, 'the key, still in the lock');
+  assert.ok(theft.knows.length && theft.knows.every(x => x.name && typeof x.tells === 'boolean' && x.right === (x.blames === L.you))); // prettier-ignore
   assert.equal(L.coin(), L.rest.coin);
   g.go(20);
   assert.deepEqual(check(v.b.w), []);

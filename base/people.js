@@ -53,8 +53,8 @@ export class People {
     });
   }
   // A place to be, for someone doing something during one stretch of the day.
-  // to: which house they have gone to see somebody at.
-  #spot(p, h, doing, k, to = 0) {
+  // to: which house they have gone to see somebody at; side: of its door, -1 or 1. Comes back as [x, z, whether it is work, what they look at].
+  #spot(p, h, doing, k, { to = 0, side = 0 } = {}) {
     const r = i => hash(p.id, k, 880 + i),
       a = r(1) * 6.283;
     switch (doing) {
@@ -112,12 +112,10 @@ export class People {
       case 'visiting': {
         const m = h.plots[to % Math.max(1, Math.min(h.plots.length, h.drawn ?? 3))],
           b = m.d / 2 + 1.5,
-          c = (hash(p.id, 6, 880) - 0.5) * 2.4;
-        return [
-          m.x - Math.sin(m.yaw) * b + Math.cos(m.yaw) * c,
-          m.z - Math.cos(m.yaw) * b - Math.sin(m.yaw) * c,
-          0,
-        ];
+          c = side * 0.65 || (hash(p.id, 6, 880) - 0.5) * 5,
+          x = m.x - Math.sin(m.yaw) * b,
+          z = m.z - Math.cos(m.yaw) * b;
+        return [x + Math.cos(m.yaw) * c, z - Math.sin(m.yaw) * c, 0, side ? [x, z] : null];
       }
       default:
         return [Math.cos(a) * 9, Math.sin(a) * 9, 0];
@@ -136,8 +134,8 @@ export class People {
       now = fire(at),
       was = fire(from);
     if (now === 'travelling' || was === 'travelling') return null;
-    const A = this.#spot(p, h, was, k - 1, from.to),
-      B = this.#spot(p, h, now, k, at.to),
+    const A = this.#spot(p, h, was, k - 1, from),
+      B = this.#spot(p, h, now, k, at),
       dx = B[0] - A[0],
       dz = B[1] - A[1],
       far = Math.hypot(dx, dz),
@@ -175,7 +173,13 @@ export class People {
       }
     }
     const yaw =
-        u < 1 ? Math.atan2(-dx, -dz) : now === 'by the fire' ? Math.atan2(x, z) : hash(p.id, k, 896) * 6.283,
+        u < 1
+          ? Math.atan2(-dx, -dz)
+          : now === 'by the fire'
+            ? Math.atan2(x, z)
+            : B[3]
+              ? Math.atan2(-(B[3][0] - x), -(B[3][1] - z))
+              : hash(p.id, k, 896) * 6.283,
       L = LOOK[now] ?? [0, 0, GEAR.none];
     return {
       x: h.x + x,
@@ -251,7 +255,7 @@ export class People {
       tall,
       folk: p.dye ?? colours(world, p.folk).dye,
       tone: hash(p.id, 3, 897),
-      hood: d.robe ? 4 : KIND[kin] || +(d.hoods || hash(p.id, 4, 897) < 0.3),
+      hood: p.hood ?? (d.robe ? 4 : KIND[kin] || +(d.hoods || hash(p.id, 4, 897) < 0.3)),
       stoop: kin === 'human' ? 0.02 + 0.28 * smooth(52, 74, a) + (p.health < 0.6 ? 0.15 : 0) : 0,
       work: 0,
       sit: 0,

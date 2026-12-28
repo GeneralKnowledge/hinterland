@@ -96,6 +96,23 @@ test('the forest has the same people in it, whoever is born, dies or marries', (
   for (const c of w.s.parties) for (const i of c.who) assert.ok(w.s.people[i], 'whoever travels exists');
 });
 
+test('whoever is on an errand is not seen at home as well', () => {
+  const g = game(),
+    w = g.wake(),
+    p = w.at(TOWN)[0];
+  g.roads = { trade: { jobs: { afoot: () => ['p' + (p.id - 50000)] } } };
+  for (let t = 0; t < 1; t += 0.1) assert.equal(w.where(p, g.day + t).doing, 'travelling');
+  assert.notEqual(w.where(w.at(TOWN)[1], g.day + 0.4).doing, 'travelling');
+});
+
+test('what is saved stays small enough for a browser', () => {
+  const g = game();
+  g.village.who();
+  g.day += 600;
+  g.village.who();
+  assert.ok(g.village.save().length < 450e3, `${g.village.save().length} bytes`);
+});
+
 test('a blow and a death by the traveller are known to those they concern, and get about', () => {
   const g = game(),
     w = g.wake(),

@@ -5,6 +5,7 @@
 import { Leaf } from 'base/leaf.js';
 import { Book } from 'record/book.js';
 import { now, upgrade } from 'record/form.js';
+import { terse, wordy } from 'record/keep.js';
 import { Lives, YEAR } from 'lives/days.js';
 import { shire } from 'weald/js/shire.js';
 import { found, PLOTS } from './village/found.js';
@@ -47,7 +48,7 @@ export class Village {
         const o = JSON.parse(this.kept);
         this.from = o.from;
         this.heard = o.heard;
-        this.b = new Book(upgrade(o.world));
+        this.b = new Book(upgrade(wordy(o.world)));
         this.L = new Lives(this.b);
       } catch (e) {
         console.warn('The village could not be read, and begins again.', e);
@@ -158,6 +159,8 @@ export class Village {
         partner: wed ? id(wed) : null,
         parents: L.kin.parents(p).map(id),
         house: house[L.home(p)],
+        dye: L.job(p) ? undefined : (house[L.home(p)] * 5 + 3) % 16, // a household wears one colour; whoever has a post, that of the place
+        hood: +(id(p) % 4 === 0),
         ill: !!r.ill,
       };
     if (r.ill) o.health = Math.min(was?.health ?? 1, 0.5);
@@ -183,15 +186,18 @@ export class Village {
       if (!host || h === to || b.place(to) !== b.place(h) || this.calls.has(host)) continue;
       const at = 0.35 + 0.17 * ((+who.slice(1) * 0.618) % 1),
         house = L.rest.house[b.place(to)][to];
-      for (const x of [who, host]) this.calls.set(x, { at, house });
+      for (const x of [who, host]) this.calls.set(x, { at, house, side: x === who ? 1 : -1 });
     }
   }
   #abouts(p, day) {
     const { L, b } = this,
       t = day - Math.floor(day),
-      c = this.calls?.get(p);
-    if (c && t > c.at && t < c.at + 0.075) return { doing: 'visiting', to: c.house };
-    if (t < 0.05 || t > 0.58 || (t > 0.29 && t < 0.34) || !b.is(p) || L.age(p) < 13 || L.job(p)) return null;
+      afoot = this.g.roads?.trade?.jobs?.afoot?.(); // who of them is on an errand, which base/trade.js keeps
+    if (afoot && (afoot.has?.(p) ?? afoot.includes(p))) return { doing: 'travelling' };
+    if (!b.is(p) || b.get(p).ill) return null;
+    const c = this.calls?.get(p);
+    if (c && t > c.at && t < c.at + 0.075) return { doing: 'visiting', to: c.house, side: c.side };
+    if (t < 0.05 || t > 0.58 || (t > 0.29 && t < 0.34) || L.age(p) < 13 || L.job(p)) return null;
     const h = L.home(p),
       { trade } = b.get(h);
     return ['weaver', 'baker', 'smith', 'miller', 'innkeeper'].includes(trade)
@@ -367,7 +373,9 @@ export class Village {
 
   // ---------------------------------------------------------------- kept with the game
   save() {
-    return this.L ? JSON.stringify({ from: this.from, heard: this.heard, world: this.b.w }) : this.kept;
+    return this.L
+      ? JSON.stringify({ from: this.from, heard: this.heard, world: terse(this.b.w) })
+      : this.kept;
   }
   load(text) {
     this.clear();

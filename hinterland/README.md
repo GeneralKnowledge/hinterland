@@ -43,7 +43,8 @@ is never on the map and nothing says where it is.
 - `js/caves/` is the valley's natural caves (`g.caves`): `plan.js` lays them out, `where.js` places them and cuts the ground at their mouths, `caves.js` builds them and
   says who could live there: `CAVES.md`.
 - `js/habitats.js` is where animals could live, and why there: `HABITATS.md`. Marshes themselves are ground, `fenOf` in `weald/js/shire.js`.
-- `js/oasis.js` is where water comes up in the desert, and how the ground lies there; `js/watering.js` is its water and who comes to it.
+- `js/oasis.js` is where water comes up in the desert, and how the ground lies there; `js/watering.js` is its water and who comes to it;
+  `js/steppe.js` is the dry land round it: the gazelles' acacias and the old trap.
 - `js/overwater.js` is what stirs over still water: midges, dragonflies, rings where a fish came up. Worked woods are ground too, `copsesOf` beside `fenOf`.
 - `js/lads.js` is Dag and Fenn, two friends on the south shore of the lake. What stands there follows from how many days they have been there
   (`after`), what they do from the hour; nothing of it is saved. `lads.direct` lets a film ask for a moment. Their film is `film/lads.js`, its music
@@ -58,6 +59,15 @@ is never on the map and nothing says where it is.
   goods to the road. `js/paths.js` wears the ways all of them take, and the traveller's own, into the ground. To look: `tools/homesteads.mjs day`, `tools/offland.mjs`.
 - `js/finds.js` is what there is to come across in the woods: the trails deer wear from their glade to the thicket and the brook (`haunts`), a deer the wolves
   killed in the night with crows on it, its bones for a week after, and the cold fire where a hunter halts. All of it follows from the square and the date.
+- `js/crows.js` (`g.crows`) is the crows and magpies. They come to whatever has died (`carrion()`: deer, bears, farm animals with meat left, fresh battlefields),
+  a while after it did, go round high over it, so that it can be seen from afar, and sit down by it; magpies come last. By day they are on the fields, at dusk all of
+  them, and others from further off, fly to one wood for the night (`roost`). None in the dry lands. Nobody else makes crows.
+- `js/rovers.js` (`g.rovers`, on `base/rovers.js`) is the foxes and wild boar: which warrens have a fox (`earths`), where boar lie up (`sounders`), where they
+  turn the ground over in the night after a given day (`feed(e, day)`, which follows from the day alone) and what is seen of it the next morning. A stolen hen goes through `g.yard.eaten()`.
+- `js/herons.js` (`g.herons`, on `base/waders.js`): one heron to a stretch of shore; on the lake it stands where the shoals of `life/fish.js` are nearest to the bank.
+- `js/waterfowl.js` (`g.fowl`, on `base/fowl.js`): where ducks and swans are: `waters()` gives the bays of the lake and the meres, marsh pools, slow pools in brooks, millponds.
+- `js/vultures.js` (`g.vultures`): over the dry lands by day, and down one after another to what has died there; a dozen of them eat the meat off it (`meat`). `aged(id, rest, day)` says
+  where an old gazelle has died in the night.
 - `js/lone.js` says where fishermen, hunters, charcoal burners and millers live, and clears the ground and treads the paths there. `js/loners.js` is who they are and
   what they do all day: `where(e, i, day)` follows from the hour alone. Whoever is killed stays dead (`killed alone` in the ledger), and somebody else moves in 45 days later.
 - `js/meetings.js`: now and then somebody comes by one of them (a hermit, a pedlar, an old soldier), they stand together for a minute, and something changes

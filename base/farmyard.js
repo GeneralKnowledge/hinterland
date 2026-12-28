@@ -373,6 +373,10 @@ export class Farmyard {
   scare(b, x, z, t = 2.5) {
     b.fear = { x, z, t };
   }
+  // A dog that has seen something: it barks, and is after it for a while, though never far from home. at: { x, z }, which may move.
+  bay(b, at, t = 7) {
+    b.after = { at, t };
+  }
   #roam(b, y, night) {
     if (!GRAZE.has(b.kind)) return b.H.roam;
     if (y.pen?.line) return b.under ? 1.4 : y.pen.r * 0.75;
@@ -488,6 +492,18 @@ export class Farmyard {
   }
   // By day it trots up to whoever comes, sniffs, wags and goes home again. At night it barks and keeps between them and the door.
   #dog(dt, b, who, d, to, speed, night, y) {
+    const { after } = b;
+    if (after) {
+      if ((after.t -= dt) < 0 || Math.hypot(after.at.x - b.home[0], after.at.z - b.home[1]) > 55)
+        b.after = null;
+      if ((b.bark = (b.bark ?? 0) - dt) < 0) {
+        b.bark = 0.35 + 0.5 * Math.random();
+        this.say('bark', b);
+      }
+      b.lie += (0 - b.lie) * (1 - Math.exp(-dt * 6));
+      this.#move(b, dt, b.H.run * 0.9, Math.atan2(b.x - after.at.x, b.z - after.at.z), 0, y);
+      return true;
+    }
     const mine = Math.hypot(who.x - b.home[0], who.z - b.home[1]);
     b.met = Math.max(0, (b.met ?? 0) - dt);
     if (b.o.bad || night) {

@@ -420,6 +420,15 @@ export class Keeping {
     const o = this.#away(id);
     if (o && !o.yours) this.#lose(o, how, by);
   }
+  // Something wild has carried it off, out of its yard and out of the books.
+  eaten(id, by) {
+    const o = this.#at(id);
+    if (!o || !this.#books(o, 'killed')) return false;
+    this.s.gone[id] = { day: this.today, how: 'killed', by };
+    for (const Y of this.farm.yards.values()) Y.beasts.delete(id);
+    this.#changed();
+    return true;
+  }
   // The colour of its mark: an index into DYES (base/homes.js), or -1 for none.
   mark(id, dye) {
     const o = this.#away(id) ?? (this.#at(id) && this.#leaves(this.#at(id), {}));

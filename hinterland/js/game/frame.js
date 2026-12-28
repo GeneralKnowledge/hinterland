@@ -167,6 +167,8 @@ export function frame(g) {
     if (playing && !inside()) g.creed.update();
     if (playing && !inside()) g.feastday.hears();
     if (playing && !inside()) g.following.update(dt);
+    g.crows.update(dt * Math.min(rate, 4), how);
+    g.vultures.update(dt * Math.min(rate, 4), how);
     g.outcasts.update(dt, playing && !g.flight.on && (!inside() || !!g.caves.lodgers.now));
     g.law.update(dt, playing && !g.flight.on && !inside());
     g.wild.update(dt, { ...how, playing: playing && !g.flight.on && !inside() });
@@ -180,11 +182,17 @@ export function frame(g) {
     if (deep || room || g.flight.lift > 250) {
       g.yard.hide();
       g.smalls.hide();
+      g.rovers.hide();
+      g.herons.hide();
+      g.fowl.hide();
       g.bees.hide();
     } else {
       g.haulage.update(dt * Math.min(rate, 3));
       g.yard.update(dt * Math.min(rate, 3), v);
       g.smalls.update(dt * Math.min(rate, 3), st, v);
+      g.rovers.step(dt * Math.min(rate, 3), v);
+      g.herons.step(dt * Math.min(rate, 3), v);
+      g.fowl.step(dt * Math.min(rate, 3), v);
       g.bees.update(dt * Math.min(rate, 3), st, v);
     }
     const was = stage.exposure;

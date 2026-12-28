@@ -90,7 +90,7 @@ export class Homesteads extends Part {
     this.life.begin(seed, this.g.date(), state);
     this.#ground();
     const { trade } = this.roads;
-    if (trade.needs) trade.needs.makes = node => this.life.makes(node);
+    trade.needs?.from('homesteads', node => this.life.makes(node));
   }
   save() {
     return this.life.s;

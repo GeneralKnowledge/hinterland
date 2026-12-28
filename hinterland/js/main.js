@@ -42,6 +42,7 @@ import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
 import { Smalls } from './wilds.js';
 import { Keeping } from './keeping.js';
+import { Haulage } from './haulage.js';
 import { Hives } from './bees.js';
 import { Healing } from './healer.js';
 import { Creed } from './creed.js';
@@ -174,6 +175,7 @@ join(g, { places: stops(g) });
 join(g, menu(g));
 join(g, having(g));
 join(g, { inn: inn(g), stables: { pens: () => g.cities.flatMap(c => c.places.pens()) } }); // the stalls are filled by whoever keeps the animals
+join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the cities
 join(g, pages(g));
 join(g, { life: new Life(g) });
 join(g, { wild: new Wild(g) });

@@ -628,7 +628,7 @@ export class Wayfarers extends Part {
     this.homes.update(
       dt,
       day,
-      people.carts.concat(this.carts ?? []),
+      people.carts.concat(this.carts ?? [], this.g.haulage?.carts ?? []),
       (this.fires ?? []).concat(
         this.works.fires(st.x, st.z, 200).map(o => ({ x: o.x, y: o.y ?? this.up(o.x, o.z), z: o.z })),
       ),

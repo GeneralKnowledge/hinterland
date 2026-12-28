@@ -497,19 +497,22 @@ varying float vA;void main(){gl_FragColor=vec4(film(uAmbUp*.55+uLightCol*.05),vA
 export const birdV = /* glsl */ `
 ${COMMON}
 uniform vec3 uFrom;uniform float uHorizon;attribute vec2 aWing;attribute vec4 aAt,aHow;attribute vec2 aFold; // where, size | which way, climb, lean, wing beat | folded, colour
-varying vec3 vN,vP;varying vec2 vK;
+varying vec3 vN,vP;varying vec2 vK;varying vec3 vB;
 void main(){
-  vec3 p=position,n=normal;float k=aWing.x,b=sin(aHow.w)*.95,b2=sin(aHow.w-.9)*.7;float open=1.-aFold.x;
+  vec3 p=position,n=normal;vB=vec3(p.z,n.y,p.y);if(aFold.y>2.5&&p.z>.15&&aWing.x==0.&&abs(p.y-.01)<1e-4)p.z=.17+(p.z-.17)*2.9;float k=aWing.x,b=sin(aHow.w)*.95,b2=sin(aHow.w-.9)*.7;float open=1.-aFold.x;
   vec3 w=p;k*=.82;float m=min(k,.45),o=max(0.,k-.45);w.x=aWing.y*(.05+m*cos(b)*1.+o*cos(b+b2*.6));w.y+=m*sin(b)+o*sin(b+b2*.6);
   vec3 f=vec3(aWing.y*(.055-.02*k),.045-.05*k,p.z*.6+.10+k*.34);if(k>0.)p=mix(f,w,open);n=k>0.?normalize(vec3(-sin(b)*aWing.y,cos(b),0.)):n;
+  // Sitting down it is another shape: rounder, breast up, the head drawn in above it with the bill level, on two legs.
+  float sit=aFold.x;if(aWing.y>2.5){p*=sit;p.y+=.17*sit;n=vec3(0.,1.,0.);}
+  else{vec3 q=p;q.xy*=k>0.?vec2(1.25,1.):vec2(1.4);float ca=cos(.42),sa=sin(.42);if(p.z<-.2&&k==0.){bool bill=p.z<-.28;q=bill?vec3(p.x*.9,p.y*.9+.128,-.285):vec3(p.x*1.35,p.y*1.25+.135,-.175);}else q=vec3(q.x,ca*q.y-sa*q.z,sa*q.y+ca*q.z);q.y+=.17;p=mix(p,q,sit);}
   float cr=cos(aHow.z),sr=sin(aHow.z),cp=cos(aHow.y),sp=sin(aHow.y),cy=cos(aHow.x),sy=sin(aHow.x);
   #define TURN(v) v=vec3(cr*v.x-sr*v.y,sr*v.x+cr*v.y,v.z);v=vec3(v.x,cp*v.y-sp*v.z,sp*v.y+cp*v.z);v=vec3(cy*v.x+sy*v.z,v.y,-sy*v.x+cy*v.z);
   TURN(p) TURN(n) vP=aAt.xyz+uFrom+p*aAt.w;vN=n;vK=vec2(aFold.y,k);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
 }`;
 export const birdF = /* glsl */ `
 ${FRAG}
-varying vec3 vN,vP;varying vec2 vK;
-void main(){vec3 V=-normalize(vP),n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 alb=vK.x<.5?mix(vec3(.62,.61,.57),vec3(.10,.10,.11),smoothstep(.62,.8,vK.y)):vK.x<1.5?mix(vec3(.045,.05,.065),vec3(.02),vK.y):mix(vec3(.30,.10,.03),vec3(.03,.10,.16),vK.y);
+varying vec3 vN,vP;varying vec2 vK;varying vec3 vB;
+void main(){vec3 V=-normalize(vP),n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 alb=vK.x<.5?mix(vec3(.62,.61,.57),vec3(.10,.10,.11),smoothstep(.62,.8,vK.y)):vK.x<1.5?mix(vec3(.045,.05,.065),vec3(.02),vK.y):vK.x<2.5?mix(vec3(.30,.10,.03),vec3(.03,.10,.16),vK.y):mix(vec3(.02,.026,.035),vec3(.66,.65,.61),vK.y>0.?max(smoothstep(.60,.66,vK.y)*(1.-smoothstep(.90,.96,vK.y)),1.-smoothstep(.10,.16,vK.y)):vB.y<.2?smoothstep(-.17,-.14,vB.x)*(1.-smoothstep(.07,.10,vB.x)):0.);
   float s=softSand(vP.xz,vP.y+uCam.y),nl=dot(n,uLight);vec3 c=alb*(uLightCol*s*(sat(nl)*.34+sat(-nl)*.10*vK.y)+mix(uAmbSide,uAmbUp,sat(n.y*.5+.5))*.40);gl_FragColor=vec4(film(air(c,vP)),1.);}`;
 
 // Small still things on the forest floor, each put down once: fallen boughs, mushrooms, ant hills. aTint: colour, and how willingly it grows moss. aCol: a colour of its own, and how much of the other it takes instead.

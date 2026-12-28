@@ -2,13 +2,14 @@
 // is explained. Reaping, threshing, winnowing, grinding, baking, milking, ploughing, drawing water, and what is carried from one of them to the next.
 import { WOOD, IRON, STRAW, DAUB } from './homes.js';
 import { TOOLS, drum, wicker } from './homestead.js';
-import { stick, put, rag } from './goods.js';
+import { stick, put } from './goods.js';
 import { hash } from './random.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
   I = { mat: IRON, ...no },
   T = { mat: STRAW, ...no },
+  cord = { ...T, seed: 0.05 }, // twisted straw
   D = { mat: DAUB, ...no },
   FWD = [0, 0, 1],
   DOWN = [0, -1, 0],
@@ -18,7 +19,7 @@ const no = { solid: false },
   // ears and straw, tied in the middle, along z: the ears at -z
   sheaf = (b, k = 1) => {
     drum(b, [0, 0, 0.5 * k], [0, 0, 0.02], 0.15 * k, { ...T, thin: 0.55, seed: 0.2 });
-    drum(b, [0, 0, 0.03], [0, 0, -0.02], 0.09 * k, rag(3), 6);
+    drum(b, [0, 0, 0.03], [0, 0, -0.02], 0.09 * k, cord, 6);
     drum(b, [0, 0, 0.02], [0, 0, -0.4 * k], 0.085 * k, { ...T, thin: 1.9, seed: 0.6 });
     for (let i = 0; i < 9; i++) {
       const a = i * 0.7,
@@ -74,7 +75,7 @@ export const THINGS = {
   flail: {
     build(b) {
       shaft(b, -0.62, 0.78, 0.0155);
-      drum(b, [0, 0.74, 0], [0, 0.79, 0], 0.021, rag(3), 6);
+      drum(b, [0, 0.74, 0], [0, 0.79, 0], 0.021, cord, 6);
     },
     grips: [
       { at: [0, 0, 0], r: 0.0155, free: [-0.15, 0.2] },
@@ -85,7 +86,7 @@ export const THINGS = {
   // the part of a flail that does the beating, tied to the end of the other by a thong
   swipple: {
     build(b) {
-      stick(b, [0, 0, 0], [0, 0.07, 0], 0.007, rag(3));
+      stick(b, [0, 0, 0], [0, 0.07, 0], 0.007, cord);
       drum(b, [0, 0.06, 0], [0, 0.66, 0], 0.024, { ...w, thin: 1.15, seed: 0.7 }, 6);
     },
     grips: [],
@@ -119,8 +120,8 @@ export const THINGS = {
     build(b) {
       drum(b, [0, -0.1, 0], [0, 0.07, 0], 0.17, { ...w, thin: 1.12 }, 10);
       drum(b, [0, 0.03, 0], [0, 0.055, 0], 0.172, { ...T, thin: 0.9, seed: 0.8 }, 10);
-      stick(b, [-0.12, 0.06, 0.13], [0.06, 0.52, 0.08], 0.011, rag(3));
-      stick(b, [0.06, 0.52, 0.08], [0.24, 0.5, 0.3], 0.011, rag(3));
+      stick(b, [-0.12, 0.06, 0.13], [0.06, 0.52, 0.08], 0.011, cord);
+      stick(b, [0.06, 0.52, 0.08], [0.24, 0.5, 0.3], 0.011, cord);
     },
     grips: [{ at: [-0.16, 0.0, -0.08], way: [0, 1, 0], r: 0.02 }],
     end: [0, 0, 0],
@@ -168,7 +169,7 @@ export const THINGS = {
     build(b) {
       line(b, [[-0.68, 0.0, 0], [-0.24, 0.035, 0], [0.24, 0.035, 0], [0.68, 0.0, 0]], 0.026); // prettier-ignore
       for (const s of [-1, 1]) {
-        stick(b, [s * 0.62, 0, 0], [s * 0.62, -0.52, 0], 0.007, rag(3));
+        stick(b, [s * 0.62, 0, 0], [s * 0.62, -0.52, 0], 0.007, cord);
         TOOLS.bucket(put(b, s * 0.62, -0.52, 0));
       }
     },
@@ -186,8 +187,8 @@ export const THINGS = {
         stick(b, [-0.55 + 0.14 * h(1), y + 0.03 * h(2), x + 0.33], [0.5 + 0.22 * h(3), y * 1.2 + 0.05 * h(4), x * 1.1 + 0.33], 0.013 + 0.012 * h(5), { ...w, seed: h(6) }); // prettier-ignore
       }
       for (const s of [-1, 1]) {
-        drum(b, [s * 0.24 - 0.012, 0, 0.33], [s * 0.24 + 0.012, 0, 0.33], 0.17, rag(3), 8);
-        line(b, [[s * 0.2, 0.17, 0.3], [s * 0.15, 0.26, 0.05], [s * 0.14, 0.18, -0.13], [s * 0.13, 0.02, -0.19]], 0.011, rag(3)); // prettier-ignore
+        drum(b, [s * 0.24 - 0.012, 0, 0.33], [s * 0.24 + 0.012, 0, 0.33], 0.17, cord, 8);
+        line(b, [[s * 0.2, 0.17, 0.3], [s * 0.15, 0.26, 0.05], [s * 0.14, 0.18, -0.13], [s * 0.13, 0.02, -0.19]], 0.011, cord); // prettier-ignore
       }
     },
     grips: [1, -1].map(s => ({ at: [s * 0.13, 0.05, -0.185], way: [0, 1, 0], r: 0.012 })),
@@ -207,8 +208,8 @@ export const THINGS = {
         at = (i, j) => [-0.42 + (i / n) * 0.84, 0.02 - 0.62 * (j / n) - 0.09 * Math.sin((i / n) * 3.14) * (1 - j / n), -0.02 - 0.16 * Math.sin((j / n) * 2.6)]; // prettier-ignore
       for (let i = 0; i <= n; i++)
         for (let j = 0; j < n; j++) {
-          stick(b, at(i, j), at(Math.min(n, i + (j % 2)), j + 1), 0.0035, { ...rag(3), thin: 1 });
-          if (i < n) stick(b, at(i, j), at(i + 1, j), j ? 0.003 : 0.006, { ...rag(3), thin: 1 });
+          stick(b, at(i, j), at(Math.min(n, i + (j % 2)), j + 1), 0.0035, { ...cord, thin: 1 });
+          if (i < n) stick(b, at(i, j), at(i + 1, j), j ? 0.003 : 0.006, { ...cord, thin: 1 });
         }
     },
     grips: [{ at: [-0.08, -0.05, -0.02], way: [1, 0, 0], r: 0.014 }],
@@ -243,6 +244,19 @@ export const THINGS = {
   },
 };
 
+// Two fists that draw a band together round something nobody has to hold.
+const tying = (thing, end, from) => [
+  ...[1, -1].map(s => ({
+    thing: 'hold',
+    hands: [s],
+    keys: [
+      { u: 0, end: [s * 0.1, 0.72, 0.42], from: [s * 0.1, 0, 0.42], face: FWD },
+      { u: 0.45, end: [s * 0.24, 0.78, 0.38], from: [s * 0.24, 0, 0.38] },
+      { u: 0.7, end: [s * 0.06, 0.68, 0.46], from: [s * 0.06, 0, 0.46] },
+    ],
+  })),
+  { thing, hands: [], keys: [{ u: 0, end, from, face: FWD }] },
+];
 export const USES = {
   // bent low; the left hand gathers a handful, the sickle comes round behind it, and both lay it down to the side
   reap: { long: 2.7, lean: 0.62, most: 1.05, rests: 0.12, things: [
@@ -375,6 +389,21 @@ export const USES = {
       { u: 0.45, end: [s * 0.2, 0.93, 0.42], from: [s * 0.2, 0, 0.42] },
       { u: 0.7, end: [s * 0.04, 0.84, 0.5], from: [s * 0.04, 0, 0.5] },
     ] })) }, // prettier-ignore
+  // the band round a sheaf that stands in front of them, or round a bundle of sticks
+  bind: {
+    long: 1.9,
+    lean: 0.3,
+    high: 0.72,
+    rests: 0.25,
+    things: tying('sheaf', [0, 0.62, 0.46], [0.04, -0.6, 0.4]),
+  },
+  bundle: {
+    long: 2.1,
+    lean: 0.34,
+    high: 0.7,
+    rests: 0.25,
+    things: tying('faggot', [0, 0.5, 0.5], [0, -0.6, 0.42]),
+  },
   // ---- carried
   sheaf: { long: 1, walks: true, lean: 0.08, things: [{ thing: 'sheaf', hands: [1], keys: [
     { u: 0, end: [0.29, 1.56, -0.04], from: [0.29, 0, -0.12], face: FWD },

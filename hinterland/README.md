@@ -72,7 +72,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | The animals people keep: whose each one is, those that have got out, and those the traveller has | `js/keeping.js`; for Birchholt and Ashcote `js/village/stock.js` with `lives/animals.js`, for everybody else `base/herds.js` | asks `g.yard`: `find`, `card`, `fate`, `take`, `lead`, `put`, `stray`, `home`, `mark`, `makes` |
 | Carts, gangs, garrisons, rulers, wars | `base/trade.js`, one `Trade` for the whole map | the same (`hit`, `settle`, `plunder`, `fell`) |
 | The homesteads: which families there are, their gardens, stores and coin, and a plot the traveller rents | `js/homesteads.js`, with `js/homesteads/life.js` | asks `g.farms`: `has`, `take`, `give`, `pens` |
-| The households of Meridian's street inside the first gate: who they are, whose door it is, work, coin, debts, what is ordered, sold and thrown into the gutter | `js/street/rules.js`, for `js/city.js` | asks `g.cities[0].street`: `owner(i)` for a door's number, `street.houses`; changes it only through its methods (`struck`, `sell`, `give`, `takes`, `brings`) |
+| The households of the two streets in `LIVED` (Meridian inside the first gate, the middle of Hartholm's grown quarter): who they are, whose door it is, work, coin, debts, what is ordered, sold and thrown into the gutter | `js/street/rules.js`, for `js/city.js` | asks `g.cities[n].street`: `owner(i)` for a door's number, `street.houses`; changes it only through its methods (`struck`, `sell`, `give`, `takes`, `brings`) |
 | What must never be forgotten | `base/ledger.js` (`st.book`) | `note()` |
 
 `js/lands.js` has to be loaded before any of the four games: it is the first import in `main.js`.
@@ -94,7 +94,10 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   the granary, hawkers sell what he baked, the raker rakes when the street's chest can pay. Every other day there is a market; on the day the
   wall-penny is counted no stall may stand before noon, and while the city musters or mourns none at all. Whoever is seven weeks behind with the rent sits
   by the gate, and says how it came to that. `rules.js` is plain numbers, `said.js` words, `look.js` what is seen besides people, `street.js` the joints to the city.
-  Another street is one more line in `LIVED` in `js/city.js`.
+  Another street is one more line in `LIVED` in `js/city.js`. The second is the middle street of Hartholm's grown quarter with the alleys off it, some 55 to 70
+  doors. There houses come and go: `moved()` tells the rules which, and whoever lost theirs is out on the street with the reason. The other way round
+  `tells(i)` is what `quarter.owner` asks: too many heads get a floor more, a trade a shed, a rich owner pulls the house down for a better one, and a
+  house nobody has lived in for twelve days is given up.
 - `js/village.js` is Birchholt, a market place 220 m from the fishermen's hut by the lake, and Ashcote, which sells to it: about 45 people in three
   generations (`js/village/found.js` makes them from the seed) who live by the rules of `lives/README.md` whether anybody looks or not: days that have
   gone by are lived when somebody next asks. `base/world.js` only gives them bodies there (`tended`, `abouts`) and says who was struck or killed.
@@ -116,6 +119,10 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   is beaten, killed, or keeps the lot. `js/doers.js` lets the player meet them on the way, help, take it over, stop them, or come too late. Where
   `g.village` knows who lives in a place, one of those goes (`jobs.ask`), hears how it went (`jobs.tell`), and is not at home meanwhile (`jobs.afoot()`).
 - `js/city.js` is Meridian and Hartholm. Where each of the thousand is follows from who they are and the hour, so nothing about them is saved but the dead.
+- `js/quarter.js` is a part of Hartholm (lanes 4 to 7, outside the terrace) that was not laid out but grew. `js/fabric.js` holds its record and its rules, only
+  sums: 320 years on the first day, then on a day at a time, three times as fast as the people age. Whoever builds takes the room they want and is cut back by each neighbour.
+  `js/raise.js` draws a house from its record and from what is round it (`Fabric.near`), and decides nothing. A home's door may carry `via`: the corners on
+  the way to it from its street. The three streets stay clear for 4.2 m either side. `city.onDoors(added, gone)` is told when homes come or go.
 - `js/powers.js` (with `base/standing.js`) says who hates whom, and so who minds whom one is friendly with.
 - `js/craft.js` is what hands can do: felling, fires, building, and what others then make of it. `js/errands.js` is what people ask for. It holds several at once, each of its own kind: a new kind is a class with the parts listed at its top, and `js/bread.js` (on `js/story.js`, which has the people, their fires and what they say) is the one to copy. People may settle a mission before the player does: see `doer` in `js/caravan.js` and `js/bread.js`. `js/needs.js` is everything small that people by the road want, many at once; `js/sheds.js` the locked sheds, the keys to them, and who knows what is in them. What they are short of and what they do about it is `base/needs.js` and `base/folk.js`, and goes on without anybody there.
   An errand starts from something in the ledger that really happened, works on the one real thing there is (that load, that camp), and ends by itself when somebody else has settled it.
@@ -163,13 +170,14 @@ For a change that is meant to change nothing.
 `node hinterland/tools/map.mjs [picture.ppm]` draws the map from above and checks that the four lands agree about every height.
 `node hinterland/tools/walk.mjs [names]` walks every road and border, goes through the hidden rooms, waits for a fight, saves and loads.
 `node hinterland/tools/cult.mjs [names]` goes under the hill as a stranger and as one of them, joins, leaves and saves.
+`node hinterland/tools/quarter.mjs [world]` a day of everybody in the quarter that grew: nobody walks through a wall, doors can be reached, a hundred days go by, saving. Half a minute.
 `node hinterland/tools/fly.mjs [names]` flies, lands in hard places, uses the map with a finger, and leaves in mid-air.
 `node hinterland/tools/friends.mjs [walk|sky|admin|rooms|line]` two browsers on one server (npm install in `server/` first; each part takes a minute or two).
 `node hinterland/tools/controls.mjs [blows] [arms] [contact] [trade] [thumbs] [desk] [pad]` whether blows and arrows reach whoever they are meant for, a shield helps, things can be bought and worn, and thumbs and a (pretended) game controller can play it.
 
 `node hinterland/tools/fights.mjs [bout ...] [--n 8]` fights the bouts of `js/arena.js` (menu: Try the fighting) with the same luck each time, and counts how blows
 end, how long it takes, and whether anybody stands about, stands inside somebody else or never gets to strike. Run it before and after a change to fighting.
-`node hinterland/tools/street.mjs [walk] [day] [hands]` follows everybody of Meridian's street through eight days (nobody jumps or stands in a wall), buys bread, gives, carries a sack, and saves. `node hinterland/tools/film.mjs street look=1 raw=1 at=1` takes twelve moments of its day.
+`node hinterland/tools/street.mjs [walk] [day] [hands]` follows everybody of Meridian's street through eight days (nobody jumps or stands in a wall), buys bread, gives, carries a sack, and saves; `CITY=1` does it in Hartholm. `node hinterland/tools/film.mjs street look=1 raw=1 at=1` takes twelve moments of its day, `film.mjs quarter` the same in Hartholm.
 
 `node hinterland/tools/life.mjs [title] [fisher] [debt] [king] [bandit] [merchant]` chooses a life on a phone, then lives it: rows, fishes, saves, sells, and loses the boat when it is not paid for; sits on the throne, goes out with guards, and rules forty days well and not at all; sits with a band, sends it to a real cart, goes along, and asks for a place to be spared; buys, walks to the next town with the cart, sells, and is robbed. `LOOK=folder` keeps pictures.
 `node hinterland/tools/hear.mjs folder [names] [seconds]` stands in seventeen places, records what is heard there and says how loud and how shrill it is. For any change to a sound.

@@ -16,6 +16,7 @@ import { CITIES, rise } from './lands.js';
 import { SWORD, SPEAR } from 'base/arms.js';
 import { arm } from './wares.js';
 import { StreetLife } from './street/street.js';
+import { Quarter } from './quarter.js';
 
 const TAU = Math.PI * 2,
   wrap = a => a - TAU * Math.round(a / TAU),
@@ -56,6 +57,7 @@ const KINDS = {
     gable: true,
     look: 900,
     rival: 'Meridian',
+    quarter: { from: 4, to: 8 }, // the lanes between which it was not laid out but grew: quarter.js
   },
 };
 const near16 = a => (Math.round((a / TAU) * LANES) * TAU) / LANES,
@@ -261,6 +263,7 @@ function* build(list, CITY, kind) {
         w = (end - a) / n;
       for (let i = 0; i < n; i++, k++) {
         const at = a + w * (i + 0.5);
+        if (!grand && kind.quarter && l >= kind.quarter.from && l < kind.quarter.to) continue;
         if (!grand && hash(k, 2, 945) < 0.05) continue;
         const h = tall * (0.6 + 0.85 * hash(k, 3, 945)),
           W = w * r * (0.9 + 0.08 * hash(k, 4, 945)),
@@ -606,6 +609,7 @@ const CLIPS = [
   'farm-watering',
   'shovel-dig',
 ];
+const homeOf = ({ i, q }, doors) => doors[(i * 7 + Math.floor(q(1) * 5)) % doors.length];
 const SLOT = 0.06,
   PEOPLE = 1000;
 // Each one: { p, tall, home (a door), job, spot(k) } where a spot is { r, a, street, act, yaw, gear, in }.
@@ -614,7 +618,7 @@ function* settle(doors, kind) {
   const l = [];
   for (let i = 0; i < PEOPLE; i++) {
     const q = n => hash(i + look, n, 946),
-      home = doors[(i * 7 + Math.floor(q(1) * 5)) % doors.length],
+      home = homeOf({ i, q }, doors),
       job =
         i < 104 || i >= 990
           ? 'guard'
@@ -719,7 +723,7 @@ function spot(m, k) {
     return at(s, i * 0.777 + (i & 1 ? 1 : -1) * k * (118 / s), 'idle-a', { gear: GEAR.spear, march: true }); // round and round
   }
   if ((night && h(0) < 0.93) || h(1) < 0.1)
-    return at(home.r, home.a, 'in', { street: home.street, in: true });
+    return at(home.r, home.a, 'in', { street: home.street, in: true, via: home.via });
   const wander = (w, n = 2) => a0 + (h(n) - 0.5) * w,
     stand = ['idle-a', 'idle-subtle', 'idle-foldarms', 'idle-listening'][Math.floor(h(3) * 4)];
   if (job === 'trader') {
@@ -733,11 +737,17 @@ function spot(m, k) {
   }
   if (job === 'maker') {
     if (h(4) < 0.25) return at(97 + (h(5) - 0.5) * 7, wander(1), stand, { street: 97 });
-    return at(home.r, home.a + 2.2 / home.r, q(13) < 0.55 ? 'hammering' : 'fixing-kneeling', {
-      street: home.street,
-      gear: q(13) < 0.55 ? GEAR.tool : GEAR.none,
-      yaw: h(6) * TAU,
-    });
+    return at(
+      home.by?.[0] ?? home.r,
+      home.by?.[1] ?? home.a + 2.2 / home.r,
+      q(13) < 0.55 ? 'hammering' : 'fixing-kneeling',
+      {
+        street: home.street,
+        via: home.via,
+        gear: q(13) < 0.55 ? GEAR.tool : GEAR.none,
+        yaw: h(6) * TAU,
+      },
+    );
   }
   if (job === 'faithful') {
     const row = i % 6,
@@ -809,7 +819,8 @@ function spot(m, k) {
     yaw: h(5) * TAU,
   });
 }
-// The way from one spot to another by the streets: legs of [r, a] to [r, a], each straight in both.
+// The way from one spot to another by the streets: legs of [r, a] to [r, a], each straight in both. Whoever lives off a street goes by the
+// corners there are on the way to it (`via`, from the street inwards).
 function path(m, A, B) {
   const off = (m.q(20) - 0.5) * 3.4,
     W = [[A.r, A.a]];
@@ -820,17 +831,20 @@ function path(m, A, B) {
       a = b;
     },
     s = A.street + off,
-    t = B.street + off;
+    t = B.street + off,
+    to = B.via?.[0][1] ?? B.a;
+  if (A.via) for (const [r, b] of A.via.toReversed()) go(r, b);
   go(s, a);
   if (Math.abs(A.street - B.street) > 1) {
     const same = zone(A.street) === zone(B.street),
-      mid = a + wrap(B.a - a) * 0.5,
+      mid = a + wrap(to - a) * 0.5,
       l = (same ? near16 : near8)(mid) + 0;
     const v = off * (same ? 0.35 : 0.8);
     go(s, l + v / s);
     go(t, l + v / t);
   }
-  go(t, B.a);
+  go(t, to);
+  if (B.via) for (const [r, b] of B.via) go(r, b);
   go(B.r, B.a);
   const L = [];
   let d = 0;
@@ -895,7 +909,17 @@ function office(m, k) {
 
 // Streets whose people are somebody, each with a trade, coin and a door (street/rules.js): so far one, inside the first gate of Meridian. store: the granary,
 // which is the hall behind the market nearest to it.
-const LIVED = { meridian: { r: 186, span: [0, TAU / 8], gate: [224, 0], store: [84, TAU / 16] } };
+const LIVED = {
+  meridian: { r: 186, span: [0, TAU / 8], gate: [224, 0], store: [84, TAU / 16] },
+  // the middle street of the quarter that grew (quarter.js), and the alleys off it. hire: where one stands who looks for work
+  hartholm: {
+    r: 186,
+    span: [TAU / 4, TAU / 2],
+    gate: [224, TAU / 4],
+    store: [84, (3.5 * TAU) / 8],
+    hire: [217.5, TAU / 4 + 0.05],
+  },
+};
 
 export class City extends Part {
   constructor(g, { day, id }) {
@@ -987,6 +1011,7 @@ export class City extends Part {
       uFire: this.homes.U.uFire,
       uBounce: this.homes.U.uBounce,
     });
+    this.quarter = kind.quarter ? new Quarter(this, kind.quarter) : null;
     this.lamps = [];
     for (const [r, n] of [
       [186, 32],
@@ -1018,7 +1043,12 @@ export class City extends Part {
   *build() {
     const b = yield* build(this.things, this.at, this.kind),
       CITY = this.at;
-    this.doors = b.doors;
+    this.rows = b.doors;
+    if (this.quarter) {
+      if (!this.quarter.fabric) this.quarter.begin(this.g.st.seed, this.g.st.era + this.g.st.T);
+      while (this.quarter.tend()) yield;
+    }
+    this.doors = [...this.rows, ...(this.quarter?.list ?? [])];
     const put = (m, casts = true) => {
       const o = new THREE.Mesh(m.geometry(), this.homes.mat);
       o.renderOrder = 1;
@@ -1089,6 +1119,54 @@ export class City extends Part {
       };
     }
   }
+  // Houses have come or gone. Whoever lost theirs moves in where there is room, and a new house is taken by the two who live most crowded.
+  moved(added, gone) {
+    const { folk } = this,
+      out = new Set(gone.map(d => d.i));
+    this.doors = [...this.rows, ...this.quarter.list];
+    const at = new Map(this.doors.map(d => [d.i, d]));
+    const many = new Map(this.doors.map(d => [d.i, 0]));
+    for (const m of folk) if (many.has(m.home.i)) many.set(m.home.i, many.get(m.home.i) + 1);
+    const move = (m, d) => {
+      many.set(m.home.i, (many.get(m.home.i) ?? 1) - 1);
+      many.set(d.i, many.get(d.i) + 1);
+      m.home = d;
+      m.k = NaN;
+    };
+    const free = [...added];
+    for (const m of folk) {
+      if (!out.has(m.home.i)) {
+        m.home = at.get(m.home.i) ?? m.home;
+        continue;
+      }
+      const l = free.length ? free : this.quarter.list,
+        d = l.reduce((b, d) => (many.get(d.i) < many.get(b.i) ? d : b));
+      move(m, d);
+    }
+    for (const d of added)
+      while (many.get(d.i) < 2) {
+        const m = folk.reduce((b, m) => (many.get(m.home.i) > many.get(b.home.i) ? m : b));
+        if (many.get(m.home.i) < 3) break;
+        move(m, d);
+      }
+    for (const m of folk) if (m.i & 1) m.pair = folk[m.i - 1].home.a;
+    if (this.street) {
+      for (const m of folk) m.moved = this.street.mine(m);
+      this.street.moved();
+    }
+    this.onDoors?.(added, gone);
+  }
+  // Another world: everybody lives where they would have lived in it from the start.
+  #resettle() {
+    if (!this.quarter || !this.rows) return;
+    this.doors = [...this.rows, ...this.quarter.list];
+    for (const m of this.folk) {
+      m.home = homeOf(m, this.doors);
+      m.k = NaN;
+    }
+    for (const m of this.folk) if (m.i & 1) m.pair = this.folk[m.i - 1].home.a;
+    if (this.street) for (const m of this.folk) m.moved = this.street.mine(m);
+  }
   around(x, z, r) {
     const C = 24,
       l = this.grid.get(Math.floor(x / C) * 4096 + Math.floor(z / C)) ?? [],
@@ -1096,6 +1174,7 @@ export class City extends Part {
     for (const g of this.gates)
       if (g.shut > 0.5 && g.thing && Math.hypot(g.at.x - x, g.at.z - z) < r + 6) o.push(g.thing);
     if (this.street) o.push(...this.street.around(x, z, r));
+    if (this.quarter) o.push(...this.quarter.around(x, z, r));
     return o;
   }
   // Where somebody is now. Their way through a stretch of the day is worked out once, when it begins.
@@ -1409,10 +1488,13 @@ export class City extends Part {
         `They say ${other} started it.`,
         'Bread is up again. It is always up, in a war.',
       ]);
+    const seen = n % 3 === 2 && hash(m.i, 7, 949) < 0.5 && this.quarter?.news(this.now, m.i);
+    if (seen) return seen;
     if (n % 3 === 1 && hash(m.i, 6, 949) < 0.6) return this.g.roads.news(m.i % 7);
     return null;
   }
   tend(dt, all) {
+    if (this.built && this.quarter && !this.asleep) while (this.quarter.tend() && all);
     if (!this.work && !this.built) this.work = this.build();
     if (this.work) {
       do {
@@ -1431,6 +1513,7 @@ export class City extends Part {
       far = Math.hypot(st.x - CITY.x, st.z - CITY.z);
     this.asleep = far > 900;
     if (!this.built) return;
+    this.quarter?.update(st.era + st.T, st);
     this.world.s.hour = day * 24;
     const you = this.world.you(FOLK);
     this.alert = Math.max(0, this.alert - dt);
@@ -1448,7 +1531,7 @@ export class City extends Part {
     }
     if (this.fine && (this.sort = (this.sort ?? 0) - dt) < 0) {
       this.sort = 0.3;
-      for (const [o, x, z, r] of this.fine)
+      for (const [o, x, z, r] of [...this.fine, ...(this.quarter?.fine ?? [])])
         o.visible = Math.hypot(x - eye.x, z - eye.z, eye.y - CITY.y) < r + 130;
     }
     for (const what of ['ruler', 'commander']) {
@@ -1492,11 +1575,20 @@ export class City extends Part {
     this.people.lying.length = 0;
   }
   save() {
-    return { ...this.world.s.you, ...(this.street && { street: this.street.save() }) };
+    return {
+      ...this.world.s.you,
+      ...(this.street && { street: this.street.save() }),
+      quarter: this.quarter?.save(),
+    };
   }
-  load({ street, ...y } = {}) {
-    this.world.s.you = y;
+  load(y) {
+    const { street, quarter, ...you } = y ?? {};
+    this.world.s.you = you;
     this.street?.load(street);
+    if (this.quarter) {
+      this.quarter.begin(this.g.st.seed, this.g.st.era + this.g.st.T, quarter);
+      if (this.built) this.#resettle();
+    }
     for (const i in this.dead) if (this.folk[i]) this.folk[i].p.dead = true;
   }
   // Outside the nearest gate: where somebody who was thrown out wakes up.

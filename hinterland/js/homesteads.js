@@ -16,6 +16,7 @@ import { road } from './outskirts.js';
 import { Farms, pick, season, RENT, HOUSE } from './homesteads/life.js';
 import { Days } from './homesteads/days.js';
 import { homestead, commons, bedAt, HEAP } from './homesteads/look.js';
+import { works, sign } from './homesteads/work.js';
 import { Said, goods, list } from './homesteads/said.js';
 
 const TAG = 924,
@@ -147,6 +148,7 @@ export class Homesteads extends Part {
         () => commons(o, { cut: f > 0.68 && f < 0.88, day }, g.sample),
         75,
       );
+      put('work ' + o.id, o, 0, sign(o, A.homes, day), () => works(o, A.homes, day, g.sample), 60);
       for (const p of o.plots) {
         const h = p.hall
           ? { built: 1 }

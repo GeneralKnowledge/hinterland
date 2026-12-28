@@ -20,7 +20,7 @@ import { StreetLife } from './street/street.js';
 import { Quarter } from './quarter.js';
 import { Places } from './places.js';
 import { crooked, door as planks, shutters, boards, board, keepsakes } from 'base/handmade.js';
-import { streets } from './streets.js';
+import { streets, BY_WALL } from './streets.js';
 
 const TAU = Math.PI * 2,
   wrap = a => a - TAU * Math.round(a / TAU),
@@ -34,6 +34,10 @@ const X = (r, a) => Math.cos(a) * r,
   Z = (r, a) => Math.sin(a) * r,
   out = a => Math.PI / 2 - a; // out: the yaw that turns +z outwards
 const FOLK = 'city';
+// Ground for a cathedral and the square before it, level, 52 m along the streets by 24. Houses stand there until it is put into `keep` below.
+export const CATHEDRAL = [152.1, 181.5, 4.734, 5.083];
+// A piece of ground nobody has built on, about 26 m by 24, for a church and its graves: [r from, r to, a from, a to].
+export const CHURCH = [154.6, 180.6, 3.659, 3.802];
 // What sets one apart from the other. gable: pitched roofs. first: what is said about the place itself.
 const KINDS = {
   meridian: {
@@ -61,7 +65,20 @@ const KINDS = {
     gable: true,
     look: 900,
     rival: 'Meridian',
-    quarter: { from: 4, to: 8 }, // the lanes between which it was not laid out but grew: quarter.js
+    // the lanes between which it was not laid out but grew (quarter.js), and what it grew round
+    quarter: {
+      from: 0,
+      to: 16,
+      main: 4,
+      keep: [
+        [100, 114, 0.085, 0.32], // the tavern, and the brewhouse beside it
+        [204.4, 217.5, 0.045, 0.14], // the stable, and where carts stop before it
+        [204.4, 217.5, TAU - 0.14, TAU], // the smithy, open towards the gate
+        [215, 226, 0, 0.09], // where loads wait
+        ...BY_WALL.map(({ a, w }) => [221, 230, a - w / 226, a + w / 226]),
+        CHURCH,
+      ],
+    },
   },
 };
 const near16 = a => (Math.round((a / TAU) * LANES) * TAU) / LANES,
@@ -319,7 +336,7 @@ function* build(list, CITY, kind, places) {
         w = (end - a) / n;
       for (let i = 0; i < n; i++, k++) {
         const at = a + w * (i + 0.5);
-        if (!grand && kind.quarter && l >= kind.quarter.from && l < kind.quarter.to) continue;
+        if (kind.quarter && l >= kind.quarter.from && l < kind.quarter.to) continue;
         if (!grand && hash(k, 2, 945) < 0.05) continue;
         const mine = Places.taken(r, l, i, n), // the tavern, the smithy or the stable stands there; whoever lived in that house lives behind it
           h = tall * (0.6 + 0.85 * hash(k, 3, 945)),
@@ -758,7 +775,7 @@ const at = (r, a, act, o = {}) => ({
   ...o,
 });
 // How far apart people stand across a street: two of them are narrower than the others.
-const broad = s => (s === 150 || s === 219 ? 3 : 4);
+const broad = s => (s === 128 || s === 150 || s === 219 ? 3 : 4);
 // Where somebody is during one stretch of the day.
 function spot(m, k, places, from) {
   if (m.role) return office(m, k);
@@ -1132,14 +1149,18 @@ export class City extends Part {
   up(x, z) {
     const CITY = this.at;
     const r = Math.hypot(x - CITY.x, z - CITY.z);
-    return r < WALL + 20 ? CITY.y + rise(r, Math.atan2(z - CITY.z, x - CITY.x)) : this.stage.clip.h(x, z);
+    return r < WALL + 20
+      ? CITY.y +
+          rise(r, Math.atan2(z - CITY.z, x - CITY.x)) +
+          (this.quarter?.lift(x - CITY.x, z - CITY.z) ?? 0)
+      : this.stage.clip.h(x, z);
   }
   *build() {
     const b = yield* build(this.things, this.at, this.kind, this.places),
       CITY = this.at;
     this.rows = b.doors;
     if (this.quarter) {
-      if (!this.quarter.fabric) this.quarter.begin(this.g.st.seed, this.g.st.era + this.g.st.T);
+      if (!this.quarter.start) this.quarter.begin(this.g.st.seed, this.g.st.era + this.g.st.T);
       while (this.quarter.tend()) yield;
     }
     this.doors = [...this.rows, ...(this.quarter?.list ?? [])];
@@ -1313,7 +1334,7 @@ export class City extends Part {
     }
     o.x = CITY.x + Math.cos(a) * r;
     o.z = CITY.z + Math.sin(a) * r;
-    o.y = CITY.y + rise(r, a);
+    o.y = this.up(o.x, o.z);
     o.yaw = yaw ?? m.q(22) * TAU;
     o.go = go;
     o.act = go ? null : B.act;
@@ -1648,8 +1669,11 @@ export class City extends Part {
     }
     if (this.fine && (this.sort = (this.sort ?? 0) - dt) < 0) {
       this.sort = 0.3;
-      for (const [o, x, z, r] of [...this.fine, ...(this.quarter?.fine ?? [])])
-        o.visible = Math.hypot(x - eye.x, z - eye.z, eye.y - CITY.y) < r + 130;
+      for (const [l, far] of [
+        [this.fine, 130],
+        [this.quarter?.fine ?? [], 85], // where houses stand close one doesn't see far
+      ])
+        for (const [o, x, z, r] of l) o.visible = Math.hypot(x - eye.x, z - eye.z, eye.y - CITY.y) < r + far;
     }
     for (const what of ['ruler', 'commander']) {
       const p = this.office(what),
@@ -1704,7 +1728,7 @@ export class City extends Part {
     this.world.s.you = you;
     this.street?.load(street);
     if (this.quarter) {
-      this.quarter.begin(this.g.st.seed, this.g.st.era + this.g.st.T, quarter);
+      this.quarter.begin(this.g.st.seed, this.g.st.era + this.g.st.T, quarter, this.built);
       if (this.built) this.#resettle();
     }
     for (const i in this.dead) if (this.folk[i]) this.folk[i].p.dead = true;

@@ -80,6 +80,7 @@ export class Sky {
     this.ambSide = new THREE.Color();
     this.sunDisc = new THREE.Color();
     this.moonBright = 1;
+    this.red = 0; // 0..1: how far the moon is in the shadow of the ground (moon.js, eclipses); the game says so
     this.last = 9;
     this.exposure = 1;
     this.night = 0;
@@ -96,7 +97,7 @@ export class Sky {
     const o = heavens(time);
     this.sun.set(...o.sun);
     this.moon.set(...o.moon);
-    this.moonBright = o.bright;
+    this.moonBright = o.bright * (1 - 0.85 * this.red);
   }
   update(time, force) {
     this.place(time);

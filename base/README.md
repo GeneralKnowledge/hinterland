@@ -45,7 +45,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `ground.js` | Endless ground from one function, `sample(x, z)`. When the land itself changes, call `stage.clip.stale()`: it is made again in the background. `stage.settle()` does it at once and stops the picture for a moment |
 | `fly.js` | Flying over the land to see how it lies: `Flight` moves the traveller, `Signs` puts names over places. Call `stage.rise(height)` every frame, `stage.rise(0, true)` after landing. Not switched on unless a game makes one |
 | `chart.js` | A map to drag, zoom and tap, painted from the same rule as the ground, however far it goes. Open it with `shell.aside(chart)` |
-| `sky.js` | Sky light, sun, moon, stars |
+| `sky.js` | Sky light, sun, moon, stars. `eclipses(seed)` in `moon.js` says when the sun or the moon goes dark, by a round of 23 moons; a game that wants it sets `stage.eclipse` and `sky.red` from its `at(time)` |
 | `glsl.js`, `surfaces.js` | Every shader, and the sand, stone, cliff and gravel textures painted at the start |
 | `roomlight.js` | Light in rooms made of blocks, worked out once as the room opens: soft shadows, dark corners, colour off the walls |
 | `blocks.js` | `Mason` builds things from six-sided blocks; the walker bumps into them. `geometry(true)` is only what is thinner than 16 cm, which `Homes` leaves out from far off |
@@ -61,7 +61,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `foliage.js` | The year as growing things show it: leaves that turn and fall, pale reeds, fresh green, and how high still water stands. `foliage(u, uYear.value)` once a day; left alone it is always summer |
 | `overwater.js` | Midges in columns over water, and dragonflies that hang and dart |
 | `where.js` | Several games on one map: where each begins, what ground is its own, and whose ground runs into it |
-| `handmade.js`, `stuff.js` | Built things out of true, as people made them: `crooked` leans and sags a whole building (what one bumps into follows), `rough` puts each timber a little off, `boards` and `prop` mend, five kinds of `fence`, plank doors, shutters, ricks and small keepsakes. All from a seed, by `years` (how old) and `means` (how well off). `Mason.bend` is what it works with; `course` 0 to 1 on wood, mud and thatch is how new a piece is. Use these for anything people built instead of straight blocks |
+| `handmade.js`, `stuff.js` | Built things out of true, as people made them: `crooked` leans and sags a whole building (what one bumps into follows), `rough` puts each timber a little off, `boards` and `prop` mend, five kinds of `fence`, plank doors, shutters, ricks and small keepsakes. All from a seed, by `years` (how old) and `means` (how well off). `Mason.bend` is what it works with, and `Mason.loft` makes round things without edges, like a haystack; `course` 1 on STRAW is loose hay; `course` 0 to 1 on wood, mud and thatch is how new a piece is. Use these for anything people built instead of straight blocks |
 | `bounds.js` | A boundary along any line, not all made by one hand: dry stone, hedge, stumps, rails, hurdles, and living trees with rails nailed from trunk to trunk (`runs` says which stretch is what, `bound` draws it, `trunks` says where trees belong). `Gates` swing open for whoever comes and fall shut behind them. `bald` for dry lands: no moss |
 | `barns.js` | A barn one walks into, an open shed (between two living trees if there are any), old tools on their pegs, hay rack, bee skeps, dung heap, hen house, harrow, barrow, ladder. Out of true and mended like everything in `handmade.js` |
 | `ruins.js`, `things.js`, `crops.js` | Nine kinds of ruin; small things lying about, the same ones in the same place each time (a larger game keeps places clear of them with `swept`); corn that grows and is cut, in one piece or in strips (`strips.js`) |
@@ -99,7 +99,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `shaped.js` | One building from a plan: `{ pts, trees, door, floor, roof, ends, hearth }`. Walls with a foot that reaches the ground, posts or living trees at the corners, straw or turf, hearth and chimney. The plan is all that is kept; the look is worked out from it |
 | `ruin.js` | How a building nobody mends goes to ruin: one number from sound to fallen in, which piece is gone when, and what it costs to mend. `Works` draws cabins by it (`o.worn`, `o.burnt`, `o.patched`) |
 | `doors.js` | Doors that open and shut and are solid while shut, for whatever stands in `Homes` |
-| `roofs.js` | Where rain and grass stay out: under every roof, whatever its outline; and no grass where a thing says `bare` (a camp, a fire) |
+| `roofs.js` | Where rain and grass stay out: under every roof, whatever its outline; and no grass where a thing says `bare` (a camp, a fire). A roof too low to stand under says so with `Mason.cover` |
 | `sketch.js` | The sheet on which a building is drawn with a thumb or a mouse. It knows no rules: the game says what is allowed (`judge`) and what it costs |
 | `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
 | `leaf.js` | A page of text over a paused game |

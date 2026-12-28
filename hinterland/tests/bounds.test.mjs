@@ -91,3 +91,12 @@ test('every hamlet has pastures for cattle with a gate, and barns and sheds that
     for (const t of Y.trees) for (const c of [...g.crofts, ...g.closes, ...g.fields]) assert.ok(Math.hypot(c.gate.x - t.x, c.gate.z - t.z) > 0.7, 'no tree in a gateway'); // prettier-ignore
   }
 });
+test('nothing is dropped in a pasture, and only there is the ground its own', async () => {
+  const { pastured, within1 } = await import('hinterland/js/homesteads/bounds.js');
+  for (const o of sites.slice(0, 6))
+    for (const c of grown(o).closes) {
+      assert.ok(!within1(c.line, c.x, c.z) || pastured(c.x, c.z), o.id);
+      assert.ok(!pastured(c.x + 400, c.z), o.id);
+    }
+  assert.ok(sites.slice(0, 6).some(o => grown(o).closes.some(c => pastured(c.x, c.z))));
+});

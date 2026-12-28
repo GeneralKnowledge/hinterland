@@ -26,12 +26,12 @@ export class Beasts {
   hunt = null;
   trail = null;
   dead = [];
+  led = []; // deer that somebody else says where they go: lead(), drive(), and fell() or let()
   // nets hung across their way, [{ x, z, yaw, long }], and people other than the walker whom deer run from, [{ x, z, speed }]: both for drive.js
   nets = [];
   men = [];
   time = 0;
   count = 0;
-  led = []; // deer that somebody else says where they go: lead(), drive(), and fell() or let()
   constructor(stage, homes, land, bodies = new Bodies(stage, homes.U, COATS, { h: land.h })) {
     this.stage = stage;
     this.land = land;

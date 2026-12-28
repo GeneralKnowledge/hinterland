@@ -54,6 +54,7 @@ export class Mason {
     this.f = [];
     this.m = [];
     this.solids = [];
+    this.covers = []; // roofs nobody bumps into, but that keep rain and grass out (roofs.js)
     this.rooms = [];
     this.gates = [];
     this.stretch = 1.8; // metres of a bent piece drawn as one
@@ -440,6 +441,47 @@ export class Mason {
     f.length = k[2];
     m.length = k[3];
     this.#forget();
+  }
+  // Eight corners as for hex: it is dry under this and nothing grows, however low or thin what is drawn there may be.
+  cover(c) {
+    this.solidOnly(c);
+    this.covers.push(this.solids.pop());
+    return this;
+  }
+  // A round thing with no edges on it, like a haystack: rows of points from the foot up, each row going round the same way and the last joining the first.
+  // above: it is low and seen from above, so its pattern lies flat on it instead of going round.
+  loft(rows, { mat = PALE, course = 0, seed = this.r(), above = false } = {}) {
+    const { bent } = this,
+      n = rows[0].length,
+      at = rows.map(r => (bent ? r.map(bent) : r)),
+      P = (j, i) => at[Math.max(0, Math.min(rows.length - 1, j))][(i + n) % n],
+      way = (a, b) => a.map((v, k) => b[k] - v),
+      cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+      mid = [0, 1, 2].map(k => at[0].reduce((v, p) => v + p[k] / n, 0)),
+      side = cross(way(P(0, 0), P(0, 1)), way(P(0, 0), P(1, 0))),
+      out = side.reduce((v, q, k) => v + q * (P(0, 0)[k] - mid[k]), 0) < 0 ? -1 : 1;
+    let v = 0;
+    const all = at.map((row, j) => {
+      if (j) v += Math.hypot(...way(P(j - 1, 0), P(j, 0)));
+      let u = 0;
+      return Array.from({ length: n + 1 }, (_, i) => {
+        if (i) u += Math.hypot(...way(P(1, i - 1), P(1, i)));
+        const q = cross(way(P(j, i - 1), P(j, i + 1)), way(P(j - 1, i), P(j + 1, i))),
+          l = Math.hypot(...q) * out || 1;
+        return [P(j, i), q.map(k => k / l), above ? [P(j, i)[0], P(j, i)[2], 90, 90] : [u, v, 90, 90]];
+      });
+    });
+    for (let j = 1; j < all.length; j++)
+      for (let i = 0; i < n; i++) {
+        const [a, b, c, d] = [all[j - 1][i], all[j - 1][i + 1], all[j][i + 1], all[j][i]];
+        for (const [p, q, f] of out > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]) {
+          this.p.push(...p);
+          this.n.push(...q);
+          this.f.push(...f);
+          this.m.push(mat, course, seed, 0);
+        }
+      }
+    return this;
   }
   // Something from forms.js, drawn with the rest. What it is bumped into as is up to whoever puts it there (solidOnly).
   skin(g) {

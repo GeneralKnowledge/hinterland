@@ -1,6 +1,7 @@
 // What stands under a roof: no rain falls there and no grass grows. A small map of roof heights round the eye, one number for every quarter of a
 // metre, made anew when the eye has gone a few metres or something was built. Whatever people can bump into is asked how high its topmost solid is
-// (floorAt), so a roof of any outline works by itself, as long as the finished building has solids over all of it. Drawn by nothing: base/glsl-green.js looks it up.
+// (floorAt), so a roof of any outline works by itself, as long as the finished building has solids over all of it. A roof too low to
+// stand under, or one that nobody should bump into, says so itself (Mason.cover). Drawn by nothing: base/glsl-green.js looks it up.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { floorAt } from './blocks.js';
 
@@ -16,21 +17,21 @@ const N = 128,
 export function roofs(out, n, cell, x0, z0, things, h, from = 0, to = n) {
   out.fill(NONE, from * n, to * n);
   for (const e of things) {
-    const { d, solids: all } = e;
+    const { d, solids: all, covers = [] } = e;
     if (e.bare) trodden(out, n, cell, x0, z0, e, h, from, to);
     const solids = (all ?? []).filter(
       ({ lo, hi }) => hi[1] > 1 && Math.min(hi[0] - lo[0], hi[2] - lo[2]) > THIN,
     );
-    if (!solids.length) continue;
+    if (!solids.length && !covers.length) continue;
     const c = Math.cos(d.yaw ?? 0),
       s = Math.sin(d.yaw ?? 0);
     let top = NONE,
       r = 0;
-    for (const { lo, hi } of solids) {
+    for (const { lo, hi } of [...solids, ...covers]) {
       top = Math.max(top, hi[1]);
       r = Math.max(r, Math.hypot(Math.max(-lo[0], hi[0]), Math.max(-lo[2], hi[2])));
     }
-    if (top < HEAD) continue;
+    if (top < HEAD && !covers.length) continue;
     const at = v => Math.max(0, Math.min(n, v)),
       i1 = at(Math.ceil((d.x + r - x0) / cell)),
       j1 = Math.min(to, at(Math.ceil((d.z + r - z0) / cell)));
@@ -40,8 +41,12 @@ export function roofs(out, n, cell, x0, z0, things, h, from = 0, to = n) {
           z = z0 + (j + 0.53) * cell,
           a = x - d.x,
           b = z - d.z,
-          y = floorAt(solids, a * c - b * s, top, a * s + b * c) + d.y;
+          u = a * c - b * s,
+          v = a * s + b * c,
+          y = floorAt(solids, u, top, v) + d.y,
+          under = covers.length ? floorAt(covers, u, top, v) + d.y : NONE;
         if (y > out[j * n + i] && y > h(x, z) + HEAD) out[j * n + i] = y;
+        if (under > out[j * n + i] && under > h(x, z)) out[j * n + i] = under;
       }
   }
   return out;

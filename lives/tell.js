@@ -134,7 +134,7 @@ export class Teller {
         ],
         robbed: () => [
           W(e.by),
-          e.who.length > 1 ? ' and others rob ' : ' robs ',
+          e.more.with > 1 ? ' and others rob ' : ' robs ',
           W(e.to),
           ` on the road near `,
           W(e.place),
@@ -142,7 +142,9 @@ export class Teller {
         ],
         sent: () => [
           W(e.by),
-          ` sends ${plural(e.who.length, 'person', 'people')} from `,
+          ' sends ',
+          W(e.to),
+          ` and ${plural(e.n, 'other')} from `,
           W(e.place),
           ' after the robbers of ',
           W(e.more.camp),
@@ -156,7 +158,20 @@ export class Teller {
           W(e.by),
           ' and those who came with them.',
         ],
-        outlaw: () => [W(e.by), ' leaves ', W(e.place), ' to live off the road.'],
+        outlaw: () => [
+          ...(e.by
+            ? [W(e.by), ` and ${plural(e.n, 'other')} leave `]
+            : [`${plural(e.n, 'person', 'people')} leave `]),
+          W(e.place),
+          ' to live off the road.',
+        ],
+        bought: () => [
+          W(e.by),
+          ` buys ${{ farmer: 'a plough', fisher: 'a fishing rod', hunter: 'a bow', woodcutter: 'an axe' }[e.more.for]} in `,
+          W(e.place),
+          '.',
+        ],
+        called: () => [W(e.to), ' is from ', W(e.place), '.'],
         abandoned: () => ['Nobody is left at ', W(e.place), '.'],
         missing: () => [
           W(e.by),
@@ -176,14 +191,17 @@ export class Teller {
               ]
             : ['A child is born.'],
         wed: () => [W(e.by), ' and ', W(e.to), ' marry.'],
-        moved: () => [
-          W(e.by),
-          ` moves to `,
-          W(e.place),
-          e.who.length > 1 ? ' with the whole household' : '',
-          ...(e.to ? [', near ', W(e.to)] : []),
-          '.',
-        ],
+        moved: () =>
+          !e.by && e.more?.from
+            ? [`${plural(e.n, 'person', 'people')} from `, W(e.more.from), ' move to ', W(e.place), '.']
+            : [
+                W(e.by),
+                ` moves to `,
+                W(e.place),
+                e.who.length > 1 ? ' with the whole household' : '',
+                ...(e.to ? [', near ', W(e.to)] : []),
+                '.',
+              ],
         takenin: () => [W(e.by), ' takes in ', ...this.list(e.who), ', who have nobody left.'],
         gift: () => [`A stranger gives ${n()} to `, W(e.to), '.'],
         trade: () => [W(e.who[0]), ' begins to bake for the street.'],

@@ -21,7 +21,7 @@ export function fold(world, keep) {
     open.push(r.father, r.mother, ...r.wed.map(x => x.who));
   }
   const stays = p => close.has(p) || named.has(p),
-    name = id => id?.[0] === 'p' && !close.has(id) && named.add(id),
+    name = id => id?.[0] === 'p' && !close.has(id) && all.has(id) && named.add(id),
     tell = id => {
       if (!id || events.has(id)) return;
       events.add(id);
@@ -46,6 +46,7 @@ export function fold(world, keep) {
   }
   for (const k of w.knows) if (close.has(k.who)) tell(k.of);
   for (const o of w.posts) spells(o.held);
+  for (const x of inside(w.rest)) x[0] === 'e' ? all.has(x) && tell(x) : name(x); // what whoever runs the world is in the middle of
   for (const t of w.things) (tell(t.why), name(t.by), spells(t.own), spells(t.live), spells(t.work));
 
   // Households: those somebody still belongs to, or once did.
@@ -111,7 +112,7 @@ export function fold(world, keep) {
 // Every id somewhere in free data.
 const inside = v =>
   typeof v === 'string'
-    ? /^p[1-9]\d*$/.test(v)
+    ? /^[pe][1-9]\d*$/.test(v)
       ? [v]
       : []
     : v && typeof v === 'object'

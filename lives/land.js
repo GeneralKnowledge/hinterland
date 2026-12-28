@@ -1,18 +1,27 @@
-// The rest of the land: every other village and town of the same world, and what goes on between them. The sixty are followed one by one in days.js; here a
-// place has one store, one purse and a number of mouths, but everybody in it is somebody in the same record, and so whoever drives a cart, robs it or
-// is sent after the robbers has a name, a home and a family. Nothing is kept twice: grain is in a store, on somebody's cart or in a house.
+// The rest of the land: every other village and town of the same world, and what goes on between them. The sixty are followed one by one in days.js; of
+// everybody else only how many there are, how old, and what they live on. Every settlement has one store, one purse and one count of people, all of it in
+// the shared record. Whoever has to be somebody, because they drive a cart, lead robbers or hold a seat, steps out of the number with a name, and there is
+// one less in it. Nothing is kept twice: grain is in a store, on somebody's cart or in a house.
 import { now } from '../record/form.js';
 import { trait } from '../history/years.js';
+import { given, family } from '../history/names.js';
+import { hash } from '../history/sums.js';
 import { Ways, far } from './ways.js';
 
 const YEAR = 96,
   LOAD = 220, // meals on one cart
   PACE = 16000, // metres in a day, with a loaded cart
   FOOD = ['bread', 'meat', 'flour', 'grain'],
-  MAKERS = ['weaver', 'smith', 'salter', 'builder', 'merchant', 'woodcutter', 'quarrier', 'miner'],
-  FEARED = 3500; // how far from their camp robbers go
+  WORTH = { tools: 6, wares: 3 }, // ploughs, rods and axes; clothes, pots and what else a house needs
+  FEARED = 3500, // how far from their camp robbers go
+  // by tens of years of age: how much one eats, how much one works, how many die in a year, how many of the women have a child
+  EATS = [0.6, 1, 1, 1, 1, 1, 1, 1, 1],
+  WORKS = [0, 0.6, 1, 1, 1, 1, 0.7, 0.5, 0.4],
+  DIES = [0.02, 0.008, 0.008, 0.008, 0.013, 0.03, 0.2, 0.5, 0.8],
+  BEARS = [0, 0.03, 0.17, 0.12, 0.01, 0, 0, 0, 0];
 const cap = (v, a, b) => Math.min(b, Math.max(a, v)),
-  id = (x, y) => +x.slice(1) - +y.slice(1);
+  id = (x, y) => +x.slice(1) - +y.slice(1),
+  sum = l => l.reduce((a, x) => a + x, 0);
 
 export class Land {
   constructor(L) {
@@ -30,7 +39,8 @@ export class Land {
   #begin() {
     const { b, L } = this,
       s = (L.rest.land = {
-        at: {}, // place -> { mouths, farm, catch, make, guards }, counted again every eight days
+        at: {}, // place -> { people, mouths, farm, catch, make, smith }, counted again every eight days
+        fields: {}, // place -> how many can live off its fields
         hungry: {},
         sour: {}, // place -> what merchants think of its gate, in coin a cart
         fear: {}, // place -> how afraid people are of the ways around it
@@ -38,14 +48,14 @@ export class Land {
         bands: [],
         news: [],
         dearth: {},
-        tally: { carts: 0, grain: 0, wares: 0, robbed: 0 },
-        made: 0,
-        used: 0,
+        went: {}, // who has driven a cart -> how often
+        last: {}, // and when they last did
+        tally: { carts: 0, grain: 0, wares: 0, tools: 0, robbed: 0, lent: 0 },
         yield: 300,
       });
     for (const p of this.places()) {
       if (p.id === L.at.town || p.id === L.at.village) continue; // before.js did it
-      for (const k of ['grain', 'meat']) if (p.holds[k]) p.holds[k] = Math.round(p.holds[k] * YEAR);
+      for (const k of ['grain', 'meat']) if (p.holds[k]) p.holds[k] *= YEAR;
     }
     // The generator counts in parts of a load; here everything is whole, so that it can be added up.
     for (const p of b.w.places)
@@ -53,19 +63,31 @@ export class Land {
         p.holds[k] = Math.round(p.holds[k]);
         if (!p.holds[k]) delete p.holds[k];
       }
-    for (const p of this.places()) {
-      p.holds.wares = p.holds.wares ?? 0;
-      if (!p.holds.wares) delete p.holds.wares;
-      this.count(p);
-      if (p.id !== L.at.town && p.id !== L.at.village) p.holds.coin = s.at[p.id].people * 14;
+    for (const c of b.w.counts) {
+      // whoever has no trade helps in the fields
+      const t = c.more.trades,
+        rest = c.n - sum(Object.values(t));
+      if (rest > 0) t.farmer = (t.farmer ?? 0) + rest;
     }
+    for (const p of this.places()) {
+      const o = this.count(p);
+      s.fields[p.id] = Math.ceil(o.farm * 1.2) + 4;
+      for (const [k, n] of [['tools', o.farm + o.catch / 1.9], ['wares', o.people]]) if (Math.round(n) > (p.holds[k] ?? 0)) p.holds[k] = Math.round(n); // prettier-ignore
+    }
+    // As much money as there are people to use it, where the years have put it; the same for everybody if they do not say.
+    const l = this.places().filter(p => p.id !== L.at.town && p.id !== L.at.village && s.at[p.id].people),
+      had = sum(l.map(p => p.holds.coin ?? 0)),
+      each = sum(l.map(p => s.at[p.id].people)) * 14;
+    for (const p of l)
+      p.holds.coin = Math.round(had ? ((p.holds.coin ?? 0) / had) * each : s.at[p.id].people * 14) || 1;
     // One harvest has to feed everybody in an ordinary year, whatever else is caught.
     const all = Object.values(s.at),
       of = k => all.reduce((a, x) => a + x[k], 0);
     s.yield = Math.round(
-      cap(((of('mouths') - of('catch')) * YEAR * 1.12) / Math.max(1, of('farm')), 200, 700),
+      cap(((of('mouths') - of('catch')) * YEAR * 1.2) / Math.max(1, of('farm')), 200, 700),
     );
-    s.wares0 = this.wares();
+    s.goods = Object.fromEntries(Object.keys(WORTH).map(k => [k, { begun: this.all(k), made: 0, used: 0 }]));
+    s.lives = { begun: b.people(), born: 0, died: 0 };
   }
   // Every place where people live together. Those alone in the woods live off the woods.
   places() {
@@ -77,36 +99,188 @@ export class Land {
   camps() {
     return this.places().filter(p => p.kind === 'camp');
   }
-  // Those of a place who are not among the sixty.
+  // Those of a place who have a name and are not among the sixty.
   others(s) {
     const own = new Set(this.L.rest.homes);
     return this.b.members(s).filter(h => !own.has(h)).flatMap(h => this.b.members(h)); // prettier-ignore
   }
+  // And those who are only counted, one number for each people that lives there.
+  counts(s) {
+    return this.b.w.counts.filter(c => c.place === s && c.n);
+  }
   count(p) {
     const { b, L } = this,
-      o = { people: 0, mouths: 0, farm: 0, catch: 0, make: 0 };
+      o = { people: 0, mouths: 0, farm: 0, catch: 0, make: 0, smith: 0, hands: 0 },
+      works = (trade, n) => {
+        if (trade === 'farmer') o.farm += n;
+        else if (trade === 'fisher' || trade === 'hunter') o.catch += n * 1.9;
+        else if (trade === 'smith') o.smith += n;
+        else if (!['guard', 'raider', 'innkeeper', 'healer', 'miller'].includes(trade)) o.make += n;
+        o.hands += n;
+      };
+    for (const c of this.counts(p.id)) {
+      const { ages, trades } = c.more,
+        by = f => sum(ages.map(([m, w], i) => (m + w) * f[i])),
+        hands = by(WORKS);
+      o.people += c.n;
+      o.mouths += by(EATS);
+      for (const t in trades) works(t, (hands * trades[t]) / c.n);
+    }
     for (const q of this.others(p.id)) {
-      const age = L.age(q),
-        { trade } = b.get(L.home(q)),
-        hand = age < 12 ? 0 : age < 16 || age > 64 ? 0.5 : 1;
+      const age = L.age(q);
       o.people++;
       o.mouths += age < 8 ? 0.5 : 1;
-      if (trade === 'farmer') o.farm += hand;
-      else if (trade === 'fisher' || trade === 'hunter') o.catch += hand * 1.9;
-      else if (MAKERS.includes(trade)) o.make += hand;
+      works(b.get(L.home(q)).trade, age < 12 ? 0 : age < 16 || age > 64 ? 0.5 : 1);
     }
-    this.s.at[p.id] = o;
+    for (const k in o) o[k] = Math.round(o[k] * 100) / 100;
+    return (this.s.at[p.id] = o);
   }
+
+  // ---- between a number and somebody
+  // About so many: 2.3 is two, and three times in ten one more.
+  some(n, of) {
+    return Math.floor(n) + (this.chance(of) < n % 1 ? 1 : 0);
+  }
+  #pick(l, of) {
+    let at = this.chance(of) * sum(l);
+    const i = l.findIndex(n => (at -= n) < 0);
+    return i < 0 ? l.findLastIndex(n => n > 0) : i;
+  }
+  // One less, or one more, in what is known of a number.
+  #less(c, age, sex) {
+    const { trades } = c.more,
+      l = Object.keys(trades),
+      t = l[this.#pick(Object.values(trades), 'who')];
+    c.more.ages[age][sex]--;
+    if (!--trades[t]) delete trades[t];
+    return t;
+  }
+  #more(c, age, sex, trade) {
+    const { trades } = c.more;
+    c.more.ages[age][sex]++;
+    trade ??= Object.keys(trades)[this.#pick(Object.values(trades), 'who')] ?? 'farmer';
+    trades[trade] = (trades[trade] ?? 0) + 1;
+  }
+  // Somebody grown, out of all who are counted there: which number, how old, man or woman.
+  #any(s, from = 2, to = 4) {
+    const cells = this.counts(s).flatMap(
+      c =>
+      c.more.ages.flatMap((l, age) => l.map((n, sex) => ({ c, age, sex, n: age < from || age > to ? 0 : n * (sex ? 0.4 : 1) }))), // prettier-ignore
+    );
+    return sum(cells.map(x => x.n)) ? cells[this.#pick(cells.map(x => x.n), 'who')] : null; // prettier-ignore
+  }
+  // One of a number becomes somebody: somebody who has been before, if there is one who fits, or else new to the record. Whatever they do now is remembered.
+  #call(s, trade, { why, from, to } = {}) {
+    const { b, L } = this,
+      before = b.w.people.find(p => {
+        const c = p.dead === null && p.counted.length && now(p.counted);
+        if (!c || b.get(c).place !== s || !b.get(c).n) return false;
+        const age = Math.floor(L.age(p.id) / 10);
+        return age >= (from ?? 2) && age <= (to ?? 4) && b.get(c).more.ages[age][p.sex] > 0;
+      }),
+      x = before ? { c: b.get(now(before.counted)), age: Math.floor(L.age(before.id) / 10), sex: before.sex } : this.#any(s, from, to); // prettier-ignore
+    if (!x) return null;
+    const { c, age, sex } = x,
+      { tongue } = b.get(c.folk).more,
+      luck = hash(b.w.made.seed ?? 1, L.rest.luck ?? 0, 'called', c.id, c.out),
+      home = b.household({ line: before?.line ?? family(tongue, luck), folk: c.folk, trade }, s);
+    this.#less(c, age, sex);
+    const p = before
+      ? b.call(c.id, { who: before.id, home, why })
+      : b.call(c.id, {
+          name: given(tongue, sex, luck),
+          line: b.get(home).line,
+          sex,
+          born: b.day - Math.floor((age + 0.05 + 0.9 * this.chance('who')) * 10 * YEAR),
+          home,
+          why,
+        });
+    const { temper } = b.get(p);
+    for (const t of ['bold', 'kind', 'greedy', 'dutiful', 'open']) temper[t] ??= Math.round((trait(+p.slice(1), t) * 0.9 + 0.05) * 100) / 100; // prettier-ignore
+    return p;
+  }
+  // Whoever has had nothing to do with anything for a year is one of the number again. Their name and what they did stay in the record.
+  #back() {
+    const { b, L, s } = this,
+      spoken = new Set(b.w.knows.flatMap(k => [b.get(k.of).by, b.get(k.of).to]));
+    for (const p of b.w.people) {
+      if (p.dead !== null || !p.counted.length || now(p.counted) || spoken.has(p.id)) continue;
+      if (this.away(p.id) || b.day - Math.max(s.last[p.id] ?? -999, p.counted.at(-1).until) < YEAR || b.w.posts.some(o => now(o.held) === p.id)) continue; // prettier-ignore
+      const at = b.place(p.id),
+        h = L.home(p.id),
+        c = this.#row(at, p.folk);
+      if (!at || b.members(h).length > 1) continue;
+      const { trade, holds } = b.get(h);
+      for (const x of [holds, p.holds]) for (const k of Object.keys(x)) b.take(x === holds ? h : p.id, at, k, x[k]); // prettier-ignore
+      const e = b.dismiss(p.id, c.id);
+      b.settle(p.id, null, e);
+      b.close(h, null, e);
+      this.#more(c, Math.min(8, Math.floor(L.age(p.id) / 10)), p.sex, trade);
+    }
+  }
+  #row(s, folk) {
+    const { b } = this;
+    return (
+      b.w.counts.find(c => c.place === s && c.folk === folk) ??
+      b.get(b.count({ name: b.get(s).name, place: s, folk, n: 0, more: { ages: Array.from({ length: 9 }, () => [0, 0]), trades: {} } })) // prettier-ignore
+    );
+  }
+  // Some of them go to live elsewhere, still as a number.
+  #go(from, to, n, trade) {
+    let gone = 0;
+    for (; gone < n; gone++) {
+      const x = this.#any(from, 0, 8);
+      if (!x) break;
+      const t = this.#less(x.c, x.age, x.sex);
+      this.b.tally(x.c.id, 'left', 1);
+      const c = this.#row(to, x.c.folk);
+      this.b.tally(c.id, 'came', 1);
+      this.#more(c, x.age, x.sex, trade ?? t);
+    }
+    return gone;
+  }
+  #dead(s, n) {
+    for (let i = 0; i < n; i++) {
+      const x = this.#any(s, 1, 5);
+      if (!x) return;
+      this.#less(x.c, x.age, x.sex);
+      this.b.tally(x.c.id, 'died', 1);
+      this.s.lives.died++;
+    }
+  }
+
+  // ---- stores
   has(s, what) {
     return this.b.get(s).holds[what] ?? 0;
   }
   food(s) {
     return FOOD.reduce((a, k) => a + this.has(s, k), 0);
   }
-  wares() {
+  all(what) {
     let n = 0;
-    for (const l of ['people', 'places']) for (const x of this.b.w[l]) n += x.holds.wares ?? 0;
+    for (const l of ['people', 'households', 'places']) for (const x of this.b.w[l]) n += x.holds[what] ?? 0;
     return n;
+  }
+  // Tools and wares are made and wear out. How many of each is kept count of.
+  make(x, what, n) {
+    if (!(n > 0)) return;
+    const { holds } = this.b.get(x);
+    holds[what] = (holds[what] ?? 0) + n;
+    this.s.goods[what].made += n;
+  }
+  wear(x, what, n) {
+    const { holds } = this.b.get(x);
+    n = Math.min(n, holds[what] ?? 0);
+    if (!(n > 0)) return 0;
+    holds[what] -= n;
+    if (!holds[what]) delete holds[what];
+    this.s.goods[what].used += n;
+    return n;
+  }
+  // With blunt axes and broken ploughs people bring home less, but never nothing.
+  #kit(s) {
+    const { farm, catch: caught } = this.s.at[s];
+    return 0.85 + 0.15 * cap(this.has(s, 'tools') / Math.max(1, farm + caught / 1.9), 0, 1);
   }
   // How many days of food there are, for those who live from the store.
   lasts(s) {
@@ -126,7 +300,7 @@ export class Land {
     return this.L.rest.dear * (0.8 + 0.3 * late) * (0.7 + 0.3 * short);
   }
   away(p) {
-    return this.s.carts.some(c => c.who === p) || this.s.bands.some(x => x.who.includes(p));
+    return this.s.carts.some(c => c.who === p) || this.s.bands.some(x => x.lead === p);
   }
 
   // ---- one day
@@ -134,23 +308,25 @@ export class Land {
     for (const p of this.towns()) {
       if (p.id === this.L.at.village) continue;
       const own = luck * (0.85 + 0.3 * this.chance('harvest'));
-      this.L.grow(p.id, 'grain', Math.round(this.s.at[p.id].farm * this.s.yield * own));
+      this.L.grow(p.id, 'grain', Math.round(this.s.at[p.id].farm * this.s.yield * own * this.#kit(p.id)));
     }
   }
   morning() {
     this.moves = []; // who is on the way today, for the picture
     const n = this.b.day % 8;
-    for (const p of this.places())
-      if (+p.id.slice(1) % 8 === n) {
+    for (const p of this.b.w.places)
+      if (p.end === null && +p.id.slice(1) % 8 === n) {
         this.#lives(p);
-        if (p.end === null) this.count(p);
+        if (p.kind !== 'lone' && p.end === null) this.count(p);
       }
     for (const p of this.towns()) this.#eat(p);
     for (const p of this.camps()) this.#rob(p);
     this.#bands();
     this.#send();
     this.#hawk();
+    this.#borrow();
     if (this.b.day % 24 === 0) this.#dues();
+    if (this.b.day % 24 === 12) this.#back();
     this.#carts();
     this.#news();
     for (const k of ['sour', 'fear'])
@@ -163,10 +339,13 @@ export class Land {
     const { s, L } = this,
       o = s.at[p.id];
     if (p.id === L.at.village) return;
-    if (o.catch) L.grow(p.id, 'meat', Math.round(o.catch));
-    let left = Math.max(0, Math.round(o.mouths) - (p.id === L.at.town ? (s.fed ?? 0) : 0));
-    const need = left;
+    if (o.catch) L.grow(p.id, 'meat', this.some(o.catch * this.#kit(p.id), 'catch'));
+    // When little is left people eat less of it, and look for more in the woods and the gardens. Going without for a day is no more than that.
+    const few = this.lasts(p.id) < 10,
+      need = Math.max(0, Math.round(o.mouths * (few ? 0.8 : 1)) - (p.id === L.at.town ? (s.fed ?? 0) : 0));
+    let left = need;
     if (p.id === L.at.town) s.fed = 0;
+    if (few) L.grow(p.id, 'meat', Math.round(need * 0.3));
     for (const k of FOOD) {
       const n = Math.min(left, this.has(p.id, k));
       if (n > 0) L.gone(p.id, k, n);
@@ -175,18 +354,17 @@ export class Land {
     // Things are made while there are not too many of them, and wear out.
     // Whoever has money wears better clothes and mends less, and so the money goes back to those who make them.
     const rich = cap(this.has(p.id, 'coin') / (o.people * 14 + 1), 0.4, 6),
-      made = this.has(p.id, 'wares') < o.people * 5 ? Math.round(o.make * 0.5) : 0,
-      worn = Math.min(this.has(p.id, 'wares') + made, Math.round((o.people / 16) * rich));
-    const wares = this.has(p.id, 'wares') + made - worn;
-    if (wares) p.holds.wares = wares;
-    else delete p.holds.wares;
-    s.made += made;
-    s.used += worn;
+      hands = o.farm + o.catch / 1.9;
+    if (this.has(p.id, 'wares') < o.people * 5) this.make(p.id, 'wares', this.some(o.make * 0.5, 'made'));
+    if (this.has(p.id, 'tools') < hands * 2 + o.smith * 60) this.make(p.id, 'tools', this.some(o.smith * 0.8 + (this.has(p.id, 'tools') < hands * 0.7 ? o.make * 0.08 : 0), 'made')); // prettier-ignore
+    this.wear(p.id, 'wares', this.some((o.people / 16) * rich, 'worn'));
+    this.wear(p.id, 'tools', this.some(hands / YEAR, 'worn'));
+
     const was = s.hungry[p.id] ?? 0;
     if (left > need * 0.3) s.hungry[p.id] = was + 1;
-    else if (was > 1) s.hungry[p.id] = was - 1;
+    else if (was > 2) s.hungry[p.id] = was - 2;
     else delete s.hungry[p.id];
-    if (s.hungry[p.id] === 5 && was === 4 && !(this.b.day - (s.dearth[p.id]?.[1] ?? -99) < 40)) {
+    if (s.hungry[p.id] === 8 && was === 7 && !(this.b.day - (s.dearth[p.id]?.[1] ?? -99) < 40)) {
       const lost = this.b.w.events.findLast(e => e.kind === 'robbed' && e.more.for === p.id && this.b.day - e.day < 40), // prettier-ignore
         e = this.b.tell('hunger', {
           place: p.id,
@@ -198,55 +376,99 @@ export class Land {
     }
   }
 
-  // ---- births, deaths, weddings, and those who go. Eight days at once.
+  // ---- births, deaths, and those who go. Eight days at once.
   #lives(p) {
-    const { b, L } = this,
-      thin = (this.s.hungry[p.id] ?? 0) > 6 ? 3 : 1,
-      l = this.others(p.id),
-      free = [];
-    for (const q of l) {
+    const { b, L, s } = this,
+      hungry = s.hungry[p.id] ?? 0,
+      thin = hungry > 40 ? 2.5 : hungry > 16 ? 1.4 : 1,
+      part = 8 / YEAR;
+    for (const c of this.counts(p.id)) {
+      const { ages } = c.more;
+      let born = 0;
+      for (let k = 8; k >= 0; k--)
+        for (const sex of [0, 1]) {
+          const died = Math.min(ages[k][sex], this.some(ages[k][sex] * DIES[k] * part * thin, 'deaths'));
+          for (let i = 0; i < died; i++) this.#less(c, k, sex);
+          b.tally(c.id, 'died', died);
+          s.lives.died += died;
+          if (sex) born += this.some((ages[k][1] * BEARS[k] * part) / thin, 'births');
+          const older = k < 8 ? Math.min(ages[k][sex], this.some((ages[k][sex] * part) / 10, 'years')) : 0;
+          ages[k][sex] -= older;
+          if (older) ages[k + 1][sex] += older;
+        }
+      for (let i = 0; i < born; i++) this.#more(c, 0, this.chance('births') < 0.5 ? 1 : 0);
+      b.tally(c.id, 'born', born);
+      s.lives.born += born;
+    }
+    for (const q of this.others(p.id)) {
       if (!b.is(q) || this.away(q)) continue;
-      const r = b.get(q),
-        age = L.age(q),
+      const age = L.age(q),
         a = age < 3 ? 0.05 : age < 45 ? 0.008 : age < 58 ? 0.02 : ((age - 50) * (age - 50)) / 1100;
-      if (this.chance('deaths') < (a / 12) * thin) {
-        L.die(q, thin > 1 ? 'hunger' : age > 58 ? 'age' : 'illness', thin > 1 ? [this.s.dearth[p.id]?.[0]].filter(Boolean) : []); // prettier-ignore
-        continue;
-      }
-      const mate = now(r.wed);
-      if (r.sex === 1 && age > 17 && age < 42 && mate && L.home(mate) === L.home(q)) {
-        const last = Math.max(-9999, ...L.kin.children(q).map(x => b.get(x).born));
-        if (b.day - last > 1.3 * YEAR && this.chance('births') < 0.3 / 12) L.birth(q);
-      }
-      if (!mate && age >= 18 && age < 40) free.push(q);
+      if (this.chance('deaths') < a * part * thin) L.die(q, thin > 2 ? 'hunger' : age > 58 ? 'age' : 'illness', thin > 2 ? [s.dearth[p.id]?.[0]].filter(Boolean) : []); // prettier-ignore
     }
-    if (p.kind === 'camp') return;
-    for (const q of free) {
-      if (!b.is(q) || now(b.get(q).wed) || b.get(q).sex !== 1 || this.chance('weddings') > 0.06) continue;
-      const him = free.filter(x => b.is(x) && b.get(x).sex === 0 && !now(b.get(x).wed) && L.home(x) && !L.kin.blood(q, x)).sort((x, y) => Math.abs(L.age(x) - L.age(q)) - Math.abs(L.age(y) - L.age(q)) || id(x, y))[0]; // prettier-ignore
-      if (!him) continue;
-      const was = L.home(q),
-        e = b.marry(q, him, { w: 1 });
-      for (const x of [q, ...L.kin.children(q).filter(c => b.is(c) && L.home(c) === was && L.age(c) < 14)]) b.settle(x, L.home(him), e, 'wed'); // prettier-ignore
-      if (!b.members(was).length) b.close(was, L.home(him), e);
-      else L.orphans(was, e);
-    }
-    if ((this.s.hungry[p.id] ?? 0) > 9) this.#flee(p);
+    if (p.kind === 'lone' || p.kind === 'camp') return;
+    if (!this.counts(p.id).length) return this.#left(p);
+    if (p.id !== L.at.town) this.#seat(p);
+    this.#turnTo(p);
+    if (hungry > 20) this.#flee(p);
   }
-  // Too long without enough: a household goes. The bold ones without much to lose take to the woods and live off the road.
+  // Nobody lives there any more. What is left is taken along by whoever is nearest.
+  #left(p) {
+    const { b, L } = this;
+    if (b.members(p.id).length || this.s.at[p.id]?.people === undefined || p.id === L.at.village || p.id === L.at.town) return; // prettier-ignore
+    const to = this.towns().filter(x => x.id !== p.id).sort((x, y) => far(x.at, p.at) - far(y.at, p.at) || id(x.id, y.id))[0]; // prettier-ignore
+    if (!to) return;
+    for (const [k, n] of Object.entries(p.holds)) b.take(p.id, to.id, k, n);
+    b.end(p.id, b.tell('abandoned', { place: p.id, w: 2 }));
+    delete this.s.at[p.id];
+    this.ways.changed();
+  }
+  // A place with a seat does not leave it empty for long.
+  #seat(p) {
+    const { b } = this,
+      o = b.w.posts.find(x => x.of === p.id && x.what === 'leader' && x.end === null);
+    if (!o || now(o.held)) return;
+    const last = o.held.at(-1),
+      by = this.#call(p.id, 'farmer', { from: 3, to: 5, why: last?.end });
+    if (!by) return;
+    b.pass(o.id, 'held', by, b.tell('leader', { by, to: last?.who ?? null, place: p.id, what: 'chosen', why: last?.end ? [last.end] : [], w: 2 })); // prettier-ignore
+  }
+  // A household takes up what the place lacks: fields where there are any left, a craft where there is food enough.
+  #turnTo(p) {
+    const { s } = this,
+      o = s.at[p.id],
+      l = this.counts(p.id).sort((x, y) => y.n - x.n)[0];
+    if (!o || !l || this.chance('trades') > 0.25) return;
+    const { trades } = l.more,
+      turn = (from, to) => {
+        const n = Math.min(4, trades[from] ?? 0);
+        if (!n || from === to) return;
+        trades[from] -= n;
+        if (!trades[from]) delete trades[from];
+        trades[to] = (trades[to] ?? 0) + n;
+      },
+      crafts = ['weaver', 'builder', 'merchant', 'woodcutter', 'salter', 'quarrier', 'miner'],
+      most = crafts.sort((x, y) => (trades[y] ?? 0) - (trades[x] ?? 0))[0];
+    if (this.lasts(p.id) < (YEAR - (this.b.day % YEAR)) * 0.8 && o.farm < s.fields[p.id]) turn(most, 'farmer');
+    else if (this.has(p.id, 'tools') < o.farm * 0.5 && o.people > 60 && !o.smith) turn(most, 'smith');
+    else if (this.lasts(p.id) > YEAR * 1.5) turn('farmer', this.has(p.id, 'tools') < o.farm * 0.6 && o.people > 60 ? 'smith' : 'weaver'); // prettier-ignore
+  }
+  // Too long without enough: some go where there is more. A few of them take to the woods and live off the road.
   #flee(p) {
     const { b, L, s } = this,
-      own = new Set(L.rest.homes),
       why = [s.dearth[p.id]?.[0]].filter(Boolean),
-      go = b.members(p.id).filter(h => !own.has(h) && b.members(h).length && !b.members(h).some(q => this.away(q) || L.job(q) || b.w.posts.some(o => now(o.held) === q))), // prettier-ignore
-      bold = h => trait(+L.head(h).slice(1), 'bold');
-    if (!go.length) return;
-    const h = go.sort((x, y) => bold(y) - bold(x) || id(x, y))[Math.floor(this.chance('leaving') * Math.min(4, go.length))]; // prettier-ignore
-    if (bold(h) > 0.62 && L.age(L.head(h)) < 55 && this.chance('leaving') < 0.5) {
-      const near = this.camps().find(c => far(c.at, p.at) < 6000 && this.able(c).length < 15),
-        e = b.tell('outlaw', { by: L.head(h), who: b.members(h), place: p.id, w: 2, why });
-      b.move(h, near?.id ?? this.#camp(p, L.head(h), e), e, 'outlaw');
-      b.get(h).trade = 'raider';
+      n = Math.min(3 + Math.floor(this.chance('leaving') * 4), Math.floor(s.at[p.id].people / 4));
+    if (n < 1) return;
+    if (this.chance('leaving') < 0.2) {
+      const near = this.camps().find(c => far(c.at, p.at) < 6000);
+      if (near && this.able(near) >= 15) return;
+      const by = near ? null : this.#call(p.id, 'raider', { why: why[0] });
+      if (!near && !by) return;
+      const e = b.tell('outlaw', { by, place: p.id, n, w: 2, why }),
+        to = near?.id ?? this.#camp(p, by, e);
+      if (by) b.move(L.home(by), to, e, 'outlaw');
+      this.#go(p.id, to, n, 'raider');
+      this.count(b.get(to));
       this.hearOf(e, p.id);
       return;
     }
@@ -254,8 +476,7 @@ export class Land {
       .filter(([x]) => x !== p.id && s.at[x]?.people > 8 && b.get(x).kind !== 'camp' && x !== L.at.village && !s.hungry[x]) // prettier-ignore
       .sort((x, y) => this.lasts(y[0]) / (1 + y[1].long / 9000) - this.lasts(x[0]) / (1 + x[1].long / 9000) || id(x[0], y[0]))[0]; // prettier-ignore
     if (!to) return;
-    const e = b.tell('moved', { by: L.head(h), who: b.members(h), place: to[0], w: 1, why });
-    b.move(h, to[0], e, 'hunger');
+    b.tell('moved', { place: to[0], n: this.#go(p.id, to[0], n), w: 1, why, more: { from: p.id } });
   }
   #camp(p, by, why) {
     const { b } = this,
@@ -264,9 +485,56 @@ export class Land {
       line = o ? this.ways.line(o.by) : [p.at],
       at = line[Math.floor(line.length / 2)],
       c = b.add('places', { name: 'the camp near ' + p.name, kind: 'camp', at: [at[0] + 500, at[1] + 400], folk: p.folk, by, from: p.id, since: b.day, why }); // prettier-ignore
-    this.s.at[c.id] = { people: 0, mouths: 0, farm: 0, catch: 0, make: 0 };
+    this.count(c);
     this.ways.changed();
     return c.id;
+  }
+
+  // Whoever is hungry and has no money left asks a neighbour, and gives it back after a harvest that allows it. Nobody lets the next village starve.
+  #borrow() {
+    const { b, L, s } = this;
+    for (const x of Object.keys(s.hungry)) {
+      if (s.hungry[x] % 6 !== 3 || !b.is(x) || !s.at[x]?.people || this.#due(x, 'grain') > 0) continue;
+      if (this.has(x, 'coin') > this.price(x) * s.at[x].mouths * 10 || x === L.at.village) continue;
+      const from = [...this.ways.reach(x)].filter(([y]) => y !== x && y !== L.at.village && s.at[y]?.people && b.get(y).kind !== 'camp' && this.spare(y) > 80).sort((y, z) => y[1].long - z[1].long || id(y[0], z[0]))[0], // prettier-ignore
+        who = from && this.#driver(from[0]);
+      if (!who) continue;
+      const n = Math.min(
+          LOAD,
+          this.has(from[0], 'grain'),
+          Math.floor(this.spare(from[0]) / 2),
+          Math.ceil(s.at[x].mouths * 12),
+        ),
+        way = this.ways.reach(from[0]).get(x);
+      if (!way) continue;
+      this.#leave(who, from[0], x, way, 'grain', n);
+      s.carts.at(-1).lent = true;
+      s.tally.lent += n;
+    }
+    // What could not be given back in three years nobody asks for any more.
+    if (b.day % 24 === 0)
+      for (const d of b.w.debts)
+        if (d.end === null && now(d.owes)?.[0] === 's' && now(d.owed)?.[0] === 's' && b.day - d.day > 3 * YEAR && !s.carts.some(c => c.debt === d.id)) b.forgive(d.id); // prettier-ignore
+    // Brought back in the first weeks after the harvest.
+    if (b.day % YEAR < 4 || b.day % YEAR > 40) return;
+    for (const d of b.w.debts) {
+      if (d.end !== null || d.kind !== 'goods' || d.what !== 'grain') continue;
+      const [x, y] = [now(d.owes), now(d.owed)],
+        left = d.n - d.paid;
+      if (x?.[0] !== 's' || y?.[0] !== 's' || !Number.isInteger(left) || x === L.at.village) continue;
+      if (
+        !s.at[x]?.people ||
+        this.spare(x) < left * 1.5 ||
+        this.has(x, 'grain') < left ||
+        s.carts.some(c => c.debt === d.id)
+      )
+        continue;
+      const way = this.ways.reach(x).get(y),
+        who = way && this.#driver(x);
+      if (!who) continue;
+      this.#leave(who, x, y, way, 'grain', Math.min(LOAD, left));
+      s.carts.at(-1).debt = d.id;
+    }
   }
 
   // ---- carts. Somebody who has too much sends it where it is worth more than the way there, the gate and the fear of the road.
@@ -318,10 +586,13 @@ export class Land {
     for (const p of this.towns()) {
       if (p.id === L.at.village) continue;
       const { people } = s.at[p.id];
-      // The emptier the purse, the more of them go.
       for (let k = Math.ceil(people / 150); k > 0; k--) {
-        const n = Math.min(150, Math.floor(this.has(p.id, 'wares') - people * 0.8));
-        if (n < 20 || this.has(p.id, 'coin') > people * 20 || this.chance('trade') > 0.6) continue;
+        // What a cart of it is worth, and what the place can do without.
+        const spare = { wares: Math.min(150, Math.floor(this.has(p.id, 'wares') - people * 0.8)), tools: Math.min(75, Math.floor(this.has(p.id, 'tools') - s.at[p.id].farm * 1.3)) }, // prettier-ignore
+          what = spare.tools * WORTH.tools > spare.wares * WORTH.wares ? 'tools' : 'wares',
+          n = spare[what];
+        if (n * WORTH[what] < 60 || this.has(p.id, 'coin') > people * 20 || this.chance('trade') > 0.6)
+          continue;
         const to = [...this.ways.reach(p.id)]
           .filter(
             ([x]) =>
@@ -332,15 +603,20 @@ export class Land {
               b.get(x).kind !== 'camp',
           ) // prettier-ignore
           .map(([x, o]) => {
-            const lack = this.#lack(x) - this.#due(x, 'wares'),
+            const lack = this.#lack(x, what) - this.#due(x, what),
               fear = o.by.reduce((a, y) => a + (s.fear[y] ?? 0), 0);
-            return { x, o, n: Math.min(n, lack), gain: lack - o.long * 0.002 - fear * 10 - (s.sour[x] ?? 0) };
+            return {
+              x,
+              o,
+              n: Math.min(n, lack),
+              gain: (lack * WORTH[what]) / 3 - o.long * 0.002 - fear * 10 - (s.sour[x] ?? 0),
+            };
           })
-          .filter(c => c.n >= 15 && c.gain > 0)
+          .filter(c => c.n * WORTH[what] >= 45 && c.gain > 0)
           .sort((x, y) => y.gain - x.gain || id(x.x, y.x))[0];
         const who = to && this.#driver(p.id);
         if (!who) break;
-        this.#leave(who, p.id, to.x, to.o, 'wares', to.n);
+        this.#leave(who, p.id, to.x, to.o, what, to.n);
       }
     }
   }
@@ -351,23 +627,27 @@ export class Land {
   #leave(who, from, to, o, what, n) {
     const { b, s } = this;
     b.take(from, who, what, n);
+    s.went[who] = (s.went[who] ?? 0) + 1;
+    s.last[who] = b.day;
     s.carts.push({ who, from, to, by: o.by, long: Math.round(o.long), m: 0, what, n, day: b.day });
     s.tally.carts++;
   }
-  // How much of what is made elsewhere a place would still buy: more, the more money it has.
-  #lack(x) {
-    const { people } = this.s.at[x];
-    return Math.floor(Math.min(people * cap(this.has(x, 'coin') / Math.max(1, people) / 7, 0.5, 8) - this.has(x, 'wares'), this.has(x, 'coin') / 6)); // prettier-ignore
+  // How much of what is made elsewhere a place would still buy: tools for every pair of hands, and of the rest more, the more money it has.
+  #lack(x, what) {
+    const { people, farm, catch: caught } = this.s.at[x],
+      coin = Math.max(0, this.has(x, 'coin') - people * 5), // the rest is for bread
+      want =
+        what === 'tools' ? (farm + caught / 1.9) * 1.2 : people * cap(coin / Math.max(1, people) / 7, 0.5, 8);
+    return Math.max(0, Math.floor(Math.min(want - this.has(x, what), coin / 2 / WORTH[what])));
   }
-  // Somebody who can go: merchants before others, and rather whoever went before.
+  // Who goes with the cart: mostly somebody who has before, so that those at the gates come to know them.
   #driver(p) {
-    const { b, L } = this,
-      went = q => (this.s.went?.[q] ?? 0) * 0.02,
-      fit = q => (b.get(L.home(q)).trade === 'merchant' ? 1 : 0) + 0.5 * trait(+q.slice(1), 'bold') + Math.min(0.5, went(q)); // prettier-ignore
-    const l = this.others(p).filter(q => L.age(q) >= 17 && L.age(q) < 58 && !this.away(q) && !b.w.posts.some(o => now(o.held) === q)), // prettier-ignore
-      who = l.sort((x, y) => fit(y) - fit(x) || id(x, y))[0];
-    if (who) (this.s.went ??= {})[who] = (this.s.went[who] ?? 0) + 1;
-    return who;
+    const { b, L, s } = this,
+      free = this.others(p).filter(q => L.age(q) >= 17 && L.age(q) < 60 && !this.away(q) && !b.w.posts.some(o => now(o.held) === q)), // prettier-ignore
+      known = free.filter(q => s.went[q]),
+      fresh = free.filter(q => !s.went[q] && b.get(L.home(q)).trade === 'merchant');
+    if (known.length && (known.length * 60 >= s.at[p].people || this.chance('driver') < 0.8)) return known[Math.floor(this.chance('driver') * known.length)]; // prettier-ignore
+    return fresh[0] ?? this.#call(p, 'merchant') ?? known[0] ?? null;
   }
   #carts() {
     const { b, L, s } = this;
@@ -383,7 +663,7 @@ export class Land {
       this.moves.push({ who: c.who, by: c.home ? [...c.by].reverse() : c.by, from: from / c.long, to: c.m / c.long, cart: true }); // prettier-ignore
       if (c.m < c.long) continue;
       if (!c.home) {
-        if (b.get(c.to).end === null && c.n) this.#sell(c);
+        if (b.get(c.to).end === null && c.n) c.lent || c.debt ? this.#hands(c) : this.#sell(c);
         c.home = true;
         c.m = 0;
       } else {
@@ -393,10 +673,25 @@ export class Land {
       }
     }
   }
+  // Grain that is lent, or given back.
+  #hands(c) {
+    const { b } = this;
+    if (c.debt) {
+      const d = b.get(c.debt);
+      b.take(c.who, c.from, 'grain', c.n); // it goes from one place to the other, as the debt says
+      if (d.end === null && now(d.owed) === c.to) b.pay(c.debt, Math.min(c.n, d.n - d.paid), { place: c.to, who: [c.who], w: 1 }); // prettier-ignore
+    } else {
+      b.take(c.who, c.to, 'grain', c.n);
+      const e = b.tell('lent', { by: c.from, to: c.to, who: [c.who], what: 'grain', n: c.n, place: c.to, w: 1, why: [this.s.dearth[c.to]?.[0]].filter(Boolean) }); // prettier-ignore
+      b.owe(c.to, c.from, 'grain', c.n, { why: e });
+      this.hearOf(e, c.to);
+    }
+    c.n = 0;
+  }
   #sell(c) {
     const { b, L, s } = this,
       grain = c.what === 'grain',
-      price = grain ? this.price(c.to) : 3,
+      price = grain ? this.price(c.to) : WORTH[c.what],
       // Hunger makes people pay what they have.
       n = Math.min(c.n, Math.floor(this.has(c.to, 'coin') / price)),
       coin = Math.min(this.has(c.to, 'coin'), Math.round(n * price));
@@ -417,13 +712,17 @@ export class Land {
       this.#brings(c);
     }
     if (!grain) return;
-    // For the coin they buy what is made here, as much as their own place would like.
-    const left = Math.max(0, this.has(c.to, 'wares') - s.at[c.to].people * 0.7),
-      w = Math.floor(Math.min(left, Math.max(0, this.#lack(c.from)), ((b.get(c.who).holds.coin ?? 0) * 0.95) / 3)); // prettier-ignore
-    if (w > 0) {
-      b.take(c.to, c.who, 'wares', w);
-      b.take(c.who, c.to, 'coin', w * 3);
-      s.tally.wares += w;
+    // For the coin they buy what is made here and lacking at home: first tools, then clothes and pots.
+    for (const [what, keep] of [
+      ['tools', s.at[c.to].farm],
+      ['wares', s.at[c.to].people * 0.7],
+    ]) {
+      const left = Math.max(0, this.has(c.to, what) - keep),
+        w = Math.floor(Math.min(left, this.#lack(c.from, what), ((b.get(c.who).holds.coin ?? 0) * 0.9) / WORTH[what])); // prettier-ignore
+      if (!(w > 0)) continue;
+      b.take(c.to, c.who, what, w);
+      b.take(c.who, c.to, 'coin', w * WORTH[what]);
+      s.tally[what] += w;
     }
   }
 
@@ -441,25 +740,25 @@ export class Land {
   waylay(who, by) {
     const { L, b } = this,
       line = this.ways.line(by),
-      camp = this.camps().find(c => this.able(c).length > 1 && this.#hungry(c) && line.some(q => far(q, c.at) < FEARED)); // prettier-ignore
+      camp = this.camps().find(c => this.able(c) > 1 && this.#hungry(c) && line.some(q => far(q, c.at) < FEARED)); // prettier-ignore
     if (!camp || this.chance('robbers') > 0.25) return null;
     return this.#robbery(camp, who, line, by, L.at.town, b.get(who).holds);
   }
+  // How many of a camp can go out.
   able(c) {
-    return this.b
-      .members(c.id)
-      .flatMap(h => this.b.members(h))
-      .filter(q => this.L.age(q) >= 16 && this.L.age(q) < 60)
-      .sort(id);
+    return Math.round(this.s.at[c.id]?.hands ?? 0);
+  }
+  // The boldest of those who have a name, or somebody who gets one now.
+  #lead(c, why) {
+    const l = this.others(c.id).filter(q => this.L.age(q) >= 16 && this.L.age(q) < 60);
+    return l.sort((x, y) => trait(+y.slice(1), 'bold') - trait(+x.slice(1), 'bold') || id(x, y))[0] ?? this.#call(c.id, 'raider', { from: 1, to: 5, why }); // prettier-ignore
   }
   #hungry(c) {
-    const n = this.b.members(c.id).flatMap(h => this.b.members(h)).length;
-    return this.food(c.id) < n * 14;
+    return this.food(c.id) < (this.s.at[c.id]?.people ?? 0) * 14;
   }
   #rob(camp) {
     const { b, L, s } = this,
-      l = this.able(camp),
-      all = b.members(camp.id).flatMap(h => b.members(h)).length;
+      { people: all } = this.count(camp);
     if (!all) {
       this.#gone(camp, null, null);
       return;
@@ -473,7 +772,7 @@ export class Land {
       left -= n;
     }
     if (this.#hungry(camp) && this.has(camp.id, 'coin') > 30) this.#buys(camp, all);
-    if (!l.length || !this.#hungry(camp) || this.chance('robbers') > 0.45) return;
+    if (this.able(camp) < 1 || !this.#hungry(camp) || this.chance('robbers') > 0.45) return;
     const hit = s.carts
       .filter(c => c.n || (b.get(c.who).holds.coin ?? 0) > 40)
       .map(c => ({ c, line: this.ways.line(c.by) }))
@@ -500,14 +799,14 @@ export class Land {
   }
   #robbery(camp, who, line, by, meant, holds) {
     const { b, L, s } = this,
-      l = this.able(camp),
-      lead = l.sort((x, y) => trait(+y.slice(1), 'bold') - trait(+x.slice(1), 'bold') || id(x, y))[0],
       at = line.reduce((a, q) => (far(q, camp.at) < far(a, camp.at) ? q : a)),
-      what = holds.grain ? 'grain' : holds.wares && !holds.coin ? 'wares' : 'coin',
+      what = ['grain', 'coin', 'tools', 'wares'].find(k => holds[k]),
       n = holds[what] ?? 0,
       near = [...by].sort((x, y) => far(b.get(x).at, at) - far(b.get(y).at, at) || id(x, y))[0];
     if (!n) return null;
-    const e = b.tell('robbed', { by: lead, to: who, who: l.slice(0, 8), what, n, place: near, at, w: 2, why: [camp.why].filter(Boolean), more: { camp: camp.id, for: meant } }); // prettier-ignore
+    const lead = this.#lead(camp, camp.why);
+    if (!lead) return null;
+    const e = b.tell('robbed', { by: lead, to: who, what, n, place: near, at, w: 2, why: [camp.why].filter(Boolean), more: { camp: camp.id, for: meant, with: Math.min(8, this.able(camp)) } }); // prettier-ignore
     for (const [k, v] of Object.entries(holds)) b.take(who, camp.id, k, v);
     s.tally.robbed++;
     for (const x of by) s.fear[x] = Math.round(((s.fear[x] ?? 0) + 1) * 1000) / 1000;
@@ -539,40 +838,40 @@ export class Land {
         if (!from) continue;
         const seat = b.w.posts.find(o => o.of === from && o.what === 'leader' && now(o.held)),
           by = now(seat.held),
-          can = b
-            .members(from)
-            .flatMap(h => b.members(h))
-            .filter(q => q !== by && L.age(q) >= 18 && L.age(q) < 50 && !b.get(q).ill && !this.away(q) && !b.w.posts.some(o => now(o.held) === q)), // prettier-ignore
-          fit = q => (b.get(L.home(q)).trade === 'guard' ? 1 : 0) + trait(+q.slice(1), 'bold') - (b.get(q).sex === 1 ? 0.4 : 0), // prettier-ignore
-          them = this.able(camp).length,
-          who = can.sort((x, y) => fit(y) - fit(x) || id(x, y)).slice(0, Math.min(Math.floor(can.length / 3), Math.max(4, Math.ceil(them * 1.1)))); // prettier-ignore
+          { hands } = s.at[from],
+          them = this.able(camp),
+          n = Math.min(Math.floor(hands / 3), Math.max(4, Math.ceil(them * 1.1)));
         // Nobody goes to be killed for nothing.
-        if (who.length < them * 0.8 || who.length < 4) continue;
-        const e = b.tell('sent', { by, who, place: from, w: 2, why: lately.slice(-3).map(x => x.id), more: { camp: camp.id } }); // prettier-ignore
+        if (n < them * 0.8 || n < 4) continue;
+        const lead = this.others(from).find(q => q !== by && !this.away(q) && b.get(L.home(q)).trade === 'guard' && L.age(q) >= 18 && L.age(q) < 55) ?? this.#call(from, 'guard'); // prettier-ignore
+        if (!lead) continue;
+        s.last[lead] = b.day;
+        const e = b.tell('sent', { by, to: lead, n, place: from, w: 2, why: lately.slice(-3).map(x => x.id), more: { camp: camp.id } }); // prettier-ignore
         this.hearOf(e, from);
-        s.bands.push({ who, from, camp: camp.id, e, due: b.day + 1 + Math.ceil(far(b.get(from).at, camp.at) / PACE) }); // prettier-ignore
+        s.bands.push({ lead, n, from, camp: camp.id, e, due: b.day + 1 + Math.ceil(far(b.get(from).at, camp.at) / PACE) }); // prettier-ignore
       }
     for (const x of [...s.bands]) {
-      x.who = x.who.filter(q => b.is(q));
-      if (b.day < x.due && x.who.length) {
-        this.moves.push({ who: x.who[0], line: [b.get(x.from).at, b.get(x.camp).at], from: 0, to: 1, band: x.who.length }); // prettier-ignore
+      if (b.day < x.due) {
+        this.moves.push({ who: x.lead, line: [b.get(x.from).at, b.get(x.camp).at], from: 0, to: 1, band: x.n }); // prettier-ignore
         continue;
       }
       s.bands = s.bands.filter(y => y !== x);
-      if (x.who.length && b.get(x.camp).end === null) this.#fight(x);
+      if (b.is(x.lead) && b.get(x.camp).end === null) this.#fight(x);
     }
   }
-  #fight({ who, from, camp, e }) {
+  #fight({ lead, n, from, camp, e }) {
     const { b, L } = this,
       c = b.get(camp),
       them = this.able(c),
-      might = l => l.reduce((a, q) => a + 0.5 + trait(+q.slice(1), 'bold'), 0) * (0.7 + 0.6 * this.chance('fights')), // prettier-ignore
-      [us, they] = [might(who) * 1.25, might(them)], // they come armed, and at night
-      won = us > they,
-      fell = (l, share) => l.filter(() => this.chance('fights') < share);
-    const x = b.tell(won ? 'routed' : 'repelled', { by: who[0], to: them[0] ?? null, who, place: from, at: c.at, w: 3, why: [e], more: { camp } }), // prettier-ignore
-      dead = [...fell(who, won ? 0.08 : 0.25), ...fell(them, won ? 0.35 : 0.08)];
-    for (const q of dead) this.#tell(L.die(q, 'fight', [x], from));
+      might = k => k * (0.7 + 0.6 * this.chance('fights')),
+      won = might(n) * 1.25 > might(them), // they come armed, and at night
+      fell = [this.some(n * (won ? 0.08 : 0.2), 'fights'), this.some(them * (won ? 0.3 : 0.08), 'fights')],
+      chief = this.#lead(c, e),
+      x = b.tell(won ? 'routed' : 'repelled', { by: lead, to: chief, n, place: from, at: c.at, w: 3, why: [e], more: { camp, fell } }); // prettier-ignore
+    this.#dead(from, fell[0]);
+    this.#dead(camp, fell[1]);
+    if (chief && this.chance('fights') < (won ? 0.4 : 0.08)) this.#tell(L.die(chief, 'fight', [x], from));
+    if (this.chance('fights') < (won ? 0.06 : 0.25)) this.#tell(L.die(lead, 'fight', [x], from));
     this.hearOf(x, from);
     this.#tell(x);
     if (won) this.#gone(c, x, from);
@@ -589,6 +888,8 @@ export class Land {
       b.move(h, to?.id ?? into, x, 'let in');
       b.get(h).trade = 'woodcutter';
     }
+    const last = this.towns().filter(p => p.id !== L.at.village && p.id !== from).sort((p, q) => far(p.at, c.at) - far(q.at, c.at) || id(p.id, q.id))[0]; // prettier-ignore
+    this.#go(c.id, last?.id ?? into, 1e6, 'woodcutter');
     const why = x ?? b.tell('abandoned', { place: c.id, w: 1 });
     b.end(c.id, why);
     delete s.at[c.id];

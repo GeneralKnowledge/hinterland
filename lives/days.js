@@ -5,6 +5,7 @@ import { Book } from '../record/book.js';
 import { Kin } from './kin.js';
 import { choose } from './choose.js';
 import { before } from './before.js';
+import { fold } from '../record/fold.js';
 import { Land } from './land.js';
 
 export const YEAR = 96;
@@ -40,9 +41,7 @@ const WRONG = ['waived', 'squeezed', 'theft', 'spared', 'slighted', 'hushed', 't
 export class Lives {
   // book: a world that is open. Without `rest.lives` in it, sixty are chosen and given what they need to begin.
   constructor(book) {
-    this.b = book;
-    this.kin = new Kin(book);
-    this.#ties = new Map(book.w.ties.map(r => [r.a + ' ' + r.b, r]));
+    this.#take(book);
     this.#mind = new Map();
     this.trips = []; // who went where today, for the picture
     if (!book.w.rest.lives) {
@@ -65,6 +64,8 @@ export class Lives {
       };
       before(this);
     }
+    // Everybody else is counted from now on. Only the family of the sixty keep their names, wherever they live.
+    if (!book.w.made.folded) this.#take((book = new Book(fold(book.w, this.#family()))));
     const old = book.w.rest.lives.sums.begun && !book.w.rest.lives.land; // sixty who were kept before there was a land around them
     this.land = new Land(this);
     if (old || !this.rest.sums.begun) {
@@ -72,6 +73,16 @@ export class Lives {
       this.rest.coin = this.coin();
     }
     for (const k of book.w.knows) this.#mine(k.who).push(k);
+  }
+  #take(book) {
+    this.b = book;
+    this.kin = new Kin(book);
+    this.#ties = new Map(book.w.ties.map(r => [r.a + ' ' + r.b, r]));
+  }
+  #family() {
+    const l = this.people(),
+      up = l.flatMap(p => this.kin.parents(p));
+    return [...new Set([...l, ...up, ...[...l, ...up].flatMap(p => this.kin.children(p))])].filter(p => this.b.is(p)); // prettier-ignore
   }
   #ties;
   #mind;
@@ -202,6 +213,7 @@ export class Lives {
   hurt(p, d) {
     const to = this.victim(d);
     if (!to) return 0.15 + 0.35 * this.temper(p).dutiful;
+    if (to[0] === 's') return this.b.place(p) === to ? 0.5 : 0.15; // a whole place
     const l = to[0] === 'h' ? this.b.members(to) : [to];
     if (l.includes(p) || l.some(q => this.home(q) && this.home(q) === this.home(p))) return 1;
     return Math.max(0.12 + 0.2 * this.temper(p).kind, 0.8 * Math.max(0, ...l.map(q => this.feel(p, q))));
@@ -327,7 +339,8 @@ export class Lives {
       if (!b.is(p)) continue;
       const r = b.get(p),
         age = this.age(p),
-        thin = (this.rest.hungry[this.home(p)] ?? 0) > 5 ? 4 : 1;
+        hungry = this.rest.hungry[this.home(p)] ?? 0,
+        thin = hungry > 30 ? 2.5 : hungry > 12 ? 1.5 : 1; // a missed meal is a missed meal
       if (!r.ill && this.chance('illness') < ((0.2 + (age < 4 || age > 60 ? 0.25 : 0)) / YEAR) * thin) {
         r.ill = b.tell('ill', {
           to: p,
@@ -471,10 +484,13 @@ export class Lives {
       const { trade } = b.get(h),
         n = this.hands(h);
       if (trade === 'fisher' || trade === 'hunter') {
-        this.grow(h, 'meat', Math.round(n * (0.8 + 2.2 * this.chance('catch'))));
+        this.grow(h, 'meat', Math.round(n * (0.8 + 2.2 * this.chance('catch')) * this.#kit(h, n)));
         const over = this.has(h, 'meat') - Math.ceil(this.mouths(h) * 6);
         if (over > 4) this.#trade(h, town, 'meat', over, 1.1);
       } else {
+        // What they make is the town's, which pays them for it.
+        if (trade === 'smith') this.land.make(town, 'tools', this.land.some(n * 0.8, 'made'));
+        else if (WAGE[trade] >= 4) this.land.make(town, 'wares', this.land.some(n * 0.5, 'made'));
         const wage = Math.min(Math.round(n * (WAGE[trade] ?? 3)), this.has(town, 'coin'));
         if (wage > 0) b.take(town, h, 'coin', wage);
       }
@@ -507,7 +523,13 @@ export class Lives {
       this.grow(
         h,
         'grain',
-        Math.round(this.hands(h) * this.land.s.yield * luck * (0.8 + 0.4 * this.chance('harvest'))),
+        Math.round(
+          this.hands(h) *
+            this.land.s.yield *
+            luck *
+            (0.8 + 0.4 * this.chance('harvest')) *
+            this.#kit(h, this.hands(h)),
+        ),
       );
     this.land.harvest(luck);
     for (const p of this.people()) if (this.age(p) > 5) this.hear(p, e);
@@ -1566,8 +1588,7 @@ export class Lives {
     if (b.day % 8 === 0)
       for (const h of rest.homes) {
         if (!b.members(h).length) continue;
-        const over = this.has(h, 'coin') - this.mouths(h) * 14;
-        if (over > 8) b.take(h, town, 'coin', Math.floor(over * 0.22)); // cloth, pots, wood, a new axe
+        this.#buys(h);
         const house = b.w.things.find(
             t => t.kind === 'house' && t.end === null && t.live.some(x => x.until === null && x.who === h),
           ),
@@ -1582,6 +1603,41 @@ export class Lives {
           r.v =
             Math.round(r.v * (r.v < -0.6 ? 0.95 : r.v < 0 ? 0.85 : r.v > 0.6 ? 0.99 : 0.965) * 1000) / 1000 +
             0; // a grudge has to be fed. + 0: a saved world knows no -0
+  }
+
+  // Tools for those who need them for their work: a plough, a rod, an axe. Without, they still bring something home.
+  #kit(h, hands) {
+    return 0.85 + 0.15 * cap(this.has(h, 'tools') / Math.max(1, Math.floor(hands)), 0, 1);
+  }
+  // Every eight days: what is worn out, and what the money is for. All of it comes out of the store of the town, where somebody has made it.
+  #buys(h) {
+    const { b, land } = this,
+      { town } = this.at,
+      { trade } = b.get(h),
+      hands = ['farmer', 'fisher', 'hunter', 'woodcutter'].includes(trade) ? Math.floor(this.hands(h)) : 0,
+      n = b.members(h).length;
+    if (this.has(h, 'tools') && this.chance('worn') < hands / 12) land.wear(h, 'tools', 1);
+    if (this.has(h, 'wares') > n && this.chance('worn') < n / 4) land.wear(h, 'wares', 1);
+    const who = this.#sends(h),
+      food = this.mouths(h) * 10; // money for bread comes first
+    if (!who) return;
+    if (
+      this.has(h, 'tools') < hands &&
+      this.has(h, 'coin') > food + 6 &&
+      this.#trade(town, h, 'tools', 1, 6)
+    ) {
+      const e = b.tell('bought', { by: who, what: 'tools', n: 1, place: town, w: 1, more: { for: trade } });
+      this.hear(who, e);
+      this.trips.push({ who, to: 'gate' });
+    }
+    // Clothes, pots, a better chair: the more somebody has, the more of it goes there.
+    const over = this.has(h, 'coin') - this.mouths(h) * 14,
+      some = Math.min(Math.floor((over * 0.22) / 3), this.has(town, 'wares'));
+    if (over > 8 && some > 0) {
+      this.#trade(town, h, 'wares', some, 3);
+      const more = this.has(h, 'wares') - n * 4;
+      if (more > 0) land.wear(h, 'wares', more); // the old ones are given away or end as rags
+    }
   }
 
   // Small things are forgotten within half a year, larger ones within two, unless they were somebody's own. What is for ever stays.

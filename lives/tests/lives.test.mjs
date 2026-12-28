@@ -46,11 +46,15 @@ test('what the generator knew stays as it was', () => {
   for (const w of WORLDS) {
     const L = live(w, 0),
       now_ = L.b.w;
-    for (const [i, p] of w.people.entries())
+    // Of whoever still has a name; the others are counted, and none of them is lost.
+    assert.equal(L.b.people(), w.people.filter(p => p.dead === null).length);
+    for (const p of L.people()) {
+      const was = w.people.find(x => x.id === p);
       for (const k of ['name', 'born', 'dead', 'father', 'mother', 'homes', 'wed'])
-        assert.deepEqual(now_.people[i][k], p[k]);
-    for (const [i, e] of w.events.entries()) assert.deepEqual(now_.events[i], e);
-    for (const [i, h] of w.households.entries()) assert.deepEqual(now_.households[i].places, h.places);
+        assert.deepEqual(L.b.get(p)[k], was[k]);
+    }
+    const old = new Map(w.events.map(e => [e.id, e]));
+    for (const e of now_.events) if (old.has(e.id)) assert.deepEqual(e, old.get(e.id));
   }
 });
 
@@ -58,7 +62,8 @@ test('two years: food, coin and people add up every day, and the record stays wh
   for (const w of WORLDS) {
     const L = live(w, 0),
       { b } = L;
-    let n = b.people();
+    const n = b.people();
+    let named = 0;
     for (let i = 1; i <= 2 * YEAR; i++) {
       const from = b.w.events.length;
       L.step();
@@ -67,7 +72,10 @@ test('two years: food, coin and people add up every day, and the record stays wh
         of = k => did.filter(e => e.kind === k).length;
       assert.equal(L.food(), s.begun + s.grown + s.given - s.eaten, `food on day ${i}`);
       assert.equal(L.coin(), L.rest.coin, `coin on day ${i}`);
-      assert.equal(b.people(), (n += of('born') - of('died')), `people on day ${i}`);
+      // Those who are only counted are born and die without an event of their own.
+      const { born, died } = L.land.s.lives;
+      assert.equal(b.people(), n + (named += of('born') - of('died')) + born - died, `people on day ${i}`);
+      for (const [k, g] of Object.entries(L.land.s.goods)) assert.equal(L.land.all(k), g.begun + g.made - g.used, `${k} on day ${i}`); // prettier-ignore
       if (i % 12 === 0) assert.deepEqual(check(b.w), [], `day ${i}`);
     }
   }

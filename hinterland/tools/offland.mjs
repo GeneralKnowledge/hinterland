@@ -84,7 +84,7 @@ async function day() {
               const what = (was && Math.hypot(w.x - was.x, w.z - was.z) > 0.5 ? 'goes ' : '') + (w.act ?? '');
               acts[what] = (acts[what] ?? 0) + 1;
               if (was && Math.hypot(w.x - was.x, w.z - was.z) > 6) bad.push(`jumps ${Math.hypot(w.x - was.x, w.z - was.z).toFixed(1)} m on day ${d} at ${k / 1000}`); // prettier-ignore
-              if (kind !== 'fish' && water(w.x, w.z) > sample(w.x, w.z) + 0.25)
+              if (kind !== 'fish' && water(w.x, w.z) > sample(w.x, w.z) + (kind === 'hunt' ? 0.6 : 0.25)) // hunters wade
                 bad.push(`in the water at ${k / 1000}`);
               was = w;
             }

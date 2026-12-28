@@ -342,7 +342,9 @@ export function plan(loners, e, i, date) {
       inside(0.06);
       sit(0.05);
       heave(4);
-      d.go(door, 0.03, { act: 'sweep', yaw: o.yaw + Math.PI });
+      d.go(sacks, 0.06, { act: 'tie', ...pile });
+      d.go(door, 0.02, { act: 'sweep', yaw: o.yaw + Math.PI });
+      sit(0.05, 'whittle');
       d.wait(0.58 + 0.02 * h(4))
         .go(bank, 0, { act: 'sit-ground-idle', yaw: look })
         .wait(0.7);

@@ -82,3 +82,11 @@ test('it is dry in every corner of a drawn cabin', () => {
     assert.ok(at(2.5, 2.5) < 0, 'the yard in its crook is outside');
   }
 });
+
+// Lost in a merge more than once, and then it rains into every house.
+test('the game keeps the map of roofs up to date', async () => {
+  const { readFile } = await import('node:fs/promises'),
+    s = await readFile(new URL('../js/game/walking.js', import.meta.url), 'utf8');
+  assert.match(s, /new Roofs\(stage\)/);
+  assert.match(s, /roofs\.update\(/);
+});

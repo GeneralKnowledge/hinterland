@@ -187,6 +187,7 @@ export function country(g) {
   const crowd = {
     marks(...a) {
       const l = folk().flatMap(p => p.people.marks(...a));
+      l.push(...g.smalls.marks(...a));
       return here(woods) ? l.concat(woods.beasts.marks(...a), woods.wild.marks(...a)) : l;
     },
     struck(...a) {
@@ -197,7 +198,10 @@ export function country(g) {
         if (r) return r;
       }
       const b = here(woods) && (!of || of === woods.beasts) && woods.beasts.struck(...a);
-      const w = !b && here(woods) && (!of || of === woods.wild) && woods.wild.struck(...a);
+      const w =
+        !b &&
+        ((here(woods) && (!of || of === woods.wild) && woods.wild.struck(...a)) ||
+          ((!of || of === g.smalls) && g.smalls.struck(...a)));
       if (w) {
         sound.thud(0.6);
         return { beast: w };
@@ -264,6 +268,7 @@ export function country(g) {
         plants.share(share, v);
         for (const p of peopled) p.amount(v);
         ring.amount(v);
+        if (g.under) g.under.amount = v;
         grove.amount = 0.45 + 0.55 * v;
         grove.near = 25 + 28 * v;
         grove.mid = 90 + 65 * v;
@@ -307,6 +312,7 @@ export function country(g) {
     edge,
     commons: edge.commons, // what a village, a crossroads and a city street have for everybody
     farms,
+    habitats: edge.habitats, // near(kind, x, z, r): where an animal of some kind could live
     arena,
     lands,
     peopled,

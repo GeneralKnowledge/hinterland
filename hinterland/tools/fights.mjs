@@ -89,7 +89,7 @@ for (const kind of kinds) {
           { won } = arena,
           was = new Map();
         let T = 0;
-        while (arena.round === round && !arena.over && T < 120) {
+        while (arena.round === round && !arena.over && !st.out && T < 120) {
           const up = [...people.fray.values()].filter(f => f.mode === 'fight');
           if (!watch && !st.out) {
             const foes = people
@@ -158,7 +158,10 @@ for (const kind of kinds) {
         }
         t.long.push(+T.toFixed(1));
         if (arena.won > won) t.won++;
-        if (!arena.over) arena.world.out(); // neither of them, in two minutes
+        if (!arena.over) {
+          st.out = true; // they are beaten, which the page would only say later; or two minutes are over
+          arena.world.out();
+        }
         while (arena.round === round) g.update(1 / 30);
       }
       Math.random = luck;

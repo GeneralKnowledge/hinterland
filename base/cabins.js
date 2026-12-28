@@ -25,6 +25,7 @@ import {
   wheel,
   rock,
 } from './goods.js';
+import { CARVED } from './whittle.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -487,7 +488,12 @@ export function hunter(b, { g, k = 0 }) {
   horse(Q(-L / 2 - 3.6, -1.2, 1.1));
   hide(Q(L / 2 + 1.2, -3.6, -0.5));
   hide(Q(L / 2 + 3.3, -2.9, -0.8));
-  bench(Q(L * 0.24, F - 0.35));
+  const seat = Q(L * 0.24, F - 0.35),
+    made = ['bear', 'bird', 'cup', 'horse', 'spoon'].filter((_, i) => h(80 + i) < 0.45); // long evenings, and a knife
+  bench(seat);
+  made.forEach((k, i) =>
+    CARVED[k](put(seat, -0.62 + 0.17 * i, 0.44, 0.08 * (h(85 + i) - 0.5), h(90 + i) * 3)),
+  );
   barrel(Q(L / 2 - 0.1, F - 0.5));
   bucket(Q(L / 2 - 0.75, F - 0.75));
   spade(Q(X - 0.85, F - 0.12), 0.1);

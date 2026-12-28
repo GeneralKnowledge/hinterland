@@ -52,7 +52,7 @@ export function mereOf(i, j) {
       if (o === far || o.w < 1) continue;
       const c = o.x,
         d = o.z,
-        y = o.level;
+        y = o.even;
       if (!fits('weald', c, d, r + 260) || where.taken?.(c, d, r + 160)) continue;
       let v = 0;
       for (let q = 0; q < 8; q++)
@@ -120,8 +120,21 @@ export const meresNear = (x, z, d) => {
     }
   return l;
 };
-const far = { d: 1e9, level: 0, w: 0, x: 0, z: 0 },
-  B = { d: 0, level: 0, w: 0, x: 0, z: 0 };
+// A brook goes down by steps: a pool that hardly runs, deepest at its head, and then a short fall into the next. Where the land is
+// nearly flat the same step is long, and is a riffle. even: the slope of it all without the steps, which is what everything people made was laid
+// out by. pool, fall: 0..1, how much of either it is here. cut: how far the water has eaten into the bank on this side, which stands steep there.
+const STEP = 0.62,
+  far = { d: 1e9, level: 0, even: 0, w: 0, x: 0, z: 0, pool: 0, fall: 0, cut: 0 },
+  B = { ...far };
+function steps(y) {
+  const k = Math.floor(y / STEP),
+    f = y / STEP - k,
+    down = smooth(0.92, 1, f);
+  B.even = y;
+  B.level = STEP * (k + 0.14 * Math.min(1, f / 0.92) + 0.86 * down - 0.02);
+  B.pool = smooth(0.3, 0.86, f) * (1 - smooth(0.9, 0.96, f));
+  B.fall = smooth(0.92, 0.94, f) * (1 - smooth(0.985, 1, f));
+}
 function stream(x, z) {
   const s = line(x, z);
   if (s > 0.36 || s < -0.36) return far;
@@ -134,8 +147,9 @@ function stream(x, z) {
   B.d = d;
   B.x = x - (s * gx) / q;
   B.z = z - (s * gz) / q;
-  B.level = roll(B.x, B.z) - 7;
+  steps(roll(B.x, B.z) - 7);
   B.w = 2.3 + 1.3 * noise(B.x / 130, B.z / 130, 17);
+  B.cut = smooth(0.1, 0.26, Math.sign(s) * noise(B.x / 46, B.z / 46, 18)) * (1 - B.fall);
   if (where.inner) {
     const k = where.inner('weald', B.x, B.z);
     if (k <= 0) return far;
@@ -149,7 +163,12 @@ export function brook(x, z) {
   if (b === far) return b;
   const { m, e } = mere(b.x, b.z);
   if (m && e < m.r + 190) {
-    b.level = lerp(m.y, b.level, smooth(m.r, m.r + 190, e));
+    const k = smooth(m.r, m.r + 190, e);
+    b.level = lerp(m.y, b.level, k);
+    b.even = lerp(m.y, b.even, k);
+    b.pool *= k;
+    b.fall *= k;
+    b.cut *= smooth(m.r + 30, m.r + 90, e);
     b.w *= smooth(m.r - 26, m.r - 8, e);
   }
   return b;
@@ -158,7 +177,7 @@ export const bed = line;
 export function raw(x, z) {
   let h = roll(x, z) + 8 * noise(x / 215, z / 215, 13) + 2.2 * noise(x / 63, z / 63, 14);
   const b = brook(x, z);
-  if (b !== far) h = lerp(b.level + 0.75 + 0.02 * b.d, h, smooth(5, 105, b.d));
+  if (b !== far) h = lerp(b.even + 0.75 + 0.02 * b.d, h, smooth(5, 105, b.d));
   const { m, e } = mere(x, z);
   if (m && e < m.r + 190)
     h = lerp(m.y + 0.6 + 0.03 * Math.max(0, e - m.r), h, smooth(m.r + 10, m.r + 190, e));
@@ -779,6 +798,201 @@ const ours = new Map(),
     return v;
   };
 export { mine, gateX, gateZ };
+// ------------------------------------------------------------------ marshes
+// Where water comes down to level ground and finds no way out, a fen: a deep pool or two, shallows between hummocks, and wet ground all round.
+// At most one to a shire. It is looked for last, clear of everything people have made, so nothing else in the shire has moved because of it.
+// { id, x, z, y: its level, r, wide, long, c, s, pools: [{ x, z, r, deep }] }
+const fens = new Map();
+export function fenOf(i, j) {
+  const key = i + ',' + j;
+  let f = fens.get(key);
+  if (f !== undefined) return f;
+  if (fens.size > 2000) fens.clear();
+  f = null;
+  const a = i - I0,
+    b = j - J0,
+    h = q => hash(a * 13 + q, b, 341),
+    was = { ...B };
+  if (mine(i, j) && (h(0) < 0.62 || (a === 0 && b <= 1))) {
+    const o = shire(i, j),
+      r = 44 + 30 * h(1),
+      lake = mereOf(i, j),
+      t = h(2) * 3.14,
+      wide = 0.78 + 0.5 * h(3);
+    let best = 6;
+    for (let k = 0; k < 150; k++) {
+      const x = (i + 0.08 + 0.84 * hash(a * 151 + k, b, 342)) * SIZE,
+        z = (j + 0.08 + 0.84 * hash(a, b * 151 + k, 343)) * SIZE,
+        w = stream(x, z).d;
+      // water has to come from somewhere, but a brook that ran straight through would drain it
+      if (w < r * 1.25 + 14 || w > 128) continue;
+      const free = r * 1.35;
+      if (lake && Math.hypot(lake.x - x, lake.z - z) < lake.r * 1.7 + free + 60) continue;
+      if (o.places.some(p => D(p, { x, z }) < free + 190)) continue;
+      if (o.ruins.some(q => D(q, { x, z }) < free + q.r * 1.6 + 26)) continue;
+      if (!fits('weald', x, z, free + 90) || where.taken?.(x, z, free) || where.crossed?.(x, z, free + 24))
+        continue;
+      let y = 0,
+        low = 1e9,
+        high = -1e9;
+      for (let q = 0; q < 12; q++) {
+        const e = raw(x + Math.cos(q * 0.5236) * (r + 30), z + Math.sin(q * 0.5236) * (r + 30));
+        y += e / 12;
+        low = Math.min(low, e);
+        high = Math.max(high, e);
+      }
+      const v = high - low + 0.25 * Math.max(0, y - raw(x, z)) * -1;
+      if (v >= best) continue;
+      const way = l => l.some(q => Math.hypot(q[0] - x, q[1] - z) < free + 62);
+      if (o.lines.some(l => way(l.way)) || o.ruins.some(q => q.way && way(q.way))) continue;
+      best = v;
+      f = { x, z, y: Math.min(y, low + 1.2) - 0.8 };
+    }
+    if (f) {
+      const pools = [0, 1].map(q => {
+        const e = h(5 + q) * 6.283,
+          g = q ? r * 0.52 : r * 0.2;
+        return { x: f.x + Math.cos(e) * g, z: f.z + Math.sin(e) * g, r: q ? 6 + 4 * h(8) : 12 + 4 * h(9), deep: q ? 0.95 : 1.9 }; // prettier-ignore
+      });
+      f = { id: 'fen ' + key, ...f, r, wide, long: 1 / wide, c: Math.cos(t), s: Math.sin(t), pools };
+    }
+  }
+  Object.assign(B, was);
+  fens.set(key, f);
+  return f;
+}
+export const F = { f: null, e: 1e9 }; // the fen that has a say at a place, and how far out from its middle that is: at its own r it ends
+let fi = NaN,
+  fj = NaN,
+  lately = null;
+export function fen(x, z) {
+  const i = Math.floor(x / SIZE),
+    j = Math.floor(z / SIZE);
+  if (i !== fi || j !== fj) {
+    lately = fenOf(i, j);
+    fi = i;
+    fj = j;
+  }
+  F.f = null;
+  F.e = 1e9;
+  const f = lately;
+  if (!f) return F;
+  const dx = x - f.x,
+    dz = z - f.z,
+    q = 1.35 * f.r + 70;
+  if (dx * dx + dz * dz > q * q) return F;
+  const e = Math.hypot((dx * f.c + dz * f.s) * f.wide, (dz * f.c - dx * f.s) * f.long);
+  F.e = e + smooth(0, f.r * 0.5, e) * (9 * noise(x / 27, z / 27, 344) + 3 * noise(x / 9, z / 9, 345));
+  F.f = f;
+  return F;
+}
+export const fensNear = (x, z, d) => {
+  const l = [];
+  for (let i = Math.floor((x - d) / SIZE); i <= Math.floor((x + d) / SIZE); i++)
+    for (let j = Math.floor((z - d) / SIZE); j <= Math.floor((z + d) / SIZE); j++) {
+      const f = fenOf(i, j);
+      if (f && Math.hypot(f.x - x, f.z - z) < d + f.r) l.push(f);
+    }
+  return l;
+};
+// ------------------------------------------------------------------ worked woods
+// Near a village, a wood that is cut over and over for poles, a third of it at a time: one part cut this winter and full of light and flowers, one
+// half grown, one ready to cut. A low bank with a ditch outside it keeps cattle off the young shoots, and one gap lets a cart in. Like a fen
+// it is looked for last and nothing makes way for it. { id, x, z, r, turn, gate: which way the gap looks, of: the village }
+const copses = new Map(),
+  NOBODY = [];
+export function copsesOf(i, j) {
+  const key = i + ',' + j;
+  let l = copses.get(key);
+  if (l) return l;
+  if (copses.size > 2000) copses.clear();
+  if (!mine(i, j)) {
+    copses.set(key, NOBODY);
+    return NOBODY;
+  }
+  l = [];
+  const o = shire(i, j),
+    was = { ...B },
+    f = fenOf(i, j),
+    lake = mereOf(i, j);
+  o.places.forEach((p, n) => {
+    if (!p.folk) return;
+    const h = (k, q) => hash((i - I0) * 13 + n, (j - J0) * 61 + k, 350 + q),
+      r = 34 + 14 * h(0, 0),
+      all = r + 9;
+    for (let k = 1; k < 60; k++) {
+      const a = h(k, 1) * 6.283,
+        d = 118 + 170 * h(k, 2),
+        x = p.x + Math.cos(a) * d,
+        z = p.z + Math.sin(a) * d;
+      if (Math.min(x - o.X, z - o.Z, o.X + SIZE - x, o.Z + SIZE - z) < all + 8) continue;
+      if (stream(x, z).d < all + 14) continue;
+      // from far off that is only a guess: ask all round it too
+      if ([0, 1, 2, 3, 4, 5, 6, 7].some(q => stream(x + Math.cos(q * 0.785) * r, z + Math.sin(q * 0.785) * r).d < 17)) continue; // prettier-ignore
+      if (lake && Math.hypot(lake.x - x, lake.z - z) < lake.r * 1.7 + all) continue;
+      if (f && Math.hypot(f.x - x, f.z - z) < f.r * 1.4 + all + 10) continue;
+      if (l.some(c => Math.hypot(c.x - x, c.z - z) < c.r + all + 40)) continue;
+      if (o.places.some(q => D(q, { x, z }) < all + 60)) continue;
+      if (p.fields.some(q => Math.hypot(p.x + q.x - x, p.z + q.z - z) < all + Math.hypot(q.w, q.d))) continue;
+      if (o.ruins.some(q => D(q, { x, z }) < all + q.r * 1.6 + 26)) continue;
+      if (!fits('weald', x, z, all + 60) || where.taken?.(x, z, all) || where.crossed?.(x, z, all)) continue;
+      const way = w => w.some((q, m) => m && gap(w[m - 1], q, x, z) < all + 9);
+      if (o.lines.some(q => way(q.way)) || o.ruins.some(q => q.way && way(q.way))) continue;
+      const y = [0, 1, 2, 3, 4, 5].map(q => raw(x + Math.cos(q * 1.047) * r, z + Math.sin(q * 1.047) * r));
+      if (Math.max(...y) - Math.min(...y) > 11) continue;
+      l.push({ id: `copse ${key}:${n}`, x, z, r, turn: h(0, 3) * 6.283, gate: a + 3.1416, of: p.id });
+      break;
+    }
+  });
+  Object.assign(B, was);
+  copses.set(key, l);
+  return l;
+}
+const gap = (a, b, x, z) => {
+  const u = b[0] - a[0],
+    v = b[1] - a[1],
+    t = Math.max(0, Math.min(1, ((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v || 1)));
+  return Math.hypot(a[0] + u * t - x, a[1] + v * t - z);
+};
+// c: the worked wood that has a say here, e: how far out from its middle (its bank stands at its own r), part: 0 just cut, 1 half grown, 2 ready,
+// open: 0..1, how much of a gap there is in the bank in this direction
+export const C = { c: null, e: 1e9, part: 0, open: 0 };
+let ki = NaN,
+  kj = NaN,
+  those = NOBODY;
+export function copse(x, z) {
+  const i = Math.floor(x / SIZE),
+    j = Math.floor(z / SIZE);
+  if (i !== ki || j !== kj) {
+    those = copsesOf(i, j);
+    ki = i;
+    kj = j;
+  }
+  C.c = null;
+  C.e = 1e9;
+  for (const c of those) {
+    const dx = x - c.x,
+      dz = z - c.z,
+      q = c.r + 14;
+    if (dx * dx + dz * dz > q * q) continue;
+    const a = Math.atan2(dz, dx),
+      d = Math.hypot(dx, dz),
+      off = a - c.gate - 6.28318 * Math.round((a - c.gate) / 6.28318);
+    C.c = c;
+    C.e = d + 3.2 * Math.sin(a * 2 + c.turn) + 1.6 * Math.sin(a * 5 + 3 * c.turn);
+    C.part = Math.floor((((a + c.turn) / 6.28318 + 8) % 1) * 3);
+    C.open = smooth(3.4, 1.8, Math.abs(off) * d);
+    return C;
+  }
+  return C;
+}
+export const copsesNear = (x, z, d) => {
+  const l = [];
+  for (let i = Math.floor((x - d) / SIZE); i <= Math.floor((x + d) / SIZE); i++)
+    for (let j = Math.floor((z - d) / SIZE); j <= Math.floor((z + d) / SIZE); j++)
+      for (const c of copsesOf(i, j)) if (Math.hypot(c.x - x, c.z - z) < d + c.r) l.push(c);
+  return l;
+};
 export const shiresNear = (x, z, d) => {
   const l = [];
   for (let i = Math.floor((x - d) / SIZE); i <= Math.floor((x + d) / SIZE); i++)

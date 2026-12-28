@@ -20,6 +20,14 @@ export function taking(g) {
     grasp = 0.2;
     hand = null;
     const { shot, short } = ARMS[st.sword];
+    if (st.savage) {
+      // hands and teeth: nothing that was made is of any use
+      for (const k of ['block', 'swap']) g.shell.offer(k, null);
+      const [o] = g.wild.hands(st).sort((a, b) => a.d - b.d);
+      hand = o ? { kind: 'do', ...o } : null;
+      g.shell.offer('take', o?.label ?? null);
+      return g.shell.offer('make', 'Howl');
+    }
     g.shell.offer('block', shot ? null : 'Block');
     g.shell.offer('swap', st.arms.length > 1 && !g.life.aboard ? short : null);
     if (inside()) return g.shell.offer('take', null);
@@ -84,8 +92,10 @@ export function taking(g) {
     }
     for (const o of [
       ...roads.hands(st),
+      ...g.salvage.hands(st),
       ...cities.filter(here).flatMap(c => c.hands(st)),
       ...craft.hands(st, g.facing()),
+      ...g.traps.hands(st),
       ...errands.hands(st),
       ...g.life.hands(st),
       ...g.village.hands(st),
@@ -95,6 +105,8 @@ export function taking(g) {
         : []),
       ...g.creed.hands(st),
       ...g.yard.hands(st),
+      ...g.wild.hands(st),
+      ...g.bees.hands(st),
     ])
       if (o.d < best) {
         best = o.d;
@@ -105,16 +117,21 @@ export function taking(g) {
       st.bag.wood > 0 &&
         !g.life.aboard &&
         !crowd.hunted &&
-        (craft.dark() > 0.4 && craft.fire(st.x, st.z) > 11
-          ? 'Light a fire'
-          : craft.dark() > 0.4
-            ? null
-            : 'Build'),
+        !g.traps.carve.on &&
+        (craft.dark() <= 0.4
+          ? 'Build'
+          : craft.fire(st.x, st.z) > 11
+            ? 'Light a fire'
+            : g.traps.byFire()
+              ? 'Whittle'
+              : null),
     );
     g.shell.offer('take', hand && (hand.label ?? LABEL[hand.kind]));
   }
-  // What the Build button does: after dark a fire at once, by day whatever there is wood for.
+  // What the Build button does: after dark a fire at once, beside one something for the hands, by day whatever there is wood for.
   function make() {
+    if (st.savage) return g.wild.call();
+    if (craft.dark() > 0.4 && g.traps.byFire()) return g.traps.open();
     const l = craft.plans();
     if (craft.dark() > 0.4) return l[0].why ? g.shell.hint(l[0].why, 4) : l[0].act();
     g.shell.aside(g.plans);

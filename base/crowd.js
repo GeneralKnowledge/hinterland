@@ -6,6 +6,7 @@ import { STUFF, head, locks, hand } from './anatomy.js';
 import { Mover, PART, PARTS, poses } from './moves.js';
 import { Solid, BOARD, moved } from './solid.js';
 import { USES } from './uses.js';
+import { Seated, home } from './seat.js';
 import { Held } from './held.js';
 import { AtWork, holding } from './atwork.js';
 const CLOTH = 0,
@@ -675,7 +676,20 @@ export class Crowd {
             k.mover.hands = (M, a, dt) => {
               const { mover: m } = k;
               k.has = holding(k.p, k.go * 1.35, m.busy > 0 ? '' : m.now, m.busy > 0 ? undefined : m.does);
-              const { eye } = this.stage;
+              const { eye } = this.stage,
+                sits = /^sitting/.test(m.now) ? 'seat' : m.now === 'sit-ground-idle' ? 'ground' : null;
+              if (sits || k.seat) {
+                const q = home(k.p.seat, k, k.p.tall ?? 1);
+                (k.seat ??= new Seated(k.p.id)).pose(
+                  M,
+                  a,
+                  dt,
+                  m.busy > 0 ? null : sits,
+                  q,
+                  () => q?.floor ?? 0,
+                );
+                k.busy.by1 = k.seat.by;
+              }
               k.busy.pose(M, a, dt, k.has, k.p, k, Math.hypot(k.x - eye.x, k.z - eye.z));
             };
             k.mover.second = (M, a, dt, out, o) => k.busy.second(M, a, dt, out, o, k.p, k.mover);

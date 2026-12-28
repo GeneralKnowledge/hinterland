@@ -410,7 +410,7 @@ export class Company {
         continue;
       }
       if (!lead) continue;
-      const x = faith.beliefs.filter(y => faith.group(y) && b.day - faith.group(y).since > YEAR && !faith.group(y).more.wild && !this.bought(lead, faith.head(y)) && faith.mind(y, lead) > 0.6 && (y.rite.rules.length || y.rite.gift) && share(y) >= 0.75 && this.standing(y).hold > 0.7).sort((y, z) => share(z) - share(y))[0]; // prettier-ignore
+      const x = faith.beliefs.filter(y => faith.group(y) && b.day - faith.group(y).since > YEAR && !faith.group(y).more.wild && !this.bought(lead, faith.head(y)) && faith.mind(y, lead) > 0.6 && (y.rite.rules.length || y.rite.gift) && share(y) >= 0.65 && this.standing(y).hold > 0.65).sort((y, z) => share(z) - share(y))[0]; // prettier-ignore
       if (!x) continue;
       const g = faith.group(x),
         e = b.tell('ruled', { by: lead, to: faith.head(x), place, what: g.id, n: Math.round(share(x) * here.length), why: [g.why], w: 3, more: { of: here.length } }); // prettier-ignore

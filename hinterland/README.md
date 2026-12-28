@@ -224,6 +224,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 - `js/watch/found.js` holds stories that happened by themselves, each in a world of its own: a seed and a choice of events, no more. `js/watch/tales.js` plays one,
   day by day, in the words of the world's own record; an event that is not there ends it. `tools/seek-stories.mjs` finds them, by living through many worlds
   with nobody in them. After any change to the rules run `node hinterland/tools/seek-stories.mjs check`: other rules make other worlds.
+- `js/hire.js` is one of those kinds: ask a farmer in the field for work, cut eight rows, and eat with them. The tent is in `js/craft.js`: `st.tent`
+  is 1 while it is on the back, and it stands in the ledger like anything else that was built. `st.pack` says what `base/fight.js` draws there.
 - `js/life.js` is who one is. A kind of life is a class with the parts listed at its top; `js/life/fisher.js` is the one to copy. Beginning one lives through up to 24 worlds
   (`js/life/seek.js`) and takes the one whose trade, robberies and hunger make the best story for it. A life uses what is really there: the driver, the cart, the store.
 - `base/ledger.js` (`st.book`) is what never gets forgotten: deeds, felled trees, buildings, a summary of each square of country.

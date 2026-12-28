@@ -146,7 +146,7 @@ if (look) {
     last = '[0:v]',
     at = length(list[0]);
   list.slice(1).forEach((s, i) => {
-    const d = cut.fade?.[s.name] ?? 1 / fps;
+    const d = Math.round((cut.fade?.[s.name] ?? 1 / fps) * fps) / fps;
     chain += `${last}[${i + 1}:v]xfade=transition=${cut.how?.[s.name] ?? 'fade'}:duration=${d}:offset=${(at - d).toFixed(4)}[v${i}];`;
     last = `[v${i}]`;
     at += length(s) - d;

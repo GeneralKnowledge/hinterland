@@ -11,4 +11,18 @@ export const FILMS = [
     long: '1 min 12 s',
     load: () => import('../film/lads.js'),
   },
+  {
+    id: 'traveler',
+    title: 'The Traveler',
+    line: 'One man on foot, for a day and a night.',
+    long: '1 min 21 s',
+    load: () => import('../film/traveler.js'),
+  },
+  {
+    id: 'wolfmen',
+    title: 'The Wolfmen',
+    line: 'A fire in the deep wood, those who dance round it, and a bear.',
+    long: '1 min 44 s',
+    load: () => import('../film/wolfmen.js'),
+  },
 ];

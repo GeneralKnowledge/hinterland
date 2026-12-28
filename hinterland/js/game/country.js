@@ -48,6 +48,7 @@ export function country(g) {
     lift = () => (g.flight?.on ? g.flight.lift : 0);
 
   // Each land, and whether anybody is near enough for it to be awake.
+  const high = CITIES.map(c => sample(c.x, c.z));
   const near = new Map([
     [
       old,
@@ -70,7 +71,9 @@ export function country(g) {
     ],
     ...cities.map((c, i) => [
       c,
-      () => Math.hypot(eye.x - CITIES[i].x, eye.z - CITIES[i].z) < (i ? 1500 : 3400) + 2 * lift(),
+      () =>
+        Math.hypot(eye.x - CITIES[i].x, eye.z - CITIES[i].z) <
+        (i ? 1500 : 3400) + 2 * Math.max(lift(), eye.y - high[i] - 60), // from a mountain it is seen from further off
     ]),
     [roads, () => lift() < LOW],
     [edge, () => lift() < 700],

@@ -81,6 +81,7 @@ test('grain that is put away is missing in the town, and is there again when the
 });
 test('the same person decides otherwise when they have eaten', () => {
   const { F, p, o } = pair(world(4), 'grain', 12, { why: 'price' });
+  F.watched = () => 0.4; // whether that world has a hungry guard today is another matter
   p.care = 0.4;
   p.bread = 0;
   assert.equal(F.decide(p, o, true).does, 'take');
@@ -110,4 +111,53 @@ test('what is stolen turns up in the shed of whoever stole it, and goes back', (
   assert.equal(q.coin, had + 20);
   assert.equal(ask.how, 'you');
   assert.ok(p.gone);
+});
+test('what somebody does with an animal they have found, or could sell, follows from how they are', () => {
+  const t = world(2, 10),
+    F = t.needs.people,
+    N = 'vale:oxlow',
+    [p] = F.at(N),
+    is = (coin, care) => Object.assign(p, { coin, care });
+  F.watched = () => 0.4;
+  assert.equal(F.finds(is(50, 0.8), N), 'home');
+  assert.equal(F.finds(is(1, 0.2), N), 'ransom');
+  assert.equal(F.finds(is(1, 0.2), N, { friend: 1 }), 'home', 'not from a friend');
+  assert.ok(F.sells(is(1, 0.4)));
+  assert.ok(!F.sells(is(1 + 20, 0.4)), 'nobody sells twice who has been paid');
+  assert.ok(!F.sells(is(50, 0.1)), 'and nobody who is not in want');
+  const lonely = [];
+  for (let i = 0; i < 40; i++) lonely.push(F.finds(F.join(N, { coin: 50, care: 0.9 }), N, { pet: true }));
+  const n = lonely.filter(d => d === 'keep').length;
+  assert.ok(n > 4 && n < 28, `${n} of 40 keep a cat that is not theirs`);
+});
+test('several things may say what a place makes, and what they say is added up', () => {
+  const t = world(2, 5),
+    { needs } = t,
+    N = 'vale:oxlow',
+    days = (f, g) => {
+      needs.from('one', f);
+      needs.from('two', g);
+      for (let d = 0; d < 30; d++) t.advance(Math.floor(t.needs.day) + 1);
+      return needs.price(N, 'milk');
+    },
+    little = days(
+      () => ({ milk: 0 }),
+      () => ({ milk: 0 }),
+    ),
+    plenty = days(
+      () => ({ milk: 20 }),
+      () => ({ milk: 20, stone: 3 }),
+    );
+  assert.ok(plenty < little, `${plenty} with cows, ${little} without`);
+  assert.equal(wrong(needs.s), null);
+});
+test('a lost animal is asked for until its time is over, and saved like the rest', () => {
+  const t = world(2, 10),
+    [p] = t.needs.people.at('vale:oxlow'),
+    a = t.needs.raise('vale:oxlow', 'stray', 7, { animal: 'x', beast: 'goat', pay: 4, seen: {} }, p);
+  t.advance(14);
+  assert.ok(!a.over);
+  t.advance(20);
+  assert.equal(a.how, 'late');
+  assert.equal(wrong(t.needs.s), null);
 });

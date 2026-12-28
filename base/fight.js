@@ -1,5 +1,6 @@
 // Fighting, for the one who is playing: striking, shooting and warding off with whatever is in the hand (arms.js), being hurt, being knocked out and waking up later. There is no dying and no
 // starting again: whoever falls wakes where they fell, or near it, some hours later and poorer. What it does to the world is the world's business (world.js).
+import { arm as armTo, second, curl, add, mix } from './grips.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { smooth } from './random.js';
 import { Flame } from './flame.js';
@@ -10,6 +11,8 @@ import { Arrows } from './arrows.js';
 import { Solid, sweep, aimed, raised, BEFORE } from './solid.js';
 import { LANDS } from './moves.js';
 import { through as reaches, rings } from './brawl.js';
+// the arms of traveller.js, as grips.js wants them
+const REACH = { upper: 0.27, fore: 0.25, palm: 0.072 };
 const TIME = 0.55,
   PARRY = 0.35, // how long after raising a guard a blow is turned aside altogether
   // how high a movement is aimed, when it is not the chest
@@ -43,6 +46,7 @@ export class Fight {
       hit: true,
       sore: 0,
     });
+    this.second = (S, put) => this.#second(S, put);
     st.hp ??= 1;
     st.sword ??= 0;
     st.wear ??= 0;
@@ -144,7 +148,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     return new Solid({ caps, blade, shield, guard: this.one.grip?.guard ?? 0 });
   }
   get arm() {
-    return ARMS[this.st.sword];
+    return this.wild ?? ARMS[this.st.sword]; // wild: JAWS (arms.js), for as long as somebody lives like an animal
   }
   get shielded() {
     return !!this.st.shield && !this.arm.both;
@@ -153,14 +157,19 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
   // meant when they are looked straight at. Needs people.marks().
   #meant() {
     const { st, one } = this,
-      { reach } = this.arm;
+      { reach, leap = 1.7 } = this.arm;
     let best = null,
       least = 1e9;
-    for (const m of this.people.marks?.(st, reach + 1.7) ?? []) {
+    for (const m of this.people.marks?.(st, reach + leap) ?? []) {
       const d = Math.hypot(m.x - st.x, m.z - st.z),
         to = Math.atan2(st.x - m.x, st.z - m.z),
         a = Math.min(Math.abs(wrap(to - st.yaw)), st.first ? 9 : Math.abs(wrap(to - one.yaw)));
-      if (m.foe ? d > reach + 1.6 || (a > 1.25 && d > 2.2) : d > reach + 0.5 || a > 0.6) continue;
+      if (
+        m.foe || m.prey
+          ? d > reach + leap - 0.1 || (a > 1.25 && d > 2.2)
+          : d > reach + (this.arm.leap ?? 0.5) || a > 0.6
+      )
+        continue;
       const k = d + a * 1.3 + (m.foe ? 0 : 3) + (m.low ? 3 : 0);
       if (k < least) {
         least = k;
@@ -746,7 +755,10 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       if (this.t < this.lands + 0.12)
         one.aim = {
           yaw: s ? Math.atan2(st.x - s.x, st.z - s.z) : this.way,
-          go: this.mark && left > 0 && gap > 0.1 ? Math.min(7, gap / Math.max(0.06, left)) : 0,
+          go:
+            this.mark && left > 0 && gap > 0.1
+              ? Math.min(this.arm.leap ? 11 : 7, gap / Math.max(0.06, left))
+              : 0,
         };
     } else if (people.hunted) {
       let near = 5;
@@ -787,6 +799,9 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       { shot } = this.arm,
       seen = !!(st.sword && right && one.mesh.visible),
       form = shape(st.sword);
+    one.grips = this.arm.other ? this.second : null;
+    if (one.grips) one.closed ??= [];
+    else if (one.closed) one.closed[0] = undefined;
     mesh.visible = seen;
     if (form && form !== mesh.geometry) {
       mesh.geometry = form;
@@ -814,24 +829,8 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       guard = this.shielded ? 0 : (one.grip?.guard ?? 0);
     Object.assign(at, { x: h[0] + fa[0] * 0.05, y: h[1] + fa[1] * 0.05, z: h[2] + fa[2] * 0.05 });
     if (st.sword !== AXE) {
-      const pole = st.sword === SPEAR,
-        // at rest: a blade hangs forward and down, a spear stands beside its owner, and lies level when they run
-        w = H?.w > 0 ? 1 - H.w : 1,
-        run = one.fast * one.go,
-        low = pole ? (one.wary ? 0.35 : 0.98 - 0.86 * run) : -0.35,
-        on = pole ? (one.wary ? 0.94 : 0.12 + 0.88 * run) : 1;
-      if (H) v.set(F[0] * on * w, low * w, F[2] * on * w);
-      else
-        v.set(
-          fa[0] * 0.6 * k + F[0] * (1 - 0.4 * k),
-          fa[1] * k * 0.6 - 0.35 * (1 - k) + 0.25 * k,
-          fa[2] * 0.6 * k + F[2] * (1 - 0.4 * k),
-        );
-      if (H?.w > 0) v.addScaledVector(this.a.set(...H.along), H.w);
-      // held across in front of its owner
-      if (guard > 0.01)
-        v.normalize().lerp(this.a.set(-R[0] * 0.75 + F[0] * 0.2, 0.62, -R[2] * 0.75 + F[2] * 0.2), guard);
-      mesh.quaternion.setFromUnitVectors(this.y, v.normalize());
+      this.#points(J, fa);
+      mesh.quaternion.setFromUnitVectors(this.y, v);
       return;
     }
     // the axe is held up and out to the side, like a torch, with its edge turned outwards, and comes down edge first
@@ -861,6 +860,59 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       1,
       1 + w * 0.8,
     );
+  }
+  // Which way a blade or a spear points, into v. J: the body as it stands; fa: which way the right forearm goes.
+  #points({ F, R, hand: H }, fa) {
+    const { st, one, v } = this,
+      k = this.t < this.time ? 1 : 0,
+      guard = this.shielded ? 0 : (one.grip?.guard ?? 0);
+    const pole = st.sword === SPEAR,
+      // at rest: a blade hangs forward and down, a spear stands beside its owner, and lies level when they run
+      w = H?.w > 0 ? 1 - H.w : 1,
+      run = one.fast * one.go,
+      low = pole ? (one.wary ? 0.35 : 0.98 - 0.86 * run) : -0.35,
+      on = pole ? (one.wary ? 0.94 : 0.12 + 0.88 * run) : 1;
+    if (H) v.set(F[0] * on * w, low * w, F[2] * on * w);
+    else
+      v.set(
+        fa[0] * 0.6 * k + F[0] * (1 - 0.4 * k),
+        fa[1] * k * 0.6 - 0.35 * (1 - k) + 0.25 * k,
+        fa[2] * 0.6 * k + F[2] * (1 - 0.4 * k),
+      );
+    if (H?.w > 0) v.addScaledVector(this.a.set(...H.along), H.w);
+    // held across in front of its owner
+    if (guard > 0.01)
+      v.normalize().lerp(this.a.set(-R[0] * 0.75 + F[0] * 0.2, 0.62, -R[2] * 0.75 + F[2] * 0.2), guard);
+    return v.normalize();
+  }
+  // The left hand on what takes both, while there is something to do with it. The weapon goes where the right hand and the blow take it; the left hand
+  // follows, and lets go of what it cannot reach. S, put: see `grips` in traveller.js.
+  #second(S, put) {
+    const { st, one, arm } = this,
+      [sh, , h, tip] = S.arms[0],
+      [, , H, , fa] = S.arms[1],
+      busy = !st.out && !this.rolls && (this.t < this.time || one.wary || (one.grip?.guard ?? 0) > 0.1);
+    this.#points(S, fa);
+    const way = this.v.toArray(),
+      body = { ...REACH, right: S.cr, up: [0, 1, 0], ahead: S.cf },
+      // between blows it is held where both can have it; in a blow it goes its own way
+      still = busy && this.t >= this.time,
+      by = (this.by ??= [0, 0, 0]),
+      at = add(add(H, fa, 0.05), by),
+      left = q => second(q, way, arm.other, 0.016, mix(h, tip, 0.55), sh, body, this.holds2, this.on2);
+    let g = left(at);
+    for (let i = 0; i < 3; i++) by[i] += ((still ? by[i] + g.off[i] : 0) - by[i]) * 0.2;
+    if (Math.hypot(...by) > 0.004) {
+      const r = armTo(S.arms[1][0], 1, { at, way, r: 0.016, either: true }, body, this.holds1);
+      this.holds1 = r;
+      put(1, r, Math.min(1, Math.hypot(...by) / 0.05));
+      g = left(add(S.arms[1][2], S.arms[1][4], 0.05));
+    }
+    const k = busy ? Math.max(0, Math.min(1, (0.13 - g.miss) / 0.08)) : 0;
+    this.holds2 = g;
+    this.on2 = (this.on2 ?? 0) + (k - (this.on2 ?? 0)) * 0.22;
+    if (this.on2 > 0.01) put(0, g, this.on2);
+    one.closed[0] = this.on2 > 0.4 ? curl(0.016) : undefined;
   }
   // Turns a mesh so that its y lies along v and its x as near to X as it can.
   #turn(mesh, v, X) {

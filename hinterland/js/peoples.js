@@ -492,6 +492,7 @@ export class Forest extends Part {
       h: (x, z) => sample(x, z),
       trunks: (x, z, r) => grove.around(x, z, r).map(e => e.d),
       dark: () => smooth(0.02, -0.12, stage.sky.sun.y),
+      season: () => Math.floor((g.date() % YEAR) / (YEAR / 4)),
       home(i, j) {
         // where there is grass, and nobody lives
         if (hash(i, j, 951) > 0.6) return null;
@@ -509,6 +510,7 @@ export class Forest extends Part {
         return null;
       },
     });
+    this.beasts.onCry = (what, b) => this.wild.hear(what, b);
     this.wild = new Wilds({ __proto__: g, stage }, this.homes);
     this.birds = new Birds(stage, {
       max: TOUCH ? 90 : 140,

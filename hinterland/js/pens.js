@@ -1,0 +1,93 @@
+// Animals in the pens beside a homestead (homesteads.js) and in the stalls of a stable, where there is one. To keeping.js such a pen is a village of
+// one house: whose animals they are, what was bought, stolen or brought, and what those people think of whoever did it, all go the same way.
+//
+// Saved is only a pen where something has happened: st.book.yard.pens, { id: { coin, you, lost, got } }.
+import { own } from 'base/herds.js';
+
+const FARM = [['cow'], ['cow', 'cow'], ['goat', 'goat'], ['goat', 'goat', 'goat'], ['sheep', 'sheep', 'sheep'], ['pig', 'pig'], ['pig', 'pig', 'pig'], ['donkey'], ['ox', 'ox']], // prettier-ignore
+  STALL = [['donkey'], ['donkey'], ['donkey'], ['ox'], ['goat'], ['cow']],
+  HENS = 3;
+
+export class Pens {
+  constructor(g) {
+    this.g = g;
+    this.known = new Map();
+    this.from = null;
+  }
+  // The world as base/herds.js wants one, with a place in it for every pen.
+  #world() {
+    const { g } = this,
+      places = {},
+      { yard } = g.st.book;
+    return (this.world = {
+      s: { places },
+      set: { places: {} },
+      kept: {},
+      get day() {
+        return Math.floor(g.date());
+      },
+      get year() {
+        return Math.floor(g.date() / 96);
+      },
+      def: () => null,
+      at: () => [],
+      keeper: id => ({ id: null, name: this.world.set.places[id].name, many: id.startsWith('farm') }), // a whole family
+      you: id => places[id]?.you ?? 0,
+      wrong: (id, n) => {
+        if (places[id]) places[id].you = Math.max(-1, Math.min(1, (places[id].you ?? 0) + n));
+      },
+      yard,
+    });
+  }
+  // [{ land, key, h }], like the villages in keeping.js. Those within r of the traveller.
+  places(r = 420) {
+    const { g } = this,
+      { st } = g,
+      yard = (st.book.yard ??= {});
+    // another game was loaded: what is remembered belongs to the last one
+    if (!this.world || this.world.yard !== yard) {
+      this.known.clear();
+      st.book.yard = yard;
+      this.#world();
+    }
+    const l = [];
+    for (const [land, pens, may] of [
+      ['farm', g.farms?.pens?.(), FARM],
+      ['stable', g.stables?.pens?.(), STALL],
+    ])
+      for (const p of pens ?? []) {
+        if (Math.hypot(p.x - st.x, p.z - st.z) > r) continue;
+        const id = `${land} ${p.id}`,
+          name = p.owner?.name ?? p.name;
+        let e = this.known.get(id);
+        if (e && e.name !== name) e = null; // others live there now, with animals of their own
+        if (!e) this.known.set(id, (e = this.#pen(id, name, p, may, land)));
+        l.push({ land, key: id, h: e.h });
+      }
+    return l;
+  }
+  #pen(id, name, p, may, land) {
+    const { world } = this,
+      who = `${id} ${name}`,
+      kinds = [...may[Math.floor(own(who, 61) * may.length)]];
+    if (land === 'farm' && own(who, 62) < 0.6) kinds.push(...Array(HENS).fill('hen'));
+    world.set.places[id] = {
+      name,
+      keeps: kinds.map((kind, i) => ({ id: `0.${kind}.${i}`, kind, house: 0 })),
+    };
+    world.s.places[id] = { ...world.yard.pens?.[who], houses: 1, folk: id };
+    world.s.places[id].coin ??= Math.round(10 + 50 * own(who, 63));
+    return {
+      name,
+      who,
+      h: { id, x: p.x, z: p.z, world, spots: [], fields: [], pen: p, plots: [{ x: 0, z: 0, r: Math.max(p.w, p.d) / 2, yaw: p.yaw, w: p.w, d: p.d, seed: own(who, 64) }] }, // prettier-ignore
+    };
+  }
+  // Something has happened in one of them.
+  keep(id) {
+    const e = this.known.get(id);
+    if (!e) return;
+    const { coin, you, lost, got } = this.world.s.places[id];
+    this.world.yard.pens = { ...this.world.yard.pens, [e.who]: { coin, you, lost, got } };
+  }
+}

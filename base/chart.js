@@ -220,6 +220,21 @@ export class Chart {
       true,
     );
   }
+  // A controller's right stick moves the land under a ring in the middle; let go, and what is in the ring is chosen.
+  stick(x, y) {
+    if (x || y) {
+      this.goal = null;
+      this.at.x += x * 13 * this.s;
+      this.at.z += y * 13 * this.s;
+      this.dirty = this.steered = true;
+      if (!this.card.hidden) this.pick(null);
+      this.el.classList.add('steer');
+    } else if (this.steered) {
+      this.steered = false;
+      this.#tap(innerWidth / 2, innerHeight / 2);
+      this.card.querySelector('button')?.focus({ focusVisible: true });
+    }
+  }
   #tap(X, Y) {
     const x = this.at.x + (X - innerWidth / 2) * this.s,
       z = this.at.z + (Y - innerHeight / 2) * this.s;

@@ -239,7 +239,7 @@ const UP = ':is(*,#_#_)', // outweighs what PAGE says
 .vellum #title #test0${UP}{order:9}
 .vellum #menu #report{font-size:15px;opacity:.8;margin-top:12px}
 .vellum :is(#title,#menu) button>small{font-weight:400;margin:1px 0 0}
-.vellum #extras .row{display:flex;flex-wrap:wrap;gap:0 34px;margin:0}
+.vellum #extras .row{display:flex;flex-wrap:wrap;gap:0 52px;margin:0}
 .vellum #extras button${UP}{font-size:19px}
 .vellum #extras summary{box-shadow:none;padding:0;font:600 20px/1.2 var(--text)}
 .vellum #extras summary:focus-visible,.vellum.pad summary:focus{outline:2px solid var(--ink)}
@@ -292,7 +292,7 @@ const UP = ':is(*,#_#_)', // outweighs what PAGE says
 .vellum .sketch canvas{width:min(100%,calc(100dvh - 420px));border-radius:3px 6px 4px 7px;box-shadow:0 0 0 1.5px var(--ink)}
 .vellum .sketch .say b{color:var(--red);font-weight:600}
 .vellum .sketch .say{min-height:2.7em}
-.vellum .sketch .row{gap:0 32px}
+.vellum .sketch .row{gap:0 50px}
 
 /* Looking on. */
 .vellum #watch{color:#f6ead0}

@@ -205,9 +205,11 @@ export class Shell {
       },
       pause: () => this.pause(),
       back: () => {
-        if (this.sheet?.back) this.sheet.back();
+        const s = this.sheet;
+        if (s?.back ?? s?.onShut) (s.back ?? s.onShut).call(s);
         else if (this.sheet || !$('menu').hidden) this.play();
       },
+      stick: (x, y) => !!this.sheet?.stick && (this.sheet.stick(x, y), true),
       onFirst: () => {
         if (!padHow) return;
         $('keys').textContent = this.how = padHow;

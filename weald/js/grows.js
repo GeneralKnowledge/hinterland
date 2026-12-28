@@ -1,9 +1,9 @@
 // What grows where: oak on the heavy ground, beech where it is dry, fir up the hills, birch wherever there has been light.
-import { KINDS as ANY, Grove } from 'base/trees.js';
+import { KINDS as ANY, POLLARD, COPPICE, Grove } from 'base/trees.js';
 import { Cover, blades, fronds, bush, FINE, BROAD } from 'base/plants.js';
 import { noise, hash, smooth } from 'base/random.js';
-import { sample, out, elder, eldest, OLD } from './land.js';
-import { brook } from './shire.js';
+import { sample, out, elder, eldest, road, field, OLD } from './land.js';
+import { brook, meresNear, fensNear, copse, copsesNear, shiresNear } from './shire.js';
 
 const [oak, beech, fir] = ANY;
 export const KINDS = [
@@ -44,7 +44,11 @@ export const KINDS = [
     tint: [0x2a3f14, 0x9aa94a],
     bark: [3.2, 3.6, 3.7],
   },
+  { ...POLLARD, bark: [0.8, 0.8, 0.76] },
+  { ...COPPICE, bark: [0.95, 0.82, 0.7] },
 ];
+const POLL = 4,
+  STOOL = 5;
 const patch = (x, z) => [noise(x / 620, z / 620, 61), noise(x / 540, z / 540, 62)];
 export const deepness = (x, z) => {
   const [p, q] = patch(x, z);
@@ -54,12 +58,50 @@ export const oaks = (x, z) => {
   const [p, q] = patch(x, z);
   return p < -0.12 && q < 0.1;
 };
+// Whether anybody lives near enough to have cut the trees here for years.
+const about = new Map();
+function lived(x, z) {
+  const i = Math.floor(x / 64),
+    j = Math.floor(z / 64),
+    key = i + ',' + j;
+  let v = about.get(key);
+  if (v === undefined) {
+    if (about.size > 5000) about.clear();
+    const X = (i + 0.5) * 64,
+      Z = (j + 0.5) * 64;
+    v = shiresNear(X, Z, 420).some(o => o.places.some(p => p.folk && Math.hypot(p.x - X, p.z - Z) < 420));
+    about.set(key, v);
+  }
+  return v;
+}
+// Pollards: cut above the reach of cattle, again and again, for poles and fodder. They stand along lanes, round fields and on wood banks.
+export function pollard(x, z, b) {
+  const size = 0.82 + 0.4 * b,
+    r = road(x, z);
+  if (r < 3) return 0;
+  if (r < 7.4) return b < 0.62 && noise(x / 70, z / 70, 66) > -0.22 && lived(x, z) ? size : 0;
+  const f = field(x, z);
+  return f > 1.6 && f < 6.2 && b < 0.42 ? size : 0;
+}
+// In a worked wood: poles from old stools, all of one age in each part, and a few oaks left to grow tall over them.
+function worked(x, z, y, a, b) {
+  const { c, e, part, open } = copse(x, z);
+  if (!c || e > c.r + 5) return undefined;
+  if (open > 0.05 || e > c.r + 1.6) return null;
+  if (e > c.r - 1.6) return b < 0.5 ? { kind: POLL, size: 0.8 + 0.5 * b, y: y - 0.2 } : null;
+  if (a < 0.07) return { kind: 0, size: 0.8 + 0.3 * b, y: y - 0.28 };
+  return part && a < 0.9 ? { kind: STOOL, size: [0, 0.55, 1][part] * (0.86 + 0.28 * b), y: y - 0.1 } : null;
+}
 export function plant(x, z, a, b) {
   const old = elder(x, z);
   if (old && old.d < 17 && stands(old)) return null;
   const y = sample(x, z),
     wood = out.hue;
   if (out.rock > 0.05 || out.rock < -0.3) return null;
+  const w = worked(x, z, y, a, b);
+  if (w !== undefined) return w;
+  const cut = out.rock > -0.05 && pollard(x, z, b);
+  if (cut) return { kind: POLL, size: cut, y: y - 0.2 };
   const bd = brook(x, z).d,
     [p, q] = patch(x, z),
     clump = 0.72 + 0.4 * noise(x / 37, z / 37, 63);
@@ -87,6 +129,11 @@ export function elders(x, z, size) {
     }
   return l;
 }
+// Whether a square of 8 m, by its middle, lies in the part of a worked wood that was cut last.
+const cutOver = (x, z) => {
+  const { c, e, part } = copse(x, z);
+  return !!c && e < c.r - 2 && part === 0;
+};
 export function growing(stage) {
   const g = o => new Cover(stage, o),
     light =
@@ -109,6 +156,16 @@ export function growing(stage) {
       grows: light,
       tell: 0.3,
     }),
+    reeds: g({
+      geometry: blades({ n: 9, w: 0.035, lean: 0.25, r: 0.4, joints: 2, seed: 0.13 }),
+      cell: 8,
+      per: 170,
+      reach: [0, 0, 60, 88],
+      size: [1.1, 2.6, 0.8, -0.2],
+      only: (x, z) => fensNear(x, z, 95).length + meresNear(x, z, 95).length > 0,
+      grows:
+        'want=smoothstep(.03,.12,wet)*(1.-smoothstep(.42,.62,wet))*smoothstep(.36,.50,m.y*.45+textureLod(tN,W/60.,0.).x*.55)*.95;tint=.35;',
+    }), // with their feet wet, in stands with open water between them
     flowers: g({
       geometry: blades({ n: 5, w: 0.018, lean: 0.4, r: 0.55, joints: 2, seed: 0.41, head: 0.075 }),
       cell: 8,
@@ -120,6 +177,20 @@ export function growing(stage) {
       petal:
         'if(vU.x+vU.y<.01&&h>.9||h>1.05){alb=vC.x<.2?vec3(.75,.72,.62):vC.x<.5?vec3(.62,.42,.05):vC.x<.8?vec3(.22,.20,.62):vec3(.62,.10,.13);}else alb=mix(vec3(.03,.06,.012),vec3(.09,.16,.03),h);',
     }), // under the trees they are all blue
+    // where a wood has just been cut the light wakes what was waiting: windflowers and primroses first, then blue all over
+    spring: g({
+      geometry: blades({ n: 6, w: 0.02, lean: 0.4, r: 0.6, joints: 1, seed: 0.47, head: 0.095 }),
+      cell: 8,
+      per: 120,
+      reach: [0, 0, 34, 48],
+      size: [0.42, 0.78, 1, -0.02],
+      only: (x, z) => copsesNear(x, z, 55).length > 0,
+      wants: cutOver,
+      grows:
+        'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.02,.15,rock+wet))*smoothstep(.30,.52,m.y*.6+textureLod(tN,W/70.,0.).x*.45);tint=smoothstep(.40,.58,textureLod(tN,W/44.,0.).y*.8+m2.x*.2);',
+      petal:
+        'if(vU.x+vU.y<.01&&h>.9||h>1.05){alb=vC.x>.5?vec3(.17,.19,.62):vC.x>.2?vec3(.74,.68,.24):vec3(.76,.76,.72);}else alb=mix(vec3(.03,.06,.012),vec3(.09,.17,.03),h);',
+    }),
     ferns: g({
       geometry: fronds({ n: 8, w: 0.46, arch: 1 }),
       cell: 8,

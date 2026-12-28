@@ -21,6 +21,8 @@ import { sample, out, water, linkRoad, linkWays } from './map.js';
 import { loneNear } from './lone.js';
 import { Loners } from './loners.js';
 import { Lads } from './lads.js';
+import { Habitats } from './habitats.js';
+import { OverWater } from './overwater.js';
 
 // ------------------------------------------------------------------ every road there is, whoever's land it runs through
 const valeRows = setting.roads.flatMap(r => {
@@ -164,7 +166,7 @@ const LISTS = {
   }),
   waste: bare({ outcrop: 3, pebbles: 7, rock1: 5, rock2: 5, rock3: 4, drybush: 4, deadwood: 2, bones: 1 }), // nobody has dropped anything in the old desert
 };
-const settled = (x, z, r) =>
+export const settled = (x, z, r) =>
   [...realmsNear(x, z, r), ...shiresNear(x, z, r)].some(
     o =>
       o.places.some(p => Math.hypot(p.x - x, p.z - z) < r) ||
@@ -235,6 +237,12 @@ export class Outskirts extends Part {
     this.villages = homes;
     this.homes = new Homes(stage, { homes: [], sample, road });
     this.things = new Litter(stage, this.homes.mat);
+    this.habitats = new Habitats(stage, this.homes.mat, {
+      road,
+      busy: (x, z) =>
+        Math.hypot(x - RING.x, z - RING.z) < RING.flat + 18 || settled(x, z, 46) || nobody.test(x, z),
+    });
+    this.over = new OverWater(stage, this.habitats);
     this.lone = new Map();
     this.yards = new Map();
     this.looking = 0;
@@ -319,6 +327,7 @@ export class Outskirts extends Part {
   tend(dt, all) {
     const { eye, lone, homes, yards } = this;
     this.things.update(all);
+    this.habitats.update(all);
     if ((this.looking -= dt) > 0 && !all) return;
     this.looking = 0.4;
     let left = all ? 99 : 1;
@@ -351,7 +360,7 @@ export class Outskirts extends Part {
     }
   }
   around(x, z, r) {
-    const l = this.things.around(x, z, r).concat(this.homes.around(x, z, r));
+    const l = this.things.around(x, z, r).concat(this.habitats.around(x, z, r), this.homes.around(x, z, r));
     for (const b of this.boats)
       if (b.at.y > -900 && !(b.own && this.g.life.aboard) && Math.hypot(b.at.x - x, b.at.z - z) < r + 4)
         l.push({ d: { ...b.at, yaw: b.on[0].rotation.y }, solids: this.hull, rooms: [] });
@@ -450,7 +459,8 @@ export class Outskirts extends Part {
       p.thick = (e.home ? 0.5 : 0.16) * smooth(0, 0.1, u) * (1 - u);
     }
   }
-  update(dt, { day, playing }) {
+  update(dt, { day, playing, calm }) {
+    this.over.update(dt, { calm });
     const t = this.stage.U.uTime.value,
       { eye } = this,
       all = [...this.lone.values()].sort(
@@ -510,6 +520,6 @@ export class Outskirts extends Part {
     return l;
   }
   amount(v) {
-    this.things.amount = 0.35 + 0.65 * v;
+    this.things.amount = this.habitats.things.amount = 0.35 + 0.65 * v;
   }
 }

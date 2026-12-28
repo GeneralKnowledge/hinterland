@@ -6,7 +6,8 @@ import { homeV, homeF } from './glsl-folk.js';
 
 const DYE = 10,
   SLOTS = 4; // colours each coat has, at least: 0 back, 1 belly or second colour, 2 horn, muzzle or comb, 3 dark: eyes, hooves, bare skin
-const both = f => [-1, 1].flatMap(f); // left and right
+const both = f => [-1, 1].flatMap(f), // left and right
+  near = (p, c, r) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < r;
 // Small things put on a skin, for what it is too coarse to show. A bead: [middle, radius or three of them, colour, { n: how many sides, wet, up, out, taper }].
 // A leaf is a flat one from a to b, as an ear is, its broad side towards `out`; a line is a tapering tube through [x, y, z, radius], as a horn is; flat: how thick it is of what it is wide.
 const leaf = (a, b, wide, slot, out, thick = 0.25, taper = 0.4) => [

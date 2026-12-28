@@ -21,6 +21,7 @@ export function live(seed, years, faith = true, look = null, graves = faith, law
     L.faith.begin();
     L.poor.begin();
     L.omens.begin();
+    L.signs.begin(seed);
     L.company.begin();
   }
   if (law) L.law.begin(['Hartholm', 'Meridian']);

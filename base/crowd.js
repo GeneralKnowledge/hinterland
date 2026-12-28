@@ -4,7 +4,7 @@ import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-folk.js';
 import { STUFF, head, locks, hand } from './anatomy.js';
 import { Mover, PART, PARTS, poses } from './moves.js';
-import { Solid, BOARD, moved } from './solid.js';
+import { Solid, BOARD, TALL, moved } from './solid.js';
 import { hash } from './random.js';
 import { USES } from './uses.js';
 import { Seated, home } from './seat.js';
@@ -42,7 +42,7 @@ const OF = {
   WRIST = [0.23, 0.9, 0];
 
 // moved: for a body posed by clips (moves.js), whose limbs bend smoothly and where every point says which two parts carry it.
-// far: for the hundreds in the distance. fine: for the few near enough to talk to, who have fingers.
+// far: for the hundreds in the distance; 'armed' if one is to see what they fight with. fine: for the few near enough to talk to, who have fingers.
 export function shape(moved = false, far = false, fine = false) {
   const P = [],
     N = [],
@@ -51,7 +51,8 @@ export function shape(moved = false, far = false, fine = false) {
   // Rings [x, y, z, half width, half depth] of n points, closed at both ends if they are small there. lean: which way along the tube is up its rings.
   const tube = (bone, mat, rings, n = 7, flat = false) => {
     if (fine) n = Math.round(n * 1.5);
-    if (far) {
+    if (far === 'armed' && (bone === 10 || bone === 14 || bone === 15 || bone === 20)) n = 4;
+    else if (far) {
       if (bone === 10 || (bone > 11 && bone < 15) || bone > 20) return;
       n = bone === 0 ? 6 : bone === 11 ? 3 : 4;
     }
@@ -412,6 +413,38 @@ export function shape(moved = false, far = false, fine = false) {
       far ? 5 : 10,
     );
   }
+  // a tall one, bent round whoever is behind it: painted boards, leather behind, an iron edge and boss. It hangs across the arm, so that it stands when
+  // that is held up.
+  if (moved) {
+    const [cx, cy, cz] = BOARD.at,
+      { up, low, wide } = TALL,
+      sheet = (mat, out, u0, u1, v0, v1, m = 6, n = 2) => {
+        const b = P.length / 3;
+        for (let j = 0; j <= n; j++)
+          for (let i = 0; i <= m; i++) {
+            const u = u0 + ((u1 - u0) * i) / m,
+              v = v0 + ((v1 - v0) * j) / n;
+            P.push(cx - out + 0.9 * u * u, cy + u, cz + v);
+            N.push(...(out < 0 ? [1, 0, 0] : [-1, 1.8 * u, 0]));
+            S.push(39, mat, i / m, 1.2 + v);
+          }
+        for (let j = 0; j < n; j++)
+          for (let i = 0; i < m; i++) {
+            const a = b + j * (m + 1) + i,
+              c = a + m + 1;
+            I.push(a, a + 1, c, a + 1, c + 1, c);
+          }
+      },
+      e = 0.028;
+    sheet(WOOD, 0.03, -wide, wide, -up, low);
+    sheet(BOOT, -0.001, -wide, wide, -up, low);
+    sheet(IRON, 0.036, -wide, wide, -up, e - up, 6, 1);
+    sheet(IRON, 0.036, -wide, wide, low - e, low, 6, 1);
+    sheet(IRON, 0.036, -wide, e - wide, -up, low, 1, 1);
+    sheet(IRON, 0.036, wide - e, wide, -up, low, 1, 1);
+    const mid = (low - up) / 2;
+    sheet(IRON, 0.07, -0.06, 0.06, mid - 0.06, mid + 0.06, 2, 2);
+  }
   tube(
     20,
     IRON,
@@ -756,7 +789,7 @@ function carried(P, S) {
     else if (b === OWN.open || b === OWN.shut) q = [PART.foreR, PART.handR, r(0.93, 0.88, y)];
     else if (b === OWN.openL || b === OWN.shutL) q = [PART.foreL, PART.handL, r(0.93, 0.88, y)];
     else if (b >= 40 && b < 50) q = [PART.head, 0, 0];
-    else if (b === 23) q = [PART.foreL, 0, 0];
+    else if (b === 23 || b === 39) q = [PART.foreL, 0, 0];
     else if (b === 9) q = [PART.head, PART.chest, S[i * 4 + 1] === SKIN ? r(1.53, 1.47, y) * 0.7 : 0];
     else
       q = [
@@ -806,7 +839,7 @@ const FEW = 10, // how many have fingers at once
 export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4, mace: 5, drum: 6 },
   // What is worn, one bit each: 16 * 2 ** (its piece in shape() - 20). dark, bare, face, chest and scar only colour what is there: a hide that is nearly black,
   // no shirt, fresh wounds across the face or the chest, an old one.
-  WEAR = { helmet: 16, plates: 32, hide: 64, shield: 128, wolf: 256, antlers: 512, beak: 1024, dark: 2048, bear: 4096, feathers: 8192, skull: 16384, mantle: 32768, teeth: 65536, loins: 131072, bare: 262144, face: 524288, chest: 1048576, scar: 2097152, wraps: 4194304 }, // prettier-ignore
+  WEAR = { helmet: 16, plates: 32, hide: 64, shield: 128, wolf: 256, antlers: 512, beak: 1024, dark: 2048, bear: 4096, feathers: 8192, skull: 16384, mantle: 32768, teeth: 65536, loins: 131072, bare: 262144, face: 524288, chest: 1048576, scar: 2097152, wraps: 4194304, tall: 8388608 }, // prettier-ignore
   // Whole skins, by the animal they came from.
   SKINS = {
     wolf: WEAR.hide + WEAR.wolf,
@@ -816,7 +849,7 @@ export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4,
   },
   // `hood` for somebody who has lived outside: bare arms, wild hair, and what they have painted themselves with, if anything.
   WILD = { none: 5, ash: 6, clay: 7, red: 8, blue: 9 };
-const FURS = ~(WEAR.helmet | WEAR.plates | WEAR.shield); // whatever is not armour
+const FURS = ~(WEAR.helmet | WEAR.plates | WEAR.shield | WEAR.tall); // whatever is not armour
 // What the one with this number puts on out there, so that no two look alike: { wear, tall, build }. sign: the animal they all hold to, or null; first: whoever
 // leads them. Everything follows from the number, so it is the same every time.
 export function guise(id, { sign = null, skins = 1, first = false } = {}) {
@@ -1061,7 +1094,11 @@ export class Crowd {
         k.pose,
         k.row * PARTS * 8,
         { x: k.x, y: k.y, z: k.z, yaw: k.yaw, tall: p.tall },
-        { gear: p.gear, board: !!(wear & WEAR.shield), guard: k.mover.wards ?? 0 },
+        {
+          gear: p.gear,
+          board: wear & WEAR.tall ? 'tall' : !!(wear & WEAR.shield),
+          guard: k.mover.wards ?? 0,
+        },
       );
     }
     return k.solid;
@@ -1100,13 +1137,15 @@ export class Crowd {
             ? side < 0
               ? PART.foreL
               : PART.foreR
-            : name === 'leg'
-              ? side < 0
-                ? PART.thighL
-                : PART.thighR
-              : name === 'belly'
-                ? PART.hips
-                : PART[name],
+            : name === 'neck'
+              ? PART.chest
+              : name === 'leg'
+                ? side < 0
+                  ? PART.thighL
+                  : PART.thighR
+                : name === 'belly'
+                  ? PART.hips
+                  : PART[name],
       q = k.row * PARTS * 8 + part * 8,
       d = k.pose,
       t = k.p.tall ?? 1,
@@ -1138,13 +1177,13 @@ export class Throng {
     stage,
     moves,
     clips,
-    { max = 1000, uFolk, uFire, uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) } },
+    { max = 1000, armed = false, uFolk, uFire, uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) } },
   ) {
     this.stage = stage;
     this.max = max;
     this.moves = moves;
     this.table = moves.table(clips);
-    this.g = shape(true, true);
+    this.g = shape(true, armed ? 'armed' : true);
     this.from = { value: new THREE.Vector3() };
     this.n = 0;
     const at = (this.at = {});

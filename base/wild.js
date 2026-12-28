@@ -638,14 +638,14 @@ export class Wild {
         b.goal = null;
       } else if (b.wait < 0) {
         b.goal = b.goal ? null : { x: b.home.x + R(-60, 60), z: b.home.z + R(-60, 60) };
-        if (b.goal && this.land.wet?.(b.goal.x, b.goal.z)) b.goal = null;
+        if (b.goal && !this.#dry(b, b.goal)) b.goal = null;
         b.wait = b.goal ? 40 : R(6, 20);
       }
       if (b.goal) {
         v = 0.95;
         to_ = way(b, b.goal);
         low = 0.45;
-        if (far(b, b.goal) < 2) b.goal = null;
+        if (far(b, b.goal) < 2 || !this.#dry(b, b.goal, 3)) b.goal = null;
       } else low = b.rest ? 0.7 : 0.95; // grubbing about in the leaves
     } else if (b.mood === 'look') {
       // up on its hind legs, to see and smell who that is
@@ -704,6 +704,18 @@ export class Wild {
     else if (b.off > 0.7) this.#act(b, 'swipe', 1.7 - b.off);
     else b.lean = 0;
     b.tip = 1.2 * b.up + b.lean;
+  }
+  // Whether it can walk from a towards b, for as far as `most` metres, without coming where land.wet says it would rather not go. Once it stands in such
+  // a place itself, any way out will do.
+  #dry(a, b, most = 1e9) {
+    const { wet } = this.land,
+      d = far(a, b);
+    if (!wet || wet(a.x, a.z)) return !wet?.(b.x, b.z);
+    for (let s = 1.5; s < Math.min(d, most) + 1.5; s += 1.5) {
+      const k = Math.min(1, s / d);
+      if (wet(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k)) return false;
+    }
+    return true;
   }
   #go(b, dt, v, to_, low) {
     const { land } = this;

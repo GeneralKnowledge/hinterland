@@ -45,7 +45,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `ground.js` | Endless ground from one function, `sample(x, z)`. When the land itself changes, call `stage.clip.stale()`: it is made again in the background. `stage.settle()` does it at once and stops the picture for a moment |
 | `fly.js` | Flying over the land to see how it lies: `Flight` moves the traveller, `Signs` puts names over places. Call `stage.rise(height)` every frame, `stage.rise(0, true)` after landing. Not switched on unless a game makes one |
 | `chart.js` | A map to drag, zoom and tap, painted from the same rule as the ground, however far it goes. Open it with `shell.aside(chart)` |
-| `sky.js` | Sky light, sun, moon, stars |
+| `sky.js` | Sky light, sun, moon, stars. `eclipses(seed)` in `moon.js` says when the sun or the moon goes dark, by a round of 23 moons; a game that wants it sets `stage.eclipse` and `sky.red` from its `at(time)` |
 | `glsl.js`, `surfaces.js` | Every shader, and the sand, stone, cliff and gravel textures painted at the start |
 | `roomlight.js` | Light in rooms made of blocks, worked out once as the room opens: soft shadows, dark corners, colour off the walls |
 | `blocks.js` | `Mason` builds things from six-sided blocks; the walker bumps into them. `geometry(true)` is only what is thinner than 16 cm, which `Homes` leaves out from far off |
@@ -61,7 +61,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `foliage.js` | The year as growing things show it: leaves that turn and fall, pale reeds, fresh green, and how high still water stands. `foliage(u, uYear.value)` once a day; left alone it is always summer |
 | `overwater.js` | Midges in columns over water, and dragonflies that hang and dart |
 | `where.js` | Several games on one map: where each begins, what ground is its own, and whose ground runs into it |
-| `handmade.js`, `stuff.js` | Built things out of true, as people made them: `crooked` leans and sags a whole building (what one bumps into follows), `rough` puts each timber a little off, `boards` and `prop` mend, five kinds of `fence`, plank doors, shutters, ricks and small keepsakes. All from a seed, by `years` (how old) and `means` (how well off). `Mason.bend` is what it works with; `course` 0 to 1 on wood, mud and thatch is how new a piece is. Use these for anything people built instead of straight blocks |
+| `handmade.js`, `stuff.js` | Built things out of true, as people made them: `crooked` leans and sags a whole building (what one bumps into follows), `rough` puts each timber a little off, `boards` and `prop` mend, five kinds of `fence`, plank doors, shutters, ricks and small keepsakes. All from a seed, by `years` (how old) and `means` (how well off). `Mason.bend` is what it works with, and `Mason.loft` makes round things without edges, like a haystack; `course` 1 on STRAW is loose hay; `course` 0 to 1 on wood, mud and thatch is how new a piece is. Use these for anything people built instead of straight blocks |
 | `bounds.js` | A boundary along any line, not all made by one hand: dry stone, hedge, stumps, rails, hurdles, and living trees with rails nailed from trunk to trunk (`runs` says which stretch is what, `bound` draws it, `trunks` says where trees belong). `Gates` swing open for whoever comes and fall shut behind them. `bald` for dry lands: no moss |
 | `barns.js` | A barn one walks into, an open shed (between two living trees if there are any), old tools on their pegs, hay rack, bee skeps, dung heap, hen house, harrow, barrow, ladder. Out of true and mended like everything in `handmade.js` |
 | `ruins.js`, `things.js`, `crops.js` | Nine kinds of ruin; small things lying about, the same ones in the same place each time (a larger game keeps places clear of them with `swept`); corn that grows and is cut, in one piece or in strips (`strips.js`) |
@@ -99,12 +99,12 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `shaped.js` | One building from a plan: `{ pts, trees, door, floor, roof, ends, hearth }`. Walls with a foot that reaches the ground, posts or living trees at the corners, straw or turf, hearth and chimney. The plan is all that is kept; the look is worked out from it |
 | `ruin.js` | How a building nobody mends goes to ruin: one number from sound to fallen in, which piece is gone when, and what it costs to mend. `Works` draws cabins by it (`o.worn`, `o.burnt`, `o.patched`) |
 | `doors.js` | Doors that open and shut and are solid while shut, for whatever stands in `Homes` |
-| `roofs.js` | Where rain and grass stay out: under every roof, whatever its outline; and no grass where a thing says `bare` (a camp, a fire) |
+| `roofs.js` | Where rain and grass stay out: under every roof, whatever its outline; and no grass where a thing says `bare` (a camp, a fire). A roof too low to stand under says so with `Mason.cover` |
 | `sketch.js` | The sheet on which a building is drawn with a thumb or a mouse. It knows no rules: the game says what is allowed (`judge`) and what it costs |
 | `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
 | `leaf.js` | A page of text over a paused game |
 | `bodies.js` | How animals look and are put together: deer, wolves, cows, goats, sheep, donkeys, oxen, pigs, geese, dogs, cats, hens, chicks, mice, owls, bats, squirrels, bears, rabbits, frogs, lizards, dragonflies, flies, fish, crocodiles. A new kind is one entry in `KINDS`. Many at once, three draw calls for each kind |
-| `farmyard.js`, `calls.js` | The animals people keep, near by: they graze, peck, are shut in at night, bark at strangers, follow on a rope or are carried; and their voices. A yard with a `pen` keeps them behind its fence. Off until a game makes a `Farmyard` |
+| `farmyard.js`, `calls.js` | The animals people keep, near by: they graze, peck, are shut in at night, bark at strangers, follow on a rope or are carried; and their voices. A yard with a `pen` keeps them behind its fence, straight or, given a `line`, as crooked as a wall may run, with the shed in it to lie under at night and in rain. Off until a game makes a `Farmyard` |
 | `herds.js` | Which house of a place in `world.js` keeps which animals, and what was taken, eaten, brought. A place with `keeps` has just those, and `world.keeper` says whose they are. Off until a game sets `herding.of` |
 | `wild.js` | Animals of the woods, a few at a time near the walker: an owl on a bough that turns its head, blinks and glides off, or takes a mouse; bats after sunset, most near a fire; squirrels that keep the trunk between you and them; seldom a bear, which stands up to look, warns, and comes only for whoever stays too close or is near its cubs, mostly as a bluff that stops short; it lies up by day, and through the winter in a den if the land gives one (`asleep`; `sleeper(place)` says whether one is in there). For films: `put('owl' or 'bats' or 'squirrel' or 'bear', x, y, z, yaw)`, `send(owl, place)`, `pose(bear, { act, at, side, high })`. Off until a game makes a `Wild` |
 | `company.js` | How kept animals deal with each other, with its sources: geese in a line behind a gander who faces strangers, cows that lick or push, pigs in a heap, goats that butt, sheep that bunch, a cock that calls his hens. It gives each a thing to do (`act`), and `farmyard.js` does it; only within 45 m |
@@ -117,6 +117,11 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `carts.js` | Who goes where when a cart is on the road: pulled by hand, or by a donkey with its driver beside it, untied and grazing by the camp at night. `people.donkeys = party => true` asks for one, and `Farmyard.update(…, team)` draws it; a donkey can also wear a pack saddle (`gear: 'pack'`) |
 | `kin.js` | How animals keep together and how a fright spreads from one to the next, with the studies it follows: used by the two above |
 | `pack.js` | How a pack hunts: round whoever they are after, ahead of whoever runs, one or two at a time in and out again. For anything with x, z and yaw. `people.js` uses it for folks whose `def` has `pack` |
+| `breath.js` | How long anything can run: wind for a sprint, heat from a gallop, strength that wears out; figures and sources for deer, wolves and people |
+| `trail.js` | Tracks: what a running animal leaves, how old and how tired, and which marks follow |
+| `chase.js` | Wearing something out together: `relay` (who runs in front, who cuts the corner) and `course` (a whole chase known beforehand) |
+| `drive.js` | Driving a herd into a net or over an edge: `Drive`, `crosses`, `edge` |
+| `stock.js` | How many of a kind of game live in each square over the years, with wolves, winters and hunters |
 | `talk.js` | What somebody says when you stop beside them, all of it true of that world |
 | `fight.js` | Blows that turn to whoever they are meant for (where `people` has `marks`) and step up to them, being hurt, being knocked out and waking up later. Warding off with `guard(on)`, and, given `stops`, drawing a bow with `strike()` and letting go with `loose()`. `st.sword` is what is in the hand, by its number in `arms.js` |
 | `arms.js`, `arrows.js` | Every weapon: what it does, its movements, its shape; and what flies from a bow |
@@ -125,6 +130,10 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `pad.js` | A game controller: buttons pressed once, the way through menus, a short shake. Every game's title, pause menu and sheets work with one |
 | `flame.js` | A flame on something carried. It lights the land and the rooms about it in a game whose stage is made with `torch: true` |
 | `graves.js` | Graves, a churchyard wall with its gate, a church to walk into (size, what it is for, how far it is built and how well it is kept are all handed over), a mound for many, and what lies about where people fought |
+| `great-past.js` | The past of a great building as a record: who added which part in which year, fires, repairs, a change of faith, church to castle and back. `aim` turns a church so that the sun or moon stands in its altar windows at the hour its faith prays. Plain data, no drawing |
+| `great.js` | Draws such a record: each part in the manner of whoever built it, with an inside to walk into, coloured glass, and where people sit (`pews`) |
+| `light.js` | Coloured light through the windows of a hall: on the floor and as beams in the air, only from windows the sun or moon really stands in |
+| `statues.js` | Statues with a plinth: rulers, gods, heroes. They weather, lose a nose or a head, get another head, are pulled down, have flowers |
 | `wear.js` | What becomes of things nobody comes for: `wear('iron', days)` says how rusted, sunk and overgrown something is and when nothing is left; also wood, cloth, straw, bone and stone. Draws nothing |
 | `worn.js` | Stairs hollowed on one side, chipped doorways, walls taken apart for their stone |
 | `ways.js` | Packed ground and wheel ruts drawn in the sand |

@@ -29,7 +29,7 @@ export function pages(g) {
       { head: 'Something small, with a knife' },
       { text: 'Snares, a fish trap, a spoon, a wooden horse.' },
       { act: ['Sit down and whittle', () => shell.aside(g.traps.page)] },
-      ...[...craft.plans(), g.traps.plan()].flatMap(p => [
+      ...[...craft.plans(), g.traps.plan(), g.drives.plan()].flatMap(p => [
         { head: `${p.name[0].toUpperCase()}${p.name.slice(1)}${p.wood ? `, ${p.wood} wood` : ''}` },
         p.why
           ? { text: p.why }

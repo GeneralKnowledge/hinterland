@@ -38,6 +38,14 @@ const normal = (...L) => {
   return l < 1e-6 ? null : n.map(v => v / l);
 };
 
+// Where a point lies on a wall that is one with its neighbours: metres along it, metres up, and no edge near.
+const laid = ([x, y, z], nx, ny, nz) => {
+  const l = Math.hypot(nx, nz);
+  if (Math.abs(ny) > 0.9 || l < 1e-6) return [x, z, 90, 90];
+  const s = nx + 0.01 * nz < 0 ? -1 : 1; // both faces of a wall count the same way
+  return [((x * -nz + z * nx) / l) * s, y, 90, 90];
+};
+
 export class Mason {
   constructor(seed) {
     this.r = rng(seed);
@@ -46,6 +54,7 @@ export class Mason {
     this.f = [];
     this.m = [];
     this.solids = [];
+    this.covers = []; // roofs nobody bumps into, but that keep rain and grass out (roofs.js)
     this.rooms = [];
     this.gates = [];
     this.stretch = 1.8; // metres of a bent piece drawn as one
@@ -62,7 +71,8 @@ export class Mason {
     this.slips = slips;
     return this;
   }
-  // Eight corners: four below, four above, each going round the same way.
+  // Eight corners: four below, four above, each going round the same way. o.lay: it is one piece of a larger wall, whose courses run on
+  // from piece to piece, with no edge of its own.
   hex(c, o = {}) {
     if (this.slips) c = this.slips(c, o);
     if (this.bent) return this.#curved(c, o);
@@ -130,7 +140,8 @@ export class Mason {
         const q = P[i];
         this.p.push(q[0][0], q[0][1], q[0][2]);
         this.n.push(nx, ny, nz);
-        this.f.push(q[1], q[2], q[3], h);
+        if (o.lay) this.f.push(...laid(q[0], nx, ny, nz));
+        else this.f.push(q[1], q[2], q[3], h);
         this.m.push(mat, course, seed, k < 4 || glyph < 0 ? glyph : 0);
       }
       k++;
@@ -198,7 +209,7 @@ export class Mason {
             t = v / nv,
             w = wb + (wt - wb) * t,
             p = [0, 1, 2].map(i => (a[i] + (b[i] - a[i]) * s) * (1 - t) + (e[i] + (d[i] - e[i]) * s) * t);
-          grid.push([bent(p), (2 * s - 1) * w, h * t, w]);
+          grid.push([bent(p), (2 * s - 1) * w, h * t, w, p]);
         }
       // the same way round for the whole face
       const n0 = normal(a, b, d, e),
@@ -212,11 +223,12 @@ export class Mason {
             n = normal(...Q.map(q => q[0]));
           if (!n) continue;
           for (const j of out ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
-            const [p, x, y, w] = Q[j];
+            const [p, x, y, w, was] = Q[j];
             this.p.push(p[0], p[1], p[2]);
             if (out) this.n.push(n[0], n[1], n[2]);
             else this.n.push(-n[0], -n[1], -n[2]);
-            this.f.push(x, y, w, h);
+            if (o.lay) this.f.push(...laid(was, ...n0));
+            else this.f.push(x, y, w, h);
             this.m.push(mat, course, seed, k < 4 || glyph < 0 ? glyph : 0);
           }
         }
@@ -429,6 +441,47 @@ export class Mason {
     f.length = k[2];
     m.length = k[3];
     this.#forget();
+  }
+  // Eight corners as for hex: it is dry under this and nothing grows, however low or thin what is drawn there may be.
+  cover(c) {
+    this.solidOnly(c);
+    this.covers.push(this.solids.pop());
+    return this;
+  }
+  // A round thing with no edges on it, like a haystack: rows of points from the foot up, each row going round the same way and the last joining the first.
+  // above: it is low and seen from above, so its pattern lies flat on it instead of going round.
+  loft(rows, { mat = PALE, course = 0, seed = this.r(), above = false } = {}) {
+    const { bent } = this,
+      n = rows[0].length,
+      at = rows.map(r => (bent ? r.map(bent) : r)),
+      P = (j, i) => at[Math.max(0, Math.min(rows.length - 1, j))][(i + n) % n],
+      way = (a, b) => a.map((v, k) => b[k] - v),
+      cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+      mid = [0, 1, 2].map(k => at[0].reduce((v, p) => v + p[k] / n, 0)),
+      side = cross(way(P(0, 0), P(0, 1)), way(P(0, 0), P(1, 0))),
+      out = side.reduce((v, q, k) => v + q * (P(0, 0)[k] - mid[k]), 0) < 0 ? -1 : 1;
+    let v = 0;
+    const all = at.map((row, j) => {
+      if (j) v += Math.hypot(...way(P(j - 1, 0), P(j, 0)));
+      let u = 0;
+      return Array.from({ length: n + 1 }, (_, i) => {
+        if (i) u += Math.hypot(...way(P(1, i - 1), P(1, i)));
+        const q = cross(way(P(j, i - 1), P(j, i + 1)), way(P(j - 1, i), P(j + 1, i))),
+          l = Math.hypot(...q) * out || 1;
+        return [P(j, i), q.map(k => k / l), above ? [P(j, i)[0], P(j, i)[2], 90, 90] : [u, v, 90, 90]];
+      });
+    });
+    for (let j = 1; j < all.length; j++)
+      for (let i = 0; i < n; i++) {
+        const [a, b, c, d] = [all[j - 1][i], all[j - 1][i + 1], all[j][i + 1], all[j][i]];
+        for (const [p, q, f] of out > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]) {
+          this.p.push(...p);
+          this.n.push(...q);
+          this.f.push(...f);
+          this.m.push(mat, course, seed, 0);
+        }
+      }
+    return this;
   }
   // Something from forms.js, drawn with the rest. What it is bumped into as is up to whoever puts it there (solidOnly).
   skin(g) {

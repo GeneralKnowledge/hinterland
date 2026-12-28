@@ -509,27 +509,39 @@ export function rick(b, x, y, z, R = 1.5, H = 2.1, seed = 0.5) {
     o = put(b, x, y, z, h(1) * 6.283),
     dx = 0.14 * R * (h(2) - 0.5),
     dz = 0.14 * R * (h(3) - 0.5),
-    m = { mat: STRAW, seed: h(4) };
-  // eight-sided, in five rounds: out a little to the shoulder, then in to a point
+    m = { mat: STRAW, course: 1, seed: h(4) };
+  // how far up and how far out: a little to the shoulder, where it hangs over what the beasts have pulled at, then in to a point, and lumpy all over
   const rounds = [
-      [-0.15, 0.88],
-      [H * 0.3, 1.02 + 0.06 * h(5)],
-      [H * 0.55, 1.06],
-      [H * 0.8, 0.66 + 0.1 * h(6)],
-      [H, 0.1],
+      [-0.15 / H, 0.92],
+      [0.14, 0.94],
+      [0.38, 1.05 + 0.06 * h(5)],
+      [0.6, 1.08],
+      [0.78, 0.78 + 0.08 * h(6)],
+      [0.92, 0.4],
+      [1, 0.07],
     ],
-    at = ([y, r], a) => {
-      const k = max(0, y / H);
-      return [cos(a) * r * R * 0.55 + dx * 2.2 * k, y, sin(a) * r * R * 0.55 + dz * 2.2 * k];
-    };
-  for (let i = 1; i < rounds.length; i++)
-    for (let e = 0; e < 3; e++) {
-      const A = ((e + 0.5) / 8) * 6.2832 - 1.5708,
-        B = A + 0.7854,
-        ring = q => [at(q, Math.PI - A), at(q, A), at(q, B), at(q, Math.PI - B)];
-      o.hex([...ring(rounds[i - 1]), ...ring(rounds[i])], { ...m, ...no });
-    }
-  const wide = R * 0.46;
+    N = 12,
+    lump = (i, j) => 1 + 0.13 * (h(40 + ((i + N) % N) + N * j) - 0.5) + 0.07 * sin(2 * ((i / N) * 6.2832) + 6 * h(7)); // prettier-ignore
+  o.loft(
+    rounds.map(([t, r], j) =>
+      Array.from({ length: N }, (_, i) => {
+        const a = (i / N) * 6.2832,
+          k = r * R * 0.6 * lump(i, j),
+          up = max(0, t);
+        return [cos(a) * k + dx * 2.2 * up, H * (t + (t > 0.1 && t < 0.95 ? 0.05 * (h(140 + i + N * j) - 0.5) : 0)), sin(a) * k + dz * 2.2 * up]; // prettier-ignore
+      }),
+    ),
+    m,
+  );
+  // wisps that were never combed down, and what fell round it
+  for (let i = 0; i < 14; i++) {
+    const a = h(240 + i) * 6.2832,
+      t = 0.12 + 0.6 * h(260 + i),
+      r = R * 0.6 * (t < 0.6 ? 1.02 : 0.88),
+      e = r + 0.05 + 0.07 * h(280 + i);
+    stick(o, [cos(a) * r, H * t, sin(a) * r], [cos(a + 0.2 * (h(300 + i) - 0.5)) * e, H * t - 0.08 - 0.12 * h(320 + i), sin(a) * e], 0.008, { ...m, ...no }); // prettier-ignore
+  }
+  const wide = R * 0.5;
   o.solidOnly(
     [-0.15, H * 0.8].flatMap(y => [
       [-wide, y, -wide],

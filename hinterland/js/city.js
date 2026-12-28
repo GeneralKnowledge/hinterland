@@ -18,6 +18,7 @@ import { arm } from './wares.js';
 import { USES } from 'base/uses.js';
 import { StreetLife } from './street/street.js';
 import { Quarter } from './quarter.js';
+import { Minster } from './minster.js';
 import { Places } from './places.js';
 import { Rampart } from './rampart.js';
 import { NEAREST as WALL } from './wall.js';
@@ -35,7 +36,7 @@ const X = (r, a) => Math.cos(a) * r,
   Z = (r, a) => Math.sin(a) * r,
   out = a => Math.PI / 2 - a; // out: the yaw that turns +z outwards
 const FOLK = 'city';
-// Ground for a cathedral and the square before it, level, 52 m along the streets by 24. Houses stand there until it is put into `keep` below.
+// Ground for a cathedral and the square before it, level, 52 m along the streets by 24. minster.js builds it.
 export const CATHEDRAL = [152.1, 181.5, 4.734, 5.083];
 // A piece of ground nobody has built on, about 26 m by 24, for a church and its graves: [r from, r to, a from, a to].
 export const CHURCH = [154.6, 180.6, 3.659, 3.802];
@@ -78,8 +79,11 @@ const KINDS = {
         [215, 226, 0, 0.09], // where loads wait
         ...BY_WALL.map(({ a, w }) => [221, 230, a - w / 226, a + w / 226]),
         CHURCH,
+        CATHEDRAL,
       ],
     },
+    // its middle from the middle of the city, and which way it is long
+    minster: { at: { x: 32, z: -162 }, along: [0.981, 0.195], L: 52, street: 186 },
   },
 };
 const near16 = a => (Math.round((a / TAU) * LANES) * TAU) / LANES,
@@ -750,7 +754,9 @@ const broad = s => (s === 128 || s === 150 || s === 219 ? 3 : 4);
 function spot(m, k, places, from) {
   if (m.role) return office(m, k);
   if (m.round) return aloft(m, k);
-  const work = places.spot(m, k, (((k * SLOT) % 1) + 1) % 1, from);
+  const work =
+    places.spot(m, k, (((k * SLOT) % 1) + 1) % 1, from) ??
+    places.city.minster?.spot(m, from ?? k * SLOT, SLOT);
   if (work) return work;
   const { q, home, job, i } = m,
     h = n => hash(i, k, 950 + n),
@@ -1121,6 +1127,7 @@ export class City extends Part {
     });
     this.quarter = kind.quarter ? new Quarter(this, kind.quarter) : null;
     this.rampart = new Rampart(this, { keep: BY_WALL, crowded: !!kind.quarter });
+    this.minster = kind.minster ? new Minster(this, { ...kind.minster, names: [A, B] }) : null;
     this.lamps = [];
     for (const [r, n] of [
       [186, 32],
@@ -1146,7 +1153,12 @@ export class City extends Part {
   }
   // How high the streets and courts are, from the city's middle. Not the wall, which goes over them.
   #floor(x, z) {
-    return this.at.y + rise(Math.hypot(x, z), Math.atan2(z, x)) + (this.quarter?.lift(x, z) ?? 0);
+    return (
+      this.at.y +
+      rise(Math.hypot(x, z), Math.atan2(z, x)) +
+      (this.quarter?.lift(x, z) ?? 0) +
+      (this.minster?.lift(x, z) ?? 0)
+    );
   }
   up(x, z) {
     const CITY = this.at;
@@ -1172,6 +1184,7 @@ export class City extends Part {
       while (this.quarter.tend()) yield;
     }
     while (this.rampart.tend()) yield;
+    this.minster?.begin(this.g.st.seed);
     this.doors = [...this.rows, ...(this.quarter?.list ?? [])];
     const put = (m, casts = true) => {
       const o = new THREE.Mesh(m.geometry(), this.homes.mat);
@@ -1311,6 +1324,7 @@ export class City extends Part {
     if (this.street) o.push(...this.street.around(x, z, r));
     o.push(...this.rampart.around(x, z, r));
     this.places.around(x, z, r, o);
+    this.minster?.around(x, z, r, o);
     return o;
   }
   // Where somebody is now. Their way through a stretch of the day is worked out once, when it begins.
@@ -1514,6 +1528,7 @@ export class City extends Part {
         });
     }
     this.places.hands(st, l);
+    this.minster?.hands(st, l);
     if (d > 6 || B.arms < 4) return l;
     const caught = w => {
       const g = this.people.list.filter(o => o.p.job === 'guard' && !o.dead && o.d < 32);
@@ -1709,6 +1724,7 @@ export class City extends Part {
     }
     this.#gate(dt, st, you, playing);
     if (far < WALL + 60) this.places.update(dt, day, st, playing);
+    this.minster?.update(dt, day);
     this.people.update(dt, day, st, playing);
     this.street?.draw(dt);
     this.homes.update(dt, day, [], [], { x: 0, y: 0 });
@@ -1753,6 +1769,7 @@ export class City extends Part {
     if (this.quarter) {
       this.quarter.begin(this.g.st.seed, this.g.st.era + this.g.st.T, quarter, this.built);
       if (this.built) this.#resettle();
+      if (this.built) this.minster?.begin(this.g.st.seed);
     }
     if (this.built) this.rampart.look(true);
     for (const i in this.dead) if (this.folk[i]) this.folk[i].p.dead = true;
@@ -1767,6 +1784,8 @@ export class City extends Part {
       : { x: C.x + X(r, g + 0.02), z: C.z + Z(r, g + 0.02), yaw: out(g), pitch: 0 };
   }
   front(k) {
+    const its = this.minster?.front(k);
+    if (its) return { ...its, y: this.up(its.x, its.z) };
     const C = this.at,
       [r, a, to = 0, y] =
         {

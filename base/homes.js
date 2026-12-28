@@ -556,7 +556,15 @@ export class Homes {
       o.renderOrder = 1;
       on.push(stage.put(o, f.at));
     }
-    const e = { d: { ...d, yaw: d.yaw ?? 0 }, solids: b.solids, rooms: [], on, reach, bare };
+    const e = {
+      d: { ...d, yaw: d.yaw ?? 0 },
+      solids: b.solids,
+      covers: b.covers,
+      rooms: [],
+      on,
+      reach,
+      bare,
+    };
     this.shown.set(id, e);
     return e;
   }

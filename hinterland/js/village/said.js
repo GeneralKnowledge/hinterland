@@ -9,7 +9,8 @@ const many = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`,
   GOODS = { grain: 'grain', flour: 'flour', bread: 'bread', meat: 'fish and meat', food: 'food', eggs: 'eggs', milk: 'milk', cheese: 'cheese', wool: 'wool' }, // prettier-ignore
   BEASTS = { cow: ['a cow', 'cows'], goat: ['a goat', 'goats'], sheep: ['a sheep', 'sheep'], hen: ['a hen', 'hens'], cock: ['a cock', 'cocks'], chick: ['a chick', 'chicks'], kid: ['a kid', 'kids'], lamb: ['a lamb', 'lambs'], dog: ['a dog', 'dogs'], cat: ['a cat', 'cats'] }; // prettier-ignore
 const beast = (k, n = 1) => BEASTS[k] && (n > 1 ? `${n} ${BEASTS[k][1]}` : BEASTS[k][0]),
-  of = e => (e.what === 'coin' ? many(e.n, 'coin') : (beast(e.what, e.n) ?? `some ${GOODS[e.what] ?? 'food'}`));
+  of = e =>
+    e.what === 'coin' ? many(e.n, 'coin') : (beast(e.what, e.n) ?? `some ${GOODS[e.what] ?? 'food'}`);
 export const WORK = {
   farmer: 'works the fields',
   baker: 'bakes for the town',
@@ -220,7 +221,11 @@ export class Said {
     const how = x => words(x.rite, x.rite.who ? this.name(me, x.rite.who) : null),
       { you } = L;
     if (faith.drought > 12) out.push({ text: `It has not rained for ${faith.drought} days. The ground is like stone.`, small: '' }); // prettier-ignore
-    for (const x of faith.beliefs.filter(o => faith.mind(o, me) > 0.05).sort((y, z) => faith.mind(z, me) - faith.mind(y, me)).slice(0, 2)) { // prettier-ignore
+    for (const x of faith.beliefs
+      .filter(o => faith.mind(o, me) > 0.05)
+      .sort((y, z) => faith.mind(z, me) - faith.mind(y, me))
+      .slice(0, 2)) {
+      // prettier-ignore
       const c = faith.mind(x, me),
         g = faith.group(x),
         wish = FOR[x.rite.for].wish,

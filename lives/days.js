@@ -1674,7 +1674,13 @@ export class Lives {
         old = b.day - k.day;
       if (e.w >= 3 || open.has(e.id) || k.day < 1) return !b.is(k.who) && old > 2 * YEAR;
       // Where there is more to talk about (faith.js), somebody else's cow or loan is forgotten within the year.
-      if (this.faith.on && old > YEAR / 2 && (DEEDS[e.kind] ?? 0) >= 0 && ![e.by, e.to, ...e.who].includes(k.who)) return true;
+      if (
+        this.faith.on &&
+        old > YEAR / 2 &&
+        (DEEDS[e.kind] ?? 0) >= 0 &&
+        ![e.by, e.to, ...e.who].includes(k.who)
+      )
+        return true;
       return old > (e.w === 2 ? ([e.by, e.to].includes(k.who) ? 4 : 1) * 2 : 0.5) * YEAR;
     });
     this.#mind.clear();

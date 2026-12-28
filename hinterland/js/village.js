@@ -117,9 +117,7 @@ export class Village {
     this.skied = this.b.day;
     const was = skies.dry;
     skies.dry = faith.drought > 0;
-    if (skies.held || first) return;
-    if (skies.dry && skies.now.rain > 0.3) skies.set('clear', false);
-    else if (was && !skies.dry) skies.set('rain', false);
+    if (was && !skies.dry && !first && !skies.held) skies.set('rain', false);
   }
   // Somebody is near enough for the forest there to be awake.
   #meet(world) {
@@ -321,7 +319,8 @@ export class Village {
     if (others.length)
       l.push({ head: 'About the others' }, ...others.map(({ text, small, v }) => ({ text, small, mark: v })));
     const creed = said.creed(p);
-    if (creed.length) l.push({ head: 'What they believe' }, ...creed.map(({ text, small }) => ({ text, small })));
+    if (creed.length)
+      l.push({ head: 'What they believe' }, ...creed.map(({ text, small }) => ({ text, small })));
     const news = said.news(p);
     if (news.length) l.push({ head: 'What they have heard' }, ...news.map(({ text }) => ({ text })));
     for (const { k } of news) if (!this.heard.includes(k.of)) this.heard.push(k.of);

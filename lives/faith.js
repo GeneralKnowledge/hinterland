@@ -166,7 +166,8 @@ export class Faith {
         if (b.is(h)) add('hunger', true, h, s.hungry[h]);
         delete s.hungry[h];
       }
-    for (const h of L.rest.homes) if ((L.rest.hungry[h] ?? 0) > 1 && L.hungerOf(h)) s.hungry[h] = L.hungerOf(h);
+    for (const h of L.rest.homes)
+      if ((L.rest.hungry[h] ?? 0) > 1 && L.hungerOf(h)) s.hungry[h] = L.hungerOf(h);
     // What is in the book since this was last asked.
     const from = s.seen ?? b.w.events.length;
     for (const e of b.w.events.slice(from)) {
@@ -352,7 +353,8 @@ export class Faith {
     const { b } = this,
       { when } = x.rite,
       old = b.day - (x.last ?? -99);
-    if (when === 'full moon' ? this.moon !== 0 : when === 'new moon' ? this.moon !== 4 : old < 3) return false;
+    if (when === 'full moon' ? this.moon !== 0 : when === 'new moon' ? this.moon !== 4 : old < 3)
+      return false;
     return moved || (this.group(x) && old >= 8) || (x.custom && old >= YEAR / 2);
   }
   #gathers(x) {
@@ -371,7 +373,8 @@ export class Faith {
     if (l.length < 13)
       for (const p of l) for (const q of l) if (p !== q && L.feel(p, q) < 0.6) L.shift(p, q, 0.012);
     for (const p of l) L.trips.push({ who: p, to: 'rite', belief: x.id });
-    if (worried.length && !x.hope) x.hope = { since: b.day, until: b.day + FOR[x.rite.for].days, for: x.rite.for, who: l, e: this.worries(worried[0]).find(w => w.for === x.rite.for).e }; // prettier-ignore
+    if (worried.length && !x.hope)
+      x.hope = { since: b.day, until: b.day + FOR[x.rite.for].days, for: x.rite.for, who: l, e: this.worries(worried[0]).find(w => w.for === x.rite.for).e }; // prettier-ignore
     else if (x.hope) x.hope.who = [...new Set([...x.hope.who, ...l])].sort(id);
   }
   // Something is given up for it by whoever can spare it, and is really gone.
@@ -413,7 +416,8 @@ export class Faith {
           if (!who.includes(q)) {
             const told = x.heard[q] !== undefined;
             L.shift(q, head, 0.03, e, told ? 0.12 : 0.05);
-            if (told && !this.mind(x, q)) this.hears(q, head, x, part((this.s.road[head] ? 0.7 : 0.45) * size)); // of a stranger they know nothing else
+            if (told && !this.mind(x, q))
+              this.hears(q, head, x, part((this.s.road[head] ? 0.7 : 0.45) * size)); // of a stranger they know nothing else
           }
         }
     }
@@ -524,7 +528,14 @@ export class Faith {
         L.shift(q, head, -0.09 * strange * (0.4 + L.temper(q).dutiful), g.why);
     const boss = L.posts().find(o => o.what === 'leader' && o.of === place),
       lead = boss && now(boss.held);
-    if (lead && !more.forbidden && !this.mind(x, lead) && b.day - g.since > 16 && this.chance() < strange * (0.3 + 0.6 * L.temper(lead).dutiful - 0.5 * L.feel(lead, head))) { // prettier-ignore
+    if (
+      lead &&
+      !more.forbidden &&
+      !this.mind(x, lead) &&
+      b.day - g.since > 16 &&
+      this.chance() < strange * (0.3 + 0.6 * L.temper(lead).dutiful - 0.5 * L.feel(lead, head))
+    ) {
+      // prettier-ignore
       more.forbidden = b.tell('forbade', { by: lead, to: head, place, what: g.id, why: [g.why], w: 2, more: { because: { strange: part(strange), duty: L.temper(lead).dutiful, tie: part(L.feel(lead, head)) } } }); // prettier-ignore
       for (const q of L.grown()) if (b.place(q) === place) L.hear(q, more.forbidden, { sure: 0.95 });
       for (const p of l) {
@@ -649,7 +660,12 @@ export class Faith {
       const h = L.home(p),
         need = (L.rest.hungry[h] ?? 0) > 3 ? 0.25 : 0,
         winter = this.season === 1 ? 0.08 : 0,
-        miss = Math.max(0, ...L.grown().filter(q => b.place(q) !== camp).map(q => L.feel(p, q)));
+        miss = Math.max(
+          0,
+          ...L.grown()
+            .filter(q => b.place(q) !== camp)
+            .map(q => L.feel(p, q)),
+        );
       if (this.mind(x, p) > 0.22 + need + winter + 0.12 * miss) continue;
       this.#returns(x, g, p, h);
     }
@@ -687,7 +703,14 @@ export class Faith {
           of = L.grown().filter(q => L.home(q) !== L.home(p) && b.place(q) === b.place(p)).sort((x, y) => eyes(y) - eyes(x) || id(x, y))[0]; // prettier-ignore
         if (!of || eyes(of) < 0.42) continue;
         const x = { of, by: p, day: b.day, for: n.for, minds: { [p]: 0.5 }, heard: {}, shunned: null };
-        x.why = b.tell('blamed', { by: p, to: of, place: b.place(p), why: [n.e], w: 1, more: { for: n.for } });
+        x.why = b.tell('blamed', {
+          by: p,
+          to: of,
+          place: b.place(p),
+          why: [n.e],
+          w: 1,
+          more: { for: n.for },
+        });
         L.hear(p, x.why);
         L.shift(p, of, -0.2, x.why, -0.1);
         s.blames.push(x);
@@ -752,8 +775,13 @@ export class Faith {
   }
   // What somebody on the road has to say: what is wanted at the moment, if they have anything for it.
   sermon(p) {
-    const l = this.beliefs.filter(x => this.mind(x, p) > 0.1).sort((x, y) => this.mind(y, p) - this.mind(x, p));
-    return (this.s.sky.dry > DRY && l.find(x => x.rite.for === 'rain')) || (l.find(x => x.by === p) ?? l[0] ?? null);
+    const l = this.beliefs
+      .filter(x => this.mind(x, p) > 0.1)
+      .sort((x, y) => this.mind(y, p) - this.mind(x, p));
+    return (
+      (this.s.sky.dry > DRY && l.find(x => x.rite.for === 'rain')) ||
+      (l.find(x => x.by === p) ?? l[0] ?? null)
+    );
   }
   #sets(p, why) {
     const { L, b, s } = this,
@@ -819,7 +847,8 @@ export class Faith {
           continue;
         }
         const wrong = (s.face[p + ' ' + here] ?? 0) - (w.wrong ?? 0);
-        if (b.day - w.day < 6 || (wrong < (l.length ? 2 : 1) && b.day - w.day < (l.length ? 48 : 16))) continue;
+        if (b.day - w.day < 6 || (wrong < (l.length ? 2 : 1) && b.day - w.day < (l.length ? 48 : 16)))
+          continue;
         const e = b.tell('movedon', { by: p, place: here, why: x ? [x.why] : [], w: 1, more: { wrong, listened: l.length } }); // prettier-ignore
         for (const q of L.grown()) if (b.place(q) === here && (l.includes(q) || this.chance('seen') < 0.5)) L.hear(q, e); // prettier-ignore
         b.move(h, s.way, e, 'road');
@@ -840,7 +869,8 @@ export class Faith {
           else if (this.chance('road') < 0.4) {
             x.misses++;
             x.minds[p] = Math.max(0.35, part(x.minds[p] - 0.04));
-            if (this.chance('road') < 0.5) x.rite = alter(() => this.chance('rites'), x.rite, L.temper(p)).rite;
+            if (this.chance('road') < 0.5)
+              x.rite = alter(() => this.chance('rites'), x.rite, L.temper(p)).rite;
           }
         }
         const to = [town, village].filter(q => q !== w.from || elsewhere > 40);
@@ -850,7 +880,8 @@ export class Faith {
           continue;
         }
         // They go where what they have to say is wanted.
-        if (this.chance('road') > (x?.rite.for === 'rain' ? (s.sky.dry > DRY ? 0.16 : 0.002) : 0.012)) continue;
+        if (this.chance('road') > (x?.rite.for === 'rain' ? (s.sky.dry > DRY ? 0.16 : 0.002) : 0.012))
+          continue;
         const place = to[Math.floor(this.chance('road') * to.length)],
           e = b.tell('arrived', { by: p, place, why: x ? [x.why] : [], w: 1 });
         b.move(h, place, e, 'road');
@@ -876,7 +907,11 @@ export class Faith {
     s.road[p] = { day: b.day - 3, from: null, stranger: true };
     const wish = s.sky.dry > DRY ? 'rain' : ['illness', 'harvest', 'grief', 'child', 'beasts'][Math.floor(this.chance('road') * 5)]; // prettier-ignore
     if (this.chance('road') < 0.75) {
-      const x = this.#made(p, begin(() => this.chance('rites'), wish, { ...this.#life(p) }), { place: s.way });
+      const x = this.#made(
+        p,
+        begin(() => this.chance('rites'), wish, { ...this.#life(p) }),
+        { place: s.way },
+      );
       x.minds[p] = part(0.5 + 0.3 * this.prone(p));
       x.misses = 1 + Math.floor(3 * this.chance('road'));
     }
@@ -908,7 +943,10 @@ export class Faith {
       // Children do as is done at home.
       for (const p of L.people())
         if (L.age(p) >= 12 && L.age(p) < 12.3) {
-          const up = L.kin.parents(p).filter(q => b.is(q)).map(q => this.mind(x, q));
+          const up = L.kin
+            .parents(p)
+            .filter(q => b.is(q))
+            .map(q => this.mind(x, q));
           if (Math.max(0, ...up) > 0.35) x.minds[p] = Math.max(this.mind(x, p), 0.35);
         }
       for (const place of [L.at.town, L.at.village]) {

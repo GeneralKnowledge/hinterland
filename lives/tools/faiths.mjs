@@ -8,7 +8,11 @@ import { Lives, YEAR } from '../days.js';
 const { found } = await import('hinterland/js/village/found.js');
 
 export function live(seed, years, faith = true, look = null) {
-  const o = found({ seed, town: { name: 'Birchholt', at: [0, 0] }, village: { name: 'Ashcote', at: [900, 0] } }),
+  const o = found({
+      seed,
+      town: { name: 'Birchholt', at: [0, 0] },
+      village: { name: 'Ashcote', at: [900, 0] },
+    }),
     L = new Lives(new Book(o.world), { ...o.at, sway: true });
   L.animals.begin();
   L.tempt.begin();
@@ -48,7 +52,8 @@ export function sums(seed, years, faith = true) {
   }; // prettier-ignore
 }
 
-if (!isMainThread) parentPort.on('message', ([seed, years, faith]) => parentPort.postMessage(sums(seed, years, faith)));
+if (!isMainThread)
+  parentPort.on('message', ([seed, years, faith]) => parentPort.postMessage(sums(seed, years, faith)));
 else if (process.argv[1]?.endsWith('faiths.mjs')) {
   const args = process.argv.slice(2);
   if (args[0] === 'tell') {
@@ -74,11 +79,15 @@ else if (process.argv[1]?.endsWith('faiths.mjs')) {
     for (const r of all) {
       console.log(`\n${r.seed}: ${r.people} people, ${r.n.drought} droughts, ${r.n.sign} signs, ${r.n.tried} tried, ${r.n.seemed} seemed to help, ${r.n.wentwild} went wild, ${r.n.shunned} shunned, ${r.n.tookroad}/${r.n.arrived}/${r.n.movedon}/${r.n.stayed} road, bad ${r.bad.toFixed(1)}, hungry ${r.hungry.toFixed(1)}, ${r.kb} KB, ${r.ms} ms ${r.faults}`); // prettier-ignore
       for (const g of r.groups) console.log(`   ${g.name}${g.wild ? ' (wild)' : ''}: day ${g.since} to ${g.end ?? 'now'}, ${g.most} ever; ${g.belief?.words} for ${g.belief?.rite.for}; ${g.belief?.asks.join('; ')}`); // prettier-ignore
-      for (const w of r.right) console.log(`   ${w.who} stayed on day ${w.day} with ${w.n} who listened, after ${w.before} places where few did`);
+      for (const w of r.right)
+        console.log(
+          `   ${w.who} stayed on day ${w.day} with ${w.n} who listened, after ${w.before} places where few did`,
+        );
       for (const c of r.customs) console.log(`   custom in ${c.custom}: ${c.words} for ${c.rite.for}`);
     }
     const g = all.flatMap(r => r.groups.map(x => x.belief?.rite).filter(Boolean));
-    let d = 0, k = 0;
+    let d = 0,
+      k = 0;
     for (const [i, x] of g.entries()) for (const y of g.slice(i + 1)) (d += apart(x, y)), k++; // prettier-ignore
     console.log('\nmean of', all.length, 'villages,', years, 'years:', KINDS.map(k => `${k} ${mean(r => r.n[k])}`).join(', ')); // prettier-ignore
     console.log(`groups ${mean(r => r.groups.length)}, none in ${all.filter(r => !r.groups.length).length}; names ${new Set(all.flatMap(r => r.groups.map(x => x.name))).size}; apart ${(d / k).toFixed(2)}; customs ${mean(r => r.customs.length)}; preachers who found people ${all.filter(r => r.right.length).length}, after failing elsewhere ${all.filter(r => r.right.some(w => w.before)).length}; bad ${mean(r => r.bad)}, hungry ${mean(r => r.hungry)}, died ${mean(r => r.died)}, people ${mean(r => r.people)}, ${mean(r => r.kb)} KB, ${mean(r => r.ms)} ms; faults ${all.filter(r => r.faults.length).length}`); // prettier-ignore

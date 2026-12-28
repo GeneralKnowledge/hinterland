@@ -31,7 +31,8 @@ test('the sky does not listen: it rains on the same days whatever anybody does',
     for (let i = 0; i < days; i++) {
       L.step();
       l.push(L.rest.faith.sky.rain);
-      if (meddle && i % 30 === 0) for (const x of L.faith.beliefs) for (const p of L.grown()) x.minds[p] = 0.9;
+      if (meddle && i % 30 === 0)
+        for (const x of L.faith.beliefs) for (const p of L.grown()) x.minds[p] = 0.9;
     }
     return l.join('');
   };
@@ -56,7 +57,7 @@ test('each following has its own ways and its own name', () => {
   assert.ok(new Set(l.map(o => o.g.name)).size > l.length * 0.7);
   let d = 0,
     n = 0;
-  for (const [i, o] of l.entries()) for (const q of l.slice(i + 1)) (d += apart(o.x.rite, q.x.rite)), n++;
+  for (const [i, o] of l.entries()) for (const q of l.slice(i + 1)) ((d += apart(o.x.rite, q.x.rite)), n++);
   assert.ok(d / n > 0.6, `${d / n}`);
   for (const { x } of l) assert.ok(!/undefined|null/.test(words(x.rite, 'Aldith') + asks(x.rite).join()));
 });
@@ -74,7 +75,10 @@ test('whoever is not believed in one place may be right in another', () => {
   const stayed = MANY.flatMap(L => events(L, 'stayed').map(e => ({ L, e })));
   assert.ok(stayed.length, 'nobody ever found people');
   for (const { e } of stayed) assert.ok(e.n >= 3);
-  assert.ok(MANY.reduce((a, L) => a + events(L, 'movedon').length, 0) > 2 * stayed.length, 'most of them go on');
+  assert.ok(
+    MANY.reduce((a, L) => a + events(L, 'movedon').length, 0) > 2 * stayed.length,
+    'most of them go on',
+  );
   assert.ok(stayed.some(({ L, e }) => events(L, 'movedon').some(o => o.by === e.by && o.day < e.day)));
 });
 

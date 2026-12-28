@@ -220,3 +220,37 @@ test('a lost key can be found by the traveller, brought back or used, and somebo
   g.go(20);
   assert.deepEqual(check(v.b.w), []);
 });
+
+test('what people come to believe can be heard from them, and seen when they gather for it', () => {
+  let creeds = 0,
+    gathered = 0,
+    dry = 0;
+  for (const seed of [2, 12]) {
+    const g = game(seed),
+      w = g.wake(),
+      v = g.village;
+    for (let i = 0; i < 40; i++) {
+      g.go(5);
+      dry += v.L.faith.drought > 0;
+      for (const p of v.L.people())
+        for (const { text, small } of v.said.creed(p)) {
+          creeds++;
+          assert.ok(
+            !/undefined|null|NaN|\bp\d+\b|\.\.|  /.test(text + small) && /^[A-Z0-9]/.test(text),
+            text + small,
+          );
+        }
+      for (const r of v.L.faith.rites())
+        for (const p of r.who) {
+          const q = [...w.at(TOWN), ...w.at(FARM)].find(o => 'p' + (o.id - 50000) === p);
+          for (let t = 0; q && t < 1; t += 0.01)
+            gathered += w.where(q, Math.floor(g.day) + t).doing === 'gathering';
+        }
+      for (const c of v.wild()) {
+        assert.ok(Number.isFinite(c.x + c.z) && c.men.length && c.ways.sign, c.name);
+        for (const m of c.men) assert.ok(![...w.at(TOWN), ...w.at(FARM)].some(o => 'p' + (o.id - 50000) === m.i), 'nobody is in two places'); // prettier-ignore
+      }
+    }
+  }
+  assert.ok(creeds > 100 && gathered > 10 && dry > 2, `${creeds} creeds, ${gathered} gathered, ${dry} dry`);
+});

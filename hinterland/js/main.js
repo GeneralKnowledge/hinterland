@@ -52,6 +52,7 @@ import { frame } from './game/frame.js';
 import { hearing } from './game/hearing.js';
 import { going } from './game/going.js';
 import { having } from './game/having.js';
+import { Quarry } from './quarry.js';
 import { inn } from './game/inn.js';
 import { menu } from './game/menu.js';
 import { pages } from './game/pages.js';
@@ -162,6 +163,7 @@ g.standing.mood = (a, b) => {
 };
 join(g, { craft: new Craft(g) });
 join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
+join(g, { quarry: new Quarry(g) }); // deer that are run down on foot, and their tracks
 join(g, { errands: new Errands(g) });
 join(g, beaten(g));
 join(g, { cult: new Cult(g) });

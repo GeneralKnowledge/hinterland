@@ -166,11 +166,16 @@ export class Beasts {
       // one that is worn out lets somebody come nearer, one that was chased looks out farther
       worn = tired(list[0]?.breath ?? { heat: 0, worn: 0, wind: 1 }),
       wary = this.#hunted(h),
-      T = {
-        ...TEMPER.deer,
-        sees: TEMPER.deer.sees * (wary ? 1.3 : 1),
-        flees: TEMPER.deer.flees * (wary ? 1.7 : 1) * (1 - 0.72 * worn),
-      },
+      // one that has left the others lies flat under the ferns until it has its breath back, and lets people walk past
+      hides = h.alone && h.mood !== 'flee' && worn > 0.12,
+      T = hides
+        ? { ...TEMPER.deer, sees: 8, flees: 7 - 3 * worn }
+        : {
+            ...TEMPER.deer,
+            sees: TEMPER.deer.sees * (wary ? 1.3 : 1),
+            // somebody who comes running is not waited for
+            flees: TEMPER.deer.flees * (wary || threats[0].speed > 5 ? 1.7 : 1) * (1 - 0.72 * worn),
+          },
       up = list.filter(b => !b.hid),
       lead = up[0];
     if (!lead) return;
@@ -222,6 +227,9 @@ export class Beasts {
         lie = 1;
         low = 0.9;
         if (threats.some(t => Math.hypot(t.x - b.x, t.z - b.z) < 2.6)) b.hid = null;
+      } else if (hides && b.fear < 2) {
+        lie = 1;
+        low = 0.7;
       } else if (h.mood === 'flee' && (b.late = (b.late ?? 0) - dt) < 0) {
         const n = among(up, b, T),
           at = b.mum && !b.mum.fall ? b.mum : null;

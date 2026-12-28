@@ -8,7 +8,7 @@ import { wind } from '../asking.js';
 const many = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`,
   up = s => s[0].toUpperCase() + s.slice(1),
   GOODS = { grain: 'grain', flour: 'flour', bread: 'bread', meat: 'fish and meat', food: 'food', eggs: 'eggs', milk: 'milk', cheese: 'cheese', wool: 'wool', herbs: 'flowers and mushrooms' }, // prettier-ignore
-  BEASTS = { cow: ['a cow', 'cows'], donkey: ['a donkey', 'donkeys'], goat: ['a goat', 'goats'], sheep: ['a sheep', 'sheep'], hen: ['a hen', 'hens'], cock: ['a cock', 'cocks'], chick: ['a chick', 'chicks'], kid: ['a kid', 'kids'], lamb: ['a lamb', 'lambs'], dog: ['a dog', 'dogs'], cat: ['a cat', 'cats'] }; // prettier-ignore
+  BEASTS = { cow: ['a cow', 'cows'], donkey: ['a donkey', 'donkeys'], ox: ['an ox', 'oxen'], pig: ['a pig', 'pigs'], goose: ['a goose', 'geese'], goat: ['a goat', 'goats'], sheep: ['a sheep', 'sheep'], hen: ['a hen', 'hens'], cock: ['a cock', 'cocks'], chick: ['a chick', 'chicks'], kid: ['a kid', 'kids'], lamb: ['a lamb', 'lambs'], dog: ['a dog', 'dogs'], cat: ['a cat', 'cats'] }; // prettier-ignore
 const beast = (k, n = 1) => BEASTS[k] && (n > 1 ? `${n} ${BEASTS[k][1]}` : BEASTS[k][0]),
   of = e =>
     e.what === 'coin' ? many(e.n, 'coin') : (beast(e.what, e.n) ?? `some ${GOODS[e.what] ?? 'food'}`);
@@ -142,6 +142,10 @@ export class Said {
       case 'wentwild': return `${S} went to live in the wood, with ${many(e.who.length - 1, 'other')} of ${b.get(e.what).name}`;
       case 'cameback': return `${S} came home from ${b.get(e.what).name}`;
       case 'ended': return e.more?.how === 'custom' ? `nobody spoke of ${b.get(e.what).name} any more, because everybody does it now` : `it was over with ${b.get(e.what).name}`;
+      case 'raised': return `${S} and ${many(e.n - 1, 'other')} began to build a church in ${b.get(e.place).name}`;
+      case 'tookover': return `${S} and the others took over the empty church`;
+      case 'fellempty': return `hardly anybody goes to the church in ${b.get(e.place).name} any more`;
+      case 'reopened': return `people go to the church in ${b.get(e.place).name} again`;
       case 'blamed': return `${S} said that ill luck comes from ${O}`;
       case 'shunned': return `people began to keep away from ${O}`;
       case 'tookroad': return `${S} took to the road`;
@@ -186,7 +190,7 @@ export class Said {
   news(me, most = 4) {
     const { L, b } = this,
       { you } = L,
-      size = { theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, healed: 1.7, lostone: 3, withdrew: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5 }; // prettier-ignore
+      size = { theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, raised: 4, tookover: 3.4, fellempty: 2, reopened: 2, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, healed: 1.7, lostone: 3, withdrew: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5 }; // prettier-ignore
     return L.known(me)
       .filter(k => b.day - k.day < 70 && b.get(k.of).day > b.day - YEAR && !L.silent(me, k, you))
       .filter(k => !['harvest', 'ill', 'paid', 'gave'].includes(b.get(k.of).kind) && L.believed(k).by !== you)
@@ -405,6 +409,8 @@ export class Said {
     const wants = r.wants.map(w => this.want(me, w)).filter(Boolean),
       bad = this.others(me, 2).filter(x => x.v < 0);
     if (r.ill) l.push('I am not well. Do not come too close.');
+    const been = L.graves.on && L.graves.yard(b.place(me))?.graves.find(o => o.last?.[0] === me && b.day - o.last[1] < 3); // prettier-ignore
+    if (been) l.push(`I was at the grave of ${this.name(me, been.p)}${b.day === been.last[1] ? ' today' : ''}. ${L.temper(me).open > 0.5 ? 'I tell them what has happened. Then I go home.' : 'It is quiet there.'}`); // prettier-ignore
     l.push(...wants.slice(0, 1), ...this.news(me, 1).map(x => x.text));
     l.push(...bad.slice(0, 1).map(x => `${x.text} ${x.small}`.trim()), ...this.news(me, 3).slice(1).map(x => x.text)); // prettier-ignore
     return l;

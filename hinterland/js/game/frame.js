@@ -136,6 +136,7 @@ export function frame(g) {
       g.smalls.hide();
       g.bees.hide();
     } else {
+      g.haulage.update(dt * Math.min(rate, 3));
       g.yard.update(dt * Math.min(rate, 3), v);
       g.smalls.update(dt * Math.min(rate, 3), st, v);
       g.bees.update(dt * Math.min(rate, 3), st, v);

@@ -3,6 +3,7 @@ import { hash } from 'base/random.js';
 import { RANKS, WEEK, BELL, SHUT, COUNT } from './rules.js';
 
 const FELL = {
+    'lost the house': (n, w) => `${{ fire: 'It burned. We got out with what we had on.', money: `${n('to')} wanted a better house where ours stood.`, 'worn out': 'They took the house down over our heads. It leaned too much, they said.' }[w.what] ?? 'The house we lived in is gone.'} There was no other we could pay for.`,
     'put out': (n, w) => `I had a door on this street. ${n('by')} wanted ${Math.round(w.n / 7)} weeks of rent, and I did not have one.`,
     'sold their door': (n, w) => `I sold my own door to ${n('to')}. Then I paid rent for it.`,
   },
@@ -160,8 +161,8 @@ export class Said {
     if (rank === 'key') l.push('This door is mine. Nobody can put me out of it but me.');
     if (rank === 'tenant' && lord)
       l.push(`The house is ${lord.name}’s. The nails I put in it are ${lord.name}’s now, too.`);
-    const e = [...s.log].reverse().find(e => ['put out', 'bought their door', 'has a door again', 'died', 'sold their door', 'fined'].includes(e.kind) && s.d - e.day < 24 && e.by !== p.id && e.to !== p.id); // prettier-ignore
-    if (e) l.push({ 'put out': `${this.name(e.to)} has been put out. ${this.name(e.by)} had the door off the hinges by noon.`, 'bought their door': `${this.name(e.by)} has a door of their own now. We are very happy for them. Very.`, 'has a door again': `${this.name(e.by)} has a room again, after all that.`, died: `${this.name(e.who)} died. ${e.what === 'illness' ? 'It was the fever.' : 'Just like that.'}`, 'sold their door': `${this.name(e.by)} sold the house and still lives in it. As a tenant!`, fined: `They took ${this.name(e.by)}’s stall away, for a table with a cloth on it.` }[e.kind]); // prettier-ignore
+    const e = [...s.log].reverse().find(e => ['put out', 'lost the house', 'bought their door', 'has a door again', 'died', 'sold their door', 'fined'].includes(e.kind) && s.d - e.day < 24 && e.by !== p.id && e.to !== p.id); // prettier-ignore
+    if (e) l.push({ 'lost the house': `${this.name(e.by)}’s house is gone. ${e.what === 'fire' ? 'One hearth, and half the lane carried buckets.' : 'One day there is a wall there and one day there is not.'}`, 'put out': `${this.name(e.to)} has been put out. ${this.name(e.by)} had the door off the hinges by noon.`, 'bought their door': `${this.name(e.by)} has a door of their own now. We are very happy for them. Very.`, 'has a door again': `${this.name(e.by)} has a room again, after all that.`, died: `${this.name(e.who)} died. ${e.what === 'illness' ? 'It was the fever.' : 'Just like that.'}`, 'sold their door': `${this.name(e.by)} sold the house and still lives in it. As a tenant!`, fined: `They took ${this.name(e.by)}’s stall away, for a table with a cloth on it.` }[e.kind]); // prettier-ignore
     if (!l.length)
       l.push(
         'One gets by.',

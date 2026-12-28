@@ -9,6 +9,8 @@ import { GOODS, SMALL, some } from 'base/needs.js';
 import { D, any, wind, seat } from './asking.js';
 import { disarm } from './wares.js';
 import { Sheds } from './sheds.js';
+import { Strays } from './strays.js';
+import { CROPS } from 'base/garden.js';
 import * as load from './life/goods.js'; // grain and wood cost the same here as on a merchant's cart
 
 const FAR = 520, // from here on somebody has a place to stand
@@ -149,6 +151,7 @@ export class Wants {
   constructor(g, { hint, all, talk }) {
     Object.assign(this, { g, hint, all, talk, kind: 'needs', wait: 0.7 });
     this.sheds = new Sheds(this);
+    this.strays = new Strays(this);
     g.needs = this; // add(good, n) puts something into the traveller's pack, for whatever gives eggs or tea
   }
   get trade() {
@@ -159,7 +162,8 @@ export class Wants {
     if (N && !N.asked) {
       N.asked = true;
       const V = this.g.village;
-      N.makes = n => ({ ...this.g.yard?.makes(n.id), ...this.g.bees?.makes(n.id) });
+      N.from('animals', n => this.g.yard?.makes(n.id));
+      N.from('bees', n => this.g.bees?.makes(n.id));
       if (V?.sets) {
         N.ask = (n, kind) => V.sets(n.id, kind);
         N.keyless = n => !!V.keys && LOCKED.includes(n.id); // they lose keys of their own there
@@ -249,20 +253,22 @@ export class Wants {
   }
 
   // ---------------------------------------------------------------- where they are
-  // One new place to stand at a time: it is a long look along every road.
-  #settle() {
-    const { trade, g, t } = this,
-      far = n => trade.nearNode(n, o => o !== n) ?? n,
+  // A place by a road outside n, clear of everybody else's. The search goes along every road, so it is asked for once and kept.
+  sit(n, o = {}) {
+    const { trade, g } = this,
+      city = n.kind === 'city',
       not = [
         ...this.all.book.flatMap(o => [o, ...Object.values(o.at ?? {}), ...Object.values(o.stalls ?? {})]),
         ...(trade.jobs?.s.list.map(j => j.seat) ?? []),
-        ...this.needs.s.asks.flatMap(a => [a.at, a.foeAt]),
+        ...this.needs.s.asks.flatMap(a => [a.at, a.foeAt, a.holdAt]),
         ...this.needs.s.sheds.map(o => o.at),
-      ].filter(o => Number.isFinite(o?.x)),
-      sit = (n, o = {}) => {
-        const city = n.kind === 'city';
-        return seat(g, trade, n, far(n), { from: city ? 262 : 58, to: city ? 620 : 210, best: city ? 300 : 80, off: 5, not, clear: true, ...o }); // prettier-ignore
-      };
+      ].filter(o => Number.isFinite(o?.x));
+    return seat(g, trade, n, trade.nearNode(n, o => o !== n) ?? n, { from: city ? 262 : 58, to: city ? 620 : 210, best: city ? 300 : 80, off: 5, not, clear: true, ...o }); // prettier-ignore
+  }
+  // One new place at a time.
+  #settle() {
+    const { t } = this,
+      sit = (n, o) => this.sit(n, o);
     for (const n of this.here) {
       if (t.stalls[n.id] === undefined) return (t.stalls[n.id] = sit(n, { off: 6 }) ?? 0);
       for (const a of this.needs.s.asks) {
@@ -279,6 +285,7 @@ export class Wants {
     this.wait = 0.8;
     void this.about;
     this.#settle();
+    this.strays.update((n, o) => this.sit(n, o));
     this.sheds.update();
   }
   front(at) {
@@ -296,6 +303,7 @@ export class Wants {
       if (a.kind === 'spite' && a.foeAt && !this.#since(a, a.foeId))
         yield { key: 'foe' + a.id, at: a.foeAt, a, n: this.node(a), role: 'foe' };
     }
+    yield* this.strays.people();
   }
   // Whether that person is standing here by now with a newer trouble.
   #since(a, who) {
@@ -330,6 +338,7 @@ export class Wants {
   }
   name({ a, n, role }) {
     if (role === 'foe') return a.foe;
+    if (role === 'holder') return a.holds;
     if (a) return a.name;
     return any(['Marda', 'Pellow', 'Osk', 'Hild', 'Jorin', 'Wenna', 'Corra', 'Tam'], Math.round(n.x + n.z));
   }
@@ -364,10 +373,11 @@ export class Wants {
       if (d > 3.4) continue;
       l.push({
         d: 0.12 + d * 0.05,
-        label: o.role === 'stall' ? 'See what is for sale' : (o.role === 'foe' ? o.a.metFoe : o.a.met) ? `Talk to ${this.name(o)}` : 'Talk', // prettier-ignore
+        label: o.role === 'stall' ? 'See what is for sale' : (o.role === 'foe' || o.role === 'holder' ? o.a.metFoe : o.a.met) ? `Talk to ${this.name(o)}` : 'Talk', // prettier-ignore
         act: () => {
-          this.fresh = o.a && !(o.role === 'foe' ? o.a.metFoe : o.a.met);
-          if (o.a) o.a[o.role === 'foe' ? 'metFoe' : 'met'] ??= this.day;
+          const foe = o.role === 'foe' || o.role === 'holder';
+          this.fresh = o.a && !(foe ? o.a.metFoe : o.a.met);
+          if (o.a) o.a[foe ? 'metFoe' : 'met'] ??= this.day;
           this.talk(() => ({ name: this.#title(o), ...this[o.role](o.a ?? o.n, o) }));
           this.fresh = false;
         },
@@ -738,6 +748,12 @@ export class Wants {
   key(a) {
     return this.sheds.lost(a);
   }
+  stray(a) {
+    return this.strays.looks(a);
+  }
+  holder(a) {
+    return this.strays.has(a);
+  }
 
   // ---------------------------------------------------------------- said, written and carried
   says(o) {
@@ -753,7 +769,9 @@ export class Wants {
   }
   rumour(n) {
     const l =
-      this.needs?.s.asks.filter(a => !a.over && !a.met && ['dear', 'want', 'key'].includes(a.kind)) ?? [];
+      this.needs?.s.asks.filter(
+        a => !a.over && !a.met && ['dear', 'want', 'key', 'stray'].includes(a.kind),
+      ) ?? [];
     if (!l.length || n % 3 !== 0) return null;
     const a = l.sort((p, q) => D(this.node(p), this.g.st) - D(this.node(q), this.g.st))[(n / 3) % Math.min(5, l.length)], // prettier-ignore
       at = this.node(a);
@@ -761,12 +779,13 @@ export class Wants {
     return {
       dear: `In ${at.name} they are paying ${a.pay} for a measure of grain. ${a.pay}! I would carry it there on my head.`,
       want: `${a.name} in ${at.name} is asking everybody for ${this.words(a.good, a.n)}. ${a.good === 'sword' ? 'We are all a little worried.' : 'I had none.'}`,
+      stray: `They have lost a ${a.beast} in ${at.name}. ${a.name} is asking everybody. Even me, and I was asleep.`,
       key: `${a.name} in ${at.name} has lost a key, and is walking about looking at the ground.`,
     }[a.kind];
   }
   notes() {
     if (!this.needs) return [];
-    const l = this.sheds.notes();
+    const l = [...this.sheds.notes(), ...this.strays.notes()];
     for (const a of this.needs?.s.asks ?? []) {
       if (a.over || (!a.met && !a.found)) continue;
       const at = this.node(a).name,
@@ -787,7 +806,7 @@ export class Wants {
   }
   load() {
     const l = Object.entries(this.g.st.bag.goods ?? {})
-      .filter(([k, n]) => n > 0 && k in GOODS)
+      .filter(([k, n]) => n > 0 && k in GOODS && !(k in CROPS)) // homesteads.js says those
       .map(([k, n]) => some(k, n));
     if (this.needs?.s.asks.some(a => a.found && !a.given && !a.over)) l.push('a key with a rag on it');
     return l.join(', ') || null;
@@ -796,6 +815,7 @@ export class Wants {
   go(kind) {
     const { trade, g, needs } = this;
     if (!needs) return null;
+    if (kind === 'stray') this.strays.begin();
     let a = null;
     for (let n = 0; n < 60; n++) {
       const l = needs.s.asks

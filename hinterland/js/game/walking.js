@@ -87,6 +87,7 @@ export function walking(g) {
     old.lent = Math.min(1, Math.hypot(want.x, want.z));
     if (weather.held || st.out) return;
     want = gait(dt, want, { st, one, body, looked: look.since });
+    if (st.savage && !one.aim) g.wild.pace(body);
     const deep = Math.max(0, wetness(st.x, st.z) - st.y),
       slow = 1 - 0.6 * smooth(0.22, 1.1, deep);
     body.walk *= slow;

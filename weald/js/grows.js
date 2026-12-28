@@ -1,6 +1,7 @@
 // What grows where: oak on the heavy ground, beech where it is dry, fir up the hills, birch wherever there has been light.
 import { KINDS as ANY, POLLARD, COPPICE, Grove } from 'base/trees.js';
-import { Cover, blades, fronds, bush, FINE, BROAD } from 'base/plants.js';
+import { Cover, blades, fronds, bush, shrub, leaves, twigs, trefoils, FINE, BROAD } from 'base/plants.js';
+import { KINDS_NEAR } from 'base/glsl-green.js';
 import { noise, hash, smooth } from 'base/random.js';
 import { sample, out, elder, eldest, road, field, OLD } from './land.js';
 import { brook, meresNear, fensNear, copse, copsesNear, shiresNear } from './shire.js';
@@ -10,6 +11,7 @@ export const KINDS = [
   {
     ...oak,
     name: 'oak',
+    roots: 7,
     high: 21,
     trunk: 0.66,
     bare: 0.27,
@@ -21,6 +23,7 @@ export const KINDS = [
   {
     ...beech,
     name: 'beech',
+    roots: 8,
     high: 31,
     trunk: 0.5,
     bare: 0.46,
@@ -29,10 +32,11 @@ export const KINDS = [
     tint: [0x1d3410, 0x86983e],
     bark: [0.86, 0.95, 0.98],
   },
-  { ...fir, high: 32, bare: 0.2, bark: [0.66, 0.56, 0.5] },
+  { ...fir, roots: 5, high: 32, bare: 0.2, bark: [0.66, 0.56, 0.5] },
   {
     ...beech,
     name: 'birch',
+    roots: 4,
     high: 17,
     trunk: 0.19,
     bare: 0.34,
@@ -129,15 +133,43 @@ export function elders(x, z, size) {
     }
   return l;
 }
+// Which trees stand round about, for everything the graphics card strews under them. how: how much of it, 0..1; year: 0..1 from spring.
+export function underfoot({ uKindP, uKindQ, uFloor }, x, z, year, how = 1) {
+  const e = 24,
+    a = patch(x, z),
+    b = patch(x + e, z),
+    c = patch(x, z + e);
+  uKindP.value.set(a[0], (b[0] - a[0]) / e, (c[0] - a[0]) / e);
+  uKindQ.value.set(a[1], (b[1] - a[1]) / e, (c[1] - a[1]) / e);
+  uFloor.value.set(how, year, 0, 0);
+}
+// `be`, `fi`: how much beech and fir there is; `damp`: near water. Under beech hardly anything grows, for want of light and for the leaves that lie there for years.
+const DAMP =
+  'float be=beechAt(rel),fi=firAt(rel),damp=smoothstep(.001,.008,wet),deep=smoothstep(.5,.85,wood);';
+// What sort of ground a tile is, looked up once: no plant is asked for where it could not stand anyway. ok is given how thick the wood is, how much beech, how much fir.
+const sorts = new Map();
+const where = ok => (x, z) => {
+  const key = x + ',' + z;
+  let s = sorts.get(key);
+  if (!s) {
+    if (sorts.size > 9000) sorts.clear();
+    const [p, q] = patch(x, z),
+      fi = smooth(0.22, 0.38, q);
+    sample(x, z);
+    sorts.set(key, (s = [out.hue, smooth(0, 0.14, p) * (1 - fi), fi]));
+  }
+  return ok(...s);
+};
+const SHADY = where(wood => wood > 0.12); // leaves and twigs, with some room for the tile's far corners
 // Whether a square of 8 m, by its middle, lies in the part of a worked wood that was cut last.
 const cutOver = (x, z) => {
   const { c, e, part } = copse(x, z);
   return !!c && e < c.r - 2 && part === 0;
 };
 export function growing(stage) {
-  const g = o => new Cover(stage, o),
+  const g = o => new Cover(stage, { head: KINDS_NEAR, ...o, grows: DAMP + o.grows }),
     light =
-      'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.07,.17,rock))*(1.-smoothstep(.15,.5,wet))*mix(1.,.16,smoothstep(.35,.8,wood));tall=(.6+.9*m.x)*mix(1.,.55,smoothstep(.3,.7,wood));tint=smoothstep(.35,.75,textureLod(tN,W/257.,0.).x*.7+m2.y*.35);';
+      'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.07,.17,rock))*(1.-smoothstep(.15,.5,wet))*mix(1.,.22,smoothstep(.35,.8,wood))*(1.-.7*be*deep)*(1.-.6*fi*deep);tall=(.6+.9*m.x)*mix(1.,.55,smoothstep(.3,.7,wood));tint=smoothstep(.35,.75,textureLod(tN,W/257.,0.).x*.7+m2.y*.35);';
   return {
     grass: g({
       geometry: blades({ n: 9, w: 0.03, lean: 0.55, r: 0.42, joints: 2, seed: 0.31 }),
@@ -191,38 +223,111 @@ export function growing(stage) {
       petal:
         'if(vU.x+vU.y<.01&&h>.9||h>1.05){alb=vC.x>.5?vec3(.17,.19,.62):vC.x>.2?vec3(.74,.68,.24):vec3(.76,.76,.72);}else alb=mix(vec3(.03,.06,.012),vec3(.09,.17,.03),h);',
     }),
+    // The fern that stands alone, in shade and best near water.
     ferns: g({
+      wants: where(wood => wood > 0.08),
       geometry: fronds({ n: 8, w: 0.46, arch: 1 }),
       cell: 8,
       per: 34,
       reach: [0, 0, 44, 62],
-      size: [0.5, 1.2, 1.15, -0.05],
+      size: [0.4, 1.05, 1.15, -0.05],
       leaves: true,
       tell: 0.6,
       grows:
-        'want=smoothstep(.60,.72,ny)*(1.-smoothstep(.10,.2,rock))*(1.-smoothstep(.05,.3,wet))*smoothstep(.22,.50,wood)*smoothstep(.36,.60,m.y*.65+textureLod(tN,W/240.,0.).y*.4);tint=m2.x;',
+        'want=smoothstep(.60,.72,ny)*(1.-smoothstep(.10,.2,rock))*(1.-smoothstep(.05,.3,wet))*smoothstep(.22,.50,wood)*max(.75*damp,.85*smoothstep(.46,.62,m.y*.65+textureLod(tN,W/240.,0.).y*.4))*(1.-.75*be*(1.-damp))*(1.-.5*fi);tint=m2.x*.7;',
     }),
-    bushes: g({
-      geometry: bush({ n: 20, layer: FINE, size: 0.62 }),
-      cell: 16,
-      per: 13,
-      reach: [0, 0, 95, 135],
-      size: [0.7, 2.1, 1.2, -0.1],
+    // Bracken: tall, in one great stand where some light comes through, never on wet ground; rust-red from autumn on.
+    bracken: g({
+      wants: where((wood, be, fi) => wood > 0.05 && be < 0.95 && fi < 0.98),
+      geometry: fronds({ n: 4, w: 0.62, arch: 0.72, joints: 3, seed: 0.66 }),
+      cell: 8,
+      per: 34,
+      reach: [0, 0, 44, 62],
+      size: [0.6, 1.25, 0.95, -0.05],
       leaves: true,
-      tell: 0.85,
+      tell: 0.7,
       grows:
-        'want=smoothstep(.55,.70,ny)*(1.-smoothstep(.10,.2,rock))*(1.-smoothstep(.04,.2,wet))*smoothstep(.04,.24,wood)*(1.-.8*smoothstep(.6,.95,wood))*.9;tint=m.x;',
+        'want=smoothstep(.62,.74,ny)*(1.-smoothstep(.05,.14,rock))*(1.-damp)*smoothstep(.16,.36,wood)*(1.-.75*smoothstep(.72,.95,wood))*smoothstep(.55,.63,textureLod(tN,W/330.+.4,0.).x*.75+m.x*.25)*(1.-be)*(1.-.7*fi);tint=mix(m2.y*.6,1.45+.5*r2.w,smoothstep(.50+.1*r2.z,.66,uFloor.y)*(1.-smoothstep(.97,1.,uFloor.y)));tall=.75+.5*smoothstep(.55,.75,m.x);',
     }),
-    broadleaf: g({
-      geometry: bush({ n: 12, layer: BROAD, size: 0.72, seed: 0.7 }),
+    // Hazel: many stems from one root, above a head's height where there is light, seldom under closed oak, never under beech.
+    bushes: g({
+      ragged: true,
+      wants: where((wood, be, fi) => be < 0.97 && fi < 0.97),
+      geometry: shrub({ stems: 9, layer: BROAD, size: 0.42 }),
       cell: 16,
-      per: 13,
-      reach: [0, 0, 70, 100],
-      size: [0.4, 1.3, 1.3, -0.05],
+      per: 9,
+      reach: [0, 0, 95, 135],
+      size: [1.1, 3.1, 0.95, -0.1],
       leaves: true,
       tell: 0.8,
       grows:
-        'want=smoothstep(.55,.70,ny)*(1.-smoothstep(.10,.2,rock))*smoothstep(.1,.3,wood)*smoothstep(.38,.62,m.x*.5+textureLod(tN,W/310.,0.).z*.5)*(1.-smoothstep(.2,.4,wet));tint=m2.y;',
+        'want=smoothstep(.55,.70,ny)*(1.-smoothstep(.10,.2,rock))*(1.-smoothstep(.04,.2,wet))*smoothstep(.04,.24,wood)*(1.-.72*smoothstep(.6,.95,wood))*(1.-.95*be)*(1.-.9*fi)*smoothstep(.30,.5,m.x*.6+m2.x*.4);tint=.35+.6*m.x;',
+    }),
+    // Bramble: a low thicket wherever a gap lets the sun in.
+    broadleaf: g({
+      ragged: true,
+      wants: where((wood, be) => be < 0.97),
+      geometry: bush({ n: 32, layer: BROAD, size: 0.5, seed: 0.7 }),
+      cell: 16,
+      per: 22,
+      reach: [0, 0, 60, 85],
+      size: [0.45, 0.95, 1.9, -0.14],
+      leaves: true,
+      tell: 0.7,
+      grows:
+        'want=smoothstep(.55,.70,ny)*(1.-smoothstep(.10,.2,rock))*smoothstep(.06,.22,wood)*(1.-.85*smoothstep(.62,.9,wood))*smoothstep(.50,.60,m.x*.5+textureLod(tN,W/210.,0.).z*.5)*(1.-smoothstep(.1,.3,wet))*(1.-.9*be)*(1.-.6*fi);tint=m2.y*.8;',
+    }),
+    // Holly: dark, the one bush that stands the shade of oak and beech.
+    holly: g({
+      ragged: true,
+      wants: where((wood, be, fi) => wood > 0.45 && fi < 0.97),
+      geometry: bush({ n: 44, layer: BROAD, size: 0.5, seed: 0.23 }),
+      cell: 16,
+      per: 4,
+      reach: [0, 0, 70, 100],
+      size: [0.7, 2.6, 0.72, -0.1],
+      leaves: true,
+      tell: 0.9,
+      grows:
+        'want=smoothstep(.55,.70,ny)*(1.-smoothstep(.03,.1,rock+wet*8.))*smoothstep(.6,.8,wood)*(1.-fi)*smoothstep(.40,.60,textureLod(tN,W/150.+.7,0.).x)*.55;tint=0.;',
+    }),
+    // Wood sorrel, over moss in the shade.
+    sorrel: g({
+      wants: SHADY,
+      geometry: trefoils({ n: 10, r: 0.34 }),
+      cell: 4,
+      per: 18,
+      reach: [0, 0, 8, 12],
+      size: [0.8, 1.35, 1, 0],
+      lies: true,
+      grows:
+        'want=smoothstep(.62,.74,ny)*(1.-smoothstep(.03,.1,rock))*smoothstep(.4,.7,wood)*smoothstep(.45,.57,textureLod(tN,w/64.,0.).y*.55+textureLod(tN,w/8.,0.).x*.45+.08*damp+.05*fi-.07*be)*.9;tint=.3;',
+      petal: 'alb=mix(vec3(.035,.075,.016),vec3(.095,.165,.035),h);',
+    }),
+    // Loose leaves on top of the ones the ground is painted with.
+    fallen: g({
+      wants: where((wood, be, fi) => wood > 0.12 && fi < 0.9),
+      geometry: leaves({ n: 12, r: 0.55 }),
+      cell: 4,
+      per: 24,
+      reach: [0, 0, 7, 11],
+      size: [0.8, 1.2, 1, 0],
+      lies: true,
+      grows:
+        'want=smoothstep(.55,.70,ny)*smoothstep(.2,.6,wood)*(1.-smoothstep(.1,.25,wet))*(1.-.85*fi)*(.45+.4*be+.5*smoothstep(.52,.66,uFloor.y)*(1.-smoothstep(.85,1.,uFloor.y)));tint=be;',
+      petal:
+        'alb=mix(mix(vec3(.055,.038,.023),vec3(.150,.116,.074),vU.x),mix(vec3(.050,.025,.013),vec3(.136,.074,.038),vU.x),clamp(vC.x*.8+vU.y*.45-.15,0.,1.));',
+    }),
+    twigs: g({
+      wants: SHADY,
+      geometry: twigs({ n: 3 }),
+      cell: 8,
+      per: 12,
+      reach: [0, 0, 15, 23],
+      size: [0.6, 1.3, 1, 0],
+      lies: true,
+      grows: 'want=smoothstep(.55,.70,ny)*(1.-smoothstep(.1,.25,wet))*smoothstep(.25,.6,wood)*.75;tint=.5;',
+      petal: 'alb=mix(vec3(.030,.022,.016),vec3(.090,.070,.052),vU.x);',
     }),
   };
 }

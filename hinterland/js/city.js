@@ -15,6 +15,11 @@ import { hash, lerp } from 'base/random.js';
 import { CITIES, rise } from './lands.js';
 import { SWORD, SPEAR } from 'base/arms.js';
 import { arm } from './wares.js';
+import { streets, BY_WALL } from './streets.js';
+import { crooked, rough, door as planks, shutters, boards, board, keepsakes } from 'base/handmade.js';
+import { Quarter } from './quarter.js';
+import { StreetLife } from './street/street.js';
+import { Places } from './places.js';
 
 const TAU = Math.PI * 2,
   wrap = a => a - TAU * Math.round(a / TAU),
@@ -28,6 +33,10 @@ const X = (r, a) => Math.cos(a) * r,
   Z = (r, a) => Math.sin(a) * r,
   out = a => Math.PI / 2 - a; // out: the yaw that turns +z outwards
 const FOLK = 'city';
+// Ground for a cathedral and the square before it, level, 52 m along the streets by 24. Houses stand there until it is put into `keep` below.
+export const CATHEDRAL = [152.1, 181.5, 4.734, 5.083];
+// A piece of ground nobody has built on, about 26 m by 24, for a church and its graves: [r from, r to, a from, a to].
+export const CHURCH = [154.6, 180.6, 3.659, 3.802];
 // What sets one apart from the other. gable: pitched roofs. first: what is said about the place itself.
 const KINDS = {
   meridian: {
@@ -55,6 +64,20 @@ const KINDS = {
     gable: true,
     look: 900,
     rival: 'Meridian',
+    // the lanes between which it was not laid out but grew (quarter.js), and what it grew round
+    quarter: {
+      from: 0,
+      to: 16,
+      main: 4,
+      keep: [
+        [100, 114, 0.085, 0.32], // the tavern, and the brewhouse beside it
+        [204.4, 217.5, 0.045, 0.14], // the stable, and where carts stop before it
+        [204.4, 217.5, TAU - 0.14, TAU], // the smithy, open towards the gate
+        [215, 226, 0, 0.09], // where loads wait
+        ...BY_WALL.map(({ a, w }) => [221, 230, a - w / 226, a + w / 226]),
+        CHURCH,
+      ],
+    },
   },
 };
 const near16 = a => (Math.round((a / TAU) * LANES) * TAU) / LANES,
@@ -63,7 +86,7 @@ const near16 = a => (Math.round((a / TAU) * LANES) * TAU) / LANES,
 
 // ------------------------------------------------------------------ building it
 // A house of one to three floors, front towards -z.
-function house(b, w, d, h, k, grand, gable) {
+function house(b, w, d, h, k, grand, gable, how, dye) {
   const q = i => hash(k, i, 941),
     floors = Math.max(1, Math.round(h / 3)),
     door = (q(1) - 0.5) * w * 0.4,
@@ -88,8 +111,20 @@ function house(b, w, d, h, k, grand, gable) {
     for (let i = -1; i <= 1; i++) {
       const x = i * w * 0.29;
       if (!f && Math.abs(x - door) < 1.2) continue;
-      const gone = q(20 + f * 3 + i) < 0.25;
+      const gone = q(20 + f * 3 + i) < 0.25,
+        at = [x, y + (f ? H * 0.36 : H * 0.42), -D / 2 - over - 0.02];
+      if (gone && !grand && q(40 + f * 3 + i) < 0.22)
+        boards(b, at[0], at[1] + 0.45, at[2], 0.85, 0.95, q(50 + f * 3 + i));
       if (!gone) {
+        if (q(60 + f * 3 + i) < 0.55)
+          shutters(b, at[0], at[1] + 0.25, at[2] - 0.02, {
+            plain: true,
+            s: 0.7,
+            seed: q(70 + f * 3 + i),
+            years: how.years,
+            means: how.means,
+            dye: grand || q(8) < 0.35 ? CLOTHS[Math.floor(q(7) * CLOTHS.length)] : null,
+          });
         b.block(x, y + (f ? H * 0.36 : H * 0.42), -D / 2 - over - 0.01, 0.62, 0.95, 0.12, {
           mat: GLOW,
           solid: false,
@@ -122,7 +157,38 @@ function house(b, w, d, h, k, grand, gable) {
       [W / 2 - 0.15, 0, 0.3, D],
     ])
       b.block(x, y - 0.02, z, a, 0.6, c, { mat, seed, solid: false });
-  b.block(door, 0, -d / 2 - 0.02, 1.15, 2.15, 0.2, { mat: WOOD, solid: false });
+  planks(b, door, -d / 2 - 0.08, {
+    plain: true,
+    W: 1.02,
+    H: 2.0,
+    seed: q(30),
+    years: how.years,
+    means: how.means,
+    dye: grand ? dye : null,
+  });
+  if (!grand) {
+    keepsakes(b, {
+      seed: q(31),
+      at: door,
+      z: -d / 2,
+      H: 2.3,
+      eaves: 2.45,
+      out: 0.3,
+      half: w / 2,
+      busy: 0.36,
+    });
+    if (q(32) < 0.4 * how.years)
+      board(
+        b,
+        (q(33) - 0.5) * w * 0.7,
+        0.9 + q(34),
+        -d / 2 - 0.02,
+        1 + 0.6 * q(35),
+        0.5 * (q(36) - 0.5),
+        q(37),
+        0.2,
+      );
+  }
   b.block(door, 2.1, -d / 2 - 0.1, 1.7, 0.22, 0.4, { mat: OLD, solid: false });
   b.block(door, -0.4, -d / 2 - 0.45, 1.5, 0.55, 0.9, { mat: OLD });
   const top = gable ? 1 : q(12);
@@ -180,7 +246,7 @@ function stall(b, k) {
     });
 }
 // All of it, some at a time: yields between parts so that a frame is never held up.
-function* build(list, CITY, kind) {
+function* build(list, CITY, kind, places) {
   const {
     gable,
     def: { dye: FLAG, sign },
@@ -203,7 +269,20 @@ function* build(list, CITY, kind) {
         else block.apply(b, p);
         return b;
       };
-    const got = make(b),
+    b.stretch = small.stretch = 6; // there are hundreds of them
+    if (o.fine) {
+      const { hex } = b;
+      b.hex = (c, m) => {
+        if (m?.solid === false && !m.big) small.hex(c, m);
+        else hex.call(b, c, m);
+        return b;
+      };
+    }
+    const got = o.askew
+        ? crooked(small, o.askew, () => crooked(b, o.askew, make))
+        : o.rough
+          ? rough(small, o.rough, () => rough(b, o.rough, make, 0.028), 0.028)
+          : make(b),
       d = { x: CITY.x + X(r, a), z: CITY.z + Z(r, a), y: CITY.y + y, yaw },
       c = Math.cos(yaw),
       s = Math.sin(yaw),
@@ -260,19 +339,33 @@ function* build(list, CITY, kind) {
         w = (end - a) / n;
       for (let i = 0; i < n; i++, k++) {
         const at = a + w * (i + 0.5);
+        if (kind.quarter && l >= kind.quarter.from && l < kind.quarter.to) continue;
         if (!grand && hash(k, 2, 945) < 0.05) continue;
-        const h = tall * (0.6 + 0.85 * hash(k, 3, 945)),
+        const mine = Places.taken(r, l, i, n), // the tavern, the smithy or the stable stands there; whoever lived in that house lives behind it
+          h = tall * (0.6 + 0.85 * hash(k, 3, 945)),
           W = w * r * (0.9 + 0.08 * hash(k, 4, 945)),
           yaw = out(at) + (inward ? 0 : Math.PI),
-          dx = thing(r, at, yaw, rise(r, at), b => house(b, W, dep, h, k + kind.look, grand, gable), {
-            fine: true,
-          }),
+          // town houses lean on each other; the great ones were built by masons
+          askew = {
+            seed: hash(k, 5, 945),
+            years: 0.3 + 0.7 * hash(k, 6, 945),
+            means: grand ? 0.9 : 0.25 + 0.4 * hash(k, 7, 945),
+            much: grand ? 0.35 : 0.9,
+            W,
+            D: dep,
+            H: h,
+            top: gable ? h + dep * 0.6 : h,
+          },
+          make = b => house(b, W, dep, h, k + kind.look, grand, gable, askew, kind.def.dye),
+          dx = mine ? make(new Mason(0.5)) : thing(r, at, yaw, rise(r, at), make, { fine: true, askew }),
           f = inward ? -1 : 1;
         doors.push({ r: r + f * (dep / 2 + 0.9), a: at + (((inward ? 1 : -1) * dx) / r) * -1, street, i: k });
       }
     }
     yield;
   }
+  places.raise(thing, list, rise);
+  yield;
   // What everybody shares: eight great halls round the inside of the market.
   for (let l = 0; l < 8; l++) {
     const a = ((l + 0.5) * TAU) / 8;
@@ -311,8 +404,12 @@ function* build(list, CITY, kind) {
   for (let i = 0; i < 44; i++) {
     const a = ((i + 0.5) * TAU) / 44;
     if (Math.abs(wrap(a - near8(a))) * 97 < 7) continue;
+    if (Places.clear(97, a)) continue; // the way into the tavern
     const r = 97 + (i % 2 ? 1.3 : -1.3);
-    thing(r, a, out(a) + (i % 2 ? Math.PI : 0), rise(r, a), b => stall(b, i), { fine: true });
+    thing(r, a, out(a) + (i % 2 ? Math.PI : 0), rise(r, a), b => stall(b, i), {
+      fine: true,
+      rough: hash(i, 8, 945),
+    });
   }
   // The two walls of the terraces, with a way up in eight places.
   for (const [R, n, gap] of [
@@ -509,7 +606,11 @@ function* build(list, CITY, kind) {
       { into: C },
     );
   }
-  return { sectors: S, middle: C, doors };
+  // where people have trades of their own, their doors say so themselves (street/look.js)
+  const on = LIVED[Object.keys(KINDS).find(k => KINDS[k] === kind)],
+    plain = doors.filter(d => !(on && d.street === on.r && d.a > on.span[0] && d.a < on.span[1])),
+    stand = streets({ thing, rise, doors: plain, kind });
+  return { sectors: S, middle: C, doors, stand };
 }
 
 // ------------------------------------------------------------------ who lives there
@@ -618,6 +719,7 @@ const CLIPS = [
   'farm-watering',
   'shovel-dig',
 ];
+const homeOf = ({ i, q }, doors) => doors[(i * 7 + Math.floor(q(1) * 5)) % doors.length];
 const SLOT = 0.06,
   PEOPLE = 1000;
 // Each one: { p, tall, home (a door), job, spot(k) } where a spot is { r, a, street, act, yaw, gear, in }.
@@ -626,7 +728,7 @@ function* settle(doors, kind) {
   const l = [];
   for (let i = 0; i < PEOPLE; i++) {
     const q = n => hash(i + look, n, 946),
-      home = doors[(i * 7 + Math.floor(q(1) * 5)) % doors.length],
+      home = homeOf({ i, q }, doors),
       job =
         i < 104 || i >= 990
           ? 'guard'
@@ -657,6 +759,7 @@ function* settle(doors, kind) {
         name: A[Math.floor(q(5) * A.length)] + B[Math.floor(q(6) * B.length)],
         folk: FOLK,
         job: job === 'guard' ? 'guard' : 'townsman',
+        trade: child ? 'child' : job,
         home: 'city',
         health: 1,
         bold: job === 'guard' ? 1 : 0.2 * q(7),
@@ -690,9 +793,13 @@ const at = (r, a, act, o = {}) => ({
   ),
   ...o,
 });
+// How far apart people stand across a street: two of them are narrower than the others.
+const broad = s => (s === 128 || s === 150 || s === 219 ? 3 : 4);
 // Where somebody is during one stretch of the day.
-function spot(m, k) {
+function spot(m, k, places, from) {
   if (m.role) return office(m, k);
+  const work = places.spot(m, k, (((k * SLOT) % 1) + 1) % 1, from);
+  if (work) return work;
   const { q, home, job, i } = m,
     h = n => hash(i, k, 950 + n),
     part = (((k * SLOT) % 1) + 1) % 1,
@@ -731,7 +838,7 @@ function spot(m, k) {
     return at(s, i * 0.777 + (i & 1 ? 1 : -1) * k * (118 / s), 'idle-a', { gear: GEAR.spear, march: true }); // round and round
   }
   if ((night && h(0) < 0.93) || h(1) < 0.1)
-    return at(home.r, home.a, 'in', { street: home.street, in: true });
+    return at(home.r, home.a, 'in', { street: home.street, in: true, via: home.via });
   const wander = (w, n = 2) => a0 + (h(n) - 0.5) * w,
     stand = ['idle-a', 'idle-subtle', 'idle-foldarms', 'idle-listening'][Math.floor(h(3) * 4)];
   if (job === 'trader') {
@@ -745,11 +852,17 @@ function spot(m, k) {
   }
   if (job === 'maker') {
     if (h(4) < 0.25) return at(97 + (h(5) - 0.5) * 7, wander(1), stand, { street: 97 });
-    return at(home.r, home.a + 2.2 / home.r, q(13) < 0.55 ? 'hammering' : 'fixing-kneeling', {
-      street: home.street,
-      gear: q(13) < 0.55 ? GEAR.tool : GEAR.none,
-      yaw: h(6) * TAU,
-    });
+    return at(
+      home.by?.[0] ?? home.r,
+      home.by?.[1] ?? home.a + 2.2 / home.r,
+      q(13) < 0.55 ? 'hammering' : 'fixing-kneeling',
+      {
+        street: home.street,
+        via: home.via,
+        gear: q(13) < 0.55 ? GEAR.tool : GEAR.none,
+        yaw: h(6) * TAU,
+      },
+    );
   }
   if (job === 'faithful') {
     const row = i % 6,
@@ -765,7 +878,7 @@ function spot(m, k) {
   if (job === 'carrier') {
     const up = k % 2;
     return at(
-      up ? 97 + (h(5) - 0.5) * 6 : 219 - 2 + 3 * h(5),
+      up ? 97 + (h(5) - 0.5) * 6 : 219 - 1.2 + 2.4 * h(5),
       a0 + (h(6) - 0.5) * 0.5,
       up ? 'interact' : 'idle-subtle',
       { street: up ? 97 : 219, gear: GEAR.basket },
@@ -773,7 +886,7 @@ function spot(m, k) {
   }
   if (job === 'child')
     return at(
-      home.street + (h(5) - 0.5) * 4,
+      home.street + (h(5) - 0.5) * broad(home.street),
       a0 + ((h(6) - 0.5) * 80) / home.street,
       h(7) < 0.3 ? 'sit-ground-idle' : h(7) < 0.5 ? 'dance-simple' : 'idle-subtle',
       { street: home.street },
@@ -787,7 +900,7 @@ function spot(m, k) {
       S = STREETS[1 + Math.floor(H(1) * 5)],
       A2 = (i & 1 ? (m.pair ?? a0) : a0) + (H(2) - 0.5) * 0.9;
     return at(
-      S + (H(3) - 0.5) * 4,
+      S + (H(3) - 0.5) * broad(S),
       A2 + (s * 0.55) / S,
       (i + Math.floor(k)) & 1 ? 'idle-talking' : 'idle-listening',
       { yaw: out(A2) + (s * Math.PI) / 2, street: S },
@@ -816,34 +929,50 @@ function spot(m, k) {
     );
   }
   const S = STREETS[Math.floor(h(8) * 6)];
-  return at(S + (h(9) - 0.5) * 4, wander(1.3), h(3) < 0.15 ? 'sit-ground-idle' : stand, {
+  return at(S + (h(9) - 0.5) * broad(S), wander(1.3), h(3) < 0.15 ? 'sit-ground-idle' : stand, {
     street: S,
     yaw: h(5) * TAU,
   });
 }
-// The way from one spot to another by the streets: legs of [r, a] to [r, a], each straight in both.
+// The way from one spot to another by the streets: legs of [r, a] to [r, a], each straight in both. Whoever lives off a street goes by the
+// corners there are on the way to it (`via`, from the street inwards).
 function path(m, A, B) {
-  const off = (m.q(20) - 0.5) * 3.4,
+  const off = (m.q(20) - 0.5) * 2.8,
     W = [[A.r, A.a]];
   let a = A.a;
+  // inside a house one goes by its door: out of the one, and into the other
+  const within = A.via && B.via && A.place === B.place && (A.place || A.via === B.via),
+    out = A.via && !within ? A.via.toReversed() : [],
+    into = B.via && !within ? B.via : [];
+  if (within) {
+    if (Math.abs(A.r - B.r) + Math.abs(wrap(A.a - B.a)) > 1e-6) W.push(A.via.at(-1));
+    W.push([B.r, B.a]);
+    return along(W);
+  }
   const go = (r, b) => {
       b = a + wrap(b - a);
       W.push([r, b]);
       a = b;
     },
     s = A.street + off,
-    t = B.street + off;
+    t = B.street + off,
+    to = into[0]?.[1] ?? B.a;
+  for (const q of out) go(...q);
   go(s, a);
   if (Math.abs(A.street - B.street) > 1) {
     const same = zone(A.street) === zone(B.street),
-      mid = a + wrap(B.a - a) * 0.5,
+      mid = a + wrap(to - a) * 0.5,
       l = (same ? near16 : near8)(mid) + 0;
     const v = off * (same ? 0.35 : 0.8);
     go(s, l + v / s);
     go(t, l + v / t);
   }
-  go(t, B.a);
+  go(t, to);
+  for (const q of into) go(...q);
   go(B.r, B.a);
+  return along(W);
+}
+function along(W) {
   const L = [];
   let d = 0;
   for (let i = 1; i < W.length; i++) {
@@ -906,6 +1035,20 @@ function office(m, k) {
   });
 }
 
+// Streets whose people are somebody, each with a trade, coin and a door (street/rules.js): so far one, inside the first gate of Meridian. store: the granary,
+// which is the hall behind the market nearest to it.
+const LIVED = {
+  meridian: { r: 186, span: [0, TAU / 8], gate: [224, 0], store: [84, TAU / 16] },
+  // the middle street of the quarter that grew (quarter.js), and the alleys off it. hire: where one stands who looks for work
+  hartholm: {
+    r: 186,
+    span: [TAU / 4, TAU / 2],
+    gate: [224, TAU / 4],
+    store: [84, (3.5 * TAU) / 8],
+    hire: [217.5, TAU / 4 + 0.05],
+  },
+};
+
 export class City extends Part {
   constructor(g, { day, id }) {
     super();
@@ -919,6 +1062,7 @@ export class City extends Part {
     this.title = kind.name;
     this.eye = stage.eye;
     this.things = [];
+    this.places = new Places(this);
     this.grid = new Map();
     this.built = false;
     this.folk = [];
@@ -952,18 +1096,28 @@ export class City extends Part {
         bearing.of?.done(DEF, by);
       },
       talk: (o, n) => this.#say(o, n),
+      calm: () => this.places.brawling(this.g.st), // a blow with the fist in a tavern is nobody else's business
       strike: (p, hurt) => {
+        if (this.places.brawling(this.g.st)) return (this.places.punched(p), false);
         const fresh = p.health,
           armed = p.job === 'guard';
         p.health -= hurt;
         if (fresh > 0) world.wrong(FOLK, armed ? -0.3 : -0.35);
         if (!armed && world.you(FOLK) > -0.95) bearing.of?.wicked(p.health < 0.05 ? 0.25 : 0.06);
         this.alert = 40;
-        if (p.health > 0.05) return false;
+        if (p.health > 0.05) {
+          if (p.street) this.street.struck(p, false);
+          return false;
+        }
         world.wrong(FOLK, -0.4);
         p.dead = true;
         if (this.folk[p.id - 1]) this.dead[p.id - 1] = this.now;
-        if (this.folk[p.id - 1]) this.#killed(this.folk[p.id - 1]); // others are guests
+        if (this.folk[p.id - 1])
+          this.#killed(this.folk[p.id - 1]); // others are guests
+        else if (p.street) {
+          this.#killed({ p, job: p.job });
+          this.street.struck(p, true);
+        }
         return true;
       },
     });
@@ -988,6 +1142,7 @@ export class City extends Part {
       uFire: this.homes.U.uFire,
       uBounce: this.homes.U.uBounce,
     });
+    this.quarter = kind.quarter ? new Quarter(this, kind.quarter) : null;
     this.lamps = [];
     for (const [r, n] of [
       [186, 32],
@@ -1002,9 +1157,11 @@ export class City extends Part {
         this.lamps.push([X(r, a), rise(r, a) + 3.4, Z(r, a), 0.9, 0.9]);
       }
     this.lamps.push([0, rise(0, 0) + 90, 0, 9, 2]);
+    this.street = LIVED[id] ? new StreetLife(this, { ...LIVED[id], path, names: [A, B] }) : null;
+    if (this.street) this.lamps.push(...this.street.look.lamps);
   }
   get ready() {
-    return this.built;
+    return this.built && (!this.street || !!this.street.today);
   }
   get dead() {
     return ((this.g.st.cityDead ??= {})[this.name] ??= {});
@@ -1012,12 +1169,25 @@ export class City extends Part {
   up(x, z) {
     const CITY = this.at;
     const r = Math.hypot(x - CITY.x, z - CITY.z);
-    return r < WALL + 20 ? CITY.y + rise(r, Math.atan2(z - CITY.z, x - CITY.x)) : this.stage.clip.h(x, z);
+    return r < WALL + 20
+      ? CITY.y +
+          rise(r, Math.atan2(z - CITY.z, x - CITY.x)) +
+          (this.quarter?.lift(x - CITY.x, z - CITY.z) ?? 0)
+      : this.stage.clip.h(x, z);
   }
   *build() {
-    const b = yield* build(this.things, this.at, this.kind),
+    const b = yield* build(this.things, this.at, this.kind, this.places),
       CITY = this.at;
-    this.doors = b.doors;
+    this.stand = b.stand; // what stands in the streets: [{ r, a, what }]
+    this.boards = b.stand
+      .filter(o => o.what === 'board')
+      .map(({ r, a }) => ({ x: CITY.x + X(r, a), z: CITY.z + Z(r, a) }));
+    this.rows = b.doors;
+    if (this.quarter) {
+      if (!this.quarter.start) this.quarter.begin(this.g.st.seed, this.g.st.era + this.g.st.T);
+      while (this.quarter.tend()) yield;
+    }
+    this.doors = [...this.rows, ...(this.quarter?.list ?? [])];
     const put = (m, casts = true) => {
       const o = new THREE.Mesh(m.geometry(), this.homes.mat);
       o.renderOrder = 1;
@@ -1050,6 +1220,7 @@ export class City extends Part {
       if (m.i & 1) m.pair = this.folk[m.i - 1].home.a;
       this.world.s.people[m.p.id] = m.p;
     }
+    if (this.street) this.folk.forEach(m => (m.moved = this.street.mine(m) && !Places.has(m.i)));
     this.built = true;
   }
   #grilles() {
@@ -1087,12 +1258,63 @@ export class City extends Part {
       };
     }
   }
+  // Houses have come or gone. Whoever lost theirs moves in where there is room, and a new house is taken by the two who live most crowded.
+  moved(added, gone) {
+    const { folk } = this,
+      out = new Set(gone.map(d => d.i));
+    this.doors = [...this.rows, ...this.quarter.list];
+    const at = new Map(this.doors.map(d => [d.i, d]));
+    const many = new Map(this.doors.map(d => [d.i, 0]));
+    for (const m of folk) if (many.has(m.home.i)) many.set(m.home.i, many.get(m.home.i) + 1);
+    const move = (m, d) => {
+      many.set(m.home.i, (many.get(m.home.i) ?? 1) - 1);
+      many.set(d.i, many.get(d.i) + 1);
+      m.home = d;
+      m.k = NaN;
+    };
+    const free = [...added];
+    for (const m of folk) {
+      if (!out.has(m.home.i)) {
+        m.home = at.get(m.home.i) ?? m.home;
+        continue;
+      }
+      const l = free.length ? free : this.quarter.list,
+        d = l.reduce((b, d) => (many.get(d.i) < many.get(b.i) ? d : b));
+      move(m, d);
+    }
+    for (const d of added)
+      while (many.get(d.i) < 2) {
+        const m = folk.reduce((b, m) => (many.get(m.home.i) > many.get(b.home.i) ? m : b));
+        if (many.get(m.home.i) < 3) break;
+        move(m, d);
+      }
+    for (const m of folk) if (m.i & 1) m.pair = folk[m.i - 1].home.a;
+    if (this.street) {
+      for (const m of folk) m.moved = this.street.mine(m);
+      this.street.moved();
+    }
+    this.onDoors?.(added, gone);
+  }
+  // Another world: everybody lives where they would have lived in it from the start.
+  #resettle() {
+    if (!this.quarter || !this.rows) return;
+    this.doors = [...this.rows, ...this.quarter.list];
+    for (const m of this.folk) {
+      m.home = homeOf(m, this.doors);
+      m.k = NaN;
+    }
+    for (const m of this.folk) if (m.i & 1) m.pair = this.folk[m.i - 1].home.a;
+    if (this.street) for (const m of this.folk) m.moved = this.street.mine(m);
+  }
   around(x, z, r) {
     const C = 24,
       l = this.grid.get(Math.floor(x / C) * 4096 + Math.floor(z / C)) ?? [],
       o = l.filter(t => Math.hypot(t.d.x - x, t.d.z - z) < r + t.R);
     for (const g of this.gates)
       if (g.shut > 0.5 && g.thing && Math.hypot(g.at.x - x, g.at.z - z) < r + 6) o.push(g.thing);
+    if (this.quarter) o.push(...this.quarter.around(x, z, r));
+    if (this.street) o.push(...this.street.around(x, z, r));
+    this.places.around(x, z, r, o);
     return o;
   }
   // Where somebody is now. Their way through a stretch of the day is worked out once, when it begins.
@@ -1101,9 +1323,10 @@ export class City extends Part {
     const off = m.q(21) * SLOT,
       k = Math.floor((day + off) / SLOT);
     if (m.k !== k) {
+      const from = k * SLOT - off;
+      m.A = m.k === k - 1 ? m.B : spot(m, k - 1, this.places, from - SLOT); // what somebody does can hang on what has happened: they start from where they were
       m.k = k;
-      m.A = spot(m, k - 1);
-      m.B = spot(m, k);
+      m.B = spot(m, k, this.places, from);
       m.way = path(m, m.A, m.B);
     }
     const { way, B } = m,
@@ -1131,13 +1354,14 @@ export class City extends Part {
     }
     o.x = CITY.x + Math.cos(a) * r;
     o.z = CITY.z + Math.sin(a) * r;
-    o.y = CITY.y + rise(r, a);
+    o.y = this.up(o.x, o.z);
     o.yaw = yaw ?? m.q(22) * TAU;
     o.go = go;
     o.act = go ? null : B.act;
-    o.seat = !go && B.seat;
     o.gear = go || B.act !== 'in' ? B.gear : GEAR.none;
     o.hid = !go && B.in;
+    o.seat = !go && B.seat;
+    o.high = go ? undefined : B.high;
     return o;
   }
   // The nearest are full people; the others are only seen.
@@ -1164,8 +1388,34 @@ export class City extends Part {
     const reign = this.office('ruler')?.you ? this.g.life.now : null,
       { st } = this.g;
     reign?.guests?.((p, q) => add(W, p, { doing: 'city', y: this.up(q.x, q.z), ...q }));
+    const show = (m, o) => {
+      const dx = o.x - eye.x,
+        dz = o.z - eye.z,
+        d = Math.hypot(dx, dz),
+        busy = fray.has(W.tag * 1e5 + m.p.id);
+      if (d > see) return;
+      seen++;
+      if (d < 46 || busy)
+        near.push([
+          busy ? -1 : d,
+          m,
+          {
+            x: o.x,
+            z: o.z,
+            y: o.y,
+            yaw: o.yaw,
+            act: o.act,
+            gear: o.gear,
+            go: o.go,
+            seat: o.seat,
+            high: o.high,
+            doing: 'city',
+          },
+        ]);
+      else if (d < 70 || dx * fx + dz * fz > 0) this.#afar(m, o, T);
+    };
     for (const m of this.folk) {
-      if (reign && m.role === 'ruler') continue;
+      if (m.moved || (reign && m.role === 'ruler')) continue;
       if (m.p.dead) {
         if (
           m.role === 'ruler' || m.role === 'commander'
@@ -1178,37 +1428,16 @@ export class City extends Part {
         } else continue;
       } else if (m.p.health < 1) m.p.health = Math.min(1, m.p.health + 0.00004);
       this.where(m, day, o);
-      const dx = o.x - eye.x,
-        dz = o.z - eye.z,
-        d = Math.hypot(dx, dz),
-        id = W.tag * 1e5 + m.p.id,
-        busy = fray.has(id);
+      const busy = fray.has(W.tag * 1e5 + m.p.id);
       if (o.hid && !busy) continue;
       if (reign && !busy && !o.go && Math.hypot(o.x - st.x, o.z - st.z) < 8) {
         o.act = m.job === 'guard' ? 'salute' : 'kneel';
         o.gear = GEAR.none;
         o.yaw = Math.atan2(o.x - st.x, o.z - st.z);
       }
-      if (d > see) continue;
-      seen++;
-      if (d < 46 || busy)
-        near.push([
-          busy ? -1 : d,
-          m,
-          {
-            x: o.x,
-            z: o.z,
-            y: o.y,
-            yaw: o.yaw,
-            act: o.act,
-            seat: o.seat,
-            gear: o.gear,
-            go: o.go,
-            doing: 'city',
-          },
-        ]);
-      else if (d < 70 || dx * fx + dz * fz > 0) this.#afar(m, o, T);
+      show(m, o);
     }
+    this.street?.each(show);
     near.sort((a, b) => a[0] - b[0]);
     near.forEach(([, m, q], i) => {
       if (i < 78)
@@ -1216,7 +1445,8 @@ export class City extends Part {
           ...q,
           act: q.act ?? undefined,
           armed: m.job === 'guard',
-          hood: undefined,
+          hood: m.hood,
+          tone: m.tone,
           wear: m.role === 'ruler' ? undefined : q.wear,
         });
       else this.#afar(m, q, T);
@@ -1265,6 +1495,7 @@ export class City extends Part {
   hands(st) {
     const l = [],
       B = this.books;
+    if (this.built && this.street) l.push(...this.street.hands(st));
     if (!this.built || !B) return l;
     const x = this.at.x + X(82, STORE),
       z = this.at.z + Z(82, STORE),
@@ -1279,13 +1510,14 @@ export class City extends Part {
         q = 97 + (n % 2 ? 1.3 : -1.3),
         far = Math.hypot(this.at.x + X(q, at) - st.x, this.at.z + Z(q, at) - st.z),
         kind = ['weaver', 'smith', 'bowyer', 'weaver'][n % 4];
-      if (far < 3.2 && Math.abs(wrap(at - near8(at))) * 97 >= 7)
+      if (far < 3.2 && Math.abs(wrap(at - near8(at))) * 97 >= 7 && !Places.clear(97, at))
         l.push({
           d: far * 0.5,
           label: { weaver: 'See the clothes', smith: 'See what the smith has', bowyer: 'See the bows' }[kind],
-          act: () => this.g.trade(kind),
+          act: () => (kind === 'smith' ? this.g.trade(kind, '', this.places.counter()) : this.g.trade(kind)),
         });
     }
+    this.places.hands(st, l);
     if (d > 6 || B.arms < 4) return l;
     const caught = w => {
       const g = this.people.list.filter(o => o.p.job === 'guard' && !o.dead && o.d < 32);
@@ -1347,13 +1579,15 @@ export class City extends Part {
       m.tone,
       m.hood,
       m.job === 'guard' ? GEAR.spear + WEAR.helmet : -1,
+      this.people.fit(this.world, m.p, { x: o.x, z: o.z, hood: m.hood, armed: m.job === 'guard' }),
     );
   }
   #say(o, n) {
+    if (o.p.street) return this.street.says(o.p, n) ?? 'Hm.';
     const m = this.folk[o.p.id - 1],
       own = this.g.life?.says(o.p, n, m, this);
     if (own) return own;
-    const T = this.#hears(m, n);
+    const T = this.places.says(m, n) ?? this.#hears(m, n);
     if (T) return T;
     const v = this.world.you(FOLK),
       any = l => l[Math.floor(hash(m.i, n, 947) * l.length)];
@@ -1411,10 +1645,13 @@ export class City extends Part {
         `They say ${other} started it.`,
         'Bread is up again. It is always up, in a war.',
       ]);
+    const seen = n % 3 === 2 && hash(m.i, 7, 949) < 0.5 && this.quarter?.news(this.now, m.i);
+    if (seen) return seen;
     if (n % 3 === 1 && hash(m.i, 6, 949) < 0.6) return this.g.roads.news(m.i % 7);
     return null;
   }
   tend(dt, all) {
+    if (this.built && this.quarter && !this.asleep) while (this.quarter.tend() && all);
     if (!this.work && !this.built) this.work = this.build();
     if (this.work) {
       do {
@@ -1424,6 +1661,7 @@ export class City extends Part {
         }
       } while (all);
     }
+    if (this.built) this.street?.tend(all);
   }
   update(dt, { day, playing }) {
     this.now = day;
@@ -1432,6 +1670,7 @@ export class City extends Part {
       far = Math.hypot(st.x - CITY.x, st.z - CITY.z);
     this.asleep = far > 900;
     if (!this.built) return;
+    this.quarter?.update(st.era + st.T, st);
     this.world.s.hour = day * 24;
     const you = this.world.you(FOLK);
     this.alert = Math.max(0, this.alert - dt);
@@ -1440,17 +1679,21 @@ export class City extends Part {
       const h = this.homes.list[0];
       h.lamps =
         this.homes.stage.sky.sun.y > 0.1
-          ? []
+          ? this.places.flames()
           : this.lamps
               .map(l => [Math.hypot(l[0] + CITY.x - eye.x, l[2] + CITY.z - eye.z) - (l[3] > 5 ? 1e4 : 0), l])
               .sort((a, b) => a[0] - b[0])
               .slice(0, 14)
-              .map(l => l[1]);
+              .map(l => l[1])
+              .concat(this.places.flames());
     }
     if (this.fine && (this.sort = (this.sort ?? 0) - dt) < 0) {
       this.sort = 0.3;
-      for (const [o, x, z, r] of this.fine)
-        o.visible = Math.hypot(x - eye.x, z - eye.z, eye.y - CITY.y) < r + 130;
+      for (const [l, far] of [
+        [this.fine, 130],
+        [this.quarter?.fine ?? [], 85], // where houses stand close one doesn't see far
+      ])
+        for (const [o, x, z, r] of l) o.visible = Math.hypot(x - eye.x, z - eye.z, eye.y - CITY.y) < r + far;
     }
     for (const what of ['ruler', 'commander']) {
       const p = this.office(what),
@@ -1463,7 +1706,9 @@ export class City extends Part {
       }
     }
     this.#gate(dt, st, you, playing, far);
+    if (far < WALL + 60) this.places.update(dt, day, st, playing);
     this.people.update(dt, day, st, playing);
+    this.street?.draw(dt);
     this.homes.update(dt, day, [], [], { x: 0, y: 0 });
     if (playing && you < -0.45 && far < WALL && !st.out)
       for (const o of this.people.list)
@@ -1492,10 +1737,20 @@ export class City extends Part {
     this.people.lying.length = 0;
   }
   save() {
-    return { ...this.world.s.you };
+    return {
+      ...this.world.s.you,
+      quarter: this.quarter?.save(),
+      ...(this.street && { street: this.street.save() }),
+    };
   }
   load(y) {
-    this.world.s.you = y ?? {};
+    const { quarter, street, ...you } = y ?? {};
+    this.world.s.you = you;
+    this.street?.load(street);
+    if (this.quarter) {
+      this.quarter.begin(this.g.st.seed, this.g.st.era + this.g.st.T, quarter, this.built);
+      if (this.built) this.#resettle();
+    }
     for (const i in this.dead) if (this.folk[i]) this.folk[i].p.dead = true;
   }
   // Outside the nearest gate: where somebody who was thrown out wakes up.
@@ -1509,12 +1764,14 @@ export class City extends Part {
   }
   front(k) {
     const C = this.at,
-      [r, a, to = 0, y] = {
-        gate: [WALL + 46, 0.03, 0],
-        market: [97, 0.1, 97, 0.9],
-        seat: [47, SEAT, 0],
-        armoury: [94, STORE, 70],
-      }[k],
+      [r, a, to = 0, y] =
+        {
+          gate: [WALL + 46, 0.03, 0],
+          market: [97, 0.1, 97, 0.9],
+          seat: [47, SEAT, 0],
+          armoury: [94, STORE, 70],
+          street: [186.5, 0.1, 188, 0.4],
+        }[k] ?? (k.startsWith('in ') ? this.places.inside(k.slice(3)) : this.places.front(k)),
       x = C.x + X(r, a),
       z = C.z + Z(r, a),
       tx = C.x + X(to, y ?? a),

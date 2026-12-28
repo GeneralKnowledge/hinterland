@@ -8,6 +8,23 @@ import * as THREE from 'base/vendor/three.module.min.js';
 // wary: how somebody stands with it when there is trouble. chain: what follows what when one keeps on striking: movement, how long it takes, when it lands,
 // how much harder it is, and whether it sweeps everybody in front. back: how much harder it hits somebody who faces away. blunt: armour is no help against it.
 // shot: it shoots: { draw: seconds until it is ready to let go, full: until it is drawn all the way, speed in metres a second, far, wait: seconds until the next }.
+// What somebody has who has given up everything else: hands and teeth, and a leap from further off than anybody expects. Not one of ARMS: nobody owns it.
+export const JAWS = {
+  name: 'your hands and teeth',
+  short: 'Teeth',
+  long: 0,
+  weight: 0.9,
+  reach: 2,
+  leap: 3.4,
+  hit: 0.34,
+  more: 0.14,
+  ward: 0.9,
+  wary: 'fighting-idle',
+  chain: [
+    ['punch-cross', 0.72, 0.36, 1], // only for where it lands: whoever goes on all fours is drawn leaping
+    ['melee-hook', 0.72, 0.36, 1.25],
+  ],
+};
 export const ARMS = [
   {
     name: 'your bare hands',

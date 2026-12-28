@@ -1,0 +1,762 @@
+// A quarter of a city as it stands, drawn from its record (fabric.js) and from nothing else: the same record always looks the same.
+// What a house is comes from itself; what it looks like also comes from what is round it. A side with no air before it gets no windows and no
+// wall of its own, a narrow passage gets small high ones, eaves stop where a neighbour begins, a shed's roof falls away from what it leans on.
+// Outlines are convex and may have any number of sides. Everything is drawn as single faces, not blocks, because there are hundreds of houses.
+import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, EARTH, OLD } from 'base/homes.js';
+import { hash } from 'base/random.js';
+import { put } from 'base/goods.js';
+import { keepsakes, prop, skew } from 'base/handmade.js';
+import { sides, area, LIFT } from './fabric.js';
+
+const { hypot, max, min, abs, floor, round, PI, cos, sin } = Math,
+  mix = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u),
+  up = (p, y) => [p[0], y, p[1]],
+  ROOF = { thatch: THATCH, shingle: WOOD, turf: THATCH, slab: STONE },
+  WALL = { wood: WOOD, daub: DAUB, stone: STONE },
+  THICK = { thatch: 0.34, shingle: 0.12, turf: 0.3, slab: 0.14 },
+  STEEP = { thatch: 1.05, shingle: 0.85, turf: 0.5, slab: 0.62 };
+
+// One face: a, b along the bottom, c, d back along the top; `to` is roughly where it looks.
+export function face(m, a, b, c, d, to, { mat, course = 0, glyph = 0, seed = 0.5 }) {
+  let nx = 0,
+    ny = 0,
+    nz = 0;
+  const L = [a, b, c, d];
+  for (let i = 0; i < 4; i++) {
+    const p = L[i],
+      q = L[(i + 1) % 4];
+    nx += (p[1] - q[1]) * (p[2] + q[2]);
+    ny += (p[2] - q[2]) * (p[0] + q[0]);
+    nz += (p[0] - q[0]) * (p[1] + q[1]);
+  }
+  const l = hypot(nx, ny, nz);
+  if (l < 1e-6) return;
+  const flip = nx * to[0] + ny * to[1] + nz * to[2] < 0,
+    k = (flip ? -1 : 1) / l,
+    far = (p, q) => hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]),
+    w = far(a, b) / 2,
+    t = far(c, d) / 2,
+    h = far(mix(a, b, 0.5), mix(c, d, 0.5)),
+    F = [
+      [-w, 0, max(w, 0.01)],
+      [w, 0, max(w, 0.01)],
+      [t, h, max(t, 0.01)],
+      [-t, h, max(t, 0.01)],
+    ];
+  for (const i of flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) {
+    m.p.push(...L[i]);
+    m.n.push(nx * k, ny * k, nz * k);
+    m.f.push(...F[i], h);
+    m.m.push(mat, course, seed, glyph);
+  }
+}
+// Each side moved outwards by its own distance: d(i).
+export function grown(o, d) {
+  const S = sides(o).map(([x, z, c], i) => [x, z, c + d(i)]),
+    n = o.length;
+  return o.map((p, i) => {
+    const a = S[(i + n - 1) % n],
+      b = S[i],
+      k = a[0] * b[1] - a[1] * b[0];
+    if (abs(k) < 0.12) return [p[0] + b[0] * d(i), p[1] + b[1] * d(i)];
+    const x = (a[2] * b[1] - b[2] * a[1]) / k,
+      z = (a[0] * b[2] - b[0] * a[2]) / k,
+      e = hypot(x - p[0], z - p[1]),
+      most = 1.8 * max(abs(d(i)), abs(d((i + n - 1) % n))) + 1e-6;
+    return e > most ? mix(p, [x, z], most / e) : [x, z];
+  });
+}
+// What one bumps into: the outline as one upright piece.
+export function solid(b, o, y0, y1, mat) {
+  const xs = o.map(p => p[0]),
+    zs = o.map(p => p[1]);
+  b.solids.push({
+    planes: [...sides(o).map(([x, z, c]) => [x, 0, z, c]), [0, 1, 0, y1], [0, -1, 0, -y0]],
+    lo: [min(...xs), y0, min(...zs)],
+    hi: [max(...xs), y1, max(...zs)],
+    mat,
+  });
+}
+// Two sides that look away from each other, and are short: the gables stand on them.
+function ends(o) {
+  const S = sides(o),
+    long = o.map((p, i) => hypot(o[(i + 1) % o.length][0] - p[0], o[(i + 1) % o.length][1] - p[1]));
+  let best = null;
+  for (let i = 0; i < o.length; i++)
+    for (let j = i + 1; j < o.length; j++) {
+      const k = S[i][0] * S[j][0] + S[i][1] * S[j][1];
+      if (k > -0.6 || long[i] < 1.4 || long[j] < 1.4) continue;
+      const v = long[i] + long[j] + 5 * (1 + k);
+      if (!best || v < best.v) best = { i, j, v };
+    }
+  return best;
+}
+// A roof over any convex outline. O: the outline with its eaves, W: the walls under it, y: how high the walls are.
+function roof(b, h, O, W, y, q) {
+  const kind = h.roof,
+    look = {
+      mat: ROOF[kind],
+      seed: q(80),
+      course: kind === 'turf' ? -0.9 : kind === 'slab' ? 0 : h.fresh ? 0.8 : 0.35 * q(81),
+    },
+    n = O.length,
+    T = THICK[kind],
+    S = sides(O),
+    drop = O.map((p, i) => min(0.45, 0.75 * hypot(p[0] - W[i][0], p[1] - W[i][1]))), // eaves hang a little below the top of the wall
+    skirt = (yy, i, under = () => y - 0.02) => {
+      // the edge of the roof, and the underside from there to the wall
+      const j = (i + 1) % n,
+        o = [S[i][0], 0, S[i][1]];
+      face(
+        b,
+        up(O[i], yy(O[i], i)),
+        up(O[j], yy(O[j], j)),
+        up(O[j], yy(O[j], j) + T),
+        up(O[i], yy(O[i], i) + T),
+        o,
+        look,
+      );
+      if (hypot(O[i][0] - W[i][0], O[i][1] - W[i][1]) > 0.12)
+        face(
+          b,
+          up(O[i], yy(O[i], i)),
+          up(O[j], yy(O[j], j)),
+          up(W[j], under(j)),
+          up(W[i], under(i)),
+          [0, -1, 0],
+          {
+            mat: WOOD,
+            seed: 0.4,
+          },
+        );
+    };
+  if (h.fall) {
+    // it leans on something: the roof falls away from there
+    const [fx, fz] = h.fall,
+      top = max(...O.map(p => -(p[0] * fx + p[1] * fz))),
+      deep = top + max(...O.map(p => p[0] * fx + p[1] * fz)),
+      rise = min(1.5, deep * 0.45),
+      yy = p => y + rise * ((max(...O.map(e => e[0] * fx + e[1] * fz)) - (p[0] * fx + p[1] * fz)) / deep);
+    for (let i = 1; i < n - 1; i++)
+      face(
+        b,
+        up(O[0], yy(O[0]) + T),
+        up(O[i], yy(O[i]) + T),
+        up(O[i + 1], yy(O[i + 1]) + T),
+        up(O[0], yy(O[0]) + T),
+        [0, 1, 0],
+        look,
+      );
+    for (let i = 0; i < n; i++) {
+      skirt(yy, i, k => yy(W[k]) - 0.02);
+      const j = (i + 1) % n;
+      face(
+        b,
+        up(W[i], y - 0.05),
+        up(W[j], y - 0.05),
+        up(W[j], yy(W[j]) + 0.1),
+        up(W[i], yy(W[i]) + 0.1),
+        [S[i][0], 0, S[i][1]],
+        h.wall,
+      );
+    }
+    return y + rise + T;
+  }
+  const e = ends(O),
+    mid = [0, 1].map(k => O.reduce((s, p) => s + p[k], 0) / n);
+  let A, B, half;
+  if (e) {
+    A = mix(O[e.i], O[(e.i + 1) % n], 0.5);
+    B = mix(O[e.j], O[(e.j + 1) % n], 0.5);
+    const L = hypot(B[0] - A[0], B[1] - A[1]);
+    half = area(O) / L / 2;
+  } else {
+    A = B = mid;
+    half = Math.sqrt(area(O)) / 2;
+  }
+  const rise = min(half * STEEP[kind] * (0.9 + 0.25 * q(82)), 5.4),
+    hip = e && kind !== 'slab' ? (q(83) < 0.3 ? 0.42 : 0) : 0, // the ends cut back
+    sag = 0.14 * q(84),
+    a = e ? mix(A, B, hip * 0.5) : A,
+    c = e ? mix(B, A, hip * 0.5) : B,
+    top = y + rise + T,
+    ridge = u => [
+      a[0] + (c[0] - a[0]) * u,
+      top - sag * 4 * u * (1 - u) * (e ? 1 : 0),
+      a[1] + (c[1] - a[1]) * u,
+    ],
+    flat = (p, i) => y - drop[O.indexOf(p)],
+    eave = i => y - drop[i] + T,
+    dx = c[0] - a[0],
+    dz = c[1] - a[1],
+    LL = dx * dx + dz * dz || 1;
+  const slope = (i, u, v) => {
+    const j = (i + 1) % n,
+      o = [S[i][0], 0.8, S[i][1]],
+      m = mix(O[i], O[j], 0.5);
+    if (hypot(O[j][0] - O[i][0], O[j][1] - O[i][1]) > 5 && abs(u - v) > 0.3) {
+      // in two pieces, so that the ridge can sag
+      const w = (u + v) / 2;
+      const h = (eave(i) + eave(j)) / 2;
+      face(b, up(O[i], eave(i)), up(m, h), ridge(w), ridge(u), o, look);
+      face(b, up(m, h), up(O[j], eave(j)), ridge(v), ridge(w), o, look);
+    } else face(b, up(O[i], eave(i)), up(O[j], eave(j)), ridge(v), ridge(u), o, look);
+  };
+  // straw and shingles that were put on later lie on top of the rest, and are another colour
+  const again = i => {
+    const j = (i + 1) % n,
+      L = hypot(O[j][0] - O[i][0], O[j][1] - O[i][1]),
+      v = q(87 + i);
+    if (kind === 'slab' || kind === 'turf' || L < 3 || v > 0.75 - 0.5 * h.means) return;
+    const r0 = ridge(e ? along(O[i]) : 0),
+      r1 = ridge(e ? along(O[j]) : 0),
+      o = [S[i][0], 0.8, S[i][1]],
+      at = (u, w) => {
+        const g = mix(mix(up(O[i], eave(i)), up(O[j], eave(j)), u), mix(r0, r1, u), w);
+        return [g[0] + S[i][0] * 0.05, g[1] + 0.06, g[2] + S[i][1] * 0.05];
+      },
+      a = 0.18 + 0.4 * q(88 + i),
+      w = 0.12 + 0.3 * q(89 + i),
+      c = a + min(0.3, 1.6 / L);
+    face(b, at(a, w), at(c, w - 0.03), at(c - 0.02, w + 0.27), at(a + 0.03, w + 0.3), o, { ...look, course: look.course > 0.6 ? -0.5 : 0.95, seed: q(86) }); // prettier-ignore
+  };
+  const along = p => max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / LL));
+  for (let i = 0; i < n; i++) {
+    skirt(flat, i);
+    const j = (i + 1) % n;
+    if (!e) slope(i, 0, 0);
+    else if (i === e.i || i === e.j) {
+      const at = i === e.i ? 0 : 1;
+      if (hip) slope(i, at, at);
+      else {
+        // the gable wall, a little back from the edge of the roof
+        const M = mix(W[i], W[j], 0.5),
+          under = top - T + 0.09;
+        face(
+          b,
+          up(W[i], y - 0.05),
+          up(W[j], y - 0.05),
+          up(M, under),
+          up(M, under),
+          [S[i][0], 0, S[i][1]],
+          h.gable ?? h.wall,
+        );
+        const R = ridge(at);
+        for (const [p, s, k] of [
+          [O[i], W[i], i],
+          [O[j], W[j], j],
+        ]) {
+          face(b, up(p, eave(k) - T), up(p, eave(k)), R, [R[0], R[1] - T, R[2]], [S[i][0], 0, S[i][1]], look);
+          face(b, up(p, eave(k) - T), up(s, y - 0.02), up(M, under), [R[0], R[1] - T, R[2]], [0, -1, 0], {
+            mat: WOOD,
+            seed: 0.4,
+          });
+        }
+      }
+    } else {
+      // which end of the ridge each corner belongs to: the corners beside a gable go right to its end
+      const e0 = i === (e.i + 1) % n ? 0 : i === (e.j + 1) % n ? 1 : along(O[i]),
+        e1 = j === e.i ? 0 : j === e.j ? 1 : along(O[j]);
+      slope(i, e0, e1);
+      again(i);
+    }
+  }
+  return top;
+}
+// Something flat upon a wall: from u0 to u1 metres along it, v0 to v1 above y, standing out by z.
+const patch = (m, p, q, S, u0, u1, y0, y1, z, o, skew = 0) => {
+  const L = hypot(q[0] - p[0], q[1] - p[1]),
+    at = u => {
+      const e = mix(p, q, u / L);
+      return [e[0] + S[0] * z, e[1] + S[1] * z];
+    };
+  face(m, up(at(u0), y0), up(at(u1), y0), up(at(u1 + skew), y1), up(at(u0 + skew), y1), [S[0], 0, S[1]], o);
+};
+// A beam that stands out of the wall and has edges to be seen.
+const beam = (m, p, q, S, u0, u1, y0, y1, z, seed, mat = WOOD) =>
+  patch(m, p, q, S, u0, u1, y0, y1, z, { mat, seed });
+
+// A board nailed on where something broke: l long, w wide, its middle u along the wall and y up, turned a little.
+const nailed = (m, p, q, S, u, y, l, w, turn, z, seed) => {
+  const L = hypot(q[0] - p[0], q[1] - p[1]),
+    at = (a, c) => {
+      const e = mix(p, q, (u + a * cos(turn) - c * sin(turn)) / L);
+      return [e[0] + S[0] * z, y + a * sin(turn) + c * cos(turn), e[1] + S[1] * z];
+    };
+  face(m, at(-l / 2, -w / 2), at(l / 2, -w / 2), at(l / 2, w / 2), at(-l / 2, w / 2), [S[0], 0, S[1]], {
+    mat: WOOD,
+    course: 0.85,
+    seed,
+  });
+};
+
+function burnt(b, f, h, o, q, near) {
+  const stone = h.mat === 'stone',
+    S = sides(o),
+    n = o.length;
+  for (let i = 1; i < n - 1; i++)
+    face(f, up(o[0], 0.07), up(o[i], 0.07), up(o[i + 1], 0.07), up(o[0], 0.07), [0, 1, 0], {
+      mat: h.state === 'burnt' ? BURNT : EARTH,
+      seed: q(90),
+    });
+  const inner = grown(o, () => -0.4),
+    mat = stone || h.foot ? OLD : h.state === 'burnt' ? BURNT : DAUB;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n,
+      L = hypot(o[j][0] - o[i][0], o[j][1] - o[i][1]),
+      k = max(1, round(L / 1.6)),
+      high = u =>
+        stone ? 1 + 2.6 * q(100 + i * 9 + u) ** 2 + (u % k ? 0 : 1.1) : 0.35 + 0.8 * q(100 + i * 9 + u);
+    for (let v = 0; v < k; v++) {
+      const A = mix(o[i], o[j], v / k),
+        B = mix(o[i], o[j], (v + 1) / k),
+        C = mix(inner[i], inner[j], v / k),
+        D = mix(inner[i], inner[j], (v + 1) / k),
+        y0 = high(v),
+        y1 = high(v + 1),
+        w = { mat, seed: h.look, course: mat === OLD ? 0.4 : 0 };
+      if (near[i].free < 0.3 && near[i].other) continue;
+      if (i === h.front && abs((v + 0.5) / k - h.door) < 0.5 / k + 0.02) continue; // where the door was
+      face(b, up(A, -0.5), up(B, -0.5), up(B, y1), up(A, y0), [S[i][0], 0, S[i][1]], w);
+      face(b, up(C, 0), up(D, 0), up(D, y1), up(C, y0), [-S[i][0], 0, -S[i][1]], w);
+      face(b, up(A, y0), up(B, y1), up(D, y1), up(C, y0), [0, 1, 0], w);
+      const piece = [A, B, D, C];
+      solid(b, area(piece) < 0 ? piece.reverse() : piece, -0.5, (y0 + y1) / 2, mat);
+    }
+  }
+  // what is left of the roof lies inside
+  const m = [0, 1].map(k => o.reduce((s, p) => s + p[k], 0) / n);
+  for (let i = 0; i < 5; i++) {
+    const a = q(140 + i) * PI * 2,
+      p = [m[0] + cos(a) * 1.3 * q(145 + i), m[1] + sin(a) * 1.3 * q(145 + i)];
+    f.block(p[0], 0.1 + 0.25 * i * q(150), p[1], 0.16, 0.16, 2 + 2 * q(151 + i), {
+      mat: h.state === 'burnt' ? BURNT : WOOD,
+      yaw: q(155 + i) * PI,
+      pitch: 0.5 * (q(160 + i) - 0.5),
+      solid: false,
+    });
+  }
+}
+// One building. b: what is seen from far off, f: what only matters near by. near: for each side { free, other, high } (Fabric.near).
+// Drawn round its own middle, which is given back by whoever keeps the record.
+export function raise(b, f, h, near) {
+  const q = i => hash(floor(h.look * 1e6), i, 963),
+    o = h.out.map(p => [p[0] - h.mid[0], p[1] - h.mid[1]]),
+    n = o.length,
+    S = sides(o);
+  h = {
+    ...h,
+    front: S.reduce((k, s, i) => (s[0] * h.fx + s[1] * h.fz > S[k][0] * h.fx + S[k][1] * h.fz ? i : k), 0),
+  };
+  if (h.state === 'burnt' || h.state === 'ruin') return burnt(b, f, h, o, q, near);
+  const wall = (h.wall = {
+      mat: h.mat === 'stone' && (h.reused || h.means > 0.72) ? OLD : WALL[h.mat],
+      seed: q(1),
+      course: h.mat === 'stone' && (h.reused || h.means > 0.72) ? 0.26 + 0.16 * q(2) : 0,
+    }),
+    lower =
+      h.mat === 'daub' && h.means > 0.55 && h.floors > 1 && q(3) < 0.6
+        ? { mat: h.reused ? OLD : STONE, seed: q(1), course: h.reused ? 0.4 : 0 }
+        : wall,
+    small = h.kind !== 'house' && h.kind !== 'court',
+    worn = 0.75 - 0.55 * h.means, // how much of it has been mended
+    y0 = h.kind === 'court' ? LIFT : 0, // a court lies higher than the street
+    H = h.kind === 'lean' || h.kind === 'shed' ? 1.9 + 0.4 * q(4) : 2.25 + 0.3 * q(4) + 0.65 * h.means,
+    raw = h.stage !== undefined && h.stage < 1,
+    // floors put on later: boards, or mud between posts, never quite above what they stand on
+    added = { mat: q(60) < 0.55 ? WOOD : DAUB, seed: q(61), course: 0 },
+    first = h.floors - (h.top ?? 0);
+  if (h.kind === 'lean' || h.kind === 'shed') {
+    // away from the wall, or from the highest neighbour
+    let k =
+      h.kind === 'lean'
+        ? null
+        : near.reduce(
+            (k, e, i) => (e.other && e.free < 1 && (k === null || e.high > near[k].high) ? i : k),
+            null,
+          );
+    h.fall = k === null ? [h.fx, h.fz] : [-S[k][0], -S[k][1]];
+  }
+  let W = o,
+    y = y0;
+  const shut = i => near[i].free < 0.35 && near[i].other;
+  for (let l = 0; l < h.floors; l++) {
+    const y1 = y + (l ? H * 0.94 : H),
+      later = l >= first,
+      out = l && h.jetty ? h.jetty * min(l, 1.6) : 0,
+      V =
+        later || out || (l && h.over)
+          ? grown(o, i => {
+              const air = near[i].free,
+                front = i === h.front && air > 1 ? min(out, air * 0.38) : 0;
+              // across the passage beside it, to the wall over there
+              if (l && h.over && (S[i][1] * h.fx - S[i][0] * h.fz) * h.over > 0.9)
+                return min(1.5, max(0, air - 0.05));
+              if (!later || (air < 0.35 && near[i].other)) return front;
+              const v = q(62 + i + 9 * l);
+              return v < 0.3 ? -0.35 * v : min(front + 0.75 * v, air * 0.38);
+            })
+          : o,
+      look = later ? added : l ? wall : lower,
+      framed = look.mat === DAUB;
+    if (l && V !== W)
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n,
+          off = p => p[0] * S[i][0] + p[1] * S[i][1],
+          step = (off(V[i]) + off(V[j]) - off(W[i]) - off(W[j])) / 2;
+        if (abs(step) < 0.03) continue;
+        // what stands out rests on joists; what stands back leaves a ledge
+        face(b, up(W[i], y), up(W[j], y), up(V[j], y), up(V[i], y), [0, -step, 0], { mat: WOOD, seed: 0.3 });
+        if (step < 0.15) continue;
+        const k = max(2, round(hypot(W[j][0] - W[i][0], W[j][1] - W[i][1]) / 0.9));
+        for (let u = 0.5; u < k; u++) {
+          const p = mix(W[i], W[j], u / k);
+          f.block(
+            p[0] + (S[i][0] * step) / 2,
+            y - 0.17,
+            p[1] + (S[i][1] * step) / 2,
+            0.14,
+            0.17,
+            step + 0.12,
+            {
+              mat: WOOD,
+              yaw: Math.atan2(S[i][0], S[i][1]),
+              solid: false,
+            },
+          );
+        }
+      }
+    W = V;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n,
+        p = V[i],
+        e = V[j],
+        s = S[i],
+        L = hypot(e[0] - p[0], e[1] - p[1]),
+        hid = shut(i) && near[i].high > y1 - 0.4;
+      if (L < 0.1 || hid) continue;
+      const to = [s[0], 0, s[1]];
+      if (!l && y0)
+        face(b, up(p, -0.9), up(e, -0.9), up(e, y0), up(p, y0), to, { mat: OLD, seed: q(1), course: 0.36 });
+      const low = l || y0 ? y : -0.9;
+      if (!raw) face(b, up(p, low), up(e, low), up(e, y1), up(p, y1), to, look);
+      if (!l && h.foot && look.mat !== OLD && look.mat !== STONE)
+        beam(
+          f,
+          p,
+          e,
+          s,
+          -0.04,
+          L + 0.04,
+          y0 - 0.5,
+          y0 + 0.42 + 0.2 * q(5),
+          0.07,
+          q(6),
+          h.reused ? OLD : STONE,
+        );
+      if (h.means > 0.62 && !small && !later && !raw && !framed && look.mat !== WOOD) {
+        const cut = { mat: OLD, seed: q(70), course: 0.42 };
+        for (const u of [0, L - 0.42]) patch(f, p, e, s, u, u + 0.42, y, y1, 0.045, cut);
+        beam(f, p, e, s, 0, L, y1 - 0.14, y1 + 0.04, 0.11, q(71), OLD);
+      }
+      const air = near[i].free,
+        open = air > 0.9,
+        T = 0.05,
+        d =
+          i === h.front && !l && h.kind !== 'shed' && h.kind !== 'lean'
+            ? h.door * L
+            : i === h.front && !l
+              ? L * 0.5
+              : null;
+      if (framed || raw || look.mat === WOOD) {
+        // posts at the corners, a beam under each floor; on mud walls the rest of the frame as well
+        const M = raw ? b : f;
+        for (const u of [0, L - 0.2]) beam(M, p, e, s, u, u + 0.2, y, y1, T, q(7));
+        if (framed || raw) {
+          beam(M, p, e, s, 0, L, y1 - 0.2, y1, T + 0.01, q(8));
+          if (l) beam(M, p, e, s, 0, L, y, y + 0.17, T + 0.01, q(9));
+          const k = round(L / (1.25 + 0.5 * q(10)));
+          for (let v = 1; v < k; v++) {
+            const u = (L * v) / k;
+            if (d === null || abs(u - d) > 0.8) beam(M, p, e, s, u - 0.07, u + 0.07, y, y1, T, q(11 + v));
+          }
+          if (L > 2.6 && (d === null || d > 1.6))
+            patch(M, p, e, s, 0.15, 0.32, y + 0.1, y1 - 0.15, T - 0.01, { mat: WOOD, seed: q(12) }, 0.85);
+          if (L > 2.6 && (d === null || d < L - 1.6))
+            patch(
+              M,
+              p,
+              e,
+              s,
+              L - 0.32,
+              L - 0.15,
+              y + 0.1,
+              y1 - 0.15,
+              T - 0.01,
+              { mat: WOOD, seed: q(13) },
+              -0.85,
+            );
+        }
+      }
+      if (raw) continue;
+      if (d !== null) {
+        const wide = h.kind === 'house' ? 1.05 : 0.9,
+          a = max(0.1, min(L - wide - 0.1, d - wide / 2));
+        beam(b, p, e, s, a, a + wide, y0, y0 + 1.98, 0.09, q(20));
+        beam(
+          f,
+          p,
+          e,
+          s,
+          a - 0.16,
+          a + wide + 0.16,
+          y0 + 1.95,
+          y0 + 2.16,
+          0.12,
+          q(21),
+          look.mat === OLD || look.mat === STONE ? OLD : WOOD,
+        );
+        for (const u of [a - 0.14, a + wide]) beam(f, p, e, s, u, u + 0.14, y0, y0 + 2, 0.11, q(22));
+        // the boards that hold the planks together, never quite level, and one more where it gave way
+        for (const [v, y] of [[0, 0.32], [1, 1.45]]) nailed(f, p, e, s, a + wide / 2, y0 + y + 0.08 * (q(24 + v) - 0.5), wide * 0.92, 0.12, 0.07 * (q(26 + v) - 0.5), 0.1, q(28)); // prettier-ignore
+        if (q(60) < worn) nailed(f, p, e, s, a + wide * (0.4 + 0.2 * q(61)), y0 + 0.6 + 0.6 * q(62), wide * 0.8, 0.17, 0.5 * (q(63) - 0.5), 0.115, q(64)); // prettier-ignore
+        const c = mix(p, e, (a + wide / 2) / L);
+        if (h.kind === 'house' && air > 1.5 && h.state === 'stands' && q(65) < 0.6)
+          keepsakes(put(f, c[0], y0, c[1], Math.atan2(-s[0], -s[1])), { seed: q(66), at: 0, z: -0.12, H: 2, eaves: 2.1, out: 0.1, half: min(a + wide / 2, L - a - wide / 2), busy: 0.5 }); // prettier-ignore
+        if (h.kind === 'house')
+          f.block(c[0] + s[0] * 0.35, y0 - 0.3, c[1] + s[1] * 0.35, wide + 0.3, 0.45, 0.6, {
+            mat: OLD,
+            yaw: Math.atan2(s[0], s[1]),
+            solid: false,
+          });
+      }
+      const Q = v => q(700 + v + 11 * i + 37 * l);
+      if (open && L > 1.6) {
+        // where the mud fell off it has been done again, and where a plank split there is another over it
+        const u = L * (0.2 + 0.6 * Q(1)),
+          v = y + (y1 - y) * (0.2 + 0.5 * Q(2));
+        if (look.mat === DAUB && Q(0) < worn)
+          for (const k of [0, 1]) patch(f, p, e, s, max(0.2, u - 0.55 + 0.35 * k), min(L - 0.2, u + 0.3 + 0.3 * k), v - 0.25 + 0.2 * k, v + 0.3 + 0.12 * k, 0.018 + 0.008 * k, { mat: DAUB, course: Q(3) < 0.5 ? 0.9 : -0.7, seed: Q(4 + k) }, 0.18 * (Q(6) - 0.5)); // prettier-ignore
+        if (look.mat === WOOD && Q(0) < worn + 0.1)
+          for (let k = 0; k < 1 + 2 * Q(3); k++) nailed(f, p, e, s, max(0.7, min(L - 0.7, u + 0.2 * k)), v + 0.21 * k, 1 + 0.4 * Q(7 + k), 0.19, 0.16 * (Q(10 + k) - 0.5), 0.03 + 0.01 * k, Q(4 + k)); // prettier-ignore
+      }
+      // somebody was afraid that this wall would come down
+      if (!l && air > 2.6 && h.floors > 1 && L > 2.5 && d === null && Q(8) < 0.45 * worn)
+        for (const k of [0.3, 0.72]) {
+          const g = mix(p, e, k + 0.06 * (Q(9) - 0.5));
+          prop(f, [g[0] + s[0] * 1.05, 0, g[1] + s[1] * 1.05], [g[0] + s[0] * 0.03, 2.3 + 0.3 * Q(5), g[1] + s[1] * 0.03], 0.07); // prettier-ignore
+        }
+      if (!open || h.kind === 'shed' || h.kind === 'lean') continue;
+      const tight = air < 2.2, // a passage: light, but nobody looking in
+        k = max(0, floor((L - 0.6) / (tight ? 3 : 2.05 + 0.5 * q(23)))),
+        w = tight ? 0.4 : 0.62 + 0.25 * h.means * q(24),
+        t = tight ? 0.45 : 0.8 + 0.25 * h.means,
+        sill = y + (tight ? 1.45 : 0.95);
+      for (let v = 0; v < k; v++) {
+        const u = (L * (v + 0.5)) / k + 0.3 * (q(30 + v + 7 * i + 31 * l) - 0.5);
+        if (d !== null && abs(u - d) < 1.15) continue;
+        if (q(300 + v + 7 * i + 31 * l) < (l ? 0.14 : 0.24)) continue;
+        const lit = h.state === 'stands' && q(400 + v + 7 * i + 31 * l) < 0.75;
+        beam(f, p, e, s, u - w / 2 - 0.09, u + w / 2 + 0.09, sill - 0.1, sill + t + 0.1, T + 0.02, q(40));
+        patch(f, p, e, s, u - w / 2, u + w / 2, sill, sill + t, T + 0.035, {
+          mat: lit ? GLOW : BURNT,
+          seed: q(41 + v),
+        });
+        if (h.state === 'empty')
+          patch(
+            f,
+            p,
+            e,
+            s,
+            u - w / 2 - 0.2,
+            u + w / 2 + 0.2,
+            sill + 0.2,
+            sill + 0.42,
+            0.13,
+            { mat: WOOD, seed: q(42) },
+            0.05,
+          );
+        else if (q(800 + v + 7 * i + 31 * l) < 0.3 * worn)
+          for (let k = 0; k < 3; k++) nailed(f, p, e, s, u, sill + (t * (k + 0.5)) / 3, w + 0.25 + 0.2 * q(801 + v + k), t / 3.4, 0.24 * (q(810 + v + k) - 0.5), 0.1 + 0.008 * k, q(820 + v + k)); // prettier-ignore
+        else if (!tight && q(500 + v + 7 * i + 31 * l) < 0.6)
+          for (const z of [-1, 1]) {
+            const c = q(830 + v + 7 * i + 31 * l + 3 * z); // one hangs from its last hinge, one is gone
+            if (c < 0.14 * worn) continue;
+            patch(
+              f,
+              p,
+              e,
+              s,
+              u + z * (w * 0.78 + 0.1) - w * 0.26,
+              u + z * (w * 0.78 + 0.1) + w * 0.26,
+              sill - 0.04 - (c > 0.85 ? 0.09 : 0),
+              sill + t + 0.04 - (c > 0.85 ? 0.05 : 0.03 * c),
+              0.11,
+              { mat: WOOD, seed: q(43 + v), course: 0.3 },
+              c > 0.85 ? 0.13 * z : 0.03 * (c - 0.5),
+            );
+          }
+      }
+    }
+    y = y1;
+  }
+  if (h.stage === undefined || h.stage > 1) {
+    const e = h.fall ? 0.2 : 0.42 + 0.15 * q(50),
+      O = grown(W, i => (near[i].free < 0.35 ? 0.03 : min(e, near[i].free * 0.4)));
+    if (h.mat === 'stone' && q(51) < 0.5) h.gable = { mat: WOOD, seed: q(52) };
+    const top = roof(b, h, O, W, y, q);
+    if (h.flues && !small) {
+      const g = ends(W),
+        A = g
+          ? mix(
+              mix(W[g.i], W[(g.i + 1) % n], 0.5),
+              mix(W[g.j], W[(g.j + 1) % n], 0.5),
+              q(53) < 0.5 ? 0.14 : 0.86,
+            )
+          : [0, 0];
+      b.block(A[0], y - 0.5, A[1], 0.75, top - y + 1.35, 0.75, {
+        mat: h.means > 0.5 ? OLD : STONE,
+        course: 0.3,
+        tx: 0.85,
+        tz: 0.85,
+        solid: false,
+      });
+    }
+    if (h.roof === 'slab' || h.roof === 'shingle') {
+      /* stones laid on the boards against the wind */
+    }
+  } else {
+    // poles and planks round what is being built
+    for (let i = 0; i < n; i++) {
+      if (near[i].free < 1.4) continue;
+      const j = (i + 1) % n,
+        L = hypot(o[j][0] - o[i][0], o[j][1] - o[i][1]);
+      for (const u of [0.1, 0.5, 0.9]) {
+        const p = mix(o[i], o[j], u);
+        f.block(p[0] + S[i][0] * 0.95, -0.2, p[1] + S[i][1] * 0.95, 0.1, y + 1.2, 0.1, {
+          mat: WOOD,
+          solid: false,
+        });
+      }
+      const m = mix(o[i], o[j], 0.5);
+      for (let l = 1; l <= h.floors; l++)
+        f.block(m[0] + S[i][0] * 0.6, l * 2.1 - 0.4, m[1] + S[i][1] * 0.6, L * 0.94, 0.06, 0.7, {
+          mat: WOOD,
+          yaw: Math.atan2(S[i][0], S[i][1]),
+          solid: false,
+        });
+    }
+  }
+  solid(b, o, -1, y + (h.fall ? 0.4 : 0.7), wall.mat);
+  // It leans, but one that stands against another has no wall there to show, so it hardly does.
+  const xs = o.map(p => p[0]),
+    zs = o.map(p => p[1]);
+  skew([b, f], {
+    seed: q(70),
+    years: 0.4 + 0.6 * q(71),
+    means: h.means,
+    much: S.some((_, i) => shut(i)) ? 0.25 : 0.7,
+    W: max(...xs) - min(...xs),
+    D: max(...zs) - min(...zs),
+    H: y,
+  });
+}
+// The ground of the paths and yards, and what divides one yard from the next.
+export function ground(b, f, fab, mine) {
+  const flat = (o, mat, seed, y) => {
+      for (let i = 1; i < o.length - 1; i++)
+        face(f, up(o[0], y), up(o[i], y), up(o[i + 1], y), up(o[0], y), [0, 1, 0], { mat, seed });
+    },
+    { s } = fab;
+  for (const w of fab.alleys)
+    w.strips.forEach((o, i) => {
+      if (mine(o[0])) flat(o, EARTH, 0.31, 0.05 + 0.002 * (i % 2));
+    });
+  if (mine(fab.well)) {
+    flat(fab.court, EARTH, 0.7, 0.056);
+    const [x, z] = fab.well;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * PI) / 4;
+      b.block(x + cos(a) * 0.95, -0.3, z + sin(a) * 0.95, 0.34, 1.15, 0.82, {
+        mat: OLD,
+        yaw: -a,
+        course: 0.3,
+        seed: 0.1 * i,
+      });
+    }
+    for (const e of [-1, 1]) b.block(x + e * 1.15, 0, z, 0.16, 2.5, 0.16, { mat: WOOD, solid: false });
+    f.block(x, 2.2, z, 2.4, 0.16, 0.16, { mat: WOOD, solid: false });
+    for (const e of [-1, 1])
+      b.block(x, 2.75, z + e * 0.62, 3, 0.1, 1.5, { mat: WOOD, pitch: e * 0.62, solid: false });
+    f.block(x, 0.5, z, 0.03, 1.8, 0.03, { mat: STRAW, solid: false });
+  }
+  for (const { p, court, ways, steps, along } of fab.closes()) {
+    if (!mine(p.mid)) continue;
+    const yaw = Math.atan2(-along[1], along[0]),
+      stone = { mat: OLD, yaw, seed: hash(p.id, 6, 964) },
+      m = mix(court[0], court[2], 0.5),
+      long = o => abs((o[2][0] - o[0][0]) * along[0] + (o[2][1] - o[0][1]) * along[1]),
+      deep = o => abs((o[2][1] - o[0][1]) * along[0] - (o[2][0] - o[0][0]) * along[1]);
+    for (const o of ways) flat(o, EARTH, 0.4, 0.06);
+    b.block(m[0], -0.3, m[1], long(court), LIFT + 0.3, deep(court), { ...stone, course: 0.5 });
+    for (const { at, run, wide, high } of steps)
+      b.block(at[0], -0.2, at[1], run + 0.02, high + 0.2, wide, stone);
+  }
+  for (const p of s.plots) {
+    if (!mine(p.mid) || p.against) continue;
+    const S = sides(p.out),
+      own = s.houses.filter(h => h.plot === p.id),
+      q = i => hash(p.id, i, 964);
+    flat(p.out, EARTH, q(1), 0.042);
+    p.out.forEach((A, i) => {
+      const B = p.out[(i + 1) % p.out.length],
+        L = hypot(B[0] - A[0], B[1] - A[1]),
+        front = S[i][0] * p.fx + S[i][1] * p.fz > 0.9,
+        n = max(1, round(L / 1.8)),
+        stone = q(2) < 0.35 + 0.4 * p.means,
+        high = front ? 1.15 : 1.2 + 0.7 * q(3);
+      if (front && p.close) return;
+      for (let k = 0; k < n; k++) {
+        const m = mix(A, B, (k + 0.5) / n),
+          at = [m[0] - S[i][0] * 0.25, m[1] - S[i][1] * 0.25],
+          on = [m[0] + S[i][0] * 0.4, m[1] + S[i][1] * 0.4];
+        if (own.some(h => sides(h.out).every(([a, b, c]) => a * at[0] + b * at[1] < c + 0.35))) continue;
+        // nothing stands in the passage beside the house
+        const house = p.gap && own.find(h => h.kind === 'house');
+        if (house) {
+          const v = at[0] * p.fx + at[1] * p.fz,
+            l = house.out.map(e => e[0] * p.fx + e[1] * p.fz),
+            u = (at[0] * -p.fz + at[1] * p.fx) * p.side,
+            w = Math.max(...house.out.map(e => (e[0] * -p.fz + e[1] * p.fx) * p.side));
+          if (v > min(...l) - 1.6 && v < max(...l) + 1.2 && u > w - 0.2 && u < w + 1.7) continue;
+        }
+        const other = s.plots.find(
+          e => e !== p && sides(e.out).every(([a, b, c]) => a * on[0] + b * on[1] < c),
+        );
+        if (
+          other &&
+          (other.id < p.id ||
+            s.houses.some(
+              h => h.plot === other.id && sides(h.out).every(([a, b, c]) => a * on[0] + b * on[1] < c + 0.2),
+            ))
+        )
+          continue;
+        if (front && (p.gap ? L / n > 1 : k === floor(q(4) * n)))
+          if (p.free === null && (p.gap || n > 1))
+            if (p.gap ? abs((k + 0.5) / n - 0.5) > 0.5 - 1.1 / L : true) continue; // the way in
+        if (q(20 + k + 9 * i) < (p.free !== null ? 0.35 : 0.06)) continue;
+        const yaw = Math.atan2(-(B[1] - A[1]), B[0] - A[0]);
+        if (stone)
+          b.block(at[0], -0.3, at[1], L / n + 0.05, high + 0.3 - 0.2 * q(40 + k), 0.36, {
+            mat: STONE,
+            yaw,
+            tz: 0.8,
+          });
+        else {
+          b.block(at[0], 0.05, at[1], L / n, high - 0.1, 0.06, { mat: WOOD, yaw, seed: q(5) + k * 0.13 });
+          f.block(at[0], -0.2, at[1], 0.1, high + 0.35, 0.1, { mat: WOOD, yaw, solid: false });
+        }
+      }
+    });
+  }
+}

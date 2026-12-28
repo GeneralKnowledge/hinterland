@@ -3,7 +3,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { hash } from 'base/random.js';
 import { rockV, rockF, waterF } from './look.js';
-import { C, W, H, D, OPEN, POOL, WATER, IRON, COPPER, MURK, far } from './rock.js';
+import { C, W, H, D, OPEN, POOL, IRON, COPPER, MURK, far } from './rock.js';
 
 const dY = W,
   dZ = W * H,

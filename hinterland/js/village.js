@@ -209,7 +209,7 @@ export class Village {
       if (to?.[0] !== 'h' || this.calls.has(who) || !b.is(to) || !b.is(who)) continue;
       const h = L.home(who),
         host = b.members(to).length && L.head(to);
-      if (!host || h === to || b.place(to) !== b.place(h) || this.calls.has(host)) continue;
+      if (!host || !h || h === to || b.place(to) !== b.place(h) || this.calls.has(host)) continue;
       const at = 0.35 + 0.17 * ((+who.slice(1) * 0.618) % 1),
         house = L.rest.house[b.place(to)]?.[to];
       if (house === undefined) continue; // on the road, or out in the wood

@@ -2,6 +2,7 @@
 import { readFileSync } from 'fs';
 import { Years, SPAN, SOLO } from '../years.js'; import { SIZES, RIVER } from '../land.js';
 import { plain, open, pack, unpack, forHinterland } from '../keep.js';
+import { fromYears } from '../../record/from-years.js'; import { check } from '../../record/form.js';
 let bad = 0; const ok = (t, v, more = '') => { if (!v) bad++; console.log(v ? '  ok  ' : ' FAIL ', t, more); }, grow = o => { const w = new Years(o); while (w.y < SPAN) w.step(); return w; };
 for (const f of ['land.js', 'years.js', 'names.js', 'sums.js']) ok(`${f} uses no arithmetic that differs between browsers`, !/Math\.(random|exp|pow|log|sin|cos|tan|atan2?|hypot|cbrt)\(|\*\*/.test(readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\/\/.*/g, '')));
 for (const seed of (process.argv.length > 2 ? process.argv.slice(2) : ['4', '77']).map(Number)) {
@@ -19,5 +20,6 @@ for (const seed of (process.argv.length > 2 ? process.argv.slice(2) : ['4', '77'
   ok('every cause comes before what it caused', s.events.every(e => !e || e.why.every(i => i < e.id && s.events[i].year <= e.year))); ok('every place was founded by an event and somebody', L.every(p => s.events[p.event].place === p.id && P[p.by])); ok('every post is held by one person at a time', L.every(p => s.posts.filter(o => o && o.place === p.id && o.until === null).length <= 1));
   const part = new Years({ seed, size }); while (part.y < 90) part.step(); const again = open(await unpack(await pack(plain(part)))).wake(); while (again.y < SPAN) again.step(); ok('a world kept in year 90, opened and gone on with, ends the same', JSON.stringify(plain(again).s) === JSON.stringify(plain(w).s));
   const o = plain(w), t = await pack(o), b = open(await unpack(t)); ok('a kept world opens as it was', JSON.stringify(b.s) === JSON.stringify(o.s) && b.film.every((f, y) => f.ground.every((v, i) => v === w.film[y].ground[i])) && b.land.kind.every((v, i) => v === w.land.kind[i]), `${Math.round(t.length / 1024)} KB`); ok('events fit Hinterland’s form, all before day 1', forHinterland(o.s).events.every(e => e.day <= 0 && e.day >= -14400));
+  const wrong = check(fromYears(JSON.parse(JSON.stringify(o)))); ok('the world fits the shared form in record/, and nothing in it is at odds', !wrong.length, wrong.slice(0, 3).join('; '));
 }
 console.log(bad ? `${bad} failed` : 'Everything holds.'); process.exit(bad ? 1 : 0);

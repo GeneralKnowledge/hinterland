@@ -1,16 +1,16 @@
-// A world grown by history/ (rules 1), as `plain()` in its keep.js gives it, in the form of this folder. Nothing is made up on the way: what the
+// A world grown by history/ (rules 1 or 2), as `plain()` in its keep.js gives it, in the form of this folder. Nothing is made up on the way: what the
 // generator does not know is null. Its ids stay the same numbers, with a letter in front. The last year it lived ends the evening before day 0.
 import { fresh, record, LISTED } from './form.js';
-const GOODS = ['grain', 'meat', 'timber', 'salt', 'iron', 'tools', 'wares'],
+const GOODS = ['grain', 'meat', 'timber', 'salt', 'iron', 'tools', 'wares', 'stone'],
   TRADES =
-    'farmer fisher hunter woodcutter salter miner smith weaver miller innkeeper merchant builder healer'.split(
+    'farmer fisher hunter woodcutter salter miner smith weaver miller innkeeper merchant builder healer quarrier guard raider'.split(
       ' ',
     ),
   TITLES = ['hamlet', 'village', 'town', 'city'],
   YEAR = 96;
 // Which fields of an event are not a person when they say who did it, or to whom.
-const BY = { raid: 's' },
-  TO = { leave: 's', repaid: 's', quarrel: 's', peace: 's' };
+const BY = { raid: 's', war: 's', broken: 's' },
+  TO = { leave: 's', repaid: 's', quarrel: 's', peace: 's', swear: 's', revolt: 's' };
 
 export function fromYears(plain) {
   const s = plain.s ?? plain,
@@ -21,7 +21,8 @@ export function fromYears(plain) {
     day = y => ((y ?? null) === null ? null : (y - s.year - 1) * YEAR),
     id = (letter, n) => (n ? letter + n : null),
     ids = (letter, l) => [...new Set(l ?? [])].filter(Boolean).map(n => letter + n),
-    at = cell => [(cell % 160) * 100, Math.floor(cell / 160) * 100],
+    wide = s.size ?? 160, // cells of 100 m across. Rules 1 knew only one size
+    at = cell => [(cell % wide) * 100, Math.floor(cell / wide) * 100],
     spell = (who, from, until = null, more = {}) => ({
       who,
       from: day(from),
@@ -55,7 +56,7 @@ export function fromYears(plain) {
     more: { wealth: h.wealth },
   })); // prettier-ignore
   put('places', 's', s.places, p => ({
-    name: p.name, kind: TITLES[p.title], at: at(p.at), folk: id('f', p.folk), by: id('p', p.by), from: id('s', p.mother), since: day(p.since), end: day(p.end), why: id('e', p.event),
+    name: p.name, kind: p.why === 'lone' || p.why === 'camp' ? p.why : TITLES[p.title], at: at(p.at), folk: id('f', p.folk), by: id('p', p.by), from: id('s', p.mother), since: day(p.since), end: day(p.end), why: id('e', p.event),
     holds: Object.fromEntries((p.stock ?? []).map((n, i) => [GOODS[i], n]).filter(x => x[1] > 0)),
     more: { rows: p.rows, site: p.why },
   })); // prettier-ignore
@@ -74,6 +75,15 @@ export function fromYears(plain) {
     what: held[0].what, of: 's' + place, since: day(s.places[place].since), end: day(s.places[place].end),
     held: held.map(o => spell('p' + o.who, o.from, o.until, { why: id('e', o.event), how: o.ended ?? null, end: o.until === null ? null : (fell[o.who] ?? null) })),
   })); // prettier-ignore
+  // A realm for each place that rules or ruled others: a group of places, with the seat as its place. Who leads it is whoever leads the seat, so that is
+  // not written again. A stretch without any subject does not end it; it ends when the last one goes.
+  const realms = new Map();
+  for (const o of s.rules ?? []) if (o) realms.set(o.lord, [...(realms.get(o.lord) ?? []), o]);
+  n = 0;
+  put('groups', 'g', [...realms].map(([lord, under]) => ({ id: ++n, lord, under })), ({ lord, under }) => ({
+    kind: 'realm', name: s.places[lord].name, place: 's' + lord, since: day(under[0].from), end: under.some(o => o.until === null) ? null : day(Math.max(...under.map(o => o.until))), why: id('e', under[0].event),
+    members: under.map(o => spell('s' + o.place, o.from, o.until, { how: o.how, why: id('e', o.event), end: id('e', o.end) })),
+  })); // prettier-ignore
   put('debts', 'd', s.debts, d => {
     // A debt between two places ends when it is paid, when they fall out over it, or when one of them is left by everybody.
     const lost = Math.min(...[d.by, d.to].map(p => s.places[p].end ?? Infinity), d.soured || Infinity),
@@ -88,7 +98,7 @@ export function fromYears(plain) {
     s.events,
     ({ id: _, year, kind, w: weight, by, to, who, what, n: amount, place, cell, why, ...o }) => {
       const more = { ...o };
-      for (const [k, letter] of [['from', 's'], ['ruin', 's'], ['folk', 'f']]) if (k in more) more[k] = id(letter, more[k]); // prettier-ignore
+      for (const [k, letter] of [['from', 's'], ['ruin', 's'], ['against', 's'], ['folk', 'f']]) if (k in more) more[k] = id(letter, more[k]); // prettier-ignore
       if (kind === 'loan') ((by = o.from), (to = place));
       const lent = kind === 'loan';
       return {

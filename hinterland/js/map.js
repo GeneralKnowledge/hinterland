@@ -146,6 +146,8 @@ function line(use, { free = 1, head = [], tail = [], trodden = gone }, ...p) {
   const all = [...head, ...way, ...tail];
   return { a: { x: all[0][0], z: all[0][1] }, b: { x: all.at(-1)[0], z: all.at(-1)[1] }, way: all, use };
 }
+// Over open country, as whoever knows the wood goes: [[x, z], ...] from a to b, round old trees, thick wood, ruins, places and deep water.
+export const over = (a, b) => line(1, { trodden: null }, a, b).way;
 // From a gate on inwards along its own country's road, as far as that country still shares the ground with another.
 function inward(o, land, g) {
   const l = o.lines.find(l => Math.hypot(l.b.x - g.x, l.b.z - g.z) < 1);

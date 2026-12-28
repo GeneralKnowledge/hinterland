@@ -9,7 +9,7 @@ and the game does not use it yet. Why it is like this is in [`hinterland/DECISIO
 | `form.js` | Every list and field (`LISTS`), `VERSION` and `STEPS`, `check(world)`: everything wrong with a world, as sentences |
 | `book.js` | `new Book(world)`: finds things, and changes them so that the world still holds together: `die`, `marry`, `move`, `pass`, `owe`, `call` ... |
 | `keep.js` | `pack` and `unpack`; `difference` and `restore` for a game in a kept world; `lay` for changes made by hand |
-| `from-years.js` | A world from `history/` (rules 1) in this form |
+| `from-years.js` | A world from `history/` (rules 1 and 2) in this form |
 
     node --test record/tests/*.test.mjs   # 1 second
     node record/tools/measure.mjs         # room and time for 60, 200, 500 and 2,000 people
@@ -40,5 +40,5 @@ copy, and gives back those that no longer fit.
 
 ## Changing the form
 
-`VERSION` one up, a step in `STEPS`, a test. Not in it yet, on purpose: temper, wishes and skills (they come with the 60 people), and forgetting.
+`VERSION` one up, a step in `STEPS`, a test. Version 2 added temper, wants, illness, trust and `rest`, for `lives/`. Not in it yet, on purpose: forgetting.
 Whatever forgets events later must leave those that something else still names, or `check` will find the hole.

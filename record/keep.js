@@ -29,7 +29,7 @@ export function sign(w) {
 }
 
 // ---- a kept world and a game in it. The world everybody begins with is kept once; a game keeps only what is different from it.
-const OPEN = ['clock', 'luck', 'next', 'made', 'land'];
+const OPEN = ['clock', 'luck', 'next', 'made', 'land', 'rest'];
 export function difference(base, w) {
   const d = { form: FORM, version: w.version, of: sign(base), set: {}, gone: {} };
   if (base.version !== w.version) throw Error('These two worlds are not written the same way.');

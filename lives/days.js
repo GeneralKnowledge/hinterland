@@ -1,0 +1,1552 @@
+// The sixty, day by day. Nothing here is a story: people have needs, know some things and not others, are fond of some and not of others, and each
+// day does what matters most to them. How the parts hang together is in README.md. Uses nothing that differs between browsers: + - * / and square roots.
+import { now } from '../record/form.js';
+import { Book } from '../record/book.js';
+import { Kin } from './kin.js';
+import { choose } from './choose.js';
+import { before } from './before.js';
+
+export const YEAR = 96;
+export const SEASONS = ['autumn', 'winter', 'spring', 'summer']; // the year begins with the harvest
+const cap = (v, a, b) => Math.min(b, Math.max(a, v)),
+  id = (x, y) => +x.slice(1) - +y.slice(1);
+// What a pair of working hands brings home in a day, paid by the rest of the town.
+const WAGE = {
+  smith: 5,
+  merchant: 5,
+  innkeeper: 5,
+  healer: 5,
+  builder: 4,
+  weaver: 4,
+  woodcutter: 4,
+  quarrier: 4,
+  salter: 4,
+  miner: 4,
+  miller: 2,
+  baker: 0,
+  farmer: 0,
+};
+const PAY = { 'guard of the gate': 5, 'captain of the gate': 7, leader: 6 };
+const FOOD = ['bread', 'meat', 'flour', 'grain'];
+const TOLL = 0.12;
+// How people take it when they hear of somebody doing this to somebody. Below 0 is wrong.
+export const DEEDS = {
+  waived: -0.15, squeezed: -0.55, theft: -0.6, refused: -0.12, defaulted: -0.35, spared: -0.4, slighted: -0.3, hushed: -0.3, tookback: -0.35,
+  helped: 0.3, lent: 0.15, returned: 0.15, repaid: 0.08, forgave: 0.2, punished: 0, appointed: 0,
+}; // prettier-ignore
+const WRONG = ['waived', 'squeezed', 'theft', 'spared', 'slighted', 'hushed', 'tookback'];
+
+export class Lives {
+  // book: a world that is open. Without `rest.lives` in it, sixty are chosen and given what they need to begin.
+  constructor(book) {
+    this.b = book;
+    this.kin = new Kin(book);
+    this.#ties = new Map(book.w.ties.map(r => [r.a + ' ' + r.b, r]));
+    this.#mind = new Map();
+    this.trips = []; // who went where today, for the picture
+    if (!book.w.rest.lives) {
+      const at = choose(book);
+      if (!at) return;
+      book.w.rest.lives = {
+        at,
+        homes: [...at.homes, ...at.street],
+        bakers: [],
+        price: {},
+        sold: {},
+        hungry: {},
+        gate: { due: 0, got: 0, from: 0 },
+        asked: {},
+        settled: {},
+        asks: {},
+        cases: [],
+        sums: { grown: 0, eaten: 0, given: 0, begun: 0 },
+        dear: 1,
+      };
+      before(this);
+      this.rest.sums.begun = this.food();
+      this.rest.coin = this.coin();
+    }
+    for (const k of book.w.knows) this.#mine(k.who).push(k);
+  }
+  #ties;
+  #mind;
+  static has(book) {
+    return !!book.w.rest.lives || !!choose(book);
+  }
+  get rest() {
+    return this.b.w.rest.lives;
+  }
+  get at() {
+    return this.rest.at;
+  }
+  chance(of) {
+    return this.b.chance(`lives ${this.rest.luck ?? 0} ${of}`); // rest.luck: the same people at the same beginning, but another life
+  }
+
+  // ---- who is who
+  age(p) {
+    return (this.b.day - this.b.get(p).born) / YEAR;
+  }
+  home(p) {
+    return p ? this.b.home(p) : null;
+  }
+  // Everybody it is about: whoever lives in one of the households.
+  people() {
+    return this.rest.homes.flatMap(h => this.b.members(h));
+  }
+  grown() {
+    return this.people().filter(p => this.age(p) >= 14);
+  }
+  // Who decides for a household: the eldest who is not too old for it.
+  head(h) {
+    const l = this.b.members(h),
+      worth = p => (this.age(p) > 68 ? 30 : this.age(p) >= 14 ? this.age(p) : this.age(p) - 20);
+    return l.sort((x, y) => worth(y) - worth(x) || id(x, y))[0];
+  }
+  hands(h) {
+    let n = 0;
+    for (const p of this.b.members(h))
+      if (!this.b.get(p).ill && !this.job(p))
+        n += this.age(p) < 12 ? 0 : this.age(p) < 16 || this.age(p) > 64 ? 0.5 : 1;
+    return n;
+  }
+  posts() {
+    return this.b.w.posts.filter(o => (o.of === this.at.town || o.of === this.at.village) && o.end === null);
+  }
+  job(p) {
+    return this.posts().find(o => now(o.held) === p) ?? null;
+  }
+  holder(what) {
+    return this.posts().filter(o => o.of === this.at.town && o.what === what).map(o => now(o.held)).filter(Boolean); // prettier-ignore
+  }
+  miller() {
+    const h = this.rest.homes.find(
+      x => this.b.get(x).trade === 'miller' && this.at.street.includes(x) && this.b.members(x).length,
+    );
+    return h ? this.head(h) : null;
+  }
+  temper(p) {
+    const { temper } = this.b.get(p);
+    if (temper.kind === undefined)
+      Object.assign(temper, { bold: 0.5, kind: 0.5, greedy: 0.5, dutiful: 0.5, open: 0.5 });
+    return temper;
+  }
+
+  // ---- what they feel: what blood and a shared roof give, and what has happened since
+  tie(p, q) {
+    return this.#ties.get(p + ' ' + q);
+  }
+  feel(p, q) {
+    if (!p || !q) return 0;
+    if (p === q) return 1;
+    const roof = this.home(p) && this.home(p) === this.home(q) ? 0.25 : 0;
+    return cap((this.kin.of(p, q)?.near ?? 0) + roof + (this.tie(p, q)?.v ?? 0), -1, 1);
+  }
+  trust(p, q) {
+    return cap((this.tie(p, q)?.trust ?? 0.45) + (this.kin.of(p, q)?.near ?? 0) * 0.3, 0, 1);
+  }
+  shift(p, q, v, why = null, trust = 0) {
+    if (p === q || (!v && !trust)) return;
+    let r = this.tie(p, q);
+    if (!r) {
+      r = this.b.add('ties', { a: p, b: q, kind: 'acquaintance', v: 0, trust: 0.45 });
+      this.#ties.set(p + ' ' + q, r);
+    }
+    r.v = Math.round(cap(r.v + v, -1, 1) * 1000) / 1000;
+    r.trust = Math.round(cap((r.trust ?? 0.45) + trust, 0, 1) * 1000) / 1000;
+    r.kind = r.v > 0.35 ? 'friend' : r.v < -0.35 ? 'enemy' : 'acquaintance';
+    if (why && !r.why.includes(why)) r.why = [...r.why, why].slice(-5);
+  }
+
+  // ---- what they know
+  #mine(p) {
+    if (!this.#mind.has(p)) this.#mind.set(p, []);
+    return this.#mind.get(p);
+  }
+  known(p) {
+    return this.#mine(p);
+  }
+  // An event as somebody believes it.
+  believed(k) {
+    return k.as ? { ...this.b.get(k.of), ...k.as } : this.b.get(k.of);
+  }
+  // Somebody learns of something, and it changes what they think of those who did it.
+  hear(p, e, { how = 'saw', from = null, sure = 1, as = null } = {}) {
+    const old = this.b.knows(p, e),
+      was = old && { by: this.believed(old).by, sure: old.sure };
+    if (old && old.sure >= sure) return old;
+    const k = this.b.learn(p, e, { how, from, sure, as });
+    if (!old) this.#mine(p).push(k);
+    const d = this.believed(k),
+      size = DEEDS[d.kind];
+    if (was?.by && was.by !== d.by) this.shift(p, was.by, 0.6 * this.#takes(p, d, was.by) * was.sure, e); // it was not them after all
+    if (size && d.by && d.by !== p && (!was || was.by !== d.by))
+      this.shift(p, d.by, -this.#takes(p, d, d.by) * sure, e, size < 0 ? size * 0.25 * sure : size * 0.3);
+    return k;
+  }
+  // How badly p takes it that `by` did this: more for their own people, less from somebody they love. Below 0: well.
+  #takes(p, d, by) {
+    const size = DEEDS[d.kind] ?? 0,
+      hurt = this.hurt(p, d),
+      gains = d.kind === 'waived' && d.to && this.feel(p, d.to) > 0.3;
+    if (d.kind === 'refused' && hurt < 0.3) return 0;
+    if (gains) return size * 0.6;
+    return -size * hurt * (1 - 0.6 * Math.max(0, this.feel(p, by)));
+  }
+  // How much it is p's own matter, from 0 to 1.
+  hurt(p, d) {
+    const to = this.victim(d);
+    if (!to) return 0.15 + 0.35 * this.temper(p).dutiful;
+    const l = to[0] === 'h' ? this.b.members(to) : [to];
+    if (l.includes(p) || l.some(q => this.home(q) && this.home(q) === this.home(p))) return 1;
+    return Math.max(0.12 + 0.2 * this.temper(p).kind, 0.8 * Math.max(0, ...l.map(q => this.feel(p, q))));
+  }
+  victim(d) {
+    if (d.kind === 'waived') return this.rival(d.to); // whoever sells against somebody who pays no toll
+    if (d.kind === 'spared') return d.more?.wronged ?? null;
+    return d.to;
+  }
+  rival(p) {
+    const h = p && this.home(p);
+    return h && this.rest.bakers.includes(h)
+      ? (this.rest.bakers.find(x => x !== h && this.b.members(x).length) ?? null)
+      : null;
+  }
+  // What one thing led to is all one matter, and somebody deals with a matter once.
+  root(e) {
+    const ev = this.b.get(e),
+      from = ev.why[0];
+    return from && WRONG.includes(ev.kind) && WRONG.includes(this.b.get(from).kind) ? this.root(from) : e;
+  }
+  // Would p keep quiet about this towards q?
+  silent(p, k, q) {
+    const d = this.believed(k),
+      bad = (DEEDS[d.kind] ?? 0) < -0.1,
+      mine = [d.by, d.kind === 'waived' ? d.to : null].filter(Boolean);
+    if (!bad) return d.kind === 'refused' ? this.temper(p).open < 0.5 : false;
+    if (
+      this.b.w.debts.some(
+        x => x.kind === 'silence' && x.end === null && x.why === k.more && now(x.owes) === p,
+      )
+    )
+      return true;
+    if (mine.includes(p)) return this.feel(p, q) < 0.75 || this.temper(p).open < 0.5;
+    if (mine.includes(q)) return this.temper(p).bold < 0.7; // to their face
+    const love = Math.max(...mine.map(x => this.feel(p, x)), 0);
+    return love > 0.35 + 0.4 * this.feel(p, q) * this.temper(p).open;
+  }
+  tellTo(p, k, q) {
+    const d = this.believed(k);
+    if (d.by === q && WRONG.includes(d.kind) && this.b.get(k.of).by === q) return; // they know best themselves
+    const sure = Math.round(k.sure * (0.55 + 0.4 * this.trust(q, p)) * 100) / 100;
+    if (sure < 0.12) return;
+    this.hear(q, k.of, { how: 'told', from: p, sure, as: k.as });
+  }
+
+  // ---- goods
+  food() {
+    let n = 0;
+    for (const x of [...this.b.w.households, this.b.get(this.at.town), this.b.get(this.at.village)])
+      for (const k of FOOD) n += x.holds[k] ?? 0;
+    return n;
+  }
+  coin() {
+    let n = 0;
+    for (const l of ['people', 'households', 'places']) for (const x of this.b.w[l]) n += x.holds.coin ?? 0;
+    return n;
+  }
+  has(x, what) {
+    return this.b.get(x).holds[what] ?? 0;
+  }
+  meals(h) {
+    return FOOD.reduce((a, k) => a + this.has(h, k), 0);
+  }
+  mouths(h) {
+    return this.b.members(h).reduce((a, p) => a + (this.age(p) < 8 ? 0.5 : 1), 0);
+  }
+  lasts(h) {
+    return this.meals(h) / Math.max(0.5, this.mouths(h));
+  }
+  // Coin for goods, both ways at once. Whole numbers, so nothing is lost in the change.
+  #trade(from, to, what, n, price) {
+    const coin = Math.min(this.has(to, 'coin'), Math.max(1, Math.round(n * price)));
+    if (!(n > 0) || this.has(from, what) < n || (coin < 1 && price > 0)) return 0;
+    this.b.take(from, to, what, n);
+    if (coin) this.b.take(to, from, 'coin', coin);
+    return coin;
+  }
+  #turn(x, from, to, n) {
+    const { holds } = this.b.get(x);
+    n = Math.min(n, holds[from] ?? 0);
+    if (!n) return 0;
+    holds[from] -= n;
+    if (!holds[from]) delete holds[from];
+    holds[to] = (holds[to] ?? 0) + n;
+    return n;
+  }
+  #grow(x, what, n) {
+    if (!(n > 0)) return;
+    const { holds } = this.b.get(x);
+    holds[what] = (holds[what] ?? 0) + n;
+    this.rest.sums.grown += n;
+  }
+  #gone(x, what, n) {
+    const { holds } = this.b.get(x);
+    holds[what] -= n;
+    if (!holds[what]) delete holds[what];
+    this.rest.sums.eaten += n;
+  }
+
+  // ---- one day
+  step() {
+    const { b } = this;
+    b.on(Math.floor(b.day) + 1);
+    this.trips = [];
+    this.#bodies();
+    this.#work();
+    this.#market();
+    this.#eat();
+    for (const p of this.grown()) if (b.is(p) && !b.get(p).ill) this.#act(p);
+    this.#talk();
+    this.#office();
+    this.#month();
+    this.rest.homes = this.rest.homes.filter(
+      h => b.is(h) && [this.at.town, this.at.village].includes(b.place(h)),
+    );
+  }
+
+  // Births, illness, death.
+  #bodies() {
+    const { b } = this;
+    for (const p of this.people()) {
+      if (!b.is(p)) continue;
+      const r = b.get(p),
+        age = this.age(p),
+        thin = (this.rest.hungry[this.home(p)] ?? 0) > 5 ? 4 : 1;
+      if (!r.ill && this.chance('illness') < ((0.2 + (age < 4 || age > 60 ? 0.25 : 0)) / YEAR) * thin) {
+        r.ill = b.tell('ill', {
+          to: p,
+          place: b.place(p),
+          w: 1,
+          why: thin > 1 ? [this.#hunger(this.home(p))].filter(Boolean) : [],
+        });
+        for (const q of b.members(this.home(p))) this.hear(q, r.ill);
+      } else if (r.ill) {
+        const days = b.day - b.get(r.ill).day;
+        if (this.chance('death') < (age < 3 ? 0.008 : age > 65 ? 0.03 : age > 45 ? 0.008 : 0.003) * thin)
+          this.die(p, 'illness', [r.ill]);
+        else if (days > 3 && this.chance('illness') < 0.16) r.ill = null;
+      } else if (age > 55 && this.chance('death') < ((age - 50) * (age - 50)) / 9000 / YEAR)
+        this.die(p, 'age', []);
+      if (
+        b.is(p) &&
+        r.sex === 1 &&
+        age > 17 &&
+        age < 42 &&
+        now(r.wed) &&
+        this.home(now(r.wed)) === this.home(p)
+      ) {
+        const last = Math.max(-9999, ...this.kin.children(p).map(q => b.get(q).born));
+        if (b.day - last > 1.3 * YEAR && this.chance('births') < 0.3 / YEAR) this.#birth(p);
+      }
+    }
+  }
+  #birth(mother) {
+    const { b } = this,
+      r = b.get(mother),
+      sex = this.chance('births') < 0.5 ? 1 : 0,
+      // Names of the family's own dead, so that they come back; otherwise somebody's in the same people.
+      dead = b.w.people.filter(
+        x => x.dead !== null && x.sex === sex && x.folk === r.folk && this.kin.blood(mother, x.id),
+      ),
+      pool = dead.length ? dead : b.w.people.filter(x => x.sex === sex && x.folk === r.folk),
+      after = pool[Math.floor(this.chance('births') * pool.length)],
+      father = now(r.wed),
+      p = b.birth(
+        {
+          name: after?.name ?? 'Nameless',
+          line: b.get(this.home(mother)).line,
+          sex,
+          folk: r.folk,
+          mother,
+          father,
+        },
+        this.home(mother),
+        { w: 2, more: dead.length ? { after: after.id } : undefined },
+      ),
+      e = b.w.events.at(-1).id;
+    this.temper(p);
+    for (const t of ['bold', 'kind', 'greedy', 'dutiful', 'open'])
+      b.get(p).temper[t] =
+        Math.round(
+          (0.05 +
+            0.9 *
+              (0.5 * this.chance('births') +
+                0.25 * (r.temper[t] ?? 0.5) +
+                0.25 * (b.get(father).temper[t] ?? 0.5))) *
+            100,
+        ) / 100;
+    for (const q of b.members(this.home(mother))) if (this.age(q) > 5) this.hear(q, e);
+  }
+  heir(p) {
+    const { b, kin } = this,
+      living = l => l.filter(q => q && b.is(q)),
+      kids = living(kin.children(p)).sort((x, y) => b.get(x).born - b.get(y).born || id(x, y));
+    return (
+      living([kin.wed(p)])[0] ??
+      kids.find(q => this.home(q) === this.home(p)) ??
+      kids[0] ??
+      living(kin.parents(p))[0] ??
+      this.people().filter(q => q !== p && kin.blood(p, q)?.near >= 0.35).sort((x, y) => this.age(y) - this.age(x) || id(x, y))[0] ??
+      null
+    ); // prettier-ignore
+  }
+  die(p, what, why) {
+    const { b } = this,
+      h = this.home(p),
+      heir = this.heir(p),
+      last = b.members(h).length === 1,
+      mine =
+        b.w.things.some(t => now(t.own) === p || (last && now(t.own) === h && t.kind !== 'house')) ||
+        (last && this.has(h, 'coin') > 20),
+      sad = this.people().filter(q => q !== p && this.feel(q, p) > 0.3);
+    // A purse of somebody who has died goes to a household, or it would never be spent
+    const to = heir ? (this.home(heir) !== h && this.home(heir) ? this.home(heir) : last ? null : h) : null,
+      e = b.die(p, { heir: to, what, why, place: b.place(p) });
+    b.get(p).ill = null;
+    for (const q of b.members(h)) this.hear(q, e);
+    for (const q of sad)
+      if (b.place(q) === b.get(e).place)
+        this.hear(q, e, {
+          how: 'told',
+          from:
+            b.members(h)[0] && b.members(h)[0] !== q && b.knows(b.members(h)[0], e) ? b.members(h)[0] : null,
+          sure: 0.95,
+        });
+    // Those who hoped for something and got nothing.
+    if (mine && heir)
+      for (const q of this.kin.children(p))
+        if (
+          q !== heir &&
+          b.is(q) &&
+          this.home(q) !== this.home(heir) &&
+          this.age(q) > 16 &&
+          this.temper(q).greedy > 0.55
+        )
+          this.shift(q, heir, -0.25, e);
+    this.#orphans(h, e);
+    return e;
+  }
+  // Children with nobody left go to the nearest relative who will have them.
+  #orphans(h, why) {
+    const { b } = this;
+    if (!b.is(h) || !b.members(h).length || b.members(h).some(p => this.age(p) >= 14)) return;
+    const kids = b.members(h),
+      near = q => Math.max(...kids.map(k => this.kin.blood(k, q)?.near ?? 0)) + 0.3 * this.temper(q).kind,
+      into = this.grown().filter(q => this.age(q) > 18 && this.home(q) !== h).sort((x, y) => near(y) - near(x) || id(x, y))[0]; // prettier-ignore
+    if (!into) return;
+    const e = b.tell('takenin', { by: into, who: kids, place: b.place(into), why: [why], w: 3 });
+    for (const k of kids) b.settle(k, this.home(into), e, 'taken in');
+    b.close(h, this.home(into), e);
+    for (const q of this.people())
+      if (b.place(q) === b.get(e).place && this.feel(q, into) > 0) this.hear(q, e);
+  }
+  // The event that says why a household is hungry.
+  #hunger(h) {
+    return this.b.w.events.findLast?.(e => e.kind === 'hungry' && e.who[0] === h)?.id ?? null;
+  }
+
+  // ---- work
+  #work() {
+    const { b, rest } = this,
+      { town } = this.at,
+      when = b.day % YEAR;
+    if (when === 1) this.#harvest();
+    for (const h of rest.homes) {
+      const { trade } = b.get(h),
+        n = this.hands(h);
+      if (trade === 'fisher' || trade === 'hunter') {
+        this.#grow(h, 'meat', Math.round(n * (0.8 + 2.2 * this.chance('catch'))));
+        const over = this.has(h, 'meat') - Math.ceil(this.mouths(h) * 6);
+        if (over > 4) this.#trade(h, town, 'meat', over, 1.1);
+      } else {
+        const wage = Math.min(Math.round(n * (WAGE[trade] ?? 3)), this.has(town, 'coin'));
+        if (wage > 0) b.take(town, h, 'coin', wage);
+      }
+      for (const p of b.members(h)) {
+        const job = this.job(p),
+          pay = job && !b.get(p).ill ? PAY[job.what] : 0;
+        if (pay && job.of === town && this.has(town, 'coin') >= pay) b.take(town, h, 'coin', pay);
+        if (this.age(p) >= 12 && !b.get(p).ill)
+          this.trips.push({
+            who: p,
+            to: job?.of === town && job.what !== 'leader' ? 'gate' : trade === 'farmer' ? 'field' : 'work',
+          });
+      }
+    }
+  }
+  #harvest() {
+    const { b, rest } = this,
+      { town, village } = this.at,
+      luck = 0.62 + 0.7 * (this.chance('harvest') * 0.6 + this.chance('harvest') * 0.4),
+      farms = rest.homes.filter(h => b.get(h).trade === 'farmer'),
+      e = b.tell('harvest', {
+        place: village,
+        what: luck < 0.85 ? 'poor' : luck > 1.1 ? 'good' : 'fair',
+        n: Math.round(luck * 100),
+        w: 2,
+      });
+    rest.harvest = e;
+    rest.dear = Math.round((1.9 - 0.9 * luck) * 100) / 100;
+    for (const h of farms)
+      this.#grow(h, 'grain', Math.round(this.hands(h) * 300 * luck * (0.8 + 0.4 * this.chance('harvest'))));
+    // The rest of the town has fields too, and sells what the sixty cannot grow themselves; in a bad year there is less of it.
+    const need = rest.homes.reduce((a, h) => a + this.mouths(h), 0) * YEAR + 1700, // and what the bakers bake for everybody else
+      own = farms.reduce((a, h) => a + this.hands(h), 0) * 300;
+    this.#grow(town, 'grain', Math.round(Math.max(1200, need * 1.15 - own * 0.8) * luck));
+    for (const p of this.people()) if (this.age(p) > 5) this.hear(p, e);
+  }
+  // What a farm can spare: all but what it will eat until the next harvest.
+  spare(h) {
+    const left = YEAR - (this.b.day % YEAR) + 2;
+    return Math.floor(
+      this.has(h, 'grain') - this.mouths(h) * left * (0.75 + 0.35 * (1 - this.temper(this.head(h)).bold)),
+    );
+  }
+  grainPrice() {
+    const late = (this.b.day % YEAR) / YEAR;
+    return this.rest.dear * (0.85 + 0.45 * late);
+  }
+
+  // ---- buying, selling and the gate between them
+  #market() {
+    const { b, rest } = this,
+      { town, village } = this.at,
+      farms = rest.homes.filter(
+        h => b.get(h).trade === 'farmer' && b.place(h) === village && b.members(h).length,
+      );
+    rest.bakers = rest.bakers.filter(h => rest.homes.includes(h) && b.place(h) === town);
+    for (const h of rest.bakers) {
+      const who = this.#sends(h),
+        rate = Math.max(10, rest.sold[h] ?? 14);
+      if (who && this.has(h, 'flour') < rate * 3 && this.has(h, 'coin') > 10)
+        this.#fetch(h, who, farms, Math.ceil(rate * 5));
+      const bake = Math.min(
+        Math.ceil(this.hands(h) * 22),
+        Math.max(0, Math.ceil(rate * 1.4) - this.has(h, 'bread')),
+      );
+      this.#turn(h, 'flour', 'bread', bake);
+      rest.sold[h] = Math.round((rest.sold[h] ?? 14) * 0.85);
+      const cost = (rest.cost?.[h] ?? this.grainPrice()) / 0.9;
+      rest.price[h] = Math.round(cost * (1.3 + 0.35 * this.temper(this.head(h)).greedy) * 100) / 100;
+    }
+    // Farmers bring what they can spare to the town, one now and then.
+    for (const h of farms) {
+      const who = this.#sends(h),
+        n = Math.min(30, this.spare(h));
+      if (who && n > 12 && this.chance('market') < 0.12) this.#cart(h, who, n);
+    }
+    // The rest of the town buys bread too, and more where it is cheaper.
+    const open = rest.bakers
+      .filter(h => this.has(h, 'bread') > 0)
+      .sort((x, y) => rest.price[x] - rest.price[y] || id(x, y));
+    open.forEach((h, i) => {
+      const n = Math.min(this.has(h, 'bread'), Math.round((i ? 6 : 14) * cap(2.6 - rest.price[h], 0.2, 1.3)));
+      if (this.#trade(h, town, 'bread', n, rest.price[h])) {
+        this.#gone(town, 'bread', n);
+        this.#sold(h, n);
+      }
+    });
+    for (const h of rest.homes) if (b.members(h).length) this.#shop(h, farms);
+  }
+  #sold(h, n) {
+    this.rest.sold[h] = (this.rest.sold[h] ?? 0) + n * 0.15;
+  }
+  // Who goes for a household: whoever is well, grown and has no post.
+  #sends(h) {
+    return this.b.members(h).filter(p => this.age(p) >= 15 && this.age(p) < 70 && !this.b.get(p).ill && !this.job(p)).sort((x, y) => this.temper(y).bold - this.temper(x).bold || id(x, y))[0]; // prettier-ignore
+  }
+  // A baker goes for grain, to the farm that gives the best price: dearer for those they do not like.
+  #fetch(h, who, farms, want) {
+    const { b, rest } = this,
+      { town } = this.at,
+      base = this.grainPrice(),
+      ask = f => base * (1 - 0.2 * this.feel(this.head(f), who)),
+      from = farms
+        .filter(f => this.spare(f) > 10 && this.feel(this.head(f), who) > -0.5)
+        .sort((x, y) => ask(x) - ask(y) || id(x, y))[0];
+    let paid = 0,
+      n = 0;
+    if (from) {
+      n = Math.min(want, this.spare(from), Math.floor(this.has(h, 'coin') / (ask(from) * 1.2)));
+      if (n > 0) {
+        paid = this.#trade(from, h, 'grain', n, ask(from));
+        this.shift(who, this.head(from), 0.015);
+        this.shift(this.head(from), who, 0.015);
+        this.trips.push({ who, to: from, cart: true });
+        paid += this.#gate(h, who, Math.round(n * base));
+      }
+    }
+    if (!n) {
+      n = Math.min(want, this.has(town, 'grain'), Math.floor(this.has(h, 'coin') / (base * 1.3)));
+      if (n > 0) paid = this.#trade(town, h, 'grain', n, base * 1.25);
+    }
+    if (!(n > 0)) return;
+    (rest.cost ??= {})[h] = Math.round((((rest.cost[h] ?? base) + paid / n) / 2) * 100) / 100;
+    // Ground at the mill, for one part in ten.
+    this.#turn(h, 'grain', 'flour', this.has(h, 'grain'));
+    const mill = this.miller(),
+      share = Math.floor(n / 10);
+    if (share) b.take(h, mill && this.home(mill) !== h ? this.home(mill) : town, 'flour', share);
+  }
+  #cart(h, who, n) {
+    const { town } = this.at,
+      price = this.grainPrice() * 0.9;
+    this.trips.push({ who, to: 'gate', cart: true });
+    this.#gate(h, who, Math.round(n * price));
+    this.#trade(h, town, 'grain', n, price);
+  }
+  // Food for some days, from whoever is cheap enough and not an enemy.
+  #shop(h, farms) {
+    const { b, rest } = this,
+      { town } = this.at,
+      street = b.place(h) === town,
+      head = this.head(h),
+      need = this.mouths(h);
+    if (rest.bakers.includes(h) && this.has(h, 'flour') + this.has(h, 'bread') > need * 2) return;
+    let want = Math.ceil(need * (street ? 3 : 8) - this.meals(h));
+    if (want < need) return;
+    const buy = (from, what, price) => {
+      const n = Math.min(want, this.has(from, what), Math.floor(this.has(h, 'coin') / price));
+      if (n > 0 && this.#trade(from, h, what, n, price)) {
+        want -= n;
+        return n;
+      }
+    };
+    const like = f => this.feel(head, this.head(f));
+    if (street)
+      for (const k of rest.bakers
+        .filter(x => x !== h && b.members(x).length && like(x) > -0.4)
+        .sort(
+          (x, y) => rest.price[x] * (1 - 0.25 * like(x)) - rest.price[y] * (1 - 0.25 * like(y)) || id(x, y),
+        )) {
+        const n = want > 0 && buy(k, 'bread', rest.price[k]);
+        if (n) {
+          this.#sold(k, n);
+          this.trips.push({ who: head, to: k });
+          this.#meet(head, this.head(k));
+        }
+      }
+    else
+      for (const f of farms
+        .filter(x => x !== h && this.spare(x) > 0 && like(x) > -0.4)
+        .sort((x, y) => like(y) - like(x) || id(x, y))) {
+        if (want > 0 && buy(f, 'grain', this.grainPrice() * 1.05)) this.#meet(head, this.head(f));
+      }
+    if (want > need) buy(town, 'grain', this.grainPrice() * 1.4);
+  }
+  #eat() {
+    const { b, rest } = this;
+    for (const h of rest.homes) {
+      if (!b.members(h).length) continue;
+      const need = Math.ceil(this.mouths(h) - 0.01);
+      let left = need;
+      for (const k of FOOD) {
+        const n = Math.min(left, this.has(h, k));
+        if (n > 0) this.#gone(h, k, n);
+        left -= n;
+      }
+      const was = rest.hungry[h] ?? 0;
+      if (left > need * 0.34) {
+        rest.hungry[h] = was + 1;
+        if (was === 1) {
+          const e = b.tell('hungry', {
+            who: [h],
+            place: b.place(h),
+            w: 1,
+            why: b.get(rest.harvest)?.n < 85 ? [rest.harvest] : [],
+          });
+          for (const p of b.members(h)) if (this.age(p) > 5) this.hear(p, e);
+        }
+      } else if (was) rest.hungry[h] = Math.max(0, was - 2);
+    }
+  }
+
+  // ---- the gate. Whoever stands there can take the toll, let somebody by, or take more than the toll.
+  #gate(h, who, worth) {
+    const { b, rest } = this,
+      { town } = this.at,
+      toll = Math.max(1, Math.round(worth * TOLL)),
+      there = this.holder('guard of the gate').filter(g => !b.get(g).ill),
+      guard =
+        there[b.day % Math.max(1, there.length)] ??
+        this.holder('captain of the gate').find(g => !b.get(g).ill);
+    if (!guard) return 0;
+    const t = this.temper(guard),
+      f = this.feel(guard, who),
+      captain = this.holder('captain of the gate').find(p => p !== guard),
+      own = this.home(guard) === h,
+      poor = this.has(h, 'coin') < 25 ? 0.3 : 0,
+      hard = this.lasts(this.home(guard)) < 3 || this.has(this.home(guard), 'coin') < 15 ? 0.3 : 0,
+      risk = captain
+        ? cap(
+            0.12 + 0.35 * this.temper(captain).dutiful - 0.35 * this.feel(captain, guard) + (rest.watch ?? 0),
+            0,
+            1,
+          )
+        : 0.02,
+      debt = b.w.debts.some(
+        d => d.kind === 'favour' && d.end === null && now(d.owes) === guard && now(d.owed) === who,
+      )
+        ? 0.4
+        : 0,
+      turn = this.chance('gate') * 0.5 - 0.25,
+      // Do they ask to be let by? Only somebody they think well of, and rather if they are short or like money.
+      asks =
+        this.feel(who, guard) > 0.25 &&
+        this.feel(who, guard) + 0.4 * this.temper(who).greedy + 0.3 * this.temper(who).bold + poor > 0.7
+          ? 0.2
+          : 0;
+    rest.gate.due += toll;
+    this.#meet(guard, who); // whoever comes through often is soon no stranger
+    if (!own && f > -0.3) for (const [x, y] of [[guard, who], [who, guard]]) this.shift(x, y, 0.02 * this.temper(x).kind); // prettier-ignore
+    rest.carts = (rest.carts ?? 0) + 1;
+    const let_ = 0.9 * f + 0.25 * t.kind + poor + debt + asks + turn - 0.6 * t.dutiful - 0.8 * risk,
+      more = 0.9 * t.greedy + hard + turn - 0.8 * f - 0.6 * t.dutiful - 0.9 * risk;
+    if (let_ > 0.3 && !own) {
+      const e = b.tell('waived', {
+        by: guard,
+        to: who,
+        place: town,
+        what: 'toll',
+        n: toll,
+        w: 2,
+        why: [rest.harvest].filter(x => x && b.get(x).n < 85),
+        more: { because: { tie: f, need: poor, asked: asks, owed: debt, duty: t.dutiful, risk } },
+      });
+      this.hear(guard, e);
+      this.hear(who, e);
+      if (!(this.kin.of(guard, who)?.near > 0.45) && !this.#open('favour', who, guard))
+        b.owe(who, guard, null, 1, { kind: 'favour', why: e });
+      this.shift(who, guard, 0.1, e, 0.05);
+      this.#seen(e, [guard, who], 0.3);
+      return 0;
+    }
+    let paid = Math.min(toll, this.has(h, 'coin'));
+    if (paid) b.take(h, town, 'coin', paid);
+    rest.gate.got += paid;
+    if (more > 0.38 && this.has(h, 'coin') > 2) {
+      const extra = Math.min(this.has(h, 'coin'), Math.max(2, Math.round(toll * (0.8 + t.greedy))));
+      b.take(h, this.home(guard), 'coin', extra);
+      const e = b.tell('squeezed', {
+        by: guard,
+        to: who,
+        place: town,
+        what: 'coin',
+        n: extra,
+        w: 2,
+        more: { because: { tie: f, need: hard, greed: t.greedy, duty: t.dutiful, risk } },
+      });
+      this.hear(guard, e);
+      this.hear(who, e);
+      this.#seen(e, [guard, who], 0.3);
+      paid += extra;
+    }
+    return paid;
+  }
+  #open(kind, by, to) {
+    return this.b.w.debts.find(
+      d => d.kind === kind && d.end === null && now(d.owes) === by && now(d.owed) === to,
+    );
+  }
+  // Somebody may have been near. They saw something, and not always who it was.
+  #seen(e, not, often) {
+    const { b } = this,
+      ev = b.get(e);
+    if (this.chance('seen') > often) return;
+    const near = this.grown().filter(p => !not.includes(p) && b.place(p) === ev.place && !b.get(p).ill);
+    if (!near.length) return;
+    const p = near[Math.floor(this.chance('seen') * near.length)],
+      dark = this.chance('seen') < 0.3;
+    let as = null;
+    if (dark) {
+      // Whom they took it for: somebody of about that age, rather one they think it of.
+      const like = this.grown().filter(q => q !== ev.by && q !== p && !not.includes(q) && b.get(q).sex === b.get(ev.by).sex && Math.abs(this.age(q) - this.age(ev.by)) < 15 && (ev.kind === 'theft' || this.job(q)?.of === ev.place)).sort((x, y) => this.feel(p, x) - this.feel(p, y) || id(x, y)); // prettier-ignore
+      as = { by: like[0] ?? null };
+    }
+    this.hear(p, e, { sure: dark ? 0.45 : 0.6 + Math.round(this.chance('seen') * 35) / 100, as });
+  }
+
+  // ---- what somebody wants, most pressing first
+  #wants(p) {
+    const { b, rest } = this,
+      h = this.home(p),
+      r = b.get(p),
+      l = [],
+      want = (what, push, why = null, of = null) =>
+        push > 0.05 && l.push({ what, of, why, push: Math.round(cap(push, 0, 1) * 100) / 100 }),
+      left = this.lasts(h);
+    if (this.head(h) === p) {
+      const broke = this.has(h, 'coin') < this.mouths(h) * 3;
+      if (left < 3 && (broke || rest.hungry[h]))
+        want('food', 0.75 + 0.05 * (rest.hungry[h] ?? 0) - left * 0.15, this.#hunger(h));
+      for (const d of b.w.debts) if (d.end === null && now(d.owes) === h && b.day - d.day > 40) want('pay', 0.35 + 0.3 * this.temper(p).dutiful, d.why, now(d.owed)); // prettier-ignore
+      if ((rest.hungry[h] ?? 0) > 14) want('leave', 0.8, this.#hunger(h));
+    }
+    const empty = this.posts().find(o => !now(o.held) && o.of === b.place(p));
+    if (empty && this.age(p) >= 18 && this.age(p) < 60 && !this.job(p)) want('post', 0.2 + 0.5 * this.temper(p).bold + (this.has(h, 'coin') < 40 ? 0.2 : 0), empty.held.at(-1)?.end ?? null, empty.id); // prettier-ignore
+    for (const k of this.#mine(p)) {
+      const d = this.believed(k);
+      if (
+        !WRONG.includes(d.kind) ||
+        !d.by ||
+        d.by === p ||
+        b.day - k.day > 60 ||
+        rest.settled[p + ' ' + this.root(k.of)] ||
+        !b.is(d.by)
+      )
+        continue;
+      const own = this.hurt(p, d);
+      if (own * k.sure > 0.42 || (this.temper(p).dutiful > 0.8 && k.sure > 0.6 && d.kind !== 'slighted')) want('justice', 0.25 + own * k.sure * 0.5 - 0.4 * Math.max(0, this.feel(p, d.by)), k.of, d.by); // prettier-ignore
+    }
+    if (!now(r.wed) && this.age(p) >= 18 && this.age(p) < 45)
+      want('marry', 0.3 + (this.age(p) > 24 ? 0.1 : 0));
+    if (r.ill === null && b.members(h).some(q => b.get(q).ill))
+      want('care', 0.3 + 0.2 * this.temper(p).kind, b.get(b.members(h).find(q => b.get(q).ill)).ill);
+    l.sort((x, y) => y.push - x.push);
+    r.wants = l
+      .slice(0, 5)
+      .map(x => ({ ...x, since: r.wants.find(o => o.what === x.what && o.of === x.of)?.since ?? b.day }));
+    return r.wants;
+  }
+  #act(p) {
+    const { b } = this;
+    for (const want of this.#wants(p)) {
+      if (this.chance('will') > 0.35 + want.push * 0.6) continue;
+      const done = {
+        food: this.#ask,
+        pay: this.#settleUp,
+        leave: this.#leave,
+        post: this.#seek,
+        justice: this.#justice,
+        marry: this.#court,
+      }[want.what]?.call(this, p, want);
+      if (done || !b.is(p)) return;
+    }
+    this.#goodTurn(p);
+  }
+  #waited(key, days) {
+    const { asked } = this.rest;
+    if (this.b.day - (asked[key] ?? -999) < days) return false;
+    asked[key] = this.b.day;
+    return true;
+  }
+
+  // Asking somebody for food. They weigh how fond they are, how kind they are, what they have, and what they still owe.
+  #ask(p, want) {
+    const { b } = this,
+      h = this.home(p),
+      whom = this.rest.homes
+        .filter(x => x !== h && b.members(x).length && this.lasts(x) + this.has(x, 'coin') / 8 > 5)
+        .map(x => this.head(x))
+        .filter(
+          q =>
+            (this.feel(p, q) > 0.05 || b.place(q) === b.place(p)) &&
+            this.feel(p, q) > -0.2 &&
+            b.day - (this.rest.asked[p + ' ' + q] ?? -999) > 12,
+        )
+        .sort((x, y) => this.feel(p, y) - this.feel(p, x) || id(x, y));
+    if (!whom.length) return this.#steal(p, want) || false;
+    const q = whom[0],
+      other = this.home(q),
+      t = this.temper(q),
+      f = this.feel(q, p),
+      owed = this.#open('favour', q, p),
+      rich = cap((this.lasts(other) - 5) / 40 + this.has(other, 'coin') / 300, 0, 0.5),
+      yes =
+        0.8 * f +
+        0.5 * t.kind +
+        rich +
+        (owed ? 0.4 : 0) -
+        0.55 * t.greedy -
+        0.15 * b.w.debts.filter(d => d.end === null && now(d.owes) === h && now(d.owed) === other).length; // what is still not paid back
+    this.rest.asked[p + ' ' + q] = b.day;
+    this.trips.push({ who: p, to: other });
+    const because = { tie: f, kind: t.kind, plenty: rich, owed: owed ? 0.4 : 0, greed: t.greedy };
+    if (yes < 0.22) {
+      const e = b.tell('refused', {
+        by: q,
+        to: p,
+        what: 'food',
+        place: b.place(q),
+        why: [want.why].filter(Boolean),
+        w: 1,
+        more: { because },
+      });
+      this.hear(q, e);
+      this.hear(p, e);
+      if (this.lasts(h) < 1) this.#steal(p, { ...want, why: e });
+      return true;
+    }
+    const size = Math.ceil(this.mouths(h) * 7),
+      what = ['grain', 'bread', 'flour', 'meat', 'coin'].find(
+        k => this.has(other, k) >= Math.min(size, 6) * (k === 'coin' ? 2 : 1),
+      ),
+      n = what && Math.min(size, Math.floor(this.has(other, what) * 0.6));
+    if (!n) return false;
+    const loan = !owed && (f < 0.45 || t.greedy > 0.7) && !(this.kin.of(q, p)?.near > 0.5),
+      e = b.tell(owed ? 'returned' : loan ? 'lent' : 'helped', {
+        by: q,
+        to: p,
+        what,
+        n,
+        place: b.place(q),
+        why: [want.why, owed?.why].filter(Boolean),
+        w: 2,
+        more: { because },
+      });
+    b.take(other, h, what, n);
+    this.hear(q, e);
+    this.hear(p, e);
+    if (owed) b.forgive(owed.id, 'returned', e);
+    else if (loan) b.owe(h, other, what, n, { kind: what === 'coin' ? 'money' : 'goods', why: e });
+    else if (!this.kin.of(q, p) && !this.#open('favour', p, q))
+      b.owe(p, q, null, 1, { kind: 'favour', why: e });
+    return true;
+  }
+  #steal(p, want) {
+    const { b } = this,
+      t = this.temper(p),
+      h = this.home(p),
+      push = 0.45 * t.bold + 0.25 * t.greedy + 0.12 * (this.rest.hungry[h] ?? 0) - 0.8 * t.dutiful;
+    if (push < 0.15 + 0.3 * this.chance('theft')) return false;
+    const from = this.rest.homes.filter(x => x !== h && b.members(x).length && b.place(x) === b.place(h) && FOOD.some(k => this.has(x, k) > 14)).sort((x, y) => this.feel(p, this.head(x)) - this.feel(p, this.head(y)) - (this.lasts(x) - this.lasts(y)) / 200 || id(x, y))[0]; // prettier-ignore
+    if (!from || this.feel(p, this.head(from)) > 0.45) return false;
+    this.#stole(p, from, want.why, 'theft', {
+      because: {
+        need: cap(1 - this.lasts(h) / 3, 0, 1),
+        tie: this.feel(p, this.head(from)),
+        duty: t.dutiful,
+      },
+    });
+    return true;
+  }
+  #stole(p, from, why, kind, more) {
+    const { b } = this,
+      h = this.home(p),
+      what = FOOD.find(k => this.has(from, k) > 14) ?? 'coin',
+      n = Math.min(Math.ceil(this.mouths(h) * 6), Math.floor(this.has(from, what) * 0.5));
+    if (!(n > 0)) return;
+    const e = b.tell(kind, {
+      by: p,
+      to: from,
+      what,
+      n,
+      place: b.place(from),
+      why: [why].filter(Boolean),
+      w: 3,
+      more,
+    });
+    b.take(from, h, what, n);
+    this.hear(p, e);
+    this.#seen(e, [p, ...b.members(from)], 0.4);
+    // It is missed. By whom it was taken they can only guess: somebody poor, whom they do not like.
+    const head = this.head(from),
+      poor = q => (this.lasts(this.home(q)) < 4 ? 0.35 : 0) - this.feel(head, q) + 0.2 * this.chance('guess'),
+      guess = this.grown()
+        .filter(q => this.home(q) !== from && b.place(q) === b.place(from) && this.home(q))
+        .sort((x, y) => poor(y) - poor(x) || id(x, y))[0],
+      bold = guess && poor(guess) > 0.35;
+    for (const q of b.members(from))
+      if (this.age(q) > 8)
+        this.hear(q, e, { how: 'worked out', sure: 0.35, as: { by: bold ? guess : null } });
+  }
+
+  // Paying back, when there is enough for it.
+  #settleUp(p, want) {
+    const { b } = this,
+      h = this.home(p),
+      d = b.w.debts.find(
+        x => x.end === null && x.why === want.why && now(x.owes) === h && now(x.owed) === want.of,
+      );
+    if (!d || !want.of || !b.is(want.of) || !b.members(want.of).length) return false;
+    const left = d.n - d.paid,
+      what = d.what,
+      spare =
+        what === 'coin' ? this.has(h, 'coin') - this.mouths(h) * 6 : this.has(h, what) - this.mouths(h) * 8;
+    if (spare >= left) {
+      if (d.kind !== 'goods') b.take(h, want.of, what, left);
+      const e = b.pay(d.id, left, { by: h, to: want.of, w: 1 });
+      this.hear(p, e);
+      const to = this.head(want.of);
+      if (to) {
+        this.hear(to, e);
+        this.shift(to, p, 0.08, e, 0.12);
+        this.trips.push({ who: p, to: want.of });
+      }
+      return true;
+    }
+    if (b.day - d.day > 90 && !this.rest.settled['late ' + d.id]) {
+      this.rest.settled['late ' + d.id] = b.day;
+      const to = this.head(want.of),
+        soft = this.feel(to, p) + 0.4 * this.temper(to).kind - 0.4 * this.temper(to).greedy > 0.45,
+        e = b.tell(soft ? 'forgave' : 'defaulted', {
+          by: soft ? to : p,
+          to: soft ? p : to,
+          what,
+          n: left,
+          place: b.place(p),
+          why: [d.why].filter(Boolean),
+          w: 2,
+        });
+      for (const q of [p, to]) this.hear(q, e);
+      if (soft) b.forgive(d.id, 'forgiven', e);
+      return true;
+    }
+    return false;
+  }
+
+  // Something wrong was done, as far as p knows, and by whom they think.
+  #justice(p, want) {
+    const { b, rest } = this,
+      k = b.knows(p, want.why);
+    if (!k || !this.#waited('justice ' + p, 6)) return false;
+    const d = this.believed(k),
+      who = d.by,
+      t = this.temper(p),
+      f = this.feel(p, who),
+      judge = this.judge(p),
+      key = p + ' ' + this.root(k.of),
+      ways = [
+        ['forgive', 0.45 * t.kind + 0.6 * f + 0.1],
+        ['report', judge && judge !== who && judge !== p && ['theft', 'squeezed', 'waived', 'hushed'].includes(d.kind) ? 0.35 * t.dutiful + 0.35 * this.trust(p, judge) + 0.25 * k.sure - 0.1 : -1], // prettier-ignore
+        ['confront', 0.5 * t.bold + 0.15 * t.open + 0.15 * k.sure - 0.1],
+        ['hush', !this.victim(d)?.includes?.(p) && !Object.keys(rest.tried ?? {}).some(x => x.startsWith(this.root(k.of) + ' ')) && this.has(this.home(who) ?? this.home(p), 'coin') > 30 && d.kind !== 'slighted' ? 0.65 * t.greedy + 0.3 * t.bold - 0.55 * t.dutiful - 0.4 * f - 0.05 : -1], // prettier-ignore
+        ['back', d.kind !== 'waived' && this.home(who) && b.place(who) === b.place(p) ? 0.5 * t.bold + 0.35 * t.greedy - 0.6 * t.dutiful - 0.5 * f - 0.15 : -1], // prettier-ignore
+      ].map(([w, v]) => [w, v + 0.15 * this.chance('ways')]);
+    const [way] = ways.sort((x, y) => y[1] - x[1])[0];
+    rest.settled[key] = b.day;
+    const home = this.home(who);
+    if (home) this.trips.push({ who: p, to: way === 'report' ? this.home(judge) : home });
+    if (way === 'report') this.#bring(p, k, who);
+    else if (way === 'forgive') {
+      const e = b.tell('forgave', { by: p, to: who, place: b.place(p), why: [k.of], w: 1 });
+      this.hear(p, e);
+      if (f > 0) this.shift(p, who, 0.15, e);
+    } else if (way === 'hush') this.#hush(p, k, who);
+    else if (way === 'back')
+      this.#stole(p, home, k.of, 'tookback', { because: { anger: -f, duty: t.dutiful } });
+    else {
+      const right = b.get(k.of).by === who,
+        e = b.tell('quarrel', {
+          by: p,
+          to: who,
+          place: b.place(p),
+          why: [k.of],
+          w: 2,
+          more: right ? undefined : { mistaken: true },
+        });
+      for (const q of [p, who]) this.hear(q, e);
+      if (!right && this.feel(who, p) > 0.1 && t.kind > 0.4) {
+        // Somebody one likes says it was not them, and is believed.
+        k.as = { by: null };
+        this.shift(p, who, 0.2, e);
+      } else {
+        this.shift(p, who, -0.1, e);
+        this.shift(who, p, right ? -0.2 : -0.35, e, -0.1);
+        if (
+          right &&
+          d.kind !== 'waived' &&
+          this.temper(who).dutiful + this.feel(who, p) > 0.7 &&
+          this.has(home ?? this.home(p), 'coin') > 10 &&
+          this.home(p) !== home &&
+          home
+        ) {
+          const n = Math.min(this.has(home, 'coin') - 5, Math.max(3, Math.round((b.get(k.of).n ?? 5) * 1.0)));
+          const back = b.tell('madegood', {
+            by: who,
+            to: p,
+            what: 'coin',
+            n,
+            place: b.place(p),
+            why: [e],
+            w: 1,
+          });
+          b.take(home, this.home(p), 'coin', n);
+          for (const q of [p, who]) this.hear(q, back);
+          this.shift(p, who, 0.2, back, 0.05);
+        }
+      }
+      for (const q of this.grown())
+        if (q !== p && q !== who && b.place(q) === b.place(p) && this.chance('seen') < 0.15)
+          this.hear(q, e, { sure: 0.9 });
+    }
+    return true;
+  }
+  // Money for keeping quiet. What is known becomes worth something.
+  #hush(p, k, who) {
+    const { b } = this,
+      home = this.home(who);
+    if (!home || home === this.home(p)) return;
+    const n = Math.min(25, Math.floor(this.has(home, 'coin') * 0.35)),
+      pays =
+        this.temper(who).bold < 0.75 &&
+        !b.w.debts.some(d => d.kind === 'silence' && d.why === k.of) && // they pay once, not everybody
+        b.get(k.of).by === who &&
+        n > 2;
+    const e = b.tell('hushed', {
+      by: p,
+      to: who,
+      what: 'coin',
+      n: pays ? n : 0,
+      place: b.place(p),
+      why: [k.of],
+      w: 2,
+    });
+    for (const q of [p, who]) this.hear(q, e);
+    if (!pays) return;
+    b.take(home, this.home(p), 'coin', n);
+    b.owe(p, who, null, 1, { kind: 'silence', why: k.of });
+  }
+  // Who hears a complaint: whoever leads where they live, or the town.
+  judge() {
+    return now(this.b.get(this.at.seat).held);
+  }
+  // Nobody is tried twice for the same thing. If it has been judged, or is about to be, whoever knows more of it only says so.
+  #bring(p, k, who) {
+    const { rest } = this,
+      key = this.root(k.of) + ' ' + who;
+    if ((rest.tried ??= {})[key]) this.tellTo(p, k, this.judge());
+    else {
+      rest.tried[key] = this.b.day;
+      rest.cases.push(this.#accuse(p, this.judge(), k, who));
+    }
+  }
+  #accuse(p, judge, k, who) {
+    const { b } = this,
+      e = b.tell('accused', { by: p, to: who, place: this.at.town, why: [k.of], w: 2 });
+    for (const q of [p, judge]) this.hear(q, e);
+    this.tellTo(p, k, judge);
+    return { e, of: k.of, by: p, to: who, day: b.day };
+  }
+
+  #seek(p, want) {
+    const { rest } = this,
+      l = (rest.asks[want.of] ??= []);
+    if (l.includes(p)) return false;
+    l.push(p);
+    this.trips.push({ who: p, to: this.home(this.judge() ?? p) ?? this.home(p) });
+    return true;
+  }
+  #leave(p, want) {
+    const { b } = this,
+      h = this.home(p),
+      to = b.place(h) === this.at.town ? this.at.village : this.at.town,
+      kin = this.grown().filter(q => b.place(q) === to && this.home(q) !== h && this.kin.of(p, q)).sort((x, y) => this.feel(p, y) - this.feel(p, x) || id(x, y))[0]; // prettier-ignore
+    if (!this.#waited('leave ' + h, 20)) return false;
+    const e = b.tell('moved', {
+      by: p,
+      to: kin ?? null,
+      who: b.members(h),
+      place: to,
+      why: [want.why].filter(Boolean),
+      w: 2,
+    });
+    b.move(h, to, e, 'hunger');
+    this.#roof(h, e);
+    for (const q of this.people())
+      if (b.place(q) === to || this.feel(q, p) > 0.3) this.hear(q, e, { sure: 0.95 });
+    return true;
+  }
+  // A house to live in: an empty one of that place, or a new one, which the place owns.
+  #roof(h, why) {
+    const { b } = this,
+      s = b.place(h);
+    for (const t of b.w.things)
+      if (t.kind === 'house' && t.live.some(x => x.until === null && x.who === h))
+        b.leave(t.id, 'live', h, why);
+    const empty =
+      b.w.things.find(t => t.kind === 'house' && t.end === null && t.place === s && !now(t.live)) ??
+      b.add('things', { kind: 'house', place: s, built: b.day, why });
+    if (!now(empty.own)) b.pass(empty.id, 'own', s, why);
+    b.join(empty.id, 'live', h, why);
+  }
+
+  // ---- courting. Liking grows with every meeting, and not between everybody.
+  fits(p, q) {
+    const x = this.b.get(p),
+      y = this.b.get(q);
+    return x.sex !== y.sex && !now(x.wed) && !now(y.wed) && this.age(p) >= 17 && this.age(q) >= 17 && this.age(q) < 48 && Math.abs(this.age(p) - this.age(q)) < 12 && !(this.kin.blood(p, q)?.near >= 0.25) && this.home(p) !== this.home(q); // prettier-ignore
+  }
+  #court(p) {
+    const { b } = this,
+      q = this.grown().filter(x => this.fits(p, x)).sort((x, y) => this.feel(p, y) - this.feel(p, x) || id(x, y))[0]; // prettier-ignore
+    if (!q || b.get(q).ill || !this.#waited('court ' + p, 4)) return false;
+    this.trips.push({ who: p, to: this.home(q) });
+    this.#meet(p, q);
+    // Whether they take to each other is settled between the two of them, for good.
+    const spark = (((+p.slice(1) + +q.slice(1)) * 7919) % 97) / 97;
+    this.shift(p, q, 0.05 * spark);
+    this.shift(q, p, 0.09 * spark - 0.015);
+    if (this.feel(p, q) < 0.5 || this.feel(q, p) < 0.45) return true;
+    const e = b.marry(p, q, { w: 3 });
+    const homes = [this.home(p), this.home(q)],
+      room = h => (b.members(h).length < 7 ? this.lasts(h) / 60 + this.has(h, 'coin') / 200 + 0.3 : -1),
+      into = homes.sort((x, y) => room(y) - room(x) || id(x, y))[0];
+    if (room(into) < 0 || (b.members(homes[0]).length > 3 && b.members(homes[1]).length > 3)) {
+      const from = this.home(p),
+        h = b.household(
+          {
+            line: b.get(p).line,
+            folk: b.get(p).folk,
+            from,
+            trade: b.get(from).trade === 'baker' ? 'farmer' : b.get(from).trade,
+          },
+          b.place(into),
+          e,
+          'wed',
+        );
+      this.rest.homes.push(h);
+      for (const x of [p, q]) {
+        const was = this.home(x),
+          coin = Math.floor(this.has(was, 'coin') / Math.max(2, b.members(was).length)),
+          grain = Math.floor(this.has(was, 'grain') / Math.max(1, b.members(was).length));
+        if (coin) b.take(was, h, 'coin', coin);
+        if (grain) b.take(was, h, 'grain', grain);
+        this.#goes(x, h, e);
+      }
+      this.#roof(h, e);
+    } else this.#goes(this.home(p) === into ? q : p, into, e);
+    for (const x of this.people())
+      if (this.age(x) > 6 && (b.place(x) === b.place(p) || this.feel(x, p) > 0.2 || this.feel(x, q) > 0.2))
+        this.hear(x, e, { sure: 1 });
+    for (const [x, y] of [[p, q], [q, p]]) for (const z of this.grown()) if (z !== x && this.home(z) === this.home(x)) this.shift(z, y, 0.05, e); // prettier-ignore
+    return true;
+  }
+  #goes(p, h, why) {
+    const { b } = this,
+      was = this.home(p);
+    const kids = this.kin.children(p).filter(q => b.is(q) && this.home(q) === was && this.age(q) < 14);
+    for (const x of [p, ...kids]) b.settle(x, h, why, 'wed');
+    if (!b.members(was).length) b.close(was, h, why);
+    else this.#orphans(was, why);
+  }
+
+  // On an ordinary day, some who can give back a good turn do.
+  #goodTurn(p) {
+    const { b } = this;
+    if (this.chance('turns') > 0.03) return;
+    const mine = [p, this.head(this.home(p)) === p ? this.home(p) : null];
+    const d = b.w.debts.find(
+      x =>
+        x.kind === 'favour' &&
+        x.end === null &&
+        mine.includes(now(x.owes)) &&
+        b.day - x.day > 15 &&
+        now(x.owed) &&
+        b.is(now(x.owed)),
+    );
+    if (!d) return;
+    const to_ = now(d.owed),
+      q = to_[0] === 'h' ? this.head(to_) : to_,
+      h = this.home(p),
+      to = this.home(q),
+      what = ['bread', 'meat', 'flour', 'grain'].find(k => this.has(h, k) > this.mouths(h) * 4 + 6);
+    if (!what || !to || to === h || this.temper(p).dutiful + this.feel(p, q) < 0.5) return;
+    const e = b.tell('returned', {
+      by: p,
+      to: q,
+      what,
+      n: 6,
+      place: b.place(q),
+      why: [d.why].filter(Boolean),
+      w: 1,
+    });
+    b.take(h, to, what, 6);
+    b.forgive(d.id, 'returned', e);
+    for (const x of [p, q]) this.hear(x, e);
+    this.trips.push({ who: p, to });
+  }
+
+  // ---- talk. This is the only way anything gets about.
+  #talk() {
+    const { b } = this,
+      l = this.grown();
+    for (const p of l) {
+      if (b.get(p).ill && this.chance('talk') < 0.7) continue;
+      const roof = l.filter(q => q !== p && this.home(q) === this.home(p)),
+        near = l.filter(
+          q => q !== p && this.home(q) !== this.home(p) && b.place(q) === b.place(p) && !b.get(q).ill,
+        );
+      if (roof.length) this.#meet(p, roof[Math.floor(this.chance('talk') * roof.length)]);
+      if (near.length && this.chance('talk') < 0.35 + 0.4 * this.temper(p).open) {
+        const some = [0, 1, 2].map(() => near[Math.floor(this.chance('talk') * near.length)]).sort((x, y) => this.feel(p, y) - this.feel(p, x) || id(x, y)); // prettier-ignore
+        if (this.feel(p, some[0]) > -0.3) {
+          this.#meet(p, some[0]);
+          this.trips.push({ who: p, to: this.home(some[0]) });
+        }
+      }
+    }
+  }
+  #meet(p, q) {
+    if (!p || !q || p === q) return;
+    const f = this.feel(p, q);
+    if (this.tie(p, q)?.v < 0.3) this.shift(p, q, 0.004 * (this.temper(q).kind + 0.5));
+    if (f > -0.4) this.#gossip(p, q);
+    if (this.feel(q, p) > -0.4) this.#gossip(q, p);
+  }
+  // The one thing most worth telling them.
+  #gossip(p, q) {
+    const { b } = this;
+    let best = null,
+      most = 0.08;
+    for (const k of this.#mine(p)) {
+      const old = b.day - k.day,
+        ev = b.get(k.of);
+      if (old > 40 || ev.w < 1 || k.how === 'heard' || ev.kind === 'harvest') continue;
+      const theirs = b.knows(q, k.of);
+      if (theirs && theirs.sure >= k.sure * 0.7) continue;
+      const d = this.believed(k),
+        near = [d.by, d.to, ...d.who].some(x => x && x[0] === 'p' && this.feel(q, x) > 0.3) ? 0.3 : 0,
+        v = (Math.abs(DEEDS[d.kind] ?? 0.2) + near + ev.w * 0.1) * (1 - old / 45) * k.sure;
+      if (v > most && !this.silent(p, k, q)) [best, most] = [k, v];
+    }
+    if (best && this.chance('gossip') < 0.25 + 0.6 * this.temper(p).open) this.tellTo(p, best, q);
+  }
+
+  // ---- those with a post: counting, hearing complaints, giving posts away
+  #office() {
+    const { b, rest } = this;
+    if (b.day - rest.gate.from >= 12) this.#count();
+    const due = rest.cases.filter(x => b.day - x.day >= 2);
+    rest.cases = rest.cases.filter(x => b.day - x.day < 2);
+    for (const x of due) this.#hearing(x);
+    for (const o of this.posts()) {
+      if (now(o.held)) continue;
+      const empty = b.day - (o.held.at(-1)?.until ?? o.since);
+      if (empty >= 5) this.#appoint(o);
+    }
+  }
+  #count() {
+    const { b, rest } = this,
+      { town } = this.at,
+      { due, got, from } = rest.gate,
+      captain = this.holder('captain of the gate')[0];
+    rest.gate = { due: 0, got: 0, from: b.day };
+    rest.watch = Math.max(0, (rest.watch ?? 0) - 0.05);
+    if (!captain || b.get(captain).ill || due < 8 || got / due > 0.82) return;
+    const really = b.w.events.filter(e => e.day >= from && e.kind === 'waived').map(e => e.id),
+      e = b.tell('missing', { by: captain, place: town, what: 'coin', n: due - got, why: really, w: 2 });
+    this.hear(captain, e);
+    if (really.some(x => b.get(x).by === captain)) return; // they know well enough
+    rest.watch = Math.min(0.4, (rest.watch ?? 0) + 0.15);
+    // They ask those they can trust. Whoever knows something may say it, or may not.
+    const asked = this.grown().filter(p => p !== captain && b.place(p) === town).sort((x, y) => this.trust(captain, y) - this.trust(captain, x) || id(x, y)).slice(0, 7); // prettier-ignore
+    for (const p of asked)
+      for (const k of this.#mine(p))
+        if (really.includes(k.of) && !this.silent(p, k, captain)) this.tellTo(p, k, captain);
+    const k = this.#mine(captain).filter(x => really.includes(x.of) && this.believed(x).by && this.believed(x).by !== captain).sort((x, y) => y.sure - x.sure)[0]; // prettier-ignore
+    if (!k || k.sure < 0.3) return;
+    const who = this.believed(k).by,
+      soft = this.feel(captain, who) - 0.5 * this.temper(captain).dutiful;
+    if (soft > 0.15) {
+      const x = b.tell('lookedaway', {
+        by: captain,
+        to: who,
+        place: town,
+        why: [e, k.of],
+        w: 2,
+        more: { because: { tie: this.feel(captain, who), duty: this.temper(captain).dutiful } },
+      });
+      this.hear(captain, x);
+      this.hear(who, x);
+    } else if (this.judge() && this.judge() !== captain) this.#bring(captain, k, who);
+  }
+  #hearing({ e, of, by, to, day }) {
+    const { b } = this,
+      judge = this.judge(),
+      { town } = this.at;
+    if (!judge || !b.is(to) || !b.is(by)) return;
+    if (b.w.events.findLast(x => x.kind === 'punished' && x.to === to)?.day === b.day) return; // it was all heard together
+    if (judge === to || b.get(judge).ill) return;
+    // Everybody who thinks they know who it was, and will say so. The accused has a say too.
+    const heard = this.grown().filter(p => p !== judge && p !== to).map(p => [p, b.knows(p, of)]).filter(([p, k]) => k && !this.silent(p, k, judge)).slice(0, 8); // prettier-ignore
+    let no = 1,
+      other = 1;
+    for (const [p, k] of heard) {
+      const who = this.believed(k).by,
+        weight = k.sure * (0.35 + 0.5 * this.trust(judge, p));
+      if (who === to) no *= 1 - weight;
+      else if (who) other *= 1 - weight * 0.8;
+    }
+    const proof = cap((1 - no) * (0.4 + 0.6 * other), 0, 1),
+      t = this.temper(judge),
+      lean = this.feel(judge, to) - this.feel(judge, by),
+      need = 0.42 + 0.45 * lean * (1.1 - t.dutiful),
+      guilty = proof > need,
+      bent = !guilty && proof > 0.42,
+      kind = guilty ? 'punished' : bent ? 'spared' : 'cleared',
+      deed = b.get(of),
+      victim = this.victim(deed),
+      because = { proof, tie: this.feel(judge, to), duty: t.dutiful },
+      more =
+        kind === 'spared'
+          ? { because, wronged: typeof victim === 'string' && victim[0] === 'p' ? victim : by }
+          : { because };
+    let n = 0;
+    const home = this.home(to);
+    if (guilty) n = Math.min(this.has(home, 'coin'), Math.max(6, Math.round((deed.n ?? 5) * 1.5)));
+    const v = b.tell(kind, {
+      by: judge,
+      to,
+      who: heard.map(([p]) => p),
+      what: guilty ? 'coin' : null,
+      n: guilty ? n : null,
+      place: town,
+      why: [e],
+      w: 3,
+      more,
+    });
+    if (n) {
+      const gets = victim ? (victim[0] === 'h' ? victim : this.home(victim)) : null;
+      b.take(home, gets && gets !== home && b.is(gets) && deed.kind !== 'waived' ? gets : town, 'coin', n);
+    }
+    for (const p of this.grown())
+      if (b.place(p) === town || p === by || p === to) this.hear(p, v, { sure: 0.95 });
+    if (guilty) {
+      // Everything they had done until today is judged with it.
+      this.rest.cases = this.rest.cases.filter(x => x.to !== to);
+      for (const x of b.w.events)
+        if (x.by === to && WRONG.includes(x.kind))
+          (this.rest.tried ??= {})[this.root(x.id) + ' ' + to] ??= b.day;
+      this.shift(to, by, -0.35, v, -0.15);
+      this.shift(to, judge, deed.by === to ? -0.2 : -0.5, v, -0.2);
+      const post = this.job(to);
+      if (post && post.id !== this.at.seat && WRONG.includes(deed.kind)) {
+        const x = b.tell('dismissed', { by: judge, to, place: town, what: post.id, why: [v], w: 3 });
+        b.pass(post.id, 'held', null, x);
+        for (const p of this.grown()) if (b.place(p) === town) this.hear(p, x, { sure: 0.95 });
+      }
+    } else {
+      this.shift(to, by, deed.by === to ? -0.2 : -0.4, v, -0.15);
+      this.shift(by, judge, bent ? -0.35 : -0.12, v, -0.15);
+      this.rest.settled[by + ' ' + this.root(of)] = day;
+    }
+  }
+  #appoint(o) {
+    const { b, rest } = this;
+    if (o.what === 'leader') return this.#elect(o);
+    const judge = this.judge();
+    if (!judge || b.get(judge).ill) return;
+    const asks = (rest.asks[o.id] ?? []).filter(p => b.is(p) && !this.job(p) && b.place(p) === o.of);
+    if (!asks.length) return;
+    const fit = p => 0.5 * this.temper(p).bold + 0.5 * this.temper(p).dutiful + (this.age(p) > 22 && this.age(p) < 50 ? 0.2 : 0) + (b.w.events.some(e => e.kind === 'dismissed' && e.to === p) ? -0.6 : 0), // prettier-ignore
+      t = this.temper(judge),
+      want = p =>
+        fit(p) * (0.3 + t.dutiful) +
+        this.feel(judge, p) * (1.2 - t.dutiful) +
+        (this.#open('favour', judge, p) ? 0.3 : 0),
+      best = [...asks].sort((x, y) => want(y) - want(x) || id(x, y))[0],
+      fair = [...asks].sort((x, y) => fit(y) - fit(x) || id(x, y))[0],
+      bent = fair !== best && fit(fair) > fit(best) + 0.12,
+      left = o.held.at(-1)?.end;
+    const e = b.tell('appointed', {
+      by: judge,
+      to: best,
+      who: asks,
+      place: o.of,
+      what: o.id,
+      why: left ? [left] : [],
+      w: 2,
+      more: {
+        because: { tie: this.feel(judge, best), fit: fit(best), duty: t.dutiful },
+        ...(bent ? { before: fair } : {}),
+      },
+    });
+    b.pass(o.id, 'held', best, e);
+    delete rest.asks[o.id];
+    for (const p of this.grown()) if (b.place(p) === o.of) this.hear(p, e, { sure: 0.95 });
+    this.shift(best, judge, 0.2, e);
+    if (bent) {
+      const x = b.tell('slighted', { by: judge, to: fair, place: o.of, what: o.id, why: [e], w: 2 });
+      this.hear(fair, x);
+      this.hear(judge, x);
+    }
+  }
+  // A new leader, as that people does it: a child of the last, the eldest, or whoever most are fond of.
+  #elect(o) {
+    const { b } = this,
+      here = this.grown().filter(p => b.place(p) === o.of && this.age(p) >= 21),
+      last = o.held.at(-1),
+      rule = b.get(b.get(o.of).folk ?? 'f1').more?.rule ?? 'chosen',
+      child = last && here.filter(p => this.kin.children(last.who).includes(p)).sort((x, y) => this.age(y) - this.age(x) || id(x, y))[0],
+      votes = p => here.reduce((a, q) => a + (q === p ? 0 : this.feel(q, p)), 0) + 0.5 * this.temper(p).bold,
+      to = (rule === 'heir' && child) || [...here].sort((x, y) => (rule === 'elder' ? this.age(y) - this.age(x) : votes(y) - votes(x)) || id(x, y))[0]; // prettier-ignore
+    if (!to) return;
+    const post = this.job(to),
+      e = b.tell('leader', {
+        by: to,
+        to: last?.who ?? null,
+        place: o.of,
+        what: child === to && rule === 'heir' ? 'heir' : rule === 'elder' ? 'elder' : 'chosen',
+        why: last?.end ? [last.end] : [],
+        w: 3,
+      });
+    if (post) b.pass(post.id, 'held', null, e);
+    b.pass(o.id, 'held', to, e);
+    for (const p of this.people()) if (this.age(p) > 8) this.hear(p, e, { sure: 1 });
+  }
+
+  // ---- rent, tax and what is bought besides food; and feelings wear off
+  #month() {
+    const { b, rest } = this,
+      { town } = this.at;
+    if (b.day % 8 === 0)
+      for (const h of rest.homes) {
+        if (!b.members(h).length) continue;
+        const over = this.has(h, 'coin') - this.mouths(h) * 14;
+        if (over > 8) b.take(h, town, 'coin', Math.floor(over * 0.22)); // cloth, pots, wood, a new axe
+        const house = b.w.things.find(
+            t => t.kind === 'house' && t.end === null && t.live.some(x => x.until === null && x.who === h),
+          ),
+          owner = house && now(house.own);
+        if (owner && owner !== h && this.has(h, 'coin') > 12)
+          b.take(h, owner[0] === 'p' ? (this.home(owner) ?? town) : owner, 'coin', 4);
+      }
+    if (b.day % 24 === 0) this.#fade();
+    if (b.day % 24 === 0)
+      for (const r of b.w.ties)
+        if (r.a[0] === 'p' && !r.both)
+          r.v = Math.round(r.v * (Math.abs(r.v) > 0.6 ? 0.99 : 0.965) * 1000) / 1000;
+  }
+
+  // Small things are forgotten within half a year, larger ones within two, unless they were somebody's own. What is for ever stays.
+  #fade() {
+    const { b } = this,
+      open = new Set(b.w.debts.filter(d => d.end === null).map(d => d.why));
+    b.forget(k => {
+      const e = b.get(k.of),
+        old = b.day - k.day;
+      if (e.w >= 3 || open.has(e.id) || k.day < 1) return !b.is(k.who) && old > 2 * YEAR;
+      return old > (e.w === 2 ? ([e.by, e.to].includes(k.who) ? 4 : 1) * 2 : 0.5) * YEAR;
+    });
+    this.#mind.clear();
+    for (const k of b.w.knows) this.#mine(k.who).push(k);
+  }
+
+  // ---- from outside: a stranger who gives something, or says something
+  give(p, what, n) {
+    const { b } = this,
+      e = b.tell('gift', { to: p, what, n, place: b.place(p), w: 2 });
+    const { holds } = b.get(this.home(p));
+    holds[what] = (holds[what] ?? 0) + n;
+    if (what === 'coin') this.rest.coin += n;
+    else this.rest.sums.given += n;
+    this.hear(p, e);
+    return e;
+  }
+  // A stranger is believed as far as somebody is ready to believe strangers.
+  say(p, e) {
+    if (!this.b.knows(p, e)) this.hear(p, e, { how: 'heard from a stranger', sure: 0.65 });
+  }
+}

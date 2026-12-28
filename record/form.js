@@ -1,12 +1,19 @@
 // How a world with people in it is written down: which lists there are, what a record in each of them says, and whether a world holds together.
 // Plain data, so it can be kept, sent and read by anything. README.md says what is meant by it. Nothing here draws, and nothing comes from chance.
 export const FORM = 'hinterland world';
-export const VERSION = 1;
+export const VERSION = 2;
 // STEPS[n] makes a world of version n + 1 into one of version n + 2, as in base/keep.js. Whenever a record changes: VERSION one up, a step, a test.
-export const STEPS = [];
+export const STEPS = [
+  // 1: before people had a temper and wants of their own (the generator does not give them any)
+  w => {
+    for (const p of w.people) Object.assign(p, { temper: {}, wants: [], ill: null });
+    for (const r of w.ties) r.trust = null;
+    w.rest = {};
+  },
+];
 
 // An id is a letter for the list and a number, 'p12'. So it is unique in the whole world, and whoever reads it knows what it is.
-// What a field may be: 'text', 'number', 'day', 'yes', 'goods' ({ grain: 3 }), 'any'; letters are ids of those lists ('ph' a person or a household);
+// What a field may be: 'text', 'number', 'day', 'yes', 'goods' ({ grain: 3 }), 'any', 'many' (a list of any); letters are ids of those lists ('ph' a person or a household);
 // '[e]' a list of them; '<h>' spells, one after the other; '<h*>' spells that may overlap. A '?' behind: null where it is not known, or not so.
 // A spell is a stretch of time: { who, from, until, how, why, end }: until null means still; why and end are the events that began and ended it.
 export const LISTS = {
@@ -25,6 +32,9 @@ export const LISTS = {
       came: 'e?', // and what brought them
       homes: '<h>',
       wed: '<p>',
+      temper: 'goods', // { bold: 0.7 }, from 0 to 1. Empty: nobody has looked yet
+      wants: 'many', // [{ what, of, why, since }], what matters most first
+      ill: 'e?', // the illness they have now
       counted: '<n>', // when they were, or are, only one of a number
       holds: 'goods',
     },
@@ -120,7 +130,9 @@ export const LISTS = {
     },
   },
   // What a feels about b, from -1 to 1. both: b feels the same. Blood and marriage are not repeated here.
-  ties: { r: { a: 'phsgf', b: 'phsgf', kind: 'text', v: 'number', both: 'yes', why: '[e]' } },
+  ties: {
+    r: { a: 'phsgf', b: 'phsgf', kind: 'text', v: 'number', trust: 'number?', both: 'yes', why: '[e]' },
+  },
   events: {
     e: {
       day: 'day',
@@ -150,14 +162,14 @@ for (const list of LISTED) {
 function read(form) {
   const maybe = form.endsWith('?'),
     f = maybe ? form.slice(0, -1) : form,
-    word = /^(text|number|day|yes|goods|any|at)$/.test(f);
+    word = /^(text|number|day|yes|goods|any|many|at)$/.test(f);
   if (word) return { is: f, maybe };
   if (f[0] === '<') return { is: 'spells', many: f.includes('*'), of: f.replace(/[<>*]/g, '') };
   if (f[0] === '[') return { is: 'list', of: f.slice(1, -1) };
   return { is: 'id', of: f, maybe };
 }
 const ID = /^[a-z][1-9]\d*$/;
-const EMPTY = { spells: () => [], list: () => [], goods: () => ({}), yes: () => false };
+const EMPTY = { spells: () => [], list: () => [], goods: () => ({}), yes: () => false, many: () => [] };
 
 // A record with everything in it that such a record has. What was not said is null, never missing.
 export function record(list, id, o = {}) {
@@ -177,6 +189,7 @@ export function fresh({ made = {}, day = 0, land = null } = {}) {
     luck: {},
     next: {},
     land,
+    rest: {}, // what whoever runs the world has to keep besides: how far it has got with things. Nobody else may count on it
   };
   for (const list of LISTED) w[list] = [];
   return w;
@@ -232,7 +245,7 @@ export function check(w, most = 50) {
       for (const [k, f] of FIELDS[list]) {
         const v = r[k];
         if (v === undefined) say(r.id, 'does not say', k);
-        else if (f.is === 'any') loose(v, k);
+        else if (f.is === 'any' || (f.is === 'many' && Array.isArray(v))) loose(v, k);
         else if (v === null) f.maybe || say(r.id, 'has no', k);
         else if (f.is === 'id') known(v, f.of, k);
         else if (f.is === 'list')

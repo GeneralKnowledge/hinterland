@@ -72,14 +72,15 @@ export class Book {
     this.w.next[list] = n + 1;
     this.w[list].push(r);
     this.#by.set(r.id, r);
+    if (list === 'knows') this.#known.set(r.who + ' ' + r.of, r);
     return r;
   }
-  // An event, never changed afterwards. o: { by, to, who, what, n, place, at, why, w }.
-  tell(kind, { by, to, who = [], what, n, place, at, why = [], w = 1, more } = {}) {
+  // An event, never changed afterwards. o: { by, to, who, what, n, place, at, why, w }. day: for what is only now looked into and was long ago.
+  tell(kind, { by, to, who = [], what, n, place, at, why = [], w = 1, more, day = this.day } = {}) {
     for (const id of [by, to, place, ...who, ...why]) if (id) this.get(id);
     return seal(
       this.add('events', {
-        day: this.day,
+        day,
         kind,
         by,
         to,
@@ -100,9 +101,14 @@ export class Book {
     if (k) return k.sure < sure ? Object.assign(k, { day: this.day, how, from, sure, as }) : k;
     this.get(who);
     this.get(of);
-    const n = this.add('knows', { who, of, day: this.day, how, from, sure, as });
-    this.#known.set(who + ' ' + of, n);
-    return n;
+    return this.add('knows', { who, of, day: this.day, how, from, sure, as });
+  }
+
+  // Knowledge fades: whatever `gone` says yes to. The event itself stays.
+  forget(gone) {
+    this.w.knows = this.w.knows.filter(
+      k => !gone(k) || !this.#known.delete(k.who + ' ' + k.of) || !this.#by.delete(k.id),
+    );
   }
 
   // ---- spells
@@ -218,11 +224,12 @@ export class Book {
     this.settle(p, null, e);
     r.dead = this.day;
     this.#leaves(p, heir, e);
-    if (home && !this.#in.get(home)?.size) this.#close(home, heir, e);
+    if (home && !this.#in.get(home)?.size) this.close(home, heir, e);
     return e;
   }
-  // The last of a household is gone.
-  #close(h, heir, e) {
+  // The last of a household is gone, dead or to live elsewhere. What it had goes to heir.
+  close(h, heir, e) {
+    if (this.members(h).length) throw Error('Somebody still lives in ' + h);
     if (heir === h) heir = null;
     this.move(h, null, e);
     this.get(h).end = this.day;

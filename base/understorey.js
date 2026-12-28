@@ -7,10 +7,10 @@ import { hash, rng } from './random.js';
 
 // Which mushrooms come up under which tree, or on dead wood. from, till: the time of year, 0..1 from spring. chance: how many trees in one have them.
 export const FUNGI = {
-  agaric: { shape: 'dotted', by: ['birch', 'fir'], chance: 0.3, from: 0.45, till: 0.75, n: [2, 5], out: [1, 3.2], size: [0.8, 1.7], tint: [0.42, 0.035, 0.018] },
-  boletus: { shape: 'cap', by: ['oak', 'beech'], chance: 0.13, from: 0.35, till: 0.7, n: [1, 3], out: [1.2, 4], size: [1, 1.8], tint: [0.13, 0.062, 0.026] },
-  chanterelle: { shape: 'funnel', by: ['beech', 'oak'], chance: 0.12, from: 0.3, till: 0.68, n: [4, 9], out: [1, 3], size: [0.6, 1.1], tint: [0.46, 0.25, 0.045] },
-  bonnet: { shape: 'tuft', by: ['fir', 'beech', 'oak'], chance: 0.16, from: 0.4, till: 0.8, n: [2, 5], out: [0.8, 3.5], size: [0.5, 0.9], tint: [0.135, 0.095, 0.065] },
+  agaric: { shape: 'dotted', by: ['birch', 'fir'], chance: 0.2, from: 0.45, till: 0.75, n: [2, 5], out: [1, 3.2], size: [0.8, 1.7], tint: [0.42, 0.035, 0.018] },
+  boletus: { shape: 'cap', by: ['oak', 'beech'], chance: 0.1, from: 0.35, till: 0.7, n: [1, 3], out: [1.2, 4], size: [1, 1.8], tint: [0.13, 0.062, 0.026] },
+  chanterelle: { shape: 'funnel', by: ['beech', 'oak'], chance: 0.1, from: 0.3, till: 0.68, n: [4, 9], out: [1, 3], size: [0.6, 1.1], tint: [0.46, 0.25, 0.045] },
+  bonnet: { shape: 'tuft', by: ['fir', 'beech', 'oak'], chance: 0.11, from: 0.4, till: 0.8, n: [2, 5], out: [0.8, 3.5], size: [0.5, 0.9], tint: [0.135, 0.095, 0.065] },
   honey: { shape: 'tuft', dead: 0.5, from: 0.45, till: 0.8, n: [2, 4], size: [0.9, 1.5], tint: [0.2, 0.105, 0.04] },
   bracket: { shape: 'bracket', dead: 0.75, from: 0, till: 1, n: [3, 7], size: [0.7, 1.5], tint: [0.11, 0.07, 0.042] },
 }; // prettier-ignore
@@ -58,7 +58,10 @@ class Shape {
     const b = this.P.length / 3,
       up = new THREE.Vector3(0, 1, 0);
     pts.forEach((p, j) => {
-      const d = (pts[j + 1] ?? p).clone().sub(pts[j - 1] ?? p).normalize(),
+      const d = (pts[j + 1] ?? p)
+          .clone()
+          .sub(pts[j - 1] ?? p)
+          .normalize(),
         x = new THREE.Vector3().crossVectors(up, d).normalize(),
         y = new THREE.Vector3().crossVectors(d, x),
         r = r0 + ((r1 - r0) * j) / (pts.length - 1);
@@ -91,7 +94,16 @@ const OWN = [0, 0, 0, 1], // takes the colour it is given
   GILL = [0.2, 0.155, 0.1, 0],
   V = (x, y, z) => new THREE.Vector3(x, y, z);
 const toadstool = (s, h, r, { x = 0, z = 0, lean = [0, 0], sides = 8, dots = 0 } = {}) => {
-  s.turned([[0.16 * r + 0.004, -0.02, 0, STEM], [0.13 * r + 0.003, h * 0.92, 0, STEM]], 5, x, z, lean);
+  s.turned(
+    [
+      [0.16 * r + 0.004, -0.02, 0, STEM],
+      [0.13 * r + 0.003, h * 0.92, 0, STEM],
+    ],
+    5,
+    x,
+    z,
+    lean,
+  );
   s.turned([[0.12 * r, h * 0.9, -1, GILL], [r * 0.96, h * 0.88, -1, GILL], [r, h * 0.93, 0.2, OWN], [r * 0.78, h + r * 0.28, 0.9, OWN], [r * 0.35, h + r * 0.48, 2.5, OWN], [0, h + r * 0.52, 9, OWN]], sides, x, z, lean); // prettier-ignore
   for (let i = 0; i < dots; i++) {
     const a = i * 2.4,
@@ -162,7 +174,12 @@ const SHAPES = {
       },
       main = line(V(-0.5, 0.018, 0), 0, 1, 6, 0.01);
     s.stick(main, 0.028, 0.009, OWN, 6);
-    for (const [i, side, l, up] of [[1, 1, 0.3, 0.06], [2, -1, 0.42, 0.02], [3, 1, 0.34, 0.1], [4, -1, 0.22, 0.03]])
+    for (const [i, side, l, up] of [
+      [1, 1, 0.3, 0.06],
+      [2, -1, 0.42, 0.02],
+      [3, 1, 0.34, 0.1],
+      [4, -1, 0.22, 0.03],
+    ])
       s.stick(line(main[i], side * (0.6 + 0.4 * r()), l, 3, up), 0.013, 0.004, OWN, 4);
     return s;
   },
@@ -173,7 +190,13 @@ const SHAPES = {
       at = u => V(0.12 * r0 * Math.sin(u * 9 + long), y + 0.1 * r0 * Math.sin(u * 13), (u - 0.5) * long),
       n = Math.max(3, Math.round(long / 1.5)),
       cut = [0.23, 0.16, 0.09, 0];
-    s.stick(Array.from({ length: n + 1 }, (_, i) => at(i / n)), r0, r1, OWN, 9);
+    s.stick(
+      Array.from({ length: n + 1 }, (_, i) => at(i / n)),
+      r0,
+      r1,
+      OWN,
+      9,
+    );
     for (const e of [0, 1]) {
       const c = at(e),
         m = s.dot(c.x, c.y, c.z, 0, 0, e ? 1 : -1, cut),
@@ -220,7 +243,13 @@ function ants() {
       c = [trail ? 4.5 : 0.9, r(), (r() < 0.5 ? 1 : -1) * (trail ? 1.1 : 2.2) * (0.7 + 0.6 * r()), way],
       l = 0.0075,
       m = s.dot(0, 0.007, 0, 0, 1, 0, c);
-    for (const [x, z] of [[l, 0], [0, 0.0025], [-l, 0], [0, -0.0025]]) s.dot(x, 0.002, z, 0, 1, 0, c);
+    for (const [x, z] of [
+      [l, 0],
+      [0, 0.0025],
+      [-l, 0],
+      [0, -0.0025],
+    ])
+      s.dot(x, 0.002, z, 0, 1, 0, c);
     for (let k = 0; k < 4; k++) s.I.push(m, m + 1 + ((k + 1) % 4), m + 1 + k);
   }
   return s;
@@ -230,9 +259,24 @@ function wings() {
   const s = new Shape();
   for (const e of [-1, 1]) {
     const b = s.P.length / 3;
-    for (const [x, z] of [[0, 0.25], [0.95, 0.75], [1.05, 0.25], [0.55, -0.05], [0.7, -0.6], [0.15, -0.65], [0, -0.3]])
+    for (const [x, z] of [
+      [0, 0.25],
+      [0.95, 0.75],
+      [1.05, 0.25],
+      [0.55, -0.05],
+      [0.7, -0.6],
+      [0.15, -0.65],
+      [0, -0.3],
+    ])
       s.dot(x * e, 0, z, 0, 1, 0, [x, e, z, 0]);
-    for (const t of [[0, 1, 2], [0, 2, 3], [0, 3, 6], [3, 4, 5], [3, 5, 6]]) s.I.push(...t.map(q => b + q));
+    for (const t of [
+      [0, 1, 2],
+      [0, 2, 3],
+      [0, 3, 6],
+      [3, 4, 5],
+      [3, 5, 6],
+    ])
+      s.I.push(...t.map(q => b + q));
   }
   return s;
 }
@@ -247,12 +291,28 @@ const FLIES = [
 export class Understorey {
   // The stage's uniforms have to hold the litter of plants.js. grove: the trees. kind(t): 'oak', 'beech', 'fir', 'birch' or null for a tree that is none of this wood's. sample, out: the ground.
   // dead(x, z, r): wood lying about, as things.js lists it. year(): 0..1 from spring. day(): 0..1 how fair and light it is. clear(x, z): whether anything may lie there.
-  constructor(stage, { grove, kind, sample, out, dead = () => [], year = () => 0.5, day = () => 1, clear = () => true }) {
+  constructor(
+    stage,
+    { grove, kind, sample, out, dead = () => [], year = () => 0.5, day = () => 1, clear = () => true },
+  ) {
     Object.assign(this, { stage, grove, kind, sample, out, dead, year, day, clear, amount: 1, known: new WeakMap(), logs: new Map(), last: null }); // prettier-ignore
     this.from = { value: new THREE.Vector3() };
     this.base = { x: 0, y: 0, z: 0 };
     this.sets = {};
-    for (const [k, most, reach] of [['fallen', 12, 175], ['fallen2', 14, 140], ['rotten', 14, 90], ['bough', 60, 62], ['cap', 40, 26], ['dotted', 40, 34], ['funnel', 60, 24], ['tuft', 60, 24], ['bracket', 70, 30], ['hill', 6, 60], ['ants', 3, 13]]) // prettier-ignore
+    for (const [k, most, reach] of [
+      ['fallen', 12, 175],
+      ['fallen2', 14, 140],
+      ['rotten', 14, 90],
+      ['bough', 60, 62],
+      ['cap', 40, 26],
+      ['dotted', 40, 34],
+      ['funnel', 60, 24],
+      ['tuft', 60, 24],
+      ['bracket', 70, 30],
+      ['hill', 6, 60],
+      ['ants', 3, 13],
+    ])
+      // prettier-ignore
       this.sets[k] = this.#set(k === 'ants' ? ants() : DEAD[k] ? SHAPES.trunk(DEAD[k]) : SHAPES[k](), most, reach, k === 'ants' ? { ANTS: 1 } : {});
     this.#flutter();
     stage.before.push(all => this.update(all));
@@ -285,7 +345,19 @@ export class Understorey {
       sx = (sample(x + e, z) - sample(x - e, z)) / e / 2,
       sz = (sample(x, z + e) - sample(x, z - e)) / e / 2;
     if (Math.hypot(sx, sz) > 0.7) return;
-    l.push({ shape, x, y, z, s, yaw, sx, sz, tint, luck: hash(Math.round(x * 31), Math.round(z * 31), 877), ...more });
+    l.push({
+      shape,
+      x,
+      y,
+      z,
+      s,
+      yaw,
+      sx,
+      sz,
+      tint,
+      luck: hash(Math.round(x * 31), Math.round(z * 31), 877),
+      ...more,
+    });
   }
   about(t) {
     let l = this.known.get(t);
@@ -316,7 +388,8 @@ export class Understorey {
       const x = t.x + (h(7) - 0.5) * 2,
         z = t.z + foot + 1.5 + h(8);
       this.sample(x, z);
-      if (this.out.hue < 0.94) this.#lay(l, 'hill', x, z, 0.7 + 0.75 * h(9), h(7) * 6.283, [0.12, 0.077, 0.042, 0.2]);
+      if (this.out.hue < 0.94)
+        this.#lay(l, 'hill', x, z, 0.7 + 0.75 * h(9), h(7) * 6.283, [0.12, 0.077, 0.042, 0.2]);
     }
     return l;
   }
@@ -352,7 +425,8 @@ export class Understorey {
         }
         const u = Math.max(-0.48, Math.min(0.48, at + (h(50 + i * 10 + k) - 0.5) * (1.6 / D.long))),
           r = D.r[0] + (D.r[1] - D.r[0]) * (u + 0.5);
-        if (f.shape === 'bracket') put(f, name, side * r * 0.72, D.y + r * (0.15 + 0.4 * h(60 + k)), u * D.long, (side > 0 ? 0 : 3.1416) - o.yaw, size); // prettier-ignore
+        if (f.shape === 'bracket')
+          put(f, name, side * r * 0.72, D.y + r * (0.15 + 0.4 * h(60 + k)), u * D.long, (side > 0 ? 0 : 3.1416) - o.yaw, size); // prettier-ignore
         else put(f, name, r * (h(60 + k) - 0.5) * 0.7, D.y + r * 0.98, u * D.long, h(k) * 6, size * 0.8);
       }
     });
@@ -383,7 +457,11 @@ export class Understorey {
         Object.assign(base, { x: i * 4, y: eye.y, z: j * 4 });
         const R = 30 + 34 * Math.min(1, amount),
           found = this.near(eye.x, eye.z, R)
-            .concat(this.dead(eye.x, eye.z, 175 * (0.5 + 0.5 * Math.min(1, amount))).flatMap(o => this.on(o).filter(q => q.shape === o.kind && Math.hypot(q.x - eye.x, q.z - eye.z) >= R))) // prettier-ignore
+            .concat(
+              this.dead(eye.x, eye.z, 175 * (0.5 + 0.5 * Math.min(1, amount))).flatMap(o =>
+                this.on(o).filter(q => q.shape === o.kind && Math.hypot(q.x - eye.x, q.z - eye.z) >= R),
+              ),
+            ) // prettier-ignore
             .map(o => [Math.hypot(o.x - eye.x, o.z - eye.z), o])
             .sort((a, b) => a[0] - b[0]);
         for (const [d, o] of found) {

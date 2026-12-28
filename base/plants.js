@@ -452,7 +452,14 @@ export function leaves({ n = 10, r = 0.5, size = 0.062, seed = 0.6 }) {
       tip = l * 0.5 * R(),
       b = P.length / 3,
       u = [R(), R()];
-    for (const [p, q, y] of [[0, 0, 0.012], [0.3, 0.25, up], [0.68, 0.22, up], [1, 0, tip], [0.68, -0.22, up * 0.7], [0.3, -0.25, up * 0.6]]) {
+    for (const [p, q, y] of [
+      [0, 0, 0.012],
+      [0.3, 0.25, up],
+      [0.68, 0.22, up],
+      [1, 0, tip],
+      [0.68, -0.22, up * 0.7],
+      [0.3, -0.25, up * 0.6],
+    ]) {
       P.push(x + c * p - s * q, y, z + s * p + c * q);
       N.push(s * q * 6, 1, -c * q * 6);
       U.push(...u);
@@ -475,10 +482,22 @@ export function twigs({ n = 3, r = 0.5, thick = 0.012, seed = 0.7 }) {
         s = Math.sin(a),
         b = P.length / 3,
         t = R();
-      for (const [k, q] of [[0, 1], [0.5, 0.8], [1, 0.3]]) {
+      for (const [k, q] of [
+        [0, 1],
+        [0.5, 0.8],
+        [1, 0.3],
+      ]) {
         const j = k === 0.5 ? (R() - 0.5) * l * 0.16 : 0;
-        for (const [v, h] of [[-1, 0], [0, 1.5], [1, 0]]) {
-          P.push(x + c * l * k - s * (v * w * q + j), y + h * w * q + 0.02 * k, z + s * l * k + c * (v * w * q + j));
+        for (const [v, h] of [
+          [-1, 0],
+          [0, 1.5],
+          [1, 0],
+        ]) {
+          P.push(
+            x + c * l * k - s * (v * w * q + j),
+            y + h * w * q + 0.02 * k,
+            z + s * l * k + c * (v * w * q + j),
+          );
           N.push(-s * v, 0.7, c * v);
           U.push(t, k);
           B.push(0, 0.7, 0, 0);
@@ -515,7 +534,12 @@ export function trefoils({ n = 9, r = 0.3, size = 0.035, seed = 0.8 }) {
     for (let k = 0; k < 3; k++) {
       const q = e + k * 2.094,
         b = P.length / 3;
-      for (const [l, w, h] of [[0, 0, 0], [0.8, 0.5, -0.1], [1, 0, -0.25], [0.8, -0.5, -0.1]]) {
+      for (const [l, w, h] of [
+        [0, 0, 0],
+        [0.8, 0.5, -0.1],
+        [1, 0, -0.25],
+        [0.8, -0.5, -0.1],
+      ]) {
         P.push(x + (Math.cos(q) * l - Math.sin(q) * w) * size, y + h * size, z + (Math.sin(q) * l + Math.cos(q) * w) * size); // prettier-ignore
         N.push(Math.cos(q) * 0.2, 1, Math.sin(q) * 0.2);
         U.push(0, 0);
@@ -560,7 +584,12 @@ export function shrub({ stems = 7, layer = BROAD, size = 0.42, lean = 0.5, seed 
         Y = new THREE.Vector3(0, 1, 0).applyEuler(e),
         z = size * (0.75 + 0.5 * R()),
         f = P.length / 3;
-      for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      for (const [p, q] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ]) {
         const v = [m[0] + 0.06 * c + ((X.x * p + Y.x * q) * z) / 2, Math.max(0.05, m[1] + ((X.y * p + Y.y * q) * z) / 2), m[2] + 0.06 * s + ((X.z * p + Y.z * q) * z) / 2]; // prettier-ignore
         P.push(...v);
         N.push(v[0], 0.55 * v[1] + 0.2, v[2]);

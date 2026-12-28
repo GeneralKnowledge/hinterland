@@ -264,8 +264,16 @@ export function flesh({ k, wood, leaves }, fine = 1, seed = 0.5) {
             side = V(-c.z, 0, c.x);
           return [-1.25, -0.72, 0, 0.72, 1.25].map(s =>
             push(
-              c.clone().multiplyScalar(d).addScaledVector(side, s * w).setY(y + w * (0.4 - 0.95 * s * s)),
-              side.clone().multiplyScalar(s * 0.9).add(V(c.x * 0.3, 0.75, c.z * 0.3)).normalize(),
+              c
+                .clone()
+                .multiplyScalar(d)
+                .addScaledVector(side, s * w)
+                .setY(y + w * (0.4 - 0.95 * s * s)),
+              side
+                .clone()
+                .multiplyScalar(s * 0.9)
+                .add(V(c.x * 0.3, 0.75, c.z * 0.3))
+                .normalize(),
               [0.07 * s + q * 0.31, 0, -1, 0],
               [0.6, 0],
             ),
@@ -273,7 +281,14 @@ export function flesh({ k, wood, leaves }, fine = 1, seed = 0.5) {
         });
       for (let i = 0; i < rows.length - 1; i++)
         for (let s = 0; s < 4; s++)
-          I.push(rows[i][s], rows[i][s + 1], rows[i + 1][s], rows[i][s + 1], rows[i + 1][s + 1], rows[i + 1][s]);
+          I.push(
+            rows[i][s],
+            rows[i][s + 1],
+            rows[i + 1][s],
+            rows[i][s + 1],
+            rows[i + 1][s + 1],
+            rows[i + 1][s],
+          );
     }
   const every = Math.round(1 / fine),
     big = fine < 1 ? Math.sqrt(every) * 0.74 : 1;

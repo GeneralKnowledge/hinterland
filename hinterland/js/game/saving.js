@@ -38,6 +38,7 @@ export function saving(g) {
     cities: cities.map(c => c.save()),
     roads: roads.save(),
     farms: g.farms.save(),
+    paths: g.paths.save(),
   });
   shell.state = () => ({ ...saved(), worlds: worlds() });
   // Every part of the world is given what it had, or begins anew. In this order: the roads and the standing need the ledger, and what
@@ -55,6 +56,7 @@ export function saving(g) {
     ledger.take(st.book);
     roads.begin(st.seed, l.roads);
     g.farms.begin(st.seed, l.farms);
+    g.paths.load(l.paths);
     craft.begin();
     hush();
   }

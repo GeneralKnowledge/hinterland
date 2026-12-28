@@ -220,3 +220,11 @@ test('a lost key can be found by the traveller, brought back or used, and somebo
   g.go(20);
   assert.deepEqual(check(v.b.w), []);
 });
+test('a new game begins whatever its seed: a cow may have strayed by then, and families may take many tries', () => {
+  for (const seed of [174, 32, 101, 164].map(n => n * 7919 + 1)) {
+    const g = game(seed, 130.1);
+    g.wake();
+    g.go(6);
+    assert.ok(g.village.ready, seed);
+  }
+});

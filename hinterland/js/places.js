@@ -237,7 +237,7 @@ export class Places {
             : h(1) < 0.8
               ? 'sitting-talking'
               : 'sitting-idle',
-        { seat: !stands, high: stands ? undefined : plan.hearth.includes(q) ? 0.6 : 0.76, inn: true }, // on the knee, by the fire
+        { seat: q.seat, high: stands ? undefined : plan.hearth.includes(q) ? 0.6 : 0.76, inn: true }, // on the knee, by the fire
       );
     }
     // by day two or three sit about with nothing to do, on the bench outside if the sun shines
@@ -248,7 +248,7 @@ export class Places {
         out ? plan.bench[n % 2] : plan.hearth[n % 4],
         h(1) < 0.5 ? 'drink' : 'sitting-idle',
         {
-          seat: true,
+          seat: (out ? plan.bench : plan.hearth)[0].seat,
           high: 0.6,
           ...(out ? { via: undefined } : {}),
         },

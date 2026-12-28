@@ -222,12 +222,16 @@ export class Loners {
         add(0.075, net, { act: 'fixing-kneeling', yaw: e.yawTo(net, q.netAt) });
         add(0.19 + 0.03 * h(2), wood, { act: 'chop-wood', gear: GEAR.tool, yaw: low + Math.PI });
         add(0.27, rack, { act: 'interact', yaw: e.yawTo(rack, q.rackAt), gear: GEAR.basket });
-        add(0.33, seat, { act: 'sitting-idle', yaw: low });
+        add(0.33, seat, { act: 'sitting-idle', seat: 'bench', yaw: low });
         add(0.4 + 0.02 * h(3), net, { act: 'fixing-kneeling', yaw: e.yawTo(net, q.netAt) });
         add(T[4] - 0.004, end, { act: 'idle-listening', yaw: low });
         add(T[5] + 0.006, rack, { act: 'idle-talking', yaw: e.yawTo(rack, q.rackAt) + 0.8 });
       }
-      add(0.655 + 0.01 * i, i ? to(q.seat[0] + 0.7, q.seat[1]) : seat, { act: 'sitting-idle', yaw: low });
+      add(0.655 + 0.01 * i, i ? to(q.seat[0] + 0.7, q.seat[1]) : seat, {
+        act: 'sitting-idle',
+        seat: 'bench',
+        yaw: low,
+      });
       add(0.735 + 0.02 * h(4), door, { in: true });
     } else if (o.kind === 'coal') {
       // One sees to the stack all day and half the night; they saw together, and rake out what has gone cold.
@@ -304,16 +308,16 @@ export class Loners {
         add(t, yard, { gear: GEAR.pack });
         t += D(was, yard) / WALK / this.secs;
       } else {
-        add(0.05, seat, { act: 'sitting-idle', yaw: o.yaw });
+        add(0.05, seat, { act: 'sitting-idle', seat: 'bench', yaw: o.yaw });
         t = 0.3;
       }
       add((t += 0.004), hide, { act: 'hammering', yaw: e.yawTo(hide, q.hideAt), gear: GEAR.tool });
       if (t < 0.5) {
-        add(0.5, seat, { act: 'sitting-idle', yaw: o.yaw });
+        add(0.5, seat, { act: 'sitting-idle', seat: 'bench', yaw: o.yaw });
         t = 0.53;
       }
       add((t += 0.05), chop, { act: 'chop-wood', gear: GEAR.tool, yaw: e.yawTo(chop, q.chopAt) });
-      add(Math.max(0.68, t + 0.04), seat, { act: 'sitting-idle', yaw: o.yaw });
+      add(Math.max(0.68, t + 0.04), seat, { act: 'sitting-idle', seat: 'bench', yaw: o.yaw });
       add(0.75 + 0.02 * h(3), door, { in: true });
     }
     (e.plans ??= [])[i] = { key, l };
@@ -376,6 +380,7 @@ export class Loners {
             z: s.p[1],
             yaw: s.yaw ?? Math.atan2(w.p[0] - s.p[0], w.p[1] - s.p[1]),
             act: s.act,
+            seat: s.seat,
             gear: s.gear === GEAR.basket && !s.holds ? GEAR.none : (s.gear ?? GEAR.none),
           };
     let x = lerp(w.p[0], s.p[0], u),
@@ -413,10 +418,11 @@ export class Loners {
         this.floor = b.y - 0.05;
         this.people.fray.delete(TAG * 1e5 + p.id);
         add(this.world, p, {
-          x: b.x + 0.42 * s,
-          z: b.z + 0.42 * c,
+          x: b.x + 0.25 * s,
+          z: b.z + 0.25 * c,
           yaw: b.yaw + Math.PI,
           act: 'sitting-idle',
+          seat: { x: b.x + 0.25 * s, y: b.y + 0.405, z: b.z + 0.25 * c, lip: 0.12, floor: b.y + 0.02 }, // on the middle thwart
           rides: true,
           gear: GEAR.none,
           doing: 'fishing',

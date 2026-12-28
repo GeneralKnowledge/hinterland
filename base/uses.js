@@ -239,7 +239,7 @@ export class Worker {
     this.name = null;
   }
   // name: of USES. dt; o: { high: the height of what they work at, stands: where a cart is, in this space, as { at, X, Y, Z }, mouth: a point,
-  // ground(x, z): how high the ground is there over their feet, time: seconds into it, if that is told }.
+  // by: how far seat.js has moved them, ground(x, z): how high the ground is there over their feet, time: seconds into it, if that is told }.
   // Leaves in `list` what there is and where ([{ thing, T, open }]), and in `want` what each hand holds, [left, right].
   begin(name, dt, o = {}) {
     const U = USES[name];
@@ -265,7 +265,8 @@ export class Worker {
       }
     }
     const u = this.t,
-      lift = U.high && o.high ? o.high - U.high : 0;
+      by = (U.seat && o.by) || [0, 0, 0], // whoever sits elsewhere than the movement has them takes their work along
+      lift = U.high && o.high ? o.high - U.high : by[1];
     this.use = U;
     this.want = [null, null];
     this.list = [];
@@ -286,8 +287,8 @@ export class Worker {
         T = o.stands;
       } else {
         const v = sample(p, u),
-          end = [v[0], v[1] + lift, v[2]],
-          from = [v[3], v[4] + lift, v[5]];
+          end = [v[0] + by[0], v[1] + lift, v[2] - by[2]],
+          from = [v[3] + by[0], v[4] + lift, v[5] - by[2]];
         if (o.ground && !U.high && end[1] < 0.3) end[1] += o.ground(end[0], -end[2]);
         T = turned(own(sub(end, from)), own([v[6], v[7], v[8]]));
         if (U.mouth && o.mouth) {

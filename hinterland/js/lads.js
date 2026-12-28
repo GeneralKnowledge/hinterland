@@ -9,6 +9,7 @@ import { Flame } from 'base/flame.js';
 import { Puffs } from 'base/water.js';
 import { Rings, Splash } from 'base/splash.js';
 import * as H from 'base/homestead.js';
+import { seatOn } from 'base/seat.js';
 import { put, stacked, chips } from 'base/goods.js';
 import { TOUCH } from 'base/stage.js';
 import { hash, smooth, lerp } from 'base/random.js';
@@ -233,6 +234,7 @@ export class Lads {
     });
     this.#thing('brew', s.brew, P.brew, b => H.brewing(b, s.brew));
     this.#thing('rack', s.rack || null, P.rack, b => H.rackOfFish(b, s.rack));
+    this.#thing('perch', s.dock < 1 ? 1 : null, [-3, -6], b => H.stump(b)); // to fish from, until there is a landing stage
     this.#thing('chop', 1, P.chop, b => {
       H.stump(b);
       chips(b, 16, 0.9);
@@ -262,7 +264,7 @@ export class Lads {
       add = (t, p, act, more = {}) => l.push({ t, p, do: act, ...more }),
       side = i ? 1 : -1,
       seat = [side * 0.5, P.trunk[1] - 0.17],
-      sit = (t, act, more) => add(t, seat, act, { yaw: 0, seat: 0.39, ...more }),
+      sit = (t, act, more) => add(t, seat, act, { yaw: 0, seat: 'trunk', ...more }),
       bed = s.shelter ? [P.shelter[0] + side * 0.5, P.shelter[1] + 0.6] : this.#door(),
       end = [P.dock[0] + side * 0.42, -14.4],
       wet = age % 3 !== 1,
@@ -287,7 +289,7 @@ export class Lads {
         }
       else add(0.08, [P.chop[0] - 0.5, P.chop[1] + 0.75], 'split', { yaw: -0.59 });
       sit(0.215, 'eat');
-      if (s.dock >= 1 || age > 1) add(0.27, s.dock >= 1 ? end : [-3, -6], 'fish', { yaw: 0, seat: s.dock >= 1 ? 0 : 0.2, pier: s.dock >= 1 }); // prettier-ignore
+      if (s.dock >= 1 || age > 1) add(0.27, s.dock >= 1 ? end : [-3, -6], 'fish', { yaw: 0, seat: s.dock >= 1 ? 'pier' : 'stump', pier: s.dock >= 1 }); // prettier-ignore
       add(0.4, [P.chop[0] - 0.5, P.chop[1] + 0.75], 'split', { yaw: -0.59 });
     } else {
       add(0.02, [1.3, -2.6], 'tie', { yaw: 1.1 });
@@ -462,7 +464,11 @@ export class Lads {
       const [x, z] = this.to([q.x, q.z]),
         y = q.y ?? (['swim', 'tread'].includes(q.do) ? o.level : under(x, z));
       const was = one.doing;
-      one.update(dt, { ...q, x, y, z, yaw: q.yaw + o.yaw }, { under, wind, time: q.time });
+      one.update(
+        dt,
+        { ...q, x, y, z, yaw: q.yaw + o.yaw, seat: this.#seat(q, q.yaw + o.yaw) },
+        { under, wind, time: q.time },
+      );
       if (q.weave !== undefined) this.weaving = { k: q.weave, at: [q.x, q.z - 0.4] };
       if (q.do === 'fish' || q.do === 'haul') line = { one, q };
       this.#water(one, i, q, was, dt);
@@ -495,6 +501,16 @@ export class Lads {
       this.lit.push({ x: wx, y: this.up(X, Z) + 1.0, z: wz });
     }
     this.#smoke(t, [fx, fy, fz], big, home);
+  }
+  // What somebody sits on: the middle of the log, or the edge of the landing stage, just beside where they were put.
+  #seat({ x, z, seat, yaw }, dir) {
+    const { trunk, dock } = PLACE,
+      { pier } = this,
+      at = (u, v, y) => (([X, Z]) => ({ x: X, y, z: Z, yaw: dir }))(this.to([u, v]));
+    if (seat === 'trunk') return seatOn('trunk', at(x, trunk[1], this.up(x, trunk[1])));
+    if (seat === 'pier' && pier)
+      return { ...seatOn([0, 0.2], at(x, dock[1] + pier.end + 0.09, pier.y)), floor: undefined };
+    return seat;
   }
   #under(x, z) {
     const { pier: p, o } = this,

@@ -22,7 +22,7 @@ import { lived } from 'valley/js/land.js';
 import { shares, ERG, ASHLAR, VERDURE, WEALD, RING } from './lands.js';
 import { sample, out, water, linkRoad, linkWays } from './map.js';
 import { Water } from 'base/water.js';
-import { loneNear } from './lone.js';
+import { loneNear, hallowed } from './lone.js';
 import { edge, place, GATE, FACE } from './millpond.js';
 import { Loners } from './loners.js';
 import { Lads } from './lads.js';
@@ -170,7 +170,7 @@ const LISTS = {
   }),
   waste: bare({ outcrop: 3, pebbles: 7, rock1: 5, rock2: 5, rock3: 4, drybush: 4, deadwood: 2, bones: 1 }), // nobody has dropped anything in the old desert
 };
-const settled = (x, z, r) =>
+export const settled = (x, z, r) =>
   [...realmsNear(x, z, r), ...shiresNear(x, z, r)].some(
     o =>
       o.places.some(p => Math.hypot(p.x - x, p.z - z) < r) ||
@@ -221,7 +221,8 @@ class Litter extends Things {
         road,
         waysNear,
         verge: 0.75,
-        ok: (x, z) => sample(x, z) > water(x, z) + 0.12 && loneNear(x, z, 9).length === 0,
+        ok: (x, z) =>
+          sample(x, z) > water(x, z) + 0.12 && loneNear(x, z, 9).length === 0 && !hallowed(x, z, 2),
       },
     );
   }
@@ -466,7 +467,7 @@ export class Outskirts extends Part {
     this.looking = 0.4;
     this.commons.tend(YARDS);
     let left = all ? 99 : 1;
-    const near = loneNear(eye.x, eye.z, SEEN).filter(o => o.kind !== 'lads'),
+    const near = loneNear(eye.x, eye.z, SEEN).filter(o => !['lads', 'yard'].includes(o.kind)),
       keep = new Set(near.map(o => o.id));
     for (const [id, e] of lone)
       if (!keep.has(id) && Math.hypot(e.o.x - eye.x, e.o.z - eye.z) > SEEN + 60) {
@@ -646,9 +647,17 @@ export class Outskirts extends Part {
       for (const m of this.boats[n].on) m.visible = false;
     }
     this.g.healing?.update(dt);
+    this.g.churchyard?.update(dt);
+    this.g.fields?.update(dt);
     this.loners.update(dt, day, this.g.st, playing);
     this.lads.update(dt, day);
-    this.homes.update(dt, day, [], [...this.lads.lit, ...this.#lit(day)], { x: 0.5, y: 0.2 });
+    this.homes.update(
+      dt,
+      day,
+      [],
+      [...this.lads.lit, ...this.#lit(day), ...(this.g.churchyard?.lit(day) ?? [])],
+      { x: 0.5, y: 0.2 },
+    );
   }
   // Light in the windows of those who are still up.
   #lit(day) {

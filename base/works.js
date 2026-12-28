@@ -194,6 +194,31 @@ export const WORKS = {
     },
     draw: shaped,
   },
+  // A post with strips of cloth, a flat stone before it, and a ring of smaller ones.
+  shrine: {
+    name: 'a shrine',
+    wood: 3,
+    room: 2.4,
+    draw(b, k, o, h) {
+      if (k < 1) pegs(b, 2.2, 2.2);
+      const n = Math.round(11 * part(k, 0, 0.7));
+      for (let i = 0; i < n; i++) {
+        const a = (i / 11) * 6.283 + 0.28,
+          x = Math.sin(a) * 1.9,
+          z = Math.cos(a) * 1.9,
+          s = 0.75 + 0.5 * hash(i, 3, 866);
+        b.block(x, h(x, z) - 0.15, z, 0.38 * s, 0.55 * s, 0.3 * s, { mat: STONE, yaw: a, tx: 0.7, tz: 0.7, solid: false }); // prettier-ignore
+      }
+      if (k <= 0) return;
+      b.block(0, -0.3, 0.75, 1.15, 0.72, 0.6, { mat: STONE, tx: 0.92, tz: 0.9 });
+      if (k < 0.6) return;
+      b.block(0, -0.4, 0, 0.24, 3.0, 0.24, { mat: WOOD, tx: 0.75, tz: 0.75 });
+      b.block(0, 2.05, 0, 1.5, 0.12, 0.12, { mat: WOOD, solid: false });
+      if (k < 1) return;
+      for (let i = 0; i < 7; i++)
+        b.block(-0.63 + i * 0.21, 1.35 + 0.22 * hash(i, 4, 866), 0.02, 0.09, 0.72 - 0.22 * hash(i, 4, 866), 0.025, { mat: i % 3 ? THATCH : STRAW, roll: 0.05 * (i % 2 ? 1 : -1), solid: false }); // prettier-ignore
+    },
+  },
   farm: {
     name: 'a farm',
     wood: 18,

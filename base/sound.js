@@ -1,7 +1,7 @@
 // Wind, sand underfoot, and now and then a few plucked notes. All of it made here.
 import { Steps } from './steps.js';
 
-const SOFT = { grass: 'sand', earth: 'sand', splash: 'gravel' }; // what stands in for the steps only nature.js has
+const SOFT = { grass: 'soft', earth: 'soft', splash: 'gravel' }; // what stands in for the steps only nature.js has
 export class Sound {
   constructor() {
     this.ctx = null;

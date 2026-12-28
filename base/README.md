@@ -78,7 +78,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `needs.js`, `folk.js` | What every place is short of, with prices that follow it, and who asks a stranger for it; a few people in each, what they have at home, what they hide, who knows of it, and what they do when nobody is looking, by need, chance, risk and whose it is. A new good is one line in `GOODS`. Off until a game's net says `needs: true` |
 | `standing.js` | What great powers make of the player, and of the player's friends |
 | `doer.js`, `homestead.js`, `splash.js` | Somebody watched from close by, with a face and things in the hand (`DOES`: what they can do); a cabin in stages, landing stage, garden, brewing, baskets, tools; rings and drops on water |
-| `works.js` | Things built by hand, in stages: fire, cabin, a building of any outline, a place to brew, farm, house, bridge; and camps, wrecks and stumps |
+| `works.js` | Things built by hand, in stages: fire, cabin, a building of any outline, a place to brew, a shrine, farm, house, bridge; and camps, wrecks and stumps |
 | `plan.js` | The sums of a building's outline, however many corners it has: whether it can be built, what is inside, and the roof that fits it, sloping on all sides or with gables. No drawing in it |
 | `shaped.js` | One building from a plan: `{ pts, trees, door, floor, roof, ends, hearth }`. Walls with a foot that reaches the ground, posts or living trees at the corners, straw or turf, hearth and chimney. The plan is all that is kept; the look is worked out from it |
 | `doors.js` | Doors that open and shut and are solid while shut, for whatever stands in `Homes` |
@@ -98,6 +98,8 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `burst.js` | Sparks or dust where a blow lands |
 | `pad.js` | A game controller: buttons pressed once, the way through menus, a short shake. Every game's title, pause menu and sheets work with one |
 | `flame.js` | A flame on something carried. It lights the land and the rooms about it in a game whose stage is made with `torch: true` |
+| `graves.js` | Graves, a churchyard wall with its gate, a church to walk into (size, what it is for, how far it is built and how well it is kept are all handed over), a mound for many, and what lies about where people fought |
+| `wear.js` | What becomes of things nobody comes for: `wear('iron', days)` says how rusted, sunk and overgrown something is and when nothing is left; also wood, cloth, straw, bone and stone. Draws nothing |
 | `worn.js` | Stairs hollowed on one side, chipped doorways, walls taken apart for their stone |
 | `ways.js` | Packed ground and wheel ruts drawn in the sand |
 | `plants.js`, `trees.js`, `climbers.js`, `glsl-green.js` | Undergrowth, trees, ivy and roots, and how living ground is drawn |

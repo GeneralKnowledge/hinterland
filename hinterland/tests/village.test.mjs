@@ -279,6 +279,83 @@ test('the healer is spoken of as each of them sees it, and comes to them only wh
   }
   assert.equal(said.size, 2, [...said].join());
 });
+
+test('the traveller can make something up, preach it, declare a shrine and see what becomes of it', async () => {
+  const { Creed } = await import('hinterland/js/creed.js'),
+    g = game(2);
+  g.wake();
+  const v = g.village,
+    { L } = v,
+    said = [],
+    { at } = set.places[TOWN],
+    press = re => {
+      const o = page.lines().find(l => l.act && re.test(l.act[0]));
+      assert.ok(o, `${re} in ${page.lines().map(l => l.act?.[0] ?? l.text ?? l.head)}`);
+      for (const l of page.lines())
+        for (const s of [l.head, l.text, l.small, l.act?.[0]])
+          if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b|\.\.|  /.test(s), s);
+      o.act[1]();
+    };
+  let page = null;
+  const made = { id: 'b1', kind: 'shrine', owner: 'you', done: 1, x: at[0] + 30, z: at[1] };
+  Object.assign(g, {
+    hint: s => said.push(s),
+    one: { play() {} },
+    shell: { play() {}, aside: l => (page = l) },
+    ledger: { s: { made: { b1: made } }, touch() {} },
+    roads: { works: { near: [made] } },
+  });
+  Object.assign(g.st, { x: at[0] + 28, z: at[1] });
+  g.creed = new Creed(g);
+  assert.deepEqual(g.creed.hands(g.st), []);
+  const l = L.grown().filter(p => v.within(...at) === v.b.place(p));
+  v.talk(l[0]);
+  press(/ought to be done/);
+  press(/change/);
+  press(/This is what I believe/);
+  const x = g.creed.mine;
+  assert.ok(x);
+  for (const p of l.slice(0, 6)) {
+    v.talk(p);
+    press(/^Preach to them/);
+    assert.ok(v.reply);
+  }
+  const [h] = g.creed.hands(g.st);
+  assert.equal(h.label, 'Declare this a shrine');
+  h.act();
+  assert.deepEqual(x.shrine.at, [made.x, made.z]);
+  assert.equal(x.rite.where, 'shrine');
+  g.creed.hands(g.st)[0].act();
+  press(/Stand up/);
+  const { act } = x.rite,
+    before = v.b.w.events.length;
+  press(/\(change\)/);
+  assert.equal(x.rite.act, act, 'choosing changes nothing yet');
+  assert.equal(v.b.w.events.length, before);
+  press(/Say it like this/);
+  assert.notEqual(x.rite.act, act);
+  x.rite = { ...x.rite, for: 'rain', when: 'dusk' };
+  let gathered = 0;
+  // droughts come in spring and summer only
+  for (let i = 0; i < 300 && !(x.hits + x.misses && gathered); i++) {
+    if (i % 20 === 0) for (const p of l.slice(0, 6)) if (v.b.is(p)) x.minds[p] = 0.8;
+    g.go(1);
+    g.creed.update();
+    L.faith.performs(L.at.town);
+    const r = L.faith.rites().find(o => o.id === x.id);
+    if (r?.at) gathered++;
+    g.creed.open();
+    for (const o of page.lines()) for (const s of [o.text, o.small]) if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b/.test(s), s); // prettier-ignore
+  }
+  assert.ok(x.hits + x.misses > 0 && gathered > 0, `${x.hits} ${x.misses} ${gathered}`);
+  g.creed.update();
+  assert.ok(said.length > 1, said.join());
+  for (const s of said) assert.ok(!/undefined|null|NaN/.test(s), s);
+  press(/Leave it|Give it up/);
+  assert.equal(g.creed.mine, null);
+  assert.deepEqual(check(v.b.w), []);
+});
+
 test('a new game begins whatever its seed: a cow may have strayed by then, and families may take many tries', () => {
   for (const seed of [174, 32, 101, 164].map(n => n * 7919 + 1)) {
     const g = game(seed, 130.1);

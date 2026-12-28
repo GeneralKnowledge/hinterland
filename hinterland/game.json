@@ -4,7 +4,10 @@
     "desert",
     "ashlar",
     "valley",
-    "weald"
+    "weald",
+    "record",
+    "lives",
+    "history"
   ],
   "keeps": "game.st.played = 60",
   "checks": [

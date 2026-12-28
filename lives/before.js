@@ -2,7 +2,7 @@
 // Laid over what it does know, which is never changed: every birth, death, wedding and move stays as it was. Whatever is told here as past is an
 // ordinary event on its own day, and only between people who were alive and in the same place then.
 import { now } from '../record/form.js';
-import { trait } from '../history/years.js';
+import { trait } from '../history/sums.js';
 
 const YEAR = 96;
 const TEMPER = ['bold', 'kind', 'greedy', 'dutiful', 'open']; // open: how readily they talk

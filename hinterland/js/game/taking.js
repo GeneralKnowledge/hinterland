@@ -87,6 +87,7 @@ export function taking(g) {
       ...cities.filter(here).flatMap(c => c.hands(st)),
       ...craft.hands(st, g.facing()),
       ...errands.hands(st),
+      ...g.village.hands(st),
     ])
       if (o.d < best) {
         best = o.d;

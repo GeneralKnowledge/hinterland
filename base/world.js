@@ -27,6 +27,7 @@ export class World {
   constructor(setting, seed = 1, state = null, from = 0) {
     // from: the day it all begins
     this.set = setting;
+    this.kept = {}; // places whose people somebody else looks after: tended() says who lives there, and nobody is born, marries, moves or falls ill by itself
     this.ways = new Map();
     for (const r of setting.roads) {
       let l = 0;
@@ -383,6 +384,8 @@ export class World {
         e = w.gate ?? w.way[Math.floor(w.way.length / 2)];
       return { x: e[0], z: e[1], post: p.away, doing: 'keeping watch' };
     }
+    const out = this.kept[p.home] && this.abouts?.(p, day); // whoever looks after them may know better
+    if (out) return { place: p.home, ...out };
     const rite = this.rite(p, day);
     if (rite) return { place: p.home, doing: 'worship', k: rite.k };
     const t = day - Math.floor(day) + (((p.id * 37) % 100) / 100 - 0.5) * 0.035,
@@ -525,9 +528,9 @@ export class World {
     this.#lives();
     for (const id in s.places)
       if (s.places[id].folk) {
-        if ((d + id.length) % 4 === 0) this.#work(id);
+        if ((d + id.length) % 4 === 0 && !this.kept[id]) this.#work(id);
         if (d % 2 === 0) this.#trade(id);
-        if ((d + id.length) % 6 === 0) this.#stay(id);
+        if ((d + id.length) % 6 === 0 && !this.kept[id]) this.#stay(id);
       }
     Object.keys(s.folks).forEach((f, i) => {
       if ((d + i * 2) % 6 === 0) this.#council(f);
@@ -635,6 +638,7 @@ export class World {
       use = this.uses(id),
       k = this.season;
     if (!all.length) return this.#empty(id);
+    if (this.kept[id]) return this.#rest(id, all);
     const hands = here.filter(p => p.job !== 'child'),
       gear = 0.7 + 0.45 * Math.min(1, q.stock.tools / (hands.length * 0.8 + 1)),
       able = p => p.health * (this.age(p) > 58 ? 0.6 : 1),
@@ -742,6 +746,56 @@ export class World {
     for (const p of others)
       if (this.#r('places') < 0.0004 + (p.partner && s.people[p.partner]?.folk === q.folk ? 0.001 : 0))
         p.folk = q.folk;
+  }
+  // A place that somebody else looks after: wounds close, and it wants for nothing here.
+  #rest(id, all) {
+    const q = this.s.places[id];
+    q.hunger = q.unrest = q.sick = 0;
+    for (const p of all) p.health = Math.min(1, p.health + 0.03);
+  }
+  // Who lives in a place that somebody else looks after, from now on: [{ id, name, born, job, partner, parents, ... }]. Whoever is not in it is gone.
+  tended(id, people) {
+    const { s } = this,
+      q = s.places[id],
+      stay = new Set(people.map(p => p.id));
+    this.kept[id] = true;
+    q.folk ??= this.set.places[id].folk;
+    q.left = null;
+    for (const p of this.at(id))
+      if (!stay.has(p.id)) {
+        this.#lets(p);
+        s.gone[p.id] = { name: p.name, folk: p.folk, born: Math.round(p.born), dead: null };
+        delete s.people[p.id];
+      }
+    for (const o of people) {
+      const p = (s.people[o.id] ??= {
+        folk: q.folk,
+        knack: 'grain',
+        faith: 0.5,
+        health: 1,
+        esteem: 0.2,
+        grudge: {},
+        away: null,
+      });
+      if (p.dead) continue;
+      const { job } = p;
+      Object.assign(p, o, { home: id });
+      if (p.away !== null && job) p.job = job; // whoever is on the road finishes what they set out for
+    }
+    const lead = people.find(p => p.job === 'leader'),
+      F = s.folks[q.folk];
+    if (lead && F.leader !== lead.id) {
+      const was = s.people[F.leader];
+      if (was?.job === 'leader') was.job = 'idle';
+      F.leader = lead.id;
+    }
+  }
+  // Out of whatever party or post they were in.
+  #lets(p) {
+    const { s } = this;
+    if (typeof p.away === 'string') s.roads[p.away].post = s.roads[p.away].post.filter(i => i !== p.id);
+    for (const c of s.parties) if (c.who.includes(p.id)) c.who = c.who.filter(i => i !== p.id);
+    s.parties = s.parties.filter(c => c.who.length);
   }
   // Iron is not made here any more: it is taken out of what others left. When one ruin gives out the next is opened, and some people mind.
   #dig(id, n) {
@@ -876,6 +930,7 @@ export class World {
   #lives() {
     const { s } = this;
     for (const p of this.living()) {
+      if (this.kept[p.home]) continue;
       const a = this.age(p),
         q = s.places[p.home],
         kin = this.kin(p),
@@ -952,6 +1007,7 @@ export class World {
     }
     for (const c of s.parties) if (c.who.includes(p.id)) c.who = c.who.filter(i => i !== p.id);
     if (led) this.#fall(led, e, of === 'violence');
+    if (this.kept[p.home]) this.onDie?.(p, of, by);
     return e;
   }
   // The one who spoke for a people is gone. Once, and another steps up, though not everyone may agree who. Again and again, and there is
@@ -1121,6 +1177,7 @@ export class World {
     if (bearing.of && fresh > 0 && p.job !== 'guard' && this.you(p.folk) > -0.4)
       bearing.of.wicked(p.health - hurt <= 0.05 ? 0.22 : 0.05);
     p.health -= hurt;
+    if (this.kept[p.home] && fresh > 0) this.onStruck?.(p);
     this.wrong(p.folk, fresh > 0 ? -0.22 : 0);
     if (p.health > 0.05) return false;
     const f = p.folk,
@@ -2012,7 +2069,7 @@ export class World {
       v = 0.15;
     for (const id in s.places) {
       const q = s.places[id];
-      if (id === not || !q.folk || !this.way(p.home, id, p.folk)) continue;
+      if (id === not || !q.folk || this.kept[id] || !this.way(p.home, id, p.folk)) continue;
       const kin = this.at(id).some(o => o.parents.includes(p.id) || p.parents.includes(o.id)),
         like = q.folk === p.folk ? 0.5 : (s.folks[q.folk].regard[p.folk] ?? 0) * 0.8,
         n =
@@ -2132,7 +2189,7 @@ export class World {
     if (this.#r('roads') > 0.2 * clamp((this.set.most ?? 60) / n - 0.75, 0, 1.6)) return;
     const from = this.set.places[m];
     if (!from) return;
-    const live = Object.keys(s.places).filter(id => s.places[id].folk && id !== m);
+    const live = Object.keys(s.places).filter(id => s.places[id].folk && id !== m && !this.kept[id]);
     if (!live.length) {
       const id = Object.keys(this.set.places).find(i => i !== m && this.set.places[i].people),
         f = this.set.places[id].folk;

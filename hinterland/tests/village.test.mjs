@@ -1,0 +1,189 @@
+// The people of Birchholt and Ashcote (js/village.js): who they are, that they live on by themselves, and that the forest shows the same people.
+import './hooks.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { wrong } from './hooks.mjs';
+// Its page wants something to be written on.
+const tag = () => ({ style: {}, append() {}, setAttribute() {}, addEventListener() {}, replaceChildren(...l) { this.all = l; } }); // prettier-ignore
+globalThis.document = { createElement: tag, getElementById: () => null, head: tag(), body: tag() };
+globalThis.addEventListener ??= () => {};
+await import('hinterland/js/lands.js');
+const { World, YEAR } = await import('base/world.js'),
+  { shire } = await import('weald/js/shire.js'),
+  { check, now } = await import('record/form.js'),
+  { Village } = await import('hinterland/js/village.js'),
+  { found } = await import('hinterland/js/village/found.js');
+
+const TOWN = '-1,1:2',
+  FARM = '-1,1:3',
+  { set } = shire(-1, 1);
+// A game with nothing in it but the days and one square of forest.
+function game(seed = 5, day = 260) {
+  const live = new Map(),
+    g = {
+      day,
+      date: () => g.day,
+      st: { seed, bag: { food: 3, wood: 0, coin: 40 } },
+      shell: { aside: l => l.start(), play() {} },
+      woods: { people: { list: [] } },
+    };
+  g.village = new Village(g, { live });
+  g.wake = () => {
+    const world = new World(set, seed, null, day - 130);
+    world.advance(g.day);
+    live.set('-1,1', { world, ready: true });
+    g.go(0);
+    return world;
+  };
+  g.go = days => {
+    for (let i = 0; i <= days; i++) {
+      if (i) g.day++;
+      for (let k = 0; k < 999 && !(g.village.tend(), g.village.ready); k++);
+      for (const { world } of live.values()) {
+        world.advance(g.day);
+        g.village.tend();
+      }
+    }
+  };
+  return g;
+}
+
+test('every seed has its two places, with families that go back three generations and everything they live by', () => {
+  for (let seed = 0; seed < 60; seed++) {
+    const o = found({ seed, town: set.places[TOWN], village: set.places[FARM] });
+    assert.ok(o, `seed ${seed}`);
+    assert.deepEqual(check(o.world), []);
+    const trades = o.world.households.map(h => h.trade);
+    for (const t of ['merchant', 'guard', 'miller', 'fisher', 'farmer']) assert.ok(trades.includes(t), `${seed}: ${t}`); // prettier-ignore
+    assert.ok(o.world.people.some(p => p.father && o.world.people.find(q => q.id === p.father).father));
+    const names = o.world.people.map(p => p.name);
+    assert.equal(new Set(names).size, names.length);
+  }
+});
+
+test('they live the same whether somebody looks every day, once after half a year, or puts the game away', () => {
+  const a = game(),
+    b = game(),
+    c = game();
+  for (const g of [a, b, c]) g.village.who();
+  a.go(90);
+  b.day += 90;
+  b.village.who();
+  c.go(40);
+  const d = game(5, c.day);
+  d.village.load(c.village.save());
+  d.go(50);
+  assert.ok(a.village.b.w.events.filter(e => e.day > a.village.b.day - 90).length > 10, 'something happened');
+  assert.equal(b.village.save(), a.village.save());
+  assert.equal(d.village.save(), a.village.save());
+});
+
+test('the forest has the same people in it, whoever is born, dies or marries', () => {
+  const g = game(),
+    w = g.wake(),
+    v = g.village;
+  for (let i = 0; i < 24; i++) {
+    g.go(8);
+    for (const [place, s] of [[TOWN, v.L.at.town], [FARM, v.L.at.village]]) {
+      const theirs = v.b.members(s).flatMap(h => v.b.members(h)).map(p => v.b.get(p).name).sort(),
+        bodies = w.at(place).map(p => p.name).sort();
+      assert.deepEqual(bodies, theirs);
+    } // prettier-ignore
+    for (const p of [...w.at(TOWN), ...w.at(FARM)]) for (let t = 0; t < 1; t += 0.05) assert.ok(w.where(p, g.day + t).doing); // prettier-ignore
+  }
+  assert.equal(wrong(w.s), null);
+  assert.deepEqual(check(v.b.w), []);
+  for (const c of w.s.parties) for (const i of c.who) assert.ok(w.s.people[i], 'whoever travels exists');
+});
+
+test('whoever is on an errand is not seen at home as well', () => {
+  const g = game(),
+    w = g.wake(),
+    p = w.at(TOWN)[0];
+  g.roads = { trade: { jobs: { afoot: () => ['p' + (p.id - 50000)] } } };
+  for (let t = 0; t < 1; t += 0.1) assert.equal(w.where(p, g.day + t).doing, 'travelling');
+  assert.notEqual(w.where(w.at(TOWN)[1], g.day + 0.4).doing, 'travelling');
+});
+
+test('what is saved stays small enough for a browser', () => {
+  const g = game();
+  g.village.who();
+  g.day += 600;
+  g.village.who();
+  assert.ok(g.village.save().length < 450e3, `${g.village.save().length} bytes`);
+});
+
+test('a blow and a death by the traveller are known to those they concern, and get about', () => {
+  const g = game(),
+    w = g.wake(),
+    { village: v } = g,
+    { L, b } = v,
+    p = w.at(TOWN).find(q => L.age('p' + (q.id - 50000)) > 25),
+    id = 'p' + (p.id - 50000);
+  w.strike(p, 0.3);
+  assert.ok(L.feel(id, L.you) < -0.2);
+  const near = L.grown().filter(q => q !== id && L.feel(q, id) > 0.5);
+  w.strike(p, 2);
+  assert.ok(!b.is(id));
+  g.go(12);
+  assert.ok(!w.at(TOWN).some(q => q.id === p.id));
+  const e = b.w.events.find(x => x.kind === 'killed');
+  assert.ok(near.filter(q => b.is(q)).some(q => b.knows(q, e.id) && L.feel(q, L.you) < -0.2));
+  assert.ok(
+    b.w.knows.some(k => k.of === e.id && k.how === 'told'),
+    'somebody was told of it',
+  );
+  assert.deepEqual(check(b.w), []);
+});
+
+test('a kindness is remembered, a loan is paid back or held against one, and coin adds up', () => {
+  const g = game(),
+    v = g.village,
+    lender = v.who({ trade: 'merchant', at: 'wood:' + TOWN }),
+    { L } = v;
+  assert.equal(lender.trade, 'merchant');
+  assert.equal(v.owe(lender.id, 'coin', 10), 10);
+  assert.equal(v.pay(lender.id, 'coin', 4), 4);
+  v.tell(lender.id, 'gave', { what: 'bread', n: 2 });
+  const f = L.feel(lender.id, L.you);
+  assert.ok(f > 0.1);
+  g.go(60);
+  assert.ok(L.feel(lender.id, L.you) < f, 'the rest was never paid');
+  assert.equal(v.pay(lender.id, 'coin', 40), 6);
+  assert.equal(L.coin(), L.rest.coin);
+  assert.deepEqual(check(v.b.w), []);
+});
+
+test('what the others may ask is safe for people and places that are not theirs', () => {
+  const v = game().village;
+  assert.equal(v.sets('wood:0,0:1', 'trade'), null);
+  assert.equal(v.who({ at: 'city' }), null);
+  for (const id of ['p99999', 'nobody', null]) {
+    v.tell(id, 'gave');
+    v.back(id, { dead: true });
+    assert.equal(v.owe(id, 'coin', 5), 0);
+  }
+  const s = v.sets('wood:' + TOWN, 'trade');
+  assert.ok(s.name && s.kin.length);
+  v.back(s.id, { dead: true, by: 'you' });
+  assert.ok(!v.b.is(s.id));
+  v.back(s.id, {});
+});
+
+test('everybody has something to say, in whole sentences, and only what they know', () => {
+  for (const seed of [3, 8]) {
+    const g = game(seed),
+      v = g.village;
+    g.wake();
+    for (let i = 0; i < 10; i++) {
+      g.go(9);
+      for (const p of v.L.people()) {
+        v.talk(p);
+        const l = [...v.leaf.lines().flatMap(x => [x.text, x.small, x.head, x.act?.[0]]), ...v.said.lines(p)];
+        for (const s of l)
+          if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b|\.\.|  /.test(s) && /^[A-Z0-9]/.test(s), s);
+        for (const { k } of v.said.news(p)) assert.equal(k.who, p);
+      }
+    }
+  }
+});

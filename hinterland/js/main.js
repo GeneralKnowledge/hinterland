@@ -43,6 +43,7 @@ import { Smalls } from './wilds.js';
 import { Keeping } from './keeping.js';
 import { Haulage } from './haulage.js';
 import { Hives } from './bees.js';
+import { Paths } from './paths.js';
 import { Healing } from './healer.js';
 import { walking } from './game/walking.js';
 import { taking } from './game/taking.js';
@@ -157,6 +158,7 @@ join(g, country(g));
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
 join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
+join(g, { paths: new Paths(g) }); // where feet have worn the ground
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
 g.standing.mood = (a, b) => {
   const { trade } = g.roads,

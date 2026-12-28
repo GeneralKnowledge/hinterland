@@ -4,7 +4,7 @@ import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-green.js';
 import { NEAR } from './kin.js';
 
-const LOOKS = { white: 0, dark: 1, bright: 2, pied: 3, heron: 4, vulture: 5 }; // pied: a magpie, with its long tail; heron: legs trailing behind
+export const LOOKS = { white: 0, dark: 1, bright: 2, pied: 3, heron: 4, vulture: 5, drake: 6, duck: 7 }; // pied: a magpie, with its long tail; heron: legs trailing behind
 function body() {
   // a bird a metre across the wings, flying towards -z
   const P = [],
@@ -423,7 +423,7 @@ export class Birds {
         if (!this.stage.frustum.intersectsSphere(v)) continue;
         A.set([b.x, b.y, b.z, f.size * (0.9 + 0.2 * b.seed)], k * 4);
         H.set([b.yaw, b.pitch, b.roll, b.beat], k * 4);
-        F.set([b.fold, f.look], k * 2);
+        F.set([b.fold, b.look ?? f.look], k * 2); // one of them may look different from its flock
         k++;
       }
     }

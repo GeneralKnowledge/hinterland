@@ -83,6 +83,7 @@ const CALLS = {
     air: 0.45,
     v: 0.4,
   },
+  quack: { n: [2, 6], gap: 0.2, len: 0.13, f: 300, bend: [1.1, 1, 0.75], form: [[1250, 3, 1], [2500, 3, 0.8]], air: 0.3, v: 0.34 }, // prettier-ignore
   goose: {
     n: [1, 4],
     gap: 0.34,

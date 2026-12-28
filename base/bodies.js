@@ -114,6 +114,61 @@ const deerFace = stag => on => [
       ])
     : []),
 ];
+const swan = busk => ({
+  tall: 0.2,
+  wide: 0.17,
+  trunk: [
+    egg([0, 0.34, 0.02], [0.17, 0.145, 0.33]),
+    egg([0, 0.35, -0.17], [0.13, 0.13, 0.16]),
+    ...both(s =>
+      busk
+        ? [
+            egg([s * 0.15, 0.47, 0.04], [0.045, 0.13, 0.25]),
+            egg([s * 0.125, 0.56, 0.13], [0.035, 0.12, 0.2]),
+          ]
+        : [egg([s * 0.11, 0.4, 0.09], [0.05, 0.09, 0.27])],
+    ),
+    cap([0, 0.38, 0.27], [0, 0.44, 0.42], 0.075, 0.02),
+  ],
+  neck: [0, 0.4, -0.26],
+  up: 0,
+  down: 1.9,
+  legs: [0.075, 0, 0],
+  two: true,
+  thick: 0.07,
+  heads: [
+    busk
+      ? [
+          cap([0, -0.07, 0.05], [0, 0.07, 0.03], 0.08, 0.05),
+          cap([0, 0.07, 0.03], [0, 0.2, 0.1], 0.05, 0.036),
+          cap([0, 0.2, 0.1], [0, 0.31, 0.03], 0.036, 0.034),
+          egg([0, 0.32, -0.03], [0.037, 0.037, 0.06]),
+          cap([0, 0.312, -0.075], [0, 0.29, -0.145], 0.021, 0.012),
+        ]
+      : [
+          cap([0, -0.07, 0.05], [0, 0.06, -0.035], 0.08, 0.05),
+          cap([0, 0.06, -0.035], [0, 0.22, 0.02], 0.048, 0.036),
+          cap([0, 0.22, 0.02], [0, 0.42, -0.0], 0.036, 0.031),
+          egg([0, 0.45, -0.035], [0.034, 0.036, 0.058]),
+          cap([0, 0.44, -0.075], [0, 0.405, -0.145], 0.021, 0.012),
+        ],
+  ],
+  // the black knob at the root of the bill, and the eyes
+  beads: [
+    on => {
+      const y = busk ? 0.33 : 0.46;
+      return [
+        [[0, y - 0.002, on.front(0, y - 0.002) + 0.004], 0.013, 3, { n: 8 }],
+        ...eyes(on, y + 0.002, busk ? -0.055 : -0.06, 0.0066, { lid: -1 }),
+      ];
+    },
+  ],
+  cell: 0.045,
+  fine: 0.019,
+  melt: 0.035,
+  far: 190,
+  mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' && p[2] < (p[1] > 0.3 ? -0.088 : -0.5) ? 2 : 0),
+});
 const hen = cock => ({
   tall: 0.13,
   wide: 0.08,
@@ -1220,6 +1275,55 @@ export const KINDS = {
     far: 150,
     mark: (p, n, part) => (part === 'leg' ? 2 : part === 'head' ? (p[2] < -0.105 ? 2 : p[1] > 0.35 && p[2] > -0.07 ? 3 : 1) : p[1] < 0.5 && p[2] > 0.2 ? 0 : +(p[2] < -0.1 && Math.abs(p[0]) < 0.05)), // prettier-ignore
   },
+  // On the water they are drawn so much lower that it comes up to their flanks (fowl.js). A duck's colours: back, flank, bill and feet, tail, head, breast, neck ring.
+  duck: {
+    tall: 0.1,
+    wide: 0.08,
+    trunk: [
+      egg([0, 0.165, 0], [0.085, 0.07, 0.15]),
+      egg([0, 0.17, -0.09], [0.066, 0.068, 0.075]),
+      ...both(s => [egg([s * 0.062, 0.18, 0.03], [0.026, 0.047, 0.115])]),
+      cap([0, 0.185, 0.11], [0, 0.222, 0.2], 0.036, 0.01),
+    ],
+    neck: [0, 0.21, -0.12],
+    up: 0,
+    down: 1.75,
+    legs: [0.035, 0, 0],
+    two: true,
+    thick: 0.06,
+    heads: [
+      [
+        cap([0, -0.035, 0.02], [0, 0.055, -0.004], 0.044, 0.03),
+        egg([0, 0.085, -0.016], [0.031, 0.034, 0.041]),
+        egg([0, 0.073, -0.07], [0.0145, 0.008, 0.032]),
+      ],
+    ],
+    beads: [on => eyes(on, 0.095, -0.03, 0.0052, { lid: -1 }).map(b => [b[0], b[1], 3, { wet: true, n: 8 }])],
+    cell: 0.024,
+    fine: 0.012,
+    melt: 0.016,
+    far: 100,
+    mark: (p, n, part) => (part === 'leg' ? 2 : part === 'head' ? (p[2] < -0.054 ? 2 : p[1] > 0.032 ? 4 : p[1] > 0.018 ? 6 : 5) : p[2] < -0.095 ? 5 : p[2] > 0.13 ? 3 : +(Math.abs(p[0]) > 0.052 && p[1] < 0.19)), // prettier-ignore
+  },
+  duckling: {
+    tall: 0.04,
+    wide: 0.035,
+    trunk: [egg([0, 0.07, 0], [0.034, 0.031, 0.052]), cap([0, 0.075, 0.03], [0, 0.09, 0.062], 0.016, 0.006)],
+    neck: [0, 0.085, -0.036],
+    up: 0,
+    down: 1.7,
+    legs: [0.014, 0, 0],
+    two: true,
+    heads: [[egg([0, 0.024, -0.008], [0.02, 0.021, 0.024]), egg([0, 0.018, -0.036], [0.008, 0.005, 0.013])]],
+    beads: [on => eyes(on, 0.03, -0.018, 0.0036, { lid: -1 }).map(b => [b[0], b[1], 3, { wet: true, n: 8 }])],
+    cell: 0.016,
+    fine: 0.01,
+    melt: 0.01,
+    far: 45,
+    mark: (p, n, part) => (part === 'leg' ? 2 : part === 'head' ? (p[2] < -0.03 ? 2 : +(p[1] < 0.026)) : +(p[1] < 0.066)),
+  },
+  swan: swan(false),
+  busk: swan(true), // with its wings raised over its back, against somebody
   // What it wears, drawn at the same place as the animal itself. A wooden saddle with two baskets and a sack:
   pack: {
     tall: 0.72,

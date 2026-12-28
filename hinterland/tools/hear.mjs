@@ -20,6 +20,9 @@ const PLACES = [
   ['forest-dawn', 'Deep in the forest', 0.03],
   ['forest-windy', 'Deep in the forest', 0.2, 'broken'],
   ['forest-still', 'Deep in the forest', 0.2, 'misty'],
+  ['walk-forest', 'Deep in the forest', 0.2, 'fair', true],
+  ['walk-road', ', a clearing', 0.2, 'fair', true],
+  ['walk-sand', 'broken ring', 0.2, 'fair', true],
   ['forest-night', 'Deep in the forest', 0.75],
   ['clearing', ', a clearing', 0.2],
   ['market', 'Meridian, the market', 0.2],
@@ -90,9 +93,9 @@ async function listen() {
   });
   await p.waitForFunction(() => game.nature.ready, null, { timeout: 60000 });
   for (let q; (q = queue.shift());) {
-    const [name, place, T, sky = 'fair'] = q;
+    const [name, place, T, sky = 'fair', walk = false] = q;
     const got = await p.evaluate(
-      async ([place, T, sky, secs]) => {
+      async ([place, T, sky, secs, walk]) => {
         const g = game,
           all = g.places.flatMap(l => l.list),
           [title, find] = all.find(l => l[0].includes(place)) ?? [];
@@ -102,6 +105,7 @@ async function listen() {
         g.st.night = null;
         g.st.T = Math.floor(g.st.T) + T;
         g.visit(find());
+        g.shell.hands.want = () => ({ x: 0, z: walk ? -1 : 0, jog: false }); // walking straight on, or standing
         g.nature.t = 100; // the same gusts each time, so that two versions can be compared
         g.nature.callers.length = g.ring.rolls.length = 0; // no thunder from where one came from
         await new Promise(r => setTimeout(r, 3500));
@@ -132,7 +136,7 @@ async function listen() {
           who: Object.entries(Object.groupBy(g.nature.callers, o => o.k)).map(([k, l]) => l.length + ' ' + k),
         };
       },
-      [place, T, sky, +secs],
+      [place, T, sky, +secs, walk],
     );
     if (!got) {
       console.log(name, 'no such place');

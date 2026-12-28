@@ -7,6 +7,7 @@ import { Sip } from 'base/doer.js';
 import { hash, smooth } from 'base/random.js';
 import { bearing, YEAR } from 'base/world.js';
 import { GEAR } from 'base/crowd.js';
+import { nerve } from './nerve.js';
 import { FORDS } from './roads.js';
 import { shares, CITIES, VERDURE } from './lands.js';
 
@@ -59,7 +60,7 @@ export class Craft {
       this.more?.(add, day);
     };
     beasts.hunt = {
-      brave: 0.022,
+      brave: pack => nerve(Math.floor((g.date() % YEAR) / (YEAR / 4)), g.st.bag.food > 0, pack),
       fire: (x, z) => this.fire(x, z),
       off: () => !!g.st.out || g.lift() > 0 || g.busy() || g.wild.spared(),
       smell: () => g.st.bag.food > 0,

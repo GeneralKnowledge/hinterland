@@ -2,6 +2,7 @@
 // base/nature.js plays them; this file says what there is. Until its recordings are there, base/sound.js makes something like them itself.
 import { smooth, hash } from 'base/random.js';
 import { Nature } from 'base/nature.js';
+import { voices } from '../nerve.js';
 import { sample } from '../map.js';
 import { ERG, ASHLAR, VERDURE, WEALD, LAKE } from '../lands.js';
 
@@ -61,6 +62,7 @@ export function hearing(g) {
       dry = 1 - 0.95 * Math.min(1, air.rain * 1.4),
       green = share[VERDURE] + share[WEALD],
       out = !deep && !room,
+      year = voices(g.date()),
       down = 1 - smooth(25, 160, g.lift()), // from high up there is only the wind
       spots = [];
     shore = null;
@@ -104,13 +106,15 @@ export function hearing(g) {
     Object.assign(scene, {
       spots,
       leaves: wood * Math.min(1, 0.3 + 0.7 * look.shade),
-      insects: out ? (1 - day) * dry * down * (green + 0.35 * share[ASHLAR]) * (1 - ring.dark) : 0,
+      insects: out
+        ? (1 - day) * dry * down * (green + 0.35 * share[ASHLAR]) * (1 - ring.dark) * year.insects
+        : 0,
       calls: {
-        song: wood * day * dry * (0.45 + 0.55 * low),
-        cricket: out ? 0.7 * day * (1 - low) * dry * down * (green + 0.5 * share[ASHLAR]) : 0,
-        owl: here(woods) ? wood * share[WEALD] * (1 - day) * dry : 0,
+        song: wood * day * dry * (0.45 + 0.55 * low) * year.song,
+        cricket: out ? 0.7 * day * (1 - low) * dry * down * (green + 0.5 * share[ASHLAR]) * year.insects : 0,
+        owl: here(woods) ? wood * share[WEALD] * (1 - day) * dry * year.owl : 0,
         wolf: here(woods) && woods.beasts.pack ? wood * (1 - day) : 0,
-        frog: shore ? wood * (1 - smooth(-0.02, 0.12, sun)) : 0,
+        frog: shore ? wood * (1 - smooth(-0.02, 0.12, sun)) * year.croak : 0,
         wave: shore ? down * Math.min(1, 0.35 + 0.65 * skies.now.wind) : 0,
       },
     });

@@ -109,6 +109,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   What they come to believe (`lives/faith.js`) can be heard on their page and seen at dawn or dusk, when they gather for it. In their drought no rain falls over the
   forest, and it rains the day the drought breaks. `g.village.wild()` says who of them has gone to live in the wood for it, and how they look.
   What is not joined: their food and coin, the store `base/world.js` keeps for the same place, and that place in `base/trade.js` are still three.
+- `js/nerve.js` has the year of the wild animals: who is heard when, and how few packs of wolves dare to come at people.
 - `js/wilds.js` says where in the forest there are bears (one square of 900 m in four, far from houses and the lake, asleep in winter), and brings owls,
   bats and squirrels to wherever the traveller is (`base/wild.js`). A dead bear is remembered in `st.book.wild.bears`; another comes after two years.
   `g.smalls` there does the same for rabbits, frogs, lizards, fish and crocodiles (`base/small.js`): on the lake's edge, and wherever `g.habitats.near()`
@@ -180,6 +181,7 @@ For a change that is meant to change nothing.
 
 `node hinterland/tools/alone.mjs [years] [world] [file.md]` runs the world with nobody in it and says what became of it.
 
+`node hinterland/tools/wild.mjs [days] [still | walks | meat]` how often wolves and bears attack somebody without a fire, and how many deer are killed, by season. Run it after any change to wolves, bears or deer.
 `node hinterland/tools/map.mjs [picture.ppm]` draws the map from above and checks that the four lands agree about every height.
 `node hinterland/tools/walk.mjs [names]` walks every road and border, goes through the hidden rooms, waits for a fight, saves and loads.
 `node hinterland/tools/cult.mjs [names]` goes under the hill as a stranger and as one of them, joins, leaves and saves.

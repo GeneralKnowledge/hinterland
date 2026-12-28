@@ -95,6 +95,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | People who live in the wild: which bands there are, what they have come to believe and do | `base/bands.js` (`trade.bands`, saved in `trade.s.bands`) | the same (`of`, `takeIn`, `leaves`) |
 | Their fires as someone finds them, and living as one of them (`st.savage`) | `js/wild.js`; the course of a night in `js/gathering.js` | asks `g.wild`: `best`, `cards`, `direct` (for films); `g.village.wild()` may hand over cards of its own |
 | The homesteads: which families there are, their gardens, stores and coin, and a plot the traveller rents | `js/homesteads.js`, with `js/homesteads/life.js` | asks `g.farms`: `has`, `take`, `give`, `pens` |
+| Where a city's wall runs, what became of each stretch, and where one can stand on it | `js/wall.js`; drawing and walking, `js/rampart.js` | asks `city.rampart`: `within`, `walk`, `around`, `ways`, `said`; `LINES[id].ground` for the ditch or slope outside |
 | The households of the two streets in `LIVED` (Meridian inside the first gate, the middle of Hartholm's grown quarter): who they are, whose door it is, work, coin, debts, what is ordered, sold and thrown into the gutter | `js/street/rules.js`, for `js/city.js` | asks `g.cities[n].street`: `owner(i)` for a door's number, `street.houses`; changes it only through its methods (`struck`, `sell`, `give`, `takes`, `brings`) |
 | The stores of a city's tavern, brewhouse, smithy and stable, and every load on its way to them; who owes whom at the dice | `base/workshops.js` and `base/tavern.js`, one `Works` for each city in `base/trade.js` (`trade.works`) | asks `city.places.works`: `wants`, `send`, `arrive`, `bring`, `buy`, `sell`; `own = true` if somebody else carries everything |
 | Where those buildings stand, who is in them at what hour, the fights in the tavern | `js/places.js`, one `Places` for each city (`city.places`); the counter and the dice, `js/game/inn.js` | asks `city.places`: `inside`, `front`, `gossip`; and `g.stables.pens()` for every stall of both cities |
@@ -172,6 +173,11 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   nothing but a card of `ways` (listed at the top of `bands.js`): a new sign, rite or paint is one more value there, not a new faction. They growl before they bite.
   Food, and joining in twice, gets the traveller taken in; one who then becomes one of them runs on hands and feet, leaps, calls a pack, and can hold no tool.
 - `js/city.js` is Meridian and Hartholm. Where each of the thousand is follows from who they are and the hour, so nothing about them is saved but the dead.
+- `js/wall.js` is the city wall as rules: its line from corner to corner (`LAID`, found by `tools/wall-line.mjs` on the real ground), how steep it falls away outside, and the
+  `history` of every stretch and tower: when it was built and in which stone, what broke, who mended it. Nothing is saved: it follows from the city's seed and from the times an army
+  got in, which are in the ledger. The line only ever goes outwards from r 232 (`NEAREST`), where the gates are, because streets and houses inside are still rings.
+  `js/rampart.js` draws it and says where one can walk, climb and bump into it; `within(x, z)` is the question whether somebody is inside the city. A wall that is hurt
+  has a hole for `BEGUN` days, then scaffolding, then new stone. For a paler or redder stone, or one without moss, see the glyphs below nought in `STUFF`.
 - `js/quarter.js` is a part of Hartholm (everything between the market and the wall: four parts outside the terrace, four on it, each a `Fabric`) that was not laid out but grew. `js/fabric.js` holds its record and its rules, only
   sums: 320 years on the first day, then on a day at a time, three times as fast as the people age. Whoever builds takes the room they want and is cut back by each neighbour.
   `js/raise.js` draws a house from its record and from what is round it (`Fabric.near`), and decides nothing. A home's door may carry `via`: the corners on
@@ -226,6 +232,8 @@ For a change that is meant to change nothing.
 `node hinterland/tools/map.mjs [picture.ppm]` draws the map from above and checks that the four lands agree about every height.
 `node hinterland/tools/walk.mjs [names]` walks every road and border, goes through the hidden rooms, waits for a fight, saves and loads.
 `node hinterland/tools/cult.mjs [names]` goes under the hill as a stranger and as one of them, joins, leaves and saves.
+`node hinterland/tools/walls.mjs` climbs every stair of both walls, walks from gate to gate on top, follows the guards up there for a day, shuts and opens the gates, and lets an army in. A minute. `node hinterland/tools/film.mjs walls look=1 raw=1 at=1` takes both from the same places every time.
+
 `node hinterland/tools/quarter.mjs [world]` a day of everybody in the quarter that grew: nobody walks through a wall, doors can be reached, a hundred days go by, saving. Half a minute.
 `node hinterland/tools/fly.mjs [names]` flies, lands in hard places, uses the map with a finger, and leaves in mid-air.
 `node hinterland/tools/friends.mjs [walk|sky|admin|rooms|line]` two browsers on one server (npm install in `server/` first; each part takes a minute or two).

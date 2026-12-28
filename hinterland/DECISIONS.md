@@ -40,6 +40,10 @@ its grid and its puzzle pieces: outlines are free, so there is nothing to fit to
 drawn on a map: they follow from what the ground is worth (near the market, on a street, away from the wall), and so do floors added on top of old houses. Courts
 with a few doors round them come about when a yard is built up. Only the ways from the gates and the middle street are wide enough for two carts.
 
+The city walls (28 December 2026) are worked out and not saved: line, stone, age and repairs follow from the seed and from the times an army got in, which the ledger
+keeps. They are straight between corners and follow the edge of a slope where there is one, but only outwards from the old round line, so no street or house had to move.
+A city that is not round inside needs streets that are not rings, for walkers, guards and street life alike; that is a change of its own.
+
 ## Identity
 
 Now: ids are unique within one simulation and never used twice, also not for the dead. `World.who(id)` finds the living and the gone.

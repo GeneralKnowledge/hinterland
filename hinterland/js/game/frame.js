@@ -62,6 +62,7 @@ export function frame(g) {
       g.within(dt);
     }
     g.paths.update(dt, playing);
+    g.finds.update(dt);
     g.wake(dt);
     const felt = old.on
         ? old.step(dt, {
@@ -105,8 +106,18 @@ export function frame(g) {
     const shake = 0.45 * ring.roar + air.roar * (body.room ? 0.2 : 1) + felt;
     eye.x = st.x;
     eye.z = st.z;
+    const seat = g.life.chair;
+    if (seat)
+      look.low = 0.88 - (seat.y - st.y); // one sits higher than one kneels
+    else if (resting || look.sit < 0.05) look.low = 0.78;
     eye.y =
-      st.y + 1.68 - body.dip - look.sit * 0.78 + Math.abs(Math.sin(body.bob)) * 0.045 - body.slide * 0.1;
+      st.y +
+      1.68 -
+      body.dip -
+      look.sit * look.low -
+      body.low * 0.82 +
+      Math.abs(Math.sin(body.bob)) * 0.045 -
+      body.slide * 0.1;
     if (st.savage) eye.y -= 0.7 * smooth(2, 5, Math.hypot(body.vx, body.vz)); // down on one's hands
     eye.yaw = st.yaw + shake * 0.0022 * Math.sin(clock * 23);
     eye.pitch = st.pitch + shake * 0.0022 * Math.sin(clock * 31 + 1);
@@ -121,12 +132,16 @@ export function frame(g) {
       eye.pitch += shake * 0.0015 * Math.sin(clock * 31 + 1);
       eye.roll = shake * 0.002 * Math.sin(clock * 17);
     }
+    if (!inside() && !g.flight.on) g.indoors.update(dt, st, { day: Math.max(0.04, Math.min(1, sky.sun.y * 4)) });
     g.friends?.step(dt, playing);
     const v = Math.hypot(body.vx, body.vz),
       how = { day: date(), playing, rate, mist: air.mist, v, calm: sky.sun.y > 0 ? 1 - 0.8 * air.rain : 0.1 };
     if (playing && !g.flight.on && !inside()) errands.update(dt);
     if (!inside()) g.life.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (playing && !inside()) g.creed.update();
+    if (playing && !inside()) g.following.update(dt);
+    g.outcasts.update(dt, playing && !g.flight.on && !inside());
+    g.law.update(dt, playing && !g.flight.on && !inside());
     g.wild.update(dt, { ...how, playing: playing && !g.flight.on && !inside() });
     craft.update(dt, { day: how.day, playing: playing && !g.flight.on && !inside() });
     g.traps.update(dt, { playing: playing && !g.flight.on && !inside() });

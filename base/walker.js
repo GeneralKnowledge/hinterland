@@ -1,5 +1,6 @@
 // A body that walks: over ground, up steps, against walls, down slip faces.
 import { push, floorAt } from './blocks.js';
+import { STAND, CRAWL } from './under.js';
 // want.yaw: the way the body faces, when that is not the way the eye looks. grip: how soon it reaches the speed it wants.
 // stride(speed): metres a step, for a figure whose legs are seen. shade: how much of the open sky's light gets to where it stands.
 
@@ -25,9 +26,10 @@ export class Walker {
       strideNow: 0.82,
       steep: 0,
       shade: 1,
+      low: 0, // 0 upright, 1 on hands and knees, because of what is overhead
     });
   }
-  // ground: { h(x,z), rock() }; around(r): things near, each { d:{x,y,z,yaw}, solids, rooms }; onStep({ stone, rock, up, jog, side, heading })
+  // ground: { h(x,z), rock(), step: how high a ledge in it can be stepped onto, if any }; around(r): things near, each { d:{x,y,z,yaw}, solids, rooms }; onStep({ stone, rock, up, jog, side, heading })
   step(dt, want, { ground, around, onStep, onLand, still }) {
     const p = this.p;
     let sp = still ? 0 : want.jog ? this.jog : this.walk;
@@ -46,6 +48,7 @@ export class Walker {
       const up = wx * gx + wz * gz;
       sp *= (1 / (1 + 1.5 * Math.max(0, up))) * (1 + 0.35 * Math.max(0, Math.min(0.6, -up)));
     }
+    sp *= 1 - 0.68 * this.low;
     wx *= sp;
     wz *= sp;
     this.slide +=
@@ -69,7 +72,7 @@ export class Walker {
       nz = p.z + this.vz * dt;
     const len = Math.hypot(nx - p.x, nz - p.z),
       hn = ground.h(nx, nz);
-    if (hn > p.y + 0.05 && hn - Math.max(h0, p.y - 0.3) > len * 1.35 + 0.02) {
+    if (hn > p.y + (ground.step || 0.05) && hn - Math.max(h0, p.y - 0.3) > len * 1.35 + 0.02) {
       // too steep: go along it instead
       const g = sl || 1,
         d = ((nx - p.x) * gx + (nz - p.z) * gz) / (g * g);
@@ -91,6 +94,31 @@ export class Walker {
         a = nx - e.d.x,
         b = nz - e.d.z,
         q = { x: a * C - b * S, y: p.y - e.d.y, z: a * S + b * C };
+      if (e.shape) {
+        // rock all round: out of the walls, and down as low as the roof asks
+        const o = { x: p.x - e.d.x, z: p.z - e.d.z },
+          low = e.shape.tall(q.x, q.y + 0.5, q.z),
+          here = low < STAND ? e.shape.stand(q.x, q.y, q.z) : null, // the roof just there, where the whole is low
+          tall = Math.max(
+            CRAWL,
+            here === null ? low : Math.min(low, e.shape.roof(q.x, here + 0.5, q.z) - here - 0.04),
+          );
+        e.shape.push(q, 0.42, tall);
+        let f = e.shape.stand(q.x, q.y, q.z),
+          r = f === null ? 0 : e.shape.roof(q.x, f + 0.5, q.z) - f;
+        if (r < CRAWL) {
+          Object.assign(q, o);
+          r = STAND;
+          this.vx = this.vz = 0;
+          f = null;
+        } // too low, even so
+        const down = f === null ? this.low : 1 - Math.max(0, Math.min(1, (Math.min(tall, r) - CRAWL) / (STAND - CRAWL))); // prettier-ignore
+        this.low += (down - this.low) * (1 - Math.exp(-dt * 6));
+        nx = e.d.x + q.x;
+        nz = e.d.z + q.z;
+        this.room = 1;
+        continue;
+      }
       if (push(e.solids, q, 0.42)) {
         nx = e.d.x + q.x * C + q.z * S;
         nz = e.d.z - q.x * S + q.z * C;

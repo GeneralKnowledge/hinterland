@@ -10,6 +10,7 @@
 //   if(g):                         left out of the list if this says no
 //   set(g, w):                     gets everything ready. Gives what the beats need, as w.it; null: there is nothing of the kind in this world
 //   beats: [{ T, secs, say, who, at, far, high, side, each }]      one after the other, with a cut between; after the last it begins again
+//   over(g, w): true once there is nothing more to see, and the next scene comes
 //   end(g, w) }
 // In a beat: T: the hour, as a share of the day from sunrise; left out, time goes on. say: words, or (g, w) => words, asked again and again.
 //   who(g, w): { x, y, z, yaw } of whoever is followed, now, or null while they can't be seen; then the camera looks at `at(g, w)`, a place.
@@ -276,6 +277,7 @@ export class Watch {
     const { g, beat: b } = this,
       { st } = g;
     this.t += dt;
+    if (this.now.over?.(g, this)) return void this.step(1);
     if (this.t > (b.secs ?? 24)) return this.#cut();
     const p = this.#subject();
     if (p) Object.assign(st, { x: p.x, z: p.z, y: p.y, yaw: this.cam?.a ?? 0, pitch: 0 });

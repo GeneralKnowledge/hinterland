@@ -32,6 +32,7 @@ import { where } from 'base/where.js';
 import { sample, water, linkWays } from './map.js';
 import { Village } from './village.js';
 import { Wilds } from './wilds.js';
+import { Caves } from './caves/caves.js';
 import { LAKE, cityAt } from './lands.js';
 
 // Whether a place lies over a marsh or a lake of the forest's.
@@ -256,6 +257,7 @@ export class Valley extends Part {
     this.hidden = outside(stage);
     this.rooms = new Rooms(main, { st, body: g.body, one: g.one, out: () => g.outside() });
     this.rooms.add(mouth, head, () => hollow(this.ruins.face));
+    this.caves = new Caves(g, stage, this.rooms);
   }
   *build() {
     yield* this.ruins.build();
@@ -283,6 +285,7 @@ export class Valley extends Part {
       if (this.homes.ground() && all !== 'soft') this.g.redraw(villages, all);
       this.homes.tend(this.g.st, all);
     }
+    this.caves.tend(dt, all);
     if (!this.rooms.now) this.ruins.tend(this.g.st, all);
   }
   around(x, z, r) {
@@ -290,12 +293,14 @@ export class Valley extends Part {
     return this.ruins.around(x, z, r).concat(
       this.homes.around(x, z, r),
       this.hidden.filter(e => Math.hypot(e.d.x - x, e.d.z - z) < e.r + r),
+      this.caves.around(x, z, r),
     );
   }
   update(dt, { day, playing, rate, mist, v, calm }) {
     const { st, stage } = this.g,
       w = stage.U.uBreeze.value;
     this.waters.update(dt, st, mist);
+    this.caves.update(dt);
     if (this.rooms.now || !this.ready) return;
     this.people.update(dt, day, st, playing);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
@@ -308,6 +313,7 @@ export class Valley extends Part {
   }
   sound() {
     const { st, eye } = { st: this.g.st, eye: this.eye };
+    if (this.rooms.now?.shape) return { river: 0, fall: this.caves.loud(), leaves: 0 };
     if (this.rooms.now) {
       const q = st.z - this.rooms.now.at.z;
       return { river: 0, fall: 0.5 / (1 + (Math.max(0, q) / 9) ** 2), leaves: 0.12 * smooth(24, 40, q) };
@@ -321,6 +327,7 @@ export class Valley extends Part {
   spots() {
     const { st } = this.g,
       now = this.rooms.now;
+    if (now?.shape) return this.caves.spots();
     if (now) return [{ kind: 'fall', x: now.at.x, z: Math.min(st.z, now.at.z), loud: 0.5, near: 9 }];
     const l = this.waters.marks.map(m => ({
         kind: 'fall',

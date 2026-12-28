@@ -7,9 +7,12 @@
 import { GEAR } from 'base/crowd.js';
 import { hash, lerp } from 'base/random.js';
 import { task, stacks } from 'base/fieldwork.js';
+import { place as within, BLUNT } from 'base/strips.js';
 import { BEDS, turn } from '../steading.js';
 import { spots, way, facing } from './spots.js';
 import { season } from './life.js';
+import * as stock from './stock.js';
+import { morning, chore } from './chores.js';
 
 const WALK = 1.25,
   NOON = 0.295,
@@ -103,6 +106,11 @@ class Place {
       go(q, { act: n % 2 ? 'idle-talking' : 'idle-listening', carry: more.carry, yaw: facing(q, p) });
       s.t = max(s.t, this.busy[use]);
       this.busy[use + '#']--;
+      // of a way that was given only the last steps are left, from where they waited
+      if (more.l) {
+        const n = more.l.findLastIndex(q => D(q, p) > 4);
+        more.l = [s.at, ...more.l.slice(max(1, n + 1))];
+      }
     }
     go(p, { ...more, yaw });
     if (use) this.busy[use] = s.t + stay;
@@ -131,14 +139,11 @@ class Place {
     yield;
   }
   *sticks(s) {
-    // to the edge of the wood, where nobody has a house or a field
-    const { o } = this,
-      a = s.r(410) * 6.283,
-      w = [0, 1, 2, 3, 4, 5]
-        .map(i => a + i * 1.05)
-        .map(b => [o.x + sin(b) * 52, o.z + cos(b) * 52])
-        .find(p => o.plots.every(q => D([q.mx, q.mz], p) > 14) && o.fields.every(f => D([o.x + f.x, o.z + f.z], p) > f.w + f.d)); // prettier-ignore
-    if (!w || o.dry) return yield* this.logs(s);
+    // to the edge of the wood, where nobody has a house, a field or a wall
+    const { sticks } = this.at,
+      w = sticks[floor(s.r(410) * sticks.length)],
+      a = w && facing([this.o.x, this.o.z], w);
+    if (!w) return yield* this.logs(s);
     for (let i = 0; i < 3; i++) {
       const b = s.r(420 + i) * 6.283;
       this.to(s, [w[0] + 3 * sin(b), w[1] + 3 * cos(b)], 0.006, {
@@ -192,8 +197,9 @@ class Place {
       yield;
     } else {
       const k = (this.beat = (this.beat ?? 0) + 1) % 2;
-      if (k && rick) {
-        this.to(s, rick, 0.006, { act: 'pitch', use: 'rick' });
+      const { barn } = stock.own(this, s);
+      if (k && (rick || barn)) {
+        this.to(s, barn ?? rick, 0.006, { act: 'pitch', use: barn ? undefined : 'rick' });
         yield;
         this.to(s, about(k, 1.8), 0.003, { act: 'pick-up', carry: 'sheaf' });
         yield;
@@ -229,7 +235,22 @@ class Place {
       F = fields[n],
       job = F && task(o, F, date, hash(o.k + n, date % 97, 1652)); // all of them at the same
     if (!job) return false;
-    const place = (u, z) => [o.x + F.x + u * F.c + z * F.s, o.z + F.z - u * F.s + z * F.c],
+    const mine = stock.own(this, s),
+      { shed } = mine,
+      barn = at.barn ?? mine.barn;
+    if (shed && !s.tools) {
+      // what they work with hangs there
+      s.tools = true;
+      this.to(s, shed, 0.004, { act: 'pick-up' });
+      yield;
+    }
+    // never over its edge, which is not square and has blunt corners
+    const place = (u, z) => {
+        const a = min(F.w - 0.6, Math.abs(u)) * Math.sign(u),
+          far = min(F.d, F.d + F.w - Math.abs(a) - BLUNT) - 0.8,
+          q = within(F, a, max(-far, min(far, z)));
+        return [o.x + F.x + q[0], o.z + F.z + q[1]];
+      },
       key = n + '/' + job.n,
       no = (s.no ??= {})[key] ?? (s.no[key] = this.crew[key] = (this.crew[key] ?? 0) + 1),
       lanes = max(1, floor((job.wide - 0.8) / 1.5)),
@@ -254,15 +275,15 @@ class Place {
         ahead,
       ];
       this.to(s, r, 0.006, { act: 'pick-up', carry: 'sheaf' });
-    } else if (job.work === 'glean' && job.days < 9 && at.rick) {
+    } else if (job.work === 'glean' && job.days < 9 && (barn || at.rick)) {
       // what has dried comes in, sheaf by sheaf
       this.to(s, [...place(u, z), ahead], 0.004, { act: 'pick-up' });
       on(2.6);
       yield;
-      this.to(s, at.barn ?? at.rick, 0.008, {
+      this.to(s, barn ?? at.rick, 0.008, {
         act: no % 2 ? 'pitch' : 'pick-up',
         carry: 'sheaf',
-        use: no % 2 ? undefined : 'rick',
+        use: barn || no % 2 ? undefined : 'rick',
       });
     } else if (job.work === 'sow' && no < 4) {
       // up one side and down the other, and back to the edge for more seed
@@ -277,7 +298,7 @@ class Place {
     } else if (job.work === 'plough' && no === 1) {
       const a = place(u, -F.d + 1),
         l = [a];
-      // furrow beside furrow, and at each end a wide turn, since two oxen cannot go about on the spot
+      // furrow beside furrow, and at each end a wide turn inside the wall, since two oxen cannot go about on the spot
       for (let i = 0; i < 4; i++) {
         const e = i % 2 ? -1 : 1,
           v = u + i * 0.35;
@@ -291,7 +312,7 @@ class Place {
           [0.35, -1],
         ])
           // prettier-ignore
-          if (i < 3 || !side) l.push(place(v + side, e * (F.d + (i < 3 || out < 0 ? out : -1))));
+          if (i < 3 || !side) l.push(place(v + side, e * (F.d - 4.2 + (i < 3 || out < 0 ? out : -1))));
       }
       // the oxen are fetched from the pen, and brought back there before the noon meal
       this.to(s, s.home.pen, 0.003, { act: 'interact' });
@@ -367,6 +388,8 @@ class Place {
     if (k === 0 || s.grown === 1) yield* this.water(s);
     if (k === 1 || s.grown === 1) yield* this.feed(s);
     if (k === 2) yield* this.logs(s);
+    yield* stock.morning(this, s);
+    yield* morning(this, s);
     if (bakes) yield* this.bread(s);
     // the threshing floor and the garden, for whoever the fields do not need: all of them in winter, one in four otherwise
     const near = !this.winter && s.r(2) < (this.o.estate ? 0.12 : 0.28),
@@ -375,18 +398,21 @@ class Place {
         const v = s.r(10 + s.l.length);
         if (this.straw > 0 && at.floor && v < (this.winter ? 0.62 : 0.4)) return yield* this.corn(s);
         if (!this.winter && v < 0.75) return yield* this.garden(s);
-        if (v < 0.86) return yield* this.sticks(s);
+        if (v < 0.8) return yield* this.sticks(s);
+        if (yield* chore(this, s)) return;
         this.to(s, s.home.yard, 0.016, { act: 'sweep' });
         yield;
       }.bind(this);
     while (s.t < NOON - 0.02) yield* work();
     yield* this.noon(s);
     while (s.t < 0.56) yield* work();
+    yield* stock.evening(this, s);
     if (k === 0) yield* this.water(s);
     else if (k === 1) yield* this.feed(s);
     else if (k > 1 && s.t < 0.6) yield* this.logs(s);
     // whatever they came home with is put away, and the yard is seen to
     while (s.t < DUSK - 0.02) {
+      if (yield* chore(this, s)) continue;
       if (s.r(20 + s.l.length) < 0.5) this.to(s, s.home.quern, 0.02, { act: 'grind' });
       else this.to(s, s.home.yard, 0.014, { act: 'sweep' });
       yield;
@@ -400,7 +426,8 @@ class Place {
       if (s.t > NOON - 0.02 && !s.ate) {
         s.ate = true;
         yield* this.noon(s);
-      } else if (v < 0.35) this.to(s, s.home.quern, 0.035, { act: 'grind' });
+      } else if (v < 0.5 && ((yield* stock.idle(this, s)) || (yield* chore(this, s)))) continue;
+      else if (v < 0.35) this.to(s, s.home.quern, 0.035, { act: 'grind' });
       else if (v < 0.5) this.to(s, s.home.yard, 0.016, { act: 'sweep' });
       else if (v < 0.65 && !this.winter) yield* this.garden(s);
       else (this.bench(s, v < 0.85 ? 'whittle' : 'sitting-idle'), (s.t += 0.03));
@@ -502,7 +529,8 @@ export class Days {
       sig = homes.map(h => h.i + (h.built >= 1 ? 'b' : 'n') + h.folk.map(q => q.id)).join(),
       old = this.kept.get(o.id);
     if (old && old.date === date && old.sig === sig) return old.all;
-    const { all } = new Place(this, o, date);
+    const { all, house } = new Place(this, o, date);
+    all.house = house; // see chores.js
     this.kept.set(o.id, { date, sig, all });
     if (this.kept.size > 24) this.kept.delete(this.kept.keys().next().value);
     return all;

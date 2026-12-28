@@ -3,9 +3,11 @@
 // guards and hunters who can fail, and what is not done is held against one: towns go over to the other side, and a commander can take the seat.
 import { hash } from 'base/random.js';
 import { GEAR } from 'base/crowd.js';
+import { seatOn } from 'base/seat.js';
 import { Leaf } from 'base/leaf.js';
 import { dress } from '../wares.js';
 import { CITIES } from '../lands.js';
+import { THRONE } from '../city.js';
 import { D, wind } from '../asking.js';
 import { told } from '../told.js';
 
@@ -660,8 +662,14 @@ export class King {
       });
     return l;
   }
+  // What stands there: the ruler's seat, city.js
+  get chair() {
+    if (!this.sits) return null;
+    const { st } = this.g;
+    return seatOn(THRONE, st);
+  }
   #sit() {
-    const p = this.#spot(31.5, SEAT),
+    const p = this.#spot(31, SEAT),
       { st, one } = this.g;
     Object.assign(st, { x: p.x, z: p.z, yaw: Math.atan2(this.at.x - p.x, this.at.z - p.z) });
     one.place(st, st.yaw);

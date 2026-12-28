@@ -811,7 +811,9 @@ export class Fabric {
   // How far the ground there lies above the street.
   lift(x, z) {
     for (const c of this.closes()) {
-      if (hypot(x - c.p.mid[0], z - c.p.mid[1]) > c.p.R) continue;
+      const u = x - c.p.mid[0],
+        v = z - c.p.mid[1];
+      if (u * u + v * v > c.p.R * c.p.R) continue;
       if (inside(c.court, x, z, -0.01)) return LIFT;
       if (inside(c.ways[1], x, z, -0.01))
         return LIFT * min(1, max(0, (x * c.along[0] + z * c.along[1] - c.from) / c.leg));
@@ -941,6 +943,20 @@ export class Fabric {
     return h;
   }
   // ------------------------------------------------------------------ what goes
+  // Ground that was given to somebody else after this was saved, such as the cathedral: whoever built there has moved.
+  #cede(keep = []) {
+    const s = this.s,
+      on = ([x, z]) =>
+        keep.some(([r0, r1, a0, a1]) => {
+          const r = hypot(x, z),
+            a = (atan2(z, x) + TAU) % TAU;
+          return r > r0 + 0.5 && r < r1 - 0.5 && a > a0 && a < a1;
+        });
+    for (const p of s.plots.filter(p => on(p.mid) || p.out.some(on))) {
+      for (const h of s.houses.filter(h => h.plot === p.id)) this.#gone(h);
+      s.plots.splice(s.plots.indexOf(p), 1);
+    }
+  }
   #gone(h) {
     const { s } = this;
     s.houses.splice(s.houses.indexOf(h), 1);
@@ -1396,6 +1412,7 @@ export class Fabric {
     f.s = s;
     f.log = log ?? [];
     f.#tighten();
+    f.#cede(keep);
     return f;
   }
 }

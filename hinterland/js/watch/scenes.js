@@ -1,5 +1,6 @@
 // What there is to look on at, for watch.js, which says at its top what a scene is made of. A scene shows what is there: whoever is followed is somebody of the
 // world with a day of their own, and what is said of them is so. One whose system is missing is not listed (`if`), one that finds nobody is passed over.
+import { BOUTS } from '../arena.js';
 import { YEAR } from 'base/world.js';
 import { hash } from 'base/random.js';
 import { loneNear, churchyards } from '../lone.js';
@@ -123,43 +124,47 @@ const FARMWORK = {
 
 // ---------------------------------------------------------------- the scenes
 const LIVES = [
-  {
-    id: 'hunt',
-    title: 'Running down a deer',
-    about: 'A hunter follows one deer until it cannot run any more.',
+  // js/hunts.js plays these and says what goes on; a seed settles where it is and who hunts, not how it ends.
+  ...[
+    ['hunt', 'run', 4, 'Running down a deer', 'One hunter follows one deer until it cannot run any more.'],
+    [
+      'net',
+      'net',
+      1,
+      'Deer driven into a net',
+      'Several people, a long net between the trees, and a herd that must come this way.',
+    ],
+    [
+      'cliff',
+      'cliff',
+      3,
+      'Deer driven over an edge',
+      'Several people, a herd, and a place where the ground stops.',
+    ],
+  ].map(([id, kind, seed, title, about]) => ({
+    id,
+    title,
+    about,
     if: g => !!g.hunts,
     set(g) {
-      const h = g.hunts.start({ seed: g.st.seed });
+      const h = g.hunts.start({ seed, kind });
       return h ? { h } : null;
     },
+    over: (g, { it }) => it.h.done,
     beats: [
-      {
-        secs: 75,
-        who: (g, { it }) => it.h.hunter,
-        far: 6,
-        high: 10,
-        side: 150,
-        say: (g, { it }) => it.h.says,
-      },
-      {
-        secs: 14,
-        who: (g, { it }) => it.h.hunter,
-        far: 14,
-        high: 16,
-        side: 60,
-        say: (g, { it }) => it.h.says,
-      },
-      {
-        secs: 400,
-        who: (g, { it }) => it.h.hunter,
-        far: 6,
-        high: 10,
-        side: 160,
-        say: (g, { it }) => it.h.says,
-      },
-    ],
+      [60, 6, 10, 150],
+      [14, 14, 16, 60],
+      [400, 6, 10, 160],
+    ].map(([secs, far, high, side]) => ({
+      secs,
+      far,
+      high,
+      side,
+      who: (g, { it }) => it.h.hunter,
+      say: (g, { it }) => it.h.says,
+    })),
     end: g => g.hunts.stop(),
-  },
+  })),
   {
     id: 'fisher',
     title: 'A day with a fisherman',
@@ -346,8 +351,7 @@ const MOMENTS = [
     id: 'uprising',
     title: 'Ten shields against fifty peasants',
     about: 'Soldiers in a line, and a village that has had enough.',
-    if: g =>
-      !!g.arena.battle || !!g.arena.starts?.includes?.('uprising') || 'uprising' in (g.arena.bouts ?? {}),
+    if: () => 'uprising' in BOUTS,
     set(g) {
       g.arena.start('uprising');
       return {};
@@ -355,9 +359,14 @@ const MOMENTS = [
     beats: [
       {
         secs: 150,
-        far: 17,
-        high: 20,
-        at: g => ({ x: g.arena.at[0], z: g.arena.at[1] }),
+        far: 13,
+        high: 24,
+        at(g) {
+          const { battle: b, at } = g.arena,
+            l = b?.men.filter(m => m.mode === 'fight') ?? [],
+            mid = f => l.reduce((n, m) => n + f(m), 0) / l.length;
+          return l.length ? { x: mid(m => m.x), z: mid(m => m.z) } : { x: at[0], z: at[1] };
+        },
         say(g) {
           const { battle: b } = g.arena,
             up = side => b.men.filter(m => m.side === side && m.mode === 'fight').length;

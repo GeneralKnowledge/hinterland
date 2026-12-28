@@ -20,8 +20,8 @@ export function beaten(g) {
     sound,
     stops: (x, y, z) => g.solidAt(x, y, z),
     onOut: o =>
-      o?.world?.out
-        ? g.shell.blink(o.world.out)
+      (o?.world?.out ?? g.law.takes(o))
+        ? g.shell.blink(o?.world?.out ?? g.law.takes(o))
         : g.shell.blink(() => {
             // whoever did it takes what they want and leaves
             st.T += 0.35 + 0.3 * Math.random();

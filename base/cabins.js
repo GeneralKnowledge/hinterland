@@ -150,6 +150,22 @@ const pots = b => {
 }; // eel pots, woven
 
 // shore: how far in front the water begins; level: how high it stands; k: which of them this is.
+// What is behind the doors of these, for whoever lets somebody in (within.js): the walls' length and depth, how high floor, eaves and ridge are, how
+// thick the walls, and where door and window are along the front. The same numbers as in the drawings below.
+export const INNER = {
+  fish(k) {
+    const L = 4.2 + 0.8 * hash(k, 1, 1310);
+    return { L, D: 3.3, floor: 0.34, high: 2.29, top: 3.55, thick: 0.1, door: -L * 0.18, pane: L * 0.27 };
+  },
+  hunt(k) {
+    const L = 5.2 + 0.9 * hash(k, 1, 1320);
+    return { L, D: 4.1, floor: 0.09, high: 2.32, top: 3.9, thick: 0.28, door: -L * 0.2, pane: L * 0.24 };
+  },
+  heal(k) {
+    const L = 4.6 + 0.5 * hash(k, 1, 1335);
+    return { L, D: 3.7, floor: 0.26, high: 1.98, top: 3.8, thick: 0.16, door: -L * 0.16, pane: L * 0.24 };
+  },
+};
 export function fisherman(b, { g, shore, level, k = 0, landing = true }) {
   const h = q => hash(k, q, 1310),
     L = 4.2 + 0.8 * h(1),

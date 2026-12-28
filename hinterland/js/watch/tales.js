@@ -60,7 +60,8 @@ const SKY = {
 };
 
 export const tale = ({ id, seed, title, about, who, name, tells }) => {
-  const book = BOOKS[who ? 'lives' : 'land'];
+  const book = BOOKS[who ? 'lives' : 'land'],
+    shown = d => Math.max(0, d + (who ? 0 : 1)); // the land's book is written in the course of a day, so it is read the morning after
   return {
     id,
     part: 'Stories that happened',
@@ -76,11 +77,11 @@ export const tale = ({ id, seed, title, about, who, name, tells }) => {
     },
     over: (g, { it }) => it.wrong,
     beats: tells.map(([d, kind, by, to], n) => {
-      const now = Math.max(0, d),
-        same = tells.slice(0, n).filter(t => Math.max(0, t[0]) === now).length, // on one day the hours go forward
+      const now = shown(d),
+        same = tells.slice(0, n).filter(t => shown(t[0]) === now).length, // on one day the hours go forward
         sky = SKY[kind],
-        alone = !same && !(Math.max(0, tells[n + 1]?.[0] ?? 1e9) === now);
-      const card = later(now - Math.max(0, tells[n - 1]?.[0] ?? 0));
+        alone = !same && !(shown(tells[n + 1]?.[0] ?? 1e9) === now);
+      const card = later(now - (n ? shown(tells[n - 1][0]) : 0));
       if (sky)
         return {
           day: now,

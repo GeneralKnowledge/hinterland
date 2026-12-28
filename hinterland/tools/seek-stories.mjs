@@ -1,7 +1,7 @@
 // Looks for stories worth watching: lets worlds live by themselves, without anybody playing, and reads what happened in them.
 //   node hinterland/tools/seek-stories.mjs [seeds: 1-20 or 3,7] [days: 100] [people | land] [how many of each world: 2]
 //       prints each story with its events, ready to be copied into js/watch/found.js
-//   node hinterland/tools/seek-stories.mjs check
+//   node hinterland/tools/seek-stories.mjs check [from the n-th]
 //       lives through every story of js/watch/found.js again and says which are no longer so; run it after any change to the rules
 // Nothing is made up here or later: a story is a choice of events out of the world's own record, and the words are that record's (js/watch/tales.js).
 // A story counts for more the more different things happen to one person, the rarer they are, and if they happen while one could be looking on.
@@ -94,7 +94,7 @@ const open = async () => {
 };
 if (a === 'check') {
   const p = await open();
-  for (let i = 0, r; (r = await p.evaluate(i => window.check(i), i)); i++) {
+  for (let i = +(process.argv[3] ?? 0), r; (r = await p.evaluate(i => window.check(i), i)); i++) {
     console.log(
       r.wrong ? `GONE  ${r.id}: ${r.wrong}` : `fine  ${r.id}: ${r.title}\n      ${r.said.join('\n      ')}`,
     );

@@ -15,6 +15,7 @@ import { hash, lerp } from 'base/random.js';
 import { CITIES, rise } from './lands.js';
 import { SWORD, SPEAR } from 'base/arms.js';
 import { arm } from './wares.js';
+import { streets } from './streets.js';
 
 const TAU = Math.PI * 2,
   wrap = a => a - TAU * Math.round(a / TAU),
@@ -496,7 +497,8 @@ function* build(list, CITY, kind) {
       { into: C },
     );
   }
-  return { sectors: S, middle: C, doors };
+  const boards = streets({ thing, rise, doors, kind });
+  return { sectors: S, middle: C, doors, boards };
 }
 
 // ------------------------------------------------------------------ who lives there
@@ -1004,6 +1006,7 @@ export class City extends Part {
     const b = yield* build(this.things, this.at, this.kind),
       CITY = this.at;
     this.doors = b.doors;
+    this.boards = b.boards.map(([r, a]) => ({ x: CITY.x + X(r, a), z: CITY.z + Z(r, a) }));
     const put = (m, casts = true) => {
       const o = new THREE.Mesh(m.geometry(), this.homes.mat);
       o.renderOrder = 1;

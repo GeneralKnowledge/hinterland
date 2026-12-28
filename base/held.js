@@ -218,9 +218,9 @@ export const THINGS = {
   // lies along the shoulder; one hand on top of its front end keeps it there
   sack: {
     build(b) {
-      drum(b, [0, 0, 0.3], [0, 0.02, 0.05], 0.12, { ...T, thin: 1.3 });
-      drum(b, [0, 0.02, 0.05], [0, 0, -0.24], 0.156, { ...T, thin: 0.75 });
-      drum(b, [0, 0, -0.24], [0, -0.01, -0.3], 0.05, { ...T, thin: 1.4 });
+      drum(b, [0, 0, 0.3], [0, 0.02, 0.05], 0.12, { ...T, course: 0.2, thin: 1.3 });
+      drum(b, [0, 0.02, 0.05], [0, 0, -0.24], 0.156, { ...T, course: 0.2, thin: 0.75 });
+      drum(b, [0, 0, -0.24], [0, -0.01, -0.3], 0.05, { ...T, course: 0.2, thin: 1.4 });
     },
     grips: [{ at: [0.03, 0.115, -0.2], way: [0.2, 1, -0.25], flat: true }],
     end: [0, 0, 0],

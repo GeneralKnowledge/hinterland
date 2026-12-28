@@ -131,7 +131,8 @@ void main(){
     // put on by hand: a little of it thicker, a little thinner, and fine cracks where it dried
     alb*=.90+.20*smoothstep(.35,.65,n2.y);alb*=1.-.42*near*smoothstep(.022,.0,abs(m1.y-.5))*smoothstep(.50,.62,n1.y+.2*(n2.x-.5));
     #ifndef COATS
-    if(fine>0.){ // the strokes of whoever smoothed it, now one way and now another, and the chopped straw in it
+    if(vF.w>150.){float y=uv.y/.021+n2.x*.7;alb*=1.-.10*fine*smoothstep(.75,1.,fract(y));bump.y+=(fract(y)-.5)*.32*fine;alb*=mix(vec3(1.),mix(vec3(.80,.62,.48),vec3(1.05,.98,.9),smoothstep(.35,.65,n1.x+.4*(fract(sd*13.)-.5))),.75);glint=.25;} // thrown on a wheel, with the marks of the fingers going round
+    else if(fine>0.){ // the strokes of whoever smoothed it, now one way and now another, and the chopped straw in it
       float w1=smoothstep(.46,.54,m1.x+.3*(n2.y-.5));mat2 M=mat2(.83,.56,-.56,.83);vec2 q=mix(M*uv,uv*M,w1);vec4 s1=texture2D(tN,q*vec2(.55,3.4)+sd*5.);bump+=(s1.zw-.5)*vec2(.25,.95)*fine;alb*=1.+(s1.x-.5)*.26*fine;
       float st=in1>0.?straw(uv+sd,.13,.0016+.0007*d)*fine*(1.-.5*vM.y):0.;alb=mix(alb,uDaub*vec3(1.22,1.02,.62),st*.55);bump+=vec2(st)*.12;}
     if(in1>0.)alb*=1.-.20*in1*smoothstep(.30,.0,abs(over-.95+.5*(n1.x-.5)))*smoothstep(.45,.65,n2.x*.6+m1.y*.4); // where hands and backs have rubbed it
@@ -146,7 +147,7 @@ void main(){
     if(fine>0.){
       vec4 f1=texture2D(tN,vec2(q.x*.55+sd*3.,q.y*9.+h));float crack=smoothstep(.66,.76,f1.y);
       alb*=(1.+(f1.x-.5)*.55*fine)*(1.-.42*crack*fine)*(1.-.55*knot);bump+=vec2((f1.z-.5)*.10,(f1.w-.5)*.75+crack*.30)*fine;
-      if(vF.z>.6&&vF.w>.6||vF.w>2.6&&vF.z>.35){ // a floor or a wall of boards: none is as long as the house, and each is nailed down at its ends
+      if(vF.w<150.&&(vF.z>.6&&vF.w>.6||vF.w>2.6&&vF.z>.35)){ // a floor or a wall of boards: none is as long as the house, and each is nailed down at its ends
         float x=q.x/2.3+h*7.,l=(.5-abs(fract(x)-.5))*2.3,k=smoothstep(.0,.012,l);e=min(e,l/.21);bump.x+=(fract(x)>.5?1.:-1.)*smoothstep(.03,.0,l)*.8*fine;alb*=mix(.92,1.10,fract(h*31.+floor(x)*.37))*mix(1.,k,.6*fine);
         vec2 a=vec2(l-.055,(abs(p-.5)-.27)*.21);float na=smoothstep(.010,.006,length(a))*fine;alb=mix(alb,vec3(.045,.035,.030),na*.85);bump-=a*na*30.;}
       else if(min(vF.z*2.,vF.w)>.07){float x=q.x/.16+n2.x*1.2+h;bump.x+=(fract(x)-.5)*.34*fine;alb*=1.-.13*fine*smoothstep(.86,1.,fract(x));} // squared with an adze, bite by bite
@@ -168,10 +169,21 @@ void main(){
     gl_FragColor=vec4(film(air(c,vP)),1.);return;}
   else if(id<5.5){vec3 c=vec3(1.,.46,.13)*(.55+.45*n2.x)*uHome*(.9+.1*sin(uTime*7.+sd*40.))*.55/max(1.,uExp*.55)+lit(vec3(.03),n,g,vP,0.);c+=in1*vec3(1.,.30,.045)*(.75+.5*n2.x)/uExp;gBlue=0.;gl_FragColor=vec4(film(air(c,vP)),1.);return;}
   else if(id<6.5){alb=mix(vec3(.24,.18,.08),vec3(.46,.36,.17),n2.x*.6+n3.x*.4);bump=(n3.zw-.5)*.9*near;soft=.3;
-    if(vM.y>.5){ // loose hay, forked up in heaps: stalks lying all ways but mostly down, dark where one looks in between them, bleached where the weather gets at it
+    #ifndef COATS
+    if(fine>0.&&vM.y<.75){
+      if(vM.y>.25){vec2 q=uv/.011;float o=mod(floor(q.x)+floor(q.y),2.);q=fract(q)-.5;alb=mix(vec3(.21,.165,.10),vec3(.31,.25,.16),n2.x)*mix(1.,(.72+.40*(o>.5?1.-abs(q.y)*1.4:1.-abs(q.x)*1.4)),fine*(1.-smoothstep(1.5,5.,d)));vec4 f1=texture2D(tN,uv*vec2(1.7,.8)+sd);bump+=(f1.zw-.5)*1.5*fine;} // sacking, and how it is stuffed
+      else if(vF.w>150.&&vM.y>.1){vec4 f1=texture2D(tN,vec2(uv.x*14.,uv.y*.7)+sd);alb*=1.+(f1.x-.5)*1.3*fine;bump.x+=(f1.x-.5)*1.4*fine;} // a sheaf
+      else if(vF.w>150.){float y=uv.y/.034,l=fract(y),x=fract(uv.x/.055+.5*mod(floor(y),2.)+l*.35);alb*=mix(1.,(.55+.45*smoothstep(.0,.28,min(l,1.-l)))*(1.-.30*smoothstep(.13,.06,abs(x-.5))),fine);bump.y+=(l-.5)*1.5*fine;bump.x+=(x-.5)*.35*fine;}} // rope of straw laid round and round, and sewn
+    #endif
+    if(vM.y>.5&&vM.y>.75){ // loose hay, forked up in heaps: stalks lying all ways but mostly down, dark where one looks in between them, bleached where the weather gets at it
       vec2 p=mat2(.94,.34,-.34,.94)*uv,q=mat2(.90,-.43,.43,.90)*uv;float s1=texture2D(tN,vec2(p.x*9.,p.y*.8)+sd).x,s2=texture2D(tN,vec2(q.x*8.,q.y*.7)+sd*3.).x,s3=texture2D(tN,vec2(uv.x*21.,uv.y*1.9)).x,s=mix(max(s1,s2),s3,.4),deep=smoothstep(.40,.68,s);
       alb=mix(vec3(.19,.135,.06),mix(vec3(.42,.325,.155),vec3(.37,.32,.20),smoothstep(.3,.8,n1.y+.25*g.y)),mix(.6,deep,near));alb*=(.70+.6*n2.x)*(1.-.35*foot);bump=vec2((s-.5)*2.6,(n2.w-.5)*1.6)*near;}}
-  else if(id<7.5){float ru=smoothstep(.42,.66,n1.x*.6+n2.x*.4+.25*foot),big=step(1.2,vF.z+vF.w*.3);vec2 q=uv/vec2(1.3,1.05),f=fract(q);float e=min(min(f.x,1.-f.x)*1.3,min(f.y,1.-f.y)*1.05),rv=1.-smoothstep(.018,.03,length(vec2(fract(uv.x/.26)-.5,min(f.y,1.-f.y)*4.-.32)*.26));alb=mix(vec3(.20,.195,.19)*mix(.8,1.15,hash12(floor(q)+sd)*big+.5*(1.-big)),mix(vec3(.24,.115,.055),vec3(.13,.06,.035),n3.x),ru);alb*=1.-big*near*(.55*(1.-smoothstep(.0,.022,e))+.3*rv);alb*=1.-.3*smoothstep(.45,.8,texture2D(tN,vec2(uv.x*1.1+sd,uv.y/9.)).x);bump=(n2.zw-.5)*(.15+.5*ru)*near;glint=.7*(1.-ru);}
+  else if(id<7.5){float big=step(1.2,vF.z+vF.w*.3)*step(vF.w,150.),ru=smoothstep(.42,.66,n1.x*.6+n2.x*.4+.25*foot)*mix(.10+.45*smoothstep(.45,.65,n3.y),1.,big); // what is used stays bright, but for a spot here and there
+    vec2 q=uv/vec2(1.3,1.05),f=fract(q);float e=min(min(f.x,1.-f.x)*1.3,min(f.y,1.-f.y)*1.05),rv=1.-smoothstep(.018,.03,length(vec2(fract(uv.x/.26)-.5,min(f.y,1.-f.y)*4.-.32)*.26));alb=mix(vec3(.20,.195,.19)*mix(.8,1.15,hash12(floor(q)+sd)*big+.5*(1.-big)),mix(vec3(.24,.115,.055),vec3(.13,.06,.035),n3.x),ru);alb*=1.-big*near*(.55*(1.-smoothstep(.0,.022,e))+.3*rv);alb*=1.-.3*smoothstep(.45,.8,texture2D(tN,vec2(uv.x*1.1+sd,uv.y/9.)).x);bump=(n2.zw-.5)*(.15+.5*ru)*near;glint=.7*(1.-ru);
+    #ifndef COATS
+    if(fine>0.){vec2 a=uv/.034+n2.xy;vec2 i=floor(a);float h=hash12(i+sd*31.);bump+=(vec2(h,fract(h*57.))-.5)*.30*(1.-big*.7)*fine;alb*=(1.+(fract(h*19.)-.5)*.16*fine)*mix(.62,1.,max(big,ru));} // every blow of the hammer
+    #endif
+    }
   else if(id>8.5&&id<9.5){ // squared, laid without mortar, and handled for a thousand years since
     float H=max(vM.y,.2),L=H*1.9,r=floor(uv.y/H),w=0.;vec2 i=vec2(0.),f=vec2(.5);if(vM.y>0.){float x=uv.x/L+.5*mod(r,2.)+.31*hash11(r+sd*13.);i=vec2(floor(x),r);f=vec2(fract(x),fract(uv.y/H));w=min(min(f.x,1.-f.x)*L,min(f.y,1.-f.y)*H);}else w=min(vF.z-abs(uv.x),min(uv.y,vF.w-uv.y));
     float h=hash12(i+sd*29.);odd=step(.80,fract(h*83.))*step(.01,vM.y);float lost=smoothstep(.60,.78,n1.y*.55+n2.y*.45);alb=uOld*mix(.72,1.15,h*.5+n1.x*.5)*(.80+.4*n3.x);float big=step(80.,vF.z);alb*=mix(mix(.40,.60,big),1.,smoothstep(.0,.035+.05*n2.x,w));alb*=mix(1.,.80,lost);bump=((n2.zw-.5)*(.6+.8*lost)+(n3.zw-.5)*.5)*near;if(vM.y>0.)bump+=(f-.5)*smoothstep(.07,.0,w)*1.5*near;
@@ -214,7 +226,9 @@ void main(){
     #ifdef FLAG
     q=vec2(vL.x/.5,(vL.y+1.15)/.5);
     #endif
-    float s=vM.w>0.?signOf(q,kf):1.;alb=mix(alb,dot(alb,vec3(.33))<.085&&kf>.5&&kf<1.5?vec3(.40,.17,.06):dot(alb,vec3(.33))>.3?vec3(.10,.07,.06):vec3(.55,.50,.36),1.-smoothstep(-.02,.02,s));alb*=.75+.5*n1.x;alb*=.94+.10*sin(uv.x*300.)*sin(uv.y*300.)*near;soft=1.;}
+    float s=vM.w>0.?signOf(q,kf):1.;alb=mix(alb,dot(alb,vec3(.33))<.085&&kf>.5&&kf<1.5?vec3(.40,.17,.06):dot(alb,vec3(.33))>.3?vec3(.10,.07,.06):vec3(.55,.50,.36),1.-smoothstep(-.02,.02,s));alb*=.75+.5*n1.x;alb*=.94+.10*sin(uv.x*300.)*sin(uv.y*300.)*near;soft=1.;
+    if(fine>0.){vec4 f1=texture2D(tN,vec2(uv.x*.9+sd*5.,uv.y*.30+sd));bump+=((f1.zw-.5)*vec2(1.5,.6)+(n2.zw-.5)*.5)*fine;alb*=(1.+(f1.x-.5)*.35*fine)*(.86+.24*n2.x); // how it falls, and where the sun has bleached it
+      vec2 e=vec2(vF.z-abs(uv.x),min(uv.y,vF.w-uv.y));float m=min(e.x,e.y);if(min(vF.z,vF.w)>.12)alb*=1.-fine*(.25*smoothstep(.007,.0,abs(m-.022))+.3*smoothstep(.0045,.002,abs(m-.013))*step(.45,fract((e.x<e.y?uv.y:uv.x)/.017)));}} // a hem, sewn by hand
   #endif
   #ifdef SOFT
   if(in1>0.)discard; // not on the floor of the room that stands open there

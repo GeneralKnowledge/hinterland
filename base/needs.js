@@ -12,6 +12,7 @@
 //         'dear'   a place that is short of grain and pays for it: pay is for each
 //         'spite'  somebody who can't bear somebody else: foe their name, over: which quarrel, deed: what is to be done to them
 //         'who'    foe wants to know who did it
+//         'stray'  an animal has got out (raised by a game that has them), and holder: whoever has it by now
 //         'key'    somebody has lost one. shed: what it opens (folk.js), which may be nothing much
 //         who: the id of whoever asks (folk.js). Everything here is wanted by somebody who is there anyway.
 //   post  { place: { until, fed } } what became of the guard: one who has eaten sees more, and one who hasn't goes home
@@ -23,10 +24,12 @@ import { Folk } from './folk.js';
 export const GOODS = {
   eggs: { one: 'an egg', many: 'eggs', coin: 1, use: 0.06, farm: 5, town: 2, share: 0.6, spoils: 0.05, asks: [4, 6, 12] }, // prettier-ignore
   fish: { one: 'a fish', many: 'fish', coin: 2, use: 0.05, farm: 0, town: 5, share: 0.35, spoils: 0.15, asks: [3, 6, 15] }, // prettier-ignore
-  tea: { one: 'a twist of tea', many: 'twists of tea', coin: 3, use: 0.02, farm: 2, town: 0, share: 0.2, spoils: 0.005, asks: [1, 2, 3] }, // prettier-ignore
+  tea: { one: 'a packet of tea', many: 'packets of tea', coin: 3, use: 0.02, farm: 2, town: 0, share: 0.2, spoils: 0.005, asks: [1, 2, 3] }, // prettier-ignore
   carrots: { one: 'a carrot', many: 'carrots', coin: 1, use: 0.08, farm: 8, town: 1, share: 0.55, spoils: 0.03, asks: [5, 8, 10] }, // prettier-ignore
   milk: { one: 'a jug of milk', many: 'jugs of milk', coin: 1, use: 0.05, farm: 6, town: 1, share: 0.5, spoils: 0.4, asks: [1, 2, 3] }, // prettier-ignore
   cheese: { one: 'a cheese', many: 'cheeses', coin: 4, use: 0.02, farm: 1.6, town: 0.5, share: 0.4, spoils: 0.01, asks: [1, 2, 3] }, // prettier-ignore
+  onions: { one: 'an onion', many: 'onions', coin: 1, use: 0.06, farm: 6, town: 1, share: 0.5, spoils: 0.02, asks: [4, 6, 9] }, // prettier-ignore
+  cabbages: { one: 'a cabbage', many: 'cabbages', coin: 1, use: 0.04, farm: 4, town: 1, share: 0.5, spoils: 0.04, asks: [1, 2, 4] }, // prettier-ignore
   honey: { one: 'a jar of honey', many: 'jars of honey', coin: 5, use: 0.01, farm: 0.6, town: 0.6, share: 0.25, spoils: 0, asks: [1, 1, 2] }, // prettier-ignore
   mushrooms: { one: 'a mushroom', many: 'mushrooms', coin: 1, use: 0.04, farm: 1, town: 5, share: 0.35, spoils: 0.2, asks: [6, 8, 10] }, // prettier-ignore
 };
@@ -44,8 +47,12 @@ export class Needs {
     this.trade = trade;
     this.people = new Folk(this);
     this.keyless = () => false; // (node) => true where a game has lost keys of its own
-    this.makes = () => null; // (node) => { good: how many a day } for what a game knows, such as who keeps hens; the rest is a guess
+    this.known = new Map(); // from(): what a game knows about who makes what; the rest is a guess
     this.ask = () => null; // (node, kind) => { id, name } where a game knows the people of a place
+  }
+  // f(node) => { good: how many a day }, or null where it can't say. Several parts of a game may know something: hens here, gardens there.
+  from(name, f) {
+    this.known.set(name, f);
   }
   get s() {
     return (this.trade.s.needs ??= { has: {}, asks: [], next: 1, folk: {}, sheds: [], post: {} });
@@ -93,7 +100,10 @@ export class Needs {
       const week = Math.floor(this.day / 9 + hash(k, i, 1603));
       l[g] *= this.even[g] * (0.25 + 1.5 * hash(k + week * 131, i, 1604));
     });
-    return Object.assign(l, this.makes(n));
+    const sum = {};
+    for (const f of this.known.values())
+      for (const [g, m] of Object.entries(f(n) ?? {})) if (g in GOODS) sum[g] = (sum[g] ?? 0) + m;
+    return Object.assign(l, sum);
   }
   of(id) {
     const { s, trade } = this;
@@ -186,6 +196,10 @@ export class Needs {
     s.asks.push(a);
     return a;
   }
+  // Something has come up that a game knows of and this doesn't. Kept, and forgotten, like the others.
+  raise(node, kind, days, o, who) {
+    return this.#new(this.trade.node[node], kind, days, o, who);
+  }
   // p has been robbed out of shed o, by the one with the id `thief`, and doesn't know it.
   robbed(o, p, thief) {
     return this.#new(this.trade.node[o.node], 'who', 9, { foe: null, deed: o.had?.[0] === 'grain' ? 'grain' : 'key', thief, shed: o.id, by: thief, pay: 5 }, p); // prettier-ignore
@@ -256,7 +270,9 @@ export class Needs {
   #wait(a) {
     const { trade } = this;
     if (a.taken) return this.day > a.until ? this.end(a, 'late') : null; // promised to the traveller: they wait as long as they can
-    if (a.kind === 'dear') {
+    if (a.kind === 'stray') {
+      // the animal is a real one: whoever raised this knows how it does
+    } else if (a.kind === 'dear') {
       if (this.price(a.node, 'food') < 1.3) this.end(a, 'other');
     } else if (a.kind === 'spite') {
       if (a.did) return;

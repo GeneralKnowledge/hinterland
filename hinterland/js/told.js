@@ -48,7 +48,7 @@ export function told(e, name, when) {
     case 'stopped waiting':
       return up(`${e.by} stopped waiting by the road outside ${to}.`);
     case 'built':
-      return up(`${by} built ${e.what === 'bridge' ? 'a bridge' : `a ${e.what}`}.`);
+      return up(`${by} built ${`a ${e.what === 'shaped' ? 'cabin' : e.what}`}.`);
     case 'moved in':
       return up(`${e.name} moved into an empty cabin.`);
     case 'given':
@@ -64,7 +64,13 @@ export function told(e, name, when) {
     case 'settled land':
       return up(`${e.name} began to farm new land.`);
     case 'claimed':
-      return up(`${by} took a ${e.what} that was yours.`);
+      return up(`${by} took a ${e.what === 'shaped' ? 'cabin' : e.what} that was yours.`);
+    case 'burnt':
+      return up(
+        `${e.by ?? 'somebody'} set fire to ${e.to === 'you' ? 'your cabin' : 'a cabin'}. The walls still stand.`,
+      );
+    case 'mended':
+      return up(`${by} mended an old cabin.`);
     case 'cleared':
       return up(`${by} met ${e.n} people in the deep forest who will not wait there again.`);
     case 'murdered':

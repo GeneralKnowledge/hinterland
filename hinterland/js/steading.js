@@ -243,7 +243,10 @@ export function stood(x, z, h) {
       ); // round the house
       if (v < 0) worn = Math.max(worn, 0.85 * smooth(1.25, 0.45, Math.abs(u) + 0.4 * n)); // from the door to the green
       if (!p.hall) {
-        const e = Math.min(1.5 + 0.75 + 2.2 - Math.abs(u + 1.9), 4 - Math.abs(v - 7.65));
+        const e = Math.min(
+          1.5 + 0.75 + 2.2 - Math.abs(u + 1.9),
+          o.estate ? 2.1 - Math.abs(v - 5.6) : 4 - Math.abs(v - 7.65),
+        );
         dug = Math.max(dug, smooth(0, 0.5, e + 0.2 * n));
         worn = Math.max(
           worn,

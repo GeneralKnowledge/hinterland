@@ -381,7 +381,7 @@ export class Worker {
       T.at = add(T.at, this.arms[i].off);
       for (const j of [0, 1]) if (this.want[j]?.T === T) hold(j);
     }
-    for (const { T, to } of this.list) if (to) T.at = spot(to.T, THINGS[to.thing].end);
+    for (const { T, to } of this.list ?? []) if (to) T.at = spot(to.T, THINGS[to.thing].end);
     for (const i of [0, 1]) {
       let on = 0;
       if (this.want[i]) {

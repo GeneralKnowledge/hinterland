@@ -1,6 +1,7 @@
 // What lives in the forest and belongs to nobody, besides deer and wolves: owls, bats, squirrels, bears. How they behave is in base/wild.js;
 // this says where and when, what a bear does to a traveller, and which bears are dead: st.book.wild.bears, { id: day }.
 import { Wild } from 'base/wild.js';
+import { Small } from 'base/small.js';
 import { cry } from 'base/calls.js';
 import { hash, smooth } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
@@ -9,9 +10,10 @@ import { glade } from 'weald/js/land.js';
 import { shiresNear, brook } from 'weald/js/shire.js';
 import { LAKE } from './lands.js';
 import { sample, water } from './map.js';
+import { shoals, stocked } from './life/fish.js';
 
 const RANGE = 900,
-  HEARD = { roar: 60, huff: 22, chuck: 18, squeak: 6 },
+  HEARD = { stag: 90, deer: 40, roar: 60, huff: 22, chuck: 18, squeak: 6 },
   SAID = {
     seen: 'A bear. It has seen you too. Stand still, or go back the way you came.',
     warns: 'It is telling you to go. Go slowly.',
@@ -64,7 +66,7 @@ export class Wilds extends Wild {
   }
   #died(b) {
     if (b.id) this.dens[b.id] = Math.floor(this.g.date());
-    this.g.hint('The bear is dead. There is a great deal of meat on it.', 5);
+    if (!this.g.wild?.bear()) this.g.hint('The bear is dead. There is a great deal of meat on it.', 5);
   }
   // One square of 900 m in four has a bear, deep in the woods and away from everybody. In winter they sleep. A dead one's place is taken after two years.
   #den(i, j) {
@@ -101,6 +103,9 @@ export class Wilds extends Wild {
         Math.sin(Math.atan2(dx, -dz) + eye.yaw) * 0.7,
       );
   }
+  hear(what, b) {
+    this.#say(what, b);
+  }
   // Fires near the traveller, where the moths are, and so the bats.
   get lights() {
     const { g } = this,
@@ -121,5 +126,121 @@ export class Wilds extends Wild {
   // The owl that sits near by, if there is one: it is the one that calls.
   get caller() {
     return this.owls.find(b => b.mood === 'sit');
+  }
+}
+
+// Small life everywhere (base/small.js): what lives in the burrows, stones, reeds and marshes that habitats.js gives, and in the lake by the hut.
+export class Smalls extends Small {
+  constructor(g) {
+    const winter = () => (g.date() % YEAR) / (YEAR / 4) >= 3;
+    super(
+      g.stage,
+      g.woods.homes.U,
+      {
+        h: sample,
+        level: (x, z) => {
+          const y = water(x, z);
+          return y > sample(x, z) ? y : -1e9;
+        },
+        dark: () => smooth(0.02, -0.12, g.sky.sun.y),
+        warm: () => (winter() ? 0 : smooth(0, 0.3, g.sky.sun.y) * (1 - (g.air?.rain ?? 0))),
+        get summer() {
+          return !winter();
+        },
+        places: (kind, x, z, r) =>
+          (g.habitats?.near(kind, x, z, r) ?? [])
+            .map(p => (p.pool ? { ...p, ...p.pool } : p))
+            .concat(this.#shore(kind, x, z, r)),
+        fewer: id => this.#gone(id).n,
+        lost: id => {
+          const w = this.#gone(id);
+          (this.g.st.book.wild ??= {}).warrens = { ...this.g.st.book.wild.warrens, [id]: { n: w.n + 1, day: Math.floor(this.g.date()) } }; // prettier-ignore
+        },
+        shoals: () => this.#fish(),
+        reeks: () => this.#reeks(),
+      },
+      {
+        share: TOUCH ? 0.6 : 1,
+        say: (what, b) => this.#say(what, b),
+        ring: (x, z, size) => g.life?.play?.water?.ring?.(x, z, size),
+      },
+    );
+    this.g = g;
+    this.told = 0;
+    this.onCroc = what => {
+      const now = performance.now();
+      if (what === 'seen' && now < this.told) return;
+      this.told = now + 60e3;
+      g.hint(what === 'seen' ? 'That was no log. Stay away from the water.' : 'Get away from the edge!', 5);
+    };
+  }
+  // Rabbits that were caught in a warren: st.book.wild.warrens, { id: { n, day } }. One is born again every eight days.
+  #gone(id) {
+    const w = this.g.st.book.wild?.warrens?.[id];
+    return { n: w ? Math.max(0, w.n - Math.floor((this.g.date() - w.day) / 8)) : 0 };
+  }
+  // The edge of the lake, in 90 places: where frogs sit.
+  #shore(kind, x, z, r) {
+    if (kind !== 'bank' && kind !== 'reeds') return [];
+    if (Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 60 + r) return [];
+    this.edge ??= Array.from({ length: 90 }, (_, i) => {
+      const a = ((i + 0.8 * hash(i, 1, 985)) / 90) * 6.2832;
+      for (let d = LAKE.r + 40; d > LAKE.r * 0.4; d -= 0.4) {
+        const X = LAKE.x + Math.sin(a) * d,
+          Z = LAKE.z + Math.cos(a) * d,
+          y = sample(X, Z);
+        if (water(X, Z) > y - 0.03)
+          return { id: 'lake' + i, x: X, y: Math.max(y, water(X, Z)), z: Z, yaw: a, r: 0.6 };
+      }
+      return null;
+    }).filter(Boolean);
+    return this.edge.filter((p, i) => (kind === 'bank') === i % 3 > 0 && Math.hypot(p.x - x, p.z - z) < r);
+  }
+  #fish() {
+    const { st } = this.g;
+    if (Math.hypot(st.x - LAKE.x, st.z - LAKE.z) > LAKE.r + 60) return [];
+    // the shoals of the lake (life/fish.js), and small fry in the shallows
+    this.#shore('bank', LAKE.x, LAKE.z, 1e3);
+    this.fry ??= this.edge
+      .filter((p, i) => i % 9 === 4)
+      .map(p => {
+        for (let d = 1; d < 25; d++) {
+          const x = p.x - Math.sin(p.yaw) * d,
+            z = p.z - Math.cos(p.yaw) * d;
+          if (water(x, z) - sample(x, z) > 0.55) return { kind: 'roach', x, z };
+        }
+        return null;
+      })
+      .filter(Boolean);
+    const deep = shoals(
+      LAKE,
+      (this.stock ??= stocked()),
+      this.g.date(),
+      (x, z) => water(x, z) - sample(x, z) > 0.6,
+    );
+    return [...deep, ...this.fry];
+  }
+  // Flies go to the dead, and to cows.
+  #reeks() {
+    const { g } = this,
+      at = b => ({ x: b.x, y: (b.y ?? sample(b.x, b.z)) + (b.fall ? 0.2 : 0.9), z: b.z });
+    return [
+      ...g.woods.beasts.dead,
+      ...g.woods.wild.dead,
+      ...g.yard.farm.dead,
+      ...g.yard.farm.shown.filter(b => b.kind === 'cow'),
+    ].map(at);
+  }
+  #say(what, b) {
+    const { eye } = this.g.stage,
+      d = Math.hypot(b.x - eye.x, b.z - eye.z),
+      pan = Math.sin(Math.atan2(b.x - eye.x, eye.z - b.z) + eye.yaw) * 0.7;
+    if (what === 'thump') cry(this.g.sound, what, b.seed, 1 / (1 + (d / 14) ** 2), pan);
+    else if (d < 40) this.g.sound.slap((what === 'splash' ? 0.6 : 0.05) / (1 + d / 8), pan);
+  }
+  // Whoever croaks: one of the frogs that sit near by.
+  get croaker() {
+    const l = [...this.frogs.values()].filter(b => b && !b.away && !b.leap);
+    return l[Math.floor(Math.random() * l.length)];
   }
 }

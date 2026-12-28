@@ -1,9 +1,11 @@
 // How a body moves: recorded clips (base/moves-data.js, in the public domain), mixed into one another and handed over as where each part of a
 // figure is. A game that wants its people to use them says `stage.moves = new Moves()` before it makes them; without it they are posed as before.
+import { WORK as FIELD } from './fieldwork.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { CLIPS, FRAMES } from './moves-data.js';
 import { hash } from './random.js';
 import { stepping } from './stride.js';
+import { fours, strideOf } from './fours.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {
@@ -154,6 +156,10 @@ export class Moves {
       a[p + 3] = c * W - x * X - y * Y;
     }
     return a;
+  }
+  // On all fours (fours.js). ph: where in the stride, 0..1; v: metres a second; how: { low: 0..1 crouched to spring, leap: 0..1 through a leap, or null }.
+  fours(ph, v, how, out = this.a) {
+    return fours(out, PART, JOINT[0][1], ph, v, how);
   }
   // Turns parts about any line [x, y, z] (one long), as seen from the front of the body.
   spin(a, parts, [ax, ay, az], angle) {
@@ -385,6 +391,8 @@ const of = (id, k, list) => list[Math.floor(hash(id, k, 931) * list.length) % li
   TOOL = 0,
   BASKET = 3;
 const WORK = {
+  ...FIELD,
+  thresh: ['chop-wood', 'pick-up'],
   farmer: ['shovel-dig', 'farm-harvest', 'farm-plantseed', 'farm-watering'],
   woodcutter: ['chop-tree', 'chop-wood'],
   digger: ['mining', 'shovel-dig'],
@@ -458,7 +466,12 @@ export function habit(p, v, t) {
       0,
     ];
   if (p.work > 0)
-    return [of(id + (p.doing === 'farmer' ? slow >> 1 : 0), 4, WORK[p.doing] ?? WORK.farmer), 1, 1, 0];
+    return [
+      of(id + (p.doing === 'farmer' ? slow >> 1 : 0), 4, WORK[p.task] ?? WORK[p.doing] ?? WORK.farmer),
+      1,
+      1,
+      0,
+    ];
   if (g === SPEAR) return ['idle-a', 1, 1, 1];
   if (Math.abs(p.look ?? 0) > 0.01 || p.talks) return [slow % 3 ? 'idle-listening' : 'idle-talking', 1, 1, 1];
   return [
@@ -667,6 +680,10 @@ export class Mover {
     this.level = 1;
     this.blow = 0;
     this.look = 0;
+    this.call = 0; // how far the head is thrown back to call: p.call, 0 to 1
+    this.roar = 0; // leaning at somebody and roaring: p.roar, 0 to 1
+    this.four = 0; // how far down on all fours: p.fours, true or false
+    this.ph = hash(id, 7, 931);
     this.reach = 1;
   }
   #go(name, quick) {
@@ -730,7 +747,7 @@ export class Mover {
         this.aims = p.blow.up ?? 0;
         this.back = 0;
         this.once(p.blow.name, p.blow.lands);
-      } else if (!p.blow && p.wind && !this.wound)
+      } else if (!p.blow && p.wind && !this.wound && !p.fours)
         this.once(of(p.id + Math.floor(time * 3), 6, BLOWS[p.gear ?? -1] ?? BLOWS[-1]), p.wind);
       else if (p.stung && !this.stung && !this.stay && (p.jolt ? p.jolt.force > 0.4 : !(this.busy > 0.4)))
         this.once(
@@ -781,12 +798,15 @@ export class Mover {
     }
     if (!(this.busy > 0)) this.rate = rate;
     if (!(this.held > 0) && !(this.stay && this.busy <= 0.001)) this.t += dt * this.rate;
+    if (p.at !== undefined && name === this.now && !(this.busy > 0)) this.t = p.at; // in time with others: the second of the clip is given
     this.wt += dt * (this.wr ?? 1);
     this.fade = Math.min(1, this.fade + dt / (this.quick ?? 0.28));
     const e = 1 - Math.exp(-dt * 6);
     this.reach += (far - this.reach) * e;
     this.level += ((this.busy > 0 || p.gear !== SPEAR ? 0 : level) - this.level) * e;
     this.look += (Math.max(-1.1, Math.min(1.1, p.look ?? 0)) - this.look) * (1 - Math.exp(-dt * 4));
+    this.call += ((p.call ?? 0) - this.call) * (1 - Math.exp(-dt * 3));
+    this.roar += ((p.roar ?? 0) - this.roar) * (1 - Math.exp(-dt * 7));
     let a = moves.sample(this.now, this.t, moves.a);
     if (/^walk|^jog|^sprint|-run$/.test(this.now)) moves.stretch(a, this.reach);
     if (this.fade < 1) {
@@ -830,9 +850,35 @@ export class Mover {
       f(moves, a, w, this.holds, this.holds.at ?? this.turns, out, o);
     }
     this.jolts?.bend(moves, a, dt);
+    if (this.roar > 0.02 && !p.down) {
+      const r = this.roar;
+      moves.turn(a, [PART.chest], -0.5 * r);
+      moves.turn(a, [PART.head], 0.12 * r + 0.05 * r * Math.sin(time * 31));
+      moves.turn(a, [PART.armL, PART.armR], -0.95 * r);
+      moves.turn(a, [PART.foreL, PART.foreR, PART.handL, PART.handR], 0.15 * r);
+    }
+    this.four += ((p.fours && !p.down ? 1 : 0) - this.four) * (1 - Math.exp(-dt * (p.wind ? 14 : 6)));
+    if (p.fours && p.wind && !(this.leap < 1)) this.leap = 0;
+    if (this.leap < 1) this.leap += dt / 0.62;
+    if (this.four > 0.01) {
+      const s = v / (p.tall ?? 1);
+      this.ph = (this.ph + (s * dt) / strideOf(s)) % 1;
+      const w = this.four;
+      moves.mix(a, moves.fours(this.ph, s, { low: p.low ?? (s < 0.4 ? 0.8 : 0), leap: this.leap < 1 ? this.leap : null }, a === moves.a ? moves.b : moves.a), w * w * (3 - 2 * w)); // prettier-ignore
+    }
     if (!p.down) {
       if (this.look) moves.turn(a, [9], -this.look, 1);
-      if (p.stoop > 0.03) moves.turn(a, [10, 5, 6, 7, 8, 11, 12], -p.stoop);
+      if (this.call > 0.02) {
+        // calling at the sky: the back bent, the head thrown back, the arms a little away and behind
+        moves.turn(a, [PART.chest], 0.38 * this.call);
+        moves.turn(a, [PART.head], 1.15 * this.call);
+        moves.turn(
+          a,
+          [PART.armL, PART.armR, PART.foreL, PART.foreR, PART.handL, PART.handR],
+          -0.35 * this.call,
+        );
+      }
+      if (p.stoop > 0.03 && this.four < 0.5) moves.turn(a, [10, 5, 6, 7, 8, 11, 12], -p.stoop);
     }
     moves.write(a, out, o, this.level);
     if (p.gear === SPEAR && (p.fray === 'fight' || this.lays > 0.01)) this.#spear(moves, a, p, dt, out, o);

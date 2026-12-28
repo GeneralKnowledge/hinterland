@@ -32,6 +32,7 @@ import { Air } from './air.js';
 import { POWERS } from './powers.js';
 import { Craft } from './craft.js';
 import { Salvage } from './salvage.js';
+import { Traps } from './traps.js';
 import { Errands } from './errands.js';
 import { Life } from './life.js';
 import { Cult } from './hollow/cult.js';
@@ -40,8 +41,11 @@ import { START, stops, scenes, tour } from './visit.js';
 import { fresh } from './game/state.js';
 import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
+import { Smalls } from './wilds.js';
 import { Keeping } from './keeping.js';
+import { Hives } from './bees.js';
 import { Healing } from './healer.js';
+import { Creed } from './creed.js';
 import { walking } from './game/walking.js';
 import { taking } from './game/taking.js';
 import { beaten } from './game/beaten.js';
@@ -49,9 +53,11 @@ import { frame } from './game/frame.js';
 import { hearing } from './game/hearing.js';
 import { going } from './game/going.js';
 import { having } from './game/having.js';
+import { inn } from './game/inn.js';
 import { menu } from './game/menu.js';
 import { pages } from './game/pages.js';
 import { news } from './game/news.js';
+import { Wild } from './wild.js';
 import { saving } from './game/saving.js';
 
 // ------------------------------------------------------------------ the traveller, the ground and the sky
@@ -145,8 +151,11 @@ const g = {
 
 // ------------------------------------------------------------------ the parts, in the order they need each other
 join(g, country(g));
+join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
 join(g, { yard: new Keeping(g) }); // the animals people keep
+join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
+join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
 g.standing.mood = (a, b) => {
   const { trade } = g.roads,
     S = trade?.s.sides;
@@ -154,6 +163,7 @@ g.standing.mood = (a, b) => {
 };
 join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by the road
 join(g, { craft: new Craft(g) });
+join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
 join(g, { errands: new Errands(g) });
 // Whoever stands somewhere for a reason of their own speaks of that.
 g.roads.keeper = (o, n) => g.salvage.says(o, n) ?? g.errands.says(o, n) ?? g.craft.says(o, n);
@@ -167,8 +177,10 @@ join(g, going(g));
 join(g, { places: stops(g) });
 join(g, menu(g));
 join(g, having(g));
+join(g, { inn: inn(g), stables: { pens: () => g.cities.flatMap(c => c.places.pens()) } }); // the stalls are filled by whoever keeps the animals
 join(g, pages(g));
 join(g, { life: new Life(g) });
+join(g, { wild: new Wild(g) });
 news(g);
 join(g, saving(g));
 // Others who are playing, where a server gave out this page (server/server.mjs); otherwise null.

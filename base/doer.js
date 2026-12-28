@@ -6,9 +6,11 @@ import * as THREE from './vendor/three.module.min.js';
 import { Traveller } from './traveller.js';
 import { Mason } from './blocks.js';
 import { PACE } from './gait.js';
-import { TOOLS } from './homestead.js';
+import { TOOLS as MADE } from './homestead.js';
+import { CARVED, knife } from './whittle.js';
 import { hash, noise, smooth, lerp } from './random.js';
 
+const TOOLS = { ...MADE, ...CARVED, knife };
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   bell = (u, a, b, c, d) => smooth(a, b, u) * (1 - smooth(c, d, u)),
   { sin, cos, PI } = Math;
@@ -18,7 +20,7 @@ const ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
   HEAD = [9];
 
 // What there is to do. clip: a movement from moves.js that goes on for as long as they are at it; rate: how fast; low: how much lower than standing the
-// ground is for it (somebody who sits on a log); tool: what is in the right hand, and other: in the left; laugh, nod: 0..1.
+// ground is for it (somebody who sits on a log); tool: what is in the right hand, and other: in the left, upright; laugh, nod: 0..1.
 // hands(p, t, k): where the hands go, in the body's own frame [right, up, forward] from the ground they stand on, each [x, y, z, w, how near the mouth], right first; t in
 // seconds, k: a number of their own. bend: how far the back is bent. aim(p, t, k): which way what is in the hand points, as [right, up, forward].
 export const DOES = {
@@ -67,6 +69,11 @@ export const DOES = {
     [0.13 + 0.05 * sin(t * 3.1), 0.74 + 0.05 * sin(t * 3.1 + 1), 0.4 + 0.07 * cos(t * 3.1), 1],
     [-0.14 + 0.015 * sin(t * 1.5), 0.72, 0.38, 1],
   ] }, // prettier-ignore
+  // a knife in one hand and something small in the other: a long cut away from the body, and now and then a look at it
+  whittle: { clip: 'sitting-idle', seat: 1, tool: 'knife', other: 'horse', bend: 0.18, gaze: 0.4, hands: t => {
+    const q = (t * 0.8) % 1, cut = q < 0.62 ? smooth(0, 0.62, q) : 1 - smooth(0.62, 1, q), m = bell((t % 11) / 11, 0.72, 0.78, 0.9, 0.97);
+    return [[lerp(0.14, 0.07, cut), 0.76 - 0.06 * m, lerp(0.3, 0.44, cut) - 0.1 * m, 1], [-0.06, 0.74 + 0.13 * m, 0.36, 1]];
+  }, aim: () => [-0.8, 0.25, 0.35] }, // prettier-ignore
   chop: { clip: 'chop-tree', tool: 'axe' },
   split: { tool: 'axe', long: 2.1, hands: t => {
     const u = (t % 2.1) / 2.1, up = bell(u, 0.05, 0.42, 0.5, 0.62);
@@ -170,6 +177,7 @@ export class Doer {
     this.arms = [0, 1].map(() => ({ at: [0, 0, 0], w: 0 }));
     this.one.touch = (A, M) => this.#touch(A, M);
     this.grip = { x: 0, y: 0, z: 0 };
+    this.left = { x: 0, y: 0, z: 0 };
     this.hide();
   }
   hide() {
@@ -178,7 +186,7 @@ export class Doer {
     this.fresh = true;
   }
   // Something for the hand, built the first time it is wanted. Its handle is at 0 and it points along +y.
-  #thing(name) {
+  #thing(name, at = this.grip) {
     if (!this.held[name]) {
       const b = new Mason(0.31 + 0.1 * this.id);
       TOOLS[name](b);
@@ -186,7 +194,7 @@ export class Doer {
       m.frustumCulled = false;
       m.renderOrder = 1;
       m.visible = false;
-      this.stage.put(m, this.grip);
+      this.stage.put(m, at);
       this.stage.figures.push(m);
     }
     return this.held[name];
@@ -300,7 +308,18 @@ export class Doer {
     one.update(dt, at, body, { under, air: false, wind, gaze: q.gaze ?? 0 });
     // what is in the hand
     const tool = q.tool === undefined ? W.tool : q.tool;
-    for (const k in this.held) this.held[k].visible = k === tool;
+    for (const k in this.held) this.held[k].visible = k === tool || k === W.other;
+    if (W.other) {
+      const m = this.#thing(W.other, this.left),
+        [, , wrist, tip] = one.J.arms[0];
+      m.visible = true;
+      m.rotation.set(0, one.yaw + 1.2, 0);
+      Object.assign(this.left, {
+        x: lerp(wrist[0], tip[0], 0.7),
+        y: lerp(wrist[1], tip[1], 0.7),
+        z: lerp(wrist[2], tip[2], 0.7),
+      });
+    }
     if (tool) {
       const m = this.#thing(tool),
         J = one.J,

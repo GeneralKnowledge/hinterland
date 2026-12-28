@@ -45,6 +45,7 @@ import { Smalls } from './wilds.js';
 import { Keeping } from './keeping.js';
 import { Haulage } from './haulage.js';
 import { Hives } from './bees.js';
+import { Paths } from './paths.js';
 import { Healing } from './healer.js';
 import { Creed } from './creed.js';
 import { Churchyard } from './churchyard.js';
@@ -168,6 +169,7 @@ join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
 join(g, { under: floorOf(g, g.woods.things) }); // what lies on the forest floor
 join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
+join(g, { paths: new Paths(g) }); // where feet have worn the ground
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
 join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
 join(g, { churchyard: new Churchyard(g) }); // where Birchholt and Ashcote bury their dead

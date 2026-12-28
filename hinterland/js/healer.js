@@ -8,6 +8,7 @@ import { hash } from 'base/random.js';
 import { grows, WANT } from 'lives/healer.js';
 import { hut } from './lone.js';
 import { sample, water } from './map.js';
+import { morning } from './offland.js';
 
 const SEEN = 130, // how near one has to be for a patch to be drawn
   PRICE = 6, // coin for a medicine
@@ -106,7 +107,9 @@ export class Healing {
     this.reach = {};
     if (this.g.village.b.get(sim.id).ill) return l;
     const { call, round } = sim.s;
-    let t = 0.03;
+    const early = morning(this.g.edge.loners, e);
+    let t = call ? 0.03 : early.t;
+    if (!call) l.push(...early.l);
     if (call) {
       // Whoever came for them stands in the yard, and they go back together, if the hut has anything to give and it is not too far.
       const { L } = this.g.village,

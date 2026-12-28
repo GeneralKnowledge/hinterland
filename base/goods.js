@@ -23,6 +23,9 @@ export function put(b, x, y, z, yaw = 0) {
         b.block(...P(u, v, t), a, h, d, { ...m, yaw: yaw + (m.yaw ?? 0) });
         return o;
       },
+      box(u0, u1, v0, v1, t0, t1, m) {
+        return o.block((u0 + u1) / 2, v0, (t0 + t1) / 2, u1 - u0, v1 - v0, t1 - t0, m);
+      },
       hex(q, m) {
         b.hex(
           q.map(p => P(...p)),

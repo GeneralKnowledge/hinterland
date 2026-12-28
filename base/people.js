@@ -1,6 +1,7 @@
 // The people of a world as someone walking through sees them: where each one is this moment and what they are at. The world
 // (base/world.js) says who they are, where they live, what work they do and who is on the road. This only gives it a body.
 import { task } from './fieldwork.js';
+import { round as rounds, bring, pace } from './rounds.js';
 import { Crowd, GEAR, WEAR, SKINS } from './crowd.js';
 import { colours } from './homes.js';
 import { outfit, sexOf } from './clothes.js';
@@ -36,6 +37,8 @@ const LOOK = {
   'at the door': [0.35, 0, GEAR.none],
   'on their knees': [0, 1, GEAR.none],
 };
+// Farm work that nobody takes a hoe to.
+const NO_HOE = new Set(['reap', 'glean', 'sow', 'stack', 'thresh']);
 // Where there is room for a ring of people between the houses, 27 m from the middle. to: which ring, and so from which side to begin looking.
 function open(h, to) {
   const kept = (h.rings ??= {});
@@ -106,10 +109,14 @@ export class People {
             null,
             'thresh',
           ]; // nothing to do out there
+        // what was cut goes to the store, every third time
+        if (this.crowd.moves?.uses && (job.work === 'reap' || job.work === 'glean') && k % 3 === 2)
+          return [h.store.x + 3.2 * Math.sin(a), h.store.z + 3.2 * Math.cos(a), 1, [h.store.x, h.store.z], null, null, 'stack']; // prettier-ignore
         return [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c, 1, null, null, null, job.work];
       }
       case 'woodcutter': {
-        if (k % 3 === 0) return [h.pile.x + 1.6, h.pile.z + (r(2) - 0.5) * 2, 1];
+        if (k % 3 === 0)
+          return [h.pile.x + 1.6, h.pile.z + (r(2) - 0.5) * 2, 1, [h.pile.x, h.pile.z], null, null, 'split'];
         const b =
             (h.side > 0 ? 0 : Math.PI) +
             (hash(p.id, Math.floor(k / 3), 890) - 0.5) * 2.4 +
@@ -233,7 +240,14 @@ export class People {
       if (!this.fray.has(this.id(world, p))) return null;
       return { x: h.x + x, z: h.z + z, yaw: 0, gear: (LOOK[p.job] ?? [0, 0, GEAR.none])[2], doing: now };
     } // hurt or roused from bed, they are still about
-    if (u < 1) {
+    // with real tools the work goes on in rounds, and nobody comes back with empty hands (rounds.js)
+    const uses = this.crowd.moves?.uses && !inside,
+      r = q => hash(p.id, k, 860 + q),
+      hour = day - Math.floor(day),
+      turns = uses && u >= 1 && !B[4] && rounds(p, h, now, B, r, hour),
+      n = turns && pace(turns, gone - far / v, SLOT * this.secs - far / v);
+    if (n) ({ x, z } = n);
+    if (u < 1 || n?.going) {
       for (const m of h.plots.slice(0, h.drawn)) {
         const c = Math.cos(m.yaw),
           s = Math.sin(m.yaw),
@@ -259,11 +273,15 @@ export class People {
     const yaw =
         u < 1
           ? Math.atan2(-dx, -dz)
-          : now === 'by the fire'
-            ? Math.atan2(x, z)
-            : B[3]
-              ? Math.atan2(-(B[3][0] - x), -(B[3][1] - z))
-              : hash(p.id, k, 896) * 6.283,
+          : n && (n.going || !n.look)
+            ? (n.yaw ?? hash(p.id, k + n.i, 896) * 6.283)
+            : n
+              ? Math.atan2(x - n.look[0], z - n.look[1])
+              : now === 'by the fire'
+                ? Math.atan2(x, z)
+                : B[3]
+                  ? Math.atan2(-(B[3][0] - x), -(B[3][1] - z))
+                  : hash(p.id, k, 896) * 6.283,
       L = LOOK[now] ?? [0, 0, GEAR.none];
     return {
       x: h.x + x,
@@ -271,9 +289,10 @@ export class People {
       yaw,
       work: u >= 1 && B[2] ? L[0] : 0,
       sit: u >= 1 ? L[1] : 0,
-      gear: L[2],
+      gear: uses && NO_HOE.has(B[6]) ? GEAR.none : L[2],
       doing: now,
       task: B[6],
+      act: u < 1 ? (uses && bring([was, A[6]], [now, B[6]], r, hour)) || undefined : n?.act,
     };
   }
   // On the way to where their people go at night, or back from it; nobody sees them while they are there.

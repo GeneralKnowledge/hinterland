@@ -180,7 +180,6 @@ function frame(b, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye })
   door(b, at, F - 0.03, { seed: H(71), years, means, dye: means > 0.55 ? dye : null });
   b.block(at + 0.06, -0.3, F - 0.42, 1.05, 0.38, 0.5, {
     mat: STONE,
-    course: -1,
     ...no,
     yaw: 0.12 * (H(72) - 0.5),
     tx: 0.92,

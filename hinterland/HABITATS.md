@@ -33,7 +33,12 @@ ground does the side matter, and then it is the one that is in shade in the midd
 
 They get most of their water from what they eat and could do without, but drink readily where they find it. That a herd comes down early and late every day, in
 single file and with one standing guard, is Claude's choice, so that there is something to wait for. When somebody comes too near they leap high with stiff legs, to show that they
-have seen them, and then run. They cannot be hunted yet.
+have seen them, and then run.
+
+Round each oasis stand umbrella acacias (`js/steppe.js`). In the morning and evening the herd eats from them, some up on their hind legs, since what hangs lowest has been
+eaten; at noon it lies in their shade. Young acacias come up where it rests: grazing animals eat the pods and carry the seeds about. At many oases lies an old
+trap, a "desert kite": two low walls that come together over a hundred metres, and a ring of stones with bones in it. Gazelles would sooner run along a low wall than leap it, so a herd that is walked towards the mouth runs down between them;
+it stays in the ring as long as somebody stands before the gap. They are hunted like deer, for 3 of meat, and a herd needs 24 days* to make up for each one lost (`st.herds`).
 
 ## The year
 
@@ -53,4 +58,7 @@ have seen them, and then run. They cannot be hunted yet.
 [Nile crocodile](https://ielc.libguides.com/sdzg/factsheets/nile_crocodile/behavior) ·
 [Dorcas gazelle](https://en.wikipedia.org/wiki/Dorcas_gazelle) ·
 [Oases](https://en.wikipedia.org/wiki/Oasis) ·
+[Desert kites](https://en.wikipedia.org/wiki/Desert_kite) ·
+[Umbrella thorn](https://en.wikipedia.org/wiki/Vachellia_tortilis) ·
+[Acacia seeds carried by grazing animals](https://www.cambridge.org/core/journals/journal-of-tropical-ecology/article/dispersal-of-acacia-seeds-by-ungulates-and-ostriches-in-an-african-savanna/4941148A8BCBEB27B465A6B238EAD158) ·
 [Trees' small habitats](https://woodlandtrust.org.uk/trees-woods-and-wildlife/habitats/microhabitats/)

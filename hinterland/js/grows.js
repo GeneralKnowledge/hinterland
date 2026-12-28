@@ -1,5 +1,5 @@
 // What grows: the valley's plants and the forest's, each in its own land, and both a little way over the border.
-import { KINDS as VALE, PALM, Grove } from 'base/trees.js';
+import { KINDS as VALE, PALM, ACACIA, Grove } from 'base/trees.js';
 import { hash } from 'base/random.js';
 import { YEAR } from 'base/world.js';
 import { foliage } from 'base/foliage.js';
@@ -13,6 +13,7 @@ import { shares, ASHLAR, VERDURE, WEALD } from './lands.js';
 import { sample, out } from './map.js';
 import { tidy } from './steading.js';
 import { oasesNear } from './oasis.js';
+import { FAR, steppe } from './steppe.js';
 
 const N = VALE.length;
 const BLOOMS = ['flowers', 'spring']; // what is only there while it is warm
@@ -34,6 +35,12 @@ const palms = (x, z, size) =>
       .filter(p => p.x >= x && p.x < x + size && p.z >= z && p.z < z + size)
       .map(p => ({ x: p.x, z: p.z, y: sample(p.x, p.z) - 0.25, s: p.size, kind: N + WOOD.length })),
   );
+const acacias = (x, z, size) =>
+  oasesNear(x + size / 2, z + size / 2, size + FAR).flatMap(o =>
+    steppe(o)
+      .trees.filter(p => p.x >= x && p.x < x + size && p.z >= z && p.z < z + size)
+      .map(p => ({ x: p.x, z: p.z, y: sample(p.x, p.z) - 0.1, s: p.s, kind: N + WOOD.length + 1 })),
+  );
 // Trees that people left standing, or planted, along the boundaries of their gardens and fields: oaks and birches kept low in the forest, willows in the vale.
 const rows = (x, z, size) =>
   near(x, z, size).flatMap(
@@ -47,7 +54,7 @@ const rows = (x, z, size) =>
 const old = (x, z, size) => [...rows(x, z, size), ...elder(x, z, size)];
 const elder = (x, z, size) => {
   const w = shares(x + size / 2, z + size / 2);
-  if (w[ASHLAR] > 0.5) return palms(x, z, size);
+  if (w[ASHLAR] > 0.5) return [...palms(x, z, size), ...acacias(x, z, size)];
   return w[WEALD] > 0.5
     ? elders(x, z, size)
         .filter(e => shares(e.x, e.z)[WEALD] > 0.99)
@@ -55,7 +62,7 @@ const elder = (x, z, size) => {
     : [];
 };
 export const forest = (stage, far) =>
-  new Grove(stage, { plant, also: old, far, spacing: 7.4, kinds: [...VALE, ...WOOD, PALM] });
+  new Grove(stage, { plant, also: old, far, spacing: 7.4, kinds: [...VALE, ...WOOD, PALM, ACACIA] });
 export function growing(stage) {
   const { value: Y } = stage.U.uYear,
     warmth = () => (1 - Y.y) * (1 - 0.6 * Y.x);

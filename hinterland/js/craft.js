@@ -168,7 +168,7 @@ export class Craft {
       { roads, one } = this.g,
       at = o => Math.hypot(o.x - st.x, o.z - st.z),
       me = 'you';
-    for (const b of [...this.beasts.dead, ...this.g.woods.wild.dead, ...this.g.vale.wild.dead, ...this.g.smalls.dead])
+    for (const b of [...this.beasts.dead, ...this.g.woods.wild.dead, ...this.g.vale.wild.dead, ...this.g.smalls.dead, ...(this.g.edge.watering?.herd.dead ?? [])])
       if (b.meat && at(b) < 2.6)
         l.push({
           d: at(b) * 0.5,

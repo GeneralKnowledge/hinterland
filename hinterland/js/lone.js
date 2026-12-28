@@ -315,7 +315,7 @@ function within(i, j) {
   l.push(...o.places.map((p, k) => mill(p, k, o, l)).filter(Boolean));
   for (const p of o.places) {
     // most villages with a brook that will do it have a mill on it, also some that have one on the hill
-    const wind = l.some(e => e.of === p.id);
+    const wind = l.some(e => e.kind === 'mill' && e.of === p.id);
     if (!p.folk || hash(Math.round(p.x), Math.round(p.z), 1440) > (wind ? 0.6 : 1)) continue;
     const c = millpond(p, o, l, ask);
     if (!c) continue;

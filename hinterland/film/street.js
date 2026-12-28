@@ -129,7 +129,7 @@ export const shotsOf = city =>
     ['lord', when((w, p, S) => S.s.busy[p.id] === 2 && S.rank(S.of(p)) === 'seat' && w[4] === 'idle-foldarms', { k: 0.6 }), { cam: move.track({ on: 'one', size: 4, side: 25, rise: 3, fov: 38 }) }], // prettier-ignore
     [
       'raker',
-      when(w => w[4] === 'shovel-dig' && w[0] > 0.25, { stay: 4 }),
+      when(w => w[4] === 'rake' && w[0] > 0.25, { stay: 4 }),
       { cam: move.push({ on: 'one', size: 4, side: 50, rise: 6, fov: 40 }) },
     ],
     [

@@ -1,6 +1,7 @@
 // Wind, sand underfoot, and now and then a few plucked notes. All of it made here.
 import { Steps } from './steps.js';
 
+const SOFT = { grass: 'sand', earth: 'sand', splash: 'gravel' }; // what stands in for the steps only nature.js has
 export class Sound {
   constructor() {
     this.ctx = null;
@@ -498,7 +499,8 @@ export class Sound {
     s.stop(t + 0.45);
   }
   step(kind, loud, how) {
-    this.steps?.play(kind, loud, how);
+    if (this.nature?.step(kind, loud, how)) return; // recorded ones, for soft ground
+    this.steps?.play(SOFT[kind] ?? kind, loud, how);
   }
   pluck(freq, when, v, pan = 0) {
     // one string

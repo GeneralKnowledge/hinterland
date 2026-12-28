@@ -4,10 +4,10 @@ import { Mason } from './blocks.js';
 import { house, cart, STONE, DAUB, WOOD, THATCH, STRAW, GLOW, BURNT, EARTH, IRON } from './homes.js';
 import { hash } from './random.js';
 import { brewing } from './homestead.js';
-import { fence, crooked, rough, rick } from './handmade.js';
 import { draw as shaped, doorway, hearthAt, DOOR } from './shaped.js';
 import { Doors } from './doors.js';
 import { inside } from './plan.js';
+import { fence, crooked, rough, rick } from './handmade.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -41,6 +41,7 @@ export const WORKS = {
     name: 'a fire',
     wood: 1,
     room: 1.4,
+    bare: 1.5, // no grass this far round it, for roofs.js
     quick: true,
     draw(b, k, o) {
       for (let i = 0; i < 8; i++) {
@@ -77,9 +78,9 @@ export const WORKS = {
     room: 5,
     w: 5.4,
     d: 4.4,
+    door: () => ({ x: 0, y: 0.35, z: -2.2, yaw: 0, wide: 1.24, high: 1.95 }),
     high: 2.65,
     top: 4.25,
-    door: () => ({ x: 0, y: 0.35, z: -2.2, yaw: 0, wide: 1.24, high: 1.95 }),
     draw(b, k, o) {
       const w = 5.4,
         d = 4.4,
@@ -442,6 +443,7 @@ export const WORKS = {
     name: 'a camp',
     wood: 0,
     room: 6,
+    bare: 5.2,
     draw(b, k, o, h) {
       WORKS.fire.draw(b, 1, {});
       for (const [x, z, yaw] of [
@@ -573,8 +575,8 @@ export class Works {
       s = Math.sin(o.yaw),
       b = new Mason(hash(Math.round(o.x), Math.round(o.z), 864)),
       k = WORKS[o.kind];
+    const h = (x, z) => this.ground(o.x + x * c + z * s, o.z - x * s + z * c) - y;
     const seed = hash(Math.round(o.x), Math.round(o.z), 867),
-      h = (x, z) => this.ground(o.x + x * c + z * s, o.z - x * s + z * c) - y,
       draw = q => k.draw(q, o.done, o, h),
       { green } =
         (k.top
@@ -592,6 +594,7 @@ export class Works {
     else this.hearths.delete(id);
     this.homes.thing(id, { x: o.x, y, z: o.z, yaw: o.yaw }, b, {
       green,
+      bare: k.bare,
       reach: Math.max(roomOf(o) + 2, (o.long ?? 0) / 2 + 3),
     });
     if (!k.door || o.done < 1) return this.doors.drop(id);

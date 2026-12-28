@@ -82,6 +82,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `plan.js` | The sums of a building's outline, however many corners it has: whether it can be built, what is inside, and the roof that fits it, sloping on all sides or with gables. No drawing in it |
 | `shaped.js` | One building from a plan: `{ pts, trees, door, floor, roof, ends, hearth }`. Walls with a foot that reaches the ground, posts or living trees at the corners, straw or turf, hearth and chimney. The plan is all that is kept; the look is worked out from it |
 | `doors.js` | Doors that open and shut and are solid while shut, for whatever stands in `Homes` |
+| `roofs.js` | Where rain and grass stay out: under every roof, whatever its outline; and no grass where a thing says `bare` (a camp, a fire) |
 | `sketch.js` | The sheet on which a building is drawn with a thumb or a mouse. It knows no rules: the game says what is allowed (`judge`) and what it costs |
 | `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
 | `leaf.js` | A page of text over a paused game |

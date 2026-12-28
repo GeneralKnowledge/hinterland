@@ -1,6 +1,6 @@
-// Can somebody draw a cabin with a thumb, build it, live in it and find it again? node hinterland/tools/cabins.mjs [draw] [slope [triangle] [bent] [long] [round]] [plain]
+// Can somebody draw a cabin with a thumb, build it, live in it and find it again? node hinterland/tools/cabins.mjs [draw] [slope [triangle] [bent] [long] [round]] [plain] [camp]
 // draw: on a phone held upright, a stroke round some trees in the wood, a corner pulled, the door put in, built, walked into, shut, slept in, saved.
-// slope: other shapes on falling ground. plain: the cabin of one size, with its door and floor. LOOK=folder keeps pictures.
+// slope: other shapes on falling ground. plain: the cabin of one size, with its door and floor. camp: bare earth in a camp, grass round it. LOOK=folder keeps pictures.
 import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -398,6 +398,31 @@ async function plain() {
   await look(p, 'plain');
   await p.close();
 }
-for (const [k, f] of Object.entries({ draw, slope, plain })) if (!only.length || only.includes(k)) await f();
+async function camp() {
+  const p = await open({ viewport: { width: 1100, height: 640 } });
+  const c = await p.evaluate(() => {
+    const g = game.roads.trade.s.gangs.find(g => game.sample(g.x, g.z) > game.water(g.x, g.z) + 1);
+    put(g.x + 1, g.z + 11);
+    game.view(true);
+    run(10);
+    for (let i = 0; i < 60; i++) game.figure(1 / 30); // the map of roofs is made there
+    const { x, y, z, w } = game.stage.U.uRoofAt.value,
+      { data } = game.stage.U.uRoof.value.image,
+      at = (X, Z) => data[Math.floor((Z - y) * z) * w + Math.floor((X - x) * z)] > -1e5;
+    return {
+      x: g.x,
+      z: g.z,
+      y: game.sample(g.x, g.z),
+      tents: game.roads.works.near.some(o => o.id === g.id),
+      in: at(g.x + 2, g.z + 1),
+      out: at(g.x + 1, g.z + 9),
+    };
+  });
+  say(c.tents && c.in && !c.out, `no grass in a camp, and grass beside it ${JSON.stringify(c)}`);
+  await look(p, 'camp', { x: c.x - 9, y: c.y + 5, z: c.z + 3, yaw: -1.25, pitch: -0.42 });
+  await p.close();
+}
+for (const [k, f] of Object.entries({ draw, slope, plain, camp }))
+  if (!only.length || only.includes(k)) await f();
 await b.close();
 s.close();

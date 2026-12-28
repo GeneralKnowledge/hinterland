@@ -81,6 +81,7 @@ test('grain that is put away is missing in the town, and is there again when the
 });
 test('the same person decides otherwise when they have eaten', () => {
   const { F, p, o } = pair(world(4), 'grain', 12, { why: 'price' });
+  F.watched = () => 0.4; // whether that world has a hungry guard today is another matter
   p.care = 0.4;
   p.bread = 0;
   assert.equal(F.decide(p, o, true).does, 'take');

@@ -84,6 +84,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   gone by are lived when somebody next asks. `base/world.js` only gives them bodies there (`tended`, `abouts`) and says who was struck or killed.
   `js/village/said.js` puts what one of them knows into their own words. What the traveller does to one of them gets about like any other news.
   What is not joined: their food and coin, the store `base/world.js` keeps for the same place, and that place in `base/trade.js` are still three.
+- `js/wilds.js` says where in the forest there are bears (one square of 900 m in four, far from houses and the lake, asleep in winter), and brings owls,
+  bats and squirrels to wherever the traveller is (`base/wild.js`). A dead bear is remembered in `st.book.wild.bears`; another comes after two years.
 - `js/keeping.js` puts hens, goats, sheep, dogs, cats and here and there a cow round the houses of every village (`base/farmyard.js`). A colour on the
   back says which household owns it. A cow is dear and slow to breed: who has two is somebody. Now and then one gets out and stands a few minutes'
   walk away; most find home after a week, some never. The traveller can buy, milk, lead away, steal, sell and bring back. Whoever is seen stealing in

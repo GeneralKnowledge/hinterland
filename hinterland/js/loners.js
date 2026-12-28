@@ -7,6 +7,7 @@ import { GEAR } from 'base/crowd.js';
 import { bearing } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
 import { sample, water } from './map.js';
+import { place, rim } from './millpond.js';
 
 const NAMES = [
   [
@@ -37,7 +38,13 @@ const TAG = 922,
   EMPTY = 45,
   WALK = 1.25,
   OWN = ['-1,1:2', '-1,1:3'],
-  JOBS = { fish: ['fisher', 'mate'], coal: ['burner', 'sawyer'], mill: ['miller'], hunt: ['hunter'] },
+  JOBS = {
+    fish: ['fisher', 'mate'],
+    coal: ['burner', 'sawyer'],
+    mill: ['miller'],
+    wheel: ['waterman', 'helper'],
+    hunt: ['hunter'],
+  },
   pick = (l, a, b) => l[Math.floor(hash(a, b, 1531) * l.length)],
   D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const SAY = {
@@ -89,6 +96,22 @@ const SAY = {
     'Do not stand in front of them. They are slower than they look, until they are not.',
     'No wind yesterday. Too much the day before. It has been a mill like that all year.',
     'When the stones run dry you can smell it. Then you run as well.',
+  ],
+  waterman: [
+    'Lift the one gate and it turns. Lift the other and it stops. My whole life is those two boards.',
+    'The one with sails waits for wind. I had wind once. I shut the door on it.',
+    'I dig the pond out every few years. You would not believe how much of a hill comes down a brook.',
+    'They bring it in sacks and take it home in sacks, and in between they think I have eaten it.',
+    'In a dry summer I grind for an hour, and then we both wait, the pond and I.',
+    'There are eels by the boards. I did not tell you that.',
+    'You stop hearing it. You wake up when it stops.',
+  ],
+  helper: [
+    'My arms are flour to here. It does not come off, it only goes to dough.',
+    'Do not lean on the rail. It is there to look at.',
+    'Something is always leaking. If nothing is leaking, the pond is empty.',
+    'I count the sacks out loud, so that they hear me counting.',
+    'We shut the gate at dusk. Then you can hear the frogs.',
   ],
 };
 export class Loners {
@@ -171,6 +194,7 @@ export class Loners {
   pair(e) {
     return (
       e.o.kind === 'coal' ||
+      e.o.kind === 'wheel' ||
       !!this.g.life?.lives(e.o.id, 1) ||
       (e.o.kind === 'fish' && hash(e.o.k, 6, 1532) < 0.6)
     );
@@ -228,12 +252,16 @@ export class Loners {
         add(0.075, net, { act: 'fixing-kneeling', yaw: e.yawTo(net, q.netAt) });
         add(0.19 + 0.03 * h(2), wood, { act: 'chop-wood', gear: GEAR.tool, yaw: low + Math.PI });
         add(0.27, rack, { act: 'interact', yaw: e.yawTo(rack, q.rackAt), gear: GEAR.basket });
-        add(0.33, seat, { act: 'sitting-idle', yaw: low });
+        add(0.33, seat, { act: 'sitting-idle', seat: 'bench', yaw: low });
         add(0.4 + 0.02 * h(3), net, { act: 'fixing-kneeling', yaw: e.yawTo(net, q.netAt) });
         add(T[4] - 0.004, end, { act: 'idle-listening', yaw: low });
         add(T[5] + 0.006, rack, { act: 'idle-talking', yaw: e.yawTo(rack, q.rackAt) + 0.8 });
       }
-      add(0.655 + 0.01 * i, i ? to(q.seat[0] + 0.7, q.seat[1]) : seat, { act: 'sitting-idle', yaw: low });
+      add(0.655 + 0.01 * i, i ? to(q.seat[0] + 0.7, q.seat[1]) : seat, {
+        act: 'sitting-idle',
+        seat: 'bench',
+        yaw: low,
+      });
       add(0.735 + 0.02 * h(4), door, { in: true });
     } else if (o.kind === 'coal') {
       // One sees to the stack all day and half the night; they saw together, and rake out what has gone cold.
@@ -283,6 +311,43 @@ export class Loners {
       add(0.45 + 0.03 * h(3), sacks, { act: 'fixing-kneeling', yaw: e.yawTo(sacks, [1.5, q.deep + 2.5]) });
       add(0.52, pole, { act: 'idle-listening', yaw: e.yawTo(pole, [-1, q.pole[1] + 0.1]) });
       add(0.6, door, { in: true });
+    } else if (o.kind === 'wheel') {
+      // One opens the gate in the morning and shuts it at dusk, and looks at it in between; the other sees to the sacks, and to the eels.
+      const q = e.stack,
+        door = spot(q.door),
+        gate = spot(q.gate),
+        sacks = spot(q.sacks),
+        seat = spot(q.seat),
+        [T0, T1] = this.#gate(e, date),
+        lift = e.yawTo(gate, [q.gate[0], q.gate[1] + 4]),
+        pile = e.yawTo(sacks, [q.sacks[0], -q.deep]),
+        bank = place(o, 9, rim(o, 9)),
+        over = place(o, 9, 0),
+        look = Math.atan2(bank[0] - over[0], bank[1] - over[1]),
+        go = D(door, gate) / WALK / this.secs;
+      add(-1, door, { in: true });
+      if (!i) {
+        add(T0 - go, gate, { act: 'interact', yaw: lift });
+        add(T0 + 0.012, door, { in: true });
+        add(0.17 + 0.02 * h(1), sacks, { act: 'idle-foldarms', yaw: o.yaw });
+        add(0.23, door, { in: true });
+        add(0.33 + 0.02 * h(2), gate, { act: 'idle-listening', yaw: lift });
+        add(0.37, seat, { act: 'sitting-idle', yaw: o.yaw });
+        add(0.43, door, { in: true });
+        add(T1 - go, gate, { act: 'interact', yaw: lift });
+        add(T1 + 0.012, door, { in: true });
+      } else {
+        add(0.05 + 0.02 * h(3), sacks, { act: 'fixing-kneeling', yaw: pile });
+        add(0.1, door, { in: true, gear: GEAR.pack });
+        add(0.15, sacks, { act: 'fixing-kneeling', yaw: pile });
+        add(0.21, bank, { act: 'kneel', yaw: look, gear: GEAR.basket });
+        add(0.27, door, { in: true, gear: GEAR.basket });
+        add(0.38, seat, { act: 'sitting-idle', yaw: o.yaw });
+        add(0.42, sacks, { act: 'idle-foldarms', yaw: pile });
+        add(0.47, door, { in: true, gear: GEAR.pack });
+        add(0.58 + 0.02 * h(4), bank, { act: 'sitting-idle', yaw: look });
+        add(0.7, door, { in: true });
+      }
     } else {
       const q = e.stack,
         door = spot(q.door),
@@ -318,20 +383,30 @@ export class Loners {
         add(t, yard, { gear: GEAR.pack });
         t += D(was, yard) / WALK / this.secs;
       } else {
-        add(0.05, seat, { act: 'sitting-idle', yaw: o.yaw });
+        add(0.05, seat, { act: 'sitting-idle', seat: 'bench', yaw: o.yaw });
         t = 0.3;
       }
       add((t += 0.004), hide, { act: 'hammering', yaw: e.yawTo(hide, q.hideAt), gear: GEAR.tool });
       if (t < 0.5) {
-        add(0.5, seat, { act: 'sitting-idle', yaw: o.yaw });
+        add(0.5, seat, { act: 'sitting-idle', seat: 'bench', yaw: o.yaw });
         t = 0.53;
       }
       add((t += 0.05), chop, { act: 'chop-wood', gear: GEAR.tool, yaw: e.yawTo(chop, q.chopAt) });
-      add(Math.max(0.68, t + 0.04), seat, { act: 'sitting-idle', yaw: o.yaw });
+      add(Math.max(0.68, t + 0.04), seat, { act: 'sitting-idle', seat: 'bench', yaw: o.yaw });
       add(0.75 + 0.02 * h(3), door, { in: true });
     }
     (e.plans ??= [])[i] = { key, l };
     return l;
+  }
+  // When a watermill's gate is lifted, and when it is shut, that day.
+  #gate(e, date) {
+    return [0.03 + 0.02 * hash(e.o.k, date % 97, 1535), 0.64 + 0.03 * hash(e.o.k, 40 + (date % 97), 1535)];
+  }
+  // Whether the wheel turns: not at night, and not when there is nobody left to lift the gate.
+  grinds(e, day) {
+    const date = Math.floor(day),
+      [a, b] = this.#gate(e, date);
+    return day - date > a + 0.004 && day - date < b + 0.004 && !!this.who(e, 0, day);
   }
   // A way round through the woods that ends where it began, over dry ground that is not too steep.
   #round(e, date, home) {
@@ -390,6 +465,7 @@ export class Loners {
             z: s.p[1],
             yaw: s.yaw ?? Math.atan2(w.p[0] - s.p[0], w.p[1] - s.p[1]),
             act: s.act,
+            seat: s.seat,
             gear: s.gear === GEAR.basket && !s.holds ? GEAR.none : (s.gear ?? GEAR.none),
           };
     let x = lerp(w.p[0], s.p[0], u),
@@ -427,10 +503,11 @@ export class Loners {
         this.floor = b.y - 0.05;
         this.people.fray.delete(TAG * 1e5 + p.id);
         add(this.world, p, {
-          x: b.x + 0.42 * s,
-          z: b.z + 0.42 * c,
+          x: b.x + 0.25 * s,
+          z: b.z + 0.25 * c,
           yaw: b.yaw + Math.PI,
           act: 'sitting-idle',
+          seat: { x: b.x + 0.25 * s, y: b.y + 0.405, z: b.z + 0.25 * c, lip: 0.12, floor: b.y + 0.02 }, // on the middle thwart
           rides: true,
           gear: GEAR.none,
           doing: 'fishing',

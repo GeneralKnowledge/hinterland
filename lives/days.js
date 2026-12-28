@@ -8,6 +8,7 @@ import { before } from './before.js';
 import { Sway } from './sway.js';
 import { Tempt } from './tempt.js';
 import { Healer } from './healer.js';
+import { Graves } from './graves.js';
 import { Animals, PRICE } from './animals.js';
 import { Faith } from './faith.js';
 import { Poor } from './poor.js';
@@ -65,6 +66,7 @@ export class Lives {
     this.poor = new Poor(this);
     this.company = new Company(this);
     this.omens = new Omens(this);
+    this.graves = new Graves(this);
     if (!book.w.rest.lives) {
       at ??= choose(book);
       if (!at) return;
@@ -372,6 +374,7 @@ export class Lives {
     this.omens.step();
     this.company.step();
     this.healer.step();
+    this.graves.step();
     this.#month();
     this.rest.homes = this.rest.homes.filter(
       h => b.is(h) && [this.at.town, this.at.village, ...(this.rest.wild ?? [])].includes(b.place(h)),

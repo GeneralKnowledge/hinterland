@@ -16,7 +16,7 @@ import { CITIES, rise } from './lands.js';
 import { SWORD, SPEAR } from 'base/arms.js';
 import { arm } from './wares.js';
 import { streets } from './streets.js';
-import { crooked, door as planks, shutters, boards, board, keepsakes } from 'base/handmade.js';
+import { crooked, rough, door as planks, shutters, boards, board, keepsakes } from 'base/handmade.js';
 import { Quarter } from './quarter.js';
 import { StreetLife } from './street/street.js';
 import { Places } from './places.js';
@@ -261,7 +261,11 @@ function* build(list, CITY, kind, places) {
         return b;
       };
     }
-    const got = o.askew ? crooked(small, o.askew, () => crooked(b, o.askew, make)) : make(b),
+    const got = o.askew
+        ? crooked(small, o.askew, () => crooked(b, o.askew, make))
+        : o.rough
+          ? rough(small, o.rough, () => rough(b, o.rough, make, 0.028), 0.028)
+          : make(b),
       d = { x: CITY.x + X(r, a), z: CITY.z + Z(r, a), y: CITY.y + y, yaw },
       c = Math.cos(yaw),
       s = Math.sin(yaw),
@@ -385,7 +389,10 @@ function* build(list, CITY, kind, places) {
     if (Math.abs(wrap(a - near8(a))) * 97 < 7) continue;
     if (Places.clear(97, a)) continue; // the way into the tavern
     const r = 97 + (i % 2 ? 1.3 : -1.3);
-    thing(r, a, out(a) + (i % 2 ? Math.PI : 0), rise(r, a), b => stall(b, i), { fine: true });
+    thing(r, a, out(a) + (i % 2 ? Math.PI : 0), rise(r, a), b => stall(b, i), {
+      fine: true,
+      rough: hash(i, 8, 945),
+    });
   }
   // The two walls of the terraces, with a way up in eight places.
   for (const [R, n, gap] of [
@@ -551,6 +558,19 @@ function* build(list, CITY, kind, places) {
     },
     { into: C },
   );
+  // where whoever rules sits by day, before the steps
+  thing(
+    31,
+    SEAT,
+    out(SEAT) + Math.PI,
+    rise(31, SEAT),
+    b => {
+      b.block(0, -0.4, 0.06, 1.1, 0.4 + THRONE[0], 0.72, { mat: OLD });
+      b.block(0, -0.4, 0.52, 1.3, 2.7, 0.28, { mat: OLD });
+      for (const e of [-1, 1]) b.block(e * 0.56, -0.4, 0.1, 0.2, 1.1, 0.8, { mat: OLD });
+    },
+    { into: C },
+  );
   for (let i = 0; i < 24; i++) {
     const a = ((i + 0.5) * TAU) / 24;
     thing(
@@ -569,7 +589,10 @@ function* build(list, CITY, kind, places) {
       { into: C },
     );
   }
-  const stand = streets({ thing, rise, doors, kind });
+  // where people have trades of their own, their doors say so themselves (street/look.js)
+  const on = LIVED[Object.keys(KINDS).find(k => KINDS[k] === kind)],
+    plain = doors.filter(d => !(on && d.street === on.r && d.a > on.span[0] && d.a < on.span[1])),
+    stand = streets({ thing, rise, doors: plain, kind });
   return { sectors: S, middle: C, doors, stand };
 }
 
@@ -719,6 +742,7 @@ function* settle(doors, kind) {
         name: A[Math.floor(q(5) * A.length)] + B[Math.floor(q(6) * B.length)],
         folk: FOLK,
         job: job === 'guard' ? 'guard' : 'townsman',
+        trade: child ? 'child' : job,
         home: 'city',
         health: 1,
         bold: job === 'guard' ? 1 : 0.2 * q(7),
@@ -946,7 +970,8 @@ function along(W) {
 // the top terrace; the commander keeps to the armoury, which is the hall behind the market at STORE.
 const ROLES = { 999: 'ruler', 998: 'commander' },
   STORE = (2.5 * TAU) / 8,
-  SEAT = TAU / 8;
+  SEAT = TAU / 8, // which way from the middle
+  THRONE = [0.52, 0.32];
 for (let i = 0; i < 4; i++) {
   ROLES[990 + i] = 'by the ruler';
   ROLES[994 + i] = 'by the armoury';
@@ -963,9 +988,9 @@ function office(m, k) {
     return night
       ? at(30.5, SEAT, 'in', { in: true, street: 40 })
       : at(sits ? 31 : 44, a, sits ? 'sitting-idle' : 'idle-foldarms', {
+          seat: sits && THRONE,
           yaw: out(a) + Math.PI,
           street: 40,
-          dais: sits,
         });
   if (m.role === 'by the ruler')
     return at(night ? 32 : sits ? 33 - (back ? 2.5 : 0) : 46, a + (j * (back ? 3.4 : 2.3)) / 33, 'idle-a', {
@@ -993,7 +1018,17 @@ function office(m, k) {
 
 // Streets whose people are somebody, each with a trade, coin and a door (street/rules.js): so far one, inside the first gate of Meridian. store: the granary,
 // which is the hall behind the market nearest to it.
-const LIVED = { meridian: { r: 186, span: [0, TAU / 8], gate: [224, 0], store: [84, TAU / 16] } };
+const LIVED = {
+  meridian: { r: 186, span: [0, TAU / 8], gate: [224, 0], store: [84, TAU / 16] },
+  // the middle street of the quarter that grew (quarter.js), and the alleys off it. hire: where one stands who looks for work
+  hartholm: {
+    r: 186,
+    span: [TAU / 4, TAU / 2],
+    gate: [224, TAU / 4],
+    store: [84, (3.5 * TAU) / 8],
+    hire: [217.5, TAU / 4 + 0.05],
+  },
+};
 
 export class City extends Part {
   constructor(g, { day, id }) {
@@ -1231,6 +1266,10 @@ export class City extends Part {
         move(m, d);
       }
     for (const m of folk) if (m.i & 1) m.pair = folk[m.i - 1].home.a;
+    if (this.street) {
+      for (const m of folk) m.moved = this.street.mine(m);
+      this.street.moved();
+    }
     this.onDoors?.(added, gone);
   }
   // Another world: everybody lives where they would have lived in it from the start.
@@ -1242,6 +1281,7 @@ export class City extends Part {
       m.k = NaN;
     }
     for (const m of this.folk) if (m.i & 1) m.pair = this.folk[m.i - 1].home.a;
+    if (this.street) for (const m of this.folk) m.moved = this.street.mine(m);
   }
   around(x, z, r) {
     const C = 24,
@@ -1382,7 +1422,8 @@ export class City extends Part {
           ...q,
           act: q.act ?? undefined,
           armed: m.job === 'guard',
-          hood: undefined,
+          hood: m.hood,
+          tone: m.tone,
           wear: m.role === 'ruler' ? undefined : q.wear,
         });
       else this.#afar(m, q, T);
@@ -1515,6 +1556,7 @@ export class City extends Part {
       m.tone,
       m.hood,
       m.job === 'guard' ? GEAR.spear + WEAR.helmet : -1,
+      this.people.fit(this.world, m.p, { x: o.x, z: o.z, hood: m.hood, armed: m.job === 'guard' }),
     );
   }
   #say(o, n) {

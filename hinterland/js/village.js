@@ -9,7 +9,7 @@ import { terse, wordy } from 'record/keep.js';
 import { Lives, YEAR } from 'lives/days.js';
 import { shire } from 'weald/js/shire.js';
 import { found, PLOTS } from './village/found.js';
-import { hut } from './lone.js';
+import { hut, churchyards } from './lone.js';
 import { Said, WORK } from './village/said.js';
 import { Stock } from './village/stock.js';
 
@@ -73,6 +73,10 @@ export class Village {
     this.L.company.begin(); // who goes with whom, and what comes of it (lives/company.js)
     const o = hut() ?? { x: set.places[TOWN].at[0] + 260, z: set.places[TOWN].at[1] };
     this.L.healer.begin([Math.round(o.x), Math.round(o.z)]); // somebody may go and live in the wood, and make medicine (lives/healer.js)
+    // Where they are buried, and the church of Birchholt (lives/graves.js). Without a map there is still a place for it.
+    const yard = id => churchyards().find(c => c.of === id) ?? { x: set.places[id].at[0] + 75, z: set.places[id].at[1] }, // prettier-ignore
+      spot = id => [Math.round(yard(id).x), Math.round(yard(id).z)];
+    this.L.graves.begin({ town: spot(TOWN), village: spot(FARM) });
     this.kept = null;
     this.said = new Said(this.L);
   }
@@ -180,6 +184,7 @@ export class Village {
         place,
         homes.flatMap(h => b.members(h)).map(p => this.#body(p, house)),
       );
+      q.graves = 0; // their dead have names, and lie in the churchyard: churchyard.js
       q.houses = Math.min(PLOTS, Math.max(q.houses, housed.length));
       q.stock.grain = Math.max(60, homes.reduce((n, h) => n + L.meals(h), 0)); // prettier-ignore
       for (const g of ['timber', 'tools', 'cures']) q.stock[g] = Math.max(q.stock[g], 25);
@@ -197,6 +202,11 @@ export class Village {
         id: id(p),
         name: r.name,
         born: r.born + this.from,
+        sex: r.sex,
+        rank:
+          L.job(p)?.what === 'leader'
+            ? undefined
+            : Math.round(8 * (0.12 + 0.6 * (1 - Math.exp(-L.wealth(L.home(p)) / 160)))) / 8, // what their house has shows in what they wear
         job: this.#job(p),
         bold: t.bold,
         kind: t.kind,
@@ -242,6 +252,8 @@ export class Village {
     if (afoot && (afoot.has?.(p) ?? afoot.includes(p))) return { doing: 'travelling' };
     if (this.g.healing?.away(p, t)) return { doing: 'travelling' }; // has gone to fetch the healer
     if (!b.is(p) || b.get(p).ill) return null;
+    const yard = this.g.churchyard?.abouts(p, t); // at a grave, or in the church
+    if (yard) return yard;
     const r = L.faith.rites().find(x => x.who.includes(p)); // those who do something together today, where they live
     if (r) {
       const [from, to] = { dawn: [0, 0.045], dusk: [0.6, 0.66] }[r.when] ?? [0.68, 0.74];
@@ -310,6 +322,7 @@ export class Village {
     const heals = p === L.healer.id && g.healing;
     if (heals && L.feel(p, you) > -0.45) l.push(...heals.page(again));
     else l.push(...(g.healing?.offers(p, again) ?? []));
+    l.push(...(g.fields?.offers(trade, again) ?? []));
     if (st.bag.food >= 1)
       l.push({ act: [`Give something to eat (you have ${Math.floor(st.bag.food)})`, () => {
         st.bag.food--;

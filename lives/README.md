@@ -130,6 +130,14 @@ An ordinary community in which exceptional things matter, not a peaceful one (Re
 
 The sixth is the narrowest: 20 worlds alone may fall below half, because one crooked town has many quarrels.
 
+## Where the dead go
+
+`graves.js`, only where `L.graves.begin({ town: [x, z], village: [x, z] })` was called, after `faith.begin`. Everybody who dies is given a plot, and `yard(place)` says who lies
+where, who visits today (`today.visits`), who comes to a burial (`today.burial`) and to the church (`today.service`, every eighth day). Only today and the last visit to each
+grave are kept, so that it stays small. The church: `church` is `{ belief, sign, by, day, done, cared, empty }`; `cared` rises while six or more come and falls while they do not.
+In 12 villages over 8 years four churches changed hands or fell empty and two were built in Ashcote. `node lives/tools/faiths.mjs 1 40 8` runs with it: groups 1.8 a village
+(1.6 without), none in 5 of 40 (6 without), so an old custom does not crowd out the new ones.
+
 ## Somebody who heals
 
 `healer.js`, only where `L.healer.begin([x, z])` was called (the game does; the sixty were measured without it). When there is no healer, somebody who is free to go and has

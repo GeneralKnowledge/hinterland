@@ -5,7 +5,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
 const only = process.argv.slice(2),
-  { LOOK, SIZE = '844x390' } = process.env,
+  { LOOK, SIZE = '844x390', CITY = '0' } = process.env, // CITY=1: the street in Hartholm
   [width, height] = SIZE.split('x').map(Number),
   s = await serve(path.resolve(import.meta.dirname, '../..')),
   b = await browser();
@@ -24,10 +24,11 @@ await p.goto(s.url + 'hinterland/index.html');
 await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
   timeout: 90000,
 });
-await p.evaluate(() => {
+await p.evaluate(n => {
   document.getElementById('title').hidden = true;
-  window.C = game.cities[0];
+  window.C = game.cities[+n];
   window.L = C.street;
+  window.A = L.span[0];
   window.run = (n, dt = 1 / 30) => {
     for (let i = 0; i < n; i++) game.update(dt);
   };
@@ -44,13 +45,14 @@ await p.evaluate(() => {
       st.T = T;
     }
     game.set({ x, z, yaw: Math.atan2(x - tx, z - tz), pitch: up });
+    while (!C.built) C.tend(0, true);
     game.shell.play();
     game.weather.next = 1e9;
     st.hp = 1;
     game.tend(0, true);
     run(40);
   };
-});
+}, CITY);
 const look = async name => {
     if (!LOOK) return;
     await p.evaluate(() => {
@@ -63,7 +65,7 @@ const look = async name => {
 
 async function walk() {
   const r = await p.evaluate(() => {
-    go(186, 0.1, 186, 0.4, 0.5);
+    go(186, A + 0.1, 186, A + 0.4, 0.5);
     const S = L.street,
       faults = [],
       acts = {},
@@ -92,7 +94,7 @@ async function walk() {
           for (const t of C.around(o.x, o.z, 0.1))
             for (const h of t.solids) {
               const c = Math.cos(t.d.yaw), k = Math.sin(t.d.yaw), x = o.x - t.d.x, z = o.z - t.d.z, u = x * c - z * k, v = x * k + z * c; // prettier-ignore
-              if (h.lo[1] < 1 && h.hi[1] > 0.8 && u > h.lo[0] + 0.2 && u < h.hi[0] - 0.2 && v > h.lo[2] + 0.2 && v < h.hi[2] - 0.2) faults.push(`${m.p.name} (${o.act ?? 'walking'}, r ${o.r.toFixed(1)}) in a wall at ${S.s.u.toFixed(3)}`); // prettier-ignore
+              if (h.lo[1] < 1 && h.hi[1] > 0.8 && (h.planes ?? []).every(q => q[0] * u + q[1] + q[2] * v < q[3] - 0.15) && u > h.lo[0] + 0.2 && u < h.hi[0] - 0.2 && v > h.lo[2] + 0.2 && v < h.hi[2] - 0.2) faults.push(`${m.p.name} (${o.act ?? 'walking'}, r ${o.r.toFixed(1)}) in a wall at ${S.s.u.toFixed(3)}`); // prettier-ignore
             }
       }
       for (const id of last.keys()) if (!S.s.people[id]) last.delete(id);
@@ -118,7 +120,7 @@ async function walk() {
   );
 }
 async function day() {
-  console.log(await p.evaluate(() => (go(186, 0.1, 186, 0.4, 0.05), L.said.list().join('\n'))));
+  console.log(await p.evaluate(() => (go(186, A + 0.1, 186, A + 0.4, 0.05), L.said.list().join('\n'))));
   for (const [name, u, f] of [
     ['1-oven', 0.09, 'oven'],
     ['2-slops', 0.142, 'mid'],
@@ -136,7 +138,7 @@ async function day() {
           b = S.baker,
           [br, ba] = S.front(b, 5.2, 1.9);
         if (f === 'oven') go(br + (br > 186 ? -1 : 1), ba - 0.035, ...S.front(b, 0.4, 1.6), u, 0.02);
-        if (f === 'mid') go(187.4, 0.12, 186, 0.4, u, 0.0);
+        if (f === 'mid') go(187.4, A + 0.12, 186, A + 0.4, u, 0.0);
         const find = ok => {
           for (let i = 0; i < 80; i++) {
             const e = L.walk.find(e => e.m && !e.o.hid && ok(e));
@@ -145,7 +147,7 @@ async function day() {
           }
         };
         if (!['oven', 'mid'].includes(f)) {
-          go(186, 0.3, 186, 0.4, u);
+          go(186, A + 0.3, 186, A + 0.4, u);
           const e = find({ porter: e => e.load && e.o.go && e.o.r > 181, beggar: e => e.m.rank === 'doorless' && e.o.more?.begs && !e.o.go, lord: e => e.m.rank === 'seat' && e.o.r > 180, watch: e => e.o.more?.light && e.o.go }[f]); // prettier-ignore
           if (!e) return { none: f };
           const y = e.o.yaw,
@@ -184,6 +186,7 @@ async function hands() {
       ok = (v, t) => out.push([!!v, t]);
     game.st.bag.coin = 9;
     game.st.bag.food = 0;
+    go(186, A + 0.1, 186, A + 0.4, 0.13);
     const b = S().baker;
     go(...S().front(b, 2.3, 1.9), ...S().front(b, 0, 1.9), 0.16);
     const n = S().s.shop.loaves;
@@ -195,7 +198,7 @@ async function hands() {
     const h = S().houses.find(h => h.home === null);
     if (h) {
       const m = L.members.find(m => m.id === h.folk[0]);
-      go(186, 0.3, 186, 0.4, 0.4);
+      go(186, A + 0.3, 186, A + 0.4, 0.4);
       const e = L.walk.find(e => e.m === m);
       game.set({ x: e.o.x + 1, z: e.o.z });
       run(2);
@@ -222,7 +225,7 @@ async function hands() {
         `handed over and paid (${sacks} sacks, then ${S().s.shop.sacks})`,
       );
     }
-    go(186, 0.3, 186, 0.4, 0.2);
+    go(186, A + 0.3, 186, A + 0.4, 0.2);
     let e;
     for (let i = 0; i < 600 && !e; i++) {
       run(5, 0.2);
@@ -240,7 +243,7 @@ async function hands() {
     L.tend(true);
     const kept = JSON.stringify(S().s);
     const all = game.worlds();
-    L.load(JSON.parse(JSON.stringify(all.cities[0])).street);
+    L.load(JSON.parse(JSON.stringify(all.cities[game.cities.indexOf(C)])).street);
     L.tend(true);
     ok(JSON.stringify(S().s) === kept, `saved and taken up again (${Math.round(kept.length / 1000)} KB)`);
     return out;

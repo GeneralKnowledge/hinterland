@@ -51,6 +51,7 @@ export function saving(g) {
     g.creed.was = g.creed.draft = g.creed.omen = g.creed.then = null;
     g.creed.offers = {};
     g.following.clear();
+    g.churchyard.clear();
     g.traps.clear();
     vale.load(l.verdure);
     if (!vale.world) vale.begin(seed);
@@ -58,6 +59,7 @@ export function saving(g) {
     standing.begin();
     ledger.take(st.book);
     roads.begin(st.seed, l.roads);
+    g.fields.begin();
     g.farms.begin(st.seed, l.farms);
     craft.begin();
     hush();

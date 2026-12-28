@@ -25,13 +25,14 @@ import { waysNear } from 'ashlar/js/land.js';
 import { sample, out, water, linkWays, home } from './map.js';
 import { tidy } from './steading.js';
 import { ground as cover } from './shade.js';
-import { forest, growing } from './grows.js';
-import { loneNear } from './lone.js';
+import { forest, growing, floorOf } from './grows.js';
+import { loneNear, hallowed } from './lone.js';
 import * as atlas from './atlas.js';
 import { Air } from './air.js';
 import { POWERS } from './powers.js';
 import { Craft } from './craft.js';
 import { Traps } from './traps.js';
+import { Salvage } from './salvage.js';
 import { Errands } from './errands.js';
 import { Life } from './life.js';
 import { Cult } from './hollow/cult.js';
@@ -42,10 +43,13 @@ import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
 import { Smalls } from './wilds.js';
 import { Keeping } from './keeping.js';
+import { Haulage } from './haulage.js';
 import { Hives } from './bees.js';
 import { Healing } from './healer.js';
 import { Creed } from './creed.js';
 import { Following } from './following.js';
+import { Churchyard } from './churchyard.js';
+import { Fields } from './fields.js';
 import { walking } from './game/walking.js';
 import { taking } from './game/taking.js';
 import { beaten } from './game/beaten.js';
@@ -76,7 +80,7 @@ const stage = new Stage(document.getElementById('view'), {
     uniforms: {
       uPave: { value: CITIES.map(() => new Vector2()) },
       ...Ways.uniforms(),
-      ...greenery({ snow: 900 }),
+      ...greenery({ snow: 900, litter: true }),
     },
   }),
   { eye, U, sky } = stage;
@@ -87,7 +91,10 @@ const sound = new Sound(),
   prints = new Prints(stage),
   scatter = Object.assign(new Scatter(stage, sample, out), {
     bare: (x, z) =>
-      CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 268) || tidy(x, z) || loneNear(x, z, 10).length > 0,
+      CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 268) ||
+      tidy(x, z) ||
+      loneNear(x, z, 10).length > 0 ||
+      hallowed(x, z),
   }),
   plants = growing(stage),
   grove = forest(stage, FAR[0]),
@@ -97,6 +104,11 @@ const sound = new Sound(),
     return w[ERG] > 0.99 || w[VERDURE] > 0.99 ? l : w[ASHLAR] > 0 ? waysNear(x, z, r).concat(l) : l;
   });
 stage.moves ??= new Moves();
+// Everybody has clothes of their own (base/clothes.js), light ones where the sun is strong.
+stage.clothes = (p, { x, z }) => {
+  const w = shares(x, z);
+  return { warm: w[ERG] + 0.7 * w[ASHLAR] - 0.35 * w[WEALD] };
+};
 const one = new Traveller(stage),
   camera = new Follow(eye);
 stage.body = one.mesh;
@@ -152,19 +164,25 @@ const g = {
 // ------------------------------------------------------------------ the parts, in the order they need each other
 join(g, country(g));
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
+join(g, { under: floorOf(g, g.woods.things) }); // what lies on the forest floor
 join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
 join(g, { following: new Following(g) }); // who goes with the traveller
 join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
+join(g, { churchyard: new Churchyard(g) }); // where Birchholt and Ashcote bury their dead
+join(g, { fields: new Fields(g) }); // where people have fought
 g.standing.mood = (a, b) => {
   const { trade } = g.roads,
     S = trade?.s.sides;
   return S?.[a] && S[b] ? (trade.atWar(a, b) ? -0.75 : Math.min(0, S[a].regard[b] * 0.4)) : 0;
 };
+join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by the road
 join(g, { craft: new Craft(g) });
 join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
 join(g, { errands: new Errands(g) });
+// Whoever stands somewhere for a reason of their own speaks of that.
+g.roads.keeper = (o, n) => g.salvage.says(o, n) ?? g.errands.says(o, n) ?? g.craft.says(o, n);
 join(g, beaten(g));
 join(g, { cult: new Cult(g) });
 join(g, walking(g));
@@ -176,6 +194,7 @@ join(g, { places: stops(g) });
 join(g, menu(g));
 join(g, having(g));
 join(g, { inn: inn(g), stables: { pens: () => g.cities.flatMap(c => c.places.pens()) } }); // the stalls are filled by whoever keeps the animals
+join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the cities
 join(g, pages(g));
 join(g, { life: new Life(g) });
 join(g, { wild: new Wild(g) });

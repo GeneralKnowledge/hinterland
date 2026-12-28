@@ -8,7 +8,8 @@ import { Book } from '../../record/book.js';
 import { Lives, YEAR } from '../days.js';
 import { live } from '../tools/faiths.mjs';
 
-const MANY = Array.from({ length: 12 }, (_, i) => live(i + 1, 6)),
+// Worlds 5 to 16: a preacher finds people in about one world of eight, and there has to be one of those among them.
+const MANY = Array.from({ length: 12 }, (_, i) => live(i + 5, 6)),
   events = (L, ...kinds) => L.b.w.events.filter(e => kinds.includes(e.kind) && e.day > 0),
   adds = L => {
     const s = L.rest.sums;

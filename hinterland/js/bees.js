@@ -108,6 +108,7 @@ export class Hives extends Bees {
     return l;
   }
   keeps(key, h) {
+    if (h.pen) return false;
     const l = shares(h.x, h.z);
     return l[ERG] + l[ASHLAR] < 0.4 && (own(key + ' hives') < 0.34 || key === ASHCOTE);
   }

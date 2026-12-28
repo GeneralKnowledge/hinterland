@@ -7,7 +7,7 @@ import { Book } from '../../record/book.js';
 import { Lives, YEAR } from '../days.js';
 const { found } = await import('hinterland/js/village/found.js');
 
-export function live(seed, years, faith = true, look = null) {
+export function live(seed, years, faith = true, look = null, graves = faith) {
   const o = found({
       seed,
       town: { name: 'Birchholt', at: [0, 0] },
@@ -23,6 +23,7 @@ export function live(seed, years, faith = true, look = null) {
     L.omens.begin();
     L.company.begin();
   }
+  if (graves) L.graves.begin({ town: [80, 0], village: [980, 0] });
   for (let i = 0; i < years * YEAR; i++) {
     L.step();
     look?.(L);

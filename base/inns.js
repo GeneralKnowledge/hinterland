@@ -50,9 +50,9 @@ export class Inn {
     w.store.coin += n;
     w.took[of] = (w.took[of] ?? 0) + n;
   }
-  // ---- beds. Tonight's are counted from noon on.
+  // ---- beds. A new night is counted from a while after sunrise: whoever pays in the morning pays for the evening.
   get #beds() {
-    const day = Math.floor(this.trade.day + 0.5);
+    const day = Math.floor(this.trade.day + 0.8);
     if (this.w.beds?.day !== day) this.w.beds = { day, fine: 0, bed: 0, barn: 0, shed: 0 };
     return this.w.beds;
   }
@@ -115,6 +115,10 @@ export class Inn {
       if (S.grain < 0.8 && S.coin > 25) {
         S.grain += 1.6;
         S.coin -= 6;
+      }
+      if (S.food < 0.6 && S.coin > 25) {
+        S.food += 1.2;
+        S.coin -= 5;
       }
       return;
     }

@@ -80,6 +80,17 @@ export function pitched(b, W, D, y, rise, k, mat = DAUB) {
   b.block(0, y + rise + th - 0.12, 0, W + 0.8, 0.18, 0.36, { mat: 6, ...no, big: true });
 }
 
+// The same where it seldom rains: beams, a flat roof of earth, and a low wall round it.
+export function flat(b, W, D, y, k, mat = DAUB) {
+  b.block(0, y, 0, W + 0.2, 0.24, D + 0.3, { mat, seed: q(k, 40) });
+  for (const e of [-1, 1]) {
+    b.block(0, y + 0.22, e * (D / 2), W + 0.2, 0.42 + 0.1 * q(k, 41 + e), 0.3, { mat, ...no, big: true, seed: q(k, 43 + e) }); // prettier-ignore
+    b.block(e * (W / 2), y + 0.22, 0, 0.3, 0.4 + 0.1 * q(k, 45 + e), D, { mat, ...no, big: true, seed: q(k, 47 + e) }); // prettier-ignore
+  }
+  for (let i = 0; i < Math.round(W / 1.3); i++)
+    b.block(-W / 2 + 0.7 + 1.3 * i + 0.3 * (q(k, 50 + i) - 0.5), y - 0.16, -D / 2 - 0.3, 0.13, 0.14, 0.7, { ...w, seed: q(k, 70 + i) }); // prettier-ignore
+}
+
 // ------------------------------------------------------------------ the tavern: one big room below, beds for guests above
 const TAVERN = { W: 14, D: 9, H: 3.25, door: -1.6 };
 const TABLES = [

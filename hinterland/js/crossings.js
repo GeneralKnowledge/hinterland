@@ -93,6 +93,7 @@ export function settle(nodes, roads, ask) {
       name: NAMES[inns.length % NAMES.length],
       first: !inns.length,
       ...best,
+      hand: inns.length % 2 ? -1 : 1, // no two of them are built the same way round
       yaw: Math.atan2(best.x - fx, best.z - fz), // its open side towards the fork
       gate: [fx, fz],
       k: hash(Math.round(best.x), Math.round(best.z), 1981),

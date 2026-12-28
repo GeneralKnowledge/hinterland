@@ -14,7 +14,7 @@ import { hash } from 'base/random.js';
 import { Places } from './places.js';
 import { arm } from './wares.js';
 import { inns } from './crossings.js';
-import { sample } from './map.js';
+import { sample, out } from './map.js';
 
 const SEEN = 480,
   FOLK = 170, // from how far one sees who is about
@@ -111,6 +111,8 @@ class Lodge extends Places {
       },
       onNews: (...a) => g.hint(...a),
     });
+    sample(at.x, at.z);
+    this.sand = out.hue < -0.6; // where it never rains nobody thatches
     Object.assign(this, { side, at, drawn: {}, on: new Map(), t: 0 });
     for (const p of this.all) p.d = { ...p.spot, yaw: p.yaw };
   }
@@ -127,12 +129,12 @@ class Lodge extends Places {
         ],
         i,
       ) => {
-        const [X, Z] = turned(at, x, z);
+        const [X, Z] = turned(at, at.hand * x, z);
         return {
           kind,
           P,
           k: hash(i, Math.floor(at.k * 1e4), 1985),
-          yaw: at.yaw + a,
+          yaw: at.yaw + at.hand * a,
           spot: { x: X, y: at.y, z: Z },
         };
       },
@@ -146,12 +148,16 @@ class Lodge extends Places {
   get title() {
     return this.at.name;
   }
+  // Out of the plan of base/innyard.js, which this one may have the other way round.
   to(x, z) {
-    return turned(this.at, x, z);
+    return turned(this.at, this.at.hand * x, z);
   }
   // For places.js, whose spots are a place's own: here they become places in the world.
   polar(p, x, z) {
     return this.world(p, x, z);
+  }
+  get dead() {
+    return !this.works;
   }
   state(p) {
     const { w } = this.works,
@@ -190,7 +196,7 @@ class Lodge extends Places {
         const b = new Mason(p.k),
           { W, D } = p.P;
         crooked(b, { seed: p.k, years: 1.1 - 0.4 * kept, means: 0.2 + 0.4 * kept, W, D, H: 2.7, top: 6 }, q =>
-          p.P.shell(q, { gable: true, k: p.k, kept, cloth: 3 }),
+          p.P.shell(q, { gable: !this.sand, k: p.k, kept, cloth: this.sand ? 6 : 3 }),
         );
         if (dead)
           for (const [x, z, wide] of [
@@ -210,7 +216,14 @@ class Lodge extends Places {
         c = Math.cos(at.yaw),
         s = Math.sin(at.yaw),
         arms = this.side.leaves(at).map(([x, z]) => [x * c - z * s, x * s + z * c]);
-      yard(b, { g: (x, z) => sample(...turned(at, x, z)) - at.y, k: at.k, kept, roads: arms, dead });
+      yard(b, {
+        g: (x, z) => sample(...turned(at, x, z)) - at.y,
+        k: at.k,
+        hand: at.hand,
+        kept,
+        roads: arms,
+        dead,
+      });
       edge.homes.thing(id, { x: at.x, y: at.y, z: at.z, yaw: at.yaw }, b, { reach: 32 });
     });
   }
@@ -266,7 +279,7 @@ class Lodge extends Places {
           key: `${q.x} ${q.z}`,
           x,
           z,
-          yaw: this.at.yaw + q.yaw,
+          yaw: this.at.yaw + this.at.hand * q.yaw,
           act: q.act,
           high: q.high,
           seat: q.seat,
@@ -411,11 +424,11 @@ class Lodge extends Places {
       [x, z] = this.to(C[0], C[1]),
       put = (u, v, yaw, o) => {
         const [X, Z] = this.to(u, v);
-        return { x: X, z: Z, yaw: this.at.yaw + yaw, gear: GEAR.none, ...o };
+        return { x: X, z: Z, yaw: this.at.yaw + this.at.hand * yaw, gear: GEAR.none, ...o };
       },
       [fx, fz] = spots.fire;
     return {
-      cart: { x, z, yaw: this.at.yaw + C[2], still: true },
+      cart: { x, z, yaw: this.at.yaw + this.at.hand * C[2], still: true },
       men: p.men.map((m, i) => {
         const k = from + i;
         if (h > SHUT || h < MORNING) return null; // asleep, wherever they have paid for
@@ -492,7 +505,7 @@ class Lodge extends Places {
       S = w.store,
       { bag, kit } = st,
       l = [],
-      day = Math.floor(this.city.now + 0.5),
+      day = Math.floor(this.city.now + 0.8),
       sell = (label, coin, small, give) => {
         if (bag.coin < coin) return l.push({ text: label, small: `${coin} coin. ${small}` });
         l.push({
@@ -656,7 +669,7 @@ class Lodge extends Places {
         g.hint(this.#whet(st), 6);
       });
     // the bed one has paid for
-    const mine = w.you?.bed && w.you.day === Math.floor(now + 0.5) ? w.you.bed : null;
+    const mine = w.you?.bed && w.you.day === Math.floor(now + 0.8) ? w.you.bed : null;
     if (mine && (h > 0.4 || h < MORNING)) {
       const [x, z] = { fine: at('rooms', -3.6, 0.4), bed: at('rooms', 0.4, 0.4), barn: at('barn', -2.6, 0.6), shed: at('barn', -3.4, 5.6) }[mine]; // prettier-ignore
       near(x, z, 2.6, 'Lie down', () => this.#night(st, mine));
@@ -799,7 +812,7 @@ export class Wayside {
         o.look = 0.12;
         o.draw();
       }
-      if (o.works && d < 110) o.update(dt, now, st, playing);
+      if (d < 110) o.update(dt, now, st, playing);
     }
   }
   show(add, day) {

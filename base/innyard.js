@@ -3,10 +3,10 @@
 // one thing more: state(w) says what of the inn's own numbers can be seen inside, and is what fit() is given.
 import { STONE, DAUB, WOOD, IRON, OLD, THATCH, BURNT, EARTH, GLOW } from './homes.js';
 import * as F from './furniture.js';
-import { wall, hatch, frame, pitched, tavern, stable } from './hall.js';
+import { wall, hatch, frame, pitched, flat, tavern, stable } from './hall.js';
 import { rug, hanging } from './homely.js';
 import { signpost } from './oldways.js';
-import { stacked } from './goods.js';
+import { stacked, wheel } from './goods.js';
 import { fence, heap } from './handmade.js';
 import { hash } from './random.js';
 
@@ -48,7 +48,7 @@ export const rooms = {
       },
     };
   },
-  shell(b, { k = 0.4, kept = 1 } = {}) {
+  shell(b, { gable = true, k = 0.4, kept = 1 } = {}) {
     const { W, D, H } = ROOMS,
       f = -D / 2,
       th = 0.26,
@@ -100,7 +100,8 @@ export const rooms = {
       A = [[-X, 2.2, g - 0.3], [X, 2.2, g - 0.3], [X, 2.78, f + 0.1], [-X, 2.78, f + 0.1]]; // prettier-ignore
     b.hex([...A, ...A.map(p => [p[0], p[1] + 0.26, p[2]])], { mat: THATCH, seed: q(k, 78) });
     b.block(0, H, 0, W, 0.08, D, { mat: WOOD, seed: q(k, 77) });
-    pitched(b, W, D, H + 0.06, 2.5, k);
+    if (gable) pitched(b, W, D, H + 0.06, 2.5, k);
+    else flat(b, W, D, H + 0.06, k);
     b.block(-W / 2 + 0.55, H, 0.5, 0.85, 3.6, 0.8, { mat: STONE, ...no, big: true });
   },
   fit(b, { k = 0.4, lit = true, fine = true, full = 0, rich = 2 } = {}) {
@@ -155,15 +156,39 @@ export const rooms = {
     F.pegs(at(4.1, D / 2 - 0.3), 0.8, k + 0.8);
   },
 };
-// Somebody under a blanket: a back, and feet that stick up.
+// Somebody under a blanket, lying on one side: a shoulder, a hip, feet, and the back of a head at the far end.
 function sleeper(b, dye, k) {
-  b.block(0, 0, -0.15, 0.5, 0.2, 1.25, { ...rag(dye), tx: 0.6, tz: 0.85, seed: q(k, 1), yaw: 0.06 });
-  b.block(0.02, 0, 0.35, 0.56, 0.24, 0.6, { ...rag(dye), tx: 0.6, tz: 0.6, seed: q(k, 2) });
-  b.block(0.02, 0.06, 0.78, 0.2, 0.19, 0.22, {
-    ...rag([8, 10, 12][Math.floor(3 * q(k, 3))]),
-    tx: 0.7,
-    tz: 0.7,
-  });
+  const n = 16,
+    side = q(k, 5) < 0.5 ? -1 : 1,
+    knees = 0.1 + 0.16 * q(k, 6),
+    tall = z => 0.12 + 0.2 * Math.exp(-(((z - 0.42) / 0.22) ** 2)) + 0.15 * Math.exp(-(((z + 0.05) / 0.25) ** 2)) + 0.03 * Math.exp(-(((z + 0.72) / 0.12) ** 2)), // prettier-ignore
+    row = (r, y) =>
+      Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * 2 * PI,
+          z = -0.12 + Math.sin(a) * 0.76 * (r && 0.4 + 0.6 * r) * (0.94 + 0.12 * q(k, 10 + i)),
+          bend = side * knees * Math.exp(-(((z + 0.25) / 0.3) ** 2));
+        return [Math.cos(a) * 0.36 * r * (0.88 + 0.24 * q(k, 30 + i)) + bend, y * tall(z), z];
+      });
+  b.loft([row(1, 0), row(0.9, 0.45), row(0.62, 0.9), row(0.28, 1.05), row(0, 1.08)], { ...rag(dye), seed: q(k, 1) }); // prettier-ignore
+  const ball = (r, y) =>
+    Array.from({ length: 10 }, (_, i) => {
+      const a = (i / 10) * 2 * PI;
+      return [side * 0.05 + Math.cos(a) * r * 0.95, y, 0.74 + Math.sin(a) * r * 1.15];
+    });
+  b.loft([ball(0.07, 0), ball(0.105, 0.06), ball(0.105, 0.13), ball(0.07, 0.19), ball(0, 0.215)], { ...rag([8, 10, 12][Math.floor(3 * q(k, 3))]), seed: q(k, 2) }); // prettier-ignore
+}
+// A blanket that somebody has left there as it fell.
+function blanket(b, dye, k) {
+  const row = (r, y) =>
+    Array.from({ length: 14 }, (_, i) => {
+      const a = (i / 14) * 2 * PI,
+        f =
+          r *
+          (0.72 + 0.28 * q(k, 10 + i)) *
+          (Math.abs(Math.cos(a)) ** 5 + Math.abs(Math.sin(a)) ** 5) ** -0.2;
+      return [Math.cos(a) * f * 0.36, y * (r ? 0.4 + 1.2 * q(k, 30 + i) : 1), Math.sin(a) * f * 0.6];
+    });
+  b.loft([row(1, 0), row(0.93, 0.03), row(0.55, 0.055), row(0, 0.05)], { ...rag(dye), above: true, seed: q(k, 1) }); // prettier-ignore
 }
 
 // ------------------------------------------------------------------ the barn: brewing at one end, straw for whoever has a coin or two at the other
@@ -191,7 +216,7 @@ export const barn = {
       },
     };
   },
-  shell(b, { k = 0.7 } = {}) {
+  shell(b, { gable = true, k = 0.7 } = {}) {
     const { W, D, H } = BARN,
       f = -D / 2,
       th = 0.2,
@@ -218,7 +243,8 @@ export const barn = {
     }
     for (let i = 0; i < 6; i++) b.block(-W / 2 + ((i + 0.5) * W) / 6, H - 0.1, 0, 0.18, 0.2, D - 0.2, { ...w, seed: q(k, 50 + i) }); // prettier-ignore
     b.block(-0.45, 0, -0.2, 0.2, H, 0.2, { mat: WOOD, seed: q(k, 57) });
-    pitched(b, W, D, H, 3.1, k, WOOD);
+    if (gable) pitched(b, W, D, H, 3.1, k, WOOD);
+    else flat(b, W, D, H, k);
     // the lean-to behind, open to the weather on one side, next to where the stable is mucked out to
     const z = -f + 1.15;
     for (const x of [-5.9, -3.4, -1])
@@ -226,7 +252,8 @@ export const barn = {
     const A = [[-6.3, 1.5, z + 1.2], [-0.6, 1.42, z + 1.2], [-0.6, 2.2, -f], [-6.3, 2.25, -f]]; // prettier-ignore
     b.hex([...A, ...A.map(p => [p[0], p[1] + 0.07, p[2]])], { mat: WOOD, seed: q(k, 65) });
     F.straw(put(b, -3.6, 0, z), 4.6, 1.5, k);
-    for (let i = 0; i < 3; i++) b.block(-5.2 + i * 1.6, 0.05, z, 0.62, 0.05, 1.3, { ...rag([8, 10, 11][i]), yaw: 0.1 * i, seed: q(k, 66 + i) }); // prettier-ignore
+    for (let i = 0; i < 3; i++)
+      blanket(put(b, -5.2 + i * 1.6, 0.06, z, 0.5 * (q(k, 66 + i) - 0.5)), [8, 10, 11][i], k + 0.1 * i);
     heap(b, 1.6, 0, z + 0.9, 1.4, 0.75, k, { mat: EARTH });
     F.fork(put(b, 2.6, 0, z + 0.4, 0.4));
   },
@@ -238,8 +265,9 @@ export const barn = {
     F.straw(at(-3.6, 1.55), 6, 4.7, k);
     STRAW.forEach((o, i) => {
       const dye = [8, 10, 11, 6, 9][i % 5];
-      if (i < full) sleeper(at(o.x, o.z - (o.yaw ? 0.1 : -0.1), o.yaw + 0.25 * (q(k, 71 + i) - 0.5), 0.09), dye, k + i);
-      else if (q(k, 80 + i) < 0.6) b.block(o.x, 0.09, o.z, 0.6, 0.06, 0.9, { ...rag(dye), yaw: 0.6 * (q(k, 90 + i) - 0.5), tx: 0.9 }); // prettier-ignore
+      if (i < full)
+        sleeper(at(o.x, o.z - (o.yaw ? 0.1 : -0.1), o.yaw + 0.25 * (q(k, 71 + i) - 0.5), 0.09), dye, k + i);
+      else if (q(k, 80 + i) < 0.6) blanket(at(o.x, o.z, 0.9 * (q(k, 90 + i) - 0.5), 0.09), dye, k + i);
       if (i % 3 === 0) F.sack(at(o.x + 0.5, o.z + (o.yaw ? -0.9 : 0.85), i));
     });
     // the mash tun, with its paddle; the copper on its hearth; the trough where it cools
@@ -296,9 +324,10 @@ export const spots = {
   at: WELL,
   gate: [0, -20],
 };
-// g(x, z): how high the ground is there; roads: which way each road leaves, for the boards on the post; dead: nobody lives there any more.
-export function yard(b, { g = () => 0, k = 0.5, kept = 1, roads = [], dead = false }) {
-  const at = (x, z, yaw = 0) => put(b, x, g(x, z), z, yaw);
+// g(x, z): how high the ground is there; roads: which way each road leaves, for the boards on the post; hand: -1 for all of it the other way round; dead: nobody lives there any more.
+export function yard(b, { g = () => 0, k = 0.5, kept = 1, roads = [], hand = 1, dead = false }) {
+  const at = (x, z, yaw = 0) => put(b, hand * x, g(hand * x, z), z, hand * yaw),
+    line = l => l.map(([x, z]) => [hand * x, z]);
   // the well, under a little roof
   const W = at(...WELL);
   drum(W, [0, -0.3, 0], [0, 0.78, 0], 0.72, { mat: STONE, course: 0.24, seed: q(k, 1) }, 12);
@@ -336,25 +365,44 @@ export function yard(b, { g = () => 0, k = 0.5, kept = 1, roads = [], dead = fal
   signpost(at(...POST), k, roads);
   // a fence behind it all and beside the gate, mended with whatever there was
   const how = { seed: k, years: 1 - 0.6 * kept, means: 0.35, solid: true };
-  fence(b, [[-22.5, 20.2], [-10, 21.6], [2, 20.8], [12, 20.6], [19, 16], [22.3, 9.6]], g, how); // prettier-ignore
+  fence(b, line([[-22.5, 20.2], [-10, 21.6], [2, 20.8], [12, 20.6], [19, 16], [22.3, 9.6]]), g, how); // prettier-ignore
   fence(
     b,
-    [
+    line([
       [-21.6, -11.5],
       [-14, -16],
       [-5.2, -17.4],
-    ],
+    ]),
     g,
     { ...how, seed: k * 0.7 },
   );
   fence(
     b,
-    [
+    line([
       [5.2, -17.4],
       [13, -15.6],
       [20.8, -9.5],
-    ],
+    ]),
     g,
     { ...how, seed: k * 0.4 },
   );
+  // and what has been put down somewhere and stayed there: never the same things, nor in the same places
+  const PLACE = [[-9.2, 9.3], [9.6, 7.4], [11.4, -4.6], [-10.4, 2.6], [10.6, 5.2], [-10.2, -5.0], [-5.8, 7.6], [9.0, 13.6]], // prettier-ignore
+    THING = [
+      o => F.casks(o, 1, k, 1),
+      o => F.sack(o),
+      o => wheel(put(o, 0, 0.5, 0), 0.5, 0.25, 0.3),
+      o => F.trough(o, 1.1, k),
+      o => F.hayheap(o, k, 0.7, 0.7),
+      o => stacked(o, 1.1, 0.5),
+      o => F.bucket(o),
+      o => heap(o, 0, 0, 0, 0.8, 0.35, k),
+    ],
+    from = Math.floor(8 * q(k, 200));
+  PLACE.forEach(([x, z], i) => {
+    if (q(k, 210 + i) < 0.4) return;
+    THING[(from + i * 3) % 8](
+      at(x + 0.8 * (q(k, 220 + i) - 0.5), z + 0.8 * (q(k, 230 + i) - 0.5), 6.3 * q(k, 240 + i)),
+    );
+  });
 }

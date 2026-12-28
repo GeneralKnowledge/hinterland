@@ -449,7 +449,7 @@ export class Mason {
     return this;
   }
   // A round thing with no edges on it, like a haystack: rows of points from the foot up, each row going round the same way and the last joining the first.
-  // above: it is low and seen from above, so its pattern lies flat on it instead of going round.
+  // above: it is low and seen from above, so its pattern lies flat on it instead of going round. A last row that is all one point closes it smoothly.
   loft(rows, { mat = PALE, course = 0, seed = this.r(), above = false } = {}) {
     const { bent } = this,
       n = rows[0].length,
@@ -471,6 +471,12 @@ export class Mason {
         return [P(j, i), q.map(k => k / l), above ? [P(j, i)[0], P(j, i)[2], 90, 90] : [u, v, 90, 90]];
       });
     });
+    // a last row drawn together in one point looks the way those round it do, on the whole
+    if (Math.hypot(...way(at.at(-1)[0], at.at(-1)[n >> 1])) < 1e-6 && at.length > 1) {
+      const m = [0, 1, 2].map(k => all.at(-2).reduce((v, q, i) => v + (i ? q[1][k] : 0), 0)),
+        l = Math.hypot(...m) || 1;
+      for (const q of all.at(-1)) q[1] = m.map(k => k / l);
+    }
     for (let j = 1; j < all.length; j++)
       for (let i = 0; i < n; i++) {
         const [a, b, c, d] = [all[j - 1][i], all[j - 1][i + 1], all[j][i + 1], all[j][i]];

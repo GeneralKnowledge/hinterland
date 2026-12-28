@@ -51,6 +51,7 @@ const WHY = {
   beer: () => ['What did you say about my mother?', 'I have never met your mother!'],
 };
 
+const NOTHING = { wood: 0, kept: 0, casks: 0, grain: 0, brew: 0, hay: 0, coin: 0, beds: { bed: 0, barn: 0 } };
 export class Places {
   constructor(city) {
     this.city = city;
@@ -65,7 +66,7 @@ export class Places {
         kind,
         P,
         ...q,
-        k: hash(i, city.kind.look, 971),
+        k: hash(i, this.city.kind.look, 971),
         yaw: Math.PI / 2 - q.a + q.turn,
       };
     });
@@ -314,11 +315,15 @@ export class Places {
   }
   #sign(p, W) {
     const S = W?.store;
-    if (!S) return 'x';
+    if (this.dead || !S) return 'x';
     if (p.P.state) return JSON.stringify(this.state(p));
     if (p.kind === 'tavern') return [S.tavern.wood > 0, Math.min(4, Math.ceil(S.tavern.casks))].join();
     if (p.kind === 'smithy') return [W.hot, Math.round(S.smithy.iron), ...this.#shelf(S)].join();
     return Math.round(S.stable.hay / 3) + '';
+  }
+  // Nobody lives here any more: cold hearths, bare shelves, no lamp.
+  get dead() {
+    return false;
   }
   // For houses that say themselves what can be seen in them: out of what the works have.
   state(p) {
@@ -337,7 +342,16 @@ export class Places {
         smithy: () => ({ lit: W.hot, iron: Math.min(16, Math.round(S.smithy.iron)), has: this.#shelf(S) }),
         stable: () => ({ hay: Math.min(1.2, S.stable.hay / 12) }),
       }[p.kind];
-    rough(b, p.k, q => p.P.fit(q, { k: p.k, ...(!S ? {} : p.P.state ? this.state(p) : o()) }), 0.009); // nobody here owns a straight stool
+    rough(
+      b,
+      p.k,
+      q =>
+        p.P.fit(q, {
+          k: p.k,
+          ...(this.dead ? p.P.state(NOTHING) : !S ? {} : p.P.state ? this.state(p) : o()),
+        }),
+      0.009,
+    ); // nobody here owns a straight stool
     const m = new THREE.Mesh(b.geometry(), homes.mat),
       R = b.solids.reduce(
         (v, h) => Math.max(v, Math.hypot(Math.max(-h.lo[0], h.hi[0]), Math.max(-h.lo[2], h.hi[2]))),
@@ -377,11 +391,13 @@ export class Places {
       open = h < SHUT || h > 0.965;
     const warm =
         !!S && { tavern: S.tavern.wood > 0 && open, smithy: W.hot && h < 0.62, stable: false }[best?.kind],
-      lamps = {
-        tavern: [warm ? 1 : 0.15, ...(open ? [1, 1, 1] : [0, 0.4, 0])],
-        smithy: [warm ? 1 : 0.15, 1],
-        stable: [1, 1],
-      }[best?.kind];
+      lamps = this.dead
+        ? best?.plan.lamps.map(() => 0)
+        : {
+            tavern: [warm ? 1 : 0.15, ...(open ? [1, 1, 1] : [0, 0.4, 0])],
+            smithy: [warm ? 1 : 0.15, 1],
+            stable: [1, 1],
+          }[best?.kind];
     lightHall(stage, this, best && { d: best.d, plan: best.plan, lamps });
     this.fire = warm ? best.plan.lamps[0] : null;
     if (W && best?.kind === 'tavern' && playing) this.#evening(dt, day, st, W);

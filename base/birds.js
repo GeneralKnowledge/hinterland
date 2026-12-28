@@ -2,6 +2,7 @@
 // Every bird keeps its distance, keeps with the others and keeps its line; the wings beat on the graphics card.
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-green.js';
+import { NEAR } from './kin.js';
 
 const LOOKS = { white: 0, dark: 1, bright: 2 };
 function body() {
@@ -188,6 +189,23 @@ export class Birds {
     if (Math.hypot(f.goal.x - h.x, f.goal.z - h.z) > h.r * 1.6) f.goal = { x: h.x, y: 0, z: h.z };
     f.hold = 5;
   }
+  // The nearest of its flock that are in the air: [{ d, o }].
+  #nearest(B, b) {
+    const L = (this.L ??= []);
+    L.length = 0;
+    for (const o of B) {
+      if (o === b || o.down) continue;
+      const d = (o.x - b.x) ** 2 + (o.y - b.y) ** 2 + (o.z - b.z) ** 2;
+      let i = L.length;
+      if (i === NEAR) {
+        if (d >= L[i - 1].d) continue;
+        i--;
+      }
+      for (; i > 0 && L[i - 1].d > d; i--) L[i] = L[i - 1];
+      L[i] = { d, o };
+    }
+    return L;
+  }
   // p: whoever they are wary of. busy 0..1: how lively it is out (rain and night keep them down).
   update(dt, p, busy = 1) {
     dt = Math.min(dt, 0.05);
@@ -233,31 +251,6 @@ export class Birds {
         f.goal.z = f.home.z + Math.sin(f.turn * 0.86) * r;
       }
       f.goal.y = this.ground(f.goal.x, f.goal.z) + f.high * (1 + 0.25 * Math.sin(f.turn * 1.7));
-      let cx = 0,
-        cy = 0,
-        cz = 0,
-        ax = 0,
-        ay = 0,
-        az = 0,
-        m = 0;
-      for (const b of B)
-        if (!b.down) {
-          cx += b.x;
-          cy += b.y;
-          cz += b.z;
-          ax += b.vx;
-          ay += b.vy;
-          az += b.vz;
-          m++;
-        }
-      if (m) {
-        cx /= m;
-        cy /= m;
-        cz /= m;
-        ax /= m;
-        ay /= m;
-        az /= m;
-      }
       for (let i = 0; i < B.length; i++) {
         const b = B[i];
         if (b.wait > 0 && (b.fold > 0.5 || f.mood !== 'land')) {
@@ -302,9 +295,28 @@ export class Birds {
             tx = (dx / d) * want;
             ty = (dy / d) * want;
             tz = (dz / d) * want;
-            tx += (cx - b.x) * 0.22 + (ax - b.vx) * 0.7;
-            ty += (cy - b.y) * 0.18 + (ay - b.vy) * 0.5;
-            tz += (cz - b.z) * 0.22 + (az - b.vz) * 0.7;
+            // It minds the seven nearest and nobody else, so that a flock stretches, folds and parts (see kin.js).
+            const N = this.#nearest(B, b);
+            if (N.length) {
+              let cx = 0,
+                cy = 0,
+                cz = 0,
+                ax = 0,
+                ay = 0,
+                az = 0;
+              for (const { o } of N) {
+                cx += o.x;
+                cy += o.y;
+                cz += o.z;
+                ax += o.vx;
+                ay += o.vy;
+                az += o.vz;
+              }
+              const m = 1 / N.length;
+              tx += (cx * m - b.x) * 0.22 + (ax * m - b.vx) * 0.7;
+              ty += (cy * m - b.y) * 0.18 + (ay * m - b.vy) * 0.5;
+              tz += (cz * m - b.z) * 0.22 + (az * m - b.vz) * 0.7;
+            }
             for (let j = 0; j < B.length; j++)
               if (j !== i) {
                 const o = B[j],

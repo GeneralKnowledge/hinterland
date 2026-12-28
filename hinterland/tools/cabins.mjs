@@ -1,4 +1,4 @@
-// Can somebody draw a cabin with a thumb, build it, live in it and find it again? node hinterland/tools/cabins.mjs [draw] [slope] [plain]
+// Can somebody draw a cabin with a thumb, build it, live in it and find it again? node hinterland/tools/cabins.mjs [draw] [slope [triangle] [bent] [long] [round]] [plain]
 // draw: on a phone held upright, a stroke round some trees in the wood, a corner pulled, the door put in, built, walked into, shut, slept in, saved.
 // slope: other shapes on falling ground. plain: the cabin of one size, with its door and floor. LOOK=folder keeps pictures.
 import path from 'node:path';
@@ -279,6 +279,10 @@ async function slope() {
   const p = await open({ viewport: { width: 1100, height: 640 } });
   let k = 0;
   for (const name in SHAPES) {
+    if (only.some(o => o in SHAPES) && !only.includes(name)) {
+      k++;
+      continue;
+    }
     const at = await place(p, { x: -2500 + 260 * k++, z: 3650, fall: k % 2 ? [0.9, 1.9] : [0, 0.7] });
     if (!at) {
       say(false, `no ground for ${name}`);
@@ -305,17 +309,23 @@ async function slope() {
     );
     say(!r.why, `${name}: ${r.why ?? r.line} ${r.n} turns, ${r.hours?.toFixed(1)} hours, ${r.solids} solids`);
     if (r.why) continue;
-    const c = await p.evaluate(at => {
-      const h = game.sample;
-      let best = null;
-      for (let a = 0; a < 6.28; a += 0.2) {
-        const x = at.x + Math.sin(a) * 13,
-          z = at.z + Math.cos(a) * 13,
-          v = h(x, z) + 3 * game.grove.around(x - Math.sin(a) * 3, z - Math.cos(a) * 3, 4).length;
-        if (!best || v < best.v) best = { v, x, z, yaw: a, y: h(at.x, at.z) + 3.4, pitch: -0.1 };
-      }
-      return best;
-    }, at);
+    const c = await p.evaluate(
+      at => {
+        const h = game.sample;
+        let best = null;
+        for (let a = 0; a < 6.28; a += 0.2) {
+          const x = at.x + Math.sin(a) * 13,
+            z = at.z + Math.cos(a) * 13,
+            v =
+              h(x, z) +
+              (at.a === undefined ? 0 : 2 * Math.abs(Math.sin((a - at.a) / 2))) * 9 +
+              3 * game.grove.around(x - Math.sin(a) * 3, z - Math.cos(a) * 3, 4).length;
+          if (!best || v < best.v) best = { v, x, z, yaw: a, y: h(at.x, at.z) + 3.4, pitch: -0.1 };
+        }
+        return best;
+      },
+      { ...at, ...(name === 'bent' && { a: 0.75 }) },
+    );
     await look(p, name, c);
   }
   await p.close();

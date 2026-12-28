@@ -12,6 +12,7 @@ import { gateX as woodX, gateZ as woodZ, mine as shireAt, shire, SIZE as SHIRE }
 import { spots } from 'valley/js/folk.js';
 import { shares, reach, bend, LAKE, RING, CITIES, rise, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
 import { lived, L as lone, ask } from './lone.js';
+import { stood, G as stead } from './steading.js';
 
 // out.hue: above 0 how thick the wood is; below 0 there is sand, all of it from -1 on, and beyond that how red it is.
 // out.rock: as each land has it.
@@ -367,8 +368,16 @@ export function sample(x, z, T = clock.T) {
     if (lone.worn > 0 && rock > -0.05) rock = lerp(rock, 0.24, lone.worn);
     if (out.hue > 0) out.hue *= 1 - lone.clear;
   }
+  h = stood(x, z, h);
   out.rock = rock;
+  if (stead.clear > 0) worked(out);
   return (out.h = h);
+}
+// Where a few families have cleared and dug the ground, and carried water to it where it was sand.
+function worked(o) {
+  if (o.hue > 0) o.hue *= 1 - stead.clear;
+  else if (stead.green > 0) o.hue = lerp(o.hue, -0.1, stead.green);
+  if (o.rock > -0.05) o.rock = lerp(lerp(o.rock, 0.24, stead.worn), 0.16, stead.dug);
 }
 const dry = (x, z) => {
     const d = reach(x, z);
@@ -404,10 +413,12 @@ where.over = (game, x, z, h, T) => {
 };
 // Where somebody lives alone, in the woods or by a lake.
 function home1(o, x, z, y, g) {
-  if (g < 2) return y;
+  if (g < 2) return stood(x, z, y);
   y = lived(x, z, y);
   if (lone.worn > 0 && o.rock > -0.05) o.rock = lerp(o.rock, 0.24, lone.worn);
   if (lone.clear > 0 && o.hue > 0) o.hue *= 1 - lone.clear;
+  y = stood(x, z, y);
+  if (stead.clear > 0) worked(o);
   return y;
 }
 // The ground before they came, for whoever is looking for a place to live.

@@ -58,7 +58,8 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `realms.js` | Living worlds side by side without end: opened as someone comes near, kept as they were when they leave, saved with the game |
 | `lanes.js` | Ways between places that find the easy ground, and the level ground places stand on |
 | `where.js` | Several games on one map: where each begins, what ground is its own, and whose ground runs into it |
-| `ruins.js`, `things.js`, `crops.js` | Nine kinds of ruin; small things lying about, the same ones in the same place each time; corn that grows and is cut |
+| `ruins.js`, `things.js`, `crops.js` | Nine kinds of ruin; small things lying about, the same ones in the same place each time (a larger game keeps places clear of them with `swept`); corn that grows and is cut, in one piece or in strips (`strips.js`) |
+| `garden.js` | Carrots, onions, cabbages, turnips, beans, pumpkins, flax and tea in small beds: how long each takes, what it gives and is worth (`CROPS`), and every plant drawn as far along as its bed is |
 | `goods.js`, `cabins.js` | Everyday things of no value, single and as litter (`KINDS`, for `things.js`), what a household keeps against its walls; a fisherman's hut, a rowing boat, a hunter's cabin |
 | `oldways.js` | A windmill and its sails, a charcoal burner's camp, oven, dovecote, haystack, scarecrow, stocks, pound, signpost; trade signs (`sign(b, what)`), fountain, latrine, dyers' cloth, notice board, handcart |
 | `rooms.js` | Caves and halls reached through a door in open ground. They are built when someone comes near. A room may also draw itself: give `group`, `solids`, `lamps` (they may move: `now.lit`) and `floor(x, z)`, and no far door |

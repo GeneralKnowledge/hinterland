@@ -25,7 +25,7 @@ export const WORK = {
   merchant: 'trades',
   innkeeper: 'keeps the inn',
   healer: 'lives alone in the wood and makes medicine',
-  outcast: 'was sent away, and lives in the wood',
+  outcast: 'was sent away, and lives out here',
 };
 const ONE = ['wife', 'husband', 'mother', 'father'],
   // what somebody was accused of

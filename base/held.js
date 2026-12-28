@@ -291,8 +291,8 @@ export function shapeOf(name, half = 0) {
 
 // Every thing in every hand of a crowd: one draw for each kind there is. begin(), add(name, T, open) for each, end().
 export class Held {
-  constructor(stage, mat, max = 48) {
-    Object.assign(this, { stage, mat, max, kinds: new Map(), base: { x: 0, y: 0, z: 0 } });
+  constructor(stage, mat, max = 48, into = null) {
+    Object.assign(this, { stage, mat, max, into, kinds: new Map(), base: { x: 0, y: 0, z: 0 } });
     this.m = new THREE.Matrix4();
     this.q = new THREE.Matrix4();
   }
@@ -311,7 +311,8 @@ export class Held {
         const o = new THREE.InstancedMesh(shapeOf(name, half), this.mat, this.max);
         o.frustumCulled = false;
         o.renderOrder = 1;
-        this.stage.put(o, this.base);
+        this.stage.put(o, this.base, !this.into);
+        this.into?.add(o);
         this.kinds.set(name + half, (e = { o, n: 0 }));
       }
       if (e.n >= this.max) return;

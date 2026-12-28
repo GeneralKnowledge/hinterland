@@ -1,5 +1,5 @@
 // Who lives in the caves of the valley, and which of them: a few bears by the dens, bats in the dark rooms, and level ground before a dry cave for
-// people who were sent away (outcasts.js). Most caves have nobody. How bears and bats behave out of doors is base/wild.js's; asleep inside, they are here.
+// people who were sent away (outcasts.js), who live inside (lodgers.js). Most caves have nobody. How bears and bats behave out of doors is base/wild.js's; asleep inside, they are here.
 import { Mason } from 'base/blocks.js';
 import { egg, skin, all } from 'base/forms.js';
 import { hash, noise3 } from 'base/random.js';
@@ -16,7 +16,12 @@ const RANGE = 900, // one bear at most in a square of this many metres, as in ba
   far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
   steep = (x, z) => Math.hypot(sample(x + 1.5, z) - sample(x - 1.5, z), sample(x, z + 1.5) - sample(x, z - 1.5)) / 3, // prettier-ignore
   drowned = (x, z) => water(x, z) > sample(x, z) - 0.1;
-export const COLOURS = { [FUR]: [0.075, 0.048, 0.03], [MUZZLE]: [0.2, 0.15, 0.1], [NOSE]: [0.012, 0.01, 0.01], [WING]: [0.06, 0.045, 0.035] };
+export const COLOURS = {
+  [FUR]: [0.075, 0.048, 0.03],
+  [MUZZLE]: [0.2, 0.15, 0.1],
+  [NOSE]: [0.012, 0.01, 0.01],
+  [WING]: [0.06, 0.045, 0.035],
+};
 
 // Where an animal on four legs would rather not go.
 export const rough = (x, z) => drowned(x, z) || steep(x, z) > 0.95;
@@ -54,22 +59,28 @@ export function bears() {
   return living;
 }
 let fronts = null;
-// Level, dry ground before a dry cave, where people could have a fire: [[x, z], ...].
-export function camps() {
-  return (fronts ??= caves
-    .filter(c => c.kind === 'dry')
-    .map(c => before(c, 9))
-    .filter(at => {
-      const h = sample(at.x, at.z);
-      for (let k = 0; k < 8; k++) {
-        const x = at.x + 6 * Math.cos(k * 0.7854),
-          z = at.z + 6 * Math.sin(k * 0.7854);
-        if (Math.abs(sample(x, z) - h) > 2.4 || drowned(x, z)) return false;
-      }
-      return ask.road(at.x, at.z) > 60 && [...bears().values()].every(b => far(b, at) > 250);
-    })
-    .map(at => [Math.round(at.x), Math.round(at.z)]));
+// The dry caves people could live in, by the level ground before each: 'x,z' -> { at: [x, z], c }. That ground is where lives/law.js believes their fire to be.
+function dry() {
+  return (fronts ??= new Map(
+    caves
+      .filter(c => c.kind === 'dry')
+      .map(c => ({ c, ...before(c, 9) }))
+      .filter(at => {
+        const h = sample(at.x, at.z);
+        for (let k = 0; k < 8; k++) {
+          const x = at.x + 6 * Math.cos(k * 0.7854),
+            z = at.z + 6 * Math.sin(k * 0.7854);
+          if (Math.abs(sample(x, z) - h) > 2.4 || drowned(x, z)) return false;
+        }
+        return ask.road(at.x, at.z) > 60 && [...bears().values()].every(b => far(b, at) > 250);
+      })
+      .map(({ x, z, c }) => [Math.round(x), Math.round(z), c])
+      .map(([x, z, c]) => [x + ',' + z, { at: [x, z], c }]),
+  ));
 }
+export const camps = () => [...dry().values()].map(o => o.at);
+// The cave behind that ground, or null.
+export const behind = (x, z) => dry().get(x + ',' + z)?.c ?? null;
 
 // A bear curled up with its chin on its paw, x, y, z on the ground under its middle, its face towards yaw.
 export function curled(x, y, z, yaw, size, seed) {

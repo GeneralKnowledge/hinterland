@@ -131,7 +131,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `solid.js`, `brawl.js` | Only with `stage.moves`. `solid.js`: somebody's pose as something that can be hit (head, trunk, arms, legs, shield, blade), and a recorded blow as the way its weapon goes, so that what is met first decides what comes of it. `brawl.js`: people who fight: warding, stepping aside, waiting for an opening, taking turns, reeling, being knocked flat, limping, kneeling. `people.js` uses it by itself. Two poses are there for whoever films or writes a scene: `braced { high, far, give, at }` against something larger, `hurt { face, at }` on the ground, dragging themselves backwards |
 | `burst.js` | Sparks or dust where a blow lands |
 | `pad.js` | A game controller: buttons pressed once, the way through menus, a short shake. Every game's title, pause menu and sheets work with one |
-| `flame.js` | A flame on something carried. It lights the land and the rooms about it in a game whose stage is made with `torch: true` |
+| `flame.js` | A flame on something carried. It lights the land and the rooms about it in a game whose stage is made with `torch: true`. `bare`: only the flame, where a lamp of the room is the light |
 | `graves.js` | Graves, a churchyard wall with its gate, a church to walk into (size, what it is for, how far it is built and how well it is kept are all handed over), a mound for many, and what lies about where people fought |
 | `great-past.js` | The past of a great building as a record: who added which part in which year, fires, repairs, a change of faith, church to castle and back. `aim` turns a church so that the sun or moon stands in its altar windows at the hour its faith prays. Plain data, no drawing |
 | `great.js` | Draws such a record: each part in the manner of whoever built it, with an inside to walk into, coloured glass, and where people sit (`pews`) |
@@ -141,7 +141,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `worn.js` | Stairs hollowed on one side, chipped doorways, walls taken apart for their stone |
 | `ways.js` | Packed ground and wheel ruts drawn in the sand |
 | `plants.js`, `trees.js`, `climbers.js`, `glsl-green.js` | Undergrowth, trees, ivy and roots, and how living ground is drawn |
-| `water.js`, `air.js`, `birds.js` | Rivers and falls; shafts of sun, pollen, rain, and thunderstorms where a game asks (`storms: true` for `Skies`, and a `Thunder`); flocks in which each bird minds its seven nearest |
+| `water.js`, `air.js`, `birds.js` | Rivers and falls; shafts of sun, pollen, rain, and thunderstorms where a game asks (`storms: true` for `Skies`, and a `Thunder`); flocks in which each bird minds its seven nearest, and `birds.stream()`, hundreds that pour out of one hole together, as bats do at dusk |
 | `understorey.js` | What a wood drops and what lives on it, worked out from its trees and dead wood: boughs, bark and moss on fallen trunks, mushrooms in their season, ant hills with ants, a few butterflies. `near(x, z, r, shape)` says what there is. Needs `litter: true` in `greenery()` and the ground's shader through `littered()`; `weald/js/main.js` is the example |
 | `quality.js` | Gives up plants, shadows and clouds bit by bit when a phone falls behind, and has them back within half a minute |
 | `prints.js`, `scatter.js` | Footprints; stones and tufts around the walker |
@@ -190,7 +190,7 @@ old against new means anything there. For real frame rates open the game with `?
 
 ## Rooms away from the world
 
-`stage.enter({ objects, ambient, lamps, fog, thick, sky })` draws only those objects, lit by up to three lamps, until `stage.enter(null)`. Use `stage.deepStone` for what is built there. `Mason.terrain()` lays ground in miniature. `desert/js/insides.js` is the example.
+`stage.enter({ objects, ambient, lamps, fog, thick, sky })` draws only those objects, lit by up to three lamps, until `stage.enter(null)`. Use `stage.deepStone` for what is built there, `homes.deep` for things from `goods.js` and `furniture.js`, and `new Crowd(stage, { into: group })` for people, with `crowd.settle()` in `stage.deep.before`. `Mason.terrain()` lays ground in miniature. `desert/js/insides.js` is the example.
 
 Give `enter` the `things` the walker bumps into as well, `[{ d: { x, y, z, yaw }, solids }]`, and the room's light is worked out in a
 worker and comes up over half a second. It needs no change to how a room is built. Leave `things` out and rooms look as before.

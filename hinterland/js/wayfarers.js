@@ -259,6 +259,10 @@ export class Wayfarers extends Part {
         continue;
       }
       p.hides = null;
+      if (p.down) {
+        put(p, men[0], { x: cx, z: cz, yaw: Math.atan2(cx - w.x, cz - w.z), sit: 1, gear: GEAR.none });
+        continue;
+      }
       if (p.camp && p.kind !== 'host') {
         fires.push({ x: cx, y: this.up(cx, cz), z: cz });
         men.forEach((m, i) => {
@@ -879,9 +883,10 @@ export class Wayfarers extends Part {
         )
           add({ x: o.x, z: o.z }, 'Take back what they stole', () => {
             this.gain(G.hoard, G.loot);
+            const had = G.hoard;
             G.hoard = {};
             G.loot = 0;
-            this.onHoard?.(G);
+            this.onHoard?.(G, had);
           });
       }
     }
@@ -908,7 +913,7 @@ export class Wayfarers extends Part {
 
   // ---- what they say
   #say(o, n) {
-    const kept = o.p.keeps && this.keeper?.(o, n);
+    const kept = (o.p.keeps || o.net?.kind === 'walker') && this.keeper?.(o, n);
     if (kept) return kept;
     if (!o.net) return 'Fair walking to you.';
     const p = o.net,
@@ -996,6 +1001,13 @@ export class Wayfarers extends Part {
             'left empty',
             'settled',
             'goods returned',
+            'bread given',
+            'came home',
+            'joined them',
+            'burnt',
+            'opened its gate',
+            'taken away',
+            'never came back',
             'goods sold',
             'blamed',
             'plot shown',

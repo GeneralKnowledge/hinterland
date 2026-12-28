@@ -72,9 +72,12 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 - `js/roads.js` turns the villages, farms, two cities and their roads into one net; `base/trade.js` runs everything on it, player or no player:
   carts, robbers, patrols, hunters, hunger, loyalty, armouries, rulers and commanders, wars. It is plain numbers and advances by days at once.
 - `js/wayfarers.js` gives bodies to whoever of that is near, and hands back what is done to them. Also whoever hides in the deep forest.
+- `base/jobs.js` (`trade.jobs`) is what people do about their own troubles: somebody gets up and goes, as one more party on the roads, and does it, fails,
+  is beaten, killed, or keeps the lot. `js/doers.js` lets the player meet them on the way, help, take it over, stop them, or come too late. Where
+  `g.village` knows who lives in a place, one of those goes (`jobs.ask`), hears how it went (`jobs.tell`), and is not at home meanwhile (`jobs.afoot()`).
 - `js/city.js` is Meridian and Hartholm. Where each of the thousand is follows from who they are and the hour, so nothing about them is saved but the dead.
 - `js/powers.js` (with `base/standing.js`) says who hates whom, and so who minds whom one is friendly with.
-- `js/craft.js` is what hands can do: felling, fires, building, and what others then make of it. `js/errands.js` is what people ask for. It holds several at once, each of its own kind: a new kind is a class with the parts listed at its top, and `js/caravan.js` is the one to copy.
+- `js/craft.js` is what hands can do: felling, fires, building, and what others then make of it. `js/errands.js` is what people ask for. It holds several at once, each of its own kind: a new kind is a class with the parts listed at its top, and `js/bread.js` (on `js/story.js`, which has the people, their fires and what they say) is the one to copy. People may settle a mission before the player does: see `doer` in `js/caravan.js` and `js/bread.js`.
   An errand starts from something in the ledger that really happened, works on the one real thing there is (that load, that camp), and ends by itself when somebody else has settled it.
 - `base/ledger.js` (`st.book`) is what never gets forgotten: deeds, felled trees, buildings, a summary of each square of country.
 - Nothing is scripted to happen. If something ought to happen more often, change a rule, then run `tools/alone.mjs` over several worlds.
@@ -122,3 +125,4 @@ For a change that is meant to change nothing.
 `node hinterland/tools/friends.mjs [walk|sky|admin|rooms|line]` two browsers on one server (npm install in `server/` first; each part takes a minute or two).
 `node hinterland/tools/controls.mjs [blows] [arms] [trade] [thumbs] [desk] [pad]` whether blows and arrows reach whoever they are meant for, a shield helps, things can be bought and worn, and thumbs and a (pretended) game controller can play it.
 `node hinterland/tools/caravan.mjs [world] [full]` lives through one lost caravan eight times, meeting somebody else first each time, and once with nobody there; the endings have to differ. `full` prints every word.
+`node hinterland/tools/stories.mjs [doers|bread] [world] [full]` does the same for people on errands of their own and for Bread for the enemy.

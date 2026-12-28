@@ -24,7 +24,6 @@ const FACES = [
   [7, 6, 5, 4],
   [0, 1, 2, 3],
 ];
-const STRETCH = 1.5; // metres of a bent piece drawn as one
 // Which way a four-cornered face looks; nothing if it has no surface.
 const normal = (...L) => {
   const n = [0, 0, 0];
@@ -49,6 +48,8 @@ export class Mason {
     this.solids = [];
     this.rooms = [];
     this.gates = [];
+    this.stretch = 1.8; // metres of a bent piece drawn as one
+    this.slight = []; // from which point to which there are only thin things, that nobody sees from far off
   } // gates: doorways that lead somewhere else
   // Everything drawn meanwhile is bent: f([x, y, z]) says where a point goes, what one bumps into follows, and long pieces are drawn in
   // several stretches so that they really curve. slip(corners, o) may move a piece as a whole first; f may be null if that is all. handmade.js has the bends.
@@ -66,7 +67,8 @@ export class Mason {
     if (this.slips) c = this.slips(c, o);
     if (this.bent) return this.#curved(c, o);
     const { mat = PALE, course = 0, glyph = 0, solid = true } = o,
-      seed = o.seed ?? this.r();
+      seed = o.seed ?? this.r(),
+      from = this.p.length / 3;
     const planes = [];
     let cx = 0,
       cy = 0,
@@ -143,13 +145,28 @@ export class Mason {
         }
       this.solids.push({ planes, lo, hi, mat });
     }
+    this.#thin(c, from);
     return this;
+  }
+  // Notes what is less than 16 cm across.
+  #thin(c, from) {
+    const d = (i, j) => Math.max(Math.hypot(c[i][0] - c[j][0], c[i][1] - c[j][1], c[i][2] - c[j][2])),
+      [, mid] = [Math.max(d(0, 1), d(4, 5)), Math.max(d(1, 2), d(5, 6)), Math.max(d(0, 4), d(2, 6))].sort(
+        (a, b) => a - b,
+      ),
+      to = this.p.length / 3,
+      l = this.slight,
+      last = l[l.length - 1];
+    if (mid > 0.16 || to <= from) return;
+    if (last && last[1] === from) last[1] = to;
+    else l.push([from, to]);
   }
   #curved(c, o) {
     const { bent, slips } = this,
       seed = o.seed ?? this.r(),
+      from = this.p.length / 3,
       far = (i, j) => Math.hypot(c[i][0] - c[j][0], c[i][1] - c[j][1], c[i][2] - c[j][2]),
-      cut = (...l) => Math.max(1, Math.min(5, Math.round(Math.max(...l) / STRETCH))),
+      cut = (...l) => Math.max(1, Math.min(5, Math.round(Math.max(...l) / this.stretch))),
       nx = cut(far(0, 1), far(3, 2), far(4, 5)),
       nz = cut(far(0, 3), far(1, 2), far(4, 7)),
       ny = cut(far(0, 4), far(1, 5), far(2, 6));
@@ -162,6 +179,7 @@ export class Mason {
       this.slips = slips;
       if (nx * ny * nz === 1) return this;
       [this.p.length, this.n.length, this.f.length, this.m.length] = k;
+      this.#forget();
     }
     const { mat = PALE, course = 0, glyph = 0 } = o,
       mid = [0, 1, 2].map(i => c.reduce((a, p) => a + p[i] / 8, 0));
@@ -203,7 +221,17 @@ export class Mason {
           }
         }
     });
+    this.#thin(c, from);
     return this;
+  }
+  // After points were taken back.
+  #forget() {
+    const n = this.p.length / 3,
+      l = this.slight;
+    while (l.length && l[l.length - 1][1] > n) {
+      if (l[l.length - 1][0] >= n) l.pop();
+      else l[l.length - 1][1] = n;
+    }
   }
   // Ground made small, as on a table: (n + 1)^2 points, and at(i, j) gives [x, y, z] for each.
   terrain(n, at, mat = SAND) {
@@ -400,6 +428,7 @@ export class Mason {
     n.length = k[1];
     f.length = k[2];
     m.length = k[3];
+    this.#forget();
   }
   // Something from forms.js, drawn with the rest. What it is bumped into as is up to whoever puts it there (solidOnly).
   skin(g) {
@@ -440,9 +469,27 @@ export class Mason {
     }
     return this;
   }
-  geometry() {
+  // slight: only the thin things (true), or only the rest (false). Left out, everything.
+  geometry(slight) {
     const g = new THREE.BufferGeometry(),
-      a = (d, n) => new THREE.BufferAttribute(new Float32Array(d), n);
+      l = this.slight,
+      all = this.p.length / 3,
+      runs = slight ? l : [],
+      a = (d, n) => {
+        if (slight === undefined) return new THREE.BufferAttribute(new Float32Array(d), n);
+        const f = new Float32Array(size * n);
+        let i = 0;
+        for (const [p, q] of runs) for (let j = p * n; j < q * n; j++) f[i++] = d[j];
+        return new THREE.BufferAttribute(f, n);
+      };
+    if (slight === false) {
+      let at = 0;
+      for (const [p, q] of [...l, [all, all]]) {
+        if (p > at) runs.push([at, p]);
+        at = q;
+      }
+    }
+    const size = runs.reduce((v, [p, q]) => v + q - p, 0);
     g.setAttribute('position', a(this.p, 3));
     g.setAttribute('normal', a(this.n, 3));
     g.setAttribute('aFace', a(this.f, 4));

@@ -91,11 +91,12 @@ function house(b, w, d, h, k, grand, gable, how, dye) {
       if (!f && Math.abs(x - door) < 1.2) continue;
       const gone = q(20 + f * 3 + i) < 0.25,
         at = [x, y + (f ? H * 0.36 : H * 0.42), -D / 2 - over - 0.02];
-      if (gone && !grand && q(40 + f * 3 + i) < 0.5)
+      if (gone && !grand && q(40 + f * 3 + i) < 0.22)
         boards(b, at[0], at[1] + 0.45, at[2], 0.85, 0.95, q(50 + f * 3 + i));
       if (!gone) {
         if (q(60 + f * 3 + i) < 0.55)
           shutters(b, at[0], at[1] + 0.25, at[2] - 0.02, {
+            plain: true,
             s: 0.7,
             seed: q(70 + f * 3 + i),
             years: how.years,
@@ -135,6 +136,7 @@ function house(b, w, d, h, k, grand, gable, how, dye) {
     ])
       b.block(x, y - 0.02, z, a, 0.6, c, { mat, seed, solid: false });
   planks(b, door, -d / 2 - 0.08, {
+    plain: true,
     W: 1.02,
     H: 2.0,
     seed: q(30),
@@ -143,7 +145,7 @@ function house(b, w, d, h, k, grand, gable, how, dye) {
     dye: grand ? dye : null,
   });
   if (!grand) {
-    keepsakes(b, { seed: q(31), at: door, z: -d / 2, H: 2.3, eaves: 2.45, out: 0.3, half: w / 2, busy: 0.5 });
+    keepsakes(b, { seed: q(31), at: door, z: -d / 2, H: 2.3, eaves: 2.45, out: 0.3, half: w / 2, busy: 0.36 });
     if (q(32) < 0.4 * how.years)
       board(
         b,
@@ -236,6 +238,7 @@ function* build(list, CITY, kind) {
         else block.apply(b, p);
         return b;
       };
+    b.stretch = small.stretch = 6; // there are hundreds of them
     if (o.fine) {
       const { hex } = b;
       b.hex = (c, m) => {

@@ -394,6 +394,7 @@ function wagon(b, x, y, z, yaw, { broken, load = 0 }) {
     );
 }
 
+const THIN = 65; // from how far off thin things are still drawn
 export class Homes {
   // land: { homes, road(x, z), sample(x, z), dry(x, z) }. Each home carries its own world, so there can be many worlds side by side.
   constructor(stage, land) {
@@ -414,6 +415,7 @@ export class Homes {
     this.leaf = leafMat(stage);
     this.shade = leafShade(stage);
     this.shown = new Map();
+    this.slight = new Map(); // what is drawn of thin things, and how far it reaches round its place
     this.fires = [];
     this.carts = [];
     this.thin = land.smoke ?? 1;
@@ -453,6 +455,12 @@ export class Homes {
     stage.scene.add(m);
     stage.before.push(() => {
       this.from.value.set(0, 0, 0);
+      for (const p of this.slight.keys()) {
+        const near = this.#close(p);
+        if (near === p.object.visible) continue;
+        p.object.visible = near;
+        stage.dirty();
+      }
       this.#lights();
     });
     for (let i = 0; i < 10; i++) {
@@ -470,18 +478,34 @@ export class Homes {
     if (!e) return;
     for (const p of e.on) {
       this.stage.take(p);
+      this.slight.delete(p);
       p.object.geometry.dispose();
     }
     this.shown.delete(id);
+  }
+  #close(p) {
+    const { eye } = this.stage;
+    return Math.hypot(p.at.x - eye.x, p.at.z - eye.z) < this.slight.get(p).r + THIN;
   }
   thing(id, d, b, { flags = [], green, reach }) {
     this.drop(id);
     const { stage } = this,
       on = [],
-      m = new THREE.Mesh(b.geometry(), this.mat);
-    m.rotation.y = d.yaw ?? 0;
-    m.renderOrder = 1;
-    if (b.p.length) on.push(stage.put(m, d));
+      thin = b.slight.reduce((a, [p, q]) => a + q - p, 0),
+      split = thin > 600 && thin < b.p.length / 3; // rails, nails and sticks apart, to be left out from far off
+    for (const part of split ? [false, true] : [undefined]) {
+      if (!b.p.length) break;
+      const m = new THREE.Mesh(b.geometry(part), this.mat);
+      m.rotation.y = d.yaw ?? 0;
+      m.renderOrder = 1;
+      const p = stage.put(m, d);
+      on.push(p);
+      if (part) {
+        const { center: c, radius } = m.geometry.boundingSphere;
+        this.slight.set(p, { r: Math.hypot(c.x, c.z) + radius });
+        m.visible = this.#close(p);
+      }
+    }
     if (green) {
       const l = new THREE.Mesh(green, this.leaf);
       l.rotation.y = d.yaw ?? 0;

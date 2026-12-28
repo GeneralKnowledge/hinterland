@@ -491,9 +491,14 @@ export function rick(b, x, y, z, R = 1.5, H = 2.1, seed = 0.5) {
 
 // ------------------------------------------------------------------ doors and shutters, front to -z, standing on y 0
 // A door of planks somebody sawed by eye. d: how far the frame stands out from the wall behind it.
-export function door(b, x, z, { W = 0.92, H = 1.72, seed = 0.5, years = 0.5, means = 0.4, dye = null } = {}) {
+export function door(
+  b,
+  x,
+  z,
+  { W = 0.92, H = 1.72, seed = 0.5, years = 0.5, means = 0.4, dye = null, plain = false } = {},
+) {
   const h = of(seed),
-    n = 4 + floor(h(1) * 2),
+    n = plain ? 3 : 4 + floor(h(1) * 2),
     bad = h(2) < 0.7 * years * (1.1 - means);
   for (let i = 0; i < n; i++)
     b.block(
@@ -517,7 +522,7 @@ export function door(b, x, z, { W = 0.92, H = 1.72, seed = 0.5, years = 0.5, mea
       seed: h(6),
       roll: 0.05 * (h(7) - 0.5),
     });
-    b.block(x - W * 0.28, y + 0.03, z - 0.075, W * 0.42, 0.035, 0.012, { ...I, tx: 0.9 });
+    if (!plain) b.block(x - W * 0.28, y + 0.03, z - 0.075, W * 0.42, 0.035, 0.012, { ...I, tx: 0.9 });
   }
   if (bad && h(8) < 0.6)
     board(b, x + 0.05, 0.62 + 0.3 * h(9), z - 0.055, W * 0.8, 0.35 * (h(11) - 0.5), h(12));
@@ -532,7 +537,13 @@ export function door(b, x, z, { W = 0.92, H = 1.72, seed = 0.5, years = 0.5, mea
   });
 }
 // Something to hang either side of a window: one shutter open, one that has slipped, or one that is gone and boarded over.
-export function shutters(b, x, y, z, { s = 0.44, seed = 0.5, years = 0.5, means = 0.4, dye = null } = {}) {
+export function shutters(
+  b,
+  x,
+  y,
+  z,
+  { s = 0.44, seed = 0.5, years = 0.5, means = 0.4, dye = null, plain = false } = {},
+) {
   const h = of(seed);
   for (const e of [-1, 1]) {
     const k = h(e + 2),
@@ -540,13 +551,21 @@ export function shutters(b, x, y, z, { s = 0.44, seed = 0.5, years = 0.5, means 
     if (k > 0.97 - 0.25 * (1 - means)) continue;
     const X = x + e * (s * 0.8 + 0.02),
       roll = slipped ? e * 0.16 : 0.02 * (k - 0.5);
-    for (const u of [-0.25, 0.25])
-      b.block(X + u * s * 0.6, y - 0.03 - (slipped ? 0.05 : 0), z - 0.02, s * 0.29, s + 0.08, 0.03, {
-        ...(dye === null ? w : rag(dye)),
-        roll,
-        seed: h(e + 6 + u),
-      });
-    b.block(X, y + s * 0.5, z - 0.045, s * 0.55, 0.05, 0.02, { ...w, roll: roll + 0.06 * e });
+    for (const u of plain ? [0] : [-0.25, 0.25])
+      b.block(
+        X + u * s * 0.6,
+        y - 0.03 - (slipped ? 0.05 : 0),
+        z - 0.02,
+        s * (plain ? 0.58 : 0.29),
+        s + 0.08,
+        0.03,
+        {
+          ...(dye === null ? w : rag(dye)),
+          roll,
+          seed: h(e + 6 + u),
+        },
+      );
+    if (!plain) b.block(X, y + s * 0.5, z - 0.045, s * 0.55, 0.05, 0.02, { ...w, roll: roll + 0.06 * e });
   }
 }
 

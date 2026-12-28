@@ -162,7 +162,7 @@ test('children work and play: everybody in a game goes by the same clock, nobody
             assert.ok(!q.act || USES[q.act] || CLIPS[q.act], q.act);
             if (was) {
               const d = Math.hypot(q.x - was.x, q.z - was.z);
-              assert.ok(d < 5, `${p.name} jumps ${d} m: ${what.says}`);
+              assert.ok(d < 4.2, `${p.name} jumps ${d} m: ${what.says}`);
             }
             was = q;
           }

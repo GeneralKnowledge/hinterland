@@ -172,7 +172,8 @@ export class Children {
         on = (day, secs, ahead = 0) => {
           const { m, rounds } = metres(day, secs),
             go = m > 0 && m < 2 * way.long + rounds,
-            q = max(0, m) + (go ? ahead : 0);
+            // they come out of the stall, and go into it again, one behind the other
+            q = max(0, m) + ahead * max(0, min(1, m / 9, (2 * way.long + rounds - m) / 9));
           if (q < way.long) return { ...way.at(q), go };
           if (q < way.long + rounds) return { ...loop.at(q - way.long), go, deep: m > way.long };
           const back = way.at(2 * way.long + rounds - q);

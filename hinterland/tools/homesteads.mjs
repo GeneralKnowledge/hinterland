@@ -235,7 +235,7 @@ async function plot() {
     go(...turn(P, 0, -P.d / 2 - 1), 0.2);
     for (let i = 0; i < 12; i++) hand(/^Build/)?.act();
     const built = you.built;
-    game.later(16);
+    for (let i = 0; i < 10 && you.beds[1].g < 1; i++) game.later(4); // a dry spring takes longer
     go(...turn(P, BEDS[1].x, BEDS[1].z), 0.2);
     const tea = hand(/^Pick the tea/);
     tea?.act();

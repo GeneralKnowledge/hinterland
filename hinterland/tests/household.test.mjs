@@ -136,6 +136,31 @@ test('a couple has something of both, and children change the house', () => {
   assert.ok(guards.length && guards.every(p => p.y > 0.2)); // out of reach
 });
 
+test('every place in a home can be walked to, and there is one to cook at', () => {
+  let n = 0,
+    lost = 0,
+    fires = 0,
+    cooks = 0;
+  every((name, room, h, plan) => {
+    if (name !== 'village' && name !== 'city') return;
+    fires += !!plan.hearth;
+    cooks += plan.spots.some(s => s.act === 'cook');
+    const solid = plan.items.filter(p => p.w && !['washing', 'rug', 'shoes'].includes(p.kind));
+    for (const s of plan.spots) {
+      const way = plan.route(plan.start, [s.x, s.z]);
+      n++;
+      if (!way) {
+        lost++;
+        continue;
+      }
+      for (const [x, z] of way.slice(1, -1))
+        assert.ok(!solid.some(p => touch(p, { x, z, yaw: 0, w: 0.1, d: 0.1 })), `${name}: a way through a ${solid.find(p => touch(p, { x, z, yaw: 0, w: 0.1, d: 0.1 }))?.kind}`); // prettier-ignore
+    }
+  });
+  console.log({ spots: n, lost, cooks: cooks / fires });
+  assert.ok(lost / n < 0.01 && cooks / fires > 0.95);
+});
+
 test('all of it can be drawn', () => {
   let most = 0,
     sum = 0,

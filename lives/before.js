@@ -2,7 +2,7 @@
 // Laid over what it does know, which is never changed: every birth, death, wedding and move stays as it was. Whatever is told here as past is an
 // ordinary event on its own day, and only between people who were alive and in the same place then.
 import { now } from '../record/form.js';
-import { trait } from '../history/years.js';
+import { trait } from '../history/sums.js';
 
 const YEAR = 96;
 const TEMPER = ['bold', 'kind', 'greedy', 'dutiful', 'open']; // open: how readily they talk
@@ -43,6 +43,9 @@ export function before(L) {
     const h = b.get(s).holds;
     for (const k of ['grain', 'meat']) if (h[k]) h[k] = Math.round(h[k] * YEAR); // the generator counts in what one person eats in a year
   }
+  // It also counts parts of a coin; here every coin is whole, so that it can be added up.
+  for (const { holds } of w.places)
+    if (holds.coin !== undefined && !(holds.coin = Math.round(holds.coin))) delete holds.coin;
   b.get(town).holds.coin = 6000;
   for (const h of [...homes, ...street])
     b.get(h).holds.coin = Math.round(12 + b.members(h).length * 5 + Math.min(320, b.get(h).more.wealth * 5));

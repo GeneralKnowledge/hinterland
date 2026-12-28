@@ -65,7 +65,7 @@ const tree = fs.mkdtempSync(path.join(os.tmpdir(), 'release-')),
       input: execFileSync('git', ['-C', root, 'archive', commit, ...paths], { maxBuffer: 1e9 }),
     });
 try {
-  lay('HEAD', 'base', ...all.map(g => g.name));
+  lay('HEAD', ...new Set(['base', ...all.flatMap(g => [g.name, ...(g.uses ?? [])])]));
   for (const g of all)
     if (g.hold && g.live && !known(g.live)) {
       if (send.includes(g))

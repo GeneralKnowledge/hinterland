@@ -150,3 +150,16 @@ test('those who defend their own town do not become soldiers of the city', () =>
   assert.ok(t.ledger.deeds({ kind: 'fight', by: other }, 1).length, 'by the people of the town');
   assert.equal(t.s.sides[other].men, men);
 });
+test('nobody walks up and down a shore for ever', () => {
+  const t = begun(3),
+    at = {};
+  for (let d = 0; d < 300; d++) {
+    t.advance(d);
+    for (const p of t.s.parties) {
+      if (p.kind !== 'walker' && p.kind !== 'patrol') continue;
+      const a = (at[p.id] ??= { x: p.x, z: p.z, d });
+      if (Math.hypot(p.x - a.x, p.z - a.z) > 40) at[p.id] = { x: p.x, z: p.z, d };
+      else assert.ok(d - a.d < 9, `a ${p.kind} near ${Math.round(p.x)}, ${Math.round(p.z)}`);
+    }
+  }
+});

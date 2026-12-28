@@ -18,6 +18,7 @@ export function stream(...parts) {
   r.mix = l => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
   return r;
 }
+export const trait = (id, what) => hash(id, what) / 4294967296; // what somebody is like: the same all their life
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const far = (x, y) => Math.sqrt(x * x + y * y);
 export function exp(x) { // e to the x, by halving until small

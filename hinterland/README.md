@@ -130,6 +130,6 @@ For a change that is meant to change nothing.
 `node hinterland/tools/fly.mjs [names]` flies, lands in hard places, uses the map with a finger, and leaves in mid-air.
 `node hinterland/tools/friends.mjs [walk|sky|admin|rooms|line]` two browsers on one server (npm install in `server/` first; each part takes a minute or two).
 `node hinterland/tools/controls.mjs [blows] [arms] [trade] [thumbs] [desk] [pad]` whether blows and arrows reach whoever they are meant for, a shield helps, things can be bought and worn, and thumbs and a (pretended) game controller can play it.
-`node hinterland/tools/life.mjs [title] [fisher] [debt]` chooses a life on a phone, then lives it: rows, fishes, saves, sells, and loses the boat when it is not paid for. `LOOK=folder` keeps pictures.
+`node hinterland/tools/life.mjs [title] [fisher] [debt] [king]` chooses a life on a phone, then lives it: rows, fishes, saves, sells, and loses the boat when it is not paid for; sits on the throne, goes out with guards, and rules forty days well and not at all. `LOOK=folder` keeps pictures.
 
 `node hinterland/tools/caravan.mjs [world] [full]` lives through one lost caravan eight times, meeting somebody else first each time, and once with nobody there; the endings have to differ. `full` prints every word.

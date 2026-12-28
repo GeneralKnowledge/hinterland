@@ -1,5 +1,6 @@
-// Does a life work from beginning to end? Lives it the way somebody at the keys would, only faster: node hinterland/tools/life.mjs [title] [fisher] [debt]
-// title: choosing one, on a phone. fisher: rowing out, fishing, stepping ashore, selling, paying. debt: not paying. LOOK=folder keeps pictures.
+// Does a life work from beginning to end? Lives it the way somebody at the keys would, only faster: node hinterland/tools/life.mjs [title] [fisher] [debt] [king]
+// title: choosing one, on a phone. fisher: rowing out, fishing, stepping ashore, selling, paying. debt: not paying. king: hearing people, going out
+// with guards, and forty days ruled well and forty not ruled at all. LOOK=folder keeps pictures.
 import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -237,9 +238,79 @@ async function debt() {
   say(got.taken && !got.boat, 'whoever does not pay loses the boat');
   console.log(JSON.stringify(got, null, 1));
 }
-const all = { title, fisher: fishing, debt };
+async function king() {
+  const p = await open({ viewport: { width: 640, height: 400 } });
+  const reign = seed =>
+    p.evaluate(async seed => {
+      const { King } = await import('./js/life/king.js');
+      await game.life.begin(King, { seed });
+      game.shell.play();
+      game.weather.next = 1e9;
+      run(30);
+    }, seed);
+  await reign(77);
+  await look(p, 'throne');
+  const sat = await p.evaluate(() => {
+    const f = game.life.now,
+      n = f.s.court.length,
+      seen = game.cities.flatMap(c => c.people.list).filter(o => o.p.job === 'guest').length;
+    hand(/Sit/).act();
+    run(30);
+    return { n, seen, sits: f.sits, says: [...f.leaf.body.children].map(e => e.textContent) };
+  });
+  await look(p, 'court');
+  say(
+    sat.n > 0 && sat.seen === sat.n,
+    `${sat.n} waiting before the seat, and ${sat.seen} of them to be seen`,
+  );
+  say(sat.sits, `sitting: ${sat.says.join(' / ')}`);
+  const out = await p.evaluate(() => {
+    const f = game.life.now,
+      { trade } = f;
+    while (f.s.court.length) f.leaf.body.querySelector('button').click();
+    reply(/four guards/).click();
+    f.leaf.el.querySelector('.shut').click();
+    const [l] = trade.route(
+        f.seat.id,
+        trade.set.nodes.find(n => n.kind === 'town' && trade.route(f.seat.id, n.id)).id,
+      ),
+      [x, z] =
+        trade.ways[l[0]].way.find(q => Math.hypot(q[0] - f.at.x, q[1] - f.at.z) > 330) ??
+        trade.ways[l[0]].way[0];
+    game.visit({ x, z, yaw: 0, pitch: 0 });
+    run(420);
+    return game.crowd.list.filter(o => o.party && Math.hypot(o.x - game.st.x, o.z - game.st.z) < 25).length;
+  });
+  say(out >= 3, `${out} guards go along outside the walls`);
+  await look(p, 'guards');
+  const days = {};
+  for (const how of ['well', 'not at all']) {
+    await reign(77);
+    days[how] = await p.evaluate(how => {
+      const f = game.life.now,
+        { s, trade } = f;
+      for (let d = 0; d < 40 && !s.fallen; d++) {
+        game.st.T = Math.floor(game.st.T) + 1.1;
+        game.roads.advance();
+        f.wait = 0;
+        f.update(1, { playing: false });
+        f.leaf.start();
+        if (how === 'well') while (s.court.length) f.leaf.body.querySelector('button').click();
+      }
+      return s.fallen
+        ? -1
+        : trade.set.nodes.filter(n => n.kind === 'town' && trade.s.nodes[n.id].side === s.side).length;
+    }, how);
+  }
+  say(
+    days.well > days['not at all'],
+    `after forty days ${days.well} towns are left to who listened, and ${days['not at all']} to who did not`,
+  );
+}
+const all = { title, fisher: fishing, debt, king };
 const run = k => (!only.length || only.includes(k)) && all[k]().catch(e => say(false, `${k}: ${e.message}`));
 await Promise.all([run('fisher'), run('debt')]);
+await run('king');
 await run('title'); // by itself: it draws all the time
 await b.close();
 s.close();

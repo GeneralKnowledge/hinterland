@@ -97,7 +97,7 @@ export function frame(g) {
     U.uCover.value.y = Math.max(1200, eye.y + 900); // the higher, the further one sees; and the clouds stay overhead
     if (playing) standing.fade(dt / DAY);
     look.inside += (body.room - look.inside) * (1 - Math.exp(-dt / 1.1));
-    look.sit += ((resting || g.life.aboard ? 1 : 0) - look.sit) * (1 - Math.exp(-dt * 2.2));
+    look.sit += ((resting || g.life.sits ? 1 : 0) - look.sit) * (1 - Math.exp(-dt * 2.2));
     body.dip *= Math.exp(-dt * 5);
     g.shell.hands.poll(dt);
     look.since += dt;

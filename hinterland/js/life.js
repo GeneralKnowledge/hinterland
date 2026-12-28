@@ -8,9 +8,10 @@
 // All but the first line may be left out. Nobody in particular is a life too: then st.life is null and everything is as it always was.
 import { Leaf } from 'base/leaf.js';
 import { Fisher } from './life/fisher.js';
+import { King } from './life/king.js';
 import { seek } from './life/seek.js';
 
-const KINDS = [Fisher];
+const KINDS = [Fisher, King];
 export class Life {
   constructor(g) {
     this.g = g;
@@ -103,14 +104,18 @@ export class Life {
   row(dt, want) {
     this.now.water.row(dt, want);
   }
+  // On a seat of one's own.
+  get sits() {
+    return !!this.aboard || !!this.now?.sits;
+  }
   strike() {
     return !!this.now?.strike?.();
   }
   hands(st) {
     return this.now?.hands?.(st) ?? [];
   }
-  says(p, n) {
-    return this.now?.says?.(p, n) ?? null;
+  says(...of) {
+    return this.now?.says?.(...of) ?? null;
   }
   notes() {
     return this.now?.notes?.() ?? [];

@@ -1,0 +1,85 @@
+# Weir
+
+Water that really runs. Two pages, neither of which touches Hinterland:
+
+- **The valley** (`index.html`): a brook one can dam, beavers that dam it by themselves, and wheels that turn only as the water lets them.
+- **The land** (`land/index.html`): a whole land that its own rain carves, with streams that join and widen to the sea.
+
+The rules draw nothing and run in Node; the drawing only looks at them.
+
+| File | What it keeps |
+| --- | --- |
+| `js/flow.js` | The water: depth and flow on squares of 0.75 m |
+| `js/land.js`, `js/valley.js` | The shape of the valley; springs, weathers, the mills' works as squares |
+| `js/dams.js` | What stands in the way: how high it may be, how it wears, how it breaks |
+| `js/beavers.js` | What beavers look for, fell, carry, build and mend |
+| `js/wheels.js` | What a wheel gets out of the water; `site()` says whether one can stand somewhere |
+| `land/carve.js` | Rain, cutting, lakes, the sea; `river(i)` says what a river is like and good for |
+| `js/skin.js`, `sticks.js`, `mills.js`, `felled.js`, `grows.js`, `main.js`, `land/atlas.js` | How it looks, and the controls |
+
+Checks: `node --test weir/tests/*.test.mjs` (about a minute). A picture of the valley's water without a browser: `node weir/tools/plan.mjs out.ppm [seconds] [weather]`.
+
+## How the water is worked out
+
+Each square holds a depth. Water between two squares speeds up with the difference in level and is held back by the bed (the "local inertial" form of
+the shallow-water equations: Bates, Horritt and Fewtrell 2010, smoothed after de Almeida and others 2012; Manning roughness 0.035). Over an edge it
+runs as over a weir. No water is made or lost, and a test holds it to that. A pond, a flood wave after a break, less water below a new dam and
+water going round a low end all follow from it; none of them is written down anywhere.
+
+A dam is squares whose bed is higher. Logs and sticks also leak. Water running hard over the top carries some of it off, so a hole grows.
+
+Left out: breaking and curling waves, eddies, water climbing the outside of a bend, and earth carried along (the bed never changes).
+
+Cost, on one core of the cloud's computer: 2.5 to 4 ms for a second of water in fair weather, about 12 ms in a flood. "Faster" does twelve such seconds in one.
+
+## Beavers
+
+They look along the brook for the place that gives the most pond for the least wood near enough food, fell thin trees by the water first, strip and drag
+them, build, and put up a lodge once the pond is deep enough to dive in. They mend by ear: where water is heard to run through, they bring sticks. They
+hide from somebody who walks up. Distances from the USGS review SIR 2025-5039-A (most cutting within 30 m of the water, hardly any past 100 m).
+A tree takes a minute here and a night or more in life.
+
+## The land
+
+Land rises, rain runs to the lowest neighbour, and running water cuts by the "stream power" rule, solved from the sea upwards (after Braun and Willett 2013).
+Hollows fill and spill (after Barnes, Lehman and Mulla 2014). 90 steps of 40,000 years. The sea comes up 14 m at the end, which is what makes the wide
+river mouths. Under two seconds for a land in the cloud. All of it is written here from the descriptions, no code was copied.
+
+Left out: winding and moving river beds, mud laid down on the way, ice, waves, groundwater.
+
+**What it says about a world 20 km across:** its rain makes rivers about 8 m wide when full, half a cubic metre a second on an average day. A 50 km land
+gives about 20 m. A river wide enough to part two towns therefore has to bring water from beyond the edge of a 20 km world, or be a drowned mouth.
+
+## Held to the Middle Ages
+
+- People dam a brook: logs and stakes, up to 1.5 m high and 26 m to each side. A strong stream carries the logs off before they hold. Towns did shut
+  large rivers, but low and with oak piles in years of work: the Bazacle at Toulouse, 400 m, first named in 1177.
+- Wheels: under a brook 1.2 to 2.4 m across; in a river up to about 5 m, as the 12th-century tide mill at Greenwich; filled from above up to 4.5 m.
+  Pushed from below they give a tenth to three horses, filled from above up to about six.
+- What they drive, and from how much: a knocker 15 W, a hammer 350 W, fulling 500 W, a millstone 900 W, a saw 1,500 W.
+
+Sources: Munro, "Industrial energy from water-mills in the European economy" (Toronto, 2002); Historic England, "Mills" (HEAG212); Current Archaeology
+on Greenwich; Wikipedia on the Bazacle and on water wheels.
+
+## What joining Hinterland needs
+
+Nothing here changes Hinterland. In the order one would do it:
+
+1. **Every brook needs to know how much water it has.** In `weald/js/shire.js` a brook runs wherever a noise (`line`) crosses nothing. It has a middle, a
+   level and a width, but no spring, no direction it gathers from and no flow, and two of them never join. For the new finite world, take the rivers from
+   `land/carve.js` before anything else is placed: lay its heights under the ground and its streams (`to`, `q`) where `brook()` is asked. In the world as
+   it is, give each brook a flow from its width: q ≈ (wide / 3.4)² / 9.
+2. **One answer for one place**, which towns, bridges and mills all ask: `{ q, wide, deep, slope, fast, flooded, frozen, wheel, watts, dam, cross }`.
+   `carve.js`'s `river(i)` gives all but `fast`, `flooded` and `frozen`; those come from the weather and the season on the day.
+3. **The running water itself only near somebody.** `Flow` is one box of squares; 120 by 288 m costs what is said above. So: one box at a time, about the
+   nearest dam, mill or ford, filled from the brook's flow at its top. Elsewhere a dam is a few numbers: where, how high, how whole, the pond's size.
+   When the box opens it is filled to those, and when it shuts they are written back.
+4. **The ground must take a dam.** `sample()` in Hinterland is fixed by the seed. Dams, ponds and leats lie on top as changes, as buildings do.
+   `hinterland/js/map.js`'s `water(x, z)` has to look at them, so that fish, boats, swimmers and grass know of the pond.
+5. **Beavers** need birch, willow or aspen within 30 m of a brook of 0.05 to 2 m³/s with a gentle fall: a new place in `habitats.js`. Their body is in
+   `base/bodies.js` already. Trees they fell have to be remembered with the other felled trees.
+6. **Mills**: `hinterland/js/homesteads/` and the towns ask `site()` before a mill is put anywhere, and what it grinds follows from the watts and the season:
+   less in a dry summer, nothing in ice or high flood. A new dam upstream is then a reason for a quarrel at law, and it was one.
+7. **Bridges** have one record each (`spansNear` in `hinterland/js/bridges.js`, on the towns' branch). A dam or flood that changes the depth there shows in
+   that record's `open`.
+8. **Saves** get one list of dams (where, kind, height, how whole) and one of wheels. Old saves have neither and stay good.

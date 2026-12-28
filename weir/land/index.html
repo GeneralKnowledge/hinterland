@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Where rivers come from</title>
+<meta name="claude:search" content="A map of an invented land that is carved by its own rain while you watch. Drag through three and a half million years, tap anywhere to follow a drop of water to the sea, and see how wide each river gets, who could dam it with medieval means and where a water wheel could stand. A terrain erosion and river simulation.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<script type="importmap">{"imports":{"base/":"../../base/"}}</script>
+<style>
+:root{color-scheme:light;--sea:#2c5a66;--deep:#1f444f;--paper:#f3ead4;--ink:#26302a;--soft:#5b6152;--mark:#c4431d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sea);color:var(--ink);font:17px/1.45 'Alegreya Sans',system-ui,sans-serif;overflow-x:clip}
+main{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh}
+figure{margin:0;position:relative;display:grid;place-items:center;padding:0}
+canvas{display:block;width:min(100vw,100svh);aspect-ratio:1;touch-action:manipulation;cursor:crosshair}
+aside{background:var(--paper);padding:18px 18px 28px}
+h1{font:700 34px/1.05 Alegreya,Georgia,serif;margin:0 0 6px;text-wrap:balance}
+p{margin:0 0 12px;max-width:62ch}
+.time{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;margin:0 0 6px}
+input[type=range]{width:100%;height:44px;accent-color:var(--mark);margin:0}
+button{font:500 17px 'Alegreya Sans',system-ui,sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:4px;background:#ddd0ae;color:var(--ink);cursor:pointer}
+button.go{background:var(--ink);color:var(--paper);min-width:104px}
+button[aria-pressed=true]{background:var(--mark);color:#fff}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+output{display:block;color:var(--soft);margin:0 0 14px}
+h2{font:700 24px/1.15 Alegreya,Georgia,serif;margin:0 0 8px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:0 0 14px}
+dt{color:var(--soft)}dd{margin:0;font-weight:500}
+details{border-top:1px solid #cdbf9a;padding-top:10px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 400px}figure{height:100vh;position:sticky;top:0}canvas{width:min(100vh,calc(100vw - 400px))}aside{padding:32px 30px}h1{font-size:42px}}
+</style></head><body>
+<main>
+<figure><canvas id="map" role="img" aria-label="Map of the land seen from above, with its rivers"></canvas></figure>
+<aside>
+<h1>Where rivers come from</h1>
+<p>Nobody drew these rivers. The land rises, rain runs off it, and the water cuts its own way down.</p>
+<div class="time"><button class="go" id="play">Pause</button><input type="range" id="when" min="0" max="90" value="0" aria-label="How much time has passed"></div>
+<output id="age">Making a land</output>
+<section id="told" aria-live="polite"></section>
+<div class="row"><button id="mills" aria-pressed="false">Show mill places</button><button id="next">Another land</button><button id="big" aria-pressed="false">Larger land</button></div>
+<details><summary>What is worked out, and what is not</summary>
+<p>Rock rises by up to about a fifth of a millimetre a year. Water cuts it faster where there is more of it and where it is steeper. Hollows fill and spill over. Hills catch more rain from the west wind. In the last steps the sea rises by 14 metres, as it did after the ice, and fills the lowest valleys.</p>
+<p>Widths are for a full river, a few days a year, from the usual rule for measured rivers. They are drawn wider than they are, or they would not show. Left out: winding and shifting river beds, sand and mud laid down along the way, ice, waves and groundwater.</p>
+<p>What people could do with a river is judged by what wood, stone and hands managed in the Middle Ages. A wheel gets the fall of half a kilometre of river, four and a half metres at most.</p></details>
+</aside></main>
+<script type="module" src="./atlas.js"></script>
+</body></html>

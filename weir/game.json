@@ -1,0 +1,7 @@
+{
+  "title": "Weir",
+  "keeps": "game.st.played = 30",
+  "checks": [
+    "node --test weir/tests/flow.test.mjs weir/tests/carve.test.mjs weir/tests/life.test.mjs"
+  ]
+}

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Weir</title>
+<meta name="claude:search" content="A walking prototype of a valley where the water really runs: dam the brook, watch beavers build, and see water wheels turn as the stream lets them.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Forum&display=swap">
+<link rel="stylesheet" href="../base/shell.css">
+<script type="importmap">{"imports":{"base/":"../base/"}}</script>
+<style>
+#gauge{position:fixed;left:max(14px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 46px);font:13px/1.5 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000c,0 0 8px #0008;white-space:pre-line;pointer-events:none;max-width:min(66vw,420px);opacity:.92}
+#gauge[hidden],body:not(.play) #gauge{display:none}
+</style>
+</head><body>
+<canvas id="view" aria-label="The game"></canvas>
+<script type="module" src="js/main.js"></script>
+</body></html>

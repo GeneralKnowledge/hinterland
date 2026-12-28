@@ -38,6 +38,7 @@ import { Errands } from './errands.js';
 import { Life } from './life.js';
 import { Cult } from './hollow/cult.js';
 import { Friends } from './friends.js';
+import { Cinema } from './cinema.js';
 import { START, stops, scenes, tour } from './visit.js';
 import { fresh } from './game/state.js';
 import { join } from './game/join.js';
@@ -68,6 +69,7 @@ import { menu } from './game/menu.js';
 import { pages } from './game/pages.js';
 import { news } from './game/news.js';
 import { Wild } from './wild.js';
+import { Watch } from './watch.js';
 import { Law } from './law.js';
 import { Outcasts } from './outcasts.js';
 import { saving } from './game/saving.js';
@@ -212,12 +214,15 @@ join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the 
 join(g, pages(g));
 join(g, { life: new Life(g) });
 join(g, { wild: new Wild(g) });
+g.wild.troubles = g.needs.troubled;
 join(g, { outcasts: new Outcasts(g) }); // those who were sent away, at their fires
 join(g, { law: new Law(g) }); // what is known against the traveller, and what is done about it
 news(g);
 join(g, saving(g));
 // Others who are playing, where a server gave out this page (server/server.mjs); otherwise null.
 join(g, { friends: Friends.wanted() ? new Friends(g) : null });
+
+join(g, { watch: new Watch(g) }); // looking on, without playing
 
 // ------------------------------------------------------------------ the tests that can be started from the menu
 const { shell, inside, quality, keep } = g,
@@ -250,7 +255,8 @@ const { shell, inside, quality, keep } = g,
             'fell through the floor of a room'
           : !g.weather.held && st.y < sample(st.x, st.z) - 1.2 && 'under the ground',
   });
-join(g, { bench, tester });
+join(g, { bench, tester, cinema: new Cinema(g) });
+join(g, { films: g.cinema });
 
 // ------------------------------------------------------------------ beginning
 const breath = () => new Promise(r => setTimeout(r));
@@ -332,6 +338,10 @@ async function begin() {
   });
   if (!window.BASE_TEST)
     stage.run(dt => {
+      if (g.watch.on) {
+        g.watch.frame(dt);
+        return true;
+      }
       if (!shell.paused) {
         g.update(dt);
         g.draw(false);

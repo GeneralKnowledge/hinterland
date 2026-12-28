@@ -1,4 +1,4 @@
-// Goes into houses of every kind and out again on foot: node hinterland/tools/indoors.mjs [city] [row] [village] [farm] [lone] [many]
+// Goes into houses of every kind and out again on foot: node hinterland/tools/indoors.mjs [city] [row] [village] [farm] [lone] [mill] [many]
 // Says of each whether the door opened, whether one gets in and stands on its floor, whether a shut door stops one, and whether one gets out. many: ten of each.
 import http from 'http';
 import fs from 'fs';
@@ -25,7 +25,7 @@ p.on('pageerror', e => (bad++, console.log('PAGE', e.stack)));
 await p.addInitScript(() => (window.BASE_TEST = true));
 await p.goto(`http://localhost:${srv.address().port}/hinterland/index.html`);
 await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 120000 }); // prettier-ignore
-for (const kind of only.length ? only : ['city', 'row', 'village', 'farm', 'lone']) {
+for (const kind of only.length ? only : ['city', 'row', 'village', 'farm', 'lone', 'mill']) {
   const r = await p.evaluate(
     async ([kind, many]) => {
       const g = game,
@@ -44,17 +44,20 @@ for (const kind of only.length ? only : ['city', 'row', 'village', 'farm', 'lone
         const [o] = (await import('/hinterland/js/steading.js')).sites;
         g.visit({ x: o.x + 5, z: o.z + 5 });
       }
-      if (kind === 'lone') {
+      if (kind === 'lone' || kind === 'mill') {
         const { loneNear } = await import('/hinterland/js/lone.js'),
           l = [];
-        for (let a = -4; a < 5; a++) for (let b = -4; b < 5; b++) l.push(...loneNear(town.x + a * 250, town.z + b * 250, 180)); // prettier-ignore
-        const o = l.find(o => ['fish', 'heal', 'hunt'].includes(o.kind));
-        g.visit({ x: o.x + 9, z: o.z + 9 });
+        const R = kind === 'mill' ? 12 : 4;
+        for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) l.push(...loneNear(town.x + a * 250, town.z + b * 250, 180)); // prettier-ignore
+        const o = l.find(o => (kind === 'mill' ? ['wheel'] : ['fish', 'heal', 'hunt']).includes(o.kind));
+        g.visit({ x: o.x - Math.sin(o.yaw) * 9, z: o.z - Math.cos(o.yaw) * 9 });
       }
       run(25);
       const all = I.from
           .flatMap(f => f(st.x, st.z, 120) ?? [])
-          .filter(h => kind !== 'lone' || h.id.startsWith('lone')),
+          .filter(
+            h => !['lone', 'mill'].includes(kind) || h.id.startsWith(kind === 'mill' ? 'lone wheel' : 'lone'),
+          ),
         out = [];
       for (let n = 0; n < Math.min(many, all.length); n++) {
         const h = all[Math.floor(((n + 0.5) * all.length) / many) % all.length],

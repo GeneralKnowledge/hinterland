@@ -217,6 +217,15 @@ export function oldRiver() {
     .way('bend', 'over', { w: 0.42, h: 0.95, by: [[-46, 4.2, -5], [-47, 8, 2, 0.4, 0.95]] }) // prettier-ignore
     .way('camp', 'ledge', { w: 0.4, h: 0.95, by: [[-59, 10.8, 49]] })
     .way('white', 'hall', { w: 0.4, h: 0.95, by: [[-104, 5.4, 27], [-95, 5, 17], [-90.5, 3, 18]] }); // prettier-ignore
+  // two holes high in a wall, where somebody small can lie and look down on whoever comes in, each with its own way out behind
+  p.hall('loft', -99, 9.2, 9, 1.7, 1.4, 1.7)
+    .spot('loft hole', -89.5, 9.4, 13)
+    .way('loft', 'loft hole', { w: 0.4, h: 0.95 })
+    .way('loft', 'white', { w: 0.42, h: 0.95, by: [[-107, 8, 17], [-108, 6, 29]] }) // prettier-ignore
+    .hall('attic', -53, 14, 64.5, 1.6, 1.3, 1.6)
+    .spot('attic hole', -52.6, 12.5, 57)
+    .way('attic', 'attic hole', { w: 0.4, h: 0.95 })
+    .way('attic', 'ledge', { w: 0.42, h: 0.95, by: [[-61, 13.4, 60], [-66, 11.2, 47]] }); // prettier-ignore
   // water
   p.stream = [
     [-85, 2.5, 14, 1.3, 0.9],
@@ -248,6 +257,10 @@ export function oldRiver() {
     .place('camp', -52.5, 10.6, 54.5, { w: 4.4, dry: 1 })
     .place('cave', -31, 15, 43, { roof: true })
     .place('cave', -78, 16, 22, { roof: true })
+    .place('nook', -99, 9.2, 9, { w: 1.7, dry: 0.9 })
+    .place('nook', -53, 14, 64.5, { w: 1.6, dry: 1 })
+    .place('lookout', -90.5, 9.4, 12.6, { w: 0.4, dry: 0.9 })
+    .place('lookout', -52.6, 12.6, 58, { w: 0.4, dry: 1 })
     .place('water', -72, 2.7, 15)
     .place('mouth', -2.5, 0, 0, { dry: 0.3 })
     .place('mouth', 1, 10.8, 76, { dry: 0.9 });

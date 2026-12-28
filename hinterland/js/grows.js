@@ -15,7 +15,7 @@ import { tidy } from './steading.js';
 import { oasesNear } from './oasis.js';
 
 const N = VALE.length;
-const BLOOMS = ['flowers', 'spring']; // what is only there while it is warm
+const BLOOMS = ['flowers', 'flowersFar', 'spring', 'springFar']; // what is only there while it is warm
 export const yearOf = date => (((date % YEAR) + YEAR) % YEAR) / YEAR; // 0..1 from the first of spring
 function plant(x, z, a, b) {
   const w = shares(x, z),

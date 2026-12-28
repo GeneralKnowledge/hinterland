@@ -536,6 +536,19 @@ export function arms(b, k = 0, dye = 3) {
   stick(b, [0.5, 1.02, -0.03], [0.5, 1.86, -0.03], 0.018, { ...I, thin: 0.6 });
   stick(b, [0.41, 1.74, -0.03], [0.59, 1.74, -0.03], 0.014, I);
 }
+// A pair of millstones in their round box, the hopper over them, and the chest the flour falls into.
+export function millstones(b, k = 0) {
+  bump(b, -0.6, 0.6, 0, 1.35, -0.6, 0.6);
+  bump(b, 0.61, 1.03, 0, 0.36, -0.31, 0.31);
+  F.drum(b, [0, 0, 0], [0, 0.42, 0], 0.62, w, 12);
+  F.drum(b, [0, 0.42, 0], [0, 0.6, 0], 0.56, { mat: STONE, seed: k }, 12);
+  F.drum(b, [0, 0.62, 0], [0, 0.78, 0], 0.55, { mat: STONE, seed: k + 0.3 }, 12);
+  for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) stick(b, [x, 0.4, z], [x * 0.62, 1.3, z * 0.62], 0.028); // prettier-ignore
+  b.block(0, 0.98, 0, 0.32, 0.4, 0.32, { ...w, tx: 2, tz: 2 });
+  b.block(0, 1.35, 0, 0.56, 0.03, 0.56, { mat: STRAW, solid: false });
+  b.block(0.82, 0, 0, 0.42, 0.36, 0.62, w);
+  b.block(0.82, 0.34, 0, 0.36, 0.03, 0.56, rag(DYE.bone));
+}
 export function crates(b, k = 0) {
   // bales and boxes, corded
   for (const [i, [x, y, z, s]] of [

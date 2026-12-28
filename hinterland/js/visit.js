@@ -52,6 +52,8 @@ const lone =
       b = o.yaw + a;
     return facing(o.x - Math.sin(b) * d, o.z - Math.cos(b) * d, o.x, o.z, pitch);
   };
+// Standing at a place that looks down on another (tools/lookouts.mjs finds them).
+const over = (x, z, to) => ({ x, z, yaw: Math.atan2(x - to.x, z - to.z), pitch: -0.12 });
 // Among the homesteads: on the green, or behind a house with its garden before one. The nearest to where one is that suits.
 const hamlet = (st, fits, garden) => () => {
   const o = hamlets
@@ -247,6 +249,7 @@ export function stops(g) {
             [`${c.title}, inside the stable`, 'in stable'],
           ].map(([n, k]) => [n, () => c.front(k)]),
         ),
+        ['A farm that could use a hand', () => errands.go('hire') ?? START()],
         ['Where somebody needs help', () => errands.go() ?? START()],
         ...[
           ['The lost caravan: its owner', 'merchant'],
@@ -269,6 +272,17 @@ export function stops(g) {
           ['Somebody who has lost a key', 'key'],
           ['Somebody whose animal has got out', 'stray'],
         ].map(([n, k]) => [n, () => errands.go('needs', k)]),
+        ...[
+          ['People of the wild: one of them has not come back', 'lost', 'hurt'],
+          ['People of the wild: one of them is on a rope', 'lost', 'held'],
+          ['People of the wild: one of them has gone home', 'lost', 'home'],
+          ['People of the wild: a child is missing', 'child', 'kept'],
+          ['People of the wild: a child in the wood', 'child', 'wood'],
+          ['People of the wild: a hungry night', 'raid'],
+          ['People of the wild: their skins are gone', 'hides'],
+          ['People of the wild: a village wants them gone', 'drive'],
+          ['People of the wild: somebody with a bundle', 'join'],
+        ].map(([n, k, f]) => [n, () => g.needs.troubled.go(k, f)]),
         ...[
           ['The empty armoury: the captain', 'captain'],
           ['The empty armoury: whoever has the key', 'keeper'],
@@ -331,6 +345,7 @@ export function stops(g) {
         ...cult.stops([S.X + SHIRE / 2, S.Z + SHIRE / 2]),
         ['A lake in the forest', lone('fish', o => o.lake.id !== 'lake', 2.4, 15)],
         ["A hunter's cabin", lone('hunt', o => o.trail, 0.5, 11, -0.04)],
+        ['Above Hartholm, on the ridge', () => over(-752, 1332, cities[1].at)],
         ['A windmill', lone('mill', () => true, 0.5, 17, 0.12)],
         ['A watermill', lone('wheel', () => true, 2.5, 20, 0.05)],
         ['Charcoal burners', lone('coal', () => true, 0.4, 13, -0.04)],

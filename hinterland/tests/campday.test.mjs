@@ -120,3 +120,17 @@ test('what they bring home is kept: hides are worked and worn, wood is burnt, an
   t.bands.brought(b, 'wood', 2);
   assert.equal(b.wood, w + 2);
 });
+test('a deer goes down when they are on it and not before, and no two bands have the same hunt', () => {
+  const hunt = o => plan(band(9, WAYS.wolf, { today: { day: 11, got: 'deer' }, ...o }), 11, {}),
+    P = hunt({ x: 300, z: -700 }),
+    { kill: K } = P,
+    near = u => Math.min(...[...P.job].filter(e => e[1] === 'hunt').map(([id]) => at(P, id, u)).map(o => Math.hypot(o.x - K.x, o.z - K.z))); // prettier-ignore
+  assert.ok(near(K.u) < 3.5, `${near(K.u)} m away when it falls`);
+  assert.ok(near(K.u - 3 / 2100) > 8);
+  const Q = hunt({ x: 1420, z: 260 }).kill;
+  assert.ok(Math.hypot(Q.x - K.x, Q.z - K.z) > 5);
+  // the one it all went by before is gone, and the hunt goes on where it was
+  const b = band(9, WAYS.wolf, { today: { day: 11, got: 'deer' }, x: 300, z: -700 });
+  b.men.shift();
+  assert.equal(plan(b, 11, {}).kill.x, K.x);
+});

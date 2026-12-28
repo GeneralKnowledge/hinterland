@@ -336,7 +336,8 @@ export class Jobs {
       S = trade.s.sides[side],
       N = this.store(j),
       at = trade.node[j.to],
-      heard = this.r() < 0.15 + 0.8 * (S.ruler?.just ?? 0) - 0.4 * S.uproar + (j.help ?? 0);
+      heard =
+        this.r() < 0.15 + 0.8 * (trade.courts[side].will('ear')?.just ?? 0) - 0.4 * S.uproar + (j.help ?? 0);
     if (heard) {
       S.fear = Math.min(1, S.fear + 0.3); // the more they worry, the more of them are out on the roads
       N.loyal = Math.min(1, N.loyal + 0.12);
@@ -352,7 +353,7 @@ export class Jobs {
   cure(j, p) {
     const S = this.trade.s.sides[p.side],
       W = this.s.people[j.who];
-    if (this.r() < 0.92 - 0.35 * (S.ruler?.greed ?? 0.5) + (j.help ?? 0)) {
+    if (this.r() < 0.92 - 0.35 * (this.trade.courts[p.side].will('grain')?.greed ?? 0.5) + (j.help ?? 0)) {
       j.got = 1;
       this.#turn(j, p, 'got');
     } else this.#turn(j, p, 'dear');

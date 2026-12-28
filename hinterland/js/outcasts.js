@@ -48,7 +48,8 @@ export class Outcasts {
   }
   // A place in the wood for a new fire, for lives/law.js: in reach of where they were sent from, and out of everybody's way.
   // Asked in the middle of one of their days, so it may only look at the book, and not at village.js, which would go on living.
-  glade(from, n) {
+  // far: whether it may be a long way off, in the mountains.
+  glade(from, n, far = true) {
     const { trade } = this.g.roads ?? {},
       { b, L } = this.g.village,
       glades = trade?.set.glades ?? [],
@@ -57,6 +58,9 @@ export class Outcasts {
         ...(L.rest.wild ?? []).map(id => b.get(id).at).map(([x, z]) => ({ x, z })),
       ],
       seed = Math.floor(9973 * hash(n, 3, 1621));
+    // Some go further, to a dry cave in the mountains: the fire is before it, and the rain stays out.
+    const cave = far && hash(n, 5, 1621) < 0.35 && site({ near: from, from: 330, to: 3500, seed, glades: this.g.caves?.camps() ?? [], taken }); // prettier-ignore
+    if (cave) return cave.map(Math.round);
     for (const to of [1000, 2200]) {
       const at = site({ near: from, from: 330, to, seed, glades, taken });
       if (at) return at.map(Math.round);
@@ -211,7 +215,7 @@ export class Outcasts {
       at = { x: near.x, z: near.z };
     for (const p of yes) sim.goes(p);
     // their fire is where they already have one, unless somebody stays behind at it
-    if (no.length) [at.x, at.z] = this.glade([near.x, near.z], Math.floor(g.date())) ?? [near.x + 40, near.z];
+    if (no.length) [at.x, at.z] = this.glade([near.x, near.z], Math.floor(g.date()), false) ?? [near.x + 40, near.z];
     g.st.life = Bandit.gathers(g, at, names);
     this.near = null;
     g.shell.play();

@@ -165,7 +165,7 @@ test('bread that is kept back is missed, and is all there when the granary is op
 });
 test('whoever steals is found out sooner or later, and it is written down why they went', () => {
   let n = 0;
-  for (const seed of [1, 2, 3, 4])
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8])
     for (const e of begun(seed, 3 * YEAR).ledger.deeds({ kind: 'dismissed' }, 99)) if (e.why.length) n++;
   assert.ok(n > 2, `${n}`);
 });

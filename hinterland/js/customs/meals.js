@@ -15,7 +15,7 @@ const { sin, cos, hypot, floor, max } = Math,
 export class Meals {
   // busy(v, date): the house before which something else is going on, if there is one
   constructor(g, busy = () => undefined) {
-    Object.assign(this, { g, busy });
+    Object.assign(this, { g, busy, shares: true });
   }
   warm(date) {
     const { cold } = season(date);
@@ -81,20 +81,20 @@ export class Meals {
     }
     return by;
   }
-  plan(v, date, free) {
+  plan(v, date, free, clear = () => true) {
     const l = [];
     if (!this.warm(date)) return l;
     const { fields } = v.h,
       out = fields.map(() => []),
       tables = this.#tables(v, date, free);
     for (const p of free)
-      if (p.job === 'farmer' && fields.length && this.edge(v, p.id % fields.length) && out[p.id % fields.length].length < FIT - 1) out[p.id % fields.length].push(p); // prettier-ignore
+      if (p.job === 'farmer' && clear(p, ...NOON) && fields.length && this.edge(v, p.id % fields.length) && out[p.id % fields.length].length < FIT - 1) out[p.id % fields.length].push(p); // prettier-ignore
     const away = new Set(out.flat().map(p => p.id));
     // one of those who are not in the fields brings the basket: a child, if there is one old enough
     out.forEach((all, n) => {
       if (!all.length) return;
       const who = free
-        .filter(p => !away.has(p.id) && p.job !== 'guard' && v.age(p) >= 8)
+        .filter(p => !away.has(p.id) && p.job !== 'guard' && v.age(p) >= 8 && clear(p, ...NOON))
         .sort((a, b) => (v.age(a) < 14 ? 0 : 1) - (v.age(b) < 14 ? 0 : 1) || hash(a.id, date, 2054) - hash(b.id, date, 2054))[0]; // prettier-ignore
       if (who) {
         away.add(who.id);
@@ -105,7 +105,7 @@ export class Meals {
     });
     for (const [i, all] of tables) {
       const at = this.pot(v, i),
-        round = (who, span, act) => who.forEach((p, j) => l.push([p, ...span, { ...this.#ring(v, at, j, who.length, i), act }])); // prettier-ignore
+        round = (who, span, act) => who.filter(p => clear(p, ...span)).forEach((p, j, all) => l.push([p, ...span, { ...this.#ring(v, at, j, all.length, i), act }])); // prettier-ignore
       round(all, MORNING, 'munch');
       round(all.filter(p => !away.has(p.id)), NOON, 'munch'); // prettier-ignore
       round(all, EVENING, 'supground');

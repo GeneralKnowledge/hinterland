@@ -26,6 +26,7 @@ import { hash } from './random.js';
 import { THINGS as FARM } from './farmtools.js';
 import { THINGS as HOUSE } from './housework.js';
 import { THINGS as CAMP } from './camptools.js';
+import { THINGS as TOYS } from './playthings.js';
 import { THINGS as MEALS } from './mealtools.js';
 
 const no = { solid: false },
@@ -276,6 +277,7 @@ export const THINGS = {
   ...FARM,
   ...HOUSE,
   ...CAMP,
+  ...TOYS,
   ...MEALS,
 };
 

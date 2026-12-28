@@ -47,6 +47,11 @@ const sand = change(
     ['void main(){', 'void grassy(){'],
     ['wood=a.w', 'wood=sat(a.w)'],
     ...paved,
+    // on the streets it lies in the joints and in heaps, since people walk there
+    [
+      'pave(rel,d,alb,bump,cover);',
+      'pave(rel,d,alb,bump,cover);alb=mix(alb,WHITE,laid*snow*smoothstep(.42,.62,n2.x*.6+n3.y*.4)*.85);',
+    ],
   );
 export const ground = {
   v: sandV,

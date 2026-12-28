@@ -112,7 +112,7 @@ export class Motes {
   }
 }
 export class Rain {
-  constructor(stage, n = TOUCH ? 1500 : 2600) {
+  constructor(stage, n = TOUCH ? 1500 : 2600, v = G.rainV, f = G.rainF) {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute(
       'position',
@@ -127,8 +127,8 @@ export class Rain {
       new THREE.Mesh(
         g,
         stage.mat(
-          G.rainV,
-          G.rainF,
+          v,
+          f,
           { uRain: this.power },
           { transparent: true, depthWrite: false, side: THREE.DoubleSide },
         ),
@@ -142,6 +142,12 @@ export class Rain {
     this.mesh.visible = k > 0.01;
   }
 }
+// Snow in the air: the same, slower, and carried about by every breath of wind.
+export class Flakes extends Rain {
+  constructor(stage, n = TOUCH ? 1800 : 3600) {
+    super(stage, n, G.flakeV, G.flakeF);
+  }
+}
 // Mild weather: how much cloud there is, whether it rains, how hard it blows. It drifts from one kind to the next by itself.
 export const KINDS = {
   storm: { cloud: 1, dull: 0.92, rain: 1, wind: 1.15, mist: 1.1, storm: 1 },
@@ -150,6 +156,9 @@ export const KINDS = {
   broken: { cloud: 0.72, dull: 0.22, rain: 0, wind: 0.8, mist: 0.6 },
   rain: { cloud: 0.98, dull: 0.72, rain: 0.85, wind: 0.9, mist: 1.5 },
   misty: { cloud: 0.55, dull: 0.3, rain: 0, wind: 0.2, mist: 2.6 },
+  // only when a game asks for them (snow.js)
+  snow: { cloud: 0.95, dull: 0.6, rain: 0.85, wind: 0.35, mist: 1.3 },
+  white: { cloud: 0.3, dull: 0, rain: 0, wind: 0.3, mist: 0.5 },
 };
 export class Skies {
   // storms: whether thunderstorms come by themselves, now and then. Give now.storm to Thunder.
@@ -164,6 +173,8 @@ export class Skies {
     this.dry = false; // while this is so, no rain comes by itself
     stage.U.uCover.value.set(0.4, high, Math.random(), Math.random());
     this.rain = new Rain(stage);
+    this.flakes = new Flakes(stage);
+    this.cold = 0; // 0..1: how much of what falls is snow; a game that has winters says so
     this.quality = 1;
   }
   set(kind, held = true) {
@@ -173,7 +184,11 @@ export class Skies {
   }
   jump() {
     Object.assign(this.now, { storm: 0 }, KINDS[this.kind]);
-    this.wet = this.now.rain > 0.3 ? 1 : 0;
+    this.wet = this.now.rain > 0.3 && this.cold < 0.5 ? 1 : 0;
+  }
+  fall(k) {
+    this.rain.update(k * (1 - this.cold));
+    this.flakes.update(k * this.cold);
   }
   update(dt, f) {
     // f: the time of day, 0..1 from dawn
@@ -199,7 +214,9 @@ export class Skies {
     }
     if (this.dry && !this.held && KINDS[this.kind].rain) this.kind = 'clear';
     for (const q in now) now[q] += ((to[q] ?? 0) - now[q]) * k;
-    this.wet += ((now.rain > 0.3 ? 1 : 0) - this.wet) * (1 - Math.exp(-dt / (now.rain > 0.3 ? 12 : 70)));
+    this.wet +=
+      ((now.rain > 0.3 && this.cold < 0.5 ? 1 : 0) - this.wet) *
+      (1 - Math.exp(-dt / (now.rain > 0.3 ? 12 : 70)));
     const c = U.uCover.value;
     c.x = now.cloud;
     c.z -= stage.U.uWind.value.x * dt * 0.0011 * (0.5 + now.wind);
@@ -215,7 +232,7 @@ export class Skies {
     const morning = smooth(0.92, 0.99, f) + (1 - smooth(0.05, 0.16, f)) * (f < 0.5 ? 1 : 0),
       evening = smooth(0.55, 0.64, f) * (1 - smooth(0.72, 0.85, f));
     this.mist = now.mist * (0.45 + 1.7 * morning + 0.7 * evening);
-    this.rain.update(now.rain > 0.25 ? now.rain : 0);
+    this.fall(now.rain > 0.25 ? now.rain : 0);
   }
 }
 // Lightning and thunder that belong to a rainstorm. The first strikes are far off; now and then one is close.

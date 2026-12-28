@@ -467,6 +467,10 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     return this.shielded ? SHIELD : this.arm.ward;
   }
   // way: the movement it came with (brawl.js); then it lands on whatever of the player is in its way, or on nothing. Gives { stopped } to whoever struck.
+  // Fresh from the stone, a blade does more, for so many blows that land (st.kit.keen).
+  #keen(arm) {
+    return this.st.kit?.keen > 0 && arm.long > 0 && !arm.blunt ? 1.2 : 1;
+  }
   #hurt(o, n, way) {
     const { st, one } = this;
     if (st.out || this.gone) return null;
@@ -624,7 +628,11 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       this.hit = true;
       const { spot, mark } = this,
         yaw = spot ? Math.atan2(st.x - spot.x, st.z - spot.z) : st.first ? st.yaw : this.way,
-        hurt = (arm.hit + arm.more * Math.random()) * this.more * ((st.sword === 1 && st.blade?.hit) || 1),
+        hurt =
+          (arm.hit + arm.more * Math.random()) *
+          this.more *
+          ((st.sword === 1 && st.blade?.hit) || 1) *
+          this.#keen(arm),
         behind = mark?.yaw !== undefined && Math.abs(wrap(mark.yaw - yaw)) < 1,
         r = this.people.struck(
           st,
@@ -635,6 +643,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
           arm.blunt,
           this.stage.moves && this.#how(mark),
         );
+      if (r && this.#keen(arm) > 1) st.kit.keen--;
       if (r) this.#lands(r);
       else this.onAir?.(yaw, arm, this.more);
       // a wide one also catches whoever else means harm and stands in its way

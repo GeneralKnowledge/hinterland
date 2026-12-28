@@ -5,7 +5,7 @@ import { stops as ergStops } from 'desert/js/visit.js';
 import { stops as realmStops } from 'ashlar/js/visit.js';
 import { stops as shireStops } from 'weald/js/visit.js';
 import { realm, SIZE as REALM } from 'ashlar/js/realm.js';
-import { shire, fen, fensNear, SIZE as SHIRE } from 'weald/js/shire.js';
+import { shire, brook, copsesNear, fen, fensNear, SIZE as SHIRE } from 'weald/js/shire.js';
 import { sites, river, middle, SIDE } from 'valley/js/land.js';
 import { setting, homes as villages } from 'valley/js/folk.js';
 import { mouth, head } from 'valley/js/hollow.js';
@@ -131,6 +131,42 @@ export function stops(g) {
             let r = 0;
             while (r < f.r * 2 && fen(p.x + Math.sin(a) * r, p.z + Math.cos(a) * r).e < f.r) r += 0.5;
             return facing(p.x + Math.sin(a) * r, p.z + Math.cos(a) * r, p.x, p.z, -0.06);
+          },
+        ],
+        [
+          'A worked wood',
+          () => {
+            const d = c => Math.hypot(c.x - LAKE.x, c.z - LAKE.z),
+              c = copsesNear(LAKE.x, LAKE.z, 4000).sort((a, b) => d(a) - d(b))[0];
+            if (!c) return START();
+            // from the middle, over the part that was cut last
+            let a = -c.turn + 1.05;
+            if (Math.abs(Math.sin((a - c.gate) / 2)) < 0.3) a += 0.6;
+            return facing(c.x + Math.cos(a) * 6, c.z + Math.sin(a) * 6, c.x + Math.cos(a) * 40, c.z + Math.sin(a) * 40, -0.08); // prettier-ignore
+          },
+        ],
+        [
+          'A fall in a brook',
+          () => {
+            for (let k = 0; k < 9000; k++) {
+              const r = 900 + k * 0.3,
+                b = {
+                  ...brook(
+                    LAKE.x - 900 + Math.cos(k * 2.4) * r * 0.6,
+                    LAKE.z + 1400 + Math.sin(k * 2.4) * r * 0.6,
+                  ),
+                };
+              if (b.w < 2 || b.fall < 0.6 || brook(b.x, b.z).d > 0.5) continue;
+              // from below: where the water stands a step lower, a few metres off
+              for (let a = 0; a < 6.28; a += 0.3) {
+                const x = b.x + Math.cos(a) * 8,
+                  z = b.z + Math.sin(a) * 8,
+                  o = brook(x, z);
+                if (o.d < 0.7 && o.level < b.level - 0.45 && o.level > b.level - 1)
+                  return facing(x, z, b.x, b.z, -0.16);
+              }
+            }
+            return START();
           },
         ],
         ['The storm circle', () => facing(RING.x - 74, RING.z - 22, RING.x, RING.z, 0.16)],
@@ -346,6 +382,7 @@ export function scenes({ st, body, skies, weather, visit, crowd, update, settle,
   return [
     scene('By the lake', LAKES, 'lake', 0.12),
     scene('A marsh', LAKES, 'marsh', 0.2),
+    scene('A worked wood', LAKES, 'worked', 0.2),
     scene('Forest into sand', LAKES, 'Forest', 0.2),
     scene('The storm circle', LAKES, 'storm circle', 0.2),
     scene('Before the gate of Meridian', CITY, 'Meridian, before the gate', 0.2),

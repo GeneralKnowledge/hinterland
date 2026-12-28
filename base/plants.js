@@ -249,7 +249,7 @@ export function blades({
         p = 5;
       P.push(X, h * 1.0, Z);
       N.push(0, 1, 0);
-      U.push(0.5, 0.5);
+      U.push(0, 0); // as at its rim: this is how a shader knows a flower from its stalk
       B.push(h, 1, 0, 2);
       for (let i = 0; i < p * 2; i++) {
         const e = (i / p / 2) * 6.283,
@@ -356,6 +356,7 @@ export class Cover {
       uniforms = {},
       head = '',
       only = null,
+      wants = null,
     },
   ) {
     this.stage = stage;
@@ -366,7 +367,7 @@ export class Cover {
     this.reach = reach;
     this.amount = 1;
     this.max = 512;
-    this.wants = null; // (x, z) => whether any of it can grow in the square whose middle that is: the others then cost nothing
+    this.wants = wants; // (x, z) => whether any of it can grow in the square whose middle that is: the others then cost nothing
     this.data = new Float32Array(this.max * 4);
     this.tex = new THREE.DataTexture(this.data, this.max, 1, THREE.RGBAFormat, THREE.FloatType);
     const u = (this.u = {

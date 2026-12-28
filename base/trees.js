@@ -2,7 +2,7 @@
 // off, a plainer tree with a tenth of the parts; far away, a photograph of the first one, taken from eight sides when the game starts.
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-green.js';
-import { BROAD, FINE, NEEDLE, WILLOW } from './plants.js';
+import { BROAD, FINE, FROND, NEEDLE, WILLOW } from './plants.js';
 import { hash, rng, lerp, smooth } from './random.js';
 
 export const KINDS = [
@@ -94,6 +94,19 @@ export const COPPICE = {
   droop: 0,
   tint: [0x1f3510, 0x7d9a3c],
 };
+// A date palm: one bare trunk and a head of `fronds`, each `long`, the youngest upright and the oldest hanging down dead.
+export const PALM = {
+  name: 'palm',
+  high: 11,
+  trunk: 0.24,
+  fronds: 40,
+  long: 3.7,
+  wide: 1.5,
+  limbs: 0,
+  layer: FROND,
+  tint: [0x1c2a14, 0x7d8a48],
+  bark: [1.5, 1.25, 1.0],
+};
 const V = (x, y, z) => new THREE.Vector3(x, y, z),
   UP = V(0, 1, 0);
 // The bones of a tree: pieces of wood [from, to, thick, thin, order, sway] and sprays of leaves [middle, size, heading].
@@ -120,7 +133,7 @@ export function grow(k, seed = 0.3) {
         t0 = i / n,
         t1 = (i + 1) / n,
         // a tree that has been cut again and again ends in a swollen fist
-        f = t => (k.cut && !order ? r * (1 - 0.14 * t + 0.42 * smooth(0.6, 1, t)) : r * (1 - 0.82 * t));
+        f = t => (k.fronds ? r * (1 - 0.3 * t) : k.cut && !order ? r * (1 - 0.14 * t + 0.42 * smooth(0.6, 1, t)) : r * (1 - 0.82 * t)); // prettier-ignore
       wood.push([
         a.clone(),
         b.clone(),
@@ -162,6 +175,27 @@ export function grow(k, seed = 0.3) {
         i = Math.floor(x);
       return trunk[i].clone().lerp(trunk[i + 1], x - i);
     };
+  if (k.fronds) {
+    const blades = [];
+    for (let i = 0; i < k.fronds; i++) {
+      const a = i * 2.39996 + 0.3 * R(),
+        u = (i + 0.5) / k.fronds, // how old it is
+        len = k.long * (0.82 + 0.3 * R()) * (0.75 + 0.25 * Math.sin(Math.PI * Math.min(1, 0.25 + u))),
+        p = trunk[7].clone().add(V(0, 0.15 - 0.3 * u, 0)),
+        pts = [p.clone()];
+      let el = lerp(1.35, -0.75, u ** 1.15) + 0.2 * (R() - 0.5);
+      for (let j = 0; j < 6; j++) {
+        p.add(
+          V(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)).multiplyScalar(len / 6),
+        );
+        pts.push(p.clone());
+        el = Math.max(-1.45, el - (0.13 + 0.05 * j) * (0.8 + 0.4 * R()));
+      }
+      blades.push({ pts, a, old: u > 0.86 ? 1 : 0.5 * u });
+      leaves.push([pts[3], k.long, a, u]);
+    }
+    return { k, wood, leaves, blades };
+  }
   if (k.cut) {
     // straight poles out of the place where it was last cut, all of one age
     const { rods, long, lean, thick } = k.cut;
@@ -255,7 +289,7 @@ export function grow(k, seed = 0.3) {
   return { k, wood, leaves };
 }
 // Bones to a mesh. fine 1: all of it; less: that share of the sprays, each larger, and only the stouter wood.
-export function flesh({ k, wood, leaves }, fine = 1, seed = 0.5) {
+export function flesh({ k, wood, leaves, blades }, fine = 1, seed = 0.5) {
   const P = [],
     N = [],
     F = [],
@@ -356,6 +390,45 @@ export function flesh({ k, wood, leaves }, fine = 1, seed = 0.5) {
             rows[i + 1][s],
           );
     }
+  // Fronds: a strip along a curve, folded down a little on either side of its rib.
+  if (blades) {
+    const step = fine < 1 ? 2 : 1;
+    blades.forEach(({ pts, a, old }, i) => {
+      if (fine < 1 && i % 3 === 1) return;
+      const side = V(-Math.sin(a), 0, Math.cos(a)),
+        rows = [];
+      for (let j = 0; j < pts.length; j += step) {
+        const t = j / (pts.length - 1),
+          w = (k.wide / 2) * (fine < 1 ? 1.35 : 1);
+        rows.push(
+          [-1, 0, 1].map(q =>
+            push(
+              pts[j]
+                .clone()
+                .addScaledVector(side, q * w)
+                .add(V(0, -0.3 * w * Math.abs(q), 0)),
+              V(Math.cos(a) * 0.35 * t, 1, Math.sin(a) * 0.35 * t)
+                .addScaledVector(side, q * 0.45)
+                .normalize(),
+              [q * 0.5 + 0.5, 1 - t, k.layer, 0.15 + 0.7 * t * t],
+              [0.45 + 0.55 * t, old],
+            ),
+          ),
+        );
+      }
+      for (let j = 1; j < rows.length; j++)
+        for (const q of [0, 1])
+          I.push(
+            rows[j - 1][q],
+            rows[j][q],
+            rows[j - 1][q + 1],
+            rows[j - 1][q + 1],
+            rows[j][q],
+            rows[j][q + 1],
+          );
+    });
+    leaves = [];
+  }
   const every = Math.round(1 / fine),
     big = fine < 1 ? Math.sqrt(every) * 0.74 : 1;
   leaves.forEach(([c, size, a, old], i) => {
@@ -506,6 +579,8 @@ export class Grove {
         uTintA: { value: null },
         uTintB: { value: null },
         uBark: { value: new THREE.Vector3(1, 1, 1) },
+        tN: stage.U.tN,
+        uYear: { value: new THREE.Vector4() },
       },
       mat = new THREE.ShaderMaterial({
         vertexShader: G.photoV,
@@ -523,25 +598,30 @@ export class Grove {
         w = Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z);
       return new THREE.Vector4(w, b.max.y + 1, -0.6, 0);
     });
-    const was = r.getClearAlpha(),
-      col = r.getClearColor(new THREE.Color());
-    this.photos = [0, 1].map(what => {
-      const rt = new THREE.WebGLRenderTarget(n * 8, n * kinds.length, {
-        generateMipmaps: true,
-        minFilter: THREE.LinearMipmapLinearFilter,
-        magFilter: THREE.LinearFilter,
-        anisotropy: 4,
-      });
-      u.uWhat.value = what;
-      r.setRenderTarget(rt);
+    this.photos = [0, 1].map(
+      () =>
+        new THREE.WebGLRenderTarget(n * 8, n * kinds.length, {
+          generateMipmaps: true,
+          minFilter: THREE.LinearMipmapLinearFilter,
+          magFilter: THREE.LinearFilter,
+          anisotropy: 4,
+        }),
+    );
+    // One kind from its eight sides, as it looks at this time of year. Whichever is taken last makes the small copies of the picture.
+    this.shoot = (i, last) => {
+      const was = r.getClearAlpha(),
+        col = r.getClearColor(new THREE.Color()),
+        k = kinds[i],
+        q = this.shape[i];
+      if (stage.U.uYear) u.uYear.value.copy(stage.U.uYear.value);
+      mesh.geometry = this.close[i];
+      u.uTintA.value = new THREE.Color(k.tint[0]);
+      u.uBark.value.set(...(k.bark ?? [1, 1, 1]));
+      u.uTintB.value = new THREE.Color(k.tint[1]);
       r.setClearColor(0, 0);
-      r.clear();
-      kinds.forEach((k, i) => {
-        const q = this.shape[i];
-        mesh.geometry = this.close[i];
-        u.uTintA.value = new THREE.Color(k.tint[0]);
-        u.uBark.value.set(...(k.bark ?? [1, 1, 1]));
-        u.uTintB.value = new THREE.Color(k.tint[1]);
+      this.photos.forEach((rt, what) => {
+        u.uWhat.value = what;
+        rt.scissorTest = true;
         cam.left = -q.x;
         cam.right = q.x;
         cam.bottom = q.z;
@@ -553,17 +633,37 @@ export class Grove {
           cam.lookAt(0, 0, 0);
           cam.updateMatrixWorld();
           rt.viewport.set(v * n, i * n, n, n);
+          rt.scissor.copy(rt.viewport);
+          rt.texture.generateMipmaps = last && v === 7;
           r.setRenderTarget(rt);
+          r.clear();
           mat.uniformsNeedUpdate = true;
           r.render(scene, cam);
         }
+        rt.viewport.set(0, 0, n * 8, n * kinds.length);
+        rt.scissorTest = false;
       });
-      rt.viewport.set(0, 0, n * 8, n * kinds.length);
-      return rt;
-    });
-    r.setRenderTarget(null);
-    r.setClearColor(col, was);
-    mat.dispose();
+      r.setRenderTarget(null);
+      r.setClearColor(col, was);
+    };
+    for (const rt of this.photos) r.initRenderTarget?.(rt);
+    kinds.forEach((k, i) => this.shoot(i, i === kinds.length - 1));
+    this.shot = stage.U.uYear ? stage.U.uYear.value.clone() : null;
+    this.album = [];
+  }
+  // As leaves turn, the photographs of far trees are taken again: one kind in a frame, and only when it has come to show.
+  #season(all) {
+    const { shot, album, kinds } = this,
+      now = this.stage.U.uYear?.value;
+    if (!shot) return;
+    if (!album.length && Math.max(Math.abs(now.x - shot.x), Math.abs(now.y - shot.y), 0.4 * Math.abs(now.w - shot.w)) > 0.06) {
+      shot.copy(now);
+      kinds.forEach((k, i) => k.cone || album.push(i));
+    } // prettier-ignore
+    while (album.length) {
+      this.shoot(album.pop(), true);
+      if (!all) return;
+    }
   }
   #distant(to, defines, thin) {
     const g = new THREE.InstancedBufferGeometry(),
@@ -732,6 +832,7 @@ export class Grove {
     const { stage, base, near, mid, box, kinds } = this,
       { eye, frustum } = stage;
     this.#tend(all);
+    this.#season(all);
     this.from.value.set(base.x - eye.x, base.y - eye.y, base.z - eye.z);
     for (const g of [...this.A, ...this.B]) g.instanceCount = 0;
     const lists = this.fars.map(() => 0),

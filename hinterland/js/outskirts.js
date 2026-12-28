@@ -27,7 +27,9 @@ import { loneNear, hallowed } from './lone.js';
 import { edge, place, GATE, FACE } from './millpond.js';
 import { Loners } from './loners.js';
 import { Habitats } from './habitats.js';
+import { yearOf } from './grows.js';
 import { OverWater } from './overwater.js';
+import { Watering } from './watering.js';
 import { Lads } from './lads.js';
 import { Commons } from './commons.js';
 import { Middens } from './middens.js';
@@ -243,8 +245,10 @@ export class Outskirts extends Part {
       road,
       busy: (x, z) =>
         Math.hypot(x - RING.x, z - RING.z) < RING.flat + 18 || settled(x, z, 46) || nobody.test(x, z),
+      year: () => yearOf(g.date()),
     });
     this.over = new OverWater(stage, this.habitats);
+    this.watering = new Watering(g, stage, this.homes);
     this.middens = new Middens(this.homes, { villages: homes, road, date: g.date });
     this.lone = new Map();
     this.yards = new Map();
@@ -477,6 +481,7 @@ export class Outskirts extends Part {
     const { eye, lone, homes, yards } = this;
     this.things.update(all);
     this.habitats.update(all);
+    if (all) this.watering.tend(true);
     if ((this.looking -= dt) > 0 && !all) return;
     this.looking = 0.4;
     this.commons.tend(YARDS);
@@ -618,8 +623,9 @@ export class Outskirts extends Part {
       p.thick = (stack ? 0.95 : e.home ? 0.5 : 0.16) * smooth(0, 0.1, u) * (1 - u);
     }
   }
-  update(dt, { day, playing, calm }) {
+  update(dt, { day, playing, calm, v }) {
     this.over.update(dt, { calm });
+    this.watering.update(dt, { day, calm, v });
     const t = this.stage.U.uTime.value,
       { eye } = this,
       all = [...this.lone.values()].sort(

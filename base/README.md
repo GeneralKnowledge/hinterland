@@ -57,6 +57,8 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `people.js`, `crowd.js` | Its people as someone walking past sees them, up to 80 at once in one draw call. `people.led = { has(world, p), show(add) }` takes over those who are not at home because they go with somebody |
 | `realms.js` | Living worlds side by side without end: opened as someone comes near, kept as they were when they leave, saved with the game |
 | `lanes.js` | Ways between places that find the easy ground, and the level ground places stand on |
+| `drinkers.js` | A herd in dry country that walks to water early and late, in single file, one on guard; leaps away from whoever comes near. `hinterland/js/watering.js` is the example |
+| `foliage.js` | The year as growing things show it: leaves that turn and fall, pale reeds, fresh green, and how high still water stands. `foliage(u, uYear.value)` once a day; left alone it is always summer |
 | `overwater.js` | Midges in columns over water, and dragonflies that hang and dart |
 | `where.js` | Several games on one map: where each begins, what ground is its own, and whose ground runs into it |
 | `handmade.js`, `stuff.js` | Built things out of true, as people made them: `crooked` leans and sags a whole building (what one bumps into follows), `rough` puts each timber a little off, `boards` and `prop` mend, five kinds of `fence`, plank doors, shutters, ricks and small keepsakes. All from a seed, by `years` (how old) and `means` (how well off). `Mason.bend` is what it works with; `course` 0 to 1 on wood, mud and thatch is how new a piece is. Use these for anything people built instead of straight blocks |

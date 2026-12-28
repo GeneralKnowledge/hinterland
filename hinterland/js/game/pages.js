@@ -30,12 +30,12 @@ export function pages(g) {
       { text: 'Snares, a fish trap, a spoon, a wooden horse.' },
       { act: ['Sit down and whittle', () => shell.aside(g.traps.page)] },
       ...[...craft.plans(), g.traps.plan(), g.drives.plan()].flatMap(p => [
-        { head: `${p.name[0].toUpperCase()}${p.name.slice(1)}, ${p.wood} wood` },
+        { head: `${p.name[0].toUpperCase()}${p.name.slice(1)}${p.wood ? `, ${p.wood} wood` : ''}` },
         p.why
           ? { text: p.why }
           : {
               act: [
-                p.kind === 'fire' ? 'Light it here' : 'Peg it out here',
+                p.kind === 'fire' ? 'Light it here' : p.kind === 'tent' ? 'Pitch it here' : 'Peg it out here',
                 () => {
                   shell.play();
                   p.act();
@@ -141,6 +141,8 @@ export function pages(g) {
       if (land.length) l.push({ head: 'On the land' }, ...land.map(text => ({ text })));
       const asked = errands.notes();
       if (asked.length) l.push({ head: 'What you have been asked' }, ...asked.map(text => ({ text })));
+      const hall = g.cities.flatMap(c => c.hall.notes(() => leaf.start()));
+      if (hall.length) l.push({ head: 'At court' }, ...hall);
       const law = g.law.notes();
       if (law.length) l.push({ head: 'What is held against you' }, ...law);
       const wild = g.wild.notes();
@@ -190,6 +192,13 @@ export function pages(g) {
             'crowned',
             'slain',
             'overthrown',
+            'regent',
+            'would be ruler',
+            'gave it back',
+            'everybody knows',
+            'dismissed',
+            'opened the granary',
+            'fought over the seat',
             'died',
             'broken',
             'went over',

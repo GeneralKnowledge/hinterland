@@ -74,7 +74,7 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
     { sign = null, skins = 0, call = 0, ink = null } = ways,
     fours = (ways.fours ?? 0) > 0.3,
     how = living(ways),
-    seed = number(men[0]?.i ?? 1),
+    seed = number(b.id ?? 1) + round((b.x ?? 0) * 3 + (b.z ?? 0) * 7), // not who is in it: a day goes on as it was when one of them dies
     h = (id, q) => hash(id, day * 13 + q, 1981),
     dry = land.dry ?? (() => true),
     won = b.today?.day === day ? b.today.got : caught(ways, 0.45 + 1.1 * h(seed, 1), n),
@@ -174,7 +174,7 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
   const there = max(...hunters.map(id => T(id).t));
   if (how === 'hunt') {
     const [x, z] = far;
-    if (got === 'deer') P.kill = { u: there - 0.0008, x, z, up: there + 0.014, yaw: h(seed, 6) * 6 };
+    if (got === 'deer') P.kill = { u: there - 0.0001, x, z, up: there + 0.014, yaw: h(seed, 6) * 6 };
     hunters.forEach(id => {
       const t = T(id);
       if (got === 'deer') t.until(there + 0.014, { ...kneel, yaw: look(t.x, t.z, x, z) });

@@ -490,7 +490,7 @@ export function way(o, a, b, g = grown(o)) {
         return tidy([...out.slice(0, i + 1), ...into.slice(0, j + 1).reverse()]);
   return tidy([...out, ...past(o, out.at(-1), into.at(-1)), ...into.reverse()]);
 }
-const barred = (g, a, b) =>
+export const barred = (g, a, b) =>
   [...g.crofts, ...g.fields, ...g.closes].some(c =>
     c.line.some((q, i) => i && !c.open?.[i] && cut(c.line[i - 1], q, a, b) !== null),
   );

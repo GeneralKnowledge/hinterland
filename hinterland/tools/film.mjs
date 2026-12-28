@@ -1,8 +1,10 @@
 // Takes a film in the game, one frame at a time, and cuts it: node hinterland/tools/film.mjs lads out=/tmp/lads
 //   only=lake,fire   these shots; look=3   three stills of each instead of all its frames, and one sheet of them all
 //   px=1.5 draws finer than the size asked for and shrinks it, for smoother edges; raw=1 leaves the lens out
+//   live=1   as the game shows it on a screen of that size: look=3 live=1 size=390x844 is a telephone held upright
 //   size=1280x720 fps=24 at=2 (how many browsers at once) cut=1 (only cut what is there) sound=mix.wav
-// The film is hinterland/film/<name>.js: `shots` as js/director.js wants them, and, if wanted, `cut`: { fade: { shot: seconds } }.
+// For looking at stills, and for a video where one is really needed: in the game a film plays live (js/cinema.js, which says what `cut` may hold).
+// The film is hinterland/film/<name>.js: `shots` as js/director.js wants them, and `cut`.
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
@@ -51,15 +53,15 @@ async function page() {
     timeout: 240000,
   });
   await p.evaluate(
-    async ([film, w, h, px, raw]) => {
+    async ([film, w, h, px, raw, live]) => {
       document.getElementById('title').hidden = true;
       const { Director } = await import('/hinterland/js/director.js');
       window.film = await import(`/hinterland/film/${film}.js`);
       game.stage.fixed = { w, h, px };
-      window.director = new Director(game, { lens: !raw });
+      window.director = new Director(game, { lens: !raw, live });
       window.still = q => document.getElementById('view').toDataURL('image/jpeg', q).split(',')[1];
     },
-    [film, w, h, px, !!o.raw],
+    [film, w, h, px, !!o.raw, !!o.live],
   );
   return p;
 }
@@ -144,12 +146,17 @@ if (look) {
     last = '[0:v]',
     at = length(list[0]);
   list.slice(1).forEach((s, i) => {
-    const d = cut.fade?.[s.name] ?? 1 / fps;
+    const d = Math.round((cut.fade?.[s.name] ?? 1 / fps) * fps) / fps;
     chain += `${last}[${i + 1}:v]xfade=transition=${cut.how?.[s.name] ?? 'fade'}:duration=${d}:offset=${(at - d).toFixed(4)}[v${i}];`;
     last = `[v${i}]`;
     at += length(s) - d;
   });
-  const more = (px !== 1 ? `,scale=${w}:${h}:flags=lanczos` : '') + (cut.grade ? `,${cut.grade}` : '');
+  const words = (cut.words ?? []).map(
+    q =>
+      `drawtext=font='Liberation Serif':text='${q.text.toUpperCase().split('').join(' ')}':fontsize=h*${q.size}:fontcolor=0xf4ead2:x=(w-tw)/2:y=h*${q.y}:` +
+      `alpha='min(clip((t-${q.from})/${q.in ?? 1.2},0,1),clip((${q.to}-t)/${q.out ?? 0.9},0,1))'`,
+  );
+  const more = (px !== 1 ? `,scale=${w}:${h}:flags=lanczos` : '') + words.map(q => ',' + q).join('');
   chain += `${last}format=yuv420p,fade=t=in:d=${cut.in ?? 1},fade=t=out:st=${(at - (cut.out ?? 1.5)).toFixed(3)}:d=${cut.out ?? 1.5}${more}[v]`;
   const file = path.join(out, film + '.mp4');
   ff(...inputs, ...(o.sound ? ['-i', o.sound] : []), '-filter_complex', chain, '-map', '[v]',

@@ -22,7 +22,8 @@ const RANGE = 900,
     sleeps: 'Something large is breathing in there, very slowly. Go out the way you came in.',
   };
 export class Wilds extends Wild {
-  constructor(g, homes) {
+  // own: what is different where they live, as base/wild.js asks for it.
+  constructor(g, homes, own = {}) {
     const { grove, sky } = g,
       still = () => 1 - smooth(0.1, 0.5, g.air?.rain ?? 0),
       winter = () => (g.date() % YEAR) / (YEAR / 4) >= 3;
@@ -40,6 +41,7 @@ export class Wilds extends Wild {
         squirrels: () => (winter() ? 0.34 : 1) * still(),
         den: (i, j) => this.#den(i, j),
         roost: (x, z) => this.#roost(x, z),
+        ...own,
       },
       { share: TOUCH ? 0.6 : 1, say: (what, b) => this.#say(what, b) },
     );
@@ -67,6 +69,10 @@ export class Wilds extends Wild {
   #cubs(b) {
     return [...this.bears.values()].find(e => e?.b === b)?.kids.length ?? 0;
   }
+  // Whether that one is dead, and nobody has taken its place yet.
+  gone(id) {
+    return this.g.date() - (this.dens[id] ?? -1e9) < 2 * YEAR;
+  }
   #died(b) {
     if (b.id) this.dens[b.id] = Math.floor(this.g.date());
     if (!this.g.wild?.bear()) this.g.hint('The bear is dead. There is a great deal of meat on it.', 5);
@@ -77,7 +83,7 @@ export class Wilds extends Wild {
     const { g } = this,
       id = i + ',' + j;
     if (hash(i, j, 975) > 0.27) return null;
-    if (g.date() - (this.dens[id] ?? -1e9) < 2 * YEAR) return null;
+    if (this.gone(id)) return null;
     for (let k = 0; k < 16; k++) {
       const x = (i + 0.1 + 0.8 * hash(i, j, 980 + k)) * RANGE,
         z = (j + 0.1 + 0.8 * hash(j, i, 980 + k)) * RANGE;
@@ -88,12 +94,12 @@ export class Wilds extends Wild {
         Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 260 &&
         shiresNear(x, z, 10).every(o => o.places.every(p => Math.hypot(p.x - x, p.z - z) > 280))
       )
-        return this.#asleep({ id, x, z, cubs: hash(i, j, 976) < 0.45 ? 1 + Math.floor(2 * hash(i, j, 977)) : 0, small: this.#young(hash(i, j, 978)) }); // prettier-ignore
+        return this.#asleep({ id, x, z, cubs: hash(i, j, 976) < 0.45 ? 1 + Math.floor(2 * hash(i, j, 977)) : 0, small: this.young(hash(i, j, 978)) }); // prettier-ignore
     }
     return null;
   }
   // Cubs are born asleep in the snow and stay for two years and more: some are of this year, some of the last.
-  #young(k) {
+  young(k) {
     const part = (this.g.date() % YEAR) / YEAR;
     return k < 0.5 ? 0.24 + 0.2 * part : 0.46 + 0.14 * part;
   }
@@ -263,6 +269,7 @@ export class Smalls extends Small {
     return [
       ...g.woods.beasts.dead,
       ...g.woods.wild.dead,
+      ...g.vale.wild.dead,
       ...g.yard.farm.dead,
       ...g.yard.farm.shown.filter(b => b.kind === 'cow'),
     ].map(at);

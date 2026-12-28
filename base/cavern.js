@@ -287,20 +287,33 @@ export class Cavern {
       yield* this.#add(g.P, g.G, g.T, pale);
       yield;
     }
-    if (this.blocks?.p.length) {
-      const { p, n, m } = this.blocks,
-        l = new Map();
-      for (let i = 0; i < p.length / 9; i++) {
-        const k = Math.floor(p[i * 9] / 12) + ',' + Math.floor(p[i * 9 + 2] / 12);
-        if (!l.has(k)) l.set(k, []);
-        l.get(k).push(i);
-      }
-      for (const t of l.values()) {
-        const pick = (a, w) => t.flatMap(i => a.slice(i * 3 * w, (i + 1) * 3 * w)),
-          mat = t.flatMap(i => [m[i * 12], m[i * 12 + 4], m[i * 12 + 8]]);
-        yield* this.#add(pick(p, 3), pick(n, 3), null, i => { const c = this.tint(mat[i]); return c ? [...c, 1] : [0, 0, 0, 0]; }); // prettier-ignore
-        yield;
-      }
+    if (this.blocks?.p.length) yield* this.#lay(this.blocks);
+  }
+  // What a Mason has, in pieces of 12 m.
+  *#lay({ p, n, m }) {
+    const l = new Map();
+    for (let i = 0; i < p.length / 9; i++) {
+      const k = Math.floor(p[i * 9] / 12) + ',' + Math.floor(p[i * 9 + 2] / 12);
+      if (!l.has(k)) l.set(k, []);
+      l.get(k).push(i);
+    }
+    for (const t of l.values()) {
+      const pick = (a, w) => t.flatMap(i => a.slice(i * 3 * w, (i + 1) * 3 * w)),
+        mat = t.flatMap(i => [m[i * 12], m[i * 12 + 4], m[i * 12 + 8]]);
+      yield* this.#add(pick(p, 3), pick(n, 3), null, i => { const c = this.tint(mat[i]); return c ? [...c, 1] : [0, 0, 0, 0]; }); // prettier-ignore
+      yield;
+    }
+  }
+  // Something more that is in there for now, at once: a Mason. Gives its meshes, which can be moved, hidden, or given back to take().
+  put(blocks) {
+    const n = this.group.children.length;
+    if (blocks.p.length) for (const _ of this.#lay(blocks));
+    return this.group.children.slice(n);
+  }
+  take(l) {
+    for (const m of l) {
+      m.geometry.dispose();
+      this.group.remove(m);
     }
   }
   // One that hangs (h below 0), stands, or reaches from floor to roof (tip 0).

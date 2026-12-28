@@ -358,7 +358,7 @@ export class Wild {
     for (const b of this.bats) {
       const c = b.home ?? (l && b.seed < 0.7 ? l : who),
         r = b.home?.r ?? (l ? 9 : 15);
-      if ((b.wait -= dt) < 0) {
+      if ((b.wait -= dt) < 0 || !b.goal) {
         b.wait = R(0.18, 0.85);
         const a = R(0, 6.28),
           s = r * Math.sqrt(Math.random()) + (b.off ? 200 : 0),
@@ -551,7 +551,7 @@ export class Wild {
       const { b, kids } = e,
         d = far(b, who);
       if (d > 300 && !b.put) continue;
-      if (!b.fall) {
+      if (!b.fall || b.posed) {
         this.near = Math.min(this.near, d);
         if (!b.posed) this.#mind(e, dt, who, d, speed);
         if (d < 260) out.push(b);

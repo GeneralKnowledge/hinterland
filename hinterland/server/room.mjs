@@ -31,11 +31,11 @@ export const clean = s =>
   ]
     .slice(0, 20)
     .join('') || 'Traveller';
-// What a page says about where it is: [x, height, z, yaw, gaze, flags, what is in the hand, room, x, y, z in that room]. Flags: 1 rests, 32 kneels (time doesn't hurry for that).
+// What a page says about where it is: [x, height, z, yaw, gaze, flags, what is in the hand, room, x, y, z in that room, what is worn]. Flags: 1 rests, 32 kneels (time doesn't hurry for that).
 const place = s =>
   Array.isArray(s) &&
-  s.length === 11 &&
-  s.every((v, i) => (i === 7 ? typeof v === 'string' && v.length < 40 : num(v)))
+  s.length === 12 &&
+  s.every((v, i) => (i === 7 || i === 11 ? typeof v === 'string' && v.length < 40 : num(v)))
     ? s
     : null;
 

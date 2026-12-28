@@ -148,6 +148,11 @@ export class Smalls extends Small {
           return !winter();
         },
         places: (kind, x, z, r) => (g.habitats?.near(kind, x, z, r) ?? []).concat(this.#shore(kind, x, z, r)),
+        fewer: id => this.#gone(id).n,
+        lost: id => {
+          const w = this.#gone(id);
+          (this.g.st.book.wild ??= {}).warrens = { ...this.g.st.book.wild.warrens, [id]: { n: w.n + 1, day: Math.floor(this.g.date()) } }; // prettier-ignore
+        },
         shoals: () => this.#fish(),
         reeks: () => this.#reeks(),
       },
@@ -165,6 +170,11 @@ export class Smalls extends Small {
       this.told = now + 60e3;
       g.hint(what === 'seen' ? 'That was no log. Stay away from the water.' : 'Get away from the edge!', 5);
     };
+  }
+  // Rabbits that were caught in a warren: st.book.wild.warrens, { id: { n, day } }. One is born again every eight days.
+  #gone(id) {
+    const w = this.g.st.book.wild?.warrens?.[id];
+    return { n: w ? Math.max(0, w.n - Math.floor((this.g.date() - w.day) / 8)) : 0 };
   }
   // The edge of the lake, in 90 places: where frogs sit.
   #shore(kind, x, z, r) {

@@ -309,6 +309,10 @@ export class Keeping {
       w = this.#place(o.key ?? o.from.key)?.h.world;
     return crowd.list.some(q => q.world === w && !q.dead && Math.hypot(q.x - st.x, q.z - st.z) < far);
   }
+  // The same for whatever else is taken in the place of that key.
+  sees(key) {
+    return this.#seen({ key });
+  }
   // The traveller takes it along, with or without leave.
   take(id, { coin = 0 } = {}) {
     let o = this.#away(id);

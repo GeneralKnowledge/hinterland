@@ -381,3 +381,76 @@ test('a crocodile takes only whoever stands at the edge', () => {
   live(cold, who, 1);
   assert.equal(of(cold, 'crocodile').length, 0);
 });
+test('what is caught in a warren is missed, and a snared one tugs until it is done', () => {
+  const burrow = [0, 1].map(i => ({ id: 'h' + i, warren: 'w', x: -40 - 4 * i, y: 0, z: 0, yaw: 0, r: 0.2 })),
+    lost = {},
+    s = nook({ burrow }, { fewer: id => lost[id] ?? 0, lost: id => (lost[id] = (lost[id] ?? 0) + 1) }),
+    [w] = s.warrens(-40, 0, 50);
+  assert.equal(s.warrens(-40, 0, 50).length, 1);
+  live(s, { x: -100, z: 0 }, 30);
+  assert.ok(s.caught('w'));
+  assert.equal(s.warrens(-40, 0, 50)[0].n, w.n - 1);
+  while (s.caught('w'));
+  live(s, { x: -100, z: 0 }, 1);
+  assert.equal(of(s, 'rabbit').length, 0);
+  const b = s.snared(-50, 5);
+  live(s, { x: -60, z: 0 }, 20);
+  assert.ok(!b.fall && Math.hypot(b.x + 50, b.z - 5) < 0.8);
+  b.done = true;
+  live(s, { x: -60, z: 0 }, 2);
+  assert.equal(b.fall, 1);
+  s.take(b);
+  live(s, { x: -60, z: 0 }, 1);
+  assert.equal(of(s, 'rabbit').length, 0);
+});
+
+// ---- bees
+const { Bees, ripe, jars } = await import('base/bees.js');
+const swarm = (o = {}) => {
+  Math.random = (
+    q => () =>
+      (q = (q * 16807) % 2147483647) / 2147483647
+  )(4711);
+  let stings = 0,
+    warned = 0;
+  const nest = { id: 'n', kind: 'skep', x: 0, y: 0, z: 0, yaw: 0 },
+    b = new Bees(null, null, { h: () => 0, warm: () => 1, nests: () => [nest], mouth: () => ({ x: 0, y: 0.5, z: -0.3 }), flower: () => true, ...o }, { bodies: { draw() {} }, sting: () => stings++, warn: () => warned++ }), // prettier-ignore
+    go = (who, secs) => {
+      stings = 0;
+      for (let i = 0; i < secs * 20; i++) {
+        b.update(0.05, who);
+        for (const q of b.bees) assert.ok(isFinite(q.x + q.y + q.z + q.yaw));
+      }
+      return stings;
+    };
+  return { b, nest, go, warned: () => warned };
+};
+test('bees mind their own business until somebody opens the nest', () => {
+  const { b, nest, go, warned } = swarm();
+  assert.equal(go({ x: 3, z: 0 }, 40), 0);
+  assert.ok(b.bees.length > 8);
+  assert.equal(warned(), 0);
+  go({ x: 0.8, z: 0 }, 9);
+  assert.equal(warned(), 1, 'the guards mind whoever stays');
+  go({ x: 9, z: 0 }, 30);
+  b.rob(nest);
+  assert.ok(go({ x: 1, z: 0 }, 12) > 5);
+  go({ x: 4, z: 0 }, 30);
+  assert.equal(go({ x: 4, z: 0 }, 20), 0, 'they calm down');
+  b.rob(nest);
+  assert.equal(go({ x: 60, z: 0 }, 10), 0, 'nobody is followed that far');
+});
+test('smoke, water and cold', () => {
+  const plain = swarm(),
+    smoke = swarm({ smoke: () => true }),
+    wet = swarm({ safe: () => true }),
+    cold = swarm({ warm: () => 0 });
+  const n = [plain, smoke, wet, cold].map(s => (s.b.rob(s.nest), s.go({ x: 1, z: 0 }, 10)));
+  assert.ok(n[1] < n[0] / 3 && n[2] === 0 && n[3] < n[0] / 2, n.join());
+});
+test('a nest is fullest in autumn, and needs half a year', () => {
+  assert.ok(ripe(60) > ripe(30) && ripe(60) > ripe(10) && ripe(60) > ripe(80));
+  assert.equal(jars('comb', 60), 4);
+  assert.equal(jars('comb', 60, 60), 0);
+  assert.ok(jars('skep', 60, 36) > 0 && jars('skep', 60, 36) < 3);
+});

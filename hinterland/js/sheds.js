@@ -40,6 +40,7 @@ const SHORT = {
   onions: 'They have gone soft. One went, and told the others.',
   cabbages: 'It was the caterpillars. They are very beautiful, in the end, and that is no help at all.',
   honey: 'The bees have not been right.',
+  wax: 'It has all gone into candles, and the candles have gone where candles go.',
   mushrooms: 'It has not rained. That is the whole story, with mushrooms.',
 };
 

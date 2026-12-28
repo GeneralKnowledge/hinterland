@@ -15,6 +15,7 @@ const near = (p, c, r) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < r,
 // beats from side to side;
 // wings: { at, near, tip }, each half of a wing as an outline [across, along], and how far out the second begins; beads: small round things put on
 // a head, each head its own [[middle, radius or three of them, colour], ...]; jaw: { at, open, parts, beads }, one that opens; hip: [height, how far back], about which it stands up.
+// claws: beads on each foot; fur: { trunk, head, leg }, hair that stands off it, see furred().
 // heads: one, or more to choose from by `o.head`. thick: of the legs. cell: how finely it is made. far: from where on nobody sees it any more.
 const belly = (p, n) => +(n[1] < -0.55);
 const four = (h, l, w, tail) => [
@@ -402,6 +403,61 @@ export const KINDS = {
     far: 14,
     mark: () => 0,
   },
+  // twice as large as life, or nobody would see it
+  bee: {
+    tall: 0.01,
+    wide: 0.01,
+    trunk: [egg([0, 0, -0.006], [0.0055, 0.0055, 0.006]), egg([0, -0.001, 0.007], [0.0055, 0.0052, 0.0095])],
+    neck: [0, 0, 0],
+    up: 0,
+    down: 0,
+    legs: [0, 0, 0],
+    heads: [],
+    cell: 0.0026,
+    melt: 0.0015,
+    far: 15,
+    mark: p => (p[2] > 0.003 && Math.sin(p[2] * 1150) > 0 ? 1 : p[2] < -0.009 ? 3 : 0),
+  },
+  // a hive of straw rope on a stump, its way in towards the front
+  skep: {
+    tall: 0.01,
+    wide: 0.24,
+    trunk: [
+      cap([0, 0.0, 0], [0, 0.3, 0], 0.2, 0.17),
+      egg([0, 0.4, 0], [0.31, 0.03, 0.31]),
+      ...[0.245, 0.255, 0.25, 0.235, 0.205, 0.16, 0.095].map((r, i) =>
+        egg([0, 0.45 + i * 0.056, 0], [r, 0.043, r]),
+      ),
+    ],
+    neck: [0, 0.45, -0.245],
+    up: 0,
+    down: 0,
+    legs: [0, 0, 0],
+    heads: [[egg([0, 0, 0], [0.045, 0.024, 0.014])]],
+    cell: 0.026,
+    fine: 0.012,
+    melt: 0.012,
+    far: 90,
+    mark: (p, n, part) => (part === 'head' ? 3 : p[1] < 0.43 ? 2 : 0),
+  },
+  // where wild ones live in a trunk: a dark split, and a little of the comb. It is put on the bark, facing outwards
+  comb: {
+    tall: 0.01,
+    wide: 0.1,
+    trunk: [-0.05, 0, 0.05].map(x =>
+      egg([x, -0.07 - 0.6 * Math.abs(x), 0.0], [0.012, 0.1 - 0.7 * Math.abs(x), 0.035]),
+    ),
+    neck: [0, 0, 0],
+    up: 0,
+    down: 0,
+    legs: [0, 0, 0],
+    heads: [[egg([0, 0, 0.03], [0.1, 0.24, 0.05])]],
+    cell: 0.018,
+    fine: 0.022,
+    melt: 0.008,
+    far: 40,
+    mark: (p, n, part) => (part === 'head' ? 3 : +(Math.sin(p[1] * 190) > 0.4)),
+  },
   fish: {
     tall: 0.01,
     wide: 0.02,
@@ -571,10 +627,21 @@ export const KINDS = {
         ...both(s => [egg([s * 0.125, 0.2, -0.14], [0.055, 0.06, 0.03])]),
       ],
     ],
+    // four claws on each paw
+    claws: [-0.054, -0.018, 0.018, 0.054].map(x => [
+      [x, -0.553, -0.2 + 6 * x * x],
+      [0.0095, 0.012, 0.042],
+      2,
+    ]),
+    fur: {
+      trunk: { n: 2600, long: 0.095, lie: [0, -0.5, 1], where: p => (p.z < -0.2 ? 1 : 0.62) },
+      head: { n: 900, long: 0.07, lie: [0, -0.35, 1], where: p => Math.min(1, Math.max(0, (p.z + 0.3) * 4)) },
+      leg: { n: 330, long: 0.075, lie: [0, -1, 0.35], where: p => (p.y < -0.44 ? 0 : 1) },
+    },
     beads: [
       [
         ...both(s => [
-          [[s * 0.073, 0.112, -0.332], 0.0165, 3],
+          [[s * 0.077, 0.114, -0.334], 0.02, 3],
           [[s * 0.026, -0.022, -0.474], [0.0085, 0.027, 0.009], 4],
           ...[0, 1, 2].map(i => [[s * 0.036, -0.02, -0.42 + i * 0.03], [0.008, 0.014, 0.014], 4]),
           [[s * 0.007, -0.02, -0.494], [0.0075, 0.012, 0.006], 4],
@@ -975,7 +1042,7 @@ const beaded = (g, beads) => {
     for (let i = 0; i < p.length; i += 3) {
       P.push(p[i] + c[0], p[i + 1] + c[1], p[i + 2] + c[2]);
       F.push(0, 0, 90, 90);
-      M.push(DYE + slot, 0, 0.4, 0);
+      M.push(DYE + slot, slot === 3 ? 1 : 0, 0.4, 0); // the darkest are eyes and noses, and wet
     }
     N.push(...b.attributes.normal.array);
     I.push(...[...b.index.array].map(i => i + o));
@@ -986,6 +1053,80 @@ const beaded = (g, beads) => {
   q.setAttribute('normal', f(N, 3));
   q.setAttribute('aFace', f(F, 4));
   q.setAttribute('aMat', f(M, 4));
+  q.setIndex(I);
+  return q;
+};
+
+// Hair that stands off a skin, so that its outline is ragged and the sun shines through it: n tufts of about that length, lying the way `lie` says.
+// where(p): how long it is there, 0 to 1.
+const furred = (g, { n, long, lie, where = () => 1 }) => {
+  const [P, N, F, M] = ['position', 'normal', 'aFace', 'aMat'].map(k => [...g.attributes[k].array]),
+    I = [...g.index.array],
+    sum = [];
+  let s = 77,
+    all = 0;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647,
+    at = (A, i) => new THREE.Vector3(A[i * 3], A[i * 3 + 1], A[i * 3 + 2]),
+    way = new THREE.Vector3(...lie);
+  for (let i = 0; i < I.length; i += 3) {
+    const a = at(P, I[i]);
+    sum.push(
+      (all += at(P, I[i + 1])
+        .sub(a)
+        .cross(at(P, I[i + 2]).sub(a))
+        .length()),
+    );
+  }
+  for (let k = 0; k < n; k++) {
+    const r = rnd() * all;
+    let lo = 0,
+      hi = sum.length - 1;
+    while (lo < hi) sum[(lo + hi) >> 1] < r ? (lo = ((lo + hi) >> 1) + 1) : (hi = (lo + hi) >> 1);
+    const [a, b, c] = [0, 1, 2].map(j => I[lo * 3 + j]);
+    let u = rnd(),
+      v = rnd();
+    if (u + v > 1) [u, v] = [1 - u, 1 - v];
+    const mix = A =>
+        at(A, a)
+          .multiplyScalar(1 - u - v)
+          .addScaledVector(at(A, b), u)
+          .addScaledVector(at(A, c), v),
+      p = mix(P),
+      m = mix(N).normalize(),
+      l = long * where(p) * (0.65 + 0.7 * rnd());
+    if (l < long * 0.1) continue;
+    const d = way
+        .clone()
+        .addScaledVector(m, -way.dot(m))
+        .normalize()
+        .addScaledVector(m, 0.3 + 0.35 * rnd()),
+      side = d
+        .clone()
+        .cross(m)
+        .normalize()
+        .multiplyScalar(l * 0.2),
+      o = P.length / 3;
+    p.addScaledVector(m, -0.008);
+    for (const [q, tip] of [
+      [p.clone().sub(side), 0],
+      [p.clone().add(side), 0],
+      [p.clone().addScaledVector(d, l), 1],
+    ]) {
+      P.push(q.x, q.y, q.z);
+      N.push(m.x, m.y, m.z);
+      F.push(q.z + q.x * 0.7, q.y, 90 + tip, 90);
+      M.push(M[a * 4], 2, 0.4, 0);
+    }
+    I.push(o, o + 1, o + 2, o, o + 2, o + 1);
+  }
+  const q = new THREE.BufferGeometry();
+  for (const [name, l, k] of [
+    ['position', P, 3],
+    ['normal', N, 3],
+    ['aFace', F, 4],
+    ['aMat', M, 4],
+  ])
+    q.setAttribute(name, new THREE.BufferAttribute(new Float32Array(l), k));
   q.setIndex(I);
   return q;
 };
@@ -1054,36 +1195,40 @@ export class Bodies {
         this.stage.put(m, this.at);
         return m;
       },
+      foot = g => hair(K.claws ? beaded(g, K.claws) : g, 'leg'),
+      hair = (g, part) => (K.fur?.[part] ? furred(g, K.fur[part]) : g),
       fine = i => (Array.isArray(K.fine) ? K.fine[i] : (K.fine ?? 0.032)),
       n = typeof this.many === 'object' ? (this.many[kind] ?? 24) : this.many;
     this.sets[kind] = {
       K,
       n,
-      body: set(geo(K.trunk, K.cell ?? 0.055, 'trunk'), n),
+      body: set(hair(geo(K.trunk, K.cell ?? 0.055, 'trunk'), 'trunk'), n),
       leg: K.legs[0]
         ? set(
-            geo(
-              K.limb
-                ? K.limb(h)
-                : K.two
-                  ? [
-                      cap([0, 0.02 * h, 0], [0, -h * 0.9, 0], thick * h * 0.9, thick * h * 0.7),
-                      cap([0, -h * 0.94, 0], [0, -h * 0.96, -h * 0.34], thick * h * 0.7, thick * h * 0.45),
-                    ]
-                  : [
-                      cap([0, 0.05, 0], [0, -h * 0.42, 0.03 * h], thick * h + 0.01, 0.55 * thick * h),
-                      cap([0, -h * 0.42, 0.03 * h], [0, -h * 0.93, -0.02 * h], 0.45 * thick * h + 0.004, 0.36 * thick * h), // prettier-ignore
-                      cap([0, -h * 0.93, -0.02 * h], [0, -h * 0.98, -0.06 * h], 0.46 * thick * h, 0.4 * thick * h), // prettier-ignore
-                    ],
-              K.two ? thick * h * 1.2 : (K.leg ?? 0.05) * h,
-              'leg',
+            foot(
+              geo(
+                K.limb
+                  ? K.limb(h)
+                  : K.two
+                    ? [
+                        cap([0, 0.02 * h, 0], [0, -h * 0.9, 0], thick * h * 0.9, thick * h * 0.7),
+                        cap([0, -h * 0.94, 0], [0, -h * 0.96, -h * 0.34], thick * h * 0.7, thick * h * 0.45),
+                      ]
+                    : [
+                        cap([0, 0.05, 0], [0, -h * 0.42, 0.03 * h], thick * h + 0.01, 0.55 * thick * h),
+                        cap([0, -h * 0.42, 0.03 * h], [0, -h * 0.93, -0.02 * h], 0.45 * thick * h + 0.004, 0.36 * thick * h), // prettier-ignore
+                        cap([0, -h * 0.93, -0.02 * h], [0, -h * 0.98, -0.06 * h], 0.46 * thick * h, 0.4 * thick * h), // prettier-ignore
+                      ],
+                K.two ? thick * h * 1.2 : (K.leg ?? 0.05) * h,
+                'leg',
+              ),
             ),
             n * (K.two ? 2 : 4),
           )
         : null,
       heads: K.heads.map((p, i) => {
         const g = geo(p, fine(i), 'head');
-        return set(K.beads ? beaded(g, K.beads[i]) : g, K.many?.[i] ?? n);
+        return set(hair(K.beads ? beaded(g, K.beads[i]) : g, 'head'), K.many?.[i] ?? n);
       }),
       jaw: K.jaw ? set(beaded(geo(K.jaw.parts, fine(0) * 0.6, 'jaw'), K.jaw.beads), n) : null,
       tail: K.tail ? set(geo(K.tail.parts, fine(0) * 1.3, 'tail'), n) : null,
@@ -1095,7 +1240,7 @@ export class Bodies {
   // coat; pied 0..1: how much of its back has the second colour; mark: a colour of the peoples (homes.js, DYES) painted on it, and -1 for none;
   // look: the head turned aside; hop: off the ground; tip: standing up about its hips, legs hanging down and the head level (or, with climb, up
   // something steep, legs and all, and swing: which way up that it goes); tail 0..1: how high it is, or how far to one side, as an angle;
-  // flat: how high it is of what it should be, for what is seen through the surface of water; jaw 0..1: how far open; reach: [how far forward the right foreleg is raised, how far across, how much of that there is 0..1];
+  // flat: how high it is of what it should be, for what is seen through the surface of water; jaw 0..1: how far open; reach: [how far forward the right foreleg is raised, how far across, how much of that there is 0..1, -1 for the left one];
   // wings: beat: where in the stroke, flap: how far they go, rise: how high they are held, fold 0..1: laid back along the body.
   draw(list) {
     const { at, m, b: B, w: W, q, q2, e, p, s, h } = this,
@@ -1119,8 +1264,12 @@ export class Bodies {
         lie = o.lie ?? 0;
       if (o.fall)
         B.compose(
-          p.set(o.x - at.x, o.y - at.y + K.wide * o.size * o.fall * 0.9, o.z - at.z),
-          q.setFromEuler(e.set(sl, o.yaw, 1.5 * o.fall)),
+          p.set(
+            o.x - at.x,
+            o.y - at.y + K.wide * o.size * Math.abs(o.fall) * 0.9 - lie * K.tall * 0.78 * o.size,
+            o.z - at.z,
+          ),
+          q.setFromEuler(e.set(sl, o.yaw + (o.wag ?? 0), 1.5 * o.fall)),
           s.setScalar(o.size),
         );
       else
@@ -1154,7 +1303,7 @@ export class Bodies {
             : 0) + // prettier-ignore
           run * 0.35 +
           (K.two && o.v > 0.05 ? 0.14 * Math.sin(t * 2) : 0);
-        q.setFromEuler(e.set(-nod, o.look ?? 0, 0));
+        q.setFromEuler(e.set(-nod, (o.look ?? 0) + (o.jaw > 0.6 ? 0.03 * Math.sin(now / 34) : 0), 0)); // it shakes with a roar
         if (level) q.premultiply(q2.setFromEuler(e.set(-level, 0, 0)));
         m.compose(p.set(...K.neck), q, s.setScalar(1));
         m.premultiply(B);
@@ -1208,7 +1357,7 @@ export class Bodies {
               : front === side > 0
                 ? 0
                 : Math.PI;
-        const arm = front && side > 0 && o.reach,
+        const arm = front && side === (o.reach?.[3] ?? 1) && o.reach,
           swing = amp * Math.sin(t + ph) * (1 - lie) + lie * (front ? 1.42 : 1.5) - level * (front && !K.two ? 0.45 : 1); // prettier-ignore
         m.compose(
           p.set(side * w, K.tall, front ? -f : r),

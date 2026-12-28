@@ -1,5 +1,6 @@
 // One frame of the game, from the hour down to the picture. Everything that moves by itself is moved from here, in this order.
 import { smooth } from 'base/random.js';
+import { eclipses } from 'base/moon.js';
 import { clock as dunes } from '../map.js';
 import { VERDURE, ERG, LAKE } from '../lands.js';
 import { level, DAY } from '../peoples.js';
@@ -41,6 +42,20 @@ export function frame(g) {
       st.night = d;
     }
   } // the sky stays at night while everything else goes on
+  // Whether the sun or the moon is covered now, by the sky of this game.
+  let cycle = null,
+    of = null,
+    told = null;
+  function shade(now) {
+    if (of !== st.seed) cycle = eclipses((of = st.seed));
+    const o = cycle.at(now),
+      day = Math.floor(now);
+    if (o.sun > 0.25 && told !== day && g.shell.playing && !inside()) {
+      told = day;
+      g.hint('The light is going, and there is no cloud.', 6);
+    }
+    return o;
+  }
   function skyTime(dt) {
     const want = st.night === null ? st.T : st.night + 0.8 + 0.05 * Math.sin(st.T * 6.28318);
     if (hour === null || dt === 0 || Math.abs(want - hour) < 0.004) return (hour = want);
@@ -79,7 +94,10 @@ export function frame(g) {
       playing: playing && !inside() && rate < 3,
       lift: g.flight.lift,
     });
+    const dark = shade(now);
+    sky.red = dark.moon;
     air.update(dt, {
+      covered: dark.sun,
       rate,
       now,
       playing,
@@ -122,7 +140,14 @@ export function frame(g) {
     }
     g.friends?.step(dt, playing);
     const v = Math.hypot(body.vx, body.vz),
-      how = { day: date(), playing, rate, mist: air.mist, v, calm: sky.sun.y > 0 ? 1 - 0.8 * air.rain : 0.1 };
+      how = {
+        day: date(),
+        playing,
+        rate,
+        mist: air.mist,
+        v,
+        calm: sky.sun.y > 0 ? (1 - 0.8 * air.rain) * (1 - 0.9 * stage.eclipse) : 0.1,
+      };
     if (playing && !g.flight.on && !inside()) errands.update(dt);
     if (!inside()) g.life.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (playing && !inside()) g.creed.update();

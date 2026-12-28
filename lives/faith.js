@@ -444,6 +444,19 @@ export class Faith {
       ...(L.company.on && this.#standing(q, p, x)),
     };
   }
+  // Somebody who has been right about the sky wonders why it was them, and may find something to ask of others.
+  moved(p, why) {
+    if (this.chance() > 0.4 + this.prone(p)) return null;
+    const wish = this.worries(p)[0]?.for ?? 'harvest',
+      x = this.#made(
+        p,
+        begin(() => this.chance('rites'), wish, this.#life(p)),
+        { why: [why] },
+      );
+    x.minds[p] = 0.8;
+    x.hits = 1;
+    return x;
+  }
   // The same, from what p is to q beside what they say (poor.js, omens.js, company.js).
   #standing(q, p, x) {
     const { L } = this,
@@ -453,6 +466,7 @@ export class Faith {
     return {
       low: part(0.4 * L.poor.low(q)), // whoever has nothing to hold on to
       fed: part(Math.min(0.3, 0.05 * L.poor.fed(q, p))),
+      awe: L.signs.afraid ? part(0.22 * this.prone(q)) : 0, // the sun has gone dark, and somebody seems to know what to do
       with: L.company.of(q) === p ? 0.2 : 0,
       seer: part(cap(0.12 * L.omens.seer(p, place), -0.25, 0.3)), // they knew what would happen
       crowd: part(Math.min(4, crowd) * 0.05 * (L.temper(q).kind - 0.35)), // to some it speaks for somebody that beggars go with them, to others against

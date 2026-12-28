@@ -13,6 +13,7 @@ import { Animals, PRICE } from './animals.js';
 import { Faith } from './faith.js';
 import { Poor } from './poor.js';
 import { Company } from './company.js';
+import { Signs } from './signs.js';
 import { Omens } from './omens.js';
 
 export const YEAR = 96;
@@ -66,6 +67,7 @@ export class Lives {
     this.healer = new Healer(this);
     this.poor = new Poor(this);
     this.company = new Company(this);
+    this.signs = new Signs(this);
     this.omens = new Omens(this);
     this.graves = new Graves(this);
     if (!book.w.rest.lives) {
@@ -372,6 +374,7 @@ export class Lives {
     this.tempt.step();
     this.poor.step();
     this.faith.step();
+    this.signs.step();
     this.omens.step();
     this.company.step();
     this.healer.step();

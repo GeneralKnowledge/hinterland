@@ -70,6 +70,7 @@ export class Village {
     this.L.faith.begin(Math.floor(this.from - (this.g.st.era ?? 0))); // what they make of droughts, illness and graves (lives/faith.js), under the moon that is in the sky
     this.L.poor.begin(); // those who have nothing (lives/poor.js)
     this.L.omens.begin(); // what somebody says will happen (lives/omens.js)
+    this.L.signs.begin(this.g.st.seed); // when the sun goes dark, and who knows of it (lives/signs.js)
     this.L.company.begin(); // who goes with whom, and what comes of it (lives/company.js)
     const o = hut() ?? { x: set.places[TOWN].at[0] + 260, z: set.places[TOWN].at[1] };
     this.L.healer.begin([Math.round(o.x), Math.round(o.z)]); // somebody may go and live in the wood, and make medicine (lives/healer.js)

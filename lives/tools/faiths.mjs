@@ -21,6 +21,7 @@ export function live(seed, years, faith = true, look = null, graves = faith) {
     L.faith.begin();
     L.poor.begin();
     L.omens.begin();
+    L.signs.begin(seed);
     L.company.begin();
   }
   if (graves) L.graves.begin({ town: [80, 0], village: [980, 0] });

@@ -1,6 +1,6 @@
 // What is heard: the wind, the water, the leaves, the animals and the people, as loud as they are from here.
 // base/nature.js plays them; this file says what there is. Until its recordings are there, base/sound.js makes something like them itself.
-import { smooth, hash } from 'base/random.js';
+import { smooth, hash, lerp } from 'base/random.js';
 import { Nature } from 'base/nature.js';
 import { sample } from '../map.js';
 import { ERG, ASHLAR, VERDURE, WEALD, LAKE } from '../lands.js';
@@ -55,7 +55,7 @@ export function hearing(g) {
   // What there is round the traveller, looked at twice a second. deep, room: as frame.js has them.
   function around(deep, room) {
     const { share } = g,
-      sun = g.sky.sun.y,
+      sun = lerp(g.sky.sun.y, -0.12, g.stage.eclipse), // when it goes dark at noon, birds fall silent and crickets begin
       day = smooth(-0.08, 0.06, sun),
       low = 1 - smooth(0.12, 0.45, sun), // morning and evening, when birds sing most
       dry = 1 - 0.95 * Math.min(1, air.rain * 1.4),

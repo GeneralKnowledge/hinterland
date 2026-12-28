@@ -105,6 +105,12 @@ a church to draw people elsewhere). After that time there are 62 people. `prophe
 those who beg, 9 for a stranger who only preaches, 5 for one who pays (it got about 9 times), 4 for one who foretells at random, 3 for one who strikes people. Nobody of them came to rule a place
 in that time. Taking over a following worked in all 16, because it was only tried when it was sure: it may be too easy.
 
+**The sun goes dark** (`signs.js`, after `begin(seed)`). Eclipses come from the sky (`eclipses(seed)` in `base/moon.js`): after 23 moons, 184 days, the same comes again, with one of the sun and one
+of the moon that cover all of it, and three small ones which only those notice who look for them. It is the one thing that can really be known beforehand. Whoever cuts a notch for every time knows the
+day once it has come round for them; a careless one takes the time between the last two for a rule and is wrong. Others hit it by luck, and leaders say afterwards that they had known, which only some believe. For nine
+days after it everybody is easier to win. 40 villages of eight years: 4.2 of the sun; it or the moon was foretold rightly 3 times and wrongly 2.5 times a village; a new belief grew out of
+a right one in about every other village; with it a belief came to rule in 4 of 40.
+
 The traveller can preach as well (`invents`, `preaches`, `calls`, `performs`, `changes`, `hallows`, `leaves`): the same sum, with less credit for whoever is from nowhere, and
 a memory of how often they were wrong. Whoever is not seen for half a year is replaced. `node lives/tools/prophet.mjs 1 20 3` (a minute) lets six kinds of them preach
 in 20 villages, and two take over what others began: asked one by one, 10% try it for a stranger, 70% for somebody who gave them bread, 2% for somebody who struck people.

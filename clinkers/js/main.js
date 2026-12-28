@@ -3,6 +3,7 @@
 import { Stage } from 'base/stage.js';
 import { Shell } from 'base/shell.js';
 import { Sound } from 'base/sound.js';
+import { carried, through, bang } from './blast.js';
 import { Bench, show } from 'base/bench.js';
 import { Tour } from 'base/tour.js';
 import * as THREE from 'base/vendor/three.module.min.js';
@@ -244,7 +245,7 @@ function goIn(back) {
   shell.hands.grab = true;
   shell.hint(
     back ??
-      `A crack in the hill. All round it are stumps${w.s.made.trees > 20 ? `, ${Math.round(w.s.made.trees / 10) * 10} or so` : ''}, cut knee high with very small strokes. It is quiet.`,
+      `A crack in the hill. All round it are stumps${w.s.made.trees > 20 ? `, ${Math.round(w.s.made.trees / 10) * 10} or so` : ''}, cut knee high with very small strokes.${w.s.faith?.fight ? '' : ' It is quiet.'}`,
     9,
   );
 }
@@ -361,7 +362,7 @@ function update(dt) {
   if (visit) visiting(dt);
   else above(dt);
   stage.U.uTime.value += dt;
-  stage.exposure = stage.U.uExp.value = visit ? 0.95 : 1.35;
+  stage.exposure = stage.U.uExp.value = (visit ? 0.95 : 1.35) * (1 + 1.6 * flash);
   if ((tick -= dt) < 0) {
     tick = 0.4;
     card();
@@ -376,7 +377,33 @@ function update(dt) {
 const draw = full => stage.draw(0, { full });
 
 // What is heard: whoever hammers or digs near the place that is looked at, and the fires.
-let beat = 0;
+let beat = 0,
+  flash = 0;
+// What goes off in there. Whoever has gone in hears what the ways leave of it; whoever looks on from above, how near it is.
+function bangs(dt) {
+  flash *= Math.exp(-dt * 9);
+  for (const o of peaks.list)
+    for (const b of o.bangs.splice(0)) {
+      if (o.s.now - b.t > 1.5 || gone || leap) continue;
+      const p = metres(b.at),
+        pan = q => {
+          const [x, , z] = metres(q),
+            a = x - st.x,
+            c = z - st.z;
+          return clamp((a * Math.cos(st.yaw) - c * Math.sin(st.yaw)) / (Math.hypot(a, c) + 0.5), -0.9, 0.9);
+        };
+      if (o !== w) bang(sound, through, b.big, o === peaks.list[0] ? -0.6 : 0.6);
+      else if (visit) {
+        const way = w.stranger && carried(w.rock, b.at, w.stranger.at);
+        if (way) bang(sound, way, b.big, pan(way.at));
+      } else {
+        const d = Math.hypot(p[0] - st.x, p[1] - st.y, p[2] - st.z) + st.far * 0.5,
+          k = 1 / (1 + (d / 9) ** 2);
+        bang(sound, { metres: d, thud: 0.75 * k, crack: 0.6 * k * k }, b.big, pan(b.at));
+        if (d < 14) flash = Math.max(flash, b.big * (1 - d / 14));
+      }
+    }
+}
 function noises(dt) {
   if ((beat -= dt) > 0) return;
   beat = 0.42 + Math.random() * 0.12;
@@ -501,6 +528,13 @@ const shell = new Shell({
       fold: true,
       buttons: [
         ['Let one of them look out (go in first)', () => visit?.look()],
+        [
+          'Set off a pot of powder deep down (go in first)',
+          () => {
+            const at = (w.room('cathedral')[0] ?? w.s.rooms.at(-1)).at;
+            setTimeout(() => w.bangs.push({ at, t: w.s.now, big: 1 }), 2500);
+          },
+        ],
         ['Speed test', () => setTimeout(() => show(bench).then(() => shell.pause()), 50)],
       ],
     },
@@ -587,6 +621,7 @@ if (!window.BASE_TEST)
     if (!shell.paused) {
       update(dt);
       noises(dt);
+      bangs(dt);
       draw(false);
     }
   });

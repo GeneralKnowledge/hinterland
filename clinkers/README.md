@@ -37,6 +37,13 @@ The outside of the mountain with its stumps, and a place in Hinterland's land.
 and dig a cathedral (`dig`), they arm (`arm`), march to the crack (`march`), and nobody goes out. Somebody is blamed, everybody is on one side or the
 other, and they fight in the cathedral (`war`) until too many are dead, a leader is, or it has gone on too long (`over`, for 45 days). State: `s.faith`.
 
+## Powder
+
+While they arm and fight they make powder at the charcoal pit (`mix`) and throw it, at one another or for the noise (`hurl`, `#blast`). What goes off is
+left in `warren.bangs` for whoever draws the game. `blast.js` says what is left of it elsewhere: `carried()` along the ways, `outside()` so many metres from
+a hole (for Hinterland's land; nothing is left at 90 m), `through` from the next mountain. In the middle of a fight nobody hears a visitor for `DIN`
+seconds, if the fight is deep and out of sight; then they are told, and it is quiet.
+
 ## Going in
 
 What they notice is only `stranger.noise` (1 is walking), set in one place, `TREAD` in main.js; see `notice()` in warren.js.

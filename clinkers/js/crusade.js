@@ -193,6 +193,14 @@ function fight(w, p, f) {
   if (i < 0 || !b || s.now < b.from || s.now > b.until || p.hp < 0.2 || p.temper.brave < 0.12) return false;
   const foes = f.sides[1 - i].who.map(id => s.people.find(o => o.id === id)).filter(o => o && (o.hp > 0.12 || w.tie(p, o) < 0) && o.act?.k !== 'lurk'); // prettier-ignore
   if (!foes.length) return false;
+  // now and then a pot of powder, from a little way off
+  if (w.s.have.powder > 0 && s.now > (f.bang ?? 0) && w.luck('powder') < 0.6) {
+    const o = foes.find(o => far(o.at, p.at) > 3 && far(o.at, p.at) < 20);
+    if (o && w.hurl(p, w.cellOf(o))) {
+      f.bang = s.now + 9 + 45 * w.luck('powder') ** 2;
+      return true;
+    }
+  }
   if (w.fight(p, foes, 0.8)) return true;
   // they meet in the cathedral: it is the only hall that is big enough
   const at = hall(w) ?? s.rooms[0],
@@ -201,6 +209,14 @@ function fight(w, p, f) {
     const o = foes.filter(o => far(o.at, at.at) < 12).sort((a, b) => far(a.at, p.at) - far(b.at, p.at))[0];
     const path = o && w.rock.route(p.at, o.at);
     if (path) return w.go(p, 'charge', path[Math.min(path.length - 1, 6)], 0.1, { pace: 1.35 });
+    // nobody left to throw it at: then only for the noise of it, where nobody stands
+    if (w.s.have.powder > 0 && s.now > (f.bang ?? 0) && w.luck('powder') < 0.4) {
+      const to = w.rock.near(at.at + Math.round(18 * (w.luck('powder') - 0.5)) * w.DEEP, 3);
+      if (to >= 0 && far(to, p.at) > 6 && !s.people.some(o => far(w.cellOf(o), to) < 6) && w.hurl(p, to)) {
+        f.bang = s.now + 14 + 50 * w.luck('powder');
+        return true;
+      }
+    }
     return w.go(p, 'taunt', p.at, 5, { yaw: i ? 0 : Math.PI });
   }
   const c = w.rock.near(at.at + (i ? -5 : 5) * w.DEEP + Math.round(8 * (w.luck('faith') - 0.5)), 4);
@@ -213,6 +229,23 @@ export function slain(w, p) {
 }
 // How many blades they want for it.
 export const blades = w => (w.s.faith?.stage === 'arm' ? w.s.faith.who.length : 0);
+// How many pots of powder. Nobody thinks of it before there is somebody to go and blow up.
+export const powder = w =>
+  ['arm', 'war'].includes(w.s.faith?.stage) ? Math.min(12, Math.ceil(w.s.faith.who.length * 0.6)) : 0;
+// Whether it is out there fighting now, or would be.
+export const fighting = (w, p) => {
+  const f = w.s.faith,
+    b = f?.stage === 'war' && f.fight;
+  return (
+    !!b &&
+    w.s.now > b.from &&
+    w.s.now < b.until &&
+    side(f, p) >= 0 &&
+    w.grown(p) &&
+    p.hp >= 0.2 &&
+    p.temper.brave >= 0.12
+  );
+};
 export const sides = side;
 // A hall high enough to feel small in, on two rows of pillars that were left standing.
 export function nave(rock, c, half) {

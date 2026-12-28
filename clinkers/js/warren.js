@@ -63,6 +63,7 @@ export const HALLS = {
 const WIDE = { forge: 3, furnace: 3, hoard: 3, cathedral: 4 }; // what is hauled there needs a wider way: the only ones a person can crawl along
 const HEAR = 50, // how far off steps are heard once the first alarm is over, in cells
   FAINT = 0.3, // how much noise it takes for word to go round
+  DIN = 80, // seconds until somebody has run and told those who are too busy fighting to hear
   ALARM = 90, // seconds in which nobody at all shows itself, wherever it is
   QUIET = ['bolt', 'lurk', 'peek', 'shadow'];
 export const DOOR = [48, 14, 0]; // where the crack in the hillside is
@@ -88,6 +89,8 @@ export class Warren {
     this.id = this.s.id;
     this.stranger = null; // somebody from above who is in here now: { at, noise }, set by whoever draws the game
     this.world = null;
+    this.bangs = []; // what has just gone off, for whoever listens: { at, t, big }
+    this.s.have.powder ??= 0;
   }
   save() {
     return { ...structuredClone(this.s), rock: this.rock.save() };
@@ -750,6 +753,14 @@ export class Warren {
         () => take([['wood', 5]], back => this.#go(p, 'char', pit.at, 30, { spot: pit.id, back })),
         'smelt',
       ]);
+    // coal dust, the yellow that comes off the ore, and the salt that grows on old walls
+    if (pit && h.coal > 1 && h.powder < crusade.powder(this))
+      l.push([
+        'mix',
+        1.5 + 0.4 * p.temper.brave,
+        () => take([['coal', 1]], back => this.#go(p, 'mix', pit.at, 34, { spot: pit.id, back })),
+        'smelt',
+      ]);
     const melt = free('smelter')[0],
       metal = ['murk', 'iron', 'copper']
         .filter(m => h[m] >= 3)
@@ -1010,6 +1021,20 @@ export class Warren {
       case 'char':
         h.coal += 4;
         learn('smelt');
+        break;
+      case 'mix': {
+        h.powder += 3;
+        learn('smelt');
+        const f = s.faith;
+        if (f && !f.powder) f.powder = this.event('powder', { by: p.id, w: 2 }, [f.church]).id;
+        else if (this.#r('powder') < 0.07) {
+          h.powder -= 3;
+          this.#blast(p.at, p, 0.5, this.event('went off', { by: p.id, w: 2 }, [f?.powder]).id);
+        }
+        break;
+      }
+      case 'throw':
+        this.#blast(a.aim, p, 1);
         break;
       case 'smelt':
         h.bars[a.metal]++;
@@ -2189,8 +2214,8 @@ export class Warren {
     const l = s.people
       .filter(p => p.act && !(['wood', 'slag'].includes(p.act.k) && s.now > p.act.t0 + p.act.walk))
       .filter(p => !QUIET.includes(p.act.k))
-      .map(p => [far(cell(...this.where(p).p.map(v => Math.floor(v / C))), x.at), p])
-      .filter(([d]) => d < this.#earshot())
+      .map(p => [far(this.cellOf(p), x.at), p])
+      .filter(([d, p]) => d < this.#earshot() && !this.#din(p, d))
       .sort((a, b) => a[0] - b[0]);
     for (const [, p] of l.slice(0, 5)) {
       if (!x.told) this.#warn();
@@ -2207,6 +2232,14 @@ export class Warren {
       const p = this.own.filter(p => this.grown(p)).sort((a, b) => far(a.at, x.at) - far(b.at, x.at)).at(-1); // prettier-ignore
       if (p) ((t.at = p.id), (t.hid = true));
     }
+  }
+  // While they fight, deep down, there is such a noise that whoever is on one side or the other hears nothing, and for a minute it goes on as if
+  // nobody had come. Then somebody has run and told them.
+  #din(p, d) {
+    const { stranger: x, s } = this;
+    return (
+      s.now < x.since + DIN && d > 30 && crusade.fighting(this, p) && !this.rock.sight(this.cellOf(p), x.at)
+    );
   }
   #earshot() {
     const { stranger: x, s } = this;
@@ -2246,7 +2279,7 @@ export class Warren {
       return true;
     }
     p.hid = null;
-    return d < this.#earshot() && this.#bolt(p);
+    return d < this.#earshot() && !this.#din(p, d) && this.#bolt(p);
   }
   // Goes along with whoever is in here, from hole to hole, by ways that nobody else can use: to the one from which there is the most to see.
   #shadow(p) {
@@ -2515,6 +2548,34 @@ export class Warren {
         this.world.slain(this, o, p, e);
       }
     }
+    return true;
+  }
+  // A potful of powder goes off: whoever is near is thrown about, whichever side it is on. The rock holds.
+  #blast(at, by, big, why) {
+    this.bangs.push({ at, t: this.s.now, big });
+    if (this.bangs.length > 8) this.bangs.shift();
+    for (const o of [...this.s.people]) {
+      const d = far(this.cellOf(o), at);
+      if (d > 5 || !o.act || ['wood', 'slag'].includes(o.act.k)) continue;
+      const mail = 0.35 * this.worn(o, 'plate') + 0.2 * this.worn(o, 'helm');
+      o.hp -= (big * (0.1 + 0.16 * this.#r('powder')) * (1 - d / 7) * (1 - mail)) / this.sizeOf(o);
+      if (o.hp > 0) continue;
+      if (why) o.hp = 0.1;
+      else this.#die(o, o === by ? 'powder' : 'slain', [crusade.slain(this)], o === by ? undefined : by);
+    }
+  }
+  // Where somebody is now, also on its way.
+  cellOf(p) {
+    return cell(...this.where(p).p.map(v => Math.floor(v / C)));
+  }
+  // Lights one and lets go of it, at a place that can be seen from here.
+  hurl(p, at) {
+    const h = this.s.have;
+    if (h.powder < 1 || !this.rock.sight(p.at, at)) return false;
+    h.powder--;
+    this.#stand(p, 1.6);
+    // some hold on to it for too long
+    Object.assign(p.act, { k: 'throw', yaw: this.#to(p.at, at), aim: this.#r('powder') < 0.06 ? p.at : at });
     return true;
   }
   feel(p, n, e) {

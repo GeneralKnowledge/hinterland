@@ -74,8 +74,8 @@ const LOOKS = {
 };
 // What somebody's work looks like: the movement (folk.js), and what is in the hand.
 const WAY = {
-  dig: ['dig', 'pick'], char: ['rake', 'rake'], smelt: ['rake', 'rake'], cook: ['stir', 'ladle'], tend: ['tend'], sow: ['tend'], nurse: ['mourn'], lift: ['tend'], bury: ['mourn'], wood: ['hold'], slag: ['hold'], bail: ['tend'],
-  forge: ['hammer', 'hammer'], mend: ['hammer', 'hammer'], hone: ['hammer', 'hammer'], carve: ['hammer', 'hammer'], eat: ['eat'], sleep: ['sleep'], gaze: ['gaze'], stand: ['stand'], bout: ['brawl'], fight: ['brawl'], bolt: ['cower'], lurk: ['cower'], shadow: ['cower'], peek: ['gaze'], pry: ['gaze'], gnaw: ['dig'], preach: ['rant'], kneel: ['mourn'], muster: ['stand'], behold: ['cower'], taunt: ['rant'], pilfer: ['tend'], hang: ['gaze'], hide: ['cower'], visit: ['stand'], flee: ['stand'], charge: ['stand'], fit: ['rant'],
+  dig: ['dig', 'pick'], char: ['rake', 'rake'], mix: ['stir', 'ladle'], smelt: ['rake', 'rake'], cook: ['stir', 'ladle'], tend: ['tend'], sow: ['tend'], nurse: ['mourn'], lift: ['tend'], bury: ['mourn'], wood: ['hold'], slag: ['hold'], bail: ['tend'],
+  forge: ['hammer', 'hammer'], mend: ['hammer', 'hammer'], hone: ['hammer', 'hammer'], carve: ['hammer', 'hammer'], eat: ['eat'], sleep: ['sleep'], gaze: ['gaze'], stand: ['stand'], bout: ['brawl'], fight: ['brawl'], bolt: ['cower'], lurk: ['cower'], shadow: ['cower'], peek: ['gaze'], pry: ['gaze'], gnaw: ['dig'], preach: ['rant'], kneel: ['mourn'], muster: ['stand'], behold: ['cower'], taunt: ['rant'], throw: ['rant'], pilfer: ['tend'], hang: ['gaze'], hide: ['cower'], visit: ['stand'], flee: ['stand'], charge: ['stand'], fit: ['rant'],
 }; // prettier-ignore
 const LOAD = { bury: 'sack', wood: 'wood', slag: 'sack', bail: 'sack' };
 

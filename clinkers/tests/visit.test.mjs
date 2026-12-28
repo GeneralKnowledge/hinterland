@@ -7,7 +7,8 @@ const { Peaks } = await import('clinkers/js/peaks.js'),
   { Visit, ROOM } = await import('clinkers/js/visit.js'),
   { DAY } = await import('clinkers/js/warren.js'),
   { Teller } = await import('clinkers/js/tell.js'),
-  { C, metres } = await import('clinkers/js/rock.js');
+  { C, metres, far } = await import('clinkers/js/rock.js'),
+  { carried, outside } = await import('clinkers/js/blast.js');
 
 // Everywhere somebody from above can get to from the door, by walking, dropping, and pulling themselves up, and the way from there to a place.
 const G = 0.3;
@@ -294,4 +295,37 @@ test('all they go by is the noise: hardly any raises no alarm, until one is righ
   const [c, d, , told] = run(0.02);
   assert.equal(c, 0);
   assert.ok(d > 0 && told, 'one came right up to them and nobody minded');
+});
+
+test('powder in their own war is heard at the crack as a thud, for a minute; then somebody has told them, and it is quiet', () => {
+  const w = world(),
+    o = w.list[0],
+    deep = () => o.own.filter(p => p.act?.k === 'fight' && far(o.cellOf(p), o.s.door) > 44).length;
+  const left = () => (o.s.faith?.fight?.until ?? 0) - o.s.now;
+  for (; w.now < 110 && (deep() < 2 || left() < 200);) w.advance(w.now + 2 / DAY);
+  assert.ok(o.s.log.some(e => e.kind === 'powder') && deep() > 1, 'no powder, or no war');
+  o.bangs.length = 0;
+  o.s.have.powder = 40;
+  const { v } = enter(w);
+  let busy = 0,
+    heard = 0,
+    seen = 0;
+  for (let t = 0; t < 130; t += 0.4) {
+    w.advance(w.now + 0.4 / DAY);
+    o.s.faith.bang = 0;
+    v.update(0.4, { x: 0, z: 0 });
+    if (t < 50) busy += o.own.some(p => ['fight', 'throw', 'charge'].includes(p.act?.k));
+    seen += sees(v, o).length;
+    for (const b of o.bangs.splice(0)) {
+      const c = carried(o.rock, b.at, o.stranger.at);
+      assert.ok(t < 85, 'it went on for too long');
+      if (!c) continue;
+      heard++;
+      assert.ok(c.turns > 1 && c.thud > 0.03 && c.thud < 0.4 && c.crack < c.thud / 4, 'not muffled');
+      assert.ok(outside(c, 10).thud < c.thud && outside(c, 95).thud === 0);
+    }
+  }
+  assert.ok(busy > 20 && heard > 0, `they heard one at once: ${busy}, ${heard}`);
+  assert.equal(seen, 0);
+  assert.ok(!o.own.some(p => ['fight', 'throw', 'charge', 'taunt'].includes(p.act?.k)));
 });

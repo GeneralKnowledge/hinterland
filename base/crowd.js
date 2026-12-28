@@ -2,6 +2,7 @@
 // and the crowd sees to steps, turning and sitting down so that nobody jumps from one thing to another.
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-folk.js';
+import { STUFF, head, locks, hand } from './anatomy.js';
 import { Mover, PART, PARTS, poses } from './moves.js';
 const CLOTH = 0,
   HOSE = 1,
@@ -10,16 +11,35 @@ const CLOTH = 0,
   WOOD = 4,
   HAIR = 5,
   IRON = 6,
+  WHITE = 7,
+  IRIS = 8,
+  LIPS = 9,
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 
+// What the ready-made heads and hands (anatomy.js) are of, in these numbers; and the numbers of the pieces of which everybody has some: a cut of hair or a hood,
+// a beard or none, a right hand that is open or closed round something. glsl-folk.js decides who has which.
+const OF = {
+    [STUFF.skin]: SKIN,
+    [STUFF.hair]: HAIR,
+    [STUFF.white]: WHITE,
+    [STUFF.iris]: IRIS,
+    [STUFF.lips]: LIPS,
+    [STUFF.mouth]: IRIS,
+  },
+  OWN = { short: 40, long: 41, bald: 42, stubble: 43, full: 44, open: 45, shut: 46 },
+  FACE = [0, 1.655, -0.012],
+  WRIST = [0.23, 0.9, 0];
+
 // moved: for a body posed by clips (moves.js), whose limbs bend smoothly and where every point says which two parts carry it.
-export function shape(moved = false, far = false) {
+// far: for the hundreds in the distance. fine: for the few near enough to talk to, who have fingers.
+export function shape(moved = false, far = false, fine = false) {
   const P = [],
     N = [],
     S = [],
     I = [];
   // Rings [x, y, z, half width, half depth] of n points, closed at both ends if they are small there. lean: which way along the tube is up its rings.
   const tube = (bone, mat, rings, n = 7, flat = false) => {
+    if (fine) n = Math.round(n * 1.5);
     if (far) {
       if (bone === 10 || (bone > 11 && bone < 15) || bone === 21) return;
       n = bone === 0 ? 6 : bone === 11 ? 3 : 4;
@@ -62,6 +82,17 @@ export function shape(moved = false, far = false) {
         I.push(a, b, c, b, d, c);
       }
   };
+  // A ready-made piece in its place, turned to look the way we do, along -z.
+  const piece = (bone, o, [x, y, z]) => {
+    const b0 = P.length / 3;
+    for (let i = 0; i < o.M.length; i++) {
+      const k = i * 3;
+      P.push(x + o.P[k], y + o.P[k + 1], z - o.P[k + 2]);
+      N.push(o.N[k], o.N[k + 1], -o.N[k + 2]);
+      S.push(bone, OF[o.M[i]], o.P[k] * 3 + o.P[k + 2] * 2, y + o.P[k + 1]);
+    }
+    for (const i of o.I) I.push(b0 + i);
+  };
   for (const s of [-1, 1]) {
     const o = s < 0 ? 0 : 1,
       x = s * 0.09;
@@ -90,8 +121,14 @@ export function shape(moved = false, far = false) {
       true,
     );
     tube(5 + o, CLOTH, [
-      [s * 0.17, 1.46, 0, 0.03, 0.03],
-      [s * 0.2, 1.41, 0, 0.062, 0.066],
+      ...(moved
+        ? [
+            [s * 0.16, 1.474, 0, 0.001, 0.001],
+            [s * 0.166, 1.468, 0, 0.026, 0.03],
+            [s * 0.18, 1.45, 0, 0.044, 0.05],
+          ]
+        : [[s * 0.17, 1.46, 0, 0.03, 0.03]]),
+      [s * (moved ? 0.194 : 0.2), 1.41, 0, moved ? 0.057 : 0.062, moved ? 0.063 : 0.066],
       [s * 0.215, 1.27, 0, 0.056, 0.06],
       [s * 0.225, 1.11, 0, 0.05, 0.052],
     ]);
@@ -100,16 +137,20 @@ export function shape(moved = false, far = false) {
       [s * 0.228, 1.02, 0, 0.044, 0.046],
       [s * 0.23, 0.92, 0, 0.04, 0.042],
     ]);
-    tube(
-      7 + o,
-      SKIN,
-      [
-        [s * 0.23, 0.93, 0, 0.028, 0.032],
-        [s * 0.23, 0.86, 0, 0.024, 0.042],
-        [s * 0.23, 0.79, 0, 0.008, 0.014],
-      ],
-      6,
-    );
+    if (fine) {
+      piece(s > 0 ? OWN.open : 7, hand(s), [s * WRIST[0], WRIST[1], WRIST[2]]);
+      if (s > 0) piece(OWN.shut, hand(s, 1), WRIST);
+    } else
+      tube(
+        7 + o,
+        SKIN,
+        [
+          [s * 0.23, 0.93, 0, 0.028, 0.032],
+          [s * 0.23, 0.86, 0, 0.024, 0.042],
+          [s * 0.23, 0.79, 0, 0.008, 0.014],
+        ],
+        6,
+      );
   }
   tube(
     0,
@@ -120,8 +161,9 @@ export function shape(moved = false, far = false) {
       [0, 0.98, 0, 0.15, 0.11],
       [0, 1.06, 0, 0.142, 0.104],
       [0, 1.22, 0, 0.168, 0.118],
-      [0, 1.38, 0, 0.175, 0.108],
-      [0, 1.46, 0, 0.12, 0.085],
+      [0, 1.38, 0, moved ? 0.187 : 0.175, 0.108],
+      ...(moved ? [[0, 1.44, 0, 0.158, 0.09]] : []),
+      [0, 1.46, 0, 0.12, moved ? 0.078 : 0.085],
       [0, 1.5, 0, 0.058, 0.056],
     ],
     11,
@@ -137,31 +179,48 @@ export function shape(moved = false, far = false) {
     ],
     11,
   );
-  tube(
-    9,
-    SKIN,
-    [
-      [0, 1.46, 0, 0.05, 0.05],
-      [0, 1.53, -0.005, 0.05, 0.052],
-      [0, 1.56, -0.02, 0.062, 0.078],
-      [0, 1.64, -0.015, 0.073, 0.092],
-      [0, 1.71, -0.005, 0.066, 0.085],
-      [0, 1.755, 0, 0.02, 0.03],
-    ],
-    9,
-  );
-  tube(
-    9,
-    HAIR,
-    [
-      [0, 1.5, 0.045, 0.085, 0.06],
-      [0, 1.58, 0.035, 0.09, 0.075],
-      [0, 1.66, 0.022, 0.088, 0.088],
-      [0, 1.73, 0.012, 0.076, 0.085],
-      [0, 1.785, 0.012, 0.02, 0.03],
-    ],
-    9,
-  );
+  if (moved && !far) {
+    tube(
+      9,
+      SKIN,
+      [
+        [0, 1.44, 0.004, 0.052, 0.052],
+        [0, 1.51, 0, 0.046, 0.049],
+        [0, 1.57, 0.002, 0.043, 0.05],
+        [0, 1.6, 0.004, 0.04, 0.05],
+      ],
+      8,
+    );
+    piece(9, head(fine), FACE);
+    for (const style of ['short', 'long', 'bald', 'stubble', 'full'])
+      piece(OWN[style], locks(style, fine), FACE);
+  } else {
+    tube(
+      9,
+      SKIN,
+      [
+        [0, 1.46, 0, 0.05, 0.05],
+        [0, 1.53, -0.005, 0.05, 0.052],
+        [0, 1.56, -0.02, 0.062, 0.078],
+        [0, 1.64, -0.015, 0.073, 0.092],
+        [0, 1.71, -0.005, 0.066, 0.085],
+        [0, 1.755, 0, 0.02, 0.03],
+      ],
+      9,
+    );
+    tube(
+      9,
+      HAIR,
+      [
+        [0, 1.5, 0.045, 0.085, 0.06],
+        [0, 1.58, 0.035, 0.09, 0.075],
+        [0, 1.66, 0.022, 0.088, 0.088],
+        [0, 1.73, 0.012, 0.076, 0.085],
+        [0, 1.785, 0.012, 0.02, 0.03],
+      ],
+      9,
+    );
+  }
   const pole = (bone, x, z, y0, y1, r) =>
       tube(
         bone,
@@ -348,7 +407,7 @@ function carried(P, S) {
     if (b === 0)
       q =
         y < 0.97
-          ? [PART.hips, PART.thighL + R, r(0.97, 0.62, y) * r(0, 0.13, Math.abs(x)) * 0.85]
+          ? [PART.hips, PART.thighL + R, r(0.97, 0.62, y) * r(0, 0.075, Math.abs(x)) * 0.92]
           : y > 1.36 && Math.abs(x) > 0.1
             ? [PART.chest, PART.armL + R, 0.25]
             : [PART.hips, PART.chest, r(0.98, 1.32, y)];
@@ -368,6 +427,8 @@ function carried(P, S) {
           : y > 1.0
             ? [PART.armL + R, PART.foreL + R, r(1.2, 1.06, y)]
             : [PART.foreL + R, PART.handL + R, r(0.93, 0.86, y)];
+    else if (b === OWN.open || b === OWN.shut) q = [PART.foreR, PART.handR, r(0.93, 0.88, y)];
+    else if (b >= 40) q = [PART.head, 0, 0];
     else if (b === 9) q = [PART.head, PART.chest, S[i * 4 + 1] === SKIN ? r(1.53, 1.47, y) * 0.7 : 0];
     else
       q = [
@@ -382,6 +443,8 @@ function carried(P, S) {
 }
 export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4 },
   WEAR = { helmet: 16, plates: 32 };
+const FEW = 10, // how many have fingers at once
+  NEAR = 16; // metres
 export class Crowd {
   // uFolk: { value: [colour of each people] }; uFire: { value: Vector4 }, the nearest fire and how strong it is.
   constructor(
@@ -391,53 +454,78 @@ export class Crowd {
     this.stage = stage;
     this.max = max;
     this.moves = stage.moves;
-    this.g = shape(!!this.moves);
     this.from = { value: new THREE.Vector3() };
     this.known = new Map();
     this.n = 0;
     this.tick = 0;
-    const at = (this.at = {});
-    for (const k of ['aAt', 'aHow', 'aDo', 'aWho']) {
-      at[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(
-        THREE.DynamicDrawUsage,
-      );
-      this.g.setAttribute(k, at[k]);
-    }
-    this.g.instanceCount = 0;
-    const u = { uFrom: this.from, uFolk, uFire, uBounce },
-      defines = { FOLKS: uFolk.value.length };
-    if (this.moves) {
-      this.pose = new Float32Array(max * PARTS * 8);
-      u.tPose = { value: (this.poses = poses(this.pose, max)) };
-      defines.MOVES = 1;
-    }
-    this.mesh = new THREE.Mesh(this.g, stage.mat(G.crowdV, G.crowdF, u, { side: THREE.DoubleSide, defines }));
-    this.shadow = new THREE.Mesh(
-      this.g,
-      stage.mat(G.crowdShadeV, 'void main(){gl_FragColor=vec4(1.);}', u, {
-        side: THREE.DoubleSide,
-        defines: this.moves ? { MOVES: 1 } : {},
-      }),
-    );
-    for (const m of [this.mesh, this.shadow]) m.frustumCulled = false;
-    this.mesh.renderOrder = 1;
-    stage.scene.add(this.mesh);
-    stage.shade.add(this.shadow);
+    this.uniforms = { uFrom: this.from, uFolk, uFire, uBounce };
+    this.rest = this.#layer(shape(!!this.moves), max);
+    // Those near enough to be looked in the eye have faces and fingers. There are never more than FEW of them, so a crowd costs what it did.
+    this.few = this.moves && this.#layer(shape(true, false, true), FEW, shape(true));
     this.base = { x: 0, y: 0, z: 0 };
     stage.before.push(() =>
       this.from.value.set(this.base.x - stage.eye.x, this.base.y - stage.eye.y, this.base.z - stage.eye.z),
     );
   }
+  // So many bodies of one shape in one draw. dark: the shape their shadow has, if it is another.
+  #layer(g, max, dark) {
+    const { stage } = this,
+      o = { max, n: 0, at: {}, shapes: dark ? [g, dark] : [g] },
+      u = { ...this.uniforms },
+      defines = { FOLKS: u.uFolk.value.length };
+    for (const k of ['aAt', 'aHow', 'aDo', 'aWho']) {
+      o.at[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(
+        THREE.DynamicDrawUsage,
+      );
+      for (const s of o.shapes) s.setAttribute(k, o.at[k]);
+    }
+    for (const s of o.shapes) s.instanceCount = 0;
+    if (this.moves) {
+      o.pose = new Float32Array(max * PARTS * 8);
+      u.tPose = { value: (o.poses = poses(o.pose, max)) };
+      defines.MOVES = 1;
+    }
+    o.mesh = new THREE.Mesh(g, stage.mat(G.crowdV, G.crowdF, u, { side: THREE.DoubleSide, defines }));
+    o.shadow = new THREE.Mesh(
+      dark ?? g,
+      stage.mat(G.crowdShadeV, 'void main(){gl_FragColor=vec4(1.);}', u, {
+        side: THREE.DoubleSide,
+        defines: this.moves ? { MOVES: 1 } : {},
+      }),
+    );
+    for (const m of [o.mesh, o.shadow]) m.frustumCulled = false;
+    o.mesh.renderOrder = 1;
+    stage.scene.add(o.mesh);
+    stage.shade.add(o.shadow);
+    return o;
+  }
   // list: [{ id, x, y, z, yaw, tall, folk, tone, hood, stoop, work, sit, gear, look }]. dt in seconds. Returns nothing; what each is doing now is in `known`.
   show(list, dt) {
     const { eye } = this.stage;
     this.tick++;
-    let n = 0;
+    this.n = this.rest.n = 0;
     this.base = { x: eye.x, y: eye.y, z: eye.z };
-    const { aAt: A, aHow: H, aDo: D, aWho: W } = this.at,
-      e = k => 1 - Math.exp(-dt * k);
+    let close = 0;
+    if (this.few) {
+      // how near one must be to have a face: as near as leaves room for all who do
+      this.few.n = 0;
+      const d = (this.nearest ??= []);
+      d.length = 0;
+      for (const p of list) {
+        const a = (p.x - eye.x) ** 2 + (p.y - eye.y) ** 2 + (p.z - eye.z) ** 2;
+        if (a < NEAR * NEAR) d.push(a);
+      }
+      close = d.length > FEW ? d.sort((a, b) => a - b)[FEW - 1] : NEAR * NEAR;
+    }
+    const e = k => 1 - Math.exp(-dt * k);
     for (const p of list) {
-      if (n >= this.max) break;
+      const o =
+        close && (p.x - eye.x) ** 2 + (p.y - eye.y) ** 2 + (p.z - eye.z) ** 2 <= close && this.few.n < FEW
+          ? this.few
+          : this.rest;
+      if (o.n >= o.max) continue;
+      const n = o.n++,
+        { aAt: A, aHow: H, aDo: D, aWho: W } = o.at;
       let k = this.known.get(p.id);
       if (!k || Math.hypot(p.x - k.x, p.z - k.z) > 5)
         this.known.set(
@@ -487,14 +575,17 @@ export class Crowd {
           k.go * 1.35 * tall,
           dt,
           this.stage.U.uTime.value,
-          this.pose,
+          o.pose,
           n * PARTS * 8,
         );
-      n++;
+      this.n++;
     }
-    this.n = this.g.instanceCount = n;
-    for (const k in this.at) this.at[k].needsUpdate = true;
-    if (this.moves) this.poses.needsUpdate = true;
+    for (const o of this.few ? [this.rest, this.few] : [this.rest]) {
+      for (const s of o.shapes) s.instanceCount = o.n;
+      o.mesh.visible = o.shadow.visible = o.n > 0;
+      for (const k in o.at) o.at[k].needsUpdate = true;
+      if (this.moves) o.poses.needsUpdate = true;
+    }
     if (this.tick % 240 === 0)
       for (const [id, k] of this.known) if (k.seen < this.tick - 200) this.known.delete(id);
   }

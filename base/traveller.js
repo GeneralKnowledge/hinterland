@@ -6,6 +6,7 @@ import * as THREE from 'base/vendor/three.module.min.js';
 import * as SH from './glsl.js';
 import { smooth, lerp } from './random.js';
 import { PARTS, LANDS } from './moves.js';
+import { STUFF, head as skull, locks, hand } from './anatomy.js';
 import { ANKLE, TIP, HIGH, along, rolled } from './steps.js';
 
 const CLOAK = 0,
@@ -43,6 +44,24 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
     return [a[0] / l, a[1] / l, a[2] / l];
   },
   mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+// Heads, hair and hands are ready-made (anatomy.js) and only put in their places; what they are of, in the numbers used here.
+const OF = {
+    [STUFF.skin]: SKIN,
+    [STUFF.hair]: HAIR,
+    [STUFF.white]: TEETH,
+    [STUFF.iris]: LEATHER,
+    [STUFF.lips]: LIPS,
+    [STUFF.mouth]: LEATHER,
+  },
+  made = {},
+  ready = (name, make) =>
+    (made[name] ??= (o => ({
+      P: Float64Array.from(o.P),
+      N: Float64Array.from(o.N),
+      G: Float64Array.from(o.G),
+      M: o.M,
+      I: o.I,
+    }))(make()));
 // A pose whose arms swing k times as far.
 const swung = (a, k) => {
   for (const i of [5, 6, 7, 8]) for (let c = 0; c < 3; c++) a[3 + i * 4 + c] *= k;
@@ -103,7 +122,7 @@ export class Traveller {
     }));
     this.sway = [0, 0];
     this.uShade = { value: 1 };
-    this.worn = { cloak: true, head: 'hood', body: null };
+    this.worn = { cloak: true, head: 'hood', body: null, beard: null, hair: 'short' };
     const c = (this.cloth = {
       x: new Float64Array(W * H * 3),
       o: new Float64Array(W * H * 3),
@@ -152,7 +171,7 @@ export class Traveller {
     stage.rehearse(twin);
   }
   // Other clothes. cloth, tunic: colours as [r, g, b]. cloak: whether there is one. head: 'hood', 'bare', 'straw' or 'helmet'. body: what is worn over the tunic: 'leather', 'mail', 'plates' or null.
-  // face: eyes, brows, a nose and a mouth, for somebody who is seen from the front. beard: 'full', 'short' or null. skin, hair: colours.
+  // beard: 'full', 'short' or null. locks: how the hair is cut, 'short', 'long' or 'bald'. skin, hair: colours.
   dress({
     cloth,
     tunic = LINEN,
@@ -161,8 +180,8 @@ export class Traveller {
     cloak = true,
     head = 'hood',
     body = null,
-    face = false,
     beard = null,
+    locks = 'short',
   }) {
     if (cloth) this.outside.uniforms.uCloth.value.set(...cloth);
     this.outside.uniforms.uTunic.value.set(...tunic);
@@ -173,19 +192,19 @@ export class Traveller {
       was.cloak === cloak &&
       was.head === head &&
       was.body === body &&
-      !!was.face === face &&
-      (was.beard ?? null) === beard
+      was.beard === beard &&
+      was.hair === locks
     )
       return;
-    this.worn = { cloak, head, body, face, beard };
+    this.worn = { cloak, head, body, beard, hair: locks };
     this.g.dispose();
     this.#build();
   }
   // Which points and triangles there are follows from what is worn; where they are is worked out again each frame.
   #build() {
     this.fixed = { f: [], m: [], ix: [] };
-    this.P = new Float32Array(18000);
-    this.N = new Float32Array(18000);
+    this.P = new Float32Array(24000);
+    this.N = new Float32Array(24000);
     this.n = 0;
     this.building = true;
     this.#shape();
@@ -1215,7 +1234,8 @@ export class Traveller {
         [add(chest, Up, 0.09), 0.172, 0.105],
         [add(chest, Up, 0.135), 0.13, 0.08],
         [neck, 0.062, 0.062],
-        [add(neck, Hu, 0.07), 0.052, 0.056],
+        [add(neck, Hu, 0.012), 0.058, 0.06],
+        [add(neck, Hu, 0.014), 0.05, 0.052],
       ],
       unit(mix(S.hr, cr, 0.6)),
       TUNIC,
@@ -1255,11 +1275,12 @@ export class Traveller {
         }),
       ),
     });
-    for (const [arm, [sh, e, h, tip, fa]] of S.arms.entries()) {
+    for (const [arm, [sh, e, h, tip]] of S.arms.entries()) {
       this.#tube(
         [
-          [mix(sh, e, -0.22), 0.012, 0.014],
-          [mix(sh, e, -0.16), 0.044, 0.047],
+          [mix(sh, e, -0.2), 0.0005, 0.0005],
+          [mix(sh, e, -0.185), 0.026, 0.028],
+          [mix(sh, e, -0.12), 0.049, 0.052],
           [sh, 0.062, 0.066],
           [mix(sh, e, 0.5), 0.055, 0.058],
           [e, 0.047, 0.05],
@@ -1270,51 +1291,32 @@ export class Traveller {
         TUNIC,
         { seg: 10 },
       );
-      this.#tube(
-        [
-          [mix(e, h, 0.8), 0.026, 0.026],
-          [h, 0.027, 0.03],
-          [add(h, fa, 0.05), 0.024, 0.042],
-          [add(h, fa, 0.1), 0.02, 0.036],
-          [tip, 0.008, 0.012],
-        ],
-        S.cr,
-        SKIN,
-        { seg: 8 },
-      );
-      if (!this.worn.face) continue;
-      // whoever is looked at closely has thumbs
-      const inner = arm ? -1 : 1,
-        root = add(h, fa, 0.03);
-      this.#tube(
-        [
-          [root, 0.015, 0.015],
-          [add(add(root, fa, 0.03), S.cr, inner * 0.033), 0.012, 0.013],
-          [add(add(root, fa, 0.062), S.cr, inner * 0.036), 0.005, 0.005],
-        ],
-        [0, 1, 0],
-        SKIN,
-        { seg: 6 },
-      );
+      this.#hand(arm, h, unit(sub(tip, h)), S.cr);
     }
     this.#over(S);
     const hd = (y, z) => add(add(head, Hu, y), hf, z);
+    const { cloak, head: on, beard } = this.worn;
     this.#tube(
       [
-        [hd(-0.115, 0.03), 0.02, 0.02],
-        [hd(-0.1, 0.03), 0.05, 0.055],
-        [hd(-0.05, 0.018), 0.066, 0.082],
-        [hd(0, 0.008), 0.074, 0.094],
-        [hd(0.05, 0), 0.072, 0.092],
-        [hd(0.09, -0.004), 0.052, 0.068],
-        [hd(0.112, -0.006), 0.014, 0.018],
+        [add(neck, Up, -0.03), 0.05, 0.05],
+        [add(neck, Hu, 0.03), 0.047, 0.05],
+        [hd(-0.085, -0.008), 0.045, 0.05],
+        [hd(-0.05, -0.012), 0.04, 0.05],
       ],
       hR,
       SKIN,
-      { seg: 14 },
+      { seg: 10 },
     );
-    const { cloak, head: on } = this.worn;
-    if (this.worn.face) this.#face(hd, hR, Hu);
+    this.#solid(ready('head', skull), head, hR, Hu, hf, this.merry ?? 0);
+    if (beard)
+      this.#solid(
+        ready('beard ' + beard, () => locks(beard === 'full' ? 'full' : 'stubble')),
+        head,
+        hR,
+        Hu,
+        hf,
+        this.merry ?? 0,
+      );
     if (on === 'helmet')
       this.#tube(
         [
@@ -1333,137 +1335,96 @@ export class Traveller {
       );
     else if (on === 'straw')
       this.#tube(
-        this.worn.face
-          ? [
-              // pushed back, so that the eyes are seen
-              [hd(0.062, -0.012), 0.205, 0.215],
-              [hd(0.084, -0.024), 0.09, 0.106],
-              [hd(0.136, -0.05), 0.076, 0.09],
-              [hd(0.16, -0.062), 0.05, 0.058],
-              [hd(0.165, -0.064), 0.006, 0.006],
-            ]
-          : [
-              [hd(0.03, 0), 0.225, 0.24],
-              [hd(0.06, 0), 0.09, 0.108],
-              [hd(0.12, -0.004), 0.078, 0.094],
-              [hd(0.15, -0.006), 0.05, 0.06],
-              [hd(0.155, -0.006), 0.006, 0.006],
-            ],
+        [
+          // pushed back, so that the eyes are seen
+          [hd(0.062, -0.012), 0.205, 0.215],
+          [hd(0.084, -0.024), 0.09, 0.106],
+          [hd(0.136, -0.05), 0.076, 0.09],
+          [hd(0.16, -0.062), 0.05, 0.058],
+          [hd(0.165, -0.064), 0.006, 0.006],
+        ],
         hR,
         STRAW,
         { seg: 18 },
       );
     if (on === 'bare' || on === 'straw' || (on === 'hood' && !cloak))
-      this.#tube(
-        [
-          [hd(-0.1, -0.052), 0.05, 0.04],
-          [hd(-0.05, -0.034), 0.074, 0.07],
-          [hd(0.01, -0.022), 0.081, 0.082],
-          [hd(0.06, -0.012), 0.079, 0.089],
-          [hd(0.1, -0.008), 0.056, 0.073],
-          [hd(0.12, -0.008), 0.008, 0.01],
-        ],
+      this.#solid(
+        ready(this.worn.hair, () => locks(this.worn.hair)),
+        head,
         hR,
-        HAIR,
-        { seg: 14 },
+        Hu,
+        hf,
       );
     if (!cloak) return;
     if (on === 'hood') this.#hood(head, Hu, hf, hR);
     this.#sheet(this.cloth.x, W, H, CLOAK, 0.085);
   }
-  // Two eyes, brows and a nose, and hair on the chin. hd(y, z): a point of the head, so far up and so far forward of its middle.
-  #face(hd, R, U) {
-    const at = (x, y, z) => add(hd(y, z), R, x),
-      { beard } = this.worn,
-      merry = this.merry ?? 0; // 0..1: eyes narrow and brows go up, as when somebody laughs
-    this.#tube(
-      [
-        [at(0, 0.03, 0.086), 0.006, 0.006],
-        [at(0, 0.004, 0.103), 0.011, 0.012],
-        [at(0, -0.016, 0.106), 0.016, 0.014],
-        [at(0, -0.028, 0.09), 0.008, 0.008],
-      ],
-      R,
-      SKIN,
-      { seg: 6 },
-    );
-    for (const e of [-1, 1]) {
-      const h = 0.0105 * (1 - 0.65 * merry);
-      this.#tube(
-        [
-          [at(e * 0.022, 0.018, 0.0885), 0.002, 0.002],
-          [at(e * 0.027, 0.018, 0.0905), h, 0.006],
-          [at(e * 0.035, 0.018, 0.0885), h, 0.006],
-          [at(e * 0.041, 0.018, 0.0845), 0.002, 0.002],
-        ],
-        U,
-        LEATHER,
-        { seg: 6 },
-      );
-      this.#tube(
-        [
-          [at(e * 0.015, 0.04 + 0.006 * merry, 0.092), 0.004, 0.004],
-          [at(e * 0.031, 0.046 + 0.008 * merry, 0.09), 0.006, 0.006],
-          [at(e * 0.049, 0.04 + 0.006 * merry, 0.079), 0.003, 0.003],
-        ],
-        U,
-        HAIR,
-        { seg: 5 },
-      );
+  // A ready-made piece at `at`, its x, y and z along X, Y and Z. laugh: 0 to 1. to, k: the same piece in another shape, and how far it is on the way there.
+  #solid({ P, N, G, M, I }, at, X, Y, Z, laugh = 0, to, k = 0) {
+    const n0 = this.n,
+      { home } = this,
+      [x0, x1, x2] = X,
+      [y0, y1, y2] = Y,
+      [z0, z1, z2] = Z,
+      ax = at[0] - home.x,
+      ay = at[1] - home.y,
+      az = at[2] - home.z,
+      p = this.P,
+      n = this.N;
+    for (let i = 0, o = n0 * 3; i < P.length; i += 3, o += 3) {
+      let x = P[i],
+        y = P[i + 1],
+        z = P[i + 2],
+        u = N[i],
+        v = N[i + 1],
+        w = N[i + 2];
+      if (laugh) {
+        x += G[i] * laugh;
+        y += G[i + 1] * laugh;
+        z += G[i + 2] * laugh;
+      }
+      if (k) {
+        x += (to.P[i] - x) * k;
+        y += (to.P[i + 1] - y) * k;
+        z += (to.P[i + 2] - z) * k;
+        u += (to.N[i] - u) * k;
+        v += (to.N[i + 1] - v) * k;
+        w += (to.N[i + 2] - w) * k;
+      }
+      p[o] = ax + x0 * x + y0 * y + z0 * z;
+      p[o + 1] = ay + x1 * x + y1 * y + z1 * z;
+      p[o + 2] = az + x2 * x + y2 * y + z2 * z;
+      n[o] = x0 * u + y0 * v + z0 * w;
+      n[o + 1] = x1 * u + y1 * v + z1 * w;
+      n[o + 2] = x2 * u + y2 * v + z2 * w;
     }
-    // the mouth: a line that turns up, and opens when they laugh
-    const open = 0.002 + 0.013 * merry,
-      wide = 0.021 + 0.008 * merry,
-      lip = (r, z, mat) =>
-        this.#tube(
-          [
-            [at(-wide, -0.05 + 0.007 * merry, 0.0835), 0.001, 0.001],
-            [at(-wide * 0.5, -0.0535, z - 0.004), r, 0.004],
-            [at(0, -0.055, z), r, 0.004],
-            [at(wide * 0.5, -0.0535, z - 0.004), r, 0.004],
-            [at(wide, -0.05 + 0.007 * merry, 0.0835), 0.001, 0.001],
-          ],
-          U,
-          mat,
-          { seg: 6 },
-        );
-    lip(open, 0.093, LIPS);
-    this.#tube(
-      [
-        [at(-wide * 0.62, -0.047, 0.0885), 0.001, 0.001],
-        [at(0, -0.0475, 0.0935), 0.0004 + 0.0045 * merry, 0.0046],
-        [at(wide * 0.62, -0.047, 0.0885), 0.001, 0.001],
-      ],
-      U,
-      TEETH,
-      { seg: 6 },
-    );
-    if (!beard) return;
-    // along the jaw and under the chin, below the mouth
-    const long = beard === 'full' ? 0.075 : 0.02;
-    this.#tube(
-      [
-        [at(0, -0.03, -0.006), 0.079, 0.08],
-        [at(0, -0.066, 0.0145), 0.0745, 0.0805],
-        [at(0, -0.092, 0.03), 0.06, 0.066],
-        [at(0, -0.1 - long * 0.5, 0.045), 0.042, 0.043],
-        [at(0, -0.105 - long, 0.05), 0.008, 0.008],
-      ],
-      R,
-      HAIR,
-      { seg: 14 },
-    );
-    this.#tube(
-      [
-        [at(-0.036, -0.054, 0.083), 0.004, 0.004],
-        [at(-0.016, -0.038, 0.0935), 0.0075, 0.007],
-        [at(0, -0.036, 0.096), 0.007, 0.007],
-        [at(0.016, -0.038, 0.0935), 0.0075, 0.007],
-        [at(0.036, -0.054, 0.083), 0.004, 0.004],
-      ],
-      U,
-      HAIR,
-      { seg: 6 },
+    this.n += M.length;
+    if (!this.building) return;
+    for (let i = 0; i < M.length; i++) {
+      this.fixed.f.push(P[i * 3] + P[i * 3 + 2], P[i * 3 + 1], 9, 9);
+      this.fixed.m.push(OF[M[i]], 0, 0.2 + OF[M[i]] * 0.13, 0);
+    }
+    for (const i of I) this.fixed.ix.push(n0 + i);
+  }
+  // arm: 0 left, 1 right. It hangs half open, and closes when there is something in it.
+  #hand(arm, wrist, along, right) {
+    const s = arm ? 1 : -1,
+      out = unit(add(right, along, -dot(right, along))),
+      G = this.grip,
+      holds = arm
+        ? this.armed || this.held || this.fist || G?.up > 0.3
+        : G?.shield || G?.up > 0.3 || (G?.both && G.guard > 0.3),
+      c = (this.shut ??= [0, 0]);
+    c[arm] += ((holds ? 1 : 0) - c[arm]) * 0.2;
+    this.#solid(
+      ready('open' + s, () => hand(s, 0)),
+      wrist,
+      out,
+      [-along[0], -along[1], -along[2]],
+      cross(out, along),
+      0,
+      ready('shut' + s, () => hand(s, 1)),
+      c[arm],
     );
   }
   // What is worn over the tunic: a leather jerkin, a shirt of rings down to the thigh, or plates on chest and shoulders.

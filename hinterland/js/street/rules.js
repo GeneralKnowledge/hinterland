@@ -7,7 +7,7 @@
 // at 0.78. At its beginning everybody's day is laid out (`way`, and what is to happen when: `todo`); then it takes its course, and whatever
 // goes wrong on the way (a porter knocked down) is simply not done.
 //
-// set: { homes: [{ i, r, a }] the doors, span: [a0, a1], r: the middle of the street, gate: [r, a], store: [r, a] the granary, secs: seconds in a day,
+// set: { homes: [{ i, r, a, via }] the doors (via: the corners on the way to one that does not lie on the street; see also `moved`), span: [a0, a1], r: the middle of the street, gate: [r, a], store: [r, a] the granary, secs: seconds in a day,
 //   names: [first parts, last parts], from: [names of places people come from],
 //   far: (id, [r, a], [r, a]) how many metres somebody walks from one place to another; left out, it is reckoned as the crow walks }
 // Money is counted in pence here, PENCE of them to a coin.
@@ -46,9 +46,73 @@ const cap = (v, a, b) => Math.min(b, Math.max(a, v)),
 export class Street {
   constructor(set, { seed = 1, state = null, day = 0, past = YEAR * 2 } = {}) {
     this.set = set;
-    this.home = Object.fromEntries(set.homes.map(h => [h.i, h]));
+    this.#homes(set.homes);
     if (state) this.s = state;
     else this.#begin(seed, day - past);
+  }
+  // How much larger than the first street this one is: what is baked, raked and sold goes by it.
+  #homes(l) {
+    this.set.homes = l;
+    this.home = Object.fromEntries(l.map(h => [h.i, h]));
+    this.k = Math.max(1, l.length / 27);
+    this.kept = null;
+  }
+  // The doors there are now, where houses are built, burn and fall down. why(i) says what became of one that is gone. Whoever lived there is
+  // out on the street; a new house belongs to whoever has most, and stands empty until somebody comes.
+  moved(homes, why = () => null) {
+    const { s } = this;
+    this.#homes(homes);
+    for (const i of Object.keys(s.doors)) {
+      if (this.home[i]) continue;
+      const h = this.houses.find(h => h.home === +i),
+        own = s.doors[i],
+        what = why(+i) ?? 'gone';
+      if (what === 'money' && s.houses[own]) s.houses[own].coin -= PRICE; // a better house on the same ground is not free
+      if (h) {
+        h.was = this.rank(h);
+        h.fell = this.tell('lost the house', {
+          by: this.head(h).id,
+          place: +i,
+          what,
+          to: s.houses[own] ? this.head(s.houses[own]).id : null,
+          w: 3,
+        });
+        h.home = null;
+        h.late = 0;
+        const o = homes.find(o => s.doors[o.i] && !this.houses.some(q => q.home === o.i));
+        // two weeks in advance for another room, or the night in the open
+        if (o && h.coin >= RENT * 2 && s.houses[s.doors[o.i]]) this.#lets(h, o);
+      }
+      delete s.doors[i];
+      delete s.bare[i];
+    }
+    const rich =
+      this.houses.filter(h => h.home !== null).sort((x, y) => y.coin - x.coin)[0] ?? this.houses[0];
+    for (const o of homes) s.doors[o.i] ??= rich.id;
+  }
+  // Somebody without a door has one again: two weeks in advance, since nobody trusts them for it.
+  #lets(h, o) {
+    const { s } = this;
+    h.home = o.i;
+    h.coin -= RENT * 2;
+    s.houses[s.doors[o.i]].coin += RENT * 2;
+    if (h.trade === 'baker' || h.trade in CRAFTS) h.trade = 'labourer'; // the tools are gone
+    this.tell('has a door again', { by: this.head(h).id, place: o.i, w: 3, why: h.fell ? [h.fell] : [] });
+  }
+  // Who lives behind a door, for whoever keeps the houses: { name, rich 0 to 1 (whoever the house belongs to pays for it), heads, trade, left }.
+  tells(i) {
+    const { s } = this,
+      h = this.houses.find(h => h.home === i),
+      own = s.houses[s.doors[i]];
+    if (h)
+      return {
+        name: this.head(h).name,
+        rich: cap((own?.coin ?? 0) / 1000, 0, 1),
+        heads: h.folk.length,
+        trade: h.trade in CRAFTS || h.trade === 'baker' ? h.trade : null,
+      };
+    const e = s.bare[i];
+    return e && s.d - e.day > 12 ? { name: e.name, rich: 0, heads: 0, trade: null, left: e.why } : null;
   }
   r(of) {
     return draw(this.s, of);
@@ -58,7 +122,7 @@ export class Street {
   }
   // ---- asking
   get houses() {
-    return Object.values(this.s.houses);
+    return (this.all ??= Object.values(this.s.houses)); // asked for all the time
   }
   head(h) {
     return h.folk.map(i => this.s.people[i]).sort((a, b) => a.born - b.born)[0];
@@ -84,6 +148,10 @@ export class Street {
     if (this.s.doors[h.home] === h.id) return 'key';
     return HIRED.has(h.trade) ? 'hand' : 'tenant';
   }
+  // What somebody could afford when their clothes were made: a good coat lasts a year after the house is gone.
+  wore(h) {
+    return h.was && this.s.d - (this.event(h.fell)?.day ?? -YEAR) < YEAR ? h.was : this.rank(h);
+  }
   of(p) {
     return this.s.houses[p.home];
   }
@@ -92,13 +160,13 @@ export class Street {
   }
   // From 0, clean, to 1, at the brim.
   get foul() {
-    return cap(this.s.gutter / FOUL, 0, 1);
+    return cap(this.s.gutter / (FOUL * this.k), 0, 1);
   }
   get now() {
     return this.s.d + this.s.u;
   }
 
-  // ---- writing down. The form of DECISIONS.md; w: 0 forgotten within a week, 1 half a year, 2 two years, 3 never
+  // ---- writing down. The form of DECISIONS.md; w: 0 forgotten within days, 1 half a year, 2 two years, 3 never
   tell(kind, o = {}) {
     const e = { id: this.s.next++, day: Math.round(this.now * 1000) / 1000, kind, why: [], w: 1, ...o };
     this.s.log.push(e);
@@ -108,7 +176,7 @@ export class Street {
     const { s } = this,
       kept = new Set(this.houses.flatMap(h => [h.fell, h.came]).concat(s.debts.map(d => d.why)));
     for (const e of s.log) if (kept.has(e.id)) for (const i of e.why) kept.add(i);
-    s.log = s.log.filter(e => kept.has(e.id) || e.w > 2 || s.d - e.day < [WEEK, YEAR / 2, YEAR * 2][e.w]);
+    s.log = s.log.filter(e => kept.has(e.id) || e.w > 2 || s.d - e.day < [3, YEAR / 2, YEAR * 2][e.w]);
   }
 
   // ---- the first of them
@@ -123,6 +191,7 @@ export class Street {
       people: {},
       houses: {},
       doors: {}, // whose each house is
+      bare: {}, // houses nobody lives in: since when, and why
       debts: [],
       log: [],
       orders: [], // what is to be fetched from the store, and for whom
@@ -139,17 +208,26 @@ export class Street {
     };
     const l = [...set.homes].sort((a, b) => hash(a.i, seed, 31) - hash(b.i, seed, 31)),
       bare = Math.max(1, Math.round(l.length * 0.1));
-    l.slice(0, l.length - bare).forEach((o, i) => this.#comes(TRADES[i % TRADES.length === i ? i : 3 + (i % (TRADES.length - 3))], o.i)); // prettier-ignore
-    const lord = this.houses.find(h => h.trade === 'landlord'),
-      two = this.houses.find(h => h.trade === 'reckoner') ?? lord;
+    // the third of them is the baker, who needs room for a board and a queue
+    const on = l.findIndex((o, i) => i > 1 && !this.off(o));
+    if (on > 2) [l[2], l[on]] = [l[on], l[2]];
+    l.slice(0, l.length - bare).forEach((o, i) => this.#comes(i === 27 ? 'landlord' : TRADES[i % TRADES.length === i ? i : 3 + (i % (TRADES.length - 3))], o.i)); // prettier-ignore
+    const lords = [
+      ...this.houses.filter(h => h.trade === 'landlord'),
+      ...this.houses.filter(h => h.trade === 'reckoner'),
+    ];
     for (const o of set.homes) {
-      const h = this.houses.find(h => h.home === o.i);
-      this.s.doors[o.i] =
-        h && (h === lord || h === two || KEYS.has(h.trade))
-          ? h.id
-          : hash(o.i, seed, 32) < 0.72
-            ? lord.id
-            : two.id;
+      const h = this.houses.find(h => h.home === o.i),
+        v = hash(o.i, seed, 32);
+      this.s.doors[o.i] = (
+        h && (lords.includes(h) || KEYS.has(h.trade))
+          ? h
+          : lords.length < 3
+            ? v < 0.72
+              ? lords[0]
+              : (lords[1] ?? lords[0])
+            : lords[v < 0.45 ? 0 : v < 0.8 ? 1 : 2]
+      ).id;
     }
     this.dawn();
   }
@@ -167,6 +245,7 @@ export class Street {
   #comes(trade, home) {
     const { s } = this,
       h = (s.houses['h' + s.next] = { id: 'h' + s.next++, trade, home, coin: 0, stuff: 3, bread: 4, late: 0, hungry: 0, folk: [], likes: {}, fell: null, came: null }); // prettier-ignore
+    this.all = null;
     h.coin = { landlord: 420, reckoner: 220, baker: 160 }[trade] ?? (KEYS.has(trade) ? 70 : trade in CRAFTS ? 34 : 12 + Math.floor(this.r('people') * 14)); // prettier-ignore
     const old = 20 + Math.floor(this.r('people') * 26),
       p = this.#born(h, old);
@@ -179,13 +258,28 @@ export class Street {
 
   // ---- places on the street, as [r, a]
   door(h, out = 0.5) {
-    const o = this.home[typeof h === 'number' ? h : h.home];
+    const o = this.home[typeof h === 'number' ? h : h.home] ?? this.gone;
+    if (this.off(o)) return [o.r, o.a];
     return [o.r + Math.sign(this.set.r - o.r) * out, o.a];
   }
-  // out: how far from the wall the place in front of a door is; aside: metres along the street
+  // out: how far from the wall the place in front of a door is; aside: metres to the left of whoever comes out of it, on either side of the street
   front(h, out, aside = 0) {
+    const o = this.home[h.home] ?? this.gone;
+    if (this.off(o))
+      return out > 2.5 && o.via
+        ? [o.via[0][0], o.via[0][1] + aside / o.via[0][0]]
+        : aside && o.by
+          ? [...o.by]
+          : [o.r, o.a];
     const [r, a] = this.door(h, out);
-    return [r, a + aside / r];
+    return [r, a + (aside * (Math.sign(this.set.r - o.r) || 1)) / r];
+  }
+  // A house in a yard or an alley: there is no room before its door for a queue or a bench, only for one at a time.
+  off(o) {
+    return !!o.via || Math.abs(o.r - this.set.r) > 8;
+  }
+  get gone() {
+    return { r: this.set.r, a: this.set.gate[1] };
   }
   nook(h) {
     // where those without a door sleep: along the wall by the gate, out of the wind
@@ -290,8 +384,8 @@ export class Street {
     s.orders = s.orders.filter(o => s.houses[o.to] && s.houses[o.to].home !== null);
     const b = this.baker;
     if (b) {
-      want(b, 'grain', cap(7 - s.shop.sacks, 0, 6));
-      want(b, 'wood', s.shop.wood < 3 ? 1 : 0);
+      want(b, 'grain', cap(Math.round(7 * this.k) - s.shop.sacks, 0, Math.round(6 * this.k)));
+      want(b, 'wood', s.shop.wood < 3 * this.k ? Math.round(this.k) : 0);
     }
     for (const h of this.houses)
       if (h.trade in CRAFTS && h.home !== null && h.stuff < 2) want(h, CRAFTS[h.trade].stuff, 1);
@@ -356,8 +450,8 @@ export class Street {
     // the raker, if there is anything to pay one with and anything to rake
     const rake =
       hands.find(h => h.trade === 'raker' && free(h)) ??
-      (s.gutter > FOUL * 0.6 && hands.find(h => h.home === null && free(h)));
-    if (rake && s.chest >= 4 && s.gutter > 135) {
+      (this.foul > 0.6 && hands.find(h => h.home === null && free(h)));
+    if (rake && s.chest >= 4 && this.foul > 0.52) {
       const p = free(rake);
       s.busy[p.id] = 1;
       let u = 0.2;
@@ -379,7 +473,7 @@ export class Street {
       const p = free(h);
       if (!p) continue;
       s.busy[p.id] = 1;
-      let u = this.#go(p, 0.13 + 0.02 * this.r('days'), [set.gate[0] - 13 - 5 * this.r('days'), set.gate[1] + (span[1] > set.gate[1] ? 1 : -1) * (0.012 + 0.034 * this.r('days'))], 'idle-foldarms'); // prettier-ignore
+      let u = this.#go(p, 0.13 + 0.02 * this.r('days'), set.hire ? [set.hire[0] + 4 * this.r('days'), set.hire[1] + 0.06 * this.r('days')] : [set.gate[0] - 13 - 5 * this.r('days'), set.gate[1] + (span[1] > set.gate[1] ? 1 : -1) * (0.012 + 0.034 * this.r('days'))], 'idle-foldarms'); // prettier-ignore
       u = Math.max(u, 0.17);
       const some = left.splice(0, 3);
       if (some.length && h.home === null && this.r('days') < 0.35) left.unshift(...some.splice(0)); // who lets somebody from the gate carry their grain?
@@ -416,11 +510,12 @@ export class Street {
     if (this.kept) return this.kept;
     const { set } = this,
       l = [];
-    for (let i = 0; i < 40 && l.length < 12; i++) {
+    for (let i = 0; i < 40 * this.k && l.length < Math.round(12 * this.k); i++) {
       const a = set.span[0] + (set.span[1] - set.span[0]) * (0.08 + 0.84 * ((i * 0.618) % 1)),
         side = i % 2 ? 1 : -1,
         r = set.r + side * 3.5;
-      if (set.homes.some(o => Math.sign(o.r - set.r) === side && Math.abs(o.a - a) * r < 2.5)) continue;
+      if (set.homes.some(o => !this.off(o) && Math.sign(o.r - set.r) === side && Math.abs(o.a - a) * r < 2.5))
+        continue;
       if (set.stands?.some(q => Math.hypot(q[0] - r, (q[1] - a) * r) < (q[2] ?? 1) + 2.4)) continue;
       if (l.some(q => q[2] === side && Math.abs(q[1] - a) * r < 5)) continue;
       l.push([Math.round(r * 100) / 100, a, side]);
@@ -448,6 +543,7 @@ export class Street {
         'up',
         h.id,
         i,
+        [r, a, side],
         h.trade in CRAFTS ? h.trade : RESOLD[Math.floor(hash(h.folk[0], 1, 964) * RESOLD.length)],
       );
       u += 0.016;
@@ -464,7 +560,8 @@ export class Street {
       h = this.houses.find(h => h.trade === 'reckoner' && h.home !== null),
       p = h && this.fit(h).find(p => this.free(p));
     if (!p) return;
-    const l = this.houses.filter(q => q.home !== null && q !== h).sort((x, y) => this.home[x.home].a - this.home[y.home].a),
+    const l = this.houses.filter(q => q.home !== null && q !== h).sort((x, y) => this.home[x.home].a - this.home[y.home].a)
+        .filter((q, i) => (i + Math.floor(s.d / WEEK)) % Math.round(this.k) === 0), // on a long street half of them one week, half the next
       men = this.houses.filter(q => q.trade === 'guard').map(q => this.fit(q).find(p => this.free(p))).filter(Boolean).slice(0, 2); // prettier-ignore
     for (const q of [p, ...men]) s.busy[q.id] = 1;
     let u = 0.19;
@@ -498,13 +595,7 @@ export class Street {
         u += 0.014;
       }
       u = this.#go(p, u, [set.r - 1.3, set.span[0] + (set.span[1] - set.span[0]) * (0.2 + 0.6 * this.r('days'))], 'idle-foldarms', { slow: 0.95 }); // prettier-ignore
-      u = this.#go(
-        p,
-        u + 0.02,
-        [97.4 - 0.8 * this.r('days'), (set.span[0] + set.span[1]) / 2],
-        'idle-talking',
-        { slow: 1 },
-      );
+      u = this.#go(p, u + 0.02, [97.4 - 0.8 * this.r('days'), set.store[1]], 'idle-talking', { slow: 1 });
       this.#in(p, 0.55 + 0.1 * this.r('days'));
     }
   }
@@ -587,7 +678,7 @@ export class Street {
         u += 0.03 + 0.09 * r();
         if (u > 0.68) break;
         const v = r();
-        u = v < 0.4 ? this.#go(p, u, [set.r + (r() < 0.5 ? -2.4 : 2.4), along(a, (r() - 0.5) * 80)], r() < 0.5 ? 'idle-talking' : 'idle-listening', { yaw: 'gutter' }) : v < 0.65 ? this.#go(p, u, [q + Math.sign(set.r - q) * 0.9, along(a, 1.7)], 'sit-ground-idle', { yaw: 'gutter' }) : this.#go(p, u, [96.6 + 0.8 * r(), 0.36 + 0.14 * a + 0.1 * r()], 'idle-listening'); // prettier-ignore
+        u = v < 0.4 ? this.#go(p, u, [set.r + (r() < 0.5 ? -2.4 : 2.4), along(a, (r() - 0.5) * 80)], r() < 0.5 ? 'idle-talking' : 'idle-listening', { yaw: 'gutter' }) : v < 0.65 ? this.#go(p, u, this.front(h, 1.4, 1.7), 'sit-ground-idle', { yaw: 'gutter' }) : this.#go(p, u, [96.6 + 0.8 * r(), set.store[1] - 0.03 + 0.14 * (a - (set.span[0] + set.span[1]) / 2) + 0.1 * r()], 'idle-listening'); // prettier-ignore
       }
       this.#in(p, Math.min(0.78, u + 0.05 + 0.05 * r()));
     }
@@ -617,16 +708,16 @@ export class Street {
     const p = this.s.people[id];
     return p && !p.held && p.ill <= 0;
   }
-  #does(kind, x, y, z) {
+  #does(kind, x, y, z, w) {
     const { s } = this,
       { shop } = s,
       h = s.houses[x],
       p = s.people[x];
     switch (kind) {
       case 'bake': {
-        const n = Math.min(shop.sacks, 4, shop.wood > 0 ? 4 : 0);
+        const n = Math.min(shop.sacks, Math.round(4 * this.k), shop.wood > 0 ? 99 : 0);
         shop.sacks -= n;
-        if (n) shop.wood -= 0.5;
+        if (n) shop.wood -= 0.5 * Math.round(this.k);
         shop.loaves = n * SACK;
         shop.open = true;
         if (!n && h)
@@ -682,7 +773,7 @@ export class Street {
         return;
       }
       case 'rake':
-        if (this.able(x)) s.gutter = Math.max(4, s.gutter - 13);
+        if (this.able(x)) s.gutter = Math.max(4, s.gutter - 13 * this.k);
         return;
       case 'paid':
         if (!this.able(x)) return;
@@ -720,7 +811,7 @@ export class Street {
         this.tell('passed over', { by: x, w: 0 });
         return;
       case 'up':
-        if (h && this.fit(h).length) s.stalls[y] = { h: h.id, ware: z, n: 10, had: 10, u: s.u };
+        if (h && this.fit(h).length) s.stalls[y] = { h: h.id, ware: w, n: 10, had: 10, u: s.u, at: z };
         return;
       case 'sells': {
         const t = Object.values(s.stalls).find(t => t.h === x);
@@ -735,11 +826,11 @@ export class Street {
         return;
       case 'count': {
         if (!h || h.home === null) return;
-        const due = this.rank(h) === 'seat' ? 8 : 2;
+        const due = (this.rank(h) === 'seat' ? 8 : 2) * Math.round(this.k);
         for (const i in s.stalls) {
           const t = s.stalls[i],
             q = s.houses[t.h],
-            a = this.spots()[i][1];
+            a = t.at[1];
           if (Math.abs(a - this.home[h.home].a) * this.set.r > 14) continue;
           const n = Math.min(3, q.coin);
           q.coin -= n;
@@ -749,7 +840,7 @@ export class Street {
         }
         if (h.coin >= due) {
           h.coin -= due;
-          s.chest += this.rank(h) === 'seat' ? 5 : 1;
+          s.chest += (this.rank(h) === 'seat' ? 5 : 1) * Math.round(this.k);
         } else this.tell('could not pay', { by: this.head(h).id, what: 'wall-penny', n: due, w: 0 });
         return;
       }
@@ -854,14 +945,36 @@ export class Street {
       h.coin = Math.round(h.coin * 100) / 100;
     }
     if (this.foul > 0.85 && !(s.brim && this.event(s.brim) && s.d - this.event(s.brim).day < 20)) s.brim = this.tell('at the brim', { n: Math.round(s.gutter), w: 1 }); // prettier-ignore
-    if (s.chest > 120) s.chest -= 1.5; // the city borrows it, and does not say so
+    if (s.chest > 120) s.chest -= 1.5 + (s.chest - 120) * 0.1; // the city borrows it, and does not say so
     if (day === RENTDAY) this.#rents();
     this.#debts();
     this.#lives();
     this.#moves();
+    this.#bares();
     s.shop.open = false;
     s.lost = null;
     for (const o of s.orders) if (o.taken !== 'you') delete o.taken;
+  }
+  // Which houses stand empty, and why the last ones went.
+  #bares() {
+    const { s, set } = this,
+      full = new Map(this.houses.map(h => [h.home, h]));
+    s.lived ??= {};
+    for (const o of set.homes) {
+      const h = full.get(o.i);
+      if (h) {
+        s.lived[o.i] = this.head(h).name;
+        delete s.bare[o.i];
+      } else if (!s.bare[o.i]) {
+        const e = [...s.log].reverse().find(e => e.place === o.i && e.kind === 'put out');
+        s.bare[o.i] = {
+          day: s.d,
+          name: s.lived[o.i] ?? null,
+          why: !s.lived[o.i] ? 'nobody came' : e && s.d - e.day < 3 ? 'the rent' : 'a death',
+        };
+      }
+    }
+    for (const i in s.lived) if (!this.home[i]) delete s.lived[i];
   }
   #rents() {
     const { s } = this;
@@ -880,6 +993,7 @@ export class Street {
       const p = this.head(own),
         wait = 3 + 4 * p.kind + 3 * (own.likes[h.id] ?? 0);
       if (h.late > wait) {
+        h.was = this.rank(h);
         h.fell = this.tell('put out', { by: p.id, to: this.head(h).id, place: h.home, n: h.late * RENT, w: 3, why: [h.sick, h.owing].filter(i => i && this.event(i)) }); // prettier-ignore
         h.home = null;
         h.late = 0;
@@ -994,6 +1108,7 @@ export class Street {
     for (const o of this.owns(h)) s.doors[o.i] = to.id;
     if (h.trade === 'baker' && this.houses.some(q => q !== h)) s.oven = h.home;
     delete s.houses[h.id];
+    this.all = null;
     s.debts = s.debts.filter(d => d.owes !== h.id);
     for (const d of s.debts) if (d.owed === h.id) d.owed = to.id;
     s.debts = s.debts.filter(d => d.owed !== d.owes);
@@ -1007,17 +1122,7 @@ export class Street {
       if (h.home === null) {
         const o = empty()[0];
         if (o && h.coin >= 24 && this.fit(h).length && s.houses[s.doors[o.i]]) {
-          // two weeks in advance: nobody trusts them for it
-          h.home = o.i;
-          h.coin -= RENT * 2;
-          s.houses[s.doors[o.i]].coin += RENT * 2;
-          if (h.trade === 'baker' || h.trade in CRAFTS) h.trade = 'labourer'; // the tools went long ago
-          this.tell('has a door again', {
-            by: this.head(h).id,
-            place: o.i,
-            w: 3,
-            why: h.fell ? [h.fell] : [],
-          });
+          this.#lets(h, o);
         } else if (s.d - (this.event(h.fell)?.day ?? s.d) > YEAR * 0.7 && this.r('lives') < 0.02) {
           this.tell('went away', { by: this.head(h).id, w: 2, why: h.fell ? [h.fell] : [] });
           for (const i of h.folk) (delete s.people[i], delete s.way[i]);
@@ -1025,6 +1130,7 @@ export class Street {
           s.debts = s.debts.filter(d => d.owes !== h.id && d.owed !== h.id);
           for (const o of this.owns(h)) s.doors[o.i] = this.houses.find(q => q !== h && q.home !== null).id;
           delete s.houses[h.id];
+          this.all = null;
         }
       } else if (
         own &&
@@ -1058,13 +1164,18 @@ export class Street {
     for (const o of empty().slice(1)) {
       if (this.r('lives') > 0.05) continue;
       const have = t => this.houses.filter(h => h.trade === t && h.home !== null).length,
-        t = TRADES.find((t, i) => have(t) < TRADES.slice(0, i + 1).filter(x => x === t).length && t !== 'landlord') ?? 'labourer'; // prettier-ignore
+        t = TRADES.find((t, i) => (t === 'baker' ? !have(t) && !this.off(o) : have(t) < TRADES.slice(0, i + 1).filter(x => x === t).length * (t === 'reckoner' ? 1 : this.k)) && t !== 'landlord') ?? 'labourer'; // prettier-ignore
       this.#comes(t, o.i);
     }
     if (!this.baker) {
       // an oven does not stay cold: somebody who can takes it over
       const h = this.houses
-        .filter(h => h.home !== null && !['reckoner', 'landlord', 'guard'].includes(h.trade))
+        .filter(
+          h =>
+            h.home !== null &&
+            !this.off(this.home[h.home]) &&
+            !['reckoner', 'landlord', 'guard'].includes(h.trade),
+        )
         .sort((x, y) => y.coin - x.coin)[0];
       if (h) {
         h.trade = 'baker';

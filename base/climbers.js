@@ -48,6 +48,32 @@ class Leaves {
     }
     this.I.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
+  // Five blades of grass out of one root, z long. Each is one triangle that takes its colour from the middle of a leaf picture.
+  tuft(p, n, z, a) {
+    const { r } = this;
+    for (let i = 0; i < 5; i++) {
+      const e = a + i * 1.2566 + 0.7 * r(),
+        c = Math.cos(e),
+        q = Math.sin(e),
+        w = 0.011 + 0.012 * r(),
+        l = z * (0.65 + 0.7 * r()),
+        out = l * (0.15 + 0.6 * r()),
+        x = p[0] + c * 0.04,
+        y = p[2] + q * 0.04,
+        u = 0.42 + 0.16 * r(),
+        v = 0.42 + 0.16 * r(),
+        t = r(),
+        b = this.P.length / 3;
+      this.P.push(x - q * w, p[1] - 0.02, y + c * w, x + q * w, p[1] - 0.02, y - c * w);
+      this.P.push(x + (c + n[0] * 0.5) * out, p[1] + l, y + (q + n[2] * 0.5) * out);
+      for (let k = 0; k < 3; k++) {
+        this.N.push(n[0] + c * 0.35, n[1], n[2] + q * 0.35);
+        this.F.push(u + k * 0.004, v, 0, k === 2 ? 0.05 : 0);
+        this.T.push(k === 2 ? 1 : 0.35, t);
+      }
+      this.I.push(b, b + 1, b + 2);
+    }
+  }
   geometry() {
     const g = new THREE.BufferGeometry(),
       f = (d, n) => new THREE.BufferAttribute(new Float32Array(d), n);
@@ -228,6 +254,37 @@ export function overgrow(
   return L.I.length ? L.geometry() : null;
 }
 // Paint for climbers and for single great trees (their mesh comes from trees.js flesh()).
+// Grass on whatever slopes: quads as [[x, y, z] * 4], going round. per: tufts to a square metre.
+export function grassy(quads, { seed = 0.4, per = 30 } = {}) {
+  const r = rng(seed),
+    L = new Leaves(r),
+    sub = (a, b) => a.map((v, i) => v - b[i]),
+    cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  for (const q of quads)
+    for (const [a, b, c] of [
+      [q[0], q[1], q[2]],
+      [q[0], q[2], q[3]],
+    ]) {
+      const u = sub(b, a),
+        v = sub(c, a),
+        w = cross(u, v),
+        area = Math.hypot(...w) / 2;
+      if (area < 0.02) continue;
+      const n = w.map(k => (k * Math.sign(w[1])) / (2 * area)),
+        most = area * per;
+      for (let i = 0; i < most; i++) {
+        if (i + 1 > most && r() > most - i) break;
+        let s = r(),
+          t = r();
+        if (s + t > 1) [s, t] = [1 - s, 1 - t];
+        const p = a.map((k, j) => k + u[j] * s + v[j] * t),
+          e = r() * 6.283,
+          z = 0.14 + 0.2 * r();
+        L.tuft(p, n, z, e);
+      }
+    }
+  return L.I.length ? L.geometry() : null;
+}
 export function leafMat(stage, a = 0x14250f, b = 0x567a30) {
   return stage.mat(
     G.treeV,

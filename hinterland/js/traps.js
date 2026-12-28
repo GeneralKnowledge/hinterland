@@ -14,6 +14,7 @@ import { WORKS } from 'base/works.js';
 import { bearing } from 'base/world.js';
 import { hash, smooth, lerp } from 'base/random.js';
 import { mere, fen, brook } from 'weald/js/shire.js';
+import { downstream, middle } from './downstream.js';
 import { KINDS, BASKET, feeds, named, count as heads } from './life/fish.js';
 import { LAKE } from './lands.js';
 import { sample, water, out } from './map.js';
@@ -532,21 +533,12 @@ export class Traps {
     };
   }
   #across(x, z) {
-    const b = brook(x, z);
-    if (!(b.d < 7) || b.w < 0.8 || !this.pool(b.x, b.z)?.runs) return 'It has to stand in a brook.';
+    const b = middle(x, z);
+    if (!(brook(x, z).d < 7) || b.w < 0.8 || !this.pool(b.x, b.z)?.runs) return 'It has to stand in a brook.';
+    if (b.fall > 0.3) return 'The water comes down too hard here. Just above the fall is better.';
     const at = { x: b.x, z: b.z };
     if (this.#why('weir', at.x, at.z)) return 'There is one here already.';
-    // which way the brook goes there: along it, and downhill
-    let yaw = 0,
-      best = 1e9;
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * 6.283,
-        q = brook(at.x + Math.sin(a) * 4, at.z + Math.cos(a) * 4);
-      if (q.d + 3 * q.level < best) {
-        best = q.d + 3 * q.level;
-        yaw = a;
-      }
-    }
+    const yaw = downstream(at.x, at.z);
     const y = water(at.x, at.z),
       deep = y - sample(at.x, at.z);
     if (deep > 1.5) return 'It is too deep here.';

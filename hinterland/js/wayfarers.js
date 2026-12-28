@@ -99,7 +99,7 @@ export class Wayfarers extends Part {
     this.people = new People(stage, this.homes, { up: this.up, clear: () => true }, { day, max: 64 });
     this.people.more = (add, now) => this.#show(add, now);
     this.people.friend = o => !!o.net?.gang && this.friendly(o.net.gang);
-    this.works = new Works(this.homes, () => g.ledger, g.sample);
+    this.works = new Works(this.homes, () => g.ledger, g.sample, g.sound);
     this.works.also = at => this.#standing(at);
   }
   // ---- beginning, saving
@@ -285,6 +285,7 @@ export class Wayfarers extends Part {
       }
       const wide = p.kind === 'host' ? 3 : p.men.length > 5 ? 2 : 1,
         cart = p.kind === 'cart',
+        rig = cart ? {} : null,
         donkey = cart && pulls(p);
       men.forEach((m, i) => {
         const row = Math.floor(i / wide),
@@ -298,9 +299,11 @@ export class Wayfarers extends Part {
           z: w.z - fz * back + fx * out,
           yaw: w.yaw,
           gear: cart && i === 0 ? GEAR.none : this.#dress(m, p).gear,
+          hauls: i === 0 && !donkey ? rig : null, // the hands are on its shafts, where no donkey is between them
         });
       });
-      if (cart) carts.push(cartAt(`road ${p.id}`, w, -0.35 + 0.9 * side, this.up, { donkey }));
+      if (cart)
+        carts.push(Object.assign(rig, cartAt(`road ${p.id}`, w, -0.35 + 0.9 * side, this.up, { donkey })));
     }
     for (const g of trade.s.gangs) {
       // at home, round their fire
@@ -345,8 +348,8 @@ export class Wayfarers extends Part {
       });
     }
     this.#lurkers(put, day);
-    this.g.salvage.figures(add, day);
     this.g.wild?.show(add, day);
+    this.g.salvage.figures(add, day);
     this.onShow?.(add, day);
   }
   // The deep forest, away from any road: people nobody has heard of, who hear somebody coming and are behind the trees by then. Which squares they
@@ -603,6 +606,7 @@ export class Wayfarers extends Part {
     } = this;
     if (!trade) return;
     world.s.hour = day * 24;
+    this.works.update(dt);
     this.watching = this.g.lift() < 400;
     trade.you = { x: st.x, z: st.z, armed: st.sword > 0 };
     trade.advance(day, 160);
@@ -621,7 +625,7 @@ export class Wayfarers extends Part {
     this.homes.update(
       dt,
       day,
-      people.carts.concat(this.carts ?? []),
+      people.carts.concat(this.carts ?? [], this.g.haulage?.carts ?? []),
       (this.fires ?? []).concat(
         this.works.fires(st.x, st.z, 200).map(o => ({ x: o.x, y: o.y ?? this.up(o.x, o.z), z: o.z })),
       ),

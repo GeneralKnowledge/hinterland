@@ -1,6 +1,7 @@
 // The ground as it is drawn: sand with the ruts of ways.js in it, turf and forest floor, and one breaking up into the other at a border.
 import { sandV, FRAG } from 'base/glsl.js';
 import { turfF } from 'base/glsl-green.js';
+import { littered } from 'base/plants.js';
 import { trodden } from 'base/ways.js';
 const change = (s, ...p) => {
   for (const [a, b] of p) {
@@ -19,7 +20,7 @@ const sand = change(trodden().f, ['void main(){', 'void sandy(){'], ['hue=a.w', 
   );
 export const ground = {
   v: sandV,
-  f: `${sand}${turf}
+  f: littered(`${sand}${turf}
 uniform vec2 uPave[2]; // the middles of the cities, as seen from the eye
 // Streets: rings of worn stones about the middle of a city, with sand and earth lying in the joints and in the hollows.
 void paved(){
@@ -34,5 +35,5 @@ void ground(){
   vec2 w=uCamMod+vP.xz;dry=smoothstep(.22,.78,dry+(texture2D(tN,w/8.).x-.5)*.5+(texture2D(tN,w/2.).y-.5)*.35);
   if(dry<=0.){grassy();return;}if(dry>=1.){sandy();return;}
   sandy();vec4 s=gl_FragColor;grassy();gl_FragColor=mix(gl_FragColor,s,dry);
-}`,
+}`),
 };

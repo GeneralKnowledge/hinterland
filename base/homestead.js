@@ -103,7 +103,7 @@ export const TOOLS = {
     stick(b, [0, 0.08, 0.06], [0, 0.1, -0.1], 0.01);
   },
   paddle: b => {
-    round8(b, [0, -0.35, 0], [0, 0.75, 0], 0.017, w);
+    round8(b, [0, -0.27, 0], [0, 0.75, 0], 0.017, w);
     b.block(0, 0.7, 0, 0.13, 0.28, 0.025, w);
   },
   bucket: b => {
@@ -325,7 +325,7 @@ export function jetty(b, k, { g, shore, level, long = 8.5 }) {
       yaw: 0.04 * (hash(i, 3, 1926) - 0.5),
       seed: hash(i, 4, 1926),
     });
-  if (!m) return { y: y + 0.05, z0, end: z0 }; // prettier-ignore
+  if (!m) return { y: y + 0.05, z0, end: z0 };
   for (const e of [-0.52, 0.52]) round8(b, [e, y - 0.07, z0 + 0.1], [e, y - 0.07, end], 0.075);
   for (let z = z0; z > end - 0.3; z -= 2.05)
     for (const e of [-1, 1]) {

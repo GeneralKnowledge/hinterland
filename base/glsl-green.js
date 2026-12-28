@@ -7,7 +7,7 @@ uniform vec4 uBreeze; // which way, how strong, how far it has blown
 float gustAt(vec2 w){return textureLod(tN,(w-uBreeze.xy*uBreeze.w)/97.,0.).x*.7+textureLod(tN,(w-uBreeze.xy*uBreeze.w*1.35)/31.,0.).y*.5;}
 `;
 // Light on a leaf: it is thin, so half of what falls on the far side comes through, greener.
-const LEAF = /* glsl */ `
+export const LEAF = /* glsl */ `
 vec3 leafLight(vec3 alb,vec3 n,vec3 V,float sun,float ao,float thin){
   vec3 L=uLight;float nl=dot(n,L),wrap=sat((nl+.35)/1.35),back=sat(-nl*.8+.25)*thin;
   float through=pow(sat(dot(-V,L)),5.)*thin;

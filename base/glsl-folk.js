@@ -124,8 +124,19 @@ void rot(inout vec3 p,inout vec3 n,vec2 at,float a){float c=cos(a),s=sin(a);p.yz
 uniform highp sampler2D tPose;attribute vec3 aTwo; // the parts that carry this point, and how much the second does
 void part(float b,int row,vec3 p,vec3 n,out vec3 P,out vec3 N){int c=int(b+.5)*2;vec4 q=texelFetch(tPose,ivec2(c,row),0);P=p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p)+texelFetch(tPose,ivec2(c+1,row),0).xyz;N=n+2.*cross(q.xyz,cross(q.xyz,n)+q.w*n);}
 bool pose(out vec3 P,out vec3 N){
-  float b=aSkin.x,wear=floor((aDo.z+1.)/16.),g=aDo.z-wear*16.;if(b>9.5&&b<19.5&&abs(b-10.-g)>.5)return false;if(b>19.5&&mod(floor(wear/exp2(b-20.)),2.)<.5)return false;
-  vec3 p=position,n=normal,q,m;if(b>8.5&&b<9.5&&abs(aWho.z-1.)>.5&&aSkin.y>4.5&&aSkin.y<5.5)p=mix(p,vec3(0.,1.62,.01),.12);
+  float b=aSkin.x,wear=floor((aDo.z+1.)/16.),g=aDo.z-wear*16.,look=fract(aDo.w*57.31);if(b>9.5&&b<19.5&&abs(b-10.-g)>.5)return false;
+  bool cowl=aWho.z>.5&&aWho.z<1.5||aWho.z>3.5;
+  if(b>39.5){ // what somebody has one kind of
+    if(b<42.5){if(mod(wear,2.)>.5||abs(b-(cowl||look>.52&&look<.86?41.:look<.52?40.:42.))>.5)return false;} // no hair under a helmet
+    else if(b<44.5){float q=fract(aDo.w*131.7);if(aAt.w<.9||aWho.z>1.5&&aWho.z<3.5||!cowl&&look>.52&&look<.86||abs(b-(q<.36?43.:q<.58?44.:0.))>.5)return false;}
+    else if((b>45.5)!=(g>-.5&&g<1.5||g>3.5))return false;
+  }else if(b>19.5&&mod(floor(wear/exp2(b-20.)),2.)<.5)return false;
+  vec3 p=position,n=normal,q,m;
+  #ifndef TABLE
+  if(b>8.5&&b<9.5&&p.y>1.53||b>39.5&&b<44.5){ // nobody's face is quite like another's
+    vec3 c=p-vec3(0.,1.655,-.012);float j=fract(aDo.w*17.3)-.5,w=fract(aDo.w*29.7)-.5,t=fract(aDo.w*41.9)-.5,s=smoothstep(.0,-.09,c.y);
+    c.x*=1.+.08*w+s*(.22*j-.05);c.y*=1.+.09*t;c.z-=smoothstep(.088,.108,-c.z)*(.5+w)*.007;if(b>40.5&&b<41.5&&cowl)c=c*vec3(1.1,1.06,1.1)+vec3(0.,0.,.006);p=c+vec3(0.,1.655,-.012);}
+  #endif
   #ifdef TABLE
   int row=int(aHow.y+.5);
   #else
@@ -157,7 +168,12 @@ bool pose(out vec3 P,out vec3 N){
 export const crowdV =
   POSE +
   /* glsl */ `
-void main(){vec3 P,N;if(!pose(P,N)){gl_Position=vec4(0.,0.,2.,1.);return;}vP=P;vN=N;vF=vec4(aSkin.zw,aWho.y,aDo.w);vM=vec4(aSkin.y,aWho.x,aWho.z,0.);gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
+#if defined(MOVES)&&!defined(TABLE)
+#define HOOD (aSkin.x>40.5&&aSkin.x<41.5?1.:0.) // that hair is a hood, for those who wear one
+#else
+#define HOOD 1.
+#endif
+void main(){vec3 P,N;if(!pose(P,N)){gl_Position=vec4(0.,0.,2.,1.);return;}vP=P;vN=N;vF=vec4(aSkin.zw,aWho.y,aDo.w);vM=vec4(aSkin.y,aWho.x,aWho.z,HOOD);gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
 export const crowdF = /* glsl */ `
 ${FRAG}
 ${LIT}
@@ -165,14 +181,15 @@ ${HAND}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FOLKS];
 void main(){
   float d=length(vP),id=vM.x,tone=vF.z;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec4 n1=texture2D(tN,vF.xy*1.4+vF.w*7.),n2=texture2D(tN,vF.xy*6.+vF.w);
-  vec3 folk=uFolk[int(vM.y+.5)],alb=id<.5?mix(folk,vec3(.30,.25,.18),.15+.35*fract(tone*7.3)):id<1.5?mix(vec3(.12,.095,.07),vec3(.26,.21,.15),fract(tone*3.7)):id<2.5?mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1)):id<3.5?vec3(.085,.058,.042):id<4.5?mix(vec3(.22,.165,.10),vec3(.30,.24,.15),n1.x):vM.z>.5?folk*.8:mix(vec3(.05,.035,.025),vec3(.20,.13,.07),fract(tone*9.1));
-  float kind=vM.z,glint=0.;if(id>5.5)alb=vec3(.16,.155,.15);
+  vec3 folk=uFolk[int(vM.y+.5)],alb=id<.5?mix(folk,vec3(.30,.25,.18),.15+.35*fract(tone*7.3)):id<1.5?mix(vec3(.12,.095,.07),vec3(.26,.21,.15),fract(tone*3.7)):id<2.5?mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1)):id<3.5?vec3(.085,.058,.042):id<4.5?mix(vec3(.22,.165,.10),vec3(.30,.24,.15),n1.x):vM.z>.5&&vM.w>.5?folk*.8:mix(vec3(.05,.035,.025),vec3(.20,.13,.07),fract(tone*9.1));
+  if(id>6.5)alb=id<7.5?vec3(.42,.39,.34):id<8.5?mix(vec3(.05,.032,.02),vec3(.09,.12,.13),step(.72,fract(tone*13.7))):mix(mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1)),vec3(.21,.06,.05),.5);
+  float kind=vM.z,glint=0.;if(id>5.5&&id<6.5)alb=vec3(.16,.155,.15);
   if(kind>1.5&&kind<2.5){ // a machine: worn plate, joints of dark iron, a light behind the face
     if(id<.5&&vL.y>.95||id>.5&&id<3.5){alb=mix(vec3(.20,.195,.185),vec3(.26,.13,.065),smoothstep(.35,.75,n1.x+.25*fract(tone*5.)));alb*=.45+.55*smoothstep(.0,.08,abs(fract(vF.y*6.)-.5));glint=.6;}
-    if(id>1.5&&id<2.5&&vL.y>1.3){float a=abs(vF.x-.75);if(a<.12&&abs(vF.y-1.66)<.018){gl_FragColor=vec4(film(air(vec3(1.,.55,.15)*.8,vP)),1.);return;}}}
+    if(id>1.5&&id<2.5&&vL.y>1.3){if(vL.z<-.055&&abs(vL.x)<.06&&abs(vL.y-1.665)<.018){gl_FragColor=vec4(film(air(vec3(1.,.55,.15)*.8,vP)),1.);return;}}}
   if(kind>3.5&&(id<1.5||id>2.5&&id<3.5&&vL.y>.6||id>4.5&&id<5.5)){alb=folk*(.88+.24*fract(tone*7.3));if(id<.5&&abs(vL.x)<.155&&vL.y>1.&&vL.y<1.45){float s=handSign(vec2(vL.x,vL.y-1.235)/.155);alb=mix(alb,vec3(.55,.50,.36),1.-smoothstep(-.04,.04,s));}} // everybody in the one colour, with the open hand on it
   if(kind>2.5&&kind<3.5){alb=id<.5?mix(vec3(.42,.38,.31),folk,.25):id>1.5&&id<2.5&&vL.y>1.3?vec3(.36,.24,.08):alb;if(id>1.5&&id<2.5)glint=1.;} // the old ones, in pale robes, with faces of gilded metal
-  if(id>5.5)glint=.8;alb*=(.72+.56*n1.x)*(.88+.24*n2.x);float hem=smoothstep(.6,0.,vL.y);alb=mix(alb,vec3(.13,.10,.065),hem*.45*step(id,3.5));
+  if(id>5.5&&id<6.5)glint=.8;alb*=(.72+.56*n1.x)*(.88+.24*n2.x);float hem=smoothstep(.6,0.,vL.y);alb=mix(alb,vec3(.13,.10,.065),hem*.45*step(id,3.5));
   vec3 c=lit(alb,n,normalize(vN),vP,step(id,.5));if(glint>0.){vec3 h=normalize(uLight+V);c+=uLightCol*pow(sat(dot(n,h)),26.)*glint*.16*softSand(vP.xz,vP.y+uCam.y)+skyAt(reflect(-V,n))*glint*.07;}c*=.72+.28*smoothstep(0.,.9,vL.y);gl_FragColor=vec4(film(air(c,vP)),1.);
 }`;
 export const crowdShadeV =

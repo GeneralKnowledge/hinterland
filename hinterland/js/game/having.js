@@ -2,6 +2,7 @@
 import { ARMS, AXE } from 'base/arms.js';
 import { WEAR } from 'base/crowd.js';
 import { Leaf } from 'base/leaf.js';
+import { CROPS, named as goods } from 'base/garden.js';
 import { CLOTHES, SHOPS, SHELF, arm, disarm, dress, strip, looks, worth } from '../wares.js';
 
 const shopped = i => [...SHELF.keys()].find(o => o.i === i);
@@ -123,6 +124,9 @@ export function having(g) {
       );
     l.push({ head: 'What they would take from you' });
     if (bag.food) sell(`Sell all your food, ${bag.food} coin`, bag.food, () => (bag.food = 0));
+    for (const [c, n] of Object.entries(bag.goods ?? {}))
+      if (n > 0 && CROPS[c])
+        sell(`Sell ${goods(c, n)}, ${Math.max(1, Math.floor(n * CROPS[c].coin))} coin`, Math.max(1, Math.floor(n * CROPS[c].coin)), () => delete bag.goods[c]); // prettier-ignore
     if (bag.wood) sell(`Sell all your wood, ${bag.wood} coin`, bag.wood, () => (bag.wood = 0));
     for (const i of st.arms)
       if (i !== AXE && worth(i) && (!shelf || shelf.coin() >= worth(i)))

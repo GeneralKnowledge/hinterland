@@ -48,6 +48,12 @@ export function told(e, name, when) {
       return up(`${by} let ${e.name} keep a cabin.`);
     case 'left':
       return up(`${e.name} moved on.`);
+    case 'new homestead':
+      return up(`${e.name} began a homestead beside ${name(e.to)}.`);
+    case 'became a hamlet':
+      return up(`${name(e.to)} has grown to five houses, and people call it ${e.name}.`);
+    case 'stole crops':
+      return up(`${by} took ${e.what} from the garden of ${e.name}.`);
     case 'settled land':
       return up(`${e.name} began to farm new land.`);
     case 'claimed':

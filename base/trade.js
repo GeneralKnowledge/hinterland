@@ -4,7 +4,8 @@
 // Nothing here is a story. There are only these rules, the same for a gang and for whoever is playing ('you'); what comes of them is
 // whatever comes of them. It knows nothing of drawing, needs nobody watching, and everything it remembers is plain data in `s`.
 //
-// set: { sides: { id: { name, seat: a node } }, nodes: [{ id, name, kind: 'farm'|'town'|'city', x, z, side, craft: 'wood'|'iron', to: the node it sells to }],
+// set: { sides: { id: { name, seat: a node } }, nodes: [{ id, name, kind: 'farm'|'town'|'city', x, z, side, craft: 'wood'|'iron', to: the node it sells to; for a farm also
+//     folk: how many live there at first, room: how many can, hands: how many it takes for a whole harvest }],
 //   roads: [{ a, b, way: [[x, z], ...], king }] a and b nodes or crossings, lairs: [[x, z], ...] where a gang could hide, solid: [[x, z, r], ...] what is walked round,
 //   names: [first parts, last parts], jobs: true if people of the towns should see to their own troubles (jobs.js),
 //   works: true if the cities have a tavern, a smithy and a stable that are run (workshops.js) }
@@ -91,7 +92,7 @@ export class Trade {
       hunger: 0,
       out: 0,
       missed: null,
-      folk: n.kind === 'city' ? 1000 : n.kind === 'town' ? 38 : 8,
+      folk: n.kind === 'city' ? 1000 : n.kind === 'town' ? 38 : (n.folk ?? 8),
       loyal: 0.6,
       trader: null,
       wary: 0,
@@ -1211,6 +1212,7 @@ export class Trade {
         return p;
       };
     if (n.kind === 'farm') {
+      const T0 = s.nodes[n.to];
       if (N.folk < 2) {
         if (N.folk > 0) {
           N.folk = 0;
@@ -1218,23 +1220,38 @@ export class Trade {
           K.food = 0;
           this.note('left empty', n, { to: n.id, w: 2 });
         }
-        const T = s.nodes[n.to];
         if (
           this.day - N.left > 30 &&
-          T.folk > 30 &&
-          T.hunger < 0.1 &&
+          T0.folk > 30 &&
+          T0.hunger < 0.1 &&
           (side?.fear ?? 0) < 0.35 &&
           this.r('places') < 0.04
         ) {
           N.folk = 4;
-          T.folk -= 4;
-          N.side = T.side;
+          T0.folk -= 4;
+          N.side = T0.side;
           this.note('settled', n, { by: n.to, to: n.id, w: 2 });
         }
         return;
       }
-      K.food = Math.min(60, K.food + [4, 5.4, 7.2, 2][season] * s.sky * Math.min(1.5, N.folk / 8));
-      N.folk += K.food > 4 && N.folk < 13 ? 0.012 : 0;
+      K.food = Math.min(
+        60,
+        K.food + [4, 5.4, 7.2, 2][season] * s.sky * Math.min(1.5, N.folk / (n.hands ?? 8)),
+      );
+      N.folk += K.food > 4 && N.folk < (n.room ?? 13) ? 0.012 : 0;
+      // A full town, and room on the land: a family leaves the one for the other.
+      if (
+        n.room &&
+        N.folk < n.room - 3 &&
+        K.food > 4 &&
+        T0.folk > 36 &&
+        T0.hunger < 0.1 &&
+        (side?.fear ?? 0) < 0.4 &&
+        this.r('homesteads') < 0.025
+      ) {
+        N.folk += 3;
+        T0.folk -= 3;
+      }
       if (N.missed && this.day - N.missed.day < 1.5) N.folk -= 1.6 * this.r('places');
       N.side = s.nodes[n.to].side;
       if (K.food > 14 && !N.out) cart(n.to, { food: Math.min(24, K.food - 2) });

@@ -165,7 +165,7 @@ async function helpers(b, url) {
   }
 }
 
-async function phone(b, url, name, keeps) {
+async function phone(b, url, name, { keeps, then }) {
   const g = await open(b, url + 'blob/', name, {
       viewport: { width: 390, height: 300 },
       hasTouch: true,
@@ -178,6 +178,7 @@ async function phone(b, url, name, keeps) {
         return [s.x, s.z, s.yaw, s.room];
       });
   await p.tap('#go');
+  if (then) await p.tap(then);
   await p.waitForTimeout(500);
   if (!(await p.evaluate(() => game.shell.playing)))
     fault(name, 'phone: tapping the first button does not start it');
@@ -291,7 +292,7 @@ try {
       : [];
     try {
       n = await scenes(b, s.url, g.name);
-      await phone(b, s.url, g.name, g.keeps);
+      await phone(b, s.url, g.name, g);
       if (g.name === 'starter') await helpers(b, s.url);
     } catch (e) {
       fault(g.name, e.message.split('\n')[0]);

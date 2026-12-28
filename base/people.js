@@ -29,6 +29,7 @@ const LOOK = {
   merchant: [0, 0, GEAR.none],
   'keeping watch': [0, 0, GEAR.spear],
   'by the fire': [0, 1, GEAR.none],
+  'at the door': [0.35, 0, GEAR.none],
 };
 export class People {
   // land: { up(x, z) what is underfoot there, posts: [{ world, road, at(i) }] where crossings are kept, clear(x, z) whether one can camp there }. day: seconds in one.
@@ -55,7 +56,8 @@ export class People {
     this.brawls = this.crowd.moves ? new Brawl(this) : null;
   }
   // A place to be, for someone doing something during one stretch of the day.
-  #spot(p, h, doing, k) {
+  // to: which house they have gone to see somebody at; side: of its door, -1 or 1. Comes back as [x, z, whether it is work, what they look at].
+  #spot(p, h, doing, k, { to = 0, side = 0 } = {}) {
     const r = i => hash(p.id, k, 880 + i),
       a = r(1) * 6.283;
     switch (doing) {
@@ -103,10 +105,20 @@ export class People {
       case 'ill': {
         const m =
           h.plots[
-            (p.partner ? Math.min(p.id, p.partner) : p.parents[0] ? Math.min(...p.parents) : p.id) %
+            (p.house ??
+              (p.partner ? Math.min(p.id, p.partner) : p.parents[0] ? Math.min(...p.parents) : p.id)) %
               Math.max(1, Math.min(h.plots.length, h.drawn ?? 3))
           ];
         return [m.x - Math.sin(m.yaw) * (m.d / 2 + 0.3), m.z - Math.cos(m.yaw) * (m.d / 2 + 0.3), 0];
+      }
+      case 'at the door':
+      case 'visiting': {
+        const m = h.plots[to % Math.max(1, Math.min(h.plots.length, h.drawn ?? 3))],
+          b = m.d / 2 + 1.5,
+          c = side * 0.65 || (hash(p.id, 6, 880) - 0.5) * 5,
+          x = m.x - Math.sin(m.yaw) * b,
+          z = m.z - Math.cos(m.yaw) * b;
+        return [x + Math.cos(m.yaw) * c, z - Math.sin(m.yaw) * c, 0, side ? [x, z] : null];
       }
       default:
         return [Math.cos(a) * 9, Math.sin(a) * 9, 0];
@@ -120,11 +132,13 @@ export class People {
       k = Math.floor((day + off) / SLOT),
       t0 = k * SLOT - off,
       fire = q => (q.k === undefined ? q.doing : 'by the fire'),
-      now = fire(world.where(p, t0 + 1e-4)),
-      was = fire(world.where(p, t0 - SLOT * 0.5));
+      at = world.where(p, t0 + 1e-4),
+      from = world.where(p, t0 - SLOT * 0.5),
+      now = fire(at),
+      was = fire(from);
     if (now === 'travelling' || was === 'travelling') return null;
-    const A = this.#spot(p, h, was, k - 1),
-      B = this.#spot(p, h, now, k),
+    const A = this.#spot(p, h, was, k - 1, from),
+      B = this.#spot(p, h, now, k, at),
       dx = B[0] - A[0],
       dz = B[1] - A[1],
       far = Math.hypot(dx, dz),
@@ -162,7 +176,13 @@ export class People {
       }
     }
     const yaw =
-        u < 1 ? Math.atan2(-dx, -dz) : now === 'by the fire' ? Math.atan2(x, z) : hash(p.id, k, 896) * 6.283,
+        u < 1
+          ? Math.atan2(-dx, -dz)
+          : now === 'by the fire'
+            ? Math.atan2(x, z)
+            : B[3]
+              ? Math.atan2(-(B[3][0] - x), -(B[3][1] - z))
+              : hash(p.id, k, 896) * 6.283,
       L = LOOK[now] ?? [0, 0, GEAR.none];
     return {
       x: h.x + x,
@@ -245,7 +265,7 @@ export class People {
       tall,
       folk: p.dye ?? colours(world, p.folk).dye,
       tone: hash(p.id, 3, 897),
-      hood: d.robe ? 4 : KIND[kin] || +(d.hoods || hash(p.id, 4, 897) < 0.3),
+      hood: p.hood ?? (d.robe ? 4 : KIND[kin] || +(d.hoods || hash(p.id, 4, 897) < 0.3)),
       stoop: kin === 'human' ? 0.02 + 0.28 * smooth(52, 74, a) + (p.health < 0.6 ? 0.15 : 0) : 0,
       work: 0,
       sit: 0,
@@ -338,7 +358,7 @@ export class People {
     this.more?.(add, day, seen); // whoever else a game has about, who live in no village
     for (const f of this.fray.values())
       if (f.dies) add(f.world, f.p, { x: f.x, z: f.z, yaw: f.yaw, armed: true, gear: GEAR.spear });
-    this.#fight(list, dt, st, playing);
+    this.#fight(list, dt, st, playing, night);
     this.lying = this.lying.filter(l => day - l.day < 1.2);
     for (const l of this.lying) {
       const d = Math.hypot(l.x - eye.x, l.z - eye.z);
@@ -639,7 +659,8 @@ export class People {
     f.bx = Math.sin(f.yaw) * 0.8;
     f.bz = Math.cos(f.yaw) * 0.8;
   }
-  #fight(list, dt, st, playing) {
+  // friend(o), given by a game: whether that one has a reason of their own not to begin on the traveller.
+  #fight(list, dt, st, playing, night) {
     const at = new Map(list.map(o => [o.id, o])),
       { up } = this.land;
     for (const o of list)
@@ -649,8 +670,12 @@ export class People {
         o.d < 20 &&
         (o.p.job === 'guard' || (o.party && ['raid', 'war', 'patrol', 'band'].includes(o.party.kind))) &&
         (o.world.you(o.p.folk) < -0.45 ||
-          (o.world.def(o.p.folk).wants.apart && o.d < 9 && o.world.you(o.p.folk) < 0.2)) &&
-        !st.out
+          (o.world.def(o.p.folk).wants.apart &&
+            !(night && o.sit) &&
+            o.d < 9 &&
+            o.world.you(o.p.folk) < 0.2)) &&
+        !st.out &&
+        !this.friend?.(o)
       )
         this.rouse(o, 'fight');
     if (this.brawls) return this.brawls.update(list, dt, st);

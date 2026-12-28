@@ -21,6 +21,10 @@ export class Part {
   sound() {
     return null;
   }
+  // Where its water is heard from, as base/nature.js wants its spots; `shore` is still water that laps.
+  spots() {
+    return [];
+  }
   // Days have gone by at once.
   advance() {}
   // It has gone out of sight.

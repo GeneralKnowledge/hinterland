@@ -247,6 +247,10 @@ export class Caves {
   camps() {
     return camps();
   }
+  // That bear as it walks about outside, or nothing: some are late to bed.
+  #abroad({ id }) {
+    return [...(this.wild?.bears.values() ?? [])].find(e => e?.b.id === id)?.b;
+  }
   // Those who are at home, as somebody comes in: a bear in winter, bats by day and all winter.
   #within(c) {
     const { cavern, plan: p } = c,
@@ -255,13 +259,14 @@ export class Caves {
     c.guests = [];
     this.sleeper = null;
     const b = this.winter && this.bear(c);
-    if (b) {
+    if (b && !this.#abroad(b)) {
       const [x, y, z] = p.places.find(q => q.kind === 'den').at,
         [d] = p.doors,
         X = x + 0.45 * Math.sin(d.yaw),
         Z = z + 0.45 * Math.cos(d.yaw),
         f = under.floor(X, y + 0.8, Z) ?? y,
-        on = cavern.put(curled(X, f, Z, d.yaw + 0.5, 1.05 + 0.15 * b.k, c.seed));
+        on = cavern.put(curled(X, f, Z, d.yaw - 0.25, 1.05 + 0.15 * b.k, c.seed));
+      if (b.cubs) on.push(...cavern.put(curled(X - 0.85 * Math.cos(d.yaw), f, Z + 0.85 * Math.sin(d.yaw), d.yaw - 0.9, 0.42, c.seed + 1))); // against her belly
       this.sleeper = { on, x: X, y: f, z: Z };
       c.guests.push(...on);
     }
@@ -310,8 +315,11 @@ export class Caves {
       { st } = g;
     if (!this.wild || !g.shell?.playing || g.lift?.() > 0) return;
     for (const { c } of mouthsNear(st.x, st.z, 11)) {
-      if (this.warned?.has(c) || !this.bear(c)) continue;
-      (this.warned ??= new Set()).add(c);
+      const b = this.bear(c),
+        o = b && this.#abroad(b),
+        key = c.id + this.winter;
+      if (!b || this.warned?.has(key) || (o && Math.hypot(o.x - st.x, o.z - st.z) < 70)) continue; // it can be seen
+      (this.warned ??= new Set()).add(key);
       g.hint(
         this.winter
           ? 'Bones before the hole, and warm air coming out of it. Something large is asleep in there.'

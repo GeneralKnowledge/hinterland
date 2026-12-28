@@ -12,10 +12,11 @@ const RANGE = 900, // one bear at most in a square of this many metres, as in ba
   FUR = 105,
   MUZZLE = 106,
   WING = 107,
+  NOSE = 108,
   far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
   steep = (x, z) => Math.hypot(sample(x + 1.5, z) - sample(x - 1.5, z), sample(x, z + 1.5) - sample(x, z - 1.5)) / 3, // prettier-ignore
   drowned = (x, z) => water(x, z) > sample(x, z) - 0.1;
-export const COLOURS = { [FUR]: [0.12, 0.08, 0.05], [MUZZLE]: [0.2, 0.15, 0.1], [WING]: [0.06, 0.045, 0.035] };
+export const COLOURS = { [FUR]: [0.075, 0.048, 0.03], [MUZZLE]: [0.2, 0.15, 0.1], [NOSE]: [0.012, 0.01, 0.01], [WING]: [0.06, 0.045, 0.035] };
 
 // Where an animal on four legs would rather not go.
 export const rough = (x, z) => drowned(x, z) || steep(x, z) > 0.95;
@@ -45,10 +46,10 @@ export function bears() {
     const at = before(c, 24),
       key = Math.floor(at.x / RANGE) + ',' + Math.floor(at.z / RANGE);
     if (hash(...key.split(',').map(Number), 2230) > 0.6) continue;
-    if (homes.some(h => far(h, at) < 300) || ask.road(at.x, at.z) < 90 || easy(at) < 0.65) continue;
+    if (homes.some(h => far(h, at) < 300) || ask.road(at.x, at.z) < 90 || easy(at) < 0.75) continue;
     const k = hash(c.seed, 1, 2231),
       was = living.get(key);
-    if (!was || k < was.k) living.set(key, { id: 'cave ' + key, c, ...at, k, cubs: hash(c.seed, 2, 2231) < 0.3 ? 1 : 0 }); // prettier-ignore
+    if (!was || k < was.k) living.set(key, { id: 'cave ' + key, c, ...at, k, cubs: hash(c.seed, 2, 2231) < 0.45 ? 1 : 0 }); // prettier-ignore
   }
   return living;
 }
@@ -70,30 +71,38 @@ export function camps() {
     .map(at => [Math.round(at.x), Math.round(at.z)]));
 }
 
-// A bear curled up with its nose under its paw, x, y, z on the ground under its middle, its head towards yaw.
+// A bear curled up with its chin on its paw, x, y, z on the ground under its middle, its face towards yaw.
 export function curled(x, y, z, yaw, size, seed) {
-  const nose = [-0.48, 0.12, -0.14],
+  const both = f => [-1, 1].map(f),
+    head = [-0.08, 0.27, -0.62],
+    nose = [-0.1, 0.17, -0.97],
     parts = [
-      egg([0.1, 0.3, 0.4], [0.44, 0.38, 0.44]), // rump
-      egg([0.28, 0.33, 0], [0.38, 0.4, 0.46]),
-      egg([0.05, 0.36, -0.36], [0.44, 0.4, 0.38]), // shoulders
-      egg([-0.36, 0.2, -0.36], [0.23, 0.21, 0.23]), // head
-      egg([-0.26, 0.4, -0.47], [0.07, 0.08, 0.05]),
-      egg([-0.47, 0.38, -0.25], [0.05, 0.08, 0.07]),
-      egg(nose, [0.1, 0.1, 0.16]),
-      egg([-0.3, 0.1, 0.12], [0.3, 0.11, 0.13]), // a forepaw, and a hind one
-      egg([-0.32, 0.1, 0.36], [0.32, 0.11, 0.14]),
+      egg([0.3, 0.24, 0.3], [0.5, 0.42, 0.46]), // rump
+      egg([-0.22, 0.24, 0.34], [0.46, 0.38, 0.4]),
+      egg([0.42, 0.26, -0.12], [0.38, 0.4, 0.46]), // back
+      egg([0.16, 0.3, -0.3], [0.38, 0.38, 0.34]), // shoulders
+      egg(head, [0.21, 0.19, 0.22]),
+      egg([-0.1, 0.19, -0.82], [0.105, 0.09, 0.17]), // muzzle
+      ...both(s => egg([head[0] + s * 0.17, 0.44, -0.55], [0.075, 0.085, 0.045])),
+      egg([-0.36, 0.06, -0.66], [0.13, 0.1, 0.34]), // a forepaw on each side of the chin, and a hind one
+      egg([0.22, 0.05, -0.74], [0.12, 0.09, 0.28]),
+      egg([-0.56, 0.08, 0.02], [0.17, 0.12, 0.34]),
     ],
     { geometry: g } = all(
       skin({
         seed,
-        cell: 0.075,
-        melt: 0.09,
-        most: 0.1,
+        cell: 0.05,
+        melt: 0.07,
+        most: 0.08,
         floor: 0,
-        rough: (a, b, c) => 0.025 * noise3(a * 9, b * 14, c * 9, seed) + 0.03 * noise3(a * 3, b * 4, c * 3, seed + 1), // prettier-ignore
+        // hair that lies in tufts, long on the back and short on the face
+        rough: (a, b, c) => (c < -0.5 ? 0.3 : 1) * (0.03 * noise3(a * 13, b * 5, c * 13, seed) + 0.018 * noise3(a * 27, b * 9, c * 27, seed + 1)), // prettier-ignore
         parts,
-        mark: p => ({ mat: Math.hypot(...p.map((v, k) => v - nose[k])) < 0.16 ? MUZZLE : FUR }),
+        mark: ([a, b, c]) => {
+          const at = (q, r) => Math.hypot(a - q[0], b - q[1], c - q[2]) < r;
+          if (at(nose, 0.075) || both(s => at([head[0] + s * 0.1, 0.33, -0.79], 0.045)).some(Boolean)) return { mat: NOSE }; // prettier-ignore
+          return { mat: at([-0.1, 0.17, -0.85], 0.17) ? MUZZLE : FUR };
+        },
       }),
     );
   return new Mason(seed).skin(g.scale(size, size, size).rotateY(yaw).translate(x, y, z));

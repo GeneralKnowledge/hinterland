@@ -5,6 +5,9 @@ import { house, cart, STONE, DAUB, WOOD, THATCH, STRAW, GLOW, BURNT, EARTH, IRON
 import { hash } from './random.js';
 import { brewing } from './homestead.js';
 import { fence, crooked, rough, rick } from './handmade.js';
+import { draw as shaped, doorway, hearthAt, DOOR } from './shaped.js';
+import { Doors } from './doors.js';
+import { inside } from './plan.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -76,6 +79,7 @@ export const WORKS = {
     d: 4.4,
     high: 2.65,
     top: 4.25,
+    door: () => ({ x: 0, y: 0.35, z: -2.2, yaw: 0, wide: 1.24, high: 1.95 }),
     draw(b, k, o) {
       const w = 5.4,
         d = 4.4,
@@ -104,6 +108,20 @@ export const WORKS = {
           b.block((q * w) / 2, y, 0, 0.24, t, d + (i % 2 ? 0 : 0.35), { mat: WOOD, tx: 0.8 });
         }
       }
+      if (k > 0.6)
+        for (let i = 0; i < 12; i++)
+          b.block(
+            0,
+            0.24,
+            (i / 11 - 0.5) * (d - 0.66),
+            w - 0.3,
+            0.12 - 0.006 * hash(i, 5, 867),
+            (d - 0.4) / 12,
+            {
+              mat: WOOD,
+              seed: hash(i, 6, 867),
+            },
+          );
       if (k > 0.72) {
         const r = part(k, 0.72, 1),
           ridge = h + 0.35 + 1.55,
@@ -163,6 +181,17 @@ export const WORKS = {
       if (k < 1 && k > 0) logs(b, 0.9, 0, Math.ceil(4 * k));
       if (k >= 1) brewing(b, o.stage ?? 'empty');
     },
+  },
+  // Of any outline: o.plan (shaped.js), o.wood what it takes, o.r how far it reaches.
+  shaped: {
+    name: 'a cabin',
+    wood: 12,
+    room: 5,
+    door(o, h) {
+      const d = doorway(o.plan, h);
+      return { ...d, wide: DOOR.wide, high: DOOR.high };
+    },
+    draw: shaped,
   },
   farm: {
     name: 'a farm',
@@ -478,10 +507,18 @@ export const WORKS = {
     },
   },
 };
+// How much room one of them takes, and how much wood, whatever its kind.
+export const roomOf = o => o.r ?? WORKS[o.kind].room,
+  woodOf = o => o.wood ?? WORKS[o.kind].wood;
 export class Works {
   // homes: Homes, whose materials and list of drawn things are used. ground(x, z): how high the ground is.
-  constructor(homes, ledger, ground) {
-    Object.assign(this, { homes, ledger, ground, near: [], sigs: new Map(), wait: 0 });
+  constructor(homes, ledger, ground, sound) {
+    Object.assign(this, { homes, ledger, ground, near: [], sigs: new Map(), hearths: new Map(), wait: 0 });
+    homes.also = () => this.#smoke();
+    this.doors = new Doors(homes, {
+      sound,
+      onTurn: d => d.o && ((d.o.open = !!d.to), this.ledger().touch()),
+    });
   }
   tend(dt, at, day, all) {
     if ((this.wait -= dt) > 0 && !all) return;
@@ -494,16 +531,18 @@ export class Works {
     );
     let left = all ? 99 : 1;
     for (const o of this.near) {
+      if (o.warm && o.warm < day) delete o.warm;
       const id = 'work' + o.id;
       keep.add(id);
       const sig = [
-        Math.round(o.done * 20),
+        Math.round(o.done * (o.wood ?? 20)),
         o.load ? Object.values(o.load).reduce((a, v) => a + v, 0) | 0 : 0,
         Math.ceil((o.hoard ?? 0) / 3),
         o.lives?.length ? 1 : 0,
         o.lit === false ? 0 : 1,
         o.long,
         o.stage,
+        o.warm ? 1 : 0,
       ].join();
       if (this.sigs.get(id) === sig || left <= 0) continue;
       left--;
@@ -513,6 +552,8 @@ export class Works {
     for (const id of [...this.sigs.keys()])
       if (!keep.has(id)) {
         homes.drop(id);
+        this.doors.drop(id);
+        this.hearths.delete(id);
         this.sigs.delete(id);
       }
     for (const id in book.s.made) {
@@ -533,15 +574,72 @@ export class Works {
       b = new Mason(hash(Math.round(o.x), Math.round(o.z), 864)),
       k = WORKS[o.kind];
     const seed = hash(Math.round(o.x), Math.round(o.z), 867),
-      draw = q => k.draw(q, o.done, o, (x, z) => this.ground(o.x + x * c + z * s, o.z - x * s + z * c) - y);
-    if (k.top) crooked(b, { seed, years: 0.4, means: 0.4, W: k.w, D: k.d, H: k.high, top: k.top }, draw);
-    else rough(b, seed, draw);
+      h = (x, z) => this.ground(o.x + x * c + z * s, o.z - x * s + z * c) - y,
+      draw = q => k.draw(q, o.done, o, h),
+      { green } =
+        (k.top
+          ? crooked(b, { seed, years: 0.4, means: 0.4, W: k.w, D: k.d, H: k.high, top: k.top }, draw)
+          : rough(b, seed, draw)) ?? {},
+      e = o.plan && o.done >= 1 && hearthAt(o.plan, h);
+    if (e)
+      this.hearths.set(id, {
+        o,
+        x: o.x + e.fire[0],
+        y: y + e.base + 0.25,
+        z: o.z + e.fire[1],
+        top: y + e.top + 0.1,
+      });
+    else this.hearths.delete(id);
     this.homes.thing(id, { x: o.x, y, z: o.z, yaw: o.yaw }, b, {
-      reach: Math.max(k.room + 2, (o.long ?? 0) / 2 + 3),
+      green,
+      reach: Math.max(roomOf(o) + 2, (o.long ?? 0) / 2 + 3),
     });
+    if (!k.door || o.done < 1) return this.doors.drop(id);
+    const d = k.door(o, h);
+    this.doors.set(id, {
+      ...d,
+      x: o.x + d.x * c + d.z * s,
+      y: y + d.y,
+      z: o.z - d.x * s + d.z * c,
+      yaw: o.yaw + d.yaw,
+      open: +!!o.open,
+    }).o = o;
   }
-  // Fires that burn within r of a place.
+  // Every frame, for whatever moves.
+  update(dt) {
+    this.doors.update(dt);
+  }
+  // Fires that burn within r of a place, in the open, or on a hearth in the same room: walls keep that light in.
   fires(x, z, r) {
-    return this.near.filter(o => o.kind === 'fire' && o.lit !== false && Math.hypot(o.x - x, o.z - z) < r);
+    const near = o => Math.hypot(o.x - x, o.z - z) < r;
+    return this.near
+      .filter(o => o.kind === 'fire' && o.lit !== false && near(o))
+      .concat(
+        [...this.hearths.values()].filter(
+          e => e.o.warm && near(e) && inside(e.o.plan.pts, x - e.o.x, z - e.o.z),
+        ),
+      );
+  }
+  // Out of the chimneys under which something burns.
+  #smoke() {
+    const { stage, puffs } = this.homes,
+      t = stage.U.uTime.value,
+      w = stage.U.uBreeze?.value,
+      l = [...this.hearths.values()].filter(e => e.o.warm);
+    for (const p of puffs) {
+      const e = l[Math.floor(p.i / 6)];
+      if (!e) {
+        p.thick = 0;
+        p.y = -999;
+        continue;
+      }
+      const u = (t * 0.05 + (p.i % 6) / 6) % 1;
+      p.x = e.x + (w?.x ?? 1) * 7 * u * u + 0.35 * Math.sin(p.i * 2 + u * 5);
+      p.z = e.z + (w?.y ?? 0.4) * 7 * u * u;
+      p.y = e.top + u * 9;
+      p.w = 0.3 + u * 2.6;
+      p.h = 0.4 + u * 2.2;
+      p.thick = 0.5 * Math.min(1, u * 9) * (1 - u);
+    }
   }
 }

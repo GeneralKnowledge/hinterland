@@ -1,0 +1,403 @@
+// Can somebody draw a cabin with a thumb, build it, live in it and find it again? node hinterland/tools/cabins.mjs [draw] [slope [triangle] [bent] [long] [round]] [plain]
+// draw: on a phone held upright, a stroke round some trees in the wood, a corner pulled, the door put in, built, walked into, shut, slept in, saved.
+// slope: other shapes on falling ground. plain: the cabin of one size, with its door and floor. LOOK=folder keeps pictures.
+import path from 'node:path';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import { serve, browser } from '../../base/tools/browser.mjs';
+const { devices } = createRequire(import.meta.url)('playwright'),
+  only = process.argv.slice(2),
+  { LOOK } = process.env,
+  s = await serve(path.resolve(import.meta.dirname, '../..')),
+  b = await browser();
+if (LOOK) fs.mkdirSync(LOOK, { recursive: true });
+const say = (ok, what) => {
+  console.log(`${ok ? 'fine ' : 'FAULT'} ${what}`);
+  if (!ok) process.exitCode = 1;
+};
+async function open(ctx) {
+  const p = await (await b.newContext(ctx)).newPage();
+  p.on('pageerror', e => say(false, e.stack));
+  p.on('console', m => m.type() === 'error' && say(false, m.text()));
+  await p.addInitScript(() => {
+    window.BASE_TEST = true;
+    window.BASE_DETAIL = 64;
+    window.run = n => {
+      for (let i = 0; i < n; i++) game.update(1 / 30);
+      game.roads.works.tend(1, game.st, game.date(), true);
+    };
+    window.hand = like => game.craft.hands(game.st, game.facing()).find(h => like.test(h.label));
+    // Walks straight on for so many seconds, and says how far that went.
+    window.go = (yaw, t) => {
+      const { st } = game,
+        a = [st.x, st.z];
+      st.yaw = game.one.yaw = yaw;
+      for (let i = 0; i < t * 30; i++) {
+        game.walk(1 / 30, { x: 0, z: -1, jog: false });
+        game.update(1 / 30);
+      }
+      return Math.hypot(st.x - a[0], st.z - a[1]);
+    };
+    window.put = (x, z, yaw = 0) => game.set({ x, z, y: undefined, yaw, pitch: 0 });
+    window.build = () => {
+      const { st, craft } = game,
+        t = st.T;
+      let n = 0;
+      if (window.O) put(O.x, O.z);
+      run(2);
+      st.bag.wood = 200;
+      for (let h; (h = hand(/^Work on/)) && n < 60; n++) {
+        h.act();
+        run(1);
+      }
+      run(30);
+      return {
+        n,
+        wood: 200 - st.bag.wood,
+        hours: (st.T - t) * 24,
+        left: craft.hands(st, 0).map(h => h.label),
+      };
+    };
+  });
+  await p.goto(s.url + 'hinterland/index.html');
+  await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
+    timeout: 200000,
+  });
+  await p.evaluate(() => {
+    game.shell.play();
+    game.weather.next = 1e9;
+  });
+  return p;
+}
+const look = async (p, name, cam) => {
+  if (!LOOK) return;
+  if (cam !== null)
+    await p.evaluate(cam => {
+      const { eye } = game;
+      if (cam) {
+        // from somewhere else than where the traveller is
+        game.update(0.001);
+        const y = Math.max(cam.y, game.sample(cam.x, cam.z) + 0.5);
+        Object.assign(eye, { x: cam.x, y, z: cam.z, yaw: cam.yaw, pitch: cam.pitch ?? 0, roll: 0 });
+        for (let i = 0; i < 2; i++) game.draw(true);
+      } else {
+        game.update(0.001);
+        game.draw(true);
+      }
+    }, cam);
+  await p.screenshot({ path: path.join(LOOK, name + '.png') });
+};
+// A place in the wood with a few trees standing round a gap, or on a slope between so and so many metres.
+const place = (p, want) =>
+  p.evaluate(want => {
+    const { grove, sample, water, craft } = game,
+      seen = { x: 1e9, z: 0 };
+    for (let k = 0; k < 4000; k++) {
+      const a = k * 2.4,
+        r = 5 * Math.sqrt(k),
+        x = want.x + Math.cos(a) * r,
+        z = want.z + Math.sin(a) * r;
+      const sq = [[-4, -3], [4, -3], [4, 3], [-4, 3]].map(q => [x + q[0], z + q[1]]), // prettier-ignore
+        hs = sq.map(q => sample(...q)),
+        fall = Math.max(...hs) - Math.min(...hs);
+      if (water(x, z) > sample(x, z) - 1 || fall < want.fall[0] || fall > want.fall[1]) continue;
+      if (Math.hypot(x - seen.x, z - seen.z) > 120) put((seen.x = x), (seen.z = z));
+      const l = grove.around(x, z, 9).map(t => t.d);
+      if (want.trees ? grove.around(x, z, 3).length || l.length < 3 || l.length > 7 : l.length) continue;
+      put(x, z);
+      run(5);
+      if (want.trees) return { x, z };
+      if (!craft.judge({ pts: sq, trees: [0, 0, 0, 0], door: { i: 0, t: 4 } }).why) return { x, z };
+    }
+    return null;
+  }, want);
+async function draw() {
+  const p = await open({ ...devices['iPhone 13'], deviceScaleFactor: 1 }),
+    at = await place(p, { x: -2500, z: 3600, trees: true, fall: [0, 1.6] });
+  say(!!at, `a gap between trees ${JSON.stringify(at)}`);
+  await p.evaluate(() => (game.st.T = Math.floor(game.st.T) + 1.25));
+  await p.evaluate(() => game.jumped());
+  await look(p, 'before');
+  await p.evaluate(() => game.shell.aside(game.plans));
+  await look(p, 'page', null);
+  await p.click('button:text-is("Draw it")');
+  await look(p, 'sheet', null);
+  // round the trees that stand nearest: their places in the order one passes them
+  const pts = await p.evaluate(() => {
+      const { sketch } = game,
+        r = sketch.paper.getBoundingClientRect(),
+        { x, z } = game.st,
+        near = sketch.wood
+          .filter(t => Math.hypot(t.x - x, t.z - z) < 9.5)
+          .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))
+          .slice(0, 4),
+        ring = near
+          .map(t => [t.x, t.z])
+          .sort((a, b) => Math.atan2(a[1] - z, a[0] - x) - Math.atan2(b[1] - z, b[0] - x));
+      return ring.map(q => sketch.sheet(q).map((v, i) => (v / sketch.n) * r.width + (i ? r.top : r.left)));
+    }),
+    m = p.mouse;
+  await m.move(...pts[0]);
+  await m.down();
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i],
+      c = pts[(i + 1) % pts.length];
+    for (let k = 1; k <= 12; k++)
+      await m.move(
+        a[0] + ((c[0] - a[0]) * k) / 12 + 3 * Math.sin(k * 2),
+        a[1] + ((c[1] - a[1]) * k) / 12 + 3 * Math.cos(k * 3),
+      );
+  }
+  await look(p, 'stroke', null);
+  await m.up();
+  await look(p, 'drawn', null);
+  const told = () =>
+    p.evaluate(() => ({
+      say: game.sketch.line.textContent,
+      n: game.sketch.pts.length,
+      trees: game.sketch.plan().trees.filter(Boolean).length,
+      off: game.sketch.go.disabled,
+    }));
+  let t = await told();
+  say(t.n === pts.length && t.trees === pts.length, `${t.n} corners, ${t.trees} of them trees: ${t.say}`);
+  if (t.off) return say(false, 'cannot be built');
+  await p.click('button:text-is("Peg it out")');
+  await p.evaluate(() => run(30));
+  await look(p, 'pegs');
+  const o = await p.evaluate(() => {
+    const o = Object.values(game.ledger.s.made).find(o => o.kind === 'shaped');
+    window.O = o;
+    return o;
+  });
+  // half of it
+  await p.evaluate(() => {
+    game.st.bag.wood = Math.round(O.wood * 0.55);
+    for (let h; (h = hand(/^Work on/));) {
+      h.act();
+      run(1);
+    }
+    run(30);
+  });
+  const view = await p.evaluate(() => {
+    const d = game.roads.works.near.find(q => q.id === O.id) && O,
+      [a, c] = [d.plan.pts[d.plan.door.i], d.plan.pts[(d.plan.door.i + 1) % d.plan.pts.length]],
+      L = Math.hypot(c[0] - a[0], c[1] - a[1]),
+      n = [(c[1] - a[1]) / L, -(c[0] - a[0]) / L], // out of the door
+      m = [a[0] + ((c[0] - a[0]) * d.plan.door.t) / L, a[1] + ((c[1] - a[1]) * d.plan.door.t) / L];
+    return { x: O.x + m[0], z: O.z + m[1], n };
+  });
+  const from = (k, side, up, dn = -0.12) => {
+    const yaw = Math.atan2(view.n[0], view.n[1]) + side;
+    return { x: view.x + Math.sin(yaw) * k, z: view.z + Math.cos(yaw) * k, y: 0, up, yaw, pitch: dn };
+  };
+  const stand = async c => p.evaluate(c => ({ ...c, y: game.sample(c.x, c.z) + c.up }), c);
+  await look(p, 'half', await stand(from(10, 0.5, 2.6)));
+  const done = await p.evaluate(() => build());
+  say(
+    !(await p.evaluate(() => O.done < 1)),
+    `built with ${o.wood} wood, ${done.n} more turns, ${done.hours.toFixed(1)} hours; now ${done.left}`,
+  );
+  await look(p, 'done', await stand(from(10, 0.5, 2.6)));
+  await look(p, 'above', await stand(from(13, 0.7, 11, -0.65)));
+  // in by the door, which is shut
+  const inn = await p.evaluate(async ({ x, z, n }) => {
+    const yaw = Math.atan2(n[0], n[1]),
+      out = [],
+      pt = await import('base/plan.js'),
+      is = () => pt.inside(O.plan.pts, game.st.x - O.x, game.st.z - O.z);
+    put(x + n[0] * 1.6, z + n[1] * 1.6, yaw);
+    run(3);
+    go(yaw, 2);
+    out.push(['a shut door keeps one out', !is()]);
+    put(x + n[0] * 1.2, z + n[1] * 1.2, yaw);
+    hand(/^Open the door/)?.act();
+    run(40);
+    go(yaw, 1.6);
+    out.push(['an open one lets one in', is()]);
+    out.push([
+      `stands on the floor, ${(game.st.y - game.sample(game.st.x, game.st.z)).toFixed(2)} m over the ground`,
+      game.st.y >= game.sample(game.st.x, game.st.z) - 0.05,
+    ]);
+    // out through a wall, in eight directions, but for the door
+    hand(/^Shut the door/)?.act();
+    run(40);
+    const [mx, mz] = [game.st.x, game.st.z];
+    let bad = 0;
+    for (let k = 0; k < 8; k++) {
+      Object.assign(game.st, { x: mx, z: mz });
+      go(k * 0.785, 4);
+      if (!is()) bad++;
+    }
+    out.push([`walls hold (${bad} of 8 got through)`, !bad]);
+    Object.assign(game.st, { x: mx, z: mz });
+    const sleep = hand(/^(Sleep|Rest)/);
+    out.push([`can be slept in: ${sleep?.label}`, !!sleep]);
+    // nobody cuts down the corner
+    const c = O.plan.pts.findIndex((_, i) => O.plan.trees[i]),
+      q = O.plan.pts[c],
+      T = { x: O.x + q[0], z: O.z + q[1] },
+      l = Math.hypot(...q);
+    out.push([
+      'its corner trees are not to be cut',
+      !game.craft.felling.before(
+        { x: T.x + (q[0] / l) * 1.2, z: T.z + (q[1] / l) * 1.2 },
+        Math.atan2(q[0], q[1]),
+      ),
+    ]);
+    return out;
+  }, view);
+  for (const [what, ok] of inn) say(ok, what);
+  await p.evaluate(({ x, z, n }) => {
+    put(x - n[0] * 1.2, z - n[1] * 1.2, Math.atan2(n[0], n[1]));
+    game.view(true);
+    run(30);
+  }, view);
+  await look(p, 'inside');
+  await p.evaluate(() => {
+    game.st.yaw += Math.PI;
+    run(30);
+  });
+  await look(p, 'inside-door');
+  // kept
+  const kept = await p.evaluate(() => {
+    const s = JSON.parse(JSON.stringify(game.keepsake?.() ?? game.st.book.made ?? {}));
+    return Object.values(s).find(o => o.kind === 'shaped');
+  });
+  say(
+    kept?.plan.pts.length === t.n && kept.done === 1,
+    `it is in what is saved, ${JSON.stringify(kept ?? {}).length} letters`,
+  );
+  await p.close();
+}
+const SHAPES = {
+  triangle: [[-3.6, 2.4], [0.4, -3.8], [3.6, 2.6]],
+  bent: [[-4.5, -3], [4.5, -3], [4.5, 0.6], [0.4, 0.6], [0.4, 4], [-4.5, 4]],
+  long: [[-6, -2], [5, -3.2], [6.4, 1.2], [-5, 2.6]],
+  round: Array.from({ length: 9 }, (_, i) => [3.4 * Math.cos(i * 0.698), 3.4 * Math.sin(i * 0.698)]),
+}; // prettier-ignore
+const HOW = {
+  triangle: { ends: 'gable' },
+  bent: { ends: 'gable', roof: 'grass', hearth: 'yes' },
+  long: { ends: 'gable', floor: 'earth', hearth: 'yes' },
+  round: { roof: 'grass', hearth: 'yes' },
+};
+async function slope() {
+  const p = await open({ viewport: { width: 1100, height: 640 } });
+  let k = 0;
+  for (const name in SHAPES) {
+    if (only.some(o => o in SHAPES) && !only.includes(name)) {
+      k++;
+      continue;
+    }
+    const at = await place(p, { x: -2500 + 260 * k++, z: 3650, fall: k % 2 ? [0.9, 1.9] : [0, 0.7] });
+    if (!at) {
+      say(false, `no ground for ${name}`);
+      continue;
+    }
+    const r = await p.evaluate(
+      async ({ at, pts, how }) => {
+        const l = (await import('base/plan.js')).tidy(pts).map(q => [at.x + q[0], at.z + q[1]]),
+          plan = { pts: l, trees: l.map(() => 0), door: { i: 0, t: 2.4 }, floor: 'boards', ...how },
+          v = game.craft.judge(plan);
+        if (v.why) return v;
+        put(at.x, at.z);
+        const O = (window.O = game.craft.peg(plan));
+        run(30);
+        const b = build();
+        // the roof covers all of it
+        const e = game.roads.around(O.x, O.z, 1).find(e => e.solids.length > 20 || e.d.x === O.x);
+        put(at.x + 14, at.z + 9);
+        game.st.T = Math.floor(game.st.T) + 1.3;
+        game.jumped();
+        return { ...v, ...b, solids: e?.solids.length };
+      },
+      { at, pts: SHAPES[name], how: HOW[name] },
+    );
+    say(!r.why, `${name}: ${r.why ?? r.line} ${r.n} turns, ${r.hours?.toFixed(1)} hours, ${r.solids} solids`);
+    if (r.why) continue;
+    if (HOW[name].hearth) {
+      const lit = await p.evaluate(() => {
+        const { st, roads } = game,
+          e = [...roads.works.hearths.values()].find(e => e.o.id === O.id),
+          l = Math.hypot(e.x - O.x, e.z - O.z) || 1;
+        put(e.x - ((e.x - O.x) / l) * 1.2, e.z - ((e.z - O.z) / l) * 1.2);
+        st.y = e.y - 0.2;
+        st.bag.wood = 3;
+        const h = hand(/hearth/);
+        h?.act();
+        run(20);
+        return { label: h?.label, wood: st.bag.wood, warm: O.warm > game.date(), smoke: roads.homes.puffs.filter(p => p.thick > 0).length }; // prettier-ignore
+      });
+      say(
+        lit.warm && lit.wood === 2 && lit.smoke > 3,
+        `a fire on the hearth, and smoke: ${JSON.stringify(lit)}`,
+      );
+      if (LOOK) {
+        await p.evaluate(() => {
+          const e = [...game.roads.works.hearths.values()].find(e => e.o.id === O.id);
+          game.view(true);
+          Object.assign(game.st, { yaw: Math.atan2(game.st.x - e.x, game.st.z - e.z), pitch: -0.1 });
+          game.st.x += Math.sin(game.st.yaw) * 1.3;
+          game.st.z += Math.cos(game.st.yaw) * 1.3;
+          run(6);
+        });
+        await look(p, name + '-hearth');
+        await p.evaluate(at => { put(at.x + 14, at.z + 9); run(5); }, at); // prettier-ignore
+      }
+    }
+    const c = await p.evaluate(
+      at => {
+        const h = game.sample;
+        let best = null;
+        for (let a = 0; a < 6.28; a += 0.2) {
+          const x = at.x + Math.sin(a) * 13,
+            z = at.z + Math.cos(a) * 13,
+            v =
+              h(x, z) +
+              (at.a === undefined ? 0 : 2 * Math.abs(Math.sin((a - at.a) / 2))) * 9 +
+              3 * game.grove.around(x - Math.sin(a) * 3, z - Math.cos(a) * 3, 4).length;
+          if (!best || v < best.v) best = { v, x, z, yaw: a, y: h(at.x, at.z) + 3.4, pitch: -0.1 };
+        }
+        return best;
+      },
+      { ...at, ...(name === 'bent' && { a: 0.75 }) },
+    );
+    await look(p, name, c);
+  }
+  await p.close();
+}
+async function plain() {
+  const p = await open({ viewport: { width: 1100, height: 640 } }),
+    at = await place(p, { x: -2100, z: 3500, fall: [0, 0.5] });
+  const r = await p.evaluate(at => {
+    put(at.x, at.z);
+    run(3);
+    const q = game.craft.plans().find(l => l.kind === 'cabin');
+    if (q.why) return { why: q.why };
+    const o = (window.O = q.act() ?? Object.values(game.ledger.s.made).find(o => o.kind === 'cabin'));
+    put(o.x + Math.sin(o.yaw) * -3.4, o.z + Math.cos(o.yaw) * -3.4, o.yaw + Math.PI);
+    const b = build();
+    hand(/^Open the door/)?.act();
+    run(40);
+    const far = go(o.yaw + Math.PI, 2);
+    return {
+      ...b,
+      far,
+      off: Math.hypot(game.st.x - o.x, game.st.z - o.z),
+      up: game.st.y - game.sample(game.st.x, game.st.z),
+    };
+  }, at);
+  say(!r.why && r.off < 2.2, `a plain cabin: ${JSON.stringify(r)}`);
+  await p.evaluate(() => {
+    put(O.x + Math.sin(O.yaw + 0.5) * -9, O.z + Math.cos(O.yaw + 0.5) * -9, O.yaw + 0.5 + Math.PI);
+    game.st.T = Math.floor(game.st.T) + 1.3;
+    game.jumped();
+    game.view(true);
+    run(10);
+  });
+  await look(p, 'plain');
+  await p.close();
+}
+for (const [k, f] of Object.entries({ draw, slope, plain })) if (!only.length || only.includes(k)) await f();
+await b.close();
+s.close();

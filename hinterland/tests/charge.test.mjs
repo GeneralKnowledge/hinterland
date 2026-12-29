@@ -50,14 +50,14 @@ test('a good commander beats a hothead, and what goes wrong stays with them', ()
   const r = () => ((k = (k * 16807) % 2147483647) - 1) / 2147483646;
   Object.assign(set.sides[0], { n: 36, lead: 'wise' });
   Object.assign(set.sides[1], { n: 36, lead: 'rash' });
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 7; i++) {
     orders(set, r);
-    const b = fight(set, 11 + i);
+    const b = fight(set, 11 + i, 200);
     won[b.over ?? 2]++;
     remember(set, b);
   }
-  assert.ok(won[0] >= 4, 'won ' + won);
-  assert.equal(set.leads['0wise'].past.length, 5);
+  assert.ok(won[0] >= 5, 'won ' + won);
+  assert.equal(set.leads['0wise'].past.length, 7);
   // somebody who has seen a wall broken twice does not trust it, though everything speaks for it
   const past = [];
   for (let i = 0; i < 4; i++) learns({ past }, { form: 'wall', comes: 'holds', hoped: 0.9 }, -1);

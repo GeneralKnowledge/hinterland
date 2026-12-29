@@ -50,7 +50,7 @@ function moment(m, now, broods) {
   const { danger = 0, hurt = 0, loss = 0, relief = 0, wonder = 0 } = m,
     force = clamp(or([0.75 * danger ** 1.5, 0.7 * hurt, 0.95 * loss, 0.8 * wonder ** 1.5, 0.45 * relief * danger]) * (m.alone ? 1.2 : 1)),
     age = max(0, now - m.day),
-    stays = force ** 3 * (0.35 + 0.6 * broods),
+    stays = force ** 2 * (0.35 + 0.6 * broods),
     half = 6 + 2.2 * YEAR * force ** 2 * (0.5 + broods);
   return force * (stays + (1 - stays) * 2 ** (-age / half));
 } // prettier-ignore

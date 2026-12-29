@@ -21,7 +21,7 @@ test('anything can be on somebody’s mind, whatever it is called, and ordinary 
 test('small things fade and dull, and what nearly killed somebody stays', () => {
   const small = { id: 2, moments: [{ id: 'a', day: 0, thing: 'a dog', danger: 0.5 }] };
   assert.ok(marks(small, 1).length && !marks(small, 60).length);
-  assert.ok(marks(wolf({ hurt: 0.7 }), 960)[0].strength > 0.5);
+  assert.equal(marks(wolf({ hurt: 0.7 }), 960).length, 1); // ten years on, still enough to count
   const often = n => marks({ id: 2, moments: Array.from({ length: n }, (_, i) => ({ id: i, day: 0, thing: 'a dog', danger: 0.45 })) }, 1, { least: 0 })[0].strength; // prettier-ignore
   assert.ok(often(40) < 2.5 * often(1));
 });

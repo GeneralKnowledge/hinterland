@@ -882,9 +882,16 @@ class Lodge extends Places {
       const all = snowed.here.length;
       return w.storm.saved && n % 4 ? `${snowed.called(w.storm.saved.at(-1)[0])} brought ${snowed.called(w.storm.saved.at(-1)[1])} in out of that. There is one who drinks for nothing tonight.` : `There are ${all} of you in here, and I have five beds. Nobody is going anywhere, so be nice.`; // prettier-ignore
     }
-    if ((i === HOST || i === SERVER) && w.snowed && !w.storm && this.city.now - w.snowed.day < 40 && n % 3 === 2) {
-      const { n: all, out, saved } = w.snowed;
-      return saved.length && n % 2 ? `When it snowed ${saved[0][0]} carried ${saved[0][1]} in here like a sack of beans. They come in together now.` : out.length ? `We had ${all} in here when it snowed. ${out[0]} had to go outside for a while.` : `We had ${all} in here when it snowed, and not one of them hit another. I am still thinking about it.`; // prettier-ignore
+    if (
+      (i === HOST || i === SERVER) &&
+      w.snowed &&
+      !w.storm &&
+      this.city.now - w.snowed.day < 40 &&
+      n % 3 === 2
+    ) {
+      const { n: all, out, saved, names } = w.snowed,
+        call = id => snowed.called(id, { facts: { names } });
+      return saved.length && n % 2 ? `When it snowed ${call(saved[0][0])} carried ${call(saved[0][1])} in here like a sack of beans. They come in together now.` : out.length ? `We had ${all} in here when it snowed. ${call(out[0])} had to go outside for a while.` : `We had ${all} in here when it snowed, and not one of them hit another. I am still thinking about it.`; // prettier-ignore
     }
     if (i === HOST)
       return this.barred(true)
@@ -904,10 +911,10 @@ class Lodge extends Places {
     const { snowed } = this.works,
       g = snowed.s && snowed.guest(n);
     if (!g?.in) return null;
-    if (g.bed) return g.drunk > 0.5 ? 'Mmmh. Five more. Put it on the... on the...' : '...';
+    if (g.bed) return g.drunk > 0.5 && k % 3 === 0 ? 'Mmmh. Five more. Put it on the... on the...' : null;
     if (g.out) return 'It is quite pleasant out here. You can tell her I said so.';
     const now = this.city.now,
-      own = snowed.lives.life(g.id).moments.map(m => yarn(m, g.id, id => snowed.called(id, m), now)).filter(Boolean), // prettier-ignore
+      own = snowed.lives.life(g.id).moments.map(m => yarn(m, (id, m) => snowed.called(id, m), now)).filter(Boolean), // prettier-ignore
       is = [
         ...(g.lost > 4 ? [`I have lost ${g.lost} tonight. I had plans for that.`] : g.lost < -4 ? ['I like the snow. I hope it snows until spring.'] : []), // prettier-ignore
         ...(g.drunk > 0.6 ? ['I love everybody in here. Nearly everybody.'] : []),
@@ -936,7 +943,7 @@ class Lodge extends Places {
       this.heardTale = t.day;
       const e = t.news && this.city.trade.ledger.s.deeds.find(d => d.id === t.news),
         k = e && snowed.folk[t.i]?.know.find(k => k[0] === t.news),
-        text = t.m ? yarn(t.m, t.id, id => snowed.called(id, t.m), this.city.now) : k ? this.heard({ e, from: k[1] }) : null; // prettier-ignore
+        text = t.m ? yarn(t.m, (id, m) => snowed.called(id, m), this.city.now) : k ? this.heard({ e, from: k[1] }) : null; // prettier-ignore
       if (text) this.city.onNews(`${snowed.name(t.i)}: “${text[0].toUpperCase() + text.slice(1)}”`, 9);
     }
   }

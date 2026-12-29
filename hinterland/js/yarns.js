@@ -1,6 +1,6 @@
 // What somebody says who tells what has happened to them. Nothing is made up here: who, where, how deep, how near and what for come out of the moment
-// (base/moments.js), and the sentence only holds them together. There is no line for somebody to whom nothing has happened.
-//   yarn(m, id, call, day)   m: a moment, id: whose mouth it comes out of, call(id): what somebody is called, day: today
+// (base/memory.js), and the sentence only holds them together. There is no line for somebody to whom nothing has happened.
+//   yarn(m, call, day)       m: a moment as the one who tells it has it, call(id, m): what somebody is called, day: today
 //   bicker(why, n)           what two say to each other who are about to go at it: [the one, the other]
 import { hash } from 'base/random.js';
 
@@ -9,14 +9,16 @@ const DEEP = [[14, 'over my shoes'], [30, 'halfway to my knees'], [48, 'up to my
   FOR = { cards: 'the cards', cheat: 'the cards', debt: 'money', grudge: 'something old', elbow: 'an elbow', beer: 'nothing at all' }, // prettier-ignore
   GOODS = { food: 'the food', wood: 'the wood', iron: 'the iron', arms: 'the arms', coin: 'the money', goods: 'everything in it' }, // prettier-ignore
   up = s => s[0].toUpperCase() + s.slice(1);
-export function yarn(m, id, call, day) {
-  const one = l => l[Math.floor(hash(m.id, 3, 2131) * l.length)],
+export function yarn({ facts, ...o }, call, day) {
+  if (!facts?.kind) return null;
+  const m = { ...o, ...facts },
+    one = l => l[Math.floor(hash(+String(m.id).replace(/\D/g, ''), 3, 2131) * l.length)],
     ago = Math.floor(day) - Math.floor(m.day),
     when = ago < 1 ? 'tonight' : ago < 3 ? 'the other night' : ago < 24 ? `${ago} days ago` : ago < 96 ? 'earlier this year' : ago < 192 ? 'last winter' : 'years back', // prettier-ignore
     // where they were: beside some place, or only so far from here
     by = m.place ? `near ${m.place}` : m.far ? (m.far > 350 ? 'a long way down the road' : 'not three hundred steps from this door') : 'out there', // prettier-ignore
-    mine = m.who === id,
-    they = call(mine ? m.to : m.who, m);
+    mine = m.by === undefined, // else it was done to them
+    they = call(mine ? m.to : m.by, { facts });
   switch (m.kind) {
     case 'snow':
       return one([
@@ -51,15 +53,15 @@ export function yarn(m, id, call, day) {
     case 'fight':
       return mine
         ? one([
-            `${they} and I went at it ${when}, about ${FOR[m.thing] ?? 'the dice'}. I am still standing, as you see.`, // prettier-ignore
+            `${they} and I went at it ${when}, about ${FOR[m.why] ?? 'the dice'}. I am still standing, as you see.`, // prettier-ignore
             `Ask ${they} how it was ${when}. No, do not. I hit harder than I meant to.`,
           ])
         : one([
-            `This tooth? ${they}, ${when}. It was about ${FOR[m.thing] ?? 'the dice'}. I had it coming, or half of it.`, // prettier-ignore
+            `This tooth? ${they}, ${when}. It was about ${FOR[m.why] ?? 'the dice'}. I had it coming, or half of it.`, // prettier-ignore
             `${they} knocked me down in here ${when}. I have not forgotten where I put it.`,
           ]);
     case 'quarrel':
-      return `${they} and I had words ${when}, about ${FOR[m.thing] ?? 'nothing'}. They were mostly the same word.`;
+      return `${they} and I had words ${when}, about ${FOR[m.why] ?? 'nothing'}. They were mostly the same word.`;
     case 'thrown out':
       return mine
         ? `I put ${they} out into the snow ${when}. It cools them.`

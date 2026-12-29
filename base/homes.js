@@ -182,10 +182,12 @@ export function layOut(h, road, most, homes) {
   h.plots = homes ? homes.map(p => ({ ...p })) : plots(h, road, most);
   h.yaw = 0;
   const turned = 6.283 * hash(Math.round(h.x), Math.round(h.z), 821);
-  const free = (r0, r, k) => {
+  // each on a side of its own and as near as it happened to suit them, so that no two greens are the same one turned round
+  const own = k => hash(Math.round(h.x) + k, Math.round(h.z), 824);
+  const free = (h.free = (r0, r, k) => {
     for (let i = 0; i < 90; i++) {
-      const a = i * 2.399 + k + turned,
-        q = r0 + i * 0.12,
+      const a = i * 2.399 + 6.283 * own(k),
+        q = r0 * (0.9 + 0.5 * own(k + 20)) + i * 0.12,
         x = Math.cos(a) * q,
         z = Math.sin(a) * q;
       if (
@@ -197,12 +199,13 @@ export function layOut(h, road, most, homes) {
         return ((h.spots ??= []).push({ x, z, r }), { x, z });
     }
     return { x: 20, z: 20 };
-  };
+  });
   h.store = free(11, 3, 1);
   h.pile = free(12, 2.6, 3);
   h.dig = free(20, 3.5, 5);
   h.graves = free(33, 6, 2);
-  h.pole = { x: 3.6 * Math.cos(turned), z: 3.6 * Math.sin(turned) };
+  const pole = 3 + 2.2 * own(9);
+  h.pole = { x: pole * Math.cos(turned), z: pole * Math.sin(turned) };
 }
 
 // One house, p: { x, z, yaw, w, d, h, seed } in the frame of its place, y 0 the yard, front to -z of its own.

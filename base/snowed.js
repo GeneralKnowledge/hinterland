@@ -1,6 +1,6 @@
 // A night when it snows so hard that nobody goes on: rules only, nothing here is drawn. Whoever is on the road within reach of an inn (inns.js) turns in there,
 // as many as there really are, and has to stay until it is over. Nothing of the evening is written down beforehand: people drink what is in the casks, lose
-// what is in their purses, tell what has really happened to them (moments.js), and lose their temper over a debt, a hand of cards, an old wrong or an elbow. Who
+// what is in their purses, tell what has really happened to them (memory.js), and lose their temper over a debt, a hand of cards, an old wrong or an elbow. Who
 // starts hitting is put out into the snow. Then everybody sleeps where there is room: beds first, then chairs, then the floor; and who is too drunk, on the stairs.
 // In w.storm of an inn, made when it begins to snow and gone when they leave; chance from the stream 'storm':
 //   { since, deep: metres of snow, most, eve: the day whose evening has begun, all: [guest], tale: { i, m, news, day, line }, row: { a, b, why, day, blows }, cards: [i],
@@ -8,12 +8,17 @@
 //   guest: { i: 0..23 one of tavern.js's regulars, from 24 on whoever came with a cart or a patrol; id: whose life it is, name, kind, party, due: when they get here, far,
 //     from: what is near where they were, in: since when they are here, down: since when they lie in the snow, coin, drunk 0..1, ate, tired 0..1, heat: { i: 0..1 },
 //     why: { i: what about }, told: [ids of moments], out: since when they stand outside, bed: 'fine', 'bed', 'barn', 'chair', 'floor', 'stairs' once they sleep }
-// w.snowed: what is left of the last one: { day, n, deep, saved: [[who, whom]], out: [name], friends }.
+// w.snowed: what is left of the last one: { day, n, deep, saved: [[who, whom]], out: [who], names, friends }.
 import { fallen } from './snow.js';
-import { Lives, weight } from './moments.js';
 import { REGULARS, OPEN, SHUT, PRICE } from './tavern.js';
 
 export const REACH = 600; // metres somebody goes through it for a roof
+// How much there is to tell of something: what was dangerous, hurt, or was done to somebody stays longest.
+const weight = (m, day) =>
+  !m.facts?.kind
+    ? 0
+    : ((m.danger ?? 0) + (m.hurt ?? 0) + 0.7 * (m.wrong ?? 0) + 0.5 * (m.good ?? 0) + 0.6 * (m.loss ?? 0)) *
+      (0.4 + 0.6 * Math.exp((m.day - day) / 60));
 const PACE = 3000, // metres in a day, on a dry road
   SEATS = 22,
   STAIRS = 3,
@@ -26,7 +31,7 @@ const PACE = 3000, // metres in a day, on a dry road
 export class Snowed {
   // stairs: whether that house has any
   constructor(inn, stairs) {
-    Object.assign(this, { inn, stairs, trade: inn.trade, w: inn.w, lives: new Lives(inn.trade) });
+    Object.assign(this, { inn, stairs, trade: inn.trade, w: inn.w });
     this.r = () => inn.trade.r('storm');
   }
   get s() {
@@ -34,6 +39,13 @@ export class Snowed {
   }
   get day() {
     return this.trade.day;
+  }
+  // What has happened to whom (memory.js). facts: how deep, how near and what for, and what those are called whom nobody else knows.
+  get lives() {
+    return this.trade.lives;
+  }
+  #happened({ kind, who, deep, far, near, dark, names, goods, fell, why, ...e }) {
+    return this.lives.happened({ ...e, who: [who], when: dark ? 'night' : undefined, facts: JSON.parse(JSON.stringify({ kind, deep, far, near, names, goods, fell, why })) }); // prettier-ignore
   }
   get folk() {
     return this.inn.tavern.s.folk;
@@ -54,7 +66,7 @@ export class Snowed {
   // What somebody is called who comes up in a story.
   called(id, m) {
     const own = String(id).startsWith(this.inn.id + ':') ? +String(id).slice(this.inn.id.length + 1) : NaN;
-    return own < REGULARS ? this.inn.tavern.name(own) : (m?.names?.[id] ?? this.s?.all.find(g => g.id === id)?.name ?? 'somebody'); // prettier-ignore
+    return own < REGULARS ? this.inn.tavern.name(own) : (m?.facts?.names?.[id] ?? this.s?.all.find(g => g.id === id)?.name ?? 'somebody'); // prettier-ignore
   }
   // Their purse: a regular's is tavern.js's.
   purse(g) {
@@ -62,7 +74,7 @@ export class Snowed {
   }
   // How quickly somebody flares up.
   hot(g) {
-    return g.i < REGULARS ? this.folk[g.i].hot : this.lives.life(g.id).temper.bold;
+    return g.i < REGULARS ? this.folk[g.i].hot : this.lives.temper(g.id).bold;
   }
 
   step() {
@@ -145,8 +157,8 @@ export class Snowed {
       { ledger } = this.trade,
       died = ledger?.deeds({ kind: 'trader killed' }, 30).find(e => e.node === node || e.by === node)?.day ?? -1; // prettier-ignore
     for (const e of ledger?.deeds({ kind: 'robbed' }, 60) ?? [])
-      if (e.node === node && e.day > died && !had.some(m => m.deed === e.id))
-        this.lives.happened({ kind: 'robbed', deed: e.id, day: e.day, place: this.trade.nearNode(e)?.name, who: id, thing: 'robbers', did: 'gave it up', danger: 0.55, loss: 0.5, goods: e.goods, fell: e.fell }); // prettier-ignore
+      if (e.node === node && e.day > died && !had.some(m => m.id === e.id))
+        this.#happened({ kind: 'robbed', id: e.id, day: e.day, place: this.trade.nearNode(e)?.name, who: id, thing: 'robbers', did: 'gave it up', danger: 0.55, loss: 0.5, goods: e.goods, fell: e.fell }); // prettier-ignore
   }
   // Those who are on foot, and would be somewhere else tonight if they could.
   #evening() {
@@ -166,13 +178,13 @@ export class Snowed {
     for (const { a, b, won, day: when } of T.s.log) {
       const id = i => `${inn.id}:${i}`,
         had = this.lives.life(id(a)).moments;
-      if (!had.some(m => m.kind === 'fight' && m.day === when))
-        this.lives.happened({ kind: 'fight', day: when, place: inn.name, who: id(won), to: id(won === a ? b : a), thing: 'a fight', did: 'struck', hurt: 0.4, wrong: 0.4 }); // prettier-ignore
+      if (!had.some(m => m.facts?.kind === 'fight' && m.day === when))
+        this.#happened({ kind: 'fight', day: when, place: inn.name, who: id(won), to: id(won === a ? b : a), did: 'struck', hurt: 0.4, wrong: 0.4 }); // prettier-ignore
     }
   }
   // The way there: what the snow and the dark do to somebody, by how far and how deep. Who falls lies there until somebody comes by.
   #arrive(h) {
-    const { s, r, lives, inn } = this,
+    const { s, r, inn } = this,
       dark = h > 0.52 || h < MORNING;
     for (const g of s.all) {
       if (g.in || g.due > this.day) continue;
@@ -185,8 +197,8 @@ export class Snowed {
         if (!by && this.day - g.down < 0.05) continue;
         const n = floor(r() * this.w.guards.length),
           who = by ? by.id : `${inn.id}:guard:${this.w.guards[n]?.name}`;
-        const m = lives.happened({ ...base, kind: 'rescue', who, to: g.id, thing: 'snow', did: 'carried', danger: 0.9, good: 0.9, seen: 0.6, names: { ...base.names, [who]: by ? by.name : this.w.guards[n]?.name } }); // prettier-ignore
-        (s.saved ??= []).push([who, g.id, m.id]);
+        this.#happened({ ...base, kind: 'rescue', who, to: g.id, did: 'carried', danger: 0.9, relief: 1, good: 0.9, seen: 0.6, names: { ...base.names, [who]: by ? by.name : this.w.guards[n]?.name } }); // prettier-ignore
+        (s.saved ??= []).push([who, g.id]);
         if (by) this.#feel(by.i, g.i, 0.7);
         g.in = this.day;
         continue;
@@ -197,17 +209,17 @@ export class Snowed {
         continue;
       }
       g.in = this.day;
-      if (g.far > 140 && deep > 8) lives.happened({ ...base, kind: 'snow', who: g.id, thing: 'snow', did: 'waded', danger: 0.25 + 0.6 * way }); // prettier-ignore
+      if (g.far > 140 && deep > 8) this.#happened({ ...base, kind: 'snow', who: g.id, thing: 'snow', did: 'waded', danger: 0.25 + 0.6 * way }); // prettier-ignore
       if (
         dark &&
         !(g.party && s.all.some(o => o !== g && o.party === g.party && o.met)) &&
         r() < 0.3 * (g.far / REACH + 0.25)
       ) {
         // something went along beside them. What it was nobody knows, they least of all
-        const { bold } = lives.life(g.id).temper,
+        const { bold } = this.lives.temper(g.id),
           near = r();
         g.met = true;
-        lives.happened({ ...base, kind: 'beast', who: g.id, thing: 'something in the dark', did: bold > 0.62 ? 'shouted' : bold < 0.3 ? 'ran' : 'kept quiet', danger: 0.4 + 0.4 * near, near: Math.round(4 + 26 * (1 - near)), seen: 0 }); // prettier-ignore
+        this.#happened({ ...base, kind: 'beast', who: g.id, thing: 'something in the dark', did: bold > 0.62 ? 'shouted' : bold < 0.3 ? 'ran' : 'kept quiet', danger: 0.4 + 0.4 * near, near: Math.round(4 + 26 * (1 - near)), seen: 0 }); // prettier-ignore
       }
     }
   }
@@ -273,7 +285,7 @@ export class Snowed {
   // A few round one table. Coin goes from one to another; who has none left plays for what they do not have.
   #cards(up) {
     const { s, r } = this,
-      likes = g => (g.i < REGULARS ? this.folk[g.i].dice : 0.3 + 0.5 * this.lives.life(g.id).temper.bold),
+      likes = g => (g.i < REGULARS ? this.folk[g.i].dice : 0.3 + 0.5 * this.lives.temper(g.id).bold),
       awake = i => up.some(g => g.i === i);
     s.cards = s.cards.filter(i => awake(i) && this.purse(this.guest(i)).coin > 0 && r() > 0.03);
     if (s.row?.blows) return void (s.cards = []);
@@ -303,7 +315,7 @@ export class Snowed {
   }
   // Somebody has had enough of somebody. Mostly it stays at shouting.
   #row(up) {
-    const { s, r, inn, lives } = this,
+    const { s, r, inn } = this,
       is = i => up.find(g => g.i === i);
     if (s.row) {
       const a = is(s.row.a),
@@ -322,7 +334,7 @@ export class Snowed {
       // one of them looks away first
       a.heat[b.i] = 0.25;
       this.#feel(a.i, b.i, -0.1);
-      lives.happened({ kind: 'quarrel', day: this.day, place: inn.name, who: a.id, to: b.id, thing: s.row.why, did: 'shouted', wrong: 0.2, seen: 0.7, well: -0.2, names: this.#names(a, b) }); // prettier-ignore
+      this.#happened({ kind: 'quarrel', day: this.day, place: inn.name, who: a.id, to: b.id, why: s.row.why, did: 'shouted', wrong: 0.2, seen: 0.7, well: -0.2, names: this.#names(a, b) }); // prettier-ignore
       s.row = null;
       return;
     }
@@ -343,22 +355,22 @@ export class Snowed {
   }
   // Two of her men take whoever began it by the collar.
   #thrown(a, b, won) {
-    const { s, r, inn, lives, w } = this;
+    const { s, r, inn, w } = this;
     const N = inn.tavern.s.night;
     // somebody is watching, and it is not over before it is over
     if (won === undefined && this.day - s.row.blows < (N?.fight?.seen ? 0.09 : 0.02)) return;
     const W = won === undefined ? (r() < 0.5 + 0.35 * (this.hot(a) - this.hot(b)) - 0.25 * (a.drunk - b.drunk) ? a : b) : won === a.i ? a : b, // prettier-ignore
       L = W === a ? b : a;
     if (N?.fight) Object.assign(N.fight, { done: true, won: W.i });
-    lives.happened({ kind: 'fight', day: this.day, place: inn.name, who: W.id, to: L.id, thing: s.row.why, did: 'struck', hurt: 0.4, wrong: 0.4, seen: 0.9, well: 0.1, names: this.#names(a, b) }); // prettier-ignore
+    this.#happened({ kind: 'fight', day: this.day, place: inn.name, who: W.id, to: L.id, why: s.row.why, did: 'struck', hurt: 0.4, wrong: 0.4, seen: 0.9, well: 0.1, names: this.#names(a, b) }); // prettier-ignore
     this.#feel(a.i, b.i, -0.6);
     for (const [x, y] of [[a, b], [b, a]]) if (x.i < REGULARS && y.i < REGULARS) this.folk[x.i].grudge[y.i] = clamp((this.folk[x.i].grudge[y.i] ?? 0) + (x === L ? 0.35 : 0.1)); // prettier-ignore
     a.heat = {};
     b.heat = {};
     if (w.guards.length) {
       a.out = this.day;
-      (s.thrown ??= []).push(a.i);
-      lives.happened({ kind: 'thrown out', day: this.day, place: inn.name, who: `${inn.id}:host:${w.host.name}`, to: a.id, thing: 'snow', did: 'threw them out', danger: 0.3, hurt: 0.1, wrong: 0.2, seen: 0.9, well: -0.6, deep: Math.round(100 * s.deep), names: { ...this.#names(a), [`${inn.id}:host:${w.host.name}`]: w.host.name } }); // prettier-ignore
+      (s.thrown ??= []).push(a.id);
+      this.#happened({ kind: 'thrown out', day: this.day, place: inn.name, who: `${inn.id}:host:${w.host.name}`, to: a.id, thing: 'snow', did: 'threw them out', danger: 0.3, hurt: 0.1, wrong: 0.2, seen: 0.9, well: -0.6, deep: Math.round(100 * s.deep), names: { ...this.#names(a), [`${inn.id}:host:${w.host.name}`]: w.host.name } }); // prettier-ignore
     }
     s.row = null;
     s.cards = [];
@@ -395,7 +407,7 @@ export class Snowed {
         loose = (0.35 + 0.8 * temper.open + 0.5 * g.drunk) / (1 + 0.9 * (s.said[g.i] ?? 0));
       for (const m of moments) {
         if (g.told.includes(m.id)) continue;
-        if (m.kind === 'quarrel' && m.day > s.since) continue; // they are all sitting there
+        if (m.facts?.kind === 'quarrel' && m.day > s.since) continue; // they are all sitting there
         const v = weight(m, this.day) * loose * (0.5 + r());
         if (v > (best?.v ?? 0.16)) best = { v, g, m };
       }
@@ -410,7 +422,7 @@ export class Snowed {
     const { g, m, news } = best;
     g.told.push(m ? m.id : 'd' + news);
     s.said[g.i] = (s.said[g.i] ?? 0) + 1;
-    s.tale = m ? { i: g.i, m: m.id, w: Math.round(100 * weight(m, this.day)) / 100, ...(m.kind === 'rescue' && m.to === g.id ? { who: m.who } : {}), day: this.day } : { i: g.i, news, day: this.day }; // prettier-ignore
+    s.tale = m ? { i: g.i, m: m.id, w: Math.round(100 * weight(m, this.day)) / 100, ...(m.facts.kind === 'rescue' && m.by !== undefined ? { who: m.by } : {}), day: this.day } : { i: g.i, news, day: this.day }; // prettier-ignore
     if (news) for (const o of up) if (o.i < REGULARS && !this.folk[o.i].know.some(k => k[0] === news)) this.folk[o.i].know.push([news, g.i, floor(this.day)]); // prettier-ignore
   }
   // The moment that is being told now, and by whom: { i, id, m } or { i, news }, or null.
@@ -447,14 +459,15 @@ export class Snowed {
       by = i => this.guest(i);
     for (const [k] of friends.slice(0, 12)) {
       const [a, b] = k.split(' ').map(n => by(+n));
-      if (a?.in && b?.in) lives.happened({ kind: 'friends', day, place: inn.name, who: a.id, to: b.id, thing: 'a night in the snow', did: 'shared', good: 0.35, deep: Math.round(100 * s.deep), names: this.#names(a, b) }); // prettier-ignore
+      if (a?.in && b?.in) this.#happened({ kind: 'friends', day, place: inn.name, who: a.id, to: b.id, did: 'shared', good: 0.35, deep: Math.round(100 * s.deep), names: this.#names(a, b) }); // prettier-ignore
     }
     w.snowed = {
       day,
       n: s.most,
       deep: Math.round(100 * s.deep),
-      saved: (s.saved ?? []).map(([a, b]) => [this.called(a), this.called(b)]),
-      out: (s.thrown ?? []).map(i => this.name(i)),
+      saved: s.saved ?? [],
+      out: s.thrown ?? [],
+      names: this.#names(...s.all), // of those who only came by
       friends: friends.length,
     };
     for (const g of s.all) {

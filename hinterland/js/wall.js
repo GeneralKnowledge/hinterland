@@ -6,7 +6,7 @@
 // Places are given in metres from the middle of the city, x and z; along a side of the wall one counts from its first corner (u), and outwards from its middle (v).
 import { hash, lerp, smooth } from 'base/random.js';
 import { along, beside, long as length } from 'base/townplan.js';
-import { HALF as WAYS } from 'base/townfill.js';
+import { HALF as WAYS, squareOf } from 'base/townfill.js';
 
 const { min, max, cos, sin, hypot, round, floor, ceil, abs, atan2, tan } = Math;
 export const HALF = 2.3, // from the middle of the wall to its inner face
@@ -15,8 +15,6 @@ export const HALF = 2.3, // from the middle of the wall to its inner face
   STEEP = 0.33; // the wall goes up a hill no steeper than that; it is built higher at the foot of one instead
 export const RISE = 0.3, // the steps up its inside
   GO = 0.45;
-const FINE = 0.5, // the squares of TownFill.what
-  SQUARES = 1200;
 const inside = (l, x, z) => {
   let k = false;
   for (let i = 0, j = l.length - 1; i < l.length; j = i++)
@@ -132,12 +130,16 @@ function fit(line, gate, roads, fixed) {
 
 export class Line {
   // site: { id, plan, y(x, z) } as in cities.js. ring: one of rings(site): { line, gates, year, left }
-  constructor(site, ring = rings(site).at(-1)) {
+  // before: the Line it took the place of. Where a town has only grown on one side the two are the same wall all the way round the rest.
+  constructor(site, ring = rings(site).at(-1), before = null) {
     const { plan } = site;
     this.id = site.id ?? plan.id;
     this.dry = !!plan.dry;
     this.begun = ring.year ?? BEGUN;
     this.left = ring.left ?? null; // the year in which a newer one took its place
+    this.day = ring.day ?? null; // and the day, if this one was built in the game
+    this.before = ring.after ? before : null;
+    if (this.before) before.next = this;
     const about = plan.about ?? [0, 0],
       roads = plan.ways.filter(w => w.kind === 'road'),
       lies = (x, z) => site.y(x, z);
@@ -190,6 +192,13 @@ export class Line {
     for (const w of plan.ways)
       for (const t of through(line, w.pts))
         hole('way', t, this.left === null ? 1.3 : (w.half ?? WAYS[w.kind] ?? 1.3) + 0.8, {});
+    // a side it shares with the older one is cut up as it was there
+    const key = [...this.id].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 65521, 7) + this.begun;
+    for (const s of this.sides) {
+      const o = this.before?.sides.find(o => hypot(o.p[0] - s.p[0], o.p[1] - s.p[1]) + hypot(o.q[0] - s.q[0], o.q[1] - s.q[1]) < 0.5); // prettier-ignore
+      s.as = o?.as ?? { key, i: s.i };
+    }
+    this.key = key;
     this.#cut(lies);
     this.stairs = this.left === null ? this.#stairs(site.fill) : [];
   }
@@ -199,9 +208,7 @@ export class Line {
       full = p => {
         const taken = (u, v) => {
           const [x, z] = this.at(p.side, p.u0 + u, v);
-          return (
-            (fill?.what[(floor(z / FINE) + SQUARES / 2) * SQUARES + floor(x / FINE) + SQUARES / 2] ?? 0) > 0
-          );
+          return (fill?.what[squareOf(x, z)] ?? 0) > 0;
         };
         const L = p.u1 - p.u0,
           long = ceil((10.6 + max(0, p.up - 0.8)) / RISE) * GO + 1.8;
@@ -232,11 +239,13 @@ export class Line {
       return { x, z, yaw: atan2(s.nx, s.nz), wide: long + 2.8, deep: 1.8 };
     });
   }
+  // Whether that place on it stands apart, inside a newer wall. Elsewhere the newer one is this one, and is drawn as the newer.
+  alone(x, z) {
+    return !this.next || this.next.off(x, z) < -2 * HALF;
+  }
   // Pieces between the towers, measured out by hand and eye, and how high the ground lies under each of their ends.
   #cut(lies) {
-    const key = [...this.id].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 65521, 7) + this.begun,
-      N = this.sides.length;
-    this.key = key;
+    const N = this.sides.length;
     this.parts = [];
     const nodes = [],
       mid = (s, u, v = 0) => [s.p[0] + s.ux * u + s.nx * v, s.p[1] + s.uz * u + s.nz * v];
@@ -257,7 +266,7 @@ export class Line {
             ? 0
             : j === n
               ? s.long
-              : (s.long * (j + 0.24 * (hash(key + s.i * 40 + j, 1, 2203) - 0.5))) / n;
+              : (s.long * (j + 0.24 * (hash(s.as.key + s.as.i * 40 + j, 1, 2203) - 0.5))) / n;
         // nobody puts a tower over a door, or into the water
         if (j && j < n)
           for (const h of s.holes) if (abs(u - h.u) < h.half + 4) u = h.u + (u < h.u ? -1 : 1) * (h.half + 4);
@@ -351,11 +360,17 @@ export class Line {
 // The walls of a city, the oldest first. A plan whose edge has moved keeps the older ones in `old`: [{ line, gates, year }].
 export function rings({ plan }) {
   const l = [...(plan.old ?? []), { line: plan.line, gates: plan.gates, year: plan.walled ?? BEGUN }];
-  return l.map((r, i) => ({ ...r, left: l[i + 1]?.year ?? null }));
+  l.at(-1).day = plan.day;
+  return l.map((r, i) => ({ ...r, left: l[i + 1]?.year ?? null, after: !!l[i - 1]?.in }));
 }
 const made = new WeakMap();
 export function linesOf(site) {
-  if (!made.has(site)) made.set(site, rings(site).map(r => new Line(site, r))); // prettier-ignore
+  if (made.get(site)?.plan !== site.plan) {
+    const all = [];
+    for (const r of rings(site)) all.push(new Line(site, r, all.at(-1) ?? null));
+    all.plan = site.plan;
+    made.set(site, all);
+  }
   return made.get(site);
 }
 
@@ -374,6 +389,10 @@ const SAYS = {
 // Everything about a wall follows from the city, the seed of the world and what has been done to it since the game began, so nothing of it is saved.
 // years: how old the city is. since: [{ day, from }], each time it was stormed in this game; from: the direction the army came from. day: today.
 export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
+  // where it goes on from an older one, that is as old as ever, whatever has been done to it
+  const was =
+    line.before &&
+    history(Object.create(line.before, { left: { value: null } }), seed, { years, since, day });
   const K = floor(seed % 65521) + line.key,
     END = line.left ?? years, // nobody looks after it from then on
     h = (i, q) => hash(K + i * 7, q, 2203),
@@ -392,6 +411,7 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
     p.mends = [];
     p.breach = null;
     p.props = 0;
+    p.no = K + i * 31; // what its stones and its sags are drawn from
   });
   // ---- the years since: good ones, bad ones, and armies. Those come where the ground lets them, and to a gate
   const near = (i, d) => parts[(i + d + N) % N],
@@ -455,7 +475,7 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
   // ---- and in the game itself: an army that got in left a hole. Rubble first, then posts and boards, then new stone
   for (const e of line.left === null ? since : []) {
     const old = day - e.day;
-    if (old < 0) continue;
+    if (old < 0 || e.day < (line.day ?? -1e9)) continue;
     let b = null,
       v = -1;
     for (const p of parts) {
@@ -475,6 +495,15 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
     else b.mends.push({ ...gap, year: years, style: old < 720 ? 'new' : 'cut', why: 'breach' });
     log.push({ year: years, day: e.day, what: 'breach', part: b.i, text: SAYS.breach });
   }
+  if (was)
+    for (const p of parts) {
+      const o = was.parts.find(o => hypot(o.x - p.x, o.z - p.z) < 1);
+      if (o) {
+        for (const k of ['high', 'low', 'style', 'top', 'worn', 'props', 'hoard', 'no']) p[k] = o[k];
+        p.mends = [...o.mends, ...p.mends];
+        p.breach ??= o.breach;
+      } else if (years - line.begun < 3) [p.style, p.top, p.worn] = ['new', 'new', 0];
+    }
   // ---- one walks from piece to piece: never more than two and a half metres up or down at once
   for (let k = 0; k < 4; k++)
     for (let i = 0; i < 2 * N; i++) {
@@ -484,6 +513,7 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
         [p, q].sort((a, b) => a.high - b.high)[0].high = max(p.high, q.high) - 2.4;
     }
   if (line.left !== null) forsake(parts, K, years - line.left);
+  for (const p of parts) if (!line.alone(p.x, p.z)) p.fate = 'gone';
   for (const p of parts) {
     p.high = round(p.high * 5) / 5;
     p.low = min(p.low, p.high * 0.45);
@@ -496,6 +526,8 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
     const next = parts.findIndex(p => line.nodes[p.node].x === t.x && line.nodes[p.node].z === t.z),
       by = [next, next - 1].map(k => parts[(k + N) % N]),
       l = by.map(p => p.high);
+    const o = was?.towers.find(o => hypot(o.x - t.x, o.z - t.z) < 0.5);
+    if (o) [t.kind, t.style, t.year] = [o.kind, o.style, o.year];
     t.i = next;
     t.a = atan2(t.z - line.about[1], t.x - line.about[0]);
     t.easy = max(...by.map(p => p.easy));
@@ -515,6 +547,12 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
     t.worn = by[0].worn;
     t.flag = line.left === null && t.corner && h(i, 24) < 0.6;
     t.seed = h(i, 25);
+    t.no = K + i * 17;
+    if (o) {
+      for (const k of ['wide', 'roof', 'worn', 'flag', 'seed', 'no']) t[k] = o[k];
+      t.high = max(o.high, t.walk + 3.4);
+    }
+    if (!line.alone(t.x, t.z)) t.left = 'gone';
   }
   return { id: line.id, line, parts, towers, log, wealth, seed: K };
 }

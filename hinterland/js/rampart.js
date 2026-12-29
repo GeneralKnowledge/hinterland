@@ -74,7 +74,7 @@ function piece(b, f, w, p, { war, stair }) {
     a = L / 2,
     H = p.high,
     J = H - p.low,
-    h = q => hash(w.seed + p.i * 31, q, 2231),
+    h = q => hash(p.no, q, 2231),
     bulge = (0.05 + 0.2 * p.worn) * (h(1) - 0.3),
     sag = 0.13 * p.worn;
   const D = min(DOWN, p.down - 1.3),
@@ -170,7 +170,7 @@ function piece(b, f, w, p, { war, stair }) {
   // Where it once was broken or fell, and was made good with what there was then: ragged, wider at the top, and not quite flush.
   for (const [n, m] of p.mends.entries()) {
     if (p.fate === 'stump' || p.holes.some(o => abs(o.u - m.at) < o.half + m.w * 0.7)) continue;
-    const q = k => hash(w.seed + p.i * 31 + n * 7, k, 2232),
+    const q = k => hash(p.no + n * 7, k, 2232),
       st = STUFF[m.style],
       from = m.h ? H * (1 - m.h) : D,
       rows = max(2, round((H - max(0, from)) / 1.05)),
@@ -431,7 +431,7 @@ function broken(b, f, p, H, x, h) {
 
 // ------------------------------------------------------------------ towers. The way along the wall passes behind them.
 function tower(b, f, w, t, k, flag) {
-  const h = q => hash(k * 17 + w.seed, q, 2241),
+  const h = q => hash(t.no, q, 2241),
     st = STUFF[t.style],
     W = t.wide / 2,
     D = min(DOWN, t.down - 1.3),
@@ -875,7 +875,7 @@ export class Rampart {
     });
     for (const g of w.line.gates) {
       const by = [w.parts.find(p => p.gate0 === g.i), w.parts.find(p => p.gate1 === g.i)]; // x runs against the way the wall is counted
-      if (this.cellOf(w, by[0].i / N) !== i) continue;
+      if (this.cellOf(w, by[0].i / N) !== i || !w.line.alone(g.x, g.z)) continue;
       thing(g.x, g.y, g.z, g.out, (b, f) =>
         gate(b, f, w, g, { flag, ringed: w.line.dry, highs: by.map(p => p.high), old }),
       );

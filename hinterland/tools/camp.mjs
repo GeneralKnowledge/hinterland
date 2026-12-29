@@ -92,7 +92,7 @@ await p.evaluate(() => {
           Object.assign(g.st, { x, z, yaw });
           if (!angling.hands(g.st).length) continue;
           const at = [x - Math.sin(yaw) * 5.5, z - Math.cos(yaw) * 5.5];
-          const near = g.shoals.near(...at, 20).filter(q => q.kind !== 'minnow');
+          const near = g.shoals.homes(...at, 20).filter(q => q.kind !== 'minnow');
           if (near.length && want(near)) return { x, z, yaw };
         }
       }
@@ -156,7 +156,7 @@ await part('fishing: how long one waits', async () => {
     for (let k = 0; k < 40; k++) {
       const X = x + ((k * 97) % 400) - 200,
         Z = z + ((k * 61) % 400) - 200,
-        l = g.shoals.near(X, Z, 20).filter(q => q.kind !== 'minnow');
+        l = g.shoals.homes(X, Z, 20).filter(q => q.kind !== 'minnow');
       if (!l.length || g.water(X, Z) < g.sample(X, Z) + 0.3) continue;
       const lake = { roach: 0, perch: 0, trout: 0, pike: 0 };
       for (const q of l)

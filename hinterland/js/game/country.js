@@ -303,6 +303,7 @@ export function country(g) {
       return best;
     },
     tackled: (mark, ...a) => mark.of?.tackled?.(mark, ...a),
+    pushed: (mark, ...a) => mark.of?.pushed?.(mark, ...a),
     stagger(o) {
       for (const p of folk()) p.people.stagger(o);
     },
@@ -319,6 +320,9 @@ export function country(g) {
     clear: hush,
     set onBlow(f) {
       for (const p of peopled) p.people.onBlow = f;
+    },
+    set onPushed(f) {
+      for (const p of peopled) p.people.onPushed = f;
     },
     set onClash(f) {
       for (const p of peopled) p.people.onClash = f;

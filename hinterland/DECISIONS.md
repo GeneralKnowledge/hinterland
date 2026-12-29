@@ -275,6 +275,10 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **A day is a list, and one part plays it** (`base/daily.js`). Five places each had their own; everybody still stands where they stood before. The crowd of a city and the camps in the wild keep
 - **Missing roles come out of what is missing** (Reuben asked for apprentices in almost every job and for messenger birds with a keeper, 28 December 2026). None of them is there to be looked at: a pupil makes the forge
   quicker, a bird makes hunters set out sooner, puts more men behind a fence or brings bread, leather is wares in the city's store, and the washers have a reason not to like the tanner.
+- **A keeper of birds is honest until something happens to them** (Reuben, 29 December 2026: cages, somebody who ties the letters on, and who could read them, change them, be bribed or blackmailed, but as
+  standard sends them out and lives their life). Nobody is born dishonest: who gives in follows from hunger, wrongs and what somebody else knows about them. The deed says only what arrived, because nobody in the world
+  knows more until people compare what they were told. A bird that flies there and back is real: it is fed in one place and sleeps in the other. One bird has one letter, so a second one waits; an army is not kept
+  waiting, somebody rides.
 - **A bird only flies home.** So nobody can send one anywhere. It is out there because a cart took it along, and whoever shoots it has silenced it.
 - **Work at the gate is a matter of being known.** How much is asked for follows the season and the weather; who gets it, mostly who had it before.
   theirs: they have no end of the day, and somebody who is late there walks faster.

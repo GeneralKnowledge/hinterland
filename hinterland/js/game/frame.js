@@ -178,6 +178,7 @@ export function frame(g) {
     if (playing && !inside()) g.following.update(dt);
     g.crows.update(dt * Math.min(rate, 4), how);
     g.starlings.update(dt * Math.min(rate, 4), how);
+    g.letters.update(dt);
     g.pigeons.update(dt * Math.min(rate, 4), how);
     g.journeys.update(dt * Math.min(rate, 4), dt, how);
     g.vultures.update(dt * Math.min(rate, 4), how);

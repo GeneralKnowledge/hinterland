@@ -16,6 +16,7 @@ export const LOOKS = {
   sand: 8,
   starling: 9,
   gull: 13,
+  pigeon: 14,
   crane: 10,
   goose: 11,
   swallow: 12,
@@ -443,7 +444,7 @@ export class Birds {
     const most = Math.round(this.max * this.amount);
     for (const f of this.flocks) {
       const far = Math.hypot(f.home.x - eye.x, f.home.z - eye.z) - f.home.r;
-      if (far > 900) continue;
+      if (far > 900 || !f.birds.length) continue; // all of them may be out
       const B = f.birds;
       f.left -= dt;
       f.hold = (f.hold ?? 0) - dt;

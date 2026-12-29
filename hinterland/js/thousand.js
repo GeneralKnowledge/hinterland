@@ -7,6 +7,7 @@
 //   mind(i)   under which name they are in the book of what happened to whom (base/memory.js); of(id): as base/residents.js wants it; pay, feed, dies
 // Kept in trade.s.thousand[city]: { dead: { i: day }, gen: { i: how many have had the place before }, name: { i: of somebody who came by the road }, homes: { n: { folk: [i], coin, bread, day } } }
 import { hash } from 'base/random.js';
+import { KEEPER } from 'base/pigeons.js';
 
 export const PEOPLE = 1000,
   AGAIN = 25, // days until somebody else has their place
@@ -95,7 +96,12 @@ export class Thousand {
     if (!h) {
       const folk = this.family(i),
         { coin, bread } = this.#worth(folk);
-      h = s.homes[min(...folk)] = { folk,  coin: T ? T.purses.take(this.name, coin) : coin, bread, day: floor(T?.day ?? 0) };
+      h = s.homes[min(...folk)] = {
+        folk,
+        coin: T ? T.purses.take(this.name, coin) : coin,
+        bread,
+        day: floor(T?.day ?? 0),
+      };
     }
     return h;
   }
@@ -131,7 +137,8 @@ export class Thousand {
   // Any of them, for whatever does not choose: u: 0 to 1. Those with an office are somebody's business of their own. Of the guards alone, in a war.
   any(u, guards, office = () => false) {
     const n = guards ? 104 : 990;
-    for (let k = 0, i = floor(u * n); k < 60; k++, i = (i + 37) % n) if (!(i in this.s.dead) && !office(i)) return this.mind(i);
+    for (let k = 0, i = floor(u * n); k < 60; k++, i = (i + 37) % n)
+      if (!(i in this.s.dead) && !office(i)) return this.mind(i);
     return null;
   }
   // They have gone away for good. Whoever goes by the road is the same person where they come to live next.
@@ -156,7 +163,12 @@ export class Thousand {
     const { s } = this,
       T = this.tradeOf(),
       child = jobOf(i) === 'child',
-      m = child ? null : T.residents.comes(this.name, { most: 1, fits: m => m.why !== 'to learn' && (T.day - m.folk[0].born) / 96 > 16 });
+      m = child
+        ? null
+        : T.residents.comes(this.name, {
+            most: 1,
+            fits: m => m.why !== 'to learn' && (T.day - m.folk[0].born) / 96 > 16,
+          });
     delete s.dead[i];
     delete s.name[i];
     s.gen[i] = (s.gen[i] ?? 0) + 1;
@@ -173,7 +185,9 @@ export class Thousand {
     const { s } = this,
       T = this.tradeOf();
     if (!T) return;
-    for (const k of Object.keys(s.dead)) if (!office(+k) && day - s.dead[k] > (jobOf(+k) === 'guard' ? GUARD : AGAIN)) this.#next(+k);
+    for (const k of Object.keys(s.dead))
+      if (!office(+k) && day - s.dead[k] > (jobOf(+k) === 'guard' ? GUARD : +k === KEEPER ? 4 : AGAIN))
+        this.#next(+k);
     const keys = Object.keys(s.homes);
     if (!keys.length) return;
     const N = T.s.nodes[this.name];
@@ -181,7 +195,7 @@ export class Thousand {
       const h = s.homes[d],
         l = h.folk.filter(i => !(i in s.dead)),
         known = l.some(i => T.lives.s.of[this.mind(i)]);
-      if ( (!known && day - h.day > LONG && h.coin > l.length && h.bread > 1)) {
+      if (!known && day - h.day > LONG && h.coin > l.length && h.bread > 1) {
         T.purses.put(this.name, h.coin);
         delete s.homes[d];
         continue;

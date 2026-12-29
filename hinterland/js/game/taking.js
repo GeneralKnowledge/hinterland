@@ -183,6 +183,7 @@ export function taking(g) {
       ...g.drives.hands(st),
       ...errands.hands(st),
       ...g.life.hands(st),
+      ...g.letters.hands(st),
       ...g.village.hands(st),
       ...g.law.hands(st),
       ...g.thieving.hands(st),

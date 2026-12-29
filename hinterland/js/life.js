@@ -10,12 +10,13 @@ import { Leaf } from 'base/leaf.js';
 import { ARMS } from 'base/arms.js';
 import { Fisher } from './life/fisher.js';
 import { King } from './life/king.js';
+import { Keeper } from './life/keeper.js';
 import { Bandit } from './life/bandit.js';
 import { Merchant } from './life/merchant.js';
 import { Villager, best, free, called, about } from './life/villager.js';
 import { seek, Ahead } from './life/seek.js';
 
-const KINDS = [Fisher, Merchant, Bandit, King], // each begins in the best of many worlds
+const KINDS = [Fisher, Merchant, Keeper, Bandit, King], // each begins in the best of many worlds
   ALL = [Villager, ...KINDS];
 const TRIES = 4; // worlds that are looked at for somebody in the two villages: each means a year of theirs
 // What is drawn on the big button, by what is in the hand (base/arms.js).
@@ -120,7 +121,7 @@ export class Life {
       g.st.life = K.begin(g);
       const { now } = this;
       g.visit(now.start(), { unseen: true, all: 'near' });
-      now.update(0, { day: g.date(), rain: 0, playing: false, rate: 1 });
+      now.update?.(0, { day: g.date(), rain: 0, playing: false, rate: 1 });
       g.visit(now.start(), { again: true, all: 'near' }); // the house stands now, so its door can be found
       this.#page(now.name, [
         ...now.opening().map(text => ({ text })),

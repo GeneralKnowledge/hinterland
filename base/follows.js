@@ -40,7 +40,8 @@ const TABLE = {
   },
   peace(T, e) {
     for (const n of T.set.nodes) if (T.s.nodes[n.id].hush?.why === 'war') delete T.s.nodes[n.id].hush;
-    for (const id of [e.by, e.to]) if (T.s.sides[id]) T.s.sides[id].fear = clamp((T.s.sides[id].fear ?? 0) - 0.2);
+    for (const id of [e.by, e.to])
+      if (T.s.sides[id]) T.s.sides[id].fear = clamp((T.s.sides[id].fear ?? 0) - 0.2);
   },
   // those whose homes burn go where there is bread
   taken: (T, e, n) => hush(T, n, 8, 0.7, 'war'),
@@ -60,10 +61,37 @@ const TABLE = {
   'given back'(T, e, n, N, S) {
     const of = N?.side;
     if (of && of !== e.by) T.regard(of, e.by, 0.03);
-    T.lives.happened({ who: T.some(e.to, 1), thing: 'what was lost', did: 'got back', good: 0.35, relief: 0.3 });
+    T.lives.happened({
+      who: T.some(e.to, 1),
+      thing: 'what was lost',
+      did: 'got back',
+      good: 0.35,
+      relief: 0.3,
+    });
   },
+  // A letter has come (letters.js). They do what it says, for they know nothing else.
+  letter: (T, e, n, N, S) => LETTERS[e.what]?.(T, e, n, N, S),
+  // whoever kept the birds has read what was not theirs, and it has come out
+  'letters read'(T, e, n, N, S) {
+    if (S) S.uproar = clamp(S.uproar + 0.02);
+    T.lives.happened({ who: T.some(n.id, 3), thing: 'the letters', did: 'heard', wrong: 0.2, danger: e.what === 'hanged' ? 0.3 : 0, place: n.name }); // prettier-ignore
+  },
+  promised: (T, e, n) => T.lives.happened({ who: T.some(n.id, 3), thing: 'the cart that was promised', did: 'waited', loss: 0.4, wrong: 0.4, place: n.name }), // prettier-ignore
   cold(T, e, n, N, S) {
     if (S && n.kind === 'city') S.uproar = clamp(S.uproar + 0.06);
+  },
+};
+const LETTERS = {
+  answer(T, e, n, N) {
+    N.loyal = clamp((N.loyal ?? 0.5) + (e.n > 0 ? 0.05 : -0.05));
+    T.lives.happened({ who: T.some(n.id, 2), thing: 'the letter', did: 'heard', ...(e.n > 0 ? { relief: 0.4, good: 0.3 } : { loss: 0.3, wrong: 0.2 }), place: n.name }); // prettier-ignore
+  },
+  watch: (T, e, n, N) => (N.warned = T.day),
+  // nobody drives out while the guards are after somebody
+  thieves: (T, e, n, N) => N.trader && (N.wary = e.safe ? 0 : max(N.wary ?? 0, T.day + 2)),
+  greeting: (T, e, n, N) => N.side !== e.by && T.regard(N.side, e.by, 0.05 * e.tone),
+  peace(T, e, n, N) {
+    if (N.side !== e.by && !T.yours(N.side) && T.atWar(N.side, e.by)) T.sue(e.by);
   },
 };
 function hush(T, n, days, k, why) {
@@ -104,7 +132,10 @@ export class Follows {
       delete N.how;
       if (was.food > 25 && food < 0.25 * was.food && n.kind !== 'farm') T.note('stores gone', n, { to: n.id, n: round(was.food - food), w: 2 }); // prettier-ignore
       if (n.kind === 'farm') continue;
-      for (const [k, v, kind] of [['game', land.game(n), 'no game'], ['woods', land.woods(n), 'wood gone']]) {
+      for (const [k, v, kind] of [
+        ['game', land.game(n), 'no game'],
+        ['woods', land.woods(n), 'wood gone'],
+      ]) {
         if (v < 0.3 && !N.lacks?.[k]) {
           (N.lacks ??= {})[k] = true;
           T.note(kind, n, { to: n.id, w: 2 });

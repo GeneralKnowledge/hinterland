@@ -230,6 +230,7 @@ export function pages(g) {
             'overthrown',
             'regent',
             'would be ruler',
+            'rose and lost',
             'gave it back',
             'everybody knows',
             'dismissed',

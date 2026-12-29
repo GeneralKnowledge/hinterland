@@ -400,7 +400,8 @@ export class People {
               ? GEAR.mace
               : GEAR.sword
             : GEAR.spear;
-      if (this.brawls && gear !== GEAR.spear && hash(p.id, 9, 897) < 0.25 + steel * 0.6) wear += WEAR.shield;
+      if (this.brawls && gear !== GEAR.spear && gear !== GEAR.bow && hash(p.id, 9, 897) < 0.25 + steel * 0.6)
+        wear += WEAR.shield;
       if (hash(p.id, 6, 897) < steel) wear += WEAR.helmet;
       if (hash(p.id, 7, 897) < steel - 0.2) wear += WEAR.plates;
     }
@@ -424,7 +425,7 @@ export class People {
       ...o,
       gear,
       wear,
-      fit: this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }),
+      fit: o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }),
     };
   }
   // What they have on (clothes.js): worked out once, and again if their work, their means or their age has moved on. stage.clothes(p, o), given by a game that
@@ -728,16 +729,24 @@ export class People {
       this.lying.push({ how: this.look(world, p, { armed: p.job === 'guard' }), x, z, yaw, day: day + 0.0 });
     if (this.lying.length > 16) this.lying.shift();
   }
+  // onRoused(o, f): somebody begins to fight or to run, o as in list and f their entry in fray.
   // Everyone near who is on the side of whoever was struck: some come at the one who did it, the others run.
-  alarm(world, folk, x, z, r = 32) {
+  alarm(world, folk, x, z, r = 32, who = null) {
     if (world.calm?.(x, z)) return; // nobody minds, here
+    const answers = who && world.answers; // answers(o, who): what o does about it, { how, spares, end }, null for nothing at all
     for (const o of this.list)
       if (o.world === world && o.p.folk === folk && !o.dead && Math.hypot(o.x - x, o.z - z) < r)
-        this.rouse(o);
+        if (!answers) this.rouse(o);
+        else {
+          const a = answers(o, who);
+          if (a !== null) this.rouse(o, a?.how, a);
+        }
   }
-  rouse(o, how) {
+  // spares: they keep what they have in their hands between them, and do not strike. end: for how many seconds.
+  rouse(o, how, { spares, end = 40 } = {}) {
     const k = o.id,
       was = this.fray.get(k);
+    if (was?.spares && was.mode === 'fight') return void Object.assign(was, { spares, end: was.t + end });
     if (was && ((was.foe === 'you' && was.mode !== 'back') || was.pick)) return; // or somebody who chooses for themselves whom to fight
     const age = o.world.age(o.p),
       brave =
@@ -753,8 +762,10 @@ export class People {
       foe: 'you',
       t: 0,
       next: 0.6 + Math.random(),
-      end: 40,
+      end,
+      spares,
     });
+    this.onRoused?.(o, this.fray.get(k)); // a game may know more about how that one fights
   }
   // Whoever a blow could be meant for within r: [{ of, id, x, y, z, high: the middle of them above y, yaw, foe: means harm, low: has given up }]. Children are not among them.
   marks(st, r) {
@@ -803,7 +814,7 @@ export class People {
       stop = blunt ? 1 : who.wear & WEAR.plates ? 0.55 : who.wear ? 0.8 : 1,
       down = this.fray.get(who.id)?.mode === 'down',
       dead = world.strike(p, hurt * stop * (down ? 2 : 1));
-    this.alarm(world, p.folk, who.x, who.z);
+    this.alarm(world, p.folk, who.x, who.z, 32, who);
     if (dead) {
       this.lie(world, p, who.x, who.z, world.s.hour / 24, who.yaw);
       this.onDeath?.(who, led);
@@ -886,7 +897,7 @@ export class People {
         rung: rings(hit.part, wear),
       };
     }
-    this.alarm(world, p.folk, who.x, who.z);
+    this.alarm(world, p.folk, who.x, who.z, 32, who);
     const dead = !stopped && world.strike(p, n);
     if (dead) {
       const a = Math.atan2(hit.fx, hit.fz),
@@ -927,6 +938,12 @@ export class People {
       if (hit && hit.k < (best?.hit.k ?? 9)) best = { of: this, who: o, hit };
     }
     return best;
+  }
+  // An arrow that was not meant for them, from one of their own: it hurts, and nobody is blamed.
+  grazed(who, hit, hurt) {
+    const n = hurt * through(hit.part, Math.max(0, who.wear ?? 0), false);
+    if (hit.part !== 'shield' && hit.part !== 'blade') who.p.health = Math.max(0.3, who.p.health - n);
+    this.brawls.feel(who, hit, { weight: 0.6, n, arrow: true });
   }
   // Somebody throws themselves at mark, going that way. Whether they went down.
   tackled(mark, dx, dz) {

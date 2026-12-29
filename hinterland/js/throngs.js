@@ -6,17 +6,18 @@
 // because there has been trouble, or because a king wants it. Nobody cheers, whoever is late is thrust aside, and somebody is pushed under their feet.
 // `raid`: the street is searched from door to door (raided.js).
 import { GEAR, WEAR } from 'base/crowd.js';
-import { floorAt, within } from 'base/blocks.js';
 import { TOUCH } from 'base/stage.js';
 import { Line } from 'base/makeway.js';
 import { Column } from './column.js';
+import { Mason, floorAt, within } from 'base/blocks.js';
+import { WOOD } from 'base/stuff.js';
 import { Raided } from './raided.js';
 import { Festoon } from 'base/festoon.js';
 import { DYES } from 'base/homes.js';
 import { Color } from 'base/vendor/three.module.min.js';
 import { hash } from 'base/random.js';
 
-const { PI, floor, sin, cos, atan2, abs, min, max } = Math,
+const { PI, hypot, floor, sin, cos, atan2, abs, min, max } = Math,
   WIDE = 2.7, // to either side
   LONG = 30,
   CARTS = 4,
@@ -165,6 +166,7 @@ export class Throngs {
   }
   // Nobody looks on any more.
   gives() {
+    this.homes.drop('throng scaffold');
     this.festoon?.clear();
     this.raided?.clear();
   }
@@ -176,7 +178,7 @@ export class Throngs {
   get gone() {
     const { troops, t } = this,
       all = troops.line.long + troops.long + 45;
-    return (t * troops.pace + FROM - 58) % all;
+    return (t * troops.pace + FROM - 40) % all;
   }
   marches() {
     this.festoon?.goes(this.gone, this.gone - (this.troops?.long ?? 0), this.troops?.pace);
@@ -243,7 +245,55 @@ export class Throngs {
       [X, Z, fx, fz] = l.at(m + u);
     return [x + X - fz * v, z + Z + fx * v];
   }
-  // Where whoever comes to look stands: at the side, with the street before them.
+  // Boards on trestles beside the street, to look over everybody's heads towards whoever comes from the gate. It goes where there is room for it, and for
+  // whoever looks on from behind them. Only known once the houses stand. A search is mostly further in: there they look the other way.
+  scaffold() {
+    const { city, homes } = this,
+      HIGH = 1.9,
+      to = this.raided ? -1 : 1, // 1: towards the gate
+      free = (u, v, y) => {
+        const [x, z] = this.at(u, v);
+        return !this.inWall(x, city.up(x, z) + y, z);
+      };
+    const things = [...city.doors, ...(city.stalls ?? []), ...(city.stand ?? [])].map(o => ({
+      x: city.at.x + o.x,
+      z: city.at.z + o.z,
+    }));
+    let best = null,
+      least = 1e9;
+    for (let u = to > 0 ? -10 : -14; u <= (to > 0 ? 34 : 11); u++)
+      for (const side of [-1, 1])
+        for (let v = 2.7; v < 5.5; v += 0.4) {
+          let cost = abs(u - 6) * 0.15 + v;
+          for (const a of [-1, 0, 1]) for (const b of [-0.8, 0, 0.8]) if (!free(u + a, side * v + b, 0)) cost += 50; // prettier-ignore
+          // no awnings, stalls or carts before their eyes
+          const [X, Z] = this.at(u, side * v),
+            [X1, Z1] = this.at(u + 6.5 * to, side * (v + 0.4));
+          for (const o of things) cost += 14 * max(0, 1 - hypot(o.x - X1, o.z - Z1) / 6) + 14 * max(0, 1 - hypot(o.x - X, o.z - Z) / 4); // prettier-ignore
+          // over the shoulder, and along the street before them
+          for (let a = -14; a <= 8; a++)
+            if (!free(u + a * to, side * (v - max(0, -a) * 0.12), HIGH + 0.5)) cost += a > 0 ? 8 : 3;
+          if (cost < least) [least, best] = [cost, [u, side * v]];
+        }
+    const [u, v] = best,
+      [x, z] = this.at(u, v),
+      [X, Z] = this.at(u - 16 * to, v * 1.15),
+      yaw = atan2(x - X, z - Z),
+      ground = city.up(x, z),
+      b = new Mason(0.5),
+      w = { mat: WOOD };
+    for (let i = 0; i < 6; i++) b.block(-0.75 + 0.3 * i, HIGH - 0.07 - 0.008 * (i % 2), 0, 0.31, 0.07, 1.9 + 0.1 * (i % 2), { ...w, seed: 0.2 + 0.1 * i }); // prettier-ignore
+    for (const s of [-1, 1]) {
+      b.block(0, HIGH - 0.2, 0.75 * s, 1.75, 0.13, 0.12, w);
+      for (const q of [-1, 1]) b.block(0.75 * q, -0.4, 0.75 * s, 0.13, HIGH + 0.2, 0.13, w);
+    }
+    // crates to get up by
+    b.block(1.35, -0.2, 0.3, 0.8, 1.45, 0.9, w);
+    b.block(2.05, -0.2, 0.3, 0.7, 0.85, 0.8, w);
+    this.board = homes.thing('throng scaffold', { x, y: ground, z, yaw }, b, {});
+    return { x, z, y: ground + HIGH + 0.01, yaw, pitch: -0.12 };
+  }
+  // Where whoever comes to look is put down, before anything of the street is there.
   get stand() {
     const [x, z] = this.at(-17, 2.6),
       [X, Z] = this.at(4, 0.5);

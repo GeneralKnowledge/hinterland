@@ -108,7 +108,7 @@ export function settle(nodes, roads, ask) {
   for (const { f, near, spots } of all.sort((a, b) => b.v - a.v)) {
     const [fx, fz] = f.at;
     if (inns.some(o => D(o.x, o.z, fx, fz) < APART)) continue;
-    for (const { x, z, why, from: who } of spots.slice(0, 12)) {
+    for (const { x, z, why, from: who } of spots.slice(0, 30)) {
       const y = ask.ground(x, z),
         yaw = Math.atan2(x - fx, z - fz), // the road is towards -z
         c = Math.cos(yaw),
@@ -126,6 +126,7 @@ export function settle(nodes, roads, ask) {
           wet: (u, v) => wet(...to(u, v)),
           free: (u, v) => ask.free(...to(u, v)),
           sand: dry,
+          floors: inns.length % 2 ? 2 : 1,
           not: { way: inns.slice(-WAYS.length + 1).map(o => o.plan.way), barn: inns.slice(-BARNS.length + 1).map(o => o.plan.barn) }, // prettier-ignore
         });
       if (!plan) continue;

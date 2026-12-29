@@ -9,6 +9,9 @@ import { drying } from './cabins.js';
 import { signpost } from './oldways.js';
 import { stacked, wheel, hide, antlers } from './goods.js';
 import { route, out } from './innplan.js';
+import * as annex from './annex.js';
+import { coop } from './barns.js';
+import { plants } from './belongings.js';
 import { fence, heap } from './handmade.js';
 import { hash } from './random.js';
 
@@ -340,6 +343,7 @@ const mirrored = P => {
         ...p,
         door: turn(p.door),
         hall: { ...p.hall, c: turn(p.hall.c), mouth: turn(p.hall.mouth) },
+        more: p.more?.map(m => ({ ...m, c: turn(m.c) })),
         lamps: turn(p.lamps),
         spots: Object.fromEntries(Object.entries(p.spots).map(([n, l]) => [n, turn(l)])),
       };
@@ -364,6 +368,42 @@ function larder(b, gives, k) {
     antlers(put(b, 0.6, 2.2, 4.12, PI), 0, 0, 0);
   }
 }
+// A house with what was built on to it later (annex.js): their rooms and places are added to its own.
+const grown = (P, list, { k, walls, ...how }) => {
+  const size = { W: P.W, D: P.D },
+    seed = i => (k * (1 + 0.31 * i)) % 1;
+  return {
+    ...P,
+    shell(b, o) {
+      P.shell(b, o);
+      list.forEach((a, i) => annex.shell(b, a, { ...size, k: seed(i), mat: walls, gable: o.gable }));
+    },
+    fit(b, o) {
+      P.fit(b, o);
+      list.forEach((a, i) => annex.fit(b, a, { ...size, ...how, k: seed(i), food: o.food, beer: 4 * (o.beer ?? 0.5) })); // prettier-ignore
+    },
+    plan() {
+      const p = P.plan();
+      return {
+        ...p,
+        more: list.filter(a => a.kind !== 'shed').map(a => annex.within(a, size)),
+        spots: Object.assign({ ...p.spots }, ...list.map(a => annex.spots(a, size))),
+      };
+    },
+  };
+};
+// Cards on the table where the dice are otherwise: a hand before each, a heap in the middle, and what is in it.
+function dealt(b, seats, k) {
+  const x = seats.reduce((v, q) => v + q.x / seats.length, 0),
+    z = seats.reduce((v, q) => v + q.z / seats.length, 0),
+    y = 0.055 + F.TOP,
+    card = (X, Z, i, up = 0) => b.block(X, y + up, Z, 0.062, 0.003, 0.095, { ...rag(i % 4 ? 5 : 3), yaw: 6.28 * q(k, 400 + i) }); // prettier-ignore
+  seats.forEach((s, j) => {
+    for (let i = 0; i < 3; i++) card(x + (s.x - x) * 0.5 + 0.05 * (i - 1), z + (s.z - z) * 0.5 + 0.03 * i, j * 5 + i, 0.002 * i); // prettier-ignore
+  });
+  for (let i = 0; i < 9; i++) card(x + 0.07 * (q(k, 440 + i) - 0.5), z + 0.07 * (q(k, 450 + i) - 0.5), 30 + i, 0.003 * i); // prettier-ignore
+  for (let i = 0; i < 6; i++) drum(b, [x + 0.12 + 0.03 * (i % 3), y, z - 0.08 + 0.03 * (i >> 1)], [x + 0.12 + 0.03 * (i % 3), y + 0.006, z - 0.08 + 0.03 * (i >> 1)], 0.013, { mat: 13, ...no }); // prettier-ignore
+}
 // The four houses of one inn (or three), as whoever built it could afford and had to hand. at: { k, sand, gives, plan: innplan.js's }.
 // { kind: { ...h, P } }, h: where innplan.js has put it, P: as PLACES in hall.js.
 export function houses({
@@ -385,14 +425,16 @@ export function houses({
       walls,
       above: h(4) < 0.4 && !sand ? { mat: WOOD } : { mat: DAUB },
       roof: h(5) < 0.35 ? WOOD : undefined,
+      open: (plan.houses.tavern.annex ?? []).map(({ side, at }) => ({ side, at })),
     }),
     P = {
       tavern: {
         ...room,
-        state: S => ({ lit: S.wood > 0, beer: Math.min(1, S.casks / 4), stocked: S.food > 0.2 }),
+        state: S => ({ lit: S.wood > 0, beer: Math.min(1, S.casks / 4), stocked: S.food > 0.2, food: Math.min(4, Math.round(S.food * 1.6)), cards: !!S.cards }), // prettier-ignore
         fit(b, o) {
           room.fit(b, o);
           if (o.stocked) larder(b, gives, k);
+          if (o.cards) dealt(b, room.plan().spots.dice, k);
         },
       },
       stable: {
@@ -402,7 +444,12 @@ export function houses({
       rooms,
       barn,
     };
-  return Object.fromEntries(Object.entries(plan.houses).map(([n, o]) => [n, { ...o, P: o.flip < 0 ? mirrored(P[n]) : P[n] }])); // prettier-ignore
+  return Object.fromEntries(
+    Object.entries(plan.houses).map(([n, o]) => {
+      const Q = o.annex?.length ? grown(P[n], o.annex, { k, walls, gives, sand, witchy: h(6) < 0.35 }) : P[n];
+      return [n, { ...o, P: o.flip < 0 ? mirrored(Q) : Q }];
+    }),
+  );
 }
 // ------------------------------------------------------------------ the yard, as innplan.js has laid it: its middle is 0, 0, the road is towards -z
 // Where people are in it who do something there. Yaw 0 looks to -z.
@@ -511,6 +558,18 @@ export function yard(
     }
   }
   signpost(at(plan.post), k, roads);
+  if (plan.coop) {
+    coop(at(plan.coop, 6.28 * q(k, 50)), q(k, 51));
+    if (!dead) F.straw(at([plan.coop[0] + 0.3, plan.coop[1] - 0.9], q(k, 52)), 1.4, 1, k);
+  }
+  if (plan.herbs) {
+    // a bed of them with an edge of whatever was at hand: stones, or boards on their sides
+    const o = at(plan.herbs, 6.28 * q(k, 53)),
+      L = 1.5 + 0.7 * q(k, 54),
+      B = 0.8 + 0.4 * q(k, 55);
+    for (const [x, z, a, c] of [[0, -B / 2, L, 0.08], [0, B / 2, L, 0.08], [-L / 2, 0, 0.08, B], [L / 2, 0, 0.08, B]]) o.block(x, -0.25, z, a, 0.4 + 0.05 * q(k, 56 + x + z), c, { mat: q(k, 57) < 0.5 ? STONE : WOOD, course: 0.2, seed: q(k, 58 + x + z) }); // prettier-ignore
+    if (!dead) for (const e of [-1, 0, 1]) plants(put(o, (e * L) / 3, 0, 0), (k + 0.2 * e + 1) % 1, L / 3 - 0.06, B - 0.12, 0.13); // prettier-ignore
+  }
   // the brewing roof of a house without a barn
   if (plan.brewing) {
     const B = at([plan.brewing.x, plan.brewing.z], plan.brewing.yaw),

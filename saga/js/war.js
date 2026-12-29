@@ -311,7 +311,17 @@ export class War {
       beg.kept = true;
       beg.yaw = -PI / 2 + 0.9;
     }
-    void m;
+    // nobody else takes that one away before he has come
+    const takes = Object.getPrototypeOf(end).takes;
+    end.takes = function (who, q, ...how) {
+      if (q !== beg || who === m) takes.call(this, who, q, ...how);
+    };
+    for (const o of this.limps) Object.assign(o, { home: [o.x, o.z] });
+  }
+  // The one the camera goes with sets out from among the dead when one sees him.
+  sets() {
+    const o = this.limps[1];
+    [o.x, o.z] = o.home;
   }
   // One of them comes to somebody who holds up a hand to him.
   mercy() {

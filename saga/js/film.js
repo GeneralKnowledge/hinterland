@@ -183,7 +183,7 @@ const AFTER = [
     },
   },
   {
-    ...war({ name: 'limps', seconds: 6.5, from: [[0, 0, 0], [0, 0, 0], 40], ...GREY }),
+    ...war({ name: 'limps', seconds: 6.5, from: [[0, 0, 0], [0, 0, 0], 40], begin: w => w.war.sets(), ...GREY }),
     draw(w, t, dt) {
       const o = w.war.limps[1],
         y = w.war.up(o.x, o.z),

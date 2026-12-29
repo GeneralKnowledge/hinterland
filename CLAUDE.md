@@ -7,7 +7,8 @@ lands Hinterland is made of. All share one template, `base/`: read `base/README.
 - Start by merging `origin/main` into your branch, and do it again before you finish.
 - A fault or a speed-up in anything shared goes in `base/`, in its own commit, not into one game. Something a second game
   would want belongs there too, switched off unless a game asks for it.
-- Before pushing a change to `base/`: `node base/tools/check.mjs` (about a minute and a half) must end with "Every game works on this base."
+- Only Hinterland is tested. Do not check the old prototypes, and do not hold anything back for them (Reuben, 29 December 2026). `node base/tools/check.mjs` plays Hinterland as it would
+  be published; use it before a version goes on the link, not before every push.
 - Hinterland: read `hinterland/README.md` ("Who keeps what") and `hinterland/DECISIONS.md` first; run `node --test hinterland/tests/*.test.mjs`
   (15 seconds) after every change to it, or to `base/world.js`, `base/trade.js`, `base/keep.js`.
 - Published pages are copies. After a change to `base/` is on `main`, `node base/tools/release.mjs` says which are behind and how to send it.

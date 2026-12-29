@@ -131,6 +131,7 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | Clothes | Everybody's are made by hand and their own (Reuben, 28 December 2026). They follow from who somebody is and their number (`base/clothes.js`), so nothing is saved. A people's colour shows on its guards, and on hoods, hems and shawls of the rest |
 | Finding the way | Roads as a net for carts and soldiers, and they wind (Reuben, 28 December 2026: nothing like a spider web; only the kings' roads fairly straight). The rest go across country with bends of their own, round lakes and cities. Nobody finds a way round a house on their own |
 | Speed | A square of country: about 1.5 ms a day. All trade: under 3 ms a day. Six years pass in one and a half seconds |
+| What is far away | Is drawn, but cheaply (Reuben, 28 December 2026). People beyond 46 m, and in a battle whoever has no body, are pictures of the game's own people (`base/pictures.js`); the forest goes on for 6.5 km as stands of trees (`base/farwood.js`). Neither has its own rule for who or what is there: the same people do the same things, and the same rule plants the trees |
 | When something breaks | A square or a valley that can't be read is grown again from its seed; a whole game that can't be read is put aside; the page says so |
 
 ## The tidy after 0.1 (Reuben, 28 December 2026: "Yes, towns first, then people")
@@ -144,6 +145,13 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   crowns at peace, do not raid each other. A banner on the pole shows whose it is; the one at the great house is still that of the people themselves.
 - **Lamath is no trade town any more**: two or three old ones who want nothing from anybody were counted as fifty people making iron.
 - **All villages were one layout**, because it was drawn from the length of their id. `plots()` in `base/homes.js` now lets each grow from where it lies.
+- **Villages stood on the flattest spots**, whatever was there. Now the ways across a land come first, and people stay where it is good to: where ways meet, by a brook or a lake
+  with fish, where a well needn't be dug deep, on level ground (`settle()` in `base/worth.js`, the same for forest and desert). How many houses a place has follows from the
+  same reasons, from three to thirteen. Marshes are looked for afterwards and keep away. The villages of the valley are still written down by hand.
+- **A village had its own way of placing houses** (`plots()`), beside the one the cities grow by. Forest and desert villages are now laid out by `base/townplan.js` too, joined to
+  the land and the roads by `base/township.js`; the clearing in the forest and the trodden ground follow what stands there. `plots()` is left for the villages of the valley, until they do the same.
+- **The old prototypes are no longer checked** (Reuben, 29 December 2026: "completely silly"). `base/tools/check.mjs` plays Hinterland. They stay as they are; nothing is kept for them.
+- **Farmhands bound sheaves in one field that had been cut in another**, and a farm could have a field 250 m away by its lanes. Both are gone.
 
 ## Next
 

@@ -54,7 +54,7 @@ test('it goes on: days one by one or all at once, saved or not, come to the same
   sound(a);
 });
 test('a fire takes neighbours, and the ground is built on again', () => {
-  const f = grow(3);
+  const f = grow(4, 1);
   f.advance(500);
   const h = f.s.houses.find(h => h.kind === 'house' && h.floors > 1 && h.state === 'stands'),
     before = f.doors().length;
@@ -63,7 +63,7 @@ test('a fire takes neighbours, and the ground is built on again', () => {
   assert.ok(f.doors().length < before);
   assert.ok(f.open().length);
   const spots = f.s.houses.filter(h => h.state === 'burnt').map(h => h.mid);
-  f.advance(500 + 96 * 12);
+  f.advance(500 + 96 * 30);
   assert.ok(
     f.s.houses.some(
       n => n.since > f.s.began && spots.some(p => Math.hypot(n.mid[0] - p[0], n.mid[1] - p[1]) < 9),

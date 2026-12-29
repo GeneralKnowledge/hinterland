@@ -46,6 +46,56 @@ export function choose(n, at, land, how) {
   }
   return best;
 }
+// The places of a stretch of land, one after another, each where it is best to live once the earlier ones are there. spots: [[x, z, luck]], where
+// they may stand; luck: what no rule knows, added to the worth. land.ways: [[[x, z], ...], ...], the ways people walked before anybody stayed:
+// where two of them meet is a fork, and whoever comes first takes the best of it. Nobody settles nearer than
+// `apart` to somebody else. good: what is not worth that much stays empty.
+export function settle(want, spots, land, { r = 45, apart = 640, cares = {}, good = -Infinity } = {}) {
+  const list = [],
+    path = (land.ways ?? []).flat(),
+    forks = [...(land.forks ?? [])];
+  (land.ways ?? []).forEach((a, i) => {
+    for (const b of land.ways.slice(i + 1)) {
+      let e = 60;
+      let hit = null;
+      for (const p of a)
+        for (const q of b) {
+          const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+          if (d < e) [e, hit] = [d, p];
+        }
+      if (hit) forks.push({ x: hit[0], z: hit[1], n: 4 });
+    }
+  });
+  const road = (x, z) => path.reduce((m, q) => Math.min(m, Math.hypot(q[0] - x, q[1] - z)), Infinity),
+    seen = spots.map(([x, z, luck]) => {
+      const w = worth(x, z, { ...land, forks, road }, { r, cares });
+      return { x, z, ...w, v: w.v + luck };
+    });
+  while (list.length < want) {
+    let best = null;
+    for (const q of seen)
+      if (
+        q.v > good &&
+        q.v > (best?.v ?? -Infinity) &&
+        list.every(p => Math.hypot(p.x - q.x, p.z - q.z) > apart)
+      )
+        best = q;
+    if (!best) break;
+    list.push({ ...best });
+  }
+  return list;
+}
 // What a place lives by, strongest first, for whoever asks why it is here at all.
 export const reasons = why =>
   Object.entries(why).filter(([k, v]) => v > 0.45 && !['dry', 'level', 'alone'].includes(k)).sort((a, b) => b[1] - a[1]).map(([k]) => k); // prettier-ignore
+
+// How many households such a place feeds, from few to many: each reason to be there brings some, and it is seldom quite what one would think.
+export const households = (why, few, many, luck) => {
+  const v =
+    0.3 * (why.water ?? 0) +
+    0.3 * (why.fork ?? 0) +
+    0.2 * (why.road ?? 0) +
+    0.2 * (why.food ?? 0) +
+    0.3 * (luck - 0.5);
+  return Math.round(few + (many - few) * Math.max(0, Math.min(1, 1.15 * v)));
+};

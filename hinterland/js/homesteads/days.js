@@ -296,11 +296,11 @@ class Place {
     if (job.work === 'reap' && no % 3) {
       this.to(s, [...place(u, z), ahead], 0.02, { act: 'reap' });
       on(1.7);
-      this.cut = [...place(u, z - 1.2), ahead];
+      (this.cut ??= {})[n] = [...place(u, z - 1.2), ahead]; // by field: nobody binds in one what lies in another
       this.sheaves = (this.sheaves ?? 0) + 1;
     } else if (job.work === 'reap') {
       // behind the reapers: bound, and set up in the rows where it dries
-      const q = this.cut ?? [...place(u, z), ahead];
+      const q = this.cut?.[n] ?? [...place(u, z), ahead];
       this.to(s, q, 0.012, { act: 'bind' });
       yield;
       const r = [

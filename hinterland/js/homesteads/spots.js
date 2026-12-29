@@ -39,6 +39,7 @@ function free(o, r, n, taken) {
       if (R > 11 && !o.lay(x, z)) continue;
       // and nothing between it and where people walk
       const l = walk(o, [o.x, o.z], [x, z]);
+      if (l.reduce((v, q, i) => v + (i && D(q, l[i - 1])), 0) > 2 * R + 25) continue; // a stone's throw off, but all the way round the gardens
       if (cells.some(c => l.some((q, i) => i && [0.25, 0.5, 0.75, 1].some(t => away(c.line, l[i - 1][0] + (q[0] - l[i - 1][0]) * t, l[i - 1][1] + (q[1] - l[i - 1][1]) * t) < 0.35)))) continue; // prettier-ignore
       return [x, z, r];
     }
@@ -171,6 +172,7 @@ export function spots(o) {
         wash: [...turn(p, p.w / 2 - 0.6, -p.d / 2 - 1.3), p.yaw + Math.PI],
         pen: [...turn(p, PEN.x - PEN.w / 2 - 0.7, PEN.z), p.yaw - Math.PI / 2],
         milk: [...turn(p, PEN.x - 0.4, PEN.z - 1.15), p.yaw - Math.PI / 2],
+        back: turn(p, PEN.x - PEN.w / 2 - 0.7, PEN.z + PEN.d / 2 + 0.4), // the corner that who comes from behind the pen goes round
         into: [-0.7, 0.6].map(e => turn(p, PEN.x - PEN.w / 2 + e, PEN.z - PEN.d / 2 + 0.93)),
         barn: front(y.barn, BARN.d / 2 + 0.9),
         shed: front(y.shed, SHED.d / 2 + 0.8),

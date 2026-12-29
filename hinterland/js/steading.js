@@ -6,6 +6,7 @@ import { hash, noise, smooth, lerp } from 'base/random.js';
 import { balk, depth, within } from 'base/strips.js';
 
 export const sites = [];
+export const dens = []; // where a gang could hide, [x, z] of each, for whoever looks for a place later (roads.js knows them)
 const TILE = 128,
   FAR = 96,
   tiles = new Map(),

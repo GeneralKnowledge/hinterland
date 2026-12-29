@@ -146,6 +146,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | The households of the two streets in `LIVED` (Meridian inside the first gate, the middle of Hartholm's grown quarter): who they are, whose door it is, work, coin, debts, what is ordered, sold and thrown into the gutter | `js/street/rules.js`, for `js/city.js` | asks `g.cities[n].street`: `owner(i)` for a door's number, `street.houses`; changes it only through its methods (`struck`, `sell`, `give`, `takes`, `brings`) |
 | The stores of a city's tavern, brewhouse, smithy and stable, and every load on its way to them; who owes whom at the dice | `base/workshops.js` and `base/tavern.js`, one `Works` for each city in `base/trade.js` (`trade.works`) | asks `city.places.works`: `wants`, `send`, `arrive`, `bring`, `buy`, `sell`; `own = true` if somebody else carries everything |
 | Where those buildings stand, who is in them at what hour, the fights in the tavern | `js/places.js`, one `Places` for each city (`city.places`); the counter and the dice, `js/game/inn.js` | asks `city.places`: `inside`, `front`, `gossip`; and `g.stables.pens()` for every stall of both cities |
+| The pub with three seats, and what is behind it of an evening | nobody saves it: `js/clubs.js`, one `Clubs` for each city (`city.clubs`), picks who belongs to it from the city's people and the world's seed; `base/backroom.js` builds it | `js/city.js` asks it where its people are, taking asks for its hands, `g.vale.rooms` keeps the room behind. Look: `node hinterland/tools/clubs.mjs` |
 | The inns beside the road: where they stand | `js/crossings.js`, found once by `net()` in `js/roads.js` from how many ways to a city pass each fork | asks `swept`, `lodged` for the ground |
 | What an inn has, owes and earns; the landlady, her guards; the beds of tonight | `base/inns.js` (`trade.inns`, saved in `trade.s.inns`) | asks `trade.inns.near(x, z, far)`, takes a bed with `inn.bed(kind, purse)` |
 | Its houses, who is where at what hour, what can be bought and done there | `js/wayside.js` (`g.wayside`), a `Places` with four houses | `stay(p, day)` gives a party of the trade its place in the yard |
@@ -161,6 +162,9 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   earlier ones. Only the kings' roads are fairly straight. Where one crosses a brook there is a small bridge, no two alike (`js/bridges.js`, drawn by `base/spans.js`), but for
   the two fords nearest Hartholm, which are the traveller's to bridge. `deck(x, z, y)` there gives the height of boards or a bridge over the ground. In some bends lies a small wet hollow
   (`bogOf` in `weald/js/shire.js`): carts go round it, people on foot go through on planks (`net().cuts`). Whoever walks over open ground goes by `stroll()` or `stray()`, never along a ruler.
+- Whoever is seen walking steps round trunks and rocks: `base/aside.js`, which `People` in `base/people.js` asks for everybody near, in a fight too. What stands in the way
+  is `stage.inWay` in `js/game/country.js`. A band with somewhere to be (`goal` in `base/trade.js`) takes the way `js/lead.js` finds, by the road where that is quicker: on one they make
+  1.2 of their pace, in the wood 0.8. It is looked for only when somebody is near enough to see them.
 - `js/roads.js` turns the villages, farms, two cities and their roads into one net; `base/trade.js` runs everything on it, player or no player:
   carts, robbers, patrols, hunters, hunger, loyalty, armouries, rulers and commanders, wars. It is plain numbers and advances by days at once.
 - `js/wayfarers.js` gives bodies to whoever of that is near, and hands back what is done to them. Also whoever hides in the deep forest.
@@ -306,7 +310,7 @@ round unseen, and the hour and the weather for all. Without a right key the page
 - Dunes only move for somebody within about a kilometre of the old desert. The ground is drawn for `landT`, not for the hour.
 - What makes the old desert strange counts only time and distance spent in it.
 - Speed: nothing of a land may be worked out while its part is off.
-- Whenever what is saved changes its form: `VERSION` one up and one more step in `STEPS` (`js/game/state.js`), with a test in `tests/state.test.mjs`.
+- Whenever what is saved changes its form, or the land does (other towns or roads): `VERSION` one up (`js/game/state.js`). Older games are put aside and a new one begins.
 - Chance that matters comes from a named stream (`draw(s, 'weather')`), never from `Math.random()`.
 - From higher than `LOW` no towns, people or woods are looked after, only the ground.
 

@@ -7,7 +7,7 @@
 // where the market is. A third number h with a place is how high it is above the ground there.
 import { Part } from './part.js';
 import * as THREE from 'base/vendor/three.module.min.js';
-import { Mason } from 'base/blocks.js';
+import { Mason, given } from 'base/blocks.js';
 import { Homes, IRON } from 'base/homes.js';
 import { People } from 'base/people.js';
 import { Throng, GEAR, WEAR } from 'base/crowd.js';
@@ -18,10 +18,12 @@ import { cities, within } from './cities.js';
 import { SWORD, SPEAR } from 'base/arms.js';
 import { arm } from './wares.js';
 import { USES } from 'base/uses.js';
+import { habit } from 'base/moves.js';
 import { StreetLife } from './stand-in.js';
 import { Quarter } from './quarter.js';
 import { Minster } from './minster.js';
 import { Places } from './places.js';
+import { Clubs } from './clubs.js';
 import { Hall, COURT } from './court.js';
 import { Rampart } from './rampart.js';
 import { crooked, rough } from 'base/handmade.js';
@@ -128,6 +130,7 @@ function* build(city) {
     yield;
   }
   city.places.raise(thing, list);
+  city.clubs.raise(thing, list);
   yield;
   // the market: nobody has told anybody where to stand, but nobody stands where the carts come through
   city.stalls.forEach((s, i) => {
@@ -268,7 +271,11 @@ const CLIPS = [
   'walk-female',
   'walk-formal',
   'walk-carry',
+  'walk-injured',
+  'jog',
   'sprint',
+  'sitting-idle',
+  'sitting-talking',
   'hammering',
   'fixing-kneeling',
   'sit-ground-idle',
@@ -349,7 +356,10 @@ function spot(m, k, city, from) {
   if (m.round) return aloft(m, k, city);
   const { site, places } = city,
     part = (((k * SLOT) % 1) + 1) % 1,
-    work = places.spot(m, k, part, from) ?? city.minster?.spot(m, from ?? k * SLOT, SLOT);
+    work =
+      places.spot(m, k, part, from) ??
+      city.clubs.spot(m, k, part) ??
+      city.minster?.spot(m, from ?? k * SLOT, SLOT);
   if (work) return work;
   const { q, home, job, i } = m,
     h = n => hash(i, k, 950 + n),
@@ -541,6 +551,7 @@ export class City extends Part {
     this.site = cities[id];
     this.things = [];
     this.places = new Places(this);
+    this.clubs = new Clubs(this);
     this.hall = new Hall(this);
     this.grid = new Map();
     this.built = false;
@@ -774,7 +785,7 @@ export class City extends Part {
     this.doors = this.quarter.list;
     this.#clear();
     const put = (m, casts = true) => {
-      const o = new THREE.Mesh(m.geometry(), this.homes.mat);
+      const o = new THREE.Mesh(given(m.geometry()), this.homes.mat);
       o.renderOrder = 1;
       this.stage.put(o, CITY, casts);
       return o;
@@ -916,6 +927,7 @@ export class City extends Part {
     if (this.street) o.push(...this.street.around(x, z, r));
     o.push(...this.rampart.around(x, z, r));
     this.places.around(x, z, r, o);
+    this.clubs.around(x, z, r, o);
     this.minster?.around(x, z, r, o);
     return o;
   }
@@ -983,8 +995,7 @@ export class City extends Part {
     const { eye, throng, people } = this,
       o = (this.o ??= {}),
       CITY = this.at,
-      near = (this.close ??= []),
-      T = this.stage.U.uTime.value;
+      near = (this.close ??= []);
     near.length = 0;
     this.asked = 0;
     throng.begin();
@@ -1009,9 +1020,11 @@ export class City extends Part {
         busy = fray.has(W.tag * 1e5 + m.p.id);
       if (d > see) return;
       seen++;
-      if (d < 46 || busy)
+      // whoever has a body keeps it a little longer, or they would go to and fro at the edge
+      const has = throng.of(m).bodied >= throng.tick - 1;
+      if (d < (has ? 48 : 46) || busy || throng.lingers(m))
         near.push([
-          busy ? -1 : d,
+          busy ? -1 : has ? d * 0.95 : d,
           m,
           {
             x: o.x,
@@ -1027,8 +1040,9 @@ export class City extends Part {
             exact: o.exact,
             doing: 'city',
           },
+          !busy && d > 48,
         ]);
-      else if (d < 70 || this.#seen(dx, o.y + 1 - eye.y, dz, d)) this.#afar(m, o, T);
+      else if (d < 70 || this.#seen(dx, o.y + 1 - eye.y, dz, d)) this.#afar(m, o);
     };
     for (const m of this.folk) {
       if (m.moved || m.gone || (reign && m.role === 'ruler')) continue;
@@ -1055,8 +1069,12 @@ export class City extends Part {
     }
     this.street?.each(show);
     near.sort((a, b) => a[0] - b[0]);
-    near.forEach(([, m, q], i) => {
-      if (i < 78 * share)
+    const most = 78 * share;
+    near.forEach(([, m, q, off], i) => {
+      off ||= i >= most;
+      if (!off || (i < most + 8 && throng.lingers(m))) {
+        const w = throng.bodied(m, off);
+        q.from = throng.of(m);
         add(W, m.p, {
           ...q,
           act: q.act ?? undefined,
@@ -1065,7 +1083,8 @@ export class City extends Part {
           tone: m.tone,
           wear: m.role === 'ruler' ? undefined : q.wear,
         });
-      else this.#afar(m, q, T);
+        if (off || w > 0) this.#afar(m, q, w);
+      } else this.#afar(m, q);
     });
     this.seen = seen;
     throng.end();
@@ -1141,6 +1160,7 @@ export class City extends Part {
       }
     }
     this.places.hands(st, l);
+    this.clubs.hands(st, l);
     this.hall.hands(st, l);
     this.hall.tellable(st, l);
     this.minster?.hands(st, l);
@@ -1181,31 +1201,33 @@ export class City extends Part {
       });
     return l;
   }
-  #afar(m, o, T) {
-    const c = o.go
-      ? o.go > 2.6
-        ? 'sprint'
-        : o.gear === GEAR.basket
-          ? 'walk-carry'
-          : m.job === 'guard'
-            ? 'walk-formal'
-            : ['walk', 'walk-relaxed', 'walk-female'][m.i % 3]
-      : CLIPS.includes(USES[o.act]?.clip ?? o.act)
-        ? (USES[o.act]?.clip ?? o.act)
-        : 'idle-a';
-    this.throng.add(
+  // Somebody seen from afar. w: how much of them, while they change from a body to a picture or back (Throng).
+  #afar(m, o, w = 1) {
+    const { throng, people, world } = this,
+      id = people.id(world, m.p),
+      guard = m.job === 'guard',
+      does = (this.does ??= { sit: 0, work: 0 });
+    // the same choice their body makes
+    Object.assign(does, { id, p: m.p, gear: guard && o.gear === undefined ? GEAR.spear : o.gear, act: o.act, tall: m.tall }); // prettier-ignore
+    const q = throng.step(
+      m,
+      habit(does, o.go ?? 0, this.stage.U.uTime.value, USES),
+      people.crowd.known.get(id)?.mover,
+    );
+    throng.add(
       o.x,
       o.y,
       o.z,
       o.yaw,
       m.tall,
-      c,
-      T * (o.go ? o.go / (this.g.stage.moves.pace(c) * 1.25 * m.tall) : 1) + m.i * 0.37,
+      q.clip,
+      q.t,
       m.p.dye,
       m.tone,
       m.hood,
-      m.job === 'guard' ? GEAR.spear + WEAR.helmet : -1,
-      this.people.fit(this.world, m.p, { x: o.x, z: o.z, hood: m.hood, armed: m.job === 'guard' }),
+      guard ? GEAR.spear + WEAR.helmet : -1,
+      people.fit(world, m.p, { x: o.x, z: o.z, hood: m.hood, armed: guard }),
+      w,
     );
   }
   #say(o, n) {
@@ -1213,7 +1235,7 @@ export class City extends Part {
     const m = this.folk[o.p.id - 1],
       own = this.g.life?.says(o.p, n, m, this);
     if (own) return own;
-    const T = this.places.says(m, n) ?? this.#hears(m, n);
+    const T = this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.#hears(m, n);
     if (T) return T;
     const v = this.world.you(FOLK),
       any = l => l[Math.floor(hash(m.i, n, 947) * l.length)];
@@ -1282,6 +1304,9 @@ export class City extends Part {
     if (n % 3 === 1 && hash(m.i, 6, 949) < 0.6) return this.g.roads.news(m.i % 7);
     return null;
   }
+  spots() {
+    return this.clubs.spots();
+  }
   tend(dt, all) {
     if (this.built && !this.asleep) {
       while (this.quarter?.tend() && all);
@@ -1346,6 +1371,7 @@ export class City extends Part {
     this.hall.update(this.folk);
     this.#gate(dt, st, you, playing);
     if (far < this.site.most + 60) this.places.update(dt, day, st, playing);
+    if (far < this.site.most + 60) this.clubs.update(dt);
     this.minster?.update(dt, day);
     this.people.update(dt, day, st, playing);
     this.street?.draw(dt);

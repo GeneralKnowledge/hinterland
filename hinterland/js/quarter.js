@@ -2,7 +2,7 @@
 // what is kept of them; and what fills the gaps between them (gaps.js). It is drawn square by square, so that one new house does not mean building the
 // whole city again.
 import * as THREE from 'base/vendor/three.module.min.js';
-import { Mason } from 'base/blocks.js';
+import { Mason, given } from 'base/blocks.js';
 import { rough } from 'base/handmade.js';
 import { sign, TRADES } from 'base/oldways.js';
 import { hash } from 'base/random.js';
@@ -278,7 +278,7 @@ export class Quarter {
       [fine, false],
     ]) {
       if (!m.p.length) continue;
-      const o = new THREE.Mesh(m.geometry(), homes.mat);
+      const o = new THREE.Mesh(given(m.geometry()), homes.mat);
       o.renderOrder = 1;
       cell.meshes.push(stage.put(o, CITY, casts));
       if (casts) continue;

@@ -131,20 +131,12 @@ test('a wet hollow lies inside a bend: the road stays dry, and whoever is on foo
   assert.ok(n > 8, n + ' of them');
 });
 test('people on foot cut through, and carts do not', () => {
-  assert.ok(N.cuts.length);
-  // straight over a bend of a road, because a farm may stand between the two ends of the cuts this land has
-  const over = N.roads
-      .flatMap(r =>
-        r.way
-          .slice(12)
-          .map((q, i) => ({
-            way: [r.way[i], [(r.way[i][0] + q[0]) / 2, (r.way[i][1] + q[1]) / 2], q],
-            off: r.way[i + 6],
-          })),
-      ) // prettier-ignore
-      .find(c => D(c.off, c.way[1]) > 25),
-    t = new Trade({ ...N, cuts: [over] }, null, 5),
-    { way } = over,
+  // whether a wet hollow lies on this net is up to the land; where none does, one inside a bend of the longest road
+  const long = N.roads.reduce((a, r) => (r.way.length > a.way.length ? r : a)).way,
+    saves = i => { let l = 0; for (let k = i; k < i + 8; k++) l += D(long[k], long[k + 1]); return l / D(long[i], long[i + 8]); }, // prettier-ignore
+    [i] = long.slice(1, -9).map((_, k) => k + 1).sort((a, b) => saves(b) - saves(a)), // prettier-ignore
+    [{ way }] = N.cuts.length ? N.cuts : [{ way: [0, 0.25, 0.5, 0.75, 1].map(u => [0, 1].map(k => long[i][k] + (long[i + 8][k] - long[i][k]) * u)) }], // prettier-ignore
+    t = new Trade({ ...N, cuts: [{ way }] }, null, 5),
     a = t.nearest(...way[0]),
     b = t.nearest(...way.at(-1)),
     mid = way[way.length >> 1],

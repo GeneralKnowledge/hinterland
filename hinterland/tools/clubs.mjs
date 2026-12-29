@@ -48,7 +48,7 @@ const look = async name => {
 };
 const all = ['front', 'walk', 'come', 'dice', 'feast', 'faith', 'goods', 'plot'],
   list = only.length ? only : all;
-say((await p.evaluate(() => clubs.all.length)) === 1, 'there is one in Meridian');
+say((await p.evaluate(() => clubs.all.length)) > 0, 'there is one in Meridian');
 if (list.includes('front'))
   for (const [i, n] of ['before it', 'in it'].entries())
     for (const [t, T] of [

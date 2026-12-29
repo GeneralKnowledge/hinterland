@@ -56,8 +56,10 @@ await p.evaluate(CITY => {
       };
     st.T = Math.floor(st.T) + (st.T % 1 > 0.4 ? 1.4 : 0.4);
     if (!C.folk?.[999]) stand(C.at.x + 46, C.at.z + 46, C.at.x, C.at.z);
-    const [r, a] = C.folk[BODY[role]].post ?? { regent: [32.4, Math.PI / 4], ear: [32.4, Math.PI / 4], ruler: [30, Math.PI / 4], coin: [44, Math.PI / 4 + 0.3], judge: [44, Math.PI / 4 - 0.3], grain: [83.4, Math.PI / 8 + 0.02], roads: [204, 0.03], guard: [90, 1.9635] }[role]; // prettier-ignore
-    stand(C.at.x + Math.cos(a) * (r + 4), C.at.z + Math.sin(a) * (r + 4), C.at.x, C.at.z);
+    run(2);
+    const w = {};
+    C.where(C.folk[BODY[role]], C.now, w);
+    stand(w.x + 3, w.z + 3, w.x, w.z);
     const o = find();
     if (!o) return null;
     stand(o.x + Math.sin(o.yaw + side) * -far, o.z + Math.cos(o.yaw + side) * -far, o.x, o.z);

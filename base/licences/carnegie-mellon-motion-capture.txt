@@ -1,0 +1,11 @@
+base/takes-data.js is made from recordings of Carnegie Mellon University's motion capture library, http://mocap.cs.cmu.edu
+
+As the library asks:
+  The data used in this project was obtained from mocap.cs.cmu.edu.
+  The database was created with funding from NSF EIA-0196217.
+
+What the library allows (its front page and its questions and answers, read in December 2026): the recordings are free to use, in research and in
+commercial products too, and may be copied, changed and passed on. They may not be sold as they are, not even converted into another format.
+Hinterland holds none of them: only averages, differences and short excerpts of key poses, on a body of its own.
+
+Read from the BVH files that Bruce Hahne made of them (cgspeed.com), who puts no limits of his own on their use.

@@ -10,6 +10,7 @@ import { Solid, sweep, aimed, raised, BEFORE } from './solid.js';
 import { hash } from './random.js';
 import { severs } from './wounds.js';
 import { ROUND } from './medley.js';
+import { lifts, quick } from './frail.js';
 import { choose, follow } from './aiming.js';
 import { speed, during, kindOf, ways, placed, stops } from './swing.js';
 import { shoots, NEAR as CLOSE } from './archery.js';
@@ -78,9 +79,14 @@ export class Brawl {
             : 0.12 + 0.25 * (p.bold ?? 0.3))
     );
   }
-  // What is wrong with them, and how much of an arm that leaves: 0 whole, 1 of no use.
-  hurt(o, f, key) {
-    return (f?.battle ? null : this.people.wounds.now(o.p)?.frail[key]) ?? 0;
+  // How much of an arm is of no use to them, 0 to 1, and how quick they still are with what is in their hand (frail.js). side: -1 left, 1 right.
+  sore(o, side) {
+    const w = this.people.wounds.now(o.p);
+    return w ? 1 - lifts(w, side) : 0;
+  }
+  quick(o) {
+    const w = this.people.wounds.now(o.p);
+    return w ? quick(w) : 1;
   }
   leg(p, more = 0) {
     const { wounds } = this.people;
@@ -107,7 +113,7 @@ export class Brawl {
       board = this.shielded(o, f),
       bare = f.gear === GEAR.none,
       // an arm that is hurt is slow to come up, or does not come up at all
-      arm = this.hurt(o, f, board ? 'armL' : 'armR');
+      arm = this.sore(o, board ? -1 : 1);
     if (arrow && !board) return;
     if (!arrow && !(f.kneel || f.lame) && chance() < s * (bare ? 0.3 : 0.14)) {
       // out of the way of it
@@ -270,6 +276,8 @@ export class Brawl {
     f.yaw = Math.atan2(dx, dz);
     f.next = f.flat + between(0.3, 0.9);
     f.once = { name: 'hit-knockback', from: 0.13, to: 0.62, rate: 1.35, stay: true };
+    // now and then an ankle does not take it well
+    if (chance() < 0.12) this.leg(o.p, between(0.08, 0.35));
     return true;
   }
 
@@ -640,7 +648,7 @@ export class Brawl {
         if (w) f.lands = Math.max(1e-3, f.lands + w.when / quick);
       }
       if (f.lands > 0) return;
-      f.next = f.battle ? f.battle.rests(f) : between(...A.rest) * (1.35 - 0.5 * s) * (f.kneel ? 1.3 : 1) * (1 + 1.4 * this.hurt(o, f, 'armR')); // prettier-ignore
+      f.next = f.battle ? f.battle.rests(f) : between(...A.rest) * (1.35 - 0.5 * s) * (f.kneel ? 1.3 : 1) / this.quick(o); // prettier-ignore
       this.#land(o, f, foe, at, { D, A, off }, st);
       return;
     }
@@ -717,9 +725,9 @@ export class Brawl {
     f.meant = m;
     f.last = kindOf(S);
     // with a sore arm it takes longer to lift, and there is less in it
-    const arm = this.hurt(o, f, 'armR');
+    const quick = this.quick(o);
     f.lands = S.lands;
-    f.weak = 1 - 0.5 * arm;
+    f.weak = 0.3 + 0.7 * quick;
     f.aim = [m.part, S.at[1]];
     f.name = null;
     f.blow = { swing: S, lands: S.lands };
@@ -842,8 +850,10 @@ export class Brawl {
       real = !!q.world.harm;
     let n = stops ? 0 : hurt * through(hit.part, wear, blunt) * bite;
     if (q.man) {
+      const off = stops ? null : severs(hit, weight, wear);
+      if (!stops) this.marks(q, hit, { n, weight: weight * bite, blunt, by: o, off });
       if (f) this.feel(q, hit, { weight: weight * bite, n });
-      if (q.man.battle.struck(q.man, hit, { weight, blunt, by: o.man }).out) people.fray.delete(q.id);
+      if (q.man.battle.struck(q.man, hit, { weight, blunt, by: o.man, off }).out) people.fray.delete(q.id);
       people.onMeet?.(q, hit, { hard: stops || rings(hit.part, wear), wood: hit.part === 'shield', weight });
       return;
     }
@@ -872,6 +882,13 @@ export class Brawl {
   // They have just lost an arm or a leg: what was in that hand falls, and nobody stays on their feet for long.
   maims(q, f, off, hit) {
     const { people } = this;
+    if (q.man) {
+      // one of many: what they carry is kept there, and so is what becomes of them
+      if (off.what === 'arm')
+        if (off.side > 0) this.loses(q, q.man, hit);
+        else q.man.wear &= ~(WEAR.shield | WEAR.tall);
+      return;
+    }
     if (off.what === 'arm') {
       const wear = Math.max(0, q.wear ?? 0);
       if (off.side > 0) {

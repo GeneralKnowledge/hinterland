@@ -423,7 +423,9 @@ export class People {
       folk: p.dye ?? colours(world, p.folk).dye,
       tone: hash(p.id, 3, 897),
       hood,
-      stoop: kin === 'human' ? 0.02 + 0.28 * smooth(52, 74, a) + (p.health < 0.6 ? 0.15 : 0) : 0,
+      stoop: 0,
+      // how they hold themselves and go: the dials of takes.js
+      manner: kin === 'human' && a > 52 ? { old: 0.9 * smooth(52, 76, a) } : undefined,
       work: 0,
       sit: 0,
       ...o,
@@ -901,8 +903,10 @@ export class People {
       n = stopped ? 0 : hurt * through(hit.part, wear, blunt) * biting(hit.square ?? 1) * (down ? 2 : 1);
     if (who.man) {
       // one of many: battle.js knows what becomes of them
+      const off = stopped || arrow ? null : severs(hit, weight, wear);
+      if (!stopped) this.brawls.marks(who, hit, { n, weight, blunt, by: null, off });
       if (this.fray.has(who.id)) this.brawls.feel(who, hit, { weight, n, arrow });
-      const { out } = who.man.battle.struck(who.man, hit, { weight, blunt, arrow });
+      const { out } = who.man.battle.struck(who.man, hit, { weight, blunt, arrow, off });
       if (out) this.fray.delete(who.id);
       return {
         who,
@@ -915,7 +919,7 @@ export class People {
       };
     }
     this.alarm(world, p.folk, who.x, who.z, 32, who);
-    const off = !stopped && !arrow && this.brawls && severs(hit, weight * 0.95, wear),
+    const off = !stopped && !arrow && this.brawls && severs(hit, weight, wear),
       dead = !stopped && world.strike(p, off ? (off.what === 'head' ? 9 : Math.max(n, 0.35)) : n);
     if (!stopped && this.brawls) this.brawls.marks(who, hit, { n, weight, blunt, by: null, off });
     if (dead) {

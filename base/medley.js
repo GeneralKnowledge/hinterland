@@ -54,7 +54,8 @@ class Course {
 }
 
 export class Medley {
-  // kind: of MEDLEYS. sore: { part, side: -1 left, 1 right, cut }, where they are hurt, or nothing.
+  // kind: of MEDLEYS. sore: { part, side: -1 left, 1 right, cut, lost }, where they are hurt, or nothing.
+  // lost: arms and legs they had lost long before, as frail.js has them: no weight on them, and no use of them.
   constructor(kind, id, sore = {}) {
     this.M = MEDLEYS[kind];
     this.kind = kind;
@@ -64,6 +65,9 @@ export class Medley {
     const own = hash(id, 1, 977) < 0.5 ? -1 : 1;
     this.sore = sore.side || own;
     this.cut = sore.cut ? this.sore : 0;
+    const gone = (what, x) => !!sore.lost?.some(l => l.what === what && l.side === x);
+    this.armless = [-1, 1].map(x => x === this.cut || gone('arm', x));
+    this.legless = [-1, 1].map(x => gone('leg', x));
     this.out = {};
     this.weak = 0;
     this.pace = 0.8 + 0.55 * hash(id, 2, 977);
@@ -81,7 +85,8 @@ export class Medley {
       (p, n) => {
         let s = turned(n);
         // no weight on an arm that is hurt
-        if (part === 'arm' && p.prop && p.prop !== 'both') s = p.prop === 'L' ? this.sore : -this.sore;
+        const spared = part === 'arm' ? this.sore : this.armless[0] ? -1 : this.armless[1] ? 1 : 0;
+        if (spared && p.prop && p.prop !== 'both') s = p.prop === 'L' ? spared : -spared;
         const X = v => [v[0] * s, v[1], v[2]],
           on = p.on ?? (kind === 'belly' ? [-0.3, 0, 0.6] : [-0.36, 0, -0.35]),
           left = p.prop === 'both' || p.prop === (s > 0 ? 'L' : 'R'),
@@ -89,8 +94,8 @@ export class Medley {
           x = Math.abs(on[0]) * (p.prop === 'R' && kind === 'curled' ? -1 : 1);
         return [
           p.hips, ...X(p.up), ...X(p.front), p.bend[0], p.bend[1] * s, p.bend[2] * s,
-          left && !(part === 'arm' && this.sore < 0) ? 1 : 0, -x, 0, on[2] + 0.05 * (hash(id, n, 982) - 0.5),
-          right && !(part === 'arm' && this.sore > 0) ? 1 : 0, x, 0, on[2] + 0.05 * (hash(id, n, 983) - 0.5),
+          left && spared >= 0 && !this.armless[0] ? 1 : 0, -x, 0, on[2] + 0.05 * (hash(id, n, 982) - 0.5),
+          right && spared <= 0 && !this.armless[1] ? 1 : 0, x, 0, on[2] + 0.05 * (hash(id, n, 983) - 0.5),
         ]; // prettier-ignore
       },
       1.25,
@@ -121,7 +126,11 @@ export class Medley {
       return [0.35 + 0.3 * h(0), h(1), h(2), h(3), h(4)];
     }, [3, 9]); // prettier-ignore
     this.push = [-1, 1].map(x =>
-      part === 'leg' && this.sore === x ? 0 : hash(id, 5 + x, 987) < 0.7 ? 1 : 0.15,
+      (part === 'leg' && this.sore === x) || this.legless[x < 0 ? 0 : 1]
+        ? 0
+        : hash(id, 5 + x, 987) < 0.7
+          ? 1
+          : 0.15,
     );
   }
   #pick(list, n, salt) {
@@ -246,10 +255,12 @@ export class Medley {
       for (let i = 0; i < 3; i++) head[i] += ([arms ? 14 - 44 * looks : 20 - 34 * looks, 0, 16 * sin(t * 0.5 + id)][i] - head[i]) * k; // prettier-ignore
     }
     hands.forEach((h, i) => {
-      const hurt = this.part === 'arm' && this.sore === h.x;
+      // whoever is cut open drags themselves along with one arm and keeps the other hand on it
+      const open = this.part === 'belly' && this.sore === h.x && !this.armless[1 - i],
+        hurt = (this.part === 'arm' && this.sore === h.x) || this.armless[i] || open;
       if (props[i] > 0.001) h.go(on[i], props[i]);
       if (crawl && !hurt) h.go(crawl[i].hand, smooth(moves));
-      else if (crawl && !this.cut) h.go('belly', smooth(moves));
+      else if (crawl && !this.armless[i]) h.go('belly', smooth(moves));
       if (asks > 0.01 && !hurt && (h.x === this.side || (this.part === 'arm' && this.sore !== h.x)))
         h.go([h.x * 0.24 + drift(15, 0.05), kind === 'sits' ? 1.15 : 0.86 + drift(16, 0.04), kind === 'back' ? -0.4 : 0.45], asks); // prettier-ignore
     });

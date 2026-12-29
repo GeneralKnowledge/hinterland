@@ -10,7 +10,7 @@ const { min, max, exp, abs } = Math,
   between = (a, b) => a + (b - a) * Math.random(),
   LR = side => (side > 0 ? 'R' : 'L');
 // How much has to be behind an edge for it to go right through, where 1 is a good blow with something of one kilogram; see force in brawl.js.
-const THROUGH = { arm: [0.9, 0.78], neck: [0.85, 0.85], leg: [1.3, 1] }, // the upper part of it, and the lower
+const THROUGH = { arm: [0.8, 0.7], neck: [0.75, 0.75], leg: [1.15, 0.9] }, // the upper part of it, and the lower
   HEALS = 7, // days in which two thirds of it get better
   STAYS = 0.28; // of a bad wound, for life
 // Whether that takes it off: only an edge does, straight on, across the bone and not along it, with a great deal behind it, and not through iron.

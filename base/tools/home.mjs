@@ -50,13 +50,17 @@ fs.writeFileSync(
 const i = path.join(out, 'index.html');
 fs.writeFileSync(
   i,
-  fs.readFileSync(i, 'utf8').replace(
-    '</head>',
-    () => `<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="${title}">
+  fs
+    .readFileSync(i, 'utf8')
+    // without the bars of a browser the page goes to the edges, behind the clock and the notch (shell.css and vellum.js keep buttons clear of them)
+    .replace(/(<meta name="viewport" content="[^"]*)"/, '$1,viewport-fit=cover"')
+    .replace(
+      '</head>',
+      () => `<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="${title}">
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});navigator.storage?.persist?.().catch(()=>{})})</script>
 </head>`,
-  ),
+    ),
 );
 
 // ---- the worker, with a list of all files and what is in them

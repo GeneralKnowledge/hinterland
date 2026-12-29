@@ -302,6 +302,9 @@ villagers with a talent who draw what mattered to them. Not wanted for now: deer
 - **Faces are drawn by pen, not taken from pictures.** Faces of invented people made by a computer were tried and laid over the heads: too detailed beside the rest (Reuben, 29 December, 13:12). A few strokes more than the plain head has, by age and person (`base/likeness.js`).
 - **Things can be recognised, and it still looks drawn** (Reuben, 29 December, 13:38). The pen sees in the shade now: a wall that was all dark is drawn by its edges and what is on it. Artists differ in what they
   work with, not only in how steady they are: most with a pen, some with charcoal, some with a brush and water; what is bought off a tray is often a woodcut.
+- **One sees how well somebody can draw** (Reuben, 29 December, 16:25 and 16:26). Where a child lives, drawings lie on the floor: their own family with the hats and beards they have, their own beasts, what happened to them,
+  and nobody under four can be asked what it is. Most grown people draw plainly; one in six of those who draw is gifted, and masters are paid by houses that have a little over: a fine pen, crossed lines, shade on the face,
+  in a frame. Above that there is only oil, for rulers and the rich.
 - **Rulers and rich houses have themselves painted** (Reuben, 13:38): in their best, in a chair of state or beside it, with the family, velvet and a land behind them. It is the real person with the real clothes of that court; those who ruled
   before hang there too. Nobody is a painter by trade yet, that waits.
 - **How a house shows what it has follows from one number**, `who.pomp`, from the court's own fashion or from means. A modest court has less of all of it. Tapestries, chandeliers, plate and beds of state stand only where it is high.

@@ -321,7 +321,7 @@ const CLIPS = [
 ];
 const homeOf = ({ i, q }, doors) => doors[(i * 7 + floor(q(1) * 5)) % doors.length];
 export const SLOT = 0.06;
-const FAR_OFF = 70; // metres: nobody sees there whether a step is a tenth of a second old
+const FAR_OFF = 50; // metres: nobody sees there whether a step is a tenth of a second old
 const FAR = 1.15; // how much faster than they like people go on a long way
 // Each one: { p, tall, home (a door), job, spot(k) } where a spot is { x, z, h, act, yaw, gear, in, via }.
 // dice(i): what each is made with, and name(i): whoever has come by the road brings their own (thousand.js).

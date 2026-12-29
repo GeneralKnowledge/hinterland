@@ -73,9 +73,18 @@ export function frame(g) {
     st.T += (dt * rate) / DAY;
     dunes.T = stage.clip.lv[0].T;
     // What is made in the background shares this much; there is no hurry unless time flies, and none at all to be saved where nobody plays or a film is made.
-    spare.begin(!dt || !playing || stage.patience || globalThis.BASE_TEST ? Infinity : rate > 3 ? 12 : 4);
+    spare.begin(
+      !dt || !playing || stage.patience || globalThis.BASE_TEST
+        ? Infinity
+        : rate > 3
+          ? 12
+          : stage.size.ms > 20
+            ? 2.5
+            : 4,
+    ); // less for one that is late already
+    spare.thrifty = !!dt && playing && !stage.patience && !globalThis.BASE_TEST;
     spare.takes(() => {
-      if (g.living.settle(4)) g.living.advance(g.date(), 12);
+      if (g.living.settle(dt && playing ? 2.5 : 4)) g.living.advance(g.date(), 12);
     }); // first what is left of the past of places nobody has been to yet
     if (playing) {
       st.played += dt;

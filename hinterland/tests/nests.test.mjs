@@ -53,7 +53,7 @@ test('all the chicks are fed, by both, and they gape only when there is somebody
   assert.ok(open / n > 0.02 && open / n < 0.4, `${open / n}`);
   assert.ok(alone / n < 0.02, `${alone / n}`);
   assert.ok(leap < 0.8, `${leap}`);
-  assert.ok(said.includes('chick'));
+  assert.ok(said.includes('nestling'));
 });
 test('whoever comes close is scolded; nobody flies in, and the chicks lie flat', () => {
   const { run, said } = world();

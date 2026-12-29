@@ -148,7 +148,7 @@ const CALLS = {
     soft: true,
   },
   // blackbirds (nests.js): chicks that want to be fed, and an old one that has seen you
-  chick: { n: [3, 6], gap: 0.12, len: 0.07, f: 3700, bend: [1.05, 1.2, 0.85], form: [[4300, 2, 1]], air: 0.25, v: 0.1 }, // prettier-ignore
+  nestling: { n: [3, 6], gap: 0.12, len: 0.07, f: 3700, bend: [1.05, 1.2, 0.85], form: [[4300, 2, 1]], air: 0.25, v: 0.1 }, // prettier-ignore
   scold: { n: [4, 9], gap: 0.17, len: 0.05, f: 2300, bend: [1.25, 1.1, 0.8], form: [[2900, 2.5, 1], [5200, 3, 0.4]], air: 0.35, v: 0.24 }, // prettier-ignore
   magpie: { n: [5, 11], gap: 0.082, len: 0.05, f: 1050, bend: [1.15, 1, 0.7], form: [[1900, 2.5, 1], [3300, 3, 0.8]], air: 0.9, v: 0.42 }, // prettier-ignore
   fox: { n: [1, 3], gap: 1.5, len: 0.85, f: 640, bend: [0.8, 1.25, 1.1, 0.6], shake: [31, 0.1, 0.6], form: [[1300, 3, 1], [2700, 3, 0.8]], air: 0.4, v: 0.55 }, // prettier-ignore

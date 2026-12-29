@@ -37,7 +37,7 @@ export class Blackbirds extends Nests {
         say(what, b) {
           const { eye } = g.stage,
             [dx, dz] = [b.x - eye.x, b.z - eye.z];
-          cry(g.sound, what, b.seed ?? 0.5, 1 / (1 + (hypot(dx, dz) / (what === 'chick' ? 7 : 25)) ** 2), sin(atan2(dx, -dz) + eye.yaw) * 0.7); // prettier-ignore
+          cry(g.sound, what, b.seed ?? 0.5, 1 / (1 + (hypot(dx, dz) / (what === 'nestling' ? 7 : 25)) ** 2), sin(atan2(dx, -dz) + eye.yaw) * 0.7); // prettier-ignore
         },
       },
     );

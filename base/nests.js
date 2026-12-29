@@ -49,7 +49,7 @@ export function cup(b, seed = 0.5, eggs = 0) {
 
 export class Nests {
   // land: { h(x, z), nests(x, z, r): [{ id, x, y, z, eggs, chicks, size: 0..1 how big these are }], y is what the nest stands on; day(): whether it is light;
-  //   wet(x, z) } say('chick' | 'scold', bird)
+  //   wet(x, z) } say('nestling' | 'scold', bird)
   constructor(stage, uniforms, land, { say = () => {}, bodies } = {}) {
     Object.assign(this, { land, say, on: new Map(), look: 0, t: 0, shown: [] });
     this.bodies = bodies ?? new Bodies(stage, uniforms, COATS, { many: { blackbird: 4, nestling: 8 }, h: land.h }); // prettier-ignore
@@ -159,7 +159,7 @@ export class Nests {
     }
     if (comes && (e.cheep = (e.cheep ?? 0) - dt) < 0) {
       e.cheep = R(0.5, 1.1);
-      this.say('chick', n);
+      this.say('nestling', n);
     }
   }
   #one(e, b, dt, who) {

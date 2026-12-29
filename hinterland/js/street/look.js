@@ -306,9 +306,9 @@ export class Look {
         stick(p, [X, 2.75, 0], [X, 3.2, -1.15], 0.035);
         for (let i = 0; i < 9; i++) {
           const t = 0.18 + i * 0.09;
-          p.block(X + 0.004 * (i % 2), 2.75 + 0.45 * t - 0.05, -1.15 * t, 0.1, 0.1, 0.085, rag(i % 2 ? 0 : 5, { pitch: 0.37, roll: 0.3 })); // prettier-ignore
+          p.block(X + 0.004 * (i % 2), 2.75 + 0.45 * t - 0.05, -1.15 * t, 0.1, 0.1, 0.085, rag(i % 2 ? 3 : 5, { pitch: 0.37, roll: 0.3 })); // prettier-ignore
         }
-        for (let i = 0; i < 3; i++) p.block(X + (i - 1) * 0.07, 2.42 - 0.12 * q(i + 30), -0.62 - 0.17 * i, 0.055, 0.5 + 0.12 * q(i + 30), 0.012, rag(i === 1 ? 0 : 5, { yaw: q(i + 33) })); // prettier-ignore
+        for (let i = 0; i < 3; i++) p.block(X + (i - 1) * 0.07, 2.42 - 0.12 * q(i + 30), -0.62 - 0.17 * i, 0.055, 0.5 + 0.12 * q(i + 30), 0.012, rag(i === 1 ? 3 : 5, { yaw: q(i + 33) })); // prettier-ignore
         const iron = { mat: IRON, ...no };
         for (let i = 0; i < 8; i++) p.block(X + 0.17 * Math.cos(i * 0.785), 2.36 + 0.17 * Math.sin(i * 0.785), -1.1, 0.14, 0.07, 0.06, { ...iron, roll: i * 0.785 + 1.57 }); // prettier-ignore
         p.block(X, 2.36, -1.07, 0.26, 0.26, 0.02, iron);

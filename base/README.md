@@ -15,17 +15,16 @@ There is one `base/`, on the branch `main`, and no game has a copy of its own in
 
 1. Before working, take in what others fixed: `git fetch origin main && git merge origin/main`.
 2. A fault in something shared is mended in `base/`, in a commit of its own, never worked around inside one game.
-3. `node base/tools/check.mjs` plays every game, the starter and a newly made game. If a change breaks a game, that game is put
-   right in the same commit, or the old way of calling is kept.
+3. Only Hinterland has to go on working. The old prototypes stay as they were last published; nothing is kept for their sake, and they are not checked.
+   `node base/tools/check.mjs` plays Hinterland; name another game to play that one.
 4. Bring it to `main`. Then `node base/tools/release.mjs` says which published games are behind, and
-   `node base/tools/release.mjs /tmp/out` checks them all in full and lays them out to be published. A game that is on `hold`
-   gets the new base with its own files as last published, so nobody's half-finished work goes out.
+   `node base/tools/release.mjs /tmp/out hinterland` checks it in full and lays it out to be published.
 
 The pause menu says which template a published game has, as in "Template 1a2b3c4, 2026-12-26".
 
 A game has a `game.json` (`tools/games.mjs` says what is in it) and puts these on `window.game`: `st` (where the player is), `shell`,
 `stage`, `update(dt)`, `draw()`, `bench` with its `scenes`, and `ready()` if its places take time to appear. The checks use them.
-A fault that got past the checks earns a new check in `check.mjs`, so that it cannot come back in any game.
+A fault that got past the checks earns a new check in `check.mjs`, so that it cannot come back.
 
 ## What is in it
 
@@ -53,6 +52,8 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `stormring.js` | A circle of standing stones under a storm of its own: lightning on every tip, signs that light up, clouds turning round an open eye, wind and leaves going round, calm in the middle. `new StormRing(stage, at)`, on level ground; the game asks it for `calm`, `dark`, `roar` and `wind` |
 | `dunes.js`, `weather.js` | The shape of open sand, and weather that comes and goes over it |
 | `world.js` | A living world without a picture: factions, settlements, named people, food, trade, disputes, leaders, and what caused what. Runs in Node too |
+| `worth.js` | Where people would settle, and why: what a spot is worth (water, dry and level ground, where ways meet, a neighbour with fish or game), `choose` for one place, `settle` for a whole stretch of land, `households` for how many it feeds. |
+| `townplan.js`, `townfill.js`, `township.js` | How a place grows, from a hamlet to a city: its ways, then its houses in the order in which they were built. `township()` joins a village to the land and leads the country's roads through it |
 | `homes.js`, `glsl-folk.js` | Its towns: houses, walls, banners, fires, smoke, carts and marks on the land, in the colours of whoever holds them. How stone, mud, timber, shingles and thatch look is all in `homeF`: relief, worn edges and the dark under the eaves are worked out in the shader from `aFace` (where on a face, and how large it is), so they cost no polygons |
 | `people.js`, `crowd.js` | Its people as someone walking past sees them, up to 80 at once in one draw call. `people.led = { has(world, p), show(add) }` takes over those who are not at home because they go with somebody |
 | `realms.js` | Living worlds side by side without end: opened as someone comes near, kept as they were when they leave, saved with the game |
@@ -112,7 +113,9 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `salvage.js`, `leftovers.js` | What becomes of things of wood or iron left lying, by how many live near and how busy the road is, as a rule without state: a good part of them stays for good and grows over (`staying`), the rest is fetched after so many days (`things.js` uses it when a game sets `passing`; off otherwise). Only kinds in `SORT` are ever touched, so nothing made for its own sake disappears. How such a thing looks picked over, overgrown, half in the sand, or with a birch up through it; a rubbish heap; what old carts are made into beside a house |
 | `patches.js` | Repairs with the wrong thing: `patch(b, x, y, z, W, H, seed)` shuts a gap in a fence, `plate(...)` a hole in a wall, with a cart side, an old door, a drying rack, crates, a table top or a wheel (`ODD`). `fence()` in `handmade.js` does it by itself where a fence is old and its people poor (`odd`: how often), and so do houses |
 | `plan.js` | The sums of a building's outline, however many corners it has: whether it can be built, what is inside, and the roof that fits it, sloping on all sides or with gables. No drawing in it |
-| `shaped.js` | One building from a plan: `{ pts, trees, door, floor, roof, ends, hearth }`. Walls with a foot that reaches the ground, posts or living trees at the corners, straw or turf, hearth and chimney. The plan is all that is kept; the look is worked out from it |
+| `shaped.js` | One building from a plan: `{ pts, trees, door, floor, roof, ends, hearth }`. Walls with a foot that reaches the ground, posts or living trees at the corners, straw or turf, hearth and chimney. The plan is all that is kept; the look is worked out from it. Optional: `inner`, walls that make several rooms (`inner(plan, k)` finds them, never across a door, window or hearth), and `fine`, a carved porch and painted shutters. `rooms(plan, h)` is for whoever furnishes them |
+| `crag.js` | A stone hut for high up, with turf on its roof and what somebody who lives off wild goats leaves about, and `cairn`, a pile of stones that marks a way |
+| `outhouse.js` | What stands behind a house in the wild: a hut that may lean, three sides of wattle, a rail over a ditch, or only a spot behind a bush, and the mounds where it stood before. `spots` finds places, `inUse` says which one it is after so many years |
 | `ruin.js` | How a building nobody mends goes to ruin: one number from sound to fallen in, which piece is gone when, and what it costs to mend. `Works` draws cabins by it (`o.worn`, `o.burnt`) |
 | `mended.js` | What a building keeps of every time it was mended (`o.past`): other stuff in the roof and walls, black logs left in, things nailed on, props, leftovers. `begin()` before the first wood goes in, `finish()` when it is sound; one that had fallen in is raised round what still stands, never as it was. `Past` is for whoever draws it. |
 | `doors.js` | Doors that open and shut and are solid while shut, for whatever stands in `Homes` |
@@ -147,6 +150,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `talk.js` | What somebody says when you stop beside them, all of it true of that world |
 | `fight.js` | Blows that turn to whoever they are meant for (where `people` has `marks`) and step up to them, being hurt, being knocked out and waking up later. Warding off with `guard(on)`, and, given `stops`, drawing a bow with `strike()` and letting go with `loose()`. `st.sword` is what is in the hand, by its number in `arms.js` |
 | `arms.js`, `arrows.js` | Every weapon: what it does, its movements, its shape; and what flies from a bow |
+| `weave.js` | A crowd that finds its way through itself. Whoever moves people says where each is going; this draws them a little beside it while they pass somebody, a cart or whoever is playing, and lets them stray a little from side to side. Nothing of it is saved. `people.js` uses it by itself where a game gives `stage.others(people)`, and `stage.inWall(x, y, z)` for walls. `exact: true` on somebody leaves them just where they are said to be |
 | `solid.js`, `brawl.js` | Only with `stage.moves`. `solid.js`: somebody's pose as something that can be hit (head, trunk, arms, legs, shield, blade), and a recorded blow as the way its weapon goes, so that what is met first decides what comes of it. `brawl.js`: people who fight: warding, stepping aside, waiting for an opening, taking turns, reeling, being knocked flat, limping, kneeling. `people.js` uses it by itself. Two poses are there for whoever films or writes a scene: `braced { high, far, give, at }` against something larger, `hurt { face, at }` on the ground, dragging themselves backwards |
 | `burst.js` | Sparks or dust where a blow lands |
 | `pad.js` | A game controller: buttons pressed once, the way through menus, a short shake. Every game's title, pause menu and sheets work with one |

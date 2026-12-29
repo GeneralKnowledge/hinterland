@@ -26,6 +26,7 @@ export class Paths {
     if ((this.t -= dt) > 0) return;
     this.t = LOOKS;
     this.#homes(day);
+    this.#cabins(day);
     this.#farms(day);
     this.#short(day);
     const l = treads
@@ -39,7 +40,7 @@ export class Paths {
   #homes(day) {
     const { edge } = this.g;
     for (const [id, o] of this.laid)
-      if (!id.startsWith('farm ') && !edge.lone.has(id)) {
+      if (!/^(farm|bog|privy) /.test(id) && !edge.lone.has(id)) {
         for (const k of o) treads.lay(k, null, 0, day);
         this.laid.delete(id);
       }
@@ -60,6 +61,24 @@ export class Paths {
       }
       return;
     }
+  }
+  // Behind the cabins that somebody has moved into (privies.js).
+  #cabins(day) {
+    const { shown } = this.g.edge.privies,
+      { made } = this.g.ledger.s;
+    for (const [id, { way, at }] of shown) {
+      const key = `privy ${id}`,
+        lives = way && made[id]?.lives?.length ? at : -1;
+      if ((this.laid.get(key)?.at ?? -1) === lives) continue;
+      treads.lay(key, lives < 0 ? null : way, 0.7, day);
+      if (lives < 0) this.laid.delete(key);
+      else this.laid.set(key, Object.assign([key], { at }));
+    }
+    for (const key of this.laid.keys())
+      if (key.startsWith('privy ') && !shown.has(key.slice(6))) {
+        treads.lay(key, null, 0, day);
+        this.laid.delete(key);
+      }
   }
   // Through a wet hollow instead of round it.
   #short(day) {

@@ -119,7 +119,7 @@ export class Hunts {
     const h = this.on;
     if (!h || h.drive) return;
     const { x, z, yaw } = h.hunter;
-    add(world, h.p, { x, z, yaw, gear: GEAR.spear, doing: 'hunter', act: h.hunter.v > 0.3 ? undefined : h.act, ...(h.fray && { fray: 'fight', blow: h.blow }) }); // prettier-ignore
+    add(world, h.p, { x, z, yaw, gear: GEAR.spear, doing: 'hunter', exact: true, act: h.hunter.v > 0.3 ? undefined : h.act, ...(h.fray && { fray: 'fight', blow: h.blow }) }); // prettier-ignore
   }
   #say(what, says, hold = 0) {
     const h = this.on;

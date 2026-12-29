@@ -90,7 +90,8 @@ async function walk() {
         }
         last.set(m.id, [o.x, o.z]);
         if (!o.hid) acts[o.go ? 'walking' : o.act] = (acts[o.go ? 'walking' : o.act] ?? 0) + 1;
-        if (!o.hid)
+        if (!o.hid && o.act !== 'tossdown')
+          // whoever leans out of a window stands in one
           for (const t of C.around(o.x, o.z, 0.1))
             for (const h of t.solids) {
               const c = Math.cos(t.d.yaw), k = Math.sin(t.d.yaw), x = o.x - t.d.x, z = o.z - t.d.z, y = o.y - t.d.y, u = x * c - z * k, v = x * k + z * c; // prettier-ignore

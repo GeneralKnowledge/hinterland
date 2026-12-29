@@ -108,7 +108,7 @@ function graded(l, raw) {
 }
 
 export class Lanes {
-  // near(x, z, r): the parts of the country near there, each { lines: [{ a, b, way, use }] }. raw(x, z): the land before anyone walked on it.
+  // near(x, z, r): the parts of the country near there, each { lines: [{ a, b, way, use }], lanes: the same for the small ways inside a place, if any }. raw(x, z): the land before anyone walked on it.
   // pads(country, x, z, r): the level places near there, in whatever form the game wants them back from at().
   constructor({ near, raw, pads = () => [], wide = 260 }) {
     Object.assign(this, { near, raw, pads, wide });
@@ -128,7 +128,7 @@ export class Lanes {
     t = { pads: [], ways: [] };
     for (const r of this.near(x, z, this.wide)) {
       t.pads.push(...this.pads(r, x, z, R));
-      for (const l of r.lines)
+      for (const l of r.lanes ? [...r.lines, ...r.lanes] : r.lines)
         for (const p of graded(l, this.raw)) {
           const m = Math.max(0, Math.min(1, ((x - p.a[0]) * p.dx + (z - p.a[1]) * p.dz) * p.o));
           if (Math.hypot(p.a[0] + p.dx * m - x, p.a[1] + p.dz * m - z) < R + 24) t.ways.push(p);

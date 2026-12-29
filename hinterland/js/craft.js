@@ -4,7 +4,7 @@
 import { Felling } from 'base/felling.js';
 import { WORKS, roomOf, woodOf } from 'base/works.js';
 import { fault, area, gables, middle, inside, wallAt } from 'base/plan.js';
-import { ground, wood, doorFits, hearthFor } from 'base/shaped.js';
+import { ground, wood, doorFits, hearthFor, inner } from 'base/shaped.js';
 import { Sip } from 'base/doer.js';
 import { within } from 'base/blocks.js';
 import { age, mending, stage, OPEN, LEAKS } from 'base/ruin.js';
@@ -476,7 +476,7 @@ export class Craft {
     const { st } = this.g,
       l = [],
       f = this.g.facing();
-    for (const kind of ['fire', 'cabin', 'brew', 'shrine', 'farm', 'house']) {
+    for (const kind of ['fire', 'cabin', 'privy', 'brew', 'shrine', 'farm', 'house']) {
       const k = WORKS[kind],
         r = k.room + 2.4,
         x = st.x - Math.sin(f) * r,
@@ -603,15 +603,26 @@ export class Craft {
     const no = this.#free(x, z, 0, 'shaped');
     if (no) return { why: no };
     if (pts.some((a, i) => { const b = pts[(i + 1) % pts.length]; return [0, 0.5].some(k => roads.trade.nearest(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k).d < 3.2); })) return { why: 'That is the road.' }; // prettier-ignore
-    const n = wood({ ...plan, hearth: plan.hearth === 'yes' }),
+    const q = this.#fancy({ ...plan, hearth: plan.hearth === 'yes' ? hearthFor(plan) : null }, x, z),
+      rooms = (q.inner?.length ?? 0) + 1,
+      n = wood(q),
       { bag } = this.g.st,
       hours = Math.round(this.#spells(n) * 24),
       posts = trees.filter(Boolean).length,
       slope = g.hi - g.lo;
     return {
       wood: n,
-      line: `${A.toFixed(0)} square metres: ${n} wood and about ${hours} hours of work. You have ${bag.wood}.${posts ? ` ${posts === 1 ? 'One corner is a living tree' : `${posts} corners are living trees`}.` : ''}${slope > 0.7 ? ` The ground falls ${slope.toFixed(1)} m, so the low side gets a taller foot.` : ''}${plan.ends === 'gable' && !gables(pts).length ? ' This shape has no ends for gables, so its roof slopes all round.' : ''}`,
+      line: `${A.toFixed(0)} square metres${rooms > 1 ? `, ${rooms} rooms` : ''}: ${n} wood and about ${hours} hours of work. You have ${bag.wood}.${posts ? ` ${posts === 1 ? 'One corner is a living tree' : `${posts} corners are living trees`}.` : ''}${slope > 0.7 ? ` The ground falls ${slope.toFixed(1)} m, so the low side gets a taller foot.` : ''}${plan.ends === 'gable' && !gables(pts).length ? ' This shape has no ends for gables, so its roof slopes all round.' : ''}${plan.inside === 'several' && rooms < 2 ? ' Too small for a wall inside, so it stays one room.' : ''}`,
     };
+  }
+  // Inner walls and carving, if that was wanted.
+  #fancy(q, x, z) {
+    if (q.make === 'fine') q.fine = 1;
+    if (q.inside === 'several') {
+      const l = inner(q, Math.abs(Math.round(x * 3) + Math.round(z * 7)));
+      if (l.length) q.inner = l;
+    }
+    return q;
   }
   #spells(n) {
     const a = Math.ceil(n / ARMFULS);
@@ -683,6 +694,9 @@ export class Craft {
         .sort((a, b) => b.L - a.L)[0]);
     q.door = { i, t: +doorFits(q, i, t).toFixed(3) };
     if (plan.hearth === 'yes') q.hearth = hearthFor(q);
+    const { inner: walls, fine } = this.#fancy({ ...q, inside: plan.inside, make: plan.make }, x, z);
+    if (walls) q.inner = walls;
+    if (fine) q.fine = fine;
     const town = this.town(x, z),
       o = this.book.make({
         kind: 'shaped',

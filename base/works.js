@@ -16,6 +16,7 @@ import { snare, boxTrap, sunk, weir, deerNet, CARVED } from './whittle.js';
 import { count } from './traps.js';
 import { remnant } from './leftovers.js';
 import { span } from './spans.js';
+import { outhouse } from './outhouse.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -277,6 +278,22 @@ export const WORKS = {
       return { ...d, wide: DOOR.wide, high: DOOR.high };
     },
     draw: shaped,
+  },
+  // Behind the house, with a pit under it.
+  privy: {
+    name: 'an outhouse',
+    wood: 3,
+    room: 1.3,
+    draw(b, k, o, h) {
+      if (k < 1) {
+        pegs(b, 1.3, 1.4);
+        b.block(0, -0.1, 0.1, 0.8, 0.13, 0.7, { mat: BURNT, solid: false });
+        b.block(1.1, -0.1, 0.4, 0.9, 0.2 + 0.4 * k, 0.8, { mat: EARTH, solid: false, tx: 0.4, tz: 0.4 });
+        for (const [x, z] of [[-0.5, -0.55], [0.5, -0.55], [0.5, 0.55], [-0.5, 0.55]].slice(0, Math.round(6 * k))) b.block(x, h(x, z) - 0.3, z, 0.085, 2.2, 0.085, { mat: WOOD, solid: false }); // prettier-ignore
+        return;
+      }
+      return outhouse(b, { k: Math.abs(Math.round(o.x * 7) + Math.round(o.z * 13)), sort: 'hut', means: 0.3, years: 1, g: h }); // prettier-ignore
+    },
   },
   // A post with strips of cloth, a flat stone before it, and a ring of smaller ones.
   shrine: {

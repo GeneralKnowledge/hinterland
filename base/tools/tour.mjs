@@ -21,34 +21,38 @@ await c.route(
   r => r.abort(),
 );
 p.on('pageerror', e => console.log('PAGE', e.stack.slice(0, 400)));
-await p.addInitScript(() => {
-  window.BASE_DETAIL = 128;
-  window.kept = {};
-  window.claude = {
-    use: async n =>
-      n === 'db'
-        ? {
-            doc: q => ({
-              set: async v => {
-                kept[q] = v;
-              },
-            }),
-          }
-        : n === 'assets'
+await p.addInitScript(
+  asked => {
+    window.BASE_DETAIL = 128;
+    window.kept = {};
+    window.claude = {
+      use: async n =>
+        n === 'db'
           ? {
-              upload: x =>
-                new Promise(f => {
-                  const r = new FileReader();
-                  r.onload = () => {
-                    window.sheet = r.result;
-                    f({ id: 'here' });
-                  };
-                  r.readAsDataURL(x);
-                }),
+              doc: q => ({
+                set: async v => {
+                  kept[q] = v;
+                },
+                get: async () => ({ exists: !!asked && q === 'tests/next', data: () => (q === 'tests/next' ? asked : undefined) }), // prettier-ignore
+              }),
             }
-          : null,
-  };
-});
+          : n === 'assets'
+            ? {
+                upload: x =>
+                  new Promise(f => {
+                    const r = new FileReader();
+                    r.onload = () => {
+                      window.sheet = r.result;
+                      f({ id: 'here' });
+                    };
+                    r.readAsDataURL(x);
+                  }),
+              }
+            : null,
+    };
+  },
+  process.env.ASKED ? JSON.parse(fs.readFileSync(process.env.ASKED)) : null,
+);
 await p.goto(`${s.url}${game}/`);
 await p.waitForFunction(
   () => window.game?.tester && document.getElementById('test0')?.disabled === false,
@@ -74,7 +78,12 @@ await p.evaluate(
   [+from, +to],
 );
 await p.tap('#test0');
-await p.getByRole('button', { name: process.env.HERE ? 'Just here' : 'Every place', exact: true }).click(); // HERE=1: only where one stands
+await p
+  .getByRole('button', {
+    name: process.env.HERE ? 'Just here' : process.env.ASKED ? 'Start the test' : 'Every place',
+    exact: true,
+  })
+  .click(); // HERE=1: only where one stands; ASKED=file.json: what base/asked.js would find in the page's database
 let told = '';
 const teller = setInterval(async () => {
   const now = await p.evaluate(() => document.querySelector('#tour p')?.textContent ?? '').catch(() => '');

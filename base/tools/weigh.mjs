@@ -109,6 +109,8 @@ const names = await p.evaluate(
           }
         }
         for (let k = 0; k < 2; k++) (draw(), await new Promise(f => setTimeout(f, 60))); // the plants have to be asked about
+        // pictures of far people are taken one a frame; until then they stand there as bodies, which weighs a hundred times as much
+        for (let k = 0; k < 200 && t.stage.pictures?.wait.length; k++) draw();
         const w = t.probe.weigh(draw),
           rows = [...w.things].sort((a, b) => b[1].seen + b[1].sun - a[1].seen - a[1].sun);
         for (const [name, e] of rows) {
@@ -241,7 +243,7 @@ fs.writeFileSync(
   path.join(out, 'index.html'),
   `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(game)}: everything it makes, weighed</title>
 <style>body{font:16px/1.45 system-ui,sans-serif;margin:0 auto;max-width:1300px;padding:20px;background:#f6f3ec;color:#2b2722}h1{font-size:26px;margin:0 0 4px}.how{color:#6a6257;margin:0 0 16px}
-input{font:inherit;padding:8px 10px;width:min(360px,60vw)}label{margin-left:12px;white-space:nowrap}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:16px}
+input{font:inherit;padding:8px 10px;width:min(360px,60vw)}label{margin-left:12px;white-space:nowrap}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,165px),1fr));gap:12px;margin-top:16px}
 article{background:#fff;border:1px solid #ddd5c6;border-radius:8px;overflow:hidden}article img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#e6e1d6}article div{padding:10px 12px}
 h2{font-size:15px;margin:0 0 4px;overflow-wrap:anywhere}p{margin:2px 0;font-size:14px}.wrong{color:#9c2f14;font-weight:600}.bad{border-color:#c9532f}</style>
 <h1>Everything ${esc(game)} makes, weighed</h1><p class="how">${list.length} things from ${parts > 1 ? 'all parts of the round' : `${names.length} places`}, heaviest first. ${list.filter(q => q.wrong.length).length} have something that is worth a look. The colours only show which way a side faces.</p>

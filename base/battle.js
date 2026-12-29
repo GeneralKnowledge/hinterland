@@ -919,7 +919,9 @@ export class Battle {
     if (hit.deep === 'neck') this.fell(q, hit, this.r() < 0.9 ? 0 : 0.06, by);
     else if (hit.part === 'neck' && !blunt && bite > 0.5) this.fell(q, hit, this.r() < 0.6 ? 0 : 0.1, by);
     else if (q.health <= 0) this.fell(q, hit, this.r() < 0.4 ? 0 : 0.15, by);
-    else if (q.leg > 0.75) this.fell(q, hit, Math.max(0.3, q.health), by);
+    // a leg like that, and most go down for good; what the others do is theirs to say (pains.js)
+    else if (q.leg > 0.75 && (!q.near || hit.deep || q.leg >= 1.2 || this.r() < 0.45))
+      this.fell(q, hit, Math.max(0.3, q.health), by); // prettier-ignore
     else if (q.health < 0.28 && this.r() < 0.6) this.fell(q, hit, q.health, by);
     else if (q.arm > 0.45 && this.r() < 0.5) q.lost = 'arms'; // they can hold nothing any more
     return { stopped, out: q.mode !== 'fight' && q.mode !== 'flee' };
@@ -929,7 +931,7 @@ export class Battle {
     const a = Math.atan2(hit?.fx ?? hit?.dx ?? 0, hit?.fz ?? hit?.dz ?? 1);
     q.falls = Math.abs(wrap(a - q.yaw)) < 1.9 ? 'front' : 'behind';
     q.yaw = q.falls === 'front' ? a : a + Math.PI;
-    q.foe = q.post = q.ward = q.blow = q.line = q.bow = null;
+    q.foe = q.post = q.ward = q.blow = q.line = q.bow = q.pain = null;
     q.lands = q.stun = q.flat = 0;
     q.wound = hit?.part ?? 'chest';
     // where exactly, and whether an edge has taken the arm off: what is seen of them afterwards follows from it
@@ -965,6 +967,21 @@ export class Battle {
     this.onDown?.(q, hit, by); // how they go down, if anybody sees it: ends.js
     if (left <= 0) this.#dies(q);
     this.onFell?.(q, by);
+  }
+  // They were down already, for a while, and now it is clear that they will not get up again.
+  settles(q, hit, lies) {
+    const { x, z, yaw } = q;
+    this.fell(q, hit, Math.max(0.2, q.health), null);
+    Object.assign(q, {
+      x,
+      z,
+      yaw,
+      lies,
+      ends: null,
+      lay: true,
+      t: 5,
+      falls: lies === 'belly' ? 'behind' : 'front',
+    });
   }
   #dies(q) {
     q.mode = 'dead';

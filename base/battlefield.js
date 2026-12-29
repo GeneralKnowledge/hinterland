@@ -204,6 +204,7 @@ export class Battlefield {
         m.lands = 0;
       }
       m.near = near;
+      if (!near && m.pain) ((m.pain = null), (m.flat = Math.min(m.flat ?? 0, 1.5)));
       if (m.near) fray.set(m.id, m);
       else fray.delete(m.id);
       if (m.mode === 'gone') continue;

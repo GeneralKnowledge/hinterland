@@ -350,6 +350,22 @@ export function country(g) {
     set guarded(f) {
       for (const p of peopled) p.people.guarded = f;
     },
+    set solidOf(f) {
+      for (const p of peopled) p.people.solidOf = f;
+    },
+    set wearOf(f) {
+      for (const p of peopled) p.people.wearOf = f;
+    },
+    // somebody has hold of what whoever is playing has in the hand (base/grapple.js)
+    set me(f) {
+      for (const p of peopled) p.people.me = f;
+    },
+    set onHeld(f) {
+      for (const p of peopled) p.people.onHeld = f;
+    },
+    set onSeized(f) {
+      for (const p of peopled) p.people.onSeized = f;
+    },
     set onMeet(f) {
       for (const p of peopled) p.people.onMeet = f;
     },

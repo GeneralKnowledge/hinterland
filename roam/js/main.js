@@ -112,15 +112,30 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV') view(!st.first);
 });
 function another(seed) {
-  shell.save();
-  location.search = `?seed=${seed}`;
+  // where the page is shown inside another its address can't be changed, so the number is left where the next start finds it
+  try {
+    localStorage.setItem('roam-seed', seed);
+    localStorage.removeItem(shell.id);
+    shell.state = null;
+    location.reload();
+  } catch {
+    location.search = `?seed=${seed}`;
+  }
 }
 
 // ------------------------------------------------------------------ the land grows
-const saved = shell.load(),
-  same = saved && Number.isFinite(saved.x) && (!ask.has('seed') || +ask.get('seed') === saved.seed);
+const chosen = (() => {
+    if (ask.has('seed')) return +ask.get('seed');
+    try {
+      return +localStorage.getItem('roam-seed') || 0;
+    } catch {
+      return 0;
+    }
+  })(),
+  saved = shell.load(),
+  same = saved && Number.isFinite(saved.x) && (!chosen || chosen === saved.seed);
 if (same) for (const k in st) if (typeof saved[k] === typeof st[k]) st[k] = saved[k];
-if (ask.has('seed')) st.seed = Math.abs(Math.round(+ask.get('seed'))) % 100000 || 5;
+if (chosen) st.seed = Math.abs(Math.round(chosen)) % 100000 || 5;
 const words = $('title').querySelector('p'),
   first = words.textContent,
   over = $('growing'),

@@ -325,8 +325,8 @@ export function beds(make, { kinds, want, more = {}, per = 12, near = [3, 5], fa
     uniforms: { uBloom },
     grows: `${want}{int q=k%${K};${kinds.map((n, i) => `${i ? 'else ' : ''}if(q==${i}){${says(n, i)}}`).join('')}}`,
     // where its heads are, and how wide: written over what the shape says
-    bend: `{float wide=${pick(all, F => F.far)}*(1.+.02*d),deep=max(wide*.7,${pick(all, F => F.deep ?? 0)}),many=${pick(all, F => F.heads)};p.xz=p.xz/max(s,.001)*(.05+.16*tall);float e=uv.y;vec2 side=vec2(-rel.y,rel.x)/max(d,.1);if(uv.x>=many||d<${pick(all, F => (F.near ? F.near[0] + 0.5 : 0))})p*=0.;else{p.xz+=side*cos(e*1.5708)*wide*.55;p.y+=(sin(e*1.5708)-.8)*deep*.5;}}`, // prettier-ignore
-    petal: `alb=${pick(all, F => rgb(F.petal[1].map(v => v * (F.deep > 0.2 ? 0.42 : 0.85))), 'vC.x')};`, // prettier-ignore
+    bend: `{float wide=${pick(all, F => F.far)}*(1.+.02*d),deep=max(wide*.7,${pick(all, F => F.deep ?? 0)}),many=${pick(all, F => F.heads)};p.xz=p.xz/max(s,.001)*(.05+.16*tall);float e=uv.y;vec2 side=vec2(-rel.y,rel.x)/max(d,.1);if(uv.x>=many||d<${pick(all, F => (F.near ? F.near[0] + 0.5 : 0))})p*=0.;else{p.xz+=side*cos(e*1.5708)*wide*.55;p.y+=(sin(e*1.5708)-.8-abs(cos(e*1.5708))*${pick(all, F => (F.deep > 0.2 ? 0.65 : 0))})*deep*.5;}}`, // prettier-ignore
+    petal: `alb=${pick(all, F => rgb(F.petal[1].map(v => v * (F.deep > 0.2 ? 0.42 : 0.85))), 'vC.x')};if(${pick(all, F => (F.deep > 0.2 ? 1 : 0), 'vC.x')}>.5&&length(vP)<24.&&fract((vP.y+uCam.y)*17.)<.38)discard;`, // a tall one has gaps between its bells // prettier-ignore
   });
   // One that is not in flower costs nothing.
   for (const n of kinds) {

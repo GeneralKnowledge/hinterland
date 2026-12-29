@@ -75,17 +75,26 @@ export class Dear {
     const { court: C } = this,
       { N } = C;
     for (const p of C.folk) {
-      const what = this.what(p);
-      if (what !== 'mate' && what !== 'child') {
-        if (what !== 'ruler' && p.dear) p.dear = p.dear < 0.03 ? undefined : tidy(p.dear * 0.995);
-        continue;
-      }
-      const age = C.age(p),
+      if (p === C.ruler) continue;
+      const what = this.what(p),
+        age = C.age(p),
+        house = C.house(p),
         // people are fond of the young, and think of those who live up there what they think of the house
-        rest = 0.08 + 0.3 * C.c.trust + 0.16 * p.just + (age < 22 ? 0.14 : 0);
+        rest =
+          what === 'mate' || what === 'child'
+            ? 0.08 + 0.3 * C.c.trust + 0.16 * p.just + (age < 22 ? 0.14 : 0)
+            : 0.04 + 0.25 * (house?.trust ?? 0.3) + 0.08 * p.just;
       p.dear = tidy(clamp((p.dear ?? rest) + (rest - (p.dear ?? rest)) * 0.004));
-      if (age > 11) this.#gives(p, N);
+      if (age > 11 && !p.you) this.#gives(p, N);
     }
+  }
+  // Somebody has done what people talk about. The only place where what the city thinks of one of them is changed by a deed.
+  moved(p, by) {
+    const { c } = this.court,
+      v = this.of(p),
+      now = tidy(clamp(v + (by > 0 ? by * (1 - v) : by)));
+    if (p === this.court.ruler) c.trust = now;
+    else p.dear = now;
   }
   // Whoever has bread and cannot look on. It comes out of their own house, sack by sack, until there is none.
   #gives(p, N) {
@@ -106,16 +115,23 @@ export class Dear {
     } else h.grain = tidy(h.grain - n);
     if (n <= 0) return;
     N.stock.food += n;
-    this.#fed(p, n, C.mind(p));
+    this.fed(p, 0.035);
   }
-  #fed(p, n, mind) {
+  // They have given bread away, and are liked for it, by so much.
+  fed(p, by, { mind = this.court.mind(p), quiet } = {}) {
     const { trade, seat } = this.court,
       day = trade.day;
-    p.dear = tidy(clamp((p.dear ?? 0.2) + 0.035 * (1 - (p.dear ?? 0.2))));
+    this.moved(p, by);
     p.gave = (p.gave ?? 0) + 1;
     if (day - (p.told ?? -99) < 24) return;
     p.told = Math.floor(day);
-    this.#note('fed the poor', { by: p.name, name: p.name, what: this.title(p), w: 1 });
+    if (!quiet)
+      this.#note('fed the poor', {
+        by: p.name,
+        name: p.name,
+        what: ['mate', 'child', 'preacher'].includes(this.what(p)) ? this.title(p) : undefined,
+        w: 1,
+      });
     // those who had some of it know from whom
     const l = (trade.residents?.at(seat) ?? []).filter(q => q.bread < 2).slice(0, 4);
     for (const q of l) trade.lives.happened({ who: [q.id], to: mind, thing: p.name, did: 'was fed', living: 1, good: 0.6, relief: 0.8, back: 1, place: seat }); // prettier-ignore
@@ -141,7 +157,7 @@ export class Dear {
     L.dear = tidy(clamp(L.dear + (rest - L.dear) * 0.004));
     // the church has a store of its own, from what is brought there
     if (N.hunger > 0.1 && L.just > 0.45 && L.greed < 0.6 && this.r() < 0.5 * L.just)
-      this.#fed(L, 0, this.mind);
+      this.fed(L, 0.035, { mind: this.mind });
     if (!R) return;
     const says = L.bold > 0.4 && bad > 0.12 && this.r() < 0.5 * L.bold;
     if (says) {

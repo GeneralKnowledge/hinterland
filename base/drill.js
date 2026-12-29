@@ -27,7 +27,7 @@ const SHOULDER = { end: [0.3, 2.3, -0.72], from: [0.24, 0.92, 0.27], face: AHEAD
 export const USES = {
   march: { long: 1, walks: true, things: [{ thing: 'pike', hands: [1], keys: [{ u: 0, ...SHOULDER }] }] },
   // from the shoulder upright, down against whoever is in front, up as high as it goes, and back
-  drill: { long: 8, together: true, walks: true, things: [{ thing: 'pike', keys: [
+  display: { long: 8, together: true, walks: true, things: [{ thing: 'pike', keys: [
     { u: 0, ...SHOULDER },
     { u: 0.07, ...SHOULDER },
     { u: 0.14, ...UPRIGHT },
@@ -40,11 +40,5 @@ export const USES = {
     { u: 0.76, ...ALOFT, hit: true },
     { u: 0.83, ...UPRIGHT },
     { u: 0.94, ...SHOULDER },
-  ] }] }, // prettier-ignore
-  // somebody is in the way: the shaft across, and out with it
-  shove: { long: 0.9, together: true, walks: true, lean: 0.1, things: [{ thing: 'pike', keys: [
-    { u: 0, end: [-0.55, 1.62, 0.42], from: [0.4, 1.05, 0.3], face: AHEAD },
-    { u: 0.35, end: [-0.75, 1.42, 0.66], from: [0.4, 1.2, 0.58], hit: true },
-    { u: 0.6, end: [-0.6, 1.5, 0.5], from: [0.4, 1.12, 0.4] },
   ] }] }, // prettier-ignore
 };

@@ -11,6 +11,7 @@
 // Where people are by the hour goes on without them. What is kept here is the way they went last, so that they can be late on it: nobody has to find
 // a way of their own round a corner, or ends up in a wall. Whoever has no wish to be looked at goes back by it.
 import { hash } from './random.js';
+import { Actor, pushed } from './acting.js';
 
 const { hypot, min, max, abs, floor, atan2, exp, round } = Math,
   SOON = 20, // metres before the first man at which people begin to go
@@ -20,7 +21,8 @@ const { hypot, min, max, abs, floor, atan2, exp, round } = Math,
   EACH = 0.58, // how much room one takes along the street
   DEEP = 9, // rows
   LIES = 150, // seconds that somebody trodden to death is left lying
-  DOWN = 1.1, // seconds a fall takes
+  HITS = 0.32, // seconds until the hands of whoever thrusts are there (acts.js)
+  AGAIN = 3, // seconds in which nobody is thrust aside twice
   REACH = 8, // metres to either side that are minded
   wrap = a => a - 6.2831853 * round(a / 6.2831853);
 
@@ -226,15 +228,17 @@ export class Makeway {
     const [w, by] = best,
       [x, z, fx, fz] = q.line.at(w.slot.s),
       v = -w.slot.side;
-    this.#hit(w, c, -fz * v + 0.15 * fx, fx * v + 0.15 * fz, this.#wide(c, w.slot.s) + 0.2, true);
+    this.#hit(w, c, -fz * v + 0.15 * fx, fx * v + 0.15 * fz, true);
+    w.hit.pushed = true;
+    by.at2 = w;
     by.did = this.now; // and off, before anybody asks
     return [x, z];
   }
-  // Thrust that way, `far` metres.
-  #hit(w, c, dx, dz, far, falls) {
+  // Thrust that way; whoever falls goes down there.
+  #hit(w, c, dx, dz, falls) {
     this.#free(w);
     const l = hypot(dx, dz) || 1;
-    w.hit = { t: this.now, dx: dx / l, dz: dz / l, far, gone: 0, falls, c: c.id, by: new Set(), n: 0, stands: 5 + 13 * w.h(16), yaw: w.yaw }; // prettier-ignore
+    w.hit = { t: this.now, dx: dx / l, dz: dz / l, falls, actor: null, c: c.id, by: new Set(), n: 0, stands: 5 + 13 * w.h(16), yaw: w.yaw }; // prettier-ignore
     this.hits.push(w);
   }
   // The soldiers among all this: they thrust, and step over whoever lies there, and that is all.
@@ -245,21 +249,30 @@ export class Makeway {
       if (!o.march) continue;
       for (const w of this.hits) {
         const { hit } = w,
-          d = hypot(o.x - w.at.x, o.z - w.at.z),
+          { actor } = hit,
+          dx = w.at.x - o.x,
+          dz = w.at.z - o.z,
+          d = hypot(dx, dz),
           t = now - hit.t;
-        if (!hit.falls && t < 0.9 && d < 1.7 && !o.rides && (!hit.man || hit.man === o.id)) {
-          hit.man = o.id;
-          Object.assign(o, { act: 'shove', time: t });
+        if (hit.by1 === undefined && !hit.pushed && t < 0.1 && d < 1.8 && !o.rides) hit.by1 = o.id;
+        if (hit.by1 === o.id && t < 1.1) o.plays = { name: 'shoves', t, mirror: Math.cos(o.yaw) * dx - Math.sin(o.yaw) * dz > 0 }; // prettier-ignore
+        if (!actor?.lies || hit.up || d > 1.6 || o.rides) {
+          if (o.rides && actor?.lies && !hit.dead && d < 0.5 && !hit.by.has(o.id)) this.#trod(hit, o, 4);
+          continue;
         }
-        if (!hit.falls || hit.up || t < DOWN * 0.7 || d > 0.6) continue;
-        o.over = 1 - d / 0.6; // a foot on them
-        o.y += 0.16 * o.over;
-        if (hit.dead || hit.by.has(o.id) || d > 0.42) continue;
-        hit.by.add(o.id);
-        hit.trod = now;
-        hit.n += o.rides ? 4 : 1;
+        const fx = -Math.sin(o.yaw),
+          fz = -Math.cos(o.yaw),
+          under = actor.over(o.x, o.z);
+        if (max(under, actor.over(o.x + 0.3 * fx, o.z + 0.3 * fz), actor.over(o.x + 0.5 * fx, o.z + 0.5 * fz)) > 0.05) o.highstep = 1; // prettier-ignore
+        o.y += 0.8 * under;
+        if (under > 0.08 && !hit.by.has(o.id)) this.#trod(hit, o, 1);
       }
     }
+  }
+  #trod(hit, o, n) {
+    hit.by.add(o.id);
+    hit.n += n;
+    hit.actor.bump(o.x, o.z, min(1.5, n));
   }
   // Where somebody who was hit is, and what is seen of them. false: they are on their feet, and it goes on as with anybody else.
   #struck(o, w, all, now, dt) {
@@ -268,20 +281,24 @@ export class Makeway {
       { c } = hit,
       there = all.find(([a]) => a.id === c)?.[0];
     w.late += dt;
-    // most of it at once
-    const to = hit.far * (1 - exp(-t * 4.2)),
-      k = to - hit.gone,
-      was = this.#was(w, now - w.late),
-      x = was.x + w.x + hit.dx * k,
-      z = was.z + w.z + hit.dz * k;
-    hit.gone = to;
-    if (!this.shut(x, z, o.y)) {
-      w.x += hit.dx * k;
-      w.z += hit.dz * k;
+    const was = this.#was(w, now - w.late);
+    if (!hit.actor && t > (hit.pushed ? 0.4 : HITS)) {
+      const P = pushed(w.yaw, hit.dx, hit.dz, hit.falls);
+      hit.actor = new Actor(P.name, { x: was.x + w.x, z: was.z + w.z, yaw: P.yaw, mirror: P.mirror, tall: o.tall }, ...(hit.falls ? ['curls'] : [])); // prettier-ignore
+    }
+    const { actor } = hit;
+    if (actor) {
+      actor.update(dt);
+      if (!this.shut(actor.x, actor.z, o.y)) {
+        w.x = actor.x - was.x;
+        w.z = actor.z - was.z;
+      }
+      w.yaw = actor.yaw;
     }
     w.at = { x: was.x + w.x, z: was.z + w.z };
     if (hit.falls && !hit.dead && hit.n > hit.stands) {
       hit.dead = now;
+      actor.now('lies');
       this.trodden(o, there);
       // two who knew them
       const l = [...this.who.values()].filter(q => q.on && q.slot && !q.hit && !q.rig && !q.did);
@@ -290,9 +307,14 @@ export class Makeway {
     }
     const s = all.find(([a]) => a.id === c)?.[1].line.of(w.at.x, w.at.z)?.[0],
       gone = !there || s === undefined || there.tail > s + 1.2; // the last man is past
-    if (!hit.falls && t > 0.75) w.hit = null;
-    if (hit.falls && !hit.dead && gone && t > 2.5 + 3 * w.h(17)) hit.up ??= now;
-    if (hit.up && now - hit.up > 2.6) {
+    w.met = now;
+    if (!hit.falls && actor?.done) w.hit = null;
+    if (hit.falls && actor && !hit.dead && !hit.up && gone && t > 2.5 + 3 * w.h(17)) {
+      hit.up = now;
+      actor.now('getsup');
+      actor.then();
+    }
+    if (hit.up && actor.done) {
       w.hit = null;
       w.lame = now;
     }
@@ -300,19 +322,11 @@ export class Makeway {
       this.who.delete(w.id);
       w.on = false;
     }
-    if (hit.falls) w.yaw += wrap(atan2(-hit.dx, -hit.dz) - w.yaw) * (1 - exp(-dt * 9));
     const { item } = was,
       y = was.y + this.up(w.at.x, w.at.z) - this.up(was.x, was.z);
-    Object.assign(o, { x: w.at.x, z: w.at.z, y, yaw: w.yaw, act: undefined, go: 0, seat: undefined, sit: 0, work: 0, held: true, exact: hit.falls, gear: hit.falls ? -1 : item.gear }); // prettier-ignore
-    if (!hit.falls) o.once = hit.once ??= { name: 'hit-knockback', from: 0.1, to: 0.42, rate: 1.3 };
-    else if (hit.up) o.once = hit.rise ??= { name: 'laytoidle', from: 0.36, to: 1, rate: 1.1 };
-    else {
-      o.down = true;
-      o.fall = 'front';
-      if (hit.dead) o.killed = true;
-      // the weight of a man goes through somebody lying down as well
-      else if (now - hit.trod < 0.2) o.y -= 0.02;
-    }
+    Object.assign(o, { x: w.at.x, z: w.at.z, y, yaw: w.yaw, act: undefined, go: 0, seat: undefined, sit: 0, work: 0, held: true, exact: true, gear: hit.falls ? -1 : item.gear }); // prettier-ignore
+    if (actor && w.hit) o.plays = actor.look.plays;
+    if (hit.dead) o.killed = true;
   }
   // Beside somebody who has been trodden to death.
   #grieves(o, w, now, dt) {
@@ -375,13 +389,19 @@ export class Makeway {
       if (w.mourns) return;
     }
     // too late: they are there
-    if (C && C.ahead < 0.7 && C.ahead > -2 && !o.rig && abs(C.v) < this.#wide(C.c, C.s) - 0.1) {
+    if (
+      C &&
+      C.ahead < 0.7 &&
+      C.ahead > -2 &&
+      !o.rig &&
+      !(now - w.met < AGAIN) &&
+      abs(C.v) < this.#wide(C.c, C.s) - 0.1
+    ) {
       const [, , fx, fz] = C.q.line.at(C.s),
         side = abs(C.v) < 0.2 ? (w.h(3) < 0.5 ? -1 : 1) : Math.sign(C.v),
         falls = w.h(15) < 0.12 + 0.6 * (C.c.hard ?? 0.3);
       w.on = true;
-      const lane = this.#wide(C.c, C.s);
-      this.#hit(w, C.c, -fz * side + (falls ? 1.4 : 0.35) * fx, fx * side + (falls ? 1.4 : 0.35) * fz, falls ? 0.9 : lane + 0.55 - abs(C.v), falls); // prettier-ignore
+      this.#hit(w, C.c, -fz * side + (falls ? 1.4 : 0.35) * fx, fx * side + (falls ? 1.4 : 0.35) * fz, falls); // prettier-ignore
       w.at = { x, z };
       return this.#struck(o, w, all, now, dt);
     }
@@ -472,7 +492,11 @@ export class Makeway {
       held: hold,
     });
     w.at = { x: o.x, z: o.z };
-    if (now - w.did < 0.9) o.once = w.shoves ??= { name: 'push', rate: 1.3 };
+    if (now - w.did < 0.9 && w.at2) {
+      o.plays = { name: 'pushes', t: now - w.did };
+      o.yaw = w.yaw = atan2(o.x - w.at2.at.x, o.z - w.at2.at.z);
+      o.exact = true;
+    }
     if (now - w.lame < 60) o.lame = true;
     if (rig && p.rig) {
       Object.assign(rig, p.rig, { beast: p.rig.beast && { ...p.rig.beast } });

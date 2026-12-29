@@ -20,12 +20,12 @@ const PIECE = FORM.frame / FORM.rate, // seconds
   FETCH = 15; // seconds before it is wanted
 export const IN = 7, // seconds a song takes to come
   OUT = 9, // and to go, at its end or when somebody has gone elsewhere
-  // seconds until somebody counts as being elsewhere: nobody wants another song at every bend of the road. Into a town or out of it is a real change.
+  // seconds until somebody counts as being elsewhere: no song is broken off at every bend of the road. Into a town or out of it is a real change.
   STAY = { quick: 12, slow: 60 },
   REST = { some: [100, 260], most: [5, 14] }, // seconds between two songs
   AGAIN = 480; // what was heard less than so many seconds ago is not begun early because somebody comes to its place
 // How loud a song is with everything set to full. Songs are all made equally loud beforehand.
-export const LOUD = 0.3; // about 5 dB below a quiet wood, with the slider where it is at first
+export const LOUD = 0.22; // some 4 dB below a still wood, with the slider where it is at first
 
 // The songs for a place: its own, or else those of the places it borrows from.
 export function meant(songs, place, instead = {}) {
@@ -184,7 +184,8 @@ export class Music {
   #where(place, past) {
     if (place === this.place) return void (this.away = 0);
     this.away += past;
-    const real = !place || !this.place || this.quick.includes(place) || this.quick.includes(this.place);
+    const real =
+      !this.now || !place || !this.place || this.quick.includes(place) || this.quick.includes(this.place);
     if (this.place !== undefined && this.away < (real ? STAY.quick : STAY.slow)) return;
     this.place = place;
     this.away = 0;

@@ -13,6 +13,7 @@ import { People } from 'base/people.js';
 import { Throng, GEAR, WEAR } from 'base/crowd.js';
 import { bearing } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
+import { blood, stature } from 'base/stature.js';
 import { CITIES } from './lands.js';
 import { cities, within } from './cities.js';
 import { SWORD, SPEAR } from 'base/arms.js';
@@ -322,7 +323,6 @@ function* settle(doors, kind) {
       job,
       home,
       q,
-      tall: child ? 0.6 + 0.25 * q(3) : 0.93 + 0.13 * q(3),
       gear: GEAR.none,
       pace: (child ? 1.7 : 1.2) + 0.35 * q(4),
       role: ROLES[i],
@@ -339,6 +339,11 @@ function* settle(doors, kind) {
         dye,
         grudge: {},
         parents: [],
+        grows: blood(
+          i + look,
+          [1e5, 2e5].map(n => blood(n + (home?.i ?? 0))),
+        ), // one door, one family
+        thin: job === 'guard' ? 0 : Math.max(0, 0.7 * q(11) - 0.35),
       },
       k: NaN,
       way: null,
@@ -1286,6 +1291,9 @@ export class City extends Part {
       });
     return l;
   }
+  tall(m) {
+    return stature(m.p, this.world.age(m.p));
+  }
   // Somebody seen from afar. w: how much of them, while they change from a body to a picture or back (Throng).
   #afar(m, o, w = 1) {
     const { throng, people, world } = this,
@@ -1293,7 +1301,7 @@ export class City extends Part {
       guard = m.job === 'guard',
       does = (this.does ??= { sit: 0, work: 0 });
     // the same choice their body makes
-    Object.assign(does, { id, p: m.p, gear: guard && o.gear === undefined ? GEAR.spear : o.gear, act: o.act, tall: m.tall }); // prettier-ignore
+    Object.assign(does, { id, p: m.p, gear: guard && o.gear === undefined ? GEAR.spear : o.gear, act: o.act, tall: this.tall(m) }); // prettier-ignore
     const q = throng.step(
       m,
       habit(does, o.go ?? 0, this.stage.U.uTime.value, USES),
@@ -1306,7 +1314,7 @@ export class City extends Part {
       o.y,
       o.z + dz,
       o.yaw + turn,
-      m.tall,
+      this.tall(m),
       q.clip,
       q.t,
       m.p.dye,

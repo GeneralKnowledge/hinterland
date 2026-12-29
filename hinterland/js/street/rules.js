@@ -21,6 +21,7 @@
 //   far: (id, leg, [x, z]) how many metres somebody walks from one place to another; left out, it is reckoned as the crow walks }
 // Money is counted in pence here, PENCE of them to a coin.
 import { draw, hash } from 'base/random.js';
+import { blood, hungry } from 'base/stature.js';
 
 export const BEGIN = 0.86,
   DAWN = 0.14,
@@ -257,6 +258,9 @@ export class Street {
   }
   #born(h, age, name = this.name()) {
     const p = { id: this.s.next++, name, home: h.id, born: this.s.d - Math.round(age * YEAR) - Math.floor(this.r('people') * YEAR), ill: 0, kind: Math.round(this.r('people') * 100) / 100, bold: Math.round(this.r('people') * 100) / 100 }; // prettier-ignore
+    if (age < 14)
+      p.grows = blood(p.id, this.grown(h).slice(0, 2).map(q => q.grows), 1); // prettier-ignore
+    else p.grows = blood(p.id, [], 1);
     this.s.people[p.id] = p;
     h.folk.push(p.id);
     return p;
@@ -1137,6 +1141,7 @@ export class Street {
         h.bread = 0;
         h.coin -= pay;
         h.hungry += pay < n ? 1 : 0;
+        if (pay < n) for (const i of h.folk) hungry(s.people[i], this.age(s.people[i]), 1, YEAR);
       }
       if (h.home !== null) h.coin -= { seat: 6, key: 1.4, tenant: 0.7, hand: 0.2 }[this.rank(h)]; // what one of that kind is seen to spend
       if (h.coin > 60) h.coin -= (h.coin - 60) * 0.012; // and whoever has more finds things to buy with it

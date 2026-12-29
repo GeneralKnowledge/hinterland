@@ -254,11 +254,12 @@ export class StreetLife {
         m.rank = rank;
         m.job = guard ? 'guard' : 'townsman';
         m.leg = -1;
-        m.tall = age < 16 ? 0.42 + 0.56 * smooth(0, 16, age) : 0.93 + 0.13 * m.q(3);
         m.hood = rank === 'doorless' && m.q(10) < 0.5 ? 1 : 0;
         Object.assign(m.p, {
           name: p.name,
           born: -age,
+          grows: p.grows,
+          thin: p.thin,
           job: m.job,
           bold: p.bold * 0.4,
           dye: city.kind.def.dye, // their people's
@@ -442,7 +443,7 @@ export class StreetLife {
       e.load = e.o.load;
       e.tray = street.s.trays[m.id];
       e.more = e.o.more;
-      e.tall = m.tall;
+      e.tall = this.city.tall(m);
     });
     l.length = this.members.length;
     this.aside(l);

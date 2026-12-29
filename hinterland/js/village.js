@@ -233,6 +233,8 @@ export class Village {
         name: r.name,
         born: r.born + this.from,
         sex: r.sex,
+        grows: L.grows(p),
+        thin: L.rest.thin?.[p]?.thin,
         rank:
           L.job(p)?.what === 'leader'
             ? undefined

@@ -4,12 +4,30 @@
 //
 // [to the right, up, forwards] as seen from the inn, whose wall is at 0; seconds. hinterland/tests/cup.test.mjs measures whether every blow arrives.
 import * as THREE from 'base/vendor/three.module.min.js';
-import { Keys, Man, Fling, ahead, add, sub, unit, smooth } from 'base/staging.js';
+import {
+  Keys,
+  Man,
+  Fling,
+  Tumble,
+  ahead,
+  add,
+  sub,
+  unit,
+  smooth,
+  rot,
+  own,
+  about,
+  times,
+  turnTo,
+} from 'base/staging.js';
+import { limbAt, out } from 'base/staged.js';
+import { spurt, STUFF } from 'base/spray.js';
+import { KINDS } from 'base/pieces.js';
 import { KIT } from 'base/clothes.js';
-import { AXE, shape } from 'base/arms.js';
+import { AXE, SWORD, shape } from 'base/arms.js';
 import { WEAR } from 'base/crowd.js';
 import { worn } from './plate_fight.js';
-const { sin, cos, atan2, PI, max, min, hypot } = Math,
+const { sin, cos, atan2, PI, max, min, hypot, abs, round } = Math,
   RAD = PI / 180;
 export const T = {
   sip: 1.2,
@@ -50,7 +68,8 @@ export const T = {
   sits: 47.0,
   end: 50,
 };
-export const BENCH = { at: [1.45, 0.4], long: 2.0, high: 0.47 },
+// high: its top, counted from the ground where he sits (seat), for the ground falls away a little towards its end; cup.test.mjs measures both
+export const BENCH = { at: [1.45, 0.4], long: 2.0, high: 0.504, seat: [1.5, 0.42] },
   WELL = [-1.45, 8.35]; // the middle of it
 const yawTo = (a, b) => atan2(b[0] - a[0], b[1] - a[1]) / RAD,
   dir = (az, el) => [sin(az * RAD) * cos(el * RAD), sin(el * RAD), cos(az * RAD) * cos(el * RAD)],
@@ -460,7 +479,7 @@ export function fight() {
     wrist7 = { by: (_, t) => ({ at: held7(t), way: unit([-0.8, 0.4, 0.4]), pole: [0.8, -0.5, 0] }) },
     wipe = u => ({ by: (_, t) => { const w = he.at0(t); return { at: add(w.at, w.way, 0.12 + 0.6 * u), way: unit(cross3(w.way, UP)), pole: [-0.7, -0.7, 0] }; } }),
     cup0 = [2.05, BENCH.high, 0.42],
-    STOOD = { at: [1.42, 0.9, 0.86], way: [0, -1, 0] }, // before him, the point in the ground
+    STOOD = { at: [1.49, 0.87, 0.9], way: unit([0.0, -1, 0.24]) }, // before him and between his knees, the point in the ground
     LEFT = { at: [2.5, 0.86, 2.36], way: unit([0.05, -1, 0.04]) }, // and where he leaves it
     right = k => ({ ...k, ...Object.fromEntries(['at', 'way', 'pole'].filter(n => k[n]).map(n => [n, [-k[n][0], k[n][1], k[n][2]]])) }); // prettier-ignore
   const held7 = t => {
@@ -476,13 +495,13 @@ export function fight() {
   he.arms = {
     R: [
       { t: -2, ...right(CUPS) }, { t: T.sip - 0.5, ...right(CUPS) }, { t: T.sip, ...right(SIP) }, { t: T.sip + 0.6, ...right(SIP) }, { t: T.sip + 1.0, ...right(CUPS) },
-      world(T.down - 0.2, add(cup0, UP, 0.15), UP), world(T.down, add(cup0, UP, 0.055), UP), world(T.down + 0.12, add(cup0, UP, 0.055), UP), world(T.rise + 0.5, STOOD.at, STOOD.way), world(T.rise + 0.72, STOOD.at, STOOD.way), { t: T.rise + 1.0, ...REST }, { t: T.one - 0.5, ...REST },
+      world(T.down - 0.2, add(cup0, UP, 0.15), UP), world(T.down, add(cup0, UP, 0.055), UP), world(T.down + 0.12, add(cup0, UP, 0.055), UP), world(T.rise + 0.5, STOOD.at, STOOD.way), world(T.rise + 0.66, STOOD.at, STOOD.way), world(T.rise + 0.95, [1.66, 1.22, 1.24], unit([0.1, -0.8, 0.6])), { t: T.rise + 1.25, at: [0.42, -0.34, 0.3], way: unit([0.22, -0.25, 0.94]) }, { t: T.rise + 1.6, ...REST }, { t: T.one - 0.4, ...REST },
       { t: T.one, at: [0.36, -0.3, 0.2], way: unit([0.2, 0.5, 0.8]) }, ...over(T.cut, 0, 22), { t: T.cut + 0.6, ...REST }, { t: T.parry - 0.4, ...REST }, { t: T.parry - 0.18, at: [0.34, -0.1, 0.3], way: unit([0.1, 0.8, 0.5]) }, at(T.parry, 'parry', 0), { t: T.parry + 0.2, at: [0.36, -0.06, 0.34], way: unit([0.1, 0.8, 0.5]) },
       { t: T.spear, at: [0.36, -0.42, 0.14], way: unit([0.2, 0.1, 0.95]) },
       arc(d - 0.39, [66, 50], [130, 60], 0.48, { pole: [0.8, 0.2, 0.3] }), arc(d - 0.23, [60, 50], [130, 50], 0.5, { pole: [0.8, 0.3, 0.3] }), arc(d - 0.11, [34, 34], [40, 50], 0.55, { pole: [0.8, 0, 0.4] }), arc(d - 0.03, [6, 4], [0, 6], 0.56, POLE), arc(d + 0.09, [-30, -26], [-50, -28], 0.52, POLE), arc(d + 0.3, [-36, -34], [-70, -24], 0.46, POLE),
       { t: d + 0.8, ...REST }, { t: e - 0.2, ...REST }, { t: e2 + 0.1, at: [0.4, -0.36, 0.0], way: unit([0.4, 0.1, 0.8]) },
       // low, from the right to the left, and up again behind him
-      arc(g - 0.2, [84, -34], [100, -10], 0.5, { pole: [0.5, 0, -0.8] }), arc(g - 0.04, [22, -44], [4, -26], 0.56, { pole: [0.8, 0, -0.2] }), arc(g + 0.09, [-22, -40], [-60, -16], 0.52, { pole: [0.8, -0.2, 0] }),
+      arc(g - 0.2, [84, -34], [100, -10], 0.5, { pole: [0.5, 0, -0.8] }), arc(g - 0.04, [22, -50], [4, -30], 0.56, { pole: [0.8, 0, -0.2] }), arc(g + 0.09, [-22, -41], [-60, -16], 0.52, { pole: [0.8, -0.2, 0] }),
       { t: g + 0.5, at: [0.3, -0.34, 0.24], way: unit([-0.2, 0.1, 0.95]) }, { t: h - 0.24, at: [0.28, -0.32, 0.3], way: unit([0.7, -0.7, -0.2]) }, { t: h - 0.12, at: [0.3, -0.34, 0.22], way: unit([0.3, -0.4, -0.85]), pole: [0.8, 0.1, 0.5] }, { t: h, ...inFour }, { t: h + 0.4, ...inFour }, { t: h + 0.62, at: [0.3, -0.3, 0.34], way: unit([0.5, -0.8, -0.2]), pole: [0.8, 0.1, 0.4] },
       { t: h + 0.95, ...REST }, { t: T.c1 - 0.3, ...REST }, { t: T.c1 - 0.12, at: [0.32, -0.12, 0.34], way: unit([0.3, 0.8, 0.4]) }, at(T.c1, 'c1', 0), { t: T.c1 + 0.2, at: [0.2, -0.1, 0.42], way: unit([-0.3, 0.8, 0.5]) }, at(T.c2, 'c2', 0), { t: T.c2 + 0.22, at: [0.3, -0.04, 0.4], way: unit([0.4, 0.8, 0.4]) }, at(T.c3, 'c3', 0),
       { t: n - 0.24, at: [0.36, -0.2, 0.04], way: unit([-0.15, 0.1, 0.98]), pole: [0.6, 0, -0.8] }, { t: n, ...inFive }, { t: T.eased + 0.2, ...inFive }, { t: T.eased + 0.5, at: [0.34, -0.3, 0.1], way: unit([-0.1, -0.1, 0.98]), pole: [0.6, 0, -0.8] }, { t: T.eased + 1.1, ...REST },
@@ -545,13 +564,15 @@ export function fight() {
       { t: n + 0.3, sleeve: true }, { t: T.eased - 0.1, sleeve: true }, { t: T.eased + 0.7, at: [-0.32, -0.46, 0.12], way: [0, 0, 1] },
     ].map(k => k.sleeve ? { t: k.t, by: (_, t) => ({ at: add(add(inFive.by(0, t).at, inFive.by(0, t).way, -0.1), [0, 0.05, 0]), way: unit([0.8, 0.5, 0]), pole: [0.8, -0.5, 0] }) } : k),
   }; // prettier-ignore
+  // his good hand goes to where the other one was
+  const stub6 = { at: [-0.22, -0.12, 0.28], way: unit([-0.5, 0.7, 0.3]), pole: [0.8, -0.5, 0.1] };
   six.arms = {
     R: [
       { t: -2, ...REST }, { t: 17.8, ...REST }, { t: 18.8, ...READY }, { t: T.k1 - 0.5, ...READY }, arc(T.k1 - 0.18, [66, 50], [140, 54], 0.5, { pole: [0.8, 0.2, 0.3] }), at(T.k1, 'k1', 1), { t: T.k1 + 0.24, at: [-0.08, -0.1, 0.36], way: unit([-0.8, 0.2, 0.3]) }, at(T.k2, 'k2', 1), { t: T.k2 + 0.26, at: [0.4, 0.1, 0.2], way: unit([0.3, 0.8, -0.2]) }, at(T.k3, 'k3', 1), at(B - 0.04, 'k3', 1),
-      { t: B + 0.16, at: [0.46, 0.0, 0.26], way: unit([0.5, 0.8, 0.2]) }, { t: S, at: [0.44, -0.16, 0.28], way: unit([0.3, 0.8, 0.4]) }, { t: S + 0.3, at: [0.36, -0.36, 0.26], way: unit([0.1, 0.1, 0.95]) }, { t: T.drops - 0.4, at: [0.34, -0.44, 0.2], way: unit([0.1, -0.2, 0.95]) }, { t: T.drops + 0.3, at: [0.3, -0.5, 0.1], way: [0, 0, 1] }, { t: T.kneels + 0.4, at: [0.28, -0.52, 0.12], way: [0, 0, 1] }, { t: T.six - 0.3, at: [0.3, -0.48, 0.16], way: [0, 0, 1] }, { t: T.six, at: [0.36, -0.3, 0.08], way: [0.1, -0.4, 0.8] },
+      { t: B + 0.16, at: [0.46, 0.0, 0.26], way: unit([0.5, 0.8, 0.2]) }, { t: S, at: [0.44, -0.16, 0.28], way: unit([0.3, 0.8, 0.4]) }, { t: S + 0.3, at: [0.36, -0.36, 0.26], way: unit([0.1, 0.1, 0.95]) }, { t: T.drops - 0.4, at: [0.34, -0.44, 0.2], way: unit([0.1, -0.2, 0.95]) }, { t: T.drops + 0.12, at: [0.3, -0.4, 0.2], way: [0, 0.2, 1] }, { t: T.drops + 0.6, ...stub6 }, { t: T.kneels + 0.5, ...stub6 }, { t: T.six - 0.3, at: [0.2, -0.36, 0.26], way: [-0.5, 0.2, 0.8] }, { t: T.six, at: [0.36, -0.3, 0.08], way: [0.1, -0.4, 0.8] },
     ],
     L: [
-      { t: -2, ...LOW }, { t: 18.4, ...LOW }, { t: T.k1, at: [-0.34, -0.2, 0.26], way: [0, 0.6, 0.7] }, { t: T.k3 - 0.1, at: [-0.3, -0.1, 0.34], way: [0, 0.6, 0.7] }, { t: B - 0.06, at: [-0.3, -0.1, 0.36], way: [0, 0.6, 0.7] }, { t: B + 0.18, at: [-0.14, 0.12, 0.3], way: unit([0.4, 0.9, 0]) }, { t: S - 0.04, at: [-0.16, 0.1, 0.32], way: unit([0.4, 0.9, 0]) }, wound(S + 0.34, -1), wound(T.kneels, -1), wound(T.kneels + 0.6, -1), { t: T.six, at: [-0.44, 0.1, 0.06], way: [-0.2, 0.9, 0] },
+      { t: -2, ...LOW }, { t: 18.4, ...LOW }, { t: T.k1, at: [-0.34, -0.2, 0.26], way: [0, 0.6, 0.7] }, { t: T.k3 - 0.1, at: [-0.3, -0.1, 0.34], way: [0, 0.6, 0.7] }, { t: B - 0.06, at: [-0.3, -0.1, 0.36], way: [0, 0.6, 0.7] }, { t: B + 0.18, at: [-0.14, 0.12, 0.3], way: unit([0.4, 0.9, 0]) }, { t: S - 0.04, at: [-0.16, 0.1, 0.32], way: unit([0.4, 0.9, 0]) }, { t: S + 0.34, at: [-0.36, -0.18, 0.22], way: unit([0.3, 0.9, 0]) }, { t: T.drops - 1.0, at: [-0.34, -0.12, 0.26], way: unit([0.3, 0.9, 0]) }, { t: T.drops - 0.45, at: [-0.2, 0.06, 0.42], way: unit([0.3, 0.9, 0]) }, { t: T.kneels, at: [-0.18, 0.0, 0.4], way: unit([0.3, 0.9, 0]) }, wound(T.kneels + 0.7, -1), { t: T.six, at: [-0.44, 0.1, 0.06], way: [-0.2, 0.9, 0] },
     ],
   }; // prettier-ignore
   seven.arms = {
@@ -615,8 +636,10 @@ export function fight() {
     [-2, 'he'],
     [S - 0.1, 'he'],
     [S + 0.3, [0, 1.5, 6.4]],
-    [T.drops - 0.2, [0, 1.5, 6.4]],
-    [T.drops + 0.1, null],
+    [T.drops - 0.9, [0, 1.5, 6.4]],
+    [T.drops - 0.5, [1.9, 1.2, 6.2]],
+    [T.kneels, [1.86, 0.8, 6.2]],
+    [T.kneels + 0.3, null],
   ]);
   seven.looks = look([
     [29, [1, 1.4, 3]],
@@ -639,13 +662,13 @@ export function fight() {
   ]); // prettier-ignore
 
   // ================================================================ weapons, and where they come to lie
-  const hand = (m, i = 1) => t => m.at(t).hands[i],
+  const hand = (m, i = 1) => t => { const { hands, x, f } = m.at(t); return { ...hands[i], from: [x, f] }; },
     falls = (h0, t0, dt, to, way, turns = 0, more = {}) => new Fling(t0, h0(t0), t0 + dt, { to: [to[0], 0.025, to[1]], way: unit([way[0], 0, way[1]]), turns, deep: 0, long: 0.93, edge: [way[1], 0, -way[0]], ...more }),
     sword2 = falls(hand(two), c + 0.16, 0.5, [1.3, 2.9], [0.8, 0.5]),
     knife1 = falls(hand(four), h + 0.1, 0.4, [-1.0, 3.75], [-0.5, 0.9], 0, { long: 0.3, balance: 0.08 }),
     knife2 = falls(hand(four, 0), g + 0.3, 0.3, [0.05, 2.75], [0.9, -0.3], 0, { long: 0.3, balance: 0.08 }),
     sword5 = falls(hand(five), T.c3 + 0.12, 0.6, [-2.6, 6.6], [-0.9, -0.3], 1),
-    sword6 = falls(hand(six), T.drops, 0.42, [1.62, 6.0], [-0.95, -0.2]),
+    sword6 = falls(hand(six), T.drops, 0.42, [1.55, 7.0], [-0.95, 0.2]),
     sword7 = falls(hand(seven), q + 0.34, 0.46, [2.9, 2.6], [0.8, 0.5], 0),
     spear = new Fling(d + 0.03, { ...shaft(d + 0.03), edge: [1, 0, 0] }, d + 0.55, { to: [-0.1, 0.03, 3.1], way: unit([-0.35, 0, -1]), turns: 0, deep: 0, long: 1.44, balance: 0.3 }),
     drinksUp = cupShape(),
@@ -653,14 +676,252 @@ export function fight() {
     drop = dropShape(),
     DROPS = 58,
     cupAt = t => {
-      if (t > T.down + 0.05 && t < T.cup + 0.03) return { at: cup0, way: UP };
-      const l = he.at(t).hands[t < T.cup ? 1 : 0];
-      return { at: add(l.at, l.way, -0.055), way: l.way };
+      if (t > T.down + 0.05 && t < T.cup + 0.03) return { at: cup0, way: UP, from: BENCH.seat };
+      const l = he.at(t).hands[t < T.cup ? 1 : 0],
+        // it comes up out of the one's height into the other's, without a jump
+        g0 = hand(he)(t).from,
+        u = t < T.cup ? 1 : smooth((t - T.cup) / 0.4);
+      return { at: add(l.at, l.way, -0.055), way: l.way, from: g0.map((v, i) => BENCH.seat[i] * (1 - u) + v * u) };
     }; // prettier-ignore
   T.pull = c + 0.12;
+  // ================================================================ what comes off them, and where it goes
+  const off = {
+      one: { what: 'head', t: A - 0.005 },
+      three: { what: 'arm', side: -1, low: true, t: d },
+      four: { what: 'leg', side: -1, low: true, t: g + 0.01 },
+      six: { what: 'arm', side: -1, low: true, t: S - 0.06 },
+    },
+    lost = Object.fromEntries(Object.entries(off).map(([k, l]) => [k, [l]])),
+    // lying along the ground, `way` from what is left of it to its end, rolled over by so much
+    lying = (way, roll = 0) => {
+      const Y = own(unit([-way[0], 0, -way[1]]));
+      return times(about(Y, roll), turnTo(Y, UP));
+    },
+    leaves = (k, more) => new Tumble(off[k].t, limbAt(men[k], off[k], off[k].t), more),
+    // it drops on to the bench beside the axe, and rolls along it as far as it goes
+    head = leaves('one', { lands: [[0.34, [1.22, 0.58, 0.44]], [0.5, [1.13, 0.58, 0.43]]], rests: [1.15, [0.9, 0.576, 0.41]], turns: 1, lies: times(about(UP, -1.15), about([0, 0, 1], 1.35)) }),
+    leg = leaves('four', { lands: [[0.4, [-1.35, 0.08, 3.55]], [0.58, [-1.6, 0.08, 3.68]]], rests: [0.95, [-1.86, 0.07, 3.8]], turns: 1, lies: lying([-0.5, 0.85], 1.2) }),
+    arm = leaves('six', { lands: [[0.62, [1.95, 0.06, 5.35]], [0.8, [1.86, 0.06, 5.14]]], rests: [1.1, [1.78, 0.055, 4.98]], turns: 2, lies: lying([0.75, -0.5], 0.6) }),
+    // the hand of the third does not let go of the spear
+    stiff = (t, i) => {
+      const z = i ? spear.at(t) : { ...shaft(t), edge: [1, 0, 0] };
+      return { at: z.at, q: turnTo(own(z.way), own(z.edge)) };
+    },
+    grasp = (() => {
+      const l = limbAt(three, off.three, d),
+        z = stiff(d, 0),
+        back = z.q.map((v, i) => (i < 3 ? -v : v));
+      return { at: rot(back, own(sub(l.at, z.at))), q: times(back, l.q) };
+    })(),
+    clings = t => {
+      const z = stiff(t, t >= d + 0.03);
+      return { at: add(z.at, own(rot(z.q, grasp.at))), q: times(z.q, grasp.q) };
+    },
+    limbs = t => {
+      const o = [];
+      if (t >= off.one.t) o.push({ of: 'one', kind: 'head', from: BENCH.seat, ...head.at(t) });
+      if (t >= off.three.t) o.push({ of: 'three', kind: 'armLlow', ...clings(t) });
+      if (t >= off.four.t) o.push({ of: 'four', kind: 'legLlow', ...leg.at(t) });
+      if (t >= off.six.t) o.push({ of: 'six', kind: 'armLlow', ...arm.at(t) });
+      return o;
+    }; // prettier-ignore
+  // ================================================================ blood, splinters, snow and breath
+  const from = (k, t0, long, n, more) => ({
+      t: t0,
+      long,
+      n,
+      at: t => out(men[k], off[k], t).at,
+      way: t => out(men[k], off[k], t).way,
+      speed: 2.6,
+      wide: 0.28,
+      size: 0.0055,
+      beats: 2.4,
+      ...more,
+    }),
+    // where the blade goes in, and the way it is going
+    sweeps = (k, t0, way, n, more) => ({
+      t: t0,
+      long: 0.07,
+      n,
+      at: t => men[k].shown(t, [0, -0.12, 0.1]),
+      way: () => unit(way),
+      speed: 3.4,
+      wide: 0.42,
+      size: 0.005,
+      ...more,
+    }),
+    drips = (k, l, t0, long, n) => ({
+      t: t0,
+      long,
+      n,
+      at: t => {
+        const q = l.at(t);
+        return add(q.at, own(rot(q.q, k === 'one' ? [0, -0.12, 0] : [0, 0.2, 0])));
+      },
+      way: () => [0, 0.4, 0],
+      speed: 1,
+      wide: 0.8,
+      size: 0.0042,
+    }),
+    clods = (t0, x, f, n = 26, size = 0.011) => ({
+      t: t0,
+      long: 0.05,
+      n,
+      at: () => [x, 0.03, f],
+      way: () => UP,
+      speed: 1.9,
+      wide: 1.1,
+      size,
+      stuff: STUFF.snow,
+    }),
+    sheds = [
+      sweeps('one', A, [0.35, 0.3, -0.9], 40, { at: t => out(one0, off.one, t).at }),
+      from('one', A, 2.6, 210, { speed: 2.4 }),
+      drips('one', head, A, 0.6, 26),
+      {
+        t: a,
+        long: 0.02,
+        n: 34,
+        at: () => [1.44, 0.5, 0.42],
+        way: () => [0, 0.8, 0.2],
+        speed: 3.2,
+        wide: 0.7,
+        size: 0.006,
+        stuff: STUFF.wood,
+      },
+      sweeps('two', c + 0.02, [0.1, 0.1, -1], 34),
+      sweeps('three', d, [-0.8, 0.1, 0.5], 60),
+      from('three', d, 2.2, 170),
+      drips('three', { at: clings }, d + 0.1, 0.6, 14),
+      sweeps('four', g, [-0.85, 0.25, 0.4], 46, { at: t => out(four, off.four, t).at }),
+      from('four', g + 0.02, 1.7, 170, { speed: 2.0 }),
+      drips('four', leg, g, 0.6, 26),
+      sweeps('four', h + 0.02, [-0.7, 0, 0.7], 14, { speed: 1.6 }),
+      sweeps('five', T.eased - 1.6, [0.3, 0.1, -1], 12, { speed: 1.2 }),
+      sweeps('six', S - 0.04, [0.35, 0.3, -1], 70, { speed: 4 }),
+      from('six', S - 0.05, 4.2, 300, { speed: 2.2, beats: 1.9 }),
+      drips('six', arm, S, 0.6, 26),
+      {
+        t: T.face,
+        long: 0.05,
+        n: 26,
+        at: t => seven.part(t, 'head').at,
+        way: () => unit([-0.6, 0.35, 0.6]),
+        speed: 2.6,
+        wide: 0.4,
+        size: 0.0042,
+      },
+      {
+        t: T.kick,
+        long: 0.05,
+        n: 14,
+        at: t => seven.part(t, 'head').at,
+        way: () => unit([-0.3, 0.6, 0.7]),
+        speed: 2,
+        wide: 0.5,
+        size: 0.0042,
+      },
+      {
+        t: T.face + 0.5,
+        long: 1.9,
+        n: 16,
+        at: t => add(seven.part(t, 'head').at, seven.shown(t, [0, 0.02, 0.1], true)),
+        way: () => [0, -0.2, 0],
+        speed: 0.4,
+        wide: 0.3,
+        size: 0.0042,
+      },
+      // what is still on the blade when he lets it hang
+      {
+        t: S + 0.6,
+        long: 2.8,
+        n: 14,
+        at: t => {
+          const q = hand(he)(t);
+          return add(q.at, q.way, 0.9);
+        },
+        way: () => [0, -0.1, 0],
+        speed: 0.2,
+        wide: 0.2,
+        size: 0.0042,
+      },
+      clods(d + 0.8, 0.55, 5.3),
+      clods(T.three + 0.9, 0.42, 1.7),
+      clods(h + 1.1, -1.2, 2.8),
+      clods(T.kneels, 2.2, 6.4, 30),
+      clods(T.six, 1.4, 6.44, 40),
+      clods(T.hands, 1.2, 3.0, 24),
+      clods(T.kick + 0.6, 1.2, 3.8, 44),
+      clods(T.catch - 0.12, 1.76, 2.5, 26),
+      clods(T.stands, 2.5, 2.36, 14, 0.008),
+    ].flatMap((o, i) => spurt({ seed: i + 1, ...o, n: round(o.n * (o.stuff ? 1 : 1.7)) })),
+    puffs = [];
+  // They breathe, quicker the more they do, and it is cold. Whoever is dead does not.
+  for (const [k, l] of Object.entries({
+    he: [
+      [-1.5, 3.4],
+      [4.5, 2.6],
+      [8, 1.9],
+      [T.k1, 1.4],
+      [T.six + 1, 2.6],
+      [T.end + 9, 3.2],
+    ],
+    one: [
+      [-1.2, 2.4],
+      [3.9, 0.9],
+      [A - 0.1, 0],
+    ],
+    two: [
+      [-0.8, 2.6],
+      [6, 1.0],
+      [c + 0.5, 0],
+    ],
+    three: [
+      [-1, 2.3],
+      [6, 0.9],
+      [d, 0],
+    ],
+    four: [
+      [-0.4, 2.2],
+      [9, 0.9],
+      [h, 0],
+    ],
+    five: [
+      [-1.1, 1.9],
+      [6, 1.3],
+      [n + 1.5, 1.7],
+      [T.eased, 0],
+    ],
+    six: [
+      [-0.6, 2.8],
+      [18, 1.7],
+      [S, 0.9],
+      [T.kneels + 0.8, 0],
+    ],
+    seven: [
+      [31, 0.75],
+      [T.kick, 1.1],
+      [T.end + 9, 1.4],
+    ],
+  }))
+    for (let t = l[0][0]; ;) {
+      const [, every] = l.findLast(q => q[0] <= t) ?? l[0];
+      if (!every || t > T.end + 1) break;
+      const hard = every < 1.2;
+      for (let i = 0; i < 4; i++) {
+        const t1 = t + i * (hard ? 0.07 : 0.13);
+        puffs.push({ t: t1, at: add(men[k].part(t1, 'head').at, men[k].shown(t1, [0, 0.03, 0.13], true)), way: add(men[k].shown(t1, [0, -0.12, 1], true).map(v => v * (hard ? 0.95 : 0.5)), [0, 0, 0]), size: hard ? 0.2 : 0.15, long: 1.5 + 0.2 * i, much: (hard ? 0.5 : 0.45) * (1 - 0.15 * i), rises: true }); // prettier-ignore
+      }
+      t += every;
+    }
+  // and the snow goes up where somebody comes down in it
+  for (const [t0, x, f, k] of [[d + 0.8, 0.55, 5.0, 1], [T.three + 0.9, 0.42, 1.8, 0.9], [h + 1.1, -1.1, 2.9, 0.9], [T.kneels, 2.3, 6.44, 0.6], [T.six, 1.6, 6.44, 1.1], [T.hands, 1.3, 3.2, 0.7], [T.kick + 0.6, 1.3, 3.6, 1.1], [T.catch - 0.12, 1.76, 2.5, 0.7]])
+    for (let i = 0; i < 7; i++) { const w = [sin(i * 2.4), 0.35 + 0.2 * sin(i * 5), cos(i * 2.4)]; puffs.push({ t: t0 + 0.01 * i, at: [x + w[0] * 0.2, 0.08, f + w[2] * 0.2], way: w.map(v => v * 1.3 * k), size: 0.42 * k, long: 0.9 + 0.1 * i, much: 0.75 }); } // prettier-ignore
+  const floor = (x, f) => abs(x - 1.45) < 0.95 && abs(f - 0.4) < 0.135 ? [BENCH.high, BENCH.seat] : f < 0.05 ? [-9] : null, // prettier-ignore
+    smeared = bloody();
   const things = t => {
-    const o = [{ kind: 'chopper', id: 'axe', shape: broad, edge: [0, -1, 0.3], ...axe(min(t, A + 0.01)) }, { kind: 'cup', id: 'cup', shape: drinksUp, edge: [1, 0, 0], ...cupAt(t) }];
-    o.push({ kind: 'sword', id: 'his', edge: [1, 0, 0], ...(t < T.rise + 0.6 ? STOOD : t < T.stands + 0.06 ? hand(he)(t) : LEFT) });
+    const o = [{ kind: 'chopper', id: 'axe', shape: broad, edge: [0, -1, 0.3], from: hand(one0)(min(t, A)).from, ...axe(min(t, A + 0.01)) }, { kind: 'cup', id: 'cup', shape: drinksUp, edge: [1, 0, 0], ...cupAt(t) }];
+    o.push({ kind: 'sword', id: 'his', edge: [1, 0, 0], ...(t > A && t < T.six + 1.3 && { shape: smeared }), ...(t < T.rise + 0.6 ? { ...STOOD, from: BENCH.seat } : t < T.stands + 0.06 ? hand(he)(t) : LEFT) });
     o.push({ kind: 'sword', id: 's2', ...(t < c + 0.16 ? hand(two)(t) : sword2.at(t)) });
     o.push({ kind: 'spear', id: 'sp', edge: [1, 0, 0], ...(t < d + 0.03 ? shaft(t) : spear.at(t)) });
     o.push({ kind: 'dagger', id: 'k1', ...(t < h + 0.1 ? hand(four)(t) : knife1.at(t)) }, { kind: 'dagger', id: 'k2', ...(t < g + 0.3 ? hand(four, 0)(t) : knife2.at(t)) });
@@ -722,7 +983,27 @@ export function fight() {
     six: [[-2, 0], [2.6, 0], [2.8, 0.5], [3.0, 0.1], [3.2, 0.5], [3.45, 0], [T.k1 - 0.2, -0.6], [T.k3, -0.9], [B - 0.05, -0.8], [B + 0.05, 0.8], [S, 0.5], [S + 0.1, 0.9], [S + 0.6, 0.3], [T.six, 0.3]],
     seven: [[29, 0.5], [32.6, 0.5], [32.9, 0.7], [33.1, 1], [q - 0.05, 1], [q + 0.2, -0.6], [q + 0.4, 0.9], [T.belly, 0.4], [T.belly + 0.08, 1], [T.face + 0.1, 0.8], [T.hands + 0.4, 0.5], [T.kick, -0.6], [T.kick + 0.08, 1], [T.boot, 0.4], [T.boot + 0.1, 0.9], [T.pours, 0.5], [T.pours + 0.3, 0.9], [T.pours + 1.4, 0.6], [T.pours + 3, 0.35]],
   }; // prettier-ignore
-  return { T, men, things, bursts, mouths, M, shaft, held7, chest5, back4, goal3, cup0, axe };
+  return {
+    T,
+    men,
+    things,
+    lost,
+    off,
+    limbs,
+    sheds,
+    puffs,
+    floor,
+    bursts,
+    mouths,
+    M,
+    shaft,
+    held7,
+    chest5,
+    back4,
+    goal3,
+    cup0,
+    axe,
+  };
 }
 // The keys of an arm as they were given.
 const raw = l => l.map(({ v, go, fixed, ...o }) => (void (v, go, fixed), o)),
@@ -735,6 +1016,19 @@ function dropShape() {
   g.deleteAttribute('uv');
   g.setAttribute('aCol', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [0.2, 0.015, 0.025]).flat(), 3)); // prettier-ignore
   return (wine = g);
+}
+// His sword after the first of them.
+let red;
+function bloody() {
+  if (red) return red;
+  const g = shape(SWORD).clone(),
+    { aCol: c, position: p } = g.attributes;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i),
+      k = y < 0.2 ? 0 : min(0.92, 0.35 + 0.8 * y + 0.25 * sin(i * 7.3));
+    if (k) c.setXYZ(i, ...[0.13, 0.006, 0.005].map((v, j) => [c.getX, c.getY, c.getZ][j].call(c, i) * (1 - k) + v * k)); // prettier-ignore
+  }
+  return (red = g);
 }
 // A woodman's axe with a broad blade: the game's own, but cold.
 let cold;
@@ -767,10 +1061,10 @@ function cupShape() {
 export const DRESS = {
   he: { folk: 0, tone: 0.35, build: 0.1, grey: 0.9, fit: worn(140, 'hunter', KIT.cloak + KIT.leather, 0x2c2b2e, 0x3a322a) },
   one: { folk: 1, tone: 0.3, build: 0.9, fit: worn(23, 'soldier', KIT.leather + KIT.strips, 0x4a5a38, 0x3c2a20) },
-  two: { folk: 2, tone: 0.6, build: 0.0, wear: WEAR.scar, fit: worn(35, 'hunter', KIT.strips + KIT.pouch, 0x2f4a62, 0x54422e) },
-  three: { folk: 3, tone: 0.15, build: 0.1, fit: worn(52, 'soldier', KIT.leather + KIT.coif, 0x8a7a58, 0x2e2621) },
+  two: { later: [[T.three, { wear: WEAR.scar + WEAR.chest }]], folk: 2, tone: 0.6, build: 0.0, wear: WEAR.scar, fit: worn(35, 'hunter', KIT.strips + KIT.pouch, 0x2f4a62, 0x54422e) },
+  three: { later: [[T.three, { wear: WEAR.chest }]], folk: 3, tone: 0.15, build: 0.1, fit: worn(52, 'soldier', KIT.leather + KIT.coif, 0x8a7a58, 0x2e2621) },
   four: { folk: 1, tone: 0.8, build: -0.7, fit: worn(61, 'hunter', KIT.cowl + KIT.strips, 0x5e3a58, 0x3a3230) },
   five: { folk: 2, tone: 0.45, build: -0.4, fit: worn(77, 'hunter', KIT.cap + KIT.pouch, 0x9a7a3a, 0x453526) },
-  six: { folk: 3, tone: 0.25, build: 0.5, fit: worn(88, 'soldier', KIT.cloak + KIT.leather, 0x6e241e, 0x2a2320) },
-  seven: { from: 30.5, folk: 0, tone: 0.55, build: -0.8, fit: worn(95, 'hunter', KIT.strips, 0x8c8468, 0x5a4a34) },
+  six: { later: [[T.slash, { wear: WEAR.chest }]], folk: 3, tone: 0.25, build: 0.5, fit: worn(88, 'soldier', KIT.cloak + KIT.leather, 0x6e241e, 0x2a2320) },
+  seven: { from: 30.5, later: [[T.face, { wear: WEAR.face }]], folk: 0, tone: 0.55, build: -0.8, fit: worn(95, 'hunter', KIT.strips, 0x8c8468, 0x5a4a34) },
 }; // prettier-ignore

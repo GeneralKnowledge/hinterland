@@ -149,7 +149,7 @@ export function growing(stage) {
       'tall*=mix(1.,.36,smoothstep(640.,860.,hi));want*=1.-.92*smoothstep(960.,1140.,hi);tint=mix(tint,.75+.25*m2.x,.7*smoothstep(700.,900.,hi));';
   const L = {
     grass: g({
-      geometry: blades({ n: 10, w: 0.021, lean: 0.55, r: 0.42, joints: 2, seed: 0.31 }),
+      geometry: blades({ n: 9, w: 0.022, lean: 0.55, r: 0.42, joints: 2, seed: 0.31 }),
       cell: 4,
       per: 190,
       reach: [0, 0, 11, 17],
@@ -158,12 +158,13 @@ export function growing(stage) {
     }),
     // Low and fine, between the tall ones, for whoever kneels: only a few steps far.
     sward: g({
-      geometry: blades({ n: 18, w: 0.045, lean: 0.9, r: 1.3, joints: 1, seed: 0.77, least: 0.35 }),
+      geometry: blades({ n: 16, w: 0.036, lean: 0.8, r: 0.8, joints: 1, seed: 0.77, least: 0.4 }),
       cell: 4,
-      per: 150,
-      reach: [0, 0, 4.5, 7.5],
-      size: [0.09, 0.2, 1, -0.01],
-      grows: meadow + 'tall=1.;',
+      per: 210,
+      reach: [0, 0, 4, 7],
+      size: [0.12, 0.3, 1, -0.01],
+      grows: meadow + 'tall=1.;tint=.15+.5*r2.w;',
+      petal: 'alb=mix(vec3(.058,.100,.024),vec3(.150,.200,.055),h*.8+vC.x*.25);',
     }),
     mid: g({
       geometry: blades({ n: 8, w: 0.075, lean: 0.5, r: 0.62, joints: 1, seed: 0.52 }),

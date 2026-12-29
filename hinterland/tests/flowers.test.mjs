@@ -14,7 +14,6 @@ test('each kind is whole, as high as it says, and cheap enough for a phone', () 
     assert.ok(top > 0.9 && top < 1.12, `${n} is ${top.toFixed(2)} high`);
     assert.ok(Math.max(...g.index.array) < p.length / 3, n);
     assert.ok(p.length / 3 < 700, `${n}: ${p.length / 3} corners`);
-    console.log(n, p.length / 3);
     for (let i = 0; i < p.length; i += 3) assert.ok(Math.hypot(p[i], p[i + 2]) * FLOWERS[n].high < 0.45, `${n} stays by its root`);
   }
 });

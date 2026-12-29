@@ -878,7 +878,8 @@ export class Cover {
       cx = Math.floor(eye.x / cell),
       cz = Math.floor(eye.z / cell),
       per = Math.max(1, Math.round(this.per * this.amount));
-    let k = 0;
+    let k = 0,
+      news = false; // only then the list goes to the graphics chip again
     if (this.only && Math.hypot(eye.x - this.asked[0], eye.z - this.asked[1]) > 9)
       this.asked = [eye.x, eye.z, this.only(eye.x, eye.z)];
     if (this.asked[2] && this.amount > 0 && !this.quiet && stage.lift < 90)
@@ -902,15 +903,20 @@ export class Cover {
           const known = this.rooted.of(cx + i, cz + j, d, per, stage.frame);
           if (known && !known.k.length) continue;
           tiles[k] = known;
-          data[k * 4] = x;
-          data[k * 4 + 1] = z;
-          data[k * 4 + 2] = cx + i;
-          data[k * 4 + 3] = cz + j;
-          k++;
+          const at = k++ * 4,
+            X = Math.fround(x),
+            Z = Math.fround(z);
+          if (data[at] === X && data[at + 1] === Z && data[at + 2] === cx + i && data[at + 3] === cz + j)
+            continue;
+          data[at] = X;
+          data[at + 1] = Z;
+          data[at + 2] = cx + i;
+          data[at + 3] = cz + j;
+          news = true;
         }
     this.u.uPer.value = per;
     if (k) this.#list(k, per);
     this.mesh.visible = k > 0 && this.g.instanceCount > 0;
-    this.tex.needsUpdate = true;
+    if (news) this.tex.needsUpdate = true;
   }
 }

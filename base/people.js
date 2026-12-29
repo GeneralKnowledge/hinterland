@@ -73,6 +73,7 @@ export const houseOf = (p, n) =>
 
 const ROUND = 120, // metres: further off nobody sees whether somebody goes round a tree
   CLOSE = 60, // or through somebody else
+  THINKS = 3, // while the game is thrifty all is thought through for one picture in so many (#haste)
   APART = 60; // or whether anybody has moved in this very picture (#haste)
 let turns = 0;
 const LINTEL = 1.72; // how high the doors of a village are (door() in handmade.js)
@@ -493,7 +494,7 @@ export class People {
     return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, mode: f.mode, own: style?.own.includes(p.id), set: f.set, ...f.more }).fit); // prettier-ignore
   }
   // While the game is thrifty (spare.js) not everything is thought through for every picture. 'wait': nobody of them is near, and every third picture is enough
-  // (at 60 metres a walker goes less than a dot in the time of three). 'glide': they are, and for every second picture everybody only goes on, limbs and
+  // (at 60 metres a walker goes less than a dot in the time of three). 'glide': they are, and for two pictures out of three everybody only goes on, limbs and
   // all (#drawn). The time is made up for. '': all of it, as always where somebody fights, pulls a cart close by, or was drawn from somewhere else.
   #haste(dt) {
     const { eye } = this.stage,
@@ -506,8 +507,8 @@ export class People {
       !this.list ||
       this.fray.size ||
       Math.hypot(eye.x - e.x, eye.z - e.z) > 4 ||
-      e.dt + dt > (apart ? 0.12 : 0.06) ||
-      e.n % (apart ? 3 : 2) === 0 ||
+      e.dt + dt > (apart ? 0.12 : 0.075) ||
+      e.n % THINKS === 0 ||
       (!apart && (this.onDrawn || this.shown || this.list.some(o => o.d < 20 && (o.rig || o.fray)))) // whoever has a last word on a pose has it in every picture
     ) {
       Object.assign(e, { x: eye.x, z: eye.z });
@@ -516,8 +517,8 @@ export class People {
     e.dt += dt;
     return apart ? 'wait' : 'glide';
   }
-  // In the picture for which it was all thought through they are drawn halfway from where they were, and in the next one, the gliding one, where they are now: nobody
-  // ever goes too far and has to come back.
+  // In the picture for which it was all thought through they are drawn a third of the way from where they were, and in the next two, the gliding ones, further on, up
+  // to where they are now: nobody ever goes too far and has to come back.
   #drawn(list, dt, since) {
     const { crowd } = this,
       { known } = crowd,
@@ -528,31 +529,40 @@ export class People {
       if (!k) continue;
       const w = (k.was ??= [o.x, o.y, o.z, 0]),
         { x, y, z } = o;
-      if (w[3] === this.round - 1 && Math.hypot(x - w[0], z - w[2]) < 7 * dt) {
-        moved.push(o, x, y, z);
-        o.x = (x + w[0]) / 2;
-        o.y = (y + w[1]) / 2;
-        o.z = (z + w[2]) / 2;
-      }
+      if (w[3] === this.round - 1 && Math.hypot(x - w[0], z - w[2]) < 7 * dt)
+        moved.push([o, w[0], w[1], w[2], x, y, z]);
       w[0] = x;
       w[1] = y;
       w[2] = z;
       w[3] = this.round;
     }
-    crowd.show(list, since);
-    for (let i = 0; i < moved.length; i += 4) {
-      const o = moved[i];
-      o.x = moved[i + 1];
-      o.y = moved[i + 2];
-      o.z = moved[i + 3];
-    }
+    this.moved = { l: moved, n: 0 };
+    this.#glide(list, since);
+  }
+  #glide(list, since) {
+    const { l, n } = this.moved ?? { l: [], n: THINKS },
+      a = Math.min(1, (n + 1) / THINKS);
+    if (this.moved) this.moved.n++;
+    if (a < 1)
+      for (const [o, x, y, z, X, Y, Z] of l) {
+        o.x = x + (X - x) * a;
+        o.y = y + (Y - y) * a;
+        o.z = z + (Z - z) * a;
+      }
+    this.crowd.show(list, since);
+    if (a < 1)
+      for (const m of l) {
+        m[0].x = m[4];
+        m[0].y = m[5];
+        m[0].z = m[6];
+      }
   }
   // Everyone near enough to be seen, and the carts and fires of those on the road.
   update(dt, day, st, playing) {
     const haste = this.#haste(dt),
       apart = (this.list?.[0]?.d ?? Infinity) > APART,
       since = dt; // since the last picture
-    if (haste) return haste === 'glide' ? this.crowd.show(this.list, dt) : undefined;
+    if (haste) return haste === 'glide' ? this.#glide(this.list, dt) : undefined;
     dt += this.stood.dt;
     this.stood.dt = 0;
     const { eye } = this.stage,
@@ -712,7 +722,10 @@ export class People {
     this.onPlaced?.(list, dt);
     if (spare.thrifty && !apart && !this.onDrawn && !this.shown && !this.fray.size)
       this.#drawn(list, dt, since);
-    else this.crowd.show(list, apart ? dt : since);
+    else {
+      this.moved = null;
+      this.crowd.show(list, apart ? dt : since);
+    }
     this.onDrawn?.();
     this.laid?.settle(dt);
     this.shown?.(dt);

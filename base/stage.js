@@ -73,8 +73,34 @@ const v4 = () => [new THREE.Vector4(), new THREE.Vector4()];
 // Before each picture three.js works out where everything on the stage is, also what is hidden, and in a world most things are. Here only what is shown is asked;
 // what was hidden meanwhile is told to look again when its turn comes.
 const { updateMatrixWorld: all } = THREE.Object3D.prototype;
-function placed(o, force) {
-  if (o.matrixAutoUpdate) o.updateMatrix();
+// Whatever has not been moved since is where it was: most things in a world stand still.
+function moved(o) {
+  const { position: p, quaternion: q, scale: s } = o,
+    w = o.wasAt;
+  if (!w) {
+    o.wasAt = [p.x, p.y, p.z, q.x, q.y, q.z, q.w, s.x, s.y, s.z, o.parent];
+    return true;
+  }
+  // prettier-ignore
+  if (w[0] === p.x && w[1] === p.y && w[2] === p.z && w[3] === q.x && w[4] === q.y && w[5] === q.z && w[6] === q.w && w[7] === s.x && w[8] === s.y && w[9] === s.z && w[10] === o.parent) return false;
+  w[0] = p.x;
+  w[1] = p.y;
+  w[2] = p.z;
+  w[3] = q.x;
+  w[4] = q.y;
+  w[5] = q.z;
+  w[6] = q.w;
+  w[7] = s.x;
+  w[8] = s.y;
+  w[9] = s.z;
+  w[10] = o.parent;
+  return true;
+}
+// turn: the how manieth time this is asked; whoever was not there the last time may have missed that what it hangs on has moved.
+function placed(o, force, turn) {
+  if (o.turn !== turn - 1) force = true;
+  o.turn = turn;
+  if (o.matrixAutoUpdate && moved(o)) o.updateMatrix();
   if (o.matrixWorldNeedsUpdate || force) {
     if (o.matrixWorldAutoUpdate) {
       if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix);
@@ -83,13 +109,18 @@ function placed(o, force) {
     o.matrixWorldNeedsUpdate = false;
     force = true;
   }
-  for (const c of o.children)
+  for (const c of o.children) {
+    const g = c.geometry;
     if (!c.visible) c.matrixWorldNeedsUpdate = true;
-    else if (c.updateMatrixWorld === all) placed(c, force);
+    else if (c.updateMatrixWorld === all) placed(c, force, turn);
     else c.updateMatrixWorld(force);
+    // of a wood or a crowd of which nothing is there just now, three.js would get everything ready and then draw nothing
+    if (g?.isInstancedBufferGeometry) c.layers.mask = g.instanceCount === 0 ? 0 : 1;
+  }
 }
 function onlyShown(scene) {
-  scene.updateMatrixWorld = force => placed(scene, force);
+  let turn = 0;
+  scene.updateMatrixWorld = force => placed(scene, force, ++turn);
   return scene;
 }
 

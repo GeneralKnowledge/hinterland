@@ -2230,7 +2230,8 @@ export function bowed([front, back, mid], bow, y, z, into = new THREE.Matrix4())
 }
 const EULER = new THREE.Euler(),
   STRAIGHT = [0, 0, 0, 0];
-const FAR = 30, // so many times its own height away nobody can tell a plainer animal from a fine one
+const HALF = 18, // metres: from here on legs move for every second picture while the game is thrifty, as with people (crowd.js)
+  FAR = 30, // so many times its own height away nobody can tell a plainer animal from a fine one
   BALL = new THREE.Sphere();
 export class Bodies {
   constructor(stage, uniforms, coats, { many = 24, h }) {
@@ -2371,7 +2372,10 @@ export class Bodies {
     S.used++;
     // whoever is made anew every time has a name, if it wants to be known again
     const known = this.poses.get(o) ?? (o.id !== undefined ? this.named.get(o.id) : undefined),
-      p = f.gait.pose(o, t, known);
+      { kept } = known ?? {}, // while the game is thrifty (spare.js) whoever is further off is moved for every second picture only
+      waits = spare.thrifty && d * zoom > HALF && kept && !kept.shown && kept.f === f && !o.fall && Math.hypot(o.x - kept.x, o.z - kept.z) < 0.6; // prettier-ignore
+    if (waits) kept.shown = true;
+    const p = waits ? known : f.gait.pose(o, t, known);
     if (p !== known && o.id !== undefined) {
       if (this.named.size > 500) this.named.delete(this.named.keys().next().value);
       this.named.set(o.id, p);
@@ -2391,7 +2395,27 @@ export class Bodies {
         if (down || (p.trod >> (4 + i)) & 1) hooves.step(x, y, z, { v: o.v ?? 0, yaw: o.yaw, tall: f.rig.H * (o.size ?? 1), down: !!down }); // prettier-ignore
       }
     this.rowOf.set(o, row);
-    f.gait.write(this.bones, row * COUNT * 8, o, o.x - this.at.x, o.y - this.at.y, o.z - this.at.z);
+    const at = row * COUNT * 8,
+      { bones } = this;
+    if (waits) {
+      const { l, X, Y, Z } = kept,
+        x = X - this.at.x,
+        y = Y - this.at.y,
+        z = Z - this.at.z;
+      bones.set(l, at);
+      for (let i = at + 4; i < at + COUNT * 8; i += 8) {
+        bones[i] += x;
+        bones[i + 1] += y;
+        bones[i + 2] += z;
+      }
+    } else {
+      f.gait.write(bones, at, o, o.x - this.at.x, o.y - this.at.y, o.z - this.at.z);
+      if (spare.thrifty && d * zoom > HALF) {
+        const k = (p.kept ??= { l: new Float32Array(COUNT * 8) });
+        k.l.set(bones.subarray(at, at + COUNT * 8));
+        Object.assign(k, { f, shown: false, x: o.x, z: o.z, X: this.at.x, Y: this.at.y, Z: this.at.z });
+      } else p.kept = null;
+    }
     const coat = [
       this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind),
       o.pied ?? 0,

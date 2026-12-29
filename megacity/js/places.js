@@ -13,6 +13,7 @@ export class Places {
     this.all = [
       ...past.places.map(p => ({ p, big: isBig(p), born: p.born, died: p.died, works: works(p, past) })),
       ...this.#bridges(),
+      ...past.verge.filter(v => v.kind !== 'tree').map((v, i) => ({ p: { ...v, id: 2e6 + i, wide: 1.5, deep: 1.5, town: 0 }, big: false, born: v.born, died: v.died })), // prettier-ignore
     ];
     stage.before.push(() => {
       const { eye, lift } = stage;

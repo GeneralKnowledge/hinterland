@@ -8,7 +8,8 @@ import { Land } from './land.js';
 import { within } from './edge.js';
 import { useOf } from 'hinterland/js/infill.js';
 import { hash } from 'base/random.js';
-import { beside } from 'base/townplan.js';
+import { beside, long } from 'base/townplan.js';
+import { verge } from './verge.js';
 
 const { hypot, max, min, round, abs } = Math,
   lerp = (a, b, t) => a + (b - a) * t,
@@ -42,7 +43,7 @@ export function pack(g) {
     plots: [...plots.values()].map(p => [p.id, p.town, flat(p.out), k(p.fx), k(p.fz), at(WAYS, p.way), k(p.means), p.side, p.born, end(p.died)]), // prettier-ignore
     ways: g.ways.map(w => [w.id, at(WAYS, w.kind), w.born, end(w.died), w.why ?? 0, flat(w.pts), k(w.half)]),
     places: g.places.map(({ ground, ...p }) => ({ ...p, x: round(p.x * 100) / 100, z: round(p.z * 100) / 100, out: p.out && flat(p.out), ground: flat(ground) })), // prettier-ignore
-    rings: g.rings.map(r => ({ id: r.id, town: r.town, line: flat(r.line), gates: r.gates, born: r.born, done: r.done, left: end(r.left), over: r.over })), // prettier-ignore
+    rings: g.rings.map(r => ({ id: r.id, town: r.town, line: flat(r.line), gates: r.gates, born: r.born, done: r.done, left: end(r.left), over: r.over, breach: r.breach })), // prettier-ignore
     tale: g.tale,
   };
 }
@@ -114,6 +115,11 @@ export class Past {
     for (const h of this.houses) byId.get(h.plot)?.houses.push(h);
     this.lots = new Near(this.plots); // of all years
     this.ways = d.ways.map(([id, kind, born, died, why, pts, half]) => ({ id, kind: WAYS[kind], born, died: back(died), why: why || null, pts: open(pts), half: half / 1000 })); // prettier-ignore
+    for (const w of this.ways) {
+      const [X, Z] = [0, 1].map(i => w.pts.map(p => p[i]));
+      w.box = [min(...X), max(...X), min(...Z), max(...Z)];
+      w.long = long(w.pts);
+    }
     this.places = d.places.map(p => ({ ...p, out: p.out && open(p.out), ground: open(p.ground), mid: [p.x, p.z], R: hypot(p.wide, p.deep) / 2 + 1 })); // prettier-ignore
     this.rings = d.rings.map(r => ({ ...r, line: open(r.line), left: back(r.left) }));
     // what they do there: the same trade as long as the plot is there, whoever builds on it
@@ -129,6 +135,7 @@ export class Past {
       const site = this.site(r, r.born);
       r.L = new Line(site, { line: r.line, gates: r.gates, year: r.born, left: r.left });
     }
+    this.verge = verge(this); // what stands beside the paved roads outside
   }
   // The land asked again and again, so its heights are worked out once, every three metres.
   #heights() {
@@ -153,6 +160,8 @@ export class Past {
       g = v - j;
     return lerp(lerp(a[k], a[k + 1], f), lerp(a[k + this.W], a[k + this.W + 1], f), g);
   };
+  // Which pieces of a wall are gone by then because a wide street goes through there.
+  holes = (r, year) => Object.keys(r.breach ?? {}).filter(i => r.breach[i] <= year).map(Number); // prettier-ignore
   // What a wall wants to know of the place it goes round (hinterland/js/wall.js).
   site(ring, year, old = []) {
     const id = this.towns[ring.town === 2 ? 0 : ring.town].id,
@@ -162,7 +171,7 @@ export class Past {
       name: id,
       y: this.y,
       years: year,
-      plan: { id, line, gates: ring.gates, walled: ring.born, old: old.map(r => ({ line: r.line, gates: r.gates, year: r.born })), ways: this.ways.filter(w => alive(w, year)), river: this.land.river, dry: false, about: middle(line), inside: (x, z) => within(line, x, z) }, // prettier-ignore
+      plan: { id, line, gates: ring.gates, walled: ring.born, old: old.map(r => ({ line: r.line, gates: r.gates, year: r.born, breach: this.holes(r, year) })), ways: this.ways.filter(w => alive(w, year)), river: this.land.river, dry: false, about: middle(line), inside: (x, z) => within(line, x, z) }, // prettier-ignore
     };
   }
   // The side with the door: which, and how long.

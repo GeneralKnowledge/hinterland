@@ -138,6 +138,7 @@ export class Line {
     this.dry = !!plan.dry;
     this.begun = ring.year ?? BEGUN;
     this.left = ring.left ?? null; // the year in which a newer one took its place
+    this.breach = ring.breach ?? null; // pieces of it that were taken away, by number
     this.day = ring.day ?? null; // and the day, if this one was built in the game
     this.before = ring.after ? before : null;
     if (this.before) before.next = this;
@@ -591,7 +592,9 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
         [p, q].sort((a, b) => a.high - b.high)[0].high = max(p.high, q.high) - 2.4;
     }
   if (line.left !== null) forsake(parts, K, years - line.left);
-  for (const p of parts) if (!line.alone(p.x, p.z)) p.fate = 'gone';
+  // breach: pieces somebody took away on purpose, for a street
+  for (const [i, p] of parts.entries())
+    if (!line.alone(p.x, p.z) || line.breach?.includes(i)) p.fate = 'gone';
   for (const p of parts) {
     p.high = round(p.high * 5) / 5;
     p.low = min(p.low, p.high * 0.45);

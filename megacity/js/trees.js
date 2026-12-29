@@ -4,17 +4,19 @@ import { hash, noise, smooth } from 'base/random.js';
 import { EAST, SOUTH } from './land.js';
 
 const { hypot, min, round, abs } = Math,
-  KINDS = [OAK, BIRCH, { ...ANY[3] }];
+  KINDS = [OAK, BIRCH, { ...ANY[3] }, { ...ANY[1] }]; // the last beside the paved roads
 export class Trees {
   constructor(stage, past, ask) {
     this.stage = stage;
     this.year = -1;
     const near = (x, z) => min(...past.towns.map(t => hypot(t.first[0] - x, t.first[1] - z)));
+    const rows = past.verge.filter(v => v.kind === 'tree');
     this.grove = new Grove(stage, {
       spacing: 8,
       far: 1500,
       kinds: KINDS,
       beyond: true,
+      also: (x, z, size) => rows.filter(v => v.x >= x && v.x < x + size && v.z >= z && v.z < z + size).map(v => ({ x: v.x, z: v.z, y: past.y(v.x, v.z) - 0.15, s: 0.42 + 0.06 * hash(v.x | 0, v.z | 0, 4603), kind: 3, from: v.born, gone: v.died ?? 1e9 })), // prettier-ignore
       plant: (x, z, a, b) => {
         const wet = past.land.wet(x, z);
         if (wet < 2.5) return null;
@@ -48,7 +50,7 @@ export class Trees {
       c.list.forEach((t, k) => {
         t.full ??= t.s;
         t.gone ??= this.until(t);
-        const s = t.gone <= year ? 0 : t.full;
+        const s = t.gone <= year || t.from > year ? 0 : t.from ? t.full * min(1, 0.3 + (year - t.from) / 40) : t.full; // prettier-ignore
         if (s === t.s) return;
         t.s = s;
         g.data[o + k * 8 + 3] = s;

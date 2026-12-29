@@ -16,6 +16,7 @@ const { default: WORLD } = await import('../worlds/2.js'),
   { clutter } = await import('../js/clutter.js'),
   { Mason } = await import('../../base/blocks.js'),
   { works } = await import('../js/works.js'),
+  { hypot, abs } = Math,
   past = new Past(WORLD);
 
 test('the kept world is the one these sums give', () => {
@@ -231,4 +232,34 @@ test('the richer the city, the grander the ground round the castle', () => {
   const laid = grand.flatMap(w => w.pts.slice(1).map((q, i) => ringed(strip(w.pts[i], q, w.half, 0))));
   assert.ok(!by.some(h => laid.some(o => !apart(o, h.out, 0.5))), 'a house stands on it');
   assert.ok(tall(by) > tall(l) * 1.3, `${tall(by)} against ${tall(l)}`);
+});
+test('nothing stands on a paved street, in any year, and they lead out of the gates to the edge of the country', () => {
+  for (const y of [180, 200, 230, 270, 310, 350, 390, 440]) {
+    const grand = past.ways.filter(w => w.why === 'grand' && alive(w, y)),
+      laid = grand.flatMap(w => w.pts.slice(1).map((q, i) => ringed(strip(w.pts[i], q, w.half, 0))));
+    const bad = [];
+    for (const s of laid) {
+      for (const p of past.around(...s.mid, 20, y)) for (const h of past.on(p, y)) if (!apart(h.out, s, 0.05)) bad.push(`house ${h.id}`); // prettier-ignore
+      for (const p of past.places) if (alive(p, y) && !['market', 'forecourt'].includes(p.kind) && hypot(p.x - s.mid[0], p.z - s.mid[1]) < 60 && !apart(ringed(p.ground), s, 0.25)) bad.push(`${p.kind} ${p.id}`); // prettier-ignore
+      // a wall only with a gate just there, or broken through
+      for (const r of past.rings) {
+        if (r.done > y) continue;
+        const holes = past.holes(r, y);
+        for (const p of r.L.parts) {
+          if (holes.includes(p.i) || hypot(p.x - s.mid[0], p.z - s.mid[1]) > 45) continue;
+          const o = ringed(strip(r.L.at(p.side, p.u0), r.L.at(p.side, p.u1), 1.5));
+          if (r.L.alone(p.x, p.z) && !apart(o, s, 0.3) && !r.L.gates.some(g => hypot(g.x - s.mid[0], g.z - s.mid[1]) < 24)) bad.push(`wall ${r.id} ${p.i}`); // prettier-ignore
+        }
+      }
+    }
+    assert.deepEqual([...new Set(bad)], [], `year ${y}`);
+    // each begins where another one, a market or the court is
+    for (const w of grand) {
+      const near = p => grand.some(o => o !== w && beside(o.pts, ...p)[0] < o.half + 1) || past.places.some(q => alive(q, y) && ['forecourt', 'market'].includes(q.kind) && hypot(q.x - p[0], q.z - p[1]) < q.R + 4); // prettier-ignore
+      assert.ok(near(w.pts[0]) || near(w.pts.at(-1)), `street ${w.id} leads nowhere in ${y}`);
+    }
+  }
+  const out = past.ways.filter(w => w.why === 'grand' && w.pts.some(([x, z]) => abs(x) > 960 || abs(z) > 690)); // prettier-ignore
+  assert.ok(out.length >= 2, `${out.length} reach the edge`);
+  for (const v of past.verge) assert.ok(!past.ways.some(w => w.why === 'grand' && beside(w.pts, v.x, v.z)[0] < w.half && alive(w, v.born)), `${v.kind} in the road`); // prettier-ignore
 });

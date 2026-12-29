@@ -14,7 +14,7 @@ import { blob, heed, apart as clear, trace, join, round as length, within } from
 import { odd, bounds } from 'hinterland/js/infill.js';
 import { TRADES, SERVES, MEETS, NAMES } from './trades.js';
 
-const { min, max, abs, hypot, floor, round, sqrt, exp, atan2, sin, cos } = Math,
+const { min, max, abs, hypot, floor, ceil, round, sqrt, exp, atan2, sin, cos } = Math,
   CELL = 6,
   X0 = -EAST,
   Z0 = -SOUTH,
@@ -25,6 +25,7 @@ export const GRID = { W, H, X0, Z0, CELL },
   HALF = { road: 2.3, street: 1.45, lane: 0.95, alley: 0.65 }, // no wider than those who go there need
   WIDER = { road: 3.2, street: 2.3, lane: 1.45 }, // once they can no longer pass each other
   GRAND = 4.6, // half as wide as whoever rules wants to be seen on
+  COUNTRY = 3.8, // and outside the gates
   FREE = 0; // metres before the wall in force that nobody may build on: they lean on it, on either side
 const LIFE = { wood: 42, daub: 85, stone: 230 },
   CATCH = { thatch: 0.55, shingle: 0.32, turf: 0.12, slab: 0.06, flat: 0.05 },
@@ -244,7 +245,7 @@ export class Growth {
     }
     return made;
   }
-  #open(pts, kind, cells = [], why = null, half = HALF[kind]) {
+  #open(pts, kind, cells = [], why = null, half = HALF[kind], by = 0.25) {
     pts = snap(pts);
     const X = pts.map(p => p[0]),
       Z = pts.map(p => p[1]),
@@ -254,7 +255,7 @@ export class Growth {
     let gone = 0;
     for (let i = 1; i < pts.length; i++) {
       const s = Object.assign(ringed(strip(pts[i - 1], pts[i], w.half, 0.2)), { way: w, i });
-      gone += this.#clear(s, 'way', 0.25);
+      gone += this.#clear(s, 'way', by);
       this.free.add(s);
     }
     w.gone = gone;
@@ -312,6 +313,7 @@ export class Growth {
       [B, rim(0.35 + 0.35 * h(5), 1)],
       [B, rim(0.5 + 0.3 * h(6), -1)],
     ];
+    this.rims = out.map(([t, p]) => ({ t: t.i, p }));
     for (const [t, p] of out) go(t.first, p);
     for (const w of this.ways) {
       const t = towns.map(t => beside(w.pts, ...t.first)[0]);
@@ -439,10 +441,13 @@ export class Growth {
         for (const p of this.lots.at(x, z, 1)) if (inside(p.out, x, z, -0.1) && !p.of && this.live.get(p.id)?.h?.state === 'stands') return { p }; // prettier-ignore
         return null;
       };
-    const tries = floor((g.in.length / 40) * smooth(-4, 25, age) + 4),
+    // and there is an end to those who want to live here
+    const all = this.towns[0].homes + this.towns[1].homes,
+      want = min(1, max(0, (11200 - all) / 3400)),
+      tries = floor(((g.in.length / 40) * smooth(-4, 25, age) + 4) * want),
       turn = age > 14 ? this.year % 8 : -1;
     let ways = 6;
-    for (let n = 0; n < tries + (turn < 0 ? 0 : g.in.length / 8); n++) {
+    for (let n = 0; n < tries + (turn < 0 ? 0 : (g.in.length / 8) * want); n++) {
       // chance leaves some of it out, so once in eight years somebody looks at every place where a whole house would go
       const all = n >= tries,
         [x, z] = spot(g.in[all ? (((n - tries) * 8 + turn) * 7919) % g.in.length : floor(r() * g.in.length)]).map(v => v + CELL * (r() - 0.5)); // prettier-ignore
@@ -867,7 +872,14 @@ export class Growth {
   }
   // ------------------------------------------------------------------ great things: a piece of ground for one purpose
   // Room for something wide and deep beside a way near a place. like(x, z): how well it suits. What stands there has to be paid for or is in the way.
-  #claim(kind, [wide, deep], [cx, cz], r0, like = () => 0, { most = 6, set = 0.75, o = {} } = {}) {
+  #claim(
+    kind,
+    [wide, deep],
+    [cx, cz],
+    r0,
+    like = () => 0,
+    { most = 6, set = 0.75, over = false, o = {} } = {},
+  ) {
     const r = this.r;
     let b = null;
     const looked = new Set();
@@ -892,7 +904,7 @@ export class Growth {
           out = ringed(turned({ x: X, z: Z, yaw, wide, deep }, 0.4));
         let cost = 0,
           ok = true;
-        for (const f of this.free.at(...out.mid, out.R)) if (!apart(f, out, 0.05)) ((ok = false), 0);
+        for (const f of this.free.at(...out.mid, out.R)) if (!apart(f, out, 0.05)) (over && f.way && f.way !== s.way && f.way.kind !== 'road' && f.way.why !== 'bridge' ? (cost += 0.3) : (ok = false)); // prettier-ignore
         if (!ok) continue;
         const gone = [];
         for (const f of this.lots.at(...out.mid, out.R)) if (!apart(f.out, out, 0.05)) (gone.push(f), (cost += 0.12 + 0.5 * f.means)); // prettier-ignore
@@ -901,6 +913,11 @@ export class Growth {
       }
     }
     if (!b) return null;
+    if (over) {
+      const [X, Z] = [0, 1].map(i => b.out.map(p => p[i])),
+        l = [...b.out, b.out[0]];
+      for (const w of [...this.ways]) this.#undo(w, p => within(b.out, ...p) || beside(l, ...p)[0] < w.half + 0.3, [min(...X), max(...X), min(...Z), max(...Z)]); // prettier-ignore
+    }
     return this.#found(kind, { x: b.x, z: b.z, yaw: b.yaw, wide, deep, ...o }, b.out, b.gone);
   }
   #found(kind, o, out, gone = []) {
@@ -1050,7 +1067,9 @@ export class Growth {
   #raise(t, line, fresh, old, many, one) {
     const plan = this.#plan(line),
       gates = [];
-    for (const w of this.ways.filter(w => w.kind === 'road' && w.died === null))
+    for (const w of this.ways
+      .filter(w => w.kind === 'road' && w.died === null)
+      .sort((a, b) => (b.why === 'grand') - (a.why === 'grand')))
       for (let i = 1; i < w.pts.length; i++) {
         if (within(line, ...w.pts[i - 1]) === within(line, ...w.pts[i])) continue;
         const p = w.pts[i],
@@ -1110,6 +1129,8 @@ export class Growth {
     ring.gone = gone;
     this.rings.push(ring);
     this.#bar(ring, 1);
+    // the wide road goes out even where there was no room for a gatehouse
+    for (const w of this.ways) if (w.why === 'grand' && w.died === null) this.#broken(w.pts, w.half, ring);
     const n = old.length;
     this.tell('wall', L.gates[0] ? [L.gates[0].x, L.gates[0].z] : line[0], one
       ? `${this.rings.some(g => g !== ring && g.town === 2) ? 'A second' : 'One'} wall round both towns is begun: ${round(fresh)} metres of it are new. ${many} houses stood outside every wall there was`
@@ -1141,6 +1162,7 @@ export class Growth {
       g.L.left = this.year;
       g.L.next = ring.L;
       this.#bar(g, 2);
+      for (const w of this.ways) if (w.why === 'grand' && w.died === null) this.#broken(w.pts, w.half, g);
     }
     this.#bar(ring, 1);
     this.tell('walled', [ring.L.gates[0]?.x ?? 0, ring.L.gates[0]?.z ?? 0], `The ${ring.town === 2 ? 'great' : old.length ? 'new' : 'first'} wall ${ring.town === 2 ? 'round both towns ' : `of ${t.name} `}stands, with ${ring.L.gates.length} gates${old.length ? '. The one inside it guards nothing any more' : ''}`, { town: t.i, ring: ring.id }); // prettier-ignore
@@ -1590,7 +1612,7 @@ export class Growth {
           }
         }
         if (age > 26 && !this.place('cathedral') && t.coin > 160) {
-          const q = this.#claim('cathedral', [21, 48], [mid?.x ?? 0, mid?.z ?? 0], 330, (x, z) => 1.4 * this.worth(x, z), { most: 40, set: 9, o: { town: t.i } }); // prettier-ignore
+          const q = this.#claim('cathedral', [21, 48], [mid?.x ?? 0, mid?.z ?? 0], 330, (x, z) => 1.4 * this.worth(x, z) + 40 * this.rings.some(g => g.left === null && within(g.line, x, z) && g.L.off(x, z) < -30), { most: 90, set: 9, over: true, o: { town: t.i } }); // prettier-ignore
           if (q) {
             t.coin -= 160;
             this.tell('cathedral', [q.x, q.z], `One town wants one great church. ${q.gone ? `${q.gone} houses go for it` : 'Those who begin it will not see it finished'}`, { town: 2, place: q.id }); // prettier-ignore
@@ -1625,26 +1647,42 @@ export class Growth {
       o.last = year;
       return;
     }
+    // the road out goes on year after year, as far as the country goes
+    if (o.lay?.length && t.coin > 6) this.#further(t, o);
     const main = this.places.filter(p => p.died === null && p.kind === 'market' && (p.town === t.i || union !== null)).sort((a, b) => hypot(a.x - c.x, a.z - c.z) - hypot(b.x - c.x, b.z - c.z)), // prettier-ignore
       church = this.place('cathedral') ?? this.place('church', t.i),
-      gate = this.rings.filter(g => g.left === null && g.done <= year && within(g.line, c.x, c.z)).flatMap(g => g.L.gates.filter(q => !g.gates[q.i]?.small)).sort((a, b) => hypot(a.x - c.x, a.z - c.z) - hypot(b.x - c.x, b.z - c.z))[0]; // prettier-ignore
+      door = p => p && [p.x + sin(p.yaw) * (p.deep / 2 + 7), p.z + cos(p.yaw) * (p.deep / 2 + 7)],
+      court = [c.x + sin(c.yaw) * (c.deep / 2 + 1), c.z + cos(c.yaw) * (c.deep / 2 + 1)],
+      market = p => p && [p.x, p.z],
+      out = k => () => this.#rim(t, court, o, k);
     for (const [to, homes, coin, name] of [
-      [main[0], 380, 45, 'the market'],
-      [church, 900, 70, church?.kind === 'cathedral' ? 'the cathedral' : 'the church'],
-      [gate, 1700, 90, 'the gate'],
-      [main[1], 3600, 120, 'the other market'],
+      [market(main[0]), 380, 45, 'the market'],
+      [church?.kind === 'cathedral' ? null : door(church), 900, 70, 'the church'],
+      [out(0), 1100, 80, 'first road'],
+      [door(this.place('cathedral')), 1500, 90, 'the cathedral'],
+      [market(main[1]), 3600, 120, 'the other market'],
+      [out(1), 4000, 120, 'second road'],
     ]) {
-      if (!to || n < homes || o.to.includes(name) || t.coin < coin * less + 25) continue;
+      if (!to || n < homes || (o.no?.[name] ?? -99) > year - 25 || o.to.includes(name) || t.coin < coin * less + 25) continue; // prettier-ignore
+      const far = typeof to === 'function',
+        goal = far ? to() : to,
+        got = goal && this.#avenue(t, goal, court, far);
+      if (!got) {
+        (o.no ??= {})[name] = year;
+        continue;
+      }
       o.to.push(name);
-      const ways = this.#avenue(
-        [c.x + sin(c.yaw) * (c.deep / 2 - 1), c.z + cos(c.yaw) * (c.deep / 2 - 1)],
-        to,
-      );
-      if (!ways.length) continue;
+      if (!got.way && !got.lay) continue; // it lies on one already
       pay(0, coin);
-      o.ways.push(...ways);
-      const gone = ways.reduce((m, w) => m + w.gone, 0);
-      this.tell('grand', along(ways[0].pts, ways[0].long / 2).slice(0, 2), `${after}${who} wants to see ${name} from the castle. A wide street is laid there, of cut stone${gone ? `, and ${many(gone)} make way for it` : ''}`, { town: t.i }); // prettier-ignore
+      if (got.way) o.ways.push(got.way);
+      const gone = got.way?.gone ?? 0,
+        [x, z] = got.way ? along(got.way.pts, got.way.long / 2) : got.lay[0],
+        off = gone ? `, and ${many(gone)} make way for it` : '';
+      if (far) {
+        o.lay = got.lay;
+        o.road = o.road ? `the ${t.now.title === 'Queen' ? 'New Queen' : 'New King'}’s Road` : `the ${t.now.title === 'Queen' ? 'Queen' : 'King'}’s Road`; // prettier-ignore
+        this.tell('grand', [x, z], `${after}${who} is tired of guests who arrive with mud up to the axles. From the court to the gate, and then out into the country, a wide road of cut stone is laid${off}. It is called ${o.road}`, { town: t.i }); // prettier-ignore
+      } else this.tell('grand', [x, z], `${after}${who} wants to see ${name} from the castle. A wide street is laid there, of cut stone${off}`, { town: t.i }); // prettier-ignore
       return;
     }
     const next = c.level + 1;
@@ -1669,35 +1707,234 @@ export class Growth {
       }
     return null;
   }
-  // Wide and as straight as the ground lets it be. Houses and small workshops are for sale; great buildings are gone round.
-  #avenue(from, to) {
-    const cells = this.#way(from, new Set([at(to.x, to.z)]), { old: 0.85, through: 0.7, grain: false, band: (k, c) => (this.built[k] > 2 ? c + 9 : c) }), // prettier-ignore
-      made = [];
-    if (!cells || cells.length < 3) return made;
-    const sold = p => (p.rank !== undefined && p.rank < 2) || p.kind === 'well',
-      path = cells.map(spot),
-      hits = (a, b) => {
-        const s = ringed(strip(a, b, GRAND));
-        return [...this.free.at(...s.mid, s.R)].filter(f => f.place && !f.place.out && f.place !== to && !apart(f, s, 0.2)).map(f => f.place); // prettier-ignore
-      },
-      clear = (a, b) => hits(a, b).every(sold);
-    path[0] = from;
-    // from one corner as far as one sees, and then on from there
-    const l = [path[0]];
-    for (let i = 0; i < path.length - 1;) {
-      let k = min(path.length - 1, i + 22);
-      while (k > i + 1 && !clear(path[i], path[k])) k--;
-      l.push(path[(i = k)]);
-    }
+  // Which end of the country the road goes to: whichever is easiest to reach, and the second time not on the same side.
+  #rim(t, court, o, k) {
+    const l = this.rims.filter(q => !q.used && (this.union !== null ? !k || q.t !== o.side : q.t === t.i)),
+      c =
+        l.length &&
+        this.#way(court, new Set(l.map(q => at(...q.p))), { old: 0.35, through: 2, grain: false }),
+      q = c && l.find(q => at(...q.p) === c.at(-1));
+    if (!q) return null;
+    o.side = q.t;
+    q.used = true;
+    return q.p;
+  }
+  // Wide, in one piece, and as straight as the ground lets it be: from there to the court, or to the first such street on the way. Houses and small
+  // workshops are for sale; great buildings are gone round. It goes through the middle of a gate, over the river at a bridge, and through an old wall
+  // that guards nothing any more a hole is broken. far: the last part, outside the walls, follows the old road and is laid by and by.
+  // Returns { way, lay }, or null if there is no room.
+  #avenue(t, goal, court, far = false) {
+    const { land } = this,
+      great = p => !(p.rank < 2 || ['well', 'bath', 'stage'].includes(p.kind)),
+      hard = (this.hard ??= new Uint8Array(W * H)).fill(0),
+      rings = this.rings,
+      mark = (o, R, test) => {
+        for (let x = o[0] - R; x <= o[0] + R; x += CELL)
+          for (let z = o[1] - R; z <= o[1] + R; z += CELL) {
+            const k = at(x, z);
+            if (k >= 0 && test(...spot(k))) hard[k] = 1;
+          }
+      };
+    for (const p of this.places)
+      if (p.died === null && p.kind !== 'market' && great(p)) {
+        const l = [...p.ground, p.ground[0]];
+        mark(
+          p.ground.mid,
+          p.ground.R + 9,
+          (x, z) => within(p.ground, x, z) || beside(l, x, z)[0] < GRAND + 2,
+        );
+      }
+    // no way through a wall in force but at its gates. (A step on the squares could jump over it, so it counts for more than its breadth.)
+    for (const r of rings)
+      if (r.left === null)
+        for (const p of r.L.parts) {
+          if (p.fate === 'gone') continue;
+          for (let u = p.u0; u < p.u1; u += 4) {
+            const o = r.L.at(p.side, u);
+            mark(o, 7, (x, z) => hypot(x - o[0], z - o[1]) < 7);
+          }
+        }
+    // beside the middle of a gate stand its towers
+    for (const g of rings.flatMap(r => r.L.gates))
+      mark([g.x, g.z], 24, (x, z) => {
+        const u = abs((x - g.x) * g.nz - (z - g.z) * g.nx),
+          v = abs((x - g.x) * g.nx + (z - g.z) * g.nz);
+        return v < 11 && u > 4 && u < 21;
+      });
+    const sites = new Set([at(...court)]),
+      mine = w => w.why === 'grand' && w.died === null && (this.union !== null || w.town === t.i);
+    for (const w of this.ways) if (mine(w)) for (let s = 0; s <= w.long; s += 4) sites.add(at(...along(w.pts, s))); // prettier-ignore
+    if (!far && sites.has(at(...goal))) return {};
+    const cells = this.#way(goal, sites, { old: far ? 0.5 : 0.85, through: 0.7, grain: false, band: (k, c) => (hard[k] ? c + 3000 : c) }); // prettier-ignore
+    if (!cells || cells.length < 3) return cells ? {} : null;
+    let l = cells.map(k => ({ p: spot(k), k }));
+    l[0].p = goal;
+    const end = l.at(-1),
+      onto = this.ways.filter(mine).map(w => beside(w.pts, ...end.p).slice(0, 2).concat(w)).sort((a, b) => a[0] - b[0])[0]; // prettier-ignore
+    end.p = end.k === at(...court) || !onto ? court : along(onto[2].pts, onto[1]).slice(0, 2);
+    // over the river where there is a bridge, or a ford that gets one now
+    const side = q => q.p[1] > land.bank(q.p[0]);
     for (let i = 1; i < l.length; i++) {
-      const m = max(1, round(hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]) / 20)),
-        pts = Array.from({ length: m + 1 }, (_, k) => [0, 1].map(c => lerp(l[i - 1][c], l[i][c], k / m)));
-      if (pts.some(p => this.land.wet(...p) < 6) || !clear(l[i - 1], l[i])) continue;
-      for (const p of hits(l[i - 1], l[i])) this.#end(p, 'grand');
-      const all = pts.flatMap((p, k) => (k ? [0.25, 0.5, 0.75, 1].map(t => at(lerp(pts[k - 1][0], p[0], t), lerp(pts[k - 1][1], p[1], t))) : [at(...p)])); // prettier-ignore
-      made.push(this.#open(pts, 'road', all, 'grand', GRAND));
+      if (side(l[i - 1]) === side(l[i])) continue;
+      const f = this.fords.reduce((a, b) => (hypot(b[0] - l[i].p[0], b[1] - l[i].p[1]) < hypot(a[0] - l[i].p[0], a[1] - l[i].p[1]) ? b : a)), // prettier-ignore
+        e = land.river.wide / 2 + 9,
+        b = this.ways.map(w => (w.died === null && w.kind !== 'alley' ? [beside(w.pts, ...f), w] : [[99]])).reduce((a, b) => (b[0][0] < a[0][0] ? b : a)), // prettier-ignore
+        t = atan2(land.bank(f[0] + 8) - land.bank(f[0] - 8), 16),
+        two = b[0][0] < 9 && b[0][1] > e && b[0][1] < b[1].long - e
+          ? [-e, e].map(u => along(b[1].pts, b[0][1] + u).slice(0, 2))
+          : b[1]?.why === 'bridge' ? [b[1].pts[0], b[1].pts.at(-1)]
+          : [[f[0] + sin(t) * e, f[1] - cos(t) * e], [f[0] - sin(t) * e, f[1] + cos(t) * e]]; // prettier-ignore
+      if (two[0][1] > two[1][1] !== side(l[i - 1])) two.reverse();
+      const from = l.findIndex(q => hypot(q.p[0] - f[0], q.p[1] - f[1]) < e + 5),
+        to = l.findLastIndex(q => hypot(q.p[0] - f[0], q.p[1] - f[1]) < e + 5);
+      if (from < 0) return null;
+      l.splice(max(1, from), to - max(1, from) + 1, ...two.map(p => ({ p, fix: true, over: true })));
+      break;
     }
-    return made;
+    // through the middle of gates
+    for (const r of rings)
+      for (const g of r.L.gates) {
+        const near = q => hypot(q.p[0] - g.x, q.p[1] - g.z);
+        if (l.some(q => q.gate && near(q) < 18)) continue;
+        const i = l.findIndex(q => near(q) < 14),
+          j = l.findLastIndex(q => near(q) < 14);
+        if (i < 0 || !l.some(q => near(q) < 7.5)) continue;
+        const two = [-1, 0, 1].map(e => ({
+          p: [g.x + g.nx * 13 * e, g.z + g.nz * 13 * e],
+          fix: true,
+          gate: true,
+        }));
+        const before = l[max(0, i - 1)].p;
+        if (hypot(two[0].p[0] - before[0], two[0].p[1] - before[1]) > hypot(two[2].p[0] - before[0], two[2].p[1] - before[1])) two.reverse(); // prettier-ignore
+        l.splice(max(1, i), min(j, l.length - 2) - max(1, i) + 1, ...two);
+      }
+    // outside the walls: the road that is there
+    let lay = null;
+    if (far) {
+      const now = rings.filter(r => r.left === null && r.done <= this.year),
+        i = l.findIndex(q =>
+          now.length ? now.some(r => within(r.line, ...q.p)) : this.homes(...q.p, 40) > 8,
+        ),
+        cut = l[max(1, i - 1)].gate ? l.findIndex(q => q.gate) : max(1, i - 1);
+      const road = l.slice(0, cut + 1).reverse().filter((q, i) => !(i % 2) || q.fix || q.p === goal).map(q => {
+        const w = q.k !== undefined && this.ways[this.on[q.k] - 1];
+        return w?.kind === 'road' && beside(w.pts, ...q.p)[0] < 8 ? along(w.pts, beside(w.pts, ...q.p)[1]).slice(0, 2) : q.p; // prettier-ignore
+      }); // prettier-ignore
+      lay = worn(road.filter((p, i) => !i || hypot(p[0] - road[i - 1][0], p[1] - road[i - 1][1]) > 5));
+      l = l.slice(cut);
+    }
+    // from one corner as far as one sees, and then on from there
+    const hits = (a, b) => {
+        const s = ringed(strip(a, b, GRAND));
+        return [...this.free.at(...s.mid, s.R)].filter(f => f.place && !(f.place.out && f.place.kind === 'market') && !apart(f, s, 0.2)).map(f => f.place); // prettier-ignore
+      },
+      see = (a, b) => {
+        const n = ceil(hypot(b[0] - a[0], b[1] - a[1]) / 3);
+        for (let i = 1; i < n; i++) {
+          const x = lerp(a[0], b[0], i / n),
+            z = lerp(a[1], b[1], i / n),
+            k = at(x, z);
+          if (k < 0 || hard[k] || this.barred[k] === 1 || land.wet(x, z) < GRAND + 1.5) return false;
+        }
+        return !hits(a, b).some(great);
+      },
+      pts = [l[0].p];
+    for (let i = 0; i < l.length - 1;) {
+      let k = min(l.length - 1, i + 22);
+      for (let j = i + 1; j < k; j++) if (l[j].fix) k = j;
+      while (k > i + 1 && !see(l[i].p, l[k].p)) k--;
+      pts.push(l[(i = k)].p);
+    }
+    // round the corners, and never far from one point to the next
+    const soft = [pts[0]];
+    pts.forEach((p, i) => {
+      if (!i || i === pts.length - 1) return;
+      const [a, b] = [pts[i - 1], pts[i + 1]].map(q => {
+        const d = hypot(q[0] - p[0], q[1] - p[1]) || 1,
+          c = min(9, d * 0.4) / d;
+        return [lerp(p[0], q[0], c), lerp(p[1], q[1], c)];
+      });
+      for (const t of [0, 0.25, 0.5, 0.75, 1]) soft.push([0, 1].map(c => lerp(lerp(a[c], p[c], t), lerp(p[c], b[c], t), t))); // prettier-ignore
+    });
+    soft.push(pts.at(-1));
+    const all = this.#stones(soft);
+    for (let i = 1; i < all.length; i++) if (hits(all[i - 1], all[i]).some(p => p.kind !== 'forecourt' && great(p))) return null; // prettier-ignore
+    return { way: this.#grandly(t, all), lay };
+  }
+  #stones(l, step = 7) {
+    const out = [l[0]];
+    for (let i = 1; i < l.length; i++) {
+      const n = max(1, round(hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]) / step));
+      for (let k = 1; k <= n; k++) out.push([0, 1].map(c => lerp(l[i - 1][c], l[i][c], k / n)));
+    }
+    return out.filter((p, i) => !i || hypot(p[0] - out[i - 1][0], p[1] - out[i - 1][1]) > 0.3);
+  }
+  // It is laid. What is in its way goes, houses and old walls, and so do the ways that were there before.
+  #grandly(t, pts, half = GRAND) {
+    for (let i = 1; i < pts.length; i++) {
+      const s = ringed(strip(pts[i - 1], pts[i], half));
+      for (const f of [...this.free.at(...s.mid, s.R)]) {
+        if (f.place && !f.place.out && !apart(f, s, 0.2)) this.#end(f.place, 'grand');
+      }
+    }
+    for (const g of this.rings) if (g.left !== null) this.#broken(pts, half, g);
+    const cells = pts.slice(1).flatMap((p, i) => [0, 0.5, 1].map(t => at(lerp(pts[i][0], p[0], t), lerp(pts[i][1], p[1], t)))); // prettier-ignore
+    const n = this.#open(pts, 'road', cells, 'grand', half, 0);
+    n.town = t.i;
+    for (const w of [...this.ways]) if (w !== n) this.#undo(w, p => beside(n.pts, ...p)[0] < half - 0.4, n.box, n, 0.3); // prettier-ignore
+    return n;
+  }
+  // What of a way lies under something new is no way any more; the ends that lead somewhere else stay. instead: the way that took its place, if one did.
+  #undo(w, under, [x0, x1, z0, z1], instead = null, least = 0) {
+    if (w.died !== null || w.why === 'grand' || w.box[0] > x1 + 5 || w.box[1] < x0 - 5 || w.box[2] > z1 + 5 || w.box[3] < z0 - 5) return; // prettier-ignore
+    const l = this.#stones(w.pts, 3),
+      flags = l.map(under),
+      share = flags.filter(Boolean).length / l.length;
+    if (!share || share < least || (instead && share < 0.85 && w.long * share < 25)) return;
+    w.died = this.year;
+    for (const s of [...this.free.at((w.box[0] + w.box[1]) / 2, (w.box[2] + w.box[3]) / 2, w.long / 2 + 8)]) if (s.way === w) this.free.del(s); // prettier-ignore
+    let heir = instead;
+    if (share < 0.85)
+      for (let i = 0, j; i < l.length; i = j + 1) {
+        for (j = i; j < l.length && !flags[j];) j++;
+        const q = instead ? l.slice(max(0, i - 1), j + 1) : l.slice(i, j);
+        if (j > i && long(q) > (instead ? 9 : 4)) heir = this.#open(q, w.kind, [], w.why, w.half);
+      }
+    for (let k = 0; k < this.on.length; k++) {
+      if (this.on[k] !== w.id) continue;
+      const p = spot(k);
+      this.on[k] = !instead ? (under(p) ? 0 : (heir?.id ?? 0)) : beside(instead.pts, ...p)[0] < instead.half + 5 ? instead.id : heir.id; // prettier-ignore
+    }
+    for (const t of this.towns) t.roads = t.roads.map(q => (q === w ? (heir ?? this.ways[0]) : q));
+  }
+  // Where a wide street goes through a wall that guards nothing any more, and not at a gate, the wall is broken.
+  #broken(pts, half, g) {
+    for (let i = 1; i < pts.length; i++) {
+      const s = ringed(strip(pts[i - 1], pts[i], half));
+      for (const f of [...this.free.at(...s.mid, s.R)]) if (f.wall === g && f.part !== undefined && !apart(f, s, -0.6)) this.#hole(g, f.part, f); // prettier-ignore
+    }
+  }
+  // A piece of an old wall is taken away for good.
+  #hole(g, i, strip) {
+    (g.breach ??= {})[i] = this.year;
+    (g.L.breach ??= []).push(i);
+    const p = g.L.parts[i];
+    p.fate = 'gone';
+    this.free.del(strip);
+    for (let u = p.u0; u < p.u1; u += 3) {
+      const k = at(...g.L.at(p.side, u));
+      if (k >= 0) this.barred[k] = 0;
+    }
+  }
+  // Outside the gate it goes on, some seventy metres a year.
+  #further(t, o) {
+    const l = [o.lay[0]];
+    while (o.lay.length > 1 && long(l) < 70) (o.lay.shift(), l.push(o.lay[0]));
+    if (o.lay.length < 2) o.lay = null;
+    if (l.length < 2) return;
+    t.coin -= 5;
+    this.#grandly(t, this.#stones(l), COUNTRY);
+    if (!o.lay) this.tell('grand', l.at(-1), `${o.road[0].toUpperCase()}${o.road.slice(1)} is paved as far as one can see from the highest tower, with a row of trees on either side`, { town: t.i }); // prettier-ignore
   }
   // Those who can pay for being seen there: some neighbours are bought out, and one great house of stone stands in their place.
   #fronts(t, n, c, ash) {
@@ -2010,7 +2247,8 @@ export class Growth {
         works = this.places.reduce((n, p) => n + (p.died === null && p.town === t.i ? [0.2, 1, 5, 9][p.rank ?? 0] : 0), 0); // prettier-ignore
       // who comes: children of those who are here, and more from the country the more there is to do
       if (year % 2 || !t.bare) this.#bare(t);
-      const room = min(1, (t.bare?.length ?? 0) / 1100), // behind a new wall there is ground for whoever comes, and they do
+      const room = min(1, (t.bare?.length ?? 0) / 1100) * min(1, max(0, 2.4 - total / 5200)), // no country has people without end
+        // behind a new wall there is ground for whoever comes, and they do
         go = t.homes * 0.0085 * (1 - total / 5800) + (0.45 + 1.3 * t.trade * smooth(0, 60, year)) * (1 + works / 60) + 0.00035 * o.homes + room * (1 + 0.002 * t.homes); // prettier-ignore
       t.adrift ??= 0;
       let n = go + min(t.adrift, 25);

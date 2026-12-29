@@ -494,6 +494,18 @@ const MEET = {
       for (const [z, R, H] of [[D / 2 - 2.6, 3, 17], [-D / 2 + 1.5, 2.6, 21]]) if (!way(e * (W / 2 - 2.6), z, R)) tower(e * (W / 2 - 2.6), z, R, H); // prettier-ignore
   },
   castle: (Y, p) => MEET.seat(Y, p),
+  // Beside the road out: how far it still is, and those who ruled.
+  milestone(Y) {
+    Y.at(0, 0, 0, b => {
+      b.block(0, -0.7, 0, 0.95, 0.95, 0.8, { ...cut, seed: 0.5 });
+      b.round([0, 0.25, 0], [0, 1.75, 0], 0.32, 0.27, { ...cut, seed: 0.4, caps: 0 }, 12);
+      b.round([0, 1.75, 0], [0, 1.98, 0], 0.27, 0.1, { ...cut, ...no }, 12);
+      b.block(0, 0.8, 0.27, 0.36, 0.5, 0.08, { ...cut, ...no, seed: 0.8 });
+    });
+  },
+  ruler(Y) {
+    Y.at(0, 0, PI, b => monument(b, { k: Y.q(5) }, { s: 1.35, plinth: 2.3 }));
+  },
   exchange(Y, { wide: W, deep: D }) {
     // four wings round a court, open to it on arches
     const o = { mat: 'stone', means: 0.95, floors: 3, roof: 'slab', reused: true };

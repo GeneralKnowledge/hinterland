@@ -21,7 +21,7 @@ export class Walls {
     if (r.left === null || y < r.left) return { key: 's', part: 1, old: false };
     const t = min(y, r.left + 150);
     return {
-      key: `o${ceil((t - r.left) / 12)}`,
+      key: `o${ceil((t - r.left) / 12)}/${this.past.holes(r, y).length}`,
       part: 1,
       old: true,
       years: r.left + 12 * ceil((t - r.left) / 12),
@@ -45,7 +45,10 @@ export class Walls {
   }
   #block(r, { part, old, years }, y) {
     const b = new Mason(0.4),
-      L = old ? r.L : Object.create(r.L, { left: { value: null } }),
+      L = Object.create(r.L, {
+        ...(old ? {} : { left: { value: null } }),
+        breach: { value: this.past.holes(r, y) },
+      }),
       h = history(L, this.past.seed, { years: years ?? max(y, r.done) }),
       N = h.parts.length,
       st = { course: 0.55, solid: false },

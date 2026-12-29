@@ -19,9 +19,11 @@ const FLOOR = 0.34, // over the ground
   LATE = 0.03;
 
 export class Minster {
-  // at: { x, z } the middle of its ground from the middle of the city, along: [x, z] which way it is long, L: how long; street: the nearest one, its radius
-  constructor(city, { at, along, L, street, names }) {
-    Object.assign(this, { city, at, along, L, street, names });
+  // place: its ground in the plan of the city, a square before its front (cities.js)
+  constructor(city, { place, names }) {
+    Object.assign(this, { city, place, names });
+    // which way it is long: from its door to the altar
+    this.along = [-Math.sin(place.yaw), -Math.cos(place.yaw)];
     this.meshes = new Map();
     this.things = new Map();
     this.leaf = new Leaf({
@@ -35,20 +37,19 @@ export class Minster {
     if (this.seed === seed) return;
     this.clear();
     this.seed = seed;
-    const { at, along, L, names, city } = this,
+    const { place, along, names, city } = this,
       s = hash(Math.floor(seed) % 1e6, Math.floor((seed % 1) * 1e6), 2100),
       m = (this.m = minster(s, along, names)),
       P = (this.P = plan(m.rec)),
       C = city.at;
     m.hero = names[0][Math.floor(hash(1, Math.floor(s * 9973), 2108) * names[0].length)] + names[1][Math.floor(hash(2, Math.floor(s * 9973), 2108) * names[1].length)]; // prettier-ignore
     // its far end 1.4 m from the end of its ground, and the square before its door
-    const dir = along.map(v => v * m.aim.to),
-      s0 = L / 2 - 1.4 - P.end;
+    const s0 = place.deep / 2 - 1.4 - P.end;
     this.d = {
-      x: C.x + at.x + dir[0] * s0,
-      y: C.y + FLOOR,
-      z: C.z + at.z + dir[1] * s0,
-      yaw: Math.atan2(dir[0], dir[1]),
+      x: C.x + place.x + along[0] * s0,
+      y: C.y + place.y + FLOOR,
+      z: C.z + place.z + along[1] * s0,
+      yaw: Math.atan2(...along),
     };
     this.seats = pews(m.rec)
       .flatMap(q => [-0.45, 0.45].map(e => [q.x + e * Math.min(1, q.w / 1.7), q.z - 0.02]))
@@ -144,7 +145,7 @@ export class Minster {
       b = new Mason(0.4),
       [u, v] = SPOTS[s.at],
       [x, z] = this.to(u, v),
-      at = { x, y: this.city.at.y, z, yaw: this.d.yaw },
+      at = { x, y: this.city.at.y + this.place.y, z, yaw: this.d.yaw },
       { stage, homes } = this.city;
     monument(b, s.q, { years: s.years, candles: s.at === 'god' ? 3 : 0 });
     this.#take(id);
@@ -216,18 +217,15 @@ export class Minster {
     if (n < 0) return null;
     const { city, d: D } = this,
       C = city.at,
-      polar = (u, v) => {
-        const [x, z] = this.to(u, v);
-        return [Math.hypot(x - C.x, z - C.z), Math.atan2(z - C.z, x - C.x)];
-      },
+      on = (u, v) => this.to(u, v).map((w, i) => w - (i ? C.z : C.x)),
       leads = !n,
       altar = this.m.rec.parts.choir ? this.P.z2 - 0.4 : this.P.zc - 2.2,
       [u, v] = leads ? [0, altar - 1.9] : this.seats[n - 1],
-      [r, a] = polar(u, v),
-      way = [polar(0, -9), polar(0, -2.6), polar(0, 1.5), polar(0, leads ? v - 1.2 : v)];
+      [x, z] = on(u, v),
+      way = [on(0, -9), on(0, -2.6), on(0, 1.5), on(0, leads ? v - 1.2 : v)];
     return {
-      r,
-      a,
+      x,
+      z,
       act: leads
         ? hash(m.i, d, 2110) < 0.5
           ? 'singing'
@@ -237,9 +235,8 @@ export class Minster {
           : 'sitting-talking',
       yaw: D.yaw + (leads ? 0 : Math.PI),
       gear: 0,
-      street: this.street,
       place: 'minster',
-      via: [[this.street, way[0][1]], ...way],
+      via: way,
       ...(leads ? {} : { seat: true, high: 0.5 }),
     };
   }

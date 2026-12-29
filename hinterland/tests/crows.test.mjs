@@ -50,13 +50,15 @@ test('where something has just died the crows come after a while, go round over 
   assert.ok(!w.c.parties.some(f => f.at), 'nobody knows at once');
   let high = 0,
     first = null,
-    last = null;
+    last = null,
+    sat = false; // somebody passing may send them up again just at the end
   for (let t = 0; t < 200; t++) {
     w.run(1);
     for (const f of w.c.parties)
       if (f.at && off(f, b) < 25) {
         if (f.kind === 'dark') first ??= t;
         else last ??= t;
+        if (f.mood === 'sit') sat = true;
         if (f.mood === 'fly') high = Math.max(high, f.birds[0].y - sample(b.x, b.z));
       }
   }
@@ -66,7 +68,7 @@ test('where something has just died the crows come after a while, go round over 
   assert.equal(there.filter(f => f.kind === 'dark').length, 2);
   for (const f of there)
     if (f.mood === 'sit') for (const o of f.birds) assert.ok(Math.hypot(o.x - b.x, o.z - b.z) < 8);
-  assert.ok(there.some(f => f.mood === 'sit'));
+  assert.ok(sat);
   // and when the meat is gone, so are they
   b.meat = 0;
   w.run(60);

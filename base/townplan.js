@@ -96,7 +96,19 @@ export class TownPlan {
   constructor(
     id,
     seed,
-    { roads, water, land, dry = false, people = CITY, has = [], not = [], wet, first, toward, sizes = {} } = {},
+    {
+      roads,
+      water,
+      land,
+      dry = false,
+      people = CITY,
+      has = [],
+      not = [],
+      wet,
+      first,
+      toward,
+      sizes = {},
+    } = {},
   ) {
     // sizes: how much ground a great building wants, where the game knows: { church: [wide, deep] }.
     // first: where the first house stood, if that is known. toward: a point it grows towards, such as a ford or a crossing.
@@ -548,7 +560,7 @@ export class TownPlan {
               : 'where two roads part',
           { set: 9, within: false },
         );
-    if (c) c.yaw = atan2(1, 0) + 0.35 * (r() - 0.5); // to the east, more or less
+    if (c) c.yaw = atan2(-1, 0) + 0.35 * (r() - 0.5); // its altar to the east, more or less, so its door to the west
     // the market: a road that got wider, a fork that filled with stalls, or a field before the stronghold's gate
     const m = r();
     if (!this.with('market')) return;

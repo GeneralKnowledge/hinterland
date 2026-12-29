@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { Street, YEAR } = await import('../js/street/rules.js');
 const { Said } = await import('../js/street/said.js');
+const { ofStreet, ofVillage, TALES } = await import('../js/wordof.js');
+const { told } = await import('../js/told.js');
 
 // Twenty-four doors on a straight street: nothing here depends on where they stand.
 const along = { long: 150, half: 5, at: (s, a, way) => (way ? [a, s, 0, 1] : [a, s]) },
@@ -118,4 +120,22 @@ test('they say how it is, and what they say is so', () => {
     }
   });
   assert.ok(said > 50);
+});
+test('what is told of it on the road is what happened, with everybody by name', () => {
+  const notes = [],
+    trade = {
+      node: { here: { x: 0, z: 0 } },
+      note: (kind, at, o) => (notes.push({ kind, day: 1, ...o }), o),
+    },
+    say = e => told(e, id => (id === 'here' ? 'Hartholm' : id));
+  for (const seed of [1, 2, 3]) live(street(seed, { news: (e, name) => ofStreet(trade, 'here', e, name, id => 'here:' + id) }), YEAR * 6); // prettier-ignore
+  assert.ok(notes.length > 5, `${notes.length} in eighteen years`);
+  assert.ok(new Set(notes.map(e => e.did)).size > 2);
+  ofVillage(trade, 'here', { kind: 'banished', by: 'p1', to: 'p2', more: { for: 'theft' } }, id => ({ p1: 'Ada', p2: 'Wulf' })[id], id => id); // prettier-ignore
+  assert.equal(
+    say(notes.at(-1)),
+    'Wulf was sent away from Hartholm, for stealing, and nobody there may give them a fire.',
+  );
+  for (const e of notes) assert.ok(TALES[e.did] && !/undefined|null/.test(say(e)), say(e));
+  assert.equal(ofStreet(trade, 'here', { kind: 'emptied', by: 1 }, () => 'x', id => id), null, 'nobody carries that along'); // prettier-ignore
 });

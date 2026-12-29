@@ -7,6 +7,7 @@ import { beside } from 'base/townplan.js';
 import { HALF } from 'base/townfill.js';
 import { within } from '../cities.js';
 import { road } from '../residents.js';
+import { ofStreet } from '../wordof.js';
 import { Street, BEGIN, DAWN, SHUT, PENCE, VERSION } from './rules.js';
 import { pack, unpack } from './pack.js';
 import { Said } from './said.js';
@@ -76,6 +77,8 @@ export class StreetLife {
       local: id => (String(id).startsWith(city.name + ':') ? +String(id).split(':')[1] - FIRST : null),
       cases: () => city.trade?.cases[city.name],
       you: () => !!this.you?.(),
+      // the days before the game are not news any more
+      news: (e, name) => city.trade && !this.late() && ofStreet(city.trade, city.name, e, name, id => `${city.name}:${FIRST + id}`), // prettier-ignore
       date: now => now - 1 + BEGIN,
       name: city.name,
       road: road(() => city.trade, city.name), // where those go who leave, and come from who arrive

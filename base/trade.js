@@ -1753,10 +1753,13 @@ export class Trade {
     S.weary = Math.max(0, S.weary - 0.012);
     const court = this.courts[id],
       p = S.ruler;
+    // It brews for some days before anybody gets up: whoever is told of it in time, and does something about it, keeps the seat.
+    if (p && this.restless(id)) S.brews ??= d;
+    else delete S.brews;
     if (
-      p &&
-      this.restless(id) &&
-      (!p.you || d - p.since > 6) &&
+      S.brews !== undefined &&
+      d - S.brews > (p.you ? 7 : 2) &&
+      (!p.you || d - p.since > 10) &&
       this.r('rulers') < (p.you ? 0.08 : 0.02 * (1.2 - court.c.trust))
     )
       court.falls(court.holder('guard'));

@@ -582,6 +582,12 @@ export class People {
     for (const f of this.fray.values())
       if (f.dies) add(f.world, f.p, { x: f.x, z: f.z, yaw: f.yaw, armed: true, gear: GEAR.spear });
     this.#fight(list, dt, st, playing, night);
+    for (const l of this.lying)
+      if (l.ends) {
+        const { x, z, done } = l.ends.update(dt);
+        Object.assign(l, { x, z });
+        if (done) l.ends = null;
+      }
     if (this.laid) this.laid.show(list, seen);
     else this.lying = this.lying.filter(l => day - l.day < 1.2);
     for (const l of this.laid ? [] : this.lying) {
@@ -597,6 +603,7 @@ export class People {
           work: 0,
           sit: 0,
           down: !l.how.mixes,
+          plays: l.ends?.look.plays,
           dead: true,
         });
       if (l.how.mixes) l.how.mixes.limp = Math.min(1, l.how.mixes.limp + dt / 1.5);
@@ -992,7 +999,10 @@ export class People {
         back = Math.abs(wrap(a - who.yaw)) < 1.9; // over backwards, or on their face
       this.lie(world, p, who.x, who.z, world.s.hour / 24, down ? who.yaw : back ? a : a + Math.PI);
       const l = this.lying.at(-1);
-      if (l?.how.p === p) l.how.fall = down ? this.fray.get(who.id)?.fell : back ? 'front' : 'behind';
+      if (l?.how.p === p) {
+        l.how.fall = down ? this.fray.get(who.id)?.fell : back ? 'front' : 'behind';
+        if (!down && !arrow) this.brawls?.ends(l, Object.assign(hit, { weight, blunt, off }), who.tall);
+      }
       this.onDeath?.(who, led);
     } else {
       this.brawls.feel(who, hit, { weight, n, arrow });

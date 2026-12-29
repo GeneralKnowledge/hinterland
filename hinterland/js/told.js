@@ -1,5 +1,6 @@
 // What is written in the book of what happened (base/ledger.js), said in words. name(id): what a place, a side or a gang is called.
 import { RANKS } from 'base/trade.js';
+import { TALES } from './wordof.js';
 const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows who'),
   HEIR = {
     ruler: {
@@ -86,7 +87,7 @@ export function told(e, name, when) {
       if (e.name) return up(`${e.name} was let go in ${to}. It had been somebody else.`); // of a theft of spears
       return up(`${by} met ${e.n} people in the deep forest who will not wait there again.`);
     case 'judged':
-      return up(`you stood before the seat of ${by}, and were ${{ warned: 'warned', fined: 'made to pay', shamed: 'stood in the square for everybody to see', banished: 'sent away' }[e.what]}.`); // prettier-ignore
+      return up(`you stood before the seat of ${by}, and were ${{ warned: 'warned', fined: 'made to pay', shamed: 'stood in the square for everybody to see', banished: 'sent away', cleared: 'let go, since nobody could say for certain that it was you' }[e.what]}.`); // prettier-ignore
     case 'let back':
       return up(`${by} let you in again.`);
     case 'murdered':
@@ -131,7 +132,9 @@ export function told(e, name, when) {
       return up(`${e.name} let ${e.n} of the people before the gates of ${name(e.to)} count as its own.`);
     case 'cheat caught':
       return up(`the guards took ${e.name} by the collar before the gates of ${name(e.to)}, for selling what it was not${e.n > 2 ? ', and that was once too often' : ''}.`); // prettier-ignore
-    case 'judged':
+    case 'word of':
+      return up(TALES[e.did](e, name(e.to)));
+    case 'before the judge':
       return up(`${e.by}, the judge of ${name(e.to)}, ${e.what === 'banished' ? `sent ${e.name} out of the city` : `had ${e.name} stand in the square until noon`}, over stolen ${e.of}.`); // prettier-ignore
     case 'moved inside':
       return up(`${e.name} has saved enough for a room inside ${name(e.to)}, and has given the hut away.`);

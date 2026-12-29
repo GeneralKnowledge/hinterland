@@ -39,4 +39,11 @@ export const FILMS = [
     long: '1 min 1 s',
     load: () => import('../film/plate.js'),
   },
+  {
+    id: 'cup',
+    title: 'The Cup',
+    line: 'A man sits outside an inn with his wine. Six have come for him.',
+    long: '1 min 26 s',
+    load: () => import('../film/cup.js'),
+  },
 ];

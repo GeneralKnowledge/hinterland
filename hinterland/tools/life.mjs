@@ -1,6 +1,6 @@
 // Does a life work from beginning to end? Lives it the way somebody at the keys would, only faster: node hinterland/tools/life.mjs [title] [fisher] [debt] [king] [bandit] [merchant]
 // title: choosing one, on a phone. fisher: rowing out, fishing, stepping ashore, selling, paying. debt: not paying. king: hearing people, going out
-// with guards, and forty days ruled well and forty not ruled at all.
+// with guards, and two weeks of hearing people and two of not hearing them.
 // bandit: the fire, a cart that is chosen, going there with them, and a place that is to be left alone.
 // merchant: buying, walking to the next town with the cart, selling, paying guards, and being robbed. LOOK=folder keeps pictures.
 import path from 'node:path';
@@ -321,30 +321,40 @@ async function king() {
   });
   say(out[0] >= 3, `${out[0]} guards go along outside the walls (${JSON.stringify(out)})`);
   await look(p, 'guards');
-  // One world can be lucky either way; -1 is a throne lost.
-  const days = { well: 0, 'not at all': 0 };
+  // Whoever hears people is thought of better in the towns than whoever does not. How many towns there are in the end depends on wars as well, and says little.
+  const days = { well: [], 'not at all': [] };
   for (const [seed, how] of [77, 3, 5].flatMap(n => Object.keys(days).map(how => [n, how]))) {
     await reign(seed);
-    days[how] += await p.evaluate(how => {
-      const f = game.life.now,
-        { s, trade } = f;
-      for (let d = 0; d < 40 && !s.fallen; d++) {
-        game.st.T = Math.floor(game.st.T) + 1.1;
-        game.roads.advance();
-        f.wait = 0;
-        f.update(1, { playing: false });
-        f.leaf.start();
-        if (how === 'well') while (s.court.length) f.leaf.body.querySelector('button').click();
-      }
-      return s.fallen
-        ? -1
-        : trade.set.nodes.filter(n => n.kind === 'town' && trade.s.nodes[n.id].side === s.side).length;
-    }, how);
+    days[how].push(
+      await p.evaluate(how => {
+        const f = game.life.now,
+          { s, trade } = f,
+          own = trade.set.nodes.filter(n => n.kind === 'town' && trade.s.nodes[n.id].side === s.side);
+        for (let d = 0; d < 14 && !s.fallen; d++) {
+          game.st.T = Math.floor(game.st.T) + 1.1;
+          game.roads.advance();
+          f.wait = 0;
+          f.update(1, { playing: false });
+          f.leaf.start();
+          if (how === 'well') while (s.court.length) f.leaf.body.querySelector('button').click();
+        }
+        const l = own.map(n => (trade.s.nodes[n.id].side === s.side ? trade.s.nodes[n.id].loyal : 0));
+        return [l.reduce((a, b) => a + b, 0) / l.length, !!s.fallen];
+      }, how),
+    );
   }
+  const loyal = l => l.reduce((n, q) => n + q[0], 0) / l.length;
   say(
-    days.well > days['not at all'],
-    `after forty days in three worlds ${days.well} towns are left to who listened, and ${days['not at all']} to who did not`,
+    loyal(days.well) > loyal(days['not at all']) + 0.02,
+    `after two weeks in three worlds the towns think ${loyal(days.well).toFixed(2)} of who listened, and ${loyal(days['not at all']).toFixed(2)} of who did not`,
   );
+  say(
+    !Object.values(days)
+      .flat()
+      .some(q => q[1]),
+    'and nobody has lost the seat before it could be seen coming',
+  );
+  await p.close();
 }
 async function bandit() {
   const p = await open({ viewport: { width: 640, height: 400 } });

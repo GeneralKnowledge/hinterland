@@ -197,7 +197,7 @@ export class Cases {
       this.#ends(c, who === c.by ? v.kind : 'wronged', day);
       const { name } = p;
       this.on('judged', { c, who, judge, end: v.kind, need: v.need });
-      if (v.kind === 'shamed' || v.kind === 'banished') this.trade.note?.('judged', this.trade.node[this.city], { name, by, to: this.city, what: v.kind, of: c.what, w: 1 }); // prettier-ignore
+      if (v.kind === 'shamed' || v.kind === 'banished') this.trade.note?.('before the judge', this.trade.node[this.city], { name, by, to: this.city, what: v.kind, of: c.what, w: 1 }); // prettier-ignore
       if (who !== c.by) this.#rues(c, day);
     }
   }

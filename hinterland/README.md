@@ -66,7 +66,8 @@ is never on the map and nothing says where it is.
   where one of them will be, and turns the throw so that the point arrives (`base/staging.js`); `film/duel.js` is where it is seen from and how slowly;
   `film/duel_sound.py` asks both when everything happens (what it is made of, for every fight: `film/fight_sound.py`). `tests/duel.test.mjs` measures that every
   blow arrives and that nobody jerks. `film/plate_fight.js`, `plate.js` and `plate_sound.py` are the same for The Man in Plate, whose corridor stands nowhere in
-  the world but only while the film plays. On bare ground, quickly:
+  the world but only while the film plays; `film/cup_fight.js`, `cup.js` and `cup_sound.py` those for The Cup, with an inn and its yard in the snow. On bare ground,
+  quickly:
   `node base/tools/staged.mjs hinterland/film/duel_fight.js from=2.2 to=3.4 look=12 at=4,1.4,1 see=0,1,0.5`.
 - `js/cinema.js` (`g.cinema`, `g.films`) plays films live in the game: `js/films.js` lists them, `film/<name>.js` holds the shots, `film/sound/` their finished
   sound (`tools/film-sound.mjs`). The sound leads and the picture follows. The game is set aside with `keep()` and comes back as it was; whoever was indoors
@@ -188,6 +189,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Milk and cheese of a homestead, and its household work: washing days, the line, the dairy, churning, spinning | `js/homesteads/dairy.js` (numbers, in `h.milk` and `h.cheese`), `js/homesteads/chores.js` (who does it when, and how it looks at that hour) | `days.js` asks `morning` and `chore`; the farm people's milking should follow `milk(o, h, day)` |
 | The homesteads: which families there are, their gardens, stores and coin, and a plot the traveller rents | `js/homesteads.js`, with `js/homesteads/life.js` | asks `g.farms`: `has`, `take`, `give`, `pens` |
 | The households of the two streets in `LIVED` (Meridian inside the first gate, the middle of Hartholm's grown quarter): who they are, whose door it is, work, coin, debts, what is ordered, sold and thrown into the gutter | `js/street/rules.js`, for `js/city.js` | asks `g.cities[n].street`: `owner(i)` for a door's number, `street.houses`; changes it only through its methods (`struck`, `sell`, `give`, `takes`, `brings`) |
+| What is told of a named person beyond the place where it happened | `js/wordof.js`: out of what the streets and the two villages write down for themselves into the one ledger (`kind: 'word of'`) | a line in `STREET` or `VILLAGE`, and one in `TALES` |
 | What was stolen on those streets, who saw it, who is thought to have done it, and what the city's judge decided | `trade.cases[city]` (`base/cases.js`); who is tempted, `js/street/thefts.js` | `done(…)`, for anybody who takes something in a city |
 | Thieves on those streets who have found each other, if there are any: who, their box, their work, what they have to do with whoever is playing | the street's own state (`s.guild`, `s.did`), `js/street/guild.js`; how one meets them and what is said, `js/guild.js` | asks `street.guild`: `has(id)`, `on`, `held()`, `work()`. Something new to ask of whoever is playing is one kind in `work()`, and only what is really so |
 | Creeping, and what whoever is playing takes from purses and rooms in a city | `js/thieving.js` (`st.book.thieving`); who hears and sees it, `base/unheard.js` | clothes that are quieter: `hush` in `js/wares.js`; a new place where things are kept: `CHESTS` |

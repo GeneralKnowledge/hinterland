@@ -35,6 +35,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `indoors.js` | Rooms and what is seen through their doorways |
 | `draft.js`, `bake.js`, `interior.js` | Drawing up a room, its light, and its painted surfaces |
 | `hear.js` | Sound that comes through doorways |
+| `music.js` | Whole songs under a game, chosen by where somebody is: `update(dt, { place, calm })`. They come and go slowly, with minutes of nothing between them, are fetched one at a time shortly before they are heard, and are unpacked a few seconds at a time, so that a telephone holds about 10 MB of them and not 70. Songs have to be written by `hinterland/tools/songs.mjs`. Off unless a game makes a `Music` |
 | `helper.js` | Heavy sums beside the game, also where a page refuses helpers |
 | `traveller.js`, `follow.js`, `gait.js` | A figure seen from behind, the camera that follows, and how fast each view walks and runs |
 | `figure.js` | Somebody else who is playing, as a figure like the traveller's own; `hinterland/js/friends.js` shows how |

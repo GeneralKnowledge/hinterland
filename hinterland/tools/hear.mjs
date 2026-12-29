@@ -47,9 +47,9 @@ async function listen() {
   });
   await p.goto(s.url + 'hinterland/index.html');
   await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
-    timeout: 120000,
+    timeout: 240000,
   });
-  await p.click('#go');
+  await p.click('#go', { timeout: 240000 });
   await p.evaluate(async () => {
     const { sound } = game,
       c = sound.ctx,

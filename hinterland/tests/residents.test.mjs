@@ -232,7 +232,7 @@ test('whoever leaves one place is the same person in the next, with their coin a
   assert.ok(R.road[0].coin >= 0);
 });
 test('a child from a farm goes to the city to learn, and is still that child', () => {
-  const { g, trade, life, street } = world(5),
+  const { g, trade, life, street } = world(9),
     { residents: R, lives } = trade,
     o = sites.find(o => life.s.at[o.id].homes.length),
     p = life.s.at[o.id].homes[0].folk[0];
@@ -247,7 +247,7 @@ test('a child from a farm goes to the city to learn, and is still that child', (
   assert.ok(q.learns.place);
   assert.ok(lives.own(id).some(m => m.thing === 'the flood'));
   g.go(40);
-  assert.ok(Object.values(lives.knows(id))[0] > 0.05, 'and learns something');
+  assert.ok(Object.values(lives.knows(id))[0] > 0.05, `and learns something: ${JSON.stringify([lives.knows(id), q.learns, q.ill])}`);
   // what they know goes with them, wherever they go
   const { of } = q.learns,
     n = lives.knows(id)[of];

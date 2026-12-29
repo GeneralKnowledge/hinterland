@@ -318,6 +318,18 @@ villagers with a talent who draw what mattered to them. Not wanted for now: deer
 - **A robbed pedlar lives.** Somebody alone with a pack puts it down. Before that the road killed them all within a year.
 - **The prophet knows nothing.** They look at the sky like anybody else and are right about half of the time. One who has been right often is paid better and forgiven less.
 
+## One living world (29 December 2026)
+
+Reuben asked for a review of how the simulations hang together, and then for the core before anything new.
+
+- **Nothing lives only near the traveller.** Before, the streets of a city and the villages of the valley went on only while somebody was near, and caught up with less than the others had. Now everything goes by one clock, whether it is drawn or not.
+- **There is one kind of person.** Whoever the roads speak of is somebody who lives there. For the thousand of a city this is only true from the moment something happens to them: until then who they are follows from a number, and costs nothing.
+- **Systems do not reach into each other.** They write down what happened, and `base/follows.js` says what follows. A new link is a line there.
+- **What nobody writes down is noticed anyway.** Each morning a place compares itself with yesterday. So a new way of dying does not need to know who mourns.
+- **A fever is one share for each place, not a list of who has it.** Where people are known by name some of them are ill; deaths are always somebody's. It burns itself out, because whoever has had it is safe. Without that every town would be ill for ever.
+- **Graves close the city for a few days, not for a season.** At the most nine of ten stay indoors, and trade goes on, or a fever would always be followed by a famine.
+- **The first blow is between two people.** Who hits somebody again who does not hit back has the street on them, and whoever is first makes it easier for the next. Children never step in.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

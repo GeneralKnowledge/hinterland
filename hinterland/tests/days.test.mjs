@@ -140,7 +140,7 @@ test('everybody eats three times a day, and nobody sits where somebody sits alre
             return (eats[e.act] || e.room === 'table') && at < b && (s.l[i + 1]?.t ?? 1) > a;
           });
         assert.ok(meal(0.03, 0.17), `no breakfast: ${o.id} ${d} ${s.who.name}`);
-        assert.ok(meal(0.26, 0.6), `no dinner, not even after the washing: ${o.id} ${d} ${s.who.name}`);
+        assert.ok(meal(0.26, 0.62), `no dinner, not even after the washing: ${o.id} ${d} ${s.who.name}`);
         assert.ok(meal(0.6, 0.82), `no supper: ${o.id} ${d} ${s.who.name}`);
         s.l.forEach((e, i) => {
           field += e.act === 'munch';

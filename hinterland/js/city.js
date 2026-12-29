@@ -564,6 +564,7 @@ export function along(W) {
 }
 // Who rules, who leads the guards, and those who stand by them: the last few of the thousand. By day the ruler sits before the seat and walks about in the
 // court there; the commander keeps to the armoury.
+const PILE = 9; // so many can get at one
 const ROLES = { 999: 'ruler', 998: 'commander', 983: 'preacher' };
 for (const i in COURT) ROLES[i] = COURT[i].role; // the ministers (court.js)
 for (let i = 0; i < 4; i++) {
@@ -1398,8 +1399,14 @@ export class City extends Part {
     if (m) this.#buried(m, undefined, how);
     else if (!ROLES[i]) this.thousand.dies(i, how);
   }
+  // How many have stepped in for somebody by now.
+  #stands(who) {
+    let n = 0;
+    for (const f of this.people.fray.values()) n += f.for === who.id && f.does === 'step in';
+    return n;
+  }
   // What o makes of it that the traveller beats who, both as in people.list: 'run', 'hide', 'stare' or 'step in' (panic.js).
-  onlooks(o, who, { blade = false, hits = this.beating?.id === who.id ? this.beating.n : 1 } = {}) {
+  onlooks(o, who, { blade = false, others = this.#stands(who), hits = this.beating?.id === who.id ? this.beating.n : 1 } = {}) {
     const { trade, world } = this,
       id = this.mind(o.p),
       other = this.mind(who.p),
@@ -1420,7 +1427,7 @@ export class City extends Part {
       hits,
       dead: who.p.health <= 0.05,
       blade,
-      others: this.people.list.filter(q => q !== who && q !== o && this.people.fray.get(q.id)?.for === who.id).length,
+      others,
       anger: you ? max(0, -you.pull) : 0,
       fear: you?.fear ?? 0,
       d: hypot(o.x - who.x, o.z - who.z),
@@ -1436,18 +1443,18 @@ export class City extends Part {
     B.t = now;
     B.n++;
     if (B.n < 2) return;
-    let n = 0;
-    for (const o of people.list) {
+    const others = this.#stands(who); // those who come now have not seen each other yet
+    let n = others;
+    for (const o of [...people.list].sort((a, b) => hypot(a.x - who.x, a.z - who.z) - hypot(b.x - who.x, b.z - who.z))) {
       if (o === who || o.dead || o.world !== this.world || people.fray.has(o.id) || hypot(o.x - who.x, o.z - who.z) > 22) continue;
-      const does = o.p.job === 'guard' ? (B.n > 2 ? 'step in' : 'stare') : this.onlooks(o, who);
-      if (does === 'stare') continue;
+      const does = o.p.job === 'guard' ? (B.n > 2 ? 'step in' : 'stare') : this.onlooks(o, who, { others });
+      if (does === 'stare' || (does === 'step in' && n >= PILE)) continue; // there is no room for more of them round one
       people.rouse(o, does === 'step in' ? 'fight' : 'flee', { end: does === 'step in' ? 25 : 7 });
       const f = people.fray.get(o.id);
       if (f) f.does = does;
       if (f && does === 'step in') ((f.for = who.id), n++);
     }
-    if (B.n !== 3 && !(n && !B.told)) return;
-    B.told = true;
+    if (B.n !== 3) return;
     this.minds.struck(who.p, 0.3, false, this.name);
     const helped = people.list.find(o => people.fray.get(o.id)?.for === who.id);
     this.g.ledger.note('beaten', this.now, who.x, who.z, { by: 'you', to: this.name, name: who.p.name, ...(helped && { stood: helped.p.name }), w: 1 }); // prettier-ignore

@@ -52,6 +52,15 @@ export class Quarter {
     this.list = [];
     if (now) for (const _ of this.#grow());
   }
+  // So much out of the ruler's chest (base/court.js) to those who build, who live here and spend it here. False if there is not enough.
+  #pays(n) {
+    const { trade, side, name } = this.city,
+      c = trade?.courts[side]?.c;
+    if (!c || c.chest < n) return false;
+    c.chest -= n;
+    trade.purses.put(name, n);
+    return true;
+  }
   *#grow() {
     const { seed, day } = this.start;
     let f = null;
@@ -72,6 +81,7 @@ export class Quarter {
     }
     f.advance(day);
     f.changed.clear();
+    f.pay = n => this.#pays(n); // from today on whatever the ruler has built costs them something; what stands was paid for by others
     this.fabric = f;
     this.kept = null;
     this.records = new Map(f.s.houses.map(h => [h.id, h]));

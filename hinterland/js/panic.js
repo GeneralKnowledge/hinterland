@@ -16,7 +16,7 @@ import { hash } from 'base/random.js';
 export function onlooker({ bold = 0.5, kind = 0.5, age = 30, well = 1, tie = 0, weak = 0, hits = 1, dead = false, blade = false, others = 0, anger = 0, fear = 0, d = 8, door = 99 }) {
   const danger = (blade ? 0.5 : 0.12) + (dead ? 0.25 : 0),
     able = age < 13 ? 0 : age < 17 ? 0.5 : age > 62 ? 0.45 : 1,
-    dares = 0.5 * bold + 0.3 * kind + 0.7 * tie + 0.3 * weak + 0.09 * min(5, hits - 1) + 0.13 * min(4, others) + 0.35 * anger - 0.45 * fear - danger - 0.012 * d;
+    dares = 0.5 * bold + 0.3 * kind + 0.7 * tie + 0.3 * weak + 0.09 * min(5, hits - 1) + 0.07 * min(4, others) + 0.35 * anger - 0.45 * fear - danger - 0.012 * d;
   if (able && well > 0.35 && dares * able > 0.65) return 'step in';
   const dread = danger + 0.5 * fear + 0.35 * (1 - bold) + (able < 1 ? 0.15 : 0) - 0.3 * tie - 0.01 * d;
   if (dread < 0.4) return 'stare';

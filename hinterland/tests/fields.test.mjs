@@ -41,7 +41,7 @@ test('every fight with dead becomes one grave, and all of them are counted', () 
     t = new Trade(net(), l, 5, null, 0),
     s = { seen: 0, list: [] };
   let dead = 0;
-  l.onNote = e => (dead += ['fight', 'robbed'].includes(e.kind) ? (e.dead ?? 0) : 0);
+  l.hears('dead', e => (dead += ['fight', 'robbed'].includes(e.kind) ? (e.dead ?? 0) : 0));
   for (let d = 0; d <= 200; d += 8) {
     t.advance(d);
     gather(s, l.deeds({ kind: ['fight', 'robbed'] }, 999).reverse(), anywhere);

@@ -219,6 +219,7 @@ export class Street {
   tell(kind, o = {}) {
     const e = { id: this.s.next++, day: Math.round(this.now * 1000) / 1000, kind, why: [], w: 1, ...o };
     this.s.log.push(e);
+    this.set.news?.(e, id => this.s.people[id]?.name);
     return e.id;
   }
   #forget() {

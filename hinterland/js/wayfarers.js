@@ -963,6 +963,7 @@ export class Wayfarers extends Part {
             'cheat caught',
             'moved inside',
             'before the judge',
+            'word of',
             'joined the city',
             'settled',
             'goods returned',

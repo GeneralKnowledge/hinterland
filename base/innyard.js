@@ -13,6 +13,7 @@ import * as annex from './annex.js';
 import { coop } from './barns.js';
 import { plants } from './belongings.js';
 import { fence, heap } from './handmade.js';
+import { dug, drawWell } from './wells.js';
 import { hash } from './random.js';
 
 const { put, stick, drum, rag } = F,
@@ -429,7 +430,8 @@ export function houses({
 }
 // ------------------------------------------------------------------ the yard, as innplan.js has laid it: its middle is 0, 0, the road is towards -z
 // Where people are in it who do something there. Yaw 0 looks to -z.
-export function spotsOf(plan) {
+// of: { k, sand }, as yard() gets them.
+export function spotsOf(plan, of) {
   const { houses: H, spots } = plan,
     to = (a, b) => Math.atan2(a[0] - b[0], a[1] - b[1]), // the yaw of somebody at a who looks at b
     side = ([x, z], d, o = {}) => {
@@ -451,7 +453,7 @@ export function spotsOf(plan) {
       gate: { ...side(plan.post, 1.4), yaw: to(plan.post, spots.gate), act: 'idle-foldarms' },
       round: spots.round,
     },
-    well: { ...side(plan.well, 1), act: 'interact' },
+    well: { ...wellOf(plan, of).stand, act: 'draw' },
     fire: plan.fire,
     grind: G,
     at: plan.well,
@@ -459,35 +461,16 @@ export function spotsOf(plan) {
   };
 }
 export const way = (plan, a, b) => route(plan.houses, a, b);
-const WELLS = {
-  roof(W, k) {
-    for (const e of [-1, 1]) W.block(e * 0.72, 0, 0, 0.12, 2.1, 0.12, { mat: WOOD, seed: q(k, 2 + e) });
-    stick(W, [-0.85, 1.35, 0], [1.0, 1.36, 0], 0.055);
-    stick(W, [1.0, 1.36, 0], [1.02, 1.08, 0], 0.02);
-    stick(W, [0, 1.3, 0], [0.02, 0.95, 0], 0.012, rag(9));
-    F.bucket(put(W, 0.02, 0.62, 0));
-    for (const e of [-1, 1]) {
-      const A = [[-1.05, 1.95, e * 0.75], [1.05, 1.95, e * 0.75], [1.05, 2.5, 0], [-1.05, 2.5, 0]]; // prettier-ignore
-      W.hex([...A, ...A.map(p => [p[0], p[1] + 0.07, p[2]])], { mat: WOOD, seed: q(k, 6 + e) });
-    }
-  },
-  // a long pole on a forked post, with a stone on its short end
-  sweep(W, k) {
-    W.block(1.5, -0.4, 0, 0.17, 2.5, 0.17, { mat: WOOD, seed: q(k, 3), roll: 0.03 });
-    stick(W, [-0.05, 3.2, 0], [3.1, 1.35, 0.05], 0.05);
-    W.block(2.95, 1.1, 0.05, 0.4, 0.32, 0.34, { mat: STONE, ...no, roll: 0.5 });
-    stick(W, [-0.05, 3.2, 0], [0, 0.95, 0.03], 0.012, rag(9));
-    F.bucket(put(W, 0.02, 0.6, 0));
-  },
-  // no more than a beam across, with the bucket beside it
-  beam(W, k) {
-    for (const e of [-1, 1])
-      W.block(e * 0.66, 0, 0, 0.22, 1.35, 0.3, { mat: STONE, course: 0.2, seed: q(k, 2 + e) });
-    stick(W, [-0.8, 1.38, 0], [0.8, 1.4, 0], 0.07);
-    stick(W, [0.15, 1.33, 0], [0.16, 0.4, 0], 0.012, rag(9));
-    F.bucket(put(W, -1.05, 0, -0.35));
-  },
-};
+// The well, as whoever dug it left it: in the frame of the yard, its front to where there is most room.
+function wellOf(plan, { k = 0.5, sand = false } = {}) {
+  const [x, z] = plan.well,
+    o = dug(Math.floor(1e5 * q(k, 9)), { age: 15 + 80 * q(k, 1), means: 0.3 + 0.4 * q(k, 8), wood: sand ? 0.1 : 0.7, dry: sand }), // prettier-ignore
+    yaw = Math.atan2(x, z),
+    [u, v, a] = o.at,
+    c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  return { ...o, yaw, stand: { x: x + u * c + v * s, z: z - u * s + v * c, yaw: yaw + a } };
+}
 // g(x, z): how high the ground is there; roads: which way each road leaves, for the boards on the post; hot: something is brewing; dead: nobody lives there any more.
 export function yard(
   b,
@@ -495,10 +478,14 @@ export function yard(
 ) {
   // prettier-ignore
   const at = (p, yaw = p[2] ?? 0) => put(b, p[0], g(p[0], p[1]), p[1], yaw),
-    W = at(plan.well, 6.28 * q(k, 9));
-  drum(W, [0, -0.3, 0], [0, 0.78, 0], 0.72, { mat: STONE, course: 0.24, seed: q(k, 1) }, 12);
-  drum(W, [0, 0.74, 0], [0, 0.8, 0], 0.52, { mat: BURNT, ...no }, 12);
-  Object.values(WELLS)[Math.floor(3 * q(k, 8))](W, k);
+    well = wellOf(plan, { k, sand }),
+    [wx, wz] = plan.well;
+  // the ground round it, seen from the well
+  drawWell(at(plan.well, well.yaw), well, (u, v) => {
+    const c = Math.cos(well.yaw),
+      s = Math.sin(well.yaw);
+    return g(wx + u * c + v * s, wz - u * s + v * c) - g(wx, wz);
+  });
   // rails to tie to, some with a trough
   plan.rails.forEach((p, i) => {
     const r = at(p),

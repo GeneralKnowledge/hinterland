@@ -314,7 +314,7 @@ export class Farms {
       p = { ...this.#person(q.sex ?? 0, q.age, day), name: q.name };
     if (q.sex === undefined) p.sex = +(hash(p.id, 1, 1637) < 0.5);
     h.folk.push(p);
-    h.coin += Math.round(m.coin);
+    h.coin += m.coin;
     h.took = { name: p.name, from: m.from, day };
     R.settles(q, 'farm:' + p.id);
     return true;
@@ -412,7 +412,10 @@ export class Farms {
       h.has.push(want.id);
       h.bought = { what: want.name, day };
     } else if (market && h.coin > 12) this.#spend(o, h, (h.coin - 12) * (want ? 0.12 : 0.3)); // whoever has everything lives a little better
-    h.coin = Math.round(h.coin * 100) / 100;
+    // to the hundredth, and what is left over stays in the land: rounded up it was coin that nobody had
+    const whole = Math.floor(h.coin * 100) / 100;
+    this.trade()?.purses.put(o.id, h.coin - whole);
+    h.coin = whole;
   }
   #paid(o, n) {
     return this.trade()?.purses.take(o.node.to, n) ?? n;

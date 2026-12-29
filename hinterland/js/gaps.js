@@ -2,9 +2,10 @@
 // own frame, its front towards +z, no wider and no deeper than its gap. b: what is seen from far off and bumped into, f: what only matters near by.
 import { STONE, DAUB, WOOD, THATCH, STRAW, IRON, EARTH, OLD, cart, windowOf } from 'base/homes.js';
 import { put, stick, bucket, sack, stool, rag, chopping } from 'base/goods.js';
+import { dug, drawWell } from 'base/wells.js';
 import { heap } from 'base/handmade.js';
 import { sign } from 'base/oldways.js';
-import { hash } from 'base/random.js';
+import { about, hash } from 'base/random.js';
 import { face } from 'base/towers.js';
 import { cask, woven, stock, FRUIT } from 'base/stores.js';
 
@@ -258,21 +259,20 @@ const DRAW = {
   },
   tree(b, f, { q }) {
     // the tree itself is one of the forest's (grows.js); here is what stands round it
-    for (let i = 0; i < 7; i++) {
-      const g = (i * PI * 2) / 7;
-      if (q(i) < 0.8) b.block(Math.cos(g) * 0.95, -0.3, Math.sin(g) * 0.95, 0.34, 0.65 + 0.15 * q(9 + i), 0.8, { mat: STONE, yaw: -g, seed: q(20 + i) }); // prettier-ignore
+    for (const [i, [g, r]] of about(7, floor(1e4 * q(8))).entries()) {
+      if (q(i) < 0.8) b.block(Math.cos(g) * 0.95 * r, -0.3, Math.sin(g) * 0.95 * r, 0.34, 0.65 + 0.15 * q(9 + i), 0.8, { mat: STONE, yaw: -g, seed: q(20 + i) }); // prettier-ignore
     }
   },
-  well(b, f, { q }) {
-    for (let i = 0; i < 8; i++) {
-      const g = (i * PI) / 4;
-      b.block(Math.cos(g) * 0.95, -0.4, Math.sin(g) * 0.95, 0.34, 1.25, 0.82, { mat: OLD, yaw: -g, course: 0.3, seed: 0.1 * i }); // prettier-ignore
-    }
-    for (const e of [-1, 1]) b.block(e * 1.15, -0.2, 0, 0.16, 2.7, 0.16, w);
-    f.block(0, 2.2, 0, 2.4, 0.16, 0.16, w);
-    for (const e of [-1, 1]) b.block(0, 2.75, e * 0.62, 3, 0.1, 1.5, { ...w, pitch: e * 0.62, seed: q(1) });
-    f.block(0, 0.5, 0, 0.03, 1.8, 0.03, { mat: STRAW, ...no });
-    bucket(put(f, 1.3, 0, 0.9));
+  well(b, f, { q, y, dry }) {
+    // older than most of the houses round it
+    const o = dug(floor(1e5 * q(1)), {
+      age: 40 + 200 * q(2),
+      means: 0.5 + 0.4 * q(3),
+      wood: 0.2,
+      dry,
+      folk: 16,
+    });
+    drawWell(put(b, 0, 0, 0, PI), o, y && ((u, v) => y(-u, -v)));
   },
   trough(b, f, { a, d }) {
     const L = min(2 * a - 0.2, 2.4);

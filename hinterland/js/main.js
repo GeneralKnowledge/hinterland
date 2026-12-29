@@ -71,7 +71,7 @@ import { Life } from './life.js';
 import { Cult } from './hollow/cult.js';
 import { Friends } from './friends.js';
 import { Cinema } from './cinema.js';
-import { START, stops, scenes, tour } from './visit.js';
+import { START, stops, scenes, tour, anywhere } from './visit.js';
 import { fresh } from './game/state.js';
 import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
@@ -125,6 +125,23 @@ import { Sea, uniforms as shored } from './sea.js';
 // The places of the short automatic test: one of each kind there is, and the heaviest.
 const MAIN =
   /^(The lake, where|Through the trav|Running from the forest|The lads|A fisherman|A marsh|A worked wood|An oasis|The mountains, from the forest|Running into the storm|Meridian, (the market|the street|inside the tavern)|Hartholm, (before the gate|the market|before the ruler|the smithy|inside the cath)|A farm that|Somebody who has lost a key|People of the wild: one of them has not|Homesteads by|A garden behind|A landlord|Hartholm at night|The high fall|A cave where|Oxlow|Underbough|Deep in the forest|Birchholt|Ashcote|Roughstead|A lake in the forest|Above Hartholm|The healer|Where people have just|Zestor)/;
+
+// Where the automatic test goes if the page has no list of its own (base/asked.js): what is to be found out as this version is made.
+const ASKS = {
+  id: '2026-12-29 houses, sound and jolts',
+  say: 'How the cities run, where it jolts, and whether the sound holds.',
+  stops: [
+    { name: 'The lake, where the roads part', closely: true },
+    { name: 'Running from the forest into the sand', closely: true },
+    { name: 'Meridian, the street inside the gate', closely: true, seconds: 10 },
+    { name: 'Meridian, the market', closely: true, seconds: 10 },
+    { name: 'Hartholm, before the gate', closely: true, seconds: 10 },
+    { name: 'Hartholm, the market', closely: true, seconds: 10 },
+    { name: 'Homesteads by the road', closely: true },
+    { name: 'The high fall', closely: true },
+    { name: 'A marsh', closely: true },
+  ],
+};
 
 const st = fresh();
 // what the feet and the money of the cities have made of their ground
@@ -368,6 +385,8 @@ const { shell, inside, quality, keep } = g,
     }),
     stops: () => tour(g),
     main: s => MAIN.test(s.name),
+    asks: ASKS,
+    place: at => anywhere(g, at),
     wrong: () =>
       !Number.isFinite(st.x + st.y + st.z + st.yaw + st.pitch)
         ? 'where the traveller is has stopped being a number'

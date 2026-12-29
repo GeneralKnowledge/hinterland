@@ -98,6 +98,7 @@ import { Thieving } from './thieving.js';
 import { Company } from './guild.js';
 import { Outcasts } from './outcasts.js';
 import { saving } from './game/saving.js';
+import { Sea, uniforms as shored } from './sea.js';
 
 // ------------------------------------------------------------------ the traveller, the ground and the sky
 // The places of the short automatic test: one of each kind there is, and the heaviest.
@@ -120,6 +121,7 @@ const stage = new Stage(document.getElementById('view'), {
       uPave: { value: CITIES.map(() => new Vector2()) },
       tPave: { value: paving(CITIES.map(c => cities[c.id])) },
       ...Ways.uniforms(),
+      ...shored,
       ...greenery({ snow: 900, litter: true }),
     },
   }),
@@ -210,6 +212,7 @@ const g = {
 
 // ------------------------------------------------------------------ the parts, in the order they need each other
 join(g, country(g));
+join(g, { sea: new Sea(g) }); // the tide, the swell and the shore in the west
 join(g, { rovers: new Foragers(g) }); // foxes and wild boar
 join(g, { ibex: new Goats(g) }); // wild goats on the ledges of the mountains
 join(g, { marmots: new Colonies(g) }); // on the mountain meadows

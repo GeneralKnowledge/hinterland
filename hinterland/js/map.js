@@ -30,6 +30,7 @@ import { lodged } from './crossings.js';
 import { dammed, held } from './beavers/pond.js';
 import { sunk, pool, G as spring } from './oasis.js';
 import { cut, cutting } from './caves/where.js';
+import { carve, touched, reaches, sea, edges } from './coast.js';
 
 // out.hue: above 0 how thick the wood is; below 0 there is sand, all of it from -1 on, and beyond that how red it is.
 // out.rock: as each land has it.
@@ -88,7 +89,19 @@ function land(x, z, T) {
   S.wood = s < 1 ? wood / (1 - s) : 0;
   S.red = s > 0 ? red / s : 0;
   S.sand = s;
+  if (touched(x)) coastal(x, z);
   return S;
+}
+// Where the sea has been at work (coast.js).
+function coastal(x, z) {
+  const c = carve(x, z, S.h);
+  if (!c) return;
+  const k = smooth(420, 260, c.c);
+  S.h = c.h;
+  S.rock = lerp(S.rock, c.rock, k);
+  S.wood *= c.wood;
+  S.red *= 1 - c.sand;
+  S.sand = Math.max(S.sand, c.sand);
 }
 
 // ------------------------------------------------------------------ the roads between
@@ -530,6 +543,7 @@ where.over = (game, x, z, h, T) => {
     g = game === 'erg' ? ERG : game === 'ashlar' ? ASHLAR : game === 'verdure' ? VERDURE : WEALD,
     near = g === VERDURE && z > LAKE.z - 700;
   const o = g < 2 ? erg.out : g === VERDURE ? verdure.out : weald.out;
+  if (touched(x) && carve(x, z, h)) return (o.h = beside(o, x, z, T));
   if (w[g] >= 1 && !near && !linked(x, z)) return home1(o, x, z, h, g);
   const { rock, hue } = o;
   let y = h;
@@ -550,6 +564,13 @@ where.over = (game, x, z, h, T) => {
   }
   return (o.h = home1(o, x, z, y, g));
 };
+// By the sea every land asks for the whole ground.
+function beside(o, x, z, T) {
+  const h = sample(x, z, T);
+  o.rock = out.rock;
+  o.hue = out.hue;
+  return h;
+}
 // Where somebody lives alone, in the woods or by a lake.
 function home1(o, x, z, y, g) {
   if (g < 2) {
@@ -594,6 +615,7 @@ Object.assign(ask, {
     ),
 });
 export function water(x, z) {
+  if (reaches(x, z)) return sea.y;
   for (const [c, site] of SITES)
     if (Math.abs(x - c.x) < 350 && Math.abs(z - c.z) < 350) {
       const y = site.water(x - c.x, z - c.z);
@@ -611,3 +633,4 @@ export function water(x, z) {
 }
 // How deep the water is there, less than 0 on dry land.
 export const deep = (x, z) => water(x, z) - sample(x, z);
+sea.near = edges((x, z) => sample(x, z));

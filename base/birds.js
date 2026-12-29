@@ -15,6 +15,7 @@ export const LOOKS = {
   duck: 7,
   sand: 8,
   starling: 9,
+  gull: 10,
 }; // pied: a magpie, with its long tail; heron: legs trailing behind; sand: a sandgrouse
 function body() {
   // a bird a metre across the wings, flying towards -z
@@ -87,6 +88,7 @@ export const WAYS = {
   dark: { restless: 1.6, hops: 1 }, // crows
   pied: { restless: 3, hops: 1, bound: 0.15 },
   bright: { restless: 4, bound: 0.75, hops: 1, wild: 1.4 }, // finches
+  gull: { cling: 0.12, even: 0.25, wild: 1.5, restless: 2.4, hops: 0.6 }, // each on a line of its own, and never quite still
   starling: { cling: 0.24, even: 2, wild: 2.6, ripple: 60, restless: 5 },
 };
 export class Birds {

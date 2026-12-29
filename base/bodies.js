@@ -2175,7 +2175,13 @@ export class Bodies {
       this.named.set(o.id, p);
     }
     this.poses.set(o, p);
-    const { hooves } = this.stage;
+    const { hooves, ripples } = this.stage;
+    // each leg by itself where it stands in water, and the whole of it when it swims
+    if (ripples?.near(o.x, o.z)) {
+      const H = f.rig.H * (o.size ?? 1);
+      p.feet?.forEach((q, i) => ripples.body((p.wet ??= [{}, {}, {}, {}])[i], q.x, q.y, q.z, 0.09 * H + 0.08, 0.5 * H, 0.8)); // prettier-ignore
+      ripples.body(o, o.x, o.y + 0.5 * H, o.z, 0.3 * H, 0.4 * H);
+    }
     if (hooves && p.trod && d * zoom < 45)
       for (let i = 0; i < 4; i++) {
         const down = (p.trod >> i) & 1,
@@ -2342,6 +2348,7 @@ export class Bodies {
       }
       const S = (d * zoom > FAR * Math.max(0.35, K.tall) * o.size ? this.plain : this.sets)[o.kind];
       if (S.body.count >= S.n) continue;
+      this.stage.ripples?.body(o, o.x, o.y - 0.05, o.z, 0.35 * K.tall * o.size, K.tall * o.size, Math.min(1, 0.35 + K.tall)); // prettier-ignore
       const head = S.heads[o.head ?? 0] && S.heads[o.head ?? 0].count < (K.many?.[o.head ?? 0] ?? S.n) ? S.heads[o.head ?? 0] : S.heads[0], // prettier-ignore
         i = S.body.count++,
         run = K.two ? 0 : Math.min(1, Math.max(0, (o.v / (K.tall < 0.6 ? 0.6 : 1) - 2.6) / 3)),

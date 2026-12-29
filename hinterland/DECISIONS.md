@@ -210,6 +210,8 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - Shields are chosen for each side. With all of them carrying one, fifty beat fifty with few in 16 of 20.
 - The deaths of the planned fights are used everywhere, but only where a blow leads to them (`base/ends.js`): doubled over by one in the belly, spun by a heavy cut from the side, a leg gone from under them. About half
   still simply fall, so that none of it becomes a habit.
+- Boots, knees and a sword turned out of a hand (`#closes`, `#wrests` in `base/brawl.js`) need their moment: somebody reeling or without a weapon at arm's length, somebody getting up, a much better swordsman. They
+  are never done to whoever is playing, because nothing warns of them yet.
 - The man in plate (Reuben: "basically indestructible") has no rule that he wins. A blow on plate is nearly always stopped, and it costs him breath; a gap is found more easily when several hang on to him or he
   is down on a knee. He beat fifty in 16 of 18, a hundred in 4 of 9, a hundred and fifty never, after some ninety of them.
 

@@ -12,6 +12,7 @@
 // somebody among a hundred is shoved out of the way without anybody having asked for it.
 // Where people are by the hour goes on without them, as in makeway.js: they are late on their own way, and hurry a little afterwards.
 import { hash } from './random.js';
+import { ACTS } from './acts.js';
 import { Actor, pushed, hold, longOf } from './acting.js';
 import { Late } from './late.js';
 
@@ -26,9 +27,14 @@ const { hypot, min, max, abs, sin, cos, atan2, floor, exp, PI } = Math,
   // from how far off somebody notices
   SEEN = { shoved: 5, beating: 9.5, dead: 5 },
   LOOKS = ['idle-foldarms', 'idle-subtle', 'idle-listening', 'idle-subtle'],
-  CHEERS = ['cheer-one-arms', 'clapping', 'cheer-two-arms', 'cheer-one-arms'],
+  CHEERS = ['cheer-one-arms', 'insult', 'cheer-two-arms', 'angry', 'clapping', 'argues'],
   SAYS = {
-    glares: ['Watch where you are going.', 'What was that for?', 'Keep your hands to yourself.', 'Do that again. Go on.'],
+    glares: [
+      'Watch where you are going.',
+      'What was that for?',
+      'Keep your hands to yourself.',
+      'Do that again. Go on.',
+    ],
     shoves: ['You want to push somebody?', 'Get off me.', 'Go and push your own people.'],
     fights: ['Right. Come here.', 'That is enough out of you.', 'You have had that coming.'],
     parts: ['Leave them be!', 'That is enough! Enough!', 'Stop it, the pair of you.'],
@@ -41,6 +47,7 @@ export class Stir {
     this.who = new Map(); // whoever is late, or has something to do with it
     this.scenes = [];
     this.sore = new Map(); // how often somebody has been shoved lately
+    this.bumps = new Map(); // shoulders that were knocked against in passing
     this.soon = []; // hands that are on their way
     this.now = 0;
     this.n = 0;
@@ -58,7 +65,18 @@ export class Stir {
   }
   // Whether anybody is thrown to the ground, or being beaten, near there.
   #scene(kind, x, z, more) {
-    const s = { id: ++this.n, kind, x, z, t: this.now, who: new Set(), ring: new Map(), over: 0, calm: 0, ...more };
+    const s = {
+      id: ++this.n,
+      kind,
+      x,
+      z,
+      t: this.now,
+      who: new Set(),
+      ring: new Map(),
+      over: 0,
+      calm: 0,
+      ...more,
+    };
     this.scenes.push(s);
     return s;
   }
@@ -98,7 +116,8 @@ export class Stir {
   // ---------------------------------------------------------------- what is done to somebody
   push(by, o, dx, dz, hard = 0.4, deep = 0) {
     const w = this.who.get(o.id);
-    if (!this.#minds(o) || w?.hit || (this.people.fray.has(o.id) && !this.people.fray.get(o.id).stir)) return false;
+    if (!this.#minds(o) || w?.hit || (this.people.fray.has(o.id) && !this.people.fray.get(o.id).stir))
+      return false;
     const v = this.#of(o),
       l = hypot(dx, dz) || 1,
       age = o.world.age(o.p),
@@ -119,7 +138,14 @@ export class Stir {
   #hits(w, o, dx, dz, how) {
     const P = pushed(w.yaw, dx, dz, how.falls);
     w.role = null;
-    w.hit = { t: this.now, dx, dz, ...how, up: 0, stays: how.beaten ? 9 + 9 * this.#r() : 0.8 + 2.2 * this.#r() };
+    w.hit = {
+      t: this.now,
+      dx,
+      dz,
+      ...how,
+      up: 0,
+      stays: how.beaten ? 9 + 9 * this.#r() : 0.8 + 2.2 * this.#r(),
+    };
     w.hit.actor = new Actor(P.name, { x: w.at.x, z: w.at.z, yaw: P.yaw, mirror: P.mirror, tall: o.tall }, ...(how.beaten ? ['curls'] : [])); // prettier-ignore
   }
   // Two with their fists. Whoever is already in it goes on with the one they have.
@@ -130,7 +156,8 @@ export class Stir {
       q = b === 'you' ? null : this.at.get(b),
       foe = b === 'you' ? this.st : q;
     if (!o || !foe || !this.#minds(o) || (q && !this.#minds(q))) return null;
-    const s = of(b) ?? of(a) ?? this.#scene('beating', (o.x + foe.x) / 2, (o.z + foe.z) / 2, { by: a, hurt: b });
+    const s =
+      of(b) ?? of(a) ?? this.#scene('beating', (o.x + foe.x) / 2, (o.z + foe.z) / 2, { by: a, hurt: b });
     s.who.add(a).add(b);
     if (!fray.has(a)) this.#fists(o, b, s);
     if (q && !fray.has(b)) this.#fists(q, a, s);
@@ -178,8 +205,25 @@ export class Stir {
     w.yaw = f.yaw;
     const back = f.fell === 'front' ? 1 : -1;
     this.people.fray.delete(id);
-    this.#hits(w, o, back * sin(f.yaw), back * cos(f.yaw), { falls: true, beaten: true, by: f.foe, scene: f.stir });
+    this.#hits(w, o, back * sin(f.yaw), back * cos(f.yaw), {
+      falls: true,
+      beaten: true,
+      by: f.foe,
+      scene: f.stir,
+    });
     f.stir.down = id;
+    const v = this.who.get(f.foe),
+      q = this.at.get(f.foe);
+    if (
+      v &&
+      q &&
+      this.#r() < 0.25 + 0.7 * this.bold(q) - (q.p.job === 'guard' ? 0.5 : 0) &&
+      !this.#bond(q, id)
+    ) {
+      this.people.fray.delete(f.foe);
+      this.#takes(v);
+      v.role = { kind: 'kicks', to: id, s: f.stir, t: this.now, until: this.now + 7, leaves: true, how: this.#r() < 0.65 ? 'kicks' : 'stamps', times: 1 + floor(3 * this.#r()) }; // prettier-ignore
+    }
   }
   // Bare hands. true: this has been seen to, and it is a matter between the two of them.
   punched(o, hit, { weight = 1, stopped = false } = {}) {
@@ -210,7 +254,14 @@ export class Stir {
   #temper(o, by, more = 0) {
     const n = this.sore.get(o.id)?.n ?? 1,
       armed = by === 'you' && this.st?.sword ? 0.4 : 0;
-    return 0.45 * this.bold(o) + 0.45 * this.#r() + 0.17 * (n - 1) + more + (o.p.job === 'guard' ? 0.25 : 0) - armed;
+    return (
+      0.45 * this.bold(o) +
+      0.45 * this.#r() +
+      0.17 * (n - 1) +
+      more +
+      (o.p.job === 'guard' ? 0.25 : 0) -
+      armed
+    );
   }
   #says(what, o) {
     if (o && hypot(o.x - this.st.x, o.z - this.st.z) < 9 && !(this.now - this.said < 3)) {
@@ -229,7 +280,8 @@ export class Stir {
     if (T > 0.82 && d < 5) {
       this.beat(o.id, by);
       if (by === 'you') this.#says('fights', o);
-    } else if (T > 0.6 && d < 4) w.role = { kind: 'shoves', to: by, t: this.now, until: this.now + 5, hard: 0.35 + 0.3 * this.#r() }; // prettier-ignore
+    } else if (T > 0.6 && d < 4)
+      w.role = { kind: 'shoves', to: by, t: this.now, until: this.now + 5, hard: 0.35 + 0.3 * this.#r() }; // prettier-ignore
     else {
       w.role = { kind: 'glares', to: by, t: this.now, until: this.now + 1.6 + 2.6 * this.#r() };
       if (by === 'you') this.#says('glares', o);
@@ -241,6 +293,7 @@ export class Stir {
     this.now = now;
     this.st = st;
     this.at = new Map(list.map(o => [o.id, o]));
+    this.rigs = list.filter(o => o.rig && o.d < FAR).map(o => o.rig); // nobody stands in a cart
     if (dt <= 0) return;
     this.#rough(list, dt);
     this.#happens(list, dt);
@@ -286,6 +339,15 @@ export class Stir {
       if (w.on && o.d < FAR) list.push(o);
       else this.#leaves(id);
     }
+    this.#knocked();
+  }
+  #knocked() {
+    for (const [id, b] of this.bumps) {
+      const o = this.at.get(id),
+        t = this.now - b.t;
+      if (!o || t > longOf('bumped')) this.bumps.delete(id);
+      else o.plays ??= { name: 'bumped', t, mirror: b.mirror };
+    }
   }
   #leaves(id) {
     const w = this.who.get(id);
@@ -327,8 +389,10 @@ export class Stir {
         for (const id of s.who) {
           const f = people.fray.get(id),
             w = this.who.get(id);
+          if (w?.role?.kind === 'kicks') s.last = now;
           if (id === 'you') {
-            if ([...people.fray.values()].some(f => f.stir === s && f.foe === 'you' && f.mode === 'fight')) put(st, 1.5);
+            if ([...people.fray.values()].some(f => f.stir === s && f.foe === 'you' && f.mode === 'fight'))
+              put(st, 1.5);
           } else if (f?.stir === s && f.mode === 'fight') (put(f, 1), fights++);
           else if (w?.hit?.beaten) put(w.at, 1);
         }
@@ -426,13 +490,28 @@ export class Stir {
       const you = s.who.has('you'),
         side = you ? 'you' : fond ? this.people.fray.get(s.hurt)?.foe : null,
         armed = you && this.st.sword;
-      if (!kid && !are('parts') && q < (guard ? 1 : fond ? 0.25 : 0.035 + 0.05 * bold)) role = { kind: 'parts', until: stay(9, 6), tries: 0 }; // prettier-ignore
-      else if (!kid && !armed && side && s.who.size < 7 && q < 0.35 * fond + (you ? 0.55 * max(0, bold - 0.35) : 0)) role = { kind: 'joins', side, until: stay(3, 1) }; // prettier-ignore
-      else if (q > (kid ? 0.3 : 0.55) + 0.014 * s.ring.size) role = { kind: 'ring', until: Infinity, stays: 1 + 4 * this.#r() };
+      if (!kid && !are('parts') && q < (guard ? 1 : fond ? 0.25 : 0.035 + 0.05 * bold))
+        role = { kind: 'parts', until: stay(9, 6), tries: 0 }; // prettier-ignore
+      else if (
+        !kid &&
+        !armed &&
+        side &&
+        s.who.size < 7 &&
+        q < 0.35 * fond + (you ? 0.55 * max(0, bold - 0.35) : 0)
+      )
+        role = { kind: 'joins', side, until: stay(3, 1) }; // prettier-ignore
+      else if (q > (kid ? 0.3 : 0.55) + 0.014 * s.ring.size)
+        role = { kind: 'ring', until: Infinity, stays: 1 + 4 * this.#r() };
       else if (d < RING + 0.4) role = { kind: 'back', until: stay(1.5, 3) };
     }
     w.seen.set(s.id, role?.kind ?? 'passes');
     if (role) w.role = { ...role, s, t: now };
+    // whoever has it right before them starts back from it
+    if (role?.kind === 'back' && d < 2.3 && abs(wrap(atan2(w.at.x - s.x, w.at.z - s.z) - w.yaw)) < 1.1) {
+      this.#takes(w);
+      w.hit = { t: now, soft: true, deep: 9, then: w.role, actor: new Actor('stepsback', { x: w.at.x, z: w.at.z, yaw: atan2(w.at.x - s.x, w.at.z - s.z), tall: o.tall }) }; // prettier-ignore
+      w.role = null;
+    }
   }
   // A place in the ring, as near to where they come from as there is one.
   #place(s, w) {
@@ -455,7 +534,7 @@ export class Stir {
           by = s.ring.get(key);
         if (off >= least || (by !== undefined && by !== w.id)) continue;
         const [x, z] = at(row, i);
-        if (this.shut(x, z, w.y ?? 0)) continue;
+        if (this.shut(x, z, w.y ?? 0) || this.rigs.some(r => hypot(r.x - x, r.z - z) < 1.15)) continue;
         [least, best] = [off, [row, i]];
       }
     }
@@ -493,13 +572,16 @@ export class Stir {
         if (d > 0.4) w.way = [dx, dz];
         return d;
       },
-      turns = (x, z, k = 6) => (w.yaw += wrap(atan2(p.x + w.x - x, p.z + w.z - z) - w.yaw) * (1 - exp(-dt * k)));
+      turns = (x, z, k = 6) =>
+        (w.yaw += wrap(atan2(p.x + w.x - x, p.z + w.z - z) - w.yaw) * (1 - exp(-dt * k)));
     let act = LOOKS[floor(w.h(3) * LOOKS.length)],
       go = 0,
       more = null;
     w.way = null;
-    if (kind === 'stares') turns(s.x, s.z);
-    else if (kind === 'back') {
+    if (kind === 'stares') {
+      turns(s.x, s.z);
+      act = r.act ?? (w.h(8) < 0.6 ? 'gawks' : act);
+    } else if (kind === 'back') {
       // away from it without turning one's back on it
       const dx = w.at.x - s.x,
         dz = w.at.z - s.z,
@@ -518,9 +600,35 @@ export class Stir {
         w.way = null;
         // each has their own time in which they shout, or fold their arms
         const n = floor(now / (2.5 + 3 * w.h(4)) + 9 * w.h(5));
-        if (hash(w.id, n, 2239) < 0.12 + 0.5 * this.bold(o) && !s.over) act = CHEERS[floor(hash(w.id, n, 2241) * 4)];
+        if (hash(w.id, n, 2239) < 0.12 + 0.5 * this.bold(o) && !s.over)
+          act = CHEERS[floor(hash(w.id, n, 2241) * CHEERS.length)];
       }
       if (!w.way) turns(s.x, s.z);
+    } else if (kind === 'kicks') {
+      // whoever has won is not always done with it
+      const v = this.who.get(r.to),
+        lies = v?.hit?.falls && !v.hit.up && v;
+      if (!lies) return false;
+      const { x, z } = lies.at,
+        d = goes(x + (0.62 * (w.at.x - x)) / (hypot(w.at.x - x, w.at.z - z) || 1), z + (0.62 * (w.at.z - z)) / (hypot(w.at.x - x, w.at.z - z) || 1), 2); // prettier-ignore
+      turns(x, z, 10);
+      if (d < 0.25) {
+        w.way = null;
+        r.hand ??= now;
+        const t = now - r.hand;
+        act = undefined;
+        more = { plays: { name: r.how, t }, exact: true };
+        if (t > ACTS[r.how].hits && !r.done) {
+          r.done = true;
+          lies.hit.actor.bump(w.at.x, w.at.z, 1.2);
+          lies.hit.stays += 1.5;
+          people.onClash?.(x, z, 0.1);
+        }
+        if (t > longOf(r.how)) {
+          if (--r.times <= 0) return false;
+          r.hand = r.done = undefined;
+        }
+      } else go = 1.4;
     } else if (kind === 'mourns' || kind === 'helps') {
       const v = this.who.get(s.hurt),
         lies = kind === 'mourns' ? { at: s, yaw: s.l?.yaw ?? 0 } : v?.hit?.falls ? v : null;
@@ -531,7 +639,8 @@ export class Stir {
         turns(q.x, q.z);
         act = 'talk';
       } else {
-        const side = (r.side ??= cos(lies.yaw) * (w.at.x - lies.at.x) - sin(lies.yaw) * (w.at.z - lies.at.z) > 0 ? 1 : -1),
+        const side = (r.side ??=
+            cos(lies.yaw) * (w.at.x - lies.at.x) - sin(lies.yaw) * (w.at.z - lies.at.z) > 0 ? 1 : -1),
           d = goes(lies.at.x + cos(lies.yaw) * 0.66 * side, lies.at.z - sin(lies.yaw) * 0.66 * side, 2);
         if (d < 0.3) {
           w.way = null;
@@ -555,7 +664,7 @@ export class Stir {
         turns(q.x, q.z, 9);
       } else if (r.hand) {
         const t = now - r.hand,
-          name = kind === 'parts' ? 'hauls' : 'pushes',
+          name = kind === 'parts' ? (to === 'you' ? 'hauls' : 'dragsoff') : 'pushes',
           u = this.who.get(to);
         turns(q.x, q.z, 9);
         const b = { x: q.x, z: q.z, y: o.y, yaw: q.yaw ?? 0, tall: 1 };
@@ -565,13 +674,18 @@ export class Stir {
           r.hand = 0;
           if (kind === 'shoves') return false;
           if (++r.tries > 2 || s.over) {
-            w.role = s.over ? null : { kind: 'ring', s, t: now, until: Infinity, stays: 1 };
-            return !!w.role;
+            // it is over: between them, for as long as it takes. It is not: they have done what they could
+            w.role = s.over ? { kind: 'stares', act: 'bars', s, t: now, until: now + 2.5 + 2 * this.#r(), leaves: true } : { kind: 'ring', s, t: now, until: Infinity, stays: 1 }; // prettier-ignore
+            return true;
           }
           r.to = null;
         }
       } else if (d > near + 0.25) {
-        goes(q.x + ((w.at.x - q.x) / d) * near, q.z + ((w.at.z - q.z) / d) * near, kind === 'shoves' ? 2 : 2.6);
+        goes(
+          q.x + ((w.at.x - q.x) / d) * near,
+          q.z + ((w.at.z - q.z) / d) * near,
+          kind === 'shoves' ? 2 : 2.6,
+        );
         go = 2;
       } else if (kind === 'joins') {
         w.role = null;
@@ -593,7 +707,15 @@ export class Stir {
     if (kind === 'parts' || kind === 'helps' || kind === 'mourns') more = { exact: true, ...more }; // straight through to them
     if (w.way) w.yaw += wrap(atan2(-w.way[0], -w.way[1]) - w.yaw) * (1 - exp(-dt * 7));
     w.at = { x: p.x + w.x, z: p.z + w.z };
-    this.#puts(o, w, p, { act: go ? undefined : act, go, seat: undefined, sit: 0, work: 0, held: true, ...more });
+    this.#puts(o, w, p, {
+      act: go ? undefined : act,
+      go,
+      seat: undefined,
+      sit: 0,
+      work: 0,
+      held: true,
+      ...more,
+    });
     return true;
   }
   #thrusts(o, to, dx, dz, hard) {
@@ -659,7 +781,7 @@ export class Stir {
       if (f < 0.98) this.#takes(w);
       if (w.on && !o.rig) {
         const free = q => {
-          const X = p.x + w.x + (-fz * q) * 0.5 + fx * 0.35,
+          const X = p.x + w.x + -fz * q * 0.5 + fx * 0.35,
             Z = p.z + w.z + fx * q * 0.5 + fz * 0.35;
           return !this.shut(X, Z, w.y ?? 0) && !weave.any(o.id, X, Z, max(0.15, 0.42 - thin));
         };
@@ -673,7 +795,15 @@ export class Stir {
             f = max(f, 0.35);
           }
           w.stuck += q ? 0 : dt;
-          if (!q && a && D < 12 && w.stuck > 3 && now - this.last > 12 && this.bold(o) > 0.55 && this.#r() < 0.25 * dt) {
+          if (
+            !q &&
+            a &&
+            D < 12 &&
+            w.stuck > 3 &&
+            now - this.last > 12 &&
+            this.bold(o) > 0.55 &&
+            this.#r() < 0.25 * dt
+          ) {
             const e = this.at.get(a.q.id);
             if (e && this.#minds(e) && !e.exact) this.#off(w, e.id, 0.25 + 0.3 * this.#r());
           }
@@ -763,9 +893,19 @@ export class Stir {
     if (!hit.passed && hit.deep < 2 && t > 0.15 && t < 0.8) {
       const q = this.weave?.any(o.id, actor.x + 0.3 * hit.dx, actor.z + 0.3 * hit.dz, 0.42),
         e = q && q.id !== hit.by && this.at.get(q.id);
-      if (e && this.#r() < 0.7) {
+      if (e && this.#r() < 0.45) {
         hit.passed = true;
-        this.push(hit.by, e, hit.dx + 0.8 * (this.#r() - 0.5), hit.dz + 0.8 * (this.#r() - 0.5), 0.2, hit.deep + 1);
+        this.bumps.set(e.id, { t: now, mirror: this.#r() < 0.5 });
+      } else if (e && this.#r() < 0.7) {
+        hit.passed = true;
+        this.push(
+          hit.by,
+          e,
+          hit.dx + 0.8 * (this.#r() - 0.5),
+          hit.dz + 0.8 * (this.#r() - 0.5),
+          0.2,
+          hit.deep + 1,
+        );
       }
     }
     if (hit.falls && !hit.up && t > actor.long * (hit.beaten ? 0 : 1) + hit.stays) {
@@ -775,6 +915,10 @@ export class Stir {
     }
     if (actor.done && (!hit.falls || hit.up)) {
       w.hit = null;
+      if (hit.then) {
+        w.role = { ...hit.then, t: now, until: max(hit.then.until, now + 0.8) };
+        return this.#puts(o, w, p, { act: 'gawks', go: 0, held: true, exact: true });
+      }
       if (hit.falls && (hit.beaten || w.h(11) < 0.3)) w.lame = now;
       this.#answers(o, w, hit);
     }

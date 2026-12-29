@@ -482,7 +482,16 @@ export class Makeway {
         past = c.tail - p[0];
       // a few never notice anything until it is nearly on them
       if (
-        ahead < (w.h(1) < 0.012 ? 0.9 : w.h(1) < 0.04 ? 6 : o.rig ? (o.go ? 6 + 16 * w.h(2) : CART - 0.5) : SOON * (0.75 + 0.5 * w.h(2))) &&
+        ahead <
+          (w.h(1) < 0.012
+            ? 0.9
+            : w.h(1) < 0.04
+              ? 6
+              : o.rig
+                ? o.go
+                  ? 6 + 16 * w.h(2)
+                  : CART - 0.5
+                : SOON * (0.75 + 0.5 * w.h(2))) &&
         past < 1.5 + 3 * w.h(4)
       )
         C = { c, q, s: p[0], v: p[1], ahead };

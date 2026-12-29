@@ -22,13 +22,16 @@ export class Heaved {
     this.how = abs(across) < 0.6 || how > 0.45 + 0.5 * hard ? 'rolls' : how < 0.35 * hard ? 'flies' : 'tips';
     // so far as there is no wall
     let free = 0;
-    while (free < far && !shut(this.x + n[0] * (free + 0.9), this.z + n[1] * (free + 0.9), this.y)) free += 0.2;
+    while (free < far && !shut(this.x + n[0] * (free + 0.9), this.z + n[1] * (free + 0.9), this.y))
+      free += 0.2;
     this.far = min(far, free);
     // as far over as it goes before its upper side is against one
     let room = 0.9;
-    while (room < 2 && !shut(this.x + n[0] * (this.far + room), this.z + n[1] * (this.far + room), this.y)) room += 0.1;
+    while (room < 2 && !shut(this.x + n[0] * (this.far + room), this.z + n[1] * (this.far + room), this.y))
+      room += 0.1;
     this.most = 0;
-    while (this.most < OVER && HALF + 0.9 * sin(min(PI / 2, this.most)) - 0.2 * cos(this.most) < room) this.most += 0.05;
+    while (this.most < OVER && HALF + 0.9 * sin(min(PI / 2, this.most)) - 0.2 * cos(this.most) < room)
+      this.most += 0.05;
     this.last = min(this.far, { rolls: 0.3, tips: 0.6, flies: 1.6 }[this.how]);
     this.turn = (h(32) - 0.5) * (this.how === 'flies' ? 1.6 : 0.7);
     this.gone = 0;
@@ -109,7 +112,8 @@ export class Heaved {
         { most } = this;
       if (u > 0) this.#on(max(0, this.far - this.last + this.last * u * (2 - u) - this.gone));
       const late = this.t - HITS - FALLS;
-      if (rolls) this.tip = this.over * (0.24 * sin(PI * u) + (late > 0 ? 0.05 * exp(-late * 4) * abs(sin(late * 9)) : 0)); // prettier-ignore
+      if (rolls)
+        this.tip = this.over * (0.24 * sin(PI * u) + (late > 0 ? 0.05 * exp(-late * 4) * abs(sin(late * 9)) : 0)); // prettier-ignore
       else this.tip = this.over * (u < 1 ? most * u * u : most - 0.16 * exp(-late * 4) * abs(sin(late * 8)));
       if (this.how === 'flies') hop = 1.6 * u * (1 - u);
       if (!rolls && u > 0.6 && !this.spilt) this.#spill();
@@ -133,7 +137,10 @@ export class Heaved {
   }
   // Where somebody stands who wants it on its wheels: where it went over, if there is room, and with which way to look.
   get by() {
-    for (const [d, s] of [[1.75, 1], [-1.2, -1]]) {
+    for (const [d, s] of [
+      [1.75, 1],
+      [-1.2, -1],
+    ]) {
       const x = this.x + this.n[0] * d,
         z = this.z + this.n[1] * d;
       if (s < 0 || !this.shut(x + 0.3 * this.n[0], z + 0.3 * this.n[1], this.y)) return { x, z, yaw: atan2(this.n[0] * s, this.n[1] * s) }; // prettier-ignore

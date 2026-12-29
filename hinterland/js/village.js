@@ -237,7 +237,7 @@ export class Village {
     this.#visits();
   }
   // How many they are, and how many of them go hungry, for the book the roads keep of the same two places (base/trade.js).
-  // What lies in it for sale is the market's; what is in a household's own store is only here, until both are one (people step of the tidy).
+  // And one store: what can be spared here is what the carts find there, and what they take or bring is gone or eaten here (lives/larder.js).
   #told(place, homes) {
     const { L, b } = this,
       { trade } = this.g.roads ?? {},
@@ -248,7 +248,8 @@ export class Village {
     N.folk = all;
     N.hunger =
       homes.reduce((n, h) => n + ((L.rest.hungry[h] ?? 0) > 3 ? people(h) : 0), 0) / Math.max(1, all);
-    N.told = trade.day;
+    const s = place === TOWN ? L.at.town : L.at.village;
+    L.larder.moved(s, trade.stores('wood:' + place, L.larder.lies(s)));
   }
   #body(p, house) {
     const { L, b, world } = this,

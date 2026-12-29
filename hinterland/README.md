@@ -35,6 +35,7 @@ is never on the map and nothing says where it is.
 - `js/shade.js` draws it: the sand's shader and the turf's, breaking up into each other between the two.
 - `js/air.js` is one sky: desert weather over sand, rain and mist over woods, thunderstorms (`wild`) over all of it, haze, dust and light somewhere between at a border.
 - There is one weather, `base/climate.js`, worked out from the date and the number of the world: what falls on the traveller, how dry the villages have it, what every field and city gets from its land, the floods at the fords and what carters say of it are the same. Nothing rolls dice for its own rain, and nobody's deeds change it.
+- There is one store of food in Birchholt and one in Ashcote: `lives/larder.js` says what could be sold there, `trade.stores` puts it before the carts and says what came and went. A raid, a cart that never arrives or a bad year is then felt at their tables; their households' own bread is never for sale.
 - `js/snow.js` (`g.snow`) is snow over this land and the tracks in snow and mud: `at(x, z)` how much lies there, `soft(x, z)` whether a foot sinks in. None in the sand, no tracks on bridges and planks.
 - `js/old-desert.js` and `js/peoples.js` are what each game's own `main.js` does to keep its land going. Each is a `stage.part()`, switched
   off whole when nobody is near enough to see it.

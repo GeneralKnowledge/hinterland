@@ -1,5 +1,6 @@
 // What grows where. Meadow by the water, ferns under the trees, reeds with wet feet, forest up the sides until it gets too high.
 import { Cover, blades, fronds, bush, FINE, BROAD, NEEDLE } from 'base/plants.js';
+import { beds } from 'base/flowers.js';
 import { Grove, KINDS as ANY, HIGH, OAK, BEECH, SPRUCE, BIRCH, ALDER as BY_WATER } from 'base/trees.js';
 import { among } from 'base/niche.js';
 import { where } from 'base/where.js';
@@ -148,12 +149,21 @@ export function growing(stage) {
       'tall*=mix(1.,.36,smoothstep(640.,860.,hi));want*=1.-.92*smoothstep(960.,1140.,hi);tint=mix(tint,.75+.25*m2.x,.7*smoothstep(700.,900.,hi));';
   const L = {
     grass: g({
-      geometry: blades({ n: 9, w: 0.03, lean: 0.55, r: 0.42, joints: 2, seed: 0.31 }),
+      geometry: blades({ n: 10, w: 0.021, lean: 0.55, r: 0.42, joints: 2, seed: 0.31 }),
       cell: 4,
       per: 190,
       reach: [0, 0, 11, 17],
       size: [0.3, 0.78, 1, -0.05],
       grows: meadow,
+    }),
+    // Low and fine, between the tall ones, for whoever kneels: only a few steps far.
+    sward: g({
+      geometry: blades({ n: 18, w: 0.045, lean: 0.9, r: 1.3, joints: 1, seed: 0.77, least: 0.35 }),
+      cell: 4,
+      per: 150,
+      reach: [0, 0, 4.5, 7.5],
+      size: [0.09, 0.2, 1, -0.01],
+      grows: meadow + 'tall=1.;',
     }),
     mid: g({
       geometry: blades({ n: 8, w: 0.075, lean: 0.5, r: 0.62, joints: 1, seed: 0.52 }),
@@ -191,24 +201,9 @@ export function growing(stage) {
       grows:
         'want=smoothstep(.03,.12,wet)*(1.-smoothstep(.42,.62,wet))*smoothstep(.42,.56,m.y)*.95;tint=.35;',
     }),
-    flowers: g({
-      ...flowers,
-      geometry: blades({ n: 5, w: 0.018, lean: 0.4, r: 0.55, joints: 2, seed: 0.41, head: 0.075 }),
-      reach: [0, 0, 11, 16],
-    }),
-    flowersFar: g({
-      ...flowers,
-      geometry: blades({
-        n: 5,
-        w: 0.018,
-        lean: 0.4,
-        r: 0.55,
-        joints: 1,
-        seed: 0.41,
-        head: 0.075,
-        plain: true,
-      }),
-      reach: [10, 15, 34, 48],
+    ...beds(g, {
+      kinds: ['oxeye', 'buttercup', 'clover', 'knapweed', 'plantain', 'bent'],
+      want: 'want=smoothstep(.76,.86,ny)*(1.-smoothstep(.02,.15,rock+wet))*(1.-smoothstep(.12,.40,wood))*smoothstep(.48,.62,m.y*.6+textureLod(tN,W/330.,0.).x*.45);',
     }),
     ferns: g({
       geometry: fronds({ n: 8, w: 0.46, arch: 1 }),

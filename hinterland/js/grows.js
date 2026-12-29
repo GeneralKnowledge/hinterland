@@ -4,6 +4,7 @@ import { hash } from 'base/random.js';
 import { YEAR } from 'base/world.js';
 import { foliage } from 'base/foliage.js';
 import { Understorey } from 'base/understorey.js';
+import { bloom } from 'base/flowers.js';
 import { swept } from 'base/things.js';
 import { plant as vale, growing as meadow, HILLS, KINDS as VALE } from 'valley/js/grows.js';
 import { plant as wood, elders, growing as floor, underfoot, KINDS as WOOD } from 'weald/js/grows.js';
@@ -18,7 +19,7 @@ import { oasesNear } from './oasis.js';
 import { FAR, steppe } from './steppe.js';
 import { thirsty, growing as sparse } from './dryland.js';
 
-const BLOOMS = ['flowers', 'flowersFar', 'spring', 'springFar', 'roses', 'alpine', 'alpineFar', 'boggy']; // what is only there while it is warm
+const BLOOMS = ['roses', 'alpine', 'alpineFar', 'boggy']; // what is only there while it is warm
 export const yearOf = date => (((date % YEAR) + YEAR) % YEAR) / YEAR; // 0..1 from the first of spring
 // Every kind once, whichever land it grows in: the forest's first, then what only the valley has, then the sand's.
 export const KINDS = [...WOOD];
@@ -144,6 +145,7 @@ export function floorOf(g, lying) {
     const w = shares(eye.x, eye.z);
     under.quiet = w[WEALD] <= 0.02;
     foliage(year(), U.uYear.value);
+    bloom(year());
     underfoot(U, eye.x, eye.z, year(), w[WEALD] / (w[VERDURE] + w[WEALD] + 1e-6));
   });
   return under;

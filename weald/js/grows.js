@@ -15,6 +15,7 @@ import {
 import { among } from 'base/niche.js';
 import { where as map } from 'base/where.js';
 import { Cover, blades, fronds, bush, shrub, leaves, twigs, trefoils, FINE, BROAD } from 'base/plants.js';
+import { beds } from 'base/flowers.js';
 import { KINDS_NEAR } from 'base/glsl-green.js';
 import { noise, hash, smooth, lerp } from 'base/random.js';
 import { sample, out, elder, eldest, road, field, OLD } from './land.js';
@@ -172,36 +173,29 @@ export function growing(stage) {
   const g = o => new Cover(stage, { head: KINDS_NEAR, ...o, grows: DAMP + o.grows + (o.hardy ? '' : 'want*=smoothstep(.6,.88,rainAt(rel));') }), // prettier-ignore
     light =
       'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.07,.17,rock))*(1.-smoothstep(.15,.5,wet))*mix(1.,.22,smoothstep(.35,.8,wood))*(1.-.7*be*deep)*(1.-.6*fi*deep);tall=(.6+.9*m.x)*mix(1.,.55,smoothstep(.3,.7,wood));tint=smoothstep(.35,.75,textureLod(tN,W/257.,0.).x*.7+m2.y*.35);tint=mix(tint,1.25,.85*smoothstep(.95,.5,rainAt(rel)));';
-  // Close by with petals, and from there on without: nobody can tell, and there are thousands of them.
-  const flowers = {
-    cell: 8,
-    per: 80,
-    size: [0.28, 0.6, 1, -0.03],
-    grows:
-      'want=smoothstep(.76,.86,ny)*(1.-smoothstep(.02,.15,rock+wet))*smoothstep(.52,.66,m.y*.6+textureLod(tN,W/190.,0.).x*.45)*mix(1.,.8,wood);tint=wood>.6?.62:floor(fract(m.x*3.+r2.y*.35)*4.)/3.;',
-    petal:
-      'if(vU.x+vU.y<.01&&h>.9||h>1.05){alb=vC.x<.2?vec3(.75,.72,.62):vC.x<.5?vec3(.62,.42,.05):vC.x<.8?vec3(.22,.20,.62):vec3(.62,.10,.13);}else alb=mix(vec3(.03,.06,.012),vec3(.09,.16,.03),h);',
-  };
-  const spring = {
-    cell: 8,
-    per: 120,
-    size: [0.42, 0.78, 1, -0.02],
-    only: (x, z) => copsesNear(x, z, 55).length > 0,
-    wants: cutOver,
-    grows:
-      'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.02,.15,rock+wet))*smoothstep(.30,.52,m.y*.6+textureLod(tN,W/70.,0.).x*.45);tint=smoothstep(.40,.58,textureLod(tN,W/44.,0.).y*.8+m2.x*.2);',
-    petal:
-      'if(vU.x+vU.y<.01&&h>.9||h>1.05){alb=vC.x>.5?vec3(.17,.19,.62):vC.x>.2?vec3(.74,.68,.24):vec3(.76,.76,.72);}else alb=mix(vec3(.03,.06,.012),vec3(.09,.17,.03),h);',
-  };
+  // Under trees and in the light where a wood was cut: what waited there, one kind after the other. In the open: what a meadow has.
+  const wood = ['windflower', 'primrose', 'bluebell', 'campion', 'foxglove'],
+    LEVEL = 'want=smoothstep(.76,.86,ny)*(1.-smoothstep(.02,.15,rock+wet))*',
+    some = 'smoothstep(.50,.64,m.y*.6+textureLod(tN,W/190.,0.).x*.45)';
   return {
     grass: g({
       hardy: true,
-      geometry: blades({ n: 9, w: 0.03, lean: 0.55, r: 0.42, joints: 2, seed: 0.31 }),
+      geometry: blades({ n: 10, w: 0.021, lean: 0.55, r: 0.42, joints: 2, seed: 0.31 }),
       cell: 4,
       per: 170,
       reach: [0, 0, 11, 17],
       size: [0.3, 0.78, 1, -0.05],
       grows: light,
+    }),
+    // Low and fine, between the tall ones, for whoever kneels: only a few steps far.
+    sward: g({
+      hardy: true,
+      geometry: blades({ n: 18, w: 0.045, lean: 0.9, r: 1.3, joints: 1, seed: 0.77, least: 0.35 }),
+      cell: 4,
+      per: 150,
+      reach: [0, 0, 4.5, 7.5],
+      size: [0.09, 0.2, 1, -0.01],
+      grows: light + 'tall=1.;',
     }),
     mid: g({
       hardy: true,
@@ -235,35 +229,26 @@ export function growing(stage) {
       grows:
         'want=smoothstep(.03,.12,wet)*(1.-smoothstep(.42,.62,wet))*smoothstep(.36,.50,m.y*.45+textureLod(tN,W/60.,0.).x*.55)*.95;tint=.35;',
     }),
-    flowers: g({
-      ...flowers,
-      geometry: blades({ n: 5, w: 0.018, lean: 0.4, r: 0.55, joints: 2, seed: 0.41, head: 0.075 }),
-      reach: [0, 0, 11, 16],
+    ...beds(g, {
+      kinds: ['oxeye', 'buttercup', 'clover', 'knapweed', 'plantain', 'bent'],
+      want: `${LEVEL}${some}*(1.-smoothstep(.2,.5,wood));`,
     }),
-    flowersFar: g({
-      ...flowers,
-      geometry: blades({
-        n: 5,
-        w: 0.018,
-        lean: 0.4,
-        r: 0.55,
-        joints: 1,
-        seed: 0.41,
-        head: 0.075,
-        plain: true,
-      }),
-      reach: [10, 15, 34, 48],
-    }), // under the trees they are all blue
-    // where a wood has just been cut the light wakes what was waiting: windflowers and primroses first, then blue all over
-    spring: g({
-      ...spring,
-      geometry: blades({ n: 6, w: 0.02, lean: 0.4, r: 0.6, joints: 1, seed: 0.47, head: 0.095 }),
-      reach: [0, 0, 11, 16],
+    ...beds(g, {
+      kinds: wood,
+      prefix: 'under ',
+      per: 7,
+      wants: where(wood => wood > 0.08),
+      want: `${LEVEL}${some}*smoothstep(.12,.4,wood)*.8;`,
+      more: { foxglove: 'want*=1.-smoothstep(.45,.75,wood);', campion: 'want*=1.-smoothstep(.6,.85,wood);' },
     }),
-    springFar: g({
-      ...spring,
-      geometry: blades({ n: 6, w: 0.02, lean: 0.4, r: 0.6, joints: 1, seed: 0.47, head: 0.095, plain: true }),
-      reach: [10, 15, 34, 48],
+    // where a wood has just been cut the light wakes what was waiting: windflowers and primroses first, then blue all over, then red
+    ...beds(g, {
+      kinds: wood,
+      prefix: 'cut ',
+      per: 14,
+      only: (x, z) => copsesNear(x, z, 55).length > 0,
+      wants: cutOver,
+      want: 'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.02,.15,rock+wet))*smoothstep(.24,.46,m.y*.6+textureLod(tN,W/70.,0.).x*.45);',
     }),
     // The fern that stands alone, in shade and best near water.
     ferns: g({

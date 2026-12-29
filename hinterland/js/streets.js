@@ -46,7 +46,12 @@ export function streets({ thing, site, kind }) {
               u = (halfOf(w) - 0.75) * s,
               at = [x + dz * u, z - dx * u],
               far = Math.hypot(at[0] - door[0], at[1] - door[1]);
-            return { at, yaw: Math.atan2(-dz, dx), far, v: far - 6 * room(at) + (far < 3 ? 20 : 0) };
+            return {
+              at,
+              yaw: Math.atan2(-dz, dx),
+              far,
+              v: far < 30 ? far - 6 * room(at) + (far < 3 ? 20 : 0) : 0,
+            };
           }),
         )
         .filter(o => o.far < 30 && site.outside(...o.at) < 1 && site.water(...o.at, 2) === null)

@@ -1827,12 +1827,13 @@ export class City extends Part {
     }
     if (!this.work && !this.built) this.work = this.build();
     if (this.work) {
+      const end = performance.now() + 3;
       do {
         if (this.work.next().done) {
           this.work = null;
           break;
         }
-      } while (all);
+      } while (all || performance.now() < end);
     }
     if (this.built) this.street?.tend(all);
   }

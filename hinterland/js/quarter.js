@@ -83,10 +83,10 @@ export class Quarter {
       f = new Fabric(seed, this.site);
       yield;
       for (let y = f.year + 10; y <= AGE; y += 10) {
-        f.grow(y);
+        yield* f.growing(y);
         yield;
       }
-      f.grow(AGE);
+      yield* f.growing(AGE);
     }
     f.advance(day);
     f.changed.clear();

@@ -221,7 +221,7 @@ export function country(g) {
     wake(0, true);
     for (const p of folk()) p.prepare();
     const wait = () => folk().filter(p => !p.ready && whole(p, all));
-    for (let i = 0; i < 900 && wait().length; i++) {
+    for (let i = 0; i < 9000 && wait().length; i++) {
       for (const p of wait()) p.prepare();
       yield;
     }

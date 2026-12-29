@@ -2,7 +2,7 @@
 // years. The volcano is a demonstration, not a study: how high it is at last was chosen so that the rain leaves an island people can live on. From there on
 // nothing is drawn by hand: the rivers, the valleys and where soil and forest come are worked out by the rule of weir/land/carve.js (its Land).
 // A square grid, 256 by 256, 150 m a square, x to the east and z to the south, 0 0 in the middle. No drawing in here.
-import { Land as Carved } from '../../weir/land/carve.js';
+import { Land as Carved } from 'weir/land/carve.js';
 import { noise, hash, smooth, lerp } from 'base/random.js';
 
 const { min, max, hypot, atan2, sqrt, abs, cos, sin, exp } = Math;
@@ -178,7 +178,7 @@ export class Island extends Carved {
           1.2 * smooth(0.45, 1, steep) -
           0.9 * smooth(1050, 1700, up),
         [x, z] = this.spot(i),
-        when = 0.02 + 0.2 * (1 - min(1, good)) + 0.07 * (1 + noise(x / 2600, z / 2600, 91));
+        when = 0.2 + 0.32 * (1 - min(1, good)) + 0.07 * (1 + noise(x / 2600, z / 2600, 91));
       green[i] = max(0, min(1, good)) * smooth(when, when + 0.16, t);
     }
   }

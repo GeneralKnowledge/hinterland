@@ -1,0 +1,9 @@
+<!DOCTYPE html><script type="importmap">{"imports":{"base/":"../../base/","megacity/":"../../megacity/","hinterland/":"../../hinterland/","weir/":"../../weir/"}}</script><body style="margin:0"><canvas id="c"></canvas><script type="module">
+import * as THREE from 'base/vendor/three.module.min.js';
+import { Island } from '../js/island.js'; import { Birth } from '../js/birth.js'; import { Ages } from '../js/ages.js';
+const c=document.getElementById('c'), r=new THREE.WebGLRenderer({canvas:c,preserveDrawingBuffer:true,antialias:true}); r.autoClear=false; r.outputColorSpace=THREE.LinearSRGBColorSpace;
+const isle=new Island(5); for(const _ of isle.run());
+const ages=new Ages(new Birth(r,isle));
+window.snap=(name,t,w,h,clock)=>{r.setPixelRatio(1);r.setSize(w,h,false);const s=ages.shots.find(s=>s.name===name);const t0=performance.now();ages.draw(s,t,clock??t+20,null,w,h);const g=r.getContext();g.finish();return [c.toDataURL('image/jpeg',.9).split(',')[1],performance.now()-t0]};
+window.ready=true;
+</script></body>

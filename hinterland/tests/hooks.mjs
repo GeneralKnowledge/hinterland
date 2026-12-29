@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 const root = new URL('../../', import.meta.url).href;
 registerHooks({
   resolve: (s, c, next) =>
-    /^(base|desert|ashlar|valley|weald|record|lives|history|legends|hinterland)\//.test(s)
+    /^(base|desert|ashlar|valley|weald|record|lives|history|legends|hinterland|megacity|weir)\//.test(s)
       ? { url: root + s, shortCircuit: true }
       : next(s, c),
 });

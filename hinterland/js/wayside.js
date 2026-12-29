@@ -14,6 +14,7 @@ import { hash } from 'base/random.js';
 import { Places } from './places.js';
 import { arm } from './wares.js';
 import { inns } from './crossings.js';
+import { covers, out as placed } from 'base/innplan.js';
 import { sample } from './map.js';
 import { yarn, bicker } from './yarns.js';
 
@@ -934,18 +935,29 @@ class Lodge extends Places {
     if (Math.abs(x) > 7.5 || Math.abs(z) > 5) return;
     const { row } = s,
       t = snowed.telling;
-    if (row && row.day !== this.heardRow) {
-      this.heardRow = row.day;
+    if (row ? row.day === this.heardRow : !t || t.day === this.heardTale) return;
+    if (row) this.heardRow = row.day;
+    else this.heardTale = t.day;
+    const o = this.spoken;
+    if (o) this.city.onNews(o.text, row ? 7 : 9);
+  }
+  // What is being said so loud that the whole room hears it: { at: whose it is (person), text }, or null.
+  get spoken() {
+    const { snowed, w } = this.works ?? {},
+      { row } = w?.storm ?? {},
+      t = snowed?.telling;
+    if (row) {
       const owed = row.a < REGULARS && row.b < REGULARS ? snowed.folk[row.b].owes[row.a] : 0,
         [a, b] = bicker(row.why, owed);
-      this.city.onNews(`${snowed.name(row.a)}: “${a}” ${snowed.name(row.b)}: “${b}”`, 7);
-    } else if (t && !row && t.day !== this.heardTale) {
-      this.heardTale = t.day;
-      const e = t.news && this.city.trade.ledger.s.deeds.find(d => d.id === t.news),
-        k = e && snowed.folk[t.i]?.know.find(k => k[0] === t.news),
-        text = t.m ? yarn(t.m, (id, m) => snowed.called(id, m), this.city.now) : k ? this.heard({ e, from: k[1] }) : null; // prettier-ignore
-      if (text) this.city.onNews(`${snowed.name(t.i)}: “${text[0].toUpperCase() + text.slice(1)}”`, 9);
+      return { at: REGULAR + row.a, text: `${snowed.name(row.a)}: “${a}” ${snowed.name(row.b)}: “${b}”` };
     }
+    if (!t) return null;
+    const e = t.news && this.city.trade.ledger.s.deeds.find(d => d.id === t.news),
+      k = e && snowed.folk[t.i]?.know.find(k => k[0] === t.news),
+      text = t.m ? yarn(t.m, (id, m) => snowed.called(id, m), this.city.now) : k ? this.heard({ e, from: k[1] }) : null; // prettier-ignore
+    return (
+      text && { at: REGULAR + t.i, text: `${snowed.name(t.i)}: “${text[0].toUpperCase() + text.slice(1)}”` }
+    );
   }
   // Somebody here has been hit. With bare hands in the taproom that is a brawl, and hers to put up with; anything else is not.
   struck(p, hurt, st) {
@@ -980,11 +992,33 @@ class Lodge extends Places {
     const p = this.of.stable;
     return !this.works
       ? []
-      : p.plan.spots.berth.slice(0, 4).map((q, i) => {
-          const [x, z] = this.world(p, q.x, q.z),
-            m = this.person(OSTLER);
-          return { id: `${this.at.id}:stall:${i}`, x, y: p.spot.y, z, yaw: p.yaw, w: 2.1, d: 2.7, owner: { name: m.name, id: m.id }, city: this.at.id }; // prettier-ignore
-        });
+      : this.#hens().concat(
+          p.plan.spots.berth.slice(0, 4).map((q, i) => {
+            const [x, z] = this.world(p, q.x, q.z),
+              m = this.person(OSTLER);
+            return { id: `${this.at.id}:stall:${i}`, x, y: p.spot.y, z, yaw: p.yaw, w: 2.1, d: 2.7, owner: { name: m.name, id: m.id }, city: this.at.id }; // prettier-ignore
+          }),
+        );
+  }
+  // Hers, for the pot and the eggs: loose about the yard by day, and not to be seen in a snowstorm.
+  #hens() {
+    const { plan } = this.at,
+      { coop } = plan;
+    if (!coop || this.works.w.storm) return [];
+    const c = Math.cos(this.at.yaw),
+      s = Math.sin(this.at.yaw),
+      [x, z] = this.to(...coop),
+      n = 3 + Math.floor(3 * hash(this.at.x, 71, 1986)),
+      m = this.person(HOST),
+      plots = [{ x: 0, z: 0, r: 0.8, w: 1.2, d: 1, yaw: this.at.yaw, seed: 0.5 }];
+    for (const h of Object.values(plan.houses))
+      for (const [a, b, lo, hi] of covers(h)) {
+        const [u, v] = placed(h, (a + b) / 2, (lo + hi) / 2),
+          dx = u - coop[0],
+          dz = v - coop[1];
+        plots.push({ x: dx * c + dz * s, z: -dx * s + dz * c, r: Math.hypot(b - a, hi - lo) / 2, w: b - a, d: hi - lo, yaw: this.at.yaw + (h.yaw ?? 0), seed: 0.5 }); // prettier-ignore
+      }
+    return [{ id: `${this.at.id}:hens`, x, y: this.at.y, z, yaw: this.at.yaw, w: 8, d: 8, keeps: [...Array(n).fill('hen'), 'cock'], plots, owner: { name: m.name, id: m.id }, city: this.at.id }]; // prettier-ignore
   }
 }
 const turned = (o, x, z) => {

@@ -14,7 +14,7 @@ export function yarn({ facts, ...o }, call, day) {
   const m = { ...o, ...facts },
     one = l => l[Math.floor(hash(+String(m.id).replace(/\D/g, ''), 3, 2131) * l.length)],
     ago = Math.floor(day) - Math.floor(m.day),
-    when = ago < 1 ? 'tonight' : ago < 3 ? 'the other night' : ago < 24 ? `${ago} days ago` : ago < 96 ? 'earlier this year' : ago < 192 ? 'last winter' : 'years back', // prettier-ignore
+    when = ago < 1 ? 'tonight' : ago < 3 ? 'the other night' : ago < 9 ? 'a few days ago' : ago < 24 ? 'a couple of weeks ago' : ago < 96 ? 'earlier this year' : ago < 192 ? 'last winter' : 'years back', // prettier-ignore
     // where they were: beside some place, or only so far from here
     by = m.place ? `near ${m.place}` : m.far ? (m.far > 350 ? 'a long way down the road' : 'not three hundred steps from this door') : 'out there', // prettier-ignore
     mine = m.by === undefined, // else it was done to them
@@ -55,10 +55,13 @@ export function yarn({ facts, ...o }, call, day) {
         ? one([
             `${they} and I went at it ${when}, about ${FOR[m.why] ?? 'the dice'}. I am still standing, as you see.`, // prettier-ignore
             `Ask ${they} how it was ${when}. No, do not. I hit harder than I meant to.`,
+            `It was ${FOR[m.why] ?? 'the dice'}. It is always something. ${up(when)} I hit ${they}, and felt better for as long as it takes to sit down.`, // prettier-ignore
           ])
         : one([
             `This tooth? ${they}, ${when}. It was about ${FOR[m.why] ?? 'the dice'}. I had it coming, or half of it.`, // prettier-ignore
             `${they} knocked me down in here ${when}. I have not forgotten where I put it.`,
+            `See this ear? It used to sit higher. ${they} did that ${when}, about ${FOR[m.why] ?? 'the dice'}.`,
+            `${they} hits like a mule. I know, because ${when} I was where the mule was looking.`,
           ]);
     case 'quarrel':
       return `${they} and I had words ${when}, about ${FOR[m.why] ?? 'nothing'}. They were mostly the same word.`;

@@ -24,6 +24,7 @@ export const GRID = { W, H, X0, Z0, CELL },
   YEARS = 440, // how long it is watched
   HALF = { road: 2.3, street: 1.45, lane: 0.95, alley: 0.65 }, // no wider than those who go there need
   WIDER = { road: 3.2, street: 2.3, lane: 1.45 }, // once they can no longer pass each other
+  GRAND = 4.6, // half as wide as whoever rules wants to be seen on
   FREE = 0; // metres before the wall in force that nobody may build on: they lean on it, on either side
 const LIFE = { wood: 42, daub: 85, stone: 230 },
   CATCH = { thatch: 0.55, shingle: 0.32, turf: 0.12, slab: 0.06, flat: 0.05 },
@@ -32,7 +33,8 @@ for (let x = -2; x <= 2; x++)
   for (let z = -2; z <= 2; z++)
     if (abs(x) === 2 || abs(z) === 2 ? abs(x) === 1 || abs(z) === 1 : x || z) STEPS.push([x, z, hypot(x, z) * CELL]); // prettier-ignore
 
-const reach = (o, nx, nz) => o.reduce((m, p) => max(m, p[0] * nx + p[1] * nz), -1e9),
+const many = n => (n === 1 ? 'one house' : `${n} houses`),
+  reach = (o, nx, nz) => o.reduce((m, p) => max(m, p[0] * nx + p[1] * nz), -1e9),
   cut = v => round(v * 100) / 100,
   snap = o => o.map(p => p.map(cut)),
   at = (x, z) => {
@@ -242,11 +244,11 @@ export class Growth {
     }
     return made;
   }
-  #open(pts, kind, cells = [], why = null) {
+  #open(pts, kind, cells = [], why = null, half = HALF[kind]) {
     pts = snap(pts);
     const X = pts.map(p => p[0]),
       Z = pts.map(p => p[1]),
-      w = { id: this.ways.length + 1, kind, since: this.year, born: this.year, died: null, pts, long: long(pts), half: HALF[kind], box: [min(...X), max(...X), min(...Z), max(...Z)], why }; // prettier-ignore
+      w = { id: this.ways.length + 1, kind, since: this.year, born: this.year, died: null, pts, long: long(pts), half, box: [min(...X), max(...X), min(...Z), max(...Z)], why }; // prettier-ignore
     this.ways.push(w);
     for (const k of cells) if (k >= 0) this.on[k] ||= w.id;
     let gone = 0;
@@ -332,6 +334,7 @@ export class Growth {
       for (const p of mine) {
         if (p.kind === 'market') l.push({ x: p.x, z: p.z, w: 0.95, r: r * (p.first ? 1 : 0.62) });
         else if (p.kind === 'seat') l.push({ x: p.x, z: p.z, w: 0.72, r: r * 0.6 });
+        else if (p.kind === 'forecourt') l.push({ x: p.x, z: p.z, w: 0.8 + 0.05 * p.level, r: r * 0.45 });
         else if (p.kind === 'cathedral' || p.kind === 'exchange')
           l.push({ x: p.x, z: p.z, w: 0.85, r: r * 0.6 });
         else if (p.kind === 'church' || p.kind === 'guildhall') l.push({ x: p.x, z: p.z, w: 0.5, r: 45 });
@@ -445,8 +448,9 @@ export class Growth {
         [x, z] = spot(g.in[all ? (((n - tries) * 8 + turn) * 7919) % g.in.length : floor(r() * g.in.length)]).map(v => v + CELL * (r() - 0.5)); // prettier-ignore
       if (g.town === 2 && hypot(x - t.first[0], z - t.first[1]) > hypot(x - o[0], z - o[1])) continue;
       if (this.land.wet(x, z) < 4 || this.steep(x, z) > 0.5) continue;
-      const by = this.nearest(x, z, 40),
-        yaw = by ? atan2(by.dx, by.dz) : 6.28 * r();
+      const by = this.nearest(x, z, 40);
+      if (by && by.d < by.w.half + 0.1) continue; // that is a street
+      const yaw = by ? atan2(by.dx, by.dz) : 6.28 * r();
       // now and then a small court is left, because everybody round it would shout
       if (this.#court0(x, z)) continue;
       let l = odd([x, z], yaw, near, { wide: all ? 9 + 3 * r() : 7 + 7 * r(), thin: all ? 4 : 1.3 });
@@ -637,14 +641,14 @@ export class Growth {
       { fx, fz, out, means } = p,
       face = reach(out, fx, fz),
       full = reach(out, -fx, -fz) + face,
-      deep = full < 9 ? full : min(full, 5.4 + 3.6 * r() + 2 * means),
+      deep = full < 9 || p.noble ? full : min(full, 5.4 + 3.6 * r() + 2 * means),
       tx = -fz * p.side,
       tz = fx * p.side;
     let o = out;
     if (full - deep > 0.6 && !p.odd) o = clip(o, -fx, -fz, deep - face);
     const w = reach(o, tx, tz) + reach(o, -tx, -tz),
       room = 7 + 3.5 * means;
-    if (w > room * 1.5 && !p.hut && !p.odd)
+    if (w > room * 1.5 && !p.hut && !p.odd && !p.noble)
       o = clip(o, -tx, -tz, reach(o, -tx, -tz) - (w - room * (1.05 + 0.3 * r())));
     if (o.length < 3 || area(o) < (p.hut || p.odd ? 6 : 13) || narrow(o) < (p.hut ? 2.2 : p.odd ? 1.9 : 2.9))
       return null;
@@ -657,11 +661,12 @@ export class Growth {
       m = middle(o),
       old = this.rings.some(g => g.left !== null && abs(g.L.off(...m)) < 45), // stones for the taking
       q = r() + 0.95 * (means - 0.45) + 0.45 * late + (old ? 0.2 : 0),
-      mat = p.hut || why === 'gap' ? 'wood' : q > 1.2 ? 'stone' : q > 0.42 ? 'daub' : 'wood',
-      roof = p.hut ? (r() < 0.55 ? 'turf' : 'thatch') : r() < (this.towns[p.town].rule ? 0.12 : 0.78) - 0.35 * means ? 'thatch' : mat === 'stone' && r() < 0.5 ? 'slab' : means < 0.25 && r() < 0.4 ? 'turf' : 'shingle'; // prettier-ignore
+      mat = p.noble ? 'stone' : p.hut || why === 'gap' ? 'wood' : q > 1.2 ? 'stone' : q > 0.42 ? 'daub' : 'wood',
+      roof = p.noble ? 'slab' : p.hut ? (r() < 0.55 ? 'turf' : 'thatch') : r() < (this.towns[p.town].rule ? 0.12 : 0.78) - 0.35 * means ? 'thatch' : mat === 'stone' && r() < 0.5 ? 'slab' : means < 0.25 && r() < 0.4 ? 'turf' : 'shingle'; // prettier-ignore
     let floors =
       p.hut || why === 'gap' ? 1 : 1 + (r() < 0.08 + late * (0.1 + 1.1 * v)) + (r() < 0.6 * late * v);
     if (a < 24) floors = min(floors, 2);
+    if (p.noble) floors = 3 + (r() < 0.35);
     return this.#stand({
       plot: p.id,
       town: p.town,
@@ -689,7 +694,7 @@ export class Growth {
       over: 0,
       top: 0,
       up: 0,
-      faced: 0,
+      faced: p.noble ? this.year : 0,
       why,
     });
   }
@@ -999,7 +1004,16 @@ export class Growth {
       if (k >= 0) m[k] = 1;
     }
     for (const p of this.places)
-      if (p.died === null && (one || p.town === t.i)) for (const k of this.#under(p.ground)) m[k] ||= 1;
+      if (p.died === null && (one || p.town === t.i)) {
+        for (const k of this.#under(p.ground)) m[k] ||= 1;
+        // no wall goes over a great building, nor so near that one could jump
+        if (['cathedral', 'seat', 'forecourt'].includes(p.kind))
+          for (let x = -48; x <= 48; x += CELL)
+            for (let z = -48; z <= 48; z += CELL) {
+              const k = at(p.x + x, p.z + z);
+              if (k >= 0 && hypot(x, z) < 48 && this.wet[k] > 5) m[k] ||= 1;
+            }
+      }
     for (let k = 0; k < m.length; k++) if (old.length && old.some(g => within(g.line, ...spot(k)))) m[k] = 2;
     const from = (one ? this.towns : [t]).flatMap(t => {
         const l = [];
@@ -1074,7 +1088,13 @@ export class Growth {
       const shared = old.some(o => abs(o.L.off(...s.mid)) < 3);
       if (!shared) gone += this.#clear(s, 'wall');
       for (const p of this.places)
-        if (p.died === null && !p.out && !apart(p.ground, s, 0.3)) this.#end(p, 'wall');
+        if (
+          p.died === null &&
+          p.kind !== 'cathedral' &&
+          (!p.out || p.kind === 'forecourt') &&
+          !apart(p.ground, s, 0.3)
+        )
+          this.#end(p, 'wall');
       this.free.add(s);
     }
     // the steps on its inside: that ground stays free, and a path leads to it
@@ -1579,6 +1599,164 @@ export class Growth {
       }
     }
   }
+  // ------------------------------------------------------------------ whoever rules shows it
+  // As the city gets rich, the ground round the castle is worth more as something to be looked at than as anybody's house. First a paved court before it,
+  // then a straight street to the market, another to the great church, wings and towers round the court, and those who want to be near it build along the
+  // way. Whatever is there is bought and pulled down. A fire does that for nothing, and then it goes quickly.
+  #grand(t) {
+    const s = this.place('seat', t.i),
+      { year, union } = this;
+    if (!s || (union !== null && t.i !== this.ruler)) return;
+    const n = union !== null ? this.towns[0].homes + this.towns[1].homes : t.homes,
+      o = (t.pomp ??= { last: s.born + 22, to: [], ways: [] }),
+      c = this.place('forecourt', t.i),
+      ash =
+        t.ash && year - t.ash.year < 5 && hypot(t.ash.at[0] - s.x, t.ash.at[1] - s.z) < 200 ? t.ash : null,
+      less = ash ? 0.4 : 1,
+      who = `${t.now.title} ${t.now.name}`,
+      after = ash ? `Where the fire was, nobody is asked. ` : '';
+    this.#fronts(t, n, c, ash);
+    if (year - o.last < (ash ? 2 : 10)) return;
+    const pay = (homes, coin) => n >= homes && t.coin >= coin * less + 25 && ((t.coin -= coin * less), (o.last = year), true); // prettier-ignore
+    if (!c) {
+      if (n < 230 || t.coin < 60) return;
+      const q = this.#forecourt(t, s);
+      if (q && pay(0, 35)) this.tell('grand', [q.x, q.z], `${after}${who} has the ground before the castle paved${q.gone ? `. ${many(q.gone)} stood on it` : ''}. Nobody may leave a cart there`, { town: t.i, place: q.id }); // prettier-ignore
+      o.last = year;
+      return;
+    }
+    const main = this.places.filter(p => p.died === null && p.kind === 'market' && (p.town === t.i || union !== null)).sort((a, b) => hypot(a.x - c.x, a.z - c.z) - hypot(b.x - c.x, b.z - c.z)), // prettier-ignore
+      church = this.place('cathedral') ?? this.place('church', t.i),
+      gate = this.rings.filter(g => g.left === null && g.done <= year && within(g.line, c.x, c.z)).flatMap(g => g.L.gates.filter(q => !g.gates[q.i]?.small)).sort((a, b) => hypot(a.x - c.x, a.z - c.z) - hypot(b.x - c.x, b.z - c.z))[0]; // prettier-ignore
+    for (const [to, homes, coin, name] of [
+      [main[0], 380, 45, 'the market'],
+      [church, 900, 70, church?.kind === 'cathedral' ? 'the cathedral' : 'the church'],
+      [gate, 1700, 90, 'the gate'],
+      [main[1], 3600, 120, 'the other market'],
+    ]) {
+      if (!to || n < homes || o.to.includes(name) || t.coin < coin * less + 25) continue;
+      o.to.push(name);
+      const ways = this.#avenue(
+        [c.x + sin(c.yaw) * (c.deep / 2 - 1), c.z + cos(c.yaw) * (c.deep / 2 - 1)],
+        to,
+      );
+      if (!ways.length) continue;
+      pay(0, coin);
+      o.ways.push(...ways);
+      const gone = ways.reduce((m, w) => m + w.gone, 0);
+      this.tell('grand', along(ways[0].pts, ways[0].long / 2).slice(0, 2), `${after}${who} wants to see ${name} from the castle. A wide street is laid there, of cut stone${gone ? `, and ${many(gone)} make way for it` : ''}`, { town: t.i }); // prettier-ignore
+      return;
+    }
+    const next = c.level + 1;
+    if (next < 4 && pay(...[0, 0, [750, 110], [2400, 260]][next])) {
+      const q = this.#turn(c, { level: next });
+      this.tell('grand', [q.x, q.z], next === 2
+        ? `${who} has long wings built on both sides of the court, in cut stone, three floors high. Whoever wants something waits in one of them`
+        : `Towers with gilded heads go up round the court of the castle. ${who} says it is for the glory of the city, and the city pays`, { town: t.i, place: q.id }); // prettier-ignore
+    }
+  }
+  // The largest court that fits before the castle.
+  #forecourt(t, s) {
+    for (const deep of [36, 30, 24, 18])
+      for (const wide of [s.wide + 14, s.wide + 4, s.wide - 6]) {
+        const d = s.deep / 2 + deep / 2 - 0.5,
+          o = { x: s.x + sin(s.yaw) * d, z: s.z + cos(s.yaw) * d, yaw: s.yaw, wide, deep },
+          out = ringed(turned(o, 0)),
+          tight = ringed(turned(o, -1.5));
+        if ([...this.free.at(...out.mid, out.R)].some(f => !f.way && f !== s.ground && !apart(f, tight, 0.3))) continue; // prettier-ignore
+        const gone = [...this.lots.at(...out.mid, out.R)].filter(p => !apart(p.out, out, 0.05));
+        return this.#found('forecourt', { ...o, town: t.i, level: 1, out: out.map(p => [...p]) }, out, gone);
+      }
+    return null;
+  }
+  // Wide and as straight as the ground lets it be. Houses and small workshops are for sale; great buildings are gone round.
+  #avenue(from, to) {
+    const cells = this.#way(from, new Set([at(to.x, to.z)]), { old: 0.85, through: 0.7, grain: false, band: (k, c) => (this.built[k] > 2 ? c + 9 : c) }), // prettier-ignore
+      made = [];
+    if (!cells || cells.length < 3) return made;
+    const sold = p => (p.rank !== undefined && p.rank < 2) || p.kind === 'well',
+      path = cells.map(spot),
+      hits = (a, b) => {
+        const s = ringed(strip(a, b, GRAND));
+        return [...this.free.at(...s.mid, s.R)].filter(f => f.place && !f.place.out && f.place !== to && !apart(f, s, 0.2)).map(f => f.place); // prettier-ignore
+      },
+      clear = (a, b) => hits(a, b).every(sold);
+    path[0] = from;
+    // from one corner as far as one sees, and then on from there
+    const l = [path[0]];
+    for (let i = 0; i < path.length - 1;) {
+      let k = min(path.length - 1, i + 22);
+      while (k > i + 1 && !clear(path[i], path[k])) k--;
+      l.push(path[(i = k)]);
+    }
+    for (let i = 1; i < l.length; i++) {
+      const m = max(1, round(hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]) / 20)),
+        pts = Array.from({ length: m + 1 }, (_, k) => [0, 1].map(c => lerp(l[i - 1][c], l[i][c], k / m)));
+      if (pts.some(p => this.land.wet(...p) < 6) || !clear(l[i - 1], l[i])) continue;
+      for (const p of hits(l[i - 1], l[i])) this.#end(p, 'grand');
+      const all = pts.flatMap((p, k) => (k ? [0.25, 0.5, 0.75, 1].map(t => at(lerp(pts[k - 1][0], p[0], t), lerp(pts[k - 1][1], p[1], t))) : [at(...p)])); // prettier-ignore
+      made.push(this.#open(pts, 'road', all, 'grand', GRAND));
+    }
+    return made;
+  }
+  // Those who can pay for being seen there: some neighbours are bought out, and one great house of stone stands in their place.
+  #fronts(t, n, c, ash) {
+    const o = t.pomp,
+      r = this.r;
+    if (!c || n < 300) return;
+    let done = 0;
+    for (let i = 0; i < (ash ? 24 : 6 + n / 250) && done < (ash ? 4 : 1 + n / 1300); i++) {
+      let x, z, fx, fz;
+      if (o.ways.length && r() < 0.8) {
+        const w = o.ways[floor(r() * o.ways.length)],
+          s = r() * w.long,
+          k = r() < 0.5 ? 1 : -1;
+        if (w.died !== null) continue;
+        const [X, Z, dx, dz] = along(w.pts, s);
+        [fx, fz] = [dz * k, -dx * k];
+        [x, z] = [X - fx * (w.half + 0.25), Z - fz * (w.half + 0.25)];
+      } else {
+        // at the sides of the court
+        const k = r() < 0.5 ? 1 : -1,
+          v = (r() - 0.5) * (c.deep - 10),
+          u = c.wide / 2 + 0.4;
+        [fx, fz] = [-k * cos(c.yaw), k * sin(c.yaw)];
+        [x, z] = [c.x + sin(c.yaw) * v - fx * u, c.z + cos(c.yaw) * v - fz * u];
+      }
+      const wide = 10.5 + 5 * r(),
+        deep = 9.5 + 3.5 * r(),
+        out = ringed(
+          turned({ x: x - fx * (deep / 2), z: z - fz * (deep / 2), yaw: atan2(fx, fz), wide, deep }, 0),
+        );
+      if (out.area < 0) out.reverse();
+      const near = [...this.lots.at(...out.mid, out.R)].filter(p => !apart(p.out, out, 0.3));
+      if (near.some(p => p.noble)) continue;
+      // what stands there well enough already gets another front and another floor
+      const good = near.find(p => area(p.out) > 45 && p.fx * fx + p.fz * fz > 0.8);
+      if (good && r() < 0.6 && this.live.get(good.id)?.h?.state === 'stands') {
+        Object.assign(good, { noble: true, odd: false, hut: false });
+        this.#better(good, this.live.get(good.id).h, 0.88 + 0.12 * r());
+        done++;
+        continue;
+      }
+      if (near.length > 9) continue;
+      for (const p of near) this.lots.del(p);
+      const l = this.#piece({ x, z, fx, fz }, wide, deep);
+      if (!l || area(l) < 66 || narrow(l) < 6.5) {
+        for (const p of near) this.lots.add(p);
+        continue;
+      }
+      const gone = near.filter(p => !apart(p.out, l, 0.02));
+      for (const p of near) (this.lots.add(p), gone.includes(p) && this.#leave(p, 'noble'));
+      const p = this.#plot(t, l, { fx, fz, way: 'street' }, 0.88 + 0.12 * r());
+      p.noble = true;
+      if (!this.#build(p, 'noble')) continue;
+      this.#own(p);
+      done++;
+      o.houses = (o.houses ?? 0) + 1;
+      if (o.houses === 1 || o.houses % 25 === 0) this.tell('noble', p.mid, `${gone.length > 1 ? `Somebody with money buys ${gone.length} houses, pulls them down and builds one` : 'Somebody with money builds a great house'}, to be near the castle${o.houses > 1 ? `. There are ${o.houses} such houses now` : ''}`, { town: t.i }); // prettier-ignore
+    }
+  }
   // ------------------------------------------------------------------ what goes wrong
   burn(p, limit = 70) {
     const r = this.r,
@@ -1612,6 +1790,7 @@ export class Growth {
         m = [...hit][0].mid;
       if (hit.size > 14) {
         this.tell('fire', m, `Fire in ${place}: ${hit.size} houses are gone${t.rule ? '' : hit.size > 24 ? ', and there is to be no more straw on the roofs' : ''}`, { town: t.i }); // prettier-ignore
+        t.ash = { at: m, year };
         if (hit.size > 24) t.rule = true;
       }
     }
@@ -1857,6 +2036,7 @@ export class Growth {
       this.#preacher(t);
       this.#powers(t);
       this.#court(t);
+      this.#grand(t);
       this.#trouble(t);
       if (!one || t.i === this.ruler) this.#wall(t);
     }

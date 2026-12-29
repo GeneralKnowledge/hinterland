@@ -14,12 +14,18 @@ import { minster } from 'hinterland/js/monuments.js';
 import { lineage, ages } from 'base/ages.js';
 import { raise } from 'hinterland/js/raise.js';
 import { GREAT } from 'hinterland/js/greats.js';
+import { monument } from 'base/statues.js';
+import { flowers } from 'base/homely.js';
+import { windowOf } from 'base/homes.js';
+import { beside } from 'base/townplan.js';
 import { chance } from 'hinterland/js/palace.js';
 
-const { PI, floor, round, min, max, cos, sin, sqrt } = Math,
+const { PI, floor, round, min, max, cos, sin, sqrt, hypot } = Math,
   no = { solid: false },
   cut = { mat: OLD, course: 0.45 },
   boards = { mat: WOOD },
+  GILT = { mat: 10 + 14, ...no },
+  LEAF = { mat: 10 + 2, ...no, caps: 1 },
   SIGN = { smith: 'hammer', baker: 'loaf', weaver: 'shears', ale: 'ale', healer: 'jug', joiner: 'key' };
 
 class Yard {
@@ -381,9 +387,111 @@ const MEET = {
     // as every family that has had it by then left it
     const { past } = Y,
       folk = ages(past.seed, past.towns[p.town].id, max(1, p.year ?? past.years));
+    // no more moss on the roof once there are wings beside it
+    const rich = past.places.some(q => q.kind === 'forecourt' && q.town === p.town && q.level > 1 && q.born < (p.year ?? past.years)); // prettier-ignore
     Y.at(0, 0, 0, b =>
-      GREAT.seat(b, p, { folk, q: chance(p), dry: false, flag: [3, 4][p.town], sign: [2, 4][p.town] }),
+      GREAT.seat(b, p, {
+        folk,
+        q: chance(p),
+        dry: false,
+        flag: [3, 4][p.town],
+        sign: [2, 4][p.town],
+        roof: rich ? OLD : undefined,
+      }),
     );
+  },
+  // The court before the castle: 1 paved, with gate posts and whoever built it in stone; 2 long wings to both sides; 3 towers with gilded heads.
+  forecourt(Y, { wide: W, deep: D, level }) {
+    const { p, past } = Y,
+      year = p.year ?? p.born + 6,
+      ways = past.ways.filter(w => w.born <= year && (w.died === null || w.died > year) && w.why !== 'grand' && hypot(w.pts[0][0] - p.x, w.pts[0][1] - p.z) < 400), // prettier-ignore
+      // a lane that was there before still goes through
+      way = (x, z, r) => {
+        const X = p.x + x * Y.c + z * Y.s,
+          Z = p.z - x * Y.s + z * Y.c;
+        return ways.some(w => beside(w.pts, X, Z)[0] < w.half + r);
+      },
+      flag = [3, 4][p.town] ?? 3,
+      tower = (x, z, R, H) =>
+        Y.at(x, z, 0, (b, f) => {
+          b.round([0, -2.5, 0], [0, H, 0], R * 1.06, R, { ...cut, seed: 0.4, caps: 0 }, 14);
+          for (const y of [H * 0.36, H * 0.7, H]) b.round([0, y, 0], [0, y + 0.4, 0], R * 1.14, R * 1.14, { ...cut, ...no }, 14); // prettier-ignore
+          let r = R * 1.02,
+            y = H + 0.4;
+          for (const [k, h] of [[0.93, 0.32], [0.78, 0.3], [0.52, 0.26], [0.12, 0.22]]) (b.round([0, y, 0], [0, y + h * R, 0], r, R * k, { ...GILT, caps: 0 }, 14), (y += h * R), (r = R * k)); // prettier-ignore
+          b.round([0, y - 0.1, 0], [0, y + 2.4, 0], 0.12, 0.06, GILT, 6);
+          b.round([0, y + 0.7, 0], [0, y + 1.3, 0], 0.34, 0.34, GILT, 8);
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * 2 * PI;
+            f.block(sin(a) * R * 1.0, H * 0.76, cos(a) * R * 1.0, 0.6, H * 0.15, 0.2, { ...windowOf(0.71, 1, i / 6), ...no, yaw: a }); // prettier-ignore
+          }
+        });
+    // posts of the gate, open to the wide street, and a low wall to either side of it
+    for (const e of [-1, 1]) {
+      Y.at(e * 5.6, D / 2 - 0.8, 0, (b, f) => {
+        b.block(0, -1.5, 0, 1.5, 6.1, 1.5, { ...cut, seed: 0.4 });
+        b.block(0, 4.6, 0, 1.9, 0.35, 1.9, { ...cut, ...no });
+        b.round([0, 4.95, 0], [0, 5.3, 0], 0.3, 0.55, level > 2 ? GILT : { ...cut, ...no }, 8);
+        b.round([0, 5.3, 0], [0, 5.9, 0], 0.55, 0.25, level > 2 ? GILT : { ...cut, ...no }, 8);
+        f.block(0, 1.7, 0.78, 0.9, 2.5, 0.06, { mat: 10 + flag, glyph: 3, ...no });
+      });
+      const l = W / 2 - 6.4,
+        n = max(1, round(l / 3.2));
+      for (let i = 0; i < n; i++) {
+        const x = e * (6.4 + ((i + 0.5) * l) / n);
+        if (way(x, D / 2 - 0.8, 1.6)) continue;
+        Y.at(x, D / 2 - 0.8, 0, b => {
+          b.block(0, -1.4, 0, l / n + 0.03, 2.3, 0.5, { ...cut, seed: 0.42 });
+          b.block(0, 0.9, 0, l / n + 0.03, 0.16, 0.66, { ...cut, ...no });
+        });
+      }
+    }
+    // the one who had it laid, or by and by a fountain
+    if (level > 2) Y.at(0, 0, 0, b => fountain(b, 5));
+    else Y.at(0, 0, PI, b => monument(b, { k: Y.q(5) }, { s: 1.5, plinth: 2.2 }));
+    // beds with a kerb, and trees cut to a point, all of one size
+    for (const x of [-1, 1])
+      for (const z of [-1, 1]) {
+        const u = x * (level > 1 ? W * 0.21 : W * 0.29),
+          v = z * D * 0.23,
+          [w, d] = [W * 0.17, D * 0.24];
+        if ([[0, 0], [-1, -1], [1, 1], [-1, 1], [1, -1]].some(([a, b]) => way(u + (a * w) / 2, v + (b * d) / 2, 0.8))) continue; // prettier-ignore
+        Y.at(u, v, 0, (b, f) => {
+          for (const e of [-1, 1]) {
+            b.block((e * w) / 2, -0.7, 0, 0.3, 1.05, d + 0.3, { ...cut, seed: 0.5 });
+            b.block(0, -0.7, (e * d) / 2, w, 1.05, 0.3, { ...cut, seed: 0.5 });
+          }
+          b.block(0, -0.7, 0, w, 0.92, d, { mat: EARTH, ...no });
+          for (const [a, c] of [
+            [-1, -1],
+            [1, -1],
+            [-1, 1],
+            [1, 1],
+          ]) {
+            const [X, Z] = [a * (w / 2 - 0.9), c * (d / 2 - 0.9)];
+            b.block(X, 0.2, Z, 0.16, 0.6, 0.16, { mat: WOOD, ...no });
+            b.round([X, 0.6, Z], [X, 1.0, Z], 0.45, 0.72, LEAF, 8);
+            b.round([X, 1.0, Z], [X, 3.3, Z], 0.72, 0.06, LEAF, 8);
+          }
+          const n = round(w * 1.2);
+          for (let i = 0; i < n; i++) flowers(put(f, ((i + 0.5) / n - 0.5) * (w - 2.4), 0.2, 0.9 * (Y.q(30 + i) - 0.5)), Y.q(50 + i)); // prettier-ignore
+        });
+      }
+    if (level < 2) return;
+    // the wings, in pieces, with a passage where a lane was
+    const o = { mat: 'stone', means: 1, floors: 3, roof: 'slab', look: 0.62, faced: 0 },
+      n = max(2, round((D - 3) / 9)),
+      L = (D - 3) / n;
+    for (const e of [-1, 1])
+      for (let i = 0; i < n; i++) {
+        const z = -D / 2 + 1 + (i + 0.5) * L,
+          x = e * (W / 2 - 3);
+        if ([-0.5, -0.25, 0, 0.25, 0.5].some(k => way(x, z + k * L, 2.6))) continue;
+        Y.house(x, z, (-e * PI) / 2, L - 0.02, 5.4, o);
+      }
+    if (level < 3) return;
+    for (const e of [-1, 1])
+      for (const [z, R, H] of [[D / 2 - 2.6, 3, 17], [-D / 2 + 1.5, 2.6, 21]]) if (!way(e * (W / 2 - 2.6), z, R)) tower(e * (W / 2 - 2.6), z, R, H); // prettier-ignore
   },
   castle: (Y, p) => MEET.seat(Y, p),
   exchange(Y, { wide: W, deep: D }) {
@@ -414,4 +522,4 @@ export function build(p, past) {
   else (MEET[p.kind] ?? MEET.well)(Y, p);
   return Y;
 }
-export const isBig = p => !!(p.rank > 1 || ['seat', 'castle', 'church', 'cathedral', 'exchange', 'stage', 'guildhall'].includes(p.kind)); // prettier-ignore
+export const isBig = p => !!(p.rank > 1 || ['seat', 'castle', 'church', 'cathedral', 'exchange', 'stage', 'guildhall', 'forecourt'].includes(p.kind)); // prettier-ignore

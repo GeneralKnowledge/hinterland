@@ -82,7 +82,7 @@ const doorway = (b, z, w, h, y = 0) => {
 
 export const GREAT = {
   // It is as old as the city, and every family that lived in it has added to it (base/ages.js).
-  seat(b, p, { q, dry, flag, sign, folk }) {
+  seat(b, p, { q, dry, flag, sign, folk, roof }) {
     const { wide } = p,
       first = ageAt(folk, 40),
       last = folk.at(-1),
@@ -148,7 +148,7 @@ export const GREAT = {
         lain = MASONRY[`old${first.stone}`],
         hewn = MASONRY[`cut${then.stone}`],
         zf = back + D * 0.91; // the front wall of the hall
-      hall(b, x, back + D / 2, W1, D * 0.82, H, { seed: q(5), rise: 0.75, along: 'x', ribs: 5, course: lain.course * 0.7, glyph: lain.glyph }); // prettier-ignore
+      hall(b, x, back + D / 2, W1, D * 0.82, H, { seed: q(5), rise: 0.75, along: 'x', ribs: 5, course: lain.course * 0.7, glyph: lain.glyph, roof }); // prettier-ignore
       if (last !== first && last.hides > 0.4) {
         // a front in the stone of those who live here now. It leaves out every window, and stops where the money did
         const r = dice(1),
@@ -185,7 +185,7 @@ export const GREAT = {
       banner(X, top * 0.4, zt + t * 0.51, 1.8, top * 0.26);
       b.ring(X, top + 6.4, zt, 5, 0.9, 0.9, { mat: OLD, gap: 0.16, n: 36, solid: false });
       if (wing) hall(b, wing.x, back + D * 0.35, wing.side, wing.d, wing.h, { seed: q(9), mat: q(10) < 0.5 ? DAUB : OLD, rise: 0.6, roof: q(11) < 0.5 ? WOOD : THATCH, along: 'z' }); // prettier-ignore
-      hall(b, x + e * W1 * 0.18, front - 1.6, 6, 3.4, 4.4, { seed: q(12), rise: 0.55, along: 'z' }); // the porch
+      hall(b, x + e * W1 * 0.18, front - 1.6, 6, 3.4, 4.4, { seed: q(12), rise: 0.55, along: 'z', roof }); // the porch
       doorway(put(b, x + e * W1 * 0.18, 0, 0), front + 0.1, 2.6, 3.4);
       b.block(x - e * W1 * 0.3, H, back + D * 0.3, 1.6, H * 0.9, 1.6, { mat: STONE, ...no });
       p.tall = top + 12;

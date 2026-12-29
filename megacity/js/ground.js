@@ -21,7 +21,19 @@ export function* paint(past) {
   const N = HIGH * LOW,
     edge = new Uint8Array(N * 2),
     year = new Uint8Array(N * 2).fill(NEVER),
+    grand = new Uint8Array(N * 2), // what whoever rules had laid in cut stone: how far inside its edge, and since when
+    dress = (x, z, e, y) => {
+      const u = floor((x + EAST) / K),
+        v = floor((z + SOUTH) / K),
+        k = (v * HIGH + u) * 2,
+        c = round(min(1, max(0, 0.5 + e / WIDE)) * 255);
+      if (u < 0 || v < 0 || u >= HIGH || v >= LOW) return;
+      const t = stamp(y + 2);
+      if (c > 134 && grand[k] > 134) ((grand[k] = max(c, grand[k])), (grand[k + 1] = min(t, grand[k + 1])));
+      else if (c > grand[k]) ((grand[k] = c), (grand[k + 1] = t));
+    },
     px = (x, z, ch, e, y) => {
+      if (ch === 2) return dress(x, z, e, y);
       const u = floor((x + EAST) / K),
         v = floor((z + SOUTH) / K);
       if (u < 0 || v < 0 || u >= HIGH || v >= LOW) return;
@@ -68,6 +80,19 @@ export function* paint(past) {
     return rich.length < need ? null : max(w.born, l[5], rich[floor(need) - 1]) + { road: 25, street: 30, lane: 40 }[w.kind]; // prettier-ignore
   };
   let n = 0;
+  for (const w of past.ways) if (w.why === 'grand') line(w.pts, w.half + 0.4, 2, w.born);
+  for (const p of past.places) {
+    if (p.kind === 'forecourt') {
+      piece(p.out, 2, 0.4, p.born);
+      for (const s of past.places)
+        if (s.kind === 'seat' && s.town === p.town) piece(s.ground, 2, 1.5, p.born);
+    }
+    if (p.kind === 'cathedral' || p.kind === 'exchange') piece(p.ground, 2, 4, p.born + 12);
+    // a market gets the same stones when the wide street arrives there
+    if (p.kind !== 'market') continue;
+    const y = min(...past.ways.filter(w => w.why === 'grand' && beside(w.pts, p.x, p.z)[0] < p.R + 8).map(w => w.born)); // prettier-ignore
+    if (y < 1e9) piece(p.out, 2, 0.3, max(y, p.born));
+  }
   for (const w of past.ways) {
     if (w.kind !== 'alley')
       line(w.pts, w.half + { road: 0.25, street: 0.15, lane: -0.3 }[w.kind], 0, paved(w));
@@ -162,6 +187,7 @@ export function* paint(past) {
   return {
     tPave: { value: tex(edge, HIGH, LOW, THREE.RGFormat, THREE.LinearFilter) },
     tSince: { value: tex(year, HIGH, LOW, THREE.RGFormat, THREE.NearestFilter) },
+    tGrand: { value: tex(grand, HIGH, LOW, THREE.RGFormat, THREE.LinearFilter) },
     tField: { value: tex(field, FW, FH, THREE.RGBAFormat, THREE.NearestFilter) },
     tHedge: { value: tex(hedge, FW, FH, THREE.RedFormat, THREE.LinearFilter) },
     tTown: { value: tex(town, FW, FH, THREE.RedFormat, THREE.NearestFilter) },
@@ -180,7 +206,7 @@ const change = (s, ...p) => {
 };
 // Stones as in Hinterland's streets (hinterland/js/shade.js); fields before there were streets.
 const PAVED = /* glsl */ `
-uniform sampler2D tPave,tSince,tField,tHedge,tTown,tTread;uniform float uYearNow;uniform vec4 uTread;uniform float uWorn;
+uniform sampler2D tPave,tSince,tField,tHedge,tTown,tTread,tGrand;uniform float uYearNow;uniform vec4 uTread;uniform float uWorn;
 float pave(vec2 rel,float d,inout vec3 alb,inout vec2 bump,inout float cover,inout float pool){
   vec2 q=rel+uCam.xz,at=q/vec2(${(2 * EAST).toFixed(1)},${(2 * SOUTH).toFixed(1)})+.5;if(any(lessThan(at,vec2(.001)))||any(greaterThan(at,vec2(.999))))return 0.;
   vec2 w=uCamMod+rel;vec4 b=texture2D(tN,w/4.),f=texture2D(tN,w*.75),g=texture2D(tN,w/32.);float near=1.-smoothstep(22.,80.,d);
@@ -193,12 +219,19 @@ float pave(vec2 rel,float d,inout vec3 alb,inout vec2 bump,inout float cover,ino
     float across=dot(q,vec2(-sin(a),cos(a))),h=F.g,row=1.-smoothstep(40.,170.,d),ridge=.5+.5*sin(across*(h<.3?5.2:3.1)+b.x*1.4),strip=floor(across/9.+h*7.);h=fract(h+.37*hash12(vec2(strip,floor(F.g*255.))));
     vec3 e=vec3(.098,.070,.044)*(.75+.5*f.x),crop=h<.34?vec3(.300,.225,.080):h<.60?vec3(.085,.130,.034):h<.80?vec3(.180,.170,.058):e*1.15;crop*=.78+.44*b.x;
     vec3 c=mix(crop,mix(e,crop,smoothstep(.2,.65,ridge+(f.x-.5)*.5)),row*.8);alb=mix(alb,c,in1*mix(.9,.6,smoothstep(150.,900.,d)));cover*=1.-in1*.85;bump=mix(bump,bump+vec2(-sin(a),cos(a))*cos(across*3.1+b.x*1.4)*.35*row,in1);}
-  if(m.x+m.y<.02&&trod<.02)return 0.;
+  // cut stone, laid in rows by whoever rules: no earth comes through, and it is swept
+  vec2 G=texture2D(tGrand,at).xy;float reg=G.y*510.<=uYearNow&&G.x>0.?smoothstep(.0,.06,G.x-.5+(f.x-.5)*.02):0.;
+  if(reg>0.){vec2 r=mat2(.6,.8,-.8,.6)*w;float R=floor(r.y/.8),A=r.x/1.2+.5*mod(R,2.),H=hash12(vec2(R,floor(A)));vec2 uv=vec2(fract(A),fract(r.y/.8)),e=min(uv,1.-uv)*vec2(1.2,.8);
+    float J=smoothstep(.006,.022+d*.0012,min(e.x,e.y)),kerb=1.-smoothstep(.0,.05,abs(G.x-.555));
+    vec3 c=mix(vec3(.30,.285,.255),vec3(.40,.375,.330),H)*(.80+.30*f.x)*(.86+.28*b.x)*.62;c=mix(c,c*1.18,kerb);c*=mix(.62,1.,mix(1.,J,near));
+    alb=mix(alb,c,reg);cover*=1.-reg;bump=mix(bump,((f.zw-.5)*.35+(vec2(H,fract(H*57.))-.5)*.05)*near,reg);if(reg>.98)return 1.;}
+  if(m.x+m.y<.02&&trod<.02)return reg;
   // trodden earth: paler and dusty at the sides, dark and beaten where most go, and there the rain stands in it
   float mud=smoothstep(.25,.75,trod+(b.x-.5)*.3),edge0=(m.x-.5)*8.+(b.z-.5)*.7+(f.w-.5)*.3;
   vec3 earth=mix(vec3(.150,.112,.074),vec3(.086,.060,.040),mud)*(.55+.9*f.x)*(.75+.5*b.x);alb=mix(alb,earth,bare*.96);cover*=1.-bare*.92;bump=mix(bump,(f.zw-.5)*1.1*near+(b.zw-.5)*.9,bare);
   if(edge0<.3&&near>0.){float low=g.y*.38+texture2D(tN,w/5.3).x*.62+(b.y-.5)*.12,p=smoothstep(.655,.68,low+.03*mud)*bare*smoothstep(.22,.42,trod)*near;
     alb*=1.-.45*smoothstep(.57,.66,low+.03*mud)*bare*near;alb=mix(alb,vec3(.030,.026,.020),p);bump*=1.-p*.985;pool=p*smoothstep(.3,-.1,edge0);}
+  if(reg>0.)return max(reg,bare);
   if(edge0<-.2)return bare;
   q=w+(g.zw-.5)*3.+(b.zw-.5)*.30;q=mat2(.82,.57,-.57,.82)*q;
   float row=floor(q.y/.62),a=q.x/(1.05+.5*hash12(vec2(row,3.)))+hash12(vec2(row,7.)),h=hash12(vec2(row,floor(a))),h2=fract(h*57.3);

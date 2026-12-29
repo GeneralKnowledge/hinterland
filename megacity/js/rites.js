@@ -74,11 +74,11 @@ class Squares {
     for (const p of past.around((x0 + x1) / 2, (z0 + z1) / 2, hypot(x1 - x0, z1 - z0) / 2 + 20, year))
       for (const h of past.on(p, year)) shut(h.out, h.mid, 14);
     for (const p of past.places)
-      if (alive(p, year) && p.kind !== 'market' && p.kind !== 'well') shut(p.ground, p.mid, p.R + 6);
-    for (const p of past.places) if (alive(p, year) && p.kind === 'market') this.box(p.mid, p.R, k => p.out && a[k] > 0 && within(p.out, ...this.spot(k)) && (a[k] = 1)); // prettier-ignore
+      if (alive(p, year) && !p.out && p.kind !== 'well') shut(p.ground, p.mid, p.R + 6);
+    for (const p of past.places) if (alive(p, year) && p.out) this.box(p.mid, p.R, k => a[k] > 0 && within(p.out, ...this.spot(k)) && (a[k] = 1)); // prettier-ignore
     // what stands on a market: the cross, and the stalls
     for (const p of past.places) {
-      if (p.kind !== 'market' || !alive(p, year) || p.x < x0 - 30 || p.z < z0 - 30 || p.x > x1 + 30 || p.z > z1 + 30) continue; // prettier-ignore
+      if (!p.out || !alive(p, year) || p.x < x0 - 30 || p.z < z0 - 30 || p.x > x1 + 30 || p.z > z1 + 30) continue; // prettier-ignore
       for (const q of build({ ...p, year }, past).parts) {
         const [c, s] = [cos(p.yaw), sin(p.yaw)],
           X = p.x + q.x * c + q.z * s,

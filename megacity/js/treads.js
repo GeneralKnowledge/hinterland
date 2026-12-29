@@ -97,10 +97,8 @@ export class Treads {
       yield;
     }
     let n = 0;
-    for (const p of places)
-      if (p.kind === 'market' && p.out) this.#fill(p.out, k => cost[k] && (cost[k] = 11));
-    for (const p of places)
-      if (p.kind !== 'market' && p.kind !== 'well') this.#fill(p.ground, k => (cost[k] = 0));
+    for (const p of places) if (p.out) this.#fill(p.out, k => cost[k] && (cost[k] = 11));
+    for (const p of places) if (!p.out && p.kind !== 'well') this.#fill(p.ground, k => (cost[k] = 0));
     for (const h of houses) {
       this.#fill(h.out, k => (cost[k] = 0));
       if (++n % 150 === 0) yield;

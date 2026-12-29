@@ -58,8 +58,9 @@ export class Places {
   // Which state of it is wanted: being built from such a year on, or as it was left by then.
   #state(o, y) {
     if (!o.works?.length) return 'whole';
-    const w = busy(o.works, y);
-    return w ? `w${w.from}` : `s${o.works.findLast(w => w.to <= y)?.to ?? 0}`;
+    const w = busy(o.works, y),
+      rich = o.p.kind === 'seat' && this.past.places.some(q => q.kind === 'forecourt' && q.town === o.p.town && q.level > 1 && q.born < y) ? 'r' : ''; // prettier-ignore
+    return w ? `w${w.from}` : `${rich}s${o.works.findLast(w => w.to <= y)?.to ?? 0}`;
   }
   set(year) {
     const y = floor(year);

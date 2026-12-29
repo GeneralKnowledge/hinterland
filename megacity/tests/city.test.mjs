@@ -11,6 +11,7 @@ const { default: WORLD } = await import('../worlds/2.js'),
   { within } = await import('../js/edge.js'),
   { Near, ringed, strip, sides, apart, inside } = await import('../../hinterland/js/fabric.js'),
   { USES } = await import('../../hinterland/js/infill.js'),
+  { beside } = await import('../../base/townplan.js'),
   { Treads } = await import('../js/treads.js'),
   { clutter } = await import('../js/clutter.js'),
   { Mason } = await import('../../base/blocks.js'),
@@ -100,7 +101,7 @@ test('whoever is carried through the city goes round the houses, through gates a
         if (i) assert.ok(Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) < 6, `${r.year}: a jump`);
         for (const q of past.around(...p, 20, r.year)) for (const h of past.on(q, r.year)) assert.ok(!within(h.out, ...p), `${r.year}: through a house`); // prettier-ignore
       });
-    assert.ok(c.halt > 30 && c.long < 900);
+    assert.ok(c.halt > (r.kind === 'martyr' ? 15 : 30) && c.long < 900);
   }
   assert.ok(n > 5);
 });
@@ -147,6 +148,7 @@ test('behind the old walls it is packed, nothing stands in anything else, and ev
     const l = past.houses.filter(h => alive(h, y)),
       near = new Near(l.map(h => Object.assign(ringed(h.out.slice()), { h }))),
       ways = new Near(past.ways.filter(w => alive(w, y)).flatMap(w => w.pts.slice(1).map((q, i) => ringed(strip(w.pts[i], q, w.half, 0.5))))); // prettier-ignore
+    const courts = past.places.filter(p => alive(p, y) && p.kind === 'forecourt').map(p => ringed(p.out.slice())); // prettier-ignore
     let doors = 0,
       lost = 0,
       lap = 0;
@@ -160,7 +162,7 @@ test('behind the old walls it is packed, nothing stands in anything else, and ev
         x = a[0] + (b[0] - a[0]) * h.door + nx * 0.75,
         z = a[1] + (b[1] - a[1]) * h.door + nz * 0.75;
       doors++;
-      if (![...ways.at(x, z, 1)].some(o => inside(o, x, z, -0.3)) || [...near.at(x, z, 1)].some(o => o.h !== h && inside(o, x, z))) lost++; // prettier-ignore
+      if ((![...ways.at(x, z, 1)].some(o => inside(o, x, z, -0.3)) && !courts.some(o => inside(o, x, z, -1.5))) || [...near.at(x, z, 1)].some(o => o.h !== h && inside(o, x, z))) lost++; // prettier-ignore
     }
     assert.ok(lost < doors / 300, `${y}: ${lost} of ${doors} doors with no way to them`);
     const uses = new Set(l.filter(h => h.work).map(h => USES[h.use - 1]));
@@ -211,4 +213,22 @@ test('people wear the shortest ways bare, and what stands outside leaves the way
       assert.ok(!t.solids.some(s => X > s.lo[0] - 0.25 && X < s.hi[0] + 0.25 && Z > s.lo[2] - 0.25 && Z < s.hi[2] + 0.25), 'something stands before a door'); // prettier-ignore
     }
   }
+});
+test('the richer the city, the grander the ground round the castle', () => {
+  const seat = past.places.find(p => p.kind === 'seat' && p.town === past.ruler),
+    courts = past.places.filter(p => p.kind === 'forecourt' && p.town === past.ruler);
+  assert.deepEqual(
+    courts.map(p => p.level),
+    [1, 2, 3],
+  );
+  assert.ok(courts[0].born > seat.born + 20, 'not before there is money');
+  const grand = past.ways.filter(w => w.why === 'grand' && w.died === null);
+  assert.ok(grand.length > 5 && grand.every(w => w.half > 3.5), `${grand.length} wide streets`);
+  // nobody has built on them, and along them it is richer than elsewhere
+  const l = past.houses.filter(h => alive(h, 430) && h.kind === 'house'),
+    by = l.filter(h => grand.some(w => beside(w.pts, ...h.mid)[0] < w.half + 8)),
+    tall = a => a.filter(h => h.mat === 'stone' && h.floors > 2).length / a.length;
+  const laid = grand.flatMap(w => w.pts.slice(1).map((q, i) => ringed(strip(w.pts[i], q, w.half, 0))));
+  assert.ok(!by.some(h => laid.some(o => !apart(o, h.out, 0.5))), 'a house stands on it');
+  assert.ok(tall(by) > tall(l) * 1.3, `${tall(by)} against ${tall(l)}`);
 });

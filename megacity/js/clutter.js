@@ -8,6 +8,8 @@ import { handcart } from 'base/oldways.js';
 import { Mason } from 'base/blocks.js';
 import { WOOD, STRAW, EARTH } from 'base/stuff.js';
 import { alive } from './past.js';
+import { within } from './edge.js';
+import { beside } from 'base/townplan.js';
 import { hash } from 'base/random.js';
 import { sides } from 'hinterland/js/fabric.js';
 import { fill } from 'hinterland/js/gaps.js';
@@ -59,6 +61,10 @@ export function* clutter(b, seed, { past, year, treads, houses, thing }) {
       m.box(-o.w / 2 + 0.08, o.w / 2 - 0.08, 0, o.solid, -o.d, 0, { mat: WOOD });
       thing({ d: { x, z, y, yaw }, solids: m.solids, rooms: [], R: hypot(o.w / 2, o.d) });
     };
+  // nobody leaves a thing where whoever rules rides by
+  const grand = past.ways.filter(w => w.why === 'grand' && alive(w, year)),
+    courts = past.places.filter(p => p.kind === 'forecourt' && alive(p, year)),
+    seen = (x, z) => grand.some(w => beside(w.pts, x, z)[0] < w.half + 1.5) || courts.some(p => hypot(p.x - x, p.z - z) < p.R + 2 && within(p.out, x, z)); // prettier-ignore
   const block = (a, d, H) => {
     const m = new Mason(0);
     m.box(-a, a, 0, H, -d, d, { mat: WOOD });
@@ -113,7 +119,11 @@ export function* clutter(b, seed, { past, year, treads, houses, thing }) {
           [X, Z] = spot(u + o.w / 2, o.d / 2 + 0.04),
           r = max(o.w, o.d) * 0.42;
         // not where people tread, except what leans on the wall
-        if (free(X, Z, r) && (o.d < 0.35 || treads.many(...spot(u + o.w / 2, o.d)) < 6)) {
+        if (
+          free(X, Z, r) &&
+          (o.from || !seen(X, Z)) &&
+          (o.d < 0.35 || treads.many(...spot(u + o.w / 2, o.d)) < 6)
+        ) {
           place(x, z, yaw, o, Q(3));
           taken.push([X, Z, r]);
         }
@@ -124,7 +134,7 @@ export function* clutter(b, seed, { past, year, treads, houses, thing }) {
         wide = L > 2.5 ? deep(m) : 0;
       if (wide >= 3.5) {
         const [x, z] = spot(m, min(wide / 2, 2.6));
-        let room = treads.many(x, z) < 4 && free(x, z, 1.5);
+        let room = treads.many(x, z) < 4 && free(x, z, 1.5) && !seen(x, z);
         for (let a = 0; a < 6.3 && room; a += 0.7)
           room = treads.open(x + 1.8 * Math.sin(a), z + 1.8 * cos(a));
         if (room && q(9) < (town ? 0.75 : 0.3)) {
@@ -142,7 +152,15 @@ export function* clutter(b, seed, { past, year, treads, houses, thing }) {
       // a line across to whoever lives opposite
       const u = L * (0.25 + 0.5 * q(2)),
         D = deep(u);
-      if (town && D >= 1.5 && D < 6.5 && tall > 3.4 && L > 2 && q(3) < 0.34 - 0.3 * h.means) {
+      if (
+        town &&
+        !seen(...spot(u, D / 2)) &&
+        D >= 1.5 &&
+        D < 6.5 &&
+        tall > 3.4 &&
+        L > 2 &&
+        q(3) < 0.34 - 0.3 * h.means
+      ) {
         const far = spot(u, D + 0.9),
           o = past.around(...far, 4, year).flatMap(p => past.on(p, year)).find(o => o !== h && o.state === 'stands' && sides(o.out).every(([a, b, c]) => a * far[0] + b * far[1] < c + 0.4)); // prettier-ignore
         if (o && storey(o) * o.floors > 3.4) {

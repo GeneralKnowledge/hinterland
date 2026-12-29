@@ -7,14 +7,15 @@ import { homeV, homeF } from 'base/glsl-folk.js';
 import { hash } from 'base/random.js';
 
 const { max, floor, ceil, PI } = Math,
-  LONG = { church: 7, seat: 11, cathedral: 58, guildhall: 6, exchange: 9, stage: 3, bath: 4 };
+  LONG = { forecourt: 5, church: 7, seat: 11, cathedral: 58, guildhall: 6, exchange: 9, stage: 3, bath: 4 };
 
 // Its years of building: [{ from, to, low }], low: how much of it stands when they begin.
 export function works(p, past) {
   const n = LONG[p.kind],
     l = [];
-  if (!n || p.was?.length > (p.burnt ? 1e9 : 0)) return l;
-  l.push({ from: p.born, to: p.born + n, low: p.burnt ? 0.3 : 0 });
+  if (!n || p.was?.length > (p.burnt || p.kind === 'forecourt' ? 1e9 : 0)) return l;
+  if (p.kind === 'forecourt' && p.level < 2) return l; // stones are laid, nothing goes up
+  l.push({ from: p.born, to: p.born + n, low: p.burnt || p.kind === 'forecourt' ? 0.3 : 0 });
   if (p.kind === 'seat')
     for (const e of past.tale)
       if (e.kind === 'house' && e.town === p.town && e.year > p.born + n + 4 && (p.died ?? 1e9) > e.year + 6)

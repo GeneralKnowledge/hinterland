@@ -7,6 +7,35 @@ const P = 15,
   SHOWS = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0.6, 1, 0.8, 0.8, 0, 0],
   UPPER = [10, 9, 5, 6, 7, 8, 11, 12],
   means = new Map();
+// Left becomes right.
+export function turnOver(a) {
+  a[0] = -a[0];
+  for (let p = 3; p < 63; p += 4) {
+    a[p + 1] = -a[p + 1];
+    a[p + 2] = -a[p + 2];
+  }
+  for (const i of [1, 3, 5, 7, 11, 13])
+    for (let p = 3 + i * 4, c = 0; c < 4; c++) [a[p + c], a[p + 4 + c]] = [a[p + 4 + c], a[p + c]];
+  return a;
+}
+// Whoever falls or lies: arms, legs and head come to rest somewhere else each time. They turn along the ground, not into it. n: which time it is.
+export function sprawl(moves, a, id, n = 0, much = 1) {
+  const h = i => (hash(id * 7 + n, i, 5603) * 2 - 1) * much,
+    [x, y, z, w] = [a[43], a[44], a[45], a[46]],
+    l = x * x + y * y + z * z + w * w || 1,
+    up = [(2 * (x * y - w * z)) / l, 1 - (2 * (x * x + z * z)) / l, (2 * (y * z + w * x)) / l],
+    k = Math.max(0, Math.min(1, (0.75 - Math.abs(up[1])) / 0.4)),
+    Y = [0, 1, 0];
+  for (const s of [0, 1]) {
+    moves.spin(a, [5 + s, 7 + s, 11 + s], Y, 0.45 * h(1 + s) * k);
+    moves.spin(a, [7 + s, 11 + s], Y, 0.4 * h(3 + s) * k);
+    moves.spin(a, [5 + s, 7 + s, 11 + s], [0, 0, 1], 0.22 * h(5 + s) * (1 - k));
+    moves.spin(a, [5 + s, 7 + s, 11 + s], [1, 0, 0], 0.3 * h(7 + s) * (1 - k));
+    moves.spin(a, [1 + s, 3 + s, 13 + s], Y, 0.22 * h(9 + s) * k);
+    moves.spin(a, [3 + s, 13 + s], Y, 0.3 * h(11 + s) * k);
+  }
+  return moves.spin(a, [9], up, 0.45 * h(13));
+}
 // The pose in the middle of all there is of a clip.
 function mean(moves, name) {
   let m = means.get(name);

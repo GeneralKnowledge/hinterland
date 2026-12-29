@@ -5,14 +5,19 @@
 import { Birds } from 'base/birds.js';
 import { cry } from 'base/calls.js';
 import { KEEPER } from 'base/pigeons.js';
+import { pens } from 'base/pigeontools.js';
 import { hash } from 'base/random.js';
 import { CITIES } from './lands.js';
 import { sample, water } from './map.js';
+import { spoken } from './letters.js';
 
 const { hypot, sin, cos, atan2, floor, max, min, random, PI } = Math,
   SEEN = 420, // from how far one sees a single bird
   HOME = 260, // and those at the loft
-  HIGH = 24;
+  HIGH = 24,
+  DAY = 1800, // seconds
+  TIES = 24, // so long it takes to tie a letter on, if one is watching
+  LETS = 2.4;
 
 // Whoever keeps them, in one city.
 export class Keeper {
@@ -21,6 +26,9 @@ export class Keeper {
   }
   get loft() {
     return this.city.trade?.lofts?.[this.city.side];
+  }
+  get body() {
+    return KEEPER;
   }
   get gap() {
     return this.city.site.fill.gaps.find(g => g.kind === 'loft') ?? null;
@@ -34,13 +42,49 @@ export class Keeper {
     return Array.from({ length: n }, (_, i) => {
       const up = i % 3 > 0,
         [x, z] = city.site.from(g, ((i % 7) - 3) * (dry ? 0.22 : 0.3), up ? -0.15 : 0.98);
-      return { x: x + city.at.x, y: y + (up ? (dry ? 4.42 : 3.72) : 2.2), z: z + city.at.z };
+      return { x: x + city.at.x, y: y + (up ? (dry ? 4.42 : 3.72) : 2.2), z: z + city.at.z, exact: true };
     });
+  }
+  // Those that wait in the cages: whoever has learned a way, or is learning it.
+  get caged() {
+    return this.loft?.s.birds.filter(b => b.eats || b.learns).slice(0, 6) ?? [];
+  }
+  pens() {
+    const { gap: g, city } = this;
+    if (!g) return [];
+    const y = city.site.y(g.x, g.z) + city.at.y;
+    return pens(!!city.kind.sand).map(([u, v, w]) => {
+      const [x, z] = city.site.from(g, u, w);
+      return { x: x + city.at.x, y: y + v + 0.05, z: z + city.at.z, exact: true };
+    });
+  }
+  // Where whoever keeps them stands when a bird is let go, in the world.
+  get hands() {
+    const { gap: g, city } = this;
+    if (!g) return null;
+    const [x, z] = city.site.from(g, 0.1, g.deep / 2 + 0.25);
+    return { x: x + city.at.x, z: z + city.at.z };
+  }
+  // What they do with a letter, at the moment (city.js asks each frame). o: whoever it is, as drawn.
+  does(o) {
+    const { loft: L, city } = this;
+    if (!L || L.post.yours) return null;
+    const { now } = city,
+      let0 = this.lets;
+    if (let0 !== undefined && now - let0 < LETS / DAY && now >= let0) return 'letsgo';
+    if (this.took !== undefined && now - this.took < 14 / DAY && now >= this.took) return 'tiesletter'; // this one has brought something
+    const l = L.post.next;
+    return l && l.goes - now < TIES / DAY && now - l.goes < 0.02 ? 'tiesletter' : null;
   }
   // For city.js. part: of the day.
   spot(m, k, part) {
     if (m.i !== KEEPER || !this.loft || !this.gap || part > 0.6) return null;
     const h = n => hash(m.i, k, 2392 + n);
+    if (this.loft.post.next) {
+      const { hands: p } = this,
+        { gap: g, city } = this;
+      return { x: p.x - city.at.x, z: p.z - city.at.z, act: 'holdsbird', yaw: g.yaw + PI, gear: 0 };
+    }
     if (part > 0.14 && part < 0.42 && h(1) < 0.45) return null; // about the town like anybody
     const g = this.gap,
       a = g.wide / 2 - 0.4,
@@ -48,7 +92,7 @@ export class Keeper {
     return {
       x,
       z,
-      act: ['farm-watering', 'interact', 'idle-subtle', 'idle-listening'][floor(h(3) * 4)],
+      act: ['scatter', 'interact', 'holdsbird', 'scatter'][floor(h(3) * 4)],
       yaw: g.yaw,
       gear: 0,
     };
@@ -74,8 +118,11 @@ export class Keeper {
         {
           news: `${b} came in ${w}, from ${from}, with something bad tied to the leg. It went straight up to the seat.`,
           host: `${b} came in from ${from} ${w}. ${people(e.by) ?? 'Somebody'} is marching. We knew it before they had walked an hour.`,
-          bread: `${b} came from ${name(e.of)} ${w}. They have no bread there. ${e.sent ? 'A cart has gone.' : 'I took it upstairs. Nobody has said anything.'}`,
+          bread: `${b} came from ${name(e.of)} ${w}. They have no bread there. ${L.post.s.log.findLast(l => l.kind === 'ask' && l.from === e.of)?.sent ? 'A cart has gone.' : 'I took it upstairs. Nobody has said anything.'}`,
           lost: `${b} should have been here ${w}. I leave the door open at night.`,
+          sent: `${b} left ${w}, for ${name(e.to)}. There and back by tomorrow, if the hawk is asleep.`,
+          back: `${b} is back from ${name(e.of)}. Thinner. They do not feed them there as I do.`,
+          learned: `${b} knows the way to ${name(e.to)} now. I had it fed there until it thought it was its own idea.`,
           eaten: `They ate ${b}. I do not want to talk about it.`,
           old: `${b} died ${w}, of nothing, on the ledge, in the sun.`,
           hatched: `There is a new one. ${b}. It looks like a boiled thumb.`,
@@ -88,7 +135,9 @@ export class Keeper {
         `${best.name} has come home ${best.trips === 1 ? 'once' : `${best.trips} times`} with a letter. I do not say that where the others can hear it.`,
       );
     l.push(
-      'They cannot be sent anywhere. They can only come home. People never understand that.',
+      'Most of them cannot be sent anywhere. They can only come home. People never understand that.',
+      ...(this.caged.length ? [`Those in the cages fly out. ${this.caged.filter(b => b.eats).slice(0, 2).map(b => `${b.name} eats in ${name(b.eats)} and sleeps here`).join(', and ')}.`] : []), // prettier-ignore
+      'I do not read them. I do not even hold them up to the light.',
       `${s.birds.length} at home. The rest are out in baskets, wondering.`,
       city.kind.sand
         ? 'Clay keeps the heat out and the snakes in. You have to look every evening.'
@@ -101,7 +150,7 @@ export class Keeper {
 export class Pigeons {
   constructor(g) {
     Object.assign(this, { g, wait: 0, city: null, shown: new Map() });
-    this.birds = new Birds(g.edge.stage, {
+    this.birds = new Birds(g.stage, {
       max: 24,
       ground: (x, z) => max(sample(x, z), water(x, z)),
       perches: () => [],
@@ -110,7 +159,7 @@ export class Pigeons {
     const away = { x: 0, z: 1e6, r: 20 };
     this.flock = this.birds.flock({
       n: 12,
-      look: 'pied',
+      look: 'pigeon',
       size: 0.42,
       home: away,
       high: 17,
@@ -118,10 +167,13 @@ export class Pigeons {
       speed: 11,
     });
     this.flock.spots = n => this.city?.pigeons.perches(n) ?? [];
+    this.caged = this.birds.flock({ n: 6, look: 'pigeon', size: 0.46, home: { ...away }, high: 1, shy: 0, ways: { restless: 0 } }); // prettier-ignore
+    this.caged.spots = () => this.city?.pigeons.pens() ?? [];
+    this.six = this.caged.birds;
     this.lone = Array.from({ length: 3 }, () =>
       this.birds.flock({
         n: 1,
-        look: 'dark',
+        look: 'pigeon',
         size: 0.46,
         home: { ...away },
         high: HIGH,
@@ -147,22 +199,49 @@ export class Pigeons {
       { flock: f } = this;
     const T = this.trade;
     // the world goes on by quarters of an hour, and a bird that is let go before one's eyes starts now
-    if (T && !T.onBird) T.onBird = e => ((e.there += this.g.date() - e.out), (e.out = this.g.date()));
+    if (T && !T.onBird)
+      T.onBird = (e, L) => {
+        const now = this.g.date();
+        if (e.out > now) return; // it sits where it was sent, until the morning
+        const K = e.away && this.city?.side === L.side ? this.city.pigeons : null;
+        if (K) K.lets = now;
+        const out = now + (K ? (0.4 * LETS) / DAY : 0);
+        e.there += out - e.out;
+        e.out = out;
+      };
+    if (T && !T.onHome)
+      T.onHome = L => {
+        if (this.city?.side === L.side) this.city.pigeons.took = this.g.date();
+      };
     const near = at && hypot(c.at.x + at.x - st.x, c.at.z + at.z - st.z) < HOME;
     if (!L || !near || part > 0.68 || part < 0.01) {
-      if (this.city) f.home = { x: 0, z: 1e6, r: 20 };
+      if (this.city) f.home = this.caged.home = { x: 0, z: 1e6, r: 20 };
       this.city = null;
       return;
     }
-    if (this.city === c) return;
+    if (this.city === c) {
+      if (this.many !== c.pigeons.caged.length) this.#pens();
+      return;
+    }
     this.city = c;
     this.all ??= f.birds;
-    f.birds = this.all.slice(0, max(1, L.s.birds.length));
+    f.birds = this.all.slice(0, max(1, L.s.birds.length - c.pigeons.caged.length));
     this.birds.put(
       f,
       { x: c.at.x + at.x, z: c.at.z + at.z, r: 34 },
       { high: 17, round: random() < 0.5 ? 14 : 0 },
     );
+    this.#pens();
+  }
+  // One in each cage, as many as there are.
+  #pens() {
+    const { pigeons: K, at } = this.city,
+      f = this.caged;
+    this.many = K.caged.length;
+    f.birds = this.six.slice(0, this.many);
+    if (!this.many) return;
+    this.birds.put(f, { x: at.x + K.gap.x, z: at.z + K.gap.z, r: 3 }, { high: 1 });
+    f.left = 1e9;
   }
   // A bird that is on its way flies where base/pigeons.js says it is, a little to this side and that.
   #ways(day) {
@@ -171,7 +250,18 @@ export class Pigeons {
       now = [];
     for (const L of Object.values(T?.lofts ?? {}))
       for (const e of L.s.air) {
+        if (day < e.out) continue;
         const q = L.at(e, day);
+        // it comes down at the loft, and starts there, not in the middle of the city
+        for (const [c, k] of [
+          [L.node, e.away ? 1 - q.u : q.u],
+          [e.away ?? e.from, e.away ? q.u : 1 - q.u],
+        ]) {
+          // prettier-ignore
+          const C = this.g.cities.find(o => o.name === c),
+            h = C?.built && C.pigeons.hands;
+          if (h) ((q.x += (h.x - C.at.x) * k), (q.z += (h.z - C.at.z) * k)); // prettier-ignore
+        }
         if (e.lost !== undefined && q.u >= e.lost) continue;
         if (hypot(q.x - st.x, q.z - st.z) < SEEN) now.push([e, L, q]);
       }
@@ -182,7 +272,7 @@ export class Pigeons {
       }
     for (const [e, L, q] of now) {
       let f = this.shown.get(e);
-      const n = T.node[L.node],
+      const n = L.goal(e),
         a = atan2(n.x - q.x, n.z - q.z),
         by = 6 * sin(day * 900 + e.bird.id),
         on = { x: q.x + sin(a) * 34 + cos(a) * by, z: q.z + cos(a) * 34 - sin(a) * by, r: 3 };
@@ -192,6 +282,17 @@ export class Pigeons {
         this.shown.set(e, f);
         const young = (day - e.out) * 2100 < 6; // just let go: from somebody's hands
         this.birds.put(f, { x: q.x, z: q.z, r: 1 }, { high: young ? 1.6 : HIGH, round: 1e5 });
+        // out of the hands, and nearly straight up
+        if (young)
+          Object.assign(f.birds[0], {
+            x: q.x,
+            y: sample(q.x, q.z) + 2,
+            z: q.z,
+            vx: 0,
+            vy: 5,
+            vz: 0,
+            up: 0.5,
+          });
         if (young) this.#call('up', q.x, sample(q.x, q.z) + 1.5, q.z, f);
       }
       const [b] = f.birds;
@@ -226,7 +327,8 @@ export class Pigeons {
     for (const L of Object.values(this.trade.lofts)) L.shot(mark.id);
     f.home = { x: 0, z: 1e6, r: 20 };
     this.shown.delete(mark.id);
-    const { news, host, bread } = mark.id;
+    const { news, host, bread, letter } = mark.id;
+    if (letter) return this.g.hint?.(`There is a letter on its leg. ${spoken(letter, id => this.trade.node[id]?.name ?? 'somewhere', this.trade)}`, 9), { kind: 'pigeon', bird: mark.id.bird }; // prettier-ignore
     this.g.hint?.(news?.by === 'you' ? 'There is a letter on its leg. It is about you.' : news ? 'There is a letter on its leg. Somebody has been robbed.' : host ? 'There is a letter on its leg. It says that soldiers are coming.' : bread ? 'There is a letter on its leg. It asks for bread.' : 'There is a letter on its leg.', 5); // prettier-ignore
     return { kind: 'pigeon', bird: mark.id.bird };
   }

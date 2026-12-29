@@ -133,6 +133,18 @@ export function told(e, name, when) {
       return up(`${by} brought food to ${to} when there was none.`);
     case 'bad harvest':
       return up('the rains failed, and there was little to bring in.');
+    case 'letter':
+      return up(`a bird came to ${to} with a letter from ${by}.`);
+    case 'promised':
+      return up(`${to} was promised bread, and none came.`);
+    case 'letters read':
+      return up(
+        e.what === 'forgiven'
+          ? `${by} had changed a letter out of pity, and was forgiven for it.`
+          : e.what === 'wronged'
+            ? `${by}, who kept the birds in ${to}, was sent away over letters that a hawk had.`
+            : `${by}, who kept the birds in ${to}, had been ${{ gang: 'selling the letters to thieves', rival: 'letting the other side read the letters', guard: 'changing the letters, for the commander', grain: 'keeping letters back, for the granary' }[e.of] ?? 'keeping what was not theirs to keep'}, and was ${e.what}.`,
+      );
     case 'hungry':
       return up(`${name(e.to)} was going hungry.`);
     case 'road given up':

@@ -952,7 +952,13 @@ export class City extends Part {
     const m = this.folk[i];
     if (!m) return;
     const { home } = m,
-      { p, q, pace, tone, hood } = one(i, this.doors, this.kind, this.thousand.dice(i), this.thousand.s.name[i]);
+      { p, q, pace, tone, hood } = one(
+        i,
+        this.doors,
+        this.kind,
+        this.thousand.dice(i),
+        this.thousand.s.name[i],
+      );
     Object.assign(m, { p, q, pace, tone, hood, home, k: NaN, way: null });
     this.world.s.people[p.id] = p;
     this.people.fits.delete(this.people.id(this.world, p));
@@ -1229,6 +1235,7 @@ export class City extends Part {
     o.yaw = yaw ?? m.q(22) * TAU;
     o.go = go;
     o.act = go ? (B.brings ?? null) : B.act;
+    if (m.i === KEEPER && !go && !o.hid) o.act = this.pigeons.does(o) ?? o.act;
     o.gear = m.bow ? GEAR.bow : go || B.act !== 'in' ? B.gear : GEAR.none;
     o.hid = !go && B.in;
     o.seat = !go && B.seat;
@@ -1269,7 +1276,8 @@ export class City extends Part {
     // what flies through the air, and where it will be in a moment: whoever is there has a body to be hit
     const shots = [];
     for (const a of this.g.fight?.arrows?.list ?? [])
-      if (a.left > 0 && !a.on && !a.stuck) for (let t = 0; t < 0.3; t += 0.05) shots.push([a.x + a.vx * t, a.z + a.vz * t]);
+      if (a.left > 0 && !a.on && !a.stuck)
+        for (let t = 0; t < 0.3; t += 0.05) shots.push([a.x + a.vx * t, a.z + a.vz * t]);
     this.panic.begin(day);
     const show = (m, o) => {
       const id = W.tag * 1e5 + m.p.id,
@@ -1334,7 +1342,17 @@ export class City extends Part {
       } else if (m.p.health < 1) m.p.health = Math.min(1, m.p.health + 0.00004);
       this.where(m, day, o);
       const busy = fray.has(W.tag * 1e5 + m.p.id);
-      if ((o.hid || (quiet && !m.role && m.job !== 'guard' && !this.funerals.mourns(m) && hash(m.i, floor(day), 2611) < quiet)) && !busy && !this.panic.of.has(m)) continue; // or behind their own door, because of what has happened to the city
+      if (
+        (o.hid ||
+          (quiet &&
+            !m.role &&
+            m.job !== 'guard' &&
+            !this.funerals.mourns(m) &&
+            hash(m.i, floor(day), 2611) < quiet)) &&
+        !busy &&
+        !this.panic.of.has(m)
+      )
+        continue; // or behind their own door, because of what has happened to the city
       if (reign && !busy && !o.go && hypot(o.x - st.x, o.z - st.z) < 8) {
         o.act = m.job === 'guard' ? 'salute' : 'kneel';
         o.gear = GEAR.none;
@@ -1420,7 +1438,15 @@ export class City extends Part {
     return n;
   }
   // What o makes of it that the traveller beats who, both as in people.list: 'run', 'hide', 'stare' or 'step in' (panic.js).
-  onlooks(o, who, { blade = false, others = this.#stands(who), hits = this.beating?.id === who.id ? this.beating.n : 1 } = {}) {
+  onlooks(
+    o,
+    who,
+    {
+      blade = false,
+      others = this.#stands(who),
+      hits = this.beating?.id === who.id ? this.beating.n : 1,
+    } = {},
+  ) {
     const { trade, world } = this,
       id = this.mind(o.p),
       other = this.mind(who.p),
@@ -1437,7 +1463,14 @@ export class City extends Part {
       age: world.age(o.p),
       well: o.p.health,
       tie: a && b ? (a.house !== null && a.house === b.house ? 1 : 0.5 * R.tie(a, b)) : 0,
-      weak: who.p.job === 'guard' ? 0 : Math.max(age < 16 || age > 58 ? 1 : 0, 1 - who.p.health, this.people.fray.get(who.id)?.mode === 'fight' ? 0 : 0.7),
+      weak:
+        who.p.job === 'guard'
+          ? 0
+          : Math.max(
+              age < 16 || age > 58 ? 1 : 0,
+              1 - who.p.health,
+              this.people.fray.get(who.id)?.mode === 'fight' ? 0 : 0.7,
+            ),
       hits,
       dead: who.p.health <= 0.05,
       blade,
@@ -1459,8 +1492,17 @@ export class City extends Part {
     if (B.n < 2) return;
     const others = this.#stands(who); // those who come now have not seen each other yet
     let n = others;
-    for (const o of [...people.list].sort((a, b) => hypot(a.x - who.x, a.z - who.z) - hypot(b.x - who.x, b.z - who.z))) {
-      if (o === who || o.dead || o.world !== this.world || people.fray.has(o.id) || hypot(o.x - who.x, o.z - who.z) > 22) continue;
+    for (const o of [...people.list].sort(
+      (a, b) => hypot(a.x - who.x, a.z - who.z) - hypot(b.x - who.x, b.z - who.z),
+    )) {
+      if (
+        o === who ||
+        o.dead ||
+        o.world !== this.world ||
+        people.fray.has(o.id) ||
+        hypot(o.x - who.x, o.z - who.z) > 22
+      )
+        continue;
       const does = o.p.job === 'guard' ? (B.n > 2 ? 'step in' : 'stare') : this.onlooks(o, who, { others });
       if (does === 'stare' || (does === 'step in' && n >= PILE)) continue; // there is no room for more of them round one
       people.rouse(o, does === 'step in' ? 'fight' : 'flee', { end: does === 'step in' ? 25 : 7 });
@@ -1626,10 +1668,10 @@ export class City extends Part {
     Object.assign(does, { id, p: m.p, gear: guard && o.gear === undefined ? GEAR.spear : o.gear, act: o.act, tall: this.tall(m) }); // prettier-ignore
     const mourns = this.funerals.far(m, o),
       q = throng.step(
-      m,
-      mourns ?? habit(does, o.go ?? 0, this.stage.U.uTime.value, USES),
-      people.crowd.known.get(id)?.mover,
-    );
+        m,
+        mourns ?? habit(does, o.go ?? 0, this.stage.U.uTime.value, USES),
+        people.crowd.known.get(id)?.mover,
+      );
     // a little beside their place, as their body is (base/weave.js)
     const [dx, dz, turn] = people.weave?.far(m, id, o.x, o.z, o.yaw, o.go > 0.35) ?? [0, 0, 0];
     throng.add(

@@ -186,7 +186,13 @@ export class Keeping {
     return l;
   }
   #loose(o) {
-    return { ...o, room: o.pound ? 1.7 : 0, led: () => this.#leader(o) };
+    return {
+      ...o,
+      room: o.pound
+        ? (this.g.commons.near('pound', o.x, o.z, 12).find(p => p.id === o.pound)?.room ?? 1.3)
+        : 0,
+      led: () => this.#leader(o),
+    };
   }
 
   // ---- what happens without anybody: now and then one gets out, and most find home again by themselves

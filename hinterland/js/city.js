@@ -385,7 +385,8 @@ function spot(m, k, city, from) {
     work =
       places.spot(m, k, part, from) ??
       city.clubs.spot(m, k, part) ??
-      city.minster?.spot(m, from ?? k * SLOT, SLOT);
+      city.minster?.spot(m, from ?? k * SLOT, SLOT) ??
+      city.hall.row(m, part, at);
   if (work) return work;
   const { q, home, job, i } = m,
     h = n => hash(i, k, 950 + n),
@@ -538,7 +539,7 @@ for (let i = 0; i < 4; i++) {
   ROLES[994 + i] = 'by the armoury';
 }
 function office(m, k, city) {
-  if (m.i in COURT) return Hall.spot(m, k, SLOT, at, city.site);
+  if (m.i in COURT) return Hall.spot(m, k, SLOT, at, city);
   const { site } = city,
     part = (((k * SLOT) % 1) + 1) % 1,
     night = part > 0.66 && part < 0.97,
@@ -745,6 +746,11 @@ export class City extends Part {
       M = site.place('market'),
       C = site.place('church');
     this.stalls = selling(site, kind.look);
+    this.dole = Hall.dole(
+      site,
+      this.stalls,
+      (x, z) => within(M.out, x, z) && away([...M.out, M.out[0]], x, z),
+    );
     // the open middle of the market, and wherever else there is room for a ring of people
     this.squares = [{ x: M.x, z: M.z }];
     for (const p of [site.founded[0].at(-26), site.founded.at(-1).at(-30)])
@@ -1259,6 +1265,7 @@ export class City extends Part {
       p.dead = true;
       if (m) this.dead[p.id - 1] = this.now;
       if (post) trade.fell(side, m.role === 'commander' || m.role === 'regent' ? m.role : post, 'you');
+      else if (m && m.i in COURT) trade.fell(side, m.role, 'you');
     }
     if (p.street) this.street.struck(p, dead);
     this.g.life?.now?.wronged?.(p, { ...w, dead, seen, dares: seen ? court.dares(true) : null });

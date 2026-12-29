@@ -240,6 +240,16 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **Whoever was struck speaks of that first**, wherever they live, and not of the weather next. Before, a city, a farm and a lone house each had an order of their own, and on the road nobody remembered
   anything. How much of a blow it takes until somebody is afraid still depends on who they are.
 
+## Those who command nobody (29 December 2026)
+
+- **Reuben's wish**: hard power is force, authority and law; soft power is charity, which makes everybody love somebody, and talking other women into talking to their husbands. Princes, princesses and queens who are missed, with a riot at the least.
+- **One rule for everybody, and a custom on top.** Whoever has no post gives bread, visits and persuades; whoever has one decides. That it is mostly women comes from how far a city gives posts to women (`open`), which moves with how those do who get one.
+  A husband whose wife is judge does the same as a wife whose husband is.
+- **Nobody is persuaded by a number.** A wish goes from one person to the next, by who is married, related or a guest at whose table, and each of them agrees or does not by what they are like. Who told whom is kept, so it can be told where it began. The ruler thinks that it was their own idea.
+- **Bread given away is real bread**, or real coin of that house, and ends when it runs out. Love moves slowly back when nothing is done for it.
+- **What was given and is taken away is worse than what was never given.** That is where crowds come from, in proportion to how long it was given, how many are poor and how loved the giver is. In 240 years of city life there were 33 crowds and one ruler talked out of the seat.
+- **As the king one is asked, never decided for.** One after another comes up with the same thought. One can ask who began it.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

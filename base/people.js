@@ -73,6 +73,7 @@ export const houseOf = (p, n) =>
 const ROUND = 120, // metres: further off nobody sees whether somebody goes round a tree
   CLOSE = 60; // or through somebody else
 const LINTEL = 1.72; // how high the doors of a village are (door() in handmade.js)
+const ARMED = /sword|weapon|swing|slam|thrust|display|reload|spear/; // movements for which a weapon is in the hand
 export class People {
   // land: { up(x, z) what is underfoot there, posts: [{ world, road, at(i) }] where crossings are kept, clear(x, z) whether one can camp there }. day: seconds in one.
   constructor(stage, homes, land, { day = 1800, max = 72 } = {}) {
@@ -639,6 +640,10 @@ export class People {
     this.#bleed(dt, day, list);
     list.sort((a, b) => a.d - b.d);
     this.#meet(list, dt, st, playing);
+    // whoever has nobody to fight wears what they fight with (sheathed.js)
+    for (const o of list)
+      if (!o.piece)
+        o.calm = (!o.fray || o.fray === 'back') && !(o.bow?.up > 0 || o.blow || (o.act && ARMED.test(o.act)));
     this.crowd.show(list, dt);
     this.laid?.settle(dt);
     this.list = list;

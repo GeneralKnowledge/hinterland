@@ -5,10 +5,11 @@
 // they are there; reach: how far off their foe may be before they give up; stays: they do not move from their place by themselves;
 // lift: they stand on a bench so high, to see over what is in front of them; leans: how far
 // they lean out over it.
-import { PART } from './moves.js';
+import { PART, JOINT } from './moves.js';
 import { WOOD, STRAW, IRON } from './stuff.js';
 import { stick } from './goods.js';
 import { add, mix, unit, cross, arm } from './grips.js';
+import { between as halfway } from './sheathed.js';
 
 const { sin, cos, hypot, atan2, min, max, abs, exp } = Math,
   no = { solid: false },
@@ -87,6 +88,16 @@ export const THINGS = {
     end: [0, 0.3, 0],
   },
 };
+export const clamp = v => max(0, min(1, v)),
+  // how the arm is held for the bow to come down it, and where that is by then
+  off = S => add(S, unit([-0.8, -0.55, -0.2]), 0.57),
+  slung = (S, t) => {
+    const u = clamp((t - 0.12) / 0.5),
+      k = u * u * (3 - 2 * u),
+      X = unit(mix([-1, 0, 0], add(off(S), S, -1), clamp(t / 0.25) * 0.9)),
+      Z = unit(cross(X, [0, 1, 0.04]));
+    return { at: add(mix(add(S, [-0.015, -0.16, 0]), off(S), k), Z, -0.11 + 0.08 * k), X, Y: cross(Z, X), Z };
+  };
 const UPPER = [10, 9, 5, 6, 7, 8, 11, 12],
   span = (p, q) => {
     const Y = add(q, p, -1),
@@ -95,7 +106,9 @@ const UPPER = [10, 9, 5, 6, 7, 8, 11, 12],
   };
 // Bends a body to its bow. B: { up: 0 at their side to 1 in front of them, draw: 0..1, pitch, nocked }, or nothing for somebody who only carries one. body: what
 // atwork.js knows of arms: { BODY, shoulder(a, i), chest(a), rot(a, part, v), arm(M, a, i, g, k) }. Gives the things to draw, and which hands are closed.
-export function hold(M, a, B, kept, { BODY, shoulder, chest, rot, arm: turn }) {
+// t: 0 while it hangs over the left shoulder, the arm between wood and string, to 1 in the hand; it comes down along the arm and goes back up the same way.
+// hip: their arrows are at the right hip, and not on the back.
+export function hold(M, a, B, kept, { BODY, shoulder, chest, rot, arm: turn, t = 1, hip = false }) {
   const { up = 0, draw = 0, pitch = 0, nocked = false } = B ?? {},
     p = pitch * up;
   if (up > 0.01) {
@@ -111,30 +124,46 @@ export function hold(M, a, B, kept, { BODY, shoulder, chest, rot, arm: turn }) {
     Y = cross(Zb, X),
     S = shoulder(a, 0),
     fist = add(add(S, mix([-0.1, -0.52, -0.1], d.map(v => v * 0.53), up)), [0, 0.03 * up, 0]), // prettier-ignore
-    at = add(fist, Zb, 0.03),
-    from = v => add(add(add(at, X, v[0]), Y, v[1]), Zb, v[2]),
+    H = { at: add(fist, Zb, 0.03), X, Y, Z: Zb },
+    lets = clamp((t - 0.6) / 0.4),
+    T = t < 1 ? halfway(slung(S, t), H, lets) : H,
+    from = v => add(add(add(T.at, T.X, v[0]), T.Y, v[1]), T.Z, v[2]),
     nock = from([0, 0, 0.18 + 0.37 * draw]),
     // the hand that draws has to fetch the next arrow in between
     k = (kept.k = (kept.k ?? 0) + ((nocked ? up : 0) - (kept.k ?? 0)) * 0.3);
   kept.l = arm(S, -1, { at: fist, way: Y, r: 0.018 }, BODY, kept.l);
-  turn(M, a, 0, kept.l, 0.55 + 0.45 * up);
-  if (k > 0.02) {
-    kept.r = arm(shoulder(a, 1), 1, { at: nock, way: Y, r: 0.012, pole: [0.9, 0.35, 0.5] }, BODY, kept.r);
-    turn(M, a, 1, kept.r, k);
+  if (t < 1 && t > 0) {
+    // the arm goes out for it to slide along
+    const out = clamp(t / 0.25) * (1 - lets);
+    turn(M, a, 0, (kept.o = arm(S, -1, { at: off(S), way: [0, 0.2, -1], r: 0.018, either: true }, BODY, kept.o)), out); // prettier-ignore
+  }
+  turn(M, a, 0, kept.l, (0.55 + 0.45 * up) * lets);
+  const V = v => rot(a, hip ? PART.hips : PART.chest, v),
+    // where the arrows are, and which way they come out
+    q = unit(hip ? [0.1, 0.84, -0.5] : [-0.42, 1, 0]),
+    box = hip
+      ? add(add(JOINT[0], [a[0], a[1], a[2]]), V(add([0.225, 0.93, 0.13], JOINT[0], -1)))
+      : add(chest(a), V([0.03, 0.12, 0.17]));
+  // the next one is fetched from there
+  kept.f = (kept.f ?? 0) + ((up > 0.4 && !nocked && k < 0.5 ? 1 : 0) - (kept.f ?? 0)) * 0.14;
+  if (k > 0.02 || kept.f > 0.02) {
+    const f = kept.f * (1 - k),
+      g = f > 0.5 || k < 0.02 ? add(box, V(q), 0.34) : nock;
+    kept.r = arm(shoulder(a, 1), 1, { at: g, way: Y, r: 0.012, pole: [0.9, 0.35, 0.5] }, BODY, kept.r);
+    turn(M, a, 1, kept.r, max(k, f));
   }
   const list = [
-    { thing: 'stave', T: { at, X, Y, Z: Zb }, open: 0 },
+    { thing: 'stave', T, open: 0 },
     ...TIPS.map(t => ({ thing: 'string', T: span(from(t), nock), open: 0 })),
   ];
   if (nocked && k > 0.4) {
     const s = span(nock, add(nock, d));
     list.push({ thing: 'shaft', T: s, open: 0 });
   }
-  const V = v => rot(a, PART.chest, v),
-    q = unit([-0.42, 1, 0]);
-  list.push({ thing: 'quiver', T: { at: add(chest(a), V([0.03, 0.12, 0.17])), Y: V(q), X: V([q[1], -q[0], 0]), Z: V([0, 0, 1]) }, open: 0 }); // prettier-ignore
+  const x = unit(cross(q, [0, 0, 1]));
+  list.push({ thing: 'quiver', T: { at: box, Y: V(q), X: V(x), Z: V(cross(x, q)) }, open: 0 });
   if (B?.lift) list.push({ thing: 'bench', T: { at: [0, -0.35, 0], X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] }, open: 0 }); // prettier-ignore
-  return { list, shut: [true, k > 0.4] };
+  return { list, shut: [t > 0.75, k > 0.4] };
 }
 
 // Whether one of their own stands between two places, each [x, y, z].

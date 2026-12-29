@@ -5,6 +5,7 @@ import { PART, JOINT, OFF } from './moves.js';
 import { USES, LED, Worker, add, spot, turned, nearest, unit, arm, second } from './uses.js';
 import { THINGS } from './held.js';
 import { hold } from './archery.js';
+import { atHip } from './sheathed.js';
 
 const UPPER = [10, 9, 5, 6, 7, 8, 11, 12],
   HEAD = [9],
@@ -32,6 +33,7 @@ const rot = (a, i, [x, y, z]) => {
     w = k * (X * y - Y * x);
   return [x + W * u + Y * w - Z * v, y + W * v + Z * u - X * w, z + W * w + X * v - Y * u];
 };
+export { rot };
 export const chest = a => add(add(JOINT[0], [a[0], a[1], a[2]]), rot(a, PART.hips, OFF[PART.chest])),
   shoulder = (a, i, c = chest(a)) => add(c, rot(a, PART.chest, OFF[PART.armL + i])),
   wrist = (a, i) =>
@@ -128,7 +130,7 @@ export class AtWork {
     // from doing nothing to having it in hand
     const ease = min(1, this.since / 0.35);
     if (how.bow) {
-      Object.assign(this, hold(M, a, p.bow, (this.bow ??= {}), { BODY, shoulder, chest, rot, arm: (...l) => this.arm(...l) })); // prettier-ignore
+      Object.assign(this, hold(M, a, p.bow, (this.bow ??= {}), { BODY, shoulder, chest, rot, arm: (...l) => this.arm(...l), t: k.worn?.t ?? 1, hip: atHip(p.id) })); // prettier-ignore
       return;
     }
     if (how.down) {

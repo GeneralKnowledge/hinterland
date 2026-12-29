@@ -1,13 +1,34 @@
 // Fighting, for the one who is playing: striking, shooting and warding off with whatever is in the hand (arms.js), being hurt, being knocked out and waking up later. There is no dying and no
 // starting again: whoever falls wakes where they fell, or near it, some hours later and poorer. What it does to the world is the world's business (world.js).
 import { splatF } from './glsl-gore.js';
-import { arm as armTo, second, curl, add, sub, mix, unit, dot } from './grips.js';
+import { arm as armTo, second, curl, add, sub, mix, unit, dot, cross } from './grips.js';
+import { Worn, between } from './sheathed.js';
+import { slung, off } from './archery.js';
+import { PART } from './moves.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { smooth } from './random.js';
 import { Flame } from './flame.js';
 import { shake } from './pad.js';
 import { Burst } from './burst.js';
-import { ARMS, AXE, SPEAR, DARTS, SHIELD, STRINGS, shape, shield, pack, brand, Cord } from './arms.js';
+import {
+  ARMS,
+  AXE,
+  SPEAR,
+  DARTS,
+  SHIELD,
+  STRINGS,
+  SWORD,
+  LONG,
+  MACE,
+  DAGGER,
+  BOW,
+  shape,
+  scabbard,
+  shield,
+  pack,
+  brand,
+  Cord,
+} from './arms.js';
 import { Arrows } from './arrows.js';
 import { Shots, wide, astray } from './shot.js';
 import { KINDS, LOAD } from './stuck.js';
@@ -23,6 +44,11 @@ const REACH = { upper: 0.27, fore: 0.25, palm: 0.072 },
   CHOKE = 0.3, // how much nearer to its head an axe is held while it is only carried
   BRAND = 0.018; // the stick of a torch, the same
 // fist: the middle of one. arm as traveller.js has it in J.arms, side 1 for the right. Whatever is held goes through here, or it shows through the hand.
+// Where each hangs while nobody means harm, as sheathed.js names it.
+const HANGS = { [SWORD]: 4, [LONG]: 4, [MACE]: 5, [BOW]: 7, [AXE]: 'axe', [DAGGER]: 'dagger' },
+  EASE = 3.5, // seconds after the last of a fight before anything is put away
+  SIZE = 0.94, // how large this figure is, next to one of the crowd
+  SHORT = { upper: REACH.upper / SIZE, fore: REACH.fore / SIZE, palm: REACH.palm / SIZE, right: [1, 0, 0], up: [0, 1, 0], ahead: [0, 0, -1] }; // prettier-ignore
 const lerp = (a, b, k) => a + (b - a) * k,
   fist = ([, , h, tip, , out], side, R, r = THICK) => {
     const f = unit(sub(tip, h)),
@@ -87,6 +113,8 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     this.packs = [this.pack.geometry]; // with the tent on it, and without
     this.cord = new Cord();
     this.string = thing(this.cord.geometry);
+    this.sheath = thing(scabbard());
+    this.worn = Object.assign(new Worn(), { plain: true });
     people.stops = stops;
     this.shots = new Shots(); // where an arrow goes into an animal
     this.arrows = stops
@@ -111,6 +139,8 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     this.at = { x: 0, y: 0, z: 0 };
     stage.put(this.mesh, this.at);
     stage.put(this.string, this.at);
+    stage.put(this.sheath, (this.sheathAt = { x: 0, y: 0, z: 0 }));
+    stage.carried.push(this.sheath);
     stage.put(this.board, (this.boardAt = { x: 0, y: 0, z: 0 }));
     stage.put(this.pack, (this.packAt = { x: 0, y: 0, z: 0 }));
     stage.carried.push(this.pack);
@@ -1072,7 +1102,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
           : 0;
     if (aims) this.pitch = aims.pitch;
     one.wary = this.people.hunted > 0 || wards;
-    one.armed = !!st.sword;
+    one.armed = !!st.sword && !(this.worn.t < 1);
     one.stance = arm.wary;
     one.slow = wards || aims || this.reel > 0 || this.burden >= 1;
     Object.assign((one.grip ??= {}), {
@@ -1162,7 +1192,11 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
       gone = this.arm === ARMS[0] || this.aims?.shot >= 0 || (this.arm.shot?.throws && this.wait > 0.3), // the last one has just left the hand
       seen = !!(st.sword && right && one.mesh.visible && !gone),
       form = shape(st.sword);
-    one.grips = st.sword || this.lit > 0 ? this.holds : null;
+    const busy1 =
+      one.wary || this.t < this.time || !!this.aims || !!this.rolls || !!this.dive || this.up > 0.05;
+    this.calm = busy1 ? 0 : (this.calm ?? EASE) + dt;
+    const worn = this.worn.step(dt, { gear: HANGS[st.sword] ?? -1, board: st.shield && !st.pack && !this.#behind() ? 1 : 0, calm: this.calm >= EASE && !st.out, hurry: this.t < this.time || !!this.aims || this.warding }); // prettier-ignore
+    one.grips = st.sword || this.lit > 0 || worn ? this.holds : null;
     if (one.grips) one.closed ??= [];
     if (one.closed && !this.arm.other) one.closed[0] = undefined;
     this.#torch(J, left, dt);
@@ -1174,11 +1208,17 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     this.#board(J, left);
     this.#pack(J);
     this.string.visible = seen && !!shot;
+    this.sheath.visible = false;
     if (!seen) {
       this.arrows?.nock(null);
+      if (this.worn.s < 1 && right && one.mesh.visible) this.#hung(J);
       return;
     }
-    if (shot) return this.#hang(J, left, right);
+    if (shot) {
+      this.#hang(J, left, right);
+      if (worn) this.#hung(J);
+      return;
+    }
     this.arrows?.nock(null);
     // through the middle of the fist, its edge to where the knuckles look
     const X = unit(sub(right[3], right[2])),
@@ -1191,6 +1231,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     const c = add(fist(right, 1, J.R), v.toArray(), -this.choke);
     Object.assign(at, { x: c[0], y: c[1], z: c[2] });
     this.#turn(mesh, v, this.X.set(...X));
+    if (HANGS[st.sword]) this.#hung(J);
   }
   // Where it is black (`dark`, 0 to 1, said by the place they are in) they light a torch and hold it up in the left hand, if that one is free. unlit: they would rather
   // not be seen.
@@ -1256,6 +1297,99 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
   // weapon goes where the recorded hand and the blow take it. The left hand, on what takes both, follows, and lets go of what it cannot reach. S, put: see
   // `grips` in traveller.js.
   #holds(S, put) {
+    const { t, s } = this.worn;
+    if (t === 1 && s === 1) return this.#grasps(S, put, 1);
+    const { one } = this,
+      L = this.#frame(S);
+    // what the hands would do with it anyway, as far as it is out
+    this.#grasps(S, (i, g, k = 1) => put(i, g, k * smooth(0.8, 1, i || !this.worn.board ? t : s)), t);
+    const bring = (i, g, k) =>
+      put(i, { ...g, e: L.out(g.e), w: L.out(g.w), f: L.dir(g.f), back: L.dir(g.back) }, k);
+    if (HANGS[this.st.sword] === BOW && t < 1 && t > 0)
+      bring(0, armTo(L.in(S.arms[0][0]), -1, { at: off(L.in(S.arms[0][0])), way: [0, 0.2, -1], r: 0.018, either: true }, SHORT), smooth(0, 0.25, t) * (1 - smooth(0.6, 1, t))); // prettier-ignore
+    this.worn.pose({ by: [0, 0, 0], on: L.on, turned: v => L.face(PART.hips, v), shoulder: i => L.in(S.arms[i][0]), BODY: SHORT, put: bring }); // prettier-ignore
+    for (const i of [0, 1]) if (t < 0.9 || i === 0) one.closed[i] = this.worn.shut[i] ? 1 : t < 0.9 ? 0.2 : undefined; // prettier-ignore
+  }
+  // The body as sheathed.js sees it: where its middle is over the ground, facing -z, as large as one of the crowd; and back from there to the world.
+  #frame(S) {
+    const { R, F } = S,
+      f = unit([F[0], 0, F[2]]),
+      r = unit(add(R, f, -dot(R, f))),
+      O = S.hip,
+      axes = (x, y) => [x, y, cross(x, y)],
+      hips = axes(S.hr, S.Uh),
+      chest = axes(S.cr, S.Up),
+      of = part => (part === PART.chest ? chest : hips),
+      turn = ([x, y, z], p) => add(add(add([0, 0, 0], x, p[0]), y, p[1]), z, p[2]),
+      dir = v => add(add([0, v[1], 0], r, v[0]), f, -v[2]),
+      back = v => [dot(v, r), v[1], -dot(v, f)],
+      into = p => add([0, 0.95, 0], back(sub(p, O)), 1 / SIZE),
+      out = p => add(O, dir(sub(p, [0, 0.95, 0])), SIZE);
+    return {
+      dir,
+      out,
+      in: into,
+      back,
+      face: (part, v) => back(turn(of(part), v)),
+      on: (part, p) => {
+        if (part === PART.foreL || part === PART.handL) {
+          const [, e, h, tip] = S.arms[0];
+          return into(
+            part === PART.foreL ? mix(e, h, (1.13 - p[1]) / 0.24) : mix(h, tip, (0.89 - p[1]) / 0.2),
+          );
+        }
+        const c = part === PART.chest,
+          q = turn(of(part), sub(p, [0, c ? 1.1 : 0.95, 0]));
+        return into(add(c ? S.waist : O, q, SIZE));
+      },
+    };
+  }
+  // Whatever is not in the hands: the weapon and the shield where they hang, or on the way out.
+  #hung(J) {
+    const { mesh, board, boardAt, at, st, worn } = this,
+      L = this.#frame(J),
+      back = v => L.back(v.toArray()),
+      e = [0, 1, 2].map(() => new THREE.Vector3()),
+      axes = m => (m.updateMatrix(), m.matrix.extractBasis(...e), e.map(v => back(v.normalize()))),
+      set = (m, to, T, X, Y, Z) => {
+        const p = L.out(T.at);
+        Object.assign(to, { x: p[0], y: p[1], z: p[2] });
+        m.quaternion.setFromRotationMatrix(
+          this.M.makeBasis(...[X, Y, Z].map(v => new THREE.Vector3(...L.dir(v)))),
+        );
+        m.visible = true;
+      },
+      minus = v => v.map(q => -q),
+      ends = {};
+    {
+      const [x, y, z] = axes(mesh);
+      ends.grip = { at: L.in([at.x, at.y, at.z]), X: minus(z), Y: y, Z: x };
+    }
+    if (board.visible) {
+      const [x, y, z] = axes(board);
+      ends.arm = { at: L.in([boardAt.x, boardAt.y, boardAt.z]), X: minus(z), Y: x, Z: minus(y) };
+    }
+    this.sheath.visible = false;
+    for (const { thing, T } of worn.things(L.on, false, 0, ends)) {
+      if (thing === 'scabbard') {
+        this.sheath.scale.set(1, st.sword === LONG ? 1.27 : st.sword === DAGGER ? 0.4 : 1, 1);
+        set(this.sheath, this.sheathAt, T, T.Z, T.Y, T.X.map(v => -v)); // prettier-ignore
+      } else if (thing.startsWith('round')) {
+        if (worn.s < 1) set(board, boardAt, T, T.Y, minus(T.Z), minus(T.X));
+      } else if (worn.t < 1) set(mesh, at, T, T.Z, T.Y, minus(T.X));
+    }
+    if (HANGS[st.sword] === BOW && worn.t < 1) {
+      const [x, y, z] = axes(mesh),
+        T = between(slung(L.in(J.arms[0][0]), worn.t), { at: L.in([at.x, at.y, at.z]), X: x, Y: y, Z: z }, smooth(0.6, 1, worn.t)); // prettier-ignore
+      set(mesh, at, T, T.X, T.Y, T.Z);
+      this.string.quaternion.copy(mesh.quaternion);
+    }
+  }
+  // Whether the shield is on the back because both hands are wanted.
+  #behind() {
+    return (this.arm.both || this.lit > 0.5) && !this.st.pack;
+  }
+  #grasps(S, put, out) {
     const { st, one, arm } = this,
       [sh, , h, tip] = S.arms[0],
       rest = 1 - Math.min(1, S.hand?.w ?? 0),
@@ -1314,7 +1448,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     if (!board.visible) return;
     const { F, R, chest, Up, cf } = J,
       g = this.shielded ? (one.grip?.guard ?? 0) : 0,
-      back = (this.arm.both || this.lit > 0.5) && !st.pack, // where a pack already is, the shield stays on the arm
+      back = this.#behind(), // where a pack already is, the shield stays on the arm
       [, e, h] = arm,
       z = this.Z2;
     if (back) {

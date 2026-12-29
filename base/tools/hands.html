@@ -73,6 +73,7 @@
   for (const [k, [arm, gear]] of Object.entries(WEAPONS)) {
     FIGHTS['calm-' + k] = [arm, gear, null, 'calm'];
     FIGHTS['wary-' + k] = [arm, gear, null, 'wary'];
+    FIGHTS['draws-' + k] = [arm, gear, null, 'draws'];
     FIGHTS['blow-' + k] = [arm, gear, ['sword-regular-a']];
   }
   // What is looked at. [name, what a Doer does, what one of a crowd does, how much of them is in the picture, how high its middle is]
@@ -129,7 +130,11 @@
         q = { id: 21, x: 0.62, y: 0, z: 0, yaw: 0, tall: 1, folk: 3, tone: 0.4, hood: 0, stoop: 0, work: 0, sit: 0, gear, wear: 0, fray: rest === 'calm' ? undefined : 'fight' }; // prettier-ignore
       st.sword = arm;
       if (blows && gone % 1.4 > 0.5) q.blow = blow.r === r ? blow : (blow = { r, name: blows[r % blows.length], lands: 0.35 });
-      fight.people.hunted = rest === 'calm' ? 0 : 1;
+      fight.people.hunted = rest === 'calm' || (rest === 'draws' && gone < 1.65) ? 0 : 1;
+      if (rest === 'draws' && gone < 1.65) fight.calm = 99;
+      st.shield = rest === 'draws' && arm !== 5 && arm !== 7 ? 1 : 0;
+      if (rest === 'draws') Object.assign(q, { wear: st.shield * 128, fray: gone < 1.65 ? undefined : 'fight', calm: gone < 1.65 });
+      if (rest === 'calm') q.calm = true;
       if (!blows && !rest) q.ward = { shield: false, both: true, side: 0.2, high: 0.2 };
       if (!!fight.guards !== !(blows || rest)) fight.guard(!(blows || rest));
       if (blows && Math.floor((gone - dt) / 1.4) !== r) fight.strike();
@@ -174,7 +179,7 @@
     many,
     show(n, look, { side = 38, w, h, close = 1, at, bare }) {
       const [, , , size, high = 0.88] = L.find(l => l[0] === n),
-        long = USES[n]?.long ?? (FIGHTS[n] ? 2.8 : USES[n]?.walks ? 1.2 : 2),
+        long = USES[n]?.long ?? (n.startsWith('draws') ? 1.9 : FIGHTS[n] ? 2.8 : USES[n]?.walks ? 1.2 : 2),
         c = document.createElement('canvas'),
         x = c.getContext('2d'),
         miss = {},
@@ -202,6 +207,7 @@
       };
       // from close by: at the hands of one of the two
       const see = () => {
+        if (at === 'me' && n.startsWith('draws')) return eye(0, size / close, 1.02, side, -0.62);
         if (at === 'me' && FIGHTS[n]) {
           const h = me.J.arms[+(st.sword !== 7)][2]; // the bow is in the left hand
           return eye(h[2], size / close, h[1], side, h[0]);

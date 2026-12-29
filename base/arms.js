@@ -411,6 +411,17 @@ export function shape(i) {
   }
   return made[i];
 }
+// What a blade hangs in: its mouth at 0, down along +y; made for the sword.
+export function scabbard() {
+  if (!made.scabbard) {
+    const b = new Shape();
+    b.bar(0.036, 0, 0.83, 0.014, [0.075, 0.04, 0.026], 0.55)
+      .bar(0.04, -0.004, 0.05, 0.018, BRASS)
+      .bar(0.022, 0.8, 0.88, 0.011, BRASS, 0.5);
+    made.scabbard = b.done();
+  }
+  return made.scabbard;
+}
 // A stick with something on it that burns: base/flame.js makes the flame, at 0.6 up.
 export function brand() {
   if (!made.brand) {

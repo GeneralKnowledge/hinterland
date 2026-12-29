@@ -453,7 +453,7 @@ export class Lives {
       const r = b.get(p),
         age = this.age(p),
         thin = (this.rest.hungry[this.home(p)] ?? 0) > 5 ? 4 : 1;
-      if (!r.ill && this.chance('illness') < ((0.2 + (age < 4 || age > 60 ? 0.25 : 0)) / YEAR) * thin * (1 + 5 * (about[this.home(p)] ?? 0) + 0.6 * (about[b.place(p)] ?? 0))) {
+      if (!r.ill && this.chance('illness') < ((0.2 + (age < 4 || age > 60 ? 0.25 : 0)) / YEAR) * thin * (1 + 2 * (about[this.home(p)] ?? 0) + 0.1 * (about[b.place(p)] ?? 0))) {
         this.falls(p, thin > 1 ? [this.#hunger(this.home(p))].filter(Boolean) : []);
       } else if (r.ill) {
         const days = b.day - b.get(r.ill).day,

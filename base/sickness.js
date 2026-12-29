@@ -87,7 +87,7 @@ export class Sickness {
   }
   #told(n, S, now) {
     const { trade } = this;
-    if (now >= MANY && !S.told) {
+    if (now >= MANY && now * trade.s.nodes[n.id].folk > 2.5 && !S.told) {
       S.told = true;
       trade.note('sickness', n, { to: n.id, from: S.from, w: 1 });
     } else if (S.told && now < 0.01) {

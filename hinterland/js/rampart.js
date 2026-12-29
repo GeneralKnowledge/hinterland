@@ -349,8 +349,8 @@ function arches(b, f, x, o, H, h, over) {
       }); // what the water brought
   }
 }
-// Stone steps up the inside, along the wall. stair: { x0 where they begin, x1 where they arrive }.
-function climb(b, { x0, x1 }, H, h) {
+// Stone steps up the inside, along the wall. stair: { x0 where they begin, x1 where they arrive, low: how far the ground there lies below the wall's own line }.
+function climb(b, { x0, x1, low }, H, h) {
   const n = ceil(H / RISE),
     d = (x1 - x0) / n;
   // each step is the end of a course that runs on under all those above it
@@ -366,8 +366,11 @@ function climb(b, { x0, x1 }, H, h) {
     });
     slabOnly(b, min(u, u + d), max(u, u + d), -1, y + H / n, -HALF - 1.45, -HALF + 0.1);
   }
-  // and one more at the foot, for where the ground lies lower than the wall reckons
-  slab(b, min(x0, x0 - d), max(x0, x0 - d), -1.5, 0.02, -HALF - 1.45, -HALF + 0.1, -HALF - 1.45, -HALF + 0.1, { ...STUFF.old, seed: h(198) }); // prettier-ignore
+  // and more at the foot, down to where the ground really lies, which may be lower than the wall reckons
+  for (let i = 0; i <= max(0, ceil(low / RISE) - 1); i++) {
+    const [u, v] = [x0 - d * i, x0 - d * (i + 1)];
+    slab(b, min(u, v), max(u, v), -1.5 - low, 0.02 - i * RISE, -HALF - 1.45, -HALF + 0.1, -HALF - 1.45, -HALF + 0.1, { ...STUFF.old, seed: h(198 - i) }); // prettier-ignore
+  }
   const e = d * 4; // somewhere to stand at the top
   slab(b, min(x1, x1 + e), max(x1, x1 + e), -1, H, -HALF - 1.45, -HALF + 0.1, -HALF - 1.42, -HALF + 0.1, {
     ...STUFF.old,
@@ -794,8 +797,9 @@ export class Rampart {
     for (const { part, u } of this.line.stairs) {
       const p = this.w.parts[part],
         mid = (p.u1 - p.u0) / 2,
-        long = ceil(p.high / RISE) * GO;
-      if (!p.breach) out.set(part, { x0: mid - u, x1: mid - u - long, u0: u, u1: u + long + 1 });
+        long = ceil(p.high / RISE) * GO,
+        low = lerp(p.g0, p.g1, u / (p.u1 - p.u0)) - min(...[0.2, 0.9, 1.6].map(by => this.site.y(...this.line.at(p.side, p.u0 + u - by, -HALF - 0.7)))); // prettier-ignore
+      if (!p.breach) out.set(part, { x0: mid - u, x1: mid - u - long, u0: u, u1: u + long + 1, low });
     }
     return out;
   }
@@ -1045,7 +1049,9 @@ export class Rampart {
   }
   // Whether that place is in the city: behind the outer face of its wall.
   within(x, z, more = 0) {
-    if (hypot(x, z) > this.line.most + max(0, more)) return false;
+    const d = hypot(x, z);
+    if (d > this.line.most + max(0, more)) return false;
+    if (more >= -1 && d < this.line.least) return true;
     return this.line.off(x, z) < 1 + more;
   }
 }

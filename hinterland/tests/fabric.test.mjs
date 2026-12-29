@@ -25,6 +25,7 @@ const sound = f => {
     assert.equal(f.near(h).length, sides(h.out).length);
   }
   for (const d of f.doors()) assert.equal(wrong(d), null);
+  assert.ok(l.filter(h => f.top(h)?.how === 'stair').length > 5, 'some have a stair outside');
 };
 test('a quarter grows: houses keep off each other and off the streets', () => {
   for (const [seed, i] of [[1, 0], [2, 1], [3, 0], [5, 1]]) {

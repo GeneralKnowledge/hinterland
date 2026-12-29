@@ -78,7 +78,7 @@ const got = await p.evaluate(
       out.stairs = R.stairs.size;
       for (const [i, t] of R.stairs) {
         const p = w.parts[i],
-          a = on(p, p.u0 + t.u0 - 0.9, -3.05),
+          a = on(p, p.u0 + t.u0 - 0.9 - Math.max(0, t.low) * 1.5, -3.05),
           top = p.g0 + ((p.g1 - p.g0) * t.u1) / (p.u1 - p.u0) + p.high,
           q = { x: X + a[0], y: Y + c.site.y(...a), z: Z + a[1], yaw: 0 },
           me = new Walker(q);

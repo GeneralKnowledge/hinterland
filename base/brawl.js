@@ -249,7 +249,7 @@ export class Brawl {
     for (const [, , f] of l) f.place = undefined;
     const all = l.filter(([, id, f]) => {
       const o = at.get(id);
-      return o && f.D < 14 && !f.bow && !f.lead && !f.kneel && !(f.flat > 0) && f.gear !== GEAR.none && !f.fists && this.skill(o) >= 0.6; // prettier-ignore
+      return o && f.D < 14 && !f.spares && !f.bow && !f.lead && !f.kneel && !(f.flat > 0) && f.gear !== GEAR.none && !f.fists && this.skill(o) >= 0.6; // prettier-ignore
     });
     this.press = (this.press ?? 1) - dt;
     if (all.length < 3) return;
@@ -333,7 +333,7 @@ export class Brawl {
     else if (f.mode === 'fight') {
       if (!foe || D > reach || f.t > f.end || (f.foe === 'you' && st.out)) {
         if (!f.pick) f.mode = 'back';
-      } else if (f.gear === GEAR.bow) {
+      } else if (f.gear === GEAR.bow && !f.spares) {
         if (f.foe === 'you') people.hunted++;
         o.gear = f.gear;
         const { x, z } = foe,
@@ -369,7 +369,7 @@ export class Brawl {
         f.yaw += Math.max(-turn * dt, Math.min(turn * dt, wrap(to - f.yaw)));
         const off = Math.abs(wrap(to - f.yaw)),
           round = f.place !== undefined,
-          near = f.turn ? A.near + (round && Math.abs(f.aside) > 0.5 ? 0.9 : 0) : 3.3;
+          near = f.spares ? 2.9 : f.turn ? A.near + (round && Math.abs(f.aside) > 0.5 ? 0.9 : 0) : 3.3;
         if (f.hop > 0) {
           vx = f.hx * 3.4;
           vz = f.hz * 3.4;
@@ -416,7 +416,7 @@ export class Brawl {
       }
     }
     if (f.mode === 'flee' && !f.battle) {
-      if (f.t > 14 || D > 60) f.mode = 'back';
+      if (f.t > Math.min(14, f.end) || D > 60) f.mode = 'back';
       else {
         tx = f.x + ((f.x - st.x) / (D || 1)) * 9 + Math.sin(id + f.t) * 3;
         tz = f.z + ((f.z - st.z) / (D || 1)) * 9;
@@ -565,6 +565,7 @@ export class Brawl {
     }
     if (f.stun > 0 || f.hop > 0) return;
     if (f.ward && !(f.hold > 0) && !f.post) f.ward = null;
+    if (f.spares) return;
     f.next -= dt;
     // Is what they hold up in the way? Then rather go round it, or wait until it comes down, though not for ever.
     if (f.waits > 0) {

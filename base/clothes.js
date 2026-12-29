@@ -19,6 +19,16 @@ export const KIT = {
   strips: 4096, // of cloth wound round the shins
   theirs: 8192, // the second colour is that of their people
 };
+// All of it as one number.
+export function told(o) {
+  let how = 0,
+    at = 1;
+  for (const [k, bits] of HOW) {
+    how += (o[k] ?? 0) * at;
+    at *= 2 ** bits;
+  }
+  return how;
+}
 const HEAD = KIT.coif | KIT.kerchief | KIT.straw | KIT.cap;
 // How `how` is put together: what it holds, and how many bits each has. clothes in glsl-folk.js takes it apart in this order.
 export const HOW = [
@@ -86,6 +96,9 @@ const ANY = [0.12, 0, 0.2, 0.08, 0.22, 0.35, 0.1, 0.2, 0.42],
       return 255 * Math.sqrt(v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
     }),
   clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+
+// A colour as it is in `fit`, for whoever dresses people by hand.
+export const dyed = c => pack(root(c).map(Math.round));
 
 // Whether somebody is a woman, 1 or 0: said, or as their name has it.
 export const sexOf = p => p.sex ?? (p.name ? +SHE.test(p.name) : undefined);
@@ -195,11 +208,6 @@ export function outfit(
   if (o.livery > 1) Object.assign(o, { cloth: 0, patches: Math.min(1, o.patches) });
   main = shade(main, 50);
   trim = shade(trim, 60);
-  let how = 0,
-    at = 1;
-  for (const [k, bits] of HOW) {
-    how += o[k] * at;
-    at *= 2 ** bits;
-  }
+  const how = told(o);
   return { ...o, kit, main, trim, rank: now, bare: !(kit & HEAD) && !hood, fit: [kit, main, trim, how] };
 }

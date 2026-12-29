@@ -173,7 +173,7 @@ export class Garrison {
   // Someone begins to fight, however that came about: whoever has the wall does it from there.
   joins(o, f) {
     const m = this.city.folk[o.p.id - 1];
-    if (!m || m.p !== o.p || m.job !== 'guard' || f.mode !== 'fight') return;
+    if (!m || m.p !== o.p || m.job !== 'guard' || f.mode !== 'fight' || f.spares) return;
     const { x: X, z: Z } = this.city.at,
       w = m.round;
     if (!w || this.city.rampart.walk(o.x - X, o.z - Z) === null) return void (o.d > 16 && this.afoot(f));

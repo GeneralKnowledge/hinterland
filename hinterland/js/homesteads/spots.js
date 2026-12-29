@@ -1,6 +1,6 @@
 // Where people of a homestead stand to do something, and how they get from one place to another. Whoever builds the place says where things are, and
 // whoever fills the day (days.js) only asks here, so that a barn can be moved without anybody walking into its wall.
-//   spots(o)     { well, wood, fire, floor, oven, rick, barn, byre: [x, z, yaw] in the world, with yaw the way somebody looks who works there, or null
+//   spots(o)     { well, wood, chop, fire, floor, oven, rick, barn, byre: [x, z, yaw] in the world, with yaw the way somebody looks who works there, or null
 //                  middle, ovenAt, rickAt: where those things are themselves, seats: [[x, z, yaw], ...] about the fire, sticks: [[x, z], ...] at the edge of the wood, with 4 m of room, fields: [[x, z, yaw], ...] before the gate of each,
 //                  closes: [{ gate, in: [x, z], shed, trough }, ...], plots: [{ door, yard, quern, wash, pen, shed, barn, coop, bees, dung, rick, churn, milk, into }, ...] by number
 //                  washing, linen, dairy: the middle of the wash place, the line and the dairy (base/housework.js) as [x, z, yaw], or null }
@@ -10,10 +10,10 @@
 // The boundaries, lanes and gates are bounds.js's, and what stands in the yards is yard.js's.
 import { hash } from 'base/random.js';
 import { PEN, turn } from '../steading.js';
-import { away, barred, cellAt, grown, way as walk, WELL } from './bounds.js';
+import { away, barred, cellAt, grown, way as walk } from './bounds.js';
 import { yards, BARN, SHED } from './yard.js';
+import { dug } from 'base/wells.js';
 
-export { WELL };
 const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
   { sin, cos, hypot, atan2, floor: whole } = Math,
   kept = new WeakMap();
@@ -40,6 +40,8 @@ function free(o, r, n, taken) {
       // and nothing between it and where people walk
       const l = walk(o, [o.x, o.z], [x, z]);
       if (l.reduce((v, q, i) => v + (i && D(q, l[i - 1])), 0) > 2 * R + 25) continue; // a stone's throw off, but all the way round the gardens
+      const shut = l => l.some((q, i) => i && barred(g, l[i - 1], q));
+      if (shut(l)) continue;
       if (cells.some(c => l.some((q, i) => i && [0.25, 0.5, 0.75, 1].some(t => away(c.line, l[i - 1][0] + (q[0] - l[i - 1][0]) * t, l[i - 1][1] + (q[1] - l[i - 1][1]) * t) < 0.35)))) continue; // prettier-ignore
       return [x, z, r];
     }
@@ -75,6 +77,36 @@ function edges(o) {
   }
   return l;
 }
+// The well: as old as the hamlet, and what it is made of is what grows or lies about there. Whoever draws comes to it from the lane.
+export function wellOf(o) {
+  if (o.dug) return o.dug;
+  const n = o.plots.length,
+    [x, z] = o.well,
+    // the nearest place where people walk
+    q = o.trod.reduce(
+      (v, s) => {
+        for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+          const p = [s[0] + (s[2] - s[0]) * t, s[1] + (s[3] - s[1]) * t],
+            d = D(p, [o.x + x, o.z + z]);
+          if (d < v.d) v = { d, p };
+        }
+        return v;
+      },
+      { d: 99, p: [o.x, o.z] },
+    ).p,
+    w = dug(o.k, { age: 25 + 90 * hash(o.k, 1, 1994), means: o.estate ? 0.7 : 0.2 + 0.35 * hash(o.k, 2, 1994), wood: o.dry ? 0.1 : 0.75, dry: o.dry, folk: 4 * n, room: 5, beasts: n > 3 }); // prettier-ignore
+  return (o.dug = Object.assign(w, { x, z, yaw: atan2(o.x + x - q[0], o.z + z - q[1]) }));
+}
+// What there is to sit on about the fire: each dragged there by somebody else, nearer or further off, and mostly on the side away from the smoke.
+// [{ a: which way from the fire, r: how far, turn, what }]
+export function benches(o) {
+  const h = q => hash(o.k, q, 1993);
+  let a = 6.283 * h(0);
+  return [0, 1, 2, 3].map(i => {
+    a += 1.12 + 0.85 * h(1 + i) ** 2;
+    return { a, r: 2.25 + 0.75 * h(6 + i), turn: 0.5 * (h(11 + i) - 0.5), what: h(16 + i) < 0.45 ? 'log' : h(16 + i) < 0.6 ? 'slab' : 'bench' }; // prettier-ignore
+  });
+}
 export function spots(o) {
   let s = kept.get(o);
   if (s) return s;
@@ -82,13 +114,13 @@ export function spots(o) {
     Y = yards(o),
     green = (x, z) => [o.x + x, o.z + z],
     at = (p, q) => [...p, facing(p, q)],
-    well = green(...WELL),
-    chop = green(-4.6, 3.4),
+    well = green(...o.well),
     taken = [
-      [...well, 1.6],
-      [...chop, 1.4],
+      [...well, wellOf(o).room],
       [o.x, o.z, 3.4],
-    ];
+    ],
+    chop = free(o, 1.3, 7, taken)?.slice(0, 2) ?? green(-4.6, 3.4);
+  taken.push([...chop, 1.4]);
   const [floor, oven, rick] = [
     [3.1, 1],
     [2.5, 2],
@@ -134,17 +166,18 @@ export function spots(o) {
       };
     });
   s = {
-    well: at(green(WELL[0] - 1.35, WELL[1] + 0.3), well),
-    wood: at(green(-4.6, 4.5), chop),
+    well: stand([...well, wellOf(o).yaw], wellOf(o).at),
+    wood: at([chop[0] - 0.3, chop[1] + 1.06], chop),
+    chop,
     sticks: edges(o),
     fire: [o.x, o.z, 0],
-    seats: Array.from({ length: 12 }, (_, i) => {
+    seats: benches(o).flatMap(({ a, r, turn }) =>
       // three to a bench; the benches are look.js's
-      const a = whole(i / 3) * 1.5708 + 0.6,
-        w = (i % 3) * 0.5 - 0.5,
-        p = green(sin(a) * 2.7 + cos(a) * w, cos(a) * 2.7 - sin(a) * w);
-      return [...p, a];
-    }),
+      [-0.5, 0, 0.5].map(w => [
+        ...green(sin(a) * r + cos(a + turn) * w, cos(a) * r - sin(a + turn) * w),
+        a + turn,
+      ]),
+    ),
     floor: before(floor, 0.9),
     middle: floor,
     oven: before(oven, 2.2),

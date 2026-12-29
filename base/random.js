@@ -7,6 +7,13 @@ export function hash(ix, iz, s = 0) {
   h = Math.imul(h ^ (h >>> 15), 2246822519);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
+// n people or things round something, as they came and sat down, not measured out: [[angle, how far off, about 1] ...]. k: which circle this is.
+export function about(n, k = 0) {
+  const gaps = Array.from({ length: n }, (_, i) => 0.6 + 0.8 * hash(k, i, 641)),
+    all = gaps.reduce((v, g) => v + g, 0) || 1;
+  let a = 6.2832 * hash(k, n, 642);
+  return gaps.map((g, i) => [(a += (g / all) * 6.2832), 0.93 + 0.2 * hash(k, i, 643)]);
+}
 export function rng(seed) {
   let a = (seed * 4294967296) >>> 0;
   return () => {

@@ -20,8 +20,9 @@ import {
 } from 'base/homes.js';
 import { stair, jamb, quarried, takings } from 'base/worn.js';
 import { put as place } from 'base/goods.js';
+import { villageWell } from 'base/wells.js';
 import { crooked, boards, board, keepsakes } from 'base/handmade.js';
-import { hash, smooth } from 'base/random.js';
+import { about, hash, smooth } from 'base/random.js';
 import { sample, road, extra } from './land.js';
 
 const frame = (b, p) => {
@@ -47,6 +48,7 @@ export function town(p, world, sort) {
   };
   h.spots = [{ x: 0, z: 0, r: 6 }];
   layOut(h, road, p.plots ?? 13, p.homes);
+  if (sort === 'machine') h.spots.push({ x: -10, z: 3, r: 3 }, { x: 8, z: 8, r: 3 }); // their masts
   h.well = h.free(8, 2.6, 7); // where they struck water, and not always beside the fire
   // The fields lie outside the wall, not across it.
   const wall = wallOf(h),
@@ -526,39 +528,30 @@ export class Towns extends Homes {
             yaw: i * 0.9,
             solid: false,
           });
-        for (let i = 0; i < 5; i++) {
-          const a = (i / 5) * 6.283 + 0.5;
-          b.block(Math.cos(a) * 2.7, -0.05, Math.sin(a) * 2.7, 1.4, 0.42, 0.5, {
-            mat: OLD,
-            course: 0,
-            yaw: -a + Math.PI / 2,
-            tx: 0.95,
-            tz: 0.9,
-            seed: hash(i, 1, 762),
-          });
+        const K = Math.round(h.x * 3 + h.z);
+        for (const [i, [a, r]] of about(5, K).entries()) {
+          b.block(
+            Math.cos(a) * 2.7 * r,
+            -0.05,
+            Math.sin(a) * 2.7 * r,
+            1 + 0.7 * hash(K, i, 825),
+            0.36 + 0.12 * hash(K, i, 826),
+            0.5,
+            {
+              mat: OLD,
+              course: 0,
+              yaw: -a + Math.PI / 2 + 0.5 * (hash(K, i, 827) - 0.5),
+              tx: 0.95,
+              tz: 0.9,
+              seed: hash(i, 1, 762),
+            },
+          );
         }
       }
     }
     if (sort !== 'old') {
-      // the well: the reason any of this is here. The rope has cut into its rim
-      const { x, z } = h.well;
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * 6.283,
-          dip = 0.13 * hash(i, 2, 763);
-        b.block(x + Math.cos(a) * 1.05, -0.3, z + Math.sin(a) * 1.05, 0.7, 1.05 - dip, 0.36, {
-          mat: OLD,
-          course: 0,
-          yaw: Math.PI / 2 - a,
-          seed: hash(i, 3, 763),
-          tx: 0.95,
-        });
-      }
-      b.block(x, -0.3, z, 1.7, 0.75, 1.7, { mat: BURNT, solid: false });
-      for (const s of [-1, 1]) b.block(x + s * 1.2, -0.3, z, 0.16, 2.7, 0.16, { mat: WOOD });
-      b.block(x, 2.2, z, 2.8, 0.14, 0.14, { mat: WOOD, solid: false })
-        .block(x + 0.2, 0.9, z, 0.03, 1.3, 0.03, { mat: STRAW, solid: false })
-        .block(x + 0.2, 0.7, z, 0.3, 0.32, 0.3, { mat: WOOD, tx: 1.1, tz: 1.1, solid: false })
-        .block(x + 1.9, -0.1, z + 0.9, 1.5, 0.42, 0.6, { mat: OLD, course: 0, seed: 0.4 });
+      // the well: the reason any of this is here
+      villageWell(b, h, g, true);
       takings(b, h.pile.x, g(h.pile.x, h.pile.z), h.pile.z, 0.8 * h.side, Math.round(h.x) % 97);
     }
     if (on && sort !== 'old') {

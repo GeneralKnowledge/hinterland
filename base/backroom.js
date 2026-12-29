@@ -310,7 +310,8 @@ export function vault(b, { k = 0.3, sort = 'dice', back = false } = {}) {
   // drink, along the wall on the left
   const bar = z => {
     F.counter(at(-5.35, z, -PI / 2), 3.4, k);
-    F.casks(at(-6.45, z, -PI / 2), 5, k, 2);
+    F.casks(at(-6.45, z - 0.75, -PI / 2), 3, k, 2);
+    F.casks(at(-6.45, z + 0.85, -PI / 2), 2, k + 0.2, 2, 'spirit');
     for (let i = 0; i < 6; i++) [F.mug, F.jug, F.beaker, F.mug][floor(q(k, 280 + i) * 4)](at(-5.3 + off(k, 290 + i, 0.12), z - 1.4 + i * 0.52, i, 1.06), k + i * 0.13, true); // prettier-ignore
     F.lantern(at(-5.2, z + 0.2, 0, 2.7));
     for (const e of [-0.7, 0.8]) say(spots.serve, -5.85, z + e, -PI / 2);
@@ -381,7 +382,8 @@ export function vault(b, { k = 0.3, sort = 'dice', back = false } = {}) {
       H.crates(at(x, z, off(k, 340 + i, 0.5)), k + i * 0.21);
       sack(at(x - 1.1, z + 0.2, i), [14, 11, 9][i % 3]);
     }
-    F.casks(at(0, LD - 0.55), 4, k, 2);
+    F.casks(at(-0.55, LD - 0.55), 3, k, 2);
+    F.casks(at(1.05, LD - 0.55), 2, k + 0.4, 1, 'wine');
     bar(3.4);
     H.scales(at(...table('square', -0.8, 5, 1.4, 1), 0.3, F.TOP));
     table('cask', 2.7, 5.2, 0.9, 2, { dice: true });

@@ -17,7 +17,8 @@ import {
 } from './homes.js';
 import { dens, siteOf, DRUMS, yard } from './camp.js';
 import { camps, built } from './camps.js';
-import { hash } from './random.js';
+import { about, hash } from './random.js';
+import { firestones } from './goods.js';
 import { brewing } from './homestead.js';
 import { draw as shaped, doorway, hearthAt, DOOR } from './shaped.js';
 import { Doors } from './doors.js';
@@ -67,16 +68,7 @@ export const WORKS = {
     bare: 1.5, // no grass this far round it, for roofs.js
     quick: true,
     draw(b, k, o) {
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * 6.283;
-        b.block(Math.cos(a) * 0.62, -0.1, Math.sin(a) * 0.62, 0.34, 0.27, 0.26, {
-          mat: STONE,
-          yaw: -a,
-          tx: 0.8,
-          tz: 0.8,
-          solid: false,
-        });
-      }
+      firestones(b, 0.62, Math.round((o?.x ?? 0) * 7 + (o?.z ?? 0) * 13));
       for (let i = 0; i < 4; i++)
         b.block(0, 0.04 + i * 0.05, 0, 0.8, 0.1, 0.11, {
           mat: o.lit === false ? BURNT : i % 2 ? GLOW : BURNT,
@@ -318,9 +310,9 @@ export const WORKS = {
       if (k < 1) pegs(b, 2.2, 2.2);
       const n = Math.round(11 * part(k, 0, 0.7));
       for (let i = 0; i < n; i++) {
-        const a = (i / 11) * 6.283 + 0.28,
-          x = Math.sin(a) * 1.9,
-          z = Math.cos(a) * 1.9,
+        const [a, r] = about(11, 3)[i],
+          x = Math.sin(a) * 1.9 * r,
+          z = Math.cos(a) * 1.9 * r,
           s = 0.75 + 0.5 * hash(i, 3, 866);
         b.block(x, h(x, z) - 0.15, z, 0.38 * s, 0.55 * s, 0.3 * s, { mat: STONE, yaw: a, tx: 0.7, tz: 0.7, solid: false }); // prettier-ignore
       }

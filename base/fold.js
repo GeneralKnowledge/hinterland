@@ -3,10 +3,11 @@
 // wall between went into the new one. grow() decides, build() draws it with a Mason. The same k and the same ground always give the same pen.
 import { hash } from './random.js';
 import { STONE, WOOD, EARTH, STRAW, BURNT } from './stuff.js';
-import { put, stick, barrel, rock } from './goods.js';
+import { put, stick, rock } from './goods.js';
 import { fence, fenceFor } from './handmade.js';
 import { patch } from './patches.js';
 import { tufts } from './leftovers.js';
+import { cask } from './stores.js';
 
 const { hypot, sin, cos, atan2, min, max, floor, PI } = Math,
   TAU = PI * 2,
@@ -220,7 +221,7 @@ export function build(b, f, g, { bald = false } = {}) {
     t.block(0, -0.08, 0, 1.05, 0.46, 0.55, { mat: STONE, course: -1, roll: 0.04 });
     t.block(0, 0.34, 0, 0.82, 0.05, 0.34, { mat: BURNT, ...no });
   } else {
-    barrel(put(t, -0.1, -0.35, 0), false); // sunk to half its height
+    cask(put(t, -0.1, -0.42, 0), h(9), { holds: 'water', solid: false, full: 0.9 }); // sunk to half its height
     t.solidOnly([[-0.4, -0.2, -0.3], [0.2, -0.2, -0.3], [0.2, -0.2, 0.3], [-0.4, -0.2, 0.3], [-0.4, 0.45, -0.3], [0.2, 0.45, -0.3], [0.2, 0.45, 0.3], [-0.4, 0.45, 0.3]]); // prettier-ignore
   }
   for (let i = 0; i < 3; i++) {

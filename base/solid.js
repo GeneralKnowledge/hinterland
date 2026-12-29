@@ -1,6 +1,7 @@
 // A body as something that can be hit: where its head, trunk, arms and legs are this moment, and the weapon and the shield it holds. A blow or an
 // arrow is followed along its real way (blow, line) and stops at the first of them it meets. Bodies come from a Crowd (Crowd.solid) or a
 // Traveller (Fight makes one of itself).
+import { SHED } from './shed.js';
 import { PART, LANDS } from './moves.js';
 
 // What each part is called by those who ask: 'head', 'chest', 'belly', 'arm', 'leg', and the things: 'shield', 'blade'.
@@ -42,6 +43,7 @@ export const HELD = {
     [0.23, 0.84, -0.68],
   ],
 };
+for (const [k, { from, to }] of Object.entries(SHED)) HELD[k] = [[0.23, 0.84, -from], [0.23, 0.84, -to]]; // prettier-ignore
 // A point of a part, moved as the part is. d, o: a pose as Moves.write leaves it.
 export function moved(d, o, part, p, out = [0, 0, 0]) {
   const q = o + part * 8,

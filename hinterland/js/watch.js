@@ -507,7 +507,7 @@ export class Watch {
     one.mesh.visible = stage.bodySeen = false;
     for (const m of [g.fight.mesh, g.fight.board, g.fight.pack]) m.visible = false; // what they carry, too
     stage.U.uMan.value.w = 0;
-    g.draw(full);
+    (this.film ?? g).draw(full);
   }
   // How far a line from the head of whoever it is goes, at this angle, before something is in the way: 0 to 1.
   #free(p, a, rise, d, near) {

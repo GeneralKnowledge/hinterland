@@ -13,12 +13,16 @@ import { YEAR } from 'base/season.js';
 import { glade } from 'weald/js/land.js';
 import { LAKE } from '../lands.js';
 import { beds } from '../underwater.js';
+import { passing } from '../journeys.js';
 import { copse, copsesNear, meresNear } from 'weald/js/shire.js';
 import { DAM, now, on } from '../beavers/pond.js';
 import { Flow, round, open } from './flow.js';
 
-const { sin, cos, atan2, hypot, PI, max, min, floor } = Math,
+const LEAD = 32, // seconds that the camera is there before the cranes
+  DAY = 2100;
+const { abs, sin, cos, atan2, hypot, PI, max, min, floor } = Math,
   top = (x, z) => max(sample(x, z), water(x, z)),
+  mix3 = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k }),
   spot = (x, z, up = 0) => ({ x, y: top(x, z) + up, z }),
   soft = u => ((u = max(0, min(1, u))), u * u * (3 - 2 * u)),
   // Beside the beavers' dam: metres downstream of it and along it, and over the pond.
@@ -307,8 +311,55 @@ const downpour = {
   done: (g, it) => it.shakes,
   waits: 12,
 };
-// Under the lake in summer: down among the weed, to whichever shoal is there, and a look up at the light.
 const SHOALS = ['roach', 'perch', 'bream'];
+// The cranes go south. When and where a line of them comes over is settled (journeys.js), so the camera can be there before them.
+const cranes = {
+  place() {
+    let best = null;
+    for (let d = 56; d < 60; d += 0.004)
+      for (const p of passing(HERE.x, HERE.z, d, 700)) {
+        if (p.kind !== 'crane' || p.n < 16 || abs(p.z - HERE.z) > 30) continue;
+        const k = p.n - 0.03 * abs(p.x - HERE.x);
+        if (!best || k > best.k) best = { k, day: d - LEAD / DAY, from: p, id: p.id };
+      }
+    if (!best) return null;
+    // a clearing under their way
+    let open = -1;
+    for (let i = -6; i <= 6; i++)
+      for (let j = -8; j <= 8; j++) {
+        const [x, z] = [best.from.x + i * 14, HERE.z + j * 22],
+          k = glade(x, z) - 0.02 * abs(i) - (water(x, z) > sample(x, z) ? 0.5 : 0);
+        if (k > open) [open, best.x, best.z] = [k, x, z];
+      }
+    return best;
+  },
+  T: 0,
+  sky: 'fair',
+  // below them, so that there is land under them all the way
+  aside: (g, it) => (it.up ? { x: it.up.x, z: it.up.z } : { x: it.x, z: it.z }),
+  each(g, it, f, dt) {
+    const s = g.journeys.near.get(it.id);
+    if (!s || f.mode !== 'stop') return;
+    const { x, y, z, yaw } = s.first;
+    it.line = s;
+    it.first = { x, y, z, yaw };
+    // the middle of the line, and the one that is looked at
+    follow(it, 'mid', { ...mean(s.birds), y }, dt, 3);
+    if (f.t > 26) it.up = it.first;
+  },
+  say: [
+    [2, 'One morning there are voices in the air.'],
+    [15, (g, it) => (it.line ? 'The cranes are leaving.' : null)],
+    [28, (g, it) => (it.line ? 'Each flies on the air that the one before it has lifted.' : null)],
+    [42, (g, it) => (it.line ? 'Whoever is in front has the hardest of it, so they take turns.' : null)],
+  ], // prettier-ignore
+  shots: [
+    { secs: 12, wide: 44, eye: (it, f, u) => spot(it.x + 1.5 * u, it.z, 0.7 + 0.5 * u), look: it => spot(it.x, it.z - 14, 4) },
+    { secs: 14, wide: 34, eye: (it, f, u) => spot(it.x + 1.5 + u, it.z, 1.2 + 0.4 * u), look: it => it.mid ?? { ...spot(it.x, it.z - 60, 60) } },
+    { secs: 30, wide: 42, soft: 0.002, eye: (it, f, u) => { const p = it.first ?? spot(it.x, it.z, 60), a = (p.yaw ?? PI) + 2.4 - 1.5 * u, d = 15 - 4 * u; return { x: p.x + sin(a) * d, y: p.y + 1 + 3 * u, z: p.z + cos(a) * d }; }, look: it => (it.first ? { ...mix3(it.first, it.mid, 0.4) } : spot(it.x, it.z, 60)) },
+  ], // prettier-ignore
+};
+// Under the lake in summer: down among the weed, to whichever shoal is there, and a look up at the light.
 const under = {
   place(g) {
     // where a shoal lives among the weed, out in the lake
@@ -380,10 +431,12 @@ const fox = {
       // over the ducks to the bank, until it comes out of the wood there
       const m = it.mid ?? it,
         d = hypot(b.x - m.x, b.z - m.z),
-        k = d < 14 ? 0.7 : 4 / d;
+        k = it.went ? 1 : d < 14 ? 0.8 : 4 / d; // and close on it alone while it stands there
+      it.out ||= d < 14;
       follow(it, 'aim', { x: m.x + (b.x - m.x) * k, y: spot(b.x, b.z).y, z: m.z + (b.z - m.z) * k }, dt, 1.6);
     }
     if (b.mood === 'shore') it.went = (it.went ?? 0) + dt;
+    if (it.out) it.tight = min(it.went ? 1 : 0.5, (it.tight ?? 0) + dt / 4);
   },
   end(g, it) {
     const b = g.rovers.foxes.get(it.id)?.b;
@@ -396,7 +449,7 @@ const fox = {
   ], // prettier-ignore
   shots: [
     { secs: 12, wide: 27, eye: (it, f, u) => { const c = it.mid ?? it, p = round(6.5 - 1.5 * u, 0, it.a + PI + 0.7, 0.4)(c, u); return spot(p.x, p.z, 0.8); }, look: it => (it.mid ? { ...it.mid, y: it.mid.y + 0.15 } : spot(it.x, it.z, 0.2)) },
-    { secs: 14, wide: 34, eye: (it, f, u) => { const p = round(6, 0, it.a + PI + 0.35, 0.3)(it.mid ?? it, u); return spot(p.x, p.z, 1.7); }, look: it => (it.aim ? { ...it.aim, y: it.aim.y + 0.25 } : spot((it.mid ?? it).x + sin(it.a) * 3, (it.mid ?? it).z + cos(it.a) * 3)) },
+    { secs: 14, wide: it => 34 - 17 * soft(it.tight ?? 0), eye: (it, f, u) => { const p = round(6, 0, it.a + PI + 0.35, 0.3)(it.mid ?? it, u); return spot(p.x, p.z, 1.7); }, look: it => (it.aim ? { ...it.aim, y: it.aim.y + 0.25 } : spot((it.mid ?? it).x + sin(it.a) * 3, (it.mid ?? it).z + cos(it.a) * 3)) },
   ], // prettier-ignore
   done: (g, it) => it.went > 5,
   waits: 45,
@@ -816,6 +869,7 @@ export const nature = {
       goats,
       desert,
       starlings,
+      cranes,
       toadstools,
       bear,
       wolves,

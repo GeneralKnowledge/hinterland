@@ -338,6 +338,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   How many they are and how many of them go hungry is written into the book of the roads (`#told`). What lies there for sale is the same on both sides (`lives/larder.js`); the coin of their
   households and what lies in their own stores is only in `lives/`.
 - `js/nerve.js` has the year of the wild animals: who is heard when, and how few packs of wolves dare to come at people.
+- `js/journeys.js` (`g.journeys`) is who travels: which lines of cranes and geese are in the air on a day and where (`passing`, a sum of the date, nothing saved), and the swallows of summer.
 - `js/underwater.js` (`g.underwater`) is the weed on the bed of lakes, meres and ponds (`beds`, `stands`), and what the eye sees below the surface; a film stop with `dives: true` may take the camera there.
 - `js/treetops.js` (`g.treetops`) is what is built in the trees: which hollow trees have a pair of owls and how far on their young are (`owlBrood`), the
   squirrels' dreys, the crows' nests in the wood where they sleep (`rookery`) and the herons' by their water (`heronry`). Same trees every time, nothing saved.
@@ -410,7 +411,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   goes. `next` judges from how things stand (how tired the deer is); nothing is played through beforehand.
 - `js/watch/flow.js` is a film in one breath, for a scene with `flow` instead of beats: the camera glides about a place, rises, crosses the land while the days rush by, and
   comes down at the next. Nobody acts in it. A place says where, on which day of the year and at what hour, and what is said once it is to be seen; the traveller stands
-  aside meanwhile, for animals are only there round the traveller. `stage.looks` holds the camera, `stage.eyes` how fast it gets used to the light. The buttons fade after four
+  aside meanwhile, for animals are only there round the traveller. `stage.looks` holds the camera, `stage.eyes` how fast it gets used to the light. It is seen through `base/lens.js`:
+  sharp where a shot looks, softer behind it the longer the lens (`wide`, or `soft` by itself), and drawn out by its own speed while it flies. The buttons fade after four
   seconds without a touch, for whoever records the screen. `js/watch/nature.js` is the film of the wild things, "A year by the water". To see one place of it: start it and
   call `game.watch.film.begin(i)`.
 - `js/watch/found.js` holds stories that happened by themselves, each in a world of its own: a seed and a choice of events, no more. `js/watch/tales.js` plays one,

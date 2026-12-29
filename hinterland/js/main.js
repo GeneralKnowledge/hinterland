@@ -51,6 +51,7 @@ import { Salvage } from './salvage.js';
 import { Crows } from './crows.js';
 import { Starlings } from './starlings.js';
 import { Pigeons } from './pigeons.js';
+import { Journeys } from './journeys.js';
 import { Herons } from './herons.js';
 import { Colonies } from './marmots.js';
 import { Blackbirds } from './nests.js';
@@ -266,6 +267,7 @@ join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by t
 join(g, { craft: new Craft(g) });
 join(g, { finds: new Finds(g) }); // deer trails, what the wolves left, cold fires
 join(g, { crows: new Crows(g) }); // crows and magpies, and what they gather round
+join(g, { journeys: new Journeys(g) }); // cranes, geese and swallows
 join(g, { starlings: new Starlings(g) }); // hundreds of them before dark, from autumn to spring
 join(g, { pigeons: new Pigeons(g) }); // with letters, and those who stay at home
 join(g, { grouse: new Sandgrouse(g) }); // in the dry lands, and to water at sunrise

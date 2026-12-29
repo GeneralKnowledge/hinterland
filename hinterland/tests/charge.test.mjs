@@ -34,6 +34,12 @@ test('order, ground and training each count, and numbers in the end', () => {
   assert.ok(better({}, { n: 120 }) < -1.5, 'three to one');
   assert.ok(better({}, {}, 1) > better({}, {}, -1), 'from above it goes better');
 });
+test('enough shields on one side count', () => {
+  const a = better({ shields: 'all' }, { shields: 'few' });
+  assert.ok(a > 0.8, 'with enough of them ' + a);
+  const [p, q] = start().sides;
+  assert.notEqual(p.shields, q.shields);
+});
 test('arrows fly further from above', () => {
   assert.ok(range(31, -8) > range(31, 0) && range(31, 0) > range(31, 8));
 });
@@ -48,6 +54,7 @@ test('a good commander beats a hothead, and what goes wrong stays with them', ()
     won = [0, 0, 0];
   let k = 7;
   const r = () => ((k = (k * 16807) % 2147483647) - 1) / 2147483646;
+  for (const S of set.sides) S.shields = 'half';
   Object.assign(set.sides[0], { n: 36, lead: 'wise' });
   Object.assign(set.sides[1], { n: 36, lead: 'rash' });
   for (let i = 0; i < 7; i++) {

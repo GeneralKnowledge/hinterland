@@ -11,22 +11,24 @@ export const SIDES = ['Blue', 'Red'];
 export const DRILL = { raw: [0.5, 0.25, 0.3], taught: [0.75, 0.5, 0.65], old: [0.95, 0.75, 0.9] };
 export const COMES = { holds: 0, walks: 1.2, runs: 3, charges: 4.8 };
 export const start = () => ({
-  sides: [0, 1].map(() => ({
+  sides: [0, 1].map(side => ({
     n: 50,
     form: 'line',
     comes: 'charges',
     drill: 'taught',
     arms: 'mixed',
+    shields: side ? 'few' : 'all', // one side has enough of them
     bows: 0,
     lead: 'you',
   })),
   hill: 0, // more than 0: blue stands above
 });
+// Who has a shield: every so many of them. Whoever leads puts those in front.
+const SHIELDS = { none: 0, few: 0.2, half: 0.5, all: 1, tall: 1 };
 const ARMS = {
   mixed: i => (i % 5 < 2 ? GEAR.spear : i % 7 === 6 ? GEAR.mace : GEAR.sword),
   spears: () => GEAR.spear,
   swords: () => GEAR.sword,
-  tall: () => GEAR.spear,
   heavy: i => (i % 2 ? GEAR.mace : GEAR.tool),
 };
 // Who leads them. Each keeps what they have seen from one time to the next.
@@ -91,9 +93,11 @@ export function muster(battle, set, { x, z, yaw }, who) {
         battle.add({ ...who(side, i), side, gear, wear, heart: heart + 0.3 * (r() - 0.5), skill: skill + 0.3 * (r() - 0.5), yaw: face, home: Object.values(at(0, 60)), ...at(right, back) }), // prettier-ignore
       wall = S.form === 'wall',
       men = Array.from({ length: S.n }, (_, i) => {
-        const gear = ARMS[S.arms](i),
-          both = gear === GEAR.tool;
-        return add(i, gear, (i % 5 ? WEAR.helmet : 0) + (i % 3 ? 0 : WEAR.plates) + (S.arms === 'tall' ? WEAR.tall : i % 2 && !both ? WEAR.shield : 0)); // prettier-ignore
+        const board = i < round(S.n * SHIELDS[S.shields ?? 'half']),
+          own = ARMS[S.arms](i),
+          // nobody swings a long axe with a shield on their arm
+          gear = board && own === GEAR.tool ? GEAR.mace : own;
+        return add(i, gear, (i % 5 ? WEAR.helmet : 0) + (i % 3 ? 0 : WEAR.plates) + (board ? (S.shields === 'tall' ? WEAR.tall : WEAR.shield) : 0)); // prettier-ignore
       }),
       place = { ...at(0, 0), yaw: face },
       pace = COMES[S.comes];
@@ -104,8 +108,8 @@ export function muster(battle, set, { x, z, yaw }, who) {
     } else {
       // some held back behind the middle
       const back = round(S.n * (S.back ?? 0));
-      battle.line(men.slice(back), { ...place, form: S.form, pace, keeps, from: far });
-      if (back) battle.line(men.slice(0, back), { ...at(0, 12), yaw: face, form: 'deep', pace, keeps, waits: true }); // prettier-ignore
+      battle.line(men.slice(0, S.n - back), { ...place, form: S.form, pace, keeps, from: far });
+      if (back) battle.line(men.slice(S.n - back), { ...at(0, 12), yaw: face, form: 'deep', pace, keeps, waits: true }); // prettier-ignore
     }
     for (let i = 0; i < S.bows; i++)
       add(S.n + i, GEAR.bow, i % 3 ? 0 : WEAR.helmet, (i - (S.bows - 1) / 2) * 1.5, 9 + (i % 2));
@@ -168,7 +172,8 @@ export function choices(set, go, last) {
     l.push(pick(S, 'lead', 'Who decides how', [['you', 'you'], ['a hothead', 'rash'], ['a young captain', 'young'], ['an old commander', 'wise']])); // prettier-ignore
     if (S.lead === 'you') l.push(pick(S, 'comes', 'They', [['stand', 'holds'], ['walk', 'walks'], ['run', 'runs'], ['charge', 'charges']])); // prettier-ignore
     if (S.lead === 'you') l.push(pick(S, 'form', 'In', [['two ranks', 'line'], ['a deep block', 'deep'], ['a wedge', 'wedge'], ['loose order', 'loose'], ['a shield wall', 'wall']])); // prettier-ignore
-    l.push(pick(S, 'arms', 'With', [['a mixture', 'mixed'], ['spears', 'spears'], ['spears and tall shields', 'tall'], ['swords', 'swords'], ['axes and maces', 'heavy']])); // prettier-ignore
+    l.push(pick(S, 'shields', 'Shields', [['none', 'none'], ['a few', 'few'], ['half of them', 'half'], ['everybody', 'all'], ['everybody, tall ones', 'tall']])); // prettier-ignore
+    l.push(pick(S, 'arms', 'With', [['a mixture', 'mixed'], ['spears', 'spears'], ['swords', 'swords'], ['axes and maces', 'heavy']])); // prettier-ignore
     l.push(
       pick(S, 'drill', 'They are', [
         ['new to it', 'raw'],

@@ -330,7 +330,11 @@ export class Battle {
     const busy = (this.busy = new Map());
     for (const m of this.men)
       if (m.mode === 'fight' && m.foe !== null) busy.set(m.foe, (busy.get(m.foe) ?? 0) + 1);
-    for (const m of this.men) {
+    // whoever comes first in the list must gain nothing by it: every other time it goes backwards
+    const all = this.men;
+    this.turn = !this.turn;
+    for (let i = 0; i < all.length; i++) {
+      const m = all[this.turn ? i : all.length - 1 - i];
       if (m.mode === 'gone' || m.mode === 'dead') continue;
       if (m.mode === 'hurt') {
         this.#lies(m, dt);

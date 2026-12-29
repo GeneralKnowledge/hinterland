@@ -37,6 +37,8 @@ import { POWERS } from './powers.js';
 import { Craft } from './craft.js';
 import { Traps } from './traps.js';
 import { Angling } from './angling.js';
+import { Skins } from './skins.js';
+import { Hound } from './hound.js';
 import { Evening } from './evening.js';
 import { Journal } from './journal.js';
 import { Artists } from './artists.js';
@@ -254,6 +256,8 @@ join(g, { grouse: new Sandgrouse(g) }); // in the dry lands, and to water at sun
 join(g, { vultures: new Vultures(g) }); // over the dry lands, and down to what has died there
 join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
 join(g, { angling: new Angling(g) }); // a rod and a line, for whoever has made one
+join(g, { skins: new Skins(g) }); // hides, and what large birds leave behind
+join(g, { hound: new Hound(g) }); // a dog that goes hunting with the traveller
 join(g, { journal: new Journal(g) }); // what one has drawn
 join(g, { artists: new Artists(g) }); // and what others have
 join(g, { papermaps: new PaperMaps(g) }); // what they draw of the way

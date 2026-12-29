@@ -138,7 +138,7 @@ export function pages(g) {
         },
         { bag } = st;
       l.push({
-        text: `You are carrying ${[bag.food && `${bag.food} of food`, bag.wood && `${bag.wood} of wood`, bag.coin && `${bag.coin} in coin`, ...st.arms.map(i => (i === 1 && st.blade?.name) || ARMS[i].name), st.shield && 'a shield', st.wear && (st.coat?.name ?? 'armour'), ...g.farms.loads(), ...errands.loads(), ...g.life.loads(), ...g.healing.loads(), ...g.traps.loads(), ...g.angling.loads(), ...g.fields.loads()].filter(Boolean).join(', ') || 'nothing'}.`,
+        text: `You are carrying ${[bag.food && `${bag.food} of food`, bag.wood && `${bag.wood} of wood`, bag.coin && `${bag.coin} in coin`, ...st.arms.map(i => (i === 1 && st.blade?.name) || ARMS[i].name), st.shield && 'a shield', st.wear && (st.coat?.name ?? 'armour'), ...g.farms.loads(), ...errands.loads(), ...g.life.loads(), ...g.healing.loads(), ...g.traps.loads(), ...g.angling.loads(), ...g.skins.loads(), ...g.fields.loads()].filter(Boolean).join(', ') || 'nothing'}.`,
       });
       if (g.healing.mine.learned) l.push({ text: 'You know how the healer makes a medicine: two handfuls of flowers and one of mushrooms, at any fire.' }); // prettier-ignore
       if (g.healing.mine.bottles && st.hp < 0.9)

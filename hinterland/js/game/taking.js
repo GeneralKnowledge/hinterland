@@ -139,6 +139,8 @@ export function taking(g) {
       ...craft.hands(st, g.facing()),
       ...g.traps.hands(st),
       ...g.angling.hands(st),
+      ...g.skins.hands(st),
+      ...g.hound.hands(st),
       ...g.evening.hands(st),
       ...g.artists.hands(st),
       ...g.papermaps.hands(st),

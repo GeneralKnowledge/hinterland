@@ -190,11 +190,12 @@ export class Craft {
       if (b.meat && at(b) < 2.6)
         l.push({
           d: at(b) * 0.5,
-          label: 'Take the meat',
+          label: this.g.skins?.has(b) ? 'Take the meat and the hide' : 'Take the meat',
           act: () => {
             bag.food += b.meat;
             one.play('pick-up', {});
-            this.hint(`${b.meat} of meat. Wolves can smell it on you.`, 5);
+            const hide = this.g.skins?.take(b);
+            this.hint(`${b.meat} of meat. ${hide ?? 'Wolves can smell it on you.'}`, 5);
             b.meat = 0;
             b.gone = Math.max(b.gone, 840);
           },

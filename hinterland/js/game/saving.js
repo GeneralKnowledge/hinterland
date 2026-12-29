@@ -59,6 +59,8 @@ export function saving(g) {
     g.wayside.clear();
     g.traps.clear();
     g.angling.clear();
+    g.skins.clear();
+    g.hound.clear();
     g.evening.clear();
     g.artists.clear();
     g.gallery.clear();

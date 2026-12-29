@@ -166,6 +166,8 @@ export function frame(g) {
         calm: sky.sun.y > 0 ? (1 - 0.8 * air.rain) * (1 - 0.9 * stage.eclipse) : 0.1,
       };
     if (playing && !g.flight.on && !inside()) errands.update(dt);
+    if (!inside()) g.skins.update(dt);
+    if (!inside() && playing) g.hound.update(dt);
     if (!inside()) g.angling.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (!inside()) g.life.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (playing && !inside()) g.creed.update();

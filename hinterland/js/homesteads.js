@@ -409,6 +409,11 @@ export class Homesteads extends Part {
     p.dye = l[Math.floor(p.r * l.length)];
     return p;
   }
+  // The same for whoever asks from outside (artists.js), or null if that family is not from round here.
+  person(h, who) {
+    const o = (this.near ?? []).find(o => this.life.s.at[o.id]?.homes.includes(h));
+    return o ? this.#body(o, h, who) : null;
+  }
   #show(add, day) {
     const { eye, life } = this,
       hearths = [];

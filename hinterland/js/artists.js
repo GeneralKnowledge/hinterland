@@ -344,7 +344,7 @@ export class Artists {
       // as base/crowd.js draws them, without what they carry
       get body() {
         const { people } = w.g?.cities?.[0] ?? {};
-        if (!people) return undefined;
+        if (!people || !world.def?.(p.folk)) return undefined;
         const { id, tall, folk, tone, hood, manner, stoop, fit } = people.look(world, p, { plain: true });
         return { id, tall: round(1e3 * tall) / 1e3, folk, tone: round(1e3 * tone) / 1e3, hood: +hood, manner, stoop, fit, gear: -1, wear: 0, work: 0, sit: 0 }; // prettier-ignore
       },
@@ -381,12 +381,13 @@ export class Artists {
     });
   }
   farm(h) {
-    const { life, world } = this.g.farms,
+    const { farms } = this.g,
+      { life, world } = farms,
       grown = h.folk.filter(p => life.age(p) > 17),
       pair = grown.length > 1 ? grown.slice(0, 2) : [];
     return h.folk.map(p => {
       const mate = pair.includes(p) && pair.find(q => q !== p);
-      return Object.assign(this.person(world, { trade: 'farmer', ...p }, { key: 'farm:' + p.id, age: life.age(p), partner: mate ? 'farm:' + mate.id : undefined }), { p: p.id }); // prettier-ignore
+      return Object.assign(this.person(world, { trade: 'farmer', ...p, ...farms.person?.(h, p) }, { key: 'farm:' + p.id, age: life.age(p), partner: mate ? 'farm:' + mate.id : undefined }), { p: p.id }); // prettier-ignore
     });
   }
   village(world, l) {

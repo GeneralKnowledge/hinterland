@@ -111,6 +111,7 @@ export class Evening {
     if (!near || (sit && sit.phase !== 'sits')) return l;
     if (best) l.push({ d: 1.1, label: `Roast the ${best}`, act: () => this.#begin('roast', best) });
     else if (bag.food >= 1 && (st.hp < 0.95 || !sit)) l.push({ d: 1.5, label: 'Roast some of your food', act: () => this.#begin('roast', 'food') }); // prettier-ignore
+    if (g.skins.raw) l.push({ d: 1.7, label: g.skins.raw === 1 ? 'Scrape and dry the hide' : 'Scrape and dry the hides', act: () => this.#begin('sits') || g.skins.dry() }); // prettier-ignore
     if (!sit) l.push({ d: 1.9, label: 'Sit down by the fire', act: () => this.#begin('sits') });
     else if (!on) l.push({ d: 2.4, label: 'Take out your journal', act: () => g.journal.open() });
     return l;
@@ -180,6 +181,8 @@ export class Evening {
         : any(['The skin crackles. You eat it to the last bone, and give the fire the bones.', 'It was swimming a while ago. You think of that, and go on eating.', 'It wants salt. It is very good.'], st.T * 77),
       6,
     ); // prettier-ignore
+    const share = g.hound?.fed();
+    if (share) setTimeout(() => g.hint(share, 5), 6200);
   }
   #sits(dt) {
     const { g, sit, arms } = this,

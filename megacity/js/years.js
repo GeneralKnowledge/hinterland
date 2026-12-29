@@ -138,7 +138,7 @@ export class Years {
     const l = this.rites,
       kings = l.filter(r => r.king && r.year > 140);
     return [
-      l.find(r => r.kind === 'martyr'),
+      l.find(r => r.kind === 'martyr' && r.e.hall) ?? l.find(r => r.kind === 'martyr'),
       ...l.filter(r => r.e.riot),
       l.find(r => r.kind === 'mourning' && !r.e.fed && r.year > 150),
       [...kings].sort((a, b) => b.king.just - a.king.just)[0],

@@ -46,7 +46,8 @@ export function moments(past) {
     done = w && first('walled', e => e.town === w.town);
   if (done) (at(w, done.year, 135, 13, w.text), at(done, done.year + 2, 250, 5));
   at(first('pact'), first('pact')?.year + 2, 85, 7);
-  const m = first('martyr');
+  const m =
+    first('martyr', e => tale.some(q => q.kind === 'revenge' && q.year === e.year)) ?? first('martyr');
   if (m) {
     at(m, m.year, 70, 7);
     const r = first('revenge', e => e.year === m.year);

@@ -12,7 +12,7 @@ import { habit } from 'base/moves.js';
 import { USES } from 'base/uses.js';
 import { outfit, inOne } from 'base/clothes.js';
 import { stature } from 'base/stature.js';
-import { hash, smooth } from 'base/random.js';
+import { hash, lerp, smooth } from 'base/random.js';
 import { carried } from './rites.js';
 import { speech } from './kings.js';
 import { alive } from './past.js';
@@ -109,7 +109,9 @@ export class Burial {
     if (brief) {
       const says = this.shots.filter(q => q.say.startsWith('“')),
         some = pyred ? [says[0], says.at(-3), says.at(-1)] : [says[0], says.at(-1)];
-      this.shots = this.shots.filter((q, i) => i > 0 && (!says.includes(q) || some.includes(q)));
+      this.shots = this.shots.filter(
+        (q, i) => (i > 0 || q.to - q.from > 9) && (!says.includes(q) || some.includes(q)),
+      );
     }
   }
   // Somebody of this town, and what they have on that day.
@@ -249,14 +251,27 @@ export class Burial {
       goes = T.halt - T.out,
       D = f.dais,
       dir = [-sin(D.yaw), -cos(D.yaw)];
-    // before them, going backwards
-    shot(T.out + 4, 9, rite.king ? `${who} is carried out of the house on the hill` : this.pyred ? `${who} is carried to the market, in the open` : `${who} is carried down into the town`, t => ({ p: soft(far(t) + f.ahead + 5, 1.75), at: body(t) })); // prettier-ignore
+    // before them, going backwards, from the first moment on when there is room for that: not under somebody's upper floor
+    const before = t => far(t) + f.ahead + 5,
+      room = t => min(...[0, 3, 6, 9].flatMap(d => [0, -4, -8].map(e => { const [x, z, fx, fz] = line.at(max(0, min(line.long - 1, before(t + d) + e))); return min(3, c.sq.wide(x, z, fx, fz, 3.2)); }))), // prettier-ignore
+      start = [4, 9, 14, 19, 25, 31, 38, 45].map(d => T.out + d).filter((t, i) => !i || t < T.out + goes * 0.3).reduce((a, t) => (room(t) > room(a) + 0.35 ? t : a)), // prettier-ignore
+      opens = room(start) > 1.5, // if not, one sees them first from the side
+      first = rite.king
+        ? `${who} is carried out of the house on the hill`
+        : this.pyred
+          ? `${who} is carried to the market, in the open`
+          : `${who} is carried down into the town`;
+    if (opens) shot(start, 9, first, t => ({ p: soft(before(t), 1.75), at: body(t) })); // prettier-ignore
     // from the edge of the street, as they go by
-    const s1 = T.out + goes * 0.45,
-      [sx, sz, fx, fz] = line.at(min(line.long - 1, far(s1 + 5) + 1)),
-      v = c.sq.wide(sx, sz, fx, fz, 3.4) * 0.9,
-      side = [sx - fz * v, up(sx, sz) + 1.62, sz + fx * v];
-    shot(s1, 10, this.pyred ? 'Everybody has come in cloth nobody has dyed' : rite.king ? 'Soldiers go before the coffin, the council behind it' : 'Nobody has opened a shop today', t => ({ p: side, at: body(t) })); // prettier-ignore
+    const by = q => {
+        const s = T.out + goes * q,
+          [x, z, fx, fz] = line.at(min(line.long - 1, far(s + 5) + 1));
+        return { s, x, z, fx, fz, v: c.sq.wide(x, z, fx, fz, 3.6) * 0.9 };
+      },
+      // where there is most room to stand; and where there is none, over their heads
+      { s: s1, x: sx, z: sz, fx, fz, v } = [0.45, 0.4, 0.5, 0.35, 0.55, 0.3, 0.6, 0.25, 0.65].map(by).reduce((a, b) => (b.v > a.v + 0.3 ? b : a)), // prettier-ignore
+      side = [sx - fz * v, up(sx, sz) + (v < 2.4 ? 3.3 : 1.62), sz + fx * v];
+    shot(s1, 10, !opens ? first : this.pyred ? 'Everybody has come in cloth nobody has dyed' : rite.king ? 'Soldiers go before the coffin, the council behind it' : 'Nobody has opened a shop today', t => ({ p: side, at: body(t) })); // prettier-ignore
     // from above, into the market
     const M = this.middle,
       high = this.#free(M);
@@ -346,9 +361,34 @@ export class Burial {
   get seconds() {
     return this.shots.reduce((n, q) => n + q.to - q.from, 0);
   }
+  // The same view with no house in it: round a corner the eye comes closer and higher, slowly, and goes back afterwards.
+  #nearer(t, q) {
+    const v = q.see(t),
+      { sq } = this.c;
+    if (v.p[1] - this.past.y(v.p[0], v.p[2]) > 5 || !sq.open(v.at[0], v.at[2])) return v;
+    const open = t => {
+        const { p, at } = q.see(t);
+        let k = 1;
+        while (
+          k > 0.15 &&
+          !sq.clear(
+            [at[0], at[2]],
+            [0, 2].map(i => lerp(at[i], p[i], k)),
+          )
+        )
+          k -= 0.06;
+        return k;
+      },
+      l = [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2].map(d => open(t + d)),
+      k = [1, 2, 3, 4, 5, 6, 7].reduce((n, i) => n + min(l[i - 1], l[i], l[i + 1]) / 7, 0);
+    if (k > 0.99) return v;
+    const d = hypot(v.p[0] - v.at[0], v.p[2] - v.at[2]) || 1,
+      m = min(1, max(min(k, l[4]), 2.6 / d));
+    return { at: v.at, p: [lerp(v.at[0], v.p[0], m), max(v.p[1], v.at[1]) + 0.9 * (1 - m) * min(1, d / 6), lerp(v.at[2], v.p[2], m)] }; // prettier-ignore
+  }
   // Where the eye is and which way it looks.
   eye(t, q) {
-    const { p, at } = q.see(t),
+    const { p, at } = this.#nearer(t, q),
       d = hypot(at[0] - p[0], at[2] - p[2]);
     return { x: p[0], y: max(p[1], this.past.y(p[0], p[2]) + 1.2), z: p[2], yaw: atan2(p[0] - at[0], p[2] - at[2]), pitch: atan2(at[1] - p[1], d) }; // prettier-ignore
   }

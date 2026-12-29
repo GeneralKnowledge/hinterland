@@ -588,6 +588,14 @@ export class People {
     for (const o of list) {
       const w = this.wounds.now(o.p);
       if (w) ((o.frail = w.frail), (o.lost = w.lost.length ? w.lost : null));
+      // what they lost long ago, for whoever keeps that: lostBy(o) gives it as wounds.js has it
+      else if (!o.lost && this.lostBy) {
+        const l = this.lostBy(o);
+        if (l?.length) {
+          for (const q of l) this.wounds.lose(o.p, q);
+          o.lost = l;
+        }
+      }
     }
     this.pieces.update(dt, up, this.stops, list);
     this.pieces.show(o => list.push(o), eye);

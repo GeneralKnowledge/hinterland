@@ -50,16 +50,20 @@ export function inn(g) {
           }),
         ],
       });
+      const dish = at.dish ?? {
+        name: 'Bread and something hot',
+        says: 'Mostly beans. You feel better for it.',
+      }; // beside the road it is what lives near by
       if (S.food > 0.05 && st.bag.coin > 1)
         l.push({
           act: [
-            'Bread and something hot, 2 coin',
+            `${dish.name}, 2 coin`,
             counter.again(() => {
               st.bag.coin -= 2;
               S.coin += 2;
               S.food = Math.max(0, S.food - 0.05);
               st.hp = Math.min(1, st.hp + 0.25);
-              line = 'Mostly beans. You feel better for it.';
+              line = dish.says;
             }),
           ],
         });

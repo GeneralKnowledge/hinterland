@@ -90,7 +90,9 @@ export class Funeral {
       });
       return from + sign * Math.ceil(l.length / files) * ROW;
     };
-    bearers.slice(0, 6).forEach((id, i) => this.who.set(id, { role: 'bears', i, off: 0.74 * (1 - (i >> 1)), v: i & 1 ? 0.43 : -0.43 })); // prettier-ignore
+    // six under it, or four at the corners, or two, one at either end and each on another side
+    const under = { 2: [0, 5], 4: [0, 1, 4, 5] }[bearers.length] ?? [0, 1, 2, 3, 4, 5];
+    bearers.slice(0, 6).forEach((id, n) => this.who.set(id, { role: 'bears', i: under[n], off: 0.74 * (1 - (under[n] >> 1)), v: under[n] & 1 ? 0.43 : -0.43 })); // prettier-ignore
     this.ahead = rank(front, LEAD, 1, 'front');
     let b = rank(kin, -LEAD, -1, 'kin', min(3, this.files));
     b = rank(court, b - 0.4, -1, 'court', min(3, this.files));

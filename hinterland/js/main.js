@@ -123,6 +123,7 @@ import { Company } from './guild.js';
 import { Outcasts } from './outcasts.js';
 import { saving } from './game/saving.js';
 import { Sea, uniforms as shored } from './sea.js';
+import { fetched } from 'base/shapes.js';
 
 // ------------------------------------------------------------------ the traveller, the ground and the sky
 // The places of the short automatic test: one of each kind there is, and the heaviest.
@@ -408,6 +409,7 @@ join(g, { films: g.cinema });
 const breath = () => new Promise(r => setTimeout(r));
 async function begin() {
   const { friends } = g,
+    shapes = fetched(), // the animals' skins
     teach = () => setTimeout(() => shell.hint(shell.how, 12), 2500);
   await friends?.meet();
   const seed = () => friends?.seed ?? (window.BASE_TEST ? 5 : Math.floor(Math.random() * 1e6)),
@@ -450,6 +452,7 @@ async function begin() {
         g.view(st.first);
         await breath();
       }
+      await Promise.race([shapes, new Promise(r => setTimeout(r, 4000))]); // or they are worked out
       for (const _ of g.open(all)) await breath();
       quality.push();
       await programs;

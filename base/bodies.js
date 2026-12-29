@@ -9,6 +9,7 @@ import { skinning, bentShade, COUNT, AT } from './rig.js';
 import { Gait } from './fourlegs.js';
 import { handed } from './handed.js';
 import { spare } from './spare.js';
+import { stored, known } from './shapes.js';
 
 const SKINS = new WeakMap(); // each is made once, whoever draws it
 const DYE = 10,
@@ -2304,7 +2305,9 @@ export class Bodies {
   #want(k, f, coarse) {
     const what = coarse ? 'far' : 'fine';
     if (f[what] || !this.stage.shade) return f[what]; // no light, no picture: only somebody who counts them
-    const made = SKINS.get(f.rig)?.[what];
+    let made = SKINS.get(f.rig)?.[what];
+    if (!made && !f.jobs?.[what] && (made = stored(f.rig, what)))
+      SKINS.set(f.rig, { ...SKINS.get(f.rig), [what]: made });
     if (made) return (f[what] = this.#skin(made, this.bent[k].n, coarse));
     const job = ((f.jobs ??= {})[what] ??= { k, f, what, coarse, work: skinning(f.rig, { coarse }) });
     if (this.drawn < 3)
@@ -2325,7 +2328,7 @@ export class Bodies {
     const asked = !!job;
     this.asked.length = 0;
     // nothing is asked for: what may be, the plain ones first
-    if (!job && this.drawn > 200 && this.stage.shade)
+    if (!job && !known() && this.drawn > 200 && this.stage.shade)
       for (const coarse of [true, false])
         for (const k in this.bent) for (const f of this.bent[k].forms) if (!job && !f[coarse ? 'far' : 'fine'] && !SKINS.get(f.rig)?.[coarse ? 'far' : 'fine']) job = (f.jobs ??= {})[coarse ? 'far' : 'fine'] ??= { k, f, what: coarse ? 'far' : 'fine', coarse, work: skinning(f.rig, { coarse }) }; // prettier-ignore
     // what somebody looks at comes first; the rest in the spare time of a frame
@@ -2737,7 +2740,7 @@ export class Bodies {
       B = this.bent[o.kind],
       f = B && (B.forms[o.head ?? 0] ?? B.forms[0]),
       gait = f?.gait;
-    if (f && !f.fine) {
+    if (f && !f.fine && !this.#want(o.kind, f, false)) {
       this.asked.push(((f.jobs ??= {}).fine ??= { k: o.kind, f, what: 'fine', coarse: false, work: skinning(f.rig, { coarse: false }) })); // prettier-ignore
       this.#build();
       if (!f.fine) return false;

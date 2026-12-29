@@ -30,6 +30,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 
 | File | What it gives a game |
 | --- | --- |
+| `shapes.js` | The skins of all animals, made once and sent along (`shapes.json`), so that a phone need not work them out. After a change to `rig.js`, `quadrupeds.js` or `menagerie.js`: `node base/tools/shapes.mjs` |
 | `spare.js` | The spare time of a frame, shared by all that is made in the background (ground, trees, houses): `spare.begin(4)` in a game's update, and together they take no more than that |
 | `frame.js` | The frame loop, and sharpness that drops to hold the frame rate. Both stages are built on it |
 | `stage.js` | Open ground: the renderer, light and shadow |

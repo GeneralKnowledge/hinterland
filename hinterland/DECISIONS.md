@@ -210,6 +210,13 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - Shields are chosen for each side. With all of them carrying one, fifty beat fifty with few in 16 of 20.
 - The deaths of the planned fights are used everywhere, but only where a blow leads to them (`base/ends.js`): doubled over by one in the belly, spun by a heavy cut from the side, a leg gone from under them. About half
   still simply fall, so that none of it becomes a habit.
+- Reuben, 10:31: "each limb kind of needs to be treated individually. We don't actually want to add that to gameplay". So nobody who plays is shown a list of limbs. Each limb has its own state underneath
+  and shapes how somebody moves, how fast and how hard they strike; people who live here go and have it seen to.
+- A shoulder splits only under an edge that comes straight down, with weight, on somebody without plates. The body is cut along the seams once, beforehand, so it costs nothing for those who are whole.
+- Whether a wound festers is one sum for everybody: how dirty, how deep, where, who sees to it and how soon. Out of a hundred with a very deep wound and nobody to help, about half die of an arm and four
+  in five of a belly; a barber on the next day saves nearly every arm and more than half of the bellies.
+- The barber-surgeon is whoever on the street has the nerve for it, and gets better with every wound. The healer in the wood stays what they are.
+- Not in it: those at court (their deaths belong to `base/court.js`), and wounds of the traveller by limb.
 - Boots, knees and a sword turned out of a hand (`#closes`, `#wrests` in `base/brawl.js`) need their moment: somebody reeling or without a weapon at arm's length, somebody getting up, a much better swordsman. They
   are never done to whoever is playing, because nothing warns of them yet.
 - The man in plate (Reuben: "basically indestructible") has no rule that he wins. A blow on plate is nearly always stopped, and it costs him breath; a gap is found more easily when several hang on to him or he
@@ -236,6 +243,10 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 ## One way to spend a day and to speak (29 December 2026)
 
 - **A day is a list, and one part plays it** (`base/daily.js`). Five places each had their own; everybody still stands where they stood before. The crowd of a city and the camps in the wild keep
+- **Missing roles come out of what is missing** (Reuben asked for apprentices in almost every job and for messenger birds with a keeper, 28 December 2026). None of them is there to be looked at: a pupil makes the forge
+  quicker, a bird makes hunters set out sooner, puts more men behind a fence or brings bread, leather is wares in the city's store, and the washers have a reason not to like the tanner.
+- **A bird only flies home.** So nobody can send one anywhere. It is out there because a cart took it along, and whoever shoots it has silenced it.
+- **Work at the gate is a matter of being known.** How much is asked for follows the season and the weather; who gets it, mostly who had it before.
   theirs: they have no end of the day, and somebody who is late there walks faster.
 - **Whoever was struck speaks of that first**, wherever they live, and not of the weather next. Before, a city, a farm and a lone house each had an order of their own, and on the road nobody remembered
   anything. How much of a blow it takes until somebody is afraid still depends on who they are.
@@ -249,6 +260,16 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **Bread given away is real bread**, or real coin of that house, and ends when it runs out. Love moves slowly back when nothing is done for it.
 - **What was given and is taken away is worse than what was never given.** That is where crowds come from, in proportion to how long it was given, how many are poor and how loved the giver is. In 240 years of city life there were 33 crowds and one ruler talked out of the seat.
 - **As the king one is asked, never decided for.** One after another comes up with the same thought. One can ask who began it.
+
+## Funerals (29 December 2026)
+
+- **Reuben's wish**: the king's coffin through the streets with the army and the court, and a speech; a religious leader who is martyred, a crowd in matching clothes who burn the body in the middle of the city and then the judge's house or the seat; a city that mourns a young prince or a queen who fed the poor, with "minor rioting at least".
+- **Nothing is staged.** Whoever is dead was somebody of the court or the church, with years in which they gave bread or did not. How many come, how many put on the same cloth and whom they blame follows from how dear they were and how they died. Hardly anybody comes for a ruler nobody liked, and those who do may say so.
+- **They are the city's own thousand.** Who carries, marches, weeps or throws has left their work for it, walks there and goes back to it. What the speaker says is out of the city's own book of events.
+- **A coffin for those who rule, a pyre for a preacher whom people loved.** The guard carries the first and the faithful the second. The army does not come for somebody the ruler had killed.
+- **Rage goes to somebody.** To the judge who signed, else to the seat. The house that burns is a real house of the city, which has a gap there afterwards; a ruler may lose the seat over it.
+- **The preacher can be met.** Twice a day on the market; the dearer they are, the more people stand there. They speak against a ruler who lets the city starve, and whether that ruler dares to do something about it is up to what the ruler is like.
+- **Crowds without bread use the same streets and the same stones** as crowds after a funeral, only by day and without fire.
 
 ## Next
 

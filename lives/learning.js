@@ -1,0 +1,202 @@
+// Children who go to a master to learn, in the two places. Nobody is chosen for it: a child of thirteen or so, from a house with too little on the table or too
+// many round it, goes to live where something is made. From then on they sweep, carry, watch and spoil things, and what comes of it lies with the two of them:
+// a master who was beaten as a child beats, or has sworn never to; a bad week makes it worse; whoever has had enough and dares to runs home, and is let in or not.
+// Whoever stays knows the trade in the end. Then they marry out of that house and take the trade along, are there when the master dies, or go where it is wanted.
+// The same as on the streets of the cities (hinterland/js/street/apprentices.js), by the rules of this book: what they feel is in `ties` and marked.js, not here.
+//   rest.learning = { of: { p: { trade, at: the house, from: the house they come from, since, done: the day they knew it } }, knows: { p: { trade: 0 to 1 } } }
+// Only after begin(). How it is told: tell.js, and hinterland/js/village/said.js.
+import { hash } from '../base/random.js';
+
+export const TAUGHT = ['smith', 'weaver', 'miller', 'innkeeper', 'builder', 'woodcutter', 'fisher', 'baker'];
+const YEAR = 96,
+  LONG = 2.6 * YEAR, // days until somebody knows a trade, more or less
+  YOUNG = 12,
+  LATE = 17, // too old to begin
+  FEE = 12, // coins, from those who have them
+  id = (x, y) => +x.slice(1) - +y.slice(1),
+  cap = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
+  round = v => Math.round(v * 1e4) / 1e4;
+
+export class Learning {
+  constructor(L) {
+    this.L = L;
+    this.b = L.b;
+  }
+  begin() {
+    this.L.rest.learning ??= { of: {}, knows: {} };
+  }
+  get s() {
+    return this.L.rest?.learning ?? null;
+  }
+  // What is made in a house, if somebody could learn it there.
+  trade(h) {
+    const t = this.L.rest.bakers.includes(h) ? 'baker' : this.b.get(h).trade;
+    return TAUGHT.includes(t) ? t : null;
+  }
+  // { trade, at, from, since, done } of somebody who learns, or null.
+  of(p) {
+    return this.s?.of[p] ?? null;
+  }
+  // How well somebody knows a trade, 0 to 1.
+  skill(p, trade) {
+    return this.s?.knows[p]?.[trade] ?? 0;
+  }
+  // Who teaches there: the head of the house, or the first of the family if that is somebody who came to learn.
+  master(h) {
+    const { L, b } = this,
+      l = b.members(h).filter(p => !this.of(p) && L.age(p) >= 18);
+    return l.includes(L.head(h)) ? L.head(h) : (l.sort((x, y) => L.age(y) - L.age(x) || id(x, y))[0] ?? null);
+  }
+  #chance() {
+    return this.L.chance('learning');
+  }
+  #tell(kind, o) {
+    const { L, b } = this,
+      e = b.tell(kind, o),
+      near = new Set([o.by, o.to, ...(o.who ?? [])].filter(Boolean).map(p => L.home(p)));
+    for (const p of L.people()) if (L.age(p) > 5 && near.has(L.home(p))) L.hear(p, e);
+    return e;
+  }
+  #goes(p, h, e) {
+    const { L, b } = this,
+      was = L.home(p);
+    b.settle(p, h, e, 'learns');
+    if (was && was !== h) L.emptied(was, h, e);
+  }
+
+  // ---- a day
+  step() {
+    if (!this.s) return;
+    const { L, b, s } = this;
+    for (const p of Object.keys(s.of)) if (b.is(p)) this.#one(p, s.of[p]); else delete s.of[p]; // prettier-ignore
+    for (const p of Object.keys(s.knows)) if (!b.is(p) || !L.home(p)) delete s.knows[p];
+    this.#seek();
+  }
+  #one(p, o) {
+    const { L, b, s } = this,
+      h = L.home(p);
+    // married, sent away, or gone to live elsewhere: what they know they keep
+    if (h !== o.at) return void delete s.of[p];
+    const m = this.master(h);
+    if (!m) return this.#alone(p, o);
+    if (this.trade(h) !== o.trade) return this.#ends(p, o);
+    if (b.get(p).ill || b.get(m).ill || L.marked.low(p) || L.marked.low(m)) return;
+    if (o.done) {
+      // whoever knows it and has nobody here to stay for looks for a place where it is wanted
+      if (b.day - o.done > YEAR * (0.8 + 0.6 * L.feel(p, m)) && L.job(p) === null && this.#chance() < 0.02 && L.goesOff(p, 'a trade', [])) delete s.of[p]; // prettier-ignore
+      return;
+    }
+    const quick = 0.7 + 0.6 * hash(+p.slice(1), 11, 971),
+      k = (s.knows[p] ??= {});
+    k[o.trade] = round(cap((k[o.trade] ?? 0) + (quick * (0.8 + 0.4 * L.temper(m).kind)) / LONG));
+    if (k[o.trade] >= 1) {
+      o.done = b.day;
+      return void this.#tell('learned', { by: p, to: m, place: b.place(p), what: o.trade, w: 2 });
+    }
+    if (this.#chance() < 0.035 * (1.15 - k[o.trade])) this.#spoils(p, o, m, k);
+    const f = L.feel(p, m);
+    if (f < -0.05 && this.#chance() < (0.02 - 0.15 * f) * (0.4 + L.temper(p).bold)) this.#runs(p, o, m);
+  }
+  // Something is spoiled. What the master does about it depends on what they are, on what sort of week it is, and on what was once done to them.
+  #spoils(p, o, m, k) {
+    const { L, b } = this,
+      h = o.at,
+      t = L.temper(m),
+      was = b.w.events.some(e => e.kind === 'beat' && e.to === m),
+      week = 0.12 * Math.min(3, L.rest.hungry[h] ?? 0) + (L.has(h, 'coin') < 10 ? 0.2 : 0),
+      once = was ? (hash(+m.slice(1), 12, 971) < 0.5 ? 0.3 : -0.5) : 0, // it goes on, or it ends here
+      anger = 0.95 * (1 - t.kind) + week + once - 0.5 * L.feel(m, p) - 0.15,
+      what = { by: m, to: p, place: b.place(h), what: o.trade, w: 1 };
+    if (this.#chance() < anger) o.why = this.#tell('beat', { ...what, why: o.why ? [o.why] : [], w: 2 });
+    else {
+      k[o.trade] = round(cap(k[o.trade] + 0.006, 0, 0.999));
+      if (t.kind > 0.5) this.#tell('shown', what);
+    }
+  }
+  // Away in the night, home; and not everybody opens the door: there was a mouth less to feed.
+  #runs(p, o, m) {
+    const { L, b, s } = this,
+      why = o.why ? [o.why] : [],
+      home = b.is(o.from) && L.rest.homes.includes(o.from) && b.members(o.from).length ? o.from : null;
+    if (home) {
+      const q = L.head(home),
+        asks = { by: q, to: p, place: b.place(home), what: o.trade, why, w: 2 };
+      if (L.temper(q).kind + L.feel(q, p) > 0.55 + 0.1 * Math.min(3, L.rest.hungry[home] ?? 0)) {
+        const e = this.#tell('ranhome', asks);
+        L.hear(m, e);
+        delete s.of[p];
+        return this.#goes(p, home, e);
+      }
+      this.#tell('sentback', asks);
+      o.why = null;
+      return;
+    }
+    if (L.goesOff(p, 'a master', why)) delete s.of[p];
+  }
+  // The master is dead, and nobody of the family is left. Whoever knows enough goes on there; the others go home.
+  #alone(p, o) {
+    const { L, b, s } = this,
+      all = b.members(o.at).filter(q => this.of(q)).sort((x, y) => this.skill(y, o.trade) - this.skill(x, o.trade) || id(x, y)); // prettier-ignore
+    if (p === all[0] && this.skill(p, o.trade) > 0.55 && L.age(p) >= 15) {
+      delete s.of[p];
+      return void this.#tell('tookshop', { by: p, place: b.place(p), what: o.trade, w: 3 });
+    }
+    if (this.master(o.at)) return; // one of those who learned here has it now
+    this.#ends(p, o);
+  }
+  // There is nothing to learn here any more.
+  #ends(p, o) {
+    const { L, b, s } = this;
+    delete s.of[p];
+    if (b.is(o.from) && L.rest.homes.includes(o.from) && b.members(o.from).length && o.from !== L.home(p))
+      this.#goes(p, o.from, null);
+  }
+
+  // ---- those who want to
+  room(h) {
+    const { L, b } = this,
+      l = b.members(h),
+      m = this.trade(h) && this.master(h);
+    return !!m && L.age(m) < 66 && !b.get(m).ill && !L.apart(m) && l.length < 7 && !l.some(p => this.of(p) && !this.of(p).done) && L.has(h, 'coin') >= 10 && !(L.rest.hungry[h] > 1); // prettier-ignore
+  }
+  #seek() {
+    const { L, b } = this;
+    for (const h of [...L.rest.homes]) {
+      if (!b.is(h) || b.members(h).length < 3 || L.poor.is(h)) continue;
+      for (const p of b.members(h)) {
+        const age = L.age(p);
+        if (age < YOUNG || age >= LATE || b.get(p).ill || p === L.head(h) || this.of(p) || L.job(p) || Object.values(this.s.knows[p] ?? {}).some(n => n >= 1)) continue; // prettier-ignore
+        // where there is a trade already they learn that, and whoever is needed in the field stays
+        const hungry = Math.min(3, L.rest.hungry[h] ?? 0),
+          keen = this.trade(h) ? 0.001 : 0.004 + 0.02 * hungry + (b.members(h).length > 4 ? 0.012 : 0);
+        if (this.#chance() > keen) continue;
+        const to = this.#where(p, h);
+        if (to) this.binds(p, to);
+        break; // not two in one day
+      }
+    }
+  }
+  // Who takes a child: liked, and what the child itself has a hand for.
+  #where(p, own) {
+    const { L, b } = this;
+    return L.rest.homes
+      .filter(h => h !== own && this.room(h))
+      .map(h => {
+        const m = this.master(h);
+        return [h, hash(+p.slice(1), this.trade(h).charCodeAt(0) * 7 + this.trade(h).length, 973) + 0.4 * L.temper(m).kind + L.feel(L.head(own), m) + L.feel(p, m)]; // prettier-ignore
+      })
+      .filter(q => q[1] > 0.35)
+      .sort((x, y) => y[1] - x[1] || id(x[0], y[0]))[0]?.[0];
+  }
+  binds(p, h) {
+    const { L, b, s } = this,
+      from = L.home(p),
+      trade = this.trade(h),
+      fee = Math.min(FEE, Math.max(0, Math.floor(L.has(from, 'coin') - 20))),
+      e = this.#tell('bound', { by: p, to: this.master(h), place: b.place(h), what: trade, n: fee, w: 2 }); // prettier-ignore
+    if (fee) b.take(from, h, 'coin', fee);
+    s.of[p] = { trade, at: h, from, since: b.day, done: null };
+    this.#goes(p, h, e);
+    return e;
+  }
+}

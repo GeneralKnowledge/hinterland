@@ -840,6 +840,7 @@ export class Outskirts extends Part {
       for (const m of this.boats[n].on) m.visible = false;
     }
     this.g.healing?.update(dt);
+    this.g.surgeons?.update(dt);
     this.g.churchyard?.update(dt);
     this.g.feastday?.update(dt);
     this.g.fields?.update(dt);

@@ -467,7 +467,10 @@ class Place {
   *#day(s) {
     const { farms, o } = this,
       { h, age } = s;
+    const bad = this.days.sick?.(s.who);
+    if (bad?.needs && (bad.lame || bad.fever > 0.6 || age < 12)) return yield* this.abed(s);
     if (h.built < 1) yield* this.build(s);
+    else if (bad?.needs && s.who.coin !== 0 && this.o.way.length > 2) yield* this.barber(s);
     else if (age < 12) yield* this.child(s);
     else if (this.#sells(s)) yield* this.market(s);
     else if (age > 62) yield* this.old(s);
@@ -623,6 +626,24 @@ class Place {
       this.to(s, [...w, facing(w, [p.x, p.z])], 0.04 + 0.02 * s.r(110 + i), s.age < 12 ? { act: 'idle-listening' } : { act: i % 3 === 1 ? 'saw' : 'hammering', carry: i % 3 ? undefined : 'armful' }); // prettier-ignore
       yield;
     }
+  }
+  // They stay where they are, and somebody goes to see how they do.
+  *abed(s) {
+    s.t = 0.2;
+    this.to(s, s.home.door, 0.3, { in: true });
+    yield;
+  }
+  // The way to market, with nothing in one's hands: to somebody who knows about wounds (js/surgeons.js), and home again by the evening.
+  *barber(s) {
+    const { o } = this,
+      end = o.way.at(-1),
+      T = long(o.way) / WALK / this.secs;
+    s.t = 0.04 + 0.03 * s.r(2);
+    this.to(s, end, 0, { l: [...way(o, s.at, o.way[0]), ...o.way.slice(1)], act: 'idle-foldarms', in: true }); // prettier-ignore
+    yield;
+    s.t = max(s.t + 0.03, min(0.36, 0.68 - T));
+    this.to(s, s.home.door, 0.02, { l: [end, ...[...o.way].reverse(), s.home.door], in: true });
+    yield;
   }
   *market(s) {
     const { o } = this,

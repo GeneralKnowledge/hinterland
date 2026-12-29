@@ -95,6 +95,8 @@ export class Said {
   lines(o, h, p) {
     const l = [this.hail(o, h, p)];
     if (h.regard < -0.35 || this.farms.age(p) < 12) return l;
+    const bad = this.hurt?.(p); // js/surgeons.js
+    if (bad) l.push(`It is ${bad.why}. ${o.way?.length > 2 ? 'I walk to town with it. There is somebody there who looks at such things, and it costs two coins to be told.' : 'I keep it clean. More than that nobody here can do.'}`); // prettier-ignore
     const all = [this.garden(o, h), ...this.house(o, h), this.place(o)],
       k = Math.floor(hash(p.id, 5, 1661) * all.length);
     return [...l, ...all.slice(k), ...all.slice(0, k)];

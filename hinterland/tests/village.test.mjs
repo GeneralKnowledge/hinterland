@@ -190,7 +190,7 @@ test('everybody has something to say, in whole sentences, and only what they kno
         v.talk(p);
         const l = [...v.leaf.lines().flatMap(x => [x.text, x.small, x.head, x.act?.[0]]), ...v.said.lines(p)];
         for (const s of l)
-          if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b|\.\.|  /.test(s) && /^[A-Z0-9]/.test(s), s);
+          if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b|\.\.|  /.test(s) && /^[A-Z0-9…]/.test(s), s);
         for (const { k } of v.said.news(p)) assert.equal(k.who, p);
       }
     }
@@ -505,7 +505,7 @@ test('on a feast day everybody has a seat of their own, and what is said about i
     { town } = L.at,
     said = p => {
       const l = g.feastday.lines(p, () => {});
-      for (const o of l) for (const s of [o.text, o.small, o.act?.[0]]) if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b|\.\.|  /.test(s) && /^[A-Z0-9]/.test(s), s); // prettier-ignore
+      for (const o of l) for (const s of [o.text, o.small, o.act?.[0]]) if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b|\.\.|  /.test(s) && /^[A-Z0-9…]/.test(s), s); // prettier-ignore
       return l;
     };
   while (L.feasts.coming(town)?.in !== 2) g.go(1);

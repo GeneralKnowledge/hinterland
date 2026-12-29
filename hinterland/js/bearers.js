@@ -5,6 +5,7 @@
 import { drought, dry } from 'base/climate.js';
 import { dug as sunk } from 'base/wells.js';
 import { hash } from 'base/random.js';
+import { KEEPER } from 'base/pigeons.js';
 
 const { hypot, floor, min, max, sin, cos, atan2, PI } = Math,
   MANY = 38, // live by it, in each city
@@ -129,7 +130,7 @@ export class Bearers {
     }
     let i = 0;
     for (const m of folk) {
-      if (!(m.job === 'child' ? m.i % 3 === 0 : m.i >= 640 && m.i < 672) || m.moved || m.role || this.who.has(m.i)) continue; // prettier-ignore
+      if (!(m.job === 'child' ? m.i % 3 === 0 : m.i >= 640 && m.i < 672) || m.moved || m.role || m.i === KEEPER || this.who.has(m.i)) continue; // prettier-ignore
       if (++i > FETCH) break;
       const s = all.filter(s => s.kind !== 'out').reduce((a, b) => (this.#far(m.home, b) < this.#far(m.home, a) ? b : a), all[0]); // prettier-ignore
       this.who.set(m.i, { as: 'fetch', s, n: floor(hash(m.i, D, 2704) * 11) });

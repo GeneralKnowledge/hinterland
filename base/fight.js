@@ -1,5 +1,6 @@
 // Fighting, for the one who is playing: striking, shooting and warding off with whatever is in the hand (arms.js), being hurt, being knocked out and waking up later. There is no dying and no
 // starting again: whoever falls wakes where they fell, or near it, some hours later and poorer. What it does to the world is the world's business (world.js).
+import { splatF } from './glsl-gore.js';
 import { arm as armTo, second, curl, add, mix } from './grips.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { smooth } from './random.js';
@@ -28,7 +29,7 @@ const TIME = 0.55,
   },
   ROLL = 0.72,
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
-const V = `attribute vec3 aCol;varying vec3 vP,vN,vC;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=mat3(modelMatrix)*normal;vC=aCol;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const V = `attribute vec3 aCol;varying vec3 vP,vN,vC,vL;void main(){vL=position;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=mat3(modelMatrix)*normal;vC=aCol;gl_Position=projectionMatrix*viewMatrix*w;}`;
 export class Fight {
   // people: People. st: where the player is; keeps hp (0 to 1), sword (which of ARMS), shield (whether there is one), blade: { hit } for a sword better than others, wear (helmet, plates),
   // coat: { soft }. one: Traveller. onOut(): goes dark; the game moves time on and calls wake(). stops(x, y, z): whether an arrow would be stuck in something there; without it nothing is shot.
@@ -56,8 +57,8 @@ export class Fight {
     const mat = stage.mat(
         V,
         `${frag}
-varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n,V)<0.)n=-n;float hot=sat((vC.x-.5)*.7);vec3 k=min(vC,vec3(.4));float shine=smoothstep(.02,.0,vC.x-vC.z*1.35)*mix(.45,1.,smoothstep(.1,.3,vC.x));float sh=softSand(vP.xz,vP.y+uCam.y);vec3 c=k*uLightCol*sh*sat(dot(n,uLight))*.33+k*mix(uAmbSide,uAmbUp,n.y*.5+.5)*.4+uLightCol*sh*pow(sat(dot(n,normalize(uLight+V))),40.)*.3*shine+skyAt(reflect(-V,n))*.10*shine;float in0=indoors(vP);if(in0>0.){c=mix(c,k*uLightCol*sh*sat(dot(n,uLight))*.33+hallLight(k*mix(1.,.34,shine),n,vP)+hallShine(n,V,vP)*shine,in0*uHallC.w);gBlue*=1.-in0;}gl_FragColor=vec4(film(air(c,vP))+hot*hot*vec3(1.,.42,.10),1.);}`,
-        {},
+varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n,V)<0.)n=-n;float hot=sat((vC.x-.5)*.7);vec3 k=min(vC,vec3(.4));float shine=smoothstep(.02,.0,vC.x-vC.z*1.35)*mix(.45,1.,smoothstep(.1,.3,vC.x));splat(k,vL.xz*1.3+vL.y*vec2(.7,1.),uGore.y*step(.01,shine)+uGore.x*.5*step(shine,.01),0.,shine);float sh=softSand(vP.xz,vP.y+uCam.y);vec3 c=k*uLightCol*sh*sat(dot(n,uLight))*.33+k*mix(uAmbSide,uAmbUp,n.y*.5+.5)*.4+uLightCol*sh*pow(sat(dot(n,normalize(uLight+V))),40.)*.3*shine+skyAt(reflect(-V,n))*.10*shine;float in0=indoors(vP);if(in0>0.){c=mix(c,k*uLightCol*sh*sat(dot(n,uLight))*.33+hallLight(k*mix(1.,.34,shine),n,vP)+hallShine(n,V,vP)*shine,in0*uHallC.w);gBlue*=1.-in0;}gl_FragColor=vec4(film(air(c,vP))+hot*hot*vec3(1.,.42,.10),1.);}`,
+        { uGore: (this.uGore = stage.goreOfMine ??= { value: new THREE.Vector4() }) },
         { side: THREE.DoubleSide },
       ),
       thing = geometry => {
@@ -779,6 +780,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
   }
   #lose(n, o) {
     const { st } = this;
+    this.people.gore?.bled(Math.min(1, 1.6 * n));
     st.hp -= n * ((st.wear && st.coat?.soft) || 1) * (st.soft ?? 1);
     if (st.hp <= 0) {
       st.hp = 0;
@@ -923,6 +925,11 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
   }
   // Tells the figure how to stand and what its arms are busy with.
   #stance(dt) {
+    const g = this.people.gore?.mine;
+    if (g) {
+      this.people.gore.ages(g, dt, 0, this.st.under ? 0 : (this.stage.rain ?? 0));
+      this.uGore.value.set(...this.people.gore.sum(g));
+    }
     const { st, one, arm, aims } = this,
       { shot } = arm,
       ease = k => 1 - Math.exp(-dt * k),

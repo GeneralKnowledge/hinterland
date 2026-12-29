@@ -234,7 +234,7 @@ export class Fabric {
       ...plan.places.map(p => (p.out ? hull(p.out) : turned(p, p.kind === 'seat' ? 3 : 0.5))),
       ...fill.snugs.map(p => turned(p)),
       // nobody builds over the tree, the well or the shrine
-      ...fill.gaps.filter(g => ['tree', 'orchard', 'well', 'shrine', 'landing', 'trough'].includes(g.kind)).map(g => turned(g)), // prettier-ignore
+      ...fill.gaps.filter(g => ['tree', 'orchard', 'well', 'shrine', 'landing', 'trough', 'loft'].includes(g.kind)).map(g => turned(g)), // prettier-ignore
       // nor over the stair to a house on top of another
       ...fill.tops.filter(t => t.how === 'stair').map(t => turned({ x: t.x + (sin(t.yaw) * t.long) / 2, z: t.z + (cos(t.yaw) * t.long) / 2, yaw: t.yaw, wide: t.wide, deep: t.long }, -0.08)), // prettier-ignore
       // nor over the steps up the city wall

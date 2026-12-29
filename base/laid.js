@@ -9,6 +9,7 @@ import { Crowd } from './crowd.js';
 import { PART, PARTS } from './moves.js';
 import { moved } from './solid.js';
 import { hash } from './random.js';
+import { WIDE } from './gore.js';
 import { around, turn, wrap } from './errands.js';
 import { APART, Limp, beside, choose, lifted, pace, stands, way, ways } from './haul.js';
 export { around };
@@ -79,6 +80,10 @@ class Still extends Crowd {
     set('aWho', how.folk, darker(how.tone ?? 0.5, k), +(how.hood ?? 0), 0);
     set('aFit', f[0], k ? pale(f[1], k) : f[1], k ? pale(f[2], k) : f[2], f[3]);
     set('aLook', f[4] ?? 0, f[5] ?? 0, f[6] ?? 0, f[7] ?? 0);
+    // what is on them stays as it was when they died; what was still running has run by then
+    this.open.delete(l.row);
+    if (this.bleeds(l.row, l.how.gore) || l.stained) this.gores.needsUpdate = true;
+    l.stained = !!l.how.gore;
     if (f[5] > 0) for (const { g } of this.layers) g.setDrawRange(0, g.userData.plain);
   }
   drop(l) {
@@ -90,9 +95,14 @@ class Still extends Crowd {
       for (const k in this.row) this.row[k].copyWithin(b * 4, a * 4, a * 4 + 4);
       this.pose.copyWithin(b * N, a * N, a * N + N);
       this.poses.needsUpdate = true;
+      this.gore.copyWithin(b * WIDE * 4, a * WIDE * 4, (a + 1) * WIDE * 4);
+      this.gores.needsUpdate = true;
+      if (this.open.has(a)) this.open.add(b);
+      else this.open.delete(b);
       last.row = b;
       of[b] = last;
     }
+    this.open.delete(of.length);
     l.row = undefined;
     this.n = of.length;
   }
@@ -151,6 +161,7 @@ export class Laid {
       l.was = undefined;
       l.pose = now;
       // what they had lost by then, if a game keeps account of that (wounds.js)
+      l.how.gore = people.gore.get(l.how.p);
       if (!l.old) l.how.lost = people.wounds?.now?.(l.how.p)?.lost?.map(o => ({ ...o }));
       l.yaw = k.yaw;
       // what they had in their hands lies there as part of them

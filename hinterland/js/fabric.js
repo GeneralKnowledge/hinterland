@@ -27,7 +27,7 @@ const BEFORE = 150, // years ago the streets were as full as they ever got, and 
 // ------------------------------------------------------------------ outlines
 // Who has a home of their own, and who only a door for work, or none.
 export const HOMES = ['house', 'back', 'court', 'loft'];
-const lives = h => HOMES.includes(h.kind);
+export const lives = h => HOMES.includes(h.kind);
 export const area = o => {
   let s = 0;
   for (let i = 0; i < o.length; i++) {

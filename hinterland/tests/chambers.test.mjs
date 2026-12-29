@@ -9,7 +9,7 @@ const { divide, home, holds } = await import('base/chambers.js'),
   { TRADES } = await import('base/household.js'),
   { palace, shape } = await import('../js/palace.js'),
   { roomOf } = await import('../js/raise.js'),
-  { Fabric } = await import('../js/fabric.js'),
+  { Fabric, lives } = await import('../js/fabric.js'),
   { cities } = await import('../js/cities.js');
 await import('../js/map.js');
 
@@ -103,7 +103,7 @@ test('in the towns whoever has money lives in several rooms, whatever shape the 
     const f = new Fabric(3 + k, cities[name]).grow(),
       n = [0, 0];
     for (const [i, h] of f.s.houses.entries()) {
-      if (h.state !== 'stands' || h.kind === 'shed' || h.means < 0.7) continue;
+      if (h.state !== 'stands' || !lives(h) || h.means < 0.7) continue;
       const room = roomOf(h, f.near(h), 0.3);
       if (!room.door) continue;
       const plan = home(room, { ...who(i), means: h.means });

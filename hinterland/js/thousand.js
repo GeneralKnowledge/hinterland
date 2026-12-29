@@ -146,7 +146,7 @@ export class Thousand {
     h.coin -= coin;
     if (!['wild', 'robber'].includes(why)) {
       const q = this.dice(i);
-      T.residents.leaves({ from: this.name, why, coin, folk: [{ name: this.nameOf(i), sex: q(9) < 0.5 ? 'f' : 'm', age: 18 + 30 * q(8), kind: q(43), bold: q(44), mind: id }] }); // prettier-ignore
+      T.residents.leaves({ from: this.name, why, coin, folk: [{ name: this.nameOf(i), sex: +(q(9) < 0.5), age: 18 + 30 * q(8), kind: q(43), bold: q(44), mind: id }] }); // prettier-ignore
     }
     this.s.dead[i] = T.day;
     T.s.nodes[this.name].folk -= 1;

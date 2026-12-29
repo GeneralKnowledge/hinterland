@@ -36,6 +36,7 @@ const HOW = {
 export class Fowl {
   // land: { h(x, z), level(x, z): how high the water stands, dark(): 0..1, year(): 0..1 since the first day of spring,
   //   pools(x, z, r): [{ id, x, z, r, ducks: how many, swans: 0 or 2, young: how many of each may be hatched there }] }
+  // prowl(x, z, r): whoever else they fear, a fox or a wolf, as [{ x, z, speed }]
   // say(what, bird): 'quack', 'hiss'. ring(x, z, size): on the water. onBusk(swan): it is coming.
   constructor(
     stage,
@@ -93,6 +94,7 @@ export class Fowl {
         }
         return l;
       };
+      f.wary = () => e.prowl ?? [];
       f.birds.forEach((b, i) => (b.look = LOOKS[i % 2 ? 'duck' : 'drake']));
       this.birds.put(f, f.home);
       e.flock = f;
@@ -148,6 +150,7 @@ export class Fowl {
     const out = [],
       night = this.land.dark() > 0.6;
     for (const e of this.on.values()) {
+      e.prowl = this.land.prowl?.(e.p.x, e.p.z, e.p.r + 40) ?? [];
       if (e.flock) this.#ducks(e, dt, who, v, night, out);
       for (const f of e.families) this.#swim(e, f, dt, who, v, night, out);
     }
@@ -207,7 +210,7 @@ export class Fowl {
     b.look = to(b.look, look, dt * 3);
     b.tip = to(b.tip, tip, dt * 4.5);
   }
-  #ducks(e, dt, who, v, night, out) {
+  #ducks(e, dt, you, pace, night, out) {
     const { flock: f, ducks, p } = e,
       H = HOW.duck,
       down = ducks.filter(d => d.b.down);
@@ -227,6 +230,7 @@ export class Fowl {
         this.ring(b.x, b.z, 0.8);
       }
       const n = among(down, d, H),
+        [who, v] = this.#feared(e, d, you, pace),
         D = far(d, who),
         flee = D < f.shy * (v > 0.3 ? 2.1 : 1.2);
       let go = 0,
@@ -253,14 +257,21 @@ export class Fowl {
       this.#pose(d, dt, pose);
       this.#go(d, dt, go, yaw, flee ? 5 : 1.6);
       Object.assign(b, { x: d.x, y: d.y + H.draft, z: d.z, yaw: d.yaw });
-      if (D < SEEN) out.push(d);
+      if (far(d, you) < SEEN) out.push(d);
     }
   }
+  // Whoever is nearest to it that it has to fear: the traveller, or something with teeth on the bank. -> [who, how fast]
+  #feared(e, b, who, v) {
+    let [t, s] = [who, v];
+    for (const q of e.prowl) if (far(q, b) < far(t, b)) [t, s] = [q, q.speed];
+    return [t, s];
+  }
   // A mother with her ducklings, or a pair of swans, with or without young.
-  #swim(e, f, dt, who, v, night, out) {
+  #swim(e, f, dt, you, pace, night, out) {
     const H = HOW[f.kind],
       swans = f.kind === 'swan',
       [lead, mate] = f.old,
+      [who, v] = this.#feared(e, lead, you, pace),
       D = min(...f.old.map(b => far(b, who))),
       brave = swans && f.young.length;
     f.t += dt;
@@ -272,7 +283,7 @@ export class Fowl {
     if (brave && !f.busk && D < 8 && !night) {
       f.busk = 12;
       this.say('hiss', lead);
-      this.onBusk?.(lead);
+      if (who === you) this.onBusk?.(lead);
     }
     if (f.busk) {
       f.busk = D > 14 ? 0 : max(0.01, f.busk - dt);
@@ -307,14 +318,14 @@ export class Fowl {
       }
       this.#pose(b, dt, pose);
       this.#go(b, dt, go, yaw, flee || busk ? 3 : 1.1);
-      if (far(b, who) < SEEN) out.push(busk && !i ? Object.assign((f.up ??= {}), b, { kind: 'busk' }) : b);
+      if (far(b, you) < SEEN) out.push(busk && !i ? Object.assign((f.up ??= {}), b, { kind: 'busk' }) : b);
     });
     // each behind the one before it
     const head = mate ?? lead,
       K = HOW[f.young[0]?.kind] ?? H;
     f.young.forEach((b, i) => {
       if (swans && this.#rides(f, b, i, head, dt, busk, night)) {
-        if (far(b, who) < SEEN) out.push(b);
+        if (far(b, you) < SEEN) out.push(b);
         return;
       }
       const q = i && !b.keen ? f.young[i - 1] : head,
@@ -326,7 +337,7 @@ export class Fowl {
       if (still && pose.tip) pose.tip = 0;
       this.#pose(b, dt, pose);
       this.#go(b, dt, still ? 0 : min(K.fast * 1.5, l * 1.4), l > 0.06 ? way(b, g) : q.yaw, 5);
-      if (far(b, who) < (swans ? SEEN : 60)) out.push(b);
+      if (far(b, you) < (swans ? SEEN : 60)) out.push(b);
     });
     if (!swans && flee && Math.random() < dt * 0.5) this.say('quack', lead);
   }
@@ -364,7 +375,10 @@ export class Fowl {
     b.v = on.v;
     const pose = this.#idle(b, 0, night);
     this.#pose(b, dt, { low: night ? pose.low : 0, look: 0.5 * sin(this.t * 0.4 + b.seed * 9), tip: 0 });
-    b.y = this.land.level(b.x, b.z) - HOW.swan.draft * b.size * (1 - u) + u * (on.y - this.land.level(on.x, on.z) + (BACK - 0.03 * i) * on.size);
+    b.y =
+      this.land.level(b.x, b.z) -
+      HOW.swan.draft * b.size * (1 - u) +
+      u * (on.y - this.land.level(on.x, on.z) + (BACK - 0.03 * i) * on.size);
     return true;
   }
 }

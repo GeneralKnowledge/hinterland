@@ -26,6 +26,7 @@ export const COATS = {
 const MANY = { fox: 6, boar: 9, boarlet: 12, hen: 1, wolf: 9 },
   SEEN = 190,
   HUDDLE = { room: 0.95, hold: 4 },
+  BATHES = 100, // seconds at the water of an evening
   HOW = { wolf: { wide: 0.3, hp: 1, meat: 3, high: 0.6 }, fox: { wide: 0.2, hp: 0.35, meat: 1, high: 0.35 }, boar: { wide: 0.4, hp: 1.4, meat: 9, high: 0.65 }, boarlet: { wide: 0.18, hp: 0.25, meat: 2, high: 0.3 } }; // prettier-ignore
 
 export class Rovers {
@@ -53,6 +54,10 @@ export class Rovers {
     this.bodies.draw((this.shown = []));
   }
   // Where a fox is just now, for those that fear it (small.js).
+  // Where the grown boar are: nobody eats or drinks beside them (beasts.js).
+  rough() {
+    return [...this.boars.values()].flatMap(e => e.list.filter(b => !b.small && !b.lies));
+  }
   threats() {
     return [...[...this.foxes.values()].map(e => e.b), ...[...this.wolves.values()].flatMap(e => e.list)]
       .filter(b => !b.in)
@@ -137,6 +142,8 @@ export class Rovers {
       l.push(() => ({ mood: 'raid', hen: hens.reduce((a, h) => (far(h, b) < far(a, b) ? h : a)) }));
     if (meat.length) l.push(() => ({ mood: 'go', goal: any(meat), then: 'eat' }));
     if (holes.length) l.push(() => ({ mood: 'go', goal: any(holes), then: 'sit' }));
+    const ducks = this.t > (b.next ?? 0) ? (land.fowl?.(e.x, e.z, 130) ?? []) : [];
+    if (ducks.length) l.push(...Array(b.hungry ? 30 : 2).fill(() => ({ mood: 'stalk', duck: any(ducks), rush: false }))); // prettier-ignore
     l.push(() => {
       const a = R(0, 6.28),
         r = R(18, 95);
@@ -209,6 +216,27 @@ export class Rovers {
       tip = b.mood === 'sit' ? 0.5 : 0;
       look = b.mood === 'sit' ? 0.8 * sin(b.t * 0.6) : 0;
       if (b.t > 24) this.#plan(e, b);
+    } else if (b.mood === 'stalk') {
+      // through the reeds to the bank, and the last of it in one rush. They have always seen it in time
+      const q = b.duck,
+        D = far(b, q),
+        wet = d => land.wet?.(b.x - sin(b.yaw) * d, b.z - cos(b.yaw) * d) && D < 40,
+        edge = b.rush && wet(1.6);
+      yaw = way(b, q);
+      if (q.up || b.t > 100 || edge)
+        Object.assign(b, { mood: 'shore', t: 0, rush: false, next: this.t + R(240, 500) }); // prettier-ignore
+      else if (b.rush || D < 8 || wet(9)) [b.rush, v] = [true, 7];
+      else {
+        v = D > 21 ? 2.4 : sin(b.t * 0.9) > -0.4 ? 0.85 : 0;
+        lie = D > 21 ? 0 : 0.42;
+        low = 0.3;
+      }
+    } else if (b.mood === 'shore') {
+      // it looks after them, and then does as if nothing had been
+      yaw = b.t < 2 && b.duck ? way(b, b.duck) : b.yaw;
+      look = b.t < 4 ? 0.3 * sin(b.t) : 0.9 * sin(b.t * 1.4);
+      tail = 0.5;
+      if (b.t > 7) this.#plan(e, b);
     } else if (b.mood === 'raid') {
       const h = b.hen,
         D = far(b, h);
@@ -321,7 +349,9 @@ export class Rovers {
     return {
       ...e,
       list: [one(3, {}), one(7, {}), one(5, { in: R(25, 90) })], // the last one is out hunting
-      young: Array.from({ length: e.pups }, () => one(2, { size: e.size * R(0.93, 1.07), small: true, in: R(0, 12) })),
+      young: Array.from({ length: e.pups }, () =>
+        one(2, { size: e.size * R(0.93, 1.07), small: true, in: R(0, 12) }),
+      ),
       wary: 0,
     };
   }
@@ -354,7 +384,15 @@ export class Rovers {
           b.in = 1;
           continue;
         }
-        Object.assign(b, { in: 0, x: p.x, z: p.z, y: land.h(p.x, p.z), yaw: way(p, e), gave: 0, brings: true });
+        Object.assign(b, {
+          in: 0,
+          x: p.x,
+          z: p.z,
+          y: land.h(p.x, p.z),
+          yaw: way(p, e),
+          gave: 0,
+          brings: true,
+        });
         drop(b);
         home = e.home = b;
       }
@@ -378,7 +416,8 @@ export class Rovers {
           b.gave += dt;
           busy(b, b.gave < 3.5 ? 'stand' : 'eat', dt, 9);
           low = b.gave < 3.5 ? 0.45 : 0.95;
-          if (b.gave > 3.5 && !e.food) e.food = { x: b.x - sin(b.yaw) * 0.75, z: b.z - cos(b.yaw) * 0.75, t: R(9, 15) };
+          if (b.gave > 3.5 && !e.food)
+            e.food = { x: b.x - sin(b.yaw) * 0.75, z: b.z - cos(b.yaw) * 0.75, t: R(9, 15) };
           if (b.gave > 6) {
             Object.assign(b, { brings: false, gave: 0 });
             home = e.home = null;
@@ -490,10 +529,15 @@ export class Rovers {
     if (e.day !== floor(land.day?.() ?? 0) || !e.feed) {
       e.day = floor(land.day?.() ?? 0);
       e.feed = land.feed?.(e) ?? e;
+      e.pool = land.wallow?.(e);
+      e.wet = 0;
     }
-    const abroad = dark > 0.25,
-      place = abroad ? e.feed : e,
+    // first of all to the water, to drink and to lie in the mud, and only then to where they feed
+    const abroad = dark > 0.25 || (e.pool && (land.evening?.() ?? dark > 0.02) && e.wet < BATHES),
+      bathes = abroad && e.pool && e.wet < BATHES,
+      place = bathes ? e.pool : abroad ? e.feed : e,
       there = far(lead, place) < (place.r ?? 7) + 4;
+    if (bathes && there) e.wet += dt;
     // what it makes of whoever is there
     if (e.mood === 'calm' && d < (speed > 3 ? 34 : speed > 0.3 ? 19 : 9)) {
       e.mood = young && !(speed > 3 && d > 16) ? 'stand' : 'run';

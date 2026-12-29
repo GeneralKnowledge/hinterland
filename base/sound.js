@@ -152,7 +152,7 @@ export class Sound {
       f.type = 'lowpass';
       f.Q.value = 0.5;
       f.frequency.value = 18000;
-      this.out.disconnect();
+      this.out.disconnect(this.lim); // and from nothing else: the music listens to it too
       this.out.connect(f);
       f.connect(this.lim);
     }

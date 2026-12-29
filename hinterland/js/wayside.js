@@ -115,7 +115,7 @@ class Lodge extends Places {
     this.sand = at.sand; // where it never rains nobody thatches
     this.spots = spotsOf(at.plan);
     this.beds = { fine: BEDS.fine.name, bed: BEDS.bed.name, barn: this.of.barn ? BEDS.barn.name : 'the hay in the stable', shed: this.of.barn ? BEDS.shed.name : 'a place under the brewing roof' }; // prettier-ignore
-    Object.assign(this, { side, at, drawn: {}, on: new Map(), t: 0 });
+    Object.assign(this, { side, at, drawn: {}, about: new Map(), t: 0 });
     for (const p of this.all) p.d = { ...p.spot, yaw: p.yaw };
   }
   plots() {
@@ -233,7 +233,7 @@ class Lodge extends Places {
   clear() {
     for (const k in this.drawn) this.side.g.edge.homes.drop(`${this.at.id} ${k}`);
     this.drawn = {};
-    this.on.clear();
+    this.about.clear();
     this.city.folk = [];
     lightOff(this);
   }
@@ -363,7 +363,7 @@ class Lodge extends Places {
       dt = Math.max(0, t - this.t),
       still = dt > 1.5;
     this.t = t;
-    const { on } = this,
+    const { about: on } = this,
       l = [HOST, SERVER, OSTLER, ...W.w.guards.map((_, i) => GUARD + i)];
     for (let i = 0; i < REGULARS; i++) l.push(REGULAR + i);
     for (const i of l) {

@@ -617,7 +617,7 @@ export class Errands {
   #talk(who) {
     const { shell } = this.g,
       shut = () => shell.play(),
-      page = (this.page ??= new Leaf({ title: 'Talking', lines: () => this.said, onShut: shut })),
+      page = (this.page ??= new Leaf({ title: 'Talking', low: true, lines: () => this.said, onShut: shut })),
       show = answer => {
         const p = who();
         page.el.querySelector('h2').textContent = p.name;

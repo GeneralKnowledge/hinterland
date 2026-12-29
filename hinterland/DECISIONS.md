@@ -192,8 +192,8 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   `base/world.js` still counts as a whole; the sand storms of the desert are still a matter of chance.
 - **Birchholt's grain was counted twice, and one of the two grew without end**: 12,000 meals after four years that nobody ate or sold. What the carts find there is now what can really be spared until the harvest
   (`lives/larder.js`), and what they take, bring or lose to robbers is gone or there. What is left for more than a year the mice get. Coin is not joined yet: the villages count theirs in smaller money.
-- **Nobody away from a village heard what became of anybody in it.** What happens to people with names on a street or in a village is told on the road like everything else (`js/wordof.js`): a death, a wedding, a judgement,
-  somebody gone. It goes only as far and as fast as somebody carries it.
+- **Nobody away from a village heard what became of anybody in it.** What happens to people with names on a street or in a village is told on the road like everything else (`js/wordof.js`):
+  somebody has opened a shop, run from a master, stood before the judge, been sent away. Everybody on the road knows it at once; how far and how fast word travels is not worked out yet.
 - **People who left were gone, and those who came were made up.** They are the same people now, if somebody fits and is still on the road.
 - **Nothing stands in an even ring that people did not measure out** (Reuben, 29 December 2026: "ring buildings, ring farms, all the rings of things that were really bad"). A hamlet begins with
   its well on low ground, then lanes that bend and follow the slope, then one house after another where whoever came liked it best (`layout()` in `js/steading.js`). Seats and stones round a fire come from

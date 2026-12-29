@@ -91,7 +91,7 @@ class Shape {
     for (let i = 0; i < n; i++) this.I.push(m, l[(i + 1) % n], l[i]);
   }
   // A bell that hangs or leans: from [x, y, z] along the way d, l long, r wide at its mouth.
-  bell([x, y, z], d, l, r, n = 5) {
+  bell([x, y, z], d, l, r, n = 5, part = 1) {
     const k = hypot(...d),
       [a, b, c] = d.map(v => v / k),
       f = hypot(a, c) || 1e-3,
@@ -106,7 +106,7 @@ class Shape {
             X = cos(g) * sx + sin(g) * tx,
             Y = sin(g) * ty,
             Z = cos(g) * sz + sin(g) * tz;
-          return this.v(x + a * t + X * q, y + b * t + Y * q, z + c * t + Z * q, [X, Y + 0.25, Z], u, i / n, 1);
+          return this.v(x + a * t + X * q, y + b * t + Y * q, z + c * t + Z * q, [X, Y + 0.25, Z], u, i / n, part);
         }),
       one = ring(0, r * 0.4, 1),
       two = ring(l * 0.72, r * 0.72, 0.8),
@@ -186,7 +186,7 @@ const DRAW = {
         if (k) s.stalk(x * 0.45, z * 0.45, at, 0.0015, y * 0.68);
         star(s, at, 5, 0.013, 0.012, { up: 0.15, on: 0.1, at: 0.6, end: 1, notch: 0.4 });
         s.dome([at[0], at[1] + 0.001, at[2]], 0.003, 0.002, 5);
-        s.bell([at[0], at[1] - 0.013, at[2]], [0.05, 1, 0], 0.012, 0.0035, 4);
+        s.bell([at[0], at[1] - 0.013, at[2]], [0.05, 1, 0], 0.012, 0.0035, 4, 0);
       }
       for (const [u, o] of [[0.35, 0], [0.35, PI], [0.62, 1.57], [0.62, 4.71]]) s.blade([x * u * u, y * u, z * u * u], a + o, 0.07, 0.024, { up: 0.6, on: -0.1, at: 0.45, end: 0, part: 0, light: 0.6 }); // prettier-ignore
     }, 0.002); // prettier-ignore
@@ -255,7 +255,7 @@ const DRAW = {
   knapweed(s) {
     stalks(s, 3, 0.16, 0.7, ([x, y, z], a) => {
       s.dome([x, y, z], 0.0075, 0.004, 6);
-      s.bell([x, y - 0.015, z], [0.01, 1, 0], 0.013, 0.006, 5);
+      s.bell([x, y - 0.015, z], [0.01, 1, 0], 0.013, 0.006, 5, 2);
       for (let i = 0; i < 15; i++) s.blade([x, y, z], (i / 15) * TAU, 0.015 + 0.006 * s.R(), 0.0045, { up: i % 2 ? 0.5 : 1.0, on: i % 2 ? 0.3 : 0.9, at: 0.65, end: 0.9, notch: 0.25, root: 0.003 }); // prettier-ignore
       for (const u of [0.2, 0.4, 0.6, 0.78]) s.blade([x * u * u, y * u, z * u * u], a + u * 11, 0.08 - 0.05 * u, 0.014, { up: 0.7, on: 0, end: 0, part: 0, light: 0.55 }); // prettier-ignore
     }, 0.0025); // prettier-ignore
@@ -266,19 +266,14 @@ export const shape = (name, seed = 0.37) => {
   DRAW[name](s);
   return s.done();
 };
-// All kinds from some way off: a few corners each. How many heads and how wide is for the shader, by kind.
-function specks(seed = 0.2) {
+// All kinds from some way off: a head is four corners and has no stalk any more. How many there are and how wide is for the shader, by kind.
+function specks(seed = 0.2, n = 3) {
   const s = new Shape(1, seed);
-  for (let i = 0; i < 5; i++) {
-    const a = ((i + s.R() * 0.7) / 5) * TAU,
-      y = 0.7 + 0.3 * s.R(),
-      at = [cos(a), sin(a)];
-    // a stalk of three corners; the head lies across it. uv.x: which of them, uv.y: 0 at its middle
-    const I = s.P.length / 3;
-    for (const [k, h] of [[-1, 0], [1, 0], [0, y]]) s.v(at[0], h, at[1], [0.5, 0.5, 0.5], i, k, 0, 0.3 + 0.6 * h); // prettier-ignore
-    s.I.push(I, I + 1, I + 2);
-    const J = s.P.length / 3;
-    for (let k = 0; k < 4; k++) s.v(at[0], y, at[1], [cos(k * 1.57) * 0.4, 1, sin(k * 1.57) * 0.4], i, 2 + k, 1);
+  for (let i = 0; i < n; i++) {
+    const a = ((i + s.R() * 0.7) / n) * TAU,
+      y = i ? 0.7 + 0.3 * s.R() : 1,
+      J = s.P.length / 3;
+    for (let k = 0; k < 4; k++) s.v(cos(a), y, sin(a), [cos(k * 1.57) * 0.4, 1, sin(k * 1.57) * 0.4], i, k, 1);
     s.I.push(J, J + 2, J + 1, J, J + 3, J + 2);
   }
   return s.done();
@@ -293,7 +288,7 @@ const f = v => v.toFixed(3),
   stand = (i, patch) => `mix(1.,1.7*smoothstep(.42,.62,textureLod(tN,W/41.+vec2(${f((i * 0.37) % 1)},${f((i * 0.61) % 1)}),0.).x*.7+m2.y*.3),${f(patch)})`; // prettier-ignore
 // want: a line of shader that sets want for all of them; more: { name: a line that says more of one }. per: how many to four metres square.
 // near: [until where they have their shape, and where the last one is gone].
-export function beds(make, { kinds, want, more = {}, per = 12, near = [6.5, 9], far = [34, 48], prefix = '', ...o }) {
+export function beds(make, { kinds, want, more = {}, per = 12, near = [4.5, 7], far = [34, 48], prefix = '', ...o }) {
   const all = kinds.map(n => FLOWERS[n]),
     K = kinds.length,
     head = `uniform float uBloom[${NAMES.length}];`,
@@ -330,8 +325,8 @@ export function beds(make, { kinds, want, more = {}, per = 12, near = [6.5, 9], 
     uniforms: { uBloom },
     grows: `${want}{int q=k%${K};${kinds.map((n, i) => `${i ? 'else ' : ''}if(q==${i}){${says(n, i)}}`).join('')}}`,
     // where its heads are, and how wide: written over what the shape says
-    bend: `{float wide=${pick(all, F => F.far)}*(1.+.02*d),deep=max(wide*.7,${pick(all, F => F.deep ?? 0)}),many=${pick(all, F => F.heads)};p.xz=p.xz/max(s,.001)*(.05+.16*tall);float e=uv.y-2.;vec2 side=vec2(-rel.y,rel.x)/max(d,.1);if(uv.x>=many)p*=0.;else if(e>=0.){p.xz+=side*cos(e*1.5708)*wide*.55;p.y+=(sin(e*1.5708)-.8)*deep*.5;}else if(p.y<.01)p.xz+=side*uv.y*.003*(1.+d*.08);}`, // prettier-ignore
-    petal: `if(vU.z>.5)alb=${pick(all, F => rgb(F.petal[1].map(v => v * (F.deep > 0.2 ? 0.55 : 0.85))), 'vC.x')};else alb=mix(vec3(.028,.058,.014),vec3(.085,.15,.032),h);`, // prettier-ignore
+    bend: `{float wide=${pick(all, F => F.far)}*(1.+.02*d),deep=max(wide*.7,${pick(all, F => F.deep ?? 0)}),many=${pick(all, F => F.heads)};p.xz=p.xz/max(s,.001)*(.05+.16*tall);float e=uv.y;vec2 side=vec2(-rel.y,rel.x)/max(d,.1);if(uv.x>=many)p*=0.;else{p.xz+=side*cos(e*1.5708)*wide*.55;p.y+=(sin(e*1.5708)-.8)*deep*.5;}}`, // prettier-ignore
+    petal: `alb=${pick(all, F => rgb(F.petal[1].map(v => v * (F.deep > 0.2 ? 0.42 : 0.85))), 'vC.x')};`, // prettier-ignore
   });
   // One that is not in flower costs nothing.
   for (const n of kinds) {

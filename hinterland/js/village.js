@@ -119,8 +119,10 @@ export class Village {
   #catch(ms = Infinity) {
     if (!this.L) this.#begin();
     const end = performance.now() + ms;
+    if (this.owes) this.#tells();
     while (this.b.day < this.today && performance.now() < end) {
       this.L.step();
+      this.#tells();
       this.names.look();
       this.#gone();
       this.#late();
@@ -137,6 +139,16 @@ export class Village {
     const x = this.b.get(p),
       t = this.L.temper(p);
     trade.residents.leaves({ from: 'wood:' + TOWN, why: e.what ?? 'banished', coin: e.kind === 'wentoff' ? e.n : 0, folk: [{ name: x.name, sex: x.sex, age: this.L.age(p), kind: t.kind, bold: t.bold, mind: p }] }); // prettier-ignore
+  }
+  // Once a day, whoever is near or not: the carts and the villages tell each other, always as things stand in the morning.
+  #tells() {
+    const { trade } = this.g.roads ?? {},
+      day = this.b.day + this.from;
+    this.owes = false;
+    if (!trade || this.b.day < this.today - 2) return;
+    if (trade.running) return void (this.owes = true); // it was the trade that asked: as soon as it is done
+    trade.advance(day);
+    for (const [place, s] of [[TOWN, this.L.at.town], [FARM, this.L.at.village]]) this.#told(place, this.b.members(s)); // prettier-ignore
   }
   // What the carters take along from here.
   #news() {
@@ -217,7 +229,6 @@ export class Village {
         house[h] ??= [...Array(99).keys()].find(i => !taken.includes(i));
       }
       const q = world.s.places[place];
-      this.#told(place, homes);
       world.tended(
         place,
         homes.flatMap(h => b.members(h)).map(p => this.#body(p, house)),

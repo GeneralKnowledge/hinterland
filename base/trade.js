@@ -14,6 +14,7 @@
 //   works: true if the cities have a tavern, a smithy and a stable that are run (workshops.js);
 //   gatefolk: true if those who live before the gates of a city are somebody (gatefolk.js),
 //   crossings: where a house beside the road could live, as inns.js has it }
+import { easiest } from './easiest.js';
 import { stray, stroll } from './winding.js';
 import { YEAR } from './world.js';
 import { crop } from './climate.js';
@@ -302,31 +303,15 @@ export class Trade {
     const key = a + '>' + b,
       was = this.known.get(key);
     if (was !== undefined) return was;
-    const best = new Map([[a, 0]]),
-      by = new Map(),
-      todo = [a];
-    while (todo.length) {
-      let k = 0;
-      for (let i = 1; i < todo.length; i++) if (best.get(todo[i]) < best.get(todo[k])) k = i;
-      const n = todo.splice(k, 1)[0];
-      if (n === b) break;
-      for (const [i, o] of this.ends[n] ?? []) {
-        const c = best.get(n) + this.ways[i].long * (1 + 1.6 * (this.s.risk?.[i] ?? 0));
-        if (c < (best.get(o) ?? 1e9)) {
-          best.set(o, c);
-          by.set(o, [n, i]);
-          if (!todo.includes(o)) todo.push(o);
-        }
-      }
-    }
-    let l = null;
-    if (by.has(b)) {
-      l = [];
-      for (let n = b; n !== a; n = by.get(n)[0]) {
-        const i = by.get(n)[1];
-        l.unshift([i, this.ways[i].b === n ? 1 : 0]);
-      }
-    }
+    const found = easiest(
+        a,
+        (n, go) => {
+          for (const [i, o] of this.ends[n] ?? [])
+            go(o, this.ways[i].long * (1 + 1.6 * (this.s.risk?.[i] ?? 0)), i);
+        },
+        { to: b },
+      ),
+      l = a === b ? null : (found.steps(b)?.map(({ by: i, n }) => [i, this.ways[i].b === n ? 1 : 0]) ?? null);
     this.known.set(key, l);
     return l;
   }

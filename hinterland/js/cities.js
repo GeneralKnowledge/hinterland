@@ -1,6 +1,7 @@
 // The two great cities as they lie on the ground: their plan (base/townplan.js), what fills it (base/townfill.js), how high every place in them is,
 // and the ways through them as one net. map.js founds them, because it knows the land; everybody else asks here where something is:
 // cities.meridian.place('armoury'). Everything is in metres from the middle of a city, x to the east and z to the south.
+import { easiest } from 'base/easiest.js';
 import { lerp, smooth } from 'base/random.js';
 import { TownPlan, along, beside, long } from 'base/townplan.js';
 import { TownFill, HALF } from 'base/townfill.js';
@@ -484,54 +485,15 @@ export class Net {
       this.trees.set(to, t);
       return t;
     }
-    const { knots } = this,
-      far = new Float64Array(knots.length).fill(1e9),
-      on = new Int16Array(knots.length).fill(-1),
-      heap = [];
-    far[to] = 0;
-    const push = (d, k) => {
-        let i = heap.push([d, k]) - 1;
-        const e = heap[i];
-        while (i) {
-          const p = (i - 1) >> 1;
-          if (heap[p][0] <= d) break;
-          heap[i] = heap[p];
-          i = p;
-        }
-        heap[i] = e;
+    const { knots } = this;
+    // whoever can choose takes the wider way
+    t = easiest(
+      to,
+      (k, go) => {
+        for (const [j, l] of knots[k].to) go(j, l * (knots[j].half < 1 ? 1.35 : 1));
       },
-      pop = () => {
-        const top = heap[0],
-          e = heap.pop();
-        if (heap.length) {
-          let i = 0;
-          for (;;) {
-            let c = 2 * i + 1;
-            if (c >= heap.length) break;
-            if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++;
-            if (heap[c][0] >= e[0]) break;
-            heap[i] = heap[c];
-            i = c;
-          }
-          heap[i] = e;
-        }
-        return top;
-      };
-    push(0, to);
-    while (heap.length) {
-      const [d, k] = pop();
-      if (d > far[k]) continue;
-      for (const [j, l] of knots[k].to) {
-        // whoever can choose takes the wider way
-        const e = d + l * (knots[j].half < 1 ? 1.35 : 1);
-        if (e < far[j] - 1e-4) {
-          far[j] = e;
-          on[j] = k;
-          push(e, j);
-        }
-      }
-    }
-    t = { far, on };
+      { size: knots.length, least: 1e-4 },
+    );
     this.trees.set(to, t);
     if (this.trees.size > 220) this.trees.delete(this.trees.keys().next().value);
     return t;
@@ -557,13 +519,9 @@ export class Net {
       e = this.near(...b);
     // it is the same way back, and that may be known already
     if (!this.trees.has(e) && this.trees.has(s) && s !== e) return this.way(b, a, -side).reverse();
-    const { on } = this.#tree(e),
-      l = [];
-    for (let k = s, n = 0; k >= 0 && n < 900; k = on[k], n++) {
-      l.push(k);
-      if (k === e) break;
-    }
-    if (l.at(-1) !== e) return [];
+    const steps = this.#tree(e).steps(s);
+    if (!steps) return [];
+    const l = [...steps.map(q => q.n).reverse(), e];
     const q = l.map(k => this.knots[k]);
     // nobody goes back a step to get onto the way
     if (q.length > 1 && hypot(q[1].x - a[0], q[1].z - a[1]) < hypot(q[1].x - q[0].x, q[1].z - q[0].z))

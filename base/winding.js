@@ -1,6 +1,7 @@
 // Ways as feet make them: nobody drew them, so they go round what is in the way, up a slope aslant, over water where it is easiest, along with an
 // older way for as long as that helps, and never straight for long.
 // wind() takes a rough way (from lanes.js route(), or a few points somebody chose) and finds how people would really have gone near it.
+import { Heap } from './easiest.js';
 import { noise } from './random.js';
 
 const { hypot, abs, min, max, round } = Math,
@@ -10,49 +11,6 @@ export const long = l =>
   l.reduce((v, q, i) => v + (i ? hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) : 0), 0);
 // What makes one bit of open ground a little better to walk on than the next, for no reason that anybody could give: -1..1.
 const whim = (x, z) => 0.62 * noise(x / 105, z / 105, 2101) + 0.38 * noise(x / 44, z / 44, 2102);
-
-// What is cheapest comes out first. v: the costs, k: what they are for, kept apart so that nothing has to be made for each.
-class Heap {
-  v = [];
-  k = [];
-  push(c, o) {
-    const { v, k } = this;
-    let i = v.length;
-    v.push(c);
-    k.push(o);
-    while (i) {
-      const p = (i - 1) >> 1;
-      if (v[p] <= c) break;
-      v[i] = v[p];
-      k[i] = k[p];
-      i = p;
-    }
-    v[i] = c;
-    k[i] = o;
-  }
-  pop() {
-    const { v, k } = this,
-      top = k[0],
-      c = v.pop(),
-      o = k.pop(),
-      n = v.length;
-    if (n) {
-      let i = 0;
-      for (;;) {
-        let q = 2 * i + 1;
-        if (q >= n) break;
-        if (q + 1 < n && v[q + 1] < v[q]) q++;
-        if (v[q] >= c) break;
-        v[i] = v[q];
-        k[i] = k[q];
-        i = q;
-      }
-      v[i] = c;
-      k[i] = o;
-    }
-    return top;
-  }
-}
 
 // height(x, z): the ground before anybody walked on it. hard(x, z), always asked right after height() of the same place: how much worse than open level ground a metre there is, from 0 on (1: twice as long).
 // wide: how far from the rough way they may stray. free: 1 as people wander, near 0 for a road that somebody had laid out. trodden: a Set shared
@@ -106,7 +64,7 @@ export function wind(rough, { height, hard = () => 0, wide = 115, free = 1, trod
     open = new Heap();
   s.best = 0;
   open.push(left(s), s);
-  while (open.v.length) {
+  while (open.length) {
     const o = open.pop();
     if (o === e) break;
     if (o.done) continue;

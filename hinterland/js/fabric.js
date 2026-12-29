@@ -74,7 +74,7 @@ export function apart(a, b, by = 0) {
   );
 }
 // Cut back so far that it no longer touches what stands there, along whichever line leaves most and keeps the threshold.
-function giveWay(o, b, gap, at) {
+export function giveWay(o, b, gap, at) {
   if (apart(o, b, -gap)) return o;
   let best = null,
     most = 0;
@@ -91,7 +91,7 @@ function giveWay(o, b, gap, at) {
   for (const [x, z] of sides(o)) attempt(x, z, -reach(b, -x, -z) - gap);
   return best;
 }
-const strip = (p, q, h, more = 0.4) => {
+export const strip = (p, q, h, more = 0.4) => {
   const l = hypot(q[0] - p[0], q[1] - p[1]) || 1,
     x = (q[0] - p[0]) / l,
     z = (q[1] - p[1]) / l;
@@ -154,7 +154,7 @@ const snap = o => o.map(p => p.map(v => round(v * 100) / 100)),
   short = v => round(v * 1000) / 1000;
 // Things by where they lie, so that nobody has to look through a whole city for a neighbour. Each has a middle and an R, how far it reaches from there.
 const CELL = 24;
-class Near {
+export class Near {
   constructor(l = []) {
     this.of = new Map();
     for (const o of l) this.add(o);
@@ -199,12 +199,12 @@ export function hull(l) {
     };
   return [...half(p), ...half(p.reverse())];
 }
-const ringed = o => {
+export const ringed = o => {
   o.mid = middle(o);
   o.R = max(...o.map(p => hypot(p[0] - o.mid[0], p[1] - o.mid[1])));
   return o;
 };
-const turned = ({ x, z, yaw, wide, deep }, by = 0) => {
+export const turned = ({ x, z, yaw, wide, deep }, by = 0) => {
   const c = cos(yaw),
     s = sin(yaw),
     w = wide / 2 + by,

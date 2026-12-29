@@ -4,7 +4,7 @@ import { GEAR, WEAR } from 'base/crowd.js';
 import { smooth, lerp, hash } from 'base/random.js';
 import { AtHome } from 'base/athome.js';
 import { beside } from 'base/townplan.js';
-import { HALF } from 'base/townfill.js';
+import { halfOf } from 'base/townfill.js';
 import { within } from '../cities.js';
 import { road } from '../residents.js';
 import { ofStreet } from '../wordof.js';
@@ -176,7 +176,7 @@ export class StreetLife {
         for (let n = 2; n < 46; n += 2.2) {
           const [x, z] = gate.at(-n, u);
           if (site.outside(x, z) > 0 || beside([...plan.line, plan.line[0]], x, z)[0] < 4.5) continue;
-          if ([...plan.ways, ...fill.alleys].some(w => beside(w.pts, x, z)[0] < (HALF[w.kind] ?? HALF.alley) + 0.6)) continue; // prettier-ignore
+          if ([...plan.ways, ...fill.alleys].some(w => beside(w.pts, x, z)[0] < halfOf(w) + 0.6)) continue; // prettier-ignore
           if (l.some(q => Math.hypot(q[0] - x, q[1] - z) < 2)) continue;
           if (fill.gaps.some(g => Math.hypot(g.x - x, g.z - z) < Math.max(g.wide, g.deep) / 2 + 1)) continue;
           if ([...quarter.fabric.plots.at(x, z, 2)].some(p => within(p.out, x, z, 1))) continue;

@@ -13,7 +13,7 @@ import { rooms as cabins } from 'base/shaped.js';
 import { given as rooms } from 'base/chambers.js';
 import { LEAKS } from 'base/ruin.js';
 import { LIFT, UPSTAIRS } from './fabric.js';
-import { roomOf, aloft } from './raise.js';
+import { roomOf, aloft, storey } from './raise.js';
 import { palace } from './palace.js';
 
 const { hypot, floor, max, min, abs, round } = Math,
@@ -169,9 +169,10 @@ export function indoors(g) {
           own = top?.house ?? h,
           y = Q.level(h),
           // over whatever ground it was built on, as in the villages
-          dug = up || h.kind === 'court' ? 0 : ground((u, v) => [c.at.x + h.mid[0] + u, c.at.z + h.mid[1] + v], 0, 0, c.at.y + y, h.out.map(p => [0, 1].map(k => (p[k] - h.mid[k]) * 0.85))); // prettier-ignore
+          loft = h.kind === 'loft' ? storey(h) : 0, // they live over the shop
+          dug = up || loft || h.kind === 'court' ? 0 : ground((u, v) => [c.at.x + h.mid[0] + u, c.at.z + h.mid[1] + v], 0, 0, c.at.y + y, h.out.map(p => [0, 1].map(k => (p[k] - h.mid[k]) * 0.85))); // prettier-ignore
         if (dug > 0.6) continue; // built into the hill: nobody has dug it out yet
-        const room = up ? roomOf(own, own.out.map(() => ({ free: 9, other: null, high: 0 })), THICK) : roomOf(h, Q.fabric.near(h), THICK), // prettier-ignore
+        const room = up ? roomOf(own, own.out.map(() => ({ free: 9, other: null, high: 0 })), THICK) : roomOf(h, Q.fabric.near(h), THICK, loft ? 1 : 0), // prettier-ignore
           stone = own.mat === 'stone' || (own.reused && own.mat === 'daub');
         if (!up && dug > 0.05) {
           room.high -= dug;
@@ -179,7 +180,7 @@ export function indoors(g) {
         }
         add(l, {
           id,
-          d: { x: c.at.x + own.mid[0], y: c.at.y + 0.03 + y + (top?.y ?? dug) + (h.kind === 'court' ? LIFT : 0), z: c.at.z + own.mid[1], yaw: 0 }, // prettier-ignore
+          d: { x: c.at.x + own.mid[0], y: c.at.y + 0.03 + y + (top?.y ?? dug + loft) + (h.kind === 'court' ? LIFT : 0), z: c.at.z + own.mid[1], yaw: 0 }, // prettier-ignore
           room,
           wall: stone ? STONE : WALL[own.mat],
           above: own.reused

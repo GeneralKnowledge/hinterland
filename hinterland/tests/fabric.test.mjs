@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { wrong, copy } from './hooks.mjs';
 await import('hinterland/js/map.js');
 const { cities } = await import('hinterland/js/cities.js'),
-  { Fabric, apart, area, narrow, sides } = await import('hinterland/js/fabric.js'),
+  { Fabric, apart, area, narrow, sides, inside } = await import('hinterland/js/fabric.js'),
   sites = [cities.meridian, cities.hartholm],
   grow = (seed, i = 0) => new Fabric(seed, sites[i]).grow();
 
@@ -50,7 +50,7 @@ test('it goes on: days one by one or all at once, saved or not, come to the same
   const c = Fabric.load(copy(b.save()), sites[0]);
   c.advance(1300);
   assert.deepEqual(copy(c.save()), copy(a.save()));
-  assert.ok(whole < 160000, `${whole} characters`);
+  assert.ok(whole < 320000, `${whole} characters`);
   assert.ok(a.log.some(e => e.day > 1000 && e.kind.startsWith('built')));
   sound(a);
 });
@@ -101,3 +101,41 @@ test('a house on top of another has a way up to it, and nobody builds across tha
     sound(f);
   }
 });
+
+test('nothing is left open between the houses, and still everybody gets to their door', () => {
+  for (const i of [0, 1]) {
+    const f = grow(12, i),
+      l = f.s.houses.filter(h => h.state !== 'burnt' && h.state !== 'ruin'),
+      kinds = k => l.filter(h => h.kind === k);
+    // rooms to work in, rooms of the house beside, and homes up a stair, most of them better than a shed by now
+    assert.ok(kinds('work').length > 250 && kinds('wing').length > 120 && kinds('loft').length > 15);
+    assert.ok(new Set(kinds('work').map(h => h.use)).size > 7, 'all sorts of things are done there');
+    assert.ok(kinds('work').filter(h => h.mat !== 'wood').length > 100, 'boards do not stay boards');
+    const by = new Map(l.map(h => [h.id, h]));
+    // (whoever lost the house it belonged to this very year finds another in the next)
+    assert.ok(kinds('wing').filter(h => !by.get(h.on)).length < 9, 'a room belongs to a house that stands');
+    const open = f.site.plan.ways.length ? l.reduce((t, h) => t + h.size, 0) / area2(f.site.plan.line) : 0;
+    assert.ok(open > 0.36, `${open} of the ground is built on`);
+    // from the nearest place on the streets to every door, round what stands between
+    const shut = f.doors().filter(d => {
+      if (d.up) return false;
+      const h = l.find(h => h.id === d.i - 1000),
+        k = f.site.net.knots[f.site.net.near(...(d.via?.[0] ?? [d.x, d.z]))],
+        first = f.about(h, [k.x, k.z]),
+        pts = [[k.x, k.z], ...(first ? [first] : []), ...(d.via ?? []), [d.x, d.z]];
+      return pts.slice(1).some((q, j) => {
+        const p = pts[j],
+          n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.25) || 1;
+        return Array.from({ length: n + 1 }, (_, k) => k / n).some(u => {
+          const [x, z] = [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+          return l.some(e => e !== h && Math.abs(e.mid[0] - x) < 14 && inside(e.out, x, z, 0.05));
+        });
+      });
+    });
+    assert.ok(shut.length < f.dwellings() / 100, `${shut.length} doors nobody gets to`);
+  }
+});
+const area2 = l =>
+  Math.abs(
+    l.reduce((s, p, i) => s + p[0] * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * p[1], 0) / 2,
+  );

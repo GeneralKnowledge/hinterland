@@ -2,7 +2,7 @@
 // The things are in base/oldways.js. city.js calls this once, while it builds. Signs over doors belong to the houses (quarter.js).
 import { fountain, board, handcart } from 'base/oldways.js';
 import { hash } from 'base/random.js';
-import { HALF } from 'base/townfill.js';
+import { halfOf } from 'base/townfill.js';
 import { along, long } from 'base/townplan.js';
 
 // thing(x, z, yaw, y, make, o): puts one there.
@@ -38,7 +38,7 @@ export function streets({ thing, site, kind }) {
       w = ways[Math.floor(q(1) * ways.length)],
       [x, z, dx, dz] = along(w.pts, q(2) * w.l),
       s = q(3) < 0.5 ? -1 : 1,
-      u = HALF[w.kind] - 0.55,
+      u = halfOf(w) - 0.55,
       X = x + dz * u * s,
       Z = z - dx * u * s,
       d = Math.min(...near.map(p => Math.hypot(p.x - X, p.z - Z)));

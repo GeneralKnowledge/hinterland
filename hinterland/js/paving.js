@@ -1,7 +1,7 @@
 // Which ground of the cities is paved, and which only trodden bare, as one picture that the ground looks into (shade.js): one square of the map for each
 // city, one above the other. Red: how far inside the edge of a paved way it is, half being the edge itself; green: the same for whatever people walk on.
 import * as THREE from 'base/vendor/three.module.min.js';
-import { HALF } from 'base/townfill.js';
+import { HALF, halfOf } from 'base/townfill.js';
 import { within } from './cities.js';
 
 export const SIDE = 704; // metres
@@ -62,8 +62,8 @@ function pave(d, i, s) {
       corners = (p, by) =>
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => s.from(p, a * (p.wide / 2 + by), b * (p.deep / 2 + by))); // prettier-ignore
   for (const w of plan.ways) {
-    line(i, w.pts, HALF[w.kind] + STONE[w.kind], 0);
-    line(i, w.pts, HALF[w.kind] + 0.8, 1);
+    line(i, w.pts, halfOf(w) + STONE[w.kind], 0);
+    line(i, w.pts, halfOf(w) + 0.8, 1);
   }
   for (const w of fill.alleys) line(i, w.pts, HALF.alley + 0.5, 1);
   for (const p of plan.places) {
@@ -71,9 +71,16 @@ function pave(d, i, s) {
     else if (['seat', 'church', 'armoury'].includes(p.kind)) piece(i, corners(p, 1.5), 0);
     else piece(i, corners(p, 1.5), 1);
   }
-  // what is behind the houses is trodden too, but not so hard
-  for (const g of fill.gaps) if (!['tree', 'orchard'].includes(g.kind)) piece(i, corners(g, 0), 1, -0.4);
+  // and whatever is left between the houses, up to the wall, has had so many feet on it that nothing grows there
+  piece(i, plan.line, 1, -2);
   for (const h of fill.houses) piece(i, corners(h, 0.5), 1);
+  // but not in the water
+  if (s.brook)
+    for (let u = 0; u < N; u++)
+      for (let v = 0; v < N; v++) {
+        const k = ((i * N + v) * N + u) * 2 + 1;
+        if (d[k] && s.water((u + 0.5) * K - SIDE / 2, (v + 0.5) * K - SIDE / 2, 0.2) !== null) d[k] = 0;
+      }
 }
 export function paving(sites) {
   const d = new Uint8Array(N * N * 2 * sites.length);

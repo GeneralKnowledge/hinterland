@@ -9,7 +9,7 @@ import { hash, smooth } from './random.js';
 import { YEAR } from './world.js';
 import { plate } from './patches.js';
 import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD, windowOf } from './stuff.js';
-import { put, stick, rock } from './goods.js';
+import { put, stick, rock, firestones } from './goods.js';
 import {
   heap,
   of,
@@ -759,16 +759,7 @@ export class Homes {
       else if (isHut(h, i, q)) house(b, hut(p), { gone, means: 0, years: 0.6 });
       else if (i < q.houses + q.burnt) house(b, p, { burnt: true });
     });
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * 6.283;
-      b.block(Math.cos(a) * 0.85, -0.1, Math.sin(a) * 0.85, 0.42, 0.34, 0.32, {
-        mat: STONE,
-        yaw: -a,
-        tx: 0.8,
-        tz: 0.8,
-        solid: false,
-      });
-    }
+    firestones(b, 0.85, Math.round(h.x + h.z));
     if (on) {
       for (let i = 0; i < 4; i++)
         b.block(0, 0.05 + i * 0.06, 0, 0.9, 0.12, 0.14, {

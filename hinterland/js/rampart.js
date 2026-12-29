@@ -4,7 +4,7 @@
 // then it is bent until it lies on its slope and closes with the next one at a corner.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason, given } from 'base/blocks.js';
-import { STONE, WOOD, THATCH, BURNT, STRAW, IRON, DAUB, EARTH, OLD, GLOW } from 'base/stuff.js';
+import { STONE, WOOD, THATCH, BURNT, STRAW, IRON, DAUB, EARTH, OLD, GLOW, windowOf } from 'base/stuff.js';
 import { rough, fence, boards } from 'base/handmade.js';
 import { haystack } from 'base/oldways.js';
 import { overgrow } from 'base/climbers.js';
@@ -583,7 +583,7 @@ function gate(b, f, w, g, { flag, ringed, highs, old }) {
       // a watch room of wood, with a roof
       b.block(x, top + 0.4, 0.6, 7.2, 3, 8, { mat: WOOD, course: 0.3, seed: q(5) });
       b.block(x, top + 3.4, 0.6, 9.2, 4.6, 10.2, { mat: THATCH, tx: 0.42, tz: 0.03, seed: q(6), ...no });
-      f.block(x, top + 1.4, 4.66, 0.9, 0.9, 0.06, { mat: GLOW, ...no });
+      f.block(x, top + 1.4, 4.66, 0.9, 0.9, 0.06, { ...windowOf(0.44, 0.3), ...no });
     } else b.block(x, top + 0.4, 0.6, 2.2, 1.5, 2.2, { mat: GLOW, ...no });
     for (const [dx, y] of [
       [-2.6, 4.6],

@@ -1,9 +1,10 @@
 // Whose door it is, and what for a room lies behind it: every house in the game that can be gone into, told to base/within.js, which opens one at a time.
 // Nothing is kept here. Who lives in a house comes from whoever keeps the people there: the streets (js/street/), the families of Birchholt and Ashcote
 // (js/village.js), the farms (js/homesteads/life.js), and in the other villages base/world.js. base/household.js furnishes it from that.
-import { Within } from 'base/within.js';
+import { Within, toWorld } from 'base/within.js';
 import { hash } from 'base/random.js';
 import { sexOf } from 'base/clothes.js';
+import { count, folk, dweller } from './dweller.js';
 import { colours, DAUB, STONE, WOOD } from 'base/homes.js';
 import { YEAR } from 'base/world.js';
 import { INNER } from 'base/cabins.js';
@@ -12,6 +13,7 @@ import { given as rooms } from 'base/chambers.js';
 import { LEAKS } from 'base/ruin.js';
 import { LIFT, UPSTAIRS } from './fabric.js';
 import { roomOf, aloft } from './raise.js';
+import { palace } from './palace.js';
 
 const { hypot, floor, max, min, abs, round } = Math,
   THICK = 0.3,
@@ -33,12 +35,7 @@ const as = R => ({ pts: R.pts, high: R.top - R.floor, top: R.top - R.floor + 1, 
       parts: rooms(l, who, as),
     };
   };
-const count = (l, f) => l.reduce((n, v) => n + !!f(v), 0),
-  // people by age, in years
-  ages = l => ({ heads: max(1, l.length), kids: count(l, a => a >= 2 && a < 13), babes: count(l, a => a < 2), old: +l.some(a => a > 58) }), // prettier-ignore
-  // the same for people, whose ages age() knows, and how many women are among the grown
-  folk = (l, age) => ({ ...ages(l.map(age)), women: count(l, p => age(p) >= 13 && sexOf(p) === 1) }),
-  // and for people nobody knows by name, n of them grown: mostly a couple and whoever else, or somebody alone
+const // for people nobody knows by name, n of them grown: mostly a couple and whoever else, or somebody alone
   some = (n, u) => (n > 1 ? (u < 0.12 ? 0 : u > 0.88 ? n : max(1, round(n / 2))) : +(u < 0.45)),
   // four walls, front to -z, as house() in base/homes.js draws them
   four = ({ w, d, h, seed }, r) => {
@@ -85,7 +82,8 @@ export function indoors(g) {
   };
 
   // ---------------------------------------------------------------- the cities
-  const cityFaith = c => (c.name === 'meridian' ? 'sun' : 'mother');
+  const castles = {},
+    cityFaith = c => (c.name === 'meridian' ? 'sun' : 'mother');
   within.from.push((x, z, r) => {
     const l = [];
     for (const c of cities) {
@@ -93,6 +91,26 @@ export function indoors(g) {
       const X = x - c.at.x,
         Z = z - c.at.z,
         sand = c.name === 'meridian';
+      // the seat of the throne, whose rooms follow its walls (palace.js)
+      const p = c.site.place('seat');
+      if (p && hypot(p.x - X, p.z - Z) < max(p.wide, p.deep) + r) {
+        const q = n => hash(floor(p.x), n, 2021);
+        const seat = (castles[c.name] ??= palace(p, !!c.kind.sand));
+        // over whatever ground came to lie highest in it
+        seat.floor ??= max(
+          0.05,
+          ...seat.room.parts.flatMap(o =>
+            o.pts.map(
+              v =>
+                g.sample(...toWorld({ x: c.at.x + p.x, z: c.at.z + p.z, yaw: p.yaw }, ...v)) -
+                c.at.y -
+                p.y +
+                0.04,
+            ),
+          ),
+        );
+        add(l, { id: `${c.name}:throne`, d: { x: c.at.x + p.x, y: c.at.y + p.y + seat.floor, z: c.at.z + p.z, yaw: p.yaw }, room: seat.room, thick: seat.thick, hollow: seat.hollow, wall: STONE, proud: 0.75, homes: c.homes, who: now({ seed: q(1), sand, faith: cityFaith(c), years: 60, short: 0, sign: sand ? 4 : 6, trade: 'landlord', means: 1, heads: 5, kids: 2, babes: 0, women: 1, old: 0 }) }); // prettier-ignore
+      }
       for (const d of c.doors) {
         if (abs(d.x - X) > r + 2 || abs(d.z - Z) > r + 2) continue;
         const id = `${c.name}:${d.i}`,
@@ -204,33 +222,7 @@ export function indoors(g) {
         if (!q?.folk || hypot(h.x - x, h.z - z) > 60) continue;
         h.plots.slice(0, q.houses).forEach((p, i) => {
           if (hypot(h.x + p.x - x, h.z + p.z - z) > r + 6) return;
-          const u = n => hash(round(h.x + p.x), n, 2023),
-            who = { seed: p.seed, sand: land === sands, means: i ? 0.12 + 0.45 * u(1) : 0.7, years: 30 * u(2), faith: u(3) < 0.5 ? ['mother', 'beast', 'water'][floor(u(4) * 3)] : null, sign: colours(h.world, q.folk).sign }, // prettier-ignore
-            V = g.village,
-            place = V?.at?.(h.id);
-          if (place) {
-            // a family of Birchholt or Ashcote
-            const { L, b } = V,
-              house = L.rest.house?.[place] ?? {},
-              home = Object.keys(house).find(k => house[k] % max(1, min(h.plots.length, q.houses)) === i);
-            if (home && b.is(home)) {
-              const l = b.members(home);
-              Object.assign(
-                who,
-                folk(
-                  l.map(p => b.get(p)),
-                  p => L.age(p.id),
-                ),
-                { trade: b.get(home).trade },
-              );
-              if (!l.length) who.heads = 0;
-            } else who.heads = 0;
-          } else {
-            const all = h.world.at(h.id),
-              mine = all.filter(p => (p.house ?? (p.partner ? min(p.id, p.partner) : p.parents[0] ? min(...p.parents) : p.id)) % max(1, min(h.plots.length, h.drawn ?? q.houses)) === i); // prettier-ignore
-            Object.assign(who, folk(mine, p => h.world.age(p)), { trade: mine.find(p => p.job !== 'child')?.job ?? null }); // prettier-ignore
-            if (!mine.length) who.heads = 0;
-          }
+          const who = dweller(g, h, i, land === sands);
           cot(l, land.homes, `${h.id}/${i}`, { ...p, x: h.x + p.x, z: h.z + p.z }, h.y, who);
         });
       }

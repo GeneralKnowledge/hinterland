@@ -39,8 +39,8 @@ is never on the map and nothing says where it is.
   off whole when nobody is near enough to see it.
 - `js/atlas.js` is what the map (`base/chart.js`) shows and which names stand over places from the air. Hidden places are left out on purpose.
   Everything else is shown for now; later it is meant to be found by going there.
-- `js/outskirts.js` is the country between the places: what lies about in every land (`LISTS`; the busier a road, the more lies beside it), what each
-  household keeps in its yard, and the houses and boats of those who live alone. `nobody.test` keeps it off ground where something else has its own things.
+- `js/outskirts.js` is the country between the places: what lies about in every land (`LISTS`; the busier a road, the more lies beside it), what stands
+  round each house (`js/yards.js`: who had it before and what they left, from `base/tenure.js`), and the houses and boats of those who live alone. `nobody.test` keeps it off ground where something else has its own things.
 - `js/wall.js` works out the walls of a city from its plan: they follow the edge of it, up and down with the ground, are moved outwards at every road until a
   gatehouse fits square to it, and let the water through by a grating. It also keeps what became of each piece. A plan with `old: [{ line, gates, year }]` has older walls
   standing inside, which nobody mends and people carry off. `linesOf(site)` are all of them, the oldest first; `keeps()` is the ground of the steps up, which `js/fabric.js`
@@ -48,6 +48,7 @@ is never on the map and nothing says where it is.
 - `js/outside.js` works out what settles before a city's gates and along its roads: huts, a market, alebenches, washing places, fires, wagon ground. It grows one comer after
   another, so a smaller settlement is the beginning of a larger one; paths become streets and huts become houses. `js/outsideview.js` keeps the state of each and draws it
   with `base/shanty.js`. Nobody lives there yet.
+- `js/fringe.js` says who stops at the edge of a village (pedlars, carters, by its roads) and what stands beside its huts; the huts are the village's own (`isHut` in `base/homes.js`). `js/outside.js` finds them their places.
 - `js/caves/` is the valley's natural caves (`g.caves`): `plan.js` lays them out, `where.js` places them and cuts the ground at their mouths, `caves.js` builds them and
   says who could live there: `CAVES.md`.
 - `js/habitats.js` is where animals could live, and why there: `HABITATS.md`. Marshes themselves are ground, `fenOf` in `weald/js/shire.js`.
@@ -97,7 +98,7 @@ is never on the map and nothing says where it is.
 - `js/customs/meals.js` is when and where a village eats while the year is warm: round a pot before the door, and at noon at the edge of the field, where somebody brings
   the basket. On the farms `js/homesteads/days.js` does it, with milking (`stock.js` says who gives milk and where the stool stands) and feeding the hens. Who is behind the
   door of a farmhouse or hut, and at what: `Days.inside` and `Loners`, seated by `base/athome.js`.
-- `js/commons.js` (`g.commons`) is what a place has for everybody: oven, dovecote, stocks, pound, hay, scarecrows, signposts where roads part, what
+- `js/commons.js` (`g.commons`) is what a place has for everybody: oven, dovecote, stocks, pen (`base/fold.js`), hay, scarecrows, signposts where roads part, what
   the cities' notice boards say, and the bells at dusk (`DUSK`). `near(kind, x, z, r)` says where any of it stands; `'hives'` is room kept for some.
   `js/streets.js` puts signs, fountains, latrines, dyed cloth, carts and boards in a city's streets. The things themselves are in `base/oldways.js`.
 - `js/main.js` puts the game together, and `js/game/` holds what the lands share: see "Who keeps what".
@@ -129,6 +130,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Villagers and their quarrels, one `World` for each square of country | `base/world.js`, opened and put away by `base/realms.js` | changes it only through its methods (`strike`, `take`, `wrong`) |
 | The people of Birchholt and Ashcote: who they are, family, wants, what they know and think of each other and of the traveller | `js/village.js`, with `lives/` and `record/` | asks `g.village`: `who`, `richest`, `sets`, `back`, `tell`, `owe`, `pay`, `keys`, `found`, `returns`, `robs`, `secrets` |
 | Snares, box traps, fish traps and weirs, and what is whittled | rules in `base/traps.js`, how they look in `base/whittle.js`, whose they are and what one can do in `js/traps.js`. The traveller's are in the ledger (`made`); a hunter's or a fisherman's follow from the hut and the hour | asks `g.traps`: `line` (where those of a hut are), `round` (when they are looked at), `stands`, `haul`, `warren`, `pool`; `st.kit` is what one carries |
+| How much people have taken from the land round where they live (trees, firewood, mushrooms, game): one rule for a farm, a village, the huts outside a gate and a city | `base/gathered.js`, worked out from who lives where, so nothing is saved; who lives where, `gathered` in `js/map.js`, and the huts, `js/outsideview.js` | `gathered.at(x, z)`, 0 where nobody goes to 1 where nothing is left: asked by the ground (`js/map.js`), trees and undergrowth (`js/grows.js`), what lies about (`js/game/country.js`), stumps (`js/outskirts.js`) and deer (`js/deer.js`) |
 | The cathedral of Hartholm: who built which part and when, for which belief, at what hour they pray, and whom the statues before it show | `js/monuments.js`, worked out from the seed and from who has ruled since, so nothing is saved; drawing, who comes to pray and what can be read, `js/minster.js`; its ground, `CATHEDRAL` in `js/city.js`; how it looks, `base/great.js`, `great-past.js`, `light.js`, `statues.js` |
 | Deer: where they live, how long they can run, who hunts them | figures and their sources in `base/breath.js`, tracks in `base/trail.js`, packs in `base/chase.js`, nets and edges in `base/drive.js`, numbers over the years in `base/stock.js`, what the deer do in `base/beasts.js`; `js/deer.js` (`herdAt`, `squares`), `js/quarry.js` (the traveller's hunt), `js/hunts.js` (somebody else's), `js/drives.js` (several people, and all nets). Only `st.book.deer` (killed), `st.book.drives` and the traveller's nets are saved | asks `g.quarry.state`, `g.hunts.start({ seed, kind: 'run', 'net' or 'cliff' })` and `g.hunts.on`, `g.drives.party` |
 | Where Birchholt and Ashcote bury their dead, who visits whom, and the church: whose it is, how well it is kept | `lives/graves.js`; drawing, where people stand and what the traveller can do, `js/churchyard.js`; the ground, `js/lone.js` (`churchyards`, `hallowed`); how it looks, `base/graves.js` | asks `g.village.L.graves`: `yard(place)`, `of(place)`, `honours` |
@@ -155,6 +157,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | What an inn has, owes and earns; the landlady, her guards; the beds of tonight | `base/inns.js` (`trade.inns`, saved in `trade.s.inns`) | asks `trade.inns.near(x, z, far)`, takes a bed with `inn.bed(kind, purse)` |
 | Its houses, who is where at what hour, what can be bought and done there | `js/wayside.js` (`g.wayside`), a `Places` with four houses | `stay(p, day)` gives a party of the trade its place in the yard |
 | What the inside of a home looks like | nobody saves it: `base/household.js` arranges it from who lives there and the house's number, `base/chambers.js` divides it into rooms, `base/within.js` builds them when somebody opens the door; the castle's rooms are `js/palace.js` | `js/indoors.js` says which houses there are and who lives in them, and asks the cities, `g.village`, the homesteads and the ledger; walking and taking ask `g.indoors`. How alike homes are: `tools/alike.mjs`, `tests/alike.test.mjs` |
+| What stands round a house, and who had it before | nobody saves it: `base/tenure.js` works it out from the house's age and who lives there now (`js/dweller.js`, the same answer the rooms get), `base/belongings.js` draws it | `js/yards.js` for a house, `hands` there to look at a thing; a past made elsewhere has the same form |
 | Carts that were robbed, and what becomes of them | `js/wrecks.js`, run by the days of `base/trade.js`; who comes for one while the traveller looks, `js/salvage.js`; the rules of time, `base/salvage.js` | `g.roads.wrecks.leave(x, z)`; a story that needs one says so with `wreck()` |
 | What must never be forgotten | `base/ledger.js` (`st.book`) | `note()` |
 

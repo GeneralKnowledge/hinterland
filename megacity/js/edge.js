@@ -85,6 +85,59 @@ export function blob({ W, H, CELL }, at, from, { room = 15, bays = 39, thin = 33
     sea = spread(no, [0, W - 1, W * H - 1, W * (H - 1)], W, H);
   return m.map((_, i) => !sea[i]);
 }
+// What a line has to take in besides: ground outside it, within a bowshot, from which one could look down on whoever stands behind the wall. The line goes
+// out over it until it runs along the brow, and only stops there. high: how high every square lies; may(i): whether it can be built on at all.
+export function heed(
+  { W, H, CELL },
+  b,
+  high,
+  may,
+  { shot = 66, over = 5.5, horn = 27, keep = () => false } = {},
+) {
+  let m = b;
+  for (let t = 0; t < 7; t++) {
+    const d = far(i => m[i], W, H),
+      n = m.slice(),
+      R = Math.ceil(shot / CELL);
+    let did = 0;
+    for (let k = 0; k < W * H; k++) {
+      if (m[k] || d[k] * CELL > shot || !may(k)) continue;
+      // the lowest of the edge that lies before it
+      const i = k % W,
+        j = (k - i) / W;
+      let low = null;
+      for (let a = 0; a < 16; a++)
+        for (let r = 1; r <= R; r++) {
+          const x = Math.round(i + r * Math.cos(a * 0.3927)),
+            z = Math.round(j + r * Math.sin(a * 0.3927));
+          if (x < 0 || z < 0 || x >= W || z >= H) break;
+          const q = z * W + x;
+          if (!m[q]) continue;
+          if (low === null || high[q] < low) low = high[q];
+          break;
+        }
+      if (low !== null && high[k] > low + over) ((n[k] = 1), did++);
+    }
+    if (!did) break;
+    // and what lies between
+    const w = far(i => n[i], W, H),
+      o = far(i => w[i] * CELL > 27, W, H);
+    m = n.map((v, i) => v || o[i] * CELL > 27);
+  }
+  // no horns: nobody builds out round a few steps of ground and back again
+  const thin = far(i => !m[i], W, H),
+    core = far(i => thin[i] * CELL > horn, W, H);
+  return m.map((v, i) => keep(i) || (v && core[i] * CELL <= horn + 1));
+}
+// A new wall is the old one or stands well away from it: what is thinner than that between the two is left out, or, where many live there (at 1), made wide.
+export function apart({ W, H, CELL }, b, at, gap = 66) {
+  const old = far(i => at[i] === 2, W, H),
+    folk = far(i => at[i] === 1 && b[i], W, H),
+    m = b.map((v, i) => v || (old[i] * CELL < gap + 9 && folk[i] * CELL < 40)),
+    thin = far(i => !m[i] || at[i] === 2, W, H),
+    core = far(i => thin[i] * CELL > gap / 2 - 3, W, H);
+  return m.map((v, i) => at[i] === 2 || (v && core[i] * CELL <= gap / 2 + 1));
+}
 // The line round those squares.
 export function trace({ W, X0, Z0, CELL }, m) {
   // edges between a square inside and one outside, each with the inside on the same hand

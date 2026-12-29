@@ -32,7 +32,7 @@ export function moments(past) {
   const { tale, places } = past,
     l = [],
     first = (kind, f = () => true) => tale.find(e => e.kind === kind && f(e)),
-    at = (e, to, R, seconds, say = e.text) => e && l.push({ kind: e.kind, year: e.year, to, x: e.at[0], z: e.at[1], R, seconds, say, town: e.town, e }); // prettier-ignore
+    at = (e, to, R, seconds, say = e?.text) => e && l.push({ kind: e.kind, year: e.year, to, x: e.at[0], z: e.at[1], R, seconds, say, town: e.town, e }); // prettier-ignore
   at(first('seat'), first('seat')?.year + 11, 105, 9);
   const c = first('church');
   at(

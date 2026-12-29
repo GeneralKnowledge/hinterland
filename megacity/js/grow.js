@@ -10,7 +10,7 @@ import { rulers } from './kings.js';
 import { Line, history, HALF as THICK, GATE } from 'hinterland/js/wall.js';
 import { Near, ringed, strip, turned, giveWay, area, middle, clip, sides, inside, narrow, apart } from 'hinterland/js/fabric.js'; // prettier-ignore
 import { Land, EAST, SOUTH } from './land.js';
-import { blob, trace, join, round as length, within } from './edge.js';
+import { blob, heed, apart as clear, trace, join, round as length, within } from './edge.js';
 import { TRADES, SERVES, MEETS, NAMES } from './trades.js';
 
 const { min, max, abs, hypot, floor, round, sqrt, exp, atan2, sin, cos } = Math,
@@ -363,7 +363,9 @@ export class Growth {
   #look(t) {
     const r = this.r;
     let x, z;
-    if (r() < 0.14 || !t.list.length) {
+    const gap = t.bare?.length > 12 && r() < 0.5 ? this.#gap(t) : null;
+    if (gap) [x, z] = gap;
+    else if (r() < 0.14 || !t.list.length) {
       const w = t.roads[floor(r() * t.roads.length)],
         p = along(w.pts, r() * w.long);
       if (min(...(t.list.length ? this.mids : [{ x: t.first[0], z: t.first[1], r: 40 }]).map(c => hypot(c.x - p[0], c.z - p[1]) - c.r * 2)) > 40) return null; // prettier-ignore
@@ -388,6 +390,28 @@ export class Growth {
       w: n.w,
       way: n.w.kind === 'road' ? 'street' : n.w.kind,
     };
+  }
+  // Ground behind a wall on which nobody has built: worth more to anybody than a field, and so it fills until one can hardly get through.
+  #bare(t) {
+    const g = this.rings
+      .filter(g => g.left === null && g.done <= this.year && (g.town === t.i || g.town === 2))
+      .at(-1);
+    if (!g) return void (t.bare = null);
+    if (!g.in) {
+      g.in = [];
+      for (let k = 0; k < W * H; k++)
+        if (this.wet[k] > 5 && within(g.line, ...spot(k)) && g.L.off(...spot(k)) < -7 && this.steep(...spot(k)) < 0.42) g.in.push(k); // prettier-ignore
+    }
+    const o = this.towns[1 - t.i].first;
+    t.bare = g.in.filter(k => {
+      if (this.built[k] || this.on[k]) return false; // prettier-ignore
+      const [x, z] = spot(k);
+      return g.town !== 2 || hypot(x - t.first[0], z - t.first[1]) < hypot(x - o[0], z - o[1]);
+    });
+  }
+  #gap(t) {
+    const k = t.bare[floor(this.r() * t.bare.length)];
+    return this.built[k] || this.on[k] ? null : spot(k).map(v => v + CELL * (this.r() - 0.5));
   }
   // means: 0 has nothing, 1 is rich. Returns the plot they live on now, or null.
   #home(t, means, why = null) {
@@ -419,8 +443,8 @@ export class Growth {
       [g, off] = this.walled(s.x, s.z),
       outside = !(g && off < 0),
       hut = means < 0.17 && outside && this.year > 25,
-      wide = hut ? 2.9 + 1.6 * r() : 4.2 + 4 * r() + 3.4 * means,
-      deep = hut ? 3.2 + 1.5 * r() : 7 + 8 * r(),
+      wide = hut ? 2.9 + 1.6 * r() : (outside ? 4.2 : 3.5) + (outside ? 4 : 2.8) * r() + 3.4 * means,
+      deep = hut ? 3.2 + 1.5 * r() : outside ? 7 + 8 * r() : 5.8 + 5.5 * r() + 2 * means,
       o = this.#piece(s, wide, deep);
     if (!o || area(o) < (hut ? 7.5 : 15) || narrow(o) < (hut ? 2.3 : 3.1)) return null;
     const p = this.#plot(t, o, s, min(1, max(0, means)));
@@ -583,20 +607,21 @@ export class Growth {
       const p = t.list[floor(r() * t.list.length)],
         a = r() * 6.283,
         d = 24 + 46 * r(),
-        x = p.mid[0] + cos(a) * d,
-        z = p.mid[1] + sin(a) * d,
+        gap = t.bare?.length > 12 && r() < 0.65 ? this.#gap(t) : null,
+        [x, z] = gap ?? [p.mid[0] + cos(a) * d, p.mid[1] + sin(a) * d],
         k = at(x, z);
       if (k < 0 || this.wet[k] < 9 || this.built[k] || this.barred[k] || this.steep(x, z) > 0.4) continue;
       const v = this.worth(x, z),
         near = this.nearest(x, z, 60),
         [g, off] = this.walled(x, z),
-        need = (g && off < 0 ? 17 : 15) + 13 * (1 - min(1, v * 1.5));
-      if (!near || near.d < need || near.d > need + 30) continue;
+        inner = g && off < 0,
+        need = inner ? 10.5 + 5 * (1 - min(1, v * 1.5)) : 15 + 13 * (1 - min(1, v * 1.5));
+      if (!near || near.d < need || near.d > need + 34) continue;
       if (g && off > 0 && off < FREE + 4) continue;
       const got = this.#way([x, z], k => this.on[k] > 0, { old: 0, limit: 340 });
       if (!got) continue;
       const poor = !(g && off < 0) && v < 0.3,
-        kind = poor ? (r() < 0.5 ? 'alley' : 'lane') : r() < 0.4 ? 'street' : 'lane',
+        kind = poor ? (r() < 0.5 ? 'alley' : 'lane') : inner ? (r() < 0.62 ? 'alley' : 'lane') : r() < 0.4 ? 'street' : 'lane', // prettier-ignore
         end = spot(got.at(-1));
       this.#lay(got, kind);
       if (r() < 0.72) {
@@ -615,7 +640,9 @@ export class Growth {
       const s = this.#look(t);
       if (!s) continue;
       const v = this.worth(s.x, s.z);
-      if (v < 0.22 + 0.2 * r() || this.homes(s.x, s.z, 24) < 9) continue;
+      const [g, off] = this.walled(s.x, s.z),
+        inner = g && off < 0;
+      if (v < (inner ? 0.07 : 0.22) + 0.2 * r() || this.homes(s.x, s.z, 24) < (inner ? 6 : 9)) continue;
       let a = atan2(-s.fz, -s.fx) + 0.7 * (r() - 0.5),
         x = s.x,
         z = s.z;
@@ -781,12 +808,13 @@ export class Growth {
     if (
       !old.length
         ? mine.length < 85
-        : out.length < (one ? 0.5 : 0.62) * (mine.length - out.length) || out.length < 130
+        : out.length < (!one ? 0.62 : old.length > 1 ? 0.24 : 0.5) * (mine.length - out.length) ||
+          out.length < 130
     )
       return;
     const want = t.fear + 0.35 * smooth(0.6, 1.6, out.length / max(60, mine.length - out.length));
     if (want < 0.42) return;
-    // which squares
+    // which squares. One city with a wall round each half of it is a reason by itself
     const m = new Uint8Array(W * H);
     for (const p of mine) {
       const k = at(...p.mid);
@@ -801,7 +829,11 @@ export class Growth {
           for (let z = -30; z <= 30; z += 6) l.push(at(t.first[0] + x, t.first[1] + z));
         return l;
       }),
-      b = blob(GRID, m, from);
+      may = k => k >= 0 && this.wet[k] > 5;
+    let b = blob(GRID, m, from);
+    b = heed(GRID, b, this.high, may, { keep: k => m[k] === 2 });
+    if (old.length)
+      b = heed(GRID, clear(GRID, b, m), this.high, may, { keep: k => m[k] === 2, horn: one ? 42 : 30 });
     // nobody walls in what is somebody else's
     if (!one) {
       const o = this.towns[1 - t.i],
@@ -1600,7 +1632,9 @@ export class Growth {
       const o = towns[1 - t.i],
         works = this.places.reduce((n, p) => n + (p.died === null && p.town === t.i ? [0.2, 1, 5, 9][p.rank ?? 0] : 0), 0); // prettier-ignore
       // who comes: children of those who are here, and more from the country the more there is to do
-      const go = t.homes * 0.0085 * (1 - total / 7600) + (0.45 + 1.3 * t.trade * smooth(0, 60, year)) * (1 + works / 60) + 0.00035 * o.homes; // prettier-ignore
+      if (year % 2 || !t.bare) this.#bare(t);
+      const room = min(1, (t.bare?.length ?? 0) / 1100), // behind a new wall there is ground for whoever comes, and they do
+        go = t.homes * 0.0085 * (1 - total / 7600) + (0.45 + 1.3 * t.trade * smooth(0, 60, year)) * (1 + works / 60) + 0.00035 * o.homes + room * (2 + 0.006 * t.homes); // prettier-ignore
       t.adrift ??= 0;
       let n = go + min(t.adrift, 25);
       t.adrift -= min(t.adrift, 25);
@@ -1616,6 +1650,7 @@ export class Growth {
       // where the ground is dear and taken, somebody squeezes a way in between
       if (t.homes > 60 && r() < 0.25 + t.homes / 900) this.#alley(t);
       if (r() < 0.2 + t.homes / 1500) this.#lane(t);
+      for (let i = 5 * room; i > r(); i--) (this.#lane(t), this.#alley(t));
       t.coin += (one && t.i !== this.ruler ? 0 : 1) * (0.012 * (one ? total : t.homes) + 0.05 * works) * (0.7 + 0.6 * t.trade); // prettier-ignore
       t.coin = min(t.coin, 1500);
       this.#rule(t);

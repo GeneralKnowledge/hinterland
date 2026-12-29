@@ -99,3 +99,41 @@ test('whoever is carried through the city goes round the houses, through gates a
   }
   assert.ok(n > 5);
 });
+test('a wall takes in the hill beside it, and a new one keeps well away from the old', () => {
+  for (const r of past.rings) {
+    // nothing within a bowshot outside looks down over the top of it
+    let bad = 0,
+      n = 0;
+    r.L.sides.forEach(s => {
+      for (let u = 5; u < s.long; u += 10) {
+        const foot = past.y(...r.L.at(s.i, u));
+        n++;
+        for (let v = 12; v <= 60; v += 12) if (past.y(...r.L.at(s.i, u, v)) > foot + 10) return void bad++;
+      }
+    });
+    assert.ok(bad <= n / 20, `wall ${r.id}: looked down on at ${bad} of ${n} places`);
+  }
+  for (const r of past.rings)
+    for (const o of past.rings.filter(o => r.over.includes(o.id))) {
+      let near = 0,
+        n = 0;
+      r.L.sides.forEach(s => {
+        for (let u = 5; u < s.long; u += 10) {
+          const d = Math.abs(o.L.off(...r.L.at(s.i, u)));
+          n++;
+          if (d > 12 && d < 40) near++;
+        }
+      });
+      assert.ok(near < n / 6, `wall ${r.id} runs close beside ${o.id} at ${near} of ${n} places`);
+    }
+});
+test('between an old wall and the new one it fills up', () => {
+  for (const r of past.rings.filter(r => r.over.length)) {
+    const y = Math.min(440, r.done + 50),
+      old = past.rings.filter(o => r.over.includes(o.id)),
+      l = past.houses.filter(h => alive(h, y) && h.kind === 'house' && within(r.L.line, ...h.mid) && !old.some(o => within(o.L.line, ...h.mid))), // prettier-ignore
+      size = l => Math.abs(l.reduce((t, p, i) => t + p[0] * l[(i + 1) % l.length][1] - p[1] * l[(i + 1) % l.length][0], 0) / 2), // prettier-ignore
+      ground = size(r.L.line) - old.reduce((t, o) => t + size(o.L.line), 0);
+    assert.ok(l.length / (ground / 1e4) > 45, `${l.length} houses on ${(ground / 1e4) | 0} hectares`);
+  }
+});

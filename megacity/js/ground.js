@@ -3,7 +3,8 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { sandV } from 'base/glsl.js';
 import { turfF } from 'base/glsl-green.js';
-import { hash } from 'base/random.js';
+import { hash, noise } from 'base/random.js';
+import { beside } from 'base/townplan.js';
 import { EAST, SOUTH } from './land.js';
 import { within } from './edge.js';
 
@@ -85,7 +86,21 @@ export function* paint(past) {
     FW = round((2 * EAST) / S),
     FH = round((2 * SOUTH) / S),
     field = new Uint8Array(FW * FH * 4),
-    size = past.count.map(c => c[0] + c[1]);
+    hedge = new Uint8Array(FW * FH), // the same distance to its edge again, to be read smoothly
+    size = past.count.map(c => c[0] + c[1]),
+    roads = past.ways.filter(w => w.kind === 'road' && w.born < 3),
+    since = new Map(),
+    // A piece is cleared all at once, the easiest first: near a town or a road there, not steep, not wet, and some are never worth it
+    first = ({ id, c: [x, z] }) => {
+      const home = min(...past.towns.map(t => hypot(t.first[0] - x, t.first[1] - z))),
+        road = min(...roads.map(w => beside(w.pts, x, z)[0])),
+        e = 25,
+        dy = hypot(past.y(x + e, z) - past.y(x - e, z), past.y(x, z + e) - past.y(x, z - e)) / (2 * e),
+        d = 0.62 * home + 0.75 * road + 700 * max(0, dy - 0.03) + 210 * (hash(id, 3, 4201) - 0.4) + 70 * noise(x / 190, z / 190, 4202); // prettier-ignore
+      if (d > 520) return NEVER;
+      const y = d < 130 ? 0 : size.findIndex(n => n * 1.4 > ((d - 80) / 13) ** 2);
+      return y < 0 ? NEVER : stamp(y);
+    };
   for (let j = 0; j < FH; j++) {
     for (let i = 0; i < FW; i++) {
       const x = (i + 0.5) * S - EAST,
@@ -93,25 +108,17 @@ export function* paint(past) {
         k = (j * FW + i) * 4,
         f = past.land.field(x, z),
         wet = past.land.wet(x, z),
-        d = min(...past.towns.map(t => hypot(t.first[0] - x, t.first[1] - z))),
         dy = hypot(past.y(x + 5, z) - past.y(x - 5, z), past.y(x, z + 5) - past.y(x, z - 5)) / 10,
         h = hash(f.id, 1, 4201);
       let from = NEVER;
-      if (
-        wet > 14 &&
-        dy < 0.2 &&
-        h > 0.14 &&
-        d < 560 + 160 * h &&
-        abs(x) < EAST - 20 &&
-        abs(z) < SOUTH - 20
-      ) {
-        const many = ((d - 90) / 13) ** 2;
-        const y = d < 150 ? 0 : size.findIndex(n => n * 1.4 > many);
-        if (y >= 0) from = stamp(y);
+      if (wet > 14 && dy < 0.2 && h > 0.1 && abs(x) < EAST - 20 && abs(z) < SOUTH - 20) {
+        if (!since.has(f.id)) since.set(f.id, first(f));
+        from = since.get(f.id);
       }
       field[k] = round(((((f.turn % PI) + PI) % PI) / PI) * 255);
       field[k + 1] = round(hash(f.id, 2, 4201) * 255);
       field[k + 2] = min(255, max(0, round(f.edge * 25)));
+      hedge[k / 4] = field[k + 2];
       field[k + 3] = from;
     }
     if (j % 90 === 0) yield;
@@ -139,6 +146,7 @@ export function* paint(past) {
     tPave: { value: tex(edge, HIGH, LOW, THREE.RGFormat, THREE.LinearFilter) },
     tSince: { value: tex(year, HIGH, LOW, THREE.RGFormat, THREE.NearestFilter) },
     tField: { value: tex(field, FW, FH, THREE.RGBAFormat, THREE.NearestFilter) },
+    tHedge: { value: tex(hedge, FW, FH, THREE.RedFormat, THREE.LinearFilter) },
     tTown: { value: tex(town, FW, FH, THREE.RedFormat, THREE.NearestFilter) },
     uYearNow: { value: 0 },
   };
@@ -152,14 +160,14 @@ const change = (s, ...p) => {
 };
 // Stones as in Hinterland's streets (hinterland/js/shade.js); fields before there were streets.
 const PAVED = /* glsl */ `
-uniform sampler2D tPave,tSince,tField,tTown;uniform float uYearNow;
+uniform sampler2D tPave,tSince,tField,tHedge,tTown;uniform float uYearNow;
 float pave(vec2 rel,float d,inout vec3 alb,inout vec2 bump,inout float cover){
   vec2 q=rel+uCam.xz,at=q/vec2(${(2 * EAST).toFixed(1)},${(2 * SOUTH).toFixed(1)})+.5;if(any(lessThan(at,vec2(.001)))||any(greaterThan(at,vec2(.999))))return 0.;
   vec2 w=uCamMod+rel;vec4 b=texture2D(tN,w/4.),f=texture2D(tN,w*.75),g=texture2D(tN,w/32.);float near=1.-smoothstep(22.,80.,d);
   vec2 since=texture2D(tSince,at+(b.zw-.5)*.0012+(f.zw-.5)*.0004).xy*255.*2.,m=texture2D(tPave,at).xy;if(since.x>uYearNow||since.x>505.)m.x=0.;m.x-=.14*(1.-clamp((uYearNow-since.x)/40.,0.,1.));if(since.y>uYearNow||since.y>505.)m.y=0.;
   float bare=smoothstep(.40,.60,m.y+(b.y-.5)*.16+(g.x-.5)*.1);
   vec4 F=texture2D(tField,at+(b.zw-.5)*.0012);
-  if(F.a*510.<=uYearNow&&F.a<.99&&texture2D(tTown,at+(b.zw-.5)*.004).x*510.>uYearNow){float a=F.r*3.14159265,s=F.b*255./25.,in1=smoothstep(1.2,2.4,s+(b.x-.5)*1.2)*(1.-bare);
+  if(F.a*510.<=uYearNow&&F.a<.99&&texture2D(tTown,at+(b.zw-.5)*.004).x*510.>uYearNow){float a=F.r*3.14159265,s=texture2D(tHedge,at+(b.zw-.5)*.0008).x*255./25.,in1=smoothstep(1.2,2.4,s+(b.x-.5)*1.2)*(1.-bare);
     float across=dot(q,vec2(-sin(a),cos(a))),h=F.g,row=1.-smoothstep(40.,170.,d),ridge=.5+.5*sin(across*(h<.3?5.2:3.1)+b.x*1.4),strip=floor(across/9.+h*7.);h=fract(h+.37*hash12(vec2(strip,floor(F.g*255.))));
     vec3 e=vec3(.098,.070,.044)*(.75+.5*f.x),crop=h<.34?vec3(.300,.225,.080):h<.60?vec3(.085,.130,.034):h<.80?vec3(.180,.170,.058):e*1.15;crop*=.78+.44*b.x;
     vec3 c=mix(crop,mix(e,crop,smoothstep(.2,.65,ridge+(f.x-.5)*.5)),row*.8);alb=mix(alb,c,in1*mix(.9,.6,smoothstep(150.,900.,d)));cover*=1.-in1*.85;bump=mix(bump,bump+vec2(-sin(a),cos(a))*cos(across*3.1+b.x*1.4)*.35*row,in1);}

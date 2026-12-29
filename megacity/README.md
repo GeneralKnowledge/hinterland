@@ -5,7 +5,7 @@ of them, and watch the growth as a film that is played live.
 
 | file | what it does |
 | --- | --- |
-| `js/land.js`, `edge.js` | the valley, and outlines (what a wall goes round) |
+| `js/land.js`, `edge.js` | the valley and how its land is parted into fields (cut by heirs, slope and river), and outlines: what a wall goes round, that it takes in whatever hill looks down on it (`heed`), and that a new one is the old one or stands well away from it (`apart`) |
 | `js/grow.js` | everything that happens, a year at a time: homes, ways, shanty towns, walls, fires, armies, trades, places to meet, preachers, laws from above and what is talked into being by those who cannot order it, the union |
 | `js/trades.js` | six trades at four levels each, and the places where people meet |
 | `js/kings.js` | who ruled, what can truly be said of them, and the speech at their grave |

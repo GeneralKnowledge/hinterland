@@ -83,8 +83,9 @@ export class Walls {
       for (const g of r.L.gates) {
         const yaw = atan2(g.nx, g.nz);
         for (const e of [-1, 1])
-          b.block(g.x + g.nz * e * 6.6, g.y - 2, g.z - g.nx * e * 6.6, 5.6, (old ? 8.5 : 13.5) * min(1, part), 8.4, { ...st, mat: OLD, seed: 0.3, yaw }); // prettier-ignore
-        if (part >= 1) b.block(g.x, g.y + 5.6, g.z, 8, 4, 6.6, { ...st, mat: OLD, seed: 0.33, yaw });
+          // as wide as the real ones, which reach to where the wall begins
+          b.block(g.x + g.nz * e * 10.6, g.y - 3 + min(0, g.down), g.z - g.nx * e * 10.6, 12.6, (old ? 17 : 24) * min(1, part) - min(0, g.down), 10, { ...st, mat: OLD, seed: 0.3, tx: 0.95, tz: 0.92, yaw }); // prettier-ignore
+        if (part >= 1) b.block(g.x, g.y + 6.4, g.z, 9, old ? 5 : 9, 8, { ...st, mat: OLD, seed: 0.33, yaw });
       }
     const m = new THREE.Mesh(given(b.geometry()), this.homes.mat);
     m.renderOrder = 1;

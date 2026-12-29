@@ -2,8 +2,9 @@
 // other, and round both the fields, whose furrows run each their own way. Only sums. Everything in metres, x to the east and z to the south.
 import { hash, lerp, noise, smooth } from 'base/random.js';
 import { beside } from 'base/townplan.js';
+import { area, middle, clip, narrow } from 'hinterland/js/fabric.js';
 
-const { sin, cos, hypot, floor, PI, min, max } = Math;
+const { sin, cos, hypot, floor, PI, min, max, abs, atan2, sqrt } = Math;
 export const EAST = 990, // how far from the middle anybody looks, to either side
   SOUTH = 720,
   WIDE = 17; // the river
@@ -81,27 +82,85 @@ export class Land {
     const dry = lerp(l + 1.5 + 0.012 * max(0, w), max(l + 1.8, this.hill(x, z)), smooth(8, 140, w));
     return w > 3 ? dry : lerp(l - 2.4, dry, smooth(-6, 3, w));
   }
-  // How the fields lie: whose piece a spot is in, which way its furrows run, and how far it is to the edge of that piece. On the west side
-  // everybody cleared what they could, small and crooked; on the east one lord had the land measured out in long strips.
-  field(x, z) {
-    const east = smooth(-90, 90, x + 60 * noise(z / 200, 3, 4106)),
-      size = lerp(105, 165, east),
-      stray = lerp(0.95, 0.35, east),
-      i0 = floor(x / size),
-      j0 = floor(z / size);
-    let a = 1e9,
-      b = 1e9,
-      who = null;
-    for (let i = i0 - 1; i <= i0 + 1; i++)
-      for (let j = j0 - 1; j <= j0 + 1; j++) {
-        const k = i * 97 + this.seed,
-          px = (i + 0.5 + stray * (hash(k, j, 4107) - 0.5)) * size,
-          pz = (j + 0.5 + stray * (hash(k, j, 4108) - 0.5)) * size,
-          d = hypot(px - x, pz - z);
-        if (d < a) [b, a, who] = [a, d, [k, j]];
-        else if (d < b) b = d;
+  // How the land is parted. Nobody measured it: a piece is halved whenever there are two heirs, along the slope or down it, by the river towards the water,
+  // now and then from a corner, so that a wedge is left over. So there are three-cornered pieces, long ones round a hill and small ones near a town. A tree
+  // of cuts, made once; to find a spot in it takes ten small sums.
+  #part(p, n, way) {
+    const c = middle(p),
+      size = abs(area(p)),
+      h = i => hash(way, i, 4107 + (this.seed % 53)),
+      home = min(...this.first.map(f => hypot(f[0] - c[0], f[1] - c[1]))),
+      east = smooth(-90, 90, c[0]),
+      most = lerp(3600, 11500, smooth(120, 520, home)) * lerp(0.6, 1.5, h(1)) * lerp(0.9, 1.15, east),
+      e = 18,
+      gx = this.height(c[0] + e, c[1]) - this.height(c[0] - e, c[1]),
+      gz = this.height(c[0], c[1] + e) - this.height(c[0], c[1] - e),
+      wet = this.wet(...c),
+      bank = atan2(this.bank(c[0] + 30) - this.bank(c[0] - 30), 60),
+      along =
+        wet < 90
+          ? bank
+          : hypot(gx, gz) > 0.5
+            ? atan2(gx, -gz)
+            : 0.4 + 0.9 * noise(c[0] / 300, c[1] / 300, 4106), // level
+      span = a => {
+        const l = p.map(q => q[0] * cos(a) + q[1] * sin(a));
+        return [min(...l), max(...l)];
+      };
+    const leaf = () => {
+      // the plough goes the long way, and on a slope never straight down it
+      let best = along,
+        long = 0;
+      for (const a of [
+        along,
+        along + PI / 2,
+        ...p.map((q, i) => atan2(p[(i + 1) % p.length][1] - q[1], p[(i + 1) % p.length][0] - q[0])),
+      ]) {
+        const [u, v] = span(a),
+          k = (v - u) * (1 - 0.5 * min(1, hypot(gx, gz) / 5) * abs(sin(a - along)));
+        if (k > long * 1.02) ((long = k), (best = a));
       }
-    const h = hash(who[0], who[1], 4109);
-    return { id: who[0] * 1009 + who[1], turn: east > 0.5 ? 0.32 + 0.35 * (h - 0.5) + (hash(who[0], who[1], 4110) < 0.25 ? PI / 2 : 0) : h * PI, edge: (b - a) / 2 }; // prettier-ignore
+      return { id: way, turn: best, c, size };
+    };
+    if (n > 13 || size < most * 1.3) return leaf();
+    for (let i = 0; i < 6; i++) {
+      let a, k; // which way the cut looks, and where it is
+      if (h(10 + i) < 0.1 && size < 40000) {
+        const q = p[floor(h(20 + i) * p.length)];
+        a = atan2(c[1] - q[1], c[0] - q[0]) + PI / 2 + 0.7 * (h(30 + i) - 0.5);
+        k = q[0] * cos(a) + q[1] * sin(a);
+      } else {
+        const s = [along, along + PI / 2].map(b => span(b)),
+          w = s.map(([u, v]) => v - u),
+          j = w[0] * (0.8 + 0.4 * h(40 + i)) > w[1] * lerp(1, 1.5, east) ? 0 : 1; // the lord’s side likes them long
+        a = along + (j * PI) / 2 + lerp(0.6, 0.3, east) * (h(50 + i) - 0.5);
+        const [u, v] = span(a);
+        k = lerp(u, v, 0.5 + 0.34 * (h(60 + i) - 0.5));
+      }
+      const x = cos(a),
+        z = sin(a),
+        l = clip(p, x, z, k),
+        r = clip(p, -x, -z, -k);
+      if (l.length < 3 || r.length < 3) continue;
+      const s = [l, r].map(o => abs(area(o)));
+      if (min(...s) < size * 0.2 || min(...[l, r].map(narrow)) < 26 + 0.06 * sqrt(size)) continue;
+      return { x, z, k, l: this.#part(l, n + 1, way * 2), r: this.#part(r, n + 1, way * 2 + 1) };
+    }
+    return leaf();
+  }
+  // Whose piece a spot is in (id, c: its middle, size), which way its furrows run, and how far it is to the edge of that piece.
+  field(x, z) {
+    this.parted ??= this.#part([[-1010, -740], [1010, -740], [1010, 740], [-1010, 740]], 0, 1); // prettier-ignore
+    // no boundary is quite straight: it goes round a stone here and a tree there
+    const u = x + 9 * noise(x / 71, z / 71, 4111) + 2.2 * noise(x / 17, z / 17, 4112),
+      v = z + 9 * noise(x / 71, z / 71, 4113) + 2.2 * noise(x / 17, z / 17, 4114);
+    let o = this.parted,
+      edge = 1e9;
+    while (o.l) {
+      const d = u * o.x + v * o.z - o.k;
+      edge = min(edge, abs(d));
+      o = d < 0 ? o.l : o.r;
+    }
+    return { id: o.id, turn: o.turn, edge, c: o.c, size: o.size };
   }
 }

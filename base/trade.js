@@ -1877,15 +1877,19 @@ export class Trade {
     const { s } = this,
       S = s.sides[id],
       court = this.courts[id];
+    if (what === 'preacher') {
+      const { dear } = court;
+      return dear.lead && dear.dies(dear.lead, 'slain', by);
+    }
     if (what === 'regent' || (what in POSTS && what !== 'guard')) {
       const p = what === 'regent' ? court.regent : court.holder(what);
       if (!p) return;
-      court.dies(p, 'slain');
+      court.dies(p, 'slain', by);
       return this.note('slain', this.node[this.set.sides[id].seat], { by, to: id, what: POSTS[what]?.title ?? what, name: p.name, w: 2 }); // prettier-ignore
     }
     const was = S[what];
     if (!was) return;
-    if (court.who(was.id)) court.dies(court.who(was.id), 'slain');
+    if (court.who(was.id)) court.dies(court.who(was.id), 'slain', by);
     S[what] = null;
     S.uproar = Math.min(1, S.uproar + (what === 'ruler' ? 1 : 0.6));
     (S.empty ??= {})[what] = this.day;

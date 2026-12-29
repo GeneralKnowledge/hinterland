@@ -21,6 +21,7 @@ import { YEAR } from './world.js';
 import { blood } from './stature.js';
 import { tries } from './law.js';
 import { Fashion } from './fashion.js';
+import { Dear } from './dear.js';
 
 export const POSTS = {
   guard: { title: 'commander', of: 'the guard', w: 0.3 },
@@ -48,6 +49,7 @@ export class Court {
     this.side = side;
     this.S.court ?? this.#begin();
     this.fashion = new Fashion(this);
+    this.dear = new Dear(this); // how dear they are to the people, and what follows when they die
   }
   get S() {
     return this.trade.s.sides[this.side];
@@ -237,6 +239,7 @@ export class Court {
     this.#vacant();
     this.#moods();
     this.fashion.dawn();
+    this.dear.dawn();
   }
   #lives() {
     const { c, S } = this;
@@ -301,10 +304,14 @@ export class Court {
     }
   }
   // Somebody is dead, or gone from the city for good. how: null for illness and age. Gives back which post they had.
-  dies(p, how = null) {
+  // by: who killed them.
+  dies(p, how = null, by = null) {
     const { S, c, trade } = this,
       post = this.post(p),
       rules = S.ruler?.id === p.id;
+    const what = this.dear.what(p),
+      kind = (what === 'mate' || what === 'child') && this.dear.title(p, what);
+    this.dear.dies(p, how, by);
     delete c.folk[p.id];
     if (this.who(p.mate)) this.who(p.mate).mate = null;
     c.secrets = c.secrets.filter(s => s.of !== p.id && s.by !== p.id);
@@ -322,8 +329,8 @@ export class Court {
     }
     if (c.regent === p.id) c.regent = null;
     if (c.behind?.id === p.id) c.behind = null;
-    if (!how && (rules || post))
-      this.#note('died', { what: rules ? 'ruler' : POSTS[post].title, name: p.name, age: Math.round(this.age(p)), w: rules || post === 'guard' ? 2 : 1 }); // prettier-ignore
+    if (!how && (rules || post || kind))
+      this.#note('died', { what: rules ? 'ruler' : post ? POSTS[post].title : kind, name: p.name, age: Math.round(this.age(p)), w: rules || post === 'guard' ? 2 : 1 }); // prettier-ignore
     return post;
   }
   // Coin comes in from the towns, some of it stays on somebody's fingers, and the guard wants its pay.

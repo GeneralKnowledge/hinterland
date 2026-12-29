@@ -1140,7 +1140,7 @@ export class Crowd {
     }
     let gear = D[n * 4 + 2];
     // a hoe or a basket that is held for real, or was put away for now
-    if (k.has && k.sit <= 0.5 && (p.gear === GEAR.tool || p.gear === GEAR.basket || /^(march|display)$/.test(p.act))) gear += -1 - p.gear;
+    if (k.has && k.sit <= 0.5 && (p.gear === GEAR.tool || p.gear === GEAR.basket || /^(march|display|bears)$/.test(p.act))) gear += -1 - p.gear;
     D[n * 4 + 2] = gear;
     H[n * 4 + 1] = p.fists ?? (B.shut[0] ? 1 : 0) + (B.shut[1] ? 2 : 0); // which hands are closed
   }
@@ -1168,7 +1168,7 @@ export class Crowd {
   // Where something fixed to one of their parts is now: at and way as `fix` gave them.
   stuck(id, { part, at, way }) {
     const k = this.known.get(id);
-    if (!this.moves || !k || k.seen !== this.tick) return null;
+    if (!this.moves || !k || k.seen !== this.tick) return this.laid?.stuck(id, { part, at, way }) ?? null; // or they have come to rest
     const o = k.row * PARTS * 8,
       t = k.p.tall ?? 1,
       c = Math.cos(k.yaw),
@@ -1347,7 +1347,7 @@ export class Throng {
   add(x, y, z, yaw, tall, clip, t, folk, tone, hood, gear, fit = NONE, w = 1) {
     const { base: b, table, pictures } = this;
     if (this.n >= this.max) return;
-    const [first, rows, long] = table.at[clip] ?? table.at['idle-a'],
+    const [row, rows, long] = table.at[clip] ?? table.at['idle-a'],
       X = x - b.x,
       Y = y - b.y,
       Z = z - b.z,
@@ -1369,7 +1369,10 @@ export class Throng {
     let o = this.bodies;
     if (p && (this.px * tall) / d < p.sharp * FAR) o = this.flat;
     else if (w < 0.5) return;
-    const n = o.n++,
+    // near enough to see it, not everybody walks in the same way
+    const many = o === this.bodies && table.many[clip],
+      first = many ? many[Math.floor(tone * 997) % many.length] : row,
+      n = o.n++,
       { at } = o;
     this.n++;
     at.aAt.setXYZW(n, X, Y, Z, tall);

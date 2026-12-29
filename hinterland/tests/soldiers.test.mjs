@@ -92,6 +92,27 @@ test('whoever is pushed under their feet is walked over, and the column does not
   assert.ok(died.length >= 1, 'and somebody died of it');
   assert.equal(new Set(died).size, died.length);
 });
+test('nobody falls before one of them has got there, and six abreast fill the street', () => {
+  const met = new Set();
+  let n = 0,
+    wide = 0;
+  street(
+    260,
+    130,
+    { hard: 1, riders: 0, most: 6, wide: () => WALL, men: Array.from({ length: 60 }, (_, i) => 1000 + i) },
+    ({ list, m, col }) => {
+      if (col) wide = max(wide, col.wide);
+      for (const w of m.hits) {
+        if (!w.hit || met.has(w.hit)) continue;
+        met.add(w.hit);
+        n++;
+        const near = min(...list.filter(o => o.march).map(o => hypot(o.x - w.at.x, o.z - w.at.z)));
+        assert.ok(near < 1.7, `${w.id} is thrust aside from ${near.toFixed(1)} m`);
+      }
+    },
+  );
+  assert.ok(n > 2 && wide > 2.7, `${n} ${wide}`);
+});
 test('they draw together where it is narrow, go fewer abreast where it is narrower still, and never through each other', () => {
   const broad = new Column({ id: 'a', way, up: () => 0, men: Array.from({ length: 20 }, (_, i) => i) }),
     narrow = new Column({ id: 'b', way, up: () => 0, men: Array.from({ length: 20 }, (_, i) => i), wide: s => (s > 70 && s < 90 ? 1.2 : 5) }), // prettier-ignore

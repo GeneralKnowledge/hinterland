@@ -5,7 +5,7 @@ import { YEAR } from 'lives/days.js';
 import { hash } from 'base/random.js';
 import { FOR, words, asks, odd } from 'base/rites.js';
 import { OMENS } from 'lives/omens.js';
-import { BROKE } from 'lives/marked.js';
+import { WORDS, good } from 'lives/words.js';
 import { CUSTOMS } from 'lives/feasts.js';
 import { wind } from '../asking.js';
 
@@ -15,7 +15,9 @@ const many = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`,
   BEASTS = { cow: ['a cow', 'cows'], donkey: ['a donkey', 'donkeys'], ox: ['an ox', 'oxen'], pig: ['a pig', 'pigs'], goose: ['a goose', 'geese'], goat: ['a goat', 'goats'], sheep: ['a sheep', 'sheep'], hen: ['a hen', 'hens'], cock: ['a cock', 'cocks'], chick: ['a chick', 'chicks'], kid: ['a kid', 'kids'], lamb: ['a lamb', 'lambs'], dog: ['a dog', 'dogs'], cat: ['a cat', 'cats'] }; // prettier-ignore
 const beast = (k, n = 1) => BEASTS[k] && (n > 1 ? `${n} ${BEASTS[k][1]}` : BEASTS[k][0]),
   of = e =>
-    e.what === 'coin' ? many(e.n, 'coin') : (beast(e.what, e.n) ?? `some ${GOODS[e.what] ?? 'food'}`);
+    e.what === 'coin'
+      ? many(e.n, 'coin')
+      : (beast(e.what, e.n) ?? good(e.what) ?? `some ${GOODS[e.what] ?? 'food'}`);
 export const WORK = {
   farmer: 'works the fields',
   baker: 'bakes for the town',
@@ -83,8 +85,6 @@ export class Said {
       case 'theft': return `${S} stole ${of(e)} from ${O}`;
       case 'tookback': return `${S} took ${of(e)} from ${O} to get even`;
       case 'hungry': return `there was not enough to eat at ${this.name(me, e.who[0]) === 'us' ? 'our house' : this.name(me, e.who[0])}`;
-      case 'broke': return O === 'me' ? 'it was too much for me, and I would rather not say what I did' : `${O1} ${BROKE[e.what] ?? BROKE.wept}`;
-      case 'satwith': return `${S} sat with ${O} when it was too much`;
       case 'refused': return `${S} would not give ${O} any food`;
       case 'helped': return `${S} gave ${O} ${of(e)} when it was needed`;
       case 'lent': return `${S} lent ${O} ${of(e)}${e.more?.back > e.n ? `, and wants ${e.more.back} back` : ''}`;
@@ -198,7 +198,11 @@ export class Said {
       case 'sentoff': return `somebody was sent away from ${e.more.town}`;
       case 'wandered': return `${S} went on to another wood`;
       case 'broke': return `${S} broke a promise to ${O}`;
+      case 'undone': if (e.to === me) return 'it was too much for me, and I would rather not say what I did';
     }
+    // what passes between people (lives/words.js): whoever a sentence begins with is named as the one who does something
+    const parts = WORDS[e.kind]?.(e);
+    if (parts) return parts.map((x, i) => (x === 'S' || x === 'O' ? this.name(me, x === 'S' ? e.by : e.to, i ? 'to' : 'by') : x)).join(''); // prettier-ignore
     return null;
   }
   // What a verdict goes back to, as the end of a sentence.
@@ -264,7 +268,7 @@ export class Said {
     const over = sway.houses(b.place(me)).map(x => ({ x, v: sway.needs(h, x) })).sort((x, y) => y.v - x.v)[0], // prettier-ignore
       under = sway.behind(h).filter(x => x.v >= 0.3).length;
     if (over?.v >= 0.3) {
-      const n = b.w.debts.filter(d => d.end === null && d.kind !== 'favour' && now(d.owes) === h && now(d.owed) === over.x).reduce((a, d) => a + d.n - d.paid, 0), // prettier-ignore
+      const n = b.w.debts.filter(d => d.end === null && !['favour', 'thing', 'promise', 'silence'].includes(d.kind) && now(d.owes) === h && now(d.owed) === over.x).reduce((a, d) => a + d.n - d.paid, 0), // prettier-ignore
         who = this.name(me, L.head(over.x));
       return `We owe ${who} ${n ? many(n, 'coin') : 'a good turn'}. You think twice before you say no to somebody like that.`; // prettier-ignore
     }

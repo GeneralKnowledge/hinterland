@@ -1,6 +1,6 @@
 // Whoever writes the books: looks things up in a world (record/) and puts one event into words. A sentence is a list of plain strings and of { id, text },
 // which a page can make into something to press. Nothing is said that the record does not say.
-import { BROKE } from '../lives/marked.js';
+import { WORDS } from '../lives/words.js';
 import { Book } from '../record/book.js';
 import { Kin } from '../lives/kin.js';
 import { words } from '../base/rites.js';
@@ -209,8 +209,6 @@ export class Scribe {
         saidtheft: () => [`${this.what(e)} ${e.what === 'coin' && e.n > 1 ? 'were' : 'was'} gone from `, O, ', and people said it was ', S],
         saidtookback: () => [`${this.what(e)} was gone from `, O, ', and people said it was ', S],
         gone: () => [`${this.what(e)} ${e.what === 'coin' && e.n > 1 ? 'were' : 'was'} gone from `, O, ', and nobody knew whose doing it was'],
-        broke: () => [s(e.to), ` ${BROKE[e.what] ?? BROKE.wept}`],
-        satwith: () => [S, ' sat with ', O, ' until it was better'],
         tookback: () => [S, ` took ${this.what(e)} from `, O, ', to be even'],
         refused: () => [S, ' would not give ', O, ' any food'],
         helped: () => [S, ` gave ${O.who ? '' : ''}`, O, ` ${this.what(e)} when it was needed`],
@@ -316,7 +314,7 @@ export class Scribe {
       refusedhome: () => [s(e.to), ' asked again, and ', o(e.by), ' said no again'],
       theft: () => [S, ` took from `, O, ` again, ${this.what(e)} this time`],
     }; // prettier-ignore
-    return (again && AGAIN[e.kind]?.()) || (T[e.kind]?.() ?? null);
+    return (again && AGAIN[e.kind]?.()) || (T[e.kind]?.() ?? WORDS[e.kind]?.(e).map((x, i) => (x === 'S' ? (i ? o(e.by) : S) : x === 'O' ? (i ? O : s(e.to)) : x)).filter(x => x !== '') ?? null);
   }
 }
 

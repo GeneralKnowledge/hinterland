@@ -833,6 +833,7 @@ export class People {
   // Everyone near who is on the side of whoever was struck: some come at the one who did it, the others run.
   alarm(world, folk, x, z, r = 32, who = null) {
     if (world.calm?.(x, z)) return; // nobody minds, here
+    this.onAlarm?.(world, x, z); // those who have no body here may still hear of it
     const answers = who && world.answers; // answers(o, who): what o does about it, { how, spares, end }, null for nothing at all
     for (const o of this.list)
       if (o.world === world && o.p.folk === folk && !o.dead && Math.hypot(o.x - x, o.z - z) < r)

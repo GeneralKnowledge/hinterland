@@ -7,7 +7,7 @@
 //   what is painted in oil or woven (o.kind 'state', 'woven') comes in colours, larger, and covers what it is laid over
 // o: as artists.js keeps it: { kind, k, f, b: the body of whoever it is of, room, view: one of drawings/, m: a map (papermaps.js) }
 import { Studio } from 'base/studio.js';
-import { Drawn } from 'base/drawn.js';
+import { Drawn, WAYS } from 'base/drawn.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { frameOf } from 'base/homely.js';
 import { paintingOf, tapestryOf } from 'base/regal.js';
@@ -25,11 +25,13 @@ const { floor, max, min } = Math,
   num = key => [...String(key)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 999983, 7),
   // what they are at, as base/uses.js has it
   WORK = { knit: 'knit', sew: 'sew', carve: 'whittle', mend: 'mend', spin: 'spin', doze: 'sitting-idle', sup: 'sup', drink: 'drink' }; // prettier-ignore
-// How somebody draws: heavy or light, sure or not, how much they shade.
+// How somebody draws: heavy or light, sure or not, how much they shade; most with a pen, some with charcoal out of the hearth, a few with a brush and water. What nobody here has
+// drawn was bought off a tray, and half of that is cut in wood.
 export const handOf = key => {
   const n = num(key),
     u = i => hash(n, i, 3021);
-  return { k: 1 + (n % 89), press: 0.78 + 0.4 * u(1), shake: 0.5 + 1.5 * u(2) * u(2), hatch: 0.55 + 0.75 * u(3), wash: u(4) < 0.4 ? 0 : 0.9 * u(5), bare: 0.7 + 1.1 * u(6) }; // prettier-ignore
+  const way = key?.startsWith?.('passing') ? (u(7) < 0.5 ? WAYS.wood : u(7) < 0.8 ? WAYS.pen : WAYS.wash) : u(7) < 0.58 ? WAYS.pen : u(7) < 0.83 ? WAYS.coal : WAYS.wash; // prettier-ignore
+  return { way, k: 1 + (n % 89), press: 0.78 + 0.4 * u(1), shake: 0.5 + 1.5 * u(2) * u(2), hatch: 0.55 + 0.75 * u(3), wash: u(4) < 0.4 && way !== WAYS.wash ? 0 : 0.9 * u(5), bare: 0.7 + 1.1 * u(6) }; // prettier-ignore
 };
 export class Gallery {
   constructor(g) {

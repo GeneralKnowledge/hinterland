@@ -296,6 +296,11 @@ villagers with a talent who draw what mattered to them. Not wanted for now: deer
 - **What people draw is taken from the game itself** (Reuben, 10:26): real people are sat on a chair, real places and beasts were looked at, and the same shader draws them. Everybody has a hand of their own, so no two drawings
   of one bridge are alike. Hinterland has no pictures drawn by us.
 - **Faces are drawn by pen, not taken from pictures.** Faces of invented people made by a computer were tried and laid over the heads: too detailed beside the rest (Reuben, 29 December, 13:12). A few strokes more than the plain head has, by age and person (`base/likeness.js`).
+- **Things can be recognised, and it still looks drawn** (Reuben, 29 December, 13:38). The pen sees in the shade now: a wall that was all dark is drawn by its edges and what is on it. Artists differ in what they
+  work with, not only in how steady they are: most with a pen, some with charcoal, some with a brush and water; what is bought off a tray is often a woodcut.
+- **Rulers and rich houses have themselves painted** (Reuben, 13:38): in their best, in a chair of state or beside it, with the family, velvet and a land behind them. It is the real person with the real clothes of that court; those who ruled
+  before hang there too. Nobody is a painter by trade yet, that waits.
+- **How a house shows what it has follows from one number**, `who.pomp`, from the court's own fashion or from means. A modest court has less of all of it. Tapestries, chandeliers, plate and beds of state stand only where it is high.
 - **Something hangs in many houses**, also where nobody draws: bought, or done by somebody who came through for a meal. What it is follows from where the house stands, what it has and who lives there. It is worked out from the house, not saved.
 - **Maps are paper** (Reuben, 10:27). Carters, innkeepers, hunters draw the land as they have it in their head: wrong by as much as they get about little. What is meant to be found is on none of them.
 - **A hide is worth what the season makes of it**, and lasts five days unless it is scraped and dried by a fire. Feathers lie where large birds really stood.

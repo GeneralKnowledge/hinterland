@@ -318,18 +318,26 @@ export class Artists {
       room = { rich: 0.6 + 0.4 * pomp, dyes, sign: c.kind?.sand ? 4 : 6, sand: !!c.kind?.sand },
       keen = p => any(['books', 'stars', 'arms', 'garden'], hash(num(p.id), 6, 2937)),
       sat = (p, o) =>
-        this.#robed(p, { age: court.age(p), day, set: fashion.set(p), tone: 0.2 + 0.4 * u(3), ...o }),
+        this.#robed(p, {
+          age: court.age(p),
+          day,
+          set: fashion.set(p),
+          tone: p === R || p.house === R.house ? tone : hash(num(p.id), 7, 2937),
+          ...o,
+        }),
+      tone = c.folk?.[999]?.tone ?? u(3), // as they are when they sit before the seat (city.js)
       put = (where, bs, k, line, more, when) => {
         const o = { kind: 'state', k, bs, room: { ...room, ...more }, line, day: when, f: {} };
         l.push({ o, key, by: null, grand: { kind: 'painting', a: sort({ k, who: bs, as: more?.as }).a, in: where } }); // prettier-ignore
       },
+      sits = u(4) < 0.6,
       kin = court.folk.filter(p => p !== R && p.house === R.house && !p.you),
       mate = court.who(R.mate),
       kids = kin.filter(p => p.of?.includes(R.id) || p.of?.includes(R.mate)).sort((a, b) => a.born - b.born),
       k = p => num(p.id) * 7 + 3;
     if (!R.you) {
       const own = sat(R, { crown: true });
-      put('throne', [own], k(R), `${R.name}, who rules here. It took nine days, and the chair is not that large`, { as: u(4) < 0.6 ? 'seated' : 'standing', crowned: true, keen: keen(R) }, court.reigns.at(-1)?.from); // prettier-ignore
+      put('throne', [own], k(R), `${R.name}, who rules here. It took nine days, and the chair is not that large`, { as: sits ? 'seated' : 'standing', crowned: true, keen: keen(R) }, court.reigns.at(-1)?.from); // prettier-ignore
       const all = [mate && !mate.you && sat(mate, { mate: true }), ...kids.slice(0, mate ? 2 : 3).map(p => sat(p))].filter(Boolean); // prettier-ignore
       if (all.length) put('chamber', [own, ...all], k(R) + 1, all.length > 1 ? `${R.name}, and what belongs to ${R.name}. The smallest one was given an apple to stand still` : `${R.name} and ${(mate ?? kids[0]).name}`, { crowned: true, keen: keen(R) }, day); // prettier-ignore
     }
@@ -342,12 +350,12 @@ export class Artists {
     for (const [i, r] of gone.slice(0, 4).entries()) {
       const p = court.who(r.id) ?? { id: r.id, name: r.name },
         was = this.#robed(p, { age: p.born === undefined ? 34 + 30 * u(20 + i) : max(16, (r.from - p.born) / 96), set: { ...mode, hue: any(OLD, u(30 + i)), colour: any(OLD, u(40 + i)), crown: floor(4 * u(50 + i)), motif: 1 + floor(7 * u(60 + i)) }, tone: 0.2 + 0.5 * u(70 + i), crown: true }); // prettier-ignore
-      put(['throne', 'council', 'guests', 'study'][i], [was], k(p) + 5, r.went ? `${r.name}, who ruled here before. Nobody has taken it down` : `${r.name}, who ruled here`, { crowned: true, keen: keen(p), dyes: near([any(OLD, u(40 + i)), any(OLD, u(30 + i))]) }, r.from); // prettier-ignore
+      put(['throne', 'council', 'guests', 'study'][i], [was], k(p) + 5, r.went ? `${r.name}, who ruled here before. Nobody has taken it down` : `${r.name}, who ruled here`, { as: (i % 2 === 0) === sits ? 'standing' : 'seated', crowned: true, keen: keen(p), dyes: near([any(OLD, u(40 + i)), any(OLD, u(30 + i))]) }, r.from); // prettier-ignore
     }
     // of the first of the house nobody knows what they looked like, and they hang there all the same
     if (gone.length < 2) {
       const p = { id: `first of ${R.house}`, name: `The first of ${court.house(R)?.name ?? R.name}` };
-      put(gone.length ? 'council' : 'throne', [this.#robed(p, { age: 58, set: { ...mode, hue: any(OLD, u(31)), colour: any(OLD, u(41)), crown: 3 }, tone: 0.35, crown: true })], k(p), `${p.name}. It was painted a hundred years afterwards`, { as: 'standing', crowned: true, keen: 'arms' }, null); // prettier-ignore
+      put(gone.length ? 'council' : 'throne', [this.#robed(p, { age: 58, set: { ...mode, hue: any(OLD, u(31)), colour: any(OLD, u(41)), crown: 3 }, tone: 0.35, crown: true })], k(p), `${p.name}. It was painted a hundred years afterwards`, { as: sits ? 'standing' : 'seated', crowned: true, keen: 'arms' }, null); // prettier-ignore
     }
     const beasts = any([['stag', 'fox'], ['horse', 'dog'], ['stag', 'rabbit'], ['wolf', 'stag'], ['bear', 'deer']], u(5)); // prettier-ignore
     for (const [i, where] of ['throne', 'chamber', 'council', 'throne'].entries())

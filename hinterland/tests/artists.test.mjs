@@ -94,3 +94,31 @@ test('by the fire one tells what one has done, each kind of deed once', () => {
   assert.match(l[0][0], /bridge/);
   assert.match(l[2][0], /trout/);
 });
+
+test('a court has whoever rules on its wall, with those who belong to them, and whoever ruled before', () => {
+  const folk = [{ id: 'a', name: 'Orro', house: 1, born: -4000, mate: 'b' }, { id: 'b', name: 'Vesna', house: 1, born: -3900, mate: 'a' }, { id: 'c', name: 'Ilk', house: 1, born: -700, of: ['a', 'b'] }, { id: 'd', name: 'Bram', house: 2, born: -3000 }], // prettier-ignore
+    court = { ruler: folk[0], folk, who: id => folk.find(p => p.id === id) ?? null, house: () => ({ name: 'Tarn' }), age: p => -p.born / 96, reigns: [{ name: 'Sull', id: 'gone', from: -900, to: -100 }, { name: 'Orro', id: 'a', from: -100 }], fashion: { s: { pomp: 0.8 }, set: () => ({ colour: 0x9a1420, hue: 0x1f3a8a, pieces: 0 }) } }, // prettier-ignore
+    c = { name: 'Anywhere', trade: { day: 0, court: () => court }, kind: {} },
+    l = world().artists.reigning(c),
+    lines = l.map(e => e.o.line).join('\n');
+  assert.deepEqual(world().artists.reigning(c).map(e => e.o.k), l.map(e => e.o.k)); // prettier-ignore
+  const own = l[0].o;
+  assert.equal(l[0].grand.in, 'throne');
+  assert.equal(own.bs.length, 1);
+  assert.match(lines, /Sull, who ruled here/);
+  assert.doesNotMatch(lines, /Bram/);
+  const family = l.find(e => e.o.bs?.length > 1).o;
+  assert.equal(family.bs.length, 3);
+  assert.ok(family.bs[2].tall < 0.8 && family.bs[0].tall > 0.9, 'the child is as tall as its parents');
+  assert.ok(l.some(e => e.o.kind === 'woven'));
+  // they are the same people in both, in the same skin
+  assert.equal(family.bs[0].id, own.bs[0].id);
+  assert.equal(family.bs[0].tone, own.bs[0].tone);
+  // whoever plays the ruler has sat for nobody
+  court.ruler = { ...folk[0], you: true };
+  assert.ok(
+    !world()
+      .artists.reigning(c)
+      .some(e => /who rules here/.test(e.o.line)),
+  );
+});

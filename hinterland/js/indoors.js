@@ -162,7 +162,7 @@ export function indoors(g) {
             { trade: known.trade },
           );
           who.means = min(1, { seat: 0.85, key: 0.5, tenant: 0.32, hand: 0.2 }[S.rank(known)] + 0.05 * own); // prettier-ignore
-          who.pomp = max(0, 1.4 * (who.means - 0.62));
+          who.pomp = max(0, 2 * (who.means - 0.75));
           who.short = known.coin < 4 ? 0.6 : 0;
           drawn(id, who, () => ({ kin: g.artists.street(c, known), at: { x: c.at.x, z: c.at.z, place: c.name, city: true } }), who.pomp > 0.15 && (o => g.artists.wealthy(o.kin, { home: id, means: who.means, sand }))); // prettier-ignore
         } else {
@@ -193,7 +193,7 @@ export function indoors(g) {
         if (known) lived(who, S.past(d.i));
         // of those whom nobody knows by name there hangs what anybody may buy
         else {
-          who.pomp = max(0, 1.4 * (who.means - 0.62));
+          who.pomp = max(0, 2 * (who.means - 0.75));
           drawn(id, who, () => ({ kin: [], at: { x: c.at.x, z: c.at.z, place: c.name, city: true } }), who.pomp > 0.15 && (() => g.artists.wealthy([], { home: id, means: who.means, sand }))); // prettier-ignore
         }
         const top = up ? aloft(h, Q.fabric.top(h)) : null,

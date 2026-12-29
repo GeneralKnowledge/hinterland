@@ -9,6 +9,7 @@
 //   frail.fever   0 to 1, from the worst of them
 //   lost   [{ what: 'arm' | 'leg' | 'head' | 'eye' | 'scar', side: -1 left | 1 right, low: at the elbow or the knee and not further up, day }]
 import { WEAR } from './crowd.js';
+import { hash } from './random.js';
 
 const { min, max, exp, abs } = Math,
   chance = () => Math.random(),
@@ -64,6 +65,11 @@ export class Wounds {
     if (id !== null && id !== undefined && !q.dead) this.book.s.of[id] = q;
     return q;
   }
+  // The same whoever is looking, or whatever else goes on in the world.
+  #luck(p, key) {
+    const n = [...`${p.id}${key}`].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1e6, 7);
+    return hash(n, Math.floor(this.day * 4), 2501);
+  }
   // One more. key: of frail; deep: how much of it is of no use for now.
   add(p, key, deep, how = 'blunt') {
     const q = this.#its(p),
@@ -76,7 +82,7 @@ export class Wounds {
       if (how !== 'blunt' || !was.dirt) was.how = how;
       was.dirt = max(was.dirt, SOIL[how] ?? 0.4);
       was.care *= 0.4; // whatever was sewn has come open again
-    } else q.list.push({ key, deep: min(1, deep), worst: min(1, deep), day: this.day, how, dirt: SOIL[how] ?? 0.4, fest: 0, care: 0, luck: between(...LUCK) }); // prettier-ignore
+    } else q.list.push({ key, deep: min(1, deep), worst: min(1, deep), day: this.day, how, dirt: SOIL[how] ?? 0.4, fest: 0, care: 0, luck: LUCK[0] + (LUCK[1] - LUCK[0]) * this.#luck(p, key) }); // prettier-ignore
     this.#sums(q);
     return q.frail[key];
   }
@@ -193,7 +199,7 @@ export class Wounds {
       if (limb && skill > 0.6 && w.fest > 0.55 && w.dirt) {
         const off = { what: limb[1], side: limb[2] === 'R' ? 1 : -1, low: true };
         this.lose(p, off);
-        Object.assign(w, { deep: 1, worst: 1, day: this.day, how: 'cut', dirt: 0.35, fest: 0.2, care: skill, luck: between(0.6, 1.2) }); // prettier-ignore
+        Object.assign(w, { deep: 1, worst: 1, day: this.day, how: 'cut', dirt: 0.35, fest: 0.2, care: skill, luck: 0.6 + 0.6 * this.#luck(p, w.key) }); // prettier-ignore
         did.push({ key: w.key, did: 'off', off });
         continue;
       }

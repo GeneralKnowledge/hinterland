@@ -28,6 +28,7 @@ export class Realms {
       name = '',
       book = null,
       always = [],
+      onWorld = () => {},
     },
   ) {
     Object.assign(this, {
@@ -46,6 +47,7 @@ export class Realms {
       name,
       book,
       always,
+      onWorld,
     });
     this.live = new Map();
     this.kept = new Map();
@@ -87,6 +89,8 @@ export class Realms {
     return [...this.live.values()].map(e => e.world);
   }
   open(r) {
+    // one of those that never stop is the same world however one comes to it
+    if (this.always.includes(r.key) && !this.going.has(r.key)) this.going.set(r.key, { r, ...this.#wakes(r), ready: false });
     const e = { ...(this.going.get(r.key) ?? this.#wakes(r)), r, ready: false };
     e.homes = r.places.map(p => this.home(p, e.world, r));
     this.live.set(r.key, e);
@@ -119,11 +123,12 @@ export class Realms {
       this.seed(),
     );
     world.tag = this.next++ % 900;
+    this.onWorld(world, r.key); // a square is there, drawn or not
     return { world, fresh };
   }
   put(e) {
     this.live.delete(e.r.key);
-    if (this.ledger && e.ready) {
+    if (this.ledger && e.ready && !this.going.has(e.r.key)) {
       const { lands } = this.ledger().s,
         k = this.name + e.r.key;
       delete lands[k];

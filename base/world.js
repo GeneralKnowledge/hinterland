@@ -33,6 +33,7 @@ export class World {
     // from: the day it all begins. over: the number of the sky it lies under (climate.js), if that is over other places too
     this.set = setting;
     this.books = {}; // towns that are counted elsewhere too, and where: share()
+    this.tells = null; // whoever keeps a book of people for the whole game: { hurt(p, hurt, dead), dies(p, of, by), leaves(p, place, why), comes(place) }
     this.kept = {}; // places whose people somebody else looks after: tended() says who lives there, and nobody is born, marries, moves or falls ill by itself
     this.ways = new Map();
     for (const r of setting.roads) {
@@ -843,9 +844,14 @@ export class World {
           const o = this.s.people[p.partner];
           return o && !o.dead && o.home === id && this.kin(p) === 'human' && this.age(p) < 43 && this.age(o) < 43 && p.id < o.id && !this.at(id).some(c => c.parents.includes(p.id) && this.age(c) < 1.5); // prettier-ignore
         });
+        const known = m ? null : this.tells?.comes(id); // somebody who has a name already, from where they lived before
         const p = m
           ? this.#person(id, m.folk, 0, [m.id, m.partner])
-          : this.#person(id, f, 18 + this.#r('births') * 16);
+          : this.#person(id, f, known?.age ?? 18 + this.#r('births') * 16);
+        if (known) {
+          Object.assign(p, { name: known.name, kind: known.kind ?? p.kind, bold: known.bold ?? p.bold });
+          known.settles(p);
+        }
         if (m) this.#log('born', { who: [p.id, m.id, m.partner], place: id }, [], 0);
         else this.#log('newcomers', { place: id, who: [p.id] }, [], 0);
       }
@@ -875,6 +881,14 @@ export class World {
       go = p => p.bold + (p.partner ? 0 : 0.6) - Math.abs(this.age(p) - 22) * 0.03,
       p = free.length ? free.reduce((a, o) => (go(o) > go(a) ? o : a)) : l[0];
     if (!quiet) this.#log('left', { place: id, who: [p.id], n: 1 }, [q.why.hunger, q.why.raid], 0);
+    if (!quiet) this.tells?.leaves(p, id, q.why.raid ? 'raid' : q.hunger > 0.3 ? 'hunger' : 'work');
+    this.#gives(p);
+  }
+  // Somebody is gone for a reason that lies elsewhere: 'dead', or away for good, with whoever why says or by the road.
+  parts(p, why) {
+    if (why === 'dead') return void this.#die(p, 'violence');
+    if (!['wild', 'robber'].includes(why)) this.tells?.leaves(p, p.home, why);
+    this.#log('left', { place: p.home, who: [p.id], n: 1 }, [], 0);
     this.#gives(p);
   }
   // Somebody goes out of this country altogether.
@@ -1134,6 +1148,7 @@ export class World {
     const { s } = this;
     if (p.dead) return;
     p.dead = this.day;
+    this.tells?.dies(p, of, by);
     const led = Object.keys(s.folks).find(f => s.folks[f].leader === p.id),
       q = s.places[p.home],
       e = this.#log(
@@ -1321,6 +1336,7 @@ export class World {
       bearing.of.wicked(p.health - hurt <= 0.05 ? 0.22 : 0.05);
     p.health -= hurt;
     if (this.kept[p.home] && fresh > 0) this.onStruck?.(p);
+    this.tells?.hurt(p, hurt, p.health <= 0.05);
     this.wrong(p.folk, fresh > 0 ? -0.22 : 0);
     if (p.health > 0.05) return false;
     const f = p.folk,

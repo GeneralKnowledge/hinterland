@@ -24,7 +24,7 @@ const WHAT = { grain: 'a sack of grain', wood: 'firewood', yarn: 'a bale of yarn
 export class StreetLife {
   // gate: which of the city's, along: the street from it (Site.street in ../cities.js), names: what people are called
   constructor(city, { gate, along, names }) {
-    Object.assign(this, { city, along, names, gate: city.site.gates[gate] });
+    Object.assign(this, { city, along, names, gate: city.site.founded[gate] });
     this.street = null;
     this.kept = null;
     this.bodies = new Map();

@@ -57,6 +57,7 @@ const TRADES = ['landlord', 'reckoner', 'baker', 'guard', 'porter', 'hawker', 'w
 const HIRED = new Set(['porter', 'labourer', 'raker', 'hawker']),
   IDLE = new Set([...HIRED, 'spinner']), // there may be no work for these
   KEYS = new Set(['baker', 'cobbler', 'cooper']), // who has a door of their own at the beginning
+  SEALED = 6, // days that what somebody left is kept for whoever may still come
   PRICE = 220, // what a door costs
   RENT = 7, // a week
   RENTDAY = 5;
@@ -189,7 +190,11 @@ export class Street {
     }
   }
   empty() {
-    return this.set.homes.filter(o => !this.houses.some(h => h.home === o.i));
+    return this.set.homes.filter(o => !this.sealed(o.i) && !this.houses.some(h => h.home === o.i));
+  }
+  // What somebody left whom nobody follows is locked up behind their door, and the door is sealed: { i, trade, coin, stuff, name, why, until }.
+  sealed(i) {
+    return this.s.sealed?.find(q => q.i === i);
   }
   // The one book of what happened to whom, and under which name somebody is in it. A street by itself keeps its own.
   get lives() {
@@ -1467,7 +1472,7 @@ export class Street {
       this.learn.heir(h, e, id);
     if (!s.houses[h.id]) return e;
     if (!h.folk.some(i => this.age(s.people[i]) >= 12)) {
-      // nobody left who could keep a house: children go to whoever takes them in
+      // nobody left who could keep a house: children go to whoever takes them in, and what there was goes with them
       const kin = this.houses
         .filter(q => q !== h && q.home !== null)
         .sort((x, y) => this.head(y).kind - this.head(x).kind)[0];
@@ -1476,16 +1481,31 @@ export class Street {
         kin.folk.push(i);
         this.tell('taken in', { by: this.head(kin).id, who: i, w: 3, why: [e] });
       }
-      this.#ends(h, kin);
+      this.#ends(h, h.folk.length ? kin : null, e, p.name);
     }
     return e;
   }
-  // A household is no more. What it had goes to whoever took its children, or to whom it owed.
-  #ends(h, heir) {
+  // A household is no more, and nobody who learned there goes on with it (apprentices.js). First whoever it owed is paid; the rest goes to whoever took its
+  // children, or, if there is nobody, stays under seal for whoever may still turn up, and then it is the ruler's.
+  #ends(h, heir, why, name) {
     const { s } = this,
-      to = s.houses[s.debts.find(d => d.owes === h.id)?.owed] ?? heir;
-    if (h.coin > 0) to.coin += h.coin;
-    for (const o of this.owns(h)) s.doors[o.i] = to.id;
+      owes = this.owes(h),
+      pays = Math.min(owes, Math.max(0, h.coin));
+    for (const d of s.debts) if (d.owes === h.id && s.houses[d.owed]) (s.houses[d.owed].coin += (pays * d.n) / owes), (h.coin -= (pays * d.n) / owes); // prettier-ignore
+    // whoever has houses to let has these too now; of what nobody inherits, for a price
+    const to = heir ?? this.houses.filter(q => q !== h).sort((a, b) => b.coin - a.coin)[0];
+    for (const o of this.owns(h)) {
+      s.doors[o.i] = to.id;
+      const n = heir ? 0 : Math.min(PRICE / 2, Math.max(0, to.coin));
+      to.coin -= n;
+      this.set.purse?.put(n);
+    }
+    if (heir) heir.coin += Math.max(0, h.coin);
+    else if (h.home === null) this.set.purse?.put(Math.max(0, h.coin));
+    else {
+      (s.sealed ??= []).push({ i: h.home, trade: h.trade, coin: Math.max(0, h.coin), stuff: h.stuff, name, why, until: s.d + (h.trade === 'baker' ? 1 : SEALED) }); // prettier-ignore
+      this.tell('sealed', { by: s.watch?.[0] ?? null, place: h.home, name, what: h.trade, w: 2, why: why ? [why] : [] });
+    }
     if (h.trade === 'baker' && this.houses.some(q => q !== h)) s.oven = h.home;
     delete s.houses[h.id];
     this.all = null;
@@ -1515,6 +1535,24 @@ export class Street {
     delete s.trays[id];
     this.#sheds(id);
     h.folk = h.folk.filter(i => i !== id);
+  }
+  // The seal comes off: somebody of the family has come from far away after all, or it is the ruler's, and whoever wants to go on with the trade gets the key.
+  #opens() {
+    const { s } = this;
+    for (const q of [...(s.sealed ?? [])]) {
+      if (this.home[q.i] && s.d < q.until) continue;
+      s.sealed = s.sealed.filter(o => o !== q);
+      const kin = this.home[q.i] && this.r('heirs') < 0.35;
+      if (!kin) this.set.purse?.put(q.coin);
+      if (!this.home[q.i]) continue; // the house has gone meanwhile
+      const why = this.event(q.why) ? [q.why] : [];
+      // an oven does not wait: somebody of the street has it already
+      const h = this.#comes(q.trade === 'baker' && this.baker ? 'labourer' : q.trade, q.i),
+        by = this.head(h).id;
+      h.stuff = Math.max(h.stuff, q.stuff);
+      if (kin) h.coin += q.coin;
+      this.tell(kin ? 'inherited' : 'opened it again', { by, name: q.name, place: q.i, what: q.trade, n: Math.round(q.coin), w: 3, why }); // prettier-ignore
+    }
   }
   // Doors change hands, and empty houses do not stay empty.
   // A whole household goes to look for something better somewhere else.
@@ -1554,6 +1592,7 @@ export class Street {
   #moves() {
     const { s, set } = this,
       empty = () => this.empty();
+    this.#opens();
     for (const h of this.houses) {
       const own = h.home !== null && s.houses[s.doors[h.home]];
       if (h.home === null) {

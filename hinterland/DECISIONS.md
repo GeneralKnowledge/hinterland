@@ -329,6 +329,9 @@ Reuben asked for a review of how the simulations hang together, and then for the
 - **A fever is one share for each place, not a list of who has it.** Where people are known by name some of them are ill; deaths are always somebody's. It burns itself out, because whoever has had it is safe. Without that every town would be ill for ever.
 - **Graves close the city for a few days, not for a season.** At the most nine of ten stay indoors, and trade goes on, or a fever would always be followed by a famine.
 - **The first blow is between two people.** Who hits somebody again who does not hit back has the street on them, and whoever is first makes it easier for the next. Children never step in.
+- **Nothing of worth stays lying where people come by.** It is somebody's while one of theirs is with it. In a city, before its gates and where a patrol passes, the guards take it in and keep it eight days for its owner's next cart; then it is the city's. Elsewhere it counts as abandoned after a day and a third. Whoever is hungry does not wait, robbers never do, and if somebody sees that, it is theft. What robbers lose is nobody's.
+- **A dead shopkeeper without family.** An apprentice who knows the trade goes on. Else whoever is owed is paid, the door is sealed for six days, and then a relation has come from far away or the coin is the ruler's. Either way somebody opens the same shop again.
+- **A gang carries off what its people can carry.** The rest stays on the road, and that is where most of what lies about comes from.
 
 ## Next
 

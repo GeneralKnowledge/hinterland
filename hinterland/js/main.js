@@ -47,6 +47,7 @@ import { Artists } from './artists.js';
 import { Gallery } from './gallery.js';
 import { PaperMaps } from './papermaps.js';
 import { Bounties } from './bounties.js';
+import { Lying } from './lying.js';
 import { Salvage } from './salvage.js';
 import { Crows } from './crows.js';
 import { Starlings } from './starlings.js';
@@ -278,6 +279,7 @@ g.standing.mood = (a, b) => {
   return S?.[a] && S[b] ? (trade.atWar(a, b) ? -0.75 : Math.min(0, S[a].regard[b] * 0.4)) : 0;
 };
 join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by the road
+join(g, { lying: new Lying(g) }); // what was lost or put down, and who takes it
 join(g, { craft: new Craft(g) });
 join(g, { finds: new Finds(g) }); // deer trails, what the wolves left, cold fires
 join(g, { crows: new Crows(g) }); // crows and magpies, and what they gather round

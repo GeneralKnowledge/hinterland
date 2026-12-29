@@ -4,12 +4,13 @@
 //   const within = new Within(stage, { sound })
 //   within.from.push((x, z, r) => [house…])   whoever has houses says which doors are near: { id, d: { x, y, z, yaw } the frame it stands in, room as in
 //                                             household.js in that frame, who, thick: how thick its walls are, wall: DAUB, STONE or WOOD, proud: how far the painted door stands out of the wall, hollow: it is drawn
-//                                             as solid blocks, which have to be cut out of the room too, homes: the Homes that draws it, open: it has a real room already, which only
+//                                             as solid blocks, which have to be cut out of the room too (true, or for a house of several blocks up to
+//                                             six boxes [x0, z0, x1, z1, how high]), homes: the Homes that draws it, open: it has a real room already, which only
 //                                             wants furniture, sig: changes when what
 //                                             is to be seen in there does }
 //   within.update(dt, st), within.hands(st) for the button, within.hollow(list) for whatever is bumped into.
 import * as THREE from './vendor/three.module.min.js';
-import { Mason } from './blocks.js';
+import { Mason, RUN, whereabouts } from './blocks.js';
 import { homeV, homeF } from './glsl-folk.js';
 import { DAUB, WOOD, STONE, IRON, EARTH, THATCH } from './homes.js';
 import { lightHall } from './hall.js';
@@ -25,6 +26,7 @@ const { hypot, cos, sin, min, max, abs, atan2, PI, round } = Math,
   HEAD = 1.85, // nothing lower stops anybody: they duck
   SWING = 1.55,
   NEAR = 5, // how far off a door is looked for
+  BOXES = 6, // of one house, at most: as many as cutAway() in glsl-folk.js has
   FAR = 26; // and from here it is forgotten
 export const toWorld = (d, x, z) => [
   d.x + x * cos(d.yaw) + z * sin(d.yaw),
@@ -296,45 +298,37 @@ function leaf(wide, HIGH, seed) {
   return b;
 }
 
-// What of a geometry comes within R of (x, z) in its own frame, apart from the rest: the same points, drawn in two goes. The hole costs the graphics card
+// What of a geometry comes within R of (x, z) in its own frame, apart from the rest: the same points, drawn in a few goes. The hole costs the graphics card
 // something on everything it is asked of, so it is only asked of the house that has it and not of the whole street.
-function parted(g, x, z, R) {
-  const P = g.attributes.position,
-    p = P.array,
-    w = P.itemSize,
-    I = g.index?.array,
-    n = I ? I.length : P.count,
-    far = new Uint32Array(n);
-  let a = 0,
-    b = n;
-  for (let i = 0; i < n; i += 3) {
-    const [u, v, t] = I ? [I[i], I[i + 1], I[i + 2]] : [i, i + 1, i + 2],
-      away =
-        max(p[u * w], p[v * w], p[t * w]) < x - R ||
-        min(p[u * w], p[v * w], p[t * w]) > x + R ||
-        max(p[u * w + 2], p[v * w + 2], p[t * w + 2]) < z - R ||
-        min(p[u * w + 2], p[v * w + 2], p[t * w + 2]) > z + R;
-    const j = away ? a : (b -= 3);
-    far[j] = u;
-    far[j + 1] = v;
-    far[j + 2] = t;
-    if (away) a += 3;
+export function parted(g, x, z, R) {
+  const r = whereabouts(g),
+    all = (g.index ?? g.attributes.position).count,
+    goes = [];
+  let any = false;
+  for (let k = 0; k * RUN < all; k++) {
+    const near = r[4 * k] < x + R && r[4 * k + 1] < z + R && r[4 * k + 2] > x - R && r[4 * k + 3] > z - R,
+      n = min(RUN, all - k * RUN),
+      last = goes.at(-1);
+    any ||= near;
+    if (last?.near === near) last.n += n;
+    else if (last && !near && goes.length > 12)
+      last.n += n; // many small goes cost more than they save
+    else goes.push({ from: k * RUN, n, near });
   }
-  if (a === n) return null; // none of it is
+  if (!any) return null;
   const o = new THREE.BufferGeometry();
   o.attributes = { ...g.attributes };
-  o.setIndex(new THREE.BufferAttribute(far, 1));
+  o.index = g.index;
   o.boundingSphere = g.boundingSphere;
   o.boundingBox = g.boundingBox;
-  if (a) o.addGroup(0, a, 0);
-  o.addGroup(a, n - a, 1);
+  for (const { from, n, near } of goes) o.addGroup(from, n, +near);
   return o;
 }
 export class Within {
   constructor(stage, { sound, onOpen } = {}) {
     Object.assign(this, { stage, sound, onOpen, from: [], now: null, wait: 0, inside: false, at: [] });
     const v = () => ({ value: new THREE.Vector4() });
-    this.U = { uCutA: v(), uCutB: v(), uCutC: v(), uCutD: v() };
+    this.U = { uCutA: v(), uCutB: v(), uCutC: v(), uCutD: v(), uCutE: { value: Array.from({ length: BOXES }, () => new THREE.Vector4()) }, uCutF: { value: Array(BOXES).fill(-9) } }; // prettier-ignore
     this.mats = new Map(); // of each Homes: what is drawn inside, and its houses with the hole in them
     this.swapped = new Map();
     this.hollowed = new WeakMap();
@@ -445,6 +439,7 @@ export class Within {
           y,
         ]),
         ...[0.15, 0.6, 1.1, 1.6].flatMap(y => [0.5, 0.95].map(k => [room.door.x + ox * thick * k, room.door.z + oz * thick * k, y])), // prettier-ignore
+        ...(h.hollow?.length ? h.hollow.flatMap(b => [0.3, 0.8, 1.3, 1.8].map(y => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2, y])) : []), // prettier-ignore
         ...[0.3, 1.2].flatMap(y =>
           room.pts.map(p => [p[0] * 0.8 + mid[0] * 0.2, p[1] * 0.8 + mid[1] * 0.2, y]),
         ),
@@ -542,6 +537,7 @@ export class Within {
       o.material = material;
       if (o.geometry === part) o.geometry = geometry;
       part.attributes = {}; // they are the house's own, and stay
+      part.index = null;
       part.dispose();
     }
     this.swapped.clear();
@@ -589,7 +585,18 @@ export class Within {
     const [mx, mz] = toWorld(d, ...n.mid),
       top = room.top ?? room.high;
     U.uCutC.value.set(mx - eye.x, d.y + room.high + 0.02 - eye.y, mz - eye.z, d.yaw);
-    U.uCutD.value.set(hollow ? n.half[0] + 0.03 : 0, n.half[1] + 0.03, room.high + 0.3, top - room.high);
+    U.uCutD.value.set(
+      hollow?.length ? -1 : hollow ? n.half[0] + 0.03 : 0,
+      n.half[1] + 0.03,
+      room.high + 0.3,
+      top - room.high,
+    );
+    if (hollow?.length)
+      for (let i = 0; i < BOXES; i++) {
+        const [x0, z0, x1, z1, high] = hollow[i] ?? [0, 0, 0, 0, 0];
+        U.uCutE.value[i].set(x0 - n.mid[0], z0 - n.mid[1], x1 - n.mid[0], z1 - n.mid[1]);
+        U.uCutF.value[i] = high - room.high;
+      }
   }
   within(x, z, by = 0) {
     const n = this.now;

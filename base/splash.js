@@ -60,9 +60,9 @@ void main(){float t=uAge-.05*aWay.w,g=max(t,0.);vec3 p=uAt+vec3(aWay.x*(.25+g*1.
 vA=step(0.,t)*smoothstep(-.12,.02,p.y-uAt.y)*(1.-smoothstep(.9,1.5,t));vec3 v=vec3(0.,aWay.y-9.8*g,0.);vec4 w=viewMatrix*vec4(p,1.);float s=mix(.016,.055,aWay.w*aWay.w)*(1.+g*.8);
 w.xy+=position.xy*vec2(s,s*(1.+.35*abs(v.y)));gl_Position=projectionMatrix*w;}`,
   DROPF = `${FRAG}
-varying vec2 vQ;varying float vA;void main(){float a=1.-smoothstep(.25,1.,length(vQ));vec3 c=(uAmbUp*1.5+uLightCol*.32);gl_FragColor=vec4(film(c),a*vA*.8);}`;
+varying vec2 vQ;varying float vA;uniform vec3 uTint;void main(){float a=1.-smoothstep(.25,1.,length(vQ));vec3 c=(uAmbUp*1.5+uLightCol*.32)*uTint;gl_FragColor=vec4(film(c),a*vA*.8);}`;
 export class Splash {
-  constructor(stage) {
+  constructor(stage, tint = [1, 1, 1]) {
     const P = [],
       A = [],
       I = [];
@@ -80,7 +80,12 @@ export class Splash {
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('aWay', new THREE.Float32BufferAttribute(A, 4));
     g.setIndex(I);
-    this.u = { uAt: { value: new THREE.Vector3() }, uAge: { value: 9 }, uBig: { value: 1 } };
+    this.u = {
+      uAt: { value: new THREE.Vector3() },
+      uAge: { value: 9 },
+      uBig: { value: 1 },
+      uTint: { value: new THREE.Vector3(...tint) },
+    };
     this.p = [0, 0, 0];
     this.mesh = new THREE.Mesh(
       g,
@@ -100,5 +105,54 @@ export class Splash {
   }
   update(dt) {
     if (this.mesh.visible && (this.u.uAge.value += dt) > 1.6) this.mesh.visible = false;
+  }
+}
+// A bucketful on its way: a sheet of drops thrown from one place to another. f.at(from, to) gives the seconds until it is there; every frame f.update(dt).
+const FLY = `attribute vec4 aWay;uniform vec3 uAt,uWay;uniform float uAge,uLong;varying vec2 vQ;varying float vA;
+void main(){float t=uAge-.16*aWay.w,g=max(t,0.);vec3 v=uWay*(1.+.10*aWay.y)+aWay.xyz*vec3(.5,.4,.5),p=uAt+v*g-vec3(0.,4.9*g*g,0.);vQ=position.xy;
+vA=step(0.,t)*(1.-smoothstep(uLong-.02,uLong+.05,t));v.y-=9.8*g;vec4 w=viewMatrix*vec4(p,1.);vec3 q=(viewMatrix*vec4(v,0.)).xyz;
+vec2 d=normalize(q.xy+vec2(1e-4)),n=vec2(-d.y,d.x);float s=mix(.014,.05,aWay.w*aWay.w)*(1.+g*.5);w.xy+=n*position.x*s+d*position.y*s*(1.5+.35*length(q.xy));gl_Position=projectionMatrix*w;}`;
+export class Flung {
+  constructor(stage, tint = [1, 1, 1]) {
+    const P = [],
+      A = [],
+      I = [];
+    for (let i = 0; i < 150; i++) {
+      const way = [1, 2, 3, 4].map(k => (k < 4 ? 2 * hash(i, k, 1953) - 1 : hash(i, k, 1953)));
+      for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        P.push(x, y, 0);
+        A.push(...way);
+      }
+      I.push(...[0, 1, 2, 0, 2, 3].map(k => k + i * 4));
+    } // prettier-ignore
+    const g = new THREE.BufferGeometry(),
+      V = () => ({ value: new THREE.Vector3() });
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('aWay', new THREE.Float32BufferAttribute(A, 4));
+    g.setIndex(I);
+    this.u = { uAt: V(), uWay: V(), uAge: { value: 9 }, uLong: { value: 1 }, uTint: { value: new THREE.Vector3(...tint) } }; // prettier-ignore
+    this.p = [0, 0, 0];
+    this.mesh = new THREE.Mesh(
+      g,
+      stage.mat(FLY, DROPF, this.u, { transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    Object.assign(this.mesh, { frustumCulled: false, renderOrder: 11, visible: false });
+    stage.scene.add(this.mesh);
+    stage.before.push(() =>
+      this.u.uAt.value.set(this.p[0] - stage.eye.x, this.p[1] - stage.eye.y, this.p[2] - stage.eye.z),
+    );
+  }
+  at(from, to) {
+    const up = 1.2, // it leaves a little upwards
+      T = (up + Math.sqrt(up * up + 19.6 * Math.max(0.1, from[1] - to[1]))) / 9.8;
+    this.p = from;
+    this.u.uWay.value.set((to[0] - from[0]) / T, up, (to[2] - from[2]) / T);
+    this.u.uAge.value = 0;
+    this.u.uLong.value = T;
+    this.mesh.visible = true;
+    return T;
+  }
+  update(dt) {
+    if (this.mesh.visible && (this.u.uAge.value += dt) > this.u.uLong.value + 0.3) this.mesh.visible = false;
   }
 }

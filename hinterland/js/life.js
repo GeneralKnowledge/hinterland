@@ -116,7 +116,7 @@ export class Life {
       g.st.life = K.begin(g);
       const { now } = this;
       g.visit(now.start(), { unseen: true });
-      now.update(0, { day: g.date(), rain: 0, playing: false, rate: 1 });
+      now.update?.(0, { day: g.date(), rain: 0, playing: false, rate: 1 });
       g.visit(now.start(), { again: true }); // the house stands now, so its door can be found
       this.#page(now.name, [
         ...now.opening().map(text => ({ text })),

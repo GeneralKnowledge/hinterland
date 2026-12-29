@@ -6,6 +6,7 @@ import { hash } from 'base/random.js';
 const { hypot, floor, min } = Math,
   PRICE = 6, // coin, for a look at what lies there
   WAGE = 1.5, // a day
+  many = (n, what) => (n === 1 ? `one ${what}` : `${n} ${what}s`),
   cap = s => s[0].toUpperCase() + s.slice(1);
 
 // What a letter says, or what it said before: says: l.wrote. name(id): what a place is called.
@@ -19,6 +20,20 @@ export function spoken(l, name, trade, says = l.says) {
         : says.n < 10
           ? `“We are a little short of bread. It can wait. ${name(l.from)}.”`
           : `“There is no bread here. We have asked everybody else first. ${name(l.from)}.”`;
+    case 'count':
+      return '“Go into the barn, count what is there, and write to me. What is there, not what there ought to be.”';
+    case 'counted':
+      return says.n < 5
+        ? `“You asked what is in the barn. ${says.n ? `${cap(many(says.n, 'sack'))}, and the mice have been told to go.` : 'The floor. We have swept it, and counted that too.'} ${name(l.from)}.”`
+        : `“There are ${says.n} sacks in the barn. ${says.n > 20 ? 'We are not hungry, thank you.' : 'It will do, if nobody comes to stay.'} ${name(l.from)}.”`;
+    case 'own':
+      return {
+        love: `“${says.to}. I have learned to write so that I could write this, and now I have used all the paper on saying so. Come before the winter. ${says.by}.”`,
+        over: `“${says.to}. Do not wait for me at the fair. I should have said it when I was there. You can keep the jug. ${says.by}.”`,
+        owes: `“${says.to}. I know what I owe you, and to the day. I have not got it. I walk round by the back so that I need not think of you. ${says.by}.”`,
+        sorry: `“${says.to}. It was I who said it, and not my cousin. I have been sorry about it since the spring. ${says.by}.”`,
+        well: `“${says.to}. We are well. The roof is not. The dog had six and we have kept the ugly one. Write how you are. ${says.by}.”`,
+      }[says.what];
     case 'answer':
       return says.n > 0 ? '“A cart is coming to you with bread. Tell them to hold on.”' : '“There is nothing here that we can send. I am sorry to write it.”'; // prettier-ignore
     case 'watch':
@@ -45,13 +60,15 @@ export function spoken(l, name, trade, says = l.says) {
 }
 // How it could be made to say something else: [[what one would write, the new words]].
 const OTHER = {
+  counted: [['That there is nothing left', { n: 0 }], ['That the barn is full', { n: 44 }]], // prettier-ignore
+  own: [['That they are loved', { what: 'love' }], ['That it is over', { what: 'over' }], ['That everybody is well', { what: 'well' }]], // prettier-ignore
   ask: [['That they are starving', { n: 28 }], ['That it can wait', { n: 6 }]], // prettier-ignore
   answer: [['That a cart is coming', { n: 14 }], ['That nothing is coming', { n: 0 }]], // prettier-ignore
   greeting: [['Something friendly', { tone: 0.9 }], ['Something they will not forgive', { tone: -1 }]], // prettier-ignore
   answered: [['Something friendly', { tone: 0.9 }], ['Something they will not forgive', { tone: -1 }]], // prettier-ignore
   thieves: [['That the road is quiet', { safe: true }]],
 };
-const ABOUT = { ask: 'a town', answer: 'bread', watch: 'soldiers', thieves: 'thieves', greeting: 'the other seat', answered: 'the other seat', peace: 'the war' }; // prettier-ignore
+const ABOUT = { count: 'a barn', counted: 'a barn', own: 'nothing that is your business', ask: 'a town', answer: 'bread', watch: 'soldiers', thieves: 'thieves', greeting: 'the other seat', answered: 'the other seat', peace: 'the war' }; // prettier-ignore
 
 export class Letters {
   constructor(g) {
@@ -203,7 +220,10 @@ export class Letters {
       text.push(
         `${out.join(' and ')} ${out.length > 1 ? 'are' : 'is'} still out. You catch yourself looking at the sky.`,
       );
-    for (const l of s.desk)
+    const sealed = s.desk.filter(l => l.sealed);
+    if (sealed.length)
+      text.push(`${sealed.length > 1 ? 'Shut and ready, until their birds are back' : 'Shut and ready, until its bird is back'}: ${sealed.map(l => `for ${this.name(l.to)}`).join(', ')}.`); // prettier-ignore
+    for (const l of s.desk.filter(l => !l.sealed))
       replies.push([
         `${l.in ? 'Come in' : 'To go out'}: ${l.in ? `from ${this.name(l.from)}` : `to ${this.name(l.to)}`}${l.read ? `, about ${ABOUT[l.kind]}` : ''}`,
         () => ((this.on = l), this.#letter(P, l).text),
@@ -233,7 +253,7 @@ export class Letters {
     const { s } = P,
       place = l.in ? this.name(l.from) : this.name(l.to),
       text = [
-        l.in ? `It came in from ${place}, on a leg no thicker than a straw. It is for the seat.` : `It is for ${place}, and has come down from the seat, shut.`, // prettier-ignore
+        l.in ? `It came in from ${place}, on a leg no thicker than a straw. It is for the seat.` : `${l.kind === 'own' ? `Somebody has put it on the sill, with a coin on top. It is for somebody in ${place}.` : `It is for ${place}, and has come down from the seat, shut.`}`, // prettier-ignore
       ],
       replies = [],
       back = said => ((this.on = null), said);
@@ -246,6 +266,7 @@ export class Letters {
       () => {
         const said = l.in ? 'You take it up. It is read by the window, and nobody tells you what is in it.' : 'It is light, and warm, and in a hurry. You open your hands, and it is already over the roofs.'; // prettier-ignore
         P.hand(l, 'sends');
+        if (s.desk.includes(l)) return back('Its bird is still out. You put the letter by the empty cage. It goes when the bird has been back and has eaten.'); // prettier-ignore
         return back(!l.in && l.lost ? said + ' It turns the wrong way at the tower. They do that, sometimes, before they find it.' : said); // prettier-ignore
       },
     ]);

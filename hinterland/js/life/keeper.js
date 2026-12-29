@@ -8,7 +8,10 @@ const people = (trade, side) => trade.set.nodes.filter(n => n.kind === 'town' &&
 // How much is being written about just now, in the one city and in the other.
 function worth(trade, side) {
   const S = trade.s.sides[side],
+    knows = trade.lofts[side].s.birds.filter(b => b.eats).length,
     rival = trade.sides.find(o => o !== side);
+  // in a city that starves the birds have been eaten
+  if (knows < 3) return knows / 10;
   return (
     1 +
     Math.min(2.5, 1.5 * people(trade, side).reduce((v, n) => v + trade.s.nodes[n.id].hunger, 0)) +

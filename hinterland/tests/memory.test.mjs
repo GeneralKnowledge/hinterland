@@ -1,4 +1,4 @@
-// What happened to whom, and what it makes of them (base/memory.js), and the first who live by it: those in the wild (base/bands.js).
+// What happened to whom, and what it makes of them (base/memory.js), and who lives by it: those in the wild (base/bands.js) and the village (lives/marked.js).
 import { wrong, copy } from './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -70,4 +70,56 @@ test('in the wild it comes from what happened there, is saved with the world, an
     }
   }
   assert.ok(broke > 4 && broke < 120, `${broke} in four worlds`);
+});
+
+// ---- the village
+await import('hinterland/js/lands.js');
+const { shire } = await import('weald/js/shire.js'),
+  { Book } = await import('record/book.js'),
+  { check } = await import('record/form.js'),
+  { Lives } = await import('lives/days.js'),
+  { found } = await import('hinterland/js/village/found.js'),
+  { Said } = await import('hinterland/js/village/said.js'),
+  { set } = shire(-1, 1),
+  village = seed => {
+    const o = found({ seed, town: set.places['-1,1:2'], village: set.places['-1,1:3'] }),
+      L = new Lives(new Book(o.world), o.at);
+    L.marked.begin();
+    return L;
+  };
+test('in the village somebody is changed by what was done to them, and their neighbour who only heard of it is not', () => {
+  const L = village(5),
+    [p, q] = L.grown().filter(p => L.age(p) < 60),
+    was = { ...L.temper(p) },
+    other = L.grown().find(x => x !== p && L.home(x) !== L.home(p) && L.feel(x, p) < 0.2),
+    his = L.temper(other).bold;
+  for (let i = 0; i < 3; i++) {
+    L.did('struck', p, { seen: 0 });
+    for (let d = 0; d < 3; d++) L.step();
+  }
+  const [m] = L.marked.marks(p).filter(m => m.about === L.you);
+  assert.ok(m && m.fear > 0.2, 'whoever is struck three times fears the one who did it');
+  assert.ok(L.temper(p).bold < was.bold - 0.05);
+  assert.ok(Math.abs(L.temper(other).bold - his) < 0.05);
+  assert.ok(q);
+});
+test('four years in two villages: it is whole, goes on after saving, some break, and all of it can be told', () => {
+  let broke = 0;
+  for (const seed of [3, 4]) {
+    const L = village(seed),
+      S = new Said(L);
+    for (let i = 0; i < 380; i++) L.step();
+    assert.deepEqual(check(L.b.w), []);
+    assert.equal(wrong(L.rest.marked), null);
+    const c = new Lives(new Book(copy(L.b.w)));
+    for (let i = 0; i < 12; i++) (L.step(), c.step());
+    assert.deepEqual(copy(c.b.w), copy(L.b.w));
+    for (const e of L.b.w.events.filter(e => ['broke', 'satwith'].includes(e.kind))) {
+      broke += e.kind === 'broke';
+      assert.ok(!/undefined|null/.test(S.what(null, e) + S.what(e.to, e)));
+      if (e.kind === 'broke') assert.ok(e.why.every(w => L.b.get(w).day <= e.day));
+    }
+    for (const p of L.grown()) for (const t of S.lines(p)) assert.ok(!/undefined|null/.test(t), t);
+  }
+  assert.ok(broke > 0 && broke < 40, String(broke));
 });

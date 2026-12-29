@@ -2,8 +2,10 @@
 // themselves (lives/days.js, silent) is not said either.
 import { now } from 'record/form.js';
 import { YEAR } from 'lives/days.js';
+import { hash } from 'base/random.js';
 import { FOR, words, asks, odd } from 'base/rites.js';
 import { OMENS } from 'lives/omens.js';
+import { BROKE } from 'lives/marked.js';
 import { CUSTOMS } from 'lives/feasts.js';
 import { wind } from '../asking.js';
 
@@ -81,6 +83,8 @@ export class Said {
       case 'theft': return `${S} stole ${of(e)} from ${O}`;
       case 'tookback': return `${S} took ${of(e)} from ${O} to get even`;
       case 'hungry': return `there was not enough to eat at ${this.name(me, e.who[0]) === 'us' ? 'our house' : this.name(me, e.who[0])}`;
+      case 'broke': return O === 'me' ? 'it was too much for me, and I would rather not say what I did' : `${O1} ${BROKE[e.what] ?? BROKE.wept}`;
+      case 'satwith': return `${S} sat with ${O} when it was too much`;
       case 'refused': return `${S} would not give ${O} any food`;
       case 'helped': return `${S} gave ${O} ${of(e)} when it was needed`;
       case 'lent': return `${S} lent ${O} ${of(e)}${e.more?.back > e.n ? `, and wants ${e.more.back} back` : ''}`;
@@ -443,6 +447,33 @@ export class Said {
     if (f > 0.1) return `Good to see you again.${since}`;
     return t.open > 0.62 ? 'A new face! Stay a moment, nobody tells me anything new.' : t.kind > 0.62 ? 'You have come a long way. Can I help you?' : t.kind < 0.35 ? 'What do you want?' : t.greedy > 0.65 ? 'Are you buying, or only looking?' : 'Good day to you.'; // prettier-ignore
   }
+  // What they carry about with them (lives/marked.js), as far as they would say it to a stranger.
+  heavy(me, most = 2) {
+    const { L, b } = this;
+    if (!L.marked.s || L.age(me) < 9) return [];
+    const { open } = L.temper(me),
+      near = L.feel(me, L.rest.you);
+    const way = (...l) => l[Math.floor(l.length * hash(+me.slice(1), 1, 2082))]; // everybody has their own way of saying it
+    const say = m => {
+      const who = /^p\d/.test(m.about) ? this.name(me, m.about) : null,
+        does = m.strength > 0.6;
+      if (m.feel === 'grief' && who) return does ? way(`I still set a bowl out for ${who}. Then I put it back.`, `I went to ask ${who} something this morning. I was at the door before I remembered.`, `Do not ask me about ${who}. Not today.`) : way(`It is quieter without ${who}.`, `I think of ${who} when it gets dark early.`, `You would have liked ${who}.`); // prettier-ignore
+      if (m.feel === 'grief') return m.about === 'thieves' ? way('It is not what they took. It is that they stood in our house while we slept.', 'I look at everybody’s shoes now, and think: was it you?', 'I sleep in front of the door. My back hurts from it.') : m.about === 'the animals' ? 'I count them twice every evening now.' : null; // prettier-ignore
+      if (m.about === 'illness') return m.fear > 0.15 ? way('Whenever I am hot at night I think it is coming back.', 'If somebody coughs I go and stand outside.', 'I was so ill that I heard them talk about who would get my boots.') : 'I have been as good as dead, and here I stand. One looks at things differently.'; // prettier-ignore
+      if (m.about === 'bread')
+        return 'I put a crust away every evening. I know there is enough. I do it all the same.';
+      if (m.about === 'thieves') return 'I hear every board at night, since they were in the house.';
+      if (m.about === 'the sun' || m.about === 'the moon') return way(`I still look up at ${m.about}, and I am not sure what I am looking for.`, `You did not see ${m.about} that day. I did.`, `I do not like to be out when ${m.about} looks odd. It has looked odd before.`); // prettier-ignore
+      if (m.feel === 'guilt') return near > 0.3 || open > 0.75 ? `I did something to ${m.to ? this.name(me, m.to) : 'somebody'} that I cannot put right by not thinking of it.` : null; // prettier-ignore
+      if (m.feel === 'shame') return near > 0.3 ? 'They all stood there and looked at me. I see it when I close my eyes.' : null; // prettier-ignore
+      if (m.feel === 'pride')
+        return 'They asked me, out of everybody here. I think of that when the days are long.';
+      if (who && m.fear > m.pull && m.fear > 0.15) return `I go the other way round when I see ${who}.`;
+      if (who && b.is(m.about) && m.pull > 0.3 && does && !L.kin.of(me, m.about)) return `Nobody is to say a word against ${who} while I am standing here.`; // prettier-ignore
+      return null;
+    };
+    return L.marked.marks(me).filter(m => m.strength > 0.3 && (open > 0.35 || near > 0.1 || m.strength > 0.7)).map(say).filter(Boolean).slice(0, most); // prettier-ignore
+  }
   // One after the other for somebody who only stands beside them.
   lines(me) {
     const { L, b } = this,
@@ -462,10 +493,13 @@ export class Said {
       );
     const wants = r.wants.map(w => this.want(me, w)).filter(Boolean),
       bad = this.others(me, 2).filter(x => x.v < 0);
+    const low = L.marked.low(me);
+    if (low) return [{ 'kept quiet': '…', shouted: 'Go away! All of you, go away!', stood: 'Not one step nearer.', counted: 'Eleven. Twelve. No. One. Two.', ran: 'Is it gone? Is it gone?' }[low.does] ?? 'Leave me. Please.', ...this.heavy(me, 1)]; // prettier-ignore
     if (r.ill) l.push('I am not well. Do not come too close.');
     const been = L.graves.on && L.graves.yard(b.place(me))?.graves.find(o => o.last?.[0] === me && b.day - o.last[1] < 3); // prettier-ignore
     if (been) l.push(`I was at the grave of ${this.name(me, been.p)}${b.day === been.last[1] ? ' today' : ''}. ${L.temper(me).open > 0.5 ? 'I tell them what has happened. Then I go home.' : 'It is quiet there.'}`); // prettier-ignore
     l.push(...wants.slice(0, 1), ...this.news(me, 1).map(x => x.text));
+    l.push(...this.heavy(me, 1));
     l.push(...bad.slice(0, 1).map(x => `${x.text} ${x.small}`.trim()), ...this.news(me, 3).slice(1).map(x => x.text)); // prettier-ignore
     return l;
   }

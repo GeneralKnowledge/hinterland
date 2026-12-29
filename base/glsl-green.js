@@ -464,7 +464,7 @@ void main(){
   // far things stand in the picture where the mirrored look would find them; what lies outside it is made up as above
   float gl=0.;vec3 seen=vec3(0.);if(uGlass.z>0.){vec3 q=mat3(viewMatrix)*normalize(r);if(q.z<-.05){vec2 e=q.xy/-q.z*uGlass.w*vec2(uGlass.y/uGlass.x,1.);e.x=clamp(e.x,-.995,.995);gl=uGlass.z*(1.-smoothstep(.80,.99,abs(e.y)))*smoothstep(.0,.03,r.y);seen=texture2D(tGlass,e*.5+.5).rgb;}}
   c=mix(c,mir,fr*(1.-gl));
-  c+=uLightCol*s*pow(sat(dot(r,uLight)),mix(900.,140.,sat(rough*1.4)))*3.2*mix(1.,.3,rough);
+  float sg=sat(dot(r,uLight));c+=uLightCol*s*(pow(sg,mix(6000.,140.,sat(rough*1.4)))*3.2*mix(1.,.3,rough)+pow(sg,240.)*.05*(.3+1.4*B.y)); // the sun as itself, and round it what the ripples scatter
   // foam: at the edge, over stones, below a fall
   float f0=A.x*.55+B.x*.45,fo=sat(smoothstep(.20,.0,dep)*(.10+.75*smoothstep(.45,.7,A.y)*sat(vF.z*.6))+vF.w);fo=smoothstep(1.-fo*.92,1.12-fo*.75,f0+.22*fo);
   c=mix(c,vec3(.62,.66,.66)*(uAmbUp*.50+uAmbSide*.15+uLightCol*s*.30*max(uLight.y,.18)),fo*.92);

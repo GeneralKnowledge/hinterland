@@ -57,7 +57,7 @@ export class Shell {
       'beforeend',
       `<div id="fade"></div><div id="hint" role="status"></div><div id="stick"><i></i></div>
 <button class="hud" id="pause">Pause</button><button class="hud" id="rest">Rest</button>
-<main id="title"><h1></h1><p></p><div class="row"><button id="go" disabled>One moment</button><button class="quiet" id="again" hidden>Begin again</button></div><p id="kept" hidden></p><p id="testing" hidden></p></main>
+<main id="title"><h1></h1><p></p><div class="row"><button id="go" disabled>One moment</button><button class="quiet" id="again" hidden>Begin again</button></div><p id="kept" hidden></p><p id="testing" hidden></p><p id="made" hidden></p></main>
 <section id="menu" hidden><h2>Paused</h2><div class="row"><button id="back">Keep going</button><button class="quiet" id="home"></button><button class="quiet" id="test" hidden></button></div><p id="unkept" role="status" hidden></p><p id="keys"></p><div id="extras"></div>
 <label for="vol">Sound<input type="range" id="vol" min="0" max="1" step="0.01"></label><label for="look">Look speed<input type="range" id="look" min="0.3" max="2.5" step="0.05"></label>
 <p id="report"></p></section>`,
@@ -66,6 +66,18 @@ export class Shell {
     for (const e of $('still')?.querySelectorAll('h1,p') ?? []) e.remove(); // the title says it from here on
     if ($('still')) $('fade').style.opacity = 0;
     $('title').querySelector('p').textContent = line;
+    // A telephone may show an old copy of a page: the title says when this one was made (tools/pack.mjs).
+    const made = new Date(document.querySelector('meta[name=made]')?.content ?? NaN);
+    if (+made) {
+      this.made = made.toLocaleString('en-GB', {
+        day: 'numeric',
+        month: 'long',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      $('made').textContent = `Version of ${this.made}`;
+      $('made').hidden = false;
+    }
     if (test) {
       const b = $('test'),
         c = b.cloneNode();
@@ -448,6 +460,7 @@ export class Shell {
     for (const f of this.marks) f();
     $('report').textContent = [
       this.report?.(),
+      this.made && `Version of ${this.made}`,
       document.querySelector('meta[name=base]') &&
         'Template ' + document.querySelector('meta[name=base]').content,
     ]

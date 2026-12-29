@@ -47,8 +47,9 @@ float street(vec2 w,float d,float inside,float bare,float trod,float grand,float
   float row=floor(q.y/deep),a=q.x/((1.05+.5*hash12(vec2(row,3.)))*mix(1.,1.45,cut))+hash12(vec2(row,7.)),h=hash12(vec2(row,floor(a))),h2=fract(h*57.3);
   vec2 uv=vec2(fract(a),fract(q.y/deep)),e=min(uv,1.-uv)*vec2(mix(1.3,1.9,cut),deep),k=1.-smoothstep(vec2(0.),vec2(.085+.05*h2)*mix(1.,.45,cut),e);
   // over: here and there earth has been carried on to the edge even of a good street
+  // dot1: a joint finer than a dot of the screen fades, or it would be a row of black dots
   // how high the stone stands, with its corners worn off, and how high the dirt lies: nowhere where somebody sweeps every morning
-  float worn=.05,gap=(.012+.014*h2)*mix(1.,.55,cut)+min(d*.0012,.02),edge=worn-length(max(worn-e,0.)),stands=smoothstep(gap*.4,gap+mix(.03,.012,cut),edge);
+  float worn=.05,gap=(.012+.014*h2)*mix(1.,.55,cut)+min(d*.0012,.02),edge=worn-length(max(worn-e,0.)),dot1=length(fwidth(q))*.5,stands=smoothstep(gap*.4-dot1,min(gap+mix(.03,.012,cut)+dot1,.05),edge);
   float swept=smoothstep(.15,.75,grand),over=smoothstep(.40,.72,texture2D(tN,w/11.).y*.6+b.z*.4),lies=(smoothstep(.47,.70,texture2D(tN,w/16.).x*.6+b.y*.4)*1.5+.25*(f.x-.5)-.18*(h-.5))*(1.-swept)+.10+.9*(1.-smoothstep(.0,mix(1.1,.05+.75*over*over,swept),edge0+.12*(f.x-.5)));
   float on=mix(smoothstep(.75,.30,lies),smoothstep(-.10,.10,stands-lies),near)*smoothstep(-.05,.25,edge0);
   vec3 stone=mix(mix(vec3(.225,.205,.180),vec3(.345,.310,.260),h)*mix(vec3(1.),vec3(.88,.96,1.08),h2*.6)*(.66+.68*f.x)*(.72+.56*b.x),mix(vec3(.292,.274,.244),vec3(.402,.374,.326),h)*(.82+.36*f.x)*(.90+.20*b.x),cut);

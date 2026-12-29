@@ -402,6 +402,10 @@ body:not(.play) .hud,
 #testing {
   opacity: 0.85;
 }
+#made {
+  opacity: 0.6;
+  font-size: 14px;
+}
 .offer {
   right: 18px;
   min-height: 56px;

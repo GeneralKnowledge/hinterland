@@ -98,7 +98,11 @@ export function pack(game, out) {
       .replace(new RegExp(`(\\.\\./)+(${others(game).join('|')})/`, 'g'), './$2/');
   fs.writeFileSync(
     i,
-    s.replace('</head>', () => `<meta name="base" content="${baseStamp()}">\n</head>`),
+    s.replace(
+      '</head>',
+      () =>
+        `<meta name="base" content="${baseStamp()}">\n<meta name="made" content="${new Date().toISOString()}">\n</head>`,
+    ),
   );
   join(out, others(game));
   return fs

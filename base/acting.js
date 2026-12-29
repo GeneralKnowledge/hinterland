@@ -55,7 +55,7 @@ const times = (a, b) => [
     return turned(X, Y, cross(X, Y));
   };
 
-export { times, rot, from };
+export { times, rot, from, bent };
 
 // ---- keys to tracks: one for each thing that is named, with how fast it goes through every key
 const TURNS = { hips: 1, turn: 1, bend: 1, head: 1, shaft: 1 },
@@ -525,7 +525,8 @@ export function pose(name, t, a, how = {}) {
       }
     }
     if (!low) to[1] = max(0.045, to[1]);
-    const pole = A.now?.narrow ? add(add(front, up, -0.5), right, -0.15 * x) : hinges(sub(to, S), right, up, front, x, HAND), // prettier-ignore
+    const E = A.now?.elbows?.[side], // which way the elbow points, where whoever moves them says so: [right, up, forwards] of the chest
+      pole = E ? add(add(right.map(v => v * E[0]), up, E[1]), front, E[2]) : A.now?.narrow ? add(add(front, up, -0.5), right, -0.15 * x) : hinges(sub(to, S), right, up, front, x, HAND), // prettier-ignore
       [elbow, wrist] = limb(
         S,
         to,
@@ -670,9 +671,28 @@ export class Player {
   get full() {
     return this.w > 0.3 && !!this.now && !acts(this.now.name).only;
   }
+  // The same for somebody who comes to it from something else, and goes on to something else: from the pose they are in, and out again (boxing.js).
+  #eases(moves, a, p, dt) {
+    if (!this.now?.eases) {
+      this.kept =
+        this.now && this.last && this.w > 0.05 ? Float64Array.from(this.last) : Float64Array.from(a);
+      this.age = 0;
+    }
+    this.age += dt;
+    this.now = { name: null, eases: true, yaw: p.yaw ?? 0 };
+    this.w = 1;
+    const m = (this.m ??= new Float64Array(a.length));
+    if (this.kept && this.age < 0.35) {
+      m.set(this.kept);
+      moves.mix(m, p.plays.made, smooth(this.age / 0.35));
+      a.set(m);
+    } else a.set(p.plays.made);
+    (this.last ??= new Float64Array(a.length)).set(a);
+  }
   bend(moves, a, p, dt, time, v = 0) {
     if (p.plays?.made) {
       // worked out beforehand: staging.js. Whatever they do next goes on from there
+      if (p.plays.eases) return this.#eases(moves, a, p, dt);
       a.set(p.plays.made);
       (this.last ??= new Float64Array(a.length)).set(a);
       this.now = { name: null, yaw: p.yaw ?? 0 };
@@ -708,6 +728,13 @@ export class Player {
     if (want) this.now = want;
     this.yaw = p.yaw;
     if (!this.now) return;
+    if (this.now.eases) {
+      // out of it, into whatever else they do
+      if ((this.w -= dt / 0.35) <= 0) return this.stops();
+      (this.m ??= new Float64Array(a.length)).set(this.last);
+      moves.mix(a, spun(this.m, this.now.yaw - (p.yaw ?? 0)), smooth(this.w));
+      return;
+    }
     if (this.now.name === null) return void (this.now = this.last = null); // nothing in particular: straight on
     const A = acts(this.now.name);
     this.age += dt;

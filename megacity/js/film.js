@@ -64,6 +64,9 @@ export function moments(past) {
     15,
     'One town wants one great church. Nobody who lays its first stone will see its roof',
   );
+  // the best loved of those who ruled the one city: their funeral is shown in the streets (main.js)
+  const dead = tale.filter(e => e.kind === 'king' && past.union !== null && e.year > past.union + 6 && e.town === past.ruler && !/driven out/.test(e.text)).sort((a, b) => past.kings[b.town][b.k].just - past.kings[a.town][a.k].just)[0]; // prettier-ignore
+  at(dead, dead?.year + 1, 110, 4);
   const g = first('wall', e => e.town === 2 || /both/.test(e.text)),
     end = g && first('walled', e => e.year > g.year);
   if (end) (at({ ...g, at: [0, 40] }, end.year, 900, 11), at({ ...end, at: [0, 40] }, end.year + 2, 980, 4));

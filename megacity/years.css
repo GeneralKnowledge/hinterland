@@ -126,8 +126,8 @@ body.flying #rest {
 
 /* a film: the picture alone, with the year and a line of words below */
 body.film #years,
-body.film #pause,
-body.film #stick {
+body.film:not(.along) #pause,
+body.film:not(.along) #stick {
   display: none !important;
 }
 #reel {
@@ -182,4 +182,36 @@ body:not(.play) #reel {
 body.walking.held #years .row,
 body.walking #years .row button:nth-child(n + 3) {
   display: none;
+}
+
+/* a funeral: black until the houses stand, and between beginning and end; on foot the words stay, above what the thumbs need */
+#dark {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  color: #f3e9d4;
+  background: #0b0a09;
+  font: 600 34px/1.2 var(--display, Georgia, serif);
+  text-align: center;
+  pointer-events: none;
+}
+#dark[hidden],
+body:not(.play) #dark {
+  display: none;
+}
+body.along #reel {
+  inset: 0 0 auto;
+  padding: calc(10px + env(safe-area-inset-top)) 90px 40px 16px;
+  background: linear-gradient(#0009, transparent);
+  pointer-events: none;
+}
+body.along #reel .told {
+  min-height: 0;
+}
+body.along #reel .row {
+  justify-content: flex-start;
+  pointer-events: auto;
 }

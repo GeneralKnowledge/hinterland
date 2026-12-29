@@ -2,8 +2,9 @@
 // The streets of that year decide it, not a drawing: the bearers go where four can walk beside each other, through gates and over bridges, round every house.
 import { alive } from './past.js';
 import { within } from './edge.js';
+import { build } from './yards.js';
 
-const { hypot, min, max, floor, ceil } = Math,
+const { hypot, min, max, floor, ceil, abs, sin, cos } = Math,
   STEP = 1.5, // metres of a square of the grid
   ROUND = 90, // how far round the places the search may go
   COST = { road: 1, street: 1.05, lane: 1.5, alley: 3.2 };
@@ -15,7 +16,7 @@ export function rites(past) {
       e => e.kind === 'martyr' || e.kind === 'mourning' || (e.kind === 'king' && !/driven out/.test(e.text)),
     )
     .map(e => ({
-      year: e.year,
+      year: e.kind === 'martyr' ? e.year - 1 : e.year, // before the hall was burnt
       kind: e.kind,
       town: e.town,
       e,
@@ -75,10 +76,57 @@ class Squares {
     for (const p of past.places)
       if (alive(p, year) && p.kind !== 'market' && p.kind !== 'well') shut(p.ground, p.mid, p.R + 6);
     for (const p of past.places) if (alive(p, year) && p.kind === 'market') this.box(p.mid, p.R, k => p.out && a[k] > 0 && within(p.out, ...this.spot(k)) && (a[k] = 1)); // prettier-ignore
+    // what stands on a market: the cross, and the stalls
+    for (const p of past.places) {
+      if (p.kind !== 'market' || !alive(p, year) || p.x < x0 - 30 || p.z < z0 - 30 || p.x > x1 + 30 || p.z > z1 + 30) continue; // prettier-ignore
+      for (const q of build({ ...p, year }, past).parts) {
+        const [c, s] = [cos(p.yaw), sin(p.yaw)],
+          X = p.x + q.x * c + q.z * s,
+          Z = p.z - q.x * s + q.z * c,
+          [C, S] = [cos(p.yaw + q.yaw), sin(p.yaw + q.yaw)];
+        for (const h of q.b.solids) {
+          if (h.lo[1] > 1.9) continue;
+          const u = (h.lo[0] + h.hi[0]) / 2,
+            v = (h.lo[2] + h.hi[2]) / 2,
+            [du, dv] = [(h.hi[0] - h.lo[0]) / 2 + 0.45, (h.hi[2] - h.lo[2]) / 2 + 0.45];
+          this.box([X + u * C + v * S, Z - u * S + v * C], hypot(du, dv), k => {
+            const [x, z] = this.spot(k),
+              [dx, dz] = [x - X, z - Z];
+            if (abs(dx * C - dz * S - u) < du && abs(dx * S + dz * C - v) < dv) a[k] = 0;
+          });
+        }
+      }
+    }
     // squares beside something are dearer, so that they walk in the middle of the street
     const b = a.slice();
     for (let k = W; k < a.length - W; k++)
       if (b[k] > 0 && (!b[k - 1] || !b[k + 1] || !b[k - W] || !b[k + W])) a[k] += 1.6;
+  }
+  // Metres free to either side of somebody who goes in that direction, up to most.
+  wide(x, z, fx, fz, most) {
+    let v = 0.8;
+    while (v < most && [-v, v].every(q => this.a[this.at(x - fz * q, z + fx * q)] > 0)) v += 0.4;
+    return v - 0.2;
+  }
+  // Where on a place there is most room, not far from its middle: [x, z].
+  roomiest(p, most) {
+    let best = null;
+    this.box(p.mid, p.R, k => {
+      const [x, z] = this.spot(k);
+      if (!this.a[k] || !within(p.out, x, z)) return;
+      let d = most;
+      this.box(
+        [x, z],
+        most,
+        q => !this.a[q] && (d = min(d, hypot(this.spot(q)[0] - x, this.spot(q)[1] - z))),
+      );
+      const v = d - 0.06 * hypot(x - p.mid[0], z - p.mid[1]);
+      if (!best || v > best.v) best = { v, k };
+    });
+    return best && best.k;
+  }
+  open(x, z) {
+    return this.a[this.at(x, z)] > 0;
   }
   spot(k) {
     return [this.x0 + ((k % this.W) + 0.5) * STEP, this.z0 + (floor(k / this.W) + 0.5) * STEP];
@@ -167,6 +215,19 @@ class Squares {
     }
     return null;
   }
+  // A way as people walk it, from one point to another; both may be a step beside free ground.
+  between(a, b) {
+    const f = ([x, z]) => {
+        const l = [];
+        for (const r of [2, 5, 9]) {
+          this.box([x, z], r, k => this.a[k] > 0 && l.push(k));
+          if (l.length) break;
+        }
+        return l.sort((p, q) => hypot(this.spot(p)[0] - x, this.spot(p)[1] - z) - hypot(this.spot(q)[0] - x, this.spot(q)[1] - z)).slice(0, 1); // prettier-ignore
+      },
+      l = this.way(f(a), f(b));
+    return l && l.length > 1 ? eased(this, l) : null;
+  }
   // The free squares round a place, from which one can be carried away.
   beside(p) {
     const l = [];
@@ -231,8 +292,8 @@ export function carried(past, rite) {
         max(...X) + more,
         max(...Z) + more,
       ]),
-      mid = [sq.at(...over.mid)].filter(k => sq.a[k] > 0),
-      centre = mid.length ? mid : sq.beside(over).slice(0, 1),
+      best = over.out && sq.roomiest(over, rite.kind === 'martyr' ? 6 : 4.5),
+      centre = best ? [best] : sq.beside(over).slice(0, 1),
       a = sq.way(sq.beside(from), centre);
     if (!a) continue;
     const b = to && sq.way(centre, sq.beside(to)),
@@ -240,9 +301,9 @@ export function carried(past, rite) {
       two = b && eased(sq, b),
       len = l => l.reduce((s, p, i) => s + (i ? hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0), 0),
       halt = len(one);
-    if (rite.kind === 'martyr') return { pts: one, halt, long: halt, then: two, from, over, to };
+    if (rite.kind === 'martyr') return { pts: one, halt, long: halt, then: two, from, over, to, sq };
     const pts = two ? [...one, ...two.slice(1)] : one;
-    return { pts, halt, long: len(pts), then: null, from, over, to };
+    return { pts, halt, long: len(pts), then: null, from, over, to, sq };
   }
   return null;
 }

@@ -5,6 +5,8 @@ import { padNow } from 'base/pad.js';
 import { TRADES, RANKS } from './trades.js';
 import { alive } from './past.js';
 import { ANGLES } from './film.js';
+import { rites } from './rites.js';
+import { named } from './burial.js';
 
 const { hypot, atan2, max, min, floor, exp, cos, sin, PI } = Math,
   $ = (tag, o = {}, ...kids) => {
@@ -57,8 +59,10 @@ export class Years {
     this.when = $('output');
     this.stay = $('button', { className: 'quiet', textContent: 'Hold', onclick: () => this.hold() });
     this.reel = $('section', { id: 'reel', hidden: true }, $('div', { className: 'told' }, this.when, this.words),
-      $('div', { className: 'row' }, this.stay, $('button', { className: 'quiet', textContent: 'Another angle', onclick: () => this.open('films') }), $('button', { className: 'quiet', textContent: 'Stop', onclick: () => this.cut() }))); // prettier-ignore
-    document.body.append(this.el, this.reel);
+      $('div', { className: 'row' }, this.stay, (this.other = $('button', { className: 'quiet', onclick: () => (this.rite ? this.along() : this.open('films')) })), $('button', { className: 'quiet', textContent: 'Stop', onclick: () => this.cut() }))); // prettier-ignore
+    this.night = $('div', { id: 'dark', hidden: true });
+    this.rites = rites(past).filter(r => past.places.some(p => p.kind === 'market' && alive(p, r.year) && p.town === r.town)); // prettier-ignore
+    document.body.append(this.night, this.el, this.reel);
     this.reel.addEventListener('pointerdown', e => e.stopPropagation());
     for (const n of ['pointerdown', 'touchstart', 'wheel']) this.el.addEventListener(n, e => e.stopPropagation(), { passive: true }); // prettier-ignore
     this.line.oninput = () => {
@@ -79,6 +83,9 @@ export class Years {
           ...Object.entries(ANGLES).map(([k, [name]]) => ({
             act: [name, () => (this.shell.play(), this.roll(k))],
           })),
+          { head: 'Funerals' },
+          { text: 'In the streets of their year, with those who came. One can watch, or walk along.' },
+          ...this.best().map(r => ({ act: [`Year ${r.e.year}: ${named(r)}`, () => this.#sees(r)] })),
         ],
       }),
       tale: new Leaf({
@@ -87,7 +94,7 @@ export class Years {
         lines: () =>
           past.tale
             .filter(e => (LOUD[e.kind] ?? 2) > 2 || e.kind === 'trade' || e.kind === 'church')
-            .flatMap(e => [{ act: [`Year ${e.year}`, () => this.#to(e.year + (e.kind === 'siege' || e.kind === 'fire' ? 0 : 1), e.at)], quiet: true }, { text: e.text }]), // prettier-ignore
+            .flatMap(e => [{ act: [`Year ${e.year}`, () => this.#to(e.year + (e.kind === 'siege' || e.kind === 'fire' ? 0 : 1), e.at)], quiet: true }, { text: e.text }, ...this.rites.filter(r => r.e === e).map(r => ({ act: ['See the funeral', () => this.#sees(r)] }))]), // prettier-ignore
       }),
       trades: new Leaf({
         title: () => `The same trade in year ${floor(this.st.year)}`,
@@ -122,6 +129,39 @@ export class Years {
     };
     this.#fingers();
   }
+  #sees(r) {
+    this.shell.play();
+    this.bury(r);
+  }
+  // The few that one should have seen: whoever was murdered, a queen who fed people, a child, the best loved of those who ruled, and the last.
+  best() {
+    const l = this.rites,
+      kings = l.filter(r => r.king && r.year > 140);
+    return [
+      l.find(r => r.kind === 'martyr'),
+      ...l.filter(r => r.e.riot),
+      l.find(r => r.kind === 'mourning' && !r.e.fed && r.year > 150),
+      [...kings].sort((a, b) => b.king.just - a.king.just)[0],
+      kings.at(-1),
+    ]
+      .filter((r, i, a) => r && a.indexOf(r) === i)
+      .sort((a, b) => a.year - b.year);
+  }
+  burying(b) {
+    this.rite = b;
+    this.rolling(b);
+    this.other.textContent = b ? (b.films ? 'Walk along' : 'Watch it') : 'Another angle';
+    this.stay.hidden = !!b && !b.films;
+    document.body.classList.toggle('along', !!b && !b.films);
+    if (!b) this.night.hidden = true;
+  }
+  // How dark the picture is, 0..1, and before it begins whose day it is.
+  dark(k, b) {
+    this.night.hidden = k < 0.01;
+    this.night.style.opacity = k;
+    const s = b.ready || !b.films ? '' : `${named(b.r)}, year ${b.r.e.year}`;
+    if (this.night.textContent !== s) this.night.textContent = s;
+  }
   open(n) {
     this.play(false);
     this.shell.aside(this.pages[n]);
@@ -147,6 +187,8 @@ export class Years {
   rolling(on) {
     this.rollingNow = !!on;
     this.held = false;
+    this.other.textContent = 'Another angle';
+    this.stay.hidden = false;
     this.stay.textContent = 'Hold';
     this.play(false);
     this.reel.hidden = !on;
@@ -158,7 +200,7 @@ export class Years {
     this.stay.textContent = this.held ? 'Go on' : 'Hold';
   }
   caption(w, left) {
-    const y = `Year ${floor(this.st.year)}`,
+    const y = `Year ${this.rite?.r.e.year ?? floor(this.st.year)}`,
       s = w ? w[2].replace(/^Year \d+\. /, '') : '';
     if (this.when.textContent !== y) this.when.textContent = y;
     if (this.words.textContent !== s) this.words.textContent = s;

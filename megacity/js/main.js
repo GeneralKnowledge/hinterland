@@ -21,6 +21,8 @@ import { Places } from './places.js';
 import { Trees } from './trees.js';
 import { Years } from './years.js';
 import { Film } from './film.js';
+import { Moves } from 'base/moves.js';
+import { Burial } from './burial.js';
 
 const { max, min, hypot, sin, cos, floor, round, abs, exp } = Math,
   EYE = 1.68,
@@ -73,6 +75,7 @@ const st = {
   sound = new Sound(),
   body = new Walker(st),
   homes = new Homes(stage, { homes: [], road: () => 99, sample, daub: 0xa8987c, smoke: 0 });
+stage.moves ??= new Moves();
 // it begins high up, where the nearer shadows are never drawn; the graphics card wants to know of them all the same
 for (const c of stage.casc) stage.renderer.initRenderTarget(c.rt);
 homes.U.uOld.value.set(0xa1998a);
@@ -193,9 +196,10 @@ function rise() {
 function mode() {
   document.body.classList.toggle('walking', !st.air);
   document.body.classList.toggle('flying', st.air);
-  shell.hands.grab = !st.air;
-  shell.hands.on = shell.playing && !st.air;
-  if (shell.playing) st.air ? document.exitPointerLock?.() : shell.hands.hold();
+  const looks = st.air || rite?.films;
+  shell.hands.grab = !looks;
+  shell.hands.on = shell.playing && !looks;
+  if (shell.playing) looks ? document.exitPointerLock?.() : document.pointerLockElement || shell.hands.hold();
   page.mode();
 }
 function place() {
@@ -225,6 +229,7 @@ function place() {
 // ------------------------------------------------------------------ the film
 let reel = null;
 function roll(angle) {
+  unbury();
   if (!st.air) rise();
   // held upright there is less room at the sides, so the camera stands further back
   const wide = innerWidth < innerHeight ? 1.45 : 1;
@@ -243,12 +248,121 @@ function cut() {
 }
 function frame(dt) {
   if (!page.held) reel.t += dt;
+  const w = reel.film.words(reel.t);
+  if (
+    reel.film.angle === 'film' &&
+    ['king', 'martyr'].includes(w?.[3]?.kind) &&
+    !(reel.seen ??= new Set()).has(w[3]) &&
+    reel.t > w[0] + 2.6
+  ) {
+    // prettier-ignore
+    reel.seen.add(w[3]);
+    return bury(
+      page.rites.find(r => r.e === w[3].e),
+      reel,
+    );
+  }
   const { film, t } = reel,
     { year, ...cam } = film.look(t);
   Object.assign(st, cam);
   show(year);
   page.caption(film.words(t), film.seconds - t);
   if (t > film.seconds) cut();
+}
+// ------------------------------------------------------------------ a funeral, in the streets
+// Filmed, shot by shot, or for whoever would rather walk beside it. The year stands still meanwhile.
+let rite = null;
+function bury(r, within = null) {
+  if (!within) cut();
+  unbury();
+  reel = null;
+  const was = { ...st };
+  show(r.year, true);
+  const b = new Burial({ stage, past, homes, touch: TOUCH, brief: !!within }, r);
+  rite = { b, r, was, s: 0, t: 0, black: 1, ready: 0, films: true, within };
+  walk(...b.middle);
+  st.T = r.kind === 'martyr' ? 0.53 : 0.2 + 0.12 * ((r.year * 0.618) % 1);
+  mode();
+  page.burying(rite);
+}
+function unbury(stay = false) {
+  if (!rite) return;
+  rite.b.end();
+  const { was, r, within } = rite;
+  rite = null;
+  page.burying(null);
+  if (within && stay) {
+    // back into the film, after what has been seen
+    st.T = was.T;
+    rise();
+    near.rest(true);
+    reel = within;
+    const { say } = reel.film;
+    reel.t = max(reel.t, ...say.filter(w => w[3]?.e?.year === r.e.year).map(w => w[1] - 1));
+    return page.rolling(reel);
+  }
+  if (within) Object.assign(was, within.was);
+  model.slow = 1.25;
+  if (st.air) return;
+  st.T = was.T;
+  rise();
+  show(r.e.year);
+}
+// From the film to the street, and back.
+function along() {
+  if (!rite) return;
+  rite.films = !rite.films;
+  if (!rite.films) {
+    const q = rite.b.film(rite.s),
+      o = rite.b.f.body(q?.t ?? rite.t);
+    walk(o.x + 5, o.z + 5, [o.x, o.z]);
+    rite.t = q?.t ?? rite.t;
+  } else {
+    // to the shot that comes next
+    let s = 0;
+    for (const q of rite.b.shots) {
+      if (q.to > rite.t) break;
+      s += q.to - q.from;
+    }
+    rite.s = s;
+    mode();
+  }
+  page.burying(rite);
+}
+function mourn(dt) {
+  const { b, films } = rite;
+  b.films = films;
+  if (films) {
+    const at = b.film(rite.s);
+    if (!at) return void unbury(true);
+    // the houses round about first, behind a dark picture
+    if (!rite.ready) {
+      Object.assign(eye, b.eye(at.t, at.q));
+      const t = performance.now();
+      while (near.tend(20) && performance.now() - t < 24);
+      walls.tend({ x: eye.x, z: eye.z });
+      rite.wait = (rite.wait ?? 0) + 1;
+      if (!near.tend(1) || rite.wait > 220 || window.BASE_TEST) rite.ready = 1;
+      b.show(at.t, 0);
+      page.dark(1, rite);
+      return;
+    }
+    if (!page.held) rite.s += dt;
+    rite.t = at.t;
+    Object.assign(eye, b.eye(at.t, at.q));
+    // a cut is no turn of the head: what follows the eye is told
+    if (rite.q !== at.q) ((rite.q = at.q), stage.settle(0));
+    b.show(at.t, page.held ? 0 : dt);
+    const left = b.seconds - rite.s;
+    page.dark(max(0, 1 - at.u * (rite.s < 2 ? 0.8 : 99), left < 1.5 ? 1 - left / 1.5 : 0), rite);
+    page.caption([0, 0, at.q.say], 9);
+  } else {
+    rite.t += dt;
+    b.show(rite.t, dt);
+    page.dark(0, rite);
+    page.caption([0, 0, b.told(rite.t)], 9);
+    if (rite.t > b.long) unbury();
+  }
 }
 // ------------------------------------------------------------------ one frame
 const land = { h: (x, z) => past.y(x, z), rock: () => 0 };
@@ -267,7 +381,7 @@ function update(dt) {
   if (page.playing && st.year >= past.years) page.play(false);
   quiet += dt;
   if (settled === null && quiet > 0.35 && !page.playing && !reel) settleYear();
-  if (shell.playing && !st.air) {
+  if (shell.playing && !st.air && !rite?.films) {
     const was = [st.x, st.z];
     shell.hands.poll(dt);
     body.step(dt, shell.hands.want(), { ground: land, around, onStep: ({ side, up, jog }) => sound.step(ask(st.x, st.z, st.year) === 'bare' ? 'stone' : 'sand', 1, { up, jog, side }), still: shell.hands.resting }); // prettier-ignore
@@ -278,8 +392,9 @@ function update(dt) {
       body.vx = body.vz = 0;
     }
   } else if (shell.playing && st.air && !reel) page.fly(dt);
-  if (!page.still && !st.air) st.T += dt / 2400;
+  if (!page.still && !st.air && !rite) st.T += dt / 2400;
   place();
+  if (rite) mourn(shell.playing ? dt : 0);
   if (st.air) stage.rise(max(13, eye.y - past.y(eye.x, eye.z)));
   // from high up the ground is drawn too coarsely for a river bed: the water is lifted out of it
   const up = st.air ? min(5, max(0, stage.lift - 14) * 0.035) : 0;
@@ -289,9 +404,10 @@ function update(dt) {
   stage.light(st.T, dt);
   book.hour(U.uNight.value);
   // what is still to be drawn, a little at a time
-  if (settled !== null && !st.air) near.tend(window.BASE_TEST ? 1e9 : 5) || walls.tend(st);
-  places.tend(st.air ? { x: st.ax, z: st.az, air: true } : st);
-  sound.update({ gust: st.air ? 0.5 : 0.25, storm: 0, inside: 0, slide: 0, hum: 0, high: st.air ? 1 : 0.5 });
+  if (settled !== null && !st.air)
+    near.tend(window.BASE_TEST ? 1e9 : 5) || walls.tend(rite?.films ? eye : st);
+  places.tend(st.air ? { x: st.ax, z: st.az, air: true } : rite?.films ? eye : st);
+  sound.update({ gust: st.air ? 0.53 : 0.25, storm: 0, inside: 0, slide: 0, hum: 0, high: st.air ? 1 : 0.5 });
 }
 const draw = full => stage.draw(0, { full });
 function ready() {
@@ -310,16 +426,16 @@ function ready() {
 }
 
 // ------------------------------------------------------------------ the page
-const page = new Years({ past, st, show, walk, rise, stage, canvas: document.getElementById('view'), roll, cut }), // prettier-ignore
+const page = new Years({ past, st, show, walk, rise, stage, canvas: document.getElementById('view'), roll, cut: () => (rite ? unbury() : cut()), bury, along }), // prettier-ignore
   ten = n => show(st.year + n);
 const shell = new Shell({
   id: 'two-towns-1',
   title: 'Two Towns',
   line: `${past.towns[0].name} and ${past.towns[1].name}, from a few houses beside a ford until they are one city. An experiment beside Hinterland.`,
   touchHow: 'From above: one finger moves, two fingers turn and come closer, a tap on a street walks there. On foot: left thumb walks, right thumb looks. The red line moves the years.', // prettier-ignore
-  keysHow: 'From above: drag to move, wheel to come closer, right button to turn, click a street to walk there. On foot: W A S D and the mouse, Shift to run, Q and E for ten years back or on, V to go up. Escape frees the mouse and pauses.', // prettier-ignore
+  keysHow: 'From above: drag to move, wheel to come closer, right button to turn, click a street to walk there. On foot: W A S D and the mouse, Shift to run, Q and E for ten years back or on, V to go up. At a funeral: V to walk along or to watch, Q to leave it. Escape frees the mouse and pauses.', // prettier-ignore
   padHow:
-    'Left stick moves, right stick looks. LB and RB: ten years back or on. Y: up, or down to the street.',
+    'Left stick moves, right stick looks. LB and RB: ten years back or on. Y: up, or down to the street; at a funeral, walk along or watch, and B leaves it.',
   rest: false,
   fixed: true,
   look: (dx, dy) => {
@@ -329,11 +445,11 @@ const shell = new Shell({
   pad: {
     hurry: [0, 6, 7],
     press: {
-      0: () => reel && page.hold(),
-      1: () => cut(),
-      4: () => reel || ten(-10),
-      5: () => reel || ten(10),
-      3: () => reel || (st.air ? walk() : rise()),
+      0: () => (reel || rite?.films) && page.hold(),
+      1: () => (rite ? unbury() : cut()),
+      4: () => reel || rite || ten(-10),
+      5: () => reel || rite || ten(10),
+      3: () => (rite ? along() : reel || (st.air ? walk() : rise())),
     },
   },
   onPlay: () => {
@@ -363,12 +479,15 @@ addEventListener('keydown', e => {
   if (!shell.playing) return;
   if (reel)
     return void (e.code === 'Space' ? page.hold() : ['KeyV', 'KeyQ', 'KeyE'].includes(e.code) && cut());
+  if (rite)
+    return void (e.code === 'KeyV' ? along() : e.code === 'KeyQ' ? unbury() : e.code === 'Space' && rite.films && page.hold()); // prettier-ignore
   if (e.code === 'KeyQ') ten(-10);
   if (e.code === 'KeyE') ten(10);
   if (e.code === 'KeyV') st.air ? walk() : rise();
 });
 const begin = () => {
   cut();
+  unbury();
   Object.assign(st, {
     air: true,
     ax: 0,
@@ -434,7 +553,7 @@ const bench = new Bench({
     },
   }),
   tester = new Tour({ game: 'megacity', shell, bench, at: () => [st.x, st.z], wrong: () => !st.air && st.y < past.y(st.x, st.z) - 1.2 && 'under the ground' }); // prettier-ignore
-window.game = { tester, bench, st, stage, body, shell, update, draw, ready, past, model, near, walls, places, trees, page, roll, cut, reel: () => reel, frame, show, walk, rise, eye, sample, scenes }; // prettier-ignore
+window.game = { tester, bench, st, stage, body, shell, update, draw, ready, past, model, near, walls, places, trees, page, roll, cut, reel: () => reel, rite: () => rite, bury, unbury, along, frame, show, walk, rise, eye, sample, scenes }; // prettier-ignore
 window.game.set = o => {
   if (o.year !== undefined) show(o.year, true);
   if (o.T !== undefined) st.T = o.T;

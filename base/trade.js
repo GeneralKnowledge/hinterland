@@ -1545,6 +1545,7 @@ export class Trade {
           this.r('places') < 0.03
         ) {
           N.folk = 14;
+          N.burnt = Math.max(0, N.burnt - Math.max(0, 3 - N.houses)); // on the ashes, where there are any
           N.houses = Math.max(3, N.houses);
           N.hunger = 0;
           N.loyal = 0.7;

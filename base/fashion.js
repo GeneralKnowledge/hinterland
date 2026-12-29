@@ -229,7 +229,7 @@ export class Fashion {
       c.chest = tidy(Math.max(0, c.chest - 0.16 * s.pomp));
       // brocade is a hard thing to look at on an empty stomach
       if (court.N.hunger > 0.3) {
-        c.trust = tidy(clamp(c.trust - 0.004 * s.pomp));
+        c.trust = tidy(clamp(c.trust - 0.002 * s.pomp));
         if (s.pomp > 0.5 && !(this.day - s.told < YEAR / 2)) {
           s.told = this.day;
           this.#note('dressed in bread', { by: R.name, name: R.name, w: 1 });

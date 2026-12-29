@@ -21,9 +21,10 @@ const at = (x, z) => (floor(z / FINE) + SIDE / 2) * SIDE + floor(x / FINE) + SID
 export class TownFill {
   // gaps: whether what lies between the houses is wanted too.
   // from: how the same town was filled before it took in a district (district.js): all of that stays as it is, and only the new ground is filled.
-  constructor(plan, { gaps = true, from = null } = {}) {
+  // walls: the old edge as it really stands, as lines, where somebody knows that better than the plan does.
+  constructor(plan, { gaps = true, from = null, walls = null } = {}) {
     this.plan = plan;
-    if (from) return void this.#more(from, plan.districts.at(-1));
+    if (from) return void this.#more(from, plan.districts.at(-1), walls);
     this.what = new Uint16Array(SIDE * SIDE); // what stands on every square
     this.alleys = [];
     this.houses = []; // { x, z, yaw, wide, deep, way, back }
@@ -51,7 +52,7 @@ export class TownFill {
   }
   // Whoever had a hut builds a house on the same spot, as large as the neighbours leave room for. Between those and along the trodden ways others
   // follow, closer than anywhere else in town, since there was never anybody to say how wide a street is.
-  #more(from, D) {
+  #more(from, D, walls) {
     const { plan } = this,
       n = plan.districts.length;
     for (const k of ['alleys', 'houses', 'tops', 'snugs', 'gaps']) this[k] = [...from[k]];
@@ -62,7 +63,7 @@ export class TownFill {
       first = this.houses.length;
     for (const w of D.ways) this.#line(w.pts, HALF[w.kind], WAY);
     const edge = plan.before.line;
-    this.#line([...edge, edge[0]], 3.2, WALL);
+    for (const l of walls ?? [[...edge, edge[0]]]) this.#line(l, 3.2, WALL);
     for (const o of D.open) this.#stand(o.x, o.z, o.yaw, o.wide, o.deep, WAY); // where the wagons stood there is a square now
     for (const h of D.huts) {
       const yaw = h.yaw + Math.PI, // a hut's front is -z, a house's +z

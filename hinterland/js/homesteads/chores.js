@@ -35,7 +35,7 @@ export function brook(o) {
       while (q > r - 6 && wet(q) > -0.12) q -= 0.25;
       if (q <= r - 6 || o.plots.some(p => hypot(p.mx - at(q)[0], p.mz - at(q)[1]) < 12)) continue;
       const b = [...at(q - 0.5), Math.atan2(-ux, -uz)], // looking at the water
-        l = way(o, washing, stand(b, [0, 0.62]));
+        l = way(o, stand(washing, [0, -2.1]), stand(b, [0, 0.62]));
       if (l.every((p, j) => water(...p) < sample(...p) && (!j || dry(l[j - 1], p)))) found = { at: b, l };
     }
   known.set(o, found);

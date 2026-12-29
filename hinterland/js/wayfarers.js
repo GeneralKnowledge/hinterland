@@ -10,7 +10,7 @@ import { cartAt, LEADS, LONG } from 'base/carts.js';
 import { Trade, TIERS, RANKS, GOODS } from 'base/trade.js';
 import { Works } from 'base/works.js';
 import { bearing, YEAR } from 'base/world.js';
-import { hash } from 'base/random.js';
+import { about, hash } from 'base/random.js';
 import { net } from './roads.js';
 import { shares, WEALD } from './lands.js';
 import { told } from './told.js';
@@ -287,10 +287,10 @@ export class Wayfarers extends Part {
       if (p.camp && p.kind !== 'host') {
         fires.push({ x: cx, y: this.up(cx, cz), z: cz });
         men.forEach((m, i) => {
-          const a = (i / men.length) * 6.283 + p.id;
+          const [a, r] = about(men.length, p.id)[i];
           put(p, m, {
-            x: cx + Math.cos(a) * 1.8,
-            z: cz + Math.sin(a) * 1.8,
+            x: cx + Math.cos(a) * 1.8 * r,
+            z: cz + Math.sin(a) * 1.8 * r,
             yaw: Math.atan2(Math.cos(a), Math.sin(a)),
             sit: 1,
           });
@@ -351,9 +351,9 @@ export class Wayfarers extends Part {
       c.men = g.men;
       const night = day % 1 > 0.7;
       g.men.forEach((m, i) => {
-        const a = (i / g.men.length) * 6.283 + 0.4,
+        const [a, near] = about(g.men.length, Math.round(g.x))[i],
           up = (!night && i % 3 === 1) || (i === 1 && day % 1 < 0.78),
-          r = up ? 9 + 3 * Math.sin(day * 60 + i) : 2.7,
+          r = up ? 9 + 3 * Math.sin(day * 60 + i) : 2.7 * near,
           b = up ? a + ((day * 40) % 6.283) : a;
         put(c, m, {
           x: g.x + Math.cos(b) * r,

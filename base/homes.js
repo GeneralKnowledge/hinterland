@@ -5,7 +5,7 @@ import { Mason, given } from './blocks.js';
 import { homeV, homeF, glowV, glowF } from './glsl-folk.js';
 import { overgrow, leafMat, leafShade } from './climbers.js';
 import { Puffs } from './water.js';
-import { hash, smooth } from './random.js';
+import { about, hash, smooth } from './random.js';
 import { YEAR } from './world.js';
 import { plate } from './patches.js';
 import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD, windowOf } from './stuff.js';
@@ -770,14 +770,22 @@ export class Homes {
           yaw: i * 0.9,
           solid: false,
         });
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * 6.283 + 0.5;
-        b.block(Math.cos(a) * 2.7, -0.05, Math.sin(a) * 2.7, 1.5, 0.4, 0.38, {
-          mat: WOOD,
-          yaw: -a + Math.PI / 2,
-          tx: 0.98,
-          tz: 0.8,
-        });
+      const K = Math.round(h.x * 3 + h.z);
+      for (const [i, [a, r]] of about(5, K).entries()) {
+        b.block(
+          Math.cos(a) * 2.7 * r,
+          -0.05,
+          Math.sin(a) * 2.7 * r,
+          1.15 + 0.6 * hash(K, i, 825),
+          0.34 + 0.1 * hash(K, i, 826),
+          0.38,
+          {
+            mat: WOOD,
+            yaw: -a + Math.PI / 2 + 0.5 * (hash(K, i, 827) - 0.5),
+            tx: 0.98,
+            tz: 0.8,
+          },
+        );
       }
     }
     if (on) {

@@ -13,7 +13,7 @@ import { dens, siteOf, DRUMS, AT } from 'base/camp.js';
 import { plan, at as during, yardAt, living } from 'base/campday.js';
 import { TIERS } from 'base/trade.js';
 import { bearing, YEAR } from 'base/world.js';
-import { hash, lerp } from 'base/random.js';
+import { about, hash, lerp } from 'base/random.js';
 import { DAY } from './peoples.js';
 import { sample, water, treads } from './map.js';
 import { rite, voices, ROUND, CALL, BPM, R } from './gathering.js';
@@ -168,14 +168,14 @@ export class Wild {
   #spot(b, i, k, day) {
     const p = part(k * SLOT + SLOT / 2),
       n = b.men.length,
-      a = (i / n) * 6.283 + 0.4;
+      [a, r] = about(n, siteOf(b))[i];
     if (b.home && !b.film) return null;
     if (this.#light(b, k, day)) {
       const o = during(this.plan(b, day), num(b.men[i].i), part(day));
       return o && [o.x, o.z, o];
     }
     if (p > DUSK - 0.02 && p < 0.82)
-      return [Math.sin(a) * 3.1, Math.cos(a) * 3.1, { act: 'sit-ground-idle', sit: 1, yaw: a }];
+      return [Math.sin(a) * 3.1 * r, Math.cos(a) * 3.1 * r, { act: 'sit-ground-idle', sit: 1, yaw: a }];
     const l = dens(n, siteOf(b)),
       [x, z, y] = l[i % l.length],
       s = i < l.length ? -0.5 : 0.5;

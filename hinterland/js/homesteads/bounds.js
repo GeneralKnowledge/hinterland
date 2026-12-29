@@ -132,7 +132,8 @@ function make(o, again) {
         return big * (12 + 9 * back) * (1 + 0.28 * noise(3 * sin(a) + p.i * 7, 3 * cos(a) + o.k, 1615));
       },
       (x, z) =>
-        D(o.x, o.z, x, z) > 11.4 + 1.5 * noise(x / 6, z / 6, 1616) &&
+        D(o.x, o.z, x, z) > 10.9 + 6 * max(0, noise(x / 7, z / 7, 1616)) && // GREEN and room to pass
+        D(o.x + o.well[0], o.z + o.well[1], x, z) > 2.9 &&
         own(x, z) &&
         lane(x, z, i) &&
         fields(x, z, 2) &&
@@ -177,6 +178,7 @@ function make(o, again) {
         fields(x, z, 1.8) &&
         crofts.every(q => !within1(q.line, x, z)) &&
         D(o.x, o.z, x, z) > 14 &&
+        D(o.x + o.well[0], o.z + o.well[1], x, z) > 4 &&
         road(x, z) &&
         lay(x, z),
     );
@@ -692,7 +694,6 @@ function about(g, c, a, b) {
 }
 const mid = l => [l.reduce((v, q) => v + q[0], 0) / l.length, l.reduce((v, q) => v + q[1], 0) / l.length];
 // Across the green, not through the fire or the well.
-export const WELL = [4.4, -2.6];
 function past(o, a, b) {
   const L = long(a, b),
     l = [];
@@ -700,7 +701,7 @@ function past(o, a, b) {
   const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
   for (const [x, z, r] of [
     [o.x, o.z, 1.5],
-    [o.x + WELL[0], o.z + WELL[1], 1.7],
+    [o.x + o.well[0], o.z + o.well[1], 1.7],
     ...(o.stands ?? []), // an oven or a rick: spots.js
   ]) {
     // prettier-ignore

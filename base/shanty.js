@@ -2,7 +2,7 @@
 // that anybody may sleep under; a wagon ground. Each stands about (0, 0) of its own frame with its front to -z. g(x, z) is the ground there, from 0.
 // None is a pattern filled in: its size, what each side is made of, how it leans and what stands about come from `seed`; `years` is how long somebody has
 // lived in it (0: put up last week, 1: as good as it gets), and mends show on it.
-import { hash } from './random.js';
+import { about, hash } from './random.js';
 import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH } from './stuff.js';
 import {
   put,
@@ -21,6 +21,7 @@ import {
 } from './goods.js';
 import { crooked, rough, boards, prop, trinket, TRINKETS } from './handmade.js';
 import { patch } from './patches.js';
+import { dug, drawWell } from './wells.js';
 import { trough, hayheap, straw, loaf, jug, bowls, mug, casks } from './furniture.js';
 import { cart } from './homes.js';
 
@@ -439,22 +440,9 @@ export function narrow(
   }
   return { smoke, top };
 }
-// A hole that somebody dug in the end, with a kerb of stones and a pole across to let the bucket down.
-export function well(b, { seed = 0.5 } = {}, g = flat) {
-  const h = of(seed),
-    y = g(0, 0);
-  for (let i = 0; i < 10; i++)
-    for (let k = 0; k < 3; k++) {
-      const a = ((i + 0.5 * (k % 2)) / 10) * 6.283;
-      b.block(0.72 * cos(a), y - 0.2 + k * 0.27, 0.72 * sin(a), 0.46, 0.27, 0.3, { mat: STONE, ...no, course: -1, yaw: -a + PI / 2, seed: h(i * 3 + k), tx: 0.94 }); // prettier-ignore
-    }
-  bump(b, -0.85, 0.85, y, y + 0.6, -0.85, 0.85);
-  b.block(0, y + 0.06, 0, 1.1, 0.04, 1.1, { mat: BURNT, ...no, tx: 0.7, tz: 0.7 });
-  for (const e of [-1, 1]) stick(b, [e * 0.95, y - 0.4, 0], [e * 0.9, y + 1.7, 0.03], 0.06);
-  stick(b, [-1.05, y + 1.6, 0.03], [1.05, y + 1.64, 0.03], 0.05, { ...w, thin: 1 });
-  stick(b, [0.1, y + 1.6, 0], [0.12, y + 0.72, 0], 0.012, T);
-  bucket(put(b, 0.12, y + 0.4, 0));
-  bucket(put(b, 0.5, g(0.5, -1.1), -1.1));
+// A hole that somebody dug in the end, together and with what lay about.
+export function well(b, { seed = 0.5, years = 1, dry = false } = {}, g = flat) {
+  drawWell(b, dug(floor(1e5 * seed), { age: 1 + years, means: 0.1, wood: 0.5, dry, folk: 8 }), g);
 }
 
 // ------------------------------------------------------------------ to sell from
@@ -642,9 +630,8 @@ export function shelter(b, { W = 10, D = 4.4, seed = 0.5, years = 0.6 } = {}, g 
 export function hearth(b, { seed = 0.5, lit = false } = {}, g = flat) {
   const h = of(seed),
     y = g(0, 0);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * 6.283 + 0.3 * h(i),
-      [x, z] = [0.46 * cos(a), 0.46 * sin(a)];
+  for (const [i, [a, r]] of about(8, floor(1e4 * seed)).entries()) {
+    const [x, z] = [0.46 * r * cos(a), 0.46 * r * sin(a)];
     rock(put(b, x, g(x, z) - 0.05, z, a), 0.12 + 0.05 * h(10 + i), i, false);
   }
   b.block(0, y - 0.03, 0, 0.7, 0.06, 0.7, { mat: BURNT, ...no, tx: 0.7, tz: 0.7 });

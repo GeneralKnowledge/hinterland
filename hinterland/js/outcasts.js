@@ -6,7 +6,7 @@ import { GEAR } from 'base/crowd.js';
 import { site } from 'base/bands.js';
 import { dens, siteOf } from 'base/camp.js';
 import { bearing } from 'base/world.js';
-import { hash, lerp } from 'base/random.js';
+import { about, hash, lerp } from 'base/random.js';
 import { DAY } from './peoples.js';
 import { wind } from './asking.js';
 import { Bandit } from './life/bandit.js';
@@ -88,14 +88,18 @@ export class Outcasts {
       n = c.men.length,
       id = num(c.men[i]),
       h = q => hash(id, k * 7 + q, 1623),
-      a = (i / n) * 6.283 + 0.5;
+      [a, near] = about(n, siteOf(c))[i];
     if (this.g.village.b.get(c.men[i]).ill || p < FROM[0] || p > FROM[2]) {
       const l = dens(n, siteOf(c)),
         [x, z, y] = l[i % l.length],
         s = i < l.length ? -0.5 : 0.5;
       return [x + Math.cos(y) * s, z - Math.sin(y) * s, { act: 'sleeping', yaw: y + Math.PI / 2, asleep: true }]; // prettier-ignore
     }
-    const sit = [Math.sin(a) * 2.7, Math.cos(a) * 2.7, { act: 'sit-ground-idle', sit: 1, yaw: a }];
+    const sit = [
+      Math.sin(a) * 2.7 * near,
+      Math.cos(a) * 2.7 * near,
+      { act: 'sit-ground-idle', sit: 1, yaw: a },
+    ];
     if (p > FROM[1] || h(1) < 0.3) return sit;
     if (h(1) < 0.6) {
       // to the snares, or for wood, or for anything that can be eaten

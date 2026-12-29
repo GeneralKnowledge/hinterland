@@ -24,7 +24,7 @@ import { builtNear } from 'desert/js/world.js';
 import { waysNear } from 'ashlar/js/land.js';
 import { sample, out, water, linkWays, home } from './map.js';
 import { cities } from './cities.js';
-import { paving } from './paving.js';
+import { paving, repave } from './paving.js';
 import { tidy } from './steading.js';
 import { swept } from './crossings.js';
 import { ground as cover } from './shade.js';
@@ -190,6 +190,12 @@ const g = {
   forested: (x, z) => shares(x, z)[WEALD] > 0.9,
   facing: () => (st.first ? st.yaw : one.yaw),
   hint: (line, s) => g.shell.hint(line, s),
+  repave: site =>
+    repave(
+      U.tPave.value,
+      CITIES.findIndex(c => cities[c.id] === site),
+      site,
+    ),
 };
 
 // ------------------------------------------------------------------ the parts, in the order they need each other

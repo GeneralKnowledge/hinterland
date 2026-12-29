@@ -370,6 +370,7 @@ bool pose(out vec3 P,out vec3 N){
   int row=int(aRow+.5);
   #endif
   if(p.y<.97&&(b<.5||b>32.5&&b<33.5)){vec4 h=texelFetch(tPose,ivec2(0,row),0);p.y=.97-(.97-p.y)*mix(.42,1.,smoothstep(.2,.8,1.-2.*(h.x*h.x+h.z*h.z)));} // on all fours, or on one's back, a skirt rides up
+  if(aTwo.x>8.5&&aTwo.x<9.5&&aTwo.z<=0.)p=vec3(0.,1.5,.01)+(p-vec3(0.,1.5,.01))*clamp(pow(aAt.w,-.7),.88,1.5); // heads differ less than people do: a child's is big for it, a tall one's small
   part(aTwo.x,row,p,n,q,m);if(aTwo.z>0.){vec3 q2,m2;part(aTwo.y,row,p,n,q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
   #ifndef PLAIN
   if(p.y<.97&&(b>49.5&&b<51.5||b<.5&&(gown||bits(aFit.x,1.,1.)>.5))){vec3 q2,m2;part(0.,row,p,n,q2,m2);q=mix(q2,q,mix(gown?.62:.8,1.,bits(aFit.x,18.,3.)/7.));} // a step does not take the whole of a gown or an apron with it

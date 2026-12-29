@@ -17,6 +17,7 @@
 //   backers anybody else who has a say when a ruler is chosen, as `#backers` lists them: a faith, a guild, whoever is playing
 // Chance comes from the stream 'court'. Events are in the ledger; `quiet` marks what happened behind a door, and is not talked about.
 import { YEAR } from './world.js';
+import { blood } from './stature.js';
 import { tries } from './law.js';
 
 export const POSTS = {
@@ -196,6 +197,7 @@ export class Court {
       names = this.folk.map(p => p.name),
       p = { id: 'p' + c.next++, name: this.trade.name('court', names), born: Math.floor(this.trade.day - age * YEAR), house: h.id, of: [], mate: null, ...Object.fromEntries(TRAITS.map(t => [t, tidy(this.r())])), took: 0, ...o }; // prettier-ignore
     delete p.age;
+    p.grows ??= blood(c.next, p.of.map(i => this.who(i)?.grows), 2); // prettier-ignore
     return (c.folk[p.id] = p);
   }
   // A great house: somebody who has come to money, whoever they married, and children.

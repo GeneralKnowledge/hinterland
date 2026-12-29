@@ -46,6 +46,13 @@ are amounts in what a household holds; a cow is a thing with a name, an owner (`
 family. They give eggs, milk, cheese, wool and meat, sold to neighbours and in town through the same `take` as everything else. Over six years in six worlds
 three cows became 6 to 23, and there was less hunger and theft than without. If life gets too easy, lower `EGGS` and `MILK` first.
 
+## What it does to them
+
+`marked.js`, only after `marked.begin()`, as Hinterland's village does. What somebody knows of is weighed as `base/lived.js` wants it, and nothing is written down
+twice: a death they were close to, an illness, a hungry winter, thieves in the house, a kindness, being passed over in front of everybody. It moves how they are
+(`temper`, which begins as they were born), keeps some awake, and for a few it is too much for some days: they do no work, it is seen, and whoever is fond of them
+sits with them, or it ends in words. In four villages over four years: none to seven such days, most of them after one death that many felt.
+
 ## What wealth brings
 
 `sway.js`, only where `rest.sway` is set, as Hinterland's village does; the sixty were measured without it. A house with more than the others lends to

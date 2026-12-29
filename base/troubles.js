@@ -425,9 +425,11 @@ export class Troubles {
     const p = this.who(t),
       b = this.band(t),
       N = this.trade.s.nodes[t.node];
+    const m = { ...this.trade.man(1, { n: p.name }), from: t.node, why: t.why === 'hungry' ? 'hungry' : 'followed', since: Math.floor(this.day) }; // prettier-ignore
+    if (p.real) this.trade.lives.becomes(p.id, m.i); // the same person, wherever they sleep
     p.gone = 'wild';
     N.folk = Math.max(0, N.folk - 1);
-    b.men.push({ ...this.trade.man(1, { n: p.name }), from: t.node, why: t.why === 'hungry' ? 'hungry' : 'followed', since: Math.floor(this.day) }); // prettier-ignore
+    b.men.push(m);
     this.#note(t, 'gone wild', { by: t.node, to: b.id, name: p.name, n: 1, what: t.why === 'hungry' ? 'hungry' : 'followed' }); // prettier-ignore
     this.end(t, 'went', by);
   }

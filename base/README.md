@@ -283,6 +283,10 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `net/` | Many players on one server: the page kept in step, others drawn smoothly, who is near, voices nearby. See below |
 | `settings.js` | The page of settings and the sound switch: `settings: { sound, rows, begin }` in `new Shell()` |
 | `tour.js` | The automatic test: one button plays through every place and effect, times it, looks for faults and sends what it found |
+| `probe.js` | What costs what: every thing on screen in triangles, calls and shadows, every part of the game in milliseconds, called by the way to it from the game's own object (`plants.sets.grass`). Nothing has to be marked for it |
+| `listen.js` | Whether the sound stands still or falls silent in the middle, and how many sounds there are at once |
+| `findings.js` | What to repair first, worked out from the results of a test; two results against each other |
+| `examine.js` | One shape by itself: triangles, size, those without any area or there twice; and what is too much |
 | `random.js` | Seeded noise and chance. A simulation that is saved uses `draw(s, 'weather')`: each kind of thing has a stream of its own, so that a change to one leaves the others alone |
 
 For something held down (Jump, Throw) use `buttons`, on touchscreens only. Buttons of a game's own (Strike, Take) that are pressed once are `acts` in `new Shell({ acts })`; `shell.offer(id, label)` shows or hides one.
@@ -296,10 +300,16 @@ One press on the title or in the pause menu, and nobody has to hold the phone. A
 frame, page errors, black or flickering pictures, and being stuck. The first stop is played again last, to see heat.
 
 A published game sends its results if its page declares `{"db":{"rules":[{"path":"runs","read":"admin","write":"admin"}]},"assets":{},"ui":{"claims":"all"}}`.
-The button offers the main places (`main(stop)`, else every fifth), every place, and to go on after the place where the page went away.
+Each row also has `parts` (which parts of the game took longest, a frame and at most), `things` (the heaviest on screen), `waste` (what share of the picture a heavy
+thing makes), `sent` (MB given to the graphics chip a frame), `sound`, and in each of its `spikes` the parts that took longest in that very frame. Names are numbers into
+`names`. `first` is what to repair first, the worst at the top, in milliseconds that somebody had to wait. All rows in full are in `runs/<id>/rows/0`, `1` and so on, `more` of them.
+The button offers "Just here" (`here`), which looks closely at where one stands, the main places (`main(stop)`, else every fifth), every place, and to go on after the place where the page went away.
 They are in the document `runs/<time it began>`: `device`, `rows` (one a stop), `faults`, `done`, `doing` (where it was, if the page closed half
 way), `hidden` (when the page was not in front), `again` (where the page went away, and whether it was in front) and `sheet`, the id of an uploaded picture of every stop. Anywhere else there is a button that copies them.
-`node base/tools/tour.mjs game [from to]` plays it here, with a stand-in for where results go.
+`node base/tools/tour.mjs game [from to]` plays it here, with a stand-in for where results go, and `node base/tools/tour.mjs against old.json new.json` holds two results against each other.
+
+`node base/tools/weigh.mjs game --out folder` makes a gallery of everything a game makes, each with its picture and what it weighs, and ends with 1 if something is new
+and heavy or has grown by a quarter against the game's `weights.json`; `--save` writes that anew. Run it before a version goes on the link, and after adding anything that is drawn.
 
 Tools (most need Playwright): `tools/check.mjs` and `tools/release.mjs` as above; `tools/shot.mjs` takes stills of any game;
 `tools/pack.mjs game out-folder` puts a game and the parts of the base it uses in one folder that can be shared.

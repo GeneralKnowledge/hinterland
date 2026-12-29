@@ -257,14 +257,15 @@ export class Seals {
       if (b.young) b.does = does === 'suck' ? 'side' : b.does;
       b.now = does;
       const { side = 1, did } = b,
+        over = does === 'nurse' ? this.#towards(b, b.pup) : side, // lying on one side, its head sinks to the ground
         breath = 0.05 * sin(this.time * 1.1 + 9 * b.seed);
       // front of the back, its end, to the side behind and in front; over on its side; one flipper and the other
       if (does === 'watch') (bend(1.75, 0.15, 0, 0), ease('roll', 0), ease('look', watch(threat), 2.5), (b.paddle = -0.35), (b.splay = 0.75)); // prettier-ignore
       else if (does === 'look') (bend(1.5, 0.1, 0, 0), ease('roll', 0), ease('look', 0.9 * sin(did * 0.8) * side, 2), (b.paddle = -0.4), (b.splay = 0.75)); // prettier-ignore
       else if (does === 'banana') (bend(1.35, 1.25 + breath, 0, 0), ease('roll', 0.35 * side), ease('look', 0.2 * side), (b.paddle = -1), (b.splay = 0.55)); // prettier-ignore
-      else if (does === 'side' || does === 'nurse') (bend(0.05, 0.12, 0.2 * side, 0), ease('roll', (does === 'nurse' ? this.#towards(b, b.pup) : side) * 1.15, 1.5), ease('look', 0), (b.paddle = -0.9), (b.splay = 0.3)); // prettier-ignore
+      else if (does === 'side' || does === 'nurse') (bend(0.05, 0.12, -0.12 * over, -0.5 * over), ease('roll', 1.15 * over, 1.5), ease('look', 0), (b.paddle = -0.9), (b.splay = 0.3)); // prettier-ignore
       else if (does === 'scratch') (bend(0.35, 0.2, 0, -0.5 * side), ease('roll', -0.75 * side, 2), ease('look', 0.5 * side), (b.paddle = side > 0 ? [-0.5 + 0.28 * sin(did * 17), -0.9] : [-0.9, -0.5 + 0.28 * sin(did * 17)]), (b.splay = 0.35)); // prettier-ignore
-      else (bend(-0.12 + breath, 0, 0, 0), ease('roll', 0.18 * (b.seed - 0.5)), ease('look', 0.5 * (b.seed - 0.5)), (b.paddle = -0.95), (b.splay = 0.6)); // prettier-ignore
+      else (bend(-0.32 + breath, 0, 0, 0), ease('roll', 0.18 * (b.seed - 0.5)), ease('look', 0.5 * (b.seed - 0.5)), (b.paddle = -0.95), (b.splay = 0.6)); // prettier-ignore
       if (does === 'suck') {
         // its nose to her belly
         const m = b.mum,

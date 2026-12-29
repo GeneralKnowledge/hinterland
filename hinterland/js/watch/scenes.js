@@ -750,7 +750,7 @@ const MOMENTS = [
     title: 'A ruler is carried through the streets',
     about:
       'Today’s ruler of Hartholm, buried with what the city has: the coffin, the guard, the court, and everybody who came.',
-    seed: 9,
+    seed: 35,
     own: true,
     once: true,
     set: dies(),
@@ -830,7 +830,7 @@ const MOMENTS = [
     id: 'preacher-burnt',
     title: 'They burn their preacher, and go on from there',
     about: 'Somebody spoke against whoever rules. This is what the city does about it.',
-    seed: 37,
+    seed: 33,
     own: true,
     once: true,
     set: carried(R => R.of === 'preacher' && R.level > 1, 130),

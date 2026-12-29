@@ -246,7 +246,7 @@ export class StreetLife {
     const t = this.clock(Math.min(g.date(), g.living.day + 1 / 24)),
       end = performance.now() + (all ? 1e9 : ms);
     let done = false;
-    while (!(done = this.street.advance(t, 4)) && performance.now() < end);
+    while (!(done = this.street.advance(t, 1)) && performance.now() < end);
     this.today = done;
     if (done && this.day !== this.street.s.d + ':' + Object.keys(this.street.s.people).length) this.#bodies();
     return done;

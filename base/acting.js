@@ -525,7 +525,7 @@ export function pose(name, t, a, how = {}) {
       }
     }
     if (!low) to[1] = max(0.045, to[1]);
-    const pole = hinges(sub(to, S), right, up, front, x, HAND),
+    const pole = A.now?.narrow ? add(add(front, up, -0.5), right, -0.15 * x) : hinges(sub(to, S), right, up, front, x, HAND), // prettier-ignore
       [elbow, wrist] = limb(
         S,
         to,

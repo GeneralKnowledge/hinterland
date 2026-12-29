@@ -12,6 +12,22 @@
 // Everything is written for the right side and done on either. `crawl`: how they get along if they do (medley.js, from the ground they cover).
 export const MEDLEYS = {
   // on the back, the head behind them
+  // on a cart beside somebody else, or on a cloak between two poles: nobody has room for more than their own shoulders
+  borne: {
+    at: -0.15,
+    narrow: true,
+    pace: [0.9, 3.4],
+    trunk: [
+      { hips: 0.13, up: [0.0, 0.03, -1], front: [0, 1, 0], bend: [0, 0, 0], any: 2, weak: 2 }, { hips: 0.13, up: [0, 0.05, -1], front: [0.12, 1, 0], bend: [5, 0, 0] },
+      { hips: 0.13, up: [0, 0.04, -1], front: [-0.12, 1, 0], bend: [9, 0, 0] }, { hips: 0.14, up: [0, 0.05, -1], front: [0, 1, 0], bend: [-7, 0, 0], any: 0.6, chest: 1.5 },
+      { hips: 0.13, up: [0, 0.16, -0.98], front: [0, 0.98, 0.16], bend: [14, 0, 0], any: 0.5, belly: 1.5 },
+    ],
+    head: [{ v: [6, 0, 0] }, { v: [-6, 0, 24], weak: 2 }, { v: [-6, 0, -26], weak: 2 }, { v: [22, 0, 4], any: 0.6 }, { v: [-16, 0, 6], any: 0.5, head: 1.5 }],
+    hand: [
+      { v: [0.2, 0.05, 0.0], any: 2, weak: 2 }, { v: [0.18, 0.08, 0.05], any: 1.5 }, { v: [0.1, 0.2, 0.02], any: 2 }, { v: [0.05, 0.21, -0.02], any: 1 }, { v: [0.13, 0.19, 0.07], any: 1 },
+    ],
+    foot: [{ v: [0.09, 0.03, 0.86], any: 2, weak: 3 }, { v: [0.08, 0.03, 0.8], any: 1.2 }, { v: [0.09, 0.03, 0.5], any: 0.8, belly: 2, weak: 0.4 }, { v: [0.1, 0.03, 0.62], any: 0.6, leg: 1.5 }],
+  },
   back: {
     at: -0.15,
     pace: [0.7, 2.6],

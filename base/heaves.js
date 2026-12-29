@@ -1,6 +1,7 @@
 // How the living take hold of the dead, and carry what is left of them: where each hand is, and how far whoever does it has to bend for it. moves.js puts it
 // on a body (`drags`, `lifts`, `bears` on a person of the crowd); the limp body that hangs from those hands is haul.js.
 //   drags { by, side, both }   by 'shoulders', 'arms', 'arm', 'legs' or 'leg'; side: which one of theirs, -1 left, 1 right; both: two do it side by side, an arm each
+//          'collar', or with guard: with the right hand only and backwards, so that the left is free to hold a shield up over both
 //   lifts { end }              two between whom somebody hangs: 'head' walks behind and has them under the arms, 'feet' walks in front, between the knees
 //   bears { what, low }        an 'arm', a 'leg', a 'head' or a 'weapon' that is taken away; low: only from the elbow or the knee down
 // Nobody does it quite like the next one: how high they hold, whether they go forwards or backwards, with which hand, over which shoulder.
@@ -17,13 +18,15 @@ const SHOULDERS = { by: 'shoulders' },
   kept = new Map();
 export function grip(how, id) {
   if (!how.by && !how.end) how = SHOULDERS;
-  const key = `${id} ${how.end ?? how.by}${how.both ? 2 : ''}`;
+  const guard = how.by === 'collar' || !!how.guard,
+    key = `${id} ${how.end ?? how.by}${how.both ? 2 : ''}${guard ? 'g' : ''}`;
   let g = kept.get(key);
   if (g) return g;
   const h = n => about(id, n),
     two = (x, y, z) => [-1, 1].map(s => [s * x, y, z]);
-  if (how.end === 'feet') g = { way: 1, hands: two(0.27 + 0.02 * h(1), 0.9 + 0.04 * h(2), -0.02) };
-  else if (how.end) g = { way: 1, hands: two(0.19, 0.97 + 0.05 * h(2), -0.31) };
+  if (guard) g = { way: -1, one: true, hands: two(0.16, 0.8 + 0.07 * h(2), -0.46) };
+  else if (how.end === 'feet') g = { way: 1, hands: two(0.27 + 0.02 * h(1), 0.9 + 0.04 * h(2), -0.02) };
+  else if (how.end) g = { way: 1, hands: two(0.19, 0.95 + 0.05 * h(2), -0.42) };
   else if (how.both) g = { way: 1, one: true, hands: two(0.27, 0.89 + 0.03 * h(2), 0.12) };
   else if (how.by === 'shoulders') g = { way: -1, hands: two(0.19, 0.66 + 0.14 * h(2), -0.46 - 0.04 * h(3)) };
   else if (how.by === 'legs')
@@ -33,7 +36,7 @@ export function grip(how, id) {
         : { way: -1, hands: two(0.13 + 0.03 * h(1), 0.76 + 0.1 * h(2), -0.48) };
   else if (how.by !== 'arms' && own(id, 5) < 0.5) g = { way: 1, one: true, hands: two(0.28, 0.89 + 0.04 * h(2), 0.12) };
   else g = { way: -1, hands: two(how.by === 'arms' ? 0.14 + 0.03 * h(1) : 0.05, 0.76 + 0.1 * h(2), -0.5) }; // prettier-ignore
-  g.right = own(id, 6) < 0.62; // which hand, if it is one
+  g.right = guard || own(id, 6) < 0.62; // which hand, if it is one
   g.pace = (how.end ? 0.85 : how.both ? 0.8 : g.way > 0 ? 0.7 : 0.6) * (1 + 0.12 * h(7));
   if (kept.size > 400) kept.clear();
   kept.set(key, g);
@@ -97,6 +100,20 @@ export function drags(moves, a, k, how, t, out, o, id = 0) {
         z = at[i][2];
       moves.reach(a, i, at[i], z > -0.1 ? [s * 0.5, 0.1, 1] : [s * 0.7, 0.05, 0.6], out, o, k);
     }
+}
+
+// Low, on bent knees, with the head up to see: whatever the legs do otherwise, standing, walking or running, they do it like that. deep: 0 to 1.
+export function ducks(moves, a, k, { deep = 0.6 }, t, out, o, id = 0) {
+  const d = deep * (0.9 + 0.2 * own(id, 21)) * k,
+    up = acos(1 - 0.62 * min(0.75, d * 0.2)),
+    down = asin(min(1, (sin(up) * 0.46) / 0.385)),
+    bow = d * (0.62 + 0.3 * own(id, 22));
+  a[1] -= 0.46 * (1 - cos(up)) + 0.385 * (1 - cos(down));
+  moves.turn(a, [0], -0.25 * bow);
+  moves.turn(a, TRUNK, -bow);
+  moves.turn(a, [9], 0.85 * bow);
+  moves.turn(a, [1, 2], up);
+  moves.turn(a, [3, 4], -down);
 }
 
 // ---- the one who takes something away. Where it is held: hands as above, end: where the hand, the foot or the point of it is, to: which way the rest of it goes

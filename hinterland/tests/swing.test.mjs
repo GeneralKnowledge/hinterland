@@ -95,3 +95,19 @@ test('what is held where a blow will come through stops it', () => {
     for (const k in count) console.log(k, count[k].ok, count[k].n, count[k].miss.join('; '));
   for (const k in count) assert.ok(count[k].ok > count[k].n * 0.8, `${k}: ${count[k].ok} of ${count[k].n}`);
 });
+
+test('the hand never jumps while an arm goes into a blow or comes back from it', () => {
+  const pose = moves.sample('idle-sword', 0.4).slice();
+  for (const s of all) {
+    let was;
+    for (let t = 0; t < s.lands + 0.55; t += 1 / 60) {
+      const a = pose.slice();
+      strike(moves, a, s, t, d, 0);
+      moves.write(a, d, 0);
+      const hand = moved(d, 0, PART.grip, [0.23, 0.84, 0]);
+      if (was)
+        assert.ok(far(hand, was) * 60 < 14, `${s.at} ${s.way}: ${(far(hand, was) * 60).toFixed(0)} m/s`);
+      was = hand;
+    }
+  }
+});

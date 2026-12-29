@@ -635,7 +635,9 @@ export class Court {
       return { plot: best.p };
     }
     // the longer they have thought about it, and the worse what they have just seen
-    if (this.r() > (now ? 0.08 : 0.2) * was.p.bold + was.v * (now ? 0.5 : 0.25)) return null;
+    // but the others have to be asked, and that takes an hour or two
+    const asked = now ? 0.2 + 0.8 * clamp((this.trade.day - c.plot.since) / 0.06) : 1;
+    if (this.r() > asked * ((now ? 0.08 : 0.2) * was.p.bold + was.v * (now ? 0.5 : 0.25))) return null;
     const { p, k } = was,
       s = this.#sides(R, p);
     if (s.b > s.a) return { fell: (this.falls(p, c.plot.e), p) };

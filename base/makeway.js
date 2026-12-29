@@ -6,12 +6,12 @@
 // A column: { id, way: [[x, z], ...], head, tail: how far along that its first and last are, wide: half as wide as it is, wideAt(s): the same where the
 //   street is narrow, cheer: 0..1, hard: 0..1, how rough they are with whoever is in the way, pushed: [s, ...], where along the way somebody gives the one
 //   before them a push at the last moment }
-// It does not stop for anybody. Whoever still stands in the way when the first man is there is thrust aside, and some of them fall; those who fall are
-// walked over by row after row, and may die of it. trodden(o, c), given to the constructor, is told who did; where the body lies is kept here for a while.
+// It does not stop for anybody. Whoever still stands in the way when one of them gets there is thrust aside, and some of them fall; those who fall are
+// walked over by row after row, and may die of it. A few never make way at all until then. Some are pulled over by a sleeve or a shoulder, others only thrust. trodden(o, c), given to the constructor, is told who did; where the body lies is kept here for a while.
 // Where people are by the hour goes on without them. What is kept here is the way they went last, so that they can be late on it: nobody has to find
 // a way of their own round a corner, or ends up in a wall. Whoever has no wish to be looked at goes back by it.
 import { hash } from './random.js';
-import { Actor, pushed } from './acting.js';
+import { Actor, pushed, hold } from './acting.js';
 
 const { hypot, min, max, abs, floor, atan2, exp, round } = Math,
   SOON = 20, // metres before the first man at which people begin to go
@@ -180,6 +180,7 @@ export class Makeway {
       all = columns.map(c => [c, this.#line(c)]);
     for (const [k, q] of this.lines) if (q.now !== now) this.lines.delete(k);
     this.#march(list, now);
+    this.men = list.filter(o => o.march);
     for (const o of list) {
       if (
         o.march ||
@@ -228,17 +229,17 @@ export class Makeway {
     const [w, by] = best,
       [x, z, fx, fz] = q.line.at(w.slot.s),
       v = -w.slot.side;
-    this.#hit(w, c, -fz * v + 0.15 * fx, fx * v + 0.15 * fz, true);
+    this.#hit(w, c, -fz * v + 0.15 * fx, fx * v + 0.15 * fz, true, by);
     w.hit.pushed = true;
     by.at2 = w;
     by.did = this.now; // and off, before anybody asks
     return [x, z];
   }
   // Thrust that way; whoever falls goes down there.
-  #hit(w, c, dx, dz, falls) {
+  #hit(w, c, dx, dz, falls, by) {
     this.#free(w);
     const l = hypot(dx, dz) || 1;
-    w.hit = { t: this.now, dx: dx / l, dz: dz / l, falls, actor: null, c: c.id, by: new Set(), n: 0, stands: 5 + 13 * w.h(16), yaw: w.yaw }; // prettier-ignore
+    w.hit = { t: this.now, dx: dx / l, dz: dz / l, falls, actor: null, c: c.id, by: new Set(), n: 0, stands: 8 + 24 * w.h(16), yaw: w.yaw, pulls: falls && !by && w.h(19) < 0.85 }; // prettier-ignore
     this.hits.push(w);
   }
   // The soldiers among all this: they thrust, and step over whoever lies there, and that is all.
@@ -254,8 +255,10 @@ export class Makeway {
           dz = w.at.z - o.z,
           d = hypot(dx, dz),
           t = now - hit.t;
-        if (hit.by1 === undefined && !hit.pushed && t < 0.1 && d < 1.8 && !o.rides) hit.by1 = o.id;
-        if (hit.by1 === o.id && t < 1.1) o.plays = { name: 'shoves', t, mirror: Math.cos(o.yaw) * dx - Math.sin(o.yaw) * dz > 0 }; // prettier-ignore
+        if (hit.by1 === o.id && t < (hit.pulls ? 1.45 : 1.1)) {
+          hit.mirror ??= Math.cos(o.yaw) * hit.dx - Math.sin(o.yaw) * hit.dz > 0;
+          o.plays = { name: hit.pulls ? 'hauls' : 'shoves', t, mirror: hit.mirror, other: hold(o, { ...w.at, y: o.y, yaw: w.yaw, tall: w.tall }, actor?.look.plays) };
+        } // prettier-ignore
         if (!actor?.lies || hit.up || d > 1.6 || o.rides) {
           if (o.rides && actor?.lies && !hit.dead && d < 0.5 && !hit.by.has(o.id)) this.#trod(hit, o, 4);
           continue;
@@ -274,6 +277,9 @@ export class Makeway {
     hit.n += n;
     hit.actor.bump(o.x, o.z, min(1.5, n));
   }
+  #way({ hit, yaw }) {
+    return pushed((hit.from ??= yaw), hit.dx, hit.dz, hit.falls, hit.pulls);
+  }
   // Where somebody who was hit is, and what is seen of them. false: they are on their feet, and it goes on as with anybody else.
   #struck(o, w, all, now, dt) {
     const { hit } = w,
@@ -283,10 +289,12 @@ export class Makeway {
     w.late += dt;
     const was = this.#was(w, now - w.late);
     if (!hit.actor && t > (hit.pushed ? 0.4 : HITS)) {
-      const P = pushed(w.yaw, hit.dx, hit.dz, hit.falls);
-      hit.actor = new Actor(P.name, { x: was.x + w.x, z: was.z + w.z, yaw: P.yaw, mirror: P.mirror, tall: o.tall }, ...(hit.falls ? ['curls'] : [])); // prettier-ignore
+      const P = this.#way(w);
+      hit.actor = new Actor(P.name, { x: was.x + w.x, z: was.z + w.z, yaw: P.yaw, mirror: P.mirror, tall: o.tall }, ...(hit.falls ? (w.h(20) < 0.6 ? ['scrambles', 'curls'] : ['curls']) : [])); // prettier-ignore
     }
     const { actor } = hit;
+    // they are turned round by it, and see it coming
+    if (!actor) w.yaw += wrap(this.#way(w).yaw - w.yaw) * (1 - exp(-dt * 9));
     if (actor) {
       actor.update(dt);
       if (!this.shut(actor.x, actor.z, o.y)) {
@@ -349,12 +357,26 @@ export class Makeway {
     w.at = { x, z };
     Object.assign(o, { x, z, y: was.y + this.up(x, z) - this.up(was.x, was.z), yaw: w.yaw, act: undefined, kneel: near, gear: -1, go: near ? 0 : 1, seat: undefined, sit: 0, work: 0, held: true, exact: near }); // prettier-ignore
   }
+  // Which of the soldiers is about to walk into somebody there.
+  #who(x, z) {
+    for (const o of this.men) {
+      const dx = x - o.x,
+        dz = z - o.z;
+      if (abs(dx) > 1.6 || abs(dz) > 1.6 || o.plays) continue;
+      const s = Math.sin(o.yaw),
+        c = Math.cos(o.yaw),
+        ahead = -s * dx - c * dz;
+      if (ahead > -0.1 && ahead < (o.rides ? 1.5 : 0.85) && abs(c * dx - s * dz) < (o.rides ? 0.5 : 0.62)) return o; // prettier-ignore
+    }
+    return null;
+  }
   // live: where they would be now, if anywhere.
   #one(o, live, all, now, dt, eye) {
     let w = this.who.get(o.id);
     if (!w) this.who.set(o.id, (w = { id: o.id, h: k => hash(o.id, k, 2221), trail: [], late: 0, x: 0, z: 0, on: false, slot: null, yaw: o.yaw })); // prettier-ignore
     w.now = now;
     w.y = o.y;
+    w.tall = o.tall;
     if (live && !(now - (w.trail.at(-1)?.t ?? -9) < STEP)) {
       const { rig } = o;
       // whoever has got somewhere else all at once did not walk there
@@ -388,23 +410,28 @@ export class Makeway {
       this.#grieves(o, w, now, dt);
       if (w.mourns) return;
     }
-    // too late: they are there
+    // too late: one of them is there
+    let by;
     if (
       C &&
       C.ahead < 0.7 &&
-      C.ahead > -2 &&
       !o.rig &&
       !(now - w.met < AGAIN) &&
-      abs(C.v) < this.#wide(C.c, C.s) - 0.1
+      abs(C.v) < this.#wide(C.c, C.s) + 0.3 &&
+      (by = this.#who(x, z))
     ) {
       const [, , fx, fz] = C.q.line.at(C.s),
         side = abs(C.v) < 0.2 ? (w.h(3) < 0.5 ? -1 : 1) : Math.sign(C.v),
         falls = w.h(15) < 0.12 + 0.6 * (C.c.hard ?? 0.3);
       w.on = true;
       this.#hit(w, C.c, -fz * side + (falls ? 1.4 : 0.35) * fx, fx * side + (falls ? 1.4 : 0.35) * fz, falls); // prettier-ignore
+      if (!by.rides && by.act !== 'bears') w.hit.by1 = by.id;
+      else w.hit.pulls = false; // by a shoulder, or the horse's
       w.at = { x, z };
       return this.#struck(o, w, all, now, dt);
     }
+    // some will not make way for anybody, and go on as if nobody came, until a hand is on them
+    if (C && !w.on && !w.met && !o.rig && w.h(21) < 0.012 + 0.05 * (C.c.hard ?? 0.3)) C = null;
     const still = o.seat || o.sit || (!o.go && !o.party && o.act && !w.on),
       hold = C && (w.on || !still || abs(C.v) < this.#wide(C.c, C.s) + 0.4);
     if (C && !hold) return this.#stands(C, w);

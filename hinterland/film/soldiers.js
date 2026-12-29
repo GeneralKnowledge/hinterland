@@ -29,7 +29,7 @@ const shot = (name, bout, second, seconds, [u, v], cam, more) => ({
       let w;
       for (let i = 0; i < 900 && !w; i++) {
         g.arena.update(1 / 30, { day: g.st.T, playing: true });
-        w = g.arena.people.makeway.hits.find(w => w.hit?.falls);
+        w = g.arena.people.makeway.hits.find(w => (more.falls === 'pulls' ? w.hit?.pulls : w.hit?.pushed));
       }
       const [X, Z] = throng.at(u, 0),
         [X1, Z1] = throng.at(u + 1, 0);
@@ -64,6 +64,18 @@ export const shots = [
       { at: [1, 9, -9], look: [0, 0, 5], fov: 46 },
       { at: [1, 10, -4], look: [0, 0, 10], fov: 46 },
     ],
+  ),
+  shot(
+    'pulled',
+    'force',
+    38,
+    7,
+    [0, 0],
+    [
+      { at: [1.1, 2.4, -3.6], look: [0.2, 0.7, 0.4], fov: 50 },
+      { at: [1.2, 2.3, -3.1], look: [0.2, 0.5, 0.4], fov: 46 },
+    ],
+    { falls: 'pulls' },
   ),
   shot(
     'trodden',

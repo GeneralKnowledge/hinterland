@@ -138,3 +138,28 @@ test('whoever finds no house stays at the edge, and in years that edge becomes p
   }
   for (const k of all) assert.ok(seen[k], k);
 });
+test('some villages have people at their edge or have grown before anybody walks into the world, and most of them keep it', () => {
+  const set = net(),
+    room = set.nodes.filter(n => n.kind === 'town' && n.out > 0 && !n.own);
+  let first = 0,
+    later = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const t = new Trade(set, new Ledger(), seed, null, FROM),
+      count = () => {
+        let k = 0;
+        for (const n of room) {
+          const N = t.s.nodes[n.id];
+          assert.ok(N.more + N.huts <= n.out && N.houses <= n.plots + N.more, n.id);
+          if (N.huts) assert.ok(N.since < t.day, n.id);
+          k += N.more + N.huts > 0;
+        }
+        return k;
+      },
+      k = count();
+    assert.ok(k > 0 && k < room.length, `world ${seed}: ${k} of ${room.length}`);
+    first += k;
+    t.advance(FROM + YEAR);
+    later += count();
+  }
+  assert.ok(later >= first * 0.7, `${first} at first, ${later} after a year`);
+});

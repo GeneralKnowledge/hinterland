@@ -61,11 +61,14 @@ export class Outside {
     const place = {
       off: (x, z) => line.off(x, z),
       near: 13, // no wall has a ditch now, but the guards want to see who comes
+      leans: 3.9, // and do not see who sits right under them
       gates: line.gates.map((g, i) => ({ x: g.x, z: g.z, use: use[i] ?? 0.5 })),
       roads,
       ground: (x, z) => sample(x + c.x, z + c.z),
       free: (x, z) =>
         !kept.some(p => hypot(p[0] - x, p[1] - z) < 5) &&
+        (line.off(x, z) > 9 || !line.nodes.some(t => hypot(t.x - x, t.z - z) < 5.4)) &&
+        !line.gates.some(g => hypot(g.x - x, g.z - z) < 12) &&
         this.free(x + c.x, z + c.z) &&
         site.water(x, z, 3) === null &&
         water(x + c.x, z + c.z) < sample(x + c.x, z + c.z) - 0.3,

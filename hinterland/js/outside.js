@@ -56,6 +56,7 @@ const HOMELY = { pen: 1, line: 1, patch: 1, fire: 1 }; // these belong to somebo
 //   gates         [{ x, z, use }] use: how much goes through it, 0..1
 //   roads         points every few metres along every road outside: [{ x, z, half, use }], half: half as wide as it is
 //   ground(x, z)  how high it lies;  wet(x, z): metres to the nearest water;  free(x, z): nobody else has anything there
+//   leans         so far out the foot of the wall ends, if the poor may have it for the back of their house; nobody may while the ruler pushes them off
 // many: how many things have come by now. back: how far from the line whoever rules lets anybody build. dare: how little people care about that, 0..1;
 // they come as close as they can get away with, some of them closer than others.
 export function settle(...a) {
@@ -73,7 +74,7 @@ export function* settling(
   place,
   { many = 60, back = 0, dare = 0.35, kinds = WANTED, sizes = SIZE, about = 62, bench = 150, had = [] } = {},
 ) {
-  const { off, ground, wet = () => 99, free = () => true, near: least0 = DITCH } = place,
+  const { off, ground, wet = () => 99, free = () => true, near: least0 = DITCH, leans = null } = place,
     gates = place.gates.map((g, i) => ({ ...g, i })),
     things = [],
     ways = [], // [{ kind, since, pts, half, doors }]: a lane, or a street once more than fourteen doors lead to it
@@ -211,8 +212,28 @@ export function* settling(
     let best = null;
     for (let t = 0; t < (kind === 'wagons' ? 220 : 90); t++) {
       const q = m => hash(key + i * 13, t * 7 + m, 2302);
-      let x, z, yaw, road;
-      if (along || !(things.length + had.length) || q(1) < 0.3) {
+      let x,
+        z,
+        yaw,
+        road,
+        close = least;
+      if (leans !== null && kind === 'hut' && back < 20 && t % 3 === 0) {
+        // one wall of the house is there already, and it is a good one
+        const o = things.length && q(1) < 0.75 ? things[floor(q(2) * things.length)] : gates[floor(q(2) * gates.length)], // prettier-ignore
+          a = q(3) * 6.283,
+          r = 26 * q(5);
+        x = o.x + cos(a) * r;
+        z = o.z + sin(a) * r;
+        const nx = off(x + 0.7, z) - off(x - 0.7, z),
+          nz = off(x, z + 0.7) - off(x, z - 0.7),
+          l = hypot(nx, nz);
+        if (l < 1.1 || off(x, z) < 0 || off(x, z) > 24) continue; // too far, or in a corner of the wall
+        const go = leans + d / 2 + 0.06 - off(x, z);
+        x += (nx / l) * go;
+        z += (nz / l) * go;
+        yaw = atan2(-nx, -nz);
+        close = leans;
+      } else if (along || !(things.length + had.length) || q(1) < 0.3) {
         const n = floor(q(2) * roads.length);
         road = roads[n];
         if (kind === 'rest' ? road.off < bench - 65 + back : road.off > edge) continue;
@@ -237,8 +258,8 @@ export function* settling(
         if (!s) continue;
         yaw = atan2(x - s.x, z - s.z);
       }
-      yaw += (q(6) - 0.5) * (along ? 0.24 : 0.7); // by eye
-      const flat = fits(kind, x, z, yaw, size, least, edge);
+      if (close === least) yaw += (q(6) - 0.5) * (along ? 0.24 : 0.7); // by eye
+      const flat = fits(kind, x, z, yaw, size, close, edge);
       if (!flat) continue;
       const to = frame(x, z, yaw),
         door = to(0, -d / 2 - 0.5),
@@ -265,6 +286,7 @@ export function* settling(
       if (kind === 'stall') v += 0.3 * min(3, beside('stall', 8)) + 0.4 * min(1, beside('wagons', 26));
       if (kind === 'wagons') v -= 1.5 * beside('wagons', 70);
       if (kind === 'wash') v += wet(x, z) < 40 ? 2.6 * exp(-wet(x, z) / 14) : 0.9 * min(1, beside('wagons', 22)) - beside('wash', 60); // prettier-ignore
+      if (close !== least) v += 0.5;
       if (kind === 'hut') v += 0.22 * min(5, beside('hut', 8)) + 0.3 * min(1, beside('fire', 9)) - 0.045 * way.long - 0.5 * min(1, beside('heap', 6)); // prettier-ignore
       if (kind === 'fire') v += 0.4 * min(5, beside('hut', 9)) - 2 * beside('fire', 13);
       if (kind === 'ale') v += 0.4 * min(3, beside('stall', 18)) + 0.6 * min(1, beside('wagons', 26)) - 2 * beside('ale', 50); // prettier-ignore

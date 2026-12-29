@@ -110,9 +110,9 @@ export function patch(b, x, y, z, W, H, seed, { what, tied = true, slope = 0 } =
   return kind;
 }
 // Nailed over a hole in a wall that looks to -z at (x, y, z), y being the lower edge.
-export function plate(b, x, y, z, W, H, seed) {
+export function plate(b, x, y, z, W, H, seed, what) {
   const h = chances(seed),
-    kind = WALLED[Math.floor(h(9) * WALLED.length)];
+    kind = what ?? WALLED[Math.floor(h(9) * WALLED.length)];
   if (kind !== 'table')
     b.block(x + 0.04, y + H * 0.1, z + 0.01, W * 1.15, H * 0.95, 0.03, {
       mat: DAUB,

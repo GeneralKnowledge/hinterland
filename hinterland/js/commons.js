@@ -4,8 +4,9 @@
 import { wallOf } from 'base/homes.js';
 import { Mason } from 'base/blocks.js';
 import { put } from 'base/goods.js';
-import { oven, dovecote, haystack, scarecrow, stocks, pound, signpost } from 'base/oldways.js';
+import { oven, dovecote, haystack, scarecrow, stocks, signpost } from 'base/oldways.js';
 import { rough } from 'base/handmade.js';
+import { grow, build } from 'base/fold.js';
 import { sheaves, stacks } from 'base/fieldwork.js';
 import { hash } from 'base/random.js';
 import { ASHLAR, shares } from './lands.js';
@@ -77,7 +78,7 @@ export class Commons {
     if (n >= 3) place('oven', 2.6, 11, oven);
     if (n >= 3 && luck(1, strict ? 0.9 : 0.45)) place('stocks', 1.6, 8, stocks);
     if (luck(2, strict ? 0.7 : 0.35)) place('dovecote', 2.7, 24, dovecote);
-    if (luck(3, 0.6)) place('pound', 3.7, 27, pound);
+    if (luck(3, 0.6)) this.#pen(b, h, y, K, { free, took, all, road, sand });
     if (!sand) {
       const hay = 1 + Math.round(2 * hash(K, 4, 1631)),
         left = Math.ceil((hay * stacks(day)) / 3); // as many as there are at this time of year
@@ -103,6 +104,52 @@ export class Commons {
     }
     this.there.set(h.id, all);
     return took;
+  }
+
+  // The pen for strays: where there is room for one, preferably with its back to a house or a field, as large and as crooked as the place lets it be.
+  #pen(b, h, y, K, { free, took, all, road, sand }) {
+    const inField = (x, z, by) =>
+        h.fields.some(f => {
+          const { c = 1, s = 0 } = f,
+            u = x - f.x,
+            v = z - f.z;
+          return Math.abs(u * c - v * s) < f.w + by && Math.abs(u * s + v * c) < f.d + by;
+        }),
+      // a wall may come closer to things than other things may
+      open = (x, z) =>
+        !h.plots.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 0.4) &&
+        !inField(x, z, 0.5) &&
+        !(h.spots ?? []).some(p => Math.hypot(p.x - x, p.z - z) < p.r + 0.4) &&
+        !took.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 0.6) &&
+        road(x, z) > 2.6 &&
+        water(h.x + x, h.z + z) < sample(h.x + x, h.z + z) - 0.3;
+    let best = null;
+    for (let i = 0; i < 90; i++) {
+      const a = i * 2.4 + 6 * hash(K, 3, 1632),
+        d = 15 + i * 0.3,
+        x = Math.cos(a) * d,
+        z = Math.sin(a) * d;
+      if (!free(x, z, 2.3)) continue;
+      // near something: whoever builds a wall is glad of one they need not build
+      const near = Math.min(...h.plots.map(p => Math.hypot(p.x - x, p.z - z) - p.r), ...h.fields.map(f => Math.hypot(f.x - x, f.z - z) - Math.max(f.w, f.d))), // prettier-ignore
+        v = Math.abs(near - 3.4) + 0.05 * d + 2 * hash(K, i, 1640);
+      if (!best || v < best.v) best = { v, x, z };
+    }
+    if (!best) return;
+    const { x, z } = best,
+      v = y(x, z),
+      f = grow(K, {
+        free: (u, w) => open(x + u, z + w),
+        y: (u, w) => y(x + u, z + w) - v,
+        to: [-x, -z],
+        stony: sand ? 1 : hash(K, 6, 1631),
+      });
+    if (!f) return;
+    build(put(b, x, v, z), f, (u, w) => y(x + u, z + w) - v, { bald: sand });
+    took.push({ x, z, r: f.r });
+    const X = x + f.room.x,
+      Z = z + f.room.z;
+    all.push({ kind: 'pound', id: `pound ${h.id} ${all.length}`, x: h.x + X, z: h.z + Z, y: h.y + y(X, Z), yaw: 0, r: f.r, room: f.room.r - 0.4 }); // prettier-ignore
   }
 
   // ------------------------------------------------------------------ where roads part

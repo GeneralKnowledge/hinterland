@@ -255,7 +255,7 @@ export class Wayfarers extends Part {
       const stay = p.inn && this.g.wayside?.stay(p, day);
       if (stay) {
         men.forEach((m, i) => stay.men[i] && put(p, m, stay.men[i]));
-        if (p.kind === 'cart') carts.push(cartAt(`road ${p.id}`, stay.cart, 0, this.up, { donkey: pulls(p), camp: stay.cart })); // prettier-ignore
+        if (p.kind === 'cart') carts.push(cartAt(`road ${p.id}`, stay.cart, 0, this.up, { donkey: !stay.cart.left && pulls(p), camp: stay.cart.left ? null : stay.cart })); // prettier-ignore
         continue;
       }
       let cx = w.x + fz * side * 8,

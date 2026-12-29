@@ -43,7 +43,6 @@ export const BEDS = [
   [0.3, 9.7],
 ].map(([x, z]) => ({ x, z, w: 1.5, d: 3.5 }));
 export const PEN = { x: 4.9, z: 7.4, w: 4.6, d: 5.6 };
-export const PILE = { x: -4.4, z: 0.2 };
 const ROOM = 10.4, // how much of a circle one homestead needs, round a point behind the house
   MID = 5;
 

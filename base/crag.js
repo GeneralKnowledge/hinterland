@@ -152,7 +152,8 @@ export function crag(b, { g, k = 0 }) {
       r = 1.75;
     for (let i = 0; i < 17; i++) {
       const a = 2.5 + (i / 16) * 5.35,
-        [u, v] = [x + r * cos(a), z + r * sin(a)];
+        e = r * (1 + 0.16 * Math.sin(2 * a + 6 * h(396)) + 0.1 * Math.sin(3 * a + 6 * h(397))), // round the boulders that were there
+        [u, v] = [x + e * cos(a), z + e * sin(a)];
       for (let j = 0; j < 3; j++) b.block(u, g(u, v) - 0.15 + j * 0.29, v, 0.72 - 0.08 * j, 0.32, 0.42 - 0.05 * j, { mat: STONE, solid: j === 1, yaw: -a - 1.5708 + 0.25 * (h(400 + 3 * i + j) - 0.5), tx: 0.88, tz: 0.85, seed: h(460 + 3 * i + j) }); // prettier-ignore
     }
     b.block(x, g(x, z) - 0.02, z, 1.3, 0.07, 1.1, { mat: STRAW, ...no, tx: 0.7, tz: 0.7 });

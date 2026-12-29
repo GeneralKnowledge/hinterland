@@ -157,6 +157,9 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **Who found no roof simply vanished from a town.** Now they put up a hut at its edge, on one of the outer spots of its plan; a hut that has stood long enough in a place that can
   feed it becomes a house, so a town can outgrow what it was planned for. Whoever leaves a place goes to the next that has bread, or before the gates of its city. How many live there
   is in the city's book (`outside()` in `base/trade.js`), and whoever rules lets them be, takes them in or has the huts torn down, by what they are like and how things stand.
+- **What stood round a house was drawn from a list by chance, and every village had the same round pen** (Reuben, 29 December 2026: "History to inform everything"). Now a house has had
+  households before this one. Each made or took what it needed, used what lay there already even where it does the job badly, and left what was too heavy. The list, the round pound
+  and the wheel, boards and barrel that turned up again from nowhere are gone.
 - **Every town had two farm hamlets, each of seven homesteads in a ring in a round clearing, and the landlords' estates came from a list.** Now a town has as many as it takes to
   feed it and the land allows, each as large as its soil and water let it be; houses go where whoever comes likes it best of what is left, the clearing has the shape of what they
   use, and a landlord sits where there is much to own (`hinterland/js/roads.js`, `steading.js`). A farm brings in as much as its size (`size` in `base/trade.js`).
@@ -164,6 +167,8 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   go up where there is room and stay there when more people come (`dens()` in `base/camp.js`). The yard where a camp works still lies the same in every camp.
 - **The old prototypes are no longer checked** (Reuben, 29 December 2026: "completely silly"). `base/tools/check.mjs` plays Hinterland. They stay as they are; nothing is kept for them.
 - **Farmhands bound sheaves in one field that had been cut in another**, and a farm could have a field 250 m away by its lanes. Both are gone.
+- **Stories at an inn are never written, only told** (Reuben, 29 December 2026: twenty people crammed in by a storm, each with something to tell). Whoever tells one had it happen to them:
+  it is a moment in `trade.lives`, and `js/yarns.js` only finds the words. Nobody is invented to fill the room either. If few were on the road, it is a quiet night. They keep fewer moments than others do, so a save after six years is about 45 KB longer.
 
 ## Next
 

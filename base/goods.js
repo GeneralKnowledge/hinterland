@@ -341,6 +341,33 @@ const crate = (b, x = 0, y = 0, z = 0, yaw = 0, k = 0.55) => {
     for (const f of [-1, 1]) o.block(e * k * 0.48, -0.01, f * k * 0.48, 0.07, k * 0.83, 0.07, w);
 };
 
+// Stones laid round a fire, r across: what was at hand, no two alike, one pushed aside where the pot is taken off.
+export const firestones = (b, r, k = 0) => {
+  const h = q => hash(k, q, 1242),
+    gap = h(0) * 6.283;
+  for (let i = 0, a = 0; a < 6.283 - 0.3; i++) {
+    const wide = 0.24 + 0.3 * h(i * 5 + 1),
+      A = gap + a + wide / (2 * r),
+      out = r * (1 + 0.22 * (h(i * 5 + 2) - 0.5)) + (i ? 0 : 0.16);
+    b.block(
+      Math.cos(A) * out,
+      -0.12,
+      Math.sin(A) * out,
+      wide,
+      0.24 + 0.2 * h(i * 5 + 3),
+      0.22 + 0.16 * h(i * 5 + 4),
+      {
+        ...s,
+        yaw: 1.571 - A + 0.5 * (h(i * 5 + 5) - 0.5),
+        tx: 0.7 + 0.2 * h(i + 90),
+        tz: 0.7,
+        seed: h(i + 60),
+      },
+    );
+    a += (wide + 0.03 + 0.09 * h(i + 30)) / r;
+  }
+};
+
 // ------------------------------------------------------------------ what lies about, in the form things.js wants it
 export const KINDS = {
   wheel: { make: b => wheel(b, 0.52, 1.42) },
@@ -1219,97 +1246,3 @@ Object.assign(KINDS, {
   },
 });
 export const DOOR = HOLE; // how high the hole of `hollow` is
-
-// ------------------------------------------------------------------ beside a house
-// What a household keeps against its walls and in its yard. at: put() of that house (front to -z), w and d its size.
-const AGAINST = [
-  (b, L) => stacked(b, Math.min(L, 2.2), 0.95),
-  b => {
-    barrel(b);
-  },
-  b => {
-    bucket(b);
-    stool(put2(b, 0.6, 0));
-  },
-  b => {
-    basket(b);
-    basket(put2(b, 0.55, 0.1));
-  },
-  b => {
-    sack(b);
-    sack(put2(b, 0.48, 0.05), 3);
-  },
-  b => spade(b, 0.3),
-  b => bench(b),
-  b => {
-    crate(b);
-    crate(b, 0.15, 0.44, 0.02, 0.3, 0.42);
-  },
-  b => wheel(b, 0.5, 0.2),
-  b => {
-    b.block(0, 0, 0, 1.3, 0.42, 0.5, W).block(0, 0.36, 0, 1.12, 0.08, 0.34, { mat: BURNT, ...no });
-  }, // a trough
-  b => {
-    stick(b, [0, 0, 0], [0.1, 1.3, 0.28], 0.014);
-    b.block(0, -0.02, -0.02, 0.24, 0.26, 0.07, { ...T, pitch: 0.2, tx: 0.4 });
-  },
-  b => {
-    for (let i = 0; i < 3; i++)
-      b.block(i * 0.36, 0, 0.08 * (i % 2), 0.24, 0.32, 0.24, { ...E, tx: 1.25, tz: 1.25 });
-  },
-];
-const YARD = [
-  chopping,
-  b => {
-    twigs(b, 14, 1.2);
-    billets(b, 3, 0.8, 4);
-  },
-  b => {
-    stool(b);
-    basket(put2(b, 0.6, 0.3));
-  },
-  horse,
-  b => {
-    bucket(b, true);
-  },
-  KINDS.wheel.make,
-  KINDS.planks.make,
-  (b, k) => {
-    for (const x of [-1.7, 1.7]) b.block(x, -0.3, 0, 0.08, 2.2, 0.08, w);
-    stick(b, [-1.7, 1.82, 0], [0, 1.7, 0], 0.008, { ...T, thin: 1 });
-    stick(b, [0, 1.7, 0], [1.7, 1.82, 0], 0.008, { ...T, thin: 1 });
-    for (let i = 0; i < 4; i++) {
-      const h = 0.5 + 0.35 * hash(i, 1, 1271 + k);
-      b.block(-1.2 + i * 0.72, 1.72 - h, 0, 0.5, h, 0.018, rag([0, 5, 12, 14, 3, 6][(i + k) % 6]));
-    }
-  }, // washing
-  b => {
-    for (let i = 0; i < 7; i++)
-      b.block((hash(i, 1, 1272) - 0.5) * 1.6, 0, (hash(i, 2, 1272) - 0.5) * 1.6, 0.3, 0.1, 0.25, {
-        ...T,
-        tx: 0.4,
-        tz: 0.4,
-        yaw: i,
-      });
-  },
-];
-export function household(b, x, y, z, yaw, p, k) {
-  const h = q => hash(k, q, 1281),
-    side = h(1) < 0.5 ? -1 : 1,
-    n = 2 + Math.floor(2.6 * h(2));
-  for (let i = 0; i < n; i++) {
-    const f = AGAINST[Math.floor(h(3 + i) * AGAINST.length)],
-      e = i % 2 ? -side : side,
-      c = Math.cos(yaw),
-      q = Math.sin(yaw),
-      u = e * (p.w / 2 + 0.34),
-      v = (h(6 + i) - 0.4) * p.d * 0.45;
-    f(
-      put(b, x + u * c + v * q, y(x + u * c + v * q, z - u * q + v * c), z - u * q + v * c, yaw + e * 1.5708),
-      p.d * 0.7,
-    );
-  }
-  return n;
-}
-export const yard = (b, x, y, z, k) =>
-  YARD[Math.floor(hash(k, 1, 1282) * YARD.length)](put(b, x, y, z, hash(k, 2, 1282) * 6.283), k);

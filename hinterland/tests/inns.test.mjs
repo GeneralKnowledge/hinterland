@@ -75,7 +75,8 @@ test('two years: it lives off those who come by, and every number is still one',
         if (p.inn && !seen.has(p.id + ' ' + Math.floor(d))) {
           seen.add(p.id + ' ' + Math.floor(d));
           stops++;
-          assert.ok(Math.hypot(p.x - e.at.gate[0], p.z - e.at.gate[1]) < 130 || p.inn !== e.at.id);
+          // in the snow they leave the cart where it is, and walk
+          assert.ok(w.storm || Math.hypot(p.x - e.at.gate[0], p.z - e.at.gate[1]) < 130 || p.inn !== e.at.id);
         }
       if (d % 1 === 0.5) guests += inn.tavern.s.night?.who.length ?? 0;
       for (const k in w.store) assert.ok(w.store[k] >= 0, k);

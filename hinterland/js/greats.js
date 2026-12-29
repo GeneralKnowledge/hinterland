@@ -3,14 +3,13 @@
 // +z, y = 0 the ground before its door. (The tavern, the smithy and the stable are made in base/hall.js, the cathedral in minster.js.)
 import { STONE, DAUB, WOOD, THATCH, GLOW, OLD, IRON } from 'base/homes.js';
 import { put, sack, barrel } from 'base/goods.js';
-import { hash } from 'base/random.js';
+import { shape, palace, chance, court } from './palace.js';
 
 const { max, min, round, floor } = Math,
   no = { solid: false },
   stone = { mat: OLD, course: 0.6 };
+export { court };
 export const THRONE = [0.52, 0.32]; // how high, and how far its edge is from where one sits
-// The open court before the seat, and where the throne stands on it, along z: 0 is the middle of its ground.
-export const court = p => ({ from: p.deep / 2 - 9, throne: p.deep / 2 - 6.6 });
 
 // A hall with a pitched roof along x or z, and buttresses where it is tall.
 function hall(
@@ -65,23 +64,20 @@ const doorway = (b, z, w, h, y = 0) => {
 
 export const GREAT = {
   seat(b, p, { q, dry, flag, sign }) {
-    const { wide, deep } = p,
+    const { wide } = p,
       F = court(p),
-      back = -deep / 2,
-      front = F.from,
-      D = front - back,
-      trim = e => p.trim?.[e < 0 ? 0 : 1] ?? 0, // where a street cuts off a corner, the wing on that side is built narrower
+      S = shape(p, dry), // js/palace.js, which puts the rooms into it
+      { front, back, D } = S,
       banner = (x, y, z, w, h) => b.block(x, y, z, w, h, 0.08, { mat: 10 + flag, glyph: sign + 1, ...no });
     // the court before it: paved, one step up, with a piece of low wall at its sides
     for (const e of [-1, 1]) b.block((e * (wide - 1)) / 2, -1, front + 2.5, 1, 1.9, 5, stone);
     if (dry) {
       // a tower in steps, and lower halls with domes leaning on it, more on one side than on the other
-      const T = min(D, wide * 0.6),
-        off = (wide - T) * (q(1) - 0.5) * 0.9,
+      const { T, off } = S,
         z = back + D / 2;
       let y = 0,
         w = T;
-      for (const h of [11 + 4 * q(2), 10 + 4 * q(3), 12, 10 + 5 * q(4)]) {
+      for (const h of [S.h, 10 + 4 * q(3), 12, 10 + 5 * q(4)]) {
         b.block(off, y - (y ? 0 : 2), z, w, h + (y ? 0 : 2), w, {
           mat: OLD,
           course: 1.1,
@@ -106,12 +102,7 @@ export const GREAT = {
       b.ring(off, y + 8.5, z, 8.4, 1.4, 1.4, { mat: OLD, gap: 0.16, n: 44, solid: false });
       b.block(off, y - 1, z, 2.2, 3, 2.2, { mat: OLD, tx: 0.5, tz: 0.5 });
       b.block(off, y + 2.2, z, 1.2, 1.2, 1.2, { mat: GLOW, ...no });
-      for (const e of [-1, 1]) {
-        const side = wide / 2 - e * off - T / 2 - trim(e);
-        if (side < 3) continue;
-        const h = 5 + 4 * q(6 + e),
-          d = D * (0.6 + 0.4 * q(8 + e)),
-          x = off + e * (T / 2 + side / 2 - 0.2);
+      for (const { e, side, x, d, h } of S.wings) {
         b.block(x, -2, back + d / 2, side, h + 2, d, { mat: OLD, course: 0.6, seed: q(10 + e) });
         b.block(x, h, back + d / 2, side, 0.7, d, { mat: OLD, ...no });
         lights(b, x, h * 0.45, back + d + 0.02, max(1, round(side / 3)), 2.6, 0.7, h * 0.35);
@@ -123,16 +114,9 @@ export const GREAT = {
       p.tall = y + 17;
     } else {
       // a great hall under a steep roof, a tower at one corner of it, and wings that were built when there was money
-      const e = q(1) < 0.5 ? -1 : 1,
-        W1 = wide * (0.55 + 0.1 * q(2)),
-        x = (e * (wide - W1)) / 2,
-        H = 8 + 3 * q(3),
-        t = 8 + 2 * q(4);
+      const { e, W1, x, H, t, X, zt, top, wing } = S;
       hall(b, x, back + D / 2, W1, D * 0.82, H, { seed: q(5), rise: 0.75, along: 'x', ribs: 5 });
       lights(b, x, H * 0.35, back + D * 0.91 + 0.02, 5, W1 / 6, 1.1, H * 0.45);
-      const X = x - e * (W1 / 2 + t / 2 - 1),
-        zt = back + D - t / 2,
-        top = 24 + 8 * q(6);
       b.block(X, -2, zt, t, top + 2, t, { mat: OLD, course: 0.7, tx: 0.93, tz: 0.93, seed: q(7) });
       b.block(X, top, zt, t * 1.08, 1, t * 1.08, { mat: OLD, ...no });
       for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) if (u || v) b.block(X + u * t * 0.44, top + 1, zt + v * t * 0.44, 1.2, 1.3, 1.2, { mat: OLD, ...no }); // prettier-ignore
@@ -140,13 +124,19 @@ export const GREAT = {
       lights(b, X, top * 0.3, zt + t * 0.5, 1, 1, 0.6, 2);
       banner(X, top * 0.4, zt + t * 0.51, 1.8, top * 0.26);
       b.ring(X, top + 6.4, zt, 5, 0.9, 0.9, { mat: OLD, gap: 0.16, n: 36, solid: false });
-      const rest = wide - W1 - t + 1 - trim(-e);
-      if (rest > 3)
-        hall(b, -e * (wide / 2 - trim(-e) - rest / 2), back + D * 0.35, rest, D * 0.7, 4.5 + 2 * q(8), { seed: q(9), mat: q(10) < 0.5 ? DAUB : OLD, rise: 0.6, roof: q(11) < 0.5 ? WOOD : THATCH, along: 'z' }); // prettier-ignore
+      if (wing) hall(b, wing.x, back + D * 0.35, wing.side, wing.d, wing.h, { seed: q(9), mat: q(10) < 0.5 ? DAUB : OLD, rise: 0.6, roof: q(11) < 0.5 ? WOOD : THATCH, along: 'z' }); // prettier-ignore
       hall(b, x + e * W1 * 0.18, front - 1.6, 6, 3.4, 4.4, { seed: q(12), rise: 0.55, along: 'z' }); // the porch
       doorway(put(b, x + e * W1 * 0.18, 0, 0), front + 0.1, 2.6, 3.4);
       b.block(x - e * W1 * 0.3, H, back + D * 0.3, 1.6, H * 0.9, 1.6, { mat: STONE, ...no });
       p.tall = top + 12;
+    }
+    // the small windows of the rooms inside, each in its frame
+    for (const w of palace(p, dry).own) {
+      const x = w.x + w.nx * 0.82,
+        z = w.z + w.nz * 0.82,
+        at = (v, y, h, o) => b.block(x, y, z, w.nx ? 0.3 : v, h, w.nx ? v : 0.3, { ...no, ...o });
+      at(w.wide + 0.36, w.sill - 0.2, w.tall + 0.4, { mat: OLD });
+      b.block(x + w.nx * 0.13, w.sill, z + w.nz * 0.13, w.nx ? 0.1 : w.wide, w.tall, w.nx ? w.wide : 0.1, { mat: GLOW, ...no }); // prettier-ignore
     }
     // where whoever rules sits by day, under a cloth
     const s = put(b, 0, 0, F.throne);
@@ -232,5 +222,4 @@ export const GREAT = {
     }
   },
 };
-export const raising = (kind, p, how) => b =>
-  GREAT[kind](b, p, { ...how, q: i => hash(round(p.x * 7) + i, round(p.z * 7), 2241) });
+export const raising = (kind, p, how) => b => GREAT[kind](b, p, { ...how, q: chance(p) });

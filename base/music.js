@@ -25,7 +25,7 @@ export const IN = 7, // seconds a song takes to come
   REST = { some: [100, 260], most: [5, 14] }, // seconds between two songs
   AGAIN = 480; // what was heard less than so many seconds ago is not begun early because somebody comes to its place
 // How loud a song is with everything set to full. Songs are all made equally loud beforehand.
-export const LOUD = 0.22; // some 4 dB below a still wood, with the slider where it is at first
+export const LOUD = 0.5; // Reuben could hardly hear 0.13 of all this under the country (29 December 2026): it begins at 0.25 now
 
 // The songs for a place: its own, or else those of the places it borrows from.
 export function meant(songs, place, instead = {}) {
@@ -124,7 +124,7 @@ class Voice {
 
 export class Music {
   constructor(sound, { songs, from = '', instead = {}, quick = [] }) {
-    Object.assign(this, { sound, songs: [...songs], from, instead, quick, often: 'some', loud: 0.6 });
+    Object.assign(this, { sound, songs: [...songs], from, instead, quick, often: 'some', loud: 0.5 });
     this.heard = new Map();
     this.voices = []; // the last one is what is playing; those before it are going
     this.t = 0;
@@ -134,6 +134,10 @@ export class Music {
     this.loudly = 0; // for how long music has not been welcome
     this.wait = 10 + 12 * Math.random();
     this.coming = null; // { song, data }, fetched and about to begin
+  }
+  // Somebody wants to hear how loud it is: no waiting for the next one.
+  soon() {
+    this.wait = Math.min(this.wait, 0.5);
   }
   // What is being played, if anything is.
   get now() {

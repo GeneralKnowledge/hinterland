@@ -46,17 +46,48 @@ export function tunes(g) {
       else if (g.flight.lift < 60) place = whereabouts(g); // from high up it stays what it was
     }
     const { air, ring, look } = g,
-      storm = Math.max(air.storm, air.roar, ring.roar, ring.dark),
+      // the sky is dark for hundreds of metres round the storm circle, the lake with it; only right under it is there no music
+      storm = Math.max(air.storm, air.roar, ring.roar, smooth(0.8, 1, ring.dark)),
       fight = g.crowd.hunted > 0 || g.arena.on || g.films?.on;
     music.update(dt, { place, calm: fight ? 0 : (1 - smooth(0.15, 0.6, storm)) * (1 - 0.35 * look.inside) });
   }
-  return { tunes: play, music };
+  // While the page of settings lies over a game that stands still, it goes on sounding, and music comes at once, so that both can be set by ear.
+  let ticking = 0;
+  function listen(on) {
+    const { sound } = g;
+    clearInterval(ticking);
+    if (!on) return sound.mute(true);
+    let quiet = true;
+    ticking = setInterval(() => {
+      if (g.shell.playing) return clearInterval(ticking);
+      if (sound.kept && !sound.off) sound.start(); // it was turned on just now
+      if (document.hidden !== quiet) sound.mute((quiet = document.hidden));
+      const { deep } = g.old,
+        room = g.vale.rooms.now;
+      g.hear(0.12, false, deep, room);
+      if (music.often !== 'off') music.soon();
+      play(0.12, deep, room);
+    }, 120);
+  }
+  g.nature.loud = 0.7; // Reuben found it too loud beside music (29 December 2026)
+  return { tunes: play, music, listen };
 }
-// Its lines on the page of settings. put(name, value) keeps what is chosen; there are none while there is no song.
-export const rows = (music, put) =>
-  music.songs.length
+// Their lines on the page of settings. put(name, value) keeps what is chosen; none about music while there is no song.
+export const rows = ({ music, nature }, put) => [
+  { head: 'What you hear' },
+  { text: '', small: 'When you come here from the game, you hear it change as you move these.' },
+  { slide: ['How loud nature is', 0, 1.2, () => nature.loud, v => put('natureLoud', (nature.loud = v))] },
+  ...(music.songs.length
     ? [
-        { head: 'Music' },
+        {
+          slide: [
+            'How loud the music is',
+            0.05,
+            1,
+            () => music.loud,
+            v => put('musicLoud', (music.loud = v)),
+          ],
+        },
         {
           pick: [
             'Gentle music',
@@ -69,18 +100,11 @@ export const rows = (music, put) =>
             v => put('music', (music.often = v)),
           ],
         },
-        {
-          slide: [
-            'How loud the music is',
-            0.05,
-            1,
-            () => music.loud,
-            v => put('musicLoud', (music.loud = v)),
-          ],
-        },
       ]
-    : [];
-export function chosen(music, has) {
+    : []),
+];
+export function chosen({ music, nature }, has) {
   if (['off', 'some', 'most'].includes(has.music)) music.often = has.music;
   if (has.musicLoud > 0) music.loud = Math.min(1, has.musicLoud);
+  if (has.natureLoud >= 0) nature.loud = Math.min(1.2, has.natureLoud);
 }

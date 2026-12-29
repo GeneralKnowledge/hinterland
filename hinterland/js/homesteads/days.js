@@ -428,7 +428,7 @@ class Place {
       if (cook) this.home(s, 'cook', 0.004);
       else if (s.r(304) < 0.4) this.home(s, 'hearth', 0.002);
       this.bench(s, s.r(305) < 0.8 ? 'sup' : 'bread', cook ? 'tray' : undefined, 'table');
-      s.t += 0.022;
+      s.t = max(s.t + 0.006, min(s.t + 0.022, 0.892)); // whoever comes home late eats up quickly
     } else this.home(s, 'table', 0.032);
     yield;
   }

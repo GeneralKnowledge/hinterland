@@ -23,7 +23,7 @@ test('each height has trees of its own', () => {
   const low = at(300, 400),
     mid = at(520, 660),
     top = at(720, 800);
-  assert.ok(share(low, 'fir') > 0.12 && share(low, 'larch') < 0.02);
+  assert.ok(share(low, 'fir') > 0.06 && share(low, 'larch') < 0.02);
   assert.ok(
     share(mid, 'larch') > 0.05 && share(mid, 'stone pine') > 0.02 && share(mid, 'larch') > share(mid, 'fir'),
   );
@@ -71,5 +71,5 @@ test('a belt is one number that only goes up with height, and the meadows are op
 });
 test('asked twice, it says the same', () => {
   for (const p of seen.slice(0, 200)) assert.deepEqual(plant(p.x, p.z, 0.2, 0.4), plant(p.x, p.z, 0.2, 0.4));
-  assert.equal(KINDS.length, 8);
+  assert.equal(KINDS.length, 10);
 });

@@ -565,7 +565,10 @@ export class Places {
     const k = T.tells(i, n);
     if (!k) return null;
     const node = this.city.g.roads,
-      line = told(k.e, id => (id === 'you' ? 'somebody on foot' : node.name1(id))),
+      line = told(k.e, id => (id === 'you' ? 'somebody on foot' : node.name1(id))).replace(
+        'in the tavern in The',
+        'in The',
+      ),
       by =
         k.from >= 0
           ? `${T.name(k.from)} says `

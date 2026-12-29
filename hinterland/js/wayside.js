@@ -3,7 +3,7 @@
 // stand, those who really stop there with their carts get a place in the yard, and whoever plays can sleep, eat, throw dice and buy there.
 // `Lodge` is one of them: a Places (places.js), so the tables, the dice, the talk and the fights are the same as in a city's tavern.
 import { Mason } from 'base/blocks.js';
-import { YARD, spots, yard } from 'base/innyard.js';
+import { houses, spotsOf, way, yard } from 'base/innyard.js';
 import { BEDS } from 'base/inns.js';
 import { crooked, boards } from 'base/handmade.js';
 import { GEAR } from 'base/crowd.js';
@@ -14,7 +14,7 @@ import { hash } from 'base/random.js';
 import { Places } from './places.js';
 import { arm } from './wares.js';
 import { inns } from './crossings.js';
-import { sample, out } from './map.js';
+import { sample } from './map.js';
 
 const SEEN = 480,
   FOLK = 170, // from how far one sees who is about
@@ -30,6 +30,7 @@ const SEEN = 480,
   DAGGER = ARMS.findIndex(a => a.name === 'a dagger'),
   DEF = { name: 'people of the road', wants: {}, arms: 0.6, dye: 9, sign: 3 },
   one = (l, k, n) => l[Math.floor(hash(k, n, 1984) * l.length)],
+  cap = t => t[0].toUpperCase() + t.slice(1),
   D = Math.hypot;
 const SAY = {
   host: [
@@ -111,34 +112,23 @@ class Lodge extends Places {
       },
       onNews: (...a) => g.hint(...a),
     });
-    sample(at.x, at.z);
-    this.sand = out.hue < -0.6; // where it never rains nobody thatches
+    this.sand = at.sand; // where it never rains nobody thatches
+    this.spots = spotsOf(at.plan);
+    this.beds = { fine: BEDS.fine.name, bed: BEDS.bed.name, barn: this.of.barn ? BEDS.barn.name : 'the hay in the stable', shed: this.of.barn ? BEDS.shed.name : 'a place under the brewing roof' }; // prettier-ignore
     Object.assign(this, { side, at, drawn: {}, on: new Map(), t: 0 });
     for (const p of this.all) p.d = { ...p.spot, yaw: p.yaw };
   }
   plots() {
     const { at } = this.city;
-    return Object.entries(YARD).map(
-      (
-        [
-          kind,
-          {
-            at: [x, z, a],
-            P,
-          },
-        ],
-        i,
-      ) => {
-        const [X, Z] = turned(at, at.hand * x, z);
-        return {
-          kind,
-          P,
-          k: hash(i, Math.floor(at.k * 1e4), 1985),
-          yaw: at.yaw + at.hand * a,
-          spot: { x: X, y: at.y, z: Z },
-        };
-      },
-    );
+    return Object.values(houses(at)).map((h, i) => {
+      const [x, z] = turned(at, h.x, h.z);
+      return {
+        ...h,
+        k: hash(i, Math.floor(at.k * 1e4), 1985),
+        yaw: at.yaw + h.yaw,
+        spot: { x, y: at.y + h.y, z },
+      };
+    });
   }
   get works() {
     const e = this.city.trade?.inns?.get(this.at.id);
@@ -148,9 +138,30 @@ class Lodge extends Places {
   get title() {
     return this.at.name;
   }
-  // Out of the plan of base/innyard.js, which this one may have the other way round.
+  // Out of the yard's own frame into the world, and back.
   to(x, z) {
-    return turned(this.at, this.at.hand * x, z);
+    return turned(this.at, x, z);
+  }
+  back(X, Z) {
+    const c = Math.cos(this.at.yaw),
+      s = Math.sin(this.at.yaw),
+      x = X - this.at.x,
+      z = Z - this.at.z;
+    return [x * c - z * s, x * s + z * c];
+  }
+  // Something in a house as hall.js or innyard.js has it, wherever this one's is, and whichever way round.
+  part(p, x, z) {
+    return this.world(p, x * p.flip, z);
+  }
+  // Where the straw is that is cheap to sleep in, and the bed under the open roof: a point in the world.
+  get straw() {
+    const { barn, stable } = this.of;
+    return barn ? this.part(barn, -2.6, 0.6) : this.part(stable, 4.9, 0.8);
+  }
+  get shed() {
+    const { barn } = this.of,
+      { brewing: B } = this.at.plan;
+    return barn ? this.part(barn, -3.4, 5.6) : this.to(...(B ? [B.x, B.z] : this.at.plan.fire));
   }
   // For places.js, whose spots are a place's own: here they become places in the world.
   on(p, x, z) {
@@ -210,21 +221,13 @@ class Lodge extends Places {
       });
       if (done) return;
     }
-    make('yard', `${kept} ${dead}`, id => {
+    const hot = !this.of.barn && w.brew.length > 0;
+    make('yard', `${kept} ${dead} ${hot}`, id => {
       const { at } = this,
         b = new Mason(at.k),
-        c = Math.cos(at.yaw),
-        s = Math.sin(at.yaw),
-        arms = this.side.leaves(at).map(([x, z]) => [x * c - z * s, x * s + z * c]);
-      yard(b, {
-        g: (x, z) => sample(...turned(at, x, z)) - at.y,
-        k: at.k,
-        hand: at.hand,
-        kept,
-        roads: arms,
-        dead,
-      });
-      edge.homes.thing(id, { x: at.x, y: at.y, z: at.z, yaw: at.yaw }, b, { reach: 32 });
+        arms = this.side.leaves(at).map(([x, z]) => this.back(at.x + x, at.z + z));
+      yard(b, { ...at, g: (x, z) => sample(...this.to(x, z)) - at.y, kept, roads: arms, dead, hot });
+      edge.homes.thing(id, { x: at.x, y: at.y, z: at.z, yaw: at.yaw }, b, { reach: at.plan.R + 6 });
     });
   }
   clear() {
@@ -279,7 +282,7 @@ class Lodge extends Places {
           key: `${q.x} ${q.z}`,
           x,
           z,
-          yaw: this.at.yaw + this.at.hand * q.yaw,
+          yaw: this.at.yaw + q.yaw,
           act: q.act,
           high: q.high,
           seat: q.seat,
@@ -294,12 +297,17 @@ class Lodge extends Places {
     if (i >= GUARD && i < HOST) {
       const n = i - GUARD,
         turn = (n + Math.floor(day)) % 3,
-        G = spots.guard;
+        G = this.spots.guard;
       if (turn === 0) {
         // the door by day, the end of the counter in the evening, and across the threshold of her room at night
         if (late) return inside('rooms', this.of.rooms.plan.spots.door[2], { key: 'watch', place: null, act: 'sitting-idle', seat: [0.12, 0.1] }); // prettier-ignore
         return h > OPEN
-          ? inside('tavern', { x: 2.35, z: 3.6, yaw: 0.5, act: 'idle-foldarms' })
+          ? inside('tavern', {
+              x: 2.35 * this.of.tavern.flip,
+              z: 3.6,
+              yaw: 0.5 * this.of.tavern.flip,
+              act: 'idle-foldarms',
+            })
           : yardly(G.door);
       }
       if (turn === 1) {
@@ -314,12 +322,14 @@ class Lodge extends Places {
       if (late) return null;
       if (h < OPEN && k % 4 === 0) return inside('rooms', this.of.rooms.plan.spots.host[k % 2]);
       if (h < OPEN && w.brew.length && k % 4 === 2)
-        return inside('barn', this.of.barn.plan.spots.brewer[(k >> 2) % 2]);
+        return this.of.barn
+          ? inside('barn', this.of.barn.plan.spots.brewer[(k >> 2) % 2])
+          : this.spots.brewer && yardly(this.spots.brewer[(k >> 2) % 2]);
       return inside('tavern', this.of.tavern.plan.spots.keeper[k % 3], { act: h > OPEN && k % 2 ? 'interact' : 'idle-foldarms' }); // prettier-ignore
     }
     if (i === SERVER) {
       if (w.help < 1 || late) return null;
-      if (h < 0.4 && k % 3 === 0) return yardly(spots.well);
+      if (h < 0.4 && k % 3 === 0) return yardly(this.spots.well);
       return inside('tavern', this.of.tavern.plan.spots.server[k % 4], { act: k % 2 ? 'interact' : 'idle-listening' }); // prettier-ignore
     }
     if (i === OSTLER) {
@@ -331,20 +341,19 @@ class Lodge extends Places {
     if (!q) return null;
     return { ...q, key: `${q.x} ${q.z}`, place: q.via ? q.place : null };
   }
-  // The way from where somebody is to where they are going: out by one door and in by the other.
+  // The way from where somebody is to where they are going: out by one door, round whatever stands between, and in by the other.
   #way(from, to) {
-    const l = [],
-      doors = (kind, back) => {
-        const p = this.of[kind],
-          d = p.plan.door.map(q => this.world(p, ...q));
-        l.push(...(back ? d.reverse() : d));
-      };
-    if (from.place !== to.place) {
-      if (from.place) doors(from.place, true);
-      if (to.place) doors(to.place);
-    }
-    l.push([to.x, to.z]);
-    return l;
+    const doors = kind => {
+        const p = this.of[kind];
+        return p.plan.door.map(q => this.world(p, ...q));
+      },
+      l = from.place && from.place !== to.place ? doors(from.place).reverse() : [],
+      m = to.place && from.place !== to.place ? doors(to.place) : [];
+    m.push([to.x, to.z]);
+    if (from.place && from.place === to.place) return m;
+    const a = l.at(-1) ?? [from.x, from.z];
+    l.push(...way(this.at.plan, this.back(...a), this.back(...m[0])).slice(1, -1).map(q => this.to(...q))); // prettier-ignore
+    return [...l, ...m];
   }
   // Everybody, a step further. Whoever has nothing more to do here goes out of the gate, or to where they sleep, and is not seen after that.
   show(add, day) {
@@ -370,8 +379,9 @@ class Lodge extends Places {
         on.set(i, (e = { ...goal, goal, way: [] }));
       } else if (goal?.key !== e.goal?.key) {
         const h = day % 1,
-          bed = h > SHUT - 0.02 ? (i < HOST || i === HOST ? 'rooms' : 'barn') : null,
-          [gx, gz] = this.to(...spots.gate);
+          bed =
+            h > SHUT - 0.02 ? (i < HOST || i === HOST ? 'rooms' : this.of.barn ? 'barn' : 'stable') : null,
+          [gx, gz] = this.to(...this.spots.gate);
         e.way = this.#way(e, goal ?? (bed ? { place: bed, x: this.of[bed].d.x, z: this.of[bed].d.z } : { place: null, x: gx, z: gz })); // prettier-ignore
         if (!goal && bed) e.way.pop();
         e.goal = goal;
@@ -420,15 +430,16 @@ class Lodge extends Places {
       n = l.indexOf(p),
       from = l.slice(0, n).reduce((v, o) => v + o.men.length, 0),
       h = day % 1,
-      C = spots.carts[n % spots.carts.length],
+      C = this.spots.carts[n % this.spots.carts.length],
+      { well } = this.spots,
       [x, z] = this.to(C[0], C[1]),
       put = (u, v, yaw, o) => {
         const [X, Z] = this.to(u, v);
-        return { x: X, z: Z, yaw: this.at.yaw + this.at.hand * yaw, gear: GEAR.none, ...o };
+        return { x: X, z: Z, yaw: this.at.yaw + yaw, gear: GEAR.none, ...o };
       },
-      [fx, fz] = spots.fire;
+      [fx, fz] = this.spots.fire;
     return {
-      cart: { x, z, yaw: this.at.yaw + this.at.hand * C[2], still: true },
+      cart: { x, z, yaw: this.at.yaw + C[2], still: true },
       men: p.men.map((m, i) => {
         const k = from + i;
         if (h > SHUT || h < MORNING) return null; // asleep, wherever they have paid for
@@ -440,8 +451,18 @@ class Lodge extends Places {
           });
         }
         return i % 2
-          ? put(spots.well.x, spots.well.z - 0.8 * (k % 3), spots.well.yaw, { act: 'idle-talking' })
-          : put(C[0] + 1.5, C[1] + 0.8 * i, C[2] + 1.2, { act: 'interact' });
+          ? put(
+              well.x + 0.8 * Math.cos(well.yaw) * ((k % 3) - 1),
+              well.z - 0.8 * Math.sin(well.yaw) * ((k % 3) - 1),
+              well.yaw,
+              { act: 'idle-talking' },
+            )
+          : put(
+              C[0] + 1.5 * Math.cos(C[2]) + 0.8 * i * Math.sin(C[2]),
+              C[1] - 1.5 * Math.sin(C[2]) + 0.8 * i * Math.cos(C[2]),
+              C[2] + 1.2,
+              { act: 'interact' },
+            );
       }),
     };
   }
@@ -453,8 +474,8 @@ class Lodge extends Places {
       l = [];
     if (!W || h < 0.55 || h > 0.985) return l;
     const at = (p, x, y, z) => {
-      const [X, Z] = this.world(p, x, z);
-      l.push({ x: X, y: this.at.y + y, z: Z });
+      const [X, Z] = this.part(p, x, z);
+      l.push({ x: X, y: p.spot.y + y, z: Z });
     };
     if (h < SHUT) at(this.of.tavern, -1.6, 1.8, -5);
     if (h < 0.8 && W.w.help) at(this.of.stable, 1.2, 1.8, -4.4);
@@ -474,11 +495,13 @@ class Lodge extends Places {
         home,
       });
     return [
-      ...(w.store.wood > 0 ? [one(T, [-6.05, 10.4, 1.2], true, 1)] : []),
+      ...(w.store.wood > 0 ? [one(T, T.P.pipe, true, 1)] : []),
       ...(w.brew.length
-        ? [one(B, [5.3, 5.6, 1.2], true, 3)]
+        ? B
+          ? [one(B, [5.3 * B.flip, 5.6, 1.2], true, 3)]
+          : []
         : w.kept > 0.4
-          ? [one(R, [-7.2, 6.2, 0.5], false, 2)]
+          ? [one(R, [-7.2 * R.flip, 6.2, 0.5], false, 2)]
           : []),
     ];
   }
@@ -524,27 +547,28 @@ class Lodge extends Places {
     if (this.barred(st)) return l;
     l.push({ head: 'A place to sleep' });
     const mine = w.you?.bed && w.you.day === day ? w.you.bed : null;
-    if (mine)
-      l.push({ text: `${BEDS[mine].name[0].toUpperCase() + BEDS[mine].name.slice(1)} is yours tonight.` });
+    if (mine) l.push({ text: `${cap(this.beds[mine])} is yours tonight.` });
     else
       for (const k in BEDS) {
         const small = {
           fine: 'A bed with curtains, a fire of its own, and a door. First door under the gallery.',
           bed: 'Middle door. You may have to share it.',
           barn: 'Straw, and whoever else is in it. It is dry.',
-          shed: 'Round the back, beside the midden. It is not dry.',
+          shed: this.of.barn
+            ? 'Round the back, beside the midden. It is not dry.'
+            : 'Beside the copper. Warm while she is brewing, and only then.',
         }[k];
         if (W.free(k) < 1) {
-          l.push({ text: `${BEDS[k].name[0].toUpperCase() + BEDS[k].name.slice(1)}: ${k === 'fine' && w.kept < 0.4 ? 'the rain comes in there now' : 'taken'}.` }); // prettier-ignore
+          l.push({ text: `${cap(this.beds[k])}: ${k === 'fine' && w.kept < 0.4 ? 'the rain comes in there now' : 'taken'}.` }); // prettier-ignore
           continue;
         }
         if (bag.coin < BEDS[k].coin) {
-          l.push({ text: `${BEDS[k].name}, ${BEDS[k].coin} coin`, small });
+          l.push({ text: `${cap(this.beds[k])}, ${BEDS[k].coin} coin`, small });
           continue;
         }
         l.push({
           act: [
-            `${BEDS[k].name[0].toUpperCase() + BEDS[k].name.slice(1)}, ${BEDS[k].coin} coin`,
+            `${cap(this.beds[k])}, ${BEDS[k].coin} coin`,
             act(() => {
               if (!W.bed(k, bag)) return 'Somebody else was quicker.';
               w.you = { ...w.you, bed: k, day };
@@ -576,6 +600,25 @@ class Lodge extends Places {
         bag.food += 2;
         return 'Wrapped in a cloth that has been a shirt.';
       });
+    const fish = this.from('fish'),
+      deer = this.from('game');
+    if (S.food > 0.3 && fish)
+      sell('Two smoked fish', 2, `From ${fish}, down by the water. They keep.`, () => {
+        S.food -= 0.15;
+        bag.food += 2;
+        return 'She ties them together by the tails, so that you can hang them from your belt.';
+      });
+    if (S.food > 0.3 && deer)
+      sell(
+        'Dried venison',
+        4,
+        `${deer} lives out there in the trees, and comes in when there is meat.`,
+        () => {
+          S.food -= 0.2;
+          bag.food += 4;
+          return 'You could mend a boot with it. It tastes better than that.';
+        },
+      );
     if (!st.arms.includes(DAGGER))
       sell(
         'A small knife',
@@ -618,6 +661,35 @@ class Lodge extends Places {
     });
     return l;
   }
+  // Who near by sells her fish or deer: their name, or null if nobody lives there now. what: 'fish' or 'game'.
+  from(what) {
+    const o = this.at.gives[what];
+    return (o && this.side.g.edge.loners.who({ o }, 0, this.city.now)?.name) ?? null;
+  }
+  // What there is to eat that is hot: { name, says }.
+  get dish() {
+    const fish = this.from('fish'),
+      deer = this.from('game'),
+      day = Math.floor(this.city.now);
+    if (deer && (!fish || day % 3 === 0))
+      return {
+        name: 'Venison and barley',
+        says: `${deer} brought the deer in on foot. It was a long way for both of them.`,
+      };
+    if (fish)
+      return day % 2
+        ? {
+            name: 'Fish from the pan, with bread',
+            says: `${fish} pulled it out this morning. Mind the bones.`,
+          }
+        : {
+            name: 'Fish stew',
+            says: `Whatever ${fish} could not sell whole. It is better than the whole ones.`,
+          };
+    return this.sand
+      ? { name: 'Flat bread and lentils', says: 'There is sand in it. There is sand in everything.' }
+      : null;
+  }
   blade(st) {
     return st.arms.some(i => ARMS[i].long > 0 && !ARMS[i].blunt && !ARMS[i].shot);
   }
@@ -628,7 +700,7 @@ class Lodge extends Places {
   }
   hands(st, l) {
     const W = this.works;
-    if (!W || D(this.at.x - st.x, this.at.z - st.z) > 34) return;
+    if (!W || D(this.at.x - st.x, this.at.z - st.z) > this.at.plan.R + 12) return;
     const { w } = W,
       g = this.city.g,
       now = this.city.now,
@@ -640,18 +712,20 @@ class Lodge extends Places {
       at = (kind, x, z) => this.world(this.of[kind], x, z),
       T = this.of.tavern.plan.spots;
     if (h < SHUT || h > 1 - MORNING) {
-      near(...at('tavern', 3.45, 0.35), 2.1, `Talk to ${w.host.name}`, () => g.inn.counter(this));
+      near(...this.part(this.of.tavern, 3.45, 0.35), 2.1, `Talk to ${w.host.name}`, () =>
+        g.inn.counter(this),
+      );
       const N = W.tavern.s.night;
       if (h > OPEN && N?.dice.length && Math.floor(now) === N.day && !this.fight && !this.barred(st))
         near(...at('tavern', T.dice.reduce((v, q) => v + q.x / T.dice.length, 0), T.dice.reduce((v, q) => v + q.z / T.dice.length, 0)), 2.2, 'Sit down to the dice', () => g.inn.dice(this)); // prettier-ignore
     }
     if (st.kit.skin >= 0 && st.kit.skin < 5)
-      near(...this.to(...spots.at), 2.4, 'Fill your waterskin', () => {
+      near(...this.to(...this.spots.at), 2.4, 'Fill your waterskin', () => {
         st.kit.skin = 5;
         g.hint('Cold enough to hurt your teeth.', 4);
       });
     else if (st.hp < 1)
-      near(...this.to(...spots.at), 2.4, 'Drink from the well', () => {
+      near(...this.to(...this.spots.at), 2.4, 'Drink from the well', () => {
         st.hp = Math.min(1, st.hp + 0.12);
         g.hint('Cold enough to hurt your teeth.', 4);
       });
@@ -663,7 +737,7 @@ class Lodge extends Places {
       !(st.kit.keen > 30) &&
       !this.barred(st)
     )
-      near(...this.to(...spots.grind), 2.6, 'Have your blade sharpened, 2 coin', () => {
+      near(...this.to(...this.spots.grind), 2.6, 'Have your blade sharpened, 2 coin', () => {
         st.bag.coin -= 2;
         W.take(2, 'goods');
         g.hint(this.#whet(st), 6);
@@ -671,7 +745,7 @@ class Lodge extends Places {
     // the bed one has paid for
     const mine = w.you?.bed && w.you.day === Math.floor(now + 0.8) ? w.you.bed : null;
     if (mine && (h > 0.4 || h < MORNING)) {
-      const [x, z] = { fine: at('rooms', -3.6, 0.4), bed: at('rooms', 0.4, 0.4), barn: at('barn', -2.6, 0.6), shed: at('barn', -3.4, 5.6) }[mine]; // prettier-ignore
+      const [x, z] = { fine: this.part(this.of.rooms, -3.6, 0.4), bed: this.part(this.of.rooms, 0.4, 0.4), barn: this.straw, shed: this.shed }[mine]; // prettier-ignore
       near(x, z, 2.6, 'Lie down', () => this.#night(st, mine));
     }
   }
@@ -696,16 +770,17 @@ class Lodge extends Places {
     if (!W) return null;
     const { w } = W,
       i = p.at,
-      pick = l => l[(n + Math.floor(9 * hash(i, 1, 1988))) % l.length];
+      pick = l => l[(n + Math.floor(9 * hash(i, 1, 1988))) % l.length],
+      here = t => (this.of.barn ? t : t.replace('barn, lean-to', 'stable, and under the brewing roof').replace('barn', 'stable').replace('in the lean-to', 'beside the copper')); // prettier-ignore
     if (i === HOST)
       return this.barred(true)
         ? 'Out.'
-        : pick(w.seen < 0.6 || w.lean > 5 ? [...SAY.few, ...SAY.host] : SAY.host);
+        : here(pick(w.seen < 0.6 || w.lean > 5 ? [...SAY.few, ...SAY.host] : SAY.host));
     if (i < HOST) {
       if (w.lean > 6 && n % 3 === 0) return SAY.unpaid;
-      return n % 3 === 1 ? SAY.why[w.guards[i - GUARD].why] : pick(SAY.guard);
+      return n % 3 === 1 ? here(SAY.why[w.guards[i - GUARD].why]) : pick(SAY.guard);
     }
-    if (i === SERVER) return pick(SAY.server);
+    if (i === SERVER) return here(pick(SAY.server));
     if (i === OSTLER)
       return w.store.hay < 1 ? 'That is the last of the hay, and they keep coming.' : pick(SAY.ostler);
     return this.gossip(i - REGULAR, n);
@@ -741,7 +816,7 @@ class Lodge extends Places {
       : p.plan.spots.berth.slice(0, 4).map((q, i) => {
           const [x, z] = this.world(p, q.x, q.z),
             m = this.person(OSTLER);
-          return { id: `${this.at.id}:stall:${i}`, x, y: this.at.y, z, yaw: p.yaw, w: 2.1, d: 2.7, owner: { name: m.name, id: m.id }, city: this.at.id }; // prettier-ignore
+          return { id: `${this.at.id}:stall:${i}`, x, y: p.spot.y, z, yaw: p.yaw, w: 2.1, d: 2.7, owner: { name: m.name, id: m.id }, city: this.at.id }; // prettier-ignore
         });
   }
 }
@@ -823,7 +898,7 @@ export class Wayside {
       o.show(add, day);
       const h = day % 1;
       if (o.works && h > OPEN && h < 0.86) {
-        const [x, z] = o.to(...spots.fire);
+        const [x, z] = o.to(...o.spots.fire);
         roads.fires.push({ x, y: roads.up(x, z), z, wide: 1, hot: 0.9 });
       }
     }

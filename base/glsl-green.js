@@ -33,6 +33,8 @@ vec3 leafLight(vec3 alb,vec3 n,vec3 V,float sun,float ao,float thin){
 
 // The leaves that lie under the trees: which trees stand where, told as two slopes about the eye. Only where a game says so (`litter` in greenery()).
 export const KINDS_NEAR = /* glsl */ `
+uniform vec4 uRain; // how much comes down here (niche.js), and how that changes going x and z
+float rainAt(vec2 rel){return sat(uRain.x+dot(uRain.yz,rel*min(1.,300./max(length(rel),1.))));}
 uniform vec3 uKindP,uKindQ;uniform vec4 uFloor; // how strong each is here, and how it changes going x and z | how much of all this there is; the time of year, 0..1 from spring
 float beechAt(vec2 rel){return smoothstep(.0,.14,uKindP.x+dot(uKindP.yz,rel))*(1.-smoothstep(.22,.38,uKindQ.x+dot(uKindQ.yz,rel)));}
 float firAt(vec2 rel){return smoothstep(.22,.38,uKindQ.x+dot(uKindQ.yz,rel));}
@@ -74,6 +76,9 @@ void main(){
   // meadow: from blue green in the hollows to straw on the dry rises
   vec3 mead=mix(vec3(.052,.092,.026),vec3(.125,.150,.042),smoothstep(.25,.8,n0.x*.6+n1.y*.4));mead=mix(mead,vec3(.205,.190,.070),smoothstep(.62,.95,n1.x*.55+big.x*.5)*.55);
   mead*=.70+.60*n2.x;mead*=mix(1.,.62+.76*n3.y,1.-smoothstep(10.,60.,d));
+  #ifdef LITTER
+  if(uRain.x<.97)mead=mix(mead,paled(mead,1.)*vec3(1.12,1.,.85),.85*smoothstep(.95,.5,rainAt(rel))*(.6+.6*n1.x));
+  #endif
   if(uYear.z>0.)mead=paled(mead,uYear.z*(.35+.6*n1.x));
   // forest floor: litter, moss and earth
   vec4 g4=texture(tM,vec3(w/2.56,3.));
@@ -253,6 +258,7 @@ void main(){
   float s=softSand(vP.xz,vP.y+uCam.y);if(s>0.)s*=builtShadow(vP,vec3(0.,1.,0.));
   vec3 alb=mix(vec3(.012,.030,.008),vec3(.080,.128,.036),t.r)*mix(vec3(.85,.95,1.1),vec3(1.45,1.1,.7),t.g*min(vC.x,1.))*(.7+.6*min(vC.x,1.));
   if(vC.x>1.)alb=mix(alb,dot(alb,vec3(.4,.5,.1))*vec3(2.3,1.12,.42),min(vC.x-1.,1.)); // above 1 it has withered
+  PETAL
   #ifdef SHEDS
   if(vU.z>-.5){if(texture2D(tN,vU.xy*1.3+vP.y*.03+vC.x).y<uYear.y*.8)discard;alb=turned(alb,fract(vC.x*7.),t.g,.38);}
   #endif

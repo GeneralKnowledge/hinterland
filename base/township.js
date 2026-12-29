@@ -56,9 +56,9 @@ function coarse(f, step = 12) {
 // p: { id, x, z, plots: how many houses the place has a living for }. lines: the ways of the country, { a, b, way }, of which those that begin or end at p are led
 // through the place by its own streets (their points are changed). land: { height(x, z), wet(x, z): metres to water }. most: how far from the
 // green anybody may build. small: how the houses of this country are, { w: [from, to], d: [from, to], h: [from, to] }.
-// Gives the place R (how far it is built), homes (its house spots in the order in which they were built, each with its age in years), its age, and returns its lanes, { way, use }.
+// Gives the place R (how far it is built), homes (after the `plots` of them come the outer spots, `out`, for whoever finds no house: its house spots in the order in which they were built, each with its age in years), its age, and returns its lanes, { way, use }.
 export function township(p, lines, land, { most = 58, small, use = 0.35, keep = [] } = {}) {
-  const people = max(12, p.plots * 4.6 * 1.5), // some spots will not do
+  const people = max(12, p.plots * 4.6 * 2), // some spots will not do, and whoever comes later needs one too
     mine = lines.filter(l => l.a === p || l.b === p),
     reach = TownPlan.reach(people),
     height = coarse((x, z) => land.height(p.x + x, p.z + z)),
@@ -105,7 +105,7 @@ export function township(p, lines, land, { most = 58, small, use = 0.35, keep = 
     const w = clamp(max(o.wide, o.deep), small.w) + (p.homes.length ? 0 : 1.6),
       d = clamp(min(o.wide, o.deep), small.d),
       r = hypot(w, d) / 2 + 0.4;
-    if (p.homes.length >= p.plots) break;
+    if (p.homes.length >= p.plots * 1.6 + 1) break;
     if (hypot(o.x, o.z) + r > most || hypot(o.x, o.z) < r + 6.5) continue;
     if (p.homes.some(q => hypot(q.x - o.x, q.z - o.z) < q.r + r)) continue;
     if (keep.some(q => hypot(q.x - o.x, q.z - o.z) < q.r + r)) continue;
@@ -118,19 +118,22 @@ export function township(p, lines, land, { most = 58, small, use = 0.35, keep = 
       d,
       h: small.h[0] + (small.h[1] - small.h[0]) * H(i, 833),
       seed: H(i, 834),
+      ...(p.homes.length >= p.plots && { out: true }),
     });
   }
+  p.plots = min(p.plots, p.homes.length);
   // How many years ago the first people came, and when each house was built: a big place is an old one, and it grew faster than it had.
-  p.age = Math.round(12 + 6 * p.homes.length + 40 * H(0, 836));
-  for (const [i, q] of p.homes.entries())
-    q.age = max(1, Math.round(p.age * (1 - (i / p.homes.length) ** 0.8) * (0.9 + 0.1 * H(i, 837))));
-  p.R = max(34, ...p.homes.map(q => hypot(q.x, q.z) + q.r + 3));
+  const first = p.homes.filter(q => !q.out);
+  p.age = Math.round(12 + 6 * first.length + 40 * H(0, 836));
+  for (const [i, q] of first.entries())
+    q.age = max(1, Math.round(p.age * (1 - (i / first.length) ** 0.8) * (0.9 + 0.1 * H(i, 837))));
+  p.R = max(34, ...first.map(q => hypot(q.x, q.z) + q.r + 3));
   return out;
 }
-// How far a point (from the middle of the place) is from the nearest house or from the green; below 0 on them.
+// How far a point (from the middle of the place) is from the nearest house or from the green; below 0 on them. The outer spots are only trees gone.
 export function built(p, x, z) {
   let d = hypot(x, z) - 9;
-  for (const q of p.homes ?? []) d = min(d, hypot(q.x - x, q.z - z) - q.r);
+  for (const q of p.homes ?? []) d = min(d, hypot(q.x - x, q.z - z) - q.r + (q.out ? 9 : 0));
   return d;
 }
 // Finds a field a place clear of houses and ways, as near as it can: f { w, d }, turned any way. ways: [[[x, z], ...], ...]. Sets its x, z, c, s.

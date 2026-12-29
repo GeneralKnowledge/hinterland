@@ -24,7 +24,8 @@ import { put } from 'base/goods.js';
 import { crooked } from 'base/handmade.js';
 import { hash, smooth } from 'base/random.js';
 import { YEAR } from 'base/world.js';
-import { sample, road, lived } from './land.js';
+import { strike } from 'base/wells.js';
+import { sample, road, water, lived } from './land.js';
 import { shiresNear } from './shire.js';
 
 export const stead = (p, world, r) => {
@@ -57,6 +58,7 @@ export const stead = (p, world, r) => {
   }
   h.spots.push({ x: h.big.x, z: h.big.z, r: 7 });
   layOut(h, road, p.plots ?? 9, p.homes);
+  strike(h, { ground: sample, water, road });
   return h;
 };
 const at = (b, p) => {

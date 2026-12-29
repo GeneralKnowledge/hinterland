@@ -12,7 +12,7 @@ import { colours } from './homes.js';
 import { outfit, sexOf } from './clothes.js';
 import { stature, ducks } from './stature.js';
 import { hunt } from './pack.js';
-import { hash, smooth } from './random.js';
+import { about, hash, smooth } from './random.js';
 import { Laid } from './laid.js';
 import { cartAt, LEADS, LONG, lead } from './carts.js';
 import { talk } from './talk.js';
@@ -515,10 +515,10 @@ export class People {
           const p = s.people[id];
           if (!p) return;
           if (camp) {
-            const a = (i / c.who.length) * 6.283 + c.id;
+            const [a, r] = about(c.who.length, c.id)[i];
             return add(world, p, {
-              x: cx + Math.cos(a) * 1.7,
-              z: cz + Math.sin(a) * 1.7,
+              x: cx + Math.cos(a) * 1.7 * r,
+              z: cz + Math.sin(a) * 1.7 * r,
               yaw: Math.atan2(Math.cos(a), Math.sin(a)),
               sit: 1,
               party: c,

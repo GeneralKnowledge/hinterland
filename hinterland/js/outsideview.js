@@ -313,7 +313,7 @@ export class Outside {
       age = min(1, k);
     if (o.kind === 'hut' && k > 1) narrow(b, { W, D, seed, floors: k - 1, dry }, g);
     else if (o.kind === 'hut') hut(b, { W, D, seed, years: age * 0.95 }, g);
-    else if (o.kind === 'well') well(b, { seed }, g);
+    else if (o.kind === 'well') well(b, { seed, years, dry }, g);
     else if (o.kind === 'stall') booth(b, { W, seed, sells: o.sells }, g);
     else if (o.kind === 'wagons') wagons(b, { W, D, seed, carts: o.carts.filter(c => c.night < 0.75) }, g);
     else if (o.kind === 'ale') alebench(b, { W, D, seed }, g);

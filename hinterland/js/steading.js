@@ -1,4 +1,4 @@
-// Where the homesteads lie: by a small green off the road, as many as the land there feeds, each house with its garden behind it and a pen, and beyond them the strips of the
+// Where the homesteads lie: along the lanes round a well off the road, as many as the land there feeds, each house with its garden behind it and a pen, and beyond them the strips of the
 // fields they share. A few belong to one landlord: a hall, larger fields, and cottages for whoever works there. Only where, and how the
 // ground is there. Who lives in them is homesteads/life.js, and how they look homesteads.js.
 // roads.js says where (settle), once; the ground (map.js) asks stood() from then on. Nobody else has to know the order.
@@ -63,7 +63,7 @@ function layout(node, land, ways) {
       dry: node.land === 'sand',
       near,
       plots: [],
-      fields: [],
+      fields: [], // lanes, trod: where people walk most, as lines and as single pieces; well: [x, z] from the middle
     };
   // A slope that lies as the land lay, only smoother, and never steep.
   let n = 0,
@@ -97,42 +97,98 @@ function layout(node, land, ways) {
     }
     return true;
   };
+  // The lanes: nobody drew them. One goes to the road, the others where people had to go anyway: along the slope rather than up it, along the road, or to the
+  // better ground. They bend, and end where the last house stands.
+  const like = j => hash(k, j, 1602),
+    steep = Math.hypot(o.gx, o.gz),
+    level = Math.atan2(o.gz, -o.gx), // along the slope
+    first = lerp(like(1) * 6.283, level, smooth(0.012, 0.03, steep)) + (like(2) < 0.5 ? 0 : Math.PI),
+    // straight through, round a corner, a fork, or a lane with an end
+    turns = [[0, 2.75 + 0.8 * like(7)], [0, 1.75 + 0.7 * like(7)], [0, 2 + 0.5 * like(7), -2 - 0.6 * like(8)], [0]][
+      node.farms > 5 ? Math.floor(3 * like(6)) : steep > 0.05 ? 3 : Math.floor(4 * like(6))
+    ]; // prettier-ignore
+  const arms = turns.map((t, i) => {
+    const l = [[x, z]];
+    let a = first + t,
+      [X, Z] = l[0];
+    for (let j = 1; j < 8; j++) {
+      a += 0.62 * (hash(k, 10 * i + j, 1627) - 0.5);
+      X += 8 * Math.sin(a);
+      Z += 8 * Math.cos(a);
+      if (road(X, Z) < 7 || !flat(X, Z, 2, 3.6)) break;
+      l.push([X, Z]);
+    }
+    return l;
+  });
+  const legs = l => l.slice(1).map((q, i) => [...l[i], ...q]),
+    lane = (X, Z) => arms.reduce((v, l) => legs(l).reduce((w, s) => Math.min(w, seg(s, X, Z)), v), 99);
+  // The well came before most of the houses: where the ground is low, water is nearest. Beside a lane, not in it.
+  let well = null;
+  for (let i = 0; i < 260; i++) {
+    const r = 6 + 0.11 * i,
+      a = i * 2.399 + like(9) * 6.283,
+      X = x + Math.sin(a) * r,
+      Z = z + Math.cos(a) * r,
+      off = Math.min(lane(X, Z), r - 1);
+    if (off < 2.9 || off > 7.5 || road(X, Z) < 6 || !flat(X, Z, 1.8, 3)) continue;
+    const v = land.ground(X, Z) - o.y + 0.05 * r + 0.1 * Math.max(0, r - 12) + 0.7 * hash(k, i, 1628);
+    if (!well || v < well.v) well = { v, X, Z };
+  }
+  o.well = well ? [well.X - x, well.Z - z] : [4.4, -2.6];
+  const [wx, wz] = [x + o.well[0], z + o.well[1]];
   const free = (X, Z, r) =>
+    D(wx, wz, X, Z) > r + 2.6 &&
+    lane(X, Z) > r + 0.6 &&
     o.plots.every(p => D(p.mx, p.mz, X, Z) > ROOM + r) &&
     o.fields.every(f => D(x + f.x, z + f.z, X, Z) > r + Math.hypot(f.w, f.d) * 0.86);
-  // The houses, one after another, each where whoever comes likes it best of what is left: near the green and near neighbours, or out where there is
-  // more ground, or by the road. How much each of these counts here is the place's own, and so is on which side the good ground lies.
-  const like = j => hash(k, j, 1602),
-    spots = Array.from({ length: 420 }, (_, i) => {
-      const r = 19 + 0.13 * i + 4 * hash(k, i, 1610),
-        a = i * 2.399 + like(1) * 6.283,
-        X = x + Math.sin(a) * r,
-        Z = z + Math.cos(a) * r;
-      return { i, r, X, Z, way: road(X, Z), good: noise(X / 31, Z / 31, 1613) };
-    }).filter(q => q.way > ROOM + 2.5);
-  // from every door one sees the green, and nobody walks through a neighbour's beans to get there
-  const seen = (X, Z) => {
-    const d = D(x, z, X, Z);
-    return o.plots.every(
-      p =>
-        seg([X + ((x - X) * 7) / d, Z + ((z - Z) * 7) / d, x, z], p.mx, p.mz) > ROOM + 1 &&
-        seg([p.mx, p.mz, x, z], X, Z) > ROOM + 1,
-    );
-  };
+  // Where a house could stand: on either side of a lane or of the road, nearer to it or further off, most with the door to it, some with the end of the house;
+  // and a few by themselves behind the others, with their back to the hill.
+  const spots = [];
+  const along = (l, wide, c) =>
+    legs(l).forEach(([a, b, u, v], j) => {
+      const L = Math.hypot(u - a, v - b),
+        way = Math.atan2(u - a, v - b);
+      for (let t = 0; t < L; t += 2.1)
+        for (const e of [-1, 1]) {
+          const i = c * 10000 + j * 100 + Math.floor(t) * 2 + (e > 0),
+            h = q => hash(k, i, q),
+            off = wide + 4.2 * h(1610) ** 2,
+            out = way + (e * Math.PI) / 2,
+            X = a + ((u - a) * t) / L + Math.sin(out) * off,
+            Z = b + ((v - b) * t) / L + Math.cos(out) * off,
+            yaw = out + 0.34 * (h(1603) - 0.5) + (h(1629) < 0.27 ? (h(1630) < 0.5 ? -1 : 1) * (0.8 + 0.6 * h(1631)) : 0); // prettier-ignore
+          spots.push({ i, X, Z, yaw });
+        }
+    });
+  arms.forEach((l, i) => along(l, ROOM + 0.8, i));
+  near.forEach((s, i) => along([[s[0], s[1]], [s[2], s[3]]], ROOM + 3, 10 + i)); // prettier-ignore
+  for (let i = 0; i < 60; i++) {
+    const r = 24 + 0.55 * i,
+      a = i * 2.399 + like(1) * 6.283;
+    spots.push({ i: 900000 + i, X: x + Math.sin(a) * r, Z: z + Math.cos(a) * r, yaw: (steep > 0.02 ? Math.atan2(o.gx, o.gz) : like(12) * 6.283) + 1.2 * (hash(k, i, 1603) - 0.5), alone: 1 }); // prettier-ignore
+  }
+  for (const q of spots) {
+    q.r = D(x, z, q.X, q.Z);
+    q.w = D(wx, wz, q.X, q.Z);
+    q.way = road(q.X, q.Z);
+    q.good = noise(q.X / 31, q.Z / 31, 1613);
+    q.up = o.gx * (q.X - x) + o.gz * (q.Z - z);
+  }
+  // One after another, each where whoever comes likes it best of what is left: near the well and near their own people, or out where there is more ground,
+  // or by the road; above the damp. How much each of these counts here is the place's own. What a landlord built for hands was built close together.
   while (o.plots.length < node.farms) {
     const by = q => {
       const near = Math.min(...o.plots.map(p => D(p.mx, p.mz, q.X, q.Z)), 60);
-      return (0.3 + 0.9 * like(3)) * q.r + 1.1 * like(4) * (o.plots.length ? near : 0) + 0.8 * like(5) * Math.min(q.way, 50) - 34 * q.good; // prettier-ignore
+      return (0.25 + 0.5 * like(3)) * q.w + 0.12 * q.r + (0.25 + 1.2 * like(4)) * (o.plots.length ? near : 0) + 0.5 * like(5) * Math.min(q.way, 50) - 30 * q.good - 5 * q.up + (q.alone ? 14 : 0); // prettier-ignore
     };
     let best = null;
     for (const q of spots.map(q => ({ q, v: by(q) })).sort((a, b) => a.v - b.v))
-      if (free(q.q.X, q.q.Z, ROOM - 0.5) && seen(q.q.X, q.q.Z) && (q.q.ok ??= flat(q.q.X, q.q.Z, 9, 3.4))) {
+      if (q.q.r > 19.6 && q.q.r < 62 && q.q.way > ROOM + 2.5 && free(q.q.X, q.q.Z, ROOM - 0.5) && (q.q.ok ??= flat(q.q.X, q.q.Z, 9, 3.4))) {
         best = q.q;
         break;
-      }
+      } // prettier-ignore
     if (!best) break;
-    const { i, X, Z } = best,
-      yaw = Math.atan2(X - x, Z - z) + 0.3 * (hash(k, i, 1603) - 0.5);
+    const { i, X, Z, yaw } = best;
     o.plots.push({
       i: o.plots.length,
       mx: X,
@@ -146,6 +202,12 @@ function layout(node, land, ways) {
       seed: hash(k, i, 1607),
     });
   }
+  // a lane goes no further than somebody goes
+  o.lanes = arms.map(l => {
+    const last = l.findLastIndex(q => D(wx, wz, ...q) < 9 || o.plots.some(p => D(p.mx, p.mz, ...q) < 17));
+    return l.slice(0, Math.max(2, last + 1));
+  });
+  o.trod = o.lanes.flatMap(legs);
   return { o, road, free, flat };
 }
 function strips(L, want) {
@@ -239,7 +301,9 @@ export const near = (x, z, size) =>
 export const tidy = (x, z) =>
   tile(Math.floor(x / TILE), Math.floor(z / TILE)).some(
     o =>
-      D(o.x, o.z, x, z) < 13 ||
+      D(o.x, o.z, x, z) < 11 ||
+      D(o.x + o.well[0], o.z + o.well[1], x, z) < 5 ||
+      o.trod.some(s => seg(s, x, z) < 4) ||
       o.plots.some(p => D(p.mx, p.mz, x, z) < 13) ||
       o.fields.some(f => D(o.x + f.x, o.z + f.z, x, z) < Math.hypot(f.w, f.d)),
   );
@@ -262,7 +326,10 @@ export function stood(x, z, h) {
     let r = 99;
     for (const s of o.near) r = Math.min(r, seg(s, x, z));
     // how far outside what they use: the ground is theirs in the shape of that, and no circle
-    let e = d - 13;
+    let e = d - 9,
+      lane = 99;
+    for (const s of o.trod) lane = Math.min(lane, seg(s, x, z));
+    e = Math.min(e, lane - 6);
     for (const p of o.plots) e = Math.min(e, D(p.mx, p.mz, x, z) - 12);
     for (const f of o.fields) e = Math.min(e, D(o.x + f.x, o.z + f.z, x, z) - 0.4 * Math.hypot(f.w, f.d));
     const k = (1 - smooth(4, 29, e)) * smooth(2.5, 15, r),
@@ -270,7 +337,11 @@ export function stood(x, z, h) {
     h = lerp(h, y + 0.16 * (h - y), k);
     const n = noise(x / 5, z / 5, 1611);
     G.clear = Math.max(G.clear, 1 - smooth(5, 20, e + 5 * n + 9 * noise(x / 19, z / 19, 1614)));
-    let worn = 1 - smooth(6.5, 10.5, d + 2.6 * n),
+    let worn = Math.max(
+        1 - smooth(4.2, 8.5, d + 3.2 * n),
+        0.92 * (1 - smooth(0.7, 2.3, lane + 0.9 * n)),
+        0.95 * (1 - smooth(1.4, 3.6, D(o.x + o.well[0], o.z + o.well[1], x, z) + 0.9 * n)),
+      ),
       dug = 0;
     for (const p of o.plots) {
       if (o.gone?.[p.i]) continue; // nobody has built there yet
@@ -287,7 +358,7 @@ export function stood(x, z, h) {
                 0.8 * n,
             )),
       ); // round the house
-      if (v < 0) worn = Math.max(worn, 0.85 * smooth(1.25, 0.45, Math.abs(u) + 0.4 * n)); // from the door to the green
+      if (v < 0 && v > -6) worn = Math.max(worn, 0.85 * smooth(1.25, 0.45, Math.abs(u) + 0.4 * n)); // before the door
       if (!p.hall) {
         const e = Math.min(
           1.5 + 0.75 + 2.2 - Math.abs(u + 1.9),

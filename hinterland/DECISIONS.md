@@ -180,6 +180,9 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **The huts before the gates stood empty.** Up to fourteen households of each city have names now, and each lives off something. Nobody is a cheat by nature: they begin when they are poor and bold, lose
   coin to the guards, and mostly stop. Nobody falls for the same one twice. When the huts are torn down each house answers for itself: put it up again, go elsewhere, or take to the wood together.
 - **People who left were gone, and those who came were made up.** They are the same people now, if somebody fits and is still on the road.
+- **Nothing stands in an even ring that people did not measure out** (Reuben, 29 December 2026: "ring buildings, ring farms, all the rings of things that were really bad"). A hamlet begins with
+  its well on low ground, then lanes that bend and follow the slope, then one house after another where whoever came liked it best (`layout()` in `js/steading.js`). Seats and stones round a fire come from
+  `about()` in `base/random.js`. Left round on purpose: the storm circle and other old monuments, dances, millstones, ricks. A new village thing is drawn unevenly or it is a fault.
 
 ### Fighting, 29 December 2026
 

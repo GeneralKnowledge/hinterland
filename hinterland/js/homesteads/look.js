@@ -10,7 +10,8 @@ import { sheaves, standing } from 'base/fieldwork.js';
 import { place } from 'base/strips.js';
 import { hash } from 'base/random.js';
 import { BEDS, PEN } from '../steading.js';
-import { WELL } from './spots.js';
+import { benches, spots, wellOf } from './spots.js';
+import { drawWell } from 'base/wells.js';
 
 export const HEAP = 0.14; // how high a bed is over the ground
 const soft = { solid: false },
@@ -162,8 +163,6 @@ function draw(b, p, h, g, left) {
       sack(put(b, p.w / 2 - 1.2, g(p.w / 2, f), f + 0.1, 0.4), 14);
   }
 }
-// Which way from the fire on the green its benches stand.
-export const BENCHES = [0, 1, 2, 3].map(i => i * 1.5708 + 0.6);
 // What everybody there has together: a well and a fire on the green with benches, a scarecrow in each field, ricks after the harvest.
 export function commons(o, { cut, day }, g) {
   const b = new Mason(hash(o.k, 1, 1642));
@@ -175,25 +174,19 @@ function green(b, o, cut, day, g) {
   firestones(b, 0.62, o.k);
   for (let i = 0; i < 4; i++)
     b.block(0, 0.04 + i * 0.05, 0, 0.8, 0.1, 0.11, { mat: i % 2 ? GLOW : BURNT, yaw: i * 0.8, ...soft });
-  for (const a of BENCHES)
-    bench(put(b, Math.sin(a) * 2.7, y(Math.sin(a) * 2.7, Math.cos(a) * 2.7), Math.cos(a) * 2.7, a));
-  const [wx, wz] = WELL,
-    wy = y(wx, wz);
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * 6.283;
-    b.block(wx + Math.cos(a) * 0.72, wy - 0.4, wz + Math.sin(a) * 0.72, 0.5, 1.15, 0.28, {
-      mat: STONE,
-      yaw: -a + 1.5708,
-      tx: 0.95,
-      solid: i % 2 === 0,
-    });
+  for (const { a, r, turn, what } of benches(o)) {
+    const [x, z] = [Math.sin(a) * r, Math.cos(a) * r],
+      c = put(b, x, y(x, z), z, a + turn);
+    if (what === 'bench') bench(c);
+    else if (what === 'log') stick(c, [-0.95, 0.24, 0.02], [0.92, 0.22, 0], 0.22, { mat: WOOD });
+    else c.block(0, -0.1, 0, 1.7, 0.52, 0.46, { mat: STONE, tx: 0.95, tz: 0.88 });
   }
-  b.block(wx, wy + 0.3, wz, 1.1, 0.05, 1.1, { mat: IRON, ...soft });
-  for (const e of [-1, 1]) b.block(wx + e * 0.95, wy - 0.3, wz, 0.13, 2.5, 0.13, { mat: WOOD, ...soft });
-  b.block(wx, wy + 2.1, wz, 2.2, 0.13, 0.13, { mat: WOOD, ...soft });
-  b.block(wx, wy + 1.2, wz, 0.025, 0.95, 0.025, { mat: STRAW, ...soft });
-  bucket(put(b, wx, wy + 0.85, wz));
-  chopping(put(b, -4.6, y(-4.6, 3.4), 3.4, 0.7));
+  const W = wellOf(o),
+    c = Math.cos(W.yaw),
+    s = Math.sin(W.yaw);
+  drawWell(put(b, W.x, 0, W.z, W.yaw), W, (u, v) => y(W.x + u * c + v * s, W.z - u * s + v * c));
+  const [cx, cz] = [spots(o).chop[0] - o.x, spots(o).chop[1] - o.z];
+  chopping(put(b, cx, y(cx, cz), cz, 6.28 * hash(o.k, 3, 1642)));
   for (const [i, f] of o.fields.entries()) {
     const at = (u, v) => {
         const [a, c] = place(f, u, v);

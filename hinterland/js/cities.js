@@ -10,7 +10,8 @@ const { min, max, hypot, floor, round, abs } = Math,
   EDGE = 348, // as far as the plan has a say in how the ground lies
   SEED = 7,
   // The sand has a river bed that is dry all year but for a day or two.
-  KNOWN = { meridian: { water: 'river', dry: true }, hartholm: { water: 'brook' } };
+  // In the forest they built a cathedral, with a square before its door (minster.js).
+  KNOWN = { meridian: { water: 'river', dry: true }, hartholm: { water: 'brook', sizes: { church: [21, 48] } } };
 export const cities = {};
 
 export class Site {
@@ -71,7 +72,28 @@ export class Site {
         h[j * n + i] = this.#dug(x, z, this.plan.ground(x, z));
         o[j * n + i] = this.plan.inside(x, z) ? 0 : beside(loop, x, z)[0];
       }
+    this.#level();
     this.bridges = this.brook ? this.#bridges() : [];
+  }
+  // Whoever builds something great digs and fills until the ground is level, as high as the way before its door.
+  #level() {
+    const { n, high } = this,
+      half = (n - 1) / 2;
+    for (const p of this.plan.places) {
+      if (p.out) continue;
+      const c = Math.cos(p.yaw),
+        s = Math.sin(p.yaw),
+        R = hypot(p.wide, p.deep) / 2 + 8,
+        at = l => l.reduce((t, q) => t + this.y(...this.from(p, ...q)), 0) / l.length;
+      p.y = lerp(at([[0, p.deep / 2 + 3]]), at([[0, 0], [p.wide / 2, 0], [-p.wide / 2, 0], [0, -p.deep / 2]]), 0.3); // prettier-ignore
+      for (let j = max(0, floor((p.z - R) / STEP + half)); j <= min(n - 1, (p.z + R) / STEP + half); j++)
+        for (let i = max(0, floor((p.x - R) / STEP + half)); i <= min(n - 1, (p.x + R) / STEP + half); i++) {
+          const x = (i - half) * STEP - p.x,
+            z = (j - half) * STEP - p.z,
+            d = hypot(max(0, abs(x * c - z * s) - p.wide / 2), max(0, abs(x * s + z * c) - p.deep / 2));
+          if (d < 7.5) high[j * n + i] = lerp(p.y, high[j * n + i], smooth(3.1, 7.5, d)); // 3.1: one square of the ground, so that nothing leans in
+        }
+    }
   }
   // Water runs down all the way. Where the hills would have it otherwise it has cut deeper. brook: { pts, at (metres along it), y (of the water) at each, half,
   // ends: the pool it comes up in and the one where it goes into the ground, some way outside the walls }

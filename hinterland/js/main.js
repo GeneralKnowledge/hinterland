@@ -102,6 +102,7 @@ const stage = new Stage(document.getElementById('view'), {
     moss: 'mixed',
     uniforms: {
       uPave: { value: CITIES.map(() => new Vector2()) },
+      tPave: { value: paving(CITIES.map(c => cities[c.id])) },
       ...Ways.uniforms(),
       ...greenery({ snow: 900, litter: true }),
     },
@@ -114,7 +115,7 @@ const sound = new Sound(),
   prints = new Prints(stage),
   scatter = Object.assign(new Scatter(stage, sample, out), {
     bare: (x, z) =>
-      CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 268) ||
+      CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 345 && cities[c.id].outside(x - c.x, z - c.z) < 20) ||
       tidy(x, z) ||
       swept(x, z, 3) ||
       loneNear(x, z, 10).length > 0 ||

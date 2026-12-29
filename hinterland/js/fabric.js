@@ -11,6 +11,7 @@ import { HALF } from 'base/townfill.js';
 const TAU = Math.PI * 2,
   { hypot, max, min, abs, cos, sin, atan2, round, floor } = Math;
 export const VERSION = 4,
+  UPSTAIRS = 1e6, // the number of a home on top of a house is that of the house and this
   LIFT = 1.44, // how far the court of a close lies above the street
   AGE = 320; // how old a city is on the first day of play
 const BEFORE = 150, // years ago the streets were as full as they ever got, and from then on fires and builders have changed them
@@ -230,6 +231,10 @@ export class Fabric {
     this.kept = [
       ...plan.places.map(p => (p.out ? hull(p.out) : turned(p, p.kind === 'seat' ? 3 : 0.5))),
       ...fill.snugs.map(p => turned(p)),
+      // nobody builds over the tree, the well or the shrine
+      ...fill.gaps.filter(g => ['tree', 'orchard', 'well', 'shrine', 'landing', 'trough'].includes(g.kind)).map(g => turned(g)), // prettier-ignore
+      // nor over the stair to a house on top of another
+      ...fill.tops.filter(t => t.how === 'stair').map(t => turned({ x: t.x + (sin(t.yaw) * t.long) / 2, z: t.z + (cos(t.yaw) * t.long) / 2, yaw: t.yaw, wide: t.wide, deep: t.long }, -0.08)), // prettier-ignore
       ...this.lines.filter(w => w.court).map(w => ring(w.pts.at(-1), w.court)),
     ].map(o => ringed(area(o) < 0 ? o.reverse() : o));
     if (plan.river)
@@ -1179,7 +1184,7 @@ export class Fabric {
       .concat(
         this.s.houses.flatMap(h => {
           const t = this.top(h);
-          return t && t.how !== 'hole' ? [{ ...this.door(h), i: 1000 + h.id + 0.5, up: t }] : [];
+          return t && t.how !== 'hole' ? [{ ...this.door(h), i: 1000 + h.id + UPSTAIRS, up: t }] : [];
         }),
       );
   }

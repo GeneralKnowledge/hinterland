@@ -8,6 +8,12 @@ import { GEAR, WEAR } from './crowd.js';
 import { BLOWS, LANDS } from './moves.js';
 import { Solid, sweep, aimed, raised, BEFORE } from './solid.js';
 import { hash } from './random.js';
+import { severs } from './wounds.js';
+import { ROUND } from './medley.js';
+import { tread } from './tread.js';
+import { lifts, quick } from './frail.js';
+import { choose, follow } from './aiming.js';
+import { speed, during, kindOf, ways, placed, stops } from './swing.js';
 import { shoots, NEAR as CLOSE } from './archery.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
@@ -16,24 +22,16 @@ const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   // by what is in the hand: how far it reaches beyond the hand, how near they come, how heavy a blow of it is, whether an edge or not, seconds between blows
   ARMED = {
     [GEAR.none]: { long: 0, near: 1.15, weight: 0.55, blunt: true, rest: [0.5, 1.3] },
-    [GEAR.tool]: { long: 0.8, near: 1.45, weight: 1.15, both: true, rest: [1, 2] },
-    [GEAR.spear]: { long: 1.4, near: 2.2, weight: 0.8, both: true, rest: [0.8, 1.7] },
-    [GEAR.sword]: { long: 0.93, near: 1.65, weight: 0.8, rest: [0.7, 1.6] },
-    [GEAR.mace]: { long: 0.68, near: 1.45, weight: 1.25, blunt: true, rest: [1, 1.9] },
+    [GEAR.tool]: { long: 0.8, near: 1.45, weight: 1.15, both: true, heavy: true, rest: [1, 2] },
+    [GEAR.spear]: { long: 1.4, near: 2.2, weight: 0.8, both: true, pierces: true, rest: [0.8, 1.7] },
+    [GEAR.sword]: { long: 0.93, near: 1.65, weight: 0.8, point: true, rest: [0.7, 1.6] },
+    [GEAR.mace]: { long: 0.68, near: 1.45, weight: 1.25, blunt: true, heavy: true, rest: [1, 1.9] },
   },
   AIMS = [
-    ['chest', 1.22, 0.5],
-    ['head', 1.58, 0.28],
-    ['leg', 0.5, 0.22],
+    ['chest', 1.22],
+    ['head', 1.58],
   ];
-const THRUST = ['spear-thrust'],
-  // over the edge of a tall shield
-  OVER = [
-    ['chest', 1.34],
-    ['neck', 1.5],
-    ['head', 1.6],
-  ],
-  LOW = ['chest', 0.25];
+const LOW = ['chest', 0.25];
 const RING = 8; // how many who have learnt it can get at one at the same time
 export const armed = gear => ARMED[gear] ?? ARMED[GEAR.none];
 // How much of a blow comes through to somebody: by the part, and what is worn there.
@@ -53,16 +51,25 @@ export const rings = (part, wear) =>
 // Whether they went there, and were not put somewhere else.
 const playing = (st, x, z) => x !== undefined && Math.hypot(st.x - x, st.z - z) < 2;
 
+const BOARDS = WEAR.shield | WEAR.tall;
+const FALLEN = 1.9; // seconds until they have come to lie there
 export class Brawl {
   constructor(people) {
     this.people = people;
-    this.legs = new WeakMap(); // how badly somebody's leg is hurt, by who they are
+    this.kits = new Map(); // what those had who have lost something of it in a fight
     this.clock = 0;
   }
   get moves() {
     return this.people.crowd.moves;
   }
   skill(o) {
+    const { p } = o,
+      w = this.people.wounds.now(p);
+    // a head that rings, or one eye gone, and they misjudge everything
+    if (w) return this.#skill(o) * (1 - 0.4 * (w.frail.head ?? 0)) * (this.people.wounds.has(p, 'eye') ? 0.75 : 1); // prettier-ignore
+    return this.#skill(o);
+  }
+  #skill(o) {
     const { p } = o;
     return (
       p.skill ??
@@ -75,10 +82,19 @@ export class Brawl {
             : 0.12 + 0.25 * (p.bold ?? 0.3))
     );
   }
+  // How much of an arm is of no use to them, 0 to 1, and how quick they still are with what is in their hand (frail.js). side: -1 left, 1 right.
+  sore(o, side) {
+    const w = this.people.wounds.now(o.p);
+    return w ? 1 - lifts(w, side) : 0;
+  }
+  quick(o) {
+    const w = this.people.wounds.now(o.p);
+    return w ? quick(w) : 1;
+  }
   leg(p, more = 0) {
-    const v = Math.min(1.2, (this.legs.get(p) ?? 0) + more);
-    if (more) this.legs.set(p, v);
-    return v;
+    const { wounds } = this.people;
+    if (more) wounds.add(p, chance() < 0.5 ? 'legL' : 'legR', more);
+    return wounds.leg(p);
   }
   shielded(o, f) {
     return !!(Math.max(0, o.wear ?? 0) & (WEAR.shield | WEAR.tall)) && (!!f.post || !armed(f.gear).both);
@@ -88,7 +104,8 @@ export class Brawl {
   // A blow is on its way to o and lands in so many seconds: they may see it coming. x, z: where it comes from; high: how high it is aimed; side: from which
   // side it comes, as they see it. hard: 0 to 1, how hard it is to read.
   // arrow: there is no stepping out of its way, only putting something up.
-  warn(o, secs, x, z, high, side, hard = 0, arrow = false) {
+  // by: { swing, from, yaw }: what comes exactly, if it is one of swing.js.
+  warn(o, secs, x, z, high, side, hard = 0, arrow = false, by = null) {
     const f = this.people.fray.get(o.id);
     if (arrow && f?.ward?.shield) return void (f.hold = secs + 0.3); // it stays up
     if (!f || f.mode !== 'fight' || f.stun > 0 || f.flat > 0 || f.open > 0 || f.sees > 0) return;
@@ -97,7 +114,9 @@ export class Brawl {
     f.sees = secs + 0.1;
     const s = this.skill(o) * (1 - 0.45 * hard),
       board = this.shielded(o, f),
-      bare = f.gear === GEAR.none;
+      bare = f.gear === GEAR.none,
+      // an arm that is hurt is slow to come up, or does not come up at all
+      arm = this.sore(o, board ? -1 : 1);
     if (arrow && !board) return;
     if (!arrow && !(f.kneel || f.lame) && chance() < s * (bare ? 0.3 : 0.14)) {
       // out of the way of it
@@ -111,7 +130,7 @@ export class Brawl {
       f.once = { name: 'dodge-back', rate: 1.9 };
       return;
     }
-    if (bare || chance() > s * (arrow ? 1.6 : board ? 1.3 : 1.05)) {
+    if (bare || chance() > (1 - 0.85 * arm) * s * (arrow ? 1.6 : board ? 1.3 : 1.05)) {
       if (f.ward && !board) f.ward = null;
       return;
     }
@@ -120,7 +139,21 @@ export class Brawl {
     // most of them also see how high it comes
     const up = high > 1.45 ? 1 : high < 0.7 ? -1 : 0.15;
     f.ward = this.#ward(o, f, side, chance() < 0.45 + 0.5 * s ? up : 0.15);
+    if (by) {
+      // held where it will come through, or where they think it will
+      const off = 0.02 + 0.2 * (1 - Math.min(1, s));
+      Object.assign(f.ward, { by, err: [between(-off, off), between(-off, off), between(-off, off) * 0.4] });
+      this.#holds(o, f);
+      f.ward.long = armed(f.gear).long;
+    }
     f.hold = secs + 0.3;
+  }
+  // What they hold up goes with the blow that comes, as long as that can still change.
+  #holds(o, f) {
+    const { by, err } = f.ward,
+      q = stops(by.swing, by.from(), by.yaw(), this.#me(o, f), f.yaw);
+    for (let i = 0; i < 3; i++) q.at[i] += err[i];
+    f.ward.stops = q;
   }
   #ward(o, f, side = 0, high = 0.15) {
     return { shield: this.shielded(o, f), both: armed(f.gear).both, side, high };
@@ -141,6 +174,7 @@ export class Brawl {
     const px = dx * 0.5 + (hit.fx ?? dx) * 0.8,
       pz = dz * 0.5 + (hit.fz ?? dz) * 0.8;
     if (stops) {
+      if (!arrow) this.#wears(o, f, hit, weight);
       if (!arrow) {
         f.back = 0.12 * weight;
         f.push = 1.6 * weight;
@@ -178,17 +212,73 @@ export class Brawl {
     );
     f.next = Math.max(f.next, f.stun + between(0.1, 0.5));
     if (hit.part === 'leg') {
-      if (!f.battle) this.leg(o.p, n * 0.9 + 0.12 * weight);
       this.#legs(o, f);
     }
     if (!arrow && !f.kneel && weight > 1.05 && chance() < 0.3 * weight && hit.part !== 'leg')
       this.floor(o, px, pz);
     return false;
   }
+  // What stops a blow suffers for it. A shield splits after so many, an axe opens it sooner; a sword is struck out of a hand that is tired, hurt or was never
+  // taught to hold it.
+  #wears(o, f, hit, weight) {
+    if (hit.part === 'shield') {
+      f.board = (f.board ?? 1) - 0.035 * weight * (hit.edge ? 1.3 : 1) * (hit.splits ?? 1) * ((o.wear ?? 0) & WEAR.tall ? 0.6 : 1); // prettier-ignore
+      if (f.board > 0) return;
+      const it = this.loses(o, f, hit, true);
+      if (it) it.broken = true;
+      f.board = 1;
+      f.bare = true;
+      f.open = 0.5;
+    } else if (chance() < 0.035 * weight * (1.35 - this.skill(o)) * (1 + 2 * this.sore(o, 1)) * ((f.tired ?? 0) > 0.6 ? 2 : 1))
+      this.loses(o, f, hit); // prettier-ignore
+  }
   #legs(o, f) {
     const v = f.battle ? f.leg : this.leg(o.p);
     f.lame = v > 0.2;
     f.kneel = v > 0.55;
+  }
+  // What they do down there: hold what is hurt, turn over, drag themselves away from whoever did it. Which of it follows from where they were struck.
+  #lies(o, f, dt) {
+    const { wounds } = this.people,
+      w = wounds.now(o.p),
+      hurts = w?.frail ?? {},
+      worst = Object.keys(hurts).sort((a, b) => hurts[b] - hurts[a])[0],
+      M = (f.mixes ??= {
+        kind: f.fell === 'behind' ? 'belly' : worst === 'belly' ? 'curled' : worst?.startsWith('leg') ? 'sits' : chance() < 0.3 ? 'curled' : 'back', // prettier-ignore
+        round: chance() * 7,
+        limp: 0,
+        moves: 0,
+        asks: 0,
+      });
+    if (!M.sore || M.of !== worst) {
+      M.of = worst;
+      const part = { l: 'leg', a: 'arm', b: worst === 'belly' ? 'belly' : 'chest', h: 'head' }[worst?.[0]] ?? f.hit?.part ?? 'chest', // prettier-ignore
+        side = worst?.endsWith('R') ? 1 : worst?.endsWith('L') ? -1 : f.hit?.side || 1;
+      M.sore = { part, side, cut: part === 'arm' && wounds.has(o.p, 'arm', side) };
+    }
+    M.weak = Math.max(0, Math.min(1, 1 - (o.p.health ?? 0) * 2.2));
+    // away from there, a pull at a time, as long as there is something left in them
+    const goes =
+      M.kind === 'belly' && f.t > 3.5 && o.p.health > 0.04 && Math.sin(f.t * 0.7 + M.round) > -0.35;
+    M.moves += ((goes ? 1 : 0) - M.moves) * (1 - Math.exp(-dt * 3));
+    const v = 0.2 * M.moves * (1 - 0.5 * M.weak);
+    f.x -= Math.sin(f.yaw) * v * dt;
+    f.z -= Math.cos(f.yaw) * v * dt;
+    M.round += (v * dt) / ROUND;
+    return M;
+  }
+  // It runs out of them. Now and then it stops in time: somebody has bound it, or it was not as bad as it looked.
+  #bleeds(o, f, dt) {
+    f.ran = (f.ran ?? 0) + dt;
+    if (f.ran > 12 && !f.bound) {
+      f.bound = true;
+      if (chance() < 0.2) return void (f.bleeds = 0);
+    }
+    if (o.p.health - f.bleeds * dt > 0.02) o.p.health -= f.bleeds * dt;
+    else {
+      f.bleeds = 0;
+      if ((o.world.harm ?? o.world.strike)?.(o.p, 9, null)) this.#dead(o, f);
+    }
   }
   // Knocked off their feet, that way.
   floor(o, dx, dz, secs = between(1.1, 1.8)) {
@@ -204,6 +294,8 @@ export class Brawl {
     f.yaw = Math.atan2(dx, dz);
     f.next = f.flat + between(0.3, 0.9);
     f.once = { name: 'hit-knockback', from: 0.13, to: 0.62, rate: 1.35, stay: true };
+    // now and then an ankle does not take it well
+    if (chance() < 0.12) this.leg(o.p, between(0.08, 0.35));
     return true;
   }
 
@@ -242,7 +334,39 @@ export class Brawl {
     this.px = st.x;
     this.pz = st.z;
     this.packs = people.packs(at, dt, st);
+    // once it is over they fetch what they need from wherever they had it
+    for (const [id, { p, was }] of this.kits)
+      if (!fray.has(id)) {
+        this.kits.delete(id);
+        if (!p.dead && !people.wounds.has(p, 'arm')) p.kit = was;
+      }
     for (const [id, f] of fray) this.#one(id, f, at.get(id), at, dt, st);
+    for (const [id, f] of fray)
+      if (!f.battle && (f.flat > 0 || f.mode === 'down')) this.#trodden(at.get(id), f, dt, st);
+  }
+  // Down among the feet of the others (tread.js): they do not get up as long as that goes on.
+  #trodden(o, f, dt, st) {
+    const { people } = this;
+    if (!o || o.dead) return;
+    const feet = [];
+    for (const q of people.fray.values()) if (q !== f && q.mode !== 'down' && !(q.flat > 0) && Math.hypot(q.x - f.x, q.z - f.z) < 2.2) feet.push(q); // prettier-ignore
+    if (this.v && Math.hypot(st.x - f.x, st.z - f.z) < 2.2)
+      feet.push({ x: st.x, z: st.z, vx: this.v[0], vz: this.v[1] });
+    if (!feet.length && !(f.press > 0) && !(f.air < 1)) return;
+    const can = !!o.world.harm,
+      end = tread(f, feet, dt, {
+        ahead: f.mode === 'down' && f.fell === 'behind' ? -1 : 1,
+        prone: f.mode === 'down' ? f.mixes?.kind === 'belly' : chance() < 0.5,
+        wet: people.wet ?? 0,
+        what: (n, part) => {
+          people.wounds.add(o.p, { head: 'head', chest: 'back', belly: 'belly', leg: chance() < 0.5 ? 'legL' : 'legR' }[part], n * 1.2); // prettier-ignore
+          if (o.p.health > n + 0.06) o.p.health -= n;
+          if (o.p.health < 0.28 && f.mode === 'fight') this.drop(f, { part, side: 0, dx: 0, dz: 1 });
+        },
+        trips: q => q.p && !q.battle && this.floor({ id: people.id(q.world, q.p), p: q.p }, q.vx, q.vz),
+      });
+    if (f.flat > 0 && f.press > 0) f.flat = Math.max(f.flat, 1.1);
+    if (end && can && o.world.harm(o.p, 9, null)) this.#dead(o, f);
   }
   // Three or more who have learnt to fight together do not wait for each other: they stand all round whoever it is, and strike at the same moment.
   #rings(l, st, at, dt) {
@@ -313,6 +437,8 @@ export class Brawl {
       this.#legs(o, f);
     }
     f.tired = Math.max(0, (f.tired ?? 0) - dt * 0.16);
+    if (f.reels > 0 && (f.reels -= dt) <= 0) this.drop(f, f.hit);
+    if (f.bleeds > 0 && !f.battle) this.#bleeds(o, f, dt);
     for (const k of ['stun', 'open', 'sees', 'stung', 'hold', 'hop', 'shy']) if (f[k] > 0) f[k] -= dt;
     if (this.packs.has(f)) return this.#hunts(f, o, this.packs.get(f), land);
     let foe = this.#foe(f, st, at);
@@ -433,7 +559,8 @@ export class Brawl {
       }
     }
     if (f.mode === 'down') {
-      o.down = true;
+      if (f.t > FALLEN && !f.fists) o.mixes = this.#lies(o, f, dt);
+      else o.down = true;
       o.fall = f.fell;
       if (f.t > 20 && !f.pick) {
         f.mode = f.fists ? 'back' : 'flee';
@@ -472,7 +599,7 @@ export class Brawl {
               vz += (b / e) * 1.6 * (1.25 - e);
             }
           }
-      const k = 1 - Math.exp(-dt * 9);
+      const k = 1 - Math.exp(-dt * (f.line ? 3.2 : 9)); // whoever runs with others does not stop at once
       f.vx += (vx - f.vx) * k;
       f.vz += (vz - f.vz) * k;
       f.x += f.vx * dt;
@@ -555,17 +682,42 @@ export class Brawl {
   #blows(o, f, foe, at, { D, A, off }, dt, st) {
     const { people } = this,
       s = this.skill(o);
+    if (this.#reaches(o, f, foe, dt)) return;
+    if (f.ward?.by && f.hold > 0.3) this.#holds(o, f);
+    if (f.empty) {
+      // with nothing to strike with: the shield stays up, for them and for whoever stands beside them; without one it is time to go, if there is a way out
+      if (this.shielded(o, f)) {
+        f.ward ??= this.#ward(o, f, 0, 0.15);
+        f.hold = Math.max(f.hold ?? 0, 0.3);
+        f.next = Math.max(f.next, 0.5);
+      } else if (!f.battle && !f.pick && chance() < dt * 0.6 * (1.3 - s) && !this.packed(f)) {
+        f.mode = 'flee';
+        f.t = 0;
+        return;
+      }
+    }
     if (f.lands > 0) {
       f.lands -= dt;
-      const quick = LANDS[f.name] / f.blow.lands;
-      if (!f.cut && f.lands <= BEFORE / quick) {
+      const S = f.blow.swing,
+        quick = S ? 1 : LANDS[f.name] / f.blow.lands;
+      // until it is let go it follows whom it is meant for
+      if (S && f.lands > S.lands - S.from) {
+        const q = f.foe === 'you' ? null : at.get(f.foe);
+        follow(
+          f.meant,
+          this.#me(o, f),
+          { x: foe.x, y: q?.y ?? foe.y ?? o.y, z: foe.z },
+          1 - Math.exp(-dt * (2 + 16 * s)),
+        );
+      }
+      if (!f.cut && f.lands <= (S ? 0.155 : BEFORE / quick)) {
         // it is on its way round: when will it meet something?
         f.cut = true;
         const w = this.#meets(o, f, foe, at, { D, A, off }, st, true);
         if (w) f.lands = Math.max(1e-3, f.lands + w.when / quick);
       }
       if (f.lands > 0) return;
-      f.next = f.battle ? f.battle.rests(f) : between(...A.rest) * (1.35 - 0.5 * s) * (f.kneel ? 1.3 : 1);
+      f.next = f.battle ? f.battle.rests(f) : between(...A.rest) * (1.35 - 0.5 * s) * (f.kneel ? 1.3 : 1) / this.quick(o); // prettier-ignore
       this.#land(o, f, foe, at, { D, A, off }, st);
       return;
     }
@@ -605,35 +757,11 @@ export class Brawl {
         ? f.battle.ready(f, foe, D)
         : f.turn && D < A.near + (f.kneel ? 0.5 : 0.35) && off < 0.5)
     ) {
-      const l = f.post ? THRUST : (BLOWS[f.gear] ?? BLOWS[-1]),
-        name = l[Math.floor(chance() * l.length)],
-        slam = name === 'two-handed-overhead-slam',
-        q = chance();
-      let k = 0,
-        i = 0;
-      while (i < 2 && (k += AIMS[i][2]) < q) i++;
       f.dared = false;
-      f.aim =
-        foe.mode === 'hurt'
-          ? LOW
-          : f.post
-            ? OVER[Math.floor(chance() * OVER.length)]
-            : slam
-              ? AIMS[1]
-              : AIMS[i];
-      if (f.battle) f.breath = Math.max(0, f.breath - 0.03);
-      f.lands = (slam ? 0.72 : 0.52) + 0.1 * (1 - s);
-      if (f.gear === GEAR.none && f.aim === AIMS[2]) f.aim = AIMS[0];
       f.cut = false;
-      f.blow = { name, lands: f.lands, up: raised(sweep(this.moves, name, A.long), f.aim[1], o.tall) };
-      if (!f.post) f.ward = null;
-      f.name = name;
-      if (f.foe === 'you') people.onWind?.({ x: f.x, z: f.z, high: f.aim[1], secs: f.lands });
-      else {
-        const q = at.get(f.foe),
-          w = sweep(this.moves, name, A.long);
-        if (q) this.warn(q, f.lands, f.x, f.z, f.aim[1], -Math.sign(w.ways[0][1][0]), 0.1);
-      }
+      if (f.battle) f.breath = Math.max(0, f.breath - 0.03);
+      if (f.gear !== GEAR.none) this.#strikes(o, f, foe, at, A, s);
+      else this.#punches(o, f, foe, at, A, s);
       return;
     }
     // behind a shield most of the time; a blade is only held up now and then
@@ -644,6 +772,57 @@ export class Brawl {
         f.hold = Math.min(f.next, between(0.5, board ? 1.6 : 0.8));
       }
     }
+  }
+  #me(o, f) {
+    return { x: f.x, y: o.y, z: f.z, tall: o.tall, yaw: f.yaw, id: o.p?.id ?? o.id, skill: this.skill(o) };
+  }
+  // With something in their hand: at a spot they have chosen (aiming.js).
+  #strikes(o, f, foe, at, A, s) {
+    const { people } = this,
+      you = f.foe === 'you',
+      q = you ? null : at.get(f.foe),
+      wear = Math.max(0, (you ? people.wearOf?.() : q?.wear) ?? 0),
+      solid = you ? people.solidOf?.() : q && people.crowd.solid(f.foe),
+      keeps = this.shielded(o, f),
+      m = choose(
+        this.#me(o, f),
+        { ...A, both: A.both && !keeps, keeps },
+        { x: foe.x, y: q?.y ?? foe.y ?? o.y, z: foe.z, yaw: foe.yaw, tall: q?.tall, solid, low: foe.mode === 'hurt' || foe.flat > 0 || foe.mode === 'down' }, // prettier-ignore
+        { over: !!f.post, last: f.last, worth: (part, thrust) => through(part, wear, !!A.blunt && !thrust) },
+      ),
+      S = m.swing;
+    f.meant = m;
+    f.last = kindOf(S);
+    // with a sore arm it takes longer to lift, and there is less in it
+    const quick = this.quick(o);
+    f.lands = S.lands;
+    f.weak = 0.3 + 0.7 * quick;
+    f.aim = [m.part, S.at[1]];
+    f.name = null;
+    f.blow = { swing: S, lands: S.lands };
+    if (!f.post) f.ward = null;
+    if (you) return void people.onWind?.({ x: f.x, z: f.z, high: S.at[1], secs: S.lands });
+    if (!q) return;
+    // the same again is easy to see coming, and so is what is wound up far
+    const g = people.fray.get(q.id),
+      seen = g && (g.knows?.of === o.id ? g.knows : (g.knows = { of: o.id }));
+    const again = seen ? (seen[f.last] = (seen[f.last] ?? 0) + 1) - 1 : 0;
+    this.warn(q, S.lands, f.x, f.z, S.at[1], -Math.sign(during(S, S.from).tip[0]), 0.15 + 0.6 * s - 0.5 * S.hard * (1 - s) - 0.35 * Math.min(3, again), false, { swing: S, from: () => this.#me(o, f), yaw: () => f.yaw }); // prettier-ignore
+  }
+  // With nothing but fists and feet: one of the recorded ones.
+  #punches(o, f, foe, at, A, s) {
+    const { people } = this,
+      l = BLOWS[-1],
+      name = l[Math.floor(chance() * l.length)],
+      w = sweep(this.moves, name, A.long);
+    f.aim = foe.mode === 'hurt' ? LOW : chance() < 0.6 ? AIMS[0] : AIMS[1];
+    f.lands = 0.52 + 0.1 * (1 - s);
+    f.blow = { name, lands: f.lands, up: raised(w, f.aim[1], o.tall) };
+    f.ward = null;
+    f.name = name;
+    if (f.foe === 'you') return void people.onWind?.({ x: f.x, z: f.z, high: f.aim[1], secs: f.lands });
+    const q = at.get(f.foe);
+    if (q) this.warn(q, f.lands, f.x, f.z, f.aim[1], -Math.sign(w.ways[0][1][0]), 0.1);
   }
   // Whether whoever they fight has something up between them.
   #covered(f, foe, at) {
@@ -657,7 +836,8 @@ export class Brawl {
   #meets(o, f, foe, at, { D, A, off }, st, asks) {
     const { people } = this,
       [, high] = f.aim,
-      heavy = f.name === 'two-handed-overhead-slam' ? 1.3 : 1;
+      S = f.blow?.swing,
+      heavy = this.#force(S, A);
     if (D > A.near + 0.95 || off > 0.95) return null;
     if (f.foe === 'you') {
       o.x = f.x;
@@ -669,33 +849,77 @@ export class Brawl {
         weight: A.weight * heavy,
         blunt: A.blunt,
         yaw: f.yaw,
+        swing: S,
         asks,
       });
     }
     const q = at.get(f.foe),
       solid = q && people.crowd.solid(f.foe);
     if (!solid) return f.battle && !asks ? f.battle.guess(f, foe) : null;
-    const luck = asks ? 0 : 0.08;
-    const ways = aimed(sweep(this.moves, f.name, A.long), { x: f.x, y: o.y, z: f.z, tall: o.tall }, f.yaw, {
-      x: foe.x + between(-luck, luck),
-      y: q.y + Math.min(high * (q.tall ?? 1), solid.high - q.y - 0.08),
-      z: foe.z + between(-luck, luck),
-    });
-    let hit = solid.blow(ways);
+    const luck = asks ? 0 : 0.08,
+      way = S && ways(S),
+      going = S
+        ? placed(way.ways, this.#me(o, f), f.yaw)
+        : aimed(sweep(this.moves, f.name, A.long), { x: f.x, y: o.y, z: f.z, tall: o.tall }, f.yaw, {
+            x: foe.x + between(-luck, luck),
+            y: q.y + Math.min(high * (q.tall ?? 1), solid.high - q.y - 0.08),
+            z: foe.z + between(-luck, luck),
+          });
+    let hit = solid.blow(going, 0.03, way?.at);
     // whoever stands beside them in a wall covers them too
     if (foe.post)
       for (const m of foe.wall.beside(foe)) {
         const s = people.crowd.solid(m.id),
-          h = s?.shield && new Solid({ caps: [], shield: s.shield }).blow(ways);
+          h = s?.shield && new Solid({ caps: [], shield: s.shield }).blow(going, 0.03, way?.at);
         if (h && !(hit && hit.when <= h.when)) hit = h;
       }
     return hit;
   }
+  // How much more, or less, than usual there is behind it: a cut by how fast the weapon comes, a thrust by how much of them they put into it.
+  #force(s, A) {
+    if (!s) return 1;
+    return s.thrust
+      ? 0.85 + 0.4 * s.hard
+      : Math.max(0.6, Math.min(1.45, speed(s) / 19)) * (A.heavy ? 1.08 : 1);
+  }
   #land(o, f, foe, at, how, st) {
     const hit = this.#meets(o, f, foe, at, how, st),
       { D, A } = how,
-      weight = A.weight * (f.name === 'two-handed-overhead-slam' ? 1.3 : 1);
+      weight =
+        A.weight * this.#force(f.blow?.swing, A) * (f.weak ?? 1) * (f.battle ? f.battle.brings(f, foe) : 1);
+    // whoever has thrown themselves into it and met nothing, or a shield, stands open for a moment
+    const S = f.blow?.swing,
+      s = this.skill(o);
+    if (S && (!hit || hit.part === 'shield' || hit.part === 'blade')) f.open = Math.max(f.open ?? 0, (0.1 + 0.55 * S.hard) * (1.15 - s)); // prettier-ignore
+    // a spear that has met nothing, or a board, is there to be taken hold of
+    if (S?.thrust && f.gear === GEAR.spear && f.foe !== 'you' && (!hit || hit.part === 'shield')) {
+      const q = at.get(f.foe);
+      if (
+        q &&
+        foe.empty &&
+        foe.gear === GEAR.none &&
+        !(foe.stun > 0) &&
+        chance() < (0.15 + 0.5 * this.skill(q)) * (1.2 - s)
+      ) {
+        this.#carries(q, foe, { gear: GEAR.spear });
+        foe.empty = false;
+        foe.picks = null;
+        foe.next = 0.7;
+        this.#carries(o, f, { gear: GEAR.none });
+        f.empty = true;
+        f.back = 0.25;
+        f.push = 1.5;
+        f.bx = Math.sin(f.yaw) * -1;
+        f.bz = Math.cos(f.yaw) * -1;
+        return;
+      }
+    }
     if (!hit) return;
+    // an edge that is not held straight does not bite
+    if (S && !S.thrust && !A.blunt) hit.square = (hit.square ?? 1) * (1 - 0.75 * chance() * (1 - s));
+    hit.fast = f.blow?.swing ? speed(f.blow.swing) : 8;
+    hit.splits = A.heavy ? 2.4 : A.pierces ? 0.6 : 1;
+    hit.edge = !A.blunt && !A.pierces && !f.blow?.swing?.thrust;
     if (f.foe === 'you') {
       f.caught = { back: hit.stopped };
       return;
@@ -717,20 +941,131 @@ export class Brawl {
       stops = hit.part === 'shield' || hit.part === 'blade',
       f = people.fray.get(q.id),
       bite = stops ? 1 : biting(hit.square ?? 1),
-      n = stops ? 0 : hurt * through(hit.part, wear, blunt) * bite,
       real = !!q.world.harm;
+    let n = stops ? 0 : hurt * through(hit.part, wear, blunt) * bite;
     if (q.man) {
+      const off = stops ? null : severs(hit, weight, wear);
+      if (!stops) this.marks(q, hit, { n, weight: weight * bite, blunt, by: o, off });
       if (f) this.feel(q, hit, { weight: weight * bite, n });
-      if (q.man.battle.struck(q.man, hit, { weight, blunt, by: o.man }).out) people.fray.delete(q.id);
+      if (q.man.battle.struck(q.man, hit, { weight, blunt, by: o.man, off }).out) people.fray.delete(q.id);
       people.onMeet?.(q, hit, { hard: stops || rings(hit.part, wear), wood: hit.part === 'shield', weight });
       return;
     }
+    const off = !stops && real ? severs(hit, weight, wear) : null;
+    if (off) n = Math.max(n, off.what === 'head' ? 9 : 0.35);
+    if (!stops) this.marks(q, hit, { n: real ? n : n * 0.3, weight: weight * bite, blunt, by: o, off });
     this.feel(q, hit, { weight: weight * bite, n: real ? n : 0 });
     if (!stops && real) {
       const dead = q.world.harm(q.p, n, o);
-      if (!dead && q.p.health < 0.28 && f) this.drop(f, hit);
+      if (dead) this.#dead(q, f, hit);
+      else if (q.p.health < 0.28 && f) this.drop(f, hit);
     } else if (!stops) this.#takes(q, hit);
     people.onMeet?.(q, hit, { hard: stops || rings(hit.part, wear), wood: hit.part === 'shield', weight });
+  }
+  // What stays of a blow (wounds.js), and what flies off (pieces.js). off: from severs().
+  marks(q, hit, { n, weight, blunt, by, off }) {
+    const { people } = this,
+      f = people.fray.get(q.id),
+      wear = Math.max(0, q.wear ?? 0);
+    people.wounds.struck(q.p, hit, { n, weight, wear, blunt, gone: off });
+    if (!off) return;
+    people.pieces.sever({ ...q, wear }, off, hit);
+    if (f && off.what !== 'head') this.maims(q, f, off, hit);
+    people.onMaimed?.(q, off, by);
+  }
+  // They have just lost an arm or a leg: what was in that hand falls, and nobody stays on their feet for long.
+  maims(q, f, off, hit) {
+    const { people } = this;
+    if (q.man) {
+      // one of many: what they carry is kept there, and so is what becomes of them
+      if (off.what === 'arm')
+        if (off.side > 0) this.loses(q, q.man, hit);
+        else this.loses(q, q.man, hit, true);
+      return;
+    }
+    if (off.what === 'arm') {
+      if (off.side > 0) this.loses(q, f, hit);
+      else {
+        if (armed(f.gear).both) this.loses(q, f, hit);
+        this.loses(q, f, hit, true);
+      }
+    }
+    f.bleeds = 0.012 + 0.02 * chance();
+    if (off.what === 'leg') this.drop(f, hit);
+    else f.reels = between(0.8, 3.5); // then they go down
+  }
+  // What is in their hand is there no longer: it flies the way it was struck. Or the shield, if `board`.
+  loses(q, f, hit, board = false) {
+    const { people } = this,
+      gear = f.gear ?? q.gear,
+      wear = Math.max(0, q.wear ?? 0) & BOARDS;
+    if (board ? !wear : !(gear >= 0) || gear === GEAR.none) return null;
+    const k = (board ? 0.06 : 0.14) * (hit?.fast ?? 10),
+      o = people.pieces.drop(q, board ? { wear } : { gear }, [hit?.x ?? q.x, hit?.y ?? q.y + 1.1, hit?.z ?? q.z], [(hit?.dx ?? 0) * k, 1.6 + Math.max(0, hit?.dy ?? 0) * k, (hit?.dz ?? 0) * k]); // prettier-ignore
+    if (board) this.#carries(q, f, { wear: (q.wear ?? 0) & ~BOARDS });
+    else {
+      this.#carries(q, f, { gear: GEAR.none });
+      f.empty = true;
+      f.blow = f.ward = null;
+      f.lands = 0;
+    }
+    return o;
+  }
+  // From now on this is what they have.
+  #carries(q, f, { gear = f.gear ?? q.gear ?? GEAR.none, wear = q.wear ?? 0 }) {
+    f.gear = q.gear = gear;
+    q.wear = wear;
+    if (f.battle) f.wear = wear;
+    else {
+      if (!this.kits.has(q.id)) this.kits.set(q.id, { p: q.p, was: q.p.kit });
+      q.p.kit = { gear, wear };
+    }
+  }
+  // Something of use lies at their feet, or a spear is thrust at them that they can get hold of: nobody goes looking for it, and nobody bends down for it with
+  // an iron over their head if they can help it.
+  #reaches(o, f, foe, dt) {
+    const { people } = this,
+      T = f.picks;
+    if (T) {
+      if ((T.t -= dt) > 0) return true;
+      f.picks = null;
+      if (!people.pieces.take(T.it)) return false;
+      if (T.it.wear) this.#carries(o, f, { wear: Math.max(0, o.wear ?? 0) | T.it.wear });
+      else {
+        this.#carries(o, f, { gear: T.it.gear });
+        f.empty = false;
+      }
+      return false;
+    }
+    const board = !f.empty && f.bare && !armed(f.gear).both;
+    if (!(f.empty || board) || f.lands > 0 || f.stun > 0 || (f.scan = (f.scan ?? 0) - dt) > 0) return false;
+    f.scan = 0.3;
+    if (foe && Math.hypot(foe.x - f.x, foe.z - f.z) < 1.9 && chance() < 0.75) return false;
+    let it = null,
+      least = 1.35;
+    for (const p of people.pieces.list) {
+      if (
+        !p.thing ||
+        p.broken ||
+        !(p.still > 0.1) ||
+        (board ? !p.wear : !(p.gear >= 0) || p.gear === GEAR.bow)
+      )
+        continue;
+      const d = Math.hypot(p.x - f.x, p.z - f.z);
+      if (d < least) ((least = d), (it = p));
+    }
+    if (!it) return false;
+    f.picks = { it, t: 0.75 };
+    f.ward = null;
+    f.next = Math.max(f.next, 1.1);
+    f.once = { name: 'pick-up', rate: 1.8 };
+    return true;
+  }
+  // How many stand so close that nobody gets out between them.
+  packed(f) {
+    let n = 0;
+    for (const q of this.people.fray.values()) if (q !== f && q.mode === 'fight' && Math.abs(q.x - f.x) < 1.5 && Math.abs(q.z - f.z) < 1.5) n++; // prettier-ignore
+    return n > 4;
   }
   // A brawl with bare hands, where nobody dies of it: somebody who can take so many blows (`takes`) goes down after the last of them.
   #takes(q, hit) {
@@ -738,6 +1073,14 @@ export class Brawl {
     if (!(f?.takes > 0) || --f.takes > 0) return;
     this.drop(f, hit);
     f.onDown?.(f);
+  }
+  // They stay where they fell.
+  #dead(q, f, hit) {
+    const { people } = this;
+    if (f && hit) this.drop(f, hit);
+    people.lie(q.world, q.p, q.x, q.z, q.world.s.hour / 24, f?.yaw ?? q.yaw);
+    const l = people.lying.at(-1);
+    if (l?.how.p === q.p) l.how.fall = f?.fell;
   }
   // They have had enough, and go down.
   drop(f, hit) {
@@ -749,6 +1092,7 @@ export class Brawl {
     const x = hit?.fx ?? hit?.dx ?? 0,
       z = hit?.fz ?? hit?.dz ?? 0,
       a = Math.atan2(x, z); // facing whoever did it
+    f.hit = hit;
     f.fell = Math.abs(wrap(a - f.yaw)) < 1.9 ? 'front' : 'behind';
     f.yaw = f.fell === 'front' ? a : a + Math.PI;
     // those of their own who see it draw back a moment

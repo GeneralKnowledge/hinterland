@@ -1,6 +1,6 @@
 // Whatever lies or stands within reach, and the one button that does something with it; and the other that builds.
 import { GEAR, WEAR } from 'base/crowd.js';
-import { ARMS, SWORD, SPEAR } from 'base/arms.js';
+import { ARMS, SWORD, SPEAR, MACE } from 'base/arms.js';
 import { ICON } from '../life.js';
 import { CLOTHES, arm, dress, cloakLike } from '../wares.js';
 
@@ -10,6 +10,8 @@ const LABEL = {
   helmet: 'Take the helmet',
   armour: 'Take the armour',
 };
+// Which of ARMS it is that somebody has let fall.
+const FELL = { [GEAR.sword]: SWORD, [GEAR.spear]: SPEAR, [GEAR.mace]: MACE };
 
 const MAKE = { fire: 'Light a fire', tent: 'Pitch your tent', whittle: 'Whittle', any: 'Build' };
 export function taking(g) {
@@ -39,7 +41,9 @@ export function taking(g) {
     if (inside()) {
       // whoever lives in a cave can be spoken to there
       const club = g.vale.rooms.now?.club, // or in a cellar behind a pub
-        [o] = (club?.within(st) ?? (g.caves.lodgers.now ? g.outcasts.hands(st) : [])).sort((a, b) => a.d - b.d);
+        [o] = (club?.within(st) ?? (g.caves.lodgers.now ? g.outcasts.hands(st) : [])).sort(
+          (a, b) => a.d - b.d,
+        );
       hand = o ? { kind: 'do', ...o } : null;
       return g.shell.offer('take', o?.label ?? null);
     }
@@ -102,6 +106,23 @@ export function taking(g) {
           },
         };
       }
+    }
+    // what was struck out of a hand, one's own too
+    for (const { of, it } of crowd.dropped) {
+      const d = Math.hypot(it.x - st.x, it.z - st.z) - (it.own ? 0.6 : 0),
+        k = it.own ?? FELL[it.gear];
+      if (d >= best || (it.wear ? st.shield : !k || st.arms.includes(k))) continue;
+      best = d;
+      hand = {
+        kind: 'do',
+        label: it.wear ? 'Take the shield' : `Take ${it.own ? 'your' : 'the'} ${ARMS[k].short.toLowerCase()}`,
+        act: () => {
+          if (!of.take(it)) return;
+          sound.clang(0.4);
+          if (it.wear) st.shield = 1;
+          else arm(st, k);
+        },
+      };
     }
     for (const o of [
       ...roads.hands(st),

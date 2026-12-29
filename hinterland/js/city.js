@@ -684,6 +684,12 @@ export class City extends Part {
     this.rampart = new Rampart(this, { site: this.site });
     this.garrison = new Garrison(this);
     this.people.onRoused = (o, f) => o.world === this.world && this.garrison.joins(o, f);
+    // an arm or a leg taken off stays off, and stays with them
+    this.people.onMaimed = (o, off, by) => {
+      if (o.world !== this.world || off.what === 'head') return;
+      this.trade?.lives.maimed(this.mind(o.p), { what: off.what, side: off.side, how: 'a blade', by: by?.p ? this.mind(by.p) : 'you', place: this.name }); // prettier-ignore
+    };
+    this.people.lostBy = o => (o.world === this.world ? this.trade?.lives.lost(this.mind(o.p)) : null);
     this.minster = kind.minster
       ? new Minster(this, { place: this.site.place('church'), names: [A, B] })
       : null;

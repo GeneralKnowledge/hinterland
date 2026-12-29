@@ -16,6 +16,7 @@
   import { Homes } from 'base/homes.js';
   import { Crowd } from 'base/crowd.js';
   import { Mason } from 'base/blocks.js';
+  import { swing } from 'base/swing.js';
   import { ACTS, SCENES } from 'base/acts.js';
   import { MEDLEYS } from 'base/medleys.js';
   import { Actor, Scene, longOf } from 'base/acting.js';
@@ -112,6 +113,15 @@
       };
       return { long: 5, size: up ? 3.4 : 4.4, side: 0, high: up ? 0.9 : 0.2, tilt: up ? 0.12 : 0.4, wait: 0.6, mid: 0.5 };
     }
+    // a blow of swing.js: swing,<way in degrees or thrust>,<height>,<how hard>,<gear>
+    if (n.startsWith('swing')) {
+      const [, way, y = 1.25, hard = 0.6, gear = 4] = n.split(':'),
+        p = man(7, { gear: +gear, fray: 'fight' }),
+        s = swing({ at: [0, +y, -1.05], way: (+way * Math.PI) / 180, thrust: way === 'thrust', hard: +hard, lands: 0.62, long: { 0: 0.8, 1: 1.4, 5: 0.68 }[gear] ?? 0.93, both: gear === '0' }); // prettier-ignore
+      list = [p];
+      tick = dt => (t += dt) > 0 && t < 0.9 && (p.blow ??= { swing: s, lands: s.lands });
+      return { long: 1.05, size: 2.5, side: 40, high: 0.95, tilt: 0.1 };
+      }
     // sixteen who go somewhere, everybody in their own way; 'walk-drunk': all of them drunk
     if (/^(walk|run)\b/.test(n)) {
       const go = kind === 'run' ? 3 : 1.25;
@@ -178,7 +188,7 @@
   eye(0, 0, 3, 1, 0);
   stage.settle(0);
   window.bench = {
-    names: ['trample', ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'back-gone', 'curled-gone', 'walk', 'walk-all', 'run', ...SPELLS, ...BLOWS, 'chop-tree', 'hammering', ...['sitting-idle', 'sitting-talking', 'sit-ground-idle', 'pray', 'sleeping', 'death-a', 'greeting', 'dance-simple', 'sweep', 'hoe', 'drink', 'sup', 'whittle', 'pitch'].map(n => 'does-' + n), 'frail-legL', 'frail-belly', 'frail-armL', 'frail-armR', 'lost-leg', ...dialsOf('walk').map(d => 'walk-' + d)],
+    names: ['trample', ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'back-gone', 'curled-gone', 'swing:180', 'swing:0', 'swing:270:1.55', 'swing:225:1.4', 'swing:315:1.3', 'swing:120:1', 'swing:180:0.45', 'swing:thrust', 'swing:270:1.5:0.9:0', 'walk', 'walk-all', 'run', ...SPELLS, ...BLOWS, 'chop-tree', 'hammering', ...['sitting-idle', 'sitting-talking', 'sit-ground-idle', 'pray', 'sleeping', 'death-a', 'greeting', 'dance-simple', 'sweep', 'hoe', 'drink', 'sup', 'whittle', 'pitch'].map(n => 'does-' + n), 'frail-legL', 'frail-belly', 'frail-armL', 'frail-armR', 'lost-leg', ...dialsOf('walk').map(d => 'walk-' + d)],
     crowd,
     show(n, look, { side, w, h, size, from = 0, to, film }) {
       const s = begin(n),

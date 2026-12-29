@@ -9,8 +9,8 @@ const M = await import('hinterland/js/map.js'),
   { linkRoad } = M,
   { road } = await import('weald/js/land.js');
 const fens = [];
-for (let i = -7; i <= 2; i++)
-  for (let j = -5; j <= 6; j++) if (mine(i, j) && fenOf(i, j)) fens.push([i, j, fenOf(i, j)]);
+for (let i = -3; i <= 2; i++)
+  for (let j = -7; j <= 12; j++) if (mine(i, j) && fenOf(i, j)) fens.push([i, j, fenOf(i, j)]);
 const stage = { put() {}, eye: { x: 0, y: 0, z: 0 }, dirty() {} },
   make = () => new Habitats(stage, null, { road, busy: () => false }),
   KINDS = ['pad', 'reeds', 'bank', 'bask', 'burrow', 'hollow', 'glade', 'fallow', 'stream'];
@@ -61,9 +61,9 @@ test('the same world offers the same places, in whatever order it is asked', () 
 test('every place is what it says it is', () => {
   const h = make(),
     seen = {};
-  for (const [, , f] of fens.slice(0, 8))
+  for (const [, , f] of fens.slice(0, 12))
     for (const k of KINDS)
-      for (const s of h.near(k, f.x, f.z, 150)) {
+      for (const s of h.near(k, f.x, f.z, k === 'burrow' ? 300 : 150)) {
         seen[k] = (seen[k] ?? 0) + 1;
         const y = M.sample(s.x, s.z),
           w = M.water(s.x, s.z);

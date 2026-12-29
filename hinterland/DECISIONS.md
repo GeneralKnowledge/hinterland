@@ -212,7 +212,11 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   still simply fall, so that none of it becomes a habit.
 - Reuben, 10:31: "each limb kind of needs to be treated individually. We don't actually want to add that to gameplay". So nobody who plays is shown a list of limbs. Each limb has its own state underneath
   and shapes how somebody moves, how fast and how hard they strike; people who live here go and have it seen to.
-- A shoulder splits only under an edge that comes straight down, with weight, on somebody without plates. The body is cut along the seams once, beforehand, so it costs nothing for those who are whole.
+- A shoulder splits only under an edge that comes down, with weight, on somebody without plates.
+- Nothing is cut along seams made beforehand (Reuben, 29 December, 11:55: partly through an arm, a leg, a neck, between the fingers, at many angles, so that everything stays unique). A cut is a plane through the place where the
+  blade came in, lying as the blade lay, that ends where the blow had no more behind it. Whoever has one is drawn once for each piece, up to three cuts; everybody else costs what they did.
+- A blow with more than half of what takes a limb off goes that far through it (`hit.far`, from `severs`). What is beyond the cut turns by its own weight about what still holds it. Half a leg carries nobody, half an arm holds
+  nothing, half a neck kills nine in ten at once. A barber can sew the first two, or take them off.
 - Whether a wound festers is one sum for everybody: how dirty, how deep, where, who sees to it and how soon. Out of a hundred with a very deep wound and nobody to help, about half die of an arm and four
   in five of a belly; a barber on the next day saves nearly every arm and more than half of the bellies.
 - The barber-surgeon is whoever on the street has the nerve for it, and gets better with every wound. The healer in the wood stays what they are.
@@ -249,6 +253,10 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 ## One way to spend a day and to speak (29 December 2026)
 
 - **A day is a list, and one part plays it** (`base/daily.js`). Five places each had their own; everybody still stands where they stood before. The crowd of a city and the camps in the wild keep
+- **Missing roles come out of what is missing** (Reuben asked for apprentices in almost every job and for messenger birds with a keeper, 28 December 2026). None of them is there to be looked at: a pupil makes the forge
+  quicker, a bird makes hunters set out sooner, puts more men behind a fence or brings bread, leather is wares in the city's store, and the washers have a reason not to like the tanner.
+- **A bird only flies home.** So nobody can send one anywhere. It is out there because a cart took it along, and whoever shoots it has silenced it.
+- **Work at the gate is a matter of being known.** How much is asked for follows the season and the weather; who gets it, mostly who had it before.
   theirs: they have no end of the day, and somebody who is late there walks faster.
 - **Whoever was struck speaks of that first**, wherever they live, and not of the weather next. Before, a city, a farm and a lone house each had an order of their own, and on the road nobody remembered
   anything. How much of a blow it takes until somebody is afraid still depends on who they are.
@@ -262,6 +270,65 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **Bread given away is real bread**, or real coin of that house, and ends when it runs out. Love moves slowly back when nothing is done for it.
 - **What was given and is taken away is worse than what was never given.** That is where crowds come from, in proportion to how long it was given, how many are poor and how loved the giver is. In 240 years of city life there were 33 crowds and one ruler talked out of the seat.
 - **As the king one is asked, never decided for.** One after another comes up with the same thought. One can ask who began it.
+
+## Funerals (29 December 2026)
+
+- **Reuben's wish**: the king's coffin through the streets with the army and the court, and a speech; a religious leader who is martyred, a crowd in matching clothes who burn the body in the middle of the city and then the judge's house or the seat; a city that mourns a young prince or a queen who fed the poor, with "minor rioting at least".
+- **Nothing is staged.** Whoever is dead was somebody of the court or the church, with years in which they gave bread or did not. How many come, how many put on the same cloth and whom they blame follows from how dear they were and how they died. Hardly anybody comes for a ruler nobody liked, and those who do may say so.
+- **They are the city's own thousand.** Who carries, marches, weeps or throws has left their work for it, walks there and goes back to it. What the speaker says is out of the city's own book of events.
+- **A coffin for those who rule, a pyre for a preacher whom people loved.** The guard carries the first and the faithful the second. The army does not come for somebody the ruler had killed.
+- **Rage goes to somebody.** To the judge who signed, else to the seat. The house that burns is a real house of the city, which has a gap there afterwards; a ruler may lose the seat over it.
+- **The preacher can be met.** Twice a day on the market; the dearer they are, the more people stand there. They speak against a ruler who lets the city starve, and whether that ruler dares to do something about it is up to what the ruler is like.
+- **Crowds without bread use the same streets and the same stones** as crowds after a funeral, only by day and without fire.
+
+## A lone traveller's evening (29 December 2026)
+
+Out of a comparison with Red Dead Redemption 2 (Reuben, 08:58 and 09:00): fishing for everybody, an evening at one's own fire, a journal one sketches in instead of taking photographs, and
+villagers with a talent who draw what mattered to them. Not wanted for now: deer that smell whoever hunts them, hidden treasure all over the map, painters as a trade.
+
+- **A rod is whittled, and fish only bite where they swim.** Nothing says where: one sees them, or tries. A catch keeps for two days.
+- **Nobody is made up for the fire.** Whoever comes was on the way somewhere, and goes on there in the morning. If there is nobody near, nobody comes. What they tell has happened, what the traveller can tell has too, and
+  a killing told by the fire makes the guest leave.
+- **The journal is a camera that draws** (Reuben, 10:25). One looks, and what the eye sees is put on paper by one shader, for every view alike; nothing is recognised, scored or collected, and it can be saved as a picture. It has 24 leaves: then one has to be torn out, or given away.
+  A drawing that was given to a neighbour hangs in their house.
+- **About one in twelve can draw** (`artists.js`). What they draw follows from their own life: whoever they share a house with, looking as they do in the street, the nearest real bridge, mill or lake, the day the sun
+  went dark, somebody they buried. No list of pictures that the world hands out. It hangs in their home, stays there when they are gone, and a neighbour may have been given one.
+- **What people draw is taken from the game itself** (Reuben, 10:26): real people are sat on a chair, real places and beasts were looked at, and the same shader draws them. Everybody has a hand of their own, so no two drawings
+  of one bridge are alike. Hinterland has no pictures drawn by us.
+- **Faces are drawn by pen, not taken from pictures.** Faces of invented people made by a computer were tried and laid over the heads: too detailed beside the rest (Reuben, 29 December, 13:12). A few strokes more than the plain head has, by age and person (`base/likeness.js`).
+- **Something hangs in many houses**, also where nobody draws: bought, or done by somebody who came through for a meal. What it is follows from where the house stands, what it has and who lives there. It is worked out from the house, not saved.
+- **Maps are paper** (Reuben, 10:27). Carters, innkeepers, hunters draw the land as they have it in their head: wrong by as much as they get about little. What is meant to be found is on none of them.
+- **A hide is worth what the season makes of it**, and lasts five days unless it is scraped and dried by a fire. Feathers lie where large birds really stood.
+- **The dog shows, the screen does not.** It smells what the wind brings, stops and points; it follows what was hit and stands by it. It never kills. Deer do not smell the traveller: Reuben was not sure of that.
+- Kept is what a drawing is of, some 150 bytes. Of the traveller's own the sheet itself is kept in the browser's store, and its lines in the save, in case the store is emptied.
+
+## Bounties (29 December 2026)
+
+- **Nobody makes up a price.** A city wants a gang for what it did and for as long as it is angry, and pays out of its own purse; an empty purse pays late.
+- **The same three facts serve every side**: who is wanted, where their fire is, who knows. So whoever has read a notice can hunt them, say where they are, warn them, or ask to be one of them, and each of these is found out.
+- Where they are stands on no map. One has seen the fire, or asks.
+
+## The city's hours, and those who live on the road (29 December 2026)
+
+- **Reuben's wishes**: water carried about at a certain time of day and other things at others, always people coming and going with their tasks; children who repeat the crier and live off tips; pedlars, tinkers and
+  knife grinders who go from village to village, not as a caravan, with news, snake oil and false prophets, and a showy wagon that gets people going.
+- **The hours belong to the city, not to a scene.** Whoever carries water is one of the thousand and does something else the rest of the day. Nobody appears for it.
+- **Repeating the crier for a coin is made up.** Criers in Paris were paid by the cry; that children lived off repeating them is not in any source we found.
+- **Nobody is a quack by birth.** Bold and hungry people begin to sell chalk; somebody who brooded and lived through a robbery begins to hear what the sky will do; whoever was driven off often enough mends pots.
+- **A robbed pedlar lives.** Somebody alone with a pack puts it down. Before that the road killed them all within a year.
+- **The prophet knows nothing.** They look at the sky like anybody else and are right about half of the time. One who has been right often is paid better and forgiven less.
+
+## One living world (29 December 2026)
+
+Reuben asked for a review of how the simulations hang together, and then for the core before anything new.
+
+- **Nothing lives only near the traveller.** Before, the streets of a city and the villages of the valley went on only while somebody was near, and caught up with less than the others had. Now everything goes by one clock, whether it is drawn or not.
+- **There is one kind of person.** Whoever the roads speak of is somebody who lives there. For the thousand of a city this is only true from the moment something happens to them: until then who they are follows from a number, and costs nothing.
+- **Systems do not reach into each other.** They write down what happened, and `base/follows.js` says what follows. A new link is a line there.
+- **What nobody writes down is noticed anyway.** Each morning a place compares itself with yesterday. So a new way of dying does not need to know who mourns.
+- **A fever is one share for each place, not a list of who has it.** Where people are known by name some of them are ill; deaths are always somebody's. It burns itself out, because whoever has had it is safe. Without that every town would be ill for ever.
+- **Graves close the city for a few days, not for a season.** At the most nine of ten stay indoors, and trade goes on, or a fever would always be followed by a famine.
+- **The first blow is between two people.** Who hits somebody again who does not hit back has the street on them, and whoever is first makes it easier for the next. Children never step in.
 
 ## Next
 

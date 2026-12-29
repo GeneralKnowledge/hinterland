@@ -22,7 +22,7 @@ const land = (days = 130, state) => {
 const busy = w => Object.keys(w.s.places).filter(id => herd(w, id).length > 4);
 const village = (seed = 5, day = 260) => {
   const g = { day, date: () => g.day, st: { seed, bag: { food: 3, wood: 0, coin: 400 } }, shell: { aside: l => l.start(), play() {} }, woods: { people: { list: [] } } }; // prettier-ignore
-  g.village = new Village(g, { live: new Map() });
+  g.village = new Village(g, { world: () => null });
   g.village.who();
   const { L } = g.village;
   L.rest.house = {};

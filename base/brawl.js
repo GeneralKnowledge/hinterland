@@ -61,7 +61,7 @@ const playing = (st, x, z) => x !== undefined && Math.hypot(st.x - x, st.z - z) 
 const BOARDS = WEAR.shield | WEAR.tall;
 const FALLEN = 1.9; // seconds until they have come to lie there
 // How much worse than any other a blow is that opens somebody up: opens in gore.js.
-const DEEP = { shoulder: 4, skull: 9, belly: 1.8 };
+const DEEP = { shoulder: 4, skull: 9, neck: 9, belly: 1.8, leg: 1.7, arm: 1.5, hand: 0.6 };
 export class Brawl {
   constructor(people) {
     this.people = people;
@@ -1126,12 +1126,13 @@ export class Brawl {
     this.#stains(q, hit, { n, blunt, by, off });
     // some of it on the ground, behind them as the blow went
     if (off || (!blunt && n > 0.12)) people.stage.stains?.add(q.x + (hit.dx ?? 0) * 0.5, q.z + (hit.dz ?? 0) * 0.5, off ? 0.42 : Math.min(0.3, 0.08 + 0.3 * n)); // prettier-ignore
-    // an arm that hangs by a shoulder holds nothing
-    if (hit.deep === 'shoulder' && f) {
-      const right = (gore.get(q.p)?.split?.side ?? 1) > 0;
+    // an arm that hangs by a shoulder, or by half of itself, holds nothing; a leg that is cut to the bone carries nobody
+    const deep = f && hit.deep;
+    if (deep === 'shoulder' || deep === 'arm' || deep === 'hand') {
+      const right = (gore.get(q.p)?.open.find(c => c.group === deep)?.side ?? hit.side ?? 1) > 0;
       this.loses(q, q.man ?? f, hit, !right);
-      if (!q.man) ((f.bleeds = 0.06), (f.reels = between(0.6, 2.2)));
-    }
+      if (!q.man && deep !== 'hand') ((f.bleeds = deep === 'arm' ? 0.02 : 0.06), (f.reels = between(0.6, deep === 'arm' ? 5 : 2.2))); // prettier-ignore
+    } else if (deep === 'leg' && !q.man) ((f.bleeds = 0.025), this.drop(f, hit));
     if (!off) return;
     people.stuck?.loses(people, q.id, off);
     people.pieces.sever({ ...q, wear }, off, hit);
@@ -1139,15 +1140,11 @@ export class Brawl {
     people.onMaimed?.(q, off, by);
   }
   // Where on them a blow has gone in, as they are at rest, or null for somebody who is not drawn.
-  #place(q, hit) {
+  #place(q, hit, way = [hit.dx ?? 0, hit.dy ?? 0, hit.dz ?? 0]) {
     const s = hit.side > 0 ? 'R' : 'L',
       { part } = hit,
       name = hit.bone ?? (part === 'arm' ? (hit.low ? 'fore' : 'arm') + s : part === 'leg' ? (hit.low ? 'shin' : 'thigh') + s : part), // prettier-ignore
-      at = this.people.crowd.fix(q.id, name, hit.side, hit.arrow ? entry(hit) : hit, [
-        hit.dx ?? 0,
-        hit.dy ?? 0,
-        hit.dz ?? 0,
-      ]);
+      at = this.people.crowd.fix(q.id, name, hit.side, hit.arrow ? entry(hit) : hit, way);
     return at && at.at.every(Number.isFinite) ? at : null;
   }
   // Whether it opens them up, and how much worse that makes it.
@@ -1163,8 +1160,9 @@ export class Brawl {
   #stains(q, hit, { n, blunt, by, off }) {
     const { gore, list } = this.people,
       e = this.#place(q, hit),
+      lie = hit.lie && this.#place(q, hit, hit.lie)?.way,
       much = off ? 1 : Math.min(1, (hit.deep ? 0.9 : 0) + n * (blunt ? 0.5 : 1.7));
-    gore.struck(q.p, hit, { at: e && skin(e.at, e.way), way: e?.way, n, blunt, off, deep: hit.deep });
+    gore.struck(q.p, hit, { at: e && skin(e.at, e.way), way: e?.way, lie, n, blunt, off, deep: hit.deep });
     if (blunt && hit.part !== 'head') return;
     const from = [hit.x ?? q.x, hit.y ?? q.y + 1.2, hit.z ?? q.z];
     if (by?.p) gore.on(by.p, 'weapon', 0.12 + 0.6 * much);

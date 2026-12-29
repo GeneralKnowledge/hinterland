@@ -174,7 +174,7 @@ export class Loners {
       edge.stage,
       edge.homes,
       { up: (x, z) => this.floor ?? this.#under(x, z), clear: () => true },
-      { day, max: TOUCH ? 20 : 30 },
+      { day, max: TOUCH ? 24 : 36 },
     );
     this.minds = new Minds(this.people, this.world, p => (p.of ? null : p.seat ? 'alone:' + p.seat : null), () => g.roads.trade?.lives); // prettier-ignore
     this.gatefolk = new GateLife(g, edge, this.people, day); // those before the gates of a city are drawn with them, for it is never both at once
@@ -184,7 +184,9 @@ export class Loners {
       this.gatefolk.show(add, now);
       this.#within(add, now);
       this.g.hunts?.show(add, this.world);
+      this.g.evening?.show(add, this.world);
       this.g.drives?.show(add, this.world);
+      this.g.sea?.harbour.people(add, this.world, now); // those who live by the tide
     };
     void world;
   }
@@ -428,7 +430,8 @@ export class Loners {
     e.home = false;
     for (let i = 0; i < (this.pair(e) ? 2 : 1); i++) {
       const p = this.who(e, i, day);
-      if (!p || p === this.g.hunts?.on?.p || p === this.g.drives?.party?.p) continue;
+      if (!p || p === this.g.hunts?.on?.p || p === this.g.drives?.party?.p || p === this.g.evening?.on?.p)
+        continue;
       const o = this.where(e, i, day);
       if (!o || !o.boat) e.home = true;
       if (!o) continue;
@@ -497,6 +500,9 @@ export class Loners {
   }
   #say({ p }, n) {
     if (p.of) return this.g.village.line(p.of, n);
+    const guest = this.g.evening?.says(p, n);
+    if (guest) return guest;
+    if (p.sea) return this.minds.says(p, n) ?? (this.world.s.you.alone < -0.2 ? 'Go away. Please.' : this.g.sea.harbour.says(p, n));
     const o = this.#talking(p);
     return this.minds.talk(
       p,

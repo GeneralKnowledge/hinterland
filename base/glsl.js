@@ -19,6 +19,7 @@ uniform vec3 uDim; uniform float uCloud,uStormy,uDusk;
 uniform vec4 uCover;               // clouds that shade the ground: how much sky they take, how high they are, where the wind has carried them
 uniform vec4 uMist;                // mist lying low: how thick, from what height, how deep, how bright towards the sun
 uniform vec4 uUnder;               // the eye is under water: 1, how high the surface stands, how far one sees, how bright it is
+uniform float uPond;                // 0: the clear blue of the sea, 1: the green and brown of a pond, which lets less light through
 uniform vec4 uMan;                  // where someone stands, and whether they are there to be seen: the ground under them is a little darker
 float sat(float x){return clamp(x,0.,1.);}
 float hash12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -51,13 +52,15 @@ float casc(sampler2DShadow t,mat4 m,vec3 p,out float edge){
   r+=texture(t,vec3(u.xy+px*vec2(.35,.7),u.z));r+=texture(t,vec3(u.xy+px*vec2(-.5,.6),u.z));
   return r*.25;
 }
+// How far from a face a shadow is looked for, so that the face does not shade itself in stripes: the coarser the map (a telephone's are, and
+// quality.js makes them coarser still) and the flatter the light falls on the face, the farther.
+float offFace(sampler2DShadow t,float R,float graze){return 3.4*R/float(textureSize(t,0).x)*graze;}
 float builtShadow(vec3 p,vec3 n){
-  float e0,e1,e2;float d=length(p);
-  vec3 o=n*(.04+.0012*d);
+  float e0,e1,e2;float d=length(p),o=.04+.0012*d,k=dot(n,uLight);k=sqrt(max(0.,1.-k*k));
   float a=1.;
-  if(d<uSR.x*1.1){a=casc(tS0,uSM[0],p+o+uSO[0],e0);if(e0<=0.)return a;}else e0=1.;
-  float b=casc(tS1,uSM[1],p+o*3.+uSO[1],e1);
-  if(e1>0.){float c=casc(tS2,uSM[2],p+n*6.+uSO[2],e2);b=mix(b,c,e1);}
+  if(d<uSR.x*1.1){a=casc(tS0,uSM[0],p+n*max(o,offFace(tS0,uSR.x,k))+uSO[0],e0);if(e0<=0.)return a;}else e0=1.;
+  float b=casc(tS1,uSM[1],p+n*max(o*3.,offFace(tS1,uSR.y,k))+uSO[1],e1);
+  if(e1>0.){float c=casc(tS2,uSM[2],p+n*max(6.,offFace(tS2,uSR.z,k))+uSO[2],e2);b=mix(b,c,e1);}
   return mix(a,b,e0);
 }
 vec3 skyAt(vec3 d){
@@ -92,14 +95,14 @@ vec3 sunBent(){return vec3(uLight.x*.75,sqrt(1.-.5625*dot(uLight.xz,uLight.xz)),
 vec3 waterCol(vec3 v){
   float e=max(uUnder.y-uCam.y,0.),up=v.y*.5+.5,to=sat(dot(v,sunBent()));
   vec3 l=uAmbUp*.95+uAmbSide*.25+uLightCol*max(uLight.y,.10)*.62;
-  return uUnder.w*l*mix(vec3(.012,.085,.125),vec3(.10,.40,.43),up*up*up)*(1.+.8*to*to*to*to+1.3*pow(to,24.))*exp(-e*vec3(.09,.030,.022));
+  return uUnder.w*l*mix(mix(vec3(.012,.085,.125),vec3(.012,.042,.030),uPond),mix(vec3(.10,.40,.43),vec3(.075,.190,.115),uPond),up*up*up)*(1.+.8*to*to*to*to+1.3*pow(to,24.))*exp(-e*mix(vec3(.09,.030,.022),vec3(.24,.14,.22),uPond));
 }
 vec3 inWater(vec3 col,vec3 p){
   float d=length(p),dp=max(uUnder.y-p.y-uCam.y,0.);vec3 v=p/max(d,1e-4),s=sunBent();
   vec2 w=uCamMod+p.xz+s.xz/s.y*dp;float near=exp(-d*.045-dp*.085)*smoothstep(0.,.6,dp);
   if(near>.02){float a=textureLod(tN,w/16.+uTime*vec2(.021,.013),0.).x+textureLod(tN,w/8.-uTime*vec2(.024,.017)+.3,0.).y-1.;col*=1.+uUnder.w*near*(3.4*pow(sat(1.-abs(a)*4.2),4.)-.22);}
-  col*=exp(-dp*vec3(.115,.022,.016));
-  return mix(waterCol(v),col,exp(-pow(d/uUnder.z,1.25)*vec3(2.1,1.05,.95)));
+  col*=exp(-dp*mix(vec3(.115,.022,.016),vec3(.20,.10,.20),uPond));
+  return mix(waterCol(v),col,exp(-pow(d/uUnder.z,1.25)*mix(vec3(2.1,1.05,.95),vec3(1.45,1.0,1.3),uPond)));
 }
 float gBlue=.86;                          // how far night takes colour away: the sky keeps more of its own
 #ifdef TORCH

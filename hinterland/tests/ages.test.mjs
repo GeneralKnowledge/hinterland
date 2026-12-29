@@ -83,7 +83,7 @@ test('every kind of tower can be drawn', () => {
 test('some of those with money put a new front before an old house, and it is kept', () => {
   for (const s of Object.values(cities)) {
     const f = new Fabric(5, s).grow(),
-      l = f.s.houses.filter(h => h.faced),
+      l = f.s.houses.filter(h => h.faced && !h.grand), // a great house has its front from the first day
       all = f.s.houses.filter(h => h.kind === 'house').length;
     assert.ok(l.length > 0.04 * all && l.length < 0.4 * all, `${l.length} of ${all}`);
     for (const h of l) assert.ok(h.faced >= h.since + 24 && h.faced <= 320);

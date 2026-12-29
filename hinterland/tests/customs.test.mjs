@@ -62,7 +62,20 @@ function village(n) {
 const villages = [0, 1, 2, 3, 4, 5].map(n => village(n)),
   shown = new Map(),
   geese = [0, 1, 2].map(i => ({ id: '1.goose.' + i, kind: 'goose', house: 1 })),
-  g = { edge: { road: far }, hint() {}, yard: { teams: [], at: id => (id === 'v2' ? geese : []) } },
+  // in every village somebody has come by on the road (base/pedlars.js), two in the first
+  rovers = ['quack', 'prophet', 'pedlar', 'tinker', 'grinder', 'quack', 'tinker'].map((kind, i) => ({ id: 900 + i, i: 900 + i, kind, name: 'Orrek', at: 'v' + (i % 6), came: 9.4 + i / 100, goes: 16, stock: 3, coin: 4, heard: [] })), // prettier-ignore
+  book = {
+    list: rovers,
+    age: () => 34,
+    at: (id, d) => rovers.filter(r => r.at === id && d > 9 && d < r.goes),
+    here: (id, d) => rovers.filter(r => r.at === id && d >= r.came && d < r.goes),
+  },
+  g = {
+    roads: { trade: { pedlars: book, set: { nodes: rovers.map(r => ({ id: r.at })) } } },
+    edge: { road: far },
+    hint() {},
+    yard: { teams: [], at: id => (id === 'v2' ? geese : []) },
+  },
   make = () => {
     const c = new Customs(g, { thing: (id, at, b) => shown.set(id, b), drop: id => shown.delete(id) }, () => villages); // prettier-ignore
     for (const h of villages) c.tend({ x: h.x, z: h.z }, 0, true);
@@ -219,4 +232,57 @@ test('most of a village has its supper round a pot, those in the fields get thei
   }
   assert.ok(sup > people * 0.6, `${sup} of ${people} have a supper`);
   assert.ok(fed > out * 0.7, `${fed} of ${out} fields are brought a dinner`);
+});
+
+test('whoever has come by on the road has a place of their own, and the village goes to look', () => {
+  const S = customs.strangers;
+  for (const h of villages) {
+    const v = of(h);
+    for (const r of book.at(h.id, 12)) {
+      const p = S.place(v, r);
+      assert.ok(p, `${r.kind} in ${h.id}`);
+      for (const m of h.plots)
+        assert.ok(Math.hypot(h.x + m.x - p.x, h.z + m.z - p.z) > m.r + 1.9, 'not in a house');
+    }
+    const [a, b] = book.at(h.id, 12).map(r => S.place(v, r));
+    if (b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 12);
+    for (const [, , , w] of S.plan(v, 12, h.world.at(h.id), () => true))
+      assert.ok(Math.hypot(w.at[0] - h.x, w.at[1] - h.z) > 3.6, 'in the logs round the fire');
+    let looks = 0;
+    for (let d = 10; d < 16; d++) looks += S.plan(v, d, h.world.at(h.id), () => true).length;
+    assert.ok(looks > 20, `${looks} looks in ${h.id}`);
+    assert.ok(S.things(v, 12.3).length === book.at(h.id, 12).filter(r => r.kind !== 'quack').length);
+    assert.equal(S.things(v, 12.8).length, 0);
+    // and one of them, all day, never jumps further than a few steps, and does what people know how to do
+    for (let t = 0; t < 1; t += 0.003) {
+      const l = [],
+        carts = [];
+      g.edge.customs = { near: [v] };
+      S.show(
+        (r, o) => l.push([r, o]),
+        carts,
+        12 + t,
+        (x, z) => sample(x, z),
+      );
+      delete g.edge.customs;
+      for (const [r, o] of l) {
+        const p = S.place(v, r);
+        assert.ok(Math.hypot(o.x - p.x, o.z - p.z) < 4 && Number.isFinite(o.yaw));
+        if (o.act) assert.ok(USES[o.act] || CLIPS[o.act], o.act);
+      }
+      assert.equal(l.length, t < 0.03 || t > 0.66 ? 0 : book.at(h.id, 12).length);
+      assert.equal(carts.length, book.at(h.id, 12).filter(r => r.kind === 'quack').length);
+    }
+  }
+  for (const r of rovers) {
+    const st = { bag: { coin: 9, food: 0 }, kit: {}, hp: 0.9 },
+      told = Array.from({ length: 6 }, (_, n) => { S.g.date = () => 12.2; S.g.st = { seed: 1 }; S.g.roads.name1 = id => id; r.from = 'v0'; r.why = 'debt'; S.g.roads.trade.ledger = { s: { deeds: [] } }; return S.says(r, n); }); // prettier-ignore
+    assert.ok(
+      told.every(s => s && !/undefined|null|NaN/.test(s)),
+      told.join('|'),
+    );
+    book.earns = (q, n) => (q.coin += n);
+    for (const o of S.offers(r, st)) o.act();
+    assert.ok(st.bag.coin < 9);
+  }
 });

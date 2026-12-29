@@ -705,13 +705,22 @@ export class Farmyard {
         const d = Math.hypot(lead.x - b.x, lead.z - b.z),
           near = b.kind === 'dog' ? 1.5 : b.H.wide > 0.6 ? 2.1 : 1.6;
         b.fear = null;
-        if (d > 22) {
+        if (d > (b.job ? 220 : 22)) {
           b.x = lead.x + Math.sin(lead.yaw) * 4;
           b.z = lead.z + Math.cos(lead.yaw) * 4;
           b.y = this.land.h(b.x, b.z);
+        } else if (b.job) {
+          // it has something to do of its own (job: { x, z, stop, v, look: { x, z }, points }), and comes back when that is over
+          const { job } = b,
+            to = Math.hypot(job.x - b.x, job.z - b.z),
+            go = to > job.stop + (b.v > 0.3 ? 0 : 0.8),
+            at = job.look ? Math.atan2(b.x - job.look.x, b.z - job.look.z) : b.yaw;
+          this.#move(b, dt, go ? cap((to - job.stop) * 1.8, 0.5, job.v) : 0, go ? Math.atan2(b.x - job.x, b.z - job.z) : at, job.points && !go ? 0.22 : 0, y); // prettier-ignore
+          // a dog that stands has to turn on the spot
+          if (!go) b.yaw += wrap(at - b.yaw) * (1 - Math.exp(-dt * 3));
         } else
           this.#move(b, dt, d > near ? cap((d - near) * 2.4, 0.4, 11) : 0, Math.atan2(b.x - lead.x, b.z - lead.z), d < near + 0.5 && b.v < 0.2 && GRAZE.has(b.kind) ? 0.9 : 0, y); // prettier-ignore
-        b.wag = b.kind === 'dog' && d < 3 ? 0.07 * Math.sin(performance.now() / 60) : 0;
+        b.wag = b.kind === 'dog' && d < 3 && !b.job ? 0.07 * Math.sin(performance.now() / 60) : 0;
       } else {
         b.home = [o.x, o.z];
         const { kind } = b;

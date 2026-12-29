@@ -88,7 +88,9 @@ export class Homesteads extends Part {
     };
     this.life.onEnd = () => g.hint('Your year on the plot is over. Somebody else may want it now.', 8);
     this.days = new Days(this.life, day);
+    this.days.sick = who => g.surgeons?.ails(`farm:${who.id}`) ?? null; // whoever has a wound does not go to the field with it
     this.said = new Said(this.life, o => roads.name1(o.node.to));
+    this.said.hurt = who => g.surgeons?.wants(`farm:${who.id}`) ?? null;
     // The strips, sown and cut like the fields of a village: with a world of their own that says how the place stands.
     const places = {},
       sky = { rain: 1 };
@@ -139,8 +141,13 @@ export class Homesteads extends Part {
   save() {
     return this.life.s;
   }
+  // A day has gone by, whether anybody is near or not (living.js).
+  goes(day) {
+    this.life.advance(day);
+    this.turned = true;
+  }
   advance() {
-    this.life.advance(this.g.date());
+    this.g.living.advance(this.g.date());
     this.days.clear();
     this.#ground();
   }
@@ -343,8 +350,8 @@ export class Homesteads extends Part {
   }
   update(dt, { day, playing }) {
     const { life, crops, eye } = this;
-    if (Math.floor(day) !== life.s.day) {
-      life.advance(day);
+    if (this.turned) {
+      this.turned = false;
       this.#ground();
       const { trade } = this.roads;
       this.sky.rain = trade.s.sky < 0.6 ? 0.4 : 1;
@@ -413,6 +420,11 @@ export class Homesteads extends Part {
     const l = h.has.includes('clothes') ? FINE : PLAIN;
     p.dye = l[Math.floor(p.r * l.length)];
     return p;
+  }
+  // The same for whoever asks from outside (artists.js), or null if that family is not from round here.
+  person(h, who) {
+    const o = (this.near ?? []).find(o => this.life.s.at[o.id]?.homes.includes(h));
+    return o ? this.#body(o, h, who) : null;
   }
   #show(add, day) {
     const { eye, life } = this,

@@ -14,7 +14,7 @@ import { Held } from './held.js';
 import { SHED } from './shed.js';
 import { AtWork, holding } from './atwork.js';
 import { Pictures, SIDES, ACROSS } from './pictures.js';
-import { WIDE, apart, cleft, hangs, write as bloods } from './gore.js';
+import { WIDE, apart, body, hangs, write as bloods } from './gore.js';
 const CLOTH = 0,
   HOSE = 1,
   SKIN = 2,
@@ -872,7 +872,7 @@ const FEW = 10, // how many have fingers at once
   NEAR = 10, // metres: beyond that a finger is thinner than a dot or two
   OFF = 22, // from here on nobody can count the corners of a sleeve
   DIM = 46, // from here on a tenth of the points will do, and a hat is a colour
-  APART = 6, // how many of those a blade has opened can be drawn so, at once
+  APART = 18, // how many pieces of those a blade has opened can be drawn at once, two or three for each of them
   DARK = 75, // beyond the finest map of shadows nobody's own can be told
   ROW = ['aAt', 'aHow', 'aDo', 'aWho', 'aFit', 'aLook'],
   BALL = new THREE.Sphere();
@@ -957,7 +957,7 @@ export class Crowd {
     let split = null; // of the finest shape, before it is laid out in lots
     if (this.moves) {
       const fine = shape(true, false, true);
-      split = cleft(fine);
+      split = body(fine);
       this.few = this.#layer(fine, FEW, see, room);
       this.off = this.#layer(shape(true, false, false, true), max, see, room);
       this.dim = !into && this.#layer(shape(true, 'armed'), max, [see[0], see[1], { ...see[2], defines: { ...see[2].defines, PLAIN: 1 } }], room); // prettier-ignore
@@ -966,11 +966,9 @@ export class Crowd {
     } else this.shadow = !into && this.#layer(shape(), max, dark, stage.shade);
     this.rest = this.#layer(shape(!!this.moves), max, see, room);
     // and those who have come apart (gore.js)
-    this.cleft = this.moves && this.#layer(split, Math.min(APART, max), [see[0], see[1], { ...see[2], defines: { ...see[2].defines, CLEFT: 1 } }], room); // prettier-ignore
-    this.open = new Set();
-    this.layers = [this.cleft, this.few, this.rest, this.off, this.dim, this.shadow, this.gloom].filter(
-      Boolean,
-    );
+    this.cleft = this.moves && this.#layer(split, Math.min(APART, max * 4), [see[0], see[1], { ...see[2], defines: { ...see[2].defines, CLEFT: 1 } }], room); // prettier-ignore
+    this.open = new Map(); // in how many pieces they are, by their row
+    this.layers = [this.cleft, this.few, this.rest, this.off, this.dim, this.shadow, this.gloom].filter(Boolean);
     this.base = { x: 0, y: 0, z: 0 };
     if (!into) stage.before.push(() => this.settle());
   }
@@ -1040,13 +1038,13 @@ export class Crowd {
       o.n = 0;
       if (o.parts) for (const q of o.parts) if (q) q.n = 0;
     }
-    const write = (o, i) => {
+    const write = (o, i, piece = 0) => {
         const n = o.n++;
         for (const k of ROW) for (let j = 0; j < 4; j++) o.at[k].array[n * 4 + j] = row[k][i * 4 + j];
-        if (o.at.aRow) o.at.aRow.array[n] = i;
+        if (o.at.aRow) o.at.aRow.array[n] = i + piece * 0.1;
       },
-      put = (o, i) => {
-        if (!o.lots) return write(o, i);
+      put = (o, i, piece) => {
+        if (!o.lots) return write(o, i, piece);
         if (row.aFit[i * 4] > -0.5) write(o, i); // else it is a shield by itself (pieces.js)
         const w = (wears[i] ??= this.#needs(i));
         for (let k = 0; k < LOTS.length; k++)
@@ -1067,19 +1065,17 @@ export class Crowd {
       if (this.into || stage.frustum.intersectsSphere(BALL)) far.push([d, i, fur]);
     }
     if (few && far.length > 1) far.sort((a, b) => a[0] - b[0]);
-    for (const [d, i, fur] of far)
+    for (const [d, i, fur] of far) {
+      const pieces = d < OFF * 2 ? (open.get(i) ?? 0) : 0;
+      if (pieces && this.cleft.n + pieces <= this.cleft.max) {
+        for (let j = 0; j < pieces; j++) put(this.cleft, i, j);
+        continue;
+      }
       put(
-        open.has(i) && d < OFF * 2 && this.cleft.n < this.cleft.max
-          ? this.cleft
-          : few && d < NEAR && few.n < FEW
-            ? few
-            : dim && d > DIM && !fur
-              ? dim
-              : off && d > OFF
-                ? off
-                : rest,
+        few && d < NEAR && few.n < FEW ? few : dim && d > DIM && !fur ? dim : off && d > OFF ? off : rest,
         i,
       );
+    }
     const done = o => {
       o.g.instanceCount = o.n;
       o.mesh.visible = o.n > 0;
@@ -1131,7 +1127,7 @@ export class Crowd {
             ph: p.id * 1.7,
             go: 0,
             work: p.work,
-            sit: p.sit,
+            sit: p.sit || +!!p.seat,
             look: 0,
           }),
         );
@@ -1166,7 +1162,7 @@ export class Crowd {
       k.yaw += wrap(p.yaw - k.yaw) * e(p.fray ? 14 : 5);
       const still = k.go < 0.25 ? 1 : 0;
       k.work += ((p.down ? 2 : p.work * still) - k.work) * e(p.down ? 9 : 5);
-      k.sit += (p.sit * still - k.sit) * e(3);
+      k.sit += ((p.sit || +!!p.seat) * still - k.sit) * e(3); // on a seat a gown goes with the knees
       k.look += (Math.max(-1.1, Math.min(1.1, p.look ?? 0)) - k.look) * e(4);
       set(A, n, k.x - eye.x, k.y - eye.y, k.z - eye.z, tall);
       set(H, n, k.yaw, this.moves ? 0 : k.ph, k.go, this.moves ? (p.build ?? 0) : (p.stoop ?? 0));
@@ -1229,7 +1225,7 @@ export class Crowd {
           this.pose,
           n * PARTS * 8,
         );
-        if (p.gore) hangs(this.pose, n * PARTS * 8, p.gore.split);
+        if (p.gore) hangs(this.pose, n * PARTS * 8, p.gore.open);
         if (this.bleeds(n, p.gore)) bloody = true;
         if (held) this.#things(k, tall, D, H, n);
       }
@@ -1246,8 +1242,9 @@ export class Crowd {
   }
   // What is on the one in this row (gore.js). Whether there is anything.
   bleeds(n, g) {
-    if (apart(g)) this.open.add(n);
-    return bloods(this.gore, n * WIDE * 4, g);
+    const pieces = apart(g);
+    if (pieces) this.open.set(n, pieces);
+    return bloods(this.gore, n * WIDE * 4, g, this.pose, n * PARTS * 8);
   }
   // What somebody holds, out in the world; and it is then no longer part of their body's shape.
   #things(k, tall, D, H, n) {

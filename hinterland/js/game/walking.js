@@ -38,7 +38,7 @@ export function walking(g) {
       if (old.deep) return old.deep.y;
       if (vale.rooms.now) return vale.rooms.ground.h(x, z);
       const s = sample(x, z);
-      if (!old.on) return ((onBody = false), s);
+      if (!old.on) return ((onBody = false), g.ice?.holds(x, z) ? Math.max(s, water(x, z)) : s);
       const b = old.height(x, z, st.y);
       onBody = b > s;
       return onBody ? b : s;
@@ -58,7 +58,7 @@ export function walking(g) {
     // Whether something stands there, or the ground, that an arrow would not go through.
     solidAt = (x, y, z) =>
       y < ground.h(x, z) || walls(x, z, 1).some(e => e.solids && within(e.solids, e.d, x, y, z)),
-    wetness = (x, z) => (inside() ? -Infinity : water(x, z));
+    wetness = (x, z) => (inside() || g.ice?.holds(x, z) ? -Infinity : water(x, z));
   const roofs = new Roofs(stage); // where rain and grass stay out
   function onStep({ stone, rock, up: rise, jog, side, heading }) {
     const wet = wetness(st.x, st.z) > st.y - 0.02,
@@ -124,7 +124,7 @@ export function walking(g) {
       ax = st.x + (body.vx / v) * 0.3,
       az = st.z + (body.vz / v) * 0.3,
       level = water(ax, az);
-    if (level < -1e6) return;
+    if (level < -1e6 || g.ice?.holds(ax, az)) return;
     const wet = level - body.under(ax, az, y, ground, around(1));
     if (wet > 1.15 && wet > water(x, z) - y) {
       if (!body.ground) {

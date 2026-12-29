@@ -97,7 +97,7 @@ class Still extends Crowd {
       this.poses.needsUpdate = true;
       this.gore.copyWithin(b * WIDE * 4, a * WIDE * 4, (a + 1) * WIDE * 4);
       this.gores.needsUpdate = true;
-      if (this.open.has(a)) this.open.add(b);
+      if (this.open.has(a)) this.open.set(b, this.open.get(a));
       else this.open.delete(b);
       last.row = b;
       of[b] = last;

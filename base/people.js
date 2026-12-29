@@ -19,9 +19,9 @@ import { talk } from './talk.js';
 import { Brawl, biting, through, rings } from './brawl.js';
 import { Wounds, severs } from './wounds.js';
 import { Pieces } from './pieces.js';
-import { stuckIn } from './stuck.js';
 import { Gore } from './gore.js';
 import { Drops } from './drops.js';
+import { stuckIn } from './stuck.js';
 import { Errands } from './errands.js';
 import { sweep, aimed } from './solid.js';
 import { ways, placed, during, speed } from './swing.js';
@@ -833,13 +833,17 @@ export class People {
   // Everyone near who is on the side of whoever was struck: some come at the one who did it, the others run.
   alarm(world, folk, x, z, r = 32, who = null) {
     if (world.calm?.(x, z)) return; // nobody minds, here
+    this.onAlarm?.(world, x, z); // those who have no body here may still hear of it
     const answers = who && world.answers; // answers(o, who): what o does about it, { how, spares, end }, null for nothing at all
     for (const o of this.list)
       if (o.world === world && o.p.folk === folk && !o.dead && Math.hypot(o.x - x, o.z - z) < r)
         if (!answers) this.rouse(o);
         else {
           const a = answers(o, who);
-          if (a !== null) this.rouse(o, a?.how, a);
+          if (a === null) continue;
+          this.rouse(o, a?.how, a);
+          const f = a?.does && this.fray.get(o.id);
+          if (f) ((f.does = a.does), (f.for = who.id)); // run, hide or step in, and because of whom
         }
   }
   // spares: they keep what they have in their hands between them, and do not strike. end: for how many seconds.

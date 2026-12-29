@@ -10,6 +10,7 @@ import { sites, river, middle, SIDE } from 'valley/js/land.js';
 import { setting, homes as villages } from 'valley/js/folk.js';
 import { mouth, head } from 'valley/js/hollow.js';
 import { LAKE, RING, AT, shares, ERG, ASHLAR, WEALD } from './lands.js';
+import { HAVEN } from './coast.js';
 import { FORK, sample, out } from './map.js';
 import { caves, mouthsNear } from './caves/where.js';
 import { loneNear, churchyards } from './lone.js';
@@ -126,6 +127,16 @@ export function stops(g) {
     S = shire(AT.weald[0] / SHIRE, AT.weald[1] / SHIRE),
     inTemple = () => ({ x: HOME[0] + 27, z: HOME[1], y: home.y + 14, yaw: Math.PI / 2, pitch: 0.02 }),
     by = { x: mouth.x + 1, z: mouth.z - 10, yaw: Math.PI * 1.02, pitch: 0.06 };
+  // The edge of the land where it is highest over the water, north of the harbour, looking along it.
+  const cliff = () => {
+    let best = null;
+    for (let z = 2350; z < 2720; z += 12)
+      for (let x = -5230; x < -4960; x += 6) {
+        const y = sample(x, z);
+        if ((!best || y > best.y + 1) && y - sample(x - 14, z) > 14) best = { x: x + 3, z, y };
+      }
+    return best ? { x: best.x, z: best.z, yaw: 2.2, pitch: -0.22 } : START();
+  };
   const all = [
     [
       'lakes',
@@ -133,6 +144,10 @@ export function stops(g) {
       [
         ['The lake, where the roads part', START],
         ['The lads, on the south shore', () => facing(87.8, 2347, 85, 2334, -0.02)],
+        ['Saltwick, on the quay', () => ({ x: HAVEN.quay.x + 5, z: HAVEN.quay.to - 6, yaw: 0.35, pitch: -0.06 })],
+        ['Saltwick, from the end of the mole', () => facing(HAVEN.moles[0].way.at(-1)[0] + 0.5, HAVEN.moles[0].way.at(-1)[1] + 9, HAVEN.x, HAVEN.z, 0)], // prettier-ignore
+        ['The beach, and the open sea', () => ({ x: -5010, z: 3120, yaw: 1.5, pitch: -0.05 })],
+        ['The cliffs, over the sea', cliff],
         ["A fisherman's hut", lone('fish', o => o.lake.id === 'lake', 2.4, 15)],
         [
           'A marsh',

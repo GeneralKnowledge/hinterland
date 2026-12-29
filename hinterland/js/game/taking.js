@@ -23,6 +23,13 @@ export function taking(g) {
     if ((grasp -= dt) > 0) return;
     grasp = 0.2;
     hand = null;
+    if (g.journal.sight) {
+      // a sheet of paper is held up, and that takes both of them
+      for (const k of ['block', 'swap', 'push']) g.shell.offer(k, null);
+      hand = { kind: 'do', label: 'Draw this', act: () => g.journal.draw() };
+      g.shell.offer('take', hand.label);
+      return g.shell.offer('make', 'Put it away');
+    }
     const { shot } = ARMS[st.sword];
     if (st.savage) {
       // hands and teeth: nothing that was made is of any use
@@ -163,6 +170,13 @@ export function taking(g) {
       ...cities.filter(here).flatMap(c => c.hands(st)),
       ...craft.hands(st, g.facing()),
       ...g.traps.hands(st),
+      ...g.angling.hands(st),
+      ...g.skins.hands(st),
+      ...g.hound.hands(st),
+      ...g.evening.hands(st),
+      ...g.artists.hands(st),
+      ...g.papermaps.hands(st),
+      ...g.bounties.hands(st),
       ...g.finds.hands(st),
       ...g.quarry.hands(st),
       ...g.drives.hands(st),
@@ -204,6 +218,7 @@ export function taking(g) {
     return st.tent ? 'tent' : wood && g.traps.byFire() ? 'whittle' : null;
   }
   function make() {
+    if (g.journal.sight) return g.journal.lower();
     if (st.savage) return g.wild.call();
     const what = making();
     if (!what) return;

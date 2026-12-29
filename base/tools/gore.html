@@ -20,6 +20,7 @@
   const out = { h: 0, rock: 0.2, hue: 0.5 },
     sample = () => ((out.rock = 0.2), (out.hue = 0.5), (out.h = 0)),
     stage = new Stage(document.getElementById('view'), { sample, out });
+  stage.renderer.debug.checkShaderErrors = true;
   stage.moves = new Moves();
   const homes = new Homes(stage, { homes: [], road: () => 99, sample, dry: () => 1 }),
     { uFolk, uFire, uBounce } = homes.U,
@@ -28,9 +29,25 @@
     drops = new Drops(stage),
     down = [0, -1, 0];
   const CASES = {
-    shoulder: { does: (g, p) => g.struck(p, { part: 'chest', edge: true, side: 1 }, { at: [0.12, 1.42, -0.05], way: down, n: 0.5, deep: 'shoulder' }) },
-    left: { does: (g, p) => g.struck(p, { part: 'chest', edge: true, side: -1 }, { at: [-0.12, 1.42, -0.05], way: down, n: 0.5, deep: 'shoulder' }) },
-    skull: { does: (g, p) => g.struck(p, { part: 'head', edge: true, side: 0 }, { at: [0, 1.75, 0], way: down, n: 0.5, deep: 'skull' }) },
+    ...Object.fromEntries(
+      // [what is cut, from where, which way it went, how the edge lay, how far through]
+      Object.entries({
+        shoulder: ['shoulder', [0.12, 1.42, -0.05], [0.1, -1, 0], [0, 0, 1]],
+        slant: ['shoulder', [0.07, 1.42, -0.05], [0.35, -0.9, 0.2], [0.3, 0.2, 1]],
+        left: ['shoulder', [-0.12, 1.42, -0.05], [0, -1, 0.3], [0.5, 0, 1]],
+        skull: ['skull', [0, 1.75, 0], [0, -1, 0], [0, 0, 1]],
+        skull2: ['skull', [0.04, 1.73, -0.06], [-0.5, -0.8, 0], [0.4, 0.1, 1]],
+        skull3: ['skull', [0.07, 1.71, -0.04], [-1, -0.15, 0.1], [0, 0.1, 1]],
+        neck: ['neck', [0.05, 1.51, -0.02], [-1, -0.2, 0.2], [0.2, 0, 1], 0.95],
+        neck2: ['neck', [-0.03, 1.5, -0.05], [0.4, -0.3, 1], [1, 0.1, -0.3], 0.75],
+        arm1: ['arm', [0.27, 1.25, -0.01], [-1, -0.4, 0.2], [0, 0.1, 1], 0.8],
+        arm2: ['arm', [0.23, 1.0, -0.05], [-0.4, -0.5, 1], [1, -0.4, 0], 0.95],
+        arm3: ['arm', [-0.25, 1.18, -0.04], [0.8, -0.8, 0.3], [0, 0.3, 1], 0.9],
+        leg1: ['leg', [0.13, 0.55, -0.05], [-1, -0.3, 0.3], [0, 0, 1], 0.8],
+        leg2: ['leg', [-0.12, 0.3, -0.04], [0.6, -0.6, 0.6], [0.5, 0, 1], 0.97],
+        hand: ['hand', [0.23, 0.8, 0.0], [0, 1, 0], [1, 0, 0]],
+      }).map(([k, [group, at, way, lie, far]]) => [k, { cut: group, does: (g, p) => g.struck(p, { part: { skull: 'head', shoulder: 'chest', hand: 'arm' }[group] ?? group, edge: true, side: Math.sign(at[0]), far }, { at, way, lie, n: 0.5, deep: group }) }]), // prettier-ignore
+    ),
     belly: { does: (g, p) => g.struck(p, { part: 'belly', edge: true, side: 0 }, { at: [0.02, 1.08, -0.11], way: [1, -0.2, 0], n: 0.3, deep: 'belly' }) },
     gashes: { does: (g, p) => { g.struck(p, { part: 'chest', edge: true }, { at: [-0.04, 1.28, -0.11], way: [1, -0.7, 0], n: 0.24 }); g.struck(p, { part: 'arm', edge: true, side: -1 }, { at: [-0.224, 1.22, -0.054], way: [1, -0.3, 0], n: 0.2 }); g.struck(p, { part: 'leg', side: 1 }, { at: [0.09, 0.7, -0.08], way: [0, 0, 1], n: 0.2 }); g.struck(p, { part: 'head', edge: true, side: 1 }, { at: [0.03, 1.66, -0.09], way: [0.5, -0.8, 0], n: 0.08 }); } },
     stab: { does: (g, p) => { g.struck(p, { part: 'chest' }, { at: [0.06, 1.3, -0.11], way: [0, 0, 1], n: 0.3 }); g.struck(p, { part: 'belly' }, { at: [-0.05, 1.05, -0.11], way: [0, 0, 1], n: 0.2 }); } },
@@ -52,7 +69,7 @@
       const C = CASES[n],
         i = Object.keys(CASES).indexOf(n),
         p = {},
-        o = { id: 11 + i * 7, p, x: 0, y: 0, z: 0, d: 2, yaw: Math.PI, tall: 1, folk: i % 4, tone: (0.13 + i * 0.29) % 1, hood: 0, stoop: 0, work: 0, sit: 0, gear: C.gear ?? -1, wear: C.wear ?? 0, act, lost: C.lost, fit: outfit(11 + i * 7, { trade: 'farmer', rank: 0.3, age: 30 }).fit }; // prettier-ignore
+        o = { id: 11 + i * 7, p, x: 0, y: 0, z: 0, d: 2, yaw: Math.PI, tall: 1, down: act !== 'idle-a', folk: i % 4, tone: (0.13 + i * 0.29) % 1, hood: 0, stoop: 0, work: 0, sit: 0, gear: C.gear ?? -1, wear: C.wear ?? 0, act, lost: C.lost, fit: outfit(11 + i * 7, { trade: 'farmer', rank: 0.3, age: 30 }).fit }; // prettier-ignore
       if (!C.wear) o.fit = [0, ...[...o.fit].slice(1)]; // nothing over the tunic, so that one can see it
       const c = document.createElement('canvas'),
         x = c.getContext('2d'),
@@ -80,7 +97,10 @@
         const a = ((side + 180 + (j * 360) / Math.max(look, 3)) * Math.PI) / 180,
           fov = 24,
           d = size / 2 / Math.tan((fov * Math.PI) / 360);
-        Object.assign(stage.eye, { x: -Math.sin(a) * d, y: high + 0.15 * d, z: -Math.cos(a) * d, yaw: a + Math.PI, pitch: -0.15 });
+        // close to, one looks at the cut itself
+        const c = size < 0.7 && gore.get(p)?.open[0],
+          m = (c && at(o.id, { arm: c.h[1] > 1.13 ? 6 : 8, hand: 12, leg: c.h[1] > 0.47 ? 2 : 4, skull: 9 }[c.group] - (c.side < 0) || 10, c.h)) || { x: 0, y: high, z: 0 }; // prettier-ignore
+        Object.assign(stage.eye, { x: m.x - Math.sin(a) * d, y: m.y + 0.15 * d, z: m.z - Math.cos(a) * d, yaw: a + Math.PI, pitch: -0.15 });
         stage.cam.fov = fov;
         stage.cam.updateProjectionMatrix();
         drops.show(gore.drops);

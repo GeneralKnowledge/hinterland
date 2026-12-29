@@ -9,6 +9,7 @@
 //   frail.fever   0 to 1, from the worst of them
 //   lost   [{ what: 'arm' | 'leg' | 'head' | 'eye' | 'scar', side: -1 left | 1 right, low: at the elbow or the knee and not further up, day }]
 import { WEAR } from './crowd.js';
+import { hash } from './random.js';
 
 const { min, max, exp, abs } = Math,
   chance = () => Math.random(),
@@ -31,7 +32,9 @@ export function severs(hit, weight, wear = 0) {
       ? 1 - abs(hit.dx * hit.axis[0] + hit.dy * hit.axis[1] + hit.dz * hit.axis[2]) ** 2
       : 1,
     n = weight * min(1, 0.35 + 0.75 * (hit.square ?? 1)) * across * between(0.8, 1.12);
-  if (n < need[hit.low ? 1 : 0] * (wear & WEAR.plates ? 1.25 : 1)) return null;
+  // what is short of that goes part of the way (partway.js)
+  hit.far = n / (need[hit.low ? 1 : 0] * (wear & WEAR.plates ? 1.25 : 1));
+  if (hit.far < 1) return null;
   return { what: hit.part === 'neck' ? 'head' : hit.part, side: hit.side || 1, low: !!hit.low };
 }
 export class Wounds {
@@ -62,6 +65,11 @@ export class Wounds {
     if (id !== null && id !== undefined && !q.dead) this.book.s.of[id] = q;
     return q;
   }
+  // The same whoever is looking, or whatever else goes on in the world.
+  #luck(p, key) {
+    const n = [...`${p.id}${key}`].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1e6, 7);
+    return hash(n, Math.floor(this.day * 4), 2501);
+  }
   // One more. key: of frail; deep: how much of it is of no use for now.
   add(p, key, deep, how = 'blunt') {
     const q = this.#its(p),
@@ -74,7 +82,7 @@ export class Wounds {
       if (how !== 'blunt' || !was.dirt) was.how = how;
       was.dirt = max(was.dirt, SOIL[how] ?? 0.4);
       was.care *= 0.4; // whatever was sewn has come open again
-    } else q.list.push({ key, deep: min(1, deep), worst: min(1, deep), day: this.day, how, dirt: SOIL[how] ?? 0.4, fest: 0, care: 0, luck: between(...LUCK) }); // prettier-ignore
+    } else q.list.push({ key, deep: min(1, deep), worst: min(1, deep), day: this.day, how, dirt: SOIL[how] ?? 0.4, fest: 0, care: 0, luck: LUCK[0] + (LUCK[1] - LUCK[0]) * this.#luck(p, key) }); // prettier-ignore
     this.#sums(q);
     return q.frail[key];
   }
@@ -191,7 +199,7 @@ export class Wounds {
       if (limb && skill > 0.6 && w.fest > 0.55 && w.dirt) {
         const off = { what: limb[1], side: limb[2] === 'R' ? 1 : -1, low: true };
         this.lose(p, off);
-        Object.assign(w, { deep: 1, worst: 1, day: this.day, how: 'cut', dirt: 0.35, fest: 0.2, care: skill, luck: between(0.6, 1.2) }); // prettier-ignore
+        Object.assign(w, { deep: 1, worst: 1, day: this.day, how: 'cut', dirt: 0.35, fest: 0.2, care: skill, luck: 0.6 + 0.6 * this.#luck(p, w.key) }); // prettier-ignore
         did.push({ key: w.key, did: 'off', off });
         continue;
       }
@@ -251,7 +259,11 @@ export class Wounds {
     if (hit.deep === 'shoulder') {
       this.add(p, 'arm' + LR(hit.side || 1), 1, 'cut');
       this.add(p, 'back', 0.9, 'cut');
-    } else if (hit.part === 'leg') this.add(p, 'leg' + side, n * 0.9 + 0.12 * weight, how);
+    } else if (hit.deep === 'arm' || hit.deep === 'leg')
+      this.add(p, hit.deep + side, 0.7 + 0.3 * (hit.far ?? 1), 'cut');
+    else if (hit.deep === 'hand') this.add(p, 'arm' + side, between(0.45, 0.65), 'cut');
+    else if (hit.deep === 'neck') this.add(p, 'head', 1, 'cut');
+    else if (hit.part === 'leg') this.add(p, 'leg' + side, n * 0.9 + 0.12 * weight, how);
     else if (hit.part === 'arm') this.add(p, 'arm' + side, n * 1.6 + 0.08 * weight, how);
     // an edge that goes across it, or a point that goes in deep: then it has to be held shut
     else if (hit.part === 'belly')

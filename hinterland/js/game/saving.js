@@ -58,6 +58,14 @@ export function saving(g) {
     g.feastday.clear();
     g.wayside.clear();
     g.traps.clear();
+    g.angling.clear();
+    g.skins.clear();
+    g.hound.clear();
+    g.evening.clear();
+    g.artists.clear();
+    g.gallery.clear();
+    g.papermaps.clear();
+    g.bounties.clear();
     g.quarry.clear();
     g.drives.end();
     vale.load(l.verdure);
@@ -74,6 +82,7 @@ export function saving(g) {
     hush();
     g.fallen.load(l.fallen);
     g.clearing.load(l.stains);
+    g.living.begin(g.date());
   }
   function afresh(seed, valley) {
     begin(st, { seed, era: START });

@@ -32,7 +32,7 @@ export class Blackbirds extends Nests {
     super(
       g.stage,
       g.vale.homes.U,
-      { h: sample, wet: (x, z) => water(x, z) > sample(x, z), day: () => g.sky.sun.y > 0.02, nests: (x, z, r) => this.places(x, z, r) }, // prettier-ignore
+      { h: sample, wet: (x, z) => water(x, z) > sample(x, z), day: () => g.sky.sun.y > 0.02, rain: () => g.air?.rain ?? 0, nests: (x, z, r) => this.places(x, z, r) }, // prettier-ignore
       {
         say(what, b) {
           const { eye } = g.stage,

@@ -1,21 +1,29 @@
 // How wounds and blood are drawn on people: put into the shaders of glsl-folk.js where GORE is defined, with what gore.js writes for each of them. CLEFT is the body
-// that comes apart (gore.js, cleft).
+// that is cut part of the way through (partway.js): it is drawn once for each piece, and of each only what is on its side of the cuts. Where one looks into it past a
+// cut, at the back of its skin, one sees the flesh in the plane of that cut instead.
 export const goreV = /* glsl */ `
 #ifdef GORE
 uniform highp sampler2D tGore;flat varying float vGore; // whose row, or below 0 for somebody who is clean
 #endif
 #ifdef CLEFT
-attribute float aFlap;
-void hinge(inout vec3 p,inout vec3 n,vec2 at,float a){float c=cos(a),s=sin(a);p.xy-=at;p.xy=vec2(c*p.x-s*p.y,s*p.x+c*p.y)+at;n.xy=vec2(c*n.x-s*n.y,s*n.x+c*n.y);}
+flat varying vec3 vIn;flat varying vec4 vWho;flat varying float vYaw; // for each cut: 0 it has nothing to do with this, 1 it goes through it, 2 all of this is beyond it
+#define CUT(i,k) texelFetch(tGore,ivec2(21+(i)*5+k,row),0)
 bool ofArm(float a){return a>4.5&&a<8.5||a>10.5&&a<12.5||a>14.5;}
-// Whether this piece of the inside is to be seen at all, and where the seams have let it go.
-bool parted(int row,inout vec3 p,inout vec3 n){
-  vec4 a=texelFetch(tGore,ivec2(4,row),0),b=texelFetch(tGore,ivec2(5,row),0);float f=aFlap;bool in0=aSkin.y>18.5;
-  if(in0){if(aSkin.x<-2.5){if(b.z<.01)return false;}else if(f>2.5){if(b.x<.004)return false;}else if((f>.5?f<1.5:aSkin.x>-1.5)?a.x<.5:a.x>-.5)return false;}
-  if(f>.5&&f<2.5&&a.x*(1.5-f)>0.)hinge(p,n,vec2(a.x*(.075+.07*(a.z-1.1)),a.z),-a.x*a.y*smoothstep(a.z,a.z+.10,p.y));
-  else if(f>2.5&&f<4.5&&b.x>0.)hinge(p,n,vec2(.012,b.y),(f>3.5?1.:-1.)*b.x*smoothstep(b.y,b.y+.07,p.y));
-  else if(f>4.5){vec3 o=vec3(.02,1.08,-.105);float g=smoothstep(0.,1.,b.z*1.5-.5*aSkin.w);p=o+(p-o)*g;p.x+=.006*sin(uTime*1.7+p.y*9.)*(1.08-p.y)*3.;}
-  return true;
+vec3 spun(vec3 v,vec3 H,float a){float c=cos(a);return v*c+cross(H,v)*sin(a)+H*dot(H,v)*(1.-c);}
+vec3 borne(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
+float whether(int row,int i,float b,float two,vec3 p){
+  vec4 A=CUT(i,0);float g=floor(A.w),s=fract(A.w)>.25?1.:-1.;bool arm=b>4.5&&b<8.5||b>44.5&&b<48.5||b>37.5&&b<38.5&&p.y>.8;if(b<-.5)return 0.;
+  if(g<1.5)return arm?p.x*s>0.?2.:0.:b<.5||b>20.5&&b<22.5||b>30.5&&b<32.5||b>49.5&&b<60.||b>66.&&b<80.?1.:0.;
+  if(g<3.5)return two>8.5&&two<9.5?g>2.5&&abs(b-9.)>.2?2.:1.:0.;
+  if(g<4.5)return arm&&p.x*s>0.?1.:(s>0.?b>9.5&&b<19.5:abs(b-23.)<.2||abs(b-39.)<.2)?2.:0.;
+  if(g<5.5)return (b>.5&&b<4.5||b>37.5&&b<38.5&&!arm)&&p.x*s>0.?1.:0.;
+  return b>44.5&&b<48.5&&p.x*s>0.?1.:0.;
+}
+// Where the piece this belongs to has gone to. p: at rest; q, m: as the pose has it.
+void opened(int row,int piece,vec3 p,bool arm,inout vec3 q,inout vec3 m){
+  for(int k=0;k<3;k++){if(piece<1)return;int i=piece-1;vec4 A=CUT(i,0),N=CUT(i,1),I=CUT(i,2),h=CUT(i,3);
+    if(!(arm&&A.w<2.)){float a=I.w*(N.w>0.&&vIn[i]<1.5?smoothstep(0.,N.w,-dot(I.xyz,p-A.xyz)):1.);vec3 H=borne(CUT(i,4),cross(N.xyz,I.xyz));q=h.xyz+spun(q-h.xyz,H,a);m=spun(m,H,a);}
+    piece=int(h.w+.5);}
 }
 #endif`;
 // The same for whoever is playing (traveller.js, fight.js): a: how much, q: where on the cloth or the blade.
@@ -51,6 +59,55 @@ void flesh(float k,vec2 q,vec3 p,inout vec3 alb,inout vec3 n,inout float glint){
     alb=mix(alb,vec3(.42,.27,.10),smoothstep(.885,.91,u+.05*(b.x-.5))*(1.-smoothstep(.95,.975,u)));}
   alb=mix(alb,vec3(.09,.003,.002),smoothstep(.47,.62,a.y*.6+b.z*.4)*.75);n=normalize(n+(vec3(b.z,b.w,c.z)-.5)*1.3);glint=.55;
 }
+#ifdef CLEFT
+flat varying vec3 vIn;flat varying vec4 vWho;flat varying float vYaw;uniform mat4 projectionMatrix;
+#define CUT(i,k) texelFetch(tGore,ivec2(21+(i)*5+k,row),0)
+vec3 spun(vec3 v,vec3 H,float a){float c=cos(a);return v*c+cross(H,v)*sin(a)+H*dot(H,v)*(1.-c);}
+vec3 borne(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
+vec4 back(vec4 q){return vec4(-q.xyz,q.w);}
+// How far out of the middle a place in the plane of a cut is, 1 at the skin. g: which kind of cut.
+float out1(float g,float s,vec3 p){
+  if(g<1.5)return length(vec2(p.x/.172,p.z/.118))*mix(1.,1.25,smoothstep(1.40,1.47,p.y));if(g<2.5)return length((p-vec3(0.,1.65,-.008))/vec3(.080,.128,.104));if(g<3.5)return length(p.xz-vec2(0.,.004))/.058;
+  if(g<4.5){float x=p.y>1.13?.222-.032*(p.y-1.13)/.27:.222+.008*(1.13-p.y)/.29;return length(p.xz-vec2(x*s,0.))/(p.y>1.13?.052:mix(.034,.046,smoothstep(.88,1.02,p.y)));}
+  if(g<5.5)return length(p.xz-vec2(.09*s,0.))/(p.y>.47?.07+.045*clamp((p.y-.47)/.4,0.,1.):.045+.022*clamp((p.y-.1)/.3,0.,1.));return abs(p.x-.23*s)/.016;}
+// What a limb is made of, cut across at p.
+void meat(float g,float s,vec3 p,vec3 N,float e,inout vec3 alb,inout vec3 n,inout float glint){
+  vec4 a=texture2D(tN,p.xz*7.+p.y*3.),b=texture2D(tN,p.xz*23.+p.y*9.),c=texture2D(tN,p.xz*61.);vec2 q=p.xz-(g<3.5?vec2(0.,.004):g<4.5?vec2((p.y>1.13?.222-.032*(p.y-1.13)/.27:.226)*s,0.):g<5.5?vec2(.09*s,0.):vec2(.23*s,p.z));
+  // bundles of it, each with its own pale skin
+  float bundle=abs(fract(a.x*3.2+b.x*.35)-.5)*2.;alb=mix(vec3(.105,.005,.0045),vec3(.27,.024,.017),b.x*.55+a.y*.45);alb=mix(alb,vec3(.30,.10,.075),smoothstep(.86,.97,bundle)*.6);alb*=.75+.5*c.x;
+  float lim=e+.05*(b.x-.5);alb=mix(alb,vec3(.44,.29,.115)*(.8+.4*c.x),smoothstep(.84,.88,lim)*(1.-smoothstep(.95,.98,lim))*(g<5.5?1.:0.));alb=mix(alb,vec3(.06,.004,.003),smoothstep(1.0,1.04,lim));
+  float d=1.,r=.012;
+  if(g<3.5){d=length((q-vec2(0.,.017))*vec2(.8,1.));r=.0165;float w=length(q-vec2(0.,-.026)),t=length(q-vec2(0.,-.010));alb=mix(alb,vec3(.42,.34,.27),(1.-smoothstep(.011,.0125,w)));alb=mix(alb,vec3(.03,.002,.002),1.-smoothstep(.0072,.0085,w));alb=mix(alb,vec3(.10,.012,.01),1.-smoothstep(.0045,.006,t));
+    float v=min(length(q-vec2(.027,-.006)),length(q-vec2(-.027,-.006)));alb=mix(alb,vec3(.40,.17,.13),1.-smoothstep(.0058,.0068,v));alb=mix(alb,vec3(.12,.0,.0),1.-smoothstep(.0035,.0045,v));}
+  else if(g<4.5){if(p.y>1.13){d=length(q);r=.0125;}else{d=min(length(q-vec2(-.004*s,.016)),length(q-vec2(.004*s,-.014)));r=.0085;}}
+  else if(g<5.5){if(p.y>.47){d=length(q-vec2(0.,.004));r=.0165;}else{float f=length(q-vec2(.024*s,.012));d=min(length(q-vec2(-.006*s,-.016)),f+.009);r=.0165;}}
+  else{float f=min(abs(p.z-.0105),min(abs(p.z+.0105),abs(abs(p.z)-.0315)));d=length(vec2(p.x-.23*s,0.))+.002;r=.0062;}
+  d+=.0022*(c.x-.5);vec3 bone=mix(vec3(.17,.03,.02)*(.7+.6*c.x),vec3(.58,.49,.35),smoothstep(r*.42,r*.60,d));alb=mix(alb,bone*(.8+.35*b.y),1.-smoothstep(r-.0008,r+.0008,d));
+  alb=mix(alb,vec3(.085,.0025,.002),smoothstep(.50,.64,a.z*.6+b.z*.4)*.8);n=normalize(N+(vec3(b.z,b.w,c.z)-.5)*.75*step(r,d)+(vec3(c.x,c.y,c.z)-.5)*.3);glint=.5;
+}
+// Which side of the cuts this is on; how near it is to one that goes through it.
+bool here(int row,int piece,int cuts,vec3 p,out float near){int mine=0;near=9.;
+  for(int i=0;i<3;i++){if(i>=cuts)break;if(vIn[i]<.5)continue;if(vIn[i]>1.5){mine=i+1;continue;}vec4 A=CUT(i,0),N=CUT(i,1),I=CUT(i,2);vec3 d=p-A.xyz;float s=dot(d,N.xyz),k=dot(d,I.xyz);if(s>0.&&(N.w<=0.||k<0.)&&(A.w>=2.||p.y<1.5))mine=i+1;else if(A.w<2.&&p.y>=1.5)continue;near=min(near,length(vec2(s,max(0.,k-(N.w<=0.?.05:0.)))));}
+  return mine==piece;}
+vec3 home(vec3 v){float c=cos(vYaw),s=sin(vYaw);return vec3(c*v.x-s*v.z,v.y,s*v.x+c*v.z)/vWho.w;}
+// What one looks at past a cut instead of the back of the skin: where, in at; what it is made of. b: which piece of the shape was behind it.
+bool gapes(int row,int piece,int cuts,vec3 seen,out vec3 at,out vec3 alb,out vec3 n,out float glint){
+  vec3 r0=home(-vWho.xyz),r1=home(seen-vWho.xyz);float best=-1.;int which=0,k=piece;vec4 undo[3];
+  // as it was before the pieces moved
+  for(int j=0;j<3;j++){if(k<1)break;vec4 N=CUT(k-1,1),I=CUT(k-1,2),h=CUT(k-1,3);vec3 H=borne(CUT(k-1,4),cross(N.xyz,I.xyz));r0=h.xyz+spun(r0-h.xyz,H,-I.w);r1=h.xyz+spun(r1-h.xyz,H,-I.w);k=int(h.w+.5);}
+  vec3 where=vec3(0.),face=vec3(0.);float out0=0.,kind=0.,side=1.;
+  for(int i=0;i<3;i++){if(i>=cuts)break;vec4 h=CUT(i,3);bool own=i+1==piece;if(!own&&int(h.w+.5)!=piece)continue;vec4 A=CUT(i,0),N=CUT(i,1),I=CUT(i,2),q=back(CUT(i,4));
+    vec3 a=borne(q,r0-h.xyz),c=borne(q,r1-h.xyz);float d0=dot(a,N.xyz),d1=dot(c,N.xyz);if(own?d0>0.||d1<0.:d0<0.||d1>0.)continue;float t=d0/(d0-d1);vec3 p=A.xyz+mix(a,c,t);float g=floor(A.w),s=fract(A.w)>.25?1.:-1.;
+    if(N.w>0.&&dot(p-A.xyz,I.xyz)>.0)continue;float e=out1(g,s,p);if(e>(g<1.5?1.12:g<5.5&&vIn[i]>.5?1.6:1.05)||g>5.5&&p.y<.795||g<1.5&&p.y>1.485||t<best)continue;best=t;where=p;out0=e;which=i;kind=g;side=s;face=own?-N.xyz:N.xyz;}
+  if(best<0.)return false;
+  at=seen*best;n=face;alb=vec3(.2,.01,.01);glint=.5;
+  if(kind<1.5)flesh(1.,vec2(clamp(where.z/(.118*sqrt(max(.05,1.-where.x*where.x/.0296))),-1.,1.),0.),where,alb,n,glint);
+  else if(kind<2.5)flesh(3.,vec2(clamp(out0,0.,1.),0.),where,alb,n,glint);else meat(kind,side,where,face,out0,alb,n,glint);
+  if(dot(n,face)<.15)n=normalize(n+face*(.3-dot(n,face)));
+  n=borne(CUT(which,4),n);k=piece;for(int j=0;j<3;j++){if(k<1)break;vec4 N=CUT(k-1,1),I=CUT(k-1,2),h=CUT(k-1,3);n=spun(n,borne(CUT(k-1,4),cross(N.xyz,I.xyz)),I.w);k=int(h.w+.5);}
+  float c=cos(vYaw),s=sin(vYaw);n=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);return true;
+}
+#endif
 void bloody(float id,float b,vec3 p,inout vec3 alb,inout vec3 n,vec3 V,inout float glint){
   if(id>18.5){flesh(b,vF.xy,p,alb,n,glint);return;}
   int row=int(vGore+.5);vec4 h=texelFetch(tGore,ivec2(3,row),0);float wet=h.z,sd=fract(h.w);bool iron=id>5.5&&id<6.5||id>14.5&&id<15.5,held=b>9.5&&b<19.5;
@@ -65,7 +122,11 @@ void bloody(float id,float b,vec3 p,inout vec3 alb,inout vec3 n,vec3 V,inout flo
   vec4 k5=texelFetch(tGore,ivec2(5,row),0);int cuts=int(k5.w+.5);float open=0.;
   if(!held&&(b<22.5||b>23.5)&&(b<38.5||b>39.5))for(int i=0;i<5;i++){
     if(i>=cuts)break;vec4 A=texelFetch(tGore,ivec2(6+i*3,row),0),N=texelFetch(tGore,ivec2(7+i*3,row),0),I=texelFetch(tGore,ivec2(8+i*3,row),0);vec3 d=p-A.xyz;
-    bool arm=b>4.5&&b<8.5||b>44.5&&b<48.5;if(abs(d.x)>.34||I.w<2.99&&arm!=(abs(A.x)>.185&&A.y>.75)||d.x*A.x<-.2||arm&&p.x*A.x<0.)continue;
+    
+    #ifdef CLEFT
+    if(N.w<0.)continue; // that one is open
+    #endif
+    N.w=abs(N.w);bool arm=b>4.5&&b<8.5||b>44.5&&b<48.5;if(abs(d.x)>.34||I.w<2.99&&arm!=(abs(A.x)>.185&&A.y>.75)||d.x*A.x<-.2||arm&&p.x*A.x<0.)continue;
     if(I.w>3.99){ // bound up: linen wound round it, over the sleeve, and what comes through
       if(arm!=(abs(A.x)>.185)||abs(A.x)>.05&&(p.x*A.x<0.||!arm&&(b<.5||b>4.5)))continue;
       float r=fract(I.w),fold=texture2D(tN,p.xy*5.+p.z*4.).x-.5,s=d.y+.10*(abs(A.x)>.05?p.z:p.x*.35)+.010*fold,q1=fract(s/.024+.5),cov=1.-smoothstep(N.w-.003,N.w,abs(s)+.006*fold);

@@ -15,7 +15,8 @@ void main(){
   float cr=cos(aHow.z),sr=sin(aHow.z),cp=cos(aHow.y),sp=sin(aHow.y),cy=cos(aHow.x),sy=sin(aHow.x);
   #define TURN(v) v=vec3(cr*v.x-sr*v.y,sr*v.x+cr*v.y,v.z);v=vec3(v.x,cp*v.y-sp*v.z,sp*v.y+cp*v.z);v=vec3(cy*v.x+sy*v.z,v.y,-sy*v.x+cy*v.z);
   TURN(p) TURN(n)
-  vec3 q=aAt.xyz+uFrom+p*aAt.w;float top=aBody.z+uFrom.y,wet=aBody.z<-1e4?0.:top-q.y;vN=n;vK=vec4(float(kind),aFin,aBody.w,aLook.y);
+  vec3 q=aAt.xyz+uFrom+p*aAt.w;float top=aBody.z+uFrom.y,wet=aBody.z<-1e4||uUnder.x>0.?0.:top-q.y; // for an eye that is under water itself they are simply where they are
+ vN=n;vK=vec4(float(kind),aFin,aBody.w,aLook.y);
   if(wet>0.){q.y=top-wet*.76;top+=.0009*length(q.xz)+.012;vP=q;vec4 c=projectionMatrix*viewMatrix*vec4(q,1.);
     // as deep in the picture as the water where one looks through it
     vec3 on=q*(top<-.05?min(1.,top/min(q.y,-.05)):1.);vec4 e=projectionMatrix*viewMatrix*vec4(on*.997,1.);c.z=e.z/e.w*c.w;gl_Position=c;}
@@ -30,8 +31,9 @@ void main(){
   float h=vO.y*2.,z=vO.z;vec3 alb=mix(uSide[k],uBack[k],smoothstep(.05,.62,h));alb=mix(alb,vec3(.55,.54,.47),smoothstep(-.25,-.8,h));
   if(S.z>.5&&S.z<1.5)alb*=1.-.62*smoothstep(.35,.75,sin(z*31.+1.))*smoothstep(-.75,-.2,h)*step(z,.33); // bars, as a perch has
   else if(S.z>1.5){vec2 g=vec2(z*17.,h*3.2+vK.z*7.),c=floor(g);g=fract(g)-.5;float r=hash12(c+vK.z*3.);alb=mix(alb,uBack[k]*.35,(1.-smoothstep(.13,.24,length(g+.3*(r-.5))))*step(.35,r)*smoothstep(-.3,.1,h));}
-  if(vK.y>.5)alb=uFin[k]*(.8+.4*sin(z*90.+vO.y*50.));
-  else if(length(vec2((z+.41)*1.0,(h-.22)*S.y*.5))<.018)alb=vec3(.01);
+  if(vK.y>.5)alb=(S.z>.5&&S.z<1.5&&h>.3&&z<.3?mix(uBack[k],vec3(.30,.30,.17),.6):uFin[k])*(.86+.22*sin(z*70.+vO.y*40.)); // a perch is red below and at the tail only
+  else{alb*=1.-.35*smoothstep(.014,.0,abs(z+.265+.10*h*h))*step(abs(h),.75); // the edge of the gill cover
+    float e=length(vec2(z+.41,(h-.22)*S.y*.5));alb=mix(alb,vec3(.42,.33,.10),smoothstep(.027,.022,e));alb=mix(alb,vec3(.006),smoothstep(.016,.012,e));}
   float up=sat(n.y*.5+.5),nl=dot(n,uLight),sun=softSand(vP.xz,vP.y+uCam.y);
   vec3 light=uLightCol*sun*(sat(nl)*.34+.05)+mix(uAmbSide,uAmbUp,up)*.42;vec3 c=alb*light;
   // the sides are mirrors: they flash when they turn to the light

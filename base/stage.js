@@ -211,6 +211,7 @@ export class Stage extends Frame {
       uRoofAt: u(new THREE.Vector4(0, 0, 0, 0)),
       uGrazed: u(Array.from({ length: 5 }, () => new THREE.Vector3())), // x, z and how wide: where beasts keep the grass short
       uUnder: u(new THREE.Vector4(0, 0, 26, 1)),
+      uPond: u(0),
       uCover: u(new THREE.Vector4(0, 1400, 0, 0)),
       uMist: u(new THREE.Vector4(0, 0, 20, 0.2)),
       uCloud: u(0),

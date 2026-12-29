@@ -26,6 +26,8 @@ const AT = {
   brew: { by: 'ale', act: 'stir', behind: true },
   beg: { by: 'rest', act: 'sit-ground-idle' },
   wood: { by: null, act: 'pick-up', gear: GEAR.pack },
+  tan: { by: 'pits', act: 'stir' },
+  hire: { by: 'rest', act: 'idle-foldarms' },
 };
 const SAY = {
   carry: ['A sack from a cart to a back, and from my back to whoever has a door. That is all of it.', 'The carters know who does not drop things. It took me a year to be one of those.'], // prettier-ignore
@@ -42,6 +44,16 @@ const SAY = {
   beg: [
     'I had a trade. You would not think so.',
     'You can walk past. Most do. I only ask that you do not step over me.',
+  ],
+  tan: [
+    'You get used to it. My wife says that I have, and stands over there when she says it.',
+    'Bark, water, and most of a year. If you take it out too early it is only a dead cow again.',
+    'They wear my boots in there and hold their noses when they walk past. I sell to them all the same.',
+  ],
+  hire: [
+    'You stand here before it is light. Somebody comes and points. That is how it is decided.',
+    'It is the ones they know who go first. To be known you have to go first.',
+    'At harvest they take everybody. In the snow they do not even come out to say no.',
   ],
   wood: ['Every week I have to walk further for it. There were trees where you are standing.', 'It is not stealing if it lay on the ground. Most of it lay on the ground.'], // prettier-ignore
 };
@@ -93,7 +105,8 @@ export class GateLife {
       this.folk.set(of, p);
     }
     p.born = -G.age(q);
-    p.job = p.trade = { carry: 'porter', sell: 'hawker', cheat: 'hawker' }[h.does] ?? 'labourer';
+    p.job = p.trade =
+      { carry: 'porter', sell: 'hawker', cheat: 'hawker', tan: 'tanner' }[h.does] ?? 'labourer';
     p.at = { G, h, q };
     return p;
   }
@@ -119,7 +132,7 @@ export class GateLife {
   // A day as a list of places: { t: when they set off for it, x, z, yaw, act, gear, in }
   #plan(G, h, q, t, huts, date) {
     const me = num(G.mind(q)),
-      key = `${date} ${h.does} ${h.hut} ${t.things.length}`,
+      key = `${date} ${h.does} ${h.hut} ${t.things.length} ${h.took}`,
       had = this.plans.get(me);
     if (had?.key === key) return had.l;
     const r = k => hash(me, k + 20 * (date % 89), 2431),
@@ -163,6 +176,28 @@ export class GateLife {
         go(u + 0.07, out(85, 7), 'pick-up', { gear: GEAR.none });
         go(u + 0.15, door, 'split', { gear: GEAR.pack });
       }
+    } else if (h.does === 'hire' && t.gates?.length) {
+      // all of them at one gate, in a loose row to the side of the road, before it opens; and by sunrise it is decided
+      const g = t.gates.reduce((a, b) => ((b.use ?? 0) > (a.use ?? 0) ? b : a)),
+        d = hypot(g.x, g.z) || 1,
+        [ox, oz] = [g.x / d, g.z / d],
+        side = 4.6 + 1.3 * r(20),
+        off = 9 + 8 * hash(h.id, q.id, 2432),
+        wait = { x: X + g.x + ox * off - oz * side, z: Z + g.z + oz * off + ox * side, yaw: atan2(-oz, ox) + 0.5 * (r(21) - 0.5) }, // prettier-ignore
+        inn = near('ale') ?? near('fire') ?? hut;
+      go(0.002, wait, r(22) < 0.6 ? 'idle-foldarms' : 'idle-subtle', { gear: GEAR.none });
+      if (h.took === date) {
+        go(0.075 + 0.02 * r(23), { x: X + g.x - ox * 3, z: Z + g.z - oz * 3, yaw: 0 }, null, {
+          in: true,
+          gear: GEAR.tool,
+        });
+        go(0.52 + 0.05 * r(24), spot(inn, 1.6 * (r(25) - 0.5), -inn.deep / 2 - 1), 'munch');
+      } else {
+        // some stay until noon, because now and then somebody comes late
+        go(0.1, { ...wait, x: wait.x - oz * 1.2, z: wait.z + ox * 1.2 }, 'sit-ground-idle');
+        go(0.17 + 0.12 * r(23), door, 'idle-listening');
+        go(0.34 + 0.05 * r(24), spot(inn, 2 * (r(25) - 0.5), -inn.deep / 2 - 1.2), 'idle-subtle');
+      }
     } else {
       const all = t.things.filter(o => o.kind === w.by),
         o =
@@ -187,7 +222,7 @@ export class GateLife {
       } else if (r(9) < 0.7) {
         const noon = 0.3 + 0.08 * r(10);
         go(noon, door, 'munch');
-        go(noon + 0.05, work, w.act);
+        go(noon + 0.05, work, h.does === 'tan' ? 'fixing-kneeling' : w.act);
       }
     }
     // in the evening they sit round the nearest fire, unless they can't bear those who sit there
@@ -298,6 +333,32 @@ export class GateLife {
       );
     const cheated = last(m => m.what === 'cheated');
     if (cheated) l.push(`${who(cheated.by) ?? 'Somebody who has gone now'} sold me something that was mostly chalk. I know the face, and so does everybody I have told.`); // prettier-ignore
+    const fouled = last(m => m.what === 'fouled' || m.did === 'fouled');
+    if (fouled)
+      l.push(
+        fouled.by === p.of
+          ? `They say that I spoil the water for them. ${who(fouled.to) ?? 'Somebody'} has said it to my face. Where else should it go?`
+          : `${who(fouled.by) ?? 'The tanner'} lets the pits run out above where I wash. I have had to do a whole basket again.`,
+      );
+    if (h.does === 'hire') {
+      const day = floor(this.trade.day);
+      if (h.took === day)
+        l.push('They took me this morning. I have not felt my back since noon, but they took me.');
+      else if (h.waits > 3)
+        l.push(
+          `${h.waits} mornings now, and nobody has pointed at me. I stand in the front and I stand in the back. It makes no difference.`,
+        );
+      if (h.known > 0.6)
+        l.push('The foreman at the granary knows my name. That is worth more than a cousin.');
+    }
+    if (h.does === 'tan' && h.pits?.length) {
+      const next = Math.ceil(72 - (this.trade.day - h.pits[0]));
+      l.push(
+        next > 1
+          ? `${h.pits.length > 1 ? `${h.pits.length} pits are full.` : 'One pit is full.'} The first is leather in ${next} days, if nobody pulls anything down.`
+          : 'We open a pit tomorrow. You may want to stand somewhere else.',
+      );
+    }
     if (h.caught && h.does === 'cheat')
       l.push('The guards and I have met. We do not have to meet again, do we?');
     else if (h.caught) l.push('I sold things once that I would not have bought. That is over.');

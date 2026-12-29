@@ -44,6 +44,17 @@ export class Stock {
     this.lists.set(s, { day: b.day, list });
     return list;
   }
+  // How many of each there are now, for the sums of the day: not those of this morning.
+  many(s) {
+    const { L, b } = this,
+      n = {};
+    for (const h of b.members(s)) {
+      if (!b.members(h).length) continue;
+      for (const k of KINDS) if (!YOUNG[k]) n[k] = (n[k] ?? 0) + (L.has(h, k) || 0);
+      n.cow = (n.cow ?? 0) + L.animals.kept(h).filter(t => L.animals.age(t) >= GROWN).length;
+    }
+    return n;
+  }
   // Who to speak to about it.
   owner(o) {
     const { L, b } = this,

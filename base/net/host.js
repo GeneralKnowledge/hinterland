@@ -16,6 +16,8 @@ const TYPES = {
 
 // room: { join(send, line) → { hear(data), leave() }, full(), status() }. files: the folder to give out. most: lines from one address.
 // proxied: behind Cloudflare or the like, which says who is calling in a header. origins: other sites whose pages may join.
+// doors: { path: room }, further rooms with a line of their own, such as the one where televisions are found (meet.js); a room may have `longest`, the most letters
+// in one message. pages: { '/tv': 'base/net/tv.html' }, files with a short address.
 // WebSocketServer: from the ws package, which lives with whoever starts this.
 export function host({
   WebSocketServer,
@@ -27,9 +29,10 @@ export function host({
   proxied = false,
   origins = [],
   page = s => s,
+  doors = {},
+  pages = {},
 }) {
   const packed = new Map(),
-    from = new Map(),
     root = path.resolve(files),
     counts = { up: 0, down: 0, dropped: 0 };
   // Every address inside the page carries a mark that changes with the files, so that no browser or go-between keeps old ones.
@@ -70,7 +73,9 @@ export function host({
       r.writeHead(400).end();
       return;
     }
-    if (name.endsWith('/')) name += 'index.html';
+    const short = pages[name.replace(/\/$/, '')];
+    if (short) name = '/' + short;
+    else if (name.endsWith('/')) name += 'index.html';
     if (name === '/status') {
       r.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(
         JSON.stringify(room.status()),
@@ -109,58 +114,75 @@ export function host({
       return false;
     }
   }; // no origin: not a web page, such as a desktop program
-  const wss = new WebSocketServer({
-    server: web,
-    path: '/play',
-    maxPayload: 2048,
-    perMessageDeflate: false,
-    verifyClient: ({ req }) => own(req),
-  });
-  wss.on('connection', (s, q) => {
-    const who = (proxied && q.headers['cf-connecting-ip']) || q.socket.remoteAddress,
-      n = (from.get(who) ?? 0) + 1;
-    from.set(who, n);
-    s.on('error', () => {});
-    s.on('close', () => {
-      const k = from.get(who) - 1;
-      k > 0 ? from.set(who, k) : from.delete(who);
+  const open = (room, maxPayload) => {
+    const from = new Map(),
+      wss = new WebSocketServer({
+        noServer: true,
+        maxPayload,
+        perMessageDeflate: false,
+        verifyClient: ({ req }) => own(req),
+      });
+    wss.on('connection', (s, q) => {
+      const who = (proxied && q.headers['cf-connecting-ip']) || q.socket.remoteAddress,
+        n = (from.get(who) ?? 0) + 1;
+      from.set(who, n);
+      s.on('error', () => {});
+      s.on('close', () => {
+        const k = from.get(who) - 1;
+        k > 0 ? from.set(who, k) : from.delete(who);
+      });
+      if (n > most) return s.close(4001, 'Too many players from one address');
+      if (room.full()) return s.close(4002, 'The beach is full');
+      q.socket.setNoDelay(true);
+      // A line that cannot keep up misses positions, which are soon out of date anyway, but never news.
+      const c = room.join(
+        d => {
+          if (s.readyState !== 1) return;
+          const bin = typeof d !== 'string';
+          if (bin && s.bufferedAmount > 48000) {
+            counts.dropped++;
+            return;
+          }
+          counts.down += d.length;
+          s.send(d, { binary: bin });
+        },
+        { from: who },
+      );
+      let left = 150,
+        t = Date.now();
+      s.alive = true;
+      s.on('pong', () => (s.alive = true));
+      s.on('close', () => c.leave());
+      s.on('message', (d, bin) => {
+        const n = Date.now();
+        left = Math.min(150, left + (n - t) * 0.09);
+        t = n;
+        counts.up += d.length;
+        if (--left < 0) return s.close(4003, 'Too many messages');
+        let m;
+        try {
+          m = bin ? new Uint8Array(d) : JSON.parse(d);
+        } catch {
+          return;
+        }
+        if (m && typeof m === 'object') c.hear(m);
+      });
     });
-    if (n > most) return s.close(4001, 'Too many players from one address');
-    if (room.full()) return s.close(4002, 'The beach is full');
-    q.socket.setNoDelay(true);
-    // A line that cannot keep up misses positions, which are soon out of date anyway, but never news.
-    const c = room.join(d => {
-      if (s.readyState !== 1) return;
-      const bin = typeof d !== 'string';
-      if (bin && s.bufferedAmount > 48000) {
-        counts.dropped++;
-        return;
-      }
-      counts.down += d.length;
-      s.send(d, { binary: bin });
-    });
-    let left = 150,
-      t = Date.now();
-    s.alive = true;
-    s.on('pong', () => (s.alive = true));
-    s.on('close', () => c.leave());
-    s.on('message', (d, bin) => {
-      const n = Date.now();
-      left = Math.min(150, left + (n - t) * 0.09);
-      t = n;
-      counts.up += d.length;
-      if (--left < 0) return s.close(4003, 'Too many messages');
-      let m;
-      try {
-        m = bin ? new Uint8Array(d) : JSON.parse(d);
-      } catch {
-        return;
-      }
-      if (m && typeof m === 'object') c.hear(m);
-    });
+    return wss;
+  };
+  const wss = open(room, 2048),
+    all = new Map([
+      ['/play', wss],
+      ...Object.entries(doors).map(([at, r]) => [at, open(r, r.longest ?? 2048)]),
+    ]);
+  web.on('upgrade', (q, socket, head) => {
+    const door = all.get(q.url.split('?')[0]);
+    socket.on('error', () => {});
+    if (door) door.handleUpgrade(q, socket, head, s => door.emit('connection', s, q));
+    else socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
   });
   const beat = setInterval(() => {
-    for (const s of wss.clients) {
+    for (const s of [...all.values()].flatMap(w => [...w.clients])) {
       if (!s.alive) {
         s.terminate();
         continue;
@@ -177,8 +199,10 @@ export function host({
         wss,
         close: () => {
           clearInterval(beat);
-          for (const s of wss.clients) s.terminate();
-          wss.close();
+          for (const w of all.values()) {
+            for (const s of w.clients) s.terminate();
+            w.close();
+          }
           web.close();
           web.closeAllConnections();
         },

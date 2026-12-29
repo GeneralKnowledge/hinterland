@@ -1,9 +1,10 @@
 // Which land lies where. The four games' own country is laid on one map: the mountains and their valley in the north, a lake where the
 // river comes out, forest to the west, the desert people live in to the south-east, and the old empty one to the north-east. Further off
-// the map goes on for ever in lands of about 12.8 km, each one of the three that have no end.
+// the map goes on for ever in lands of about 12.8 km, each one of the three that have no end; but not westwards, where the sea is (coast.js).
 // This file comes before any of the four is loaded, because it tells them where they are.
 import { where } from 'base/where.js';
 import { hash, noise, smooth, lerp } from 'base/random.js';
+import { shore, HAVEN, MEAN } from './coast.js';
 
 export const ERG = 0,
   ASHLAR = 1,
@@ -132,19 +133,41 @@ where.rain = (x, z) => {
 where.at = AT;
 where.more = {
   verdure: { end: LAKE.z - 120, open: [1250, 2050] },
-  weald: { cult: (i, j, k) => (i === 0 && j === 1) || k < 0.16 },
-}; // cult: in which squares of the forest the people of the open hand have made one of the clearings
+  weald: {
+    cult: (i, j, k) => (i === 0 && j === 1) || k < 0.16,
+    // the harbour town, in the shire that reaches the sea to the west of Hartholm
+    haven: (i, j) =>
+      Math.floor(HAVEN.x / 2560) === i && Math.floor(HAVEN.z / 2560) === j
+        ? {
+            x: HAVEN.x,
+            z: HAVEN.z,
+            y: MEAN + HAVEN.y,
+            name: HAVEN.name,
+            plots: HAVEN.homes,
+            most: HAVEN.most,
+            keep: HAVEN.keep,
+            houses: HAVEN.houses,
+            high: [2.3, 4.1], // narrow houses with a floor above: ground by the water is dear
+            open: (x, z) => shore(x, z) < 130, // nobody fences off the quay
+            height: x => MEAN + HAVEN.y + 0.06 * (x - HAVEN.x),
+            people: { name: `the boat folk of ${HAVEN.name}`, dye: 6, first: HAVEN.first },
+          }
+        : null,
+  },
+};
+where.wet = (x, z) => Math.max(0, shore(x, z) - (Math.abs(z - HAVEN.z) < 170 ? HAVEN.quay.wide + 12 : 90)); // cult: in which squares of the forest the people of the open hand have made one of the clearings
 where.fits = (game, x, z, r) => {
   const g = NAMES.indexOf(game),
-    ok = (a, b) => shares(a, b)[g] > 0.97;
+    ok = (a, b) => shares(a, b)[g] > 0.97 && shore(a, b) > 120;
   return ok(x, z) && (!r || (ok(x + r, z) && ok(x - r, z) && ok(x, z + r) && ok(x, z - r)));
 };
 where.taken = (x, z, r) =>
   CITIES.some(c => Math.hypot(x - c.x, z - c.z) < c.wide + r + 30) ||
-  Math.hypot(x - RING.x, z - RING.z) < RING.wide + r; // no lake there
+  Math.hypot(x - RING.x, z - RING.z) < RING.wide + r || // no lake there
+  shore(x, z) < 130 + r;
 // 1 well inside a land, 0 before its border begins. A border is 330 m either way, and at that distance the wide one still holds back a fifth.
 where.inner = (game, x, z) => {
   const g = NAMES.indexOf(game);
   if (shares(x, z)[g] < 0.9999) return 0;
-  return smooth(0.8, 0.93, reach(x, z)[g]);
+  return smooth(0.8, 0.93, reach(x, z)[g]) * smooth(120, 330, shore(x, z)); // and no brook gets as far as the dunes: it sinks away in the sand
 };

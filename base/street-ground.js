@@ -20,15 +20,15 @@ float heaped(vec2 rel,float h,float d,vec3 g,float wide,float tall,inout vec3 al
   vec2 w=uCamMod+rel,q=w+h*vec2(.71,.53);vec4 a=texture2D(tN,w/13.),b=texture2D(tN,w/4.),c=texture2D(tN,w*.9),f=texture2D(tN,q*.75);
   float mud=smoothstep(.2,.7,u.y+(b.x-.5)*.3)*(1.-u.w),near=1.-smoothstep(12.,50.,d);
   // where it has gathered it lies high, and a step further on somebody has swept or the rain has taken it
-  float hi=mix(.09+.36*smoothstep(.38,.62,a.x*.55+b.y*.45),.018+.085*smoothstep(.40,.70,b.y),smoothstep(.2,.75,u.z))+(.15*(c.x-.5)+.07*(f.x-.5))*(1.-.7*u.z);
+  float hi=mix(.13+.36*smoothstep(.36,.62,a.x*.4+b.y*.6),.018+.085*smoothstep(.40,.70,b.y),smoothstep(.2,.75,u.z))+(.24*(c.x-.5)+.08*(f.x-.5))*(1.-.7*u.z);
   hi=min(hi,tall*.75)*smoothstep(.08,.8,wide);
   // what wheels and feet have thrown up the wall and the rain draws down again
-  float up=(hi+.20+.75*b.z*b.z)*(1.-.75*u.z),wet=sat(1.-h/max(up,.02));wet*=(1.-smoothstep(60.,90.,d))*smoothstep(.25,.75,texture2D(tN,vec2((w.x*g.z-w.y*g.x)*.55,h*.22)+b.x*.2).x+.45*wet)*mix(1.,.45,u.w);
+  float up=(hi+.30+.80*b.z*b.z)*(1.-.75*u.z),wet=sat(1.-h/max(up,.02));wet*=(1.-smoothstep(60.,90.,d))*smoothstep(.25,.75,texture2D(tN,vec2((w.x*g.z-w.y*g.x)*.55,h*.22)+b.x*.2).x+.45*wet)*mix(1.,.45,u.w);
   alb=mix(alb,alb*vec3(.46,.41,.35)+soilOf(b,f,mud,u.w)*.22,wet*.85);alb*=1.-.42*exp(-max(h-hi,0.)*14.)*smoothstep(.02,.10,hi); // and the shade in the corner
   hi*=1.-smoothstep(60.,90.,d);float k=smoothstep(.03,-.03-.0012*d,h-hi)*smoothstep(.0,.03,hi);if(k<=0.)return 0.;
   vec4 l=texture2D(tN,q*2.3);vec3 e=soilOf(b,f,mud,u.w)*mix(.52,.80,sat(h/max(hi,.02)))*(.70+.6*l.x)*vec3(.95,1.,.91);
   // moss and grass begin at the ground (as in soil.js) and climb no further than a hand
-  float grass=smoothstep(-.02,.03,.03+.17*smoothstep(.35,.65,b.w*.6+c.y*.4)+.10*(f.y-.5)+.25*(1.-u.x)-h)*(1.-.8*u.z)*(1.-u.w);e=mix(e,vec3(.056,.088,.018)*(.4+1.2*texture2D(tN,vec2((q.x+q.y)*2.6,h*.9)).x),grass);
+  float grass=smoothstep(-.02,.03,.20*smoothstep(.46,.68,b.w*.6+c.y*.4)-.015+.10*(f.y-.5)+.25*(1.-u.x)-h)*(1.-.8*u.z)*(1.-u.w);e=mix(e,vec3(.056,.088,.018)*(.4+1.2*texture2D(tN,vec2((q.x+q.y)*2.6,h*.9)).x),grass);
   alb=mix(alb,e,k);bump=mix(bump,((f.zw-.5)*1.2+(l.zw-.5)*.9)*near+(b.zw-.5)*.5,k);n=normalize(mix(n,vec3(g.x*.9,1.,g.z*.9),k*.9));foot*=1.-k;return k;
 }`;
 export const STREET = /* glsl */ `

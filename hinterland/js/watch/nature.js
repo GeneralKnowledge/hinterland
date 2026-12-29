@@ -406,7 +406,7 @@ const seals = {
   },
   say: [
     [2, 'Where the land ends, the tide has gone out.'],
-    [13, (g, it) => (it.n ? 'They sleep on the sand until it comes back.' : null)],
+    [13, (g, it) => (it.n ? 'They lie on the sand until it comes back.' : null)],
     [27, (g, it) => (it.pup ? 'This one was born here, a few days ago. It does not go into the sea yet.' : null)],
   ], // prettier-ignore
   shots: [

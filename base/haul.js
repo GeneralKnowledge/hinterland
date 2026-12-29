@@ -264,9 +264,14 @@ export class Limp {
   }
   // Takes hold: which hand has which point, and where that was.
   #takes(o) {
-    const how = o.drags ?? o.lifts,
-      g = grip(how, o.id),
-      of = held(how).filter(i => this.there[i]),
+    const how = o.drags ?? o.lifts;
+    // to turn somebody over from the head end one takes them by the shoulders
+    if (!this.turned && /arm/.test(how.by)) return this.#gets(o, how, { by: 'shoulders' });
+    return this.#gets(o, how, how);
+  }
+  #gets(o, how, by) {
+    const g = grip(by, o.id),
+      of = held(by).filter(i => this.there[i]),
       c = cos(o.yaw),
       s = sin(o.yaw),
       x = i => c * (this.at[i][0] * this.tall - o.x) - s * (this.at[i][2] * this.tall - o.z);
@@ -274,7 +279,7 @@ export class Limp {
     let hands;
     if (g.one) hands = g.right ? [null, of[0]] : [of[0], null];
     else hands = of.length > 1 ? of : [of[0], of[0]];
-    if (how.both) {
+    if (how.both && by === how) {
       // the hand on the side of the one who lies there
       const mid = c * (this.at[BELLY][0] * this.tall - o.x) - s * (this.at[BELLY][2] * this.tall - o.z);
       hands = mid > 0 ? [null, of[0]] : [of[0], null];
@@ -365,6 +370,16 @@ export class Limp {
         return [(c * dx - s * dz) / t + (h.two ? (n ? 0.035 : -0.035) : 0), max(0.04, (p[1] * T - y0) / t - under), (s * dx + c * dz) / t]; // prettier-ignore
       });
     }
+    // while somebody is turned over, the hands stay side by side on them
+    if (!this.turned)
+      for (const o of helpers) {
+        const how = o.drags ?? o.lifts,
+          [a, b] = how.grips;
+        if (!a || !b) continue;
+        const mid = mix(a, b, 0.5),
+          near = min(1, 0.62 / (hypot(mid[0], mid[2]) || 1)); // as far as arms go
+        how.grips = [-0.15, 0.15].map(x => [mid[0] * near + x, mid[1], mid[2] * near]);
+      }
     const m = mix(this.at[0], this.at[1], 0.5);
     l.x = (m[0] + this.off[0]) * T;
     l.z = (m[2] + this.off[1]) * T;

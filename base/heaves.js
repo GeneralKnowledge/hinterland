@@ -54,7 +54,7 @@ function stoop(moves, a, k, at, out, o, ahead) {
       // the back first, the knees when that is not enough
       const deep = (1 - side) * max(0, (s - 0.25) / 0.75) ** 1.4 + side * s,
         bow = s * (1 - 0.8 * side),
-        up = acos(1 - 0.62 * deep),
+        up = acos(1 - 0.62 * min(0.7, deep)), // no lower than on their heels
         down = asin(min(1, (sin(up) * 0.46) / 0.385));
       a[1] -= (0.46 * (1 - cos(up)) + 0.385 * (1 - cos(down))) * k;
       moves.turn(a, [0], -(0.15 * ahead + 0.8 * bow) * k);

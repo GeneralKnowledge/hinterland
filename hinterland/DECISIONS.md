@@ -120,6 +120,7 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | Cheese | Every wheel on a shelf is made of milk that the animals in that pen give, on the day somebody can be seen making it. In summer it is put by, in autumn it is ripe, in winter it is eaten and sold. Animals the traveller has stolen are not taken off the milk yet |
 | Workshops in the cities | Their stores are filled out of what the city already uses up, so they cost the farms nothing more. Kept in the city's node as `works`, made when first needed, so older saves go on |
 | A tavern's evening | Worked out whole when it opens, from the day's own stream of chance, so that it is the same whether anybody looks or not. If the traveller sees the fight, how it ended is what they saw |
+| Inns beside the road | They stand only at forks that several ways to a city pass, far from any settlement, so that they live off passing trade and nothing else. Without it they shut, and one opens elsewhere when a fork gets busy. A bed belongs to the coming night from a while after sunrise on. No special arrows (22:10, 28 December 2026: "probably a bad idea") |
 | Power at a court | Counted from what somebody does and never set or scripted (from what Reuben asked for on 28 December 2026: ministers who may be stronger than the king, kingmakers, regents). Most courts are ordinary. Kept with the side, made when first needed, so older saves go on |
 | Bread in a city | A store above what a winter takes is used up faster, and hunger follows from how much of the day's bread is missing. Before, stores grew for ever and no city could go hungry |
 | Inside of homes | Never saved: the same people in the same house give the same room, and when who lives there changes, so does the room, once the door is shut and nobody is inside. One house is open at a time. |
@@ -131,6 +132,18 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | Finding the way | Roads as a net for carts and soldiers, and they wind (Reuben, 28 December 2026: nothing like a spider web; only the kings' roads fairly straight). The rest go across country with bends of their own, round lakes and cities. Nobody finds a way round a house on their own |
 | Speed | A square of country: about 1.5 ms a day. All trade: under 3 ms a day. Six years pass in one and a half seconds |
 | When something breaks | A square or a valley that can't be read is grown again from its seed; a whole game that can't be read is put aside; the page says so |
+
+## The tidy after 0.1 (Reuben, 28 December 2026: "Yes, towns first, then people")
+
+Old saves need not open, and where two parts do one job the better one stays. What went, and where its idea lives now:
+
+- **A town's people, food, houses and hunger were kept twice**, in `base/trade.js` for the roads and in `base/world.js` for the streets, and never agreed. The book is now the
+  node in trade.js, because it goes on when nobody is near. In a town that has one, world.js no longer grows, eats, builds, starves, settles or empties by itself: it only says
+  who the people are. Their work, families, illness, creeds, feuds and what they carry off go on, and are written into the book.
+- **Villages taking each other in small wars** (world.js) stays for places that are on no trade road. Whose a town is, is settled between the crowns (trade.js), and towns of one crown, or of
+  crowns at peace, do not raid each other. A banner on the pole shows whose it is; the one at the great house is still that of the people themselves.
+- **Lamath is no trade town any more**: two or three old ones who want nothing from anybody were counted as fifty people making iron.
+- **All villages were one layout**, because it was drawn from the length of their id. `plots()` in `base/homes.js` now lets each grow from where it lies.
 
 ## Next
 

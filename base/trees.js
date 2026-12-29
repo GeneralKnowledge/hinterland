@@ -107,6 +107,25 @@ export const PALM = {
   tint: [0x1c2a14, 0x7d8a48],
   bark: [1.5, 1.25, 1.0],
 };
+// An umbrella thorn: short bare trunk, limbs that lean far out, and all its leaf in one flat roof at the height where nothing can reach it.
+// `roof`: how thick that is, in metres; the sprays of a kind that has one all end up there.
+export const ACACIA = {
+  name: 'acacia',
+  high: 5.4,
+  trunk: 0.23,
+  bare: 0.42,
+  limbs: 9,
+  out: [0.85, 1.2],
+  reach: 0.66,
+  turns: 3,
+  layer: FINE,
+  spray: 1.7,
+  sprays: 5,
+  droop: 0,
+  roof: 0.8,
+  tint: [0x2c3a18, 0x8d9650],
+  bark: [1.15, 0.95, 0.8],
+};
 const V = (x, y, z) => new THREE.Vector3(x, y, z),
   UP = V(0, 1, 0);
 // The bones of a tree: pieces of wood [from, to, thick, thin, order, sway] and sprays of leaves [middle, size, heading].
@@ -286,6 +305,19 @@ export function grow(k, seed = 0.3) {
         R() * 6.28,
         R(),
       ]);
+  if (k.roof) {
+    // The further out, the more everything has come up to one height.
+    const all = leaves.reduce((r, [c]) => Math.max(r, Math.hypot(c.x, c.z)), 1),
+      up = (p, thick) => {
+        const u = smooth(0.08, 0.62, Math.hypot(p.x, p.z) / all);
+        p.y = lerp(p.y, H * 0.93 - 0.35 * u * u + thick * (Math.min(1, p.y / H) - 0.7), u);
+      };
+    for (const [c] of leaves) {
+      up(c, k.roof);
+      c.y = Math.max(c.y, H * 0.8);
+    }
+    for (const w of wood) if (w[4]) { up(w[0], k.roof); up(w[1], k.roof); } // prettier-ignore
+  }
   return { k, wood, leaves };
 }
 // Bones to a mesh. fine 1: all of it; less: that share of the sprays, each larger, and only the stouter wood.

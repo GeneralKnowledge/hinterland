@@ -29,6 +29,14 @@ export function told(e, name, when) {
       );
     case 'tavern fight':
       return up(`${e.who} and ${e.of} fought in the tavern in ${name(e.node)}, ${{ debt: `over ${e.n} coin`, cheat: 'over the dice', grudge: 'as they do', beer: 'over nothing' }[e.what]}.`); // prettier-ignore
+    case 'inn opened':
+      return up(`${e.who} opened a house by the road, where nobody else lives, and calls it ${e.what}.`);
+    case 'inn shut':
+      return up(`${e.what} has closed its shutters. Hardly anybody came by there any more.`);
+    case 'killed at an inn':
+      return up(`${by} killed ${e.who} at ${e.what}.`);
+    case 'inn passed on':
+      return up(`${e.of} is dead, and ${e.who} has ${e.what} now.`);
     case 'salvaged':
       return up(
         e.by === 'you'
@@ -97,6 +105,8 @@ export function told(e, name, when) {
       return up(`${e.name} of ${name(e.by)} would not take the road any more.`);
     case 'left empty':
       return up(`the last people left ${name(e.to)}.`);
+    case 'house built':
+      return up(`a house went up in ${name(e.to)}.`);
     case 'settled':
       return up(`people settled in ${name(e.to)} again.`);
     case 'trader killed':
@@ -316,7 +326,9 @@ export function told(e, name, when) {
     case 'left the wild':
       return up(`${by} went away from ${to}.`);
     case 'taken':
-      return up(`${by} took ${name(e.node)} from ${to}.`);
+      return up(
+        `${by} took ${name(e.node)} from ${to}${e.burnt ? `, and ${e.burnt > 1 ? `${e.burnt} houses` : 'a house'} burnt` : ''}.`,
+      );
     case 'sacked':
       return up(`${by} got into ${to} and emptied its armoury.`);
     case 'went over':

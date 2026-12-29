@@ -5,10 +5,17 @@ const { Street, RANKS, YEAR, WEEK, COUNT, SACK } = await import('../js/street/ru
 const { pack, unpack } = await import('../js/street/pack.js');
 const { Said } = await import('../js/street/said.js');
 
-// Twenty-seven doors on both sides of an eighth of a ring, much as city.js has them.
-const TAU = Math.PI * 2,
-  homes = Array.from({ length: 27 }, (_, i) => ({ i, r: i % 2 ? 180.6 : 191.5, a: 0.07 + (i * 0.66) / 27 })),
-  set = more => ({ homes, span: [0, TAU / 8], r: 186, gate: [224, 0], store: [84, TAU / 16], secs: 2100, names: [['Ser', 'Mar', 'Il'], ['ana', 'ek', 'is']], from: ['Birchholt', 'Ashcote'], ...more }), // prettier-ignore
+const { line } = await import('../js/street/line.js');
+
+// Twenty-seven doors on both sides of a crooked street of 146 metres, much as city.js has them.
+const along = line([[40, 10], [75, 22], [104, 14], [140, 40], [150, 82]], 5.4), // prettier-ignore
+  door = (i, s, side, more) => {
+    const [x, z, dx, dz] = along.at(s, side * 4.6);
+    return { i, x, z, yaw: Math.atan2(-dz * side, dx * side), s, side: side * 4.6, ...more };
+  },
+  homes = Array.from({ length: 27 }, (_, i) => door(i, 6 + (i * (along.long - 12)) / 27, i % 2 ? 1 : -1)),
+  [gx, gz, ux, uz] = along.at(along.long + 20),
+  set = more => ({ homes, along, gate: [gx, gz, ux, uz], store: [0, 0, 1], secs: 2100, names: [['Ser', 'Mar', 'Il'], ['ana', 'ek', 'is']], from: ['Birchholt', 'Ashcote'], ...more }), // prettier-ignore
   street = (seed, more) => new Street(set(more), { seed, day: 0, past: 0 }),
   sum = l => l.reduce((a, b) => a + b, 0),
   text = v => JSON.stringify(v);
@@ -48,7 +55,7 @@ test('loads for the tavern are taken up and brought, and lost with whoever carri
   let n = 1;
   const at = {},
     haul = {
-      wants: () => [{ id: n++, what: 'casks', at: [101.6, 0.3], door: [103, 0.166] }, { id: n++, what: 'hay', at: [221, 0.02], door: [205, 0.09] }], // prettier-ignore
+      wants: () => [{ id: n++, what: 'casks', at: [20, 5, 0], door: [-15, 30, 2] }, { id: n++, what: 'hay', at: [150, 90], door: [120, 60] }], // prettier-ignore
       takes: id => (at[id] = 'sent'),
       lift: id => ((at[id] = 'taken'), true),
       bring: (id, good) => (at[id] = good ? 'there' : 'lost'),
@@ -203,8 +210,8 @@ test('where houses burn and are built: nobody lives in one that is gone, and who
         lived = S.houses.find(h => h.home === gone);
       l = l.filter(o => o.i !== gone);
       if (d % 2)
-        l.push({ i: 1000 + d, r: 200, a: 0.1 + (d % 60) / 100, via: [[186, 0.3], [195, 0.31]], by: [200.1, 0.3] }); // prettier-ignore
-      else l.push({ i: 1000 + d, r: 180.6, a: 0.1 + (d % 60) / 100 });
+        l.push(door(1000 + d, 8 + d % 120, 3, { via: [along.at(8 + d % 120, 5)], by: along.at(10 + d % 120, 13.8).slice(0, 2) })); // prettier-ignore
+      else l.push(door(1000 + d, 8 + (d % 120), 1));
       S.moved(l, () => 'fire');
       if (lived) {
         n++;
@@ -261,4 +268,26 @@ test('pits are emptied by night for a penny, and run over where nobody comes', (
     for (const h of S.houses) assert.ok(!(h.pit > 45.01) && h.coin > -1e6);
   }
   assert.ok(trips > 20, `${trips} pits emptied`);
+});
+test('along a street that bends, a place and what is told of it agree', () => {
+  for (let s = 3; s < along.long - 3; s += 1.7)
+    for (const across of [-4, -1, 0, 2, 4.5]) {
+      const [x, z] = along.at(s, across),
+        [t, q] = along.of(x, z);
+      assert.ok(Math.abs(t - s) < 2.6 && Math.abs(q - across) < 0.7, `${s} ${across}: ${t} ${q}`);
+    }
+});
+test('nobody stands in a wall beside the street, and stalls leave the doors free', () => {
+  const S = street(3);
+  for (const [x, z] of S.spots())
+    for (const o of homes) assert.ok(Math.hypot(o.x - x, o.z - z) > 1.5, 'a stall before a door');
+  for (let d = 1; d < 40; d++) {
+    S.advance(d + 0.001);
+    for (const id in S.s.way)
+      for (const [, , x, z, act] of S.s.way[id]) {
+        const [s, q] = along.of(x, z);
+        if (s > 1 && s < along.long - 1 && Math.abs(q) < 9)
+          assert.ok(Math.abs(q) < 5.6, `${act} ${q.toFixed(1)} m from the middle`);
+      }
+  }
 });

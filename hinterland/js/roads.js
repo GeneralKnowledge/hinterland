@@ -1,6 +1,6 @@
 // The setting for trade (base/trade.js): which villages, farms and cities there are round the two great cities, and the roads that join them,
 // made into one net out of the roads each land has for itself.
-import { CITIES, LAKE, shares, ERG, ASHLAR, WEALD } from './lands.js'; // first, because it tells the lands where they lie
+import { CITIES, LAKE, RING, shares, ERG, ASHLAR, WEALD } from './lands.js'; // first, because it tells the lands where they lie
 import { hash } from 'base/random.js';
 import { realm, realmsNear } from 'ashlar/js/realm.js';
 import { shire, shiresNear, meresNear, fensNear, brook } from 'weald/js/shire.js';
@@ -12,6 +12,7 @@ import { setting as vale, homes as villages } from 'valley/js/folk.js';
 import { sample, out, water, home } from './map.js';
 import { settle, sites } from './steading.js';
 import { loneNear } from './lone.js';
+import { settle as lodge } from './crossings.js';
 
 const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
   NAMES = [
@@ -40,6 +41,8 @@ const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
     ['a', 'an', 'ek', 'en', 'eth', 'ic', 'ild', 'in', 'is', 'o', 'ow', 'ra', 'ric', 'wen'],
   ];
 const cap = s => s[0].toUpperCase() + s.slice(1);
+// The two places whose people live in lives/ (village.js), about as many as they are when it begins.
+const VILLAGE = { '-1,1:2': { own: true, folk: 35 }, '-1,1:3': { own: true, folk: 27 } };
 // The farms that are one landlord's; all others are families on ground of their own.
 const ESTATES = [
   'wood:-1,1:2:farm0',
@@ -65,7 +68,7 @@ function draw() {
       x: c.x,
       z: c.z,
       side: c.id === 'meridian' ? 'throne' : 'free',
-      r: 300,
+      r: 370,
     });
   for (const [land, R] of [
     ['sand', realm(0, 1)],
@@ -82,6 +85,9 @@ function draw() {
         z: p.z,
         craft: land === 'sand' ? 'iron' : 'wood',
         r: 130,
+        lone: R.set.places[p.id].room < 14, // two or three old ones who want nothing from anybody
+        plots: 9,
+        ...VILLAGE[p.id],
       });
     for (const l of R.lines) lines.push({ way: l.way });
   }
@@ -155,7 +161,7 @@ function draw() {
         reach.add(r.b);
       }
   const kept = roads.filter(r => reach.has(r.a)),
-    towns = places.filter(p => p.kind === 'town' && reach.has(p.id));
+    towns = places.filter(p => p.kind === 'town' && !p.lone && reach.has(p.id));
   const long = w => w.reduce((v, q, i) => v + (i ? D(q, w[i - 1]) : 0), 0),
     dist = from => {
       const d = { [from]: 0 };
@@ -350,6 +356,18 @@ function draw() {
     });
     if (o.estate) n.name = `the estate by ${nodes.find(q => q.id === n.to).name}`;
   }
+  // Where roads meet far from everybody, a house beside the road.
+  const crossings = lodge(nodes, kept, {
+    ground: sample,
+    water,
+    free: (x, z) =>
+      !stones(x, z) &&
+      !across(x, z) &&
+      old(x, z) > 45 &&
+      !loneNear(x, z, 70).length &&
+      Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 45 &&
+      Math.hypot(x - RING.x, z - RING.z) > RING.wide + 40,
+  });
   // ways through a wet hollow, for whoever is on foot
   const cuts = new Set();
   for (const r of kept)
@@ -360,16 +378,20 @@ function draw() {
   return {
     fords: FORDS,
     cuts: [...cuts].map(f => ({ way: f.short })), // where whoever is on foot leaves the road and comes back to it further on
+    crossings,
     glades,
     sky: 4, // the calendar begins 300 days before the first day of play (START in peoples.js), the moon on it; it comes round every 8
-    sides: { throne: { name: 'Meridian', seat: 'meridian' }, free: { name: 'Hartholm', seat: 'hartholm' } },
+    sides: {
+      throne: { name: 'Meridian', seat: 'meridian', dye: 13, sign: 4 },
+      free: { name: 'Hartholm', seat: 'hartholm', dye: 2, sign: 6 },
+    },
     nodes,
     roads: kept,
     lairs,
     solid: [
       [LAKE.x, LAKE.z, LAKE.r + 20],
       ...meresNear(0, 3000, 6000).map(m => [m.x, m.z, m.r + 14]),
-      ...CITIES.map(c => [c.x, c.z, 255]),
+      ...CITIES.map(c => [c.x, c.z, 290]),
     ],
     names: NAMES,
     jobs: true,

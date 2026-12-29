@@ -94,6 +94,7 @@ export class Sands extends Part {
       saved: 2,
       ledger: () => g.ledger,
       name: 'a',
+      book: id => g.roads?.trade?.book('sand:' + id),
       home: (p, world, r) => town(p, world, r.folks[p.folk]?.sort ?? 'human'),
       onOpen: e => extra.push(...e.homes),
       onPut(e) {
@@ -289,6 +290,11 @@ export class Valley extends Part {
     world.toward = [this.g.st.x, this.g.st.z];
     world.advance(all || this.ready ? day : Math.min(day, world.s.hour / 24 + 4));
     if (!this.ready) return;
+    // The books of its villages are the ones the roads keep too (base/trade.js).
+    const { trade } = this.g.roads ?? {};
+    for (const h of villages)
+      if (!world.books[h.id] && trade?.book('vale:' + h.id))
+        world.share(h.id, () => trade.book('vale:' + h.id));
     if ((this.looking -= dt) <= 0 || all) {
       this.looking = 1;
       if (this.homes.ground() && all !== 'soft') this.g.redraw(villages, all);
@@ -315,11 +321,6 @@ export class Valley extends Part {
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);
     this.wild.step(dt * Math.min(rate, 3), v);
-  }
-  // How much of the year's snow lies on the mountains.
-  snow() {
-    const y = ((this.g.date() % YEAR) / YEAR) * 4;
-    return 900 - 640 * smooth(2.7, 3.2, y) * (1 - smooth(3.75, 4, y));
   }
   sound() {
     const { st, eye } = { st: this.g.st, eye: this.eye };
@@ -512,6 +513,7 @@ export class Forest extends Part {
       saved: 2,
       ledger: () => g.ledger,
       name: 'w',
+      book: id => g.roads?.trade?.book('wood:' + id),
     });
     this.village = new Village(g, this.realms); // the people of two places in it, who live by themselves
     this.beasts = new Beasts(stage, this.homes, {

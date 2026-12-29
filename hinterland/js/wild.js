@@ -458,7 +458,7 @@ export class Wild {
         const big = Math.round(this.big(b) * 4) / 4,
           sign = b.ways.sign ?? null,
           drums = b.ways.drums > 0.3;
-        const camp = { id: 'wild' + b.id, kind: 'wild', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, sign, big, drums, many: b.men.length, sig: [sign, big, drums, dens(b.men.length, siteOf(b)).length, Math.round(b.x)].join('.') }; // prettier-ignore
+        const camp = { id: 'wild' + b.id, kind: 'wild', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, sign, big, drums, style: b.style, shore: b.shore, many: b.men.length, sig: [b.style?.about ?? b.style, sign, big, drums, dens(b.men.length, siteOf(b)).length, Math.round(b.x)].join('.') }; // prettier-ignore
         if (b.film) return [camp];
         const y = yardAt(this.plan(b, day), b, part(day));
         return [camp, { id: 'yard' + b.id, kind: 'yard', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, ...y, sig: [y.kill, y.beam, y.wood, y.skins, y.racks.map(r => (r === undefined ? '-' : +(r > 0.34))).join(''), Math.round(b.x)].join('.') }]; // prettier-ignore
@@ -1172,8 +1172,19 @@ export class Wild {
   //   const f = wild.direct({ x, z, yaw, n: 10, ways: { sign: 'wolf', skins: 1, paint: 1, ink: 'ash', call: 1, drums: 1, fours: 1, rite: 'ring' }, bpm: 108 });
   //   f.at(12.5): twelve and a half seconds into the night (0 run, 14 dance, 27 howl, 36 again)      f.end()
   // act(i, secs), if given, says what each of them does instead of the rite: a place in the world and whatever else a body of crowd.js takes, or null.
-  // look(i): how each of them looks, over what their ways would make of them.
-  direct({ x, z, yaw = 0, n = 10, ways = {}, bpm = BPM, act = null, look = null }) {
+  // look(i): how each of them looks, over what their ways would make of them. style, shore: a camp of base/camps.js.
+  direct({
+    x,
+    z,
+    yaw = 0,
+    n = 10,
+    ways = {},
+    bpm = BPM,
+    act = null,
+    look = null,
+    style = null,
+    shore = null,
+  }) {
     this.film = {
       id: 'film',
       name: 'the Wolfmen',
@@ -1182,6 +1193,8 @@ export class Wild {
       yaw,
       own: 1,
       in: true,
+      style, // one of base/camps.js
+      shore,
       film: { secs: 0, bpm, act, look },
       men: Array.from({ length: n }, (_, i) => ({ i: 8e4 + i, n: 'X' + i, tier: 1, hp: 0.95, since: -99 })),
       ways: { sign: 'wolf', skins: 1, paint: 0.8, ink: 'ash', call: 1, drums: 1, fours: 1, night: 'full', rite: 'ring', guests: 0, fire: true, because: {}, ...ways }, // prettier-ignore

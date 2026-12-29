@@ -3,6 +3,7 @@
 import { Mason } from './blocks.js';
 import { house, cart, STONE, DAUB, WOOD, THATCH, STRAW, GLOW, BURNT, EARTH, IRON } from './homes.js';
 import { dens, siteOf, DRUMS, yard } from './camp.js';
+import { camps, built } from './camps.js';
 import { hash } from './random.js';
 import { brewing } from './homestead.js';
 import { draw as shaped, doorway, hearthAt, DOOR } from './shaped.js';
@@ -775,6 +776,8 @@ export const WORKS = {
     wood: 0,
     room: 12,
     draw(b, k, o, h) {
+      if (o.style?.homes !== undefined) return void built(b, o.style, { ...o, site: siteOf(o) }, h);
+      if (camps[o.style]) return void camps[o.style](b, { ...o, site: siteOf(o) }, h); // a people with a way of its own (camps.js)
       const big = o.big ?? 0,
         R = 1 + 0.7 * big;
       for (let i = 0; i < 14; i++) {

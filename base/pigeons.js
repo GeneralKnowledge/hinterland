@@ -101,7 +101,7 @@ export class Loft {
         delete b.learns;
         this.#log('learned', b, { to: b.eats });
       }
-    if (s.birds.filter(b => b.learns).length > 1 || s.birds.length < 8) return;
+    if (s.birds.filter(b => b.learns).length > 1 || s.birds.length < 6) return;
     const has = new Set([...s.birds.map(b => b.eats ?? b.learns?.to), ...s.air.map(e => e.bird.eats)]),
       l = this.#places().filter(id => !has.has(id)),
       to = l.find(id => trade.s.nodes[id].hunger > 0.2) ?? l[0],
@@ -128,7 +128,7 @@ export class Loft {
     if (!N || p.from === this.node) return;
     const have = (N.birds ?? []).filter(b => b.to === this.node).length + (p.birds?.length ?? 0),
       l = this.ready().slice(0, min(2, AWAY - have));
-    if (l.length < 1 || this.s.birds.length - l.length < 4) return;
+    if (l.length < 1 || this.s.birds.length - l.length < 7) return;
     this.s.birds = this.s.birds.filter(b => !l.includes(b));
     (p.birds ??= []).push(...l);
   }
@@ -167,7 +167,10 @@ export class Loft {
       n = trade.node[o.away ?? this.node],
       far = hypot(n.x - at.x, n.z - at.z),
       storm = { storm: 1, rain: 0.25 }[heaven(trade.day, trade.s.seed)] ?? 0,
-      lost = this.r() < 0.05 + far / 60000 + 0.4 * storm,
+      // one that knows the way both ways has met the hawk before, and is not let go in a storm
+      lost =
+        this.r() <
+        (o.letter === undefined ? 0.05 + far / 60000 + 0.4 * storm : 0.012 + far / 400000 + 0.05 * storm),
       e = {
         bird,
         from: at.id ?? null,
@@ -268,7 +271,9 @@ export class Loft {
     // when there is no bread people look at the loft
     s.hungry = stock.food < 3 ? s.hungry + 1 : 0;
     if (s.hungry > 4 && s.birds.length) {
-      const b = s.birds.splice(floor(this.r() * s.birds.length), 1)[0];
+      const rest = s.birds.filter(b => !b.eats), // those that carry letters last
+        b = rest.length ? rest[floor(this.r() * rest.length)] : s.birds[0];
+      s.birds.splice(s.birds.indexOf(b), 1);
       trade.lives.happened({ who: [this.keeper], loss: 0.8, wrong: 0.3, place: 'the loft', keep: 9, facts: { bird: b.name } }); // prettier-ignore
       this.#log('eaten', b);
       return;
@@ -279,7 +284,7 @@ export class Loft {
     );
     const warm = (trade.day % YEAR) / YEAR < 0.6,
       all = s.birds.length;
-    if (warm && !s.hungry && all < ROOM && this.r() < (all > 1 ? 0.14 : 0.03)) {
+    if (warm && !s.hungry && all < ROOM && this.r() < (all > 1 ? (all < 10 ? 0.3 : 0.14) : 0.03)) {
       const b = this.#hatch(s, trade.day);
       s.birds.push(b);
       this.#log('hatched', b);

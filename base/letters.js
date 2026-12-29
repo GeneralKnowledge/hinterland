@@ -11,7 +11,8 @@
 //   secret: { what: 'sold' | 'lost', day }: what somebody could hold over them,
 //   offer: the same as hold, while somebody who is playing has not answered; you: the day since which whoever is playing keeps the birds
 //   a letter { id, kind, to: node, from: node, day, wrote: what was written, says: what it says now, goes: day, did: 'held' | 'changed' | 'burnt', why, sold: to whom, read, gone, there, lost }
-//   kinds: ask (a town has no bread), answer { n } of a cart, watch { by } an army, thieves { by }, greeting { tone: -1 to 1 }, answered { tone }, peace {}
+//   kinds: count (how much is in your barn?) and counted { n }, own { by, to, whom, what }: somebody in the city writes to somebody they know,
+//          ask (a town has no bread), answer { n } of a cart, watch { by } an army, thieves { by }, greeting { tone: -1 to 1 }, answered { tone }, peace {}
 // Chance from the stream 'letters'.
 import { hash } from './random.js';
 
@@ -24,9 +25,9 @@ const { max, min, floor, round, hypot } = Math,
 const WANTS = { gang: 'sells', rival: 'sells', guard: 'sours', grain: 'holds' },
   ABOUT = {
     gang: ['answer', 'thieves'],
-    rival: ['ask', 'peace', 'watch'],
+    rival: ['ask', 'counted', 'peace', 'watch'],
     guard: ['greeting', 'peace'],
-    grain: ['ask'],
+    grain: ['ask', 'counted'],
   };
 
 export class Post {
@@ -67,14 +68,18 @@ export class Post {
 
   // ---- writing
   write(kind, to, wrote) {
-    const { s, trade } = this,
-      bird = this.loft.courier(to);
-    if (!bird || s.desk.some(l => l.kind === kind && l.to === to)) return null;
+    const { s, trade } = this;
+    if (!this.#flies(to) || s.desk.some(l => l.kind === kind && l.to === to)) return null;
     const l = { id: s.next++, kind, from: this.loft.node, to, day: trade.day, wrote, says: { ...wrote }, goes: this.#light(trade.day + 0.03) }; // prettier-ignore
     s.desk.push(l);
     if (!this.yours) this.#handles(l);
     else trade.onLetter?.(this.side, l);
     return l;
+  }
+  // Is there a bird for it, at home or out just now?
+  #flies(to) {
+    const { birds, air } = this.loft.s;
+    return birds.some(b => b.eats === to) || air.some(e => e.bird.eats === to && e.lost === undefined);
   }
   #light(day) {
     const u = day % 1;
@@ -86,20 +91,30 @@ export class Post {
   }
   step() {
     const { s, trade } = this;
-    for (const l of [...s.desk]) {
+    // where one bird has two to carry, the ruler's goes first
+    for (const l of [...s.desk].sort((a, b) => (a.kind === 'own') - (b.kind === 'own'))) {
       if (this.yours && !l.sealed && trade.day - l.day < WAITS) continue;
       if (trade.day >= l.goes && (l.in || trade.day % 1 < 0.64)) this.#leaves(l);
     }
   }
   #leaves(l) {
-    const { s } = this;
+    const { s, trade } = this;
+    if (
+      !l.in &&
+      l.did !== 'held' &&
+      l.did !== 'burnt' &&
+      !this.loft.courier(l.to) &&
+      this.#flies(l.to) &&
+      trade.day - l.day < 4
+    )
+      return void (l.goes = this.#light(trade.day + 0.2)); // its bird is out: it waits
     s.desk = s.desk.filter(o => o !== l);
     if (l.did !== 'held' && l.did !== 'burnt') {
       if (l.in) this.#read(l, l.from);
       else {
         const bird = this.loft.courier(l.to);
         if (!bird)
-          l.did = 'lay there'; // it was eaten, or has not come back
+          l.lay = true; // it was eaten, or has not come back
         else if (!this.loft.sends(bird, l)) l.lost = true;
       }
     }
@@ -109,7 +124,10 @@ export class Post {
     const { s } = this;
     l.gone = round(this.trade.day * 100) / 100;
     s.log.push(l);
-    if (s.log.length > LOG) s.log.shift();
+    if (s.log.length > LOG) {
+      const i = s.log.findIndex(o => !o.did && !o.sold && ['own', 'count', 'counted'].includes(o.kind)); // what nobody will ask about
+      s.log.splice(max(0, i), 1);
+    }
   }
 
   // ---- arriving
@@ -119,8 +137,12 @@ export class Post {
       n = trade.node[l.to],
       N = trade.s.nodes[l.to];
     l.there = round(trade.day * 100) / 100;
-    trade.note('letter', n, { by: this.side, to: n.id, what: l.kind, ...(l.says.n !== undefined && { n: l.says.n }), ...(l.says.tone !== undefined && { tone: l.says.tone }), ...(l.says.safe && { safe: true }), ...(l.says.by && { of: l.says.by }), w: 0 }); // prettier-ignore
+    // what people write to each other, and what is counted, is nobody's news
+    if (!['own', 'count'].includes(l.kind)) trade.note('letter', n, { by: this.side, to: n.id, what: l.kind, ...(l.says.n !== undefined && { n: l.says.n }), ...(l.says.tone !== undefined && { tone: l.says.tone }), ...(l.says.safe && { safe: true }), ...(l.says.by && { of: l.says.by }), w: 0 }); // prettier-ignore
     if (l.kind === 'answer' && l.says.n > 0) N.promised = { day: trade.day, false: !(l.wrote.n > 0) };
+    if (l.kind === 'own') this.#heard(l, n);
+    // a place that does not love its ruler has always less in the barn than one would think
+    if (l.kind === 'count') return { kind: 'counted', wrote: { n: round((N.stock?.food ?? 0) * (N.loyal < 0.35 ? 0.5 : 1)) } }; // prettier-ignore
     if (l.kind === 'greeting' && n.kind === 'city') return { kind: 'answered', wrote: { tone: this.#tone(N.side, this.side) } }; // prettier-ignore
     return null;
   }
@@ -139,16 +161,23 @@ export class Post {
   }
   // Whoever rules has it in their hands now, and does something about what it says.
   #read(l, from) {
-    const { trade, side } = this;
+    const { trade, side, s } = this;
     if (l.kind === 'answered') {
       const o = trade.s.nodes[from].side;
       if (o !== side) trade.regard(side, o, 0.05 * l.says.tone);
+    }
+    if (l.kind === 'counted') {
+      (s.counts ??= {})[from] = { n: l.says.n, day: floor(trade.day) };
+      if (l.says.n < 5) l.sent = this.loft.bread(from, 10);
     }
     if (l.kind === 'ask') {
       trade.onAsked?.(side, l);
       if (trade.yours(side)) return; // whoever plays the ruler decides for themselves
       // where a cart goes, that is written to them when it sets out (trade.relief)
-      l.sent = this.loft.bread(from, l.says.n);
+      // and somebody who wrote last week that the barn was full is not believed
+      const c = s.counts?.[from],
+        full = c && c.n > 20 && trade.day - c.day < 9;
+      l.sent = full && this.r() < 0.7 ? 0 : this.loft.bread(from, l.says.n);
       if (!l.sent) this.write('answer', from, { n: 0 });
     }
   }
@@ -165,6 +194,36 @@ export class Post {
     const { rival, trade } = this;
     if (rival && !trade.atWar(this.side, rival) && this.write('greeting', trade.set.sides[rival].seat, { tone: this.#tone(this.side, rival) })) this.s.wrote = floor(trade.day); // prettier-ignore
   }
+  // Every few days whoever rules wants to know how much a town has, and somebody in the city has something to say to somebody who lives there.
+  #everyday() {
+    const { trade, side } = this,
+      ways = [...this.loft.s.birds, ...this.loft.s.air.map(e => e.bird)].map(b => b.eats).filter(Boolean);
+    for (const to of ways)
+      if (trade.node[to].kind === 'town' && trade.s.nodes[to].side === side && this.r() < 0.16) this.write('count', to, {}); // prettier-ignore
+    for (let i = 0; i < 2 && ways.length; i++)
+      if (this.r() < 0.7) this.#somebody(ways[floor(this.r() * ways.length)]);
+  }
+  #somebody(to) {
+    const { trade } = this,
+      p = trade.residents.any?.(this.loft.node, this.r()),
+      q = trade.residents.any?.(to, this.r()),
+      feel = p && q ? trade.lives.feels(p.id, q.id) : 0;
+    if (p?.gone || q?.gone) return;
+    const what = p?.coin < 1.5 ? 'owes' : feel < -0.2 || this.r() < 0.12 ? 'over' : feel > 0.2 || this.r() < 0.45 ? 'love' : this.r() < 0.4 ? 'sorry' : 'well'; // prettier-ignore
+    this.write('own', to, { by: p?.name ?? trade.name('letters'), to: q?.name ?? trade.name('letters'), ...(q && { whom: q.id }), what }); // prettier-ignore
+  }
+  // Whoever it was written to has it read to them, and it stays with them.
+  #heard(l, n) {
+    if (!l.wrote.whom) return;
+    const is = { love: { good: 0.7, relief: 0.2 }, over: { loss: 0.7, hurt: 0.2 }, owes: { loss: 0.3, wrong: 0.2 }, sorry: { relief: 0.5, good: 0.2 }, well: { good: 0.2 } }[l.says.what]; // prettier-ignore
+    this.trade.lives.happened({
+      who: [l.wrote.whom],
+      thing: `a letter from ${l.wrote.by}`,
+      did: 'read',
+      ...is,
+      place: n.name,
+    });
+  }
   // Somebody has gone up and said what they saw at the loft: tomorrow it is looked into.
   told() {
     this.s.smell = 1;
@@ -177,7 +236,7 @@ export class Post {
   }
   // An army is on its way there. False if no bird goes there: then somebody has to ride.
   watch(to, by) {
-    return !!this.write('watch', to, { by });
+    return !!this.loft.courier(to) && !!this.write('watch', to, { by });
   }
   dawn() {
     const { s, trade, rival } = this,
@@ -189,6 +248,7 @@ export class Post {
     else if (s.hold && !this.yours) delete s.hold;
     if (this.yours) this.#yours();
     this.#finds();
+    if (this.S.ruler && !trade.yours(this.side)) this.#everyday();
     if (!rival || trade.yours(this.side) || !this.S.ruler) return;
     const seat = trade.set.sides[rival].seat;
     if (trade.atWar(this.side, rival)) {
@@ -293,6 +353,7 @@ export class Post {
       { day } = trade;
     if (s.of !== p.id) {
       // somebody new, about whom nobody knows anything
+      if (s.of) this.#past();
       s.of = p.id;
       s.smell = 0;
       delete s.hold;
@@ -365,7 +426,7 @@ export class Post {
         continue;
       }
       if (this.r() < (l.sold && !l.did ? 0.04 : 0.08)) {
-        s.smell = clamp(s.smell + (l.sold && !l.did ? 0.35 : 0.45));
+        s.smell = clamp(s.smell + (l.kind === 'own' ? 0.2 : l.sold && !l.did ? 0.35 : 0.45)); // two people seldom compare what they wrote
         delete l.open;
         l.odd = true; // somebody has wondered about this one
       }
@@ -373,7 +434,7 @@ export class Post {
     // a band that knew when the cart would come
     if ((s.hold || s.took) && this.r() < 0.004) s.smell = clamp(s.smell + 0.5); // somebody was seen at the ladder
     if (s.smell < 0.6) return;
-    const did = s.log.filter(l => l.did || l.sold);
+    const did = s.log.filter(l => (l.did || l.sold) && !l.old);
     if (this.yours) {
       if (did.length || s.took) this.#out(null, did);
       else s.smell = 0.3;
@@ -484,12 +545,21 @@ export class Post {
   }
   // Whoever is playing asks for the work, and gives it back. The one before is glad of the help, or gone.
   takesOver(day) {
+    this.#past();
     this.s.you = floor(day);
     delete this.s.hold;
     this.s.smell = 0;
   }
+  // What has been done until now was done by somebody else.
+  #past() {
+    for (const l of this.s.log) {
+      l.old = true;
+      delete l.open;
+    }
+  }
   leaves() {
     const { s } = this;
+    this.#past();
     for (const l of s.desk) l.sealed = true;
     for (const k of ['you', 'offer', 'took', 'secret']) delete s[k];
     s.smell = 0;

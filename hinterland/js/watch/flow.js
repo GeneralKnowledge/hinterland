@@ -56,7 +56,7 @@ export class Flow {
     this.stops = stops
       .map(s => ({ ...s, it: s.place(g, w) }))
       .filter(s => s.it)
-      .map(s => ({ ...s, long: s.shots.reduce((a, q) => a + q.secs, 0) }));
+      .map(s => ({ ...s, day: s.it.day ?? s.day, long: s.shots.reduce((a, q) => a + q.secs, 0) }));
     this.was = { wide: [...g.stage.wide], patience: g.stage.patience, eyes: g.stage.eyes };
     g.stage.patience = 5;
     // the day of the first, and from then on each a little later in the same year, or in the next
@@ -279,8 +279,44 @@ export class Flow {
       this.#arrive();
     }
   }
+  // A trunk between the camera and what it looks at: it goes round, to the side where that is nearest.
+  #around(p, dt) {
+    const { eye: e, look: l } = p,
+      X = e.x - l.x,
+      Z = e.z - l.z,
+      d = hypot(X, Z);
+    if (this.mode !== 'stop' || d < 2 || d > 45) this.round = 0;
+    else if ((this.looked = (this.looked ?? 0) - dt) < 0 || dt >= 1) {
+      this.looked = 0.25;
+      const near = this.g.grove.around(l.x + X / 2, l.z + Z / 2, d / 2 + 5).map(t => t.d),
+        was = this.round ?? 0;
+      let least = 1e9;
+      for (const a of [0, 0.12, -0.12, 0.25, -0.25, 0.4, -0.4, 0.6, -0.6, 0.85, -0.85, 1.1, -1.1]) {
+        const c = cos(a),
+          s = sin(a),
+          x = (X * c + Z * s) / d,
+          z = (Z * c - X * s) / d;
+        let k = 0.5 * Math.abs(a) + 0.6 * Math.abs(a - was);
+        for (const t of near) {
+          const on = (t.x - l.x) * x + (t.z - l.z) * z,
+            off = Math.abs((t.x - l.x) * z - (t.z - l.z) * x);
+          if (on > 1 && on < d + 0.8 && off < 0.5 + 0.35 * (t.s ?? 1) + (0.5 * on) / d) k += 1 + on / d; // the nearer to the camera, the more it hides
+        }
+        if (k < least) [least, this.round] = [k, a];
+      }
+    }
+    this.turn =
+      (this.turn ?? 0) + ((this.round ?? 0) - (this.turn ?? 0)) * (dt >= 1 ? 1 : 1 - exp(-dt * 1.5));
+    if (Math.abs(this.turn) < 0.002) return p;
+    const c = cos(this.turn),
+      s = sin(this.turn),
+      x = l.x + X * c + Z * s,
+      z = l.z + Z * c - X * s;
+    return { ...p, eye: { x, y: e.y + max(-1, min(3, top(x, z) - top(e.x, e.z))), z } };
+  }
   #eye(dt) {
-    const { g, pose: p } = this,
+    const { g } = this,
+      p = this.#around(this.pose, dt),
       { eye } = g.stage;
     this.drift += dt;
     const d = this.drift,

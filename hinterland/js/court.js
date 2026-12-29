@@ -69,15 +69,18 @@ export class Hall {
       }
       m.gone = !p;
       if (!p || m.p.name === p.name) continue;
-      Object.assign(m.p, { name: p.name, dye: BY[role].dye, born: -court.age(p), health: 1, dead: false });
+      Object.assign(m.p, {
+        name: p.name,
+        dye: BY[role].dye,
+        born: -court.age(p),
+        grows: p.grows,
+        health: 1,
+        dead: false,
+      });
       delete this.city.dead[m.i];
     }
-    // A child on the seat looks like one
-    const r = folk[999],
-      R = court.ruler,
-      age = R ? court.age(R) : 40;
+    const r = folk[999];
     if (r) Object.assign(r.p, { rank: 1, trade: 'leader' });
-    if (r) r.tall = age < 16 ? 0.5 + (0.45 * age) / 16 : 1;
   }
 
   // ---------------------------------------------------------------- what is said

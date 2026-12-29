@@ -4,6 +4,8 @@ A whole land, 25 km across, out of a seed and a few dials (asked for by Reuben, 
 setup", with proper forests and deserts that come from the rules, and today's layout as the default). An experiment beside Hinterland: nothing of
 Hinterland uses it, and it changes nothing there. It is a map, not a place to walk in.
 
+Private page: https://claude.ai/artifact/DZ4tM1Af11nTinfLDrZZri. To renew it: `node base/tools/pack.mjs grown out`, then publish what it lists, without `tests/`.
+
 It joins what was there already and adds the weather between the two:
 
 | Step | Who does it |

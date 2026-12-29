@@ -344,6 +344,11 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   sums: 320 years on the first day, then on a day at a time, three times as fast as the people age. Whoever builds takes the room they want and is cut back by each neighbour.
   `js/raise.js` draws a house from its record and from what is round it (`Fabric.near`), and decides nothing. A home's door may carry `via`: the corners on
   the way to it from its street. The streets stay clear for what `GROUND` in `js/fabric.js` says (two carts on the middle street, one on the others). A close (`closes()`) is a court 1.44 m up behind a passage and some steps: `lift(x, z)` says how high one stands there. `city.onDoors(added, gone)` is told when homes come or go.
+- What lies between a city's houses gets built over (`#pack` in `js/fabric.js`): first a shed of wood in whatever shape the gap has (`odd()` in `js/infill.js`), later better walls
+  and more floors, or it becomes a room of the house next door. Such houses are `work` (its own door), `wing` (`on`: whose room it is) and `loft` (a home over a workshop, up `flight(h)`).
+  `use` is what is done there, counted from 1 in `USES`; `js/uses.js` draws what one sees of it from the street. Ways are as wide as the people who pass need (`tread` in `js/cities.js`,
+  `half` on a way: ask `halfOf(way)`, never `HALF`). The ground before every door and up to the steps of the wall stays free (`#step`, `#foot`), and `about()` leads round a corner in
+  between. Outside, huts have the city wall for their back (`leans` in `js/outside.js`) where the ruler keeps nobody away.
 - `js/powers.js` (with `base/standing.js`) says who hates whom, and so who minds whom one is friendly with.
 - `js/traps.js`: whoever has set a trap comes back to it later. Twice a day, at dusk and at first light, something may go in, and a fox or an otter may be there first; the
   same trap in the same place always has the same luck, watched or not. Hunters go round their snares every morning and fishermen lift a basket every afternoon. Emptying

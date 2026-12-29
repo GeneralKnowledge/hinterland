@@ -74,6 +74,13 @@ function pave(d, i, s) {
   // and whatever is left between the houses, up to the wall, has had so many feet on it that nothing grows there
   piece(i, plan.line, 1, -2);
   for (const h of fill.houses) piece(i, corners(h, 0.5), 1);
+  // but not in the water
+  if (s.brook)
+    for (let u = 0; u < N; u++)
+      for (let v = 0; v < N; v++) {
+        const k = ((i * N + v) * N + u) * 2 + 1;
+        if (d[k] && s.water((u + 0.5) * K - SIDE / 2, (v + 0.5) * K - SIDE / 2, 0.2) !== null) d[k] = 0;
+      }
 }
 export function paving(sites) {
   const d = new Uint8Array(N * N * 2 * sites.length);

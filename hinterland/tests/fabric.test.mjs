@@ -50,7 +50,7 @@ test('it goes on: days one by one or all at once, saved or not, come to the same
   const c = Fabric.load(copy(b.save()), sites[0]);
   c.advance(1300);
   assert.deepEqual(copy(c.save()), copy(a.save()));
-  assert.ok(whole < 230000, `${whole} characters`);
+  assert.ok(whole < 320000, `${whole} characters`);
   assert.ok(a.log.some(e => e.day > 1000 && e.kind.startsWith('built')));
   sound(a);
 });

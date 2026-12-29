@@ -27,7 +27,7 @@ const BEFORE = 150, // years ago the streets were as full as they ever got, and 
 // ------------------------------------------------------------------ outlines
 // Who has a home of their own, and who only a door for work, or none.
 export const HOMES = ['house', 'back', 'court', 'loft'];
-const lives = h => HOMES.includes(h.kind);
+export const lives = h => HOMES.includes(h.kind);
 export const area = o => {
   let s = 0;
   for (let i = 0; i < o.length; i++) {
@@ -245,7 +245,9 @@ export class Fabric {
     }
     this.reach = this.lines.reduce((t, w) => t + w.long, 0);
     this.kept = [
-      ...plan.places.map(p => (p.out ? hull(p.out) : turned(p, p.kind === 'seat' ? 3 : 0.5))),
+      ...plan.places.map(p =>
+        p.out ? Object.assign(hull(p.out), { way: true }) : turned(p, p.kind === 'seat' ? 3 : 0.5),
+      ),
       ...fill.snugs.map(p => turned(p)),
       // nobody builds over the tree, the well or the shrine
       ...fill.gaps.filter(g => ['tree', 'well', 'shrine', 'landing', 'trough', 'stall', 'booth', 'pub', 'charcoal', 'barrels'].includes(g.kind)).map(g => turned(g)), // prettier-ignore
@@ -371,7 +373,7 @@ export class Fabric {
       l.sort((a, b) => abs(a - door) - abs(b - door));
       if (l.every(u => ((h.door = u), this.#bars(t)))) h.door = door;
     });
-    this.#pack(of ? 1500 : 9000, 70);
+    this.#pack(of ? 1500 : 6000, 70);
     this.most = of ? s.most + Object.keys(at).length : this.dwellings();
     s.most = this.most;
     this.log.length = said;
@@ -858,7 +860,7 @@ export class Fabric {
   }
   // Between the houses nothing stays empty. Somebody looks at so many spots, and where there is room puts up something of wood that fits, whatever shape that has:
   // with a door of its own where it lies on a way, otherwise as one more room of the house it leans on. old: from how many years back.
-  #pack(tries, old = 0) {
+  #pack(tries, old = 0, all = false) {
     const { s, site } = this,
       { fill, plan } = site,
       r = () => this.#r('gaps');
@@ -875,7 +877,7 @@ export class Fabric {
     }
     const near = (x, z, q) => this.#round(x, z, q);
     for (tries = floor(tries) + (r() < tries % 1); tries > 0; tries--) {
-      const at = this.spots[floor(r() * this.spots.length)],
+      const at = this.spots[all ? (tries * 7919) % this.spots.length : floor(r() * this.spots.length)],
         x = at[0] + 1.5 * (r() - 0.5),
         z = at[1] + 1.5 * (r() - 0.5),
         wide = 4.5 + 6.5 * r(),
@@ -888,7 +890,11 @@ export class Fabric {
         const e = hypot(p.mid[0] - x, p.mid[1] - z) - p.R;
         if (e < d) ((d = e), (by = p));
       }
-      const o = odd([x, z], by ? atan2(by.fx, by.fz) : u * 3, near, { wide, least: 5, thin: 1.75 });
+      const o = odd([x, z], by ? atan2(by.fx, by.fz) : u * 3, near, {
+        wide: all ? wide + 2 : wide,
+        least: all ? 24 : 5,
+        thin: all ? 4 : 1.75,
+      });
       if (o) this.#wedge(o, u, short(s.year - old * v));
     }
   }
@@ -906,15 +912,11 @@ export class Fabric {
   // The house a piece of ground leans on most, or null: of those that are lived in, and never one that is itself only a room of another.
   #host(o, but) {
     const by = new Map();
-    for (const { long: l, on } of bounds(o, (x, z) => this.#on(x, z)))
-      if (
-        on?.id &&
-        on !== but &&
-        ['house', 'back', 'court'].includes(on.kind) &&
-        on.state === 'stands' &&
-        !on.up
-      )
-        by.set(on, (by.get(on) ?? 0) + l);
+    for (const b of bounds(o, (x, z) => this.#on(x, z))) {
+      // behind a room of somebody's house is one more room of the same house
+      const on = b.on?.kind === 'wing' ? this.s.houses.find(h => h.id === b.on.on) : b.on;
+      if (on?.id && on !== but && ['house', 'back', 'court', 'work'].includes(on.kind) && on.state === 'stands' && !on.up) by.set(on, (by.get(on) ?? 0) + b.long); // prettier-ignore
+    }
     let best = null;
     for (const [h, l] of by) if (l > 1.2 && l > (by.get(best) ?? 0)) best = h;
     return best;
@@ -923,12 +925,24 @@ export class Fabric {
   #edge([x, z]) {
     return min(...this.wall.map(({ p, q }) => beside([p, q], x, z)[0]));
   }
+  #facing(l, m) {
+    const w = this.#way(...m),
+      n = Math.ceil(w.d / 0.4);
+    if (w.d > 22) return null;
+    for (let i = 0; i < n; i++)
+      if (this.#taken(m[0] + ((w.x - m[0]) * i) / n, m[1] + ((w.z - m[1]) * i) / n)) return null;
+    const by = b => (b.nx * (w.x - m[0]) + b.nz * (w.z - m[1])) / w.d;
+    return l.filter(b => by(b) > 0.3).reduce((a, b) => (a && by(a) >= by(b) ? a : b), null);
+  }
   #wedge(o, u, since) {
     o = snap(o);
     if (area(o) < 5 || narrow(o) < 1.7) return null;
-    const ways = bounds(o, (x, z) => this.#on(x, z)).filter(b => b.on === 'way' && b.long > 1.5),
-      front = ways.reduce((a, b) => (a && a.long >= b.long ? a : b), null),
-      host = front ? null : this.#host(o);
+    const all = bounds(o, (x, z) => this.#on(x, z)).filter(b => b.long > 1.5),
+      ways = all.filter(b => b.on === 'way');
+    let front = ways.reduce((a, b) => (a && a.long >= b.long ? a : b), null);
+    const host = front ? null : this.#host(o);
+    // out in the open, as on the bank of a river: with its face to the nearest way, and a path of its own as far as that
+    if (!front && !host) front = this.#facing(all.filter(b => !b.on), middle(o)); // prettier-ignore
     if (!front && !host) return null;
     const m = middle(o),
       to = front ?? { nx: host.fx, nz: host.fz },
@@ -1363,6 +1377,8 @@ export class Fabric {
       this.#tick(1);
       each?.(this.s.year);
     }
+    // by now somebody has looked at every place where a house has room: what is left are corners for a bench or a wood pile, and what stands empty for long in a full city is only where it burnt lately
+    this.#pack(this.spots.length, 9, true);
     return this;
   }
   // What the lives of those in a house do to it. who: { name, rich 0..1, heads, trade, left } as whoever knows about them says; all may be missing.

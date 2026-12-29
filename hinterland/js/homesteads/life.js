@@ -287,6 +287,21 @@ export class Farms {
     if (h.folk.length) return;
     A.homes = A.homes.filter(q => q !== h);
   }
+  // The grown people of a homestead, and one of them by number, for whoever deals with them from outside (../residents.js).
+  grown(node) {
+    return this.s.at[node]?.homes.flatMap(h => h.folk.filter(p => this.age(p) >= 14).map(p => 'farm:' + p.id)) ?? null; // prettier-ignore
+  }
+  somebody(id) {
+    const { at } = this.s;
+    let o = (this.who ??= new Map()).get(id);
+    if (!o || !at[o.node]?.homes.includes(o.h) || !o.h.folk.includes(o.p)) {
+      this.who.clear();
+      for (const node in at)
+        for (const h of at[node].homes) for (const p of h.folk) this.who.set(p.id, { p, h, node });
+      o = this.who.get(id);
+    }
+    return o ?? null;
+  }
   hands(h) {
     return h.folk.filter(p => this.age(p) > 12 && this.age(p) < 68).length;
   }

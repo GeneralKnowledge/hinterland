@@ -294,7 +294,7 @@ export class StreetLife {
       u = street.s.u,
       way = street.s.way[m.id],
       p = street.s.people[m.id];
-    if (!way || !p) {
+    if (!way || !p || city.g.errands?.kinds?.needs?.stands(`${city.name}:${FIRST + m.id}`)) {
       o.hid = true;
       o.go = 0;
       o.x = C.x;

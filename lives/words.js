@@ -34,6 +34,7 @@ const got = w => DONE[w] ?? good(w) ?? 'something',
       : ['S', ` brought ${good(e.what)} back to `, 'O'],
   cake = e => (e.more?.cake ? `, with ${good(e.more.cake)}` : '');
 export const WORDS = {
+  wentoff: e => ['S', { wild: ' went away to live in the wild', shame: ' packed in the night and went, for shame', afraid: ' moved away, out of fear' }[e.what] ?? ' went away for good'], // prettier-ignore
   undone: e => ['O', ` ${UNDONE[e.what] ?? UNDONE.wept}`],
   sat: () => ['S', ' sat with ', 'O', ' for an evening, and did not say much'],
   managed: e => ['S', ` said that ${NEED[e.what]} could wait, and that no help was needed`],

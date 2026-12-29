@@ -595,6 +595,35 @@ export class Village {
       t = L.temper(p);
     return { id: p, name: b.get(p).name, kin, bold: t.bold, honest: t.dutiful, because: w ?? null, why };
   }
+  // The grown people of one of the two places, by the map's name for it, and what the map may know of them and do (residents.js).
+  residents(node) {
+    const at = { ['wood:' + TOWN]: 'town', ['wood:' + FARM]: 'village' }[node];
+    if (!at) return null;
+    this.#catch();
+    const { L, b } = this;
+    return L.grown().filter(p => b.place(p) === L.at[at] && L.age(p) > 15 && p !== L.rest.you);
+  }
+  resident(id) {
+    if (!this.#is(id) || !this.L.home(id)) return null;
+    const { L, b } = this,
+      h = L.home(id),
+      node = { [L.at.town]: 'wood:' + TOWN, [L.at.village]: 'wood:' + FARM }[b.place(id)];
+    return node ? { name: b.get(id).name, node, house: h, coin: L.has(h, 'coin'), bread: L.lasts(h), care: L.temper(id).kind, post: L.job(id)?.what ?? null } : null; // prettier-ignore
+  }
+  // Coin or bread into the house of somebody, or out of it.
+  into(id, what, n) {
+    const { L } = this,
+      h = this.#is(id) && L.home(id);
+    if (!h) return;
+    n = Math.round(n);
+    if (n > 0) L.brings(h, what, n);
+    else if (n < 0 && L.has(h, what)) L.leaves(h, what, Math.min(-n, L.has(h, what)));
+  }
+  goes(id, why) {
+    if (why === 'dead') return this.back(id, { by: 'you', dead: true });
+    if (this.#is(id)) this.L.goesOff(id, ['wild', 'shame', 'afraid'].includes(why) ? why : null);
+    this.done = -1;
+  }
   // How it went for them. by: 'you' where it was the traveller's doing.
   back(id, { kind = 'back', n = null, what = null, by = null, dead = false } = {}) {
     if (!this.#is(id)) return;

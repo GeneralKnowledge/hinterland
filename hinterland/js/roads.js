@@ -12,6 +12,7 @@ import { setting as vale, homes as villages } from 'valley/js/folk.js';
 import { sample, out, water, home } from './map.js';
 import { settle, sites, dens } from './steading.js';
 import { loneNear } from './lone.js';
+import { lead } from './lead.js';
 import { settle as lodge } from './crossings.js';
 
 const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
@@ -394,6 +395,7 @@ function draw() {
     nodes,
     roads: kept,
     lairs,
+    lead,
     solid: [
       [LAKE.x, LAKE.z, LAKE.r + 20],
       ...meresNear(0, 3000, 6000).map(m => [m.x, m.z, m.r + 14]),

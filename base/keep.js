@@ -6,15 +6,18 @@ export const WORDS = {
   wrong: 'Something is wrong with this game, so it is not being kept. What was kept before is still there.',
   unread:
     'The game that was kept here could not be read. It has been put aside, not deleted, and a new one begins.',
+  older:
+    'The game that was kept here belongs to an older land than this one. It has been put aside, not deleted, and a new one begins.',
   newer:
     'The game that was kept here comes from a newer version of this page. It has been put aside, not deleted, and a new one begins.',
 };
 
 export class Keep {
   // version: how the game writes itself down now. steps: steps[n] makes a state of version n into one of version n + 1; a state without a number is 0.
+  // since: the oldest version that is still brought up; what is older is put aside.
   // sound: is this a state one could go on with? Asked of what is read and of what is about to be written. store: anything like localStorage.
-  constructor({ id, version = 0, steps = [], sound = () => true, store }) {
-    Object.assign(this, { id, version, steps, sound });
+  constructor({ id, version = 0, steps = [], since = 0, sound = () => true, store }) {
+    Object.assign(this, { id, version, steps, since, sound });
     try {
       this.store = store ?? localStorage;
     } catch {
@@ -35,6 +38,7 @@ export class Keep {
       let s = JSON.parse(text);
       const from = s.version ?? 0;
       if (from > this.version) return this.aside('newer');
+      if (from < this.since) return this.aside('older');
       for (let v = from; v < this.version; v++) s = this.steps[v]?.(s) ?? s;
       s.version = this.version;
       return this.sound(s) ? s : this.aside();

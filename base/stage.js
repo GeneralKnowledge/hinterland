@@ -5,7 +5,7 @@ import { Clip, LEVELS, WALK, S0 } from './ground.js';
 import { Sky, makeStars } from './sky.js';
 import { paintSurfaces } from './surfaces.js';
 import { hash, smooth } from './random.js';
-import { Mason } from './blocks.js';
+import { Mason, given, GIVEN } from './blocks.js';
 import { Meteors } from './storms.js';
 import { Frame, TOUCH } from './frame.js';
 import { light as roomLight } from './roomlight.js';
@@ -111,6 +111,7 @@ export class Stage extends Frame {
       powerPreference: 'high-performance',
     }));
     r.autoClear = false;
+    canvas.addEventListener('webglcontextrestored', () => GIVEN.any && location.reload());
     r.debug.checkShaderErrors = window.BASE_TEST === true; // asking makes the browser wait for each program in turn
     this.cam = new THREE.PerspectiveCamera(62, 1, 0.22, 26000);
     this.cam.rotation.order = 'YXZ';
@@ -285,6 +286,7 @@ export class Stage extends Frame {
         return q;
       }),
       p = Object.assign(Object.create(this), {
+        root: this.root ?? this,
         scene: g[0],
         solid: g[1],
         shade: g[2],
@@ -380,7 +382,7 @@ export class Stage extends Frame {
     for (const c of this.casc) c.dirty = true;
   }
   mesh(mason, at, rooms) {
-    const m = new THREE.Mesh(mason.geometry(), rooms?.length ? this.stoneMat(rooms) : this.stone);
+    const m = new THREE.Mesh(given(mason.geometry()), rooms?.length ? this.stoneMat(rooms) : this.stone);
     m.renderOrder = 1;
     return this.put(m, at);
   }

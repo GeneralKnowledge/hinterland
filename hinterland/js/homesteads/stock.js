@@ -2,10 +2,9 @@
 // to its heap, hay and water for the cattle, a look at the bees. days.js asks morning() and evening() once a day and idle() of the old; they are written
 // like the days there. The pastures belong to all of a hamlet, so the houses take turns, a day each. Where everything stands is spots.js, and which of it
 // a family has is farmyard.js. The cattle keep their own hours in the pasture (they lie by its shed at night), and nobody has to drive them.
-import { PEN, inside, turn } from '../steading.js';
 import { kinds } from '../pens.js';
-import { cellAt } from './bounds.js';
 import { has } from './farmyard.js';
+import { PEN, inside } from '../steading.js';
 import { milk } from './dairy.js';
 import { way } from './spots.js';
 
@@ -48,25 +47,18 @@ export function* milking(P, s) {
     [ax, az] = [-Math.sin(yaw), -Math.cos(yaw)],
     turned = yaw - Math.PI / 2,
     [bx, bz] = [-Math.sin(turned), -Math.cos(turned)];
+  const behind = inside(o, o.plots[h.i], s.at[0], s.at[1])[1] > PEN.z + PEN.d / 2,
+    come = behind ? [...way(o, s.at, home.back), home.into[0]] : way(o, s.at, home.into[0]);
   for (const [n, kind] of l.entries()) {
     const Y = YIELDS[kind];
     const beast = { key: `farm ${o.id}/${h.i}`, kind, n, x: x + ax * Y.off + bx * Y.on, z: z + az * Y.off + bz * Y.on, yaw: turned }; // prettier-ignore
     // the next one has to be fetched
     if (n) P.to(s, home.milk, 0.004, { act: 'idle-subtle', carry: 'pail', l: [s.at, s.at], beast });
-    // the fence is open on one side only: from behind the house they come round the corner of the pen
-    const [u, v] = inside(o, o.plots[h.i], ...s.at),
-      round = cellAt(o, ...s.at)?.i === h.i && u > PEN.x - PEN.w / 2 && v > PEN.z ? [turn(o.plots[h.i], PEN.x - PEN.w / 2 - 0.7, PEN.z + PEN.d / 2 + 0.7)] : []; // prettier-ignore
     P.to(s, home.milk, Y.long, {
       act: Y.act,
       seat: 'stool',
       carry: n ? undefined : 'pail',
-      l: n
-        ? [s.at, s.at]
-        : [
-            ...(round.length ? [s.at, ...round, home.into[0]] : way(o, s.at, home.into[0])),
-            home.into[1],
-            [x, z],
-          ],
+      l: n ? [s.at, s.at] : [...come, home.into[1], [x, z]],
       beast,
     });
     yield;

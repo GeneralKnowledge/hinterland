@@ -172,6 +172,7 @@ export function spots(o) {
         wash: [...turn(p, p.w / 2 - 0.6, -p.d / 2 - 1.3), p.yaw + Math.PI],
         pen: [...turn(p, PEN.x - PEN.w / 2 - 0.7, PEN.z), p.yaw - Math.PI / 2],
         milk: [...turn(p, PEN.x - 0.4, PEN.z - 1.15), p.yaw - Math.PI / 2],
+        back: turn(p, PEN.x - PEN.w / 2 - 0.7, PEN.z + PEN.d / 2 + 0.4), // the corner that who comes from behind the pen goes round
         into: [-0.7, 0.6].map(e => turn(p, PEN.x - PEN.w / 2 + e, PEN.z - PEN.d / 2 + 0.93)),
         barn: front(y.barn, BARN.d / 2 + 0.9),
         shed: front(y.shed, SHED.d / 2 + 0.8),

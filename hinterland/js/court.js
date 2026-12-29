@@ -4,6 +4,7 @@
 import { hash } from 'base/random.js';
 import { Leaf } from 'base/leaf.js';
 import { POSTS } from 'base/court.js';
+import { DYES } from 'base/looks.js';
 import { YEAR } from 'base/world.js';
 import { wind } from './asking.js';
 import { court } from './greats.js';
@@ -59,6 +60,7 @@ export class Hall {
   update(folk) {
     const { court } = this;
     if (!court) return;
+    this.#dress(folk);
     for (const role in BY) {
       const m = folk[BY[role].i],
         p = this.here(role);
@@ -81,6 +83,23 @@ export class Hall {
     }
     const r = folk[999];
     if (r) Object.assign(r.p, { rank: 1, trade: 'leader' });
+  }
+
+  // What is worn at this court, and how far that has got in the streets (base/fashion.js): looked at once a day, or when somebody else has the seat.
+  #dress(folk) {
+    const { court, city } = this,
+      { fashion: F, ruler: R } = court,
+      W = (city.world.style ??= { set: {}, own: [990, 991, 992, 993].map(i => folk[i]?.p.id) }),
+      l = [[999, R], [998, court.holder('guard')], ...Object.keys(BY).map(r => [BY[r].i, this.here(r)])], // prettier-ignore
+      now = `${F.day}:${l.map(([, p]) => p?.id).join()}`;
+    W.mode = F.mode;
+    if (this.now === now) return;
+    this.now = now;
+    for (const [i, p] of l) {
+      const id = folk[i]?.p.id,
+        set = p && !p.you ? F.set(p) : undefined;
+      if (JSON.stringify(set) !== JSON.stringify(W.set[id])) W.set[id] = set; // the same object while nothing has changed
+    }
   }
 
   // ---------------------------------------------------------------- what is said
@@ -126,6 +145,7 @@ export class Hall {
         l.push(`${p.name} has had the roof done, in slate. Being ${POSTS[k].title} must be a fine thing.`);
       if (k !== 'guard' && p && court.ruler && p !== q && p.house === court.ruler.house) l.push(`${p.name} is ${POSTS[k].title} now. A cousin, or something like it. They looked everywhere, and there one was.`); // prettier-ignore
     }
+    this.#seen(l);
     const reign = c.reigns.at(-1);
     if (reign?.paid && this.city.now - reign.from < 40) l.push(`${reign.maker ?? 'Somebody'} put ${reign.name} up there. It was not done for love.`); // prettier-ignore
     if (!S.ruler) {
@@ -133,6 +153,31 @@ export class Hall {
       if (o) l.push(`They are up there now, deciding. ${court.age(o) < 15 ? `${o.name} is ${Math.floor(court.age(o))}. Whoever likes that likes it for a reason.` : `${o.name} thinks it is ${o.name}.`}`); // prettier-ignore
     }
     return l.length ? this.#line({ name: m.p.name + m.i }, l, n) : null;
+  }
+
+  // What they have on, up there, and who does not.
+  #seen(l) {
+    const { court } = this,
+      { fashion: F, ruler: R } = court,
+      { s } = F;
+    if (!R) return;
+    const { beard, hue } = s.law;
+    if (beard)
+      l.push(
+        {
+          shaven: `I had that beard for eleven years. ${R.name} has had the city for less than that.`,
+          'guard bearded': 'You can tell the new guards. It itches, and they are not allowed to scratch.',
+          'guard only': `If it has a beard, it stands beside ${R.name}. If it does not, you can talk to it.`,
+        }[beard.kind],
+      );
+    if (beard?.known) l.push(`${beard.known} was told about the beard. ${beard.known} said yes, and went home, and nothing happened.`); // prettier-ignore
+    if (hue) l.push(`My good coat is ${DYES[hue.what][0]}. It was my good coat.`);
+    if (F.crown !== null) l.push(`${s.crown.by} had that crown made. ${s.pomp > 0.6 ? 'I counted the stones, until the guard asked what I was counting.' : 'Close by it is smaller.'}`); // prettier-ignore
+    if (s.pomp > 0.6) l.push(court.N.hunger > 0.3 ? 'I looked at the hem, when they went by. That hem is a winter of bread.' : 'They went by all in one colour, like a row of beans.'); // prettier-ignore
+    const b = F.borrowed.find(b => b.what !== 'metal');
+    if (b) l.push(b.what === 'form' ? `${b.p.name} has the same beard as ${b.from} now. Shorter, to be polite.` : `${b.p.name} used to dress quite differently. That was before ${b.from}.`); // prettier-ignore
+    const W = s.of[R.id];
+    if (W?.turn?.why === 'against') l.push(`${W.turn.from} would never have gone about like that. I think that is why ${R.name} does.`); // prettier-ignore
   }
 
   // ---------------------------------------------------------------- a word with one of them

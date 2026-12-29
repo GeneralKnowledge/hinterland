@@ -54,6 +54,7 @@ test('every kind of work with something in the hands is done differently by ever
   const same = [];
   for (const [name, U] of Object.entries(USES)) {
     if (!U.things.length || U.things.every(q => q.hang || q.stands || q.fixed)) continue;
+    if (U.things.some(q => q.fixed && q.when)) continue; // what they let go of stays just where it was let go of
     const hands = [3, 4, 5, 6].map(id => {
       const w = new Worker(id),
         list = [];

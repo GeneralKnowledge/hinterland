@@ -24,6 +24,7 @@ import { draw, hash } from 'base/random.js';
 import { blood, hungry } from 'base/stature.js';
 import { Memory } from 'base/memory.js';
 import { dwells, marked, past, razed } from 'base/dwelt.js';
+import { atWork } from 'base/trades.js';
 import { Apprentices } from './apprentices.js';
 import { Thefts } from './thefts.js';
 import { Guild } from './guild.js';
@@ -946,7 +947,7 @@ export class Street {
       }
       if (h.trade in CRAFTS && h.stuff > 0 && h.folk.find(i => !s.busy[i]) === i) {
         s.busy[p.id] = 1;
-        this.#go(p, u, this.front(h, 1.1, -2.2), h.trade === 'cobbler' || h.trade === 'cooper' ? 'hammering' : 'fixing-kneeling', { yaw: this.face(h), gear: h.trade === 'cooper' ? 'tool' : undefined }); // prettier-ignore
+        this.#go(p, u, this.front(h, 1.1, -2.2), atWork(h.trade, hash(p.id, s.d, 6031)), { yaw: this.face(h) }); // prettier-ignore
         this.#in(p, 0.6 + 0.08 * r());
         continue;
       }
@@ -990,10 +991,18 @@ export class Street {
     // beside a door in a yard there is room for one, and the other works indoors
     if (h.trade in CRAFTS && h.stuff > 0 && !this.off(this.home[h.home])) {
       const well = this.lives.knows(this.mind(p.id))[h.trade] > 0.4;
-      u = this.#go(p, u, this.front(h, 1.3, -3.5), well ? 'fixing-kneeling' : 'sit-ground-idle', { yaw });
+      u = this.#go(
+        p,
+        u,
+        this.front(h, 1.3, -3.5),
+        well ? atWork(h.trade, hash(p.id, s.d, 6031)) : 'sit-ground-idle',
+        { yaw },
+      );
       // an hour at noon belongs to nobody
       if (this.age(p) < 16) u = this.#go(p, 0.44 + 0.03 * r(), this.on(1.5 * (r() - 0.5), this.home[h.home].s + 24 * (r() - 0.5)), 'idle-subtle', { slow: 1.8, yaw: 'any' }); // prettier-ignore
-      this.#go(p, Math.max(u, 0.49), this.front(h, 1.3, -3.5), 'fixing-kneeling', { yaw });
+      this.#go(p, Math.max(u, 0.49), this.front(h, 1.3, -3.5), atWork(h.trade, hash(p.id, s.d, 6031)), {
+        yaw,
+      });
     }
     this.#in(p, 0.67 + 0.07 * r());
   }
@@ -1504,7 +1513,14 @@ export class Street {
     else if (h.home === null) this.set.purse?.put(Math.max(0, h.coin));
     else {
       (s.sealed ??= []).push({ i: h.home, trade: h.trade, coin: Math.max(0, h.coin), stuff: h.stuff, name, why, until: s.d + (h.trade === 'baker' ? 1 : SEALED) }); // prettier-ignore
-      this.tell('sealed', { by: s.watch?.[0] ?? null, place: h.home, name, what: h.trade, w: 2, why: why ? [why] : [] });
+      this.tell('sealed', {
+        by: s.watch?.[0] ?? null,
+        place: h.home,
+        name,
+        what: h.trade,
+        w: 2,
+        why: why ? [why] : [],
+      });
     }
     if (h.trade === 'baker' && this.houses.some(q => q !== h)) s.oven = h.home;
     delete s.houses[h.id];

@@ -4,6 +4,7 @@ import { GEAR, WEAR } from 'base/crowd.js';
 import { smooth, lerp, hash } from 'base/random.js';
 import { wet } from 'base/climate.js';
 import { AtHome } from 'base/athome.js';
+import { carrying } from 'base/trades.js';
 import { beside } from 'base/townplan.js';
 import { halfOf } from 'base/townfill.js';
 import { within } from '../cities.js';
@@ -110,7 +111,7 @@ export class StreetLife {
           : !R || (t.day - R.since < 1.5 && R.since > 1)
             ? 'mourning'
             : t?.quiet(city.name) >= 0.6
-              ? { illness: 'sickness', mourning: 'graves' }[t.s.nodes[city.name].hush.why] ?? null
+              ? ({ illness: 'sickness', mourning: 'graves' }[t.s.nodes[city.name].hush.why] ?? null)
               : null;
       },
     };
@@ -400,8 +401,8 @@ export class StreetLife {
     o.load = id ? street.s.orders.find(o => o.id === id)?.what : led ? null : haul?.what;
     m.p.kit = more?.light ? BARE : undefined;
     if (o.load === 'wood') o.act = 'armful';
-    else if (['casks', 'iron', 'hay'].includes(o.load)) o.gear = GEAR.pack;
-    else if (o.load) o.act = 'sack';
+    else if (o.load)
+      o.act = go || carrying(o.load) !== 'rolls' ? carrying(o.load) : 'interact'; // what they roll stands beside them
     else if (street.s.trays[m.id]) o.act = 'tray';
     else if (more?.light) o.act = 'lantern';
     else if (go && (more?.barrow || more?.night)) o.act = 'barrow';

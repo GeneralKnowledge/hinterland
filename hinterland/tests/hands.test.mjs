@@ -25,7 +25,7 @@ test('the hands stay within 2 cm of the handles, all the way round', () => {
   for (const [name, U] of Object.entries(USES)) {
     if (name === 'pull') continue; // the cart says where it is
     const w = new Worker(3),
-      down = U.seat ? 0.4 : U.clip === 'sit-ground-idle' ? 0.75 : 0,
+      down = U.seat ? 0.4 : U.clip === 'sit-ground-idle' ? 0.75 : U.clip === 'fixing-kneeling' ? 0.4 : 0,
       hinge = [0, 1.0 - down, 0],
       S = [-1, 1].map(s => [s * 0.185, 1.42 - down, 0]);
     for (let t = 0; t < (U.long ?? 1) * 1.1; t += 1 / 30) {

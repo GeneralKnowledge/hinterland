@@ -29,6 +29,7 @@ import { Funerals, FARS, GUESTS } from './funerals.js';
 import { Places } from './places.js';
 import { Clubs } from './clubs.js';
 import { KEEPER } from 'base/pigeons.js';
+import { atWork } from 'base/trades.js';
 import { Keeper } from './pigeons.js';
 import { Hall, COURT } from './court.js';
 import { Garrison } from './garrison.js';
@@ -379,6 +380,8 @@ const working = city => {
 const at = (x, z, act, o = {}) => ({ x, z, act, yaw: undefined, gear: GEAR.none, ...o });
 // Somebody at a place of the plan: u, v in its own frame, looking away from it unless told otherwise.
 const by = (site, p, u, v, act, o = {}) => at(...site.from(p, u, v), act, { yaw: p.yaw + PI, ...o });
+// who works before a door
+const MAKERS = ['carpenter', 'cooper', 'weaver', 'potter', 'mason', 'cobbler', 'fletcher', 'smith', 'butcher', 'spinner', 'cook', 'mercer'];
 const STANDS = ['idle-a', 'idle-subtle', 'idle-foldarms', 'idle-listening'];
 // Where somebody is during one stretch of the day.
 function spot(m, k, city, from) {
@@ -448,9 +451,9 @@ function spot(m, k, city, from) {
   }
   if (job === 'maker') {
     if (h(4) < 0.25) return city.crowd(h);
-    const hammers = q(13) < 0.55,
+    const trade = MAKERS[floor(q(13) * MAKERS.length)],
       [x, z] = (home.bench ??= city.beside(...(home.by ?? home.via?.[0] ?? site.from(home, 1.6, 0.2)), home));
-    return at(x, z, hammers ? 'hammering' : 'fixing-kneeling', { gear: hammers ? GEAR.tool : GEAR.none, yaw: h(6) * TAU, via: home.by ? home.via : undefined }); // prettier-ignore
+    return at(x, z, atWork(trade, h(8)), { gear: GEAR.none, yaw: h(6) * TAU, via: home.by ? home.via : undefined }); // prettier-ignore
   }
   if (job === 'faithful') {
     const p = city.holy[i % city.holy.length];
@@ -1328,6 +1331,7 @@ export class City extends Part {
             unarmed: o.unarmed,
             ranks: o.ranks,
             doing: 'city',
+            sells: m.job === 'trader' || m.p.trade === 'hawker',
           },
           !busy && d > 48,
         ]);

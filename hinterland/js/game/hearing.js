@@ -126,7 +126,7 @@ export function hearing(g) {
     clock += dt;
     for (const o of crowd.list) {
       if (o.d > 75) continue;
-      const kind = o.act === 'hammering' ? 'hammer' : /^chop/.test(o.act ?? '') ? 'chop' : null;
+      const kind = /^(hammer|smith|carves|shoes|hoop)/.test(o.act ?? '') ? 'hammer' : /^(chop-|hews)/.test(o.act ?? '') ? 'chop' : null;
       if (!kind || o.dead) continue;
       const own = hash(String(o.id).length, o.p?.born ?? 0, 78),
         beat = (kind === 'hammer' ? 0.85 : 2.1) * (0.9 + 0.3 * own);

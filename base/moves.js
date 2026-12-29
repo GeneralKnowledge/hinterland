@@ -16,7 +16,7 @@ import { tugs } from './tugs.js';
 import { Own, Spell, spellOf, piece, has } from './takes.js';
 import { Vary, bears, sprawl, turnOver } from './vary.js';
 import { dials, hold, hops, frail, lacks } from './frail.js';
-import { drags, carries, grip } from './heaves.js';
+import { drags, carries, grip, ducks } from './heaves.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {
@@ -937,6 +937,7 @@ const HOLDS = [
   ['curls', curls],
   ['sits', sits],
   ['leans', leans],
+  ['ducks', ducks],
   ['drags', drags],
   ['lifts', drags],
   ['bears', carries],
@@ -1079,7 +1080,7 @@ export class Mover {
   }
   // p may also say: blow { name, lands }, a new one each time they strike; act once { name, rate, from, to, stay }; jolt { part, side, dx, dz, force }, a blow
   // they have felt; blow { swing, lands }: one of swing.js; caught { back }, their own blow has met something, and with back it was turned aside; ward { shield, both, side, high }, what they hold up;
-  // kneel, lame. drags, lifts, bears: heaves.js. See brawl.js. braced { high, far, give, at }, hurt { face, asks, at }, crawls { legs, limp, at }, curls { head, limp }, sits {}: the poses
+  // kneel, lame. drags, lifts, bears, ducks { deep }: heaves.js. See brawl.js. braced { high, far, give, at }, hurt { face, asks, at }, crawls { legs, limp, at }, curls { head, limp }, sits {}: the poses
   // above; whoever asks also moves them. plays { name, t, ... }: a movement of acts.js; an Actor (acting.js) makes it.
   // mixes { kind, sore, ... }: their own way through key poses, medley.js. cut: 1 their right arm ends at the elbow, -1 the left.
   // highstep: 0 to 1, they lift their feet over something.

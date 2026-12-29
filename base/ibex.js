@@ -5,6 +5,7 @@
 //   const c = new Ibex(stage, uniforms, { h(x, z), date(), year, herds(x, z, r) }, { say(what, b) });
 //   herds gives { id, x, z, males, n, ledges: [{ x, y, z, yaw: looking out }], meadows: [{ x, z }] }; every frame c.update(dt, who, speed).
 // hunt, marks(), struck(), dead, gone(id) and onDead(b) as in drinkers.js. One that is killed on a steep place comes down it.
+import { within } from './paces.js';
 import { Bodies } from './bodies.js';
 import { hash } from './random.js';
 
@@ -200,7 +201,7 @@ export class Ibex {
         b.lie += (lie - b.lie) * k(1.5);
         b.low += (low - b.low) * k(low < b.low ? 5 : 2);
         b.tip += ((spar && b.v < 0.6 ? spar[3] : 0) - b.tip) * k(9);
-        b.v += ((b.lie > 0.3 || abs(off) > 1.2 ? 0 : v) - b.v) * k(v > b.v ? 5 : 6);
+        b.v = within(b, b.v + ((b.lie > 0.3 || abs(off) > 1.2 ? 0 : v) - b.v) * k(v > b.v ? 5 : 6), dt);
         // a leap, and a moment to gather for the next
         let go = b.v,
           hop = 0;
@@ -280,3 +281,4 @@ export class Ibex {
     return who;
   }
 }
+export { COATS };

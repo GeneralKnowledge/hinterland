@@ -3,6 +3,7 @@
 //   g.snow.at(x, z, y)    0..1, how much lies there; g.snow.soft(x, z): 'snow', 'mud' or null
 import { snows, lying, chill } from 'base/snow.js';
 import { Marks } from 'base/marks.js';
+import { Clods } from 'base/clods.js';
 import { smooth } from 'base/random.js';
 import { sample, water, out } from './map.js';
 import { deck } from './bridges.js';
@@ -13,6 +14,7 @@ export class Snow {
   constructor(g) {
     this.g = g;
     this.marks = new Marks(g.stage, (x, z) => this.soft(x, z));
+    g.stage.hooves = new Clods(g.stage, (x, y, z) => this.under(x, y, z));
     this.now = snows(g.date(), g.st.seed);
     this.here = 0;
     this.t = 0;
@@ -28,6 +30,16 @@ export class Snow {
     if (this.at(x, z, y) > 0.3 && rock > -0.3) return rock > 0.45 ? null : 'snow';
     if (rock < -0.05) return 'mud';
     return this.wet > 0.35 && rock > 0.08 && rock < 0.3 ? 'mud' : null;
+  }
+  // What a hoof throws up there.
+  under(x, y, z) {
+    const h = sample(x, z),
+      { rock, hue } = out,
+      wet = water(x, z);
+    if (wet > y + 0.02 && wet - h < 1.5) return { wet };
+    if (this.at(x, z, h) > 0.3) return { bare: 1, col: [0.8, 0.83, 0.9] };
+    if (hue < -0.4) return { bare: 1, col: [0.5, 0.37, 0.22] }; // sand
+    return { bare: smooth(0.02, 0.3, Math.abs(rock)), col: [0.15, 0.1, 0.06] };
   }
   // Before the sky is worked out: what falls, and as what.
   sky(dt) {
@@ -59,6 +71,7 @@ export class Snow {
       now.thaw * smooth(now.line + 460, now.line + 200, eye.y + chill(eye.x, eye.z) + 420) * (1 - air.dry);
     this.wet = U.uTurf.value.z = Math.max(U.uTurf.value.z, 0.75 * drip);
     marks.update(dt * rate, now.falling * g.skies.cold > 0.3 ? 5 : this.here < 0.1 && this.was > 0.1 ? 400 : 0.8 + 3 * air.rain); // prettier-ignore
+    g.stage.hooves.update(dt);
     if (this.t <= 0) this.was = this.here;
     if (inside || (this.t -= dt) > 0) return;
     this.t = EVERY;

@@ -1,0 +1,47 @@
+// Pictures and films of the animals of bodies.js, for looking at after a change to how they are made or how they move:
+//   node base/tools/beasts.mjs [only=deer,deer+1,wolf] [views=side,front,half,face,mug,quarter,back] [pic=360x300] [cols=1] [out=/tmp/beasts]     one sheet; deer+1 is the second head
+//   node base/tools/beasts.mjs only=deer do=walk [look=8] [cols=4] [long=3 from=0 seconds] [side=90] [v=2 metres a second] [slope=0.3] [pool=1] [herd=7 of them, each its own way] [gear=saddle] [film=30, needs ffmpeg]
+//   do is a name from DO in beasts.html or from DOINGS in base/doings.js
+//   node base/tools/beasts.mjs cost=1      how long each takes to make and to move
+import path from 'path';
+import fs from 'fs';
+import { execFileSync } from 'child_process';
+import { serve, browser } from './browser.mjs';
+const o = Object.fromEntries(process.argv.slice(2).map(a => a.split(/=(.*)/s).slice(0, 2))),
+  out = path.resolve(o.out ?? '/tmp/beasts'),
+  [w, h] = (o.pic ?? '360x300').split('x').map(Number),
+  n = k => (o[k] === undefined ? undefined : +o[k]),
+  s = await serve(path.resolve(import.meta.dirname, '../..')),
+  b = await browser(),
+  p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+fs.mkdirSync(out, { recursive: true });
+p.on('pageerror', e => {
+  console.log('FAULT', e.message, e.stack);
+  process.exitCode = 1;
+});
+p.on('console', m => ['error', 'log'].includes(m.type()) && !/Failed to load/.test(m.text()) && console.log(m.text())); // prettier-ignore
+await p.goto(s.url + 'base/tools/beasts.html');
+await Promise.race([
+  p.waitForFunction(() => window.bench, null, { timeout: 60000 }),
+  new Promise((_, no) => p.once('pageerror', no)),
+]);
+const names = await p.evaluate(() => bench.names),
+  only = o.only ? o.only.split(',') : names;
+if (o.cost) console.log(await p.evaluate(l => bench.cost(l), only));
+else if (o.do)
+  for (const kind of only)
+    for (const what of o.do.split(',')) {
+      const how = { w, h, ...Object.fromEntries(['look', 'film', 'long', 'from', 'side', 'size', 'slope', 'pool', 'cols', 'v', 'herd'].map(k => [k, n(k)])), gear: o.gear }, // prettier-ignore
+        jpg = await p.evaluate(([k, d, q]) => bench.show(k, d, q), [kind, what, how]),
+        name = path.join(out, o.name ?? `${kind}-${what}`);
+      if (o.film) execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', o.film, '-i', '-', '-pix_fmt', 'yuv420p', '-crf', '20', name + '.mp4'], { input: Buffer.concat(jpg.map(j => Buffer.from(j, 'base64'))) }); // prettier-ignore
+      else fs.writeFileSync(name + '.jpg', Buffer.from(jpg, 'base64'));
+      console.log(name);
+    }
+else {
+  const jpg = await p.evaluate(([l, v, q]) => bench.sheet(l, v, q), [only, (o.views ?? 'side,front,face,mug').split(','), { w, h, cols: n('cols') ?? 1, pose: JSON.parse(o.pose ?? '{}') }]); // prettier-ignore
+  fs.writeFileSync(path.join(out, (o.name ?? 'sheet') + '.jpg'), Buffer.from(jpg, 'base64'));
+  console.log(path.join(out, (o.name ?? 'sheet') + '.jpg'));
+}
+await b.close();
+s.close();

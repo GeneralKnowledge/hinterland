@@ -931,6 +931,7 @@ export class Homes {
         if (
           hash(part, k, 853) > [0, 0.45, 0.8, 1.1][q.wall] ||
           this.land.road(h.x + x, h.z + z) < 5.5 ||
+          h.open?.(h.x + x, h.z + z) ||
           h.fields.some(f => Math.abs(x - f.x) < f.w + 2.5 && Math.abs(z - f.z) < f.d + 2.5) ||
           (gone && hash(i, 7, 854) < gone)
         )

@@ -82,6 +82,8 @@ export class Sound {
     this.wash = loop('bandpass', 620, 0.35);
     this.spray = loop('highpass', 1900, 0.2);
     this.leaves = loop('bandpass', 2600, 0.5);
+    this.roar = loop('lowpass', 340, 0.3); // the sea: what a wave does when it falls, and when it runs up the sand
+    this.foam = loop('bandpass', 1900, 0.25);
     this.drops = loop('highpass', 2600, 0.1);
     // the hum a dune makes when its face slides: real sand does this
     this.humG = c.createGain();
@@ -161,13 +163,15 @@ export class Sound {
     set(this.humG.gain, 0.1 * s.hum, 0.9);
   }
   // Water and weather, each 0..1: a river near by, a fall, leaves in the wind, rain.
-  outdoors({ river = 0, fall = 0, leaves = 0, rain = 0 }) {
+  outdoors({ river = 0, fall = 0, leaves = 0, rain = 0, roar = 0, foam = 0 }) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime,
       set = (p, v) => p.setTargetAtTime(v, t, 0.5);
     set(this.wash.g, 0.16 * river + 1.1 * fall);
     set(this.wash.f, 700 - 330 * fall);
     set(this.spray.g, 0.018 * river + 0.13 * fall);
+    this.roar.g.setTargetAtTime(0.5 * roar, t, 0.16);
+    this.foam.g.setTargetAtTime(0.07 * foam, t, 0.35);
     set(this.leaves.g, 0.11 * leaves);
     set(this.drops.g, 0.16 * rain);
   }

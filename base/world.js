@@ -212,7 +212,7 @@ export class World {
           c.parents = [a.id, a.partner];
           c.grows = this.#blood(c.id, c.parents);
         }
-      q.houses = Math.ceil(p.people / 4) + 1;
+      q.houses = p.houses ?? Math.ceil(p.people / 4) + 1;
       q.coin = 60;
       const use = this.uses(id);
       for (const g of WORTH) q.stock[g] = use[g] * KEEP[g] * 0.8;

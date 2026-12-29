@@ -11,10 +11,11 @@ export const MEAN = -56, // the height of the sea halfway between high and low w
 export const HAVEN = {
   id: 'saltwick',
   name: 'Saltwick',
-  x: -4884,
+  x: -4894,
   z: 2890,
-  y: 5.8, // how high its middle lies above the sea
+  y: 5.2, // how high its middle lies above the sea
   homes: 36,
+  houses: 33, // stand on the first day
   most: 130, // metres from the middle
   keep: [],
   first: [
@@ -188,8 +189,8 @@ function harbour(x, z, h, rock) {
     else {
       const k = on * smooth(46, q.wide, x - q.x);
       h = lerp(h, q.y, k);
-      if (k > 0.5) rock = lerp(rock, 0.3, k);
-      at.sand *= 1 - k;
+      rock *= 1 - k;
+      at.sand = max(at.sand, k); // trodden and salted: nothing grows between its stones
     }
   }
   for (const m of moles) {
@@ -198,8 +199,8 @@ function harbour(x, z, h, rock) {
     const y = m.y - 0.82 * max(0, d - m.half) + (d > m.half ? 0.34 * noise(x / 1.7, z / 1.7, 2929) : 0);
     if (y > h) {
       h = y;
-      rock = d < m.half ? 0.31 : 0.85;
-      at.sand = d < m.half ? 0 : 0.6;
+      rock = d < m.half ? 0 : 0.85;
+      at.sand = d < m.half ? 1 : 0.6;
     }
   }
   made.h = h;
@@ -246,17 +247,17 @@ export function edges(h) {
         if (p === undefined) {
           p = null;
           if (Math.abs(shore((i + 0.5) * S, (j + 0.5) * S)) < 210)
-            for (let n = 0; n < 14 && !p; n++) {
+            for (let n = 0; n < (kind === 'ledge' ? 40 : 14) && !p; n++) {
               const X = (i + hash(i * 31 + n, j, 2930)) * S,
                 Z = (j + hash(i, j * 31 + n, 2931)) * S,
                 y = h(X, Z),
                 o = y - MEAN;
               if (abs(Z - HAVEN.z) < 260) continue;
-              if (kind === 'ledge' ? o < 1.5 || o > 4.5 || at.cliff < 0.6 : o < -0.9 || o > 0.1 || at.cliff > 0.3) continue; // prettier-ignore
+              if (kind === 'ledge' ? o < 1.1 || o > 6 || at.cliff < 0.5 : o < -0.9 || o > 0.1 || at.cliff > 0.3) continue; // prettier-ignore
               const e = kind === 'ledge' ? 1 : 3;
               let rough = 0;
               for (const [a, b] of [[e, 0], [-e, 0], [0, e], [0, -e]]) rough = max(rough, abs(h(X + a, Z + b) - y)); // prettier-ignore
-              if (rough > (kind === 'ledge' ? 0.45 : 0.3)) continue;
+              if (rough > (kind === 'ledge' ? 0.7 : 0.3)) continue;
               const gx = shore(X + 6, Z) - shore(X - 6, Z),
                 gz = shore(X, Z + 6) - shore(X, Z - 6);
               p = { id: `${kind}:${i},${j}`, x: X, y, z: Z, yaw: Math.atan2(gx, gz), r: e };

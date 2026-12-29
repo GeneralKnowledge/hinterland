@@ -2,6 +2,9 @@
 import { Vector4 } from 'base/vendor/three.module.min.js';
 import { Ocean } from 'base/ocean.js';
 import { smooth } from 'base/random.js';
+import { Harbour } from './harbour/place.js';
+import { Gulls } from './harbour/gulls.js';
+import { Wrack } from './harbour/wrack.js';
 import { drift, shelter, shore, level, mark, sea, MEAN, LAST } from './coast.js';
 
 // What the ground shader asks for (shade.js).
@@ -14,6 +17,9 @@ export class Sea {
     this.ocean.mean = MEAN;
     this.swell = null;
     this.seen = 0;
+    this.harbour = new Harbour(g);
+    this.gulls = new Gulls(g, this.harbour);
+    this.wrack = new Wrack(g);
   }
   // How high the swell runs, in metres: it takes hours to rise in a wind, and a day to go down again.
   #blows() {
@@ -33,9 +39,22 @@ export class Sea {
     ocean.update(dt);
     const near = g.eye.x < LAST + 5000 || g.flight.on;
     ocean.mesh.visible = near && !g.inside();
+    this.harbour.update(dt, near && !g.inside());
+    this.gulls.update(dt * Math.min(rate, 4), { ...g.st, v: Math.hypot(g.body.vx ?? 0, g.body.vz ?? 0) });
+    this.wrack.update(dt);
     if (!near) return;
     const run = 0.35 * this.swell;
     uniforms.uShore.value.set(sea.y, mark(date, 0.035) + run, mark(date, 0.6) + run + 0.12, MEAN);
+  }
+  // What is to be heard of it: every wave by itself close by, and from further off one long murmur. k: how much comes through the walls.
+  heard(k = 1) {
+    const { eye } = this.g,
+      n = this.near(eye.x, eye.z);
+    if (!n || !k) return { roar: 0, foam: 0 };
+    const at = n ** 1.6 * (1 - 0.6 * shelter(eye.x, eye.z)) * k,
+      wave = this.ocean.crash(eye.z),
+      big = 0.35 + 0.45 * this.swell;
+    return { roar: at * big * (0.3 + 0.7 * wave), foam: at * n * (0.25 + 0.75 * this.ocean.crash(eye.z + 40)) * Math.min(1.4, big + 0.3) };
   }
   // How near the shore the ear is: 0 far inland, 1 at the water.
   near(x, z) {

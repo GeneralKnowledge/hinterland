@@ -15,7 +15,7 @@ export const LOOKS = {
   duck: 7,
   sand: 8,
   starling: 9,
-  gull: 10,
+  gull: 13,
 }; // pied: a magpie, with its long tail; heron: legs trailing behind; sand: a sandgrouse
 function body() {
   // a bird a metre across the wings, flying towards -z

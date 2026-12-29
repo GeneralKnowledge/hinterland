@@ -733,6 +733,7 @@ export function shire(i, j) {
       at: [p.x, p.z],
       folk: p.folk,
       people: p.folk ? Math.round(1.6 * p.plots) + Math.floor(3 * r()) + (k === held ? 7 : 0) : 0,
+      ...(p.port && { houses: p.port.houses }),
       soil: s === 'free' ? 0.95 : 0.55 + 0.35 * r(),
       woods: 1,
       herbs: s === 'wood' ? 1 : 0.6,
@@ -903,11 +904,11 @@ export function shire(i, j) {
   const lanes = [];
   for (const p of places) {
     const wet = (x, z) => Math.min(brook(x, z).d, lake ? Math.max(0, Math.hypot(x - lake.x, z - lake.z) - lake.r) : 1e9, tideless(x, z)); // prettier-ignore
-    lanes.push(...township(p, lines, { height: p.port?.height ?? raw, wet }, { most: p.port?.most ?? Math.min(60, wet(p.x, p.z) - 42), small: { w: [4.9, 6.8], d: [4, 5.1], h: [1.9, 2.4] }, ...(p.port && { keep: p.port.keep }) })); // prettier-ignore
+    lanes.push(...township(p, lines, { height: p.port?.height ?? raw, wet }, { most: p.port?.most ?? Math.min(60, wet(p.x, p.z) - 42), small: { w: [4.9, 6.8], d: [4, 5.1], h: p.port?.high ?? [1.9, 2.4] }, ...(p.port && { keep: p.port.keep }) })); // prettier-ignore
     const ways = [...lines, ...lanes].map(l => l.way),
       had = [];
     for (const [k, f] of p.fields.entries())
-      had.push(acre(p, f, k, ways, had, (x, z, big) => wet(x, z) > big + 8) ?? f);
+      had.push(acre(p, f, k, ways, had, (x, z, big) => wet(x, z) > big + (p.port ? 45 : 8), p.port ? 90 : 26) ?? f); // a harbour keeps them behind its houses
   }
   set.roam.spots.push(...lines.flatMap(l => (l.way.length > 4 ? [l.way[l.way.length >> 1]] : [])));
   const COMPASS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'],

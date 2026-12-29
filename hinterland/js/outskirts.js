@@ -693,7 +693,7 @@ export class Outskirts extends Part {
       );
   }
   around(x, z, r) {
-    const l = this.things.around(x, z, r).concat(this.habitats.around(x, z, r), this.homes.around(x, z, r), this.g.wayside?.around(x, z, r) ?? []); // prettier-ignore
+    const l = this.things.around(x, z, r).concat(this.habitats.around(x, z, r), this.homes.around(x, z, r), this.g.wayside?.around(x, z, r) ?? [], this.g.sea?.harbour.around(x, z, r) ?? []); // prettier-ignore
     for (const b of this.boats)
       if (b.at.y > -900 && !(b.own && this.g.life.aboard) && Math.hypot(b.at.x - x, b.at.z - z) < r + 4)
         l.push({ d: { ...b.at, yaw: b.on[0].rotation.y }, solids: this.hull, rooms: [] });
@@ -859,6 +859,7 @@ export class Outskirts extends Part {
         ...(this.g.churchyard?.lit(day) ?? []),
         ...(this.g.feastday?.lit(day) ?? []),
         ...(this.g.wayside?.lit(day) ?? []),
+        ...(this.g.sea?.harbour.lit(day) ?? []),
       ],
       { x: 0.5, y: 0.2 },
     );

@@ -146,6 +146,9 @@ where.more = {
             plots: HAVEN.homes,
             most: HAVEN.most,
             keep: HAVEN.keep,
+            houses: HAVEN.houses,
+            high: [2.3, 4.1], // narrow houses with a floor above: ground by the water is dear
+            open: (x, z) => shore(x, z) < 130, // nobody fences off the quay
             height: x => MEAN + HAVEN.y + 0.06 * (x - HAVEN.x),
             people: { name: `the boat folk of ${HAVEN.name}`, dye: 6, first: HAVEN.first },
           }

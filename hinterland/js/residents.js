@@ -24,6 +24,7 @@ export function residents(g, trade) {
       goes: (id, why) => village.goes(id, why),
       hurt,
     });
+  if (g.countryfolk) R.add('towns', g.countryfolk.residents);
   // Whoever is playing, for those who have lost something and wonder (base/cases.js). They live nowhere in particular.
   R.add('you', {
     at: () => null,

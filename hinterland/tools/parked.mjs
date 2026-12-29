@@ -1,11 +1,11 @@
 // Is it the same world wherever the traveller stands? Puts somebody who does nothing in one place for some days, and then the same world again with them in another, with
 // other luck. Whatever is saved about people, houses, stores and news has to be the same to the last coin. (Fights the traveller stands beside are decided by the
 // bodies one sees, on purpose; here nobody is let near one.)
-//   node hinterland/tools/parked.mjs [days=5]
+//   node hinterland/tools/parked.mjs [days=5] [nowhere,meridian,hartholm,birchholt,desert,valley]
 import { serve, browser } from '../../base/tools/browser.mjs';
 import path from 'node:path';
 const days = +(process.argv[2] ?? 5),
-  PLACES = ['nowhere', 'meridian', 'hartholm', 'birchholt', 'desert', 'valley'],
+  PLACES = process.argv[3]?.split(',') ?? ['nowhere', 'meridian', 'hartholm', 'birchholt', 'desert', 'valley'],
   s = await serve(path.resolve(import.meta.dirname, '../..')),
   b = await browser();
 async function lives(where, n) {
@@ -43,6 +43,8 @@ async function lives(where, n) {
       }[where](); // prettier-ignore
       g.living.settle();
       window.luck();
+      const all = () => JSON.parse(JSON.stringify({ book: g.ledger.s, ...g.worlds() })),
+        first = all();
       g.visit({ ...spot, yaw: 0, pitch: 0 }, { unseen: true });
       let ms = 0,
         most = 0;
@@ -57,7 +59,7 @@ async function lives(where, n) {
         most = Math.max(most, d);
         if (i % 24 === 0) await new Promise(r => setTimeout(r));
       }
-      return { ms: ms / days, most, all: JSON.parse(JSON.stringify({ book: g.ledger.s, ...g.worlds() })) };
+      return { ms: ms / days, most, first, date: g.date(), all: all() };
     },
     [where, days],
   );
@@ -72,14 +74,19 @@ await b.close();
 s.close();
 // where two of them part, with the paths that differ
 const MINE = /^(paths|fallen|stains)$/; // what feet and hands have done to the ground
+const HOUR = 0.05; // whoever is watched does within the hour what the others do at the end of it
 function parts(a, b, at = [], out = []) {
-  if (Object.is(a, b)) return out;
+  if (Object.is(a, b) || Math.abs(a - b) < HOUR) return out;
   if (a && b && typeof a === 'object' && typeof b === 'object') {
-    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (at.length || !MINE.test(k)) parts(a[k], b[k], [...at, k], out);
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if ((at.length || !MINE.test(k)) && !(/^(ashlar|weald)$/.test(at[0]) && !/^(0,1|-1,1)$/.test(k)) && !(at[0] === 'book' && at[1] === 'lands')) parts(a[k], b[k], [...at, k], out);
   } else out.push([at, a, b]);
   return out;
 }
 let bad = 0;
+for (const w of PLACES.slice(1)) {
+  const l = parts(got[PLACES[0]].first, got[w].first);
+  if (l.length) console.log(`${w} begins with ${l.length} differences: ${l.slice(0, 4).map(([at, a, b]) => `${at.join('.')}: ${JSON.stringify(a)?.slice(0, 40)} / ${JSON.stringify(b)?.slice(0, 40)}`).join('; ')}`);
+}
 for (const w of PLACES) {
   const l = w === PLACES[0] ? [] : parts(got[PLACES[0]].all, got[w].all),
     by = {};

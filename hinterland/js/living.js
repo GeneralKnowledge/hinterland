@@ -13,7 +13,10 @@ export function living(g) {
       name: c.name,
       ready: () => !c.street || !!c.street.street && !c.street.before(),
       tend: ms => c.lives(ms),
-      hour: () => c.street?.goes(),
+      hour: () => {
+        void c.places.works; // who sits in its tavern
+        c.street?.goes();
+      },
       day: d => c.goes(d),
     });
   return new Clock(

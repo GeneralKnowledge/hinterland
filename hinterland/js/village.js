@@ -27,6 +27,8 @@ const FIRST = 50000, // their ids in base/world.js begin here, far from any it g
 const JOB = { farmer: 'farmer', merchant: 'merchant', woodcutter: 'woodcutter', fisher: 'gatherer' };
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
+// Two places in that square are nobody's but these people's, from the first day of it.
+export const keeps = world => (world.kept[TOWN] = world.kept[FARM] = true);
 export class Village {
   constructor(g, realms) {
     Object.assign(this, { g, realms });
@@ -211,12 +213,13 @@ export class Village {
   #meet(world) {
     this.world = world;
     this.done = -1;
-    world.kept[TOWN] = world.kept[FARM] = true;
+    keeps(world);
     const mine =
       f =>
       (p, ...a) =>
         p.id >= FIRST && this.L ? f('p' + (p.id - FIRST), ...a) : null;
-    world.talk = ({ p }, n) => mine(id => this.#line(id, n))(p);
+    const others = world.talk; // the other towns of that square (countryfolk.js)
+    world.talk = (o, n) => (o.p.id >= FIRST ? mine(id => this.#line(id, n))(o.p) : others?.(o, n));
     world.abouts = mine((id, day) => this.#abouts(id, day));
     world.onStruck = mine(id => this.b.is(id) && this.L.did('struck', id, { seen: 0.6 }));
     world.onDie = mine((id, of, by) => {

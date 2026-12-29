@@ -10,6 +10,7 @@ import { Prints } from 'base/prints.js';
 import { Scatter } from 'base/scatter.js';
 import { heaven } from 'base/climate.js';
 import { living } from './living.js';
+import { Countryfolk } from './countryfolk.js';
 import { Sound } from 'base/sound.js';
 import { Traveller } from 'base/traveller.js';
 import { Follow } from 'base/follow.js';
@@ -226,6 +227,7 @@ const g = {
 };
 
 // ------------------------------------------------------------------ the parts, in the order they need each other
+join(g, { countryfolk: new Countryfolk(g) }); // the people of the towns, as everybody else knows them
 join(g, country(g));
 join(g, { living: living(g) }); // the one clock of everything that lives
 join(g, { sea: new Sea(g) }); // the tide, the swell and the shore in the west

@@ -33,7 +33,7 @@ import { Steads, stead } from 'weald/js/steads.js';
 import { Things as Litter } from 'weald/js/things.js';
 import { where } from 'base/where.js';
 import { sample, water, deep, linkWays } from './map.js';
-import { Village } from './village.js';
+import { Village, keeps } from './village.js';
 import { Wilds } from './wilds.js';
 import { Caves } from './caves/caves.js';
 import { rough } from './caves/dwellers.js';
@@ -99,6 +99,7 @@ export class Sands extends Part {
       ledger: () => g.ledger,
       name: 'a',
       book: id => g.roads?.trade?.book('sand:' + id),
+      onWorld: (w, key) => key === '0,1' && g.countryfolk.joins(w, 'sand:0,1', this.people),
       home: (p, world, r) => town(p, world, r.folks[p.folk]?.sort ?? 'human'),
       onOpen: e => extra.push(...e.homes),
       onPut(e) {
@@ -173,6 +174,7 @@ export class Sands extends Part {
   }
   update(dt, { day, playing }) {
     this.people.update(dt, day, this.g.st, playing);
+    if (playing) this.g.countryfolk.shy(dt, this.people);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: WIND[0], y: WIND[1] });
   }
   advance() {
@@ -284,6 +286,7 @@ export class Valley extends Part {
   #take(w) {
     this.world = w;
     for (const h of villages) h.world = w;
+    this.g.countryfolk.joins(w, 'vale', this.people);
   }
   // Its people were here long before the others are looked at, so their days are counted from further back.
   get ready() {
@@ -330,6 +333,7 @@ export class Valley extends Part {
     this.caves.update(dt);
     if (this.rooms.now || !this.ready) return;
     this.people.update(dt, day, st, playing);
+    if (playing) this.g.countryfolk.shy(dt, this.people);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);
     this.wild.step(dt * Math.min(rate, 3), v);
@@ -530,6 +534,7 @@ export class Forest extends Part {
       ledger: () => g.ledger,
       name: 'w',
       book: id => g.roads?.trade?.book('wood:' + id),
+      onWorld: (w, key) => key === '-1,1' && keeps(w) && g.countryfolk.joins(w, 'wood:-1,1', this.people),
     });
     this.village = new Village(g, this.realms); // the people of two places in it, who live by themselves
     this.beasts = new Beasts(stage, this.homes, {
@@ -686,6 +691,7 @@ export class Forest extends Part {
         p.low * Math.min(0.62, 0.2 * (mist + dawn * p.low * calm) * (day % YEAR > YEAR / 2 ? 1.25 : 1));
     this.mist.update();
     this.people.update(dt, day, st, playing);
+    if (playing) this.g.countryfolk.shy(dt, this.people);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
     const seen = this.g.hunts?.on?.hunter; // somebody else is hunting: it is them the deer watch
     this.wet.update(dt);

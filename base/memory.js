@@ -8,12 +8,15 @@
 //                     facts: what else whoever tells it would say, as it was: { how deep, how near, names ... }. Only for telling, nothing is reckoned with it.
 //                     What is wrong for one is hurt or loss for the other, so both remember it, each from their side.
 //   spell(id, o)      something that goes on: { thing, way, share, usual, hard, day }; told again it goes on, and until: ends it
+//   struck({ by, to, saw, hurt, dead, place, id })   somebody has hit somebody, and these stood there. All of them remember it, each from where they stood
+//   maimed(id, { what, side, how, by, place, seen })   and lost(id): what somebody has lost for good, [{ what: 'arm' | 'leg' | 'eye' | 'scar', side, how, by, day }]
 //   life(id)          as lived.js wants it; marks(id), wants(id): what has come of it
 //   night(id, o)      one night of somebody: what is about, how cold and hungry they are. Gives what it did to them, or null: { does, turn, about, from } when it was too much
 import { hash } from './random.js';
 import { marks, wants, stirred, strain, breaks } from './lived.js';
 
-const KEEP = 14, // so many moments stay with somebody; of the others they could not say any more when it was
+const NONE = Object.freeze([]),
+  KEEP = 14, // so many moments stay with somebody; of the others they could not say any more when it was
   MOST = 900, // people
   num = id =>
     typeof id === 'number' ? id : [...String(id)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1e6, 7),
@@ -51,7 +54,7 @@ export class Memory {
     const { of } = this.s;
     if (!of[id]) {
       const all = Object.keys(of);
-      if (all.length >= MOST) for (const k of all.sort((a, b) => (of[a].last ?? 0) - (of[b].last ?? 0)).slice(0, MOST / 10)) this.forget(k); // prettier-ignore
+      if (all.length >= MOST) for (const k of all.sort((a, b) => (of[a].last ?? 0) - (of[b].last ?? 0)).slice(0, MOST / 10)) this.#drop(k); // prettier-ignore
       of[id] = { m: [], sp: [] };
     }
     this.known.delete(String(id));
@@ -101,6 +104,10 @@ export class Memory {
   #gone(list) {
     for (const [key] of list) if (!--this.s.ev[key].n) delete this.s.ev[key];
   }
+  // What is written here of somebody, and nowhere else.
+  own(id) {
+    return (this.s.of[id]?.m ?? []).map(m => this.#moment(m));
+  }
   // One moment as the one it belongs to has it.
   #moment([key, own, done]) {
     const { n, by, back, ...e } = this.s.ev[key],
@@ -134,18 +141,52 @@ export class Memory {
     else if (until === undefined || o.from !== undefined) L.sp.push({ id: 'x' + this.s.next++, thing, way, from: o.from ?? day, ...o, ...(until !== undefined && { until }) }); // prettier-ignore
     if (L.sp.length > 5) L.sp.shift();
   }
+  // One blow. Whoever stood there is afraid of the one who gave it, and the more so if that was the end of somebody; a beating is one thing that they saw, not ten.
+  struck({ by, to, name, saw = [], hurt = 0.5, dead = false, place, id, day = this.day() }) {
+    const last = (who, of) => {
+        const m = (this.s.of[who]?.m ?? []).map(m => this.#moment(m)).findLast(m => m.thing === of);
+        return m ? day - m.day : 99;
+      },
+      cap = v => Math.max(0, Math.min(1, v));
+    // to null: the two of them have it from somewhere else, and this is for those who saw
+    if (dead && to !== null) {
+      if (to !== undefined) this.forget(to);
+      this.happened({ day, id, who: [by], thing: name ?? to, did: 'struck', wrong: 0.9, place });
+    } else if ((to ?? null) !== null && last(to, by) > 0.01) this.happened({ day, id, who: [by], to, did: 'struck', living: 1, wrong: cap(0.35 + hurt), hurt: cap(0.3 + hurt), danger: cap(0.3 + 0.8 * hurt), place }); // prettier-ignore
+    const fresh = saw.filter(who => who !== to && who !== by && (dead || last(who, by) > 0.02)).slice(0, 12);
+    if (fresh.length) this.happened({ day, id, who: fresh, thing: by, did: i => ['watched', 'hid', 'ran', 'kept quiet', 'shouted'][Math.floor(5 * hash(num(i), 6, 2071))], living: 1, danger: dead ? 0.75 : cap(0.35 + 0.3 * hurt), common: 0.2, place }); // prettier-ignore
+  }
+  // Something of somebody is gone for good, or stays to be seen. The moment itself may fade; this does not.
+  maimed(id, { what, side = 1, how, by, place, seen, day = this.day() }) {
+    const l = ((this.s.lost ??= {})[id] ??= []),
+      bad = { arm: 0.9, leg: 0.9, eye: 0.8 }[what] ?? 0.35;
+    if (what !== 'scar' && l.some(o => o.what === what && o.side === side)) return l;
+    l.push({ what, side, day: Math.round(day * 100) / 100, ...(how && { how }), ...(by !== undefined && { by }) }); // prettier-ignore
+    // a face has room for so many
+    const scars = l.filter(o => o.what === 'scar');
+    if (scars.length > 4) l.splice(l.indexOf(scars[0]), 1);
+    if (by === undefined || by === id) this.happened({ day, who: [id], thing: how ?? 'the accident', did: 'held', hurt: bad, danger: bad, loss: 0.6 * bad, place, seen }); // prettier-ignore
+    else this.happened({ day, who: [by], to: id, did: 'struck', back: 'stood', living: 1, wrong: 0.6 * bad, hurt: bad, danger: bad, loss: 0.6 * bad, place, seen }); // prettier-ignore
+    return l;
+  }
+  lost(id) {
+    return this.s.lost?.[id] ?? NONE;
+  }
+  // elsewhere: (id) => a life, for those whose book is kept somewhere else, as a village's is.
   life(id) {
-    const L = this.s.of[id] ?? {};
+    const there = this.elsewhere?.(id),
+      L = this.s.of[id] ?? {};
+    if (there) return L.m ? { ...there, moments: [...there.moments, ...this.own(id)] } : there;
     return {
       id: num(id),
       temper: this.temper(id),
-      moments: (L.m ?? []).map(m => this.#moment(m)),
+      moments: this.own(id),
       spells: L.sp ?? [],
     };
   }
   // Asked for often, and it changes slowly: reckoned for two days at a time, always the same two, so that a saved world goes on just as it would have.
   marks(id, day = this.day()) {
-    if (!this.s.of[id]) return [];
+    if (!this.s.of[id]) return this.elsewhere?.(id) ? marks(this.life(id), day) : [];
     const k = String(id),
       pair = Math.floor(day / 2),
       had = this.known.get(k);
@@ -189,6 +230,10 @@ export class Memory {
     return L && L.until > day ? L : null;
   }
   forget(id) {
+    if (this.s.lost) delete this.s.lost[id];
+    this.#drop(id);
+  }
+  #drop(id) {
     this.#gone(this.s.of[id]?.m ?? []);
     delete this.s.of[id];
     this.known.delete(String(id));

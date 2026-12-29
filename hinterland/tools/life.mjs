@@ -285,7 +285,7 @@ async function king() {
         trade.ways[l[0]].way.find(q => Math.hypot(q[0] - f.at.x, q[1] - f.at.z) > 330) ??
         trade.ways[l[0]].way[0];
     game.visit({ x, z, yaw: 0, pitch: 0 });
-    run(420);
+    run(1100); // they were at the gate, and come running
     return game.crowd.list.filter(o => o.party && Math.hypot(o.x - game.st.x, o.z - game.st.z) < 25).length;
   });
   say(out >= 3, `${out} guards go along outside the walls`);

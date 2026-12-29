@@ -316,6 +316,11 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 - Watch at speed: Normal, Fast (4 times) and Faster (10) let the whole world go faster, in steps of a tenth of a second; a telephone that can't keep up goes as fast as
   it can. It falls back to Normal when whoever is followed begins something new, or just before what a scene's `next` says is coming, which is also where Skip ahead
   goes. `next` judges from how things stand (how tired the deer is); nothing is played through beforehand.
+- `js/watch/flow.js` is a film in one breath, for a scene with `flow` instead of beats: the camera glides about a place, rises, crosses the land while the days rush by, and
+  comes down at the next. Nobody acts in it. A place says where, on which day of the year and at what hour, and what is said once it is to be seen; the traveller stands
+  aside meanwhile, for animals are only there round the traveller. `stage.looks` holds the camera, `stage.eyes` how fast it gets used to the light. The buttons fade after four
+  seconds without a touch, for whoever records the screen. `js/watch/nature.js` is the film of the wild things, "A year by the water". To see one place of it: start it and
+  call `game.watch.film.begin(i)`.
 - `js/watch/found.js` holds stories that happened by themselves, each in a world of its own: a seed and a choice of events, no more. `js/watch/tales.js` plays one,
   day by day, in the words of the world's own record; an event that is not there ends it. `tools/seek-stories.mjs` finds them, by living through many worlds
   with nobody in them. After any change to the rules run `node hinterland/tools/seek-stories.mjs check`: other rules make other worlds.

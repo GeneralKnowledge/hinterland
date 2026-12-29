@@ -57,8 +57,10 @@ export class Beecare {
       l = grove.about(n.x, n.z, 60).filter(t => D(t, n) > 3).sort((a, b) => D(a, n) - D(b, n)), // prettier-ignore
       low = p => p && p.y - sample(p.x, p.z) > 1.7 && p.y - sample(p.x, p.z) < 3.4 && water(p.x, p.z) < sample(p.x, p.z); // prettier-ignore
     for (const t of l.slice(0, 7)) {
-      const p = grove.bough?.(t, 1.8, 3.2, () => hash(k, 1715));
-      if (low(p)) return { x: p.x, y: p.y - 0.05, z: p.z };
+      const p = grove.bough?.(t, 1.8, 3.2, () => hash(k, 1715)),
+        w = grove.trunk(t, 2.25);
+      // well out from the trunk, or it would hang inside it
+      if (low(p) && D(p, w) > w.r + 0.4) return { x: p.x, y: p.y - 0.05, z: p.z };
     }
     if (!l.length) return null;
     const w = grove.trunk(l[0], 2.25),

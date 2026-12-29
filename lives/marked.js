@@ -106,10 +106,11 @@ export class Marked {
     if (kind === 'broke') return to !== p && to && L.feel(p, to) > 0.4 ? is(to, { did: 'held', living: true, loss: 0.25, danger: 0.15 }) : null; // prettier-ignore
     return null;
   }
+  // also: (p) => moments of theirs that are written down somewhere else, as a wound is in base/memory.js, with days as they are here.
   // Somebody's life, as base/lived.js has it.
-  life(p) {
+  life(p, all = true) {
     const { L, b } = this,
-      moments = [],
+      moments = [...((all && this.also?.(p)) || [])],
       spells = [],
       home = L.home(p);
     for (const k of L.known(p)) {

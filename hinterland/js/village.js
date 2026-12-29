@@ -178,9 +178,16 @@ export class Village {
     this.done = b.day;
     // whoever asks base/memory.js about one of them is told from their own book
     const all = this.g.roads?.trade?.lives;
-    if (all)
-      all.elsewhere = id =>
-        /^p\d+$/.test(id) && b.w.people.some(o => o.id === id) ? L.marked.life(id) : null;
+    if (all) {
+      L.marked.also = p => all.own(p).filter(m => m.day <= b.day + this.from + 1).map(m => ({ ...m, day: m.day - this.from })); // prettier-ignore
+      all.elsewhere = id => {
+        if (!/^p\d+$/.test(id) || !b.w.people.some(o => o.id === id)) return null;
+        const l = L.marked.life(id, false),
+          moments = l.moments.map(m => ({ ...m, day: m.day + this.from })),
+          spells = l.spells.map(s => ({ ...s, from: s.from + this.from, until: s.until === undefined ? undefined : s.until + this.from })); // prettier-ignore
+        return { ...l, moments, spells };
+      };
+    }
     for (const [place, s] of [
       [TOWN, at.town],
       [FARM, at.village],

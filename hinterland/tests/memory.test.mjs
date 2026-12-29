@@ -72,6 +72,28 @@ test('in the wild it comes from what happened there, is saved with the world, an
   assert.ok(broke > 4 && broke < 120, `${broke} in four worlds`);
 });
 
+test('a blow is remembered by both and by those who stood there, a beating only once; what is lost is lost for good', () => {
+  let day = 5;
+  const M = new Memory({}, () => day),
+    saw = Array.from({ length: 30 }, (_, i) => 'city:' + (i + 2));
+  M.struck({ by: 'you', to: 'city:1', name: 'Ada', saw, hurt: 0.4 });
+  M.struck({ by: 'you', to: 'city:1', name: 'Ada', saw, hurt: 0.4 });
+  assert.equal(M.own('city:1').length, 1);
+  assert.equal(M.own('city:2').length, 1);
+  assert.equal(M.own('city:30').length, 0, 'those at the back saw nothing');
+  assert.ok(M.marks('city:1').find(m => m.about === 'you').fear > 0.3);
+  M.maimed('city:1', { what: 'arm', side: 1, how: 'a sword', by: 'you' });
+  M.maimed('city:1', { what: 'arm', side: 1, how: 'a sword', by: 'you' });
+  assert.equal(M.lost('city:1').length, 1);
+  assert.equal(M.lost('city:2').length, 0);
+  day = 3000;
+  assert.equal(new Memory(copy(M.s), () => day).lost('city:1')[0].what, 'arm');
+  M.struck({ by: 'you', to: 'city:1', name: 'Ada', saw, dead: true });
+  assert.ok(!M.s.of['city:1'] && !M.lost('city:1').length);
+  for (const id of [...saw, 'you']) M.forget(id);
+  assert.deepEqual([M.s.of, M.s.ev], [{}, {}], 'nothing is left that nobody remembers');
+});
+
 // ---- the village
 await import('hinterland/js/lands.js');
 const { shire } = await import('weald/js/shire.js'),

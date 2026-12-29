@@ -134,10 +134,11 @@ export class CityDay {
         }
         return this.#put(o, { x: x0 + (x1 - x0) * u, z: z0 + (z1 - z0) * u, h: h0 + (h1 - h0) * u, yaw }, { go: r.v, act: s.carry }); // prettier-ignore
       }
-      const end = stays(since);
+      // whoever plays runs about, and may be further from home by now than when they came
+      const end = s.live ? min(stays(since), max(since, long - (far(s.live(day), door) * ROUND * 1.2) / HOME - 6)) : stays(since); // prettier-ignore
       if (t >= end && !r.done) {
         r.t0 = end;
-        r.was = this.#left(r, s, start + end / secs);
+        r.was = this.#left(r, s, start + end / secs, smooth(0, 11, end - since));
         r.to = null;
         continue;
       }
@@ -164,10 +165,11 @@ export class CityDay {
     return long;
   }
   // Where a stop is left from.
-  #left(r, s, day) {
+  // f: how far they have joined in with those who play, if not altogether.
+  #left(r, s, day, f = 1) {
     if (!s.live) return s;
     const q = s.live(day);
-    return { x: q.x, z: q.z, act: q.act, back: s.back };
+    return { x: s.x + (q.x - s.x) * f, z: s.z + (q.z - s.z) * f, act: q.act, back: s.back };
   }
   #put(o, p, { go = 0, act = null, hid = false }) {
     const { city } = this;

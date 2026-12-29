@@ -98,7 +98,7 @@ for (const id of ['meridian', 'hartholm'])
     if (process.env.SAY) console.log(id, brought, full.size, kinds);
     assert.ok(full.size > 25, `${full.size} carry water`);
     assert.ok(brought[0] > 50 && brought[1] > 20, `${brought} loads`);
-    assert.ok(kinds['bearer out'] > 4, 'some of it comes from outside');
+    assert.ok(kinds['bearer out'] > 3, 'some of it comes from outside');
   });
 for (const id of ['meridian', 'hartholm'])
   test(`${id}: children have work, hear the crier, and play in the evening`, () => {

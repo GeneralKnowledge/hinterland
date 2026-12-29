@@ -31,7 +31,8 @@ test('most people are near the middle; very tall and very short ones are rare, a
 test('tall parents have tall children, and a people stays as it is through the generations', () => {
   let l = many.map(p => p.grows);
   const was = spread(l),
-    kids = (l, g) => l.map((_, i) => blood(100000 * (g + 1) + i, [l[i], l[(i * (7 + 6 * g) + 311 * g + 3) % l.length]]));
+    kids = (l, g) =>
+      l.map((_, i) => blood(100000 * (g + 1) + i, [l[i], l[(i * (7 + 6 * g) + 311 * g + 3) % l.length]]));
   const tall = Array.from({ length: 2000 }, (_, i) => blood(90000 + i, [2, 2]));
   assert.ok(mean(tall) > 1.5 && mean(tall) < 2);
   for (let i = 0; i < 8; i++) l = kids(l, i);

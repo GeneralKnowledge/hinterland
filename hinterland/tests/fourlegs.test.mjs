@@ -162,3 +162,37 @@ test('no skin has a hole in it, near or far', () => {
         assert.equal([...sides.values()].filter(v => v).length, 0, `${kind} ${coarse ? 'far' : 'near'}`);
       }
 });
+
+test('whoever drinks or grazes gets its lips there by bending its forelegs, and not by putting its head through its body', () => {
+  const dt = 1 / 30,
+    turned = ([x, y, z, w], v) => {
+      const a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]); // prettier-ignore
+      return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a];
+    };
+  for (const kind in MENAGERIE) {
+    const rig = MENAGERIE[kind][0],
+      { H, J } = rig,
+      trunk = rig.lofts.filter(l => l.part === 'trunk'),
+      face = rig.lofts.filter(l => l.part === 'head').flatMap(l => l.l.flatMap(({ p: [, y, z, a, b, w] }) => [[w, y, z], [0, y - b, z], [0, y + a, z]])), // prettier-ignore
+      placed = (g, b, p) => turned(g.Q[AT[b]], p.map((v, i) => v - J[b][i])).map((v, i) => v + g.P[AT[b]][i]);
+    for (const [doing, water, slope] of [['graze', undefined, 0], ['drink', 0, 0], ['drink', -0.12 * H, 0], ['drink', -0.2 * H, 0.35]]) { // prettier-ignore
+      const g = new Gait(rig, (x, z) => slope * z),
+        o = beast({ kind });
+      let S,
+        into = 9;
+      for (let t = 0; t < 5; t += dt) {
+        if (t > 0.5) Object.assign(o, { doing, did: t - 0.5, water });
+        S = g.pose(o, t + 1, S);
+        const [x, y, z, w] = g.Q[AT.chest];
+        for (const p of face) {
+          const q = turned([-x, -y, -z, w], placed(g, 'head', p).map((v, i) => v - g.P[AT.chest][i])).map((v, i) => v + J.chest[i]); // prettier-ignore
+          into = min(into, ...trunk.map(l => l.d(...q)));
+        }
+      }
+      const lips = placed(g, 'head', rig.nose),
+        off = lips[1] - (water ?? slope * lips[2]);
+      assert.ok(into > -0.015 * H, `${kind}, ${doing}: its head is ${(-into / H).toFixed(3)} deep in its body`);
+      assert.ok(abs(off) < 0.035 * H, `${kind}, ${doing}: its lips are ${(off / H).toFixed(3)} off`);
+    }
+  }
+});

@@ -734,7 +734,8 @@ export class Wild {
       b.turn = cap(turn, -1.4, 1.4);
     }
     const off = wrap(to_ + (v ? (b.turn ?? 0) : 0) - b.yaw);
-    b.yaw += off * (1 - Math.exp(-dt * (v > 3 ? 4 : v ? 1.8 : 2.4)));
+    // a cub that finds its mother behind it runs round to her, and does not flip about
+    b.yaw += cap(off * (1 - Math.exp(-dt * (v > 3 ? 4 : v ? 1.8 : 2.4))), -dt * (b.cub ? 4 : 9), dt * (b.cub ? 4 : 9));
     b.bank = to(b.bank, v > 3 ? -off * 0.15 : 0, dt * 4);
     b.v = to(b.v, v * (1 - 0.9 * (b.up ?? 0)), dt * 2.4);
     b.x -= Math.sin(b.yaw) * b.v * dt;

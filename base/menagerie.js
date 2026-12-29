@@ -253,7 +253,7 @@ const cow = ox =>
       if (q.part === 'tail') return mixed(0, 0, soft(3.4, 3.9, q.u) * 0.9);
       return mixed(PAINT.under(n, -0.6, -0.9));
     },
-    goes: { sway: 0.03, nods: 0.05, bend: 0.06, lift: 0.055, line: 0.3, lag: 0.21, tail: [0, 0.8], swish: 0.45, streams: 0.7 }, // prettier-ignore
+    goes: { stiff: 0.2, sway: 0.03, nods: 0.05, bend: 0.06, lift: 0.055, line: 0.3, lag: 0.21, tail: [0, 0.8], swish: 0.45, streams: 0.7 }, // prettier-ignore
   });
 const equine = o =>
   make({
@@ -429,7 +429,7 @@ const swine = o =>
     hind: [[0.74, -0.04], [0.5, -0.13], [0.3, 0.085], [0.095, 0.03], [0, -0.02]],
     wide: 1.35,
     ...o,
-    goes: { gallop: 'transverse', bend: 0.12, nods: 0.03, sway: 0.035, lift: 0.055, line: 0.4, reach: 1.0, lag: 0.21, ...o.goes }, // prettier-ignore
+    goes: { stiff: 0.36, gallop: 'transverse', bend: 0.12, nods: 0.03, sway: 0.035, lift: 0.055, line: 0.4, reach: 1.0, lag: 0.21, ...o.goes }, // prettier-ignore
   });
 const pig = swine({
   H: 0.68,
@@ -506,7 +506,7 @@ const bear = make({
     { n: 700, long: 0.07, lie: [0, -1, 0.35], where: (p, b) => (/fore|shin|shank|cannon/.test(b) && p.y > 0.09 ? 1 : 0), thin: 0.13, up: 0.25 }, // prettier-ignore
   ],
   paint: (p, n, q) => (q.part === 'paw' ? 3 : q.part === 'fore' || q.part === 'hind' ? mixed(0, 0, soft(0.3, 0.12, p[1]) * 0.8) : q.part === 'head' ? mixed(0, soft(3.7, 4.6, q.u)) : q.part === 'jaw' ? (n[1] > 0.6 ? 5 : mixed(0, soft(0.8, 1.6, q.u))) : mixed(PAINT.under(n) * 0.8)), // prettier-ignore
-  goes: { tail: [0, 0.3], streams: 0, ways: 'sits' },
+  goes: { stiff: 0.22, tail: [0, 0.3], streams: 0, ways: 'sits' },
 });
 // ---- small ones, that go by leaps
 const leaper = o =>
@@ -552,7 +552,7 @@ const marmot = leaper({
   face: A => [...A.mouth([0.75, -0.1], -0.07), ...A.eyes(0.52, 0.1, 0.05, { out: 0.25 }), ...A.nose(0.03, [0.062, 0.046, 0.04])],
   fur: { n: 700, long: 0.13, lie: [0, -0.5, 1], where: (p, b) => (/chest|loin|pelvis|neck|tail/.test(b) ? 1 : 0), thin: 0.14, up: 0.22 }, // prettier-ignore
   paint: (p, n, q) => (q.part === 'head' ? mixed(soft(0.1, -0.3, n[1]) * 0.7, soft(0.2, 0.6, n[1]) * soft(4.6, 3.8, q.u)) : q.part === 'tail' ? mixed(0, soft(2.4, 3.2, q.u)) : q.part === 'trunk' || q.part === 'neck' ? mixed(soft(0.1, -0.5, n[1])) : 1), // prettier-ignore
-  goes: { tail: [-0.2, 0.6], bend: 0.3, reach: 1.4, swish: 0.4, streams: 0.3 },
+  goes: { stiff: 0.3, tail: [-0.2, 0.6], bend: 0.3, reach: 1.4, swish: 0.4, streams: 0.3 },
 });
 void PAW; void min; void line; // prettier-ignore
 

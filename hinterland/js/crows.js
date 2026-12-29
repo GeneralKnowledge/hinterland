@@ -13,11 +13,14 @@ import { hash } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
 import { YEAR } from 'base/world.js';
 import { loneNear } from './lone.js';
+import { herdAt, SQUARE } from './deer.js';
+import { kill } from './finds.js';
 import { shares, VERDURE, WEALD } from './lands.js';
 import { sample, water } from './map.js';
 
 const SMELL = 420, // from how far off they come to it
   AWAY = 170, // whoever is further off than this did not see how they got there
+  MEMORY = 40, // days that they know a place where wolves have killed
   NOTICE = 14, // seconds until the first of them has seen it
   LEFT = 300, // seconds until they dare to come to a camp
   ROOM = 15, // nearer than this somebody is there
@@ -143,7 +146,9 @@ export class Crows {
   attended(p, r = ROOM) {
     const { g } = this;
     if (!g.watch?.on && D(p, g.st) < r) return true;
-    return g.folk().some(f => f.people?.list.some(o => !o.dead && Math.abs(o.x - p.x) < r && Math.abs(o.z - p.z) < r));
+    return g
+      .folk()
+      .some(f => f.people?.list.some(o => !o.dead && Math.abs(o.x - p.x) < r && Math.abs(o.z - p.z) < r));
   }
   // How long each camp has been left alone, and which of them is worth a visit now.
   #left() {
@@ -200,10 +205,27 @@ export class Crows {
       at.robbed = true;
     } else at.eat?.();
     if (!p) return;
-    Object.assign(b, { loot: true, back: this.now + 14 + 10 * random(), spot: p, down: false, hop: null, up: 0.3, away: null });
+    Object.assign(b, {
+      loot: true,
+      back: this.now + 14 + 10 * random(),
+      spot: p,
+      down: false,
+      hop: null,
+      up: 0.3,
+      away: null,
+    });
     // and somebody would rather have that one
     const o = birds.find(o => o !== b && o.down && !o.back && random() < 0.4);
-    if (o) Object.assign(o, { spot: q ?? p, down: false, hop: null, wait: 0.35, up: 0, away: null, back: this.now + 9 + 6 * random() });
+    if (o)
+      Object.assign(o, {
+        spot: q ?? p,
+        down: false,
+        hop: null,
+        wait: 0.35,
+        up: 0,
+        away: null,
+        back: this.now + 9 + 6 * random(),
+      });
     if (o && random() < 0.6) this.#call('alarm', o.x, o.y, o.z, f);
   }
   // The nearest of their doings to a place, for a film: what is 'tree', 'dead' or 'camp'. { x, y, z, n }
@@ -219,6 +241,23 @@ export class Crows {
     return best;
   }
   // Where a party spends an hour or two when nobody has died: by the houses, on the fields, at the edge of the wood.
+  // They do not follow the wolves. They know the places where wolves have killed before, and look in there again.
+  #known() {
+    const { st } = this.g,
+      day = floor(this.g.date()),
+      [i, j] = [floor(st.x / SQUARE), floor(st.z / SQUARE)],
+      key = `${day} ${i},${j}`;
+    if (this.kills?.key !== key) {
+      const l = [];
+      for (let a = i - 1; a <= i + 1; a++)
+        for (let b = j - 1; b <= j + 1; b++) {
+          const h = herdAt(a, b);
+          if (h) for (let k = 1; k <= MEMORY; k++) l.push(kill({ i: a, j: b }, [h.x, h.z], day - k));
+        }
+      this.kills = { key, l: l.filter(Boolean) };
+    }
+    return this.kills.l.filter(p => D(p, st) < 330);
+  }
   #haunt(f) {
     const { g } = this,
       { st } = g,
@@ -228,6 +267,12 @@ export class Crows {
         ...g.woods.villages.filter(h => D(h, st) < 380).map(h => ({ x: h.x, z: h.z, r: pied ? 45 : 95 })),
         ...g.farms.closes(300).map(c => ({ x: c.x, z: c.z, r: pied ? c.r + 6 : c.r * 0.6 })),
       ];
+    const known = pied ? [] : this.#known();
+    if (known.length && hash(k, f.i, 2313) < 0.35) {
+      const p = known[floor(hash(k, f.i, 2314) * known.length)];
+      f.field = false;
+      return { x: p.x, z: p.z, r: 24 };
+    }
     for (let i = 0; i < 12; i++) {
       const c = by.length && i < 7 ? by[floor(hash(k, f.i + i, 2310) * by.length)] : null,
         a = 6.283 * hash(k, f.i + i, 2311),

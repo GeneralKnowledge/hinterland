@@ -529,6 +529,8 @@ export class Forest extends Part {
       part: () => g.date() % 1,
       shore: (x, z, r, n) => shore(x, z, r, { wet: deep, h: sample }, n),
       wet: deep,
+      day: g.date,
+      rough: () => g.rovers?.rough() ?? [],
     });
     this.beasts.onCry = (what, b) => this.wild.hear(what, b);
     // what a paw or a leap throws up

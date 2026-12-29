@@ -7,6 +7,7 @@ import { herdsNear } from '../ibex.js';
 import { oasesNear } from '../oasis.js';
 import { middle, downstream } from '../downstream.js';
 import { shore } from 'base/shore.js';
+import { waters } from '../waterfowl.js';
 import { tonight } from '../starlings.js';
 import { YEAR } from 'base/season.js';
 import { glade } from 'weald/js/land.js';
@@ -264,6 +265,62 @@ const meadow = {
       look: it => (it.near ? { ...it.near, y: it.near.y + 0.1 } : spot(it.x, it.z, 0.2)),
     },
   ], // prettier-ignore
+};
+// A fox comes to where the ducks are, in the last of the sun.
+const fox = {
+  place(g) {
+    let best = null;
+    for (const e of g.rovers.earths(HERE.x, HERE.z, 420))
+      for (const p of waters(g, e.x, e.z, 100)) {
+        const d = hypot(e.x - p.x, e.z - p.z);
+        if (p.ducks && d > 25 && (!best || d < best.d))
+          best = { d, x: p.x, z: p.z, r: p.r, home: e, id: e.id };
+      }
+    if (!best) return null;
+    best.a = Math.atan2(best.home.x - best.x, best.home.z - best.z); // it comes from there
+    return best;
+  },
+  day: 38,
+  T: 0.555,
+  sky: 'blue',
+  aside: (g, it) => ({ x: it.x - sin(it.a + 0.6) * 48, z: it.z - cos(it.a + 0.6) * 48 }),
+  ducks: (g, it) =>
+    [...g.fowl.on.values()]
+      .flatMap(e => e.ducks ?? [])
+      .filter(d => hypot(d.b.x - it.x, d.b.z - it.z) < it.r + 5),
+  each(g, it, f, dt) {
+    const b = g.rovers.foxes.get(it.id)?.b,
+      l = fox.ducks(g, it).filter(d => d.b.down);
+    if (l.length) follow(it, 'mid', mean(l), dt, 0.8);
+    if (!b) return;
+    b.hungry = !it.went; // so it goes for the ducks, and not for mice
+    if (!it.went && b.in > 1) b.in = 1; // about now it comes out
+    if (b.in) return;
+    if (b.mood === 'stalk' || b.mood === 'shore') {
+      it.b = b;
+      // over the ducks to the bank, until it comes out of the wood there
+      const m = it.mid ?? it,
+        d = hypot(b.x - m.x, b.z - m.z),
+        k = d < 14 ? 0.7 : 4 / d;
+      follow(it, 'aim', { x: m.x + (b.x - m.x) * k, y: spot(b.x, b.z).y, z: m.z + (b.z - m.z) * k }, dt, 1.6);
+    }
+    if (b.mood === 'shore') it.went = (it.went ?? 0) + dt;
+  },
+  end(g, it) {
+    const b = g.rovers.foxes.get(it.id)?.b;
+    if (b) b.hungry = false;
+  },
+  say: [
+    [2, (g, it) => (fox.ducks(g, it).length ? 'Ducks stay out on the water, and there is a reason for it.' : null)],
+    [13, (g, it) => (it.b && !it.went ? 'It is hungry, and it takes its time.' : null)],
+    [16, (g, it) => (it.went ? 'They have seen it in time.' : null)],
+  ], // prettier-ignore
+  shots: [
+    { secs: 12, wide: 27, eye: (it, f, u) => { const c = it.mid ?? it, p = round(6.5 - 1.5 * u, 0, it.a + PI + 0.7, 0.4)(c, u); return spot(p.x, p.z, 0.8); }, look: it => (it.mid ? { ...it.mid, y: it.mid.y + 0.15 } : spot(it.x, it.z, 0.2)) },
+    { secs: 14, wide: 34, eye: (it, f, u) => { const p = round(6, 0, it.a + PI + 0.35, 0.3)(it.mid ?? it, u); return spot(p.x, p.z, 1.7); }, look: it => (it.aim ? { ...it.aim, y: it.aim.y + 0.25 } : spot((it.mid ?? it).x + sin(it.a) * 3, (it.mid ?? it).z + cos(it.a) * 3)) },
+  ], // prettier-ignore
+  done: (g, it) => it.went > 5,
+  waits: 45,
 };
 const goats = {
   place(g) {
@@ -640,6 +697,7 @@ export const nature = {
       stream,
       flowers,
       meadow,
+      fox,
       goats,
       desert,
       starlings,

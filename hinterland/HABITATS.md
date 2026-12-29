@@ -124,6 +124,12 @@ by walking on. It drinks for 14 to 38 seconds*; water deer were timed at one to 
 Where a wood was cut last, a pair of blackbirds builds on a stump*, one pair to 45 m*. The first eggs come late in April, three or four; she sits on them for about thirteen days, and two weeks later the young are
 gone. Real ones raise two or three broods a year, these three*. Both parents bring worms, each about once a minute in the game*, to the chick that is hungriest*. Whoever comes within 5.5 m* is scolded, and nothing is brought until they have gone.
 
+## Animals that meet
+
+- **Fox and ducks.** In the hours when foxes are about, one with ducks on still water within 130 m* of its earth goes for them now and then: at a trot, then flat through the grass, then the last metres to the bank at a run. They have always gone up in time*, and it stands there and looks after them. Ducklings and their mother swim to the far side.
+- **Boar and deer.** Before they go to feed, wild boar go to the water a little before sunset*, to the same flat banks where deer drink. Deer do not run from them; they walk off, and come back when the boar have gone. Roe deer were found to keep out of the way of wild boar and to come to feeding places at other hours the more boar there were; that they leave the water to them is Claude's reading*.
+- **Crows and wolves.** Crows do not follow the wolves. Of 69 ravens watched for two and a half years only one ever followed a wolf for long; they fly straight to where wolves often kill. So parties of crows here look in at places where wolves had a deer in the last 40 days*, whether anything lies there or not.
+
 ## Wolves at home
 
 Here and there*, far from houses and roads, wolves have dug out a warren. The pups come out about three weeks old and are there until autumn. One grown wolf stays with them; another comes home from the
@@ -181,6 +187,7 @@ What grows changes with height, as in the Alps, squeezed into a land whose highe
 
 - Young ones: [water deer, with red deer compared](https://www.wildlifeonline.me.uk/animals/article/water-deer-reproduction-suckling-behaviour) · [cygnets](https://birdfact.com/articles/baby-swans)
 - Blackbirds: [the numbers](https://bto.org/learn/about-birds/birdfacts/blackbird) · [nest and food](https://www.songbird-survival.org.uk/songbirds/blackbird)
+- Meetings: [ravens and wolves](https://www.washington.edu/news/2026/03/12/instead-of-tracking-wolves-to-prey-ravens-remember-and-revisit-common-kill-sites) · [roe deer and wild boar](https://stud.epsilon.slu.se/19591/)
 - Wolves: [families](https://www.wolf.org/wolf-info/wild-kids/wolf-families) · [what they do when people come](https://www.frontiersin.org/articles/10.3389/fevo.2022.792916/full)
 
 [Alder](https://www.forestresearch.gov.uk/tools-and-resources/tree-species-database/common-or-black-alder-car/) ·

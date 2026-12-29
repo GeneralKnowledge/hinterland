@@ -6,7 +6,6 @@ import { Crowd } from 'base/crowd.js';
 import { STONE, BURNT, WOOD, DAUB } from 'base/homes.js';
 import * as F from 'base/furniture.js';
 import { taproom, stable, lightHall } from 'base/hall.js';
-import { WELLS } from 'base/innyard.js';
 import { stacked } from 'base/goods.js';
 import { handcart, signpost } from 'base/oldways.js';
 import { Staged } from 'base/staged.js';
@@ -20,6 +19,19 @@ const c = (x, up, f) => [x, up, -f];
 const W = fight();
 let yard, crowd, blood, on;
 // The inn, and what stands about before it: once for the whole film. Its bench is the one he sits on.
+// A little roof over the well, and what the bucket is let down with.
+function roofed(w) {
+  const wood = { mat: WOOD, solid: false };
+  for (const e of [-1, 1]) {
+    w.block(e * 0.72, 0, 0, 0.12, 2.1, 0.12, { mat: WOOD, seed: 0.5 + 0.2 * e });
+    const A = [[-1.05, 1.95, e * 0.75], [1.05, 1.95, e * 0.75], [1.05, 2.5, 0], [-1.05, 2.5, 0]]; // prettier-ignore
+    w.hex([...A, ...A.map(p => [p[0], p[1] + 0.07, p[2]])], { mat: WOOD, seed: 0.4 + 0.2 * e });
+  }
+  F.stick(w, [-0.85, 1.35, 0], [1.0, 1.36, 0], 0.055, wood);
+  F.stick(w, [1.0, 1.36, 0], [1.02, 1.08, 0], 0.02, wood);
+  F.stick(w, [0, 1.3, 0], [0.02, 0.95, 0], 0.012, F.rag(9));
+  F.bucket(F.put(w, 0.02, 0.62, 0));
+}
 class Yard {
   constructor(g) {
     const b = new Mason(0.4),
@@ -37,7 +49,7 @@ class Yard {
     const w = put(...WELL, 0.35);
     F.drum(w, [0, -0.3, 0], [0, 0.78, 0], 0.72, { mat: STONE, course: 0.24, seed: 0.3 }, 12);
     F.drum(w, [0, 0.74, 0], [0, 0.8, 0], 0.52, { mat: BURNT, solid: false }, 12);
-    WELLS.roof(w, 0.6);
+    roofed(w);
     stable.shell(put(-12.5, 7.5, 1.45), { k: 0.6 });
     stacked(put(6.4, 0.2, 0), 2.6, 1.1);
     F.drum(put(5.9, 3.0), [0, -0.1, 0], [0, 0.46, 0], 0.27, { mat: WOOD, seed: 0.4 });

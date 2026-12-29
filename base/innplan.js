@@ -11,7 +11,8 @@ const APRONS = { tavern: [-4.6, 4.6, -9, -4.9], stable: [-1.6, 4, -10, -4.5], ro
   DOORS = { tavern: [-1.6, -6.1], stable: [1.2, -5.6], rooms: [0.5, -5.5], barn: [1, -5.7] };
 // What was built on to a house once it had grown too small, so that none of them is a plain box: [{ kind, side: 'left', 'right' or 'back' of the house, at: where
 // along that wall the doorway is, lo, hi: from where to where it stands there, deep: how far out, top, low: the height of its roof at the wall and at the far end }].
-//   store: what is eaten and drunk; sun: a room with more window than wall, where she grows her herbs; stair: up to the floor above; shed: a roof on posts
+//   store: what is eaten and drunk; sun: a room with more window than wall, where she grows her herbs; stair: up to the floor above; shed: a roof on posts;
+//   wagon: one that is deep enough to drive in under
 // k: which inn, floors: how many the taproom has. Two of them never have the same.
 export function annexes(k, floors = 1) {
   const h = i => hash(Math.floor(k * 1e5) + i, i, 1996),
@@ -20,6 +21,7 @@ export function annexes(k, floors = 1) {
     behind = has && h(2) < 0.3, // the store is at the back, on the side of the hearth
     lo = behind ? -6.2 + 0.9 * h(3) : h(3) < 0.35 ? -5.3 + 0.3 * h(4) : -4.35 + 0.5 * h(4),
     x = 0.5 + 0.9 * h(6),
+    back = -7.8 + 8 * h(14),
     end = i => ({
       at: 0,
       side: h(i) < 0.5 ? 'left' : 'right',
@@ -33,7 +35,13 @@ export function annexes(k, floors = 1) {
       sun && { kind: 'sun', side: 'back', at: 3, lo: x, hi: x + 4 + 1.5 * h(8), deep: 2.6 + 0.9 * h(9), top: 2.9, low: 2.25 }, // prettier-ignore
       floors > 1 && { kind: 'stair', side: 'left', at: -3.55, lo: -4.15, hi: 1.75, deep: 1.5, top: 5.75, low: 5.2 }, // prettier-ignore
     ].filter(Boolean),
-    stable: h(10) < 0.75 ? [{ kind: 'shed', ...end(11), lo: -3.9 + 3 * h(13), hi: 2.2 + 1.8 * h(14) }] : [],
+    // whoever carries things for others wants them dry: most inns have a roof beside or behind the stable that takes a whole wagon
+    stable:
+      h(10) < 0.62
+        ? [{ kind: 'wagon', at: 0, deep: 3.6 + 0.7 * h(12), top: 2.75, low: 2.2, ...(h(11) < 0.4 ? { side: 'back', lo: back, hi: back + 6.4 + h(13) } : { side: h(13) < 0.5 ? 'left' : 'right', lo: -4.1, hi: 2.6 + 1.5 * h(14) }) }]
+        : h(10) < 0.85
+          ? [{ kind: 'shed', ...end(11), lo: -3.9 + 3 * h(13), hi: 2.2 + 1.8 * h(14) }]
+          : [], // prettier-ignore
     rooms: h(15) < 0.7 ? [{ kind: 'shed', ...end(16), lo: -2.9 + 2 * h(18), hi: 1.6 + 1.4 * h(19) }] : [],
     barn: [],
   };

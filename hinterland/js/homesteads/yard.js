@@ -7,7 +7,7 @@
 import { hash } from 'base/random.js';
 import { runs, trunks } from 'base/bounds.js';
 import { inside, turn } from '../steading.js';
-import { away, core, grown, within1 } from './bounds.js';
+import { away, barred, core, grown, way, within1 } from './bounds.js';
 
 const { hypot, max, sin, cos, atan2 } = Math,
   D = (a, b) => hypot(a[0] - b[0], a[1] - b[1]);
@@ -62,7 +62,7 @@ function make(o) {
   return {
     pieces,
     trees: pieces.flatMap(p => p.trees),
-    crofts: g.crofts.map((c, i) => furnish(o, c, i)),
+    crofts: g.crofts.map((c, i) => furnish(o, c, i, g)),
     closes: g.closes.map((c, i) => shelter(o, c, i, pieces)),
   };
 }
@@ -86,7 +86,7 @@ function meet(b, from, by, all) {
 export const BARN = { w: 5.6, d: 4.1 },
   SHED = { w: 3, d: 2 };
 // Room in a garden for one thing after another, the largest first. Nobody builds on beds, across the way to the door, or against a gate.
-function furnish(o, c, i) {
+function furnish(o, c, i, g) {
   const p = o.plots[i],
     C = core(p),
     r = q => hash(o.k + 7 * i, q, 1633),
@@ -102,6 +102,12 @@ function furnish(o, c, i) {
           if (D([x, z], [gate[0] + (door[0] - gate[0]) * t, gate[1] + (door[1] - gate[1]) * t]) < R + 1.2) return false; // prettier-ignore
       return taken.every(q => D([q.x, q.z], [x, z]) > q.r + R + 0.7);
     },
+    // from the gate and from the door one gets to the front of it, whatever corners the wall has
+    got = ([x, z], R, yaw) =>
+      [0.05, 0.4].every(d => {
+        const to = [x - sin(yaw) * (R + d), z - cos(yaw) * (R + d)];
+        return [door, c.ins ?? gate].every(a => !a || way(o, a, to, g).every((q, j, l) => !j || !barred(g, l[j - 1], q))); // prettier-ignore
+      }),
     find = (R, q) => {
       let best = null;
       for (let k = 0; k < 160; k++) {
@@ -112,13 +118,12 @@ function furnish(o, c, i) {
         if (!free(x, z, R)) continue;
         // near the house, and close to a wall
         const e = 0.5 * D([x, z], [p.x, p.z]) + away(c.line, x, z) + 2 * hash(k, q, 1634);
-        if (!best || e < best.e) best = { x, z, r: R, e };
+        // its front to the house, more or less
+        const yaw = atan2(x - p.x, z - p.z) + 0.7 * (r(q + 1) - 0.5);
+        if ((!best || e < best.e) && got([x, z], R, yaw)) best = { x, z, r: R, yaw, e };
       }
       if (!best) return null;
-      const { x, z } = best,
-        // its front to the house, more or less
-        yaw = atan2(x - p.x, z - p.z) + 0.7 * (r(q + 1) - 0.5),
-        l = { x, z, r: R, yaw };
+      const l = { x: best.x, z: best.z, r: R, yaw: best.yaw };
       taken.push(l);
       return l;
     };

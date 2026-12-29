@@ -116,7 +116,7 @@ class Lodge extends Places {
       onNews: (...a) => g.hint(...a),
     });
     this.sand = at.sand; // where it never rains nobody thatches
-    this.spots = spotsOf(at.plan);
+    this.spots = spotsOf(at.plan, at);
     this.beds = { fine: BEDS.fine.name, bed: BEDS.bed.name, barn: this.of.barn ? BEDS.barn.name : 'the hay in the stable', shed: this.of.barn ? BEDS.shed.name : 'a place under the brewing roof' }; // prettier-ignore
     Object.assign(this, { side, at, drawn: {}, about: new Map(), t: 0 });
     for (const p of this.all) p.d = { ...p.spot, yaw: p.yaw };

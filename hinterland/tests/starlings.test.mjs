@@ -1,16 +1,16 @@
 // Starlings (js/starlings.js): that they are there on autumn evenings and not by day or in summer, that they stay together in the air, and that all are down when it is dark.
-import './hooks.mjs';
+import { luck } from './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.matchMedia ??= () => ({ matches: false });
+luck();
 const { Starlings, tonight } = await import('hinterland/js/starlings.js'),
   { sample, water } = await import('hinterland/js/map.js'),
   { AT } = await import('hinterland/js/lands.js');
 
 const fen = { id: 'fen', x: AT.weald[0] + 60, z: AT.weald[1], r: 40 };
 function world(day, part) {
-  let q = 99;
-  Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  luck();
   const [x, z] = AT.weald,
     stage = { eye: { x, y: sample(x, z) + 1.7, z, yaw: 0 }, mat: () => null, scene: { add() {} }, frustum: { intersectsSphere: () => true } }, // prettier-ignore
     g = { stage, edge: { stage }, st: { x, y: sample(x, z), z }, day: day + part, date: () => g.day, inside: () => false, sound: { bird() {} }, habitats: { near: () => [fen] }, grove: { about: () => [], tops: () => [] } }, // prettier-ignore

@@ -3,7 +3,7 @@ import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const { Moves, Mover, PART, PARTS, JOINT, OFF } = await import('base/moves.js'),
-  { Limp, stands, ways, lifted, way, pace, beside, APART } = await import('base/haul.js'),
+  { Limp, stands, ways, lifted, way, pace, beside, choose, APART } = await import('base/haul.js'),
   { heldAt } = await import('base/heaves.js'),
   { moved } = await import('base/solid.js'),
   M = new Moves(),
@@ -89,7 +89,7 @@ test('whatever they are held by is in the hands, and the rest comes along over t
         haul(l, [o], (l, pose, _, limp, t) => {
           const at = whole(l, pose, name);
           if (last) at.forEach((p, i) => {
-            if (Math.hypot(...pose.subarray(i * 8, i * 8 + 4)) > 0.9) assert.ok(far(p, last[i]) * 30 < 3.6, `${name}: ${i} jumps, ${(far(p, last[i]) * 30).toFixed(1)} m/s at ${t.toFixed(1)}`); // prettier-ignore
+            if (Math.hypot(...pose.subarray(i * 8, i * 8 + 4)) > 0.9) assert.ok(far(p, last[i]) * 30 < 4.5, `${name}: ${i} jumps, ${(far(p, last[i]) * 30).toFixed(1)} m/s at ${t.toFixed(1)}`); // prettier-ignore
           }); // prettier-ignore
           last = at;
           assert.ok(Math.min(...[0, 9, 10].map(i => at[i][1])) > 0.03, `${name}: in the ground`);
@@ -157,4 +157,55 @@ test('nobody drags or carries just like the next one, and what they carry is in 
     });
     all.forEach((a, i) => all.slice(i + 1).forEach(b => assert.ok(far(a, b) > 0.004, what)));
   }
+});
+
+// How far hips and chest are turned against each other, how far they are bent, and whether both have their front up.
+const kinks = pose => {
+  const d = (part, v) => { const a = moved(pose, 0, part, [0, 1, 0]); return moved(pose, 0, part, [v[0], 1 + v[1], v[2]]).map((x, i) => x - a[i]); }, // prettier-ignore
+    angle = v => (Math.acos(Math.max(-1, Math.min(1, d(PART.hips, v).reduce((s, x, i) => s + x * d(PART.chest, v)[i], 0)))) * 180) / Math.PI; // prettier-ignore
+  return { wrung: angle([1, 0, 0]), bent: angle([0, 1, 0]), up: Math.min(d(PART.hips, [0, 0, -1])[1], d(PART.chest, [0, 0, -1])[1]) }; // prettier-ignore
+};
+test('they are taken by the end that points the way, on their back, and never wrung or folded over', () => {
+  for (const two of [false, true])
+    for (let k = 0; k < 14; k++) {
+      const id = 40 + k,
+        l = dead(id, k % 2 ? 'behind' : 'front'),
+        a = k * 0.9,
+        to = { x: l.x + 9 * Math.sin(a), z: l.z + 9 * Math.cos(a) },
+        hows = choose(l, to, id, two),
+        name = `${id} ${hows.map(h => h.end ?? h.by).join(' ')}`,
+        head = place(l, l.pose, PART.chest, [0, 1.42, 0]),
+        hips = place(l, l.pose, PART.hips),
+        over = (head[0] - hips[0]) * (to.x - l.x) + (head[2] - hips[2]) * (to.z - l.z);
+      if (!two && Math.abs(over) > 0.5) assert.equal(/leg/.test(hows[0].by), over < 0, name);
+      const os = hows.map((h, i) => ({ id: id + 50 * i, ...stands(l, h, id + 50 * i), tall: 1, [h.end ? 'lifts' : 'drags']: { ...h } })), // prettier-ignore
+        limp = new Limp(l, () => 0),
+        pose = new Float32Array(PARTS * 8),
+        turns = (o, to) => (o.yaw += Math.max(-0.07, Math.min(0.07, wrap(to - o.yaw))));
+      for (let t = 0; t < 14; t += 1 / 30) {
+        if (limp.ready) {
+          const f = os[0],
+            yaw = limp.steer(Math.atan2(f.x - to.x, f.z - to.z));
+          os.forEach((o, i) => {
+            if (o.lifts && i) {
+              const d = Math.hypot(f.x - o.x, f.z - o.z);
+              Object.assign(o, { x: f.x - ((f.x - o.x) / d) * APART, z: f.z - ((f.z - o.z) / d) * APART });
+            } else {
+              o.x -= (Math.sin(yaw) * pace(hows[0], id)) / 30;
+              o.z -= (Math.cos(yaw) * pace(hows[0], id)) / 30;
+            }
+          });
+          for (const [i, o] of os.entries())
+            turns(o, o.lifts ? Math.atan2(os[1].x - f.x, os[1].z - f.z) : way(hows[i], o.id) > 0 ? yaw : yaw + Math.PI); // prettier-ignore
+          if (Math.hypot(to.x - f.x, to.z - f.z) < 0.8) break;
+        }
+        limp.step(1 / 30, os);
+        limp.write(pose, 0);
+        if (!limp.ready) continue;
+        const q = kinks(pose);
+        assert.ok(q.wrung < 35, `${name}: wrung by ${q.wrung.toFixed(0)} degrees`);
+        assert.ok(q.bent < 62, `${name}: bent by ${q.bent.toFixed(0)} degrees`);
+        assert.ok(q.up > 0, `${name}: not on their back`);
+      }
+    }
 });

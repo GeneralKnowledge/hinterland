@@ -13,7 +13,7 @@
   import * as THREE from 'base/vendor/three.module.min.js';
   import { Stage } from 'base/stage.js';
   import { Moves, Mover, PARTS } from 'base/moves.js';
-  import { Limp, stands, way, pace, beside, APART } from 'base/haul.js';
+  import { Limp, stands, way, pace, beside, choose, APART } from 'base/haul.js';
   import { Homes } from 'base/homes.js';
   import { Crowd } from 'base/crowd.js';
   import { Mason } from 'base/blocks.js';
@@ -124,13 +124,15 @@
       tick = dt => (t += dt) > 0 && t < 0.9 && (p.blow ??= { swing: s, lands: s.lands });
       return { long: 1.05, size: 2.5, side: 40, high: 0.95, tilt: 0.1 };
       }
-    // the dead taken away: 'haul-arm', 'haul-legs', .. three times over by different people; 'haul-both', 'haul-lift': by two; 'bears-leg': what is left
+    // the dead taken away: 'haul-arm', 'haul-legs', .. three times over by different people; 'haul-both', 'haul-lift': by two; 'haul-one', 'haul-two': as they choose themselves, lying every which way; 'bears-leg': what is left
     if (kind === 'haul') {
       const sets = [0, 1, 2].map(i => {
-        const l = { x: (i - 1) * 2.4, z: 0, yaw: 0.5 * (i - 1), how: { id: 31 + i, tall: 1, lost: [] }, pose: new Float32Array(PARTS * 8) },
+        const picks = more === 'one' || more === 'two',
+          l = { x: (i - 1) * (picks ? 3.2 : 2.4), z: 0, yaw: picks ? [2.6, 0.9, -1.2][i] : 0.5 * (i - 1), how: { id: 31 + i, tall: 1, lost: [] }, pose: new Float32Array(PARTS * 8) },
           m = new Mover(31 + i),
-          hows = more === 'lift' ? [{ lifts: { end: 'head' } }, { lifts: { end: 'feet' } }] : more === 'both' ? [-1, 1].map(side => ({ drags: { by: 'arm', side, both: true } })) : [{ drags: { by: more, side: i % 2 ? 1 : -1 } }];
-        for (let t = 0; t < 6; t += 1 / 30) m.show(stage.moves, { id: 31 + i, gear: -1, tall: 1, down: true, dead: true, fall: i % 2 ? 'behind' : 'front' }, 0, 1 / 30, t, l.pose, 0);
+          fall = i % 2 ? 'behind' : 'front';
+        for (let t = 0; t < 6; t += 1 / 30) m.show(stage.moves, { id: 31 + i, gear: -1, tall: 1, down: true, dead: true, fall }, 0, 1 / 30, t, l.pose, 0);
+        const hows = (more === 'lift' ? [{ end: 'feet' }, { end: 'head' }] : more === 'both' ? [-1, 1].map(side => ({ by: 'arm', side, both: true })) : picks ? choose(l, { x: l.x, z: -20 }, 50 + i * 7, more === 'two') : [{ by: more, side: i % 2 ? 1 : -1 }]).map(h => (h.end ? { lifts: h } : { drags: h }));
         const by = hows.map((h, j) => {
           const how = h.drags ?? h.lifts;
           return man(50 + i * 7 + j, { ...stands(l, how, 50 + i * 7 + j), exact: true, ...h, how });
@@ -142,18 +144,25 @@
       tick = dt => {
         for (const s of sets) {
           if (s.limp.ready) {
-            const [a, b] = s.by;
-            for (const o of s.by) {
-              const to = way(o.how, o.id) > 0 ? 0 : Math.PI;
-              o.yaw += Math.max(-1.8 * dt, Math.min(1.8 * dt, wrap(to - o.yaw)));
-              o.z -= pace(a.how, a.id) * dt;
+            const [a, b] = s.by,
+              yaw = s.limp.steer(0),
+              v = pace(a.how, a.id) * dt,
+              to = o => (o.yaw += Math.max(-2.2 * dt, Math.min(2.2 * dt, wrap(o.to - o.yaw))));
+            if (a.lifts) {
+              a.x -= Math.sin(yaw) * v; a.z -= Math.cos(yaw) * v;
+              const d = Math.hypot(a.x - b.x, a.z - b.z);
+              b.x = a.x - ((a.x - b.x) / d) * APART; b.z = a.z - ((a.z - b.z) / d) * APART;
+              a.to = b.to = Math.atan2(b.x - a.x, b.z - a.z);
+            } else {
+              const c = (s.c ??= { x: s.by.reduce((q, o) => q + o.x, 0) / s.by.length, z: s.by.reduce((q, o) => q + o.z, 0) / s.by.length });
+              c.x -= Math.sin(yaw) * v; c.z -= Math.cos(yaw) * v;
+              for (const o of s.by) {
+                const w = b ? beside(s.l, o.how) : 0, x = c.x + Math.cos(yaw) * w, z = c.z - Math.sin(yaw) * w, d = Math.hypot(x - o.x, z - o.z), k = d ? Math.min(1, (v + 0.5 * dt) / d) : 1;
+                o.x += (x - o.x) * k; o.z += (z - o.z) * k;
+                o.to = way(o.how, o.id) > 0 ? yaw : yaw + Math.PI;
+              }
             }
-            if (b) {
-              // side by side, or one behind the other
-              const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, e = Math.min(1, dt * 1.5);
-              const put = more === 'lift' ? [[0, APART / 2], [0, -APART / 2]] : s.by.map(o => [(s.sides ??= s.by.map(o => beside(s.l, o.how)))[s.by.indexOf(o)], 0]);
-              s.by.forEach((o, j) => { o.x += (mx + put[j][0] - o.x) * e; o.z += (mz + put[j][1] - o.z) * e; });
-            }
+            s.by.forEach(to);
           }
           s.limp.step(dt, s.by);
           Object.assign(s.body, { x: s.l.x, z: s.l.z });
@@ -166,7 +175,7 @@
         }
         crowd.poses.needsUpdate = true;
       };
-      return { long: 4.6, size: 4.4, side: 28, high: 0.6, tilt: 0.28, wait: 0, follow: true };
+      return { long: 7, size: 5.2, side: 28, high: 0.6, tilt: 0.28, wait: 0, follow: true };
     }
     if (kind === 'bears') {
       list = Array.from({ length: 6 }, (_, i) => man(60 + i, { x: (i - 2.5) * 1.1, exact: true, bears: { what: more } }));
@@ -239,7 +248,7 @@
   eye(0, 0, 3, 1, 0);
   stage.settle(0);
   window.bench = {
-    names: ['trample', ...['shoulders', 'arms', 'arm', 'legs', 'leg', 'both', 'lift'].map(k => 'haul-' + k), ...['arm', 'leg', 'head', 'weapon'].map(k => 'bears-' + k), ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'back-gone', 'curled-gone', 'swing:180', 'swing:0', 'swing:270:1.55', 'swing:225:1.4', 'swing:315:1.3', 'swing:120:1', 'swing:180:0.45', 'swing:thrust', 'swing:270:1.5:0.9:0', 'walk', 'walk-all', 'run', ...SPELLS, ...BLOWS, 'chop-tree', 'hammering', ...['sitting-idle', 'sitting-talking', 'sit-ground-idle', 'pray', 'sleeping', 'death-a', 'greeting', 'dance-simple', 'sweep', 'hoe', 'drink', 'sup', 'whittle', 'pitch'].map(n => 'does-' + n), 'frail-legL', 'frail-belly', 'frail-armL', 'frail-armR', 'lost-leg', ...dialsOf('walk').map(d => 'walk-' + d)],
+    names: ['trample', ...['shoulders', 'arms', 'arm', 'legs', 'leg', 'both', 'lift', 'one', 'two'].map(k => 'haul-' + k), ...['arm', 'leg', 'head', 'weapon'].map(k => 'bears-' + k), ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'back-gone', 'curled-gone', 'swing:180', 'swing:0', 'swing:270:1.55', 'swing:225:1.4', 'swing:315:1.3', 'swing:120:1', 'swing:180:0.45', 'swing:thrust', 'swing:270:1.5:0.9:0', 'walk', 'walk-all', 'run', ...SPELLS, ...BLOWS, 'chop-tree', 'hammering', ...['sitting-idle', 'sitting-talking', 'sit-ground-idle', 'pray', 'sleeping', 'death-a', 'greeting', 'dance-simple', 'sweep', 'hoe', 'drink', 'sup', 'whittle', 'pitch'].map(n => 'does-' + n), 'frail-legL', 'frail-belly', 'frail-armL', 'frail-armR', 'lost-leg', ...dialsOf('walk').map(d => 'walk-' + d)],
     crowd,
     show(n, look, { side, w, h, size, from = 0, to, film }) {
       const s = begin(n),

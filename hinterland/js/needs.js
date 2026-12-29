@@ -8,6 +8,7 @@ import { SWORD } from 'base/arms.js';
 import { GOODS, SMALL, some } from 'base/needs.js';
 import { D, any, wind, seat } from './asking.js';
 import { disarm } from './wares.js';
+import { residents } from './residents.js';
 import { Sheds } from './sheds.js';
 import { Strays } from './strays.js';
 import { Troubled } from './troubles.js';
@@ -164,6 +165,7 @@ export class Wants {
     const N = this.trade?.needs;
     if (N && !N.asked) {
       N.asked = true;
+      residents(this.g, this.trade);
       const V = this.g.village;
       N.from('animals', n => this.g.yard?.makes(n.id));
       N.from('bees', n => this.g.bees?.makes(n.id));
@@ -316,6 +318,15 @@ export class Wants {
     yield* this.strays.people();
     yield* this.troubled.people();
   }
+  // Is this one of those who really live somewhere, and stands by the road just now to ask for something? Then they are nowhere else.
+  stands(id) {
+    const s = this.standing;
+    if (s?.day === this.day) return s.ids.has(id);
+    const ids = new Set();
+    for (const o of this.people()) if (o.a && D(o.at, this.g.st) < SEEN) ids.add(o.role === 'foe' ? o.a.foeId : o.role === 'holder' ? o.a.holder : o.a.who); // prettier-ignore
+    this.standing = { day: this.day, ids };
+    return ids.has(id);
+  }
   // Whether that person is standing here by now with a newer trouble.
   #since(a, who) {
     return this.asks.some(b => b.id > a.id && b.who === who);
@@ -345,6 +356,8 @@ export class Wants {
   }
   #slain({ a, n }) {
     a.dead = true;
+    const p = this.needs.people.person(a.who);
+    if (p?.real) p.gone = 'dead';
     if (!a.over) this.needs.end(a, 'late');
     this.trade.want(this.trade.s.nodes[n.id].side, 'you', 1.5, a.at.x, a.at.z);
     this.g.ledger.note('killed', Math.floor(this.day), n.x, n.z, { by: 'you', to: n.id, name: a.name, w: 1 });

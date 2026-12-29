@@ -26,8 +26,9 @@ const { hypot, min, max, abs, floor, atan2, exp, round } = Math,
   LIES = 150, // seconds that somebody trodden to death is left lying
   HITS = 0.32, // seconds until the hands of whoever thrusts are there (acts.js)
   AGAIN = 3, // seconds in which nobody is thrust aside twice
-  REACH = 8,
-  CART = 12, // metres before the first man at which some of them go for a cart that is still in the way // metres to either side that are minded
+  REACH = 8, // metres to either side that are minded
+  CART = 12, // metres before the first man at which some of them go for a cart that is still in the way
+  THROWN = new Set(), // every such cart: it lands on people of any part, not only on those among whom it was
   wrap = a => a - 6.2831853 * round(a / 6.2831853);
 
 // A way as something to measure along.
@@ -185,6 +186,7 @@ export class Makeway {
     const dt = max(0, min(0.1, now - this.now));
     this.now = now;
     if (!columns.length && !this.who.size) return;
+    for (const h of THROWN) if (--h.fresh < 0) THROWN.delete(h); // nobody sees to it any more
     const seen = new Set(),
       all = columns.map(c => [c, this.#line(c)]);
     for (const [k, q] of this.lines) if (q.now !== now) this.lines.delete(k);
@@ -192,16 +194,10 @@ export class Makeway {
     for (const h of this.carts) this.#heave(h, list, dt);
     this.#march(list, now);
     for (const o of list) {
-      if (
-        o.march ||
-        o.dead ||
-        o.down ||
-        o.lift ||
-        o.exact ||
-        o.fray ||
-        (columns.length === 0 && !this.has(o.id))
-      )
-        continue;
+      if (o.dead || o.down || o.lift || o.fray) continue;
+      // whoever stands guard stays there, unless they have a cart on top of them
+      const posted = (o.march || o.exact) && !(THROWN.size && o.party?.kind !== 'march' && !o.rides && this.#under(o.id, o.x, o.z)); // prettier-ignore
+      if ((posted || !columns.length) && !this.has(o.id)) continue;
       seen.add(o.id);
       this.#one(o, o, all, now, dt, eye);
     }
@@ -226,13 +222,38 @@ export class Makeway {
     if (!this.who.has(h.w.id)) return void (this.carts = this.carts.filter(q => q !== h));
     h.crew(this.men, dt);
     if (!['lies', 'taken'].includes(h.phase)) h.update(dt);
-    if (h.moves)
-      for (const w of this.who.values())
-        if (w.now > this.now - 0.3 && !(this.now - w.met < AGAIN) && w !== h.w && w.at && !w.hit && !w.cart && hypot(w.at.x - h.x - 0.3 * h.n[0], w.at.z - h.z - 0.3 * h.n[1]) < 1.15) {
-          w.on = true;
-          this.#hit(w, h.c, h.n[0] + 0.5 * (w.h(24) - 0.5), h.n[1] + 0.5 * (w.h(25) - 0.5), w.h(23) < 0.5);
-          w.hit.pulls = false;
-        } // prettier-ignore
+    if (h.phase === 'taken') THROWN.delete(h);
+    else THROWN.add(h);
+    h.fresh = 60;
+  }
+  // The cart that is just coming down on somebody there.
+  #under(id, x, z) {
+    for (const h of THROWN)
+      if (
+        h.moves &&
+        h.w.id !== id &&
+        !h.men.has(id) &&
+        hypot(x - h.x - 0.3 * h.n[0], z - h.z - 0.3 * h.n[1]) < 1.15
+      )
+        return h;
+    return null;
+  }
+  // Which way out from under one, for whoever is there: on with it, or past one of its ends where there is a wall.
+  #out(id, x, z, y) {
+    for (const h of THROWN) {
+      const dx = x - h.x,
+        dz = z - h.z,
+        [a, b] = h.n;
+      if (h.phase === 'called' || h.w.id === id || h.men.has(id) || hypot(dx, dz) > 1.2) continue;
+      const e = dz * a - dx * b < 0 ? -1 : 1;
+      for (const [X, Z] of [[a, b], [-b * e, a * e], [b * e, -a * e]]) if (!this.shut(x + 0.7 * X, z + 0.7 * Z, y)) return [X, Z]; // prettier-ignore
+    }
+    return null;
+  }
+  // Whether one lies where somebody would go back to.
+  #blocked(x, z) {
+    for (const h of THROWN) if (!h.moves && hypot(x - h.x, z - h.z) < 1.3) return true;
+    return false;
   }
   // Nobody has it by the shafts any more: it is wherever it is.
   #left(o, h) {
@@ -395,6 +416,8 @@ export class Makeway {
     // they are turned round by it, and see it coming
     if (!actor) w.yaw += wrap(this.#way(w).yaw - w.yaw) * (1 - exp(-dt * 9));
     if (actor) {
+      const out = THROWN.size && this.#out(w.id, actor.x, actor.z, o.y);
+      if (out) for (const i of [0, 1]) actor.o[i] += out[i] * 1.6 * dt;
       actor.update(dt);
       if (!this.shut(actor.x, actor.z, o.y)) {
         w.x = actor.x - was.x;
@@ -474,6 +497,19 @@ export class Makeway {
     if (w.cart && w.cart.phase !== 'taken') this.#left(o, w.cart);
     w.rig = !!o.rig;
     if (w.hit) return this.#struck(o, w, all, now, dt);
+    const cart = !w.cart && !(now - w.met < AGAIN) && this.#under(o.id, x, z);
+    if (cart) {
+      w.on = true;
+      this.#hit(
+        w,
+        cart.c,
+        cart.n[0] + 0.5 * (w.h(24) - 0.5),
+        cart.n[1] + 0.5 * (w.h(25) - 0.5),
+        w.h(23) < 0.5,
+      );
+      w.hit.pulls = false;
+      return this.#struck(o, w, all, now, dt);
+    }
     // is somebody coming?
     let C = null;
     for (const [c, q] of all) {
@@ -571,7 +607,7 @@ export class Makeway {
       // on again, and soon where they should be
       this.#free(w);
       const l = hypot(w.x, w.z),
-        k = l > 0.01 ? max(0, 1 - (0.75 * dt) / l) : 0;
+        k = l > 0.01 ? (this.#blocked(b.x, b.z) ? 1 : max(0, 1 - (0.75 * dt) / l)) : 0;
       w.x *= k;
       w.z *= k;
       w.late = max(0, w.late - 0.4 * dt);
@@ -580,6 +616,11 @@ export class Makeway {
         w.on = false;
         w.x = w.z = 0;
       }
+    }
+    const out = w.on && !w.cart && THROWN.size && this.#out(w.id, b.x + w.x, b.z + w.z, o.y);
+    if (out) {
+      w.x += out[0] * 1.6 * dt;
+      w.z += out[1] * 1.6 * dt;
     }
     if (!w.on) {
       this.#free(w);

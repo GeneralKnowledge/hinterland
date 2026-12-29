@@ -19,3 +19,9 @@ export function wrong(o, at = '') {
   return null;
 }
 export const copy = o => JSON.parse(JSON.stringify(o));
+// The same luck each time. base/ and js/ take `random` out of Math when they are loaded, so call this once before importing them, and again to begin anew.
+let q = 4711;
+export function luck(seed = 4711) {
+  q = seed;
+  Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647;
+}

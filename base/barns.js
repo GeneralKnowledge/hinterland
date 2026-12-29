@@ -182,6 +182,42 @@ export function shed(
   }
 }
 
+// A roof for a cart, on posts and open to the front (-z), so that what is loaded in the evening is dry in the morning. What stands under it is for others to draw.
+export function cartshed(b, { w: W = 2.7, d: D = 3.6, seed = 0.5, years = 0.6, means = 0.4, sand = false } = {}, g = flat) {
+  const h = of(seed),
+    H = 2.15 + 0.25 * h(1),
+    R = 0.55 + 0.45 * h(2),
+    [l, r] = [-W / 2, W / 2],
+    one = h(3) < 0.4; // one slope, or two that meet
+  crooked(b, { seed, years, means, W, D, H, top: H + R, much: 0.9 }, o => {
+    const y = z => (one ? H + R * (0.5 - z / D) : H);
+    for (const x of [l, r])
+      for (const z of [-D / 2, 0.1 * (h(4) - 0.5), D / 2]) {
+        const f = g(x, z) - 0.4;
+        drum(o, [x, f, z], [x + 0.08 * (h(5 + x + z) - 0.5), y(z), z], 0.08, { mat: WOOD, seed: h(9 + x + z) }, 6);
+        if (z && h(12 + x + z) < 0.7) stick(o, [x, y(z) - 0.55, z], [x, y(z) - 0.03, z - Math.sign(z) * 0.5], 0.04, w);
+      }
+    for (const x of [l, r]) stick(o, [x, y(-D / 2 - 0.2), -D / 2 - 0.2], [x, y(D / 2 + 0.2), D / 2 + 0.2], 0.065, { ...w, thin: 0.9 }); // prettier-ignore
+    for (const z of [-D / 2, D / 2]) stick(o, [l - 0.15, y(z) + 0.05, z], [r + 0.15, y(z) + 0.05, z], 0.06, w);
+    // boarded up at the back, and on the side the rain comes from as far as the boards went
+    planks(o, l, D / 2, r, D / 2, 0.1, () => y(D / 2) - 0.05, h, years, 8);
+    wall(o, l, D / 2, r, D / 2, H);
+    const e = h(20) < 0.5 ? l : r;
+    if (h(21) < 0.7) planks(o, e, D / 2, e, D / 2 - D * (0.4 + 0.5 * h(22)), 0.1, () => H * 0.62, h, years, 9);
+    const mat = sand ? STRAW : h(23) < 0.75 ? THATCH : EARTH,
+      v = 0.34;
+    if (one) slope(o, [r + v, y(D / 2 + 0.35), D / 2 + 0.35], [l - v, y(D / 2 + 0.35), D / 2 + 0.35], [l - v, y(-D / 2 - 0.4), -D / 2 - 0.4], [r + v, y(-D / 2 - 0.4), -D / 2 - 0.4], 0.17, mat); // prettier-ignore
+    else {
+      const n = -D / 2 - 0.35,
+        f = D / 2 + 0.35,
+        low = H - 0.12;
+      slope(o, [l - v, low, f], [l - v, low, n], [0.02, H + R, n], [0.02, H + R, f], 0.2, mat);
+      slope(o, [r + v, low, n], [r + v, low, f], [-0.02, H + R, f], [-0.02, H + R, n], 0.2, mat);
+      o.block(0, H + R + 0.1, 0, 0.42, 0.16, D + 0.8, { mat: STRAW, ...no, tx: 0.4 });
+    }
+  });
+}
+
 // ------------------------------------------------------------------ tools, hanging by their heads from 1.4 m or standing about
 const hung = (b, long) => stick(b, [0, 1.52, 0], [0.03, 1.52 - long, -0.02], 0.016);
 const scythe = b => {

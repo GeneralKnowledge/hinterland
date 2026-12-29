@@ -47,7 +47,9 @@ export class Line {
     this.waits = waits;
     Object.assign(this, { battle, men, x, z, yaw, pace, from, keeps, v: 0, met: 0 });
     // whoever is the best of them stands in front
-    const l = [...men].sort((a, b) => b.heart + b.skill - a.heart - a.skill);
+    // in front go those with a shield, and the bravest and best of them
+    const fit = m => m.heart + m.skill + (m.wear & (WEAR.shield | WEAR.tall) ? 0.4 : 0),
+      l = [...men].sort((a, b) => fit(b) - fit(a));
     FORMS[form](men.length).forEach(([a, b], i) => {
       const m = l[i];
       m.line = this;

@@ -4,7 +4,9 @@
 // One for each city (city.js): city.places. An inn beside the road (wayside.js) is a Places of its own, with houses of its own.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason, given } from 'base/blocks.js';
-import { PLACES, lightHall } from 'base/hall.js';
+import { lightHall } from 'base/hall.js';
+import { addition } from 'base/annex.js';
+import { house } from 'base/townplan.js';
 import { NAMES } from 'base/workshops.js';
 import { SHUT } from 'base/tavern.js';
 import { GEAR } from 'base/crowd.js';
@@ -60,8 +62,18 @@ export class Places {
   plots() {
     const { site, kind: how } = this.city;
     return ['tavern', 'stable', 'smithy'].map((kind, i) => {
-      const { x, z, y, yaw } = site.place(kind);
-      return { kind, P: PLACES[kind], x, z, y, k: hash(i, how.look, 971), yaw: yaw + Math.PI }; // the plan's fronts look the other way
+      const p = site.place(kind),
+        k = hash(i, how.look, 971),
+        [x, z] = house(p);
+      return {
+        kind,
+        P: addition(kind, p.add, k, { sand: !!how.sand }),
+        x,
+        z,
+        y: p.y,
+        k,
+        yaw: p.yaw + Math.PI,
+      }; // the plan's fronts look the other way
     });
   }
   // The trade's side of it: stores, loads, the tavern's guests.
@@ -107,7 +119,7 @@ export class Places {
       });
       p.shell = list.at(-1);
       p.d = p.shell.d;
-      p.shell.rooms = [{ c: p.plan.hall.c, h: p.plan.hall.h }];
+      p.shell.rooms = [{ c: p.plan.hall.c, h: p.plan.hall.h }, ...(p.plan.more ?? [])];
     }
   }
   // From a place's own frame to the city's, and to the world.
@@ -281,7 +293,12 @@ export class Places {
     const S = W?.store;
     if (this.dead || !S) return 'x';
     if (p.P.state) return JSON.stringify(this.state(p));
-    if (p.kind === 'tavern') return [S.tavern.wood > 0, Math.min(4, Math.ceil(S.tavern.casks))].join();
+    if (p.kind === 'tavern')
+      return [
+        S.tavern.wood > 0,
+        Math.min(4, Math.ceil(S.tavern.casks)),
+        Math.min(4, Math.round(S.tavern.food * 1.6)),
+      ].join();
     if (p.kind === 'smithy') return [W.hot, Math.round(S.smithy.iron), ...this.#shelf(S)].join();
     return Math.round(S.stable.hay / 3) + '';
   }
@@ -302,7 +319,11 @@ export class Places {
       S = W?.store,
       b = new Mason(p.k),
       o = {
-        tavern: () => ({ lit: S.tavern.wood > 0, beer: Math.min(1, S.tavern.casks / 4) }),
+        tavern: () => ({
+          lit: S.tavern.wood > 0,
+          beer: Math.min(1, S.tavern.casks / 4),
+          food: Math.min(4, Math.round(S.tavern.food * 1.6)),
+        }),
         smithy: () => ({ lit: W.hot, iron: Math.min(16, Math.round(S.smithy.iron)), has: this.#shelf(S) }),
         stable: () => ({ hay: Math.min(1.2, S.stable.hay / 12) }),
       }[p.kind];

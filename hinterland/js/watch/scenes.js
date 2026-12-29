@@ -791,8 +791,9 @@ const MOMENTS = [
     title: 'Somebody is buried',
     about: 'Those who knew them stand round the grave.',
     if: g => !!g.churchyard,
+    seed: 117, // few die: in this world two are buried within ten days, in most nobody is for a year or longer
     set: yardDay(
-      t => t.burial,
+      t => t.burial?.who.length > 3,
       () => 0.37,
     ),
     beats: [

@@ -185,7 +185,7 @@ export class Needs {
       free = people.at(n.id).filter(p => !busy.has(p.id)),
       known = !who && kind !== 'guard' && kind !== 'dear' && this.ask(n, kind);
     if (known && busy.has(known.id)) return null;
-    who ??= known || people.one(free);
+    who ??= known || people.whose(free, { guard: 'guard', dear: 'leader' }[kind] ?? null);
     if (!who) return null;
     const a = { id: s.next++, node: n.id, kind, name: who.name, who: who.id, day: this.day, until: this.day + days, ...o }; // prettier-ignore
     if (kind === 'spite') {

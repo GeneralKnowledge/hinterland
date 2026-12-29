@@ -68,7 +68,7 @@ export class Gallery {
   // What stands before whoever draws, or null: { px, wide, high }
   #plate(o, wide) {
     if (!this.posed(o) || !this.g.stage?.renderer || this.g.stage.deep) return null;
-    const p = this.#tools.studio.take({ kind: o.kind === 'home' ? 'home' : 'face', k: o.k, who: [o.b], does: WORK[o.f?.does] ?? 'sitting-idle', room: o.room, wide }); // prettier-ignore
+    const p = this.#tools.studio.take({ kind: o.kind === 'home' ? 'home' : 'face', k: o.k, who: [o.b], does: WORK[o.f?.does] ?? 'sitting-idle', room: o.room, wide, face: o.f && { k: o.f.face, age: o.f.age, she: o.f.she } }); // prettier-ignore
     this.pen.close();
     return p;
   }

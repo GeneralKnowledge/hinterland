@@ -37,7 +37,7 @@ export class Crops {
     this.cover = new Cover(stage, { ...kind, geometry: blades(ear), reach: [0, 0, 13, 20] });
     this.far = new Cover(stage, {
       ...kind,
-      geometry: blades({ ...ear, joints: 1, plain: true }),
+      geometry: blades({ ...ear, n: 4, w: 0.036, joints: 1, plain: true }), // fewer and wider: as much corn, half the triangles
       reach: [12, 19, 60, 95],
     });
     // Only where there is a field with something standing on it: anywhere else the squares would be worked out for nothing. From further off,

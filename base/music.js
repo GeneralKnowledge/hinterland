@@ -1,0 +1,214 @@
+// Music under a game: whole songs, chosen by where somebody is, that come and go so slowly that nobody notices when. Off unless a game makes one:
+//
+//   const music = new Music(sound, { songs, from, instead });
+//   music.update(dt, { place, calm });
+//
+// songs: [{ file, places: ['woods', ...], seconds }]; from: the folder they are in, with a / at the end.
+// instead: { desert: ['road'] }, whose songs a place has that has none of its own.
+// place: where somebody is; null where there is to be no music at all. calm: 0..1, how much of it is welcome just now.
+// often: 'off', 'some' (a song, then a few minutes without) or 'most' (hardly a pause). loud: 0..1, what somebody has set.
+//
+// A song is fetched shortly before it is played and forgotten afterwards. It is never unpacked whole, which would take 70 MB: it is an mp3 whose
+// pieces are all of one length and need nothing from each other (tools of a game make them so, see FORM), and is unpacked SLICE seconds at a time.
+export const FORM = { rate: 48000, kbps: 112, frame: 1152, bytes: 336 }; // samples and bytes of one piece
+const PIECE = FORM.frame / FORM.rate, // seconds
+  BEFORE = 4, // pieces unpacked before the first that is wanted, and after the last: a decoder needs a run-up, and gives nothing good of it
+  SLICE = 8, // seconds
+  JOIN = 0.05, // for so long one slice goes over into the next
+  AHEAD = 9, // so much is always ready
+  TICK = 0.12,
+  FETCH = 15; // seconds before it is wanted
+export const IN = 7, // seconds a song takes to come
+  OUT = 9, // and to go, at its end or when somebody has gone elsewhere
+  // seconds until somebody counts as being elsewhere: nobody wants another song at every bend of the road. Into a town or out of it is a real change.
+  STAY = { quick: 12, slow: 60 },
+  REST = { some: [100, 260], most: [5, 14] }, // seconds between two songs
+  AGAIN = 480; // what was heard less than so many seconds ago is not begun early because somebody comes to its place
+// How loud a song is with everything set to full. Songs are all made equally loud beforehand.
+export const LOUD = 0.3; // about 5 dB below a quiet wood, with the slider where it is at first
+
+// The songs for a place: its own, or else those of the places it borrows from.
+export function meant(songs, place, instead = {}) {
+  for (const p of [place, ...(instead[place] ?? [])]) {
+    const l = songs.filter(s => s.places.includes(p));
+    if (l.length) return l;
+  }
+  return [];
+}
+// One of them: any of the half that has not been heard for longest. heard: Map from file to when.
+export function pick(list, heard, random = Math.random) {
+  const at = s => heard.get(s.file) ?? -Infinity,
+    never = list.filter(s => !heard.has(s.file)),
+    l = never.length ? never : [...list].sort((a, b) => at(a) - at(b)).slice(0, Math.ceil(list.length / 2));
+  return l[Math.floor(random() * l.length)] ?? null;
+}
+// Which bytes to unpack for the seconds from..to of a song, and how far into what comes out of them `from` lies.
+export function cut(size, from, to) {
+  const all = Math.floor(size / FORM.bytes),
+    a = Math.max(0, Math.floor(from / PIECE) - BEFORE),
+    b = Math.min(all, Math.ceil(to / PIECE) + BEFORE);
+  return { a: a * FORM.bytes, b: b * FORM.bytes, skip: from - a * PIECE };
+}
+export const lasts = size => Math.floor(size / FORM.bytes) * PIECE;
+// How loud a song is at `t` of `long` seconds; gone: when it was told to go, if it was.
+export function level(t, long, gone = Infinity) {
+  const up = Math.min(1, Math.max(0, t / IN)),
+    left = Math.min(long - t, gone + OUT - t),
+    down = Math.min(1, Math.max(0, left / OUT));
+  return Math.sin((up * Math.PI) / 2) * Math.sin((down * Math.PI) / 2);
+}
+
+// One song being played.
+class Voice {
+  constructor(c, song, data, out) {
+    Object.assign(this, { c, song, data, long: lasts(data.byteLength), next: 0, zero: null, gone: Infinity, busy: false, over: false }); // prettier-ignore
+    this.playing = new Set();
+    this.gain = c.createGain();
+    this.gain.gain.value = 0;
+    this.gain.connect(out);
+    this.#more();
+  }
+  get t() {
+    return this.zero === null ? 0 : this.c.currentTime - this.zero;
+  }
+  leave() {
+    this.gone = Math.min(this.gone, this.t);
+  }
+  async #more() {
+    this.busy = true;
+    const from = this.next,
+      to = Math.min(this.long, from + SLICE + JOIN),
+      { a, b, skip } = cut(this.data.byteLength, from, to);
+    try {
+      const buffer = await this.c.decodeAudioData(this.data.slice(a, b));
+      if (this.over) return;
+      this.zero ??= this.c.currentTime + 0.1;
+      const s = this.c.createBufferSource(),
+        g = this.c.createGain(),
+        due = this.zero + from,
+        late = Math.max(0, this.c.currentTime + 0.01 - due), // the machine was busy: go on where it should be by now
+        at = due + late,
+        end = due + to - from;
+      if (at < end - JOIN) {
+        s.buffer = buffer;
+        g.gain.setValueAtTime(0, at);
+        g.gain.linearRampToValueAtTime(1, at + JOIN);
+        g.gain.setValueAtTime(1, Math.max(at + JOIN, end - JOIN));
+        g.gain.linearRampToValueAtTime(0, end);
+        s.connect(g).connect(this.gain);
+        s.start(at, skip + late, end - at);
+        this.playing.add(s);
+        s.onended = () => (this.playing.delete(s), g.disconnect());
+      }
+      this.next = from + SLICE;
+    } catch (e) {
+      console.warn('a song broke off', this.song.file, e);
+      this.end();
+    }
+    this.busy = false;
+  }
+  tick() {
+    const { t } = this;
+    if (this.zero !== null && (t >= this.long || t >= this.gone + OUT)) return this.end();
+    this.gain.gain.setTargetAtTime(level(t, this.long, this.gone), this.c.currentTime, 0.1);
+    if (!this.busy && this.next < this.long && this.next - t < AHEAD) this.#more();
+  }
+  end() {
+    if (this.over) return;
+    this.over = true;
+    this.data = null;
+    for (const s of this.playing) s.stop();
+    this.gain.disconnect();
+  }
+}
+
+export class Music {
+  constructor(sound, { songs, from = '', instead = {}, quick = [] }) {
+    Object.assign(this, { sound, songs: [...songs], from, instead, quick, often: 'some', loud: 0.6 });
+    this.heard = new Map();
+    this.voices = []; // the last one is what is playing; those before it are going
+    this.t = 0;
+    this.due = 0;
+    this.place = undefined; // where somebody has been for long enough
+    this.away = 0;
+    this.loudly = 0; // for how long music has not been welcome
+    this.wait = 10 + 12 * Math.random();
+    this.coming = null; // { song, data }, fetched and about to begin
+  }
+  // What is being played, if anything is.
+  get now() {
+    const v = this.voices.at(-1);
+    return v && v.gone === Infinity ? v.song : null;
+  }
+  update(dt, { place = null, calm = 1 }) {
+    const c = this.sound.ctx;
+    if (!c || !this.songs.length || (this.often === 'off' && !this.voices.length)) return;
+    if ((this.due -= dt) > 0) return;
+    const past = TICK - this.due;
+    this.due = TICK;
+    this.t += past;
+    if (!this.bus) {
+      this.bus = c.createGain();
+      this.bus.gain.value = 0;
+      this.bus.connect(this.sound.out);
+    }
+    this.bus.gain.setTargetAtTime(LOUD * this.loud * calm, c.currentTime, calm < 0.5 ? 0.6 : 2);
+    this.loudly = calm < 0.1 ? this.loudly + past : 0;
+    this.#where(place, past);
+    for (const v of this.voices) v.tick();
+    const last = this.voices.at(-1);
+    this.voices = this.voices.filter(v => !v.over);
+    if (last?.over && last.gone === Infinity) this.wait = this.#rest(); // it has come to its own end
+    const wrong = this.often === 'off' || this.loudly > 6 || !this.place || (this.now && !meant(this.songs, this.place, this.instead).includes(this.now)); // prettier-ignore
+    if (this.now) {
+      if (!wrong) return;
+      const v = this.voices.at(-1);
+      v.leave();
+      this.wait = this.loudly > 6 ? 40 : OUT * 0.8; // the next comes as this one goes, and not on top of it: they may not agree
+      return;
+    }
+    if (this.often === 'off' || !this.place || this.loudly > 0) return;
+    this.wait = Math.min(this.wait, REST[this.often][1]) - past;
+    if (this.wait < FETCH) this.#fetch();
+    if (this.wait <= 0 && this.coming?.data) {
+      const { song, data } = this.coming;
+      this.coming = null;
+      this.heard.set(song.file, this.t);
+      this.voices.push(new Voice(c, song, data, this.bus));
+    }
+  }
+  #rest() {
+    const [a, b] = REST[this.often] ?? REST.some;
+    return a + (b - a) * Math.random();
+  }
+  #where(place, past) {
+    if (place === this.place) return void (this.away = 0);
+    this.away += past;
+    const real = !place || !this.place || this.quick.includes(place) || this.quick.includes(this.place);
+    if (this.place !== undefined && this.away < (real ? STAY.quick : STAY.slow)) return;
+    this.place = place;
+    this.away = 0;
+    // whoever has just arrived hears the song of the place soon, unless it was only just played
+    if (
+      !this.now &&
+      meant(this.songs, place, this.instead).some(s => !(this.t - this.heard.get(s.file) < AGAIN))
+    )
+      this.wait = Math.min(this.wait, 6 + 10 * Math.random());
+  }
+  async #fetch() {
+    const list = meant(this.songs, this.place, this.instead);
+    if (this.coming && list.includes(this.coming.song)) return;
+    const song = pick(list, this.heard);
+    if (!song) return;
+    const it = (this.coming = { song, data: null });
+    try {
+      const r = await fetch(this.from + song.file);
+      if (!r.ok) throw Error(r.status);
+      it.data = await r.arrayBuffer();
+    } catch (e) {
+      console.warn('no music', song.file, e);
+      this.songs = this.songs.filter(s => s !== song); // not asked for again
+      if (this.coming === it) this.coming = null;
+    }
+  }
+}

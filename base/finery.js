@@ -121,6 +121,16 @@ export function finery(tube, o, fine) {
     const a = (i / 8) * TURN + PI,
       at = (s, y, k = 1) => [sin(a + s) * 0.103 * k, y, cos(a + s) * 0.119 * k + 0.002];
     net(60, GILT, 2, 2, (u, v) => at((u - 0.5) * 0.62 * (1 - 0.86 * v), 1.748 + (0.062 - 0.03 * (i % 2)) * v, 1 + 0.05 * v), { mark: 1 }); // prettier-ignore
+    cord(
+      60,
+      GILT,
+      [
+        [...at(0, 1.748), 0.008],
+        [...at(0, 1.81 - 0.03 * (i % 2), 1.05), 0.0035],
+      ],
+      4,
+      1,
+    ); // a rib up the middle: from the side a point would be nothing
     ball(60, i % 2 ? GILT : JEWEL, at(0, 1.816 - 0.03 * (i % 2), 1.05), 0.0085, 2);
     ball(60, JEWEL, at(0, 1.729, 1.03), 0.0075, 0, 4);
   }

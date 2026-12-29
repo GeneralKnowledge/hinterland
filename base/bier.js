@@ -75,28 +75,49 @@ export function bier(b, { dye = 5, edge, small = 0, flowers = 8 } = {}) {
     stick(b, [s * 0.36, 0, -LONG / 2 - 0.36], [s * 0.36, 0, LONG / 2 + 0.36], 0.032, w);
   for (let i = 0; i < 7; i++) b.block((hash(i, 1, 2622) - 0.5) * 0.03, 0.02, -0.9 + i * 0.3, 0.74, 0.035, 0.22, { ...w, seed: hash(i, 2, 2622) }); // prettier-ignore
   shroud(b, 0.055, { dye, edge, small });
+  // what people have laid on it on the way: a stalk and a few petals each
   for (let i = 0; i < flowers; i++) {
-    const h = n => hash(i, n, 2623);
-    b.block((h(1) - 0.5) * 0.34, 0.26 + 0.06 * h(2), -0.75 + 1.3 * h(3), 0.07, 0.04, 0.07, { ...rag([3, 5, 14, 9][Math.floor(4 * h(4))]), yaw: 3 * h(5) }); // prettier-ignore
+    const h = n => hash(i, n, 2623),
+      k = 1 - 0.45 * small,
+      z = (-0.7 + 1.25 * h(3)) * k,
+      x = (h(1) - 0.5) * 0.3 * k,
+      y = 0.055 + tall(z / k, x / k) * k + 0.012,
+      a = 6.28 * h(5),
+      dye = [3, 5, 14, 9][Math.floor(4 * h(4))];
+    b.round([x, y, z], [x + 0.13 * cos(a), y - 0.01, z + 0.13 * sin(a)], 0.004, 0.003, rag(2), 3);
+    for (let j = 0; j < 3; j++) b.block(x + 0.012 * cos(j * 2.1 + a), y - 0.006 + 0.004 * j, z + 0.012 * sin(j * 2.1 + a), 0.05, 0.012, 0.022, { ...rag(dye), yaw: a + j * 1.05 }); // prettier-ignore
   }
   return b;
 }
-// Head at +z. y: what they lie on.
+// Along a body under a cloth, the head at +z: how far along, half as wide, how high.
+const LIES = [[-0.92, 0.02, 0.12], [-0.9, 0.12, 0.2], [-0.8, 0.13, 0.19], [-0.45, 0.17, 0.17], [-0.1, 0.21, 0.21], [0.25, 0.25, 0.24], [0.48, 0.24, 0.23], [0.58, 0.12, 0.17], [0.68, 0.11, 0.22], [0.82, 0.1, 0.22], [0.9, 0.02, 0.12]], // prettier-ignore
+  lies = z => {
+    const j = Math.max(
+        1,
+        LIES.findIndex(l => l[0] >= z),
+      ),
+      [a, b] = [LIES[j - 1], LIES[j]],
+      u = Math.max(0, Math.min(1, (z - a[0]) / (b[0] - a[0])));
+    return [z, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+  },
+  tall = (z, x) => {
+    const [, r, h] = lies(z);
+    return h * Math.sqrt(Math.max(0, 1 - (x / r) ** 2)) ** 0.8;
+  };
+// y: what they lie on.
 function shroud(b, y, { dye = 5, edge, small = 0 }) {
   const k = 1 - 0.45 * small,
-    // along the body: how far along, half as wide, how high
-    l = [[-0.92, 0.02, 0.12], [-0.9, 0.12, 0.2], [-0.8, 0.13, 0.19], [-0.45, 0.17, 0.17], [-0.1, 0.21, 0.21], [0.25, 0.25, 0.24], [0.48, 0.24, 0.23], [0.58, 0.12, 0.17], [0.68, 0.11, 0.22], [0.82, 0.1, 0.22], [0.9, 0.02, 0.12]]; // prettier-ignore
-  b.loft(
-    l.map(([z, r, h], j) =>
-      Array.from({ length: 9 }, (_, i) => {
-        const a = (i / 8) * PI,
-          f = 1 + 0.05 * sin(i * 2.3 + j * 1.7);
-        return [cos(a) * r * k * f * 1.02, y + sin(a) ** 0.8 * h * k * f, z * k];
-      }),
-    ),
-    rag(dye),
-  );
-  if (edge !== undefined) for (const z of [-0.5, 0.05, 0.4]) b.block(0, y + 0.02, z * k, 0.52 * k, 0.235 * k, 0.05, rag(edge)); // prettier-ignore
+    over = (l, more, wave) =>
+      l.map(([z, r, h], j) =>
+        Array.from({ length: 9 }, (_, i) => {
+          const a = (i / 8) * PI,
+            f = more + wave * sin(i * 2.3 + j * 1.7);
+          return [cos(a) * r * k * f * 1.02, y + Math.max(0, sin(a)) ** 0.8 * h * k * f, z * k];
+        }),
+      );
+  b.loft(over(LIES, 1, 0.05), rag(dye));
+  // tied round with ribbons
+  if (edge !== undefined) for (const z of [-0.5, 0.05, 0.4]) b.loft(over([lies(z - 0.025), lies(z + 0.025)], 1.09, 0), rag(edge)); // prettier-ignore
 }
 // Two trestles, as high as funeral.js has it set down.
 export function stand(b, high = 0.92) {

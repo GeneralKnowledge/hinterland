@@ -1170,6 +1170,7 @@ export class City extends Part {
         o.gear = GEAR.none;
         o.yaw = atan2(o.x - st.x, o.z - st.z);
       }
+      this.funerals.aside(m, o);
       if (o.torch && !o.hid) {
         // where the end of it is, in the hand of whoever carries it (base/drill.js)
         const [c, s, T] = [Math.cos(o.yaw), Math.sin(o.yaw), this.tall(m)];

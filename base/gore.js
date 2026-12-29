@@ -387,11 +387,15 @@ export function write(d, o, g) {
   d[o + 21] = NECK;
   d[o + 22] = g.guts;
   d[o + 23] = g.cuts.length;
-  g.cuts.forEach((c, i) => {
-    if (i >= CUTS) return;
-    const k = o + 24 + i * 12;
-    d.set([...c.at, c.long, ...c.N, c.wide, ...c.I, KIND[c.kind] + 0.98 * c.ran], k);
-  });
+  const n = min(CUTS, g.cuts.length);
+  for (let i = 0; i < n; i++) {
+    const c = g.cuts[i],
+      k = o + 24 + i * 12;
+    for (let j = 0; j < 3; j++) ((d[k + j] = c.at[j]), (d[k + 4 + j] = c.N[j]), (d[k + 8 + j] = c.I[j]));
+    d[k + 3] = c.long;
+    d[k + 7] = c.wide;
+    d[k + 11] = KIND[c.kind] + 0.98 * c.ran;
+  }
   return true;
 }
 export const apart = g => !!(g?.any && (g.split || g.skull || g.guts > 0.01));

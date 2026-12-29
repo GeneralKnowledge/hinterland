@@ -775,7 +775,7 @@ export class Rampart {
       const p = this.w.parts[part],
         mid = (p.u1 - p.u0) / 2,
         long = ceil(p.high / RISE) * GO,
-        low = lerp(p.g0, p.g1, u / (p.u1 - p.u0)) - min(...[0.2, 0.9, 1.6].map(by => this.city.site.y(...this.line.at(p.side, p.u0 + u - by, -HALF - 0.7)))); // prettier-ignore
+        low = lerp(p.g0, p.g1, u / (p.u1 - p.u0)) - min(...[0.2, 0.9, 1.6].map(by => this.site.y(...this.line.at(p.side, p.u0 + u - by, -HALF - 0.7)))); // prettier-ignore
       if (!p.breach) out.set(part, { x0: mid - u, x1: mid - u - long, u0: u, u1: u + long + 1, low });
     }
     return out;

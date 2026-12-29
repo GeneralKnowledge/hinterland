@@ -10,15 +10,19 @@ import { midden, coop } from 'base/barns.js';
 import { fence } from 'base/handmade.js';
 import { tufts } from 'base/leftovers.js';
 import { CITIES } from './lands.js';
-import { LINES } from './wall.js';
+import { cities } from './cities.js';
+import { linesOf } from './wall.js';
 import { sample, water, treads, cleared } from './map.js';
 import { settling, grown } from './outside.js';
 
-const { hypot, atan2, floor, cos, sin, max, min, round, abs } = Math,
+const { hypot, floor, cos, sin, max, min, round, abs } = Math,
   CHUNK = 30,
   SEEN = TOUCH ? 260 : 360,
   // How many have come by the first day, and which gates have the most traffic. Until people decide it (docs: Outside the gates), it is a middling year.
-  NOW = { meridian: { many: 78, years: 7, dry: true, use: [0.9, 0.35, 0.3, 0.75] }, hartholm: { many: 96, years: 9, use: [1, 0.55, 0.25, 0] } };
+  NOW = {
+    meridian: { many: 78, years: 7, dry: true, use: [0.9, 0.35, 0.3, 0.75] },
+    hartholm: { many: 96, years: 9, use: [1, 0.55, 0.25, 0] },
+  };
 
 export class Outside {
   // ways(x, z, r): the roads, as outskirts.js has them; free(x, z): whether nobody else has anything there; date(): today
@@ -29,26 +33,35 @@ export class Outside {
     cleared.at = (x, z) => this.cleared(x, z);
   }
   #place(c) {
-    const wall = LINES[c.id],
+    const site = cities[c.id],
+      line = linesOf(site).at(-1),
       { use } = this.state[c.id],
       roads = [],
       // where somebody is set down who comes to the city or is thrown out of it (city.js: front, outside)
-      kept = [0, 1, 2, 3].flatMap(g => [[278, 0.03], [294, 0.02]].map(([r, a]) => [r * cos((g * Math.PI) / 2 + a), r * sin((g * Math.PI) / 2 + a)])); // prettier-ignore
-    for (const [x0, z0, x1, z1, half, busy] of this.ways(c.x, c.z, 420)) {
-      const l = hypot(x1 - x0, z1 - z0),
-        n = max(1, round(l / 3));
-      for (let i = 0; i < n; i++) {
-        const x = x0 + ((x1 - x0) * i) / n - c.x,
-          z = z0 + ((z1 - z0) * i) / n - c.z;
-        if (hypot(x, z) < 430) roads.push({ x, z, half, use: min(1, 0.4 + 0.6 * busy) });
-      }
-    }
+      kept = site.gates.flatMap(g => [g.at(46, 1), g.at(62, 2)]),
+      along = (x0, z0, x1, z1, half, busy) => {
+        const n = max(1, round(hypot(x1 - x0, z1 - z0) / 3));
+        for (let i = 0; i < n; i++) {
+          const x = x0 + ((x1 - x0) * i) / n,
+            z = z0 + ((z1 - z0) * i) / n;
+          if (hypot(x, z) < 460 && line.off(x, z) > 0)
+            roads.push({ x, z, half, use: min(1, 0.4 + 0.6 * busy) });
+        }
+      };
+    // from the gates by the city's own ways, and on by the roads of the country
+    for (const w of site.plan.ways) if (w.kind === 'road') w.pts.forEach((p, i) => i && along(...w.pts[i - 1], ...p, 3, 0.8)); // prettier-ignore
+    for (const [x0, z0, x1, z1, half, busy] of this.ways(c.x, c.z, 460)) along(x0 - c.x, z0 - c.z, x1 - c.x, z1 - c.z, half, busy); // prettier-ignore
     return {
-        off: (x, z) => hypot(x, z) - wall.r(atan2(z, x)),
-        gates: [0, 1, 2, 3].map(g => ({ x: round(cos((g * Math.PI) / 2)) * 232, z: round(sin((g * Math.PI) / 2)) * 232, use: use[g] })).filter(g => g.use), // prettier-ignore
-        roads,
-        ground: (x, z) => sample(x + c.x, z + c.z),
-        free: (x, z) => !kept.some(p => hypot(p[0] - x, p[1] - z) < 5) && this.free(x + c.x, z + c.z) && water(x + c.x, z + c.z) < sample(x + c.x, z + c.z) - 0.3,
+      off: (x, z) => line.off(x, z),
+      near: 13, // no wall has a ditch now, but the guards want to see who comes
+      gates: line.gates.map((g, i) => ({ x: g.x, z: g.z, use: use[i] ?? 0.5 })),
+      roads,
+      ground: (x, z) => sample(x + c.x, z + c.z),
+      free: (x, z) =>
+        !kept.some(p => hypot(p[0] - x, p[1] - z) < 5) &&
+        this.free(x + c.x, z + c.z) &&
+        site.water(x, z, 3) === null &&
+        water(x + c.x, z + c.z) < sample(x + c.x, z + c.z) - 0.3,
     };
   }
   // Another world, or another day on which it looks different: it is all reckoned again.
@@ -75,7 +88,11 @@ export class Outside {
   town(i, all) {
     if (this.towns[i]) return this.towns[i];
     const c = CITIES[i];
-    this.work[i] ??= settling(round(hash(this.seed | 0, c.id.length, 2321) * 1e6), this.#place(c), this.state[c.id]);
+    this.work[i] ??= settling(
+      round(hash(this.seed | 0, c.id.length, 2321) * 1e6),
+      this.#place(c),
+      this.state[c.id],
+    );
     const from = performance.now();
     for (;;) {
       const { done, value } = this.work[i].next();
@@ -103,7 +120,8 @@ export class Outside {
       if (['stall', 'ale', 'fire', 'wash'].includes(o.kind)) lay(`out ${c.id} f${j}`, [to(-o.wide * 0.3, -o.deep * 0.45), to(o.wide * 0.3, -o.deep * 0.45)], 0.7, 0.8); // prettier-ignore
     });
     this.towns[i] = { c, ...s, parts, laid, bare: this.#bare(s.things) };
-    if (s.things.length) this.changed(c.x, c.z, 232 + 60 + max(...s.things.map(o => o.off)));
+    if (s.things.length)
+      this.changed(c.x, c.z, linesOf(cities[c.id]).at(-1).most + 60 + max(...s.things.map(o => o.off)));
     return this.towns[i];
   }
   // How much of a wood is left round them, in squares of 3 m: nothing beside a door, all of it again some fifteen metres off.
@@ -151,7 +169,7 @@ export class Outside {
     for (let i = 0; i < CITIES.length; i++) {
       const c = CITIES[i],
         d = hypot(x - c.x, z - c.z);
-      if (d > 900 || d < 232) continue;
+      if (d > 900) continue;
       const t = this.towns[i];
       if (!t) continue;
       const X = x - c.x,
@@ -226,7 +244,8 @@ export class Outside {
     else if (o.kind === 'fire') hearth(b, { seed }, g);
     else if (o.kind === 'rest') rest(b, { seed }, g);
     else if (o.kind === 'wash') washplace(b, seed, { g, busy: true });
-    else if (o.kind === 'line') line(b, seed, { g, has: [0, 1, 2, 4, 5, 6].filter(i => hash(floor(seed * 999), i, 2323) < 0.75), which: floor(seed * 7) }); // prettier-ignore
+    else if (o.kind === 'line')
+      line(b, seed, { g, has: [0, 1, 2, 4, 5, 6].filter(i => hash(floor(seed * 999), i, 2323) < 0.75), which: floor(seed * 7) }); // prettier-ignore
     else if (o.kind === 'heap') midden(put(b, 0, g(0, 0), 0), 0.95, seed);
     else {
       const x = W / 2,
@@ -235,7 +254,8 @@ export class Outside {
       if (o.kind === 'pen') coop(put(b, 0.2, g(0.2, z - 0.7), z - 0.7), seed);
       else
         for (let v = -z + 0.5; v < z - 0.2; v += 0.62)
-          for (let u = -x + 0.4; u < x - 0.2; u += 0.55) tufts(put(b, u, g(u, v), v), 4, 0.16, floor(seed * 99 + u * 7 + v * 3), 0.24);
+          for (let u = -x + 0.4; u < x - 0.2; u += 0.55)
+            tufts(put(b, u, g(u, v), v), 4, 0.16, floor(seed * 99 + u * 7 + v * 3), 0.24);
     }
   }
 }

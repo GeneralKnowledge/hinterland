@@ -20,7 +20,10 @@ const FINE = 0.5, // the squares of TownFill.what
 const inside = (l, x, z) => {
   let k = false;
   for (let i = 0, j = l.length - 1; i < l.length; j = i++)
-    if (l[i][1] > z !== l[j][1] > z && x < ((l[j][0] - l[i][0]) * (z - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0])
+    if (
+      l[i][1] > z !== l[j][1] > z &&
+      x < ((l[j][0] - l[i][0]) * (z - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]
+    )
       k = !k;
   return k;
 };
@@ -75,8 +78,12 @@ function fit(line, gate, roads, fixed) {
     probe = [];
   for (let i = 0; i < n; i++)
     for (let k = 0; k < 6; k++)
-      probe.push([lerp(line[i][0], line[(i + 1) % n][0], k / 6), lerp(line[i][1], line[(i + 1) % n][1], k / 6)]);
-  const area = l => l.reduce((t, p, i) => t + p[0] * l[(i + 1) % l.length][1] - p[1] * l[(i + 1) % l.length][0], 0) / 2,
+      probe.push([
+        lerp(line[i][0], line[(i + 1) % n][0], k / 6),
+        lerp(line[i][1], line[(i + 1) % n][1], k / 6),
+      ]);
+  const area = l =>
+      l.reduce((t, p, i) => t + p[0] * l[(i + 1) % l.length][1] - p[1] * l[(i + 1) % l.length][0], 0) / 2,
     was = area(line);
   let best = null,
     cost = 1e9;
@@ -109,13 +116,14 @@ function fit(line, gate, roads, fixed) {
           const e = [hypot(P[0] - A[0], P[1] - A[1]), hypot(Q[0] - B[0], Q[1] - B[1])];
           if (min(...e) < 9) continue;
           const more = area(l) - was,
-            v = by + 25 * abs(turn) + 0.012 * more + 1.5 * m.reduce((t, x) => t + max(0, abs(x) - 0.8) * 8, 0);
+            v =
+              by + 60 * abs(turn) + 0.012 * more + 1.5 * m.reduce((t, x) => t + max(0, abs(x) - 0.8) * 8, 0);
           if (v >= cost || more < 0) continue;
-          if (probe.some(p => hypot(p[0] - c[0], p[1] - c[1]) < 160 && !inside(l, ...p) && beside([...l, l[0]], ...p)[0] > 0.25)) continue; // prettier-ignore
+          if (probe.some(p => !inside(l, ...p) && beside([...l, l[0]], ...p)[0] > 0.25)) continue; // prettier-ignore
           // and nothing crosses itself
           if (l.some((p, k) => k > 2 && k < l.length - 1 && [[P, A], [A, B], [B, Q]].some(([a, b]) => p !== a && p !== b && l[k + 1] !== a && cross(p, l[k + 1], a, b) !== null))) continue; // prettier-ignore
           cost = v;
-          best = { line: l, at: { x: c[0], z: c[1], nx, nz, way: road.w }, ends: [A, B] };
+          best = { line: l, at: { x: c[0], z: c[1], nx, nz, way: road.w, s, on: out }, ends: [A, B] };
         }
     }
   }
@@ -142,8 +150,9 @@ export class Line {
       if (!f) continue;
       line = f.line;
       for (const p of f.ends) fixed.add(p);
-      const { x, z, nx, nz, way } = f.at;
-      this.gates.push({ i: this.gates.length, x, z, nx, nz, way, from: f.ends[0], out: atan2(nz, nx) });
+      const { nx, nz } = f.at;
+      // s: how many metres along its road it stands; on: 1 if the road is counted outwards, -1 if inwards; of: the gate of the plan it was built for
+      this.gates.push({ i: this.gates.length, of: g, ...f.at, from: f.ends[0], out: atan2(nz, nx) });
     }
     const n = line.length;
     this.line = line;
@@ -179,7 +188,8 @@ export class Line {
       }
     }
     for (const w of plan.ways)
-      for (const t of through(line, w.pts)) hole('way', t, this.left === null ? 1.3 : (w.half ?? WAYS[w.kind] ?? 1.3) + 0.8, {});
+      for (const t of through(line, w.pts))
+        hole('way', t, this.left === null ? 1.3 : (w.half ?? WAYS[w.kind] ?? 1.3) + 0.8, {});
     this.#cut(lies);
     this.stairs = this.left === null ? this.#stairs(site.fill) : [];
   }
@@ -189,12 +199,16 @@ export class Line {
       full = p => {
         const taken = (u, v) => {
           const [x, z] = this.at(p.side, p.u0 + u, v);
-          return (fill?.what[(floor(z / FINE) + SQUARES / 2) * SQUARES + floor(x / FINE) + SQUARES / 2] ?? 0) > 0;
+          return (
+            (fill?.what[(floor(z / FINE) + SQUARES / 2) * SQUARES + floor(x / FINE) + SQUARES / 2] ?? 0) > 0
+          );
         };
         const L = p.u1 - p.u0,
           long = ceil((10.6 + max(0, p.up - 0.8)) / RISE) * GO + 1.8;
         let best = null;
-        for (let u = max(1.5, 4.5 * p.t0) + 1; u + long < L - max(1.5, 4.5 * p.t1) - 1; u += 1) {
+        const from = p.gate0 === null ? max(1.5, 4.5 * p.t0) + 1 : 11,
+          till = L - (p.gate1 === null ? max(1.5, 4.5 * p.t1) + 1 : 11);
+        for (let u = from; u + long < till; u += 1) {
           if (p.holes.some(h => u < h.u + h.half + 1 && u + long > h.u - h.half - 1)) continue;
           let n = 0;
           for (let k = 0; k <= long; k += 0.5) for (const v of [-2.8, -3.6]) n += taken(u + k, v);
@@ -205,7 +219,7 @@ export class Line {
     for (let i = 0; i < this.parts.length; i += 3) {
       const l = [0, 1, 2].map(k => this.parts[i + k] && full(this.parts[i + k])).filter(Boolean);
       l.sort((a, b) => a.n - b.n || a.part - b.part);
-      if (l[0] && l[0].part - (out.at(-1)?.part ?? -9) > 1) out.push(l[0]);
+      if (l[0]?.n < 13 && l[0].part - (out.at(-1)?.part ?? -9) > 1) out.push(l[0]);
     }
     return out;
   }
@@ -214,8 +228,8 @@ export class Line {
     return this.stairs.map(({ part, u, long }) => {
       const p = this.parts[part],
         s = this.sides[p.side],
-        [x, z] = this.at(p.side, p.u0 + u + long / 2, -HALF - 0.8);
-      return { x, z, yaw: atan2(s.nx, s.nz), wide: long, deep: 1.8 };
+        [x, z] = this.at(p.side, p.u0 + u - 0.9 + long / 2, -HALF - 0.8);
+      return { x, z, yaw: atan2(s.nx, s.nz), wide: long + 1.8, deep: 1.8 };
     });
   }
   // Pieces between the towers, measured out by hand and eye, and how high the ground lies under each of their ends.
@@ -238,7 +252,12 @@ export class Line {
         n = max(1, round(s.long / lerp(31, 48, steep))),
         cuts = [];
       for (let j = 0; j <= n; j++) {
-        let u = j === 0 ? 0 : j === n ? s.long : (s.long * (j + 0.24 * (hash(key + s.i * 40 + j, 1, 2203) - 0.5))) / n;
+        let u =
+          j === 0
+            ? 0
+            : j === n
+              ? s.long
+              : (s.long * (j + 0.24 * (hash(key + s.i * 40 + j, 1, 2203) - 0.5))) / n;
         // nobody puts a tower over a door, or into the water
         if (j && j < n)
           for (const h of s.holes) if (abs(u - h.u) < h.half + 4) u = h.u + (u < h.u ? -1 : 1) * (h.half + 4);
@@ -258,7 +277,13 @@ export class Line {
       }
     }
     const M = nodes.length;
-    nodes.forEach(o => (o.y = max(...[-HALF, 0, HALF].map(v => lies(o.x + v * 0.7, o.z)), ...[-HALF, HALF].map(v => lies(o.x, o.z + v * 0.7)))));
+    nodes.forEach(
+      o =>
+        (o.y = max(
+          ...[-HALF, 0, HALF].map(v => lies(o.x + v * 0.7, o.z)),
+          ...[-HALF, HALF].map(v => lies(o.x, o.z + v * 0.7)),
+        )),
+    );
     for (const g of this.gates) {
       // a gatehouse stands level, as high as the road goes through it
       g.y = lies(g.x, g.z);
@@ -350,7 +375,8 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
     h = (i, q) => hash(K + i * 7, q, 2203),
     log = [{ year: line.begun, what: 'begun', text: SAYS.begun }],
     parts = line.parts.map(p => ({ ...p })),
-    towers = line.nodes.filter(o => !o.gate && !line.gates.some(g => hypot(g.x - o.x, g.z - o.z) < GATE + 1)).map(o => ({ x: o.x, z: o.z, y: o.y, corner: o.corner, side: o.side })); // prettier-ignore
+    // none where a corner goes in sharply: it would stand in the way along the top
+    towers = line.nodes.filter(o => !o.gate && !(o.corner && line.sides[o.side].turn < -0.45) && !line.gates.some(g => hypot(g.x - o.x, g.z - o.z) < GATE + 1)).map(o => ({ x: o.x, z: o.z, y: o.y, corner: o.corner, side: o.side })); // prettier-ignore
   // ---- as it was laid out
   const N = parts.length;
   parts.forEach((p, i) => {
@@ -470,7 +496,11 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
     t.a = atan2(t.z - line.about[1], t.x - line.about[0]);
     t.easy = max(...by.map(p => p.easy));
     t.down = min(...by.map(p => p.down));
-    t.left = by.some(p => p.fate === 'gone') ? 'gone' : by.every(p => p.fate !== 'stands') && line.left !== null ? 'stump' : 'stands';
+    t.left = by.some(p => p.fate === 'gone')
+      ? 'gone'
+      : by.every(p => p.fate !== 'stands') && line.left !== null
+        ? 'stump'
+        : 'stands';
     t.walk = max(...l);
     t.foot = min(...l);
     t.kind ??= h(i, 21) < 0.2 ? 'open' : 'square';
@@ -542,7 +572,10 @@ export { LIFT, TREAD };
 export function rounds(w) {
   const l = w.parts,
     IN = 0.7,
-    from = max(0, l.findIndex(p => gateAt(w, p, -1))),
+    from = max(
+      0,
+      l.findIndex(p => gateAt(w, p, -1)),
+    ),
     out = [];
   if (w.line.left !== null) return out;
   for (let k = 0; k < l.length; k++) {

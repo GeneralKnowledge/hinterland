@@ -17,6 +17,7 @@ import { Homesteads } from '../homesteads.js';
 import { tidy } from '../steading.js';
 import { swept as yarded } from '../crossings.js';
 import { pastured } from '../homesteads/bounds.js';
+import { cities as sites } from '../cities.js';
 import { felled } from '../grows.js';
 import { Outskirts, nobody, taken } from '../outskirts.js';
 import { Arena } from '../arena.js';
@@ -89,7 +90,7 @@ export function country(g) {
   swept.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z) || edge.outside.test(x, z, 1.4);
   // Nobody lives alone right beside a city, a farm on the road or a gang.
   nobody.test = (x, z) =>
-    CITIES.some(c => Math.hypot(x - c.x, z - c.z) < c.flat + 25) ||
+    CITIES.some(c => Math.hypot(x - c.x, z - c.z) < sites[c.id].most + 25) ||
     roads.set.lairs.some(l => Math.hypot(l[0] - x, l[1] - z) < 28) ||
     yarded(x, z, 12);
 

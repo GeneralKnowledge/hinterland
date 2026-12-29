@@ -93,16 +93,18 @@ function piece(b, f, w, p, { war, stair }) {
     X = u => a - u, // from a place along the side
     hole = p.breach,
     // whether something at u, so wide to either side, would be in a door or over the water
-    open = (u, r = 0) => (hole && abs(u - hole.at) < hole.w / 2 + r) || p.holes.some(o => abs(u - o.u) < o.half + r),
+    open = (u, r = 0) =>
+      (hole && abs(u - hole.at) < hole.w / 2 + r) || p.holes.some(o => abs(u - o.u) < o.half + r),
     lo = STUFF[p.style],
     up = STUFF[p.top];
   const run = (x0, x1, H, J, from = D) => {
     if (x1 - x0 < 0.3) return;
     if (J > from) slab(b, x0, x1, from, J, -HALF, face(from, H), -HALF, face(J, H), { ...lo, seed: h(4) });
-    if (from === D) slab(b, x0, x1, D, 1.3 + 0.5 * h(5), HALF - 0.4, HALF + 1.05, HALF - 0.4, HALF + 0.02, {
-      ...lo,
-      seed: h(6),
-    }); // a foot that leans against it
+    if (from === D)
+      slab(b, x0, x1, D, 1.3 + 0.5 * h(5), HALF - 0.4, HALF + 1.05, HALF - 0.4, HALF + 0.02, {
+        ...lo,
+        seed: h(6),
+      }); // a foot that leans against it
     if (H > J + 0.1) {
       J = max(J, from);
       slab(b, x0, x1, J, H, -HALF + 0.07, face(J, H) - 0.09, -HALF + 0.07, face(H, H) - 0.05, {
@@ -114,7 +116,10 @@ function piece(b, f, w, p, { war, stair }) {
   };
   const all = q => {
     // from door to door, and over each of them an arch
-    const gaps = [...p.holes.map(o => ({ u: o.u, r: o.half, o })), ...(hole ? [{ u: hole.at, r: hole.w / 2 }] : [])].sort((a, b) => a.u - b.u);
+    const gaps = [
+      ...p.holes.map(o => ({ u: o.u, r: o.half, o })),
+      ...(hole ? [{ u: hole.at, r: hole.w / 2 }] : []),
+    ].sort((a, b) => a.u - b.u);
     let u = 0;
     if (p.fate === 'stump') {
       // what was not worth carrying away
@@ -124,7 +129,18 @@ function piece(b, f, w, p, { war, stair }) {
           u1 = (L * (i + 1)) / n;
         if (open((u0 + u1) / 2, 0.8)) continue;
         const y = max(0.35, H * (0.5 + 0.75 * h(400 + i) * h(430 + i)));
-        slab(b, X(u1), X(u0), D, y, -HALF, face(D, H), -HALF + 0.15 * h(460 + i), face(y, H) - 0.3 * h(490 + i), { ...lo, seed: h(4) });
+        slab(
+          b,
+          X(u1),
+          X(u0),
+          D,
+          y,
+          -HALF,
+          face(D, H),
+          -HALF + 0.15 * h(460 + i),
+          face(y, H) - 0.3 * h(490 + i),
+          { ...lo, seed: h(4) },
+        );
       }
       return;
     }
@@ -220,19 +236,19 @@ function piece(b, f, w, p, { war, stair }) {
         f.block(x, J + 0.55, out(J) - 0.03 + bulge * (1 - (x / a) ** 2) * 0.9, 0.17, 0.17, 0.06, dark);
   // A rail towards the city, as far as it still stands
   if (!old)
-   rough(f, h(50), g => {
-    const n = max(2, round(L / 2.6));
-    for (let i = 0; i < n; i++) {
-      const x0 = lerp(-a, a, i / n),
-        x1 = lerp(-a, a, (i + 1) / n);
-      if (hash(p.i * 40 + i, w.seed, 2233) < 0.15 + 0.5 * p.worn) continue;
-      if (hole && abs((x0 + x1) / 2 - X(hole.at)) < hole.w / 2 + 2) continue;
-      if (stair && x0 < stair.x1 + 0.3 && x1 > stair.x1 - 2.4) continue;
-      g.block(x0, H - 0.1, -HALF + 0.12, 0.13, 1.1, 0.13, wood);
-      for (const y of [0.45, 0.88])
-        g.block((x0 + x1) / 2, H + y, -HALF + 0.12, x1 - x0 + 0.1, 0.1, 0.08, wood);
-    }
-  });
+    rough(f, h(50), g => {
+      const n = max(2, round(L / 2.6));
+      for (let i = 0; i < n; i++) {
+        const x0 = lerp(-a, a, i / n),
+          x1 = lerp(-a, a, (i + 1) / n);
+        if (hash(p.i * 40 + i, w.seed, 2233) < 0.15 + 0.5 * p.worn) continue;
+        if (hole && abs((x0 + x1) / 2 - X(hole.at)) < hole.w / 2 + 2) continue;
+        if (stair && x0 < stair.x1 + 0.3 && x1 > stair.x1 - 2.4) continue;
+        g.block(x0, H - 0.1, -HALF + 0.12, 0.13, 1.1, 0.13, wood);
+        for (const y of [0.45, 0.88])
+          g.block((x0 + x1) / 2, H + y, -HALF + 0.12, x1 - x0 + 0.1, 0.1, 0.08, wood);
+      }
+    });
   // Steps up to a neighbour that stands higher
   for (const d of [-1, 1]) {
     const q = w.parts[(p.i + d + w.parts.length) % w.parts.length];
@@ -275,7 +291,10 @@ function arches(b, f, x, o, H, h, over) {
       arc = k => [c - (cos((k / N) * PI) * w) / 2, y0 + sin((k / N) * PI) * rise];
     if (i) {
       // it stands in the water with an edge against it
-      slab(b, c - w / 2 - pier, c - w / 2, o.y - 1.5, top + 0.02, -HALF, z1, -HALF, z1, { ...STUFF.old, seed: h(510 + i) });
+      slab(b, c - w / 2 - pier, c - w / 2, o.y - 1.5, top + 0.02, -HALF, z1, -HALF, z1, {
+        ...STUFF.old,
+        seed: h(510 + i),
+      });
       for (const s of [-1, 1]) b.block(c - w / 2 - pier / 2, o.y - 1.5, s * (HALF - 0.1), pier * 0.72, y0 - o.y + 1.5, pier * 0.72, { ...STUFF.old, seed: h(520 + i), yaw: PI / 4 }); // prettier-ignore
     }
     for (let k = 0; k < N; k++) {
@@ -299,8 +318,20 @@ function arches(b, f, x, o, H, h, over) {
       for (const y of [0.5, 1.5]) b.block(c, o.y + y, 0.4, w, 0.1, 0.12, { mat: IRON, ...no });
       slabOnly(b, c - w / 2, c + w / 2, o.y - 1, y0 + rise, 0.2, 0.6);
     } else
-      rough(b, h(540), g => g.block(c - w / 2 + 0.12, o.y + 0.04, -HALF - 0.75, 0.14, 2.75, w * 0.86, { mat: WOOD, course: 0.18, seed: h(541) })); // open, against the wall inside
-    if (wet && !o.dry) f.block(c, o.y - 0.2, HALF + 0.4, w * 0.5, 0.35, 0.5, { mat: WOOD, course: 0.3, seed: h(550 + i), yaw: 0.4 * h(551 + i) }); // what the water brought
+      rough(b, h(540), g =>
+        g.block(c - w / 2 + 0.12, o.y + 0.04, -HALF - 0.75, 0.14, 2.75, w * 0.86, {
+          mat: WOOD,
+          course: 0.18,
+          seed: h(541),
+        }),
+      ); // open, against the wall inside
+    if (wet && !o.dry)
+      f.block(c, o.y - 0.2, HALF + 0.4, w * 0.5, 0.35, 0.5, {
+        mat: WOOD,
+        course: 0.3,
+        seed: h(550 + i),
+        yaw: 0.4 * h(551 + i),
+      }); // what the water brought
   }
 }
 // Stone steps up the inside, along the wall. stair: { x0 where they begin, x1 where they arrive }.
@@ -320,6 +351,8 @@ function climb(b, { x0, x1 }, H, h) {
     });
     slabOnly(b, min(u, u + d), max(u, u + d), -1, y + H / n, -HALF - 1.45, -HALF + 0.1);
   }
+  // and one more at the foot, for where the ground lies lower than the wall reckons
+  slab(b, min(x0, x0 - d), max(x0, x0 - d), -1.5, 0.02, -HALF - 1.45, -HALF + 0.1, -HALF - 1.45, -HALF + 0.1, { ...STUFF.old, seed: h(198) }); // prettier-ignore
   const e = d * 4; // somewhere to stand at the top
   slab(b, min(x1, x1 + e), max(x1, x1 + e), -1, H, -HALF - 1.45, -HALF + 0.1, -HALF - 1.42, -HALF + 0.1, {
     ...STUFF.old,
@@ -565,10 +598,11 @@ function gate(b, f, w, g, { flag, ringed, highs, old }) {
     b.block(s * 5.1, -1, 0.6, 1.2, 11.2, 11, { ...STUFF.old, course: 0.7, seed: q(7) });
     // the two leaves of the gate, open against the sides
     if (!old)
-     rough(b, q(8), r => {
-      for (let i = 0; i < 4; i++) r.block(s * 4.36, 0.05, 1.2 - i * 1.02, 0.16, 7.2 - 0.25 * i, 0.98, { mat: WOOD, course: 0.15, seed: q(260 + i) }); // prettier-ignore
-    });
-    if (!old) for (const y of [1, 3.4, 5.6]) f.block(s * 4.24, y, -0.35, 0.05, 0.2, 4.1, { mat: IRON, ...no });
+      rough(b, q(8), r => {
+        for (let i = 0; i < 4; i++) r.block(s * 4.36, 0.05, 1.2 - i * 1.02, 0.16, 7.2 - 0.25 * i, 0.98, { mat: WOOD, course: 0.15, seed: q(260 + i) }); // prettier-ignore
+      });
+    if (!old)
+      for (const y of [1, 3.4, 5.6]) f.block(s * 4.24, y, -0.35, 0.05, 0.2, 4.1, { mat: IRON, ...no });
   }
   // the vault: stones set in a ring, and the wall that lies on them
   const R = 4.5,
@@ -667,8 +701,19 @@ export class Rampart {
     this.lines = linesOf(site); // the oldest first; the last is the wall of today
     this.line = this.lines.at(-1);
     // where the gatehouses stand and which way they look out; what is let down in them is city.js's
-    this.gates = this.line.gates.map(g => ({ x: g.x, z: g.z, y: g.y, a: g.out, yaw: PI / 2 - g.out, way: g.way }));
-    this.cells = Array.from({ length: CELLS * this.lines.length }, () => ({ meshes: [], things: [], dirty: true }));
+    this.gates = this.line.gates.map(g => ({
+      x: g.x,
+      z: g.z,
+      y: g.y,
+      a: g.out,
+      yaw: PI / 2 - g.out,
+      way: g.way,
+    }));
+    this.cells = Array.from({ length: CELLS * this.lines.length }, () => ({
+      meshes: [],
+      things: [],
+      dirty: true,
+    }));
     this.grid = new Map();
     this.fine = [];
     this.key = null;
@@ -809,7 +854,11 @@ export class Rampart {
         lie = ([x, y, z]) => {
           const e = min(1, abs(x) / a) ** 2,
             [t, g] = x > 0 ? [p.t0, p.gate0] : [p.t1, p.gate1];
-          return [x + (x > 0 ? e : -e) * (z * t + (g === null ? 0 : 0.7)), y - ((x / a) * (p.g1 - p.g0)) / 2, z];
+          return [
+            x + (x > 0 ? e : -e) * (z * t + (g === null ? 0 : 0.7)),
+            y - ((x / a) * (p.g1 - p.g0)) / 2,
+            z,
+          ];
         };
       thing(p.x, (p.g0 + p.g1) / 2, p.z, turn, (b, f) => f.bend(lie, () => b.bend(lie, () => piece(b, f, w, p, { war: war && !old, stair }))), p.ivy); // prettier-ignore
       if (!old) this.#yard(thing, p, s, turn, stair);
@@ -876,7 +925,8 @@ export class Rampart {
         let v = 0;
         for (; v < 14; v += 1) {
           const [x, z] = w.line.at(p.side, p.u0 + u, -HALF - v);
-          if (plan.inside(x, z) || plan.ways.some(o => o.kind !== 'alley' && beside(o.pts, x, z)[0] < 5)) break;
+          if (plan.inside(x, z) || plan.ways.some(o => o.kind !== 'alley' && beside(o.pts, x, z)[0] < 5))
+            break;
         }
         return v - 0.5;
       };
@@ -886,7 +936,7 @@ export class Rampart {
         [x, z] = w.line.at(p.side, p.u0 + m),
         y = lerp(p.g0, p.g1, m / L),
         busy =
-          (stair && u < stair.u1 + 1 && u + long > stair.u0 - 1) ||
+          (stair && u < stair.u1 + 1 && u + long > stair.u0 - 2.4) ||
           (gateAt(w, p, -1) && u < 9) ||
           (gateAt(w, p, 1) && u + long > L - 9) ||
           p.holes.some(o => abs(m - o.u) < o.half + long / 2 + 1) ||
@@ -900,7 +950,7 @@ export class Rampart {
           shed(b, f, { long, deep, seed: h(90 + k), dye: dyes[floor(h(110 + k) * dyes.length)] }),
         );
       // further in, where nobody has built: wood, stone for the next repair, hay, a few beds of cabbage behind hurdles
-      if (room < 9) continue;
+      if (room < 9 || (stair && m > stair.u0 - 6 && m < stair.u1 + 4)) continue;
       const back = HALF + 3.6 + (room - 6) * (0.3 + 0.5 * h(130 + k)),
         what = p.mends.some(e => e.style === 'new') || h(150 + k) < 0.12 ? 'stones' : ['beds', 'hay', 'timber', 'beds', 'pen'][floor(h(170 + k) * 5)], // prettier-ignore
         at = w.line.at(p.side, p.u0 + m, -back);

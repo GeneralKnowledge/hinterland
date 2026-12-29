@@ -163,7 +163,9 @@ class Asker {
       }
     this.busy = true;
     const versions = new Map(list.map(([w]) => [w, w.said]));
-    r.readRenderTargetPixelsAsync(this.rt, 0, 0, WIDE, Math.ceil(from / WIDE), px).then(
+    const answer = r.readRenderTargetPixelsAsync(this.rt, 0, 0, WIDE, Math.ceil(from / WIDE), px);
+    r.getContext().bindBuffer(r.getContext().PIXEL_PACK_BUFFER, null); // three.js leaves it there while it waits, and nobody else could read a dot then
+    answer.then(
       () => {
         this.busy = false;
         // Something grows by mistake in one place out of a hundred, on bare rock too: a large picture without a single dot has not been drawn.

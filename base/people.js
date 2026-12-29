@@ -19,6 +19,8 @@ import { talk } from './talk.js';
 import { Brawl, biting, through, rings } from './brawl.js';
 import { Wounds, severs } from './wounds.js';
 import { Pieces } from './pieces.js';
+import { Gore } from './gore.js';
+import { Drops } from './drops.js';
 import { Errands } from './errands.js';
 import { sweep, aimed } from './solid.js';
 import { ways, placed, during, speed } from './swing.js';
@@ -97,7 +99,9 @@ export class People {
       mat: homes.mat,
     });
     this.wounds = new Wounds();
+    this.gore = new Gore();
     this.pieces = new Pieces();
+    this.pieces.ended = (o, l) => this.gore.piece(o.p, l);
     this.brawls = this.crowd.moves ? new Brawl(this) : null;
     // stage.inWay(x, z, r), given by a game that wants it: the things there that whoever walks goes round (aside.js)
     this.aside = stage.inWay ? new Aside(stage.inWay) : null;
@@ -411,7 +415,8 @@ export class People {
     let gear = o.gear ?? GEAR.none,
       wear = 0;
     if (arms || o.armed) {
-      if ((gear === GEAR.none && o.armed) || (gear === GEAR.spear && !o.ranks)) // ranks: they march, and all carry the same
+      if ((gear === GEAR.none && o.armed) || (gear === GEAR.spear && !o.ranks))
+        // ranks: they march, and all carry the same
         gear =
           hash(p.id, 5, 897) < steel * 0.7
             ? this.brawls && hash(p.id, 8, 897) < 0.22
@@ -624,6 +629,8 @@ export class People {
     }
     this.pieces.update(dt, up, this.stops, list);
     this.pieces.show(o => list.push(o), eye);
+    this.st = st;
+    this.#bleed(dt, day, list);
     list.sort((a, b) => a.d - b.d);
     this.#meet(list, dt, st, playing);
     this.crowd.show(list, dt);
@@ -634,6 +641,15 @@ export class People {
   }
 
   // Whoever is on the way somewhere steps round trunks and rocks. Not those with a cart behind them: they are on a road.
+  // Blood on people, off them and in the air (gore.js). stage.rain: 0 to 1, if the game says so.
+  #bleed(dt, day, list) {
+    const { gore, stage, crowd } = this;
+    this.atPart ??= (id, part, at) => crowd.stuck(id, { part, at, way: [0, 0, 0] });
+    gore.update(dt, list, { days: Math.max(0, day - (this.bled ?? day)), rain: stage.rain, up: this.land.up, at: this.atPart, stains: stage.stains }); // prettier-ignore
+    this.bled = day;
+    for (const o of list) o.gore ??= gore.get(o.p);
+    if (gore.drops.length || this.drops) (this.drops ??= new Drops(stage)).show(gore.drops);
+  }
   #round(list, dt) {
     const { aside } = this;
     this.clock += dt;
@@ -972,10 +988,12 @@ export class People {
       n = stopped ? 0 : hurt * through(hit.part, wear, blunt) * biting(hit.square ?? 1) * (down ? 2 : 1);
     if (who.man) {
       // one of many: battle.js knows what becomes of them
-      const off = stopped || arrow ? null : severs(hit, weight, wear);
+      const off = stopped || arrow ? null : severs(hit, weight, wear),
+        k = stopped || arrow || off || blunt ? 1 : this.brawls.deep(who, hit, weight, wear);
+      hit.arrow = arrow;
       if (!stopped) this.brawls.marks(who, hit, { n, weight, blunt, by: null, off });
       if (this.fray.has(who.id)) this.brawls.feel(who, hit, { weight, n, arrow });
-      const { out } = who.man.battle.struck(who.man, hit, { weight, blunt, arrow, off });
+      const { out } = who.man.battle.struck(who.man, hit, { weight, blunt, arrow, off, k });
       if (out) this.fray.delete(who.id);
       return {
         who,
@@ -992,7 +1010,9 @@ export class People {
       return { who, dead: false, led, part: hit.part, at: hit, stopped, rung: rings(hit.part, wear) };
     this.alarm(world, p.folk, who.x, who.z, 32, who);
     const off = !stopped && !arrow && this.brawls && severs(hit, weight, wear),
-      dead = !stopped && world.strike(p, off ? (off.what === 'head' ? 9 : Math.max(n, 0.35)) : n);
+      k = stopped || arrow || off || blunt || !this.brawls ? 1 : this.brawls.deep(who, hit, weight, wear),
+      dead = !stopped && world.strike(p, off ? (off.what === 'head' ? 9 : Math.max(n, 0.35)) : n * k);
+    hit.arrow = arrow;
     if (!stopped && this.brawls) this.brawls.marks(who, hit, { n, weight, blunt, by: null, off });
     if (dead) {
       const a = Math.atan2(hit.fx, hit.fz),

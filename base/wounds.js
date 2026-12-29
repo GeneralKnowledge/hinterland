@@ -91,7 +91,10 @@ export class Wounds {
       if (gone.what !== 'head') this.add(p, gone.what + LR(gone.side), 1, 'cut');
       return gone;
     }
-    if (hit.part === 'leg') this.add(p, 'leg' + side, n * 0.9 + 0.12 * weight, how);
+    if (hit.deep === 'shoulder') {
+      this.add(p, 'arm' + LR(hit.side || 1), 1, 'cut');
+      this.add(p, 'back', 0.9, 'cut');
+    } else if (hit.part === 'leg') this.add(p, 'leg' + side, n * 0.9 + 0.12 * weight, how);
     else if (hit.part === 'arm') this.add(p, 'arm' + side, n * 1.6 + 0.08 * weight, how);
     // an edge that goes across it, or a point that goes in deep: then it has to be held shut
     else if (hit.part === 'belly')

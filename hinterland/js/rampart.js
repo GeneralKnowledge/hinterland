@@ -4,7 +4,7 @@
 // then it is bent until it lies on its slope and closes with the next one at a corner.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason, given } from 'base/blocks.js';
-import { STONE, WOOD, THATCH, BURNT, STRAW, IRON, DAUB, EARTH, OLD, GLOW } from 'base/stuff.js';
+import { STONE, WOOD, THATCH, BURNT, STRAW, IRON, DAUB, EARTH, OLD, GLOW, windowOf } from 'base/stuff.js';
 import { rough, fence, boards } from 'base/handmade.js';
 import { haystack } from 'base/oldways.js';
 import { overgrow } from 'base/climbers.js';
@@ -74,7 +74,7 @@ function piece(b, f, w, p, { war, stair }) {
     a = L / 2,
     H = p.high,
     J = H - p.low,
-    h = q => hash(w.seed + p.i * 31, q, 2231),
+    h = q => hash(p.no, q, 2231),
     bulge = (0.05 + 0.2 * p.worn) * (h(1) - 0.3),
     sag = 0.13 * p.worn;
   const D = min(DOWN, p.down - 1.3),
@@ -170,7 +170,7 @@ function piece(b, f, w, p, { war, stair }) {
   // Where it once was broken or fell, and was made good with what there was then: ragged, wider at the top, and not quite flush.
   for (const [n, m] of p.mends.entries()) {
     if (p.fate === 'stump' || p.holes.some(o => abs(o.u - m.at) < o.half + m.w * 0.7)) continue;
-    const q = k => hash(w.seed + p.i * 31 + n * 7, k, 2232),
+    const q = k => hash(p.no + n * 7, k, 2232),
       st = STUFF[m.style],
       from = m.h ? H * (1 - m.h) : D,
       rows = max(2, round((H - max(0, from)) / 1.05)),
@@ -334,8 +334,8 @@ function arches(b, f, x, o, H, h, over) {
       }); // what the water brought
   }
 }
-// Stone steps up the inside, along the wall. stair: { x0 where they begin, x1 where they arrive }.
-function climb(b, { x0, x1 }, H, h) {
+// Stone steps up the inside, along the wall. stair: { x0 where they begin, x1 where they arrive, low: how far the ground there lies below the wall's own line }.
+function climb(b, { x0, x1, low }, H, h) {
   const n = ceil(H / RISE),
     d = (x1 - x0) / n;
   // each step is the end of a course that runs on under all those above it
@@ -351,8 +351,11 @@ function climb(b, { x0, x1 }, H, h) {
     });
     slabOnly(b, min(u, u + d), max(u, u + d), -1, y + H / n, -HALF - 1.45, -HALF + 0.1);
   }
-  // and one more at the foot, for where the ground lies lower than the wall reckons
-  slab(b, min(x0, x0 - d), max(x0, x0 - d), -1.5, 0.02, -HALF - 1.45, -HALF + 0.1, -HALF - 1.45, -HALF + 0.1, { ...STUFF.old, seed: h(198) }); // prettier-ignore
+  // and more at the foot, down to where the ground really lies, which may be lower than the wall reckons
+  for (let i = 0; i <= max(0, ceil(low / RISE) - 1); i++) {
+    const [u, v] = [x0 - d * i, x0 - d * (i + 1)];
+    slab(b, min(u, v), max(u, v), -1.5 - low, 0.02 - i * RISE, -HALF - 1.45, -HALF + 0.1, -HALF - 1.45, -HALF + 0.1, { ...STUFF.old, seed: h(198 - i) }); // prettier-ignore
+  }
   const e = d * 4; // somewhere to stand at the top
   slab(b, min(x1, x1 + e), max(x1, x1 + e), -1, H, -HALF - 1.45, -HALF + 0.1, -HALF - 1.42, -HALF + 0.1, {
     ...STUFF.old,
@@ -428,7 +431,7 @@ function broken(b, f, p, H, x, h) {
 
 // ------------------------------------------------------------------ towers. The way along the wall passes behind them.
 function tower(b, f, w, t, k, flag) {
-  const h = q => hash(k * 17 + w.seed, q, 2241),
+  const h = q => hash(t.no, q, 2241),
     st = STUFF[t.style],
     W = t.wide / 2,
     D = min(DOWN, t.down - 1.3),
@@ -580,7 +583,7 @@ function gate(b, f, w, g, { flag, ringed, highs, old }) {
       // a watch room of wood, with a roof
       b.block(x, top + 0.4, 0.6, 7.2, 3, 8, { mat: WOOD, course: 0.3, seed: q(5) });
       b.block(x, top + 3.4, 0.6, 9.2, 4.6, 10.2, { mat: THATCH, tx: 0.42, tz: 0.03, seed: q(6), ...no });
-      f.block(x, top + 1.4, 4.66, 0.9, 0.9, 0.06, { mat: GLOW, ...no });
+      f.block(x, top + 1.4, 4.66, 0.9, 0.9, 0.06, { ...windowOf(0.44, 0.3), ...no });
     } else b.block(x, top + 0.4, 0.6, 2.2, 1.5, 2.2, { mat: GLOW, ...no });
     for (const [dx, y] of [
       [-2.6, 4.6],
@@ -771,8 +774,9 @@ export class Rampart {
     for (const { part, u } of this.line.stairs) {
       const p = this.w.parts[part],
         mid = (p.u1 - p.u0) / 2,
-        long = ceil(p.high / RISE) * GO;
-      if (!p.breach) out.set(part, { x0: mid - u, x1: mid - u - long, u0: u, u1: u + long + 1 });
+        long = ceil(p.high / RISE) * GO,
+        low = lerp(p.g0, p.g1, u / (p.u1 - p.u0)) - min(...[0.2, 0.9, 1.6].map(by => this.site.y(...this.line.at(p.side, p.u0 + u - by, -HALF - 0.7)))); // prettier-ignore
+      if (!p.breach) out.set(part, { x0: mid - u, x1: mid - u - long, u0: u, u1: u + long + 1, low });
     }
     return out;
   }
@@ -871,7 +875,7 @@ export class Rampart {
     });
     for (const g of w.line.gates) {
       const by = [w.parts.find(p => p.gate0 === g.i), w.parts.find(p => p.gate1 === g.i)]; // x runs against the way the wall is counted
-      if (this.cellOf(w, by[0].i / N) !== i) continue;
+      if (this.cellOf(w, by[0].i / N) !== i || !w.line.alone(g.x, g.z)) continue;
       thing(g.x, g.y, g.z, g.out, (b, f) =>
         gate(b, f, w, g, { flag, ringed: w.line.dry, highs: by.map(p => p.high), old }),
       );
@@ -974,7 +978,9 @@ export class Rampart {
   }
   // Whether that place is in the city: behind the outer face of its wall.
   within(x, z, more = 0) {
-    if (hypot(x, z) > this.line.most + max(0, more)) return false;
+    const d = hypot(x, z);
+    if (d > this.line.most + max(0, more)) return false;
+    if (more >= -1 && d < this.line.least) return true;
     return this.line.off(x, z) < 1 + more;
   }
 }

@@ -259,6 +259,9 @@ export class Fabric {
           o = [[-EDGE, a], [-EDGE, b], [9, b], [9, a]].map(([v, e]) => [e[0] + nx * v, e[1] + nz * v]); // prettier-ignore
         this.kept.push(ringed(area(o) < 0 ? o.reverse() : o));
       }
+    // and one that stands inside
+    for (const w of linesOf(site).slice(0, -1))
+      for (const p of w.parts) if (w.alone(p.x, p.z)) this.kept.push(ringed(strip(w.at(p.side, p.u0), w.at(p.side, p.u1), 1.9))); // prettier-ignore
     this.free = new Near([...this.lines.flatMap(w => w.strips), ...this.kept]);
     this.log = [];
     this.changed = new Set(); // what stands otherwise than it did when somebody last looked
@@ -275,13 +278,22 @@ export class Fabric {
     };
     this.plots = new Near();
   }
-  // As the streets were filled when the city was at its largest: every house of the plan (townfill.js), each cut back by those that were there before.
-  #first() {
+  // Whom the city has taken in by now, and has not built for yet (base/district.js).
+  #join() {
+    const { s } = this,
+      l = this.site.plan.districts ?? [];
+    while ((s.joined ?? 0) < l.length && l[s.joined ?? 0].year <= s.year) this.#first((s.joined = (s.joined ?? 0) + 1)); // prettier-ignore
+  }
+  // As the streets were filled when the city was at its largest: every house of the plan (townfill.js), each cut back by those that were there before. With a
+  // number, those of a settlement that was taken in: in the game itself some are still being built when one comes to see it.
+  #first(of = 0) {
     const { s } = this,
       { fill } = this.site,
+      { length: said } = this.log,
       up = new Map(fill.tops.map((t, i) => [t.on, i + 1])),
       at = [];
     fill.houses.forEach((q, i) => {
+      if ((q.district ?? 0) !== of) return;
       const fx = sin(q.yaw),
         fz = cos(q.yaw),
         door = [q.x + fx * (q.deep / 2 - 0.75), q.z + fz * (q.deep / 2 - 0.75)],
@@ -298,7 +310,7 @@ export class Fabric {
       p.gap = 0;
       const h = this.#house(p, o, 'house', null, q.mat);
       if (!h) return this.#sold(p);
-      p.since = h.since = h.at = short(s.year - 6 - 90 * this.#r());
+      p.since = h.since = h.at = short(s.year - (s.day !== null ? (HASTE * 26 * this.#r()) / YEAR : of ? 4 * this.#r() : 6 + 90 * this.#r())); // prettier-ignore
       at[i] = h;
       if (up.has(i) && h.mat === 'stone') Object.assign(h, { up: up.get(i), floors: 1, top: 0, roof: 'flat', over: 0, jetty: 0 }); // prettier-ignore
     });
@@ -307,9 +319,20 @@ export class Fabric {
       if (t.how !== 'landing' || !at[t.on]?.up) return;
       if (!at[fill.tops[t.from].on]?.up) at[t.on].up = 0;
     });
-    this.most = this.dwellings();
+    // whoever has a stair up their front wall has the door beside its foot, or under where it arrives
+    fill.tops.forEach((t, i) => {
+      const h = at[t.on];
+      if (t.how !== 'stair' || h?.up !== i + 1 || !this.#bars(t)) return;
+      const { door } = h,
+        { long: L } = this.#front(h.out, h.fx, h.fz),
+        l = [];
+      for (let u = 0.65; u <= L - 0.65; u += 0.15) l.push(short(u / L));
+      l.sort((a, b) => abs(a - door) - abs(b - door));
+      if (l.every(u => ((h.door = u), this.#bars(t)))) h.door = door;
+    });
+    this.most = of ? s.most + Object.keys(at).length : this.dwellings();
     s.most = this.most;
-    this.log.length = 0;
+    this.log.length = said;
   }
   #own(p) {
     this.s.plots.push(p);
@@ -1011,7 +1034,7 @@ export class Fabric {
   // The past, up to the first day of play. each(year) is told of every year.
   grow(to = AGE, each) {
     if (!this.s.plots.length && this.s.day === null) this.#first();
-    while (this.s.year < to) {
+    for (this.#join(); this.s.year < to; this.#join()) {
       this.#tick(1);
       each?.(this.s.year);
     }
@@ -1176,9 +1199,22 @@ export class Fabric {
     const { tops } = this.site.fill,
       t = h.up && h.state === 'stands' ? tops[h.up - 1] : null;
     if (!t) return null;
-    if (t.how !== 'landing') return { ...t, of: h };
-    const s = this.s.houses.find(q => q.up === t.from + 1 && q.state === 'stands');
-    return s ? { ...tops[t.from], how: 'landing', of: s } : { how: 'hole', x: h.mid[0], z: h.mid[1], of: h };
+    if (t.how === 'hole' || (t.how === 'stair' && !this.#bars(t))) return { ...t, of: h };
+    const s = t.how === 'landing' && this.s.houses.find(q => q.up === t.from + 1 && q.state === 'stands');
+    return s && !this.#bars(tops[t.from])
+      ? { ...tops[t.from], how: 'landing', of: s }
+      : { how: 'hole', x: h.mid[0], z: h.mid[1], of: h };
+  }
+  // Whether that stair would stand before somebody's door: then nobody puts it there, and they go up from inside. Under its upper end one walks through.
+  #bars(t) {
+    const low = 0.62 * (t.long - 0.9),
+      m = { x: t.x + (sin(t.yaw) * low) / 2, z: t.z + (cos(t.yaw) * low) / 2 },
+      o = turned({ ...m, yaw: t.yaw, wide: t.wide, deep: low });
+    return this.s.houses.some(h => {
+      if (h.state !== 'stands' || hypot(h.mid[0] - m.x, h.mid[1] - m.z) > 16) return false;
+      const { x, z, yaw } = this.door(h);
+      return !apart(o, turned({ x: x - h.fx * 0.3, z: z - h.fz * 0.3, yaw, wide: 0.9, deep: 0.8 }));
+    });
   }
   doors() {
     return this.s.houses
@@ -1231,6 +1267,7 @@ export class Fabric {
     f.log = log ?? [];
     for (const p of s.plots) f.plots.add(p);
     f.#cede();
+    f.#join();
     return f;
   }
 }

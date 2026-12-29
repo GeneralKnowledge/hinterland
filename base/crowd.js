@@ -838,7 +838,7 @@ function carried(P, S) {
 const NONE = [0, 0, 0, 0], // nobody in particular's clothes
   SITS = 2 ** 18; // with the first number of `fit`, above what clothes.js has in it: how far they have sat down, in 7 steps
 const FEW = 10, // how many have fingers at once
-  NEAR = 16, // metres
+  NEAR = 10, // metres: beyond that a finger is thinner than a dot or two
   OFF = 22, // from here on nobody can count the corners of a sleeve
   DIM = 46, // from here on a tenth of the points will do, and a hat is a colour
   DARK = 75, // beyond the finest map of shadows nobody's own can be told
@@ -973,7 +973,7 @@ export class Crowd {
         Z = A[i * 4 + 2] + z;
       const d = Math.hypot(X, Y, Z) * Math.min(1, zoom);
       const fur = Math.max(0, row.aDo[i * 4 + 2]) & FURS; // which only the full shape has
-      if (shadow && (d < DARK || !gloom)) put(gloom && d > OFF && !fur ? gloom : shadow, i);
+      if (shadow && (d < DARK || !gloom)) put(gloom && d > 12 && !fur ? gloom : shadow, i);
       BALL.center.set(X, Y + 1, Z);
       BALL.radius = 1.7 * A[i * 4 + 3];
       if (this.into || stage.frustum.intersectsSphere(BALL)) far.push([d, i, fur]);
@@ -1045,6 +1045,11 @@ export class Crowd {
       // flips: how often they have rolled over, for which a pose does the turning
       if (p.flips !== k.flips && k.flips !== undefined) k.yaw += Math.PI;
       k.flips = p.flips;
+      // the same when somebody on the ground goes from one movement into another that begins the other way round
+      const { turn = 0, body } = p.plays ?? {};
+      if (body && body === k.body) k.yaw += turn - k.turn;
+      k.turn = turn;
+      k.body = body;
       k.yaw += wrap(p.yaw - k.yaw) * e(p.fray ? 14 : 5);
       const still = k.go < 0.25 ? 1 : 0;
       k.work += ((p.down ? 2 : p.work * still) - k.work) * e(p.down ? 9 : 5);
@@ -1074,7 +1079,7 @@ export class Crowd {
             k.busy = new AtWork(p.id);
             k.mover.hands = (M, a, dt) => {
               const { mover: m } = k;
-              k.has = holding(k.p, k.go * 1.35, m.busy > 0 ? '' : m.now, m.busy > 0 ? undefined : m.does);
+              k.has = holding(k.p, k.go * 1.35, m.busy > 0 || m.player?.full ? '' : m.now, m.busy > 0 ? undefined : m.does);
               const { eye } = this.stage,
                 sits = /^sitting/.test(m.now) ? 'seat' : m.now === 'sit-ground-idle' ? 'ground' : null;
               if (sits || k.seat) {
@@ -1083,7 +1088,7 @@ export class Crowd {
                   M,
                   a,
                   dt,
-                  m.busy > 0 ? null : sits,
+                  m.busy > 0 || m.player?.full ? null : sits,
                   q,
                   () => q?.floor ?? 0,
                 );
@@ -1135,7 +1140,7 @@ export class Crowd {
     }
     let gear = D[n * 4 + 2];
     // a hoe or a basket that is held for real, or was put away for now
-    if (k.has && k.sit <= 0.5 && (p.gear === GEAR.tool || p.gear === GEAR.basket)) gear += -1 - p.gear;
+    if (k.has && k.sit <= 0.5 && (p.gear === GEAR.tool || p.gear === GEAR.basket || /^(march|display)$/.test(p.act))) gear += -1 - p.gear;
     D[n * 4 + 2] = gear;
     H[n * 4 + 1] = (B.shut[0] ? 1 : 0) + (B.shut[1] ? 2 : 0); // which hands are closed
   }

@@ -66,7 +66,7 @@ ${FRAG}
 ${SNOW}
 ${LIT}
 ${GLASS}
-varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FOLKS];uniform float uHome;
+varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FOLKS];uniform float uHome;uniform vec2 uEven; // for windows: how much of the day has gone since sunrise, how dark it is
 #ifdef COATS
 varying vec4 vS;flat varying vec4 vC;uniform vec3 uMarks[16];
 #endif
@@ -171,6 +171,19 @@ void main(){
     if(vM.y>1.5)c=col*day*lead*1.5+lit(vec3(.012),n,g,vP,0.);
     else{c=lit(vec3(.020,.023,.027)+col*.05*lead,normalize(n+t*(n2.z-.5)*.2+b*(n2.w-.5)*.2),g,vP,0.)+skyAt(reflect(-V,n))*.05*lead+col*vec3(1.,.62,.30)*lead*uHome*1.1/max(1.,uExp*.55);}
     gl_FragColor=vec4(film(air(c,vP)),1.);return;}
+  else if(id<5.5&&vM.y<-.9){ // a window of a home (windowOf in stuff.js): small panes in lead for whoever can pay, for others horn or oiled cloth in a wooden lattice
+    float hs=floor(sd*64.),w0=fract(sd*64.),h1=hash11(hs*1.7+3.),h2=hash11(hs*2.3+41.),h3=hash11(hs*5.1+w0*97.),rich=sat((-vM.y-1.)/.9),px=fwidth(uv.x)+fwidth(uv.y);bool horn=rich<.22+.3*h1;
+    vec2 cell=horn?uv/vec2(.23,.27)+.5:vec2(uv.x+uv.y,uv.x-uv.y)/.21,f=fract(cell),e=(.5-abs(f-.5))*(horn?.23:.15);float bar=mix(1.-smoothstep(horn?.012:.005,(horn?.016:.008)+px*1.2,min(e.x,e.y)),horn?.2:.12,smoothstep(.04,.14,px)),hp=hash12(floor(cell)+sd*31.);
+    vec3 m=normalize(n+t*((n2.z-.5)*.16+(hp-.5)*.09)+b*((n2.w-.5)*.16+(fract(hp*17.)-.5)*.09)),r=reflect(-V,m);r.y=abs(r.y);
+    vec3 c=horn?lit(vec3(.15,.125,.080)*(.55+.55*n2.x+.35*hp),n,g,vP,.15):lit(vec3(.016,.019,.021),n,g,vP,0.)+skyAt(normalize(r))*(.07+.75*pow(1.-max(dot(m,V),.02),4.))*(1.-in1);
+    // when: they light it when it gets too dark for them, and most are asleep soon after the bell; one in fourteen sits up; some are up before the sun
+    float T=.685+.10*h1+.035*(h3-.5)+(h2>.93?.11:0.),up=.925+.065*h2,on=sat((uEven.y-.12-.45*h1)*9.)*(uEven.x<.3?1.:max(1.-smoothstep(T,T+.004,uEven.x),smoothstep(up,up+.004,uEven.x)))*step(h3,.60);
+    // what: the fire of the hearth, low and restless, or a candle or two, paler and still. It stands somewhere in the room, and the window is not the same all over
+    bool fire=fract(h3*7.3)<.42-.25*rich;vec2 q=vec2(uv.x/max(vF.z,.05)-1.1*(fract(h3*13.7)-.5),uv.y/max(vF.w,.05)*2.-(fire?.2:.7));float far=dot(q,q),gl=exp(-far*(horn?.7:1.1)),fl=fire?.82+.18*sin(uTime*6.1+sd*400.)*sin(uTime*3.7+sd*90.):.97+.03*sin(uTime*2.3+sd*300.);
+    vec3 warm=fire?vec3(1.,.36,.085):vec3(1.,.60,.24);float much=(fire?.62:.34+.26*rich)*(.16+1.05*gl)*(horn?.75:1.)+(fire||horn?0.:.9*exp(-far*40.));
+    c+=warm*much*fl*on*(.75+.5*n2.x)/max(1.,uExp*.55);
+    c=mix(c,(uAmbUp*.55+uAmbSide*.6+uLightCol*(.03+.25*sat(-dot(g,uLight))))*(horn?vec3(.62,.50,.30)*(.8+.4*n2.x):vec3(.80,.86,.82)),in1);
+    c=mix(c,lit(vec3(.035,.030,.026),n,g,vP,0.)*(1.-.6*in1),bar);gBlue*=1.-on*(1.-bar);gl_FragColor=vec4(film(air(c,vP)),1.);return;}
   else if(id<5.5){vec3 c=vec3(1.,.46,.13)*(.55+.45*n2.x)*uHome*(.9+.1*sin(uTime*7.+sd*40.))*.55/max(1.,uExp*.55)+lit(vec3(.03),n,g,vP,0.);c+=in1*vec3(1.,.30,.045)*(.75+.5*n2.x)/uExp;gBlue=0.;gl_FragColor=vec4(film(air(c,vP)),1.);return;}
   else if(id<6.5){alb=mix(vec3(.24,.18,.08),vec3(.46,.36,.17),n2.x*.6+n3.x*.4);bump=(n3.zw-.5)*.9*near;soft=.3;
     #ifndef COATS

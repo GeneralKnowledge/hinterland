@@ -111,9 +111,9 @@ async function city() {
     game.visit(c.outside(c.at.x + 40, c.at.z + 3));
     run(60);
     window.gate = () => {
-      const G = c.gates[0].at,
-        k = 1 + 9 / 232;
-      game.visit({ x: c.at.x + (G.x - c.at.x) * k, z: c.at.z + (G.z - c.at.z) * k, yaw: Math.atan2(G.x - c.at.x, G.z - c.at.z), pitch: 0.1 }); // prettier-ignore
+      const G = c.site.gates[0],
+        [x, z] = G.at(9, 0);
+      game.visit({ x: c.at.x + x, z: c.at.z + z, yaw: G.yaw, pitch: 0.1 });
       run(120);
       return game.law.hands(game.st).find(h => /gate|yourself/.test(h.label))?.label;
     };
@@ -138,9 +138,9 @@ async function city() {
     press(/wrong one/);
     press(/^Go$/);
     run(90);
-    return { far: Math.hypot(game.st.x - C.at.x, game.st.z - C.at.z), label: gate(), shut: C.gates[0].shut };
+    return { far: C.site.outside(game.st.x - C.at.x, game.st.z - C.at.z), label: gate(), shut: C.gates[0].shut };
   });
-  say(out.far > 232 && out.shut === 1 && out.label === 'Call up to the gate', 'caught again: put outside, and the gate is shut'); // prettier-ignore
+  say(out.far > 0 && out.shut === 1 && out.label === 'Call up to the gate', 'caught again: put outside, and the gate is shut'); // prettier-ignore
   await look(p, 'shut-out');
   const back = await p.evaluate(() => {
     const { out } = game.law.city('free');

@@ -1,6 +1,7 @@
 // Bodies of animals, on four legs or two, drawn many at once: a trunk, a head on a neck, legs. What they do is for whoever moves them
 // (beasts.js, farmyard.js); this only says how each kind is made and puts it where it is told, one draw call for each part of each kind.
 import * as THREE from './vendor/three.module.min.js';
+import { coarser } from './coarser.js';
 import { all, skin, capsule as cap, egg } from './forms.js';
 import { homeV, homeF } from './glsl-folk.js';
 
@@ -1095,6 +1096,59 @@ export const KINDS = {
               ? 3
               : +(p[1] < 0.72 || n[1] < -0.55),
   },
+  // Small and thickset, as they were: a mane that falls to one side, and a long tail.
+  horse: {
+    tall: 1.0,
+    wide: 0.28,
+    trunk: [
+      egg([0, 1.24, -0.46], [0.235, 0.32, 0.32]),
+      egg([0, 1.2, 0.04], [0.275, 0.3, 0.56]),
+      egg([0, 1.27, 0.5], [0.265, 0.3, 0.3]),
+    ],
+    hung: [
+      line(
+        3,
+        [0, 1.43, 0.75, 0.034],
+        [0, 1.37, 0.86, 0.05],
+        [0.01, 1.05, 0.92, 0.066],
+        [0, 0.72, 0.9, 0.05],
+        [0, 0.5, 0.88, 0.006],
+      ),
+    ],
+    neck: [0, 1.34, -0.6],
+    up: 0,
+    down: 1.6,
+    legs: [0.15, 0.47, 0.52],
+    thick: 0.1,
+    heads: [
+      [
+        cap([0, -0.1, 0.14], [0, 0.5, -0.3], 0.2, 0.105),
+        cap([0, 0.56, -0.31], [0, 0.3, -0.69], 0.115, 0.07),
+        egg([0, 0.275, -0.72], [0.068, 0.066, 0.066]),
+        cap([0.03, 0.18, 0.06], [0.03, 0.62, -0.24], 0.07, 0.045),
+      ],
+    ],
+    beads: [
+      on => [
+        ...eyes(on, 0.52, -0.42, 0.021),
+        ...nostrils(on, 0.036, 0.3, 0.014),
+        ...ears([0.05, 0.63, -0.28], [0.075, 0.78, -0.27], 0.034, [0.35, 0, -1]),
+      ],
+    ],
+    cell: 0.075,
+    fine: 0.04,
+    far: 260,
+    mark: (p, n, part) =>
+      part === 'leg'
+        ? +(p[1] < -0.5) * 3
+        : part === 'head'
+          ? p[2] < -0.68
+            ? 2
+            : p[2] > -0.27 + (0.62 - p[1]) * 0.62 && p[0] > -0.03 && p[1] > 0.05
+              ? 3
+              : 0
+          : 0,
+  },
   // As pigs were: long in the leg and the snout, with bristles along the back.
   pig: {
     tall: 0.4,
@@ -1416,6 +1470,29 @@ export const KINDS = {
     melt: 0.012,
     far: 120,
     mark: p => (p[2] < -0.38 ? 0 : 2),
+  },
+  // a horse's: a cloth, a saddle with a high back, and the girth
+  saddle: {
+    tall: 1.0,
+    wide: 0.28,
+    trunk: [
+      ...both(s => [
+        egg([s * 0.2, 1.36, 0.06], [0.1, 0.16, 0.36]),
+        egg([s * 0.275, 1.18, 0.06], [0.03, 0.2, 0.34]),
+      ]),
+      egg([0, 1.505, 0.06], [0.15, 0.04, 0.24]),
+      cap([-0.11, 1.56, 0.3], [0.11, 1.56, 0.3], 0.05, 0.05),
+      cap([-0.06, 1.57, -0.16], [0.06, 1.57, -0.16], 0.04, 0.04),
+    ],
+    neck: [0, 0, 0],
+    up: 0,
+    down: 0,
+    legs: [0, 0, 0],
+    heads: [],
+    cell: 0.045,
+    melt: 0.02,
+    far: 160,
+    mark: p => (p[1] > 1.49 && Math.abs(p[0]) < 0.17 ? 0 : 1),
   },
   goat: {
     tall: 0.46,
@@ -1905,6 +1982,8 @@ const furred = (g, { n, long, lie, where = () => 1 }) => {
 
 // coats: { deer: [[back, belly, horn, dark], ...], ... }, only for the kinds that are wanted. at most `many` of each are drawn.
 // Then draw([{ kind, x, y, z, yaw, size, step, v, low, coat, ... }]) every frame, nearest first if there may be too many.
+const FAR = 30, // so many times its own height away nobody can tell a plainer animal from a fine one
+  BALL = new THREE.Sphere();
 export class Bodies {
   constructor(stage, uniforms, coats, { many = 24, h }) {
     this.stage = stage;
@@ -1912,6 +1991,7 @@ export class Bodies {
     this.h = h; // how high the ground is
     this.at = { x: 0, y: 0, z: 0 };
     this.sets = {};
+    this.plain = {};
     const l = [];
     this.first = {};
     for (const k in coats) {
@@ -2011,6 +2091,16 @@ export class Bodies {
       near: K.wings ? set(blade(K.wings.near, K.wings.bars), n * 2) : null,
       tip: K.wings ? set(blade(K.wings.tip, K.wings.bars), n * 2) : null,
     };
+    // and all of it again with a quarter of the triangles, for whoever is too far off to show it
+    const S = this.sets[kind],
+      far = M => {
+        if (!M) return null;
+        M.geometry.computeBoundingSphere();
+        return set(coarser(M.geometry, M.geometry.boundingSphere.radius * 0.2), M.instanceMatrix.count);
+      };
+    this.plain[kind] = { K, n };
+    for (const k of ['body', 'leg', 'jaw', 'tail', 'near', 'tip']) this.plain[kind][k] = far(S[k]);
+    this.plain[kind].heads = S.heads.map(far);
   }
   // Each: head: which of its heads; low 0..1: how far the head is down; bank: leaning into a turn; fall 0..1: dead on its side; lie 0..1: resting;
   // coat; pied 0..1: how much of its back has the second colour; mark: a colour of the peoples (homes.js, DYES) painted on it, and -1 for none;
@@ -2025,9 +2115,16 @@ export class Bodies {
     at.y = Math.round(this.stage.eye.y);
     at.z = Math.round(this.stage.eye.z);
     for (const k in this.sets) for (const M of this.#meshes(k)) M.count = 0;
+    const { eye, frustum, cam } = this.stage,
+      zoom = cam ? Math.tan((cam.fov * Math.PI) / 360) / 0.7 : 1; // through a long lens what is far is near
     for (const o of list) {
-      const S = this.sets[o.kind],
-        { K } = S;
+      const { K } = this.sets[o.kind],
+        d = Math.hypot(o.x - eye.x, o.y - eye.y, o.z - eye.z);
+      // behind the walker's back only those are drawn whose shadow might be seen
+      BALL.center.set(o.x - eye.x, o.y - eye.y, o.z - eye.z);
+      BALL.radius = 12 + 2 * o.size + 0.15 * d; // and room for a quick turn
+      if (frustum && !frustum.intersectsSphere(BALL)) continue;
+      const S = (d * zoom > FAR * Math.max(0.35, K.tall) * o.size ? this.plain : this.sets)[o.kind];
       if (S.body.count >= S.n) continue;
       const head = S.heads[o.head ?? 0] && S.heads[o.head ?? 0].count < (K.many?.[o.head ?? 0] ?? S.n) ? S.heads[o.head ?? 0] : S.heads[0], // prettier-ignore
         i = S.body.count++,
@@ -2155,7 +2252,8 @@ export class Bodies {
       }
   }
   #meshes(k) {
-    const S = this.sets[k];
-    return [S.body, S.leg, S.jaw, S.tail, S.near, S.tip, ...S.heads].filter(Boolean);
+    return [this.sets[k], this.plain[k]]
+      .flatMap(S => [S.body, S.leg, S.jaw, S.tail, S.near, S.tip, ...S.heads])
+      .filter(Boolean);
   }
 }

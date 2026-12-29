@@ -5,6 +5,7 @@
 //   long     seconds once round; it goes on for ever, and nobody is quite in step with anybody else
 //   clip     the recorded movement underneath (moves.js), which has the legs and the head; 'idle-a' unless said. walks: also done on the move
 //   once     begun at its first moment and not begun again
+//   together everybody takes just as long for it; whoever wants them in step says `time`
 //   seat     they sit on something 0.45 m high
 //   rests    a share of the time now and then in which they stop: the things stay where the first moment has them
 //   high     the height of what they work at, in metres, for uses that can be done at another height
@@ -31,6 +32,7 @@ import { USES as HOUSE } from './housework.js';
 import { USES as THATCHER } from './thatching.js';
 import { USES as CAMP } from './camptools.js';
 import { USES as TOYS } from './playthings.js';
+import { USES as DRILL } from './drill.js';
 import { USES as MEALS } from './mealtools.js';
 
 const FWD = [0, 0, 1],
@@ -167,8 +169,8 @@ export const USES = {
     { u: 0.9, end: [0, 1.06, 0.7], from: [0, 1.36, 0.24] },
     { u: 1, end: [0, 1.06, 0.68], from: [0, 1.36, 0.24] },
   ] }] }, // prettier-ignore
-  // the same leaning out of a window, with the sill before them
-  tossdown: { long: TOSS / 0.55, once: true, lean: 0.62, most: 0.75, things: [{ thing: 'bucket',
+  // the same leaning out of a window. sill: they lie on it, and their legs are in the room behind them, where nobody sees them
+  tossdown: { long: TOSS / 0.55, once: true, sill: true, lean: 0.62, most: 0.75, things: [{ thing: 'bucket',
     grips: [{ at: [0.125, -0.27, 0], way: [1, 0, 0], flat: true }, { at: [-0.05, -0.44, 0], way: [0, -1, 0], flat: true }], keys: [
     { u: 0, end: [0, 1.36, 0.72], from: [0, 0.5, 0.7], face: FWD },
     { u: 0.3, end: [0, 1.38, 0.74], from: [0, 0.5, 0.72] },
@@ -212,6 +214,7 @@ export const USES = {
   ...THATCHER,
   ...CAMP,
   ...TOYS,
+  ...DRILL,
   ...MEALS,
 };
 
@@ -296,7 +299,7 @@ export class Worker {
       this.arms = [null, null];
       this.round = 0;
     }
-    const long = U.once ? U.long : (U.long ?? 1) * (0.94 + 0.12 * ((this.id * 0.618) % 1));
+    const long = U.once || U.together ? U.long : (U.long ?? 1) * (0.94 + 0.12 * ((this.id * 0.618) % 1));
     if (o.time !== undefined) this.t = U.once ? min(0.999, o.time / long) : (o.time / long) % 1;
     else if (dt > 0) {
       // now and then a breath, before the next one is begun

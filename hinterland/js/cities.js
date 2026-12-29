@@ -4,11 +4,13 @@
 import { lerp, smooth } from 'base/random.js';
 import { TownPlan, along, beside, long } from 'base/townplan.js';
 import { TownFill, HALF } from 'base/townfill.js';
-import { linesOf } from './wall.js';
+import { takeIn } from 'base/district.js';
+import { linesOf, standing } from './wall.js';
 
-const { min, max, hypot, floor, round, abs } = Math,
+const { min, max, hypot, floor, round, abs, sin, cos } = Math,
   STEP = 3, // metres between two heights
   EDGE = 348, // as far as the plan has a say in how the ground lies
+  WIDE = 402, // as far as its heights are known, for the ground before a wall that was moved out
   SEED = 7,
   // The sand has a river bed that is dry all year but for a day or two.
   // In the forest they built a cathedral, with a square before its door (minster.js).
@@ -61,10 +63,37 @@ export class Site {
           (far(i, j + 12) * (1 - u) + far(i + 12, j + 12) * u) * v
         );
       };
-    this.plan = new TownPlan(at.id, SEED, { ...KNOWN[at.id], roads, land: wide });
+    this.first = new TownPlan(at.id, SEED, { ...KNOWN[at.id], roads, land: wide });
+    this.districts = [];
+    this.#lay(this.first);
+  }
+  // Whom it has taken in since it was founded, the first first: [{ gate, year, day, things, ways }], what stood outside that gate and when (base/district.js).
+  // Everything that follows from the plan is reckoned anew. Returns whether anything is different from before.
+  take(list) {
+    const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+    if (same(list, this.districts)) return false;
+    const { fills = [] } = this,
+      keep = list.findIndex((d, i) => !same(d, this.districts[i])),
+      n = keep < 0 ? list.length : keep; // those are as they were
+    this.fills = fills.slice(0, n + 1);
+    this.plans = [this.first, ...(this.plans ?? []).slice(1, n + 1)];
+    for (const { things, ways, ...how } of list.slice(n))
+      this.plans.push(takeIn(this.plans.at(-1), { things, ways }, { ...how, far: EDGE - 22 }) ?? this.plans.at(-1)); // prettier-ignore
+    this.districts = list;
+    this.#lay(this.plans.at(-1));
+    return true;
+  }
+  // Before which gate a settlement can be taken in, the largest part of it first; null if nowhere.
+  room({ things, ways }) {
+    const many = this.plan.gates.map((_, i) => things.filter(o => o.gate === i).length);
+    return many.map((_, i) => i).sort((a, b) => many[b] - many[a]).find(gate => takeIn(this.plan, { things, ways }, { gate, far: EDGE - 22 })) ?? null; // prettier-ignore
+  }
+  #lay(plan) {
+    this.plan = plan;
+    this.filled = this.knots = this.through = this.far = this.old = null;
     this.#stream();
     // every height once
-    const n = (this.n = 2 * Math.ceil((EDGE + 6) / STEP) + 1),
+    const n = (this.n = 2 * Math.ceil(WIDE / STEP) + 1),
       h = (this.high = new Float32Array(n * n)),
       o = (this.out = new Float32Array(n * n)), // how far outside its edge, 0 inside
       half = (n - 1) / 2,
@@ -216,15 +245,33 @@ export class Site {
   // How much the plan has a say there: 1 as far as its edge and a little beyond, then less and less. A river bed goes on for a while.
   own(x, z) {
     const r = max(abs(x), abs(z));
-    if (r > EDGE) return 0;
-    return (1 - smooth(8, 85, this.outside(x, z))) * (1 - smooth(EDGE - 40, EDGE, r));
+    if (r > WIDE) return 0;
+    const out = this.outside(x, z),
+      by = r > EDGE ? 0 : (1 - smooth(8, 85, out)) * (1 - smooth(EDGE - 40, EDGE, r));
+    // a wall that was moved further out stands on the same ground as the rest
+    return this.districts.length ? max(by, (1 - smooth(9, 46, out)) * (1 - smooth(WIDE - 12, WIDE, r))) : by;
   }
   // How far from the middle its edge is, where it is furthest.
   get most() {
     return (this.far ??= max(...this.plan.line.map(p => hypot(...p))));
   }
   get fill() {
-    return (this.filled ??= new TownFill(this.plan));
+    if (!this.filled) {
+      const l = (this.fills ??= []),
+        plans = this.plans ?? [this.first];
+      for (const f of l) f.gaps = f.every; // as they were before any of them had to go
+      for (let i = l.length; i < plans.length; i++)
+        l.push(
+          i && plans[i] === plans[i - 1]
+            ? l[i - 1]
+            : new TownFill(plans[i], { from: l[i - 1], walls: standing(this, plans[i]) }),
+        );
+      for (const f of l) f.every = f.gaps;
+      const f = (this.filled = l.at(-1)),
+        steps = linesOf(this).at(-1).keeps(); // of the city wall: nobody puts a shed or a hen run on them
+      f.gaps = f.gaps.filter(g => !steps.some(k => laps(g, k, 0.4)));
+    }
+    return this.filled;
   }
   get net() {
     return (this.knots ??= new Net(this));
@@ -237,16 +284,21 @@ export class Site {
   }
   // The gates, each where a road goes through the line: { x, z, yaw (straight out), way, half, at(v, u): v metres out along the road (in, if less than 0), u to its left }
   get gates() {
-    return (this.through ??= this.plan.gates.map(g => {
-      const way = this.plan.ways
+    return (this.through ??= this.#gates(this.plan, linesOf(this).at(-1)));
+  }
+  // Those it was founded with, some of which may stand inside by now. Who lives by one of them does not move when it does.
+  get founded() {
+    return (this.old ??= this.#gates(this.first, linesOf(this)[0]));
+  }
+  #gates(plan, line) {
+    return plan.gates.map(g => {
+      const way = plan.ways
           .filter(w => w.kind === 'road')
           .reduce((a, b) => (beside(b.pts, g.x, g.z)[0] < beside(a.pts, g.x, g.z)[0] ? b : a)),
         L = long(way.pts),
         [, near] = beside(way.pts, g.x, g.z),
-        inside = t => this.plan.inside(...along(way.pts, min(L, max(0, t)))),
-        house = linesOf(this)
-          .at(-1)
-          .gates.find(h => h.of === g); // its gatehouse, which stands a little before the line (wall.js)
+        inside = t => plan.inside(...along(way.pts, min(L, max(0, t)))),
+        house = line.gates.find(h => h.of === g); // its gatehouse, which stands a little before the line (wall.js)
       // where exactly it goes through the line, and which way along the road is out
       let s = near,
         on = 1;
@@ -277,7 +329,7 @@ export class Site {
         half: HALF.road,
         at: far,
       };
-    }));
+    });
   }
   // One street as people live on it: from a gate inwards, so many metres of the road there. at(s, across): s metres along it, across to the left of
   // whoever goes that way; with true it also says which way the street runs there: [x, z, dx, dz]. It goes straight on past its ends.
@@ -318,7 +370,9 @@ export function found(at, land, roads) {
 // ------------------------------------------------------------------ the ways
 // Every way of a city as one net. way(a, b): the shortest way on foot from one place to another, as points.
 export class Net {
-  constructor({ plan, fill }) {
+  constructor(site) {
+    const { plan, fill } = site,
+      old = linesOf(site).slice(0, -1);
     const lines = [
         ...plan.ways.map(w => ({ ...w, half: HALF[w.kind] })),
         ...fill.alleys.map(w => ({ ...w, half: HALF.alley })),
@@ -342,7 +396,7 @@ export class Net {
         return knots.length - 1;
       },
       join = (a, b) => {
-        if (a === b || knots[a].to.some(t => t[0] === b)) return;
+        if (a === b || knots[a].to.some(t => t[0] === b) || old.some(l => l.bars(knots[a], knots[b]))) return;
         const d = hypot(knots[a].x - knots[b].x, knots[a].z - knots[b].z);
         knots[a].to.push([b, d]);
         knots[b].to.push([a, d]);
@@ -526,6 +580,20 @@ export class Net {
       return [p.x - (dz / d) * w, p.z + (dx / d) * w];
     });
   }
+}
+// Whether two rectangles { x, z, yaw, wide, deep } come closer to each other than that.
+function laps(a, b, by = 0) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z;
+  return [a, b].every(o =>
+    [
+      [cos(o.yaw), -sin(o.yaw)],
+      [sin(o.yaw), cos(o.yaw)],
+    ].every(([x, z]) => {
+      const half = ({ yaw, wide, deep }) => (wide * abs(cos(yaw) * x - sin(yaw) * z) + deep * abs(sin(yaw) * x + cos(yaw) * z)) / 2; // prettier-ignore
+      return abs(dx * x + dz * z) < half(a) + half(b) + by;
+    }),
+  );
 }
 export function within(l, x, z, by = 0) {
   let k = false;

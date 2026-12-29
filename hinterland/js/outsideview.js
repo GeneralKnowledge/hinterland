@@ -14,7 +14,7 @@ import { cities } from './cities.js';
 import { linesOf } from './wall.js';
 import { crowds } from 'base/gathered.js';
 import { sample, water, treads, cleared, gathered } from './map.js';
-import { settling, grown } from './outside.js';
+import { settle, settling, grown } from './outside.js';
 import { fringe } from './fringe.js';
 
 const { hypot, floor, cos, sin, max, min, round, abs } = Math,
@@ -128,7 +128,7 @@ export class Outside {
     let w = this.work.get(c.id);
     if (!w) {
       const { place, state } = this.#place(c),
-        key = round(hash(this.seed | 0, c.h ? round(c.x * 3 + c.z) : c.id.length, 2321) * 1e6);
+        key = this.#key(c);
       this.work.set(c.id, (w = { state, it: settling(key, place, state) }));
     }
     const from = performance.now();
@@ -140,6 +140,16 @@ export class Outside {
       }
       if (!all && performance.now() - from > 2) return null;
     }
+  }
+  // Who has been taken into the city: whoever stood before its gates when there were n of them.
+  settled(c, { n, day }) {
+    const { place, state } = this.#place(c),
+      { since } = this.book?.(c.id) ?? {},
+      years = since ? max(state.years, (day - since) / 96) : state.years;
+    return settle(this.#key(c), place, { ...state, many: many({ huts: n / 4.5 }), years });
+  }
+  #key(c) {
+    return round(hash(this.seed | 0, c.h ? round(c.x * 3 + c.z) : c.id.length, 2321) * 1e6);
   }
   #laid(c, state, s) {
     const parts = new Map(),

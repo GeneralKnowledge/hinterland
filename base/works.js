@@ -1,7 +1,20 @@
 // Things somebody has built with their own hands, drawn as far as they have got: a plan of pegs and string, then what stands of it. What
 // there is, whose it is and who lives in it is in the ledger (ledger.js); this draws what is near and says what can be bumped into.
 import { Mason } from './blocks.js';
-import { house, cart, STONE, DAUB, WOOD, THATCH, STRAW, GLOW, BURNT, EARTH, IRON } from './homes.js';
+import {
+  house,
+  cart,
+  STONE,
+  DAUB,
+  WOOD,
+  THATCH,
+  STRAW,
+  GLOW,
+  BURNT,
+  EARTH,
+  IRON,
+  windowOf,
+} from './homes.js';
 import { dens, siteOf, DRUMS, yard } from './camp.js';
 import { camps, built } from './camps.js';
 import { hash } from './random.js';
@@ -227,7 +240,7 @@ export const WORKS = {
       if (k >= 1) {
         b.block(-w / 2 + 1.0, 0.05, d / 2 - 1.05, 1.0, 0.4, 1.9, { mat: STRAW });
         b.block(w / 2 - 0.9, 0, d / 2 - 0.8, 1.1, 0.75, 0.7, { mat: WOOD });
-        if (!fallen) b.block(1.5, 1.2, -d / 2 - 0.02, 0.5, 0.5, 0.3, { mat: GLOW, solid: false });
+        if (!fallen) b.block(1.5, 1.2, -d / 2 - 0.02, 0.5, 0.5, 0.3, { ...windowOf(0.6, 0.3), solid: false });
         for (let i = 0; i < 16 * part(worn, LEAKS, 1); i++) {
           // what came down
           const x = (hash(i, 11, 869) - 0.5) * (w - 1.4),

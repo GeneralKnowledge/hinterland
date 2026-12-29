@@ -26,6 +26,8 @@ import { Places } from './places.js';
 import { Clubs } from './clubs.js';
 import { Hall, COURT } from './court.js';
 import { Rampart } from './rampart.js';
+import { AGE } from './fabric.js';
+import { taken, pack, unpack } from './districts.js';
 import { crooked, rough } from 'base/handmade.js';
 import { raising, court, THRONE } from './greats.js';
 import { fill } from './gaps.js';
@@ -451,6 +453,7 @@ function spot(m, k, city, from) {
       r = play ? 0.9 : ring,
       x = c.x + cos(b) * r,
       z = c.z + sin(b) * r;
+    if (city.quarter.over(x, z)) return city.crowd(h);
     return at(x, z, play ? ['drumming', 'guitar-playing', 'singing'][j] : h(7) < 0.3 ? 'dance-simple' : h(7) < 0.65 ? 'clapping' : 'idle-listening', { yaw: play ? atan2(-cos(b), -sin(b)) : atan2(cos(b), sin(b)) }); // prettier-ignore
   }
   if (w < 0.64) return city.crowd(h);
@@ -539,16 +542,33 @@ function office(m, k, city) {
 export class City extends Part {
   constructor(g, { day, id }) {
     super();
-    const CITY = (this.at = CITIES.find(c => c.id === id)),
-      kind = (this.kind = KINDS[id]),
-      DEF = (this.def = { kin: 'human', first: [], ...kind.def });
+    this.at = CITIES.find(c => c.id === id);
+    this.kind = KINDS[id];
+    this.def = { kin: 'human', first: [], ...this.kind.def };
     this.g = g;
     this.secs = day;
-    const stage = (this.stage = g.stage.part());
     this.name = id;
-    this.title = kind.name;
-    this.eye = stage.eye;
+    this.title = this.kind.name;
     this.site = cities[id];
+    this.#raise();
+  }
+  // Everything in it, by the plan as it is now. It is all done again when the plan is another one, because it has taken in a settlement or it is another
+  // world (cities.js, take()): only then, and while nobody is there.
+  #raise() {
+    const { at: CITY, kind, def: DEF, g, secs: day, stage: before } = this,
+      stage = (this.stage = g.stage.part());
+    if (before) {
+      const gone = new Set();
+      stage.show(before.on);
+      before.show(false);
+      for (const q of [before.scene, before.solid, before.shade]) {
+        q.traverse(o => (o.geometry?.dispose(), gone.add(o)));
+        q.removeFromParent();
+      }
+      for (const e of stage.placed) if (gone.has(e.object)) stage.placed.delete(e);
+      this.fine = this.stand = this.boards = this.open = this.drawn = null;
+    }
+    this.eye = stage.eye;
     this.things = [];
     this.places = new Places(this);
     this.clubs = new Clubs(this);
@@ -674,7 +694,7 @@ export class City extends Part {
     const S = site.place('seat');
     this.lamps.push([S.x, S.y + (kind.sand ? 66 : 34), S.z, 9, 2]);
     // the street of those who are somebody: they hang out their own signs
-    this.along = site.street(site.gates[LIVED.gate], LIVED.from, LIVED.to);
+    this.along = site.street(site.founded[LIVED.gate], LIVED.from, LIVED.to);
     this.street = new StreetLife(this, { ...LIVED, along: this.along, names: [A, B] });
     this.lamps.push(...this.street.look.lamps);
   }
@@ -688,7 +708,7 @@ export class City extends Part {
     this.stalls = selling(site, kind.look);
     // the open middle of the market, and wherever else there is room for a ring of people
     this.squares = [{ x: M.x, z: M.z }];
-    for (const p of [site.gates[0].at(-26), site.gates.at(-1).at(-30)])
+    for (const p of [site.founded[0].at(-26), site.founded.at(-1).at(-30)])
       this.squares.push({ x: p[0], z: p[1] });
     // where a guard stands who is not at a gate: in pairs before whatever is worth something
     this.posts = [];
@@ -1034,8 +1054,9 @@ export class City extends Part {
       const dx = o.x - eye.x,
         dz = o.z - eye.z,
         d = hypot(dx, dz),
-        busy = fray.has(W.tag * 1e5 + m.p.id);
-      if (d > see) return;
+        id = W.tag * 1e5 + m.p.id,
+        busy = fray.has(id) || !!people.makeway?.has(id); // or late, because soldiers came by
+      if (d > see || this.g.shut?.(o.x, o.z)) return; // or sent away: a street is being searched (raided.js)
       seen++;
       // whoever has a body keeps it a little longer, or they would go to and fro at the edge
       const has = throng.of(m).bodied >= throng.tick - 1;
@@ -1410,12 +1431,32 @@ export class City extends Part {
     }
     if (this.built) this.street?.tend(all);
   }
+  // Those before a gate have been taken in (base/trade.js). While nobody sees it their settlement becomes a part of the city; and it is still being built
+  // when somebody comes to look.
+  #widen() {
+    const { site } = this,
+      [e] = this.g.ledger.deeds({ kind: 'joined the city', to: this.name }, 1);
+    if (!e || e.day <= (site.districts.at(-1)?.day ?? -1e9) || e.day <= (this.looked ?? -1e9)) return;
+    this.looked = e.day;
+    const o = this.g.edge.outside.settled(this.at, { n: 2 * (e.n ?? 60), day: e.day });
+    if (!o) return;
+    const gate = site.room(o);
+    if (gate === null) return; // no ground left, or too few of them: they live among the others
+    const s = this.save();
+    s.districts.push(pack({ gate, year: AGE, day: e.day, ...o }));
+    this.load(s);
+    this.g.edge.outside.set(this.name, {});
+  }
   update(dt, { day, playing }) {
     this.now = day;
     const { st } = this.g,
       { eye, at: CITY } = this,
       far = hypot(st.x - CITY.x, st.z - CITY.z);
     this.asleep = far > 900;
+    if (this.asleep && (this.wait = (this.wait ?? 0) - dt) < 0) {
+      this.wait = 7;
+      this.#widen();
+    }
     if (!this.built) return;
     this.quarter?.update(st.era + st.T, st);
     this.rampart.update(dt);
@@ -1495,11 +1536,17 @@ export class City extends Part {
     return {
       ...this.world.s.you,
       quarter: this.quarter?.save(),
+      districts: this.site.districts.map(pack),
       ...(this.street && { street: this.street.save() }),
     };
   }
   load(y) {
-    const { quarter, street, ...you } = y ?? {};
+    const { quarter, street, districts, ...you } = y ?? {},
+      { seed } = this.g.st;
+    if (this.site.take(districts ? districts.map(unpack) : y ? [] : taken(this.site, seed))) {
+      this.#raise();
+      this.g.repave?.(this.site);
+    }
     this.world.s.you = you;
     this.street?.load(street);
     if (this.quarter) {

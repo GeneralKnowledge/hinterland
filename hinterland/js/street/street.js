@@ -24,7 +24,7 @@ const WHAT = { grain: 'a sack of grain', wood: 'firewood', yarn: 'a bale of yarn
 export class StreetLife {
   // gate: which of the city's, along: the street from it (Site.street in ../cities.js), names: what people are called
   constructor(city, { gate, along, names }) {
-    Object.assign(this, { city, along, names, gate: city.site.gates[gate] });
+    Object.assign(this, { city, along, names, gate: city.site.founded[gate] });
     this.street = null;
     this.kept = null;
     this.bodies = new Map();
@@ -407,7 +407,8 @@ export class StreetLife {
     const C = this.city.at;
     for (const e of l) {
       const { m, o } = e;
-      if (o.hid || m.rank === 'seat' || o.load || e.tray || o.act === 'in') continue;
+      if (o.hid || m.rank === 'seat' || o.load || e.tray || o.act === 'in' || (!o.go && o.more?.toss))
+        continue;
       for (const b of big) {
         if (b === e) continue;
         const d = Math.hypot(b.o.x - o.x, b.o.z - o.z);

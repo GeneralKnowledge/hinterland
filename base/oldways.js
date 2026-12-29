@@ -3,7 +3,7 @@
 // Each is drawn in its own frame, front to -z, the ground at y 0. b: a Mason, or put() of one. k: which of them this is, so that no two are
 // quite the same. Where any of it stands is the game's business.
 import { hash } from './random.js';
-import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD } from './homes.js';
+import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD, windowOf } from './homes.js';
 import {
   put,
   stick,
@@ -128,7 +128,7 @@ export function mill(b, { g = () => 0, k = 0 } = {}) {
     ];
     b.hex([...A, ...A.map(p => [p[0], p[1] + 0.13, p[2]])], w);
   }
-  b.block(L + 0.03, y0 + 2.3, 0.7, 0.1, 0.5, 0.5, { mat: GLOW, ...no });
+  b.block(L + 0.03, y0 + 2.3, 0.7, 0.1, 0.5, 0.5, { ...windowOf(0.2, 0.3), ...no });
   stick(b, [0, HUB[1], -D - 0.5], [0, HUB[1] + 0.12, -0.4], 0.2);
   // the ladder at the back, and the pole that turns it all
   const f = g(0, D + 4.4);

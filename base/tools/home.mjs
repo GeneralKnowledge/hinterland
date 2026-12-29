@@ -12,6 +12,8 @@ const [, , game, out] = process.argv;
 if (!game || !out || fs.existsSync(out)) throw Error('Give a game and a folder that does not exist yet');
 const { title } = JSON.parse(fs.readFileSync(path.join(root, game, 'game.json')));
 pack(game, out);
+if (!fs.readFileSync(path.join(out, 'index.html'), 'utf8').includes('modulepreload'))
+  throw Error('The files were not joined: a phone would have to fetch hundreds of them');
 
 // ---- the icon: the picture from the title, and the first letter
 const pic = ['title.webp', 'thumb.jpg'].find(f => fs.existsSync(path.join(out, f))),

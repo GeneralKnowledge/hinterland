@@ -10,6 +10,7 @@ import { Soil, soilMesh } from 'base/soil.js';
 import { ageAt } from 'base/ages.js';
 import { Skyline, veil, wall, runs } from 'base/skyline.js';
 import { Fabric, AGE, inside } from './fabric.js';
+import { spare } from 'base/spare.js';
 import { Clutter } from './clutter.js';
 import { raise, ground, aloft, stair, tall, storey } from './raise.js';
 import { fill } from './gaps.js';
@@ -83,10 +84,10 @@ export class Quarter {
       f = new Fabric(seed, this.site);
       yield;
       for (let y = f.year + 10; y <= AGE; y += 10) {
-        f.grow(y);
+        yield* f.growing(y);
         yield;
       }
-      f.grow(AGE);
+      yield* f.growing(AGE);
     }
     f.advance(day);
     f.changed.clear();
@@ -206,12 +207,7 @@ export class Quarter {
     }
     if (this.drawing) {
       // house by house, and never so many at once that a picture has to wait for it
-      const t = performance.now();
-      while (performance.now() - t < 5) {
-        if (!this.drawing.next().done) continue;
-        this.drawing = null;
-        break;
-      }
+      if (spare.work('houses', 5, () => this.drawing.next().done)) this.drawing = null;
       return true;
     }
     const { eye, at: CITY } = this.city;

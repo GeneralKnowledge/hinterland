@@ -436,7 +436,8 @@ async function begin() {
   g.view(st.first);
   eye.x = st.x;
   eye.z = st.z;
-  const programs = stage.compile();
+  const all = choice ? 'near' : true,
+    programs = stage.compile();
   let there = null;
   // The world round the traveller. Nobody has to wait for it to see the title: it is made behind a picture, and if somebody first chooses who to be, not at
   // all, for then another world is made for them.
@@ -449,13 +450,13 @@ async function begin() {
         g.view(st.first);
         await breath();
       }
-      for (const _ of g.open()) await breath();
+      for (const _ of g.open(all)) await breath();
       quality.push();
       await programs;
       stage.mark('programs');
       stage.frame = 0;
-      if (saved) g.settle(true);
-      else g.visit(undefined, { again: true });
+      if (saved) g.settle(true, all);
+      else g.visit(undefined, { again: true, all });
       stage.mark('first picture');
     })());
   if (!choice) {

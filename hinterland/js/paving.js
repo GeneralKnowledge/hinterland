@@ -6,6 +6,7 @@ import * as THREE from 'base/vendor/three.module.min.js';
 import { HALF, halfOf } from 'base/townfill.js';
 import { Desire } from 'base/desire.js';
 import { within } from './cities.js';
+import { spare } from 'base/spare.js';
 import { avenues, dear, noble, riches } from './opulence.js';
 import { linesOf } from './wall.js';
 import { AGE } from './fabric.js';
@@ -193,12 +194,15 @@ export class Paving {
         if (e.next) e.walk = e.next.of(town(s, f));
         else if (abs(now - e.rich) > 0.08) e.walk = this.#paint(i, seed, now);
       }
-      while (e.walk && performance.now() - t < ms)
-        if (e.walk.next().done) {
-          if (e.next)
-            Object.assign(e, { feet: (s.feet = e.next), next: null, walk: this.#paint(i, seed, e.rich) });
-          else e.walk = null;
-        }
+      const step = () => {
+        if (!e.walk.next().done) return false;
+        if (e.next)
+          Object.assign(e, { feet: (s.feet = e.next), next: null, walk: this.#paint(i, seed, e.rich) });
+        else e.walk = null;
+        return !e.walk;
+      };
+      const left = ms - (performance.now() - t);
+      if (e.walk && left > 0) spare.work('paving', left, step);
     });
   }
 }

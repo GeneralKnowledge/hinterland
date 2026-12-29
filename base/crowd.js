@@ -18,6 +18,7 @@ import { Worn } from './sheathed.js';
 import { BODY, shoulder, rot } from './atwork.js';
 import { Pictures, SIDES, ACROSS } from './pictures.js';
 import { WIDE, apart, bends, body, hangs, write as bloods } from './gore.js';
+import { together } from './handed.js';
 const CLOTH = 0,
   HOSE = 1,
   SKIN = 2,
@@ -980,7 +981,9 @@ export class Crowd {
     // and those who have come apart (gore.js)
     this.cleft = this.moves && this.#layer(split, Math.min(APART, max * 4), [see[0], see[1], { ...see[2], defines: { ...see[2].defines, CLEFT: 1 } }], room); // prettier-ignore
     this.open = new Map(); // in how many pieces they are, by their row
-    this.layers = [this.cleft, this.few, this.rest, this.off, this.dim, this.shadow, this.gloom].filter(Boolean);
+    this.layers = [this.cleft, this.few, this.rest, this.off, this.dim, this.shadow, this.gloom].filter(
+      Boolean,
+    );
     this.base = { x: 0, y: 0, z: 0 };
     if (!into) stage.before.push(() => this.settle());
   }
@@ -1012,13 +1015,8 @@ export class Crowd {
     return o;
   }
   #draw(g, max, mat, into) {
-    const o = { g, max, n: 0, at: {} },
-      put = (k, size) => {
-        o.at[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * size), size).setUsage(THREE.DynamicDrawUsage); // prettier-ignore
-        g.setAttribute(k, o.at[k]);
-      };
-    for (const k of ROW) put(k, 4);
-    if (this.moves) put('aRow', 1);
+    const sizes = Object.fromEntries(ROW.map(k => [k, 4])),
+      o = { g, max, n: 0, ...together(g, this.moves ? { ...sizes, aRow: 1 } : sizes, max) };
     g.instanceCount = 0;
     o.mesh = new THREE.Mesh(g, mat);
     o.mesh.frustumCulled = false;
@@ -1052,8 +1050,9 @@ export class Crowd {
     }
     const write = (o, i, piece = 0) => {
         const n = o.n++;
-        for (const k of ROW) for (let j = 0; j < 4; j++) o.at[k].array[n * 4 + j] = row[k][i * 4 + j];
-        if (o.at.aRow) o.at.aRow.array[n] = i + piece * 0.1;
+        let p = n * o.each;
+        for (const k of ROW) for (let j = 0; j < 4; j++) o.data[p++] = row[k][i * 4 + j];
+        if (o.at.aRow) o.data[p] = i + piece * 0.1;
       },
       put = (o, i, piece) => {
         if (!o.lots) return write(o, i, piece);
@@ -1091,13 +1090,7 @@ export class Crowd {
     const done = o => {
       o.g.instanceCount = o.n;
       o.mesh.visible = o.n > 0;
-      if (o.n)
-        for (const k in o.at) {
-          const a = o.at[k];
-          a.clearUpdateRanges();
-          a.addUpdateRange(0, o.n * a.itemSize);
-          a.needsUpdate = true;
-        }
+      o.sends(o.n);
     };
     for (const o of layers) {
       done(o);
@@ -1256,7 +1249,8 @@ export class Crowd {
           this.pose,
           n * PARTS * 8,
         );
-        if (p.gore) (hangs(this.pose, n * PARTS * 8, p.gore.open), bends(this.pose, n * PARTS * 8, p.gore.broken));
+        if (p.gore)
+          (hangs(this.pose, n * PARTS * 8, p.gore.open), bends(this.pose, n * PARTS * 8, p.gore.broken));
         if (this.bleeds(n, p.gore)) bloody = true;
         if (held) this.#things(k, tall, D, H, n);
       }
@@ -1298,7 +1292,12 @@ export class Crowd {
     }
     if (k.worn) {
       const o = n * PARTS * 8;
-      for (const { thing, T } of k.worn.things((part, q) => moved(this.pose, o, part, q), k.worn.board === WEAR.tall, p.folk)) { // prettier-ignore
+      for (const { thing, T } of k.worn.things(
+        (part, q) => moved(this.pose, o, part, q),
+        k.worn.board === WEAR.tall,
+        p.folk,
+      )) {
+        // prettier-ignore
         const at = way(T.at);
         this.held.add(thing, { at: [k.x + at[0], k.y + at[1], k.z + at[2]], X: way(T.X), Y: way(T.Y), Z: way(T.Z) }, 1, 0); // prettier-ignore
       }
@@ -1325,7 +1324,8 @@ export class Crowd {
     )
       gear += -1 - p.gear;
     D[n * 4 + 2] = gear;
-    H[n * 4 + 1] = p.fists ?? (B.shut[0] || p.tug?.some(T => T.holds && !T.right) ? 1 : 0) + (B.shut[1] ? 2 : 0); // which hands are closed
+    H[n * 4 + 1] =
+      p.fists ?? (B.shut[0] || p.tug?.some(T => T.holds && !T.right) ? 1 : 0) + (B.shut[1] ? 2 : 0); // which hands are closed
   }
   // Somebody as something that can be hit, as they were drawn last; null for whoever is not drawn, or has no pose of their own.
   solid(id) {
@@ -1429,7 +1429,14 @@ export class Throng {
     stage,
     moves,
     clips,
-    { max = 1000, armed = false, clad = 0, uFolk, uFire, uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) } },
+    {
+      max = 1000,
+      armed = false,
+      clad = 0,
+      uFolk,
+      uFire,
+      uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) },
+    },
   ) {
     this.stage = stage;
     this.max = max;
@@ -1480,11 +1487,7 @@ export class Throng {
     );
   }
   #layer(g, names, mat, max = this.max) {
-    const o = { g, n: 0, max, at: {}, mesh: new THREE.Mesh(g, mat) };
-    for (const k of names) {
-      o.at[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage); // prettier-ignore
-      g.setAttribute(k, o.at[k]);
-    }
+    const o = { g, n: 0, max, ...together(g, Object.fromEntries(names.map(k => [k, 4])), max), mesh: new THREE.Mesh(g, mat) }; // prettier-ignore
     g.instanceCount = 0;
     o.mesh.frustumCulled = false;
     o.mesh.renderOrder = 1;
@@ -1598,13 +1601,7 @@ export class Throng {
       if (!o) continue;
       o.g.instanceCount = o.n;
       o.mesh.visible = o.n > 0;
-      if (o.n)
-        for (const k in o.at) {
-          const a = o.at[k];
-          a.clearUpdateRanges();
-          a.addUpdateRange(0, o.n * 4);
-          a.needsUpdate = true;
-        }
+      o.sends(o.n);
     }
   }
 }

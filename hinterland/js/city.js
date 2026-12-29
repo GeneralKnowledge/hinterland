@@ -45,6 +45,7 @@ import { inOne } from 'base/clothes.js';
 import { halfOf } from 'base/townfill.js';
 import { along as onto, long as length } from 'base/townplan.js';
 import { streets } from './streets.js';
+import { spare } from 'base/spare.js';
 import { CityDay } from './cityday.js';
 import { Bearers } from './bearers.js';
 import { Urchins } from './urchins.js';
@@ -319,6 +320,7 @@ const CLIPS = [
   ...FARS, // what those do who mourn (funerals.js)
 ];
 export const SLOT = 0.06;
+const FAR_OFF = 70; // metres: nobody sees there whether a step is a tenth of a second old
 const FAR = 1.15; // how much faster than they like people go on a long way
 // Each one: { p, tall, home (a door), job, spot(k) } where a spot is { x, z, h, act, yaw, gear, in, via }.
 // dice(i): what each is made with, and name(i): whoever has come by the road brings their own (thousand.js).
@@ -1278,7 +1280,8 @@ export class City extends Part {
         dz = o.z - eye.z,
         d = hypot(dx, dz);
       if (d > 40 && shots.length) busy ||= shots.some(([x, z]) => hypot(x - o.x, z - o.z) < 3.5);
-      if (d > see || this.g.shut?.(o.x, o.z)) return; // or sent away: a street is being searched (raided.js)
+      if (d > see) return d;
+      if (this.g.shut?.(o.x, o.z)) return; // sent away: a street is being searched (raided.js)
       seen++;
       // whoever has a body keeps it a little longer, or they would go to and fro at the edge
       const has = throng.of(m).bodied >= throng.tick - 1;
@@ -1309,7 +1312,30 @@ export class City extends Part {
           !busy && d > 48,
         ]);
       else if (d < 70 || this.#seen(dx, o.y + 1 - eye.y, dz, d)) this.#afar(m, o);
+      return d;
     };
+    // Whoever is far off or behind their own door is asked only every now and then where they are: for a tenth of a second they simply go on as they went. Most of
+    // the thousand are, and to ask all of them every time was a third of what a frame in the city cost. Returns whether that was enough.
+    const calm = !reign && this.panic.quiet && !shots.length,
+      later = m => {
+        const { kept: k } = m;
+        if (!k) return false;
+        const t = (day - k.day) * this.secs; // seconds since then
+        if (!(t >= 0 && t < k.for) || fray.has(W.tag * 1e5 + m.p.id)) return false;
+        if (k.hid) return true;
+        const x = k.X - sin(k.yaw) * k.go * t,
+          z = k.Z - cos(k.yaw) * k.go * t,
+          dx = x - eye.x,
+          dz = z - eye.z,
+          d = hypot(dx, dz);
+        if (d < FAR_OFF) return false;
+        if (d > see) return true;
+        seen++;
+        k.x = x;
+        k.z = z;
+        if (this.#seen(dx, k.y + 1 - eye.y, dz, d)) this.#afar(m, k);
+        return true;
+      };
     const quiet = this.trade?.quiet(this.name) ?? 0;
     for (const m of this.folk) {
       if (m.moved || m.gone || m.called || (reign && m.role === 'ruler')) continue;
@@ -1324,6 +1350,8 @@ export class City extends Part {
           delete this.dead[m.i];
         } else continue;
       } else if (m.p.health < 1) m.p.health = Math.min(1, m.p.health + 0.00004);
+      if (calm && later(m)) continue;
+      m.kept = null;
       this.where(m, day, o);
       const busy = fray.has(W.tag * 1e5 + m.p.id);
       if (
@@ -1335,8 +1363,10 @@ export class City extends Part {
             hash(m.i, floor(day), 2611) < quiet)) &&
         !busy &&
         !this.panic.of.has(m)
-      )
-        continue; // or behind their own door, because of what has happened to the city
+      ) {
+        if (calm) m.kept = { hid: true, day, for: 0.12 * (1 + 0.5 * m.q(23)) };
+        continue;
+      } // or behind their own door, because of what has happened to the city
       if (reign && !busy && !o.go && hypot(o.x - st.x, o.z - st.z) < 8) {
         o.act = m.job === 'guard' ? 'salute' : 'kneel';
         o.gear = GEAR.none;
@@ -1348,7 +1378,7 @@ export class City extends Part {
         const [c, s, T] = [Math.cos(o.yaw), Math.sin(o.yaw), this.tall(m)];
         this.funerals.torches.push([o.x + T * (0.36 * c - 0.52 * s), o.y + 1.86 * T, o.z - T * (0.36 * s + 0.52 * c)]); // prettier-ignore
       }
-      show(m, o);
+      if (show(m, o) > FAR_OFF && calm && !busy && !o.torch) m.kept = { ...o, X: o.x, Z: o.z, hid: false, day, for: 0.12 * (1 + 0.5 * m.q(23)) }; // prettier-ignore
     }
     this.street?.each(show);
     this.funerals.each(day, show); // those who have come in for a great funeral
@@ -1767,17 +1797,14 @@ export class City extends Part {
   }
   tend(dt, all) {
     if (this.built && !this.asleep) {
-      while (this.quarter?.tend() && all);
+      if (all) spare.takes(() => { while (this.quarter?.tend()); }); // prettier-ignore
+      else this.quarter?.tend();
       while (this.rampart.tend() && all);
     }
     if (!this.work && !this.built) this.work = this.build();
     if (this.work) {
-      do {
-        if (this.work.next().done) {
-          this.work = null;
-          break;
-        }
-      } while (all);
+      if (all) spare.takes(() => { while (!this.work.next().done); }); // prettier-ignore
+      if (all || spare.work('city', 3, () => this.work.next().done)) this.work = null;
     }
     if (this.built) this.street?.tend(all);
   }

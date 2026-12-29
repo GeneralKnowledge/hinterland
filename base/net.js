@@ -117,14 +117,21 @@ export class Net {
   near(x, z, h = 0) {
     let b = -1,
       d = 1e9;
+    const { knots, cells } = this;
     for (let R = 1; b < 0 && R < 60; R *= 3)
       for (let i = -R; i <= R; i++)
-        for (let j = -R; j <= R; j++)
-          for (const k of this.cells.get(this.#cell(x + i * CELL, z + j * CELL)) ?? []) {
-            const q = this.knots[k],
-              e = hypot(q.x - x, q.z - z) + 6 * max(0, abs(q.h - h) - LEVEL / 2);
-            if (e < d) ((d = e), (b = k));
+        for (let j = -R; j <= R; j++) {
+          const l = cells.get(this.#cell(x + i * CELL, z + j * CELL));
+          if (!l) continue;
+          for (let n = 0; n < l.length; n++) {
+            const q = knots[l[n]],
+              dx = q.x - x,
+              dz = q.z - z;
+            if (dx > d || dx < -d || dz > d || dz < -d) continue; // that is asked thousands of times for every day of a street
+            const e = hypot(dx, dz) + 6 * max(0, abs(q.h - h) - LEVEL / 2);
+            if (e < d) ((d = e), (b = l[n]));
           }
+        }
     return b;
   }
   // The ways from everywhere to this knot. People go to the same places again and again.

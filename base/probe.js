@@ -177,7 +177,15 @@ export class Probe {
           if (at < 0) me.made++;
           else {
             const b = a[at],
-              only = k === 'bufferSubData' && a[4]; // so many numbers of it, if that is said
+              only = // so many numbers of it, if that is said: often a few rows of a large picture
+                k === 'bufferSubData'
+                  ? a[4]
+                  : b?.BYTES_PER_ELEMENT && at > 7
+                    ? Math.min(
+                        b.length,
+                        a.slice(at === 8 ? 4 : 5, at - 2).reduce((v, n) => v * n, 4),
+                      )
+                    : 0;
             me.sent +=
               typeof b === 'number' ? 0 : only ? only * (b.BYTES_PER_ELEMENT ?? 1) : (b?.byteLength ?? 0);
           }

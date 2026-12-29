@@ -35,6 +35,7 @@ import { THINGS as STREET } from './streettools.js';
 import { THINGS as ROAD } from './onroad.js';
 import { THINGS as BOWS } from './archery.js';
 import { THINGS as WORN } from './sheathed.js';
+import { handed } from './handed.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -364,7 +365,7 @@ export class Held {
     for (const { o, n } of this.kinds.values()) {
       o.count = n;
       o.visible = n > 0;
-      o.instanceMatrix.needsUpdate = true;
+      handed(o.instanceMatrix, n);
     }
   }
 }

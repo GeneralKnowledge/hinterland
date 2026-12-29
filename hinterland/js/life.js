@@ -120,9 +120,9 @@ export class Life {
       g.afresh(best.seed);
       g.st.life = K.begin(g);
       const { now } = this;
-      g.visit(now.start(), { unseen: true });
+      g.visit(now.start(), { unseen: true, all: 'near' });
       now.update?.(0, { day: g.date(), rain: 0, playing: false, rate: 1 });
-      g.visit(now.start(), { again: true }); // the house stands now, so its door can be found
+      g.visit(now.start(), { again: true, all: 'near' }); // the house stands now, so its door can be found
       this.#page(now.name, [
         ...now.opening().map(text => ({ text })),
         { act: ['Begin', () => (o.done ? o.done() : g.shell.play())] },
@@ -176,13 +176,13 @@ export class Life {
     await new Promise(r => setTimeout(r, 60));
     g.st.life = Villager.begin(g, p);
     const { now } = this;
-    g.visit(now.start(), { unseen: true });
+    g.visit(now.start(), { unseen: true, all: 'near' });
     // until the houses stand, and it is settled which of them is whose
     for (const end = Date.now() + 9000; g.village.door(now.h).rough && Date.now() < end;) {
       g.update(1 / 60);
       await new Promise(r => setTimeout(r));
     }
-    g.visit(now.start(), { again: true });
+    g.visit(now.start(), { again: true, all: 'near' });
     this.busy = false;
     this.#page(now.name, [
       ...now.opening().map(text => ({ text })),

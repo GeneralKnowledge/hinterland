@@ -3,6 +3,7 @@
 // and whole squares are quietly redone as the dunes move.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { far } from './lanes.js';
+import { spare } from './spare.js';
 
 export const N = 256,
   LEVELS = 12,
@@ -299,9 +300,9 @@ export class Clip {
       }
     }
     const j = this.job;
-    while (j && this.job && performance.now() - t0 < ms) {
+    const step = () => {
       if (j.i < N) this.row(j.l, j.cz - h + j.i, j.cx - h, j.cx + h, j.T, this.bH, this.bR, 0);
-      else if (j.i === N && this.follow(j)) continue;
+      else if (j.i === N && this.follow(j)) return false;
       else
         this.slopes(
           j.l,
@@ -327,6 +328,9 @@ export class Clip {
         if (j.l < low) this.low = j.l;
         this.job = null;
       }
-    }
+      return !this.job;
+    };
+    const left = ms - (performance.now() - t0); // what the edges have not taken
+    if (j && this.job && left > 0) spare.work('ground', left, step);
   }
 }

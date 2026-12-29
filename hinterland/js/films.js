@@ -32,4 +32,11 @@ export const FILMS = [
     long: '56 s',
     load: () => import('../film/duel.js'),
   },
+  {
+    id: 'plate',
+    title: 'The Man in Plate',
+    line: 'Six men hold a corridor. One comes in out of the storm.',
+    long: '1 min 1 s',
+    load: () => import('../film/plate.js'),
+  },
 ];

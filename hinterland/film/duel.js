@@ -10,7 +10,7 @@ const PLACE = { x: -1880, z: 1990, yaw: Math.PI };
 const c = (x, up, f) => [x, up, -f];
 let F, crowd, on;
 // Film seconds to seconds of the fight, through [[film, fight], ...] without a jolt where the pace changes.
-const pace = l => {
+export const pace = l => {
   const n = l.length,
     d = l.slice(1).map((q, i) => (q[1] - l[i][1]) / (q[0] - l[i][0])),
     m = l.map((_, i) =>

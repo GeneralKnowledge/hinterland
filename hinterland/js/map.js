@@ -406,6 +406,8 @@ level(RING.x, RING.z, 0);
 // Where feet have worn the ground: paths.js says who walked where. Wind smooths sand over sooner than anybody can wear it.
 export const treads = new Treads();
 export const today = { day: 0 };
+// Where a wood has been cut down because people live there now: how much of it is gone, 0 to 1 (outsideview.js).
+export const cleared = { at: null };
 const feet = (x, z, rock) => {
   const k = rock > -0.05 && !far.on ? treads.at(x, z, today.day) : 0;
   if (!(k > 0)) return rock;
@@ -434,6 +436,7 @@ export function sample(x, z, T = clock.T) {
     const red = Math.max(0, Math.min(1, s.red));
     out.hue = wood * thin(x, z, 0.5) * (1 - smooth(0, 0.3, q)) - q * (1 + red * q);
   }
+  if (cleared.at && out.hue > 0) out.hue *= 1 - cleared.at(x, z);
   h = level(x, z, h);
   if (bare.k > 0) {
     if (out.hue > 0) out.hue *= 1 - bare.k;

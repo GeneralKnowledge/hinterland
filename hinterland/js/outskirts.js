@@ -34,6 +34,7 @@ import { Lads } from './lads.js';
 import { Commons } from './commons.js';
 import { Customs } from './customs.js';
 import { Middens } from './middens.js';
+import { Outside } from './outsideview.js';
 
 // ------------------------------------------------------------------ every road there is, whoever's land it runs through
 const valeRows = setting.roads.flatMap(r => {
@@ -178,6 +179,7 @@ export const settled = (x, z, r) =>
       o.places.some(p => Math.hypot(p.x - x, p.z - z) < r) ||
       o.ruins.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 3),
   ) || lived.homes.some(h => Math.hypot(h.x - x, h.z - z) < r);
+export const taken = { test: () => false }; // where a farm or a field is, for whoever settles outside the gates: country.js says
 export const nobody = { test: () => false }; // a place where somebody else has things of their own: main.js may say
 function choose(i, j, x, z) {
   if (Math.hypot(x - RING.x, z - RING.z) < RING.flat + 18 || settled(x, z, 46) || nobody.test(x, z))
@@ -256,6 +258,15 @@ export class Outskirts extends Part {
       road,
       date: g.date,
       built: id => this.commons.there.get(id),
+    });
+    this.outside = new Outside(this.homes, {
+      ways: waysNear,
+      free: (x, z) => !settled(x, z, 40) && !loneNear(x, z, 14).length && !hallowed(x, z, 3) && !taken.test(x, z),
+      date: g.date,
+      changed: (x, z, r) => {
+        g.grove.renew(x, z, r);
+        stage.clip.stale();
+      },
     });
     this.lone = new Map();
     this.yards = new Map();
@@ -518,6 +529,7 @@ export class Outskirts extends Part {
         yards.delete(id);
       }
     left = this.middens.tend(eye, left);
+    left = this.outside.tend(eye, left, all);
     for (const h of here) {
       const q = h.world.s.places[h.id],
         sig = `${q.folk ? Math.min(q.houses, h.plots.length) : 0},${h.world.tag ?? 0},${turn(this.g.date())},${this.g.salvage.fetched(h.id)}`;

@@ -1,6 +1,7 @@
 // Whoever comes for broken carts and what else lies about: somebody from the nearest houses walks out, takes it apart and carries the wood home.
 // When and why is the rule of base/salvage.js; the carts themselves are wrecks.js. Here they are only seen at it, spoken to, or forestalled.
 // Nobody stands and waits for the traveller: everything follows from the hour, so it goes on the same wherever one is.
+import { cities } from './cities.js';
 import { Mason } from 'base/blocks.js';
 import { Mesh } from 'base/vendor/three.module.min.js';
 import { passing } from 'base/things.js';
@@ -47,10 +48,10 @@ export function dwelling(x, z) {
   for (const h of lived.homes) see(h.x, h.z, 35);
   for (const o of sites) see(o.x, o.z, 25);
   for (const o of loneNear(x, z, 700)) see(o.x, o.z, 5);
-  for (const c of CITIES) see(c.x, c.z, c.flat);
+  for (const c of CITIES) see(c.x, c.z, cities[c.id].most);
   best.d = Math.max(0, best.d);
   return best;
-} // prettier-ignore
+}; // prettier-ignore
 // How much goes by there, 0..1, as outskirts.js reckons it.
 export function traffic(x, z) {
   let use = 0;

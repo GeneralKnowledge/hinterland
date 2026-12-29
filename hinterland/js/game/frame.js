@@ -210,6 +210,7 @@ export function frame(g) {
       g.marmots.step(dt * Math.min(rate, 3), v);
       g.nests.step(dt * Math.min(rate, 3));
       g.treetops.step(dt);
+      g.underwater.step(dt);
       g.herons.step(dt * Math.min(rate, 3), v);
       g.fowl.step(dt * Math.min(rate, 3), v);
       g.beavers.step(dt * Math.min(rate, 3));

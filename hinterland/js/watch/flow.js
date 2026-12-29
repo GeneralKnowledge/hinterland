@@ -3,6 +3,7 @@
 //   new Flow(g, w, stops) and every frame step(dt), as watch.js asks it.
 // A stop: { place(g, w) → what it is about, or null to leave it out, with x and z; day: of the year; T: the hour, from sunrise; sky; secs; say: [[after secs, words]];
 //   set(g, it, f): when the camera is on its way and still far off; each(g, it, f, dt); done(g, it, f): true once there is nothing more to wait for;
+//   dives: the camera may go under water there;
 //   aside(g, it): { x, z } where the traveller stands meanwhile, whom animals would run from: they are only there for whoever is near;
 //   passes(t): how many days have gone by after t seconds there;
 //   shots: [{ secs, wide, eye(it, f, u) → { x, y, z }, look(it, f, u) → the same }], u 0..1, one flowing into the next;
@@ -342,7 +343,9 @@ export class Flow {
       s = 0.02 * min(1, hypot(e.x - l.x, e.y - l.y, e.z - l.z) / 8);
     eye.x = e.x + s * sin(d * 0.7);
     eye.z = e.z + s * sin(d * 0.53 + 2);
-    eye.y = max(e.y + s * sin(d * 0.61 + 1), top(eye.x, eye.z) + 0.28);
+    // over the ground and the water; `dives` of a stop: it may go under there
+    const dives = this.mode === 'stop' && this.stop.dives;
+    eye.y = max(e.y + s * sin(d * 0.61 + 1), dives ? sample(eye.x, eye.z) + 0.3 : top(eye.x, eye.z) + 0.28);
     // not through a trunk
     for (const { d: t } of g.grove.around(eye.x, eye.z, 1.2)) {
       const x = eye.x - t.x,

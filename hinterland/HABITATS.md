@@ -114,6 +114,13 @@ The young are grey until winter*. Nobody can hunt either yet.
 
 While they are small, up to three cygnets at a time climb on to a parent's back and ride there, in life to sleep and when passing other swans; here for half a minute to a minute and a half*, and all night*.
 
+## Under the lake
+
+Where the water is some half a metre to four metres deep, weed stands in drifts on the bed*: pondweed with leaves that clasp the stem, few of them low down where it is dark, and long ribbons. It is highest late in
+summer and nearly gone in winter*. In life such weed is known to reach the surface in water of 1.7 m; here it stays a hand's breadth under it*, so that boats and swimmers keep the look of the water. Small
+fish keep to the shallows and edges by day; some shoals of roach, perch and bream live out among the weed*. From below, all the sky fits into one round window, and past its edge the
+water mirrors its own bed: that is how light goes from air into water, not a choice.
+
 ## Young ones and their mothers
 
 A calf, kid or young gazelle goes to its mother every few minutes*, about every four hours in life, stands at her flank with its head to her tail and pushes for more. She stands still, turns her head to it, and ends it
@@ -201,6 +208,7 @@ What grows changes with height, as in the Alps, squeezed into a land whose highe
 - Young ones: [water deer, with red deer compared](https://www.wildlifeonline.me.uk/animals/article/water-deer-reproduction-suckling-behaviour) · [cygnets](https://birdfact.com/articles/baby-swans)
 - Blackbirds: [the numbers](https://bto.org/learn/about-birds/birdfacts/blackbird) · [nest and food](https://www.songbird-survival.org.uk/songbirds/blackbird)
 - Meetings: [ravens and wolves](https://www.washington.edu/news/2026/03/12/instead-of-tracking-wolves-to-prey-ravens-remember-and-revisit-common-kill-sites) · [roe deer and wild boar](https://stud.epsilon.slu.se/19591/)
+- Under water: [weed that reaches the surface](https://pmc.ncbi.nlm.nih.gov/articles/PMC10907357) · [where small fish are by day](https://lup.lub.lu.se/record/941600)
 - Weather: [deer](https://thedeerinitiative.co.uk/wp-content/uploads/2024/07/deer-behaviour.pdf) · [goats](https://stir.ac.uk/research/hub/publication/642895) · [swans and ice](https://theswansanctuary.org.uk/cause/swan-stuck-in-the-ice/) · [beavers in winter](https://www.nps.gov/gaar/learn/nature/beaver-natures-engineer.htm) · [water over beaver dams](https://pubs.aina.ucalgary.ca/arctic/Arctic43-3-223.pdf)
 - Wolves: [families](https://www.wolf.org/wolf-info/wild-kids/wolf-families) · [what they do when people come](https://www.frontiersin.org/articles/10.3389/fevo.2022.792916/full)
 

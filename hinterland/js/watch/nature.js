@@ -11,11 +11,13 @@ import { waters } from '../waterfowl.js';
 import { tonight } from '../starlings.js';
 import { YEAR } from 'base/season.js';
 import { glade } from 'weald/js/land.js';
+import { LAKE } from '../lands.js';
+import { beds } from '../underwater.js';
 import { copse, copsesNear, meresNear } from 'weald/js/shire.js';
 import { DAM, now, on } from '../beavers/pond.js';
 import { Flow, round, open } from './flow.js';
 
-const { sin, cos, hypot, PI, max, min, floor } = Math,
+const { sin, cos, atan2, hypot, PI, max, min, floor } = Math,
   top = (x, z) => max(sample(x, z), water(x, z)),
   spot = (x, z, up = 0) => ({ x, y: top(x, z) + up, z }),
   soft = u => ((u = max(0, min(1, u))), u * u * (3 - 2 * u)),
@@ -304,6 +306,44 @@ const downpour = {
   ], // prettier-ignore
   done: (g, it) => it.shakes,
   waits: 12,
+};
+// Under the lake in summer: down among the weed, to whichever shoal is there, and a look up at the light.
+const SHOALS = ['roach', 'perch', 'bream'];
+const under = {
+  place(g) {
+    // where a shoal lives among the weed, out in the lake
+    let best = null;
+    for (const q of g.shoals.water.schools(LAKE.x, LAKE.z, LAKE.r * 1.9)) {
+      const deep = water(q.x, q.z) - sample(q.x, q.z);
+      if (!SHOALS.includes(q.kind) || deep < 1.7) continue;
+      const k = beds(q.x, q.z, 9, 41).length - 20 * Math.abs(deep - 2.4);
+      if (!best || k > best.k)
+        best = { k, x: q.x, z: q.z, kind: q.kind, a: atan2(q.x - LAKE.x, q.z - LAKE.z) };
+    }
+    return best;
+  },
+  day: 41,
+  T: 0.27,
+  sky: 'blue',
+  dives: true,
+  aside: (g, it) => ({ x: it.x + sin(it.a) * 24, z: it.z + cos(it.a) * 24 }),
+  each(g, it, f, dt) {
+    const own = g.shoals.near(it.x, it.z, 12, it.kind);
+    if (own.length) follow(it, 'fish', mean(own), dt, 0.5);
+  },
+  say: [
+    [2, 'From above, the lake is a mirror.'],
+    [12, 'Below it there is another wood.'],
+    [27, (g, it) => (it.fish ? 'They keep a length from one another, and turn when one of them turns.' : null)],
+    [41, 'And from down here, all the sky fits into one round window.'],
+  ], // prettier-ignore
+  shots: [
+    { secs: 9, wide: 44, eye: (it, f, u) => spot(it.x + sin(it.a) * (15 - 8 * u), it.z + cos(it.a) * (15 - 8 * u), 1.5 - 0.8 * u), look: it => spot(it.x, it.z, -0.6) },
+    { secs: 15, wide: 50, eye: (it, f, u) => { const d = 6 - 5 * u; return spot(it.x + sin(it.a + 0.3 * u) * d, it.z + cos(it.a + 0.3 * u) * d, -0.7 - 0.8 * u); }, look: it => (it.fish ? it.fish : spot(it.x, it.z, -1.6)) },
+    { secs: 15, wide: 26, eye: (it, f, u) => { const p = it.aim ?? it, q = round(2.6, 0, it.a + 0.6, 0.7)(p, u); return spot(q.x, q.z, (it.aim ? min(it.aim.y - top(q.x, q.z), -0.5) : -1.5) - 0.1); }, look: (it, f) => { const b = keep(it, 'one', f.g.shoals.near(it.x, it.z, 12, it.kind)); if (b) follow(it, 'aim', b, 0.05, 1.6); return it.aim ?? spot(it.x, it.z, -1.3); } },
+    { secs: 13, wide: 62, eye: it => spot(it.x, it.z, -2.2), look: (it, f, u) => spot(it.x - sin(it.a) * (3.4 - 2 * u), it.z - cos(it.a) * (3.4 - 2 * u), 0.4) },
+    { secs: 7, wide: 48, eye: (it, f, u) => spot(it.x + sin(it.a) * 2 * u, it.z + cos(it.a) * 2 * u, -2 + 5 * u), look: (it, f, u) => spot(it.x - sin(it.a) * 14, it.z - cos(it.a) * 14, 1.5 * u) },
+  ], // prettier-ignore
 };
 // A fox comes to where the ducks are, in the last of the sun.
 const fox = {
@@ -771,6 +811,7 @@ export const nature = {
       flowers,
       meadow,
       downpour,
+      under,
       fox,
       goats,
       desert,

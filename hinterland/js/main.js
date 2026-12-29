@@ -43,6 +43,7 @@ import { Herons } from './herons.js';
 import { Colonies } from './marmots.js';
 import { Blackbirds } from './nests.js';
 import { Treetops } from './treetops.js';
+import { Underwater } from './underwater.js';
 import { Sandgrouse } from './sandgrouse.js';
 import { Goats } from './ibex.js';
 import { Vultures } from './vultures.js';
@@ -219,6 +220,7 @@ join(g, { nests: new Blackbirds(g) }); // on the stools of a wood that was cut
 join(g, { treetops: new Treetops(g) }); // dreys, and owls in hollow trees
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
 join(g, { shoals: new Fishes(g) }); // fish one can see, and salmon in autumn
+join(g, { underwater: new Underwater(g) }); // weed, and the eye that goes under
 join(g, { herons: new Herons(g) }); // one to a stretch of shore, where the fish are
 join(g, { fowl: new Waterfowl(g) }); // ducks and swans on still water
 join(g, { beavers: new BeaverPlace(g) }); // in the wood west of the lake

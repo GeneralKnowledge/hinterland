@@ -13,6 +13,7 @@ import { Graves } from './graves.js';
 import { Animals, PRICE } from './animals.js';
 import { Faith } from './faith.js';
 import { Poor } from './poor.js';
+import { blood, hungry } from '../base/stature.js';
 import { Company } from './company.js';
 import { Feasts } from './feasts.js';
 import { Signs } from './signs.js';
@@ -122,6 +123,7 @@ export class Lives {
     }
     for (const k of book.w.knows) this.#mine(k.who).push(k);
   }
+  #grows = new Map();
   #ties;
   #mind;
   static has(book) {
@@ -182,6 +184,12 @@ export class Lives {
       x => this.b.get(x).trade === 'miller' && this.at.street.includes(x) && this.b.members(x).length,
     );
     return h ? this.head(h) : null;
+  }
+  // How tall their blood makes them (base/stature.js): it follows from their forebears, all of whom are in the book.
+  grows(p) {
+    let g = this.#grows.get(p);
+    if (g === undefined) this.#grows.set(p, (g = blood(+p.slice(1), this.kin.parents(p).map(q => this.grows(q)), 3))); // prettier-ignore
+    return g;
   }
   // How somebody is: as they were born, and what has been done to them since (marked.js).
   temper(p) {
@@ -780,6 +788,7 @@ export class Lives {
       const was = rest.hungry[h] ?? 0;
       if (left > need * 0.34) {
         rest.hungry[h] = was + 1;
+        for (const p of b.members(h)) if (this.age(p) < 16) hungry(((rest.thin ??= {})[p] ??= {}), this.age(p), left / need, YEAR); // prettier-ignore
         if (was === 1) {
           const e = b.tell('hungry', {
             who: [h],

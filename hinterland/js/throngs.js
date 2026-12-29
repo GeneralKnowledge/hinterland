@@ -13,6 +13,7 @@ import { Mason, floorAt, within } from 'base/blocks.js';
 import { WOOD } from 'base/stuff.js';
 import { Raided } from './raided.js';
 import { Festoon } from 'base/festoon.js';
+import { Standards } from 'base/standards.js';
 import { DYES } from 'base/homes.js';
 import { Color } from 'base/vendor/three.module.min.js';
 import { hash } from 'base/random.js';
@@ -22,13 +23,22 @@ const { PI, hypot, floor, sin, cos, atan2, abs, min, max } = Math,
   LONG = 30,
   CARTS = 4,
   GUARDS = 4,
-  MEN = TOUCH ? 26 : 38,
+  ABREAST = 6,
+  MEN = TOUCH ? 50 : 86,
   ROOFS = 16,
   FROM = 118, // metres to either side from which soldiers come
   // somebody is pushed before them not far from whoever looks on
   MOODS = {
     triumph: { cheer: 0.72, hard: 0.15, every: 24 },
     force: { cheer: 0.02, hard: 0.75, every: 17, pushed: [FROM - 9, FROM + 14] },
+  };
+const GOLD = [0.62, 0.34, 0.05],
+  PALE = [0.44, 0.39, 0.28],
+  fresh = n => {
+    // new cloth, that has not seen the sun yet
+    const l = new Color(DYES[n]).toArray(),
+      k = max(...l);
+    return l.map(v => 0.46 * (v / k) ** 1.35);
   };
 export const MANY = TOUCH ? 130 : 240,
   ALL = MANY + GUARDS + MEN + ROOFS;
@@ -69,20 +79,40 @@ export class Throngs {
     if (troops === 'raid')
       return void (this.raided = new Raided(this, { many: MANY, from: MANY + GUARDS + 1, homes: this.homes })); // prettier-ignore
     const way = [];
-    for (let u = -FROM; u <= FROM; u += 2) way.push(this.at(u, 0.7 * sin(u / 11) + 0.35 * sin(u / 5.3 + 1)));
+    for (let u = -FROM; u <= FROM; u += 2) way.push(this.at(u, 0.3 * sin(u / 11) + 0.15 * sin(u / 5.3 + 1)));
     this.troops = new Column({
       id: 'throng march',
       way,
       up: (x, z) => city.up(x, z),
       men: Array.from({ length: MEN }, (_, i) => MANY + GUARDS + 1 + i),
       riders: 2,
+      most: ABREAST,
+      bears: this.#colours(),
       ...MOODS[troops],
       wide: s => this.#room(s - FROM),
     });
+    this.standards = new Standards(stage);
     if (troops === 'triumph') {
       this.festoon = new Festoon(stage);
       this.festoon.hang(this.#finery());
     }
+  }
+  // Who carries what. The first row has nothing else: the city's own in the middle, long flags outside. After a victory what was taken comes behind it.
+  #colours() {
+    const own = fresh(this.city.def.dye),
+      other = fresh(5),
+      won = this.mood === 'triumph',
+      cloth = { kind: 0, dye: own, band: GOLD, device: 0 },
+      flag = { kind: 1, dye: own, band: GOLD, device: 0 };
+    return (row, file, files) => {
+      const mid = file === files >> 1 || file === (files - 1) >> 1,
+        edge = file === 0 || file === files - 1;
+      if (row === 0) return edge ? flag : cloth;
+      if (won && row === 2) return mid || edge ? { ...cloth, kind: 2 } : null;
+      if (row % 5 === 4) return mid ? { ...cloth, dye: row % 2 ? GOLD : PALE, band: own, device: 1 + (floor(row / 5) % 3) } : null; // prettier-ignore
+      if (row % 5 === 2) return edge ? { ...flag, dye: row % 2 ? own : other } : null;
+      return null;
+    };
   }
   // How far it is to the nearer house from the middle of the street.
   #room(u) {
@@ -105,14 +135,8 @@ export class Throngs {
     return 0;
   }
   #finery() {
-    const fresh = n => {
-        // new cloth, that has not seen the sun yet
-        const l = new Color(DYES[n]).toArray(),
-          k = 0.5 / max(...l);
-        return l.map(v => v * k);
-      },
-      own = fresh(this.city.def.dye),
-      gold = [0.62, 0.34, 0.05],
+    const own = fresh(this.city.def.dye),
+      gold = GOLD,
       other = fresh(5),
       cloths = [],
       strings = [],
@@ -168,6 +192,7 @@ export class Throngs {
   gives() {
     this.homes.drop('throng scaffold');
     this.festoon?.clear();
+    this.standards?.clear();
     this.raided?.clear();
   }
   // Somebody was trodden to death. They are back in the next world, not in this one.
@@ -263,7 +288,7 @@ export class Throngs {
       least = 1e9;
     for (let u = to > 0 ? -10 : -14; u <= (to > 0 ? 34 : 11); u++)
       for (const side of [-1, 1])
-        for (let v = 2.7; v < 5.5; v += 0.4) {
+        for (let v = to > 0 ? 4.3 : 2.7; v < 7; v += 0.4) {
           let cost = abs(u - 6) * 0.15 + v;
           for (const a of [-1, 0, 1]) for (const b of [-0.8, 0, 0.8]) if (!free(u + a, side * v + b, 0)) cost += 50; // prettier-ignore
           // no awnings, stalls or carts before their eyes
@@ -332,6 +357,7 @@ export class Throngs {
     if (this.troops) {
       const d = this.gone;
       this.troops.each(d, (id, o) => add(world, people[id], o));
+      this.standards.show(this.troops.standards);
       this.roofs.forEach((q, i) => {
         // they come to the edge when they hear it, and go again
         const p = people[MANY + GUARDS + MEN + 1 + i],

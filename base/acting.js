@@ -6,11 +6,16 @@
 //   Player                  one body going into such a movement, from one to the next and out again (used by Mover in moves.js)
 //   Actor                   somebody who is moved over the ground by it: pushed, falling, lying there, being trodden on
 //   Scene                   two at once, the hands of one really on the other
+//   medleys                 wounded, cheering and so on, everybody in their own way: `mixes: { kind, sore, weak, ... }` or `act: 'cheers'`; see medley.js
 //   pushed(...)             which movement it is when somebody is pushed from anywhere
 // To ask for one: `plays: { name, t }` on somebody in the crowd's list (an Actor fills it in), or `act: 'rides'` for what goes round and round.
 import { PART, JOINT, OFF, turned } from './moves.js';
 import { ACTS, SCENES } from './acts.js';
+import { Medley } from './medley.js';
+import { MEDLEYS } from './medleys.js';
 import { add, sub, dot, cross, mix, unit, bones } from './grips.js';
+import { hash } from './random.js';
+import { sprawl, turnOver } from './vary.js';
 
 const { hypot, min, max, abs, sin, cos, exp, sqrt, atan2, PI } = Math,
   smooth = u => ((u = max(0, min(1, u))), u * u * (3 - 2 * u)),
@@ -138,10 +143,11 @@ const at = (A, c, t, none) => {
   return flow(...between(list, t));
 };
 const clockOf = (A, t) =>
-  A.loop ? A.first + (((t % A.long) + A.long) % A.long) : max(0, min(t, A.long + 1.5));
+  A.now ? t : A.loop ? A.first + (((t % A.long) + A.long) % A.long) : max(0, min(t, A.long + 1.5));
 
 // Hips, back and head at a moment, with what landing and being trodden on does to them.
 function trunk(A, t, bumps) {
+  if (A.now) return settled(A.now, bumps);
   const hips = [...at(A, 'hips', t, JOINT[0])];
   let turn = one(at(A, 'turn', t, [0, 0, 0, 1])),
     bow = 0,
@@ -171,20 +177,135 @@ function trunk(A, t, bumps) {
     chest = times(turn, bent([b[0] + bow + breath, b[1], b[2]]));
   return { hips, turn, chest, head: times(chest, bent([h[0] + nod, h[1], h[2]])) };
 }
+// The same for somebody who goes their own way through a medley (medley.js): it has already been worked out where everything is.
+function settled(N, bumps) {
+  const Y = unit(own(N.up)),
+    f = own(N.front),
+    Z = unit(add(f, Y, -dot(f, Y)).map(e => -e)),
+    [r, h, on] = N.hips;
+  let turn = turned(cross(Y, Z), Y, Z),
+    [bow, lean, by] = N.bend,
+    nod = N.head[0];
+  for (const { age, force, side } of bumps ?? []) {
+    const s = force * exp(-6.5 * age) * sin(15 * age);
+    turn = times(about(rot(turn, UP), 0.3 * side * s), turn);
+    bow += 20 * s;
+    nod -= 26 * s;
+  }
+  const chest = times(turn, bent([bow, lean, by]));
+  return { hips: [r, h, -on], turn, chest, head: times(chest, bent([nod, N.head[1], N.head[2]])) };
+}
+// Where a hand is that lies on oneself: on the belly, over the eyes, round the other arm. x: whose hand, -1 the left; all of the body but the arms is in a.
+function self(what, x, N, T, a) {
+  if (what === 'wound')
+    what = { head: 'face', neck: 'neck', chest: 'ribs', belly: 'belly', arm: x === N.sore ? 'belly' : 'other', leg: 'leg' }[N.part] ?? 'belly'; // prettier-ignore
+  const c = add(T.hips, rot(T.turn, OFF[PART.chest])),
+    on = (v, q = T.chest, j = c) => add(j, rot(q, v)),
+    n = on(OFF[PART.head]),
+    leg = (side, low, v) => {
+      const hip = add(T.hips, rot(T.turn, OFF[PART.thighL + side])),
+        q = taken(a, PART.thighL + side);
+      return low
+        ? add(add(hip, rot(q, OFF[PART.shinL + side])), rot(taken(a, PART.shinL + side), v))
+        : add(hip, rot(q, v));
+    },
+    me = x > 0 ? 1 : 0;
+  switch (what) {
+    case 'chest':
+      return on([x * 0.05, 0.2, -0.16]);
+    case 'ribs':
+      return on([N.sore * 0.09, 0.14 - 0.03 * x, -0.16]);
+    case 'neck':
+      return on([x * 0.05, 0.03, -0.09], T.chest, n);
+    case 'face':
+      return on([N.sore * 0.05 + x * 0.02, 0.12, -0.14], T.head, n);
+    case 'eyes':
+      return on([x * 0.01, 0.16, -0.16], T.head, n);
+    case 'hair':
+      return on([x * 0.1, 0.24, 0.02], T.head, n);
+    case 'hip':
+      return on([x * 0.19, 0.03, -0.02], T.turn, T.hips);
+    case 'thigh':
+      return leg(me, 0, [0, -0.28, -0.1]);
+    case 'knee':
+      return leg(me, 1, [0, 0, -0.09]);
+    case 'leg':
+      return leg(N.sore > 0 ? 1 : 0, 0, [x * 0.05, -0.28 - 0.06 * x, -0.09]);
+    case 'other': {
+      // the other arm has been worked out before this one
+      const i = PART.armL + 1 - me;
+      return add(add(c, rot(T.chest, OFF[i])), rot(taken(a, i), [0, -0.2, -0.05]));
+    }
+  }
+  return on([N.sore * 0.03 + x * 0.03, -0.05, -0.16]);
+}
 const shoulder = (T, side) =>
   add(add(T.hips, rot(T.turn, OFF[PART.chest])), rot(T.chest, OFF[PART.armL + side]));
 
-// Two bones to a place, the joint between them on the side of `pole` as far as the ground lets it.
-function limb(root, to, l1, l2, pole, low) {
-  let [mid, end] = bones(root, to, l1, l2, pole);
-  if (low > -9 && mid[1] < low) {
-    const d = unit(sub(end, root)),
-      over = add(UP, d, -d[1]),
-      p = unit(add(pole, d, -dot(pole, d)));
-    for (let k = 0.06; k <= 1 && mid[1] < low; k += 0.06)
-      [mid, end] = bones(root, to, l1, l2, add(mix(p, [0, 0, 0], k), over, k * 1.2));
+// Which way an elbow or a knee goes when the hand or foot goes that way. It is known for one direction, where hands and feet mostly are, and turned along with
+// the limb from there; so it flips over only straight opposite, and nobody reaches there. rest, joint: [to the outside, up, forwards].
+const HAND = [unit([0.5, -0.3, 0.8]), unit([0.35, -1, -0.5])],
+  FOOT = [unit([0, -0.7, 0.7]), unit([0.14, 0.7, 0.7])],
+  hinges = (to, right, up, front, x, [rest, joint]) => {
+    const here = v =>
+      add(
+        add(
+          right.map(e => e * v[0] * x),
+          up,
+          v[1],
+        ),
+        front,
+        v[2],
+      );
+    return rot(from(here(rest), unit(to)), here(joint));
+  };
+// A hand from one place to another, both as seen from the shoulder: round it, in front of the body, and never through it.
+function swung(a, b, k, front) {
+  const la = hypot(...a) || 1e-6,
+    lb = hypot(...b) || 1e-6,
+    away = (1 - dot(a, b) / la / lb) / 2,
+    way = add(
+      mix(
+        a.map(v => v / la),
+        b.map(v => v / lb),
+        k,
+      ),
+      front,
+      4 * k * (1 - k) * away * 0.8,
+    );
+  return unit(way).map(v => v * (la + (lb - la) * k));
+}
+// Two bones to a place, the joint between them on the side of `pole` as far as the ground lets it; if the ground is in the way it goes up on the side of `out`.
+// soft: over how many metres the limb slows down before it is quite straight, so that it does not snap.
+function limb(root, to, l1, l2, pole, low, out, soft) {
+  const v = sub(to, root),
+    far = hypot(...v) || 1e-6,
+    full = l1 + l2 - 0.003,
+    long = far > full - soft ? full - soft * exp((full - soft - far) / soft) : far,
+    d = v.map(e => e / far);
+  let p = unit(add(pole, d, -dot(pole, d)));
+  if (low > -9) {
+    const u = max(abs(l1 - l2) + 0.02, long),
+      k = (l1 * l1 - l2 * l2 + u * u) / (2 * u),
+      r = sqrt(max(0, l1 * l1 - k * k)),
+      h = sqrt(max(1e-4, 1 - d[1] * d[1])),
+      over = unit(add(UP, d, -d[1])),
+      least = (low - root[1] - d[1] * k) / max(1e-4, r * h);
+    if (least > -1) {
+      let side = cross(d, over);
+      if (dot(side, out) < 0) side = side.map(e => -e);
+      let a = atan2(dot(p, side), dot(p, over));
+      if (a < -PI / 2) a += 2 * PI;
+      const most = least >= 1 ? 0 : Math.acos(least);
+      a = max(-most, min(most, a));
+      p = add(
+        over.map(e => e * cos(a)),
+        side,
+        sin(a),
+      );
+    }
   }
-  return [mid, end];
+  return bones(root, add(root, d, long), l1, l2, p);
 }
 const put = (a, part, q) => {
   const p = 3 + part * 4;
@@ -197,11 +318,11 @@ const taken = (a, part) => {
   const p = 3 + part * 4;
   return [a[p], a[p + 1], a[p + 2], a[p + 3]];
 };
-// The pose of a movement t seconds in, into a. how: { mirror: the other way round; root: [right, forwards], the place that is given as theirs; bumps: Actor's;
+// The pose of a movement t seconds in, into a. name: one of ACTS, or what a Medley says now. how: { mirror: the other way round; root: [right, forwards], the place that is given as theirs; bumps: Actor's;
 // other(part): where that part of the other one is, as this body sees it; miss: gets how far each hand and foot is from where it should be }.
 // For a movement of only the upper half a is the pose they are in, and is changed.
 export function pose(name, t, a, how = {}) {
-  const A = acted(name),
+  const A = typeof name === 'string' ? acted(name) : { now: name, tracks: {}, lands: [] },
     top = A.only === 'up',
     { mirror, bumps, miss } = how;
   if (mirror && top) turnOver(a);
@@ -232,6 +353,7 @@ export function pose(name, t, a, how = {}) {
           x = side ? 1 : -1,
           hang = () =>
             add(add(hips, rot(T.turn, [x * 0.1, -0.84, 0.05])), front, 0.02).map((v, i) => (i === 1 ? max(low ? v : 0.05, v - SOLE) : v)); // prettier-ignore
+        if (A.now) return own(A.now.feet[side]);
         if (!list) return hang();
         let u = t;
         if (A.loop && list.length > 1) u = list[0].t + ((((u - list[0].t) % A.long) + A.long) % A.long);
@@ -276,8 +398,17 @@ export function pose(name, t, a, how = {}) {
           stands || A.aloft
             ? ankle(feet[side], heels[side])
             : add(feet[side], UP, max(SOLE - feet[side][1], 0.03)),
-        pole = add(front, right, 0.16 * x),
-        [knee, end] = limb(r, to, long1, long2, pole, low ? -99 : 0.065),
+        pole = hinges(sub(to, r), right, rot(T.turn, UP), front, x, FOOT),
+        [knee, end] = limb(
+          r,
+          to,
+          long1,
+          long2,
+          pole,
+          low ? -99 : 0.065,
+          add(front, right, 1.2 * x),
+          stands ? 0.006 : 0.03,
+        ),
         up = sub(knee, r),
         down = sub(end, knee),
         d = unit(down),
@@ -322,10 +453,10 @@ export function pose(name, t, a, how = {}) {
   put(a, PART.head, T.head);
 
   // ---- hands
-  const before = top ? null : trunk(A, max(0, t - 0.1), null),
+  const before = top || A.now ? null : trunk(A, max(0, t - 0.1), null),
     a1 = hypot(...OFF[PART.foreL]),
     a2 = hypot(...OFF[PART.handL]);
-  for (const side of [0, 1]) {
+  for (const side of A.now?.sore > 0 ? [1, 0] : [0, 1]) {
     const list = A.tracks[side ? 'handR' : 'handL'];
     if (!list && top) continue;
     const x = side ? 1 : -1,
@@ -353,7 +484,23 @@ export function pose(name, t, a, how = {}) {
       return u ?? q.v;
     };
     let to;
-    if (!list) to = place({ v: 'free' });
+    if (A.now) {
+      const h = A.now.hands[side],
+        be = v => {
+          if (typeof v !== 'string') return own([v[0], v[1], v[2] + A.now.at]);
+          const p = self(v, x, A.now, T, a);
+          return add(p, unit(sub(p, S)), -0.06);
+        };
+      to = h.far >= 1 ? be(h.to) : be(h.from);
+      if (h.far > 0 && h.far < 1) to = add(S, swung(sub(to, S), sub(be(h.to), S), h.far, front));
+      // round the chest and not through it
+      const c = add(hips, rot(T.turn, OFF[PART.chest])),
+        way = sub(to, add(c, up, 0.15)),
+        near = 0.15 - dot(way, front),
+        aside = abs(dot(way, right)),
+        along = abs(dot(way, up));
+      if (near > 0 && near < 0.4 && aside < 0.17 && along < 0.24) to = add(to, front, near * smooth((0.4 - near) / 0.12) * smooth((0.17 - aside) / 0.05) * smooth((0.24 - along) / 0.06)); // prettier-ignore
+    } else if (!list) to = place({ v: 'free' });
     else {
       let u = t;
       if (A.loop && list.length > 1) u = list[0].t + ((((u - list[0].t) % A.long) + A.long) % A.long);
@@ -371,8 +518,25 @@ export function pose(name, t, a, how = {}) {
       }
     }
     if (!low) to[1] = max(0.045, to[1]);
-    const pole = add(add(right.map(v => v * 0.3 * x), up, -1), front, -0.75), // prettier-ignore
-      [elbow, wrist] = limb(S, to, a1, a2, pole, low ? -99 : 0.05),
+    const pole = hinges(sub(to, S), right, up, front, x, HAND),
+      [elbow, wrist] = limb(
+        S,
+        to,
+        a1,
+        a2,
+        pole,
+        low ? -99 : 0.05,
+        add(
+          add(
+            right.map(v => v * x),
+            up,
+            -0.5,
+          ),
+          front,
+          0.3,
+        ),
+        0.03,
+      ),
       hinge = cross(sub(elbow, S), sub(wrist, elbow)),
       axis = hypot(...hinge) > 0.006 ? unit(hinge) : right,
       X = dot(axis, right) < 0 ? axis.map(v => -v) : axis,
@@ -393,23 +557,46 @@ export function pose(name, t, a, how = {}) {
   if (mirror) turnOver(a);
   return a;
 }
+// The whole of a pose turned about the upright line through where they are.
+function spun(a, by) {
+  const q = about(UP, by),
+    [x, , z] = rot(q, [a[0], 0, a[2]]);
+  a[0] = x;
+  a[2] = z;
+  for (let i = 0; i < 15; i++) put(a, i, times(q, taken(a, i)));
+  return a;
+}
 const blend = (a, b, k) => {
   const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -k : k;
   return one(a.map((v, i) => v * (1 - k) + b[i] * s));
 };
-// Left becomes right.
-function turnOver(a) {
-  a[0] = -a[0];
-  const get = i => {
-    const [x, y, z, w] = taken(a, i);
-    return [x, -y, -z, w];
-  };
-  for (const i of [PART.hips, PART.chest, PART.head]) put(a, i, get(i));
-  for (const i of [PART.thighL, PART.shinL, PART.armL, PART.foreL, PART.handL, PART.footL]) {
-    const l = get(i);
-    put(a, i, get(i + 1));
-    put(a, i + 1, l);
-  }
+// Arms and legs that are on their way from one pose to another go over the ground, and not through it.
+function above(a) {
+  const hips = add(JOINT[0], a),
+    chest = add(hips, rot(taken(a, PART.hips), OFF[PART.chest]));
+  for (const [first, second, third, low] of [
+    [PART.armL, PART.foreL, PART.handL, 0.04],
+    [PART.thighL, PART.shinL, PART.footL, 0.06],
+  ])
+    // prettier-ignore
+    for (const side of [0, 1]) {
+      let at = first === PART.armL ? add(chest, rot(taken(a, PART.chest), OFF[first + side])) : add(hips, rot(taken(a, PART.hips), OFF[first + side])); // prettier-ignore
+      for (const [part, end] of [[first, second], [second, third]]) {
+        const q = taken(a, part + side),
+          bone = rot(q, OFF[end + side]),
+          long = hypot(...bone),
+          up = min(0.98, (low - at[1]) / long);
+        let way = bone.map(v => v / long);
+        if (way[1] < up) {
+          const l = hypot(way[0], way[2]) || 1,
+            k = sqrt(1 - up * up) / l,
+            to = [way[0] * k, up, way[2] * k];
+          put(a, part + side, times(from(way, to), q));
+          way = to;
+        }
+        at = add(at, way, long);
+      }
+    }
 }
 // Which way a spear in the right hand points, if the movement says so.
 const shaft = (name, t) => {
@@ -439,8 +626,28 @@ export function highstep(a, k) {
   }
 }
 
+const MIXED = { in: 0.45, out: 0.4 },
+  acts = name => ACTS[name] ?? MIXED,
+  medley = p => ({ name: p.mixes.kind, n: p.mixes.behind ? 1 : 0, mix: p.mixes, turn: (p.flips ?? 0) * PI });
+// A few of the many ways through a medley, as rows for those far off: names are kind + a number from 0. Each goes there and back again.
+export const some = (kind, n, how = {}, name = kind, long = 5) =>
+  Array.from({ length: n }, (_, i) => {
+    const m = new Medley(kind, i * 7 + 3, how.sores?.[i % how.sores.length]);
+    return {
+      name: name + i,
+      long,
+      level: 0,
+      pose: (M, t) => {
+        const a = pose(m.now(6 + 1.2 * (1 - cos((2 * PI * t) / long)), { ...how, round: t / long }), 0, M.a);
+        return how.behind ? spun(a, PI) : a;
+      },
+    };
+  });
+
 // ---- one body, going into such a movement, from one to another, and out
 const HALF = [10, 9, 5, 7, 11, 6, 8, 12]; // chest, head, left arm, right arm: what `only: 'up'` may touch
+// what is done to somebody, or what they do with nothing in their hands that has to be somewhere
+const FREE = /^(staggers|stumbles|reels|falls|lies|curls|getsup|stepsback|bumped|gawks|kicks|stamps|bars)/;
 export class Player {
   constructor() {
     this.w = 0;
@@ -448,23 +655,27 @@ export class Player {
   }
   // Whether the whole body is taken up by it.
   get full() {
-    return this.w > 0.3 && !!this.now && !ACTS[this.now.name].only;
+    return this.w > 0.3 && !!this.now && !acts(this.now.name).only;
   }
-  bend(moves, a, p, dt, time) {
-    const want = p.plays ?? (p.act in ACTS ? { name: p.act } : null),
+  bend(moves, a, p, dt, time, v = 0) {
+    const want =
+        p.plays ??
+        (p.act in ACTS
+          ? { name: p.act }
+          : p.mixes
+            ? medley(p)
+            : p.act in MEDLEYS && v < 0.3
+              ? { name: p.act, mix: {} }
+              : null),
       { now } = this;
     if (want && (!now || want.name !== now.name || want.n !== now.n || !!want.mirror !== !!now.mirror)) {
       // on from the pose they were in, which stays as it was in the world when they themselves are turned round
       this.kept = null;
-      if (now && this.w > 0.05 && this.last && !ACTS[want.name].only === !ACTS[now.name].only) {
+      if (now && this.w > 0.05 && this.last && !acts(want.name).only === !acts(now.name).only) {
         this.kept = Float64Array.from(this.last);
         const by = want.body === now.body ? (want.turn ?? 0) - (now.turn ?? 0) : 0;
         if (by) {
-          const q = about(UP, -by),
-            [x, , z] = rot(q, [this.kept[0], 0, this.kept[2]]);
-          this.kept[0] = x;
-          this.kept[2] = z;
-          for (let i = 0; i < 15; i++) put(this.kept, i, times(q, taken(this.kept, i)));
+          spun(this.kept, -by);
         }
       } else this.w = 0;
       this.t = 0;
@@ -472,15 +683,47 @@ export class Player {
     }
     if (want) this.now = want;
     if (!this.now) return;
-    const A = ACTS[this.now.name];
+    const A = acts(this.now.name);
     this.age += dt;
     this.w = max(0, min(1, this.w + (want ? dt / (A.in ?? 0.25) : -dt / (A.out ?? 0.35))));
     if (this.w <= 0) return void (this.now = this.kept = this.last = null);
-    this.t = this.now.t ?? (A.clock ? time : this.t + dt);
+    const { mix: M } = this.now;
+    // nothing moves any more
+    if (M?.limp >= 1 && this.gone && this.w >= 1 && !this.kept && this.last && !M.bumps?.length)
+      return void a.set(this.last);
+    this.gone = M?.limp >= 1;
+    this.t = this.now.t ?? (A.clock ? time : this.t + dt * (M?.limp ? 1 - M.limp : 1));
     const m = (this.m ??= new Float64Array(a.length)),
       w = smooth(this.w);
     if (A.only) m.set(a);
-    pose(this.now.name, this.t, m, this.now);
+    if (M) {
+      const key =
+        this.now.name + (M.sore?.part ?? '') + (M.sore?.side ?? '') + !!M.sore?.cut + (p.lost?.length ?? 0);
+      if (key !== this.key) {
+        this.key = key;
+        this.medley = new Medley(this.now.name, p.id ?? 0, p.lost ? { ...M.sore, lost: p.lost } : M.sore);
+      }
+      pose(this.medley.now(this.t, M), this.t, m, M);
+      if (M.behind) spun(m, PI);
+    } else {
+      // whoever has a clock of their own goes round at their own pace; a drill is done together
+      const own = A.loop && !A.clock && this.now.t === undefined;
+      pose(this.now.name, own ? (this.t + 7 * hash(p.id ?? 0, 1, 5607)) * (0.88 + 0.24 * hash(p.id ?? 0, 2, 5607)) : this.t, m, this.now); // prettier-ignore
+      // where two have hold of each other nothing may shift
+      if (FREE.test(this.now.name) && !this.now.other) sprawl(moves, m, p.id ?? this.now.body ?? 0, this.now.body ?? 0, this.now.name === 'curls' ? 0.4 : 1); // prettier-ignore
+    }
+    // an elbow or a knee that has to change sides goes over, and does not snap
+    const most = (M ? 9 : 20) * dt;
+    let late = !!this.kept;
+    if (this.last && !this.kept && !A.only)
+      for (let i = 1; i < 15; i++) {
+        if (i === PART.head || i === PART.chest) continue;
+        const was = taken(this.last, i),
+          q = taken(m, i),
+          by = 2 * Math.acos(min(1, abs(was[0] * q[0] + was[1] * q[1] + was[2] * q[2] + was[3] * q[3])));
+        if (by > most) late = !put(m, i, blend(was, q, most / by));
+      }
+
     if (this.kept) {
       const k = smooth(this.age / (A.in ?? 0.25));
       if (k >= 1) this.kept = null;
@@ -489,6 +732,7 @@ export class Player {
         m.set(this.half);
       }
     }
+    if (late && !A.aloft && !A.only && !this.kept) above(m);
     (this.last ??= new Float64Array(a.length)).set(m);
     if (A.only) {
       const only = (this.only ??= Array(15).fill(0));
@@ -498,7 +742,7 @@ export class Player {
       HALF.forEach((i, n) => (only[i] = n < 2 || L[n < 5 ? l : r] ? 1 : 0));
       moves.mix(a, m, w, only);
     } else moves.mix(a, m, w);
-    const s = shaft(this.now.name, this.t);
+    const s = !M && shaft(this.now.name, this.t);
     this.shaft = s && mix(UP, s, w);
   }
 }
@@ -512,6 +756,7 @@ export class Actor {
   constructor(name, { x, z, yaw, tall = 1, mirror = false }, ...then) {
     Object.assign(this, { x, z, yaw, tall, turn: 0, bumps: [], next: then, o: [x, z] });
     this.body = ++serial;
+    this.pace = 0.9 + 0.2 * hash(this.body, 1, 5608); // nobody falls just as fast as another
     this.#go(name, mirror);
   }
   #go(name, mirror) {
@@ -580,7 +825,7 @@ export class Actor {
     return along > -0.8 && along < 0.75 ? 0.22 * smooth((0.42 - aside) / 0.2) * (along < -0.1 ? 0.6 : 1) : 0;
   }
   update(dt) {
-    this.t += dt;
+    this.t += dt * this.pace;
     for (const b of this.bumps) b.age += dt;
     while (this.bumps[0]?.age > 0.9) this.bumps.shift();
     if (this.next.length && this.t >= this.long) this.now(this.next.shift());
@@ -609,16 +854,35 @@ export class Actor {
 
 // ---- two at once
 // Which movement it is when somebody who looks along yaw is pushed towards x, z, and how they must face for it to fit: { name, mirror, yaw }.
-// hard: they fall; otherwise they keep on their feet.
-export function pushed(yaw, x, z, hard) {
+// hard: they fall; otherwise they keep on their feet. pulls: they are pulled over that way by an arm, and turn until it is to one side of them.
+export function pushed(yaw, x, z, hard, pulls) {
   const [r, f] = seen(yaw, x, z),
     way = atan2(r, f), // 0 straight ahead, a quarter turn to their right
-    to = abs(way) < 0.9 ? 0 : abs(way) > 2.2 ? PI : (PI / 2) * Math.sign(way),
-    name = to === 0 ? (hard ? 'fallsforward' : 'stumbles') : to === PI ? (hard ? 'fallsback' : 'reels') : hard ? 'fallsaside' : 'staggers'; // prettier-ignore
+    to = pulls ? (PI / 2) * (Math.sign(way) || 1) : abs(way) < 0.9 ? 0 : abs(way) > 2.2 ? PI : (PI / 2) * Math.sign(way),
+    name = pulls ? 'pulledover' : to === 0 ? (hard ? 'fallsforward' : 'stumbles') : to === PI ? (hard ? 'fallsback' : 'reels') : hard ? 'fallsaside' : 'staggers'; // prettier-ignore
   return { name, mirror: to < 0, yaw: yaw - wrap(way - to) };
 }
 const STANDS = { back: [0, 1.24, 0.11], chest: [0, 1.28, -0.12], head: [0, 1.6, 0], hips: [0, 0.95, 0], shoulderL: [-0.2, 1.38, 0], shoulderR: [0.2, 1.38, 0], handL: [-0.23, 0.85, 0], handR: [0.23, 0.85, 0] }; // prettier-ignore
 const scratch = new Float64Array(63);
+// For whoever moves two people without a Scene: the `other` of the first one's `plays`, which has their hand find the nearer shoulder of the second.
+// Both are { x, z, y, yaw, tall }; plays: what the second is doing, or null while they stand.
+export function hold(a, b, plays) {
+  const ta = a.tall ?? 1,
+    tb = b.tall ?? 1;
+  return () => {
+    let best = null,
+      least = 9;
+    for (const part of ['shoulderL', 'shoulderR']) {
+      const v = partOf(plays, part),
+        [x, z] = world(b.yaw, v[0] * tb, -v[2] * tb),
+        [r, f] = seen(a.yaw, b.x + x - a.x, b.z + z - a.z),
+        p = [r / ta, (v[1] * tb + (b.y ?? 0) - (a.y ?? 0)) / ta, -f / ta],
+        d = hypot(p[0], p[1] - 1.35, p[2]);
+      if (d < least) [best, least] = [p, d];
+    }
+    return least < 1.1 ? best : null;
+  };
+}
 // Where a part of somebody is in a movement, in their own space.
 function partOf(plays, part) {
   if (!plays) return STANDS[part] ?? STANDS.chest;
@@ -665,7 +929,7 @@ export class Scene {
     const { S, first: a, who } = this;
     if (!this.other && this.t >= this.hits - 0.03) {
       const [x, z] = world(a.yaw, S.way[0] * (this.mirror ? -1 : 1), S.way[1]),
-        p = pushed(who.yaw, x, z, this.hard);
+        p = pushed(who.yaw, x, z, this.hard, S.pulls);
       this.other = new Actor(p.name, { x: who.x, z: who.z, yaw: p.yaw, tall: who.tall, mirror: p.mirror }, ...this.after); // prettier-ignore
     }
     this.other?.update(dt);

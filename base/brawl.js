@@ -8,6 +8,7 @@ import { GEAR, WEAR } from './crowd.js';
 import { BLOWS, LANDS } from './moves.js';
 import { Solid, sweep, aimed, raised, BEFORE } from './solid.js';
 import { hash } from './random.js';
+import { shoots, NEAR as CLOSE } from './archery.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   chance = () => Math.random(),
@@ -33,6 +34,7 @@ const THRUST = ['spear-thrust'],
     ['head', 1.6],
   ],
   LOW = ['chest', 0.25];
+const RING = 8; // how many who have learnt it can get at one at the same time
 export const armed = gear => ARMED[gear] ?? ARMED[GEAR.none];
 // How much of a blow comes through to somebody: by the part, and what is worn there.
 export function through(part, wear, blunt) {
@@ -47,6 +49,9 @@ export const biting = square => (square < 0.3 ? 0.12 : square < 0.55 ? 0.55 : 1)
 export const rings = (part, wear) =>
   (part === 'head' && !!(wear & WEAR.helmet)) ||
   ((part === 'chest' || part === 'belly') && !!(wear & WEAR.plates));
+
+// Whether they went there, and were not put somewhere else.
+const playing = (st, x, z) => x !== undefined && Math.hypot(st.x - x, st.z - z) < 2;
 
 export class Brawl {
   constructor(people) {
@@ -222,9 +227,54 @@ export class Brawl {
       f.D = Math.hypot(foe.x - f.x, foe.z - f.z);
       (crowds.get(f.foe) ?? crowds.set(f.foe, []).get(f.foe)).push([f.D - (f.turn ? 0.7 : 0), id, f]);
     }
-    for (const l of crowds.values()) l.sort((a, b) => a[0] - b[0]).forEach(([, , f], i) => (f.turn = i < 2));
+    for (const [who, l] of crowds) {
+      l.sort((a, b) => a[0] - b[0]);
+      l.forEach(([, , f], i) => (f.turn = i < 2));
+      if (who === 'you') this.#rings(l, st, at, dt);
+    }
+    // how fast whoever is playing goes, for those who shoot at them
+    if (dt > 0 && playing(st, this.px, this.pz)) {
+      const k = 1 - Math.exp(-dt * 6),
+        v = (this.v ??= [0, 0]);
+      v[0] += ((st.x - this.px) / dt - v[0]) * k;
+      v[1] += ((st.z - this.pz) / dt - v[1]) * k;
+    } else if (dt > 0) this.v = [0, 0];
+    this.px = st.x;
+    this.pz = st.z;
     this.packs = people.packs(at, dt, st);
     for (const [id, f] of fray) this.#one(id, f, at.get(id), at, dt, st);
+  }
+  // Three or more who have learnt to fight together do not wait for each other: they stand all round whoever it is, and strike at the same moment.
+  #rings(l, st, at, dt) {
+    for (const [, , f] of l) f.place = undefined;
+    const all = l.filter(([, id, f]) => {
+      const o = at.get(id);
+      return o && f.D < 14 && !f.spares && !f.bow && !f.lead && !f.kneel && !(f.flat > 0) && f.gear !== GEAR.none && !f.fists && this.skill(o) >= 0.6; // prettier-ignore
+    });
+    this.press = (this.press ?? 1) - dt;
+    if (all.length < 3) return;
+    const ring = all.slice(0, RING),
+      n = ring.length,
+      by = ring.map(([, , f]) => [Math.atan2(f.x - st.x, f.z - st.z), f]).sort((a, b) => a[0] - b[0]),
+      // each a place of their own, as near as can be to where they are now
+      off = by.map(([a], i) => a - (i / n) * 6.2831853),
+      mid = Math.atan2(off.reduce((s, a) => s + Math.sin(a), 0), off.reduce((s, a) => s + Math.cos(a), 0)); // prettier-ignore
+    by.forEach(([a, f], i) => {
+      f.turn = true;
+      f.place = mid + (i / n) * 6.2831853;
+      f.aside = wrap(f.place - a);
+    });
+    if (this.press > 0) return;
+    const there = ring
+      .map(q => q[2])
+      .filter(f => f.D < armed(f.gear).near + 0.55 && !(f.stun > 0) && !(f.open > 0) && !(f.lands > 0) && !(f.hop > 0)); // prettier-ignore
+    if (there.length < 3) return;
+    this.press = between(1.7, 2.8);
+    for (const f of there) {
+      f.next = Math.min(f.next, between(0, 0.16));
+      f.waits = 0;
+      f.dared = true;
+    }
   }
   #foe(f, st, at) {
     if (f.battle && f.foe !== 'you') return f.battle.foe(f);
@@ -243,7 +293,7 @@ export class Brawl {
     if (f.gear === undefined) {
       f.gear = f.fists
         ? GEAR.none
-        : [GEAR.spear, GEAR.sword, GEAR.tool, GEAR.mace].includes(o.gear)
+        : [GEAR.spear, GEAR.sword, GEAR.tool, GEAR.mace, GEAR.bow].includes(o.gear)
           ? o.gear
           : o.p.kit
             ? o.p.kit.gear
@@ -266,22 +316,50 @@ export class Brawl {
       foe = this.#foe(f, st, at);
     }
     const D = foe ? Math.hypot(foe.x - f.x, foe.z - f.z) : 99,
-      A = armed(f.gear);
+      A = armed(f.gear),
+      reach = f.reach ?? (f.foe === 'you' ? 45 : 90);
     o.doing = f.mode === 'fight' ? 'fighting' : f.mode;
     let tx = o.x,
       tz = o.z,
       vx = 0,
       vz = 0,
-      turn = 0;
+      turn = 0,
+      led = null;
     if (f.flat > 0) {
       f.flat -= dt;
       if (f.flat < 1.05 && f.once?.stay) f.once = { name: 'laytoidle', from: 0.08, rate: 1.4 };
       if (f.flat <= 0) f.once = null;
     } else if (f.battle) [vx, vz] = this.#ranks(o, f, foe, at, { D, A }, dt, st);
     else if (f.mode === 'fight') {
-      if (!foe || D > (f.foe === 'you' ? 45 : 90) || f.t > f.end || (f.foe === 'you' && st.out)) {
+      if (!foe || D > reach || f.t > f.end || (f.foe === 'you' && st.out)) {
         if (!f.pick) f.mode = 'back';
+      } else if (f.gear === GEAR.bow && !f.spares) {
+        if (f.foe === 'you') people.hunted++;
+        o.gear = f.gear;
+        const { x, z } = foe,
+          y = foe.y ?? land.up(x, z);
+        if (D < CLOSE && Math.abs(y - (f.y ?? y)) < 1.6 && !f.stays) {
+          f.gear = GEAR.sword; // too close for a bow
+          f.bow = null;
+          f.shot = true;
+          f.next = 0.7;
+        } else
+          [vx, vz] = shoots(people, f, o, { x, y, z, v: f.foe === 'you' ? this.v : null }, D, this.skill(o), dt); // prettier-ignore
+      } else if ((led = f.lead?.(f, o, foe, D))) {
+        // on their way there
+        const to = led,
+          l = Math.hypot(to.x - f.x, to.z - f.z) || 1,
+          v = Math.min(to.v ?? 4.2, l / Math.max(dt, 1e-3));
+        if (f.foe === 'you') people.hunted++;
+        o.gear = f.gear;
+        vx = ((to.x - f.x) / l) * v;
+        vz = ((to.z - f.z) / l) * v;
+        f.yaw += Math.max(-8 * dt, Math.min(8 * dt, wrap(Math.atan2(-vx, -vz) - f.yaw)));
       } else {
+        if (f.shot && D > 9) {
+          f.gear = GEAR.bow;
+          f.shot = false;
+        }
         if (f.foe === 'you') people.hunted++;
         o.gear = f.gear;
         const to = Math.atan2(f.x - foe.x, f.z - foe.z),
@@ -290,7 +368,8 @@ export class Brawl {
         turn = f.stun > 0 ? 1.5 : f.lands > 0 ? 2.2 : f.kneel ? 3 : 8;
         f.yaw += Math.max(-turn * dt, Math.min(turn * dt, wrap(to - f.yaw)));
         const off = Math.abs(wrap(to - f.yaw)),
-          near = f.spares ? 2.9 : f.turn ? A.near : 3.3;
+          round = f.place !== undefined,
+          near = f.spares ? 2.9 : f.turn ? A.near + (round && Math.abs(f.aside) > 0.5 ? 0.9 : 0) : 3.3;
         if (f.hop > 0) {
           vx = f.hx * 3.4;
           vz = f.hz * 3.4;
@@ -306,7 +385,13 @@ export class Brawl {
               f.round = between(0.7, 2.4);
               f.way = chance() < (f.waits > 0 ? 0 : 0.3) ? 0 : chance() < 0.5 ? -1 : 1;
             }
-            const s = D < near + 1.6 ? f.way * (f.waits > 0 ? 1.7 : f.turn ? 0.75 : 1.15) : 0;
+            const s = round
+              ? D < near + 4
+                ? Math.max(-3.2, Math.min(3.2, f.aside * D * 1.6))
+                : 0
+              : D < near + 1.6
+                ? f.way * (f.waits > 0 ? 1.7 : f.turn ? 0.75 : 1.15)
+                : 0;
             vx = ux * go - uz * s;
             vz = uz * go + ux * s;
             // running in, somebody with nothing much in their hands may simply throw themselves at them
@@ -351,8 +436,10 @@ export class Brawl {
       }
     }
     if (f.mode === 'back') {
+      const by = f.lead?.(f, o, null, D); // the way home, where that is not straight ahead
+      if (by) ({ x: tx, z: tz } = by);
       const d = Math.hypot(tx - f.x, tz - f.z);
-      if (d < 0.6 || f.t > f.end + 25) {
+      if ((d < 0.6 && !by) || f.t > f.end + 25) {
         Object.assign(o, { x: f.x, z: f.z, y: land.up(f.x, f.z), yaw: f.yaw }); // from here they walk on
         return void fray.delete(id);
       }
@@ -396,12 +483,13 @@ export class Brawl {
       f.z = st.z + (b / e) * 0.75;
     }
     if (f.mode !== 'down') people.aside?.off(f); // trunks and rocks
+    f.y = o.y;
     f.keep?.(f); // walls, where there are any
     const w = f.mode === 'fight' && !(f.flat > 0);
     Object.assign(o, {
       x: f.x,
       z: f.z,
-      y: land.up(f.x, f.z),
+      y: land.up(f.x, f.z) + (f.lift ?? 0),
       yaw: f.yaw,
       sit: 0,
       work: 0,
@@ -411,6 +499,7 @@ export class Brawl {
       jolt: f.jolt,
       blow: f.blow,
       caught: f.caught,
+      bow: w ? f.bow : null,
       once: f.mode === 'down' ? null : f.once,
       ward: w ? f.ward : null,
       kneel: w && f.kneel,

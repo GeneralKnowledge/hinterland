@@ -370,6 +370,95 @@ export const green = (b, { cared = 1, seed = 0.4, g = level, size = CHURCH }) =>
   return overgrow(out, { seed, floor: g, strands: Math.round(50 * (1 - cared)), ivy: Math.round(8 + 60 * (1 - cared)), tufts: Math.round(5 + 50 * (1 - cared)), long: 2 }); // prettier-ignore
 };
 
+// ------------------------------------------------------------------ somebody whom nobody buried, once the crows and the summer are through with them
+// j: where neck, crown, hips, and then left and right shoulder, elbow, wrist, hip, knee and ankle ended up, [x, z] each in centimetres, in their own frame,
+// as laid.js has it; without, on their back. days: since they died. The bones lie as they lay, a few of them carried off; the cloth goes long before them.
+const LAID = [[0, 48], [4, 68], [0, 0], [-19, 45], [-34, 20], [-46, -2], [19, 45], [40, 34], [30, 58], [-10, -3], [-22, -44], [-14, -84], [10, -3], [16, -46], [24, -86]]; // prettier-ignore
+// g(x, z): how high the ground is there, from where they lie. lost: what had been cut off them, as wounds.js has it: [{ what, side, low }].
+export function skeleton(b, { days, k = 0, j = LAID, helmet = false, g = level, lost = [] }) {
+  const h = (n, m = 0) => hash(k, n, 1770 + m),
+    { worn, sunk } = wear('bone', days),
+    bone = { mat: DAUB, tone: 0.9, ...no },
+    low = 0.045 - 0.07 * sunk,
+    p = j.map(([x, z]) => [x / 100, z / 100]),
+    at = ([x, z], y = low) => [x, y + g(x, z), z],
+    // the upper bone of a limb goes only with the whole of it, the lower one always
+    without = (what, side, upper) => lost.some(o => o.what === what && (!side || o.side === side) && !(upper && o.low)), // prettier-ignore
+    limb = (a, c, r, n) => {
+      if (without(a < 9 ? 'arm' : 'leg', a < 6 || (a > 8 && a < 12) ? -1 : 1, a % 3 === 0)) return;
+      if (h(n) < 0.08 + 0.5 * worn) return;
+      // knocked a little out of place where they met
+      const o = m => (h(n, m) - 0.5) * (0.05 + 0.2 * worn);
+      const A = at([p[a][0] + o(1), p[a][1] + o(2)]),
+        C = at([p[c][0] + o(3), p[c][1] + o(4)], low + 0.02 * h(n, 5)),
+        on = t => A.map((v, i) => v + (C[i] - v) * t);
+      b.round(on(0.04), on(0.96), r, r * 0.85, bone, 5);
+      for (const [t, u] of [[0, 0.11], [0.9, 1]]) b.round(on(t), on(u), r * 1.6, r * 1.45, bone, 5); // prettier-ignore
+    };
+  const [neck, crown, hips] = p,
+    dx = neck[0] - hips[0],
+    dz = neck[1] - hips[1],
+    l = Math.hypot(dx, dz) || 1,
+    [ux, uz] = [dx / l, dz / l],
+    on = (t, side, y) => at([hips[0] + dx * t - uz * side, hips[1] + dz * t + ux * side], y);
+  stick(b, on(0, 0, low), on(1, 0, low + 0.02), 0.022, bone);
+  const flat = 0.5 * worn + 0.25 * Math.min(1, days / 60);
+  for (let i = 0; i < 6; i++)
+    for (const e of [-1, 1]) {
+      if (h(i, 6 + e) < 0.1 + 0.6 * worn) continue;
+      const t = 0.42 + 0.092 * i,
+        w = (0.125 - 0.006 * Math.abs(i - 2) * i) * (1 + 0.3 * flat),
+        up = low + 0.15 * (1 - flat);
+      stick(b, on(t, 0, low), on(t, e * w, low + 0.07 * (1 - flat)), 0.009, bone);
+      stick(b, on(t, e * w, low + 0.07 * (1 - flat)), on(t + 0.03, e * 0.03, up), 0.008, bone);
+    }
+  put(b, hips[0], g(...hips) + low - 0.04, hips[1], Math.atan2(ux, uz)).block(0, 0, 0, 0.27, 0.09, 0.13, { ...bone, tx: 0.7, tz: 0.6 }); // prettier-ignore
+  for (const [a, c, r] of [[3, 4, 0.017], [4, 5, 0.013], [6, 7, 0.017], [7, 8, 0.013], [9, 10, 0.022], [10, 11, 0.017], [12, 13, 0.022], [13, 14, 0.017]]) limb(a, c, r, a + 10); // prettier-ignore
+  if (!without('head')) {
+    const head = put(
+      b,
+      crown[0],
+      g(...crown) + low - 0.03,
+      crown[1],
+      Math.atan2(-ux, -uz) + 2.4 * (h(30) - 0.5),
+    );
+    const smooth = rag(5);
+    for (const [z, R, Z, Q] of [[0.1, 0.045, 0.06, 0.078], [0.06, 0.078, -0.03, 0.08], [-0.03, 0.08, -0.075, 0.062]]) head.round([0, 0.075, z], [0, 0.075, Z], R, Q, smooth, 9); // prettier-ignore
+    head.block(0, 0, -0.095, 0.085, 0.085, 0.055, { ...smooth, tx: 0.85 });
+    if (h(35) < 0.7) head.block(0, -0.012, -0.085, 0.075, 0.025, 0.085, { ...smooth, tx: 0.8 });
+    for (const e of [-0.026, 0.026]) head.block(e, 0.066, -0.108, 0.03, 0.028, 0.03, rag(15));
+    if (helmet) relic(put(b, crown[0] + 0.34 * (h(31) - 0.5), g(...crown) + low - 0.03, crown[1] + 0.2, 3 * h(32)), { what: 'helmet', worn: wear('iron', days).worn, i: k }); // prettier-ignore
+  }
+  // rags, over the hips and one side of the ribs, and a sleeve
+  const cloth = wear('cloth', days);
+  if (cloth.gone) return;
+  const less = 1 - 0.6 * cloth.worn,
+    yaw = Math.atan2(ux, uz),
+    dye = rag([8, 5, 12, 8][k % 4]);
+  for (const [t, side, a, c, up] of [
+    [-0.12, 0.03, 0.4, 0.5, 0.1],
+    [0.5, 0.1, 0.22, 0.42, 0.11],
+    [0.66, -0.13, 0.17, 0.3, 0.09],
+    [-0.75, 0.16, 0.2, 0.3, 0.05],
+  ]) {
+    // in strips that hang over what is under them, no two of them as long as each other
+    const n = 4,
+      q = Math.round(50 + 40 * t),
+      A = a * less,
+      e = m => c * less * (0.32 + 0.3 * h(q, m)),
+      hang = m => 0.012 + up * Math.sin((Math.PI * (m + 0.4)) / (n + 0.8)) * (0.7 + 0.5 * h(q + 1, m)),
+      w = yaw + 0.7 * (h(q, 20) - 0.5),
+      [cx, , cz] = on(t, side, 0),
+      P = (x, y, z) =>
+        at([cx + x * Math.cos(w) + z * Math.sin(w), cz - x * Math.sin(w) + z * Math.cos(w)], y);
+    for (let m = 0; m < n; m++) {
+      const [x, X] = [m, m + 1].map(m => (m / n - 0.5) * A),
+        top = [P(x, hang(m), -e(m)), P(X, hang(m + 1), -e(m + 1)), P(X, hang(m + 1) * 0.9, e(m + 6)), P(x, hang(m) * 0.9, e(m + 5))]; // prettier-ignore
+      b.hex([...top.map(p => [p[0], p[1] - 0.014, p[2]]), ...top], dye);
+    }
+  }
+}
+
 // ------------------------------------------------------------------ those who fell in one fight
 // All of them under one mound. n: how many. name: whether it has been given a stone. Everything on it is low: it is something one walks past.
 export const broad = n => 1 + 0.45 * Math.sqrt(n);

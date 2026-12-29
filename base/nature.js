@@ -14,6 +14,7 @@
 //
 // The recordings are 1.3 MB and are fetched when the sound has started; until `ready` nothing is heard of all this.
 import { smooth, hash } from './random.js';
+import { Lead, Tap } from './lead.js';
 
 const TICK = 0.12, // how often anything is worked out, in seconds
   PAD = 0.3; // what stands of the loop before it begins, see tools/make-nature.py
@@ -168,9 +169,9 @@ export class Nature {
     f.frequency.value = 11000;
     p.pan.value = pan;
     g.gain.value = 0;
-    s.connect(f).connect(p).connect(g).connect(this.wall);
+    s.connect(f).connect(p).connect(g);
     s.start(0, PAD + at * long);
-    return { gain: g.gain, pan: p.pan, dull: f.frequency };
+    return { gain: new Tap(g, this.wall), pan: new Lead(p.pan), dull: new Lead(f.frequency) };
   }
   // One recording, once. h: as heard() gives it.
   #once(kind, h, { loud = 1, echo = 0, rate = 1, one = null, after = 0 } = {}) {
@@ -249,8 +250,8 @@ export class Nature {
     const now = c.currentTime,
       { wind = 0, open = 1, leaves = 0, rain = 0, insects = 0, inside = 0, spots = [], calls = {} } = w,
       set = (l, v, k = 0.35) => l.gain.setTargetAtTime(v, now, k);
-    this.wall.frequency.setTargetAtTime(16000 * (650 / 16000) ** inside, now, 0.4);
-    this.out.gain.setTargetAtTime(ALL * (1 - 0.45 * inside), now, 0.4);
+    (this.shut ??= new Lead(this.wall.frequency)).setTargetAtTime(16000 * (650 / 16000) ** inside, now, 0.4);
+    (this.all ??= new Lead(this.out.gain)).setTargetAtTime(ALL * (1 - 0.45 * inside), now, 0.4);
     // A gust goes over from one side to the other: the right ear has it a moment later. Leaves answer to it more than the wind itself is heard.
     [0, 1].forEach(i => {
       const g = swell(this.t - i * 0.9, 3),

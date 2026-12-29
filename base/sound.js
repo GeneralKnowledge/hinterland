@@ -1,5 +1,6 @@
 // Wind, sand underfoot, and now and then a few plucked notes. All of it made here.
 import { Steps } from './steps.js';
+import { Lead, Tap } from './lead.js';
 
 const SOFT = { grass: 'soft', earth: 'soft', splash: 'gravel' }; // what stands in for the steps only nature.js has
 export class Sound {
@@ -71,9 +72,8 @@ export class Sound {
       g.gain.value = 0;
       s.connect(b);
       b.connect(g);
-      g.connect(out);
       s.start(0, Math.random() * 5);
-      return { f: b.frequency, g: g.gain };
+      return { f: new Lead(b.frequency), g: new Tap(g, out) };
     };
     this.low = loop('lowpass', 190, 0.3);
     this.mid = loop('bandpass', 480, 0.7);
@@ -92,7 +92,7 @@ export class Sound {
     hf.type = 'lowpass';
     hf.frequency.value = 420;
     hf.connect(this.humG);
-    this.humG.connect(out);
+    this.humG = new Tap(this.humG, out);
     this.hum = [73.4, 74.1, 146.9, 220.6].map((f, i) => {
       const o = c.createOscillator(),
         g = c.createGain();
@@ -172,7 +172,7 @@ export class Sound {
     set(this.mid.f, 330 + 420 * s.gust);
     set(this.hiss.g, (0.05 * s.gust * s.gust + 0.5 * s.storm) * o);
     set(this.slip.g, 0.8 * s.slide, 0.12);
-    set(this.humG.gain, 0.1 * s.hum, 0.9);
+    set(this.humG, 0.1 * s.hum, 0.9);
   }
   // Water and weather, each 0..1: a river near by, a fall, leaves in the wind, rain.
   outdoors({ river = 0, fall = 0, leaves = 0, rain = 0, roar = 0, foam = 0 }) {
@@ -232,17 +232,18 @@ export class Sound {
     if (!this.fire) {
       const s = c.createBufferSource(),
         f = c.createBiquadFilter(),
-        g = (this.fire = c.createGain());
+        g = c.createGain();
       g.gain.value = 0;
       s.buffer = this.noise;
       s.loop = true;
       s.playbackRate.value = 0.8;
       f.type = 'lowpass';
       f.frequency.value = 520;
-      s.connect(f).connect(g).connect(this.out);
+      s.connect(f).connect(g);
+      this.fire = new Tap(g, this.out);
       s.start(0, 2);
     }
-    this.fire.gain.setTargetAtTime(k * (0.1 + 0.05 * Math.sin(t * 9) * Math.sin(t * 5.3)), t, 0.06);
+    this.fire.setTargetAtTime(k * (0.1 + 0.05 * Math.sin(t * 9) * Math.sin(t * 5.3)), t, 0.06);
     if (Math.random() < k * 0.1) {
       const s = c.createBufferSource(),
         f = c.createBiquadFilter(),

@@ -67,6 +67,27 @@ function mirror(c, { T, round }) {
   }
   return o;
 }
+// The recordings, put on our body, walk with their knees bent all the time, by so many degrees at each key while the left leg goes round (it carries for the
+// first eleven). Whoever is well is straightened by that much, thigh and shin alike, so the foot stays under the same place; the old, tired or hurt less.
+const BENT = [17, 15, 14, 14, 15, 16, 15, 11, 6, 2, 0, 0, 0, 0, 1, 4, 8, 11, 13, 14],
+  // and over the ground the sole of the leg that comes forward has to be so many metres, or it would brush along now that it is longer
+  CLEAR = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.02, 0.022, 0.022, 0.022, 0.018, 0.01],
+  STAYS = ['old', 'tired', 'limp', 'hop', 'belly', 'sneak'];
+function straighten(keys, T, k) {
+  for (let i = 0; i < T; i++)
+    for (const s of [0, 1]) {
+      const thigh = i * W + 6 + s * 3,
+        shin = thigh + 6,
+        knee = keys[thigh] - keys[shin],
+        at = (i + (s ? T / 2 : 0)) % T,
+        by = (BENT[at] / 57.3) * k,
+        // never quite straight, and never over to the other side
+        to = 0.05 + 0.06 * Math.log1p(Math.exp((knee - by - 0.05) / 0.06)),
+        off = Math.max(0, knee - to);
+      keys[thigh] -= off * 0.46;
+      keys[shin] += off * 0.54;
+    }
+}
 // A number from the middle of a bell, never far out: most are ordinary, few are odd, nobody is broken.
 const bell = (id, i) => {
   const x = hash(id, i, 5501) + hash(id, i, 5502) + hash(id, i, 5503) - 1.5;
@@ -160,11 +181,31 @@ export class Own {
     this.v = v;
     for (let j = 0; j < n; j++) keys[j] = mix[j] + dv * quicker[j];
     if (!K.steps) return;
+    const walk = K === rows.get('walk') || K === rows.get('walk-');
+    if (walk) {
+      let ill = 0;
+      for (const d of STAYS) ill = Math.max(ill, Math.abs(this.at[d] ?? 0));
+      straighten(keys, T, 1 - 0.7 * Math.min(1, ill));
+    }
     const run = K.steps === 2,
       feet = (this.feet ??= new Float64Array(T * 12)); // for each key: left heel, left toes, right heel, right toes
     let low = 1e9;
     for (let k = 0; k < T; k++) {
-      for (const s of [0, 1]) foot(keys, k * W, s, feet, k * 12 + s * 6);
+      const a = k * 12;
+      for (const s of [0, 1]) foot(keys, k * W, s, feet, a + s * 6);
+      if (walk)
+        for (const s of [0, 1]) {
+          const i = a + s * 6,
+            j = a + 6 - s * 6,
+            low =
+              Math.min(feet[j + 1], feet[j + 4]) +
+              CLEAR[(k + (s ? T / 2 : 0)) % T] -
+              Math.min(feet[i + 1], feet[i + 4]),
+            up = Math.min(0.12, low / 0.3);
+          if (!CLEAR[(k + (s ? T / 2 : 0)) % T] || low <= 0) continue;
+          for (const part of [1 + s, 3 + s]) keys[k * W + 3 + part * 3] += up;
+          foot(keys, k * W, s, feet, i);
+        }
       for (let i = 1; i < 12; i += 3) low = Math.min(low, feet[k * 12 + i]);
     }
     const go = new Float64Array(T * 4); // for each key: how the ground goes by, aside and back, how much is carried, and the lowest point

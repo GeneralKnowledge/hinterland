@@ -152,3 +152,28 @@ test('an injury shows for as long as it lasts: a limp on that side, an arm that 
   assert.ok(quick({ frail: { armR: 0.5 } }) < 0.8 && quick({}) === 1);
 });
 test('nothing went wrong on the way', () => assert.equal(wrong(), null));
+
+// "It's all in the knees" (Reuben, 28 December 2026): whoever is well stands on a nearly straight leg while they walk.
+test('the leg that carries is nearly straight, and less so in the old', () => {
+  const knee = (id, dials) => {
+    const own = new Own('walk', id).set(dials),
+      a = new Float32Array(3 + PARTS * 4);
+    let sum = 0,
+      most = 0;
+    for (let i = 1; i < 10; i++) {
+      own.pose(a, i / 20, 1.25);
+      const [t, s] = [PART.thighL, PART.shinL].map(p => 2 * Math.atan2(a[3 + p * 4], a[6 + p * 4]) * 57.3);
+      sum += (t - s) / 9;
+      most = Math.max(most, t - s);
+    }
+    return [sum, most];
+  };
+  let all = 0;
+  for (let id = 0; id < 30; id++) {
+    const [mean, most] = knee(id);
+    all += mean / 30;
+    assert.ok(mean < 24 && most < 38, `${id} walks with bent knees: ${mean.toFixed(0)}, ${most.toFixed(0)}`);
+  }
+  assert.ok(all < 15, 'knees bent by ' + all.toFixed(1));
+  assert.ok(knee(3, { old: 1 })[0] > 30);
+});

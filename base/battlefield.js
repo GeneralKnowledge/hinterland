@@ -129,7 +129,7 @@ export class Battlefield {
   stop(lies = false) {
     if (lies)
       for (const m of this.battle.men)
-        if (m.mode === 'dead' && m.body) this.crowd.lie(m.world, m.p, m.x, m.z, m.world.s.hour / 24, m.yaw);
+        if (m.mode === 'dead' && m.body) this.people.lie(m.world, m.p, m.x, m.z, m.world.s.hour / 24, m.yaw);
     this.shafts?.begin();
     this.shafts?.end();
     this.throng?.begin();

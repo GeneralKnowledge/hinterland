@@ -6,6 +6,7 @@
 // Any moment: where(person, day) works out what one person is doing, for a game that wants to show it. Nobody is spared because they are watched.
 import { stray, stroll } from './winding.js';
 import { draw } from './random.js';
+import { blood, hungry } from './stature.js';
 import { herding, gain, lack, spend } from './herds.js';
 export const GOODS = { grain: 1, timber: 1.2, tools: 5, cures: 3 };
 export const YEAR = 96,
@@ -208,6 +209,7 @@ export class World {
         if (this.age(c) < 16 && pairs.length) {
           const a = this.#one('births', pairs);
           c.parents = [a.id, a.partner];
+          c.grows = this.#blood(c.id, c.parents);
         }
       q.houses = Math.ceil(p.people / 4) + 1;
       q.coin = 60;
@@ -230,6 +232,9 @@ export class World {
       if (!used.has(n)) return n;
     }
     return this.#one('names', a) + this.#one('names', b);
+  }
+  #blood(id, parents) {
+    return blood(id, parents.map(i => this.who(i)?.grows), Math.floor(this.s.seed * 7919) % 1e6); // prettier-ignore
   }
   #person(home, folk, age, parents = []) {
     const { s } = this,
@@ -254,6 +259,7 @@ export class World {
       health: 1,
       partner: null,
       parents,
+      grows: this.#blood(id, parents), // how tall: stature.js
       esteem: r() * 0.4,
       grudge: {},
       away: null,
@@ -715,6 +721,7 @@ export class World {
       q.why.sick = this.#log('sickness', { place: id }, [q.why.hunger, q.why.sickFrom], 2);
     } else if (q.sick && !--q.sick) q.safe = this.day + YEAR * 1.5; // whoever has had it does not take it again soon
     for (const p of all) {
+      hungry(p, this.age(p), q.hunger, YEAR);
       const heal = 0.02 * (q.stock.cures > 0.5 ? 1.6 : 0.8);
       p.health = clamp(
         p.health +

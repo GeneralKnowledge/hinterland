@@ -6,6 +6,8 @@ import { stick } from './goods.js';
 const w = { mat: WOOD, solid: false },
   I = { mat: IRON, solid: false },
   AHEAD = [0, 0, 1];
+// Where a standard is held: to the right, how high, in front (standards.js draws it there)
+export const CARRY = [0.08, 1, 0.33];
 export const THINGS = {
   pike: {
     build(b) {
@@ -19,12 +21,26 @@ export const THINGS = {
     ],
     end: [0, 1.3, 0],
   },
+  // the pole of a standard: standards.js draws it, so that it is seen from far off too
+  standard: {
+    bare: true,
+    grips: [
+      { at: [0, 0.24, 0], r: 0.02 },
+      { at: [0, -0.06, 0], r: 0.02 },
+    ],
+    end: [0, 1.5, 0],
+  },
 };
 const SHOULDER = { end: [0.3, 2.3, -0.72], from: [0.24, 0.92, 0.27], face: AHEAD },
   UPRIGHT = { end: [0.1, 2.6, 0.36], from: [0.1, 0.9, 0.34] },
   LEVEL = { end: [0.05, 1.36, 1.75], from: [0.24, 1.08, 0.1] },
   ALOFT = { end: [0.12, 2.95, 0.3], from: [0.12, 1.2, 0.32] };
 export const USES = {
+  bears: {
+    long: 1,
+    walks: true,
+    things: [{ thing: 'standard', keys: [{ u: 0, end: [CARRY[0], CARRY[1] + 1.5, CARRY[2]], from: CARRY }] }],
+  },
   march: { long: 1, walks: true, things: [{ thing: 'pike', hands: [1], keys: [{ u: 0, ...SHOULDER }] }] },
   // from the shoulder upright, down against whoever is in front, up as high as it goes, and back
   display: { long: 8, together: true, walks: true, things: [{ thing: 'pike', keys: [

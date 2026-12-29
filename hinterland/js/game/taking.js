@@ -87,6 +87,7 @@ export function taking(g) {
           act: () => {
             if (k === 'sword' || k === 'spear') h.gear = GEAR.none;
             else h.wear -= k === 'helmet' ? WEAR.helmet : WEAR.plates;
+            l.of.people.laid?.again(l);
           },
         };
       } else if (!k && d < best) {
@@ -140,7 +141,7 @@ export function taking(g) {
       ...g.healing.brews(st),
       ...g.farms.hands(st),
       ...(here(g.edge)
-        ? [...g.healing.hands(st), ...g.edge.hands(st), ...g.churchyard.hands(st), ...g.fields.hands(st)]
+        ? [...g.healing.hands(st), ...g.edge.hands(st), ...g.churchyard.hands(st), ...g.fields.hands(st), ...g.fallen.hands(st)]
         : []),
       ...g.creed.hands(st),
       ...g.yard.hands(st),

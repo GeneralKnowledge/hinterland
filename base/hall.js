@@ -97,6 +97,7 @@ export function flat(b, W, D, y, k, mat = DAUB) {
 
 // ------------------------------------------------------------------ the tavern: one big room below, beds for guests above
 const TAVERN = { W: 14, D: 9, H: 3.25, door: -1.6 };
+export const WAY = 0.98; // how wide a doorway is that was broken through later
 // The ways the tables stand: one table of each is for the dice.
 const TABLES = [
   [
@@ -119,13 +120,14 @@ const TABLES = [
   ],
 ];
 // The same room as different people built it: floors: 1 or 2, tables: which way they stand, walls and above: what it is made of (as a block's), roof: of
-// straw (nothing said) or of boards (WOOD).
+// straw (nothing said) or of boards (WOOD), open: doorways through its walls into whatever was built on later: [{ side: 'left', 'right' or 'back', at }] (annex.js).
 export const taproom = ({
   floors = 2,
   tables = 0,
   walls = { mat: OLD, course: 0.42 },
   above = { mat: DAUB },
   roof,
+  open = [],
 } = {}) => ({
   // prettier-ignore
   ...TAVERN,
@@ -149,6 +151,21 @@ export const taproom = ({
         (t.dice ? dice : sit).push(o);
       });
     });
+    // free floor, the warmest first: for whoever has found no stool
+    const floor = [];
+    for (let x = -5.5; x < 3; x += 0.95)
+      for (let z = -3.7; z < 4; z += 0.85) {
+        const clear = (X, Z, r) => Math.hypot(x - X, z - Z) > r;
+        if (x < -4 && z > -1 && z < 3.4) continue; // the settles, and what is between them and the fire
+        if (Math.abs(x - door) < 0.75 && z < -1.5) continue;
+        if (![-2.75, 2.5].every(X => clear(X, 0.1, 0.5))) continue;
+        if (TABLES[tables].some(t => {
+          const c = Math.cos(t.yaw), s = Math.sin(t.yaw), u = (x - t.x) * c - (z - t.z) * s, v = (x - t.x) * s + (z - t.z) * c; // prettier-ignore
+          return t.kind === 'trestle' ? Math.abs(u) < t.L / 2 + 0.35 && Math.abs(v) < 1.05 : Math.hypot(u, v) < t.L / 2 + 0.7; // prettier-ignore
+        })) continue; // prettier-ignore
+        floor.push({ x, z, yaw: Math.atan2(x + 5.6, z - 1.2) });
+      }
+    floor.sort((a, b) => Math.hypot(a.x + 5.6, a.z - 1.2) - Math.hypot(b.x + 5.6, b.z - 1.2));
     const hearth = [];
     for (const [x, z] of [[-5.2, -0.48], [-4.55, -0.48], [-5.2, 2.93], [-4.55, 2.93]]) hearth.push({ x, z, yaw: z < 1 ? PI : 0, seat: [F.SEAT, 0.19] }); // prettier-ignore
     return {
@@ -161,6 +178,7 @@ export const taproom = ({
         dice,
         sit,
         hearth,
+        floor,
         bar: [-1.3, -0.35, 0.6].map(z => ({ x: 3.55, z: z + 0.4, yaw: -PI / 2 })),
         keeper: [{ x: 5.15, z: 0.3, yaw: PI / 2 }, { x: 5.3, z: 1.4, yaw: -PI / 2 }, { x: 5.2, z: -0.9, yaw: PI / 2 }], // prettier-ignore
         server: [{ x: 3.2, z: 1.9, yaw: -2.4 }, { x: -2.4, z: 1.5, yaw: -2.6 }, { x: -2.6, z: -1.2, yaw: 0.8 }, { x: 0.6, z: -1.3, yaw: 0.1 }], // prettier-ignore
@@ -186,17 +204,19 @@ export const taproom = ({
       for (let i = 0; i < 9; i++) stick(b, [door + 1.05, 2.95, -D / 2 - 1.55], [door + 1.05 + 0.4 * (q(k, 80 + i) - 0.5), 2.45 + 0.75 * q(k, 90 + i), -D / 2 - 1.55 + 0.4 * (q(k, 100 + i) - 0.5)], 0.035, rag(2)); // prettier-ignore
       F.bench(put(b, 2.6, 0, -D / 2 - 0.95), 1.9, k);
     };
+    const way = side => open.filter(o => o.side === side).map(o => ({ x: o.at, w: WAY, y0: 0, y1: 2 })),
+      ends = [way('left'), way('right')];
     b.block(0, -1.5, 0, W + 0.1, 1.53, D + 0.1, { mat: OLD, course: 0.5, seed: q(k, 2) });
     b.block(0, 0.02, 0, W - 0.5, 0.03, D - 0.5, { ...w, seed: q(k, 3) }); // floor boards
     wall(b, -W / 2, W / 2, -D / 2 + th / 2, th, 0, H, holes, stone);
-    wall(b, -W / 2, W / 2, D / 2 - th / 2, th, 0, H, [], stone);
+    wall(b, -W / 2, W / 2, D / 2 - th / 2, th, 0, H, way('back'), stone);
     for (const e of [-1, 1])
-      wall(b, -D / 2 + th, D / 2 - th, e * (W / 2 - th / 2), th, 0, H, [], stone, true);
+      wall(b, -D / 2 + th, D / 2 - th, e * (W / 2 - th / 2), th, 0, H, ends[(e + 1) / 2], stone, true);
     // limewashed inside, a long time ago
     const lime = { mat: DAUB, ...no, seed: q(k, 5) };
     wall(b, -W / 2 + th, W / 2 - th, -D / 2 + th + 0.02, 0.05, 0, H, holes, lime);
-    wall(b, -W / 2 + th, W / 2 - th, D / 2 - th - 0.02, 0.05, 0, H, [], { ...lime, seed: q(k, 6) });
-    for (const e of [-1, 1]) wall(b, -D / 2 + th, D / 2 - th, e * (W / 2 - th - 0.02), 0.05, 0, H, [], { ...lime, seed: q(k, 7 + e) }, true); // prettier-ignore
+    wall(b, -W / 2 + th, W / 2 - th, D / 2 - th - 0.02, 0.05, 0, H, way('back'), { ...lime, seed: q(k, 6) });
+    for (const e of [-1, 1]) wall(b, -D / 2 + th, D / 2 - th, e * (W / 2 - th - 0.02), 0.05, 0, H, ends[(e + 1) / 2], { ...lime, seed: q(k, 7 + e) }, true); // prettier-ignore
     for (let i = 0; i < 6; i++) {
       const x = -W / 2 + 0.55 + (i * (W - 1.1)) / 5;
       b.block(x, 0, D / 2 - th - 0.06, 0.17, H, 0.1, {
@@ -205,7 +225,7 @@ export const taproom = ({
         roll: 0.02 * (q(k, 8 + i) - 0.5),
       });
     }
-    b.block(0, 0.95, D / 2 - th - 0.06, W - 0.7, 0.13, 0.08, { ...w, seed: q(k, 13), roll: 0.004 });
+    wall(b, -W / 2 + 0.35, W / 2 - 0.35, D / 2 - th - 0.06, 0.08, 0.95, 1.08, way('back').map(h => ({ ...h, y1: 1.08 })), { ...w, seed: q(k, 13) }); // prettier-ignore
     frame(b, door, -D / 2 + th / 2, 1.35, 2.2, k);
     for (const h of holes.slice(1)) hatch(b, h.x, -D / 2 + th / 2, h.w, h.y0, h.y1, k + h.x);
     // the door stands open, against the wall inside
@@ -298,10 +318,13 @@ export const taproom = ({
     F.shelf(at(W / 2 - 0.47, -1.6, PI / 2, 1.5), 1.6, k);
     F.shelf(at(W / 2 - 0.47, -1.6, PI / 2, 1.95), 1.6, k + 0.5);
     F.dresser(at(5.4, D / 2 - 0.65), k, 1.5);
-    F.pegs(at(-3.6, D / 2 - 0.36), 1.4, k);
-    F.pegs(at(2.4, D / 2 - 0.36), 1.1, k + 0.3);
-    F.bucket(at(6.3, -3.6));
-    F.sack(at(6.2, -2.7, 0.5));
+    const free = (side, x) => !open.some(o => o.side === side && Math.abs(o.at - x) < 1.3);
+    F.pegs(at(free('back', -3.6) ? -3.6 : -5.2, D / 2 - 0.36), 1.4, k);
+    if (free('back', 2.4)) F.pegs(at(2.4, D / 2 - 0.36), 1.1, k + 0.3);
+    if (free('right', -3)) {
+      F.bucket(at(6.3, -3.6));
+      F.sack(at(6.2, -2.7, 0.5));
+    }
     F.wheelLight(at(-0.3, 0.6, 0.3, H - 0.4), k, 0.55, 0.55);
     // hams, herbs and a string of onions over the hearth, where it can all be watched
     for (let i = 0; i < 6; i++) {

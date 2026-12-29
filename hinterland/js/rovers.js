@@ -242,7 +242,7 @@ export class Foragers extends Rovers {
   }
 }
 const fox = p => hash(hashed(p), 3, 2711) < 0.5,
-  wolf = p => !fox(p) && hash(hashed(p), 4, 2711) < 0.03; // a pack needs a great deal of room
+  wolf = p => !fox(p) && hash(hashed(p), 4, 2711) < 0.015; // a pack needs a great deal of room
 // a number from the name of a warren, so that all its holes agree
 const hashed = p => {
   let k = 7;

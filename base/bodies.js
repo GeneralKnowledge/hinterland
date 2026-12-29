@@ -5,9 +5,10 @@ import { coarser } from './coarser.js';
 import { all, skin, capsule as cap, egg } from './forms.js';
 import { homeV, homeF } from './glsl-folk.js';
 import { MENAGERIE } from './menagerie.js';
-import { skinned, bentShade, COUNT } from './rig.js';
+import { skinning, bentShade, COUNT, AT } from './rig.js';
 import { Gait } from './fourlegs.js';
 
+const SKINS = new WeakMap(); // each is made once, whoever draws it
 const DYE = 10,
   SLOTS = 4; // colours each coat has, at least: 0 back, 1 belly or second colour, 2 horn, muzzle or comb, 3 dark: eyes, hooves, bare skin
 const both = f => [-1, 1].flatMap(f), // left and right
@@ -1426,6 +1427,7 @@ export const KINDS = {
   busk: swan(true), // with its wings raised over its back, against somebody
   // What it wears, drawn at the same place as the animal itself. A wooden saddle with two baskets and a sack:
   pack: {
+    worn: ['loin', 'chest'], // the bones it lies on
     tall: 0.72,
     wide: 0.24,
     trunk: [
@@ -1450,6 +1452,7 @@ export const KINDS = {
   },
   // and a collar with a girth, for shafts:
   collar: {
+    worn: 'chest',
     tall: 0.72,
     wide: 0.24,
     trunk: [
@@ -1476,6 +1479,7 @@ export const KINDS = {
   },
   // a horse's: a cloth, a saddle with a high back, and the girth
   saddle: {
+    worn: ['loin', 'chest'],
     tall: 1.0,
     wide: 0.28,
     trunk: [
@@ -2012,8 +2016,11 @@ export class Bodies {
     this.many = many;
     // Those with bones under their skin (menagerie.js), and everybody else, made of stiff parts.
     this.bent = {};
+    this.asked = [];
+    this.drawn = 0;
     this.poses = new WeakMap();
     this.named = new Map();
+    this.rowOf = new Map();
     this.uniforms = uniforms;
     for (const k in coats) if (!MENAGERIE[k]) this.#make(k);
     const rows = Object.keys(coats).reduce((n, k) => n + (MENAGERIE[k] ? this.#many(k) : 0), 0);
@@ -2052,9 +2059,38 @@ export class Bodies {
     }
   }
   // A skin is made when it is first wanted: `coarse` for whoever is far away, and for every shadow.
-  #skin(f, n, coarse) {
-    const g = skinned(f.rig, { coarse }),
-      put = (g, mat, into) => {
+  // That takes a tenth of a second or more, so it is done a little in every picture, those that are wanted now before the others; only while the first
+  // pictures are drawn, behind a title, is it done at once.
+  #want(k, f, coarse) {
+    const what = coarse ? 'far' : 'fine';
+    if (f[what] || !this.stage.shade) return f[what]; // no light, no picture: only somebody who counts them
+    const made = SKINS.get(f.rig)?.[what];
+    if (made) return (f[what] = this.#skin(made, this.bent[k].n, coarse));
+    const job = (f.jobs ??= {})[what] ??= { k, f, what, coarse, work: skinning(f.rig, { coarse }) };
+    if (this.drawn < 3) while (!this.#step(job)); // prettier-ignore
+    else if (!this.asked.includes(job)) this.asked.push(job);
+    return f[what] ?? null;
+  }
+  #step(job) {
+    const { done, value } = job.work.next();
+    if (done) {
+      SKINS.set(job.f.rig, { ...SKINS.get(job.f.rig), [job.what]: value });
+      job.f[job.what] = this.#skin(value, this.bent[job.k].n, job.coarse);
+    }
+    return done;
+  }
+  #build() {
+    let job = this.asked[0];
+    const end = performance.now() + (job ? 5 : 1.5);
+    this.asked.length = 0;
+    // nothing is asked for: what may be, the plain ones first
+    if (!job && this.drawn > 200 && this.stage.shade)
+      for (const coarse of [true, false])
+        for (const k in this.bent) for (const f of this.bent[k].forms) if (!job && !f[coarse ? 'far' : 'fine'] && !SKINS.get(f.rig)?.[coarse ? 'far' : 'fine']) job = (f.jobs ??= {})[coarse ? 'far' : 'fine'] ??= { k, f, what: coarse ? 'far' : 'fine', coarse, work: skinning(f.rig, { coarse }) }; // prettier-ignore
+    if (job) while (performance.now() < end && !this.#step(job)); // prettier-ignore
+  }
+  #skin(g, n, coarse) {
+    const put = (g, mat, into) => {
         const q = new THREE.InstancedBufferGeometry();
         for (const a in g.attributes) q.setAttribute(a, g.attributes[a]);
         q.setIndex(g.index);
@@ -2087,21 +2123,44 @@ export class Bodies {
     // whoever is made anew every time has a name, if it wants to be known again
     const known = this.poses.get(o) ?? (o.id !== undefined ? this.named.get(o.id) : undefined),
       p = f.gait.pose(o, t, known);
-    if (p !== known) o.id !== undefined ? this.named.set(o.id, p) : 0;
+    if (p !== known && o.id !== undefined) {
+      if (this.named.size > 500) this.named.delete(this.named.keys().next().value);
+      this.named.set(o.id, p);
+    }
     this.poses.set(o, p);
+    this.rowOf.set(o, row);
     f.gait.write(this.bones, row * COUNT * 8, o, o.x - this.at.x, o.y - this.at.y, o.z - this.at.z);
-    const n = S.n,
-      coat = [this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind), o.pied ?? 0, (o.mark ?? -1) + 1, o.seed ?? 0];
-    f.far ??= this.#skin(f, n, true);
-    if (!far) f.fine ??= this.#skin(f, n, false);
-    for (const M of [far ? f.far : f.fine, f.far.shade]) {
+    const coat = [this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind), o.pied ?? 0, (o.mark ?? -1) + 1, o.seed ?? 0];
+    const plain = this.#want(o.kind, f, true),
+      fine = far ? null : this.#want(o.kind, f, false);
+    for (const M of [fine ?? plain, plain?.shade]) {
+      if (!M) continue;
       M.row.setX(M.count, row);
       M.coat.setXYZW(M.count++, ...coat);
     }
   }
-  // Where a bone of somebody drawn is now, and how it is turned: for a saddle, a rider, a rope. A matrix that takes what is measured on the animal as it stands into the world, less `at`.
-  bone(o, name) {
-    void o; void name; // prettier-ignore
+  // Where a bone of somebody drawn a moment ago is, and how it is turned: for a saddle, a rider, a rope. A matrix that takes what is measured on the animal as it
+  // stands at ease into the picture's numbers (add `at` for the world's). name: a bone of rig.js, or two, for what lies between them. Nothing for who is not drawn.
+  bone(o, name, into = new THREE.Matrix4()) {
+    const row = this.rowOf.get(o);
+    if (row === undefined) return null;
+    const l = [name].flat().map(n => row * COUNT * 8 + AT[n] * 8),
+      B = this.bones;
+    this.q.fromArray(B, l[0]);
+    this.p.fromArray(B, l[0] + 4);
+    if (l[1] !== undefined) {
+      this.q.slerp(this.q2.fromArray(B, l[1]), 0.5);
+      this.p.lerp(this.v.fromArray(B, l[1] + 4), 0.5);
+    }
+    return into.compose(this.p, this.q, this.s.setScalar(B[l[0] + 7]));
+  }
+  // Under its chin, in the world: where a halter is tied. Nothing for who is not drawn, or has no bones.
+  chin(o, into = new THREE.Vector3()) {
+    const f = this.bent[o.kind]?.forms[0],
+      B = f && this.bone(o, 'head', this.b2 ??= new THREE.Matrix4());
+    if (!B) return null;
+    const { J, nose } = f.rig;
+    return into.set(0, J.jaw[1] * 0.7 + nose[1] * 0.3 - 0.05 * f.rig.H, J.jaw[2] * 0.7 + nose[2] * 0.3).applyMatrix4(B).add(this.at); // prettier-ignore
   }
   // where the face is, for somebody who takes its picture
   face(k, i = 0) {
@@ -2198,6 +2257,7 @@ export class Bodies {
   // look: the head turned aside; hop: off the ground; tip: standing up about its hips, legs hanging down and the head level (or, with climb, up
   // something steep, legs and all, and swing: which way up that it goes); tail 0..1: how high it is, or how far to one side, as an angle;
   // flat: how high it is of what it should be, for what is seen through the surface of water; jaw 0..1: how far open; reach: [how far forward the right foreleg is raised, how far across, how much of that there is 0..1, -1 for the left one];
+  // on: whoever wears it, for a saddle or a pack; doing, did, long, side: what it is at (doings.js); water: how high the water is that it drinks;
   // wings: beat: where in the stroke, flap: how far they go, rise: how high they are held, fold 0..1: laid back along the body.
   draw(list) {
     const { at, m, b: B, w: W, q, q2, e, p, s, h } = this,
@@ -2211,7 +2271,8 @@ export class Bodies {
       for (const f of this.bent[k].forms) for (const M of [f.fine, f.far, f.far?.shade]) if (M) M.count = 0;
     }
     this.rows = 0;
-    const time = this.stage.U.uTime.value;
+    this.rowOf.clear();
+    const time = this.stage.U?.uTime.value ?? now / 1000;
     const { eye, frustum, cam } = this.stage,
       zoom = cam ? Math.tan((cam.fov * Math.PI) / 360) / 0.7 : 1; // through a long lens what is far is near
     for (const o of list) {
@@ -2236,7 +2297,9 @@ export class Bodies {
         sl = K.tall < 0.05 || o.climb || K.wings ? 0 : Math.atan2(h(o.x - Math.sin(o.yaw) * g, o.z - Math.cos(o.yaw) * g) - h(o.x + Math.sin(o.yaw) * g, o.z + Math.cos(o.yaw) * g), 2 * g), // prettier-ignore
         hop = run * Math.max(0, Math.sin(t)) * 0.32 * K.tall + (o.hop ?? 0),
         lie = o.lie ?? 0;
-      if (o.fall)
+      // what somebody wears moves with their back
+      if (o.on && this.bone(o.on, K.worn, B)) void 0;
+      else if (o.fall)
         B.compose(
           p.set(
             o.x - at.x,
@@ -2352,6 +2415,8 @@ export class Bodies {
         M.geometry.attributes.aCoat.needsUpdate = true;
       }
     this.#show();
+    if (list.length || this.drawn) this.drawn++;
+    this.#build();
   }
   #show() {
     for (const k in this.bent)

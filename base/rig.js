@@ -174,7 +174,12 @@ const mean = (P, o, n) => [0, 1, 2].map(i => P.slice(o, o + n).reduce((a, q) => 
 const DYE = 10;
 // rig: { lofts, melt, joints, paint(p, n, q), ears, beads, fur }, as quadrupeds.js gives it. coarse: with fewer corners, for far away.
 // paint says how much of the colours 1, 2, 3 and 4 (or a later one) a point has: q = { part, u, a, s: side }.
-export function skinned(rig, { coarse = false } = {}) {
+export function skinned(rig, o) {
+  const work = skinning(rig, o);
+  for (;;) { const { done, value } = work.next(); if (done) return value; } // prettier-ignore
+}
+// The same a little at a time: it stops for breath every fraction of a millisecond or so, for whoever has a picture to draw meanwhile.
+export function* skinning(rig, { coarse = false } = {}) {
   const { lofts, melt } = rig,
     pos = [],
     nor = [],
@@ -237,7 +242,9 @@ export function skinned(rig, { coarse = false } = {}) {
     }
     return { bones, colours: colours.map(t => t / all), slot };
   };
-  const body = lofts.filter(q => !q.apart),
+  // far away the seam where a leg goes into the body is not seen, and by themselves legs need far fewer corners
+  const alone = q => q.apart || (coarse && ['fore', 'hind', 'paw', 'tail', 'mane'].includes(q.part)),
+    body = lofts.filter(q => !alone(q)),
     add = ([x, y, z], L, part, step) => {
       const n = grad(L, x, y, z, step),
         { bones, colours, slot } = whose(L, x, y, z, n),
@@ -245,9 +252,13 @@ export function skinned(rig, { coarse = false } = {}) {
       return put([x + n[0] * r, y + n[1] * r, z + n[2] * r], n, colours, bones, slot);
     };
   {
-    const { P, I } = hull(body, all, { melt, H: rig.H, coarse }),
+    const { P, I } = yield* hull(body, all, { melt, H: rig.H, coarse }),
       o = pos.length / 3;
-    for (const { p, near, s } of P) add(p, near, near[0].part, s * 0.35);
+    let k = 0;
+    for (const { p, near, s } of P) {
+      add(p, near, near[0].part, s * 0.35);
+      if (++k % 16 === 0) yield;
+    }
     for (const i of I) index.push(o + i);
   }
   if (rig.rough) {
@@ -260,8 +271,8 @@ export function skinned(rig, { coarse = false } = {}) {
   }
   // hooves and toes are bodies of their own, stuck on
   for (const q of lofts)
-    if (q.apart && !(coarse && q.small)) {
-      const { P, I } = q.mesh(coarse ? { n: 5 } : {}),
+    if (alone(q) && !(coarse && q.small)) {
+      const { P, I } = q.mesh(coarse ? { n: q.apart ? 4 : 6, skip: 2 } : {}),
         o = pos.length / 3;
       for (const { p } of P) add(p, [q], q.part, q.r * 0.1);
       for (const i of I) index.push(o + i);
@@ -273,6 +284,7 @@ export function skinned(rig, { coarse = false } = {}) {
     normal: (x, y, z) => grad(lofts, x, y, z, melt * 0.1),
     all: (x, y, z) => all(lofts, x, y, z),
   };
+  yield;
   // small things: eyes, noses, horns, claws, each on one bone
   for (const b of rig.beads?.(on) ?? []) {
     if (coarse && b.fine) continue;
@@ -281,6 +293,7 @@ export function skinned(rig, { coarse = false } = {}) {
     g.P.forEach((p, i) => put(p, g.N[i], tinted(g.S?.[i] ?? b.slot), [[AT[b.bone], 1]], b.slot > 4 ? b.slot : 0, b.wet ? 1 : 0)); // prettier-ignore
     for (const i of g.I) index.push(o + i);
   }
+  yield;
   if (rig.fur && !coarse) hairs(rig.fur, { pos, nor, tint, mat, bone, much, index, face });
   const g = new THREE.BufferGeometry(),
     f = (n, l, k) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(l), k));
@@ -296,7 +309,7 @@ export function skinned(rig, { coarse = false } = {}) {
 }
 // One skin over all the parts together. Space is cut into boxes, and those again, the smaller the thinner the body is there; every box the skin goes through
 // gets one corner of it, and the corners round an edge the skin crosses are joined (dual contouring, Ju and others 2002). So it is closed whatever meets there.
-function hull(lofts, all, { melt, H, coarse }) {
+function* hull(lofts, all, { melt, H, coarse }) {
   const lo = [0, 1, 2].map(i => min(...lofts.map(q => q.box[0][i]))),
     hi = [0, 1, 2].map(i => max(...lofts.map(q => q.box[1][i]))),
     size = max(...lo.map((v, i) => hi[i] - v)) * 1.05,
@@ -311,7 +324,7 @@ function hull(lofts, all, { melt, H, coarse }) {
       if (v === undefined) known.set(key, (v = all(L, from[0] + (i / N) * size, from[1] + (j / N) * size, from[2] + (k / N) * size))); // prettier-ignore
       return v;
     };
-  const grow = (i, j, k, n, L) => {
+  const grow = function* (i, j, k, n, L) {
     const s = (n / N) * size,
       half = s / 2,
       x = from[0] + (i / N) * size + half,
@@ -330,13 +343,14 @@ function hull(lofts, all, { melt, H, coarse }) {
       if (e > (far + (q.melt ?? melt)) * 1.4) continue;
       close.push(q);
       d = min(d, e);
-      if (abs(e) < far * 1.5) want = min(want, sqrt(q.t * H * 0.02) * (coarse ? 2.6 : 1.5) * (q.crisp ?? 1));
+      if (abs(e) < far * 1.5) want = min(want, sqrt(q.t * H * 0.02) * (coarse ? 4.4 : 1.6) * (q.crisp ?? 1), coarse ? 1e9 : 1.25 * q.t); // never wider than what it has to show
     }
     if (!close.length || d > far * 1.4 + melt * 0.3 || d < -far * 2.2 - melt) return { v: -1 };
     if ((s > want || s > size / 9) && n > 1) {
       const h = n / 2,
         kids = [];
-      for (let c = 0; c < 8; c++) kids.push(grow(i + (c & 1) * h, j + ((c >> 1) & 1) * h, k + (c >> 2) * h, h, close));
+      for (let c = 0; c < 8; c++) kids.push(n > 128 ? yield* grow(i + (c & 1) * h, j + ((c >> 1) & 1) * h, k + (c >> 2) * h, h, close) : whole(grow(i + (c & 1) * h, j + ((c >> 1) & 1) * h, k + (c >> 2) * h, h, close))); // prettier-ignore
+      if (n > 64) yield;
       return kids.every(q => !q.kids && q.v < 0) ? { v: -1 } : { kids };
     }
     // the middle of where its edges are crossed, then onto the skin
@@ -406,9 +420,10 @@ function hull(lofts, all, { melt, H, coarse }) {
         for (const h of [0, 1]) edge([0, 1, 2, 3].map(j => kid(q, u, j & 1, v, j >> 1, d, h)), d);
       }
     };
-  cell(grow(0, 0, 0, N, lofts));
+  cell(yield* grow(0, 0, 0, N, lofts));
   return { P, I };
 }
+const whole = g => { for (;;) { const r = g.next(); if (r.done) return r.value; } }; // prettier-ignore
 const cast = (f, far) => {
   let v = far;
   for (let i = 0; i < 90 && f(v) > 1e-4; i++) v -= max(1e-4, 0.7 * f(v));

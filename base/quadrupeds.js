@@ -82,7 +82,8 @@ export function make(o) {
   const R = [...T].reverse();
   lofts.push(new Loft(R.map(([z, top, low, w]) => k([0, lerp(low, top, 0.5), z, (top - low) / 2, (top - low) / 2, w])), { part: 'trunk', bind: u => trunkBind(T.length - 1 - u), n: o.round ?? 22, fine: o.fine ?? 2, sq: o.sq ?? 2.15, ends: [0.55, 0.6] })); // prettier-ignore
   // ---- neck and head
-  const N = o.neck,
+  const [ny, nz] = o.neck[0],
+    N = o.neck.map(([y, z, ...r]) => [ny + (y - ny) * (o.necks ?? 1), nz + (z - nz) * (o.necks ?? 1), ...r]), // necks: how much longer it is than drawn
     n = N.length - 1,
     on = t => across(N, t * n);
   J.neck = [0, ...on(0.2).slice(0, 2)];
@@ -269,11 +270,11 @@ export function make(o) {
 // How they go. gallop: which way round the feet come down (Biancardi and Minetti 2012): 'transverse', 'rotary', or 'both', transverse at a canter and rotary at full
 // speed; 'bound' for both hind feet at once. trot: false for those that go from walk to canter by a running walk, as bears do. bend: how much the back gives at a
 // gallop; sway: how far shoulders and hips swing at a walk; lift: how high the feet come; line: how near the middle the feet are set at a run (0 not at all, 1 in one line);
-// crouch: how much lower it is at a gallop; nods: how much the head goes along with a walk; top: metres a second at full speed; from: how fast it gets there, metres a second each second.
+// crouch: how much lower it is at a gallop; nods: how much the head goes along with a walk. How fast each goes: paces.js.
 const GOES = {
-  hoof: { gallop: 'transverse', trot: true, bend: 0.1, sway: 0.03, lift: 0.075, line: 0.5, crouch: 0.03, nods: 0.05, top: 16, from: 6, lag: 0.22, ways: 'front first' }, // prettier-ignore
-  dog: { gallop: 'both', trot: true, bend: 0.34, sway: 0.06, lift: 0.07, line: 0.85, crouch: 0.08, nods: 0.025, top: 17, from: 9, lag: 0.2, ways: 'sits' }, // prettier-ignore
-  sole: { gallop: 'both', trot: false, bend: 0.26, sway: 0.085, lift: 0.08, line: 0.15, crouch: 0.05, nods: 0.06, top: 13, from: 6, lag: 0.16, ways: 'sits', turnsIn: 0.42 }, // prettier-ignore
+  hoof: { gallop: 'transverse', trot: true, bend: 0.1, sway: 0.03, lift: 0.075, line: 0.5, crouch: 0.03, nods: 0.05, lag: 0.22, ways: 'front first' }, // prettier-ignore
+  dog: { gallop: 'both', trot: true, bend: 0.34, sway: 0.06, lift: 0.07, line: 0.85, crouch: 0.08, nods: 0.025, lag: 0.2, ways: 'sits' }, // prettier-ignore
+  sole: { gallop: 'both', trot: false, bend: 0.26, sway: 0.085, lift: 0.08, line: 0.15, crouch: 0.05, nods: 0.06, lag: 0.16, ways: 'sits', turnsIn: 0.42 }, // prettier-ignore
 };
 const quads = {};
 export { quads as QUADS, HOOF, PAW, SOLE, both, ramp, soft, GOES };

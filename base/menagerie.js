@@ -60,6 +60,7 @@ const deer = stag => {
   const t = stag ? 1.22 : 1;
   return make({
     H: 1.18,
+    necks: 1.14,
     like: HOOF,
     zf: -0.33,
     zr: 0.4,
@@ -88,7 +89,7 @@ const deer = stag => {
       : q.part === 'tail' ? 1
       : mixed(max(PAINT.under(n), soft(0.5, 0.57, p[2] - 0.5 * abs(p[1] - 0.86)) * 0.95)), // prettier-ignore
     fur: stag ? [{ n: 520, long: 0.085, lie: [0, -1, 0.25], where: (p, b) => (b === 'neck' || b === 'nape' || (b === 'chest' && p.z < -0.36) ? soft(-0.36, -0.5, p.z) : 0) * soft(0.2, -0.1, p.y - 1.02 + (p.z + 0.5) * 0.9) }] : undefined, // prettier-ignore
-    goes: { gallop: 'rotary', bend: 0.19, top: 20, from: 7.5, nods: 0.055, lift: 0.095, tail: [0.0, 1.2], swish: 0.5 },
+    goes: { gallop: 'rotary', bend: 0.19, nods: 0.055, lift: 0.095, tail: [0.0, 1.2], swish: 0.5 },
   });
 };
 // What a wolf, a dog and a fox have in common
@@ -104,7 +105,7 @@ const wolf = hound({
   H: 0.8,
   trunk: [[-0.52, 0.86, 0.66, 0.05], [-0.45, 0.955, 0.55, 0.098], [-0.33, 1.0, 0.475, 0.124], [-0.14, 0.97, 0.462, 0.132], [0.06, 0.945, 0.51, 0.122], [0.24, 0.945, 0.585, 0.102], [0.38, 0.95, 0.63, 0.104], [0.48, 0.91, 0.67, 0.092], [0.55, 0.83, 0.72, 0.05]], // prettier-ignore
   neck: [[0.77, -0.3, 0.17, 0.2, 0.105], [0.86, -0.45, 0.13, 0.165, 0.1], [0.94, -0.58, 0.108, 0.14, 0.092], [1.0, -0.69, 0.09, 0.1, 0.08], [1.02, -0.755, 0.07, 0.075, 0.065]], // prettier-ignore
-  head: { long: 0.345, dip: 0.3, ...FACE.wolf, full: 1.28, ear: { at: [0.12, 0.15, 0.135], tip: [0.0, 0.42, 0.19], wide: 0.092, open: [0.35, -0.1, -1], roll: 0.5, wides: 0.2, sharp: 2, base: 0.85 } }, // prettier-ignore
+  head: { long: 0.345, dip: 0.3, ...scaledFace(FACE.wolf, { up: 1.1, down: 1.12, w: 1.05 }), full: 1.28, ear: { at: [0.12, 0.15, 0.135], tip: [0.0, 0.42, 0.19], wide: 0.092, open: [0.35, -0.1, -1], roll: 0.5, wides: 0.2, sharp: 2, base: 0.85 } }, // prettier-ignore
   tail: [[0.84, 0.51, 0.035], [0.76, 0.585, 0.05], [0.62, 0.65, 0.062], [0.47, 0.69, 0.056], [0.36, 0.705, 0.018]],
   flesh: 1.02,
   bone: 1.12,
@@ -126,7 +127,7 @@ const wolf = hound({
     if (q.part === 'tail') return mixed(0.55 * soft(0, -0.6, n[1]), 0, 0.8 * soft(3.3, 3.8, q.u));
     return mixed(max(soft(0.0, -0.6, n[1]) * 0.95, q.part === 'neck' ? soft(0.1, -0.4, n[1]) : 0));
   },
-  goes: { top: 17.5, from: 9, lag: 0.2, line: 1, nods: 0.02, sway: 0.055, bend: 0.32, tail: [0, 1.5], curl: 0.1, swish: 0.12, streams: 0.75 }, // prettier-ignore
+  goes: { lag: 0.2, line: 1, nods: 0.02, sway: 0.055, bend: 0.32, tail: [0, 1.5], curl: 0.1, swish: 0.12, streams: 0.75 }, // prettier-ignore
 });
 const dog = hound({
   H: 0.58,
@@ -149,7 +150,7 @@ const dog = hound({
     if (q.part === 'tail') return mixed(soft(3.4, 3.8, q.u) * 0.9);
     return mixed(soft(-0.35, -0.75, n[1]) + (q.part === 'trunk' ? soft(-0.46, -0.5, p[2]) * 0.8 : 0));
   },
-  goes: { top: 15, from: 9.5, line: 0.8, bend: 0.32, tail: [-0.2, 0.5], swish: 0.5, curl: 0.3, streams: -0.7 },
+  goes: { line: 0.8, bend: 0.32, tail: [-0.2, 0.5], swish: 0.5, curl: 0.3, streams: -0.7 },
 });
 const fox = hound({
   H: 0.385,
@@ -177,7 +178,7 @@ const fox = hound({
     if (q.part === 'tail') return mixed(soft(3.75, 4.05, q.u), 0.35 * soft(0.6, 0.2, abs(q.u - 2.9)));
     return mixed(max(soft(-0.4, -0.75, n[1]), q.part === 'neck' ? soft(-0.1, -0.45, n[1]) : 0, q.part === 'trunk' ? soft(-0.45, -0.52, p[2]) * soft(0.2, -0.1, n[1]) : 0)); // prettier-ignore
   },
-  goes: { top: 14, from: 10, line: 1, nods: 0.015, sway: 0.05, bend: 0.36, tail: [-0.35, 1.3], curl: 0.12, streams: 0.35, swish: 0.15 }, // prettier-ignore
+  goes: { line: 1, nods: 0.015, sway: 0.05, bend: 0.36, tail: [-0.35, 1.3], curl: 0.12, streams: 0.35, swish: 0.15 }, // prettier-ignore
 });
 const cat = make({
   H: 0.27,
@@ -205,7 +206,7 @@ const cat = make({
     if (q.part === 'trunk' || q.part === 'neck' || q.part === 'tail') return mixed(soft(-0.45, -0.8, n[1]), 0, q.part === 'tail' ? 0.4 * soft(0.3, 0.7, sin(q.u * 7)) : 0.32 * soft(0.45, 0.85, sin(p[2] * 38 + 2.2 * p[1])) * soft(0.6, 0.9, p[1])); // prettier-ignore
     return 0;
   },
-  goes: { of: 'dog', top: 13, from: 11, gallop: 'rotary', bend: 0.42, sway: 0.075, line: 1, lag: 0.21, nods: 0.012, crouch: 0.12, tail: [-0.5, 1.3], curl: 0.35, swish: 0.5, streams: 0.3 }, // prettier-ignore
+  goes: { of: 'dog', gallop: 'rotary', bend: 0.42, sway: 0.075, line: 1, lag: 0.21, nods: 0.012, crouch: 0.12, tail: [-0.5, 1.3], curl: 0.35, swish: 0.5, streams: 0.3 }, // prettier-ignore
 });
 // ---- grazers people keep
 const cow = ox =>
@@ -244,7 +245,7 @@ const cow = ox =>
       if (q.part === 'tail') return mixed(0, 0, soft(3.4, 3.9, q.u) * 0.9);
       return mixed(PAINT.under(n, -0.6, -0.9));
     },
-    goes: { top: ox ? 7 : 9, from: 3, sway: 0.03, nods: 0.05, bend: 0.06, lift: 0.055, line: 0.3, lag: 0.21, tail: [0, 0.8], swish: 0.45, streams: 0.7 }, // prettier-ignore
+    goes: { sway: 0.03, nods: 0.05, bend: 0.06, lift: 0.055, line: 0.3, lag: 0.21, tail: [0, 0.8], swish: 0.45, streams: 0.7 }, // prettier-ignore
   });
 const equine = o =>
   make({
@@ -280,7 +281,7 @@ const horse = equine({
     q.part === 'hoof' || q.part === 'mane' || q.part === 'tail' ? 3
     : q.part === 'fore' || q.part === 'hind' ? mixed(0, 0, soft(0.4, 0.27, p[1]) * 0.95)
     : q.part === 'head' ? mixed(0, soft(5.9, 7, q.u)) : q.part === 'jaw' ? mixed(0, soft(1.8, 3, q.u)) : 0, // prettier-ignore
-  goes: { top: 18.5, from: 6, tail: [0.0, 0.8], swish: 0.35, streams: 0.8, curl: 0.12 },
+  goes: { tail: [0.0, 0.8], swish: 0.35, streams: 0.8, curl: 0.12 },
 });
 const donkey = equine({
   H: 1.08,
@@ -302,7 +303,7 @@ const donkey = equine({
     : q.part === 'fore' || q.part === 'hind' ? mixed(soft(0.5, 0.9, abs(n[0])) * 0 + 0.4 * soft(0.5, 0.4, p[1]))
     : q.part === 'head' ? mixed(max(soft(5, 5.7, q.u), 0.9 * soft(0.05, 0.028, hypot(p[1] - 1.13, p[2] + 0.83)) * 0)) : q.part === 'jaw' ? 1
     : mixed(max(PAINT.under(n, -0.4, -0.75), 0), 0, max(soft(0.028, 0.016, abs(p[0])) * soft(0.6, 0.8, n[1]), q.part === 'trunk' ? soft(0.03, 0.02, abs(p[2] + 0.31)) * soft(0.68, 0.76, p[1]) : 0)), // prettier-ignore
-  goes: { top: 13, from: 5, sway: 0.028, tail: [0, 0.8], swish: 0.4, streams: 0.5 },
+  goes: { sway: 0.028, tail: [0, 0.8], swish: 0.4, streams: 0.5 },
 });
 const goatish = o =>
   make({
@@ -312,8 +313,9 @@ const goatish = o =>
     trunk: [[-0.52, 0.84, 0.62, 0.06], [-0.44, 0.95, 0.5, 0.12], [-0.33, 1.0, 0.44, 0.158], [-0.14, 0.98, 0.405, 0.19], [0.08, 0.975, 0.4, 0.21], [0.27, 0.99, 0.46, 0.192], [0.42, 1.0, 0.56, 0.165], [0.53, 0.95, 0.65, 0.13], [0.6, 0.87, 0.73, 0.07]], // prettier-ignore
     neck: [[0.78, -0.3, 0.17, 0.21, 0.12], [0.92, -0.43, 0.115, 0.15, 0.088], [1.06, -0.52, 0.09, 0.115, 0.074], [1.18, -0.59, 0.075, 0.09, 0.066], [1.25, -0.625, 0.065, 0.075, 0.06]], // prettier-ignore
     bone: 1.12,
+    necks: 1.12,
     ...o,
-    goes: { gallop: 'transverse', bend: 0.13, top: 12.5, from: 7, nods: 0.045, lift: 0.085, tail: [-0.2, 0.5], ...o.goes },
+    goes: { gallop: 'transverse', bend: 0.13, nods: 0.045, lift: 0.085, tail: [-0.2, 0.5], ...o.goes },
   });
 const goat = goatish({
   H: 0.72,
@@ -353,7 +355,7 @@ const sheep = goatish({
   round: 34,
   fine: 4,
   rough: (p, part) => (part === 'trunk' || part === 'neck' || part === 'wool' ? 0.013 * (sin(p[2] * 41 + 3 * sin(p[1] * 23)) + sin(p[1] * 37 + 2 * sin(p[0] * 31 + p[2] * 17)) + 0.6 * sin(p[0] * 53 + p[2] * 29)) : 0), // prettier-ignore
-  goes: { top: 11, from: 5.5, bend: 0.1, tail: [0, 0.4] },
+  goes: { bend: 0.1, tail: [0, 0.4] },
 });
 const wildGoat = male =>
   goatish({
@@ -379,10 +381,11 @@ const wildGoat = male =>
       : q.part === 'jaw' ? mixed(0.6) : q.part === 'head' ? mixed(soft(-0.2, -0.6, n[1]) * 0.7)
       : q.part === 'tail' ? 3
       : mixed(PAINT.under(n, -0.45, -0.8), 0, 0.55 * soft(0.05, 0.02, abs(p[1] - 0.55)) * soft(-0.3, -0.2, p[2]) * soft(0.3, 0.2, p[2])), // prettier-ignore
-    goes: { top: 14, from: 8, bend: 0.14, line: 0.4, lift: 0.11 },
+    goes: { bend: 0.14, line: 0.4, lift: 0.11 },
   });
 const gazelle = make({
   H: 0.72,
+  necks: 1.14,
   like: HOOF,
   zf: -0.33,
   zr: 0.4,
@@ -408,7 +411,7 @@ const gazelle = make({
     const y = 0.655 + 0.03 * ramp(0.1, 0.4, p[2]);
     return mixed(max(soft(y + 0.012, y - 0.014, p[1]) * soft(-0.44, -0.38, p[2]), soft(0.5, 0.53, p[2])), 0, 0, soft(0.045, 0.028, abs(p[1] - y - 0.036)) * soft(-0.3, -0.22, p[2]) * soft(0.36, 0.28, p[2])); // prettier-ignore
   },
-  goes: { gallop: 'rotary', bend: 0.24, top: 23, from: 8.5, lift: 0.1, nods: 0.045, tail: [0, 1.4], swish: 0.9 },
+  goes: { gallop: 'rotary', bend: 0.24, lift: 0.1, nods: 0.045, tail: [0, 1.4], swish: 0.9 },
 });
 // ---- pigs
 const swine = o =>
@@ -426,7 +429,7 @@ const pig = swine({
   zr: 0.5,
   trunk: [[-0.62, 0.84, 0.5, 0.11], [-0.53, 0.94, 0.41, 0.175], [-0.4, 1.0, 0.36, 0.21], [-0.14, 1.02, 0.33, 0.235], [0.12, 1.02, 0.335, 0.245], [0.36, 1.0, 0.39, 0.235], [0.54, 0.95, 0.47, 0.21], [0.65, 0.86, 0.55, 0.16], [0.71, 0.75, 0.62, 0.08]], // prettier-ignore
   neck: [[0.68, -0.38, 0.27, 0.27, 0.2], [0.7, -0.52, 0.225, 0.24, 0.18], [0.72, -0.63, 0.19, 0.2, 0.16], [0.73, -0.72, 0.16, 0.16, 0.14], [0.73, -0.78, 0.13, 0.13, 0.11]], // prettier-ignore
-  head: { long: 0.43, dip: 0.5, ...FACE.pig, full: 1.3, blunt: 0.06, ear: { at: [0.1, 0.17, 0.16], tip: [0.42, 0.24, 0.3], wide: 0.16, open: [0.35, -0.75, -0.55], roll: 0.4, wides: 0.35, inside: 1 } }, // prettier-ignore
+  head: { long: 0.37, dip: 0.55, ...scaledFace(FACE.pig, { w: 1.16, up: 1.16, down: 1.2 }), full: 1.45, blunt: 0.06, ear: { at: [0.1, 0.17, 0.16], tip: [0.42, 0.24, 0.3], wide: 0.16, open: [0.35, -0.75, -0.55], roll: 0.4, wides: 0.35, inside: 1 } }, // prettier-ignore
   tail: [[0.8, 0.7, 0.022], [0.79, 0.77, 0.018], [0.72, 0.8, 0.016], [0.7, 0.76, 0.015], [0.75, 0.745, 0.014], [0.79, 0.79, 0.012], [0.74, 0.84, 0.004]],
   bone: 1.35,
   flesh: 1.25,
@@ -437,7 +440,7 @@ const pig = swine({
   ],
   paint: (p, n, q) => (q.part === 'hoof' ? 3 : q.part === 'fore' || q.part === 'hind' ? mixed(0, 0, 0.6 * soft(0.2, 0.1, p[1])) : q.part === 'head' ? mixed(0.3 * soft(4, 6, q.u), 0.5 * soft(6.4, 7.4, q.u)) : mixed(0.7 * PAINT.under(n))), // prettier-ignore
   fur: { n: 420, long: 0.075, lie: [0, -0.1, 1], where: p => soft(0.84, 0.98, p.y) * soft(0.14, 0.03, abs(p.x)), thin: 0.05, up: 0.55 }, // prettier-ignore
-  goes: { top: 5.6, from: 5, tail: [0, 0.4], swish: 0.6 },
+  goes: { tail: [0, 0.4], swish: 0.6 },
 });
 const boar = (tusks, young) =>
   swine({
@@ -446,7 +449,7 @@ const boar = (tusks, young) =>
     zr: 0.46,
     trunk: [[-0.56, 0.86, 0.52, 0.09], [-0.48, 0.97, 0.42, 0.145], [-0.35, 1.02, 0.37, 0.178], [-0.14, 1.0, 0.36, 0.19], [0.1, 0.94, 0.38, 0.185], [0.32, 0.89, 0.44, 0.17], [0.48, 0.84, 0.51, 0.155], [0.58, 0.77, 0.57, 0.12], [0.64, 0.68, 0.61, 0.06]], // prettier-ignore
     neck: [[0.71, -0.33, 0.29, 0.29, 0.165], [0.73, -0.48, 0.24, 0.25, 0.155], [0.74, -0.59, 0.195, 0.2, 0.14], [0.745, -0.68, 0.155, 0.155, 0.12], [0.74, -0.74, 0.12, 0.12, 0.095]], // prettier-ignore
-    head: { full: 1.15, long: young ? 0.4 : 0.47, dip: 0.5, ...scaledFace(FACE.pig, { up: 0.94, w: 0.88, muzzle: young ? 0.9 : 1 }), blunt: 0.06, ear: { at: [0.08, 0.17, 0.13], tip: [-0.08, 0.46, 0.26], wide: 0.115, open: [0.6, -0.05, -1], roll: 0.5, wides: 0.35, sharp: 1.3 } }, // prettier-ignore
+    head: { full: 1.4, long: young ? 0.35 : 0.42, dip: 0.55, ...scaledFace(FACE.pig, { up: 1.08, w: 0.98, down: 1.15, muzzle: young ? 0.9 : 1 }), blunt: 0.06, ear: { at: [0.08, 0.17, 0.13], tip: [-0.08, 0.46, 0.26], wide: 0.115, open: [0.6, -0.05, -1], roll: 0.5, wides: 0.35, sharp: 1.3 } }, // prettier-ignore
     tail: [[0.74, 0.62, 0.024], [0.66, 0.67, 0.018], [0.54, 0.685, 0.014], [0.45, 0.69, 0.022], [0.36, 0.69, 0.004]],
     bone: young ? 1.4 : 1.2,
     flesh: 1.12,
@@ -466,7 +469,7 @@ const boar = (tusks, young) =>
     fur: young
       ? undefined
       : [{ n: 520, long: 0.1, lie: [0, 0.05, 1], where: p => soft(0.86, 0.98, p.y) * soft(0.16, 0.03, abs(p.x)), thin: 0.06, up: 0.6 }, { n: 900, long: 0.05, lie: [0, -0.4, 1], where: p => +(p.y > 0.4 && p.z > -0.8), thin: 0.12, up: 0.16 }], // prettier-ignore
-    goes: { top: 15.5, from: 7, bend: young ? 0.16 : 0.1, tail: [0, 1.7], swish: 0.5 },
+    goes: { bend: young ? 0.16 : 0.1, tail: [0, 1.7], swish: 0.5 },
   });
 // ---- the bear
 const bear = make({
@@ -476,7 +479,7 @@ const bear = make({
   zr: 0.4,
   trunk: [[-0.62, 0.9, 0.6, 0.13], [-0.54, 1.0, 0.52, 0.22], [-0.38, 1.1, 0.47, 0.29], [-0.18, 1.06, 0.44, 0.325], [0.06, 1.02, 0.43, 0.34], [0.28, 1.04, 0.45, 0.335], [0.46, 1.03, 0.5, 0.31], [0.59, 0.95, 0.57, 0.24], [0.67, 0.8, 0.65, 0.12]], // prettier-ignore
   neck: [[0.8, -0.38, 0.29, 0.31, 0.25], [0.86, -0.53, 0.24, 0.27, 0.225], [0.91, -0.63, 0.21, 0.23, 0.205], [0.945, -0.71, 0.19, 0.2, 0.185], [0.955, -0.77, 0.16, 0.17, 0.16]], // prettier-ignore
-  head: { long: 0.42, dip: 0.3, ...FACE.bear, full: 1.3, n: 22, ear: { at: [0.06, 0.24, 0.23], tip: [0.02, 0.45, 0.33], wide: 0.115, open: [0.25, 0.0, -1], roll: 0.45, wides: 0.55, sharp: 0.3, base: 0.8 } }, // prettier-ignore
+  head: { long: 0.36, dip: 0.34, ...scaledFace(FACE.bear, { w: 1.2, up: 1.2, down: 1.2 }), full: 1.42, blunt: 0.3, n: 22, ear: { at: [0.06, 0.29, 0.29], tip: [0.02, 0.55, 0.43], wide: 0.15, open: [0.25, 0.0, -1], roll: 0.45, wides: 0.55, sharp: 0.3, base: 0.8 } }, // prettier-ignore
   tail: [[0.84, 0.64, 0.05], [0.81, 0.7, 0.055], [0.76, 0.735, 0.04], [0.72, 0.745, 0.01]],
   foreT: [[0, 0.06, 0.08, 0.05], [0.5, 0.13, 0.15, 0.09], [1, 0.11, 0.17, 0.115], [1.5, 0.11, 0.13, 0.115], [2, 0.095, 0.11, 0.1], [2.4, 0.088, 0.088, 0.088], [2.8, 0.072, 0.07, 0.078], [3, 0.066, 0.066, 0.078], [3.3, 0.05, 0.055, 0.075]], // prettier-ignore
   hindT: [[0, 0.16, 0.17, 0.1], [0.5, 0.18, 0.2, 0.14], [0.95, 0.12, 0.17, 0.125], [1.35, 0.1, 0.11, 0.1], [1.75, 0.072, 0.078, 0.078], [2, 0.062, 0.062, 0.072], [2.25, 0.05, 0.05, 0.068]], // prettier-ignore
@@ -485,24 +488,24 @@ const bear = make({
   foot: 1.6,
   pad: 1.05,
   face: A => [
-    ...A.mouth([0.6, -0.125], -0.075), ...A.eyes(0.53, 0.1, 0.038, { out: 0.8 }),
-    ...A.nose(0.09, [0.095, 0.07, 0.06]),
+    ...A.mouth([0.6, -0.16], -0.1), ...A.eyes(0.52, 0.12, 0.046, { out: 0.8 }),
+    ...A.nose(0.1, [0.115, 0.085, 0.07]),
     ...A.claws(2, 1.7),
   ],
   fur: [
-    { n: 2900, long: 0.095, lie: [0, -0.5, 1], where: (p, b) => (/chest|loin|pelvis|neck|nape|tail/.test(b) ? (p.z < -0.2 ? 1 : 0.7) : /blade|thigh|arm/.test(b) ? 0.75 : 0), thin: 0.13, up: 0.3 }, // prettier-ignore
+    { n: 2900, long: 0.12, lie: [0, -0.5, 1], where: (p, b) => (/chest|loin|pelvis|neck|nape|tail/.test(b) ? (p.z < -0.2 ? 1 : 0.7) : /blade|thigh|arm/.test(b) ? 0.75 : 0), thin: 0.13, up: 0.3 }, // prettier-ignore
     { n: 900, long: 0.06, lie: [0, -0.4, 1], where: (p, b) => (b === 'head' ? soft(-0.97, -0.89, p.z) : 0), thin: 0.13, up: 0.35 }, // prettier-ignore
     { n: 700, long: 0.07, lie: [0, -1, 0.35], where: (p, b) => (/fore|shin|shank|cannon/.test(b) && p.y > 0.09 ? 1 : 0), thin: 0.13, up: 0.25 }, // prettier-ignore
   ],
   paint: (p, n, q) => (q.part === 'paw' ? 3 : q.part === 'fore' || q.part === 'hind' ? mixed(0, 0, soft(0.3, 0.12, p[1]) * 0.8) : q.part === 'head' ? mixed(0, soft(3.7, 4.6, q.u)) : q.part === 'jaw' ? (n[1] > 0.6 ? 5 : mixed(0, soft(0.8, 1.6, q.u))) : mixed(PAINT.under(n) * 0.8)), // prettier-ignore
-  goes: { top: 13.5, from: 6, tail: [0, 0.3], streams: 0, ways: 'sits' },
+  goes: { tail: [0, 0.3], streams: 0, ways: 'sits' },
 });
 // ---- small ones, that go by leaps
 const leaper = o =>
   make({
     like: PAW,
     ...o,
-    goes: { of: 'dog', gallop: 'bound', trot: false, bend: 0.5, lift: 0.14, line: 0, crouch: 0.05, nods: 0, reach: 1.7, sway: 0.03, ...o.goes }, // prettier-ignore
+    goes: { of: 'dog', gallop: 'bound', trot: false, bend: 0.5, lift: 0.14, line: 0, crouch: 0.05, nods: 0, reach: 1.15, sway: 0.03, ...o.goes }, // prettier-ignore
   });
 const rabbit = leaper({
   H: 0.17,
@@ -521,7 +524,7 @@ const rabbit = leaper({
   foot: 1.5,
   face: A => [...A.mouth([0.82, -0.085], -0.06), ...A.eyes(0.46, 0.09, 0.085, { out: 0.05 }), ...A.nostrils(0.01, 0.03, [0.02, 0.012, 0.005], 2)],
   paint: (p, n, q) => (q.part === 'tail' ? mixed(soft(0.3, -0.1, n[1])) : q.part === 'paw' ? mixed(0.6) : q.part === 'head' ? mixed(soft(-0.35, -0.7, n[1])) : mixed(PAINT.under(n))), // prettier-ignore
-  goes: { top: 12, from: 12, tail: [0, 0], streams: 0, swish: 0 },
+  goes: { tail: [0, 0], streams: 0, swish: 0 },
 });
 const marmot = leaper({
   H: 0.21,
@@ -541,7 +544,7 @@ const marmot = leaper({
   face: A => [...A.mouth([0.75, -0.1], -0.07), ...A.eyes(0.52, 0.1, 0.05, { out: 0.25 }), ...A.nose(0.03, [0.062, 0.046, 0.04])],
   fur: { n: 700, long: 0.13, lie: [0, -0.5, 1], where: (p, b) => (/chest|loin|pelvis|neck|tail/.test(b) ? 1 : 0), thin: 0.14, up: 0.22 }, // prettier-ignore
   paint: (p, n, q) => (q.part === 'head' ? mixed(soft(0.1, -0.3, n[1]) * 0.7, soft(0.2, 0.6, n[1]) * soft(4.6, 3.8, q.u)) : q.part === 'tail' ? mixed(0, soft(2.4, 3.2, q.u)) : q.part === 'trunk' || q.part === 'neck' ? mixed(soft(0.1, -0.5, n[1])) : 1), // prettier-ignore
-  goes: { top: 4.4, from: 6, tail: [-0.2, 0.6], bend: 0.3, reach: 1.4, swish: 0.4, streams: 0.3 },
+  goes: { tail: [-0.2, 0.6], bend: 0.3, reach: 1.4, swish: 0.4, streams: 0.3 },
 });
 void PAW; void min; void line; // prettier-ignore
 

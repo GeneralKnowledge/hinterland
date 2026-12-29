@@ -71,6 +71,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     this.packs = [this.pack.geometry]; // with the tent on it, and without
     this.cord = new Cord();
     this.string = thing(this.cord.geometry);
+    people.stops = stops;
     this.arrows = stops
       ? new Arrows(stage, mat, {
           stops,

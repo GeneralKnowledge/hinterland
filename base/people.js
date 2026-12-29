@@ -14,6 +14,8 @@ import { hash, smooth } from './random.js';
 import { cartAt, LEADS, LONG, lead } from './carts.js';
 import { talk } from './talk.js';
 import { Brawl, biting, through, rings } from './brawl.js';
+import { Wounds, severs } from './wounds.js';
+import { Pieces } from './pieces.js';
 import { sweep, aimed } from './solid.js';
 
 const SLOT = 0.03,
@@ -88,6 +90,8 @@ export class People {
       uBounce: homes.U.uBounce,
       mat: homes.mat,
     });
+    this.wounds = new Wounds();
+    this.pieces = new Pieces();
     this.brawls = this.crowd.moves ? new Brawl(this) : null;
     // stage.inWay(x, z, r), given by a game that wants it: the things there that whoever walks goes round (aside.js)
     this.aside = stage.inWay ? new Aside(stage.inWay) : null;
@@ -561,10 +565,19 @@ export class People {
           yaw: l.yaw,
           work: 0,
           sit: 0,
-          down: true,
+          down: !l.how.mixes,
           dead: true,
         });
+      if (l.how.mixes) l.how.mixes.limp = Math.min(1, l.how.mixes.limp + dt / 1.5);
     }
+    // what they carry about with them of all that has been done to them, and what of them lies about
+    this.wounds.day = day;
+    for (const o of list) {
+      const w = this.wounds.now(o.p);
+      if (w) ((o.frail = w.frail), (o.lost = w.lost.length ? w.lost : null));
+    }
+    this.pieces.update(dt, up, this.stops, list);
+    this.pieces.show(o => list.push(o), eye);
     list.sort((a, b) => a.d - b.d);
     this.#meet(list, dt, st, playing);
     this.crowd.show(list, dt);
@@ -724,9 +737,13 @@ export class People {
     });
   }
   lie(world, p, x, z, day = world.day, yaw = hash(p.id, 9, 899) * 6.283) {
+    const { mixes } = this.fray.get(this.id(world, p)) ?? {};
     this.fray.delete(this.id(world, p));
     if (!this.lying.some(l => l.how.p === p && l.how.world === world))
       this.lying.push({ how: this.look(world, p, { armed: p.job === 'guard' }), x, z, yaw, day: day + 0.0 });
+    // whoever has lain there for a while stays as they were, only that it goes out of them
+    if (mixes && this.lying.at(-1)?.how.p === p)
+      this.lying.at(-1).how.mixes = { ...mixes, asks: 0, moves: 0 };
     if (this.lying.length > 16) this.lying.shift();
   }
   // onRoused(o, f): somebody begins to fight or to run, o as in list and f their entry in fray.
@@ -898,7 +915,9 @@ export class People {
       };
     }
     this.alarm(world, p.folk, who.x, who.z, 32, who);
-    const dead = !stopped && world.strike(p, n);
+    const off = !stopped && !arrow && this.brawls && severs(hit, weight * 0.95, wear),
+      dead = !stopped && world.strike(p, off ? (off.what === 'head' ? 9 : Math.max(n, 0.35)) : n);
+    if (!stopped && this.brawls) this.brawls.marks(who, hit, { n, weight, blunt, by: null, off });
     if (dead) {
       const a = Math.atan2(hit.fx, hit.fz),
         back = Math.abs(wrap(a - who.yaw)) < 1.9; // over backwards, or on their face

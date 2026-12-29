@@ -343,6 +343,35 @@ export class Moves {
       out[q + 6] = at[j + 2];
     }
   }
+  // Whatever they have lost: { what, side, low }, as in wounds.js. After write().
+  lacks(out, o, { what, side, low }) {
+    const s = side > 0 ? 1 : 0;
+    if (what === 'head') this.#ends(out, o, PART.head, [PART.head]);
+    else if (what === 'arm') this.#ends(out, o, (low ? PART.foreL : PART.armL) + s, [...(low ? [] : [PART.armL + s]), PART.foreL + s, PART.handL + s, ...(s ? [PART.grip] : [])]); // prettier-ignore
+    else if (what === 'leg') this.#ends(out, o, (low ? PART.shinL : PART.thighL) + s, [...(low ? [] : [PART.thighL + s]), PART.shinL + s, PART.footL + s]); // prettier-ignore
+  }
+  // These parts shrink to a point at that joint.
+  #ends(out, o, joint, parts) {
+    const j = joint * 3;
+    for (const i of parts)
+      this.#point(out, o + i * 8, JOINT[i] ?? JOINT[PART.handR], this.at[j], this.at[j + 1], this.at[j + 2]);
+  }
+  #point(out, q, r, x, y, z) {
+    out.fill(0, q, q + 7);
+    out[q] = Math.SQRT1_2;
+    out[q + 4] = x - r[0];
+    out[q + 5] = y;
+    out[q + 6] = z;
+    out[q + 7] = 1;
+  }
+  // Something of somebody that lies about by itself (pieces.js): only those parts, turned by q about their middle.
+  piece(out, o, { K, q: [x, y, z, w] }) {
+    for (let i = 0; i < PARTS; i++)
+      if (!K.parts.includes(i)) this.#point(out, o + i * 8, JOINT[i] ?? JOINT[PART.handR], 0, 0, 0);
+      else this.#put(out, o + i * 8, x, y, z, w, K.mid, 0, 0, 0);
+    this.at.fill(0);
+    return this.at;
+  }
   #put(out, q, x, y, z, w, r, X, Y, Z) {
     const tx = 2 * (y * r[2] - z * r[1]),
       ty = 2 * (z * r[0] - x * r[2]),
@@ -903,6 +932,7 @@ export class Mover {
   // mixes { kind, sore, ... }: their own way through key poses, medley.js. cut: 1 their right arm ends at the elbow, -1 the left.
   // highstep: 0 to 1, they lift their feet over something.
   show(moves, p, v, dt, time, out, o) {
+    if (p.piece) return moves.piece(out, o, p.piece);
     const [name, rate, far, level, use] = habit(p, v, time, moves.uses);
     if (p.down && !this.fell) {
       this.busy = 0; // falling comes before anything else, also before feeling the blow that did it
@@ -1098,6 +1128,7 @@ export class Mover {
     if (struck && p.gear === SPEAR) moves.lay(out, o, [0, 1, 2].map(i => this.lie?.[i] * (1 - struck.w) + struck.blade[i] * struck.w)); // prettier-ignore
     if (this.player?.shaft && p.gear === SPEAR) moves.lay(out, o, this.player.shaft);
     if (p.cut) moves.cut(out, o, p.cut > 0 ? 1 : 0);
+    if (p.lost) for (const l of p.lost) moves.lacks(out, o, l);
     this.props = this.gait?.props(moves, a, PART);
     return moves.at;
   }

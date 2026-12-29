@@ -97,6 +97,7 @@ export class Solid {
       caps = BODY.map(([name, side, part, a, b, r]) => ({
         part: name,
         side,
+        low: part === PART.foreL || part === PART.foreR || part === PART.shinL || part === PART.shinR,
         a: w(part, a),
         b: w(part, b),
         r: r * tall,
@@ -148,7 +149,7 @@ export class Solid {
         k = Math.sqrt(dd) - c.r - thick;
       if (k < 0 && k < least) {
         least = k;
-        best = { part: c.part, side: c.side, x: p[0], y: p[1], z: p[2], m };
+        best = { part: c.part, side: c.side, low: c.low, cap: c, x: p[0], y: p[1], z: p[2], m };
       }
     }
     return best;
@@ -174,12 +175,15 @@ export class Solid {
           t = this.touch(along(a0, a1, u), along(b0, b1, u), thick);
         if (!t) continue;
         const v = sub(b1, b0),
+          x = t.cap && sub(t.cap.b, t.cap.a),
+          n = x && Math.hypot(...x),
           l = Math.hypot(...v) || 1,
           // how straight it comes: 1 at the middle of what it meets, 0 when it only slides past
           e = t.m && sub(t.m, [t.x, t.y, t.z]),
           g = e && Math.hypot(...e);
         return {
           ...t,
+          axis: n ? x.map(c => c / n) : null,
           square: g > 1e-6 ? Math.max(0, dot(v, e) / (l * g)) : 1,
           dx: v[0] / l,
           dy: v[1] / l,

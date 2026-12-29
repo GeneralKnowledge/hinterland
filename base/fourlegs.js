@@ -98,7 +98,7 @@ export class Gait {
   }
   #begin(o, t) {
     this.yaw = o.yaw;
-    const S = { own: manner(this.rig.goes, o.seed), t, x: o.x, z: o.z, yaw: o.yaw, y: o.y, face: o.yaw, vface: 0, vtip: 0, v: o.v ?? 0, turn: 0, ph: o.seed ?? 0, low: o.low ?? 0, vlow: 0, look: o.look ?? 0, vlook: 0, deep: 0, lie: o.lie ?? 0, tip: o.tip ?? 0, tail: o.tail ?? 0, ground: null, adj: 0, run: 0, trot: 0, walk: 1, off: [0.72, 0.22, 0.5, 0], swish: 0, act: null, bend: 0, speed: 0, ears: [0, 0], push: 0, y: o.y, wasY: o.y }; // prettier-ignore
+    const S = { own: manner(this.rig.goes, o.seed), t, x: o.x, z: o.z, yaw: o.yaw, y: o.y, face: o.yaw, vface: 0, vtip: 0, v: o.v ?? 0, turn: 0, ph: o.seed ?? 0, low: o.low ?? 0, vlow: 0, look: o.look ?? 0, vlook: 0, deep: 0, lie: o.lie ?? 0, tip: o.tip ?? 0, tail: o.tail ?? 0, ground: null, adj: 0, run: 0, trot: 0, walk: 1, off: [0.72, 0.22, 0.5, 0], swish: 0, act: null, bend: 0, speed: 0, ears: [0, 0], push: 0, wasY: o.y }; // prettier-ignore
     S.feet = LEGS.map(([part, i]) => {
       const m = this.m[part],
         [x, z] = this.#out(o, (i ? -1 : 1) * m.X, m.Z);

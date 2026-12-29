@@ -333,6 +333,7 @@ bool pose(out vec3 P,out vec3 N){
   float shut=aHow.y; // hands closed round something: 1 the left, 2 the right
   #endif
   float she=bits(aFit.w,19.,2.);bool gown=mod(aFit.x,2.)>.5;
+  if(aFit.x<-.5&&abs(b-23.)>.5&&abs(b-39.)>.5)return false; // pieces.js: nothing but the shield
   if(b>49.5){if(bits(aFit.x,b-50.,1.)<.5)return false;} // clothes.js
   else if(b>39.5){ // what somebody has one kind of
     if(she>.5&&!wild&&!cowl)look=she>1.5?.7:look<.8?look*.625:.9;

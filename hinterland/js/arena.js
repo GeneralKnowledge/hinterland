@@ -5,6 +5,7 @@ import { People } from 'base/people.js';
 import { GEAR, WEAR } from 'base/crowd.js';
 import { hash } from 'base/random.js';
 import { Battle, uprising } from 'base/battle.js';
+import { start as lines, muster, said, ended, orders, remember } from './lines.js';
 import { Battlefield } from 'base/battlefield.js';
 import { TOUCH } from 'base/stage.js';
 import { Part } from './part.js';
@@ -103,6 +104,14 @@ export const BOUTS = {
     watch: true,
     arms: { sword: 0, shield: 0 },
   },
+  // two lines who run at each other, set up on a page (lines.js)
+  lines: {
+    name: 'Set two lines against each other',
+    lines: true,
+    watch: true,
+    arms: { sword: 0, shield: 0 },
+    many: {},
+  },
   // no fight at all: how a crowd goes through itself (throngs.js)
   street: { name: 'Watch a packed street', street: true, watch: true, sizes: [0, 0] },
   // a column of soldiers through that same street, and what people make of it
@@ -127,6 +136,7 @@ export class Arena extends Part {
     this.bout = null; // which of BOUTS is going on
     this.was = null; // how the traveller was before
     this.round = this.won = this.lost = 0;
+    this.lines = lines(); // how two lines are set against each other, as last chosen
     const you = { blue: 1, red: -0.4 },
       defs = Object.fromEntries(
         SIDES.map(({ id, dye }) => [id, { name: id, wants: {}, arms: 1, dye, sign: 3 }]),
@@ -163,6 +173,7 @@ export class Arena extends Part {
       },
       // they beat each other down, not dead
       harm: (p, n) => {
+        if (n >= 9) return (p.dead = true); // nobody gets up from that
         p.health = Math.max(0.1, p.health - n);
         return false;
       },
@@ -216,6 +227,78 @@ export class Arena extends Part {
       .slice(0, 12)
       .map(([, X, Z]) => [X, Z]);
   }
+  // Where two lines can meet: level, or sloping one way, and open. From the middle, blue goes along yaw.
+  #lay(to) {
+    const { g } = this,
+      { hill } = this.lines,
+      { x, z } = START(),
+      l = [],
+      kept = (this.fields ??= {})[hill]; // found once, and kept
+    if (kept) {
+      this.ground = kept;
+      return void to((this.at = [kept.x, kept.z]));
+    }
+    for (let k = 0; k < 420; k++) {
+      const a = k * 2.4,
+        r = 40 + 30 * Math.sqrt(k),
+        X = x + Math.cos(a) * r,
+        Z = z + Math.sin(a) * r,
+        at = (p, q) => g.sample(X + p, Z + q),
+        gx = (at(24, 0) - at(-24, 0)) / 48,
+        gz = (at(0, 24) - at(0, -24)) / 48,
+        steep = Math.hypot(gx, gz),
+        // up the slope, or simply along the one side of it that is level
+        yaw = hill ? Math.atan2(-gx, -gz) + (hill > 0 ? Math.PI : 0) : Math.atan2(-gz, gx),
+        h = at(0, 0);
+      let bad =
+        Math.max(0, g.out.hue) * 40 + r / 90 + Math.abs(steep - (hill ? 0.16 : 0)) * (hill ? 160 : 260);
+      for (let i = 0; i < 18; i++) {
+        const b = i * 1.0472,
+          R = [10, 22, 36][i % 3],
+          p = Math.cos(b) * R,
+          q = Math.sin(b) * R,
+          y = at(p, q);
+        bad +=
+          Math.abs(y - h - gx * p - gz * q) * 1.5 +
+          Math.max(0, g.out.hue) * 5 +
+          (g.water(X + p, Z + q) > y - 0.2 ? 60 : 0);
+      }
+      l.push([bad, { x: X, z: Z, yaw }]);
+    }
+    let best = null;
+    for (const [bad, o] of l.sort((a, b) => a[0] - b[0]).slice(0, 4)) {
+      this.ground = o;
+      this.at = [o.x, o.z];
+      to(this.at);
+      let n = 0;
+      for (const r of [0, 14, 28])
+        for (let i = 0; i < (r ? 6 : 1); i++) n += g.walls(o.x + Math.cos(i * 1.05) * r, o.z + Math.sin(i * 1.05) * r, 7).length; // prettier-ignore
+      const v = bad + n * 4;
+      if (!best || v < best.v) best = { v, o };
+      if (n < 2) break;
+    }
+    this.fields[hill] = best.o;
+    if (best.o === this.ground) return;
+    this.ground = best.o;
+    this.at = [best.o.x, best.o.z];
+    to(this.at);
+  }
+  // To the side of where they will meet, looking along the front.
+  #beside() {
+    const { x, z, yaw } = this.ground,
+      r =
+        6 +
+        Math.max(
+          ...this.lines.sides.map(
+            s =>
+              (s.form === 'line' ? 0.24 : s.form === 'loose' ? 0.28 : 0) * s.n +
+              (s.form === 'wall' ? 0.15 * s.n : 3),
+          ),
+        ),
+      X = x + Math.cos(yaw) * r,
+      Z = z - Math.sin(yaw) * r;
+    return { x: X, z: Z, yaw: yaw + Math.PI / 2, pitch: -0.08 };
+  }
   // kind: one of BOUTS.
   start(kind) {
     const { g } = this,
@@ -228,14 +311,17 @@ export class Arena extends Part {
     const { arms, many } = BOUTS[kind],
       to = ([x, z]) =>
         g.visit(
-          many
-            ? { x: x + (many.peasants > 100 ? 26 : 15), z: z + 5, yaw: 1.45, pitch: -0.12 }
-            : { x, z: z + 11, yaw: 0, pitch: -0.06 },
+          BOUTS[kind].lines
+            ? this.#beside()
+            : many
+              ? { x: x + (many.peasants > 100 ? 26 : 15), z: z + 5, yaw: 1.45, pitch: -0.12 }
+              : { x, z: z + 11, yaw: 0, pitch: -0.06 },
         );
     if (arms) Object.assign(st, arms, { wear: 0 });
     this.world.s.people = {};
     this.people.fray.clear();
     this.people.lying.length = 0;
+    this.people.pieces.list.length = 0;
     if (BOUTS[kind].street) {
       this.#clears();
       const city = g.cities[0];
@@ -258,7 +344,10 @@ export class Arena extends Part {
       return;
     }
     this.#clears();
-    if (this.at) to(this.at);
+    this.over = true; // nobody has won while nobody is there yet
+    this.wait = 1e9;
+    if (BOUTS[kind].lines) this.#lay(to);
+    else if (this.at) to(this.at);
     else
       // what stands about there is only known once one is there
       for (this.at of this.#grounds()) {
@@ -276,6 +365,7 @@ export class Arena extends Part {
     this.world.s.people = {};
     this.people.fray.clear();
     this.people.lying.length = 0;
+    this.people.pieces.list.length = 0;
     this.stage.show(false);
     this.#clears();
     Object.assign(g.st, was);
@@ -298,6 +388,7 @@ export class Arena extends Part {
     s.people = {};
     this.people.fray.clear();
     this.people.lying.length = 0;
+    this.people.pieces.list.length = 0;
     if (!watch) {
       Object.assign(st, { x: X, z: Z + apart, yaw: 0, hp: 1 });
       st.y = this.stage.clip.h(st.x, st.z);
@@ -359,7 +450,13 @@ export class Arena extends Part {
     s.people = {};
     this.people.fray.clear();
     this.people.lying.length = 0;
-    this.battle = new Battle({ seed: this.round * 7919 });
+    this.people.pieces.list.length = 0;
+    this.battle = new Battle({
+      seed: this.round * 7919,
+      wet: this.g.air?.rain ?? 0,
+      up: (x, z) => this.stage.clip.h(x, z),
+    });
+    if (BOUTS[this.bout].lines) return this.#lines();
     uprising(this.battle, {
       x,
       z,
@@ -392,6 +489,39 @@ export class Arena extends Part {
         7,
       );
     };
+  }
+  #lines() {
+    const { battle, people, world } = this,
+      { s } = world;
+    orders(this.lines);
+    muster(battle, this.lines, this.ground, (side, i) => {
+      const id = this.round * 2000 + side * 1000 + i,
+        p = (s.people[id] = {
+          id,
+          name: NAMES[id % NAMES.length],
+          folk: SIDES[side].id,
+          job: 'guard',
+          home: null,
+          health: 1,
+          bold: 0.6,
+          born: -18 - 25 * hash(id, 4, 1601),
+          grudge: {},
+          parents: [],
+        });
+      return { id: people.id(world, p), p, world };
+    });
+    this.field = new Battlefield(people, battle, { near: TOUCH ? 40 : 64 });
+    people.onMaimed = () => this.battle?.tale?.maimed();
+    this.told = null;
+    this.battle.onOver = () => {
+      remember(this.lines, battle);
+      this.g.hint(ended(battle), 8);
+    };
+  }
+  // What there is to say about it: as soon as they have met, and at the end.
+  get tale() {
+    const { battle } = this;
+    return battle?.tale?.told ? [...said(battle, this.lines), ended(battle)] : null;
   }
   #up(folk) {
     const l = [];
@@ -460,7 +590,11 @@ export class Arena extends Part {
     if (this.throng) this.throng.update(dt);
     else if (this.field) {
       this.field.update(dt);
-      if (this.battle.after > 90) this.#begin();
+      if (BOUTS[this.bout].lines) {
+        const T = this.battle.tale;
+        if (T.told && !this.told && this.battle.t > T.at + 7)
+          this.g.hint((this.told = said(this.battle, this.lines)).join(' '), 14);
+      } else if (this.battle.after > 90) this.#begin();
     } else if (this.over) {
       if ((this.wait -= dt) < 0) {
         if (st.out) fight.wake();

@@ -68,6 +68,7 @@ import { Churchyard } from './churchyard.js';
 import { FeastDay } from './feastday.js';
 import { Fields } from './fields.js';
 import { Fallen } from './fallen.js';
+import { Clearing } from './clearing.js';
 import { Wayside } from './wayside.js';
 import { walking } from './game/walking.js';
 import { taking } from './game/taking.js';
@@ -218,6 +219,7 @@ join(g, { churchyard: new Churchyard(g) }); // where Birchholt and Ashcote bury 
 join(g, { feastday: new FeastDay(g) }); // the tables on the green, four days a year
 join(g, { fields: new Fields(g) }); // where people have fought
 join(g, { fallen: new Fallen(g) }); // whoever has died, and who comes for them
+join(g, { clearing: new Clearing(g) }); // blood, limbs and weapons, and who clears them away
 join(g, { wayside: new Wayside(g) }); // the inns beside the road, far from any town
 g.standing.mood = (a, b) => {
   const { trade } = g.roads,

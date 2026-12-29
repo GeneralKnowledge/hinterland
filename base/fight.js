@@ -10,6 +10,7 @@ import { ARMS, AXE, SPEAR, SHIELD, STRINGS, shape, shield, pack, Cord } from './
 import { Arrows } from './arrows.js';
 import { Solid, sweep, aimed, raised, BEFORE } from './solid.js';
 import { LANDS } from './moves.js';
+import { ways, placed, swing, own } from './swing.js';
 import { through as reaches, rings } from './brawl.js';
 // the arms of traveller.js, as grips.js wants them
 const REACH = { upper: 0.27, fore: 0.25, palm: 0.072 };
@@ -70,6 +71,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     this.packs = [this.pack.geometry]; // with the tent on it, and without
     this.cord = new Cord();
     this.string = thing(this.cord.geometry);
+    people.stops = stops;
     this.arrows = stops
       ? new Arrows(stage, mat, {
           stops,
@@ -97,6 +99,8 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     people.onBlow = (o, n, way) => this.#hurt(o, n, way);
     // what is held up goes where the blow is coming: nobody has to steer that with a thumb
     people.onWind = b => this.warding && this.#covers(b.x, b.z) && (this.comes = { ...b, t: b.secs + 0.15 });
+    people.solidOf = () => this.solid;
+    people.wearOf = () => st.wear;
     people.guarded = (x, z) => this.warding && this.#covers(x, z);
     if (this.arrows) {
       people.sees = (a, b) => this.arrows.free(a, b);
@@ -217,19 +221,70 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       this.time = time;
       this.lands = lands;
       this.more = more;
-      this.one.play(name, { lands });
       this.name = name;
+      this.swing = null;
       // running into it makes it heavier
       this.rush = this.one.fast * this.one.go > 0.6 ? 1.3 : 1;
       const how = this.#how(this.mark);
       this.cut = false;
-      this.one.act.up = this.mark ? raised(sweep(this.stage.moves, name, arm.long), how.high) : 0;
-      if (this.mark) this.people.warn?.(this.mark, lands, this.st, how);
+      if (arm.long > 0 && this.st.sword) {
+        how.swing = this.swing = this.#swings(how, name, more, wide);
+        this.time = Math.max(time, this.swing.lands + 0.26);
+        this.lands = this.swing.lands;
+        this.one.blow(this.swing);
+      } else {
+        this.one.play(name, { lands });
+        this.one.act.up = this.mark ? raised(sweep(this.stage.moves, name, arm.long), how.high) : 0;
+      }
+      if (this.mark) this.people.warn?.(this.mark, this.lands, this.st, how);
     }
     this.t = 0;
     this.hit = false;
     this.sound.swish?.();
     if (this.st.sword === AXE) this.sound.whoosh?.();
+  }
+
+  // A blow of their own, made for this moment: going sideways it goes that way too, at a run with a point it is a thrust, a heavy one comes from above, and
+  // otherwise one follows from where the last has ended. No two are the same.
+  #swings(how, name, more, wide) {
+    const { arm, st } = this,
+      { PI, random } = Math,
+      yaw = this.spot ? Math.atan2(st.x - this.spot.x, st.z - this.spot.z) : this.way,
+      [vx, vz] = this.pace ?? [0, 0],
+      right = vx * Math.cos(yaw) - vz * Math.sin(yaw),
+      ahead = -vx * Math.sin(yaw) - vz * Math.cos(yaw),
+      hard = more > 1.3 ? 0.9 : 0.45,
+      thrust = name === 'spear-thrust' || (st.sword !== AXE && !arm.blunt && !wide && more < 1.3 && ahead > 2.6 && Math.abs(right) < 1), // prettier-ignore
+      to = Math.abs(right) > 0.9 ? Math.sign(right) : this.link && this.went ? -this.went : -1;
+    this.went = to;
+    // from above when it is meant for the head or is a heavy one, level otherwise, and rising now and then
+    const tilt = wide
+        ? 0.1 * (random() - 0.5)
+        : hard > 0.8
+          ? 1.15 + 0.3 * random()
+          : how.high > 1.5
+            ? 0.25 + 0.5 * random()
+            : how.high < 0.7
+              ? 0.2 + 0.4 * random()
+              : random() < 0.2
+                ? -0.5 - 0.3 * random()
+                : 0.75 * random(),
+      way = to > 0 ? 2 * PI - tilt : PI + tilt,
+      s = swing({ at: [0, how.high, -1.05], way, thrust, long: arm.long, both: !!arm.both && !this.shielded, keeps: this.shielded, hard, lands: Math.max(0.29, this.lands) }); // prettier-ignore
+    this.#follows(s, how.high);
+    return s;
+  }
+  // It goes where they are now.
+  #follows(s, high) {
+    const { st, mark: m } = this;
+    if (!m) return;
+    const o = m.of?.crowd?.solid?.(m.id),
+      yaw = Math.atan2(st.x - m.x, st.z - m.z),
+      top = o ? o.high - m.y - 0.07 : 9,
+      p = high > 1.5 && o ? o.head : [m.x, m.y + Math.min(high * (m.tall ?? 1), top), m.z],
+      q = own(p, { x: st.x, y: st.y, z: st.z }, yaw);
+    for (let i = 0; i < 3; i++) s.at[i] = q[i];
+    s.at[2] = Math.min(-0.4, Math.max(-1.6, s.at[2]));
   }
 
   // The way this blow goes. Looking down at somebody aims for their legs, looking up for the head.
@@ -240,6 +295,8 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       up = st.first ? st.pitch > -0.05 : st.pitch > 0.16;
     return {
       name,
+      swing: this.swing,
+      edge: !arm.blunt && name !== 'spear-thrust' && !!this.swing && !this.swing.thrust,
       long: arm.long,
       high: name === 'two-handed-overhead-slam' ? 1.6 : low ? 0.45 : up ? 1.62 : (AT[name] ?? 1.22),
       weight: arm.weight * (this.more > 1.4 ? 1.3 : 1) * (this.rush ?? 1),
@@ -562,16 +619,20 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     const through = way?.asks ? 1 : this.#ward(o),
       dx = (st.x - o.x) / D,
       dz = (st.z - o.z) / D;
+    const S = way?.swing,
+      w = S && ways(S);
     const meets = () =>
-      this.solid?.blow(
-        aimed(
-          sweep(this.stage.moves, way.name, way.long),
-          { x: o.x, y: o.y, z: o.z, tall: o.tall },
-          way.yaw,
-          { x: st.x, y: st.y + way.high, z: st.z },
-          0.45,
-        ),
-      );
+      S
+        ? this.solid?.blow(placed(w.ways, { x: o.x, y: o.y, z: o.z, tall: o.tall }, way.yaw), 0.03, w.at)
+        : this.solid?.blow(
+            aimed(
+              sweep(this.stage.moves, way.name, way.long),
+              { x: o.x, y: o.y, z: o.z, tall: o.tall },
+              way.yaw,
+              { x: st.x, y: st.y + way.high, z: st.z },
+              0.45,
+            ),
+          );
     if (way?.asks) return meets();
     if (way) {
       const { weight, blunt } = way;
@@ -592,6 +653,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
           this.reel = 0.8;
           one.play('hit-chest', { arms: true });
           shake(0.7, 160);
+          this.onBeaten?.(o, dx, dz); // what was in the hand may be there no longer
         }
         // a shield or a parry stops it; a blade held up stops all but the heaviest, and bare arms not much
         if (!through || this.shielded || (st.sword && weight < 1)) return { stopped: true };
@@ -676,6 +738,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       const x = st.x - (this.px ?? st.x),
         z = st.z - (this.pz ?? st.z);
       this.goes = Math.min(9, Math.hypot(x, z) / dt);
+      if (this.goes < 9) this.pace = [x / dt, z / dt]; // for the way a blow goes
       if (this.goes > 0.3) this.going = Math.atan2(-x, -z);
       this.px = st.x;
       this.pz = st.z;
@@ -699,8 +762,10 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     this.arrows?.update(dt);
     if (!this.hit && !this.cut && this.mark && this.stage.moves && this.name) {
       // on its way round: when will it meet something?
-      const quick = LANDS[this.name] / this.lands;
-      if (this.t > this.lands - BEFORE / quick) {
+      const S = this.swing,
+        quick = S ? 1 : LANDS[this.name] / this.lands;
+      if (S && this.t < S.from + 0.06) this.#follows(S, this.#how(this.mark).high);
+      if (this.t > this.lands - (S ? 0.14 : BEFORE / quick)) {
         const m = this.mark;
         this.cut = true;
         this.lands +=

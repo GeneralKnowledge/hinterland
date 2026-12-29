@@ -315,6 +315,13 @@ export function country(g) {
     get lying() {
       return folk().flatMap(p => p.people.lying.map(l => ({ __proto__: l, of: p })));
     },
+    // what has fallen out of somebody's hands: { of: whose list it is in, it }
+    get dropped() {
+      return folk().flatMap(p => p.people.pieces.list.filter(o => o.thing && !o.broken).map(it => ({ of: p.people.pieces, it }))); // prettier-ignore
+    },
+    set stops(f) {
+      for (const p of peopled) p.people.stops = f;
+    },
     fray: { clear: hush },
     clear: hush,
     set onBlow(f) {

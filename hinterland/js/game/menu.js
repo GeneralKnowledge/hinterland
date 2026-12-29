@@ -13,6 +13,8 @@ import * as atlas from '../atlas.js';
 import { sample, water } from '../map.js';
 import { ERG } from '../lands.js';
 import { BOUTS } from '../arena.js';
+import { choices } from '../lines.js';
+import { Leaf } from 'base/leaf.js';
 import { Friends } from '../friends.js';
 import { PRESETS } from 'base/quality.js';
 import { VERSION, sound as sane } from './state.js';
@@ -126,6 +128,13 @@ export function menu(g) {
     };
   const page = name => () => shell.aside(g[name]),
     book = vellum();
+  // Two lines against each other: how, and what came of it the last time.
+  const setup = new Leaf({
+    title: 'Two lines',
+    onShut: () => shell.play(),
+    lines: () =>
+      choices(g.arena.lines, () => shell.blink(() => (shell.play(), g.arena.start('lines'))), g.arena.tale),
+  });
   let shelf = null; // the books of legends, for the world there is
   const shell = new Shell({
     id: 'hinterland-1',
@@ -233,9 +242,9 @@ export function menu(g) {
       {
         label: 'Try the fighting',
         buttons: [
-          ...Object.entries(BOUTS).map(([k, { name }]) => [
+          ...Object.entries(BOUTS).map(([k, { name, lines }]) => [
             name,
-            () => shell.blink(() => g.arena.start(k)),
+            () => (lines ? (shell.aside(setup), 'stay') : shell.blink(() => g.arena.start(k))),
             () => g.arena.bout === k,
           ]),
           ['That is enough', () => g.arena.on && shell.blink(() => g.arena.stop())],

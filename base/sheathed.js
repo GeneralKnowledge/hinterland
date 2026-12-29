@@ -173,7 +173,7 @@ const RIM = [0.17, 0.25], // from its middle to that hand: aside, and towards it
     { at: [-0.17, 1.54, 0.235], out: [0, 0, 1], top: [0, 1, 0] },
     { at: [-0.31, 1.64, 0.02], out: [-0.6, 0.5, 0.62], top: [-0.1, 0.72, -0.68] },
     { at: [-0.24, 1.42, -0.36], out: [-0.85, 0.2, -0.3], top: [0.25, 0.85, -0.45] },
-    { at: [-0.09, 1.4, -0.42], out: [-0.62, 0, -0.78], top: [0, 1, 0] },
+    { at: [-0.09, 1.44, -0.47], out: [-0.62, 0, -0.78], top: [0, 1, 0] },
   ],
   // from there on the arm has it
   TAKEN = 0.66;
@@ -336,12 +336,12 @@ export class Worn {
       // over the shoulder the elbow is in front of the chin
       const pole = mix([by1 ? 0.2 : -1, 0.35, -1], by1 ? [0.8, -0.7, -0.1] : [-1, -0.6, 0], smooth(0.45, 0.7, s)); // prettier-ignore
       // the arm that goes into the straps
-      const arms = smooth(this.left ? TAKEN : 0.4, this.left ? 0.85 : TAKEN - 0.04, s) * (1 - smooth(0.82, 1, s)); // prettier-ignore
+      const arms = smooth(this.left ? TAKEN : 0.26, this.left ? 0.85 : 0.46, s) * (1 - smooth(0.82, 1, s)); // prettier-ignore
       if (takes > 0) {
         put(by1, { at: on(PART.chest, hand), way: C(cross(out, spoke)), r: 0.016, pole, either: true }, takes * (this.left ? 1 - smooth(TAKEN, 0.85, s) : 1)); // prettier-ignore
         this.shut[by1] = s > 0.18 && s < TAKEN + 0.1;
       }
-      put(0, { at: on(PART.chest, [-0.07, 1.2, -0.37]), way: [0.2, 1, 0], r: 0.018, pole: [-1, -0.7, 0.3] }, arms); // prettier-ignore
+      put(0, { at: on(PART.chest, add(add(add(hand, aside, 0.12 - RIM[0]), top, 0.02 - RIM[1]), out, -0.1)), way: [0.2, 1, 0], r: 0.018, pole: [-1, -0.7, 0.3] }, arms); // prettier-ignore
       if (s > TAKEN - 0.05) this.shut[0] = true;
     }
   }

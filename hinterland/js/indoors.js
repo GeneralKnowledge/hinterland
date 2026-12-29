@@ -19,6 +19,8 @@ const { hypot, floor, max, min, abs, round } = Math,
   // Most houses of a row are nobody's in particular. What people there live by, the commonest first.
   ROWS = ['labourer', 'porter', 'weaver', 'spinner', 'cobbler', 'potter', 'hawker', 'cooper', 'guard', 'chandler', 'trader', 'faithful', 'smith', 'carpenter', 'baker'], // prettier-ignore
   GREAT = ['trader', 'reckoner', 'landlord', 'faithful', 'guard'];
+// The first room of a cabin of any shape (base/shaped.js), as within.js wants it.
+const given = R => ({ pts: R.pts, high: R.top - R.floor, top: R.top - R.floor + 1, door: R.door, taken: R.ways.map(d => ({ x: d.x + 0.6 * Math.sin(d.yaw), z: d.z + 0.6 * Math.cos(d.yaw), yaw: d.yaw, w: 1, d: 1 })), windows: R.windows.map(w => ({ ...w, sill: w.low })), posts: R.posts.map(p => [...p, 0.14]), hearth: R.hearth && { x: R.hearth.x, z: R.hearth.z, yaw: R.hearth.yaw + Math.PI } }); // prettier-ignore
 const count = (l, f) => l.reduce((n, v) => n + !!f(v), 0),
   // people by age, in years
   ages = l => ({ heads: max(1, l.length), kids: count(l, a => a >= 2 && a < 13), babes: count(l, a => a < 2), old: +l.some(a => a > 58) }), // prettier-ignore
@@ -230,7 +232,7 @@ export function indoors(g) {
     return l;
   });
   // ---------------------------------------------------------------- the woods and the lakes: whoever lives alone, and cabins somebody built
-  const trade = { fish: 'fisher', hunt: 'hunter', heal: 'healer', wheel: 'mill' };
+  const trade = { fish: 'fisher', hunt: 'hunter', heal: 'healer', wheel: 'mill', crag: 'hunter' };
   within.from.push((x, z, r) => {
     const l = [];
     if (here(edge))
@@ -248,13 +250,18 @@ export function indoors(g) {
             who,
             folk(mine, p => g.date() / YEAR - p.born),
           );
+        if (e.lodge) {
+          const R = cabin(e.lodge, (a, b) => g.sample(...e.to(a, b)) - o.y);
+          add(l, { id: `lone ${o.id}`, d: { x: o.x, y: o.y + R.floor, z: o.z, yaw: o.yaw }, room: given(R), open: true, homes: edge.homes, who: now({ ...who, means: 0.4 + 0.2 * u(3) }) }); // prettier-ignore
+          continue;
+        }
         // in a mill the wheel's own gear is behind a wall on the side of the water, and some of the water with it
         const wet = o.kind === 'wheel' ? 1.15 : 0,
           x0 = -X + (o.up < 0 ? wet : 0),
           x1 = X - (o.up < 0 ? 0 : wet),
           panes = [{ x: I.pane, z: -Z, wide: 0.42, tall: 0.42, sill: 1 }].filter(v => v.x < x1 - 0.3),
           room = { pts: [[x0, -Z], [x1, -Z], [x1, Z], [x0, Z]], high: I.high - I.floor - 0.05, top: I.top - I.floor - 0.25, door: { x: I.door, z: -Z, wide: 0.88, high: 1.72 }, windows: panes }; // prettier-ignore
-        add(l, { id: `lone ${o.id}`, d: { x: o.x, y: o.y + I.floor, z: o.z, yaw: o.yaw }, room, wall: o.kind === 'heal' ? DAUB : WOOD, thick: t, proud: 0.2, hollow: true, homes: edge.homes, who: now(who) }); // prettier-ignore
+        add(l, { id: `lone ${o.id}`, d: { x: o.x, y: o.y + I.floor, z: o.z, yaw: o.yaw }, room, wall: { heal: DAUB, crag: STONE }[o.kind] ?? WOOD, thick: t, proud: 0.2, hollow: true, homes: edge.homes, who: now(who) }); // prettier-ignore
       }
     // What the traveller builds stays as empty as they leave it. Whoever moves in brings their things.
     const { works } = g.roads;
@@ -268,7 +275,7 @@ export function indoors(g) {
         R = o.plan ? cabin(o.plan, (a, b) => g.sample(o.x + a * c + b * s, o.z - a * s + b * c) - y) : null,
         who = { seed: u(1), trade: ['hunter', 'woodcutter', 'farmer', 'shepherd'][floor(4 * u(2))], heads: o.lives.length, women: count(o.lives, name => sexOf({ name }) === 1), means: 0.12 + 0.3 * u(3), years: max(0.1, (g.date() - o.day) / YEAR), faith: u(4) < 0.4 ? 'mother' : null }; // prettier-ignore
       const room = R
-        ? { pts: R.pts, high: R.top - R.floor, top: R.top - R.floor + 1, door: R.door, windows: R.windows.map(w => ({ ...w, sill: w.low })), posts: R.posts.map(p => [...p, 0.14]), hearth: R.hearth && { x: R.hearth.x, z: R.hearth.z, yaw: R.hearth.yaw + Math.PI } } // prettier-ignore
+        ? given(R)
         : { pts: [[-2.5, -2], [2.5, -2], [2.5, 2], [-2.5, 2]], high: 2.2, top: 3.7, door: { x: 0, z: -2, wide: 1.24 }, windows: [{ x: 1.5, z: -2, wide: 0.5, sill: 0.85 }], taken: [{ x: -1.7, z: 1.15, w: 1, d: 1.9, bed: true }, { x: 1.8, z: 1.4, w: 1.1, d: 0.7 }] }; // prettier-ignore
       add(l, { id: `work ${o.id}`, d: { x: o.x, y: y + (R ? R.floor : 0.36), z: o.z, yaw: o.yaw }, room, open: true, homes: works.homes, who: now(who) }); // prettier-ignore
     }

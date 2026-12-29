@@ -69,7 +69,7 @@ export function steppe(o) {
       t = { x: rest[0] - Math.sin(b) * d, z: rest[1] - Math.cos(b) * d, r: 7 + 1.5 * h(k, 6), a: b, gap: 2.6, long, wide: 34 + 9 * h(k, 7) }, // prettier-ignore
       at = (u, w) => [t.x + Math.sin(b) * u + Math.cos(b) * w, t.z + Math.cos(b) * u - Math.sin(b) * w];
     if (D(o, t.x, t.z) > FAR - 20) continue;
-    let ok = slope(t.x, t.z, t.r) < 1.6;
+    let ok = slope(t.x, t.z, t.r) < 1.6 && free(o, t.x, t.z, t.r + 1); // no road through the ring either
     for (let u = 0; u <= 1 && ok; u += 0.125)
       for (const w of [-1, 0, 1]) {
         const [x, z] = at(t.r + u * long, w * (t.gap + (t.wide - t.gap) * u));

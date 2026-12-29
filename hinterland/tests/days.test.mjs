@@ -185,7 +185,7 @@ test('what gives milk is milked twice, by somebody who goes in where the fence i
               if (z > PEN.z + PEN.d / 2 || z < PEN.z - PEN.d / 2) continue; // past it
               assert.ok(
                 z > PEN.z - PEN.d / 2 + 0.2 && z < PEN.z - PEN.d / 2 + 1.8,
-                `through the fence at ${z}`,
+                `${o.id} ${h.i} ${d} ${s.who.name}: through the fence at ${z}`,
               );
               n++;
             }

@@ -98,8 +98,8 @@ function moved(o) {
 }
 // turn: the how manieth time this is asked; whoever was not there the last time may have missed that what it hangs on has moved.
 function placed(o, force, turn) {
-  if (o.turn !== turn - 1) force = true;
-  o.turn = turn;
+  if (o.askedAt !== turn - 1) force = true;
+  o.askedAt = turn;
   if (o.matrixAutoUpdate && moved(o)) o.updateMatrix();
   if (o.matrixWorldNeedsUpdate || force) {
     if (o.matrixWorldAutoUpdate) {

@@ -1,0 +1,10 @@
+<!DOCTYPE html><script type="importmap">{"imports":{"base/":"../../base/","desert/":"../../desert/","ashlar/":"../../ashlar/","valley/":"../../valley/","weald/":"../../weald/","record/":"../../record/","lives/":"../../lives/","history/":"../../history/","legends/":"../../legends/","megacity/":"../../megacity/","hinterland/":"../../hinterland/","weir/":"../../weir/"}}</script><body style="margin:0"><canvas id="c"></canvas><script type="module">
+window.BASE_TEST=true;
+import { Town } from '../js/town.js'; import { Lens } from 'base/lens.js';
+const t=window.town=new Town(document.getElementById('c')); for(const _ of t.start()); 
+t.stage.fixed={w:960,h:540,px:1};
+const lens=new Lens(t.stage); lens.on(true);
+window.snap=(year,p,at,fov,T,near)=>{const t0=performance.now();t.show(year);t.look(p,at,fov);t.stage.settle(0);if(near){t.settle();while(t.tend(1e9));}else{t.places.all_({x:at[0],z:at[2],air:true})}
+t.stage.sky.update(T,true);t.light(T,60);t.look(p,at,fov);lens.cut();const d=Math.hypot(p[0]-at[0],p[1]-at[1],p[2]-at[2]);lens.set({focus:d,stop:near?4:16,fov,grade:'film'});lens.open();t.stage.draw(0,{full:true});t.stage.fresh=true;t.stage.draw(0,{full:true});lens.develop();return [document.getElementById('c').toDataURL('image/jpeg',.9).split(',')[1],performance.now()-t0]};
+window.ready=true;
+</script></body>

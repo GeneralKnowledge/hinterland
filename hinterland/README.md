@@ -103,6 +103,7 @@ is never on the map and nothing says where it is.
 - `js/rovers.js` (`g.rovers`, on `base/rovers.js`) is the foxes and wild boar: which warrens have a fox (`earths`), where boar lie up (`sounders`), where they
   turn the ground over in the night after a given day (`feed(e, day)`, which follows from the day alone) and what is seen of it the next morning. A stolen hen goes through `g.yard.eaten()`.
 - `js/ibex.js` (`g.ibex`, on `base/ibex.js`): wild goats in the mountains, one herd at most to a square of 620 m. `herdsNear(x, z, r)` gives their ledges and meadows, the same in every world.
+- `js/seals.js` (`g.seals`, on `base/seals.js`): seals on some of the banks and ledges `sea.near` gives. They only look at things and are looked at: nothing is saved, and nobody else asks for them.
 - `js/marmots.js` (`g.marmots`, on `base/marmots.js`): marmots on the mountain meadows, at the burrows `g.habitats.near('colony')` gives. One killed is missing from its family as a rabbit is from its warren.
 - `js/nests.js` (`g.nests`, on `base/nests.js`): blackbirds' nests on the stools of a wood that was cut, at the places `g.habitats.near('nest')` gives; `brood(k, day)` says what lies in one on which day.
 - `js/sandgrouse.js` (`g.grouse`): a flock on the ground somewhere in the dry lands (`feeds(i, j, day)`), which flies to the nearest oasis at sunrise and drinks on its bare shore (`beach` in `js/oasis.js`).

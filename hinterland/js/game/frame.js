@@ -203,6 +203,7 @@ export function frame(g) {
       g.rovers.hide();
       g.ibex.hide();
       g.marmots.hide();
+      g.seals.hide();
       g.nests.hide();
       g.herons.hide();
       g.fowl.hide();
@@ -217,6 +218,7 @@ export function frame(g) {
       g.rovers.step(dt * Math.min(rate, 3), v);
       g.ibex.step(dt * Math.min(rate, 3), v);
       g.marmots.step(dt * Math.min(rate, 3), v);
+      g.seals.step(dt * Math.min(rate, 3), g.flight.on ? 0 : v);
       g.nests.step(dt * Math.min(rate, 3));
       g.treetops.step(dt);
       g.underwater.step(dt);

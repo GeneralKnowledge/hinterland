@@ -654,7 +654,8 @@ export const some = (kind, n, how = {}, name = kind, long = 5) =>
 // ---- one body, going into such a movement, from one to another, and out
 const HALF = [10, 9, 5, 7, 11, 6, 8, 12]; // chest, head, left arm, right arm: what `only: 'up'` may touch
 // what is done to somebody, or what they do with nothing in their hands that has to be somewhere
-const FREE = /^(staggers|stumbles|reels|falls|lies|curls|getsup|stepsback|bumped|gawks|kicks|stamps|knees|bars|sinks|spins|folds|sitsdown|buckles)/;
+const FREE =
+  /^(staggers|stumbles|reels|falls|lies|curls|getsup|stepsback|bumped|gawks|kicks|stamps|knees|bars|sinks|spins|folds|sitsdown|buckles)/;
 export class Player {
   constructor() {
     this.w = 0;

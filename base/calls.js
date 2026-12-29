@@ -161,6 +161,20 @@ const CALLS = {
     air: 0.35,
     v: 0.32,
   }, // a wild goat that has seen somebody
+  grouse: {
+    n: [3, 6],
+    gap: 0.3,
+    len: 0.2,
+    f: 900,
+    bend: [0.9, 1.25, 1.05],
+    shake: [26, 0.08, 0.6],
+    form: [
+      [1300, 3, 1],
+      [2600, 3, 0.4],
+    ],
+    air: 0.12,
+    v: 0.3,
+  }, // sandgrouse, over and over while they fly
   chuck: { n: [4, 9], gap: 0.13, len: 0.05, f: 900, bend: [1.2, 1, 0.6], form: [[1700, 3, 1], [3600, 3, 0.8]], air: 0.5, v: 0.4 }, // prettier-ignore
   squeak: {
     n: [2, 5],

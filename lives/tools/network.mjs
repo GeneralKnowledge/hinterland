@@ -1,8 +1,11 @@
-// Which part of life leads into which, counted from what really followed from what: node lives/tools/network.mjs [from] [to] [years] [with | without]
+// Which part of life leads into which, counted from what really followed from what: node lives/tools/network.mjs [from] [to] [years] [without | slots | all]
 import { run } from './dealings.mjs';
 
 export const PARTS = {
   'things taken': ['theft', 'keptit', 'knewagain', 'soldon', 'gavestolen', 'putback', 'outofpocket', 'tookback', 'keptkey', 'foundkey', 'lostkey', 'dropped', 'found'],
+  'things that break': ['gaveway', 'damaged', 'reached', 'mendedit', 'turnedaside', 'wentmissing', 'turnedup', 'cametoolate'],
+  'wrong reasons': ['thoughtit', 'wasnobody', 'spokeofit', 'keptquiet'],
+  'stopgaps and customs': ['madeuse', 'madedo', 'setrule', 'leftsomething', 'becameusual', 'nobodyknows'],
   games: ['played', 'cheated'],
   love: ['affair', 'livedwith', 'leftthem', 'wed', 'born'],
   'lies and secrets': ['tookblame', 'letblame', 'pretended', 'hushed', 'cameout', 'owned', 'confessed', 'spokeup', 'brokeseal', 'confided', 'escaped', 'saidnothing', 'ownedup', 'keptitin'],
@@ -19,13 +22,14 @@ export const PARTS = {
 const of = {};
 for (const k in PARTS) for (const e of PARTS[k]) of[e] = k;
 const [a, z, y] = process.argv.slice(2, 5).map(Number),
-  on = process.argv[5] !== 'without',
+  how = process.argv[5] ?? 'all', // 'without', 'slots' (slots.js too) or 'all' (ripples.js as well)
+  on = how !== 'without',
   edges = {},
   one = {},
   rest = {};
 let cases = 0;
 for (let s = a; s <= z; s++) {
-  const { L } = run(s, y, [], false, false, on ? 1 : 0, on ? [] : null),
+  const { L } = run(s, y, [], false, false, on ? 1 : 0, on ? [] : null, how === 'all' ? {} : null),
     { b } = L;
   for (const e of b.w.events) {
     if (e.day <= 0) continue;

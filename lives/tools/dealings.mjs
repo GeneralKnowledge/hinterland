@@ -8,6 +8,7 @@ import { Dealings } from '../dealings.js';
 import { YEAR } from '../days.js';
 import { Missing } from '../missing.js';
 import { Slots } from '../slots.js';
+import { Ripples } from '../ripples.js';
 import { SHAPES, look } from './shapes.mjs';
 
 // hard: the second harvest is lost
@@ -19,6 +20,7 @@ export function run(
   hard = !!process.env.HARD,
   missing = 0,
   slots = null,
+  ripples = null,
 ) {
   let D = null;
   const L = live(seed, 0, true, null, true, true);
@@ -27,10 +29,12 @@ export function run(
   M?.begin({ often: missing });
   const S = slots && D ? new Slots(L, D) : null; // which of its parts are left out: [] for none
   S?.begin({ off: slots });
+  const R = ripples && D ? new Ripples(L, D, S) : null; // { extra: more lines for its OBJECTS }
+  R?.begin(ripples);
   const steps = years * YEAR;
   for (let i = 0; i < steps; i++) { L.step(); D?.step();
-    M?.step(); S?.step(); if (hard && i === YEAR + 4) for (const h of [...L.rest.homes, L.at.town, L.at.village]) for (const k of ['grain', 'flour', 'bread', 'meat', 'cheese', 'milk', 'eggs']) { const n = Math.floor(L.has(h, k) * +(process.env.HARD || 0.5)); if (n) L.lose(h, k, n); } } // prettier-ignore
-  return { L, D, M, S };
+    M?.step(); S?.step(); R?.step(); if (hard && i === YEAR + 4) for (const h of [...L.rest.homes, L.at.town, L.at.village]) for (const k of ['grain', 'flour', 'bread', 'meat', 'cheese', 'milk', 'eggs']) { const n = Math.floor(L.has(h, k) * +(process.env.HARD || 0.5)); if (n) L.lose(h, k, n); } } // prettier-ignore
+  return { L, D, M, S, R };
 }
 if (process.argv[1]?.endsWith('dealings.mjs')) {
   const [a, z, y] = process.argv.slice(2, 5).map(Number),

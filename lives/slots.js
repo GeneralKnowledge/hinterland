@@ -455,7 +455,7 @@ export class Slots {
         [, way] = this.#best(
           [
             [0.5, null],
-            [p === deed.by && p !== to ? 0.6 * t.dutiful + 0.3 * t.kind + 0.5 * max(0, f) + 0.1 : -1, 'confesses'], // prettier-ignore
+            [k && p === deed.by && p !== to ? 0.6 * t.dutiful + 0.3 * t.kind + 0.5 * max(0, f) + 0.1 : -1, 'confesses'], // prettier-ignore
             [truth && p !== deed.by ? 0.35 * t.dutiful + 0.35 * t.bold + 0.5 * f - 0.6 * L.feel(p, deed.by) - 0.25 * !!sealed + 0.1 : -1, 'speaks'], // prettier-ignore
             [cross + 0.45 * t.bold - 0.35 * t.dutiful - 0.2 * t.kind + 0.1 - spent, 'throws'],
             [wrong + 0.5 * t.bold - 0.5 * t.dutiful - 0.15 - spent, 'throws at the judge'],

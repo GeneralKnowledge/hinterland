@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { run } from '../../lives/tools/dealings.mjs';
 import { Dealings } from '../../lives/dealings.js';
 import { Slots } from '../../lives/slots.js';
+import { Ripples } from '../../lives/ripples.js';
 import { Lives } from '../../lives/days.js';
 import { Book } from '../../record/book.js';
 import { check } from '../../record/form.js';
@@ -84,5 +85,34 @@ test('open places: put away and taken out again, it goes on the same way', () =>
     E = new Dealings(M),
     T = new Slots(M, E);
   for (let i = 0; i < 60; i++) for (const [x, d, s] of [[L, D, S], [M, E, T]]) x.step(), d.step(), s.step(); // prettier-ignore
+  assert.equal(JSON.stringify(M.b.w.events), JSON.stringify(L.b.w.events));
+});
+test('one thing leads to another: what gives way reaches somebody, who believes something about it, and the books still add up', () => {
+  const n = {};
+  let wrong = 0;
+  for (const seed of [7, 13, 14]) {
+    const { L } = run(seed, 2, [], false, false, 0, [], {}),
+      { b } = L,
+      s = L.rest.sums;
+    assert.deepEqual(check(b.w), []);
+    assert.equal(L.coin(), L.rest.coin);
+    assert.equal(L.food(), s.begun + s.grown + s.given - s.eaten);
+    for (const e of b.w.events) {
+      n[e.kind] = (n[e.kind] ?? 0) + 1;
+      if (e.kind === 'reached') assert(['gaveway', 'damaged', 'turnedaside'].includes(b.get(e.why[0]).kind));
+      if (e.kind === 'gaveway') assert.equal(e.by, null); // nobody's fault, whatever they think
+      if (e.kind === 'thoughtit') wrong += !e.more.right;
+    }
+  }
+  assert(wrong > 10);
+  for (const k of ['mendedit', 'turnedaside', 'madeuse', 'becameusual', 'cametoolate']) assert(n[k] > 0, k);
+});
+test('one thing leads to another: put away and taken out again, it goes on the same way', () => {
+  const { L, D, S, R } = run(13, 1, [], false, false, 0, [], {}),
+    M = new Lives(new Book(JSON.parse(JSON.stringify(L.b.w)))),
+    E = new Dealings(M),
+    T = new Slots(M, E),
+    Q = new Ripples(M, E, T);
+  for (let i = 0; i < 60; i++) for (const l of [[L, D, S, R], [M, E, T, Q]]) for (const x of l) x.step(); // prettier-ignore
   assert.equal(JSON.stringify(M.b.w.events), JSON.stringify(L.b.w.events));
 });

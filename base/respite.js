@@ -28,7 +28,7 @@ export class Relief {
   update(dt) {
     const { battle } = this;
     if (battle.walls.length > 1) this.#walls(dt);
-    this.passes.update(dt);
+    if (battle.aids) this.passes.update(dt); // otherwise there is nobody to carry them on
     if (!battle.aids) return;
     if ((this.look -= dt) < 0) {
       this.look = 0.5;

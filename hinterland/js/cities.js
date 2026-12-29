@@ -537,7 +537,10 @@ function laps(a, b, by = 0) {
   const dx = b.x - a.x,
     dz = b.z - a.z;
   return [a, b].every(o =>
-    [[cos(o.yaw), -sin(o.yaw)], [sin(o.yaw), cos(o.yaw)]].every(([x, z]) => {
+    [
+      [cos(o.yaw), -sin(o.yaw)],
+      [sin(o.yaw), cos(o.yaw)],
+    ].every(([x, z]) => {
       const half = ({ yaw, wide, deep }) => (wide * abs(cos(yaw) * x - sin(yaw) * z) + deep * abs(sin(yaw) * x + cos(yaw) * z)) / 2; // prettier-ignore
       return abs(dx * x + dz * z) < half(a) + half(b) + by;
     }),

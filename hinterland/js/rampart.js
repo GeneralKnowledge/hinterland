@@ -978,7 +978,9 @@ export class Rampart {
   }
   // Whether that place is in the city: behind the outer face of its wall.
   within(x, z, more = 0) {
-    if (hypot(x, z) > this.line.most + max(0, more)) return false;
+    const d = hypot(x, z);
+    if (d > this.line.most + max(0, more)) return false;
+    if (more >= -1 && d < this.line.least) return true;
     return this.line.off(x, z) < 1 + more;
   }
 }

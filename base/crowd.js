@@ -838,7 +838,7 @@ function carried(P, S) {
 const NONE = [0, 0, 0, 0], // nobody in particular's clothes
   SITS = 2 ** 18; // with the first number of `fit`, above what clothes.js has in it: how far they have sat down, in 7 steps
 const FEW = 10, // how many have fingers at once
-  NEAR = 16, // metres
+  NEAR = 10, // metres: beyond that a finger is thinner than a dot or two
   OFF = 22, // from here on nobody can count the corners of a sleeve
   DIM = 46, // from here on a tenth of the points will do, and a hat is a colour
   DARK = 75, // beyond the finest map of shadows nobody's own can be told
@@ -973,7 +973,7 @@ export class Crowd {
         Z = A[i * 4 + 2] + z;
       const d = Math.hypot(X, Y, Z) * Math.min(1, zoom);
       const fur = Math.max(0, row.aDo[i * 4 + 2]) & FURS; // which only the full shape has
-      if (shadow && (d < DARK || !gloom)) put(gloom && d > OFF && !fur ? gloom : shadow, i);
+      if (shadow && (d < DARK || !gloom)) put(gloom && d > 12 && !fur ? gloom : shadow, i);
       BALL.center.set(X, Y + 1, Z);
       BALL.radius = 1.7 * A[i * 4 + 3];
       if (this.into || stage.frustum.intersectsSphere(BALL)) far.push([d, i, fur]);

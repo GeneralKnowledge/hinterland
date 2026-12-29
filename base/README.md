@@ -15,17 +15,16 @@ There is one `base/`, on the branch `main`, and no game has a copy of its own in
 
 1. Before working, take in what others fixed: `git fetch origin main && git merge origin/main`.
 2. A fault in something shared is mended in `base/`, in a commit of its own, never worked around inside one game.
-3. `node base/tools/check.mjs` plays every game, the starter and a newly made game. If a change breaks a game, that game is put
-   right in the same commit, or the old way of calling is kept.
+3. Only Hinterland has to go on working. The old prototypes stay as they were last published; nothing is kept for their sake, and they are not checked.
+   `node base/tools/check.mjs` plays Hinterland; name another game to play that one.
 4. Bring it to `main`. Then `node base/tools/release.mjs` says which published games are behind, and
-   `node base/tools/release.mjs /tmp/out` checks them all in full and lays them out to be published. A game that is on `hold`
-   gets the new base with its own files as last published, so nobody's half-finished work goes out.
+   `node base/tools/release.mjs /tmp/out hinterland` checks it in full and lays it out to be published.
 
 The pause menu says which template a published game has, as in "Template 1a2b3c4, 2026-12-26".
 
 A game has a `game.json` (`tools/games.mjs` says what is in it) and puts these on `window.game`: `st` (where the player is), `shell`,
 `stage`, `update(dt)`, `draw()`, `bench` with its `scenes`, and `ready()` if its places take time to appear. The checks use them.
-A fault that got past the checks earns a new check in `check.mjs`, so that it cannot come back in any game.
+A fault that got past the checks earns a new check in `check.mjs`, so that it cannot come back.
 
 ## What is in it
 
@@ -54,6 +53,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `dunes.js`, `weather.js` | The shape of open sand, and weather that comes and goes over it |
 | `world.js` | A living world without a picture: factions, settlements, named people, food, trade, disputes, leaders, and what caused what. Runs in Node too |
 | `worth.js` | Where people would settle, and why: what a spot is worth (water, dry and level ground, where ways meet, a neighbour with fish or game), `choose` for one place, `settle` for a whole stretch of land, `households` for how many it feeds. |
+| `townplan.js`, `townfill.js`, `township.js` | How a place grows, from a hamlet to a city: its ways, then its houses in the order in which they were built. `township()` joins a village to the land and leads the country's roads through it |
 | `homes.js`, `glsl-folk.js` | Its towns: houses, walls, banners, fires, smoke, carts and marks on the land, in the colours of whoever holds them. How stone, mud, timber, shingles and thatch look is all in `homeF`: relief, worn edges and the dark under the eaves are worked out in the shader from `aFace` (where on a face, and how large it is), so they cost no polygons |
 | `people.js`, `crowd.js` | Its people as someone walking past sees them, up to 80 at once in one draw call. `people.led = { has(world, p), show(add) }` takes over those who are not at home because they go with somebody |
 | `realms.js` | Living worlds side by side without end: opened as someone comes near, kept as they were when they leave, saved with the game |

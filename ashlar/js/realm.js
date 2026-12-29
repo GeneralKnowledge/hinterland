@@ -4,9 +4,10 @@
 import { hash, rng } from 'base/random.js';
 import { bare, out as dune } from 'base/dunes.js';
 import { route } from 'base/lanes.js';
+import { township } from 'base/township.js';
 import { settle, households } from 'base/worth.js';
 import { wind, around } from 'base/winding.js';
-import { origin, fits, holds } from 'base/where.js';
+import { origin, fits, holds, where as map } from 'base/where.js';
 
 export const SIZE = 3200;
 const cache = new Map(),
@@ -287,6 +288,7 @@ export function realm(i, j) {
     for (let u = 6; u <= N - 6; u += 1) {
       const s = steep(u, v),
         luck = 0.6 * r() - 0.03 * s - (first ? Math.hypot(u - 16, v - 16) * 0.03 : 0);
+      if (map.taken?.(X + u * CELL, Z + v * CELL, 160)) continue; // nor under the walls of a city
       spots.push([X + u * CELL, Z + v * CELL, s > 34 ? luck - 3 : luck]);
     }
   const want = first ? 6 : 4 + Math.floor(3 * r()),
@@ -593,6 +595,10 @@ export function realm(i, j) {
       hard = (x, z) => stony() + stood(x, z) + others(x, z);
     l.way.splice(0, 1e9, ...wind(l.way, { height: raw, hard, trodden }));
   }
+  // And the towns on them, each house where it suited somebody. Those who want nothing from anybody live as they always have.
+  const lanes = [];
+  for (const p of places)
+    if (!p.old) lanes.push(...township(p, lines, { height: raw, wet: () => 999 }, { most: 64, use: 0.45, small: { w: [4.9, 6.8], d: [4, 5.1], h: [1.9, 2.4] } })); // prettier-ignore
   set.roam = {
     box: [X, Z, SIZE],
     folks: pass.map(k => 'x' + k),
@@ -604,7 +610,7 @@ export function realm(i, j) {
       }),
       ...lines.flatMap(l => (l.way.length > 4 ? [l.way[l.way.length >> 1]] : [])),
     ],
-    solid: [...ruins.map(q => [q.x, q.z, (q.r ?? 12) + 5]), ...places.map(p => [p.x, p.z, 56])],
+    solid: [...ruins.map(q => [q.x, q.z, (q.r ?? 12) + 5]), ...places.map(p => [p.x, p.z, 66])],
   };
   const t = 0.55 * hash(a, b, 303) + 0.25;
   const o = {
@@ -617,6 +623,7 @@ export function realm(i, j) {
     places,
     ruins,
     lines,
+    lanes,
     folks,
     old: [0.3 + 0.12 * t, 0.2 + 0.09 * hash(a, b, 304), 0.105 + 0.075 * hash(a, b, 304)],
   };

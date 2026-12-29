@@ -17,7 +17,8 @@ export const HALF = { road: 3, street: 2, lane: 1.3, alley: 0.75 };
 const at = (x, z) => (floor(z / FINE) + SIDE / 2) * SIDE + floor(x / FINE) + SIDE / 2;
 
 export class TownFill {
-  constructor(plan) {
+  // gaps: whether what lies between the houses is wanted too.
+  constructor(plan, { gaps = true } = {}) {
     this.plan = plan;
     this.what = new Uint16Array(SIDE * SIDE); // what stands on every square
     this.alleys = [];
@@ -42,7 +43,7 @@ export class TownFill {
       this.#tops();
       for (const w of [...l, ...this.alleys]) this.#gaps(w);
     }
-    this.#behind();
+    if (gaps) this.#behind();
   }
   #line(pts, half, v) {
     const L = pts.reduce((s, p, i) => (i ? s + hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);

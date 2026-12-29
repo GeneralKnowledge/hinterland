@@ -44,8 +44,8 @@ export function town(p, world, sort) {
     fields: Array.from({ length: p.fields }, (_, i) => {
       const a = 1.2 + i * 2.1 + hash(Math.round(p.x), i, 702);
       return {
-        x: Math.cos(a) * 58,
-        z: Math.sin(a) * 58,
+        x: Math.cos(a) * (p.R + 14),
+        z: Math.sin(a) * (p.R + 14),
         w: 11,
         d: 8,
         c: Math.cos(a),
@@ -55,7 +55,7 @@ export function town(p, world, sort) {
     }),
   };
   h.spots = [{ x: 0, z: 0, r: 6 }];
-  layOut(h, road, p.plots ?? 13);
+  layOut(h, road, p.plots ?? 13, p.homes);
   const w = 6.283 * hash(Math.round(p.x), Math.round(p.z), 703);
   h.well = { x: 7.1 * Math.cos(w), z: 7.1 * Math.sin(w) };
   if (sort === 'old') {
@@ -84,6 +84,7 @@ export function town(p, world, sort) {
   h.trodden = [
     [h.x, h.z, h.x + 0.1, h.z, sort === 'old' ? 7 : 12.5, 0.8, 0, 1],
     ...h.plots
+      .filter(q => !p.homes || Math.hypot(q.x, q.z) < 22) // the others stand on lanes of their own
       .slice(0, 9)
       .map(p =>
         path(p.x - Math.sin(p.yaw) * (p.d / 2 + 0.8), p.z - Math.cos(p.yaw) * (p.d / 2 + 0.8), 0.8, 0.7),

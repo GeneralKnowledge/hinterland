@@ -56,7 +56,7 @@ export const stead = (p, world, r) => {
     h.big = set(a);
   }
   h.spots.push({ x: h.big.x, z: h.big.z, r: 7 });
-  layOut(h, road, p.plots ?? 9);
+  layOut(h, road, p.plots ?? 9, p.homes);
   return h;
 };
 const at = (b, p) => {

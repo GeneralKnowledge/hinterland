@@ -2,6 +2,7 @@
 // and what is left of those who were here before. All of it comes from the square's own numbers, so the forest has no edge.
 import { hash, rng, noise, smooth, lerp } from 'base/random.js';
 import { route } from 'base/lanes.js';
+import { township, acre } from 'base/township.js';
 import { settle, households } from 'base/worth.js';
 import { wind, around } from 'base/winding.js';
 import { origin, fits, holds, where } from 'base/where.js';
@@ -568,6 +569,7 @@ const WORDS = {
   },
   R = { hall: 30, wall: 34, arches: 40, stair: 22, gate: 16, tower: 13, ring: 46, stones: 17, barrow: 15 };
 
+const inCity = (x, z) => where.taken?.(x, z, 160);
 const cults = where.more.weald?.cult;
 export function shire(i, j) {
   const key = i + ',' + j,
@@ -624,7 +626,7 @@ export function shire(i, j) {
         const x = X + u * CELL,
           z = Z + v * CELL,
           luck = 0.5 * r() - 0.03 * steep(u, v) - (first ? Math.hypot(u - 16, v - 16) * 0.04 : 0);
-        if (ashore(x, z, 125)) spots.push([x, z, luck]);
+        if (ashore(x, z, 125) && !inCity(x, z)) spots.push([x, z, luck]); // nor under the walls of a city
       }
   const want = first ? 4 : 2 + Math.floor(2.6 * r()),
     shore = (x, z) => (lake ? Math.max(0, Math.hypot(x - lake.x, z - lake.z) - lake.r) : Infinity),
@@ -863,7 +865,7 @@ export function shire(i, j) {
     ],
     solid: [
       ...ruins.map(q => [q.x, q.z, q.r + 4]),
-      ...places.map(p => [p.x, p.z, 52]),
+      ...places.map(p => [p.x, p.z, 62]),
       ...(lake ? [[lake.x, lake.z, lake.r * 1.3 + 10]] : []),
     ],
   };
@@ -887,6 +889,16 @@ export function shire(i, j) {
     const { way, over } = square(wind(l.way, { height: raw, hard: hard(l), trodden }));
     l.way.splice(0, 1e9, ...way);
     l.over = over; // where it crosses a brook, for whoever lays a bridge there
+  }
+  // And the villages on them, each house where it suited somebody.
+  const lanes = [];
+  for (const p of places) {
+    const wet = (x, z) => Math.min(brook(x, z).d, lake ? Math.max(0, Math.hypot(x - lake.x, z - lake.z) - lake.r) : 1e9); // prettier-ignore
+    lanes.push(...township(p, lines, { height: raw, wet }, { most: Math.min(60, wet(p.x, p.z) - 42), small: { w: [4.9, 6.8], d: [4, 5.1], h: [1.9, 2.4] } })); // prettier-ignore
+    const ways = [...lines, ...lanes].map(l => l.way),
+      had = [];
+    for (const [k, f] of p.fields.entries())
+      had.push(acre(p, f, k, ways, had, (x, z, big) => wet(x, z) > big + 8) ?? f);
   }
   set.roam.spots.push(...lines.flatMap(l => (l.way.length > 4 ? [l.way[l.way.length >> 1]] : [])));
   const COMPASS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'],
@@ -923,7 +935,7 @@ export function shire(i, j) {
       ? `${q.name} is ${ago(D(a, q))} to the ${where(a, q)}. That is ${w.def(f).name}.`
       : `Nobody is left at ${q.name}. The birches are in the houses.`;
   };
-  const o = { i, j, key, X, Z, set, places, ruins, lines, folks };
+  const o = { i, j, key, X, Z, set, places, ruins, lines, lanes, folks };
   cache.set(key, o);
   return o;
 }

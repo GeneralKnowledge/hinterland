@@ -168,8 +168,9 @@ export function wallOf(h) {
   };
 }
 // Everything a place needs room for, once: h has { id, x, z, y, side, fields }. road(x, z): how far the nearest road is.
-export function layOut(h, road, most) {
-  h.plots = plots(h, road, most);
+// homes: the house spots, where the place has a plan (township.js); without one they are found here, `most` of them.
+export function layOut(h, road, most, homes) {
+  h.plots = homes ? homes.map(p => ({ ...p })) : plots(h, road, most);
   h.yaw = 0;
   const turned = 6.283 * hash(Math.round(h.x), Math.round(h.z), 821);
   const free = (r0, r, k) => {

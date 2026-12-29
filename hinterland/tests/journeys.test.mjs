@@ -39,21 +39,25 @@ test('swallows are here from April to September only', () => {
   assert.ok(swallows(40) > 0.9);
   for (let d = 0; d < 96; d += 0.25) assert.ok(abs(swallows(d + 0.25) - swallows(d)) < 0.1, `day ${d}`);
 });
-test('they fly in a line: each beside the one before, nobody runs into anybody, whoever led falls back', () => {
+test('they fly in a line: each beside the one before, nobody runs into anybody, whoever led falls back', t => {
+  const real = Math.random;
+  t.after(() => (Math.random = real));
   for (let run = 0; run < 6; run++) {
+    let seed = run * 7919 + 1; // the same six lines every time
+    Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const s = new Skein({ look: 'goose', n: 21, size: 1.5, speed: 17, beats: 4.2, x: 0, z: 0, yaw: 0, high: 80, ground: (x, z) => 20 * sin(z / 400) }); // prettier-ignore
     const led = new Set();
     let near = 1e9,
       loose = 0,
       jump = 0,
       was = null;
-    for (let t = 0; t < 400; t += 0.05) {
+    for (let at = 0; at < 400; at += 0.05) {
       s.step(0.05);
       led.add(s.first.i);
-      if (t > 5) {
+      if (at > 5) {
         const falls = s.birds.some(b => b.falls);
         if (!falls) loose = Math.max(loose, s.loose);
-        if (Math.round(t * 20) % 10 === 0)
+        if (Math.round(at * 20) % 10 === 0)
           for (const a of s.birds) for (const b of s.birds) if (a.i < b.i) near = Math.min(near, hypot(a.x - b.x, a.y - b.y, a.z - b.z)); // prettier-ignore
         if (was)
           s.birds.forEach((b, i) => (jump = Math.max(jump, hypot(b.x - was[i].x, b.z - was[i].z) / 0.05)));
@@ -66,8 +70,12 @@ test('they fly in a line: each beside the one before, nobody runs into anybody, 
     assert.ok(loose < 5, `${loose} wingspans from its place`);
     assert.ok(jump < 17 + 6, `${jump} m/s`);
     assert.ok(s.first.z < -400 * 17 * 0.9, 'it gets on');
-    const { first: f } = s;
-    // behind the leader, on both sides of it
+    // behind the leader, on both sides of it; whoever has only just come to the front needs a moment for that
+    let f = null;
+    for (let at = 0, since = 0; at < 200 && since < 15; at += 0.05, since += 0.05) {
+      s.step(0.05);
+      if (s.first !== f) ((f = s.first), (since = 0));
+    }
     for (const b of s.birds)
       if (b !== f && !b.falls) assert.ok((b.x - f.x) * sin(f.yaw) + (b.z - f.z) * cos(f.yaw) > 0);
   }

@@ -195,7 +195,7 @@ export class Fallen {
     l.asked = now + 0.004;
     const far = kind === 'city' ? 110 : 70,
       own = o => (l.kin?.includes(o.p.id) ? 0 : l.who?.job === 'guard' && o.p.job === 'guard' ? 1 : 2);
-    const [o] = people.list
+    const all = people.list
       .filter(o => {
         const a = o.world.age(o.p);
         return (
@@ -205,13 +205,18 @@ export class Fallen {
         ); // prettier-ignore
       })
       .sort((a, b) => own(a) - own(b) || D(a, l) - D(b, l));
-    if (!o) return;
+    if (!all.length) return;
     const to = this.#place(p, kind, l);
     if (!to) return void (l.left = 1);
-    laid.fetch(o, l, to, {
+    const how = {
       done: l => (l.put = this.g.date()),
       left: l => (l.asked = this.g.date() + QUIET), // not at once again
-    });
+    };
+    if (all.slice(0, 3).some(o => laid.fetch(o, l, to, how))) return;
+    // no way through: somewhere else next time
+    l.tries = (l.tries ?? 0) + 1;
+    l.asked = now + 0.01 * l.tries;
+    l.spot = null;
   }
   // Where they are taken: { x, z }.
   #place(p, kind, l) {
@@ -227,12 +232,14 @@ export class Fallen {
     const f = this.#field(l);
     if (f) return { x: f.x, z: f.z };
     if (l.spot) return l.spot;
-    for (let i = 0; i < 60; i++) {
-      const a = 6.283 * luck(l, 20 + i),
-        r = 6 + 0.6 * i,
+    // beside the road; from a village without a churchyard to its edge
+    const home = kind === 'village';
+    for (let i = 0; i < (home ? 160 : 60); i++) {
+      const a = 6.283 * luck(l, 20 + i + 7 * (l.tries ?? 0)),
+        r = home ? 14 + 0.5 * i : 6 + 0.6 * i,
         x = l.x + Math.cos(a) * r,
         z = l.z + Math.sin(a) * r;
-      if (digs(x, z, 1.6, i < 30 ? 0.3 : 1) && !this.graves.some(o => D(o, { x, z }) < 2.6)) return (l.spot = { x, z }); // prettier-ignore
+      if (digs(x, z, 1.6, i % 60 < 30 ? 0.3 : 1, home) && !this.graves.some(o => D(o, { x, z }) < 2.6)) return (l.spot = { x, z }); // prettier-ignore
     }
     return null;
   }

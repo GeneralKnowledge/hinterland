@@ -15,7 +15,7 @@ globalThis.addEventListener ??= () => {};
 globalThis.matchMedia ??= () => ({ matches: false });
 await import('hinterland/js/lands.js');
 const { Fallen, plotAt, missed, robbed } = await import('hinterland/js/fallen.js'),
-  { Laid, faded, joints, read, written } = await import('base/laid.js'),
+  { Laid, around, faded, joints, read, written } = await import('base/laid.js'),
   { Moves, PART, PARTS } = await import('base/moves.js'),
   { GEAR, WEAR } = await import('base/crowd.js'),
   { skeleton } = await import('base/graves.js'),
@@ -185,4 +185,27 @@ test('colours go slowly, and bones lie as the body lay', () => {
   assert.deepEqual([how.gear, how.wear, how.bare], [GEAR.none, 0, true]);
   assert.ok(missed('city', body(1, 0, 0)));
   assert.deepEqual(written(read(written(body(5, 1, 2)))).k, written(body(5, 1, 2)).k);
+});
+
+test('they go round a wall and find the gap in it, and say so where there is none', () => {
+  const wall = gap => (x, z) => Math.abs(x - 10) < 0.6 && Math.abs(z) < 14 && !(gap && Math.abs(z - 9) < 1.3),
+    a = { x: 0.3, z: 0.4 },
+    b = { x: 21, z: 1 },
+    long = w => w.reduce((s, p, i) => s + Math.hypot(p[0] - (w[i - 1]?.[0] ?? a.x), p[1] - (w[i - 1]?.[1] ?? a.z)), 0); // prettier-ignore
+  let asked = 0;
+  assert.deepEqual(
+    around(a, b, () => (asked++, false)),
+    [[21, 1]],
+  );
+  assert.ok(asked < 40);
+  const w = around(a, b, wall(true));
+  assert.ok(w.length > 1 && long(w) < 31, `${long(w)} m`);
+  for (let i = 0, p = [a.x, a.z]; i < w.length; p = w[i++])
+    for (let t = 0; t < 1; t += 0.02)
+      assert.ok(!wall(true)(p[0] + (w[i][0] - p[0]) * t, p[1] + (w[i][1] - p[1]) * t));
+  assert.ok(long(around(a, b, wall(false))) > 34);
+  assert.equal(
+    around(a, b, (x, z) => Math.abs(Math.hypot(x - 21, z - 1) - 5) < 1),
+    null,
+  );
 });

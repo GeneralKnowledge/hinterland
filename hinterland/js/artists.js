@@ -11,6 +11,7 @@ import { sort } from 'base/stateroom.js';
 import { drawing } from 'base/sitters.js';
 import { scribble } from 'base/scribble.js';
 import { gifted, ONWALL } from './gallery.js';
+import { OLD, near, robed, painted, woven } from './ancestors.js';
 import { ERG, WEALD, shares } from './lands.js';
 import { spansNear } from './bridges.js';
 import { loneNear } from './lone.js';
@@ -72,19 +73,7 @@ export function sitter(world, p, age = world.age?.(p) ?? 30) {
     face: id % 999983,
   };
 }
-// Colours somebody has to pay for (looks.js), as the cloth of a house has them (homes.js): the nearest there is, and never twice the same.
-const GRAND = { state: 'Look at the painting', woven: 'Look at the tapestry' },
-  OLD = [0x9a1420, 0x1f3a8a, 0x1d6238, 0x5c2280, 0x1c1a20, 0x137070, 0xa83a5e],
-  WALLS = { 3: 0x7e2a1f, 4: 0x263a6a, 2: 0x2f5a30, 6: 0x4a2a54, 13: 0x581a24, 7: 0x1f4c4a };
-export function near(l) {
-  const at = c => [16, 8, 0].map(b => (c >> b) & 255),
-    out = [];
-  for (const c of l) {
-    const [a, b, d] = at(c ?? 0x9a1420);
-    out.push(+Object.keys(WALLS).filter(k => !out.includes(+k)).sort((m, n) => { const f = k => { const [x, y, z] = at(WALLS[k]); return hypot(a / (a + b + d + 1) - x / (x + y + z), b / (a + b + d + 1) - y / (x + y + z), d / (a + b + d + 1) - z / (x + y + z)); }; return f(m) - f(n); })[0]); // prettier-ignore
-  }
-  return out;
-}
+const GRAND = { state: 'Look at the painting', woven: 'Look at the tapestry' };
 export class Artists {
   constructor(g) {
     this.g = g;
@@ -109,7 +98,7 @@ export class Artists {
   leaf(o, key, more) {
     const w = this;
     let pic;
-    return { d: () => (o.view || o.m || GRAND[o.kind] ? w.#line(o, key) : w.of(o, key)), a: o.m ? 0.8 : o.bs ? sort({ k: o.k, who: o.bs, as: o.room?.as }).a : o.beasts ? 0.78 : undefined, get pic() { return (pic ??= w.g.gallery?.sheet(o, key) ?? undefined); }, set pic(v) { pic = v; }, line: o.line, ...more }; // prettier-ignore
+    return { d: () => (o.view || o.m || GRAND[o.kind] ? w.#line(o, key) : w.of(o, key)), a: o.m ? 0.8 : o.bs ? sort({ k: o.k, who: o.bs, as: o.room?.as }).a : o.a, get pic() { return (pic ??= w.g.gallery?.sheet(o, key) ?? undefined); }, set pic(v) { pic = v; }, line: o.line, ...more }; // prettier-ignore
   }
   // Everything somebody has drawn: { name, l }. at: { x, z, place: what it is called there, home: an id for the walls it may hang on }.
   book(me, kin, at) {
@@ -226,7 +215,14 @@ export class Artists {
         const e = this.book(me, kin, at);
         // whoever it is they like to look at, then a place or a beast, then somebody else
         const [a, b] = [true, false].map(v => e.l.filter(o => !o.to && (o.kind === 'portrait' || o.kind === 'home') === v).reverse()); // prettier-ignore
-        l.push(...[a[0], b[0], a[1]].filter(Boolean).map(o => ({ o, key: me.key, by: me.name })));
+        // most keep it in a chest, where it stays dry
+        if (hash(num(me.key), 6, 2931) < 0.3)
+          l.push(
+            ...[a[0], b[0]]
+              .filter(Boolean)
+              .slice(0, 1 + (at.means > 0.5))
+              .map(o => ({ o, key: me.key, by: me.name })),
+          );
       }
     // somebody who lived here and drew is gone, and it has been left where it was
     for (const key in s) if (s[key].home === at.home && at.home && !kin.some(p => p.key === key)) l.push(...s[key].l.slice(-1).map(o => ({ o, key, by: s[key].name }))); // prettier-ignore
@@ -238,7 +234,7 @@ export class Artists {
         o =
           e &&
           (e.l.find(o => o.to === at.home) ??
-            (hash(num(at.home), num(by.key), 2934) < 0.3
+            (hash(num(at.home), num(by.key), 2934) < 0.08
               ? e.l.find(o => !o.to && !/^(portrait|home)$/.test(o.kind) && o.of !== 'house')
               : null));
       if (o) {
@@ -259,7 +255,15 @@ export class Artists {
       l = [],
       there = gallery?.known(x, z) ?? [];
     if (!home || !there.length) return l;
-    const many = u(1) < 0.16 + 0.75 * means ? (u(2) < means - 0.2 ? (u(3) < means - 0.55 ? 3 : 2) : 1) : 0,
+    // Hardly anybody has anything: it costs what a week's bread does. Those who have a little over have one, and only the rich have more.
+    const many =
+        u(1) < (means < 0.5 ? 0.03 : 0.15 + 1.5 * (means - 0.5))
+          ? u(2) < means - 0.2
+            ? u(3) < means - 0.55
+              ? 3
+              : 2
+            : 1
+          : 0,
       // Whoever has a little over goes to somebody who can really do it, above all for a face
       put = (o, i) => {
         const by = floor(HANDS * u(i + 50)),
@@ -322,7 +326,7 @@ export class Artists {
       room = { rich: 0.6 + 0.4 * pomp, dyes, sign: c.kind?.sand ? 4 : 6, sand: !!c.kind?.sand },
       keen = p => any(['books', 'stars', 'arms', 'garden'], hash(num(p.id), 6, 2937)),
       sat = (p, o) =>
-        this.#robed(p, {
+        robed(p, {
           age: court.age(p),
           day,
           set: fashion.set(p),
@@ -334,6 +338,9 @@ export class Artists {
         const o = { kind: 'state', k, bs, room: { ...room, ...more }, line, day: when, f: {} };
         l.push({ o, key, by: null, grand: { kind: 'painting', a: sort({ k, who: bs, as: more?.as }).a, in: where } }); // prettier-ignore
       },
+      // those before were painted long ago, and nobody has to be asked to sit: ancestors.js. No two of them are the same.
+      had = new Set(),
+      hung = (where, she, k, line, day) => l.push(painted({ crowned: true, she: !!she, sand: room.sand, u: hash(k % 999983, 9, 2937), had }, where, line, day)), // prettier-ignore
       sits = u(4) < 0.6,
       kin = court.folk.filter(p => p !== R && p.house === R.house && !p.you),
       mate = court.who(R.mate),
@@ -352,50 +359,34 @@ export class Artists {
       .filter(r => r.name && r.name !== R.name)
       .reverse();
     for (const [i, r] of gone.slice(0, 4).entries()) {
-      const p = court.who(r.id) ?? { id: r.id, name: r.name },
-        was = this.#robed(p, { age: p.born === undefined ? 34 + 30 * u(20 + i) : max(16, (r.from - p.born) / 96), set: { ...mode, hue: any(OLD, u(30 + i)), colour: any(OLD, u(40 + i)), crown: floor(4 * u(50 + i)), motif: 1 + floor(7 * u(60 + i)) }, tone: 0.2 + 0.5 * u(70 + i), crown: true }); // prettier-ignore
-      put(['throne', 'council', 'guests', 'study'][i], [was], k(p) + 5, r.went ? `${r.name}, who ruled here before. Nobody has taken it down` : `${r.name}, who ruled here`, { as: (i % 2 === 0) === sits ? 'standing' : 'seated', crowned: true, keen: keen(p), dyes: near([any(OLD, u(40 + i)), any(OLD, u(30 + i))]) }, r.from); // prettier-ignore
+      const p = court.who(r.id) ?? { id: r.id, name: r.name };
+      hung(['throne', 'council', 'guests', 'study'][i], p.sex ?? sexOf(p), k(p), r.went ? `${r.name}, who ruled here before. Nobody has taken it down` : `${r.name}, who ruled here`, r.from); // prettier-ignore
     }
     // of the first of the house nobody knows what they looked like, and they hang there all the same
     if (gone.length < 2) {
-      const p = { id: `first of ${R.house}`, name: `The first of ${court.house(R)?.name ?? R.name}` };
-      put(gone.length ? 'council' : 'throne', [this.#robed(p, { age: 58, set: { ...mode, hue: any(OLD, u(31)), colour: any(OLD, u(41)), crown: 3 }, tone: 0.35, crown: true })], k(p), `${p.name}. It was painted a hundred years afterwards`, { as: sits ? 'standing' : 'seated', crowned: true, keen: 'arms' }, null); // prettier-ignore
+      const name = `The first of ${court.house(R)?.name ?? R.name}`;
+      hung(gone.length ? 'council' : 'throne', floor(2 * u(31)), n, `${name}. It was painted a hundred years afterwards`, null); // prettier-ignore
     }
-    const beasts = any([['stag', 'fox'], ['horse', 'dog'], ['stag', 'rabbit'], ['wolf', 'stag'], ['bear', 'deer']], u(5)); // prettier-ignore
     for (const [i, where] of ['throne', 'chamber', 'council', 'throne'].entries())
-      l.push(this.#woven(n + 31 * i, i ? any(['stag', 'dog', 'rabbit', 'fox', 'horse', 'goat'], u(80 + i)) : beasts, where, room.sand)); // prettier-ignore
+      l.push(woven({ two: !i, sand: room.sand, u: u(80 + i) }, where));
     return l;
   }
-  // And in a rich house: themselves, once, at a table with something on it; and wool from one of the weavers of the city.
+  // And in a rich house: somebody they come from, or say they do, and wool from one of the weavers of the city.
   wealthy(kin, { home, means, sand }) {
     const n = num(home),
       u = i => hash(n, i, 2938),
       l = [],
-      p = kin.find(p => p.body && p.age > 24),
-      where = 'hall';
-    if (p && u(1) < 0.8) {
-      const mate = kin.find(o => o.key === p.partner && o.body),
-        hue = i => any(OLD, u(i)),
-        set = { rich: 0.6, thread: 3, motif: 1 + floor(7 * u(2)), metal: 0, marks: 0, hair: p.she ? 0.7 : u(3), beard: u(4), form: floor(4 * u(5)), pieces: 0, hue: hue(6), colour: hue(7), crown: 0 }, // prettier-ignore
-        sat = q => ({ ...this.#robed({ id: q.key, name: q.name, sex: +!!q.she }, { age: q.age, set, plain: true }), tone: q.body.tone, tall: q.body.tall, id: q.body.id }), // prettier-ignore
-        bs = [sat(p), ...(mate && u(8) < 0.45 ? [sat(mate)] : [])],
-        k = n + 5;
-      l.push({ o: { kind: 'state', k, bs, f: {}, day: null, line: bs.length > 1 ? `${p.name} and ${mate.name}, paid for in full` : `${p.name}. The ring is larger than it is`, room: { as: 'half', rich: 0.35 + 0.3 * means, dyes: near([hue(7), hue(6)]), keen: any(['books', 'stars', 'garden'], u(9)), sand } }, key: `court town ${floor(9 * u(10))}`, by: null, grand: { kind: 'painting', a: sort({ k, who: bs, as: 'half' }).a, in: where } }); // prettier-ignore
+      p = kin.find(p => p.name && p.age > 24),
+      she = u(2) < 0.5;
+    if (u(1) < 0.8) {
+      const [parent, grand, great] = she ? ['mother', 'grandmother', 'great-aunt'] : ['father', 'grandfather', 'great-uncle'], // prettier-ignore
+        line = p
+          ? any([`${p.name}’s ${grand}, who began with one mule`, `${p.name}’s ${great}. The ring is larger than it was`, `${p.name}’s ${parent}, paid for in full`, `Somebody ${p.name} comes from, or says so`], u(3)) // prettier-ignore
+          : any(['Whoever built this house', `Somebody’s ${grand}. The name has come off the frame`, `A ${great}, who never lived to see it finished`], u(3)); // prettier-ignore
+      l.push(painted({ crowned: false, she, sand, u: u(4) }, 'hall', line, null));
     }
-    if (u(11) < 0.35 + 0.5 * (means - 0.7)) l.push(this.#woven(n, any(['stag', 'dog', 'rabbit', 'fox', 'horse', 'goat'], u(12)), where, sand)); // prettier-ignore
+    if (u(11) < 0.35 + 0.5 * (means - 0.7)) l.push(woven({ two: false, sand, u: u(12) }, 'hall'));
     return l;
-  }
-  #woven(k, beasts, where, sand) {
-    return { o: { kind: 'woven', k, f: {}, beasts: [beasts].flat(), sand, line: 'Eleven people wove this, and two of them could not see it any more when it was done', day: null }, key: 'weavers', by: null, grand: { kind: 'tapestry', a: 0.78, in: where } }; // prettier-ignore
-  }
-  // Somebody in what they were painted in: a gown to the ground, a mantle, a chain; the crown for who has one. As crowd.js draws them.
-  #robed(p, { age, set, crown, mate, plain, tone = 0.35 }) {
-    const id = num(p.id),
-      she = p.sex ?? sexOf(p),
-      young = age < 15,
-      { fit } = outfit(id, { trade: 'leader', rank: 1, age, sex: she, set: { ...set, rich: max(plain ? 0.6 : 0.9, set.rich ?? 0), thread: max(3, set.thread ?? 0), motif: set.motif || 1 + (id % 7), marks: 0, hair: she ? 0.7 : set.hair, pieces: plain ? (id % 3 ? FINERY.chain : FINERY.ruff) : ((set.pieces ?? 0) & (FINERY.glasses | FINERY.ruff)) | (young ? 0 : FINERY.mantle | FINERY.chain) | (crown ? FINERY.crown : 0) | (mate ? FINERY.circlet : 0) } }); // prettier-ignore
-    fit[0] = (fit[0] | (young || hash(id, 1, 2939) < 0.8 ? KIT.gown : 0)) & ~(KIT.straw | KIT.cap | KIT.kerchief | KIT.coif | KIT.pouch); // prettier-ignore
-    return { id, tall: age < 17 ? 0.5 + 0.028 * age : (she ? 0.94 : 1.01) + 0.04 * (hash(id, 2, 2939) - 0.5), folk: 3, tone, hood: 0, fit, gear: -1, wear: 0, work: 0, sit: 0, age, she: !!she }; // prettier-ignore
   }
   // The same for whoever furnishes the house (indoors.js), asked every moment that somebody stands near its door: { shown, pictures as household.js wants them, sign }.
   // who: () => ({ kin, at, all }).

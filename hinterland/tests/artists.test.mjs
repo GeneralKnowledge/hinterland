@@ -122,3 +122,22 @@ test('a court has whoever rules on its wall, with those who belong to them, and 
       .some(e => /who rules here/.test(e.o.line)),
   );
 });
+
+test('those who hang in rich houses are painted already, and belong there', async () => {
+  const { existsSync, readdirSync } = await import('node:fs'),
+    { SITTERS, HANGINGS } = await import('hinterland/js/ancestors.js'),
+    at = f => new URL(`../drawings/${f}.webp`, import.meta.url);
+  for (const { file } of [...SITTERS, ...HANGINGS]) assert.ok(existsSync(at(file)), file);
+  assert.ok(readdirSync(new URL('../drawings/', import.meta.url)).length < 170);
+  const seen = new Set();
+  for (let i = 0; i < 400; i++) {
+    const sand = i % 2 === 0;
+    for (const { o, grand } of world().artists.wealthy([], { home: `h${i}`, means: 0.9, sand })) {
+      const s = [...SITTERS, ...HANGINGS].find(s => s.file === o.file);
+      assert.equal(s.sand, sand);
+      assert.ok(!s.crowned && o.line && grand.a === o.a);
+      seen.add(o.file);
+    }
+  }
+  assert.ok(seen.size > 30, String(seen.size));
+});

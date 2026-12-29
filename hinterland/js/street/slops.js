@@ -27,6 +27,9 @@ float bits=smoothstep(.62,.7,b.x*.6+a.y*.5);vec3 c=mix(vec3(.040,.032,.018),vec3
 c+=w*(1.-bits)*vH.x*(skyAt(normalize(q))*(.03+.6*pow(1.-max(dot(n,E),.02),5.))+uLightCol*s*pow(sat(dot(q,uLight)),200.));
 gl_FragColor=vec4(film(air(c,vP)),max(w*.85,far*.45)*sqrt(vH.x));}`;
 
+const wets = (stage, uFrom) =>
+  stage.mat(V, F, { uFrom }, { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); // prettier-ignore
+
 export class Slops {
   constructor(city, life) {
     Object.assign(this, { city, life });
@@ -34,6 +37,7 @@ export class Slops {
     this.flying = [];
     this.wide = new Map(); // windows that stand open now
     this.reek = 0;
+    if (city.stage?.soon) city.stage.soon(new THREE.Mesh(new THREE.BufferGeometry(), wets(city.stage, { value: new THREE.Vector3() }))); // prettier-ignore
   }
   // The upper window of the house somebody lives in, and where one stands behind it; nothing if there is none, or it is not drawn yet.
   window(p) {
@@ -271,7 +275,7 @@ export class Slops {
     g.setIndex([0, 2, 1, 0, 3, 2]);
     g.setAttribute('aAt', at);
     g.setAttribute('aHow', how);
-    const mesh = new THREE.Mesh(g, stage.mat(V, F, { uFrom: from }, { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); // prettier-ignore
+    const mesh = new THREE.Mesh(g, wets(stage, from));
     Object.assign(mesh, { frustumCulled: false, renderOrder: 7 });
     stage.scene.add(mesh);
     stage.before.push(() => from.value.set(-stage.eye.x, -stage.eye.y, -stage.eye.z));

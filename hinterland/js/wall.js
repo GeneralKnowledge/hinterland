@@ -228,8 +228,8 @@ export class Line {
     return this.stairs.map(({ part, u, long }) => {
       const p = this.parts[part],
         s = this.sides[p.side],
-        [x, z] = this.at(p.side, p.u0 + u - 0.9 + long / 2, -HALF - 0.8);
-      return { x, z, yaw: atan2(s.nx, s.nz), wide: long + 1.8, deep: 1.8 };
+        [x, z] = this.at(p.side, p.u0 + u - 1.4 + long / 2, -HALF - 0.8);
+      return { x, z, yaw: atan2(s.nx, s.nz), wide: long + 2.8, deep: 1.8 };
     });
   }
   // Pieces between the towers, measured out by hand and eye, and how high the ground lies under each of their ends.
@@ -335,8 +335,12 @@ export class Line {
   }
   // How far that place is outside the middle of the wall; less than 0 inside.
   off(x, z) {
-    const d = beside([...this.line, this.line[0]], x, z)[0];
+    const d = beside((this.round ??= [...this.line, this.line[0]]), x, z)[0];
     return inside(this.line, x, z) ? -d : d;
+  }
+  // So far from the middle one is inside it in every direction.
+  get least() {
+    return (this.inner ??= max(0, -this.off(0, 0)));
   }
   // From a place along a side to the city's own metres.
   at(side, u, v = 0) {
@@ -552,7 +556,7 @@ export function top(w, p, u, v = 0) {
 }
 // The height of the walk at x, z above the level of the city, or null if that is not on top of the wall.
 export function walk(w, x, z) {
-  if (w.line.left !== null) return null;
+  if (w.line.left !== null || hypot(x, z) < w.line.least - 6) return null;
   let best = null;
   for (const p of w.parts) {
     if (abs(x - p.x) + abs(z - p.z) > (p.u1 - p.u0) * 0.75 + 9) continue;

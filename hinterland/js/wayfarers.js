@@ -87,6 +87,9 @@ export class Wayfarers extends Part {
           you[f] = Math.max(-1, Math.min(1, (you[f] ?? 0) + by));
           if (f !== 'gang') bearing.of?.done(DEF[f], by);
         },
+        // four guards whose own ruler strikes one of them: that one gives way, and the others look on
+        answers: (o, who) =>
+          !this.trade?.yours(o.p.folk) ? undefined : o === who && o.party?.kind !== 'cart' ? { how: 'fight', end: 9, spares: true } : o === who ? { how: 'flee' } : null, // prettier-ignore
         strike: (p, hurt) => this.#struck(p, hurt),
         talk: (o, n) => this.#say(o, n),
       });
@@ -173,7 +176,7 @@ export class Wayfarers extends Part {
         (world.s.you[f] ?? 0) +
         (bearing.of?.sway(DEF[f]) ?? 0) -
         (f === 'gang' ? 0 : Math.min(1.2, (trade?.heat(f) ?? 0) * 0.3));
-    return Math.max(-1, Math.min(1, w));
+    return Math.max(trade?.yours(f) ? 0 : -1, Math.min(1, w)); // nobody attacks their own ruler
   }
   sideOf(id) {
     return this.trade.s.nodes[id]?.side;
@@ -219,9 +222,11 @@ export class Wayfarers extends Part {
     return b;
   }
   #dress(m, party) {
+    // the guards of a city have archers with them, a third of those who are sent; the same ones as long as they are out
+    const bow = m.tier > 2 && !m.boss && party.kind === 'hunters' && m.i % 3 === 2;
     return {
       armed: m.tier > 0,
-      gear: m.tier > 0 ? (m.tier > 2 && !m.boss ? GEAR.spear : GEAR.sword) : GEAR.none,
+      gear: bow ? GEAR.bow : m.tier > 0 ? (m.tier > 2 && !m.boss ? GEAR.spear : GEAR.sword) : GEAR.none,
     };
   }
   #show(add, day) {
@@ -499,6 +504,16 @@ export class Wayfarers extends Part {
       gang = !!party.gang;
     const dead = trade.hit(party, m, hurt);
     p.health = Math.max(0, m.hp / TIERS[m.tier].hp);
+    if (trade.yours(party.side)) {
+      const court = trade.court(party.side),
+        seen = party.men.filter(q => q !== m && q.hp > 0).length,
+        w = court.wronged({ name: p.name, job: 'guard', hurt: Math.min(1, hurt), dead, seen });
+      this.g.life?.now?.wronged?.(p, { ...w, dead, seen, dares: seen ? court.dares(true) : null });
+      if (dead) p.dead = this.g.date();
+      if (seen) party.foe = null;
+      else this.#engage(party); // nobody is left to go on with whatever they were doing
+      return dead;
+    }
     this.#engage(party);
     if (!gang) {
       world.wrong(party.side, dead ? -0.16 : was > 0 ? -0.06 : 0);
@@ -923,6 +938,7 @@ export class Wayfarers extends Part {
             'overthrown',
             'regent',
             'would be ruler',
+            'rose and lost',
             'gave it back',
             'everybody knows',
             'would not go',

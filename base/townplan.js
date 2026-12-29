@@ -344,13 +344,14 @@ export class TownPlan {
         const x = cx + dx,
           z = cz + dz;
         if (x < 0 || z < 0 || x >= this.n || z >= this.n) continue;
-        const j = z * this.n + x,
-          c = cost(
-            (x - this.half) * CELL,
-            (z - this.half) * CELL,
-            (cx - this.half) * CELL,
-            (cz - this.half) * CELL,
-          );
+        const j = z * this.n + x;
+        if (G[j] <= g) continue; // nothing costs less than nothing
+        const c = cost(
+          (x - this.half) * CELL,
+          (z - this.half) * CELL,
+          (cx - this.half) * CELL,
+          (cz - this.half) * CELL,
+        );
         const v = g + hypot(dx, dz) * CELL * (used && this.used[j] ? c * used : c);
         if (v < G[j]) {
           G[j] = v;
@@ -369,13 +370,28 @@ export class TownPlan {
     const w = this.#W(x, z);
     if (w < 0) c += 45;
     else if (w < 7) c += 1.6;
-    for (const p of this.places) {
-      const u = abs((x - p.x) * cos(p.yaw) - (z - p.z) * sin(p.yaw)),
-        v = abs((x - p.x) * sin(p.yaw) + (z - p.z) * cos(p.yaw));
-      if (u < p.wide / 2 + 3 && v < p.deep / 2 + 3 && p.kind !== 'market') c += 30;
-    }
-    return c;
+    return c + this.#stands(x, z);
   };
+  // What stands there already, and is gone round: 30 for each. Looked up once for each of the places.
+  #stands(x, z) {
+    const { n, half } = this,
+      t = (this.stood ??= { n: 0, on: new Float32Array(n * n) });
+    for (; t.n < this.places.length; t.n++) {
+      const p = this.places[t.n];
+      if (p.kind === 'market') continue;
+      const c = cos(p.yaw),
+        s = sin(p.yaw),
+        r = hypot(p.wide, p.deep) / 2 + 5,
+        cell = v => clamp(round(v / CELL), -half, half);
+      for (let k = cell(p.z - r); k <= cell(p.z + r); k++)
+        for (let i = cell(p.x - r); i <= cell(p.x + r); i++) {
+          const dx = i * CELL - p.x,
+            dz = k * CELL - p.z;
+          if (abs(dx * c - dz * s) < p.wide / 2 + 3 && abs(dx * s + dz * c) < p.deep / 2 + 3) t.on[(k + half) * n + i + half] += 30; // prettier-ignore
+        }
+    }
+    return t.on[(round(z / CELL) + half) * n + round(x / CELL) + half];
+  }
   #rough(x, z) {
     this.bush ??= Float32Array.from(
       { length: this.n * this.n },

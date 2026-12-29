@@ -15,7 +15,8 @@ import {
   IRON,
   windowOf,
 } from './homes.js';
-import { dens, DRUMS, yard } from './camp.js';
+import { dens, siteOf, DRUMS, yard } from './camp.js';
+import { camps, built } from './camps.js';
 import { hash } from './random.js';
 import { brewing } from './homestead.js';
 import { draw as shaped, doorway, hearthAt, DOOR } from './shaped.js';
@@ -788,6 +789,8 @@ export const WORKS = {
     wood: 0,
     room: 12,
     draw(b, k, o, h) {
+      if (o.style?.homes !== undefined) return void built(b, o.style, { ...o, site: siteOf(o) }, h);
+      if (camps[o.style]) return void camps[o.style](b, { ...o, site: siteOf(o) }, h); // a people with a way of its own (camps.js)
       const big = o.big ?? 0,
         R = 1 + 0.7 * big;
       for (let i = 0; i < 14; i++) {
@@ -838,7 +841,7 @@ export const WORKS = {
         logs(b, -4.6, -2.2, 5, 0.4);
         for (const [x, z, n] of [[4.9, -2.6, 0.5], [5.4, -2.1, 0.36], [-5.2, 3.4, 0.46]]) b.block(x, h(x, z) - 0.04, z, n, n * 0.8, n, { mat: STRAW, yaw: x, tx: 0.7, tz: 0.7, solid: false }); // prettier-ignore
       }
-      for (const [i, [x, z, a]] of dens(o.many ?? 6).entries()) {
+      for (const [i, [x, z, a]] of dens(o.many ?? 6, siteOf(o)).entries()) {
         const c = Math.cos(a),
           s = Math.sin(a),
           at = (u, v, w) => [x + u * c + w * s, h(x, z) + v, z - u * s + w * c]; // w: away from the fire

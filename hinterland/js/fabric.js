@@ -307,6 +307,17 @@ export class Fabric {
       if (t.how !== 'landing' || !at[t.on]?.up) return;
       if (!at[fill.tops[t.from].on]?.up) at[t.on].up = 0;
     });
+    // whoever has a stair up their front wall has the door beside its foot, or under where it arrives
+    fill.tops.forEach((t, i) => {
+      const h = at[t.on];
+      if (t.how !== 'stair' || h?.up !== i + 1 || !this.#bars(t)) return;
+      const { door } = h,
+        { long: L } = this.#front(h.out, h.fx, h.fz),
+        l = [];
+      for (let u = 0.65; u <= L - 0.65; u += 0.15) l.push(short(u / L));
+      l.sort((a, b) => abs(a - door) - abs(b - door));
+      if (l.every(u => ((h.door = u), this.#bars(t)))) h.door = door;
+    });
     this.most = this.dwellings();
     s.most = this.most;
     this.log.length = 0;
@@ -1176,9 +1187,22 @@ export class Fabric {
     const { tops } = this.site.fill,
       t = h.up && h.state === 'stands' ? tops[h.up - 1] : null;
     if (!t) return null;
-    if (t.how !== 'landing') return { ...t, of: h };
-    const s = this.s.houses.find(q => q.up === t.from + 1 && q.state === 'stands');
-    return s ? { ...tops[t.from], how: 'landing', of: s } : { how: 'hole', x: h.mid[0], z: h.mid[1], of: h };
+    if (t.how === 'hole' || (t.how === 'stair' && !this.#bars(t))) return { ...t, of: h };
+    const s = t.how === 'landing' && this.s.houses.find(q => q.up === t.from + 1 && q.state === 'stands');
+    return s && !this.#bars(tops[t.from])
+      ? { ...tops[t.from], how: 'landing', of: s }
+      : { how: 'hole', x: h.mid[0], z: h.mid[1], of: h };
+  }
+  // Whether that stair would stand before somebody's door: then nobody puts it there, and they go up from inside. Under its upper end one walks through.
+  #bars(t) {
+    const low = 0.62 * (t.long - 0.9),
+      m = { x: t.x + (sin(t.yaw) * low) / 2, z: t.z + (cos(t.yaw) * low) / 2 },
+      o = turned({ ...m, yaw: t.yaw, wide: t.wide, deep: low });
+    return this.s.houses.some(h => {
+      if (h.state !== 'stands' || hypot(h.mid[0] - m.x, h.mid[1] - m.z) > 16) return false;
+      const { x, z, yaw } = this.door(h);
+      return !apart(o, turned({ x: x - h.fx * 0.3, z: z - h.fz * 0.3, yaw, wide: 0.9, deep: 0.8 }));
+    });
   }
   doors() {
     return this.s.houses

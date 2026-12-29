@@ -3,6 +3,7 @@
 import { PART, JOINT, OFF } from './moves.js';
 import { USES, LED, Worker, add, spot, turned, nearest, unit, arm, second } from './uses.js';
 import { THINGS } from './held.js';
+import { hold } from './archery.js';
 
 const UPPER = [10, 9, 5, 6, 7, 8, 11, 12],
   HEAD = [9],
@@ -53,6 +54,7 @@ export function led({ grips: [h], level }, hand, at) {
 // What somebody does with their hands now: { use } by name, { led: a thing in a recorded movement }, { down: a thing that stands beside them }, or null.
 // clip: the movement they are in; use: what habit() chose.
 export function holding(p, v, clip, use) {
+  if (p.gear === 7 && !p.down && !(p.sit > 0.5)) return BOW;
   if (p.down || p.fray || p.holds) return null;
   if (p.hauls) return { use: 'pull' };
   if (use && (v < 0.25 || USES[use].walks)) return { use };
@@ -61,6 +63,7 @@ export function holding(p, v, clip, use) {
   return null;
 }
 
+const BOW = { bow: true };
 // Bends and turns a body as far as `w` found it has to, and keeps its eyes on the work.
 export function lean(M, a, w, k = 1) {
   const l = w.lean * k;
@@ -87,8 +90,8 @@ export class AtWork {
   // far: how far off they are. Somebody who stands and works is only worked out every second or third time from there; in between they stay as they were.
   pose(M, a, dt, how, p, k, far = 0) {
     const { w } = this,
-      name = how && (how.use ?? how.led ?? how.down),
-      every = far < 18 || !how || USES[how.use]?.walks ? 1 : far < 35 ? 2 : 3;
+      name = how && (how.use ?? how.led ?? how.down ?? 'bow'),
+      every = far < 18 || !how || p.bow?.up > 0 || USES[how.use]?.walks ? 1 : far < 35 ? 2 : 3;
     this.owed = (this.owed ?? 0) + dt;
     if (
       every > 1 &&
@@ -122,6 +125,10 @@ export class AtWork {
     this.since += dt;
     // from doing nothing to having it in hand
     const ease = min(1, this.since / 0.35);
+    if (how.bow) {
+      Object.assign(this, hold(M, a, p.bow, (this.bow ??= {}), { BODY, shoulder, chest, rot, arm: (...l) => this.arm(...l) })); // prettier-ignore
+      return;
+    }
     if (how.down) {
       const T = turned([0, 1, 0], [1, 0, 0.3]);
       T.at = [0.42, 0.42, -0.3];

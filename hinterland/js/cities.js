@@ -6,7 +6,7 @@ import { TownPlan, along, beside, long } from 'base/townplan.js';
 import { TownFill, HALF } from 'base/townfill.js';
 import { linesOf } from './wall.js';
 
-const { min, max, hypot, floor, round, abs } = Math,
+const { min, max, hypot, floor, round, abs, sin, cos } = Math,
   STEP = 3, // metres between two heights
   EDGE = 348, // as far as the plan has a say in how the ground lies
   SEED = 7,
@@ -224,7 +224,12 @@ export class Site {
     return (this.far ??= max(...this.plan.line.map(p => hypot(...p))));
   }
   get fill() {
-    return (this.filled ??= new TownFill(this.plan));
+    if (!this.filled) {
+      const f = (this.filled = new TownFill(this.plan)),
+        steps = linesOf(this).at(-1).keeps(); // of the city wall: nobody puts a shed or a hen run on them
+      f.gaps = f.gaps.filter(g => !steps.some(k => laps(g, k, 0.4)));
+    }
+    return this.filled;
   }
   get net() {
     return (this.knots ??= new Net(this));
@@ -526,6 +531,20 @@ export class Net {
       return [p.x - (dz / d) * w, p.z + (dx / d) * w];
     });
   }
+}
+// Whether two rectangles { x, z, yaw, wide, deep } come closer to each other than that.
+function laps(a, b, by = 0) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z;
+  return [a, b].every(o =>
+    [
+      [cos(o.yaw), -sin(o.yaw)],
+      [sin(o.yaw), cos(o.yaw)],
+    ].every(([x, z]) => {
+      const half = ({ yaw, wide, deep }) => (wide * abs(cos(yaw) * x - sin(yaw) * z) + deep * abs(sin(yaw) * x + cos(yaw) * z)) / 2; // prettier-ignore
+      return abs(dx * x + dz * z) < half(a) + half(b) + by;
+    }),
+  );
 }
 export function within(l, x, z, by = 0) {
   let k = false;

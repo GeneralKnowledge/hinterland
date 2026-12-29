@@ -325,6 +325,12 @@ export function country(g) {
     set onWind(f) {
       for (const p of peopled) p.people.onWind = f;
     },
+    set onLoose(f) {
+      for (const p of peopled) p.people.onLoose = f;
+    },
+    set sees(f) {
+      for (const p of peopled) p.people.sees = f;
+    },
     set guarded(f) {
       for (const p of peopled) p.people.guarded = f;
     },

@@ -13,6 +13,7 @@ export class Spare {
     this.left = Infinity;
     this.waited = new Map();
     this.end = null; // somebody is at work, until then
+    this.thrifty = false; // whether people far off may move their limbs in every second or third picture only (crowd.js, people.js)
   }
   begin(ms = Infinity) {
     this.left = ms;

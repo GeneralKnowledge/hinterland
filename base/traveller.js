@@ -1259,7 +1259,10 @@ export class Traveller {
         gx = t[0] * g,
         gy = t[1] * g,
         gz = t[2] * g,
-        off = clear && i / (m - 1) > 0.15;
+        off = clear && i / (m - 1) > 0.15,
+        // written straight into the buffers: this is done for a thousand points in every picture, and a phone feels each call
+        { P, N, home, building } = this,
+        [hx, hy, hz] = [home.x, home.y, home.z];
       for (let s = 0; s <= seg; s++) {
         const cs = turn[s * 2],
           sn = turn[s * 2 + 1],
@@ -1271,8 +1274,13 @@ export class Traveller {
           y = cy + by * p + ay * q,
           z = cz + bz * p + az * q;
         if (off)
-          for (const [f, v, one, r] of clear) {
-            const px = x - f[0],
+          for (let j = 0; j < clear.length; j++) {
+            const e = clear[j],
+              f = e[0],
+              v = e[1],
+              one = e[2],
+              r = e[3],
+              px = x - f[0],
               py = y - f[1],
               pz = z - f[2],
               h = Math.max(0, Math.min(1, (px * v[0] + py * v[1] + pz * v[2]) * one)),
@@ -1287,18 +1295,22 @@ export class Traveller {
               z += dz * e;
             }
           }
-        this.#v(
-          x,
-          y,
-          z,
-          bx * k + ax * l + gx,
-          by * k + ay * l + gy,
-          bz * k + az * l + gz,
-          ((s / seg) * 6.28 * (rx + rz)) / 2,
-          along,
-          mat,
-          0.2 + mat * 0.13,
-        );
+        const nx = bx * k + ax * l + gx,
+          ny = by * k + ay * l + gy,
+          nz = bz * k + az * l + gz,
+          at = this.n * 3;
+        if (building) {
+          this.#v(x, y, z, nx, ny, nz, ((s / seg) * 6.28 * (rx + rz)) / 2, along, mat, 0.2 + mat * 0.13);
+          continue;
+        }
+        const u = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+        P[at] = x - hx;
+        P[at + 1] = y - hy;
+        P[at + 2] = z - hz;
+        N[at] = nx * u;
+        N[at + 1] = ny * u;
+        N[at + 2] = nz * u;
+        this.n++;
       }
     }
     if (this.building)

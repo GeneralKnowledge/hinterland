@@ -3,6 +3,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { signed } from './probe.js';
 import { Surely, verdict } from './surely.js';
+import { spare } from './spare.js';
 import { Clip, LEVELS, WALK, S0 } from './ground.js';
 import { Sky, makeStars } from './sky.js';
 import { paintSurfaces } from './surfaces.js';
@@ -69,6 +70,29 @@ function noiseTexture() {
 }
 const v4 = () => [new THREE.Vector4(), new THREE.Vector4()];
 
+// Before each picture three.js works out where everything on the stage is, also what is hidden, and in a world most things are. Here only what is shown is asked;
+// what was hidden meanwhile is told to look again when its turn comes.
+const { updateMatrixWorld: all } = THREE.Object3D.prototype;
+function placed(o, force) {
+  if (o.matrixAutoUpdate) o.updateMatrix();
+  if (o.matrixWorldNeedsUpdate || force) {
+    if (o.matrixWorldAutoUpdate) {
+      if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix);
+      else o.matrixWorld.copy(o.matrix);
+    }
+    o.matrixWorldNeedsUpdate = false;
+    force = true;
+  }
+  for (const c of o.children)
+    if (!c.visible) c.matrixWorldNeedsUpdate = true;
+    else if (c.updateMatrixWorld === all) placed(c, force);
+    else c.updateMatrixWorld(force);
+}
+function onlyShown(scene) {
+  scene.updateMatrixWorld = force => placed(scene, force);
+  return scene;
+}
+
 export class Stage extends Frame {
   // sample(x, z, T): ground height; out: where it leaves rock and hue. T is time in days.
   // land: another { v, f } to draw the ground with, or { v, steps: [[{ f, over }, …], …] }: the parts it is drawn in, `over` one laid over those before it by its
@@ -121,13 +145,13 @@ export class Stage extends Frame {
     r.debug.checkShaderErrors = window.BASE_TEST === true; // asking makes the browser wait for each program in turn
     this.cam = new THREE.PerspectiveCamera(62, 1, 0.22, 26000);
     this.cam.rotation.order = 'YXZ';
-    this.scene = new THREE.Scene();
+    this.scene = onlyShown(new THREE.Scene());
     this.solid = new THREE.Group();
     this.scene.add(this.solid); // everything in solid casts shadows
     this.sample = sample;
     this.clip = new Clip(sample, out);
     this.sky = new Sky(haze);
-    this.shade = new THREE.Scene();
+    this.shade = onlyShown(new THREE.Scene());
     for (const o of [this.scene, this.solid, this.shade]) signed(o);
     this.shadeFor = null;
     this.eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
@@ -669,7 +693,7 @@ export class Stage extends Frame {
       if (!(
         force ||
         this.fresh ||
-        i === 0 ||
+        (i === 0 && (!spare.thrifty || this.frame % 2 === 0 || moved > 0.05)) ||
         moved > 0.2 ||
         (this.frame % 7 === i && (c.dirty || moved > 0.13 || turned > (i === 1 ? 0.0022 : 0.006)))
       ))

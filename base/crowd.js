@@ -19,6 +19,7 @@ import { BODY, shoulder, rot } from './atwork.js';
 import { Pictures, SIDES, ACROSS } from './pictures.js';
 import { WIDE, apart, bends, body, hangs, write as bloods } from './gore.js';
 import { together } from './handed.js';
+import { spare } from './spare.js';
 const CLOTH = 0,
   HOSE = 1,
   SKIN = 2,
@@ -883,6 +884,8 @@ const NONE = [0, 0, 0, 0, 0, 0, 0, 0], // nobody in particular's clothes
   SITS = 2 ** 18; // with the first number of `fit`, above what clothes.js has in it: how far they have sat down, in 7 steps
 const FEW = 10, // how many have fingers at once
   NEAR = 10, // metres: beyond that a finger is thinner than a dot or two
+  HALF = 18, // metres: from here on limbs move in every second picture while the game is thrifty (spare.js), and from there on in every third
+  THIRD = 36,
   OFF = 22, // from here on nobody can count the corners of a sleeve
   DIM = 46, // from here on a tenth of the points will do, and a hat is a colour
   APART = 18, // how many pieces of those a blade has opened can be drawn at once, two or three for each of them
@@ -1240,15 +1243,34 @@ export class Crowd {
         }
         if (begins?.clip && this.moves.has(begins.clip))
           Object.assign(k.mover, { now: begins.clip, t: begins.t, was: null, fade: 1, busy: 0 });
-        k.mover.show(
-          this.moves,
-          p,
-          k.go * 1.35 * tall,
-          dt,
-          this.stage.U.uTime.value,
-          this.pose,
-          n * PARTS * 8,
-        );
+        // Far off nobody sees whether limbs move in every picture or in every second or third; where somebody is and which way they go is always new.
+        const o = n * PARTS * 8,
+          off = Math.hypot(k.x - eye.x, k.z - eye.z),
+          waits =
+            spare.thrifty && off > HALF && !p.fray && !p.down && !p.gore && !p.piece
+              ? off > THIRD
+                ? 2
+                : 1
+              : 0;
+        if (waits && !begins && k.kept && (k.owes ?? 0) < 0.12 && k.waited < waits) {
+          k.waited++;
+          k.owes += dt;
+          this.pose.set(k.kept, o);
+        } else {
+          k.mover.show(
+            this.moves,
+            p,
+            k.go * 1.35 * tall,
+            dt + (k.owes ?? 0),
+            this.stage.U.uTime.value,
+            this.pose,
+            o,
+          );
+          if (waits) (k.kept ??= new Float32Array(PARTS * 8)).set(this.pose.subarray(o, o + PARTS * 8));
+          else k.kept = null;
+          k.waited = k.owes ? 0 : k.waited === undefined ? p.id % (waits + 1) : 0; // not all of them in the same picture
+          k.owes = 0;
+        }
         if (p.gore)
           (hangs(this.pose, n * PARTS * 8, p.gore.open), bends(this.pose, n * PARTS * 8, p.gore.broken));
         if (this.bleeds(n, p.gore)) bloody = true;

@@ -8,6 +8,7 @@ import { MENAGERIE } from './menagerie.js';
 import { skinning, bentShade, COUNT, AT } from './rig.js';
 import { Gait } from './fourlegs.js';
 import { handed } from './handed.js';
+import { spare } from './spare.js';
 
 const SKINS = new WeakMap(); // each is made once, whoever draws it
 const DYE = 10,
@@ -2321,13 +2322,14 @@ export class Bodies {
   }
   #build() {
     let job = this.asked[0];
-    const end = performance.now() + (job ? 5 : 1.5);
+    const asked = !!job;
     this.asked.length = 0;
     // nothing is asked for: what may be, the plain ones first
     if (!job && this.drawn > 200 && this.stage.shade)
       for (const coarse of [true, false])
         for (const k in this.bent) for (const f of this.bent[k].forms) if (!job && !f[coarse ? 'far' : 'fine'] && !SKINS.get(f.rig)?.[coarse ? 'far' : 'fine']) job = (f.jobs ??= {})[coarse ? 'far' : 'fine'] ??= { k, f, what: coarse ? 'far' : 'fine', coarse, work: skinning(f.rig, { coarse }) }; // prettier-ignore
-    if (job) while (performance.now() < end && !this.#step(job)); // prettier-ignore
+    // what somebody looks at comes first; the rest in the spare time of a frame
+    if (job) asked ? spare.takes(() => spare.work('shapes', 5, () => this.#step(job))) : this.stage.size.ms < 20 && spare.work('shapes ahead', 0.7, () => this.#step(job)); // prettier-ignore
   }
   #skin(g, n, coarse) {
     const put = (g, mat, into) => {

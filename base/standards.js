@@ -1,7 +1,7 @@
 // What an army carries so that everybody knows whose it is: cloths on poles, with a device on them and something of gilt on top, and, after a victory, a post
 // hung with what was taken from those who lost. Two draw calls for all of them; the cloth moves in the shader.
-//   const s = new Standards(stage)
-//   s.show([{ x, y, z, yaw, kind: 0 a cloth on a cross bar | 1 a long flag from the side of the pole | 2 captured arms, dye, band: [r, g, b], device: 0..3, id }])
+//   const s = new Standards(stage, most)     most: how many there can be, 40 if not said
+//   s.show([{ x, y, z, yaw, kind: 0 a cloth on a cross bar | 1 a long flag from the side of the pole | 2 captured arms | 3 boards that somebody has painted and nailed to a pole, dye, band: [r, g, b], device: 0..3, id }])
 //                       every frame: where whoever carries it stands, and which way they look
 // The hands are found by `act: 'bears'` (drill.js), which has the pole where CARRY says.
 import * as THREE from './vendor/three.module.min.js';
@@ -27,15 +27,16 @@ gl_FragColor=vec4(film(air(lit(vC,n,vP,0.)+g*vC*uLightCol*pow(max(dot(reflect(-u
   ],
   CLOTH = [
     `uniform float uTime,uGust;attribute vec3 aDye,aBand;varying vec3 vP,vN,vC,vB;varying vec2 vQ;varying float vD,vK;${PLACE}
-void main(){vec2 q=position.xy;float side=step(.5,aLook.x)*step(aLook.x,1.5),t=uTime*(2.1+.8*uGust)+aLook.w*40.;vec3 p,n;
+void main(){vec2 q=position.xy;float side=step(.5,aLook.x)*step(aLook.x,1.5),flat_=step(2.5,aLook.x),t=uTime*(2.1+.8*uGust)+aLook.w*40.;vec3 p,n;
 if(side<.5){float d=q.y*${LONG},b=sin(t-d*3.)+.5*sin(t*1.7-d*4.+q.x*5.);
 p=vec3(q.x*${WIDE},${TOP[0]}-d*.985,-${CARRY[2].toFixed(2)}-.05+d*(.07+.05*b*(.6+uGust))+.03*sin(q.x*9.+t*.7)*q.y);
 n=normalize(vec3(-.27*cos(q.x*9.+t*.7)*q.y,.12*cos(t-d*3.),-1.));}
 else{float l=(q.x+.5)*1.7,h=.62*(1.-.45*(q.x+.5)),b=sin(t*1.5-l*4.2)+.4*sin(t*2.3-l*7.+q.y*2.);
 p=vec3(0.,${TOP[1]}-.05-q.y*h-l*l*.13,-${CARRY[2].toFixed(2)}+.02+l*.93);p.x+=b*l*(.09+.07*uGust);
 n=normalize(vec3(1.,.1*b,-.45*cos(t*1.5-l*4.2)*min(1.,l*2.)));}
-p.x+=${CARRY[0].toFixed(2)};if(aLook.x>1.5)p=vec3(0.);
-vQ=q;vC=aDye;vB=aBand;vD=aLook.y;vK=side;vN=turned(n);vP=turned(lean(p))+aAt.xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+if(flat_>.5){p=vec3(q.x*.62,2.62-q.y*.5+.03*sin(aLook.w*50.)*q.x,-${CARRY[2].toFixed(2)}-.035);n=vec3(0.,0.,-1.);}
+p.x+=${CARRY[0].toFixed(2)};if(aLook.x>1.5&&flat_<.5)p=vec3(0.);
+vQ=q;vC=aDye;vB=aBand;vD=aLook.y;vK=side+2.*flat_;vN=turned(n);vP=turned(lean(p))+aAt.xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
     `${FRAG}varying vec3 vP,vN,vC,vB;varying vec2 vQ;varying float vD,vK;${LIGHT}
 float ring(vec2 p,float r,float w){return smoothstep(w+.012,w,abs(length(p)-r));}
 float device(vec2 p){float a=0.;
@@ -44,7 +45,9 @@ else if(vD<1.5){float t=atan(p.y,p.x);a=max(smoothstep(.15,.135,length(p)),smoot
 else if(vD<2.5){vec2 q=vec2(abs(p.x),p.y);a=smoothstep(.05,.035,abs(q.y+q.x*.9-.12))+smoothstep(.05,.035,abs(q.y+q.x*.9+.12));a*=step(q.x,.3);}
 else{vec2 q=abs(p);a=max(smoothstep(.055,.04,q.x)*step(q.y,.34),smoothstep(.055,.04,abs(p.y-.1))*step(q.x,.24));}
 return clamp(a,0.,1.);}
-void main(){vec2 q=vQ;if(vK<.5){float e=q.y-1.+.16*(1.-abs(fract(q.x*3.+.5)*2.-1.));if(e>0.)discard;}
+void main(){vec2 q=vQ;if(vK>1.5){float e=fract(q.y*3.);vec3 k=mix(vC,vB,device(vec2(q.x*.92,.5-q.y)*1.5))*(.86+.1*sin(q.x*31.+floor(q.y*3.)*4.)+.06*sin(q.x*97.))*(.45+.55*smoothstep(0.,.05,min(e,1.-e)));
+gl_FragColor=vec4(film(air(lit(k,normalize(vN),vP,0.),vP)),1.);return;}
+if(vK<.5){float e=q.y-1.+.16*(1.-abs(fract(q.x*3.+.5)*2.-1.));if(e>0.)discard;}
 else if(q.x>.5-.34*(1.-abs(q.y*2.-1.)))discard;
 float edge=vK<.5?max(step(.42,abs(q.x)),max(step(q.y,.05),step(.77,q.y)*step(q.y,.82))):step(.4,abs(q.y-.5));
 vec2 d=vK<.5?vec2(q.x*.8,.43-q.y)*1.12:vec2(.5-q.y,q.x+.25)*1.1;
@@ -90,6 +93,8 @@ function solid() {
   ring.translate(x, 3.2, -z);
   add(ring, GILT, 0);
   ball([x, 3.2, -z], 0.04, GILT, 0);
+  // boards on a pole cut off lower down are two battens behind them
+  for (const s of [-1, 1]) rod([x + s * 0.2, 2.1, -z - 0.012], [x + s * 0.2, 2.64, -z - 0.012], 0.014, POLE, 3);
   // the flag has a point
   rod([x, 3.05, -z], [x, 3.34, -z], 0.03, GILT, 1, 0.002);
   // captured arms: a helmet on top, a shirt of plates on a cross piece, two shields, and spears tied across
@@ -120,10 +125,11 @@ function solid() {
 }
 const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
 export class Standards {
-  constructor(stage) {
+  constructor(stage, most = MOST) {
     this.stage = stage;
+    this.most = most;
     this.list = [];
-    const many = n => new THREE.InstancedBufferAttribute(new Float32Array(MOST * n), n).setUsage(THREE.DynamicDrawUsage), // prettier-ignore
+    const many = n => new THREE.InstancedBufferAttribute(new Float32Array(most * n), n).setUsage(THREE.DynamicDrawUsage), // prettier-ignore
       a = (this.a = { aAt: many(4), aLook: many(4), aDye: many(3), aBand: many(3) }),
       make = ([v, f], g, own, side) => {
         for (const k of own) g.setAttribute(k, a[k]);
@@ -156,7 +162,7 @@ export class Standards {
   #put() {
     const { eye } = this.stage,
       { aAt, aLook, aDye, aBand } = this.a,
-      l = this.list.filter(o => hypot(o.x - eye.x, o.z - eye.z) < 260).slice(0, MOST);
+      l = this.list.filter(o => hypot(o.x - eye.x, o.z - eye.z) < 260).slice(0, this.most);
     l.forEach((o, i) => {
       const k = o.tall ?? 1;
       aAt.setXYZW(i, o.x - eye.x, o.y - eye.y + (k - 1), o.z - eye.z, o.yaw);

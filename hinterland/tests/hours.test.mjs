@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 // city.js knows pages too, which nobody opens here
 globalThis.document ??= { getElementById: () => ({}) };
+globalThis.matchMedia ??= () => ({ matches: false }); // nor asks whether there is a mouse
 await import('hinterland/js/map.js');
 const { cities } = await import('hinterland/js/cities.js'),
   { Fabric } = await import('hinterland/js/fabric.js'),

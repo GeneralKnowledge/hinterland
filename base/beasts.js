@@ -9,7 +9,7 @@ import { fresh, run, best, tired } from './breath.js';
 import { relay } from './chase.js';
 import { crosses, NET } from './drive.js';
 import { hunt } from './pack.js';
-import { habit, bout, busy, drop, post } from './atease.js';
+import { habit, begin, bout, busy, drop, post, CLOSE } from './atease.js';
 
 export const COATS = {
     deer: [
@@ -256,8 +256,20 @@ export class Beasts {
         to = b.yaw,
         low = 1,
         lie = 0;
-      if (b.hid) {
+      if (b.hid && b.fed && h.mood === 'graze' && !b.fear) {
+        // she has come to it: it gets up, drinks, and lies down again where it was
+        const m = b.mum;
+        how = habit(b, dt, { way: 'deer', mood: 'young', mates: up, mum: m, tall: 0.98, walk: K.walk, home: { x: b.hid.x, z: b.hid.z, r: 3 } }); // prettier-ignore
+        ({ v, yaw: to, low, lie } = how);
+        if (b.doing !== 'seek' && b.doing !== 'suckle' && ((b.fed += dt) > 6 || m.doing !== 'nurse')) {
+          to = Math.atan2(b.x - b.hid.x, b.z - b.hid.z);
+          v = Math.hypot(b.x - b.hid.x, b.z - b.hid.z) > 0.6 ? K.walk : 0;
+          low = 0.1;
+          if (!v || m.fall) b.fed = m.calls = null;
+        }
+      } else if (b.hid) {
         // a very young one stays where it was left, flat on the ground, until somebody nearly treads on it
+        b.fed = null;
         lie = 1;
         low = 0.9;
         if (threats.some(t => Math.hypot(t.x - b.x, t.z - b.z) < 2.6)) b.hid = null;
@@ -314,11 +326,15 @@ export class Beasts {
             mates: up,
             trunk: b.head ? post(b, dt, land.trunks) : null,
             walk: K.walk,
+            mum: b.mum && !b.mum.fall && (land.season?.() ?? 1) < 3 ? b.mum : null, // until the first winter
+            tall: 0.98,
             home: { x: c.x, z: c.z, r: b.mum ? 4 : b === lead ? 12 : 11 },
           });
           ({ v, yaw: to, low, lie } = how);
+          const call = b.role !== 'stag' && !b.mum && this.#visits(b, list, dt);
+          if (call) [v, to, low, lie] = call;
           // not into one another
-          if (n.near < 1.3 && !how.lie && b.doing !== 'nuzzle' && b.doing !== 'play')
+          if (n.near < 1.3 && !how.lie && !CLOSE.has(b.doing))
             [v, to] = [Math.max(v, 0.5), Math.atan2(-n.x, -n.z)];
         }
         if (b.role === 'stag' && (this.land.season?.() ?? 1) === 2) {
@@ -350,6 +366,26 @@ export class Beasts {
       if (wary && !b.hid) this.trail?.step(b.id, b, this.time, { tired: tired(b.breath), hurt: b.hurt ?? 0, ground: land.ground?.(b.x, b.z) ?? 0 }); // prettier-ignore
     }
     if (parts) this.#part(h, parts);
+  }
+  // A hind goes to the calf she has left lying in the fern, when her udder is full, and not by day only: it is a few minutes here, some hours in life.
+  #visits(b, list, dt) {
+    if (b.calls === undefined || b.calls === null) {
+      if ((b.full = (b.full ?? 15 + 120 * Math.random()) - dt) > 0) return null;
+      b.full = 140 + 160 * Math.random();
+      b.calls = list.find(c => c.hid && c.mum === b && !c.fall) ?? null;
+      if (!b.calls) return null;
+    }
+    const c = b.calls,
+      d = Math.hypot(c.x - b.x, c.z - b.z);
+    if (!c.hid || c.fall) return (b.calls = null);
+    if (b.doing === 'nurse') return null;
+    if (c.fed) return [0, b.yaw, 0.3, 0]; // she waits for it
+    if (d > 1.7) return [PACE.deer.walk * Math.min(1.5, 0.6 + d / 8), Math.atan2(b.x - c.x, b.z - c.z), 0.25, 0];
+    // there: it gets up
+    begin(b, 'look', { long: 14 });
+    c.fed = 0.01;
+    c.empty = 0;
+    return [0, b.yaw, 0.5, 0];
   }
   // At first light and at dusk they go down to the water one behind the other, stand side by side along it, and every now and then a head comes up.
   #thirst(h, dt, up, part) {

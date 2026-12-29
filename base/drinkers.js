@@ -9,7 +9,7 @@
 //   every frame d.update(dt, who, speed, hour), hour 0..1 from sunrise.
 import { within } from './paces.js';
 import { Bodies } from './bodies.js';
-import { habit, busy, drop } from './atease.js';
+import { habit, busy, drop, CLOSE } from './atease.js';
 import { hash, smooth } from './random.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
@@ -170,12 +170,15 @@ export class Drinkers {
             way: 'gazelle',
             mood: b.size < 0.7 && zone.mood === 'graze' ? 'young' : zone.mood,
             mates: h.list,
+            mum: b.size < 0.7 ? h.list[b.i - 1] : null, // the one it was born after
+            tall: 0.66,
+            stoop: 0.55,
             walk: 0.8,
             home: zone,
           });
           ({ v, yaw: to, low, lie } = how);
           const o = h.list.find(o => o !== b && Math.hypot(o.x - b.x, o.z - b.z) < 1);
-          if (o && !lie && b.doing !== 'nuzzle' && b.doing !== 'play')
+          if (o && !lie && !CLOSE.has(b.doing))
             [v, to] = [Math.max(v, 0.5), Math.atan2(o.x - b.x, o.z - b.z)];
         } else {
           b.home = false;

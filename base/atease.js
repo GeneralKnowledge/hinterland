@@ -36,6 +36,9 @@ export const TAKES = {
   roll: [3, 7],
   nuzzle: [2.5, 7],
   play: [3, 8],
+  seek: [8, 16], // to its mother's side
+  suckle: [14, 38],
+  nurse: [16, 45], // she stands still for it
   sit: [6, 25],
   root: [6, 24],
   peck: [3, 13],
@@ -110,12 +113,16 @@ export const WAYS = {
   wolf: {
     graze: { stand: 3, sniff: 5, walk: 4, look: 4, listen: 3, sit: 2.5, scratch: 1.2, shake: 0.8, stretch: 0.8, yawn: 0.9, nuzzle: 1.5, play: 0.8 },
     rest: { doze: 7, sleep: 5, look: 1.5, lick: 1.4, listen: 1, yawn: 0.5 },
+    young: { play: 8, sniff: 2.5, look: 1.5, nuzzle: 2.5, roll: 1.2, sit: 1.5, scratch: 0.8, walk: 1.5, shake: 0.5 },
   },
 }; // prettier-ignore
 const LIES = new Set(['chew', 'doze', 'sleep', 'roll', 'dust']), // on the ground
   EATS = new Set(['graze', 'browse', 'root', 'peck']),
+  FAMILY = new Set(['seek', 'suckle', 'nurse']), // a young one and its mother
   CALM = 8; // so near somebody's lifted head is catching
 
+// What brings two of them so close that nobody has to step aside.
+export const CLOSE = new Set([...FAMILY, 'nuzzle', 'play']);
 const pick = w => {
   let sum = 0;
   for (const k in w) sum += w[k];
@@ -158,9 +165,21 @@ export function begin(b, k, o = {}) {
   if (k === 'rub') b.pal = o.trunk;
   if (k === 'nuzzle' || k === 'play') b.pal = o.mates.filter(m => m !== b && !m.fall && !m.in).sort((p, q) => hypot(p.x - b.x, p.z - b.z) - hypot(q.x - b.x, q.z - b.z))[0]; // prettier-ignore
 }
+// Where a young one stands to drink: at her flank, with its head to her tail, so that its muzzle comes under her. tall: how high a grown one is at the shoulder.
+export function flank(b, m, tall, side = b.side) {
+  const T = tall * (m.size ?? 1),
+    t = tall * (b.size ?? 1),
+    along = -0.16 * T + 0.62 * t, // from her middle: her teats are far back, and its own neck is in front of it
+    out = 0.2 * T + 0.29 * t;
+  return {
+    x: m.x - sin(m.yaw) * along + cos(m.yaw) * out * side,
+    z: m.z - cos(m.yaw) * along - sin(m.yaw) * out * side,
+    yaw: m.yaw + 3.1416 - 0.42 * side, // turned in a little
+  };
+}
 const OUT = { v: 0, yaw: 0, low: 0, lie: 0, look: 0, tip: 0, bank: 0, hop: 0 };
 // o: { way: of WAYS, mood: 'graze', 'rest', 'browse' or 'young'; mates: the others; trunk: { x, z } of a tree close by, or null; walk: how fast it goes, m/s;
-//   home: { x, z, r }, which it turns back to when it strays; calm: 0..1, how safe it feels: less, and it looks up more }
+//   mum: its mother, as long as it gets milk, and tall: how high a grown one is (flank), stoop: lower with the head, for long necks; home: { x, z, r }, which it turns back to when it strays; calm: 0..1, how safe it feels: less, and it looks up more }
 export function habit(b, dt, o) {
   const W = WAYS[o.way],
     w = W[o.mood] ?? W.graze,
@@ -174,8 +193,20 @@ export function habit(b, dt, o) {
       b.did = 1e9;
     }
   }
-  if (!b.doing || (b.did += dt) > b.long || (w[b.doing] === undefined && b.did > 3 && b.doing !== 'stretch'))
+  if (!b.doing || (b.did += dt) > b.long || (w[b.doing] === undefined && b.did > 3 && b.doing !== 'stretch' && !FAMILY.has(b.doing)))
     next(b, W[b.mood_] ?? w, o);
+  // It is hungry every few minutes (every few hours in life), and goes when she is on her feet and has nothing better to do.
+  if (o.mum && !FAMILY.has(b.doing) && (b.empty = (b.empty ?? R(5, 150)) - dt) < 0) {
+    const m = o.mum;
+    if (hypot(m.x - b.x, m.z - b.z) > 25 || (m.lie ?? 0) > 0.2 || (m.v ?? 0) > 1.5 || m.fall || !m.doing || FAMILY.has(m.doing)) b.empty = 4; // prettier-ignore
+    else {
+      begin(b, 'seek', o);
+      const p = flank(b, m, o.tall ?? 1, 1),
+        q = flank(b, m, o.tall ?? 1, -1);
+      b.side = hypot(p.x - b.x, p.z - b.z) < hypot(q.x - b.x, q.z - b.z) ? 1 : -1;
+      b.empty = R(110, 260);
+    }
+  }
   const t = b.did,
     k = b.doing,
     s = b.seed ?? 0.5,
@@ -243,6 +274,52 @@ export function habit(b, dt, o) {
       r.look = (k === 'rub' ? 0.35 : 0.2) * sin(t * 2.3 + s);
       b.at = p;
     }
+  } else if (k === 'seek' || k === 'suckle') {
+    const m = o.mum;
+    if (!m || m.fall) b.did = 1e9;
+    else {
+      const p = flank(b, m, o.tall ?? 1),
+        d = hypot(p.x - b.x, p.z - b.z),
+        near = hypot(m.x - b.x, m.z - b.z) < 1.6 * (o.tall ?? 1) + 0.6;
+      if (near && m.doing && m.doing !== 'nurse' && k === 'seek') {
+        begin(m, 'nurse', { long: 60 });
+        m.side = b.side;
+      }
+      if (k === 'seek') {
+        const w = atan2(b.x - p.x, b.z - p.z);
+        r.v = min(walk * 2.6, 0.25 + 1.6 * d);
+        r.yaw = d < 0.35 ? p.yaw : w;
+        r.low = 0.1;
+        if (d < 0.35) {
+          r.v = d > 0.12 ? 0.2 : 0;
+          if (abs(wrap(p.yaw - b.yaw)) < 0.3 && (m.v ?? 0) < 0.1) {
+            const { side } = b;
+            begin(b, 'suckle');
+            b.side = side;
+          }
+        }
+        if (b.did >= b.long - dt && m.doing === 'nurse') m.did = 1e9; // it did not get there
+      } else {
+        // it is under her now, and is drawn there gently, whatever the last step left over
+        const e = 1 - exp(-3 * dt);
+        b.x += (p.x - b.x) * e;
+        b.z += (p.z - b.z) * e;
+        r.yaw = p.yaw;
+        r.low = max(-0.35, 1.3 * ((b.size ?? 1) / (m.size ?? 1) - 0.55)) + (o.stoop ?? 0); // a small one reaches up, a big one has to stoop
+        b.at = m;
+        if (m.doing !== 'nurse') b.did = 1e9;
+        // she is the one who ends it, by walking on
+        else if (b.did >= b.long - dt) {
+          begin(m, 'walk', { long: R(2, 4) });
+          m.bent = m.yaw + R(-0.3, 0.3);
+        }
+      }
+    }
+  } else if (k === 'nurse') {
+    // she stands, and now and then turns her head back to it and licks it
+    const u = 0.5 + 0.5 * sin(t * 0.45 + s * 20);
+    r.look = 1.15 * b.side * min(1, max(0, u * 1.8 - 0.4)) * ends;
+    r.low = 0.05 + 0.3 * max(0, u - 0.4) * ends;
   } else if (k === 'play') {
     // after one another, round and back, with leaps
     const p = b.pal,
@@ -267,7 +344,7 @@ export function habit(b, dt, o) {
     else r.lie = 1;
   } else r.look = 0.35 * sin(t * 0.33 + s * 14); // stands
   if (b.lay && o.mood === 'rest' && k !== 'stretch') r.lie = 1; // it looks round without getting up
-  if (o.home && (r.v > 0 || (!r.lie && hypot(b.x - o.home.x, b.z - o.home.z) > o.home.r * 1.5 + 3))) {
+  if (o.home && !FAMILY.has(k) && (r.v > 0 || (!r.lie && hypot(b.x - o.home.x, b.z - o.home.z) > o.home.r * 1.5 + 3))) {
     // too far from where it belongs: whatever it does, it does it on the way back
     const dx = b.x - o.home.x,
       dz = b.z - o.home.z,

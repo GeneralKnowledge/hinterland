@@ -112,6 +112,18 @@ ducklings with her, in late spring and summer; in winter there are more ducks, f
 Swans live in pairs and are fierce about their water: one pair to a lake*. With young beside them the cob raises his wings, hisses and comes on. Here he never does more than that*, and they do not fly*.
 The young are grey until winter*. Nobody can hunt either yet.
 
+While they are small, up to three cygnets at a time climb on to a parent's back and ride there, in life to sleep and when passing other swans; here for half a minute to a minute and a half*, and all night*.
+
+## Young ones and their mothers
+
+A calf, kid or young gazelle goes to its mother every few minutes*, about every four hours in life, stands at her flank with its head to her tail and pushes for more. She stands still, turns her head to it, and ends it
+by walking on. It drinks for 14 to 38 seconds*; water deer were timed at one to two minutes in their first weeks, and red deer go on into October or November. A deer calf lies hidden in the fern all spring*, and its mother comes to it.
+
+## Wolves at home
+
+Here and there*, far from houses and roads, wolves have dug out a warren. The pups come out about three weeks old and are there until autumn. One grown wolf stays with them; another comes home from the
+hunt, is licked about the mouth, and brings up meat for them. In one study in which people walked up to wolves, these fled in 18 of 21 approaches and never attacked, though not in the months with small pups; here the pups go under and the others stand off some 75 m* away until whoever it was has gone.
+
 ## What grows where
 
 One rule for all of it, in `base/niche.js`: rain against what the sun takes back, water in the ground, soil, and warmth. Each kind says what it bears of each, the
@@ -161,6 +173,9 @@ What grows changes with height, as in the Alps, squeezed into a land whose highe
 - Marshes stand some 14 cm higher at the end of winter and 22 cm lower when summer ends*. Lilies die back for the winter*, and most flowers with them.
 
 ## From
+
+- Young ones: [water deer, with red deer compared](https://www.wildlifeonline.me.uk/animals/article/water-deer-reproduction-suckling-behaviour) · [cygnets](https://birdfact.com/articles/baby-swans)
+- Wolves: [families](https://www.wolf.org/wolf-info/wild-kids/wolf-families) · [what they do when people come](https://www.frontiersin.org/articles/10.3389/fevo.2022.792916/full)
 
 [Alder](https://www.forestresearch.gov.uk/tools-and-resources/tree-species-database/common-or-black-alder-car/) ·
 [Scots pine woods](https://eunis.eea.europa.eu/habitats/8210) ·

@@ -20,6 +20,7 @@
   import { COATS as small } from 'base/small.js';
   import { COATS as rock } from 'base/ibex.js';
   import { COATS as hole } from 'base/marmots.js';
+  import { habit } from 'base/atease.js';
   import { COATS as dry } from 'base/drinkers.js';
 
   const coats = { ...farm, ...wild, ...rove, ...small, ...rock, ...hole, ...dry, ...wood },
@@ -114,7 +115,7 @@
       return c.toDataURL('image/jpeg', 0.92).split(',')[1];
     },
     // Frames of one of them doing something. look: so many moments in one strip, or film: pictures a second
-    show(kind, what, { w, h: H, look = 8, film, long: T = 3, from = 0, side = 270, size, slope = 0, pool = 0, cols = 4, v, gear, herd = 1 }) { // prettier-ignore
+    show(kind, what, { w, h: H, look = 8, film, long: T = 3, from = 0, side = 270, size, slope = 0, pool = 0, cols = 4, v, gear, herd = 1, young = 0.45 }) { // prettier-ignore
       Object.assign(lay, { slope, pool });
       stage.settle(0);
       for (const k in sets) sets[k].draw([]);
@@ -129,7 +130,15 @@
         act = v ? (b, t, dt) => go(b, v, dt) : (DO[what] ?? ((b, t, dt) => { if (t > 0.4) Object.assign(b, { doing: what, did: t - 0.4, long: T - 0.9, side: 1 }, what === 'wade' && { v: 0.5 }, what === 'nuzzle' && { at: { x: 0.9, y: 0.35, z: -0.5 } }); })); // prettier-ignore
       const all = gear ? (sets[k + gear] ??= new Bodies(stage, homes.U, { [k]: coats[k], [gear]: coats[gear] }, { h, many: 12 })) : of(k),
         rest = Array.from({ length: herd - 1 }, (_, i) => beast(k, { head: +(head ?? 0) && i % 3 === 0 ? 1 : 0, seed: ((i + 1) * 0.618) % 1, x: (i % 2 ? 1 : -1) * 0.75 * (1 + (i >> 1)) * Math.max(0.8, K.tall), z: 0.9 * (((i * 7) % 5) - 2) * K.tall })), // prettier-ignore
-        drawn = () => all.draw(gear ? [b, { ...b, on: b, kind: gear }] : [b, ...rest]);
+        // a mother and her young one, left to themselves (atease.js); young: how big it is
+        kid = what === 'suckles' ? beast(k, { size: young, seed: 0.71, x: 1.6, z: -1.2, yaw: 1, coat: coats[k].length - 1, empty: 0.3 }) : null,
+        life = (q, dt) => {
+          const how = habit(q, dt, { way: k === 'gazelle' ? 'gazelle' : k === 'deer' ? 'deer' : 'goat', mood: q === kid ? 'young' : 'graze', mates: [b, kid], mum: q === kid && b, tall: K.tall, stoop: k === 'gazelle' ? 0.55 : 0, walk: 0.8 });
+          q.yaw += Math.atan2(Math.sin(how.yaw - q.yaw), Math.cos(how.yaw - q.yaw)) * (1 - Math.exp(-dt * 3));
+          for (const p of ['low', 'lie', 'look', 'tip']) ease(q, p, how[p], dt);
+          go(q, q.v + (how.v - q.v) * (1 - Math.exp(-dt * 5)), dt);
+        },
+        drawn = () => all.draw(gear ? [b, { ...b, on: b, kind: gear }] : [b, ...rest, ...(kid ? [kid] : [])]);
       if (film) cols = 1;
       c.width = w * cols;
       c.height = film ? H : H * Math.ceil(n / cols);
@@ -137,7 +146,8 @@
       for (let i = 0; i < n; i++) {
         const end = from + ((T - from) * i) / (film ? n : Math.max(1, n - 1));
         for (; t < end - 1e-6; t += dt) {
-          for (const q of [b, ...rest]) act(q, t, dt);
+          if (kid) (life(b, dt), life(kid, dt));
+          else for (const q of [b, ...rest]) act(q, t, dt);
           now += dt;
           stage.U.uTime.value += dt;
           drawn();

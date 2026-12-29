@@ -79,14 +79,14 @@ export function pages(g) {
         name: 'Floor',
         of: [
           ['boards', 'boards'],
-          ['earth', 'trodden earth'],
+          ['earth', 'earth'],
         ],
       },
       {
         key: 'hearth',
         name: 'Hearth',
         of: [
-          ['yes', 'yes, and a chimney'],
+          ['yes', 'yes'],
           ['no', 'none'],
         ],
       },
@@ -103,7 +103,7 @@ export function pages(g) {
         name: 'Make',
         of: [
           ['plain', 'plain'],
-          ['fine', 'porch, carving, painted shutters'],
+          ['fine', 'fine, with a porch'],
         ],
       },
     ],

@@ -6,12 +6,14 @@
 // as it goes; so whatever is unsure is drawn. It knows nothing of where one looks: turning round needs no new skyline, only walking does.
 //   const s = new Skyline(); s.look(eye, things, walls): each thing's `hid` is set, true or false
 //   thing: { x, z, r: how far it reaches, top: how high, wall: what of it is solid, if anything }
+//   s.hides(x, z, r, top): the same for anybody who comes and goes, such as people, as things were at the last look()
 //   walls: what else is solid. wall() makes one out of a convex outline, solid from the ground up and `by` metres smaller all round
 // veil() draws of a mesh only what is not hidden. Its shadows stay.
 const N = 1024,
   TURN = Math.PI * 2,
   STEP = TURN / N,
   REACH = 260, // metres: walls further off than this hide too little to be worth the trouble
+  RINGS = [6, 10, 16, 25, 40, 64, 100, 160], // metres: for hides() it is kept what the walls nearer than each of these shut off
   RUNS = 3, // in at most so many pieces is a mesh drawn,
   GAP = 4500, // and only cut where so many corners can be left out between two of them: one more piece costs as much as they do
   FROM = 1.2; // metres: whatever is closer to the eye than this hides nothing, for one may stand in it
@@ -89,6 +91,8 @@ export class Skyline {
     this.up = new Float32Array(N); // for each direction, how steeply one must look up to see over the walls
     this.near = [];
     this.far = [];
+    this.rings = RINGS.map(() => new Float32Array(N).fill(-1e9));
+    this.eye = null;
   }
   look(eye, things, walls = []) {
     const { up, near, far } = this,
@@ -111,28 +115,42 @@ export class Skyline {
     for (const w of walls) stands(w, null);
     near.sort((a, b) => a.most - b.most);
     far.sort((a, b) => a.least - b.least);
-    let i = 0;
-    for (const t of far) {
+    this.eye = { x: ex, y: ey, z: ez };
+    let i = 0,
+      ring = 0;
+    const next = () => {
+      const w = near[i++];
+      while (ring < RINGS.length && w.most > RINGS[ring]) this.rings[ring++].set(up);
       // the wall of something hidden shuts off nothing that is not shut off already
-      for (; i < near.length && near[i].most <= t.least; i++)
-        if (!near[i].of?.hid) this.#raise(near[i], ex, ey, ez);
+      if (!w.of?.hid) this.#raise(w, ex, ey, ez);
+    };
+    for (const t of far) {
+      while (i < near.length && near[i].most <= t.least) next();
       if (!i) continue;
-      const d = t.least + t.r,
-        high = t.top - ey,
-        steep = high > 0 ? high / t.least : high / (d + t.r),
-        mid = Math.atan2(t.z - ez, t.x - ex),
-        half = Math.asin(Math.min(1, t.r / d)),
-        a = Math.floor((mid - half) / STEP),
-        b = Math.floor((mid + half) / STEP);
-      let hid = true;
-      for (let k = a; k <= b; k++)
-        if (up[k & (N - 1)] < steep) {
-          hid = false;
-          break;
-        }
-      t.hid = hid;
+      t.hid = this.#shut(up, t.x - ex, t.z - ez, t.r, t.top - ey);
     }
+    while (i < near.length && ring < RINGS.length) next();
+    while (ring < RINGS.length) this.rings[ring++].set(up);
     return things;
+  }
+  hides(x, z, r, top) {
+    const { eye } = this;
+    if (!eye) return false;
+    const dx = x - eye.x,
+      dz = z - eye.z,
+      least = Math.hypot(dx, dz) - r;
+    let i = RINGS.length - 1;
+    while (i >= 0 && RINGS[i] > least) i--;
+    return i >= 0 && this.#shut(this.rings[i], dx, dz, r, top - eye.y);
+  }
+  #shut(up, dx, dz, r, high) {
+    const d = Math.hypot(dx, dz),
+      steep = high > 0 ? high / (d - r) : high / (d + r),
+      mid = Math.atan2(dz, dx),
+      half = Math.asin(Math.min(1, r / d)),
+      b = Math.floor((mid + half) / STEP);
+    for (let k = Math.floor((mid - half) / STEP); k <= b; k++) if (up[k & (N - 1)] < steep) return false;
+    return true;
   }
   // One wall more: it shuts off every direction that lies wholly within its outline.
   #raise({ p, top }, ex, ey, ez) {

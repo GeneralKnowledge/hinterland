@@ -1622,6 +1622,8 @@ export class City extends Part {
   }
   // Somebody seen from afar. w: how much of them, while they change from a body to a picture or back (Throng).
   #afar(m, o, w = 1) {
+    // behind houses there is nobody to be seen; with a spear they are half as high again
+    if (this.quarter?.hides(o.x, o.y, o.z, this.tall(m) * 1.6)) return;
     const { throng, people, world } = this,
       id = people.id(world, m.p),
       guard = m.job === 'guard' && m.role !== 'ruler' && !o.unarmed,

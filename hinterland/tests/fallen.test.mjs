@@ -212,3 +212,29 @@ test('they go round a wall and find the gap in it, and say so where there is non
     null,
   );
 });
+
+test('what was cut off somebody is missing from their bones, and stays missing in the save', () => {
+  const l = body(7, 1, 2);
+  l.how.lost = [{ what: 'arm', side: -1, low: true }, { what: 'head', side: 1 }]; // prettier-ignore
+  assert.deepEqual(
+    read(JSON.parse(JSON.stringify(written(l)))).how.lost.map(o => [o.what, o.side, o.low]),
+    [['arm', -1, true], ['head', 1, false]],
+  ); // prettier-ignore
+  assert.equal(read(written(body(8, 1, 2))).how.lost, undefined);
+  // one from whom nothing has been carried off yet
+  let all = 0;
+  const size = (lost, k = all) => {
+    const b = new Mason(0.4);
+    skeleton(b, { days: 13, k, lost });
+    return b.p.length;
+  };
+  for (let k = 1; k < 200; k++) if (size([], k) > size([])) all = k;
+  const whole = size([]);
+  assert.ok(size([{ what: 'head', side: 1 }]) < whole);
+  for (const what of ['arm', 'leg'])
+    for (const side of [-1, 1]) {
+      const low = size([{ what, side, low: true }]);
+      assert.ok(low < whole && size([{ what, side }]) < low, `${what} ${side}`);
+    }
+  assert.equal(size([{ what: 'scar', side: 1 }]), whole);
+});

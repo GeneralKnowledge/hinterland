@@ -6,6 +6,7 @@ import { GEAR, WEAR } from 'base/crowd.js';
 import { hash } from 'base/random.js';
 import { Battle, uprising } from 'base/battle.js';
 import { VILLAGES, start as lines, muster, said, ended, orders, remember } from './lines.js';
+import { alone } from 'base/plated.js';
 import { Battlefield } from 'base/battlefield.js';
 import { TOUCH } from 'base/stage.js';
 import { Part } from './part.js';
@@ -105,6 +106,9 @@ export const BOUTS = {
     arms: { sword: 0, shield: 0 },
   },
   peasants: { name: 'Watch fifty peasants against fifty peasants', as: VILLAGES },
+  // one man whom iron does not stop (base/plated.js)
+  plate: { name: 'Watch the man in plate against fifty', many: { plate: 50 }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
+  plates: { name: 'Watch the man in plate against a hundred', many: { plate: 100 }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
   // two lines who run at each other, set up on a page (lines.js)
   lines: {
     name: 'Set two lines against each other',
@@ -462,6 +466,7 @@ export class Arena extends Part {
       up: (x, z) => this.stage.clip.h(x, z),
     });
     if (BOUTS[this.bout].lines) return this.#lines();
+    if (many.plate) return this.#plate(many.plate);
     uprising(this.battle, {
       x,
       z,
@@ -521,6 +526,32 @@ export class Arena extends Part {
     this.battle.onOver = () => {
       remember(this.lines, battle);
       this.g.hint(ended(battle), 8);
+    };
+  }
+  // Him against so many of them.
+  #plate(n) {
+    const { battle, people, world } = this,
+      [x, z] = this.at;
+    const him = alone(battle, {
+      x,
+      z,
+      n,
+      who: (side, i) => {
+        const id = this.round * 2000 + side * 1000 + i,
+          p = (world.s.people[id] = { id, name: NAMES[id % NAMES.length], folk: SIDES[side].id, job: 'guard', home: null, health: 1, bold: 0.6, born: -18 - 25 * hash(id, 4, 1601), grudge: {}, parents: [] }); // prettier-ignore
+        return { id: people.id(world, p), p, world };
+      },
+    });
+    this.field = new Battlefield(people, battle, { near: TOUCH ? 40 : 64, mat: this.g.fight.mesh.material });
+    battle.onOver = won => {
+      const b = battle.tally()[1],
+        { iron } = him;
+      this.g.hint(
+        won
+          ? `He is down. It took ${n} of them: ${b.hurt + b.dead} lie there, and iron reached him ${iron.wounds} times.`
+          : `Nobody is left to stop him. ${b.hurt + b.dead} are down and ${b.ran} ran; they struck him ${iron.glanced + iron.wounds} times, and ${iron.wounds || 'none'} got through.`,
+        9,
+      );
     };
   }
   // What there is to say about it: as soon as they have met, and at the end.

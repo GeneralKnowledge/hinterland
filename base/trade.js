@@ -12,6 +12,7 @@
 //   names: [first parts, last parts], jobs: true if people of the towns should see to their own troubles (jobs.js),
 //   glades: [[x, z], ...] and sky where people may go to live in the wild (bands.js),
 //   works: true if the cities have a tavern, a smithy and a stable that are run (workshops.js);
+//   birds: true if each city has a loft of messenger birds (pigeons.js);
 //   gatefolk: true if those who live before the gates of a city are somebody (gatefolk.js),
 //   crossings: where a house beside the road could live, as inns.js has it }
 import { easiest } from './easiest.js';
@@ -29,6 +30,7 @@ import { Cases } from './cases.js';
 import { Troubles } from './troubles.js';
 import { Needs } from './needs.js';
 import { Works } from './workshops.js';
+import { Loft, along as takeBird, home as bringBirds, letGo } from './pigeons.js';
 import { Inns } from './inns.js';
 import { Court, POSTS } from './court.js';
 const STEPS = 96,
@@ -100,6 +102,8 @@ export class Trade {
     this.works = set.works
       ? Object.fromEntries(set.nodes.filter(n => n.kind === 'city').map(n => [n.id, new Works(this, n.id)]))
       : {};
+    // the messenger birds of each side (pigeons.js)
+    this.lofts = set.birds ? Object.fromEntries(this.sides.map(id => [id, new Loft(this, id)])) : {};
     // those who live before the gates of a city, by its node (gatefolk.js)
     this.gates = set.gatefolk
       ? Object.fromEntries(this.sides.map(id => [set.sides[id].seat, new GateFolk(this, set.sides[id].seat)]))
@@ -678,6 +682,7 @@ export class Trade {
     this.#meet();
     for (const id in this.works) this.works[id].step();
     this.inns?.step();
+    for (const id in this.lofts) this.lofts[id].step();
     if (s.t % STEPS === 0) this.#dawn();
   }
   #mind(p, light) {
@@ -812,6 +817,7 @@ export class Trade {
     const n = this.node[p.to],
       N = s.nodes[p.to];
     if (p.homeward || p.kind === 'flight') {
+      bringBirds(p, N, this.lofts);
       const S = s.sides[p.side];
       if (S && ARMED.has(p.ran ?? p.kind) && !p.feud && !p.militia) {
         S.men += this.alive(p).length;
@@ -847,6 +853,8 @@ export class Trade {
       N.stock.wares -= p.load.wares;
       this.purses.sold(p, brought, p.load.wares);
       p.wait = 5;
+      const L = this.lofts[p.side];
+      if (L?.node === n.id) L.basket(p);
       s.tally.sold++;
       const T = s.nodes[p.from]?.trader;
       if (T) T.trips++;
@@ -1175,11 +1183,15 @@ export class Trade {
     if (!S || w <= 0) return;
     S.fear = Math.min(1, S.fear + 0.1 * w);
     const c = { side, by, x, z, w, day: this.day, e: e?.id };
+    if (teller && letGo(teller, c, this.lofts)) return;
     if (teller) (teller.news ??= []).push(c);
     else {
       s.scenes.push({ side, x, z, w, day: this.day });
       if (s.scenes.length > 24) s.scenes.shift();
     }
+  }
+  told(c) {
+    this.#told(c);
   }
   #told(c) {
     if (this.sides.includes(c.by)) {
@@ -1390,6 +1402,7 @@ export class Trade {
     for (const n of this.set.nodes) this.#live(n, season);
     this.purses.dawn();
     for (const id in this.gates) this.gates[id].dawn();
+    for (const id in this.lofts) this.lofts[id].dawn();
     for (const g of [...s.gangs]) {
       const share = 0.9 * g.men.length;
       g.loot -= share;
@@ -1467,6 +1480,7 @@ export class Trade {
         if (!p) return;
         for (const k in load) K[k] -= load[k];
         this.purses.sets(p);
+        takeBird(p, N, this.lofts);
         N.out = p.id;
         return p;
       };
@@ -1583,6 +1597,7 @@ export class Trade {
         });
       if (N.guard) N.guard = Math.max(0, N.guard - 0.08);
       this.#loyal(n, N, side);
+      this.lofts[N.side]?.asks(n, N);
       if (N.hunger > 0.5 && (!N.asked || this.day - N.asked > 20)) {
         N.asked = this.day;
         this.note('hungry', n, { by: N.missed?.by, to: n.id, w: 1 });
@@ -1854,6 +1869,7 @@ export class Trade {
     S.men -= n;
     S.arms -= TIERS[tier].arms * n;
     p.short = TIERS[tier].arms < need;
+    if (kind === 'patrol') this.lofts[id]?.rides(p);
     return p;
   }
 
@@ -2079,9 +2095,10 @@ export class Trade {
     if (foe === p.side || !this.atWar(foe, p.side) || N.sat > this.day) return this.back(p);
     const S = s.sides[foe],
       city = n.kind === 'city',
+      ready = this.day - (N.warned ?? -9) < 3, // somebody has let a bird go (pigeons.js), and they stand there with what they have
       k = city
-        ? Math.min(24, Math.floor(S.men * 0.6))
-        : 5 + Math.floor(3 * this.r('fights')) + Math.round(N.guard ?? 0),
+        ? Math.min(ready ? 28 : 24, Math.floor(S.men * (ready ? 0.75 : 0.6)))
+        : (ready ? 8 : 5) + Math.floor(3 * this.r('fights')) + Math.round(N.guard ?? 0),
       tier = (city && S.arms > k) || N.guard > 3 ? 3 : 1,
       men = Array.from({ length: Math.max(1, k) }, () => this.#man(tier));
     if (city) {

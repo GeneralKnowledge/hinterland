@@ -194,6 +194,10 @@ export const USES = {
   // ---- carried
   bucket: { walks: true, things: [{ thing: 'bucket', hands: [1], hang: true }] },
   buckets: { walks: true, things: [{ thing: 'bucket', hands: [1], hang: true }, { thing: 'bucket', hands: [-1], hang: true }] }, // prettier-ignore
+  // a bucket in one hand and a broom over the other shoulder
+  cleaner: { long: 1, walks: true, things: [{ thing: 'bucket', hands: [1], hang: true }, { thing: 'broom', hands: [-1], keys: [
+    { u: 0, end: [-0.3, 1.86, -0.42], from: [-0.2, 1.12, 0.3], face: [0, 1, 0] },
+  ] }] }, // prettier-ignore
   basket: { walks: true, things: [{ thing: 'basket', hands: [1], hang: true }] },
   catch: { walks: true, things: [{ thing: 'catch', hands: [1], hang: true }] },
   water: { walks: true, things: [{ thing: 'can', hands: [1], hang: true }] },

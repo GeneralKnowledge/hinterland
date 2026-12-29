@@ -1,6 +1,6 @@
-// Stealing in a city and what comes of it, in the real game: node hinterland/tools/thieves.mjs [purse] [room] [guild] [court]. LOOK=folder keeps pictures.
+// Stealing in a city and what comes of it, in the real game: node hinterland/tools/thieves.mjs [purse] [room] [guild] [pad] [court]. LOOK=folder keeps pictures.
 // purse: creeps up behind somebody, and is heard when they walk. room: a chest in a house at night. guild: is noticed, goes along, burns a book, sells a
-// cup. court: is seen, told to come along by a guard, and heard by the judge.
+// cup. pad: a purse, a door, a chest and a talk with a game controller and nothing else. court: is seen, told to come along by a guard, and heard by the judge.
 import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
@@ -19,6 +19,9 @@ async function open() {
   p.on('console', m => m.type() === 'error' && say(false, m.text()));
   await p.addInitScript(() => {
     window.BASE_TEST = true;
+    // a controller that is not there, until `pad.on`
+    window.pad = { connected: true, on: false, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; // prettier-ignore
+    navigator.getGamepads = () => (window.pad.on ? [window.pad] : []);
     window.BASE_DETAIL = 64;
     window.run = n => {
       for (let i = 0; i < n; i++) game.update(1 / 30);
@@ -284,6 +287,108 @@ const TOLD = {
     });
     await look(p, 'suit');
     await p.evaluate(() => (game.thieving.creeping = false));
+  },
+  async pad(p) {
+    // a button is held until the page has had time to see it
+    const press = async i => {
+      const set = v => p.evaluate(([i, v]) => (window.pad.buttons[i] = { pressed: !!v, value: v }), [i, v]);
+      await set(1);
+      await p.waitForTimeout(250);
+      await set(0);
+      await p.waitForTimeout(250);
+    };
+    const near = await p.evaluate(() => {
+      pad.on = true;
+      dispatchEvent(new Event('gamepadconnected'));
+      const home = S.set.homes[Math.floor(S.set.homes.length / 2)];
+      Object.assign(game.st, { x: city.at.x + home.x, z: city.at.z + home.z });
+      run(30);
+      const o = folk(o => S.age(S.s.people[o.p.street]) > 15 && !o.go).sort((a, b) => S.of(S.s.people[b.p.street]).coin - S.of(S.s.people[a.p.street]).coin)[0]; // prettier-ignore
+      if (!o) return null;
+      window.who = o;
+      behind(1.8, o);
+      run(6);
+      return o.p.name;
+    });
+    say(!!near, `behind ${near}`);
+    await press(10);
+    const low = await p.evaluate(() => (run(1), { creeps: game.thieving.creeping, label: document.getElementById('act-creep').textContent, key: document.getElementById('act-creep').dataset.pad })); // prettier-ignore
+    say(low.creeps && low.label === 'Stand up', `the left stick, pressed, creeps (${JSON.stringify(low)})`);
+    const got = await p.evaluate(() => {
+      behind(1.8, who);
+      pad.axes = [0, -1, 0, 0];
+      let n = 0;
+      while (n++ < 90 && !/purse/.test(document.getElementById('act-take').textContent)) {
+        game.shell.hands.poll(1 / 30);
+        run(1);
+      }
+      pad.axes = [0, 0, 0, 0];
+      run(1);
+      window.had = city.trade.cases[city.name].s.next;
+      hints.length = 0;
+      return { n, label: document.getElementById('act-take').textContent, shown: getComputedStyle(document.getElementById('act-take')).display }; // prettier-ignore
+    });
+    say(
+      /purse/.test(got.label) && got.shown !== 'none',
+      `the stick walks up to them: ${JSON.stringify(got)}`,
+    );
+    await look(p, 'pad');
+    await press(0);
+    const t = await p.evaluate(() => ({
+      words: hints.join(' '),
+      more: city.trade.cases[city.name].s.next - had,
+    }));
+    say(!!t.words, `A takes it: ${t.words} (${t.more})`);
+    // a door, and what is behind it
+    const at = await p.evaluate(() => {
+      hour(0.98);
+      run(5);
+      city.street.tend(true);
+      for (const q of S.houses.filter(h => h.home !== null && h.coin > 60).sort((a, b) => b.coin - a.coin)) {
+        const d = city.street.at.get(q.home);
+        if (d.via) continue;
+        Object.assign(game.st, { x: city.at.x + d.x + Math.sin(d.yaw) * 0.4, z: city.at.z + d.z + Math.cos(d.yaw) * 0.4, yaw: d.yaw }); // prettier-ignore
+        game.st.y = city.up(game.st.x, game.st.z);
+        run(20);
+        if (document.getElementById('act-take').textContent !== 'Open the door') continue;
+        if (!game.indoors.at.some(o => o.h.id === `${city.name}:${q.home}`)) continue;
+        window.H = q;
+        return `${city.name}:${q.home}`;
+      }
+      return null;
+    });
+    await press(0);
+    say(at && (await p.evaluate(() => (run(20), game.indoors.now?.h.id))) === at, 'A opens a door');
+    const box = await p.evaluate(() => {
+      const { now } = game.indoors,
+        c = now.parts.flatMap(o => o.plan.items).find(o => ['chest', 'smallChest', 'cupboard', 'dresser', 'hamper', 'crocks', 'bed'].includes(o.kind)), // prettier-ignore
+        { d: D } = now.h,
+        r = now.parts[0].plan.start;
+      if (!c) return null;
+      S.s.debts = S.s.debts.filter(d => d.owed !== H.id); // no book: only the chest is in question
+      for (const q of S.houses) if (S.s.doors[q.home] === H.id) q.late = 0;
+      const k = Math.hypot(r[0] - c.x, r[1] - c.z),
+        x = c.x + (r[0] - c.x) / k,
+        z = c.z + (r[1] - c.z) / k;
+      Object.assign(game.st, { x: D.x + x * Math.cos(D.yaw) + z * Math.sin(D.yaw), z: D.z - x * Math.sin(D.yaw) + z * Math.cos(D.yaw), y: D.y }); // prettier-ignore
+      run(15);
+      hints.length = 0;
+      return document.getElementById('act-take').textContent;
+    });
+    say(/Look into/.test(box), `at the chest: ${box}`);
+    await press(0);
+    say(/coin|blankets|and a/.test(await p.evaluate(() => hints.join(' '))), `A looks into it: ${await p.evaluate(() => hints.join(' '))}`); // prettier-ignore
+    await press(10);
+    say(!(await p.evaluate(() => game.thieving.creeping)), 'the left stick, pressed again, stands up');
+    // outside a city it is for hurrying, as it always was
+    await p.evaluate(() => {
+      game.thieving.creeping = false;
+      game.st.x += 900;
+      run(2);
+      pad.axes = [0, -1, 0, 0];
+    });
+    await press(10);
+    say(await p.evaluate(() => game.shell.hands.quick && !game.thieving.creeping), 'elsewhere it hurries');
   },
   async court(p) {
     const o = await p.evaluate(() => {

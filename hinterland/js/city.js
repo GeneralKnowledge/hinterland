@@ -822,18 +822,22 @@ export class City extends Part {
       way = hypot(s[0] - t[0], s[1] - t[1]) < 6 ? [] : this.site.net.way(s, t, side);
     return along([[a.x, a.z, a.h], ...out, ...way, ...into, [b.x, b.z, b.h]]);
   }
-  // The same for somebody in the world, out through a gate if one of the two is outside the wall: [[x, z], ..].
+  // The same for somebody in the world, through a gate if one of the two is outside the wall: [[x, z], ..], without the end where nothing is in the way out there.
+  // gate: the one they go through, which somebody may have to open.
   route(a, b) {
     const { x: X, z: Z } = this.at,
-      p = { x: a.x - X, z: a.z - Z },
-      q = { x: b.x - X, z: b.z - Z },
-      out = o => !this.rampart.within(o.x, o.z),
+      [p, q] = [a, b].map(o => ({ x: o.x - X, z: o.z - Z })),
+      ins = o => this.rampart.within(o.x, o.z, -1),
       way = (s, t) => this.path(s, t).L.map(l => [l[2] + X, l[3] + Z]);
-    if (out(p) === out(q)) return out(p) ? [] : way(p, q);
-    const far = out(p) ? p : q,
-      g = this.gates.map(g => g.way(9)).reduce((s, t) => (hypot(s[0] - far.x, s[1] - far.z) < hypot(t[0] - far.x, t[1] - far.z) ? s : t)), // prettier-ignore
-      G = { x: g[0], z: g[1] };
-    return out(p) ? [[g[0] + X, g[1] + Z], ...way(G, q)] : way(p, G);
+    if (ins(p) === ins(q)) return ins(p) ? way(p, q) : [];
+    const [here, far] = ins(p) ? [p, q] : [q, p],
+      // the gate that lies best for whoever is outside, and a little for the other one too
+      off = g => hypot(g.x - far.x, g.z - far.z) + 0.3 * hypot(g.x - here.x, g.z - here.z),
+      gate = this.site.gates.reduce((s, t) => (off(t) < off(s) ? t : s)),
+      [i, o] = [gate.at(-16), gate.at(18)].map(([x, z]) => ({ x, z })),
+      out = [o.x + X, o.z + Z],
+      into = [i.x + X, i.z + Z];
+    return Object.assign(ins(p) ? [...way(p, i), out] : [out, into, ...way(i, q)], { gate });
   }
   get ready() {
     return this.built && (!this.street || !!this.street.today);

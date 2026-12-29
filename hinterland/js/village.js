@@ -16,6 +16,7 @@ import { Said, WORK } from './village/said.js';
 import { TRADE } from 'lives/words.js';
 import { Stock } from './village/stock.js';
 import { ofVillage } from './wordof.js';
+import { hash } from 'base/random.js';
 
 const KEY = '-1,1';
 export const TOWN = KEY + ':2',
@@ -325,6 +326,15 @@ export class Village {
     const s = place === TOWN ? L.at.town : L.at.village;
     const came = trade.stores('wood:' + place, L.larder.lies(s)),
       n = Math.round(this.fed ? (this.fed.get(b.day)?.[+(place !== TOWN)] ?? 0) : came);
+    // how many of them lie ill, for the roads (base/sickness.js); and somebody has it from a cart that came yesterday
+    const l = homes.flatMap(h => b.members(h)),
+      ail = ((trade.s.sick ??= {})['wood:' + place] ??= { n: 0, had: 0, day: b.day + this.from });
+    if (ail.brought) {
+      const well = l.filter(p => !b.get(p).ill && p !== L.rest.you);
+      if (well.length) L.falls(well[Math.floor(hash(b.day, well.length, 2621) * well.length)]);
+      delete ail.brought;
+    }
+    ail.n = l.length ? l.filter(p => b.get(p).ill).length / l.length : 0;
     this.onCart?.(b.day, place === TOWN, n);
     L.larder.moved(s, n);
     if (place === TOWN) this.#purse(trade, 'wood:' + place);
@@ -732,7 +742,12 @@ export class Village {
     if (n > 0) L.brings(h, what, n);
     else if (n < 0 && L.has(h, what)) L.leaves(h, what, Math.min(-n, L.has(h, what)));
   }
-  goes(id, why) {
+  goes(id, why, how = null) {
+    if (why === 'dead' && how) {
+      if (this.#is(id)) this.L.die(id, how, []);
+      this.done = -1;
+      return;
+    }
     if (why === 'dead') return this.back(id, { by: 'you', dead: true });
     const e = this.#is(id) && this.L.goesOff(id, ['wild', 'shame', 'afraid'].includes(why) ? why : null);
     if (e && why !== 'wild') this.#gone(this.b.get(e));

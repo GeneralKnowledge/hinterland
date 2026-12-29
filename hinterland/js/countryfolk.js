@@ -120,9 +120,18 @@ export class Countryfolk {
         const { world, p } = this.#find(id) ?? {};
         return !!p && p.job !== 'leader' && !world.at(p.home).some(c => c.parents.includes(p.id) && world.age(c) < 12);
       },
-      goes: (id, why) => {
+      goes: (id, why, how) => {
         const { world, p } = this.#find(id) ?? {};
-        if (p) world.parts(p, why);
+        if (p) world.parts(p, why, how);
+      },
+      // their world keeps a book of who is ill (base/world.js)
+      ails: node => {
+        const w = this.#where(node);
+        return w ? w.world.ails(w.place) : null;
+      },
+      catches: (node, n, from) => {
+        const w = this.#where(node);
+        return !!w && w.world.catches(w.place, this.trade.node[from]?.name);
       },
       hurt: (id, k) => this.trade.lives.happened({ who: ['you'], to: id, thing: 'the accusation', did: 'accused', living: 1, wrong: min(1, 2 * k) }), // prettier-ignore
     };

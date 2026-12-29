@@ -3,7 +3,10 @@
 // and the thousand, each of whom is somebody as soon as it matters (thousand.js).
 import { PENCE, YEAR } from './street/rules.js';
 import { CROPS } from 'base/garden.js';
+import { draw } from 'base/random.js';
+import { TOWN, FARM } from './village.js';
 
+const OWN = ['wood:' + TOWN, 'wood:' + FARM]; // the two villages (village.js)
 export const BODY = 3000; // street/street.js: a body in the city has the number of its person and this
 
 export function residents(g, trade) {
@@ -21,7 +24,10 @@ export function residents(g, trade) {
       pay: (id, n) => village.into(id, 'coin', n),
       feed: (id, n) => village.into(id, 'bread', n),
       free: id => village.L.mayGo(id),
-      goes: (id, why) => village.goes(id, why),
+      goes: (id, why, how) => village.goes(id, why, how),
+      // as they have said it this morning, and from tomorrow on
+      ails: node => (OWN.includes(node) ? (trade.s.sick?.[node]?.n ?? 0) : null),
+      catches: node => OWN.includes(node) && !!trade.s.sick?.[node] && (trade.s.sick[node].brought = true),
       hurt,
     });
   if (g.countryfolk) R.add('towns', g.countryfolk.residents);
@@ -51,13 +57,13 @@ export function residents(g, trade) {
       if (o) o.h.coin = Math.max(0, o.h.coin + n);
     },
     free: id => farms().mayGo(+id.slice(5)),
-    goes(id, why) {
+    goes(id, why, how) {
       if (why === 'wild') return farms().goes(+id.slice(5));
       const o = why === 'dead' && farms().somebody(+id.slice(5)),
         N = o && trade.s.nodes[o.node];
       if (!o) return;
       N.folk = Math.max(0, N.folk - 1);
-      farms().killed(farms().site[o.node], o.p.id);
+      farms().killed(farms().site[o.node], o.p.id, how);
     },
     hurt,
   });
@@ -121,8 +127,24 @@ export function residents(g, trade) {
         const h = S().of(person(id));
         h.bread = Math.max(0, h.bread + n * h.folk.length);
       },
+      // Anybody of the whole city: of those of the street as often as there are of them.
+      any(node, u, how) {
+        if (node !== city.name || !city.thousand) return null;
+        const l = this.at(node) ?? [],
+          k = Math.floor(u * (l.length + 990));
+        return how !== 'war' && k < l.length ? l[k] : city.thousand.any((u * 7919) % 1, how === 'war', city.thousand.office);
+      },
+      // As many of the street lie ill as in the rest of the city.
+      catches(node, n) {
+        const s = node === city.name && S();
+        if (!s) return false;
+        const l = Object.values(s.s.people),
+          lack = Math.floor(n * l.length - l.filter(p => p.ill > 0).length + draw(trade.s, 'sick'));
+        for (let i = 0; i < lack; i++) s.falls(l[Math.floor(draw(trade.s, 'sick') * l.length)].id);
+        return lack > 0;
+      },
       // into the wild, or with a band: then they are there, and not on the road
-      goes: (id, why) => (!person(id) ? city.thousand.goes(id, why) : why === 'dead' ? S().dies(person(id).id) : S().goes(person(id).id, why, !['wild', 'robber'].includes(why))), // prettier-ignore
+      goes: (id, why, how) => (!person(id) ? city.thousand.goes(id, why, how) : why === 'dead' ? S().dies(person(id).id, how) : S().goes(person(id).id, why, !['wild', 'robber'].includes(why))), // prettier-ignore
       hurt,
     });
   }

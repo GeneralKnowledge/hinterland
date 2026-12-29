@@ -12,7 +12,7 @@ const { Trade } = await import('base/trade.js'),
 const world = (seed = 4) => {
   const trade = new Trade(set, new Ledger({}), seed, null, 60);
   const T = new Thousand({ name: 'meridian', trade: () => trade, door: i => (i * 7) % 260, called: q => `N${Math.floor(1e6 * q(5))}` });
-  return { trade, T, all: () => trade.purses.all + Object.values(T.s.homes).reduce((n, h) => n + h.coin, 0) };
+  return { trade, T, all: () => trade.purses.all };
 };
 test('somebody is written down only once something has happened to them, and with what the city had for them', () => {
   const { trade, T, all } = world(),

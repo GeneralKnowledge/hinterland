@@ -1,9 +1,27 @@
+// Fear in the streets, and what somebody does who stands by.
+//
 // Fear in the streets, for those who are only pictures: whoever is too far off to have a body, and to think for themselves (base/people.js), still runs when somebody is
 // struck down over there. One rule, worked out once for each of them: a moment later the further off they are, by the streets to the nearest door that lies away
 // from it, in, and back to what they were doing when it has been quiet for a while. Whoever comes near in the middle of it gets a body where the picture was, and runs on.
 //   panic.scares(x, z, r)   something dreadful at x, z in metres from the city's middle
 //   panic.takes(m, o, day)  o: where somebody is and what they do (city.js, where); changed if they are running from it. False: they are indoors
 import { hash } from 'base/random.js';
+
+// What somebody makes of it who stands there while another is beaten or cut down: 'run', 'hide', 'stare' or 'step in'. All numbers are 0 to 1 unless it says otherwise.
+//   bold, kind   how they are; age in years; well: their health
+//   tie          what the one who is beaten is to them; weak: that one cannot hold their own (a child, somebody old or hurt, or who does not hit back)
+//   hits         blows so far; dead: it has gone all the way; blade: the other has more than their hands; others: how many have stepped in already
+//   anger, fear  what they feel about the other from before (base/memory.js); d: metres away; door: metres to a door they could be behind
+// The second blow on somebody who only stands there is what turns a street, and whoever is first makes it easier for the next.
+export function onlooker({ bold = 0.5, kind = 0.5, age = 30, well = 1, tie = 0, weak = 0, hits = 1, dead = false, blade = false, others = 0, anger = 0, fear = 0, d = 8, door = 99 }) {
+  const danger = (blade ? 0.5 : 0.12) + (dead ? 0.25 : 0),
+    able = age < 13 ? 0 : age < 17 ? 0.5 : age > 62 ? 0.45 : 1,
+    dares = 0.5 * bold + 0.3 * kind + 0.7 * tie + 0.3 * weak + 0.09 * min(5, hits - 1) + 0.13 * min(4, others) + 0.35 * anger - 0.45 * fear - danger - 0.012 * d;
+  if (able && well > 0.35 && dares * able > 0.65) return 'step in';
+  const dread = danger + 0.5 * fear + 0.35 * (1 - bold) + (able < 1 ? 0.15 : 0) - 0.3 * tie - 0.01 * d;
+  if (dread < 0.4) return 'stare';
+  return door < 14 && door < d + 6 ? 'hide' : 'run';
+}
 
 const { hypot, atan2, min, max, floor } = Math,
   RUNS = 13, // metres a second at which a scream goes down a street

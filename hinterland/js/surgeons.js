@@ -118,7 +118,7 @@ export class Surgeons {
     } else if (c) {
       const i = c.thousand.at(id);
       if (i >= 0 && !(i in c.dead)) c.dies(i, 'a wound');
-    } else if (trade.residents.person(id)) trade.residents.goes(id, 'dead');
+    } else trade.residents.person(id)?.dies('a wound');
     this.last = { id, of, day: g.date() };
   }
   // Behind their own door people wash, and whoever is playing gets clean where the water is deep enough.

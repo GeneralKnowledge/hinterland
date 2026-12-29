@@ -109,7 +109,9 @@ export class StreetLife {
           ? 'muster'
           : !R || (t.day - R.since < 1.5 && R.since > 1)
             ? 'mourning'
-            : null;
+            : t?.quiet(city.name) >= 0.6
+              ? { illness: 'sickness', mourning: 'graves' }[t.s.nodes[city.name].hush.why] ?? null
+              : null;
       },
     };
     const state = this.kept;

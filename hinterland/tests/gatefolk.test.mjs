@@ -39,11 +39,12 @@ test('whoever is driven off feels it, and goes to different places', () => {
       { ruler } = G;
     if (!who.length) continue;
     assert.ok(ruler && !/undefined/.test(ruler));
+    const before = new Set(t.residents.road.map(m => m.id));
     G.torn(1);
     kept.push(...G.homes);
     went.push(...t.residents.road.filter(m => m.why === 'driven off'));
     for (const h of G.homes) assert.ok(t.lives.own(G.mind(G.grown(h)[0])).some(m => m.thing === ruler));
-    for (const m of t.residents.road.filter(m => m.why === 'driven off')) assert.ok(t.lives.own(m.folk[0].mind).some(o => o.thing === ruler)); // prettier-ignore
+    for (const m of t.residents.road.filter(m => m.why === 'driven off' && !before.has(m.id))) assert.ok(t.lives.own(m.folk[0].mind).some(o => o.thing === ruler)); // prettier-ignore
   }
   assert.ok(kept.length && went.length, `${kept.length} came back, ${went.length} went`);
 });

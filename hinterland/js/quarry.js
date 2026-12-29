@@ -17,6 +17,8 @@ const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   FAR = 70, // how far off tracks are drawn
   KEPT = 24,
   SEASON = YEAR / 4,
+  WOOD = 260, // so many trees gone within an hour's walk, and a town has to go too far for its wood
+  HERD = 5, // of so many a herd is gone
   D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
   KIND = { step: 0, scuff: 1, bed: 2, blood: 3, in: 1, out: 1 },
   // two toes; thrown-up earth; flattened ground; drops. vB says which
@@ -286,6 +288,27 @@ export class Quarry {
     this.after = this.lit = this.near = null;
     this.breath = fresh('person');
     this.wait = 0;
+  }
+  // How much of what a town lives on is still there, 0 to 1, for the trade (base/trade.js): the trees one could have felled round it, and the herds of its wood.
+  living() {
+    const { g } = this,
+      { land } = this.beasts,
+      near = new Map(),
+      squares = n => {
+        const i = Math.floor(n.x / 420),
+          j = Math.floor(n.z / 420),
+          l = [];
+        for (let a = i - 2; a <= i + 2; a++) for (let b = j - 2; b <= j + 2; b++) if (land.home(a, b)) l.push([a, b]);
+        near.set(n.id, l);
+        return l;
+      };
+    return {
+      woods: n => Math.max(0, 1 - g.ledger.stumps(n.x, n.z, 300, g.date()).reduce((v, t) => v + 1 - Math.max(0, t.old), 0) / WOOD),
+      game: n => {
+        const l = near.get(n.id) ?? squares(n);
+        return l.length ? Math.max(0, 1 - l.reduce((v, [i, j]) => v + Math.min(HERD, land.fewer(i, j)), 0) / (HERD * l.length)) : 1;
+      },
+    };
   }
   // For whoever wants to know how it stands with the one that is being followed.
   get state() {

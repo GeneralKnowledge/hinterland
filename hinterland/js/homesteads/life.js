@@ -525,13 +525,13 @@ export class Farms {
     return this.s.at[o.id]?.homes.find(h => h.i === i) ?? null;
   }
   // Somebody was killed. Trade has already counted one less.
-  killed(o, id) {
+  killed(o, id, how = 'violence') {
     const A = this.s.at[o.id];
     for (const h of A.homes) {
       const p = h.folk.find(q => q.id === id);
       if (!p) continue;
       for (const q of A.homes) q.regard = -1;
-      marked((A.past ??= {}), h.i, 'violence', this.s.day, p.name);
+      marked((A.past ??= {}), h.i, how, this.s.day, p.name);
       this.#gone(o, A, h, p, 'died');
       return p;
     }

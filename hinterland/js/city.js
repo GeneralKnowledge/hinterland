@@ -31,7 +31,7 @@ import { KEEPER } from 'base/pigeons.js';
 import { Keeper } from './pigeons.js';
 import { Hall, COURT } from './court.js';
 import { Garrison } from './garrison.js';
-import { Panic } from './panic.js';
+import { Panic, onlooker } from './panic.js';
 import { PEOPLE, Thousand, jobOf } from './thousand.js';
 import { Rampart } from './rampart.js';
 import { AGE } from './fabric.js';
@@ -620,6 +620,8 @@ export class City extends Part {
       door: i => this.#door(i),
     });
     this.thousand.onNew = i => this.#another(i);
+    this.thousand.onDead = i => this.folk?.[i] && (this.folk[i].p.dead = true);
+    this.thousand.office = i => i in ROLES;
     this.#raise();
   }
   // Everything in it, by the plan as it is now. It is all done again when the plan is another one, because it has taken in a settlement or it is another
@@ -684,11 +686,17 @@ export class City extends Part {
           bearing.of?.done(DEF, by);
         },
         talk: (o, n) => this.#say(o, n),
+        beaten: o => this.hunts() && this.#beaten(o),
         calm: () => this.places.brawling(this.g.st), // a blow with the fist in a tavern is nobody else's business
         // Their own ruler has struck one of them, who: a guard keeps their weapon up and gives way, and now and then one who is fighting for their life does more
         // than that. The other guards do not know what to do, and everybody else would rather be somewhere else.
         get answers() {
-          if (city.hunts()) return null;
+          if (city.hunts())
+            return (o, who) => {
+              if (o === who || o.p.job === 'guard') return; // as they always do
+              const does = city.onlooks(o, who, { blade: true });
+              return does === 'stare' ? null : { how: does === 'step in' ? 'fight' : 'flee', does };
+            };
           return (o, who) =>
             o === who
               ? o.p.job === 'guard'
@@ -1296,6 +1304,7 @@ export class City extends Part {
         ]);
       else if (d < 70 || this.#seen(dx, o.y + 1 - eye.y, dz, d)) this.#afar(m, o);
     };
+    const quiet = this.trade?.quiet(this.name) ?? 0;
     for (const m of this.folk) {
       if (m.moved || m.gone || m.called || (reign && m.role === 'ruler')) continue;
       if (m.p.dead) {
@@ -1311,7 +1320,7 @@ export class City extends Part {
       } else if (m.p.health < 1) m.p.health = Math.min(1, m.p.health + 0.00004);
       this.where(m, day, o);
       const busy = fray.has(W.tag * 1e5 + m.p.id);
-      if (o.hid && !busy && !this.panic.of.has(m)) continue;
+      if ((o.hid || (quiet && !m.role && m.job !== 'guard' && hash(m.i, floor(day), 2611) < quiet)) && !busy && !this.panic.of.has(m)) continue; // or behind their own door, because of what has happened to the city
       if (reign && !busy && !o.go && hypot(o.x - st.x, o.z - st.z) < 8) {
         o.act = m.job === 'guard' ? 'salute' : 'kneel';
         o.gear = GEAR.none;
@@ -1388,6 +1397,60 @@ export class City extends Part {
     const m = this.folk[i];
     if (m) this.#buried(m, undefined, how);
     else if (!ROLES[i]) this.thousand.dies(i, how);
+  }
+  // What o makes of it that the traveller beats who, both as in people.list: 'run', 'hide', 'stare' or 'step in' (panic.js).
+  onlooks(o, who, { blade = false, hits = this.beating?.id === who.id ? this.beating.n : 1 } = {}) {
+    const { trade, world } = this,
+      id = this.mind(o.p),
+      other = this.mind(who.p),
+      temper = trade?.lives.temper(id) ?? { bold: 0.5 },
+      R = trade?.residents,
+      a = R?.person(id),
+      b = R?.person(other),
+      you = this.minds.ofYou(o.p),
+      age = world.age(who.p),
+      door = o.home ?? o.door;
+    return onlooker({
+      bold: max(o.p.bold ?? 0, temper.bold),
+      kind: o.p.kind ?? a?.care ?? 0.5,
+      age: world.age(o.p),
+      well: o.p.health,
+      tie: a && b ? (a.house !== null && a.house === b.house ? 1 : 0.5 * R.tie(a, b)) : 0,
+      weak: who.p.job === 'guard' ? 0 : Math.max(age < 16 || age > 58 ? 1 : 0, 1 - who.p.health, this.people.fray.get(who.id)?.mode === 'fight' ? 0 : 0.7),
+      hits,
+      dead: who.p.health <= 0.05,
+      blade,
+      others: this.people.list.filter(q => q !== who && q !== o && this.people.fray.get(q.id)?.for === who.id).length,
+      anger: you ? max(0, -you.pull) : 0,
+      fear: you?.fear ?? 0,
+      d: hypot(o.x - who.x, o.z - who.z),
+      ...(door && { door: hypot(door.x + this.at.x - o.x, door.z + this.at.z - o.z) }),
+    });
+  }
+  // The traveller has hit somebody with bare hands. Once is between the two of them; whoever goes on with it has the street to deal with, long before a guard is there.
+  #beaten(who) {
+    const now = this.now * 1800,
+      { people } = this;
+    let B = this.beating;
+    if (B?.id !== who.id || now - B.t > 25) B = this.beating = { id: who.id, n: 0 };
+    B.t = now;
+    B.n++;
+    if (B.n < 2) return;
+    let n = 0;
+    for (const o of people.list) {
+      if (o === who || o.dead || o.world !== this.world || people.fray.has(o.id) || hypot(o.x - who.x, o.z - who.z) > 22) continue;
+      const does = o.p.job === 'guard' ? (B.n > 2 ? 'step in' : 'stare') : this.onlooks(o, who);
+      if (does === 'stare') continue;
+      people.rouse(o, does === 'step in' ? 'fight' : 'flee', { end: does === 'step in' ? 25 : 7 });
+      const f = people.fray.get(o.id);
+      if (f) f.does = does;
+      if (f && does === 'step in') ((f.for = who.id), n++);
+    }
+    if (B.n !== 3 && !(n && !B.told)) return;
+    B.told = true;
+    this.minds.struck(who.p, 0.3, false, this.name);
+    const helped = people.list.find(o => people.fray.get(o.id)?.for === who.id);
+    this.g.ledger.note('beaten', this.now, who.x, who.z, { by: 'you', to: this.name, name: who.p.name, ...(helped && { stood: helped.p.name }), w: 1 }); // prettier-ignore
   }
   // Every midnight, whether anybody is near or not (living.js).
   goes(day) {

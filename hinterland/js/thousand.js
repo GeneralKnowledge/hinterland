@@ -126,13 +126,20 @@ export class Thousand {
         T.lives.happened({ who: kin.map(k => this.mind(k)), thing: name, did: 'buried', loss: 0.8, wrong: by ? 0.5 : 0, facts: { how, by }, place: this.name }); // prettier-ignore
       T.lives.forget(id);
     } else s.dead[i] = 0;
+    this.onDead?.(i);
+  }
+  // Any of them, for whatever does not choose: u: 0 to 1. Those with an office are somebody's business of their own. Of the guards alone, in a war.
+  any(u, guards, office = () => false) {
+    const n = guards ? 104 : 990;
+    for (let k = 0, i = floor(u * n); k < 60; k++, i = (i + 37) % n) if (!(i in this.s.dead) && !office(i)) return this.mind(i);
+    return null;
   }
   // They have gone away for good. Whoever goes by the road is the same person where they come to live next.
-  goes(id, why) {
+  goes(id, why, how = 'violence') {
     const i = this.at(id),
       T = this.tradeOf();
     if (i < 0 || !T) return;
-    if (why === 'dead') return this.dies(i, 'violence');
+    if (why === 'dead') return this.dies(i, how);
     const h = this.real(i),
       l = this.family(i),
       coin = h.coin / l.length;

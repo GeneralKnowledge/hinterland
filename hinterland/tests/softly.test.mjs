@@ -41,7 +41,7 @@ test('whoever feeds the poor is loved for it, and it costs their house what it c
 test('a wish goes from one to another by people who know each other, and comes out where it began', () => {
   let seen = 0,
     far = 0;
-  for (let seed = 1; seed < 9 && seen < 5; seed++) {
+  for (let seed = 1; seed < 14 && (seen < 5 || far < 2); seed++) {
     const { t, l, c } = begun(seed, 30),
       note = l.note.bind(l);
     l.note = (k, ...r) => {

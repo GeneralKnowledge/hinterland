@@ -243,6 +243,10 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 ## One way to spend a day and to speak (29 December 2026)
 
 - **A day is a list, and one part plays it** (`base/daily.js`). Five places each had their own; everybody still stands where they stood before. The crowd of a city and the camps in the wild keep
+- **Missing roles come out of what is missing** (Reuben asked for apprentices in almost every job and for messenger birds with a keeper, 28 December 2026). None of them is there to be looked at: a pupil makes the forge
+  quicker, a bird makes hunters set out sooner, puts more men behind a fence or brings bread, leather is wares in the city's store, and the washers have a reason not to like the tanner.
+- **A bird only flies home.** So nobody can send one anywhere. It is out there because a cart took it along, and whoever shoots it has silenced it.
+- **Work at the gate is a matter of being known.** How much is asked for follows the season and the weather; who gets it, mostly who had it before.
   theirs: they have no end of the day, and somebody who is late there walks faster.
 - **Whoever was struck speaks of that first**, wherever they live, and not of the weather next. Before, a city, a farm and a lone house each had an order of their own, and on the road nobody remembered
   anything. How much of a blow it takes until somebody is afraid still depends on who they are.

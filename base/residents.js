@@ -123,6 +123,7 @@ export class Residents {
     for (const { at } of this.from) {
       const id = at.any?.(node, u, how);
       if (id) return this.person(id);
+      if (id === false) return undefined; // one of those nobody knows
     }
     const l = this.at(node);
     return l?.[Math.floor(u * l.length)];

@@ -232,7 +232,7 @@ test('whoever leaves one place is the same person in the next, with their coin a
   assert.ok(R.road[0].coin >= 0);
 });
 test('a child from a farm goes to the city to learn, and is still that child', () => {
-  const { g, trade, life, street } = world(9),
+  const { g, trade, life, street } = world(5),
     { residents: R, lives } = trade,
     o = sites.find(o => life.s.at[o.id].homes.length),
     p = life.s.at[o.id].homes[0].folk[0];

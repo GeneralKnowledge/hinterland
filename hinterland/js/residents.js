@@ -127,12 +127,12 @@ export function residents(g, trade) {
         const h = S().of(person(id));
         h.bread = Math.max(0, h.bread + n * h.folk.length);
       },
-      // Anybody of the whole city: of those of the street as often as there are of them.
+      // Anybody of the whole city: of those of the street as often as there are of them; false: somebody nobody knows.
       any(node, u, how) {
-        if (node !== city.name || !city.thousand) return null;
+        if (node !== city.name) return null;
         const l = this.at(node) ?? [],
           k = Math.floor(u * (l.length + 990));
-        return how !== 'war' && k < l.length ? l[k] : city.thousand.any((u * 7919) % 1, how === 'war', city.thousand.office);
+        return how !== 'war' && k < l.length ? l[k] : (city.thousand?.any((u * 7919) % 1, how === 'war', city.thousand.office) ?? false);
       },
       // As many of the street lie ill as in the rest of the city.
       catches(node, n) {

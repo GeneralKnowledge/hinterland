@@ -1502,7 +1502,7 @@ export class City extends Part {
     return null;
   }
   spots() {
-    return this.clubs.spots();
+    return [...this.clubs.spots(), ...this.funerals.keening.spots()];
   }
   tend(dt, all) {
     if (this.built && !this.asleep) {

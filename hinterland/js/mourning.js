@@ -103,7 +103,7 @@ export class Mourning {
       const seen = h(1) < P.windows;
       if (seen) {
         this.sills.push({ x: w.x + 0.03 * fx, y: w.y + 0.07, z: w.z + 0.03 * fz, yaw: w.yaw });
-        this.panes.push({ x: x - mx + (out + 0.006) * fx, y: y - ground(mx, mz), z: z - mz + (out + 0.006) * fz, yaw: w.yaw, wide, tall: w.size?.t ?? 0.85 }); // prettier-ignore
+        this.panes.push({ x: x - mx + (out + 0.035) * fx, y: y - ground(mx, mz), z: z - mz + (out + 0.035) * fz, yaw: w.yaw, wide, tall: w.size?.t ?? 0.85 }); // prettier-ignore
       }
       if (h(2) > P.banners && !seen) continue;
       const v = out + (seen ? 0.2 : 0.06);
@@ -175,7 +175,7 @@ export class Mourning {
 // Those windows stand open: one looks into a dark room.
 export function open(b, panes) {
   for (const { x, y, z, yaw, wide, tall } of panes)
-    b.block(x, y, z, wide, tall, 0.01, { mat: BURNT, yaw, solid: false });
+    b.block(x, y, z, wide, tall, 0.02, { mat: BURNT, yaw, solid: false });
   return b;
 }
 // Four poles and a roof of cloth over whatever stands there, high enough for the standards to go under it: along z, as the coffin lies.

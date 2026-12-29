@@ -18,6 +18,7 @@ import { Company } from './company.js';
 import { Feasts } from './feasts.js';
 import { Signs } from './signs.js';
 import { Omens } from './omens.js';
+import { Marked } from './marked.js';
 
 export const YEAR = 96;
 export const SEASONS = ['autumn', 'winter', 'spring', 'summer']; // the year begins with the harvest
@@ -48,6 +49,7 @@ export const DEEDS = {
   waived: -0.15, squeezed: -0.55, theft: -0.6, refused: -0.12, defaulted: -0.35, spared: -0.4, slighted: -0.3, hushed: -0.3, tookback: -0.35,
   helped: 0.3, lentcow: 0.25, tookcow: -0.4, foundkey: 0.25, keptkey: -0.3, lent: 0.15, returned: 0.15, repaid: 0.08, forgave: 0.2, punished: 0, appointed: 0,
   healed: 0.4, lostone: -0.35, // healer.js
+  satwith: 0.3, // marked.js
   fed: 0.3, tookon: 0.3, bribed: -0.35, ousted: 0, // poor.js, company.js
   present: 0.1, stinted: -0.05, // feasts.js
   broughtout: 0.2, pardoned: 0.1, refusedhome: -0.1, // law.js
@@ -86,6 +88,7 @@ export class Lives {
     this.feasts = new Feasts(this);
     this.signs = new Signs(this);
     this.omens = new Omens(this);
+    this.marked = new Marked(this);
     this.law = new Law(this);
     this.graves = new Graves(this);
     if (!book.w.rest.lives) {
@@ -156,7 +159,7 @@ export class Lives {
   hands(h) {
     let n = 0;
     for (const p of this.b.members(h))
-      if (!this.b.get(p).ill && !this.job(p))
+      if (!this.b.get(p).ill && !this.job(p) && !this.marked.low(p))
         n += this.age(p) < 12 ? 0 : this.age(p) < 16 || this.age(p) > 64 ? 0.5 : 1;
     return n;
   }
@@ -181,11 +184,12 @@ export class Lives {
     if (g === undefined) this.#grows.set(p, (g = blood(+p.slice(1), this.kin.parents(p).map(q => this.grows(q)), 3))); // prettier-ignore
     return g;
   }
+  // How somebody is: as they were born, and what has been done to them since (marked.js).
   temper(p) {
     const { temper } = this.b.get(p);
     if (temper.kind === undefined)
       Object.assign(temper, { bold: 0.5, kind: 0.5, greedy: 0.5, dutiful: 0.5, open: 0.5 });
-    return temper;
+    return this.marked?.mood(p, temper) ?? temper;
   }
 
   // ---- what they feel: what blood and a shared roof give, and what has happened since
@@ -395,7 +399,7 @@ export class Lives {
     this.animals.day();
     this.#market();
     this.#eat();
-    for (const p of this.grown()) if (b.is(p) && !b.get(p).ill) this.#act(p);
+    for (const p of this.grown()) if (b.is(p) && !b.get(p).ill && !this.marked.low(p)) this.#act(p);
     this.#talk();
     this.#office();
     if (this.rest.sway) this.sway.step();
@@ -409,6 +413,7 @@ export class Lives {
     this.healer.step();
     this.law.step();
     this.graves.step();
+    this.marked.step();
     this.#month();
     this.rest.homes = this.rest.homes.filter(
       h => b.is(h) && [this.at.town, this.at.village, ...(this.rest.wild ?? [])].includes(b.place(h)),
@@ -1788,6 +1793,8 @@ export class Lives {
       // Where there is more to talk about (faith.js), somebody else's cow or loan is forgotten within the year.
       if (this.faith.on && old > (e.w === 1 ? YEAR / 6 : YEAR / 2) && (DEEDS[e.kind] ?? 0) >= 0 && !mine)
         return true;
+      // Where people carry what happened to them (marked.js), they have enough of their own, and let go of other people's quarrels within the year.
+      if (this.marked.s && !mine && old > YEAR && e.w === 2) return true;
       return old > (e.w === 2 ? ([e.by, e.to].includes(k.who) ? 4 : 1) * 2 : 0.5) * YEAR;
     });
     // Where more people come and go (poor.js), what the dead and those who went on once felt is let go of.

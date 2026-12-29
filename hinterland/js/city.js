@@ -642,6 +642,7 @@ export class City extends Part {
           if (!armed && world.you(FOLK) > -0.95) bearing.of?.wicked(p.health < 0.05 ? 0.25 : 0.06);
           this.alert = 40;
           if (armed) this.garrison.worry(p.health > 0.05 ? 0.03 : 0.3);
+          this.#remembered(p, hurt, p.health <= 0.05);
           if (p.health > 0.05) {
             if (p.street) this.street.struck(p, false);
             return false;
@@ -1165,6 +1166,24 @@ export class City extends Part {
   mind(p) {
     return `${this.name}:${p.id}`;
   }
+  // Whoever was struck by the traveller remembers it, and so does whoever stood there: each for themselves, whatever the city as a whole makes of it.
+  #remembered(p, hurt, dead, to = this.mind(p)) {
+    const saw = this.people.list.filter(o => !o.dead && o.world === this.world && o.p !== p && o.d < 25).sort((a, b) => a.d - b.d).map(o => this.mind(o.p)); // prettier-ignore
+    this.trade?.lives.struck({ by: 'you', to, name: p.name, saw, hurt: Math.min(1, hurt), dead, place: this.name }); // prettier-ignore
+  }
+  // Those who are afraid of the traveller do not wait until they are near. Looked at now and then, and only for those who are near enough to matter.
+  #shy(dt) {
+    if (!this.trade || (this.shyly = (this.shyly ?? 0) - dt) > 0) return;
+    this.shyly = 0.7;
+    for (const o of this.people.list) {
+      if (o.dead || o.world !== this.world || o.d > 7 || o.p.job === 'guard' || this.people.fray.has(o.id)) continue; // prettier-ignore
+      const m = this.#ofYou(o.p);
+      if (m && m.fear > 0.3 && m.fear > m.pull) this.people.rouse(o, 'flee', { end: 3 + 6 * m.fear });
+    }
+  }
+  #ofYou(p) {
+    return this.trade?.lives.marks(this.mind(p)).find(m => m.about === 'you');
+  }
   // Whoever rules here has struck one of their own. The court makes of it what it does (base/court.js), and the king's life says what one sees of that.
   #wronged(p, hurt) {
     const { trade, side } = this,
@@ -1183,6 +1202,7 @@ export class City extends Part {
         dead,
         seen,
       });
+    this.#remembered(p, hurt, dead, null); // the two of them have it from the court
     if (dead) {
       p.dead = true;
       if (m) this.dead[p.id - 1] = this.now;
@@ -1326,6 +1346,14 @@ export class City extends Part {
     );
   }
   #say(o, n) {
+    const me = n % 2 ? null : this.#ofYou(o.p);
+    if (me && me.fear > 0.3 && me.fear > me.pull) {
+      const one = l => l[Math.floor(hash(o.p.id, n, 949) * l.length)],
+        struck = this.trade.lives.own(this.mind(o.p)).some(m => m.by === 'you' && m.what);
+      return struck
+        ? one(['Do not. Please. I have not said anything to anybody.', 'It still hurts when it rains. Is that what you came to hear?', 'Not again. What do you want from me?'])
+        : one(['I was standing right there. I saw what you did.', 'I have children at home. Let me go by.', 'I dream of it. Did you know that?']); // prettier-ignore
+    }
     if (o.p.street) return this.street.says(o.p, n) ?? 'Hm.';
     const m = this.folk[o.p.id - 1],
       own = this.g.life?.says(o.p, n, m, this);
@@ -1451,6 +1479,7 @@ export class City extends Part {
     this.world.s.hour = day * 24;
     const you = this.world.you(FOLK);
     this.alert = Math.max(0, this.alert - dt);
+    if (!this.asleep) this.#shy(dt);
     if ((this.lit = (this.lit ?? 0) - dt) < 0) {
       this.lit = 0.4;
       const h = this.homes.list[0];

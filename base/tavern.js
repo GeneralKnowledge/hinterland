@@ -229,6 +229,7 @@ export class Tavern {
     const { s, r, works } = this,
       f = s.night?.fight;
     if (!f || f.done) return null;
+    if (f.snow) return (works.snowed?.settle(won), null); // among people who are not all from here (snowed.js)
     const a = s.folk[f.a],
       b = s.folk[f.b],
       w = won ?? (r() < 0.5 + 0.35 * (a.hot - b.hot) ? f.a : f.b),
@@ -324,7 +325,7 @@ export class Tavern {
   // The newest thing somebody knows that the player has not heard from them: { e: the deed, from: who told them, or -1 heard about town, -2 seen by themselves }
   tells(i, n = 0) {
     const { trade } = this.works,
-      l = this.s.folk[i].know
+      l = (this.s.folk[i]?.know ?? [])
         .map(([id, from]) => ({ e: trade.ledger.s.deeds.find(d => d.id === id), from }))
         .filter(k => k.e);
     return l.length ? l[(l.length - 1 - (n % l.length) + l.length) % l.length] : null;

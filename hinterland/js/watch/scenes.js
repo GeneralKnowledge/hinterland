@@ -8,6 +8,7 @@ import { shire } from 'weald/js/shire.js';
 import { sites as hamlets } from '../steading.js';
 import { on, said, CALLED, HOST } from '../meetings.js';
 import { LAKE } from '../lands.js';
+import { fallen } from 'base/snow.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
   pick = (o, k, or = '') => o[k] ?? or,
@@ -493,6 +494,75 @@ const MOMENTS = [
         return said ? `${one.p.name}: “${said}”` : 'The bell at dusk will shut it.';
       },
     })),
+  },
+  {
+    id: 'storm',
+    title: 'Snowed in at an inn',
+    about: 'Everybody who was on the road, one fire, and not enough beds.',
+    own: true,
+    // The next snowstorm that catches enough of them out there. Who comes, and what they have to tell, nobody knows before.
+    set(g, w) {
+      const { trade } = g.roads,
+        from = Math.floor(g.date()),
+        ahead = d => {
+          w.day += d - Math.floor(g.date());
+          w.hour(0.7);
+          trade.advance(g.date());
+        };
+      let best = null;
+      for (let d = from + 1; d < from + 2 * YEAR; d++) {
+        const o = g.wayside.all.find(({ at, works }) => works && fallen(d + 0.45, trade.s.seed, at.x, at.z, at.y).falling > 0.5); // prettier-ignore
+        if (!o) continue;
+        ahead(d);
+        const many = o => (o.works?.w.storm ? o.works.snowed.here.length : 0);
+        best = g.wayside.all.filter(o => many(o) > 11).sort((a, b) => many(b) - many(a))[0];
+        if (best) break;
+      }
+      if (!best) return null;
+      const [x, z, X, Z] = best.front('tavern'),
+        p = { x, y: best.at.y, z, yaw: Math.atan2(x - X, z - Z) };
+      w.go(p);
+      return { o: best, p };
+    },
+    beats: [
+      { secs: 14, at: (g, { it }) => it.p, far: 13, high: 9, side: 205, say: (g, { it }) => `${it.o.at.name}. Whoever was near enough has come in out of it.` }, // prettier-ignore
+      ...[0.71, 0.76, 0.8, 0.84, 0.95].map((T, n) => ({
+        T,
+        secs: n === 4 ? 24 : 34,
+        set(g, w) {
+          w.it.one = w.it.text = null;
+          w.it.until = 0;
+        },
+        // whoever is speaking; and when nobody is, the one who spoke last
+        who(g, w) {
+          const { it } = w,
+            said = n < 4 && it.o.spoken,
+            loud = said?.at,
+            find = f => g.crowd.list.find(q => q.p.of === it.o && !q.dead && f(q));
+          if (loud && loud !== it.one && g.date() > it.until && find(q => q.p.at === loud)) {
+            it.one = loud;
+            it.text = said.text;
+            it.until = g.date() + 0.002;
+          }
+          const o = (it.one && find(q => q.p.at === it.one)) ?? find(q => (n === 4 ? /lie|sleep/.test(q.act ?? '') : /sit|drink|talk/.test(q.act ?? ''))); // prettier-ignore
+          if (o) it.one = o.p.at;
+          return o ?? null;
+        },
+        at: (g, { it }) => { const { tavern: q } = it.o.of, [x, z] = it.o.on(q, -2, 1); return { x, y: q.d.y, z }; }, // prettier-ignore
+        far: 3.6,
+        high: 16,
+        say(g, { it }) {
+          const { snowed } = it.o.works,
+            { here } = snowed;
+          if (n === 4) {
+            const m = k => here.filter(o => o.bed === k).length,
+              l = [['on the floor', m('floor')], ['in chairs', m('chair')], ['on the stairs', m('stairs')]].filter(q => q[1]); // prettier-ignore
+            return l.length ? `${here.length} under one roof: ${l.map(q => `${q[1]} ${q[0]}`).join(', ')}.` : `${here.length} under one roof, and a bed for each.`; // prettier-ignore
+          }
+          return it.text ?? `${here.length} people, one fire.`;
+        },
+      })),
+    ],
   },
   {
     id: 'market',

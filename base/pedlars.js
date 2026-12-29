@@ -288,8 +288,7 @@ export class Pedlars {
   #hears(r) {
     const { trade } = this,
       n = trade.node[r.at],
-      l = trade.ledger
-        .deeds({ since: trade.day - 14, x: n.x, z: n.z, r: 1100 }, 12)
+      l = (trade.ledger?.deeds({ since: trade.day - 14, x: n.x, z: n.z, r: 1100 }, 12) ?? [])
         .filter(e => e.by !== 'you' || e.w > 1)
         .slice(0, 3);
     r.heard = [
@@ -306,7 +305,7 @@ export class Pedlars {
     const t = this.s.told[node],
       { trade } = this;
     if (!t || trade.day - t.day > 12) return null;
-    const deeds = trade.ledger.s.deeds.filter(e => t.ids.includes(e.id));
+    const deeds = (trade.ledger?.s.deeds ?? []).filter(e => t.ids.includes(e.id));
     return deeds.length ? { ...t, deeds } : null;
   }
 

@@ -271,6 +271,16 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **The preacher can be met.** Twice a day on the market; the dearer they are, the more people stand there. They speak against a ruler who lets the city starve, and whether that ruler dares to do something about it is up to what the ruler is like.
 - **Crowds without bread use the same streets and the same stones** as crowds after a funeral, only by day and without fire.
 
+## The city's hours, and those who live on the road (29 December 2026)
+
+- **Reuben's wishes**: water carried about at a certain time of day and other things at others, always people coming and going with their tasks; children who repeat the crier and live off tips; pedlars, tinkers and
+  knife grinders who go from village to village, not as a caravan, with news, snake oil and false prophets, and a showy wagon that gets people going.
+- **The hours belong to the city, not to a scene.** Whoever carries water is one of the thousand and does something else the rest of the day. Nobody appears for it.
+- **Repeating the crier for a coin is made up.** Criers in Paris were paid by the cry; that children lived off repeating them is not in any source we found.
+- **Nobody is a quack by birth.** Bold and hungry people begin to sell chalk; somebody who brooded and lived through a robbery begins to hear what the sky will do; whoever was driven off often enough mends pots.
+- **A robbed pedlar lives.** Somebody alone with a pack puts it down. Before that the road killed them all within a year.
+- **The prophet knows nothing.** They look at the sky like anybody else and are right about half of the time. One who has been right often is paid better and forgiven less.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

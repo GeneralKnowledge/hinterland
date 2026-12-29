@@ -218,6 +218,9 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   long, why they left, and who was killed, starved or lay ill there. Nobody hurries into a house where that happened, and whoever does pays less for it. Those who live there tell
   of those before them, the children's heights stay beside the door, one tool of the old trade hangs on the wall. **A farmhouse went away with its family**; it now stands for two
   years and falls in slowly. Whoever comes in that time mends it, rather than begin with a peg and a string.
+- **Seven parts each had a search of their own for the easiest way** (trade roads, village roads, caves, city streets, city plans, farm lanes, winding paths). There is one now, `base/easiest.js`,
+  with the same answers. The net of a city's streets is `base/net.js` and knows heights, so that streets can cross above each other. Bands that went home to a city walked through its
+  wall and houses, because the way across country ended in the middle of the city; now they go through a gate and by the streets, as citizens and guards do.
 
 ## Thieves (29 December 2026)
 

@@ -332,6 +332,14 @@ export class Site {
       };
     });
   }
+  // The way from a spot inside to one outside, both [x, z]: by the streets to the gate that lies best for whoever is out there, and a little for the other one too.
+  // Points from the first street to a few steps before the gate; gate: which it is, for whoever has to open it.
+  leave(here, far) {
+    const off = g => hypot(g.x - far[0], g.z - far[1]) + 0.3 * hypot(g.x - here[0], g.z - here[1]),
+      gate = this.gates.reduce((s, t) => (off(t) < off(s) ? t : s)),
+      door = gate.at(-16);
+    return Object.assign([...this.net.way(here, door), door, gate.at(18)], { gate });
+  }
   // One street as people live on it: from a gate inwards, so many metres of the road there. at(s, across): s metres along it, across to the left of
   // whoever goes that way; with true it also says which way the street runs there: [x, z, dx, dz]. It goes straight on past its ends.
   street(gate, from, to) {

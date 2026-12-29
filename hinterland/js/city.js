@@ -830,14 +830,9 @@ export class City extends Part {
       ins = o => this.rampart.within(o.x, o.z, -1),
       way = (s, t) => this.path(s, t).L.map(l => [l[2] + X, l[3] + Z]);
     if (ins(p) === ins(q)) return ins(p) ? way(p, q) : [];
-    const [here, far] = ins(p) ? [p, q] : [q, p],
-      // the gate that lies best for whoever is outside, and a little for the other one too
-      off = g => hypot(g.x - far.x, g.z - far.z) + 0.3 * hypot(g.x - here.x, g.z - here.z),
-      gate = this.site.gates.reduce((s, t) => (off(t) < off(s) ? t : s)),
-      [i, o] = [gate.at(-16), gate.at(18)].map(([x, z]) => ({ x, z })),
-      out = [o.x + X, o.z + Z],
-      into = [i.x + X, i.z + Z];
-    return Object.assign(ins(p) ? [...way(p, i), out] : [out, into, ...way(i, q)], { gate });
+    const l = ins(p) ? this.site.leave([p.x, p.z], [q.x, q.z]) : this.site.leave([q.x, q.z], [p.x, p.z]),
+      w = l.map(([x, z]) => [x + X, z + Z]);
+    return Object.assign(ins(p) ? w : [...w.reverse(), [b.x, b.z]], { gate: l.gate });
   }
   get ready() {
     return this.built && (!this.street || !!this.street.today);

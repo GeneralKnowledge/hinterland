@@ -34,3 +34,31 @@ test('somebody on the bridge is on the bridge, and somebody below it below', () 
   assert.ok(n.knots[n.near(0, 0.5, 3)].h > 2.5);
   assert.ok(n.knots[n.near(0, 0.5, 0)].h < 0.1);
 });
+test('whoever goes into a city on foot goes through a gate and by its streets, and out the same way', async () => {
+  const { net } = await import('hinterland/js/roads.js'),
+    { CITIES } = await import('hinterland/js/lands.js'),
+    { cities } = await import('hinterland/js/cities.js'),
+    { lead } = await import('hinterland/js/lead.js'),
+    { Trade } = await import('base/trade.js'),
+    { Ledger } = await import('base/ledger.js'),
+    t = new Trade(net(), new Ledger({}), 1, null, 200),
+    D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  for (const c of CITIES)
+    for (const [u, v] of [[700, 500], [-600, 300], [100, -800]]) {
+      const site = cities[c.id],
+        M = site.place('market'),
+        far = [c.x + u, c.z + v],
+        m = [c.x + M.x, c.z + M.z];
+      for (const l of [lead(t, far, m), lead(t, m, far)]) {
+        assert.ok(l.every(q => q.length === 3 && Number.isFinite(q[0]) && Number.isFinite(q[1])));
+        const [first, last] = [l[0], l.at(-1)];
+        assert.ok(l[0][0] === (first[0] === m[0] ? m : far)[0] && D(last, D(first, m) < 1 ? far : m) < 0.01);
+        // wherever the edge of the city is crossed there is a gate
+        for (const [i, q] of l.entries()) {
+          if (!i) continue;
+          const [a, b] = [l[i - 1], q].map(p => site.outside(p[0] - c.x, p[1] - c.z) > 0);
+          if (a !== b) assert.ok(site.gates.some(g => { const e = g.at(0); return D([e[0] + c.x, e[1] + c.z], q) < 30; }), `${c.id} ${q}`);
+        }
+      }
+    }
+}); // prettier-ignore

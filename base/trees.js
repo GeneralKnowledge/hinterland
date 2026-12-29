@@ -4,6 +4,7 @@ import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-green.js';
 import { BROAD, FINE, FROND, LARCH, NEEDLE, WILLOW } from './plants.js';
 import { hash, rng, lerp, smooth } from './random.js';
+import { FarWood } from './farwood.js';
 
 export const KINDS = [
   {
@@ -581,7 +582,8 @@ export class Grove {
   // plant(x, z): null, or { kind, size, y } for a tree at that place. spacing: metres between places tried.
   // also(x, z, size): trees that stand in that square come what may, each { x, z, y, s: how big, kind }.
   // stands(x, z), if a game lets trees be cut (felling.js): 1 for a whole tree, 0 for none, or how far it has grown back.
-  constructor(stage, { plant, also, stands, spacing = 7.5, far = 1900, kinds = KINDS }) {
+  // beyond: whether the wood goes on behind the last of its trees, as far as one can see (farwood.js).
+  constructor(stage, { plant, also, stands, spacing = 7.5, far = 1900, kinds = KINDS, beyond = false }) {
     Object.assign(this, {
       stage,
       plant,
@@ -655,6 +657,7 @@ export class Grove {
     this.shadows = this.#distant(stage.shade, { SHADE: 1 }, 1);
     this.toSun = { value: stage.sky.light };
     this.shadows.mesh.material.uniforms.uToSun = this.toSun;
+    if (beyond) this.beyond = new FarWood(this, spacing);
     stage.shadeFor = i => this.#shade(i);
     stage.before.push(full => this.update(full));
     this.box = new THREE.Box3();
@@ -753,6 +756,7 @@ export class Grove {
     } // prettier-ignore
     while (album.length) {
       this.shoot(album.pop(), true);
+      if (!album.length) this.beyond?.shoot();
       if (!all) return;
     }
   }
@@ -924,6 +928,7 @@ export class Grove {
       { eye, frustum } = stage;
     this.#tend(all);
     this.#season(all);
+    this.beyond?.update(this.far, all);
     this.from.value.set(base.x - eye.x, base.y - eye.y, base.z - eye.z);
     for (const g of [...this.A, ...this.B]) g.instanceCount = 0;
     const lists = this.fars.map(() => 0),

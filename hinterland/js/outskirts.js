@@ -3,7 +3,7 @@
 // It belongs to no one land, so it is a part of its own.
 import { Part } from './part.js';
 import * as THREE from 'base/vendor/three.module.min.js';
-import { Mason } from 'base/blocks.js';
+import { Mason, given } from 'base/blocks.js';
 import { Homes } from 'base/homes.js';
 import { Things } from 'base/things.js';
 import { KINDS, household, yard } from 'base/goods.js';
@@ -306,7 +306,7 @@ export class Outskirts extends Part {
       const b = new Mason(0.3 + 0.1 * k),
         at = { x: 0, y: -999, z: 0 };
       draw(b, k);
-      const m = new THREE.Mesh(b.geometry(), this.homes.mat);
+      const m = new THREE.Mesh(given(b.geometry()), this.homes.mat);
       m.visible = false;
       m.renderOrder = 1;
       m.rotation.order = 'YXZ';

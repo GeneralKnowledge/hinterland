@@ -71,38 +71,8 @@ export function restore(st, saved) {
   return fill(st, o);
 }
 
-// ---- how a game is written down. Whenever that changes: VERSION one up, one more step at the end of STEPS, and a test in tests/state.test.mjs
-// that an older game is still taken up. base/keep.js counts the steps through.
-export const VERSION = 5;
-export const STEPS = [
-  // 0, everything before 28 December 2026
-  s => {
-    if (!s.axe) s.sword = 2; // from before there was anything to hold but the axe
-    s.axe = 1;
-    if (s.task && !Array.isArray(s.task)) s.task = [{ ...s.task, kind: 'waiting' }]; // there was only one errand once
-    s.seed ??= 1;
-    return s;
-  },
-  // 1, when there was nothing to own but one sword
-  s => {
-    s.arms = s.sword === 1 ? [2, 1] : [2];
-    return s;
-  },
-  // 2, when everybody was nobody in particular
-  s => {
-    s.life = null;
-    return s;
-  },
-  // 3, when nobody grew anything but corn
-  s => {
-    s.bag = { food: 0, wood: 0, coin: 0, ...s.bag, goods: s.bag?.goods ?? {} };
-    return s;
-  },
-  // 4, when nobody could go wild
-  s => {
-    s.savage = null;
-    return s;
-  },
-];
+// ---- how a game is written down. Whenever that changes, or the land does (other towns, other roads): VERSION one up. While the land is still being
+// made, older games are not brought up to it: base/keep.js puts them aside and a new one begins.
+export const VERSION = 6;
 // Can somebody go on from here?
 export const sound = s => ['x', 'z', 'T', 'era', 'seed', 'played'].every(k => Number.isFinite(s[k]));

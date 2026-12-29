@@ -399,6 +399,34 @@ void main(){
   #endif
 }`;
 
+// Stands of trees, further off than those one by one (farwood.js). First their pictures, put together from those of single trees.
+export const standV = /* glsl */ `
+in vec4 aOne,aTwo;uniform vec2 uCells;out vec2 vQ;flat out float vTone;
+void main(){vec2 q=position.xy;vQ=vec2((aTwo.y+.5+q.x*.5)/8.,(aOne.y+q.y)/uCells.y);vTone=aTwo.z;
+  vec2 at=vec2((aOne.x+.5+.5*(aOne.z+q.x*aTwo.x))/uCells.x,(aOne.y+q.y*aOne.w/1.12)/uCells.y);gl_Position=vec4(at*2.-1.,.9-1.8*aTwo.w,1.);}`;
+export const standF = /* glsl */ `
+precision highp float;uniform sampler2D tPhoto,tFaces;in vec2 vQ;flat in float vTone;layout(location=0) out vec4 oPhoto;layout(location=1) out vec4 oFace;
+void main(){vec4 a=texture(tPhoto,vQ),k=texture(tFaces,vQ);if(a.a<.42)discard;oPhoto=vec4(a.rgb/a.a*sqrt(.72+.56*vTone),1.);oFace=k/a.a;}`;
+// Each stands on the ground as sandV draws it there. tStands: where, how big (0: none), kind, picture and colour in one number.
+export const farWoodV = /* glsl */ `
+${COMMON}
+uniform highp sampler2D tStands;uniform vec3 uFrom;uniform vec4 uBegins;uniform float uTall[KINDS],uWide[RINGS],uEnds[RINGS];attribute vec2 aTile;
+varying vec3 vP;varying vec2 vQ;varying vec3 vR;varying vec4 vT;varying float vS;
+void main(){
+  vec4 A=texelFetch(tStands,ivec2(int(position.z),int(aTile.x)),0);int ring=int(aTile.y);vec2 at=A.xy+uFrom.xz;float d=length(at),tone=fract(A.w);
+  vec4 lie=clipTex(tA,at);if(dot(lie.xy,lie.xy)>.52)A.z=0.; // too steep to stand on
+  float e=(uLod.z>0.?length(vec3(at.x,groundAt(at,int(lodAt(at)))-uCam.y,at.y)):d)*(.95+.1*tone),show=ring==0?smoothstep(uBegins.x,uBegins.y,e):smoothstep(uEnds[max(ring-1,0)]*.90,uEnds[max(ring-1,0)]*.97,d);show*=1.-smoothstep(uEnds[ring]*(ring==RINGS-1?.75:.93),uEnds[ring],d);
+  if(A.z<=0.||show<=0.){gl_Position=vec4(0.,0.,2.,1.);return;}
+  vec2 f=-at/d,q=position.xy;vR=vec3(f.y,0.,-f.x);
+  vec2 g=at+vR.xz*q.x*uWide[ring]*.7;float c=max(abs(g.x),abs(g.y));int l=int(clamp(ceil(log2(c/23.5)),uLod.x,uLod.y));float s=.25*exp2(float(l)),h=groundAt(g,l),m=l==int(uLod.y)?0.:smoothstep(81.,94.,c/s);if(m>0.)h=mix(h,groundAt(g,min(l+1,int(uLod.y))),m); // either end on the ground under it
+  int code=int(A.w),kind=code/LOOKS;float look=float(code-kind*LOOKS+ring*LOOKS);
+  vec3 o=vec3(at.x,h-uCam.y-.6,at.y),up=vec3(0.,1.,0.),v=normalize(o);
+  up=normalize(mix(up,normalize(up-v*v.y),smoothstep(.2,.7,-v.y)));
+  vQ=vec2((look+.5+q.x*.5)/float(LOOKS*RINGS),(float(kind)+q.y)/float(KINDS));
+  vP=o+vR*q.x*uWide[ring]+up*q.y*uTall[kind]*A.z;vT=vec4(tone*.6+.2,show,q.y,0.);vS=softSand(at,h+uTall[kind]*.6*A.z);
+  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
+}`;
+
 // Moving water. aFlow: which way it runs, how fast, how white it is.
 export const waterV = /* glsl */ `
 ${COMMON}

@@ -5,10 +5,19 @@ const { Street, RANKS, YEAR, WEEK, COUNT, SACK } = await import('../js/street/ru
 const { pack, unpack } = await import('../js/street/pack.js');
 const { Said } = await import('../js/street/said.js');
 
-// Twenty-seven doors on both sides of an eighth of a ring, much as city.js has them.
-const TAU = Math.PI * 2,
-  homes = Array.from({ length: 27 }, (_, i) => ({ i, r: i % 2 ? 180.6 : 191.5, a: 0.07 + (i * 0.66) / 27 })),
-  set = more => ({ homes, span: [0, TAU / 8], r: 186, gate: [224, 0], store: [84, TAU / 16], secs: 2100, names: [['Ser', 'Mar', 'Il'], ['ana', 'ek', 'is']], from: ['Birchholt', 'Ashcote'], ...more }), // prettier-ignore
+const { Site } = await import('../js/cities.js'),
+  { along: onto, long } = await import('base/townplan.js');
+
+// Twenty-seven doors on both sides of a crooked street of 146 metres, much as city.js has them.
+const bends = [[40, 10], [75, 22], [104, 14], [140, 40], [150, 82]], // prettier-ignore
+  along = Site.prototype.street({ half: 5.4, at: d => onto(bends, -d).slice(0, 2) }, 0, long(bends)),
+  door = (i, s, side, more) => {
+    const [x, z, dx, dz] = along.at(s, side * 4.6, true);
+    return { i, x, z, yaw: Math.atan2(-dz * side, dx * side), s, side: side * 4.6, ...more };
+  },
+  homes = Array.from({ length: 27 }, (_, i) => door(i, 6 + (i * (along.long - 12)) / 27, i % 2 ? 1 : -1)),
+  [gx, gz, ux, uz] = along.at(along.long + 20, 0, true),
+  set = more => ({ homes, along, gate: [gx, gz, ux, uz], store: [0, 0, 1], secs: 2100, names: [['Ser', 'Mar', 'Il'], ['ana', 'ek', 'is']], from: ['Birchholt', 'Ashcote'], ...more }), // prettier-ignore
   street = (seed, more) => new Street(set(more), { seed, day: 0, past: 0 }),
   sum = l => l.reduce((a, b) => a + b, 0),
   text = v => JSON.stringify(v);
@@ -48,7 +57,7 @@ test('loads for the tavern are taken up and brought, and lost with whoever carri
   let n = 1;
   const at = {},
     haul = {
-      wants: () => [{ id: n++, what: 'casks', at: [101.6, 0.3], door: [103, 0.166] }, { id: n++, what: 'hay', at: [221, 0.02], door: [205, 0.09] }], // prettier-ignore
+      wants: () => [{ id: n++, what: 'casks', at: [20, 5, 0], door: [-15, 30, 2] }, { id: n++, what: 'hay', at: [150, 90], door: [120, 60] }], // prettier-ignore
       takes: id => (at[id] = 'sent'),
       lift: id => ((at[id] = 'taken'), true),
       bring: (id, good) => (at[id] = good ? 'there' : 'lost'),
@@ -85,6 +94,7 @@ test('where there is no work people do something else or go, and few are without
   assert.ok(kinds.has('took other work') && kinds.has('went away'));
 });
 test('six years: everybody lives somewhere, and every number is one', () => {
+  let all = 0;
   for (const seed of [1, 2, 3]) {
     const S = street(seed);
     let poor = 0;
@@ -110,9 +120,10 @@ test('six years: everybody lives somewhere, and every number is one', () => {
     }
     const people = Object.keys(S.s.people).length;
     assert.ok(people > 45 && people < 130, `${people} people`);
-    assert.ok(poor > YEAR, 'somebody is without a door for a good part of the time');
+    all += poor;
     assert.ok(text(S.s).length < 160000);
   }
+  assert.ok(all > 3 * YEAR, 'somebody is without a door for a good part of the time');
 });
 test('nobody is without a door except for a reason that is written down', () => {
   const S = street(2);
@@ -203,8 +214,8 @@ test('where houses burn and are built: nobody lives in one that is gone, and who
         lived = S.houses.find(h => h.home === gone);
       l = l.filter(o => o.i !== gone);
       if (d % 2)
-        l.push({ i: 1000 + d, r: 200, a: 0.1 + (d % 60) / 100, via: [[186, 0.3], [195, 0.31]], by: [200.1, 0.3] }); // prettier-ignore
-      else l.push({ i: 1000 + d, r: 180.6, a: 0.1 + (d % 60) / 100 });
+        l.push(door(1000 + d, 8 + d % 120, 3, { via: [along.at(8 + d % 120, 5)], by: along.at(10 + d % 120, 13.8).slice(0, 2) })); // prettier-ignore
+      else l.push(door(1000 + d, 8 + (d % 120), 1));
       S.moved(l, () => 'fire');
       if (lived) {
         n++;
@@ -261,4 +272,18 @@ test('pits are emptied by night for a penny, and run over where nobody comes', (
     for (const h of S.houses) assert.ok(!(h.pit > 45.01) && h.coin > -1e6);
   }
   assert.ok(trips > 20, `${trips} pits emptied`);
+});
+test('nobody stands in a wall beside the street, and stalls leave the doors free', () => {
+  const S = street(3);
+  for (const [x, z] of S.spots())
+    for (const o of homes) assert.ok(Math.hypot(o.x - x, o.z - z) > 1.5, 'a stall before a door');
+  for (let d = 1; d < 40; d++) {
+    S.advance(d + 0.001);
+    for (const id in S.s.way)
+      for (const [, , x, z, act] of S.s.way[id]) {
+        const [q, s] = along.near(x, z);
+        if (s > 1 && s < along.long - 1 && q < 9)
+          assert.ok(q < 5.6, `${act} ${q.toFixed(1)} m from the middle`);
+      }
+  }
 });

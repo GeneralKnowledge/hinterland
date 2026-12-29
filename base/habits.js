@@ -17,7 +17,8 @@ const { floor, sin, cos, PI, min } = Math,
   q = (k, i) => hash(floor(k * 7919), i, 2050),
   pick = (l, u) => l[floor(u * l.length * 0.9999)],
   CHALK = rag(DYE.bone),
-  ball = (b, x, y, z, r, m, flat = 1) => F.drum(b, [x, y, z], [x, y + 2 * r * flat, z], r, { ...m, thin: 0.75 }, 8);
+  ball = (b, x, y, z, r, m, flat = 1) =>
+    F.drum(b, [x, y, z], [x, y + 2 * r * flat, z], r, { ...m, thin: 0.75 }, 8);
 
 // A small beast asleep, nose to tail: what one sees is a cushion with ears.
 function curled(b, k, s, dyes) {
@@ -29,7 +30,8 @@ function curled(b, k, s, dyes) {
   }
   const [x, z] = [cos(0.1) * s * 0.42, sin(0.1) * s * 0.42];
   ball(b, x, 0.02, z, s * 0.15, m);
-  for (const e of [-1, 1]) b.block(x + e * s * 0.07, s * 0.27, z, s * 0.07, s * 0.1, s * 0.03, { ...m, tx: 0.2 });
+  for (const e of [-1, 1])
+    b.block(x + e * s * 0.07, s * 0.27, z, s * 0.07, s * 0.1, s * 0.03, { ...m, tx: 0.2 });
 }
 function hen(b, k) {
   const m = rag(pick([DYE.rust, DYE.bone, DYE.clay, DYE.soot], q(k, 1)));
@@ -404,7 +406,14 @@ export const HANGS = {
 HUNG.cage = (b, k) => {
   stick(b, [0, 0, 0], [0, -0.2, 0], 0.005, iron);
   for (const y of [-0.24, -0.62]) F.drum(b, [0, y, 0], [0, y - 0.015, 0], 0.15, { ...w, seed: k }, 12);
-  for (let i = 0; i < 12; i++) stick(b, [0.145 * cos(i * 0.524), -0.24, 0.145 * sin(i * 0.524)], [0.145 * cos(i * 0.524), -0.62, 0.145 * sin(i * 0.524)], 0.004, w);
+  for (let i = 0; i < 12; i++)
+    stick(
+      b,
+      [0.145 * cos(i * 0.524), -0.24, 0.145 * sin(i * 0.524)],
+      [0.145 * cos(i * 0.524), -0.62, 0.145 * sin(i * 0.524)],
+      0.004,
+      w,
+    );
   stick(b, [-0.13, -0.47, 0], [0.13, -0.47, 0], 0.006, w);
   const m = rag(pick([DYE.ochre, DYE.moss, DYE.madder, DYE.ash], q(k, 1)));
   F.drum(b, [0.03, -0.45, 0.03], [0.03, -0.39, -0.03], 0.027, m, 7);
@@ -412,7 +421,10 @@ HUNG.cage = (b, k) => {
 };
 
 const poor = h => (h.means < 0.4 ? 1 : 0.3),
-  is = (...l) => h => (l.includes(h.trade) ? 1 : 0),
+  is =
+    (...l) =>
+    h =>
+      l.includes(h.trade) ? 1 : 0,
   grown = h => h.heads - h.kids - h.babes,
   men = h => 1 - (h.women ?? grown(h) / 2) / (grown(h) || 1);
 export const HABITS = {

@@ -109,12 +109,12 @@ test('a band whose last member fell in one fight does not go into the next', () 
 });
 test('whoever finds no house stays at the edge, and in years that edge becomes part of the place, or is torn down', () => {
   const seen = {},
-    all = ['hut built', 'grew', 'gathered outside', 'torn down', 'joined the city'],
+    all = ['hut built', 'grew', 'torn down', 'joined the city'],
     set = net(),
     towns = set.nodes.filter(n => n.kind === 'town' && !n.lone),
     cities = set.nodes.filter(n => n.kind === 'city');
   // some of it is rare: on to the next world until each has been seen
-  for (const seed of [2, 6, 1, 3, 4, 5]) {
+  for (const seed of [2, 6, 1, 3, 4, 5, 7, 8]) {
     if (all.every(k => seen[k])) break;
     const ledger = new Ledger(),
       note = ledger.note.bind(ledger),

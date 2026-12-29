@@ -114,7 +114,7 @@ export class Fields {
   #free(x, z, r, open = 1) {
     if (road(x, z) < r + 3 || tidy(x, z) || hallowed(x, z, r + 6) || loneNear(x, z, 22 + r).length)
       return false;
-    if (CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 290)) return false;
+    if (CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 345)) return false;
     if (settled(x, z, 62 + r)) return false;
     const y = sample(x, z);
     if (out.hue > open) return false;

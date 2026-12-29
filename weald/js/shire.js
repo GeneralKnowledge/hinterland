@@ -56,7 +56,7 @@ export function mereOf(i, j) {
       const c = o.x,
         d = o.z,
         y = o.even;
-      if (!fits('weald', c, d, r + 260) || where.taken?.(c, d, r + 160)) continue;
+      if (tideless(c, d) < 350 + r || !fits('weald', c, d, r + 260) || where.taken?.(c, d, r + 160)) continue;
       let v = 0;
       for (let q = 0; q < 8; q++)
         v = Math.max(
@@ -992,7 +992,7 @@ export function fenOf(i, j) {
       if (lake && Math.hypot(lake.x - x, lake.z - z) < lake.r * 1.7 + free + 60) continue;
       if (o.places.some(p => D(p, { x, z }) < free + 190)) continue;
       if (o.ruins.some(q => D(q, { x, z }) < free + q.r * 1.6 + 26)) continue;
-      if (!fits('weald', x, z, free + 90) || where.taken?.(x, z, free) || where.crossed?.(x, z, free + 24))
+      if (tideless(x, z) < 350 + free || !fits('weald', x, z, free + 90) || where.taken?.(x, z, free) || where.crossed?.(x, z, free + 24))
         continue;
       let y = 0,
         low = 1e9,
@@ -1074,7 +1074,7 @@ function bog(i, j, key) {
     if (o.places.some(p => D(p, { x, z }) < 110 + c / 2)) continue;
     if (o.ruins.some(q => D(q, { x, z }) < q.r * 1.6 + c / 2 + 10)) continue;
     if (lake && Math.hypot(lake.x - x, lake.z - z) < lake.r * 1.7 + c) continue;
-    if (!fits('weald', x, z, c) || where.taken?.(x, z, c / 2) || where.crossed?.(x, z, r)) continue;
+    if (tideless(x, z) < 350 + c || !fits('weald', x, z, c) || where.taken?.(x, z, c / 2) || where.crossed?.(x, z, r)) continue;
     let low = 1e9,
       high = -1e9;
     for (let q = 0; q < 8; q++) {
@@ -1177,7 +1177,7 @@ export function copsesOf(i, j) {
       if (o.places.some(q => D(q, { x, z }) < all + 60)) continue;
       if (p.fields.some(q => Math.hypot(p.x + q.x - x, p.z + q.z - z) < all + Math.hypot(q.w, q.d))) continue;
       if (o.ruins.some(q => D(q, { x, z }) < all + q.r * 1.6 + 26)) continue;
-      if (!fits('weald', x, z, all + 60) || where.taken?.(x, z, all) || where.crossed?.(x, z, all)) continue;
+      if (tideless(x, z) < 350 + all || !fits('weald', x, z, all + 60) || where.taken?.(x, z, all) || where.crossed?.(x, z, all)) continue;
       const way = w => w.some((q, m) => m && gap(w[m - 1], q, x, z) < all + 9);
       if (o.lines.some(q => way(q.way)) || o.ruins.some(q => q.way && way(q.way))) continue;
       const y = [0, 1, 2, 3, 4, 5].map(q => raw(x + Math.cos(q * 1.047) * r, z + Math.sin(q * 1.047) * r));

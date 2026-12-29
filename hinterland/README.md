@@ -15,6 +15,19 @@ The storm circle (`base/stormring.js`) stands east of the lake where the grass r
 
 The forest is one kind of wood, old oak and beech; what lies and grows on its floor, where and why: [`FOREST-FLOOR.md`](FOREST-FLOOR.md).
 
+## The sea
+
+West of the forest the land ends (`js/coast.js`, sums only): beaches with dunes behind, cliffs with a shelf of rock and stacks before them, and a bay with a harbour
+town, Saltwick. A lake is a level with a shore; the sea is these four things, and everything on the coast asks for them:
+
+- **Tide.** `level(date)`: high water every 0.57 days, 1.9 m to either side of the mean at full and new moon, 0.7 m at half moon. `turn(date, high)` is the last or next high or low water.
+- **Swell** (`g.sea.swell`, metres): rises for hours in wind and storm and takes a day to go down. `base/ocean.js` draws it, lets it break where the bed is a third deeper than it is high, and runs it up the sand; `height(x, z, bed)` is where the water is, for whatever floats.
+- **What it leaves**: wet sand, a dark line at the last high water (in the ground's shader, `SHORED`), and what lies along it until a higher tide comes (`js/harbour/wrack.js`).
+- **Its own day.** Boats can only leave and land while there is water over the mud, so the harbour lives by the tide and not by the sun. `js/harbour/fleet.js` works out from the date alone where each boat and each person is; `place.js` draws the harbour and says what they say; `gulls.js` are the birds. Nobody goes out when the swell is above 1.75 m.
+
+The town itself is a place of the forest like any other (`port` in `weald/js/shire.js`, given by `where.more.weald.haven`). For animals: `sea.near('ledge' or 'bank', x, z, r)` of `coast.js` finds flat rocks above
+high water and sand that is dry for a few hours.
+
 ## The people of the open hand
 
 A people of the forest like the others (`cult` in `SORTS`, `weald/js/shire.js`): they farm, trade, marry and quarrel. Only their dark red
@@ -163,6 +176,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Title, menu, keys and buttons; the pages; news at the foot of the picture | `menu.js`, `pages.js`, `news.js` | `g.hint(line, seconds)` |
 | Saving, beginning again, setting a game aside for a test | `saving.js`, with `base/keep.js` | offers `save()` and `load()` |
 | Villagers and their quarrels, one `World` for each square of country | `base/world.js`, opened and put away by `base/realms.js` | changes it only through its methods (`strike`, `take`, `wrong`) |
+| The sea: how high it stands, how high it runs, what is wet, and the harbour town's boats and people | `js/coast.js` (sums), `js/sea.js` (`g.sea`), `js/harbour/`; how it looks, `base/ocean.js` and `base/ships.js`. Only the date and the weather decide, so nothing is saved | asks `level(date)`, `sea.y`, `shore(x, z)` (metres inland), `g.sea.ocean.height(x, z, bed)` |
 | The people of Birchholt and Ashcote: who they are, family, wants, what they know and think of each other and of the traveller | `js/village.js`, with `lives/` and `record/` | asks `g.village`: `who`, `richest`, `sets`, `back`, `tell`, `owe`, `pay`, `keys`, `found`, `returns`, `robs`, `secrets` |
 | Snares, box traps, fish traps and weirs, and what is whittled | rules in `base/traps.js`, how they look in `base/whittle.js`, whose they are and what one can do in `js/traps.js`. The traveller's are in the ledger (`made`); a hunter's or a fisherman's follow from the hut and the hour | asks `g.traps`: `line` (where those of a hut are), `round` (when they are looked at), `stands`, `haul`, `warren`, `pool`; `st.kit` is what one carries |
 | How much people have taken from the land round where they live (trees, firewood, mushrooms, game): one rule for a farm, a village, the huts outside a gate and a city | `base/gathered.js`, worked out from who lives where, so nothing is saved; who lives where, `gathered` in `js/map.js`, and the huts, `js/outsideview.js` | `gathered.at(x, z)`, 0 where nobody goes to 1 where nothing is left: asked by the ground (`js/map.js`), trees and undergrowth (`js/grows.js`), what lies about (`js/game/country.js`), stumps (`js/outskirts.js`) and deer (`js/deer.js`) |

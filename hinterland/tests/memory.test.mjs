@@ -49,7 +49,7 @@ test('who once saw what wolves do lies awake when they howl, and breaks some nig
 });
 test('in the wild it comes from what happened there, is saved with the world, and can be told', () => {
   let broke = 0;
-  for (const seed of [1, 2, 3, 4]) {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
     const t = new Trade(net(), new Ledger(), seed);
     t.advance(400);
     assert.equal(wrong(t.s.lives), null);
@@ -69,7 +69,7 @@ test('in the wild it comes from what happened there, is saved with the world, an
       assert.deepEqual(copy(c.s.lives), copy(t.s.lives));
     }
   }
-  assert.ok(broke > 4 && broke < 120, `${broke} in four worlds`);
+  assert.ok(broke > 4 && broke < 120, `${broke} in six worlds`);
 });
 
 test('a blow is remembered by both and by those who stood there, a beating only once; what is lost is lost for good', () => {

@@ -19,6 +19,8 @@ import { talk } from './talk.js';
 import { Brawl, biting, through, rings } from './brawl.js';
 import { Wounds, severs } from './wounds.js';
 import { Pieces } from './pieces.js';
+import { Doorways } from './doorway.js';
+import { shares, round as ring, lane } from './together.js';
 import { Gore } from './gore.js';
 import { Drops } from './drops.js';
 import { stuckIn } from './stuck.js';
@@ -132,6 +134,12 @@ export class People {
     this.errands = new Errands(this);
     this.clock = 0;
   }
+  // The how many-th of how many they are of those who do the same work there. Settled for the day, so that nobody has to change places at work.
+  #part(p, h) {
+    const day = Math.floor(h.world?.day ?? 0);
+    if (h.parts?.day !== day) h.parts = { day, of: shares(h.world?.at?.(p.home) ?? []) };
+    return h.parts.of.get(p.id) ?? [(p.id * 0.618) % 1, 1];
+  }
   // A place to be, for someone doing something during one stretch of the day.
   // to: which house they have gone to see somebody at; side: of its door, -1 or 1. Comes back as
   // [x, z, whether it is work, what they look at, the corners on the way in, what those lead into, which work in the fields].
@@ -143,43 +151,45 @@ export class People {
     { to = 0, side = 0, round = null, at = null, look = null, way = null, within = null, wide = 2.6 } = {},
   ) {
     const r = i => hash(p.id, k, 880 + i),
-      a = r(1) * 6.283;
+      a = r(1) * 6.283,
+      // which part of the work is theirs: their own side of the store, their own lane in the field
+      [i, n] = this.#part(p, h),
+      by = turn =>
+        ring(i, n, { turn: hash(Math.round(h.x), Math.floor(h.world?.day ?? 0), 897) + turn, luck: r(1) });
     switch (doing) {
       case 'farmer': {
         if (!h.fields.length) return [h.store.x + 3, h.store.z, 1];
         const f = h.fields[p.id % h.fields.length],
           g = h.fields.filter(q => q.used),
-          q = g.length ? g[(p.id + (k >> 2)) % g.length] : f,
+          q = g.length ? g[(Math.floor(i) + (k >> 2)) % g.length] : f,
           job = task(h, q, h.world?.day ?? 0, r(4)),
           u = job ? job.u + (r(2) - 0.5) * (job.wide - 1.2) : (r(2) - 0.5) * 1.7 * q.w,
-          v = (r(3) - 0.5) * 1.7 * q.d;
+          v = lane(i, n, r(3)) * 0.85 * q.d,
+          [sa, ca] = by(0);
         if (!job)
-          return [
-            h.store.x + 3 * Math.sin(a),
-            h.store.z + 3 * Math.cos(a),
-            1,
-            [h.store.x, h.store.z],
-            null,
-            null,
-            'thresh',
-          ]; // nothing to do out there
+          return [h.store.x + 3 * sa, h.store.z + 3 * ca, 1, [h.store.x, h.store.z], null, null, 'thresh']; // nothing to do out there
         // what was cut goes to the store, every third time
         if (this.crowd.moves?.uses && (job.work === 'reap' || job.work === 'glean') && k % 3 === 2)
-          return [h.store.x + 3.2 * Math.sin(a), h.store.z + 3.2 * Math.cos(a), 1, [h.store.x, h.store.z], null, null, 'stack']; // prettier-ignore
+          return [h.store.x + 3.2 * sa, h.store.z + 3.2 * ca, 1, [h.store.x, h.store.z], null, null, 'stack']; // prettier-ignore
         return [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c, 1, null, null, null, job.work];
       }
       case 'woodcutter': {
-        if (k % 3 === 0)
-          return [h.pile.x + 1.6, h.pile.z + (r(2) - 0.5) * 2, 1, [h.pile.x, h.pile.z], null, null, 'split'];
+        // not all of them at the pile at once, and there each at a side of it
+        const j = k + Math.floor(i),
+          [s, c] = by(0.3);
+        if (j % 3 === 0)
+          return [h.pile.x + 1.9 * s, h.pile.z + 1.9 * c, 1, [h.pile.x, h.pile.z], null, null, 'split'];
         const b =
             (h.side > 0 ? 0 : Math.PI) +
-            (hash(p.id, Math.floor(k / 3), 890) - 0.5) * 2.4 +
+            (hash(p.id, Math.floor(j / 3), 890) - 0.5) * 2.4 +
             (Math.PI / 2) * (p.id % 2 ? 1 : -1) * 0.8,
           q = 60 + 14 * r(3);
         return [Math.cos(b) * q, Math.sin(b) * q, 1];
       }
-      case 'digger':
-        return [h.dig.x + Math.cos(a) * 2.3, h.dig.z + Math.sin(a) * 2, 1];
+      case 'digger': {
+        const [s, c] = by(0);
+        return [h.dig.x + c * 2.3, h.dig.z + s * 2, 1];
+      }
       case 'gatherer': {
         const b = p.id * 1.3 + k * 0.35,
           q = 48 + 16 * r(2);
@@ -190,8 +200,10 @@ export class People {
         const b = p.id * 2.1 + k * 0.7;
         return [Math.cos(b) * 39, Math.sin(b) * 39, 0];
       }
-      case 'merchant':
-        return [h.store.x + Math.cos(a) * 3, h.store.z + Math.sin(a) * 3, 0];
+      case 'merchant': {
+        const [s, c] = by(0.5);
+        return [h.store.x + c * 3, h.store.z + s * 3, 0];
+      }
       case 'by the fire': {
         const b = ((p.id * 0.618) % 1) * 6.283;
         return [Math.cos(b) * 2.75, Math.sin(b) * 2.75, 0];
@@ -236,6 +248,23 @@ export class People {
       default:
         return [Math.cos(a) * 9, Math.sin(a) * 9, 0];
     }
+  }
+  // The door of a village's house nearest to a place (doorway.js).
+  #doorAt(x, z) {
+    let best = null,
+      far = 2;
+    for (const h of this.homes.list)
+      if (Math.hypot(h.x - x, h.z - z) < 70)
+        for (const [i, m] of (h.plots ?? []).entries()) {
+          if (i >= (h.drawn ?? 3)) break;
+          const at = Math.max(-0.5, Math.min(0.5, m.seed - 0.5)) * m.w * 0.35, // as house() in homes.js has it
+            [c, s] = [Math.cos(m.yaw), Math.sin(m.yaw)],
+            u = h.x + m.x + at * c - (s * m.d) / 2,
+            v = h.z + m.z - at * s - (c * m.d) / 2,
+            d = Math.hypot(u - x, v - z);
+          if (d < far) ((far = d), (best = { id: `${h.id}:${i}`, x: u, y: this.land.up(u - s * 0.5, v - c * 0.5), z: v, yaw: m.yaw, wide: 1, high: 1.8 })); // prettier-ignore
+        }
+    return best;
   }
   #inPlace(p, h, world, day) {
     const rite = world.rite?.(p, day);
@@ -640,6 +669,11 @@ export class People {
     this.#bleed(dt, day, list);
     list.sort((a, b) => a.d - b.d);
     this.#meet(list, dt, st, playing);
+    if (this.crowd.held) {
+      this.doorways ??= new Doorways((x, z) => this.doorAt?.(x, z) ?? this.#doorAt(x, z));
+      this.doorways.update(list, dt, eye);
+      this.crowd.also = this.doorways.things;
+    }
     // whoever has nobody to fight wears what they fight with (sheathed.js)
     for (const o of list)
       if (!o.piece)

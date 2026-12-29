@@ -33,6 +33,7 @@ import { THINGS as BEES } from './beetools.js';
 import { THINGS as STREET } from './streettools.js';
 import { THINGS as ROAD } from './onroad.js';
 import { THINGS as BOWS } from './archery.js';
+import { THINGS as DOORS } from './doorway.js';
 import { THINGS as WORN } from './sheathed.js';
 
 const no = { solid: false },
@@ -312,6 +313,7 @@ export const THINGS = {
   ...ROAD,
   ...BOWS,
   ...WORN,
+  ...DOORS,
 };
 
 const shapes = {};

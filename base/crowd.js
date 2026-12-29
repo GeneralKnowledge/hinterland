@@ -1112,6 +1112,7 @@ export class Crowd {
     this.open.clear();
     let bloody = false;
     this.held?.begin();
+    for (const { thing, T } of this.also ?? []) this.held?.add(thing, T); // things of the world that move with them, such as doors (doorway.js)
     this.base = { x: eye.x, y: eye.y, z: eye.z };
     const wild = list.some(p => p.gear === GEAR.drum || (p.wear ?? 0) & FURS),
       rich = list.some(p => p.fit?.[5] > 0),

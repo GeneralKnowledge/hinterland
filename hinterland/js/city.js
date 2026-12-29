@@ -647,6 +647,7 @@ export class City extends Part {
     this.hours = new CityDay(this, { slot: SLOT, off: m => m.q(21) * SLOT, sorts: working(this) });
     this.grid = new Map();
     this.built = this.founded = false;
+    this.work = null; // whatever was being built of the old one
     this.founding = null;
     this.ruled = null;
     this.folk = [];

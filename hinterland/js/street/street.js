@@ -65,7 +65,7 @@ export class StreetLife {
         const { x, z } = city.crowd(k => hash(Math.floor(n * 1e4), k, 963));
         return [x, z];
       },
-      far: (id, [, , x, z], [u, v]) => city.path(this.#at(x, z), this.#at(u, v), this.side(id)).long,
+      far: (id, [, , x, z], [u, v]) => this.#far(id, x, z, u, v),
       stands: city.site.fill.gaps.map(g => [g.x, g.z, Math.max(g.wide, g.deep) / 2]),
       from: T ? T.set.nodes.filter(n => n.kind !== 'city').slice(0, 14).map(n => n.name) : ['the hills'], // prettier-ignore
       // The purse of the city; the years before the game are not its business.
@@ -110,7 +110,7 @@ export class StreetLife {
           : !R || (t.day - R.since < 1.5 && R.since > 1)
             ? 'mourning'
             : t?.quiet(city.name) >= 0.6
-              ? { illness: 'sickness', mourning: 'graves' }[t.s.nodes[city.name].hush.why] ?? null
+              ? ({ illness: 'sickness', mourning: 'graves' }[t.s.nodes[city.name].hush.why] ?? null)
               : null;
       },
     };
@@ -201,6 +201,18 @@ export class StreetLife {
       return log[k + 1]?.because === 'money' && k >= 0 ? 'money' : 'worn out';
     });
     this.day = null;
+  }
+  // How long the way is from one spot to another. Everybody goes to the same few places day after day, so that is kept for as long as the ways are the same.
+  #far(id, x, z, u, v) {
+    const { net } = this.city.site;
+    if (this.ways?.net !== net || this.ways.size !== this.spot.size || this.ways.long.size > 30000)
+      this.ways = { net, size: this.spot.size, long: new Map() };
+    const { long } = this.ways,
+      side = this.side(id),
+      k = `${side},${x},${z},${u},${v}`;
+    let l = long.get(k);
+    if (l === undefined) long.set(k, (l = this.city.path(this.#at(x, z), this.#at(u, v), side).long));
+    return l;
   }
   // Beside the gutter, not in it: which side of the street somebody keeps to, -1 to 1. The same for a life long.
   side(id) {

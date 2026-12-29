@@ -26,6 +26,7 @@ import { Arena } from '../arena.js';
 import { within } from 'base/blocks.js';
 
 export const FAR = TOUCH ? [1500, 620] : [1900, 900]; // how far off trees are drawn, in the valley and elsewhere
+const WAIT = 900; // metres to a city beyond which nobody waits for it when a game begins
 const LOW = 1500; // higher up than this, houses and whoever lives in them are too small to be seen
 
 export function country(g) {
@@ -195,28 +196,33 @@ export function country(g) {
     plants.share(share, quality.now('plants'));
     if (reach(eye.x, eye.z)[ERG] > 0) landT = st.T; // dunes only move for somebody who can see them
   }
+  // all: everything at once; 'near': all but a city far off, which is built little by little while somebody already walks (a whole city takes many seconds).
+  const far = p => cities.includes(p) && Math.hypot(p.at.x - eye.x, p.at.z - eye.z) > WAIT,
+    whole = (p, all) => (all === 'near' ? !far(p) : all);
   function tend(dt, all) {
-    if (old.on && (all || stage.frame % 20 === 0)) old.tend(all, share[ERG]);
-    for (const p of folk()) p.tend(dt, all);
+    if (old.on && (all || stage.frame % 20 === 0)) old.tend(!!all, share[ERG]);
+    for (const p of folk()) p.tend(dt, whole(p, all));
     if (here(woods)) g.cult.tend(dt, all);
   }
   // Everything round the eye at once, for somebody who has just been put down there.
   // again: somebody has only just been put here, so the ground is there unless it has changed.
-  function arrive(again = false) {
+  function arrive(again = false, all = true) {
     if (reach(eye.x, eye.z)[ERG] > 0) landT = st.T;
     dunes.T = landT;
     wake(0, true);
     if (!again || !stage.clip.stands(eye.x, eye.z, landT)) stage.settle(landT);
-    tend(0, true);
+    tend(0, all);
   }
   // Before a game begins: the days everybody has behind them are lived a little at a time, so that the page never stands still.
-  function* open() {
+  function* open(all = true) {
     landT = dunes.T = reach(eye.x, eye.z)[ERG] > 0 ? st.T : 0;
     yield* vale.build();
     stage.mark('ruins');
     wake(0, true);
-    for (let i = 0; i < 900 && folk().some(p => !p.ready); i++) {
-      for (const p of folk()) p.prepare();
+    for (const p of folk()) p.prepare();
+    const wait = () => folk().filter(p => !p.ready && whole(p, all));
+    for (let i = 0; i < 900 && wait().length; i++) {
+      for (const p of wait()) p.prepare();
       yield;
     }
     stage.mark('people');

@@ -13,6 +13,7 @@ import { shire } from 'weald/js/shire.js';
 import { found, PLOTS } from './village/found.js';
 import { hut, churchyards } from './lone.js';
 import { Said, WORK } from './village/said.js';
+import { TRADE } from 'lives/words.js';
 import { Stock } from './village/stock.js';
 import { ofVillage } from './wordof.js';
 
@@ -73,6 +74,7 @@ export class Village {
     this.stock = new Stock(this);
     this.L.tempt.begin(); // unwatched food and lost keys (lives/tempt.js)
     this.L.faith.begin(Math.floor(this.from - (this.g.st.era ?? 0)), this.from, this.g.st.seed); // what they make of droughts, illness and graves (lives/faith.js), under the moon and the weather that are in the sky
+    this.L.learning.begin(); // children who go to a master (lives/learning.js)
     this.L.poor.begin(); // those who have nothing (lives/poor.js)
     this.L.omens.begin(); // what somebody says will happen (lives/omens.js)
     this.L.signs.begin(this.g.st.seed); // when the sun goes dark, and who knows of it (lives/signs.js)
@@ -134,13 +136,21 @@ export class Village {
     return this.b.day >= this.today;
   }
   // Whoever has gone on from the wood round here to somewhere else (lives/law.js), or left by themselves, is on the road, and may turn up in another place.
-  #gone(e = this.b.w.events.findLast(e => e.kind === 'wandered' && e.day === this.b.day)) {
+  #gone(
+    e = this.b.w.events.findLast(
+      e =>
+        (e.kind === 'wandered' || (e.kind === 'wentoff' && /^a (trade|master)$/.test(e.what))) &&
+        e.day === this.b.day,
+    ),
+  ) {
+    // prettier-ignore
     const { trade } = this.g.roads ?? {},
       p = e?.by;
     if (!p || !trade?.residents || this.b.day < this.today - 2) return; // long ago, and nobody knows
     this.#known();
     const x = this.b.get(p),
       t = this.L.temper(p);
+    for (const [k, n] of Object.entries(this.L.learning.s?.knows[p] ?? {})) trade.lives.learns(p, k, n); // what they have learned they take along
     trade.residents.leaves({ from: 'wood:' + TOWN, why: e.what ?? 'banished', coin: e.kind === 'wentoff' ? e.n : 0, folk: [{ name: x.name, sex: x.sex, age: this.L.age(p), kind: t.kind, bold: t.bold, mind: p }] }); // prettier-ignore
   }
   // Once a day, whoever is near or not: the carts and the villages tell each other, always as things stand in the morning.
@@ -423,10 +433,11 @@ export class Village {
         this.leaf.start();
       },
       post = L.job(p),
+      learns = L.learning.of(p),
       trade = b.get(L.home(p)).trade;
     l.push({
       text: this.reply ?? said.hail(p),
-      small: `${Math.floor(L.age(p))} years old. ${cap(post ? `${post.what === 'leader' ? 'speaks for' : post.what + ' at'} ${b.get(post.of).name}` : L.poor.is(p) ? (L.poor.orphan(p) ? 'a child who has nobody, and begs' : 'has no house and no work, and begs') : L.age(p) < 13 ? 'a child' : (WORK[trade] ?? 'works for hire'))}.`, // prettier-ignore
+      small: `${Math.floor(L.age(p))} years old. ${cap(post ? `${post.what === 'leader' ? 'speaks for' : post.what + ' at'} ${b.get(post.of).name}` : L.poor.is(p) ? (L.poor.orphan(p) ? 'a child who has nobody, and begs' : 'has no house and no work, and begs') : L.age(p) < 13 ? 'a child' : learns ? `is learning ${TRADE[learns.trade]} from ${b.get(L.learning.master(learns.at) ?? p).name}` : (WORK[trade] ?? 'works for hire'))}.`, // prettier-ignore
       mark: L.feel(p, you),
     });
     const law = g.law?.talks(p, again);
@@ -480,6 +491,8 @@ export class Village {
     const heavy = said.heavy(p);
     if (heavy.length) l.push({ head: 'What stays with them' }, ...heavy.map(text => ({ text })));
     if (wants.length) l.push({ head: 'On their mind' }, ...wants.map(text => ({ text })));
+    const work = said.learns(p);
+    if (work.length) l.push({ head: 'About the work' }, ...work.map(text => ({ text })));
     const weight = said.weight(p);
     if (weight) l.push({ head: 'Who owes whom' }, { text: weight });
     const healer = said.healer(p);

@@ -9,6 +9,7 @@ import { Sway } from './sway.js';
 import { Tempt } from './tempt.js';
 import { Law } from './law.js';
 import { Healer } from './healer.js';
+import { Learning } from './learning.js';
 import { Graves } from './graves.js';
 import { Animals, PRICE } from './animals.js';
 import { Faith } from './faith.js';
@@ -51,6 +52,7 @@ export const DEEDS = {
   waived: -0.15, squeezed: -0.55, theft: -0.6, refused: -0.12, defaulted: -0.35, spared: -0.4, slighted: -0.3, hushed: -0.3, tookback: -0.35,
   helped: 0.3, lentcow: 0.25, tookcow: -0.4, foundkey: 0.25, keptkey: -0.3, lent: 0.15, returned: 0.15, repaid: 0.08, forgave: 0.2, punished: 0, appointed: 0,
   healed: 0.4, lostone: -0.35, // healer.js
+  beat: -0.35, shown: 0.15, ranhome: 0.3, sentback: -0.4, // learning.js
   // dealings.js
   did: 0.25, dealt: 0.12, kept: 0.15, keptlate: 0.05, forgot: -0.3, broke: -0.25, spoiled: -0.2, left: 0.35, owned: 0.1, pretended: -0.35, found: 0.2, sat: 0.3, together: 0.12, declined: -0.05,
   fed: 0.3, tookon: 0.3, bribed: -0.35, ousted: 0, // poor.js, company.js
@@ -70,7 +72,7 @@ const FEASTED = [
   'keptword',
   'stinted',
 ];
-const DAILY = ['dealt', 'round', 'cameby', 'did', 'together', 'kept', 'keptlate', 'declined', 'managed', 'sentword', 'sat', 'spoiled', 'letstand', 'found', 'dropped', 'taught', 'notme']; // prettier-ignore
+const DAILY = ['dealt', 'round', 'cameby', 'did', 'together', 'kept', 'keptlate', 'declined', 'managed', 'sentword', 'sat', 'spoiled', 'letstand', 'found', 'dropped', 'taught', 'notme', 'shown']; // prettier-ignore
 // What somebody holds against somebody, and what of it goes before whoever judges.
 export const REPORT = ['theft', 'squeezed', 'waived', 'hushed'];
 export const PETTY = ['slighted']; // nobody would pay to have it kept quiet
@@ -90,6 +92,7 @@ export class Lives {
     this.tempt = new Tempt(this);
     this.faith = new Faith(this);
     this.healer = new Healer(this);
+    this.learning = new Learning(this);
     this.poor = new Poor(this);
     this.larder = new Larder(this);
     this.company = new Company(this);
@@ -422,6 +425,7 @@ export class Lives {
     this.omens.step();
     this.company.step();
     this.healer.step();
+    this.learning.step();
     this.law.step();
     this.graves.step();
     this.dealings.step();

@@ -70,7 +70,7 @@ export class Village {
     this.L.animals.begin(); // a game from before there were any gets them now
     this.stock = new Stock(this);
     this.L.tempt.begin(); // unwatched food and lost keys (lives/tempt.js)
-    this.L.faith.begin(Math.floor(this.from - (this.g.st.era ?? 0))); // what they make of droughts, illness and graves (lives/faith.js), under the moon that is in the sky
+    this.L.faith.begin(Math.floor(this.from - (this.g.st.era ?? 0)), this.from, this.g.st.seed); // what they make of droughts, illness and graves (lives/faith.js), under the moon and the weather that are in the sky
     this.L.poor.begin(); // those who have nothing (lives/poor.js)
     this.L.omens.begin(); // what somebody says will happen (lives/omens.js)
     this.L.signs.begin(this.g.st.seed); // when the sun goes dark, and who knows of it (lives/signs.js)
@@ -163,20 +163,8 @@ export class Village {
     if (e && e.world !== this.world) this.#meet(e.world);
     if (!e) this.world = null;
     const caught = this.#catch(BUDGET);
-    if (caught) this.#sky();
     if (!caught || !e?.ready || this.done === this.b.day) return;
     this.#bodies();
-  }
-  // One sky for all: in their drought no rain comes by itself, and on the day it breaks it rains. Otherwise the weather goes its own way.
-  #sky() {
-    const skies = this.g.air?.skies,
-      { faith } = this.L;
-    if (!skies || this.skied === this.b.day) return;
-    const first = this.skied === undefined;
-    this.skied = this.b.day;
-    const was = skies.dry;
-    skies.dry = faith.drought > 0;
-    if (was && !skies.dry && !first && !skies.held) skies.set('rain', false);
   }
   // Somebody is near enough for the forest there to be awake.
   #meet(world) {

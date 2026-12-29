@@ -142,6 +142,16 @@ export class Trade {
       wary: 0,
     };
   }
+  // Two books of one store, for a place whose people somebody else looks after (own): that one says, in meals, how much could be sold and for how many days
+  // there is food (15 or more: enough). Says how many meals have come on carts since the last time, or gone.
+  stores(id, { sale, days }) {
+    const N = this.s.nodes[id],
+      K = N.stock,
+      came = this.day - N.told < 2 && N.lay !== undefined ? (K.food - N.lay) / RATION : 0;
+    N.told = this.day;
+    K.food = N.lay = days < 15 ? days / 2 : Math.min(58, 8 + (sale + came) * RATION);
+    return came;
+  }
   // The book of a town, as the country round it reads it and writes in it (share() in world.js): the same numbers, in what a household counts in.
   book(id) {
     const n = this.node[id],
@@ -1523,7 +1533,8 @@ export class Trade {
         }
         return;
       }
-      const eat = N.folk * RATION,
+      const told = n.own && this.day - N.told < 2, // somebody else keeps the book of who lives and eats there, and what is left (stores)
+        eat = N.folk * RATION,
         room = N.houses * HOME + N.huts * HUT,
         gone =
           (N.hunger > 0.6 ? 0.12 : N.hunger > 0.2 ? 0.02 : 0) +
@@ -1535,15 +1546,16 @@ export class Trade {
           N.folk - gone + (N.hunger <= 0.2 && K.food > 20 && N.folk < room + 2 ? 0.05 : 0),
         );
         if (gone) this.#seek(n, N, gone * 0.7); // the rest are dead
-      } else if (!(this.day - N.told < 2)) N.folk += (n.folk - N.folk) * 0.01; // nobody has looked for a while: they manage
+      } else if (!told) N.folk += (n.folk - N.folk) * 0.01; // nobody has looked for a while: they manage
       this.#roofs(n, N);
       this.#huts(n, N);
-      K.food -= Math.max(0, K.food - 60) * 0.03; // what no barn holds the mice have
-      K.food -= Math.min(K.food, eat);
-      K.food += [1.5, 2.2, 3, 0.6][season] * s.sky;
+      if (!told) {
+        K.food -= Math.max(0, K.food - 60) * 0.03; // what no barn holds the mice have
+        K.food -= Math.min(K.food, eat);
+        K.food += [1.5, 2.2, 3, 0.6][season] * s.sky;
+      }
       K[n.craft] = Math.min(60, K[n.craft] + 0.085 * N.folk * (1 - 0.6 * N.hunger));
-      if (!n.own || !(this.day - N.told < 2))
-        N.hunger = clamp(N.hunger + (K.food < 1 ? 0.1 : K.food < 8 ? 0.02 : -0.12), 0, 1);
+      if (!told) N.hunger = clamp(N.hunger + (K.food < 1 ? 0.1 : K.food < 8 ? 0.02 : -0.12), 0, 1);
       for (const k of ['wood', 'iron', 'wares']) if (k !== n.craft) K[k] *= 0.94; // what comes from elsewhere is used up
       if (!N.out && K.food > 26) {
         const need = this.nearNode(

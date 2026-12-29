@@ -14,6 +14,8 @@ import { told } from '../told.js';
 import { POSTS } from 'base/court.js';
 import { YEAR } from 'base/world.js';
 import { LAWS } from 'base/fashion.js';
+import { sexOf } from 'base/clothes.js';
+import { wed } from '../salon.js';
 import { DYES } from 'base/looks.js';
 
 const TAX = [0.12, 0.45, 0.9], // how greedy that makes one, as base/trade.js counts it
@@ -308,6 +310,14 @@ export class King {
     const { C, S, s } = this,
       { c } = C,
       G = C.holder('guard');
+    if (c.riot && !c.riot.asked) l.push(this.#crowd());
+    // Somebody has talked them round at home (base/softly.js), and now one after another comes up with it as if it had only just occurred to them.
+    const P = C.soft.s.plea;
+    if (P && P.pressed > 0.25 && P.what !== 'another' && fresh('plea', 2)) {
+      const all = Object.keys(P.won).map(i => C.who(i)).filter(p => p && !p.you && fresh(`plea${P.since}${p.id}`, 99)), // prettier-ignore
+        p = all.find(p => C.post(p)) ?? all[0];
+      if (p) l.push({ kind: 'plea', key: `plea${P.since}${p.id}`, also: 'plea', since: P.since, name: p.name, of: p.id, w: 1.6 + P.pressed }); // prettier-ignore
+    }
     if (G && !s.gift && day - s.since >= 1)
       l.push({ kind: 'gift', key: 'gift', name: G.name, n: Math.round(8 + S.men * 0.12), w: 2.2 });
     const T = c.told;
@@ -318,6 +328,10 @@ export class King {
         if (p) l.push({ kind: 'house', key: 'house' + h.id, house: h.id, name: p.name, w: 1.3 - h.mood });
         break;
       }
+  }
+  #crowd() {
+    const { riot: R } = this.C.c;
+    return { kind: 'riot', key: 'riot' + R.since, since: R.since, name: this.C.holder('guard')?.name ?? 'a guard', w: 5 }; // prettier-ignore
   }
   // What each of them says, and what one can say to that: [label, f], where f gives back what comes of it.
   #hear(q) {
@@ -500,6 +514,89 @@ export class King {
             ],
           ],
         };
+      case 'riot': {
+        const { soft, c } = this.C,
+          R = c.riot?.since === q.since ? c.riot : null,
+          M = R?.name && R.name !== 'you' ? R.name : null;
+        if (!R) return { who: q.name, text: ['They have gone home. It began to rain.'], replies: [['Good', () => 'You find that you have been holding the arm of the chair.']] }; // prettier-ignore
+        const did = {
+          bread: 'The doors of the granary are opened. Nobody cheers. They stop, which is better.',
+          words:
+            'You go out to them, and say it, and some of those at the front tell those at the back to be quiet. By evening there are only children there, and one shoe.',
+          jeered:
+            'You go out to them, and say it. It is not heard past the second row. Something hits the door beside you, and it is a turnip, and it is not even a fresh one.',
+          dead: 'It takes less time than you had thought. Then it is very quiet, and somebody asks you what is to be done with them.',
+          refused: `${q.name} does not move. “My sister is standing down there,” says ${q.name}. “I can see her hat.”`,
+        };
+        return {
+          who: `${q.name}, out of breath`,
+          text: [
+            R.over === 'bread'
+              ? 'They have come for the bread. It is not that they are hungry today. It is that they had got used to not being hungry.'
+              : 'They are down there, and there are more of them than there were.',
+            M ? `They are shouting ${M}. I do not think that ${M} asked them to.` : 'They are shouting your name. It is not meant kindly.', // prettier-ignore
+          ],
+          replies: [
+            this.K.food > 20 && ['Open the granary', () => did[soft.calms('bread')] ?? ''],
+            ['Go out and speak to them', () => did[soft.calms('words')] ?? ''],
+            S.men > 5 && ['Send the guard', () => did[soft.calms('guard')] ?? ''],
+            ['Shut the door, and wait', () => ((R.asked = 1), 'You wait. One can hear it through the door, and later one can hear that it has stopped.')], // prettier-ignore
+          ],
+        };
+      }
+      case 'plea': {
+        const { soft } = this.C,
+          P = soft.s.plea?.since === q.since ? soft.s.plea : null,
+          p = this.C.who(q.of);
+        if (!P || !p) return { who: q.name, text: ['I had something to say. It has been said.'], replies: [['Good', () => `${q.name} seems a little disappointed.`]] }; // prettier-ignore
+        const from = this.C.who(P.won[p.id]),
+          post = this.C.post(p),
+          home = from && from.id === p.mate,
+          them = from && sexOf(from) === 1 ? 'She' : 'He',
+          n = Object.keys(P.won).length,
+          about = {
+            bread: ['The city could give bread to those who have none. Every morning, at the gate. It would not be much.', 'Have it given out, every morning'],
+            taxes: ['People are paying what they have not got. One could ask for less, for half a year.', 'Ask for less, for half a year'],
+            peace: ['I have been thinking about the war. I have been thinking that one could stop.', 'Send somebody to ask for peace'],
+          }[P.what]; // prettier-ignore
+        return {
+          who: `${q.name}${post ? `, your ${POSTS[post].title}` : `, of the house of ${this.C.house(p)?.name}`}`,
+          text: [
+            about[0],
+            home
+              ? `I have thought of it quite by myself. My ${wed(from)} agrees with me. ${them} agreed with me before I had said it.`
+              : from
+                ? `${from.name} thinks so too. ${n > 5 ? 'Everybody seems to think so. I do not know when they had the time.' : 'We happened to speak of it.'}`
+                : 'Nobody has sent me. I shall say it again tomorrow, and then others will.',
+          ],
+          replies: [
+            [
+              about[1],
+              () => {
+                const e = soft.yields();
+                if (!e) return 'It is written, and sealed, and sent. They would not even open it. It will have to be asked again.'; // prettier-ignore
+                return `“How good of you to think of it,” says ${q.name}. That evening there is a light in every one of the good houses, and somebody is laughing.`;
+              },
+            ],
+            from && [
+              'Ask who began this',
+              () => {
+                const l = [from];
+                while (P.won[l.at(-1).id] && l.length < 6 && this.C.who(P.won[l.at(-1).id])) l.push(this.C.who(P.won[l.at(-1).id])); // prettier-ignore
+                return `“I had it from ${l.map(o => o.name).join(', who had it from ')},” says ${q.name}, and seems to hear only now how that sounds.`;
+              },
+            ],
+            ['I will think about it', () => `“Of course,” says ${q.name}. “So will we.”`],
+            [
+              `No, and I do not want to hear it again`,
+              () => {
+                soft.denies();
+                return `${q.name} bows. It is quite a small matter. There are ${n > 5 ? 'a great many' : 'several'} houses tonight where nobody will say your name at the table.`;
+              },
+            ],
+          ],
+        };
+      }
       case 'told': {
         const p = this.C.holder(q.post),
           { title } = POSTS[q.post],
@@ -916,6 +1013,37 @@ export class King {
       'Taxes are what they always were',
       'Take what they can spare, and a little more',
     ]);
+    const { soft } = this.C,
+      D = soft.s.dole;
+    l.push({
+      quiet: true,
+      act: [
+        !D
+          ? 'Nobody is given bread at the gate'
+          : this.stop
+            ? 'Yes. No more bread at the gate'
+            : `Bread is given out at the gate every morning${D.name && D.name !== 'you' ? `, as ${D.name} wished` : ''}`,
+        () => {
+          if (!D) {
+            if (this.K.food < 20)
+              this.answer = 'You are shown the floor of the granary. It is quite a clean floor.';
+            else {
+              soft.gives(null, 'you');
+              this.answer = 'It is given out from tomorrow. People will come from the huts, and hold it with both hands. You will not find it easy to stop.'; // prettier-ignore
+            }
+          } else if (!this.stop) {
+            this.stop = true;
+            this.answer = 'The clerk has stopped writing. They stand there every morning, says the clerk. They would stand there tomorrow, too.'; // prettier-ignore
+          } else {
+            this.stop = false;
+            soft.stops('order');
+            this.answer =
+              'It is written down. The clerk asks whether the door to the street ought to be kept shut.';
+          }
+          turn();
+        },
+      ],
+    });
     turnOf('roads', [
       'The guard stays on the walls',
       'Guards ride the roads now and then',
@@ -1103,7 +1231,7 @@ export class King {
     this.sits = true;
     this.room = null;
     this.answer = null;
-    this.sure = false;
+    this.sure = this.stop = false;
     this.g.shell.aside(this.leaf);
   }
   #rise() {
@@ -1310,6 +1438,12 @@ export class King {
         return this.#fall(this.S.ruler ?? this.S.commander ?? { name: 'Somebody else' });
       this.#morning();
       this.#lead();
+      const { riot } = this.C.c;
+      if (riot && s.riot !== riot.since) {
+        s.riot = riot.since;
+        s.court.unshift(this.#crowd());
+        this.tell('There is a noise from the streets like a river. It is people. Somebody ought to be at the seat, and it is you.'); // prettier-ignore
+      }
       const w = s.word;
       if (w && D(this.trade.node[w.town], g.st) < 70) {
         const N = this.trade.s.nodes[w.town];

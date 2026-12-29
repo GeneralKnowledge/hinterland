@@ -376,7 +376,7 @@ const by = (site, p, u, v, act, o = {}) => at(...site.from(p, u, v), act, { yaw:
 const STANDS = ['idle-a', 'idle-subtle', 'idle-foldarms', 'idle-listening'];
 // Where somebody is during one stretch of the day.
 function spot(m, k, city, from) {
-  const goes = city.funerals?.spot(m, from ?? k * SLOT);
+  const goes = city.funerals?.spot(m, from ?? k * SLOT) ?? city.funerals?.listens(m, k);
   if (goes) return at(goes.x, goes.z, goes.act, goes);
   if (m.role) return office(m, k, city);
   if (m.round) return aloft(m, k, city);
@@ -385,7 +385,8 @@ function spot(m, k, city, from) {
     work =
       places.spot(m, k, part, from) ??
       city.clubs.spot(m, k, part) ??
-      city.minster?.spot(m, from ?? k * SLOT, SLOT);
+      city.minster?.spot(m, from ?? k * SLOT, SLOT) ??
+      city.hall.row(m, part, at);
   if (work) return work;
   const { q, home, job, i } = m,
     h = n => hash(i, k, 950 + n),
@@ -532,14 +533,15 @@ export function along(W) {
 }
 // Who rules, who leads the guards, and those who stand by them: the last few of the thousand. By day the ruler sits before the seat and walks about in the
 // court there; the commander keeps to the armoury.
-const ROLES = { 999: 'ruler', 998: 'commander' };
+const ROLES = { 999: 'ruler', 998: 'commander', 983: 'preacher' };
 for (const i in COURT) ROLES[i] = COURT[i].role; // the ministers (court.js)
 for (let i = 0; i < 4; i++) {
   ROLES[990 + i] = 'by the ruler';
   ROLES[994 + i] = 'by the armoury';
 }
 function office(m, k, city) {
-  if (m.i in COURT) return Hall.spot(m, k, SLOT, at, city.site);
+  if (m.i in COURT) return Hall.spot(m, k, SLOT, at, city);
+  if (m.role === 'preacher') return city.funerals.preaches(m, k, at);
   const { site } = city,
     part = (((k * SLOT) % 1) + 1) % 1,
     night = part > 0.66 && part < 0.97,
@@ -746,6 +748,11 @@ export class City extends Part {
       M = site.place('market'),
       C = site.place('church');
     this.stalls = selling(site, kind.look);
+    this.dole = Hall.dole(
+      site,
+      this.stalls,
+      (x, z) => within(M.out, x, z) && away([...M.out, M.out[0]], x, z),
+    );
     // the open middle of the market, and wherever else there is room for a ring of people
     this.squares = [{ x: M.x, z: M.z }];
     for (const p of [site.founded[0].at(-26), site.founded.at(-1).at(-30)])
@@ -1187,6 +1194,7 @@ export class City extends Part {
         o.gear = GEAR.none;
         o.yaw = atan2(o.x - st.x, o.z - st.z);
       }
+      this.funerals.aside(m, o);
       if (o.torch && !o.hid) {
         // where the end of it is, in the hand of whoever carries it (base/drill.js)
         const [c, s, T] = [Math.cos(o.yaw), Math.sin(o.yaw), this.tall(m)];
@@ -1275,6 +1283,7 @@ export class City extends Part {
       p.dead = true;
       if (m) this.dead[p.id - 1] = this.now;
       if (post) trade.fell(side, m.role === 'commander' || m.role === 'regent' ? m.role : post, 'you');
+      else if (m && m.i in COURT) trade.fell(side, m.role, 'you');
     }
     if (p.street) this.street.struck(p, dead);
     this.g.life?.now?.wronged?.(p, { ...w, dead, seen, dares: seen ? court.dares(true) : null });
@@ -1285,7 +1294,7 @@ export class City extends Part {
     if (!trade) return;
     const seen = this.people.list.some(o => !o.dead && o.p !== m.p && o.d < 45),
       e =
-        m.role === 'ruler' || m.role === 'commander'
+        m.role === 'ruler' || m.role === 'commander' || m.role === 'preacher'
           ? trade.fell(side, m.role, 'you')
           : m.i in COURT
             ? trade.fell(side, trade.court(side).post(this.hall.has(m.role)) ?? m.role, 'you')
@@ -1299,7 +1308,7 @@ export class City extends Part {
       trade.want(
         side,
         'you',
-        { ruler: 9, commander: 5, regent: 7 }[m.role] ??
+        { ruler: 9, commander: 5, regent: 7, preacher: 5 }[m.role] ??
           (m.i in COURT ? 4 : undefined) ??
           (m.job === 'guard' ? 1.2 : 1.5),
         this.g.st.x,
@@ -1469,6 +1478,7 @@ export class City extends Part {
           : B.arms < 25
             ? 'Do not look in there. There is nothing in there. That is the trouble.'
             : 'The racks are counted every morning.';
+    if (m.role === 'preacher') return this.funerals.sermon(n);
     if (m.role) return null;
     if (!R && hash(m.i, 5, 949) < 0.7)
       return one([
@@ -1577,6 +1587,7 @@ export class City extends Part {
       }
     }
     this.hall.update(this.folk);
+    this.funerals.dress(this.folk[983]);
     this.#gate(dt, st, you, playing);
     if (far < this.site.most + 60) this.places.update(dt, day, st, playing);
     if (far < this.site.most + 60) this.clubs.update(dt);

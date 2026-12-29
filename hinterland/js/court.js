@@ -5,15 +5,22 @@ import { hash } from 'base/random.js';
 import { Leaf } from 'base/leaf.js';
 import { POSTS } from 'base/court.js';
 import { DYES } from 'base/looks.js';
+import { GEAR } from 'base/crowd.js';
 import { YEAR } from 'base/world.js';
 import { wind } from './asking.js';
 import { court } from './greats.js';
+import { SOFT, says, talk, page, wed } from './salon.js';
 
 const GIFT = 10,
   SWAY = 20,
   SECRET = 8,
   many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`,
   cap = s => s[0].toUpperCase() + s.slice(1);
+// In how long a row people stand for bread on the market in the morning: the poor of the city's thousand, from FIRST on.
+const FIRST = 930;
+// The row for bread: how many places it is long, and how far apart they stand.
+export const ROW = 9,
+  STEP = 0.85;
 // Which of the city's thousand they are, what they wear, and where they are by day: at which place of the plan, how far across it and how far out from its
 // front (for the seat: from the throne), and what they do there.
 export const COURT = {
@@ -22,6 +29,8 @@ export const COURT = {
   987: { role: 'judge', dye: 15, at: ['seat', -6.4, 4.2, 'idle-subtle'] },
   988: { role: 'grain', dye: 9, at: ['granary', 3.3, 1.2, 'idle-foldarms'] },
   989: { role: 'roads', dye: 7, at: ['gate', 1.8, -24, 'idle-listening'] },
+  982: { role: 'giver', dye: 3, at: [null, 0, 0, 'interact'] },
+  981: { role: 'mate', dye: 11, at: ['seat', -4.7, 0.6, 'idle-subtle'] },
   984: { role: 'regent', dye: 6, at: ['seat', -1.5, 0.4, 'idle-foldarms'] },
 };
 const BY = Object.fromEntries(Object.entries(COURT).map(([i, o]) => [o.role, { ...o, i: +i }]));
@@ -39,6 +48,7 @@ export class Hall {
     return this.city.g;
   }
   has(role) {
+    if (SOFT.includes(role)) return this.court?.soft[role]; // no post, and listened to all the same (salon.js)
     return role === 'regent' ? this.court?.regent : role in POSTS ? this.court?.holder(role) : null;
   }
   // Somebody who is regent and has a post besides stands beside the child.
@@ -46,7 +56,34 @@ export class Hall {
     const p = this.has(role);
     return p && (role === 'regent' || p !== this.court.regent) ? p : null;
   }
-  static spot(m, k, slot, make, site) {
+  // Where on the market bread can be given out: with room for a row of people that is in nobody's way, neither a stall's nor of whatever stands in the middle.
+  // room(x, z): how far it is to the edge of the market, or false outside. { x, z, yaw }, looking along the row.
+  static dole(site, stalls, room) {
+    const M = site.place('market'),
+      R = Math.hypot(M.wide, M.deep) / 2;
+    let best = { x: M.x, z: M.z, yaw: M.yaw, v: -9 };
+    for (let i = 0; i < 260; i++) {
+      const a = hash(i, 1, 1604) * 6.283,
+        r = R * Math.sqrt(hash(i, 2, 1604)),
+        yaw = hash(i, 3, 1604) * 6.283,
+        x = M.x + r * Math.cos(a),
+        z = M.z + r * Math.sin(a);
+      let v = 9;
+      for (let n = 0; n <= ROW && v > best.v; n += 1.5) {
+        const px = x - Math.sin(yaw) * STEP * n,
+          pz = z - Math.cos(yaw) * STEP * n;
+        v = Math.min(v, room(px, pz) || -9, Math.hypot(px - M.x, pz - M.z) - 5, ...stalls.map(s => Math.hypot(s.x - px, s.z - pz) - 1.6)); // prettier-ignore
+      }
+      if (v > best.v) best = { x, z, yaw, v };
+    }
+    return best;
+  }
+  static spot(m, k, slot, make, { site, dole }) {
+    if (m.role === 'giver') {
+      const part = (((k * slot) % 1) + 1) % 1,
+        night = part > 0.66 && part < 0.97;
+      return make(dole.x, dole.z, night ? 'in' : BY.giver.at[3], { in: night, yaw: dole.yaw, gear: GEAR.basket }); // prettier-ignore
+    }
     const part = (((k * slot) % 1) + 1) % 1,
       [kind, u, v, act] = BY[m.role].at,
       night = part > 0.66 && part < 0.97,
@@ -55,6 +92,17 @@ export class Hall {
       [x, z] = p ? site.from(p, u, v + (kind === 'seat' ? court(p).throne : p.deep / 2)) : G.at(v, u),
       o = kind === 'seat' ? { via: [site.from(p, 0, p.deep / 2 + 0.8)], place: 'seat' } : {};
     return make(x, z, night ? 'in' : act, { in: night, yaw: (p ?? G).yaw + Math.PI, ...o });
+  }
+  // Somebody who stands in the row for bread, in the first half of the day, while there is somebody who gives it. null for everybody else.
+  row(m, part, make) {
+    const n = m.i - FIRST;
+    if (n < 0 || n >= ROW || part > 0.45 || !this.here('giver')) return null;
+    const { x, z, yaw } = this.city.dole,
+      a = 0.5 * Math.sin(n * 0.45) - 0.2, // no row of people was ever straight
+      v = 0.5 + STEP * (n + 1),
+      s = Math.sin(yaw),
+      c = Math.cos(yaw);
+    return make(x - s * v + c * a, z - c * v - s * a, n % 3 ? 'idle-a' : 'idle-listening', { yaw: yaw + Math.PI }); // prettier-ignore
   }
   // The names of today for the bodies of the city's thousand.
   update(folk) {
@@ -111,6 +159,7 @@ export class Hall {
       p = this.here(role),
       { c, S } = court ?? {};
     if (!p) return null;
+    if (SOFT.includes(role)) return says(court, role, p)[n % 2];
     const R = S.ruler?.name ?? 'nobody',
       strong = role !== 'regent' && court.hold(role) > 0.6,
       sly = p.greed > 0.55 && p.greed > p.just;
@@ -145,6 +194,7 @@ export class Hall {
         l.push(`${p.name} has had the roof done, in slate. Being ${POSTS[k].title} must be a fine thing.`);
       if (k !== 'guard' && p && court.ruler && p !== q && p.house === court.ruler.house) l.push(`${p.name} is ${POSTS[k].title} now. A cousin, or something like it. They looked everywhere, and there one was.`); // prettier-ignore
     }
+    talk(court, l);
     this.#seen(l);
     const reign = c.reigns.at(-1);
     if (reign?.paid && this.city.now - reign.from < 40) l.push(`${reign.maker ?? 'Somebody'} put ${reign.name} up there. It was not done for love.`); // prettier-ignore
@@ -207,6 +257,7 @@ export class Hall {
     this.g.shell.aside(this.leaf);
   }
   title(role) {
+    if (SOFT.includes(role)) return role === 'mate' ? wed(this.has(role)) : 'who gives out the bread';
     return role === 'regent' ? 'regent' : POSTS[role].title;
   }
   #page() {
@@ -234,6 +285,7 @@ export class Hall {
         }),
       pay = n => (st.bag.coin -= n),
       { trade } = court;
+    if (SOFT.includes(role)) return (page(this, role, p, { l, say, act, st }), l);
     l.push({
       text: `${cap(this.title(role))} of ${this.city.title}${years > 0 ? `, for ${many(years, 'year')} now` : ''}. Of the house of ${h.name}${court.ruler && h.id === court.ruler.house ? ', as the ruler is' : ''}.`,
       small: role !== 'regent' && court.hold(role) > 0.6 ? `Whoever comes in with a paper looks at ${p.name} first.` : undefined, // prettier-ignore

@@ -188,7 +188,8 @@ export class Water {
 
 // Soft white shapes: spray under a fall, mist on a river, clouds hanging against a hillside.
 export class Puffs {
-  constructor(stage, max, order = 9) {
+  // soot: 0 mist or steam .. 1 the smoke of something that ought not to burn
+  constructor(stage, max, order = 9, soot = 0) {
     this.stage = stage;
     this.max = max;
     this.list = [];
@@ -204,7 +205,7 @@ export class Puffs {
     g.instanceCount = 0;
     this.mesh = new THREE.Mesh(
       g,
-      stage.mat(G.puffV, G.puffF, { uFrom: this.from }, { transparent: true, depthWrite: false }),
+      stage.mat(G.puffV, G.puffF, { uFrom: this.from, uSoot: { value: soot } }, { transparent: true, depthWrite: false }),
     );
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = order;

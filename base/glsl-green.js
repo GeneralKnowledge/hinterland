@@ -460,13 +460,14 @@ void main(){
   vec4 A=mix(a0,a1,k),B=mix(b0,b1,k);float near=1.-smoothstep(12.,90.,d),mid=1.-smoothstep(90.,600.,d),rough=.08+.30*sat(go*.45)+.30*riff+.5*vF.w;
   vec2 bp=((A.zw-.5)*mid*.9+(B.zw-.5)*near*.8)*rough;float white=0.;
   if(uStir.w>0.){vec2 q=(rel-uStir.xy)/uStir.z+.5,m=min(q,1.-q);float in1=smoothstep(0.,.10,min(m.x,m.y));if(in1>0.){float e=1./float(textureSize(tStir,0).x);
-    vec4 s0=texture2D(tStir,q),s1=texture2D(tStir,q+vec2(e,0.)),s2=texture2D(tStir,q+vec2(0.,e));vec2 g=vec2(s1.x-s0.x,s2.x-s0.x)/(e*uStir.z)*6.;bp-=g/(1.+1.9*length(g))*in1;white=s0.z*in1;}}
+    vec4 s0=texture2D(tStir,q),s1=texture2D(tStir,q+vec2(e,0.)),s2=texture2D(tStir,q+vec2(0.,e));vec2 g=vec2(s1.x-s0.x,s2.x-s0.x)/(e*uStir.z)*6.;bp-=g/(1.+3.*length(g))*in1*mix(.35,1.,smoothstep(.02,.40,V.y)); // looked at along the water a small slope already turns the mirror far
+    white=s0.z*in1;}}
   float ring=0.;if(uDrops>0.&&d<26.){vec3 q=drops(w)*(1.-smoothstep(12.,26.,d));bp+=q.xy*.5;ring=q.z;}
   vec3 n=normalize(vec3(bp.x,1.,bp.y));
   float nv=max(dot(n,V),.02),fr=.02+.98*pow(1.-nv,5.);vec3 r=reflect(-V,n);r.y=abs(r.y);
   // what it mirrors: sky, or the woods and slopes along the banks
-  float line=uTrees.x*(.55+.9*textureLod(tN,vec2(atan(r.z,r.x)*.9+uCam.z*.0006,uCam.x*.0004),0.).x);
-  vec3 sky=skyAt(normalize(r));if(uAur>0.)sky+=aurora(normalize(vec3(r.x,max(r.y,.031),r.z)));vec3 woods=vec3(.020,.036,.013)*(uAmbUp*1.6+uAmbSide+uLightCol*.16);vec3 mir=mix(woods,sky*vec3(.86,.90,.86),smoothstep(line-.05,line+.07,r.y));
+  float line=uTrees.x*(.55+.9*textureLod(tN,normalize(r.xz+1e-5)*.9+uCam.zx*vec2(.0006,.0004),0.).x);
+  vec3 sky=skyAt(normalize(r));if(uAur>0.)sky+=aurora(normalize(vec3(r.x,max(r.y,.031),r.z)));vec3 woods=vec3(.020,.036,.013)*(uAmbUp*1.6+uAmbSide+uLightCol*.16);vec3 mir=mix(woods,sky*vec3(.86,.90,.86),smoothstep(line-.15,line+.17,r.y));
   float s=softSand(rel,y);if(s>0.)s*=builtShadow(vP,vec3(0.,1.,0.));
   // what is under it. Light bends down as it goes in, so even far off one looks at the bed and not along the water; a brook is clear, a pond holds more
   float thick=max(dep,0.)/sqrt(1.-(1.-nv*nv)*.565);vec3 dim=mix(vec3(.78,.50,.72),vec3(.44,.25,.36),sat(go*1.6-.25)),tr=exp(-thick*dim);

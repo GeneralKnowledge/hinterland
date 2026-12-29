@@ -53,6 +53,22 @@ export class Clip {
     const s = this.lv[l].s;
     return this.H[l * N * N + (Math.round(z / s) & M) * N + (Math.round(x / s) & M)];
   }
+  // What the ground is like at one of its points, as the plants' shader sees it (coverV): [how thick the wood, how wet, how stony, how level].
+  ground(l, x, z, to) {
+    const { H, RK } = this,
+      o = l * N * N,
+      row = o + (z & M) * N,
+      k = row + (x & M),
+      g = 1 / (2 * this.lv[l].s),
+      nx = (H[row + ((x - 1) & M)] - H[row + ((x + 1) & M)]) * g,
+      nz = (H[o + ((z - 1) & M) * N + (x & M)] - H[o + ((z + 1) & M) * N + (x & M)]) * g,
+      rock = RK[k * 2];
+    to[0] = Math.max(0, RK[k * 2 + 1]);
+    to[1] = Math.max(0, -rock);
+    to[2] = Math.max(0, rock);
+    to[3] = 1 / Math.sqrt(1 + nx * nx + nz * nz);
+    return to;
+  }
   touch(l) {
     for (const t of [this.tH, this.tA]) {
       t.addLayerUpdate(l);

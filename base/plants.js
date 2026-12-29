@@ -653,6 +653,33 @@ export function shrub({ stems = 7, layer = BROAD, size = 0.42, lean = 0.5, seed 
   return geometry(P, N, U, B, I);
 }
 
+// What a `grows` line asks of the ground before anything can grow there, read from the line itself: each factor of `want` that is a plain step
+// on how thick the wood is, how wet or stony the ground is, or how level. A list of tests of (wood, wet, rock, ny), a little too kind, so that
+// they only say no where the line gives nothing.
+export function asks(grows) {
+  const want = /want=([^;]*);/.exec(grows)?.[1] ?? '',
+    parts = [''];
+  let deep = 0;
+  for (const c of want) {
+    deep += c === '(' ? 1 : c === ')' ? -1 : 0;
+    if (!deep && (c === '+' || c === '-')) return []; // a sum: nothing in it has to be there
+    if (!deep && c === '*') parts.push('');
+    else parts[parts.length - 1] += c;
+  }
+  const KNOWN = { wood: 0, wet: 1, rock: 2, ny: 3 },
+    KIND = 0.03,
+    step = /^(\(1\.-)?smoothstep\(([\d.]+),([\d.]+),(wood|wet|rock|ny|rock\+wet)\)(\))?$/;
+  return parts.flatMap(p => {
+    const [, less, a, b, what, end] = step.exec(p) ?? [];
+    if (!what || !less !== !end) return [];
+    const of = what.split('+').map(k => KNOWN[k]),
+      sum = v => of.reduce((n, i) => n + v[i], 0);
+    return [less ? v => sum(v) < +b + KIND : v => sum(v) > +a - KIND];
+  });
+}
+const V4 = [0, 0, 0, 0],
+  LOOKS = { frame: -1, left: 0 };
+
 // One kind of plant over all the ground near the eye.
 // cell: side of a tile, which should divide 512; per: how many to a tile; reach: [none before, all from, fewer from, none after];
 // size: [least, most, width, lift]; grows: a line of shader that sets want (0..1), tall and tint from wood, wet, rock, ny, m, m2, W; petal: one that recolours.
@@ -690,6 +717,8 @@ export class Cover {
     this.reach = reach;
     this.amount = 1;
     this.max = 512;
+    this.asks = asks(grows); // and what the ground there has to be like, found out by itself
+    this.bare = new Map();
     this.wants = wants; // (x, z) => whether any of it can grow in the square whose middle that is: the others then cost nothing
     this.data = new Float32Array(this.max * 4);
     this.tex = new THREE.DataTexture(this.data, this.max, 1, THREE.RGBAFormat, THREE.FloatType);
@@ -719,6 +748,36 @@ export class Cover {
     stage.before.push(() => this.update());
     this.box = new THREE.Box3();
   }
+  // Whether nothing of it can grow anywhere in a tile: under a city's paving, in a dry meadow for reeds. Looked up in the ground that is kept for drawing, and
+  // again after some seconds, for fields, roads and snow change it. d: how far off, for the ground is kept less finely there.
+  #barren(i, j, d) {
+    if (!this.asks.length) return false;
+    const { clip, frame } = this.stage,
+      { cell, asks, bare } = this,
+      key = (i & 65535) * 65536 + (j & 65535),
+      was = bare.get(key),
+      l = Math.min(clip.top - 1, Math.max(clip.low, Math.floor(Math.log2(Math.max(d, 1) / 13))));
+    if (was && was.l === l && frame < was.until) return was.none;
+    // Only so many squares a frame, of all kinds together: whatever has not been looked at yet is drawn, as if something grew there.
+    if (LOOKS.frame !== frame) Object.assign(LOOKS, { frame, left: 120 });
+    if (LOOKS.left-- <= 0) return was?.none ?? false;
+    if (bare.size > 4000) bare.clear();
+    const { s } = clip.lv[l],
+      step = Math.max(1, Math.floor(cell / 10 / s)),
+      x1 = Math.ceil(((i + 1) * cell) / s),
+      z1 = Math.ceil(((j + 1) * cell) / s);
+    let none = true;
+    look: for (let z = Math.floor((j * cell) / s); z <= z1 + step - 1; z += step)
+      for (let x = Math.floor((i * cell) / s); x <= x1 + step - 1; x += step) {
+        clip.ground(l, x, z, V4);
+        if (asks.every(f => f(V4))) {
+          none = false;
+          break look;
+        }
+      }
+    bare.set(key, { l, none, until: frame + 240 + ((i * 31 + j * 17) & 127) });
+    return none;
+  }
   update() {
     const { stage, cell, data, box } = this,
       { eye, frustum, clip } = stage,
@@ -747,7 +806,7 @@ export class Cover {
             e = cell * 0.7 + 2;
           box.min.set(x - 1, y - e, z - 1);
           box.max.set(x + cell + 1, y + e, z + cell + 1);
-          if (!frustum.intersectsBox(box)) continue;
+          if (!frustum.intersectsBox(box) || this.#barren(cx + i, cz + j, d)) continue;
           data[k * 4] = x;
           data[k * 4 + 1] = z;
           data[k * 4 + 2] = cx + i;

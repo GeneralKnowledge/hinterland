@@ -39,6 +39,7 @@ export class Quarter {
     this.fabric = null;
     this.kept = null; // what was saved of it, as long as nobody has come near
     this.cells = new Map();
+    this.wins = new Map(); // by the number of a house: all its upper windows that look out on something, as below
     this.high = new Map(); // by the number of a door: an upper window over it, once the house is drawn
     this.grid = new Map();
     this.list = []; // the doors
@@ -267,6 +268,7 @@ export class Quarter {
         }),
         t = f.top(h);
       this.high.delete(1000 + h.id);
+      this.wins.set(h.id, []);
       raise(
         b,
         s,
@@ -278,14 +280,17 @@ export class Quarter {
           down: max(0, y - low),
         },
         air,
-        (u, v, w, size) =>
-          this.high.set(1000 + h.id, {
+        (u, v, w, size, out) => {
+          const o = {
             x: CITY.x + h.mid[0] + u,
             y: CITY.y + y + v,
             z: CITY.z + h.mid[1] + w,
-            yaw: Math.atan2(-h.fx, -h.fz),
+            yaw: out ? Math.atan2(-out[0], -out[1]) : Math.atan2(-h.fx, -h.fz),
             size: { ...size, whose: h.look, means: h.means },
-          }),
+          };
+          if (out) this.wins.get(h.id).push(o);
+          else this.high.set(1000 + h.id, o);
+        },
       );
       if (h.kind === 'loft' && h.state === 'stands' && f.stage(h) === 2) {
         const t = f.flight(h);

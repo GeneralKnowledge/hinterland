@@ -889,7 +889,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
   #lose(n, o) {
     const { st } = this;
     this.people.gore?.bled(Math.min(1, 1.6 * n));
-    st.hp -= n * ((st.wear && st.coat?.soft) || 1) * (st.soft ?? 1);
+    st.hp -= n * ((st.wear & 32 && st.coat?.soft) || 1) * (st.soft ?? 1);
     if (st.hp <= 0) {
       st.hp = 0;
       st.out = true;

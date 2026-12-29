@@ -9,6 +9,7 @@ import { sites as hamlets } from '../steading.js';
 import { on, said, CALLED, HOST } from '../meetings.js';
 import { LAKE } from '../lands.js';
 import { fallen } from 'base/snow.js';
+import { pomp } from 'base/pomp.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
   pick = (o, k, or = '') => o[k] ?? or,
@@ -62,11 +63,11 @@ const alone = (g, { it }) => {
 const carried = (fits, most) => (g, w) => {
     const today = () => Math.floor(g.date()),
       next = () => {
-      for (const c of g.cities) {
-        const R = c.funerals.dear?.s.rites.find(R => R.on >= today() && fits(R));
-        if (R) return { c, R };
-      }
-    };
+        for (const c of g.cities) {
+          const R = c.funerals.dear?.s.rites.find(R => R.on >= today() && fits(R));
+          if (R) return { c, R };
+        }
+      };
     let it = next();
     for (let d = 0; d < most && !it; d++) {
       w.until(w.day + 1);
@@ -85,16 +86,92 @@ const carried = (fits, most) => (g, w) => {
       n = Math.floor(((F.secs(g.date()) - f.T.says) / f.says) * l.length);
     return l[n] ? `${F.speech.by ? F.speech.by + ': ' : ''}“${l[n]}”` : `${R.name} is lifted down.`;
   },
+  // Whoever rules in Hartholm dies today, of nothing in particular. o: they held so much, had so much to spend and were so loved (base/pomp.js), instead of what is so;
+  // guests: that many onlookers and no more.
+  dies = (o, guests) => (g, w) => {
+    const c = g.cities[1];
+    w.go(c.front('seat'), 0.02);
+    const court = c.trade.court(c.side);
+    // while the seat is empty: on, until somebody has it again
+    for (let d = 0; d < 20 && !court.ruler; d++) w.until(w.day + 1);
+    if (!court.ruler) return null;
+    court.c.trust = Math.max(court.c.trust, 0.75); // nobody is to blame
+    const R = court.dies(court.ruler) ?? court.dear.s.rites.findLast(R => R.of === 'ruler');
+    if (!R) return null;
+    R.level = 0;
+    if (o) {
+      R.pomp = pomp({ of: 'ruler', ...o });
+      R.dear = o.dear;
+      R.few = o.few;
+      R.reigned = o.years ?? R.reigned;
+      if (guests) R.pomp.guests = guests;
+    }
+    w.until(w.day + R.on - Math.floor(g.date()));
+    w.go(c.front('market'), 0.3 - 100 / c.secs);
+    const F = c.funerals;
+    F.begins(g.date());
+    return F.f ? { c, R, F, f: F.f, b: F.b } : null;
+  },
+  people = it => [...it.f.who.values()].filter(q => q.role === 'watch').length.toLocaleString('en'),
+  // One burial after another, each on a day of its own: the next one is got ready when it is asked for.
+  buries = (o, n) => (g, w) => {
+    const { it } = w,
+      { c, F } = it;
+    if (it.n === n) return;
+    it.n = n;
+    const now = g.date(),
+      on = Math.floor(now) + (now % 1 > 0.12 ? 1 : 0),
+      m = o.job && c.folk.filter(m => m.job === o.job && !m.role && !m.p.dead && m.p.born < -45).sort((a, b) => a.i - b.i)[7 + n]; // prettier-ignore
+    it.R = F.trial({ ...o, on, m });
+    w.day += on - Math.floor(now);
+    w.hour(0.3 - 60 / c.secs);
+    F.begins(g.date());
+    it.f = F.f;
+    it.b = F.b;
+  },
+  ENOUGH = 18, // pictures a second, below which it is no pleasure
+  // How many pictures a second there are, as whoever sits before it sees them.
+  measures = (g, { it }) => {
+    const q = it.rate,
+      now = performance.now(),
+      dt = (now - q.late) / 1000;
+    q.late = now;
+    if (dt > 5 || document.hidden || (q.wait -= dt) > 0) return; // they were somewhere else
+    q.t += dt;
+    q.k++;
+    it.found.set(q.n, { all: it.all, fps: q.k / q.t });
+  },
+  counts = it => {
+    const soldiers = [...it.f.who.values()].filter(q => ['front', 'back', 'lines', 'bears'].includes(q.role)).length, // prettier-ignore
+      l = [...(it.found?.values() ?? [])],
+      o = l.at(-1),
+      said = l
+        .map(o => `${o.all.toLocaleString('en')}: ${o.fps < 10 ? o.fps.toFixed(1) : Math.round(o.fps)}`)
+        .join(', ');
+    return `${(it.all ?? 0).toLocaleString('en')} onlookers and ${soldiers} soldiers. ${o ? `Pictures a second: ${said}.` : 'Counting.'}${o && o.fps < ENOUGH ? ' That was too many.' : ''}`; // prettier-ignore
+  },
   // t: seconds into it, out of the times of the procession (base/funeral.js), or b: out of those of what came after (base/backlash.js).
-  carry = ({ t, b, say, ...o }) => ({
+  // place: not the coffin but the market from above, or somebody at a window. ready: what has to be done first.
+  carry = ({ t, b, say, place, ready, ...o }) => ({
     ...o,
-    T: (g, { it }) => 0.3 + (b ? it.b.from + b(it.b) : t(it.f)) / it.c.secs,
+    T(g, w) {
+      ready?.(g, w);
+      const { it } = w;
+      return 0.3 + (b ? it.b.from + b(it.b) : t(it.f)) / it.c.secs;
+    },
     who(g, { it }) {
-      if (b) return null;
+      if (b || place) return null;
       const B = it.f.body(Math.max(0, it.F.secs(g.date())));
       return { x: B.x + it.c.at.x, y: B.y, z: B.z + it.c.at.z, yaw: B.yaw };
     },
     at(g, { it }) {
+      if (place === 'window') {
+        const l = it.F.mourning.sills,
+          q = (it.sill ??= l.find(q => it.c.people.list.some(o => o.act === 'looksout' && Math.hypot(o.x - q.x, o.z - q.z) < 0.5)) ?? l[4]); // prettier-ignore
+        return { x: q.x, y: q.y, z: q.z, yaw: q.yaw };
+      }
+      if (place)
+        return { x: it.F.middle[0] + it.c.at.x, z: it.F.middle[1] + it.c.at.z, yaw: it.f.body(0).yaw };
       if (!b) return this.who(g, { it });
       // between what burns and those who stand before it
       const { front: a } = it.b,
@@ -671,18 +748,83 @@ const MOMENTS = [
   {
     id: 'ruler-buried',
     title: 'A ruler is carried through the streets',
-    about: 'The coffin, the guard, the court, and everybody who came to see it go by.',
+    about:
+      'Today’s ruler of Hartholm, buried with what the city has: the coffin, the guard, the court, and everybody who came.',
     seed: 9,
     own: true,
     once: true,
-    set: carried(R => R.of === 'ruler' && R.dear > 0.6 && !R.level, 110),
+    set: dies(),
     beats: [
       { t: f => f.T.out + 14, secs: 26, far: 8, high: 16, side: 25, say: it => `${it.R.name}, ${it.R.title} of ${it.c.title}, is dead at ${it.R.age}. ${it.f.who.size} people have come out.` }, // prettier-ignore
       { t: f => f.T.halt * 0.6, secs: 28, far: 6, high: 22, side: -40, say: it => it.R.dear > 0.7 ? 'Those who put on black were not asked to.' : 'Some have put on black. Others came as they were.' }, // prettier-ignore
       { t: f => f.T.says + 2, secs: 74, far: 7, high: 14, side: 150, say: spoken },
-      { t: f => f.T.on + 30, secs: 26, far: 9, high: 24, side: 20, say: it => `Then on, to the church. Whoever stood nearest falls in behind.` }, // prettier-ignore
+      { t: f => f.T.on + 30, secs: 26, far: 9, high: 24, side: 20, say: () => `Then on, to the church. Whoever stood nearest falls in behind.` }, // prettier-ignore
       { t: f => f.T.open - 6, secs: 24, far: 9, high: 20, side: 160, say: it => it.R.gave ? `${it.R.name} gave away bread ${it.R.gave} times when there was little. People counted.` : 'Tomorrow there will be another. Today there is this.' }, // prettier-ignore
     ].map(carry),
+  },
+  {
+    id: 'great-ruler',
+    title: 'The greatest funeral there could be',
+    about:
+      'The same city, if its ruler had held all the land for thirty years and been loved for it. More than two thousand people in one square.',
+    seed: 9,
+    own: true,
+    once: true,
+    set: dies({ power: 1, coin: 900, taste: 1, dear: 0.85, years: 30 }),
+    beats: [
+      { t: () => -75, secs: 26, far: 30, high: 34, side: 40, place: 'market', say: it => `They have been coming in through the gates since before it was light. ${people(it)} of them, and the stalls have been packed up to make room.` }, // prettier-ignore
+      { t: f => f.T.out + 10, secs: 30, far: 11, high: 20, side: 25, say: it => `${it.R.name} is brought out. In front ${it.R.pomp.before} soldiers, behind ${it.R.pomp.behind}, and along the way as many again on both sides.` }, // prettier-ignore
+      { t: f => f.T.halt * 0.55, secs: 26, far: 7, high: 12, side: -35, say: () => 'The points go down as it comes by, and up again behind it.' }, // prettier-ignore
+      { t: f => f.T.halt - 34, secs: 30, far: 16, high: 26, side: 150, say: () => 'Nobody told them when to weep, or how. Each begins when it takes them.' }, // prettier-ignore
+      { t: f => f.T.halt + 5, secs: 15, far: 13, high: 14, side: 160, say: () => 'This part they have practised.' }, // prettier-ignore
+      { t: f => f.T.says + 1, secs: 50, far: 8, high: 12, side: 165, say: spoken },
+      { t: f => f.T.says + 52, secs: 30, far: 6, high: 6, side: 0, place: 'window', say: () => 'Whoever lives here has visitors today. Some of them they had never met.' }, // prettier-ignore
+      { t: f => f.T.on + 40, secs: 30, far: 24, high: 32, side: 30, say: it => `It cost ${Math.round(it.R.pomp.spent)} coins. Somebody wrote that down, and somebody else will have to find them.` }, // prettier-ignore
+    ].map(carry),
+  },
+  {
+    id: 'four-burials',
+    title: 'Four burials',
+    about:
+      'A porter, a weaver, the richest merchant in the city, and whoever ruled it. The same city, the same church.',
+    seed: 9,
+    own: true,
+    once: true,
+    set(g, w) {
+      const c = g.cities[1];
+      w.go(c.front('market'), 0.05);
+      return { c, F: c.funerals, n: -1 };
+    },
+    beats: [
+      [{ job: 'carrier', title: 'porter', coin: 1, taste: 0.2, dear: 0.25 }, it => `${it.R.name}, porter, ${it.R.age}. A sheet, a board, and two who had the morning off. ${it.f.who.size < 9 ? 'Nobody stops.' : 'Some people stop.'}`, 7, 18], // prettier-ignore
+      [{ job: 'maker', title: 'weaver', coin: 34, taste: 0.5, dear: 0.5 }, it => `${it.R.name}, weaver, ${it.R.age}. A good box and a cloth over it. The whole street has come, which is ${people(it)} people.`, 8, 20], // prettier-ignore
+      [{ job: 'trader', title: 'merchant', coin: 3000, taste: 1, dear: 0.45, power: 0.12 }, it => `${it.R.name}, merchant, ${it.R.age}, had more than anybody else in the city. ${it.R.pomp.fires} fires, black cloth at every window that was asked, and ${people(it)} people. No soldiers: those one can’t buy.`, 13, 24], // prettier-ignore
+      [{ of: 'ruler', power: 0.75, coin: 500, taste: 0.8, dear: 0.6 }, it => `And whoever ruled it. ${people(it)} people, ${it.R.pomp.standards} standards. It is the same church.`, 17, 26], // prettier-ignore
+    ].flatMap(
+      ([o, say, far, high], n) =>
+      [0.45, 1].map(part => carry({ t: f => (part < 1 ? f.T.halt * part : f.T.halt + 4), secs: part < 1 ? 26 : 22, far, high, side: part < 1 ? 30 : 150, say, ready: buries(o, n) })), // prettier-ignore
+    ),
+  },
+  {
+    id: 'how-many',
+    title: 'How many people fit into one square?',
+    about:
+      'A trial: five hundred onlookers at a ruler’s funeral, then a thousand, and on until this machine has had enough.',
+    seed: 9,
+    own: true,
+    once: true,
+    set: dies({ power: 1, coin: 900, taste: 1, dear: 0.85, few: true }, 500),
+    beats: [500, 1000, 1500, 2000, 3000, 4000, 5000, 6000].map((n, i) => ({
+      ...carry({ t: f => f.T.halt + 2 + i * 9, secs: 12, far: 27, high: 27, side: 150, say: counts }),
+      set(g, { it }) {
+        const found = (it.found ??= new Map()),
+          last = [...found.values()].at(-1);
+        if (last?.fps < ENOUGH) return; // nobody else is let in
+        it.all = it.F.fills(n, true);
+        it.rate = { n, t: 0, k: 0, wait: 2.5, late: performance.now() };
+      },
+      each: measures,
+    })),
   },
   {
     id: 'preacher-burnt',
@@ -699,7 +841,17 @@ const MOMENTS = [
       { t: f => f.T.lit + 30, secs: 30, far: 11, high: 20, side: 60, say: () => 'In the middle of the city, where nobody can say they did not see it.' }, // prettier-ignore
       { b: b => b.there * 0.55, secs: 26, far: 22, high: 26, side: 10, say: it => it.R.at === 'judge' ? `Nobody goes home. They go to the house of the judge.` : `Nobody goes home. They go to where ${it.c.office('ruler')?.name ?? 'the ruler'} lives.` }, // prettier-ignore
       { b: b => b.there + 4, secs: 26, far: 24, high: 22, side: 25, say: () => 'They want somebody to come out. Nobody comes out.' }, // prettier-ignore
-      { b: b => b.lit + 34, secs: 34, far: 26, high: 20, side: -20, say: it => (it.R.level > 2 ? 'By now there are more of them than there are guards.' : 'It can be seen from every street.') },
+      {
+        b: b => b.lit + 34,
+        secs: 34,
+        far: 26,
+        high: 20,
+        side: -20,
+        say: it =>
+          it.R.level > 2
+            ? 'By now there are more of them than there are guards.'
+            : 'It can be seen from every street.',
+      },
     ].map(carry),
   },
   {

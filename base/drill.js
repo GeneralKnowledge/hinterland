@@ -58,6 +58,22 @@ export const USES = {
     { u: 0, end: [0.34, 2.32, 0.24], from: [0.31, 1.02, 0.25], face: AHEAD },
     { u: 0.5, end: [0.36, 2.32, 0.26], from: [0.31, 1.02, 0.25] },
   ] }] }, // prettier-ignore
+  // for the dead: up as high as it goes, and down on the stones, three times, and then the point is lowered to the ground and stays there. HONOURS says when
+  honours: { long: 12, together: true, things: [{ thing: 'pike', hands: [1], keys: [
+    { u: 0, end: [0.34, 2.32, 0.24], from: [0.31, 1.02, 0.25], face: AHEAD },
+    { u: 0.07, end: [0.33, 2.86, 0.3], from: [0.32, 1.52, 0.3] },
+    { u: 0.105, end: [0.34, 2.3, 0.24], from: [0.31, 1.0, 0.25], hit: true },
+    { u: 0.19, end: [0.34, 2.32, 0.24], from: [0.31, 1.02, 0.25] },
+    { u: 0.25, end: [0.33, 2.86, 0.3], from: [0.32, 1.52, 0.3] },
+    { u: 0.285, end: [0.34, 2.3, 0.24], from: [0.31, 1.0, 0.25], hit: true },
+    { u: 0.37, end: [0.34, 2.32, 0.24], from: [0.31, 1.02, 0.25] },
+    { u: 0.43, end: [0.33, 2.86, 0.3], from: [0.32, 1.52, 0.3] },
+    { u: 0.465, end: [0.34, 2.3, 0.24], from: [0.31, 1.0, 0.25], hit: true },
+    { u: 0.58, end: [0.34, 2.32, 0.24], from: [0.31, 1.02, 0.25] },
+    { u: 0.68, end: [0.2, 0.42, 1.42], from: [0.27, 1.0, 0.3] },
+    { u: 0.86, end: [0.2, 0.4, 1.42], from: [0.27, 1.0, 0.3] },
+    { u: 0.95, end: [0.34, 2.32, 0.24], from: [0.31, 1.02, 0.25] },
+  ] }] }, // prettier-ignore
   torch: { long: 3, walks: true, things: [{ thing: 'torch', hands: [1], keys: [
     { u: 0, end: [0.36, 1.82, 0.5], from: [0.3, 1.24, 0.34], face: AHEAD },
     { u: 0.5, end: [0.33, 1.84, 0.53], from: [0.3, 1.26, 0.35] },

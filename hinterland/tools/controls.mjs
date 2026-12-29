@@ -535,7 +535,7 @@ async function trade() {
     r.stalls = new Set();
     for (let i = 0; i < 44; i++) {
       const a = ((i + 0.5) * Math.PI) / 22;
-      for (const o of g.cities[0].hands({ x: C.x + Math.cos(a) * 97, z: C.z + Math.sin(a) * 97 }))
+      for (const o of g.cities[0].hands({ x: C.x + Math.cos(a) * 97, z: C.z + Math.sin(a) * 97, kit: st.kit, hp: 1 }))
         r.stalls.add(o.label);
     }
     r.stalls = [...r.stalls];

@@ -237,7 +237,7 @@ export class Pedlars {
     r.shy[r.at] = next + YEAR;
     r.chased = floor(trade.day);
     trade.lives.happened({ who: [r.i], thing: trade.node[r.at].name, did: 'ran', danger: 0.5, hurt: 0.4, loss: 0.3, place: trade.node[r.at].name, alone: 1 }); // prettier-ignore
-    trade.note('driven off', trade.node[r.at], { to: r.at, name: r.name, what: r.kind, w: 1 });
+    trade.note('chased out', trade.node[r.at], { to: r.at, name: r.name, what: r.kind, w: 1 });
     delete this.s.out[r.at][r.id]; // it has been paid for
   }
   // Where to next: not far, not where they have just been, not where another of their kind is, and not where they had better not be seen.

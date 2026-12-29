@@ -6,7 +6,8 @@ import { wrong, copy } from './hooks.mjs';
 const { Trade } = await import('base/trade.js'),
   { KINDS } = await import('base/pedlars.js'),
   { Ledger } = await import('base/ledger.js'),
-  { net } = await import('hinterland/js/roads.js');
+  { net } = await import('hinterland/js/roads.js'),
+  { told } = await import('hinterland/js/told.js');
 const set = net(),
   say = (...a) => process.env.SAY && console.log(...a);
 
@@ -54,7 +55,7 @@ for (const seed of [1, 2, 3])
     say(t.pedlars.list.map(r => `${r.name} ${r.kind}${r.was ? ` (was ${r.was})` : ''} ${r.coin.toFixed(1)}c ${r.stock.toFixed(1)}w right ${r.right} wrong ${r.wrong} driven ${r.driven} robbed ${r.robbed} thin ${r.thin} age ${t.pedlars.age(r).toFixed(0)}`).join('\n')); // prettier-ignore
     const deeds = {};
     for (const e of t.ledger.s.deeds) deeds[e.kind] = (deeds[e.kind] ?? 0) + 1;
-    say(deeds.stripped, deeds['driven off'], deeds['false cure'], deeds.foretold, 'coin', all, t.purses.all);
+    say(deeds.stripped, deeds['chased out'], deeds['false cure'], deeds.foretold, 'coin', all, t.purses.all);
     assert.ok(kinds.length >= 4, kinds.join(' '));
     assert.ok(t.pedlars.list.length >= 3, 'the road is not empty after two years');
     assert.ok(
@@ -91,7 +92,8 @@ test('whoever is stopped on the road keeps their life, and whoever sold chalk is
   assert.equal(r.goes, Math.floor(t.day) + 1);
   assert.ok(r.shy[r.at] > t.day + 90, 'they know better now');
   assert.ok(t.lives.own(r.i).some(m => m.thing === 'robbers'));
-  assert.ok(t.ledger.s.deeds.some(e => e.kind === 'driven off' && e.name === r.name));
+  assert.ok(t.ledger.s.deeds.some(e => e.kind === 'chased out' && e.name === r.name));
+  for (const kind of ['chased out', 'false cure', 'foretold', 'stripped']) assert.ok(told({ kind, name: 'Orrek', to: 'a', by: 'b', what: 'quack' }, id => id).includes('Orrek')); // prettier-ignore
   // who is killed is gone, and what they had stays there
   r.coin = 5;
   const had = t.purses.of(r.at);

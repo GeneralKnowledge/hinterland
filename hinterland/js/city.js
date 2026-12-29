@@ -168,8 +168,20 @@ function selling({ plan, fill: { gaps }, from }, look) {
   }
   for (const g of gaps)
     if (g.kind === 'stall' || g.kind === 'booth') l.push({ x: g.x, z: g.z, yaw: g.yaw, gap: g });
+  // Where the wagons stopped before a gate, people went on selling when the gate had long been moved further out: a small market before the old one.
+  for (const [n, o] of small(plan).entries())
+    for (let i = 0, had = l.length; i < 300 && l.length < had + (o.wide * o.deep) / 22; i++) {
+      const k = q => hash(i, q + 10 * n, look + 19),
+        u = (k(4) - 0.5) * (o.wide - 2.6),
+        v = (k(5) - 0.5) * (o.deep - 2.6),
+        [x, z] = from(o, u, v);
+      if (hypot(u, v) < 2.6 || !plan.ways.every(w => away(w.pts, x, z) > (w.kind === 'road' ? 4.6 : 2.4))) continue; // prettier-ignore
+      if (l.some(s => hypot(s.x - x, s.z - z) < 4.1)) continue;
+      l.push({ x, z, yaw: atan2(o.x - x, o.z - z) + 0.9 * (k(6) - 0.5), of: o });
+    }
   return l;
 }
+const small = plan => (plan.districts ?? []).flatMap(d => d.open);
 const away = (pts, x, z) => {
   let d = 1e9;
   for (let i = 1; i < pts.length; i++) {
@@ -766,6 +778,13 @@ export class City extends Part {
   }
   // Somewhere among the people on the market. h: what chance says.
   crowd(h) {
+    const more = this.stalls.filter(s => s.of);
+    if (h(35) < min(0.3, more.length * 0.022)) {
+      // before one of the stalls at an old gate
+      const s = more[floor(h(36) * more.length)],
+        [u, v] = this.site.from(s, (h(33) - 0.5) * 2, 1.9 + 0.8 * h(37));
+      return at(u, v, STANDS[floor(h(34) * 4)], { yaw: s.yaw + 0.6 * (h(32) - 0.5) });
+    }
     const M = this.site.place('market'),
       a = h(31) * TAU;
     let r = hypot(M.wide, M.deep) * 0.5 * Math.sqrt(h(32));

@@ -187,6 +187,7 @@ export class Funerals {
         return { ...o, y: up(o.x, o.z), go: 0, act: angry ? 'shakesfist' : 'idle-listening', exact: true };
       },
       body: () => ({ x, z, y: 0, yaw: 0, on: 'gone', fire: 0, burnt: 1 }),
+      along: () => 0,
       T: { on: from, halt: 0, says: 1e9 },
       says: 1,
     }; // prettier-ignore

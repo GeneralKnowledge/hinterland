@@ -503,7 +503,11 @@ class Lodge extends Places {
       }
       const q = e.goal,
         look =
-          i === HOST ? { build: 1, tall: 1.05 } : i < HOST ? { build: 0.7, tall: 1.08, armed: true } : {};
+          i === HOST
+            ? { build: 1, tall: 1.05 }
+            : i < HOST
+              ? { build: 0.7, tall: 1.08, armed: !(storm && (e.place || e.to)) }
+              : {}; // no swords over everybody's heads
       void was;
       add(this.side.world, p, {
         ...look,
@@ -511,7 +515,7 @@ class Lodge extends Places {
         ...(walks ? { yaw: e.yaw } : { yaw: q.yaw, act: q.act, high: q.high, seat: q.seat }),
         x: e.x,
         z: e.z,
-        gear: i < HOST && !(storm && !storm.row && e.place) ? GEAR.sword : GEAR.none, // not over everybody's heads
+        gear: look.armed ? GEAR.sword : GEAR.none,
         doing: 'inn',
       });
     }

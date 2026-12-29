@@ -66,6 +66,10 @@ export class Life {
       () => (this.#forget(), o.back?.()),
     );
   }
+  // Somebody waits, and is told so.
+  moment(title, text) {
+    this.#page(title, [{ text }]);
+  }
   // Worlds are lived through as soon as somebody reads who they could be, so that they wait less when they have chosen.
   #look() {
     const { g } = this,
@@ -111,6 +115,7 @@ export class Life {
           });
       show('Found one.', `The best of ${best.seen}. A moment, while its people wake up.`);
       await new Promise(r => setTimeout(r, 60));
+      await o.ready;
       g.afresh(best.seed);
       g.st.life = K.begin(g);
       const { now } = this;
@@ -166,6 +171,7 @@ export class Life {
     this.busy = true;
     const { g } = this;
     this.#page(called(g.village.L, p), [{ text: 'A moment, while the others get up.' }]);
+    await o.ready;
     await new Promise(r => setTimeout(r, 60));
     g.st.life = Villager.begin(g, p);
     const { now } = this;

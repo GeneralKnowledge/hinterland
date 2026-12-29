@@ -426,34 +426,53 @@ async function begin() {
   g.view(st.first);
   eye.x = st.x;
   eye.z = st.z;
-  const programs = stage.compile();
-  for (const _ of g.open()) await breath();
-  quality.push();
-  await programs;
-  stage.mark('programs');
-  stage.frame = 0;
-  if (saved) g.settle(true);
-  else g.visit(undefined, { again: true });
-  stage.mark('first picture');
   // Friends walk in one world that is already there, and the tests want the same beginning every time.
   const choice = !friends && !window.BASE_TEST,
-    choose = nobody => {
-      const play = () => {
-        shell.play();
-        teach();
-      };
-      g.life.choose({
-        nobody: () => {
-          nobody();
-          play();
-        },
-        done: play,
-        back: () => shell.title(),
-      });
-      return false;
+    programs = stage.compile();
+  let there = null;
+  // The world round the traveller. Nobody has to wait for it to see the title: it is made behind a picture, and if somebody first chooses who to be, not at
+  // all, for then another world is made for them.
+  const world = () =>
+    (there ??= (async () => {
+      for (const _ of g.open()) await breath();
+      quality.push();
+      await programs;
+      stage.mark('programs');
+      stage.frame = 0;
+      if (saved) g.settle(true);
+      else g.visit(undefined, { again: true });
+      stage.mark('first picture');
+    })());
+  if (!choice) {
+    await world();
+    shell.live();
+  }
+  if (choice && saved) setTimeout(world, 60);
+  const choose = nobody => {
+    const play = () => {
+      shell.play();
+      teach();
     };
+    g.life.choose({
+      ready: programs.then(() => quality.push()),
+      nobody: async () => {
+        if (there) nobody();
+        else {
+          sound.start();
+          g.life.moment('Nobody in particular', 'A moment, while the world wakes up.');
+        }
+        await world();
+        play();
+      },
+      done: play,
+      back: () => shell.title(),
+    });
+    return false;
+  };
+  stage.mark('title');
   shell.open({
     saved,
+    ...(choice && { world, now: saved, touched: () => sound.start() }),
     told: saved && g.life.now ? `${g.life.now.name}, day ${Math.floor(st.T) + 1}` : '',
     go: choice ? 'Begin' : 'Walk',
     home: 'Back to where you began',
@@ -481,7 +500,7 @@ async function begin() {
         g.watch.frame(dt);
         return true;
       }
-      if (!shell.paused) {
+      if (!shell.paused && !document.getElementById('still')) {
         g.update(dt);
         g.draw(false);
       }

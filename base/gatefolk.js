@@ -203,7 +203,7 @@ export class GateFolk {
         good: 0.7,
         relief: 0.6,
       });
-      trade.note('moved in', trade.node[this.id], { name: hands[0].name, to: this.id, w: 1 });
+      trade.note('moved inside', trade.node[this.id], { name: hands[0].name, to: this.id, w: 1 });
       this.leaves(h, 'moved in', this.id);
     }
   }

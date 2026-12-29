@@ -131,7 +131,7 @@ export function told(e, name, when) {
       return up(`${e.name} let ${e.n} of the people before the gates of ${name(e.to)} count as its own.`);
     case 'cheat caught':
       return up(`the guards took ${e.name} by the collar before the gates of ${name(e.to)}, for selling what it was not${e.n > 2 ? ', and that was once too often' : ''}.`); // prettier-ignore
-    case 'moved in':
+    case 'moved inside':
       return up(`${e.name} has saved enough for a room inside ${name(e.to)}, and has given the hut away.`);
     case 'house built':
       return up(`a house went up in ${name(e.to)}.`);

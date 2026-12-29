@@ -47,6 +47,22 @@ def drops(t, g):  # a sword in the snow
     snow(t, 0.25 * g, 0.2)
 
 
+def parts(t, g, f=880):  # it goes through the bone as well: one dry crack in the middle of the cut, and what runs out of it
+    put(drum(f, 0.018, 0.25, 1.6, 4200), t + 0.008, 0.34 * g, 0.05, 0.25)
+    put(drum(f * 0.43, 0.03, 0.3, 0.9, 2200), t + 0.02, 0.3 * g, 0.05, 0.3)
+    n = int(0.5 * SR)
+    wet = np.abs(band(noise(n), 14, 60))
+    put(unit(band(noise(n), 500, 2300) * unit(wet)) * swell(n, 0.05, 0.85), t + 0.03, 0.12 * g, 0.05, 0.25)
+
+
+def lands(t, g, f=70, pan=0.0, wood=False):  # an arm, a leg or a head comes down
+    thud(t, 0.5 * g, f, 700)
+    if wood:
+        put(drum(f * 2.3, 0.05, 0.3, 0.8, 1500), t, 0.5 * g, pan, 0.35)
+    else:
+        snow(t, 0.4 * g, pan)
+
+
 calm = {"yard": 0.35, "leader": 1.1, "wipes": 0.7, "stands": 1.1, "takes": 0.9, "end": 0.3, "sits": 0.9}
 for k, t, v in falls("he"):
     snow(t, 0.27 * calm.get(k, 0.8), 0.0)
@@ -83,6 +99,12 @@ put(unit(band(noise(int(0.35 * SR)), 300, 900)) * swell(int(0.35 * SR), 0.5, 0.4
 t = when("neck", T["cut"])
 whoosh(t - 0.26, 0.32, 0.36, 260, 1600, -0.1)
 cut(t, 1.0, 590)
+parts(t, 1.0, 760)
+for u, g in ((0.34, 0.9), (0.5, 0.45)):
+    lands(when("neck", T["cut"] + u), g, 74, -0.2, True)
+t = when("neck", T["cut"] + 0.5)
+for i in range(5):  # it rolls a little further
+    put(drum(150 - 8 * i, 0.03, 0.2, 0.5, 900), t + 0.09 * i + 0.012 * i * i, 0.16 * (1 - 0.17 * i), -0.25, 0.3)
 down(when("neck", T["cut"] + 0.58), 0.6, 60)
 # --- the second and the third
 play({"big": "X.......X.......", "low": "..x...x...x.x.x."}, A["parry"], when("spear", T["spear"]) - 0.08, 0.5, 0.45)
@@ -104,6 +126,7 @@ heart(A["mistake"] + 0.85, 1.0)
 t = when("three", T["three"])
 whoosh(t - 0.34, 0.42, 0.42, 200, 1500, -0.3, 0.3)
 cut(t, 1.05, 660)
+parts(t, 0.9, 1050)
 put(grunt(150, 0.4), t + 0.03, 0.2, 0.2, 0.7)
 down(when("three", T["three"] + 0.76), 0.75)
 # --- the one with two knives
@@ -115,6 +138,9 @@ for q, p in ((T["first"], 0.4), (T["second"], -0.3)):
 t = when("leg", T["leg"])
 whoosh(t - 0.24, 0.32, 0.4, 180, 1200, 0.3, -0.3)
 cut(t, 0.9, 700)
+parts(t, 0.9, 640)
+for u, g in ((0.41, 0.8), (0.59, 0.35)):
+    lands(when("leg", T["leg"] + u), g, 66, -0.3)
 put(shout(0.5, 196, 0.8, 0.1), t + 0.03, 0.2, 0.1, 0.8)
 snow(when("leg", T["leg"] + 0.42), 0.4)
 t = when("behind", T["four"])
@@ -159,6 +185,8 @@ put(grunt(112, 0.3), t + 0.02, 0.2, 0.2, 0.6)
 t = when("pommel", T["slash"])
 whoosh(t - 0.3, 0.5, 0.5, 170, 1300, -0.4, 0.4)
 cut(t, 1.15, 620)
+parts(t, 1.0, 980)
+lands(when("knows", T["slash"] + 0.56), 0.6, 82, -0.3)
 hit("big", t, 1.0, 2.4)
 # he stands there, and it is still: only his heart, and it stops
 for i, u in enumerate((0.5, 1.35, 2.35)):

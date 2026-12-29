@@ -34,6 +34,8 @@ function game() {
         bodies: new Map(),
         world: {},
         trade: {
+          cases: { town: { find: () => null, is: () => null } },
+          purses: { put: (id, n) => (g.purse = (g.purse ?? 0) + n) },
           set: { sides: { free: { seat: 'town' } } },
           s: { nodes: { town: { stock: { wares: 0 } } }, sides: { free: { ruler: { name: 'Bren', just: 0.5, bold: 0.5, greed: 0.5, since: 0 } } }, wanted: { free: { you: { heat: 2 } } } }, // prettier-ignore
           caught() {},
@@ -151,4 +153,33 @@ test('in Birchholt one is called, answers, and is not spoken to once one has bee
   const cold = L.grown().find(p => !L.apart(p) && p !== judge && L.feel(p, L.you) < 0.3);
   assert.ok(g.law.talks(cold).only);
   assert.ok(!/undefined|null/.test(JSON.stringify(g.law.talks(judge).lines.map(x => x.text ?? x.act[0]))));
+});
+
+test('what somebody lost is judged like the rest, and whoever paid for what another did is cleared later', () => {
+  const g = game(),
+    c = { id: 4, kind: 'theft', worth: 5, by: 'you', to: 'x', thinks: 'you', sure: 1 },
+    ends = [];
+  g.roads.trade.cases.town = {
+    find: id => (id === 4 ? c : null),
+    is: () => ({ coin: 0 }),
+    stands: k => k.sure > 0.5,
+    settled: (id, end) => ends.push(end),
+  };
+  g.law.accused('free', c);
+  g.law.accused('free', c);
+  assert.equal(g.law.city('free').known.length, 1);
+  c.sure = 0.2;
+  g.law.trial('free');
+  press(g, /wrong one/);
+  assert.deepEqual(ends, ['cleared']);
+  assert.equal(g.law.city('free').record.length, 0);
+  c.sure = 1;
+  g.law.accused('free', c);
+  g.law.trial('free');
+  press(g, /wrong one/);
+  assert.equal(ends.length, 2);
+  assert.equal(g.law.city('free').record.length, 1);
+  g.hint ??= () => {};
+  g.law.righted('free', c);
+  assert.equal(g.law.city('free').record.length, 0);
 });

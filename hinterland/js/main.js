@@ -93,6 +93,8 @@ import { news } from './game/news.js';
 import { Wild } from './wild.js';
 import { Watch } from './watch.js';
 import { Law } from './law.js';
+import { Thieving } from './thieving.js';
+import { Company } from './guild.js';
 import { Outcasts } from './outcasts.js';
 import { saving } from './game/saving.js';
 
@@ -273,6 +275,8 @@ join(g, { wild: new Wild(g) });
 g.wild.troubles = g.needs.troubled;
 join(g, { outcasts: new Outcasts(g) }); // those who were sent away, at their fires
 join(g, { law: new Law(g) }); // what is known against the traveller, and what is done about it
+join(g, { thieving: new Thieving(g) }); // creeping, purses, and other people's chests
+join(g, { company: new Company(g) }); // the thieves of a city, if there are any
 news(g);
 join(g, saving(g));
 // Others who are playing, where a server gave out this page (server/server.mjs); otherwise null.

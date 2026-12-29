@@ -98,6 +98,7 @@ export function having(g) {
             act('Leave the armour here', () => strip(st, WEAR.plates)),
           ]
         : []),
+      ...g.thieving.lines(),
     ];
   });
 

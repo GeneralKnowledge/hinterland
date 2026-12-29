@@ -7,6 +7,9 @@
 //           sure, told: by whom, brought: day, end, done }
 //   done(o)    somebody has done something: { kind, by, to, what, worth, saw: [ids], place }
 //   night()    who tells whom, who guesses, who lets it be, who goes to the judge. sits(): the judge hears whatever has been brought.
+//   rests(id, end)  it goes no further: 'forgiven' by whoever lost something, because they have it back, or for some other reason
+// Whoever is playing ('you') is one of these people too, but answers for themselves: once somebody goes to the judge over them, trade.onAccused(side, case) is told (and trade.onOwnedUp, should it have been somebody else),
+// the case waits in `open`, and settled(id, end) closes it when it has been heard. stands(c): would the judge believe it, if they deny it?
 // on(kind, o) is called for whatever happens, so that whoever draws or tells the city can say so: 'missed', 'named', 'forgave', 'accused', 'judged', 'owned up'.
 import { hash } from './random.js';
 import { tries } from './law.js';
@@ -40,6 +43,47 @@ export class Cases {
   }
   record(id) {
     return this.s.record[id] ?? [];
+  }
+  find(id) {
+    return this.s.open.find(c => c.id === id) ?? null;
+  }
+  stands(c, lean = 0) {
+    const { just = 0.5, greed = 0.5 } = this.judge ?? {};
+    return c.sure + 0.12 * Math.min(3, this.record(c.thinks).length) - 0.5 * greed * Math.max(0, lean) >= 0.36 + 0.4 * just; // prettier-ignore
+  }
+  rests(id, day, end = 'forgiven') {
+    const c = this.find(id);
+    if (c) this.#ends(c, end, day);
+    return c;
+  }
+  // They were seen, and it is not left for tomorrow.
+  brings(id, day) {
+    const c = this.find(id);
+    if (!c || c.brought !== undefined || !c.thinks) return null;
+    c.missed ??= day;
+    return this.#brings(c, day);
+  }
+  #brings(c, day) {
+    c.brought = day;
+    this.on('accused', { c });
+    if (c.thinks === 'you') this.trade.onAccused?.(this.side, c);
+    return c;
+  }
+  // What came of it, for whoever stood there by themselves. w: what it counts from now on.
+  settled(id, end, day, w = 0) {
+    const c = this.find(id);
+    if (!c) return;
+    const who = c.thinks,
+      guilty = end !== 'cleared';
+    if (guilty) this.#writes(who, { day, w, e: c.id });
+    this.#suffers(c, who, day, { cleared: 0.25, warned: 0.2, fined: 0.3, shamed: 0.6, banished: 0.8 }[end]);
+    c.sentence = end;
+    this.#ends(c, guilty && who !== c.by ? 'wronged' : end, day);
+    this.on('judged', { c, who, judge: this.judge, end });
+    if (guilty && who !== c.by) this.#rues(c, day);
+  }
+  #writes(who, r) {
+    this.s.record[who] = [...this.record(who), r].slice(-6);
   }
   // How somebody is by nature, a leaning only.
   #kind(id) {
@@ -117,8 +161,7 @@ export class Cases {
       return this.#ends(c, 'forgiven', day);
     }
     if (this.r() > 0.5 * c.sure) return;
-    c.brought = day;
-    this.on('accused', { c });
+    this.#brings(c, day);
   }
   #ends(c, end, day) {
     const { s } = this;
@@ -129,17 +172,15 @@ export class Cases {
   // says how much there was.
   sits(day, { lean = () => 0, pays = () => 0 } = {}) {
     const { s, judge } = this,
-      { just = 0.5, greed = 0.5 } = judge ?? {};
-    for (const c of s.open.filter(c => c.brought !== undefined && c.brought < day)) {
+      { name: by } = judge ?? {};
+    for (const c of s.open.filter(c => c.brought !== undefined && c.brought < day && c.thinks !== 'you')) {
       const who = c.thinks,
         p = this.is(who);
       if (!p || !judge) {
         this.#ends(c, 'gone', day);
         continue;
       }
-      const weighs =
-        c.sure + 0.12 * Math.min(3, this.record(who).length) - 0.5 * greed * Math.max(0, lean(who));
-      if (weighs < 0.36 + 0.4 * just) {
+      if (!this.stands(c, lean(who))) {
         this.#suffers(c, who, day, 0.25);
         this.#ends(c, 'cleared', day);
         this.on('judged', { c, who, judge, end: 'cleared' });
@@ -149,15 +190,14 @@ export class Cases {
         due = Math.round(c.worth * 10) / 10 + (v.kind === 'warned' ? 0 : v.fine * 0.25), // of somebody who lives by the penny
         paid = pays(who, due, c.to, Math.min(due, c.worth));
       if (v.kind === 'fined' && paid < 0.5 * due) v.kind = 'shamed'; // whoever cannot pay stands in the square for it
-      (s.record[who] ??= []).push({ day, w: v.w, e: c.id });
-      s.record[who] = s.record[who].slice(-6);
+      this.#writes(who, { day, w: v.w, e: c.id });
       this.#suffers(c, who, day, { warned: 0.2, fined: 0.3, shamed: 0.6, banished: 0.8 }[v.kind]);
       if (v.kind === 'shamed') this.lives.happened({ day, who: [who], thing: 'the square', did: 'stood', seen: 0.8, well: -0.9, place: this.city, keep: 9 }); // prettier-ignore
       c.sentence = v.kind;
       this.#ends(c, who === c.by ? v.kind : 'wronged', day);
       const { name } = p;
       this.on('judged', { c, who, judge, end: v.kind, need: v.need });
-      if (v.kind === 'shamed' || v.kind === 'banished') this.trade.note?.('before the judge', this.trade.node[this.city], { name, by: judge.name, to: this.city, what: v.kind, of: c.what, w: 1 }); // prettier-ignore
+      if (v.kind === 'shamed' || v.kind === 'banished') this.trade.note?.('before the judge', this.trade.node[this.city], { name, by, to: this.city, what: v.kind, of: c.what, w: 1 }); // prettier-ignore
       if (who !== c.by) this.#rues(c, day);
     }
   }
@@ -173,6 +213,7 @@ export class Cases {
     this.s.record[c.thinks] = this.record(c.thinks).filter(r => r.e !== c.id);
     this.lives.happened({ day, who: [c.by], to: c.thinks, did: 'shouted', living: 1, good: 0.7, relief: 0.8, danger: 0.5, place: this.city, keep: 9 }); // prettier-ignore
     this.on('owned up', { c });
+    if (c.thinks === 'you') this.trade.onOwnedUp?.(this.side, c);
     this.s.open.push({ ...c, thinks: c.by, sure: 1, brought: day, sentence: undefined, knows: { ...c.knows, [c.to]: 1 } }); // prettier-ignore
   }
 }

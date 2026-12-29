@@ -162,7 +162,7 @@ export function menu(g) {
       },
     },
     keysHow:
-      'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes, or is held to draw a bow. The other button or Q blocks. C pushes whoever is in your way. X changes weapons and I shows what you have. T takes what lies at your feet. V changes the view, M is the map and G flies. Hold R to rest while time passes. Escape pauses.',
+      'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes, or is held to draw a bow. The other button or Q blocks. C pushes whoever is in your way. X changes weapons and I shows what you have. T takes what lies at your feet. In a city Z makes you creep. V changes the view, M is the map and G flies. Hold R to rest while time passes. Escape pauses.',
     look: (dx, dy) => {
       look.since = 0;
       st.yaw -= dx;
@@ -245,6 +245,7 @@ export function menu(g) {
       },
       { id: 'take', label: 'Take', key: 'KeyT', pad: [0], hidden: true, press: g.pick },
       { id: 'make', label: 'Build', key: 'KeyB', pad: [3], hidden: true, press: g.make },
+      { id: 'creep', label: 'Creep', key: 'KeyZ', hidden: true, press: () => g.thieving.toggle() },
     ],
     extras: [
       { label: 'Above the land', buttons: [['Fly', () => { if (!g.flight.on) up(); }, () => g.flight.on]] }, // prettier-ignore

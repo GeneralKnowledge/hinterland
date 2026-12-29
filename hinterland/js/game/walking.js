@@ -79,7 +79,7 @@ export function walking(g) {
                 : rock > 0.14
                   ? 'earth'
                   : 'grass',
-      dry || stone ? 0.7 : 1,
+      (dry || stone ? 0.7 : 1) * (g.thieving.creeping ? 0.3 : 1),
       { jog, up: rise, side, leaves: dry ? 0 : look.shade }, // under trees there are leaves on the ground
     );
     if (st.first && !stone && dry)
@@ -103,6 +103,7 @@ export function walking(g) {
     old.lent = Math.min(1, Math.hypot(want.x, want.z));
     if (weather.held || st.out) return;
     want = gait(dt, want, { st, one, body, looked: look.since });
+    if (!inside()) g.thieving.walks(dt, body);
     if (st.savage && !one.aim) g.wild.pace(body);
     const deep = Math.max(0, wetness(st.x, st.z) - st.y),
       slow = 1 - 0.6 * smooth(0.22, 1.1, deep);

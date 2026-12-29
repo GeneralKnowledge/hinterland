@@ -14,7 +14,7 @@ const live = (seed, days, sway = true, cows = false) => {
   for (let i = 0; i < days; i++) L.step();
   return L;
 };
-const MANY = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(seed => live(seed, 6 * YEAR, true, seed % 2 === 0));
+const MANY = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14].map(seed => live(seed, 6 * YEAR, true, seed % 2 === 0));
 const events = (L, kind) => L.b.w.events.filter(e => e.kind === kind && e.day > 0);
 
 test('coin, food and the record still add up', () => {

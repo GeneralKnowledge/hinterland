@@ -707,10 +707,11 @@ export class Player {
       w = smooth(this.w);
     if (A.only) m.set(a);
     if (M) {
-      const key = this.now.name + (M.sore?.part ?? '') + (M.sore?.side ?? '') + !!M.sore?.cut;
+      const key =
+        this.now.name + (M.sore?.part ?? '') + (M.sore?.side ?? '') + !!M.sore?.cut + (p.lost?.length ?? 0);
       if (key !== this.key) {
         this.key = key;
-        this.medley = new Medley(this.now.name, p.id ?? 0, M.sore);
+        this.medley = new Medley(this.now.name, p.id ?? 0, p.lost ? { ...M.sore, lost: p.lost } : M.sore);
       }
       pose(this.medley.now(this.t, M), this.t, m, M);
       if (M.behind) spun(m, PI);

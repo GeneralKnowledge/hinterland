@@ -53,6 +53,14 @@ twice: a death they were close to, an illness, a hungry winter, thieves in the h
 (`temper`, which begins as they were born), keeps some awake, and for a few it is too much for some days: they do no work, it is seen, and whoever is fond of them
 sits with them, or it ends in words. In four villages over four years: none to seven such days, most of them after one death that many felt.
 
+## What they want of each other
+
+`dealings.js`, only after `dealings.begin()`, as Hinterland's village does; it turns `marked.js` on. Whoever has something on their mind (a roof, a taste, something
+they did, somebody at the table who goes hungry) weighs every way out of it that is open to them: do it, ask, swap, borrow, promise, get several to come, hide it,
+own up, leave something at the door, let another be blamed, take the blame for somebody at home. No story is written there. How each of these is told is in
+`words.js`, once, for the talk in the game, the page and the books. In a famine there is half as much stealing with it, and no more punishments than without.
+`slots.js`, `ripples.js` and `missing.js` go on from it and are still a trial beside the game: `node lives/tools/network.mjs 1 4 3 all`.
+
 ## What wealth brings
 
 `sway.js`, only where `rest.sway` is set, as Hinterland's village does; the sixty were measured without it. A house with more than the others lends to

@@ -1045,10 +1045,11 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     this.#board(J, left);
     this.#pack(J);
     this.string.visible = seen && !!shot;
-    if (st.sword !== AXE || !right) flame.out();
+    const burns = st.sword === AXE && right && !this.unlit; // unlit: they would rather not be seen
+    if (!burns) flame.out();
     if (!seen) {
       // out of sight, in first person or with the camera close up against a wall, it still gives its light
-      if (st.sword === AXE && right) {
+      if (burns) {
         const s = Math.sin(st.yaw),
           c = Math.cos(st.yaw);
         flame.hidden = true;
@@ -1088,6 +1089,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     Z.set(R[0], R[1], R[2]);
     X.multiplyScalar(1 - 0.85 * up).addScaledVector(Z, 0.85 * up);
     this.#turn(mesh, v, X);
+    if (this.unlit) return;
     flame.hidden = false;
     flame.burn(
       at.x + v.x * 0.72 + X.x * 0.12,

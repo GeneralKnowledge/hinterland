@@ -25,6 +25,7 @@ import { blood, hungry } from 'base/stature.js';
 import { Memory } from 'base/memory.js';
 import { Apprentices } from './apprentices.js';
 import { Thefts } from './thefts.js';
+import { Guild } from './guild.js';
 
 export const BEGIN = 0.86,
   DAWN = 0.14,
@@ -65,6 +66,7 @@ export class Street {
   constructor(set, { seed = 1, state = null, day = 0, past = YEAR * 2 } = {}) {
     this.set = set;
     this.thefts = new Thefts(this);
+    this.guild = new Guild(this);
     this.#homes(set.homes);
     if (state) {
       this.s = state;
@@ -1271,6 +1273,7 @@ export class Street {
     this.#lives();
     this.learn.day();
     this.thefts.day();
+    this.guild.day();
     this.#moves();
     this.#bares();
     s.shop.open = false;

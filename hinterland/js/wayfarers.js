@@ -138,6 +138,8 @@ export class Wayfarers extends Part {
         this.onBroken?.(gang);
       }
     };
+    t.onAccused = (side, c) => this.g.law?.accused(side, c);
+    t.onOwnedUp = (side, c) => this.g.law?.righted(side, c);
     t.onWanted = (side, by, W, w, e) => {
       if (by !== 'you') return;
       this.g.law?.heard(side, w, e);

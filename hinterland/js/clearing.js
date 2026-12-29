@@ -18,7 +18,7 @@ const AWAY = 90,
   LATER = 0.2, // where nobody was looking, it has been done by then
   WASHERS = 2, // at once, in one place
   GATHER = 4,
-  WATER = [0.55, 0.6, 0.62],
+  WATER = [0.13, 0.15, 0.16],
   SWEEPS = 2.6, // seconds in one spot
   { hypot, sin, cos, min, max, atan2 } = Math,
   D = (a, b) => hypot(a.x - b.x, a.z - b.z);

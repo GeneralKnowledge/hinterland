@@ -23,7 +23,7 @@ import { home, holds, HALF } from './chambers.js';
 
 const { hypot, cos, sin, min, max, abs, atan2, PI, round } = Math,
   HIGH = 1.98, // a doorway, if the room does not say (door.high)
-  HEAD = 1.85, // nothing lower stops anybody: they duck
+  HEAD = 2.1, // nothing lower stops anybody: they duck, even from a step before the door
   SWING = 1.55,
   NEAR = 5, // how far off a door is looked for
   BOXES = 6, // of one house, at most: as many as cutAway() in glsl-folk.js has
@@ -194,8 +194,8 @@ export function shell(
         [X1, Z1],
         [X0, Z1],
       ],
-      high,
-      high + 0.25,
+      max(HEAD, high),
+      max(HEAD, high) + 0.25,
       WOOD,
     ),
   );

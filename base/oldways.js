@@ -448,18 +448,6 @@ export function stocks(b, k = 0) {
       i % 2 ? E : rag(2),
     ); // what was thrown
 }
-// A pen of piled stones for animals that were found where they should not be. r: how wide.
-export function pound(b, k = 0, r = 2.9) {
-  round(b, r, -0.4, 1.4, 0.5, 15, { mat: STONE, course: 0.24, tz: 0.75 }, a => Math.abs(a - 4.712) < 0.3);
-  for (const x of [-0.75, 0.75]) b.block(x, -0.4, -r, 0.16, 1.75, 0.16, W);
-  for (let i = 0; i < 4; i++)
-    b.block(0, 0.2 + i * 0.26, -r - 0.08, 1.5, 0.09, 0.05, { ...w, roll: 0.05 * (hash(k, i, 1612) - 0.5) });
-  stick(b, [-0.7, 0.2, -r - 0.12], [0.7, 1.05, -r - 0.12], 0.03);
-  const t = put(b, 0.9, 0, r - 1, 0.4);
-  t.block(0, 0, 0, 1.1, 0.36, 0.42, w).block(0, 0.31, 0, 0.95, 0.06, 0.3, C);
-  b.block(-0.9, 0, 0.5, 1.3, 0.07, 1.1, { ...T, tx: 0.6, tz: 0.6 });
-}
-
 // ------------------------------------------------------------------ by the road
 // arms: which way each board points, as [x, z] of any length.
 export function signpost(b, k, arms) {

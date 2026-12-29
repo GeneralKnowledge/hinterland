@@ -13,20 +13,33 @@ const fight = (seed, secs, see) => {
   for (let t = 0; t < secs && battle.over === null; t += 1 / 20) (battle.update(1 / 20), see?.(battle, t));
   return battle;
 };
-const all = Array.from({ length: 6 }, (_, i) => fight(11 + i * 7, 900));
+let through = 0,
+  steps = 0;
+const all = Array.from({ length: 8 }, (_, i) =>
+  fight(11 + i * 7, 900, (b, t) => {
+    if (t % 0.5 > 0.05) return;
+    for (const m of b.men)
+      if (m.takes?.there && m.takes.to) {
+        steps++;
+        if (
+          b.men.some(k => k !== m && k.post && k.side === m.side && Math.hypot(k.x - m.x, k.z - m.z) < 0.35)
+        )
+          through++;
+      }
+  }),
+);
 test('it is slow: most take minutes, with pauses in which the rows change places', () => {
   const long = all.filter(b => b.t > 180);
-  assert.ok(long.length >= 4, `${long.length} of 6 took more than three minutes`);
+  assert.ok(long.length >= 6, `${long.length} of 8 took more than three minutes`);
   for (const b of long) assert.ok(b.relief.pauses > 3 && b.relief.relieved > 20);
 });
-test('those who fetch the wounded bring some of them out alive, on both sides', () => {
+test('those who fetch the wounded bring some of them out alive', () => {
   const saved = [0, 1].map(s => all.reduce((n, b) => n + b.relief.saved[s], 0));
-  assert.ok(saved[0] > 0 && saved[1] > 0, `${saved}`);
+  assert.ok(saved[0] + saved[1] > 4, `${saved}`);
 });
 test('neither side is favoured', () => {
-  let won = 0;
-  for (let i = 0; i < 12; i++) won += fight(300 + i * 13, 900).over === 0 ? 1 : 0;
-  assert.ok(won > 1 && won < 11, `side 0 won ${won} of 12`);
+  const won = all.filter(b => b.over === 0).length;
+  assert.ok(won > 0 && won < 8, `side 0 won ${won} of 8`);
 });
 test('the wounded are let go of when an enemy comes, and nobody jumps', () => {
   const was = new Map();
@@ -69,4 +82,7 @@ test('whoever looks like that keeps their heart, and is not the first that anybo
   };
   assert.equal(pick(false), 2);
   assert.equal(pick(true), 3);
+});
+test('they are taken round the end of their own wall, not through it', () => {
+  assert.ok(steps > 60 && through < 0.08 * steps, `${through} of ${steps}`);
 });

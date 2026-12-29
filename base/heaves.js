@@ -111,7 +111,7 @@ export function load(how, id) {
   hands[side] = r;
   if (what === 'head') {
     // by the hair, a little away from them; or in front, in both hands
-    if (way < 0.6) return { hands, mid: [r[0], r[1] - 0.24, r[2]], to: [0, -1, 0], sways: 1 };
+    if (way < 0.6) return { hands, mid: [r[0], r[1] - 0.17, r[2]], to: [0, -1, 0], sways: 1 };
     const y = 1.02 + 0.05 * h(15);
     return { hands: [[-0.13, y, -0.33], [0.13, y, -0.33]], mid: [0, y + 0.02, -0.34], to: [0.1, -1, 0.1] }; // prettier-ignore
   }
@@ -126,7 +126,11 @@ export function load(how, id) {
       to = [0, -0.24 / l, -0.3 / l];
     hands[side] = at;
     const deep = what === 'weapon' ? 0.05 : 0.06;
-    return { hands, mid: at.map((v, c) => v - to[c] * (long - deep) + (c === 1 ? 0.03 : 0)), to };
+    return {
+      hands,
+      mid: at.map((v, c) => v - to[c] * (long - deep) + (c === 1 ? 0.03 : 0)),
+      to: what === 'weapon' ? to.map(v => -v) : to,
+    }; // that one by its handle
   }
   // across both arms, in front
   const y = 1.0 + 0.05 * h(15),

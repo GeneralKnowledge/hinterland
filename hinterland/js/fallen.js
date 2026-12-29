@@ -1,5 +1,5 @@
 // Whoever has died where somebody could see it, wherever that was. They stay where they fell (base/laid.js draws them), and then it depends on who they were
-// and who is left. In a city their own people come once it is quiet, take them under the arms and drag them out through the gate, to where that city buries
+// and who is left. In a city their own people come once it is quiet, one or two of them, and drag or carry them out through the gate, to where that city buries
 // those it has no other place for; in a village to the churchyard; on the road whoever was with them digs a hole beside it. Where nobody comes, somebody
 // passing by takes what was worth having, the crows have the rest, and in two weeks there are bones in rags, which go as bones go (base/wear.js).
 // Those who come are seen doing it. What nobody watches has been done by the time one looks again.
@@ -59,7 +59,7 @@ export class Fallen {
     this.clear();
   }
   // Parts of the country, and what they are for this.
-  *#parts() {
+  *parts() {
     const { g } = this;
     for (const p of g.peopled)
       if (p !== g.arena && p.people.laid)
@@ -73,14 +73,14 @@ export class Fallen {
     this.last = null;
     this.fresh = null;
     if (this.g.peopled)
-      for (const [p] of this.#parts()) {
+      for (const [p] of this.parts()) {
         p.people.laid.clear();
         p.people.lying.length = 0;
       }
   }
   save() {
     const lying = {};
-    for (const [p] of this.#parts())
+    for (const [p] of this.parts())
       if (p.people.lying.length)
         lying[this.#name(p)] = p.people.lying.map(l => ({
           ...written(l),
@@ -95,7 +95,7 @@ export class Fallen {
     if (!o) return;
     this.graves = o.graves ?? [];
     this.grounds = o.grounds ?? {};
-    for (const [p] of this.#parts())
+    for (const [p] of this.parts())
       for (const e of o.lying?.[this.#name(p)] ?? [])
         p.people.lying.push(Object.assign(read(e), { left: e.left, put: e.put, j: e.j, known: true }));
   }
@@ -114,7 +114,7 @@ export class Fallen {
   // How many of those who died round o have not been buried (fields.js: they are not in its graves yet).
   unburied(o, r) {
     let n = 0;
-    for (const [p] of this.#parts()) for (const l of p.people.lying) if (D(l, o) < r) n++;
+    for (const [p] of this.parts()) for (const l of p.people.lying) if (D(l, o) < r) n++;
     return n;
   }
 
@@ -127,9 +127,10 @@ export class Fallen {
     this.last = now;
     this.fresh = null;
     let all = 0;
-    for (const [p, kind] of this.#parts()) {
+    for (const [p, kind] of this.parts()) {
       const { people } = p;
       all += people.lying.length;
+      if (slept) people.laid.clear(); // whoever was at it has long been done
       for (const l of [...people.lying]) this.#one(p, kind, l, now, slept, playing);
       // the city has grown over them: nobody is moved, and the next ones lie outside again
       const G = this.grounds[this.#name(p)];
@@ -150,6 +151,7 @@ export class Fallen {
       l.known = true;
       l.since = now;
       l.who = { name: q.name, folk: q.folk, job: q.job };
+      this.g.clearing?.bled(l);
       l.kin = [q.partner, ...(q.parents ?? []), ...(w?.s.people ? Object.values(w.s.people).filter(o => o.parents?.includes(q.id)).map(o => o.id) : [])].filter(Boolean); // prettier-ignore
     }
     const was = l.age ?? 0,
@@ -166,7 +168,7 @@ export class Fallen {
     if (l.held || l.bones) return;
     // laid down where they are to be buried: the hole has to be dug first
     if (l.put) {
-      if (now - l.put > 0.08 && (!watched || !this.#looks(l))) this.#buried(p, kind, l, now);
+      if (now - l.put > 0.08 && (!watched || !this.looks(l))) this.#buried(p, kind, l, now);
       return;
     }
     if (l.left) {
@@ -185,40 +187,56 @@ export class Fallen {
     }
     if (playing) this.#fetched(p, kind, l, now);
   }
+  // Where what is left of somebody goes who is not lying there any more, or not all of them: with the others who are buried from there.
+  rest(p, kind, at) {
+    const G = kind === 'city' ? this.#ground(p) : null;
+    if (kind === 'city') return G && this.#in(G, 0, -8.5);
+    return this.#place(p, kind, { ...at, how: { id: 7 }, since: this.g.date() });
+  }
   // Is it in the picture just now?
-  #looks({ x, z }) {
+  looks({ x, z }) {
     const { eye } = this.g,
       a = Math.atan2(eye.x - x, eye.z - z) - eye.yaw;
     return D({ x, z }, eye) < 45 && Math.cos(a) > 0.3;
   }
-  // Somebody who can do it, and wants to: their own family first, then whoever is nearest.
-  #fetched(p, kind, l, now) {
+  // Those of a part of the country who could go and see to something at `at`, the nearest first. far: metres; folk: of whom, if it matters.
+  able(p, at, far, folk) {
     const { people } = p,
-      { laid, fray, land } = people;
-    if (!l.pose || laid.trips.size >= AT_ONCE || (p.alert ?? 0) > 0 || people.hunted) return;
-    if ((l.asked ?? 0) > now) return;
-    l.asked = now + 0.004;
-    const far = kind === 'city' ? 110 : 70,
-      own = o => (l.kin?.includes(o.p.id) ? 0 : l.who?.job === 'guard' && o.p.job === 'guard' ? 1 : 2);
-    const all = people.list
+      { errands, fray, land } = people;
+    if ((p.alert ?? 0) > 0 || people.hunted) return [];
+    return people.list
       .filter(o => {
+        if (o.dead || o.down || o.piece || !o.p || !o.world?.age || (folk && o.p.folk !== folk)) return false;
         const a = o.world.age(o.p);
         return (
-          !o.dead && !o.down && o.p.folk === l.who?.folk && a > 16 && a < 66 && D(o, l) < far &&
-          !fray.has(o.id) && !laid.trips.has(o.id) && !o.hauls && !o.rig && !o.march && !o.rides && !o.plays && !o.sit && !o.seat &&
-          Math.abs((o.y ?? 0) - land.up(l.x, l.z)) < 6 && !o.world.friend?.(o.p)
+          a > 16 && a < 66 && D(o, at) < far && !(o.lost?.length || people.wounds.now(o.p)) &&
+          !fray.has(o.id) && !errands.has(o.id) && !o.hauls && !o.rig && !o.march && !o.rides && !o.plays && !o.sit && !o.seat &&
+          Math.abs((o.y ?? 0) - land.up(at.x, at.z)) < 6 && !o.world.friend?.(o.p)
         ); // prettier-ignore
       })
-      .sort((a, b) => own(a) - own(b) || D(a, l) - D(b, l));
+      .sort((a, b) => D(a, at) - D(b, at));
+  }
+  // Somebody who can do it, and wants to: their own family first, then whoever is nearest. Two of them if a second one is near; then they can carry them.
+  #fetched(p, kind, l, now) {
+    const { laid, errands } = p.people;
+    if (!l.pose || errands.teams.length >= AT_ONCE || (l.asked ?? 0) > now) return;
+    l.asked = now + 0.004;
+    const own = o => (l.kin?.includes(o.p.id) ? 0 : l.who?.job === 'guard' && o.p.job === 'guard' ? 1 : 2),
+      all = this.able(p, l, kind === 'city' ? 110 : 70, l.who?.folk).sort((a, b) => own(a) - own(b) || D(a, l) - D(b, l)); // prettier-ignore
     if (!all.length) return;
     const to = this.#place(p, kind, l);
     if (!to) return void (l.left = 1);
-    const how = {
-      done: l => (l.put = this.g.date()),
-      left: l => (l.asked = this.g.date() + QUIET), // not at once again
-    };
-    if (all.slice(0, 3).some(o => laid.fetch(o, l, to, how))) return;
-    // no way through: somewhere else next time
+    const then = {
+        done: l => (l.put = this.g.date()),
+        left: l => (l.asked = this.g.date() + QUIET), // not at once again
+      },
+      // one's own are not dragged by a leg if there is anybody to help; a robber may be
+      near = luck(l, 6) < (own(all[0]) < 2 ? 0.9 : l.who?.folk === 'gang' ? 0.3 : 0.6) ? 45 : 0;
+    for (const o of all.slice(0, 3)) {
+      const too = all.find(q => q !== o && D(q, l) < near);
+      if ((too && laid.fetch([o, too], l, to, then)) || laid.fetch(o, l, to, then)) return;
+    }
+    // no way through: somebody else next time, or somewhere else
     l.tries = (l.tries ?? 0) + 1;
     l.asked = now + 0.01 * l.tries;
     l.spot = null;
@@ -310,7 +328,7 @@ export class Fallen {
   }
   // Too many: the oldest go first, which are bones by then, or were at least the longest ago.
   #fewer(n) {
-    const all = [...this.#parts()].flatMap(([p]) => p.people.lying.map(l => [p, l]));
+    const all = [...this.parts()].flatMap(([p]) => p.people.lying.map(l => [p, l]));
     all.sort((a, b) => a[1].since - b[1].since);
     for (const [p, l] of all) {
       if (n <= 0) return;
@@ -326,7 +344,7 @@ export class Fallen {
       { eye } = g,
       step = d => (d < 48 ? Math.floor(d / 6) : 8 + Math.floor((3 * d) / YEAR)),
       want = new Map();
-    for (const [p] of this.#parts())
+    for (const [p] of this.parts())
       for (const l of p.people.lying)
         if (l.bones && D(l, eye) < SEEN) {
           const k = `laid bones ${Math.floor(l.x / CELL)} ${Math.floor(l.z / CELL)}`,
@@ -353,17 +371,17 @@ export class Fallen {
       e.draw.call(this, k, e, now);
     }
   }
-  #up(x, z) {
+  up(x, z) {
     // on a city's streets as well
     const c = this.g.cities.find(c => c.rampart?.within(x - c.at.x, z - c.at.z, 3));
     return c ? c.up(x, z) : sample(x, z);
   }
   #bones(id, { l }) {
     const [o] = l,
-      y = this.#up(o.x, o.z),
+      y = this.up(o.x, o.z),
       b = new Mason(0.45);
     for (const q of l) {
-      const h = this.#up(q.x, q.z),
+      const h = this.up(q.x, q.z),
         c = Math.cos(q.yaw),
         e = Math.sin(q.yaw);
       skeleton(put(b, q.x - o.x, h - y, q.z - o.z, q.yaw), {
@@ -372,7 +390,7 @@ export class Fallen {
         j: q.j ?? undefined,
         lost: q.how.lost,
         helmet: !!(Math.max(0, q.how.wear ?? 0) & WEAR.helmet),
-        g: (u, v) => this.#up(q.x + u * c + v * e, q.z - u * e + v * c) - h,
+        g: (u, v) => this.up(q.x + u * c + v * e, q.z - u * e + v * c) - h,
       });
     }
     this.g.edge.homes.thing(id, { x: o.x, y, z: o.z }, b, { reach: 8 });

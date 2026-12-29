@@ -6,7 +6,7 @@ const N = 16,
   LONG = 0.42;
 const V = `attribute vec4 aWay;uniform vec3 uAt,uPush;uniform float uAge,uHard;varying vec2 vQ;varying float vA;
 void main(){float t=uAge*(.7+.6*aWay.w),k=(1.-exp(-t*7.))/7.;vec3 p=uAt+(aWay.xyz*mix(1.7,4.2,uHard)+uPush*mix(1.6,2.6,uHard))*k-vec3(0.,mix(1.2,4.9,uHard)*t*t,0.);
-vQ=position.xy;vA=1.-smoothstep(.35,1.,t/${LONG});vec4 v=viewMatrix*vec4(p,1.);v.xy+=position.xy*mix(.035+.22*t,.016,uHard)*(.6+.8*aWay.w);gl_Position=projectionMatrix*v;}`;
+vQ=position.xy;vA=1.-smoothstep(.35,1.,t/${LONG});vec4 v=viewMatrix*vec4(p,1.);v.xy+=position.xy*mix(.035+.22*t,clamp(-v.z*.004,.005,.016),uHard)*(.6+.8*aWay.w);gl_Position=projectionMatrix*v;}`;
 const F = `${FRAG}
 uniform float uHard;varying vec2 vQ;varying float vA;
 void main(){float a=1.-smoothstep(.2,1.,length(vQ));vec3 dust=vec3(.80,.70,.56)*mix(1.,.22,uNight);gl_FragColor=mix(vec4(dust,1.)*a*vA*.85,vec4(1.,.78,.38,.3)*a*vA*1.4,uHard);}`;

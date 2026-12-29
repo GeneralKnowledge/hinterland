@@ -73,6 +73,7 @@ function trodden(out, n, cell, x0, z0, { d, bare }, h, from, to) {
 export class Roofs {
   constructor(stage) {
     this.U = stage.U;
+    stage.roofs = this;
     this.data = new Float32Array(N * N).fill(NONE);
     this.tex = new THREE.DataTexture(this.data, N, N, THREE.RedFormat, THREE.FloatType);
     this.tex.needsUpdate = true;
@@ -84,6 +85,10 @@ export class Roofs {
   }
   // around(x, z, r): what stands there; h(x, z): the ground. Looks once a second whether something has been built, or taken down.
   update(dt, x, z, around, h) {
+    const at0 = this.eye,
+      cut = !at0 || Math.hypot(x - at0.x, z - at0.z) > 2; // a film cuts, or somebody is put elsewhere: all of it at once
+    this.eye = { x, z };
+    if (cut) this.job = null;
     if (this.job) return this.#work(h, ROWS);
     const w = this.was,
       moved = !w || Math.hypot(x - w.x, z - w.z) > STEP;
@@ -95,7 +100,11 @@ export class Roofs {
     this.was = { x, z, mark };
     const at = v => Math.floor(v / CELL - N / 2) * CELL;
     this.job = { x0: at(x), z0: at(z), l, j: 0 };
-    if (!w) this.#work(h, N);
+    if (cut) this.#work(h, N);
+  }
+  // Something was built or taken away just now, and nobody may see the rain stop late: all of it at the next look.
+  anew() {
+    this.eye = this.was = null;
   }
   #work(h, rows) {
     const o = this.job,

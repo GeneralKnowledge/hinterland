@@ -45,6 +45,10 @@ is never on the map and nothing says where it is.
   gatehouse fits square to it, and let the water through by a grating. It also keeps what became of each piece. A plan with `old: [{ line, gates, year }]` has older walls
   standing inside, which nobody mends and people carry off. `linesOf(site)` are all of them, the oldest first; `keeps()` is the ground of the steps up, which `js/fabric.js`
   leaves free. `js/rampart.js` draws them. Tried out with `node hinterland/tools/walls.mjs [world] [city]`, a minute each.
+- `base/ages.js` says which family ruled a city when, and how it built: whose stone, which shape of tower (round ones are the habit of some, not of all), how
+  its walls end. The same families are in the cathedral (`js/monuments.js`). `history()` in `js/wall.js` lets each of them build on what stood: a tower gets an upper
+  part (`shaft`) or is put into another (`coat`), and whoever is new puts a front (`skin`, `front`) on the wall where people arrive, with holes where the old one looks
+  out. The castle (`js/greats.js`) grows the same way, and rich people put fronts of stone before old houses (`faced` in `js/fabric.js`, `facade` in `js/raise.js`).
 - `js/outside.js` works out what settles before a city's gates and along its roads: huts, a market, alebenches, washing places, fires, wagon ground. It grows one comer after
   another, so a smaller settlement is the beginning of a larger one; paths become streets and huts become houses. `js/outsideview.js` keeps the state of each and draws it
   with `base/shanty.js`. Nobody lives there yet.
@@ -58,6 +62,12 @@ is never on the map and nothing says where it is.
 - `js/lads.js` is Dag and Fenn, two friends on the south shore of the lake. What stands there follows from how many days they have been there
   (`after`), what they do from the hour; nothing of it is saved. `lads.direct` lets a film ask for a moment. Their film is `film/lads.js`, its music
   `film/lads_sound.py`; `tools/film.mjs` takes it.
+- A fight for a film is worked out beforehand, moment by moment, and not played by the fighting: `film/duel_fight.js` lets the arrows fly first, puts the sword
+  where one of them will be, and turns the throw so that the point arrives (`base/staging.js`); `film/duel.js` is where it is seen from and how slowly;
+  `film/duel_sound.py` asks both when everything happens (what it is made of, for every fight: `film/fight_sound.py`). `tests/duel.test.mjs` measures that every
+  blow arrives and that nobody jerks. `film/plate_fight.js`, `plate.js` and `plate_sound.py` are the same for The Man in Plate, whose corridor stands nowhere in
+  the world but only while the film plays. On bare ground, quickly:
+  `node base/tools/staged.mjs hinterland/film/duel_fight.js from=2.2 to=3.4 look=12 at=4,1.4,1 see=0,1,0.5`.
 - `js/cinema.js` (`g.cinema`, `g.films`) plays films live in the game: `js/films.js` lists them, `film/<name>.js` holds the shots, `film/sound/` their finished
   sound (`tools/film-sound.mjs`). The sound leads and the picture follows. The game is set aside with `keep()` and comes back as it was; whoever was indoors
   stands at the door. `tools/films.mjs` plays them as somebody would and checks both. `tools/film.mjs name live=1 look=2 size=390x844` shows stills as a phone has them;
@@ -128,8 +138,13 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Fighting, and waking up afterwards | `beaten.js`; whom a blow is meant for, `base/fight.js`, which asks `g.crowd.marks()` | |
 | What everybody has on | `base/clothes.js`, asked by `base/people.js`; how warm it is where they live comes from `main.js` | whoever makes a body gives it `trade` or `job`, `rank` (0 to 1), `sex` and `house` if known |
 | How tall everybody is | `base/stature.js`, asked by `base/people.js`; from `grows` (their parents) and `thin` (hunger as a child), which are kept with the person | whoever brings somebody into the world gives them `grows: blood(id, parents)`; with neither, it follows from their id. A `tall` given with a body wins |
-| What a blow meets, and how people fight | `base/solid.js`, `base/brawl.js`; a hurt leg is remembered there while the page is open, and is not saved yet | |
+| What a blow meets, and how people fight | `base/solid.js`, `base/brawl.js`; `base/swing.js` (every cut and thrust is made for the place it is aimed at, and who aims well depends on training, on what the other always does, and on their own injuries) | |
+| What is wrong with whose body: wounds, a twisted ankle, a lost arm | `base/wounds.js`, at `people.wounds`; the movements read it by `base/frail.js`. While the page is open. What was taken off for good is also in `trade.lives.maimed`, which is saved; so far only for those of a city | asks `wounds.now(p)` |
+| What was cut off or struck out of a hand and lies there | `base/pieces.js`, at `people.pieces`: `list`, `take`, `hold` | |
+| Who is trodden on, and who smothers under it | `base/tread.js` | |
 | The guards of a city: who has a bow and where, who is called, how much they have come to expect trouble (`care`, saved as `watch`) | `js/garrison.js`; how an archer aims and shoots, `base/archery.js`; how three or more stand round one foe, `#rings` in `base/brawl.js` | the city's `watch` |
+| Lines that charge: speed, weight, who stands behind whom, the slope, arrows that really fly; and what is told of it afterwards | `base/charge.js` (`Line`, `Volleys`, `Tale`); the page and the field, `js/lines.js` | `battle.line(men, { form, pace })` |
+| How a side fights | `base/commander.js`: whoever leads tries each order out in small battles by the same rules; the better they are, the more orders and the truer. What went other than hoped stays with them (`learns`) | `decide(who, us, them, hill, tries)` |
 | Many people fighting: the shield wall, who loses heart and runs, who lies there hurt, crawls, or is carried off | `base/battle.js` (the rules, no drawing), `base/battlefield.js` (how it is seen: the nearest 64, 40 on a phone, have bodies and real blows, the others are drawn by a `Throng` and follow the same rules in simpler form) | started by `g.arena.start('uprising')` or `'army'`; anybody else makes a `Battle`, fills it with `add` and `wall`, or calls `uprising`, and hears of it by `onFell`, `onDies` and `onOver` |
 | The order of one frame, how fast time goes, the hour the sky shows | `frame.js` | calls `jumped()` after changing the hour, `dazzle()` after a doorway |
 | What is being watched | `js/watch.js` | `g.watch.on`; while it is true the traveller is wherever the camera's subject is, unseen, and nothing is saved |
@@ -148,6 +163,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | The four feast days of Birchholt and Ashcote: when, what is put by, how it goes and what is left of it | `lives/feasts.js`; tables, fire, who sits where and what the traveller can do, `js/feastday.js` | asks `g.village.L.feasts`: `coming(place)`, `today(place)`, `glad(place)` |
 | Where people have fought, and what is left of it | `js/fields.js` (`st.book.fields`), from the deeds `fight` and `robbed` in the ledger; how it looks, `base/graves.js`; how fast it goes, `base/wear.js` | asks `g.fields`: `s.list`, `name(o)`, `marks` |
 | Who has died where somebody saw it, who comes for them, and what is left of those nobody comes for | `js/fallen.js` (`worlds().fallen` in the save: `lying`, `graves`, `grounds`); how they are drawn and dragged, `base/laid.js`; when they are bones, `skeleton` in `base/graves.js` | nothing: whoever dies through `People.lie` is seen to. Asks `g.fallen`: `unburied(o, r)`, `holds(x, z)`, `fresh` |
+| Blood on the ground, limbs and weapons that lie about, and who clears them away | `js/clearing.js` (`worlds().stains` in the save: the patches; what lies about is not kept); the patches, `base/stains.js`; the pieces, `people.pieces` in `base/pieces.js`; going there and back, `people.errands` in `base/errands.js` | `g.stage.stains.add(x, z, r)`: metres |
 | Whoever lives in the wood and makes medicine: who it is, their stores, whom they treat | `lives/healer.js`; body, day, what grows and what the traveller can do, `js/healer.js`; the hut, `js/lone.js` and `healer` in `base/cabins.js` | asks `g.healing`: `id`, `mine` (what the traveller has picked and carries), `drink`; `g.village.L.healer`: `standing`, `becomes`, `treats` |
 | What is known against whoever is playing, judgement, banishment and the way back | rules in `base/law.js`; Birchholt and Ashcote `lives/law.js`; what the traveller sees and says, and both cities (`st.book.law`), `js/law.js` | asks `g.law`: `banished`, `bars(city)`, `trial(side)`, `notes`; a judge at court is asked for with `trade.court?.(side)?.holder?.('judge')` |
 | Those who were sent away, at their fires | who and why, `lives/law.js`; bodies, day and words, `js/outcasts.js` | asks `g.outcasts`: `camps`, `glade` (where a new fire may be) |
@@ -189,6 +205,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 - And they weave through each other: `base/weave.js`, only in how they are drawn, up to 1.5 m beside their place by the hour. `stage.others` in `js/game/country.js` says who else is about
   (the traveller, donkeys, carts, the people of other parts). The packed street under "Try the fighting" is `js/throngs.js`; `tools/weave.mjs` measures how straight everybody walks and how often
   through somebody. Whoever must be on their exact spot while they move has `exact: true`.
+- A crowd that reacts (`base/stir.js`): Push (C), or bare fists, in any street; 'Walk in a packed street' under "Try the fighting" is the place to see it. Nothing of it is scripted: what comes of a shove follows
+  from how bold those people are, who is fond of whom, and who stands near. `tests/stir.test.mjs`.
 - Soldiers in a street: `js/column.js` says where each of a column is (closer together where it is narrow, fewer abreast where it is narrower), and whoever has one pushes it on `g.marches`,
   a function that gives `[column.march(metres)]`; everybody in every part then makes way by `base/makeway.js`. `most` is how many go abreast where there is room, and `bears` who carries a standard (`base/standards.js`). `cheer` and `hard` are its mood: a triumph, a show of force, a riot put down.
 - A search from door to door is a plan (`js/search.js`), made once when it is ordered from a list of houses and how each will end: who is where at any second is looked up, and `passed(a, b)` says
@@ -270,10 +288,13 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   weeks, then on the day of it each year (`lives/graves.js`). A stone costs a house six coins; the others get a board, which rots. Seven worn stones in each yard are from
   before the record. The church belongs to an old custom of the place (`keeps` in `lives/faith.js`), different in every world: what it is for, who began it, how many
   still come. If nobody comes the roof goes; a belief that has lasted takes over an empty church, or puts one up where there is none. It is never the sign of a real religion.
-- The dead stay where they fell (`js/fallen.js`). In a city their own people come once nobody is hunted any more, family first, guards for guards, three at a time, and drag them out
+- The dead stay where they fell (`js/fallen.js`). In a city their own people come once nobody is hunted any more, family first, guards for guards, three at a time, alone by the shoulders, an arm or the legs, or two together who carry them, never by a limb they have lost, and take them out
   through a gate (which goes up for that) to where that city buries them: 48 plots, the oldest used again. In a village it is the churchyard, on the road a hole beside it. For a robber or
   a stranger often nobody comes: then somebody takes what was worth having, their clothes fade, after twelve days they are bones in rags, and after years nothing. What nobody watches
   is done by the time one looks again. At most 200 lie anywhere, and 60 lone graves are kept; the oldest go first.
+- What else a fight leaves (`js/clearing.js`): in a city, once nobody lies there any more, somebody from about there fetches a bucket and a broom at the nearest door, throws the
+  water over the blood, sweeps it from all sides and takes both back; two at a time in one city. Elsewhere rain and nine days do it. Arms, legs and heads are carried to where the dead
+  of that place go, one at a time; weapons in a city to the armoury, three in a bundle, and elsewhere home with whoever found them. What nobody watches is done after a fifth of a day.
 - Every fight on the roads in which somebody died leaves a grave (`js/fields.js`): up to three beside the road, forgotten after two years; more than that under one
   mound, with crows for five days, then rust and bones, then a stone and a name on the map. Twelve mounds are older than anybody's memory, and nobody can say who lies there.
 - The healer is nobody's invention: one of the people of the two places who had reason enough to go and live in the wood (`reasons` in `lives/healer.js`: a death by

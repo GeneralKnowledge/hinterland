@@ -412,9 +412,10 @@ const A = at([p[a][0] + o(1), p[a][1] + o(2)]),
   put(b, hips[0], g(...hips) + low - 0.04, hips[1], Math.atan2(ux, uz)).block(0, 0, 0, 0.27, 0.09, 0.13, { ...bone, tx: 0.7, tz: 0.6 }); // prettier-ignore
   for (const [a, c, r] of [[3, 4, 0.017], [4, 5, 0.013], [6, 7, 0.017], [7, 8, 0.013], [9, 10, 0.022], [10, 11, 0.017], [12, 13, 0.022], [13, 14, 0.017]]) limb(a, c, r, a + 10); // prettier-ignore
   const head = put(b, crown[0], g(...crown) + low - 0.03, crown[1], Math.atan2(-ux, -uz) + 2.4 * (h(30) - 0.5));
-  for (const [z, R, Z, Q] of [[0.1, 0.045, 0.06, 0.078], [0.06, 0.078, -0.03, 0.08], [-0.03, 0.08, -0.075, 0.062]]) head.round([0, 0.075, z], [0, 0.075, Z], R, Q, bone, 9); // prettier-ignore
-  head.block(0, 0, -0.095, 0.085, 0.085, 0.055, { ...bone, tx: 0.85 });
-  if (h(35) < 0.7) head.block(0, -0.012, -0.085, 0.075, 0.025, 0.085, { ...bone, tx: 0.8 });
+  const smooth = rag(5);
+  for (const [z, R, Z, Q] of [[0.1, 0.045, 0.06, 0.078], [0.06, 0.078, -0.03, 0.08], [-0.03, 0.08, -0.075, 0.062]]) head.round([0, 0.075, z], [0, 0.075, Z], R, Q, smooth, 9); // prettier-ignore
+  head.block(0, 0, -0.095, 0.085, 0.085, 0.055, { ...smooth, tx: 0.85 });
+  if (h(35) < 0.7) head.block(0, -0.012, -0.085, 0.075, 0.025, 0.085, { ...smooth, tx: 0.8 });
   for (const e of [-0.026, 0.026]) head.block(e, 0.066, -0.108, 0.03, 0.028, 0.03, rag(15));
   if (helmet) relic(put(b, crown[0] + 0.34 * (h(31) - 0.5), g(...crown) + low - 0.03, crown[1] + 0.2, 3 * h(32)), { what: 'helmet', worn: wear('iron', days).worn, i: k }); // prettier-ignore
   // rags, over the hips and one side of the ribs, and a sleeve
@@ -422,7 +423,7 @@ const A = at([p[a][0] + o(1), p[a][1] + o(2)]),
   if (cloth.gone) return;
   const less = 1 - 0.6 * cloth.worn,
     yaw = Math.atan2(ux, uz),
-    dye = rag([8, 0, 5, 1][k % 4]);
+    dye = rag([8, 5, 12, 8][k % 4]);
   for (const [t, side, a, c, up] of [[-0.12, 0.03, 0.4, 0.5, 0.1], [0.5, 0.1, 0.22, 0.42, 0.11], [0.66, -0.13, 0.17, 0.3, 0.09], [-0.75, 0.16, 0.2, 0.3, 0.05]]) {
     // in strips that hang over what is under them, no two of them as long as each other
     const n = 4,

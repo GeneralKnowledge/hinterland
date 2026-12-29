@@ -158,6 +158,7 @@ export const KINDS = {
   misty: { cloud: 0.55, dull: 0.3, rain: 0, wind: 0.2, mist: 2.6 },
   // only when a game asks for them (snow.js)
   snow: { cloud: 0.95, dull: 0.6, rain: 0.85, wind: 0.35, mist: 1.3 },
+  blue: { cloud: 0.03, dull: 0, rain: 0, wind: 0.3, mist: 0.35 }, // for a film: no cloud's shadow on what it came for
   white: { cloud: 0.3, dull: 0, rain: 0, wind: 0.3, mist: 0.5 },
 };
 export class Skies {

@@ -1168,7 +1168,7 @@ export class Crowd {
   // Where something fixed to one of their parts is now: at and way as `fix` gave them.
   stuck(id, { part, at, way }) {
     const k = this.known.get(id);
-    if (!this.moves || !k || k.seen !== this.tick) return null;
+    if (!this.moves || !k || k.seen !== this.tick) return this.laid?.stuck(id, { part, at, way }) ?? null; // or they have come to rest
     const o = k.row * PARTS * 8,
       t = k.p.tall ?? 1,
       c = Math.cos(k.yaw),

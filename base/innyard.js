@@ -368,30 +368,6 @@ function larder(b, gives, k) {
     antlers(put(b, 0.6, 2.2, 4.12, PI), 0, 0, 0);
   }
 }
-// A house with what was built on to it later (annex.js): their rooms and places are added to its own.
-const grown = (P, list, { k, walls, ...how }) => {
-  const size = { W: P.W, D: P.D },
-    seed = i => (k * (1 + 0.31 * i)) % 1;
-  return {
-    ...P,
-    shell(b, o) {
-      P.shell(b, o);
-      list.forEach((a, i) => annex.shell(b, a, { ...size, k: seed(i), mat: walls, gable: o.gable }));
-    },
-    fit(b, o) {
-      P.fit(b, o);
-      list.forEach((a, i) => annex.fit(b, a, { ...size, ...how, k: seed(i), food: o.food, beer: 4 * (o.beer ?? 0.5) })); // prettier-ignore
-    },
-    plan() {
-      const p = P.plan();
-      return {
-        ...p,
-        more: list.filter(a => a.kind !== 'shed').map(a => annex.within(a, size)),
-        spots: Object.assign({ ...p.spots }, ...list.map(a => annex.spots(a, size))),
-      };
-    },
-  };
-};
 // Cards on the table where the dice are otherwise: a hand before each, a heap in the middle, and what is in it.
 function dealt(b, seats, k) {
   const x = seats.reduce((v, q) => v + q.x / seats.length, 0),
@@ -446,7 +422,7 @@ export function houses({
     };
   return Object.fromEntries(
     Object.entries(plan.houses).map(([n, o]) => {
-      const Q = o.annex?.length ? grown(P[n], o.annex, { k, walls, gives, sand, witchy: h(6) < 0.35 }) : P[n];
+      const Q = o.annex?.length ? annex.grown(P[n], o.annex, { k, walls, gives, sand, witchy: h(6) < 0.35 }) : P[n];
       return [n, { ...o, P: o.flip < 0 ? mirrored(Q) : Q }];
     }),
   );

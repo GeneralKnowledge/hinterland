@@ -88,6 +88,19 @@ const NEEDS = {
   granary: 140,
 };
 
+// A place with so much more ground on one side of it. Its front is +z, so whoever comes out of its door has their right hand at -x.
+const more = (p, side, deep) => {
+  const [u, v] = { back: [0, -1], left: [1, 0], right: [-1, 0] }[side],
+    c = cos(p.yaw),
+    s = sin(p.yaw);
+  return { yaw: p.yaw, wide: p.wide + (u ? deep : 0), deep: p.deep + (v ? deep : 0), x: p.x + ((u * c + v * s) * deep) / 2, z: p.z + ((v * c - u * s) * deep) / 2 }; // prettier-ignore
+};
+// Where the house itself stands on the ground of such a place: [x, z].
+export const house = ({ x, z, yaw, add }) => {
+  if (!add) return [x, z];
+  const q = more({ x, z, yaw, wide: 0, deep: 0 }, add.side, -add.deep);
+  return [q.x, q.z];
+};
 export class TownPlan {
   // How far from its middle the roads of the world take over, for a place of so many people: what `ends` will say.
   static reach(people) {
@@ -901,6 +914,30 @@ export class TownPlan {
         'at the other end of town',
       );
     }
+    if (!this.loose) this.#grown();
+  }
+  // A house of work soon needs more roof than it was built with, and takes the ground beside or behind it, if nobody else has it. Then it has
+  // add: { side: 'back', 'left' or 'right' as one sees it who comes out of its door, deep }, and is so much deeper or wider.
+  #grown() {
+    const at = this.places,
+      h = (i, n) => hash(this.key + i, n, 2208),
+      ROOM = { stable: [4.5, 4, 3.7], smithy: [3, 2.6], tavern: [3.7, 3.1] };
+    for (const [i, kind] of Object.keys(ROOM).entries()) {
+      const p = this.place(kind),
+        sides = { stable: h(i, 1) < 0.45 ? ['back', 'left', 'right'] : h(i, 2) < 0.5 ? ['left', 'right', 'back'] : ['right', 'left', 'back'], smithy: ['back', 'left'], tavern: ['back'] }[kind]; // prettier-ignore
+      if (!p) continue;
+      this.places = at.filter(q => q !== p);
+      for (const side of sides) {
+        const deep = ROOM[kind].find(deep => {
+          const q = more(p, side, deep);
+          return this.#free(q.x, q.z, q.wide, q.deep, q.yaw, 0.8);
+        });
+        if (!deep) continue;
+        Object.assign(p, more(p, side, deep), { add: { side, deep } });
+        break;
+      }
+    }
+    this.places = at;
   }
 }
 const STEPS = [];

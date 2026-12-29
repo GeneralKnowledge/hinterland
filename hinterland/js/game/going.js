@@ -1,5 +1,6 @@
 // Being somewhere else at once: put down on the ground, taken up into the air, asleep until morning, away for years.
 import { PACE } from 'base/gait.js';
+import { spare } from 'base/spare.js';
 import { sample, out, water, clock as dunes } from '../map.js';
 import { shares, ERG } from '../lands.js';
 import * as atlas from '../atlas.js';
@@ -123,6 +124,7 @@ export function going(g) {
   // Going somewhere at once. p: { x, z, yaw, pitch }, and y where it is not the ground; drop: down onto whatever is under y; inside: the end of the valley's one room.
   // again: they have only just been put there; unseen: nobody looks yet, for they are put somewhere again at once.
   function visit(p, { again = false, unseen = false, all = true } = {}) {
+    spare.begin(); // nothing here waits for the next picture
     land();
     old.quit();
     vale.rooms.empty();

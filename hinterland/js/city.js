@@ -45,6 +45,7 @@ import { inOne } from 'base/clothes.js';
 import { halfOf } from 'base/townfill.js';
 import { along as onto, long as length } from 'base/townplan.js';
 import { streets } from './streets.js';
+import { spare } from 'base/spare.js';
 import { CityDay } from './cityday.js';
 import { Bearers } from './bearers.js';
 import { Urchins } from './urchins.js';
@@ -1823,18 +1824,14 @@ export class City extends Part {
   }
   tend(dt, all) {
     if (this.built && !this.asleep) {
-      while (this.quarter?.tend() && all);
+      if (all) spare.takes(() => { while (this.quarter?.tend()); }); // prettier-ignore
+      else this.quarter?.tend();
       while (this.rampart.tend() && all);
     }
     if (!this.work && !this.built) this.work = this.build();
     if (this.work) {
-      const end = performance.now() + 3;
-      do {
-        if (this.work.next().done) {
-          this.work = null;
-          break;
-        }
-      } while (all || performance.now() < end);
+      if (all) spare.takes(() => { while (!this.work.next().done); }); // prettier-ignore
+      if (all || spare.work('city', 3, () => this.work.next().done)) this.work = null;
     }
     if (this.built) this.street?.tend(all);
   }

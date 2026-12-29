@@ -6,6 +6,7 @@ import { wet } from 'base/climate.js';
 import { AtHome } from 'base/athome.js';
 import { beside } from 'base/townplan.js';
 import { halfOf } from 'base/townfill.js';
+import { spare } from 'base/spare.js';
 import { within } from '../cities.js';
 import { road } from '../residents.js';
 import { ofStreet } from '../wordof.js';
@@ -256,9 +257,10 @@ export class StreetLife {
     if (!this.street) this.begin(g.date());
     // no further than the rest of the world, but for the hour that is going by
     const t = this.clock(Math.min(g.date(), g.living.day + 1 / 24)),
-      end = performance.now() + (all ? 1e9 : ms);
+      day = () => this.street.advance(t, 1);
     let done = false;
-    while (!(done = this.street.advance(t, 1)) && performance.now() < end);
+    if (all) while (!(done = day()));
+    else done = spare.work('street', ms, day);
     this.today = done;
     if (done && this.day !== this.street.s.d + ':' + Object.keys(this.street.s.people).length) this.#bodies();
     return done;

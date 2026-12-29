@@ -88,7 +88,9 @@ export class Homesteads extends Part {
     };
     this.life.onEnd = () => g.hint('Your year on the plot is over. Somebody else may want it now.', 8);
     this.days = new Days(this.life, day);
+    this.days.sick = who => g.surgeons?.ails(`farm:${who.id}`) ?? null; // whoever has a wound does not go to the field with it
     this.said = new Said(this.life, o => roads.name1(o.node.to));
+    this.said.hurt = who => g.surgeons?.wants(`farm:${who.id}`) ?? null;
     // The strips, sown and cut like the fields of a village: with a world of their own that says how the place stands.
     const places = {},
       sky = { rain: 1 };

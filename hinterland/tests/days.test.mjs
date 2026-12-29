@@ -192,3 +192,25 @@ test('what gives milk is milked twice, by somebody who goes in where the fence i
       }
   assert.ok(n > 40, `${n}`);
 });
+test('whoever has a wound walks to somebody who knows about it, or stays in, and is home by the evening', () => {
+  const d = year[3],
+    at = [];
+  for (const lame of [false, true]) {
+    const hurt = new Days(f, SECS);
+    hurt.sick = () => ({ needs: true, lame, fever: 0 });
+    for (const o of sites.filter(o => o.way.length > 2).slice(0, 6))
+      for (const h of f.s.at[o.id].homes)
+        for (const q of h.folk) {
+          if (h.built < 1 || f.age(q) < 13 || q.coin === 0) continue;
+          let far = 0;
+          for (let u = 0; u < 1; u += 0.02) {
+            const w = hurt.where(o, h, q, d + u);
+            if (w) far = Math.max(far, D([w.x, w.z], [o.x, o.z]));
+            if (u > 0.93) assert.equal(w, null, `${o.id} ${q.id} ${u}`);
+          }
+          at.push([lame, far]);
+        }
+  }
+  assert.ok(at.length > 6);
+  for (const [lame, far] of at) assert.ok(lame ? far === 0 : far > 60, `${lame} ${far}`);
+});

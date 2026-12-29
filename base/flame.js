@@ -1,4 +1,4 @@
-// A flame on the end of something that is carried: a torch, an arrow, an axe. One small square that always faces the eye, with tongues,
+// A flame on the end of something that is carried: a torch, an arrow. One small square that always faces the eye, with tongues,
 // a glow round them and a few sparks. It throws light on everything about it in a game whose stage was made with torch: true.
 import * as THREE from './vendor/three.module.min.js';
 import { COMMON, FRAG } from './glsl.js';

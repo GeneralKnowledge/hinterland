@@ -55,6 +55,10 @@ float casc(sampler2DShadow t,mat4 m,vec3 p,out float edge){
 // How far from a face a shadow is looked for, so that the face does not shade itself in stripes: the coarser the map (a telephone's are, and
 // quality.js makes them coarser still) and the flatter the light falls on the face, the farther.
 float offFace(sampler2DShadow t,float R,float graze){return 3.4*R/float(textureSize(t,0).x)*graze;}
+#ifdef PLAIN
+// for a machine that finds the rest too long (surely.js)
+float builtShadow(vec3 p,vec3 n){float e;return casc(tS1,uSM[1],p+n*(.3+.004*length(p))+uSO[1],e);}
+#else
 float builtShadow(vec3 p,vec3 n){
   float e0,e1,e2;float d=length(p),o=.04+.0012*d,k=dot(n,uLight);k=sqrt(max(0.,1.-k*k));
   float a=1.;
@@ -63,6 +67,7 @@ float builtShadow(vec3 p,vec3 n){
   if(e1>0.){float c=casc(tS2,uSM[2],p+n*max(6.,offFace(tS2,uSR.z,k))+uSO[2],e2);b=mix(b,c,e1);}
   return mix(a,b,e0);
 }
+#endif
 vec3 skyAt(vec3 d){
   vec2 s=normalize(uSun.xz+vec2(1e-5,0.));vec2 h=normalize(d.xz+vec2(1e-6,0.));
   float az=max(acos(clamp(dot(s,h),-1.,1.)),0.)/3.14159265,el=max(asin(clamp(d.y,0.,1.)),0.)/1.5707963;

@@ -50,21 +50,22 @@ export function measured(rig) {
   // how far the neck goes down until the nose is at the ground; what is missing then, the chest has to give
   const n = J.neck,
     nose = a => {
-      const [q1, q2, q3] = bends(a, rig.dip),
+      const [q1, q2, q3] = bends(a, rig),
         A = R(q1, J.nape[1] - n[1], J.nape[2] - n[2]),
         B = R(q2, J.head[1] - J.nape[1], J.head[2] - J.nape[2]),
         C = R(q3, rig.nose[1] - J.head[1], rig.nose[2] - J.head[2]);
       return n[1] + A[0] + B[0] + C[0];
     };
   let lo = 0,
-    hi = 1.45;
+    hi = 1.45 * (1 - (rig.goes.stiff ?? 0)); // a short thick neck does not fold: more is left to the forelegs
   for (let i = 0; i < 24; i++) nose((lo + hi) / 2) > 0.012 * H ? (lo = (lo + hi) / 2) : (hi = (lo + hi) / 2);
   m.down = hi;
   m.stoop = max(0, nose(hi) - 0.012 * H);
   return m;
 }
-// neck, nape and face when the head is lowered so far: the face ends nearly upright, as it does when something grazes
-const bends = (a, dip) => [-a * 1.22, -a * 1.62, -min(a * 0.95, 1.22 - dip)];
+// neck, nape and face when the head is lowered so far: with hooves the face ends nearly upright, as it does when something grazes; with paws the neck is short, so
+// they reach forward with the muzzle and go down in front for the rest
+const bends = (a, { dip, like }) => like === 'hoof' ? [-a * 1.22, -a * 1.62, -min(a * 0.95, 1.22 - dip)] : [-a * 1.0, -a * 1.2, -min(a * 0.62, 0.95 - dip)]; // prettier-ignore
 
 // No two of a kind go alike: how long the steps are, how high the feet come, how much hips and shoulders swing and the head nods, how the head and tail are carried,
 // how quick they are about anything. From the animal's own number, so that it is known again by it; most are near the middle. Never so much that a kind no longer is itself.
@@ -96,7 +97,8 @@ export class Gait {
     this.grow = new Float32Array(COUNT).fill(1);
   }
   #begin(o, t) {
-    const S = { own: manner(this.rig.goes, o.seed), t, x: o.x, z: o.z, yaw: o.yaw, v: o.v ?? 0, turn: 0, ph: o.seed ?? 0, low: o.low ?? 0, vlow: 0, look: o.look ?? 0, vlook: 0, lie: o.lie ?? 0, tip: o.tip ?? 0, tail: o.tail ?? 0, ground: null, adj: 0, run: 0, trot: 0, walk: 1, off: [0.72, 0.22, 0.5, 0], swish: 0, act: null, bend: 0, speed: 0, ears: [0, 0], push: 0, y: o.y, wasY: o.y }; // prettier-ignore
+    this.yaw = o.yaw;
+    const S = { own: manner(this.rig.goes, o.seed), t, x: o.x, z: o.z, yaw: o.yaw, y: o.y, face: o.yaw, vface: 0, vtip: 0, v: o.v ?? 0, turn: 0, ph: o.seed ?? 0, low: o.low ?? 0, vlow: 0, look: o.look ?? 0, vlook: 0, deep: 0, lie: o.lie ?? 0, tip: o.tip ?? 0, tail: o.tail ?? 0, ground: null, adj: 0, run: 0, trot: 0, walk: 1, off: [0.72, 0.22, 0.5, 0], swish: 0, act: null, bend: 0, speed: 0, ears: [0, 0], push: 0, y: o.y, wasY: o.y }; // prettier-ignore
     S.feet = LEGS.map(([part, i]) => {
       const m = this.m[part],
         [x, z] = this.#out(o, (i ? -1 : 1) * m.X, m.Z);
@@ -106,16 +108,16 @@ export class Gait {
   }
   // a place beside the animal, out in the world
   #out(o, x, z) {
-    const c = cos(o.yaw),
-      s = sin(o.yaw),
+    const c = cos(this.yaw),
+      s = sin(this.yaw),
       k = o.size ?? 1;
     return [o.x + (c * x + s * z) * k, o.z + (-s * x + c * z) * k];
   }
   // the ground there; where the animal stands on something the ground knows nothing of (a ledge, a floor), that
   #at(x, z, o) {
     const g = this.h(x, z),
-      far = 0.5 * this.m.leg * (o.size ?? 1);
-    return abs(g - o.y) < far + 0.7 * hypot(x - o.x, z - o.z) ? g : o.y;
+      far = 0.5 * this.m.leg * (o.size ?? 1) + 0.7 * hypot(x - o.x, z - o.z);
+    return lerp(g, o.y, cap(abs(g - o.y) / far - 1, 0, 1)); // from the one to the other little by little, or it would jump on a steep bank
   }
   // o: as Bodies.draw has it. t: the time in seconds. Leaves in Q and P how each bone is turned and where it is, measured from (o.x, o.y, o.z), at its own size.
   pose(o, t, known) {
@@ -146,7 +148,13 @@ export class Gait {
       S.push += ((v - S.v) / max(dt, 0.004) - S.push) * (1 - exp(-dt * 5));
       S.v += (v - S.v) * (1 - exp(-dt * 12));
       S.turn += (cap(turn, -4, 4) - S.turn) * (1 - exp(-dt * 6));
+      // a body has weight: told to face another way at once, it swings round
+      S.vface += (cap(turn * 0.6 + S.turn * 0.4 + 9 * wrap(o.yaw - S.face), -7 * quick, 7 * quick) - S.vface) * (1 - exp(-dt * 13)); // prettier-ignore
+      S.face = wrap(S.face + S.vface * dt);
+      // and it does not go up a step in one moment
+      for (const i of [0, 1]) if (S.ground) for (const l of [S.ground, S.soon]) l[i] -= cap((o.y - S.y) / size, -0.3 * H, 0.3 * H);
     }
+    this.yaw = S.face;
     const fall = o.fall ?? 0,
       dead = abs(fall),
       act = doing(o, S, t, dt, rig, m), // what it is at, as far as that is a pose of its own
@@ -154,12 +162,14 @@ export class Gait {
       v = S.v / size;
     spring('low', fall ? 0.35 : (o.low ?? 0), 4.2);
     spring('look', (o.look ?? 0) * (1 - dead) + A.look, 5);
+    const down = S.low + A.low; // its head, by whoever moves it and by what it is at
     near('lie', max(o.lie ?? 0, A.lie), 30);
-    near('tip', o.tip ?? 0, 14);
+    spring('tip', o.tip ?? 0, 9);
     near('tail', o.tail ?? 0, 9);
     S.x = o.x;
     S.z = o.z;
     S.yaw = o.yaw;
+    S.y = o.y;
     S.t = t;
 
     // ---- how it goes at this speed
@@ -196,8 +206,8 @@ export class Gait {
     const ph = S.ph;
 
     // ---- feet
-    const c = cos(o.yaw),
-      s = sin(o.yaw),
+    const c = cos(S.face),
+      s = sin(S.face),
       k = size,
       stand = rate === 0,
       swing = rate ? cap((1 - duty) / rate, 0.09, 0.7) : 0.34 * sqrt(leg * size) + 0.06,
@@ -211,10 +221,11 @@ export class Gait {
         q = m[part],
         A1 = A.feet[i],
         // one foreleg stands forward of the other to let the head down
-        graze = part === 'fore' ? soft(0.55, 1, S.low) * (1 - min(1, going * 2)) * (side === (((o.seed ?? 0) * 7) % 1 > 0.5 ? 1 : 0) ? -0.17 : 0.07) * H : 0, // prettier-ignore
-        wide = (side ? -1 : 1) * (q.X * (1 + own.toes) * (1 - K.line * 0.75 * max(trot * 0.8, run * (bound && part === 'hind' ? -0.4 : 1))) + (part === 'fore' ? soft(0.7, 1, S.low) * m.stoop * 0.22 : 0)); // prettier-ignore
+        graze = part === 'fore' ? soft(0.55, 1, down) * (1 - min(1, going * 2)) * (side === (((o.seed ?? 0) * 7) % 1 > 0.5 ? 1 : 0) ? -0.17 : 0.07) * H : 0, // prettier-ignore
+        wide = (side ? -1 : 1) * (q.X * (1 + own.toes) * (1 - K.line * 0.75 * max(trot * 0.8, run * (bound && part === 'hind' ? -0.4 : 1))) + (part === 'fore' ? soft(0.7, 1, down) * (m.stoop * 0.22 + S.deep * 0.45 * H) : 0)); // prettier-ignore
       return [wide + A1[0] * H, q.Z + graze + A1[2] * H];
     };
+    S.trod = 0; // which feet have just come down (1, 2, 4, 8) or just pushed off (16 to 128)
     for (let i = 0; i < 4; i++) {
       const f = S.feet[i],
         p = frac(ph - S.off[i]);
@@ -264,6 +275,7 @@ export class Gait {
         pz = o.z - c * S.v * left + (-s * X + c * (Z - (stand ? 0 : ahead) * min(1, v / max(0.05, going)))) * k;
       if (f.t >= 1) {
         Object.assign(f, { down: true, t: 1, up: 0 });
+        S.trod |= 1 << i;
         f.y = this.#at(f.x, f.z, o);
         continue;
       }
@@ -281,6 +293,7 @@ export class Gait {
       f.y = base;
     }
     function lift(f) {
+      S.trod |= 16 << S.feet.indexOf(f);
       Object.assign(f, { down: false, t: 0, fx: f.x, fz: f.z, fy: f.y });
     }
 
@@ -291,10 +304,12 @@ export class Gait {
     };
     const gF = under(m.fore.Z),
       gH = under(m.hind.Z);
-    if (!S.ground) S.ground = [gF, gH];
-    const eg = 1 - exp(-dt * 9);
-    S.ground[0] += (gF - S.ground[0]) * eg;
-    S.ground[1] += (gH - S.ground[1]) * eg;
+    if (!S.ground) (S.ground = [gF, gH]), (S.soon = [gF, gH]);
+    const eg = 1 - exp(-dt * (16 + (6 * abs(v)) / sqrt(H)));
+    [gF, gH].forEach((g, i) => {
+      S.soon[i] += (g - S.soon[i]) * eg;
+      S.ground[i] += (S.soon[i] - S.ground[i]) * eg;
+    });
 
     // ---- up and down, and how the back bends
     const D = duty / 2,
@@ -309,7 +324,7 @@ export class Gait {
       flex = run * K.bend * (gathered * 0.95 + 0.1) * lerp(0.75, 1, fast),
       crouch = K.crouch * H * (run * 0.8 + 0.25 * trot),
       hop = (o.hop ?? 0) / k + run * max(0, -cyc((S.off[0] + S.off[1]) / 2 + D * 1.0 - 0.02)) * 0.03 * H,
-      lift0 = S.low > 0 ? soft(0.6, 1, S.low) * m.stoop * 1.05 : 0,
+      lift0 = down > 0 ? soft(0.6, 1, down) * (m.stoop * 1.05 + S.deep * H) : 0,
       // front down first, then the hindquarters; dogs and cats sit down first
       [lf, lh] = K.ways === 'sits' ? [soft(0.35, 1, lie), soft(0, 0.7, lie)] : [soft(0, 0.7, lie), soft(0.3, 1, lie)],
       downF = lf * (rig.keel.chest - (K.ways === 'sits' ? 0.02 : 0.045) * H) * 0.99,
@@ -353,12 +368,12 @@ export class Gait {
     // ---- neck and head
     const q0 = Q[AT.chest],
       flat = mul(qy(wag + yawF * 0.3 + S.bend), qz(lean * 0.3)),
-      low = max(-0.45, S.low) + A.low,
+      low = max(-0.45, down),
       // at a gallop the neck reaches forward and gives against the body, at a walk it goes along with it
       nod = K.nods * a * (walk * cyc(S.off[1] + D + 0.1, 2) + run * 1.7 * cyc(S.off[1] + D * 0.4)) * (1 - 0.6 * max(0, low)), // prettier-ignore
       reachF = run * 0.3 * (1 + 0.5 * (K.ways === 'sits')) * (1 - max(0, low)) + trot * 0.05,
       // held up; let down; it corrects itself until the lips are where they should be
-      B = bends(m.down * max(0, low) * (1 + S.adj), rig.dip),
+      B = bends(m.down * max(0, low) * (1 + S.adj), rig),
       up = min(0, low), // thrown up, to roar or to look
       look = S.look,
       share = tip * 0.25 + pitch * 0.35 * (1 - max(0, low)),
@@ -371,13 +386,15 @@ export class Gait {
     child('nape', 'neck', mul(mul(flat, qy(look * 0.55 + still3 * 2)), qx(n2 + still3)));
     child('head', 'nape', mul(mul(mul(flat, qy(look + still3 * 3)), qx(n3)), qz(A.tilt + 0.1 * look * (1 - max(0, low)))));
     // lips on the ground, or on the water where o.water says how high that is
-    if (low > 0.85 && dt > 0 && !dead) {
+    if (low > 0.6 && dt > 0 && !dead) {
       const nose = add(P[AT.head], turned(Q[AT.head], sub(rig.nose, J.head))),
         [x, z] = this.#out(o, nose[0], nose[2]),
         want = ((o.water ?? this.#at(x, z, o)) - o.y) / k + 0.012 * H,
-        off = nose[1] - want;
-      S.adj = cap(S.adj + (off / H) * dt * 2.4, -0.85, 0.3);
-    } else S.adj *= exp(-dt * 1.5);
+        off = (nose[1] - want) * soft(0.6, 0.98, low);
+      S.adj = cap(S.adj + (off / H) * dt * 2.4, -0.85, 0.1);
+      // lower still: it does not curl its neck under itself but sinks between its forelegs
+      S.deep = cap(S.deep + (S.adj > 0.09 || off < 0 ? (off / H) * dt * 2 : 0), 0, 0.2);
+    } else (S.adj *= exp(-dt * 1.5)), (S.deep *= exp(-dt * 2.5));
     const jaw = max(o.jaw ?? 0, A.jaw);
     child('jaw', 'head', mul(Q[AT.head], qx(-jaw * (rig.open ?? 0.55))));
     // ---- ears: back at a run, each for itself otherwise
@@ -552,7 +569,7 @@ export class Gait {
   write(out, at, o, x, y, z) {
     const { Q, P, grow } = this,
       { J } = this.rig,
-      q0 = qy(o.yaw),
+      q0 = qy(this.yaw), // of the one posed last
       k = o.size ?? 1;
     for (let b = 0; b < COUNT; b++) {
       const q = mul(q0, Q[b]),

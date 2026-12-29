@@ -96,8 +96,10 @@ const carried = (fits, most) => (g, w) => {
     },
     at(g, { it }) {
       if (!b) return this.who(g, { it });
-      const { front: a } = it.b;
-      return { x: a.x + Math.sin(a.yaw) * a.in + it.c.at.x, z: a.z + Math.cos(a.yaw) * a.in + it.c.at.z, yaw: a.yaw + Math.PI }; // prettier-ignore
+      // between what burns and those who stand before it
+      const { front: a } = it.b,
+        r = Math.max(a.in, (a.in + a.deep / 2 + 6) / 2);
+      return { x: a.x + Math.sin(a.yaw) * r + it.c.at.x, z: a.z + Math.cos(a.yaw) * r + it.c.at.z, yaw: a.yaw + Math.PI }; // prettier-ignore
     },
     say: (g, { it }) => say(it, g),
   });
@@ -670,7 +672,7 @@ const MOMENTS = [
     id: 'ruler-buried',
     title: 'A ruler is carried through the streets',
     about: 'The coffin, the guard, the court, and everybody who came to see it go by.',
-    seed: 3,
+    seed: 9,
     own: true,
     once: true,
     set: carried(R => R.of === 'ruler' && R.dear > 0.6 && !R.level, 110),
@@ -686,7 +688,7 @@ const MOMENTS = [
     id: 'preacher-burnt',
     title: 'They burn their preacher, and go on from there',
     about: 'Somebody spoke against whoever rules. This is what the city does about it.',
-    seed: 63,
+    seed: 37,
     own: true,
     once: true,
     set: carried(R => R.of === 'preacher' && R.level > 1, 130),
@@ -695,9 +697,9 @@ const MOMENTS = [
       { t: f => f.T.halt * 0.8, secs: 24, far: 9, high: 28, side: -30, say: it => `${it.F.wears.size} of them agreed on one cloth, so that they could be counted.` }, // prettier-ignore
       { t: f => f.T.says + 2, secs: 74, far: 9, high: 16, side: 140, say: spoken },
       { t: f => f.T.lit + 30, secs: 30, far: 11, high: 20, side: 60, say: () => 'In the middle of the city, where nobody can say they did not see it.' }, // prettier-ignore
-      { b: b => b.there * 0.55, secs: 26, far: 14, high: 24, side: 10, say: it => it.R.at === 'judge' ? `Nobody goes home. They go to the house of the judge.` : `Nobody goes home. They go to where ${it.c.office('ruler')?.name ?? 'the ruler'} lives.` }, // prettier-ignore
-      { b: b => b.there + 4, secs: 26, far: 17, high: 22, side: 25, say: () => 'They want somebody to come out. Nobody comes out.' }, // prettier-ignore
-      { b: b => b.lit + 34, secs: 34, far: 19, high: 20, side: -20, say: () => '' },
+      { b: b => b.there * 0.55, secs: 26, far: 22, high: 26, side: 10, say: it => it.R.at === 'judge' ? `Nobody goes home. They go to the house of the judge.` : `Nobody goes home. They go to where ${it.c.office('ruler')?.name ?? 'the ruler'} lives.` }, // prettier-ignore
+      { b: b => b.there + 4, secs: 26, far: 24, high: 22, side: 25, say: () => 'They want somebody to come out. Nobody comes out.' }, // prettier-ignore
+      { b: b => b.lit + 34, secs: 34, far: 26, high: 20, side: -20, say: it => (it.R.level > 2 ? 'By now there are more of them than there are guards.' : 'It can be seen from every street.') },
     ].map(carry),
   },
   {

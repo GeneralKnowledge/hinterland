@@ -471,10 +471,22 @@ export class Funerals {
   // For spot() of the city: where somebody goes in a stretch of the day that begins at `from`, if they have to be in their place soon.
   spot(m, from) {
     const { f, R } = this;
+    if (this.#besieged(m, from)) {
+      const S = this.city.site.place('seat'),
+        [x, z] = this.city.site.from(S, 0, court(S).throne - 1.4);
+      return { x, z, yaw: S.yaw, act: 'in', in: true, gear: GEAR.none, h: 0 };
+    }
     if (!f || from + SLOT < R.on + START - 0.07 || from > R.on + START) return null;
     if (!this.taken.has(m.i) && !f.who.has(m.i)) return null;
     const o = f.at(m.i, 0);
     return o && { x: o.x, z: o.z, act: o.act ?? 'idle-subtle', yaw: o.yaw, gear: GEAR.none, h: 0 };
+  }
+  // Nobody sits before the seat while a crowd is on its way there: whoever rules goes in, and the ministers with them, until it is over.
+  #besieged(m, from) {
+    const { b, R } = this;
+    if (R?.at !== 'seat' || !b || !(m.role === 'ruler' || m.i in COURT)) return false;
+    const day = s => R.on + START + (b.from + s) / this.city.secs;
+    return from + SLOT > day(b.there * 0.5) && from < day(b.long);
   }
   // For where() of the city. Fills in o and gives true, or false: they have their own day.
   at(m, day, o) {

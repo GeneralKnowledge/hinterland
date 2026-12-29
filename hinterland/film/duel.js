@@ -94,7 +94,29 @@ const shot = (name, seconds, times, cam, more = {}) => ({
     on = null;
   },
   ...more,
+  ...(UPRIGHT[name] && { tall: { cam: cam.map((k, i) => ({ ...k, ...UPRIGHT[name][i] })) } }),
 });
+// On a telephone held upright there is room for one and a half people beside each other: a wider lens, and a few cameras that look elsewhere.
+const UPRIGHT = {
+  stand: [{ look: c(-0.45, 1.1, 0), fov: 48 }, { look: c(-0.35, 1.15, 0), fov: 50 }],
+  draw: [{ look: c(-2.05, 1.35, 6.6), fov: 50 }, { look: c(-2.05, 1.35, 6.6), fov: 46 }],
+  dodge: [{ fov: 46 }, { fov: 48 }],
+  ready: [{ fov: 42 }, { fov: 42 }],
+  glance: [{ look: c(0.36, 1.4, 0.72), fov: 58 }, { look: c(0.3, 1.42, 0.66), fov: 58 }],
+  spins: [{ fov: 48 }, { fov: 48 }],
+  cross: [{ at: c(4.5, 1.2, 0.8), look: c(0, 1.05, 1.3), fov: 66 }, { look: c(0, 1.15, 0.9), fov: 66 }],
+  disarm: [{ at: c(2.5, 1.5, -0.9), look: c(0, 1.35, 0.8), fov: 62 }, { at: c(2.6, 1.4, -0.8), look: c(0, 1.4, 0.8), fov: 62 }],
+  kick: [{ look: c(0, 0.95, 1.05), fov: 64 }, { look: c(0, 0.8, 1.5), fov: 66 }],
+  wind: [{ fov: 46 }, { fov: 48 }],
+  flight: [{ fov: 50 }, { fov: 46 }],
+  hits: [{ fov: 50 }, { fov: 54 }],
+  run: [{ frame: [0, 0] }, { frame: [0, 0] }],
+  nerves: [{ fov: 56 }, { fov: 56 }],
+  tackle: [{ fov: 60 }, { fov: 64 }],
+  blow: [{ at: c(5.2, 0.7, 16.2), look: c(7.95, 0.7, 14.75), fov: 60 }, { at: c(5.3, 0.65, 16.1), look: c(8.0, 0.6, 14.8), fov: 58 }],
+  looks: [{ fov: 46 }, { fov: 42 }],
+  boot: [{ fov: 62 }, { look: c(0.45, 0.7, 3.8), fov: 64 }],
+}; // prettier-ignore
 const M = () => T.meets ?? 2.955;
 F = fight();
 export const shots = [

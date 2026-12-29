@@ -11,6 +11,7 @@ import { colours } from './homes.js';
 import { outfit, sexOf } from './clothes.js';
 import { hunt } from './pack.js';
 import { hash, smooth } from './random.js';
+import { Laid } from './laid.js';
 import { cartAt, LEADS, LONG, lead } from './carts.js';
 import { talk } from './talk.js';
 import { Brawl, biting, through, rings } from './brawl.js';
@@ -105,6 +106,9 @@ export class People {
           trodden: (o, c) => this.trodden?.(o, c),
         })
       : null;
+    // stage.laid, given by a game that wants it: whoever dies stays where they fell until somebody fetches them (laid.js), however many they are. Without it
+    // the last sixteen are left lying until the next day.
+    this.laid = stage.laid && this.crowd.moves ? new Laid(this) : null;
     this.clock = 0;
   }
   // A place to be, for someone doing something during one stretch of the day.
@@ -544,11 +548,13 @@ export class People {
     this.#round(list, dt);
     this.makeway?.update(list, this.stage.marches(), this.clock, eye);
     this.#weave(list);
+    this.laid?.lead(list, dt);
     for (const f of this.fray.values())
       if (f.dies) add(f.world, f.p, { x: f.x, z: f.z, yaw: f.yaw, armed: true, gear: GEAR.spear });
     this.#fight(list, dt, st, playing, night);
-    this.lying = this.lying.filter(l => day - l.day < 1.2);
-    for (const l of this.lying) {
+    if (this.laid) this.laid.show(list, seen);
+    else this.lying = this.lying.filter(l => day - l.day < 1.2);
+    for (const l of this.laid ? [] : this.lying) {
       const d = Math.hypot(l.x - eye.x, l.z - eye.z);
       if (d < seen)
         list.push({
@@ -567,6 +573,7 @@ export class People {
     list.sort((a, b) => a.d - b.d);
     this.#meet(list, dt, st, playing);
     this.crowd.show(list, dt);
+    this.laid?.settle(dt);
     this.list = list;
     this.carts = carts;
     this.camps = camps;
@@ -726,7 +733,7 @@ export class People {
     this.fray.delete(this.id(world, p));
     if (!this.lying.some(l => l.how.p === p && l.how.world === world))
       this.lying.push({ how: this.look(world, p, { armed: p.job === 'guard' }), x, z, yaw, day: day + 0.0 });
-    if (this.lying.length > 16) this.lying.shift();
+    if (this.lying.length > 16 && !this.laid) this.lying.shift();
   }
   // Everyone near who is on the side of whoever was struck: some come at the one who did it, the others run.
   alarm(world, folk, x, z, r = 32) {

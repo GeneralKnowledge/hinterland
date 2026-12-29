@@ -228,7 +228,16 @@ export class Fallen {
     if (kind === 'city') {
       const G = this.#ground(p);
       if (!G) return null;
-      l.plot ??= G.n++;
+      // where a stump or a rock is, nobody digs
+      const stands = n => {
+        const q = plotAt(n % PLOTS),
+          w = this.#in(G, q.x, q.z);
+        return this.g.stage?.inWay?.(w.x, w.z, 1).length > 0;
+      };
+      if (l.plot === undefined) {
+        for (let i = 0; i < PLOTS && stands(G.n); i++) G.n++;
+        l.plot = G.n++;
+      }
       const q = plotAt(l.plot % PLOTS);
       return this.#in(G, q.x + 0.75, q.z);
     }
@@ -273,6 +282,9 @@ export class Fallen {
         x = p.at.x + ax + ux * out - uz * side,
         z = p.at.z + az + uz * out + ux * side;
       if (p.rampart.within(x - p.at.x, z - p.at.z, 16) || road(x, z) < 15 || this.g.edge.outside.test(x, z, 14) || !digs(x, z, 11, i % 300 < 200 ? 0.4 : 1, true)) continue; // prettier-ignore
+      // room for most of them; anything will do in the end
+      const most = i < 600 ? 3 : i < 800 ? 8 : 99;
+      if (this.g.stage?.inWay?.(x, z, 10).length > most) continue;
       // its front to the gate
       return (this.grounds[id] = { x: Math.round(x), z: Math.round(z), yaw: +Math.atan2(x - p.at.x - ax, z - p.at.z - az).toFixed(2), n: 0, list: [] }); // prettier-ignore
     }

@@ -291,6 +291,14 @@ body:not(.play) .hud,
 .held .hud {
   display: none;
 }
+/* The tests' own pages are light on dark in every game, whatever colours it has for its pages (vellum.js has dark ink for parchment). */
+#bench,
+#tour {
+  --ink: #fff4e2;
+  --paper: #1b1210;
+  --faint: #d8c6ac;
+  color: var(--ink);
+}
 #bench {
   position: fixed;
   left: max(14px, env(safe-area-inset-left, 0px));
@@ -330,7 +338,7 @@ body:not(.play) .hud,
 }
 #bench th {
   font-weight: 400;
-  opacity: 0.75;
+  color: var(--faint);
 }
 #bench td,
 #bench th {
@@ -371,8 +379,10 @@ body:not(.play) .hud,
   border-radius: 2px;
   font-variant-numeric: tabular-nums;
 }
+#tour :is(p, button) {
+  background: #1b1210f0;
+}
 #tour button {
-  background: #1b1210d0;
   flex: none;
 }
 #tour.cover {

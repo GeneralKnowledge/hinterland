@@ -623,7 +623,7 @@ export class City extends Part {
     this.people = new People(
       stage,
       this.homes,
-      { up: (x, z) => this.up(x, z), clear: () => true },
+      { up: (x, z) => this.up(x, z), clear: () => true, route: (a, b) => this.route(a, b) },
       { day, max: 80 },
     );
     this.people.more = (add, now) => this.#near(add, now);
@@ -743,6 +743,19 @@ export class City extends Part {
       t = into[0] ?? [b.x, b.z],
       way = hypot(s[0] - t[0], s[1] - t[1]) < 6 ? [] : this.site.net.way(s, t, side);
     return along([[a.x, a.z, a.h], ...out, ...way, ...into, [b.x, b.z, b.h]]);
+  }
+  // The same for somebody in the world, out through a gate if one of the two is outside the wall: [[x, z], ..].
+  route(a, b) {
+    const { x: X, z: Z } = this.at,
+      p = { x: a.x - X, z: a.z - Z },
+      q = { x: b.x - X, z: b.z - Z },
+      out = o => !this.rampart.within(o.x, o.z),
+      way = (s, t) => this.path(s, t).L.map(l => [l[2] + X, l[3] + Z]);
+    if (out(p) === out(q)) return out(p) ? [] : way(p, q);
+    const far = out(p) ? p : q,
+      g = this.gates.map(g => g.way(9)).reduce((s, t) => (hypot(s[0] - far.x, s[1] - far.z) < hypot(t[0] - far.x, t[1] - far.z) ? s : t)), // prettier-ignore
+      G = { x: g[0], z: g[1] };
+    return out(p) ? [[g[0] + X, g[1] + Z], ...way(G, q)] : way(p, G);
   }
   get ready() {
     return this.built && (!this.street || !!this.street.today);
@@ -1018,7 +1031,7 @@ export class City extends Part {
         dz = o.z - eye.z,
         d = hypot(dx, dz),
         id = W.tag * 1e5 + m.p.id,
-        busy = fray.has(id) || !!people.makeway?.has(id); // or late, because soldiers came by
+        busy = fray.has(id) || !!people.laid?.trips.has(id) || !!people.makeway?.has(id); // or late, because soldiers came by
       if (d > see || this.g.shut?.(o.x, o.z)) return; // or sent away: a street is being searched (raided.js)
       seen++;
       // whoever has a body keeps it a little longer, or they would go to and fro at the edge
@@ -1392,7 +1405,10 @@ export class City extends Part {
       const x = st.x - g.at.x,
         z = st.z - g.at.z,
         d = hypot(x, z);
-      g.want = you < -0.15 && d < 60 && (outside || you < -0.45) ? 1 : 0;
+      // for whoever carries out the dead it goes up
+      const trips = this.people.laid?.trips,
+        dead = !!trips?.size && [...trips.values()].some(t => t.leg !== 'go' && hypot(t.x - g.at.x, t.z - g.at.z) < 16); // prettier-ignore
+      g.want = you < -0.15 && d < 60 && (outside || you < -0.45) && !dead ? 1 : 0;
       g.shut += Math.max(-dt * 0.5, Math.min(dt * 1.4, g.want - g.shut));
       g.at.y = g.low + 10.2 * (1 - g.shut);
       g.told = Math.max(0, g.told - dt);

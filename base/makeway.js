@@ -8,22 +8,26 @@
 //   before them a push at the last moment }
 // It does not stop for anybody. Whoever still stands in the way when one of them gets there is thrust aside, and some of them fall; those who fall are
 // walked over by row after row, and may die of it. A few never make way at all until then. Some are pulled over by a sleeve or a shoulder, others only thrust. trodden(o, c), given to the constructor, is told who did; where the body lies is kept here for a while.
+// Which way they are thrust follows from which way they were facing, and nobody takes aim: some land where the next row walks. A cart that is not out of the
+// way in time is pushed aside or thrown over by the first of them (heaved.js), on to whoever stands there, and its owner sets it up again afterwards.
 // Where people are by the hour goes on without them. What is kept here is the way they went last, so that they can be late on it: nobody has to find
 // a way of their own round a corner, or ends up in a wall. Whoever has no wish to be looked at goes back by it.
 import { hash } from './random.js';
 import { Actor, pushed, hold } from './acting.js';
+import { Late } from './late.js';
+import { Heaved } from './heaved.js';
 
 const { hypot, min, max, abs, floor, atan2, exp, round } = Math,
   SOON = 20, // metres before the first man at which people begin to go
-  STEP = 0.25, // seconds from one place that is kept to the next
-  LONG = 45, // seconds of it
+  LONG = 45, // seconds of their way that are kept
   ROW = 0.56,
   EACH = 0.58, // how much room one takes along the street
   DEEP = 9, // rows
   LIES = 150, // seconds that somebody trodden to death is left lying
   HITS = 0.32, // seconds until the hands of whoever thrusts are there (acts.js)
   AGAIN = 3, // seconds in which nobody is thrust aside twice
-  REACH = 8, // metres to either side that are minded
+  REACH = 8,
+  CART = 12, // metres before the first man at which some of them go for a cart that is still in the way // metres to either side that are minded
   wrap = a => a - 6.2831853 * round(a / 6.2831853);
 
 // A way as something to measure along.
@@ -79,9 +83,25 @@ export class Line {
   }
 }
 
+// Which way somebody who looks along `yaw` is thrust by one who marches along fx, fz; v: how far to the right of the middle they are. Whoever looks to one
+// side goes that way, for they are taken by the shoulder that is nearest and sent on, also when that is across the whole column; whoever looks at the soldiers,
+// or away from them, goes over backwards or forwards, before them, and only a little to the side. It is done in passing, so it is never quite that.
+export function thrust(yaw, fx, fz, v, falls, h) {
+  const x = -Math.sin(yaw),
+    z = -Math.cos(yaw),
+    beside = z * fx - x * fz, // of the way they look: to the right of the march
+    side = abs(beside) > 0.4 ? Math.sign(beside) : abs(v) < 0.2 ? (h(3) < 0.5 ? -1 : 1) : Math.sign(v),
+    along = (falls ? 0.5 : 0.15) + (1 - abs(beside)) * (falls ? 1.6 : 0.5),
+    a = 1.1 * (h(28) - 0.5),
+    dx = -fz * side + along * fx,
+    dz = fx * side + along * fz;
+  return [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)];
+}
+
 export class Makeway {
   constructor({ shut = () => false, up = () => 0, trodden = () => {} } = {}) {
     Object.assign(this, { shut, up, trodden });
+    this.carts = []; // those that were in the way, for as long as they are not back between somebody's hands
     this.hits = []; // whoever is being thrust aside, or lies there
     this.who = new Map();
     this.lines = new Map();
@@ -161,17 +181,6 @@ export class Makeway {
     for (const k of o.slot?.keys ?? []) o.slot.q.taken.delete(k);
     o.slot = null;
   }
-  // Where they were at a moment gone by.
-  #was(o, t) {
-    const l = o.trail;
-    let i = l.length - 1;
-    while (i > 0 && l[i - 1].t > t) i--;
-    const b = l[i],
-      a = l[max(0, i - 1)],
-      u = b.t > a.t ? max(0, min(1, (t - a.t) / (b.t - a.t))) : 1,
-      f = k => a[k] + (b[k] - a[k]) * u;
-    return { x: f('x'), z: f('z'), y: f('y'), yaw: a.yaw + wrap(b.yaw - a.yaw) * u, item: u < 0.5 ? a.item : b.item, rig: u < 0.5 ? a.rig : b.rig }; // prettier-ignore
-  }
   update(list, columns, now, eye) {
     const dt = max(0, min(0.1, now - this.now));
     this.now = now;
@@ -179,8 +188,9 @@ export class Makeway {
     const seen = new Set(),
       all = columns.map(c => [c, this.#line(c)]);
     for (const [k, q] of this.lines) if (q.now !== now) this.lines.delete(k);
-    this.#march(list, now);
     this.men = list.filter(o => o.march);
+    for (const h of this.carts) this.#heave(h, list, dt);
+    this.#march(list, now);
     for (const o of list) {
       if (
         o.march ||
@@ -204,11 +214,100 @@ export class Makeway {
         this.who.delete(id);
         continue;
       }
-      const o = { ...w.trail.at(-1).item, rig: null, hauls: null };
+      const o = { ...w.trail.last.item, rig: null, hauls: null };
+      if (w.cart) w.cart.rig = null;
       this.#one(o, null, all, now, dt, eye);
       if (w.on) list.push(o);
       else this.who.delete(id);
     }
+  }
+  // A cart that is being dealt with. Whoever stands where it goes has it on top of them.
+  #heave(h, list, dt) {
+    if (!this.who.has(h.w.id)) return void (this.carts = this.carts.filter(q => q !== h));
+    h.crew(this.men, dt);
+    if (!['lies', 'taken'].includes(h.phase)) h.update(dt);
+    if (h.moves)
+      for (const w of this.who.values())
+        if (w.now > this.now - 0.3 && !(this.now - w.met < AGAIN) && w !== h.w && w.at && !w.hit && !w.cart && hypot(w.at.x - h.x - 0.3 * h.n[0], w.at.z - h.z - 0.3 * h.n[1]) < 1.15) {
+          w.on = true;
+          this.#hit(w, h.c, h.n[0] + 0.5 * (w.h(24) - 0.5), h.n[1] + 0.5 * (w.h(25) - 0.5), w.h(23) < 0.5);
+          w.hit.pulls = false;
+        } // prettier-ignore
+  }
+  // Nobody has it by the shafts any more: it is wherever it is.
+  #left(o, h) {
+    h.rig = o.rig;
+    if (o.rig) Object.assign(o.rig, { x: h.x, y: h.y, z: h.z, yaw: h.yaw, tip: h.tip, spilt: h.spilt });
+    o.rig = o.hauls = null;
+  }
+  // Is it one that will not be gone in time? Then it goes to that side where there is room for it, whatever that side is for.
+  #inway(rig, w, { c, q, s, v, ahead }) {
+    const p = q.line.of(rig.x, rig.z) ?? [s, v],
+      wide = this.#wide(c, p[0]);
+    if (ahead > CART || ahead < -0.5 || abs(p[1]) > wide + 0.85 || !this.men.some(m => !m.rides && hypot(m.x - rig.x, m.z - rig.z) < 20)) return; // prettier-ignore
+    const [, , fx, fz] = q.line.at(p[0]),
+      room = side => {
+        const far = wide + 2.2 - side * p[1];
+        let d = 0;
+        while (d < far && !this.shut(rig.x - fz * side * d, rig.z + fx * side * d, rig.y)) d += 0.4;
+        return d - 1.5 * far; // near is better, if it is far enough
+      },
+      side = room(1) > room(-1) ? 1 : -1,
+      n = [-fz * side + 0.3 * fx, fx * side + 0.3 * fz],
+      l = hypot(...n);
+    w.cart = new Heaved(rig, { n: n.map(a => a / l), far: (wide + 1.25 - side * p[1]) * l, hard: c.hard ?? 0.3, h: w.h, shut: this.shut, up: this.up }); // prettier-ignore
+    Object.assign(w.cart, { w, c });
+    this.carts.push(w.cart);
+    this.#free(w);
+  }
+  // Somebody whose cart it was, when the soldiers are gone. true: they are busy with it
+  #fetches(o, w, now, dt) {
+    const h = w.cart;
+    if (h.phase === 'taken') return false;
+    if (h.phase !== 'lies' || (h.t += dt) < 3 + 9 * w.h(27)) {
+      // they stand and look at it
+      const { x, z } = w.at;
+      this.#walks(o, w, now, dt, x, z, atan2(x - h.x, z - h.z));
+      return true;
+    }
+    const { by, shafts } = h,
+      to = h.tip || h.spilt ? by : shafts,
+      there = this.#walks(o, w, now, dt, to.x, to.z, to.yaw);
+    if (!there) return true;
+    if (h.tip) {
+      if (h.right(dt)) o.plays = { name: 'heaves', t: h.rights };
+      else h.tip = 0;
+    } else if (h.spilt) {
+      o.kneel = true;
+      h.next = (h.next ?? 1.4) - dt;
+      if (h.next < 0) {
+        h.next = 1.4;
+        h.gathers();
+      }
+    } else {
+      h.phase = 'taken';
+      h.t = 0;
+      h.pose = { x: h.x, z: h.z, yaw: h.yaw };
+    }
+    return true;
+  }
+  // Somebody goes to x, z by themselves and then looks along `yaw`; true when they are there.
+  #walks(o, w, now, dt, X, Z, yaw) {
+    w.late += dt;
+    const was = w.trail.at(now - w.late),
+      dx = X - was.x - w.x,
+      dz = Z - was.z - w.z,
+      d = hypot(dx, dz),
+      k = d > 0.02 ? min(1, (min(2.2, d * 3 + 0.1) * dt) / d) : 0;
+    w.x += dx * k;
+    w.z += dz * k;
+    const x = was.x + w.x,
+      z = was.z + w.z,
+      near = d < 0.3;
+    w.yaw += wrap((near ? yaw : atan2(-dx, -dz)) - w.yaw) * (1 - exp(-dt * 6));
+    w.at = { x, z };
+    Object.assign(o, { x, z, y: was.y + this.up(x, z) - this.up(was.x, was.z), yaw: w.yaw, act: undefined, gear: -1, go: near ? 0 : 1, seat: undefined, sit: 0, work: 0, held: true, exact: near }); // prettier-ignore
+    return near;
   }
   // Somebody in the second row wants rid of the one in the first, just as the soldiers come by.
   #push(c, q, s) {
@@ -287,7 +386,7 @@ export class Makeway {
       { c } = hit,
       there = all.find(([a]) => a.id === c)?.[0];
     w.late += dt;
-    const was = this.#was(w, now - w.late);
+    const was = w.trail.at(now - w.late);
     if (!hit.actor && t > (hit.pushed ? 0.4 : HITS)) {
       const P = this.#way(w);
       hit.actor = new Actor(P.name, { x: was.x + w.x, z: was.z + w.z, yaw: P.yaw, mirror: P.mirror, tall: o.tall }, ...(hit.falls ? (w.h(20) < 0.6 ? ['scrambles', 'curls'] : ['curls']) : [])); // prettier-ignore
@@ -341,21 +440,10 @@ export class Makeway {
     const m = w.mourns,
       { at, hit } = m.w;
     if (!hit?.dead || now - hit.dead > LIES - 20 * (1 + w.h(18))) return void (w.mourns = null);
-    w.late += dt;
-    const was = this.#was(w, now - w.late),
-      a = m.w.yaw,
-      dx = at.x + Math.cos(a) * 0.62 * m.side - was.x - w.x,
-      dz = at.z - Math.sin(a) * 0.62 * m.side - was.z - w.z,
-      d = hypot(dx, dz),
-      k = d > 0.02 ? min(1, (min(2.2, d * 3 + 0.1) * dt) / d) : 0;
-    w.x += dx * k;
-    w.z += dz * k;
-    const x = was.x + w.x,
-      z = was.z + w.z,
-      near = d < 0.3;
-    w.yaw += wrap((near ? atan2(x - at.x, z - at.z) : atan2(-dx, -dz)) - w.yaw) * (1 - exp(-dt * 6));
-    w.at = { x, z };
-    Object.assign(o, { x, z, y: was.y + this.up(x, z) - this.up(was.x, was.z), yaw: w.yaw, act: undefined, kneel: near, gear: -1, go: near ? 0 : 1, seat: undefined, sit: 0, work: 0, held: true, exact: near }); // prettier-ignore
+    const a = m.w.yaw,
+      x = at.x + Math.cos(a) * 0.62 * m.side,
+      z = at.z - Math.sin(a) * 0.62 * m.side;
+    o.kneel = this.#walks(o, w, now, dt, x, z, atan2(x - at.x, z - at.z));
   }
   // Which of the soldiers is about to walk into somebody there.
   #who(x, z) {
@@ -373,23 +461,17 @@ export class Makeway {
   // live: where they would be now, if anywhere.
   #one(o, live, all, now, dt, eye) {
     let w = this.who.get(o.id);
-    if (!w) this.who.set(o.id, (w = { id: o.id, h: k => hash(o.id, k, 2221), trail: [], late: 0, x: 0, z: 0, on: false, slot: null, yaw: o.yaw })); // prettier-ignore
+    if (!w) this.who.set(o.id, (w = { id: o.id, h: k => hash(o.id, k, 2221), trail: new Late(), late: 0, x: 0, z: 0, on: false, slot: null, yaw: o.yaw })); // prettier-ignore
     w.now = now;
     w.y = o.y;
     w.tall = o.tall;
-    if (live && !(now - (w.trail.at(-1)?.t ?? -9) < STEP)) {
-      const { rig } = o;
-      // whoever has got somewhere else all at once did not walk there
-      const l = w.trail.at(-1);
-      if (l && !w.on && hypot(l.x - o.x, l.z - o.z) > 4) w.trail.length = 0;
-      w.trail.push({ t: now, x: o.x, z: o.z, y: o.y, yaw: o.yaw, item: { ...o }, rig: rig && { ...rig, beast: rig.beast && { ...rig.beast } } }); // prettier-ignore
-      while (w.trail.length > 2 && w.trail[1].t < now - w.late - LONG) w.trail.shift();
-    }
+    if (live) w.trail.put(now, o, { on: w.on, long: w.late + LONG });
     const { trail } = w,
-      b = w.late > 0 ? this.#was(w, now - w.late) : { x: o.x, z: o.z, y: o.y, yaw: o.yaw, item: null },
+      b = w.late > 0 ? w.trail.at(now - w.late) : { x: o.x, z: o.z, y: o.y, yaw: o.yaw, item: null },
       x = b.x + w.x,
       z = b.z + w.z;
     w.at = { x, z };
+    if (w.cart && w.cart.phase !== 'taken') this.#left(o, w.cart);
     w.rig = !!o.rig;
     if (w.hit) return this.#struck(o, w, all, now, dt);
     // is somebody coming?
@@ -401,7 +483,16 @@ export class Makeway {
         past = c.tail - p[0];
       // a few never notice anything until it is nearly on them
       if (
-        ahead < (w.h(1) < 0.012 ? 0.9 : w.h(1) < 0.04 ? 6 : SOON * (0.75 + 0.5 * w.h(2))) &&
+        ahead <
+          (w.h(1) < 0.012
+            ? 0.9
+            : w.h(1) < 0.04
+              ? 6
+              : o.rig
+                ? o.go
+                  ? 6 + 16 * w.h(2)
+                  : CART - 0.5
+                : SOON * (0.75 + 0.5 * w.h(2))) &&
         past < 1.5 + 3 * w.h(4)
       )
         C = { c, q, s: p[0], v: p[1], ahead };
@@ -410,6 +501,12 @@ export class Makeway {
       this.#grieves(o, w, now, dt);
       if (w.mourns) return;
     }
+    if (C && o.rig && !w.cart) {
+      const q = b.rig ?? o.rig;
+      this.#inway({ ...q, x: q.x + w.x, z: q.z + w.z, y: this.up(q.x + w.x, q.z + w.z) }, w, C); // where it is seen
+      if (w.cart) this.#left(o, w.cart);
+    }
+    if (w.cart && !C && this.#fetches(o, w, now, dt)) return;
     // too late: one of them is there
     let by;
     if (
@@ -421,10 +518,10 @@ export class Makeway {
       (by = this.#who(x, z))
     ) {
       const [, , fx, fz] = C.q.line.at(C.s),
-        side = abs(C.v) < 0.2 ? (w.h(3) < 0.5 ? -1 : 1) : Math.sign(C.v),
-        falls = w.h(15) < 0.12 + 0.6 * (C.c.hard ?? 0.3);
+        falls = w.h(15) < 0.12 + 0.6 * (C.c.hard ?? 0.3),
+        [dx, dz] = thrust(w.yaw, fx, fz, C.v, falls, w.h);
       w.on = true;
-      this.#hit(w, C.c, -fz * side + (falls ? 1.4 : 0.35) * fx, fx * side + (falls ? 1.4 : 0.35) * fz, falls); // prettier-ignore
+      this.#hit(w, C.c, dx, dz, falls);
       if (!by.rides && by.act !== 'bears') w.hit.by1 = by.id;
       else w.hit.pulls = false; // by a shoulder, or the horse's
       w.at = { x, z };
@@ -432,7 +529,7 @@ export class Makeway {
     }
     // some will not make way for anybody, and go on as if nobody came, until a hand is on them
     if (C && !w.on && !w.met && !o.rig && w.h(21) < 0.012 + 0.05 * (C.c.hard ?? 0.3)) C = null;
-    const still = o.seat || o.sit || (!o.go && !o.party && o.act && !w.on),
+    const still = o.seat || o.sit || (!o.go && !o.rig && !o.party && o.act && !w.on),
       hold = C && (w.on || !still || abs(C.v) < this.#wide(C.c, C.s) + 0.4);
     if (C && !hold) return this.#stands(C, w);
     let going = null; // which way they walk for it
@@ -440,12 +537,12 @@ export class Makeway {
       w.on = true;
       const off = now - w.did < 25,
         shy = (off || w.h(7) < 0.16) && !o.rig,
-        old = trail[0],
+        old = trail.first,
         back =
           shy &&
           (off ? now - w.did > 0.9 : !w.slot && C.ahead > 7) &&
           now - w.late - old.t > 1 &&
-          this.#was(w, now - w.late - 1.5);
+          w.trail.at(now - w.late - 1.5);
       if (back && (off || C.q.line.of(back.x + w.x, back.z + w.z)?.[0] > C.s + 0.4)) {
         if (off) this.#free(w);
         // the way they came, before anybody sees them
@@ -460,7 +557,7 @@ export class Makeway {
             dz = s.z - z,
             d = hypot(dx, dz),
             v =
-              (o.rig ? 0.8 : 1.15 + 0.4 * w.h(10)) *
+              (o.rig ? 0.35 + 0.35 * w.h(22) : 1.15 + 0.4 * w.h(10)) * // a cart does not go sideways
               (C.ahead < 7 && abs(C.v) < this.#wide(C.c, C.s) + 0.3 ? 1.7 : 1),
             k = d > 0.02 ? min(1, (min(v, d * 2.5 + 0.1) * dt) / d) : 0;
           w.x += dx * k;
@@ -478,7 +575,7 @@ export class Makeway {
       w.x *= k;
       w.z *= k;
       w.late = max(0, w.late - 0.4 * dt);
-      if (!live && now - w.late >= trail.at(-1).t) w.on = false;
+      if (!live && now - w.late >= trail.last.t) w.on = false;
       if (w.late === 0 && l < 0.02) {
         w.on = false;
         w.x = w.z = 0;
@@ -489,7 +586,7 @@ export class Makeway {
       w.yaw = o.yaw;
       return;
     }
-    const p = this.#was(w, now - w.late),
+    const p = w.trail.at(now - w.late),
       { item } = p,
       ground = this.up(p.x + w.x, p.z + w.z) - this.up(p.x, p.z);
     let yaw = p.yaw,
@@ -526,7 +623,7 @@ export class Makeway {
     }
     if (now - w.lame < 60) o.lame = true;
     if (rig && p.rig) {
-      Object.assign(rig, p.rig, { beast: p.rig.beast && { ...p.rig.beast } });
+      Object.assign(rig, p.rig, { tip: 0, spilt: null, beast: p.rig.beast && { ...p.rig.beast } });
       for (const q of [rig, rig.beast])
         if (q) {
           q.x += w.x;
@@ -534,6 +631,20 @@ export class Makeway {
           q.y = this.up(q.x, q.z);
         }
       o.yaw = w.yaw = p.yaw;
+      // it comes after them, from where it stood
+      if (w.cart) {
+        const h = w.cart,
+          k = min(1, (h.t += dt) / 3),
+          e = k * k * (3 - 2 * k);
+        rig.x = h.pose.x + (rig.x - h.pose.x) * e;
+        rig.z = h.pose.z + (rig.z - h.pose.z) * e;
+        rig.yaw = h.pose.yaw + wrap(rig.yaw - h.pose.yaw) * e;
+        rig.y = this.up(rig.x, rig.z);
+        if (k === 1) {
+          this.carts = this.carts.filter(q => q !== h);
+          w.cart = null;
+        }
+      }
     }
     o.d = hypot(o.x - eye.x, o.z - eye.z);
   }

@@ -613,8 +613,33 @@ export class Homes {
     const o = new THREE.Mesh(b.geometry(), this.mat),
       at = { x: 0, y: -999, z: 0 };
     o.visible = false;
+    o.rotation.order = 'YXZ';
     this.stage.put(o, at);
-    list.push({ o, at });
+    list.push({ o, at, i, load });
+  }
+  // What lay on carts that were thrown over (heaved.js).
+  #spilt(carts) {
+    const l = carts.flatMap(w => w.spilt ?? []);
+    if (!l.length && !this.sacks) return;
+    this.sacks ??= [];
+    while (this.sacks.length < Math.min(24, l.length)) {
+      const b = new Mason(0.4);
+      b.block(0, 0, 0, 0.42, 0.34, 0.6, { mat: STRAW, course: 0.5, tx: 0.75, tz: 0.8 });
+      const o = new THREE.Mesh(b.geometry(), this.mat),
+        at = { x: 0, y: -999, z: 0 };
+      o.rotation.order = 'YXZ';
+      this.stage.put(o, at);
+      this.sacks.push({ o, at });
+    }
+    this.sacks.forEach(({ o, at }, i) => {
+      const q = l[i];
+      o.visible = !!q;
+      if (!q) return;
+      at.x = q.x;
+      at.y = q.y + (q.tip ? 0.21 : 0);
+      at.z = q.z;
+      o.rotation.set(0, q.yaw, q.tip);
+    });
   }
   // The same stuff in a room underground, by the light of its lamps.
   get deep() {
@@ -971,7 +996,7 @@ export class Homes {
     for (const e of this.shown.values()) if (Math.hypot(e.d.x - x, e.d.z - z) < r + e.reach) l.push(e);
     return l;
   }
-  // Smoke by day, firelight by night, crops by the season, and carts where their people are ({ x, y, z, yaw, empty }). fires: camps on the road.
+  // Smoke by day, firelight by night, crops by the season, and carts where their people are ({ x, y, z, yaw, empty }; and tip, spilt, see heaved.js). fires: camps on the road.
   update(dt, day, carts, camps, wind) {
     const { eye, U } = this.stage,
       dark = (this.dark = smooth(0.12, -0.05, this.stage.sky.sun.y)),
@@ -1017,13 +1042,23 @@ export class Homes {
     const put = (c, w) => {
       c.o.visible = !!w;
       if (w) {
-        c.at.x = w.x;
-        c.at.y = w.y;
-        c.at.z = w.z;
-        c.o.rotation.y = w.yaw;
+        // rolled over the outside of one wheel
+        const { yaw, tip = 0 } = w,
+          e = 0.67 * Math.sign(tip) * (1 - Math.cos(tip));
+        c.at.x = w.x + e * Math.cos(yaw);
+        c.at.y = w.y + 0.67 * Math.abs(Math.sin(tip));
+        c.at.z = w.z - e * Math.sin(yaw);
+        c.o.rotation.set(0, yaw, -tip);
       }
     };
-    this.carts.forEach((c, i) => put(c, full[i]));
+    this.carts.forEach((c, i) => {
+      const w = full[i];
+      // the same one without its load
+      if (w?.spilt && !c.bare) (this.#cart((this.bared ??= []), i, 0), (c.bare = this.bared.at(-1)));
+      put(c, w?.spilt ? null : w);
+      if (c.bare) put(c.bare, w?.spilt ? w : null);
+    });
+    this.#spilt(full);
     this.empty.forEach((c, i) => put(c, bare[i]));
     this.also?.(dt, day);
   }

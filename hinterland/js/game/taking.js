@@ -24,7 +24,7 @@ export function taking(g) {
     const { shot } = ARMS[st.sword];
     if (st.savage) {
       // hands and teeth: nothing that was made is of any use
-      for (const k of ['block', 'swap']) g.shell.offer(k, null);
+      for (const k of ['block', 'swap', 'push']) g.shell.offer(k, null);
       const [o] = [...g.wild.hands(st), ...(g.needs?.troubled.found(st) ?? [])].sort((a, b) => a.d - b.d);
       hand = o ? { kind: 'do', ...o } : null;
       g.shell.offer('take', o?.label ?? null);
@@ -35,6 +35,7 @@ export function taking(g) {
     const l = [...st.arms].sort((a, b) => a - b),
       next = l[(l.indexOf(st.sword) + 1) % l.length] ?? 0;
     g.shell.offer('swap', l.length > 1 && !g.life.aboard ? ARMS[next].short : null, ICON[next]);
+    g.shell.offer('push', !g.life.aboard && g.fight.shovable() ? 'Push' : null);
     if (inside()) {
       // whoever lives in a cave can be spoken to there
       const club = g.vale.rooms.now?.club, // or in a cellar behind a pub

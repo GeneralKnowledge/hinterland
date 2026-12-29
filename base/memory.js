@@ -6,6 +6,7 @@
 //   happened(e)       e: { day, who: [ids], to, thing, did, place, when, seen, well, danger, hurt, loss, relief, wonder, good, wrong, common, living, came, alone, id, facts }
 //                     who: those it happened to, or who did it; to: whom they did it to. did may be a function of the id, for not everybody does the same.
 //                     facts: what else whoever tells it would say, as it was: { how deep, how near, names ... }. Only for telling, nothing is reckoned with it.
+//                     keep: how many moments these keep at the most, where they are less to the world than others are.
 //                     What is wrong for one is hurt or loss for the other, so both remember it, each from their side.
 //   spell(id, o)      something that goes on: { thing, way, share, usual, hard, day }; told again it goes on, and until: ends it
 //   struck({ by, to, saw, hurt, dead, place, id })   somebody has hit somebody, and these stood there. All of them remember it, each from where they stood
@@ -88,7 +89,7 @@ export class Memory {
       L.last = day;
       L.m.push(m);
       ev.n++;
-      if (L.m.length > KEEP) {
+      while (L.m.length > (e.keep ?? KEEP)) {
         const weight = m => heavy(this.#moment(m)) * 0.5 ** ((day - this.s.ev[m[0]].day) / 200),
           least = L.m.slice(0, -2).reduce((a, m) => (weight(m) < weight(a) ? m : a));
         L.m.splice(L.m.indexOf(least), 1);

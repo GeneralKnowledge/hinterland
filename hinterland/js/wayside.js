@@ -511,7 +511,7 @@ class Lodge extends Places {
         ...(walks ? { yaw: e.yaw } : { yaw: q.yaw, act: q.act, high: q.high, seat: q.seat }),
         x: e.x,
         z: e.z,
-        gear: i < HOST ? GEAR.sword : GEAR.none,
+        gear: i < HOST && !(storm && !storm.row && e.place) ? GEAR.sword : GEAR.none, // not over everybody's heads
         doing: 'inn',
       });
     }

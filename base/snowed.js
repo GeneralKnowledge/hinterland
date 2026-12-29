@@ -13,6 +13,7 @@ import { fallen } from './snow.js';
 import { REGULARS, OPEN, SHUT, PRICE } from './tavern.js';
 
 export const REACH = 600; // metres somebody goes through it for a roof
+const KEEP = 5; // so many moments each of them keeps
 // How much there is to tell of something: what was dangerous, hurt, or was done to somebody stays longest.
 const weight = (m, day) =>
   !m.facts?.kind
@@ -45,7 +46,8 @@ export class Snowed {
     return this.trade.lives;
   }
   #happened({ kind, who, deep, far, near, dark, names, goods, fell, why, ...e }) {
-    return this.lives.happened({ ...e, who: [who], when: dark ? 'night' : undefined, facts: JSON.parse(JSON.stringify({ kind, deep, far, near, names, goods, fell, why })) }); // prettier-ignore
+    for (const k of ['danger', 'hurt', 'wrong']) if (e[k]) e[k] = Math.round(20 * e[k]) / 20;
+    return this.lives.happened({ ...e, keep: KEEP, who: [who], when: dark ? 'night' : undefined, facts: JSON.parse(JSON.stringify({ kind, deep, far, near, names, goods, fell, why })) }); // prettier-ignore
   }
   get folk() {
     return this.inn.tavern.s.folk;
@@ -66,7 +68,7 @@ export class Snowed {
   // What somebody is called who comes up in a story.
   called(id, m) {
     const own = String(id).startsWith(this.inn.id + ':') ? +String(id).slice(this.inn.id.length + 1) : NaN;
-    return own < REGULARS ? this.inn.tavern.name(own) : (m?.facts?.names?.[id] ?? this.s?.all.find(g => g.id === id)?.name ?? 'somebody'); // prettier-ignore
+    return own < REGULARS ? this.inn.tavern.name(own) : (m?.facts?.names?.[id] ?? /:(\p{Lu}[^:]*)$/u.exec(id)?.[1] ?? this.s?.all.find(g => g.id === id)?.name ?? 'somebody'); // prettier-ignore
   }
   // Their purse: a regular's is tavern.js's.
   purse(g) {
@@ -190,14 +192,14 @@ export class Snowed {
       if (g.in || g.due > this.day) continue;
       const deep = Math.round(100 * s.deep),
         way = clamp((g.far / REACH) * (0.3 + 0.6 * s.deep) * (dark ? 1.25 : 1) * (0.5 + 0.9 * r())),
-        base = { day: this.day, place: g.from, far: Math.round(g.far), deep, dark, names: g.name ? { [g.id]: g.name } : undefined }; // prettier-ignore
+        base = { day: this.day, place: g.from, far: Math.round(g.far), deep, dark, names: this.#names(g) }; // prettier-ignore
       if (g.down) {
         // found: by the next who came the same way, or by one of her men, who go out with a lantern once somebody is missed
         const by = s.all.find(o => o !== g && o.party && o.party === g.party && !o.down) ?? s.all.find(o => o !== g && o.in > g.down && o.far > g.far * 0.6 && !o.down); // prettier-ignore
         if (!by && this.day - g.down < 0.05) continue;
         const n = floor(r() * this.w.guards.length),
           who = by ? by.id : `${inn.id}:guard:${this.w.guards[n]?.name}`;
-        this.#happened({ ...base, kind: 'rescue', who, to: g.id, did: 'carried', danger: 0.9, relief: 1, good: 0.9, seen: 0.6, names: { ...base.names, [who]: by ? by.name : this.w.guards[n]?.name } }); // prettier-ignore
+        this.#happened({ ...base, kind: 'rescue', who, to: g.id, did: 'carried', danger: 0.9, relief: 1, good: 0.9, seen: 0.6, names: this.#names(...[g, by].filter(Boolean)) }); // prettier-ignore
         (s.saved ??= []).push([who, g.id]);
         if (by) this.#feel(by.i, g.i, 0.7);
         g.in = this.day;
@@ -209,7 +211,7 @@ export class Snowed {
         continue;
       }
       g.in = this.day;
-      if (g.far > 140 && deep > 8) this.#happened({ ...base, kind: 'snow', who: g.id, thing: 'snow', did: 'waded', danger: 0.25 + 0.6 * way }); // prettier-ignore
+      if (g.far > 140 && deep > 20) this.#happened({ ...base, kind: 'snow', who: g.id, thing: 'snow', did: 'waded', danger: 0.25 + 0.6 * way }); // prettier-ignore
       if (
         dark &&
         !(g.party && s.all.some(o => o !== g && o.party === g.party && o.met)) &&
@@ -349,8 +351,9 @@ export class Snowed {
       }
     if (best && r() < 0.5) s.row = { a: best.a, b: best.b, why: best.why, day: this.day, blows: 0 };
   }
+  // Of those only passing by. Everybody else's name is in their id or in the tavern's book.
   #names(...l) {
-    const o = Object.fromEntries(l.filter(g => g.name).map(g => [g.id, g.name]));
+    const o = Object.fromEntries(l.filter(g => g.id.startsWith('man:')).map(g => [g.id, g.name]));
     return Object.keys(o).length ? o : undefined;
   }
   // Two of her men take whoever began it by the collar.
@@ -370,7 +373,7 @@ export class Snowed {
     if (w.guards.length) {
       a.out = this.day;
       (s.thrown ??= []).push(a.id);
-      this.#happened({ kind: 'thrown out', day: this.day, place: inn.name, who: `${inn.id}:host:${w.host.name}`, to: a.id, thing: 'snow', did: 'threw them out', danger: 0.3, hurt: 0.1, wrong: 0.2, seen: 0.9, well: -0.6, deep: Math.round(100 * s.deep), names: { ...this.#names(a), [`${inn.id}:host:${w.host.name}`]: w.host.name } }); // prettier-ignore
+      this.#happened({ kind: 'thrown out', day: this.day, place: inn.name, who: `${inn.id}:host:${w.host.name}`, to: a.id, thing: 'snow', did: 'threw them out', danger: 0.3, hurt: 0.1, wrong: 0.2, seen: 0.9, well: -0.6, deep: Math.round(100 * s.deep), names: this.#names(a) }); // prettier-ignore
     }
     s.row = null;
     s.cards = [];
@@ -457,7 +460,7 @@ export class Snowed {
       day = floor(this.day),
       friends = Object.entries(s.pairs).filter(([, v]) => v > 0.55),
       by = i => this.guest(i);
-    for (const [k] of friends.slice(0, 12)) {
+    for (const [k] of friends.slice(0, 6)) {
       const [a, b] = k.split(' ').map(n => by(+n));
       if (a?.in && b?.in) this.#happened({ kind: 'friends', day, place: inn.name, who: a.id, to: b.id, did: 'shared', good: 0.35, deep: Math.round(100 * s.deep), names: this.#names(a, b) }); // prettier-ignore
     }

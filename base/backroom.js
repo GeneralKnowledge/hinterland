@@ -3,7 +3,7 @@
 // vault(b, { k, sort, has }): the hallway and the room, for rooms.js, whose way in is at z 0; gives back { floor(x, z), lamps, spots, W, D }. The room lies BEHIND metres
 // further back than the middle of the front, and DEEP below the street, so it can be said before anything is built what it lies under.
 // SORTS: what goes on in there. No two are laid out alike: k decides where things stand, on which side, and what is missing.
-import { STONE, DAUB, WOOD, IRON, OLD, GLOW } from './homes.js';
+import { STONE, DAUB, WOOD, IRON, OLD, windowOf } from './homes.js';
 import { within } from './blocks.js';
 import { hash } from './random.js';
 import { put, stick, rag, sack } from './goods.js';
@@ -106,7 +106,7 @@ export const snug = {
         b.block(0, y + u, z, W + 0.1, 0.16, d + 0.12, { ...w, seed: q(k, 23 + n) });
       for (const x of [-1, -0.3, 0.35, 1]) b.block(x * (W / 2 - 0.08), y, z - d / 2, 0.13, h, 0.12, { ...w, seed: q(k, 25 + x + n) }); // prettier-ignore
       const wx = -0.75 + off(k, 30 + n, 0.35);
-      b.block(wx, y + 0.8, z - d / 2 - 0.01, 0.5, 0.65, 0.1, { mat: GLOW, ...no });
+      b.block(wx, y + 0.8, z - d / 2 - 0.01, 0.5, 0.65, 0.1, { ...windowOf(0.44, 0.3), ...no });
       b.block(wx, y + 0.7, z - d / 2 - 0.08, 0.7, 0.08, 0.24, w);
       y += h;
     }

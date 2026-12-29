@@ -49,6 +49,7 @@ export function living(g) {
       { name: 'farms', day: d => farms.goes(d) },
       ...cities.map(town),
       { name: 'wounds', hour: d => g.surgeons.goes(d) },
+      { name: 'till', hour: () => g.till.goes() },
     ],
   );
 }

@@ -327,6 +327,21 @@ export class Village {
       n = Math.round(this.fed ? (this.fed.get(b.day)?.[+(place !== TOWN)] ?? 0) : came);
     this.onCart?.(b.day, place === TOWN, n);
     L.larder.moved(s, n);
+    if (place === TOWN) this.#purse(trade, 'wood:' + place);
+  }
+  // What the households sold outside and spent outside since yesterday, out of the purse of the town and into it (base/purses.js). In their own book
+  // the town has a till of its own, which stays as it is.
+  #purse(trade, node) {
+    const { L, b } = this,
+      { holds } = b.get(L.at.town),
+      till = (L.rest.till ??= holds.coin ?? 0),
+      more = Math.round((holds.coin ?? 0) - till);
+    if (!more) return;
+    const n = Math.max(more, -Math.floor(trade.purses.of(node)));
+    if (n > 0) trade.purses.put(node, n);
+    else trade.purses.take(node, -n);
+    holds.coin -= n;
+    L.rest.coin -= n;
   }
   #body(p, house) {
     const { L, b, world } = this,

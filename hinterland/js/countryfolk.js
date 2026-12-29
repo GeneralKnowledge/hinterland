@@ -21,6 +21,10 @@ export class Countryfolk {
     return world.kept[p.home] || !world.land ? null : `${world.land}#${p.id}`;
   }
   // people: the People who draw them
+  // The worlds that have towns on the map of the roads.
+  get towns() {
+    return [...this.lands.values()].filter(w => Object.keys(w.books).length);
+  }
   joins(world, land, people) {
     const { lives } = { lives: () => this.trade?.lives },
       mind = p => this.mind(world, p),

@@ -51,6 +51,7 @@ import { Salvage } from './salvage.js';
 import { Crows } from './crows.js';
 import { Starlings } from './starlings.js';
 import { Pigeons } from './pigeons.js';
+import { Till } from './till.js';
 import { Journeys } from './journeys.js';
 import { Herons } from './herons.js';
 import { Colonies } from './marmots.js';
@@ -230,6 +231,7 @@ const g = {
 // ------------------------------------------------------------------ the parts, in the order they need each other
 join(g, { countryfolk: new Countryfolk(g) }); // the people of the towns, as everybody else knows them
 join(g, country(g));
+join(g, { till: new Till(g) }); // what the traveller pays and is paid
 join(g, { living: living(g) }); // the one clock of everything that lives
 join(g, { sea: new Sea(g) }); // the tide, the swell and the shore in the west
 join(g, { rovers: new Foragers(g) }); // foxes and wild boar

@@ -134,7 +134,7 @@ export class Snowed {
         seller = p.kind === 'cart' && p.from ? trade.s.nodes[p.from]?.trader?.name : null;
       trade.alive(p).forEach((m, k) => {
         const driver = !k && p.kind === 'cart',
-          known = driver && seller === m.n; // the same trader comes by again and again
+          known = driver && seller === m.n && !s.all.some(g => g.id === `trader:${p.from}:${m.n}`); // the same trader comes by again and again, but is not here twice
         this.#add({
           i: s.all.reduce((v, g) => max(v, g.i), REGULARS - 1) + 1,
           id: known ? `trader:${p.from}:${m.n}` : `man:${m.i}`,

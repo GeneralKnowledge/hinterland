@@ -2,15 +2,19 @@
 // The things are in base/oldways.js. city.js calls this once, while it builds. Signs over doors belong to the houses (quarter.js).
 import { fountain, board, handcart } from 'base/oldways.js';
 import { hash } from 'base/random.js';
+import { spit } from 'base/streettools.js';
 import { halfOf } from 'base/townfill.js';
 import { along, long } from 'base/townplan.js';
 
 // thing(x, z, yaw, y, make, o): puts one there.
-// Gives back what stands where, for whoever wants to put something beside it: [{ x, z, what }]; what: fountain, cart, board.
+// Gives back what stands where, for whoever wants to put something beside it: [{ x, z, what }]; what: fountain, spit, cart, board.
 export function streets({ thing, site, kind }) {
   const stand = [],
     fine = { fine: true },
-    put = (what, x, z, yaw, make) => (stand.push({ x, z, what }), thing(x, z, yaw, site.y(x, z), make, fine)),
+    put = (what, x, z, yaw, make) => (
+      stand.push({ x, z, yaw, what }),
+      thing(x, z, yaw, site.y(x, z), make, fine)
+    ),
     { plan } = site,
     M = plan.place('market'),
     church = plan.place('church');
@@ -29,6 +33,26 @@ export function streets({ thing, site, kind }) {
       return [M.x + r * Math.cos(a), M.z + r * Math.sin(a)];
     }).reduce((a, b) => (clear(b) > clear(a) + 0.4 ? b : a));
   put('fountain', fx, fz, hash(kind.look, 3, 1641) * 6.283, b => fountain(b, 0));
+  // over embers beside the way to each tavern, for whoever comes out of it hungry
+  for (const [i, T] of site.places.filter(p => p.kind === 'tavern').entries()) {
+    const door = site.from(T, 0, T.deep / 2 + 2),
+      room = ([x, z]) => Math.min(2, ...site.fill.gaps.concat(site.places.filter(p => !p.out)).map(b => Math.hypot(...site.to(b, x, z).map((v, k) => Math.max(0, Math.abs(v) - (k ? b.deep : b.wide) / 2))))), // prettier-ignore
+      best = plan.ways
+        .filter(w => halfOf(w) > 2)
+        .flatMap(w =>
+          Array.from({ length: Math.floor(long(w.pts) / 1.5) }, (_, j) => {
+            const [x, z, dx, dz] = along(w.pts, j * 1.5),
+              s = j % 2 ? 1 : -1,
+              u = (halfOf(w) - 0.75) * s,
+              at = [x + dz * u, z - dx * u],
+              far = Math.hypot(at[0] - door[0], at[1] - door[1]);
+            return { at, yaw: Math.atan2(-dz, dx), far, v: far - 6 * room(at) + (far < 3 ? 20 : 0) };
+          }),
+        )
+        .filter(o => o.far < 30 && site.outside(...o.at) < 1 && site.water(...o.at, 2) === null)
+        .sort((a, b) => a.v - b.v)[0];
+    if (best) put('spit', ...best.at, best.yaw, b => spit(b, i + kind.look));
+  }
   // carts stand where somebody let go of them: along the wider ways, close to the houses, more of them near what they were loaded for
   const ways = plan.ways.filter(w => w.kind !== 'lane').map(w => ({ ...w, l: long(w.pts) })),
     near = ['granary', 'market', 'smithy', 'stable', 'brewhouse'].map(k => plan.place(k)).filter(Boolean);

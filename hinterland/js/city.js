@@ -42,6 +42,9 @@ import { inOne } from 'base/clothes.js';
 import { halfOf } from 'base/townfill.js';
 import { along as onto, long as length } from 'base/townplan.js';
 import { streets } from './streets.js';
+import { CityDay } from './cityday.js';
+import { Bearers } from './bearers.js';
+import { Urchins } from './urchins.js';
 
 const BALL = new THREE.Sphere(),
   TAU = Math.PI * 2,
@@ -311,10 +314,11 @@ const CLIPS = [
   'shovel-dig',
 ];
 const homeOf = ({ i, q }, doors) => doors[(i * 7 + floor(q(1) * 5)) % doors.length];
-const SLOT = 0.06,
-  PEOPLE = 1000;
+export const SLOT = 0.06;
+const FAR = 1.15; // how much faster than they like people go on a long way
+const PEOPLE = 1000;
 // Each one: { p, tall, home (a door), job, spot(k) } where a spot is { x, z, h, act, yaw, gear, in, via }.
-function* settle(doors, kind) {
+export function* settle(doors, kind) {
   const { dyes, look } = kind;
   const l = [];
   for (let i = 0; i < PEOPLE; i++) {
@@ -372,6 +376,11 @@ function* settle(doors, kind) {
   }
   return l;
 }
+// Who has work of their own by the clock (cityday.js). Children who fetched water in the morning do something else afterwards.
+const working = city => {
+  const water = new Bearers(city);
+  return [water, new Urchins(city, (m, D) => water.has(m, D)?.[0].till)];
+};
 const at = (x, z, act, o = {}) => ({ x, z, act, yaw: undefined, gear: GEAR.none, ...o });
 // Somebody at a place of the plan: u, v in its own frame, looking away from it unless told otherwise.
 const by = (site, p, u, v, act, o = {}) => at(...site.from(p, u, v), act, { yaw: p.yaw + PI, ...o });
@@ -380,6 +389,8 @@ const STANDS = ['idle-a', 'idle-subtle', 'idle-foldarms', 'idle-listening'];
 function spot(m, k, city, from) {
   const goes = city.funerals?.spot(m, from ?? k * SLOT) ?? city.funerals?.listens(m, k);
   if (goes) return at(goes.x, goes.z, goes.act, goes);
+  const own = city.hours.spot(m, k);
+  if (own) return own;
   if (m.role) return office(m, k, city);
   if (m.round) return aloft(m, k, city);
   const { site, places } = city,
@@ -453,11 +464,14 @@ function spot(m, k, city, from) {
     return at(o.x, o.z, stand, { yaw: h(7) * TAU });
   }
   if (job === 'carrier') {
-    if (k % 2 && h(9) < 0.5) return { ...city.crowd(h), act: 'interact', gear: GEAR.basket };
-    const p = k % 2 ? site.place('granary') : null,
+    // three stretches to bring it from a gate, for it is a long way, and three to go back
+    const on = (((k + i) % 6) + 6) % 6 < 3,
+      brings = on ? ['sack', 'sack', 'armful', 'hamper'][i % 4] : undefined;
+    if (!on && h(9) < 0.2) return { ...city.crowd(h), act: 'interact', gear: GEAR.basket };
+    const p = on ? site.place('granary') : null,
       g = site.gates[i % site.gates.length],
       [x, z] = p ? site.from(p, (h(5) - 0.5) * 5, p.deep / 2 + 0.6) : g.at(-16 - 14 * h(5), (h(6) - 0.5) * 4);
-    return at(x, z, p ? 'interact' : 'idle-subtle', { gear: GEAR.basket });
+    return at(x, z, p ? 'interact' : 'idle-subtle', { gear: on ? GEAR.none : GEAR.basket, brings });
   }
   if (job === 'child') {
     const o = about(home, 3 + floor(6 * h(5)));
@@ -465,6 +479,15 @@ function spot(m, k, city, from) {
       yaw: h(8) * TAU,
     });
   }
+  // At noon many eat what they have beside their door, and when it gets cool they sit there and talk. The market is fullest in the morning.
+  const noon = part > 0.29 && part < 0.36,
+    late = part > 0.52 && part < 0.68;
+  if ((noon && h(12) < 0.36) || (late && h(12) < 0.42)) {
+    const [x, z] = home.by ?? home.via?.[0] ?? site.from(home, 1.4, 0.9),
+      s = i & 1 ? 0.55 : -0.55;
+    return at(x + s * cos(home.yaw) + 0.8 * sin(home.yaw), z - s * sin(home.yaw) + 0.8 * cos(home.yaw), noon ? 'munch' : h(13) < 0.5 ? 'sit-ground-idle' : 'idle-talking', { yaw: home.yaw + PI + 0.5 * s }); // prettier-ignore
+  }
+  if (part > 0.03 && part < 0.2 && h(12) < 0.25) return city.crowd(h);
   // two by two, talking; round the players on the market; or just about
   const w = h(4);
   if (w < 0.34) {
@@ -521,6 +544,19 @@ const between = (w, A, B) => {
   return A.j > B.j ? l.reverse() : l;
 };
 // The legs of a way through some points: [x, z, x, z, how far along it begins, how long it is, h, h].
+// Only so many metres of a way, and where that ends.
+function cut(way, d) {
+  const { L } = way;
+  let i = 0;
+  while (i < L.length - 1 && d > L[i + 1][4]) i++;
+  const [x0, z0, x1, z1, s, , h0, h1] = L[i],
+    u = min(1, (d - s) / L[i][5]),
+    to = [lerp(x0, x1, u), lerp(z0, z1, u), lerp(h0, h1, u)];
+  L.length = i + 1;
+  L[i] = [x0, z0, to[0], to[1], s, d - s || 0.01, h0, to[2]];
+  way.long = d;
+  return to;
+}
 export function along(W) {
   const L = [];
   let d = 0;
@@ -608,6 +644,7 @@ export class City extends Part {
     this.clubs = new Clubs(this);
     this.pigeons = new Keeper(this);
     this.hall = new Hall(this);
+    this.hours = new CityDay(this, { slot: SLOT, off: m => m.q(21) * SLOT, sorts: working(this) });
     this.grid = new Map();
     this.built = this.founded = false;
     this.founding = null;
@@ -1081,6 +1118,7 @@ export class City extends Part {
   // Where somebody is now. Their way through a stretch of the day is worked out once, when it begins.
   where(m, day, o) {
     if (this.funerals.at(m, day, o)) return o;
+    if (this.hours.at(m, day, o)) return ((m.k = NaN), o);
     o.plays = o.cloth = o.torch = o.unarmed = o.ranks = undefined;
     const CITY = this.at,
       off = m.q(21) * SLOT,
@@ -1093,8 +1131,18 @@ export class City extends Part {
       m.way = null;
     }
     // where all of them set out at once, those come first who are asked for first
-    if (!m.way && (this.asked = (this.asked ?? 0) + 1) < 60)
+    if (!m.way && (this.asked = (this.asked ?? 0) + 1) < 60) {
       m.way = m.round ? along(between(m.round, m.A, m.B)) : this.path(m.A, m.B, (m.q(20) - 0.5) * 1.7);
+      // Nobody runs through the city because it is far: they get as far as they get, and stand there for a moment. Home, and to their work, they do hurry.
+      const far = FAR * m.pace * SLOT * this.secs;
+      if (
+        m.way.long > far &&
+        !(m.B.in || m.B.place || m.B.post !== undefined || m.B.seat || m.B.march || m.role || m.round)
+      ) {
+        const [x, z, h] = cut(m.way, far);
+        m.B = { ...m.B, x, z, h, via: undefined, yaw: undefined, act: m.B.brings ? 'idle-subtle' : m.B.act === 'idle-listening' ? 'idle-listening' : 'idle-subtle' }; // prettier-ignore
+      }
+    }
     const { B } = m,
       way = m.way ?? NOWHERE,
       gone = (day + off - k * SLOT) * this.secs,
@@ -1126,7 +1174,7 @@ export class City extends Part {
     o.y = m.round ? this.up(o.x, o.z) : this.#floor(x, z) + h;
     o.yaw = yaw ?? m.q(22) * TAU;
     o.go = go;
-    o.act = go ? null : B.act;
+    o.act = go ? (B.brings ?? null) : B.act;
     o.gear = m.bow ? GEAR.bow : go || B.act !== 'in' ? B.gear : GEAR.none;
     o.hid = !go && B.in;
     o.seat = !go && B.seat;
@@ -1147,6 +1195,7 @@ export class City extends Part {
       near = (this.close ??= []);
     near.length = 0;
     this.asked = 0;
+    this.hours.begin();
     throng.begin();
     if (!this.built || this.asleep) {
       throng.end();
@@ -1376,6 +1425,7 @@ export class City extends Part {
     this.places.hands(st, l);
     this.clubs.hands(st, l);
     this.hall.hands(st, l);
+    this.hours.hands(st, l);
     this.hall.tellable(st, l);
     this.minster?.hands(st, l);
     if (d > 4 || B.arms < 4) return l;
@@ -1460,7 +1510,7 @@ export class City extends Part {
     );
   }
   #own(m, n) {
-    const T = this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pigeons.says(m, n) ?? this.#hears(m, n);
+    const T = this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pigeons.says(m, n) ?? this.#hears(m, n); // prettier-ignore
     if (T) return T;
     const v = this.world.you(FOLK),
       any = l => l[Math.floor(hash(m.i, n, 947) * l.length)];

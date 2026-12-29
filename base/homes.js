@@ -617,6 +617,29 @@ export class Homes {
     this.stage.put(o, at);
     list.push({ o, at, i, load });
   }
+  // One that is like no other: { id, sig: what it looks like now, make(b): builds it, going towards -z }.
+  #own(carts) {
+    const own = (this.owned ??= new Map());
+    for (const [id, c] of own)
+      if (!carts.some(w => w.id === id && w.sig === c.sig)) {
+        this.stage.take(c.p);
+        c.o.geometry.dispose();
+        own.delete(id);
+      }
+    for (const w of carts) {
+      let c = own.get(w.id);
+      if (!c) {
+        const b = new Mason(0.4),
+          at = { x: 0, y: -999, z: 0 };
+        w.make(b);
+        const o = new THREE.Mesh(b.geometry(), this.mat);
+        o.rotation.order = 'YXZ';
+        own.set(w.id, (c = { o, at, sig: w.sig, p: this.stage.put(o, at) }));
+      }
+      Object.assign(c.at, { x: w.x, y: w.y, z: w.z });
+      c.o.rotation.set(0, w.yaw, -(w.tip ?? 0));
+    }
+  }
   // What lay on carts that were thrown over (heaved.js).
   #spilt(carts) {
     const l = carts.flatMap(w => w.spilt ?? []);
@@ -1004,7 +1027,7 @@ export class Homes {
     for (const e of this.shown.values()) if (Math.hypot(e.d.x - x, e.d.z - z) < r + e.reach) l.push(e);
     return l;
   }
-  // Smoke by day, firelight by night, crops by the season, and carts where their people are ({ x, y, z, yaw, empty }; and tip, spilt, see heaved.js). fires: camps on the road.
+  // Smoke by day, firelight by night, crops by the season, and carts where their people are ({ x, y, z, yaw, empty, or make for one that is like no other }; and tip, spilt, see heaved.js). fires: camps on the road.
   update(dt, day, carts, camps, wind) {
     const { eye, U } = this.stage,
       dark = (this.dark = smooth(0.12, -0.05, this.stage.sky.sun.y)),
@@ -1044,6 +1067,8 @@ export class Homes {
       p.h = 0.8 + t * 3;
       p.thick = 0.55 * this.thin * smooth(0, 0.12, t) * (1 - t) * (part > 0.7 ? 0.35 : 1);
     }
+    this.#own(carts.filter(w => w.make));
+    carts = carts.filter(w => !w.make);
     const bare = carts.filter(w => w.empty),
       full = bare.length ? carts.filter(w => !w.empty) : carts;
     while (this.empty.length < Math.min(4, bare.length)) this.#cart(this.empty, this.empty.length, 0);

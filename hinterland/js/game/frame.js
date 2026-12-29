@@ -185,6 +185,7 @@ export function frame(g) {
     if (deep || room || g.flight.lift > 250) {
       g.yard.hide();
       g.smalls.hide();
+      g.shoals.hide();
       g.rovers.hide();
       g.ibex.hide();
       g.marmots.hide();
@@ -195,6 +196,7 @@ export function frame(g) {
       g.haulage.update(dt * Math.min(rate, 3));
       g.yard.update(dt * Math.min(rate, 3), v);
       g.smalls.update(dt * Math.min(rate, 3), st, v);
+      g.shoals.step(dt * Math.min(rate, 3), v);
       g.rovers.step(dt * Math.min(rate, 3), v);
       g.ibex.step(dt * Math.min(rate, 3), v);
       g.marmots.step(dt * Math.min(rate, 3), v);

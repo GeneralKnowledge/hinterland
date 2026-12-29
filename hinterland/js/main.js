@@ -54,6 +54,7 @@ import { fresh } from './game/state.js';
 import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
 import { Smalls } from './wilds.js';
+import { Fishes } from './shoals.js';
 import { Foragers } from './rovers.js';
 import { Keeping } from './keeping.js';
 import { indoors } from './indoors.js';
@@ -198,6 +199,7 @@ join(g, { rovers: new Foragers(g) }); // foxes and wild boar
 join(g, { ibex: new Goats(g) }); // wild goats on the ledges of the mountains
 join(g, { marmots: new Colonies(g) }); // on the mountain meadows
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
+join(g, { shoals: new Fishes(g) }); // fish one can see, and salmon in autumn
 join(g, { herons: new Herons(g) }); // one to a stretch of shore, where the fish are
 join(g, { fowl: new Waterfowl(g) }); // ducks and swans on still water
 join(g, { under: floorOf(g, g.woods.things) }); // what lies on the forest floor

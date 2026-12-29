@@ -128,9 +128,10 @@ function* build(city) {
     if (b.solids.length) list.push({ d, solids: b.solids, rooms: [], R, reach: R });
     return got;
   };
+  city.ruled = city.g.st.seed; // who lived in the great buildings depends on the world
   for (const p of site.places) {
     if (!(p.kind in RAISED) || (p.kind === 'church' && kind.minster)) continue;
-    thing(p.x, p.z, p.yaw, p.y, raising(p.kind, p, { dry: !!kind.sand, flag: kind.def.dye, sign: kind.def.sign }), { great: RAISED[p.kind] }); // prettier-ignore
+    thing(p.x, p.z, p.yaw, p.y, raising(p.kind, p, { seed: city.ruled, city: city.name, dry: !!kind.sand, flag: kind.def.dye, sign: kind.def.sign }), { great: RAISED[p.kind] }); // prettier-ignore
     yield;
   }
   city.places.raise(thing, list);
@@ -596,6 +597,7 @@ export class City extends Part {
     this.hall = new Hall(this);
     this.grid = new Map();
     this.built = false;
+    this.ruled = null;
     this.folk = [];
     this.alert = 0;
     this.gates = this.site.gates.map(g => ({ ...g, way: g.at, at: null, shut: 0, want: 0, told: 0 }));
@@ -1601,10 +1603,9 @@ export class City extends Part {
   load(y) {
     const { quarter, street, watch, districts, ...you } = y ?? {},
       { seed } = this.g.st;
-    if (this.site.take(districts ? districts.map(unpack) : y ? [] : taken(this.site, seed))) {
-      this.#raise();
-      this.g.repave?.(this.site);
-    }
+    const other = this.site.take(districts ? districts.map(unpack) : y ? [] : taken(this.site, seed));
+    if (other || (this.ruled !== null && this.ruled !== seed)) this.#raise();
+    if (other) this.g.repave?.(this.site);
     this.garrison.load(watch);
     this.world.s.you = you;
     this.street?.load(street);

@@ -9,7 +9,7 @@ import { halfOf } from 'base/townfill.js';
 import { within } from '../cities.js';
 import { road } from '../residents.js';
 import { ofStreet } from '../wordof.js';
-import { Street, BEGIN, DAWN, SHUT, PENCE, VERSION } from './rules.js';
+import { Street, BEGIN, RECKON, DAWN, SHUT, PENCE, VERSION } from './rules.js';
 import { pack, unpack } from './pack.js';
 import { Said } from './said.js';
 import { Look } from './look.js';
@@ -242,8 +242,14 @@ export class StreetLife {
     if (!this.city.doors) return false;
     const { g } = this.city;
     if (!this.street) this.begin(g.date());
-    // no further than the rest of the world, but for the hour that is going by
-    const t = this.clock(Math.min(g.date(), g.living.day + 1 / 24)),
+    // No further than the rest of the world, but for the hour that is going by. What the rest of the world hears of, the reckoning in the evening and the new
+    // day, waits for the clock: otherwise the city somebody stands in would have it before the other, and things would come in another order.
+    const now = this.clock(g.living.day),
+      d = Math.floor(now),
+      t = Math.min(
+        this.clock(Math.min(g.date(), g.living.day + 1 / 24)),
+        d + (now < d + RECKON ? RECKON : 1) - 1e-6,
+      ),
       end = performance.now() + (all ? 1e9 : ms);
     let done = false;
     while (!(done = this.street.advance(t, 1)) && performance.now() < end);

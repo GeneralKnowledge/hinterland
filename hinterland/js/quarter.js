@@ -131,19 +131,20 @@ export class Quarter {
   #doors() {
     const f = this.fabric,
       { site } = this,
+      is = new Map(f.s.houses.map(h => [h.id, h])), // as they stand, whatever is still to be seen of them
       l = [];
     for (const d of f.doors()) {
       if (!d.up) {
         const a = d.via?.[0] ?? [d.x, d.z],
           k = site.net.knots[site.net.near(...a)],
-          h = this.records.get(d.i - 1000) ?? f.s.houses.find(h => h.id === d.i - 1000),
+          h = is.get(d.i - 1000),
           first = k && f.about(h, [k.x, k.z]);
         if (first) d.via = [first, ...(d.via ?? [])];
       }
       if (d.flight) {
         // over somebody's shop, and up along its front
         const t = d.flight,
-          h = this.records.get(d.i - 1000) ?? f.s.houses.find(h => h.id === d.i - 1000),
+          h = is.get(d.i - 1000),
           foot = site.y(t.x, t.z),
           top = this.level(h) + storey(h),
           up = (x, z, y) => [x, z, max(0, y - site.floor(x, z))],
@@ -159,7 +160,7 @@ export class Quarter {
         l.push(d);
         continue;
       }
-      const h = this.records.get(d.i - 1e6 - 1000) ?? f.s.houses.find(h => h.id === d.i - 1e6 - 1000),
+      const h = is.get(d.i - 1e6 - 1000),
         top = aloft(h, d.up),
         // the landing may be the neighbour's, which lies as high as that house
         y = this.level(h) + top.y,
@@ -474,6 +475,15 @@ export class Quarter {
       { st } = this.city.g;
     this.clutter.tend(this.site.feet, globalThis.BASE_TEST ? 1e9 : 3);
     if (!f?.changed.size) return;
+    // who lives where is the same whether anybody looks on or not
+    const now = this.#doors(),
+      had = new Set(this.list.map(d => d.i)),
+      is = new Set(now.map(d => d.i)),
+      added = now.filter(d => !had.has(d.i)),
+      gone = this.list.filter(d => !is.has(d.i));
+    this.list = now;
+    if (added.length || gone.length) this.city.moved(added, gone);
+    // but no house comes or goes before somebody's eyes
     const l = f.s.houses.filter(h => f.changed.has(h.id)),
       // one that is gone is only to be found in what was known before
       was = [...f.changed].map(i => this.records.get(i)).filter(Boolean);
@@ -487,13 +497,6 @@ export class Quarter {
           const k = this.#cell(h.mid[0] + a, h.mid[1] + b);
           if (this.cells.has(k)) this.cells.get(k).dirty = true;
         }
-    const now = this.#doors(),
-      had = new Set(this.list.map(d => d.i)),
-      is = new Set(now.map(d => d.i)),
-      added = now.filter(d => !had.has(d.i)),
-      gone = this.list.filter(d => !is.has(d.i));
-    this.list = now;
-    if (added.length || gone.length) this.city.moved(added, gone);
   }
   // What people say about it, if anything has happened lately.
   news(day, n) {

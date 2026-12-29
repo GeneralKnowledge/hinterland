@@ -30,6 +30,7 @@ import { Guild } from './guild.js';
 import { Barber } from './barber.js';
 
 export const BEGIN = 0.86,
+  RECKON = 0.93, // of the street's day: what the day has brought is counted, thieves are thought about, and those who leave go
   DAWN = 0.14,
   SHUT = 0.8, // when the shutters go up
   BELL = 0.875, // when the evening bell rings and the watch goes out
@@ -497,7 +498,7 @@ export class Street {
     for (const h of this.houses) this.#rest(h);
     this.#evening();
     if (set.haul) this.#at(0.168, 'hauls');
-    this.#at(0.93, 'reckon');
+    this.#at(RECKON, 'reckon');
     s.todo.sort((a, b) => a[0] - b[0]);
   }
   get baker() {

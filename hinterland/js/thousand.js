@@ -30,6 +30,28 @@ export const jobOf = i =>
             : i < 640
               ? 'child'
               : 'townsman';
+// Behind which of the doors each of the thousand lives. It follows from the doors alone, so that it is the same whether the city was ever drawn or not. Everybody has
+// three they would like, and takes the one with the fewest in it: when a house comes or goes only a few move.
+export function beds(doors, look) {
+  const many = new Uint16Array(doors.length),
+    l = [];
+  for (let i = 0; i < PEOPLE && doors.length; i++) {
+    const best = [-1, -1, -1],
+      v = [-1, -1, -1];
+    for (let k = 0; k < doors.length; k++) {
+      const u = hash(i + look, doors[k].i, 947);
+      if (u <= v[2]) continue;
+      const at = u > v[0] ? 0 : u > v[1] ? 1 : 2;
+      best.splice(at, 0, k);
+      v.splice(at, 0, u);
+      best.length = v.length = 3;
+    }
+    const k = best.reduce((a, b) => (b >= 0 && many[b] < many[a] ? b : a));
+    many[k]++;
+    l.push(doors[k]);
+  }
+  return l;
+}
 export class Thousand {
   constructor({ name, trade, door, called, look = 0 }) {
     Object.assign(this, { name, tradeOf: trade, door, called, look });

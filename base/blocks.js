@@ -202,6 +202,19 @@ export class Mason {
     this.#thin(c, from);
     return this;
   }
+  // One face alone, for what has no thickness: a stroke of ink. Four corners, against the clock for whoever looks at it.
+  flat(c, { mat = PALE, seed = 0.5 } = {}) {
+    if (this.bent) c = c.map(this.bent);
+    const n = normal(...c);
+    if (!n) return this;
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      this.p.push(...c[i]);
+      this.n.push(...n);
+      this.f.push(0, 0, 9, 9);
+      this.m.push(mat, 0, seed, 0);
+    }
+    return this;
+  }
   // Notes what is less than 16 cm across.
   #thin(c, from) {
     const d = (i, j) => Math.max(Math.hypot(c[i][0] - c[j][0], c[i][1] - c[j][1], c[i][2] - c[j][2])),

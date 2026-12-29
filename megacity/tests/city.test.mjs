@@ -10,6 +10,7 @@ const { default: WORLD } = await import('../worlds/2.js'),
   { rites, carried } = await import('../js/rites.js'),
   { within } = await import('../js/edge.js'),
   { Near, ringed, strip, sides, apart, inside } = await import('../../hinterland/js/fabric.js'),
+  { USES } = await import('../../hinterland/js/infill.js'),
   { works } = await import('../js/works.js'),
   past = new Past(WORLD);
 
@@ -158,7 +159,9 @@ test('behind the old walls it is packed, nothing stands in anything else, and ev
       doors++;
       if (![...ways.at(x, z, 1)].some(o => inside(o, x, z, -0.3)) || [...near.at(x, z, 1)].some(o => o.h !== h && inside(o, x, z))) lost++; // prettier-ignore
     }
-    assert.ok(lost < doors / 40, `${y}: ${lost} of ${doors} doors with no way to them`);
+    assert.ok(lost < doors / 300, `${y}: ${lost} of ${doors} doors with no way to them`);
+    const uses = new Set(l.filter(h => h.work).map(h => USES[h.use - 1]));
+    assert.ok(l.every(h => !h.work || h.use) && uses.size > 9, `${y}: only ${[...uses]} in the gaps`);
     assert.ok(lap < 4, `${y}: ${lap} houses stand in each other`);
   }
   // the first walls, a century on: more house than anything else

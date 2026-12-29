@@ -25,3 +25,49 @@ export function bounds(o, what, off = 0.45) {
     return { i, nx, nz, long: hypot(q[0] - p[0], q[1] - p[1]), x, z, on: what(x + nx * off, z + nz * off) };
   });
 }
+
+// What somebody does in such a place. size: square metres; long: of the side on a way, 0 if there is none; way; dear 0..1; wall: whether it is under the city
+// wall; u: chance, 0..1. The commonest things are those of which a town can never have enough: room to work, and room to keep something.
+export const USES = [
+  'store',
+  'shop',
+  'stable',
+  'cook',
+  'cooper',
+  'weaver',
+  'dyer',
+  'smith',
+  'wood',
+  'privy',
+  'coop',
+  'room',
+  'larder',
+  'loft',
+  'bath',
+];
+export function useOf({ size, long, way, dear, wall, u }) {
+  const l = long
+    ? [
+        ['store', 2.4],
+        ['shop', way === 'alley' ? 0.4 : 1 + 4 * dear],
+        ['stable', size > 14 ? (wall ? 3 : 1.4) : 0],
+        ['cook', way === 'alley' ? 0.4 : 1.2],
+        ['cooper', size > 10 ? 1.1 : 0],
+        ['weaver', 1.6],
+        ['dyer', size > 9 ? 0.8 : 0],
+        ['smith', wall ? 1.5 : 0.4],
+        ['wood', 1.3 - dear],
+        ['privy', size < 7 ? 2.5 : 0],
+        ['coop', size < 9 ? 1.2 - dear : 0],
+        ['bath', size > 22 ? 0.5 : 0],
+      ]
+    : [
+        ['room', 2 + size / 9],
+        ['larder', 1.6],
+        ['loft', 1],
+        ['store', 1],
+      ];
+  let s = u * l.reduce((t, [, k]) => t + Math.max(0, k), 0);
+  for (const [i, k] of l) if ((s -= Math.max(0, k)) < 0) return USES.indexOf(i);
+  return 0;
+}

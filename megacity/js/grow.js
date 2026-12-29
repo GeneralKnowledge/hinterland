@@ -1240,10 +1240,10 @@ export class Growth {
     const share = p.heard / max(1, t.homes),
       of = this.union !== null ? this.name : t.name;
     // whoever is hated is afraid, and has people who take a wish for an order
-    if (year - p.since > 3 && h(4) < (t.loved ? 0.12 : 0.9) * share * max(0, 0.75 - (t.now?.just ?? 0.5))) {
+    if (year - p.since > 3 && h(4) < (t.loved ? 0.12 : 1.4) * share * max(0, 0.75 - (t.now?.just ?? 0.5))) {
       const hall = this.place('guildhall', t.i),
         m = this.places.find(q => q.died === null && q.kind === 'market' && q.town === t.i && q.first) ?? this.place('market', t.i); // prettier-ignore
-      if (!m) return;
+      if (!m || !hall) return; // those who would wish it sit in a hall of their own, or are not yet strong enough to dare
       const many = round(p.heard * 3);
       this.tell('martyr', [m.x, m.z], `${p.name} is found dead at the foot of the wall. Everybody knows who wished it. ${many} people come to the market in undyed cloth, and build a pyre there`, { town: t.i, who: p.name, she: p.she, many, market: m.id, hall: hall?.id ?? null }); // prettier-ignore
       if (hall) {
@@ -1694,8 +1694,14 @@ export class Growth {
         // somebody else's home on top of it, and a stair up the front
         const F = this.front(h.out, p.fx, p.fz);
         if (F?.long > 5.4) {
-          const up = 1 + (r() < 0.5);
-          this.#change(h, { up, floors: 1, top: 0, jetty: 0, mat: 'stone', roof: 'flat', faced: 0, door: cut(up === 1 ? 1 - 0.85 / F.long : 0.85 / F.long) }); // prettier-ignore
+          const up = 1 + (r() < 0.5),
+            door = cut(up === 1 ? 1 - 0.85 / F.long : 0.85 / F.long);
+          // only where one can get to the foot of that stair
+          if (!this.#doorway({ ...h, up, door })) {
+            this.#doorway(h);
+            continue;
+          }
+          this.#change(h, { up, floors: 1, top: 0, jetty: 0, mat: 'stone', roof: 'flat', faced: 0, door }); // prettier-ignore
           continue;
         }
       }

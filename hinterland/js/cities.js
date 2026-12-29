@@ -3,7 +3,7 @@
 // cities.meridian.place('armoury'). Everything is in metres from the middle of a city, x to the east and z to the south.
 import { lerp, smooth } from 'base/random.js';
 import { TownPlan, along, beside, long } from 'base/townplan.js';
-import { TownFill, HALF } from 'base/townfill.js';
+import { TownFill, halfOf } from 'base/townfill.js';
 import { takeIn } from 'base/district.js';
 import { linesOf, standing } from './wall.js';
 
@@ -125,7 +125,7 @@ export class Site {
             const L = long(w.pts);
             return Array.from({ length: Math.ceil(L) }, (_, i) => this.to(p, ...along(w.pts, i)))
               .filter(([u, v]) => v > -p.deep / 2 - 1 && v < p.deep / 2 - 7 && e * u > p.wide / 4)
-              .map(([u]) => p.wide / 2 + HALF[w.kind] + 0.4 - e * u);
+              .map(([u]) => p.wide / 2 + halfOf(w) + 0.4 - e * u);
           })),
         ); // prettier-ignore
       for (let j = max(0, floor((p.z - R) / STEP + half)); j <= min(n - 1, (p.z + R) / STEP + half); j++)
@@ -202,7 +202,7 @@ export class Site {
           const a = along(w.pts, max(0, from - 0.5)),
             b = along(w.pts, s);
           if (s - from > 1.5 && (l.every(q => hypot(q.a[0] - a[0], q.a[1] - a[1]) > 3 || hypot(q.b[0] - b[0], q.b[1] - b[1]) > 3)))
-            l.push({ a: [a[0], a[1]], b: [b[0], b[1]], top: max(this.y(...a), this.y(...b)) + 0.3, half: HALF[w.kind], kind: w.kind }); // prettier-ignore
+            l.push({ a: [a[0], a[1]], b: [b[0], b[1]], top: max(this.y(...a), this.y(...b)) + 0.3, half: halfOf(w), kind: w.kind }); // prettier-ignore
           from = null;
         }
       }
@@ -264,7 +264,7 @@ export class Site {
         l.push(
           i && plans[i] === plans[i - 1]
             ? l[i - 1]
-            : new TownFill(plans[i], { from: l[i - 1], walls: standing(this, plans[i]) }),
+            : (tread(plans[i]), new TownFill(plans[i], { yards: false, from: l[i - 1], walls: standing(this, plans[i]) })), // prettier-ignore
         );
       for (const f of l) f.every = f.gaps;
       const f = (this.filled = l.at(-1)),
@@ -326,7 +326,7 @@ export class Site {
         z,
         yaw: house ? Math.atan2(house.nx, house.nz) : Math.atan2(dx * on, dz * on),
         way,
-        half: HALF.road,
+        half: halfOf(way),
         at: far,
       };
     });
@@ -370,12 +370,13 @@ export function found(at, land, roads) {
 // ------------------------------------------------------------------ the ways
 // Every way of a city as one net. way(a, b): the shortest way on foot from one place to another, as points.
 export class Net {
-  constructor(site) {
+  // bare: before anybody has built a wall or a house
+  constructor(site, bare = false) {
     const { plan, fill } = site,
-      old = linesOf(site).slice(0, -1);
+      old = bare ? [] : linesOf(site).slice(0, -1);
     const lines = [
-        ...plan.ways.map(w => ({ ...w, half: HALF[w.kind] })),
-        ...fill.alleys.map(w => ({ ...w, half: HALF.alley })),
+        ...plan.ways.map(w => ({ ...w, half: halfOf(w) })),
+        ...fill.alleys.map(w => ({ ...w, half: halfOf(w) })),
       ],
       knots = (this.knots = []),
       by = new Map(),
@@ -580,6 +581,40 @@ export class Net {
       return [p.x - (dz / d) * w, p.z + (dx / d) * w];
     });
   }
+}
+// How wide the ways of a plan came to be. Nobody leaves more of a street open than those need who go there: the houses creep forward until people get stuck, and
+// where many pass they are made to stay back. Everybody goes from where they live to the market and the church, and out through the nearest gate.
+const NARROW = { road: [1.9, 2.7], street: [1.05, 1.85], lane: [0.8, 1.2] };
+function tread(plan) {
+  if (plan.ways.every(w => w.half)) return;
+  const net = new Net({ plan, fill: { alleys: [] } }, true),
+    many = new Map(),
+    key = (x, z) => round(x * 10) * 1e5 + round(z * 10),
+    to = [
+      ...plan.places.filter(p => ['market', 'church', 'tavern', 'granary'].includes(p.kind)),
+      ...plan.gates,
+    ];
+  net.knots.forEach((k, i) => {
+    if (i % 6 || !net.main.has(i) || !plan.inside(k.x, k.z)) return;
+    const near = plan.gates.reduce((a, b) => (hypot(a.x - k.x, a.z - k.z) < hypot(b.x - k.x, b.z - k.z) ? a : b)); // prettier-ignore
+    for (const t of to)
+      if (t === near || !plan.gates.includes(t))
+        for (const [x, z] of net.way([k.x, k.z], [t.x, t.z])) many.set(key(x, z), (many.get(key(x, z)) ?? 0) + 1); // prettier-ignore
+  });
+  const load = plan.ways.map(w => {
+      const n = max(1, round(long(w.pts) / 4)),
+        l = Array.from({ length: n + 1 }, (_, i) => {
+          const [x, z] = along(w.pts, (i / n) * long(w.pts)),
+            k = net.knots[net.near(x, z)];
+          return (k && many.get(key(k.x, k.z))) ?? 0;
+        }).sort((a, b) => a - b);
+      return l[floor(l.length * 0.6)];
+    }),
+    most = max(...load) || 1;
+  plan.ways.forEach((w, i) => {
+    const [a, b] = NARROW[w.kind] ?? NARROW.lane;
+    w.half ??= lerp(a, b, Math.sqrt(load[i] / most));
+  });
 }
 // Whether two rectangles { x, z, yaw, wide, deep } come closer to each other than that.
 function laps(a, b, by = 0) {

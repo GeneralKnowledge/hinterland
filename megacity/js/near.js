@@ -176,6 +176,7 @@ export class NearBy {
         low = min(...h.out.map(p => past.y(...p)));
       const o = {
         ...h,
+        kind: h.work ? 'work' : h.kind,
         family: h.faced && ageAt(past.folk[h.town], h.faced),
         stage: 2,
         down: max(0, y - low),
@@ -201,7 +202,12 @@ export class NearBy {
         soil.foot(h.out, 0, { wide: 0.5, full: 0.7, moss: 0.75 });
         for (let i = from; i < soil.p.length; i += 3)
           soil.p[i + 1] = past.y(soil.p[i], soil.p[i + 2]) + 0.065;
-        if (h.kind === 'house' && !h.hut && hash(h.id, 1, 4401) < ({ street: 0.2, lane: 0.08 }[h.way] ?? 0)) {
+        if (
+          h.kind === 'house' &&
+          !h.work &&
+          !h.hut &&
+          hash(h.id, 1, 4401) < ({ street: 0.2, lane: 0.08 }[h.way] ?? 0)
+        ) {
           const b = new Mason(h.look),
             e = 0.6 * (hash(h.id, 2, 4401) - 0.5);
           sign(b, SIGNS[floor(hash(h.id, 3, 4401) * SIGNS.length)], 2.7, h.id);

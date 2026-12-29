@@ -9,7 +9,7 @@ import { hash } from 'base/random.js';
 import { Soil, soilMesh } from 'base/soil.js';
 import { ageAt } from 'base/ages.js';
 import { Fabric, AGE, inside } from './fabric.js';
-import { raise, ground, aloft, stair, tall } from './raise.js';
+import { raise, ground, aloft, stair, tall, storey } from './raise.js';
 import { fill } from './gaps.js';
 
 const { max, min, floor, hypot, cos, sin } = Math,
@@ -114,6 +114,28 @@ export class Quarter {
       { site } = this,
       l = [];
     for (const d of f.doors()) {
+      if (!d.up) {
+        const a = d.via?.[0] ?? [d.x, d.z],
+          k = site.net.knots[site.net.near(...a)],
+          h = this.records.get(d.i - 1000) ?? f.s.houses.find(h => h.id === d.i - 1000),
+          first = k && f.about(h, [k.x, k.z]);
+        if (first) d.via = [first, ...(d.via ?? [])];
+      }
+      if (d.flight) {
+        // over somebody's shop, and up along its front
+        const t = d.flight,
+          h = this.records.get(d.i - 1000) ?? f.s.houses.find(h => h.id === d.i - 1000),
+          foot = site.y(t.x, t.z),
+          top = this.level(h) + storey(h),
+          up = (x, z, y) => [x, z, max(0, y - site.floor(x, z))],
+          before = [t.x - sin(t.yaw) * 0.3 + h.fx * 0.75, t.z - cos(t.yaw) * 0.3 + h.fz * 0.75],
+          steps = Array.from({ length: 5 }, (_, i) => {
+            const u = i / 4;
+            return up(t.x + (t.head[0] - t.x) * u, t.z + (t.head[1] - t.z) * u, foot + (top - foot) * u);
+          });
+        l.push({ ...d, x: t.head[0], z: t.head[1], h: steps.at(-1)[2], by: undefined, via: [...(d.via ?? []), before, ...steps], aloft: true }); // prettier-ignore
+        continue;
+      }
       if (!d.up) {
         l.push(d);
         continue;
@@ -223,7 +245,13 @@ export class Quarter {
       raise(
         b,
         s,
-        { ...h, family: h.faced && ageAt(f.folk, h.faced), stage: f.stage(h), down: max(0, y - low) },
+        {
+          ...h,
+          dyes: kind.dyes,
+          family: h.faced && ageAt(f.folk, h.faced),
+          stage: f.stage(h),
+          down: max(0, y - low),
+        },
         air,
         (u, v, w, size) =>
           this.high.set(1000 + h.id, {
@@ -234,6 +262,10 @@ export class Quarter {
             size: { ...size, whose: h.look, means: h.means },
           }),
       );
+      if (h.kind === 'loft' && h.state === 'stands' && f.stage(h) === 2) {
+        const t = f.flight(h);
+        stair(b, s, h, t, site.y(t.x, t.z) - y, storey(h));
+      }
       if (t && f.stage(h) === 2) {
         const top = aloft(h, t),
           b2 = new Mason(h.look),

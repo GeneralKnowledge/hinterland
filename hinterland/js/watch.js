@@ -492,6 +492,7 @@ export class Watch {
     const { g } = this,
       { stage, one } = g;
     one.mesh.visible = stage.bodySeen = false;
+    for (const m of [g.fight.mesh, g.fight.board, g.fight.pack]) m.visible = false; // what they carry, too
     stage.U.uMan.value.w = 0;
     g.draw(full);
   }

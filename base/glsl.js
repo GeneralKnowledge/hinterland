@@ -172,6 +172,9 @@ vec3 film(vec3 c){
   return c+(hash12(gl_FragCoord.xy+fract(uTime)*61.)-.5)/200.;
 }
 `;
+// Where two pieces of a building share a plane, as a beam let into a wall does, the graphics card can't tell which is in front, and they flicker.
+// So each is drawn a hair nearer to the eye by its rank (0..1): some 3 mm at ten metres, never more than 15 cm. The same for a whole piece.
+export const RANK = `float d1=max(gl_Position.w,.1);gl_Position.z-=rank*min(1.2e-5,.066/(d1*d1))*d1;`;
 export const heat = `gl_Position.x+=gl_Position.w*uHeat*.0011*smoothstep(250.,1800.,-mv.z)*sin(gl_Position.y/gl_Position.w*260.+uTime*5.)*smoothstep(.12,.0,abs(gl_Position.y/gl_Position.w-uHorizon));`;
 
 export const sandV = /* glsl */ `
@@ -315,6 +318,7 @@ void main(){
   vec4 wp=modelMatrix*vec4(lp,1.);vP=wp.xyz;vN=mat3(modelMatrix)*ln;vF=aFace;vM=aMat;
   vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
   ${heat}
+  float rank=fract(aMat.z*7.31+aMat.x*.37);${RANK}
 }`;
 
 export const builtF = /* glsl */ `

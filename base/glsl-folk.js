@@ -1,6 +1,6 @@
 // What people make and wear, and the people themselves when there are many of them.
 import { SNOW } from './snow.js';
-import { COMMON, FRAG, SIGNS } from './glsl.js';
+import { COMMON, FRAG, SIGNS, RANK } from './glsl.js';
 import { BENT } from './rig.js';
 
 // An open hand, the fingers up: below 0 inside it. p: about -1 to 1.
@@ -58,6 +58,10 @@ void main(){
   #endif
   #endif
   vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
+  #ifndef COATS
+  // stone and mud, then straw, wood, cloth, windows and iron
+  float rank=aMat.x>9.5?.75:aMat.x>8.5?.12:aMat.x>7.5?.0:aMat.x>6.5?.9:aMat.x>5.5?.45:aMat.x>4.5?.82:aMat.x>3.5?.6:aMat.x>2.5?.38:aMat.x>1.5?.6:aMat.x>.5?.24:.12;rank+=.1*fract(aMat.z*7.31);${RANK}
+  #endif
 }`;
 // Coloured glass at uv of a window: its colour, and in w how much of it is not lead. w: how much of the window one dot covers.
 export const GLASS = /* glsl */ `
@@ -280,9 +284,14 @@ void main(){
   #endif
   #ifndef COATS
   #ifndef WITHIN
-  if(uSnow.w>0.){float s=snowOn(vP.xz,vP.y+uCam.y,g.y)*(1.-in1);alb=mix(alb,WHITE,s);bump*=1.-.8*s;} // what falls on roofs, walls and stones
+  if(uSnow.w>0.){ // what falls on roofs, walls and stones, and what the wind heaps against their feet, higher in one place than in the next
+    float s=snowOn(vP.xz,vP.y+uCam.y,g.y)*(1.-in1),up=vP.y+uCam.y;vec2 sl;if(s>0.){alb=mix(alb,snowSkin(vP.xz+vP.y,d,sl)*1.35,s);bump=mix(bump,sl*.5,s);soft=mix(soft,0.,s);}
+    if(d<150.&&abs(g.y)<.5&&in1<=0.){float h=up-groundAt(vP.xz,int(lodAt(vP.xz)));if(h<.7){vec2 w=uCamMod+vP.xz;
+      float hi=.13+.26*smoothstep(.25,.75,texture2D(tN,w/16.).x)+.05*(texture2D(tN,w/4.).y-.5)+.025*(n3.x-.5);hi*=smoothstep(.12,.7,vF.z);float k=snowOn(vP.xz,up,1.)*smoothstep(.03,-.02,h-hi)*step(.03,hi);
+      if(k>0.){alb=mix(alb,snowSkin(vP.xz+vP.y*vec2(.7,.5),d,sl)*mix(vec3(.86,.82,.77),vec3(.78,.74,.69),sat(h/hi)),k);bump=mix(bump,sl,k);n=normalize(mix(n,vec3(g.x*.55,1.,g.z*.55),k));foot*=1.-k;}}}}
   #endif
   #endif
+  if(g.y<-.5&&in1<=0.&&id<9.5&&abs(id-5.)>.5)alb*=mix(1.,.55,smoothstep(-.5,-.9,g.y)); // the underside of what juts out: only light from the ground gets there
   if(in1>0.)alb*=1.-(id<2.5||id>8.5&&id<9.5||id>2.5&&id<3.5?.42:.0)*smoke;
   n=normalize(n+t*bump.x+b*bump.y);vec3 c=lit(alb,n,g,vP,soft)*(1.-.35*foot*step(id,4.));
   #ifndef COATS

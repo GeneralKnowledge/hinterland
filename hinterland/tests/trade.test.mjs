@@ -39,7 +39,7 @@ test('six years in three worlds, and every number is still one', () => {
   for (const seed of [1, 2, 3]) {
     const t = begun(seed, 6 * YEAR);
     assert.equal(wrong(t.s), null);
-    assert.ok(JSON.stringify(t.s).length < 130e3); // needs.js has 25 of it, the taverns and their guests 10, the inns 13, bands.js 7
+    assert.ok(JSON.stringify(t.s).length < 142e3); // needs.js has 25 of it, the taverns and their guests 10, the four inns 26, bands.js 7
     for (const S of Object.values(t.s.sides))
       assert.ok(S.men >= 0 && S.men <= 220 && S.arms >= 0, `${S.men} men, ${S.arms} arms`);
     for (const N of Object.values(t.s.nodes)) for (const k in N.stock) assert.ok(N.stock[k] > -0.001, k);

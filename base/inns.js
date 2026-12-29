@@ -1,5 +1,5 @@
 // Inns beside the road, far from any town, living off the place where roads meet: rules only, nothing here is drawn. Every crossing the setting names
-// (set.crossings: [{ id, at: a point of the net, x, z, name, first }]) counts who comes by. Where that is enough for long enough somebody opens a house;
+// (set.crossings: [{ id, at: a point of the net, x, z, name, old: for how many years one has stood there, if any }]) counts who comes by. Where that is enough for long enough somebody opens a house;
 // what it earns comes from those who really stop, and most of its grain is bought off the carts that pass, so when trade moves away it has neither guests nor
 // beer. Then first the help is let go, then the roof is let go, and in the end the shutters stay closed. Her guards stay until the last day.
 // The evenings, the dice and the talk are tavern.js's: an inn is a house of work of its own to it, with `store.tavern`.
@@ -20,7 +20,7 @@ export const BEDS = {
 };
 export const GUARDS = 3;
 const ENOUGH = 0.6, // so many a day can keep a house going
-  APART = 1500, // nobody opens one within sight of another's smoke
+  APART = 700, // nobody opens one within sight of another's smoke
   STEPS = 96,
   LATE = 0.5, // whoever comes by after that stays the night
   WHY = ['fine', 'cart', 'river', 'winter', 'army', 'born'],
@@ -109,7 +109,7 @@ export class Inn {
     // and what she buys off the cart, for less than it would fetch in town, but at once
     const has = p.load.food ?? 0,
       want = Math.max(0, Math.min(1.8, 4.5 - S.grain)) + Math.max(0, Math.min(0.9, 2 - S.food)),
-      n = Math.min(want, has * 0.2, S.coin / 0.8);
+      n = Math.min(want, has * 0.12, S.coin / 0.8); // the cities want some of it too
     // Or somebody has brought along what she asked for the last time, and that is dearer.
     if (n < 0.1) {
       if (S.grain < 0.8 && S.coin > 25) {
@@ -205,9 +205,9 @@ export class Inns {
     const all = (trade.s.inns ??= {});
     this.all = new Map();
     for (const c of trade.set.crossings) {
-      const w = (all[c.id] ??= { seen: c.first ? 1.6 : 0, today: 0, since: null, shut: null });
+      const w = (all[c.id] ??= { seen: c.old ? 1.6 : 0, today: 0, since: null, shut: null });
       this.all.set(c.at, { at: c, w, inn: null });
-      if (c.first && w.since === null) this.#begin(this.all.get(c.at), 4 * YEAR);
+      if (c.old && w.since === null) this.#begin(this.all.get(c.at), c.old * YEAR);
       else if (w.since !== null) this.all.get(c.at).inn = new Inn(trade, c, w);
     }
   }

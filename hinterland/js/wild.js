@@ -458,7 +458,7 @@ export class Wild {
         const big = Math.round(this.big(b) * 4) / 4,
           sign = b.ways.sign ?? null,
           drums = b.ways.drums > 0.3;
-        const camp = { id: 'wild' + b.id, kind: 'wild', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, sign, big, drums, style: b.style, shore: b.shore, many: b.men.length, sig: [b.style, sign, big, drums, dens(b.men.length).length, Math.round(b.x)].join('.') }; // prettier-ignore
+        const camp = { id: 'wild' + b.id, kind: 'wild', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, sign, big, drums, style: b.style, shore: b.shore, many: b.men.length, sig: [b.style?.about ?? b.style, sign, big, drums, dens(b.men.length).length, Math.round(b.x)].join('.') }; // prettier-ignore
         if (b.film) return [camp];
         const y = yardAt(this.plan(b, day), b, part(day));
         return [camp, { id: 'yard' + b.id, kind: 'yard', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, ...y, sig: [y.kill, y.beam, y.wood, y.skins, y.racks.map(r => (r === undefined ? '-' : +(r > 0.34))).join(''), Math.round(b.x)].join('.') }]; // prettier-ignore

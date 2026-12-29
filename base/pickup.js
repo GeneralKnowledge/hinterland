@@ -3,6 +3,7 @@
 // Who does it, and when, is for whoever asks (borne.js, and hinterland/js/borne.js). Everything can be dropped at any moment: lets().
 //   new Pickup(l, who, up, { cart, slot })   l: whoever lies there, { x, z, yaw, pose, how: { id, tall, lost } }, the pose as they are drawn now; who: two of
 //                              { id, x, z, yaw, tall }, moved by it; cart: { x, z, yaw } if there is one, and slot -1 or 1, the side of it he is to lie on
+//                              shuns: { x, z } of something large beside him, on whose side no litter can lie
 //     step(dt)                 gives the look of each of the two
 //     body                     { x, y, z, yaw }: where to draw him
 //     write(moves, out, o)     after the crowd is drawn: his pose, for the row at o, where he is not yet lying as he likes
@@ -125,7 +126,7 @@ export const lying = (on, slot = 0, flip = false) =>
     : { x: on.x, y: on.y - SAG, z: on.z, yaw: on.yaw };
 
 export class Pickup {
-  constructor(l, who, up, { cart = null, slot = 1, life = 0.5 } = {}) {
+  constructor(l, who, up, { cart = null, slot = 1, life = 0.5, shuns = null } = {}) {
     Object.assign(this, { l, up, cart, slot, life, leg: 'comes', t: 0 });
     l.y = undefined;
     const at = (part, y) => {
@@ -149,7 +150,8 @@ export class Pickup {
     this.places = this.grips.map((h, i) => stands(l, h, this.who[i].id, this.who[i].tall ?? 1));
     // the litter lies on the side where the one who brings it comes from
     const [o] = this.who,
-      side = Math.sign((o.x - this.mid.x) * cos(this.along) - (o.z - this.mid.z) * sin(this.along)) || 1;
+      of = q => Math.sign((q.x - this.mid.x) * cos(this.along) - (q.z - this.mid.z) * sin(this.along)) || 1,
+      side = shuns && D(shuns, this.mid) < 3.2 ? -of(shuns) : of(o);
     this.side = side;
     this.spot = cart ? null : { x: this.mid.x + side * AWAY * cos(this.along), z: this.mid.z - side * AWAY * sin(this.along), yaw: this.along }; // prettier-ignore
     this.litter = null;

@@ -701,7 +701,7 @@ export class Player {
         if (by) {
           spun(this.kept, -by);
         }
-      } else this.w = 0;
+      } else this.w = p.mixes && (p.rides || p.sprawls) && this.yaw === undefined ? 1 : 0; // who is lying when they come into sight has not just lain down
       this.t = 0;
       this.age = 0;
     }

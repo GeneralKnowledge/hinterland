@@ -77,8 +77,7 @@ export class Borne {
   pace(p, v) {
     if (!p.men.some(lies)) return v;
     const s = this.share(p);
-    if (s.rest.length) return min(v, CARRY) * 0.45; // some of them go the way twice
-    if (s.leans.length) return min(v, CARRY) * 0.6;
+    if (s.rest.length || s.leans.length) return min(v, CARRY) * 0.7; // as fast as somebody hobbles
     return s.carried.length ? min(v, CARRY) : v;
   }
 

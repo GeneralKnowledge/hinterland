@@ -230,6 +230,35 @@ export class Memory {
     const L = this.s.of[id]?.low;
     return L && L.until > day ? L : null;
   }
+  // Somebody goes by another name in the book from now on, because they live somewhere else. What was kept elsewhere is written down here, as far as it weighs.
+  becomes(from, to) {
+    const there = this.elsewhere?.(from);
+    for (const m of (there?.moments ?? [])
+      .sort((a, b) => heavy(b) - heavy(a))
+      .slice(0, 5)
+      .sort((a, b) => a.day - b.day)) {
+      const key = this.s.next++,
+        done = m.by !== undefined,
+        ev = { n: 1, id: 'x' + key, day: m.day, thing: m.thing, by: m.by, did: done ? m.what : m.did, back: done ? m.did : undefined }; // prettier-ignore
+      for (const k of FIELDS) ev[k] = m[k];
+      for (const k in ev) if (ev[k] === undefined || ev[k] === null || ev[k] === 0) delete ev[k];
+      this.s.ev[key] = ev;
+      this.#of(to).m.push(done ? [key, null, 1] : [key]);
+    }
+    const L = this.s.of[from];
+    if (L) {
+      const N = this.#of(to);
+      N.m = [...L.m, ...N.m];
+      N.sp = [...(L.sp ?? []), ...(N.sp ?? [])];
+      N.last = Math.max(L.last ?? 0, N.last ?? 0);
+      delete this.s.of[from];
+      this.known.delete(String(from));
+    }
+    if (this.s.lost?.[from]) {
+      this.s.lost[to] = this.s.lost[from];
+      delete this.s.lost[from];
+    }
+  }
   forget(id) {
     if (this.s.lost) delete this.s.lost[id];
     this.#drop(id);

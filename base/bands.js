@@ -126,8 +126,22 @@ export class Bands {
   #leaves(node, why, day) {
     const N = this.trade.s.nodes[node];
     if (N.folk < 1) return null;
+    const { residents, lives } = this.trade,
+      real = residents.at(node);
+    let who = null;
+    if (real) {
+      // one of those who live there: whoever has least to stay for
+      const l = real.filter(p => p.free);
+      if (!l.length) return null;
+      who = l.reduce((a, p) => (p.bread + p.coin / 8 < a.bread + a.coin / 8 ? p : a));
+    }
+    const m = { ...this.trade.man(1, { n: who?.name ?? this.trade.name('bands') }), from: node, why, since: Math.floor(day) }; // prettier-ignore
+    if (who) {
+      lives.becomes(who.id, m.i);
+      who.gone = 'wild';
+    }
     N.folk -= 1;
-    return { ...this.trade.man(1, { n: this.trade.name('bands') }), from: node, why, since: Math.floor(day) };
+    return m;
   }
   #found(n, why, many, day = this.day) {
     const at = this.#free(n);

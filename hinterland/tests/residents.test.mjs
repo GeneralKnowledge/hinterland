@@ -14,6 +14,7 @@ globalThis.document = { createElement: tag, getElementById: () => null, head: ta
 globalThis.addEventListener ??= () => {};
 await import('hinterland/js/lands.js');
 const { Trade } = await import('base/trade.js'),
+  { Memory } = await import('base/memory.js'),
   { Ledger } = await import('base/ledger.js'),
   { net } = await import('hinterland/js/roads.js'),
   { sites } = await import('hinterland/js/steading.js'),
@@ -22,13 +23,13 @@ const { Trade } = await import('base/trade.js'),
   { Street } = await import('hinterland/js/street/rules.js'),
   { Site } = await import('hinterland/js/cities.js'),
   { along: onto, long } = await import('base/townplan.js'),
-  { residents } = await import('hinterland/js/residents.js');
+  { residents, road } = await import('hinterland/js/residents.js');
 
 const TOWN = 'wood:-1,1:2',
   CITY = 'hartholm',
   START = 260,
   set = net();
-function street(seed) {
+function street(seed, more) {
   const bends = [[40, 10], [75, 22], [104, 14], [140, 40], [150, 82]], // prettier-ignore
     along = Site.prototype.street({ half: 5.4, at: d => onto(bends, -d).slice(0, 2) }, 0, long(bends)),
     homes = Array.from({ length: 27 }, (_, i) => {
@@ -38,7 +39,7 @@ function street(seed) {
       return { i, x, z, yaw: Math.atan2(-dz * side, dx * side), s, side };
     }),
     [gx, gz, ux, uz] = along.at(along.long + 20, 0, true);
-  return new Street({ homes, along, gate: [gx, gz, ux, uz], store: [0, 0, 1], secs: 2100, names: [['Ser', 'Mar', 'Il'], ['ana', 'ek', 'is']], from: ['Birchholt'] }, { seed, day: START, past: 0 }); // prettier-ignore
+  return new Street({ homes, along, gate: [gx, gz, ux, uz], store: [0, 0, 1], secs: 2100, names: [['Ser', 'Mar', 'Il'], ['ana', 'ek', 'is']], from: ['Birchholt'], ...more }, { seed, day: START, past: 0 }); // prettier-ignore
 }
 function world(seed) {
   const trade = new Trade(set, new Ledger({}), seed, null, 200),
@@ -51,7 +52,7 @@ function world(seed) {
       woods: { people: { list: [] } },
       roads: { trade },
       farms: { life },
-      cities: [{ name: CITY, street: { street: street(seed) } }],
+      cities: [{ name: CITY, street: { street: street(seed, { road: road(() => trade, CITY) }) } }],
     };
   g.village = new Village(g, { live: new Map() });
   trade.advance(START);
@@ -139,4 +140,58 @@ test('whoever goes away for good is gone from their house, and nobody small is l
   q.gone = 'caught';
   assert.ok(Object.keys(street.s.people).length < all);
   street.advance(START + 6);
+});
+
+test('whoever leaves one place is the same person in the next, with their coin and with what happened to them', () => {
+  const { F, V, street, trade } = world(4),
+    { residents: R, lives } = trade,
+    p = F.at(TOWN).filter(p => p.free).sort((a, b) => b.coin - a.coin)[0], // prettier-ignore
+    { name } = p;
+  lives.struck({ by: 'you', to: p.id, name, hurt: 0.6, place: 'x' });
+  assert.equal(R.road.length, 0);
+  p.gone = 'afraid';
+  assert.equal(R.road.length, 1);
+  const [m] = R.road;
+  assert.equal(m.folk[0].name, name);
+  assert.equal(V.L.coin(), V.L.rest.coin);
+  assert.ok(
+    lives.own(m.folk[0].mind).some(o => o.by === 'you'),
+    'and has not forgotten the traveller',
+  );
+  assert.equal(R.comes(CITY), null, 'nobody is there on the same day');
+  trade.s.t += 100000;
+  assert.equal(R.comes(TOWN), null, 'nor do they come back to where they left');
+  const q = road(() => trade, CITY).comes(5);
+  assert.equal(q.folk[0].name, name);
+  q.folk[0].settles(77);
+  assert.ok(lives.own(CITY + ':3077').some(o => o.by === 'you'));
+  assert.equal(R.road.length, 0);
+  // and out of the city, a whole family
+  const h = street.houses.find(h => street.grown(h).length === 1 && h.folk.length > 1),
+    n = h.folk.length;
+  street.goes(street.grown(h)[0].id, 'debts');
+  assert.equal(R.road[0].folk.length, n);
+  assert.ok(R.road[0].coin >= 0);
+});
+test('in a few years several people have moved from one place to another, and none is in two', () => {
+  const { g, trade, life } = world(6),
+    { residents: R } = trade,
+    comes = R.comes.bind(R);
+  let left = 0,
+    found = 0;
+  const leaves = R.leaves.bind(R);
+  R.leaves = o => (left++, leaves(o));
+  R.comes = (...a) => {
+    const m = comes(...a);
+    if (m) found++;
+    return m;
+  };
+  g.go(200);
+  assert.ok(left > 2 && found > 1, `${left} left, ${found} found a place`);
+  assert.ok(R.road.length <= 40);
+  const ids = sites.flatMap(o => life.s.at[o.id].homes.flatMap(h => h.folk.map(p => p.id)));
+  assert.equal(new Set(ids).size, ids.length);
+  // a saved world is read again just as it was
+  const s = JSON.parse(JSON.stringify(trade.s.lives));
+  assert.deepEqual(new Memory(s, () => trade.day).marks(R.road[0]?.folk[0].mind ?? 'you'), trade.lives.marks(R.road[0]?.folk[0].mind ?? 'you')); // prettier-ignore
 });

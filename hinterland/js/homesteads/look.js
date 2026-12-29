@@ -5,12 +5,11 @@ import { house, cart, STONE, WOOD, EARTH, STRAW, THATCH, GLOW, BURNT, IRON } fro
 import { pegs, logs } from 'base/works.js';
 import { fence, rick, rough, crooked, boards } from 'base/handmade.js';
 import { YEAR } from 'base/world.js';
-import { household, stacked, bucket, basket, bench, chopping, stick, put, spade, sack } from 'base/goods.js';
+import { bucket, basket, bench, chopping, stick, put, spade, sack } from 'base/goods.js';
 import { sheaves, standing } from 'base/fieldwork.js';
 import { place } from 'base/strips.js';
-import { reuse } from 'base/leftovers.js';
 import { hash } from 'base/random.js';
-import { BEDS, PEN, PILE } from '../steading.js';
+import { BEDS, PEN } from '../steading.js';
 import { WELL } from './spots.js';
 
 export const HEAP = 0.14; // how high a bed is over the ground
@@ -74,9 +73,10 @@ function plough(b, x, y, z, yaw) {
   stick(o, [0, 0.3, -1.1], [0, 0.02, -1.15], 0.035);
 }
 // One homestead. p: its plot; h: the family (life.js), or { you: true, built, wood, beds } for the traveller's; g(x, z): the ground from the threshold up.
-export function homestead(p, h, g) {
+// left(b): what stands round the house, from those who had it before and those who have it now (yards.js).
+export function homestead(p, h, g, left) {
   const b = new Mason(p.seed);
-  rough(b, p.seed, q => draw(q, p, h, g));
+  rough(b, p.seed, q => draw(q, p, h, g, left));
   return b;
 }
 // How a family's things look: older with the years since the house stood, better kept the more they have been able to buy.
@@ -91,7 +91,7 @@ const kept = (p, h) => ({
     ? 0.95
     : Math.min(0.85, 0.2 + 0.17 * (h.has?.length ?? 0) + 0.15 * hash(Math.floor(p.seed * 999), 6, 1641)),
 });
-function draw(b, p, h, g) {
+function draw(b, p, h, g, left) {
   const P = { ...p, x: 0, z: 0, yaw: 0 },
     k = h.built,
     how = kept(p, h);
@@ -122,7 +122,7 @@ function draw(b, p, h, g) {
       );
     }
     b.block(0, 2.15, -p.d / 2 - 0.85, 4.6, 0.14, 1.9, { mat: THATCH, pitch: 0.16, ...soft }); // a roof before the door
-    household(b, 0, g, 0, 0, P, Math.floor(p.seed * 999));
+    left?.(b);
     cart(b, p.w / 2 + 2.6, g(p.w / 2 + 2.6, -1), -1, 0.3, { load: 4 });
     return;
   }
@@ -135,13 +135,7 @@ function draw(b, p, h, g) {
     if (k > 0.45) house(b, P, { ...how, gone: 0.95 - 0.65 * part(k, 0.45, 1) });
   } else {
     house(b, P, how);
-    household(b, 0, g, 0, 0, P, Math.floor(p.seed * 999) + 7);
-    if (hash(Math.floor(p.seed * 999), 5, 1641) < 0.45) reuse(b, 0, g, 0, 0, P, Math.floor(p.seed * 999));
-    stacked(
-      put(b, PILE.x - (p.w - 5) / 2, g(PILE.x, PILE.z), PILE.z, 1.5708),
-      2.2,
-      0.55 + 0.5 * hash(Math.floor(p.seed * 999), 2, 1641),
-    );
+    left?.(b);
   }
   const n = h.few ?? BEDS.length;
   heaps(b, BEDS.slice(0, n), g);

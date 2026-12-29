@@ -10,7 +10,7 @@ import { GEAR } from 'base/crowd.js';
 import { Garden, CROPS, named } from 'base/garden.js';
 import { Leaf } from 'base/leaf.js';
 import { TOUCH } from 'base/stage.js';
-import { bearing } from 'base/world.js';
+import { bearing, YEAR } from 'base/world.js';
 import { standing, turn as harvest } from 'base/fieldwork.js';
 import { hash, smooth } from 'base/random.js';
 import { sites, turn, inside, BEDS, PEN } from './steading.js';
@@ -20,7 +20,9 @@ import { Days } from './homesteads/days.js';
 import { AtHome } from 'base/athome.js';
 import { homestead, commons, bedAt, HEAP } from './homesteads/look.js';
 import { walls, buildings, pasture, kept, has, hung, cell } from './homesteads/farmyard.js';
-import { grown } from './homesteads/bounds.js';
+import { grown, away } from './homesteads/bounds.js';
+import { Yards } from './yards.js';
+import { folk } from './dweller.js';
 import { yards } from './homesteads/yard.js';
 import { Gates } from 'base/bounds.js';
 import { merge } from 'base/climbers.js';
@@ -69,6 +71,7 @@ export class Homesteads extends Part {
       folk: new Map(),
     });
     this.homes = new Homes(stage, { homes: [], sample: g.sample, road });
+    this.left = new Yards();
     this.gates = new Gates(this.homes, { sound: g.sound });
     this.garden = new Garden(stage, g.sample, { reach: TOUCH ? 60 : 85 });
     this.life = new Farms(sites, () => roads.trade);
@@ -196,7 +199,7 @@ export class Homesteads extends Part {
         if (!h) continue;
         const n = h.store ? Object.values(h.store).reduce((a, v) => a + v, 0) : 0,
           sig = [Math.floor(h.built * 9), h.has?.join('') ?? '', n > 12 ? 2 : +(n > 0), !!h.you].join();
-        put(`${o.id}/${p.i}`, p, p.yaw, sig, y => homestead(p, { ...h, day, few: o.estate && !h.you ? 3 : undefined }, (u, v) => g.sample(...turn(p, u, v)) - y), 15); // prettier-ignore
+        put(`${o.id}/${p.i}`, p, p.yaw, sig, y => homestead(p, { ...h, day, few: o.estate && !h.you ? 3 : undefined }, (u, v) => g.sample(...turn(p, u, v)) - y, b => this.#left(o, p, h, day, y, b)), 15); // prettier-ignore
       }
       this.#bounds(o, A, day, put, gates);
     }
@@ -204,9 +207,50 @@ export class Homesteads extends Part {
     for (const id of shown.keys())
       if (!keep.has(id)) {
         homes.drop(id);
+        this.left.drop(id);
         shown.delete(id);
       }
     this.#plants();
+  }
+  // What stands round one house: what the family has there, and what those before them left. h: as the family is, or the traveller.
+  #left(o, p, h, day, y, b) {
+    const { g } = this,
+      id = `${o.id}/${p.i}`,
+      u = n => hash(Math.floor(p.seed * 9973), n, 2111),
+      line = grown(o).crofts[p.i]?.line,
+      S = spots(o).plots[p.i],
+      Y = Object.values(yards(o).crofts[p.i] ?? {}).filter(q => q?.x !== undefined),
+      // where somebody stands to work, and what is built there already
+      kept = [
+        ...['yard', 'quern', 'wash', 'churn', 'pen', 'milk'].map(k => [...S[k].slice(0, 2), 0.6]),
+        [...S.back, 0.6],
+        ...S.into.map(q => [...q, 0.6]),
+        ...['barn', 'shed', 'coop', 'bees', 'dung', 'rick'].filter(k => S[k]).map(k => [...S[k].slice(0, 2), 0.7]), // prettier-ignore
+        ...Y.map(q => [q.x, q.z, q.r + 0.2]),
+      ],
+      clear = ([X, Z], r) => kept.every(q => Math.hypot(X - q[0], Z - q[1]) > q[2] + r),
+      has = h.has ?? [],
+      free = (x, z, r) =>
+        !BEDS.some(q => Math.abs(x - q.x) < q.w / 2 + r + 0.2 && Math.abs(z - q.z) < q.d / 2 + r + 0.2) &&
+        (Math.abs(x - PEN.x) > PEN.w / 2 + r + 0.3 || Math.abs(z - PEN.z) > PEN.d / 2 + r + 0.3) &&
+        !((p.hall || has.includes('cart')) && Math.hypot(x - p.w / 2 - 2.2, z + 2) < r + 2.2) &&
+        !(has.includes('plough') && Math.hypot(x - p.w / 2 - 1.6, z - 1.4) < r + 1.1) &&
+        !(has.includes('loom') && Math.abs(z - 3.6) < r + 0.3 && x < -p.w / 2 + 1.2 + r) &&
+        !(p.hall && z > 3 && z < 7 && Math.abs(x) < p.w / 2 + 1) &&
+        !(z < -p.d / 2 && x > p.w / 2 - 1.8 && z > -p.d / 2 - 1.2) && // baskets, when the store is full
+        clear(turn(p, x, z), r) &&
+        (!line || away(line, ...turn(p, x, z)) > r + 0.4),
+      old = h.since > 0 ? (day - h.since) / YEAR : 14 + 60 * u(1);
+    this.left.drop(id);
+    this.left.house(b, { ...p, x: 0, z: 0, yaw: 0 }, (x, z) => g.sample(...turn(p, x, z)) - y, { id, x: p.x, y, z: p.z, yaw: p.yaw }, {
+      i: p.i,
+      seed: hash(Math.floor(p.seed * 1e6), Math.floor(g.st.seed ?? 1), 2112),
+      age: old,
+      now: h.you ? { trade: 'labourer', means: 0.2, heads: 1, women: 0, years: old } : p.hall ? { trade: 'farmer', means: 0.9, heads: 4, women: 1, years: old } : { trade: 'farmer', means: kindly(p, h), ...folk(h.folk ?? [], q => this.life.age(q)), years: h.since > 0 ? old : old * u(2) }, // prettier-ignore
+      local: ['farmer', 'farmer', 'shepherd', 'labourer', 'carter', 'woodcutter'],
+      free,
+      door: Math.max(-0.5, Math.min(0.5, p.seed - 0.5)) * p.w * 0.35,
+    }); // prettier-ignore
   }
   // The walls and hedges round every garden somebody lives in, round the pastures and the fields, with their gates; and what stands in the yards.
   #bounds(o, A, day, put, gates) {
@@ -429,7 +473,7 @@ export class Homesteads extends Part {
 
   // ------------------------------------------------------------------ what the traveller can do there
   hands(st) {
-    const out = [],
+    const out = this.left.hands(st, this.g.hint),
       { life, g } = this,
       day = life.s.day;
     for (const q of this.people.list) {

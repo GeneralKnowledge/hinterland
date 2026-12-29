@@ -1168,7 +1168,7 @@ export class King {
               ? pick([`${by.name} says that ${name} had a knife. Nobody asks where it is now.`, `“An accident,” says ${by.name}. Somebody asks what kind, and is looked at until they stop asking.`])
               : pick([`“A lesson,” says ${by.name}, to nobody in particular. Nobody in particular answers.`, `${by.name} says that ${name} was standing in the wrong place. ${name} had been told to stand there.`, `“They are very close, those two,” says ${by.name}. It does not help.`])
           : (c.dread ?? 0) > 0.45
-            ? pick(['They look at the ground. It is very clean, and they go on looking at it.', 'Those who can go, go. The guards can’t, and stand very straight.', 'Somebody begins to kneel, and then they all do. Nobody has asked them to.'])
+            ? pick(['They look at the ground. It is very clean, and they go on looking at it.', 'Those who can go, go. The guards can’t, and stand very straight.', 'Somebody begins to kneel, and then they all do. Nobody has asked them to.', 'A door is shut, very softly, and then another one, further off.', 'Somebody is counting under their breath. It is the guards that they are counting.'])
             : dead
               ? pick([`It is quiet enough to hear ${name}’s helmet roll. Every guard here is looking at the next one.`, `Somebody says ${name}’s name, twice. Nobody says yours.`])
               : pick([`${name} has been struck by the one person ${name} may not strike. Nobody moves.`, 'The guards look at each other, to see what one does. None of them knows.']), // prettier-ignore
@@ -1176,21 +1176,25 @@ export class King {
   }
   // Said now, before anything that was waiting to be said.
   #atOnce(line) {
+    if (line === this.said) return; // nobody says it twice running
+    this.said = line;
     this.g.hint(line, 7);
     this.quiet = 8;
   }
   #dared({ plot, failed }) {
-    if (failed)
+    if (failed) {
+      this.s.news = this.s.news?.filter(l => !l.includes(failed.name));
       return this.#atOnce(
         `${failed.name} says “Enough,” and puts a hand on a sword, and looks round for the others. The others are looking at the wall. By evening ${failed.name} is on the road, with one bag.`,
       );
+    }
     if (!plot) return;
     const E = this.C.holder('ear'),
       G = this.C.holder('guard'),
       from = [E, G].find(p => p && p !== plot && this.C.house(p).mood > -0.2);
     this.tell(
       from
-        ? `${from.name}, close to your ear: “${plot.name} has been to see people. One at a time, and after dark. I was asked whether I was happy.”`
+        ? `${from.name}, close to your ear: “${plot.name} has been to see people. One at a time, with the door shut. I was asked whether I was happy.”`
         : `A cloak you know goes round a corner, and then another. ${plot.name} has begun to have friends.`,
     );
   }

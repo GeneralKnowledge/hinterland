@@ -4,7 +4,21 @@
 // lived in it (0: put up last week, 1: as good as it gets), and mends show on it.
 import { hash } from './random.js';
 import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH } from './stuff.js';
-import { put, stick, rag, sack, bucket, basket, billets, stacked, barrel, stool, bench, wheel, rock } from './goods.js';
+import {
+  put,
+  stick,
+  rag,
+  sack,
+  bucket,
+  basket,
+  billets,
+  stacked,
+  barrel,
+  stool,
+  bench,
+  wheel,
+  rock,
+} from './goods.js';
 import { crooked, rough, boards, prop, trinket, TRINKETS } from './handmade.js';
 import { patch } from './patches.js';
 import { trough, hayheap, straw, loaf, jug, bowls, mug, casks } from './furniture.js';
@@ -29,7 +43,8 @@ export function cloth(b, a, b2, c, d, dye, { sag = 0.12, n = 4, seed = 0.5, sewn
     m = 3,
     P = (u, v) => {
       const s = [0, 1, 2].map(i => (a[i] * (1 - u) + b2[i] * u) * (1 - v) + (d[i] * (1 - u) + c[i] * u) * v),
-        low = sag * (4 * u * (1 - u)) * (0.35 + 2.6 * v * (1 - v)) + 0.035 * sin(u * 9 + 6 * seed) * (0.4 + v);
+        low =
+          sag * (4 * u * (1 - u)) * (0.35 + 2.6 * v * (1 - v)) + 0.035 * sin(u * 9 + 6 * seed) * (0.4 + v);
       return [s[0], s[1] - low, s[2]];
     };
   for (let i = 0; i < n; i++)
@@ -42,7 +57,10 @@ export function cloth(b, a, b2, c, d, dye, { sag = 0.12, n = 4, seed = 0.5, sewn
     const u = 0.2 + 0.5 * h(2),
       v = 0.2 + 0.4 * h(3),
       q = [P(u, v), P(u + 0.2, v), P(u + 0.2, v + 0.3), P(u, v + 0.3)];
-    b.hex([...q.map(p => [p[0], p[1] - 0.012, p[2]]), ...q.map(p => [p[0], p[1] + 0.036, p[2]])], rag(pick(DULL, h(4))));
+    b.hex(
+      [...q.map(p => [p[0], p[1] - 0.012, p[2]]), ...q.map(p => [p[0], p[1] + 0.036, p[2]])],
+      rag(pick(DULL, h(4))),
+    );
   }
 }
 // One side of a hut, L long and H high at its left end, H2 at its right, looking to -z. Something large is put up first, then whatever closes the rest.
@@ -86,7 +104,8 @@ function side(b, x, z, yaw, L, H, H2, h, years, k, door) {
     }
   });
   // nailed over what was left open, the longer somebody stays the more of it
-  if (years * 1.2 > h(k + 30)) boards(o, (h(k + 31) - 0.5) * L * 0.4, low * 0.75, -0.1, min(1.1, L * 0.5), 0.34, h(k + 32));
+  if (years * 1.2 > h(k + 30))
+    boards(o, (h(k + 31) - 0.5) * L * 0.4, low * 0.75, -0.1, min(1.1, L * 0.5), 0.34, h(k + 32));
   if (door) {
     const [x0, x1] = hole,
       y = min(low - 0.1, 1.64);
@@ -94,7 +113,8 @@ function side(b, x, z, yaw, L, H, H2, h, years, k, door) {
     stick(o, [x1, -0.25, -0.07], [x1, y + 0.1, -0.07], 0.045);
     stick(o, [x0 - 0.12, y + 0.03, -0.08], [x1 + 0.12, y + 0.05, -0.08], 0.04);
     o.block((x0 + x1) / 2, 0, 0.09, x1 - x0, y, 0.03, { mat: BURNT, ...no }); // dark in there
-    if (years > 0.55 && h(33) < 0.7) patch(o, x0 - 0.12, 0.03, -0.32, x1 - x0, y - 0.08, h(34), { what: 'door', tied: false });
+    if (years > 0.55 && h(33) < 0.7)
+      patch(o, x0 - 0.12, 0.03, -0.32, x1 - x0, y - 0.08, h(34), { what: 'door', tied: false });
     else {
       // a cloth for a door, drawn to one side
       const e = h(35) < 0.5 ? 0.45 : 0.75;
@@ -141,7 +161,15 @@ function lid(b, W, D, f, r, h, years) {
     const u = (h(60 + i) - 0.5) * W,
       z = (h(65 + i) - 0.5) * D;
     if (i === 1) wheel(put(b, u * 0.6, y(z) + high, z, h(70)), 0.4, 1.5);
-    else b.block(u, y(z) + high - 0.03, z, 0.2 + 0.1 * h(75 + i), 0.13, 0.18, { mat: STONE, ...no, course: -1, tx: 0.7, tz: 0.7, yaw: h(70 + i) * 6 });
+    else
+      b.block(u, y(z) + high - 0.03, z, 0.2 + 0.1 * h(75 + i), 0.13, 0.18, {
+        mat: STONE,
+        ...no,
+        course: -1,
+        tx: 0.7,
+        tz: 0.7,
+        yaw: h(70 + i) * 6,
+      });
   }
   return { y, high };
 }
@@ -182,13 +210,15 @@ export function hut(b, { W = 3, D = 2.6, seed = 0.5, years = 0.4 } = {}, g = fla
     cart(b, X, y, 0.1, 0.05 * (h(4) - 0.5), { seed: h(5), load: 0 });
     hooped(b, X, y, 0.1, 0, dye, pick(DULL, h(6)), L);
     b.block(X, y + 0.8, L, 1.25, 0.8, 0.03, rag(dye));
-    for (const e of [-1, 1]) stick(b, [X + e * 0.45, at(X, -1.7) - 0.05, -1.5], [X + e * 0.42, y + 0.62, -0.75], 0.03); // on two sticks, to keep it level
+    for (const e of [-1, 1])
+      stick(b, [X + e * 0.45, at(X, -1.7) - 0.05, -1.5], [X + e * 0.42, y + 0.62, -0.75], 0.03); // on two sticks, to keep it level
     // and a lean-to on the lee side
     const R = X + 0.8,
       to = W / 2;
     if (to - R > 0.8) {
       cloth(b, [R - 0.1, y + 1.42, -D * 0.42], [R - 0.1, y + 1.36, D * 0.42], [to, at(to, D * 0.4) + 0.62, D * 0.46], [to, at(to, -D * 0.4) + 0.7, -D * 0.46], pick(DULL, h(7)), { sag: 0.1, seed: h(8) }); // prettier-ignore
-      for (const z of [-0.44, 0.44]) stick(b, [to, at(to, z * D) - 0.2, z * D], [to, at(to, z * D) + 0.75, z * D], 0.032);
+      for (const z of [-0.44, 0.44])
+        stick(b, [to, at(to, z * D) - 0.2, z * D], [to, at(to, z * D) + 0.75, z * D], 0.032);
       straw(put(b, (R + to) / 2, at((R + to) / 2, 0), 0), to - R, D * 0.6, h(12));
     }
     bump(b, X - 0.7, X + 0.7, y, y + 1.4, -1, 1);
@@ -222,7 +252,11 @@ export function hut(b, { W = 3, D = 2.6, seed = 0.5, years = 0.4 } = {}, g = fla
         // somebody has a hearth in there by now, under half a barrel with no bottom
         const x = (at0 > 0 ? -1 : 1) * W * 0.26,
           z = D * 0.2;
-        q.round([x, y(z) - 0.1, z], [x + 0.04, y(z) + 0.62, z], 0.17, 0.14, { mat: h(14) < 0.5 ? WOOD : DAUB, ...no, caps: 2 });
+        q.round([x, y(z) - 0.1, z], [x + 0.04, y(z) + 0.62, z], 0.17, 0.14, {
+          mat: h(14) < 0.5 ? WOOD : DAUB,
+          ...no,
+          caps: 2,
+        });
         smoke = [x, foot + y(z) + 0.7, z];
       }
     });
@@ -243,7 +277,11 @@ export function hut(b, { W = 3, D = 2.6, seed = 0.5, years = 0.4 } = {}, g = fla
 // What a hut turns into when nobody pulls it down: on the same few square metres, and upwards because there is no room beside. The ground floor is of
 // field stone or clay by now, but on one side the old boards are still there; each floor hangs out a little over the lane and was built by somebody with
 // another idea; the way up is outside. floors: 1 to 3. dry: a land without rain, where roofs are flat and people sleep on them.
-export function narrow(b, { W = 3, D = 2.8, seed = 0.5, floors = 2, years = 0.7, dry = false } = {}, g = flat) {
+export function narrow(
+  b,
+  { W = 3, D = 2.8, seed = 0.5, floors = 2, years = 0.7, dry = false } = {},
+  g = flat,
+) {
   const h = of(seed),
     foot = max(0, ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => g((u * W) / 2, (v * D) / 2))), // prettier-ignore
     o = put(b, 0, foot, 0),
@@ -280,12 +318,24 @@ export function narrow(b, { W = 3, D = 2.8, seed = 0.5, floors = 2, years = 0.7,
         q.block(at, y + 1.8, F + thick / 2, 0.84, t - 1.8, thick, m);
         q.block(at, y, F + thick, 0.84, 1.8, 0.04, { mat: BURNT, ...no });
         stick(q, [a - 0.12, 1.84, F - 0.03], [c + 0.12, 1.86, F - 0.03], 0.075, { ...w, thin: 1 });
-        if (h(40) < 0.7) for (let k = 0; k < 4; k++) q.block(a + 0.1 + k * 0.21, 0.03, F + 0.06, 0.2, 1.76 - 0.03 * h(41 + k), 0.05, { ...w, seed: h(44 + k) }); // prettier-ignore
+        if (h(40) < 0.7)
+          for (let k = 0; k < 4; k++) q.block(a + 0.1 + k * 0.21, 0.03, F + 0.06, 0.2, 1.76 - 0.03 * h(41 + k), 0.05, { ...w, seed: h(44 + k) }); // prettier-ignore
         else q.block(at - 0.12, 0.06, F - 0.02, 0.56, 1.72, 0.025, rag(pick(DULL, h(48))));
         q.block(at, -0.5 - foot, F - 0.25, 1.05, 0.56 + foot, 0.5, { mat: STONE, course: -1 });
         // the side of the first hut, that nobody saw a reason to take away
         const s = h(50) < 0.5 ? -1 : 1;
-        side(q, s * (w0 / 2 + 0.03), z0, s > 0 ? -PI / 2 : PI / 2, d0 * 0.96, t * 0.82, t * 0.82, h, 0.9, 540);
+        side(
+          q,
+          s * (w0 / 2 + 0.03),
+          z0,
+          s > 0 ? -PI / 2 : PI / 2,
+          d0 * 0.96,
+          t * 0.82,
+          t * 0.82,
+          h,
+          0.9,
+          540,
+        );
         for (const [p, r] of [[-w0 / 2, a], [c, w0 / 2]]) if (r - p > 0.2) bump(q, p, r, 0, t, F, F + thick); // prettier-ignore
         bump(q, -w0 / 2, w0 / 2, 0, t, B - thick, B);
         for (const e of [-1, 1]) bump(q, (e * w0) / 2 - 0.1, (e * w0) / 2 + 0.1, 0, t, F, B);
@@ -299,17 +349,23 @@ export function narrow(b, { W = 3, D = 2.8, seed = 0.5, floors = 2, years = 0.7,
       // a window or two, where there was a gap or somebody made one
       const n = i ? 1 + (h(60 + i) < 0.45) : h(63) < 0.5 ? 1 : 0;
       for (let k = 0; k < n; k++) {
-        const x = i ? (k + 0.5 - n / 2) * w0 * 0.46 + 0.2 * (h(64 + i + k) - 0.5) : at > 0 ? -w0 * 0.27 : w0 * 0.27,
+        const x = i
+            ? (k + 0.5 - n / 2) * w0 * 0.46 + 0.2 * (h(64 + i + k) - 0.5)
+            : at > 0
+              ? -w0 * 0.27
+              : w0 * 0.27,
           Y = y + 0.8 + 0.2 * h(67 + i + k),
           [a, c] = [0.4 + 0.2 * h(70 + i + k), 0.5 + 0.2 * h(73 + k)];
         q.block(x, Y, F - 0.012, a, c, 0.03, { mat: BURNT, ...no });
-        for (const v of [Y - 0.05, Y + c]) q.block(x, v, F - 0.03, a + 0.18, 0.06, 0.06, { ...w, seed: h(76 + k) });
+        for (const v of [Y - 0.05, Y + c])
+          q.block(x, v, F - 0.03, a + 0.18, 0.06, 0.06, { ...w, seed: h(76 + k) });
         const s = h(78 + i + k);
         if (s < 0.4) q.block(x + a * 0.8, Y, F - 0.06, a * 0.55, c, 0.03, { ...w, yaw: -0.25, seed: s });
         else if (s < 0.6) boards(q, x, Y + c / 2, F - 0.05, a + 0.2, c * 0.7, s);
         else if (s < 0.75) stick(q, [x, Y - 0.1, F], [x + 0.1, Y + 0.05, F - 1.1], 0.02).block(x + 0.07, Y - 0.62, F - 0.75, 0.03, 0.62, 0.4, rag(pick(DULL, h(81)))); // prettier-ignore
       }
-      if (h(84 + i) < 0.5) boards(q, (h(87 + i) - 0.5) * w0 * 0.5, y + t * 0.55, F - 0.06, 0.8, 0.4, h(90 + i));
+      if (h(84 + i) < 0.5)
+        boards(q, (h(87 + i) - 0.5) * w0 * 0.5, y + t * 0.55, F - 0.06, 0.8, 0.4, h(90 + i));
       y += t;
     });
     // the roof
@@ -322,7 +378,10 @@ export function narrow(b, { W = 3, D = 2.8, seed = 0.5, floors = 2, years = 0.7,
       if (h(95) < 0.6) {
         const p = [[-w0 * 0.42, -d0 * 0.4], [w0 * 0.3, -d0 * 0.4], [w0 * 0.3, d0 * 0.4], [-w0 * 0.42, d0 * 0.4]]; // prettier-ignore
         for (const [x, z] of p) stick(q, [x, y, z0 + z], [x, y + 1.9, z0 + z], 0.03);
-        cloth(q, ...p.map(([x, z], i) => [x, y + 1.75 + 0.1 * h(96 + i), z0 + z]), pick(DULL, h(99)), { sag: 0.2, seed: h(98) });
+        cloth(q, ...p.map(([x, z], i) => [x, y + 1.75 + 0.1 * h(96 + i), z0 + z]), pick(DULL, h(99)), {
+          sag: 0.2,
+          seed: h(98),
+        });
       }
       q.cover([[-X, y, F], [X, y, F], [X, y, B], [-X, y, B], [-X, y + 0.2, F], [X, y + 0.2, F], [X, y + 0.2, B], [-X, y + 0.2, B]]); // prettier-ignore
     } else {
@@ -336,7 +395,11 @@ export function narrow(b, { W = 3, D = 2.8, seed = 0.5, floors = 2, years = 0.7,
         q.hex(c, mat);
         q.cover(c);
         if (h(100 + s) < 0.6) {
-          const p = (u, v) => [s * X + (x - s * X) * u, y - 0.18 + (R + 0.18) * u + t + 0.01, F + (B - F) * v],
+          const p = (u, v) => [
+              s * X + (x - s * X) * u,
+              y - 0.18 + (R + 0.18) * u + t + 0.01,
+              F + (B - F) * v,
+            ],
             u = 0.2 + 0.3 * h(103 + s),
             k = [p(u, 0.3), p(u + 0.35, 0.3), p(u + 0.35, 0.7), p(u, 0.66)];
           q.hex([...k, ...k.map(r => [r[0], r[1] + 0.03, r[2]])], h(105 + s) < 0.5 ? { ...w, course: 0.8 } : rag(pick(DULL, h(106 + s)))); // prettier-ignore
@@ -346,7 +409,13 @@ export function narrow(b, { W = 3, D = 2.8, seed = 0.5, floors = 2, years = 0.7,
       stick(q, [x, y + R + t, F], [x, y + R + t, B], 0.06);
     }
     const [cx, cz] = [(at > 0 ? -1 : 1) * w0 * 0.27, z0 + d0 * 0.22];
-    q.block(cx, y - 0.2, cz, 0.42, 1.6, 0.42, { mat: h(110) < 0.5 ? DAUB : STONE, ...no, course: -1, tx: 0.85, tz: 0.85 });
+    q.block(cx, y - 0.2, cz, 0.42, 1.6, 0.42, {
+      mat: h(110) < 0.5 ? DAUB : STONE,
+      ...no,
+      course: -1,
+      tx: 0.85,
+      tz: 0.85,
+    });
     smoke = [cx, foot + y + 1.45, cz];
     if (floors > 1) {
       // the way up: a stair of planks along the side, to a door that was cut for it
@@ -354,8 +423,10 @@ export function narrow(b, { W = 3, D = 2.8, seed = 0.5, floors = 2, years = 0.7,
         x = s * (W / 2 + 0.34),
         n = 9,
         z = i => D / 2 - 0.1 - (i * (D - 0.5)) / n;
-      for (const e of [-0.24, 0.24]) stick(q, [x + e, -0.1, z(0)], [x + e, tall[0], z(n)], 0.045, { ...w, thin: 1 });
-      for (let i = 1; i <= n; i++) q.block(x, (i * tall[0]) / n - 0.03, z(i), 0.56, 0.04, 0.26, { ...w, seed: h(113 + i) });
+      for (const e of [-0.24, 0.24])
+        stick(q, [x + e, -0.1, z(0)], [x + e, tall[0], z(n)], 0.045, { ...w, thin: 1 });
+      for (let i = 1; i <= n; i++)
+        q.block(x, (i * tall[0]) / n - 0.03, z(i), 0.56, 0.04, 0.26, { ...w, seed: h(113 + i) });
       q.block(x - s * 0.36, tall[0], z(n), 0.03, 1.6, 0.66, { mat: BURNT, ...no });
       stick(q, [x + s * 0.26, 0.8, z(0)], [x + s * 0.26, tall[0] + 0.85, z(n)], 0.026);
     }
@@ -372,10 +443,11 @@ export function narrow(b, { W = 3, D = 2.8, seed = 0.5, floors = 2, years = 0.7,
 export function well(b, { seed = 0.5 } = {}, g = flat) {
   const h = of(seed),
     y = g(0, 0);
-  for (let i = 0; i < 10; i++) for (let k = 0; k < 3; k++) {
-    const a = ((i + 0.5 * (k % 2)) / 10) * 6.283;
-    b.block(0.72 * cos(a), y - 0.2 + k * 0.27, 0.72 * sin(a), 0.46, 0.27, 0.3, { mat: STONE, ...no, course: -1, yaw: -a + PI / 2, seed: h(i * 3 + k), tx: 0.94 }); // prettier-ignore
-  }
+  for (let i = 0; i < 10; i++)
+    for (let k = 0; k < 3; k++) {
+      const a = ((i + 0.5 * (k % 2)) / 10) * 6.283;
+      b.block(0.72 * cos(a), y - 0.2 + k * 0.27, 0.72 * sin(a), 0.46, 0.27, 0.3, { mat: STONE, ...no, course: -1, yaw: -a + PI / 2, seed: h(i * 3 + k), tx: 0.94 }); // prettier-ignore
+    }
   bump(b, -0.85, 0.85, y, y + 0.6, -0.85, 0.85);
   b.block(0, y + 0.06, 0, 1.1, 0.04, 1.1, { mat: BURNT, ...no, tx: 0.7, tz: 0.7 });
   for (const e of [-1, 1]) stick(b, [e * 0.95, y - 0.4, 0], [e * 0.9, y + 1.7, 0.03], 0.06);
@@ -405,7 +477,11 @@ const SELLS = {
       const x = -0.95 + i * 0.27,
         t = 0.5 * (h(i) - 0.5);
       stick(b, [x - 0.2 * t, y + 0.02, -0.32], [x + 0.2 * t, y + 0.03, 0.22], 0.016);
-      b.block(x + 0.2 * t, y + 0.01, 0.24, 0.06 + 0.12 * h(i + 9), 0.03, 0.1, { mat: IRON, ...no, seed: 0.2 + 0.6 * h(i + 20) });
+      b.block(x + 0.2 * t, y + 0.01, 0.24, 0.06 + 0.12 * h(i + 9), 0.03, 0.1, {
+        mat: IRON,
+        ...no,
+        seed: 0.2 + 0.6 * h(i + 20),
+      });
     }
   },
   pots: (b, h, y) => {
@@ -439,14 +515,19 @@ export function booth(b, { W = 2.8, seed = 0.5, sells = 'bread' } = {}, g = flat
       const x = e * L * 0.36,
         q = put(o, x, g(x, 0), 0);
       if (h(12 + e) < 0.4) barrel(q, false);
-      else if (h(12 + e) < 0.6) for (let k = 0; k < 2; k++) q.block(0, k * 0.37, 0, 0.6 - 0.05 * k, 0.37, 0.55, { ...w, seed: h(14 + k) }); // prettier-ignore
-      else for (const z of [-1, 1]) stick(q, [-0.04 * z, -0.05, z * 0.36], [0.04 * z, y - g(x, 0) - 0.04, -z * 0.2], 0.03);
+      else if (h(12 + e) < 0.6)
+        for (let k = 0; k < 2; k++) q.block(0, k * 0.37, 0, 0.6 - 0.05 * k, 0.37, 0.55, { ...w, seed: h(14 + k) }); // prettier-ignore
+      else
+        for (const z of [-1, 1])
+          stick(q, [-0.04 * z, -0.05, z * 0.36], [0.04 * z, y - g(x, 0) - 0.04, -z * 0.2], 0.03);
     }
     bump(o, -L / 2, L / 2, y0, y, -0.42, 0.42);
     // the cloth over it, on four sticks that were never the same length
     const p = [[-W / 2, -0.95], [W / 2, -0.95], [W / 2, 0.95], [-W / 2, 0.95]], // prettier-ignore
       top = p.map(([x, z], i) => y0 + H + (z < 0 ? -0.1 : 0.22) + 0.16 * (h(20 + i) - 0.5));
-    p.forEach(([x, z], i) => stick(o, [x, g(x, z) - 0.3, z], [x + 0.05 * (h(24 + i) - 0.5), top[i] + 0.08, z], 0.032));
+    p.forEach(([x, z], i) =>
+      stick(o, [x, g(x, z) - 0.3, z], [x + 0.05 * (h(24 + i) - 0.5), top[i] + 0.08, z], 0.032),
+    );
     const c = p.map(([x, z], i) => [x, top[i], z]);
     cloth(o, c[0], c[1], c[2], c[3], dye, { sag: 0.18, n: 5, seed: h(28) });
     if (h(29) < 0.5) for (let i = 0; i < 6; i++) o.block(-W / 2 + ((i + 0.5) * W) / 6, top[0] + ((top[1] - top[0]) * (i + 0.5)) / 6 - 0.26, -0.96, W / 6 - 0.03, 0.26, 0.015, rag(i % 2 ? 5 : dye)); // prettier-ignore
@@ -476,8 +557,14 @@ export function alebench(b, { W = 5.6, D = 4.2, seed = 0.5 } = {}, g = flat) {
     o.block(-0.9, y + 0.78, 0.65, 2, 0.06, 0.62, { ...w, seed: h(9) });
     for (const x of [-1.6, -0.2]) barrel(put(o, x, y - 0.05, 0.65), false);
     bump(o, -1.95, 0.15, y, y + 0.8, 0.35, 0.95);
-    for (let i = 0; i < 4; i++) mug(put(o, -1.6 + 0.4 * i, y + 0.84, 0.5 + 0.25 * h(10 + i)), h(14 + i), i === 1);
-    for (const [x, z, a] of [[-1.5, -1.1, 0.2], [1.3, -0.9, -0.3], [0, -1.8, 0.05]]) { // prettier-ignore
+    for (let i = 0; i < 4; i++)
+      mug(put(o, -1.6 + 0.4 * i, y + 0.84, 0.5 + 0.25 * h(10 + i)), h(14 + i), i === 1);
+    for (const [x, z, a] of [
+      [-1.5, -1.1, 0.2],
+      [1.3, -0.9, -0.3],
+      [0, -1.8, 0.05],
+    ]) {
+      // prettier-ignore
       const q = put(o, x, g(x, z), z, a);
       if (h(20 + x) < 0.5) bench(q);
       else q.round([-0.85, 0.2, 0], [0.85, 0.22, 0.03], 0.21, 0.18, { ...w, seed: h(21) });
@@ -500,18 +587,39 @@ export function shelter(b, { W = 10, D = 4.4, seed = 0.5, years = 0.6 } = {}, g 
     back = line(D / 2, R);
   crooked(b, { seed, years: 0.8, means: 0.2, W, D, H: F, top: F + 0.3, much: 0.7 }, o => {
     for (let i = 0; i <= n; i++) {
-      stick(o, [X(i), front(i) - F - 0.35, -D / 2], [X(i) + 0.08 * (h(i) - 0.5), front(i), -D / 2], 0.07 + 0.03 * h(20 + i));
+      stick(
+        o,
+        [X(i), front(i) - F - 0.35, -D / 2],
+        [X(i) + 0.08 * (h(i) - 0.5), front(i), -D / 2],
+        0.07 + 0.03 * h(20 + i),
+      );
       stick(o, [X(i), back(i) - R - 0.35, D / 2], [X(i), back(i), D / 2], 0.07);
       stick(o, [X(i), front(i) + 0.05, -D / 2 - 0.4], [X(i), back(i) + 0.02, D / 2 + 0.3], 0.055);
       bump(o, X(i) - 0.09, X(i) + 0.09, front(i) - F, front(i), -D / 2 - 0.09, -D / 2 + 0.09);
       if (i === n) break;
-      const mat = h(40 + i) < 0.55 ? { mat: THATCH, ...no } : h(40 + i) < 0.8 ? { mat: EARTH, ...no } : { ...w, course: 0.3 },
+      const mat =
+          h(40 + i) < 0.55
+            ? { mat: THATCH, ...no }
+            : h(40 + i) < 0.8
+              ? { mat: EARTH, ...no }
+              : { ...w, course: 0.3 },
         e = [X(i) - 0.04, X(i + 1) + 0.04],
         q = [[e[0], front(i) + 0.07, -D / 2 - 0.45], [e[1], front(i + 1) + 0.07, -D / 2 - 0.45], [e[1], back(i + 1) + 0.04, D / 2 + 0.35], [e[0], back(i) + 0.04, D / 2 + 0.35]], // prettier-ignore
         t = mat.mat === WOOD ? 0.06 : 0.18;
       o.hex([...q, ...q.map(p => [p[0], p[1] + t, p[2]])], mat);
       o.cover([...q, ...q.map(p => [p[0], p[1] + t, p[2]])]);
-      side(put(o, 0, back(i) - R, 0), X(i) + W / n / 2, D / 2, PI, W / n, R, R, q => h(q + i * 31), years, 700);
+      side(
+        put(o, 0, back(i) - R, 0),
+        X(i) + W / n / 2,
+        D / 2,
+        PI,
+        W / n,
+        R,
+        R,
+        q => h(q + i * 31),
+        years,
+        700,
+      );
     }
     const y0 = g(W / 2, 0),
       y1 = g(-W / 2, 0);
@@ -542,7 +650,8 @@ export function hearth(b, { seed = 0.5, lit = false } = {}, g = flat) {
   b.block(0, y - 0.03, 0, 0.7, 0.06, 0.7, { mat: BURNT, ...no, tx: 0.7, tz: 0.7 });
   billets(put(b, 0, y + 0.02, 0), 5, 0.16, 4);
   if (lit) b.block(0, y + 0.04, 0, 0.3, 0.14, 0.3, { mat: GLOW, ...no, tx: 0.4, tz: 0.4 });
-  for (let i = 0; i < 3; i++) stick(b, [cos(i * 2.09) * 0.62, y - 0.05, sin(i * 2.09) * 0.62], [0, y + 1.3, 0], 0.022);
+  for (let i = 0; i < 3; i++)
+    stick(b, [cos(i * 2.09) * 0.62, y - 0.05, sin(i * 2.09) * 0.62], [0, y + 1.3, 0], 0.022);
   b.round([0, y + 0.5, 0], [0, y + 0.76, 0], 0.15, 0.17, { mat: IRON, ...no, caps: 1 });
   stick(b, [0, y + 1.28, 0], [0, y + 0.76, 0], 0.008, { mat: IRON, ...no });
   for (let i = 0; i < 3; i++) {

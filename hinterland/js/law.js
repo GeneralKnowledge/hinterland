@@ -1,6 +1,7 @@
 // The law as whoever is playing meets it. In Birchholt and Ashcote it is lives/law.js, by which everybody there is judged: here is only what one sees of it
 // and can say. In the two cities the same rule (base/law.js) goes by what base/trade.js has been told, and whoever has the seat is the judge.
 // Nowhere is anything known that nobody saw. Kept in the ledger (st.book.law): { cities: { side: { record, known, out, told } }, doors }.
+import { standing } from 'base/homes.js';
 import { Leaf } from 'base/leaf.js';
 import { tries, weight } from 'base/law.js';
 import { now } from 'record/form.js';
@@ -194,7 +195,7 @@ export class Law {
       const s = v.at(id);
       for (const home of v.b.members(s)) {
         const i = v.L.rest.house?.[s]?.[home],
-          m = i === undefined || !v.b.members(home).length ? null : h.plots[i % Math.max(1, h.plots.length)];
+          m = i === undefined || !v.b.members(home).length ? null : h.plots[i % standing(h)];
         if (!m) continue;
         const r = m.d / 2 + 0.9,
           d = Math.hypot(h.x + m.x - Math.sin(m.yaw) * r - st.x, h.z + m.z - Math.cos(m.yaw) * r - st.z);

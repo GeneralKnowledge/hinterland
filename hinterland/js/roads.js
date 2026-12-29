@@ -43,7 +43,7 @@ const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
   ];
 const cap = s => s[0].toUpperCase() + s.slice(1);
 // The two places whose people live in lives/ (village.js), about as many as they are when it begins.
-const VILLAGE = { '-1,1:2': { own: true, folk: 35, plots: 9 }, '-1,1:3': { own: true, folk: 27, plots: 9 } };
+const VILLAGE = { '-1,1:2': { own: true, folk: 35 }, '-1,1:3': { own: true, folk: 27 } };
 // The farms that are one landlord's; all others are families on ground of their own. Where one of these has found no room, a landlord sits by
 // another town, the best there is.
 const ESTATES = [
@@ -89,6 +89,7 @@ function draw() {
         r: 130,
         lone: R.set.places[p.id].room < 14, // two or three old ones who want nothing from anybody
         plots: p.plots, // as many houses as the place has a living for (base/worth.js)
+        out: Math.max(0, (p.homes?.length ?? 0) - p.plots), // and so many who find none can stay at its edge
         folk: Math.round(4.2 * p.plots),
         ...VILLAGE[p.id],
       });
@@ -104,6 +105,9 @@ function draw() {
       x: h.x,
       z: h.z,
       craft: 'wood',
+      plots: h.homes.filter(q => !q.out).length,
+      out: h.homes.filter(q => q.out).length,
+      folk: Math.round(4.2 * h.homes.filter(q => !q.out).length),
       r: 110,
     });
   for (const r of vale.roads) lines.push({ way: r.way });

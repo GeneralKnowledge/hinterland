@@ -9,7 +9,7 @@ import { plate } from './patches.js';
 import { hash } from './random.js';
 import { area, fault, gables } from './plan.js';
 import { lost, LEAKS, WALLS } from './ruin.js';
-import { wall, windows, wood } from './shaped.js';
+import { inner, wall, windows, wood } from './shaped.js';
 
 const { floor, round, hypot, max } = Math,
   no = { solid: false },
@@ -71,6 +71,8 @@ function raise(o, l) {
   }
   const { plan } = o;
   delete plan.shut;
+  const had = plan.inner;
+  delete plan.inner;
   for (const e of o.past) delete e.nail;
   if (q(1) < 0.8) {
     const from = floor(q(2) * plan.pts.length);
@@ -84,6 +86,11 @@ function raise(o, l) {
     }
   }
   if (gables(plan.pts).length && q(4) < 0.5) plan.ends = plan.ends === 'gable' ? 'slope' : 'gable';
+  // the rooms are not where they were, either
+  if (had) {
+    const now = inner(plan, key(o) + 7 * l.n, had.length + 1);
+    if (now.length) plan.inner = now;
+  }
   plan.steep = +(0.82 + 0.42 * q(5)).toFixed(2);
 }
 // The same house with wall i moved in by d: { plan: what changes, rest: the old corners outside of it }, or null where the door, the hearth or a tree is in

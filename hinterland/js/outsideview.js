@@ -18,17 +18,20 @@ import { settling, grown } from './outside.js';
 const { hypot, floor, cos, sin, max, min, round, abs } = Math,
   CHUNK = 30,
   SEEN = TOUCH ? 260 : 360,
-  // How many have come by the first day, and which gates have the most traffic. Until people decide it (docs: Outside the gates), it is a middling year.
+  // Which gates have the most traffic. How many live there and since when is in the city's book (outside() in base/trade.js); until that is read, a middling year.
   NOW = {
-    meridian: { many: 78, years: 7, dry: true, use: [0.9, 0.35, 0.3, 0.75] },
-    hartholm: { many: 96, years: 9, use: [1, 0.55, 0.25, 0] },
-  };
+    meridian: { many: 60, years: 5, dry: true, use: [0.9, 0.35, 0.3, 0.75] },
+    hartholm: { many: 60, years: 5, use: [1, 0.55, 0.25, 0] },
+  },
+  // Beside every two huts stands something else, and what stands by the road for whoever comes with a cart is there when nobody lives there at all.
+  many = o => 12 + 2 * o.huts;
 
 export class Outside {
   // ways(x, z, r): the roads, as outskirts.js has them; free(x, z): whether nobody else has anything there; date(): today
   // changed(x, z, r): what grows there has to be planted again
-  constructor(homes, { ways, free, date, changed }) {
-    Object.assign(this, { homes, ways, free, date, changed, towns: [], work: [], shown: new Map() });
+  // book(id): { folk, huts, since }, who lives there by now
+  constructor(homes, { ways, free, date, changed, book }) {
+    Object.assign(this, { homes, ways, free, date, changed, book, towns: [], work: [], shown: new Map() });
     this.state = structuredClone(NOW);
     cleared.at = (x, z) => this.cleared(x, z);
   }
@@ -69,6 +72,7 @@ export class Outside {
     if (this.seed === seed) return;
     this.clear();
     this.seed = seed;
+    this.asked = null;
   }
   clear() {
     for (const id of this.shown.keys()) this.homes.drop(id);
@@ -187,7 +191,25 @@ export class Outside {
     }
     return false;
   }
+  // Once a day it is looked at how many there are. A few more or fewer are built, or gone, while nobody looks; when it has all been torn down, that is seen.
+  #count(eye) {
+    const day = floor(this.date());
+    if (this.asked === day) return;
+    this.asked = day;
+    for (const c of CITIES) {
+      const o = this.book?.(c.id);
+      if (!o) continue;
+      const was = this.state[c.id],
+        now = { many: many(o), years: o.since === null ? 0 : round((day - o.since) / 9.6) / 10 },
+        more = abs(now.many - was.many);
+      if (more < 5 && abs(now.years - was.years) < 0.5) continue;
+      if (hypot(c.x - eye.x, c.z - eye.z) < SEEN + 420 && now.many > 0.6 * was.many) continue;
+      this.set(c.id, now);
+      this.asked = day;
+    }
+  }
   tend(eye, left, all) {
+    this.#count(eye);
     const want = new Map();
     CITIES.forEach((c, i) => {
       if (hypot(c.x - eye.x, c.z - eye.z) > SEEN + 420) return;

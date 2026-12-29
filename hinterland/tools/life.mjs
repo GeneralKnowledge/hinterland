@@ -289,7 +289,7 @@ async function king() {
     run(420);
     return [
       game.crowd.list.filter(o => o.party && Math.hypot(o.x - game.st.x, o.z - game.st.z) < 25).length,
-      said, f.suite && [f.suite.homeward, f.suite.fight, Math.hypot(f.suite.x - game.st.x, f.suite.z - game.st.z)],
+      said, f.suite && [f.suite.inn, f.suite.camp, f.suite.men.map(m => m.hp), Math.hypot(f.suite.x - game.st.x, f.suite.z - game.st.z)], game.st.T, game.crowd.list.length, game.edge?.wayfarers?.watching,
     ];
   });
   say(out[0] >= 3, `${out[0]} guards go along outside the walls (${JSON.stringify(out)})`);

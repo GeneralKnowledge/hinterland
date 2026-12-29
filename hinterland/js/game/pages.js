@@ -79,15 +79,31 @@ export function pages(g) {
         name: 'Floor',
         of: [
           ['boards', 'boards'],
-          ['earth', 'trodden earth'],
+          ['earth', 'earth'],
         ],
       },
       {
         key: 'hearth',
         name: 'Hearth',
         of: [
-          ['yes', 'yes, and a chimney'],
+          ['yes', 'yes'],
           ['no', 'none'],
+        ],
+      },
+      {
+        key: 'inside',
+        name: 'Inside',
+        of: [
+          ['one', 'one room'],
+          ['several', 'several rooms'],
+        ],
+      },
+      {
+        key: 'make',
+        name: 'Make',
+        of: [
+          ['plain', 'plain'],
+          ['fine', 'fine, with a porch'],
         ],
       },
     ],

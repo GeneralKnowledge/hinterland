@@ -11,13 +11,15 @@ export const BROAD = 0,
   IVY = 4,
   WILLOW = 5,
   TWIGS = 6, // a spray in winter
-  FROND = 7; // of a palm: its foot at the bottom of the picture
+  FROND = 7, // of a palm: its foot at the bottom of the picture
+  LARCH = 8, // soft needles in tufts, which turn and fall as leaves do
+  PICTURES = 9;
 // Red is how light a leaf is, green how yellow, and the last channel its shape.
 function paint(n) {
   const c = document.createElement('canvas');
   c.width = c.height = n;
   const g = c.getContext('2d', { willReadFrequently: true }),
-    all = new Uint8Array(n * n * 4 * 8),
+    all = new Uint8Array(n * n * 4 * PICTURES),
     S = n / 512;
   const col = (l, y) =>
     `rgb(${Math.max(0, Math.min(255, l * 255))},${Math.max(0, Math.min(255, y * 255))},0)`;
@@ -54,7 +56,7 @@ function paint(n) {
     g.lineTo(x1 * S, y1 * S);
     g.stroke();
   };
-  for (let L = 0; L < 8; L++) {
+  for (let L = 0; L < PICTURES; L++) {
     g.clearRect(0, 0, n, n);
     const r = rng(0.13 + L * 0.17),
       R = (a, b) => a + (b - a) * r();
@@ -145,6 +147,24 @@ function paint(n) {
         }
       }
       twig(256, 512, 256, 20, 9);
+    } else if (L === LARCH) {
+      // little tufts all along thin twigs that hang a little
+      for (let k = 0; k < 11; k++) {
+        const y0 = 36 + k * 40;
+        for (const s of [-1, 1]) {
+          const len = (1 - Math.abs(k - 4) / 13) * 210;
+          twig(256, y0, 256 + s * len, y0 + 74, 3);
+          for (let i = 0; i < 13; i++) {
+            const t = (i + 0.6) / 13,
+              x = 256 + s * len * t,
+              y = y0 + 74 * t * t + R(-4, 4),
+              l = R(0.3, 0.9);
+            for (let q = 0; q < 9; q++)
+              leaf(x, y, q * 0.698 + R(-0.3, 0.3), R(15, 25), 3.4, l + R(-0.1, 0.1), R(0.2, 0.7));
+          }
+        }
+      }
+      twig(256, 500, 256, 20, 5);
     } else if (L === TWIGS) {
       const branch = (x, y, a, len, w) => {
         let X = x,
@@ -189,7 +209,7 @@ function paint(n) {
       all[o + i + 3] = a;
     }
   }
-  const t = new THREE.DataArrayTexture(all, n, n, 8);
+  const t = new THREE.DataArrayTexture(all, n, n, PICTURES);
   t.format = THREE.RGBAFormat;
   t.type = THREE.UnsignedByteType;
   t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -311,6 +331,7 @@ export const greenery = ({ snow = 900, detail = 512, litter = false } = {}) => (
     uKindP: { value: new THREE.Vector3() },
     uKindQ: { value: new THREE.Vector3() },
     uFloor: { value: new THREE.Vector4(1, 0, 0, 0) },
+    uRain: { value: new THREE.Vector4(1, 0, 0, 0) },
   }),
 });
 export const TURF = { v: null, f: G.turfF };
@@ -680,6 +701,7 @@ export class Cover {
       ragged = false,
       sheds = false,
       wants = null,
+      sand = false, // whether it also grows on sand, where nothing else does
     },
   ) {
     this.stage = stage;
@@ -705,6 +727,7 @@ export class Cover {
     const m = stage.mat(
       (leaves ? G.coverV : G.bladeV)
         .replace('GROWS', grows)
+        .replace('want*=1.-sat(-a.w*1.6);', sand ? '' : 'want*=1.-sat(-a.w*1.6);')
         .replace('p.y-=dot(position.xz*uSize.z*s,a.xy)*.0;', lies ? 'p.y-=dot(p.xz,a.xy)/max(ny,.4);' : '')
         .replace('void main(){', head + 'void main(){'),
       (leaves ? G.frondF : G.bladeF).replace('PETAL', petal),

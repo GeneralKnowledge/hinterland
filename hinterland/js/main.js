@@ -38,6 +38,7 @@ import { Traps } from './traps.js';
 import { Salvage } from './salvage.js';
 import { Crows } from './crows.js';
 import { Herons } from './herons.js';
+import { Goats } from './ibex.js';
 import { Vultures } from './vultures.js';
 import { Waterfowl } from './waterfowl.js';
 import { Finds } from './finds.js';
@@ -191,6 +192,7 @@ const g = {
 // ------------------------------------------------------------------ the parts, in the order they need each other
 join(g, country(g));
 join(g, { rovers: new Foragers(g) }); // foxes and wild boar
+join(g, { ibex: new Goats(g) }); // wild goats on the ledges of the mountains
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
 join(g, { herons: new Herons(g) }); // one to a stretch of shore, where the fish are
 join(g, { fowl: new Waterfowl(g) }); // ducks and swans on still water

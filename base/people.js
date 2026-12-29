@@ -1,6 +1,7 @@
 // The people of a world as someone walking through sees them: where each one is this moment and what they are at. The world
 // (base/world.js) says who they are, where they live, what work they do and who is on the road. This only gives it a body.
 import { Aside } from './aside.js';
+import { Weave } from './weave.js';
 import { stroll } from './winding.js';
 import { task } from './fieldwork.js';
 import { round as rounds, bring, pace } from './rounds.js';
@@ -9,7 +10,7 @@ import { colours } from './homes.js';
 import { outfit, sexOf } from './clothes.js';
 import { hunt } from './pack.js';
 import { hash, smooth } from './random.js';
-import { cartAt, LEADS, LONG } from './carts.js';
+import { cartAt, LEADS, LONG, lead } from './carts.js';
 import { talk } from './talk.js';
 import { Brawl, biting, through, rings } from './brawl.js';
 import { sweep, aimed } from './solid.js';
@@ -58,7 +59,8 @@ export const houseOf = (p, n) =>
   (p.house ?? (p.partner ? Math.min(p.id, p.partner) : p.parents[0] ? Math.min(...p.parents) : p.id)) %
   Math.max(1, n);
 
-const ROUND = 120; // metres: further off nobody sees whether somebody goes round a tree
+const ROUND = 120, // metres: further off nobody sees whether somebody goes round a tree
+  CLOSE = 60; // or through somebody else
 export class People {
   // land: { up(x, z) what is underfoot there, posts: [{ world, road, at(i) }] where crossings are kept, clear(x, z) whether one can camp there }. day: seconds in one.
   constructor(stage, homes, land, { day = 1800, max = 72 } = {}) {
@@ -88,6 +90,11 @@ export class People {
     this.brawls = this.crowd.moves ? new Brawl(this) : null;
     // stage.inWay(x, z, r), given by a game that wants it: the things there that whoever walks goes round (aside.js)
     this.aside = stage.inWay ? new Aside(stage.inWay) : null;
+    // stage.others(people), given by a game that wants it: who and what else is about, [{ id, x, z, r }]. Then everybody finds their way through the others
+    // (weave.js). stage.inWall(x, y, z): something stands there that whoever steps aside must not step into.
+    this.weave = stage.others
+      ? new Weave({ shut: stage.inWall && ((x, z, y) => stage.inWall(x, y, z)) })
+      : null;
     this.clock = 0;
   }
   // A place to be, for someone doing something during one stretch of the day.
@@ -321,6 +328,7 @@ export class People {
       seat: there && u >= 1 && !n?.going ? (n?.seat ?? at.seat) : undefined,
       says: there ? at.says : undefined,
       lift: n?.up,
+      exact: n?.exact,
     };
   }
   // On the way to where their people go at night, or back from it; nobody sees them while they are there.
@@ -497,6 +505,7 @@ export class People {
             party: c,
             doing: c.kind,
             hauls: i === 0 && !donkey ? rig : null, // the hands are on its shafts, where no donkey is between them
+            rig: i === 0 ? rig : null,
           });
         });
         if (rig) {
@@ -523,6 +532,7 @@ export class People {
     this.led?.show(add);
     this.more?.(add, day, seen); // whoever else a game has about, who live in no village
     this.#round(list, dt);
+    this.#weave(list);
     for (const f of this.fray.values())
       if (f.dies) add(f.world, f.p, { x: f.x, z: f.z, yaw: f.yaw, armed: true, gear: GEAR.spear });
     this.#fight(list, dt, st, playing, night);
@@ -554,8 +564,8 @@ export class People {
   // Whoever is on the way somewhere steps round trunks and rocks. Not those with a cart behind them: they are on a road.
   #round(list, dt) {
     const { aside } = this;
-    if (!aside) return;
     this.clock += dt;
+    if (!aside) return;
     for (const o of list) {
       if (o.d > ROUND || o.seat || o.hauls || o.dead || o.lift || o.floor) continue;
       const f = this.fray.get(o.id),
@@ -567,6 +577,54 @@ export class People {
       const [x, z, turn] = aside.step(o.id, o.x, o.z, o.yaw, this.clock, going);
       if (x === o.x && z === o.z && !turn) continue;
       Object.assign(o, { x, z, y: this.land.up(x, z), yaw: o.yaw + turn });
+    }
+  }
+  // Whoever walks finds their way through the others and strays a little from side to side; whoever pulls or leads a cart takes it with them.
+  // o.exact: they have to be just where they are said to be,
+  // as has whoever dances. o.rig: the cart they are in charge of, as carts.js has it.
+  #weave(list) {
+    const { weave } = this,
+      at = [];
+    if (!weave) return;
+    weave.begin(this.clock);
+    for (const o of list) {
+      if (o.d > ROUND || o.dead || o.lift) continue;
+      const f = this.fray.get(o.id),
+        going = !(f || o.sit || o.seat || o.exact || o.down || /^(dance|cheer|clapping)/.test(o.act)),
+        of = o.party?.id ?? null,
+        minds = o.d < CLOSE,
+        w = weave.put(o.id, f?.x ?? o.x, f?.z ?? o.z, {
+          y: o.y,
+          r: o.rig ? 0.9 : 0.27,
+          going,
+          of,
+          heavy: !!o.rig,
+          minds,
+        });
+      if (going) at.push(o);
+      for (const c of o.rig ? [o.rig, o.rig.beast] : [])
+        if (c)
+          Object.assign(weave.put(`${c.id} ${c === o.rig}`, c.x, c.z, { r: 0.8, of, minds }), {
+            ox: w.ox,
+            oz: w.oz,
+          });
+    }
+    for (const { id, x, z, r } of this.stage.others(this)) weave.put(id, x, z, { r });
+    weave.step();
+    for (const o of at) {
+      const [x, z, turn] = weave.of(o.id),
+        p = { x, z };
+      if (!o.floor) this.aside?.off(p);
+      const dx = p.x - o.x,
+        dz = p.z - o.z,
+        rise = this.land.up(p.x, p.z) - this.land.up(o.x, o.z);
+      if (o.rig) lead(o.rig, o, dx, dz, turn * 0.7, this.land.up);
+      Object.assign(o, {
+        x: p.x,
+        z: p.z,
+        y: o.floor && !(Math.abs(rise) < 0.4) ? o.y : o.y + rise,
+        yaw: o.yaw + turn,
+      });
     }
   }
 

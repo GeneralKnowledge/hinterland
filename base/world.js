@@ -172,6 +172,8 @@ export class World {
         coin: 0,
         houses: 0,
         burnt: 0,
+        huts: 0,
+        more: 0,
         wall: 0,
         woods: 1,
         graves: 0,
@@ -782,7 +784,7 @@ export class World {
           set: v => void (of()[k] = v),
         });
     this.books[id] = book;
-    for (const k of ['hunger', 'houses', 'burnt']) link(q, k, book);
+    for (const k of ['hunger', 'houses', 'burnt', 'huts', 'more']) link(q, k, book);
     for (const g of WORTH) if (g in book().stock) link(q.stock, g, () => book().stock);
     if (this.kept[id]) return;
     q.count = null;

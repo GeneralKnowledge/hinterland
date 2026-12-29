@@ -292,7 +292,8 @@ function terrain(o) {
         Z = j * 4,
         y = ground(X, Z);
       v =
-        y > water(X, Z) + 0.4 &&
+        // also a step to either side: beside a fall the water stands metres higher just round the corner
+        [0, 1, 2, 3, 4].every(k => y > water(X + [0, 3, -3, 0, 0][k], Z + [0, 0, 0, 3, -3][k]) + 0.4) &&
         old(X, Z) > 1 &&
         abs(y - o.y - o.gx * (X - o.x) - o.gz * (Z - o.z)) < 5.5 &&
         hypot(ground(X + 3, Z) - y, ground(X, Z + 3) - y) < 1.3;

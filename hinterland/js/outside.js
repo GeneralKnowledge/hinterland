@@ -105,7 +105,8 @@ export function* settling(key, place, { many = 60, back = 0, dare = 0.35 } = {})
   // What is near a place, without looking at all there is.
   const near = (map, x, z, r, f) => {
       for (let i = floor((x - r) / 12); i <= floor((x + r) / 12); i++)
-        for (let j = floor((z - r) / 12); j <= floor((z + r) / 12); j++) for (const o of map.get(i * 4096 + j) ?? []) f(o);
+        for (let j = floor((z - r) / 12); j <= floor((z + r) / 12); j++)
+          for (const o of map.get(i * 4096 + j) ?? []) f(o);
     },
     add = (map, o) => {
       const k = floor(o.x / 12) * 4096 + floor(o.z / 12);
@@ -116,17 +117,17 @@ export function* settling(key, place, { many = 60, back = 0, dare = 0.35 } = {})
   // The points one can walk to from a door: of the roads, and of the ways that others have trodden.
   for (const p of roads) add(trod, { x: p.x, z: p.z, edge: p.half + 0.6, way: null });
   const nearest = (x, z) => {
-      let b = null,
-        d = 1e9;
-      for (const r of [14, 40]) {
-        near(trod, x, z, r, s => {
-          const e = hypot(s.x - x, s.z - z) - s.edge;
-          if (e < d) ((d = e), (b = s));
-        });
-        if (b) break;
-      }
-      return [b, d];
-    };
+    let b = null,
+      d = 1e9;
+    for (const r of [14, 40]) {
+      near(trod, x, z, r, s => {
+        const e = hypot(s.x - x, s.z - z) - s.edge;
+        if (e < d) ((d = e), (b = s));
+      });
+      if (b) break;
+    }
+    return [b, d];
+  };
   const frame = (x, z, yaw) => {
     const c = cos(yaw),
       s = sin(yaw);
@@ -182,7 +183,8 @@ export function* settling(key, place, { many = 60, back = 0, dare = 0.35 } = {})
     let kind = null,
       most = -1e9;
     for (const k in WANTED) {
-      const w = (WANTED[k](n, busy, came) - n[k]) / (k === 'hut' ? 1 : 0.6) + 0.35 * h(k.length + k.charCodeAt(0));
+      const w =
+        (WANTED[k](n, busy, came) - n[k]) / (k === 'hut' ? 1 : 0.6) + 0.35 * h(k.length + k.charCodeAt(0));
       if (w > most) ((most = w), (kind = k));
     }
     // a place that nobody finds is not looked for again and again
@@ -227,14 +229,19 @@ export function* settling(key, place, { many = 60, back = 0, dare = 0.35 } = {})
         door = to(0, -d / 2 - 0.5),
         way = path(...door);
       if (!way || way.long > 16) continue;
-      const g = roads.reduce((a, b) => ((b.x - x) ** 2 + (b.z - z) ** 2 < (a.x - x) ** 2 + (a.z - z) ** 2 ? b : a)),
+      const g = roads.reduce((a, b) =>
+          (b.x - x) ** 2 + (b.z - z) ** 2 < (a.x - x) ** 2 + (a.z - z) ** 2 ? b : a,
+        ),
         beside = (k, r) => {
           let c = 0;
           near(there, x, z, r, o => (c += o.kind === k && hypot(o.x - x, o.z - z) < r));
           return c;
         };
       // what goes by: most at the gate, and it thins out along the road
-      const pull = (0.35 + 0.65 * g.g.use) * (0.4 + 0.6 * g.use) * exp(-max(0, g.off - least) / ((along ? 55 : 42) * (1 + came / 260)));
+      const pull =
+        (0.35 + 0.65 * g.g.use) *
+        (0.4 + 0.6 * g.use) *
+        exp(-max(0, g.off - least) / ((along ? 55 : 42) * (1 + came / 260)));
       if ((kind === 'rest' && beside('rest', 110)) || (kind === 'wagons' && beside('wagons', 60))) continue;
       let v = 0.35 * flat + 0.5 * q(7);
       if (kind === 'rest') v += 1.2 * (1 - min(1, abs(g.off - 150 - back) / 60)) - 2 * beside('rest', 130);
@@ -246,9 +253,11 @@ export function* settling(key, place, { many = 60, back = 0, dare = 0.35 } = {})
       if (kind === 'fire') v += 0.4 * min(5, beside('hut', 9)) - 2 * beside('fire', 13);
       if (kind === 'ale') v += 0.4 * min(3, beside('stall', 18)) + 0.6 * min(1, beside('wagons', 26)) - 2 * beside('ale', 50); // prettier-ignore
       if (kind === 'shelter') v += 0.1 * min(6, beside('hut', 18)) - 2 * beside('shelter', 60);
-      if (kind === 'well') v += 0.12 * min(8, beside('hut', 16)) - 2 * beside('well', 45) - 1.5 * beside('heap', 14);
+      if (kind === 'well')
+        v += 0.12 * min(8, beside('hut', 16)) - 2 * beside('well', 45) - 1.5 * beside('heap', 14);
       if (kind === 'heap') v += 0.05 * way.long - 0.35 * beside('hut', 5) + 0.25 * min(3, beside('hut', 14)) - beside('heap', 20); // prettier-ignore
-      if (['line', 'pen', 'patch'].includes(kind)) v += 0.5 * min(2, beside('hut', 6)) - 0.6 * beside(kind, 9);
+      if (['line', 'pen', 'patch'].includes(kind))
+        v += 0.5 * min(2, beside('hut', 6)) - 0.6 * beside(kind, 9);
       if (!best || v > best.v) best = { v, x, z, yaw, way, door, off: off(x, z), gate: g.g.i, use: g.use };
     }
     if (!best) {
@@ -296,7 +305,10 @@ function trail(a, b, h) {
   return Array.from({ length: n + 1 }, (_, i) => {
     const t = i / n,
       s = bow * sin(t * PI);
-    return [a[0] + (b[0] - a[0]) * t - ((b[1] - a[1]) / l) * s, a[1] + (b[1] - a[1]) * t + ((b[0] - a[0]) / l) * s];
+    return [
+      a[0] + (b[0] - a[0]) * t - ((b[1] - a[1]) / l) * s,
+      a[1] + (b[1] - a[1]) * t + ((b[0] - a[0]) / l) * s,
+    ];
   });
 }
 // The carts on a wagon ground, in its own frame: along the back and the two sides as each drove in, the shafts to the middle; the front stays open to

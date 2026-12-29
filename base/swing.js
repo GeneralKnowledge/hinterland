@@ -101,7 +101,7 @@ export function during(s, t) {
   return q;
 }
 // How far they have yet to turn before they face whoever it is meant for again: most of the way round goes by before the blade comes.
-function about(s, t) {
+export function about(s, t) {
   if (!s.round || t <= 0 || t >= s.lands) return 0;
   const p = t / s.lands;
   return s.round * 2 * PI * (ease(p) * 0.75 + ease(min(1, p * 1.15)) * 0.25 - (p > 0.5 ? 1 : 0));

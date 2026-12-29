@@ -192,6 +192,7 @@ export class Grapples {
   after() {
     const seen = new Set();
     for (const G of this.list) {
+      if (G.done || !G.hs.length) continue; // a blow has just ended it
       if (!seen.has(G.b.o)) ((G.b.o.tug = []), seen.add(G.b.o));
       this.#places(G);
     }

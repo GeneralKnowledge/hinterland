@@ -59,6 +59,12 @@
     bound: { frail: { legL: 0.5 }, does: (g, p) => { g.struck(p, { part: 'arm', edge: true, side: 1 }, { at: [0.224, 1.05, -0.054], way: [1, -0.3, 0], n: 0.2 }); g.shows(p, [{ key: 'armR', deep: 0.5, worst: 0.5, how: 'cut', care: 0.6, fest: 0.1 }, { key: 'legL', deep: 0.7, worst: 0.7, how: 'cut', care: 0.6, fest: 0.5 }, { key: 'belly', deep: 0.5, worst: 0.5, how: 'cut', care: 0.6, fest: 0.2 }, { key: 'head', deep: 0.4, worst: 0.4, how: 'cut', care: 0.6, fest: 0.1 }]); } },
     boundstump: { lost: [{ what: 'arm', side: 1, low: true }], does: (g, p) => { g.stump(p, { what: 'arm', side: 1, low: true }); g.shows(p, [{ key: 'armR', deep: 0.9, worst: 1, how: 'cut', care: 0.6, fest: 0.2 }, { key: 'back', deep: 0.7, worst: 1, how: 'cut', care: 0.6, fest: 0.4 }]); } },
     old: { does: (g, p) => g.shows(p, [{ key: 'armR', deep: 0.5, worst: 0.6, how: 'cut', care: 0, fest: 0.1 }, { key: 'back', deep: 0.5, worst: 0.6, how: 'cut', care: 0, fest: 0.1 }]) },
+    ...Object.fromEntries(
+      // [what is broken, which side, the lower part of it, where, which way it went, how much]
+      Object.entries({ mash1: ['arm', 1, true, [0.27, 1.0, 0], [-1, 0, 0.3], 0.9], mash2: ['arm', -1, false, [-0.27, 1.27, 0], [1, 0, 0.5], 0.8], mash3: ['leg', 1, true, [0.14, 0.27, 0], [-1, 0, 0.2], 0.95], mash4: ['leg', -1, false, [-0.1, 0.68, -0.08], [0, 0, 1], 0.7], mash5: ['arm', 1, true, [0.22, 0.95, -0.05], [0, 0, 1], 0.4] }).map(([k, [what, side, low, at, way, much], i]) => [k, { does: (g, p) => { const c = g.mangled(p, { what, side, low, much }, { at, way }); c.t = 60; c.bone = much > 0.75; }, frail: what === 'arm' ? { [side < 0 ? 'armL' : 'armR']: 0.95 } : undefined }]), // prettier-ignore
+    ),
+    veteran: { does: (g, p) => g.shows(p, [], [{ what: 'eye', side: 1, day: 0 }, { what: 'scar', side: 1, part: 'head', day: 1 }, { what: 'scar', side: -1, part: 'head', day: 5 }]) },
+    veteran2: { does: (g, p) => g.shows(p, [], [{ what: 'scar', side: -1, part: 'head', day: 2 }, { what: 'scar', side: 1, part: 'head', day: 9 }]) },
     dried: { gear: 5, does: (g, p) => { for (const k of ['chest', 'foreR', 'armR', 'belly']) g.on(p, k, 0.45); g.on(p, 'weapon', 0.6); } },
   };
   window.bench = {
@@ -69,7 +75,7 @@
       const C = CASES[n],
         i = Object.keys(CASES).indexOf(n),
         p = {},
-        o = { id: 11 + i * 7, p, x: 0, y: 0, z: 0, d: 2, yaw: Math.PI, tall: 1, down: act !== 'idle-a', folk: i % 4, tone: (0.13 + i * 0.29) % 1, hood: 0, stoop: 0, work: 0, sit: 0, gear: C.gear ?? -1, wear: C.wear ?? 0, act, lost: C.lost, fit: outfit(11 + i * 7, { trade: 'farmer', rank: 0.3, age: 30 }).fit }; // prettier-ignore
+        o = { id: 11 + i * 7, p, x: 0, y: 0, z: 0, d: 2, yaw: Math.PI, tall: 1, down: act !== 'idle-a', folk: i % 4, tone: (0.13 + i * 0.29) % 1, hood: 0, stoop: 0, work: 0, sit: 0, gear: C.gear ?? -1, wear: C.wear ?? 0, act, lost: C.lost, frail: C.frail, fit: outfit(11 + i * 7, { trade: 'farmer', rank: 0.3, age: 30 }).fit }; // prettier-ignore
       if (!C.wear) o.fit = [0, ...[...o.fit].slice(1)]; // nothing over the tunic, so that one can see it
       const c = document.createElement('canvas'),
         x = c.getContext('2d'),

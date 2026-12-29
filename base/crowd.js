@@ -345,14 +345,23 @@ export function shape(moved = false, far = false, fine = false, coarse = false) 
     ].map(([x, y, z, a]) => [x, y + 0.05, z, a, 0.05]),
     6,
   );
+  // the grip is leather, thin enough for the fingers to go round; the guard lies in line with the edges, above and below the hand
+  tube(
+    14,
+    BOOT,
+    [
+      [0.23, 0.84, 0.105, 0.016, 0.016],
+      [0.23, 0.84, -0.04, 0.016, 0.016],
+    ],
+    6,
+    true,
+  );
   tube(
     14,
     IRON,
     [
-      [0.23, 0.84, 0.1, 0.022, 0.022],
-      [0.23, 0.84, -0.02, 0.022, 0.022],
-      [0.23, 0.84, -0.03, 0.1, 0.022],
-      [0.23, 0.84, -0.055, 0.1, 0.022],
+      [0.23, 0.84, -0.035, 0.018, 0.09],
+      [0.23, 0.84, -0.055, 0.018, 0.09],
       [0.23, 0.84, -0.06, 0.008, 0.034],
       [0.23, 0.84, -0.8, 0.007, 0.028],
       [0.23, 0.84, -0.93, 0.002, 0.003],
@@ -364,8 +373,8 @@ export function shape(moved = false, far = false, fine = false, coarse = false) 
     15,
     WOOD,
     [
-      [0.23, 0.84, 0.12, 0.018, 0.018],
-      [0.23, 0.84, -0.5, 0.016, 0.016],
+      [0.23, 0.84, 0.12, 0.016, 0.016],
+      [0.23, 0.84, -0.5, 0.015, 0.015],
     ],
     5,
     true,

@@ -60,7 +60,7 @@ export const ARMS = [
     ],
   },
   {
-    name: 'the flaming axe',
+    name: 'an axe',
     short: 'Axe',
     long: 0.95,
     weight: 1.15,
@@ -68,7 +68,7 @@ export const ARMS = [
     hit: 0.6,
     more: 0.25,
     ward: 0.5,
-    wary: 'idle-torch',
+    wary: 'one-hand-weapon-idle',
     chain: [
       ['sword-regular-a', 0.6, 0.25, 1],
       ['sword-regular-b', 0.65, 0.27, 1],
@@ -203,8 +203,7 @@ const WOOD = [0.13, 0.075, 0.04],
   BRASS = [0.16, 0.13, 0.09],
   IRON = [0.085, 0.082, 0.085],
   STEEL = [0.34, 0.34, 0.33],
-  CORD = [0.3, 0.27, 0.2],
-  HOT = [2.2, 0.4, 0.1];
+  CORD = [0.3, 0.27, 0.2];
 // Triangles with a colour each. A polished grey shines (see fight.js).
 class Shape {
   constructor() {
@@ -218,6 +217,18 @@ class Shape {
   // Upright, x and z half as wide as it is; at the top t times that.
   bar(x, y0, y1, z, k, t = 1) {
     return this.rod([0, y0, 0], [0, y1, 0], [x, z], [x * t, z * t], k);
+  }
+  // The same, round, r thick: where a hand closes round it. No thicker than 0.017, or it comes out between the fingers.
+  haft(r, y0, y1, k, t = 1, n = 8) {
+    const at = (i, y, r) => [Math.cos((i / n) * 6.2831853) * r, y, Math.sin((i / n) * 6.2831853) * r];
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i, y0, r), at(i + 1, y0, r), at(i + 1, y1, r * t), at(i, y1, r * t)];
+      this.face(a, c, b, k);
+      this.face(a, d, c, k);
+      this.face(d, [0, y1, 0], c, k);
+      this.face(b, [0, y0, 0], a, k);
+    }
+    return this;
   }
   // From p to q, near enough upright, with four sides: half as wide along x and z as r says at p, and as s says at q.
   rod(p, q, r, s, k) {
@@ -253,18 +264,15 @@ class Shape {
 const SHAPES = {
   [SWORD]: b =>
     b
-      .bar(0.018, -0.12, 0.05, 0.018, DARK)
+      .haft(0.0155, -0.12, 0.05, DARK)
       .bar(0.1, 0.05, 0.075, 0.018, BRASS)
       .bar(0.026, 0.075, 0.8, 0.006, STEEL)
       .bar(0.026, 0.8, 0.93, 0.006, STEEL, 0.05)
-      .bar(0.03, -0.16, -0.12, 0.03, BRASS),
+      .haft(0.026, -0.155, -0.12, BRASS),
   [AXE](b) {
     const T = 0.026,
       p = ([x, y], z) => [x, y, z];
-    b.bar(0.019, -0.34, 0.7, 0.022, WOOD, 0.85)
-      .bar(0.026, -0.37, -0.33, 0.028, IRON)
-      .bar(0.03, 0.47, 0.67, 0.034, IRON);
-    for (const y of [-0.06, 0, 0.06]) b.bar(0.0235, y - 0.018, y + 0.018, 0.0265, [0.09, 0.045, 0.03]);
+    b.haft(0.0145, -0.34, 0.7, WOOD).haft(0.019, -0.36, -0.33, IRON).bar(0.03, 0.47, 0.67, 0.034, IRON);
     const E = [
         [0.215, 0.38],
         [0.262, 0.46],
@@ -280,8 +288,8 @@ const SHAPES = {
           [a1, c1, e1] = [p(I[i + 1], s * T), p(M[i + 1], s * T * 0.45), p(E[i + 1], 0)];
         b.face(a, c, c1, IRON);
         b.face(a, c1, a1, IRON);
-        b.face(c, e, e1, IRON, HOT, HOT);
-        b.face(c, e1, c1, IRON, HOT, IRON);
+        b.face(c, e, e1, IRON, STEEL, STEEL);
+        b.face(c, e1, c1, IRON, STEEL, IRON);
       }
     // a spike behind
     const lo = [-0.02, 0.5],
@@ -294,28 +302,28 @@ const SHAPES = {
   },
   [DAGGER]: b =>
     b
-      .bar(0.015, -0.075, 0.05, 0.015, DARK)
+      .haft(0.0135, -0.075, 0.05, DARK)
       .bar(0.055, 0.05, 0.068, 0.014, BRASS)
       .bar(0.02, 0.068, 0.27, 0.005, STEEL, 0.75)
       .bar(0.015, 0.27, 0.37, 0.00375, STEEL, 0.05)
-      .bar(0.022, -0.1, -0.075, 0.022, BRASS),
+      .haft(0.02, -0.095, -0.075, BRASS),
   [SPEAR]: b =>
     b
-      .bar(0.015, -0.78, 1.08, 0.015, WOOD, 0.85)
+      .haft(0.016, -0.78, 1.08, WOOD, 0.85)
       .bar(0.02, 1.0, 1.14, 0.02, IRON, 0.7)
       .bar(0.014, 1.14, 1.2, 0.006, STEEL, 2.6)
       .bar(0.036, 1.2, 1.44, 0.007, STEEL, 0.04)
-      .bar(0.018, -0.82, -0.76, 0.018, IRON),
+      .haft(0.019, -0.82, -0.76, IRON),
   [LONG]: b =>
     b
-      .bar(0.017, -0.27, 0.05, 0.017, DARK)
+      .haft(0.0155, -0.27, 0.05, DARK)
       .bar(0.135, 0.05, 0.078, 0.018, IRON)
       .bar(0.031, 0.078, 1.02, 0.007, STEEL, 0.8)
       .bar(0.0248, 1.02, 1.18, 0.0056, STEEL, 0.05)
-      .bar(0.032, -0.32, -0.27, 0.03, IRON),
+      .haft(0.028, -0.31, -0.27, IRON),
   [MACE](b) {
-    b.bar(0.016, -0.16, 0.5, 0.016, WOOD, 0.9)
-      .bar(0.022, -0.19, -0.155, 0.022, IRON)
+    b.haft(0.016, -0.16, 0.5, WOOD, 0.9)
+      .haft(0.021, -0.185, -0.155, IRON)
       .bar(0.03, 0.46, 0.68, 0.03, IRON, 0.8);
     for (let i = 0; i < 6; i++) {
       const a = (i * Math.PI) / 3,
@@ -337,7 +345,7 @@ const SHAPES = {
         const t = i / N;
         return [0, 0.06 + 0.64 * t, 0.17 * t * t + 0.02 * t - (t > 0.85 ? (t - 0.85) * 0.35 : 0)];
       };
-    b.bar(0.015, -0.07, 0.07, 0.02, DARK);
+    b.haft(0.0165, -0.07, 0.07, DARK);
     for (const s of [1, -1])
       for (let i = 0; i < N; i++) {
         const p = at(i),
@@ -350,7 +358,9 @@ const SHAPES = {
   },
   // Held by its stock, its point along y and its back to -z.
   [CROSSBOW](b) {
-    b.bar(0.02, -0.3, 0.42, 0.024, WOOD, 0.9)
+    b.bar(0.02, -0.3, -0.06, 0.024, WOOD, 0.8)
+      .haft(0.0165, -0.06, 0.06, WOOD)
+      .bar(0.017, 0.06, 0.42, 0.021, WOOD, 1.05)
       .bar(0.024, -0.36, -0.28, 0.045, WOOD)
       .bar(0.026, 0.34, 0.4, 0.034, IRON);
     const at = i => [0.05 * i + 0.012 * i, 0.385 - 0.0062 * i * i, -0.012];
@@ -400,6 +410,15 @@ export function shape(i) {
     made[i] = b.done();
   }
   return made[i];
+}
+// A stick with something on it that burns: base/flame.js makes the flame, at 0.6 up.
+export function brand() {
+  if (!made.brand) {
+    const b = new Shape();
+    b.haft(0.0165, -0.3, 0.42, WOOD, 0.95).bar(0.036, 0.38, 0.58, 0.036, [0.02, 0.016, 0.013], 0.85);
+    made.brand = b.done();
+  }
+  return made.brand;
 }
 // Boards with an iron rim and a boss, painted in quarters. It faces +z.
 export function shield() {
@@ -479,7 +498,7 @@ export function arrow(bolt) {
 }
 // A throwing spear, held `at` so far from its end: a stout shaft, then a thin neck of iron and a small point.
 function flies(b, at) {
-  b.bar(0.013, -at, 0.95 - at, 0.013, WOOD)
+  b.haft(0.013, -at, 0.95 - at, WOOD)
     .bar(0.021, 0.87 - at, 1 - at, 0.021, IRON, 0.7)
     .bar(0.0075, 1 - at, 1.36 - at, 0.0075, IRON)
     .bar(0.02, 1.33 - at, 1.45 - at, 0.007, STEEL, 0.05);

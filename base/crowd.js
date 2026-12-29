@@ -1020,6 +1020,15 @@ export class Crowd {
   get meshes() {
     return this.layers.flatMap(o => [o, ...(o.parts ?? [])]).filter(Boolean).map(o => o.mesh); // prettier-ignore
   }
+  // Which lots the one in this row needs. They are mostly the same person as in the picture before, with the same things on: asked again only if not.
+  #needs(i) {
+    const { row: r } = this,
+      q = i * 4,
+      a = [r.aDo[q + 2], r.aDo[q + 3], r.aWho[q + 2], r.aAt[q + 3], r.aFit[q], r.aFit[q + 3], r.aLook[q], r.aLook[q + 1]], // prettier-ignore
+      was = (this.asked ??= [])[i];
+    if (was && a.every((v, k) => v === was.a[k])) return was.n;
+    return (this.asked[i] = { a, n: needs(r, i) }).n;
+  }
   // Before every picture: who is in it, and how closely one can look at them.
   #sort() {
     const { stage, row, layers, few, rest, off, dim, shadow, gloom, open } = this,
@@ -1039,7 +1048,7 @@ export class Crowd {
       put = (o, i) => {
         if (!o.lots) return write(o, i);
         if (row.aFit[i * 4] > -0.5) write(o, i); // else it is a shield by itself (pieces.js)
-        const w = (wears[i] ??= needs(row, i));
+        const w = (wears[i] ??= this.#needs(i));
         for (let k = 0; k < LOTS.length; k++)
           if (w & (1 << k) && o.lots[k][1]) write((o.parts[k] ??= o.part(k)), i);
       },

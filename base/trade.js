@@ -23,6 +23,7 @@ import { Bands } from './bands.js';
 import { Residents } from './residents.js';
 import { Purses } from './purses.js';
 import { GateFolk } from './gatefolk.js';
+import { Cases } from './cases.js';
 import { Troubles } from './troubles.js';
 import { Needs } from './needs.js';
 import { Works } from './workshops.js';
@@ -101,6 +102,8 @@ export class Trade {
     this.gates = set.gatefolk
       ? Object.fromEntries(this.sides.map(id => [set.sides[id].seat, new GateFolk(this, set.sides[id].seat)]))
       : {};
+    // what was done to whom in each city, and what its judge made of it, by its node (cases.js)
+    this.cases = Object.fromEntries(this.sides.map(id => [set.sides[id].seat, new Cases(this, set.sides[id].seat, id)])); // prettier-ignore
     if (set.crossings) this.inns = new Inns(this); // the houses beside the road (inns.js)
   }
   // Chance, a stream for each kind of thing (random.js).

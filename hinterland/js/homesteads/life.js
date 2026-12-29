@@ -248,8 +248,8 @@ export class Farms {
         paid = o.estate || own.length ? trade.purses.take(o.id, trade.purses.of(o.id)) : 0;
       if (!o.estate) for (const h of own) h.coin += paid / own.length;
       else A.purse += paid;
-      if (A.purse > 120) {
-        const n = (A.purse - 120) * 0.05; // a landlord spends it in the city
+      if (A.purse > 40) {
+        const n = (A.purse - 40) * 0.08; // a landlord spends it in the city
         A.purse -= n;
         trade.purses.put(trade.set.sides[N.side].seat, n);
       }
@@ -465,6 +465,7 @@ export class Farms {
       h.has.push(want.id);
       h.bought = { what: want.name, day };
     } else if (market && h.coin > 12) this.#spend(o, h, (h.coin - 12) * (want ? 0.12 : 0.3)); // whoever has everything lives a little better
+    if (h.coin > 20) this.#spend(o, h, (h.coin - 20) * 0.08); // tithe and tax, salt and shoes, all year round
     // to the hundredth, and what is left over stays in the land: rounded up it was coin that nobody had
     const whole = Math.floor(h.coin * 100) / 100;
     this.trade()?.purses.put(o.id, h.coin - whole);
@@ -475,8 +476,13 @@ export class Farms {
   }
   // It is spent in the town they sell in, and whoever sold them something has it now (base/purses.js).
   #spend(o, h, n) {
+    const T = this.trade();
     h.coin -= n;
-    this.trade()?.purses.put(o.node.to, n);
+    if (!T) return;
+    // what no town makes, and what a ruler wants, goes on to the city
+    const seat = T.set.sides[T.s.nodes[o.id].side]?.seat ?? o.node.to;
+    T.purses.put(seat, n * 0.4);
+    T.purses.put(o.node.to, n * 0.6);
   }
   // Every fifth day somebody of each house walks to town with a basket.
   sells(h, day) {

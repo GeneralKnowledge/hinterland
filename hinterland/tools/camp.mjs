@@ -44,7 +44,7 @@ await p.addInitScript(() => {
   };
 });
 await p.addInitScript(() => (window.only_fire = () => !!game.evening.on));
-await p.goto(s.url + 'hinterland/index.html');
+await p.goto(s.url + 'hinterland/index.html', { timeout: 120000 });
 await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
   timeout: 200000,
 });

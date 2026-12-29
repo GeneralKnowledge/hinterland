@@ -182,6 +182,10 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - Nothing about a formation is written down as a bonus. Two lines are people with weight and speed; a wedge, a wall or a slope is good or bad because of who meets whom. In 36 to 50 a side, standing
   in a wall, a deep block and a wedge do better against a charging line; a quarter held back does worse, because the front is thinner.
 - A commander does not look up what is good. They fight it out in their head, small, by the same rules. With equal numbers a good one beat a hothead 14 of 14; against 80 the same fifty won 1 of 10, against 120 none.
+- In a battle nobody may gain by coming first in the list. Everybody is moved in turn, forwards one step and backwards the next; before that, two equal sides ended 28 to 68.
+- Shields are chosen for each side. With all of them carrying one, fifty beat fifty with few in 16 of 20.
+- The man in plate (Reuben: "basically indestructible") has no rule that he wins. A blow on plate is nearly always stopped, and it costs him breath; a gap is found more easily when several hang on to him or he
+  is down on a knee. He beat fifty in 16 of 18, a hundred in 4 of 9, a hundred and fifty never, after some ninety of them.
 
 ## Next
 

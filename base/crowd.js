@@ -9,6 +9,7 @@ import { hash } from './random.js';
 import { USES } from './uses.js';
 import { Seated, home } from './seat.js';
 import { Held } from './held.js';
+import { SHED } from './shed.js';
 import { AtWork, holding } from './atwork.js';
 import { Pictures, SIDES, ACROSS } from './pictures.js';
 const CLOTH = 0,
@@ -1137,6 +1138,14 @@ export class Crowd {
     for (const { thing, T } of k.mover.props ?? []) {
       const at = way(T.at);
       this.held.add(thing, { at: [k.x + at[0], k.y + at[1], k.z + at[2]], X: way(T.X), Y: way(T.Y), Z: way(T.Z) }, 1, 0); // prettier-ignore
+    }
+    // something out of the shed is held as a weapon is: along the hand, its lower side down
+    const shed = SHED[p.gear];
+    if (shed && !k.has) {
+      const o = n * PARTS * 8,
+        [u, v, w, z] = [[0, 0, 0], [1, 0, 0], [0, 0, -1], [0, 1, 0]].map(([a, b, c]) => way(moved(this.pose, o, PART.grip, [0.23 + a, 0.84 + b, c]))),
+        off = q => q.map((e, i) => (e - u[i]) / tall);
+      this.held.add(shed.thing, { at: [k.x + u[0], k.y + u[1], k.z + u[2]], X: off(v), Y: off(w), Z: off(z) }, 1, 0); // prettier-ignore
     }
     let gear = D[n * 4 + 2];
     // a hoe or a basket that is held for real, or was put away for now

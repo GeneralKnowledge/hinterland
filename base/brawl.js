@@ -15,6 +15,7 @@ import { lifts, quick } from './frail.js';
 import { choose, follow } from './aiming.js';
 import { speed, during, kindOf, ways, placed, stops } from './swing.js';
 import { shoots, NEAR as CLOSE } from './archery.js';
+import { SHED } from './shed.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   chance = () => Math.random(),
@@ -33,6 +34,7 @@ const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   ];
 const LOW = ['chest', 0.25];
 const RING = 8; // how many who have learnt it can get at one at the same time
+for (const k in SHED) ARMED[k] = SHED[k].blow;
 export const armed = gear => ARMED[gear] ?? ARMED[GEAR.none];
 // How much of a blow comes through to somebody: by the part, and what is worn there.
 export function through(part, wear, blunt) {
@@ -423,7 +425,7 @@ export class Brawl {
     if (f.gear === undefined) {
       f.gear = f.fists
         ? GEAR.none
-        : [GEAR.spear, GEAR.sword, GEAR.tool, GEAR.mace, GEAR.bow].includes(o.gear)
+        : [GEAR.spear, GEAR.sword, GEAR.tool, GEAR.mace, GEAR.bow].includes(o.gear) || o.gear in SHED
           ? o.gear
           : o.p.kit
             ? o.p.kit.gear
@@ -919,7 +921,7 @@ export class Brawl {
     if (S && !S.thrust && !A.blunt) hit.square = (hit.square ?? 1) * (1 - 0.75 * chance() * (1 - s));
     hit.fast = f.blow?.swing ? speed(f.blow.swing) : 8;
     hit.splits = A.heavy ? 2.4 : A.pierces ? 0.6 : 1;
-    hit.edge = !A.blunt && !A.pierces && !f.blow?.swing?.thrust;
+    hit.edge = !A.blunt && !A.pierces && !A.dull && !f.blow?.swing?.thrust;
     if (f.foe === 'you') {
       f.caught = { back: hit.stopped };
       return;
@@ -935,7 +937,8 @@ export class Brawl {
     f.caught = { back: hit.part === 'shield' || hit.part === 'blade' };
   }
   // One of them has hit another. Whether it does any harm is the world's to say: harm(p, n, by) gives whether it killed them; without it nobody is hurt by it.
-  meet(o, q, hit, { weight, blunt, hurt }) {
+  // off: what it takes off them, if that is already known.
+  meet(o, q, hit, { weight, blunt, hurt, off: gone }) {
     const { people } = this,
       wear = Math.max(0, q.wear ?? 0),
       stops = hit.part === 'shield' || hit.part === 'blade',
@@ -944,7 +947,12 @@ export class Brawl {
       real = !!q.world.harm;
     let n = stops ? 0 : hurt * through(hit.part, wear, blunt) * bite;
     if (q.man) {
-      const off = stops ? null : severs(hit, weight, wear);
+      if (q.man.iron) {
+        q.man.battle.struck(q.man, hit, { weight, blunt, by: o.man });
+        people.onMeet?.(q, hit, { hard: true, wood: false, weight });
+        return;
+      }
+      const off = stops ? null : (gone ?? severs(hit, weight, wear));
       if (!stops) this.marks(q, hit, { n, weight: weight * bite, blunt, by: o, off });
       if (f) this.feel(q, hit, { weight: weight * bite, n });
       if (q.man.battle.struck(q.man, hit, { weight, blunt, by: o.man, off }).out) people.fray.delete(q.id);

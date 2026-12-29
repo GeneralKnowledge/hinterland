@@ -653,6 +653,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
           this.reel = 0.8;
           one.play('hit-chest', { arms: true });
           shake(0.7, 160);
+          this.onBeaten?.(o, dx, dz); // what was in the hand may be there no longer
         }
         // a shield or a parry stops it; a blade held up stops all but the heaviest, and bare arms not much
         if (!through || this.shielded || (st.sword && weight < 1)) return { stopped: true };

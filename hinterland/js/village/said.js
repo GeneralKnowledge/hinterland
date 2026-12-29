@@ -6,7 +6,7 @@ import { hash } from 'base/random.js';
 import { tells } from 'base/dwelt.js';
 import { FOR, words, asks, odd } from 'base/rites.js';
 import { OMENS } from 'lives/omens.js';
-import { WORDS, good } from 'lives/words.js';
+import { WORDS, TRADE, good } from 'lives/words.js';
 import { CUSTOMS } from 'lives/feasts.js';
 import { wind } from '../asking.js';
 
@@ -237,7 +237,7 @@ export class Said {
   news(me, most = 4) {
     const { L, b } = this,
       { you } = L,
-      size = { feast: 2, hunted: 2.2, emptyhanded: 1.4, stinted: 2, present: 0.8, offered: 0.8, swore: 1.4, keptword: 1.4, brokeword: 2.4, newway: 1.2, theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, darksun: 4, redmoon: 2.2, saidso: 1.4, raised: 4, tookover: 3.4, fellempty: 2, reopened: 2, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, healed: 1.7, lostone: 3, withdrew: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5, tookon: 1.6, camebegging: 1.3, fed: 0.6, wenton: 0.8, goeswith: 0.8, wentaway: 0.6, gathered: 2.2, bribed: 3, lifted: 2, ousted: 3.4, ruled: 4, unruled: 4, foretold: 0.8, cametrue: 2.2, notcome: 0.9, banished: 5, pardoned: 3.5, refusedhome: 2.4, unbidden: 2.4, broughtout: 1.4 }; // prettier-ignore
+      size = { feast: 2, hunted: 2.2, emptyhanded: 1.4, stinted: 2, present: 0.8, offered: 0.8, swore: 1.4, keptword: 1.4, brokeword: 2.4, newway: 1.2, theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, darksun: 4, redmoon: 2.2, saidso: 1.4, raised: 4, tookover: 3.4, fellempty: 2, reopened: 2, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, healed: 1.7, lostone: 3, withdrew: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5, bound: 1.5, beat: 1.8, shown: 0.4, ranhome: 2.4, sentback: 2.4, learned: 1.8, tookshop: 2.6, tookon: 1.6, camebegging: 1.3, fed: 0.6, wenton: 0.8, goeswith: 0.8, wentaway: 0.6, gathered: 2.2, bribed: 3, lifted: 2, ousted: 3.4, ruled: 4, unruled: 4, foretold: 0.8, cametrue: 2.2, notcome: 0.9, banished: 5, pardoned: 3.5, refusedhome: 2.4, unbidden: 2.4, broughtout: 1.4 }; // prettier-ignore
     return L.known(me)
       .filter(k => b.day - k.day < 70 && b.get(k.of).day > b.day - YEAR && !L.silent(me, k, you))
       .filter(
@@ -478,6 +478,31 @@ export class Said {
     };
     return L.marked.marks(me).filter(m => m.strength > 0.3 && (open > 0.35 || near > 0.1 || m.strength > 0.7)).map(say).filter(Boolean).slice(0, most); // prettier-ignore
   }
+  // Of the trade they learn in somebody else's house, or of whoever learns in theirs (lives/learning.js).
+  learns(me) {
+    const { L, b } = this,
+      o = L.learning.of(me),
+      way = (...l) => l[Math.floor(l.length * hash(+me.slice(1), 1, 2083))];
+    if (!o) {
+      const h = L.home(me),
+        p =
+          h &&
+          L.learning.master(h) === me &&
+          b.members(h).find(q => L.learning.of(q) && !L.learning.of(q).done);
+      if (!p) return [];
+      const n = b.get(p).name,
+        k = L.learning.skill(p, L.learning.of(p).trade),
+        f = L.feel(me, p);
+      return [f < -0.1 ? `${n} has two left hands, and I feed both of them.` : k < 0.3 ? `${n} is with me to learn. At present ${n} sweeps, and even that is not finished.` : k < 0.7 ? `${n} spoils less than last year. I do not say so.` : `${n} could do it without me by now. ${f > 0.3 ? 'I am in no hurry to mention it.' : 'Then there will be one more who wants my work.'}`]; // prettier-ignore
+    }
+    const m = L.learning.master(o.at),
+      name = m ? b.get(m).name : 'nobody',
+      f = m ? L.feel(me, m) : 0,
+      k = L.learning.skill(me, o.trade);
+    if (o.done) return [`I know the trade now. ${f > 0.2 ? `${name} says I may stay as long as I like.` : 'One day I will have a door of my own, and nobody will shout in there.'}`]; // prettier-ignore
+    if (f < -0.15) return [way(`${name} is not to see me talking.`, 'I count the days. There are a lot of them.', `If you are going past my home, do not say that I look well.`)]; // prettier-ignore
+    return [k < 0.25 ? way(`I am here to learn ${TRADE[o.trade]}. So far I have learned to sweep.`, 'I do not live here. I mean, I do now.', `My bed is where the ${o.trade === 'baker' ? 'flour' : 'tools'} used to be. It is warm.`) : k < 0.7 ? way('I ruined one yesterday. I have put it at the bottom.', `${name} let me do a whole one by myself. It is the crooked one.`, 'You learn it with the hands. Nobody can tell you.') : way(`${name} no longer looks when I do it. That is praise.`, 'A little longer, and I could do it anywhere.')]; // prettier-ignore
+  }
   // What they know of the house they live in, and those who lived in it before them.
   walls(me) {
     const { L, b } = this,
@@ -514,6 +539,7 @@ export class Said {
     if (r.ill) l.push('I am not well. Do not come too close.');
     const been = L.graves.on && L.graves.yard(b.place(me))?.graves.find(o => o.last?.[0] === me && b.day - o.last[1] < 3); // prettier-ignore
     if (been) l.push(`I was at the grave of ${this.name(me, been.p)}${b.day === been.last[1] ? ' today' : ''}. ${L.temper(me).open > 0.5 ? 'I tell them what has happened. Then I go home.' : 'It is quiet there.'}`); // prettier-ignore
+    l.push(...this.learns(me));
     l.push(...wants.slice(0, 1), ...this.news(me, 1).map(x => x.text));
     l.push(...this.heavy(me, 1));
     l.push(...this.walls(me).slice(0, 1));

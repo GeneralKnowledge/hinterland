@@ -69,8 +69,8 @@ const surface = (parts, melt) => {
 // Some have more: limb(h): the parts of a leg, where the usual one will not do; tail: { at, parts, turn: [low, high] }, a tail that is raised, or { side: true }, one that
 // beats from side to side;
 // hung: small things on the trunk, as beads are on a head: a thin tail;
-// wings: { at, near, tip }, each half of a wing as an outline [across, along], and how far out the second begins; beads: small round things put on
-// a head, each head its own [[middle, radius or three of them, colour], ...], or a function that is given its `surface` and says them; jaw: { at, open, parts, beads }, one that opens; hip: [height, how far back], about which it stands up.
+// wings: { at, near, tip }, each half of a wing as an outline [across, along], and how far out the second begins; shut: not drawn while they are
+// folded, because the trunk has them laid back on it; beads: small round things put on a head, each head its own [[middle, radius or three of them, colour], ...], or a function that is given its `surface` and says them; jaw: { at, open, parts, beads }, one that opens; hip: [height, how far back], about which it stands up.
 // claws: beads on each foot; fur: { trunk, head, leg }, hair that stands off it, see furred().
 // heads: one, or more to choose from by `o.head`. thick: of the legs. cell: how finely it is made. far: from where on nobody sees it any more.
 const belly = (p, n) => +(n[1] < -0.55);
@@ -256,7 +256,91 @@ const owlHead = shut => [
   [[0, 0.028, -0.094], 0.0095, 3],
   [[0, 0.018, -0.099], 0.006, 3],
 ];
+// A chick in the nest: all belly and beak. Open, the beak is a bright funnel turned up.
+const gape = open => () =>
+  open
+    ? [
+        leaf([0, 0.02, -0.004], [0, 0.05, -0.012], 0.0125, 2, [0, 0.3, 1], 0.2, 0.55),
+        leaf([0, 0.017, -0.008], [0, 0.03, -0.036], 0.0125, 2, [0, 1, 0.5], 0.2, 0.55),
+        [[0, 0.022, -0.009], 0.0075, 4, { n: 8 }],
+      ]
+    : [line(2, [0, 0.013, -0.012, 0.005], [0, 0.0115, -0.021, 0.0025]), ...both(s => [[[s * 0.0095, 0.017, -0.004], 0.0036, 3, { n: 6 }]])]; // prettier-ignore
 export const KINDS = {
+  // yellow about the bill in the cock's coat, brown in the hen's
+  blackbird: {
+    tall: 0.07,
+    wide: 0.035,
+    trunk: [
+      egg([0, 0.077, -0.012], [0.034, 0.034, 0.058]),
+      egg([0, 0.086, -0.048], [0.026, 0.028, 0.034]),
+      egg([0, 0.078, 0.045], [0.024, 0.021, 0.042]),
+      egg([0, 0.079, 0.115], [0.017, 0.0065, 0.062]),
+      ...both(s => [cap([s * 0.027, 0.09, -0.03], [s * 0.017, 0.083, 0.072], 0.017, 0.005)]), // its wings, laid back
+    ],
+    neck: [0, 0.098, -0.066],
+    up: 0,
+    down: 1.5,
+    hip: [0.06, 0],
+    legs: [0.014, 0, 0],
+    two: true,
+    thick: 0.05,
+    heads: [[egg([0, 0.014, -0.006], [0.0205, 0.0195, 0.0245])]],
+    beads: [
+      on => [
+        line(2, [0, 0.012, -0.024, 0.0072], [0, 0.0105, -0.038, 0.0045], [0, 0.0075, -0.051, 0.0008]),
+        ...eyes(on, 0.0165, -0.0145, 0.0034, { lid: -1 }),
+      ],
+    ],
+    wings: {
+      at: [0.02, 0.094, -0.042],
+      out: 0.075,
+      shut: true,
+      bars: 4,
+      near: [
+        [0, -0.012],
+        [0.04, -0.024],
+        [0.075, -0.022],
+        [0.077, 0.045],
+        [0.035, 0.052],
+        [0, 0.046],
+      ],
+      tip: [
+        [0, -0.022],
+        [0.05, -0.014],
+        [0.108, 0.012],
+        [0.104, 0.024],
+        [0.08, 0.036],
+        [0.04, 0.044],
+        [0.002, 0.045],
+      ],
+    },
+    cell: 0.0088,
+    fine: 0.0062,
+    melt: 0.011,
+    far: 45,
+    mark: (p, n, part) => (part === 'leg' ? 3 : +(part !== 'head' && n[1] < -0.35)),
+  },
+  nestling: {
+    tall: 0.012,
+    wide: 0.02,
+    trunk: [
+      egg([0, 0.017, 0.006], [0.0185, 0.017, 0.024]),
+      ...both(s => [egg([s * 0.015, 0.02, 0.01], [0.006, 0.008, 0.015])]),
+      cap([0, 0.024, -0.008], [0, 0.036, -0.013], 0.0075, 0.0065),
+    ],
+    neck: [0, 0.036, -0.013],
+    up: 0,
+    down: 1.3,
+    legs: [0, 0, 0],
+    two: true,
+    heads: [true, false].map(() => [egg([0, 0.012, -0.002], [0.0125, 0.012, 0.0135])]),
+    beads: [gape(true), gape(false)],
+    cell: 0.0055,
+    fine: 0.0042,
+    melt: 0.006,
+    far: 20,
+    mark: (p, n) => +(n[1] < 0.15),
+  },
   beaver: {
     tall: 0.12,
     wide: 0.17,
@@ -2426,7 +2510,7 @@ export class Bodies {
           up = (o.rise ?? 0) * (1 - fold) + flap * Math.sin(o.beat ?? 0) - 0.95 * fold,
           up2 = flap * 0.7 * Math.sin((o.beat ?? 0) - 1.1) - 0.1 * (1 - fold),
           [x, y, z] = K.wings.at;
-        for (const c of [1, -1]) {
+        for (const c of K.wings.shut && fold > 0.9 ? [] : [1, -1]) {
           const over = c < 0 ? Math.PI : 0; // the left one is the right one turned over
           W.compose(p.set(c * x, y, z), q.setFromEuler(e.set(0, -c * 1.42 * fold, 0)).premultiply(q2.setFromEuler(e.set(0, 0, c * up))), s.setScalar(1)); // prettier-ignore
           W.premultiply(B);

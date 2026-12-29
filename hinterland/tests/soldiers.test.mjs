@@ -154,6 +154,39 @@ test('a cart that is still in the way is thrown out of it, and its owner sets it
   }
   assert.ok((hows.tips ?? 0) + (hows.flies ?? 0) > 1, JSON.stringify(hows));
 });
+test('a cart lands on whoever stands there, also on a guard of another part of the land', () => {
+  let hit = 0,
+    thrown = 0;
+  for (let id = 1; id <= 12; id++) {
+    const shut = (x, z) => abs(z) > 7,
+      m = new Makeway({ shut }),
+      other = new Makeway({ shut }),
+      c = new Column({ id: 'c', way, up: () => 0, men: Array.from({ length: 31 }, (_, i) => 1000 + i), hard: 0.8, most: 6, wide: () => 7 }); // prettier-ignore
+    let guard = null,
+      was = null;
+    for (let t = 0; t < 60; t += 1 / 30) {
+      const rig = { id: 'cart', x: 11.7, z: 0.4, y: 0, yaw: Math.PI / 2 },
+        list = [{ id, x: 10, y: 0, z: 0.4, yaw: Math.PI / 2, go: 0, rig, hauls: rig }],
+        d = 60 + 1.12 * t;
+      c.each(d, (id, o) => list.push({ id, ...o }));
+      m.update(list, [c.march(d)], t, { x: 0, z: 0 });
+      const h = m.carts[0];
+      if (h && !guard) (thrown++, (guard = [h.x + h.n[0] * h.far, h.z + h.n[1] * h.far]));
+      if (!guard) continue;
+      const o = { id: 500, x: guard[0], y: 0, z: guard[1], yaw: 0, go: 0, march: true, exact: true },
+        others = [o];
+      other.update(others, [c.march(d)], t, { x: 0, z: 0 });
+      assert.equal(others.length, 1, 'nobody is there twice');
+      if (was) assert.ok(hypot(o.x - was[0], o.z - was[1]) < 0.3, `the guard jumps at ${t}`);
+      was = [o.x, o.z];
+      if (o.plays && h.phase !== 'called') guard.hit = true;
+      if (h?.phase === 'lies')
+        assert.ok(hypot(o.x - h.x, o.z - h.z) > 0.6, `the guard stands in the cart at ${t}`);
+    }
+    if (guard?.hit) hit++;
+  }
+  assert.ok(thrown > 8 && hit === thrown, `${hit} of ${thrown}`);
+});
 test('they draw together where it is narrow, go fewer abreast where it is narrower still, and never through each other', () => {
   const broad = new Column({ id: 'a', way, up: () => 0, men: Array.from({ length: 20 }, (_, i) => i) }),
     narrow = new Column({ id: 'b', way, up: () => 0, men: Array.from({ length: 20 }, (_, i) => i), wide: s => (s > 70 && s < 90 ? 1.2 : 5) }), // prettier-ignore

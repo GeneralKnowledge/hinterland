@@ -11,12 +11,13 @@ import { Flung, Splash } from 'base/splash.js';
 import { Stains } from 'base/stains.js';
 import { hash } from 'base/random.js';
 import { TOSS } from 'base/uses.js';
-import { heldAt } from 'base/haul.js';
+import { heldAt } from 'base/heaves.js';
 
 const AWAY = 90,
   QUIET = 0.02, // days after it was shed that anybody comes out of doors
   LATER = 0.2, // where nobody was looking, it has been done by then
   WASHERS = 2, // at once, in one place
+  GATHER = 4,
   WATER = [0.55, 0.6, 0.62],
   SWEEPS = 2.6, // seconds in one spot
   { hypot, sin, cos, min, max, atan2 } = Math,
@@ -90,7 +91,7 @@ export class Clearing {
       if (!playing || busy >= WASHERS || (q.asked ?? 0) > now) continue;
       q.asked = now + 0.004;
       if (people.lying.some(l => D(l, q) < 2.5) || this.#fights(people, q)) continue;
-      const who = fallen.able(p, q, 90, 'town').filter(o => o.p.job !== 'guard' && o.p.job !== 'faithful'); // prettier-ignore
+      const who = fallen.able(p, q, 90, 'city').filter(o => o.p.job !== 'guard' && o.p.job !== 'faithful'); // prettier-ignore
       if (who.slice(0, 3).some(o => this.#wash(p, o, q, due))) busy++;
     }
   }
@@ -117,7 +118,7 @@ export class Clearing {
       { homes } = this.g.edge,
       drop = () => homes.drop(id),
       carries = { act: 'cleaner' },
-      steps = [{ to: door, near: 0.5, does: { clip: 'interact' }, secs: 2.2 }];
+      steps = [{ to: door, near: 0.5, does: { act: 'interact' }, secs: 2.2 }];
     all.forEach((q, i) => {
       let wet = 0;
       const n = Math.round(2 + 2 * q.r),
@@ -158,7 +159,7 @@ export class Clearing {
         });
       }
     });
-    steps.push({ to: door, near: 0.5, with: carries, does: { clip: 'interact' }, secs: 1.6 });
+    steps.push({ to: door, near: 0.5, with: carries, does: { act: 'interact' }, secs: 1.6 });
     const free = () => {
         drop();
         for (const q of all) if (q.k > 0) q.wash = undefined;
@@ -176,7 +177,11 @@ export class Clearing {
       z = t.z - sin(t.yaw) * 0.65,
       { edge, fallen } = this.g;
     if (what === 'bucket') bucket(b);
-    else THINGS.broom.build(b);
+    else
+      b.bend(
+        ([u, v, w]) => [u + 0.05, 0.05 + w, -v],
+        b => THINGS.broom.build(b),
+      ); // lying down
     edge.homes.thing(id, { x, y: fallen.up(x, z), z, yaw: t.yaw }, b, { reach: 1 });
   }
   #throw(t, q) {
@@ -227,7 +232,7 @@ export class Clearing {
         if (age > (kind === 'city' || kind === 'village' ? LATER : 3 * LATER)) people.pieces.take(o);
         continue;
       }
-      if (!playing || busy >= WASHERS || (o.asked ?? 0) > now || o.fetched) continue;
+      if (!playing || busy >= GATHER || (o.asked ?? 0) > now || o.fetched) continue;
       o.asked = now + 0.005;
       if (this.#fights(people, o)) continue;
       // the dead first, and with them what is theirs
@@ -238,36 +243,37 @@ export class Clearing {
   #fetch(p, kind, m, o, due) {
     const { people } = p,
       { pieces } = people,
-      // as many weapons as go under an arm; an arm or a leg in each hand
-      all = due.filter(q => !q.fetched && !q.thing === !o.thing && D(q, o) < 9).sort((a, b) => D(a, o) - D(b, o)).slice(0, o.thing ? 3 : 2), // prettier-ignore
+      // as many weapons as one can hold in a bundle; of the rest one at a time
+      all = due.filter(q => !q.fetched && !q.thing === !o.thing && D(q, o) < 9).sort((a, b) => D(a, o) - D(b, o)).slice(0, o.thing ? 3 : 1), // prettier-ignore
       what = o.thing ? 'weapon' : (/^(arm|leg)/.exec(o.kind)?.[0] ?? 'head'),
+      load = { what, low: /low$/.test(o.kind) },
       has = [],
-      holds = t => has.forEach((q, i) => {
-        const h = heldAt({ ...t.o, x: t.x, y: people.land.up(t.x, t.z), z: t.z, yaw: t.yaw }, q.thing ? 'weapon' : what, i); // prettier-ignore
-        pieces.hold(q, h.at, h.q);
-      }), // prettier-ignore
-      bears = { bears: { what } },
+      every = t => {
+        if (!has.length) return;
+        const { at, q } = heldAt({ id: m.id, tall: m.tall, bears: load, x: t.x, y: people.land.up(t.x, t.z), z: t.z, yaw: t.yaw }); // prettier-ignore
+        has.forEach((o, i) => pieces.hold(o, [at[0] + 0.03 * i, at[1] + 0.035 * i, at[2] - 0.03 * i], q));
+      },
       to = this.#takenTo(p, kind, o, m);
     if (!to) return false;
-    const every = (t, dt, e) => ((t.o = e), holds(t)),
-      steps = all.map((q, i) => ({
-        to: q,
-        near: 0.45,
-        ...(i && { with: bears }),
-        does: { clip: 'pick-up', ...(i && bears) },
-        secs: 1.9,
-        every: (t, dt, e) => {
-          every(t, dt, e);
-          if (dt && t.t > 0.95 && !has.includes(q)) {
-            if (pieces.list.includes(q)) has.push(q);
-          }
-        },
-      }));
+    const steps = all.map((q, i) => ({
+      to: q,
+      near: 0.45,
+      ...(i && { with: { bears: load } }),
+      does: { act: 'pick-up', ...(i && { bears: load }) },
+      secs: 1.9,
+      every: (t, dt) => {
+        if (dt && t.t > 0.95 && !has.includes(q) && pieces.list.includes(q)) {
+          has.push(q);
+          t.does = { act: 'pick-up', bears: load };
+        }
+        every(t);
+      },
+    }));
     steps.push({
       to,
       near: 0.6,
-      with: bears,
-      does: { clip: 'interact' },
+      with: { bears: load },
+      does: { act: 'interact', bears: load },
       secs: 1.4,
       every,
       ends: () => {

@@ -6,6 +6,7 @@
 //   herds gives { id, x, z, males, n, ledges: [{ x, y, z, yaw: looking out }], meadows: [{ x, z }] }; every frame c.update(dt, who, speed).
 // hunt, marks(), struck(), dead, gone(id) and onDead(b) as in drinkers.js. One that is killed on a steep place comes down it.
 import { Bodies } from './bodies.js';
+import { habit, busy, drop } from './atease.js';
 import { hash } from './random.js';
 
 const { hypot, sin, cos, atan2, abs, min, max, floor, exp, sqrt } = Math,
@@ -77,6 +78,11 @@ export class Ibex {
     const l = p.ledges[b.i % p.ledges.length],
       o = floor(b.i / p.ledges.length) * 1.3;
     return [l.x + cos(l.yaw) * o, l.z - sin(l.yaw) * o, l.yaw, 0, what === 'sleep' || b.i % 4 ? 1 : 0];
+  }
+  // Which meadow it is this half of the day.
+  #meadow({ p, k, list }, now) {
+    const m = p.meadows[floor(hash(k, floor(now) * 2, 2803) * p.meadows.length)];
+    return { x: m.x, z: m.z, r: 5 + 2.6 * sqrt(list.length) };
   }
   // The rock they make for: high over whoever comes, and not past them.
   #refuge(h, who) {
@@ -172,11 +178,37 @@ export class Ibex {
           low = lie = 0;
           pace = RUN * (0.85 + 0.25 * b.seed);
         }
-        const d = hypot(x - b.x, z - b.z);
+        const d = hypot(x - b.x, z - b.z),
+          free = !spar && !h.shy,
+          m = what === 'graze' && free ? this.#meadow(h, now) : null;
         let v = 0,
           to = yaw,
-          climb = 0;
-        if (d > (b.v > 0.1 ? 0.35 : 1.1) || (spar && d > 0.12)) {
+          climb = 0,
+          how = null;
+        if (h.shy > 0) drop(b);
+        else if (spar) busy(b, 'spar', dt);
+        // on the meadow, or on its ledge: there it does as it likes. On a ledge it does not walk about.
+        const there = m ? hypot(b.x - m.x, b.z - m.z) < m.r + (b.home ? 9 : 0) : free && d < 0.8;
+        b.home = there;
+        if (there) {
+          how = habit(b, dt, {
+            way: 'goat',
+            mood: b.kid && m ? 'young' : m ? 'graze' : what === 'sleep' || b.i % 4 ? 'rest' : 'graze',
+            mates: h.list,
+            walk: 0.7,
+            home: b.by && m ? { x: b.by.x, z: b.by.z, r: 3 } : m,
+          });
+          ({ low, lie } = how);
+          if (m) {
+            ({ v, yaw: to } = how);
+            const o = h.list.find(o => o !== b && hypot(o.x - b.x, o.z - b.z) < 0.9);
+            if (o && !lie && b.doing !== 'nuzzle' && b.doing !== 'play')
+              [v, to] = [max(v, 0.5), atan2(o.x - b.x, o.z - b.z)];
+          } else {
+            if (low > 0.6 && !lie) low = 0.3; // there is nothing to eat up here
+            if (b.doing === 'walk' || b.doing === 'play') b.did = 1e9;
+          }
+        } else if (d > (b.v > 0.1 ? 0.35 : 1.1) || (spar && d > 0.12)) {
           if ((b.think = (b.think ?? 0) - dt) < 0) {
             // round the worst of a face, not straight up it
             b.think = 0.3;
@@ -198,6 +230,8 @@ export class Ibex {
         const off = wrap(to - b.yaw);
         b.yaw += off * k(v > 2 ? 7 : 3);
         b.lie += (lie - b.lie) * k(1.5);
+        b.look = (b.look ?? 0) + ((how?.look ?? 0) - (b.look ?? 0)) * k(5);
+        b.bank = how?.bank ?? 0;
         b.low += (low - b.low) * k(low < b.low ? 5 : 2);
         b.tip += ((spar && b.v < 0.6 ? spar[3] : 0) - b.tip) * k(9);
         b.v += ((b.lie > 0.3 || abs(off) > 1.2 ? 0 : v) - b.v) * k(v > b.v ? 5 : 6);
@@ -209,8 +243,7 @@ export class Ibex {
           const u = b.leap / 0.55;
           go = u < 1 ? b.v / 0.55 : 0;
           hop = u < 1 ? 0.4 * b.size * 4 * u * (1 - u) : 0;
-        } else if (b.kid && !h.shy && what === 'graze' && sin(this.time * 0.35 + b.seed * 40) > 0.8)
-          hop = 0.28 * abs(sin(this.time * 5 + b.seed * 9)); // kids at play
+        } else hop = how?.hop ?? 0; // kids at play
         b.hop = hop;
         b.x -= sin(b.yaw) * go * dt;
         b.z -= cos(b.yaw) * go * dt;

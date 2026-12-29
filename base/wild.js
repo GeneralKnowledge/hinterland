@@ -3,6 +3,7 @@
 // How they look is in bodies.js. Deer and wolves are in beasts.js. Off until a game makes one.
 import { Bodies } from './bodies.js';
 import { hash, smooth } from './random.js';
+import { habit, begin, busy, drop, post } from './atease.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   cap = (v, a, b) => Math.min(b, Math.max(a, v)),
@@ -18,8 +19,9 @@ export const COATS = {
   squirrel: [[0x6e4128, 0xb9a88c, 0, 0x0b0908], [0x4a3224, 0xb0a084, 0, 0x0b0908]], // prettier-ignore
   bear: [[0x35291f, 0x41332a, 0x6b5844, 0x0c0a09, 0xc9bd9c, 0x5e2320], [0x231c17, 0x2f261f, 0x5c4b3b, 0x0c0a09, 0xc9bd9c, 0x5e2320], [0x4f3f2f, 0x5b4a38, 0x7d6852, 0x0c0a09, 0xc9bd9c, 0x5e2320]], // prettier-ignore
   mouse: [[0x54483c]],
+  fish: [[0x3a4648, 0x9aa09a, 0x2c3436, 0x0a0a0a], [0x5a3a34, 0x9a8a80, 0x3a2a28, 0x0a0a0a]], // prettier-ignore
 };
-const MANY = { owl: 3, bat: 14, squirrel: 5, bear: 5, mouse: 2 },
+const MANY = { owl: 3, bat: 14, squirrel: 5, bear: 5, mouse: 2, fish: 2 },
   RANGE = 900, // a square of land that has one bear at most
   PERCHED = 1.12; // how upright an owl sits
 
@@ -27,7 +29,10 @@ export class Wild {
   // land: { h(x, z), dark(): 0..1, trees: a Grove or null, wet(x, z), trunks(x, z, r): [{ x, z }],
   //   bats(), squirrels(), owls(): how much there is of each just now, 0..1; den(i, j): whether a bear lives in that square of 900 m:
   //   { id, x, z, cubs, small: how big the cubs are, asleep: for the winter, and then x, y, z, yaw is the bed } or null };
-  //   roost(x, z): the cave or hollow the bats come out of, { x, y, z, yaw }, or nothing. Any of the last five may be left out.
+  //   shore(x, z, r, n): where one can walk into water, as shore.js gives it: without it bears don't fish; catch(bear, at): what it has caught there,
+  //   { size } or nothing; without it one try in three is lucky; leaps(x, z): { t: seconds until the next fish leaps by there, x, y, z }, or nothing;
+  //   splash(x, y, z, size);
+  //   roost(x, z): the cave or hollow the bats come out of, { x, y, z, yaw }, or nothing. Any of the last nine may be left out.
   // say(what, beast): something is heard. hunt, for a game where bears hurt: { fire(x, z): how far the nearest fire is, off(): not now,
   //   bite(b, n) }. onBear(what, bear): 'seen', 'warns', 'comes' or 'sleeps', each once for each time somebody bothers it.
   hunt = null;
@@ -546,6 +551,7 @@ export class Wild {
       }
     }
     this.near = 1e9;
+    this.time = (this.time ?? 0) + dt;
     for (const e of this.bears.values()) {
       if (!e) continue;
       const { b, kids } = e,
@@ -555,6 +561,7 @@ export class Wild {
         this.near = Math.min(this.near, d);
         if (!b.posed) this.#mind(e, dt, who, d, speed);
         if (d < 260) out.push(b);
+        if (b.catch && d < 120) out.push(this.#held(b));
       }
       for (const [i, c] of kids.entries()) {
         // cubs keep near her, play a little, and run when she is cross
@@ -562,23 +569,47 @@ export class Wild {
           if (d < 200) out.push(c);
           continue;
         }
-        c.lie = to(c.lie ?? 0, +(!!b.rest && far(c, b) < 4), dt);
+        c.lie ??= 0;
         const m = b.fall ? null : b,
           g = far(c, b);
         let v = 0,
-          to_ = c.yaw;
+          to_ = c.yaw,
+          how = null;
         if (!m || b.mood === 'charge' || b.mood === 'warn') {
           to_ = way(c, who) + Math.PI + 0.4 * (i ? 1 : -1);
           v = far(c, who) < 40 ? 5 : 0;
-        } else if (g > 3.2) {
-          to_ = way(c, b) + 0.25 * Math.sin(performance.now() / 700 + i * 2);
+        } else if (m.fish && m.fish.stage !== 'go' && m.fish.stage !== 'eat' && far(c, m.fish.bank) < 6) {
+          // she is in the water: they wait on the bank, and cannot keep still
+          how = habit(c, dt, {
+            way: 'bear',
+            mood: 'young',
+            mates: kids,
+            home: { ...m.fish.bank, r: 2.5 },
+            walk: 0.9,
+          });
+        } else if (g > 5) {
+          drop(c);
+          to_ = way(c, b) + 0.25 * Math.sin(this.time * 1.4 + i * 2);
           v = Math.min(6, 0.8 + (g - 3) * 0.7);
-        } else if ((c.wait -= dt) < 0) {
-          c.wait = R(2, 7);
-          c.rears = Math.random() < 0.4;
+        } else
+          how = habit(c, dt, {
+            way: 'bear',
+            mood: b.rest ? 'rest' : 'young',
+            mates: [b, ...kids],
+            home: { x: b.x, z: b.z, r: 3.2 },
+            walk: 0.9,
+          });
+        if (how) {
+          ({ v, yaw: to_ } = how);
+          c.rears = c.doing === 'look' && c.seed > 0.4; // up on its hind legs, to see
+          c.lie = to(c.lie, how.lie, dt * 2);
+          if (c.lie > 0.3) v = 0;
         }
-        c.up = to(c.up ?? 0, !v && c.rears ? 1 : 0, dt * 4);
-        this.#go(c, dt, v, to_, v ? 0.2 : 0.6);
+        c.look = to(c.look ?? 0, how?.look ?? 0, dt * 5);
+        c.up = to(c.up ?? 0, !v && c.rears ? 1 : how?.tip ? 0.45 : 0, dt * 4);
+        this.#go(c, dt, v, to_, how?.low ?? 0.2);
+        c.hop = how?.hop ?? 0;
+        if (how?.bank) c.bank = how.bank;
         if (d < 200) out.push(c);
       }
     }
@@ -619,7 +650,9 @@ export class Wild {
     let v = 0,
       to_ = b.yaw,
       low = 0.2,
-      up = 0;
+      up = 0,
+      how = null,
+      wades = false;
     const mood = (m, t) => {
       b.mood = m;
       b.t = t;
@@ -632,7 +665,13 @@ export class Wild {
       this.onBear?.('seen', b);
     }
     if (angry && b.mood !== 'charge' && b.mood !== 'leave' && !safe) mood('charge', 7);
-    if (b.mood === 'roam') {
+    if (b.fish && b.mood !== 'roam') {
+      b.fish = null; // that can wait
+      b.catch = null;
+      b.fished = this.time + 200;
+    }
+    if (b.mood === 'roam' && this.#hungry(b)) [v, to_, low, up, wades] = this.#fishes(b, dt);
+    else if (b.mood === 'roam') {
       if ((b.wait -= dt) < 0 && (b.rest = !b.rest && this.land.dark() < 0.05 && Math.random() < 0.6)) {
         b.wait = R(60, 180);
         b.goal = null;
@@ -646,7 +685,20 @@ export class Wild {
         to_ = way(b, b.goal);
         low = 0.45;
         if (far(b, b.goal) < 2 || !this.#dry(b, b.goal, 3)) b.goal = null;
-      } else low = b.rest ? 0.7 : 0.95; // grubbing about in the leaves
+      } else if (!b.fish) {
+        how = habit(b, dt, {
+          way: 'bear',
+          mood: b.rest ? 'rest' : 'graze',
+          mates: kids,
+          trunk: post(b, dt, this.land.trunks),
+          walk: 0.7,
+        });
+        ({ low, v, yaw: to_ } = how);
+        if (v && !this.#dry(b, { x: b.x - Math.sin(to_) * 4, z: b.z - Math.cos(to_) * 4 }))
+          [v, b.bent] = [0, b.yaw + 2];
+        if (b.rest) v = 0;
+        if (how.tip) up = 0.35;
+      }
     } else if (b.mood === 'look') {
       // up on its hind legs, to see and smell who that is
       up = 1;
@@ -695,15 +747,164 @@ export class Wild {
       }
     }
     b.up = to(b.up, up, dt * 3.2);
-    b.lie = to(b.lie ?? 0, +(b.mood === 'roam' && !!b.rest), dt * 1.2);
-    this.#go(b, dt, v, to_, low);
+    if (b.mood !== 'roam') drop(b);
+    b.lie = to(b.lie ?? 0, b.fish?.stage === 'eat' ? 0.8 : +(b.mood === 'roam' && !!b.rest), dt * 1.2);
+    this.#go(b, dt, v, to_, low, wades);
+    b.hop = b.fish?.hop ?? 0;
+    if (how?.bank) b.bank = how.bank;
     b.jaw = to(b.jaw ?? 0, 0, dt * 6);
-    Object.assign(b, { reach: null, wag: 0, look: to(b.look, 0, dt * 4) });
+    Object.assign(b, { reach: null, wag: 0, look: to(b.look, how?.look ?? b.fish?.look ?? 0, dt * 4) });
     if (b.start > 0) this.#act(b, 'flinch', 1 - (b.start = Math.max(0, b.start - dt / 0.6)));
     else if (b.mood === 'warn') this.#act(b, 'roar', cap(1 - b.t / 2.2, 0, 1));
     else if (b.off > 0.7) this.#act(b, 'swipe', 1.7 - b.off);
     else b.lean = 0;
     b.tip = 1.2 * b.up + b.lean;
+  }
+  // ---- fishing. Early and late, and all day while the salmon come up, it goes down to the water, walks in to its knees, stands, and looks. Then the forepaws come
+  // down with all of it behind them, and mostly there is nothing under them. What it gets it carries to the bank, and eats lying down with the fish between its paws.
+  #hungry(b) {
+    const { land } = this;
+    if (b.fish) return true;
+    if (!land.shore || b.put || b.rest || this.time < (b.fished ?? 3)) return false;
+    const dark = land.dark();
+    if (!(land.leaps?.(b.x, b.z) || (dark > 0.02 && dark < 0.85) || b.fishes)) return false;
+    b.fished = this.time + 120;
+    const at = land.shore(b.x, b.z, 240, 3)?.find(p => this.#ford(p));
+    if (!at) return false;
+    b.fish = {
+      stage: 'go',
+      t: 0,
+      bank: { x: at.x + Math.sin(at.yaw) * 2.5, z: at.z + Math.cos(at.yaw) * 2.5 },
+      at,
+      got: 0,
+      tries: 0,
+    };
+    b.goal = null;
+    return true;
+  }
+  // How deep it is there for it, and the first place out from the bank where it comes up to its knees.
+  #deep(x, z) {
+    return this.land.deep?.(x, z) ?? 0;
+  }
+  #ford(p) {
+    for (let d = 0.5; d < 9; d += 0.4) {
+      const x = p.x - Math.sin(p.yaw) * d,
+        z = p.z - Math.cos(p.yaw) * d,
+        w = this.#deep(x, z);
+      if (w > 0.85) return null; // it falls off too steeply
+      if (w > 0.32) return (p.in = { x, z });
+    }
+    return null;
+  }
+  // [how fast, which way, head down, up on its hind legs, may go into water]
+  #fishes(b, dt) {
+    const F = b.fish,
+      { land } = this,
+      next = s => Object.assign(F, { stage: s, t: 0, hop: 0 });
+    F.t += dt;
+    F.look = 0;
+    if (F.stage === 'go') {
+      busy(b, 'walk', dt);
+      if (far(b, F.at) < 1.2) next('in');
+      if (F.t > 260) {
+        b.fish = null;
+        b.fished = this.time + 300;
+      }
+      const wet = far(b, F.at) < 7;
+      return [1.15, way(b, F.at), 0.4, 0, wet];
+    }
+    if (F.stage === 'in') {
+      busy(b, 'wade', dt);
+      if (far(b, F.at.in) < 0.7 || F.t > 25) {
+        next('look');
+        F.wait = R(3.5, 13);
+        F.face = way(b, F.at.in) || b.yaw;
+        F.turn = b.yaw + R(-0.7, 0.7);
+      }
+      return [0.6, way(b, F.at.in), 0.45, 0, true];
+    }
+    if (F.stage === 'look') {
+      busy(b, 'fish', dt, F.wait);
+      const leap = land.leaps?.(b.x, b.z);
+      F.look = 0.45 * Math.sin(F.t * 0.9 + b.seed * 9) + 0.12 * Math.sin(F.t * 2.7);
+      if (leap) {
+        // where they leap by, it only has to be there in time
+        F.turn = way(b, leap);
+        if (leap.t < 0.35) return (next('snap'), [0, F.turn, -0.1, 0.25, true]);
+        return [0, F.turn, 0.1, 0, true];
+      }
+      // a step or two to a better place, never deeper than its belly
+      let v = Math.sin(F.t * 0.7 + b.seed * 12) > 0.72 ? 0.35 : 0;
+      const x = b.x - Math.sin(b.yaw) * 1.1,
+        z = b.z - Math.cos(b.yaw) * 1.1,
+        w = this.#deep(x, z);
+      if (v && (w > 0.7 || w < 0.2)) {
+        v = 0;
+        F.turn = way(b, F.at.in) + R(-0.5, 0.5);
+      }
+      if (F.t > F.wait) {
+        next('pounce');
+        land.splash?.(b.x - Math.sin(b.yaw) * 1.2, land.h(x, z) + w, b.z - Math.cos(b.yaw) * 1.2, 0.4);
+      }
+      return [v, F.turn, 0.78, 0, true];
+    }
+    if (F.stage === 'pounce' || F.stage === 'snap') {
+      busy(b, 'pounce', dt, 1);
+      const up = F.t < 0.32,
+        T = F.stage === 'snap' ? 0.9 : 1.7;
+      if (!up && !F.hit) {
+        F.hit = true;
+        F.tries++;
+        const x = b.x - Math.sin(b.yaw) * 1.3 * b.size,
+          z = b.z - Math.cos(b.yaw) * 1.3 * b.size;
+        if (F.stage === 'pounce') {
+          land.splash?.(x, land.h(x, z) + this.#deep(x, z), z, 1);
+          this.say('splash', b);
+        }
+        b.catch = land.catch ? land.catch(b, { x, z }) : Math.random() < 0.34 ? { size: R(4.4, 6.5) } : null;
+      }
+      if (F.t > T) {
+        F.hit = false;
+        if (b.catch) next('out');
+        else {
+          next(F.tries > 9 || (F.tries > 5 && Math.random() < 0.3) ? 'done' : 'look');
+          F.wait = R(3, 12);
+          F.turn = b.yaw + R(-0.9, 0.9);
+          begin(b, 'shake');
+        }
+      }
+      F.hop = up ? 0.22 * Math.sin((F.t / 0.32) * 3.14) : 0;
+      return [up ? 1.6 : 0, b.yaw, up ? 0.1 : F.t < 1 ? 1 : 0.6, up ? 0.38 : 0, true];
+    }
+    if (F.stage === 'out') {
+      busy(b, 'wade', dt);
+      if (far(b, F.bank) < 0.9 || F.t > 30) next('eat');
+      return [0.8, way(b, F.bank), 0.15, 0, true];
+    }
+    if (F.stage === 'eat') {
+      busy(b, 'eat', dt, 20);
+      F.look = 0.15 * Math.sin(F.t * 2.1);
+      if (F.t > 14 + 9 * b.seed) {
+        b.catch = null;
+        F.got++;
+        next(F.got > 1 + 2 * b.seed ? 'done' : 'in');
+      }
+      return [0, b.yaw, F.t < 1.5 ? 0.5 : 0.92 + 0.08 * Math.sin(F.t * 5), 0, true];
+    }
+    // enough: it shakes the water off and goes back up into the wood
+    b.fish = null;
+    b.fished = this.time + (F.got ? 900 : 300);
+    b.goal = { ...b.home };
+    b.wait = 90;
+    begin(b, 'shake');
+    return [0, b.yaw, 0.2, 0, true];
+  }
+  // What it has in its mouth, or between its paws.
+  #held(b) {
+    const eats = b.fish?.stage === 'eat',
+      l = 1.22 * b.size,
+      c = b.catch;
+    return Object.assign((c.item ??= { kind: 'fish', v: 0, step: 0, low: 0, seed: 0.3, coat: Math.random() < 0.4 ? 1 : 0, bank: 0 }), { size: c.size ?? 5, x: b.x - Math.sin(b.yaw) * l, z: b.z - Math.cos(b.yaw) * l, y: b.y + (eats ? 0.12 : 0.62 * b.size), yaw: b.yaw + 1.57, step: (c.item.step ?? 0) + (eats ? 0 : 0.35) }); // prettier-ignore
   }
   // Whether it can walk from a towards b, for as far as `most` metres, without coming where land.wet says it would rather not go. Once it stands in such
   // a place itself, any way out will do.
@@ -717,7 +918,7 @@ export class Wild {
     }
     return true;
   }
-  #go(b, dt, v, to_, low) {
+  #go(b, dt, v, to_, low, wades = false) {
     const { land } = this;
     if (v && (b.see = (b.see ?? 0) - dt) < 0) {
       b.see = 0.15;
@@ -730,7 +931,7 @@ export class Wild {
         const a = wrap(way(b, t) - b.yaw);
         if (Math.abs(a) < 1.3) turn -= Math.sign(a || 1) * (1.3 - Math.abs(a)) * 0.9;
       }
-      if (land.wet?.(b.x - Math.sin(b.yaw) * 4, b.z - Math.cos(b.yaw) * 4)) turn += 1.4;
+      if (!wades && land.wet?.(b.x - Math.sin(b.yaw) * 4, b.z - Math.cos(b.yaw) * 4)) turn += 1.4;
       b.turn = cap(turn, -1.4, 1.4);
     }
     const off = wrap(to_ + (v ? (b.turn ?? 0) : 0) - b.yaw);

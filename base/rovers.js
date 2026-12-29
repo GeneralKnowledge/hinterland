@@ -7,6 +7,7 @@
 import { Bodies } from './bodies.js';
 import { among, wrap } from './kin.js';
 import { hash, smooth } from './random.js';
+import { habit, drop, post } from './atease.js';
 
 const { sin, cos, atan2, hypot, min, max, floor, abs, PI } = Math,
   R = (a, b) => a + (b - a) * Math.random(),
@@ -356,7 +357,8 @@ export class Rovers {
         low = 0,
         lie = 0,
         look = 0,
-        turn = 4;
+        turn = 4,
+        how = null;
       const n = among(list, b, b.small ? { room: 0.5, hold: 2.5 } : HUDDLE);
       if (e.mood === 'charge' && !b.small && (b === lead || b.hurt)) {
         v = 7.2;
@@ -394,17 +396,10 @@ export class Rovers {
         low = 0.35;
       } else if (abroad) {
         // nose in the ground, all of them a little apart, and the ground behind them looks like a ploughed field
-        if ((b.wait -= dt) < 0) {
-          const a = R(0, 6.28),
-            r = (place.r ?? 7) * Math.sqrt(Math.random());
-          b.goal = b.goal ? null : { x: place.x + sin(a) * r, z: place.z + cos(a) * r };
-          b.wait = b.goal ? 6 : R(5, 14);
-        }
-        const g = b.goal && { x: b.goal.x + n.x, z: b.goal.z + n.z };
-        if (g && far(b, g) > 0.6) [v, yaw] = [0.6, way(b, g)];
-        else if (hypot(n.x, n.z) > 0.25) [v, yaw] = [0.45, atan2(-n.x, -n.z)];
-        low = 1;
-        look = 0.42 * sin(this.t * 2.6 + b.seed * 9);
+        how = habit(b, dt, { way: 'boar', mood: b.small ? 'young' : 'graze', mates: list, trunk: b.small ? null : post(b, dt, (...a) => this.land.trunks?.(...a) ?? []), walk: 1, home: b.mum ? { x: b.mum.x, z: b.mum.z, r: 4 } : { x: place.x, z: place.z, r: place.r ?? 7 } }); // prettier-ignore
+        ({ v, yaw, low, look, lie } = how);
+        if (hypot(n.x, n.z) > 0.25 && !lie && b.doing !== 'nuzzle' && b.doing !== 'play')
+          [v, yaw] = [max(v, 0.45), atan2(-n.x, -n.z)];
         if (b.small && Math.random() < dt * 0.02) this.say('squeak', b);
       } else {
         // the day: one heap, all lying the same way or not
@@ -413,10 +408,18 @@ export class Rovers {
           r = 0.62 * Math.sqrt(i) * (b.small ? 0.8 : 1.05),
           g = { x: e.x + sin(a) * r, z: e.z + cos(a) * r };
         if (far(b, g) > 0.35 && !b.lies) [v, yaw] = [1, way(b, g)];
-        else [b.lies, lie] = [true, 1];
+        else {
+          // one gets up now and then, turns itself, scratches, and lies down again
+          how = habit(b, dt, { way: 'boar', mood: 'rest', mates: list });
+          ({ low, look } = how);
+          [b.lies, lie] = [true, 1];
+        }
       }
       if (v) b.lies = false;
+      if (!how) drop(b);
       this.#move(b, dt, b.lie > 0.3 ? 0 : v, yaw, { low, turn });
+      if (how?.bank) b.bank = how.bank;
+      b.hop = how?.hop ?? 0;
       b.lie = to(b.lie, lie, dt * (lie ? 1.3 : 5));
       b.look = to(b.look, look, dt * 4);
       b.tail = to(b.tail, e.mood === 'calm' ? 0 : 1, dt * 5);

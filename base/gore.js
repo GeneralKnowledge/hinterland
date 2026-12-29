@@ -22,7 +22,7 @@ const N = 14,
   CUTS = 5, // that many are drawn; after that the smallest makes room
   DRIES = 240, // seconds until what is on somebody no longer shines
   HOURS = 40, // hours until two thirds of it have worn off, if nobody washes
-  KIND = { slash: 1, stab: 2, stump: 3 };
+  KIND = { slash: 1, stab: 2, stump: 3, bound: 4 };
 export const WIDE = 6 + CUTS * 3; // texels to a row
 // Where the shoulder is cut: down beside the neck, a little inwards. How far out that is at a height, at rest.
 export const seam = y => 0.075 + 0.07 * (y - 1.1);
@@ -289,9 +289,42 @@ export class Gore {
     g.wet = 0;
   }
   // Bound up or healed over: no wound is to be seen any more.
-  closes(p) {
+  closes(p = ME) {
     const g = this.all.get(p);
     if (g) ((g.cuts = g.cuts.filter(c => c.kind === 'stump')), (g.guts = 0));
+  }
+  // What somebody has had for longer, as wounds.js keeps it (list): open where nobody has seen to it yet, and under a strip of linen, that lets some of it through,
+  // where somebody has. Asked every frame, and only done when something is different.
+  shows(p, list) {
+    let sig = list.length;
+    for (const w of list) sig += (w.care > 0.25 ? 7 : 1) * (w.key.charCodeAt(0) + w.key.charCodeAt(3) / 7) + Math.round(w.fest * 5) / 9; // prettier-ignore
+    let g = this.all.get(p);
+    if ((g?.sig ?? 0) === sig) return;
+    g = this.of(p);
+    const fresh = g.sig === undefined && !g.cuts.length;
+    g.sig = sig;
+    g.cuts = g.cuts.filter(c => c.kind !== 'bound' || c.what);
+    for (const w of list) {
+      if (w.deep < 0.12) continue;
+      const side = w.key.endsWith('R') ? 1 : -1,
+        limb = /^(arm|leg)/.test(w.key),
+        mine = g.cuts.filter(c => region(c.at) === w.key);
+      if (w.care > 0.25) {
+        const end = mine.find(c => c.kind === 'stump' || c.what),
+          y = end?.at[1] ?? mine[0]?.at[1] ?? { arm: 1.02 + 0.26 * g.seed, leg: 0.3 + 0.35 * g.seed, bel: 1.06, bac: 1.26, hea: 1.71 }[w.key.slice(0, 3)]; // prettier-ignore
+        g.cuts = g.cuts.filter(c => !mine.includes(c));
+        if (w.key === 'belly') g.guts = 0;
+        if (limb || w.key === 'back') g.split = null;
+        if (w.key === 'head') g.skull = null;
+        g.cuts.push({ kind: 'bound', what: end && (end.what ?? w.key), side, at: [limb ? (w.key[0] === 'a' ? 0.224 : 0.09) * side : 0, w.key === 'head' ? 1.71 : y, 0], long: 0.2, wide: limb ? (end ? 0.1 : 0.062) : w.key === 'head' ? 0.026 : 0.085, I: mine[0]?.I && !end ? mine[0].I : [0, 0, 1], N: [0, 1, 0], ran: min(1, 0.25 + 0.5 * w.deep + 0.5 * w.fest), t: 999, flows: 0 }); // prettier-ignore
+        while (g.cuts.length > CUTS) g.cuts.shift();
+      } else if (fresh && !mine.length && w.how !== 'blunt') {
+        const at = skin({ arm: [0.224 * side, 1 + 0.35 * g.seed, -0.05], leg: [0.09 * side, 0.5 + 0.3 * g.seed, -0.08], bel: [0.1 * (g.seed - 0.5), 1.05, -0.11], bac: [0.2 * (g.seed - 0.5), 1.28, -0.11], hea: [0.05 * (g.seed - 0.5), 1.68, -0.08] }[w.key.slice(0, 3)]); // prettier-ignore
+        const c = this.cut(p, { at, way: [0.6, -0.6 + g.seed, 0.5], kind: w.how === 'stab' ? 'stab' : 'slash', long: 0.05 + 0.12 * w.worst, wide: 0.004 + 0.012 * w.deep }); // prettier-ignore
+        ((c.t = 999), (c.ran = 0.7));
+      }
+    }
+    g.any = true;
   }
   save(p) {
     const g = this.all.get(p);
@@ -302,7 +335,8 @@ export class Gore {
 export function opens(hit, at, way, weight, wear = 0) {
   if (!at || !hit.edge || weight * (0.4 + 0.7 * (hit.square ?? 1)) < 0.55) return null;
   const down = -way[1];
-  if (hit.part === 'head' && at[1] > 1.62 && down > 0.7 && weight > 0.8 && !(wear & WEAR.helmet)) return 'skull';
+  if (hit.part === 'head' && at[1] > 1.62 && down > 0.7 && weight > 0.8 && !(wear & WEAR.helmet))
+    return 'skull';
   if (wear & WEAR.plates) return null;
   if (down > 0.5 && at[1] > 1.32 && abs(at[0]) > 0.03 && abs(at[0]) < 0.26 && /neck|chest|arm/.test(hit.part))
     return 'shoulder';
@@ -310,6 +344,8 @@ export function opens(hit, at, way, weight, wear = 0) {
     return 'belly';
   return null;
 }
+// Which of the parts of wounds.js a place is on.
+const region = ([x, y]) => abs(x) > 0.185 && y > 0.75 && y < 1.5 ? (x < 0 ? 'armL' : 'armR') : y < 0.93 ? (x < 0 ? 'legL' : 'legR') : y > 1.5 ? 'head' : y > 1.15 ? 'back' : 'belly'; // prettier-ignore
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 // Which way is in, from a place on the skin of somebody at rest.
 function inward([x, y, z]) {

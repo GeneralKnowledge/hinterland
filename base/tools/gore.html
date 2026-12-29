@@ -39,6 +39,9 @@
     near: { gear: 4, does: (g, p) => { for (const k of ['chest', 'foreR', 'armR']) g.on(p, k, 0.22); g.on(p, 'head', 0.12); g.on(p, 'weapon', 0.35); } },
     butcher: { gear: 4, does: (g, p) => { for (const k of ['chest', 'foreR', 'armR', 'armL', 'foreL', 'belly', 'head', 'thighR', 'thighL']) g.on(p, k, 0.5); g.on(p, 'weapon', 0.9); } },
     armoured: { gear: 4, wear: WEAR.plates + WEAR.helmet + WEAR.shield, does: (g, p) => { for (const k of ['chest', 'foreR', 'armR', 'head', 'shield']) g.on(p, k, 0.4); g.on(p, 'weapon', 0.6); } },
+    bound: { frail: { legL: 0.5 }, does: (g, p) => { g.struck(p, { part: 'arm', edge: true, side: 1 }, { at: [0.224, 1.05, -0.054], way: [1, -0.3, 0], n: 0.2 }); g.shows(p, [{ key: 'armR', deep: 0.5, worst: 0.5, how: 'cut', care: 0.6, fest: 0.1 }, { key: 'legL', deep: 0.7, worst: 0.7, how: 'cut', care: 0.6, fest: 0.5 }, { key: 'belly', deep: 0.5, worst: 0.5, how: 'cut', care: 0.6, fest: 0.2 }, { key: 'head', deep: 0.4, worst: 0.4, how: 'cut', care: 0.6, fest: 0.1 }]); } },
+    boundstump: { lost: [{ what: 'arm', side: 1, low: true }], does: (g, p) => { g.stump(p, { what: 'arm', side: 1, low: true }); g.shows(p, [{ key: 'armR', deep: 0.9, worst: 1, how: 'cut', care: 0.6, fest: 0.2 }, { key: 'back', deep: 0.7, worst: 1, how: 'cut', care: 0.6, fest: 0.4 }]); } },
+    old: { does: (g, p) => g.shows(p, [{ key: 'armR', deep: 0.5, worst: 0.6, how: 'cut', care: 0, fest: 0.1 }, { key: 'back', deep: 0.5, worst: 0.6, how: 'cut', care: 0, fest: 0.1 }]) },
     dried: { gear: 5, does: (g, p) => { for (const k of ['chest', 'foreR', 'armR', 'belly']) g.on(p, k, 0.45); g.on(p, 'weapon', 0.6); } },
   };
   window.bench = {

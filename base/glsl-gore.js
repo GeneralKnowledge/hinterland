@@ -66,6 +66,12 @@ void bloody(float id,float b,vec3 p,inout vec3 alb,inout vec3 n,vec3 V,inout flo
   if(!held&&(b<22.5||b>23.5)&&(b<38.5||b>39.5))for(int i=0;i<5;i++){
     if(i>=cuts)break;vec4 A=texelFetch(tGore,ivec2(6+i*3,row),0),N=texelFetch(tGore,ivec2(7+i*3,row),0),I=texelFetch(tGore,ivec2(8+i*3,row),0);vec3 d=p-A.xyz;
     bool arm=b>4.5&&b<8.5||b>44.5&&b<48.5;if(abs(d.x)>.34||I.w<2.99&&arm!=(abs(A.x)>.185&&A.y>.75)||d.x*A.x<-.2||arm&&p.x*A.x<0.)continue;
+    if(I.w>3.99){ // bound up: linen wound round it, over the sleeve, and what comes through
+      if(arm!=(abs(A.x)>.185)||abs(A.x)>.05&&(p.x*A.x<0.||!arm&&(b<.5||b>4.5)))continue;
+      float r=fract(I.w),fold=texture2D(tN,p.xy*5.+p.z*4.).x-.5,s=d.y+.10*(abs(A.x)>.05?p.z:p.x*.35)+.010*fold,q1=fract(s/.024+.5),cov=1.-smoothstep(N.w-.003,N.w,abs(s)+.006*fold);
+      if(cov>0.){vec3 li=vec3(.29,.245,.17)*(.72+.38*smoothstep(.0,.25,q1)+.35*fold);float so=length(vec3(d.x,s*1.3,d.z)-dot(d,I.xyz)*I.xyz),ro=smoothstep(.015+.05*r,.003+.03*r,so+.03*fold)*step(dot(d,I.xyz),.03);
+        li=mix(li,mix(vec3(.20,.10,.05),vec3(.105,.012,.008),smoothstep(.35,.8,ro)),ro*.92);alb=mix(alb,li,cov);open=max(open,cov);glint*=1.-.8*cov;}
+      continue;}
     float kind=floor(I.w),ran=fract(I.w),deep=dot(d,I.xyz),j=texture2D(tN,p.xy*9.+p.z*7.).x-.5,j2=texture2D(tN,(p.xy+p.zz)*31.).x-.5;
     if(kind>2.5){float e=(p.y-A.y)*N.x-.035+.03*j;if(length(d.xz)<.12&&e<.10&&e>-.11){open=max(open,1.-smoothstep(.0,.012,e));vec3 m=mix(vec3(.22,.014,.010),vec3(.09,.004,.003),smoothstep(-.1,.15,j2+j));float bn=1.-smoothstep(.016,.021,length(d.xz)+.01*j2);alb=mix(alb,mix(m,vec3(.55,.46,.32),bn),1.-smoothstep(.0,.012,e));B=max(B*(1.-open),(1.-smoothstep(.0,.10,e+.12*j))*(1.-open));}continue;}
     if(deep>.095)continue;

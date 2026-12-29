@@ -617,7 +617,10 @@ export class People {
     this.wounds.day = day;
     for (const o of list) {
       const w = this.wounds.now(o.p);
-      if (w) ((o.frail = w.frail), (o.lost = w.lost.length ? w.lost : null));
+      if (w)
+        ((o.frail = w.frail),
+          (o.lost = w.lost.length ? w.lost : null),
+          o.d < 60 && this.gore.shows(o.p, w.list));
       // what they lost long ago, for whoever keeps that: lostBy(o) gives it as wounds.js has it
       else if (!o.lost && this.lostBy) {
         const l = this.lostBy(o);

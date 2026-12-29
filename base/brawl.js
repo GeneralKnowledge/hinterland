@@ -12,7 +12,7 @@ import { severs } from './wounds.js';
 import { opens, skin } from './gore.js';
 import { ROUND } from './medley.js';
 import { tread } from './tread.js';
-import { lifts, quick } from './frail.js';
+import { lifts, quick, strong } from './frail.js';
 import { choose, follow } from './aiming.js';
 import { speed, during, kindOf, ways, placed, stops } from './swing.js';
 import { shoots, NEAR as CLOSE } from './archery.js';
@@ -98,6 +98,10 @@ export class Brawl {
   quick(o) {
     const w = this.people.wounds.now(o.p);
     return w ? quick(w) : 1;
+  }
+  strong(o) {
+    const w = this.people.wounds.now(o.p);
+    return w ? strong(w) : 1;
   }
   leg(p, more = 0) {
     const { wounds } = this.people;
@@ -920,7 +924,7 @@ export class Brawl {
         name: f.name,
         long: A.long,
         high,
-        weight: A.weight * heavy,
+        weight: A.weight * heavy * this.strong(o),
         blunt: A.blunt,
         yaw: f.yaw,
         swing: S,
@@ -960,7 +964,11 @@ export class Brawl {
     const hit = this.#meets(o, f, foe, at, how, st),
       { D, A } = how,
       weight =
-        A.weight * this.#force(f.blow?.swing, A) * (f.weak ?? 1) * (f.battle ? f.battle.brings(f, foe) : 1);
+        A.weight *
+        this.strong(o) *
+        this.#force(f.blow?.swing, A) *
+        (f.weak ?? 1) *
+        (f.battle ? f.battle.brings(f, foe) : 1);
     // whoever has thrown themselves into it and met nothing, or a shield, stands open for a moment
     const S = f.blow?.swing,
       s = this.skill(o);

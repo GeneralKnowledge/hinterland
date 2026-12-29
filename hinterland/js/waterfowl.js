@@ -76,6 +76,7 @@ export class Waterfowl extends Fowl {
       {
         h: sample,
         level: water,
+        open: (x, z) => g.ice?.open(x, z) ?? true,
         dark: () => smooth(0.02, -0.12, g.sky.sun.y),
         year,
         prowl: (x, z, r) => (g.rovers?.threats() ?? []).filter(t => hypot(t.x - x, t.z - z) < r),

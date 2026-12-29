@@ -11,7 +11,7 @@ import { waters } from '../waterfowl.js';
 import { tonight } from '../starlings.js';
 import { YEAR } from 'base/season.js';
 import { glade } from 'weald/js/land.js';
-import { copse, copsesNear } from 'weald/js/shire.js';
+import { copse, copsesNear, meresNear } from 'weald/js/shire.js';
 import { DAM, now, on } from '../beavers/pond.js';
 import { Flow, round, open } from './flow.js';
 
@@ -265,6 +265,45 @@ const meadow = {
       look: it => (it.near ? { ...it.near, y: it.near.y + 0.1 } : spot(it.x, it.z, 0.2)),
     },
   ], // prettier-ignore
+};
+// It pours, and everybody waits; then it is over, and they shake the water out.
+const downpour = {
+  place() {
+    let best = null;
+    const ci = floor(HERE.x / SQUARE),
+      cj = floor(HERE.z / SQUARE);
+    for (let i = ci - 2; i <= ci + 2; i++)
+      for (let j = cj - 2; j <= cj + 2; j++) {
+        const h = herdAt(i, j),
+          d = h && hypot(h.x - HERE.x, h.z - HERE.z) + 600 * glade(h.x, h.z);
+        if (h && d > 200 && (!best || d < best.d)) best = { d, i, j, x: h.x, z: h.z, a: 0 };
+      }
+    return best;
+  },
+  day: 37,
+  T: 0.25,
+  sky: 'rain',
+  aside: (g, it) => ({ x: it.x - 52, z: it.z - 40 }), // further off than they let anybody come
+  each(g, it, f, dt) {
+    const l = deer.herd(g, it),
+      c = g.woods.beasts.herds.get(`${it.i},${it.j}`)?.cover;
+    if (c?.tree) it.tree = c;
+    if (l.length) follow(it, 'mid', mean(l), dt, 0.7);
+    if (it.a === 0 && it.tree) it.a = open(g, it.tree, 1, 11);
+    if (f.mode === 'stop' && f.t > 24) g.skies.set('fair');
+    it.shakes ||= f.t > 24 && l.some(b => b.doing === 'shake');
+  },
+  say: [
+    [2, (g, it) => (it.tree ? 'When it pours, even the deer wait under a tree.' : 'Then it pours.')],
+    [14, (g, it) => (it.tree ? 'They stand with their backs to the wind.' : null)],
+    [30, (g, it) => (it.shakes ? 'And when it is over, each of them shakes itself.' : 'Then it is over.')],
+  ], // prettier-ignore
+  shots: [
+    { secs: 13, wide: 40, eye: (it, f, u) => { const p = round(11 - 2 * u, 0, it.a, 0.25)(it.tree ?? it, u); return spot(p.x, p.z, 1.2); }, look: it => (it.mid ? { ...it.mid, y: it.mid.y + 1 } : spot(it.x, it.z, 1)) },
+    { secs: 26, wide: 27, eye: (it, f, u) => { const p = round(8, 0, it.a + 0.25, 0.4)(it.tree ?? it, u); return spot(p.x, p.z, 1); }, look: (it, f) => { const b = keep(it, 'one', deer.herd(f.g, it), b => !b.mum); if (b) follow(it, 'aim', b, 0.05, 1.5); return it.aim ? { ...it.aim, y: it.aim.y + 0.8 } : spot(it.x, it.z, 1); } },
+  ], // prettier-ignore
+  done: (g, it) => it.shakes,
+  waits: 12,
 };
 // A fox comes to where the ducks are, in the last of the sun.
 const fox = {
@@ -612,7 +651,41 @@ const wolves = {
   ],
   done: (g, it) => !wolves.pack(g)?.prey || it.dead,
   waits: 40,
-  over: { days: 2, aurora: 1, high: 150, say: 'And then the ice breaks, and the water runs again.' },
+  over: { days: 2, aurora: 1, high: 150, say: 'Still water lies under ice by now.' },
+};
+// A mere in the last of the winter: ice with a hole that the ducks have kept open, and three days in which it goes.
+const thaw = {
+  place(g) {
+    let best = null;
+    for (const m of meresNear(DAM.x, DAM.z, 2200))
+      for (const p of waters(g, m.x, m.z, m.r, 1)) {
+        const d = hypot(m.x - DAM.x, m.z - DAM.z);
+        if (p.ducks > 2 && p.id.startsWith('bay') && (!best || d < best.d))
+          best = { d, x: p.x, z: p.z, a: Math.atan2(p.x - m.x, p.z - m.z) };
+      }
+    return best;
+  },
+  day: 91,
+  T: 0.2,
+  sky: 'blue',
+  passes: t => 3 * soft((t - 10) / 15),
+  aside: (g, it) => ({ x: it.x + sin(it.a) * 42, z: it.z + cos(it.a) * 42 }),
+  set: g => (g.ice.shown = { line: -400, gone: 0 }),
+  each(g, it, f) {
+    if (f.mode !== 'stop') return;
+    const u = (f.t - 10) / 15;
+    g.ice.shown = { line: g.ice.goes(it.x, it.z, max(0, min(1, u))), gone: soft((f.t - 9) / 2) };
+  },
+  end: g => (g.ice.shown = null),
+  say: [
+    [2, 'All winter the ducks have kept one hole open, only by swimming in it.'],
+    [12, 'Then come three mild days.'],
+    [24, 'And the water is water again.'],
+  ],
+  shots: [
+    { secs: 10, wide: 32, eye: (it, f, u) => { const p = round(17 - 3 * u, 0, it.a + 0.3, 0.3)(it, u); return spot(p.x, p.z, 2.6); }, look: it => spot(it.x, it.z, 0.2) },
+    { secs: 21, wide: 46, eye: (it, f, u) => { const p = round(15 + 9 * u, 0, it.a + 0.6, 0.8)(it, u); return spot(p.x, p.z, 3 + 13 * u); }, look: (it, f, u) => spot(it.x - sin(it.a) * 14 * u, it.z - cos(it.a) * 14 * u, 0) },
+  ], // prettier-ignore
 };
 // What holds them all together: one family stops the water, and everybody else moves in.
 const beavers = {
@@ -697,6 +770,7 @@ export const nature = {
       stream,
       flowers,
       meadow,
+      downpour,
       fox,
       goats,
       desert,
@@ -704,6 +778,7 @@ export const nature = {
       toadstools,
       bear,
       wolves,
+      thaw,
       beavers,
     ]),
 };

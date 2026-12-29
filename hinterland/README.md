@@ -37,6 +37,7 @@ is never on the map and nothing says where it is.
 - There is one weather, `base/climate.js`, worked out from the date and the number of the world: what falls on the traveller, how dry the villages have it, what every field and city gets from its land, the floods at the fords and what carters say of it are the same. Nothing rolls dice for its own rain, and nobody's deeds change it.
 - There is one store of food in Birchholt and one in Ashcote: `lives/larder.js` says what could be sold there, `trade.stores` puts it before the carts and says what came and went. A raid, a cart that never arrives or a bad year is then felt at their tables; their households' own bread is never for sale.
 - `js/snow.js` (`g.snow`) is snow over this land and the tracks in snow and mud: `at(x, z)` how much lies there, `soft(x, z)` whether a foot sinks in. None in the sand, no tracks on bridges and planks.
+- `js/ice.js` (`g.ice`) is the ice on still water in the woods: `at(x, z)`, `holds(x, z)` whether one can walk on it, `open(x, z)` whether a duck can swim there. When it comes is `base/frost.js`.
 - `js/old-desert.js` and `js/peoples.js` are what each game's own `main.js` does to keep its land going. Each is a `stage.part()`, switched
   off whole when nobody is near enough to see it.
 - `js/atlas.js` is what the map (`base/chart.js`) shows and which names stand over places from the air. Hidden places are left out on purpose.

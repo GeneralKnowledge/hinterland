@@ -493,6 +493,7 @@ export class Forest extends Part {
     this.homes = new Steads(stage);
     this.things = only(new Litter(stage, this.homes.mat, g.st.taken.weald), 'weald');
     this.brooks = new Brooks(stage);
+    this.brooks.water.freezes.value = 1;
     this.mist = new Puffs(stage, 26);
     this.people = new People(
       stage,
@@ -530,6 +531,8 @@ export class Forest extends Part {
       shore: (x, z, r, n) => shore(x, z, r, { wet: deep, h: sample }, n),
       wet: deep,
       day: g.date,
+      rain: () => g.air?.rain ?? 0,
+      lee: () => Math.atan2(-stage.U.uWind.value.x, -stage.U.uWind.value.y), // down the wind
       rough: () => g.rovers?.rough() ?? [],
     });
     this.beasts.onCry = (what, b) => this.wild.hear(what, b);

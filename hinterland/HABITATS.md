@@ -130,6 +130,12 @@ gone. Real ones raise two or three broods a year, these three*. Both parents bri
 - **Boar and deer.** Before they go to feed, wild boar go to the water a little before sunset*, to the same flat banks where deer drink. Deer do not run from them; they walk off, and come back when the boar have gone. Roe deer were found to keep out of the way of wild boar and to come to feeding places at other hours the more boar there were; that they leave the water to them is Claude's reading*.
 - **Crows and wolves.** Crows do not follow the wolves. Of 69 ravens watched for two and a half years only one ever followed a wolf for long; they fly straight to where wolves often kill. So parties of crows here look in at places where wolves had a deer in the last 40 days*, whether anything lies there or not.
 
+## In rain, ice and high water
+
+- **Heavy rain.** Deer shelter from it, and come out if it lasts; here under the thickest trunk within 90 m*, tails to the wind*, for up to seven minutes*. Feral goats use shelter more when it rains, so the wild goats go up to their rocks. Foxes stay below ground* and a blackbird covers her chicks*. Ducks don't mind. When it is over, whoever stood in it shakes itself. In light rain all goes on as before*.
+- **Ice.** Every snowfall brings frost with it, which freezes the meres, the fens and the beavers' pond down to a height of its own and stays three days longer than the snow*. The shallows freeze first and running water stays open. Swans and ducks keep a patch of water for themselves, here by swimming in it*. Beavers stay under the ice, in and about the lodge, and live on the branches they sank there. Thick ice carries people*; when it breaks up it carries nobody.
+- **High water.** After much rain, and in the first two weeks of spring*, the brook brings more than the beavers' dam lets through, and it runs over the top all along it. A dam holds water back only until its lowest places are overtopped.
+
 ## Wolves at home
 
 Here and there*, far from houses and roads, wolves have dug out a warren. The pups come out about three weeks old and are there until autumn. One grown wolf stays with them; another comes home from the
@@ -188,6 +194,7 @@ What grows changes with height, as in the Alps, squeezed into a land whose highe
 - Young ones: [water deer, with red deer compared](https://www.wildlifeonline.me.uk/animals/article/water-deer-reproduction-suckling-behaviour) · [cygnets](https://birdfact.com/articles/baby-swans)
 - Blackbirds: [the numbers](https://bto.org/learn/about-birds/birdfacts/blackbird) · [nest and food](https://www.songbird-survival.org.uk/songbirds/blackbird)
 - Meetings: [ravens and wolves](https://www.washington.edu/news/2026/03/12/instead-of-tracking-wolves-to-prey-ravens-remember-and-revisit-common-kill-sites) · [roe deer and wild boar](https://stud.epsilon.slu.se/19591/)
+- Weather: [deer](https://thedeerinitiative.co.uk/wp-content/uploads/2024/07/deer-behaviour.pdf) · [goats](https://stir.ac.uk/research/hub/publication/642895) · [swans and ice](https://theswansanctuary.org.uk/cause/swan-stuck-in-the-ice/) · [beavers in winter](https://www.nps.gov/gaar/learn/nature/beaver-natures-engineer.htm) · [water over beaver dams](https://pubs.aina.ucalgary.ca/arctic/Arctic43-3-223.pdf)
 - Wolves: [families](https://www.wolf.org/wolf-info/wild-kids/wolf-families) · [what they do when people come](https://www.frontiersin.org/articles/10.3389/fevo.2022.792916/full)
 
 [Alder](https://www.forestresearch.gov.uk/tools-and-resources/tree-species-database/common-or-black-alder-car/) ·

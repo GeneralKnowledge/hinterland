@@ -63,6 +63,7 @@ import { Foragers } from './rovers.js';
 import { Keeping } from './keeping.js';
 import { indoors } from './indoors.js';
 import { Snow } from './snow.js';
+import { Ice } from './ice.js';
 import { Haulage } from './haulage.js';
 import { Hives } from './bees.js';
 import { butterfliesOf } from './butterflies.js';
@@ -273,6 +274,7 @@ join(g, pages(g));
 join(g, { life: new Life(g) });
 air.skies.course = () => heaven(g.date(), st.seed); // one weather for the sky, the fields, the villages and what people say of it (base/climate.js)
 join(g, { snow: new Snow(g) }); // when it snows, and what everybody leaves behind in it
+join(g, { ice: new Ice(g) }); // on still water in winter
 join(g, { wild: new Wild(g) });
 g.wild.troubles = g.needs.troubled;
 join(g, { outcasts: new Outcasts(g) }); // those who were sent away, at their fires

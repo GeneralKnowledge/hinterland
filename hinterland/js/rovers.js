@@ -39,6 +39,7 @@ export class Foragers extends Rovers {
         h: sample,
         dark: () => smooth(0.02, -0.12, g.sky.sun.y),
         day: g.date,
+        rain: () => g.air?.rain ?? 0,
         trunks: (x, z, r) => [g.grove].flatMap(q => q.around(x, z, r).map(e => e.d)),
         wet: (x, z) => water(x, z) > sample(x, z) - 0.05,
         // from the last of the light until it has come back, and earlier while there are cubs to feed

@@ -26,6 +26,10 @@ export class Purses {
     if (N) N.coin -= had;
     return had;
   }
+  // In whole coins, for somebody who keeps no halves.
+  coins(id, n) {
+    return this.take(id, Math.floor(Math.min(n, Math.max(0, this.trade.s.nodes[id]?.coin ?? 0))));
+  }
   put(id, n) {
     const N = this.trade.s.nodes[id];
     if (N && n > 0) N.coin = (N.coin ?? 0) + n;
@@ -37,7 +41,8 @@ export class Purses {
   }
   // Out of the purse of a place into somebody's own, o: { coin }, or with n below 0 the other way: what they live on goes to those who live round them.
   gives(id, o, n) {
-    const had = n < 0 ? -Math.min(-n, Math.max(0, o.coin)) : this.take(id, n);
+    const had =
+      n < 0 ? -Math.min(-n, Math.max(0, o.coin)) : Number.isInteger(n) ? this.coins(id, n) : this.take(id, n);
     o.coin += had;
     if (had < 0) this.put(id, -had);
     return Math.abs(had);
@@ -102,7 +107,12 @@ export class Purses {
   get all() {
     const { s } = this.trade,
       sum = l => l.reduce((n, o) => n + (o?.coin ?? 0), 0);
-    let n = sum(Object.values(s.nodes)) + sum(s.parties) + sum(s.gangs) + sum(s.pedlars?.list ?? []) + sum(s.road ?? []);
+    let n =
+      sum(Object.values(s.nodes)) +
+      sum(s.parties) +
+      sum(s.gangs) +
+      sum(s.pedlars?.list ?? []) +
+      sum(s.road ?? []);
     for (const N of Object.values(s.nodes)) {
       const { tavern, smithy, stable } = N.works?.store ?? {};
       n += sum(N.edge?.homes ?? []) + sum([tavern, smithy, stable]) + sum(N.works?.inn?.folk ?? []);
@@ -111,7 +121,8 @@ export class Purses {
       const { c } = this.trade.courts[id];
       n += c.chest + sum(Object.values(c.houses));
     }
-    for (const { inn } of this.trade.inns?.all.values() ?? []) if (inn) n += inn.w.store.coin + sum(inn.tavern.s.folk) + sum(inn.w.storm?.all ?? []);
+    for (const { inn } of this.trade.inns?.all.values() ?? [])
+      if (inn) n += inn.w.store.coin + sum(inn.tavern.s.folk) + sum(inn.w.storm?.all ?? []);
     const { folk = {}, sheds = [] } = s.needs ?? {};
     return n + sum(Object.values(folk)) + sheds.reduce((n, o) => n + (o.holds === 'grain' || o.over ? 0 : o.n), 0) + sum(Object.values(s.thousand ?? {}).flatMap(c => Object.values(c.homes ?? {}))); // prettier-ignore
   }

@@ -3,6 +3,7 @@
 import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
+import { join } from './join.mjs';
 const root = path.resolve(import.meta.dirname, '../..'),
   LEAVE = ['tools', 'server', 'starter', 'bench', 'tests', 'game.json'],
   MOST = 512; // files a published page may have
@@ -53,8 +54,7 @@ function reach(game) {
   return seen;
 }
 export function pack(game, out) {
-  const files = [],
-    used = reach(game),
+  const used = reach(game),
     copy = (from, to) => {
       for (const e of fs.readdirSync(from, { withFileTypes: true })) {
         const a = path.join(from, e.name);
@@ -76,7 +76,6 @@ export function pack(game, out) {
         else {
           fs.mkdirSync(to, { recursive: true });
           fs.copyFileSync(a, b);
-          files.push(b);
         }
       }
     };
@@ -93,7 +92,6 @@ export function pack(game, out) {
       .map(f => `==== ${f}\n\n${fs.readFileSync(path.join(from, f), 'utf8').trim()}\n`)
       .join('\n'),
   );
-  files.push(to);
   const i = path.join(out, 'index.html'),
     s = fs
       .readFileSync(i, 'utf8')
@@ -102,7 +100,12 @@ export function pack(game, out) {
     i,
     s.replace('</head>', () => `<meta name="base" content="${baseStamp()}">\n</head>`),
   );
-  return files.map(f => ({ as: path.relative(out, f), path: path.resolve(f) }));
+  join(out, others(game));
+  return fs
+    .readdirSync(out, { recursive: true, withFileTypes: true })
+    .filter(e => e.isFile())
+    .map(e => path.join(e.parentPath, e.name))
+    .map(f => ({ as: path.relative(out, f), path: path.resolve(f) }));
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const [, , game, out] = process.argv;

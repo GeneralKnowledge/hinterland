@@ -4,7 +4,7 @@ import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.matchMedia ??= () => ({ matches: false });
-const { Makeway, Line } = await import('base/makeway.js'),
+const { Makeway, Line, thrust } = await import('base/makeway.js'),
   { Column } = await import('hinterland/js/column.js'),
   { Search } = await import('hinterland/js/search.js'),
   { USES } = await import('base/uses.js');
@@ -112,6 +112,47 @@ test('nobody falls before one of them has got there, and six abreast fill the st
     },
   );
   assert.ok(n > 2 && wide > 2.7, `${n} ${wide}`);
+});
+test('whoever looks to one side is thrust that way, whoever looks at them or away goes down before them', () => {
+  const h = () => 0.5;
+  // they march along x; to the right of that is z
+  assert.ok(thrust(Math.PI, 1, 0, -1, true, h)[1] > 0.9, 'across, though they stood on the left');
+  assert.ok(thrust(0, 1, 0, 1, true, h)[1] < -0.9);
+  for (const yaw of [Math.PI / 2, -Math.PI / 2]) assert.ok(thrust(yaw, 1, 0, 1, true, h)[0] > 1.5, 'along');
+});
+test('a cart that is still in the way is thrown out of it, and its owner sets it up again', () => {
+  const hows = {};
+  for (let id = 1; id <= 12; id++) {
+    const m = new Makeway({ shut: (x, z) => abs(z) > 7 }),
+      c = new Column({ id: 'c', way, up: () => 0, men: Array.from({ length: 31 }, (_, i) => 1000 + i), hard: 0.8, riders: 1, most: 6, wide: () => 7 }); // prettier-ignore
+    let h = null,
+      was = null,
+      free = true,
+      back = false;
+    for (let t = 0; t < 190; t += 1 / 30) {
+      const x = 10 - 0.05 * t,
+        z = id % 2 ? 0.4 : -0.6,
+        rig = { id: 'cart', x: x + 1.7, z, y: 0, yaw: Math.PI / 2 },
+        o = { id, x, y: 0, z, yaw: Math.PI / 2, go: 1, rig, hauls: rig },
+        list = [o],
+        d = 40 + 1.12 * t;
+      if (d < c.line.long + c.long) c.each(d, (id, o) => list.push({ id, ...o }));
+      const col = c.march(d);
+      m.update(list, col ? [col] : [], t, { x: 0, z: 0 });
+      h ??= m.carts[0];
+      if (was) assert.ok(hypot(rig.x - was[0], rig.z - was[1]) < 0.25, `the cart jumps at ${t}`);
+      was = [rig.x, rig.z];
+      assert.ok(abs(rig.z) < 6.5, 'in a wall');
+      if (h && col && col.head - 81 > rig.x + 4 && col.tail - 80 < rig.x && abs(rig.z) < col.wide)
+        free = false;
+      back = !!o.rig;
+    }
+    if (!h) continue;
+    hows[h.how] = (hows[h.how] ?? 0) + 1;
+    assert.ok(free, 'there is room');
+    assert.ok(back && !m.carts.length, 'it is between their hands again');
+  }
+  assert.ok((hows.tips ?? 0) + (hows.flies ?? 0) > 1, JSON.stringify(hows));
 });
 test('they draw together where it is narrow, go fewer abreast where it is narrower still, and never through each other', () => {
   const broad = new Column({ id: 'a', way, up: () => 0, men: Array.from({ length: 20 }, (_, i) => i) }),

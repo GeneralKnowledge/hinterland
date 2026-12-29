@@ -104,6 +104,8 @@ export const BOUTS = {
     watch: true,
     arms: { sword: 0, shield: 0 },
   },
+  // how a crowd goes through itself (throngs.js), and what it does when whoever is playing lays hands on one of them (base/stir.js)
+  street: { name: 'Walk in a packed street', street: true, arms: { sword: 0, shield: 0 }, sizes: [0, 0] },
   // two lines who run at each other, set up on a page (lines.js)
   lines: {
     name: 'Set two lines against each other',
@@ -112,8 +114,6 @@ export const BOUTS = {
     arms: { sword: 0, shield: 0 },
     many: {},
   },
-  // no fight at all: how a crowd goes through itself (throngs.js)
-  street: { name: 'Watch a packed street', street: true, watch: true, sizes: [0, 0] },
   // a column of soldiers through that same street, and what people make of it
   march: { name: 'Watch a triumph', street: true, troops: 'triumph', watch: true, sizes: [0, 0] },
   force: {
@@ -125,6 +125,7 @@ export const BOUTS = {
   },
   raid: { name: 'Watch soldiers search a street', street: true, troops: 'raid', watch: true, sizes: [0, 0] },
 };
+const { hypot } = Math;
 export class Arena extends Part {
   constructor(g, homes, day) {
     super();
@@ -137,7 +138,8 @@ export class Arena extends Part {
     this.was = null; // how the traveller was before
     this.round = this.won = this.lost = 0;
     this.lines = lines(); // how two lines are set against each other, as last chosen
-    const you = { blue: 1, red: -0.4 },
+    const arena = this,
+      you = { blue: 1, red: -0.4 },
       defs = Object.fromEntries(
         SIDES.map(({ id, dye }) => [id, { name: id, wants: {}, arms: 1, dye, sign: 3 }]),
       ),
@@ -166,7 +168,20 @@ export class Arena extends Part {
       own: f => you[f],
       you: f => you[f],
       wrong() {},
-      friend: p => p.folk === 'blue',
+      friend: p => p.folk === 'blue' && !this.throng?.open, // in the packed street anybody may be had a go at
+      bold: p => p.bold,
+      bond: (p, q) => this.throng?.bond(p, q) ?? 0,
+      // somebody has drawn a blade in the street: whoever has a spear comes, and everybody near runs
+      get answers() {
+        const { throng } = arena;
+        if (!throng) return null;
+        return (o, who) =>
+          o.p.job === 'guard' && !o.march
+            ? { how: 'fight', end: 25 }
+            : hypot(o.x - who.x, o.z - who.z) < (o === who ? 1 : 11)
+              ? { how: 'flee', end: 7 }
+              : null;
+      },
       strike: (p, n) => {
         p.health -= n;
         return p.health < 0.05 && (p.dead = true);
@@ -178,7 +193,7 @@ export class Arena extends Part {
         return false;
       },
       // comes a moment after they went down, and by then they may have left, or begun another bout
-      out: () => this.on && this.g.st.out && this.#over('red', true),
+      out: () => this.on && this.g.st.out && (this.throng ? this.#left() : this.#over('red', true)),
       talk: o => o.says ?? (o.party ? 'Not now.' : null),
     };
     this.people = new People(
@@ -338,6 +353,7 @@ export class Arena extends Part {
       g.visit(stand);
       while (!city.built) city.tend(0, true);
       this.throng.settle();
+      if (this.throng.open) return g.visit(stand); // among them
       const on = this.throng.scaffold();
       this.at = [on.x, on.z];
       g.visit({ ...on, y: on.y + 0.3, drop: true });
@@ -527,6 +543,12 @@ export class Arena extends Part {
     const l = [];
     for (const [id, f] of this.people.fray) if (f.p?.folk === folk && f.mode === 'fight') l.push([id, f]);
     return l;
+  }
+  // Beaten down in the street: they have had enough of it by the time one looks up, and go on.
+  #left() {
+    this.g.fight.wake(0.5);
+    this.people.stir?.ends('you');
+    this.g.hint('You come to in the street. Nobody has moved you.', 5);
   }
   // Whom somebody goes for: whoever is near, and rather one that nobody else has.
   #pick(f) {

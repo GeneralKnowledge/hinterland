@@ -3,8 +3,9 @@
 // Only sums, no picture: raise.js draws it. The same rules make the past (a year at a time) and go on while somebody plays (a day at a time).
 // Everything lies in metres from the middle of the city, [x, z]. An outline is a convex ring of such points, and nothing ever overlaps:
 // whoever builds takes the room they would like and is then cut back by each neighbour in turn. That is where the odd corners come from.
+import { ages, ageAt } from 'base/ages.js';
 import { linesOf } from './wall.js';
-import { draw, noise, lerp, smooth } from 'base/random.js';
+import { draw, noise, lerp, smooth, hash } from 'base/random.js';
 import { YEAR } from 'base/world.js';
 import { along, long } from 'base/townplan.js';
 import { HALF } from 'base/townfill.js';
@@ -125,7 +126,7 @@ const facing = to => ({
   KEPT = {
     plots: ['id', 'to', 'way', 'means', 'side', 'since', 'free', 'why', 'gap', 'against', 'close'],
     houses:
-      'id plot kind since state at mat foot reused roof floors top jetty door look means flues why turn over up'.split(
+      'id plot kind since state at mat foot reused roof floors top jetty door look means flues why turn over up faced'.split(
         ' ',
       ),
   },
@@ -277,6 +278,7 @@ export class Fabric {
       rule: false,
     };
     this.plots = new Near();
+    this.folk = ages(seed, site.id, AGE);
   }
   // Whom the city has taken in by now, and has not built for yet (base/district.js).
   #join() {
@@ -976,6 +978,11 @@ export class Fabric {
           chance(0.0022 * (0.3 + 2 * h.means) * (h.mat === 'stone' ? 5 : 1.5) * smooth(120, 240, s.year))
         )
           this.#higher(h);
+        else if (this.#proud(h, dt)) {
+          h.faced = floor(s.year);
+          this.changed.add(h.id);
+          this.note('a new front', h.mid, { what: h.id });
+        }
       }
     }
     const straw = s.houses.reduce((n, h) => n + (h.state === 'stands' && h.roof === 'thatch'), 0);
@@ -988,6 +995,17 @@ export class Fabric {
   #dearer(h) {
     const v = this.dear(h.mid[0], h.mid[1], h.way);
     return v > 0.3 && h.floors < (v > 0.6 ? 4 : 3);
+  }
+  // Whoever has money and lives where people go by puts a front of stone before an old house, as those build who rule. Most do it when a family is new: then it
+  // is worth something to look like them. (Its dice are its own, so that nothing else in the city goes differently for it.)
+  #proud(h, dt) {
+    const { s } = this;
+    if (h.kind !== 'house' || h.faced || h.means < 0.45 || h.way === 'alley' || s.year - h.since < 25) return false; // prettier-ignore
+    const now = ageAt(this.folk, s.year),
+      keen = now.hides * (s.year - now.from < 40 ? 3 : 1) * (h.way === 'street' ? 1.4 : 0.8);
+    return (
+      hash(h.id, floor(s.year * 20), 966) < 0.012 * h.means * keen * (h.mat === 'stone' ? 0.8 : 2.4) * dt
+    );
   }
   // Up, where there is no room beside. On an old house it is never what the house is made of, but boards, and in a hurry.
   #higher(h) {

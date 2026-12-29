@@ -24,6 +24,7 @@ import { habit } from 'base/moves.js';
 import { StreetLife } from './street/street.js';
 import { Quarter } from './quarter.js';
 import { Minster } from './minster.js';
+import { Funerals } from './funerals.js';
 import { Places } from './places.js';
 import { Clubs } from './clubs.js';
 import { Hall, COURT } from './court.js';
@@ -35,6 +36,7 @@ import { crooked, rough } from 'base/handmade.js';
 import { raising, court, THRONE } from './greats.js';
 import { fill } from './gaps.js';
 import { brook } from './brook.js';
+import { inOne } from 'base/clothes.js';
 import { HALF } from 'base/townfill.js';
 import { along as onto, long as length } from 'base/townplan.js';
 import { streets } from './streets.js';
@@ -374,6 +376,8 @@ const by = (site, p, u, v, act, o = {}) => at(...site.from(p, u, v), act, { yaw:
 const STANDS = ['idle-a', 'idle-subtle', 'idle-foldarms', 'idle-listening'];
 // Where somebody is during one stretch of the day.
 function spot(m, k, city, from) {
+  const goes = city.funerals?.spot(m, from ?? k * SLOT);
+  if (goes) return at(goes.x, goes.z, goes.act, goes);
   if (m.role) return office(m, k, city);
   if (m.round) return aloft(m, k, city);
   const { site, places } = city,
@@ -700,6 +704,7 @@ export class City extends Part {
     this.quarter = new Quarter(this, this.site);
     this.rampart = new Rampart(this, { site: this.site });
     this.garrison = new Garrison(this);
+    this.funerals = new Funerals(this);
     this.people.onRoused = (o, f) => o.world === this.world && this.garrison.joins(o, f);
     // an arm or a leg taken off stays off, and stays with them
     this.people.onMaimed = (o, off, by) => {
@@ -1026,12 +1031,15 @@ export class City extends Part {
     this.places.around(x, z, r, o);
     this.clubs.around(x, z, r, o);
     this.minster?.around(x, z, r, o);
+    this.funerals.around(x, z, r, o);
     return o;
   }
   // Where somebody is now. Their way through a stretch of the day is worked out once, when it begins.
   where(m, day, o) {
-    const CITY = this.at;
-    const off = m.q(21) * SLOT,
+    if (this.funerals.at(m, day, o)) return o;
+    o.plays = o.cloth = o.torch = o.unarmed = o.ranks = undefined;
+    const CITY = this.at,
+      off = m.q(21) * SLOT,
       k = floor((day + off) / SLOT);
     if (m.k !== k) {
       const from = k * SLOT - off;
@@ -1100,6 +1108,7 @@ export class City extends Part {
       throng.end();
       return;
     }
+    this.funerals.torches = [];
     const { fray } = people,
       W = this.world,
       far = hypot(eye.x - CITY.x, eye.z - CITY.z),
@@ -1136,6 +1145,11 @@ export class City extends Part {
             high: o.high,
             time: o.time,
             exact: o.exact,
+            plays: o.plays ?? undefined,
+            cloth: o.cloth,
+            torch: o.torch,
+            unarmed: o.unarmed,
+            ranks: o.ranks,
             doing: 'city',
           },
           !busy && d > 48,
@@ -1163,6 +1177,12 @@ export class City extends Part {
         o.gear = GEAR.none;
         o.yaw = atan2(o.x - st.x, o.z - st.z);
       }
+      this.funerals.aside(m, o);
+      if (o.torch && !o.hid) {
+        // where the end of it is, in the hand of whoever carries it (base/drill.js)
+        const [c, s, T] = [Math.cos(o.yaw), Math.sin(o.yaw), this.tall(m)];
+        this.funerals.torches.push([o.x + T * (0.36 * c - 0.52 * s), o.y + 1.86 * T, o.z - T * (0.36 * s + 0.52 * c)]); // prettier-ignore
+      }
       show(m, o);
     }
     this.street?.each(show);
@@ -1176,9 +1196,12 @@ export class City extends Part {
         add(W, m.p, {
           ...q,
           act: q.act ?? undefined,
-          armed: m.job === 'guard' && m.role !== 'ruler' && q.act !== 'lantern',
-          plain: m.role === 'ruler',
+          armed: m.job === 'guard' && m.role !== 'ruler' && q.act !== 'lantern' && !q.unarmed,
+          plain: m.role === 'ruler' || q.unarmed,
+          ranks: q.ranks,
           hood: m.hood,
+          // on the day of a great funeral some of them come in the same cloth (funerals.js)
+          ...(q.cloth !== undefined && { fit: inOne(m.i, people.fit(W, m.p, { x: q.x, z: q.z, hood: m.hood }), q.cloth) }), // prettier-ignore
           tone: m.tone,
           wear: m.role === 'ruler' ? undefined : q.wear,
         });
@@ -1355,7 +1378,8 @@ export class City extends Part {
   #afar(m, o, w = 1) {
     const { throng, people, world } = this,
       id = people.id(world, m.p),
-      guard = m.job === 'guard' && m.role !== 'ruler',
+      guard = m.job === 'guard' && m.role !== 'ruler' && !o.unarmed,
+      fit = people.fit(world, m.p, { x: o.x, z: o.z, hood: m.hood, armed: guard }),
       does = (this.does ??= { sit: 0, work: 0 });
     // the same choice their body makes
     Object.assign(does, { id, p: m.p, gear: guard && o.gear === undefined ? GEAR.spear : o.gear, act: o.act, tall: this.tall(m) }); // prettier-ignore
@@ -1378,7 +1402,7 @@ export class City extends Part {
       m.tone,
       m.hood,
       guard ? GEAR.spear + WEAR.helmet : -1,
-      people.fit(world, m.p, { x: o.x, z: o.z, hood: m.hood, armed: guard }),
+      o.cloth === undefined ? fit : inOne(m.i, fit, o.cloth),
       w,
     );
   }
@@ -1387,8 +1411,9 @@ export class City extends Part {
     if (me) return me;
     if (o.p.street) return this.street.says(o.p, n) ?? 'Hm.';
     const m = this.folk[o.p.id - 1],
+      mourns = m && this.funerals.says(m, n),
       own = this.g.life?.says(o.p, n, m, this);
-    if (own) return own;
+    if (own || mourns) return own || mourns;
     const T = this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.#hears(m, n);
     if (T) return T;
     const v = this.world.you(FOLK),
@@ -1548,6 +1573,7 @@ export class City extends Part {
     if (far < this.site.most + 60) this.places.update(dt, day, st, playing);
     if (far < this.site.most + 60) this.clubs.update(dt);
     this.minster?.update(dt, day);
+    if (far < this.site.most + 460) this.funerals.update(dt, day);
     this.garrison.update(dt, st, you, playing);
     this.people.update(dt, day, st, playing);
     this.street?.draw(dt);
@@ -1585,6 +1611,7 @@ export class City extends Part {
     }
   }
   clear() {
+    this.funerals.clear();
     this.people.fray.clear();
     this.people.lying.length = 0;
   }

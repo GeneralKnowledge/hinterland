@@ -198,6 +198,60 @@ export const ACTS = {
     { t: 1.05, hips: [0, 0.9, 0.42], up: [0, 0.95, 0.3], bend: [8, 0, 0], head: [4, 0, 0], handL: [-0.22, 1.42, 0.98], handR: [0.22, 1.42, 0.98], footR: [0.14, 0, 0.46] },
     { t: 1.6, hips: [0, 0.95, 0.44], up: AT, bend: [4, 0, 0], head: [8, 0, 0], handL: 'free', handR: 'free', footL: [-0.12, 0, 0.44], footR: [0.12, 0, 0.46] },
   ] },
+  // ---- a funeral
+  // under a coffin, which lies on the right shoulder: that hand is up at its edge, the head leans away
+  shoulders: { only: 'up', loop: true, in: 0.4, out: 0.4, keys: [
+    { t: 0, bend: [3, -5, 0], head: [6, -9, -4], handR: [0.2, 1.62, 0.17], handL: [-0.24, 0.92, 0.12] },
+    { t: 1.3, bend: [5, -4, 2], head: [10, -8, 0], handR: [0.2, 1.63, 0.16], handL: [-0.25, 0.93, 0.02] },
+    { t: 2.7, bend: [2, -6, -1], head: [4, -10, -5], handR: [0.21, 1.62, 0.18], handL: [-0.24, 0.92, 0.14] },
+    { t: 4, bend: [3, -5, 0], head: [6, -9, -4], handR: [0.2, 1.62, 0.17], handL: [-0.24, 0.92, 0.12] },
+  ] },
+  // turned towards it, both hands under it, from the shoulder to whatever it is to stand on
+  setsdown: { only: 'up', stays: true, in: 0.3, out: 0.6, keys: [
+    { t: 0.1, bend: [-2, 0, 0], head: [-6, 0, 0], handL: [-0.2, 1.46, 0.24], handR: [0.2, 1.46, 0.24] },
+    { t: 1, bend: [12, 0, 0], head: [6, 0, 0], handL: [-0.22, 1.2, 0.34], handR: [0.22, 1.2, 0.34] },
+    { t: 1.9, bend: [26, 0, 0], head: [10, 0, 0], handL: [-0.22, 0.95, 0.36], handR: [0.22, 0.95, 0.36] },
+  ] },
+  // stands or walks with the head bowed and one hand over the other
+  bowed: { only: 'up', loop: true, in: 0.8, out: 0.7, keys: [
+    { t: 0, bend: [7, 0, 0], head: [22, 0, 0], handL: [0.03, 0.94, 0.17], handR: [-0.02, 0.96, 0.2] },
+    { t: 2.6, bend: [9, 1, 0], head: [27, 2, 3], handL: [0.03, 0.93, 0.17], handR: [-0.02, 0.95, 0.2] },
+    { t: 5.4, bend: [6, -1, 0], head: [19, -2, -4], handL: [0.03, 0.95, 0.17], handR: [-0.02, 0.97, 0.2] },
+    { t: 7.2, bend: [7, 0, 0], head: [22, 0, 0], handL: [0.03, 0.94, 0.17], handR: [-0.02, 0.96, 0.2] },
+  ] },
+  // speaks to many people: to one side, to the other, a hand on the heart, a hand towards whoever is being spoken of
+  speaks: { only: 'up', loop: true, in: 0.5, out: 0.6, keys: [
+    { t: 0, bend: [2, 0, 0], head: [-6, 0, -14], handL: 'free', handR: [0.3, 1.1, 0.34] },
+    { t: 0.9, bend: [4, 0, -12], head: [-6, 0, -20], handR: [0.5, 1.4, 0.5] },
+    { t: 1.9, bend: [3, 0, -8], head: [-4, 0, -18], handR: [0.34, 1.16, 0.4] },
+    { t: 3, bend: [2, 0, 8], head: [-6, 0, 18], handL: [-0.52, 1.36, 0.46], handR: [0.5, 1.36, 0.42] },
+    { t: 4.4, bend: [4, 0, 10], head: [-4, 0, 22], handL: [-0.4, 1.14, 0.38], handR: [0.4, 1.14, 0.38] },
+    { t: 5.4, bend: [6, 0, 0], head: [12, 0, 0], handL: 'free', handR: [-0.02, 1.32, 0.17] },
+    { t: 7.4, bend: [7, 0, 0], head: [14, 0, 0], handR: [-0.02, 1.31, 0.17] },
+    { t: 8.4, bend: [0, 0, -4], head: [-14, 0, -6], handL: [-0.3, 1.02, 0.3], handR: [0.36, 1.86, 0.34] },
+    { t: 9.8, bend: [0, 0, 2], head: [-10, 0, 6], handL: [-0.3, 1.04, 0.3], handR: [0.34, 1.82, 0.36] },
+    { t: 11, bend: [2, 0, 0], head: [-6, 0, -14], handL: 'free', handR: [0.3, 1.1, 0.34] },
+  ] },
+  // ---- when they have had enough
+  // a fist in the air, and again, and shouting
+  shakesfist: { only: 'up', loop: true, in: 0.25, out: 0.4, keys: [
+    { t: 0, bend: [2, 0, 6], head: [-10, 0, 0], handR: [0.32, 1.72, 0.2], handL: [-0.3, 1.0, 0.2] },
+    { t: 0.32, bend: [8, 0, -8], head: [-12, 0, 0], handR: [0.28, 1.62, 0.46] },
+    { t: 0.62, bend: [2, 0, 6], head: [-10, 0, 0], handR: [0.32, 1.78, 0.18] },
+    { t: 0.94, bend: [8, 0, -8], head: [-12, 0, 0], handR: [0.28, 1.62, 0.46] },
+    { t: 1.5, bend: [4, 0, 0], head: [-8, 0, 10], handR: [0.36, 1.3, 0.3], handL: [-0.4, 1.3, 0.36] },
+    { t: 2.3, bend: [4, 0, 0], head: [-8, 0, -8], handR: [0.4, 1.34, 0.34], handL: [-0.4, 1.36, 0.38] },
+    { t: 2.8, bend: [2, 0, 6], head: [-10, 0, 0], handR: [0.32, 1.72, 0.2], handL: [-0.3, 1.0, 0.2] },
+  ] },
+  // something from the ground, back over the shoulder, and away with it; it leaves the hand at `hits`
+  hurls: { in: 0.2, out: 0.4, hits: 1.32, keys: [
+    { t: 0.35, hips: [0.04, 0.6, 0.04], up: [0, 0.72, 0.68], bend: [20, 0, 10], head: [0, 0, 0], footL: [-0.14, 0, 0.22], footR: [0.14, 0, -0.18], handL: 'free', handR: [0.22, 0.05, 0.5] },
+    { t: 0.6, hips: [0.04, 0.68, 0.02], up: [0, 0.85, 0.5], bend: [14, 0, 8], head: [-14, 0, 0], handR: [0.26, 0.34, 0.44] },
+    { t: 1.08, hips: [0, 0.9, -0.12], up: [0, 0.98, -0.16], bend: [-10, 0, 34], head: [0, 0, -26], footL: [-0.12, 0, 0.3], footR: [0.14, 0, -0.24], handL: [-0.26, 1.42, 0.48], handR: [0.42, 1.62, -0.42] },
+    { t: 1.32, hips: [0, 0.9, 0.16], up: [0, 0.96, 0.26], bend: [14, 0, -26], head: [-10, 0, 14], footL: [-0.12, 0, 0.34], handL: 'free', handR: [0.2, 1.86, 0.62] },
+    { t: 1.6, hips: [0, 0.86, 0.26], up: [0, 0.9, 0.42], bend: [22, 0, -34], head: [-20, 0, 20], footR: [0.12, 0, 0.1], handR: [-0.1, 0.9, 0.74] },
+    { t: 2.2, hips: [0, 0.95, 0.24], up: AT, bend: [0, 0, 0], head: [0, 0, 0], handL: 'free', handR: 'free', footL: [-0.1, 0, 0.32], footR: [0.1, 0, 0.18] },
+  ] },
   // ---- troops
   // spears from the shoulder to upright and back, everybody at once
   drill: { only: 'up', loop: true, clock: true, in: 0.3, out: 0.3, keys: [

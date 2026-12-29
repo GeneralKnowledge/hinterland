@@ -1,6 +1,6 @@
 // What soldiers do with a spear while they march: entries for THINGS in held.js and USES in uses.js, which say how both are written. A person's `time` says
 // how far into it they are, so that a whole column does it as one.
-import { WOOD, IRON } from './homes.js';
+import { WOOD, IRON, GLOW, BURNT } from './homes.js';
 import { stick } from './goods.js';
 
 const w = { mat: WOOD, solid: false },
@@ -20,6 +20,17 @@ export const THINGS = {
       { at: [0, 0.1, 0], r: 0.0165, free: [-0.75, 0.45] },
     ],
     end: [0, 1.3, 0],
+  },
+  // a stick with something on it that burns: whoever draws them puts a flame there (glow)
+  torch: {
+    build(b) {
+      stick(b, [0, -0.3, 0], [0, 0.42, 0], 0.017, w);
+      stick(b, [0, 0.38, 0], [0, 0.56, 0], 0.043, { mat: BURNT, solid: false });
+      stick(b, [0, 0.5, 0], [0, 0.6, 0], 0.036, { mat: GLOW, solid: false });
+    },
+    grips: [{ at: [0, 0, 0], r: 0.018 }],
+    end: [0, 0.6, 0],
+    glow: [0, 0.6, 0],
   },
   // the pole of a standard: standards.js draws it, so that it is seen from far off too
   standard: {
@@ -42,6 +53,20 @@ export const USES = {
     things: [{ thing: 'standard', keys: [{ u: 0, end: [CARRY[0], CARRY[1] + 1.5, CARRY[2]], from: CARRY }] }],
   },
   march: { long: 1, walks: true, things: [{ thing: 'pike', hands: [1], keys: [{ u: 0, ...SHOULDER }] }] },
+  // stands with the spear on the ground beside the foot
+  atrest: { long: 6, walks: true, things: [{ thing: 'pike', hands: [1], keys: [
+    { u: 0, end: [0.34, 2.32, 0.24], from: [0.31, 1.02, 0.25], face: AHEAD },
+    { u: 0.5, end: [0.36, 2.32, 0.26], from: [0.31, 1.02, 0.25] },
+  ] }] }, // prettier-ignore
+  torch: { long: 3, walks: true, things: [{ thing: 'torch', hands: [1], keys: [
+    { u: 0, end: [0.36, 1.82, 0.5], from: [0.3, 1.24, 0.34], face: AHEAD },
+    { u: 0.5, end: [0.33, 1.84, 0.53], from: [0.3, 1.26, 0.35] },
+  ] }] }, // prettier-ignore
+  // held low, into whatever is to burn
+  lights: { long: 4, things: [{ thing: 'torch', hands: [1], keys: [
+    { u: 0, end: [0.12, 0.62, 0.98], from: [0.2, 0.9, 0.46], face: AHEAD },
+    { u: 0.5, end: [0.02, 0.56, 1.0], from: [0.18, 0.88, 0.47] },
+  ] }] }, // prettier-ignore
   // from the shoulder upright, down against whoever is in front, up as high as it goes, and back
   display: { long: 8, together: true, walks: true, things: [{ thing: 'pike', keys: [
     { u: 0, ...SHOULDER },

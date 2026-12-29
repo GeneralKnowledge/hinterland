@@ -87,7 +87,7 @@ export class Artists {
     if (!d) this.known.set(o, (d = drawing({ ...o, hand: num(key) })));
     return d;
   }
-  // The same on a wall, and as a leaf one holds in one's hands: of what was really there, if there is a picture of that (gallery.js).
+  // As a leaf one holds in one's hands: of what was really there, if there is a picture of that (gallery.js).
   #line = (o, key) => this.g.gallery?.lines(o, key) ?? (o.view || o.m ? BLANK : this.of(o, key));
   leaf(o, key, more) {
     const w = this;
@@ -267,10 +267,10 @@ export class Artists {
             v,
             hash(n, 100 + j + 211 * i, 2936) *
               ({
-                church: 1.35,
+                church: 1.12,
                 beast: 0.95,
-                bridge: 1.2,
-                water: 1.15,
+                bridge: 1.12,
+                water: 1.1,
                 old: 1.05,
                 castle: means > 0.5 ? 1.2 : 0.8,
                 work: 0.7,
@@ -295,13 +295,12 @@ export class Artists {
     const { kin, at, all } = who(),
       shown = this.hangs(kin, { ...at, home: id }, all),
       pictures = shown.map(
-        ({ o, key, mine }) =>
-          () =>
-            mine ? this.g.journal.sheet(mine) : this.#line(o, key),
+        ({ o, mine }) =>
+          () => ({ a: mine ? (mine.a ?? mine.d?.a ?? 0.66) : o.m ? 0.8 : o.view ? 0.66 : o.kind === 'portrait' ? 1.22 : 0.72, lines: [] }), // prettier-ignore
       );
-    this.g.gallery?.wants(shown.filter(e => e.o));
+    this.g.gallery?.wants(shown);
     if (this.walls.size > 200) this.walls.clear();
-    this.walls.set(id, (w = { day, given, views: !!g.gallery?.views, shown, pictures, get sign() { return shown.map(({ o, key, mine }) => (o ? o.k + (g.gallery?.lines(o, key) ? 'd' : '') : mine.day)).join(); } })); // prettier-ignore
+    this.walls.set(id, (w = { day, given, views: !!g.gallery?.views, shown, pictures, get sign() { return shown.map(({ o, mine }) => (o ? o.k : mine.day)).join(); } })); // prettier-ignore
     return w;
   }
   // To look at one closely.

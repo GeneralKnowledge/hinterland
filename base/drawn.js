@@ -2,6 +2,7 @@
 // really there, so whoever sits there is who they are and the bridge has as many posts as it has. Quick enough to look through while one walks about.
 //   const e = new Drawn(stage); e.open(); stage.draw(...); e.show({ hand })          before and after the game draws: the whole screen is the sheet
 //   e.open(); stage.draw(...); const p = e.take({ a: 0.66 })      what is there, as a plate; e.sheet(p, { hand }) draws it on a canvas, by as many hands as one likes
+//   take({ over })         and what a mesh of likeness.js has to say of a face
 //   hand: { k: a number of its own, press, shake, hatch, wash, bare }          whose hand it is, see HAND; everything may be left out
 // In order: `look` puts down, for each point, how light it is, how near, and how much changes there; `soft` does that with the eyes half shut; `plate` finds the lines; `ink` draws. A
 // line is where the distance bends (1 / distance is flat over anything flat, so a wall has none and its corners do), and, more lightly, where the colour does.
@@ -228,7 +229,7 @@ void main(){
     stage.target = null;
   }
   // What is before the eye, as a plate: { px: RGBA from below, wide, high }. mid: which part of the picture is its middle; tall: how much of its height is used at most.
-  take({ wide = 960, a = 0.66, mid = [0.5, 0.5], tall = 1, far, close } = {}) {
+  take({ wide = 960, a = 0.66, mid = [0.5, 0.5], tall = 1, far, close, over } = {}) {
     const { stage, w, h } = this,
       r = stage.renderer,
       high = Math.round(wide * a),
@@ -238,9 +239,44 @@ void main(){
       t = this.#etch(cut, wide, high, { once: true, far, close }),
       px = new Uint8Array(wide * high * 4);
     r.readRenderTargetPixels(t, 0, 0, wide, high, px);
+    if (over) this.#over(over, { px, wide, high }, cut);
     r.setRenderTarget(null);
     stage.target = null;
     return { px, wide, high };
+  }
+  // What a mesh of likeness.js draws better than the plate has it: how much ink, and how far it counts.
+  #over(mesh, { px, wide, high }, [x, y, cw, ch]) {
+    const { stage, w, h } = this,
+      { cam, renderer: r } = stage,
+      to = new THREE.WebGLRenderTarget(w, h),
+      got = new Uint8Array(w * h * 4),
+      { uniforms: M } = mesh.material,
+      was = r.getClearColor(new THREE.Color()),
+      clear = r.getClearAlpha();
+    M.tZ.value = this.pic.depthTexture;
+    M.uNF.value.set(cam.near, cam.far);
+    M.uSize.value.set(w, h);
+    r.setRenderTarget(to);
+    r.setClearColor(0, 0);
+    r.clear();
+    r.render(mesh, cam);
+    r.readRenderTargetPixels(to, 0, 0, w, h, got);
+    r.setClearColor(was, clear);
+    to.dispose();
+    for (let j = 0; j < high; j++)
+      for (let i = 0; i < wide; i++) {
+        const X = Math.min(w - 1.001, Math.max(0, (x + ((i + 0.5) / wide) * cw) * w - 0.5)),
+          Y = Math.min(h - 1.001, Math.max(0, (y + ((j + 0.5) / high) * ch) * h - 0.5)),
+          [a, b] = [Math.floor(X), Math.floor(Y)],
+          at = n => {
+            const v = (a, b) => got[(b * w + a) * 4 + n] * (n === 2 ? 1 : got[(b * w + a) * 4 + 2] / 255);
+            return (v(a, b) * (a + 1 - X) + v(a + 1, b) * (X - a)) * (b + 1 - Y) + (v(a, b + 1) * (a + 1 - X) + v(a + 1, b + 1) * (X - a)) * (Y - b); // prettier-ignore
+          },
+          on = at(2) / 255,
+          k = (j * wide + i) * 4;
+        if (on < 0.01) continue;
+        px[k + 1] = px[k + 1] * (1 - on) + at(1);
+      }
   }
   // A plate as somebody draws it: a canvas so many points wide.
   sheet(plate, { wide = 1200, hand } = {}) {

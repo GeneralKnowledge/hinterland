@@ -44,7 +44,7 @@ await p.addInitScript(() => {
   };
 });
 await p.addInitScript(() => (window.only_fire = () => !!game.evening.on));
-await p.goto(s.url + 'hinterland/index.html');
+await p.goto(s.url + 'hinterland/index.html', { timeout: 120000 });
 await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
   timeout: 200000,
 });
@@ -496,7 +496,7 @@ await part('homes: a village', async () => {
   window.homed = l.sort((a, b) => b.n - a.n);
   return { ok: l.length > 0, places: homes.map(h => h.id), l: l.map(o => o.lines) };
 });
-await part('homes: on the wall', () => {
+await part('homes: on the wall', async () => {
   const g = game;
   for (const o of homed) {
     stand(o.X, o.Z, o.yaw, 0);
@@ -516,8 +516,16 @@ await part('homes: on the wall', () => {
     run(20);
     const h = g.artists.hands(g.st).find(q => /^Look at the/.test(q.label));
     window.wall = h;
+    // the sheets are drawn one by one: until the ink is on all of them
+    const due = n.parts.flatMap(q => (q.solids ? q.plan.items : [])).filter(q => q.kind === 'picture').length;
+    for (let i = 0; i < 40 && (g.gallery.up?.l.length ?? 0) < due; i++) {
+      for (let k = 0; k < 8; k++) g.gallery.update(); // as every picture does (game/frame.js)
+      await new Promise(r => setTimeout(r, 50));
+    }
+    g.draw(true);
     return {
-      ok: !!h,
+      ok: !!h && g.gallery.up?.l.length === due,
+      inked: [g.gallery.up?.l.length, due],
       inside: g.indoors.inside,
       lines: o.lines,
       items: n.parts.map(q => q.plan.items.filter(i => i.kind === 'picture').length),

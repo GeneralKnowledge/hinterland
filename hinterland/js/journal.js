@@ -275,6 +275,9 @@ export class Journal {
   sheet(p) {
     return this.#leaf(p).d;
   }
+  picture(p) {
+    return this.#leaf(p).pic;
+  }
   hung(home) {
     return this.s.given.filter(p => p.home === home);
   }

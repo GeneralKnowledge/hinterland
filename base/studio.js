@@ -3,6 +3,7 @@
 // of that (drawn.js). It happens between two pictures of the game, at the spot of the eye, and nothing of it is ever on the screen.
 //   const s = new Studio(stage, homes, new Drawn(stage))
 //   s.take({ kind: 'face', k, who: [body] })                 a plate of a head and shoulders, nothing behind it, or null while the eye is in a room of its own
+//   s.take({ …, face: { k, age, she } })                     the first of them with the small things of a face: see likeness.js
 //   s.take({ kind: 'home', k, who: [body, …], does, room })   at home, at some work: the first of them is who it is of. does: knit, sew, whittle, mend, drink, sup, spin, sitting-idle and so on, as uses.js has it; room: { seed, means, trade, faith, sand, kids … } as household.js knows a home
 // body: what People.look() gives. The same k is the same picture; another k another chair, another window, another moment of the same work.
 import * as THREE from './vendor/three.module.min.js';
@@ -15,6 +16,7 @@ import { rough } from './handmade.js';
 import { put } from './goods.js';
 import { chair, stool, settle } from './furniture.js';
 import * as M from './homely.js';
+import { Likeness, headOf, upright } from './likeness.js';
 import { hash } from './random.js';
 
 const { sin, cos, atan2, hypot, PI, floor } = Math,
@@ -31,7 +33,7 @@ export class Studio {
     this.group = new THREE.Group();
     this.crowd = new Crowd(stage, { max: FEW, uFolk: U.uFolk, uFire: U.uFire, uBounce: U.uBounce, mat: homes.deep, into: this.group }); // prettier-ignore
   }
-  take({ kind = 'face', k = 1, who, does = 'sitting-idle', room = {}, wide = 760 }) {
+  take({ kind = 'face', k = 1, who, does = 'sitting-idle', room = {}, wide = 760, face = null }) {
     const { stage } = this;
     if (stage.deep || !who?.length) return null;
     this.#ready();
@@ -41,7 +43,8 @@ export class Studio {
       set = kind === 'face' ? this.#face(who, q) : this.#home(who, does, room, q),
       { at, look, fov, a, lamps, mesh, folk, far, close, ambient = [0.05, 0.05, 0.05] } = set,
       O = { x: was.eye.x, y: was.eye.y, z: was.eye.z };
-    let plate = null;
+    let plate = null,
+      like = null;
     try {
       stage.carried = [];
       stage.scene.add(this.group);
@@ -56,16 +59,26 @@ export class Studio {
       this.crowd.known.clear();
       stage.U.uTime.value = 100 + 60 * q(91);
       const list = folk.map(o => ({ ...o, x: O.x + o.x, y: O.y + o.y, z: O.z + o.z, d: 2 }));
-      for (let i = 0; i < 14; i++) {
+      // a while of it, and for a face until they do not let their head hang
+      for (let i = 0; i < 14 || (kind === 'face' && i < 90 && upright(this.crowd, list[0].id) < 0.96); i++) {
         stage.U.uTime.value += 0.11 + 0.05 * q(92);
         this.crowd.show(list, 0.11 + 0.05 * q(92));
       }
+      // Nobody holds their head as they were told to: whoever draws sits down where they see the face
+      const h = set.from !== undefined && headOf(this.crowd, list[0].id, list[0].tall);
+      if (h) {
+        const to = atan2(h.way[0], h.way[2]) + set.from,
+          f = hypot(at[0], at[2]);
+        Object.assign(eye, { x: h.x + sin(to) * f, y: h.y + set.up, z: h.z + cos(to) * f, yaw: to + 0.04 * set.side, pitch: atan2(-set.up - 0.07, f) }); // prettier-ignore
+      }
       this.crowd.settle();
+      if (face) like = (this.like ??= new Likeness()).on(this.crowd, list[0].id, face, eye, list[0].tall);
       this.pen.open();
       stage.draw(0);
-      plate = this.pen.take({ wide, a, far, close });
+      plate = this.pen.take({ wide, a, far, close, over: like });
     } finally {
       this.crowd.show([], 0);
+      like?.geometry.dispose();
       if (mesh) {
         this.group.remove(mesh);
         mesh.geometry.dispose();
@@ -85,20 +98,23 @@ export class Studio {
   // Head and shoulders, from nearly in front, by the light of one window.
   #face([o], q) {
     const side = q(1) < 0.5 ? -1 : 1,
-      from = side * (0.1 + 0.55 * q(2)),
+      from = side * (0.12 + 0.55 * q(2)),
       tall = o.tall ?? 1,
       h = 1.6 * tall,
-      far = (1.15 + 0.35 * q(3)) * (0.35 + 0.65 * tall);
+      far = (0.92 + 0.35 * q(3)) * (0.35 + 0.65 * tall);
     return {
       folk: [{ ...o, x: 0, y: 0, z: 0, yaw: PI, act: q(4) < 0.4 ? 'idle-subtle' : undefined }],
       at: [sin(from) * far, h + 0.05 - 0.12 * q(5), cos(from) * far],
       look: [0.02 * side, h - 0.05, 0],
+      from,
+      side,
+      up: 0.06 - 0.12 * q(5),
       fov: 27,
       a: 1.22,
       far: far + 0.5,
       close: 2.6,
-      ambient: [0.22, 0.22, 0.22],
-      lamps: [{ at: [-side * 1.6, h + 0.9, 1.5], c: [4.2, 4.2, 4.2], r: 2.4 }],
+      ambient: [0.05, 0.05, 0.05],
+      lamps: [{ at: [-side * 1.6, h + 0.9, 1.5], c: [0.7, 0.7, 0.7], r: 2.4 }],
     };
   }
   #home([o, ...others], does, facts, q) {

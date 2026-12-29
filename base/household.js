@@ -357,9 +357,9 @@ const HANGS = {
   antlers: { w: 1.0, lo: 1.35, hi: 2.05, draw: b => antlers(b, 0, 1.52, -0.05) },
   // who.pictures: [drawing (pen.js) or a function that gives one]; n: which of them
   picture: {
-    w: 0.5,
+    w: 0.66,
     lo: 1.1,
-    hi: 1.75,
+    hi: 1.8,
     draw: (b, k, h, p) =>
       M.picture(b, k, [h.pictures[p.n]].map(d => (typeof d === 'function' ? d() : d))[0], h.means),
   },

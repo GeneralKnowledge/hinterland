@@ -16,7 +16,8 @@
 //     seconds, if that can be known; or near: true, just before. Fast forward ends there, unless it is dull, and Skip ahead goes to it. null: nothing more
 //     is to come.
 //   news(g, w): whatever changes when something begins that is worth seeing at an ordinary pace; left out, it is what they are doing
-//   end(g, w) }
+//   end(g, w);
+//   flow(g, w): instead of beats and set: a film in one breath, with a camera of its own (watch/flow.js) }
 // In a beat: T: the hour, as a share of the day from sunrise, or (g, w) => hour; left out, time goes on. say: words, or (g, w) => words, asked again and again.
 //   who(g, w): { x, y, z, yaw } of whoever is followed, now, or null while they can't be seen; then the camera looks at `at(g, w)`, a place.
 //   far: metres from them. high: how far above their eyes, in degrees. side: from where, 0 in front of them. secs: how long, 24 if left out.
@@ -27,11 +28,12 @@ import { heavens } from 'base/moon.js';
 import { sample, water } from './map.js';
 import { SCENES } from './watch/scenes.js';
 import { FOUND } from './watch/found.js';
+import { nature } from './watch/nature.js';
 
 const $ = id => document.getElementById(id),
   RAD = Math.PI / 180,
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
-  ORDER = ['Lives', 'Stories that happened', 'Moments'],
+  ORDER = ['Nature', 'Lives', 'Stories that happened', 'Moments'],
   PACE = [1, 4, 10], // how fast the world goes by: Normal, Fast, Faster
   STEP = 0.1, // seconds of the world at a time, however fast: hunts and fights are not to be stepped over
   about = s =>
@@ -86,7 +88,7 @@ export class Watch {
     }, true); // prettier-ignore
   }
   get list() {
-    return (this.all ??= [...SCENES, ...FOUND])
+    return (this.all ??= [nature, ...SCENES, ...FOUND])
       .filter(s => !s.if || s.if(this.g))
       .sort((a, b) => ORDER.indexOf(a.part) - ORDER.indexOf(b.part));
   }
@@ -152,6 +154,8 @@ export class Watch {
   }
   #over() {
     this.pace(0);
+    this.film?.end();
+    this.film = null;
     this.now?.end?.(this.g, this);
     this.now = null;
   }
@@ -200,9 +204,13 @@ export class Watch {
     this.i = -1;
     let it = null;
     try {
-      it = await s.set?.(g, this);
+      if (s.flow) {
+        this.beat = {};
+        it = this.film = s.flow(g, this);
+        g.draw(true);
+      } else it = await s.set?.(g, this);
       if (turn !== this.turn) return;
-      if (it !== null) {
+      if (it !== null && !s.flow) {
         this.it = it;
         this.#beat(0);
       }
@@ -260,7 +268,9 @@ export class Watch {
   }
   skip() {
     if (!this.now || !this.on) return;
-    if (this.now.next) this.#rush();
+    if (this.film) {
+      if (!this.film.skip()) this.step(1);
+    } else if (this.now.next) this.#rush();
     else this.#cut();
   }
 
@@ -421,8 +431,16 @@ export class Watch {
 
   // ---------------------------------------------------------------- each frame
   frame(dt) {
-    const { g, beat: b } = this,
+    const { g, beat: b, film } = this,
       { st } = g;
+    if (film) {
+      this.speed += (PACE[this.fast] - this.speed) * (1 - Math.exp(-dt * 4));
+      const words = film.step(dt * this.speed);
+      if (words !== this.text.textContent) this.text.textContent = words;
+      this.#picture(false);
+      if (film.over) this.step(1);
+      return;
+    }
     if (this.now.over?.(g, this)) return void this.step(1);
     const next = this.now.beats[this.i + 1],
       // a day goes on at any pace until the hour at which the next thing is to be seen

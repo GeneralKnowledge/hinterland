@@ -1,5 +1,5 @@
 // Small life, seen only from close by and only near the walker: rabbits round their burrows, frogs that leap in before one has quite seen them,
-// lizards on warm stones, dragonflies, flies, shoals of small fish and a big one by itself; and one that is not small, the crocodile, which lies
+// lizards on warm stones, dragonflies, flies; and one that is not small, the crocodile, which lies
 // like a log. Each lives where the land has a place for it. How they look is in bodies.js, how they keep together and take fright in kin.js.
 // Off until a game makes one.
 import { Bodies } from './bodies.js';
@@ -19,17 +19,15 @@ export const COATS = {
   lizard: [[0x5a5136, 0x8c8258, 0x2f2a1c, 0x0a0906], [0x46562a, 0x8a8c52, 0x26301a, 0x0a0906], [0x9a7a4c, 0xc4aa7c, 0x5a4428, 0x0a0906]], // prettier-ignore
   dragonfly: [[0x2c5668, 0x6a7a74, 0, 0x14181a], [0x7a3a26, 0x7a6a5c, 0, 0x1a1412]], // prettier-ignore
   fly: [[0x0d0c0b]],
-  fish: [[0x1c2a26, 0x33443c, 0x24302a, 0x0a0a0a], [0x222c1e, 0x3a4434, 0x30281e, 0x0a0a0a], [0x28281e, 0x42403a, 0x2a261e, 0x0a0a0a]], // prettier-ignore
-  pike: [[0x1e2818, 0x36402c, 0, 0x0a0a0a]],
   crocodile: [[0x3a3a2a, 0x8a8260, 0x9a8a2a, 0x080806, 0xc4b890, 0x8a5a48]],
 };
-const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, fish: 36, pike: 2, crocodile: 3 };
+const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 3 };
 
 export class Small {
   // land: { h(x, z), dark(): 0..1, warm(): 0..1 how warm the day is, summer: true when insects fly, frogs(): how much there is of them, 0..1 (all, if left out),
   //   places(kind, x, z, r): [{ id, x, y, z, yaw, r, ... }], the same each time: 'burrow' (warren: whose hole it is), 'bask' (sun 0..1, sand 0..1: how much of it lies round about),
   //     'reeds' and 'pad' (y: the water), 'bank' (yaw: towards the water), 'marsh' (warm 0..1),
-  //   level(x, z): how high the water stands there, shoals(): [{ kind, x, z }], reeks(): [{ x, y, z }] what flies like }
+  //   level(x, z): how high the water stands there, reeks(): [{ x, y, z }] what flies like }
   //   hunters(): [{ x, z, speed }] whatever else rabbits fear
   // say(what, beast): something is heard; ring(x, z, size): something breaks the water.
   // hunt, for a game where a crocodile hurts: { off(): not now, bite(b, n) }. onCroc(what, beast): 'seen', 'comes'.
@@ -47,7 +45,6 @@ export class Small {
     this.frogs = new Map();
     this.lizards = new Map();
     this.crocs = new Map();
-    this.shoals = new Map();
     this.dragons = [];
     this.flies = [];
     this.puts = [];
@@ -100,7 +97,6 @@ export class Small {
       this.#keep(this.frogs, many ? ['pad', 'reeds', 'bank'] : [], who, 28, p => (hash(Math.round(p.x * 7), Math.round(p.z * 7), 990) < many ? this.#sits('frog', p) : null)); // prettier-ignore
       this.#keep(this.lizards, ['bask'], who, 26, p => (p.r < 2.5 && hash(Math.round(p.x * 7), Math.round(p.z * 7), 991) < 0.6 ? this.#sits('lizard', p) : null)); // prettier-ignore
       this.#keep(this.crocs, ['marsh'], who, 130, p => this.#croc(p));
-      this.#swim(who);
       this.#fliers(who, dark, warm);
     }
     for (const b of this.puts) if (b.noose) this.#tug(b, dt);
@@ -108,7 +104,6 @@ export class Small {
     for (const f of this.frogs.values()) if (f) this.#frog(f, dt, who, speed, dark, out);
     for (const l of this.lizards.values()) if (l) this.#lizard(l, dt, who, dark, warm, out);
     for (const c of this.crocs.values()) if (c) this.#lurk(c, dt, who, dark, out);
-    for (const s of this.shoals.values()) this.#shoal(s, dt, who, speed, out);
     this.#fly(dt, out);
     for (const b of this.dead) {
       b.gone += dt;
@@ -344,78 +339,6 @@ export class Small {
     b.tail = 0.25 * Math.sin(this.t * (b.v ? 26 : 0.7) + b.seed * 9);
     b.wag = b.v ? 0.16 * Math.sin(this.t * 26 + 1.5) : 0;
     if (d < 24) out.push(b);
-  }
-
-  // ---- fish. The small ones in a shoal, each minding its nearest; the pike by itself, still, until it is not.
-  #swim(who) {
-    const seen = new Set();
-    for (const [i, q] of (this.land.shoals?.() ?? []).entries()) {
-      if (far(q, who) > 34) continue;
-      const k = q.kind + i;
-      seen.add(k);
-      const e = this.shoals.get(k);
-      if (e) Object.assign(e, { gx: q.x, gz: q.z });
-      else {
-        const big = q.kind === 'pike',
-          n = big ? 1 : q.kind === 'trout' ? 3 : Math.ceil(14 * this.share);
-        this.shoals.set(k, { kind: q.kind, x: q.x, z: q.z, gx: q.x, gz: q.z, big, loner: q.kind === 'trout', list: Array.from({ length: n }, () => this.#beast(big ? 'pike' : 'fish', q.x + R(-1.2, 1.2), 0, q.z + R(-1.2, 1.2), R(0, 6.28), { size: big ? R(0.9, 1.25) : q.kind === 'trout' ? R(1.9, 2.5) : R(1, 1.45), coat: big ? 0 : { roach: 0, perch: 1, trout: 2 }[q.kind] ?? 0, flat: 0.08 })) }); // prettier-ignore
-      }
-    }
-    for (const [k, e] of this.shoals) if (!seen.has(k) && !e.put) this.shoals.delete(k);
-  }
-  #shoal(s, dt, who, speed, out) {
-    const { land } = this,
-      pike = [...this.shoals.values()].find(q => q.big)?.list[0],
-      T = TEMPER.small,
-      loose = s.loner ? { room: 2.2, hold: 5 } : T;
-    s.x += (s.gx - s.x) * Math.min(1, dt * 0.1);
-    s.z += (s.gz - s.z) * Math.min(1, dt * 0.1);
-    for (const b of s.list) {
-      const n = s.big ? null : among(s.list, b, loose),
-        c = { x: s.x + 1.6 * Math.sin(this.t * 0.21 + s.gx), z: s.z + 1.6 * Math.cos(this.t * 0.17 + s.gz) },
-        d = far(b, who);
-      let v = s.big ? 0.06 : s.loner ? 0.12 : 0.3,
-        x = (c.x - b.x) * (s.big ? 0.4 : 0.35),
-        z = (c.z - b.z) * (s.big ? 0.4 : 0.35);
-      if (n) {
-        x += n.x * 5 + n.vx * 1.6;
-        z += n.z * 5 + n.vz * 1.6;
-      }
-      b.dash = Math.max(0, (b.dash ?? 0) - dt);
-      const scare = d < T.flees && speed > 0.3 ? who : !s.big && pike && far(pike, b) < 1.1 && pike.v > 1 ? pike : null; // prettier-ignore
-      if (scare && !b.dash) {
-        b.dash = R(0.5, 0.9);
-        b.flight = way(b, scare) + Math.PI + R(-0.5, 0.5);
-      }
-      if (b.dash) {
-        v = s.big ? 3.5 : 2.4;
-        x = -Math.sin(b.flight) * 4;
-        z = -Math.cos(b.flight) * 4;
-      } else if (s.big && (b.wait -= dt) < 0) {
-        b.wait = R(9, 30);
-        const prey = [...this.shoals.values()]
-          .filter(q => !q.big)
-          .flatMap(q => q.list)
-          .find(q => far(q, b) < 3.5);
-        if (prey) {
-          b.dash = 0.6;
-          b.flight = way(b, prey);
-        }
-      }
-      const off = Math.hypot(x, z) > 0.05 ? wrap(Math.atan2(-x, -z) - b.yaw) : 0;
-      b.yaw += off * (1 - Math.exp(-dt * (b.dash ? 9 : s.big ? 0.6 : 2.6)));
-      b.v = to(b.v, v * (1 + 0.5 * Math.sin(this.t * 0.9 + b.seed * 40)), dt * (b.dash ? 9 : 2));
-      const X = b.x - Math.sin(b.yaw) * b.v * dt,
-        Z = b.z - Math.cos(b.yaw) * b.v * dt,
-        y = land.level?.(X, Z) ?? 0;
-      if (y - land.h(X, Z) > 0.35) Object.assign(b, { x: X, z: Z });
-      else b.yaw += dt * 4;
-      b.y = y + 0.006; // the water of glsl-green.js hides what is in it, so they are drawn on it, flat and dark, and seem to be under it
-      b.step += dt * (4 + b.v * 16);
-      b.tail = (s.big ? 0.22 : 0.4) * Math.sin(b.step);
-      b.wag = -0.12 * Math.sin(b.step + 0.9);
-      if (d < 30) out.push(b);
-    }
   }
 
   // ---- those that fly. A dragonfly stands in the air and is then somewhere else; flies go round what they like.

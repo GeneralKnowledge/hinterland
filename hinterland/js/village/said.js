@@ -164,7 +164,6 @@ export class Said {
       case 'fellempty': return `hardly anybody goes to the church in ${b.get(e.place).name} any more`;
       case 'reopened': return `people go to the church in ${b.get(e.place).name} again`;
       case 'blamed': return `${S} said that ill luck comes from ${O}`;
-      case 'shunned': return `people began to keep away from ${O}`;
       case 'tookroad': return `${S} took to the road`;
       case 'arrived': return `${S} came here, with something to tell everybody`;
       case 'movedon': return `${S} went on to another place${e.more?.listened ? '' : ', because nobody listened'}`;

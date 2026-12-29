@@ -16,6 +16,7 @@ globalThis.matchMedia ??= () => ({ matches: false });
 await import('hinterland/js/lands.js');
 const { Fallen, plotAt, missed, robbed } = await import('hinterland/js/fallen.js'),
   { Laid, around, faded, joints, read, written } = await import('base/laid.js'),
+  { Errands } = await import('base/errands.js'),
   { Moves, PART, PARTS } = await import('base/moves.js'),
   { GEAR, WEAR } = await import('base/crowd.js'),
   { skeleton } = await import('base/graves.js'),
@@ -35,12 +36,13 @@ const M = new Moves(),
   // as much of People as laid.js looks at
   crowdless = () => {
     const people = { stage: { eye: { x: 0, y: 0, z: 0 } }, land: { up: () => 0 }, lying: [], fray: new Map(), list: [], hunted: 0 }; // prettier-ignore
+    people.errands = new Errands(people);
     people.laid = new Laid(people);
     return people;
   },
   one = (id, x, z) => ({ id, x, z, y: 0, yaw: 0, world, p: { id, folk: 'town' } });
 
-test('somebody comes, takes them by the shoulders and drags them off, head first, and goes back', () => {
+test('somebody comes, takes hold of them and drags them off, and goes back', () => {
   const P = crowdless(),
     l = body(100001, 10, 0),
     o = one(100002, 0, 0);
@@ -50,17 +52,15 @@ test('somebody comes, takes them by the shoulders and drags them off, head first
   assert.ok(P.laid.fetch(o, l, { x: 10, z: 30 }, { done: () => done++ }));
   assert.ok(!P.laid.fetch(one(100003, 1, 1), l, { x: 0, z: 0 }), 'one is enough');
   let was = { ...o };
-  for (let i = 0; i < 20 * 120 && P.laid.trips.size; i++) {
+  for (let i = 0; i < 20 * 120 && P.errands.trips.size; i++) {
     const now = one(100002, 0, 0);
-    P.laid.lead([now], 0.05);
+    P.errands.lead([now], 0.05);
     assert.ok(Math.hypot(now.x - was.x, now.z - was.z) < 0.09, 'nobody jumps');
-    if (now.drags && P.laid.trips.get(100002)?.leg === 'drags') {
+    if (now.drags && P.errands.trips.get(100002)?.leg === 'drags') {
       drags++;
-      const [a, , b] = moved(l.pose, 0, PART.chest, [0, 1.42, 0]),
-        c = Math.cos(l.yaw),
-        s = Math.sin(l.yaw),
-        d = Math.hypot(l.x + c * a + s * b - now.x, l.z + c * b - s * a - now.z);
-      assert.ok(d < 1.1 && d > 0.4, `in their hands: ${d}`);
+      // where laid.js says their hands are, there is something of whoever is dragged
+      assert.ok(now.drags.grips.some(Boolean), 'in their hands');
+      assert.ok(Math.hypot(l.x - now.x, l.z - now.z) < 2.4, 'and not left behind');
     }
     was = now;
   }
@@ -77,12 +77,12 @@ test('whoever is struck at lets go, and the dead stay where they are', () => {
   let left = 0;
   P.lying.push(l);
   P.laid.fetch(one(100002, 0, 0), l, { x: 40, z: 0 }, { left: () => left++ });
-  for (let i = 0; i < 200; i++) P.laid.lead([one(100002, 0, 0)], 0.05);
+  for (let i = 0; i < 200; i++) P.errands.lead([one(100002, 0, 0)], 0.05);
   const at = [l.x, l.z];
   P.fray.set(100002, {});
-  P.laid.lead([one(100002, 0, 0)], 0.05);
+  P.errands.lead([one(100002, 0, 0)], 0.05);
   assert.equal(left, 1);
-  assert.equal(P.laid.trips.size, 0);
+  assert.equal(P.errands.trips.size, 0);
   assert.equal(l.held, undefined);
   assert.deepEqual([l.x, l.z], at);
 });

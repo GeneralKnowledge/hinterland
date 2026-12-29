@@ -11,6 +11,8 @@ import { overgrow } from 'base/climbers.js';
 import { hash, lerp } from 'base/random.js';
 import { beside } from 'base/townplan.js';
 import { CITIES } from './lands.js';
+import { front, bare } from 'base/ages.js';
+import { MASONRY, SHAPES, wider, skirt, lid, bulk, crest, cap } from 'base/towers.js';
 import { linesOf, history, walk, rounds, gateAt, HALF, LIFT, TREAD, RISE, GO } from './wall.js';
 
 const TAU = Math.PI * 2,
@@ -22,15 +24,15 @@ const TAU = Math.PI * 2,
   wood = { mat: WOOD, ...no },
   dark = { mat: BURNT, ...no, seed: 0.3 };
 // The stuff of each way of building (STYLES in wall.js). A glyph below 0 is a tint of the stone, see homeF in base/glsl-folk.js.
-const STONES = {
-  old: { mat: OLD, course: 0.92, glyph: -5 },
-  field: { mat: STONE, glyph: -2 },
-  cut: { mat: OLD, course: 0.4, glyph: -1 },
-  brick: { mat: OLD, course: 0.16, glyph: -3 },
-  new: { mat: OLD, course: 0.4, glyph: -4 },
+const STONES = { ...MASONRY, field: { mat: STONE, glyph: -2 }, brick: MASONRY.cut2, new: { mat: OLD, course: 0.4, glyph: -4 } }, // prettier-ignore
+  DRY = { ...STONES, field: { mat: STONE, glyph: -6 } }; // in the sand nothing grows on it
+// `old` is the stone of whoever began this wall, `cut` that of whoever came next.
+const stuffOf = w => {
+  const l = w.line.dry ? DRY : STONES,
+    k = w.folk.indexOf(w.gates[0]?.first ?? w.folk[0]);
+  return { ...l, old: l[`old${w.folk[k].stone}`], cut: l[`cut${(w.folk[k + 1] ?? w.folk[k]).stone}`] };
 };
-let STUFF = STONES; // in the sand nothing grows on it
-const DRY = { ...STONES, field: { mat: STONE, glyph: -6 } };
+let STUFF = null;
 // Something with six sides whose foot and top differ: x0 to x1, y0 to y1, and z from the inside to the outside, below and above.
 const slab = (b, x0, x1, y0, y1, z0, z1, w0, w1, o) =>
   b.hex([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, w0], [x1, y1, w0], [x1, y1, w1], [x0, y1, w1]], o); // prettier-ignore
@@ -68,7 +70,7 @@ function teeth(b, h, x0, x1, y, z0, z1, { style, worn, tall = 0.95, low = 0.95 }
       w = s * lerp(0.56, 0.68, q(3)),
       x = x0 + s * (i + 0.5) + 0.12 * (q(4) - 0.5),
       H = gone ? 0.12 + 0.3 * q(5) : tall * lerp(0.92, 1.06, q(5));
-    slab(b, x - w / 2, x + w / 2, y + low - 0.03, y + low + H, z0 + 0.02, z1 - 0.07, z0 + (gone ? 0.1 : style === 'cut' ? 0.16 : 0.04), z1 - 0.1, {
+    slab(b, x - w / 2, x + w / 2, y + low - 0.03, y + low + H, z0 + 0.02, z1 - 0.07, z0 + (gone ? 0.1 : style.startsWith('cut') ? 0.16 : 0.04), z1 - 0.1, {
       ...(mended ? STUFF[q(6) < 0.6 ? 'field' : 'brick'] : { ...st, course: 0 }),
       seed: q(7),
       ...no,
@@ -182,10 +184,33 @@ function piece(b, f, w, p, { war, stair }) {
         if (v - u > 1.2) teeth(q, k => h(k + 100 + i * 200), X(v), X(u), H, out - 0.52, out, { style: p.top, worn: p.worn }); // prettier-ignore
   };
   b.bend(bent, all);
+  // A later front over all that, with holes where the old wall looks out, and left open round every door.
+  const S = p.fate === 'stump' ? null : p.skin,
+    thick = S ? 0.24 : 0;
+  if (S) {
+    const top = (H - 0.46) * S.to,
+      doors = [
+        ...p.holes.map(o => [o.u, o.half + 0.7, crown(o, H).top + 0.6]),
+        ...(hole ? [[hole.at, hole.w / 2 + 0.4, H + 1]] : []),
+      ].map(([u, r, y]) => ({ u, w: 2 * r, y: (y + D) / 2, h: y - D, door: true }));
+    b.bend(bent, () =>
+      front(
+        b,
+        (u, y, out) => [X(u), y, face(y, H) + (out ? thick : -0.05)],
+        L,
+        1.2,
+        top,
+        [...S.gaps, ...doors],
+        q => hash(p.no + q, S.year, 2234),
+        { ...STUFF[S.style], ...no, seed: h(11) },
+      ),
+    );
+  }
   // Where it once was broken or fell, and was made good with what there was then: ragged, wider at the top, and not quite flush.
   for (const [n, m] of p.mends.entries()) {
     if (p.fate === 'stump' || p.holes.some(o => abs(o.u - m.at) < o.half + m.w * 0.7)) continue;
-    const q = k => hash(p.no + n * 7, k, 2232),
+    const over = S && m.year > S.year ? thick : 0, // on the new front, or behind it
+      q = k => hash(p.no + n * 7, k, 2232),
       st = STUFF[m.style],
       from = m.h ? H * (1 - m.h) : D,
       rows = max(2, round((H - max(0, from)) / 1.05)),
@@ -207,9 +232,9 @@ function piece(b, f, w, p, { war, stair }) {
           y0,
           y1 + 0.02,
           face(y0, H) - 0.3,
-          face(y0, H) + 0.075,
+          face(y0, H) + 0.075 + over,
           face(y1, H) - 0.3,
-          face(y1, H) + 0.075,
+          face(y1, H) + 0.075 + over,
           o,
         );
         if (!m.h) slab(b, l, r, y0, y1 + 0.02, -HALF - 0.05, -HALF + 0.3, -HALF - 0.05, -HALF + 0.3, o);
@@ -239,7 +264,7 @@ function piece(b, f, w, p, { war, stair }) {
   }
   if (p.fate === 'stump') return;
   // Slits, and the square holes where the beams of the scaffold were
-  const out = y => face(y, H) + 0.02;
+  const out = y => face(y, H) + 0.02 + (S && y < H * S.to - 1.6 ? thick : 0);
   if (p.easy > 0.3)
     for (let x = -a + 3.4; x < a - 3; x += 6.4 + 1.6 * h(40 + round(x))) {
       if (open(X(x), 0.5)) continue;
@@ -288,15 +313,19 @@ function piece(b, f, w, p, { war, stair }) {
         f.block(x, H - 0.72, out(H) + 0.35, 0.2, 0.2, 0.75 + 0.9 * h(71 + round(x)), wood);
   if (hole) broken(b, f, p, H, X(hole.at), h);
 }
-// A door for a small street, or the way of the water: arches at x, and the wall over them. o: { half, y: its threshold or the bed, kind, dry }.
-function arches(b, f, x, o, H, h, over) {
+// Where the arch of such a door begins, how high it rises, and where the wall over it begins.
+function crown(o, H) {
   const wet = o.kind === 'water',
     n = wet ? max(1, round((2 * o.half) / 5.2)) : 1,
     pier = 1.1,
     w = (2 * o.half - (n - 1) * pier) / n,
     y0 = o.y + (wet ? 1.7 : 2.1),
-    rise = min((w / 2) * (wet ? 0.75 : 1), H - y0 - 1.6),
-    top = y0 + rise + 0.55,
+    rise = min((w / 2) * (wet ? 0.75 : 1), H - y0 - 1.6);
+  return { wet, n, pier, w, y0, rise, top: y0 + rise + 0.55 };
+}
+// A door for a small street, or the way of the water: arches at x, and the wall over them. o: { half, y: its threshold or the bed, kind, dry }.
+function arches(b, f, x, o, H, h, over) {
+  const { wet, n, pier, w, y0, rise, top } = crown(o, H),
     N = 8,
     cut = { ...STUFF.cut, course: 0, seed: h(501) },
     z1 = face(y0, H);
@@ -445,104 +474,112 @@ function broken(b, f, p, H, x, h) {
 }
 
 // ------------------------------------------------------------------ towers. The way along the wall passes behind them.
+// It is what several ages made of it: `shaft` from the ground up, each with its own shape and stone, and perhaps a `coat` that somebody put round the lot.
 function tower(b, f, w, t, k, flag) {
   const h = q => hash(t.no, q, 2241),
-    st = STUFF[t.style],
     W = t.wide / 2,
     D = min(DOWN, t.down - 1.3),
-    H = t.high,
     Y = t.walk,
+    H = t.open ? Y : t.high,
     zi = t.corner ? 1.75 : 1.5,
     z1 = t.wide - 0.4,
-    upper = t.year ? 'cut' : t.style;
+    shape = (kind, y, z0, more = 0) =>
+      SHAPES[kind](W - (0.28 * y) / t.high + more, z1 - (0.5 * y) / t.high + more, z0),
+    foot = t.shaft[0],
+    top = t.shaft.at(-1),
+    st = { ...STUFF[foot.style], seed: h(5) };
   b.stretch = f.stretch = 9;
-  if (t.kind === 'round') {
-    const c = W + 0.35,
-      n = 12,
-      ring = (y0, y1, r0, r1, o) => {
-        for (let i = 0; i < n; i++) {
-          const g = (r, j, y) => [sin((j / n) * TAU) * r, y, c + cos((j / n) * TAU) * r],
-            q = j => [i, i + 1, i + 1, i].map((e, m) => g(m < 2 ? (j ? r1 : r0) : 0.05, e, j ? y1 : y0));
-          b.hex([...q(0), ...q(1)], { ...o, ...no });
-        }
-      };
-    ring(D - 0.6, 2.2, W * 1.24, W * 1.02, { ...st, seed: h(1) });
-    ring(2.2, H, W * 1.02, W * 0.95, { ...st, seed: h(1) });
-    const s = W * 0.9;
-    b.solidOnly([[-s, D, zi], [s, D, zi], [s, D, c + s], [-s, D, c + s], [-s, H, zi], [s, H, zi], [s, H, c + s], [-s, H, c + s]], OLD); // prettier-ignore
-    ring(H - 0.1, H + 0.35, W * 0.96, W * 1.1, { ...STUFF.cut, course: 0, seed: h(2) });
-    ring(H + 0.35, H + 0.9, W * 1.1, W * 1.1, { ...STUFF.cut, seed: h(3) });
-    if (!t.roof)
-      for (let i = 0; i < 9; i++) {
-        const e = (i / 9) * TAU;
-        b.block(sin(e) * W, H + 0.88, c + cos(e) * W, 1.1, 0.9 + 0.15 * h(20 + i), 0.55, { ...STUFF.cut, course: 0, seed: h(30 + i), yaw: e, ...no }); // prettier-ignore
+  // a foot that leans outwards, and the lowest part, which reaches back under the walk
+  const base = shape(foot.kind, 0, -0.6);
+  skirt(b, wider(base, 0.8), shape(foot.kind, 1.9, -0.6), D - 0.6, 1.9, st);
+  bulk(b, wider(base, 0.3), D - 0.6, 1.9);
+  let y = 1.9;
+  for (const [i, s] of t.shaft.entries()) {
+    const end = i === t.shaft.length - 1 ? H : max(y + 0.6, min(H - 2, s.to * H)),
+      o = { ...STUFF[s.style], seed: h(6 + i) },
+      // below the walk it is as deep as the wall, above it the walk goes by behind it
+      cuts = [y, ...[t.foot - 0.02, Y].filter(c => c > y + 0.05 && c < end - 0.05), end];
+    for (let c = 1; c < cuts.length; c++) {
+      const back = (cuts[c - 1] + cuts[c]) / 2 < t.foot ? -0.6 : zi,
+        lo = shape(s.kind, cuts[c - 1], back),
+        hi = shape(s.kind, cuts[c], back);
+      skirt(b, lo, hi, cuts[c - 1], cuts[c], o);
+      bulk(b, hi, cuts[c - 1], cuts[c]);
+      if (back < 0 && cuts[c] < end) lid(b, hi, cuts[c], o); // what one stands on
+    }
+    if (i < t.shaft.length - 1 || t.open) {
+      const back = end < t.foot + 0.05 ? -0.6 : zi,
+        l = shape(s.kind, end, back),
+        next = t.shaft[i + 1];
+      lid(b, wider(l, 0.1), end + 0.02, { ...o, course: 0 });
+      if (next) {
+        // what comes over it stands out where the old one had no corner: on stones let into it
+        const m = wider(shape(next.kind, end, back), 0.12);
+        lid(b, m, end - 0.32, { ...STUFF[next.style], course: 0, seed: h(12) }, -1);
+        skirt(b, m, m, end - 0.32, end + 0.06, { ...STUFF[next.style], course: 0, seed: h(12) });
       }
-    else ring(H + 0.9, H + 0.9 + W * 1.7, W * 1.24, 0.1, { mat: THATCH, seed: h(4) });
-    for (const e of [-0.9, 0, 0.9]) for (const y of [3.4, Y + 1.2]) f.block(sin(e) * W * 1.0, y, c + cos(e) * W * 1.0, 0.14, 1.25, 0.1, { ...dark, yaw: e }); // prettier-ignore
-  } else {
-    const z = y => z1 - (0.5 * y) / H,
-      x = y => W - (0.28 * y) / H,
-      box = (y0, y1, z0, o) =>
-        b.hex([[-x(y0), y0, z0], [x(y0), y0, z0], [x(y0), y0, z(y0)], [-x(y0), y0, z(y0)], [-x(y1), y1, z0], [x(y1), y1, z0], [x(y1), y1, z(y1)], [-x(y1), y1, z(y1)]], o); // prettier-ignore
-    b.hex([[-W - 0.75, D - 0.6, -0.6], [W + 0.75, D - 0.6, -0.6], [W + 0.75, D - 0.6, z1 + 0.9], [-W - 0.75, D - 0.6, z1 + 0.9], [-W, 1.9, -0.6], [W, 1.9, -0.6], [W, 1.9, z1], [-W, 1.9, z1]], { ...st, seed: h(5) }); // prettier-ignore
-    box(1.9, t.foot - 0.02, -0.6, { ...st, seed: h(6) });
-    if (Y > t.foot) box(t.foot - 0.02, Y, zi, { ...st, seed: h(6) });
-    const open = t.kind === 'open',
-      top = open ? Y : H;
-    if (!open) {
-      box(Y, H, zi, { ...st, ...STUFF[upper], seed: h(7) });
-      // the door from the walk, and a board or two where it has been kicked in
-      f.block(0, Y, zi - 0.03, 1.25, 2.1, 0.08, { mat: OLD, glyph: -1, ...no });
-      f.block(0, Y, zi - 0.07, 0.95, 1.9, 0.07, { ...wood, course: 0.2 });
-      if (h(8) < t.worn) boards(f, 0, Y + 0.7, zi - 0.14, 0.9, 0.6, h(9));
     }
-    const wide = x(top) + (open ? 0 : 0.22),
-      zo = z(top) + (open ? 0 : 0.22),
-      o = { style: upper, worn: t.worn, tall: 1 };
-    if (!open)
-      slab(b, -wide, wide, top - 0.35, top + 0.02, zi - 0.1, zo - 0.1, zi - 0.2, zo, {
-        ...STUFF.cut,
-        course: 0,
-        seed: h(10),
-        ...no,
-      });
-    teeth(b, q => h(q + 40), -wide, wide, top, zo - 0.5, zo, o);
-    if (!open && !t.roof) teeth(b, q => h(q + 140), -wide, wide, top, zi - 0.2, zi + 0.25, o);
-    // the two other sides: the same, turned
-    for (const s of [-1, 1]) {
-      const z0 = open ? 1.9 : zi + 0.25,
-        l = zo - 0.5 - z0,
-        n = max(1, round(l / 2.1)),
-        m = STUFF[upper];
-      b.block(s * (wide - 0.25), top - 0.05, z0 + l / 2, 0.5, 1, l, {
-        ...m,
-        course: min(0.46, m.course ?? 0),
-        seed: h(11 + s),
-      });
-      for (let i = 0; i < n; i++)
-        if (h(220 + i * 2 + s) > t.worn * 0.35)
-          b.block(s * (wide - 0.27), top + 0.92, z0 + (l * (i + 0.5)) / n, 0.42, 0.95, (l / n) * 0.6, { ...m, course: 0, ...no, seed: h(230 + i * 2 + s) }); // prettier-ignore
-    }
-    if (t.roof && !open) {
-      const R = 2.3 + 0.35 * W,
-        m = (zi + zo) / 2;
-      for (const s of [-1, 1])
-        for (const v of [zi + 0.2, zo - 0.3]) b.block(s * (wide - 0.3), top + 0.9, v, 0.2, 1.25, 0.2, wood);
-      b.block(0, top + 2.1, m, 2 * wide + 1.1, R, zo - zi + 1.3, {
-        mat: THATCH,
-        tx: 0.16,
-        tz: 0.03,
-        seed: h(12),
-        ...no,
-      });
-    }
-    for (const y of open ? [Y - 3.4] : [Y - 3.4, Y + 1.5]) slit(f, 0, y, z(y) + 0.02);
-    if (!open)
-      for (const s of [-1, 1]) f.block(s * x(Y + 1.4), Y + 1.4, (zi + z1) / 2, 0.05, 1.25, 0.14, dark);
-    if (t.flag) {
-      f.block(0, H - 5.6, z(H) + 0.17, 1.5, 4.6, 0.05, { mat: flag.mat, glyph: flag.glyph, ...no });
-      f.block(0, H - 1.05, z(H) + 0.2, 1.8, 0.1, 0.1, wood);
-    }
+    y = end;
+  }
+  const last = shape(top.kind, H, t.open ? zi + 0.4 : zi);
+  // the coat: over the front only, and older stone looks out of it
+  if (t.coat && !t.open) {
+    const c = t.coat,
+      E = 0.34,
+      end = 1.9 + (H - 2.6) * c.to,
+      l = q => shape(c.kind, q, zi - 0.4, E),
+      o = { ...STUFF[c.style], ...no, seed: h(14) },
+      r = q => hash(t.no + q, floor(c.r * 9973), 2242),
+      n = l(0).length;
+    const lens = [];
+    for (let i = 0; i < n - 1; i++)
+      lens.push(hypot(l(2)[i + 1][0] - l(2)[i][0], l(2)[i + 1][1] - l(2)[i][1]));
+    const all = lens.reduce((s, v) => s + v, 0),
+      gaps = bare(all, end - D, r, min(1, (320 - c.year) / 220), c.to < 0.8);
+    let from = 0;
+    lens.forEach((L, i) => {
+      const side = [l(2)[i], l(2)[i + 1]],
+        nx = -(side[1][1] - side[0][1]) / L,
+        nz = (side[1][0] - side[0][0]) / L;
+      front(
+        b,
+        (u, y, out) => {
+          const [p, q] = [l(max(0, y))[i], l(max(0, y))[i + 1]],
+            k = out ? 0 : -E * 0.98;
+          return [lerp(p[0], q[0], u / L) + nx * k, y, lerp(p[1], q[1], u / L) + nz * k];
+        },
+        L,
+        D,
+        end,
+        gaps.map(g => ({ ...g, u: g.u - from, y: g.y + D })),
+        q => r(200 + q + i * 40),
+        o,
+      );
+      from += L;
+    });
+    bulk(b, l(end), D, end);
+  }
+  const roofed = t.roof && !t.open;
+  crest(b, last, H, q => h(q + 40), {
+    st: STUFF[top.style],
+    tip: top.tip,
+    worn: t.worn,
+    roofed,
+    back: !t.open,
+  });
+  if (roofed) cap(b, f, last, H, t.steep, { mat: w.line.dry ? WOOD : h(15) < 0.6 ? THATCH : WOOD, course: 0.35, seed: h(12) }); // prettier-ignore
+  const out = q => max(...shape(t.coat && q < H * t.coat.to - 1 ? t.coat.kind : t.shaft.find((s, i) => q < s.to * H || i === t.shaft.length - 1).kind, q, zi, t.coat && !t.open && q < H * t.coat.to - 1 ? 0.34 : 0).map(p => p[1])); // prettier-ignore
+  const sharp = q => (t.coat && q < H * t.coat.to - 1 ? t.coat.kind : t.shaft.find((s, i) => q < s.to * H || i === t.shaft.length - 1).kind) === 'beak'; // prettier-ignore
+  for (const q of t.open ? [Y - 3.4] : [Y - 3.4, Y + 1.5]) if (!sharp(q)) slit(f, 0, q, out(q) + 0.02);
+  if (t.open) return;
+  // the door from the walk, and a board or two where it has been kicked in
+  f.block(0, Y, zi - 0.03, 1.25, 2.1, 0.08, { mat: OLD, glyph: -1, ...no });
+  f.block(0, Y, zi - 0.07, 0.95, 1.9, 0.07, { ...wood, course: 0.2 });
+  if (h(8) < t.worn) boards(f, 0, Y + 0.7, zi - 0.14, 0.9, 0.6, h(9));
+  if (t.flag) {
+    const z = max(...last.map(p => p[1])) + 0.36;
+    f.block(0, H - 5.6, z, 1.5, 4.6, 0.05, { mat: flag.mat, glyph: flag.glyph, ...no });
+    f.block(0, H - 1.05, z + 0.03, 1.8, 0.1, 0.1, wood);
   }
 }
 
@@ -554,7 +591,7 @@ const DECK = 0.4,
   };
 // ------------------------------------------------------------------ a gatehouse: two towers and a vault between them. What is let down in it is city.js's.
 // highs: how high the wall is that ends at it, for x < 0 and x > 0. old: nobody watches here any more, and a street goes through.
-function gate(b, f, w, g, { flag, ringed, highs, old }) {
+function gate(b, f, w, g, { flag, ringed, highs, old, face: F }) {
   const h = q => hash(g.i + w.seed, q, 2251),
     D = min(DOWN, g.down - 1.3),
     road = true,
@@ -606,6 +643,23 @@ function gate(b, f, w, g, { flag, ringed, highs, old }) {
       b.block(x, top + 3.4, 0.6, 9.2, 4.6, 10.2, { mat: THATCH, tx: 0.42, tz: 0.03, seed: q(6), ...no });
       f.block(x, top + 1.4, 4.66, 0.9, 0.9, 0.06, { ...windowOf(0.44, 0.3), ...no });
     } else b.block(x, top + 0.4, 0.6, 2.2, 1.5, 2.2, { mat: GLOW, ...no });
+    const E = F && 2.4 + (top - 11.5) * F.to; // how high the new front of a later family stands before it
+    if (F) {
+      const l = more => SHAPES[F.kind](4.9 + more, F.kind === 'broad' ? 9.6 : F.kind === 'square' ? 8.6 : 10.1 + more, 5.6).map(([u, v]) => [x + u, v]), // prettier-ignore
+        o = { ...STUFF[F.style], seed: q(300) };
+      skirt(b, l(0.5), l(0), D, 1.6, o, false);
+      skirt(b, l(0), l(0), 1.6, E, o, false);
+      bulk(
+        b,
+        l(0).map(([u, v]) => [u - x, v]),
+        D,
+        E,
+        x,
+      );
+      crest(b, l(0), E, i => q(i + 310), { st: STUFF[F.style], tip: F.tip, worn: 0.35, back: false });
+      for (const y of [3.6, E - 3.2])
+        if (F.kind !== 'beak') slit(f, x, y, max(...l(0).map(p => p[1])) + 0.02);
+    }
     for (const [dx, y] of [
       [-2.6, 4.6],
       [2.6, 4.6],
@@ -614,7 +668,7 @@ function gate(b, f, w, g, { flag, ringed, highs, old }) {
       [0, 16.2],
     ])
       // prettier-ignore
-      if (y < top - 3) slit(f, x + dx, y, 7.02 - (0.2 * y) / 10 + (y > high ? -0.13 : 0));
+      if (y < top - 3 && !(F && y < E + 2)) slit(f, x + dx, y, 7.02 - (0.2 * y) / 10 + (y > high ? -0.13 : 0));
     if (!old) b.block(x, top - 9.6, 6.72, 3, 7.6, 0.08, { mat: flag.mat, glyph: flag.glyph, ...no });
     if (!old) b.block(x, top - 1.95, 6.8, 3.4, 0.14, 0.14, wood);
     // where the way along the wall ends: a door into the tower
@@ -832,7 +886,7 @@ export class Rampart {
     cell.meshes = [];
     cell.things = [];
     cell.dirty = false;
-    STUFF = w.line.dry ? DRY : STONES;
+    STUFF = stuffOf(w);
     // draws something at x, y, z whose outside looks in the direction `turn`
     const thing = (x, y0, z, turn, draw, green) => {
       const yaw = PI / 2 - turn,
@@ -900,7 +954,13 @@ export class Rampart {
       const by = [w.parts.find(p => p.gate0 === g.i), w.parts.find(p => p.gate1 === g.i)]; // x runs against the way the wall is counted
       if (this.cellOf(w, by[0].i / N) !== i || !w.line.alone(g.x, g.z)) continue;
       thing(g.x, g.y, g.z, g.out, (b, f) =>
-        gate(b, f, w, g, { flag, ringed: w.line.dry, highs: by.map(p => p.high), old }),
+        gate(b, f, w, g, {
+          flag,
+          ringed: w.line.dry,
+          highs: by.map(p => p.high),
+          old,
+          face: w.gates.find(q => q.i === g.i).front,
+        }),
       );
     }
     for (const [m, casts] of [

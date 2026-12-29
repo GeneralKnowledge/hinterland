@@ -26,6 +26,7 @@ const { PI, hypot, floor, sin, cos, atan2, abs, min, max } = Math,
   ABREAST = 6,
   MEN = TOUCH ? 50 : 86,
   ROOFS = 16,
+  OPEN = TOUCH ? 90 : 130, // fewer where whoever is playing walks among them, so that something can be seen of what happens
   FROM = 118, // metres to either side from which soldiers come
   // somebody is pushed before them not far from whoever looks on
   MOODS = {
@@ -195,6 +196,16 @@ export class Throngs {
     this.standards?.clear();
     this.raided?.clear();
   }
+  // Whether whoever is playing may lay hands on them: not while there are soldiers in it.
+  get open() {
+    return !this.mood;
+  }
+  // The pairs who have stopped to talk know each other, and so do some of the rest.
+  bond(p, q) {
+    const n = p.id - CARTS - 1;
+    if (n >= 0 && n < 14) return (n ^ 1) + CARTS + 1 === q.id ? 0.8 : 0;
+    return hash(min(p.id, q.id), max(p.id, q.id), 2211) < 0.03 ? 0.7 : 0;
+  }
   // Somebody was trodden to death. They are back in the next world, not in this one.
   dies(id) {
     this.lost.set(id, this.t);
@@ -300,6 +311,7 @@ export class Throngs {
             if (!free(u + a * to, side * (v - max(0, -a) * 0.12), HIGH + 0.5)) cost += a > 0 ? 8 : 3;
           if (cost < least) [least, best] = [cost, [u, side * v]];
         }
+    this.eyes = best[0];
     const [u, v] = best,
       [x, z] = this.at(u, v),
       [X, Z] = this.at(u - 16 * to, v * 1.15),
@@ -338,7 +350,7 @@ export class Throngs {
         rank: 0.15 + 0.6 * h(3) ** 2,
         home: null,
         health: 1,
-        bold: 0.5,
+        bold: h(5),
         born: -18 - 45 * h(4),
         grudge: {},
         parents: [],
@@ -373,7 +385,7 @@ export class Throngs {
     }
     for (const p of Object.values(people)) {
       if (p.id > MANY + GUARDS) break;
-      if (this.lost.has(p.id)) continue;
+      if (this.lost.has(p.id) || p.dead || (this.open && p.id > OPEN && p.id <= MANY)) continue;
       const h = k => hash(p.id, k, 2207),
         cart = p.id <= CARTS;
       if (!cart && p.id <= CARTS + 14) {
@@ -413,6 +425,21 @@ export class Throngs {
           doing: 'city',
           worn: WEAR.helmet,
         });
+        continue;
+      }
+      if (this.troops && p.id < 3) {
+        // two who unload in the middle of the street, of all days
+        const s = p.id > 1 ? -1 : 1,
+          put = (u, v) => {
+            const [x, z] = this.at((this.eyes ?? 6) - (s > 0 ? 9 : 21) + u, v);
+            return { x, z, y: up(x, z) };
+          },
+          rig = put(0, 0.7 * s),
+          o = put(-1.45, 0.7 * s + 0.2),
+          to = put(-4, 0.9 * s);
+        Object.assign(rig, { id: `throng ${p.id}`, yaw: atan2(to.x - rig.x, to.z - rig.z) + 0.15 });
+        this.carts.push(rig);
+        add(world, p, { ...o, yaw: atan2(o.x - rig.x, o.z - rig.z), go: 0, doing: 'city', gear: GEAR.none, act: 'idle-subtle', rig }); // prettier-ignore
         continue;
       }
       const w = cart ? 0.8 + 0.35 * p.id : 0.5 + (WIDE - 0.5) * h(5),

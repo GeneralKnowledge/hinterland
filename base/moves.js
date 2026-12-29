@@ -10,9 +10,11 @@ import { fours, strideOf } from './fours.js';
 import { Player, highstep } from './acting.js';
 import { ACTS } from './acts.js';
 import { MEDLEYS } from './medleys.js';
-import { Own, Spell, spellOf } from './takes.js';
-import { Vary, bears } from './vary.js';
+import { strike, parries, TAKES } from './swing.js';
+import { Own, Spell, spellOf, piece, has } from './takes.js';
+import { Vary, bears, sprawl, turnOver } from './vary.js';
 import { dials, hold, hops, frail, lacks } from './frail.js';
+import { drags, carries, grip } from './heaves.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {
@@ -354,6 +356,35 @@ export class Moves {
       out[q + 6] = at[j + 2];
     }
   }
+  // Whatever they have lost: { what, side, low }, as in wounds.js. After write().
+  lacks(out, o, { what, side, low }) {
+    const s = side > 0 ? 1 : 0;
+    if (what === 'head') this.#ends(out, o, PART.head, [PART.head]);
+    else if (what === 'arm') this.#ends(out, o, (low ? PART.foreL : PART.armL) + s, [...(low ? [] : [PART.armL + s]), PART.foreL + s, PART.handL + s, ...(s ? [PART.grip] : [])]); // prettier-ignore
+    else if (what === 'leg') this.#ends(out, o, (low ? PART.shinL : PART.thighL) + s, [...(low ? [] : [PART.thighL + s]), PART.shinL + s, PART.footL + s]); // prettier-ignore
+  }
+  // These parts shrink to a point at that joint.
+  #ends(out, o, joint, parts) {
+    const j = joint * 3;
+    for (const i of parts)
+      this.#point(out, o + i * 8, JOINT[i] ?? JOINT[PART.handR], this.at[j], this.at[j + 1], this.at[j + 2]);
+  }
+  #point(out, q, r, x, y, z) {
+    out.fill(0, q, q + 7);
+    out[q] = Math.SQRT1_2;
+    out[q + 4] = x - r[0];
+    out[q + 5] = y;
+    out[q + 6] = z;
+    out[q + 7] = 1;
+  }
+  // Something of somebody that lies about by itself (pieces.js): only those parts, turned by q about their middle.
+  piece(out, o, { K, q: [x, y, z, w] }) {
+    for (let i = 0; i < PARTS; i++)
+      if (!K.parts.includes(i)) this.#point(out, o + i * 8, JOINT[i] ?? JOINT[PART.handR], 0, 0, 0);
+      else this.#put(out, o + i * 8, x, y, z, w, K.mid, 0, 0, 0);
+    this.at.fill(0);
+    return this.at;
+  }
   #put(out, q, x, y, z, w, r, X, Y, Z) {
     const tx = 2 * (y * r[2] - z * r[1]),
       ty = 2 * (z * r[0] - x * r[2]),
@@ -388,6 +419,16 @@ export class Moves {
           const own = new Own(kind, w * 17 + 5).set({ ...dials, ...(w === 5 ? { old: 0.6 } : {}) }),
             first = rows.length,
             by = { pose: (M, t) => own.pose(M.a, CLIPS[n][4] + t / long, v), level: 1 };
+          for (let i = 0; i < k; i++) rows.push([by, (i / k) * long]);
+          return first;
+        });
+      } else if (!n.pose && !LIES.test(n) && rows.length < 3400) {
+        // (a picture may be no more than 4,096 high on some telephones)
+        const spell = !n.startsWith('sitting') && spellOf(n);
+        many[n] = Array.from({ length: spell ? 5 : 3 }, (_, w) => {
+          const first = rows.length,
+            own = new Vary(w * 31 + 7),
+            by = { pose: (M, t) => (spell ? piece(spell, w * 3 + 1, t / long, M.a) : own.pose(M, n, t, M.a, { n: 0 })), level: 1 }; // prettier-ignore
           for (let i = 0; i < k; i++) rows.push([by, (i / k) * long]);
           return first;
         });
@@ -805,14 +846,6 @@ function leans(moves, a, k, { side, hurt }, t, out, o) {
     k,
   );
 }
-// Bent over somebody on the ground whom they pull along by the shoulders, or are only looking at.
-function drags(moves, a, k, _, t, out, o) {
-  moves.turn(a, [PART.chest], -0.85 * k);
-  moves.turn(a, [PART.hips], -0.25 * k);
-  moves.turn(a, [PART.thighL, PART.thighR], 0.3 * k);
-  for (const s of [-1, 1])
-    moves.reach(a, s < 0 ? 0 : 1, [s * 0.2, 0.52, -0.66], [s * 0.5, 0.3, 0.6], out, o, k);
-}
 // Arms that hold something in the way of a blow, by k: a shield on the left, or what is in the right hand. side: -1 to 1, where the blow comes from as they see
 // it (1 is their right); high: -1 at the legs, 1 at the head.
 export function ward(moves, a, k, { shield, both }, side, high) {
@@ -880,9 +913,11 @@ function shuts(moves, a, side, k, out, o) {
 }
 const STEPS = /^walk(?!-backwards)|^jog|^sprint|-run$/,
   ARMS = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0],
-  // clips that are never the same twice: vary.js
-  VARIES =
-    /^(idle-(foldarms|lantern|torch|sword)|one-hand|polearm-idle|fixing|hammering|mining|shovel|chop|farm|pray|clapping|drumming|guitar|dance|singing|push|fighting|angry|hoe|rake|pick-up)/;
+  LEGLESS = [1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0].map((w, i) => (i ? w : 0)),
+  // whoever does this lies in the end: vary.js has them lie differently each time. Everything else is done a little differently at every stroke
+  LIES = /^(death|sleeping|laytoidle|roll)/,
+  // half of all people do these the other way round, if there is nothing in their hands
+  EITHER = /^(death|sleeping|hit|sit-|sitting|kneel|insult|reject|angry|cheer|dance|idle-foldarms|fixing)/;
 // One body going from one thing to the next. show() is called once a frame with what they do now.
 const HOLDS = [
   ['braced', braced],
@@ -892,7 +927,24 @@ const HOLDS = [
   ['sits', sits],
   ['leans', leans],
   ['drags', drags],
+  ['lifts', drags],
+  ['bears', carries],
 ];
+// in time with their steps, once round for two
+const STEPPED = { drags, lifts: drags, bears: carries };
+const BACK = Array.from({ length: 15 }, (_, i) => (i === PART.chest || i === PART.head ? 1 : 0)),
+  ONE = [0, 1].map(s => Array.from({ length: 15 }, (_, i) => (i === PART.armL + s || i === PART.foreL + s || i === PART.handL + s ? 1 : 0))); // prettier-ignore
+// How far an arm of pose b is lifted, 0 to 1: hanging down it is not saying anything. i: 0 left, 1 right.
+function says(b, i) {
+  let most = 0;
+  for (const part of [PART.armL + i, PART.foreL + i]) {
+    const p = 3 + part * 4,
+      l = b[p] ** 2 + b[p + 1] ** 2 + b[p + 2] ** 2 + b[p + 3] ** 2 || 1;
+    most = Math.max(most, (2 * (b[p] ** 2 + b[p + 2] ** 2)) / l); // 1 - cos of how far it is from hanging
+  }
+  const k = Math.max(0, Math.min(1, (most - 0.12) / 0.6));
+  return k * k * (3 - 2 * k);
+}
 export class Mover {
   constructor(id) {
     this.id = id;
@@ -922,20 +974,36 @@ export class Mover {
       if (name === 'walk-carry' || name === 'polearm-run') arms();
       return out;
     }
-    const spell = spellOf(name, p.act);
-    if (spell && !p.down) {
+    const spell = spellOf(name, p.act),
+      free = (p.gear ?? -1) < 0;
+    if (spell && has(spell) && !p.down) {
+      const sits = name.startsWith('sitting');
       if (this.spell?.kind !== spell) this.spell = new Spell(spell, this.id);
+      if (sits) return this.#seated(moves, name, t, p, dt, out, m);
       this.spell.pose(out, name === this.now ? dt : 0);
-      if ((p.gear ?? -1) >= 0) arms();
+      if (!free) arms();
       return bears(moves, out, m);
     }
-    const blow = name in LANDS;
-    if (!blow && !VARIES.test(name)) return moves.sample(name, t, out);
-    return (this.vary ??= new Vary(this.id)).pose(moves, name, t, out, {
-      lands: LANDS[name],
-      n: blow ? this.strokes : undefined,
-      manner: m,
-    });
+    const blow = name in LANDS,
+      once = blow || !LOOPS.test(name),
+      n = p.down || !once ? 0 : (this.strokes ?? 0), // whoever is dead lies as they lie
+      over = free && !(p.wear & 8) && EITHER.test(name) && hash(this.id, n, 5604) < 0.5;
+    if (LIES.test(name)) sprawl(moves, moves.sample(name, t, out), this.id, n, name === 'sleeping' ? 0.35 : 1);
+    else (this.vary ??= new Vary(this.id)).pose(moves, name, t, out, { lands: LANDS[name], n: once ? n : undefined, manner: m }); // prettier-ignore
+    return over ? turnOver(out) : out;
+  }
+  // Sitting: the hips and legs as recorded, which seat.js then puts on whatever it is; back, head and arms from the recordings of people who sit. Those who
+  // talk do it as others do standing, and in between their hands go back to where those of somebody sitting are. Whoever has something in their hands only sits differently.
+  #seated(moves, name, t, p, dt, out, m) {
+    const way = (this.vary ??= new Vary(this.id)).pose(moves, name, t, out, { manner: m }),
+      own = this.spell.pose((moves.d1 ??= new Float64Array(WIDE)), name === this.now ? dt : 0);
+    if (p.act && p.act !== name) moves.mix(way, own, 0.35, BACK);
+    else if (this.spell.kind === 'sits') moves.mix(way, own, 1, LEGLESS);
+    else {
+      moves.mix(way, own, 0.6, BACK);
+      for (const i of [0, 1]) moves.mix(way, own, says(own, i), ONE[i]);
+    }
+    return way;
   }
   // Their own legs: a walk, a run, or hopping on the one that is left.
   #legs(p, name) {
@@ -963,6 +1031,18 @@ export class Mover {
     this.stay = stay;
     this.rate = rate ?? (lands && LANDS[name] ? LANDS[name] / lands : 1);
   }
+  // A blow of swing.js, for as long as it takes. Stopped short it comes back a little the way it came; broken off it comes to nothing.
+  #swings(moves, a, p, dt, out, o) {
+    const S = this.sw;
+    if (S.held > 0) S.held -= dt;
+    else if (S.back) {
+      S.t -= dt * 0.45;
+      S.w -= dt * 4.5;
+    } else S.t += dt;
+    if (p.down || (p.blow !== S.of && S.t < S.s.lands - 0.03) || p.once?.stay) S.w -= dt * 7;
+    if (S.w <= 0 || S.t > S.s.lands + TAKES) return (this.sw = null);
+    return strike(moves, a, S.s, S.t, out, o, S.w);
+  }
   // A spear in a fight points at whoever it is meant for; in a thrust it goes the way the hand does, and warding it lies across.
   #spear(moves, a, p, dt, out, o) {
     const q = 3 + PART.handR * 4,
@@ -980,12 +1060,13 @@ export class Mover {
     moves.lay(out, o, [this.lie[0] * l, this.lie[1] * l + 1 - l, this.lie[2] * l]);
   }
   // p may also say: blow { name, lands }, a new one each time they strike; act once { name, rate, from, to, stay }; jolt { part, side, dx, dz, force }, a blow
-  // they have felt; caught { back }, their own blow has met something, and with back it was turned aside; ward { shield, both, side, high }, what they hold up;
-  // kneel, lame. See brawl.js. braced { high, far, give, at }, hurt { face, asks, at }, crawls { legs, limp, at }, curls { head, limp }, sits {}: the poses
+  // they have felt; blow { swing, lands }: one of swing.js; caught { back }, their own blow has met something, and with back it was turned aside; ward { shield, both, side, high }, what they hold up;
+  // kneel, lame. drags, lifts, bears: heaves.js. See brawl.js. braced { high, far, give, at }, hurt { face, asks, at }, crawls { legs, limp, at }, curls { head, limp }, sits {}: the poses
   // above; whoever asks also moves them. plays { name, t, ... }: a movement of acts.js; an Actor (acting.js) makes it.
   // mixes { kind, sore, ... }: their own way through key poses, medley.js. cut: 1 their right arm ends at the elbow, -1 the left.
   // highstep: 0 to 1, they lift their feet over something.
   show(moves, p, v, dt, time, out, o) {
+    if (p.piece) return moves.piece(out, o, p.piece);
     const [name, rate, far, level, use] = habit(p, v, time, moves.uses);
     if (p.down && !this.fell) {
       this.busy = 0; // falling comes before anything else, also before feeling the blow that did it
@@ -1005,7 +1086,9 @@ export class Mover {
         else if (this.stay) this.busy = 0;
         this.stay = !!p.once?.stay;
       }
-      if (p.blow && p.blow !== this.struck && !this.stay) {
+      if (p.blow?.swing && p.blow !== this.struck && !this.stay)
+        this.sw = { s: p.blow.swing, t: 0, w: 1, of: p.blow };
+      else if (p.blow && p.blow !== this.struck && !this.stay) {
         this.aims = p.blow.up ?? 0;
         this.back = 0;
         this.once(p.blow.name, p.blow.lands);
@@ -1023,7 +1106,10 @@ export class Mover {
         );
       if (p.caught && p.caught !== this.met) {
         this.held = p.caught.back ? 0.09 : 0.05;
-        if (p.caught.back) {
+        if (this.sw) {
+          this.sw.held = this.held;
+          this.sw.back = p.caught.back;
+        } else if (p.caught.back) {
           this.rate = -Math.abs(this.rate) * 0.55;
           this.back = 0.16;
           this.busy = 9;
@@ -1072,12 +1158,12 @@ export class Mover {
     const pace = v / (p.tall ?? 1),
       get = (name, t, out) => this.#own(moves, name, t, p, pace, dt, out),
       steps = STEPS.test(this.now) ? this.now : this.fade < 1 && STEPS.test(this.was) ? this.was : null;
-    // once round for as far as two of their steps go
-    if (steps)
-      this.step =
-        ((this.step ?? hash(this.id, 11, 931)) +
-          (dt * Math.max(0.2, pace)) / this.#legs(p, steps).far(pace)) %
-        1;
+    // once round for as far as two of their steps go; whoever drags somebody backwards takes them the other way round
+    if (steps) {
+      const back = p.drags && grip(p.drags, this.id).way < 0 ? -1 : 1,
+        step = (this.step ?? hash(this.id, 11, 931)) + (back * dt * Math.max(0.2, pace)) / this.#legs(p, steps).far(pace); // prettier-ignore
+      this.step = step - Math.floor(step);
+    }
     let a = get(this.now, this.t, moves.a);
     if (this.fade < 1) {
       const b = get(this.was, this.wt, moves.b),
@@ -1098,7 +1184,7 @@ export class Mover {
     if (this.kneels > 0.01) moves.mix(a, moves.sample('kneel', 2.9, moves.c), this.kneels, LEGS);
     this.wards = ease(
       this.wards ?? 0,
-      p.ward && !p.down && !(this.busy > 0 && !p.ward.through) ? 1 : 0,
+      p.ward && !p.down && !((this.busy > 0 || this.sw) && !p.ward.through) ? 1 : 0,
       22,
       11,
     );
@@ -1108,7 +1194,18 @@ export class Mover {
         this.side = ease(this.side ?? 0, p.ward.side ?? 0, 14);
         this.high = ease(this.high ?? 0, p.ward.high ?? 0, 14);
       }
-      ward(moves, a, this.wards, this.kind, this.side, this.high);
+      const q = this.kind.stops;
+      if (q) {
+        // from wherever it was held before
+        const S = (this.stops ??= { at: q.at.slice(), way: q.way, comes: q.comes });
+        for (let i = 0; i < 3; i++) S.at[i] = ease(S.at[i], q.at[i], 26);
+        S.way = q.way;
+        S.comes = q.comes;
+        parries(moves, a, S, this.kind, this.wards, out, o);
+      } else {
+        this.stops = null;
+        ward(moves, a, this.wards, this.kind, this.side, this.high);
+      }
     }
     // held for as long as they are asked for; `at` says how far along, otherwise it goes by itself, or with the ground they cover
     for (const [name, f] of HOLDS) {
@@ -1118,7 +1215,16 @@ export class Mover {
       if (p[name]) how[name] = p[name];
       this.turns =
         (this.turns ?? 0) + dt * (name === 'hurt' || name === 'crawls' ? v / DRAGS : 0.45 + v * 0.8);
-      f(moves, a, w, how[name], how[name].at ?? this.turns, out, o);
+      f(
+        moves,
+        a,
+        w,
+        how[name],
+        how[name].at ?? (name in STEPPED ? (this.step ?? 0) : this.turns),
+        out,
+        o,
+        this.id,
+      );
     }
     this.high1 = ease(this.high1 ?? 0, p.highstep ?? 0, 14, 6);
     if (this.high1 > 0.02) highstep(a, this.high1);
@@ -1126,6 +1232,7 @@ export class Mover {
     if (this.player || p.plays || p.mixes || p.act in ACTS || p.act in MEDLEYS)
       (this.player ??= new Player()).bend(moves, a, p, dt, time, v);
     this.jolts?.bend(moves, a, dt);
+    const struck = this.sw && this.#swings(moves, a, p, dt, out, o);
     if (this.roar > 0.02 && !p.down) {
       const r = this.roar;
       moves.turn(a, [PART.chest], -0.5 * r);
@@ -1179,9 +1286,11 @@ export class Mover {
       moves.write(a, out, o, this.level);
       if (spear) this.#spear(moves, a, p, 0, out, o);
     }
+    if (struck && p.gear === SPEAR) moves.lay(out, o, [0, 1, 2].map(i => this.lie?.[i] * (1 - struck.w) + struck.blade[i] * struck.w)); // prettier-ignore
     if (this.player?.shaft && p.gear === SPEAR) moves.lay(out, o, this.player.shaft);
-    this.props = this.gait?.props(moves, a, PART);
     if (p.cut) moves.cut(out, o, p.cut > 0 ? 1 : 0);
+    if (p.lost) for (const l of p.lost) moves.lacks(out, o, l);
+    this.props = this.gait?.props(moves, a, PART);
     return moves.at;
   }
 }

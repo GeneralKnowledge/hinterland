@@ -28,6 +28,17 @@ export const lies = m => m.down !== undefined;
 export class Borne {
   constructor(trade) {
     this.trade = trade;
+    // what lies there is still theirs (lies.js) as long as one of them lies beside it, or is on the way back
+    trade.withit = L => {
+      const ours = p =>
+        !L.of || p.side === L.of || p.gang === L.of || p.band === L.of || p.men.some(m => m.side === L.of);
+      return trade.s.parties.some(
+        p =>
+          ours(p) &&
+          ((D(p, L) < 60 && p.men.some(m => lies(m) && m.hp > 0)) ||
+            (p.fetch && p.goal && hypot(p.goal[0] - L.x, p.goal[1] - L.z) < 60)),
+      );
+    };
   }
   get abed() {
     return (this.trade.s.abed ??= []);

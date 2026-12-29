@@ -272,7 +272,9 @@ export class Wounds {
       how = blunt ? 'blunt' : hit.edge ? 'cut' : 'stab';
     if (gone) {
       this.lose(p, gone);
-      if (gone.what !== 'head') this.add(p, gone.what + LR(gone.side), 1, 'cut');
+      // cut in two at the waist, as only the one in plate does it
+      if (gone.what === 'waist') this.add(p, 'belly', 1, 'cut');
+      else if (gone.what !== 'head') this.add(p, gone.what + LR(gone.side), 1, 'cut');
       return gone;
     }
     if (hit.crush)

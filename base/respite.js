@@ -5,6 +5,7 @@
 //   aids(battle, side, men)    those who wait behind: people of battle.add() with { aid: true }
 //   grind(battle, how)         two walls against each other, each with a few behind it
 import { GEAR, WEAR } from './crowd.js';
+import { swap } from './relief.js';
 
 const { hypot, min, max, sin, cos, atan2, abs } = Math,
   D = (a, b) => hypot(a.x - b.x, a.z - b.z),
@@ -35,6 +36,7 @@ export class Relief {
   #walls(dt) {
     const { battle } = this;
     for (const w of battle.walls) {
+      this.#passes(w, dt);
       if (!w.slots.length || w.ring || !w.goes) {
         this.#free(w);
         continue;
@@ -139,6 +141,27 @@ export class Relief {
       .map(p => ({ p, t: battle.between(0.6, 1.4) + 0.22 * abs(p.off[0] - from) }))
       .filter(({ p }) => p.m.breath < 0.85);
   }
+  // Past each other: he who goes back keeps behind his shield, the fresh one comes by on the other side (relief.js says how). Whatever happens to either ends it.
+  #passes(w, dt) {
+    if (!w.passing?.length) return;
+    w.passing = w.passing.filter(s => {
+      const { back, up } = s,
+        ok = m => m.mode === 'fight' && m.post && !m.tug && !(m.flat > 0) && !(m.stun > 0) && m.wall === w;
+      if (ok(back) && ok(up)) {
+        s.t += dt;
+        // from the places as they are now: the one who goes back stood where the other's post is
+        const at = (m, p) => ({ x: p.post.x, z: p.post.z, yaw: p.post.yaw, id: Math.floor(m.hand * 65000), board: m.wear & (WEAR.shield | WEAR.tall) }), // prettier-ignore
+          go = swap(s.t, at(back, up), at(up, back));
+        if (!go.done && D(back, go.front) < 1.2 && D(up, go.rear) < 1.2) {
+          back.steps = go.front;
+          up.steps = go.rear;
+          return true;
+        }
+      }
+      back.steps = up.steps = null;
+      return false;
+    });
+  }
   #through(w, dt) {
     if (!w.swaps) return;
     for (const s of w.swaps) {
@@ -150,8 +173,7 @@ export class Relief {
       [p.m, q.m] = [q.m, p.m];
       p.m.post = p;
       q.m.post = q;
-      p.m.steps = { t: 0, on: true };
-      q.m.steps = { t: 0, on: false };
+      (w.passing ??= []).push({ t: 0, back: q.m, up: p.m });
       this.relieved++;
     }
     w.swaps = w.swaps.filter(s => !s.done);
@@ -174,6 +196,48 @@ export class Relief {
       m.spot = { x: x + sin(a) * far + cos(a) * at, z: z + cos(a) * far - sin(a) * at, yaw: a };
     });
   }
+  // Whether somebody lies under the feet of a wall: nobody gets at them there.
+  under(q) {
+    return this.battle.walls.some(w => {
+      if (!w.slots.length) return false;
+      const { wide, deep, at } = this.#block(w),
+        [u, v] = at(q.x, q.z);
+      return abs(u) < wide - 0.6 && v > -0.3 && v < deep - 0.3;
+    });
+  }
+  // A wall as the ground it stands on, a little larger. at: from the world to it, across and back; from: the other way.
+  #block(w) {
+    const c = cos(w.yaw),
+      s = sin(w.yaw);
+    let wide = 0,
+      deep = 0;
+    for (const { off } of w.slots) ((wide = max(wide, abs(off[0]))), (deep = max(deep, off[1])));
+    return {
+      wide: wide + 0.95,
+      deep: deep + 0.8,
+      at: (x, z) => [c * (x - w.x) - s * (z - w.z), s * (x - w.x) + c * (z - w.z)],
+      from: (u, v) => ({ x: w.x + c * u + s * v, z: w.z - s * u + c * v }),
+    };
+  }
+  // The way from one place to another for somebody of that side, round the end of their own wall and never through it: where to go to next.
+  round(side, x, z, to) {
+    for (const w of this.battle.walls) {
+      if (!w.slots.length || w.slots[0].m.side !== side) continue;
+      const { wide, deep, at, from } = this.#block(w),
+        [u, v] = at(x, z),
+        [U, V] = at(to.x, to.z),
+        front = -0.8;
+      if ((v < front && V < front) || (v > deep && V > deep) || (u > wide && U > wide) || (u < -wide && U < -wide)) continue; // prettier-ignore
+      // inside it already: straight on
+      if (abs(u) < wide - 0.3 && v > front + 0.3 && v < deep - 0.3) continue;
+      const cross = V === v ? u : u + ((U - u) * ((v < front ? front : deep) - v)) / (V - v);
+      if (abs(cross) > wide && abs(u) > wide - 0.3) continue;
+      const end = (abs(u) > 0.4 ? Math.sign(u) : Math.sign(U) || 1) * (wide + 0.6);
+      // first along it to its end, then past that
+      return abs(u) < wide - 0.05 ? from(end, v < front ? min(v, front - 0.1) : max(v, deep + 0.1)) : from(end, V < v ? front - 0.2 : deep + 0.2); // prettier-ignore
+    }
+    return to;
+  }
   enemy(q, side) {
     let least = 99;
     for (const m of this.battle.men) if (m.side !== side && m.mode === 'fight' && !m.aid) least = min(least, D(m, q)); // prettier-ignore
@@ -192,6 +256,14 @@ export class Relief {
       m.waits = battle.between(3, 7);
       return;
     }
+    if (m.helps) {
+      const T = m.helps;
+      if (T.q.led?.takes === T && this.enemy(m, m.side) > 1.7) return;
+      if (T.with === m) T.with = null;
+      m.helps = null;
+      m.waits = battle.between(2, 5);
+      return;
+    }
     if ((m.waits = (m.waits ?? 0) - 0.5) > 0) return;
     let best = null,
       least = 30;
@@ -200,17 +272,43 @@ export class Relief {
       const back = this.back?.[m.side];
       if (back && D(q, back) < 4) continue;
       const d = D(q, m);
-      if (d < least && this.enemy(q, m.side) > CLEAR) ((least = d), (best = q));
+      if (d < least && this.enemy(q, m.side) > CLEAR && !this.under(q)) ((least = d), (best = q));
     }
     // it takes some of them a moment to dare
     if (!best || battle.r() > 0.35 + 0.5 * m.brave) return;
     this.went = (this.went ?? 0) + 1;
     battle.takes(m, best);
-    m.takes.to = this.back?.[m.side];
+    // each to a place of their own, so that they do not lie in a heap
+    const b = this.back[m.side],
+      off = battle.between(-5, 5);
+    m.takes.to = { x: b.x + cos(b.yaw) * off + sin(b.yaw) * battle.between(-1, 2), z: b.z - sin(b.yaw) * off + cos(b.yaw) * battle.between(-1, 2) }; // prettier-ignore
     m.takes.runs = 3 + 1.2 * m.hand;
+    if (m.takes.what !== 'drags') return;
+    // whoever stands nearest and dares goes with them; best if one of the two has a shield
+    let mate = null,
+      far = 9;
+    for (const k of battle.men) {
+      if (!k.aid || k === m || k.side !== m.side || k.mode !== 'fight' || k.takes || k.helps || k.waits > 0)
+        continue;
+      const d = D(k, m) + (!(k.wear > 0) === !(m.wear > 0) ? 3 : 0);
+      if (d < far) ((far = d), (mate = k));
+    }
+    if (!mate || battle.r() > 0.35 + 0.5 * mate.brave) return;
+    mate.helps = m.takes;
+    m.takes.with = mate;
   }
   // Where somebody who waits wants to be: [vx, vz, yaw].
   wants(m) {
+    if (m.helps) {
+      if (m.helps.looks || m.helps.shown) return [0, 0, m.yaw];
+      const { q } = m.helps,
+        to = this.round(m.side, m.x, m.z, q),
+        x = to.x - m.x,
+        z = to.z - m.z,
+        d = hypot(x, z) || 1,
+        v = D(q, m) > 1.3 ? 3.1 : 0;
+      return [(x / d) * v, (z / d) * v, atan2(-x, -z)];
+    }
     const s = m.spot;
     if (!s) return [0, 0, m.yaw];
     const x = s.x - m.x,
@@ -225,7 +323,7 @@ export function aids(battle, n, side, { x, z, who, home }) {
   return Array.from({ length: n }, (_, i) =>
     battle.add({
       gear: GEAR.none,
-      wear: 0,
+      wear: i % 2 ? 0 : WEAR.shield, // to hold over whoever they fetch
       heart: 0.45 + 0.5 * battle.r(),
       skill: 0.1,
       health: 0.9,

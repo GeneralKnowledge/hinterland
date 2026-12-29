@@ -643,6 +643,7 @@ export class People {
     this.crowd.show(list, dt);
     this.onDrawn?.();
     this.laid?.settle(dt);
+    this.shown?.(dt);
     this.list = list;
     this.carts = carts;
     this.camps = camps;

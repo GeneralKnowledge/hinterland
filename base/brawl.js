@@ -486,7 +486,7 @@ export class Brawl {
         prone: f.mode === 'down' ? f.mixes?.kind === 'belly' : chance() < 0.5,
         wet: people.wet ?? 0,
         what: (n, part) => {
-          people.wounds.add(o.p, { head: 'head', chest: 'back', belly: 'belly', leg: chance() < 0.5 ? 'legL' : 'legR' }[part], n * 1.2); // prettier-ignore
+          people.wounds.add(o.p, { head: 'head', chest: 'back', belly: 'belly', leg: chance() < 0.5 ? 'legL' : 'legR', arm: chance() < 0.5 ? 'armL' : 'armR' }[part] ?? 'back', n * 1.2); // prettier-ignore
           if (o.p.health > n + 0.06) o.p.health -= n;
           if (o.p.health < 0.28 && f.mode === 'fight') this.drop(f, { part, side: 0, dx: 0, dz: 1 });
         },
@@ -816,7 +816,8 @@ export class Brawl {
       caught: f.caught,
       bow: w ? f.bow : null,
       once: f.mode === 'down' ? null : f.once,
-      ward: w ? f.ward : null,
+      ward: w ? (f.steps ? f.steps.look.ward : f.ward) : null,
+      ducks: w && f.steps ? f.steps.look.ducks : null,
       kneel: w &&
         f.kneel && {
           side: f.pain?.side,

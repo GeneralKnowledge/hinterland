@@ -14,6 +14,8 @@ import { ACTS, SCENES } from './acts.js';
 import { Medley } from './medley.js';
 import { MEDLEYS } from './medleys.js';
 import { add, sub, dot, cross, mix, unit, bones } from './grips.js';
+import { hash } from './random.js';
+import { sprawl, turnOver } from './vary.js';
 
 const { hypot, min, max, abs, sin, cos, exp, sqrt, atan2, PI } = Math,
   smooth = u => ((u = max(0, min(1, u))), u * u * (3 - 2 * u)),
@@ -52,6 +54,8 @@ const times = (a, b) => [
       X = unit(add(x, Y, -dot(x, Y)));
     return turned(X, Y, cross(X, Y));
   };
+
+export { times, rot, from };
 
 // ---- keys to tracks: one for each thing that is named, with how fast it goes through every key
 const TURNS = { hips: 1, turn: 1, bend: 1, head: 1, shaft: 1 },
@@ -568,20 +572,6 @@ const blend = (a, b, k) => {
   const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -k : k;
   return one(a.map((v, i) => v * (1 - k) + b[i] * s));
 };
-// Left becomes right.
-function turnOver(a) {
-  a[0] = -a[0];
-  const get = i => {
-    const [x, y, z, w] = taken(a, i);
-    return [x, -y, -z, w];
-  };
-  for (const i of [PART.hips, PART.chest, PART.head]) put(a, i, get(i));
-  for (const i of [PART.thighL, PART.shinL, PART.armL, PART.foreL, PART.handL, PART.footL]) {
-    const l = get(i);
-    put(a, i, get(i + 1));
-    put(a, i + 1, l);
-  }
-}
 // Arms and legs that are on their way from one pose to another go over the ground, and not through it.
 function above(a) {
   const hips = add(JOINT[0], a),
@@ -658,6 +648,8 @@ export const some = (kind, n, how = {}, name = kind, long = 5) =>
 
 // ---- one body, going into such a movement, from one to another, and out
 const HALF = [10, 9, 5, 7, 11, 6, 8, 12]; // chest, head, left arm, right arm: what `only: 'up'` may touch
+// what is done to somebody, or what they do with nothing in their hands that has to be somewhere
+const FREE = /^(staggers|stumbles|reels|falls|lies|curls|getsup|stepsback|bumped|gawks|kicks|stamps|bars)/;
 export class Player {
   constructor() {
     this.w = 0;
@@ -715,7 +707,13 @@ export class Player {
       }
       pose(this.medley.now(this.t, M), this.t, m, M);
       if (M.behind) spun(m, PI);
-    } else pose(this.now.name, this.t, m, this.now);
+    } else {
+      // whoever has a clock of their own goes round at their own pace; a drill is done together
+      const own = A.loop && !A.clock && this.now.t === undefined;
+      pose(this.now.name, own ? (this.t + 7 * hash(p.id ?? 0, 1, 5607)) * (0.88 + 0.24 * hash(p.id ?? 0, 2, 5607)) : this.t, m, this.now); // prettier-ignore
+      // where two have hold of each other nothing may shift
+      if (FREE.test(this.now.name) && !this.now.other) sprawl(moves, m, p.id ?? this.now.body ?? 0, this.now.body ?? 0, this.now.name === 'curls' ? 0.4 : 1); // prettier-ignore
+    }
     // an elbow or a knee that has to change sides goes over, and does not snap
     const most = (M ? 9 : 20) * dt;
     let late = !!this.kept;
@@ -760,6 +758,7 @@ export class Actor {
   constructor(name, { x, z, yaw, tall = 1, mirror = false }, ...then) {
     Object.assign(this, { x, z, yaw, tall, turn: 0, bumps: [], next: then, o: [x, z] });
     this.body = ++serial;
+    this.pace = 0.9 + 0.2 * hash(this.body, 1, 5608); // nobody falls just as fast as another
     this.#go(name, mirror);
   }
   #go(name, mirror) {
@@ -828,7 +827,7 @@ export class Actor {
     return along > -0.8 && along < 0.75 ? 0.22 * smooth((0.42 - aside) / 0.2) * (along < -0.1 ? 0.6 : 1) : 0;
   }
   update(dt) {
-    this.t += dt;
+    this.t += dt * this.pace;
     for (const b of this.bumps) b.age += dt;
     while (this.bumps[0]?.age > 0.9) this.bumps.shift();
     if (this.next.length && this.t >= this.long) this.now(this.next.shift());

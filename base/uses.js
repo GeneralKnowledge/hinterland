@@ -26,7 +26,7 @@
 // }
 import { THINGS } from './held.js';
 import { add, sub, dot, mix, unit, arm, spot, turned, handle, nearest, curl, second } from './grips.js';
-import { smooth, noise } from './random.js';
+import { smooth, noise, hash } from './random.js';
 import { USES as FARM } from './farmtools.js';
 import { USES as HOUSE } from './housework.js';
 import { USES as THATCHER } from './thatching.js';
@@ -169,7 +169,18 @@ export const USES = {
     { u: 0.9, end: [0, 1.06, 0.7], from: [0, 1.36, 0.24] },
     { u: 1, end: [0, 1.06, 0.68], from: [0, 1.36, 0.24] },
   ] }] }, // prettier-ignore
-  // the same leaning out of a window. sill: they lie on it, and their legs are in the room behind them, where nobody sees them
+  // a bucketful over the ground in front of them, to wash something away: low, and with a sweep to the side
+  swill: { long: TOSS / 0.55, once: true, lean: 0.24, things: [{ thing: 'bucket',
+    grips: [{ at: [0.125, -0.27, 0], way: [1, 0, 0], flat: true }, { at: [-0.05, -0.44, 0], way: [0, -1, 0], flat: true }], keys: [
+    { u: 0, end: [0, 1.0, 0.36], from: [0, 0.2, 0.33], face: FWD },
+    { u: 0.3, end: [0.04, 0.98, 0.36], from: [0.03, 0.2, 0.36] },
+    { u: 0.45, end: [0.2, 0.92, 0.26], from: [0.18, 0.3, 0.36] },
+    { u: 0.55, end: [0.02, 0.84, 0.74], from: [0.03, 0.96, 0.16] },
+    { u: 0.68, end: [-0.12, 0.72, 0.72], from: [-0.06, 1.16, 0.3] },
+    { u: 0.9, end: [-0.06, 0.74, 0.66], from: [-0.03, 1.16, 0.26] },
+    { u: 1, end: [-0.06, 0.74, 0.64], from: [-0.03, 1.16, 0.26] },
+  ] }] }, // prettier-ignore
+  // the first of these leaning out of a window. sill: they lie on it, and their legs are in the room behind them, where nobody sees them
   tossdown: { long: TOSS / 0.55, once: true, sill: true, lean: 0.62, most: 0.75, things: [{ thing: 'bucket',
     grips: [{ at: [0.125, -0.27, 0], way: [1, 0, 0], flat: true }, { at: [-0.05, -0.44, 0], way: [0, -1, 0], flat: true }], keys: [
     { u: 0, end: [0, 1.36, 0.72], from: [0, 0.5, 0.7], face: FWD },
@@ -254,7 +265,7 @@ function ready(o) {
 }
 function sample(o, u) {
   const { rows, U, into, out, gap, n, now } = ready(o);
-  if (n < 2) return rows[0];
+  if (n < 2) return rows[0].slice();
   let i = n - 1;
   while (i > 0 && U[i] > u) i--;
   if (U[i] > u) u += 1;
@@ -272,6 +283,26 @@ function sample(o, u) {
   return now;
 }
 
+// The same with the stroke as it is this time. What stops dead stops where it did, and what is on the ground stays there.
+function differs(o, v, [x, y, z, k, a, b]) {
+  if (o.fixed) return v;
+  if (k && o.keys.length > 1) {
+    o.mid ??= (() => {
+      const hit = o.keys.findIndex(q => q.hit),
+        { rows } = o.track;
+      return hit >= 0 ? rows[hit].slice(0, 3) : [0, 1, 2].map(i => (i === 1 ? Math.min(...rows.map(r => r[1])) : rows.reduce((s, r) => s + r[i], 0) / rows.length)); // prettier-ignore
+    })();
+    for (let i = 0; i < 3; i++) v[i] += (v[i] - o.mid[i]) * k;
+  }
+  v[0] += x;
+  v[2] += z;
+  v[1] += y;
+  v[3] += x + a;
+  v[4] += y;
+  v[5] += z + b;
+  return v;
+}
+
 // ---- one body at work. The caller says where its shoulders are and draws the result; everything is in the body's own space: x to its right, y up
 // from the ground, z behind it, 1.8 m tall.
 const own = p => [p[0], p[1], -p[2]];
@@ -285,6 +316,7 @@ export class Worker {
     this.swing = [0, 0];
     this.lean = this.turn = 0;
     this.name = null;
+    this.round = 0;
     this.list = [];
     this.hung = [];
   }
@@ -299,7 +331,7 @@ export class Worker {
       this.arms = [null, null];
       this.round = 0;
     }
-    const long = U.once || U.together ? U.long : (U.long ?? 1) * (0.94 + 0.12 * ((this.id * 0.618) % 1));
+    const long = U.once || U.together ? U.long : (U.long ?? 1) * this.#pace();
     if (o.time !== undefined) this.t = U.once ? min(0.999, o.time / long) : (o.time / long) % 1;
     else if (dt > 0) {
       // now and then a breath, before the next one is begun
@@ -322,6 +354,7 @@ export class Worker {
     this.want = [null, null];
     this.list = [];
     this.hung = [];
+    const own1 = this.#stroke(U);
     for (const p of U.things) {
       const K = THINGS[p.thing],
         grips = p.grips ?? K.grips ?? [],
@@ -338,7 +371,7 @@ export class Worker {
         if (!o.stands) continue;
         T = o.stands;
       } else {
-        const v = sample(p, u),
+        const v = differs(p, sample(p, u), own1),
           [x, y, z] = p.fixed ? [0, 0, 0] : [by[0], lift, by[2]],
           end = [v[0] + x, v[1] + y, v[2] - z],
           from = [v[3] + x, v[4] + y, v[5] - z];
@@ -374,6 +407,24 @@ export class Worker {
       if (q) this.want[i ? 0 : 1] = { rest: { at: own([q.at[0], q.at[1] + lift, q.at[2]]), way: own(q.flat), flat: true, r: 0 } }; // prettier-ignore
     });
     return this;
+  }
+  // Nobody works at just the same speed as another, nor at the same speed all the time.
+  #pace() {
+    const h = i => hash(this.id, i, 5605) - 0.5,
+      r = this.round + smooth(0.7, 1, this.t);
+    return 1 + 0.26 * h(1) + 0.2 * noise(r * 0.9, this.id, 1953);
+  }
+  // How this stroke differs from how the work is written down: [aside, up, ahead, how much larger, how the handle is held aside and ahead], in metres.
+  // All they hold goes along, so that a knife stays on its stick. It goes over from one stroke to the next at the end of the first.
+  #stroke(U) {
+    const h = (i, n) => hash(this.id * 13 + n, i, 5606) - 0.5,
+      k = smooth(0.75, 1, this.t),
+      r = this.round ?? 0,
+      way = [1, 2, 3, 4, 5, 6].map(i => 1.3 * h(i, -1) + h(i, r) + (h(i, r + 1) - h(i, r)) * k),
+      // at a bench, an anvil or a mouth there is less room for it
+      near = U.high || U.mouth || U.things.some(p => p.fixed || p.stands) ? 0.35 : 1;
+    const much = [0.07 * near, U.seat ? 0.025 : 0, 0.08 * near, U.things.length === 1 && !U.mouth ? 0.24 : 0, 0.06 * near, 0.05 * near]; // prettier-ignore
+    return way.map((v, i) => v * much[i]);
   }
   // How far the back has to bend and turn for both hands to get there. hinge: where it bends; S: the shoulders, left and right, when it is straight;
   // reach: how long an arm is. Leaves it in `lean` and `turn`.

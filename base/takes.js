@@ -333,6 +333,23 @@ function between(row, f, T, out) {
   for (let j = 0; j < W; j++) out[j] = a * row[A + j] + b * row[B + j] + c * row[C + j] + d * row[D + j];
   return out;
 }
+// The same pieces for those far off, who are posed from a table: there and back again in a few seconds, so that it can go round. u: 0 to 1.
+export function piece(kind, i, u, out) {
+  const all = piecesOf(kind),
+    k = new Float32Array(W),
+    s = new Float64Array(12);
+  between(
+    all[i % all.length],
+    (0.15 + 0.35 * (1 - Math.cos(2 * Math.PI * u))) * (open(kind).T - 1),
+    open(kind).T,
+    k,
+  );
+  foot(k, 0, 0, s, 0);
+  foot(k, 0, 1, s, 6);
+  k[1] -= Math.min(s[1], s[4], s[7], s[10]);
+  turns(k, out);
+  return out;
+}
 const flat = new Map(), // the pieces, and each with left and right changed over
   piecesOf = kind => {
     if (!flat.has(kind)) {
@@ -427,4 +444,4 @@ function turns(key, out) {
 }
 // Which kind of these somebody is at who is in the clip `name` and was asked to do `act` (which may be one of the kinds itself), if any.
 export const spellOf = (name, act) =>
-  name.startsWith('idle') && KINDS[act]?.pieces ? act : { 'idle-a': 'stands', 'idle-subtle': 'stands', 'idle-listening': 'stands', 'idle-talking': 'talks' }[name]; // prettier-ignore
+  name.startsWith('idle') && KINDS[act]?.pieces ? act : { 'idle-a': 'stands', 'idle-subtle': 'stands', 'idle-listening': 'stands', 'idle-talking': 'talks', 'sitting-idle': 'sits', 'sitting-talking': 'talks' }[name]; // prettier-ignore

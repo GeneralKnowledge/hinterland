@@ -125,7 +125,11 @@ export class Battlefield {
   update(dt) {
     this.battle.update(dt);
   }
-  stop() {
+  // lies: whoever died here stays lying in the world they are of, for those who come to see to them
+  stop(lies = false) {
+    if (lies)
+      for (const m of this.battle.men)
+        if (m.mode === 'dead' && m.body) this.crowd.lie(m.world, m.p, m.x, m.z, m.world.s.hour / 24, m.yaw);
     this.shafts?.begin();
     this.shafts?.end();
     this.throng?.begin();

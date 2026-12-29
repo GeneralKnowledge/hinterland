@@ -55,7 +55,7 @@ export const BEASTS = {
   cow: { do: 'grazes', side: 285, size: 3.4, says: ['The cow. She held still', 'Ours. She knows it'] },
   cowlooks: { of: 'cow', do: 'looks', side: 240, size: 3.4, says: ['She was thinking'] },
   goat: { do: 'looks', side: 300, size: 2.8, says: ['The goat, before it ate the other drawing'] },
-  horse: { do: 'stand', side: 280, size: 4, says: ['The grey one', 'He is taller than this'] },
+  horse: { do: 'stand', side: 280, size: 4.3, says: ['The grey one', 'He is taller than this'] },
   horsegrazes: { of: 'horse', do: 'grazes', side: 235, size: 4, says: ['After work'] },
   donkey: { do: 'looks', side: 310, size: 3.2, says: ['He did not want to be drawn'] },
   ox: { do: 'walk', side: 290, size: 3.8, says: ['The ox that pulls to the left'] },

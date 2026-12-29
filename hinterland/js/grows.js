@@ -1,11 +1,11 @@
 // What grows: the valley's plants and the forest's, each in its own land, and both a little way over the border.
-import { KINDS as VALE, HIGH, PALM, ACACIA, Grove } from 'base/trees.js';
+import { PALM, ACACIA, TAMARISK, Grove } from 'base/trees.js';
 import { hash } from 'base/random.js';
 import { YEAR } from 'base/world.js';
 import { foliage } from 'base/foliage.js';
 import { Understorey } from 'base/understorey.js';
 import { swept } from 'base/things.js';
-import { plant as vale, growing as meadow, HILLS } from 'valley/js/grows.js';
+import { plant as vale, growing as meadow, HILLS, KINDS as VALE } from 'valley/js/grows.js';
 import { plant as wood, elders, growing as floor, underfoot, KINDS as WOOD } from 'weald/js/grows.js';
 import { near } from './steading.js';
 import { yards } from './homesteads/yard.js';
@@ -14,17 +14,23 @@ import { sample, out } from './map.js';
 import { tidy } from './steading.js';
 import { oasesNear } from './oasis.js';
 import { FAR, steppe } from './steppe.js';
+import { thirsty, growing as sparse } from './dryland.js';
 
-const N = VALE.length,
-  TOP = N + WOOD.length + 2; // where the mountains' own trees begin, after the palm and the acacia
 const BLOOMS = ['flowers', 'flowersFar', 'spring', 'springFar', 'roses', 'alpine', 'alpineFar', 'boggy']; // what is only there while it is warm
 export const yearOf = date => (((date % YEAR) + YEAR) % YEAR) / YEAR; // 0..1 from the first of spring
-export const KINDS = [...VALE, ...WOOD, PALM, ACACIA, ...HIGH];
+// Every kind once, whichever land it grows in: the forest's first, then what only the valley has, then the sand's.
+export const KINDS = [...WOOD];
+for (const k of [...VALE, PALM, ACACIA, TAMARISK]) if (!KINDS.some(o => o.name === k.name)) KINDS.push(k);
+const BY = Object.fromEntries(KINDS.map((k, i) => [k.name, i])),
+  FROM_VALE = VALE.map(k => BY[k.name]);
 export function plant(x, z, a, b) {
   const w = shares(x, z),
     v = w[VERDURE],
     f = w[WEALD];
-  if (v + f < 0.05) return null;
+  if (v + f < 0.05 || (w[ASHLAR] > 0 && hash(Math.round(x * 3), Math.round(z * 3), 721) < w[ASHLAR])) {
+    const t = w[ASHLAR] > 0 ? thirsty(x, z, a, b) : null;
+    return t && { ...t, kind: BY.tamarisk };
+  }
   // High ground belongs to the mountains, whichever land it is counted to: no oak stands in the snow.
   const inValley =
     f <= 0 ||
@@ -32,24 +38,22 @@ export function plant(x, z, a, b) {
     (v > 0 && hash(Math.round(x * 3), Math.round(z * 3), 720) < v / (v + f));
   if (inValley) {
     const t = vale(x, z, a, b);
-    if (t && t.kind >= N) t.kind += TOP - N;
+    if (t) t.kind = FROM_VALE[t.kind];
     return t;
   }
-  const t = wood(x, z, a, b);
-  if (t) t.kind += N;
-  return t;
+  return wood(x, z, a, b);
 }
 const palms = (x, z, size) =>
   oasesNear(x + size / 2, z + size / 2, size + 60).flatMap(o =>
     o.palms
       .filter(p => p.x >= x && p.x < x + size && p.z >= z && p.z < z + size)
-      .map(p => ({ x: p.x, z: p.z, y: sample(p.x, p.z) - 0.25, s: p.size, kind: N + WOOD.length })),
+      .map(p => ({ x: p.x, z: p.z, y: sample(p.x, p.z) - 0.25, s: p.size, kind: BY.palm })),
   );
 const acacias = (x, z, size) =>
   oasesNear(x + size / 2, z + size / 2, size + FAR).flatMap(o =>
     steppe(o)
       .trees.filter(p => p.x >= x && p.x < x + size && p.z >= z && p.z < z + size)
-      .map(p => ({ x: p.x, z: p.z, y: sample(p.x, p.z) - 0.1, s: p.s, kind: N + WOOD.length + 1 })),
+      .map(p => ({ x: p.x, z: p.z, y: sample(p.x, p.z) - 0.1, s: p.s, kind: BY.acacia })),
   );
 // Trees that people left standing, or planted, along the boundaries of their gardens and fields: oaks and birches kept low in the forest, willows in the vale.
 const rows = (x, z, size) =>
@@ -59,16 +63,14 @@ const rows = (x, z, size) =>
       ? []
       : yards(o)
           .trees.filter(t => t.x >= x && t.x < x + size && t.z >= z && t.z < z + size)
-          .map(t => ({ x: t.x, z: t.z, y: sample(t.x, t.z), s: t.s * 1.05, kind: o.node.land === 'wood' ? N + (t.seed < 0.6 ? 0 : 3) : t.seed < 0.45 ? 3 : 0, row: true })), // prettier-ignore
+          .map(t => ({ x: t.x, z: t.z, y: sample(t.x, t.z), s: t.s * 1.05, kind: o.node.land === 'wood' ? (t.seed < 0.6 ? BY.oak : BY.birch) : t.seed < 0.45 ? BY.willow : BY.oak, row: true })), // prettier-ignore
   );
 const old = (x, z, size) => [...rows(x, z, size), ...elder(x, z, size)];
 const elder = (x, z, size) => {
   const w = shares(x + size / 2, z + size / 2);
   if (w[ASHLAR] > 0.5) return [...palms(x, z, size), ...acacias(x, z, size)];
   return w[WEALD] > 0.5
-    ? elders(x, z, size)
-        .filter(e => shares(e.x, e.z)[WEALD] > 0.99 && sample(e.x, e.z) < HILLS)
-        .map(e => ({ ...e, kind: e.kind + N }))
+    ? elders(x, z, size).filter(e => shares(e.x, e.z)[WEALD] > 0.99 && sample(e.x, e.z) < HILLS)
     : [];
 };
 export const forest = (stage, far) =>
@@ -83,12 +85,14 @@ export function growing(stage) {
   // An oasis has the forest's grass and reeds, since that is what they are.
   const { grass, mid, reeds, reedsFar } = sets[1][1],
     wet = reeds.only,
-    { eye } = stage;
+    { eye } = stage,
+    dry = sparse(stage);
   reeds.only = reedsFar.only = (x, z) => wet(x, z) || oasesNear(x, z, 140).length > 0;
   // k: how much of it all is drawn. Nothing at all is worked out for plants that belong somewhere else.
   return {
     sets,
     share(w, k) {
+      dry.share(k);
       for (const [land, set] of sets)
         for (const n in set) {
           set[n].amount = k * (w[land] > 0.02 ? w[land] / (w[VERDURE] + w[WEALD]) : 0) * (BLOOMS.includes(n) ? warmth() : 1); // prettier-ignore
@@ -105,7 +109,7 @@ export function floorOf(g, lying) {
     year = () => yearOf(g.date()),
     under = new Understorey(stage, {
       grove,
-      kind: t => WOOD[t.kind - N]?.name ?? null,
+      kind: t => (t.kind < WOOD.length ? WOOD[t.kind].name : null),
       sample,
       out,
       dead: (x, z, r) => (shares(x, z)[WEALD] > 0 ? lying.near(x, z, r) : []),

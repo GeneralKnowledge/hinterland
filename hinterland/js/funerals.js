@@ -1,7 +1,7 @@
 // The day on which a city buries one of its great ones, as one sees it. Who has died, how many come for them, what they wear and whom they blame has been worked out in
 // base/dear.js; where everybody walks is base/funeral.js and base/backlash.js. Here it gets a city: which of its thousand carry, march, weep and throw, by which streets they go,
 // where the coffin halts, what is said over it, and what is on fire afterwards. The people are those who live there anyway: they leave off what they do, and go back to it.
-import { Mason } from 'base/blocks.js';
+import { Mason, push } from 'base/blocks.js';
 import { Funeral } from 'base/funeral.js';
 import { Backlash } from 'base/backlash.js';
 import { bier, coffin, dais, pyre, stand } from 'base/bier.js';
@@ -17,7 +17,7 @@ const { hypot, floor, min, max, sin, cos, PI, sqrt, atan2 } = Math,
   SLOT = 0.06, // of a day: how long somebody does one thing (city.js)
   EARLY = 0.16, // so long before, everybody knows where they will stand
   HIGH = 0.75, // the boards on which somebody speaks
-  FLAMES = 7,
+  FLAMES = 13,
   TORCHES = 6,
   NEAR = 420;
 
@@ -53,10 +53,9 @@ export class Funerals {
       C = site.place('church'),
       far = R.of === 'preacher',
       pyred = R.kind === 'pyre',
-      free = (x, z, by = 0) =>
-        !city.quarter.over(x, z) && !city.stalls.some(s => hypot(s.x - x, s.z - z) < 1.7 + by),
+      free = (x, z, by = 0) => this.free(x, z) && !city.stalls.some(s => hypot(s.x - x, s.z - z) < 1.7 + by),
       // in the middle of the market, or as near to it as there is room
-      middle = [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3], [5, 4], [-5, -4]].map(([u, v]) => [M.x + u, M.z + v]).find(p => free(...p, pyred ? 2 : 1)) ?? [M.x, M.z], // prettier-ignore
+      middle = this.#middle(M, pyred ? 5.5 : 3.6),
       T = court(S).throne,
       from = far ? [site.from(C, 0, C.deep / 2 - 1), site.from(C, 0, C.deep / 2 + 1.5)] : [site.from(S, 0, T + 2.4), site.from(S, 0, S.deep / 2 + 0.8)], // prettier-ignore
       door = city.minster?.d
@@ -121,6 +120,46 @@ export class Funerals {
     this.#angry(R);
     const secs = max(this.f.long, this.b ? this.b.from + this.b.long : 0);
     this.end = R.on + START + secs / city.secs + 2.2 * SLOT;
+  }
+  // Where it halts: as near to the middle of the market as there is room between the stalls, or wherever there is most.
+  #middle(M, room) {
+    const { site, stalls } = this.city;
+    let best = null,
+      most = -99;
+    for (let u = -M.wide / 2 + 4; u <= M.wide / 2 - 4; u += 1)
+      for (let v = -M.deep / 2 + 4; v <= M.deep / 2 - 4; v += 1) {
+        const [x, z] = site.from(M, u, v),
+          r = min(...stalls.map(s => hypot(s.x - x, s.z - z)), 99);
+        const k = min(r, room) * 6 - hypot(u, v);
+        if (k <= most) continue;
+        if (site.water(x, z, room) !== null || ![0, 1, 2, 3, 4, 5, 6, 7, 8].every(k => this.free(x + (k && (room - 1.6) * cos(k * 0.785)), z + (k && (room - 1.6) * sin(k * 0.785))))) continue; // prettier-ignore
+        [most, best] = [k, [x, z]];
+      }
+    return best ?? [M.x, M.z];
+  }
+  // Whoever has another way today does not walk through it: they are turned a little aside. o: whoever it is, where they are in the world.
+  aside(m, o) {
+    const { f, R, was } = this;
+    if (!f || o.hid || was.has(m.i)) return;
+    const t = this.secs(this.city.now),
+      C = this.city.at;
+    if (t < -30 || t > f.long) return;
+    const pyred = R.kind === 'pyre';
+    if (pyred) round(o, C.x + this.middle[0], C.z + this.middle[1], 2.6);
+    const B = f.body(max(0, t));
+    if (B.on !== 'gone' && !(pyred && t > f.T.halt)) round(o, C.x + B.x, C.z + B.z, min(1.7, (t + 30) / 15));
+  }
+  // Whether somebody could stand there: no wall, no shed, no heap, no water.
+  free(x, z) {
+    const { quarter, at, site } = this.city,
+      X = x + at.x,
+      Z = z + at.z;
+    if (quarter.over(x, z) || site.water(x, z, 0.3) !== null) return false;
+    const y = this.city.up(X, Z);
+    return !this.city.around(X, Z, 0.5).some(({ d, solids }) => {
+      const [c, s, a, b] = [cos(d.yaw), sin(d.yaw), X - d.x, Z - d.z];
+      return push(solids, { x: a * c - b * s, y: y - d.y, z: a * s + b * c }, 0.3);
+    });
   }
   #kin(R) {
     const c = this.city.trade.court(this.city.side),
@@ -265,7 +304,7 @@ export class Funerals {
       way = clean([this.middle, ...site.net.way(this.middle, front), front]),
       up = m => !m.p.dead && !m.moved && !m.gone && !m.called,
       guard = R.at === 'seat' || R.level > 1 ? folk.filter(m => m.job === 'guard' && !m.role && !m.round && up(m) && m.i > 31 && !this.taken.has(m.i)).sort((a, b) => hash(a.i, R.id, 2647) - hash(b.i, R.id, 2647)).slice(0, R.at === 'seat' ? 16 : 5).map(m => m.i) : []; // prettier-ignore
-    this.b = Object.assign(new Backlash({ id: R.id, way, up: f.up, who, guard, at, level: R.level, held: R.level < 3 ? R.at === 'seat' : !!R.held, tall: at.tall }), { from, at }); // prettier-ignore
+    this.b = Object.assign(new Backlash({ id: R.id, way, up: f.up, who, guard, at, free: (x, z) => this.free(x, z), level: R.level, held: R.level < 3 ? R.at === 'seat' : !!R.held, tall: at.tall }), { from, front: at }); // prettier-ignore
   }
   // Before the gate of the seat; what burns is the front of the great building behind its court.
   #seat() {
@@ -279,20 +318,34 @@ export class Funerals {
       doors = new Map(quarter.list.map(d => [d.i, d])),
       l = (quarter.fabric?.s.houses ?? []).filter(h => h.state === 'stands' && !['shed', 'lean'].includes(h.kind) && doors.has(1000 + h.id)); // prettier-ignore
     let h = l.find(h => h.id === R.home);
+    // One goes there to be seen: before whichever side has the most open ground, the one with the door if they are alike.
+    const side = (h, k) => {
+        const yaw = doors.get(1000 + h.id).yaw + (k * PI) / 2,
+          [fx, fz] = [sin(yaw), cos(yaw)],
+          [x, z] = h.mid,
+          far = (a, b) => max(...h.out.map(p => (p[0] - x) * a + (p[1] - z) * b)),
+          front = far(fx, fz),
+          wide = 2 * min(far(fz, -fx), far(-fz, fx));
+        let n = k ? 0 : 2;
+        for (let v = 2; v <= 11; v += 1.5)
+          for (let u = -6; u <= 6; u += 2)
+            if (this.free(x + fx * (front + v) + fz * u, z + fz * (front + v) - fx * u)) n++;
+        return { x, z, yaw, deep: 2 * front, wide: max(4, wide), tall: 5.5, house: h, in: front, room: n / 49 }; // prettier-ignore
+      },
+      best = h => [0, 1, 2, 3].map(k => side(h, k)).sort((a, b) => b.room - a.room)[0];
     h ??= l
       .map(h => [
         hypot(h.mid[0] - S.x, h.mid[1] - S.z) * (h.mat === 'stone' ? 0.6 : 1) + 25 * hash(h.id, 1, 2648),
         h,
       ]) // prettier-ignore
       .filter(q => q[0] > 14)
+      .sort((a, b) => a[0] - b[0])
+      .slice(0, 9)
+      .map(([d, h]) => [d + 90 * (1 - best(h).room), h])
       .sort((a, b) => a[0] - b[0])[0]?.[1];
     if (!h) return null;
     R.home = h.id;
-    const d = doors.get(1000 + h.id),
-      [x, z] = h.mid,
-      { yaw } = d,
-      deep = 2 * max(2, (d.x - x) * sin(yaw) + (d.z - z) * cos(yaw) - 0.8);
-    return { x, z, yaw, deep, wide: max(5, sqrt(h.out.length ? area(h.out) : 40)), tall: 5.5, house: h, in: deep / 2 - 0.2 }; // prettier-ignore
+    return best(h);
   }
 
   // ---------------------------------------------------------------- everybody, whenever they are asked for
@@ -466,7 +519,7 @@ export class Funerals {
     } else this.#drop('body');
     if (t > -1200 && t < this.f.long + 300) {
       const D = f.dais;
-      this.#put('dais', b => dais(b, HIGH, R.cloth), W(D.x, D.y, D.z, D.yaw));
+      this.#put('dais', b => dais(b, HIGH, R.of === 'preacher' ? 5 : 15), W(D.x, D.y, D.z, D.yaw));
       if (!pyred) this.#put('stand', b => stand(b), W(mx, my, mz, f.body(f.T.halt + 6).yaw));
     } else {
       this.#drop('dais');
@@ -501,42 +554,48 @@ export class Funerals {
     const { city, b, f } = this,
       { stage } = city;
     this.fires ??= [
-      ...Array.from({ length: FLAMES }, (_, i) => new Flame(stage, [1.3 + 0.5 * hash(i, 1, 2646), 1.7 + 0.9 * hash(i, 2, 2646)])), // prettier-ignore
+      ...Array.from({ length: FLAMES }, (_, i) => new Flame(stage)), // prettier-ignore
       ...Array.from({ length: TORCHES }, () => new Flame(stage, [0.42, 0.5], { bare: true })),
     ];
-    this.smoke ??= new Puffs(stage, 40, 9);
+    this.smoke ??= new Puffs(stage, 72, 9, 0.85);
     const l = [],
       puffs = [];
     if (B.fire > 0.01) {
       const [x, z] = this.middle,
         y = f.up(x, z);
       for (let i = 0; i < 4; i++)
-        l.push([x + 0.75 * cos(i * 1.7), y + 0.7 + 0.5 * (i & 1), z + 0.75 * sin(i * 1.7), B.fire]);
-      for (let i = 0; i < 9; i++) puffs.push({ x, y: y + 1.6, z, k: B.fire, i });
+        l.push([
+          x + 0.75 * cos(i * 1.7),
+          y + 0.9 + 0.7 * (i & 1),
+          z + 0.75 * sin(i * 1.7),
+          B.fire,
+          1.5 + 0.35 * i,
+        ]);
+      for (let i = 0; i < 16; i++) puffs.push({ x, y: y + 1.6, z, k: B.fire, i });
     }
     const k = b ? b.fire(t - b.from) : 0;
     if (k > 0.01) {
-      const { at } = b,
+      const { front: at } = b,
         [sx, sz] = [sin(at.yaw), cos(at.yaw)],
         y = f.up(at.x + sx * at.in, at.z + sz * at.in);
-      for (let i = 0; i < FLAMES - l.length; i++) {
-        const u = (hash(i, 3, 2646) - 0.5) * at.wide * 0.8,
-          x = at.x + sx * (at.in + 0.3) + sz * u,
-          z = at.z + sz * (at.in + 0.3) - sx * u;
-        l.push([
-          x,
-          y + 1 + at.tall * 0.75 * hash(i, 4, 2646),
-          z,
-          min(1, max(0, k * 1.7 - 0.5 * hash(i, 5, 2646))),
-        ]);
-        for (let j = 0; j < 3; j++) puffs.push({ x, y: y + at.tall * 0.8, z, k, i: i * 5 + j });
+      for (let i = 0, n = FLAMES - l.length; i < n; i++) {
+        // it begins where a torch has fallen, climbs the front and comes out through the roof
+        const up = (i + 0.5) / n,
+          roof = up > 0.6,
+          u = (((i * 0.618) % 1) - 0.5) * at.wide * (roof ? 0.6 : 0.85),
+          v = roof ? at.in * (0.9 - 1.1 * hash(i, 4, 2646)) : at.in + 0.35,
+          x = at.x + sx * v + sz * u,
+          z = at.z + sz * v - sx * u;
+        l.push([x, y + 0.9 + at.tall * (roof ? 0.95 : 1.2 * up), z, smooth((k * 1.8 - up) * 2.5), (1.6 + 2 * up + 0.8 * hash(i, 5, 2646)) * max(1, at.tall / 5)]); // prettier-ignore
+        for (let j = 0; j < 4; j++) puffs.push({ x, y: y + at.tall * (0.5 + up), z, k, i: i * 5 + j });
       }
     }
     this.fires.slice(0, FLAMES).forEach((q, i) => {
       const o = l[i];
       if (o && o[3] > 0.02) {
         const p = W(o[0], o[1], o[2]);
-        q.burn(p.x, p.y, p.z, dt, o[3], i < 2 ? 2.2 : 0.6);
+        q.u.uSize.value.set(o[4] * 0.72, o[4]);
+        q.burn(p.x, p.y, p.z, dt, o[3], b && t > b.from ? 8 : 3);
       } else q.out();
     });
     // the sticks themselves are drawn in their hands (drill.js); here is what burns on them
@@ -547,7 +606,7 @@ export class Funerals {
       const h = n => hash(p.i, n, 2643),
         u = (T * (0.07 + 0.03 * h(1)) + h(2)) % 1,
         q = W(p.x + (h(3) - 0.5) * 1.5 + u * u * 7, p.y + u * 15, p.z + (h(4) - 0.5) * 1.5 + u * u * 3);
-      return { ...q, w: 1.2 + 4.5 * u, h: 1.2 + 4 * u, thick: 0.55 * p.k * min(1, u * 6) * (1 - u), climb: 0, seed: h(5) }; // prettier-ignore
+      return { ...q, w: 1.2 + 4.5 * u, h: 1.2 + 4 * u, thick: 0.9 * p.k * min(1, u * 6) * (1 - u), climb: 0, seed: h(5) }; // prettier-ignore
     });
   }
   // Stones and torches in the air.
@@ -593,8 +652,17 @@ export class Funerals {
     if (h?.state === 'stands') fabric.burn(h, 'a crowd', 1);
   }
 }
-const skill = p => (p ? p.skill + 0.3 * p.just : -1),
+const // pushed out of a circle, and the less the further out they are, so that nobody jumps
+  round = (o, x, z, r) => {
+    const [a, b] = [o.x - x, o.z - z],
+      d = hypot(a, b);
+    if (d > 2 * r || d < 0.01) return;
+    const k = (r + d / 2) / d;
+    o.x = x + a * k;
+    o.z = z + b * k;
+  },
+  smooth = v => ((v = max(0, min(1, v))), v * v * (3 - 2 * v)),
+  skill = p => (p ? p.skill + 0.3 * p.just : -1),
   long = l => l.reduce((s, p, i) => s + (i ? hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0), 0),
   // no two points on the same spot, and no step back at a corner
-  clean = l => l.filter((p, i) => !i || hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) > 0.4),
-  area = o => Math.abs(o.reduce((s, [x, z], i) => s + x * o[(i + 1) % o.length][1] - o[(i + 1) % o.length][0] * z, 0)) / 2; // prettier-ignore
+  clean = l => l.filter((p, i) => !i || hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) > 0.4);

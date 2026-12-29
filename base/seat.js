@@ -4,6 +4,7 @@
 // and `Seated` puts a sitting body there: hips on top, thighs over the edge, feet on the ground, or hanging if it is too far down.
 //   seatOn('stool', { x, y, z, yaw })          for something from goods.js or homestead.js that stands there; yaw: the way they look, as a body's
 //   seatOn('bench', { x, y, z, yaw }, 0.4)     0.4 m to their right of its middle
+//   { ..., astride: 0.3 }                     on somebody's back, the feet so far out to either side
 //   seat: 'bench'                             one of SEATS, or [high, lip], right where they are
 //   seatOn(1.2, ...)                           anything else that is so high; or [high, lip]
 // One of a crowd has it as `seat`, with a movement in which one sits (act: 'sitting-idle', or a use from uses.js that sits); so has a Doer (doer.js).
@@ -81,6 +82,14 @@ export class Seated {
       mid = [hips[0], legs[0].h[1], hips[2]];
     this.by = sub(to, mid).map(v => v * k);
     for (let i = 0; i < 3; i++) a[i] += this.by[i];
+    if (s.astride)
+      // a leg to either side of whoever carries them, the heels down
+      return legs.forEach((l, i) => {
+        const h = add(l.h, this.by),
+          e = i ? -1 : 1,
+          w = Math.sign(l.h[0]) || e;
+        this.#leg(M, a, i, h, [w * s.astride, h[1] - 0.68, h[2] - 0.12], [w * 1.2, 0.3, -1], k, 0.1);
+      });
     legs.forEach((l, i) => {
       const h = add(l.h, this.by),
         // knees and feet are as far apart as they were

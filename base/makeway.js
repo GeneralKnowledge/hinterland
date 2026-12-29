@@ -1,0 +1,500 @@
+// When soldiers come down a street, everybody makes way: they leave off what they were about, pack in along the sides, step back into whatever opens
+// there, and look. Behind the last man they go on where they were, a little faster until they have caught up.
+//   const way = new Makeway({ shut, up })                   shut(x, z, y): a wall is there. up(x, z): the ground
+//   way.update(list, columns, now, eye)                     list: everybody as people.js has them; who has to go aside is changed in it, and
+//                                                           whoever would have gone indoors meanwhile is still there
+// A column: { id, way: [[x, z], ...], head, tail: how far along that its first and last are, wide: half as wide as it is, wideAt(s): the same where the
+//   street is narrow, cheer: 0..1, hard: 0..1, how rough they are with whoever is in the way, pushed: [s, ...], where along the way somebody gives the one
+//   before them a push at the last moment }
+// It does not stop for anybody. Whoever still stands in the way when the first man is there is thrust aside, and some of them fall; those who fall are
+// walked over by row after row, and may die of it. trodden(o, c), given to the constructor, is told who did; where the body lies is kept here for a while.
+// Where people are by the hour goes on without them. What is kept here is the way they went last, so that they can be late on it: nobody has to find
+// a way of their own round a corner, or ends up in a wall. Whoever has no wish to be looked at goes back by it.
+import { hash } from './random.js';
+
+const { hypot, min, max, abs, floor, atan2, exp, round } = Math,
+  SOON = 20, // metres before the first man at which people begin to go
+  STEP = 0.25, // seconds from one place that is kept to the next
+  LONG = 45, // seconds of it
+  ROW = 0.56,
+  EACH = 0.58, // how much room one takes along the street
+  DEEP = 9, // rows
+  LIES = 150, // seconds that somebody trodden to death is left lying
+  DOWN = 1.1, // seconds a fall takes
+  REACH = 8, // metres to either side that are minded
+  wrap = a => a - 6.2831853 * round(a / 6.2831853);
+
+// A way as something to measure along.
+export class Line {
+  constructor(l) {
+    this.l = l;
+    this.s = [0];
+    for (let i = 1; i < l.length; i++)
+      this.s.push(this.s[i - 1] + hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]));
+    this.long = this.s.at(-1);
+    this.step = max(0.01, ...this.s.map((v, i) => v - (this.s[i - 1] ?? 0))); // the longest piece of it
+  }
+  // [x, z, and which way it goes there], d metres along
+  at(d) {
+    const { l, s } = this;
+    let a = 0,
+      b = s.length - 1;
+    while (b - a > 1) {
+      const m = (a + b) >> 1;
+      if (s[m] <= d) a = m;
+      else b = m;
+    }
+    const e = s[b] - s[a] || 1,
+      fx = (l[b][0] - l[a][0]) / e,
+      fz = (l[b][1] - l[a][1]) / e;
+    return [l[a][0] + fx * (d - s[a]), l[a][1] + fz * (d - s[a]), fx, fz];
+  }
+  // [how far along, how far to the right of it] a place is, or null if it is not beside it
+  of(x, z, far = REACH) {
+    const { l, s } = this;
+    let best = null,
+      d = far * far;
+    for (let i = 1; i < l.length; i++) {
+      const [ax, az] = l[i - 1],
+        off = hypot(x - ax, z - az) - far - this.step;
+      if (off > this.step) {
+        i += floor(off / this.step) - 1; // it cannot be near before that
+        continue;
+      }
+      const e = s[i] - s[i - 1] || 1,
+        fx = (l[i][0] - ax) / e,
+        fz = (l[i][1] - az) / e,
+        u = max(0, min(e, (x - ax) * fx + (z - az) * fz)),
+        dx = x - ax - fx * u,
+        dz = z - az - fz * u,
+        q = dx * dx + dz * dz;
+      if (q < d) {
+        d = q;
+        best = [s[i - 1] + u, dz * fx - dx * fz];
+      }
+    }
+    return best;
+  }
+}
+
+export class Makeway {
+  constructor({ shut = () => false, up = () => 0, trodden = () => {} } = {}) {
+    Object.assign(this, { shut, up, trodden });
+    this.hits = []; // whoever is being thrust aside, or lies there
+    this.who = new Map();
+    this.lines = new Map();
+    this.now = 0;
+  }
+  // Whether somebody is late, so that whoever says where people are leaves them to this.
+  has(id) {
+    return !!this.who.get(id)?.on;
+  }
+  #line(c) {
+    let q = this.lines.get(c.id);
+    if (!q || q.of !== c.way)
+      this.lines.set(c.id, (q = { of: c.way, line: new Line(c.way), taken: new Map(), deep: new Map() }));
+    q.now = this.now;
+    return q;
+  }
+  // How many rows there is room for at one place along the street, on one side, before a wall.
+  #room(q, c, side, i, y) {
+    const k = side * (i + 1e5);
+    let n = q.deep.get(k);
+    if (n === undefined) {
+      for (n = 0; n < DEEP; n++) {
+        const [x, z] = this.#place(q, c, side, i, n);
+        if (this.shut(x, z, y)) break;
+      }
+      q.deep.set(k, n);
+    }
+    return n;
+  }
+  #wide(c, s) {
+    return c.wideAt?.(s) ?? c.wide;
+  }
+  #place(q, c, side, i, row) {
+    const [x, z, fx, fz] = q.line.at((i + 0.5) * EACH),
+      v = side * (this.#wide(c, (i + 0.5) * EACH) + 0.5 + row * ROW);
+    return [x - fz * v, z + fx * v];
+  }
+  // A place to stand for somebody `s` along and `v` to the side: as near as may be, and as far back as they like.
+  #slot(q, c, o, s, v, want, big) {
+    const wide = this.#wide(c, s),
+      here = abs(v) < 0.3 ? (o.h(3) < 0.5 ? -1 : 1) : Math.sign(v),
+      i0 = floor(s / EACH),
+      free = (side, i, row) => !q.taken.has(`${side} ${i} ${row}`);
+    let best = null,
+      least = 1e9;
+    for (let d = 0; d <= 16; d++) {
+      if (d * EACH > least) break;
+      for (const i of d ? [i0 - d, i0 + d] : [i0])
+        for (const side of [here, -here]) {
+          const n = this.#room(q, c, side, i, o.y);
+          for (let row = 0; row < n; row++) {
+            const cost = d * EACH + abs(row - want) * 0.45 + abs(side * (wide + 0.5 + row * ROW) - v) * 0.5;
+            if (cost >= least) continue;
+            let ok = free(side, i, row);
+            for (let a = 0; ok && big && a < 7; a++) ok = this.#room(q, c, side, i + a - 3, o.y) > 1 && [0, 1, 2].every(r => free(side, i + a - 3, r)) && !row; // prettier-ignore
+            if (!ok) continue;
+            least = cost;
+            best = { side, i, row };
+          }
+        }
+    }
+    if (!best) return null;
+    const { side, i, row } = best,
+      keys = [];
+    for (let a = big ? -3 : 0; a <= (big ? 3 : 0); a++)
+      for (let r = 0; r <= (big ? 2 : 0); r++) keys.push(`${side} ${i + a} ${row + r}`);
+    for (const k of keys) q.taken.set(k, o.id);
+    let [x, z] = this.#place(q, c, side, i, row + (big ? 1 : 0));
+    // nobody has measured it out
+    if (!big) {
+      x += 0.2 * (o.h(5) - 0.5);
+      z += 0.2 * (o.h(6) - 0.5);
+    }
+    return { x, z, keys, q, row, s: (i + 0.5) * EACH, side };
+  }
+  #free(o) {
+    for (const k of o.slot?.keys ?? []) o.slot.q.taken.delete(k);
+    o.slot = null;
+  }
+  // Where they were at a moment gone by.
+  #was(o, t) {
+    const l = o.trail;
+    let i = l.length - 1;
+    while (i > 0 && l[i - 1].t > t) i--;
+    const b = l[i],
+      a = l[max(0, i - 1)],
+      u = b.t > a.t ? max(0, min(1, (t - a.t) / (b.t - a.t))) : 1,
+      f = k => a[k] + (b[k] - a[k]) * u;
+    return { x: f('x'), z: f('z'), y: f('y'), yaw: a.yaw + wrap(b.yaw - a.yaw) * u, item: u < 0.5 ? a.item : b.item, rig: u < 0.5 ? a.rig : b.rig }; // prettier-ignore
+  }
+  update(list, columns, now, eye) {
+    const dt = max(0, min(0.1, now - this.now));
+    this.now = now;
+    if (!columns.length && !this.who.size) return;
+    const seen = new Set(),
+      all = columns.map(c => [c, this.#line(c)]);
+    for (const [k, q] of this.lines) if (q.now !== now) this.lines.delete(k);
+    this.#march(list, now);
+    for (const o of list) {
+      if (
+        o.march ||
+        o.dead ||
+        o.down ||
+        o.lift ||
+        o.exact ||
+        o.fray ||
+        (columns.length === 0 && !this.has(o.id))
+      )
+        continue;
+      seen.add(o.id);
+      this.#one(o, o, all, now, dt, eye);
+    }
+    for (const [c, q] of all) for (const s of c.pushed ?? []) if (!q.did?.has(s) && c.head > s - 1.9) this.#push(c, q, s); // prettier-ignore
+    // whoever would be gone by now, but was held up
+    for (const [id, w] of this.who) {
+      if (seen.has(id)) continue;
+      if (!w.on || now - w.now > 0.5) {
+        this.#free(w);
+        this.who.delete(id);
+        continue;
+      }
+      const o = { ...w.trail.at(-1).item, rig: null, hauls: null };
+      this.#one(o, null, all, now, dt, eye);
+      if (w.on) list.push(o);
+      else this.who.delete(id);
+    }
+  }
+  // Somebody in the second row wants rid of the one in the first, just as the soldiers come by.
+  #push(c, q, s) {
+    (q.did ??= new Set()).add(s);
+    let best = null,
+      least = 9;
+    const l = [...this.who.values()].filter(
+      w => w.on && w.slot?.q === q && w.slot.keys.length === 1 && !w.hit,
+    );
+    for (const w of l) {
+      if (w.slot.row || abs(w.slot.s - s) > 4 || hypot(w.dx ?? 0, w.dz ?? 0) > 0.6) continue;
+      for (const by of l) {
+        const d = by === w || by.slot.side !== w.slot.side || by.slot.row < 1 ? 9 : hypot(by.slot.x - w.slot.x, by.slot.z - w.slot.z) + 0.3 * abs(w.slot.s - s); // prettier-ignore
+        if (d < least) [best, least] = [[w, by], d];
+      }
+    }
+    if (!best || least > 3) return;
+    const [w, by] = best,
+      [x, z, fx, fz] = q.line.at(w.slot.s),
+      v = -w.slot.side;
+    this.#hit(w, c, -fz * v + 0.15 * fx, fx * v + 0.15 * fz, this.#wide(c, w.slot.s) + 0.2, true);
+    by.did = this.now; // and off, before anybody asks
+    return [x, z];
+  }
+  // Thrust that way, `far` metres.
+  #hit(w, c, dx, dz, far, falls) {
+    this.#free(w);
+    const l = hypot(dx, dz) || 1;
+    w.hit = { t: this.now, dx: dx / l, dz: dz / l, far, gone: 0, falls, c: c.id, by: new Set(), n: 0, stands: 5 + 13 * w.h(16), yaw: w.yaw }; // prettier-ignore
+    this.hits.push(w);
+  }
+  // The soldiers among all this: they thrust, and step over whoever lies there, and that is all.
+  #march(list, now) {
+    this.hits = this.hits.filter(w => w.hit && this.who.get(w.id) === w);
+    if (!this.hits.length) return;
+    for (const o of list) {
+      if (!o.march) continue;
+      for (const w of this.hits) {
+        const { hit } = w,
+          d = hypot(o.x - w.at.x, o.z - w.at.z),
+          t = now - hit.t;
+        if (!hit.falls && t < 0.9 && d < 1.7 && !o.rides && (!hit.man || hit.man === o.id)) {
+          hit.man = o.id;
+          Object.assign(o, { act: 'shove', time: t });
+        }
+        if (!hit.falls || hit.up || t < DOWN * 0.7 || d > 0.6) continue;
+        o.over = 1 - d / 0.6; // a foot on them
+        o.y += 0.16 * o.over;
+        if (hit.dead || hit.by.has(o.id) || d > 0.42) continue;
+        hit.by.add(o.id);
+        hit.trod = now;
+        hit.n += o.rides ? 4 : 1;
+      }
+    }
+  }
+  // Where somebody who was hit is, and what is seen of them. false: they are on their feet, and it goes on as with anybody else.
+  #struck(o, w, all, now, dt) {
+    const { hit } = w,
+      t = now - hit.t,
+      { c } = hit,
+      there = all.find(([a]) => a.id === c)?.[0];
+    w.late += dt;
+    // most of it at once
+    const to = hit.far * (1 - exp(-t * 4.2)),
+      k = to - hit.gone,
+      was = this.#was(w, now - w.late),
+      x = was.x + w.x + hit.dx * k,
+      z = was.z + w.z + hit.dz * k;
+    hit.gone = to;
+    if (!this.shut(x, z, o.y)) {
+      w.x += hit.dx * k;
+      w.z += hit.dz * k;
+    }
+    w.at = { x: was.x + w.x, z: was.z + w.z };
+    if (hit.falls && !hit.dead && hit.n > hit.stands) {
+      hit.dead = now;
+      this.trodden(o, there);
+      // two who knew them
+      const l = [...this.who.values()].filter(q => q.on && q.slot && !q.hit && !q.rig && !q.did);
+      l.sort((a, b) => hypot(a.at.x - w.at.x, a.at.z - w.at.z) - hypot(b.at.x - w.at.x, b.at.z - w.at.z));
+      l.slice(0, 2).forEach((q, i) => (q.mourns = { w, side: i ? 1 : -1, t: 0 }));
+    }
+    const s = all.find(([a]) => a.id === c)?.[1].line.of(w.at.x, w.at.z)?.[0],
+      gone = !there || s === undefined || there.tail > s + 1.2; // the last man is past
+    if (!hit.falls && t > 0.75) w.hit = null;
+    if (hit.falls && !hit.dead && gone && t > 2.5 + 3 * w.h(17)) hit.up ??= now;
+    if (hit.up && now - hit.up > 2.6) {
+      w.hit = null;
+      w.lame = now;
+    }
+    if (hit.dead && now - hit.dead > LIES) {
+      this.who.delete(w.id);
+      w.on = false;
+    }
+    if (hit.falls) w.yaw += wrap(atan2(-hit.dx, -hit.dz) - w.yaw) * (1 - exp(-dt * 9));
+    const { item } = was,
+      y = was.y + this.up(w.at.x, w.at.z) - this.up(was.x, was.z);
+    Object.assign(o, { x: w.at.x, z: w.at.z, y, yaw: w.yaw, act: undefined, go: 0, seat: undefined, sit: 0, work: 0, held: true, exact: hit.falls, gear: hit.falls ? -1 : item.gear }); // prettier-ignore
+    if (!hit.falls) o.once = hit.once ??= { name: 'hit-knockback', from: 0.1, to: 0.42, rate: 1.3 };
+    else if (hit.up) o.once = hit.rise ??= { name: 'laytoidle', from: 0.36, to: 1, rate: 1.1 };
+    else {
+      o.down = true;
+      o.fall = 'front';
+      if (hit.dead) o.killed = true;
+      // the weight of a man goes through somebody lying down as well
+      else if (now - hit.trod < 0.2) o.y -= 0.02;
+    }
+  }
+  // Beside somebody who has been trodden to death.
+  #grieves(o, w, now, dt) {
+    const m = w.mourns,
+      { at, hit } = m.w;
+    if (!hit?.dead || now - hit.dead > LIES - 20 * (1 + w.h(18))) return void (w.mourns = null);
+    w.late += dt;
+    const was = this.#was(w, now - w.late),
+      a = m.w.yaw,
+      dx = at.x + Math.cos(a) * 0.62 * m.side - was.x - w.x,
+      dz = at.z - Math.sin(a) * 0.62 * m.side - was.z - w.z,
+      d = hypot(dx, dz),
+      k = d > 0.02 ? min(1, (min(2.2, d * 3 + 0.1) * dt) / d) : 0;
+    w.x += dx * k;
+    w.z += dz * k;
+    const x = was.x + w.x,
+      z = was.z + w.z,
+      near = d < 0.3;
+    w.yaw += wrap((near ? atan2(x - at.x, z - at.z) : atan2(-dx, -dz)) - w.yaw) * (1 - exp(-dt * 6));
+    w.at = { x, z };
+    Object.assign(o, { x, z, y: was.y + this.up(x, z) - this.up(was.x, was.z), yaw: w.yaw, act: undefined, kneel: near, gear: -1, go: near ? 0 : 1, seat: undefined, sit: 0, work: 0, held: true, exact: near }); // prettier-ignore
+  }
+  // live: where they would be now, if anywhere.
+  #one(o, live, all, now, dt, eye) {
+    let w = this.who.get(o.id);
+    if (!w) this.who.set(o.id, (w = { id: o.id, h: k => hash(o.id, k, 2221), trail: [], late: 0, x: 0, z: 0, on: false, slot: null, yaw: o.yaw })); // prettier-ignore
+    w.now = now;
+    w.y = o.y;
+    if (live && !(now - (w.trail.at(-1)?.t ?? -9) < STEP)) {
+      const { rig } = o;
+      // whoever has got somewhere else all at once did not walk there
+      const l = w.trail.at(-1);
+      if (l && !w.on && hypot(l.x - o.x, l.z - o.z) > 4) w.trail.length = 0;
+      w.trail.push({ t: now, x: o.x, z: o.z, y: o.y, yaw: o.yaw, item: { ...o }, rig: rig && { ...rig, beast: rig.beast && { ...rig.beast } } }); // prettier-ignore
+      while (w.trail.length > 2 && w.trail[1].t < now - w.late - LONG) w.trail.shift();
+    }
+    const { trail } = w,
+      b = w.late > 0 ? this.#was(w, now - w.late) : { x: o.x, z: o.z, y: o.y, yaw: o.yaw, item: null },
+      x = b.x + w.x,
+      z = b.z + w.z;
+    w.at = { x, z };
+    w.rig = !!o.rig;
+    if (w.hit) return this.#struck(o, w, all, now, dt);
+    // is somebody coming?
+    let C = null;
+    for (const [c, q] of all) {
+      const p = q.line.of(x, z);
+      if (!p) continue;
+      const ahead = p[0] - c.head,
+        past = c.tail - p[0];
+      // a few never notice anything until it is nearly on them
+      if (
+        ahead < (w.h(1) < 0.012 ? 0.9 : w.h(1) < 0.04 ? 6 : SOON * (0.75 + 0.5 * w.h(2))) &&
+        past < 1.5 + 3 * w.h(4)
+      )
+        C = { c, q, s: p[0], v: p[1], ahead };
+    }
+    if (w.mourns && !(C && C.ahead > -1)) {
+      this.#grieves(o, w, now, dt);
+      if (w.mourns) return;
+    }
+    // too late: they are there
+    if (C && C.ahead < 0.7 && C.ahead > -2 && !o.rig && abs(C.v) < this.#wide(C.c, C.s) - 0.1) {
+      const [, , fx, fz] = C.q.line.at(C.s),
+        side = abs(C.v) < 0.2 ? (w.h(3) < 0.5 ? -1 : 1) : Math.sign(C.v),
+        falls = w.h(15) < 0.12 + 0.6 * (C.c.hard ?? 0.3);
+      w.on = true;
+      const lane = this.#wide(C.c, C.s);
+      this.#hit(w, C.c, -fz * side + (falls ? 1.4 : 0.35) * fx, fx * side + (falls ? 1.4 : 0.35) * fz, falls ? 0.9 : lane + 0.55 - abs(C.v), falls); // prettier-ignore
+      w.at = { x, z };
+      return this.#struck(o, w, all, now, dt);
+    }
+    const still = o.seat || o.sit || (!o.go && !o.party && o.act && !w.on),
+      hold = C && (w.on || !still || abs(C.v) < this.#wide(C.c, C.s) + 0.4);
+    if (C && !hold) return this.#stands(C, w);
+    let going = null; // which way they walk for it
+    if (hold) {
+      w.on = true;
+      const off = now - w.did < 25,
+        shy = (off || w.h(7) < 0.16) && !o.rig,
+        old = trail[0],
+        back =
+          shy &&
+          (off ? now - w.did > 0.9 : !w.slot && C.ahead > 7) &&
+          now - w.late - old.t > 1 &&
+          this.#was(w, now - w.late - 1.5);
+      if (back && (off || C.q.line.of(back.x + w.x, back.z + w.z)?.[0] > C.s + 0.4)) {
+        if (off) this.#free(w);
+        // the way they came, before anybody sees them
+        w.late += 2.2 * dt;
+        going = [back.x - b.x, back.z - b.z];
+      } else {
+        w.late += dt;
+        w.slot ??= this.#slot(C.q, C.c, w, C.s, C.v, shy ? 6 : w.h(8) < 0.35 ? 0 : 1 + 2.4 * w.h(9), !!o.rig);
+        const s = w.slot;
+        if (s) {
+          const dx = s.x - x,
+            dz = s.z - z,
+            d = hypot(dx, dz),
+            v =
+              (o.rig ? 0.8 : 1.15 + 0.4 * w.h(10)) *
+              (C.ahead < 7 && abs(C.v) < this.#wide(C.c, C.s) + 0.3 ? 1.7 : 1),
+            k = d > 0.02 ? min(1, (min(v, d * 2.5 + 0.1) * dt) / d) : 0;
+          w.x += dx * k;
+          w.z += dz * k;
+          w.dx = dx;
+          w.dz = dz;
+          if (d > 0.35) going = [dx, dz];
+        }
+      }
+    } else if (w.on) {
+      // on again, and soon where they should be
+      this.#free(w);
+      const l = hypot(w.x, w.z),
+        k = l > 0.01 ? max(0, 1 - (0.75 * dt) / l) : 0;
+      w.x *= k;
+      w.z *= k;
+      w.late = max(0, w.late - 0.4 * dt);
+      if (!live && now - w.late >= trail.at(-1).t) w.on = false;
+      if (w.late === 0 && l < 0.02) {
+        w.on = false;
+        w.x = w.z = 0;
+      }
+    }
+    if (!w.on) {
+      this.#free(w);
+      w.yaw = o.yaw;
+      return;
+    }
+    const p = this.#was(w, now - w.late),
+      { item } = p,
+      ground = this.up(p.x + w.x, p.z + w.z) - this.up(p.x, p.z);
+    let yaw = p.yaw,
+      act = hold ? undefined : item.act;
+    if (going) yaw = atan2(-going[0], -going[1]);
+    else if (hold && !o.rig) {
+      // at whoever comes, and then at those who go by
+      const [X, Z] = C.q.line.at(max(C.c.tail, min(C.c.head, C.s + 3 * (w.h(11) - 0.4))));
+      yaw = atan2(p.x + w.x - X, p.z + w.z - Z);
+      const by = C.ahead < 5 && w.h(12) < (C.c.cheer ?? 0);
+      if (by) act = ['cheer-one-arms', 'clapping', 'cheer-two-arms', 'clapping'][floor(4 * w.h(13))];
+      else act = w.h(14) < 0.3 ? 'idle-foldarms' : 'idle-subtle';
+      if (by) o.gear = item.gear;
+    }
+    w.yaw += wrap(yaw - w.yaw) * (1 - exp(-dt * 5));
+    const { rig } = o;
+    Object.assign(o, {
+      x: p.x + w.x,
+      z: p.z + w.z,
+      y: p.y + (abs(ground) < 0.5 ? ground : 0),
+      yaw: w.yaw,
+      act,
+      go: hold && !going ? 0 : (item.go ?? 0),
+      seat: hold ? undefined : item.seat,
+      sit: hold ? 0 : item.sit,
+      work: hold ? 0 : item.work,
+      held: hold,
+    });
+    w.at = { x: o.x, z: o.z };
+    if (now - w.did < 0.9) o.once = w.shoves ??= { name: 'push', rate: 1.3 };
+    if (now - w.lame < 60) o.lame = true;
+    if (rig && p.rig) {
+      Object.assign(rig, p.rig, { beast: p.rig.beast && { ...p.rig.beast } });
+      for (const q of [rig, rig.beast])
+        if (q) {
+          q.x += w.x;
+          q.z += w.z;
+          q.y = this.up(q.x, q.z);
+        }
+      o.yaw = w.yaw = p.yaw;
+    }
+    o.d = hypot(o.x - eye.x, o.z - eye.z);
+  }
+  // Whoever stands beside it anyway stays, and their place is taken.
+  #stands({ c, q, s, v }, w) {
+    if (w.slot) return;
+    const side = Math.sign(v) || 1,
+      row = round((abs(v) - this.#wide(c, s) - 0.5) / ROW),
+      k = `${side} ${floor(s / EACH)} ${row}`;
+    if (row >= 0 && !q.taken.has(k)) {
+      q.taken.set(k, w.id);
+      w.slot = { ...w.at, keys: [k], q, row, s, side };
+    }
+  }
+}

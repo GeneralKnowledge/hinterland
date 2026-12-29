@@ -2,6 +2,7 @@
 // (base/world.js) says who they are, where they live, what work they do and who is on the road. This only gives it a body.
 import { Aside } from './aside.js';
 import { Weave } from './weave.js';
+import { Makeway } from './makeway.js';
 import { stroll } from './winding.js';
 import { task } from './fieldwork.js';
 import { round as rounds, bring, pace } from './rounds.js';
@@ -94,6 +95,15 @@ export class People {
     // (weave.js). stage.inWall(x, y, z): something stands there that whoever steps aside must not step into.
     this.weave = stage.others
       ? new Weave({ shut: stage.inWall && ((x, z, y) => stage.inWall(x, y, z)) })
+      : null;
+    // stage.marches(), given by a game that has them: the columns that go through a street just now, [{ id, way, head, tail, wide, cheer }], for whom
+    // everybody makes way (makeway.js). Those of a column have `march: true`. this.trodden(o, column), if given, is told who has died under their feet.
+    this.makeway = stage.marches
+      ? new Makeway({
+          shut: (x, z, y) => !!stage.inWall?.(x, y, z),
+          up: (x, z) => land.up(x, z),
+          trodden: (o, c) => this.trodden?.(o, c),
+        })
       : null;
     this.clock = 0;
   }
@@ -532,6 +542,7 @@ export class People {
     this.led?.show(add);
     this.more?.(add, day, seen); // whoever else a game has about, who live in no village
     this.#round(list, dt);
+    this.makeway?.update(list, this.stage.marches(), this.clock, eye);
     this.#weave(list);
     for (const f of this.fray.values())
       if (f.dies) add(f.world, f.p, { x: f.x, z: f.z, yaw: f.yaw, armed: true, gear: GEAR.spear });
@@ -590,15 +601,24 @@ export class People {
     for (const o of list) {
       if (o.d > ROUND || o.dead || o.lift) continue;
       const f = this.fray.get(o.id),
-        going = !(f || o.sit || o.seat || o.exact || o.down || /^(dance|cheer|clapping)/.test(o.act)),
+        going = !(
+          f ||
+          o.sit ||
+          o.seat ||
+          o.exact ||
+          o.down ||
+          o.rides ||
+          /^(dance|cheer|clapping)/.test(o.act)
+        ),
         of = o.party?.id ?? null,
         minds = o.d < CLOSE,
         w = weave.put(o.id, f?.x ?? o.x, f?.z ?? o.z, {
           y: o.y,
-          r: o.rig ? 0.9 : 0.27,
+          r: o.rig ? 0.9 : o.rides ? 0.7 : 0.27,
           going,
           of,
           heavy: !!o.rig,
+          firm: !!o.march || (p => p.job === 'guard' && !o.party)(o.p),
           minds,
         });
       if (going) at.push(o);
@@ -1120,7 +1140,7 @@ export class People {
     let who = null,
       best = 3.1;
     for (const o of list) {
-      if (o.dead || o.busy) continue; // busy: with something that is not left for a stranger
+      if (o.dead || o.down || o.busy) continue; // busy: with something that is not left for a stranger
       const d = Math.hypot(o.x - st.x, o.z - st.z);
       if ((d < 7 && o.doing !== 'child') || d < 4) {
         const a = wrap(Math.atan2(-(st.x - o.x), -(st.z - o.z)) - o.yaw);

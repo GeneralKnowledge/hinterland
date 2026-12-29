@@ -14,7 +14,7 @@ import { sample } from '../js/map.js';
 import { pace } from './duel.js';
 import { fight, DRESS, T, WELL } from './cup_fight.js';
 
-const PLACE = { x: 495, z: 2170, yaw: 0 };
+export const PLACE = { x: 495, z: 2170, yaw: 0 };
 const c = (x, up, f) => [x, up, -f];
 const W = fight();
 let yard, crowd, blood, on;
@@ -32,6 +32,8 @@ function roofed(w) {
   F.stick(w, [0, 1.3, 0], [0.02, 0.95, 0], 0.012, F.rag(9));
   F.bucket(F.put(w, 0.02, 0.62, 0));
 }
+// The hill comes down to the yard from behind and from the left, a foot of it over the length of the house: the floor lies above all of that.
+export const FLOOR = 0.34;
 class Yard {
   constructor(g) {
     const b = new Mason(0.4),
@@ -43,8 +45,8 @@ class Yard {
     this.y = sample(PLACE.x, PLACE.z);
     this.plan = inn.plan();
     this.house = [-1.15, 5.05]; // its middle
-    inn.shell(P(b, this.house[0], 0, this.house[1]), { gable: true, k: 0.37 });
-    inn.fit(P(b, this.house[0], 0, this.house[1]), { k: 0.37, lit: true, beer: 1 });
+    inn.shell(P(b, this.house[0], FLOOR, this.house[1]), { gable: true, k: 0.37, up: FLOOR, foot: { mat: STONE, course: 0.22 } }); // prettier-ignore
+    inn.fit(P(b, this.house[0], FLOOR, this.house[1]), { k: 0.37, lit: true, beer: 1 });
     // the well one of them ends at
     const w = put(...WELL, 0.35);
     F.drum(w, [0, -0.3, 0], [0, 0.78, 0], 0.72, { mat: STONE, course: 0.24, seed: 0.3 }, 12);
@@ -70,7 +72,7 @@ class Yard {
     const { g } = this;
     this.put = g.stage.put(this.mesh, { ...PLACE, y: this.y }, true);
     const [x, z] = this.xz(...this.house);
-    this.d = { x, y: this.y, z, yaw: PLACE.yaw };
+    this.d = { x, y: this.y + FLOOR, z, yaw: PLACE.yaw };
   }
   light() {
     lightHall(this.g.stage, 'cup', { d: this.d, plan: this.plan, day: 0.4 });
@@ -210,8 +212,8 @@ export const shots = [
     { at: c(0.45, 1.18, 2.3), look: c(1.52, 1.14, 0.45), fov: 24, focus: ['he', 'face'] },
   ], { stop: 2.4, hand: 0.25 }),
   shot('six', 2.4, [[0, 2.0], [1, 3.0]], [
-    { at: c(2.35, 1.42, -0.3), look: c(0.4, 1.15, 6.4), fov: 44, focus: ['six', 'chest'] },
-    { at: c(2.25, 1.4, -0.25), look: c(0.45, 1.2, 6.4), fov: 40, focus: ['six', 'chest'] },
+    { at: c(2.35, 1.72, -0.26), look: c(0.4, 1.12, 6.4), fov: 44, focus: ['six', 'chest'] },
+    { at: c(2.25, 1.7, -0.2), look: c(0.45, 1.17, 6.4), fov: 40, focus: ['six', 'chest'] },
   ], { stop: 5.6 }),
   shot('cup', 1.8, [[0, 2.36], [1, 3.15]], [
     { at: c(2.75, 0.82, 1.3), look: c(1.96, 0.6, 0.45), fov: 27, focus: c(2.05, 0.52, 0.42) },

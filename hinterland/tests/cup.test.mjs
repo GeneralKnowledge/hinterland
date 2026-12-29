@@ -5,7 +5,11 @@ import assert from 'node:assert/strict';
 
 const { fight, BENCH } = await import('hinterland/film/cup_fight.js'),
   { near } = await import('base/staging.js'),
-  { shots } = await import('hinterland/film/cup.js'),
+  { limbAt, out } = await import('base/staged.js'),
+  { Mason } = await import('base/blocks.js'),
+  { bench, put } = await import('base/furniture.js'),
+  { sample } = await import('hinterland/js/map.js'),
+  { shots, PLACE, FLOOR } = await import('hinterland/film/cup.js'),
   F = fight(),
   { T, men } = F,
   { he } = men,
@@ -65,8 +69,53 @@ test('hand, knee, fist and boot arrive, and the seventh lives', () => {
 test('the cup stands where he put it until he comes back for it', () => {
   const where = thing(T.down + 0.2, 'cup').at;
   assert.equal(where[1], BENCH.high);
+  // on the wood of the bench as the inn has it, although the ground falls away beside it
+  const b = new Mason(0.4);
+  bench(put(b, 0, 0, 0), 1.9, 0.37);
+  const { position: p } = b.geometry().attributes;
+  let top = 0;
+  for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i));
+  const [x, f] = BENCH.seat,
+    foot = sample(PLACE.x + x, PLACE.z - f) - sample(PLACE.x, PLACE.z) + where[1];
+  assert.deepEqual(thing(T.down + 0.2, 'cup').from, BENCH.seat);
+  assert.ok(Math.abs(foot - top) < 0.006, `its foot is ${((foot - top) * 1000).toFixed(0)} mm from the wood`);
   for (let t = T.down + 0.2; t < T.cup; t += 0.5) assert.deepEqual(thing(t, 'cup').at, where);
   assert.ok(far(thing(T.drinks, 'cup').at, he.part(T.drinks, 'head').at) < 0.35, 'he drinks from it');
+});
+
+test('no blade goes through whoever holds it', () => {
+  const LIMBS = [['thighL', 'shinL', 0.085], ['thighR', 'shinR', 0.085], ['shinL', 'footL', 0.055], ['shinR', 'footR', 0.055], ['hips', 'chest', 0.13]]; // prettier-ignore
+  // from the moment he sits there with it until it stands in the snow
+  for (let t = -1.4; t < T.stands; t += 0.02) {
+    const [a, b] = weapon(t, 'his'),
+      blade = [a.map((v, i) => v + (b[i] - v) * 0.13), b];
+    for (const [k, l, wide] of LIMBS) {
+      const { d } = near(blade, [he.part(t, k).at, he.part(t, l).at]);
+      assert.ok(d > wide - 0.015, `${t.toFixed(2)} s: ${((wide - d) * 100).toFixed(0)} cm into his ${k}`);
+    }
+  }
+});
+
+test('what comes off comes off where the blade is, flies on from there and stays lying', () => {
+  for (const [who, l] of Object.entries(F.off)) {
+    const at = t => F.limbs(t).find(o => o.of === who),
+      joint = t => out(men[who], l, t).at;
+    assert.equal(at(l.t - 0.01), undefined, `${who}: too early`);
+    const d = least(l.t, u => near(weapon(u, 'his'), [joint(u), joint(u)]).d);
+    assert.ok(d < 0.17, `${who}: the blade is ${d.toFixed(2)} m off`);
+    assert.ok(far(at(l.t + 0.001).at, limbAt(men[who], l, l.t).at) < 0.03, `${who}: it jumps`);
+    let was = at(l.t + 0.001).at;
+    for (let t = l.t; t < l.t + 3; t += 0.01) {
+      const q = at(t);
+      assert.ok(far(q.at, was) < 0.12, `${who}: it jumps at ${t.toFixed(2)} s`);
+      assert.ok(q.at[1] > 0.03, `${who}: in the ground`);
+      assert.ok(Math.abs(Math.hypot(...q.q) - 1) < 1e-3);
+      was = q.at;
+    }
+    assert.ok(far(at(T.end).at, at(l.t + 3).at) < 0.01, `${who}: it does not lie still`);
+  }
+  assert.equal(wrong([F.sheds, F.puffs]), null);
+  assert.equal(F.lost.seven, undefined); // he keeps everything
 });
 
 test('nobody jerks, and nobody sinks into the ground', () => {
@@ -95,4 +144,12 @@ test('the film shows the fight in its order, every number a number', () => {
     was = s.when(s.seconds);
     assert.equal(wrong([s.cam, s.tall?.cam ?? 0]), null, s.name);
   }
+});
+
+test('no hillside comes up through the floor of the inn', () => {
+  const y = sample(PLACE.x, PLACE.z);
+  let most = -9;
+  for (let x = -8.1; x <= 5.8; x += 0.3)
+    for (let z = 0.6; z <= 9.5; z += 0.3) most = Math.max(most, sample(PLACE.x + x, PLACE.z + z) - y);
+  assert.ok(most < FLOOR + 0.03, `the ground stands ${(most - FLOOR).toFixed(2)} m above the floor`);
 });

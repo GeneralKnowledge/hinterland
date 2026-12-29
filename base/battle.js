@@ -54,6 +54,10 @@ export class Wall {
       calm: 0,
       look: 0,
       pace: 0,
+      // (known before the first look round, since the first step may take no time at all)
+      to: null,
+      least: 1e9,
+      close: 0,
     });
     for (const m of men) m.wall = this;
     this.places();

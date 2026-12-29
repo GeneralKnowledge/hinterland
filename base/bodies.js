@@ -2007,7 +2007,7 @@ export class Bodies {
       // behind the walker's back only those are drawn whose shadow might be seen
       BALL.center.set(o.x - eye.x, o.y - eye.y, o.z - eye.z);
       BALL.radius = 12 + 2 * o.size + 0.15 * d; // and room for a quick turn
-      if ( frustum && !frustum.intersectsSphere(BALL)) continue;
+      if (frustum && !frustum.intersectsSphere(BALL)) continue;
       const S = (d * zoom > FAR * Math.max(0.35, K.tall) * o.size ? this.plain : this.sets)[o.kind];
       if (S.body.count >= S.n) continue;
       const head = S.heads[o.head ?? 0] && S.heads[o.head ?? 0].count < (K.many?.[o.head ?? 0] ?? S.n) ? S.heads[o.head ?? 0] : S.heads[0], // prettier-ignore
@@ -2136,6 +2136,8 @@ export class Bodies {
       }
   }
   #meshes(k) {
-    return [this.sets[k], this.plain[k]].flatMap(S => [S.body, S.leg, S.jaw, S.tail, S.near, S.tip, ...S.heads]).filter(Boolean);
+    return [this.sets[k], this.plain[k]]
+      .flatMap(S => [S.body, S.leg, S.jaw, S.tail, S.near, S.tip, ...S.heads])
+      .filter(Boolean);
   }
 }

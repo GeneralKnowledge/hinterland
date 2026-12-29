@@ -19,6 +19,7 @@ import { talk } from './talk.js';
 import { Brawl, biting, through, rings } from './brawl.js';
 import { Wounds, severs } from './wounds.js';
 import { Pieces } from './pieces.js';
+import { Errands } from './errands.js';
 import { sweep, aimed } from './solid.js';
 import { ways, placed, during, speed } from './swing.js';
 
@@ -122,6 +123,7 @@ export class People {
     // stage.laid, given by a game that wants it: whoever dies stays where they fell until somebody fetches them (laid.js), however many they are. Without it
     // the last sixteen are left lying until the next day.
     this.laid = stage.laid && this.crowd.moves ? new Laid(this) : null;
+    this.errands = new Errands(this);
     this.clock = 0;
   }
   // A place to be, for someone doing something during one stretch of the day.
@@ -566,7 +568,7 @@ export class People {
     for (const h of this.makeway?.carts ?? []) if (!h.rig && h.phase !== 'taken') carts.push(h); // whoever had it is not there
     this.stir?.update(list, this.clock, dt, st);
     this.#weave(list);
-    this.laid?.lead(list, dt);
+    this.errands.lead(list, dt);
     for (const f of this.fray.values())
       if (f.dies) add(f.world, f.p, { x: f.x, z: f.z, yaw: f.yaw, armed: true, gear: GEAR.spear });
     this.#fight(list, dt, st, playing, night);

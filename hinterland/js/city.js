@@ -1107,7 +1107,7 @@ export class City extends Part {
         dz = o.z - eye.z,
         d = hypot(dx, dz),
         id = W.tag * 1e5 + m.p.id,
-        busy = fray.has(id) || !!people.laid?.trips.has(id) || !!people.makeway?.has(id); // or late, because soldiers came by
+        busy = fray.has(id) || people.errands.has(id) || !!people.makeway?.has(id); // or late, because soldiers came by
       if (d > see || this.g.shut?.(o.x, o.z)) return; // or sent away: a street is being searched (raided.js)
       seen++;
       // whoever has a body keeps it a little longer, or they would go to and fro at the edge
@@ -1581,8 +1581,8 @@ export class City extends Part {
         z = st.z - g.at.z,
         d = hypot(x, z);
       // for whoever carries out the dead it goes up
-      const trips = this.people.laid?.trips,
-        dead = !!trips?.size && [...trips.values()].some(t => t.leg !== 'go' && hypot(t.x - g.at.x, t.z - g.at.z) < 16); // prettier-ignore
+      const { trips } = this.people.errands,
+        dead = !!trips.size && [...trips.values()].some(t => t.team && t.leg !== 'go' && hypot(t.x - g.at.x, t.z - g.at.z) < 16); // prettier-ignore
       g.want = you < -0.15 && d < 60 && (outside || you < -0.45) && !dead && !this.garrison.opens(g) ? 1 : 0;
       g.shut += Math.max(-dt * 0.5, Math.min(dt * 1.4, g.want - g.shut));
       g.at.y = g.low + 10.2 * (1 - g.shut);

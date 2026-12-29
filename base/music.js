@@ -3,9 +3,10 @@
 //   const music = new Music(sound, { songs, from, instead });
 //   music.update(dt, { place, calm });
 //
-// songs: [{ file, places: ['woods', ...], seconds }]; from: the folder they are in, with a / at the end.
+// songs: [{ file, places: ['woods', ...], seconds, strong }]; from: the folder they are in, with a / at the end.
 // instead: { desert: ['road'] }, whose songs a place has that has none of its own.
 // place: where somebody is; null where there is to be no music at all. calm: 0..1, how much of it is welcome just now.
+// turned: how far somebody has turned down what is around: music does not follow that.
 // often: 'off', 'some' (a song, then a few minutes without) or 'most' (hardly a pause). loud: 0..1, what somebody has set.
 //
 // A song is fetched shortly before it is played and forgotten afterwards. It is never unpacked whole, which would take 70 MB: it is an mp3 whose
@@ -24,8 +25,19 @@ export const IN = 7, // seconds a song takes to come
   STAY = { quick: 12, slow: 60 },
   REST = { some: [100, 260], most: [5, 14] }, // seconds between two songs
   AGAIN = 480; // what was heard less than so many seconds ago is not begun early because somebody comes to its place
-// How loud a song is with everything set to full. Songs are all made equally loud beforehand.
-export const LOUD = 0.5; // Reuben could hardly hear 0.13 of all this under the country (29 December 2026): it begins at 0.25 now
+// How loud a song is follows how loud it is around one: level with that or a little above it, wherever one is (Reuben, 29 December 2026: "really gentle,
+// so it can be playing in the background at the same level or slightly higher than ambient noise"). Slowly, so that nobody notices.
+export const ABOVE = 1.25, // times as loud as what is around, with the slider in the middle
+  MOST = 0.6, // but never more than this of a song, however loud a gale is
+  LEAST = 0.06, // nor less, however still a night
+  SONG = 0.04, // how strong a song is above LOW if it doesn't say so itself (`strong`)
+  LOW = 350, // Hz: what is below this a phone does not play, and nobody hears it as loud
+  SLOW = 12; // seconds
+// What is around, from everything that is heard and the music that is in it. was: what it was before; a bark or a blow counts for little.
+export const around = (all, own, was) =>
+  Math.min(Math.sqrt(Math.max(0, all * all - own * own)), was === null ? Infinity : 3 * was + 0.001);
+export const beside = (level, strong = SONG) =>
+  level === null ? 0.2 : Math.min(MOST, Math.max(LEAST, (ABOVE * level) / strong));
 
 // The songs for a place: its own, or else those of the places it borrows from.
 export function meant(songs, place, instead = {}) {
@@ -123,10 +135,11 @@ class Voice {
 }
 
 export class Music {
-  constructor(sound, { songs, from = '', instead = {}, quick = [] }) {
-    Object.assign(this, { sound, songs: [...songs], from, instead, quick, often: 'some', loud: 0.5 });
+  constructor(sound, { songs, from = '', instead = {}, quick = [], turned = () => 1 }) {
+    Object.assign(this, { sound, songs: [...songs], from, instead, quick, turned, often: 'some', loud: 0.5 });
     this.heard = new Map();
     this.voices = []; // the last one is what is playing; those before it are going
+    this.around = null; // how loud it is without the music
     this.t = 0;
     this.due = 0;
     this.place = undefined; // where somebody has been for long enough
@@ -155,8 +168,14 @@ export class Music {
       this.bus = c.createGain();
       this.bus.gain.value = 0;
       this.bus.connect(this.sound.out);
+      if (c.createAnalyser) this.ears = [this.sound.out, this.bus].map(n => this.#ear(n));
     }
-    this.bus.gain.setTargetAtTime(LOUD * this.loud * calm, c.currentTime, calm < 0.5 ? 0.6 : 2);
+    this.#listen(past);
+    this.bus.gain.setTargetAtTime(
+      2 * this.loud * beside(this.around, this.voices.at(-1)?.song.strong) * calm,
+      c.currentTime,
+      calm < 0.5 ? 0.6 : 2,
+    );
     this.loudly = calm < 0.1 ? this.loudly + past : 0;
     this.#where(place, past);
     for (const v of this.voices) v.tick();
@@ -180,6 +199,29 @@ export class Music {
       this.heard.set(song.file, this.t);
       this.voices.push(new Voice(c, song, data, this.bus));
     }
+  }
+  #ear(node) {
+    const c = this.sound.ctx,
+      f = c.createBiquadFilter(),
+      a = c.createAnalyser(),
+      d = new Float32Array((a.fftSize = 4096));
+    f.type = 'highpass';
+    f.frequency.value = LOW;
+    node.connect(f).connect(a);
+    return () => {
+      a.getFloatTimeDomainData(d);
+      let s = 0;
+      for (const v of d) s += v * v;
+      return Math.sqrt(s / d.length);
+    };
+  }
+  #listen(past) {
+    const all = this.sound.out.gain.value,
+      turned = this.turned();
+    if (!this.ears || all < 0.02 || turned < 0.05) return; // turned off: it stays what it was
+    const now = around(this.ears[0]() / all, this.ears[1](), this.around) / turned;
+    if (now > 1e-5)
+      this.around = this.around === null ? now : this.around + (now - this.around) * Math.min(1, past / SLOW);
   }
   #rest() {
     const [a, b] = REST[this.often] ?? REST.some;

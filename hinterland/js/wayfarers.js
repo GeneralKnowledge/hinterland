@@ -247,6 +247,13 @@ export class Wayfarers extends Part {
         fz = -Math.cos(w.yaw),
         side = p.legs ? (hash(p.id, 1, 973) > 0.5 ? 1 : -1) : 0,
         men = p.men;
+      // in the yard of an inn: where the cart stands there, and who sits at the fire (wayside.js)
+      const stay = p.inn && this.g.wayside?.stay(p, day);
+      if (stay) {
+        men.forEach((m, i) => stay.men[i] && put(p, m, stay.men[i]));
+        if (p.kind === 'cart') carts.push(cartAt(`road ${p.id}`, stay.cart, 0, this.up, { donkey: pulls(p), camp: stay.cart })); // prettier-ignore
+        continue;
+      }
       let cx = w.x + fz * side * 8,
         cz = w.z - fx * side * 8;
       if (p.lying) {
@@ -350,6 +357,7 @@ export class Wayfarers extends Part {
       });
     }
     this.#lurkers(put, day);
+    this.g.wayside?.show(add, day);
     this.g.wild?.show(add, day);
     this.g.outcasts?.show(add, day);
     this.g.salvage.figures(add, day);

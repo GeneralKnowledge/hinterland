@@ -592,9 +592,23 @@ export function manger(b, L = 1.8, k = 0, hay = 1) {
     b.block(0, 1.1, 0.14, L - 0.12, 0.42 * hay, 0.16, { ...T, tz: 1.9, tx: 0.95, dz: -0.06, seed: q(k, 6) });
   bump(b, -L / 2, L / 2, 0, 0.75, -0.18, 0.28);
 }
+// Thrown down with a fork and trodden since: thin at the rim, never the same way out twice, with stalks lying about it.
 export function straw(b, W = 2, D = 2, k = 0) {
-  for (let i = 0; i < 7; i++)
-    b.block(off(k, i, W * 0.3), -0.02, off(k, 10 + i, D * 0.3), W * (0.3 + 0.25 * q(k, 20 + i)), 0.05 + 0.03 * q(k, 30 + i), D * (0.25 + 0.25 * q(k, 40 + i)), { ...T, yaw: q(k, 50 + i) * 3, tx: 0.8, tz: 0.8, seed: q(k, 60 + i) }); // prettier-ignore
+  const n = 18,
+    row = (r, y) =>
+      Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * 2 * Math.PI,
+          c = Math.cos(a),
+          s = Math.sin(a),
+          far = r * (0.8 + 0.2 * q(k, 70 + i)) * (Math.abs(c) ** 4 + Math.abs(s) ** 4) ** -0.2;
+        return [(c * far * W) / 2, y * (r ? 0.7 + 0.6 * q(k, 90 + i) : 1), (s * far * D) / 2];
+      });
+  b.loft([row(1, -0.02), row(0.86, 0.035), row(0.45, 0.06), row(0, 0.07)], { ...T, course: 0.2, above: true, seed: q(k, 60) }); // prettier-ignore
+  for (let i = 0; i < 5 + 3 * W * D && i < 26; i++) {
+    const a = 6.3 * q(k, 110 + i),
+      r = 0.38 + 0.16 * q(k, 140 + i);
+    b.block(Math.cos(a) * W * r, 0.005, Math.sin(a) * D * r, 0.16 + 0.3 * q(k, 170 + i), 0.012, 0.014, { ...T, yaw: 9 * q(k, 200 + i), tx: 0.3, tz: 0.3, seed: q(k, 230 + i) }); // prettier-ignore
+  }
 }
 export function hayheap(b, k = 0, R = 1, H = 1.2) {
   for (let i = 0; i < 6; i++)

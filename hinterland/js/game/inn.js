@@ -27,62 +27,65 @@ export function inn(g) {
     return leaf;
   };
   // ---- at the counter
-  const counter = page('The tavern', () => {
-    const S = at.works.store.tavern,
-      { you } = T().s,
-      l = [
-        { text: `You have ${st.bag.coin} in coin.` },
-        { text: line, small },
-        {
-          act: [
-            'A beer, 1 coin',
-            counter.again(() => {
-              const no = T().serve(st.bag);
-              small = '';
-              if (no === 'dry') line = 'The last cask is empty. The next one has to be brought first.';
-              else if (no) line = '“And what were you going to pay with?”';
-              else {
-                st.ale = Math.min(6, (st.ale ?? 0) + 1);
-                st.hp = Math.min(1, st.hp + 0.03);
-                line = ['Thin, and warm, and very welcome.', 'It tastes of the cask, and of smoke.', 'The noise in the room has become friendlier.', 'You explain something to somebody. They agree, you think.', 'Everybody in here is your friend. Nearly everybody.'][Math.min(4, st.ale - 1)]; // prettier-ignore
-              }
-            }),
-          ],
-        },
-      ];
-    if (S.food > 0.05 && st.bag.coin > 1)
+  const counter = page(
+    () => at.title ?? 'The tavern',
+    () => {
+      const S = at.works.store.tavern,
+        { you } = T().s,
+        l = [{ text: `You have ${st.bag.coin} in coin.` }, { text: line, small }];
+      if (at.barred?.(st)) return l;
       l.push({
         act: [
-          'Bread and something hot, 2 coin',
+          'A beer, 1 coin',
           counter.again(() => {
-            st.bag.coin -= 2;
-            S.coin += 2;
-            S.food = Math.max(0, S.food - 0.05);
-            st.hp = Math.min(1, st.hp + 0.25);
-            line = 'Mostly beans. You feel better for it.';
+            const no = T().serve(st.bag);
+            small = '';
+            if (no === 'dry') line = 'The last cask is empty. The next one has to be brought first.';
+            else if (no) line = '“And what were you going to pay with?”';
+            else {
+              st.ale = Math.min(6, (st.ale ?? 0) + 1);
+              st.hp = Math.min(1, st.hp + 0.03);
+              line = ['Thin, and warm, and very welcome.', 'It tastes of the cask, and of smoke.', 'The noise in the room has become friendlier.', 'You explain something to somebody. They agree, you think.', 'Everybody in here is your friend. Nearly everybody.'][Math.min(4, st.ale - 1)]; // prettier-ignore
+            }
           }),
         ],
       });
-    l.push({
-      act: [
-        'Ask what people are saying',
-        counter.again(() => {
-          const N = T().s.night,
-            here = N?.who.length && Math.floor(at.city.now) === N.day ? N.who : T().s.folk.map(p => p.i),
-            i = here[Math.floor(hash((st.asked = (st.asked ?? 0) + 1), N?.day ?? 0, 981) * here.length)],
-            said = at.gossip(i, 0);
-          line = said
-            ? `${T().name(i)}: “${said}”`
-            : `${T().name(i)} looks into the mug. “Nothing I would swear to.”`;
-          small = '';
-        }),
-      ],
-      quiet: true,
-    });
-    for (const i in you.owed) l.push({ text: `${T().name(+i)} owes you ${you.owed[i]}.` });
-    for (const i in you.owes) l.push({ text: `You owe ${T().name(+i)} ${you.owes[i]}.` });
-    return l;
-  });
+      if (S.food > 0.05 && st.bag.coin > 1)
+        l.push({
+          act: [
+            'Bread and something hot, 2 coin',
+            counter.again(() => {
+              st.bag.coin -= 2;
+              S.coin += 2;
+              S.food = Math.max(0, S.food - 0.05);
+              st.hp = Math.min(1, st.hp + 0.25);
+              line = 'Mostly beans. You feel better for it.';
+            }),
+          ],
+        });
+      l.push({
+        act: [
+          'Ask what people are saying',
+          counter.again(() => {
+            const N = T().s.night,
+              here = N?.who.length && Math.floor(at.city.now) === N.day ? N.who : T().s.folk.map(p => p.i),
+              i = here[Math.floor(hash((st.asked = (st.asked ?? 0) + 1), N?.day ?? 0, 981) * here.length)],
+              said = at.gossip(i, 0);
+            line = said
+              ? `${T().name(i)}: “${said}”`
+              : `${T().name(i)} looks into the mug. “Nothing I would swear to.”`;
+            small = '';
+          }),
+        ],
+        quiet: true,
+      });
+      // a house beside the road has more to offer than beer (js/wayside.js)
+      if (at.offers) l.push(...at.offers(st, (f = () => {}) => counter.again(() => ([line, small = ''] = [f()].flat())))); // prettier-ignore
+      for (const i in you.owed) l.push({ text: `${T().name(+i)} owes you ${you.owed[i]}.` });
+      for (const i in you.owes) l.push({ text: `You owe ${T().name(+i)} ${you.owes[i]}.` });
+      return l;
+    },
+  );
   // ---- at the dice
   const table = page('Three dice, the highest takes it', () => {
     const { s } = T(),
@@ -170,7 +173,7 @@ export function inn(g) {
   return {
     counter(places) {
       at = places;
-      line = '“What will it be?”';
+      line = at.greets?.(st) ?? '“What will it be?”';
       small = '';
       if (Object.keys(T().s.you.owes).length) small = 'Somebody at the dice looks up when you come in.';
       shell.aside(counter);

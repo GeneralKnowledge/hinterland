@@ -24,6 +24,7 @@ import { builtNear } from 'desert/js/world.js';
 import { waysNear } from 'ashlar/js/land.js';
 import { sample, out, water, linkWays, home } from './map.js';
 import { tidy } from './steading.js';
+import { swept } from './crossings.js';
 import { ground as cover } from './shade.js';
 import { forest, growing, floorOf } from './grows.js';
 import { loneNear, hallowed } from './lone.js';
@@ -33,6 +34,10 @@ import { POWERS } from './powers.js';
 import { Craft } from './craft.js';
 import { Traps } from './traps.js';
 import { Salvage } from './salvage.js';
+import { Crows } from './crows.js';
+import { Herons } from './herons.js';
+import { Vultures } from './vultures.js';
+import { Waterfowl } from './waterfowl.js';
 import { Finds } from './finds.js';
 import { Errands } from './errands.js';
 import { Life } from './life.js';
@@ -44,6 +49,7 @@ import { fresh } from './game/state.js';
 import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
 import { Smalls } from './wilds.js';
+import { Foragers } from './rovers.js';
 import { Keeping } from './keeping.js';
 import { indoors } from './indoors.js';
 import { Snow } from './snow.js';
@@ -56,6 +62,7 @@ import { Following } from './following.js';
 import { Churchyard } from './churchyard.js';
 import { FeastDay } from './feastday.js';
 import { Fields } from './fields.js';
+import { Wayside } from './wayside.js';
 import { walking } from './game/walking.js';
 import { taking } from './game/taking.js';
 import { beaten } from './game/beaten.js';
@@ -77,6 +84,10 @@ import { Outcasts } from './outcasts.js';
 import { saving } from './game/saving.js';
 
 // ------------------------------------------------------------------ the traveller, the ground and the sky
+// The places of the short automatic test: one of each kind there is, and the heaviest.
+const MAIN =
+  /^(The lake, where|Through the trav|Running from the forest|The lads|A fisherman|A marsh|A worked wood|An oasis|The mountains, from the forest|Running into the storm|Meridian, (the market|the street|inside the tavern)|Hartholm, (before the gate|the market|before the ruler|the smithy|inside the cath)|A farm that|Somebody who has lost a key|People of the wild: one of them has not|Homesteads by|A garden behind|A landlord|Hartholm at night|The high fall|A cave where|Oxlow|Underbough|Deep in the forest|Birchholt|Ashcote|Roughstead|A lake in the forest|Above Hartholm|The healer|Where people have just|Zestor)/;
+
 const st = fresh();
 const stage = new Stage(document.getElementById('view'), {
     sample,
@@ -105,6 +116,7 @@ const sound = new Sound(),
     bare: (x, z) =>
       CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 268) ||
       tidy(x, z) ||
+      swept(x, z, 3) ||
       loneNear(x, z, 10).length > 0 ||
       hallowed(x, z),
   }),
@@ -175,7 +187,10 @@ const g = {
 
 // ------------------------------------------------------------------ the parts, in the order they need each other
 join(g, country(g));
+join(g, { rovers: new Foragers(g) }); // foxes and wild boar
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
+join(g, { herons: new Herons(g) }); // one to a stretch of shore, where the fish are
+join(g, { fowl: new Waterfowl(g) }); // ducks and swans on still water
 join(g, { under: floorOf(g, g.woods.things) }); // what lies on the forest floor
 join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
@@ -186,6 +201,7 @@ join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
 join(g, { churchyard: new Churchyard(g) }); // where Birchholt and Ashcote bury their dead
 join(g, { feastday: new FeastDay(g) }); // the tables on the green, four days a year
 join(g, { fields: new Fields(g) }); // where people have fought
+join(g, { wayside: new Wayside(g) }); // the inns beside the road, far from any town
 g.standing.mood = (a, b) => {
   const { trade } = g.roads,
     S = trade?.s.sides;
@@ -194,6 +210,8 @@ g.standing.mood = (a, b) => {
 join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by the road
 join(g, { craft: new Craft(g) });
 join(g, { finds: new Finds(g) }); // deer trails, what the wolves left, cold fires
+join(g, { crows: new Crows(g) }); // crows and magpies, and what they gather round
+join(g, { vultures: new Vultures(g) }); // over the dry lands, and down to what has died there
 join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
 join(g, { quarry: new Quarry(g) }); // deer that are run down on foot, and their tracks
 join(g, { drives: new Drives(g) }); // nets, and hunters who drive deer together
@@ -212,7 +230,10 @@ join(g, going(g));
 join(g, { places: stops(g) });
 join(g, menu(g));
 join(g, having(g));
-join(g, { inn: inn(g), stables: { pens: () => g.cities.flatMap(c => c.places.pens()) } }); // the stalls are filled by whoever keeps the animals
+join(g, {
+  inn: inn(g),
+  stables: { pens: () => [...g.cities.flatMap(c => c.places.pens()), ...g.wayside.pens()] },
+}); // the stalls are filled by whoever keeps the animals
 join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the cities
 join(g, pages(g));
 join(g, { life: new Life(g) });
@@ -251,6 +272,7 @@ const { shell, inside, quality, keep } = g,
       clouds: +quality.now('clouds').toFixed(2),
     }),
     stops: () => tour(g),
+    main: s => MAIN.test(s.name),
     wrong: () =>
       !Number.isFinite(st.x + st.y + st.z + st.yaw + st.pitch)
         ? 'where the traveller is has stopped being a number'

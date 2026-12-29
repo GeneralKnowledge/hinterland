@@ -57,7 +57,10 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `people.js`, `crowd.js` | Its people as someone walking past sees them, up to 80 at once in one draw call. `people.led = { has(world, p), show(add) }` takes over those who are not at home because they go with somebody |
 | `realms.js` | Living worlds side by side without end: opened as someone comes near, kept as they were when they leave, saved with the game |
 | `lanes.js` | Ways between places that find the easy ground, and the level ground places stand on |
-| `drinkers.js` | A herd in dry country that walks to water early and late, in single file, one on guard; leaps away from whoever comes near. `hinterland/js/watering.js` is the example |
+| `drinkers.js` | A herd in dry country that walks to water early and late, in single file, one on guard; leaps away from whoever comes near. Given `trees` it eats from them and lies under them, given a `kite` it can be driven into an old stone trap, and with `hunt` it can be killed. `hinterland/js/watering.js` is the example |
+| `rovers.js` | Foxes and wild boar, between the wood and the farms at night: a fox mouses, scavenges and tries for the hens unless a dog sees it, with cubs before the earth in spring; boar root in a field in the dark and lie in a heap by day, and a sow with young warns, then charges. Everything they go to is a function the game hands in, and with `hunt` they can be killed. `hinterland/js/rovers.js` is the example |
+| `waders.js` | Herons: one bird by itself in the shallows, quite still, that wades, leans, stabs and swallows, goes up with a croak and sleeps in a tree. `land.shore(x, z)` says where one can stand. In the air it is a bird of `birds.js` (look `heron`, `afoot`), on foot a body. `hinterland/js/herons.js` is the example; the look `vulture` is used by `hinterland/js/vultures.js` |
+| `fowl.js` | Ducks and swans on still water, given only `land.pools(x, z, r)`: ducks dabble, upend, sleep, fly up and come down again further off, ducklings follow in a row in summer; a pair of swans with grey young threatens whoever comes close. `hinterland/js/waterfowl.js` is the example |
 | `foliage.js` | The year as growing things show it: leaves that turn and fall, pale reeds, fresh green, and how high still water stands. `foliage(u, uYear.value)` once a day; left alone it is always summer |
 | `snow.js` | When it snows, how far down and how long it lies, from the date and the seed alone: `snows(date, seed)`, `lying(s, x, z, y)`; `uSnow` puts it on ground, plants and roofs. Left alone there is none |
 | `overwater.js` | Midges in columns over water, and dragonflies that hang and dart |
@@ -76,6 +79,8 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `homely.js`, `household.js` | What makes a home: beds, cloths, herbs, fruit of the season, toys, tools of a trade. `arrange(room, who)` puts it where it belongs, from trade, means, heads, faith and years; `furnish` builds it. |
 | `within.js` | Closed houses one can go into: the door opens, the wall has a hole there and the room behind it is built, one house at a time. The others cost nothing. Off unless a game makes a `Within`. |
 | `workshops.js`, `tavern.js` | No drawing in them. What brewhouse, tavern, smithy and stable have in store, use, run out of and send for; and a tavern's evenings: regulars, beer, dice for coin, debts, gossip, quarrels with a reason. Off until a game's net says `works: true` |
+| `inns.js` | No drawing. Inns beside the road, one for each of `set.crossings`: what each has in store, earns from whoever comes by, pays and runs out of; when one opens where trade crosses (more than .6 passers-by a day) and when it shuts (a month without money). `trade.inns.list`, `.near(x, z, far)`; `inn.free(kind)`, `inn.bed(kind, purse)`. |
+| `innyard.js` | The inn's yard: `rooms` (the good room, the long room, hers), `barn` (straw to sleep on, brewing), the yard with well, rails and grindstone, and `spots` for people and carts. `hand: -1` builds it the other way round. |
 | `under.js`, `cavern.js` | A space underground told as passages and halls over and under each other: where there is floor and roof, who fits, which way leads where. And how it looks: rock, dripstone, a stream, daylight as far as it comes in. `rooms.space(at, under, build)` lets people in by any number of doors; the walker stoops and crawls, the camera stays inside. `hinterland/js/caves/` is the example |
 | `alehouse.js` | Brewing before somebody's own door: tun and pot, then a cloth over it, then casks, benches and a pole with a bush. `aleplace(house, k)` says where everything is and where people stand, `brewday(b, house, k, stage)` draws it; no two brewings are set up alike |
 | `thatching.js` | Mending a thatched roof: what the thatcher does (`thatch`, `pin`), ladders, bundles of straw, what was pulled off. New straw itself: `roofOf(house).lay()` in `homes.js`, which knows how far the roof has sagged |
@@ -120,7 +125,9 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `small.js` | Small life near the walker: rabbits that stay by their holes and drum a warning, frogs that jump in, lizards and dragonflies in the sun, flies, shoals of small fish that part round whoever wades in, a pike alone, and crocodiles in warm marshes, which take only whoever stands at the edge. For snares: `warrens()`, `caught()`, `snared()`. The game says where the places are (`places`). Off until a game makes a `Small` |
 | `bees.js` | Honey bees: on flowers near the walker, in and out of straw hives and hollow trunks, and after whoever breaks a nest open. Smoke, water, cold and forty metres help; a bee that stings is dead. Also how many jars a nest holds by the season. Off until a game makes a `Bees` |
 | `people.js`, `world.custom` | A game can give villagers something of its own to do for part of a day: `world.custom = (p, day) => null or { at, look, act, carry, turns, seat, says }`, as `'there'` in `#spot` explains. Nothing unless a game sets it |
-| `rounds.js` | What a villager does with a stretch of the day: a few steps on and the next plant, wood carried to a heap, sheaves to the store, and never home with empty hands. In use where people have uses (`stage.moves`) |
+| `rounds.js` | What a villager does with a stretch of the day: a few steps on and the next plant, wood carried to a heap, sheaves to the store, and never home with empty hands. In use where people have uses (`stage.moves`). `track()` is a way through some places, for whoever goes along it |
+| `games.js` | How children play: tag, hoops, hobby horses at a tilt, a ring, knucklebones, blind man, hide and seek. Everybody in a game goes by one clock: `GAMES.tag.play(o, seconds)` says where each of them is. Give it to people as `live` in a 'there' record (`people.js`) |
+| `playthings.js` | What children have in their hands: hoop, hobby horse, a clapper against crows, a switch for geese and oxen. Entries for `held.js` and `uses.js` |
 | `farmtools.js` | Tools and loads of the land for `held.js` and `uses.js`: sickle, flail, fan, fork, seedlip, yoke, sheaf, bundle of sticks, plough with its pole for two oxen, and what is done with them |
 | `mealtools.js` | What people eat with and milk into, and how: bowl and spoon, a crust, a basket of dinner, pail and stool, the stick for the pot; `spread(b, k)` is a pot with bread and a jug on the ground |
 | `athome.js` | People behind an open door: `new AtHome().update(now, dt, l)` puts each where the room of `household.js` has a place for what they are doing (`cook`, `table`, `hearth`, `sleep`) |
@@ -149,7 +156,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `worn.js` | Stairs hollowed on one side, chipped doorways, walls taken apart for their stone |
 | `ways.js` | Packed ground and wheel ruts drawn in the sand |
 | `plants.js`, `trees.js`, `climbers.js`, `glsl-green.js` | Undergrowth, trees, ivy and roots, and how living ground is drawn |
-| `water.js`, `air.js`, `birds.js` | Rivers and falls; shafts of sun, pollen, rain, and thunderstorms where a game asks (`storms: true` for `Skies`, and a `Thunder`); flocks in which each bird minds its seven nearest, and `birds.stream()`, hundreds that pour out of one hole together, as bats do at dusk |
+| `water.js`, `air.js`, `birds.js` | Rivers and falls; shafts of sun, pollen, rain, and thunderstorms where a game asks (`storms: true` for `Skies`, and a `Thunder`); flocks in which each bird minds its seven nearest, and which can be sent elsewhere (`go`), to feed on the ground (`spots`, `pecks`), and `birds.stream()`, hundreds that pour out of one hole together, as bats do at dusk |
 | `understorey.js` | What a wood drops and what lives on it, worked out from its trees and dead wood: boughs, bark and moss on fallen trunks, mushrooms in their season, ant hills with ants, a few butterflies. `near(x, z, r, shape)` says what there is. Needs `litter: true` in `greenery()` and the ground's shader through `littered()`; `weald/js/main.js` is the example |
 | `quality.js` | Gives up plants, shadows and clouds bit by bit when a phone falls behind, and has them back within half a minute |
 | `prints.js`, `scatter.js` | Footprints; stones and tufts around the walker |
@@ -162,6 +169,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `effects.js` | Short game sounds made on the spot: jump, coin, hit, won, lost |
 | `bench.js` | The speed test: a game lists scenes, the test plays and times them |
 | `net/` | Many players on one server: the page kept in step, others drawn smoothly, who is near, voices nearby. See below |
+| `settings.js` | The page of settings and the sound switch: `settings: { sound, rows, begin }` in `new Shell()` |
 | `tour.js` | The automatic test: one button plays through every place and effect, times it, looks for faults and sends what it found |
 | `random.js` | Seeded noise and chance. A simulation that is saved uses `draw(s, 'weather')`: each kind of thing has a stream of its own, so that a change to one leaves the others alone |
 
@@ -176,8 +184,9 @@ One press on the title or in the pause menu, and nobody has to hold the phone. A
 frame, page errors, black or flickering pictures, and being stuck. The first stop is played again last, to see heat.
 
 A published game sends its results if its page declares `{"db":{"rules":[{"path":"runs","read":"admin","write":"admin"}]},"assets":{},"ui":{"claims":"all"}}`.
+The button offers the main places (`main(stop)`, else every fifth), every place, and to go on after the place where the page went away.
 They are in the document `runs/<time it began>`: `device`, `rows` (one a stop), `faults`, `done`, `doing` (where it was, if the page closed half
-way) and `sheet`, the id of an uploaded picture of every stop. Anywhere else there is a button that copies them.
+way), `hidden` (when the page was not in front), `again` (where the page went away, and whether it was in front) and `sheet`, the id of an uploaded picture of every stop. Anywhere else there is a button that copies them.
 `node base/tools/tour.mjs game [from to]` plays it here, with a stand-in for where results go.
 
 Tools (most need Playwright): `tools/check.mjs` and `tools/release.mjs` as above; `tools/shot.mjs` takes stills of any game;

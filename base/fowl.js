@@ -31,7 +31,7 @@ const HOW = {
   },
   SEEN = 170,
   RIDES = 0.5, // no bigger than this on her back
-  BACK = 0.4; // how high that is above her keel
+  BACK = 0.33; // how high that is above her keel
 
 export class Fowl {
   // land: { h(x, z), level(x, z): how high the water stands, dark(): 0..1, year(): 0..1 since the first day of spring,
@@ -336,13 +336,13 @@ export class Fowl {
     if (b.size > RIDES || i > 2) return false;
     b.ride = (b.ride ?? (Math.random() < 0.5 ? R(5, 60) : -R(5, 70))) - dt;
     if (busk || night) b.ride = max(b.ride, 6);
-    if (b.ride < -b.wait_) b.ride = R(40, 150);
-    b.wait_ ??= R(30, 110);
+    if (b.ride < -b.wait_) b.ride = R(30, 90);
+    b.wait_ ??= R(70, 220);
     const want = b.ride > 0 && abs(on.tip) < 0.08,
       c = cos(on.yaw),
       s = sin(on.yaw),
       // where it sits: one behind the other, a little to the left and to the right
-      [ax, az] = [(i - 1) * 0.085, 0.02 + 0.13 * i],
+      [ax, az] = [(i - 1) * 0.08, -0.1 + 0.12 * i],
       x = on.x + ax * c + az * s,
       z = on.z - ax * s + az * c,
       up = (b.up ??= 0);
@@ -364,7 +364,7 @@ export class Fowl {
     b.v = on.v;
     const pose = this.#idle(b, 0, night);
     this.#pose(b, dt, { low: night ? pose.low : 0, look: 0.5 * sin(this.t * 0.4 + b.seed * 9), tip: 0 });
-    b.y = this.land.level(b.x, b.z) - HOW.swan.draft * b.size * (1 - u) + u * (on.y - this.land.level(on.x, on.z) + BACK * on.size);
+    b.y = this.land.level(b.x, b.z) - HOW.swan.draft * b.size * (1 - u) + u * (on.y - this.land.level(on.x, on.z) + (BACK - 0.03 * i) * on.size);
     return true;
   }
 }

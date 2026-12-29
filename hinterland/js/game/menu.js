@@ -227,7 +227,7 @@ export function menu(g) {
       {
         id: 'push',
         label: 'Push',
-        icon: 'push',
+        icon: 'hands',
         key: 'KeyC',
         round: true,
         pad: [5],

@@ -143,7 +143,8 @@ test('a cart that is still in the way is thrown out of it, and its owner sets it
       if (was) assert.ok(hypot(rig.x - was[0], rig.z - was[1]) < 0.25, `the cart jumps at ${t}`);
       was = [rig.x, rig.z];
       assert.ok(abs(rig.z) < 6.5, 'in a wall');
-      if (h && col && col.head - 81 > rig.x + 4 && col.tail - 80 < rig.x && abs(rig.z) < col.wide) free = false;
+      if (h && col && col.head - 81 > rig.x + 4 && col.tail - 80 < rig.x && abs(rig.z) < col.wide)
+        free = false;
       back = !!o.rig;
     }
     if (!h) continue;

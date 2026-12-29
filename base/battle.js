@@ -897,6 +897,7 @@ export class Battle {
     if (hit.part === 'leg') q.leg = Math.min(1.2, q.leg + n * 0.9 + (arrow ? 0.45 : 0.1 * bite));
     if (hit.part === 'arm') q.arm += n;
     hit.edge = !blunt && !arrow && bite > 0.6;
+    Object.assign(hit, { weight, arrow });
     if (off) {
       hit.off = off;
       this.fell(
@@ -952,6 +953,7 @@ export class Battle {
     this.loses(q, true);
     this.fallen[q.side]++;
     this.shock(q, q.chief ? 20 : 6, q.chief ? 0.2 : 0.034);
+    this.onDown?.(q, hit, by); // how they go down, if anybody sees it: ends.js
     if (left <= 0) this.#dies(q);
     this.onFell?.(q, by);
   }
@@ -972,6 +974,7 @@ export class Battle {
       q.look = 0.8;
       q.asks = q.lies === 'back' && q.t > 4 && this.men.some(m => m.mode === 'fight' && m !== q.led && D(m, q) < 4.5); // prettier-ignore
     }
+    if (q.ends) return void (q.crawl = 0); // they are still falling
     if (q.rolls) {
       // over onto the other side of them: halfway through they face the other way
       const R = q.rolls;

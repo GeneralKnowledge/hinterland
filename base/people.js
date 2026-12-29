@@ -400,7 +400,8 @@ export class People {
               ? GEAR.mace
               : GEAR.sword
             : GEAR.spear;
-      if (this.brawls && gear !== GEAR.spear && hash(p.id, 9, 897) < 0.25 + steel * 0.6) wear += WEAR.shield;
+      if (this.brawls && gear !== GEAR.spear && gear !== GEAR.bow && hash(p.id, 9, 897) < 0.25 + steel * 0.6)
+        wear += WEAR.shield;
       if (hash(p.id, 6, 897) < steel) wear += WEAR.helmet;
       if (hash(p.id, 7, 897) < steel - 0.2) wear += WEAR.plates;
     }
@@ -728,6 +729,7 @@ export class People {
       this.lying.push({ how: this.look(world, p, { armed: p.job === 'guard' }), x, z, yaw, day: day + 0.0 });
     if (this.lying.length > 16) this.lying.shift();
   }
+  // onRoused(o, f): somebody begins to fight or to run, o as in list and f their entry in fray.
   // Everyone near who is on the side of whoever was struck: some come at the one who did it, the others run.
   alarm(world, folk, x, z, r = 32, who = null) {
     if (world.calm?.(x, z)) return; // nobody minds, here
@@ -763,6 +765,7 @@ export class People {
       end,
       spares,
     });
+    this.onRoused?.(o, this.fray.get(k)); // a game may know more about how that one fights
   }
   // Whoever a blow could be meant for within r: [{ of, id, x, y, z, high: the middle of them above y, yaw, foe: means harm, low: has given up }]. Children are not among them.
   marks(st, r) {
@@ -935,6 +938,12 @@ export class People {
       if (hit && hit.k < (best?.hit.k ?? 9)) best = { of: this, who: o, hit };
     }
     return best;
+  }
+  // An arrow that was not meant for them, from one of their own: it hurts, and nobody is blamed.
+  grazed(who, hit, hurt) {
+    const n = hurt * through(hit.part, Math.max(0, who.wear ?? 0), false);
+    if (hit.part !== 'shield' && hit.part !== 'blade') who.p.health = Math.max(0.3, who.p.health - n);
+    this.brawls.feel(who, hit, { weight: 0.6, n, arrow: true });
   }
   // Somebody throws themselves at mark, going that way. Whether they went down.
   tackled(mark, dx, dz) {

@@ -36,9 +36,24 @@ const slab = (b, x0, x1, y0, y1, z0, z1, w0, w1, o) =>
   b.hex([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, w0], [x1, y1, w0], [x1, y1, w1], [x0, y1, w1]], o); // prettier-ignore
 const slabOnly = (b, x0, x1, y0, y1, z0, z1) =>
   b.solidOnly([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], OLD); // prettier-ignore
+const TOOTH = 2.15; // from one tooth of the battlements to the next, about
+// How many points along a way somebody beside it is, or null if it is not beside them.
+const along = (w, [x, z]) => {
+  let best = null,
+    d = 3;
+  for (let i = 0; i < w.length - 1; i++) {
+    const [ax, az] = w[i],
+      dx = w[i + 1][0] - ax,
+      dz = w[i + 1][1] - az,
+      k = min(1, max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))),
+      e = hypot(x - ax - dx * k, z - az - dz * k);
+    if (e < d) ((d = e), (best = i + k));
+  }
+  return best;
+};
 // Battlements from x0 to x1 along z0..z1, standing on y. Some have fallen, and some of those were put back with whatever lay about.
 function teeth(b, h, x0, x1, y, z0, z1, { style, worn, tall = 0.95, low = 0.95 }) {
-  const n = max(1, round((x1 - x0) / 2.15)),
+  const n = max(1, round((x1 - x0) / TOOTH)),
     s = (x1 - x0) / n,
     st = STUFF[style];
   slab(b, x0, x1, y - 0.05, y + low, z0, z1, z0 + 0.03, z1 - 0.05, {
@@ -531,6 +546,12 @@ function tower(b, f, w, t, k, flag) {
   }
 }
 
+// How high the roof of one of the two towers of a gatehouse is where one stands on it, above the foot of the gatehouse. s: -1 or 1, on which side.
+const DECK = 0.4,
+  roofOf = (w, g, s, old) => {
+    const h = q => hash(g.i + w.seed, q, 2251);
+    return (old ? 15 : 23) + 3 * h(1) + 1.4 * (h(4 + s) - 0.5);
+  };
 // ------------------------------------------------------------------ a gatehouse: two towers and a vault between them. What is let down in it is city.js's.
 // highs: how high the wall is that ends at it, for x < 0 and x > 0. old: nobody watches here any more, and a street goes through.
 function gate(b, f, w, g, { flag, ringed, highs, old }) {
@@ -544,7 +565,7 @@ function gate(b, f, w, g, { flag, ringed, highs, old }) {
   for (const s of [-1, 1]) {
     const x = s * 11.2,
       high = highs[s < 0 ? 0 : 1],
-      top = H + (road ? 1.4 * (h(4 + s) - 0.5) : 0),
+      top = roofOf(w, g, s, old),
       q = i => h(i * 2 + s + 40);
     b.block(x, D, 0.6, 12.6, 2 - D, 14.2, { ...st, tx: 0.91, tz: 0.92, seed: q(1) });
     b.block(x, 2, 0.6, 11.4, high - 2.2, 12.9, { ...st, tx: 0.965, tz: 0.965, seed: q(1) });
@@ -760,6 +781,8 @@ export class Rampart {
     if (!now && this.w && abs(this.line.off(st.x - at.x, st.z - at.z)) < 70) return;
     Object.assign(this, n);
     this.ways = rounds(n.w);
+    this.roofs = this.#roofs();
+    this.#gaps();
     this.stairs = this.#stairs();
     for (const c of this.cells) c.dirty = true;
   }
@@ -972,8 +995,56 @@ export class Rampart {
       t => hypot(t.d.x - x, t.d.z - z) < r + t.R,
     );
   }
+  // The front edge of the roofs of the gatehouses, each like one of `ways`, where somebody can stand and look down on whoever is before the gate.
+  #roofs() {
+    const out = [];
+    for (const g of this.line.gates)
+      for (const s of [-1, 1]) {
+        const at = (u, v) => [g.x + g.nx * v + g.nz * u, g.z + g.nz * v - g.nx * u],
+          w = [-4.4, 0, 4.4].map(u => at(s * 11.2 + u, 4.15));
+        // the way they are counted: out is to the same side as on the wall
+        if ((w[2][1] - w[0][1]) * g.nx - (w[2][0] - w[0][0]) * g.nz < 0) w.reverse();
+        out.push(Object.assign(w, { roof: g.y + roofOf(this.w, g, s) + DECK, g, s }));
+      }
+    return out;
+  }
+  // Where somebody stands in a gap between two teeth of the battlements, for each of `ways` and `roofs`: w.gaps = [{ u, at: [x, z] }], u: how many points
+  // along it. The teeth are spread as in teeth().
+  #gaps() {
+    const spread = (a, b) => {
+      const n = max(1, round((b - a) / TOOTH));
+      return Array.from({ length: n - 1 }, (_, i) => a + ((b - a) * (i + 1)) / n);
+    };
+    for (const w of this.roofs) {
+      const { g, s } = w;
+      w.gaps = spread(-6.1, 6.1)
+        .filter(u => abs(u) < 4.5)
+        .map(u => [g.x + g.nx * 6.45 + g.nz * (s * 11.2 + u), g.z + g.nz * 6.45 - g.nx * (s * 11.2 + u)])
+        .map(at => ({ at, u: along(w, at) }));
+    }
+    for (const w of this.ways) w.gaps = [];
+    for (const p of this.w.parts) {
+      const L = p.u1 - p.u0,
+        out = HALF - 0.42 - 0.52 - 0.3, // the front of the wall up there, the thickness of the teeth, and a chest
+        l = p.breach ? [[0, p.breach.at - p.breach.w / 2 - 0.4], [p.breach.at + p.breach.w / 2 + 0.4, L]] : [[0, L]]; // prettier-ignore
+      for (const [a, b] of l)
+        if (b - a > 1.2)
+          for (const u of spread(a, b)) {
+            if (u < 4.2 || u > L - 4.2) continue; // there is a tower
+            const at = this.line.at(p.side, p.u0 + u, out),
+              w = this.ways.find(w => (w.k = along(w, at)) !== null);
+            if (w) w.gaps.push({ at, u: w.k });
+          }
+    }
+  }
   // The height of the walk on top above the level of the city, or null beside it. x, z from the middle.
   walk(x, z) {
+    for (const { roof, g, s } of this.roofs ?? []) {
+      const dx = x - g.x,
+        dz = z - g.z,
+        v = dx * g.nx + dz * g.nz;
+      if (v > -5.2 && v < 6.75 && abs(dx * g.nz - dz * g.nx - s * 11.2) < 5.5) return roof;
+    }
     return this.w ? walk(this.w, x, z) : null;
   }
   // Whether that place is in the city: behind the outer face of its wall.

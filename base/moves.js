@@ -9,6 +9,7 @@ import { stepping } from './stride.js';
 import { fours, strideOf } from './fours.js';
 import { Player, highstep } from './acting.js';
 import { ACTS } from './acts.js';
+import { MEDLEYS } from './medleys.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {
@@ -328,6 +329,19 @@ export class Moves {
       at[j + 2],
     );
   }
+  // An arm that ends at the elbow. side: 0 left, 1 right. What is below shrinks to a point there: a turn that is none does that in the shader. After write().
+  cut(out, o, side) {
+    const j = (PART.foreL + side) * 3,
+      { at } = this;
+    for (const i of [PART.foreL + side, PART.handL + side]) {
+      const q = o + i * 8;
+      out.fill(0, q, q + 7);
+      out[q] = Math.SQRT1_2;
+      out[q + 4] = at[j] - JOINT[i][0];
+      out[q + 5] = at[j + 1];
+      out[q + 6] = at[j + 2];
+    }
+  }
   #put(out, q, x, y, z, w, r, X, Y, Z) {
     const tx = 2 * (y * r[2] - z * r[1]),
       ty = 2 * (z * r[0] - x * r[2]),
@@ -396,6 +410,7 @@ export function poses(d, rows) {
 // ---- what somebody does with themselves
 const of = (id, k, list) => list[Math.floor(hash(id, k, 931) * list.length) % list.length],
   SPEAR = 1,
+  BOW = 7,
   SWORD = 4,
   MACE = 5,
   TOOL = 0,
@@ -480,11 +495,13 @@ export function habit(p, v, t, uses) {
     return [
       g === SPEAR
         ? 'polearm-idle'
-        : g === SWORD || g === MACE
-          ? 'idle-sword'
-          : g === TOOL
-            ? 'one-hand-weapon-idle'
-            : 'fighting-idle',
+        : g === BOW
+          ? 'idle-a'
+          : g === SWORD || g === MACE
+            ? 'idle-sword'
+            : g === TOOL
+              ? 'one-hand-weapon-idle'
+              : 'fighting-idle',
       1,
       1,
       0,
@@ -870,6 +887,7 @@ export class Mover {
   // they have felt; caught { back }, their own blow has met something, and with back it was turned aside; ward { shield, both, side, high }, what they hold up;
   // kneel, lame. See brawl.js. braced { high, far, give, at }, hurt { face, asks, at }, crawls { legs, limp, at }, curls { head, limp }, sits {}: the poses
   // above; whoever asks also moves them. plays { name, t, ... }: a movement of acts.js; an Actor (acting.js) makes it.
+  // mixes { kind, sore, ... }: their own way through key poses, medley.js. cut: 1 their right arm ends at the elbow, -1 the left.
   // highstep: 0 to 1, they lift their feet over something.
   show(moves, p, v, dt, time, out, o) {
     const [name, rate, far, level, use] = habit(p, v, time, moves.uses);
@@ -1002,7 +1020,8 @@ export class Mover {
     this.high1 = ease(this.high1 ?? 0, p.highstep ?? 0, 14, 6);
     if (this.high1 > 0.02) highstep(a, this.high1);
     // a movement made of key poses: acts.js
-    if (this.player || p.plays || p.act in ACTS) (this.player ??= new Player()).bend(moves, a, p, dt, time);
+    if (this.player || p.plays || p.mixes || p.act in ACTS || p.act in MEDLEYS)
+      (this.player ??= new Player()).bend(moves, a, p, dt, time, v);
     this.jolts?.bend(moves, a, dt);
     if (this.roar > 0.02 && !p.down) {
       const r = this.roar;
@@ -1048,6 +1067,7 @@ export class Mover {
     }
     if (this.player?.shaft && p.gear === SPEAR) moves.lay(out, o, this.player.shaft);
     this.props = this.gait?.props(moves, a, PART);
+    if (p.cut) moves.cut(out, o, p.cut > 0 ? 1 : 0);
     return moves.at;
   }
 }

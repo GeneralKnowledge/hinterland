@@ -443,7 +443,7 @@ export class StreetLife {
       e.load = e.o.load;
       e.tray = street.s.trays[m.id];
       e.more = e.o.more;
-      e.tall = city.tall(m);
+      e.tall = this.city.tall(m);
     });
     l.length = this.members.length;
     this.aside(l);

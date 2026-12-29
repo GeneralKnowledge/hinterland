@@ -1,7 +1,7 @@
 // People of every height side by side, for looking at after a change to base/stature.js or to how bodies are drawn:
-//   node hinterland/tools/film.mjs heights look=2 only=line,door,seats,work
+//   node hinterland/tools/film.mjs heights look=2 only=line,door,seats,work,street
 import * as THREE from 'base/vendor/three.module.min.js';
-import { move } from '../js/director.js';
+import { at, move } from '../js/director.js';
 import { sample } from '../js/map.js';
 import { Crowd } from 'base/crowd.js';
 import { Mason } from 'base/blocks.js';
@@ -86,6 +86,19 @@ const LINE = [
   GIANT = 1.17,
   SMALL = 0.82;
 export const shots = [
+  {
+    // as it is, with nobody put there
+    name: 'street',
+    seconds: 5,
+    T: 0.42,
+    day: 5,
+    from: at('cities', 'Hartholm, the market'),
+    ease: 'even',
+    hand: 0.4,
+    stop: 8,
+    cast: { one: (g, d) => d.near() },
+    cam: move.orbit({ on: 'one', part: 'chest', size: 3.2, side: 0, by: 40, rise: 4, fov: 36 }),
+  },
   shot('line', () => LINE.map((p, i) => ({ ...p, x: (i - 4.5) * 0.72, z: 0 })), () => [], move.orbit({ on: 'all', part: 'chest', size: 3.4, side: 180, by: 10, rise: 2, fov: 40 })), // prettier-ignore
   shot(
     'door',
@@ -97,6 +110,7 @@ export const shots = [
       }),
     w => [[w.door, 0, 0]],
     move.orbit({ on: 'all', part: 'chest', size: 3, side: 70, by: 10, rise: 3, fov: 32 }),
+    3.8,
   ),
   shot('seats', () => [GIANT, 1, SMALL].map((tall, i) => one(50 + i, tall, { x: (i - 1) * 0.95, z: 0, act: 'sitting-idle', seat: 'stool' })), w => w.stools.map((s, i) => [s, (i - 1) * 0.95, 0]), move.orbit({ on: 'all', part: 'hands', size: 2.4, side: 145, by: 10, rise: 6, fov: 30 })), // prettier-ignore
   shot(

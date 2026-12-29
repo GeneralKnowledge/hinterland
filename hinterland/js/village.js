@@ -2,6 +2,7 @@
 // a temper, wants of their own, and what they know and think of the others (lives/). They live by g.date(), wherever the traveller is: whatever days
 // have gone by are lived when somebody next looks. While the forest there is awake, base/world.js gives them bodies: it is told who lives in the
 // two places and what they are at (tended, abouts), and it says who was struck or killed. Nothing else of theirs is kept in two places.
+import { dwells, marked, past } from 'base/dwelt.js';
 import { Leaf } from 'base/leaf.js';
 import { Book } from 'record/book.js';
 import { now, upgrade } from 'record/form.js';
@@ -88,6 +89,7 @@ export class Village {
     this.L.graves.begin({ town: spot(TOWN), village: spot(FARM) });
     this.names = new Names(this.L); // listens for the nicknames they give each other, and changes nothing (legends/names.js)
     this.kept = null;
+    this.L.past = h => this.past(h);
     this.said = new Said(this.L);
   }
   // Those who go with the traveller and could get up and walk now, by their number in base/world.js.
@@ -228,6 +230,7 @@ export class Village {
         const taken = Object.values(house);
         house[h] ??= [...Array(99).keys()].find(i => !taken.includes(i));
       }
+      this.#dwells(s, housed, house);
       const q = world.s.places[place];
       world.tended(
         place,
@@ -246,6 +249,32 @@ export class Village {
       }
     }
     this.#visits();
+  }
+  // What the houses there remember (base/dwelt.js), by the number of the house: rest.dwelt.
+  #dwells(s, housed, house) {
+    const { L, b } = this,
+      { rest } = L,
+      book = ((rest.dwelt ??= {})[s] ??= {}),
+      by = Object.fromEntries(housed.map(h => [house[h], h]));
+    for (const e of b.w.events.slice(-300)) {
+      const h = e.kind === 'died' && e.day > (rest.dwelt.day ?? 0) && b.get(e.to).homes.at(-1)?.who,
+        i = h && Object.keys(book).find(i => book[i].now?.id === h);
+      if (i) marked(book, i, e.what, e.day, b.get(e.to).name);
+    }
+    for (const i of new Set([...Object.keys(book), ...Object.keys(by)])) {
+      const h = by[i],
+        was = book[i]?.now?.id,
+        why = was && was !== h ? (b.is(was) && b.members(was).length ? 'went away' : 'died') : null;
+      dwells(book, i, h && { id: h, name: b.get(L.head(h) ?? b.members(h)[0])?.name, trade: b.get(h).trade, kids: b.members(h).filter(p => L.age(p) < 14).length }, b.day, why); // prettier-ignore
+    }
+    if (s === L.at.village) rest.dwelt.day = b.day;
+  }
+  // What the house of somebody there remembers, or null.
+  past(h) {
+    const { L, b } = this,
+      s = b.place(h),
+      i = L.rest.house?.[s]?.[h];
+    return i === undefined || !L.rest.dwelt?.[s] ? null : past(L.rest.dwelt[s], i, b.day);
   }
   // How many they are, and how many of them go hungry, for the book the roads keep of the same two places (base/trade.js).
   // And one store: what can be spared here is what the carts find there, and what they take or bring is gone or eaten here (lives/larder.js).

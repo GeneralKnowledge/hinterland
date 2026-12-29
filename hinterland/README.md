@@ -90,6 +90,7 @@ is never on the map and nothing says where it is.
   turn the ground over in the night after a given day (`feed(e, day)`, which follows from the day alone) and what is seen of it the next morning. A stolen hen goes through `g.yard.eaten()`.
 - `js/ibex.js` (`g.ibex`, on `base/ibex.js`): wild goats in the mountains, one herd at most to a square of 620 m. `herdsNear(x, z, r)` gives their ledges and meadows, the same in every world.
 - `js/marmots.js` (`g.marmots`, on `base/marmots.js`): marmots on the mountain meadows, at the burrows `g.habitats.near('colony')` gives. One killed is missing from its family as a rabbit is from its warren.
+- `js/nests.js` (`g.nests`, on `base/nests.js`): blackbirds' nests on the stools of a wood that was cut, at the places `g.habitats.near('nest')` gives; `brood(k, day)` says what lies in one on which day.
 - `js/sandgrouse.js` (`g.grouse`): a flock on the ground somewhere in the dry lands (`feeds(i, j, day)`), which flies to the nearest oasis at sunrise and drinks on its bare shore (`beach` in `js/oasis.js`).
   Somebody lost in the sand sees them go over towards the water.
 - `js/shoals.js` (`g.shoals`, on `base/shoals.js` and `base/run.js`) is every fish one can see: which kind lives in which water, and the salmon that go up the falls in autumn
@@ -205,6 +206,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Its houses, who is where at what hour, what can be bought and done there | `js/wayside.js` (`g.wayside`), a `Places` with four houses | `stay(p, day)` gives a party of the trade its place in the yard |
 | What happens at an inn when it snows | `base/snowed.js`, in the inn's own `w.storm`; what happened to whom goes into `trade.lives` with `facts`, for telling | `js/yarns.js` turns one moment into a sentence and makes up nothing; `Lodge.spoken` is what the room hears |
 | What the inside of a home looks like | nobody saves it: `base/household.js` arranges it from who lives there and the house's number, `base/chambers.js` divides it into rooms, `base/within.js` builds them when somebody opens the door; the castle's rooms are `js/palace.js` | `js/indoors.js` says which houses there are and who lives in them, and asks the cities, `g.village`, the homesteads and the ledger; walking and taking ask `g.indoors`. How alike homes are: `tools/alike.mjs`, `tests/alike.test.mjs` |
+| What a house remembers, whoever lives in it now | `base/dwelt.js`; the book is in the street's `s.past`, in `rest.dwelt` of the two villages and in `s.at[id].past` of a homestead. A farmhouse outlives its family: `A.empty` in `js/homesteads/life.js`, two years until it has fallen in |
 | What stands round a house, and who had it before | nobody saves it: `base/tenure.js` works it out from the house's age and who lives there now (`js/dweller.js`, the same answer the rooms get), `base/belongings.js` draws it | `js/yards.js` for a house, `hands` there to look at a thing; a past made elsewhere has the same form |
 | Carts that were robbed, and what becomes of them | `js/wrecks.js`, run by the days of `base/trade.js`; who comes for one while the traveller looks, `js/salvage.js`; the rules of time, `base/salvage.js` | `g.roads.wrecks.leave(x, z)`; a story that needs one says so with `wreck()` |
 | What must never be forgotten | `base/ledger.js` (`st.book`) | `note()` |
@@ -290,8 +292,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   built a shrine, where followers then gather. Whether anybody believes them is `lives/faith.js` as for everybody else; it never makes it rain.
   The same page lets them foretell something, pay somebody to be on their side, join what others began and ask to lead it (`lives/omens.js`, `lives/company.js`).
   Beggars and orphans come to the two places (`lives/poor.js`); whoever is fed often enough can be asked along, and `js/following.js` has them walk where the traveller walked.
-  How many they are and how many of them go hungry is written into the book of the roads (`#told`). What is not joined yet: what lies in the households'
-  own stores and purses is only in `lives/`, and what the roads bring there is only the market's.
+  How many they are and how many of them go hungry is written into the book of the roads (`#told`). What lies there for sale is the same on both sides (`lives/larder.js`); the coin of their
+  households and what lies in their own stores is only in `lives/`.
 - `js/nerve.js` has the year of the wild animals: who is heard when, and how few packs of wolves dare to come at people.
 - `js/wilds.js` says where in the forest there are bears (one square of 900 m in four, far from houses and the lake, asleep in winter), and brings owls,
   bats and squirrels to wherever the traveller is (`base/wild.js`). A dead bear is remembered in `st.book.wild.bears`; another comes after two years.

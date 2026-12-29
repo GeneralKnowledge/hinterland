@@ -23,6 +23,7 @@
 import { draw, hash } from 'base/random.js';
 import { blood, hungry } from 'base/stature.js';
 import { Memory } from 'base/memory.js';
+import { dwells, marked, past, razed } from 'base/dwelt.js';
 import { Apprentices } from './apprentices.js';
 import { Thefts } from './thefts.js';
 import { Guild } from './guild.js';
@@ -109,6 +110,7 @@ export class Street {
       }
       delete s.doors[i];
       delete s.bare[i];
+      razed(this.book, i);
     }
     const rich =
       this.houses.filter(h => h.home !== null).sort((x, y) => y.coin - x.coin)[0] ?? this.houses[0];
@@ -117,9 +119,10 @@ export class Street {
   // Somebody without a door has one again: two weeks in advance, since nobody trusts them for it.
   #lets(h, o) {
     const { s } = this;
+    const n = RENT * (this.past(o.i).dread > 0.35 ? 1 : 2); // nobody else would have it
     h.home = o.i;
-    h.coin -= RENT * 2;
-    s.houses[s.doors[o.i]].coin += RENT * 2;
+    h.coin -= n;
+    s.houses[s.doors[o.i]].coin += n;
     if (h.trade === 'baker' || h.trade in CRAFTS) h.trade = 'labourer'; // the tools are gone
     this.tell('has a door again', { by: this.head(h).id, place: o.i, w: 3, why: h.fell ? [h.fell] : [] });
   }
@@ -160,6 +163,28 @@ export class Street {
   }
   get rent() {
     return RENT;
+  }
+  // What the houses remember, by door (base/dwelt.js): kept by those who live around them.
+  get book() {
+    return (this.s.past ??= {});
+  }
+  past(i) {
+    return past(this.book, i, this.s.d);
+  }
+  // Who lives where this morning, and what is said of those who no longer do.
+  #dwells() {
+    const { s } = this,
+      by = Object.fromEntries(this.houses.filter(h => h.home !== null).map(h => [h.home, h]));
+    for (const { i } of this.set.homes) {
+      const h = by[i],
+        was = this.book[i]?.now?.id;
+      let why = null;
+      if (was && was !== h?.id) {
+        const q = s.houses[was];
+        why = q ? (q.home === null && this.event(q.fell)?.kind === 'put out' ? 'put out' : 'moved') : s.log.some(e => e.kind === 'went away' && e.place === i && s.d - e.day < 3) ? 'went away' : 'died'; // prettier-ignore
+      }
+      dwells(this.book, i, h && { id: h.id, name: this.head(h).name, trade: h.trade, kids: h.folk.filter(p => this.age(s.people[p]) < 14).length }, s.d, why); // prettier-ignore
+    }
   }
   empty() {
     return this.set.homes.filter(o => !this.houses.some(h => h.home === o.i));
@@ -226,11 +251,12 @@ export class Street {
   }
   #forget() {
     const { s } = this,
-      kept = new Set(this.houses.flatMap(h => [h.fell, h.came, h.turned]).concat(s.debts.map(d => d.why)));
-    for (const e of s.log) if (kept.has(e.id)) for (const i of e.why) kept.add(i);
-    s.log = s.log.filter(
-      e => kept.has(e.id) || e.w > 2 || s.d - e.day < [3, YEAR / 2 / this.k, YEAR * 2][e.w],
-    );
+      kept = new Set(this.houses.flatMap(h => [h.fell, h.came, h.turned]).concat(s.debts.map(d => d.why), Object.values(s.people).map(p => p.learns?.why))), // prettier-ignore
+      stays = e => kept.has(e.id) || e.w > 2 || s.d - e.day < [3, YEAR / 2 / this.k, YEAR * 2][e.w];
+    // what is remembered at all is remembered with its reason
+    for (const e of s.log.toReversed())
+      if (kept.has(e.id) || (e.w > 1 && stays(e))) for (const i of e.why) kept.add(i);
+    s.log = s.log.filter(stays);
   }
 
   // ---- the first of them
@@ -426,6 +452,7 @@ export class Street {
     const { s, set } = this,
       day = ((s.d % WEEK) + WEEK) % WEEK;
     this.#forget();
+    this.#dwells();
     const ends = Object.fromEntries((s.watch ?? []).map(i => [i, s.way[i]?.at(-1)])); // the night goes on for those who are out in it
     s.todo = [];
     s.way = {};
@@ -1322,6 +1349,7 @@ export class Street {
       if (h.late > wait) {
         h.was = this.rank(h);
         h.fell = this.tell('put out', { by: p.id, to: this.head(h).id, place: h.home, n: h.late * RENT, w: 3, why: [h.sick, h.owing].filter(i => i && this.event(i)) }); // prettier-ignore
+        marked(this.book, h.home, 'put out', s.d, this.head(h).name);
         h.home = null;
         h.late = 0;
         for (const q of this.houses)
@@ -1408,6 +1436,7 @@ export class Street {
       p = s.people[id],
       h = p && this.of(p);
     if (!p) return null;
+    if (h.home !== null) marked(this.book, h.home, of, s.d, p.name);
     const e = this.tell('died', {
         who: id,
         name: p.name,
@@ -1517,7 +1546,8 @@ export class Street {
     for (const h of this.houses) {
       const own = h.home !== null && s.houses[s.doors[h.home]];
       if (h.home === null) {
-        const o = empty()[0];
+        // whoever has lived here knows what each empty house is empty of
+        const o = empty().sort((a, b) => this.past(a.i).dread - this.past(b.i).dread)[0];
         if (o && h.coin >= 24 && this.fit(h).length && s.houses[s.doors[o.i]]) {
           this.#lets(h, o);
         } else if (s.d - (this.event(h.fell)?.day ?? s.d) > YEAR * 0.3 && this.r('lives') < 0.02) {

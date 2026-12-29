@@ -20,10 +20,11 @@
   import { COATS as small } from 'base/small.js';
   import { COATS as rock } from 'base/ibex.js';
   import { COATS as hole } from 'base/marmots.js';
+  import { COATS as nest } from 'base/nests.js';
   import { habit } from 'base/atease.js';
   import { COATS as dry } from 'base/drinkers.js';
 
-  const coats = { ...farm, ...wild, ...rove, ...small, ...rock, ...hole, ...dry, ...wood },
+  const coats = { ...farm, ...wild, ...rove, ...small, ...rock, ...hole, ...nest, ...dry, ...wood },
     out = { h: 0, rock: 0.2, hue: 0.5 },
     // level ground, a bank, and for wading a pool that falls away towards -z
     lay = { slope: 0, pool: 0 },

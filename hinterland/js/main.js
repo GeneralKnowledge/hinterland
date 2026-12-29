@@ -41,6 +41,7 @@ import { Crows } from './crows.js';
 import { Starlings } from './starlings.js';
 import { Herons } from './herons.js';
 import { Colonies } from './marmots.js';
+import { Blackbirds } from './nests.js';
 import { Sandgrouse } from './sandgrouse.js';
 import { Goats } from './ibex.js';
 import { Vultures } from './vultures.js';
@@ -212,6 +213,7 @@ join(g, country(g));
 join(g, { rovers: new Foragers(g) }); // foxes and wild boar
 join(g, { ibex: new Goats(g) }); // wild goats on the ledges of the mountains
 join(g, { marmots: new Colonies(g) }); // on the mountain meadows
+join(g, { nests: new Blackbirds(g) }); // on the stools of a wood that was cut
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
 join(g, { shoals: new Fishes(g) }); // fish one can see, and salmon in autumn
 join(g, { herons: new Herons(g) }); // one to a stretch of shore, where the fish are

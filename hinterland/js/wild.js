@@ -4,6 +4,7 @@
 // which moon, whether they call, and whether they have come to run like the animal they keep to.
 // Whoever is playing can be taken in. Then they run on all fours as well, bite and leap instead of striking, have a pack that comes when they howl,
 // and can use no tool, weapon or door of anybody's until they stand up again.
+import { Minds } from './minds.js';
 import { GEAR, SKINS, WEAR, WILD, guise, Crowd } from 'base/crowd.js';
 import { JAWS } from 'base/arms.js';
 import { hunt, follow } from 'base/pack.js';
@@ -640,12 +641,10 @@ export class Wild {
     const b = this.of(p.folk),
       { m } = p;
     if (!b) return false;
-    const { people } = this.g.roads,
-      saw = people.list.filter(o => !o.dead && o.world === this.world && o.p !== p && o.d < 25 && o.p.m).map(o => o.p.m.i); // prettier-ignore
-    this.g.roads.trade.lives.struck({ by: 'you', to: m.i, name: p.name, saw, hurt: Math.min(1, hurt), dead: (m.hp ?? 0.95) - hurt <= 0.05, place: 'the camp' }); // prettier-ignore
     const dead = this.bands.of(b.id)
       ? this.bands.hit(b, m, hurt)
       : ((m.hp = (m.hp ?? 0.95) - hurt), m.hp <= 0.05);
+    this.minds.struck(p, hurt, dead, 'the camp');
     p.health = Math.max(0, m.hp / TIERS[m.tier ?? 1].hp);
     bearing.of?.wicked(dead ? 0.12 : 0.03);
     if (this.g.st.savage?.id === b.id)
@@ -1053,6 +1052,18 @@ export class Wild {
 
   // ---------------------------------------------------------------- what they say
   #say(o, n) {
+    return this.minds.talk(
+      o.p,
+      n,
+      () => this.g.life?.says(o.p, n),
+      () => this.#own(o, n),
+    );
+  }
+  // The same people are drawn by the road's Homes, which is there after this one.
+  get minds() {
+    return (this.mine ??= new Minds(this.g.roads.people, this.world, p => p.m?.i ?? null, () => this.g.roads.trade?.lives)); // prettier-ignore
+  }
+  #own(o, n) {
     const { p } = o;
     const b = this.of(p.folk),
       { m } = p,

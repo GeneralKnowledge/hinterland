@@ -28,7 +28,7 @@ const TAG = 931,
     [GEAR.sword, WEAR.helmet + WEAR.plates],
     [GEAR.tool, 0],
   ],
-  LENT = ['x', 'y', 'z', 'yaw', 'pitch', 'hp', 'sword', 'shield', 'wear'];
+  LENT = ['x', 'y', 'z', 'yaw', 'pitch', 'hp', 'sword', 'darts', 'shield', 'wear'];
 // Each tries out one thing more than the one before. sizes: how many of blue and of red, besides whoever is playing. arms: what the traveller
 // is lent. kits: what the others carry, instead of KITS. leg: how badly a leg of theirs is hurt from the start. watch: the traveller only looks on.
 const ARMED = { sword: 1, shield: 1 },
@@ -67,6 +67,14 @@ export const BOUTS = {
     arms: { sword: 7, shield: 0 },
     kits: [[GEAR.sword, WEAR.shield + WEAR.helmet]],
     apart: 9,
+  },
+  darts: {
+    name: 'Throwing spears, two against three',
+    sizes: [1, 3],
+    arms: { sword: 9, darts: 3, shield: 1 },
+    apart: 10,
+    darts: 2,
+    kits: [[GEAR.sword, WEAR.shield + WEAR.helmet]],
   },
   two: { name: 'One against two', sizes: [0, 2], arms: ARMED },
   five: { name: 'Five against five', sizes: [4, 5], arms: ARMED },
@@ -143,6 +151,7 @@ export class Arena extends Part {
     this.was = null; // how the traveller was before
     this.round = this.won = this.lost = 0;
     this.lines = lines(); // how two lines are set against each other, as last chosen
+    for (const S of this.lines.sides) S.darts = 'half';
     const arena = this,
       you = { blue: 1, red: -0.4 },
       defs = Object.fromEntries(
@@ -403,7 +412,7 @@ export class Arena extends Part {
   #begin() {
     this.#clears();
     if (BOUTS[this.bout].many) return this.#musters(BOUTS[this.bout].many);
-    const { sizes, watch, apart = 5, kits, leg, skill } = BOUTS[this.bout],
+    const { sizes, watch, apart = 5, kits, leg, skill, darts, arms } = BOUTS[this.bout],
       { st, body, one } = this.g,
       { s } = this.world,
       [X, Z] = this.at;
@@ -416,6 +425,7 @@ export class Arena extends Part {
     this.people.pieces.list.length = 0;
     if (!watch) {
       Object.assign(st, { x: X, z: Z + apart, yaw: 0, hp: 1 });
+      if (darts) Object.assign(st, arms);
       st.y = this.stage.clip.h(st.x, st.z);
       body.vx = body.vz = 0;
       one.yaw = 0;
@@ -454,12 +464,15 @@ export class Arena extends Part {
           next: 0.4 + hash(id, 3, 1601),
           end: 1e9,
           pick: f => this.#pick(f),
+          darts,
         });
         if (leg && side) this.people.brawls.leg(p, leg[(this.round - 1) % leg.length]);
       }
     });
   }
   #clears() {
+    this.g.stage.stuck?.clear(this.people);
+    if (this.at) this.g.stage.stuck?.sweep(...this.at, 160);
     this.field?.stop();
     if (this.throng) this.at = null; // the fights want open ground
     this.throng?.gives();

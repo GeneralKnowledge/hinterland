@@ -33,6 +33,13 @@ export function put(b, x, y, z, yaw = 0) {
         );
         return o;
       },
+      flat(q, m) {
+        b.flat(
+          q.map(p => P(...p)),
+          m,
+        );
+        return o;
+      },
       solidOnly(q, m) {
         b.solidOnly(
           q.map(p => P(...p)),
@@ -49,6 +56,17 @@ export function put(b, x, y, z, yaw = 0) {
           rows.map(r => r.map(p => P(...p))),
           m,
         );
+        return o;
+      },
+      // something from forms.js
+      skin(g) {
+        const { position: p, normal: m } = g.attributes;
+        for (let i = 0; i < p.count; i++) {
+          const [u, t, v, w] = [p.getX(i), p.getZ(i), m.getX(i), m.getZ(i)];
+          p.setXYZ(i, x + u * c + t * n, y + p.getY(i), z - u * n + t * c);
+          m.setXYZ(i, v * c + w * n, m.getY(i), -v * n + w * c);
+        }
+        b.skin(g);
         return o;
       },
       round: b.round && ((p, q, r, R, m, k) => (b.round(P(...p), P(...q), r, R, m, k), o)),

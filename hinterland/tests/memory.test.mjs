@@ -49,7 +49,7 @@ test('who once saw what wolves do lies awake when they howl, and breaks some nig
 });
 test('in the wild it comes from what happened there, is saved with the world, and can be told', () => {
   let broke = 0;
-  for (const seed of [1, 2, 3, 4]) {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
     const t = new Trade(net(), new Ledger(), seed);
     t.advance(400);
     assert.equal(wrong(t.s.lives), null);
@@ -69,7 +69,7 @@ test('in the wild it comes from what happened there, is saved with the world, an
       assert.deepEqual(copy(c.s.lives), copy(t.s.lives));
     }
   }
-  assert.ok(broke > 4 && broke < 120, `${broke} in four worlds`);
+  assert.ok(broke > 4 && broke < 120, `${broke} in six worlds`);
 });
 
 test('a blow is remembered by both and by those who stood there, a beating only once; what is lost is lost for good', () => {
@@ -163,4 +163,24 @@ test('whoever was struck, and whoever saw it, keeps out of the way of the travel
   m.shy(1);
   assert.ok(roused.some(([id, how]) => id === 1 && how === 'flee'));
   assert.ok(!roused.some(([id]) => id === 3 || id === 4));
+});
+test('what the traveller did to somebody comes before anything else they say, and then whatever they know of whoever is played', async () => {
+  const { Minds } = await import('hinterland/js/minds.js'),
+    lives = new Memory({}, () => 10),
+    m = new Minds({ list: [] }, {}, p => p.id, () => lives), // prettier-ignore
+    [hurt, other] = [
+      { id: 1, name: 'A' },
+      { id: 2, name: 'B' },
+    ],
+    own = () => 'own',
+    life = () => 'life';
+  m.struck(hurt, 0.6, false, 'the road');
+  assert.equal(
+    m.talk(other, 0, () => null, own),
+    'own',
+  );
+  assert.equal(m.talk(other, 0, life, own), 'life');
+  assert.equal(m.talk(hurt, 0, life, own), m.says(hurt, 0));
+  assert.equal(m.talk(hurt, 1, life, own), 'life');
+  for (const n of [0, 1, 2, 3]) assert.equal(m.talk(hurt, n, undefined, own), m.says(hurt, n), 'and they do not chat'); // prettier-ignore
 });

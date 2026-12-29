@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>On this TV</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<!-- The television's side of screen.js. All in one file and in plain, older words: the browsers in televisions are years behind. -->
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1b1210;color:#fff4e2;font:3.2vh/1.45 Palatino,Georgia,serif;cursor:none}
+video{position:fixed;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000}
+#wait{position:fixed;top:0;left:0;width:100%;height:100%;box-sizing:border-box;padding:8vh 8vw;background:#1b1210;display:flex;flex-direction:column;justify-content:center}
+#wait h1{font-weight:normal;font-size:6vh;margin:0 0 3vh}
+#code{font-size:19vh;line-height:1.1;letter-spacing:.06em;color:#e3b27c;margin:0 0 3vh;font-variant-numeric:tabular-nums}
+p{margin:0 0 1.4vh;max-width:46em}
+.small{font-size:2.6vh;opacity:.75}
+button{font:inherit;font-size:2.4vh;color:inherit;background:none;border:1px solid #fff4e255;padding:1vh 2vw;margin-top:3vh;align-self:flex-start}
+button:focus{outline:.4vh solid #fff}
+.over{position:fixed;left:0;right:0;text-align:center;text-shadow:0 .1vh 1vh #000,0 0 .4vh #000;opacity:0;transition:opacity .8s;padding:0 10vw}
+#hint{bottom:12vh;font-size:3.8vh}
+#offers{bottom:5vh;font-size:3.2vh;color:#ffdcae}
+#still{top:42vh;font-size:7vh}
+#mute{top:4vh;font-size:3vh}
+#aim{position:fixed;left:-3vh;top:-3vh;width:6vh;height:6vh;box-sizing:border-box;border-radius:50%;border:.3vh solid #fff4e280;display:none}
+#aim.on{border-color:#ffb35c}#aim.calm{border-color:#fff4e2;border-style:dashed}
+[hidden]{display:none!important}
+</style></head><body>
+<video id="v" playsinline autoplay></video>
+<div id="aim"></div>
+<div class="over" id="hint"></div><div class="over" id="offers"></div><div class="over" id="still">Paused</div>
+<div class="over" id="mute">Press OK for sound</div>
+<main id="wait"><h1 id="head">One moment</h1><div id="code"></div>
+<p id="how" hidden>In the game, on your phone or laptop, press “Show on a TV” and type these numbers.</p>
+<p id="press" hidden>Press OK on the remote now. The picture then fills the screen, and sound may be heard.</p>
+<p class="small" id="game-mode" hidden>Game Mode in the settings of the TV makes it answer faster.</p>
+<button id="forget" hidden>Forget the phones this TV knows</button></main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, v = $('v'),
+    cast = /^#([\w-]{32,64})$/.exec(location.hash), // put here by a computer that shares its Chromecast (screen.js)
+    line = null, pc = null, words = null, early = [], wait = 500, timer = 0, slow = 0, hint = 0, key;
+  if (cast) history.replaceState(null, '', location.pathname);
+  function fresh() {
+    var a = new Uint8Array(24), s = '';
+    crypto.getRandomValues(a);
+    for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
+    return s;
+  }
+  function keep(k) { try { if (k) localStorage.setItem('tv-key', k); return localStorage.getItem('tv-key') || k; } catch (e) { return k; } }
+  key = cast ? cast[1] : keep() || keep(fresh());
+  function head(t, code) {
+    $('wait').hidden = false;
+    $('head').textContent = t;
+    $('code').textContent = code ? code.slice(0, 3) + ' ' + code.slice(3) : '';
+    ['how', 'press', 'game-mode', 'forget'].forEach(function (id) { $(id).hidden = !code || !!cast; });
+  }
+  if (!window.RTCPeerConnection || !window.WebSocket)
+    return head('The browser of this TV is too old for this. A laptop, a games console or a streaming stick may do it.');
+
+  function dial() {
+    clearTimeout(timer);
+    if (line) { line.onclose = null; line.close(); }
+    var s = (line = new WebSocket(location.origin.replace(/^http/, 'ws') + '/screens'));
+    s.onopen = function () { wait = 500; s.send(JSON.stringify({ t: 'screen', key: key })); };
+    s.onclose = function () {
+      if (line !== s) return;
+      line = null;
+      if (!words) head('Looking for the game’s server');
+      timer = setTimeout(dial, wait);
+      wait = Math.min(15000, wait * 2);
+    };
+    s.onmessage = function (e) {
+      var m = JSON.parse(e.data);
+      if (m.t === 'code') { hush(); head(m.game ? m.game + ' on this TV' : 'On this TV', m.code); }
+      else if (m.t === 'met') { hush(); pc = join(s); head('Here it comes'); slow = setTimeout(back, 20000); }
+      else if (m.t === 'no') head('There are too many TVs just now. Try again later.');
+      else if (m.t === 'pass' && pc) take(m.d, s, pc);
+    };
+  }
+  function join(s) {
+    var p = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] }), all = new MediaStream();
+    early = [];
+    v.srcObject = all;
+    p.onicecandidate = function (e) { if (e.candidate && s.readyState === 1) s.send(JSON.stringify({ t: 'pass', d: { ice: e.candidate } })); };
+    p.ontrack = function (e) {
+      all.addTrack(e.track);
+      // shown as soon as it is there: a game cannot wait for a smoother picture
+      try { if ('jitterBufferTarget' in e.receiver) e.receiver.jitterBufferTarget = 0; else e.receiver.playoutDelayHint = 0; } catch (x) { /* then a little later */ }
+      play();
+    };
+    p.ondatachannel = function (e) {
+      words = e.channel;
+      words.onmessage = function (e) { told(JSON.parse(e.data)); };
+      words.onopen = function () {
+        words.send(JSON.stringify({ t: 'me', key: key }));
+        clearTimeout(slow);
+        $('wait').hidden = true;
+        // while it shows, nobody else can find this television
+        line = null;
+        s.onclose = null;
+        s.close();
+        play();
+      };
+    };
+    p.oniceconnectionstatechange = function () {
+      if (p !== pc) return;
+      var is = p.iceConnectionState;
+      if (is === 'failed') back();
+      if (is === 'disconnected') setTimeout(function () { if (p === pc && !/^(connected|completed)$/.test(p.iceConnectionState)) back(); }, 5000);
+    };
+    return p;
+  }
+  function take(d, s, p) {
+    if (d.ice) { if (p.remoteDescription) p.addIceCandidate(d.ice).catch(function () {}); else early.push(d.ice); return; }
+    p.setRemoteDescription(d.sdp).then(function () {
+      early.splice(0).forEach(function (c) { p.addIceCandidate(c).catch(function () {}); });
+      return p.createAnswer();
+    }).then(function (a) { return p.setLocalDescription(a); })
+      .then(function () { s.send(JSON.stringify({ t: 'pass', d: { sdp: p.localDescription } })); })
+      .catch(function (e) { console.warn(e); back(); });
+  }
+  function hush() {
+    clearTimeout(slow);
+    var p = pc;
+    pc = words = null;
+    if (p) p.close();
+    v.srcObject = null;
+    ['hint', 'offers', 'still', 'mute'].forEach(function (id) { $(id).style.opacity = 0; });
+    $('aim').style.display = 'none';
+  }
+  function back() { hush(); head('One moment'); dial(); }
+  function play() {
+    var q = v.play();
+    if (q) q.catch(function (e) {
+      if (e.name !== 'NotAllowedError' || v.muted) return;
+      v.muted = true;
+      $('mute').style.opacity = 1;
+      play();
+    });
+  }
+  function told(m) {
+    if (m.t === 'bye') return back();
+    if (m.t === 'hint') {
+      $('hint').textContent = m.text;
+      $('hint').style.opacity = 1;
+      clearTimeout(hint);
+      hint = setTimeout(function () { $('hint').style.opacity = 0; }, m.s * 1000);
+    } else if (m.t === 'now') {
+      $('still').style.opacity = m.playing ? 0 : 1;
+      $('offers').textContent = m.offers.join('   ·   ');
+      $('offers').style.opacity = m.playing && m.offers.length ? 1 : 0;
+      var a = $('aim'), w = innerWidth, h = innerHeight, k = Math.min(w / 16, h / 9); // where the picture itself lies on this screen
+      a.style.display = m.aim ? 'block' : 'none';
+      if (m.aim) {
+        a.className = m.aim[3];
+        a.style.transform = 'translate(' + ((w - 16 * k) / 2 + m.aim[0] * 16 * k) + 'px,' + ((h - 9 * k) / 2 + m.aim[1] * 9 * k) + 'px) scale(' + m.aim[2] + ')';
+      }
+    }
+  }
+  $('forget').onclick = function () { key = keep(fresh()); dial(); };
+  // The first press of anything: sound is let through, and the browser's own bars go away.
+  function press(e) {
+    if (e.target === $('forget')) return;
+    v.muted = false;
+    $('mute').style.opacity = 0;
+    var d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (f && !(document.fullscreenElement || document.webkitFullscreenElement)) try { var q = f.call(d); if (q && q.catch) q.catch(function () {}); } catch (x) { /* as it is */ }
+    if ($('wait').hidden) play(); else $('press').hidden = true;
+  }
+  addEventListener('click', press);
+  addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.keyCode === 13) press(e); });
+  addEventListener('pagehide', function () { if (words && words.readyState === 'open') words.send(JSON.stringify({ t: 'bye' })); });
+  if (navigator.wakeLock) {
+    var lock = function () { if (!document.hidden) navigator.wakeLock.request('screen').catch(function () {}); };
+    document.addEventListener('visibilitychange', lock);
+    lock();
+  }
+  window.tv = { get pc() { return pc; }, get key() { return key; } }; // for the tools
+  head('One moment');
+  dial();
+})();
+</script>
+</body></html>

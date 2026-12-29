@@ -17,7 +17,21 @@ const S = 2, // metres to a square
   UX = sin(DAM.way),
   UZ = cos(DAM.way),
   RIM = 1.3; // how high over the water the land still counts as the pond's shore
-export const now = { built: 0, level: DAM.low, crest: DAM.low };
+export const now = { built: 0, level: DAM.low, crest: DAM.low, flood: 0 };
+// How much more water comes down than the dam lets through, 0..1: what has rained since yesterday, and twice that while the snow melts. wet: climate.js.
+export function flood(date, wet) {
+  const day = floor(date),
+    u = ((date % YEAR) + YEAR) % YEAR,
+    melts = 1 - smooth(6, 15, u);
+  let sum = 0.35 * melts;
+  for (let d = day - 2; d <= day; d++)
+    for (const r of wet(d)) {
+      const to = min(date, d + r.to),
+        long = to - d - r.from;
+      if (long > 0) sum += long * (r.hard ? 2.6 : 1.1) * (1 + melts) * Math.exp(-(date - to) / 0.45);
+    }
+  return min(1, sum);
+}
 let sill = null, // for every square, how high the water must stand to get there
   bed = null, // and how high the ground is
   ends = [0, 0],

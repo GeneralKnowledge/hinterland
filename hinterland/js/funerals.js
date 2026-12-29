@@ -716,6 +716,14 @@ export class Funerals {
       this.held.set(m.i, { ...holds, x: o.x, y: o.y, z: o.z, yaw: o.yaw, id: m.i, tall: this.city.tall(m) });
     }
   }
+  // Whether they are in it today: they come, whatever else has happened to the city.
+  mourns(m) {
+    return !!this.f?.who.has(m.i);
+  }
+  // And who doesn't run, whatever they hear: whoever has the coffin on their shoulder, and those at a window, who are indoors already.
+  keeps(m) {
+    return !!m.sill || this.held.has(m.i);
+  }
   // Those who are only there for this: on their way, in their places, or at a window.
   each(day, show) {
     const { f, comers, held } = this;

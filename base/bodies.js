@@ -405,7 +405,6 @@ export const KINDS = {
     heads: [0, 1].map(() => [
       egg([0, 0.045, -0.008], [0.086, 0.076, 0.074]),
       egg([0, 0.043, -0.05], [0.074, 0.066, 0.034]),
-      ...both(s => [cap([s * 0.036, 0.1, -0.03], [s * 0.056, 0.165, -0.012], 0.017, 0.004)]),
     ]),
     beads: [owlHead(false), owlHead(true)],
     wings: {
@@ -1828,6 +1827,30 @@ export const KINDS = {
     mark: () => 0,
   },
 };
+// An owlet in its down: as round as a ball of wool, barred, with no tail yet and wings too short to carry it.
+{
+  const { owl } = KINDS,
+    short = l => l.map(([x, z]) => [x * 0.62, z * 0.8]);
+  KINDS.owlet = {
+    ...owl,
+    trunk: [
+      egg([0, 0.14, -0.1], [0.094, 0.09, 0.08]),
+      egg([0, 0.13, -0.02], [0.112, 0.11, 0.12]),
+      egg([0, 0.115, 0.06], [0.094, 0.09, 0.09]),
+    ],
+    heads: [0, 1].map(() => [
+      egg([0, 0.045, 0], [0.094, 0.084, 0.084]),
+      egg([0, 0.043, -0.048], [0.074, 0.066, 0.034]),
+    ]),
+    wings: { ...owl.wings, at: [0.082, 0.15, -0.06], out: 0.13, bars: 3, near: short(owl.wings.near), tip: short(owl.wings.tip) }, // prettier-ignore
+    mark: (p, n, part) =>
+      part === 'leg'
+        ? 1
+        : part === 'head'
+          ? +(p[2] < -0.05 && Math.hypot(p[0], (p[1] - 0.042) * 1.1) < 0.058)
+          : +(Math.sin(p[2] * 150 + 1.5 * Math.sin(p[0] * 60)) > -0.1),
+  };
+}
 // An ox is a cow without the udder, heavier in front.
 // Wild goats of the mountains. He has a beard and long horns with a knob for every few months; hers are short. Both are dark below the knee.
 const wildGoat = (scale, horn, beard) => ({

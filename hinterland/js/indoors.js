@@ -13,7 +13,7 @@ import { rooms as cabins } from 'base/shaped.js';
 import { given as rooms } from 'base/chambers.js';
 import { LEAKS } from 'base/ruin.js';
 import { LIFT, UPSTAIRS } from './fabric.js';
-import { roomOf, aloft } from './raise.js';
+import { roomOf, aloft, storey } from './raise.js';
 import { palace } from './palace.js';
 
 const { hypot, floor, max, min, abs, round } = Math,
@@ -62,6 +62,16 @@ export function indoors(g) {
         lit = o.heads > 0;
       return { season: s, ...o, lit };
     },
+    // what those who draw have hung up there (artists.js)
+    drawn = (id, who, f) => {
+      const w = g.artists?.wall(id, () => {
+        const o = f();
+        return { ...o, at: { means: who.means, trade: who.trade, ...o.at } };
+      });
+      return w?.shown.length
+        ? Object.assign(who, { shown: w.shown, pictures: w.pictures, drawn: w.sign })
+        : who;
+    },
     tell = (id, who) =>
       [
         id,
@@ -73,6 +83,7 @@ export function indoors(g) {
         who.trade,
         round(who.means * 6),
         +who.lit,
+        who.drawn,
       ].join();
   const add = (l, o) => {
     if (!o.room.door || o.room.pts.length < 3) return;
@@ -139,6 +150,7 @@ export function indoors(g) {
           );
           who.means = min(1, { seat: 0.85, key: 0.5, tenant: 0.32, hand: 0.2 }[S.rank(known)] + 0.05 * own); // prettier-ignore
           who.short = known.coin < 4 ? 0.6 : 0;
+          drawn(id, who, () => ({ kin: g.artists.street(c, known), at: { x: c.at.x, z: c.at.z, place: c.name, city: true } })); // prettier-ignore
         } else {
           const grand = d.means > 0.85,
             n = 1 + floor(4.5 * q(3)),
@@ -165,13 +177,16 @@ export function indoors(g) {
         }
         who.years = min(who.years, max(0.5, (Q.fabric.s.year ?? 40) - h.since));
         if (known) lived(who, S.past(d.i));
+        // of those whom nobody knows by name there hangs what anybody may buy
+        else drawn(id, who, () => ({ kin: [], at: { x: c.at.x, z: c.at.z, place: c.name, city: true } }));
         const top = up ? aloft(h, Q.fabric.top(h)) : null,
           own = top?.house ?? h,
           y = Q.level(h),
           // over whatever ground it was built on, as in the villages
-          dug = up || h.kind === 'court' ? 0 : ground((u, v) => [c.at.x + h.mid[0] + u, c.at.z + h.mid[1] + v], 0, 0, c.at.y + y, h.out.map(p => [0, 1].map(k => (p[k] - h.mid[k]) * 0.85))); // prettier-ignore
+          loft = h.kind === 'loft' ? storey(h) : 0, // they live over the shop
+          dug = up || loft || h.kind === 'court' ? 0 : ground((u, v) => [c.at.x + h.mid[0] + u, c.at.z + h.mid[1] + v], 0, 0, c.at.y + y, h.out.map(p => [0, 1].map(k => (p[k] - h.mid[k]) * 0.85))); // prettier-ignore
         if (dug > 0.6) continue; // built into the hill: nobody has dug it out yet
-        const room = up ? roomOf(own, own.out.map(() => ({ free: 9, other: null, high: 0 })), THICK) : roomOf(h, Q.fabric.near(h), THICK), // prettier-ignore
+        const room = up ? roomOf(own, own.out.map(() => ({ free: 9, other: null, high: 0 })), THICK) : roomOf(h, Q.fabric.near(h), THICK, loft ? 1 : 0), // prettier-ignore
           stone = own.mat === 'stone' || (own.reused && own.mat === 'daub');
         if (!up && dug > 0.05) {
           room.high -= dug;
@@ -179,7 +194,7 @@ export function indoors(g) {
         }
         add(l, {
           id,
-          d: { x: c.at.x + own.mid[0], y: c.at.y + 0.03 + y + (top?.y ?? dug) + (h.kind === 'court' ? LIFT : 0), z: c.at.z + own.mid[1], yaw: 0 }, // prettier-ignore
+          d: { x: c.at.x + own.mid[0], y: c.at.y + 0.03 + y + (top?.y ?? dug + loft) + (h.kind === 'court' ? LIFT : 0), z: c.at.z + own.mid[1], yaw: 0 }, // prettier-ignore
           room,
           wall: stone ? STONE : WALL[own.mat],
           above: own.reused
@@ -224,7 +239,15 @@ export function indoors(g) {
         if (!q?.folk || hypot(h.x - x, h.z - z) > 60) continue;
         h.plots.slice(0, q.houses).forEach((p, i) => {
           if (hypot(h.x + p.x - x, h.z + p.z - z) > r + 6) return;
-          const who = dweller(g, h, i, land === sands);
+          const who = dweller(g, h, i, land === sands),
+            { people } = who;
+          delete who.people;
+          if (people?.length)
+            drawn(`${h.id}/${i}`, who, () => {
+              const kin = g.artists.village(h.world, people);
+              for (const p of kin) g.artists.homes.set(p.key, `${h.id}/${i}`);
+              return { kin, at: { x: h.x, z: h.z, place: q.name ?? h.world.set?.places?.[h.id]?.name }, all: g.artists.village(h.world, h.world.at(h.id)) }; // prettier-ignore
+            });
           cot(l, land.homes, `${h.id}/${i}`, { ...p, x: h.x + p.x, z: h.z + p.z }, h.y, who);
         });
       }
@@ -245,6 +268,12 @@ export function indoors(g) {
         const who = { seed: p.seed, trade: 'farmer', ...folk(h.folk, q => farms.life.age(q)), means: h.hall ? 0.9 : min(0.7, 0.18 + 0.14 * h.has.length), years: h.hall ? 40 : max(0.3, (farms.life.s.day - h.since) / YEAR), short: h.thin, faith: hash(round(p.x), 1, 2024) < 0.4 ? 'mother' : null }; // prettier-ignore
         if (!h.hall) lived(who, farms.life.past(o, p.i));
         if (h.hall) Object.assign(who, { heads: 3, kids: 0, women: some(3, p.seed), trade: 'landlord' });
+        if (h.hall) drawn(`${o.id}/${p.i}`, who, () => ({ kin: [], at: { x: o.x, z: o.z, place: A.name } }));
+        else
+          drawn(`${o.id}/${p.i}`, who, () => ({
+            kin: g.artists.farm(h),
+            at: { x: o.x, z: o.z, place: A.name },
+          }));
         cot(l, farms.homes, `${o.id}/${p.i}`, p, g.sample(p.x, p.z), who);
       }
     }
@@ -269,6 +298,7 @@ export function indoors(g) {
             who,
             folk(mine, p => g.date() / YEAR - p.born),
           );
+        if (o.kind !== 'heal') drawn(`lone ${o.id}`, who, () => ({ kin: mine.map(p => g.artists.alone(edge.loners.world, p)), at: { x: o.x, z: o.z } })); // prettier-ignore
         if (e.lodge) {
           const by = now({ ...who, means: 0.4 + 0.2 * u(3) }),
             room = given(e.lodge, (a, b) => g.sample(...e.to(a, b)) - o.y, by);

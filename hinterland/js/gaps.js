@@ -263,6 +263,47 @@ const DRAW = {
       if (q(i) < 0.8) b.block(Math.cos(g) * 0.95 * r, -0.3, Math.sin(g) * 0.95 * r, 0.34, 0.65 + 0.15 * q(9 + i), 0.8, { mat: STONE, yaw: -g, seed: q(20 + i) }); // prettier-ignore
     }
   },
+  // Where the messenger birds of the city live (pigeons.js): a tower of clay with pots built into it, or a house of boards on posts, that a marten can't climb.
+  loft(b, f, { q, dry }) {
+    const hole = (x, y, z, yaw = 0) =>
+      f.block(x, y, z, 0.15, 0.19, 0.03, { mat: EARTH, tx: 0.1, ...no, yaw });
+    if (dry) {
+      const front = y => 1.15 * (1 - 0.2 * ((y + 0.5) / 4.4)) + 0.01;
+      b.block(0, -0.5, 0, 2.3, 4.4, 2.3, { mat: DAUB, tx: 0.8, tz: 0.8, seed: q(4) });
+      b.block(0, 3.86, 0, 2.1, 0.12, 2.1, { mat: DAUB, seed: q(5) }).block(0, 3.98, 0, 1.4, 0.42, 1.4, { mat: DAUB, seed: q(6), tx: 0.6, tz: 0.6 }); // prettier-ignore
+      for (let j = 0; j < 4; j++)
+        for (let i = -2; i <= 2; i++) {
+          const y = 1.55 + j * 0.52,
+            x = i * 0.34 + 0.05 * (q(60 + j * 5 + i) - 0.5);
+          hole(x, y, front(y + 0.1));
+          if ((i + j) & 1) stick(f, [x, y - 0.03, front(y) - 0.15], [x, y - 0.03, front(y) + 0.3], 0.05);
+        }
+      b.block(0.1, 0, 1.13, 0.62, 1.05, 0.07, { mat: WOOD, course: 0.3, seed: q(1) });
+    } else {
+      for (const x of [-1, 1])
+        for (const z of [-0.75, 0.75]) {
+          b.block(x, -0.6, z, 0.16, 2.6, 0.16, { mat: WOOD, seed: q(x + z + 5) });
+          f.block(x, 1.62, z, 0.42, 0.05, 0.42, { mat: IRON, ...no }); // what stops the marten
+        }
+      b.block(0, 1.95, 0, 2.5, 0.12, 2, { mat: WOOD, seed: q(1) }).block(0, 2.07, 0, 2.3, 1.15, 1.6, { mat: WOOD, course: 0.22, seed: q(2) }); // prettier-ignore
+      const e = 1.4, R = [[-e, 3.05, 1.15], [e, 3.05, 1.15], [e, 3.72, 0], [-e, 3.72, 0]]; // prettier-ignore
+      for (const s of [1, -1]) {
+        const P = (s > 0 ? R : [R[1], R[0], R[3], R[2]]).map(p => [p[0], p[1], p[2] * s]);
+        b.hex([...P, ...P.map(p => [p[0], p[1] + 0.1, p[2]])], { mat: WOOD, seed: q(3 + s), course: 0.25 }); // prettier-ignore
+        b.hex([[s * 1.15 - 0.05, 3.2, -0.8], [s * 1.15 + 0.05, 3.2, -0.8], [s * 1.15 + 0.05, 3.2, 0.8], [s * 1.15 - 0.05, 3.2, 0.8], [s * 1.15 - 0.05, 3.7, -0.04], [s * 1.15 + 0.05, 3.7, -0.04], [s * 1.15 + 0.05, 3.7, 0.04], [s * 1.15 - 0.05, 3.7, 0.04]], { mat: WOOD, seed: q(9), solid: false }); // prettier-ignore
+      }
+      for (let j = 0; j < 2; j++) for (let i = -2; i <= 2; i++) hole(i * 0.4, 2.28 + j * 0.48, 0.82);
+      f.block(0, 2.12, 0.98, 2.2, 0.06, 0.34, w);
+      for (const x of [0.72, 1.12]) stick(f, [x, 0, 1.75], [x, 2.05, 1.05], 0.06);
+      for (let i = 1; i < 6; i++) stick(f, [0.68, i * 0.35, 1.75 - i * 0.12], [1.16, i * 0.35, 1.75 - i * 0.12], 0.045); // prettier-ignore
+    }
+    // the baskets they travel in, with a lid; and what is under a ledge where birds sit
+    for (let i = 0; i < 3; i++) {
+      const p = put(f, -1.2 + 0.1 * i, i === 2 ? 0.42 : 0, 0.35 + 0.62 * (i % 2), q(20 + i));
+      p.block(0, 0, 0, 0.58, 0.38, 0.42, { mat: STRAW, course: 0.1, seed: q(23 + i), ...no }).block(0, 0.38, 0, 0.62, 0.05, 0.46, { mat: STRAW, ...no }); // prettier-ignore
+    }
+    for (let i = 0; i < 9; i++) f.block((q(30 + i) - 0.5) * 2, 0.012, 0.9 + 0.35 * q(40 + i), 0.09, 0.01, 0.13, { mat: DAUB, tx: 1.2, ...no, yaw: 6 * q(50 + i) }); // prettier-ignore
+  },
   well(b, f, { q, y, dry }) {
     // older than most of the houses round it
     const o = dug(floor(1e5 * q(1)), {
@@ -316,6 +357,18 @@ export function fill(b, f, g, { k, y = () => 0, dry = false, dyes }) {
     draw = DRAW[g.kind];
   draw?.(b, f, { a: g.wide / 2, d: g.deep / 2, q, k, y, dry, dyes, by: g.by });
 }
+// Which yard the messenger birds of a city have (pigeons.js): one of those between the houses, near to where there is grain, and where nobody goes to bed early. gaps: as townfill.js has them.
+export function yard(gaps, plan, look) {
+  const by = ['granary', 'seat', 'granary', 'church'].map(k => plan.place(k)).filter(Boolean),
+    p = by[floor(hash(look, 7, 2391) * by.length)];
+  if (!p) return null;
+  const l = gaps.filter(
+      g => ['yard', 'garden', 'tree', 'shed'].includes(g.kind) && min(g.wide, g.deep) > 3.3,
+    ),
+    far = g => Math.hypot(g.x - p.x, g.z - p.z);
+  return l.length ? l.reduce((a, b) => (far(b) < far(a) ? b : a)) : null;
+}
+
 // Trees that stand in a city: [{ x, z, s: how big, old }], from its middle.
 export const trees = fill =>
   fill.gaps.flatMap((g, i) => {

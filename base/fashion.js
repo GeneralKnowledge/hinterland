@@ -226,7 +226,9 @@ export class Fashion {
       poor = c.chest < 8;
     s.pomp = step(was, likes * has, poor ? 0.02 : 0.005);
     if (s.pomp > 0.35) {
-      c.chest = tidy(Math.max(0, c.chest - 0.16 * s.pomp));
+      const n = Math.min(c.chest, 0.16 * s.pomp);
+      c.chest -= n;
+      court.trade.purses.put(court.seat, n);
       // brocade is a hard thing to look at on an empty stomach
       if (court.N.hunger > 0.3) {
         c.trust = tidy(clamp(c.trust - 0.002 * s.pomp));
@@ -241,7 +243,7 @@ export class Fashion {
       this.#note('had a crown made', { by: R.name, name: R.name, w: 1 });
     } else if (s.crown && poor && s.pomp < 0.3) {
       s.crown = null;
-      c.chest = tidy(c.chest + 18);
+      c.chest += court.trade.purses.take(court.seat, 18);
       this.#note('sold the crown', { by: R.name, name: R.name, w: 2 });
     }
   }

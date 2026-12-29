@@ -131,7 +131,7 @@ test('somebody new in the seat may see it differently, and whoever has the seat 
 test('in Birchholt one is called, answers, and is not spoken to once one has been sent away', () => {
   const g = game();
   g.day = 260;
-  g.village = new Village(g, { live: new Map() });
+  g.village = new Village(g, { world: () => null });
   g.village.keys();
   const { L, b } = g.village,
     judge = L.judge(),

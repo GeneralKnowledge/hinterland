@@ -19,6 +19,7 @@ export const DITCH = 22, // so far out the ditch and its bank go: nobody builds 
 const SIZE = {
   wagons: h => [17 + 7 * h(1), 12 + 4 * h(2), 0.09, 1.2],
   wash: () => [6.6, 4.6, 0.12, 0.8],
+  pits: h => [7.6 + 1.6 * h(1), 5.6, 0.12, 0.9], // where hides become leather
   stall: h => [2.5 + 0.7 * h(1), 2.2, 0.14, 0.5],
   ale: h => [5.2 + h(1), 4.2, 0.12, 0.8],
   shelter: h => [9 + 3 * h(1), 4.4, 0.1, 1],
@@ -36,6 +37,7 @@ const WANTED = {
   wagons: (n, busy) => 0.9 * busy + n.stall / 11,
   stall: (n, busy) => 1.5 * busy + 0.3 * n.hut,
   wash: (n, busy) => 0.8 * busy + n.hut / 26,
+  pits: n => (n.hut < 9 ? 0 : n.pits ? n.hut / 60 : 4), // one there must be, and nobody wants two
   hut: (n, busy, i) => 0.6 + 0.62 * i,
   fire: n => n.hut / 5.5,
   ale: n => (n.hut + 2 * n.stall) / 17,
@@ -56,6 +58,7 @@ const HOMELY = { pen: 1, line: 1, patch: 1, fire: 1 }; // these belong to somebo
 //   gates         [{ x, z, use }] use: how much goes through it, 0..1
 //   roads         points every few metres along every road outside: [{ x, z, half, use }], half: half as wide as it is
 //   ground(x, z)  how high it lies;  wet(x, z): metres to the nearest water;  free(x, z): nobody else has anything there
+//   leans         so far out the foot of the wall ends, if the poor may have it for the back of their house; nobody may while the ruler pushes them off
 // many: how many things have come by now. back: how far from the line whoever rules lets anybody build. dare: how little people care about that, 0..1;
 // they come as close as they can get away with, some of them closer than others.
 export function settle(...a) {
@@ -73,7 +76,7 @@ export function* settling(
   place,
   { many = 60, back = 0, dare = 0.35, kinds = WANTED, sizes = SIZE, about = 62, bench = 150, had = [] } = {},
 ) {
-  const { off, ground, wet = () => 99, free = () => true, near: least0 = DITCH } = place,
+  const { off, ground, wet = () => 99, free = () => true, near: least0 = DITCH, leans = null } = place,
     gates = place.gates.map((g, i) => ({ ...g, i })),
     things = [],
     ways = [], // [{ kind, since, pts, half, doors }]: a lane, or a street once more than fourteen doors lead to it
@@ -167,7 +170,7 @@ export function* settling(
       const p = to((u * w) / 2, (v * d) / 2),
         o = off(...p);
       if (o < least || o > far + (kind === 'rest' ? 120 : 0) || !free(...p)) return 0;
-      if (wet(...p) < (kind === 'wash' ? 1.5 : 4)) return 0;
+      if (wet(...p) < (kind === 'wash' || kind === 'pits' ? 1.5 : 4)) return 0;
       const y = ground(...p);
       lo = min(lo, y);
       hi = max(hi, y);
@@ -211,8 +214,33 @@ export function* settling(
     let best = null;
     for (let t = 0; t < (kind === 'wagons' ? 220 : 90); t++) {
       const q = m => hash(key + i * 13, t * 7 + m, 2302);
-      let x, z, yaw, road;
-      if (along || !(things.length + had.length) || q(1) < 0.3) {
+      let x,
+        z,
+        yaw,
+        road,
+        close = least;
+      if (leans !== null && kind === 'hut' && back < 20 && t % 3 === 0) {
+        // one wall of the house is there already, and it is a good one
+        // and the next one has the neighbour's wall as well
+        const row = q(1) < 0.6 && things.filter(o => o.leans),
+          o = row?.length ? row[floor(q(2) * row.length)] : gates[floor(q(2) * gates.length)],
+          a = q(3) * 6.283,
+          r = row?.length ? 3 + 6 * q(5) : 12 + 34 * q(5);
+        x = o.x + cos(a) * r;
+        z = o.z + sin(a) * r;
+        let nx, nz;
+        for (let k = 0; k < 3; k++) {
+          nx = off(x + 0.7, z) - off(x - 0.7, z);
+          nz = off(x, z + 0.7) - off(x, z - 0.7);
+          const l = hypot(nx, nz) || 1,
+            go = leans + d / 2 + 0.06 - off(x, z);
+          x += (nx / l) * go;
+          z += (nz / l) * go;
+        }
+        if (hypot(nx, nz) < 1.1 || abs(leans + d / 2 + 0.06 - off(x, z)) > 0.1) continue; // in a corner of the wall
+        yaw = atan2(-nx, -nz);
+        close = leans;
+      } else if (along || !(things.length + had.length) || q(1) < 0.3) {
         const n = floor(q(2) * roads.length);
         road = roads[n];
         if (kind === 'rest' ? road.off < bench - 65 + back : road.off > edge) continue;
@@ -237,13 +265,14 @@ export function* settling(
         if (!s) continue;
         yaw = atan2(x - s.x, z - s.z);
       }
-      yaw += (q(6) - 0.5) * (along ? 0.24 : 0.7); // by eye
-      const flat = fits(kind, x, z, yaw, size, least, edge);
+      if (close === least) yaw += (q(6) - 0.5) * (along ? 0.24 : 0.7); // by eye
+      const flat = fits(kind, x, z, yaw, size, close, edge);
       if (!flat) continue;
       const to = frame(x, z, yaw),
         door = to(0, -d / 2 - 0.5),
         way = path(...door);
-      if (!way || way.long > 16) continue;
+      // along the foot of the wall one goes further
+      if (!way || way.long > (close === least ? 16 : 34)) continue;
       const g = roads.reduce((a, b) =>
           (b.x - x) ** 2 + (b.z - z) ** 2 < (a.x - x) ** 2 + (a.z - z) ** 2 ? b : a,
         ),
@@ -265,6 +294,9 @@ export function* settling(
       if (kind === 'stall') v += 0.3 * min(3, beside('stall', 8)) + 0.4 * min(1, beside('wagons', 26));
       if (kind === 'wagons') v -= 1.5 * beside('wagons', 70);
       if (kind === 'wash') v += wet(x, z) < 40 ? 2.6 * exp(-wet(x, z) / 14) : 0.9 * min(1, beside('wagons', 22)) - beside('wash', 60); // prettier-ignore
+      if (kind === 'pits') v += 2.2 * exp(-wet(x, z) / 18) - 0.35 * beside('hut', 12) - 0.6 * min(2, beside('stall', 16)) - 0.8 * beside('wash', 22) - 1.4 * pull; // prettier-ignore
+      if (kind === 'hut') v -= 0.7 * min(1, beside('pits', 11));
+      if (close !== least) v += 0.4;
       if (kind === 'hut') v += 0.22 * min(5, beside('hut', 8)) + 0.3 * min(1, beside('fire', 9)) - 0.045 * way.long - 0.5 * min(1, beside('heap', 6)); // prettier-ignore
       if (kind === 'fire') v += 0.4 * min(5, beside('hut', 9)) - 2 * beside('fire', 13);
       if (kind === 'ale') v += 0.4 * min(3, beside('stall', 18)) + 0.6 * min(1, beside('wagons', 26)) - 2 * beside('ale', 50); // prettier-ignore
@@ -274,7 +306,8 @@ export function* settling(
       if (kind === 'heap') v += 0.05 * way.long - 0.35 * beside('hut', 5) + 0.25 * min(3, beside('hut', 14)) - beside('heap', 20); // prettier-ignore
       if (['line', 'pen', 'patch'].includes(kind))
         v += 0.5 * min(2, beside('hut', 6)) - 0.6 * beside(kind, 9);
-      if (!best || v > best.v) best = { v, x, z, yaw, way, door, off: off(x, z), gate: g.g.i, use: g.use };
+      if (!best || v > best.v)
+        best = { v, x, z, yaw, way, door, leans: close !== least, off: off(x, z), gate: g.g.i, use: g.use };
     }
     if (!best) {
       miss++;
@@ -289,6 +322,7 @@ export function* settling(
     // what a hut stands beside, it uses: the side of another, or the wagons' fence
     if (kind === 'wagons') o.carts = parked(o, h);
     if (kind === 'stall') o.sells = GOODS[floor(h(11) * GOODS.length)];
+    if (best.leans) o.leans = true;
     things.push(o);
     add(there, o);
     // everybody who lives further in comes by here

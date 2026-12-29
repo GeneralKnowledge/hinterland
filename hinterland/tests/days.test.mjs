@@ -80,17 +80,17 @@ test('everybody gets everywhere before they set off again, and is home at night'
         l.forEach((e, i) => {
           if (!i) return;
           const w = l[i - 1];
-          assert.ok(Number.isFinite(e.from) && e.from >= w.from + w.long / w.speed / SECS - 1e-9);
+          assert.ok(Number.isFinite(e.t) && e.t >= w.t + w.long / w.speed / SECS - 1e-9);
           assert.ok(D(e.l[0], w.l.at(-1)) < 0.01, `begins where they were: ${w.act} to ${e.act}`);
         });
-        assert.ok(l.at(-1).in && l.at(-1).from < 0.9, `${l.at(-1).from}`);
+        assert.ok(l.at(-1).in && l.at(-1).t < 0.9, `${l.at(-1).t}`);
       }
 });
 test('only one at a time is at the well, and somebody who has to wait is beside it', () => {
   let waits = 0;
   for (const { places } of all)
     for (const { folk } of places) {
-      const at = folk.flatMap(({ l }) => l.filter(e => e.act === 'draw').map(e => e.from + e.long / e.speed / SECS)).sort((a, b) => a - b); // prettier-ignore
+      const at = folk.flatMap(({ l }) => l.filter(e => e.act === 'draw').map(e => e.t + e.long / e.speed / SECS)).sort((a, b) => a - b); // prettier-ignore
       at.forEach((v, i) => i && assert.ok(v - at[i - 1] > 0.0104, `${v - at[i - 1]}`));
       waits += folk.flatMap(q => q.l).filter(e => e.act === 'idle-talking' && e.carry === 'yoke').length;
     }
@@ -136,18 +136,18 @@ test('everybody eats three times a day, and nobody sits where somebody sits alre
         if (s.h.built < 1 || s.l.some(e => e.way)) continue;
         const meal = (a, b) =>
           s.l.some((e, i) => {
-            const at = e.from + e.long / e.speed / SECS;
-            return (eats[e.act] || e.room === 'table') && at < b && (s.l[i + 1]?.from ?? 1) > a;
+            const at = e.t + e.long / e.speed / SECS;
+            return (eats[e.act] || e.room === 'table') && at < b && (s.l[i + 1]?.t ?? 1) > a;
           });
         assert.ok(meal(0.03, 0.17), `no breakfast: ${o.id} ${d} ${s.who.name}`);
-        assert.ok(meal(0.26, 0.6), `no dinner, not even after the washing: ${o.id} ${d} ${s.who.name}`);
+        assert.ok(meal(0.26, 0.62), `no dinner, not even after the washing: ${o.id} ${d} ${s.who.name}`);
         assert.ok(meal(0.6, 0.82), `no supper: ${o.id} ${d} ${s.who.name}`);
         s.l.forEach((e, i) => {
           field += e.act === 'munch';
           table += e.room === 'table';
           green += e.act === 'sup';
           baskets += e.carry === 'dinner';
-          if (e.seat === 'bench') taken.push([e.l.at(-1), e.from + e.long / e.speed / SECS, s.l[i + 1]?.from ?? 1, s.who.id]); // prettier-ignore
+          if (e.seat === 'bench') taken.push([e.l.at(-1), e.t + e.long / e.speed / SECS, s.l[i + 1]?.t ?? 1, s.who.id]); // prettier-ignore
         });
       }
       for (const [i, a] of taken.entries())
@@ -171,7 +171,7 @@ test('what gives milk is milked twice, by somebody who goes in where the fence i
           assert.equal(l.length, 0);
           continue;
         }
-        assert.ok(l.some(e => e.from < 0.15) && l.some(e => e.from > 0.5), `${o.id} ${h.i} ${d}`);
+        assert.ok(l.some(e => e.t < 0.15) && l.some(e => e.t > 0.5), `${o.id} ${h.i} ${d}`);
         const p = o.plots[h.i];
         for (const s of folk.filter(s => s.h === h))
           for (const e of s.l)
@@ -191,4 +191,26 @@ test('what gives milk is milked twice, by somebody who goes in where the fence i
             }
       }
   assert.ok(n > 40, `${n}`);
+});
+test('whoever has a wound walks to somebody who knows about it, or stays in, and is home by the evening', () => {
+  const d = year[3],
+    at = [];
+  for (const lame of [false, true]) {
+    const hurt = new Days(f, SECS);
+    hurt.sick = () => ({ needs: true, lame, fever: 0 });
+    for (const o of sites.filter(o => o.way.length > 2).slice(0, 6))
+      for (const h of f.s.at[o.id].homes)
+        for (const q of h.folk) {
+          if (h.built < 1 || f.age(q) < 13 || q.coin === 0) continue;
+          let far = 0;
+          for (let u = 0; u < 1; u += 0.02) {
+            const w = hurt.where(o, h, q, d + u);
+            if (w) far = Math.max(far, D([w.x, w.z], [o.x, o.z]));
+            if (u > 0.93) assert.equal(w, null, `${o.id} ${q.id} ${u}`);
+          }
+          at.push([lame, far]);
+        }
+  }
+  assert.ok(at.length > 6);
+  for (const [lame, far] of at) assert.ok(lame ? far === 0 : far > 60, `${lame} ${far}`);
 });

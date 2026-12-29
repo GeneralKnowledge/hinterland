@@ -466,8 +466,8 @@ export function turned(X, Y, Z) {
   const s = 2 * Math.sqrt(1 + Z[2] - X[0] - Y[1]);
   return [(Z[0] + X[2]) / s, (Z[1] + Y[2]) / s, 0.25 * s, (X[1] - Y[0]) / s];
 }
-export function poses(d, rows) {
-  const t = new THREE.DataTexture(d, PARTS * 2, rows, THREE.RGBAFormat, THREE.FloatType);
+export function poses(d, rows, wide = PARTS * 2) {
+  const t = new THREE.DataTexture(d, wide, rows, THREE.RGBAFormat, THREE.FloatType);
   t.minFilter = t.magFilter = THREE.NearestFilter;
   t.generateMipmaps = false;
   t.needsUpdate = true;
@@ -1282,10 +1282,11 @@ export class Mover {
     this.does = use;
     this.hands?.(moves, a, dt); // things held, if the crowd draws them: atwork.js
     moves.write(a, out, o, this.level);
-    const spear = p.gear === SPEAR && (p.fray === 'fight' || this.lays > 0.01);
+    const hurls = p.plays?.name === 'throws',
+      spear = p.gear === SPEAR && !hurls && (p.fray === 'fight' || this.lays > 0.01);
     if (spear) this.#spear(moves, a, p, dt, out, o);
     // the other hand on what takes both: atwork.js again
-    if (this.second?.(moves, a, dt, out, o)) {
+    if (!hurls && this.second?.(moves, a, dt, out, o)) {
       moves.write(a, out, o, this.level);
       if (spear) this.#spear(moves, a, p, 0, out, o);
     }

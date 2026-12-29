@@ -1,4 +1,4 @@
-// The street inside the gate of Meridian as somebody meets it: node hinterland/tools/street.mjs [walk] [day] [hands]
+// The street inside the gate of Meridian as somebody meets it: node hinterland/tools/street.mjs [walk] [day] [hands] [wounds]
 // walk: everybody at every hour of eight days, nobody jumping or standing in a wall. day: one day from the baker to the watch. hands: buying bread, giving,
 // carrying a sack, knocking a porter down, saving. LOOK=folder keeps pictures; SIZE=1280x720 sets how large they are.
 import path from 'node:path';
@@ -57,12 +57,69 @@ await p.evaluate(n => {
 const look = async name => {
     if (!LOOK) return;
     await p.evaluate(() => {
+      game.shell.play();
+      document.querySelectorAll('.panel, #pause').forEach(e => (e.hidden = true));
       game.update(0.001);
       game.draw(true);
     });
     await p.screenshot({ path: path.join(LOOK, name + '.jpg'), type: 'jpeg', quality: 90 });
   },
-  parts = { walk, day, hands };
+  parts = { walk, day, hands, wounds };
+
+// Eight people are cut one evening. In the morning they go to the barber-surgeon, or are gone to, and carry a bandage from then on.
+async function wounds() {
+  const r = await p.evaluate(() => {
+    go(mid(20), mid(70), 0.5);
+    const S = L.street,
+      W = game.surgeons.street(C.name),
+      l = L.members.filter(m => S.age(S.s.people[m.id]) > 16 && m.id !== S.barber.who.id).slice(0, 8);
+    l.forEach((m, i) => W.hurts(m.id, ['armL', 'legR', 'belly', 'head', 'armR', 'back', 'legL', 'armL'][i], 0.35 + 0.06 * i, 'cut')); // prettier-ignore
+    go(mid(20), mid(70), 0.17);
+    const todo = S.s.todo.filter(e => e[1] === 'sewn');
+    window.ill = l.map(m => m.id);
+    return {
+      barber: S.barber.who.name,
+      trade: S.of(S.barber.who).trade,
+      todo,
+      n: Object.keys(game.surgeons.book.of).length,
+    };
+  });
+  console.log(r);
+  say(r.todo.length > 4, `${r.todo.length} of eight are seen to`);
+  await p.evaluate(
+    u => {
+      const h = L.street.of(L.street.barber.who),
+        a = L.street.front(h, 5, 2.6),
+        b = L.street.front(h, 1.2, 0.6);
+      go(a, b, u - 0.006, -0.12);
+    },
+    r.todo.find(e => e[0] > 0.2)[0],
+  );
+  await look('barber');
+  const q = await p.evaluate(() => {
+    const S = L.street,
+      h = S.of(S.barber.who);
+    go(S.front(h, 1.8, 1.2), S.front(h, 0, 0), 0.7);
+    game.st.hp = 0.5;
+    game.st.bag.coin = 5;
+    const o = L.hands(game.st).find(o => /wounds/.test(o.label));
+    o?.act();
+    return { label: o?.label, hp: game.st.hp, coin: game.st.bag.coin, left: ill.map(i => game.surgeons.ails(`${C.name}:${3000 + i}`)).map(a => a && [a.worst.key, a.worst.care, +a.hope.toFixed(2), +a.fever.toFixed(2)]) }; // prettier-ignore
+  });
+  console.log(JSON.stringify(q));
+  say(q.hp > 0.9 && q.coin === 4, 'the traveller is sewn up for a coin');
+  say(q.left.filter(a => !a || a[1] > 0.5).length > 4, 'most of them have been sewn');
+  await p.evaluate(() => {
+    const S = L.street,
+      m = L.members.filter(m => ill.includes(m.id) && !L.walk.find(e => e.m === m).o.hid)[0];
+    if (!m) return;
+    const { o } = L.walk.find(e => e.m === m),
+      x = o.x - C.at.x,
+      z = o.z - C.at.z;
+    go([x - 2.2 * Math.sin(o.yaw), z - 2.2 * Math.cos(o.yaw)], [x, z], S.s.u + 0.0005, -0.1);
+  });
+  await look('bandaged');
+}
 
 async function walk() {
   const r = await p.evaluate(() => {

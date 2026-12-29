@@ -85,6 +85,7 @@
   const shot = () => (stage.light(0.24, 60), stage.draw(0, { full: true }), stage.draw(0, { full: true }));
   shot();
   window.bench = {
+    stage,
     KINDS,
     names: Object.keys(coats).filter(k => KINDS[k] && !KINDS[k].two && KINDS[k].legs[0]),
     DO: Object.keys(DO),

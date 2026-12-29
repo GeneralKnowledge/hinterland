@@ -6,6 +6,7 @@ import { hash, smooth } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
 import { sample, water } from './map.js';
 import { shares, WEALD, VERDURE } from './lands.js';
+import { herons as season } from './treetops.js';
 
 const { sin, cos, hypot, floor, min } = Math,
   NEAR = 230,
@@ -22,10 +23,11 @@ export class Herons extends Waders {
         dark: () => smooth(0.02, -0.12, g.sky.sun.y),
         trees: (x, z, r, n) => g.grove.tops(x, z, r, n),
         shore: (x, z) => this.shore(x, z),
+        nests: at => this.nests(at),
       },
       {
         many: TOUCH ? 1 : 2,
-        ring: (x, z, size) => g.life?.play?.water?.ring?.(x, z, size),
+        ring: (x, z, size) => g.life?.now?.water?.ring?.(x, z, size),
         call: (what, x, y, z) => {
           const { eye } = g.stage,
             [dx, dz] = [x - eye.x, z - eye.z];
@@ -46,6 +48,20 @@ export class Herons extends Waders {
   #banks(x, z, r) {
     const { land } = this.g.smalls;
     return ['bank', 'reeds'].flatMap(k => land.places(k, x, z, r));
+  }
+  // The tree tops by that water in which they have their nests, from the end of winter until midsummer.
+  nests(at) {
+    const { treetops } = this.g;
+    if (!treetops) return [];
+    if (!season(treetops.day)) return [];
+    // asked again now and then, and soon while the trees over there are not planted yet; what was found once stays
+    const now = performance.now();
+    if (!(now < at.until)) {
+      const l = treetops.heronry(at);
+      if (l.length || !at.own) at.own = l;
+      at.until = now + (l.length ? 60e3 : 1e3);
+    }
+    return at.own;
   }
   // A place in the shallows by the bank nearest to (x, z): out from it as far as a heron's legs are long.
   shore(x, z) {

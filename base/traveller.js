@@ -166,6 +166,7 @@ export class Traveller {
     const o = { side: THREE.DoubleSide },
       worn = {
         uShade: this.uShade,
+        uGore: (this.uGore = stage.goreOfMine ??= { value: new THREE.Vector4() }),
         uCloth: { value: new THREE.Vector3(...cloth) },
         uTunic: { value: new THREE.Vector3(...LINEN) },
         uDust: { value: new THREE.Vector3(...dust) },
@@ -946,7 +947,8 @@ export class Traveller {
     }
     this.jolts?.bend(M, A, dt);
     // a movement made of key poses (acts.js), as others have them: plays { name, t, ... }
-    if (this.plays || this.player) (this.player ??= new Player()).bend(M, A, { plays: this.plays }, dt, this.clock);
+    if (this.plays || this.player)
+      (this.player ??= new Player()).bend(M, A, { plays: this.plays }, dt, this.clock);
     this.touch?.(A, M); // whoever moves this body may bend the pose once more: base/doer.js does
     const at = M.write(A, out, 0),
       y = this.yaw,

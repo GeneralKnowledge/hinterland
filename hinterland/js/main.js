@@ -9,6 +9,8 @@ import { Walker } from 'base/walker.js';
 import { Prints } from 'base/prints.js';
 import { Scatter } from 'base/scatter.js';
 import { heaven } from 'base/climate.js';
+import { living } from './living.js';
+import { Countryfolk } from './countryfolk.js';
 import { Sound } from 'base/sound.js';
 import { Traveller } from 'base/traveller.js';
 import { Follow } from 'base/follow.js';
@@ -25,7 +27,7 @@ import { builtNear } from 'desert/js/world.js';
 import { waysNear } from 'ashlar/js/land.js';
 import { sample, out, water, linkWays, home } from './map.js';
 import { cities } from './cities.js';
-import { paving, repave } from './paving.js';
+import { Paving } from './paving.js';
 import { tidy } from './steading.js';
 import { swept } from './crossings.js';
 import { ground as cover } from './shade.js';
@@ -36,12 +38,26 @@ import { Air } from './air.js';
 import { POWERS } from './powers.js';
 import { Craft } from './craft.js';
 import { Traps } from './traps.js';
+import { Angling } from './angling.js';
+import { Skins } from './skins.js';
+import { Hound } from './hound.js';
+import { Evening } from './evening.js';
+import { Journal } from './journal.js';
+import { Artists } from './artists.js';
+import { Gallery } from './gallery.js';
+import { PaperMaps } from './papermaps.js';
+import { Bounties } from './bounties.js';
 import { Salvage } from './salvage.js';
 import { Crows } from './crows.js';
 import { Starlings } from './starlings.js';
+import { Pigeons } from './pigeons.js';
+import { Till } from './till.js';
+import { Journeys } from './journeys.js';
 import { Herons } from './herons.js';
 import { Colonies } from './marmots.js';
 import { Blackbirds } from './nests.js';
+import { Treetops } from './treetops.js';
+import { Underwater } from './underwater.js';
 import { Sandgrouse } from './sandgrouse.js';
 import { Goats } from './ibex.js';
 import { Vultures } from './vultures.js';
@@ -63,11 +79,13 @@ import { Foragers } from './rovers.js';
 import { Keeping } from './keeping.js';
 import { indoors } from './indoors.js';
 import { Snow } from './snow.js';
+import { Ice } from './ice.js';
 import { Haulage } from './haulage.js';
 import { Hives } from './bees.js';
 import { butterfliesOf } from './butterflies.js';
 import { Paths } from './paths.js';
 import { Healing } from './healer.js';
+import { Surgeons } from './surgeons.js';
 import { Creed } from './creed.js';
 import { Following } from './following.js';
 import { Churchyard } from './churchyard.js';
@@ -98,6 +116,7 @@ import { Thieving } from './thieving.js';
 import { Company } from './guild.js';
 import { Outcasts } from './outcasts.js';
 import { saving } from './game/saving.js';
+import { Sea, uniforms as shored } from './sea.js';
 
 // ------------------------------------------------------------------ the traveller, the ground and the sky
 // The places of the short automatic test: one of each kind there is, and the heaviest.
@@ -105,6 +124,22 @@ const MAIN =
   /^(The lake, where|Through the trav|Running from the forest|The lads|A fisherman|A marsh|A worked wood|An oasis|The mountains, from the forest|Running into the storm|Meridian, (the market|the street|inside the tavern)|Hartholm, (before the gate|the market|before the ruler|the smithy|inside the cath)|A farm that|Somebody who has lost a key|People of the wild: one of them has not|Homesteads by|A garden behind|A landlord|Hartholm at night|The high fall|A cave where|Oxlow|Underbough|Deep in the forest|Birchholt|Ashcote|Roughstead|A lake in the forest|Above Hartholm|The healer|Where people have just|Zestor)/;
 
 const st = fresh();
+// what the feet and the money of the cities have made of their ground
+const paving = new Paving(
+  CITIES.map(c => cities[c.id]),
+  {
+    seed: st.seed,
+    of: i => {
+      const c = window.game?.cities[i];
+      return (
+        c && {
+          fabric: c.quarter?.fabric,
+          ease: (c.trade?.node?.[CITIES[i].id] && c.trade.purses?.ease(c.trade.node[CITIES[i].id])) || 1,
+        }
+      );
+    },
+  },
+);
 const stage = new Stage(document.getElementById('view'), {
     sample,
     out,
@@ -118,14 +153,16 @@ const stage = new Stage(document.getElementById('view'), {
     moss: 'mixed',
     uniforms: {
       uPave: { value: CITIES.map(() => new Vector2()) },
-      tPave: { value: paving(CITIES.map(c => cities[c.id])) },
+      tPave: { value: paving.picture },
       ...Ways.uniforms(),
+      ...shored,
       ...greenery({ snow: 900, litter: true }),
     },
   }),
   { eye, U, sky } = stage;
 U.uBreeze.value.set(WIND[0], WIND[1], 0.5, 0);
 stage.before.push(() => CITIES.forEach((c, i) => U.uPave.value[i].set(c.x - eye.x, c.z - eye.z)));
+stage.before.push(() => paving.update(st.seed, window.BASE_TEST ? 1e9 : 3));
 const sound = new Sound(),
   body = new Walker(st),
   prints = new Prints(stage),
@@ -200,22 +237,23 @@ const g = {
   forested: (x, z) => shares(x, z)[WEALD] > 0.9,
   facing: () => (st.first ? st.yaw : one.yaw),
   hint: (line, s) => g.shell.hint(line, s),
-  repave: site =>
-    repave(
-      U.tPave.value,
-      CITIES.findIndex(c => cities[c.id] === site),
-      site,
-    ),
+  repave() {}, // whoever paints the streets sees by itself that a plan has changed (paving.js)
 };
 
 // ------------------------------------------------------------------ the parts, in the order they need each other
+join(g, { countryfolk: new Countryfolk(g) }); // the people of the towns, as everybody else knows them
 join(g, country(g));
+join(g, { till: new Till(g) }); // what the traveller pays and is paid
+join(g, { living: living(g) }); // the one clock of everything that lives
+join(g, { sea: new Sea(g) }); // the tide, the swell and the shore in the west
 join(g, { rovers: new Foragers(g) }); // foxes and wild boar
 join(g, { ibex: new Goats(g) }); // wild goats on the ledges of the mountains
 join(g, { marmots: new Colonies(g) }); // on the mountain meadows
 join(g, { nests: new Blackbirds(g) }); // on the stools of a wood that was cut
+join(g, { treetops: new Treetops(g) }); // dreys, and owls in hollow trees
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
 join(g, { shoals: new Fishes(g) }); // fish one can see, and salmon in autumn
+join(g, { underwater: new Underwater(g) }); // weed, and the eye that goes under
 join(g, { herons: new Herons(g) }); // one to a stretch of shore, where the fish are
 join(g, { fowl: new Waterfowl(g) }); // ducks and swans on still water
 join(g, { beavers: new BeaverPlace(g) }); // in the wood west of the lake
@@ -225,6 +263,7 @@ join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
 join(g, { butterflies: butterfliesOf(g) });
 join(g, { paths: new Paths(g) }); // where feet have worn the ground
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
+join(g, { surgeons: new Surgeons(g) }); // everybody's wounds, and who sees to them
 join(g, { following: new Following(g) }); // who goes with the traveller
 join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
 join(g, { churchyard: new Churchyard(g) }); // where Birchholt and Ashcote bury their dead
@@ -242,10 +281,21 @@ join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by t
 join(g, { craft: new Craft(g) });
 join(g, { finds: new Finds(g) }); // deer trails, what the wolves left, cold fires
 join(g, { crows: new Crows(g) }); // crows and magpies, and what they gather round
+join(g, { journeys: new Journeys(g) }); // cranes, geese and swallows
 join(g, { starlings: new Starlings(g) }); // hundreds of them before dark, from autumn to spring
+join(g, { pigeons: new Pigeons(g) }); // with letters, and those who stay at home
 join(g, { grouse: new Sandgrouse(g) }); // in the dry lands, and to water at sunrise
 join(g, { vultures: new Vultures(g) }); // over the dry lands, and down to what has died there
 join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
+join(g, { angling: new Angling(g) }); // a rod and a line, for whoever has made one
+join(g, { skins: new Skins(g) }); // hides, and what large birds leave behind
+join(g, { hound: new Hound(g) }); // a dog that goes hunting with the traveller
+join(g, { journal: new Journal(g) }); // what one has drawn
+join(g, { artists: new Artists(g) }); // and what others have
+join(g, { papermaps: new PaperMaps(g) }); // what they draw of the way
+join(g, { gallery: new Gallery(g) }); // what that looks like
+join(g, { bounties: new Bounties(g) }); // who is wanted, and what to do about it
+join(g, { evening: new Evening(g) }); // one's own fire, and whoever happens upon it
 join(g, { quarry: new Quarry(g) }); // deer that are run down on foot, and their tracks
 join(g, { drives: new Drives(g) }); // nets, and hunters who drive deer together
 join(g, { hunts: new Hunts(g) }); // a hunter who does the same, to be watched
@@ -273,6 +323,7 @@ join(g, pages(g));
 join(g, { life: new Life(g) });
 air.skies.course = () => heaven(g.date(), st.seed); // one weather for the sky, the fields, the villages and what people say of it (base/climate.js)
 join(g, { snow: new Snow(g) }); // when it snows, and what everybody leaves behind in it
+join(g, { ice: new Ice(g) }); // on still water in winter
 join(g, { wild: new Wild(g) });
 g.wild.troubles = g.needs.troubled;
 join(g, { outcasts: new Outcasts(g) }); // those who were sent away, at their fires

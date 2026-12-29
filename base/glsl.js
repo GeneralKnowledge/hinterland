@@ -1,4 +1,5 @@
 // Everything the graphics card draws with.
+import { splatF } from './glsl-gore.js';
 import { LEVELS } from './ground.js';
 
 export const COMMON = /* glsl */ `
@@ -18,6 +19,7 @@ uniform vec3 uDim; uniform float uCloud,uStormy,uDusk;
 uniform vec4 uCover;               // clouds that shade the ground: how much sky they take, how high they are, where the wind has carried them
 uniform vec4 uMist;                // mist lying low: how thick, from what height, how deep, how bright towards the sun
 uniform vec4 uUnder;               // the eye is under water: 1, how high the surface stands, how far one sees, how bright it is
+uniform float uPond;                // 0: the clear blue of the sea, 1: the green and brown of a pond, which lets less light through
 uniform vec4 uMan;                  // where someone stands, and whether they are there to be seen: the ground under them is a little darker
 float sat(float x){return clamp(x,0.,1.);}
 float hash12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -93,14 +95,14 @@ vec3 sunBent(){return vec3(uLight.x*.75,sqrt(1.-.5625*dot(uLight.xz,uLight.xz)),
 vec3 waterCol(vec3 v){
   float e=max(uUnder.y-uCam.y,0.),up=v.y*.5+.5,to=sat(dot(v,sunBent()));
   vec3 l=uAmbUp*.95+uAmbSide*.25+uLightCol*max(uLight.y,.10)*.62;
-  return uUnder.w*l*mix(vec3(.012,.085,.125),vec3(.10,.40,.43),up*up*up)*(1.+.8*to*to*to*to+1.3*pow(to,24.))*exp(-e*vec3(.09,.030,.022));
+  return uUnder.w*l*mix(mix(vec3(.012,.085,.125),vec3(.012,.042,.030),uPond),mix(vec3(.10,.40,.43),vec3(.075,.190,.115),uPond),up*up*up)*(1.+.8*to*to*to*to+1.3*pow(to,24.))*exp(-e*mix(vec3(.09,.030,.022),vec3(.24,.14,.22),uPond));
 }
 vec3 inWater(vec3 col,vec3 p){
   float d=length(p),dp=max(uUnder.y-p.y-uCam.y,0.);vec3 v=p/max(d,1e-4),s=sunBent();
   vec2 w=uCamMod+p.xz+s.xz/s.y*dp;float near=exp(-d*.045-dp*.085)*smoothstep(0.,.6,dp);
   if(near>.02){float a=textureLod(tN,w/16.+uTime*vec2(.021,.013),0.).x+textureLod(tN,w/8.-uTime*vec2(.024,.017)+.3,0.).y-1.;col*=1.+uUnder.w*near*(3.4*pow(sat(1.-abs(a)*4.2),4.)-.22);}
-  col*=exp(-dp*vec3(.115,.022,.016));
-  return mix(waterCol(v),col,exp(-pow(d/uUnder.z,1.25)*vec3(2.1,1.05,.95)));
+  col*=exp(-dp*mix(vec3(.115,.022,.016),vec3(.20,.10,.20),uPond));
+  return mix(waterCol(v),col,exp(-pow(d/uUnder.z,1.25)*mix(vec3(2.1,1.05,.95),vec3(1.45,1.0,1.3),uPond)));
 }
 float gBlue=.86;                          // how far night takes colour away: the sky keeps more of its own
 #ifdef TORCH
@@ -643,6 +645,7 @@ uniform float uShade;uniform vec3 uCloth,uTunic,uDust,uSkin,uHair; // 0 cloak, 1
 #ifdef DEEP
 uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];precision highp sampler3D;uniform sampler3D tLit,tBack;uniform vec3 uBakeAt,uBakeSize,uBake;
 #endif
+${splatF}
 void main(){
   float d=length(vP),id=vM.x;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 g=n;
   vec2 uv=vF.xy;vec4 n1=texture2D(tN,uv*1.3+vM.z),n2=texture2D(tN,uv*5.+vM.z*3.);
@@ -653,7 +656,7 @@ void main(){
   if(id>1.5&&id<2.5){float b=fract(uv.y*13.+uv.x*1.6);alb*=.62+.38*smoothstep(0.,.22,b);}
   float weave=(1.-smoothstep(2.,7.,d))*step(id,2.5);alb*=1.+weave*.10*(sin(uv.x*900.)*sin(uv.y*900.));
   vec3 t=normalize(cross(vec3(0.,1.,.01),g)),b=cross(g,t);n=normalize(n+(t*(n1.z-.5)+b*(n1.w-.5))*.9+(t*(n2.z-.5)+b*(n2.w-.5))*.35);
-  float cloth=step(id,1.5);
+  float cloth=step(id,1.5),lustre=1.;splat(alb,uv,uGore.x*(id<.5?.6:1.),step(id,3.5),lustre);
   if(id>5.5&&id<6.5){vec2 q=uv*vec2(95.,80.);q.x+=.5*mod(floor(q.y),2.);float far=smoothstep(3.,9.,d);alb*=mix(.35+1.3*smoothstep(.16,.03,abs(length(fract(q)-.5)-.33)),1.,far);}
   if(id>7.5&&id<8.5)alb*=.7+.5*sin(length(vec2(uv.y,0.))*260.)*(1.-smoothstep(3.,8.,d));
   #ifdef DEEP

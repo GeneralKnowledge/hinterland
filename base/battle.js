@@ -250,6 +250,7 @@ export class Battle {
     yaw,
     gear,
     wear = 0,
+    darts = 0, // throwing spears, to begin with; then `gear` is what they fight with afterwards
     heart = 0.5,
     skill = 0.3,
     health = 1,
@@ -265,7 +266,9 @@ export class Battle {
       x,
       z,
       yaw,
-      gear,
+      gear: darts ? GEAR.spear : gear,
+      own: gear,
+      darts,
       wear,
       skill,
       chief,
@@ -411,7 +414,7 @@ export class Battle {
   // An arrow has come down on somebody. o: of charge.js.
   shotAt(q, hit, o) {
     if (this.onShot?.(q, hit, o)) return;
-    this.struck(q, hit, { weight: 0.9, arrow: true, by: o.by });
+    this.struck(q, hit, { weight: o.kind === 'dart' ? 1.5 : 0.9, arrow: true, kind: o.kind, by: o.by });
   }
   // Whoever is about, by where they stand.
   about(x, z, r) {
@@ -500,6 +503,10 @@ export class Battle {
     if (!m.near) m.t += dt;
     for (const k of m.near ? [] : ['shy', 'stung', 'open']) if (m[k] > 0) m[k] -= dt;
     m.breath = clamp(m.breath + dt * (m.lands > 0 ? 0 : m.mode === 'flee' ? 0 : 0.028), 0, 1);
+    // what hangs in a shield has to be held up
+    if (m.load > 0) m.breath = Math.max(0, m.breath - dt * 0.035 * m.load);
+    if (m.ditch > 0 && (m.ditch -= dt) <= 0) this.loses(m, true, true);
+    if (m.darts > 0 || m.hurl) this.volleys.hurls(m, dt);
     if ((m.think -= dt) < 0) {
       m.think = 0.5;
       this.#heart(m);
@@ -563,12 +570,19 @@ export class Battle {
     this.loses(m, true);
     this.shock(m, 6, 0.016);
   }
+  // Something has stuck in somebody's shield and hangs there. Arrows are only a nuisance. A throwing spear drags it down, it cannot be got out in a hurry, and most
+  // let go of such a shield before the others are upon them; with two in it everybody does.
+  laden(q, kind) {
+    q.load = Math.min(1.3, (q.load ?? 0) + (kind === 'dart' ? 0.5 : 0.05));
+    if (kind === 'dart' && !(q.ditch > 0) && (q.load >= 1 || this.r() < 0.75))
+      q.ditch = this.between(0.4, 2.4);
+  }
   // It is out of their hands, and lies there. board: the shield.
   loses(m, board = false, broken = false, hit = null) {
     const wear = m.wear & BOARDS;
     if (board ? !wear : m.gear === GEAR.none) return;
     const it = { x: m.x + this.between(-0.5, 0.5), z: m.z + this.between(-0.5, 0.5), thing: true, broken, still: 1, ...(board ? { wear, gear: GEAR.none } : { gear: m.gear, wear: 0 }) }; // prettier-ignore
-    if (board) ((m.wear &= ~BOARDS), (m.bare = true));
+    if (board) ((m.wear &= ~BOARDS), (m.bare = true), (m.load = m.ditch = 0));
     else ((m.gear = GEAR.none), (m.empty = true));
     if (this.onDrop) this.onDrop(m, it, hit);
     else {
@@ -834,12 +848,17 @@ export class Battle {
 
   // ---- being struck
   // Something has met somebody; hit as from solid.js or guess(). off: what it has taken off, from severs() in wounds.js. Returns { stopped, out }.
-  struck(q, hit, { weight = 1, blunt = false, by = null, arrow = false, k = 1, off = null } = {}) {
+  struck(
+    q,
+    hit,
+    { weight = 1, blunt = false, by = null, arrow = false, kind = 'shaft', k = 1, off = null } = {},
+  ) {
     if (q.iron) return q.iron.struck(hit, { weight, blunt, by, arrow });
     const stopped = hit.part === 'shield' || hit.part === 'blade';
     if (by && !arrow) this.tale?.met();
     if (q.mode === 'dead' || q.mode === 'gone') return { stopped: false, out: true };
     if (stopped) {
+      if (arrow && hit.part === 'shield') this.laden(q, kind);
       q.breath = Math.max(0, q.breath - (arrow ? 0.01 : 0.055 * weight * (hit.part === 'shield' ? 1 : 1.5)));
       if (!q.near && q.breath < 0.15 && this.r() < 0.35) q.open = 0.9;
       if (by && !by.post) by.shy = this.between(0.3, 0.9);
@@ -900,6 +919,9 @@ export class Battle {
       this.falls(q, hit.dx, hit.dz);
     if (hit.part === 'leg') q.leg = Math.min(1.2, q.leg + n * 0.9 + (arrow ? 0.45 : 0.1 * bite));
     if (hit.part === 'arm') q.arm += n;
+    // half through a leg nobody stands on it, half through an arm nobody holds anything with it
+    if (hit.deep === 'leg') q.leg = 1.2;
+    if (hit.deep === 'arm') q.arm += 0.4;
     hit.edge = !blunt && !arrow && bite > 0.6;
     Object.assign(hit, { weight, arrow });
     if (off) {
@@ -913,7 +935,8 @@ export class Battle {
       return { stopped, out: true };
     }
     // an edge across the throat, or iron on a bare head: that is the end of it, however well they were before
-    if (hit.part === 'neck' && !blunt && bite > 0.5) this.fell(q, hit, this.r() < 0.6 ? 0 : 0.1, by);
+    if (hit.deep === 'neck') this.fell(q, hit, this.r() < 0.9 ? 0 : 0.06, by);
+    else if (hit.part === 'neck' && !blunt && bite > 0.5) this.fell(q, hit, this.r() < 0.6 ? 0 : 0.1, by);
     else if (q.health <= 0) this.fell(q, hit, this.r() < 0.4 ? 0 : 0.15, by);
     else if (q.leg > 0.75) this.fell(q, hit, Math.max(0.3, q.health), by);
     else if (q.health < 0.28 && this.r() < 0.6) this.fell(q, hit, q.health, by);
@@ -946,6 +969,7 @@ export class Battle {
             : 0.0005 + 0.001 * this.r();
     // an arm or a leg gone: few live to tell of it, if nobody binds it
     if (hit?.off) q.bleeds = this.r() < 0.12 ? 0.0002 : 0.003 + 0.006 * this.r();
+    else if (/arm|leg/.test(hit?.deep)) q.bleeds = this.r() < 0.3 ? 0.0002 : 0.002 + 0.004 * this.r();
     q.moves = left > 0.1 ? 1 : 0;
     // How they lie there: face down, dragging themselves along by the elbows (one struck in the back may have no use of the legs at all), sitting up over a
     // leg that no longer carries, bent round a belly wound, or on the back.

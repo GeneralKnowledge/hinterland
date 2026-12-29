@@ -147,6 +147,21 @@ export const THINGS = {
     grips: [{ at: [0, 0, 0], r: 0.012 }],
     end: [0, 0.6, 0],
   },
+  // one needle with all that is done so far hanging from it, the other with the stitch
+  knitting: {
+    build(b) {
+      drum(b, [0, -0.1, 0], [0, 0.2, 0], 0.0045, { ...w, thin: 0.8, seed: 0.8 }, 5);
+      for (let i = 0; i < 6; i++)
+        b.block(0.025 + 0.045 * i, -0.055 + 0.006 * (i % 2), 0.004 * i, 0.048, 0.17 + 0.006 * i, 0.014, { ...rag(i % 3 ? 12 : 5), roll: 0.02 * (i % 2) }); // prettier-ignore
+    },
+    grips: [{ at: [0, -0.07, 0], r: 0.011 }],
+    end: [0, 0.2, 0],
+  },
+  needle: {
+    build: b => drum(b, [0, -0.13, 0], [0, 0.2, 0], 0.0045, { ...w, thin: 0.8, seed: 0.8 }, 5),
+    grips: [{ at: [0, 0, 0], r: 0.009 }],
+    end: [0, 0.2, 0],
+  },
   // turning at the end of its thread
   spindle: {
     build(b) {
@@ -244,6 +259,19 @@ export const USES = {
     ] },
   ] }, // prettier-ignore
   // ---- carried
+  // sitting, the hands before the breast: in, round, through and off
+  knit: { long: 1.5, seat: true, clip: 'sitting-idle', lean: 0.14, rests: 0.12, things: [
+    { thing: 'knitting', hands: [-1], keys: [
+      { u: 0, end: [0.01, 1.0, 0.41], from: [-0.2, 0.94, 0.32], face: FWD },
+      { u: 0.5, end: [0.015, 0.99, 0.4], from: [-0.2, 0.935, 0.315] },
+    ] },
+    { thing: 'needle', hands: [1], keys: [
+      { u: 0, end: [-0.02, 1.0, 0.415], from: [0.17, 0.95, 0.32], face: FWD },
+      { u: 0.3, end: [-0.05, 1.03, 0.43], from: [0.155, 0.945, 0.34] },
+      { u: 0.6, end: [-0.01, 1.045, 0.39], from: [0.185, 0.98, 0.33] },
+      { u: 0.8, end: [0.03, 1.02, 0.39], from: [0.2, 0.96, 0.32] },
+    ] },
+  ] }, // prettier-ignore
   washing: { long: 1, walks: true, lean: -0.05, things: both('washing', [{ u: 0, end: [0, 1.0, 0.36], from: [0, 0, 0.36], face: FWD }]) }, // prettier-ignore
   cheese: { long: 1, walks: true, lean: -0.04, things: both('cheese', [{ u: 0, end: [0, 1.08, 0.36], from: [0, 0, 0.36], face: FWD }]) }, // prettier-ignore
 };

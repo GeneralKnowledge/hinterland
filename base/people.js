@@ -19,6 +19,9 @@ import { talk } from './talk.js';
 import { Brawl, biting, through, rings } from './brawl.js';
 import { Wounds, severs } from './wounds.js';
 import { Pieces } from './pieces.js';
+import { Gore } from './gore.js';
+import { Drops } from './drops.js';
+import { stuckIn } from './stuck.js';
 import { Errands } from './errands.js';
 import { sweep, aimed } from './solid.js';
 import { ways, placed, during, speed } from './swing.js';
@@ -96,8 +99,12 @@ export class People {
       uBounce: homes.U.uBounce,
       mat: homes.mat,
     });
+    // what has hit them, or the ground beside them, and stays there
+    this.stuck = this.crowd.held && stage.before ? stuckIn(stage, homes.mat) : null;
     this.wounds = new Wounds();
+    this.gore = new Gore();
     this.pieces = new Pieces();
+    this.pieces.ended = (o, l) => this.gore.piece(o.p, l);
     this.brawls = this.crowd.moves ? new Brawl(this) : null;
     // stage.inWay(x, z, r), given by a game that wants it: the things there that whoever walks goes round (aside.js)
     this.aside = stage.inWay ? new Aside(stage.inWay) : null;
@@ -411,7 +418,8 @@ export class People {
     let gear = o.gear ?? GEAR.none,
       wear = 0;
     if (arms || o.armed) {
-      if ((gear === GEAR.none && o.armed) || (gear === GEAR.spear && !o.ranks)) // ranks: they march, and all carry the same
+      if ((gear === GEAR.none && o.armed) || (gear === GEAR.spear && !o.ranks))
+        // ranks: they march, and all carry the same
         gear =
           hash(p.id, 5, 897) < steel * 0.7
             ? this.brawls && hash(p.id, 8, 897) < 0.22
@@ -612,7 +620,10 @@ export class People {
     this.wounds.day = day;
     for (const o of list) {
       const w = this.wounds.now(o.p);
-      if (w) ((o.frail = w.frail), (o.lost = w.lost.length ? w.lost : null));
+      if (w)
+        ((o.frail = w.frail),
+          (o.lost = w.lost.length ? w.lost : null),
+          o.d < 60 && this.gore.shows(o.p, w.list));
       // what they lost long ago, for whoever keeps that: lostBy(o) gives it as wounds.js has it
       else if (!o.lost && this.lostBy) {
         const l = this.lostBy(o);
@@ -624,6 +635,8 @@ export class People {
     }
     this.pieces.update(dt, up, this.stops, list);
     this.pieces.show(o => list.push(o), eye);
+    this.st = st;
+    this.#bleed(dt, day, list);
     list.sort((a, b) => a.d - b.d);
     this.#meet(list, dt, st, playing);
     this.crowd.show(list, dt);
@@ -634,6 +647,15 @@ export class People {
   }
 
   // Whoever is on the way somewhere steps round trunks and rocks. Not those with a cart behind them: they are on a road.
+  // Blood on people, off them and in the air (gore.js). stage.rain: 0 to 1, if the game says so.
+  #bleed(dt, day, list) {
+    const { gore, stage, crowd } = this;
+    this.atPart ??= (id, part, at) => crowd.stuck(id, { part, at, way: [0, 0, 0] });
+    gore.update(dt, list, { days: Math.max(0, day - (this.bled ?? day)), rain: stage.rain, up: this.land.up, at: this.atPart, stains: stage.stains }); // prettier-ignore
+    this.bled = day;
+    for (const o of list) o.gore ??= gore.get(o.p);
+    if (gore.drops.length || this.drops) (this.drops ??= new Drops(stage)).show(gore.drops);
+  }
   #round(list, dt) {
     const { aside } = this;
     this.clock += dt;
@@ -811,13 +833,17 @@ export class People {
   // Everyone near who is on the side of whoever was struck: some come at the one who did it, the others run.
   alarm(world, folk, x, z, r = 32, who = null) {
     if (world.calm?.(x, z)) return; // nobody minds, here
+    this.onAlarm?.(world, x, z); // those who have no body here may still hear of it
     const answers = who && world.answers; // answers(o, who): what o does about it, { how, spares, end }, null for nothing at all
     for (const o of this.list)
       if (o.world === world && o.p.folk === folk && !o.dead && Math.hypot(o.x - x, o.z - z) < r)
         if (!answers) this.rouse(o);
         else {
           const a = answers(o, who);
-          if (a !== null) this.rouse(o, a?.how, a);
+          if (a === null) continue;
+          this.rouse(o, a?.how, a);
+          const f = a?.does && this.fray.get(o.id);
+          if (f) ((f.does = a.does), (f.for = who.id)); // run, hide or step in, and because of whom
         }
   }
   // spares: they keep what they have in their hands between them, and do not strike. end: for how many seconds.
@@ -963,7 +989,7 @@ export class People {
   }
   // Something from whoever is playing has met one of these: hit says what and where (solid.js), with fx, fz the way from them. The same answer as struck(), and
   // part; stopped: it did no harm; rung: it struck iron.
-  landed(who, hit, hurt, { weight = 1, blunt = false, arrow = false } = {}) {
+  landed(who, hit, hurt, { weight = 1, blunt = false, arrow = false, kind } = {}) {
     const { world, p } = who,
       led = Object.values(world.s.folks).some(F => F.leader === p.id),
       wear = Math.max(0, who.wear ?? 0),
@@ -972,10 +998,12 @@ export class People {
       n = stopped ? 0 : hurt * through(hit.part, wear, blunt) * biting(hit.square ?? 1) * (down ? 2 : 1);
     if (who.man) {
       // one of many: battle.js knows what becomes of them
-      const off = stopped || arrow ? null : severs(hit, weight, wear);
+      const off = stopped || arrow ? null : severs(hit, weight, wear),
+        k = stopped || arrow || off || blunt ? 1 : this.brawls.deep(who, hit, weight, wear);
+      hit.arrow = arrow;
       if (!stopped) this.brawls.marks(who, hit, { n, weight, blunt, by: null, off });
       if (this.fray.has(who.id)) this.brawls.feel(who, hit, { weight, n, arrow });
-      const { out } = who.man.battle.struck(who.man, hit, { weight, blunt, arrow, off });
+      const { out } = who.man.battle.struck(who.man, hit, { weight, blunt, arrow, kind, off, k });
       if (out) this.fray.delete(who.id);
       return {
         who,
@@ -992,7 +1020,9 @@ export class People {
       return { who, dead: false, led, part: hit.part, at: hit, stopped, rung: rings(hit.part, wear) };
     this.alarm(world, p.folk, who.x, who.z, 32, who);
     const off = !stopped && !arrow && this.brawls && severs(hit, weight, wear),
-      dead = !stopped && world.strike(p, off ? (off.what === 'head' ? 9 : Math.max(n, 0.35)) : n);
+      k = stopped || arrow || off || blunt || !this.brawls ? 1 : this.brawls.deep(who, hit, weight, wear),
+      dead = !stopped && world.strike(p, off ? (off.what === 'head' ? 9 : Math.max(n, 0.35)) : n * k);
+    hit.arrow = arrow;
     if (!stopped && this.brawls) this.brawls.marks(who, hit, { n, weight, blunt, by: null, off });
     if (dead) {
       const a = Math.atan2(hit.fx, hit.fz),
@@ -1045,8 +1075,18 @@ export class People {
   // An arrow that was not meant for them, from one of their own: it hurts, and nobody is blamed.
   grazed(who, hit, hurt) {
     const n = hurt * through(hit.part, Math.max(0, who.wear ?? 0), false);
-    if (hit.part !== 'shield' && hit.part !== 'blade') who.p.health = Math.max(0.3, who.p.health - n);
+    if (hit.part !== 'shield' && hit.part !== 'blade') {
+      who.p.health = Math.max(0.3, who.p.health - n);
+      hit.arrow = true;
+      this.brawls.marks(who, hit, { n, weight: 0.6, blunt: false, by: null, off: null });
+    }
     this.brawls.feel(who, hit, { weight: 0.6, n, arrow: true });
+  }
+  // Something has stuck in their shield. A throwing spear in it drags it down, and before long they let go of it.
+  laden(who, kind) {
+    const f = this.fray.get(who.id);
+    if (kind === 'dart' && f && !who.man)
+      f.ditch = Math.min(f.ditch > 0 ? f.ditch : 9, 0.5 + 1.6 * Math.random());
   }
   // Somebody throws themselves at mark, going that way. Whether they went down.
   tackled(mark, dx, dz) {

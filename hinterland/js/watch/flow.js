@@ -3,16 +3,23 @@
 //   new Flow(g, w, stops) and every frame step(dt), as watch.js asks it.
 // A stop: { place(g, w) → what it is about, or null to leave it out, with x and z; day: of the year; T: the hour, from sunrise; sky; secs; say: [[after secs, words]];
 //   set(g, it, f): when the camera is on its way and still far off; each(g, it, f, dt); done(g, it, f): true once there is nothing more to wait for;
+//   dives: the camera may go under water there;
 //   aside(g, it): { x, z } where the traveller stands meanwhile, whom animals would run from: they are only there for whoever is near;
 //   passes(t): how many days have gone by after t seconds there;
-//   shots: [{ secs, wide, eye(it, f, u) → { x, y, z }, look(it, f, u) → the same }], u 0..1, one flowing into the next;
+//   shots: [{ secs, wide, soft, eye(it, f, u) → { x, y, z }, look(it, f, u) → the same }], u 0..1, one flowing into the next;
+//     soft: how blurred it is far behind whatever is looked at, as a share of the picture's height; left out, the longer the lens the softer. wide, soft: a number or (it, f, u) → one;
 //   over: { days, aurora, high, say, by: [{ x, z }] }: the way from here to the next: how many days to see go by, and places to pass over }
 import { sample, water } from '../map.js';
+import { Lens, RAYS, GRADES, blurOf } from 'base/lens.js';
 
 const { sin, cos, min, max, hypot, atan2, exp, PI, floor } = Math,
   YEAR = 96,
   BLEND = 4.2, // seconds from one shot into the next
   top = (x, z) => max(sample(x, z), water(x, z)),
+  // out of doors, and what is seen is meant to be true: hardly any colour of its own
+  GRADE = { ...GRADES.plain, warm: 0.12, hard: 0.12, glow: 0.07, grain: 0.007, edge: 0.14 },
+  SOFT = 0.012, // a long lens, wide open
+  softOf = wide => SOFT * soft((48 - wide) / 22),
   soft = u => ((u = max(0, min(1, u))), u * u * (3 - 2 * u)),
   mix = (a, b, k) => a + (b - a) * k,
   mix3 = (a, b, k) => ({ x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), z: mix(a.z, b.z, k) }),
@@ -57,6 +64,10 @@ export class Flow {
       .map(s => ({ ...s, it: s.place(g, w) }))
       .filter(s => s.it)
       .map(s => ({ ...s, day: s.it.day ?? s.day, long: s.shots.reduce((a, q) => a + q.secs, 0) }));
+    if (g.stage.renderer) {
+      this.lens = new Lens(g.stage, { rays: RAYS.live });
+      this.lens.on(true);
+    }
     this.was = { wide: [...g.stage.wide], patience: g.stage.patience, eyes: g.stage.eyes };
     g.stage.patience = 5;
     g.stage.wilderness = true; // no city is made for it that it does not fly right over (country.js), and none is changed (city.js)
@@ -89,7 +100,9 @@ export class Flow {
     this.#arrive();
     this.pose = this.#shot(0);
     this.#eye(1);
-    g.draw(true);
+    this.far = 0;
+    this.lens?.cut();
+    this.draw(true);
   }
   #arrive() {
     Object.assign(this, { mode: 'stop', t: 0, said: -1, words: '' });
@@ -106,7 +119,13 @@ export class Flow {
     const of = (q, t0) => {
         const u = max(0, min(1.15, (t - t0) / q.secs)),
           p = q.eye(s.it, this, u);
-        return { eye: p, look: q.look(s.it, this, u), wide: q.wide ?? 40 };
+        const wide = num(q.wide ?? 40, s.it, this, u);
+        return {
+          eye: p,
+          look: q.look(s.it, this, u),
+          wide,
+          soft: num(q.soft ?? softOf(wide), s.it, this, u),
+        };
       },
       now = of(s.shots[k], at);
     if (!k || t - at > BLEND) return now;
@@ -116,6 +135,7 @@ export class Flow {
       eye: mix3(was.eye, now.eye, m),
       look: mix3(was.look, now.look, m),
       wide: mix(was.wide, now.wide, m),
+      soft: mix(was.soft, now.soft, m),
     };
   }
   // ---- each frame. Gives back what is said now.
@@ -123,6 +143,7 @@ export class Flow {
     const { g } = this;
     this.t += dt;
     const T = g.st.T;
+    if (dt) this.lens?.note();
     if (this.mode === 'stop') this.#stay(dt);
     else this.#cross(dt);
     this.#eye(dt);
@@ -130,7 +151,34 @@ export class Flow {
     g.stage.wide = [this.wide, this.wide];
     g.stage.cam.fov = this.wide * (innerHeight > innerWidth ? 1.35 : 1);
     g.stage.cam.updateProjectionMatrix();
+    this.#focus(dt);
     return this.words;
+  }
+  // The lens: sharp where it looks, and a hand turns the ring after that, a little late. While it flies, what goes by below is drawn out by its speed.
+  #focus(dt) {
+    const { lens, at, g, pose } = this;
+    if (!lens) return;
+    const { eye } = g.stage,
+      d = max(0.4, hypot(at.look.x - eye.x, at.look.y - eye.y, at.look.z - eye.z));
+    this.far = this.far ? this.far * (d / this.far) ** (1 - exp(-dt * 2.6)) : d;
+    const fov = g.stage.cam.fov,
+      cross = this.mode === 'cross';
+    lens.set({
+      focus: this.far,
+      // the f-number that gives that much
+      stop: blurOf(fov, 1, this.far) / max(1e-5, pose.soft ?? 0),
+      // a slow machine shows fewer pictures; they are not to be smeared the more for it
+      shutter: cross
+        ? 0.4 * min(1, 1 / 30 / max(dt, 1e-3)) * soft(this.t / 3) * soft((this.way.secs - this.t) / 3)
+        : 0,
+      grade: GRADE,
+    });
+  }
+  // In place of the game's own way of drawing.
+  draw(full) {
+    this.lens?.open();
+    this.g.draw(full);
+    this.lens?.develop();
   }
   #live(dt, st) {
     const { g } = this,
@@ -269,6 +317,7 @@ export class Flow {
       eye: mix3(rise, end.eye, into),
       look: mix3(turned(rise, this.first.look, ahead, turn), end.look, soft((u - 0.55) / 0.35)),
       wide: mix(mix(this.first.wide, 58, soft(u / 0.25)), end.wide, soft((u - 0.7) / 0.3)),
+      soft: mix(mix(this.first.soft, 0, soft(u / 0.15)), end.soft, soft((u - 0.8) / 0.2)),
     };
     // up there it looks ahead, not straight down on what it has just left
     const { eye: e, look: l } = this.pose,
@@ -343,7 +392,9 @@ export class Flow {
       s = 0.02 * min(1, hypot(e.x - l.x, e.y - l.y, e.z - l.z) / 8);
     eye.x = e.x + s * sin(d * 0.7);
     eye.z = e.z + s * sin(d * 0.53 + 2);
-    eye.y = max(e.y + s * sin(d * 0.61 + 1), top(eye.x, eye.z) + 0.28);
+    // over the ground and the water; `dives` of a stop: it may go under there
+    const dives = this.mode === 'stop' && this.stop.dives;
+    eye.y = max(e.y + s * sin(d * 0.61 + 1), dives ? sample(eye.x, eye.z) + 0.3 : top(eye.x, eye.z) + 0.28);
     // not through a trunk
     for (const { d: t } of g.grove.around(eye.x, eye.z, 1.2)) {
       const x = eye.x - t.x,
@@ -376,6 +427,7 @@ export class Flow {
   }
   end() {
     const { g, was } = this;
+    this.lens?.on(false);
     g.stage.looks = null;
     g.stage.wilderness = false;
     g.air.aurora(null);
@@ -388,6 +440,7 @@ export class Flow {
     for (const s of this.stops) s.end?.(g, s.it, this);
   }
 }
+const num = (v, ...o) => (typeof v === 'function' ? v(...o) : v);
 const g_eye = g => ({ x: g.stage.eye.x, y: g.stage.eye.y, z: g.stage.eye.z });
 // From looking at a to looking at b, turning on the spot and not looking through the ground between.
 function turned(e, a, b, k) {

@@ -182,6 +182,11 @@ export const taproom = ({
         bar: [-1.3, -0.35, 0.6].map(z => ({ x: 3.55, z: z + 0.4, yaw: -PI / 2 })),
         keeper: [{ x: 5.15, z: 0.3, yaw: PI / 2 }, { x: 5.3, z: 1.4, yaw: -PI / 2 }, { x: 5.2, z: -0.9, yaw: PI / 2 }], // prettier-ignore
         server: [{ x: 3.2, z: 1.9, yaw: -2.4 }, { x: -2.4, z: 1.5, yaw: -2.6 }, { x: -2.6, z: -1.2, yaw: 0.8 }, { x: 0.6, z: -1.3, yaw: 0.1 }], // prettier-ignore
+        pupil: [
+          { x: 1.4, z: 0.4, yaw: 2.2, act: 'sweep' },
+          { x: -2.4, z: 1.5, yaw: -2.6, act: 'interact' },
+          { x: 0.6, z: -1.3, yaw: 0.1, act: 'interact' },
+        ],
         brawl: [
           { x: -0.6, z: -0.5 },
           { x: 0.9, z: 0.1 },
@@ -377,6 +382,12 @@ export const smithy = {
         striker: [
           { x: FORGE.x + 2.62, z: FORGE.z + 0.12, yaw: PI / 2, act: 'bellows', high: 1.1 },
           { x: 0.45, z: 0.75, yaw: PI / 2, act: 'fixing-kneeling' },
+        ],
+        // whoever learns there: the broom, and near enough to see how it is done
+        pupil: [
+          { x: -1.5, z: -2.2, yaw: 0.6, act: 'sweep' },
+          { x: -2.0, z: 1.5, yaw: 0.9, act: 'idle-listening' },
+          { x: -0.4, z: 1.9, yaw: PI, act: 'fixing-kneeling' },
         ],
         look: [{ x: 4.4, z: -1.35, yaw: PI }, { x: 0.2, z: -5.3, yaw: PI }], // prettier-ignore
       },

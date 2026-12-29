@@ -44,7 +44,14 @@ export class Pieces {
     const K = KINDS[kind],
       s = hypot(...v);
     if (!K) return null;
-    if (this.list.length >= MOST) this.list.shift();
+    if (this.list.length >= MOST)
+      this.list.splice(
+        max(
+          0,
+          this.list.findIndex(o => !o.keeps),
+        ),
+        1,
+      ); // a shield with a spear in it is kept longest
     // it turns over about the line square to its way, faster the faster it goes
     const w = [v[2], between(-2, 2), -v[0]].map(c => c * between(1.2, 2.4) * 0.9 + between(-2, 2));
     const o = {
@@ -79,7 +86,10 @@ export class Pieces {
         between(0.7, 1.15),
       yaw = o.yaw ?? 0;
     const at = l.what === 'waist' ? [o.x, (o.y ?? hit.y - 1) + 1.32 * (o.tall ?? 1), o.z] : [hit.x, hit.y + (l.what === 'head' ? 0.08 : 0), hit.z]; // prettier-ignore
-    return this.throw(o, kind, at, [hit.dx * k, hit.dy * k + between(0.8, 2), hit.dz * k], [0, sin(yaw / 2), 0, cos(yaw / 2)]); // prettier-ignore
+    // it has blood on it, and an end
+    const gone = this.throw(o, kind, at, [hit.dx * k, hit.dy * k + between(0.8, 2), hit.dz * k], [0, sin(yaw / 2), 0, cos(yaw / 2)]); // prettier-ignore
+    if (gone && this.ended) gone.gore = this.ended(o, l);
+    return gone;
   }
   // up(x, z): how high the ground is; stops(x, y, z): whether there is something solid; people: whoever stands about.
   update(dt, up, stops, people) {
@@ -167,11 +177,12 @@ export class Pieces {
   #flat(o, h) {
     const [x, y, z, s] = o.q,
       e = [1 - 2 * (y * y + z * z), 2 * (x * y + s * z), 2 * (x * z - s * y)], // the way through it
-      up = e[1] < 0 ? -1 : 1,
+      // with a spear in it, that side up
+      up = o.keeps || e[1] < 0 ? -1 : 1,
       l = hypot(e[0], e[2]);
     if (l < 0.03) return;
     // about the level line square to that, towards straight up or straight down
-    const a = min(1, h * 9) * Math.acos(min(1, abs(e[1]))) * 0.5 * up,
+    const a = min(1, h * 9) * Math.acos(max(-1, min(1, e[1] * up))) * 0.5 * up,
       t = times([(-e[2] / l) * sin(a), 0, (e[0] / l) * sin(a), cos(a)], o.q),
       n = hypot(...t) || 1;
     o.q = t.map(c => c / n);
@@ -206,7 +217,7 @@ export class Pieces {
       const { look: L, K } = o,
         board = o.kind === 'board',
         thing = board || K.parts[0] === PART.grip;
-      add({ id: o.id, d, p: L.p, world: L.world, folk: L.folk, tone: L.tone, hood: L.hood, fit: board ? ONLY : L.fit, build: L.build, stoop: 0, tall: L.tall ?? 1, x: o.x, y: o.y, z: o.z, yaw: 0, work: 0, sit: 0, look: 0, gear: thing ? o.gear : -1, wear: board ? o.wear : o.kind === 'head' ? (L.wear ?? 0) : 0, dead: true, piece: { K, q: o.q } }); // prettier-ignore
+      add({ id: o.id, d, p: L.p, world: L.world, folk: L.folk, tone: L.tone, hood: L.hood, fit: board ? ONLY : L.fit, build: L.build, stoop: 0, tall: L.tall ?? 1, x: o.x, y: o.y, z: o.z, yaw: 0, work: 0, sit: 0, look: 0, gear: thing ? o.gear : -1, wear: board ? o.wear : o.kind === 'head' ? (L.wear ?? 0) : 0, dead: true, piece: { K, q: o.q }, gore: o.gore ?? null }); // prettier-ignore
     }
   }
 }

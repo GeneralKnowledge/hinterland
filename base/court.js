@@ -168,7 +168,7 @@ export class Court {
   // ---------------------------------------------------------------- the first of them
   #begin() {
     const { S, trade } = this,
-      c = (S.court = { next: 1, folk: {}, houses: {}, posts: {}, empty: {}, grip: {}, chest: 40, trust: 0.5, unpaid: 0, regent: null, behind: null, owed: [], secrets: [], backers: [], held: null, reigns: [] }); // prettier-ignore
+      c = (S.court = { next: 1, folk: {}, houses: {}, posts: {}, empty: {}, grip: {}, chest: trade.purses.take(this.seat, 40), trust: 0.5, unpaid: 0, regent: null, behind: null, owed: [], secrets: [], backers: [], held: null, reigns: [] }); // prettier-ignore
     for (const k in POSTS) c.grip[k] = 0.1;
     for (let i = 0; i < HOUSES; i++) {
       const o = [S.ruler, S.commander][i],
@@ -227,7 +227,7 @@ export class Court {
   // A great house: somebody who has come to money, whoever they married, and children.
   #house(o = {}) {
     const { c } = this,
-      h = { id: 'h' + c.next++, name: '', coin: Math.round(15 + 45 * this.r()), grain: 0, trust: tidy(0.2 + 0.3 * this.r()), mood: 0, ties: {}, why: null }, // prettier-ignore
+      h = { id: 'h' + c.next++, name: '', coin: this.trade.purses.take(this.seat, Math.round(15 + 45 * this.r())), grain: 0, trust: tidy(0.2 + 0.3 * this.r()), mood: 0, ties: {}, why: null }, // prettier-ignore
       age = o?.age ?? 34 + 22 * this.r();
     c.houses[h.id] = h;
     const a = this.person(h, age, o ?? {});
@@ -295,6 +295,7 @@ export class Court {
     for (const h of this.houses)
       if (!this.members(h).length) {
         // a name that is gone, and another that has come to money
+        this.trade.purses.put(this.seat, h.coin);
         delete c.houses[h.id];
         c.owed = c.owed.filter(o => o.to !== h.id && o.by !== h.id);
         for (const o of this.houses) delete o.ties[h.id];
@@ -369,7 +370,8 @@ export class Court {
       n += (0.24 + 1.03 * greed) * (1 - T.hunger) * (T.loyal > 0.15 ? 1 : 0.3);
     }
     n -= this.#takes('coin', n * 0.8);
-    c.chest += n;
+    // it has come with the carts, into the purse of the city (purses.js), and goes back there whenever it is spent
+    c.chest += trade.purses.take(this.seat, n);
     // the pay, and what a court eats
     const due =
       S.men * WAGE +
@@ -381,6 +383,7 @@ export class Court {
         : 0); // and a war costs more than anything
     if (c.chest >= due) {
       c.chest -= due;
+      trade.purses.put(this.seat, due);
       c.unpaid = Math.max(0, c.unpaid - 1);
       S.sour = Math.max(0, (S.sour ?? 0) - 0.01);
     } else {
@@ -392,12 +395,13 @@ export class Court {
     if (c.chest > 90 && R && !R.you) {
       const v = c.chest * 0.02;
       c.chest -= v;
-      if (R.greed > 0.6) this.house(R).coin += v * 0.6;
-      else c.trust = clamp(c.trust + 0.004);
+      const own = R.greed > 0.6 ? v * 0.6 : 0;
+      this.house(R).coin += own;
+      trade.purses.put(this.seat, v - own);
+      if (!own) c.trust = clamp(c.trust + 0.004);
     }
     for (const h of this.houses)
-      h.coin = tidy(Math.max(0, h.coin * 0.9985 + 0.05 - 0.012 * Math.max(0, h.coin - 90))); // the rich live like it
-    c.chest = tidy(c.chest);
+      trade.purses.gives(this.seat, h, 0.05 - 0.0015 * h.coin - 0.012 * Math.max(0, h.coin - 90)); // the rich live like it
   }
   // What sticks to the fingers of whoever has a post, of n that goes through them. Nobody does it who is not at least a little greedy.
   #takes(post, n) {
@@ -406,7 +410,7 @@ export class Court {
     const v = n * clamp((p.greed - 0.4 - 0.3 * p.just) * 1.4) * (0.35 + 0.65 * this.c.grip[post]);
     if (v <= 0) return 0;
     p.took = tidy(p.took + v);
-    this.house(p).coin += v;
+    this.trade.purses.gives(this.seat, this.house(p), v);
     return v;
   }
   #bread() {
@@ -425,8 +429,9 @@ export class Court {
       const n = Math.min(h.grain, 5);
       h.grain = tidy(h.grain - n);
       K.food += n;
-      h.coin += n * 0.8;
-      c.chest = tidy(Math.max(0, c.chest - n * 0.4));
+      const paid = Math.min(c.chest, n * 0.4);
+      c.chest -= paid;
+      h.coin += paid + trade.purses.take(this.seat, n * 0.8 - paid);
       if (this.r() < 0.1) this.#note('sold it back', { by: p.name, name: p.name, n: Math.round(n), quiet: 1, w: 1 }); // prettier-ignore
     }
     // Somebody bold with a reason to want another ruler, and the keys: the bread stays where it is, until people ask what the ruler is for
@@ -562,7 +567,7 @@ export class Court {
     if (v.kind !== 'warned') {
       const n = Math.min(h.coin, v.fine ?? p.took * 0.5);
       h.coin -= n;
-      c.chest = tidy(c.chest + n);
+      c.chest += n;
       p.took = 0;
     }
     c.secrets = c.secrets.filter(s => s.of !== p.id);
@@ -972,6 +977,7 @@ export class Court {
       h.coin -= n;
       paid += n;
       if (c.houses[b.house]) c.houses[b.house].coin += n;
+      else trade.purses.put(this.seat, n);
       if (b.kind === 'guard') S.sour = 0;
     }
     const post = this.post(p);

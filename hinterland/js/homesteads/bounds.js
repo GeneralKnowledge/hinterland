@@ -5,6 +5,7 @@
 //   crofts: [{ line, gate, lane, open }] one for each plot, closes: [{ id, for, line, gates, x, z, r, blocks, lane }] for cattle, fields: [{ line, gate, lane }] }
 // line: [[x, z] ...] all round, in the world, never crossing itself; gate: { x, z, yaw (outwards), w }; lane: the way there from the green;
 // open[i]: nothing stands between corner i - 1 and corner i, because the house does.
+import { easiest } from 'base/easiest.js';
 import { hash, noise } from 'base/random.js';
 import { within, outline } from 'base/strips.js';
 import { BEDS, PEN, turn, inside, near } from '../steading.js';
@@ -333,8 +334,6 @@ function pastures(o, lay, again) {
 // The easiest ways from the green to each of the places in aims ({ at }), as lines of points; null where there is none.
 function trodden(o, aims, closes, again) {
   const cost = new Float32Array(N * N),
-    from = new Int32Array(N * N).fill(-1),
-    dist = new Float64Array(N * N).fill(1e9),
     X = i => o.x - HALF + ((i % N) + 0.5) * STEP,
     Z = i => o.z - HALF + (floor(i / N) + 0.5) * STEP,
     cell = (x, z) => floor((z - o.z + HALF) / STEP) * N + floor((x - o.x + HALF) / STEP),
@@ -376,56 +375,27 @@ function trodden(o, aims, closes, again) {
         (1.35 + 0.8 * noise(x / 8 + again * 7, z / 8, 1618));
   }
   // outwards from the green, the nearest first
-  const heap = [],
-    push = (d, i) => {
-      let k = heap.push([d, i]) - 1;
-      while (k && heap[(k - 1) >> 1][0] > heap[k][0]) {
-        [heap[k], heap[(k - 1) >> 1]] = [heap[(k - 1) >> 1], heap[k]];
-        k = (k - 1) >> 1;
-      }
-    },
-    pop = () => {
-      const top = heap[0],
-        last = heap.pop();
-      if (heap.length) {
-        heap[0] = last;
-        for (let k = 0; ;) {
-          let c = 2 * k + 1;
-          if (c >= heap.length) break;
-          if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++;
-          if (heap[c][0] >= heap[k][0]) break;
-          [heap[c], heap[k]] = [heap[k], heap[c]];
-          k = c;
-        }
-      }
-      return top;
-    };
-  const start = cell(o.x, o.z);
-  dist[start] = 0;
-  push(0, start);
-  while (heap.length) {
-    const [d, i] = pop();
-    if (d > dist[i]) continue;
-    const a = i % N,
-      b = floor(i / N);
-    for (let u = -1; u <= 1; u++)
-      for (let v = -1; v <= 1; v++) {
-        if ((!u && !v) || a + u < 0 || a + u >= N || b + v < 0 || b + v >= N) continue;
-        const j = i + u + v * N,
-          e = d + 0.5 * (cost[i] + cost[j]) * (u && v ? 1.414 : 1);
-        if (e < dist[j]) {
-          dist[j] = e;
-          from[j] = i;
-          push(e, j);
-        }
-      }
-  }
+  const start = cell(o.x, o.z),
+    trod = easiest(
+      start,
+      (i, go) => {
+        const a = i % N,
+          b = floor(i / N);
+        for (let u = -1; u <= 1; u++)
+          for (let v = -1; v <= 1; v++) {
+            if ((!u && !v) || a + u < 0 || a + u >= N || b + v < 0 || b + v >= N) continue;
+            const j = i + u + v * N;
+            go(j, 0.5 * (cost[i] + cost[j]) * (u && v ? 1.414 : 1));
+          }
+      },
+      { size: N * N },
+    );
   return aims.map(({ at }) => {
     let i = cell(...at);
     const l = [at];
-    while (i !== start && i >= 0) {
-      i = from[i];
-      if (i >= 0 && i !== start) l.push([X(i), Z(i)]);
+    while (i !== start && i !== null) {
+      i = trod.before(i);
+      if (i !== null && i !== start) l.push([X(i), Z(i)]);
     }
     l.push([o.x, o.z]);
     l.reverse();

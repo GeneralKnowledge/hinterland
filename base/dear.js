@@ -331,7 +331,7 @@ export class Dear {
         b = this.#note('burnt down', { name: R.name, by: o?.name, what: R.at, held: R.held ? 1 : undefined, why, w: 3 }); // prettier-ignore
       if (o) trade.lives.happened({ who: [C.mind(o)], thing: 'fire', did: 'fled', danger: 0.8, loss: 0.5, place: C.seat, id: b?.id }); // prettier-ignore
       if (R.at === 'judge') {
-        if (o) C.house(o).coin = tidy(C.house(o).coin * 0.6);
+        if (o) trade.purses.gives(C.seat, C.house(o), -C.house(o).coin * 0.4); // whoever carried it out of there lives in the city
         c.trust = tidy(clamp(c.trust - 0.04));
         // whoever rules may think it wiser to let the judge go
         if (o && this.r() < 0.5) C.dismiss('judge', b?.id, true);

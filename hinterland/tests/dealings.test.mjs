@@ -46,7 +46,7 @@ test('somebody who takes the blame is thought to have done it, until it comes ou
 test('somebody missing: the search follows what is believed, and the books still add up', () => {
   let searched = 0,
     wrong = 0;
-  for (const seed of [3, 14, 17, 23]) {
+  for (let seed = 1; seed < 70 && !(searched > 2 && wrong > 0); seed++) {
     const { L } = run(seed, 2, [], false, false, 1),
       { b } = L;
     assert.deepEqual(check(b.w), []);

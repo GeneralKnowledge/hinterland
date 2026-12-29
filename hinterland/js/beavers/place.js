@@ -1,10 +1,11 @@
 // The beavers' place in the wood west of the lake, as a part of the game: g.beavers. How far the dam is follows the day, unless a film says otherwise.
-//   g.beavers.built = 0.4     so far and no further, until it is null again. g.beavers.awake = 1: they are out by day as well.
+//   g.beavers.built = 0.4     so far and no further, until it is null again. g.beavers.flood = 1: as in the wettest spring. g.beavers.awake = 1: they are out by day as well.
 //   g.beavers.shy = false     nobody frightens them; nor does anybody while a film is being watched
 //   g.beavers.spots()         places from which there is something to see: { what, x, y, z, yaw, pitch }
 //   g.beavers.drink()         where deer come down to the water: { x, z, yaw: which way they look }
 // The ground and the water ask pond.js themselves (map.js), so ducks, swans and whoever wades in need not be told.
 import { Bodies } from 'base/bodies.js';
+import { wet as rained } from 'base/climate.js';
 import { Rings } from 'base/splash.js';
 import { hash, smooth } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
@@ -22,6 +23,7 @@ import {
   lodge,
   shore,
   middle,
+  flood,
   homely,
   swamp,
 } from './pond.js';
@@ -54,9 +56,11 @@ export class BeaverPlace {
   }
   // How dark it has to be: they come out while there is still some light, and stay until the sun is up.
   get up() {
+    if (this.awake === null && this.g.ice?.at(...middle()) > 0.6) return 0; // under the ice they live on the branches they have sunk by the lodge
     return this.awake ?? smooth(0.26, 0.1, this.g.sky.sun.y);
   }
   #grow() {
+    now.flood = this.flood ?? flood(this.g.date(), d => rained(d, this.g.st.seed));
     const k = this.own ?? byDay(this.g.date(), START);
     if (abs(k - now.built) < STEP && !(k === 1 && now.built < 1)) return;
     set(k);

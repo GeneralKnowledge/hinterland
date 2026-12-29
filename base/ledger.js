@@ -13,6 +13,7 @@ const C = 96,
   spot = (x, z) => x.toFixed(1) + ',' + z.toFixed(1),
   KEEP = [0.25, 2, 10, Infinity];
 export class Ledger {
+  ears = new Map(); // who wants to hear of what happens: { name: f }
   constructor(store = {}) {
     this.take(store);
   }
@@ -38,8 +39,16 @@ export class Ledger {
       e = { id: s.next++, day, kind, x: Math.round(x), z: Math.round(z), w: 1, ...o };
     s.deeds.push(e);
     if (s.deeds.length > 700) this.#thin(day);
-    this.onNote?.(e);
+    for (const f of this.ears.values()) f(e);
     return e;
+  }
+  // f(e) for everything that is written down from now on. Whoever comes again under the same name takes the place of the one before.
+  hears(name, f) {
+    this.ears.set(name, f);
+  }
+  // The same for some kinds only: on(['maimed'], e => ...).
+  on(kinds, f, name = kinds.join()) {
+    this.hears(name, e => kinds.includes(e.kind) && f(e));
   }
   // The small and the old go first, so that a long life does not make a long save. What is marked 3 stays, up to a few hundred of them.
   #thin(day) {

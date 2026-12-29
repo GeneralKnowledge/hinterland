@@ -2,6 +2,7 @@
 import { SNOW } from './snow.js';
 import { COMMON, FRAG, SIGNS } from './glsl.js';
 import { BENT } from './rig.js';
+import { goreV, goreF } from './glsl-gore.js';
 
 // An open hand, the fingers up: below 0 inside it. p: about -1 to 1.
 export const HAND = /* glsl */ `
@@ -334,6 +335,7 @@ uniform float uGear;uniform vec4 uKit;
 #endif
 uniform highp sampler2D tPose;attribute vec3 aTwo; // the parts that carry this point, and how much the second does
 void part(float b,int row,vec3 p,vec3 n,out vec3 P,out vec3 N){int c=int(b+.5)*2;vec4 q=texelFetch(tPose,ivec2(c,row),0);P=p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p)+texelFetch(tPose,ivec2(c+1,row),0).xyz;N=n+2.*cross(q.xyz,cross(q.xyz,n)+q.w*n);}
+${goreV}
 bool pose(out vec3 P,out vec3 N){
   float b=aSkin.x,wear=floor((aDo.z+1.)/16.),g=aDo.z-wear*16.,look=fract(aDo.w*57.31);if(b>9.5&&b<19.5&&abs(b-10.-g)>.5)return false;
   bool wild=aWho.z>4.5,cowl=aWho.z>.5&&aWho.z<1.5||aWho.z>3.5&&aWho.z<4.5;
@@ -386,7 +388,14 @@ bool pose(out vec3 P,out vec3 N){
   #endif
   if(p.y<.97&&(b<.5||b>32.5&&b<33.5)){vec4 h=texelFetch(tPose,ivec2(0,row),0);p.y=.97-(.97-p.y)*mix(.42,1.,smoothstep(.2,.8,1.-2.*(h.x*h.x+h.z*h.z)));} // on all fours, or on one's back, a skirt rides up
   if(aTwo.x>8.5&&aTwo.x<9.5&&aTwo.z<=0.)p=vec3(0.,1.5,.01)+(p-vec3(0.,1.5,.01))*clamp(pow(aAt.w,-.7),.88,1.5); // heads differ less than people do: a child's is big for it, a tall one's small
+  #ifdef CLEFT
+  int piece=int(fract(aRow)*10.+.5),cuts=int(texelFetch(tGore,ivec2(4,row),0).x+.5);vIn=vec3(0.);vWho=vec4(aAt.xyz+uFrom,aAt.w);vYaw=aHow.x;
+  if(b<-.5){float g=texelFetch(tGore,ivec2(5,row),0).z;if(piece>0||g<.01)return false;vec3 o=vec3(.02,1.08,-.105);p=o+(p-o)*smoothstep(0.,1.,g*1.5-.5*aSkin.w);p.x+=.006*sin(uTime*1.7+p.y*9.)*(1.08-p.y)*3.;}
+  for(int i=0;i<3;i++)if(i<cuts)vIn[i]=whether(row,i,b,aTwo.x,p);if(piece>0&&vIn[piece-1]<.5)return false;
+  part(aTwo.x,row,p,n,q,m);opened(row,piece,p,ofArm(aTwo.x),q,m);if(aTwo.z>0.){vec3 q2,m2;part(aTwo.y,row,p,n,q2,m2);opened(row,piece,p,ofArm(aTwo.y),q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
+  #else
   part(aTwo.x,row,p,n,q,m);if(aTwo.z>0.){vec3 q2,m2;part(aTwo.y,row,p,n,q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
+  #endif
   #ifndef PLAIN
   if(p.y<.97&&(b>49.5&&b<51.5||b<.5&&(gown||bits(aFit.x,1.,1.)>.5))){vec3 q2,m2;part(0.,row,p,n,q2,m2);q=mix(q2,q,mix(gown?.62:.8,1.,bits(aFit.x,18.,3.)/7.));} // a step does not take the whole of a gown or an apron with it
   #endif
@@ -421,7 +430,11 @@ export const crowdV =
 #define HOOD 1.
 #endif
 flat varying vec4 vOne,vTwo,vRich;flat varying vec2 vPart;vec3 dyed(float v){vec3 c=vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.;return c*c;}
-void main(){vec3 P,N;if(!pose(P,N)){gl_Position=vec4(0.,0.,2.,1.);return;}vP=P;vN=N;vOne=vec4(dyed(aFit.y),aFit.w);vTwo=vec4(dyed(aFit.z),aFit.x);vPart=vec2(aSkin.x,bits(aLook.x,6.,4.)/15.+(aLook.y>0.&&aLook.y<4.||mod(aLook.y,4.)>.5?2.:0.));vRich=vec4(dyed(aLook.z),aLook.w);vF=vec4(aSkin.zw,aWho.y,aDo.w);float w=floor((aDo.z+1.)/16.);vM=vec4(aSkin.y,aWho.x,aWho.z,HOOD+2.*mod(floor(w/32.),8.)+16.*mod(floor(w/16384.),16.));gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
+void main(){vec3 P,N;if(!pose(P,N)){gl_Position=vec4(0.,0.,2.,1.);return;}
+  #ifdef GORE
+  vGore=texelFetch(tGore,ivec2(3,int(aRow+.5)),0).w>.5?aRow:-1.;
+  #endif
+  vP=P;vN=N;vOne=vec4(dyed(aFit.y),aFit.w);vTwo=vec4(dyed(aFit.z),aFit.x);vPart=vec2(aSkin.x,bits(aLook.x,6.,4.)/15.+(aLook.y>0.&&aLook.y<4.||mod(aLook.y,4.)>.5?2.:0.));vRich=vec4(dyed(aLook.z),aLook.w);vF=vec4(aSkin.zw,aWho.y,aDo.w);float w=floor((aDo.z+1.)/16.);vM=vec4(aSkin.y,aWho.x,aWho.z,HOOD+2.*mod(floor(w/32.),8.)+16.*mod(floor(w/16384.),16.));gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
 export const crowdF = /* glsl */ `
 ${FRAG}
 ${LIT}
@@ -506,7 +519,18 @@ vec3 clothes(vec3 alb,float id,vec3 folk,vec3 skin,float hood,float near,vec4 n1
   else if(id>13.5&&id<14.5){alb=bits(kit,10.,1.)>.5?mix(vec3(.15,.085,.045),vec3(.24,.145,.075),mine):mix(vec3(.31,.27,.20),two,.55*step(.55,mine));alb*=1.-(.25+.45*worn)*smoothstep(.45,.75,n1.x*.6+n1.y*.4+.1*smoothstep(1.2,.6,y));}
   return alb;
 }
+${goreF}
 void main(){
+  #ifdef CLEFT
+  gl_FragDepth=gl_FragCoord.z;int row0=int(vGore+.5),piece=int(fract(max(vGore,0.))*10.+.5),cuts=vGore<-.5?0:int(texelFetch(tGore,ivec2(4,row0),0).x+.5);float near=9.;
+  if(cuts>0&&vPart.x>-.5){if(!here(row0,piece,cuts,vL,near))discard;
+    if(!gl_FrontFacing){vec3 at,al,m;float gl;if(gapes(row0,piece,cuts,vP,at,al,m,gl)){
+      vec3 c=lit(al,m,m,at,0.),V=-normalize(at);
+      #ifndef DEEP
+      vec3 h=normalize(uLight+V);c+=uLightCol*pow(sat(dot(m,h)),40.)*gl*.045*softSand(at.xz,at.y+uCam.y)+min(skyAt(reflect(-V,m)),vec3(1.5))*gl*.02;
+      #endif
+      vec4 w=projectionMatrix*viewMatrix*vec4(at,1.);gl_FragDepth=clamp(w.z/w.w*.5+.5,0.,1.);gl_FragColor=vec4(film(air(c,at)),1.);return;}}}
+  #endif
   float d=length(vP),id=vM.x,tone=vF.z;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec4 n1=texture2D(tN,vF.xy*1.4+vF.w*7.),n2=texture2D(tN,vF.xy*6.+vF.w);
   vec3 folk=uFolk[int(vM.y+.5)],alb=id<.5?mix(folk,vec3(.30,.25,.18),.15+.35*fract(tone*7.3)):id<1.5?mix(vec3(.12,.095,.07),vec3(.26,.21,.15),fract(tone*3.7)):id<2.5?mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1)):id<3.5?vec3(.085,.058,.042):id<4.5?mix(vec3(.22,.165,.10),vec3(.30,.24,.15),n1.x):vM.z>.5&&vM.z<4.5&&mod(vM.w,2.)>.5?folk*.8:mix(mix(vec3(.05,.035,.025),vec3(.20,.13,.07),fract(tone*9.1)),vec3(.235,.228,.215),fract(vPart.y*.5)*2.);
   if(id>6.5&&id<9.5)alb=id<7.5?vec3(.42,.39,.34):id<8.5?mix(vec3(.05,.032,.02),vec3(.09,.12,.13),step(.72,fract(tone*13.7))):mix(mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1)),vec3(.21,.06,.05),.5);
@@ -539,6 +563,12 @@ void main(){
   if(kind>3.5&&kind<4.5&&(id<1.5||id>2.5&&id<3.5&&vL.y>.6||id>4.5&&id<5.5)){alb=folk*(.88+.24*fract(tone*7.3));if(id<.5&&abs(vL.x)<.155&&vL.y>1.&&vL.y<1.45){float s=handSign(vec2(vL.x,vL.y-1.235)/.155);alb=mix(alb,vec3(.55,.50,.36),1.-smoothstep(-.04,.04,s));}} // everybody in the one colour, with the open hand on it
   if(kind>2.5&&kind<3.5){alb=id<.5?mix(vec3(.42,.38,.31),folk,.25):id>1.5&&id<2.5&&vL.y>1.3?vec3(.36,.24,.08):alb;if(id>1.5&&id<2.5)glint=1.;} // the old ones, in pale robes, with faces of gilded metal
   if(id>5.5&&id<6.5)glint=.8;if(id>14.5&&id<15.5||id>17.5)glint=1.3;alb*=(.72+.56*n1.x)*(.88+.24*n2.x);float hem=smoothstep(.6,0.,vL.y);alb=mix(alb,vec3(.13,.10,.065),hem*.45*step(id,3.5));
+  #ifdef GORE
+  if(vGore>-.5)bloody(id,vPart.x,vL,alb,n,V,glint);
+  #ifdef CLEFT
+  if(near<.06){float w=1.-smoothstep(.0,.012+.045*n2.x*n1.x,near);alb=mix(alb,vec3(.075,.0025,.002),w*.93);glint=mix(glint,.35,w);} // its edge has soaked itself full
+  #endif
+  #endif
   vec3 c=lit(alb,n,normalize(vN),vP,step(id,.5)+step(9.5,id));
   #ifndef DEEP
   if(glint>0.){vec3 h=normalize(uLight+V);c+=uLightCol*pow(sat(dot(n,h)),26.)*glint*.16*softSand(vP.xz,vP.y+uCam.y)+skyAt(reflect(-V,n))*glint*.07;}

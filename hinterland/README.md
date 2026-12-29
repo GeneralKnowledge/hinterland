@@ -79,6 +79,9 @@ is never on the map and nothing says where it is.
   Somebody lost in the sand sees them go over towards the water.
 - `js/herons.js` (`g.herons`, on `base/waders.js`): one heron to a stretch of shore; on the lake it stands where the shoals of `life/fish.js` are nearest to the bank.
 - `js/waterfowl.js` (`g.fowl`, on `base/fowl.js`): where ducks and swans are: `waters()` gives the bays of the lake and the meres, marsh pools, slow pools in brooks, millponds.
+- `js/beavers/` (`g.beavers`): the beavers' pond in the wood west of the lake. `pond.js`: a dam of sticks across the brook, and what is under water behind it on the land as it is
+  (asked by `map.js`, so everybody who asks `water()` knows it); how high it is follows the day (`byDay`), or `g.beavers.built` for a film. `works.js`: how dam, lodge, stumps and
+  felled trees look. `family.js`: six beavers from dusk to dawn, each choosing what to do next. `place.js`: all of it as one part of the game, `spots()` to look from, `drink()` for deer.
 - `js/vultures.js` (`g.vultures`): over the dry lands by day, and down one after another to what has died there; a dozen of them eat the meat off it (`meat`). `aged(id, rest, day)` says
   where an old gazelle has died in the night.
 - `js/lone.js` says where fishermen, hunters, charcoal burners and millers live, and clears the ground and treads the paths there. `js/loners.js` is who they are and

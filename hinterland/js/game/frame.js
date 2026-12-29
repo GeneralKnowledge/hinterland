@@ -191,6 +191,7 @@ export function frame(g) {
       g.marmots.hide();
       g.herons.hide();
       g.fowl.hide();
+      g.beavers.hide();
       g.bees.hide();
     } else {
       g.haulage.update(dt * Math.min(rate, 3));
@@ -202,6 +203,7 @@ export function frame(g) {
       g.marmots.step(dt * Math.min(rate, 3), v);
       g.herons.step(dt * Math.min(rate, 3), v);
       g.fowl.step(dt * Math.min(rate, 3), v);
+      g.beavers.step(dt * Math.min(rate, 3));
       g.bees.update(dt * Math.min(rate, 3), st, v);
     }
     const was = stage.exposure;

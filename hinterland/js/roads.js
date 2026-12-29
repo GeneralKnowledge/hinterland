@@ -415,6 +415,7 @@ function draw() {
     ],
     names: NAMES,
     jobs: true,
+    pedlars: true,
     works: true,
     gatefolk: true,
     leaks: true,

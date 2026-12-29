@@ -125,6 +125,7 @@ export class Residents {
       day,
       from: o.from,
       why: o.why ?? null,
+      ...(o.to && { to: o.to }), // they know where they are going
       coin: Math.round((o.coin ?? 0) * 10) / 10,
       folk: o.folk.map(({ age, mind, ...p }, i) => {
         const to = `road:${id}:${i}`;
@@ -135,15 +136,24 @@ export class Residents {
       }),
     };
     road.push(m);
-    while (road.length > MOST || (road.length && day - road[0].day > GONE))
-      for (const p of road.shift().folk) trade.lives.forget(p.mind);
+    while (road.length > MOST || (road.length && day - road[0].day > GONE)) {
+      const o = road.shift();
+      trade.purses.put(o.to ?? o.from, o.coin); // they are one of many where they wanted to be; the others have spent it on the way
+      for (const p of o.folk) trade.lives.forget(p.mind);
+    }
     return m;
   }
   // Somebody new is wanted in a place: whoever has been on the road longest, and fits. Null if there is nobody. most: how many there is room for.
   // Ages are in years; whoever takes them in tells settles() under which name each is in the book from now on.
-  comes(node, { most = 9, fits = () => true } = {}) {
+  comes(node, { most = 9, fits = () => true, out = false } = {}) {
     const { trade, road } = this,
-      i = road.findIndex(m => m.from !== node && trade.day - m.day >= 2 && m.folk.length <= most && fits(m));
+      i = road.findIndex(
+        m =>
+          (m.to ? m.to === node && !out : m.from !== node) &&
+          trade.day - m.day >= 2 &&
+          m.folk.length <= most &&
+          fits(m),
+      );
     if (i < 0) return null;
     const [m] = road.splice(i, 1);
     return { ...m, folk: m.folk.map(p => ({ ...p, age: (trade.day - p.born) / YEAR })) };

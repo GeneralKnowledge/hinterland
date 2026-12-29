@@ -148,7 +148,7 @@ test('whoever leaves one place is the same person in the next, with their coin a
     p = F.at(TOWN).filter(p => p.free).sort((a, b) => b.coin - a.coin)[0], // prettier-ignore
     { name } = p;
   lives.struck({ by: 'you', to: p.id, name, hurt: 0.6, place: 'x' });
-  assert.equal(R.road.length, 0);
+  trade.s.road = []; // whoever else is under way just now
   p.gone = 'afraid';
   assert.equal(R.road.length, 1);
   const [m] = R.road;

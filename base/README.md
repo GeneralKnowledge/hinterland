@@ -168,9 +168,12 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `sketch.js` | The sheet on which a building is drawn with a thumb or a mouse. It knows no rules: the game says what is allowed (`judge`) and what it costs |
 | `pen.js` | Drawings as lines of ink and a little wash: `seen` makes one of a picture (what the eye sees), `Pen` one line by line out of the head; `ink` puts it on a canvas, `pack` into a save (about 15 KB for a view, 5 for a face) |
 | `sitters.js` | What people draw out of their head: a face, somebody on a chair at their work, a bridge, a mill, a beast, and so on, from facts about what really is there and from the hand that draws |
-| `drawn.js` | What the eye sees, as somebody would draw it: a plate (lightness, lines, distance, ground) and any number of hands that put it on paper. Off unless a game asks |
+| `drawn.js` | What the eye sees, as somebody would draw it: a plate (lightness, lines, distance, ground) and any number of hands that put it on paper, with a pen, charcoal, water or cut in wood (`WAYS`); or, taken with `colour`, in oil (`paint`). Off unless a game asks |
 | `likeness.js` | The small things of a face in such a drawing (lids, brows, nose, mouth, what the years do), drawn in a few strokes over somebody's own head, no two alike. Not used unless a `face` is given to `studio.js` |
 | `studio.js` | Sits real people of `crowd.js` on a chair in a furnished room, or before nothing, and takes a plate of them between two pictures of the game |
+| `stateroom.js`, `posing.js` | What is behind somebody who has themselves painted (a chair of state, a column, velvet, land that is all theirs), and how they stand and sit for it: `studio.take({ kind: 'state', k, who, room })`. `sort()` says beforehand which kind of picture it becomes and how high |
+| `tapestry.js` | Wool for a wall: a thousand flowers, trees, and beasts out of plates of `drawn.js`. `weave({ k, a, wide, beasts })` |
+| `regal.js` | What great houses have and others do not: chairs and canopies of state, chandeliers, plate, plate armour on a stand, busts, libraries, beds of state, gold frames. `household.js` uses it where `who.pomp` is above 0 |
 | `album.js` | Keeps pictures in the browser's own store, beside the save |
 | `scrawl.js` | A map drawn by hand on folded paper, as wrong as whoever drew it |
 | `folio.js` | A book of such drawings to leaf through, on which one can draw by hand. Off unless a game makes one |

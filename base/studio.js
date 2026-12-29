@@ -56,7 +56,7 @@ export class Studio {
       { at, look, fov, a, lamps, mesh, extra = [], folk, far, close, ambient = [0.05, 0.05, 0.05] } = set,
       O = { x: was.eye.x, y: was.eye.y, z: was.eye.z };
     let plate = null,
-      like = null;
+      like = [];
     try {
       stage.carried = [];
       stage.scene.add(this.group);
@@ -73,7 +73,12 @@ export class Studio {
       stage.U.uTime.value = 100 + 60 * q(91);
       const list = folk.map(o => ({ ...o, x: O.x + o.x, y: O.y + o.y, z: O.z + o.z, d: 2 }));
       // a while of it, and for a face until they do not let their head hang
-      for (let i = 0; i < 14 || (kind === 'face' && i < 90 && upright(this.crowd, list[0].id) < 0.96); i++) {
+      for (
+        let i = 0;
+        i < (kind === 'state' ? 30 : 14) ||
+        (kind === 'face' && i < 90 && upright(this.crowd, list[0].id) < 0.96);
+        i++
+      ) {
         stage.U.uTime.value += 0.11 + 0.05 * q(92);
         this.crowd.show(list, 0.11 + 0.05 * q(92));
       }
@@ -85,13 +90,17 @@ export class Studio {
         Object.assign(eye, { x: h.x + sin(to) * f, y: h.y + set.up, z: h.z + cos(to) * f, yaw: to + 0.04 * set.side, pitch: atan2(-set.up - 0.07, f) }); // prettier-ignore
       }
       this.crowd.settle();
-      if (face) like = (this.like ??= new Likeness()).on(this.crowd, list[0].id, face, eye, list[0].tall);
+      // in state everybody gets a face of their own
+      const faces = face ? [[list[0], face]] : kind === 'state' ? list.map(o => [o, { k: o.id, age: o.age ?? 40, she: !!o.she }]) : []; // prettier-ignore
+      like = faces
+        .map(([o, f]) => (this.like ??= new Likeness()).on(this.crowd, o.id, f, eye, o.tall))
+        .filter(Boolean);
       this.pen.open();
       stage.draw(0);
       plate = this.pen.take({ wide, a, far, close, over: like, colour });
     } finally {
       this.crowd.show([], 0);
-      like?.geometry.dispose();
+      for (const m of like) m.geometry.dispose();
       if (mesh) {
         this.group.remove(mesh, ...extra);
         mesh.geometry.dispose();

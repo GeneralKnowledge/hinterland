@@ -355,14 +355,14 @@ void main(){
       t = this.#etch(cut, wide, high, { once: true, far, close }),
       px = new Uint8Array(wide * high * 4);
     r.readRenderTargetPixels(t, 0, 0, wide, high, px);
-    if (over) this.#over(over, { px, wide, high }, cut);
     const rgb = colour && this.#colours(cut, wide, high);
+    for (const m of over ? [over].flat() : []) this.#over(m, { px, wide, high, rgb }, cut);
     r.setRenderTarget(null);
     stage.target = null;
     return { px, wide, high, rgb };
   }
   // What a mesh of likeness.js draws better than the plate has it: how much ink, and how far it counts.
-  #over(mesh, { px, wide, high }, [x, y, cw, ch]) {
+  #over(mesh, { px, wide, high, rgb }, [x, y, cw, ch]) {
     const { stage, w, h } = this,
       { cam, renderer: r } = stage,
       to = new THREE.WebGLRenderTarget(w, h),
@@ -393,6 +393,8 @@ void main(){
           k = (j * wide + i) * 4;
         if (on < 0.01) continue;
         px[k + 1] = px[k + 1] * (1 - on) + at(1);
+        // in oil the same strokes are a darker red of the skin itself
+        if (rgb) for (let n = 0; n < 3; n++) rgb[k + n] *= 1 - (at(1) / 255) * [0.62, 0.74, 0.78][n];
       }
   }
   #colours([x, y, cw, ch], wide, high) {

@@ -406,6 +406,7 @@ bool pose(out vec3 P,out vec3 N){
   #else
   int row=int(aRow+.5);
   #endif
+  if(gown&&b>49.5&&b<50.5)p+=n*.022*bits(aFit.x,18.,3.)/7.; // over knees the cloth lies loose
   if(p.y<.97&&(b<.5||b>32.5&&b<33.5)){vec4 h=texelFetch(tPose,ivec2(0,row),0);p.y=.97-(.97-p.y)*mix(.42,1.,smoothstep(.2,.8,1.-2.*(h.x*h.x+h.z*h.z)));} // on all fours, or on one's back, a skirt rides up
   if(aTwo.x>8.5&&aTwo.x<9.5&&aTwo.z<=0.)p=vec3(0.,1.5,.01)+(p-vec3(0.,1.5,.01))*clamp(pow(aAt.w,-.7),.88,1.5); // heads differ less than people do: a child's is big for it, a tall one's small
   #ifdef CLEFT
@@ -418,6 +419,8 @@ bool pose(out vec3 P,out vec3 N){
   #endif
   #ifndef PLAIN
   if(p.y<.97&&(b>49.5&&b<51.5||b<.5&&(gown||bits(aFit.x,1.,1.)>.5))){vec3 q2,m2;part(0.,row,p,n,q2,m2);q=mix(q2,q,mix(gown?.62:.8,1.,bits(aFit.x,18.,3.)/7.));} // a step does not take the whole of a gown or an apron with it
+  float sat=gown&&b>49.5&&b<50.5&&p.y<.97?bits(aFit.x,18.,3.)/7.*smoothstep(.97,.62,p.y)*(1.-smoothstep(0.,.075,abs(p.x)))*smoothstep(.05,-.05,p.z)*smoothstep(.36,.52,p.y):0.;
+  if(sat>0.){vec3 l,r,m2;part(1.,row,p,n,l,m2);part(2.,row,p,n,r,m2);q=mix(q,.5*(l+r),sat);} // and between two knees it is stretched, not hung down
   #endif
   vL=p;q*=aAt.w;float y=aHow.x,cy=cos(y),sy=sin(y);P=vec3(cy*q.x+sy*q.z,q.y,-sy*q.x+cy*q.z)+aAt.xyz+uFrom;N=vec3(cy*m.x+sy*m.z,m.y,-sy*m.x+cy*m.z);return true;
 }

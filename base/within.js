@@ -264,7 +264,7 @@ export function shell(
     }
   }
   // poles along the walls, on which things are hung (household.js hangs them there)
-  if (poles && high > 1.8)
+  if (poles && !room.paint && high > 1.8)
     for (const [i, e] of E.entries()) {
       if (e.L < 1.4) continue;
       const y = min(high - 0.04, 2.35),

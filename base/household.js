@@ -305,14 +305,14 @@ const PIECES = {
   stateTable: { w: 3.7, d: 2.9, free: true, draw: stateTable },
   plateBuffet: { w: 1.78, d: 0.66, tall: true, draw: (b, k, h) => R.plateBuffet(b, k, { dye: dye(h, 1), much: 0.35 + 0.65 * h.pomp }) }, // prettier-ignore
   harness: { w: 0.7, d: 0.62, tall: true, draw: (b, k, h) => R.harness(b, k, { dye: dye(h, 0) }) },
-  bust: { w: 0.5, d: 0.5, draw: (b, k) => R.bust(b, k) },
+  bust: { w: 0.5, d: 0.5, tall: true, draw: (b, k) => R.bust(b, k) },
   library: {
     w: 1.5,
     d: 0.46,
     tall: true,
     draw: (b, k, h, p) => R.library(b, k, { H: min(2.5, p.top - 0.5) }),
   },
-  candelabrum: { w: 0.5, d: 0.5, draw: (b, k, h) => R.candelabrum(b, k, { lit: h.lit }) },
+  candelabrum: { w: 0.5, d: 0.5, tall: true, draw: (b, k, h) => R.candelabrum(b, k, { lit: h.lit }) },
   // by trade
   loom: { w: 1.55, d: 0.62, tall: true, reach: 0.6, draw: (b, k, h) => M.loom(b, k, dye(h, 1)) },
   wool: { w: 0.46, d: 0.46, draw: (b, k) => M.wool(b, k) },
@@ -803,6 +803,7 @@ const REGAL = {
   study: { ...USES.study, stand: ['desk', 'library', 'stateChair', 'candelabrum', 'library', 'bust'] },
   guests: { ...USES.guests, stand: ['chest', 'candelabrum', 'washstand', 'stateChair'] },
   hall: { ...USES.hall, stand: ['plateBuffet', 'settle', 'candelabrum', 'chest', 'bust', 'harness'], hang: ['arms', 'antlers', 'hanging'] }, // prettier-ignore
+  all: { ...USES.all, stand: ['stateChair', 'plateBuffet', 'candelabrum'] },
   chapel: { ...USES.chapel, stand: ['candelabrum', 'candelabrum', 'wallBench', 'wallBench'] },
   porch: { ...USES.porch, stand: ['harness', 'harness', 'wallBench'] },
 };
@@ -819,7 +820,7 @@ export function arrange(room, facts = {}) {
   room = { windows: [], posts: [], high: 2.2, ...room };
   room.top ??= room.high;
   const pomp = facts.pomp ?? 0,
-    regal = (pomp > 0.15 && REGAL[room.use]) || null, // one of the rooms that are shown to people, in a house that has something to show
+    regal = (pomp > 0.15 && REGAL[room.use ?? 'all']) || null, // one of the rooms that are shown to people, in a house that has something to show
     use = regal ?? USES[room.use ?? 'all'],
     whole = !room.use,
     // A house without a kitchen cooks in the hall, and one without a study keeps its trade there.
@@ -1011,7 +1012,7 @@ export function arrange(room, facts = {}) {
       // nothing is hung over it either
       const t = (p.x - e.x) * e.ux + (p.z - e.z) * e.uz,
         off = -((p.x - e.x) * e.ox + (p.z - e.z) * e.oz),
-        r = hypot(p.w, p.d) / 2;
+        r = hypot(p.wide ?? p.w, p.d) / 2;
       if (off < r + 0.1 && t > -r && t < e.L + r) high[i].push([t - r, t + r, 0, p.high ?? 0.8]);
     });
     return p;
@@ -1023,7 +1024,7 @@ export function arrange(room, facts = {}) {
   // What somebody planned for this very place, as a master mason does for a throne: [{ kind, x, z, yaw }]
   for (const [i, o] of (room.place ?? []).entries()) {
     const { w, d, free } = PIECES[o.kind],
-      p = there({ w, d, free, k: q(120, i), seats: 6, ...o }, o.kind);
+      p = there({ w, d, free, k: q(120, i), seats: 6, ...(regal && o.kind === 'throne' && { high: 9, wide: 2.5 }), ...o }, o.kind); // prettier-ignore
     items.push(p);
     if (o.kind === 'throne')
       spot('rule', p, 0, pomp > 0.3 ? 0.18 : -0.1, PI, { seat: pomp > 0.3 ? 0.42 + R.SEATED[0] : 0.75 });
@@ -1067,11 +1068,11 @@ export function arrange(room, facts = {}) {
       }
     // the family, in gold frames; and a wall of wool. The largest of them where one looks on the way in.
     for (const o of who.grand ?? []) {
-      if (o.in !== room.use) continue;
+      if (o.in !== (room.use ?? 'hall')) continue;
       const k = q(184, o.n),
         z = (o.kind === 'painting' ? R.paintingOf : R.tapestryOf)(k, o.a, room.high),
         size = { w: z.W + 0.42, lo: z.y1 - z.H - 0.2, hi: min(room.high, z.y1 + 0.35) };
-      hang(o.kind, k, p => (seat ? 0.12 * from(p, seat) : 0.25 * from(p, door)) - 0.5 * abs(p.t / E[p.wall].L - 0.5), { size, n: o.n, a: o.a, room: room.high }); // prettier-ignore
+      hang(o.kind, k, p => (seat ? (o.kind === 'painting' ? -0.2 : 0.12) * from(p, seat) : 0.25 * from(p, door)) - 0.5 * abs(p.t / E[p.wall].L - 0.5), { size, n: o.n, a: o.a, room: room.high }); // prettier-ignore
     }
     // panels along the foot of the walls, except where somebody goes through
     if (pomp > 0.25)
@@ -1141,7 +1142,7 @@ export function arrange(room, facts = {}) {
       spot('sleep', p, a ? t : u, a ? -u : t, PI + (a ? PI / 2 : 0), o);
     };
   const two =
-      regal && who.pomp > 0.3 && room.high > 2.9 && room.use === 'chamber'
+      regal && who.pomp > 0.3 && room.high > 2.9 && ['chamber', 'guests'].includes(room.use)
         ? 'stateBed'
         : who.means > 0.7 && room.high > 2.1
           ? 'postBed'
@@ -1151,7 +1152,7 @@ export function arrange(room, facts = {}) {
     dark = p => far * away(p) + (p.end < 0.12 ? 2.4 * like(3) : 0) + (cosy + 0.3 * !!who.old) * warm(p);
   while (left > 0 && pairs.length < 3) {
     let p =
-      left > 1 && two && A > (whole ? 11 : 7)
+      (left > 1 || two === 'stateBed') && two && A > (whole ? 11 : 7)
         ? (two === 'stateBed' && !pairs.length ? stand(two, q(20), dark, { top: room.high }) ?? stand('postBed', q(20), dark) : two === 'postBed' || two === 'stateBed' ? stand('postBed', q(20, pairs.length), dark) : laid(two, q(20, pairs.length), dark)) ?? laid('pallet', q(21, pairs.length), dark)
         : ((who.means > 0.35 && !(small && whole) && laid('bed', q(22, pairs.length), dark)) || laid('pallet', q(22, pairs.length), dark)); // prettier-ignore
     p ??=

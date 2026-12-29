@@ -223,7 +223,7 @@ const meadow = {
     return { ...p, holes: best, a: open(g, p, 1, 12) };
   },
   day: 36,
-  T: 0.525,
+  T: 0.42, // the sun over the trees
   sky: 'blue',
   aside: (g, it) => ({ x: it.x + sin(it.a + 0.5) * 42, z: it.z + cos(it.a + 0.5) * 42 }),
   each(g, it, f, dt) {

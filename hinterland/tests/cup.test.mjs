@@ -57,8 +57,9 @@ test('hand, knee, fist and boot arrive, and the seventh lives', () => {
   close('the fist', far(his(T.face), seven.part(T.face, 'head').at), 0.22);
   close('the kick', far(he.part(T.kick, 'footR').at, seven.part(T.kick, 'chest').at), 0.5);
   close('the boot', far(he.part(T.boot, 'footR').at, seven.part(T.boot, 'chest').at), 0.3);
-  assert.ok(far(seven.part(T.end, 'handL').at, seven.part(T.end - 4, 'handL').at) > 0.02, 'he still moves');
-  assert.ok(far(men.six.part(T.end, 'handL').at, men.six.part(T.end - 4, 'handL').at) < 0.02, 'and the sixth does not'); // prettier-ignore
+  const moves = m => far(m.part(T.end, 'handL').at, m.part(T.sits + 1.9, 'handL').at);
+  assert.ok(moves(seven) > 0.1, 'he still moves');
+  assert.ok(moves(six) < 0.02, 'and the sixth does not');
 });
 
 test('the cup stands where he put it until he comes back for it', () => {

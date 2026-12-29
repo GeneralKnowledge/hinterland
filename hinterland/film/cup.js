@@ -91,8 +91,8 @@ class Scene {
   steps(t) {
     for (const [name, m] of Object.entries(W.men)) {
       if (t < (DRESS[name].from ?? -9)) continue;
-      const q = m.at(t);
-      this.g.snow.marks.go('film ' + name, ...yard.xz(q.x, -q.f));
+      const [x, , f] = m.spot(t);
+      this.g.snow.marks.go('film ' + name, ...yard.xz(x, -f));
     }
   }
   at(t, dt) {

@@ -27,7 +27,7 @@ const LONELY = 280, // so far from any village or farm
 export const inns = [];
 const D = (a, b, x, z) => Math.hypot(a - x, b - z);
 // Metres to the nearest fresh water.
-const fresh = (x, z) =>
+export const fresh = (x, z) =>
   Math.min(
     D(LAKE.x, LAKE.z, x, z) - LAKE.r,
     brook(x, z)?.d ?? Infinity,

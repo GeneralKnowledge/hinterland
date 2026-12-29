@@ -360,6 +360,7 @@ export class Moves {
   lacks(out, o, { what, side, low }) {
     const s = side > 0 ? 1 : 0;
     if (what === 'head') this.#ends(out, o, PART.head, [PART.head]);
+    else if (what === 'waist') this.#ends(out, o, PART.chest, [PART.chest, PART.head, PART.armL, PART.armR, PART.foreL, PART.foreR, PART.handL, PART.handR, PART.grip]); // prettier-ignore
     else if (what === 'arm') this.#ends(out, o, (low ? PART.foreL : PART.armL) + s, [...(low ? [] : [PART.armL + s]), PART.foreL + s, PART.handL + s, ...(s ? [PART.grip] : [])]); // prettier-ignore
     else if (what === 'leg') this.#ends(out, o, (low ? PART.shinL : PART.thighL) + s, [...(low ? [] : [PART.thighL + s]), PART.shinL + s, PART.footL + s]); // prettier-ignore
   }

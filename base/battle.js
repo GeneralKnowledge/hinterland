@@ -335,13 +335,17 @@ export class Battle {
     this.turn = !this.turn;
     for (let i = 0; i < all.length; i++) {
       const m = all[this.turn ? i : all.length - 1 - i];
+      if (m.iron && m.mode !== 'gone') {
+        m.iron.update(dt); // plated.js; also while he falls
+        continue;
+      }
       if (m.mode === 'gone' || m.mode === 'dead') continue;
       if (m.mode === 'hurt') {
         this.#lies(m, dt);
         if (m.mode === 'hurt' && !m.led) this.#trodden(m, dt);
         continue;
       }
-      if (m.led) continue; // somebody is taking them away
+      if (m.led || m.hangs) continue; // somebody is taking them away, or they hang on to somebody
       this.#minds(m, dt);
       if (!m.near) this.#plain(m, dt);
       if (m.flat > 0) this.#trodden(m, dt);
@@ -394,6 +398,12 @@ export class Battle {
       m.line = null;
     }
   }
+  // Somebody goes that way, at v metres a second to begin with. Who is `near` is moved by brawl.js.
+  flings(m, dx, dz, v) {
+    if (m.mode !== 'fight') return;
+    if (m.near) Object.assign(m, { back: 0.42, push: v * 1.15, bx: dx, bz: dz });
+    else ((m.vx += dx * v), (m.vz += dz * v));
+  }
   // An arrow has come down on somebody. o: of charge.js.
   shotAt(q, hit, o) {
     if (this.onShot?.(q, hit, o)) return;
@@ -441,7 +451,7 @@ export class Battle {
   }
   // Off their feet, that way, with nothing broken.
   falls(m, x, z) {
-    if (m.mode !== 'fight' || m.flat > 0) return;
+    if (m.mode !== 'fight' || m.flat > 0 || m.iron || m.hangs) return;
     this.tale?.thrown(m);
     if (m.near) return void this.onFalls?.(m, x, z);
     const l = Math.hypot(x, z) || 1;
@@ -475,7 +485,7 @@ export class Battle {
             z = m.z - q.z,
             e = Math.hypot(x, z);
           if (e > R || e < 0.01) continue;
-          const k = (m.post ? 0.9 : q.post && q.side !== m.side ? 5 : 2.4) * (R - e + 0.1);
+          const k = (q.iron ? 6 : m.post ? 0.9 : q.post && q.side !== m.side ? 5 : 2.4) * (R - e + 0.1);
           v[0] += (x / e) * k;
           v[1] += (z / e) * k;
         }
@@ -615,6 +625,7 @@ export class Battle {
     }
     for (const q of this.men) {
       if (q.side === m.side || q.mode === 'dead' || q.mode === 'gone' || q.led) continue;
+      if (q.iron && !m.post) return q.id; // there is only the one
       let d = D(q, m);
       if (d > least + 1) continue;
       if (q.mode === 'flee') d += m.post ? 99 : 14;
@@ -690,7 +701,9 @@ export class Battle {
         z = foe.z - m.z,
         d = Math.hypot(x, z) || 1,
         A = armed(m.gear),
-        room = (this.busy.get(m.foe) ?? 1) <= (foe.post ? 2 : 3) || d < A.near + 0.6,
+        room = foe.iron
+          ? foe.iron.room(m)
+          : (this.busy.get(m.foe) ?? 1) <= (foe.post ? 2 : 3) || d < A.near + 0.6,
         // a turn of running in, then drawing back again out of reach
         near = foe.mode === 'hurt' ? 0.9 : room && m.next < 0.5 ? A.near : A.near + 1.5 + 0.8 * m.hand,
         go =
@@ -818,6 +831,7 @@ export class Battle {
   // ---- being struck
   // Something has met somebody; hit as from solid.js or guess(). off: what it has taken off, from severs() in wounds.js. Returns { stopped, out }.
   struck(q, hit, { weight = 1, blunt = false, by = null, arrow = false, k = 1, off = null } = {}) {
+    if (q.iron) return q.iron.struck(hit, { weight, blunt, by, arrow });
     const stopped = hit.part === 'shield' || hit.part === 'blade';
     if (by && !arrow) this.tale?.met();
     if (q.mode === 'dead' || q.mode === 'gone') return { stopped: false, out: true };
@@ -885,7 +899,12 @@ export class Battle {
     hit.edge = !blunt && !arrow && bite > 0.6;
     if (off) {
       hit.off = off;
-      this.fell(q, hit, off.what === 'head' ? 0 : Math.max(0.12, Math.min(0.4, q.health)), by);
+      this.fell(
+        q,
+        hit,
+        off.what === 'head' || off.what === 'waist' ? 0 : Math.max(0.12, Math.min(0.4, q.health)),
+        by,
+      );
       return { stopped, out: true };
     }
     // an edge across the throat, or iron on a bare head: that is the end of it, however well they were before

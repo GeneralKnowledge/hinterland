@@ -8,6 +8,7 @@
 import { draw, hash } from 'base/random.js';
 import { YEAR } from 'base/world.js';
 import { CROPS } from 'base/garden.js';
+import { dwells, marked, past, razed } from 'base/dwelt.js';
 import { BEDS } from '../steading.js';
 import { dairy } from './dairy.js';
 
@@ -177,9 +178,27 @@ export class Farms {
   #folk(o) {
     return Math.max(0, Math.round(this.trade()?.s.nodes[o.id]?.folk ?? 0));
   }
-  // The next plot that nobody has. The landlord's own house stands whatever happens, and has nobody in it who works.
-  #room(o, A) {
-    return o.plots.find(p => !p.hall && !A.homes.some(h => h.i === p.i) && A.you?.i !== p.i) ?? null;
+  // How far a house has fallen in since they left it: 0 to 1, when there is nothing to take over any more.
+  fell(A, i) {
+    const e = A.empty?.[i];
+    return e ? Math.min(1, (this.s.day - e.day) / (2 * YEAR)) : 1;
+  }
+  past(o, i) {
+    return past(this.s.at[o.id].past, i, this.s.day);
+  }
+  // Who lives in which house today, for the book of what they remember (base/dwelt.js); what stands empty long enough is a heap, and then a wood again.
+  #dwells(A, day) {
+    const book = (A.past ??= {});
+    for (const i in A.empty) if (this.fell(A, i) >= 1) (delete A.empty[i], razed(book, i)); // prettier-ignore
+    for (const h of A.homes)
+      if (h.built >= 1) dwells(book, h.i, { id: h.line + h.since, name: h.folk[0].name, trade: 'farmer', kids: h.folk.filter(p => this.age(p) < 14).length }, day); // prettier-ignore
+    for (const i in A.empty) dwells(book, i, null, day, A.empty[i].why);
+  }
+  // The next plot that nobody has: rather a house that still stands than bare ground, and rather bare ground than a house nobody wants. The landlord's own house stands whatever happens, and has nobody in it who works.
+  #room(o, A, bare = false) {
+    const free = o.plots.filter(p => !p.hall && !A.homes.some(h => h.i === p.i) && A.you?.i !== p.i),
+      like = p => (!A.empty?.[p.i] ? 1 : bare || past(A.past, p.i, this.s.day).dread > 0.35 ? 2 : 0);
+    return free.sort((p, q) => like(p) - like(q))[0] ?? null;
   }
   #home(o, A, since, n, day, built) {
     const p = this.#room(o, A),
@@ -192,6 +211,13 @@ export class Farms {
     // What this family has always grown, tea only where it rains, and only some.
     const all = Object.keys(CROPS).filter(c => c !== 'tea' && (!o.dry || CROPS[c].dry));
     h.likes = [];
+    if (A.empty?.[p.i]) {
+      // they mend what is there
+      const n = 1 - 0.9 * this.fell(A, p.i);
+      h.built = n > 0.9 ? 1 : n;
+      h.stood = A.empty[p.i].line;
+      delete A.empty[p.i];
+    }
     while (h.likes.length < Math.min(4, all.length))
       h.likes.push(...all.splice(Math.floor(this.r('families') * all.length), 1));
     if (!o.dry && (p.i % 3 === 1 || this.r('families') < 0.15)) h.likes.unshift('tea');
@@ -216,6 +242,7 @@ export class Farms {
       if (!N) continue;
       this.#people(o, A, N, day);
       this.#learns(o, A, N);
+      this.#dwells(A, day);
       // What the cart brought home for the grain of the big fields: the landlord's, or shared by those whose fields they are.
       const own = A.homes.filter(h => h.built >= 1),
         paid = o.estate || own.length ? trade.purses.take(o.id, trade.purses.of(o.id)) : 0;
@@ -243,7 +270,10 @@ export class Farms {
       all = () => A.homes.reduce((n, h) => n + h.folk.length, 0);
     let now = all();
     if (want === 0) {
-      for (const h of A.homes) this.#left(o, h);
+      for (const h of A.homes) {
+        this.#left(o, h);
+        this.#stands(A, h, 'went away');
+      }
       if (A.homes.length) A.homes = [];
       return;
     }
@@ -253,7 +283,8 @@ export class Farms {
         old = h.folk.find(p => this.age(p) > 62),
         p = old ?? h.folk.find(p => this.age(p) > 16 && p !== h.folk[0]) ?? h.folk.at(-1);
       if (!old && this.age(p) > 16) this.#sets(o, h, p, want < now - 1 ? 'hunger' : null);
-      this.#gone(o, A, h, p);
+      if (old) marked((A.past ??= {}), h.i, 'age', day, p.name);
+      this.#gone(o, A, h, p, old ? 'died' : 'went away');
       now--;
     }
     while (now < want) {
@@ -350,11 +381,16 @@ export class Farms {
     this.trade()?.purses.put(o.id, h.coin);
     h.coin = 0;
   }
-  #gone(o, A, h, p) {
+  // The house stays where it is, with whatever they could not carry.
+  #stands(A, h, why) {
+    if (h.built >= 1) (A.empty ??= {})[h.i] = { line: h.line, since: h.since, day: this.s.day, why };
+  }
+  #gone(o, A, h, p, why = 'went away') {
     h.folk = h.folk.filter(q => q !== p);
     if (h.folk.length) return;
     this.#left(o, h);
     A.homes = A.homes.filter(q => q !== h);
+    this.#stands(A, h, why);
   }
   // The grown people of a homestead, and one of them by number, for whoever deals with them from outside (../residents.js).
   grown(node) {
@@ -489,7 +525,8 @@ export class Farms {
       const p = h.folk.find(q => q.id === id);
       if (!p) continue;
       for (const q of A.homes) q.regard = -1;
-      this.#gone(o, A, h, p);
+      marked((A.past ??= {}), h.i, 'violence', this.s.day, p.name);
+      this.#gone(o, A, h, p, 'died');
       return p;
     }
     return null;
@@ -534,8 +571,9 @@ export class Farms {
   }
   rent(o) {
     const A = this.s.at[o.id],
-      p = this.#room(o, A);
+      p = this.#room(o, A, true);
     if (!p || A.you) return null;
+    if (A.empty?.[p.i]) (delete A.empty[p.i], razed(A.past, p.i)); // pulled down for whoever has asked for the ground
     return (A.you = {
       i: p.i,
       since: this.s.day,

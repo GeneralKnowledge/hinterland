@@ -4,6 +4,7 @@
 import { Within, toWorld } from 'base/within.js';
 import { hash } from 'base/random.js';
 import { sexOf } from 'base/clothes.js';
+import { lived } from 'base/dwelt.js';
 import { count, folk, dweller } from './dweller.js';
 import { colours, DAUB, STONE, WOOD } from 'base/homes.js';
 import { YEAR } from 'base/world.js';
@@ -172,6 +173,7 @@ export function indoors(g) {
           if (h.means < 0.6 && GREAT.includes(who.trade) && who.trade !== 'guard') who.trade = 'labourer';
         }
         who.years = min(who.years, max(0.5, (Q.fabric.s.year ?? 40) - h.since));
+        if (known) lived(who, S.past(d.i));
         const top = up ? aloft(h, Q.fabric.top(h)) : null,
           own = top?.house ?? h,
           y = Q.level(h),
@@ -258,6 +260,7 @@ export function indoors(g) {
         const h = p.hall ? { folk: [], built: 1, hall: true } : A.homes.find(h => h.i === p.i);
         if (!h || h.built < 1 || hypot(p.x - x, p.z - z) > r + 6) continue;
         const who = { seed: p.seed, trade: 'farmer', ...folk(h.folk, q => farms.life.age(q)), means: h.hall ? 0.9 : min(0.7, 0.18 + 0.14 * h.has.length), years: h.hall ? 40 : max(0.3, (farms.life.s.day - h.since) / YEAR), short: h.thin, faith: hash(round(p.x), 1, 2024) < 0.4 ? 'mother' : null }; // prettier-ignore
+        if (!h.hall) lived(who, farms.life.past(o, p.i));
         if (h.hall) Object.assign(who, { heads: 3, kids: 0, women: some(3, p.seed), trade: 'landlord' });
         else
           drawn(`${o.id}/${p.i}`, who, () => ({

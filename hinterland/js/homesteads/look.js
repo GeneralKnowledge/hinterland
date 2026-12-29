@@ -138,12 +138,14 @@ function draw(b, p, h, g, left) {
     }
     if (k > 0.45) house(b, P, { ...how, gone: 0.95 - 0.65 * part(k, 0.45, 1) });
   } else {
-    house(b, P, how);
+    // whoever comes by takes what is loose; the rain does the rest
+    house(b, P, h.gone === undefined ? how : { ...how, gone: 0.12 + 0.88 * h.gone });
     left?.(b);
+    if (h.gone > 0.4) return;
   }
   const n = h.few ?? BEDS.length;
   heaps(b, BEDS.slice(0, n), g);
-  if (k >= 0.6 && !h.you) hurdles(b, g, how);
+  if (k >= 0.6 && !h.you && !h.gone) hurdles(b, g, how);
   if (h.has?.includes('plough')) plough(b, p.w / 2 + 1.6, g(p.w / 2 + 1.6, 1.4), 1.4, 0.5);
   if (h.has?.includes('cart')) {
     const X = p.w / 2 + 2,

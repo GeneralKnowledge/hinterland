@@ -1,5 +1,6 @@
 // What the people of the street say, and what there is to read about them: only what is so, taken from rules.js. Whoever sits by the wall can say why.
 import { hash } from 'base/random.js';
+import { tells } from 'base/dwelt.js';
 import { RANKS, WEEK, BELL, SHUT, COUNT } from './rules.js';
 
 const FELL = {
@@ -110,6 +111,7 @@ export class Said {
     const c = Object.values(s.people).find(p => p.learns?.from === h.id && !p.learns.done);
     if (c)
       l.push(`Our ${c.name} is learning with ${street.head(street.of(c)).name}. It is quieter at table.`);
+    if (h.home !== null) l.push(...tells(street.past(h.home), h.folk.some(i => street.age(s.people[i]) < 14)).slice(0, 2)); // prettier-ignore
     return l;
   }
   // What they have to say about what was stolen: whoever lost it, whoever stood before the judge, and the others, who heard of it.

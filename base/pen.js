@@ -133,8 +133,16 @@ export function seen(px, w, h, k = 1) {
     taken = new Uint8Array(n), // where there is a line already, or right beside one
     all = [];
   // Twice: first the great shapes with the eyes half shut, then what one sees on looking closer.
-  for (const [r, loud, least, spread, short] of [[3, 2.6, 0.17, 0.75, 16], [1, 1, 0.17, 0.95, 10]]) {
-    const l = edges(blur(tone, w, h, r), r > 1 ? blur(hue, w, h, 3) : warm, w, h, { loud, least, spread, short });
+  for (const [r, loud, least, spread, short] of [
+    [3, 2.6, 0.17, 0.75, 16],
+    [1, 1, 0.17, 0.95, 10],
+  ]) {
+    const l = edges(blur(tone, w, h, r), r > 1 ? blur(hue, w, h, 3) : warm, w, h, {
+      loud,
+      least,
+      spread,
+      short,
+    });
     for (const o of l) {
       const free = o.l.filter(([x, y]) => !taken[y * w + x]).length;
       if (free < 0.6 * o.l.length) continue;
@@ -147,7 +155,10 @@ export function seen(px, w, h, k = 1) {
   const out = all.slice(0, floor(LINES * 0.66)).map(({ l, v, great }) => ({ p: simpler(l, 0.8).flatMap(([x, y]) => [x / w, y / w]), w: great ? min(1.7, 0.8 + 0.3 * v + l.length / 400) : min(1.2, 0.45 + 0.4 * v + l.length / 400) })); // prettier-ignore
   // hatching: one way where it is dark, across it as well where it is darker still
   const hatch = [];
-  for (const [a, gap, dark] of [[-0.86, 6.2, 0.4], [-0.62, 7.6, 0.2]]) {
+  for (const [a, gap, dark] of [
+    [-0.86, 6.2, 0.4],
+    [-0.62, 7.6, 0.2],
+  ]) {
     const u = [cos(a), sin(a)],
       v = [-u[1], u[0]],
       R = hypot(w, h);
@@ -321,7 +332,7 @@ export function unpack(text) {
   const [a, w, s] = text.split(';'),
     of = c => ABC.indexOf(c),
     lines = [];
-  for (let i = 0; i < s.length; ) {
+  for (let i = 0; i < s.length;) {
     const n = of(s[i]) * 2,
       thick = of(s[i + 1]) / 20,
       p = [];

@@ -28,7 +28,8 @@ export function living(near) {
   return { lives: new Set(shoal.map(q => q.kind)), shoal };
 }
 // How long it has been in the bag: 'fresh', 'soon' (it had better be eaten today) or 'off'.
-export const state = (since, day) => (day - since > KEEPS ? 'off' : day - since > KEEPS - 1 ? 'soon' : 'fresh');
+export const state = (since, day) =>
+  day - since > KEEPS ? 'off' : day - since > KEEPS - 1 ? 'soon' : 'fresh';
 
 export class Angling {
   constructor(g) {
@@ -82,7 +83,8 @@ export class Angling {
   hands(st) {
     const { g } = this,
       l = [];
-    if (this.line || !st.kit.rod || st.savage || g.life.now?.water || g.traps.carve.on || g.crowd.hunted) return l;
+    if (this.line || !st.kit.rod || st.savage || g.life.now?.water || g.traps.carve.on || g.crowd.hunted)
+      return l;
     if (!this.#reach(st.yaw)) return l;
     l.push({ d: 2.3, label: 'Cast a line', act: () => this.cast() });
     return l;
@@ -160,8 +162,10 @@ export class Angling {
     }
     if (!w) return;
     const on = !!w.line;
-    if (on && (Math.hypot(g.st.x - this.from.x, g.st.z - this.from.z) > 3.5 || g.crowd.hunted || g.st.out)) w.reel();
-    if (on) this.rest = 3; // rings and a fish in the air are still to be seen after the line is in
+    if (on && (Math.hypot(g.st.x - this.from.x, g.st.z - this.from.z) > 3.5 || g.crowd.hunted || g.st.out))
+      w.reel();
+    if (on)
+      this.rest = 3; // rings and a fish in the air are still to be seen after the line is in
     else {
       this.#down();
       if ((this.rest -= dt) < 0) return w.show(false);

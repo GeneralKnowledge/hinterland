@@ -616,9 +616,9 @@ export class Traps {
           ? (b, k) => carving(b, what, k)
           : what === 'skep'
             ? (b, k) => skep(b, 0, -0.05, -0.12, 0.35 + 0.65 * k)
-          : what === 'creel'
-            ? (b, k) => creel(put(b, 0, 0.1, -0.1), Math.max(0.1, k), { L: 0.7, R: 0.14 })
-            : (b, k) => (k > 0.7 ? CATCH(b) : carving(b, 'spoon', Math.min(0.6, k)));
+            : what === 'creel'
+              ? (b, k) => creel(put(b, 0, 0.1, -0.1), Math.max(0.1, k), { L: 0.7, R: 0.14 })
+              : (b, k) => (k > 0.7 ? CATCH(b) : carving(b, 'spoon', Math.min(0.6, k)));
     st.sword = 0;
     this.back = () => {
       if (!st.sword && st.arms.includes(arm)) st.sword = arm;

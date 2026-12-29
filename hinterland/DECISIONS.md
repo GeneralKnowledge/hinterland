@@ -297,7 +297,7 @@ villagers with a talent who draw what mattered to them. Not wanted for now: deer
   A drawing that was given to a neighbour hangs in their house.
 - **About one in twelve can draw** (`artists.js`). What they draw follows from their own life: whoever they share a house with, looking as they do in the street, the nearest real bridge, mill or lake, the day the sun
   went dark, somebody they buried. No list of pictures that the world hands out. It hangs in their home, stays there when they are gone, and a neighbour may have been given one.
-- **What people draw is taken from the game itself** (Reuben, 10:26): real people are sat on a chair, real places and beasts were looked at, and the same shader draws them. Everybody has a hand of their own, so no two drawings
+- **What people draw is taken from the game itself** (Reuben, 10:26): real people are sat on a chair, real beasts stand on some grass for it, in the game, at that moment (Reuben, 15:21: nothing made beforehand); only places are still taken beforehand, out of the same land, and the same shader draws them. Everybody has a hand of their own, so no two drawings
   of one bridge are alike. Hinterland has no pictures drawn by us.
 - **Faces are drawn by pen, not taken from pictures.** Faces of invented people made by a computer were tried and laid over the heads: too detailed beside the rest (Reuben, 29 December, 13:12). A few strokes more than the plain head has, by age and person (`base/likeness.js`).
 - **Things can be recognised, and it still looks drawn** (Reuben, 29 December, 13:38). The pen sees in the shade now: a wall that was all dark is drawn by its edges and what is on it. Artists differ in what they

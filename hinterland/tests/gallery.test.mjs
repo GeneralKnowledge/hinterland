@@ -9,6 +9,7 @@ const { Artists } = await import('hinterland/js/artists.js'),
   { PaperMaps } = await import('hinterland/js/papermaps.js'),
   { VIEWS, BEASTS } = await import('hinterland/js/views.js'),
   { PLATES } = await import('hinterland/drawings/index.js'),
+  { KINDS } = await import('base/bodies.js'),
   { scrawl } = await import('base/scrawl.js');
 
 const world = async () => {
@@ -21,16 +22,20 @@ const world = async () => {
   return g;
 };
 
-test('every view and beast has its plate and its lines', () => {
-  for (const k of [...Object.keys(VIEWS), ...Object.keys(BEASTS)]) {
-    assert.ok(PLATES[k], `${k} was never taken: tools/drawings.mjs or tools/drawn-beasts.mjs`);
+test('every view has its plate and its lines, and every beast can be had stand there', () => {
+  for (const k of Object.keys(VIEWS)) {
+    assert.ok(PLATES[k], `${k} was never taken: tools/drawings.mjs`);
     assert.ok(fs.existsSync(new URL(`../drawings/${k}.webp`, import.meta.url)), k);
     assert.ok(PLATES[k].d.length > 400, k);
   }
   assert.deepEqual(
-    Object.keys(PLATES).filter(k => !VIEWS[k] && !BEASTS[k]),
+    Object.keys(PLATES).filter(k => !VIEWS[k]),
     [],
   );
+  for (const [k, { of = k, do: does, side, size }] of Object.entries(BEASTS)) {
+    assert.ok(KINDS[of.split('+')[0]], k);
+    assert.ok(['stand', 'looks', 'grazes', 'walk', 'trot'].includes(does) && side && size, k);
+  }
 });
 test('what is bought hangs in many houses, more where there is coin, and not the same in all of them', async () => {
   const g = await world(),
@@ -49,7 +54,7 @@ test('what is bought hangs in many houses, more where there is coin, and not the
 });
 test('the same view by two people is not the same drawing', async () => {
   const g = await world(),
-    o = { kind: 'view', view: 'cow', k: 5, f: {} },
+    o = { kind: 'view', view: 'bridge', k: 5, f: {} },
     [a, b] = ['passing 1', 'passing 2'].map(key => g.gallery.lines(o, key));
   assert.ok(a.lines.length > 20 && b.lines.length > 20);
   assert.notDeepEqual(a.lines[0], b.lines[0]);

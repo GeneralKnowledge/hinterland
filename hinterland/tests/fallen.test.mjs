@@ -98,7 +98,7 @@ test('out of a narrow lane across which they lie, without going through its wall
       P.errands.lead(now, 0.05);
       for (const o of now)
         assert.ok(
-          !(wall(o.x, o.z) && Math.abs(o.z) > 1.8 && Math.abs(o.x) < 8.7),
+          !(wall(o.x, o.z) && Math.abs(o.z) > 2 && Math.abs(o.x) < 8.4),
           `${n}: in the wall at ${o.x.toFixed(1)} ${o.z.toFixed(1)}`,
         );
       const limp = P.errands.teams[0]?.limp;

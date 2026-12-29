@@ -15,18 +15,32 @@ export async function unpack(text) {
   return JSON.parse(new TextDecoder().decode(await bytes(b, new DecompressionStream('gzip'))));
 }
 
-// The same world with the name of each field said once and not in every record: about half as long, and at once, unlike pack().
+// The same world with the name of each field said once and not in every record, and what is as usual at the end of one left out: less than half as long, and at once, unlike pack().
+// What is usual: nothing; and for what people know, that they saw it themselves and are sure.
+const USUAL = { knows: { how: 'saw', from: null, sure: 1, as: null } };
 const names = list => ['id', ...Object.keys(Object.values(LISTS[list])[0]), 'more'];
 export function terse(w) {
-  const o = { ...w, terse: {} };
+  const o = { ...w, terse: {}, usual: USUAL };
   for (const list of LISTED) {
     o.terse[list] = names(list);
-    o[list] = w[list].map(r => o.terse[list].filter(k => k !== 'more' || k in r).map(k => r[k]));
+    o[list] = w[list].map(r => {
+      if ('more' in r) return o.terse[list].map(k => r[k]);
+      const l = o.terse[list].slice(0, -1).map(k => r[k]);
+      while (l.length > 1 && l.at(-1) === (USUAL[list]?.[o.terse[list][l.length - 1]] ?? null)) l.pop();
+      return l;
+    });
   }
   return o;
 }
-export function wordy({ terse: names, ...o }) {
-  if (names) for (const list in names) o[list] = o[list].map(l => Object.fromEntries(l.map((v, i) => [names[list][i], v]))); // prettier-ignore
+export function wordy({ terse: names, usual = {}, ...o }) {
+  for (const list in names)
+    o[list] = o[list].map(l => {
+      const r = {};
+      names[list].forEach((k, i) =>
+        i < l.length ? (r[k] = l[i]) : k !== 'more' && (r[k] = usual[list]?.[k] ?? null),
+      );
+      return r;
+    });
   return o;
 }
 

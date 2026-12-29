@@ -56,7 +56,7 @@ function coarse(f, step = 12) {
 // p: { id, x, z, plots: how many houses the place has a living for }. lines: the ways of the country, { a, b, way }, of which those that begin or end at p are led
 // through the place by its own streets (their points are changed). land: { height(x, z), wet(x, z): metres to water }. most: how far from the
 // green anybody may build. small: how the houses of this country are, { w: [from, to], d: [from, to], h: [from, to] }.
-// Gives the place R (how far it is built), homes (its house spots in the order in which they were built), and returns its lanes, { way, use }.
+// Gives the place R (how far it is built), homes (its house spots in the order in which they were built, each with its age in years), its age, and returns its lanes, { way, use }.
 export function township(p, lines, land, { most = 58, small, use = 0.35, keep = [] } = {}) {
   const people = max(12, p.plots * 4.6 * 1.5), // some spots will not do
     mine = lines.filter(l => l.a === p || l.b === p),
@@ -70,7 +70,7 @@ export function township(p, lines, land, { most = 58, small, use = 0.35, keep = 
       while (i > 0 && hypot(way[i - 1][0] - p.x, way[i - 1][1] - p.z) > reach) i--;
       if (i < 1) continue;
       const q = [way[i][0] - p.x, way[i][1] - p.z];
-      ends.push({ l, last, rest: way.slice(i), a: Math.atan2(q[1], q[0]) });
+      ends.push({ l, last, q, rest: way.slice(i), a: Math.atan2(q[1], q[0]) });
     }
   // two that come in side by side come in as one
   const roads = [];
@@ -91,7 +91,7 @@ export function township(p, lines, land, { most = 58, small, use = 0.35, keep = 
     out = [];
   for (const e of ends) {
     const { x, z } = plan.ends[e.k],
-      l = through(ways, [x, z], [0, 0]);
+      l = through(ways, hypot(...e.q) < reach ? e.q : [x, z], [0, 0]); // one that begins close by leaves the street where that is nearest
     if (!l) continue;
     const way = [[0, 0], ...l.reverse()].filter((q, i, a) => !i || hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 2).map(q => [q[0] + p.x, q[1] + p.z]); // prettier-ignore
     way.push(...e.rest);
@@ -120,6 +120,10 @@ export function township(p, lines, land, { most = 58, small, use = 0.35, keep = 
       seed: H(i, 834),
     });
   }
+  // How many years ago the first people came, and when each house was built: a big place is an old one, and it grew faster than it had.
+  p.age = Math.round(12 + 6 * p.homes.length + 40 * H(0, 836));
+  for (const [i, q] of p.homes.entries())
+    q.age = max(1, Math.round(p.age * (1 - (i / p.homes.length) ** 0.8) * (0.9 + 0.1 * H(i, 837))));
   p.R = max(34, ...p.homes.map(q => hypot(q.x, q.z) + q.r + 3));
   return out;
 }

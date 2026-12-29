@@ -37,6 +37,7 @@ import { Craft } from './craft.js';
 import { Traps } from './traps.js';
 import { Salvage } from './salvage.js';
 import { Crows } from './crows.js';
+import { Starlings } from './starlings.js';
 import { Herons } from './herons.js';
 import { Colonies } from './marmots.js';
 import { Sandgrouse } from './sandgrouse.js';
@@ -62,6 +63,7 @@ import { indoors } from './indoors.js';
 import { Snow } from './snow.js';
 import { Haulage } from './haulage.js';
 import { Hives } from './bees.js';
+import { butterfliesOf } from './butterflies.js';
 import { Paths } from './paths.js';
 import { Healing } from './healer.js';
 import { Creed } from './creed.js';
@@ -214,6 +216,7 @@ join(g, { beavers: new BeaverPlace(g) }); // in the wood west of the lake
 join(g, { under: floorOf(g, g.woods.things) }); // what lies on the forest floor
 join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
+join(g, { butterflies: butterfliesOf(g) });
 join(g, { paths: new Paths(g) }); // where feet have worn the ground
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
 join(g, { following: new Following(g) }); // who goes with the traveller
@@ -232,6 +235,7 @@ join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by t
 join(g, { craft: new Craft(g) });
 join(g, { finds: new Finds(g) }); // deer trails, what the wolves left, cold fires
 join(g, { crows: new Crows(g) }); // crows and magpies, and what they gather round
+join(g, { starlings: new Starlings(g) }); // hundreds of them before dark, from autumn to spring
 join(g, { grouse: new Sandgrouse(g) }); // in the dry lands, and to water at sunrise
 join(g, { vultures: new Vultures(g) }); // over the dry lands, and down to what has died there
 join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire

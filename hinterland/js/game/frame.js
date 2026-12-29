@@ -171,6 +171,7 @@ export function frame(g) {
     if (playing && !inside()) g.feastday.hears();
     if (playing && !inside()) g.following.update(dt);
     g.crows.update(dt * Math.min(rate, 4), how);
+    g.starlings.update(dt * Math.min(rate, 4), how);
     g.vultures.update(dt * Math.min(rate, 4), how);
     g.grouse.update(dt * Math.min(rate, 4), how);
     g.outcasts.update(dt, playing && !g.flight.on && (!inside() || !!g.caves.lodgers.now));
@@ -194,6 +195,7 @@ export function frame(g) {
       g.fowl.hide();
       g.beavers.hide();
       g.bees.hide();
+      g.butterflies.hide();
     } else {
       g.haulage.update(dt * Math.min(rate, 3));
       g.yard.update(dt * Math.min(rate, 3), v);
@@ -206,6 +208,7 @@ export function frame(g) {
       g.fowl.step(dt * Math.min(rate, 3), v);
       g.beavers.step(dt * Math.min(rate, 3));
       g.bees.update(dt * Math.min(rate, 3), st, v);
+      g.butterflies.update(dt * Math.min(rate, 3), st);
     }
     const was = stage.exposure;
     stage.light(now, dt, { inside: Math.max(look.inside, 0.6 * look.shade), storm: air.storm });

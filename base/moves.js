@@ -9,6 +9,7 @@ import { fours, strideOf } from './fours.js';
 import { Player, highstep } from './acting.js';
 import { ACTS } from './acts.js';
 import { MEDLEYS } from './medleys.js';
+import { Own } from './takes.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {
@@ -818,6 +819,17 @@ export function ward(moves, a, k, { shield, both }, side, high) {
     moves.point(a, PART.foreL, [0.35, 0.65 + lift, -0.6], [1, 0, 0], k);
   }
 }
+// How somebody goes about: what is known of them as dials of takes.js. p.manner may give any of them (old, drunk, sad, proud, tired ...), 0 to 1.
+export function manner(p, name = '') {
+  const m = { ...p.manner };
+  if (p.stoop > 0.03) m.old = Math.max(m.old ?? 0, Math.min(1, p.stoop * 2.2));
+  if (p.lame) m.limp = m.limp ?? (p.lame < 0 ? -1 : 1);
+  else if ((p.p?.health ?? 1) < 0.5) m.belly = m.belly ?? 0.8;
+  if (name === 'walk-formal') m.march = m.march ?? 0.75;
+  return m;
+}
+const STEPS = /^walk(?!-backwards)|^jog|^sprint|-run$/,
+  ARMS = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0];
 // One body going from one thing to the next. show() is called once a frame with what they do now.
 const HOLDS = [
   ['braced', braced],
@@ -844,6 +856,20 @@ export class Mover {
     this.four = 0; // how far down on all fours: p.fours, true or false
     this.ph = hash(id, 7, 931);
     this.reach = 1;
+  }
+  // Walking and running are their own: takes.js. The clip's name only says which of the two it is, and in what way.
+  #steps(moves, name, p, v, dt, out) {
+    const run = !name.startsWith('walk'),
+      own = (this[run ? 'runs' : 'walks'] ??= new Own(run ? 'run' : 'walk', this.id).set(manner(p, name)));
+    own.set(manner(p, name), dt).pose(out, this.step, v);
+    if (name === 'walk-carry')
+      moves.mix(
+        out,
+        moves.sample(name, this.step * moves.long(name), (moves.d ??= new Float64Array(WIDE))),
+        1,
+        ARMS,
+      );
+    return out;
   }
   #go(name, quick) {
     this.was = this.now;
@@ -969,12 +995,21 @@ export class Mover {
     this.look += (Math.max(-1.1, Math.min(1.1, p.look ?? 0)) - this.look) * (1 - Math.exp(-dt * 4));
     this.call += ((p.call ?? 0) - this.call) * (1 - Math.exp(-dt * 3));
     this.roar += ((p.roar ?? 0) - this.roar) * (1 - Math.exp(-dt * 7));
-    let a = moves.sample(this.now, this.t, moves.a);
-    if (/^walk|^jog|^sprint|-run$/.test(this.now)) moves.stretch(a, this.reach);
+    const pace = v / (p.tall ?? 1),
+      get = (name, t, out) =>
+        STEPS.test(name) ? this.#steps(moves, name, p, pace, dt, out) : moves.sample(name, t, out),
+      steps = STEPS.test(this.now) ? this.now : this.fade < 1 && STEPS.test(this.was) ? this.was : null;
+    // once round for as far as two of their steps go
+    if (steps) {
+      const own = steps.startsWith('walk') ? this.walks : this.runs;
+      this.step =
+        ((this.step ?? hash(this.id, 11, 931)) + (dt * Math.max(0.2, pace)) / (own ? own.far(pace) : 1.3)) %
+        1;
+    }
+    let a = get(this.now, this.t, moves.a);
     if (this.fade < 1) {
-      const b = moves.sample(this.was, this.wt, moves.b),
+      const b = get(this.was, this.wt, moves.b),
         k = this.fade;
-      if (/^walk|^jog|^sprint|-run$/.test(this.was)) moves.stretch(b, this.reach);
       moves.mix(b, a, k * k * (3 - 2 * k));
       a = b;
     }

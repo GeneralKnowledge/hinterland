@@ -19,6 +19,7 @@
   import { ACTS, SCENES } from 'base/acts.js';
   import { MEDLEYS } from 'base/medleys.js';
   import { Actor, Scene, longOf } from 'base/acting.js';
+  import { dialsOf } from 'base/takes.js';
 
   const out = { h: 0, rock: 0.2, hue: 0.5 },
     sample = () => ((out.rock = 0.2), (out.hue = 0.5), (out.h = 0)),
@@ -109,6 +110,16 @@
       };
       return { long: 5, size: up ? 3.4 : 4.4, side: 0, high: up ? 0.9 : 0.2, tilt: up ? 0.12 : 0.4, wait: 0.6, mid: 0.5 };
     }
+    // sixteen who go somewhere, everybody in their own way; 'walk-drunk': all of them drunk
+    if (/^(walk|run)\b/.test(n)) {
+      const go = kind === 'run' ? 3 : 1.25;
+      list = Array.from({ length: more === 'one' ? 1 : 12 }, (_, i) =>
+        man(40 + i, { x: ((i % 6) - 2.5) * 0.95, z: i > 5 ? -1 : 1.2, yaw: 0, exact: true, manner: more && more !== 'all' ? { [more]: 1 } : undefined }),
+      ); // prettier-ignore
+      if (more === 'all') list.forEach((m, i) => (m.manner = { [dialsOf('walk')[i + 1]]: 1 }));
+      tick = dt => list.forEach(m => (m.z -= dt * go));
+      return { long: 1.1, size: 3.6, side: 25, high: 0.95, tilt: 0.12, wait: 1.5, follow: true };
+    }
     const A = ACTS[n],
       p = man(7, { gear: n === 'drill' ? 1 : -1 });
     list = [p];
@@ -146,7 +157,7 @@
   eye(0, 0, 3, 1, 0);
   stage.settle(0);
   window.bench = {
-    names: ['trample', ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'back-gone', 'curled-gone'],
+    names: ['trample', ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'back-gone', 'curled-gone', 'walk', 'walk-all', 'run', ...dialsOf('walk').map(d => 'walk-' + d)],
     crowd,
     show(n, look, { side, w, h, size, from = 0, to, film }) {
       const s = begin(n),

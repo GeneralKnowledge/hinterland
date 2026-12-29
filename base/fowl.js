@@ -330,8 +330,8 @@ export class Fowl {
     });
     if (!swans && flee && Math.random() < dt * 0.5) this.say('quack', lead);
   }
-  // As long as they are small, up to three of them climb on to her back, between the wings, to rest and be warm: for a while, and not all at the same time.
-  // By night, and when he goes for somebody, all that find room do. Mute swans do so for about their first two weeks.
+  // As long as they are small, up to three of them climb on to her back, between the wings, to rest: for a while, and not all at the same time.
+  // By night, and when he goes for somebody, all that find room do.
   #rides(f, b, i, on, dt, busk, night) {
     if (b.size > RIDES || i > 2) return false;
     b.ride = (b.ride ?? (Math.random() < 0.5 ? R(5, 60) : -R(5, 70))) - dt;

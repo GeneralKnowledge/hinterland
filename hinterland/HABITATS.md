@@ -112,7 +112,7 @@ ducklings with her, in late spring and summer; in winter there are more ducks, f
 Swans live in pairs and are fierce about their water: one pair to a lake*. With young beside them the cob raises his wings, hisses and comes on. Here he never does more than that*, and they do not fly*.
 The young are grey until winter*. Nobody can hunt either yet.
 
-While they are small, up to three cygnets at a time climb on to a parent's back and ride there, in life for warmth, safety and sleep; here for half a minute to a minute and a half*, and all night*.
+While they are small, up to three cygnets at a time climb on to a parent's back and ride there, in life to sleep and when passing other swans; here for half a minute to a minute and a half*, and all night*.
 
 ## Young ones and their mothers
 
@@ -122,7 +122,7 @@ by walking on. It drinks for 14 to 38 seconds*; water deer were timed at one to 
 ## Wolves at home
 
 Here and there*, far from houses and roads, wolves have dug out a warren. The pups come out about three weeks old and are there until autumn. One grown wolf stays with them; another comes home from the
-hunt, is licked about the mouth, and brings up meat for them. In a Swedish and Norwegian study wolves fled in 18 of 21 approaches and never attacked; here the pups go under and the others stand off some 75 m* away until whoever it was has gone.
+hunt, is licked about the mouth, and brings up meat for them. In one study in which people walked up to wolves, these fled in 18 of 21 approaches and never attacked, though not in the months with small pups; here the pups go under and the others stand off some 75 m* away until whoever it was has gone.
 
 ## What grows where
 

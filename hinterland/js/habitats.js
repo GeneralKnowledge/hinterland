@@ -8,6 +8,7 @@
 //   bank    low mud beside still water, looking at it       bask    a flat stone in the sun: sun 0..1; water: whether it is at the water's edge
 //   marsh   a whole marsh, y its water, with a pool over a metre deep in it: pool { x, z, r }
 //   burrow  one hole, looking out of it; `warren` is the same for all that belong together
+//   colony  one hole of a family of marmots on a mountain meadow, `warren` as for burrow
 //   hollow  a hole in a dead trunk, y how high              glade   a clearing with cover round it
 //   fallow  tall growth where something small lies hidden   stream  a rock in running water, y its top
 //   pool    deep slow water at the head of a step in a brook, y its surface       fall    where it drops into the next, y the water above
@@ -19,7 +20,8 @@ import { KINDS, PADS, DOOR, SPAN } from 'base/goods.js';
 import { hash, noise } from 'base/random.js';
 import { high } from 'base/foliage.js';
 import { brook, copse, copsesNear, fen, fensNear, mere, tide } from 'weald/js/shire.js';
-import { shares, ERG, ASHLAR, WEALD, LAKE } from './lands.js';
+import { belt, HILLS } from 'valley/js/grows.js';
+import { shares, ERG, ASHLAR, WEALD, VERDURE, LAKE } from './lands.js';
 import { sample, out, water } from './map.js';
 import { loneNear } from './lone.js';
 import { pool } from './oasis.js';
@@ -102,7 +104,7 @@ class Places extends Things {
     if (!this.o.busy(X, Z)) this.#small(it, i, j, X, Z);
     for (const p of this.#region(Math.floor(i / FIVE), Math.floor(j / FIVE)))
       if (Math.floor(p.x / CELL) === i && Math.floor(p.z / CELL) === j) {
-        if (p.mesh) this.#put(it, p.mesh, p.x, p.y, p.z, p.yaw);
+        if (p.mesh) this.#put(it, p.mesh, p.x, p.y, p.z, p.yaw, p.slope);
         if (p.kind) it.f.push(this.#spot(p));
       }
     return c;
@@ -120,8 +122,8 @@ class Places extends Things {
       d: { x, y, z, yaw },
     });
   }
-  #spot({ mesh, up = 0, ...p }) {
-    void mesh;
+  #spot({ mesh, slope, up = 0, ...p }) {
+    void [mesh, slope];
     return { ...p, y: p.y + up };
   }
   #offer(it, kind, x, y, z, more) {
@@ -300,6 +302,7 @@ class Places extends Things {
       r: 0.75,
       sun,
       water: wet,
+      sand: (w => w[ERG] + w[ASHLAR])(shares(x, z)),
       warm: warm(x, z),
     });
   }
@@ -354,10 +357,33 @@ class Places extends Things {
             [gx, gz] = lie(x, z, 1);
           if (Math.abs(out.rock) > 0.05 || out.hue > 0.75 || Math.hypot(gx, gz) < 0.05) continue;
           if (holes.some(o => Math.hypot(o.x - x, o.z - z) < 2.4) || road(x, z) < 9) continue;
-          holes.push({ id: `burrow ${key}:${k}`, kind: 'burrow', mesh: 'hole', warren: 'warren ' + key, x, y, z, yaw: Math.atan2(gx, gz), r: 0.15 }); // prettier-ignore
+          holes.push({ id: `burrow ${key}:${k}`, kind: 'burrow', mesh: 'hole', warren: 'warren ' + key, x, y, z, yaw: Math.atan2(gx, gz), slope: [gx, gz], r: 0.15 }); // prettier-ignore
         }
         if (holes.length > 2) l.push(...holes);
       }
+    }
+    // Marmots want deep earth on an open slope above the last trees, with a view all round.
+    if (w[VERDURE] > 0.95 && h(0, 2) < 0.8) {
+      const level = (x, z) => Math.hypot(...lie(x, z, 3)),
+        s = look(14, 16, (x, y, z, hue) => {
+          if (y < HILLS || hue > 0.1 || level(x, z) > 0.42) return false;
+          const b = belt(x, z, y);
+          return b > 2.9 && b < 4.5;
+        });
+      const set = [];
+      if (s)
+        for (let k = 0, n = 0; k < 30 && n < 5; k++) {
+          const a = k * 2.4 + h(2, 5) * 6,
+            d = 1 + 13 * h(k, 16),
+            x = s.x + Math.cos(a) * d,
+            z = s.z + Math.sin(a) * d,
+            y = sample(x, z),
+            [gx, gz] = lie(x, z, 1);
+          if (Math.abs(out.rock) > 0.08 || Math.hypot(gx, gz) > 0.6) continue;
+          if (set.some(o => Math.hypot(o.x - x, o.z - z) < 4)) continue;
+          set.push({ id: `colony ${key}:${n++}`, kind: 'colony', mesh: 'hole', warren: 'marmots ' + key, x, y, z, yaw: Math.atan2(gx, gz), slope: [gx, gz], r: 0.2 }); // prettier-ignore
+        }
+      if (set.length > 2) l.push(...set);
     }
     // Hollow trunks: old wood, where one of the great ones died standing.
     if (h(0, 1) < 0.6) {

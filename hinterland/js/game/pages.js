@@ -183,6 +183,7 @@ export function pages(g) {
               : 'There is some talk about what you have done to people who never harmed you.',
           small: 'Nobody but the Takers likes that. It fades slowly.',
         });
+      const none = [];
       for (const id of standing.ids) {
         const v = standing.of(id),
           p = POWERS[id],
@@ -202,11 +203,19 @@ export function pages(g) {
         const h = SIDE[id] ? T.heat(id) : 0,
           r = T.rank(h);
         if (r >= 0) why.push(`You are wanted. The next to come: ${RANKS[r].name}.`);
+        if (!why.length && Math.abs(v) < 0.02) {
+          none.push(p.short.replace(/^The /, 'the '));
+          continue;
+        }
         l.push(
           { head: p.short },
           { text: `${p.short} ${standing.word(v, p.many)}.`, mark: v, small: why.join(' ') },
         );
       }
+      if (none.length)
+        l.push({
+          text: `${none.length === standing.ids.length ? 'Nobody has an opinion of you yet: not' : 'No opinion of you:'} ${none.length > 1 ? `${none.slice(0, -1).join(', ')} or ${none.at(-1)}` : none[0]}.`,
+        });
       l.push({ head: 'What has happened lately' });
       const news = ledger.deeds(
         {
@@ -268,6 +277,7 @@ export function pages(g) {
       return o;
     },
     about: atlas.about,
+    font: 'Grenze, "Palatino Linotype", Palatino, Georgia, serif',
     me: () => st,
     first: { x: 2300, z: 800, wide: 20000 },
     key: [

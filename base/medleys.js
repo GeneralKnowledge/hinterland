@@ -149,4 +149,74 @@ export const MEDLEYS = {
     foot: [{ v: [0.12, 0, 0.16] }, { v: [0.16, 0, -0.14] }, { v: [0.12, 0, 0] }, { v: [0.14, 0, 0.24], any: 0.7 }],
     steps: 0.3,
   },
+  // ---- at a great funeral
+  // crying, and trying not to: hands before the face, on the heart, wiped across the eyes, arms round oneself
+  mourns: {
+    at: 0,
+    stands: true,
+    pace: [0.9, 3.4],
+    trunk: [
+      { hips: 0.94, up: [0, 1, 0.04], front: [0, 0, 1], bend: [12, 0, 0] }, { hips: 0.92, up: [0.03, 1, 0.06], front: [0, 0, 1], bend: [22, 0, 6] },
+      { hips: 0.89, up: [0, 1, 0.12], front: [0, 0, 1], bend: [34, 0, 0], any: 0.7 }, { hips: 0.94, up: [-0.04, 1, 0.02], front: [0, 0, 1], bend: [6, 7, -8] },
+      { hips: 0.95, up: [0, 1, -0.03], front: [0, 0, 1], bend: [-3, 0, 0], any: 0.5 }, { hips: 0.93, up: [0.05, 1, 0.03], front: [0.3, 0, 1], bend: [14, -8, 12], any: 0.7 },
+    ],
+    head: [{ v: [26, 0, 0], any: 2 }, { v: [34, 6, 8] }, { v: [18, 14, -10] }, { v: [-6, 0, 0], any: 0.7 }, { v: [10, -10, 34], any: 0.6 }, { v: [-20, 6, 0], any: 0.35 }],
+    hand: [
+      { v: 'face', any: 1.6 }, { v: 'eyes', any: 2 }, { v: 'chest', any: 1.5 }, { v: 'other', any: 1.2 }, { v: 'belly', any: 1 }, { v: [0.03, 0.95, 0.2], any: 2 },
+      { v: 'neck', any: 0.4 }, { v: [0.2, 0.84, 0.06], any: 0.8 }, { v: 'hair', any: 0.3 }, { v: [0.22, 1.3, 0.34], any: 0.3 },
+    ],
+    foot: [{ v: [0.1, 0, 0.02] }, { v: [0.12, 0, 0.08] }, { v: [0.13, 0, -0.06] }],
+    steps: 0.12,
+  },
+  // aloud: the arms go up, the head goes back, and they fold over it again
+  wails: {
+    at: 0,
+    stands: true,
+    pace: [0.5, 1.9],
+    trunk: [
+      { hips: 0.95, up: [0, 1, -0.06], front: [0, 0, 1], bend: [-12, 0, 0], any: 1.6 }, { hips: 0.86, up: [0, 1, 0.16], front: [0, 0, 1], bend: [40, 0, 0], any: 1.3 },
+      { hips: 0.92, up: [0.07, 1, 0], front: [0, 0, 1], bend: [4, 14, 10] }, { hips: 0.9, up: [-0.05, 1, 0.1], front: [0, 0, 1], bend: [24, -8, -10] },
+    ],
+    head: [{ v: [-30, 0, 0], any: 1.6 }, { v: [28, 0, 0] }, { v: [-18, 12, 12] }, { v: [-10, -12, -20] }],
+    hand: [
+      { v: [0.34, 1.96, 0.14], any: 2 }, { v: [0.5, 1.6, 0.36], any: 1.6 }, { v: 'hair', any: 1.6 }, { v: 'chest', any: 1.6 }, { v: 'eyes', any: 1 },
+      { v: [0.24, 1.36, 0.52], any: 1 }, { v: 'face', any: 0.8 },
+    ],
+    foot: [{ v: [0.12, 0, 0.02] }, { v: [0.15, 0, 0.12] }, { v: [0.14, 0, -0.1] }],
+    steps: 0.25,
+  },
+  // stands there and is quiet: from one leg to the other, looks between the heads before them, says a word to whoever is beside them
+  hushed: {
+    at: 0,
+    stands: true,
+    pace: [1.6, 6],
+    trunk: [
+      { hips: 0.95, up: [0, 1, 0], front: [0, 0, 1], bend: [3, 0, 0], any: 2 }, { hips: 0.94, up: [0.05, 1, 0], front: [0, 0, 1], bend: [2, 5, 0] },
+      { hips: 0.94, up: [-0.04, 1, 0.02], front: [0, 0, 1], bend: [6, -4, 12] }, { hips: 0.96, up: [0, 1, 0.05], front: [0, 0, 1], bend: [-3, 9, 0], any: 0.6 },
+      { hips: 0.94, up: [0, 1, 0.02], front: [0, 0, 1], bend: [9, 0, -16], any: 0.7 },
+    ],
+    head: [{ v: [4, 0, 0], any: 2 }, { v: [16, 0, 0], any: 1.4 }, { v: [-10, 4, 10] }, { v: [2, 6, -34], any: 0.7 }, { v: [4, -4, 40], any: 0.6 }, { v: [24, 0, 4] }],
+    hand: [
+      { v: [0.03, 0.96, 0.19], any: 3 }, { v: [0.21, 0.83, 0.05], any: 2 }, { v: 'other', any: 1.4 }, { v: 'chest', any: 0.8 }, { v: 'hip', any: 0.5 }, { v: 'face', any: 0.35 },
+      { v: 'belly', any: 0.7 }, { v: 'neck', any: 0.2 },
+    ],
+    foot: [{ v: [0.1, 0, 0.02] }, { v: [0.13, 0, 0.1] }, { v: [0.12, 0, -0.08] }, { v: [0.17, 0, 0.03] }],
+    steps: 0.12,
+  },
+  // out of a window, over the sill: the legs stay in the room. The hips are where the sill is
+  leans: {
+    at: -0.12,
+    stands: true,
+    pace: [1, 4],
+    trunk: [
+      { hips: 0.95, up: [0, 0.8, 0.6], front: [0, -0.6, 0.8], bend: [6, 0, 0], any: 2 }, { hips: 0.95, up: [0.12, 0.68, 0.72], front: [0, -0.72, 0.68], bend: [2, 0, 16] },
+      { hips: 0.95, up: [-0.14, 0.72, 0.68], front: [0, -0.68, 0.72], bend: [10, 0, -18] }, { hips: 0.96, up: [0, 0.93, 0.36], front: [0, -0.36, 0.93], bend: [4, 0, 0] },
+    ],
+    head: [{ v: [-22, 0, 0], any: 2 }, { v: [-10, 0, 26] }, { v: [-10, 0, -30] }, { v: [8, 0, 0], any: 0.8 }],
+    hand: [
+      { v: [0.26, 0.98, 0.3], any: 3 }, { v: [0.12, 0.98, 0.34], any: 2 }, { v: 'face', any: 0.8 }, { v: 'eyes', any: 0.7 }, { v: [0.3, 1.0, 0.78], any: 0.7 }, { v: 'chest', any: 0.5 },
+    ],
+    foot: [{ v: [0.1, 0, 0] }, { v: [0.13, 0, -0.1] }],
+    steps: 0.1,
+  },
 }; // prettier-ignore

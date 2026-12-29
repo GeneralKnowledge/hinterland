@@ -151,6 +151,10 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `sketch.js` | The sheet on which a building is drawn with a thumb or a mouse. It knows no rules: the game says what is allowed (`judge`) and what it costs |
 | `pen.js` | Drawings as lines of ink and a little wash: `seen` makes one of a picture (what the eye sees), `Pen` one line by line out of the head; `ink` puts it on a canvas, `pack` into a save (about 15 KB for a view, 5 for a face) |
 | `sitters.js` | What people draw out of their head: a face, somebody on a chair at their work, a bridge, a mill, a beast, and so on, from facts about what really is there and from the hand that draws |
+| `drawn.js` | What the eye sees, as somebody would draw it: a plate (lightness, lines, distance, ground) and any number of hands that put it on paper. Off unless a game asks |
+| `studio.js` | Sits real people of `crowd.js` on a chair in a furnished room, or before nothing, and takes a plate of them between two pictures of the game |
+| `album.js` | Keeps pictures in the browser's own store, beside the save |
+| `scrawl.js` | A map drawn by hand on folded paper, as wrong as whoever drew it |
 | `folio.js` | A book of such drawings to leaf through, on which one can draw by hand. Off unless a game makes one |
 | `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
 | `rig.js`, `quadrupeds.js`, `menagerie.js`, `fourlegs.js`, `doings.js`, `paces.js` | The bodies of the four-legged ones under one skin that bends, how they go on feet that do not slide, what they do with themselves, how fast each kind is. Read [ANIMALS.md](ANIMALS.md). Look at any of them with `node base/tools/beasts.mjs` |

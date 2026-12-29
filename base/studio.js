@@ -3,34 +3,22 @@
 // of that (drawn.js). It happens between two pictures of the game, at the spot of the eye, and nothing of it is ever on the screen.
 //   const s = new Studio(stage, homes, new Drawn(stage))
 //   s.take({ kind: 'face', k, who: [body] })                 a plate of a head and shoulders, nothing behind it, or null while the eye is in a room of its own
-//   s.take({ kind: 'home', k, who: [body, …], does, room })   at home, at some work: the first of them is who it is of. does: one of SITS; room: { seed, means, trade, faith, sand, kids … } as household.js knows a home
+//   s.take({ kind: 'home', k, who: [body, …], does, room })   at home, at some work: the first of them is who it is of. does: knit, sew, whittle, mend, drink, sup, spin, sitting-idle and so on, as uses.js has it; room: { seed, means, trade, faith, sand, kids … } as household.js knows a home
 // body: what People.look() gives. The same k is the same picture; another k another chair, another window, another moment of the same work.
 import * as THREE from './vendor/three.module.min.js';
 import { Crowd } from './crowd.js';
 import { Mason } from './blocks.js';
-import { DAUB, WOOD } from './homes.js';
+import { DAUB } from './homes.js';
 import { shell } from './within.js';
 import { arrange, furnish, washed } from './household.js';
 import { rough } from './handmade.js';
-import { put, stick, rag } from './goods.js';
+import { put } from './goods.js';
 import { chair, stool, settle } from './furniture.js';
 import * as M from './homely.js';
 import { hash } from './random.js';
 
-const { sin, cos, atan2, hypot, PI, floor, max, min } = Math,
-  FEW = 4,
-  // what is done sitting down, and what of it one draws: how far from the ground the middle of the picture is
-  SITS = {
-    knit: 1,
-    sew: 1,
-    whittle: 1,
-    mend: 1,
-    drink: 1,
-    sup: 1,
-    'sitting-idle': 1,
-    'sitting-talking': 1,
-    nurse: 1,
-  };
+const { sin, cos, atan2, hypot, PI, floor } = Math,
+  FEW = 4;
 export class Studio {
   constructor(stage, homes, pen) {
     Object.assign(this, { stage, homes, pen });
@@ -75,7 +63,6 @@ export class Studio {
       this.crowd.settle();
       this.pen.open();
       stage.draw(0);
-      if (window.RAW) this.raw = this.#raw();
       plate = this.pen.take({ wide, a, far, close });
     } finally {
       this.crowd.show([], 0);
@@ -94,18 +81,6 @@ export class Studio {
       cam.updateProjectionMatrix();
     }
     return plate;
-  }
-  #raw() {
-    const { pen, stage } = this,
-      px = new Uint8Array(pen.w * pen.h * 4);
-    stage.renderer.readRenderTargetPixels(pen.pic, 0, 0, pen.w, pen.h, px);
-    const c = Object.assign(document.createElement('canvas'), { width: pen.w, height: pen.h }),
-      q = c.getContext('2d'),
-      im = q.createImageData(pen.w, pen.h);
-    for (let y = 0; y < pen.h; y++) im.data.set(px.subarray((pen.h - 1 - y) * pen.w * 4, (pen.h - y) * pen.w * 4), y * pen.w * 4); // prettier-ignore
-    for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255;
-    q.putImageData(im, 0, 0);
-    return c.toDataURL('image/jpeg', 0.9);
   }
   // Head and shoulders, from nearly in front, by the light of one window.
   #face([o], q) {
@@ -147,7 +122,7 @@ export class Studio {
     shell(b, room, { wall: DAUB, wash: washed(who), means: who.means, seed });
     // the room itself, as any home has it, but for what would stand where they sit or between them and whoever draws
     const plan = arrange(room, who),
-      free = p => hypot(p.x - X, p.z - Z) > 0.95 && !(p.kind === 'picture' || p.kind === 'drawings') && !this.#between(p, [X, Z], side); // prettier-ignore
+      free = p => hypot(p.x - X, p.z - Z) > 0.95 && !(p.kind === 'picture' || p.kind === 'drawings') && !this.#between(p, [X, Z]); // prettier-ignore
     plan.items = plan.items.filter(free);
     rough(b, seed, m => furnish(m, plan), 0.012);
     const S = put(b, X, 0, Z, turn);
@@ -155,7 +130,6 @@ export class Studio {
     if (does === 'knit') M.wool(put(b, X - 0.45 * cos(turn), 0, Z + 0.45 * sin(turn) - 0.1), n(20));
     const eye = [-side * (0.2 + 0.9 * q(21)), 1.25 + 0.3 * q(22), -z + 0.35],
       mesh = new THREE.Mesh(b.geometry(), this.homes.deep);
-    void [WOOD, stick, rag, max, min, SITS];
     return {
       mesh,
       folk: [{ ...o, x: X + stands * sin(turn) * -1, y: 0, z: Z - stands * cos(turn), yaw: turn, act: does, ...(does !== 'spin' && { seat: [0.46, sort === 'chair' ? 0.18 : 0.15], high: 0.76 }) }], // prettier-ignore
@@ -168,8 +142,7 @@ export class Studio {
       lamps: [{ at: [side * (x - 0.1), 1.75, window.z - 0.2], c: [5, 5, 5], r: 1.9 }, { at: [-side * 0.8, 1.9, -z + 0.4], c: [0.7, 0.7, 0.7], r: 2.5 }], // prettier-ignore
     };
   }
-  #between(p, [X, Z], side) {
-    void side;
+  #between(p, [X, Z]) {
     return p.z < Z && Math.abs(p.x - X) < 1.0 && (p.y ?? 0) < 1.2 && p.kind !== 'rushes' && p.kind !== 'rug';
   }
 }

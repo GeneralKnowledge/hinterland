@@ -2,6 +2,7 @@
 // this says where and when, what a bear does to a traveller, and which bears are dead: st.book.wild.bears, { id: day }.
 import { Wild } from 'base/wild.js';
 import { Small } from 'base/small.js';
+import { shore } from 'base/shore.js';
 import { cry } from 'base/calls.js';
 import { hash, smooth } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
@@ -10,7 +11,7 @@ import { glade } from 'weald/js/land.js';
 import { shiresNear, brook } from 'weald/js/shire.js';
 import { voices } from './nerve.js';
 import { LAKE } from './lands.js';
-import { sample, water } from './map.js';
+import { sample, water, deep } from './map.js';
 import { shoals, stocked } from './life/fish.js';
 
 // Trees that owls and squirrels have a use for: none of the bushes and thorns of the dry lands and the heights.
@@ -48,6 +49,9 @@ export class Wilds extends Wild {
         squirrels: () => (winter() ? 0.34 : 1) * still(),
         den: (i, j) => this.#den(i, j),
         roost: (x, z) => this.#roost(x, z),
+        deep,
+        shore: (x, z, r, n) => shore(x, z, r, { wet: deep, h: sample }, n),
+        splash: (...a) => g.woods?.wet.at(...a),
         ...own,
       },
       { share: TOUCH ? 0.6 : 1, say: (what, b) => this.#say(what, b) },
@@ -129,6 +133,10 @@ export class Wilds extends Wild {
     return Math.floor((this.g.date() % YEAR) / (YEAR / 4));
   }
   #say(what, b) {
+    if (what === 'splash') {
+      const d = Math.hypot(b.x - this.g.stage.eye.x, b.z - this.g.stage.eye.z);
+      return void (d < 60 && this.g.sound.slap(0.7 / (1 + d / 9), 0));
+    }
     const { eye } = this.g.stage,
       dx = b.x - eye.x,
       dz = b.z - eye.z,

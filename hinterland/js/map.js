@@ -605,3 +605,5 @@ export function water(x, z) {
   if (w[ASHLAR] > 0.9) return pool(x, z);
   return -Infinity;
 }
+// How deep the water is there, less than 0 on dry land.
+export const deep = (x, z) => water(x, z) - sample(x, z);

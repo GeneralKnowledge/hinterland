@@ -320,7 +320,8 @@ export class Birds {
     }
     f.birds.forEach((b, i) => {
       b.spot = P[i % P.length];
-      b.spot = { ...b.spot, x: b.spot.x + R(-0.4, 0.4), z: b.spot.z + R(-0.4, 0.4) };
+      // beside it, unless it is the very place that matters (`exact`: the rim of a nest)
+      if (!b.spot.exact) b.spot = { ...b.spot, x: b.spot.x + R(-0.4, 0.4), z: b.spot.z + R(-0.4, 0.4) };
       b.wait = R(0, 3);
       if (now) {
         Object.assign(b, {

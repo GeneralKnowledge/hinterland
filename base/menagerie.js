@@ -501,7 +501,7 @@ const bear = make({
     ...A.claws(2, 1.7),
   ],
   fur: [
-    { n: 2900, long: 0.12, lie: [0, -0.5, 1], where: (p, b) => (/chest|loin|pelvis|neck|nape|tail/.test(b) ? (p.z < -0.2 ? 1 : 0.7) : /blade|thigh|arm/.test(b) ? 0.75 : 0), thin: 0.13, up: 0.3 }, // prettier-ignore
+    { n: 2900, long: 0.12, lie: [0, -0.5, 1], where: (p, b) => (/neck|nape/.test(b) ? (p.y > 0.95 ? 0.4 : 1) : /chest|loin|pelvis|tail/.test(b) ? (p.z < -0.2 ? 1 : 0.7) : /blade|thigh|arm/.test(b) ? 0.75 : 0), thin: 0.13, up: 0.3 }, // prettier-ignore
     { n: 900, long: 0.06, lie: [0, -0.4, 1], where: (p, b) => (b === 'head' ? soft(-0.97, -0.89, p.z) : 0), thin: 0.13, up: 0.35 }, // prettier-ignore
     { n: 700, long: 0.07, lie: [0, -1, 0.35], where: (p, b) => (/fore|shin|shank|cannon/.test(b) && p.y > 0.09 ? 1 : 0), thin: 0.13, up: 0.25 }, // prettier-ignore
   ],

@@ -5,6 +5,7 @@ import * as G from './glsl-green.js';
 import { BROAD, FINE, FROND, IVY, LARCH, NEEDLE, WILLOW } from './plants.js';
 import { hash, rng, lerp, smooth } from './random.js';
 import { FarWood } from './farwood.js';
+import { handed } from './handed.js';
 
 export const KINDS = [
   {
@@ -1090,9 +1091,7 @@ export class Grove {
       f.tex.needsUpdate = true;
       f.mesh.visible = lists[i] > 0;
     });
-    for (const g of [...this.A, ...this.B]) {
-      g.at.needsUpdate = g.how.needsUpdate = true;
-    }
+    for (const g of [...this.A, ...this.B]) for (const a of [g.at, g.how]) handed(a, g.instanceCount);
   }
   // What throws shadows: near by, plain trees; beyond, their photographs turned to the sun.
   #shade(i) {
@@ -1118,7 +1117,7 @@ export class Grove {
     S.g.instanceCount = n * per;
     S.tex.needsUpdate = true;
     S.mesh.visible = i > 0;
-    for (const g of this.S) g.at.needsUpdate = g.how.needsUpdate = true;
+    for (const g of this.S) for (const a of [g.at, g.how]) handed(a, g.instanceCount);
   }
   // Trunks near a place, as things the walker bumps into.
   around(x, z, r) {

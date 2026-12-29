@@ -7,6 +7,7 @@ import { homeV, homeF, bowedShade } from './glsl-folk.js';
 import { MENAGERIE } from './menagerie.js';
 import { skinning, bentShade, COUNT, AT } from './rig.js';
 import { Gait } from './fourlegs.js';
+import { handed } from './handed.js';
 
 const SKINS = new WeakMap(); // each is made once, whoever draws it
 const DYE = 10,
@@ -2717,9 +2718,9 @@ export class Bodies {
         M.visible = M.count > 0;
         if (M.shade) [M.shade.visible, M.shade.count] = [M.visible, M.count];
         if (!M.visible) continue;
-        if (M.shade) M.geometry.attributes.aBow.needsUpdate = true;
-        M.instanceMatrix.needsUpdate = true;
-        M.geometry.attributes.aCoat.needsUpdate = true;
+        if (M.shade) handed(M.geometry.attributes.aBow, M.count);
+        handed(M.instanceMatrix, M.count);
+        handed(M.geometry.attributes.aCoat, M.count);
       }
     this.#show();
     if (list.length || this.drawn) this.drawn++;
@@ -2776,7 +2777,8 @@ export class Bodies {
           if (!M) continue;
           M.mesh.visible = M.count > 0;
           M.q.instanceCount = M.count;
-          if (M.count) M.row.needsUpdate = M.coat.needsUpdate = true;
+          handed(M.row, M.count);
+          handed(M.coat, M.count);
         }
     if (this.rows) this.table.needsUpdate = true;
   }

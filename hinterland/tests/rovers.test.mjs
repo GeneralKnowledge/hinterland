@@ -96,3 +96,56 @@ test('one that is killed has meat on it, and its home is given up', () => {
   assert.ok(b.meat >= 9);
   assert.deepEqual(gone, ['b']);
 });
+
+const den = () => ({ dens: () => [{ id: 'w', x: 0, z: 0, pups: 4, size: 0.4 }], day: () => 30 });
+for (const from of [110, 70])
+test(`wolf pups play at the den, run to whoever comes home, and eat what it brings up for them, with somebody ${from} m off`, () => {
+  const w = world(den()),
+    who = { x: from, z: 0 };
+  let meals = 0,
+    was = false,
+    alone = 0,
+    farthest = 0,
+    leap = 0;
+  const last = new Map(),
+    did = new Set();
+  w.run(1500, who, 0, () => {
+    const e = w.r.wolves.get('w');
+    for (const b of w.r.shown) {
+      assert.ok(sound(b));
+      const q = last.get(b);
+      if (q && !q.in) leap = Math.max(leap, Math.hypot(b.x - q.x, b.z - q.z));
+      last.set(b, { x: b.x, z: b.z, in: b.in });
+    }
+    for (const b of [...last.keys()]) if (!w.r.shown.includes(b)) last.delete(b);
+    if (e.food && !was) meals++;
+    was = !!e.food;
+    if (e.food) for (const c of e.young) if (c.doing === 'eat') did.add('eat');
+    if (e.home && e.home.gave > 1.5 && e.young.filter(c => !c.in && Math.hypot(c.x - e.home.x, c.z - e.home.z) < 1.6).length > 1) did.add('mob'); // prettier-ignore
+    if (e.young.some(c => c.doing === 'play')) did.add('play');
+    if (e.young.some(c => !c.in)) {
+      alone += e.list.every(b => b.in || Math.hypot(b.x, b.z) > 40);
+      farthest = Math.max(farthest, ...e.young.map(c => Math.hypot(c.x, c.z)));
+    }
+  });
+  assert.ok(meals > 3 && meals < 25, `${meals} meals`);
+  assert.deepEqual([...did].sort(), ['eat', 'mob', 'play']);
+  assert.ok(alone < 1500 * 20 * 0.03, `the pups are alone for ${(alone / 20) | 0} s`);
+  assert.ok(farthest < 30, `${farthest}`);
+  assert.ok(leap < 0.5, `${leap}`);
+});
+test('when somebody comes to a den the pups go under and the old ones stand off; nobody is attacked, and later they are back', () => {
+  const w = world(den()),
+    far = { x: 110, z: 0 };
+  w.run(200, far);
+  for (let x = 110; x > 2; x -= 1.4 * 0.05) w.run(0.05, { x, z: 0 }, 1.4);
+  let least = 1e9;
+  w.run(20, { x: 2, z: 0 }, 0, () => {
+    for (const b of w.r.shown) least = Math.min(least, Math.hypot(b.x - 2, b.z));
+  });
+  const e = w.r.wolves.get('w');
+  assert.ok(e.young.every(c => c.in), 'the pups are under the ground');
+  assert.ok(least > 9, `one was ${least.toFixed(0)} m away`);
+  w.run(150, far);
+  assert.ok(e.young.some(c => !c.in) && e.list.some(b => !b.in && Math.hypot(b.x, b.z) < 20), 'they are back');
+});

@@ -169,3 +169,29 @@ test('a pair of swans with young threatens whoever comes close, never leaves the
     assert.ok(f.shown.every(b => b.kind !== 'busk'));
   }
 });
+test('small cygnets ride on their mother now and then, never more than three, all of them behind the cob\u2019s threat; big ones swim', () => {
+  const { f, run } = pond({ swans: 2, young: 5 }, { year: 0.24 });
+  let some = 0,
+    none = 0,
+    was = new Map(),
+    leap = 0;
+  run(500, { x: 60, z: 0 }, 0, l => {
+    assert.ok(l.length === 7 && l.every(afloat));
+    const [, pen] = l,
+      on = l.filter(b => b.up > 0.9);
+    assert.ok(on.length <= 3);
+    for (const b of on) assert.ok(Math.hypot(b.x - pen.x, b.z - pen.z) < 0.7 && b.y > pen.y + 0.2, 'on her, not in her');
+    assert.ok(!on.length || pen.tip > -0.1, 'she does not stand on her head');
+    for (const b of l.slice(2)) {
+      const q = was.get(b);
+      if (q) leap = Math.max(leap, Math.hypot(b.x - q[0], b.y - q[1], b.z - q[2]));
+      was.set(b, [b.x, b.y, b.z]);
+    }
+    some += on.length > 0;
+    none += !on.length;
+  });
+  assert.ok(some > 1000 && none > 200, `${some} ${none}`);
+  assert.ok(leap < 0.14, `nobody jumps: ${leap.toFixed(2)} m in a twentieth of a second`);
+  const big = pond({ swans: 2, young: 5 }, { year: 0.5 });
+  big.run(200, { x: 60, z: 0 }, 0, l => assert.ok(l.every(b => !b.up)));
+});

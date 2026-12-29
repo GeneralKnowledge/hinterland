@@ -470,7 +470,7 @@ void main(){
   vec3 sky=skyAt(normalize(r));if(uAur>0.)sky+=aurora(normalize(vec3(r.x,max(r.y,.031),r.z)));vec3 woods=vec3(.020,.036,.013)*(uAmbUp*1.6+uAmbSide+uLightCol*.16);vec3 mir=mix(woods,sky*vec3(.86,.90,.86),smoothstep(line-.15,line+.17,r.y));
   float s=softSand(rel,y);if(s>0.)s*=builtShadow(vP,vec3(0.,1.,0.));
   // what is under it. Light bends down as it goes in, so even far off one looks at the bed and not along the water; a brook is clear, a pond holds more
-  float thick=max(dep,0.)/sqrt(1.-(1.-nv*nv)*.565);vec3 dim=mix(vec3(.78,.50,.72),vec3(.44,.25,.36),sat(go*1.6-.25)),tr=exp(-thick*dim);
+  float thick=max(dep,0.)/sqrt(1.-(1.-nv*nv)*.565);vec3 dim=mix(vec3(1.35,.95,1.2),vec3(.44,.25,.36),sat(go*1.6-.25)),tr=exp(-thick*dim);
   float ca=pow(sat(1.-abs(A.x+B.y-1.)*2.6),4.)*near;
   vec3 body=vec3(.014,.032,.024)*(uAmbUp*.7+uLightCol*s*.22*(max(uLight.y,.1)+pow(sat(dot(-V,uLight)),4.)));
   float gl=0.;vec3 seen=vec3(0.),bed=vec3(0.);

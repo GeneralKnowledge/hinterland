@@ -62,6 +62,7 @@ export class Thieving {
     if (this.creeping) return void (this.creeping = false);
     if (!this.#may()) return;
     this.creeping = true;
+    g.shell.hands.quick = false; // whoever was hurrying does not any more
   }
   #may() {
     const { g } = this;

@@ -147,7 +147,7 @@ export function menu(g) {
     touchHow:
       'The stick on the left walks; push it past its edge to run, tap it twice to keep walking. Drag anywhere else to look. Hold Strike to draw a bow, let go to shoot. Hold Block to ward off a blow. Stop beside people and they may talk. Hold Rest and time passes.',
     padHow:
-      'Left stick walks, right stick looks, the left trigger hurries. X or the right trigger strikes, or is held to draw a bow. The left shoulder blocks, the right one pushes whoever is in your way. Left and right on the cross change weapons, down shows what you have. A takes or does what is offered, Y builds. Hold B to rest. Press the right stick to change the view. View is the map, Menu pauses, and up on the cross flies. On the map the right stick moves the land, and what is in the ring is chosen.',
+      'Left stick walks, right stick looks, the left trigger hurries. X or the right trigger strikes, or is held to draw a bow. The left shoulder blocks, the right one pushes whoever is in your way. Left and right on the cross change weapons, down shows what you have. A takes or does what is offered, Y builds. Hold B to rest. Press the right stick to change the view. In a city, press the left one to creep, and again to stand up. View is the map, Menu pauses, and up on the cross flies. On the map the right stick moves the land, and what is in the ring is chosen.',
     pad: {
       hurry: [6],
       toggle: 10,
@@ -245,7 +245,7 @@ export function menu(g) {
       },
       { id: 'take', label: 'Take', key: 'KeyT', pad: [0], hidden: true, press: g.pick },
       { id: 'make', label: 'Build', key: 'KeyB', pad: [3], hidden: true, press: g.make },
-      { id: 'creep', label: 'Creep', key: 'KeyZ', hidden: true, press: () => g.thieving.toggle() },
+      { id: 'creep', label: 'Creep', key: 'KeyZ', pad: [10], hidden: true, press: () => g.thieving.toggle() },
     ],
     extras: [
       { label: 'Above the land', buttons: [['Fly', () => { if (!g.flight.on) up(); }, () => g.flight.on]] }, // prettier-ignore

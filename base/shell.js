@@ -165,7 +165,7 @@ export class Shell {
           for (const t of ['touchstart', 'contextmenu'])
             b.addEventListener(t, e => e.preventDefault(), { passive: false });
           $('rest').after(b);
-          if (a.pad) b.dataset.pad = 'ABXY'[a.pad[0]] ?? '';
+          if (a.pad) b.dataset.pad = 'ABXY'[a.pad[0]] ?? { 10: 'L3', 11: 'R3' }[a.pad[0]] ?? '';
           if (a.key) {
             b.dataset.key = a.key.replace('Key', '');
             addEventListener('keydown', e => {
@@ -190,11 +190,16 @@ export class Shell {
       hold = pad.rest === undefined ? {} : { [pad.rest]: on => (this.hands.resting = on) };
     for (const a of acts)
       for (const i of a.pad ?? []) {
-        press[i] = () => !this.acts[a.id].hidden && !document.body.classList.contains('flying') && a.press(); // not by whether it is seen: beside a held mouse no button is
+        press[i] = () =>
+          !this.acts[a.id].hidden && !document.body.classList.contains('flying') && (a.press(), true); // not by whether it is seen: beside a held mouse no button is
         if (a.release) hold[i] = on => on || a.release();
       }
     document.body.style.setProperty('--rounds', acts.filter(a => a.round).length);
-    if (pad.toggle !== undefined) press[pad.toggle] = () => (this.hands.quick = !this.hands.quick);
+    if (pad.toggle !== undefined) {
+      // something to do there comes first, for as long as it is offered
+      const does = press[pad.toggle];
+      press[pad.toggle] = () => does?.() || (this.hands.quick = !this.hands.quick);
+    }
     this.pads = new Pad({
       press,
       hold,

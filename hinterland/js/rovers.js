@@ -2,6 +2,7 @@
 // warren, since foxes move into rabbits' holes and enlarge them, and goes for the hens of the yards round about (keeping.js). Boar lie up in the wood and go to the
 // fields of the villages by night, or stay under the trees, and where they were the ground is turned over. st.book.wild.rovers: { home: day }, which of them have been killed.
 import { Rovers, COATS } from 'base/rovers.js';
+import { COATS as WOOD } from 'base/beasts.js';
 import { COATS as FARM } from 'base/farmyard.js';
 import { Mason } from 'base/blocks.js';
 import { cry } from 'base/calls.js';
@@ -46,6 +47,7 @@ export class Foragers extends Rovers {
         calls: () => floor((g.date() % YEAR) / (YEAR / 4)) === 3,
         earths: (x, z, r) => this.earths(x, z, r),
         sounders: (x, z, r) => this.sounders(x, z, r),
+        dens: (x, z, r) => this.dens(x, z, r),
         hens: (x, z, r) => beasts(b => b.kind === 'hen' && !b.in && !b.fall && !b.held && hypot(b.x - x, b.z - z) < r), // prettier-ignore
         dogs: (x, z, r) => beasts(b => b.kind === 'dog' && !b.in && !b.fall && hypot(b.x - x, b.z - z) < r),
         bay: (dog, fox) => g.yard.farm.bay(dog, fox),
@@ -57,7 +59,7 @@ export class Foragers extends Rovers {
           this.killed[id] = floor(g.date());
         },
       },
-      { coats: { ...COATS, hen: FARM.hen }, say: (what, b) => this.#say(what, b) },
+      { coats: { ...COATS, hen: FARM.hen, wolf: WOOD.wolf }, say: (what, b) => this.#say(what, b) },
     );
     this.g = g;
     this.told = {};
@@ -101,6 +103,22 @@ export class Foragers extends Rovers {
       l.set(k, this.#gone(id, YEAR / 2) ? null : { id, x: p.x, z: p.z, cubs: this.cubs() ? 2 + floor(3 * hash(floor(p.x), floor(p.z), 2712)) : 0 }); // prettier-ignore
     }
     return [...l.values()].filter(Boolean);
+  }
+  // Wolves dig out a warren that no fox has, far from anybody. Their young come out of it about three weeks old, and are there until autumn.
+  dens(x, z, r) {
+    const d = (this.g.date() % YEAR) / YEAR,
+      l = new Map();
+    if (d < 0.17 || d > 0.56) return [];
+    for (const p of this.g.habitats?.near('burrow', x, z, r) ?? []) {
+      const k = String(p.warren ?? p.id),
+        id = 'wolves ' + k;
+      if (l.has(id) || !wolf(p) || this.#gone(id, YEAR)) continue;
+      this.lonely ??= new Map();
+      if (!this.lonely.has(k))
+        this.lonely.set(k, road(p.x, p.z) > 60 && !farmsNear(p.x - 260, p.z - 260, 520).length && !this.g.woods.villages.some(v => hypot(v.x - p.x, v.z - p.z) < 380)); // prettier-ignore
+      if (this.lonely.get(k)) l.set(id, { id, x: p.x, z: p.z, pups: 3 + floor(3 * hash(hashed(p), 5, 2712)), size: 0.28 + (0.5 * (d - 0.17)) / 0.39 }); // prettier-ignore
+    }
+    return [...l.values()];
   }
   sounders(x, z, r) {
     const l = [],
@@ -223,7 +241,8 @@ export class Foragers extends Rovers {
     this.update(dt, st, v);
   }
 }
-const fox = p => hash(hashed(p), 3, 2711) < 0.5;
+const fox = p => hash(hashed(p), 3, 2711) < 0.5,
+  wolf = p => !fox(p) && hash(hashed(p), 4, 2711) < 0.015; // a pack needs a great deal of room
 // a number from the name of a warren, so that all its holes agree
 const hashed = p => {
   let k = 7;

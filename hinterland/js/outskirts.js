@@ -3,13 +3,14 @@
 // It belongs to no one land, so it is a part of its own.
 import { Part } from './part.js';
 import * as THREE from 'base/vendor/three.module.min.js';
-import { Mason } from 'base/blocks.js';
+import { Mason, given } from 'base/blocks.js';
 import { Homes } from 'base/homes.js';
 import { Things } from 'base/things.js';
 import { KINDS, household, yard } from 'base/goods.js';
 import { crooked, rough } from 'base/handmade.js';
 import { WORN, reuse } from 'base/leftovers.js';
 import { fisherman, hunter, healer, boat } from 'base/cabins.js';
+import { crag, cairn } from 'base/crag.js';
 import { burner, mill, sails, HUB, watermill, waterwheel, WHEEL } from 'base/oldways.js';
 import { TOUCH } from 'base/stage.js';
 import { turn } from 'base/fieldwork.js';
@@ -34,6 +35,9 @@ import { Lads } from './lads.js';
 import { Commons } from './commons.js';
 import { Customs } from './customs.js';
 import { Middens } from './middens.js';
+import { Privies } from './privies.js';
+import { lodge, LODGE } from './lodge.js';
+import { doorway, DOOR } from 'base/shaped.js';
 
 // ------------------------------------------------------------------ every road there is, whoever's land it runs through
 const valeRows = setting.roads.flatMap(r => {
@@ -257,6 +261,7 @@ export class Outskirts extends Part {
       date: g.date,
       built: id => this.commons.there.get(id),
     });
+    this.privies = new Privies(g, this.homes, road);
     this.lone = new Map();
     this.yards = new Map();
     this.looking = 0;
@@ -306,7 +311,7 @@ export class Outskirts extends Part {
       const b = new Mason(0.3 + 0.1 * k),
         at = { x: 0, y: -999, z: 0 };
       draw(b, k);
-      const m = new THREE.Mesh(b.geometry(), this.homes.mat);
+      const m = new THREE.Mesh(given(b.geometry()), this.homes.mat);
       m.visible = false;
       m.renderOrder = 1;
       m.rotation.order = 'YXZ';
@@ -349,6 +354,7 @@ export class Outskirts extends Part {
       g = (x, z) => sample(o.x + x * c + z * s, o.z - x * s + z * c) - o.y,
       e = { o, at: null };
     // whoever lives out here built it alone, and mends it alone
+    let green;
     const own = {
       seed: hash(o.k, 2, 1511),
       years: 0.6 + 0.4 * hash(o.k, 3, 1511),
@@ -375,8 +381,12 @@ export class Outskirts extends Part {
           })),
         0.03,
       );
-    else
-      e.stack = crooked(b, own, q => (({ heal: healer, coal: burner })[o.kind] ?? hunter)(q, { g, k: o.k }));
+    else {
+      e.lodge = o.kind === 'hunt' ? lodge(o.k) : null;
+      const house = e.lodge && LODGE(e.lodge, o.k, g);
+      green = house?.draw(b);
+      e.stack = crooked(b, own, q => (({ heal: healer, coal: burner, crag })[o.kind] ?? hunter)(q, { g, k: o.k, house })); // prettier-ignore
+    }
     if (o.kind === 'wheel') e.wet = this.#pond(o);
     e.to = (x, z) => [o.x + x * c + z * s, o.z - x * s + z * c];
     e.from = (x, z) => [(x - o.x) * c - (z - o.z) * s, (x - o.x) * s + (z - o.z) * c];
@@ -384,8 +394,37 @@ export class Outskirts extends Part {
       const [x, z] = e.to(...q);
       return Math.atan2(p[0] - x, p[1] - z);
     };
-    this.homes.thing(o.id, o, b, { reach: 24 });
+    this.homes.thing(o.id, o, b, { reach: 24, green: green ?? e.stack?.green });
+    if (o.kind === 'crag') e.piles = this.#cairns(o);
+    e.privy = this.privies.lone(e, b.solids);
+    if (e.lodge) {
+      const d = doorway(e.lodge, g),
+        [x, z] = e.to(d.x, d.z);
+      this.g.roads.works.doors.set(o.id, { x, y: o.y + d.y, z, yaw: o.yaw + d.yaw, wide: DOOR.wide, high: DOOR.high }); // prettier-ignore
+    }
     return e;
+  }
+  // Piles of stones beside the way up, one at every bend.
+  #cairns(o) {
+    const l = [];
+    o.trail.forEach((p, i) => {
+      if (!i) return;
+      // on the outside of the bend, where nobody has to go round it
+      const [u, v] = [o.trail[i - 1], o.trail[i + 1] ?? o.trail[i - 1]].map(q => {
+          const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          return [(q[0] - p[0]) / d, (q[1] - p[1]) / d];
+        }),
+        on = Math.hypot(u[0] + v[0], u[1] + v[1]) < 0.3, // nearly straight on: to one side
+        a = on || !o.trail[i + 1] ? Math.atan2(u[1], -u[0]) : Math.atan2(-u[0] - v[0], -u[1] - v[1]),
+        x = p[0] + 2.1 * Math.sin(a),
+        z = p[1] + 2.1 * Math.cos(a),
+        b = new Mason(hash(o.k, i, 1724)),
+        id = `${o.id} pile ${i}`;
+      cairn(b, o.k + i, 0.5 + 0.9 * hash(o.k, i, 1725));
+      this.homes.thing(id, { x, y: sample(x, z), z, yaw: 6 * hash(o.k, i, 1726) }, b, { reach: 1.5 });
+      l.push(id);
+    });
+    return l;
   }
   // The pond of a watermill, what goes over the boards, and what goes down the trough to the wheel as long as that gate is open.
   #pond(o) {
@@ -499,6 +538,9 @@ export class Outskirts extends Part {
     for (const [id, e] of lone)
       if (!keep.has(id) && Math.hypot(e.o.x - eye.x, e.o.z - eye.z) > SEEN + 60) {
         homes.drop(id);
+        this.privies.drop(id);
+        for (const k of e.piles ?? []) homes.drop(k);
+        if (e.lodge) this.g.roads.works.doors.drop(id);
         for (const w of e.wet ? [...e.wet.all, ...e.wet.wheel] : []) {
           this.stage.take(w);
           w.object.geometry.dispose();
@@ -518,6 +560,7 @@ export class Outskirts extends Part {
         yards.delete(id);
       }
     left = this.middens.tend(eye, left);
+    if (this.g.ledger) this.privies.tend(eye);
     for (const h of here) {
       const q = h.world.s.places[h.id],
         sig = `${q.folk ? Math.min(q.houses, h.plots.length) : 0},${h.world.tag ?? 0},${turn(this.g.date())},${this.g.salvage.fetched(h.id)}`;

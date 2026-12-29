@@ -63,7 +63,7 @@ export function frame(b, x, z, wide, y1, k) {
   b.block(x, y1, z, wide + 0.5, 0.2, 0.44, { ...w, seed: q(k, 11) });
 }
 // A pitched roof over W by D, from height y, thick with straw, and its gable ends.
-export function pitched(b, W, D, y, rise, k, mat = DAUB) {
+export function pitched(b, W, D, y, rise, k, mat = DAUB, cover = THATCH) {
   const over = 0.5,
     th = 0.34,
     s = rise / (D / 2);
@@ -72,12 +72,16 @@ export function pitched(b, W, D, y, rise, k, mat = DAUB) {
       y0 = y - over * s,
       x = W / 2 + 0.35;
     const A = [[-x, y0, z0], [x, y0, z0], [x, y + rise, 0], [-x, y + rise, 0]]; // prettier-ignore
-    b.hex([...A, ...A.map(p => [p[0], p[1] + th, p[2]])], { mat: THATCH, seed: q(k, 20) });
+    b.hex([...A, ...A.map(p => [p[0], p[1] + th, p[2]])], { mat: cover, seed: q(k, 20) });
     const X = e * (W / 2 - 0.12),
       G = [[X - 0.12, y, -D / 2], [X + 0.12, y, -D / 2], [X + 0.12, y, D / 2], [X - 0.12, y, D / 2]]; // prettier-ignore
     b.hex([...G, ...G.map(([a, , c]) => [a, y + rise, c * 0.02])], { mat, seed: q(k, 21), ...no, big: true });
   }
-  b.block(0, y + rise + th - 0.12, 0, W + 0.8, 0.18, 0.36, { mat: 6, ...no, big: true });
+  b.block(0, y + rise + th - 0.12, 0, W + 0.8, 0.18, 0.36, {
+    mat: cover === THATCH ? 6 : cover,
+    ...no,
+    big: true,
+  });
 }
 
 // The same where it seldom rains: beams, a flat roof of earth, and a low wall round it.
@@ -93,19 +97,44 @@ export function flat(b, W, D, y, k, mat = DAUB) {
 
 // ------------------------------------------------------------------ the tavern: one big room below, beds for guests above
 const TAVERN = { W: 14, D: 9, H: 3.25, door: -1.6 };
+// The ways the tables stand: one table of each is for the dice.
 const TABLES = [
-  { kind: 'trestle', x: -0.3, z: 2.65, L: 3.1, yaw: 0 },
-  { kind: 'round', x: -4.0, z: -2.35, L: 1.1, yaw: 0.2, dice: true },
-  { kind: 'round', x: 1.6, z: -2.5, L: 1.0, yaw: 0.9 },
-  { kind: 'cask', x: 4.6, z: -3.05, L: 0.9, yaw: 0.1 },
+  [
+    { kind: 'trestle', x: -0.3, z: 2.65, L: 3.1, yaw: 0 },
+    { kind: 'round', x: -4.0, z: -2.35, L: 1.1, yaw: 0.2, dice: true },
+    { kind: 'round', x: 1.6, z: -2.5, L: 1.0, yaw: 0.9 },
+    { kind: 'cask', x: 4.6, z: -3.05, L: 0.9, yaw: 0.1 },
+  ],
+  [
+    { kind: 'trestle', x: 2.3, z: -2.65, L: 2.6, yaw: 0.05 },
+    { kind: 'round', x: -1.2, z: 2.75, L: 1.1, yaw: 0.6, dice: true },
+    { kind: 'round', x: 1.7, z: 2.6, L: 0.95, yaw: 0.2 },
+    { kind: 'cask', x: -4.7, z: -2.9, L: 0.9, yaw: 0.5 },
+  ],
+  [
+    { kind: 'trestle', x: -4.5, z: -2.6, L: 2.1, yaw: 1.5 },
+    { kind: 'round', x: 1.8, z: -2.6, L: 1.15, yaw: 0.4, dice: true },
+    { kind: 'trestle', x: 0.2, z: 2.75, L: 2.4, yaw: -0.06 },
+    { kind: 'cask', x: 4.6, z: -3.05, L: 0.9, yaw: 0.8 },
+  ],
 ];
-export const tavern = {
+// The same room as different people built it: floors: 1 or 2, tables: which way they stand, walls and above: what it is made of (as a block's), roof: of
+// straw (nothing said) or of boards (WOOD).
+export const taproom = ({
+  floors = 2,
+  tables = 0,
+  walls = { mat: OLD, course: 0.42 },
+  above = { mat: DAUB },
+  roof,
+} = {}) => ({
+  // prettier-ignore
   ...TAVERN,
+  pipe: [-6.05, floors > 1 ? 10.4 : 7.4, 1.2],
   plan() {
     const { W, D, H, door } = TAVERN,
       sit = [],
       dice = [];
-    TABLES.forEach((t, n) => {
+    TABLES[tables].forEach((t, n) => {
       const c = Math.cos(t.yaw),
         s = Math.sin(t.yaw);
       F.seats(t.kind, t.L).forEach(([x, z, a], i) => {
@@ -149,8 +178,14 @@ export const tavern = {
   shell(b, { gable = true, k = 0.3, cloth = 3 } = {}) {
     const { W, D, H, door } = TAVERN,
       th = 0.34,
-      stone = { mat: OLD, course: 0.42, seed: q(k, 1) },
+      stone = { ...walls, seed: q(k, 1) },
       holes = [{ x: door, w: 1.35, y0: 0, y1: 2.2 }, { x: -4.9, w: 1.7, y0: 1.05, y1: 2.05 }, { x: 3.4, w: 2.1, y0: 1.05, y1: 2.05 }]; // prettier-ignore
+    // a bush on a pole over the door: there is ale. And a bench in the sun.
+    const bush = () => {
+      stick(b, [door + 1.05, 2.75, -D / 2], [door + 1.05, 3.0, -D / 2 - 1.7], 0.035);
+      for (let i = 0; i < 9; i++) stick(b, [door + 1.05, 2.95, -D / 2 - 1.55], [door + 1.05 + 0.4 * (q(k, 80 + i) - 0.5), 2.45 + 0.75 * q(k, 90 + i), -D / 2 - 1.55 + 0.4 * (q(k, 100 + i) - 0.5)], 0.035, rag(2)); // prettier-ignore
+      F.bench(put(b, 2.6, 0, -D / 2 - 0.95), 1.9, k);
+    };
     b.block(0, -1.5, 0, W + 0.1, 1.53, D + 0.1, { mat: OLD, course: 0.5, seed: q(k, 2) });
     b.block(0, 0.02, 0, W - 0.5, 0.03, D - 0.5, { ...w, seed: q(k, 3) }); // floor boards
     wall(b, -W / 2, W / 2, -D / 2 + th / 2, th, 0, H, holes, stone);
@@ -183,13 +218,24 @@ export const tavern = {
       for (const e of [-1, 1]) stick(b, [x, H - 1.05, 0.1], [x + e * 0.6, H - 0.35, 0.1], 0.06);
     }
     b.block(0, H, 0, W, 0.14, D, { mat: WOOD, seed: q(k, 42) });
+    if (floors < 2) {
+      if (gable) {
+        pitched(b, W, D, H + 0.14, 3.3, k, walls.mat === WOOD ? WOOD : DAUB, roof);
+        b.block(-W / 2 + 0.95, H, 1.2, 1.1, 4.3, 0.9, { mat: STONE, ...no, big: true });
+      } else {
+        flat(b, W, D, H + 0.14, k, walls.mat);
+        b.block(-W / 2 + 0.95, H, 1.2, 1, 1.9, 0.9, { mat: STONE, ...no, big: true });
+      }
+      bush();
+      return;
+    }
     // upstairs: timber and daub, standing out a little over the street
     const y = H + 0.14,
       h = 2.6,
       z = -0.3,
       d = D + 0.5,
       f = z - d / 2;
-    b.block(0, y, z, W + 0.1, h, d, { mat: DAUB, seed: q(k, 43) });
+    b.block(0, y, z, W + 0.1, h, d, { ...above, seed: q(k, 43) });
     for (const u of [0, h - 0.18])
       b.block(0, y + u, z, W + 0.26, 0.2, d + 0.18, { ...w, seed: q(k, 44 + u) });
     for (let i = 0; i <= 7; i++) {
@@ -205,7 +251,7 @@ export const tavern = {
       b.block(x, y + 0.86, f - 0.1, 0.95, 0.09, 0.26, w);
     }
     if (gable) {
-      pitched(b, W, D + 0.4, y + h, 3.4, k);
+      pitched(b, W, D + 0.4, y + h, 3.4, k, above.mat, roof);
       b.block(-W / 2 + 0.95, y + h, 1.2, 1.1, 4.6, 0.9, { mat: STONE, ...no, big: true });
     } else {
       for (const [x, zz, a, c] of [[0, f + 0.15, W, 0.3], [0, z + d / 2 - 0.15, W, 0.3], [-W / 2 + 0.15, z, 0.3, d], [W / 2 - 0.15, z, 0.3, d]]) b.block(x, y + h, zz, a, 0.65, c, { mat: OLD, ...no, big: true, seed: q(k, 70) }); // prettier-ignore
@@ -213,10 +259,7 @@ export const tavern = {
       for (const x of [0.6, 4.6]) for (const e of [-1, 1]) b.block(x, y + h, e * 1.8, 0.11, 2.2, 0.11, w); // prettier-ignore
       b.block(2.6, y + h + 2.2, 0, 4.7, 0.07, 4.3, { ...rag(cloth), roll: 0.03 });
     }
-    // a bush on a pole over the door: there is ale. And a bench in the sun.
-    stick(b, [door + 1.05, 2.75, -D / 2], [door + 1.05, 3.0, -D / 2 - 1.7], 0.035);
-    for (let i = 0; i < 9; i++) stick(b, [door + 1.05, 2.95, -D / 2 - 1.55], [door + 1.05 + 0.4 * (q(k, 80 + i) - 0.5), 2.45 + 0.75 * q(k, 90 + i), -D / 2 - 1.55 + 0.4 * (q(k, 100 + i) - 0.5)], 0.035, rag(2)); // prettier-ignore
-    F.bench(put(b, 2.6, 0, -D / 2 - 0.95), 1.9, k);
+    bush();
   },
   fit(b, { k = 0.3, lit = true, beer = 1 } = {}) {
     const { D, H, W } = TAVERN,
@@ -224,14 +267,14 @@ export const tavern = {
     F.fireplace(at(-W / 2 + 0.85, 1.2, -PI / 2), k, { W: 2.3, H: H - 0.08, lit });
     F.settle(at(-4.88, -0.5, PI), 1.5, k + 0.1);
     F.settle(at(-4.88, 2.95), 1.5, k + 0.2);
-    TABLES.forEach((t, n) => {
+    TABLES[tables].forEach((t, n) => {
       F.table(at(t.x, t.z, t.yaw), t.kind, { L: t.L, k: k + n * 0.17 });
       const c = Math.cos(t.yaw),
         s = Math.sin(t.yaw),
         S = F.seats(t.kind, t.L),
         turn = (x, z) => [t.x + x * c + z * s, t.z - x * s + z * c];
       if (t.kind === 'trestle')
-        for (const e of [-1, 1]) F.bench(at(t.x, t.z + e * 0.64), t.L - 0.1, k + n + e * 0.2);
+        for (const e of [-1, 1]) F.bench(at(...turn(0, e * 0.64), t.yaw), t.L - 0.1, k + n + e * 0.2);
       S.forEach(([x, z, a], i) => {
         if (t.kind !== 'trestle')
           F.stool(at(...turn(x, z), a + t.yaw + 0.3 * q(k, i)), k + n * 0.3 + i * 0.07);
@@ -244,8 +287,8 @@ export const tavern = {
       if (t.dice) F.dice(at(t.x, t.z, 0, 0.05 + F.TOP), k);
       if (t.kind !== 'cask') F.candle(at(t.x + 0.06, t.z - 0.05, 0, 0.05 + F.TOP), k + n);
       if (t.kind === 'trestle') {
-        F.jug(at(t.x - 0.5, t.z, 0, 0.05 + F.TOP), k);
-        F.loaf(at(t.x + 0.62, t.z + 0.02, 0.4, 0.05 + F.TOP), k);
+        F.jug(at(...turn(-0.5, 0), 0, 0.05 + F.TOP), k);
+        F.loaf(at(...turn(0.62, 0.02), 0.4, 0.05 + F.TOP), k);
       }
     });
     F.counter(at(4.25, 0.35, PI / 2), 3.6, k);
@@ -269,7 +312,8 @@ export const tavern = {
       else for (let j = 0; j < 4; j++) o.block(0.03 * (j % 2 ? 1 : -1), -0.32 - j * 0.09, 0, 0.09, 0.08, 0.09, { mat: 6, ...no, tx: 0.7, tz: 0.7 }); // prettier-ignore
     }
   },
-};
+});
+export const tavern = taproom();
 
 // ------------------------------------------------------------------ the smithy: open to the street, dark enough inside to judge the colour of the iron
 const SMITHY = { W: 16, D: 8.4, H: 3.1, in: 10 }; // the roofed part is on -x; the yard beside it on +x

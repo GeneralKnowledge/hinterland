@@ -431,7 +431,7 @@ export class Look {
       }
     }
     S.houses.filter(h => h.home === null).forEach(h => this.one('bed', b => { b.block(0, 0, 0, 1.5, 0.12, 0.75, { mat: STRAW, ...no }).block(0.1, 0.1, 0, 1.2, 0.07, 0.7, rag(8, { yaw: 0.1 })); basket(put(b, 1.05, 0, 0.1)); }, ...this.here(...S.nook(h)), out(S.nook(h)[1]) + 1.57)); // prettier-ignore
-    let lamp = 0;
+    const lit = []; // lanterns that are carried
     for (const { m, o, more, load, tall = 1 } of people) {
       if (!more && !load) continue;
       const f = [-Math.sin(o.yaw), -Math.cos(o.yaw)],
@@ -444,12 +444,20 @@ export class Look {
       // what the people hold is drawn with them; this is for whoever plays, and for a barrow that has been set down
       if (load && !m) load === 'wood' ? this.one('billets', THINGS.armful.build, ...at(0.33, 0, 0.98), o.yaw) : this.one('carried', THINGS.sack.build, ...at(0, 0.21, 1.57), o.yaw); // prettier-ignore
       if (more?.barrow && !o.go) this.one('barrow', THINGS.barrow.build, ...at(0.9, 1.0, 0), o.yaw);
-      if (more?.bucket && !o.go) this.one('bucket', b => bucket(b), ...at(0.3, 0.25, 0.5), o.yaw);
-      if (more?.light && lamp < 2) {
-        const [x, y, z] = at(0.64, 0.34, 2.0); // where the flame of theirs is (base/held.js)
-        Object.assign(this.lamps[lamp++], [x - this.at.x, y - this.at.y, z - this.at.z, 0.6, 0.7]);
+      if (more?.night) {
+        // the barrow, with a lantern on a stick
+        if (!o.go) this.one('barrow', THINGS.barrow.build, ...at(1.35, 0, 0), o.yaw);
+        const [x, y, z] = at(1.75, 0.28, 1.3);
+        this.one('lantern', b => b.block(0, -0.95, 0, 0.035, 0.95, 0.035, w).block(0, 0, 0, 0.11, 0.17, 0.11, { mat: GLOW, ...no }).block(0, 0.17, 0, 0.15, 0.04, 0.15, { mat: IRON, ...no }).block(0, -0.03, 0, 0.15, 0.03, 0.15, { mat: IRON, ...no }), x, y, z, o.yaw); // prettier-ignore
+        lit.push([x, y + 0.1, z, 0.9, 1]);
       }
+      if (more?.bucket && !o.go) this.one('bucket', b => bucket(b), ...at(0.3, 0.25, 0.5), o.yaw);
+      if (more?.light) lit.push(at(0.64, 0.34, 2.0)); // where the flame of theirs is (base/held.js)
     }
+    // the two nearest give light
+    const { eye } = life.city,
+      off = p => Math.hypot(p[0] - eye.x, p[2] - eye.z);
+    lit.sort((a, b) => off(a) - off(b)).slice(0, 2).forEach(([x, y, z, wide = 0.6, much = 0.7], i) => Object.assign(this.lamps[i], [x - this.at.x, y - this.at.y, z - this.at.z, wide, much])); // prettier-ignore
     void OLD;
   }
 }

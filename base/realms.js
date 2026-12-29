@@ -3,6 +3,7 @@
 // near(x, z, r): the squares near a place, each { key, i, j, X, Z, set, places }. home(place, world, square): a village as homes.js wants it.
 // keep, saved: how many put away are remembered, and how many of those are written down with a save.
 // ledger(): where what must never be forgotten is written (ledger.js); name: tells one game's squares from another's. Without it a square that is dropped is begun afresh.
+// book(id): the book of a town that goes on while its square is shut, or null (share in world.js, book in trade.js).
 // date(): today. seed(): which of all possible lands this is. history: how many days had gone by when one first comes to a square.
 import { World } from './world.js';
 import { hash } from './random.js';
@@ -23,6 +24,7 @@ export class Realms {
       onOpen = () => {},
       onPut = () => {},
       name = '',
+      book = null,
     },
   ) {
     Object.assign(this, {
@@ -39,6 +41,7 @@ export class Realms {
       onOpen,
       onPut,
       name,
+      book,
     });
     this.live = new Map();
     this.kept = new Map();
@@ -72,6 +75,7 @@ export class Realms {
     world.tag = this.next++ % 900;
     const e = { r, world, fresh, ready: false, homes: r.places.map(p => this.home(p, world, r)) };
     this.live.set(r.key, e);
+    if (!fresh) this.#share(e);
     return e;
   }
   put(e) {
@@ -115,6 +119,7 @@ export class Realms {
     let left = all ? 1e9 : 1;
     for (const e of live.values()) {
       if (e.ready) {
+        this.#share(e);
         e.world.toward = [st.x, st.z];
         e.world.advance(this.date());
         continue;
@@ -125,10 +130,17 @@ export class Realms {
         e.ready = true;
         const past = e.fresh && this.ledger?.().land(this.name + e.r.key);
         if (past) e.world.recall(past);
+        this.#share(e);
         this.homes.list = this.homes.list.concat(e.homes);
         this.onOpen(e);
       }
     }
+  }
+  // Towns that others count too, as soon as somebody does.
+  #share({ r, world }) {
+    if (this.book)
+      for (const { id } of r.places)
+        if (!world.books[id] && this.book(id)) world.share(id, () => this.book(id));
   }
   advance() {
     for (const e of this.live.values()) e.world.advance(this.date());

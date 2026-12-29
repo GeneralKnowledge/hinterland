@@ -61,6 +61,15 @@ Vultures leave their rocks when the air rises from the warm ground, spread out a
 well before sunset*, gather over a dead animal, come down one by one and leave only bones after some minutes*. An old gazelle dies about one night in five* at each oasis, without the herd growing smaller.
 There are no crows where there are vultures*.
 
+## Wild goats
+
+They are ibex by their habits: cliffs of 30 degrees and more to be safe on, and open meadow near them. Mothers live with their kids in one herd, the males in another; two old males join the mothers' herd for
+the first two thirds of winter. They graze early and late and lie on the ledges between; all night too, though real ones feed then as well*. They look out for danger from below, so somebody who comes down from above gets twice as
+near*. The first to notice whistles, and all go up the rock by leaps. Males rear up and bring their horns together, mostly in winter. Kids are born late in spring and grown by winter*.
+
+Meat: 6 from an old male, 4 from a mother, 1 from a kid*. One that is killed on steep rock comes down it, some tens of metres. A herd has 2 to 8 and needs half a year* to make up for each one lost, so
+somebody who wants to live off them has to go round several herds. There are about fifty herds in the mountains*; wolves and bears leave them alone*.
+
 ## Ducks and swans
 
 Ducks feed at the surface and tip over in water shallow enough to reach the ground, so they keep to the shallow bays of a lake, marsh pools, millponds and the slow pools of a brook. Only the mother has the
@@ -68,6 +77,24 @@ ducklings with her, in late spring and summer; in winter there are more ducks, f
 
 Swans live in pairs and are fierce about their water: one pair to a lake*. With young beside them the cob raises his wings, hisses and comes on. Here he never does more than that*, and they do not fly*.
 The young are grey until winter*. Nobody can hunt either yet.
+
+## Up the mountains
+
+What grows changes with height, as in the Alps, squeezed into a land whose highest peak is 1,719 m*. `belt(x, z)` in `valley/js/grows.js` says how far up a place is; slopes that face the sun are up to 70 m ahead*.
+
+| Belt | From about | What stands there |
+| --- | --- | --- |
+| 0 to 1 | the valley floor | leafy wood |
+| 1 to 2 | 240 m | dark firs |
+| 2 to 3 | 470 m | larch and stone pine, smaller and further apart as one climbs; heath with alpine roses begins |
+| 3 to 4 | 690 m | mountain pine lying low, heath, juniper; no trees |
+| 4 to 5 | 830 m | short turf with drifts of blue, yellow, white and pink flowers |
+| 5 and up | 1,020 m | stone and snow |
+
+- Larches go gold in autumn and stand bare in winter; stone pines and mountain pines stay green. Bilberry goes red.
+- Green alder has the gullies, where avalanches slide and break anything stiffer, and the banks of water.
+- Cotton grass and kingcups stand on wet ground above 230 m, wherever `out.rock` is just below 0. There is none up there yet: it waits for the springs and streams of `weir/`.
+- Mountain land that is counted to the forest follows the same rule from 300 m up. Before that, oaks stood in the snow there.
 
 ## The year
 
@@ -80,6 +107,8 @@ The young are grey until winter*. Nobody can hunt either yet.
 
 ## From
 
+[Belts of the Alps and the last trees](https://microsite.geo.uzh.ch/alpecole/static/course/lessons/12/12b.htm) ·
+[Green alder](https://ies-ows.jrc.ec.europa.eu/efdac/download/Atlas/pdf/Alnus_viridis.pdf) ·
 [Moss](https://www.naturalnavigator.com/the-library/the-truth-about-moss/) ·
 [Lowland fen](https://www.wildlifetrusts.org/node/3150) ·
 [Steep cold streams](https://www.mass.gov/info-details/steep-cold-streams) ·
@@ -96,6 +125,9 @@ The young are grey until winter*. Nobody can hunt either yet.
 [Wild boar](https://www.wildlifeonline.me.uk/animals/species/wild-boar) ·
 [Grey heron](https://www.countryfile.com/animal-facts/birds/heron-facts) ·
 [Griffon vulture](https://www.ebsco.com/research-starters/zoology/griffon-vulture) ·
+[Alpine ibex](https://en.wikipedia.org/wiki/Alpine_ibex) ·
+[Ibex: habits](https://animaldiversity.org/accounts/Capra_ibex/) ·
+[Chamois: how they flee](https://animaldiversity.org/accounts/Rupicapra_rupicapra) ·
 [Mallard](https://canalrivertrust.org.uk/things-to-do/canal-and-river-wildlife/a-spotters-guide-to-waterway-wildlife/duck/mallard) ·
 [Mute swan](https://www.allaboutbirds.org/guide/Mute_Swan/life-history) ·
 [Trees' small habitats](https://woodlandtrust.org.uk/trees-woods-and-wildlife/habitats/microhabitats/)

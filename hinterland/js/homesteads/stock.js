@@ -4,6 +4,7 @@
 // a family has is farmyard.js. The cattle keep their own hours in the pasture (they lie by its shed at night), and nobody has to drive them.
 import { kinds } from '../pens.js';
 import { has } from './farmyard.js';
+import { PEN, inside } from '../steading.js';
 import { milk } from './dairy.js';
 import { way } from './spots.js';
 
@@ -46,6 +47,8 @@ export function* milking(P, s) {
     [ax, az] = [-Math.sin(yaw), -Math.cos(yaw)],
     turned = yaw - Math.PI / 2,
     [bx, bz] = [-Math.sin(turned), -Math.cos(turned)];
+  const behind = inside(o, o.plots[h.i], s.at[0], s.at[1])[1] > PEN.z + PEN.d / 2,
+    come = behind ? [...way(o, s.at, home.back), home.into[0]] : way(o, s.at, home.into[0]);
   for (const [n, kind] of l.entries()) {
     const Y = YIELDS[kind];
     const beast = { key: `farm ${o.id}/${h.i}`, kind, n, x: x + ax * Y.off + bx * Y.on, z: z + az * Y.off + bz * Y.on, yaw: turned }; // prettier-ignore
@@ -55,7 +58,7 @@ export function* milking(P, s) {
       act: Y.act,
       seat: 'stool',
       carry: n ? undefined : 'pail',
-      l: n ? [s.at, s.at] : [...way(o, s.at, home.into[0]), home.into[1], [x, z]],
+      l: n ? [s.at, s.at] : [...come, home.into[1], [x, z]],
       beast,
     });
     yield;
@@ -110,7 +113,10 @@ export function* morning(P, s) {
   }
 }
 export function* evening(P, s) {
-  for (const c of turns(P, s)) if (s.t < 0.6) yield* water(P, s, c);
+  // not where the pasture is so far off that they would come home after supper: that one has been filled in the morning
+  const { well } = P.at,
+    walk = c => way(P.o, well, c.trough).reduce((v, q, i, l) => v + (i && Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1])), 0); // prettier-ignore
+  for (const c of turns(P, s)) if (s.t + (2 * walk(c)) / 1.25 / P.secs < 0.655) yield* water(P, s, c);
 }
 // For those who are past the fields. true if there was something.
 export function* idle(P, s) {

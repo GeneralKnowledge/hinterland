@@ -1,7 +1,7 @@
 // The part of a city that grew by itself (fabric.js), one quarter or more, as part of that city: its houses to be seen and bumped into, its doors, its days, and
 // what is kept of it. It is drawn lane by lane, so that one new house does not mean building the whole quarter again.
 import * as THREE from 'base/vendor/three.module.min.js';
-import { Mason } from 'base/blocks.js';
+import { Mason, given } from 'base/blocks.js';
 import { rough } from 'base/handmade.js';
 import { Soil, soilMesh } from 'base/soil.js';
 import { Fabric, AGE } from './fabric.js';
@@ -50,6 +50,7 @@ export class Quarter {
           kept: null, // what was saved of it, as long as nobody has come near
           list: [],
         });
+    this.high = new Map(); // by the number of a door: an upper window over it, once the house is drawn
     this.main = this.parts.find(p => !p.shift);
     this.cells = Array.from({ length: this.parts.length * WIDE }, () => ({
       meshes: [],
@@ -167,7 +168,16 @@ export class Quarter {
       if (this.laneOf(part, h.mid) !== lane) continue;
       const b = new Mason(h.look),
         s = new Mason(h.look);
-      raise(b, s, { ...h, stage: f.stage(h) }, f.near(h));
+      const id = 1000 + h.id + (part.shift || 0);
+      this.high.delete(id);
+      raise(b, s, { ...h, stage: f.stage(h) }, f.near(h), (x, y, z) =>
+        this.high.set(id, {
+          x: CITY.x + h.mid[0] + x,
+          y: CITY.y + part.y + y,
+          z: CITY.z + h.mid[1] + z,
+          yaw: Math.atan2(-h.fx, -h.fz),
+        }),
+      );
       add(b, near, h.mid[0], h.mid[1]);
       add(s, fine, h.mid[0], h.mid[1]);
       thing(b, h.mid[0], h.mid[1]);
@@ -200,7 +210,7 @@ export class Quarter {
       [near, true],
       [fine, false],
     ]) {
-      const o = new THREE.Mesh(m.geometry(), homes.mat);
+      const o = new THREE.Mesh(given(m.geometry()), homes.mat);
       o.renderOrder = 1;
       cell.meshes.push(stage.put(o, CITY, casts));
     }

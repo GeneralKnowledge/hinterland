@@ -2,7 +2,7 @@
 // a sixteenth of the way round at a time, and draws a piece again when something has happened to it and nobody stands by.
 // Every piece is drawn in its own frame: x along the wall (against the direction of growing a), y up from the ground of the city, z outwards, 0 in the middle.
 import * as THREE from 'base/vendor/three.module.min.js';
-import { Mason } from 'base/blocks.js';
+import { Mason, given } from 'base/blocks.js';
 import { STONE, WOOD, THATCH, BURNT, STRAW, IRON, DAUB, EARTH, OLD, GLOW } from 'base/stuff.js';
 import { rough, fence, boards } from 'base/handmade.js';
 import { haystack } from 'base/oldways.js';
@@ -770,7 +770,7 @@ export class Rampart {
       [fine, false],
     ]) {
       if (!m.p.length) continue;
-      const o = new THREE.Mesh(m.geometry(), homes.mat);
+      const o = new THREE.Mesh(given(m.geometry()), homes.mat);
       o.renderOrder = 1;
       cell.meshes.push(stage.put(o, CITY, casts));
       if (m === fine) cell.fine = o;

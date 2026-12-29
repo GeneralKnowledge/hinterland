@@ -24,6 +24,8 @@ const CALLS = {
   dog: { n: [1, 1], gap: 0.3, len: 0.13, f: 260, bend: [0.8, 1.5, 0.7], form: [[620, 2.5, 1], [1400, 3, 0.7]], air: 0.35, v: 0.9 }, // prettier-ignore
   bark: { n: [1, 2], gap: 0.27, len: 0.14, f: 250, bend: [0.8, 1.55, 0.65], form: [[600, 2.5, 1], [1350, 3, 0.7]], air: 0.35, v: 1 }, // prettier-ignore
   cat: { n: [1, 1], gap: 0, len: 0.62, f: 520, bend: [0.9, 1.35, 1.2, 0.8], form: [[1100, 3, 1], [2400, 4, 0.5]], air: 0.04, v: 0.3 }, // prettier-ignore
+  // two syllables from a window, before a bucket is emptied out of it
+  below: { parts: [[0, 0.3, [0.9, 1.15, 1.05]], [0.34, 0.5, [1.35, 1.3, 0.9]]], f: 205, form: [[620, 4, 1], [1150, 5, 0.6], [2600, 5, 0.2]], air: 0.1, v: 0.5 }, // prettier-ignore
   // of the woods (beasts.js, wild.js, small.js)
   deer: {
     n: [1, 1],
@@ -148,6 +150,19 @@ const CALLS = {
   magpie: { n: [5, 11], gap: 0.082, len: 0.05, f: 1050, bend: [1.15, 1, 0.7], form: [[1900, 2.5, 1], [3300, 3, 0.8]], air: 0.9, v: 0.42 }, // prettier-ignore
   fox: { n: [1, 3], gap: 1.5, len: 0.85, f: 640, bend: [0.8, 1.25, 1.1, 0.6], shake: [31, 0.1, 0.6], form: [[1300, 3, 1], [2700, 3, 0.8]], air: 0.4, v: 0.55 }, // prettier-ignore
   heron: { n: [1, 2], gap: 0.7, len: 0.32, f: 250, bend: [1.1, 1, 0.8], shake: [44, 0.22, 0.8], form: [[950, 3, 1], [2100, 3, 0.8]], air: 0.6, v: 0.45 }, // prettier-ignore
+  whistle: {
+    n: [1, 1],
+    gap: 0,
+    len: 0.34,
+    f: 2350,
+    bend: [0.86, 1.12, 1.04, 0.8],
+    form: [
+      [2500, 3, 1],
+      [4800, 3, 0.25],
+    ],
+    air: 0.35,
+    v: 0.32,
+  }, // a wild goat that has seen somebody
   chuck: { n: [4, 9], gap: 0.13, len: 0.05, f: 900, bend: [1.2, 1, 0.6], form: [[1700, 3, 1], [3600, 3, 0.8]], air: 0.5, v: 0.4 }, // prettier-ignore
   squeak: {
     n: [2, 5],

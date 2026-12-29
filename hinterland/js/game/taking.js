@@ -37,7 +37,8 @@ export function taking(g) {
     g.shell.offer('swap', l.length > 1 && !g.life.aboard ? ARMS[next].short : null, ICON[next]);
     if (inside()) {
       // whoever lives in a cave can be spoken to there
-      const [o] = g.caves.lodgers.now ? g.outcasts.hands(st).sort((a, b) => a.d - b.d) : [];
+      const club = g.vale.rooms.now?.club, // or in a cellar behind a pub
+        [o] = (club?.within(st) ?? (g.caves.lodgers.now ? g.outcasts.hands(st) : [])).sort((a, b) => a.d - b.d);
       hand = o ? { kind: 'do', ...o } : null;
       return g.shell.offer('take', o?.label ?? null);
     }

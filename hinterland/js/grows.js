@@ -1,11 +1,11 @@
 // What grows: the valley's plants and the forest's, each in its own land, and both a little way over the border.
-import { KINDS as VALE, PALM, ACACIA, Grove } from 'base/trees.js';
+import { KINDS as VALE, HIGH, PALM, ACACIA, Grove } from 'base/trees.js';
 import { hash } from 'base/random.js';
 import { YEAR } from 'base/world.js';
 import { foliage } from 'base/foliage.js';
 import { Understorey } from 'base/understorey.js';
 import { swept } from 'base/things.js';
-import { plant as vale, growing as meadow } from 'valley/js/grows.js';
+import { plant as vale, growing as meadow, HILLS } from 'valley/js/grows.js';
 import { plant as wood, elders, growing as floor, underfoot, KINDS as WOOD } from 'weald/js/grows.js';
 import { near } from './steading.js';
 import { yards } from './homesteads/yard.js';
@@ -15,16 +15,26 @@ import { tidy } from './steading.js';
 import { oasesNear } from './oasis.js';
 import { FAR, steppe } from './steppe.js';
 
-const N = VALE.length;
-const BLOOMS = ['flowers', 'flowersFar', 'spring', 'springFar']; // what is only there while it is warm
+const N = VALE.length,
+  TOP = N + WOOD.length + 2; // where the mountains' own trees begin, after the palm and the acacia
+const BLOOMS = ['flowers', 'flowersFar', 'spring', 'springFar', 'roses', 'alpine', 'alpineFar', 'boggy']; // what is only there while it is warm
 export const yearOf = date => (((date % YEAR) + YEAR) % YEAR) / YEAR; // 0..1 from the first of spring
-function plant(x, z, a, b) {
+export const KINDS = [...VALE, ...WOOD, PALM, ACACIA, ...HIGH];
+export function plant(x, z, a, b) {
   const w = shares(x, z),
     v = w[VERDURE],
     f = w[WEALD];
   if (v + f < 0.05) return null;
-  const inValley = f <= 0 || (v > 0 && hash(Math.round(x * 3), Math.round(z * 3), 720) < v / (v + f));
-  if (inValley) return vale(x, z, a, b);
+  // High ground belongs to the mountains, whichever land it is counted to: no oak stands in the snow.
+  const inValley =
+    f <= 0 ||
+    sample(x, z) > HILLS ||
+    (v > 0 && hash(Math.round(x * 3), Math.round(z * 3), 720) < v / (v + f));
+  if (inValley) {
+    const t = vale(x, z, a, b);
+    if (t && t.kind >= N) t.kind += TOP - N;
+    return t;
+  }
   const t = wood(x, z, a, b);
   if (t) t.kind += N;
   return t;
@@ -57,12 +67,12 @@ const elder = (x, z, size) => {
   if (w[ASHLAR] > 0.5) return [...palms(x, z, size), ...acacias(x, z, size)];
   return w[WEALD] > 0.5
     ? elders(x, z, size)
-        .filter(e => shares(e.x, e.z)[WEALD] > 0.99)
+        .filter(e => shares(e.x, e.z)[WEALD] > 0.99 && sample(e.x, e.z) < HILLS)
         .map(e => ({ ...e, kind: e.kind + N }))
     : [];
 };
 export const forest = (stage, far) =>
-  new Grove(stage, { plant, also: old, far, spacing: 7.4, kinds: [...VALE, ...WOOD, PALM, ACACIA] });
+  new Grove(stage, { plant, also: old, far, spacing: 7.4, kinds: KINDS, beyond: true });
 export function growing(stage) {
   const { value: Y } = stage.U.uYear,
     warmth = () => (1 - Y.y) * (1 - 0.6 * Y.x);

@@ -188,6 +188,7 @@ export class Village {
         house[h] ??= [...Array(99).keys()].find(i => !taken.includes(i));
       }
       const q = world.s.places[place];
+      this.#told(place, homes);
       world.tended(
         place,
         homes.flatMap(h => b.members(h)).map(p => this.#body(p, house)),
@@ -205,6 +206,20 @@ export class Village {
       }
     }
     this.#visits();
+  }
+  // How many they are, and how many of them go hungry, for the book the roads keep of the same two places (base/trade.js).
+  // What lies in it for sale is the market's; what is in a household's own store is only here, until both are one (people step of the tidy).
+  #told(place, homes) {
+    const { L, b } = this,
+      { trade } = this.g.roads ?? {},
+      N = trade?.s.nodes['wood:' + place],
+      people = h => b.members(h).length,
+      all = homes.reduce((n, h) => n + people(h), 0);
+    if (!N) return;
+    N.folk = all;
+    N.hunger =
+      homes.reduce((n, h) => n + ((L.rest.hungry[h] ?? 0) > 3 ? people(h) : 0), 0) / Math.max(1, all);
+    N.told = trade.day;
   }
   #body(p, house) {
     const { L, b, world } = this,

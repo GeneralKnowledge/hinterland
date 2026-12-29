@@ -40,7 +40,8 @@ test('nobody jumps, stands in the fire, or does what nobody can', () => {
         if (was) assert.ok(Math.hypot(o.x - was.x, o.z - was.z) < 7.7 * 2.1, `${what} ${id} jumps at ${u}`);
         assert.ok(Math.hypot(o.x, o.z) > 1.7, `${what} ${id} is in the fire at ${u} (${o.act})`);
         if (o.act) assert.ok(USES[o.act] || CLIPS[o.act], `${what}: ${o.act}`);
-        if (USES[o.act]?.seat || o.act === 'sitting-idle') assert.ok(o.seat, `${what}: ${o.act} without a seat`);
+        if (USES[o.act]?.seat || o.act === 'sitting-idle')
+          assert.ok(o.seat, `${what}: ${o.act} without a seat`);
         was = o;
       }
       const end = at(P, id, 0.655);
@@ -57,19 +58,27 @@ test('a deer goes from the wood to the frame, its hide to the beam and then to a
   assert.ok(P.beam[0] >= K.skinned - 0.002 && P.framed > P.beam[1]);
   const mid = (K.up + P.home) / 2;
   assert.ok(acts(mid).includes('slung') && acts(mid).includes('under'));
-  const [f, s] = ['slung', 'under'].map(a => [...P.who.keys()].map(id => at(P, id, mid)).find(o => o.act === a));
+  const [f, s] = ['slung', 'under'].map(a =>
+    [...P.who.keys()].map(id => at(P, id, mid)).find(o => o.act === a),
+  );
   assert.ok(Math.abs(Math.hypot(f.x - s.x, f.z - s.z) - 2.1) < 0.3, 'both ends of the pole');
   assert.equal(yardAt(P, b, K.hung - 0.01).kill, null);
   assert.equal(yardAt(P, b, K.hung + 0.01).kill, 'whole');
   assert.equal(yardAt(P, b, K.skinned + 0.001).kill, 'skinned');
-  assert.ok(acts((P.beam[0] + P.beam[1]) / 2).includes('scrape') && yardAt(P, b, (P.beam[0] + P.beam[1]) / 2).beam);
+  assert.ok(
+    acts((P.beam[0] + P.beam[1]) / 2).includes('scrape') && yardAt(P, b, (P.beam[0] + P.beam[1]) / 2).beam,
+  );
   assert.equal(yardAt(P, b, 0.6).racks.length, b.racks.length + 1);
 });
 test('each sort of people has its own way of it, and wood is only fetched when there is need', () => {
-  const day = (w, o) => plan(band(12, WAYS[w], { today: { day: 11, got: 'deer' }, ...o }), 11, { land: { water: [60, 0] } }),
-    does = P => new Set([...P.who.values()].flatMap(t => t.legs.map(l => (l.more?.fours ? 'fours' : l.more?.act))));
+  const day = (w, o) =>
+      plan(band(12, WAYS[w], { today: { day: 11, got: 'deer' }, ...o }), 11, { land: { water: [60, 0] } }),
+    does = P =>
+      new Set([...P.who.values()].flatMap(t => t.legs.map(l => (l.more?.fours ? 'fours' : l.more?.act))));
   assert.ok(does(day('wolf')).has('fours') && does(day('wolf')).has('waterskins'));
-  assert.ok(!does(day('none')).has('fours') && does(day('none')).has('buckets') && !does(day('none')).has('mask'));
+  assert.ok(
+    !does(day('none')).has('fours') && does(day('none')).has('buckets') && !does(day('none')).has('mask'),
+  );
   for (const w of ['stag', 'raven']) assert.ok(!does(day(w)).has('slung') && living(WAYS[w]) !== 'hunt');
   assert.ok(day('wolf').logs.length >= 4);
   assert.equal(day('wolf', { wood: 9 }).logs.length, 0);
@@ -106,8 +115,10 @@ test('what they bring home is kept: hides are worked and worn, wood is burnt, an
   for (let d = 1; d <= 60; d++) {
     t.advance(d);
     for (const b of t.bands.list) {
-      assert.ok(b.racks.length <= AT.frames.length && b.hides >= 0 && b.hides <= 9 && b.wood >= 0 && b.wood <= 9);
-      assert.equal(b.today.day, Math.floor(t.day));
+      assert.ok(
+        b.racks.length <= AT.frames.length && b.hides >= 0 && b.hides <= 9 && b.wood >= 0 && b.wood <= 9,
+      );
+      if (b.today) assert.equal(b.today.day, Math.floor(t.day)); // not yet, on the day they come together
       hides += b.hides;
       made += b.men.filter(m => m.made !== undefined).length;
     }

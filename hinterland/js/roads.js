@@ -10,8 +10,9 @@ import { sites as ruins } from 'valley/js/land.js';
 import { glade } from 'weald/js/land.js';
 import { setting as vale, homes as villages } from 'valley/js/folk.js';
 import { sample, out, water, home } from './map.js';
-import { settle, sites } from './steading.js';
+import { settle, sites, dens } from './steading.js';
 import { loneNear } from './lone.js';
+import { lead } from './lead.js';
 import { settle as lodge } from './crossings.js';
 
 const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
@@ -41,7 +42,10 @@ const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
     ['a', 'an', 'ek', 'en', 'eth', 'ic', 'ild', 'in', 'is', 'o', 'ow', 'ra', 'ric', 'wen'],
   ];
 const cap = s => s[0].toUpperCase() + s.slice(1);
-// The farms that are one landlord's; all others are families on ground of their own.
+// The two places whose people live in lives/ (village.js), about as many as they are when it begins.
+const VILLAGE = { '-1,1:2': { own: true, folk: 35, plots: 9 }, '-1,1:3': { own: true, folk: 27, plots: 9 } };
+// The farms that are one landlord's; all others are families on ground of their own. Where one of these has found no room, a landlord sits by
+// another town, the best there is.
 const ESTATES = [
   'wood:-1,1:2:farm0',
   'wood:-1,1:1:farm0',
@@ -83,6 +87,10 @@ function draw() {
         z: p.z,
         craft: land === 'sand' ? 'iron' : 'wood',
         r: 130,
+        lone: R.set.places[p.id].room < 14, // two or three old ones who want nothing from anybody
+        plots: p.plots, // as many houses as the place has a living for (base/worth.js)
+        folk: Math.round(4.2 * p.plots),
+        ...VILLAGE[p.id],
       });
     for (const l of R.lines) lines.push({ way: l.way });
   }
@@ -156,7 +164,7 @@ function draw() {
         reach.add(r.b);
       }
   const kept = roads.filter(r => reach.has(r.a)),
-    towns = places.filter(p => p.kind === 'town' && reach.has(p.id));
+    towns = places.filter(p => p.kind === 'town' && !p.lone && reach.has(p.id));
   const long = w => w.reduce((v, q, i) => v + (i ? D(q, w[i - 1]) : 0), 0),
     dist = from => {
       const d = { [from]: 0 };
@@ -334,14 +342,18 @@ function draw() {
       }
       if (ok) glades.push([x, z]);
     }
+  dens.push(...lairs);
   // Every farm is a few homesteads, or one landlord's estate: at most one to a town, and not everywhere.
-  settle(
-    nodes.filter(n => n.kind === 'farm'),
-    kept,
-    { ground: sample, water, old, paths },
-    n => ESTATES.includes(n.id),
-    towns,
-  );
+  const farms = nodes.filter(n => n.kind === 'farm'),
+    estates = new Set(farms.filter(n => ESTATES.includes(n.id)).map(n => n.id)),
+    held = new Set(farms.filter(n => estates.has(n.id)).map(n => n.to)),
+    worth = n => nodes.find(q => q.id === n.to).plots ?? 9;
+  for (const n of farms.toReversed().sort((a, b) => worth(b) - worth(a)))
+    if (estates.size < ESTATES.length && !held.has(n.to)) {
+      estates.add(n.id);
+      held.add(n.to);
+    }
+  settle(farms, kept, { ground: sample, water, old, paths }, n => estates.has(n.id), towns);
   for (const o of sites) {
     const n = nodes.find(q => q.id === o.id);
     Object.assign(n, {
@@ -376,10 +388,14 @@ function draw() {
     crossings,
     glades,
     sky: 4, // the calendar begins 300 days before the first day of play (START in peoples.js), the moon on it; it comes round every 8
-    sides: { throne: { name: 'Meridian', seat: 'meridian' }, free: { name: 'Hartholm', seat: 'hartholm' } },
+    sides: {
+      throne: { name: 'Meridian', seat: 'meridian', dye: 13, sign: 4 },
+      free: { name: 'Hartholm', seat: 'hartholm', dye: 2, sign: 6 },
+    },
     nodes,
     roads: kept,
     lairs,
+    lead,
     solid: [
       [LAKE.x, LAKE.z, LAKE.r + 20],
       ...meresNear(0, 3000, 6000).map(m => [m.x, m.z, m.r + 14]),

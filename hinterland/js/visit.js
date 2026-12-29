@@ -247,7 +247,9 @@ export function stops(g) {
             [`${c.title}, inside the smithy`, 'in smithy'],
             [`${c.title}, the stable`, 'stable'],
             [`${c.title}, inside the stable`, 'in stable'],
-          ].map(([n, k]) => [n, () => c.front(k)]),
+          ]
+            .map(([n, k]) => [n, () => c.front(k)])
+            .concat(c.clubs.stops()),
         ),
         ['A farm that could use a hand', () => errands.go('hire') ?? START()],
         ['Where somebody needs help', () => errands.go() ?? START()],
@@ -333,6 +335,9 @@ export function stops(g) {
         ['Secret: behind the water', () => by],
         ['Secret: what is inside', () => ({ inside: 0, z: 9, from: by })],
         ['Secret: where it comes out', () => ({ x: head.x + 5, z: head.z + 3, yaw: -1.35, pitch: -0.12 })],
+        ['Among the last trees', () => ({ x: 937, z: -1636, yaw: 2.2, pitch: 0.02 })],
+        ['A mountain meadow', () => ({ x: -1361, z: -1346, yaw: 0.9, pitch: 0 })],
+        ['High above the valley', () => ({ x: -1729, z: -911, yaw: 4.8, pitch: -0.02 })],
       ],
     ],
     [
@@ -445,6 +450,7 @@ export function scenes({ st, body, skies, weather, visit, crowd, update, settle,
     scene('Among the homesteads', CITY, 'Homesteads by the road', 0.12),
     scene('Under the aqueduct', VALE, 'aqueduct', 0.16),
     scene('The great fall', VALE, 'great fall', 0.14),
+    scene('A mountain meadow', VALE, 'mountain meadow', 0.3),
     scene('Rain in the valley', VALE, 'aqueduct', 0.25, { sky: 'rain' }),
     scene('Deep in the forest', WOOD, 'Deep', 0.14),
     scene('A clearing at night', WOOD, ', a clearing', 0.72),

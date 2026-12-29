@@ -1,7 +1,7 @@
 // The cathedral of a city and the statues in its square, as one can see and visit them. What they are and why is in monuments.js; how they are drawn in
 // base/great.js, base/statues.js and base/light.js. They stand on ground that nobody builds on (`keep` of the quarter, city.js).
 import * as THREE from 'base/vendor/three.module.min.js';
-import { Mason } from 'base/blocks.js';
+import { Mason, given } from 'base/blocks.js';
 import { Soil, soilMesh } from 'base/soil.js';
 import { great, hallOf, pews, plan } from 'base/great.js';
 import { monument } from 'base/statues.js';
@@ -83,7 +83,7 @@ export class Minster {
   // ---------------------------------------------------------------- drawing it
   #put(id, mason, casts = true) {
     const { stage, homes } = this.city,
-      o = new THREE.Mesh(mason.geometry(), homes.mat);
+      o = new THREE.Mesh(given(mason.geometry()), homes.mat);
     o.rotation.y = this.d.yaw;
     o.renderOrder = 1;
     this.meshes.set(id, stage.put(o, this.d, casts));
@@ -148,7 +148,7 @@ export class Minster {
       { stage, homes } = this.city;
     monument(b, s.q, { years: s.years, candles: s.at === 'god' ? 3 : 0 });
     this.#take(id);
-    const o = new THREE.Mesh(b.geometry(), homes.mat);
+    const o = new THREE.Mesh(given(b.geometry()), homes.mat);
     o.rotation.y = at.yaw;
     o.renderOrder = 1;
     this.meshes.set(id, stage.put(o, at));

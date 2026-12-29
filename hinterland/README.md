@@ -39,8 +39,8 @@ is never on the map and nothing says where it is.
   off whole when nobody is near enough to see it.
 - `js/atlas.js` is what the map (`base/chart.js`) shows and which names stand over places from the air. Hidden places are left out on purpose.
   Everything else is shown for now; later it is meant to be found by going there.
-- `js/outskirts.js` is the country between the places: what lies about in every land (`LISTS`; the busier a road, the more lies beside it), what each
-  household keeps in its yard, and the houses and boats of those who live alone. `nobody.test` keeps it off ground where something else has its own things.
+- `js/outskirts.js` is the country between the places: what lies about in every land (`LISTS`; the busier a road, the more lies beside it), what stands
+  round each house (`js/yards.js`: who had it before and what they left, from `base/tenure.js`), and the houses and boats of those who live alone. `nobody.test` keeps it off ground where something else has its own things.
 - `js/caves/` is the valley's natural caves (`g.caves`): `plan.js` lays them out, `where.js` places them and cuts the ground at their mouths, `caves.js` builds them and
   says who could live there: `CAVES.md`.
 - `js/habitats.js` is where animals could live, and why there: `HABITATS.md`. Marshes themselves are ground, `fenOf` in `weald/js/shire.js`.
@@ -87,7 +87,7 @@ is never on the map and nothing says where it is.
 - `js/customs/meals.js` is when and where a village eats while the year is warm: round a pot before the door, and at noon at the edge of the field, where somebody brings
   the basket. On the farms `js/homesteads/days.js` does it, with milking (`stock.js` says who gives milk and where the stool stands) and feeding the hens. Who is behind the
   door of a farmhouse or hut, and at what: `Days.inside` and `Loners`, seated by `base/athome.js`.
-- `js/commons.js` (`g.commons`) is what a place has for everybody: oven, dovecote, stocks, pound, hay, scarecrows, signposts where roads part, what
+- `js/commons.js` (`g.commons`) is what a place has for everybody: oven, dovecote, stocks, pen (`base/fold.js`), hay, scarecrows, signposts where roads part, what
   the cities' notice boards say, and the bells at dusk (`DUSK`). `near(kind, x, z, r)` says where any of it stands; `'hives'` is room kept for some.
   `js/streets.js` puts signs, fountains, latrines, dyed cloth, carts and boards in a city's streets. The things themselves are in `base/oldways.js`.
 - `js/main.js` puts the game together, and `js/game/` holds what the lands share: see "Who keeps what".
@@ -145,6 +145,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | What an inn has, owes and earns; the landlady, her guards; the beds of tonight | `base/inns.js` (`trade.inns`, saved in `trade.s.inns`) | asks `trade.inns.near(x, z, far)`, takes a bed with `inn.bed(kind, purse)` |
 | Its houses, who is where at what hour, what can be bought and done there | `js/wayside.js` (`g.wayside`), a `Places` with four houses | `stay(p, day)` gives a party of the trade its place in the yard |
 | What the inside of a home looks like | nobody saves it: `base/household.js` arranges it from who lives there and the house's number, `base/chambers.js` divides it into rooms, `base/within.js` builds them when somebody opens the door; the castle's rooms are `js/palace.js` | `js/indoors.js` says which houses there are and who lives in them, and asks the cities, `g.village`, the homesteads and the ledger; walking and taking ask `g.indoors`. How alike homes are: `tools/alike.mjs`, `tests/alike.test.mjs` |
+| What stands round a house, and who had it before | nobody saves it: `base/tenure.js` works it out from the house's age and who lives there now (`js/dweller.js`, the same answer the rooms get), `base/belongings.js` draws it | `js/yards.js` for a house, `hands` there to look at a thing; a past made elsewhere has the same form |
 | Carts that were robbed, and what becomes of them | `js/wrecks.js`, run by the days of `base/trade.js`; who comes for one while the traveller looks, `js/salvage.js`; the rules of time, `base/salvage.js` | `g.roads.wrecks.leave(x, z)`; a story that needs one says so with `wreck()` |
 | What must never be forgotten | `base/ledger.js` (`st.book`) | `note()` |
 

@@ -38,8 +38,9 @@ test('theirs reach him, and stop at the plate', () => {
     assert.ok(d < 0.07, `${who}: ${d.toFixed(2)} m off`);
   }
   for (const [t, bolt] of [[T.hit1, F.bolt1], [T.hit2, F.bolt2]]) {
-    const { at } = hero.part(t, 'chest');
-    assert.ok(far(bolt.goal, at) < 0.45, `a bolt ${far(bolt.goal, at).toFixed(2)} m from his chest`);
+    const [, chest, neck] = body(hero, t),
+      { d } = near([bolt.goal, bolt.goal], [chest, neck.map((v, i) => v + (i === 1 ? 0.2 : 0))]);
+    assert.ok(d < 0.3, `a bolt ${d.toFixed(2)} m from the middle of him`);
   } // prettier-ignore
 });
 

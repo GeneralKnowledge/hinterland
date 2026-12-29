@@ -183,12 +183,12 @@ const meadow = {
     return { ...p, holes: best, a: open(g, p, 1, 12) };
   },
   day: 35,
-  T: 0.56,
+  T: 0.585,
   aside: (g, it) => ({ x: it.x + sin(it.a + 0.5) * 30, z: it.z + cos(it.a + 0.5) * 30 }),
   each(g, it, f, dt) {
     const B = g.butterflies,
       b = B && (B.nearest('courts', it.x, it.z) ?? B.nearest('', it.x, it.z));
-    if (b && hypot(b.x - it.x, b.z - it.z) < 25) follow(it, 'fly', b, dt, 1.8);
+    if (b && hypot(b.x - it.x, b.z - it.z) < 25) follow(it, 'fly', b, dt, 3.5);
   },
   rabbits: (g, it) =>
     (g.smalls.shown ?? []).filter(b => b.kind === 'rabbit' && hypot(b.x - it.x, b.z - it.z) < 30),
@@ -202,7 +202,7 @@ const meadow = {
     {
       secs: 12,
       wide: 27,
-      eye: (it, f, u) => { const c = it.fly ?? it, p = round(it.fly ? 2.6 : 5, 0, it.a + 0.3, 0.7)(c, u), q = spot(p.x, p.z, 0.5); return { ...q, y: max(q.y, it.fly ? it.fly.y + 0.15 : 0) }; },
+      eye: (it, f, u) => { const c = it.fly ?? it, p = round(it.fly ? 1.5 : 5, 0, it.a + 0.3, 0.7)(c, u), q = spot(p.x, p.z, 0.35); return { ...q, y: max(q.y, it.fly ? it.fly.y + 0.25 : 0) }; },
       look: it => it.fly ?? spot(it.x, it.z, 0.25),
     },
     {
@@ -331,7 +331,7 @@ const starlings = {
     [13, (g, it) => (it.all ? 'Nobody leads them. Each keeps to the seven nearest.' : null)],
   ], // prettier-ignore
   shots: [
-    { secs: 26, wide: 58, eye: (it, f, u) => { const p = round(62 - 12 * u, 0, PI / 2 + 0.2, 0.5)(it, u); return spot(p.x, p.z, 1.6 + u); }, look: it => { const p = it.all; return p ? { x: p.x, y: it.y + (p.y - it.y) * 0.75, z: p.z } : { x: it.x, y: it.y + 12, z: it.z }; } },
+    { secs: 26, wide: 52, eye: (it, f, u) => { const p = round(56 - 16 * u, 0, PI / 2 + 0.2, 0.5)(it, u); return spot(p.x, p.z, 1.6 + u); }, look: it => { const p = it.all; return p ? { x: p.x, y: it.y + (p.y - it.y) * 0.75, z: p.z } : { x: it.x, y: it.y + 12, z: it.z }; } },
   ], // prettier-ignore
   over: { days: 1 },
 };
@@ -422,7 +422,7 @@ const wolves = {
       for (let j = cj - 2; j <= cj + 2; j++) {
         const h = herdAt(i, j);
         if (!h) continue;
-        const d = hypot(h.x + 1900, h.z - 3400);
+        const d = hypot(h.x + 2950, h.z - 2600);
         if (!best || d < best.d) best = { d, i, j, x: h.x, z: h.z };
       }
     return best;
@@ -449,10 +449,12 @@ const wolves = {
       one = keep(it, 'one', l),
       next =
         run && [...l].sort((a, b) => hypot(a.x - run.x, a.z - run.z) - hypot(b.x - run.x, b.z - run.z))[0],
-      p = !run ? one : chase || run.fall ? mean([run, run, next]) : mean([one, next]);
+      gap = run ? hypot(run.x - next.x, run.z - next.z) : 99,
+      // far behind, it is they who are looked at; close, both
+      p = !run ? one : run.fall ? run : gap < 15 ? mean([run, run, next]) : next;
     follow(it, 'mid', p, dt, chase ? 3 : 1);
     // seen from the side and a little from ahead, whichever way it goes
-    const yaw = (chase ? run : one).yaw;
+    const yaw = (chase ? next : one).yaw;
     it.way ??= yaw;
     it.way += Math.atan2(sin(yaw - it.way), cos(yaw - it.way)) * (1 - Math.exp(-dt * 0.5));
     it.far = (it.far ?? 9) + ((chase ? 10 : 7.5) - (it.far ?? 9)) * (1 - Math.exp(-dt * 0.5));

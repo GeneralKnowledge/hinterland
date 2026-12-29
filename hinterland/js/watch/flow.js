@@ -91,7 +91,7 @@ export class Flow {
     g.draw(true);
   }
   #arrive() {
-    Object.assign(this, { mode: 'stop', t: 0, from: null, said: -1 });
+    Object.assign(this, { mode: 'stop', t: 0, said: -1, words: '' });
     this.g.air.aurora(this.stop.aurora ?? null);
   }
   #beside(s) {
@@ -149,10 +149,12 @@ export class Flow {
     this.#live(dt, this.#beside(s));
     s.each?.(g, s.it, this, dt);
     this.pose = this.#shot(this.t);
-    let words = '';
-    for (const [t, say] of s.say ?? [])
-      if (this.t > t) words = typeof say === 'function' ? (say(g, s.it, this) ?? words) : say;
-    this.words = words;
+    // what has been said is not taken back: from one to a later one, or to nothing else
+    (s.say ?? []).forEach(([t, say], i) => {
+      if (this.t < t || i < this.said) return;
+      const o = typeof say === 'function' ? say(g, s.it, this) : say;
+      if (o) [this.words, this.said] = [o, i];
+    });
     if (this.t > s.long && (s.done?.(g, s.it, this) ?? true)) this.#leave();
     else if (this.t > s.long + (s.waits ?? 30)) this.#leave();
   }

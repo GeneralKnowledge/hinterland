@@ -5,6 +5,7 @@
 // whoever builds takes the room they would like and is then cut back by each neighbour in turn. That is where the odd corners come from.
 import { ages, ageAt } from 'base/ages.js';
 import { linesOf } from './wall.js';
+import { avenues, dear, noble, riches } from './opulence.js';
 import { draw, noise, lerp, smooth, hash } from 'base/random.js';
 import { YEAR } from 'base/world.js';
 import { along, beside, long } from 'base/townplan.js';
@@ -130,7 +131,7 @@ const facing = to => ({
   KEPT = {
     plots: ['id', 'to', 'way', 'means', 'side', 'since', 'free', 'why', 'gap', 'against', 'close'],
     houses:
-      'id plot kind since state at mat foot reused roof floors top jetty door look means flues why turn over up faced on use'.split(
+      'id plot kind since state at mat foot reused roof floors top jetty door look means flues why turn over up faced on use grand'.split(
         ' ',
       ),
   },
@@ -409,21 +410,20 @@ export class Fabric {
     if (this.s.day !== null && this.log.length > 160) this.log.splice(0, this.log.length - 160);
     return e;
   }
-  // What the ground is worth, 0 to 1. Nobody drew any districts: it is dear round the market and before the ruler's door and where carts pass, less so
-  // down an alley, and cheapest under the wall, where everything arrives and nobody stays. A good street can have a poor alley behind it.
+  // What the ground is worth there (opulence.js).
   dear(x, z, way = 'street') {
-    const { site } = this,
-      far = k => {
-        const p = site.place(k);
-        return p ? hypot(p.x - x, p.z - z) : 200;
-      };
-    let v =
-      lerp(1, 0.1, smooth(22, 175, min(far('market'), 12 + far('seat'), 25 + far('church')))) +
-      0.22 * noise(x / 38, z / 38, 965 + (this.seed % 97));
-    if (way === 'street') v += 0.1;
-    else if (way === 'alley') v -= 0.22;
-    else if (way === 'lane') v -= 0.06;
-    return min(1, max(0, v));
+    return dear(this.site, this.seed, x, z, way);
+  }
+  // How rich the city is by now, and how much of the ruler's money lies on a piece of ground: round the seat, and along the ways that lead there.
+  get rich() {
+    const y = floor(this.s.year);
+    if (this.fat?.y !== y) this.fat = { y, v: riches(this.site, this.seed, y) };
+    return this.fat.v;
+  }
+  noble(x, z) {
+    const { rich } = this,
+      way = min(...avenues(this.site).map(l => beside(l, x, z)[0]));
+    return max(noble(this.site, x, z, rich), 0.75 * rich * (1 - smooth(6, 13, way)));
   }
   // ------------------------------------------------------------------ room to build
   // Keeps an outline off the streets, the water, the great buildings and the wall. at: the point it has to keep.
@@ -563,13 +563,20 @@ export class Fabric {
       old = s.houses.some(
         h => h.state === 'ruin' && h.mat === 'stone' && hypot(h.mid[0] - p.mid[0], h.mid[1] - p.mid[1]) < 45,
       ), // stones for the taking
-      q = r() + 0.95 * (means - 0.45) + 0.45 * late + (old ? 0.25 : 0) - (kind === 'house' ? 0 : 0.35),
+      rank = this.noble(...middle(out)), // where people of rank go by nobody puts up boards
+      q =
+        r() +
+        0.95 * (means - 0.45) +
+        0.45 * late +
+        (old ? 0.25 : 0) -
+        (kind === 'house' ? 0 : 0.35) +
+        1.1 * rank,
       dry = this.site.plan.dry, // where there is little wood, houses are of mud with flat roofs, and one sleeps up there
       mat = must === 'stone' || q > 1.2 ? 'stone' : q > (dry ? 0.05 : 0.42) ? 'daub' : 'wood',
       poor = means < 0.3,
       roof = dry
         ? (r(), r() < 0.9 || kind === 'house' ? 'flat' : 'thatch')
-        : r() < (s.rule ? 0.1 : 0.78) - 0.3 * means
+        : r() < (s.rule ? 0.1 : 0.78) - 0.3 * means - rank
           ? 'thatch'
           : mat === 'stone' && r() < 0.5
             ? 'slab'
@@ -610,6 +617,7 @@ export class Fabric {
       top: 0, // how many of its floors were put on later
       on: 0, // of which house it is one more room
       use: 0, // what somebody does there, counted from 1 (infill.js, USES)
+      grand: 0, // whether somebody of rank had it built where others lived before
       up: 0, // which of the houses on top of others stands on it (townfill.js, tops), counted from 1
     };
     if (kind === 'court') h.floors = 1 + (r() < 0.3 + 0.7 * means) + (r() < 0.5 * late);
@@ -992,7 +1000,7 @@ export class Fabric {
       }
       if (h.kind !== 'work' && h.kind !== 'wing') continue;
       const age = s.year - h.at,
-        dear = this.dear(...h.mid, h.way);
+        dear = max(this.dear(...h.mid, h.way), 2.2 * this.noble(...h.mid));
       if (age < 8 || h.mat !== 'wood' || r() > 1 - Math.exp(-(0.012 + 0.07 * dear) * dt)) continue;
       const host = h.kind === 'wing' ? of.get(h.on) : r() < 0.3 ? this.#host(h.out, h) : null;
       if (host) {
@@ -1239,6 +1247,62 @@ export class Fabric {
       at = F && [lerp(F.p[0], F.q[0], u), lerp(F.p[1], F.q[1], u)];
     return at && this.#settle({ x: at[0], z: at[1], fx: p.fx, fz: p.fz, way: p.way, means: p.means }, why);
   }
+  // Whoever rules a rich city wants to see something better from the window than sheds. Now and then a few houses near the seat, or on the way there, are bought or simply
+  // taken and pulled down, and one great house of stone stands in their place. Where it has burnt lately nobody has to be asked, so that comes first; then
+  // whatever is poorest. (Its dice are its own.) pay: who hands over the money in the game itself (n) => whether there was enough; before that nobody counts.
+  #splendid(dt) {
+    const { s, rich } = this;
+    if (rich < 0.5 || hash(floor(s.year * 26), floor(this.seed * 7) % 65521, 968) > 0.14 * rich * dt)
+      return null;
+    if (s.houses.reduce((n, h) => n + (h.grand > 0), 0) >= 3 + 14 * (rich - 0.4)) return null;
+    const l = [];
+    for (const h of s.houses) {
+      if (h.grand || h.up || h.on) continue;
+      const near = this.noble(...h.mid);
+      if (near > 0.3) l.push([1.5 * near + (h.state === 'burnt' ? 1 : h.state === 'stands' ? 0 : 0.4) + 0.7 * (1 - h.means) + 0.5 * hash(h.id, floor(s.year), 969), h]); // prettier-ignore
+    }
+    l.sort((a, b) => b[0] - a[0]);
+    for (const [, h] of l.slice(0, 30)) {
+      const n = this.#cleared(h);
+      if (n) return n;
+    }
+    return null;
+  }
+  #cleared(h) {
+    const { s } = this,
+      F = this.#front(h.out, h.fx, h.fz);
+    if (!F) return null;
+    // as large as the ways round it leave room for, with its face where the old one had its own
+    const q = i => hash(h.id, i, 970),
+      m = [lerp(F.p[0], F.q[0], 0.5) - h.fx * 0.8, lerp(F.p[1], F.q[1], 0.5) - h.fz * 0.8],
+      deep = 10 + 4 * q(1),
+      o = this.#clear(turned({ x: m[0] - h.fx * (deep / 2 - 1.2), z: m[1] - h.fz * (deep / 2 - 1.2), yaw: atan2(h.fx, h.fz), wide: 12 + 6 * q(2), deep }), m); // prettier-ignore
+    if (!o || area(o) < 80 || narrow(o) < 7) return null;
+    const mid = middle(o),
+      R = max(...o.map(p => hypot(p[0] - mid[0], p[1] - mid[1]))),
+      had = [...this.plots.at(...mid, R)].filter(p => !apart(p.out, o, -0.02)),
+      homes = had.flatMap(p => this.at(p.id));
+    if (had.some(p => p.close) || homes.some(h => h.grand || h.up)) return null;
+    if (s.day !== null && this.pay && !this.pay(round(area(o) / 4))) return null;
+    const fire = homes.find(h => h.state === 'burnt')?.why ?? null,
+      e = this.note('cleared', mid, { what: h.id, n: homes.length, why: fire });
+    for (const h of [...homes]) this.#gone(h);
+    for (const p of had) this.#sold(p);
+    // a room without its house is nobody's
+    const gone = new Set(homes.map(h => h.id));
+    for (const w of s.houses.filter(w => w.on && gone.has(w.on))) {
+      Object.assign(w, { kind: 'work', on: 0, at: this.now });
+      this.changed.add(w.id);
+    }
+    const p = this.#plot(o, h.fx, h.fz, h.way, 1);
+    this.#own(p);
+    p.gap = 0;
+    const n = this.#house(p, p.out, 'house', e, 'stone');
+    if (!n) return (this.#sold(p), null);
+    Object.assign(n, { grand: 1, floors: 3, jetty: 0, over: 0, foot: true, flues: true, door: 0.5, faced: floor(s.year), roof: this.site.plan.dry ? 'flat' : 'slab' }); // prettier-ignore
+    e.to = n.id;
+    return n;
+  }
   // ------------------------------------------------------------------ time
   // How many households would live here if there were room.
   #want() {
@@ -1277,6 +1341,7 @@ export class Fabric {
         );
       }
     }
+    this.#splendid(dt);
     if (chance(0.9)) for (let i = 0; i < 4; i++) this.#lean();
     this.#pack(90 * dt);
     this.#thrive(dt);
@@ -1306,6 +1371,7 @@ export class Fabric {
           h.kind === 'house' &&
           h.floors < 4 &&
           !h.up &&
+          !h.grand &&
           h.size > 20 &&
           this.#dearer(h) &&
           chance(0.0022 * (0.3 + 2 * h.means) * (h.mat === 'stone' ? 5 : 1.5) * smooth(120, 240, s.year))
@@ -1408,7 +1474,7 @@ export class Fabric {
     if (h.kind !== 'house') return;
     if (who.heads > 5 && chance(0.5)) {
       // no room any more: up if it can be, otherwise into the yard
-      if (h.floors < 3 && !h.up && h.size > 20 && (who.rich ?? 0.3) > 0.2) {
+      if (h.floors < 3 && !h.up && !h.grand && h.size > 20 && (who.rich ?? 0.3) > 0.2) {
         this.#higher(h);
         say(last(), 'too many for the house');
       } else if (this.#behind(false, h) || this.#take(h)) say(last(), 'too many for the house');

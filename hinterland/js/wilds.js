@@ -13,6 +13,13 @@ import { LAKE } from './lands.js';
 import { sample, water } from './map.js';
 import { shoals, stocked } from './life/fish.js';
 
+// Trees that owls and squirrels have a use for: none of the bushes and thorns of the dry lands and the heights.
+const NOT = new Set(['palm', 'acacia', 'tamarisk', 'mountain pine', 'green alder']);
+const woodland = grove => ({
+  about: (x, z, r) => grove.about(x, z, r).filter(t => !NOT.has(grove.kinds[t.kind].name)),
+  bough: (...a) => grove.bough(...a),
+  trunk: (...a) => grove.trunk(...a),
+});
 const RANGE = 900,
   HEARD = { stag: 90, deer: 40, roar: 60, huff: 22, chuck: 18, squeak: 6 },
   SAID = {
@@ -32,7 +39,7 @@ export class Wilds extends Wild {
       homes.U,
       {
         h: sample,
-        trees: grove,
+        trees: woodland(grove),
         trunks: (x, z, r) => grove.around(x, z, r).map(e => e.d),
         dark: () => smooth(0.02, -0.12, sky.sun.y),
         wet: (x, z) => water(x, z) > sample(x, z) - 0.1,

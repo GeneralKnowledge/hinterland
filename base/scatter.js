@@ -33,10 +33,10 @@ function finish(p, id) {
   g.setAttribute('aMat', f(M, 4));
   return g;
 }
-function stone(seed) {
+function stone(seed, fine = 2) {
   // a lump, broken by a few flat faces
   const r = rng(seed),
-    s = new THREE.IcosahedronGeometry(1, 2).attributes.position.array,
+    s = new THREE.IcosahedronGeometry(1, fine).attributes.position.array,
     cuts = Array.from({ length: 7 }, () => {
       const v = new THREE.Vector3(r() - 0.5, r() * 0.9 - 0.35, r() - 0.5).normalize();
       return [v, 0.55 + 0.3 * r()];
@@ -125,7 +125,8 @@ export class Scatter {
         return e;
       }),
     });
-    const G = [stone(0.11), stone(0.47), stone(0.83)],
+    // Every stone three times: cut finely, and then ever more roughly for further off (180, 80 and 20 triangles).
+    const G = [2, 1, 0].flatMap(fine => [stone(0.11, fine), stone(0.47, fine), stone(0.83, fine)]),
       q = TOUCH ? 0.8 : 1;
     this.tiers = [
       tier(4.5, 42 * q, 3, G, stage.stone, [0.05, 0.3], (r, a) => (r > 0.05 ? 0.35 + 1.6 * r : 0.015), true),
@@ -193,11 +194,13 @@ export class Scatter {
             const y = this.sample(x, z, T),
               rock = this.out.rock;
             if (h > t.keep(rock, hash(a >> 2, b >> 2, 99))) continue;
-            const v = Math.floor(hash(a, b, s + 3) * t.sets.length),
+            const g = hash(a, b, s + 4),
+              size = t.size[0] + (t.size[1] - t.size[0]) * g ** 3.2,
+              off = Math.hypot(x - eye.x, z - eye.z) / size, // how many times its own size away
+              shapes = k < 2 ? 3 : t.sets.length,
+              v = Math.floor(hash(a, b, s + 3) * shapes) + (k < 2 ? (off > 120 ? 6 : off > 45 ? 3 : 0) : 0),
               mesh = t.sets[v].object;
             if (count[v] >= 900) continue;
-            const g = hash(a, b, s + 4),
-              size = t.size[0] + (t.size[1] - t.size[0]) * g ** 3.2;
             this.e.set((g - 0.5) * 0.5 * (k < 2), h * 97, (hash(a, b, s + 3) - 0.5) * 0.5 * (k < 2));
             this.q.setFromEuler(this.e);
             this.s.set(size, size * (0.75 + 0.5 * g), size);

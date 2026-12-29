@@ -1120,6 +1120,12 @@ export class People {
     let who = null,
       best = 3.1;
     for (const o of list) {
+      if (o.id === this.talks && !o.sit && !o.seat) {
+        // a page is open on which they are spoken with; whoever opened it says so, and takes it back
+        o.work = o.look = 0;
+        o.yaw = Math.atan2(-(st.x - o.x), -(st.z - o.z));
+        continue;
+      }
       if (o.dead || o.busy) continue; // busy: with something that is not left for a stranger
       const d = Math.hypot(o.x - st.x, o.z - st.z);
       if ((d < 7 && o.doing !== 'child') || d < 4) {

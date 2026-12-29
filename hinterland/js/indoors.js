@@ -4,17 +4,15 @@
 import { Within } from 'base/within.js';
 import { hash } from 'base/random.js';
 import { sexOf } from 'base/clothes.js';
+import { count, folk, dweller } from './dweller.js';
 import { colours, DAUB, STONE, WOOD } from 'base/homes.js';
 import { YEAR } from 'base/world.js';
 import { INNER } from 'base/cabins.js';
 import { rooms as cabins } from 'base/shaped.js';
 import { given as rooms } from 'base/chambers.js';
 import { LEAKS } from 'base/ruin.js';
-import { LIFT } from './fabric.js';
-import { roomOf } from './raise.js';
-import { roomOf as rowRoom } from './city.js';
-import { palace, FLOOR } from './palace.js';
-import { rise } from './lands.js';
+import { LIFT, UPSTAIRS } from './fabric.js';
+import { roomOf, aloft } from './raise.js';
 
 const { hypot, floor, max, min, abs, round } = Math,
   THICK = 0.3,
@@ -36,12 +34,7 @@ const as = R => ({ pts: R.pts, high: R.top - R.floor, top: R.top - R.floor + 1, 
       parts: rooms(l, who, as),
     };
   };
-const count = (l, f) => l.reduce((n, v) => n + !!f(v), 0),
-  // people by age, in years
-  ages = l => ({ heads: max(1, l.length), kids: count(l, a => a >= 2 && a < 13), babes: count(l, a => a < 2), old: +l.some(a => a > 58) }), // prettier-ignore
-  // the same for people, whose ages age() knows, and how many women are among the grown
-  folk = (l, age) => ({ ...ages(l.map(age)), women: count(l, p => age(p) >= 13 && sexOf(p) === 1) }),
-  // and for people nobody knows by name, n of them grown: mostly a couple and whoever else, or somebody alone
+const // for people nobody knows by name, n of them grown: mostly a couple and whoever else, or somebody alone
   some = (n, u) => (n > 1 ? (u < 0.12 ? 0 : u > 0.88 ? n : max(1, round(n / 2))) : +(u < 0.45)),
   // four walls, front to -z, as house() in base/homes.js draws them
   four = ({ w, d, h, seed }, r) => {
@@ -88,24 +81,16 @@ export function indoors(g) {
   };
 
   // ---------------------------------------------------------------- the cities
-  const castles = {};
   const cityFaith = c => (c.name === 'meridian' ? 'sun' : 'mother');
   within.from.push((x, z, r) => {
     const l = [];
     for (const c of cities) {
-      if (!here(c) || hypot(c.at.x - x, c.at.z - z) > 270) continue;
+      if (!here(c) || hypot(c.at.x - x, c.at.z - z) > c.site.most + 10) continue;
       const X = x - c.at.x,
         Z = z - c.at.z,
         sand = c.name === 'meridian';
-      // the seat of the throne, in the middle
-      if (hypot(X, Z) < 26 + r) {
-        const k = c.name.length,
-          q = n => hash(k, n, 2048);
-        castles[c.name] ??= palace(k, sand);
-        add(l, { id: `${c.name}:throne`, d: { x: c.at.x, y: c.at.y + rise(0, 0) + FLOOR, z: c.at.z, yaw: Math.PI / 8 }, ...castles[c.name], wall: STONE, proud: 0.5, hollow: true, homes: c.homes, who: now({ seed: q(1), sand, faith: cityFaith(c), years: 60, short: 0, sign: sand ? 4 : 6, trade: 'landlord', means: 1, heads: 5, kids: 2, babes: 0, women: 1, old: 0 }) }); // prettier-ignore
-      }
       for (const d of c.doors) {
-        if (abs(Math.cos(d.a) * d.r - X) > r + 2 || abs(Math.sin(d.a) * d.r - Z) > r + 2) continue;
+        if (abs(d.x - X) > r + 2 || abs(d.z - Z) > r + 2) continue;
         const id = `${c.name}:${d.i}`,
           q = n => hash(d.i, n, 2021);
         // whoever keeps the families of a street knows them by name
@@ -132,7 +117,7 @@ export function indoors(g) {
           who.means = min(1, { seat: 0.85, key: 0.5, tenant: 0.32, hand: 0.2 }[S.rank(known)] + 0.05 * own); // prettier-ignore
           who.short = known.coin < 4 ? 0.6 : 0;
         } else {
-          const grand = d.in?.grand,
+          const grand = d.means > 0.85,
             n = 1 + floor(4.5 * q(3)),
             kids = min(n - 1, floor(4 * q(4)));
           Object.assign(who, {
@@ -147,31 +132,39 @@ export function indoors(g) {
           ];
           who.means = grand ? 0.75 + 0.25 * q(8) : 0.1 + 0.55 * q(8);
         }
-        if (d.in) {
-          const room = rowRoom(d.in);
-          add(l, { id, d: { ...d.in.d, y: d.in.d.y + 0.16 }, room, wall: DAUB, thick: 0.45, hollow: true, homes: c.homes, who: now(who) }); // prettier-ignore
-        } else if (c.quarter) {
-          const p = c.quarter.parts.find(p => d.i - 1000 >= p.shift && d.i - 1000 < p.shift + 100000),
-            h = p?.fabric?.s.houses.find(h => h.id + 1000 + p.shift === d.i);
-          if (!h || h.state !== 'stands') continue;
-          if (!known) {
-            who.means = h.means;
-            if (h.means < 0.6 && GREAT.includes(who.trade) && who.trade !== 'guard') who.trade = 'labourer';
-          }
-          who.years = min(who.years, max(0.5, (p.fabric.s.year ?? 40) - h.since));
-          const stone = h.mat === 'stone' || (h.reused && h.mat === 'daub'),
-            y = c.at.y + 0.03 + (p.y ?? 0) + (h.kind === 'court' ? LIFT : 0);
-          add(l, {
-            id,
-            d: { x: c.at.x + h.mid[0], y, z: c.at.z + h.mid[1], yaw: 0 },
-            room: roomOf(h, p.fabric.near(h), THICK),
-            wall: stone ? STONE : WALL[h.mat],
-            above: h.reused ? { mat: h.top || h.mat === 'wood' ? WOOD : DAUB, from: 0.8 + 0.7 * q(9) } : null, // old stones below, and what they could get above
-            thick: THICK,
-            homes: c.homes,
-            who: now(who),
-          });
+        const Q = c.quarter,
+          up = d.i >= UPSTAIRS,
+          h = Q.house(up ? d.i - UPSTAIRS : d.i);
+        if (!h || h.state !== 'stands') continue;
+        if (!known) {
+          who.means = up ? h.means * 0.5 : h.means;
+          if (h.means < 0.6 && GREAT.includes(who.trade) && who.trade !== 'guard') who.trade = 'labourer';
         }
+        who.years = min(who.years, max(0.5, (Q.fabric.s.year ?? 40) - h.since));
+        const top = up ? aloft(h, Q.fabric.top(h)) : null,
+          own = top?.house ?? h,
+          y = Q.level(h),
+          // over whatever ground it was built on, as in the villages
+          dug = up || h.kind === 'court' ? 0 : ground((u, v) => [c.at.x + h.mid[0] + u, c.at.z + h.mid[1] + v], 0, 0, c.at.y + y, h.out.map(p => [0, 1].map(k => (p[k] - h.mid[k]) * 0.85))); // prettier-ignore
+        if (dug > 0.6) continue; // built into the hill: nobody has dug it out yet
+        const room = up ? roomOf(own, own.out.map(() => ({ free: 9, other: null, high: 0 })), THICK) : roomOf(h, Q.fabric.near(h), THICK), // prettier-ignore
+          stone = own.mat === 'stone' || (own.reused && own.mat === 'daub');
+        if (!up && dug > 0.05) {
+          room.high -= dug;
+          if (room.door) room.door.high = 1.95 - dug;
+        }
+        add(l, {
+          id,
+          d: { x: c.at.x + own.mid[0], y: c.at.y + 0.03 + y + (top?.y ?? dug) + (h.kind === 'court' ? LIFT : 0), z: c.at.z + own.mid[1], yaw: 0 }, // prettier-ignore
+          room,
+          wall: stone ? STONE : WALL[own.mat],
+          above: own.reused
+            ? { mat: own.top || own.mat === 'wood' ? WOOD : DAUB, from: 0.8 + 0.7 * q(9) }
+            : null, // old stones below, and what they could get above
+          thick: THICK,
+          homes: c.homes,
+          who: now(who),
+        });
       }
     }
     return l;
@@ -179,8 +172,10 @@ export function indoors(g) {
 
   // ---------------------------------------------------------------- the villages
   // How high the floor of a house is above y: over whatever ground it was built on.
-  const ground = (to, w, d, y) => {
+  const ground = (to, w, d, y, corners) => {
     let h = -9;
+    for (const p of corners ?? []) for (const u of [0, 0.5, 1]) h = max(h, g.sample(...to(p[0] * u, p[1] * u)) - y); // prettier-ignore
+    if (corners) return max(0, h + 0.03);
     for (const u of [-1, -0.5, 0, 0.5, 1])
       for (const v of [-1, 0, 1]) h = max(h, g.sample(...to((u * w) / 2, (v * d) / 2)) - y);
     return max(0.05, h + 0.04);
@@ -205,33 +200,7 @@ export function indoors(g) {
         if (!q?.folk || hypot(h.x - x, h.z - z) > 60) continue;
         h.plots.slice(0, q.houses).forEach((p, i) => {
           if (hypot(h.x + p.x - x, h.z + p.z - z) > r + 6) return;
-          const u = n => hash(round(h.x + p.x), n, 2023),
-            who = { seed: p.seed, sand: land === sands, means: i ? 0.12 + 0.45 * u(1) : 0.7, years: 30 * u(2), faith: u(3) < 0.5 ? ['mother', 'beast', 'water'][floor(u(4) * 3)] : null, sign: colours(h.world, q.folk).sign }, // prettier-ignore
-            V = g.village,
-            place = V?.at?.(h.id);
-          if (place) {
-            // a family of Birchholt or Ashcote
-            const { L, b } = V,
-              house = L.rest.house?.[place] ?? {},
-              home = Object.keys(house).find(k => house[k] % max(1, min(h.plots.length, q.houses)) === i);
-            if (home && b.is(home)) {
-              const l = b.members(home);
-              Object.assign(
-                who,
-                folk(
-                  l.map(p => b.get(p)),
-                  p => L.age(p.id),
-                ),
-                { trade: b.get(home).trade },
-              );
-              if (!l.length) who.heads = 0;
-            } else who.heads = 0;
-          } else {
-            const all = h.world.at(h.id),
-              mine = all.filter(p => (p.house ?? (p.partner ? min(p.id, p.partner) : p.parents[0] ? min(...p.parents) : p.id)) % max(1, min(h.plots.length, h.drawn ?? q.houses)) === i); // prettier-ignore
-            Object.assign(who, folk(mine, p => h.world.age(p)), { trade: mine.find(p => p.job !== 'child')?.job ?? null }); // prettier-ignore
-            if (!mine.length) who.heads = 0;
-          }
+          const who = dweller(g, h, i, land === sands);
           cot(l, land.homes, `${h.id}/${i}`, { ...p, x: h.x + p.x, z: h.z + p.z }, h.y, who);
         });
       }

@@ -121,7 +121,8 @@ const [t, t1] = await p.evaluate(async () => {
 });
 say(t1 > t + 1, 'turned off again, the film goes on');
 await press('#cinema', 'Stop');
-await p.waitForFunction(() => !game.films.on, null, { timeout: 60000 });
+// BASE_TEST: nor does a picture notice by itself that it was pressed
+await p.waitForFunction(() => (game.stage.hold?.(0), !game.films.on), null, { timeout: 60000 });
 say(await p.evaluate(() => game.sound.ctx === null), 'and all is still when it is over');
 console.log(bad ? `${bad} faults` : 'The switch and the settings work.');
 await b.close();

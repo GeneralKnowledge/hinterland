@@ -286,6 +286,7 @@ export class Ruins {
       shade: leafShade(stage),
       queue: [],
     });
+    stage.before.push(() => this.#behind());
   }
   #thing(d, b, greens, reach) {
     const { stage } = this,
@@ -306,6 +307,19 @@ export class Ruins {
     const s = new THREE.Mesh(g, this.shade);
     s.rotation.y = d.yaw;
     e.on.push(this.#cast(s, d));
+  }
+  // A ruin with its ivy has forty thousand triangles: nothing of it is drawn while a mountain stands before it. One is looked at each frame.
+  // Near ones stay, for their shadows reach further than they are seen.
+  #behind() {
+    const { eye, clip, frame } = this.stage,
+      e = this.list[frame % Math.max(1, this.list.length)];
+    if (!e) return;
+    e.tall ??= Math.max(
+      ...e.on.map(({ object: o }) => (o.geometry.computeBoundingBox(), o.geometry.boundingBox.max.y)),
+    );
+    const off = Math.hypot(e.d.x - eye.x, e.d.z - eye.z),
+      on = off < 900 + e.reach || !clip.hides(eye, e.d, e.reach, e.tall);
+    for (const o of e.on) o.object.visible = on;
   }
   #cast(object, at) {
     const e = { object, at };

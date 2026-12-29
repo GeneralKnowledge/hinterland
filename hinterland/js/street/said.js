@@ -103,7 +103,7 @@ export class Said {
     if (what?.light) return u > BELL || u < 0.1 ? any(['The bell has gone. Have you somewhere to be?', 'It is mostly cats.', 'You would not believe what people do at night, when they think it is dark.']) : null; // prettier-ignore
     if (s.shut && n === 0) return { muster: 'No stalls today. They want the street clear for the men.', mourning: 'Shutters down, all day. Somebody has died up there.' }[s.shut] ?? 'The street is closed today.'; // prettier-ignore
     const stall = Object.values(s.stalls).find(t => t.h === h.id);
-    if (stall && what?.yaw === 'gutter') {
+    if (stall && what?.sells) {
       l.push(SELLS[stall.ware] ?? 'Made behind that door there. I can show you the marks on my hands.');
       if (stall.n < 4) l.push('That is nearly all of it. You should have got up earlier.');
       if (s.count && u < 0.42) return 'I know what day it is. If you see the reckoner, cough.';

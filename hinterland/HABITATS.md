@@ -14,11 +14,12 @@ What makes each kind of place, what grows there, and who belongs in it. `js/habi
 | **Log over the water** | A tree that came down across a brook narrow enough | | Everything that would rather not get wet; can be walked on | `log` |
 | **Worked wood** | A third of it cut to the ground every few years (`copsesOf`, one near each village that people live in), inside a bank and ditch that keep cattle out | Stools with many poles, all of one age in each part; a few tall oaks; where it was cut last, windflowers, primroses and bluebells | Butterflies and nightingales*, dormice in the middle-aged part* | `copse` |
 | **Pollards** | Trees cut again and again 2 to 3 m up, out of the reach of cattle: along lanes, round fields, on wood banks (`pollard` in `weald/js/grows.js`) | Thick short trunk, a head of poles | Owls and bats in the old ones* | the trees, kind `pollard` |
-| **Stone in the sun** | Open sky, ground leaning to the midday sun, long grass and gaps to slip into | Bare stone with lichen, moss only round its foot | Lizards, adders* | `bask`, by `sun` |
+| **Stone in the sun** | Open sky, ground leaning to the midday sun, long grass and gaps to slip into | Bare stone with lichen, moss only round its foot | Lizards, the colour of sand in the desert*; adders* | `bask`, by `sun` |
+| **Mountain meadow** | Deep earth on an open slope above the last trees, with a view all round | Short grass and flowers | Marmots, a family to a group of burrows; wild goats | `colony` |
 | **Wood's edge** | Dry earth that is easy to dig, food on one side and cover on the other; never damp ground, never deep in fir | Grass, bushes | Rabbits: from a pair up to about 30 in a warren; a fox in every second one* | `burrow`, by `warren` |
 | **Old wood** | A great tree dies standing and goes hollow | Dead trunk, stumps of boughs | Bats, owls*, squirrels*, dormice, beetles | `hollow` |
 | **Clearing** | Where something came down and let the light in | Grass, flowers, cover all round | Deer; fawns lie hidden in the tall growth* | `glade`, `fallow` |
-| **Oasis** | Water under the sand comes near the surface in a hollow. Here: in about half the squares of lived-in desert, off the road, clear of farms, ruins and gangs* (`oasisOf` in `js/oasis.js`) | Date palms, old ones with young round the foot*, as far out as their roots reach water*; reeds and grass, then sand again | Gazelles in family herds; birds that rest on their way; frogs, small fish* | `marsh`'s kinds, and `oasesNear` |
+| **Oasis** | Water under the sand comes near the surface in a hollow. Here: in about half the squares of lived-in desert, off the road, clear of farms, ruins and gangs* (`oasisOf` in `js/oasis.js`) | Date palms, old ones with young round the foot*, as far out as their roots reach water*; reeds and grass, then sand again. One stretch of shore is bare* | Gazelles in family herds; sandgrouse at sunrise; birds that rest on their way; frogs, small fish* | `marsh`'s kinds, and `oasesNear` |
 
 Over still water `js/overwater.js` puts midges when the sun is low, dragonflies when it is high and dry, rings where a fish has come up, and mist in the
 hour round sunrise.
@@ -69,6 +70,18 @@ near*. The first to notice whistles, and all go up the rock by leaps. Males rear
 
 Meat: 6 from an old male, 4 from a mother, 1 from a kid*. One that is killed on steep rock comes down it, some tens of metres. A herd has 2 to 8 and needs half a year* to make up for each one lost, so
 somebody who wants to live off them has to go round several herds. There are about fifty herds in the mountains*; wolves and bears leave them alone*.
+
+## Marmots
+
+They live in families on open meadows above the trees, in deep burrows, and sleep through the winter there, all together. They feed in the morning and late in the day, and one stands upright
+on watch. When it sees somebody it whistles, and all go under; after a while one looks out before the rest come*. They hear whoever runs from further away than whoever creeps*. Here a family is up to about
+seven*, with 2 meat in a grown one*; a killed one is replaced slowly, as with rabbits*.
+
+## Sandgrouse
+
+They eat dry seeds, so they have to drink, and fly tens of kilometres to water, many at once and at a fixed time, mostly soon after sunrise*. They like open shores, where nothing can hide, drink for some seconds and go.
+Here a flock of twenty* feeds on the ground, where it is hard to see until it goes up, and flies to an oasis up to 2.6 km away*. Travellers in real deserts have followed them to water*, and so can the player.
+They cannot be hunted yet.
 
 ## Ducks and swans
 
@@ -156,6 +169,8 @@ What grows changes with height, as in the Alps, squeezed into a land whose highe
 [Alpine ibex](https://en.wikipedia.org/wiki/Alpine_ibex) ·
 [Ibex: habits](https://animaldiversity.org/accounts/Capra_ibex/) ·
 [Chamois: how they flee](https://animaldiversity.org/accounts/Rupicapra_rupicapra) ·
+[Alpine marmot](https://en.wikipedia.org/wiki/Alpine_marmot) ·
+[Sandgrouse](https://en.wikipedia.org/wiki/Sandgrouse) ·
 [Mallard](https://canalrivertrust.org.uk/things-to-do/canal-and-river-wildlife/a-spotters-guide-to-waterway-wildlife/duck/mallard) ·
 [Mute swan](https://www.allaboutbirds.org/guide/Mute_Swan/life-history) ·
 [Trees' small habitats](https://woodlandtrust.org.uk/trees-woods-and-wildlife/habitats/microhabitats/)

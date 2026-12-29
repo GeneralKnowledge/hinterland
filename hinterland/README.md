@@ -39,8 +39,15 @@ is never on the map and nothing says where it is.
   off whole when nobody is near enough to see it.
 - `js/atlas.js` is what the map (`base/chart.js`) shows and which names stand over places from the air. Hidden places are left out on purpose.
   Everything else is shown for now; later it is meant to be found by going there.
-- `js/outskirts.js` is the country between the places: what lies about in every land (`LISTS`; the busier a road, the more lies beside it), what each
-  household keeps in its yard, and the houses and boats of those who live alone. `nobody.test` keeps it off ground where something else has its own things.
+- `js/outskirts.js` is the country between the places: what lies about in every land (`LISTS`; the busier a road, the more lies beside it), what stands
+  round each house (`js/yards.js`: who had it before and what they left, from `base/tenure.js`), and the houses and boats of those who live alone. `nobody.test` keeps it off ground where something else has its own things.
+- `js/wall.js` works out the walls of a city from its plan: they follow the edge of it, up and down with the ground, are moved outwards at every road until a
+  gatehouse fits square to it, and let the water through by a grating. It also keeps what became of each piece. A plan with `old: [{ line, gates, year }]` has older walls
+  standing inside, which nobody mends and people carry off. `linesOf(site)` are all of them, the oldest first; `keeps()` is the ground of the steps up, which `js/fabric.js`
+  leaves free. `js/rampart.js` draws them. Tried out with `node hinterland/tools/walls.mjs [world] [city]`, a minute each.
+- `js/outside.js` works out what settles before a city's gates and along its roads: huts, a market, alebenches, washing places, fires, wagon ground. It grows one comer after
+  another, so a smaller settlement is the beginning of a larger one; paths become streets and huts become houses. `js/outsideview.js` keeps the state of each and draws it
+  with `base/shanty.js`. Nobody lives there yet.
 - `js/caves/` is the valley's natural caves (`g.caves`): `plan.js` lays them out, `where.js` places them and cuts the ground at their mouths, `caves.js` builds them and
   says who could live there: `CAVES.md`.
 - `js/habitats.js` is where animals could live, and why there: `HABITATS.md`. Marshes themselves are ground, `fenOf` in `weald/js/shire.js`.
@@ -66,6 +73,9 @@ is never on the map and nothing says where it is.
 - `js/rovers.js` (`g.rovers`, on `base/rovers.js`) is the foxes and wild boar: which warrens have a fox (`earths`), where boar lie up (`sounders`), where they
   turn the ground over in the night after a given day (`feed(e, day)`, which follows from the day alone) and what is seen of it the next morning. A stolen hen goes through `g.yard.eaten()`.
 - `js/ibex.js` (`g.ibex`, on `base/ibex.js`): wild goats in the mountains, one herd at most to a square of 620 m. `herdsNear(x, z, r)` gives their ledges and meadows, the same in every world.
+- `js/marmots.js` (`g.marmots`, on `base/marmots.js`): marmots on the mountain meadows, at the burrows `g.habitats.near('colony')` gives. One killed is missing from its family as a rabbit is from its warren.
+- `js/sandgrouse.js` (`g.grouse`): a flock on the ground somewhere in the dry lands (`feeds(i, j, day)`), which flies to the nearest oasis at sunrise and drinks on its bare shore (`beach` in `js/oasis.js`).
+  Somebody lost in the sand sees them go over towards the water.
 - `js/herons.js` (`g.herons`, on `base/waders.js`): one heron to a stretch of shore; on the lake it stands where the shoals of `life/fish.js` are nearest to the bank.
 - `js/waterfowl.js` (`g.fowl`, on `base/fowl.js`): where ducks and swans are: `waters()` gives the bays of the lake and the meres, marsh pools, slow pools in brooks, millponds.
 - `js/vultures.js` (`g.vultures`): over the dry lands by day, and down one after another to what has died there; a dozen of them eat the meat off it (`meat`). `aged(id, rest, day)` says
@@ -87,7 +97,7 @@ is never on the map and nothing says where it is.
 - `js/customs/meals.js` is when and where a village eats while the year is warm: round a pot before the door, and at noon at the edge of the field, where somebody brings
   the basket. On the farms `js/homesteads/days.js` does it, with milking (`stock.js` says who gives milk and where the stool stands) and feeding the hens. Who is behind the
   door of a farmhouse or hut, and at what: `Days.inside` and `Loners`, seated by `base/athome.js`.
-- `js/commons.js` (`g.commons`) is what a place has for everybody: oven, dovecote, stocks, pound, hay, scarecrows, signposts where roads part, what
+- `js/commons.js` (`g.commons`) is what a place has for everybody: oven, dovecote, stocks, pen (`base/fold.js`), hay, scarecrows, signposts where roads part, what
   the cities' notice boards say, and the bells at dusk (`DUSK`). `near(kind, x, z, r)` says where any of it stands; `'hives'` is room kept for some.
   `js/streets.js` puts signs, fountains, latrines, dyed cloth, carts and boards in a city's streets. The things themselves are in `base/oldways.js`.
 - `js/main.js` puts the game together, and `js/game/` holds what the lands share: see "Who keeps what".
@@ -145,6 +155,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | What an inn has, owes and earns; the landlady, her guards; the beds of tonight | `base/inns.js` (`trade.inns`, saved in `trade.s.inns`) | asks `trade.inns.near(x, z, far)`, takes a bed with `inn.bed(kind, purse)` |
 | Its houses, who is where at what hour, what can be bought and done there | `js/wayside.js` (`g.wayside`), a `Places` with four houses | `stay(p, day)` gives a party of the trade its place in the yard |
 | What the inside of a home looks like | nobody saves it: `base/household.js` arranges it from who lives there and the house's number, `base/chambers.js` divides it into rooms, `base/within.js` builds them when somebody opens the door; the castle's rooms are `js/palace.js` | `js/indoors.js` says which houses there are and who lives in them, and asks the cities, `g.village`, the homesteads and the ledger; walking and taking ask `g.indoors`. How alike homes are: `tools/alike.mjs`, `tests/alike.test.mjs` |
+| What stands round a house, and who had it before | nobody saves it: `base/tenure.js` works it out from the house's age and who lives there now (`js/dweller.js`, the same answer the rooms get), `base/belongings.js` draws it | `js/yards.js` for a house, `hands` there to look at a thing; a past made elsewhere has the same form |
 | Carts that were robbed, and what becomes of them | `js/wrecks.js`, run by the days of `base/trade.js`; who comes for one while the traveller looks, `js/salvage.js`; the rules of time, `base/salvage.js` | `g.roads.wrecks.leave(x, z)`; a story that needs one says so with `wreck()` |
 | What must never be forgotten | `base/ledger.js` (`st.book`) | `note()` |
 

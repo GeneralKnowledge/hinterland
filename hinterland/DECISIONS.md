@@ -134,6 +134,7 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | Finding the way | Roads as a net for carts and soldiers, and they wind (Reuben, 28 December 2026: nothing like a spider web; only the kings' roads fairly straight). The rest go across country with bends of their own, round lakes and cities. Nobody finds a way round a house on their own |
 | Speed | A square of country: about 1.5 ms a day. All trade: under 3 ms a day. Six years pass in one and a half seconds |
 | What is far away | Is drawn, but cheaply (Reuben, 28 December 2026). People beyond 46 m, and in a battle whoever has no body, are pictures of the game's own people (`base/pictures.js`); the forest goes on for 6.5 km as stands of trees (`base/farwood.js`). Neither has its own rule for who or what is there: the same people do the same things, and the same rule plants the trees |
+| Triangles nobody sees | Are not worked out (Reuben, 29 December 2026: nothing may take up a huge amount of them for no apparent reason). A square of ground is left out for every plant whose own `grows` line gives nothing there (`asks` in `base/plants.js` reads it from the line, so a new plant needs nothing), corn only where a strip has corn, animals behind the walker only near enough for their shadow, far animals and stones in plainer shapes. Checked at seven places, four ways each: not one dot of the picture changed by leaving out plants. |
 | When something breaks | A square or a valley that can't be read is grown again from its seed; a whole game that can't be read is put aside; the page says so |
 
 ## The tidy after 0.1 (Reuben, 28 December 2026: "Yes, towns first, then people")
@@ -156,6 +157,9 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **Who found no roof simply vanished from a town.** Now they put up a hut at its edge, on one of the outer spots of its plan; a hut that has stood long enough in a place that can
   feed it becomes a house, so a town can outgrow what it was planned for. Whoever leaves a place goes to the next that has bread, or before the gates of its city. How many live there
   is in the city's book (`outside()` in `base/trade.js`), and whoever rules lets them be, takes them in or has the huts torn down, by what they are like and how things stand.
+- **What stood round a house was drawn from a list by chance, and every village had the same round pen** (Reuben, 29 December 2026: "History to inform everything"). Now a house has had
+  households before this one. Each made or took what it needed, used what lay there already even where it does the job badly, and left what was too heavy. The list, the round pound
+  and the wheel, boards and barrel that turned up again from nowhere are gone.
 - **The old prototypes are no longer checked** (Reuben, 29 December 2026: "completely silly"). `base/tools/check.mjs` plays Hinterland. They stay as they are; nothing is kept for them.
 - **Farmhands bound sheaves in one field that had been cut in another**, and a farm could have a field 250 m away by its lanes. Both are gone.
 

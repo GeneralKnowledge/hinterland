@@ -13,21 +13,12 @@ export const ERG = 0,
 export const AT = { erg: [8960, -1536], ashlar: [0, 3200], weald: [-2560, 2560] };
 export const LAKE = { x: 92, z: 2150, r: 175 },
   RING = { x: 920, z: 2180, flat: 36, wide: 95 }; // RING: where the storm circle stands, on ground made level for it
-// Where the two great cities stand (city.js), a day's walk apart, one in the sand and one in the forest: each a round hill in three terraces, with a way up them in eight places. rise(): how much higher than its foot, r from the middle, in direction a.
+// Where the two great cities stand (city.js), a day's walk apart, one in the sand and one in the forest. y: the height their own ground is counted from; cities.js finds it.
 export const CITIES = [
     { id: 'meridian', x: 1600, y: null, z: 3900, wide: 470 },
     { id: 'hartholm', x: -1800, y: null, z: 2700, wide: 445 },
   ],
   cityAt = (x, z, r = 0) => CITIES.find(c => Math.hypot(x - c.x, z - c.z) < 240 + r);
-export function rise(r, a) {
-  if (r > 176) return 0;
-  const e = Math.PI / 4,
-    l = Math.round(a / e),
-    v = Math.abs(a - l * e) * r,
-    way = v < (l % 2 ? 4 : 8);
-  if (r > 100) return way ? 6 * smooth(172, 139, r) : r < 140 ? 6 : 0;
-  return 6 + 8 * (way ? smooth(98, 69, r) : r < 70 ? 1 : 0);
-}
 const LAND = 12800,
   HALF = 330,
   STRAY = 250; // how wide a land is, half the width of a border, and how far a border strays from its line

@@ -1,6 +1,7 @@
 // A merchant's life: one cart, somebody to pull it, and what one remembers of prices. The cart is a real one on real roads (Trade.cart), so gangs
 // wait for it and armies stop it; what is bought and sold comes out of the towns' own stores and goes into them (goods.js). One knows only the prices
 // one has seen, or been told by other drivers on the road, and they were true on the day.
+import { cities } from '../cities.js';
 import { hash } from 'base/random.js';
 import { dress } from '../wares.js';
 import { D, wind } from '../asking.js';
@@ -349,9 +350,10 @@ export class Merchant {
     const city = this.trade.set.nodes.find(n => n.kind === 'city' && D(n, st) < 262);
     let { x, z } = st;
     if (city) {
-      const a = Math.round(Math.atan2(p.z - city.z, p.x - city.x) / (Math.PI / 2)) * (Math.PI / 2);
-      x = city.x + Math.cos(a) * 268;
-      z = city.z + Math.sin(a) * 268;
+      const far = ([u, v]) => Math.hypot(city.x + u - p.x, city.z + v - p.z),
+        [u, v] = cities[city.id].gates.map(g => g.at(24, 5)).reduce((a, b) => (far(b) < far(a) ? b : a));
+      x = city.x + u;
+      z = city.z + v;
     }
     const far = Math.hypot(x - p.x, z - p.z),
       gap = city ? 0 : 6;

@@ -13,7 +13,16 @@ const { hypot, atan2, max, min, floor, exp, cos, sin, PI } = Math,
     return e;
   },
   GREAT = ['met', 'union', 'walled', 'wall'],
-  LOUD = { union: 9, met: 9, wall: 6, walled: 6, cathedral: 6, siege: 5, sickness: 5, fire: 4, cut: 5, exchange: 5, founded: 9, seat: 4, reuse: 3, market: 3, planned: 3, bridge: 3 }; // prettier-ignore
+  LOUD = {
+    king: 4,
+    pact: 7,
+    martyr: 8,
+    revenge: 8,
+    mourning: 5,
+    law: 4,
+    talk: 4,
+    preacher: 3,
+ union: 9, met: 9, wall: 6, walled: 6, cathedral: 6, siege: 5, sickness: 5, fire: 4, cut: 5, exchange: 5, founded: 9, seat: 4, reuse: 3, market: 3, planned: 3, bridge: 3 }; // prettier-ignore
 
 export class Years {
   constructor(o) {

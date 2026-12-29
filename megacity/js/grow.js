@@ -40,6 +40,22 @@ const reach = (o, nx, nz) => o.reduce((m, p) => max(m, p[0] * nx + p[1] * nz), -
   },
   spot = k => [X0 + (k % W) * CELL, Z0 + floor(k / W) * CELL];
 
+// What is ordered from above, and what is talked into being: each happens once in a world, in this order, when there is somebody to do it.
+const LAWS = [
+    'has a gallows put up where everybody has to pass it',
+    'has a bell rung at dusk, after which nobody may be in the street',
+    'sends soldiers to collect what is owed, and has the doors taken off where nothing is',
+    'forbids more than six people to stand together, except in church',
+    'has every house counted, and everybody in it',
+  ],
+  TALKS = [
+    'The queen in OF asks the wives of three masters what their husbands are afraid of. It is talked over all winter, at the well and over the washing. In spring the masters vote for a night watch, and think it was their idea',
+    'Bread is carried out of the queen’s kitchen in OF to whoever is too old to come for it. The next time the ruler’s men ask a street for something, the street says yes',
+    'A master in OF wants a widow out of her house by winter. For a month nobody’s wife will buy from him. The widow stays, and after that it is written down: nobody is put out between the first frost and the last',
+    'The queen in OF stands godmother to a child from the huts outside the gate. After that it is awkward to forbid the others to sell inside, and nobody does',
+    'Two families in OF have been killing each other for eleven years. Their grandmothers are seen at one table in the queen’s garden. There is a wedding by autumn',
+    'The women who spin in OF agree on a price among themselves, and tell their husbands afterwards. The hall complains, and pays',
+  ];
 export class Growth {
   constructor(seed = 1) {
     this.seed = seed;
@@ -762,7 +778,11 @@ export class Growth {
     if (old.some(g => g.done > this.year - 42)) return;
     const mine = one ? this.towns.flatMap(t => t.list) : t.list,
       out = mine.filter(p => !old.some(g => within(g.line, ...p.mid)));
-    if (!old.length ? mine.length < 85 : out.length < 0.62 * (mine.length - out.length) || out.length < 130)
+    if (
+      !old.length
+        ? mine.length < 85
+        : out.length < (one ? 0.5 : 0.62) * (mine.length - out.length) || out.length < 130
+    )
       return;
     const want = t.fear + 0.35 * smooth(0.6, 1.6, out.length / max(60, mine.length - out.length));
     if (want < 0.42) return;
@@ -853,7 +873,7 @@ export class Growth {
     this.#bar(ring, 1);
     const n = old.length;
     this.tell('wall', L.gates[0] ? [L.gates[0].x, L.gates[0].z] : line[0], one
-      ? `One wall round both towns is begun: ${round(fresh)} metres of it are new. ${many} houses stood outside every wall there was`
+      ? `${this.rings.some(g => g !== ring && g.town === 2) ? 'A second' : 'One'} wall round both towns is begun: ${round(fresh)} metres of it are new. ${many} houses stood outside every wall there was`
       : n ? `${t.name} begins another wall, further out: ${many} houses stand outside the old one${gone ? `, and ${gone} that are in its way are pulled down` : ''}`
         : `${t.name} begins its first wall, round ${this.towns[t.i].homes} houses`, { town: t.i, ring: ring.id }); // prettier-ignore
   }
@@ -998,6 +1018,32 @@ export class Growth {
       m = this.place('market', a.i) ?? halls[a.i];
     this.tell('pact', [m.x, m.z], `The masters of ${b.name} come to ${a.name}, and both towns put their seals to it: whoever has paid toll at one gate pays none at the other`, { town: 2 }); // prettier-ignore
   }
+  // What force can do and what it cannot. A hard ruler makes laws, and the town becomes straighter and quieter, not better liked. Somebody beside the throne
+  // who is loved gets by asking what nobody could order: households talk for a winter, and in spring the masters vote for it and think it was their idea.
+  #powers(t) {
+    const { year } = this,
+      k = t.now;
+    if (!k || t.homes < 110 || (this.union !== null && t.i !== this.ruler)) return;
+    const h = i => hash(floor(k.k * 9973), i, 4411),
+      of = this.union !== null ? this.name : t.name,
+      n = year - k.from;
+    this.said ??= { law: 0, talk: 0 };
+    if (n === 2 && k.just < 0.3 && this.said.law < LAWS.length) {
+      t.order = min(1, t.order + 0.25);
+      t.trade = max(0.2, t.trade - 0.03);
+      this.tell('law', this.#seatOf(t), `${k.title} ${k.name} of ${of} ${LAWS[this.said.law++]}. It is quieter. ${round(t.homes * 0.03)} families go to live somewhere else`, { town: t.i }); // prettier-ignore
+    }
+    // the one who is loved: the same as #court will bury one day
+    if (n === 2 && h(1) < 0.45) t.loved = { since: year };
+    if (n < 2) t.loved = null;
+    if (!t.loved || year !== t.loved.since + 4) return;
+    const w = TALKS[this.said.talk];
+    if (!w) return;
+    this.said.talk++;
+    t.trade = min(0.95, t.trade + 0.04);
+    const m = this.place('market', t.i);
+    this.tell('talk', m ? [m.x, m.z] : t.first, w.replace('OF', of), { town: t.i });
+  }
   // Not only rulers die. An heir who was to come after them, or a queen beside them who had bread carried to the gates: then a whole town mourns, and if whoever
   // rules lets the bread stop, it does not stay at mourning.
   #court(t) {
@@ -1014,6 +1060,7 @@ export class Growth {
       poor = t.list.reduce((n, q) => n + (q.means < 0.22), 0),
       bakers = this.places.filter(p => p.died === null && p.trade === 'baker' && p.rank > 0 && p.town === t.i).length, // prettier-ignore
       riot = fed && k.just < 0.6 && poor > 60 && bakers > 0;
+    t.loved = null;
     this.tell('mourning', this.#seatOf(t), fed
       ? `Queen ${name} of ${of}, who had bread carried to the ${poor} poorest houses every winter, is dead. ${riot ? `The bread stops. That night the shutters of ${bakers > 1 ? `all ${bakers} bakers` : 'the baker'} are torn off and burnt in the street` : 'The bread goes on coming, and the town stays quiet'}` // prettier-ignore
       : `${she ? 'Princess' : 'Prince'} ${name} of ${of}, who was to rule one day, dies at ${9 + floor(h(6) * 14)}. Every shop is shut for three days`, { town: t.i, who: name, she, fed, riot }); // prettier-ignore
@@ -1036,7 +1083,7 @@ export class Growth {
     const share = p.heard / max(1, t.homes),
       of = this.union !== null ? this.name : t.name;
     // whoever is hated is afraid, and has people who take a wish for an order
-    if (year - p.since > 3 && h(4) < 0.5 * share * max(0, 0.75 - (t.now?.just ?? 0.5))) {
+    if (year - p.since > 3 && h(4) < (t.loved ? 0.12 : 0.5) * share * max(0, 0.75 - (t.now?.just ?? 0.5))) {
       const hall = this.place('guildhall', t.i),
         m = this.places.find(q => q.died === null && q.kind === 'market' && q.town === t.i && q.first) ?? this.place('market', t.i); // prettier-ignore
       if (!m) return;
@@ -1339,7 +1386,7 @@ export class Growth {
           const q = this.#claim('cathedral', [21, 48], [mid?.x ?? 0, mid?.z ?? 0], 330, (x, z) => 1.4 * this.worth(x, z), { most: 40, set: 9, o: { town: t.i } }); // prettier-ignore
           if (q) {
             t.coin -= 160;
-            this.tell('cathedral', [q.x, q.z], `One town wants one great church. ${q.gone} houses go for it`, { town: 2, place: q.id }); // prettier-ignore
+            this.tell('cathedral', [q.x, q.z], `One town wants one great church. ${q.gone ? `${q.gone} houses go for it` : 'Those who begin it will not see it finished'}`, { town: 2, place: q.id }); // prettier-ignore
           }
         }
       }
@@ -1573,6 +1620,7 @@ export class Growth {
       t.coin = min(t.coin, 1500);
       this.#rule(t);
       this.#preacher(t);
+      this.#powers(t);
       this.#court(t);
       this.#trouble(t);
       if (!one || t.i === this.ruler) this.#wall(t);

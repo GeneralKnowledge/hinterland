@@ -6,7 +6,7 @@ of them, and watch the growth as a film that is played live.
 | file | what it does |
 | --- | --- |
 | `js/land.js`, `edge.js` | the valley, and outlines (what a wall goes round) |
-| `js/grow.js` | everything that happens, a year at a time: homes, ways, shanty towns, walls, fires, armies, trades, places to meet, preachers, the union |
+| `js/grow.js` | everything that happens, a year at a time: homes, ways, shanty towns, walls, fires, armies, trades, places to meet, preachers, laws from above and what is talked into being by those who cannot order it, the union |
 | `js/trades.js` | six trades at four levels each, and the places where people meet |
 | `js/kings.js` | who ruled, what can truly be said of them, and the speech at their grave |
 | `tools/bake.mjs seed` | works out a world (20 s) and keeps it in `worlds/`; run it after every change to the files above |

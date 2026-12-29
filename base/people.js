@@ -117,9 +117,7 @@ export class People {
       : null;
     // Where people mind each other, they also mind it when one of them is shoved, beaten or left lying (stir.js).
     this.stir =
-      this.weave && this.brawls
-        ? new Stir(this, { shut: (x, z, y) => !!stage.inWall?.(x, y, z) })
-        : null;
+      this.weave && this.brawls ? new Stir(this, { shut: (x, z, y) => !!stage.inWall?.(x, y, z) }) : null;
     // stage.laid, given by a game that wants it: whoever dies stays where they fell until somebody fetches them (laid.js), however many they are. Without it
     // the last sixteen are left lying until the next day.
     this.laid = stage.laid && this.crowd.moves ? new Laid(this) : null;
@@ -572,6 +570,12 @@ export class People {
     for (const f of this.fray.values())
       if (f.dies) add(f.world, f.p, { x: f.x, z: f.z, yaw: f.yaw, armed: true, gear: GEAR.spear });
     this.#fight(list, dt, st, playing, night);
+    for (const l of this.lying)
+      if (l.ends) {
+        const { x, z, done } = l.ends.update(dt);
+        Object.assign(l, { x, z });
+        if (done) l.ends = null;
+      }
     if (this.laid) this.laid.show(list, seen);
     else this.lying = this.lying.filter(l => day - l.day < 1.2);
     for (const l of this.laid ? [] : this.lying) {
@@ -587,6 +591,7 @@ export class People {
           work: 0,
           sit: 0,
           down: !l.how.mixes,
+          plays: l.ends?.look.plays,
           dead: true,
         });
       if (l.how.mixes) l.how.mixes.limp = Math.min(1, l.how.mixes.limp + dt / 1.5);
@@ -674,15 +679,19 @@ export class People {
           });
     }
     for (const { id, x, z, r } of this.stage.others(this)) weave.put(id, x, z, { r });
-    for (const h of this.makeway?.carts ?? []) if (h.phase !== 'taken') weave.put(`${h.id} over`, h.x, h.z, { r: 1 });
+    for (const h of this.makeway?.carts ?? [])
+      if (h.phase !== 'taken') weave.put(`${h.id} over`, h.x, h.z, { r: 1 });
     // nobody walks through the ring round a fight (stir.js)
     for (const s of this.stir?.scenes ?? [])
-      if (s.kind === 'beating' && !s.over && this.clock - s.t > 1.5) weave.put(`ring ${s.id}`, s.x, s.z, { r: 1.7 });
+      if (s.kind === 'beating' && !s.over && this.clock - s.t > 1.5)
+        weave.put(`ring ${s.id}`, s.x, s.z, { r: 1.7 });
     // nobody treads on the dead
     for (const l of this.lying)
       if (!l.bones && Math.hypot(l.x - this.stage.eye.x, l.z - this.stage.eye.z) < CLOSE)
         for (const k of [-0.45, 0.45])
-          weave.put(`lies ${l.how.id} ${k}`, l.x + k * Math.sin(l.yaw), l.z + k * Math.cos(l.yaw), { r: 0.35 });
+          weave.put(`lies ${l.how.id} ${k}`, l.x + k * Math.sin(l.yaw), l.z + k * Math.cos(l.yaw), {
+            r: 0.35,
+          });
     weave.step();
     for (const o of at) {
       const [x, z, turn] = weave.of(o.id),
@@ -978,7 +987,10 @@ export class People {
         back = Math.abs(wrap(a - who.yaw)) < 1.9; // over backwards, or on their face
       this.lie(world, p, who.x, who.z, world.s.hour / 24, down ? who.yaw : back ? a : a + Math.PI);
       const l = this.lying.at(-1);
-      if (l?.how.p === p) l.how.fall = down ? this.fray.get(who.id)?.fell : back ? 'front' : 'behind';
+      if (l?.how.p === p) {
+        l.how.fall = down ? this.fray.get(who.id)?.fell : back ? 'front' : 'behind';
+        if (!down && !arrow) this.brawls?.ends(l, Object.assign(hit, { weight, blunt, off }), who.tall);
+      }
       this.onDeath?.(who, led);
     } else {
       this.brawls.feel(who, hit, { weight, n, arrow });

@@ -4,6 +4,8 @@ import { GEAR, WEAR, Throng } from './crowd.js';
 import * as THREE from './vendor/three.module.min.js';
 import { ward, PART } from './moves.js';
 import { outfit, KIT } from './clothes.js';
+import { armed } from './brawl.js';
+import { Down, wayDown } from './ends.js';
 import { suit } from './suit.js';
 import { shape, LONG } from './arms.js';
 import { add, cross, dot, unit } from './grips.js';
@@ -95,6 +97,18 @@ export class Battlefield {
       people.brawls.meet(a, b, hit, { ...how, hurt: 0.17 * how.weight });
       return true;
     };
+    battle.onDown = (m, hit, by) => {
+      if (!m.body || m.held) return;
+      const way = wayDown({ hit, front: m.falls === 'front', yaw: m.yaw, thrust: !!hit?.arrow || !!armed(by?.gear ?? GEAR.none).pierces || by?.gear === GEAR.spear, weight: hit?.weight ?? 1, off: hit?.off, luck: (m.hand * 977) % 1 }); // prettier-ignore
+      if (!way) return;
+      m.lies = way.lies;
+      m.ends = new Down(way, {
+        x: m.x,
+        z: m.z,
+        yaw: m.yaw,
+        tall: people.list.find(o => o.id === m.id)?.tall,
+      });
+    };
     battle.onTrod = (m, n, part) => people.wounds.add(m.p, { head: 'head', chest: 'back', belly: 'belly', leg: Math.random() < 0.5 ? 'legL' : 'legR' }[part], n * 1.2); // prettier-ignore
     battle.onFalls = (m, x, z) => {
       const o = people.list.find(o => o.id === m.id);
@@ -146,6 +160,7 @@ export class Battlefield {
   }
   update(dt) {
     this.battle.update(dt);
+    for (const m of this.battle.men) if (m.ends) this.#falls(m, dt);
   }
   // lies: whoever died here stays lying in the world they are of, for those who come to see to them
   stop(lies = false) {
@@ -251,6 +266,18 @@ export class Battlefield {
       mesh.quaternion.set(...a.slice(3 + i * 4, 7 + i * 4)).normalize();
     }
   }
+  // They go down in a way of their own, and lie where that ends.
+  #falls(m, dt) {
+    const E = m.ends.update(dt);
+    m.x = E.x;
+    m.z = E.z;
+    if (!E.done && m.body && !m.led) return;
+    m.ends = null;
+    m.yaw = E.rests(this.battle.head(m) < 0);
+    m.lay = m.mode === 'hurt';
+    m.t = Math.max(m.t, FALLS);
+    m.went = this.battle.t - STILL - 1;
+  }
   // How far the life has gone out of somebody who has just died: all of it in a second and a half.
   #limp(m) {
     m.went ??= this.battle.t;
@@ -294,6 +321,7 @@ export class Battlefield {
       bare = true,
       flips = m.flips ?? 0,
       cut = m.sore?.cut ? m.sore.side : 0;
+    if (m.ends) return { ...m.ends.look, bare, cut };
     if (m.mode === 'dead') {
       m.went ??= battle.t;
       // whoever had lain there for a while stays as they were, only that it goes out of them

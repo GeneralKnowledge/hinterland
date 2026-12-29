@@ -272,6 +272,8 @@ const UP = ':is(*,#_#_)', // outweighs what PAGE says
 .vellum.play.held:not(.pad) .offer[data-key]:is(#act-take,#act-make,#act-creep):not([hidden]){display:block;opacity:1}
 .vellum.held:not(.pad) .offer[data-key]::before{content:attr(data-key);display:inline-block;min-width:28px;margin-right:12px;border-radius:5px 7px 4px 6px;line-height:28px;font-size:18px;text-align:center;color:#24170e;background:#f6ead0}
 
+/* Over the thumb that walks, since that is what it changes. */
+.vellum.thumbs:not(.pad) #act-creep{left:calc(max(24px,env(safe-area-inset-left,0px)));right:auto;bottom:calc(max(24px,env(safe-area-inset-bottom,0px)) + 146px)!important}
 @media(orientation:portrait){.vellum.thumbs #hint{top:calc(max(14px,env(safe-area-inset-top)) + 66px);bottom:auto}}
 
 /* The map. */

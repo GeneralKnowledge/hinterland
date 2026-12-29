@@ -9,7 +9,7 @@ const { fight, BENCH } = await import('hinterland/film/cup_fight.js'),
   { Mason } = await import('base/blocks.js'),
   { bench, put } = await import('base/furniture.js'),
   { sample } = await import('hinterland/js/map.js'),
-  { shots, PLACE } = await import('hinterland/film/cup.js'),
+  { shots, PLACE, FLOOR } = await import('hinterland/film/cup.js'),
   F = fight(),
   { T, men } = F,
   { he } = men,
@@ -144,4 +144,12 @@ test('the film shows the fight in its order, every number a number', () => {
     was = s.when(s.seconds);
     assert.equal(wrong([s.cam, s.tall?.cam ?? 0]), null, s.name);
   }
+});
+
+test('no hillside comes up through the floor of the inn', () => {
+  const y = sample(PLACE.x, PLACE.z);
+  let most = -9;
+  for (let x = -8.1; x <= 5.8; x += 0.3)
+    for (let z = 0.6; z <= 9.5; z += 0.3) most = Math.max(most, sample(PLACE.x + x, PLACE.z + z) - y);
+  assert.ok(most < FLOOR + 0.03, `the ground stands ${(most - FLOOR).toFixed(2)} m above the floor`);
 });

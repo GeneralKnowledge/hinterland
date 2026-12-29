@@ -1,0 +1,5 @@
+{
+  "title": "From Fire to War",
+  "uses": ["hinterland", "megacity", "weir", "desert", "ashlar", "valley", "weald", "record", "lives", "history", "legends"],
+  "checks": ["node --test saga/tests/*.test.mjs"]
+}

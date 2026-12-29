@@ -162,6 +162,7 @@ export function* paint(past) {
     tHedge: { value: tex(hedge, FW, FH, THREE.RedFormat, THREE.LinearFilter) },
     tTown: { value: tex(town, FW, FH, THREE.RedFormat, THREE.NearestFilter) },
     uYearNow: { value: 0 },
+    uMire: { value: new THREE.Vector4(0, 0, 1, 0) }, // where a field has been trodden to mud: x, z, how far, how much of it, 0 for nowhere
   };
 }
 const change = (s, ...p) => {
@@ -173,7 +174,7 @@ const change = (s, ...p) => {
 };
 // Stones as in Hinterland's streets (hinterland/js/shade.js); fields before there were streets.
 const PAVED = /* glsl */ `
-uniform sampler2D tPave,tSince,tField,tHedge,tTown;uniform float uYearNow;
+uniform sampler2D tPave,tSince,tField,tHedge,tTown;uniform float uYearNow;uniform vec4 uMire;
 float pave(vec2 rel,float d,inout vec3 alb,inout vec2 bump,inout float cover){
   vec2 q=rel+uCam.xz,at=q/vec2(${(2 * EAST).toFixed(1)},${(2 * SOUTH).toFixed(1)})+.5;if(any(lessThan(at,vec2(.001)))||any(greaterThan(at,vec2(.999))))return 0.;
   vec2 w=uCamMod+rel;vec4 b=texture2D(tN,w/4.),f=texture2D(tN,w*.75),g=texture2D(tN,w/32.);float near=1.-smoothstep(22.,80.,d);
@@ -184,6 +185,7 @@ float pave(vec2 rel,float d,inout vec3 alb,inout vec2 bump,inout float cover){
     float across=dot(q,vec2(-sin(a),cos(a))),h=F.g,row=1.-smoothstep(40.,170.,d),ridge=.5+.5*sin(across*(h<.3?5.2:3.1)+b.x*1.4),strip=floor(across/9.+h*7.);h=fract(h+.37*hash12(vec2(strip,floor(F.g*255.))));
     vec3 e=vec3(.098,.070,.044)*(.75+.5*f.x),crop=h<.34?vec3(.300,.225,.080):h<.60?vec3(.085,.130,.034):h<.80?vec3(.180,.170,.058):e*1.15;crop*=.78+.44*b.x;
     vec3 c=mix(crop,mix(e,crop,smoothstep(.2,.65,ridge+(f.x-.5)*.5)),row*.8);alb=mix(alb,c,in1*mix(.9,.6,smoothstep(150.,900.,d)));cover*=1.-in1*.85;bump=mix(bump,bump+vec2(-sin(a),cos(a))*cos(across*3.1+b.x*1.4)*.35*row,in1);}
+  if(uMire.w>0.){float k=uMire.w*smoothstep(1.2,.45,length((q-uMire.xy)*vec2(1.,.8))/uMire.z+(g.x-.5)*1.1+(b.y-.5)*.6);alb=mix(alb,vec3(.060,.045,.030)*(.55+.9*f.x)*(.75+.5*b.x),k*.94);cover*=1.-k*.96;bump+=((f.zw-.5)*1.2+(b.zw-.5)*.9)*k;}
   if(m.x+m.y<.02)return 0.;
   vec3 earth=vec3(.112,.088,.056)*(.6+.8*f.x)*(.8+.4*b.x);alb=mix(alb,earth,bare*.88);cover*=1.-bare*.92;
   float edge0=(m.x-.5)*8.+(b.z-.5)*.7+(f.w-.5)*.3;if(edge0<-.2)return 0.;

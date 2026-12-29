@@ -69,10 +69,20 @@ const SHOTS = [
     say: [[2.5, 8, 'Five million years later, at the mouth of one of those rivers, somebody comes ashore']],
   },
 ];
+// Later, when people live on it: all of the island at dusk, with the lights of whoever has settled there by then (spread.js).
+const DUSK = {
+  name: 'spread',
+  seconds: 11,
+  keys: [
+    [0, 2, 1500, 5200, 15500, 300, 0, 1500, 38, 0.16, 5.15, 1.15, 0, 0.2],
+    [5.5, 2, -5200, 9800, 18500, 200, 0, 700, 39, 0.04, 5.2, 2.1, 0, 0.18],
+    [11, 2, -9500, 9400, 15800, 200, 0, 300, 39, -0.02, 5.25, 3.2, 0, 0.15],
+  ],
+};
 export class Ages {
   constructor(birth) {
     this.birth = birth;
-    this.shots = SHOTS.map(s => ({
+    this.shots = [...SHOTS, DUSK].map(s => ({
       ...s,
       at: s.keys[0].slice(1).map((_, i) =>
         curve(

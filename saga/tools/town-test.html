@@ -7,4 +7,13 @@ const lens=new Lens(t.stage); lens.on(true);
 window.snap=(year,p,at,fov,T,near)=>{const t0=performance.now();t.show(year);t.look(p,at,fov);t.stage.settle(0);if(near){t.settle();while(t.tend(1e9));}else{t.places.all_({x:at[0],z:at[2],air:true})}
 t.stage.sky.update(T,true);t.light(T,60);t.look(p,at,fov);lens.cut();const d=Math.hypot(p[0]-at[0],p[1]-at[1],p[2]-at[2]);lens.set({focus:d,stop:near?4:16,fov,grade:'film'});lens.open();t.stage.draw(0,{full:true});t.stage.fresh=true;t.stage.draw(0,{full:true});lens.develop();return [document.getElementById('c').toDataURL('image/jpeg',.9).split(',')[1],performance.now()-t0]};
 window.ready=true;
+if(location.search==='?war'){const {War}=await import('../js/war.js');let t0=performance.now();const w=window.war=new War(t);for(const _ of w.start());console.log('set up',performance.now()-t0|0,'ms; over',w.end.over,'after',w.end.t|0,JSON.stringify(w.end.tally()),'lie',w.lie.length,'stuck',w.stuck.length,'parts',w.parts.length);
+t.show(194);t.look([90,20,226],[110,5,226],40);t.stage.settle(0);t.settle();while(t.tend(1e9));
+let mode='',now=0;
+window.battle=(kind,sec,e,a,fov,T,dull=0)=>{const t0=performance.now();if(kind!==mode){if(kind==='after')w.falls();else{w.opens();if(kind==='fight')w.charge()}mode=kind;now=0}
+t.stage.sky.update(T,true);t.light(T,60,dull);
+const place=()=>{const h=w.hero,y=w.up(h.x,h.z),yaw=window.fix??h.yaw,P=([r,u,f])=>[h.x+Math.cos(yaw)*r-Math.sin(yaw)*f,y+u,h.z-Math.sin(yaw)*r-Math.cos(yaw)*f];const q=P(e),k=P(a);t.look(q,k,fov);return Math.hypot(q[0]-k[0],q[1]-k[1],q[2]-k[2])};
+let n=0;while(now<sec){place();w.update(1/30);now+=1/30;n++}const t1=performance.now();
+const d=place();w.update(1/60);t.stage.settle(0);lens.cut();lens.set({focus:d,stop:5,fov,grade:'cold'});lens.open();t.stage.draw(0,{full:true});t.stage.fresh=true;t.stage.draw(0,{full:true});lens.develop();
+if(n)console.log(kind,sec,'a step',(t1-t0)/n|0,'ms',JSON.stringify((w.after?w.end:w.battle).tally().map(o=>[o.stand,o.hurt,o.dead])));return [document.getElementById('c').toDataURL('image/jpeg',.9).split(',')[1],performance.now()-t0]};window.warready=true;}
 </script></body>

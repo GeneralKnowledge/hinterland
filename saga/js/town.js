@@ -150,7 +150,13 @@ export class Town {
     this.places.lift(lift);
   }
   // T: the time of day, 0 sunrise, 0.25 noon, 0.5 sunset
-  light(T, dt) {
+  // dull: how thick the clouds are, 0 to 1
+  light(T, dt, dull = 0) {
+    const { U } = this.stage;
+    this.stage.overcast = dull;
+    U.uCloud.value = dull ? 0.35 + 0.65 * dull : 0;
+    U.uStormy.value = 0.75 * smooth(0.3, 0.9, dull);
+    U.uMist.value.set(0.0035 * smooth(0, 0.1, dull), 2, 16, 0.3);
     this.stage.light(T, dt);
   }
 }

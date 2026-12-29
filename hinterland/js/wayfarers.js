@@ -309,6 +309,7 @@ export class Wayfarers extends Part {
           yaw: w.yaw,
           gear: cart && i === 0 ? GEAR.none : this.#dress(m, p).gear,
           hauls: i === 0 && !donkey ? rig : null, // the hands are on its shafts, where no donkey is between them
+          rig: i === 0 ? rig : null,
         });
       });
       if (cart)
@@ -636,7 +637,7 @@ export class Wayfarers extends Part {
     this.homes.update(
       dt,
       day,
-      people.carts.concat(this.carts ?? [], this.g.haulage?.carts ?? []),
+      people.carts.concat(this.carts ?? [], this.g.haulage?.carts ?? [], this.g.arena?.throng?.carts ?? []),
       (this.fires ?? []).concat(
         this.works.fires(st.x, st.z, 200).map(o => ({ x: o.x, y: o.y ?? this.up(o.x, o.z), z: o.z })),
       ),

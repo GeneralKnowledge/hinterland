@@ -122,10 +122,7 @@ const swan = busk => ({
     egg([0, 0.35, -0.17], [0.13, 0.13, 0.16]),
     ...both(s =>
       busk
-        ? [
-            egg([s * 0.15, 0.47, 0.04], [0.045, 0.13, 0.25]),
-            egg([s * 0.125, 0.56, 0.13], [0.035, 0.12, 0.2]),
-          ]
+        ? [egg([s * 0.15, 0.47, 0.04], [0.045, 0.13, 0.25]), egg([s * 0.125, 0.56, 0.13], [0.035, 0.12, 0.2])]
         : [egg([s * 0.11, 0.4, 0.09], [0.05, 0.09, 0.27])],
     ),
     cap([0, 0.38, 0.27], [0, 0.44, 0.42], 0.075, 0.02),
@@ -1199,7 +1196,12 @@ export const KINDS = {
     down: 0.85,
     legs: [0.036, 0.1, 0.11],
     thick: 0.11,
-    heads: [[cap([0, 0.01, 0.03], [0, 0, -0.045], 0.062, 0.05), cap([0, -0.01, -0.06], [0, -0.032, -0.135], 0.035, 0.02)]],
+    heads: [
+      [
+        cap([0, 0.01, 0.03], [0, 0, -0.045], 0.062, 0.05),
+        cap([0, -0.01, -0.06], [0, -0.032, -0.135], 0.035, 0.02),
+      ],
+    ],
     beads: [
       on => [
         ...eyes(on, 0.016, -0.075, 0.0065),
@@ -1320,7 +1322,8 @@ export const KINDS = {
     fine: 0.01,
     melt: 0.01,
     far: 45,
-    mark: (p, n, part) => (part === 'leg' ? 2 : part === 'head' ? (p[2] < -0.03 ? 2 : +(p[1] < 0.026)) : +(p[1] < 0.066)),
+    mark: (p, n, part) =>
+      part === 'leg' ? 2 : part === 'head' ? (p[2] < -0.03 ? 2 : +(p[1] < 0.026)) : +(p[1] < 0.066),
   },
   swan: swan(false),
   busk: swan(true), // with its wings raised over its back, against somebody
@@ -1574,6 +1577,58 @@ export const KINDS = {
   },
 };
 // An ox is a cow without the udder, heavier in front.
+// Wild goats of the mountains. He has a beard and long horns with a knob for every few months; hers are short. Both are dark below the knee.
+const wildGoat = (scale, horn, beard) => ({
+  ...KINDS.goat,
+  far: 420,
+  cell: 0.056 * scale,
+  trunk: [
+    egg([0, 0.62, -0.22], [0.15, 0.2, 0.2]),
+    egg([0, 0.59, 0.04], [0.17, 0.18, 0.32]),
+    egg([0, 0.62, 0.27], [0.15, 0.17, 0.17]),
+    cap([0, 0.68, 0.41], [0, 0.66, 0.5], 0.03, 0.014),
+    ...(beard ? [egg([0, 0.7, -0.3], [0.115, 0.15, 0.13])] : []),
+  ],
+  beads: [
+    on => [
+      ...eyes(on, 0.275, -0.185, 0.0135),
+      ...nostrils(on, 0.014, 0.19, 0.006),
+      ...ears([0.045, 0.28, -0.125], [0.135, 0.29, -0.09], 0.026, [0.2, -0.1, -1]),
+      ...(beard
+        ? [line(4, [0, 0.16, -0.28, 0.018], [0, 0.11, -0.29, 0.014], [0, 0.075, -0.285, 0.001])]
+        : []),
+      ...both(s => [line(2, ...horn(s))]),
+    ],
+  ],
+  mark: (p, n, part) =>
+    part === 'leg'
+      ? p[1] < -0.14
+        ? 3
+        : 0
+      : part === 'head'
+        ? p[1] < 0.2 && n[1] < -0.3
+          ? 4
+          : 0
+        : p[1] < 0.5 && Math.abs(p[2]) < 0.3
+          ? 1
+          : 0,
+});
+// Up from the brow and back over the neck in one curve, thick and thin by turns where the knobs are.
+KINDS.ibex = wildGoat(1, s =>
+  Array.from({ length: 25 }, (_, i) => {
+    const u = i / 24,
+      a = 0.2 + 2.25 * u,
+      r = 0.29;
+    return [
+      s * (0.03 + 0.13 * u),
+      0.3 + r * Math.sin(a) * 1.02 - 0.05,
+      -0.13 + r * (Math.cos(0.2) - Math.cos(a)),
+      (0.031 - 0.021 * u) * (i % 2 && u < 0.85 ? 1.22 : 0.92) * (i === 24 ? 0.2 : 1),
+    ];
+  }),
+  true,
+); // prettier-ignore
+KINDS.nanny = wildGoat(0.95, s => [[s * 0.026, 0.3, -0.15, 0.018], [s * 0.034, 0.37, -0.135, 0.016], [s * 0.045, 0.43, -0.09, 0.012], [s * 0.056, 0.455, -0.03, 0.002]], false); // prettier-ignore
 KINDS.ox = {
   ...KINDS.cow,
   trunk: [...KINDS.cow.trunk.filter((_, i) => i !== 4), egg([0, 1.2, -0.46], [0.2, 0.24, 0.32])],

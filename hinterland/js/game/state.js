@@ -31,7 +31,7 @@ export const fresh = () => ({
   cityDead: {},
   kit: {}, // what has been made with a knife, to set or to keep: js/traps.js
   bag: { food: 0, wood: 0, coin: 0, goods: {} }, // goods: { tea: 2, ... }, by the names in base/garden.js and base/needs.js
-  herds: {}, // the day of each gazelle killed, by oasis: js/watering.js
+  herds: {}, // the day of each gazelle or wild goat killed, by oasis or herd: js/watering.js, js/ibex.js
   book: {}, // what base/ledger.js keeps
   life: null, // whose life it is, and how it stands: js/life.js
   task: null,

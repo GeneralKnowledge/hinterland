@@ -184,6 +184,7 @@ export class Loners {
   }
   // Who lives there: one, and by the water often two. Somebody else moves in some time after one was killed.
   who(e, i, day) {
+    if (e.o.kind === 'crag') return null; // stands empty for now
     if (e.o.kind === 'heal') return i ? null : this.g.healing.body(); // one of the village, who has a life there: healer.js
     if (e.o.kind === 'mill' && OWN.includes(e.o.of)) return null; // their miller is one of theirs: village.js
     // in the hut of whoever is playing there is only the other one
@@ -377,7 +378,7 @@ export class Loners {
         at = p && this.inside(e, i, day);
       return at ? [{ id: p.id, p, ...at }] : [];
     });
-    for (const { id, ...at } of this.home.update(now, dt, l)) add(this.world, l.find(o => o.id === id).p, { ...at, gear: GEAR.none, doing: 'home' }); // prettier-ignore
+    for (const { id, ...at } of this.home.update(now, dt, l)) add(this.world, l.find(o => o.id === id).p, { ...at, exact: true, gear: GEAR.none, doing: 'home' }); // prettier-ignore
   }
   // Where a list of places puts somebody at that time of day.
   #along(e, l, part) {
@@ -405,7 +406,7 @@ export class Loners {
     const [a, b] = e.from(x, z),
       q = e.end ?? e.stack,
       W = q.half + 0.7,
-      H = q.deep + 0.7;
+      H = (b > 0 ? (q.back ?? q.deep) : q.deep) + 0.7;
     if (Math.abs(a) < W && Math.abs(b) < H && !(b < 0 && Math.abs(a - q.door[0]) < 0.9))
       [x, z] =
         H - Math.abs(b) < W - Math.abs(a) ? e.to(a, Math.sign(b || 1) * H) : e.to(Math.sign(a || 1) * W, b); // round the house, not through it

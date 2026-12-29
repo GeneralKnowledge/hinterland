@@ -76,3 +76,17 @@ test('far down the street they run from it, to a door that lies away from it, an
   assert.ok(further > 0, 'away from it');
   assert.ok(p.quiet, 'and it was over some time');
 });
+test('whoever goes away for good can begin anew on a farm', async () => {
+  const { sites } = await import('hinterland/js/steading.js'),
+    { Farms } = await import('hinterland/js/homesteads/life.js'),
+    { trade, T } = world(),
+    f = new Farms(sites, () => trade);
+  f.begin(4, 60);
+  trade.residents.road.length = 0;
+  for (let i = 700; i < 712; i++) T.goes(T.mind(i), 'work');
+  const names = trade.residents.road.map(m => m.folk[0].name);
+  assert.ok(trade.residents.road.every(m => [0, 1].includes(m.folk[0].sex)), 'as everybody writes it');
+  for (const o of sites) trade.s.nodes[o.id].folk += 2;
+  for (let d = 61; d < 75; d++) f.advance(d);
+  assert.ok(sites.flatMap(o => f.s.at[o.id].homes.flatMap(h => h.folk)).some(p => names.includes(p.name)));
+});

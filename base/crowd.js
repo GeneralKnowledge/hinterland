@@ -1045,6 +1045,11 @@ export class Crowd {
       // flips: how often they have rolled over, for which a pose does the turning
       if (p.flips !== k.flips && k.flips !== undefined) k.yaw += Math.PI;
       k.flips = p.flips;
+      // the same when somebody on the ground goes from one movement into another that begins the other way round
+      const { turn = 0, body } = p.plays ?? {};
+      if (body && body === k.body) k.yaw += turn - k.turn;
+      k.turn = turn;
+      k.body = body;
       k.yaw += wrap(p.yaw - k.yaw) * e(p.fray ? 14 : 5);
       const still = k.go < 0.25 ? 1 : 0;
       k.work += ((p.down ? 2 : p.work * still) - k.work) * e(p.down ? 9 : 5);
@@ -1074,7 +1079,7 @@ export class Crowd {
             k.busy = new AtWork(p.id);
             k.mover.hands = (M, a, dt) => {
               const { mover: m } = k;
-              k.has = holding(k.p, k.go * 1.35, m.busy > 0 ? '' : m.now, m.busy > 0 ? undefined : m.does);
+              k.has = holding(k.p, k.go * 1.35, m.busy > 0 || m.player?.full ? '' : m.now, m.busy > 0 ? undefined : m.does);
               const { eye } = this.stage,
                 sits = /^sitting/.test(m.now) ? 'seat' : m.now === 'sit-ground-idle' ? 'ground' : null;
               if (sits || k.seat) {
@@ -1083,7 +1088,7 @@ export class Crowd {
                   M,
                   a,
                   dt,
-                  m.busy > 0 ? null : sits,
+                  m.busy > 0 || m.player?.full ? null : sits,
                   q,
                   () => q?.floor ?? 0,
                 );

@@ -81,8 +81,8 @@ settle in the desert, along the rivers that come down from the mountains.
 
 `history/years.js` always let goods cross water. With `land.boats` (set in `js/people.js`, nowhere else) people also build landings where enough boats
 cross, a loaded boat costs a fifth of walking from there on, and settlers prefer the shore of a large lake that has people round it (`land.lake`). Without
-those two a world lives exactly as before. Measured on four lands of 60 km after 150 years, with boats against no boats at all: 5 to 37% more people on the
-whole land, 23 to 63% more round the large lakes (`Low and wet`, seeds 5, 1, 2; `Like today`, seed 5), and 41 to 68% of all trade over water, sea included.
+those two a world lives exactly as before. Measured on four lands of 60 km after 150 years, with boats against no boats at all: 3 to 37% more people on the
+whole land, 24 to 63% more round the large lakes (`Low and wet`, seeds 5, 1, 2; `Like today`, seed 5), and 44 to 68% of all trade over water, sea included.
 
 "150 more years" goes on with the same people for as long as one likes. Each stretch takes longer, since there are more people: seed 5, `Like today`, 60 km,
 in the cloud: 10 s for the first 150 years, 40 s for the next 100, with 13,000, then 39,000 people. The page throws the film of past years away.

@@ -10,8 +10,10 @@ export const EAST = 990, // how far from the middle anybody looks, to either sid
   WIDE = 17; // the river
 
 export class Land {
-  constructor(seed) {
+  // place, if it lies somewhere: { bank: where the river goes, every 30 m, round(x, z): how high the land about it is }
+  constructor(seed, place = null) {
     this.seed = seed;
+    this.place = place;
     const h = i => hash(seed, i, 4101),
       bend = 60 + 45 * h(1),
       long = 300 + 90 * h(2),
@@ -21,7 +23,7 @@ export class Land {
       dry: false,
       pts: Array.from({ length: 118 }, (_, i) => {
         const x = -1755 + i * 30;
-        return [x, bend * sin(x / long + turn) + 26 * noise(x / 160, 1, 4102 + (seed % 97))];
+        return [x, place ? place.bank[i] : bend * sin(x / long + turn) + 26 * noise(x / 160, 1, 4102 + (seed % 97))];
       }),
     };
     const at = x => this.bank(x);
@@ -64,6 +66,11 @@ export class Land {
     return beside(this.river.pts.slice(max(0, i - 7), i + 7), x, z)[0] - WIDE / 2;
   }
   hill(x, z) {
+    if (!this.place) return this.#own(x, z);
+    const far = smooth(0.72, 1.35, hypot(x / 1150, (z - this.bank(x)) / 560));
+    return far === 0 ? this.#own(x, z) : lerp(far < 1 ? this.#own(x, z) : 0, this.place.round(x, z) + 5 * noise(x / 90, z / 90, 4116) + 1.5 * noise(x / 31, z / 31, 4117), far); // prettier-ignore
+  }
+  #own(x, z) {
     let y = 6.5 * noise(x / 430, z / 430, 4103 + (this.seed % 89)) + 2 * noise(x / 130, z / 130, 4104);
     for (const h of this.heights) {
       const c = cos(h.turn),
@@ -79,7 +86,9 @@ export class Land {
     const w = this.wet(x, z),
       l = this.level(x);
     if (w > 150) return this.hill(x, z);
-    const dry = lerp(l + 1.5 + 0.012 * max(0, w), max(l + 1.8, this.hill(x, z)), smooth(8, 140, w));
+    // where a river runs out into the sea nothing holds its banks up
+    const H = this.hill(x, z),
+      dry = this.place && H < l + 1 && x > 700 ? H : lerp(l + 1.5 + 0.012 * max(0, w), max(l + 1.8, H), smooth(8, 140, w)); // prettier-ignore
     return w > 3 ? dry : lerp(l - 2.4, dry, smooth(-6, 3, w));
   }
   // How the land is parted. Nobody measured it: a piece is halved whenever there are two heirs, along the slope or down it, by the river towards the water,

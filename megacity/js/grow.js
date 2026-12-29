@@ -22,6 +22,7 @@ const { min, max, abs, hypot, floor, round, sqrt, exp, atan2, sin, cos } = Math,
   H = round((2 * SOUTH) / CELL) + 1;
 export const GRID = { W, H, X0, Z0, CELL },
   YEARS = 440, // how long it is watched
+  RIVALS = 700, // homes each has when two that never become one go to war
   HALF = { road: 2.3, street: 1.45, lane: 0.95, alley: 0.65 }, // no wider than those who go there need
   WIDER = { road: 3.2, street: 2.3, lane: 1.45 }, // once they can no longer pass each other
   FREE = 0; // metres before the wall in force that nobody may build on: they lean on it, on either side
@@ -59,10 +60,12 @@ const LAWS = [
     'The women who spin in OF agree on a price among themselves, and tell their husbands afterwards. The hall complains, and pays',
   ];
 export class Growth {
-  constructor(seed = 1) {
+  // land: another valley than the one of that seed. rivals: the two do not become one; once both are large and walled they go to war, and there it ends
+  constructor(seed = 1, { land = new Land(seed), rivals = false } = {}) {
     this.seed = seed;
+    this.rivals = rivals;
     this.r = rng(hash(seed, 1, 4120));
-    this.land = new Land(seed);
+    this.land = land;
     this.year = 0;
     this.next = 1;
     this.houses = []; // every house there ever was, in each of its forms
@@ -1313,7 +1316,19 @@ export class Growth {
     const s = this.place('seat', t.i);
     return s ? [s.x, s.z] : t.first;
   }
+  // Two towns on one river, each with a wall and more people than its fields feed. Whoever has more men goes to the other's gate.
+  #war() {
+    const [a, b] = this.towns,
+      walled = t => this.rings.some(g => g.left === null && g.done <= this.year && g.town === t.i);
+    if (this.fought || min(a.homes, b.homes) < RIVALS || !walled(a) || !walled(b)) return;
+    const by = a.homes > b.homes ? a : b,
+      on = by === a ? b : a,
+      g = this.rings.findLast(g => g.town === on.i && g.left === null && g.done <= this.year);
+    this.fought = { year: this.year, by: by.i, on: on.i, ring: g.id };
+    this.tell('war', on.first, `${by.name} and ${on.name} both live by one river, and there is no longer enough of it. ${by.name} marches`, { town: on.i }); // prettier-ignore
+  }
   #unite(i, how) {
+    if (this.rivals) return;
     const [a, b] = [this.towns[i], this.towns[1 - i]],
       big = a.homes >= b.homes ? a : b,
       small = big === a ? b : a;
@@ -1839,6 +1854,7 @@ export class Growth {
       if (g.left !== null && (year - g.left) % 12 === 6) this.#forsaken(g);
     }
     this.#meet();
+    if (this.rivals) this.#war();
     const out = towns.reduce((n, t) => n + t.list.filter(p => !this.rings.some(g => g.done <= year && within(g.line, ...p.mid))).length, 0); // prettier-ignore
     this.count.push([towns[0].list.length, towns[1].list.length, this.rings.some(g => g.done <= year) ? out : 0]); // prettier-ignore
   }
@@ -1866,7 +1882,7 @@ export class Growth {
     this.tell('met', mid, `One can go from ${this.towns[0].name} to ${this.towns[1].name} without ever leaving a street. Where one ends and the other begins, nobody can say: there are two rulers, two tolls and one row of houses`, { town: 2 }); // prettier-ignore
   }
   *run(to = YEARS) {
-    while (this.year < to) {
+    while (this.year < to && !this.fought) {
       this.step();
       yield this.year;
     }

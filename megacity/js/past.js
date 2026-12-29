@@ -44,6 +44,7 @@ export function pack(g) {
     places: g.places.map(({ ground, ...p }) => ({ ...p, x: round(p.x * 100) / 100, z: round(p.z * 100) / 100, out: p.out && flat(p.out), ground: flat(ground) })), // prettier-ignore
     rings: g.rings.map(r => ({ id: r.id, town: r.town, line: flat(r.line), gates: r.gates, born: r.born, done: r.done, left: end(r.left), over: r.over })), // prettier-ignore
     tale: g.tale,
+    fought: g.fought,
   };
 }
 // The stair up the front of a house that has another on top (up: at which end it arrives), as aloft() and stair() in hinterland/js/raise.js want it.
@@ -66,9 +67,9 @@ export function climb(h) {
   };
 }
 export class Past {
-  constructor(d) {
+  constructor(d, land = new Land(d.seed)) {
     Object.assign(this, d);
-    this.land = new Land(d.seed);
+    this.land = land;
     this.houses = d.houses.map(
       ([
         id,

@@ -97,7 +97,7 @@ const under = (b, x, k, y) => {
   else for (const e of [-1, 1]) stick(put(b, x, 0, 0), [0, -0.1, e * 0.2], [0, y, e * 0.1], 0.035, w);
 };
 const GREENS = [2, 2, 3, 14];
-function plants(b, k, W, D, y) {
+export function plants(b, k, W, D, y) {
   const h = luck(k),
     n = 5 + floor(5 * h(1)),
     sort = floor(h(2) * 3);

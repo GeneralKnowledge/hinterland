@@ -9,6 +9,49 @@ const { PI, cos, sin, hypot, abs, min, max } = Math;
 export const COVERS = { tavern: [-7.3, 7.3, -4.9, 4.9], stable: [-8.2, 8.2, -4.5, 4.5], rooms: [-7.9, 7.9, -4.9, 3.4], barn: [-6.9, 6.9, -4.4, 6.5] }; // prettier-ignore
 const APRONS = { tavern: [-4.6, 4.6, -9, -4.9], stable: [-1.6, 4, -10, -4.5], rooms: [-5, 6, -7.6, -4.9], barn: [-2.4, 4.4, -9, -4.4] }, // prettier-ignore
   DOORS = { tavern: [-1.6, -6.1], stable: [1.2, -5.6], rooms: [0.5, -5.5], barn: [1, -5.7] };
+// What was built on to a house once it had grown too small, so that none of them is a plain box: [{ kind, side: 'left', 'right' or 'back' of the house, at: where
+// along that wall the doorway is, lo, hi: from where to where it stands there, deep: how far out, top, low: the height of its roof at the wall and at the far end }].
+//   store: what is eaten and drunk; sun: a room with more window than wall, where she grows her herbs; stair: up to the floor above; shed: a roof on posts
+// k: which inn, floors: how many the taproom has. Two of them never have the same.
+export function annexes(k, floors = 1) {
+  const h = i => hash(Math.floor(k * 1e5) + i, i, 1996),
+    has = h(0) < 0.82,
+    sun = !has || h(1) < 0.75,
+    behind = has && h(2) < 0.3, // the store is at the back, on the side of the hearth
+    lo = behind ? -6.2 + 0.9 * h(3) : h(3) < 0.35 ? -5.3 + 0.3 * h(4) : -4.35 + 0.5 * h(4),
+    x = 0.5 + 0.9 * h(6),
+    end = i => ({
+      at: 0,
+      side: h(i) < 0.5 ? 'left' : 'right',
+      deep: 2 + 1.1 * h(i + 1),
+      top: 2.5,
+      low: 1.95,
+    });
+  return {
+    tavern: [
+      has && { kind: 'store', side: behind ? 'back' : 'right', at: behind ? -2.55 : -3.05, lo, hi: lo + 4.3 + 1.2 * h(5), deep: 2.7 + 1.4 * h(7), top: 2.85, low: 2.05 }, // prettier-ignore
+      sun && { kind: 'sun', side: 'back', at: 3, lo: x, hi: x + 4 + 1.5 * h(8), deep: 2.6 + 0.9 * h(9), top: 2.9, low: 2.25 }, // prettier-ignore
+      floors > 1 && { kind: 'stair', side: 'left', at: -3.55, lo: -4.15, hi: 1.75, deep: 1.5, top: 5.75, low: 5.2 }, // prettier-ignore
+    ].filter(Boolean),
+    stable: h(10) < 0.75 ? [{ kind: 'shed', ...end(11), lo: -3.9 + 3 * h(13), hi: 2.2 + 1.8 * h(14) }] : [],
+    rooms: h(15) < 0.7 ? [{ kind: 'shed', ...end(16), lo: -2.9 + 2 * h(18), hi: 1.6 + 1.4 * h(19) }] : [],
+    barn: [],
+  };
+}
+const HALF = { tavern: [7, 4.5], stable: [8, 4.2], rooms: [7.75, 3.1], barn: [6.75, 4.1] },
+  OUT = 0.4; // how far its roof stands out
+// All that a house covers, whatever was built on to it as well: [[x0, x1, z0, z1], ...]
+export const covers = h => [
+  COVERS[h.kind],
+  ...(h.annex ?? []).map(({ side, lo, hi, deep }) => {
+    const [W, D] = HALF[h.kind];
+    return side === 'back'
+      ? [lo - OUT, hi + OUT, D, D + deep + OUT]
+      : side === 'right'
+        ? [W, W + deep + OUT, lo - OUT, hi + OUT]
+        : [-W - deep - OUT, -W, lo - OUT, hi + OUT];
+  }),
+];
 export const BARNS = ['none', 'over', 'left', 'right', 'behind'], // where the barn is
   WAYS = ['back', 'road', 'side']; // where the taproom is: across the yard, right at the road with the yard behind it, or along one side
 
@@ -29,9 +72,12 @@ const into = (h, x, z) => {
 const corners = (h, [a, b, c, d], by = 0) =>
   [[a - by, c - by], [b + by, c - by], [b + by, d + by], [a - by, d + by]].map(q => out(h, ...q)); // prettier-ignore
 // How far a point is from what a house covers, 0 inside.
-export const from = (h, x, z, r = COVERS[h.kind]) => {
+export const from = (h, x, z, only) => {
   const [u, v] = into(h, x, z);
-  return hypot(max(r[0] - u, 0, u - r[1]), max(r[2] - v, 0, v - r[3]));
+  return (only ? [only] : covers(h)).reduce(
+    (d, r) => min(d, hypot(max(r[0] - u, 0, u - r[1]), max(r[2] - v, 0, v - r[3]))),
+    1e9,
+  );
 };
 // Whether two four-cornered floors keep clear of each other.
 const apart = (A, B) =>
@@ -59,10 +105,10 @@ const crosses = ([ax, az, bx, bz], [cx, cz, dx, dz]) => {
 };
 
 // how: { k: 0..1 which one it is, gate: [x, z] where one leaves the road, roads: [[ax, az, bx, bz], ...] thereabouts, rise(x, z): the height of the ground
-// above the yard's middle, wet(x, z): whether there is water, free(x, z): whether anybody else has the place, sand: a land without rain,
+// above the yard's middle, wet(x, z): whether there is water, free(x, z): whether anybody else has the place, sand: a land without rain, floors: of the taproom,
 // not: { way: [...], barn: [...] } how others have done it already, whom nobody wants to have copied }.
-// Gives { way, barn, houses: { tavern, stable, rooms, barn? }, spots, post, well, fences, litter, rails, table, brewing (without a barn), lane, spokes, R }, or null if there is no room.
-// A house: { kind, x, z, y, yaw, flip }.
+// Gives { way, barn, houses: { tavern, stable, rooms, barn? }, spots, post, well, coop, herbs, fences, litter, rails, table, brewing (without a barn), lane, spokes, R }, or null if there is no room.
+// A house: { kind, x, z, y, yaw, flip, annex }.
 export function lay({
   k,
   gate,
@@ -72,6 +118,7 @@ export function lay({
   free = () => true,
   sand = false,
   not = {},
+  floors = 1,
 }) {
   // prettier-ignore
   let n = 0;
@@ -86,13 +133,19 @@ export function lay({
     OPEN = 6.5; // so much of the middle stays a yard
   // What is wrong with a house there: nothing to be done about it (null), or how uneven its ground is.
   const fits = (h, open = OPEN) => {
-    const C = COVERS[h.kind],
-      A = corners(h, C, 0.9),
+    const parts = covers(h).map(c => corners(h, c, 0.9)),
+      A = parts[0],
       door = corners(h, APRONS[h.kind]);
     if (from(h, 0, 0) < open) return null;
-    for (const o of all)
-      if (!apart(A, corners(o, COVERS[o.kind], 0.9)) || !apart(door, corners(o, COVERS[o.kind], 0.3)) || !apart(A, corners(o, APRONS[o.kind]))) return null; // prettier-ignore
-    const pts = [...A, ...A.map((p, i) => [(p[0] + A[(i + 1) % 4][0]) / 2, (p[1] + A[(i + 1) % 4][1]) / 2]), [h.x, h.z]], // prettier-ignore
+    for (const o of all) {
+      const way = corners(o, APRONS[o.kind]);
+      if (parts.some(p => !apart(p, way))) return null;
+      for (const c of covers(o)) {
+        const C = corners(o, c, 0.9);
+        if (parts.some(p => !apart(p, C)) || !apart(door, corners(o, c, 0.3))) return null;
+      }
+    }
+    const pts = [...parts.slice(1).flat(), ...A, ...A.map((p, i) => [(p[0] + A[(i + 1) % 4][0]) / 2, (p[1] + A[(i + 1) % 4][1]) / 2]), [h.x, h.z]], // prettier-ignore
       y = pts.map(p => rise(...p));
     if (pts.some(p => off(...p) < 4 || wet(...p) || !free(...p)) || from(h, ...gate) < 7) return null;
     const uneven = max(...y) - min(...y);
@@ -111,7 +164,8 @@ export function lay({
     if (b) all.push(b);
     return b;
   };
-  const house = (kind, x, z, yaw) => ({ kind, x, z, y: 0, yaw, flip: r() < 0.5 ? -1 : 1 }),
+  const built = annexes(k, floors),
+    house = (kind, x, z, yaw) => ({ kind, x, z, y: 0, yaw, flip: r() < 0.5 ? -1 : 1, annex: built[kind] }),
     askew = by => by * (r() - 0.5),
     way = shuffled(WAYS, not.way).find(w => {
       const e = r() < 0.5 ? -1 : 1;
@@ -230,6 +284,11 @@ export function lay({
       p = spot(0.7, [h.x, h.z], 6, 13, beside(0.8));
     if (p) litter.push([...p, 6.283 * r(), Math.floor(8 * r())]);
   }
+  // hens, near the kitchen, and a bed of herbs where she can see it from her window
+  const sun = built.tavern.find(a => a.kind === 'sun'),
+    kitchen = out(T, sun ? (sun.lo + sun.hi) / 2 : 4, 4.5 + (sun?.deep ?? 0)),
+    coop = spot(1.5, kitchen, 2, 17, beside(1.6)),
+    herbs = spot(1.5, kitchen, 1.8, 13, beside(1.6));
   const round = [0, 1, 2, 3, 4].map(i => {
     const p = spot(0.5, [0, 0], 4 + 2 * i, 22);
     if (p) held.pop();
@@ -241,7 +300,7 @@ export function lay({
       let R = 13;
       for (const h of all) {
         if (h.y || over(h.x, h.z)) continue;
-        for (const p of corners(h, COVERS[h.kind], 1.6)) {
+        for (const p of covers(h).flatMap(c => corners(h, c, 1.6))) {
           const d = hypot(...p);
           if (abs(turnOf(Math.atan2(p[1], p[0]) - a)) < 0.45) R = max(R, d);
         }
@@ -259,7 +318,8 @@ export function lay({
         path(...p) > 3.5 &&
         !wet(...p) &&
         free(...p) &&
-        all.every(h => from(h, ...p) > 0.8)
+        all.every(h => from(h, ...p) > 0.8) &&
+        [coop, herbs].every(q => !q || hypot(q[0] - p[0], q[1] - p[1]) > 2.2)
       )
         l.push(p);
       else {
@@ -286,6 +346,8 @@ export function lay({
     grind,
     fire,
     brewing,
+    coop,
+    herbs,
     spots: { carts, round, gate },
     R: max(...all.map(h => hypot(h.x, h.z))) + 11,
   };
@@ -295,14 +357,14 @@ const turnOf = a => a - 2 * PI * Math.round(a / (2 * PI));
 // The shortest way from a to b that goes round the houses, not through them: [[x, z], ...] with both ends.
 export function route(houses, a, b) {
   const l = Array.isArray(houses) ? houses : Object.values(houses),
-    box = l.map(h => corners(h, COVERS[h.kind], 0.45)),
+    box = l.flatMap(h => covers(h).map(c => corners(h, c, 0.45))),
     open = (p, q) =>
       box.every(C => {
         for (let i = 0; i < 4; i++) if (crosses([...p, ...q], [...C[i], ...C[(i + 1) % 4]])) return false;
         return !crosses([...p, ...q], [...C[0], ...C[2]]) && !crosses([...p, ...q], [...C[1], ...C[3]]);
       });
   if (open(a, b)) return [a, b];
-  const at = [a, b, ...l.flatMap(h => corners(h, COVERS[h.kind], 1))],
+  const at = [a, b, ...l.flatMap(h => covers(h).flatMap(c => corners(h, c, 1)))],
     far = at.map((_, i) => (i ? 1e9 : 0)),
     by = [],
     done = new Set();

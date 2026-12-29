@@ -119,6 +119,8 @@ export class Crows {
         l.push({ id: (b.crow ??= {}), x: b.x, z: b.z, y: b.kind === 'cow' || b.kind === 'ox' || b.kind === 'bear' ? 0.6 : 0.42, n: 2, r: 0.3, eat: () => this.#eat(b) }); // prettier-ignore
     const o = g.fields.fresh;
     if (o) l.push({ id: o, x: o.x, z: o.z, y: 0, n: 3, r: Math.min(9, 2 + o.n * 0.4) });
+    const f = g.fallen?.fresh;
+    if (f) l.push({ id: f, x: f.x, z: f.z, y: 0.3, n: 2, r: 0.5 });
     return l;
   }
   // What they carry off is gone: a piece of meat for every ninety beakfuls, about a quarter of an hour, unless somebody stands by it.

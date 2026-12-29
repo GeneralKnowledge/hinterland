@@ -7,6 +7,7 @@
 //   end()                               somebody else's life begins
 // All but the first line may be left out. Nobody in particular is a life too: then st.life is null and everything is as it always was.
 import { Leaf } from 'base/leaf.js';
+import { ARMS } from 'base/arms.js';
 import { Fisher } from './life/fisher.js';
 import { King } from './life/king.js';
 import { Bandit } from './life/bandit.js';
@@ -14,6 +15,8 @@ import { Merchant } from './life/merchant.js';
 import { seek } from './life/seek.js';
 
 const KINDS = [Fisher, Merchant, Bandit, King];
+// What is drawn on the big button, by what is in the hand (base/arms.js).
+export const ICON = ARMS.map(a => ({ 'Long sword': 'sword' })[a.short] ?? a.short.toLowerCase());
 export class Life {
   constructor(g) {
     this.g = g;
@@ -47,8 +50,11 @@ export class Life {
     this.#page(
       'Who will you be?',
       [
-        ...KINDS.flatMap(K => [{ act: [K.title, () => this.begin(K, o)] }, { text: '', small: K.about }]),
-        { act: ['Nobody in particular', () => o.nobody()], quiet: true },
+        ...KINDS.flatMap(K => [
+          { act: [K.title, () => this.begin(K, o)], icon: K.id },
+          { text: '', small: K.about },
+        ]),
+        { act: ['Nobody in particular', () => o.nobody()], quiet: true, icon: 'nobody' },
         { text: '', small: 'A cloak, an axe, and every road there is.' },
       ],
       o.back,
@@ -98,7 +104,7 @@ export class Life {
   update(dt, how) {
     const { now, g } = this;
     now?.update?.(dt, how);
-    if (how.playing) g.shell.offer('strike', now?.word ?? 'Strike');
+    if (how.playing) g.shell.offer('strike', now?.word ?? 'Strike', now?.word ? 'hook' : ICON[g.st.sword]);
   }
   get aboard() {
     return this.now?.aboard ?? null;

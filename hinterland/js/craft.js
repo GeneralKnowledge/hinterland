@@ -183,6 +183,7 @@ export class Craft {
       ...this.g.smalls.dead,
       ...(this.g.edge.watering?.herd.dead ?? []),
       ...(this.g.rovers?.dead ?? []),
+      ...(this.g.ibex?.dead ?? []),
     ])
       if (b.meat && at(b) < 2.6)
         l.push({

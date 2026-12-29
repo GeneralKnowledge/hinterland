@@ -2,7 +2,7 @@
 // What a house is comes from itself; what it looks like also comes from what is round it. A side with no air before it gets no windows and no
 // wall of its own, a narrow passage gets small high ones, eaves stop where a neighbour begins, a shed's roof falls away from what it leans on.
 // Outlines are convex and may have any number of sides. Everything is drawn as single faces, not blocks, because there are hundreds of houses.
-import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, EARTH, OLD } from 'base/homes.js';
+import { STONE, DAUB, WOOD, THATCH, BURNT, STRAW, EARTH, OLD, windowOf } from 'base/homes.js';
 import { hash } from 'base/random.js';
 import { put } from 'base/goods.js';
 import { keepsakes, prop, skew } from 'base/handmade.js';
@@ -732,13 +732,11 @@ export function raise(b, f, h, near, high) {
         const nailedUp = q(800 + v + 7 * i + 31 * l) < 0.3 * worn;
         if (l === 1 && i === h.front && h.state !== 'empty' && !nailedUp) {
           const m = mix(p, e, u / L);
-          high?.(m[0], y, m[1]);
+          high?.(m[0], y, m[1], { w, t, sill: up, out: T + 0.035 });
         }
-        const lit = h.state === 'stands' && q(400 + v + 7 * i + 31 * l) < 0.75;
         beam(f, p, e, s, u - w / 2 - 0.09, u + w / 2 + 0.09, sill - 0.1, sill + t + 0.1, T + 0.02, q(40));
         patch(f, p, e, s, u - w / 2, u + w / 2, sill, sill + t, T + 0.035, {
-          mat: lit ? GLOW : BURNT,
-          seed: q(41 + v),
+          ...(h.state === 'stands' ? windowOf(h.look, h.means, q(400 + v + 7 * i + 31 * l)) : { mat: BURNT, seed: q(41 + v) }), // prettier-ignore
         });
         if (h.state === 'empty')
           patch(

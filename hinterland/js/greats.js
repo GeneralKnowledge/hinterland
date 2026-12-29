@@ -1,7 +1,7 @@
 // The great buildings of a city: the seat of whoever rules, the armoury, the granary, the brewhouse, and in the sand the temple. How much ground each
 // has and where it lies comes from the plan (cities.js); it is built to fit that, so no two cities have the same. Each in its own frame: the front towards
 // +z, y = 0 the ground before its door. (The tavern, the smithy and the stable are made in base/hall.js, the cathedral in minster.js.)
-import { STONE, DAUB, WOOD, THATCH, GLOW, OLD, IRON } from 'base/homes.js';
+import { STONE, DAUB, WOOD, THATCH, GLOW, OLD, IRON, windowOf } from 'base/homes.js';
 import { put, sack, barrel } from 'base/goods.js';
 import { hash } from 'base/random.js';
 
@@ -39,7 +39,10 @@ function hall(
 const lights = (b, x, y, z, n, step, w, h, turn = 0) => {
   for (let i = 0; i < n; i++) {
     const u = (i - (n - 1) / 2) * step;
-    b.block(turn ? x : x + u, y, turn ? z + u : z, turn ? 0.12 : w, h, turn ? w : 0.12, { mat: GLOW, ...no });
+    b.block(turn ? x : x + u, y, turn ? z + u : z, turn ? 0.12 : w, h, turn ? w : 0.12, {
+      ...windowOf(0.71, 1, (i + 0.5) / n),
+      ...no,
+    });
   }
 };
 const dome = (b, x, y, z, R, seed, mat = DAUB) => {
@@ -205,7 +208,7 @@ export const GREAT = {
     b.block(w * 0.28, H - 0.5, -1.2, 1.7, 4.2, 1.7, { mat: STONE, ...no, tx: 0.75, tz: 0.75 });
     const z = d / 2 - 1.6;
     b.block(-w * 0.12, 0, z + 0.04, 1.9, 2.3, 0.12, { mat: WOOD, course: 0.3, ...no });
-    b.block(w * 0.22, 1, z + 0.03, 1, 0.8, 0.1, { mat: GLOW, ...no });
+    b.block(w * 0.22, 1, z + 0.03, 1, 0.8, 0.1, { ...windowOf(0.3, 0.5), ...no });
     for (let i = 0; i < 4; i++) barrel(put(b, w * 0.18 + 0.64 * i, 0, z + 0.55 + 0.2 * (i % 2)));
   },
   // In the sand: a long low hall, a dome over its far end, and columns before the door.

@@ -44,6 +44,8 @@ const shot = (name, who, more) => ({
       const m = L.members.find(m => m.id === e[0]);
       if (m) L.where(m, o);
       else o.x = undefined;
+      const w = m && more.high && L.slops.window(L.street.s.people[m.id]);
+      if (w) Object.assign(o, w);
       const at = m ? o : place(L, ...(more.stand?.(L.street) ?? L.street.on(0, 40)));
       return {
         x: at.x,
@@ -93,10 +95,10 @@ export const shotsOf = city =>
     ],
     [
       'window',
-      when((w, p, S, L) => w[5]?.toss === 'window' && L.slops.window(p) && w[0] > 0.145 && w[0] < 0.4, {
-        stay: 0.4,
+      when((w, p, S, L) => w[5]?.toss === 'window' && w[0] > 0.16 && w[0] < 0.45 && L.slops.window(p), {
+        stay: -1.5,
       }),
-      { cam: move.push({ on: 'one', size: 5, by: 0.9, side: 30, rise: -22, fov: 50 }) },
+      { seconds: 6.5, high: true, cam: [{ at: [2.6, -1.6, -5.2], look: [0.1, 1.2, 0], fov: 42 }] },
     ],
     [
       'step',

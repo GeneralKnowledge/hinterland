@@ -71,7 +71,8 @@ const elder = (x, z, size) => {
         .map(e => ({ ...e, kind: e.kind + N }))
     : [];
 };
-export const forest = (stage, far) => new Grove(stage, { plant, also: old, far, spacing: 7.4, kinds: KINDS, beyond: true });
+export const forest = (stage, far) =>
+  new Grove(stage, { plant, also: old, far, spacing: 7.4, kinds: KINDS, beyond: true });
 export function growing(stage) {
   const { value: Y } = stage.U.uYear,
     warmth = () => (1 - Y.y) * (1 - 0.6 * Y.x);

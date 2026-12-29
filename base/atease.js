@@ -113,6 +113,7 @@ export const WAYS = {
   wolf: {
     graze: { stand: 3, sniff: 5, walk: 4, look: 4, listen: 3, sit: 2.5, scratch: 1.2, shake: 0.8, stretch: 0.8, yawn: 0.9, nuzzle: 1.5, play: 0.8 },
     rest: { doze: 7, sleep: 5, look: 1.5, lick: 1.4, listen: 1, yawn: 0.5 },
+    young: { play: 8, sniff: 2.5, look: 1.5, nuzzle: 2.5, roll: 1.2, sit: 1.5, scratch: 0.8, walk: 1.5, shake: 0.5 },
   },
 }; // prettier-ignore
 const LIES = new Set(['chew', 'doze', 'sleep', 'roll', 'dust']), // on the ground

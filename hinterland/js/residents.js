@@ -53,6 +53,30 @@ export function residents(g, trade) {
     },
     hurt,
   });
+  // Those before the gates of a city are nobody's business inside, so nothing is looked for among them; but whoever asks about one of them by name is told.
+  const gate = id => trade.gates[String(id).split(':')[1]];
+  R.add('gates', {
+    at: () => null,
+    of(id) {
+      const G = /^gate:/.test(id) && gate(id),
+        o = G && G.find(id);
+      return o
+        ? {
+            name: o.p.name,
+            node: G.id,
+            house: `gate:${o.h.id}`,
+            coin: o.h.coin,
+            bread: Math.max(0, 3 - o.h.thin),
+          }
+        : null;
+    },
+    pay(id, n) {
+      const { h } = gate(id).find(id);
+      h.coin = Math.max(0, h.coin + n);
+    },
+    goes: (id, why) => (why === 'dead' ? gate(id).dies(id) : gate(id).leaves(gate(id).find(id).h, why)),
+    hurt,
+  });
   for (const city of g.cities ?? []) {
     const S = () => city.street?.street ?? null, // there are none before somebody has come near for the first time
       person = id => {

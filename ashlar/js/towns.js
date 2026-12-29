@@ -15,6 +15,8 @@ import {
   cloth,
   layOut,
   wallOf,
+  isHut,
+  hut,
 } from 'base/homes.js';
 import { stair, jamb, quarried, takings } from 'base/worn.js';
 import { put as place } from 'base/goods.js';
@@ -84,7 +86,7 @@ export function town(p, world, sort) {
   h.trodden = [
     [h.x, h.z, h.x + 0.1, h.z, sort === 'old' ? 7 : 12.5, 0.8, 0, 1],
     ...h.plots
-      .filter(q => !p.homes || Math.hypot(q.x, q.z) < 22) // the others stand on lanes of their own
+      .filter(q => !q.out && (!p.homes || Math.hypot(q.x, q.z) < 22)) // the others stand on lanes of their own
       .slice(0, 9)
       .map(p =>
         path(p.x - Math.sin(p.yaw) * (p.d / 2 + 0.8), p.z - Math.cos(p.yaw) * (p.d / 2 + 0.8), 0.8, 0.7),
@@ -460,6 +462,7 @@ export class Towns extends Homes {
     h.plots.forEach((p, i) => {
       const o = { gone, cloth: c, first: h.plots[0], g, h };
       if (i < n) askew(p, o);
+      else if (isHut(h, i, q)) askew(hut(p), o);
       else if (i < n + q.burnt) askew(p, { ...o, burnt: true });
       else if (sort !== 'old' && i < n + q.burnt + 4) {
         // left long ago by whoever was here before, and used for its stones

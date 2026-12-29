@@ -107,3 +107,32 @@ test('a band whose last member fell in one fight does not go into the next', () 
     }
   }
 });
+test('whoever finds no house stays at the edge, and in years that edge becomes part of the place, or is torn down', () => {
+  const seen = {},
+    set = net(),
+    towns = set.nodes.filter(n => n.kind === 'town' && !n.lone),
+    cities = set.nodes.filter(n => n.kind === 'city');
+  for (const seed of [2, 6]) {
+    const ledger = new Ledger(),
+      note = ledger.note.bind(ledger),
+      t = new Trade(set, ledger, seed, null, FROM - 60);
+    ledger.note = (kind, ...a) => ((seen[kind] = (seen[kind] ?? 0) + 1), note(kind, ...a));
+    for (let d = FROM - 50; d < FROM + 5 * YEAR; d += 10) {
+      t.advance(d);
+      for (const n of towns) {
+        const N = t.s.nodes[n.id];
+        assert.ok(
+          N.huts >= 0 && N.more + N.huts <= n.out,
+          `${n.id}: ${N.huts} huts and ${N.more} of ${n.out} spots built`,
+        );
+        assert.ok(N.houses + N.burnt <= n.plots + N.more, `${n.id}: more houses than spots`);
+      }
+      for (const n of cities) {
+        const o = t.outside(n.id);
+        assert.ok(o.folk >= 0 && o.huts >= 0 && o.folk < 3000);
+      }
+    }
+  }
+  for (const k of ['hut built', 'grew', 'gathered outside', 'torn down', 'joined the city'])
+    assert.ok(seen[k], k);
+});

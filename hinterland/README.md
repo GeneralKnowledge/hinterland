@@ -175,6 +175,11 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 - And they weave through each other: `base/weave.js`, only in how they are drawn, up to 1.5 m beside their place by the hour. `stage.others` in `js/game/country.js` says who else is about
   (the traveller, donkeys, carts, the people of other parts). The packed street under "Try the fighting" is `js/throngs.js`; `tools/weave.mjs` measures how straight everybody walks and how often
   through somebody. Whoever must be on their exact spot while they move has `exact: true`.
+- Soldiers in a street: `js/column.js` says where each of a column is (closer together where it is narrow, fewer abreast where it is narrower), and whoever has one pushes it on `g.marches`,
+  a function that gives `[column.march(metres)]`; everybody in every part then makes way by `base/makeway.js`. `cheer` and `hard` are its mood: a triumph, a show of force, a riot put down.
+- A search from door to door is a plan (`js/search.js`), made once when it is ordered from a list of houses and how each will end: who is where at any second is looked up, and `passed(a, b)` says
+  what has happened, for the world to remember. A house not yet reached can still be changed. `js/sweep.js` draws one, only where somebody is near. To see all this: the triumph, the show of force and
+  the search under "Try the fighting" (`js/throngs.js`, `js/raided.js`); `tools/film.mjs soldiers live=1`; `tests/soldiers.test.mjs`.
 - `js/roads.js` turns the villages, farms, two cities and their roads into one net; `base/trade.js` runs everything on it, player or no player:
   carts, robbers, patrols, hunters, hunger, loyalty, armouries, rulers and commanders, wars. It is plain numbers and advances by days at once.
 - `js/wayfarers.js` gives bodies to whoever of that is near, and hands back what is done to them. Also whoever hides in the deep forest.

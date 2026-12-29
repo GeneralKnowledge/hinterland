@@ -148,7 +148,6 @@ const st = fresh();
 const paving = new Paving(
   CITIES.map(c => cities[c.id]),
   {
-    seed: st.seed,
     of: i => {
       const c = window.game?.cities[i];
       return (
@@ -419,8 +418,10 @@ async function begin() {
       shell.unread();
       saved = false;
     }
+  // Friends walk in one world that is already there, and the tests want the same beginning every time.
+  const choice = !friends && !window.BASE_TEST;
   if (!saved) {
-    anew();
+    if (!choice) anew(); // else once somebody wants it: whoever is to be somebody gets another world
     Object.assign(st, START());
     st.y = sample(st.x, st.z);
   }
@@ -428,14 +429,19 @@ async function begin() {
   g.view(st.first);
   eye.x = st.x;
   eye.z = st.z;
-  // Friends walk in one world that is already there, and the tests want the same beginning every time.
-  const choice = !friends && !window.BASE_TEST,
-    programs = stage.compile();
+  const programs = stage.compile();
   let there = null;
   // The world round the traveller. Nobody has to wait for it to see the title: it is made behind a picture, and if somebody first chooses who to be, not at
   // all, for then another world is made for them.
   const world = () =>
     (there ??= (async () => {
+      if (choice && !saved && !g.life.now) {
+        anew();
+        Object.assign(st, START());
+        st.y = sample(st.x, st.z);
+        g.view(st.first);
+        await breath();
+      }
       for (const _ of g.open()) await breath();
       quality.push();
       await programs;

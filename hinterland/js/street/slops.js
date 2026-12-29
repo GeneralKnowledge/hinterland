@@ -38,11 +38,6 @@ export class Slops {
     // the window is in the wall, and they lean out of it
     return w && { x: w.x + 0.24 * sin(w.yaw), y: w.y, z: w.z + 0.24 * cos(w.yaw), yaw: w.yaw };
   }
-  // Which way a door looks that is at (r, a).
-  out(r, a) {
-    const o = this.life.set.homes.find(o => o.via && abs(o.r - r) < 0.01 && abs(o.a - a) < 1e-4);
-    return o?.fx === undefined ? this.life.turn('gutter', r, a) : atan2(-o.fx, -o.fz);
-  }
   get reeks() {
     return this.reek > 0;
   }
@@ -54,7 +49,7 @@ export class Slops {
     this.list = [];
     for (const id in s.way)
       for (const w of s.way[id])
-        if (w[5]?.toss && bodies.get(+id)) this.list.push({ u: w[1] + TOSS / street.set.secs, id: +id, r: w[2], a: w[3], high: w[5].toss === 'window' }); // prettier-ignore
+        if (w[5]?.toss && bodies.get(+id)) this.list.push({ u: w[1] + TOSS / street.set.secs, id: +id, x: w[2], z: w[3], yaw: w[5].yaw, high: w[5].toss === 'window' }); // prettier-ignore
     this.list.sort((a, b) => a.u - b.u);
   }
   // From where to where it goes: known once the house is there.
@@ -66,9 +61,10 @@ export class Slops {
     let o = e.high ? this.window(p) : null;
     if (e.high && !o) return false;
     if (!o) {
-      const x = city.at.x + cos(e.a) * e.r,
-        z = city.at.z + sin(e.a) * e.r;
-      o = { x, z, y: city.up(x, z), yaw: this.out(e.r, e.a) };
+      const x = city.at.x + e.x,
+        z = city.at.z + e.z,
+        { h = 0 } = life.at.get(life.street.of(p).home) ?? {};
+      o = { x, z, y: city.up(x, z) + h, yaw: life.turn(e.yaw, e.x, e.z) };
     }
     const f = [-sin(o.yaw), -cos(o.yaw)],
       reach = e.high ? 1.05 : 0.8,

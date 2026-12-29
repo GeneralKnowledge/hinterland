@@ -92,7 +92,7 @@ export const shots = [
     'door',
     'raid',
     76,
-    7,
+    10,
     [0, 0],
     [
       { at: [0, 2, 0.3], look: [0, 1, -5], fov: 48 },

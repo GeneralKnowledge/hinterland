@@ -246,6 +246,8 @@ test('whoever has come by on the road has a place of their own, and the village 
     }
     const [a, b] = book.at(h.id, 12).map(r => S.place(v, r));
     if (b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 12);
+    for (const [, , , w] of S.plan(v, 12, h.world.at(h.id), () => true))
+      assert.ok(Math.hypot(w.at[0] - h.x, w.at[1] - h.z) > 3.6, 'in the logs round the fire');
     let looks = 0;
     for (let d = 10; d < 16; d++) looks += S.plan(v, d, h.world.at(h.id), () => true).length;
     assert.ok(looks > 20, `${looks} looks in ${h.id}`);

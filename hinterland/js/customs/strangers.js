@@ -115,6 +115,15 @@ export class Strangers {
     return { ...p, to: (u, w) => [p.x + u * c + w * s, p.z - u * s + w * c] };
   }
 
+  // Nobody stands in the logs round the fire, or in the pole.
+  #clear({ h }, [x, z]) {
+    for (const [a, b, r] of [[h.x, h.z, 3.8], ...(h.pole ? [[h.x + h.pole.x, h.z + h.pole.z, 0.6]] : [])]) {
+      const d = hypot(x - a, z - b) || 1;
+      if (d < r) ((x = a + ((x - a) / d) * r), (z = b + ((z - b) / d) * r));
+    }
+    return [x, z];
+  }
+
   // ---- who goes to look
   plan(v, date, free, clear) {
     const l = [];
@@ -139,7 +148,7 @@ export class Strangers {
             row = v.age(p) < 13 ? 0 : 1 + floor(n / 7),
             a = (((n * 5) % 7) / 6 - 0.5) * 2.3 + 0.24 * (q(1) - 0.5),
             R = near + row * 0.95 + 0.4 * q(2),
-            at = P.to(sin(a) * R, cos(a) * R),
+            at = this.#clear(v, P.to(sin(a) * R, cos(a) * R)),
             [from, to] = shows[i],
             stay = (act, s) => ({ x: at[0], z: at[1], act, look, stay: s }),
             pool = r.kind === 'quack' ? ['idle-listening', 'idle-foldarms', 'clapping', 'idle-talking', 'head-nod', 'cheer-one-arms'] : ['idle-listening', 'idle-foldarms', 'pray', 'idle-talking', 'head-nod']; // prettier-ignore
@@ -158,7 +167,7 @@ export class Strangers {
             to = from + 0.022 + 0.03 * q(2);
           if (!clear(p, from, to)) continue;
           const u = ((n % 3) - 1) * 0.75 + 0.3 * (q(3) - 0.5),
-            at = P.to(u, 1.35 + 0.45 * q(4) + 0.5 * (r.kind === 'tinker')),
+            at = this.#clear(v, P.to(u, 1.35 + 0.45 * q(4) + 0.5 * (r.kind === 'tinker'))),
             carry = r.kind === 'tinker' ? 'bucket' : undefined,
             stay = (act, s) => ({ x: at[0], z: at[1], act, look, stay: s });
           n++;

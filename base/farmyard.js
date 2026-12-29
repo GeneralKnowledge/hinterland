@@ -273,7 +273,7 @@ export class Farmyard {
       this.shown.concat(
         this.shown
           .filter(b => b.gear ?? b.o.gear)
-          .map(b => ({ ...b, kind: b.gear ?? b.o.gear, coat: 0, pied: 0, mark: -1 })),
+          .map(b => ({ ...b, on: b, kind: b.gear ?? b.o.gear, coat: 0, pied: 0, mark: -1 })),
       ),
     );
     this.#ropes();
@@ -740,7 +740,8 @@ export class Farmyard {
       const l = !b.held && GRAZE.has(b.kind) && b.o.led?.();
       if (!l || n >= 8 * 12 || Math.hypot(l.x - b.x, l.z - b.z) > 9) continue;
       const K = KINDS[b.kind],
-        a = [b.x - Math.sin(b.yaw) * -K.neck[2] * 1.15, b.y + K.neck[1] * (1 - 0.25 * b.low), b.z - Math.cos(b.yaw) * -K.neck[2] * 1.15], // prettier-ignore
+        c = this.bodies.chin(b),
+        a = c ? c.toArray() : [b.x - Math.sin(b.yaw) * -K.neck[2] * 1.15, b.y + K.neck[1] * (1 - 0.25 * b.low), b.z - Math.cos(b.yaw) * -K.neck[2] * 1.15], // prettier-ignore
         h = [l.x + Math.cos(l.yaw) * 0.3, (l.y ?? this.land.h(l.x, l.z)) + 0.85, l.z - Math.sin(l.yaw) * 0.3],
         sag = Math.max(0, 0.5 - 0.12 * Math.hypot(a[0] - h[0], a[2] - h[2])),
         f = i => [0, 1, 2].map(j => a[j] + ((h[j] - a[j]) * i) / 6 - (j === 1 ? sag * Math.sin((i / 6) * Math.PI) : 0)); // prettier-ignore

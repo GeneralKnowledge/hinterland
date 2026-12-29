@@ -432,6 +432,8 @@ export class Within {
       thing: { d, solids: [], rooms: h.open ? [] : [{ c: [mid[0], room.high / 2, mid[1]], h: [half[0], room.high / 2, half[1]] }], R, reach: R }, // prettier-ignore
       R,
       door: toWorld(d, room.door.x, room.door.z),
+      // the way out of it: a stair or a beam may hang low over that
+      before: [0, 0.4, 0.8, 1.2, 1.6, 2].map(k => toWorld(d, room.door.x + e.ox * k, room.door.z + e.oz * k)),
       // where a point in the wall of the house is taken to be part of it
       probes: [
         ...[0.3, 0.8, 1.3, 1.8, ...(h.hollow && room.top > room.high ? [room.high + 0.2] : [])].map(y => [
@@ -640,6 +642,7 @@ export class Within {
       .map(({ d, label, act }) => ({ d, label, act }));
   }
   update(dt, st, { day = 1 } = {}) {
+    this.feet = st.y;
     let n = this.now;
     if ((this.wait -= dt) < 0) {
       this.wait = 0.35;
@@ -726,6 +729,10 @@ export class Within {
     const n = this.now;
     if (!n) return list;
     if (n.h.open) return [...list, n.thing];
+    // whoever goes in or out ducks; whoever is on the stair above has to have its steps
+    const ducks = this.feet < n.h.d.y + 0.6;
+    if (ducks !== this.ducks) this.hollowed = new WeakMap();
+    this.ducks = ducks;
     const l = list.map(e => {
       if (!e.solids?.length || hypot(e.d.x - n.h.d.x, e.d.z - n.h.d.z) > 90) return e;
       let o = this.hollowed.get(e.solids);
@@ -734,7 +741,10 @@ export class Within {
           const [u, t] = toLocal(e.d, x, z);
           return [u, y - (e.d.y ?? 0), t];
         });
-        const keep = e.solids.filter(s => !P.some(p => p.every((v, i) => v > s.lo[i] && v < s.hi[i]) && s.planes.every(q => q[0] * p[0] + q[1] * p[1] + q[2] * p[2] < q[3]))); // prettier-ignore
+        const B = ducks ? n.before.map(([x, z]) => toLocal(e.d, x, z)) : [],
+          up = n.h.d.y - (e.d.y ?? 0),
+          low = s => s.lo[1] > up + 1.25 && s.lo[1] < up + HEAD && s.hi[1] - s.lo[1] < 0.5 && B.some(([x, z]) => s.planes.every(q => abs(q[1]) > 0.7 || q[0] * x + q[2] * z < q[3] + 0.45)); // prettier-ignore
+        const keep = e.solids.filter(s => !low(s) && !P.some(p => p.every((v, i) => v > s.lo[i] && v < s.hi[i]) && s.planes.every(q => q[0] * p[0] + q[1] * p[1] + q[2] * p[2] < q[3]))); // prettier-ignore
         this.hollowed.set(e.solids, (o = keep.length === e.solids.length ? e.solids : keep));
       }
       return o === e.solids ? e : { ...e, solids: o };

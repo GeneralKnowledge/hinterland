@@ -707,10 +707,11 @@ export class Player {
       w = smooth(this.w);
     if (A.only) m.set(a);
     if (M) {
-      const key = this.now.name + (M.sore?.part ?? '') + (M.sore?.side ?? '') + !!M.sore?.cut;
+      const key =
+        this.now.name + (M.sore?.part ?? '') + (M.sore?.side ?? '') + !!M.sore?.cut + (p.lost?.length ?? 0);
       if (key !== this.key) {
         this.key = key;
-        this.medley = new Medley(this.now.name, p.id ?? 0, M.sore);
+        this.medley = new Medley(this.now.name, p.id ?? 0, p.lost ? { ...M.sore, lost: p.lost } : M.sore);
       }
       pose(this.medley.now(this.t, M), this.t, m, M);
       if (M.behind) spun(m, PI);
@@ -856,16 +857,35 @@ export class Actor {
 
 // ---- two at once
 // Which movement it is when somebody who looks along yaw is pushed towards x, z, and how they must face for it to fit: { name, mirror, yaw }.
-// hard: they fall; otherwise they keep on their feet.
-export function pushed(yaw, x, z, hard) {
+// hard: they fall; otherwise they keep on their feet. pulls: they are pulled over that way by an arm, and turn until it is to one side of them.
+export function pushed(yaw, x, z, hard, pulls) {
   const [r, f] = seen(yaw, x, z),
     way = atan2(r, f), // 0 straight ahead, a quarter turn to their right
-    to = abs(way) < 0.9 ? 0 : abs(way) > 2.2 ? PI : (PI / 2) * Math.sign(way),
-    name = to === 0 ? (hard ? 'fallsforward' : 'stumbles') : to === PI ? (hard ? 'fallsback' : 'reels') : hard ? 'fallsaside' : 'staggers'; // prettier-ignore
+    to = pulls ? (PI / 2) * (Math.sign(way) || 1) : abs(way) < 0.9 ? 0 : abs(way) > 2.2 ? PI : (PI / 2) * Math.sign(way),
+    name = pulls ? 'pulledover' : to === 0 ? (hard ? 'fallsforward' : 'stumbles') : to === PI ? (hard ? 'fallsback' : 'reels') : hard ? 'fallsaside' : 'staggers'; // prettier-ignore
   return { name, mirror: to < 0, yaw: yaw - wrap(way - to) };
 }
 const STANDS = { back: [0, 1.24, 0.11], chest: [0, 1.28, -0.12], head: [0, 1.6, 0], hips: [0, 0.95, 0], shoulderL: [-0.2, 1.38, 0], shoulderR: [0.2, 1.38, 0], handL: [-0.23, 0.85, 0], handR: [0.23, 0.85, 0] }; // prettier-ignore
 const scratch = new Float64Array(63);
+// For whoever moves two people without a Scene: the `other` of the first one's `plays`, which has their hand find the nearer shoulder of the second.
+// Both are { x, z, y, yaw, tall }; plays: what the second is doing, or null while they stand.
+export function hold(a, b, plays) {
+  const ta = a.tall ?? 1,
+    tb = b.tall ?? 1;
+  return () => {
+    let best = null,
+      least = 9;
+    for (const part of ['shoulderL', 'shoulderR']) {
+      const v = partOf(plays, part),
+        [x, z] = world(b.yaw, v[0] * tb, -v[2] * tb),
+        [r, f] = seen(a.yaw, b.x + x - a.x, b.z + z - a.z),
+        p = [r / ta, (v[1] * tb + (b.y ?? 0) - (a.y ?? 0)) / ta, -f / ta],
+        d = hypot(p[0], p[1] - 1.35, p[2]);
+      if (d < least) [best, least] = [p, d];
+    }
+    return least < 1.1 ? best : null;
+  };
+}
 // Where a part of somebody is in a movement, in their own space.
 function partOf(plays, part) {
   if (!plays) return STANDS[part] ?? STANDS.chest;
@@ -912,7 +932,7 @@ export class Scene {
     const { S, first: a, who } = this;
     if (!this.other && this.t >= this.hits - 0.03) {
       const [x, z] = world(a.yaw, S.way[0] * (this.mirror ? -1 : 1), S.way[1]),
-        p = pushed(who.yaw, x, z, this.hard);
+        p = pushed(who.yaw, x, z, this.hard, S.pulls);
       this.other = new Actor(p.name, { x: who.x, z: who.z, yaw: p.yaw, tall: who.tall, mirror: p.mirror }, ...this.after); // prettier-ignore
     }
     this.other?.update(dt);

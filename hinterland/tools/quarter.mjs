@@ -24,13 +24,14 @@ const got = await p.evaluate(
       { push } = await import('base/blocks.js'),
       g = game,
       c = g.cities[which],
-      q = c.quarter,
       run = n => {
         for (let i = 0; i < n; i++) g.update(1 / 30);
       },
       houses = () => q.fabric.s.houses,
       out = {};
+    let q = null;
     g.afresh(seed, 10);
+    q = c.quarter; // another world may have built the city anew
     g.shell.play();
     const f = c.front('gate');
     Object.assign(g.st, { x: f.x, z: f.z });

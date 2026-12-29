@@ -4,6 +4,7 @@
 // In late spring there are cubs before the earth. Boar lie up by day, close together, and go out to turn over the ground at night: sows with their
 // young, striped until the middle of summer, and the old boars alone. They go away from people; a sow with young says so first, and then she means it.
 // How they are (what is Claude's own choice is said in hinterland/HABITATS.md): wildlifeonline.me.uk, red fox and wild boar.
+import { within } from './paces.js';
 import { Bodies } from './bodies.js';
 import { among, wrap } from './kin.js';
 import { hash, smooth } from './random.js';
@@ -103,7 +104,7 @@ export class Rovers {
     const by = wrap(yaw - b.yaw);
     if (v > 0.05 || b.v > 0.1) b.yaw += by * (1 - Math.exp(-dt * turn));
     b.bank = to(b.bank, v > 3 ? -by * 0.2 : 0, dt * 4);
-    b.v = to(b.v, v, dt * (v > b.v ? 5 : 7));
+    b.v = within(b, to(b.v, v, dt * (v > b.v ? 5 : 7)), dt);
     if (b.v < 0.02) b.v = 0;
     const x = b.x - sin(b.yaw) * b.v * dt,
       z = b.z - cos(b.yaw) * b.v * dt;

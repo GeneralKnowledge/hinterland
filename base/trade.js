@@ -185,7 +185,25 @@ export class Trade {
       edge.huts = edge.folk / 4.5;
       edge.since = Math.floor(this.day - 96 * (1 + 8 * this.r('outside')));
     }
+    for (const n of this.set.nodes) if (n.out > 0 && !n.own) this.#past(n, s.nodes[n.id]);
     for (let i = 0; i < 3; i++) this.#gather();
+  }
+  // A world does not begin on the day somebody walks into it. Where a town has room at its edge, people may have come in the years before: so many years ago the
+  // first of them, a hut or two for each good year since, and whichever stood long enough is a house by now.
+  #past(n, N) {
+    const r = () => this.r('past'),
+      years = 9 * r() ** 2 - 1; // to about half of them nobody came at all, to a few they have come for years
+    if (years <= 0) return;
+    let came = 0;
+    for (let y = 0; y < years && came < n.out; y++) if (r() < 0.6) came += 1 + (r() < 0.3);
+    came = Math.min(came, n.out);
+    if (!came) return;
+    const recent = Math.min(came, 1 + Math.floor(3 * r()));
+    N.huts = years < 2 ? came : recent * (r() < 0.75);
+    N.more = came - N.huts;
+    N.houses = N.more ? (n.plots ?? 9) + N.more : N.houses; // nobody builds at the edge while there is room within
+    N.folk = Math.max(N.folk, N.houses * 5) + N.huts * HUT;
+    if (N.huts) N.since = Math.floor(this.day - 192 * r());
   }
   // Whoever drives for a place is somebody, with people at home. When they are killed it is one of those who may go after whoever did it, and nobody drives until there is another.
   #trader(id, heir) {

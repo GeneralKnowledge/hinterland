@@ -7,6 +7,7 @@
 // to a ring that they don't find the way out of while anybody stands before it.
 // hunt: true makes them something to hunt, with marks(), struck() and dead as in beasts.js. gone(id): how many of that herd are missing for now; onDead(b).
 //   every frame d.update(dt, who, speed, hour), hour 0..1 from sunrise.
+import { within } from './paces.js';
 import { Bodies } from './bodies.js';
 import { habit, busy, drop } from './atease.js';
 import { hash, smooth } from './random.js';
@@ -218,7 +219,7 @@ export class Drinkers {
           ((how?.look ?? (!v && !b.i && thirsty(hour) ? 0.9 * Math.sin(b.did ?? 0) : 0)) - (b.look ?? 0)) *
             k(5);
         b.lie += (lie - b.lie) * k(1.5);
-        b.v += ((b.lie > 0.3 ? 0 : v) - b.v) * k(v > b.v ? 3 : 2.4);
+        b.v = within(b, b.v + ((b.lie > 0.3 ? 0 : v) - b.v) * k(v > b.v ? 3 : 2.4), dt);
         const X = b.x,
           Z = b.z;
         b.x -= Math.sin(b.yaw) * b.v * dt;
@@ -342,3 +343,4 @@ export class Drinkers {
     return who;
   }
 }
+export { COATS };

@@ -1,6 +1,7 @@
 // Animals on four legs that mind their own business: deer in families that graze, look up when one of them barks, and are gone; wolves that hunt
 // them after dark, and keep level with a walker and never come closer, unless a game lets them (`hunt`). How they look is in bodies.js, how they
 // keep together and take fright in kin.js.
+import { within } from './paces.js';
 import { hash } from './random.js';
 import { among, fright, calm, TEMPER, wrap } from './kin.js';
 import { Bodies } from './bodies.js';
@@ -10,7 +11,7 @@ import { crosses, NET } from './drive.js';
 import { hunt } from './pack.js';
 import { habit, bout, busy, drop, post } from './atease.js';
 
-const COATS = {
+export const COATS = {
     deer: [
       [0x45301d, 0x8d7a5c, 0x7a6547, 0x110d0a],
       [0x5a3d22, 0x9c8560, 0x7a6547, 0x110d0a],
@@ -890,7 +891,7 @@ export class Beasts {
     const off = wrap(to - b.yaw);
     b.yaw += off * (1 - Math.exp(-dt * (v > 3 ? 4 : 2)));
     b.bank += ((v > 3 ? -off * 0.25 : 0) - b.bank) * (1 - Math.exp(-dt * 4));
-    b.v += (v - b.v) * (1 - Math.exp(-dt * (v > b.v ? 2.6 : 2)));
+    b.v = within(b, b.v + (v - b.v) * (1 - Math.exp(-dt * (v > b.v ? 2.6 : 2))), dt);
     const x = b.x - Math.sin(b.yaw) * b.v * dt,
       z = b.z - Math.cos(b.yaw) * b.v * dt;
     // whoever only walks does not step off an edge

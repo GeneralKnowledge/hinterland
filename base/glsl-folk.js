@@ -1,6 +1,7 @@
 // What people make and wear, and the people themselves when there are many of them.
 import { SNOW } from './snow.js';
 import { COMMON, FRAG, SIGNS } from './glsl.js';
+import { BENT } from './rig.js';
 
 // An open hand, the fingers up: below 0 inside it. p: about -1 to 1.
 export const HAND = /* glsl */ `
@@ -37,8 +38,12 @@ uniform float uHorizon;attribute vec4 aFace,aMat;varying vec3 vP,vN,vL;varying v
 #ifdef COATS
 attribute vec4 aCoat;varying vec4 vS;flat varying vec4 vC; // an animal: where its colours begin, how much of it is pied, whose mark it wears (0: nobody's), a number of its own
 #endif
+${BENT}
 void main(){
   vec3 lp=position,ln=normal;vL=lp;
+  #ifdef BONES
+  bent(lp,ln);
+  #endif
   #ifdef USE_INSTANCING
   lp=(instanceMatrix*vec4(position,1.)).xyz;ln=normalize(mat3(instanceMatrix)*normal);vL=position;
   #endif
@@ -48,6 +53,9 @@ void main(){
   vec4 wp=modelMatrix*vec4(lp,1.);vP=wp.xyz;vN=mat3(modelMatrix)*ln;vF=aFace;vM=aMat;
   #ifdef COATS
   vC=aCoat;float sl=floor(aMat.x-9.5);vS=vec4(sl==1.,sl==2.,sl==3.,sl>3.);
+  #ifdef BONES
+  vS=aTint;
+  #endif
   #endif
   vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
 }`;
@@ -362,6 +370,7 @@ bool pose(out vec3 P,out vec3 N){
   int row=int(aRow+.5);
   #endif
   if(p.y<.97&&(b<.5||b>32.5&&b<33.5)){vec4 h=texelFetch(tPose,ivec2(0,row),0);p.y=.97-(.97-p.y)*mix(.42,1.,smoothstep(.2,.8,1.-2.*(h.x*h.x+h.z*h.z)));} // on all fours, or on one's back, a skirt rides up
+  if(aTwo.x>8.5&&aTwo.x<9.5&&aTwo.z<=0.)p=vec3(0.,1.5,.01)+(p-vec3(0.,1.5,.01))*clamp(pow(aAt.w,-.7),.88,1.5); // heads differ less than people do: a child's is big for it, a tall one's small
   part(aTwo.x,row,p,n,q,m);if(aTwo.z>0.){vec3 q2,m2;part(aTwo.y,row,p,n,q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
   #ifndef PLAIN
   if(p.y<.97&&(b>49.5&&b<51.5||b<.5&&(gown||bits(aFit.x,1.,1.)>.5))){vec3 q2,m2;part(0.,row,p,n,q2,m2);q=mix(q2,q,mix(gown?.62:.8,1.,bits(aFit.x,18.,3.)/7.));} // a step does not take the whole of a gown or an apron with it

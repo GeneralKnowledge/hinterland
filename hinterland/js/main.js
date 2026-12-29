@@ -24,7 +24,7 @@ import { builtNear } from 'desert/js/world.js';
 import { waysNear } from 'ashlar/js/land.js';
 import { sample, out, water, linkWays, home } from './map.js';
 import { cities } from './cities.js';
-import { paving } from './paving.js';
+import { paving, repave } from './paving.js';
 import { tidy } from './steading.js';
 import { swept } from './crossings.js';
 import { ground as cover } from './shade.js';
@@ -69,6 +69,7 @@ import { Following } from './following.js';
 import { Churchyard } from './churchyard.js';
 import { FeastDay } from './feastday.js';
 import { Fields } from './fields.js';
+import { Fallen } from './fallen.js';
 import { Wayside } from './wayside.js';
 import { walking } from './game/walking.js';
 import { taking } from './game/taking.js';
@@ -192,6 +193,12 @@ const g = {
   forested: (x, z) => shares(x, z)[WEALD] > 0.9,
   facing: () => (st.first ? st.yaw : one.yaw),
   hint: (line, s) => g.shell.hint(line, s),
+  repave: site =>
+    repave(
+      U.tPave.value,
+      CITIES.findIndex(c => cities[c.id] === site),
+      site,
+    ),
 };
 
 // ------------------------------------------------------------------ the parts, in the order they need each other
@@ -214,6 +221,7 @@ join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
 join(g, { churchyard: new Churchyard(g) }); // where Birchholt and Ashcote bury their dead
 join(g, { feastday: new FeastDay(g) }); // the tables on the green, four days a year
 join(g, { fields: new Fields(g) }); // where people have fought
+join(g, { fallen: new Fallen(g) }); // whoever has died, and who comes for them
 join(g, { wayside: new Wayside(g) }); // the inns beside the road, far from any town
 g.standing.mood = (a, b) => {
   const { trade } = g.roads,

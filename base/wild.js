@@ -29,8 +29,9 @@ export class Wild {
   // land: { h(x, z), dark(): 0..1, trees: a Grove or null, wet(x, z), trunks(x, z, r): [{ x, z }],
   //   bats(), squirrels(), owls(): how much there is of each just now, 0..1; den(i, j): whether a bear lives in that square of 900 m:
   //   { id, x, z, cubs, small: how big the cubs are, asleep: for the winter, and then x, y, z, yaw is the bed } or null };
-  //   shore(x, z, r, n): where one can walk into water, as shore.js gives it: without it bears don't fish; catch(bear, at): what it has caught there,
-  //   { size } or nothing; without it one try in three is lucky; leaps(x, z): { t: seconds until the next fish leaps by there, x, y, z }, or nothing;
+  //   shore(x, z, r, n): where one can walk into water, as shore.js gives it: without it bears don't fish; runs(x, z, r): falls that salmon leap up just
+  //   now, { x, y, z, yaw: the way they go }, leap(run): { t: seconds until the next one is over the edge, x, y, z }; catch(at, leap): what it has caught there,
+  //   { size } or { held: a fish that somebody else draws where it is put }, or nothing; eaten(catch); without catch() one try in three is lucky;
   //   splash(x, y, z, size);
   //   roost(x, z): the cave or hollow the bats come out of, { x, y, z, yaw }, or nothing. Any of the last nine may be left out.
   // say(what, beast): something is heard. hunt, for a game where bears hurt: { fire(x, z): how far the nearest fire is, off(): not now,
@@ -559,9 +560,21 @@ export class Wild {
       if (d > 300 && !b.put) continue;
       if (!b.fall || b.posed) {
         this.near = Math.min(this.near, d);
+        b.since ??= this.time;
         if (!b.posed) this.#mind(e, dt, who, d, speed);
         if (d < 260) out.push(b);
-        if (b.catch && d < 120) out.push(this.#held(b));
+        if (b.catch && d < 120) {
+          const f = this.#held(b);
+          if (b.catch.held)
+            Object.assign(b.catch.held, {
+              x: f.x,
+              y: f.y,
+              z: f.z,
+              yaw: f.yaw,
+              roll: b.fish?.stage === 'eat' ? 1.4 : 0.3,
+            });
+          else out.push(f);
+        }
       }
       for (const [i, c] of kids.entries()) {
         // cubs keep near her, play a little, and run when she is cross
@@ -667,7 +680,7 @@ export class Wild {
     if (angry && b.mood !== 'charge' && b.mood !== 'leave' && !safe) mood('charge', 7);
     if (b.fish && b.mood !== 'roam') {
       b.fish = null; // that can wait
-      b.catch = null;
+      this.#eaten(b);
       b.fished = this.time + 200;
     }
     if (b.mood === 'roam' && this.#hungry(b)) [v, to_, low, up, wades] = this.#fishes(b, dt);
@@ -765,34 +778,67 @@ export class Wild {
   #hungry(b) {
     const { land } = this;
     if (b.fish) return true;
-    if (!land.shore || b.put || b.rest || this.time < (b.fished ?? 3)) return false;
+    if (!land.shore || b.put || b.rest || this.time < (b.fished ?? 0)) return false;
     const dark = land.dark();
-    if (!(land.leaps?.(b.x, b.z) || (dark > 0.02 && dark < 0.85) || b.fishes)) return false;
+    const run = land.runs?.(b.x, b.z, 240)[0];
+    if (!(run || (dark > 0.02 && dark < 0.85) || b.fishes)) return false;
     b.fished = this.time + 120;
-    const at = land.shore(b.x, b.z, 240, 3)?.find(p => this.#ford(p));
+    const early = this.time - (b.since ?? -99) < 4; // new here: it has been at it for a while
+    const at = (run && this.#brink(run)) || land.shore(b.x, b.z, 240, 3)?.find(p => this.#ford(p));
     if (!at) return false;
-    b.fish = {
-      stage: 'go',
-      t: 0,
-      bank: { x: at.x + Math.sin(at.yaw) * 2.5, z: at.z + Math.cos(at.yaw) * 2.5 },
-      at,
-      got: 0,
-      tries: 0,
-    };
+    const bank = at.bank ?? { x: at.x + Math.sin(at.yaw) * 2.5, z: at.z + Math.cos(at.yaw) * 2.5 };
+    b.fish = { stage: 'go', t: 0, bank, at, run: at.run, got: 0, tries: 0 };
     b.goal = null;
+    if (early) {
+      Object.assign(b, { x: at.in.x, z: at.in.z, yaw: at.yaw });
+      b.y = this.land.h(b.x, b.z);
+      b.fish.stage = 'in';
+      for (const e of this.bears.values())
+        if (e?.b === b)
+          e.kids.forEach((c, i) => {
+            Object.assign(c, { x: bank.x + i, z: bank.z + 0.5 * i });
+            c.y = this.land.h(c.x, c.z);
+          });
+    }
     return true;
   }
   // How deep it is there for it, and the first place out from the bank where it comes up to its knees.
   #deep(x, z) {
     return this.land.deep?.(x, z) ?? 0;
   }
+  // Which way it stands best: all four feet in the water, none of them deep, and rather not as before.
+  #along(b) {
+    let best = b.yaw,
+      most = -1e9;
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * 6.2832 + b.seed,
+        [q, w] = [1.3, -0.9].map(d => this.#deep(b.x - Math.sin(a) * d, b.z - Math.cos(a) * d)),
+        k = -Math.abs(Math.max(q, -0.5) - 0.45) - 1.3 * Math.abs(Math.max(w, -0.5) - 0.36) + R(0, 0.25);
+      if (k > most) [most, best] = [k, a];
+    }
+    return best;
+  }
+  // Over a fall, looking down it: there they come to it.
+  #brink(run) {
+    const s = Math.sin(run.yaw),
+      c = Math.cos(run.yaw),
+      at = { x: run.x - s * 1.5, z: run.z - c * 1.5, yaw: run.yaw, run };
+    for (const e of [1, -1])
+      for (let d = 1.5; d < 9; d += 0.5) {
+        const x = at.x + c * d * e,
+          z = at.z - s * d * e;
+        if (this.#deep(x, z) < -0.1)
+          return Object.assign(at, { in: at, bank: { x: x + c * e * 1.6, z: z - s * e * 1.6 } });
+      }
+    return null;
+  }
   #ford(p) {
     for (let d = 0.5; d < 9; d += 0.4) {
       const x = p.x - Math.sin(p.yaw) * d,
         z = p.z - Math.cos(p.yaw) * d,
         w = this.#deep(x, z);
-      if (w > 0.85) return null; // it falls off too steeply
-      if (w > 0.32) return (p.in = { x, z });
+      if (w > 0.95) return null; // it falls off too steeply
+      if (w > 0.4) return (p.in = { x, z });
     }
     return null;
   }
@@ -810,28 +856,34 @@ export class Wild {
         b.fish = null;
         b.fished = this.time + 300;
       }
-      const wet = far(b, F.at) < 7;
+      const wet = far(b, F.at) < 9;
       return [1.15, way(b, F.at), 0.4, 0, wet];
     }
     if (F.stage === 'in') {
       busy(b, 'wade', dt);
-      if (far(b, F.at.in) < 0.7 || F.t > 25) {
+      if (far(b, F.at.in) < 0.5 || F.t > 25) {
         next('look');
         F.wait = R(3.5, 13);
         F.face = way(b, F.at.in) || b.yaw;
-        F.turn = b.yaw + R(-0.7, 0.7);
+        F.turn = this.#along(b);
       }
       return [0.6, way(b, F.at.in), 0.45, 0, true];
     }
     if (F.stage === 'look') {
       busy(b, 'fish', dt, F.wait);
-      const leap = land.leaps?.(b.x, b.z);
+      const leap = F.run && land.leap(F.run);
       F.look = 0.45 * Math.sin(F.t * 0.9 + b.seed * 9) + 0.12 * Math.sin(F.t * 2.7);
       if (leap) {
         // where they leap by, it only has to be there in time
         F.turn = way(b, leap);
-        if (leap.t < 0.35) return (next('snap'), [0, F.turn, -0.1, 0.25, true]);
+        F.leap = leap;
+        if (leap.t < 0.3) return (next('snap'), [0, F.turn, -0.1, 0.25, true]);
         return [0, F.turn, 0.1, 0, true];
+      }
+      if (F.run) {
+        F.turn = F.run.yaw + Math.PI;
+        if (F.t < 40) return [0, F.turn, 0.35, 0, true];
+        F.run = null; // no more of them come
       }
       // a step or two to a better place, never deeper than its belly
       let v = Math.sin(F.t * 0.7 + b.seed * 12) > 0.72 ? 0.35 : 0;
@@ -840,7 +892,7 @@ export class Wild {
         w = this.#deep(x, z);
       if (v && (w > 0.7 || w < 0.2)) {
         v = 0;
-        F.turn = way(b, F.at.in) + R(-0.5, 0.5);
+        F.turn = this.#along(b);
       }
       if (F.t > F.wait) {
         next('pounce');
@@ -861,7 +913,11 @@ export class Wild {
           land.splash?.(x, land.h(x, z) + this.#deep(x, z), z, 1);
           this.say('splash', b);
         }
-        b.catch = land.catch ? land.catch(b, { x, z }) : Math.random() < 0.34 ? { size: R(4.4, 6.5) } : null;
+        b.catch = land.catch
+          ? land.catch({ x, z }, F.stage === 'snap' ? F.leap : null)
+          : Math.random() < 0.34
+            ? { size: R(4.4, 6.5) }
+            : null;
       }
       if (F.t > T) {
         F.hit = false;
@@ -869,7 +925,7 @@ export class Wild {
         else {
           next(F.tries > 9 || (F.tries > 5 && Math.random() < 0.3) ? 'done' : 'look');
           F.wait = R(3, 12);
-          F.turn = b.yaw + R(-0.9, 0.9);
+          F.turn = this.#along(b);
           begin(b, 'shake');
         }
       }
@@ -885,7 +941,7 @@ export class Wild {
       busy(b, 'eat', dt, 20);
       F.look = 0.15 * Math.sin(F.t * 2.1);
       if (F.t > 14 + 9 * b.seed) {
-        b.catch = null;
+        this.#eaten(b);
         F.got++;
         next(F.got > 1 + 2 * b.seed ? 'done' : 'in');
       }
@@ -898,6 +954,10 @@ export class Wild {
     b.wait = 90;
     begin(b, 'shake');
     return [0, b.yaw, 0.2, 0, true];
+  }
+  #eaten(b) {
+    if (b.catch) this.land.eaten?.(b.catch);
+    b.catch = null;
   }
   // What it has in its mouth, or between its paws.
   #held(b) {

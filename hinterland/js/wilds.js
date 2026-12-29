@@ -12,7 +12,6 @@ import { shiresNear, brook } from 'weald/js/shire.js';
 import { voices } from './nerve.js';
 import { LAKE } from './lands.js';
 import { sample, water, deep } from './map.js';
-import { shoals, stocked } from './life/fish.js';
 
 // Trees that owls and squirrels have a use for: none of the bushes and thorns of the dry lands and the heights.
 const NOT = new Set(['palm', 'acacia', 'tamarisk', 'mountain pine', 'green alder']);
@@ -52,6 +51,22 @@ export class Wilds extends Wild {
         deep,
         shore: (x, z, r, n) => shore(x, z, r, { wet: deep, h: sample }, n),
         splash: (...a) => g.woods?.wet.at(...a),
+        runs: (x, z, r) => g.shoals?.runs(x, z, r) ?? [],
+        leap: run => g.shoals.leap(run),
+        // one that leaps by, or one that is under its paws; mostly it is quicker than the bear
+        catch: (at, leap) => {
+          const { shoals } = g,
+            b = leap
+              ? Math.random() < 0.4
+                ? leap.b
+                : null
+              : Math.random() < 0.6
+                ? shoals?.near(at.x, at.z, 1.5)[0]
+                : null;
+          shoals?.scare(at.x, at.z, 3);
+          return b ? { held: shoals.take(b) } : leap || Math.random() > 0.2 ? null : { size: 5 };
+        },
+        eaten: c => c.held && g.shoals.drop(c.held),
         ...own,
       },
       { share: TOUCH ? 0.6 : 1, say: (what, b) => this.#say(what, b) },
@@ -214,7 +229,6 @@ export class Smalls extends Small {
           const w = this.#gone(id);
           (this.g.st.book.wild ??= {}).warrens = { ...this.g.st.book.wild.warrens, [id]: { n: w.n + 1, day: Math.floor(this.g.date()) } }; // prettier-ignore
         },
-        shoals: () => this.#fish(),
         reeks: () => this.#reeks(),
       },
       {
@@ -253,30 +267,6 @@ export class Smalls extends Small {
       return null;
     }).filter(Boolean);
     return this.edge.filter((p, i) => (kind === 'bank') === i % 3 > 0 && Math.hypot(p.x - x, p.z - z) < r);
-  }
-  #fish() {
-    const { st } = this.g;
-    if (Math.hypot(st.x - LAKE.x, st.z - LAKE.z) > LAKE.r + 60) return [];
-    // the shoals of the lake (life/fish.js), and small fry in the shallows
-    this.#shore('bank', LAKE.x, LAKE.z, 1e3);
-    this.fry ??= this.edge
-      .filter((p, i) => i % 9 === 4)
-      .map(p => {
-        for (let d = 1; d < 25; d++) {
-          const x = p.x - Math.sin(p.yaw) * d,
-            z = p.z - Math.cos(p.yaw) * d;
-          if (water(x, z) - sample(x, z) > 0.55) return { kind: 'roach', x, z };
-        }
-        return null;
-      })
-      .filter(Boolean);
-    const deep = shoals(
-      LAKE,
-      (this.stock ??= stocked()),
-      this.g.date(),
-      (x, z) => water(x, z) - sample(x, z) > 0.6,
-    );
-    return [...deep, ...this.fry];
   }
   // Flies go to the dead, and to cows.
   #reeks() {

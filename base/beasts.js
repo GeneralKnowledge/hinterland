@@ -556,13 +556,16 @@ export class Beasts {
         v = d > want + 25 ? 5.5 : 1.8;
       } else if ((b.wait -= dt) < 0) {
         b.wait = 5 + 9 * Math.random();
-        b.stroll = !b.stroll;
+        b.stroll = Math.random() < 0.35;
       }
       if (!v && b.stroll) {
         to = a + this.pack.side * 1.57;
         v = 1.3;
       }
-      this.#move(b, dt, v, to, v ? 0.35 : 0);
+      if (v) {
+        this.#straight(b);
+        this.#move(b, dt, v, to, 0.35);
+      } else this.#idles(b, dt, pack.list, 'graze');
       if (d < 260) gone = false;
       out.push(b);
     });
@@ -570,6 +573,22 @@ export class Beasts {
       this.pack = null;
       this.packIn = (shy ? 300 : 120) + 200 * Math.random();
     }
+  }
+  // Nothing to do just now: they sniff about, scratch, sit, play, and look over at whoever is there.
+  #idles(b, dt, mates, mood) {
+    const { v, yaw, low, lie, look, tip, hop, bank } = habit(b, dt, { way: 'wolf', mood, mates, walk: 0.9 }),
+      ease = k => 1 - Math.exp(-dt * k);
+    this.#move(b, dt, b.lie > 0.3 ? 0 : v, yaw, low);
+    b.lie = (b.lie ?? 0) + (lie - (b.lie ?? 0)) * ease(2);
+    b.look = (b.look ?? 0) + (look - (b.look ?? 0)) * ease(5);
+    b.tip = (b.tip ?? 0) + (tip - (b.tip ?? 0)) * ease(5);
+    b.hop = hop;
+    if (bank) b.bank = bank;
+  }
+  // Whoever runs or hunts has nothing else in mind.
+  #straight(b) {
+    if (b.doing) Object.assign(b, { lie: 0, look: 0, tip: 0, hop: 0 });
+    drop(b);
   }
   #dares() {
     const { brave = 0.02 } = this.hunt;
@@ -583,6 +602,7 @@ export class Beasts {
       was = minds.map(m => m.rush),
       bites = hunt(minds, prey, dt, how);
     minds.forEach((m, i) => {
+      this.#straight(m.b);
       const { b } = m,
         dx = m.x - b.x,
         dz = m.z - b.z,
@@ -597,6 +617,7 @@ export class Beasts {
   // Still some way behind it: chase.js says who runs in front and who cuts the corner.
   #relay(dt, b, out) {
     const { list } = this.pack;
+    list.forEach(w => this.#straight(w));
     relay(list, b, this.pack).forEach(({ x, z, v }, i) => {
       const w = list[i];
       this.#move(w, dt, run(w.breath, dt, v, this.air), Math.atan2(w.x - x, w.z - z), 0.3);
@@ -677,7 +698,19 @@ export class Beasts {
           w.off -= dt;
           v *= 0.6;
         }
-        this.#move(w, dt, v, v ? Math.atan2(w.x - x - n.x, w.z - z - n.z) : Math.atan2(w.x - b.x, w.z - b.z), b.fall ? (v ? 0.4 : 1) : 0.7); // prettier-ignore
+        if (b.fall && !v) {
+          // they eat, and look up; one after the other has had enough, and lies down with it still in sight
+          if (P.fed > 25 + 50 * w.seed) this.#idles(w, dt, list, 'rest');
+          else {
+            const t = busy(w, 'eat', dt) + w.seed * 20,
+              up = Math.sin(t * 0.9) > 0.86;
+            this.#move(w, dt, 0, Math.atan2(w.x - b.x, w.z - b.z), up ? 0.1 : 0.94 + 0.06 * Math.sin(t * 6));
+            w.look = up ? 0.8 * Math.sin(t * 0.4) : 0.25 * Math.sin(t * 2.3);
+          }
+        } else {
+          this.#straight(w);
+          this.#move(w, dt, v, v ? Math.atan2(w.x - x - n.x, w.z - z - n.z) : Math.atan2(w.x - b.x, w.z - b.z), b.fall ? 0.4 : 0.7); // prettier-ignore
+        }
         if (far(w, who) < 260) out.push(w);
       });
     if (list.every(w => far(w, who) > 330)) {

@@ -246,6 +246,8 @@ villagers with a talent who draw what mattered to them. Not wanted for now: deer
   of one bridge are alike. Hinterland has no pictures drawn by us.
 - **Something hangs in many houses**, also where nobody draws: bought, or done by somebody who came through for a meal. What it is follows from where the house stands, what it has and who lives there. It is worked out from the house, not saved.
 - **Maps are paper** (Reuben, 10:27). Carters, innkeepers, hunters draw the land as they have it in their head: wrong by as much as they get about little. What is meant to be found is on none of them.
+- **A hide is worth what the season makes of it**, and lasts five days unless it is scraped and dried by a fire. Feathers lie where large birds really stood.
+- **The dog shows, the screen does not.** It smells what the wind brings, stops and points; it follows what was hit and stands by it. It never kills. Deer do not smell the traveller: Reuben was not sure of that.
 - Kept is what a drawing is of, some 150 bytes. Of the traveller's own the sheet itself is kept in the browser's store, and its lines in the save, in case the store is emptied.
 
 ## Bounties (29 December 2026)

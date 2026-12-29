@@ -9,13 +9,19 @@ import { hung } from './camptools.js';
 import { hash } from './random.js';
 
 const { sin, cos, max, min, hypot, atan2, PI, ceil } = Math;
-// Where they sleep, and where they drum.
-export const dens = many =>
-  Array.from({ length: max(2, min(6, ceil(many / 2))) }, (_, i) => {
-    const a = 0.5 + (i / max(2, min(6, ceil(many / 2)))) * 5.2 + 0.3 * hash(i, 2, 866),
-      d = 10.2 + 1.2 * hash(i, 3, 866);
+// Where they sleep, [x, z, turned], in the order in which the shelters went up. site: which camp it is, from siteOf(): the first put theirs up where they
+// liked it, the others where there was still room, and nobody moves house because one more has come.
+export const siteOf = o => Math.round(o.x ?? 0) * 7 + Math.round(o.z ?? 0) * 13;
+export const dens = (many, site = 0) => {
+  const H = (i, k) => hash(site + i * 31, k, 866),
+    sides = [0, 1, 2, 3, 4, 5].sort((p, q) => H(p, 1) - H(q, 1));
+  return sides.slice(0, max(2, min(6, ceil(many / 2)))).map(q => {
+    const a = 0.55 + q * 0.92 + 0.24 * H(q, 2),
+      d = 9.8 + 1.8 * H(q, 3);
     return [sin(a) * d, cos(a) * d, a];
   });
+};
+// Where they drum.
 export const DRUMS = [
   [0.9, 6.3],
   [-0.9, 6.6],
@@ -38,14 +44,18 @@ export const AT = {
   skins: [2.2, 17, 0.1], // where water hangs
 };
 // Where somebody stands who works at one of them, d in front of its middle and u along it, looking at it.
-export const by = ([x, z, a], d = 0.6, u = 0) => [x + cos(a) * u - sin(a) * d, z - sin(a) * u - cos(a) * d, a + PI];
+export const by = ([x, z, a], d = 0.6, u = 0) => [
+  x + cos(a) * u - sin(a) * d,
+  z - sin(a) * u - cos(a) * d,
+  a + PI,
+];
 // Somebody on a trunk, u along it, looking at the fire's side.
 export const onTrunk = (k, u) => {
   const [x, z, a] = AT.trunks[k];
   return [x + cos(a) * u, z - sin(a) * u, a];
 };
 // The way from one place of the camp to another, round the fire and between the shelters: the points in between.
-export function way([x0, z0], [x1, z1], many) {
+export function way([x0, z0], [x1, z1], many, site) {
   const l = [],
     r0 = hypot(x0, z0),
     r1 = hypot(x1, z1),
@@ -53,7 +63,7 @@ export function way([x0, z0], [x1, z1], many) {
   if (r0 > ring !== r1 > ring) {
     // in or out: through the gap that is nearest to where the other end is
     const a = r0 > r1 ? atan2(x0, z0) : atan2(x1, z1),
-      d = dens(many).map(([x, z]) => atan2(x, z)),
+      d = dens(many, site).map(([x, z]) => atan2(x, z)),
       s = [...d].sort((p, q) => p - q),
       gaps = s.map((p, i) => (i + 1 < s.length ? (p + s[i + 1]) / 2 : (p + s[0] + 2 * PI) / 2)),
       off = g => Math.abs(atan2(sin(g - a), cos(g - a))),
@@ -61,8 +71,8 @@ export function way([x0, z0], [x1, z1], many) {
     const out = [sin(g) * 12.6, cos(g) * 12.6],
       into = [sin(g) * 8.2, cos(g) * 8.2];
     return r0 > r1
-      ? [...way([x0, z0], out, many), out, into, ...way(into, [x1, z1], many)]
-      : [...way([x0, z0], into, many), into, out, ...way(out, [x1, z1], many)];
+      ? [...way([x0, z0], out, many, site), out, into, ...way(into, [x1, z1], many, site)]
+      : [...way([x0, z0], into, many, site), into, out, ...way(out, [x1, z1], many, site)];
   }
   const inner = r0 <= ring,
     keep = inner ? 3.7 : 12.9,
@@ -78,7 +88,8 @@ export function way([x0, z0], [x1, z1], many) {
   turn = atan2(sin(turn), cos(turn));
   if (Math.abs(turn) < 0.5) return l;
   const n = ceil(Math.abs(turn) / 0.6);
-  for (let i = 1; i < n; i++) l.push([sin(a0 + (turn * i) / n) * (keep + 0.3), cos(a0 + (turn * i) / n) * (keep + 0.3)]);
+  for (let i = 1; i < n; i++)
+    l.push([sin(a0 + (turn * i) / n) * (keep + 0.3), cos(a0 + (turn * i) / n) * (keep + 0.3)]);
   return l;
 }
 
@@ -86,7 +97,9 @@ const w = { mat: WOOD, solid: false };
 // The work of the camp as it stands at one moment. o: { kill: null | 'whole' | 'skinned', racks: [0 .. 1, how far each hide is on its way to leather],
 // wood: 0 .. 4, how high the pile is, beam: whether a hide lies on it, skins: whether they keep hides at all }. pelt: from works.js.
 export function yard(b, o, h, pelt) {
-  const put = ([x, z, a]) => (u, v, d) => [x + cos(a) * u + sin(a) * d, h(x, z) + v, z - sin(a) * u + cos(a) * d];
+  const put =
+    ([x, z, a]) =>
+    (u, v, d) => [x + cos(a) * u + sin(a) * d, h(x, z) + v, z - sin(a) * u + cos(a) * d];
   let at = put(AT.kill);
   for (const s of [-1, 1]) {
     for (const d of [-0.5, 0.5]) stick(b, at(s * 1.25, -0.2, d), at(s * 1.2, 2.2, -d * 0.12), 0.045);
@@ -134,11 +147,13 @@ export function yard(b, o, h, pelt) {
       if (k === undefined) return;
       pelt(b, (u, v, d) => q(u, 1.12 - v, d), 0.92, k < 0.34 ? DAUB : EARTH);
       for (const s of [-1, 1])
-        for (const v of [0.45, 1.65]) stick(b, q(s * 0.6, v, 0.02), q(s * 0.92, v + (v < 1 ? -0.1 : 0.1), 0.02), 0.008);
+        for (const v of [0.45, 1.65])
+          stick(b, q(s * 0.6, v, 0.02), q(s * 0.92, v + (v < 1 ? -0.1 : 0.1), 0.02), 0.008);
     });
   // the pile: sticks laid between four stakes
   at = put(AT.pile);
-  for (const s of [-1, 1]) for (const d of [-0.42, 0.42]) stick(b, at(s * 0.85, -0.2, d), at(s * 0.88, 1.25, d), 0.035);
+  for (const s of [-1, 1])
+    for (const d of [-0.42, 0.42]) stick(b, at(s * 0.85, -0.2, d), at(s * 0.88, 1.25, d), 0.035);
   for (let i = 0; i < 6 + 13 * (o.wood ?? 0); i++) {
     const r = q => hash(i, q, 1972),
       y = 0.05 + 0.021 * i,

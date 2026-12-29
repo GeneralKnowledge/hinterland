@@ -2,7 +2,7 @@
 // there is, whose it is and who lives in it is in the ledger (ledger.js); this draws what is near and says what can be bumped into.
 import { Mason } from './blocks.js';
 import { house, cart, STONE, DAUB, WOOD, THATCH, STRAW, GLOW, BURNT, EARTH, IRON } from './homes.js';
-import { dens, DRUMS, yard } from './camp.js';
+import { dens, siteOf, DRUMS, yard } from './camp.js';
 import { hash } from './random.js';
 import { brewing } from './homestead.js';
 import { draw as shaped, doorway, hearthAt, DOOR } from './shaped.js';
@@ -825,7 +825,7 @@ export const WORKS = {
         logs(b, -4.6, -2.2, 5, 0.4);
         for (const [x, z, n] of [[4.9, -2.6, 0.5], [5.4, -2.1, 0.36], [-5.2, 3.4, 0.46]]) b.block(x, h(x, z) - 0.04, z, n, n * 0.8, n, { mat: STRAW, yaw: x, tx: 0.7, tz: 0.7, solid: false }); // prettier-ignore
       }
-      for (const [i, [x, z, a]] of dens(o.many ?? 6).entries()) {
+      for (const [i, [x, z, a]] of dens(o.many ?? 6, siteOf(o)).entries()) {
         const c = Math.cos(a),
           s = Math.sin(a),
           at = (u, v, w) => [x + u * c + w * s, h(x, z) + v, z - u * s + w * c]; // w: away from the fire

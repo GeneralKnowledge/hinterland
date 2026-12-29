@@ -202,7 +202,7 @@ void main(){
     h=max(h,engraved(p,.62+lean,.0052,form,smoothstep(.58,1.05,t),k+7.));
     h=max(h,engraved(p,1.45+lean,.0050,form,smoothstep(.76,1.1,t),k+13.));
     // the outline swells and thins, and is gone over where something lies in the shade
-    float o=smoothstep(.42-.16*t,1.02,A.y)*(.60+.45*n1(p*17.+k)+.35*t),twice=.4*smoothstep(.6,1.,at(q+vec2(.0016,.0011)).y)*smoothstep(.4,.8,t);
+    float o=smoothstep(.27-.10*t,.88,A.y)*(.60+.45*n1(p*17.+k)+.35*t),twice=.4*smoothstep(.6,1.,at(q+vec2(.0016,.0011)).y)*smoothstep(.4,.8,t);
     c=mix(paper+.012,vec3(.135,.095,.065),clamp(max(max(o,twice),h)*press*all,0.,.95));
   }else{
     // wood: the knife leaves ridges; they run with the slope of the light, and are as thick as it is dark

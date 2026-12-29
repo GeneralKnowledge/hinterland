@@ -95,16 +95,18 @@ test('whoever is out has no work, and the same day is the same for everybody', (
 });
 test('the way through a camp goes round the fire and between the shelters', () => {
   for (const many of [3, 8, 15])
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 240; i++) {
+      const site = i * 97;
       const a = i * 0.7,
         l = [[Math.sin(a) * 3.1, Math.cos(a) * 3.1], [Math.sin(a * 2.3) * 40, Math.cos(a * 2.3) * 40]]; // prettier-ignore
-      const p = [l[0], ...way(...l, many), l[1]];
+      const p = [l[0], ...way(...l, many, site), l[1]];
       for (let k = 1; k < p.length; k++)
         for (let q = 0; q <= 1; q += 0.05) {
           const x = p[k - 1][0] + (p[k][0] - p[k - 1][0]) * q,
             z = p[k - 1][1] + (p[k][1] - p[k - 1][1]) * q;
           assert.ok(Math.hypot(x, z) > 1.8, 'fire');
-          for (const [X, Z] of dens(many)) assert.ok(Math.hypot(x - X, z - Z) > 1, `shelter, ${many} ${i}`);
+          for (const [X, Z] of dens(many, site))
+            assert.ok(Math.hypot(x - X, z - Z) > 1, `shelter, ${many} ${i}`);
         }
     }
 });

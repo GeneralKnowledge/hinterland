@@ -89,6 +89,14 @@ export function told(e, name, when) {
       return up(`${by} let you in again.`);
     case 'murdered':
       return up(`${by} killed ${e.name} in ${to}.`);
+    case 'struck':
+      return up(
+        `${by} struck ${e.name} in ${to}, ${e.seen ? 'in front of everybody' : 'where nobody saw it'}.`,
+      );
+    case 'asked round':
+      return up(`${e.by}, ${e.what} of ${to}, went to see the others, one at a time, about ${e.name}.`);
+    case 'rose and lost':
+      return up(`${e.by}, ${e.what} of ${to}, said “Enough” to ${e.name}. Nobody else said it.`);
     case 'killed':
       return up(`${by} killed ${e.name}, who worked at ${to}.`);
     case 'helped':
@@ -291,12 +299,19 @@ export function told(e, name, when) {
       return up(`${by} began to gather ${{ full: 'under the full moon', new: 'when there is no moon', every: 'every night' }[e.what]}.`); // prettier-ignore
     case 'gave up':
       return up(`${by} stopped believing in ${BEAST[e.what] ?? 'what they did at night'}.`);
+    case 'broke': {
+      const dread = BEAST[e.what] ? ` had lain awake for nights, listening for ${BEAST[e.what]}, and` : '',
+        does = { ran: 'ran out into the dark', 'lay still': 'would not get up any more', struck: 'beat on whatever was within reach', shouted: 'shouted until it was light', hid: 'crept under a blanket and stayed there', wept: 'could not stop weeping', watched: 'stood staring at the trees and did not hear anybody', held: 'held on to somebody and would not let go' }[e.how]; // prettier-ignore
+      return up(`${e.name} of ${to}${dread} ${does ?? 'could bear no more'}.`);
+    }
     case 'stole food':
       return up(`${by} took food from ${to} in the night.`);
     case 'caught stealing':
       return up(`${e.name}, who lived in the forest, was caught stealing in ${by}.`);
     case 'came in from the wild':
-      return up(`${e.name} came home to ${to} out of the forest.`);
+      return up(
+        `${e.name} came home to ${to} out of the forest${e.what === 'afraid' ? ', because the nights out there were too much' : ''}.`,
+      );
     case 'held':
       return up(
         `in ${by} they caught ${e.name}, one of ${to}, in the barn, and did not know what to do next.`,

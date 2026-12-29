@@ -648,6 +648,7 @@ export class Battle {
     }
     if (hit.part === 'leg') q.leg = Math.min(1.2, q.leg + n * 0.9 + (arrow ? 0.45 : 0.1 * bite));
     if (hit.part === 'arm') q.arm += n;
+    hit.edge = !blunt && !arrow && bite > 0.6;
     // an edge across the throat, or iron on a bare head: that is the end of it, however well they were before
     if (hit.part === 'neck' && !blunt && bite > 0.5) this.fell(q, hit, this.r() < 0.6 ? 0 : 0.1, by);
     else if (q.health <= 0) this.fell(q, hit, this.r() < 0.4 ? 0 : 0.15, by);
@@ -664,6 +665,8 @@ export class Battle {
     q.foe = q.post = q.ward = q.blow = null;
     q.lands = q.stun = q.flat = 0;
     q.wound = hit?.part ?? 'chest';
+    // where exactly, and whether an edge has taken the arm off: what is seen of them afterwards follows from it
+    q.sore = { part: q.wound, side: hit?.side || (q.hand < 0.5 ? -1 : 1), cut: q.wound === 'arm' && !!hit?.edge && q.hand < 0.5 }; // prettier-ignore
     q.t = 0;
     q.mode = 'hurt';
     q.health = left;

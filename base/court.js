@@ -9,6 +9,7 @@
 //   houses  { id: { id, name, coin, grain, trust: what the people think of them, mood: what they think of the ruler, ties: { house: -1..1 }, why: event } }
 //   posts   { coin | grain | roads | judge | ear: who }, the guard's being S.commander   empty { post: since when }   grip { post: 0..1 }
 //   chest   the city's coin   trust  what the people think of the ruler   unpaid  days the guard has waited for its pay
+//   wrong   how much the ruler has done to their own people, as it weighs today   dread  how afraid they are of it: that passes sooner   plot  { by, since, why }  who asks round
 //   regent  who rules for a child   behind { id, since, seen: 0..1 }  whoever has more power than the ruler, and how far that is known
 //   owed    [{ to: house, by: house, what: 'post', day, why }]   secrets [{ of, by, n, why, day }]   held  grain that is kept back on purpose
 //   reigns  [{ name, id, house, from, to, means: how they came to it, maker: who put them there, paid, regent, went: how they lost it, by, trust: what was thought
@@ -227,6 +228,7 @@ export class Court {
     this.#bread();
     this.#grips();
     this.#found();
+    this.#remembers();
     this.#behind();
     this.#ofAge();
     this.#vacant();
@@ -574,6 +576,126 @@ export class Court {
     if (why) h.why = why;
   }
 
+  // ---------------------------------------------------------------- what a ruler does to their own
+  // Whoever rules has struck or killed (dead) one of their own people. name, job: who; post: which they have, if any; hurt: 0..1; seen: how many saw it; e: the
+  // event, where there is one; mind: under which id they are in trade.lives. Nobody rises for it there and then: they are afraid, somebody finds an excuse, and what is left over they remember.
+  // The only place where such a deed becomes numbers. Gives back { e, by: who spoke for the ruler, believed }.
+  wronged({ name, job, post, mind, hurt = 0, dead = false, seen = 0, e }) {
+    const { c, S, trade } = this,
+      R = this.ruler;
+    if (!R) return null;
+    const P = post === 'regent' ? this.regent : post ? this.holder(post) : null,
+      day = Math.floor(trade.day),
+      known = seen / (seen + 2),
+      last = c.struck,
+      again = !dead && !last?.dead && last?.name === name && last.day === day,
+      had = again ? last.hurt : 0,
+      me = P ? this.mind(P) : mind;
+    if (again) {
+      // the same quarrel, and not another one
+      const was = trade.ledger?.s.deeds.findLast(x => x.id === last.e);
+      if (was) Object.assign(was, { hurt: tidy(was.hurt + hurt), seen: Math.max(was.seen, seen) });
+    } else e ??= this.#note(dead ? 'murdered' : 'struck', { by: R.you ? 'you' : R.name, name, job, hurt: tidy(hurt), seen, quiet: seen ? undefined : 1, w: 1 }); // prettier-ignore
+    const id = e?.id ?? last?.e,
+      E = [job === 'guard' ? 'guard' : 'ear', 'ear', 'guard', 'judge'].map(k => this.holder(k)).find(p => p && p !== P); // prettier-ignore
+    c.struck = { name, day, e: id, job, dead: dead || undefined, hurt: tidy(had + hurt) };
+    // both of them remember it: the first blow, and once more when it has become a beating
+    if (dead || !again || (had < 0.5 && had + hurt >= 0.5))
+      trade.lives.happened({ who: [R.you ? 'you' : this.mind(R)], to: dead ? undefined : me, thing: dead ? name : undefined, did: 'struck', living: 1, wrong: dead ? 1 : clamp(0.3 + had + hurt), hurt: dead ? 0 : clamp(had + hurt), danger: dead ? 0 : clamp(0.6 * (had + hurt)), seen: seen / (seen + 4), well: -0.5, place: this.seat }); // prettier-ignore
+    if (dead && me) trade.lives.forget(me);
+    if (dead) c.grave = c.struck; // the last of them who died of it
+    if (P) this.angers(this.house(P), dead ? 1.2 : 0.25 + 0.5 * hurt, id);
+    if (!seen) return { e, by: null, believed: false }; // somebody will be missed, and that is all
+    // Whoever has something to lose by it says that it was not as it looked. How often that is believed goes by how well they say it, and what came before.
+    const speaks = E && !again && (this.kin(E, R) ? 0.5 : 0) + this.house(E).mood + 0.4 * E.greed - 0.6 * E.just * (dead ? 1 : 0.4) - 0.15 * (c.wrong ?? 0) > -0.1, // prettier-ignore
+      believed = !!speaks && this.r() < ((0.5 + E.skill) * (0.4 + c.trust)) / (1 + 2.5 * (c.wrong ?? 0)),
+      w = (dead ? 1 : Math.min(0.5, 0.05 + 0.45 * hurt)) * known * (believed ? 0.45 : 1) * (P ? 1.6 : 1);
+    c.wrong = tidy((c.wrong ?? 0) + w);
+    c.dread = tidy(clamp((c.dread ?? 0) + 0.3 * w, 0, 1.2));
+    c.trust = tidy(clamp(c.trust - 0.07 * w));
+    S.sour = clamp((S.sour ?? 0) + (job === 'guard' || post === 'guard' ? 0.1 : 0.03) * w, 0, 0.6);
+    for (const h of this.houses) {
+      const p = this.head(h);
+      if (p && h.id !== R.house) this.angers(h, 0.16 * w * p.just, h.mood < -0.2 ? null : id);
+    }
+    return { e, by: speaks ? E : null, believed };
+  }
+  // Under which name somebody of this court is in the book of what happened to people (memory.js).
+  mind(p) {
+    return `${this.side}:${p.id}`;
+  }
+  // Whether anybody who has a post has had enough of a ruler who does such things. First they ask round, which can be heard; they do it when enough of the
+  // others would stand with them, or when they are too bold and too foolish to have counted. now: it has just been done in front of them.
+  // Gives back { plot: who began to ask round today }, { fell: who did it } or { failed: who tried }, or null.
+  dares(now = false) {
+    const { c, S } = this,
+      R = this.ruler;
+    if (!R || this.regent || !(c.wrong > 0.15)) return (delete c.plot, null);
+    const l = Object.keys(POSTS).map(k => ({ k, p: this.holder(k) })).filter(o => o.p && o.p !== R).map(({ k, p }) => {
+      const { mood } = this.house(p),
+        push = 0.26 * c.wrong * (0.3 + p.just) + (k === 'guard' ? 1 : 0.3) * (S.sour ?? 0) + 0.6 * Math.max(0, -mood) + 0.4 * (0.5 - c.trust) + 0.6 * Math.max(0, -this.trade.lives.feels(this.mind(p), R.you ? 'you' : this.mind(R))), // prettier-ignore
+        holds = 0.25 + (1 - p.bold) * (0.45 + (c.dread ?? 0)) + 0.5 * Math.max(0, mood) + (this.kin(p, R) ? 0.5 : 0); // prettier-ignore
+      return { k, p, v: push - holds };
+    }); // prettier-ignore
+    const best = most(l, o => o.v),
+      was = l.find(o => o.p.id === c.plot?.by);
+    if (!best || best.v <= 0) return (delete c.plot, null);
+    if (!was || was.v <= 0) {
+      c.plot = { by: best.p.id, since: tidy(this.trade.day), why: c.struck?.e };
+      const e = this.#note('asked round', { by: best.p.name, name: R.name, what: POSTS[best.k].title, why: c.plot.why ? [c.plot.why] : [], quiet: 1, w: 1 }); // prettier-ignore
+      c.plot.e = e?.id;
+      return { plot: best.p };
+    }
+    // the longer they have thought about it, and the worse what they have just seen
+    // but the others have to be asked, and that takes an hour or two
+    const asked = now ? 0.2 + 0.8 * clamp((this.trade.day - c.plot.since) / 0.06) : 1;
+    if (this.r() > asked * ((now ? 0.08 : 0.2) * was.p.bold + was.v * (now ? 0.5 : 0.25))) return null;
+    const { p, k } = was,
+      s = this.#sides(R, p);
+    if (s.b > s.a) return { fell: (this.falls(p, c.plot.e), p) };
+    if (this.r() < 0.35 + 0.6 * p.skill) return null; // they have counted, and wait
+    const h = this.house(p),
+      e = this.#note('rose and lost', { by: p.name, name: R.name, what: POSTS[k].title, why: c.plot.e ? [c.plot.e] : [], w: 2 }); // prettier-ignore
+    delete c.plot;
+    this.dies(p, 'banished');
+    this.angers(h, 0.8, e?.id);
+    c.dread = tidy(clamp((c.dread ?? 0) + 0.3, 0, 1.2));
+    S.uproar = Math.min(1, S.uproar + 0.3);
+    return { failed: p };
+  }
+  // What the ruler has said about it, before the seat. Paid: the family has been given something, and it was called wrong. Denied: p says it for them.
+  owns() {
+    const { c, S } = this;
+    c.wrong = tidy((c.wrong ?? 0) * 0.5);
+    c.trust = tidy(clamp(c.trust + 0.03));
+    S.sour = Math.max(0, (S.sour ?? 0) - 0.08);
+  }
+  denies(p) {
+    const { c } = this,
+      ok = this.r() < ((0.5 + p.skill) * (0.4 + c.trust)) / (1 + c.wrong);
+    if (ok) c.wrong = tidy(c.wrong * 0.7);
+    else c.trust = tidy(clamp(c.trust - 0.06));
+    return ok;
+  }
+  threatens() {
+    const { c, S } = this;
+    c.dread = tidy(clamp((c.dread ?? 0) + 0.25, 0, 1.2));
+    S.sour = clamp((S.sour ?? 0) + 0.06, 0, 0.6);
+  }
+  #clean() {
+    for (const k of ['wrong', 'dread', 'plot', 'struck', 'grave']) delete this.c[k];
+  }
+  // Fear passes in days, and what was done in a season.
+  #remembers() {
+    const { c } = this;
+    if (!c.wrong) return;
+    c.wrong = tidy(c.wrong * 0.96);
+    c.dread = tidy((c.dread ?? 0) * 0.88);
+    const o = this.dares();
+    if (o && !o.fell) this.trade.onDares?.(this.side, o);
+    if (c.wrong < 0.03) this.#clean();
+  }
+
   // ---------------------------------------------------------------- posts
   #vacant() {
     const { c, S, trade } = this;
@@ -700,12 +822,13 @@ export class Court {
   }
   // If it came to a trial of strength between two of them: what stands behind each. Those with a post look at blood, at old scores and at what is right.
   #sides(a, b) {
-    const l = { a: 0, b: 0, with: [] };
+    const l = { a: 0, b: 0, with: [] },
+      { c } = this;
     for (const k in POSTS) {
       const p = this.holder(k);
       if (!p) continue;
       const g = p === a || p === b ? 1 : 0.55 + 0.45 * this.c.grip[k],
-        v = p === a ? 1 : p === b ? -1 : (this.kin(p, a) ? 0.6 : 0) - (this.kin(p, b) ? 0.6 : 0) + 0.5 * (this.tie(p.house, a.house) - this.tie(p.house, b.house)) + 0.3 * (p.just - 0.4) + 0.4 * this.house(p).mood * (this.lord === b ? -1 : 1) + 0.4 * (this.r() - 0.5); // prettier-ignore
+        v = p === a ? 1 : p === b ? -1 : (this.kin(p, a) ? 0.6 : 0) - (this.kin(p, b) ? 0.6 : 0) + 0.5 * (this.tie(p.house, a.house) - this.tie(p.house, b.house)) + 0.3 * (p.just - 0.4) - (c.wrong ?? 0) * 0.22 * p.just * (this.lord === b ? -1 : 1) + 0.4 * this.house(p).mood * (this.lord === b ? -1 : 1) + 0.4 * (this.r() - 0.5); // prettier-ignore
       l[v > 0 ? 'a' : 'b'] += POSTS[k].w * g;
       if (v > 0 && p !== a) l.with.push(p.name);
     }
@@ -852,6 +975,7 @@ export class Court {
       }
     }
     c.late = null;
+    this.#clean();
     delete c.sway;
     c.backers = c.backers.filter(b => b.kind !== 'you');
     this.on?.('crowned', p, o, e);
@@ -877,7 +1001,7 @@ export class Court {
     const p = this.choose({ coup: true, but: [was.id], why: e?.id });
     S.uproar = 0.8;
     S.sour = 0;
-    if (was.you) trade.onFallen?.(this.side, S.ruler);
+    if (was.you) trade.onFallen?.(this.side, S.ruler, by);
     return p;
   }
 
@@ -998,6 +1122,7 @@ export class Court {
     c.late = null;
     c.regent = c.behind = null;
     c.trust = 0.5;
+    this.#clean();
     h.mood = 0.7;
     return p.id;
   }

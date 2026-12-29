@@ -43,23 +43,23 @@ export function town(p, world, sort) {
     world,
     wild: 0,
     tag: world.tag,
-    fields: Array.from({ length: p.fields }, (_, i) => {
-      const a = 1.2 + i * 2.1 + hash(Math.round(p.x), i, 702);
-      return {
-        x: Math.cos(a) * (p.R + 14),
-        z: Math.sin(a) * (p.R + 14),
-        w: 11,
-        d: 8,
-        c: Math.cos(a),
-        s: Math.sin(a),
-        used: true,
-      };
-    }),
+    fields: (p.acres ?? []).map(f => ({ ...f, used: true })),
   };
   h.spots = [{ x: 0, z: 0, r: 6 }];
   layOut(h, road, p.plots ?? 13, p.homes);
-  const w = 6.283 * hash(Math.round(p.x), Math.round(p.z), 703);
-  h.well = { x: 7.1 * Math.cos(w), z: 7.1 * Math.sin(w) };
+  h.well = h.free(8, 2.6, 7); // where they struck water, and not always beside the fire
+  // The fields lie outside the wall, not across it.
+  const wall = wallOf(h),
+    corners = f => [-1, 1].flatMap(a => [-1, 1].map(b => [f.x + (a * f.w * f.c + b * f.d * f.s) / 2, f.z + (b * f.d * f.c - a * f.w * f.s) / 2])); // prettier-ignore
+  for (const f of h.fields)
+    for (
+      let i = 0;
+      i < 30 && corners(f).some(([x, z]) => Math.hypot(x, z) < wall(Math.atan2(z, x)) + 2);
+      i++
+    ) {
+      f.x *= 1.04;
+      f.z *= 1.04;
+    }
   if (sort === 'old') {
     h.plots = h.plots.slice(0, 1);
     Object.assign(h.plots[0], { x: 0, z: -13, r: 9, w: 10, d: 10, yaw: Math.PI });
@@ -684,10 +684,10 @@ export class Towns extends Homes {
     }
     for (const [i, f] of h.fields.entries())
       if (on && f.used)
-        for (let r = 0; r < 6; r++)
-          for (let j = 0; j < 9; j++) {
-            const u = (r - 2.5) * 2.4,
-              v = (j - 4) * 1.7,
+        for (let r = 0; r < Math.round(f.w / 2.4); r++)
+          for (let j = 0; j < Math.round(f.d / 1.7); j++) {
+            const u = (r + 0.5) * 2.4 - f.w / 2,
+              v = (j + 0.5) * 1.7 - f.d / 2,
               x = f.x + u * f.c + v * f.s,
               z = f.z - u * f.s + v * f.c;
             if (road(h.x + x, h.z + z) < 3 || hash(r * 9 + j, i, 765) < 0.12) continue;

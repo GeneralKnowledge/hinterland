@@ -19,7 +19,7 @@ export const COURT = {
   985: { role: 'ear', dye: 13, at: ['seat', 1.5, 0.4, 'idle-listening'] },
   986: { role: 'coin', dye: 4, at: ['seat', 6.2, 4.6, 'idle-foldarms'] },
   987: { role: 'judge', dye: 15, at: ['seat', -6.4, 4.2, 'idle-subtle'] },
-  988: { role: 'grain', dye: 9, at: ['granary', 2.4, 0.7, 'idle-foldarms'] },
+  988: { role: 'grain', dye: 9, at: ['granary', 3.3, 1.2, 'idle-foldarms'] },
   989: { role: 'roads', dye: 7, at: ['gate', 1.8, -24, 'idle-listening'] },
   984: { role: 'regent', dye: 6, at: ['seat', -1.5, 0.4, 'idle-foldarms'] },
 };

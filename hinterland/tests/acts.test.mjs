@@ -27,11 +27,17 @@ test('nobody goes into the ground, and nothing jerks', () => {
         names.forEach((n, i) =>
           assert.ok(now[i * 3 + 1] > (LOW[n] ?? -0.02), `${name} at ${t.toFixed(2)}: ${n} is ${now[i * 3 + 1].toFixed(3)} high`),
         ); // prettier-ignore
-      const v = was && now.map((x, i) => (x - was[i]) * 60);
-      if (fast)
+    }
+    // the same as it is seen: a body that does it
+    const body = new Mover(3);
+    for (let t = 0; t < longOf(name); t += 1 / 60) {
+      body.show(M, { id: 3, yaw: 0, plays: { name, t, other } }, 0, 1 / 60, t, out, 0);
+      const now = [...M.at.slice(0, 45)],
+        v = was && now.map((x, i) => (x - was[i]) * 60);
+      if (fast && t > (ACTS[name].in ?? 0.25) + 0.05)
         for (let i = 0; i < 45; i += 3) {
           const jump = Math.hypot(v[i] - fast[i], v[i + 1] - fast[i + 1], v[i + 2] - fast[i + 2]);
-          assert.ok(jump < 16, `${name} at ${t.toFixed(2)}: ${names[i / 3]} jerks by ${jump.toFixed(1)} m/s`);
+          assert.ok(jump < 11, `${name} at ${t.toFixed(2)}: ${names[i / 3]} jerks by ${jump.toFixed(1)} m/s`);
         }
       fast = v;
       was = now;

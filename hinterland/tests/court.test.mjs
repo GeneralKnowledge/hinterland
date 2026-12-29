@@ -220,3 +220,76 @@ test('everything that happens at court can be said', () => {
     t.advance(4 * YEAR);
   }
 });
+// A ruler who is being played, a while into their reign, and what each of n blows leads to.
+const reigning = (seed, then) => {
+  const t = begun(seed, 20),
+    side = t.sides[seed % 2],
+    o = { t, side, plots: 0, fell: null };
+  t.enthrone(side, { name: 'Ansa', bold: 0.5, just: 0.55, greed: 0.45 });
+  const c = (o.c = t.court(side));
+  c.c.chest = 60;
+  t.onFallen = (_, now, by) => (o.fell ??= { now, by });
+  then?.(o);
+  return o;
+};
+test('one blow does not cost a ruler the seat, and nobody is sent after them for it', () => {
+  for (let seed = 1; seed < 25; seed++) {
+    const { t, side, c, fell } = reigning(seed, ({ c }) => {
+      c.wronged({ name: 'Bero', job: 'guard', hurt: 0.3, seen: 9 });
+      c.dares(true);
+    });
+    t.want(side, 'you', 5, 0, 0);
+    assert.equal(fell, null);
+    assert.ok(t.s.sides[side].ruler.you && c.c.wrong > 0 && c.c.dread > 0);
+    assert.equal(t.heat(side), 0);
+  }
+});
+test('what nobody saw counts for nothing, and what many saw is remembered longer than it is feared', () => {
+  const { t, c } = reigning(4),
+    was = c.c.trust,
+    w = c.wronged({ name: 'Bero', job: 'guard', dead: true, seen: 0 });
+  assert.ok(w.e.quiet && !c.c.wrong && c.c.trust === was);
+  c.wronged({ name: 'Orla', job: 'guard', dead: true, seen: 12 });
+  const { wrong, dread } = c.c;
+  c.dares = () => null;
+  t.advance(t.day + 10);
+  assert.ok(c.c.dread / dread < c.c.wrong / wrong, 'fear goes first');
+  const now = c.c.wrong;
+  c.owns();
+  assert.ok(c.c.wrong < now);
+});
+test('blows to the same person on one day are one event, which says how badly and before how many', () => {
+  const { t, c } = reigning(2);
+  const { e } = c.wronged({ name: 'Bero', job: 'guard', hurt: 0.2, seen: 3 });
+  assert.equal(c.wronged({ name: 'Bero', job: 'guard', hurt: 0.2, seen: 7 }).e, undefined);
+  assert.deepEqual([e.by, e.name, e.hurt, e.seen], ['you', 'Bero', 0.4, 7]);
+  assert.equal(t.ledger.deeds({ kind: 'struck' }, 9).length, 1);
+});
+test('whoever goes on killing their own is put out by somebody who asked round first, sooner here and later there', () => {
+  const took = [];
+  for (let seed = 1; seed < 25; seed++)
+    reigning(seed, o => {
+      let i = 0;
+      while (!o.fell && i < 60) {
+        o.c.wronged({ name: 'g' + i++, job: 'guard', dead: true, seen: 9 });
+        o.plots += o.c.dares(true)?.plot ? 1 : 0;
+      }
+      assert.ok(o.fell && o.plots, `${seed}: ${i}`);
+      assert.ok(!o.c.c.wrong, 'the next one begins with nothing');
+      took.push(i);
+    });
+  assert.ok(new Set(took).size > 4, `${took}`);
+});
+test('whoever was struck by a ruler remembers it, and so does the ruler', () => {
+  const { t, c, side } = reigning(3),
+    P = c.holder('coin');
+  c.wronged({ name: 'Bero', job: 'guard', mind: 'meridian:12', hurt: 0.3, seen: 5 });
+  const once = t.lives.feels('meridian:12', 'you');
+  c.wronged({ name: 'Bero', job: 'guard', mind: 'meridian:12', hurt: 0.3, seen: 5 });
+  assert.ok(t.lives.feels('meridian:12', 'you') < Math.min(once, -0.05), 'a beating is worse than a blow');
+  c.wronged({ name: P.name, post: 'coin', hurt: 0.6, seen: 5 });
+  assert.ok(t.lives.feels(`${side}:${P.id}`, 'you') < 0);
+  assert.equal(t.lives.life('you').moments.length, 3);
+  c.wronged({ name: 'Bero', job: 'guard', mind: 'meridian:12', dead: true, seen: 5 });
+  assert.equal(t.lives.life('meridian:12').moments.length, 0);
+});

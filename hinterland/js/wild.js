@@ -9,7 +9,7 @@ import { JAWS } from 'base/arms.js';
 import { hunt, follow } from 'base/pack.js';
 import { gathers, site, BEASTS } from 'base/bands.js';
 import { heavens } from 'base/moon.js';
-import { dens, DRUMS, AT } from 'base/camp.js';
+import { dens, siteOf, DRUMS, AT } from 'base/camp.js';
 import { plan, at as during, yardAt, living } from 'base/campday.js';
 import { TIERS } from 'base/trade.js';
 import { bearing, YEAR } from 'base/world.js';
@@ -176,7 +176,7 @@ export class Wild {
     }
     if (p > DUSK - 0.02 && p < 0.82)
       return [Math.sin(a) * 3.1, Math.cos(a) * 3.1, { act: 'sit-ground-idle', sit: 1, yaw: a }];
-    const l = dens(n),
+    const l = dens(n, siteOf(b)),
       [x, z, y] = l[i % l.length],
       s = i < l.length ? -0.5 : 0.5;
     return [
@@ -196,7 +196,7 @@ export class Wild {
     let o;
     if (p < DUSK) o = during(this.plan(b, day), num(b.young[i].i), p);
     else {
-      const l = dens(b.men.length),
+      const l = dens(b.men.length, siteOf(b)),
         [x, z, y] = l[(i + 1) % l.length],
         a = 0.55 + i * 0.5,
         A = [Math.sin(a) * 7.6, Math.cos(a) * 7.6],
@@ -391,10 +391,20 @@ export class Wild {
       for (const [k, l] of [
         ['fire', ring(3.3, 0, 6.283)],
         ['round', ring(4.7, 0, 6.283)],
-        ...dens(b.men.length).map(([X, Z], i) => ['den ' + i, [0.4, 0.62, 0.84].map(q => this.#out(b, X * q, Z * q))]), // prettier-ignore
+        ...dens(b.men.length, siteOf(b)).map(([X, Z], i) => ['den ' + i, [0.4, 0.62, 0.84].map(q => this.#out(b, X * q, Z * q))]), // prettier-ignore
         ['yard', ring(13.1, -0.75, 0.5)],
-        ['work', [AT.frames[1], AT.kill, AT.beam, AT.skins, AT.pile].map(q => this.#out(b, q[0], q[1] - 0.9))],
-        ['in', [[0, 13.1], [0.4, 8.4], [0, 3.3]].map(q => this.#out(b, ...q))],
+        [
+          'work',
+          [AT.frames[1], AT.kill, AT.beam, AT.skins, AT.pile].map(q => this.#out(b, q[0], q[1] - 0.9)),
+        ],
+        [
+          'in',
+          [
+            [0, 13.1],
+            [0.4, 8.4],
+            [0, 3.3],
+          ].map(q => this.#out(b, ...q)),
+        ],
       ]) {
         const id = `wild ${b.id} ${x} ${k}`;
         treads.lay(id, l, 0.9, day);
@@ -443,7 +453,7 @@ export class Wild {
         const big = Math.round(this.big(b) * 4) / 4,
           sign = b.ways.sign ?? null,
           drums = b.ways.drums > 0.3;
-        const camp = { id: 'wild' + b.id, kind: 'wild', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, sign, big, drums, many: b.men.length, sig: [sign, big, drums, dens(b.men.length).length, Math.round(b.x)].join('.') }; // prettier-ignore
+        const camp = { id: 'wild' + b.id, kind: 'wild', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, sign, big, drums, style: b.style, shore: b.shore, many: b.men.length, sig: [b.style?.about ?? b.style, sign, big, drums, dens(b.men.length, siteOf(b)).length, Math.round(b.x)].join('.') }; // prettier-ignore
         if (b.film) return [camp];
         const y = yardAt(this.plan(b, day), b, part(day));
         return [camp, { id: 'yard' + b.id, kind: 'yard', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, ...y, sig: [y.kill, y.beam, y.wood, y.skins, y.racks.map(r => (r === undefined ? '-' : +(r > 0.34))).join(''), Math.round(b.x)].join('.') }]; // prettier-ignore
@@ -807,7 +817,8 @@ export class Wild {
       herd = close([...woods.beasts.herds.values()].map(h => h.list[0]).filter(Boolean), 420),
       other = close(this.bands.list.filter(o => o !== b), 1600); // prettier-ignore
     if (gang) return `Nothing moves for a long time. Then a thread of smoke, to the ${side(gang)}: somebody who lives off the road has a fire there. The camp will want to know.`; // prettier-ignore
-    if (herd) return `You sit so still that the wood forgets you. To the ${side(herd)}, not far, there are deer.`;
+    if (herd)
+      return `You sit so still that the wood forgets you. To the ${side(herd)}, not far, there are deer.`;
     if (other) return `When the wind turns you smell another fire, a long way to the ${side(other)}. You are not the only ones out here.`; // prettier-ignore
     return 'You sit so still that a wren lands on your boot. Nobody comes. That is what a good watch is like.';
   }
@@ -1106,12 +1117,16 @@ export class Wild {
             : 'Nothing today. We lay there until our knees were wet, and then a jay told everybody.',
       gather: back && !P.catch ? 'Somebody has been there before us. Boar, or people.' : 'The wood is full of things to eat. Most of them make you ill once.', // prettier-ignore
       seek: back && !P.catch ? 'We walked all morning and found a shoe.' : 'Everybody leaves something behind. You only have to go and look.', // prettier-ignore
-      scout: u > 0.36 ? 'I go all the way round, every morning. If there is somebody, I see them before they see us.' : null,
+      scout:
+        u > 0.36
+          ? 'I go all the way round, every morning. If there is somebody, I see them before they see us.'
+          : null,
       hides: (b.racks?.length ?? 0) > 0 ? 'Scrape it while it is wet, or you may as well throw it away. Then five days on the frame. Do not hurry it.' : 'I do the hides. When there are any.', // prettier-ignore
       watch: 'Somebody has to look the other way while the others sleep.',
       water: 'Water is heavier in the afternoon. Try it, if you do not believe me.',
       needle: skins > 0.4 ? 'Every one of them comes to me in the end. Nobody here has two sleeves that are alike.' : 'Give me that. No, take it off first. There is a hole in it.', // prettier-ignore
-      wood: (b.wood ?? 4) < 3 ? 'The pile is low. It is always low.' : 'I fetch wood. We burn it. I fetch wood.',
+      wood:
+        (b.wood ?? 4) < 3 ? 'The pile is low. It is always low.' : 'I fetch wood. We burn it. I fetch wood.',
       young: fours > 0.3 ? 'They learn it faster than we did. They never had to forget how to walk.' : 'They ask me things all day long. Where does the fire sleep, and so on.', // prettier-ignore
     }[job];
   }
@@ -1152,8 +1167,19 @@ export class Wild {
   //   const f = wild.direct({ x, z, yaw, n: 10, ways: { sign: 'wolf', skins: 1, paint: 1, ink: 'ash', call: 1, drums: 1, fours: 1, rite: 'ring' }, bpm: 108 });
   //   f.at(12.5): twelve and a half seconds into the night (0 run, 14 dance, 27 howl, 36 again)      f.end()
   // act(i, secs), if given, says what each of them does instead of the rite: a place in the world and whatever else a body of crowd.js takes, or null.
-  // look(i): how each of them looks, over what their ways would make of them.
-  direct({ x, z, yaw = 0, n = 10, ways = {}, bpm = BPM, act = null, look = null }) {
+  // look(i): how each of them looks, over what their ways would make of them. style, shore: a camp of base/camps.js.
+  direct({
+    x,
+    z,
+    yaw = 0,
+    n = 10,
+    ways = {},
+    bpm = BPM,
+    act = null,
+    look = null,
+    style = null,
+    shore = null,
+  }) {
     this.film = {
       id: 'film',
       name: 'the Wolfmen',
@@ -1162,6 +1188,8 @@ export class Wild {
       yaw,
       own: 1,
       in: true,
+      style, // one of base/camps.js
+      shore,
       film: { secs: 0, bpm, act, look },
       men: Array.from({ length: n }, (_, i) => ({ i: 8e4 + i, n: 'X' + i, tier: 1, hp: 0.95, since: -99 })),
       ways: { sign: 'wolf', skins: 1, paint: 0.8, ink: 'ash', call: 1, drums: 1, fours: 1, night: 'full', rite: 'ring', guests: 0, fire: true, because: {}, ...ways }, // prettier-ignore

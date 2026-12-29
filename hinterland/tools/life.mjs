@@ -276,6 +276,7 @@ async function king() {
       { trade } = f;
     while (f.s.court.length) f.leaf.body.querySelector('button').click();
     reply(/four guards/).click();
+    const said = f.answer;
     f.leaf.el.querySelector('.shut').click();
     const [l] = trade.route(
         f.seat.id,
@@ -285,10 +286,22 @@ async function king() {
         trade.ways[l[0]].way.find(q => Math.hypot(q[0] - f.at.x, q[1] - f.at.z) > 330) ??
         trade.ways[l[0]].way[0];
     game.visit({ x, z, yaw: 0, pitch: 0 });
-    run(420);
-    return game.crowd.list.filter(o => o.party && Math.hypot(o.x - game.st.x, o.z - game.st.z) < 25).length;
+    run(1100); // they were at the gate, and come running
+    return [
+      game.crowd.list.filter(o => o.party && Math.hypot(o.x - game.st.x, o.z - game.st.z) < 25).length,
+      said,
+      f.suite && [
+        f.suite.inn,
+        f.suite.camp,
+        f.suite.men.map(m => m.hp),
+        Math.hypot(f.suite.x - game.st.x, f.suite.z - game.st.z),
+      ],
+      game.st.T,
+      game.crowd.list.length,
+      game.edge?.wayfarers?.watching,
+    ];
   });
-  say(out >= 3, `${out} guards go along outside the walls`);
+  say(out[0] >= 3, `${out[0]} guards go along outside the walls (${JSON.stringify(out)})`);
   await look(p, 'guards');
   // One world can be lucky either way; -1 is a throne lost.
   const days = { well: 0, 'not at all': 0 };

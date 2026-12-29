@@ -17,4 +17,7 @@ To put songs in: name each after the place it is for, and hand the folder over.
 - How loud all of it is: `LOUD` in `base/music.js`; how long the pauses are: `REST`; how long one has to be somewhere: `STAY`.
 - `node hinterland/tools/music.mjs` plays the game with made-up songs and says whether the right one is heard where it should be.
 
+- `prompts/tracks.yaml` has twelve more to try, written to differ: JewGrass's `kaggle/plan.py` reads it as it is. For a big run, keep only the end
+  of the caption the same and vary the lead instrument, key, metre, tempo, length and shape; key and tempo go in their own fields.
+
 Not built yet, until there are many songs: laying one over another, and going straight from one into the next where their keys and tempos agree.

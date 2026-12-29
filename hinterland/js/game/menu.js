@@ -178,8 +178,9 @@ export function menu(g) {
     report: () => `Hinterland 0.1 alpha. ${stage.report()}`,
     settings: {
       sound,
-      rows: () => [...rows(g.music, (k, v) => shell.settings.put(k, v)), ...drawn()],
-      begin: has => (chosen(g.music, has), again(has)),
+      rows: () => [...rows(g, (k, v) => shell.settings.put(k, v)), ...drawn()],
+      begin: has => (chosen(g, has), again(has)),
+      listen: on => g.listen(on),
     },
     doors: [
       ...(Friends.wanted() ? [] : [['Watch', () => g.watch.choose()]]), // not among friends: their world does not stop for somebody who looks on

@@ -704,11 +704,12 @@ export class Stage extends Frame {
       cam.updateProjectionMatrix();
     }
   }
+  // One square only, if l is given: from the finest up, for each takes over what the last one has (finer).
   settle(T, l) {
     const { x, z } = this.eye;
     const { low, top } = this.clip;
-    if (l !== undefined) return l < low || l >= top ? undefined : this.clip.reset(l, x, z, T);
-    for (let i = low; i < top; i++) this.clip.reset(i, x, z, T);
+    if (l !== undefined) return l < low || l >= top ? undefined : this.clip.reset(l, x, z, T, l > low);
+    for (let i = low; i < top; i++) this.clip.reset(i, x, z, T, i > low);
     this.frame = 0;
   }
   draw(T, { full = false, budget = 2.5, fast = false } = {}) {

@@ -34,6 +34,7 @@ import { USES as CAMP } from './camptools.js';
 import { USES as TOYS } from './playthings.js';
 import { USES as DRILL } from './drill.js';
 import { USES as MEALS } from './mealtools.js';
+import { USES as BEES } from './beetools.js';
 
 const FWD = [0, 0, 1],
   DOWN = [0, -1, 0],
@@ -169,7 +170,18 @@ export const USES = {
     { u: 0.9, end: [0, 1.06, 0.7], from: [0, 1.36, 0.24] },
     { u: 1, end: [0, 1.06, 0.68], from: [0, 1.36, 0.24] },
   ] }] }, // prettier-ignore
-  // the same leaning out of a window. sill: they lie on it, and their legs are in the room behind them, where nobody sees them
+  // a bucketful over the ground in front of them, to wash something away: low, and with a sweep to the side
+  swill: { long: TOSS / 0.55, once: true, lean: 0.24, things: [{ thing: 'bucket',
+    grips: [{ at: [0.125, -0.27, 0], way: [1, 0, 0], flat: true }, { at: [-0.05, -0.44, 0], way: [0, -1, 0], flat: true }], keys: [
+    { u: 0, end: [0, 1.0, 0.36], from: [0, 0.2, 0.33], face: FWD },
+    { u: 0.3, end: [0.04, 0.98, 0.36], from: [0.03, 0.2, 0.36] },
+    { u: 0.45, end: [0.2, 0.92, 0.26], from: [0.18, 0.3, 0.36] },
+    { u: 0.55, end: [0.02, 0.84, 0.74], from: [0.03, 0.96, 0.16] },
+    { u: 0.68, end: [-0.12, 0.72, 0.72], from: [-0.06, 1.16, 0.3] },
+    { u: 0.9, end: [-0.06, 0.74, 0.66], from: [-0.03, 1.16, 0.26] },
+    { u: 1, end: [-0.06, 0.74, 0.64], from: [-0.03, 1.16, 0.26] },
+  ] }] }, // prettier-ignore
+  // the first of these leaning out of a window. sill: they lie on it, and their legs are in the room behind them, where nobody sees them
   tossdown: { long: TOSS / 0.55, once: true, sill: true, lean: 0.62, most: 0.75, things: [{ thing: 'bucket',
     grips: [{ at: [0.125, -0.27, 0], way: [1, 0, 0], flat: true }, { at: [-0.05, -0.44, 0], way: [0, -1, 0], flat: true }], keys: [
     { u: 0, end: [0, 1.36, 0.72], from: [0, 0.5, 0.7], face: FWD },
@@ -183,6 +195,10 @@ export const USES = {
   // ---- carried
   bucket: { walks: true, things: [{ thing: 'bucket', hands: [1], hang: true }] },
   buckets: { walks: true, things: [{ thing: 'bucket', hands: [1], hang: true }, { thing: 'bucket', hands: [-1], hang: true }] }, // prettier-ignore
+  // a bucket in one hand and a broom over the other shoulder
+  cleaner: { long: 1, walks: true, things: [{ thing: 'bucket', hands: [1], hang: true }, { thing: 'broom', hands: [-1], keys: [
+    { u: 0, end: [-0.3, 1.86, -0.42], from: [-0.2, 1.12, 0.3], face: [0, 1, 0] },
+  ] }] }, // prettier-ignore
   basket: { walks: true, things: [{ thing: 'basket', hands: [1], hang: true }] },
   catch: { walks: true, things: [{ thing: 'catch', hands: [1], hang: true }] },
   water: { walks: true, things: [{ thing: 'can', hands: [1], hang: true }] },
@@ -216,6 +232,7 @@ export const USES = {
   ...TOYS,
   ...DRILL,
   ...MEALS,
+  ...BEES,
 };
 
 // What a recorded movement is done with. The recorded right hand leads, the thing is in it, and the left hand finds the other handle.

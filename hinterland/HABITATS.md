@@ -62,6 +62,27 @@ Vultures leave their rocks when the air rises from the warm ground, spread out a
 well before sunset*, gather over a dead animal, come down one by one and leave only bones after some minutes*. An old gazelle dies about one night in five* at each oasis, without the herd growing smaller.
 There are no crows where there are vultures*.
 
+## Crows at a camp, and starlings
+
+A camp or a yard that nobody has been near for five minutes draws one party of crows*. They sit in the nearest treetops and look; one comes down, then the others; each goes off to a
+branch with its piece, and often another is after it. Whoever comes back sends them up. On something dead they carry off a piece of meat in a quarter of an hour*.
+Starlings gather before dark from autumn to spring over a place where they will sleep, on three evenings in five*, close up when a hawk comes through, and pour down together.
+Each bird minds the seven nearest to it and no others.
+
+## Fish
+
+Minnows and roach keep close and bolt all at once; bream are slow and stay deep; perch hang in small loose groups under cover; trout keep a place of their own against the stream; a
+pike stands still and then does not. From the middle of autumn salmon go up the brooks and the river, more of them after rain, each by itself but all in the same days. They rest
+in the pool under a fall and leap where the water comes up again; many fall back.
+
+## Bees and butterflies
+
+A nest sends some forty bees out and in at noon in summer*, so that is what one sees first. Half of all nests part in late spring* (days 12 to 34): the swarm hangs from a bough or a trunk for two days, and
+stings nobody. A straw hive fills in half a year. Who takes all of it has no bees by winter, unless they were drummed over into another hive first. Honey
+and wax are rare because few places have bees and everybody wants them; wax was worth more than honey, for churches burnt it.
+Six kinds of butterfly each have their weeks. Speckled woods, blues and peacocks hold a patch of sun, and two males circle upwards until one leaves, nearly always the stranger; a female is followed and danced round,
+by kind; a pair sits tail to tail for a long while, and then she lays one egg to a leaf, low down.
+
 ## Wild goats
 
 They are ibex by their habits: cliffs of 30 degrees and more to be safe on, and open meadow near them. Mothers live with their kids in one herd, the males in another; two old males join the mothers' herd for
@@ -173,4 +194,9 @@ What grows changes with height, as in the Alps, squeezed into a land whose highe
 [Sandgrouse](https://en.wikipedia.org/wiki/Sandgrouse) ·
 [Mallard](https://canalrivertrust.org.uk/things-to-do/canal-and-river-wildlife/a-spotters-guide-to-waterway-wildlife/duck/mallard) ·
 [Mute swan](https://www.allaboutbirds.org/guide/Mute_Swan/life-history) ·
-[Trees' small habitats](https://woodlandtrust.org.uk/trees-woods-and-wildlife/habitats/microhabitats/)
+[Trees' small habitats](https://woodlandtrust.org.uk/trees-woods-and-wildlife/habitats/microhabitats/) ·
+[Flocks and seven neighbours](https://arxiv.org/abs/0709.1916) ·
+[Swarming](https://en.wikipedia.org/wiki/Swarming_(honey_bee)) ·
+[Beekeeping in the Middle Ages](https://www.beekeepclub.com/medieval-beekeeping/) ·
+[What wax was worth](https://kclpure.kcl.ac.uk/ws/files/88269533/) ·
+[Speckled woods and their sunspots](https://pmc.ncbi.nlm.nih.gov/articles/PMC1914333/)

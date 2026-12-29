@@ -9,6 +9,7 @@ import { smooth, lerp } from './random.js';
 import { STUFF, head as skull, locks, hand } from './anatomy.js';
 import { ANKLE, TIP, HIGH, along, rolled } from './stride.js';
 import { PART, PARTS, LANDS, Jolts } from './moves.js';
+import { strike, TAKES } from './swing.js';
 import { Seated, home as homed } from './seat.js';
 
 const CLOAK = 0,
@@ -317,6 +318,10 @@ export class Traveller {
         since: 0,
         arms,
       };
+  }
+  // A blow through a chosen spot (swing.js), which may still be moved while it is under way.
+  blow(swing) {
+    if (this.moves) this.act = { swing, t: 0, since: 0, rate: 1, long: swing.lands + TAKES };
   }
   // A blow is felt. hit: { part, side } (solid.js); dx, dz: which way it went; force: 1 is a good one.
   feel(hit, dx, dz, force) {
@@ -896,7 +901,7 @@ export class Traveller {
       if (!act.hold && end <= 0) {
         this.act = null;
         w = 0;
-      } else {
+      } else if (!act.swing) {
         legs = act.arms ? 0 : act.whole ? w : w * (1 - Math.min(1, go * 1.5));
         M.sample(act.name, act.t, B);
         if (act.up) M.raise(B, act.name, act.up * Math.min(1, act.t / 0.15));
@@ -928,6 +933,11 @@ export class Traveller {
         homed(this.seat, { x: p.x, y: p.y, z: p.z, yaw: this.yaw }, 0.975),
       );
       legs = Math.max(legs, sat, this.on.k);
+    }
+    const swings = this.act?.swing && strike(M, A, this.act.swing, this.act.t, out, 0, 1 - sat);
+    if (this.act?.swing) {
+      w = swings?.w ?? 0;
+      legs = Math.max(legs, w * (1 - Math.min(1, go * 1.5)));
     }
     this.jolts?.bend(M, A, dt);
     // a movement made of key poses (acts.js), as others have them: plays { name, t, ... }

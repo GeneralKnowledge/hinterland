@@ -1,5 +1,5 @@
 // Herons at the water of the green lands; how they behave is base/waders.js. One keeps to each stretch of shore. On the lake it stands where the shoals are nearest to
-// the bank just then (life/fish.js), so that it shows a fisherman where to throw the line; elsewhere wherever frogs sit. Nothing of it is saved.
+// the bank just then (shoals.js), so that it shows a fisherman where to throw the line; elsewhere wherever frogs sit. Nothing of it is saved.
 import { Waders, DEEP } from 'base/waders.js';
 import { cry } from 'base/calls.js';
 import { hash, smooth } from 'base/random.js';
@@ -69,7 +69,7 @@ export class Herons extends Waders {
         q = depth(X, Z);
       if (q < 0.08) continue;
       if (q > DEEP) return null;
-      const s = this.g.smalls.land.shoals().reduce((m, o) => min(m, hypot(o.x - X, o.z - Z)), 1e9);
+      const s = (this.g.shoals?.lake() ?? []).reduce((m, o) => min(m, hypot(o.x - X, o.z - Z)), 1e9);
       return { x: X, z: Z, yaw, fish: s < 1e9 ? smooth(60, 12, s) : 0.35 };
     }
     return null;

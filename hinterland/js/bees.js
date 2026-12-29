@@ -8,13 +8,13 @@ import { hash, smooth } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
 import { some } from 'base/needs.js';
 import { YEAR } from 'base/world.js';
+import { Beecare } from './beekeeping.js';
 import { shares, ERG, ASHLAR } from './lands.js';
 import { sample, water } from './map.js';
 
 const ASHCOTE = 'wood:-1,1:3', // the village that sells to Birchholt always has some
   CELL = 200, // one piece of forest in three this wide has a nest: far more than in life, or nobody would ever find one
   HIGH = 1.55,
-  PRICE = 6,
   up = s => s[0].toUpperCase() + s.slice(1);
 const own = s => {
   let h = 2166136261;
@@ -30,14 +30,16 @@ export class Hives extends Bees {
         h: sample,
         warm: () =>
           this.season >= 3 ? 0 : smooth(0.02, 0.3, g.sky.sun.y) * (1 - Math.min(1, 1.6 * (g.air?.rain ?? 0))),
-        nests: (x, z, r) => [...this.#wild(x, z, r), ...this.#kept(x, z, r)],
+        nests: (x, z, r) => [...this.#wild(x, z, r), ...this.#kept(x, z, r), ...this.care.nests(x, z, r)],
+        swarms: (x, z, r) => this.care.near(x, z, r),
+        busy: () => [0.7, 1, 0.75, 0][Math.floor(this.season)],
         mouth: n =>
           n.kind === 'skep'
             ? { x: n.x - Math.sin(n.yaw) * 0.3, y: n.y + 0.46, z: n.z - Math.cos(n.yaw) * 0.3 }
             : { x: n.x - Math.sin(n.yaw) * 0.08, y: n.y, z: n.z - Math.cos(n.yaw) * 0.08 },
         flower: (x, z) =>
-          shares(x, z)[ERG] + shares(x, z)[ASHLAR] < 0.4 && water(x, z) < sample(x, z) && !g.solid(x, z, 0.3),
-        smoke: (x, z) => this.fires.some(f => Math.hypot(f.x - x, f.z - z) < 5),
+          shares(x, z)[ERG] + shares(x, z)[ASHLAR] < 0.4 && water(x, z) < sample(x, z) && !g.solidAt(x, sample(x, z) + 0.4, z), // solid() says no to everything near a village
+        smoke: (x, z) => this.fires.some(f => Math.hypot(f.x - x, f.z - z) < 5) || this.care.quiet(x, z),
         safe: () => g.st.out || g.look.inside > 0.5 || water(g.st.x, g.st.z) > sample(g.st.x, g.st.z) + 0.7,
       },
       {
@@ -48,6 +50,7 @@ export class Hives extends Bees {
       },
     );
     this.g = g;
+    this.care = new Beecare(this);
     this.leaf = new Leaf({ title: () => 'A hive of straw', onShut: () => g.shell.play(), lines: () => this.#page() }); // prettier-ignore
   }
   get s() {
@@ -61,6 +64,13 @@ export class Hives extends Bees {
   }
   has(n) {
     return jars(n.kind, this.g.date(), this.s[n.id]);
+  }
+  update(dt, who, v) {
+    super.update(dt, who, v);
+    this.care.update();
+  }
+  nest(id, o) {
+    return this.#nest(id, o);
   }
   // The thickest trunk near a chosen point in that piece of forest. Nobody's.
   #wild(x, z, r) {
@@ -90,21 +100,35 @@ export class Hives extends Bees {
       { yard } = this.g;
     for (const { key, h } of yard.places()) {
       if (Math.hypot(h.x - x, h.z - z) > r + 60 || !this.keeps(key, h) || !h.plots.length) continue;
-      const i = Math.floor(own(key + 'bees') * Math.min(h.plots.length, h.world.s.places[h.id].houses)),
-        p = h.plots[i] ?? h.plots[0],
+      for (const n of this.row(key, h))
+        if (Math.hypot(n.x - x, n.z - z) < r) l.push(this.#nest(n.id, n));
+    }
+    return l;
+  }
+  // Where the hives of a village stand: behind one house, or the next that has room behind it.
+  row(key, h) {
+    this.rows ??= new Map();
+    const was = this.rows.get(key),
+      many = Math.min(h.plots.length, h.world.s.places[h.id].houses);
+    if (was && was.plots === h.plots && was.many === many) return was.l;
+    const clear = (X, Z) => [...h.plots, ...(h.spots ?? [])].every(q => Math.hypot(q.x - X, q.z - Z) > q.r + 0.4) && h.fields.every(f => Math.abs(X - f.x) > f.w || Math.abs(Z - f.z) > f.d), // prettier-ignore
+      first = Math.floor(own(key + 'bees') * many);
+    let l = [];
+    for (let t = 0; t < many && !l.length; t++) {
+      const i = (first + t) % many,
+        p = h.plots[i],
         s = Math.sin(p.yaw),
-        c = Math.cos(p.yaw),
-        clear = (X, Z) =>
-          [...h.plots, ...(h.spots ?? [])].every(q => Math.hypot(q.x - X, q.z - Z) > q.r + 0.4);
+        c = Math.cos(p.yaw);
       for (let k = 0; k < 2 + Math.floor(3 * own(key + 'skeps')); k++) {
-        const a = p.d / 2 + 5.5,
+        const a = p.d / 2 + 5.5 - (t % 3),
           b = (k - 1.2) * 1.15,
           X = h.x + p.x + s * a + c * b,
           Z = h.z + p.z + c * a - s * b;
-        if (Math.hypot(X - x, Z - z) > r || !clear(X - h.x, Z - h.z) || water(X, Z) > sample(X, Z)) continue;
-        l.push(this.#nest(`${key}/${k}`, { kind: 'skep', x: X, y: sample(X, Z), z: Z, yaw: p.yaw + Math.PI + 0.3 * Math.sin(k * 5), coat: k % 2, of: { key, h, i } })); // prettier-ignore
+        if (!clear(X - h.x, Z - h.z) || water(X, Z) > sample(X, Z)) continue;
+        l.push({ id: `${key}/${k}`, kind: 'skep', x: X, y: sample(X, Z), z: Z, yaw: p.yaw + Math.PI + 0.3 * Math.sin(k * 5), coat: k % 2, of: { key, h, i } }); // prettier-ignore
       }
     }
+    this.rows.set(key, { plots: h.plots, many, l });
     return l;
   }
   keeps(key, h) {
@@ -119,6 +143,15 @@ export class Hives extends Bees {
     this.known.set(id, n);
     return Object.assign(n, o);
   }
+  // One jar less in it: each is a third of the time it takes to fill.
+  sip(n) {
+    this.s[n.id] = Math.max(this.s[n.id] ?? -1e9, this.g.date() - FULL) + FULL / MOST.skep;
+  }
+  // What a jar costs where they keep bees: by how much there is, and how many want it (base/needs.js).
+  price(key) {
+    const N = this.g.needs?.needs;
+    return N?.trade.node[key] ? Math.max(3, Math.round(N.price(key, 'honey'))) : 6;
+  }
   // What the hives of a village give in a day, for whoever counts such things (base/needs.js).
   makes(key) {
     const p = this.g.yard.places().find(q => q.key === key);
@@ -130,7 +163,7 @@ export class Hives extends Bees {
 
   // ---- what the traveller can do
   hands(st) {
-    const l = [];
+    const l = this.care.hands(st);
     for (const n of this.nests) {
       const d = Math.hypot(n.x - st.x, n.z - st.z);
       if (d > 1.9) continue;
@@ -146,7 +179,7 @@ export class Hives extends Bees {
   take(n) {
     const { g } = this,
       jar = this.has(n),
-      quiet = this.fires.some(f => Math.hypot(f.x - n.x, f.z - n.z) < 5);
+      quiet = this.land.smoke(n.x, n.z);
     if (!jar) {
       g.hint(this.season >= 3 ? 'They hang together in there, and hum. There is nothing to spare.' : 'Empty comb. They have only begun to fill it again.', 5); // prettier-ignore
       return 0;
@@ -181,14 +214,19 @@ export class Hives extends Bees {
   }
   #page() {
     const { g, at: n } = this,
-      { st } = g,
-      { h } = n.of,
+      { st } = g;
+    if (n.own) {
+      const l = [];
+      return this.care.page(n, (label, f, quiet) => l.push({ act: [label, () => (g.shell.play(), f())], quiet }), l);
+    }
+    const { h, key } = n.of,
       { world, id } = h,
       place = world.s.places[id],
       jar = this.has(n),
       kept = world.kept[id],
       cold = !kept && world.you(place.folk) < -0.3,
       coin = Math.floor(st.bag.coin),
+      PRICE = this.price(key),
       l = [
         { text: `It belongs to a house in ${up(world.set.places[id].name)}. You can hear them inside.`, small: ['They have eaten most of what they had.', 'It is getting heavy.', 'It is as heavy as it will be this year.', 'They are asleep, or nearly. It is warm if you lay your hand on it.'][Math.floor(this.season)] }, // prettier-ignore
       ],
@@ -199,8 +237,7 @@ export class Hives extends Bees {
     else if (coin < PRICE) l.push({ text: `A jar would be ${PRICE} coins. You have ${coin}.` });
     else
       act(`Buy a jar of honey for ${PRICE} coins (you have ${coin})`, () => {
-        // each jar is a third of the time it takes to fill
-        this.s[n.id] = Math.max(this.s[n.id] ?? -1e9, g.date() - FULL) + FULL / MOST.skep;
+        this.sip(n);
         st.bag.coin -= PRICE;
         const house = kept && g.village.L && this.#house(n);
         if (house) g.village.L.sell(g.village.L.head(house), 'food', 1, PRICE);
@@ -208,6 +245,7 @@ export class Hives extends Bees {
         g.needs.add('honey', 1);
         g.hint('They lift the straw a little, and take it out with a wooden spoon. Not one bee minds.', 5);
       });
+    if (!cold && g.date() % 1 <= 0.72) this.care.sells(act, h, kept);
     if (jar) act('Take the honey without asking', () => this.take(n), true);
     return l;
   }

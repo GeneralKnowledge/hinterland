@@ -183,6 +183,7 @@ export class Wayfarers extends Part {
     return id === 'you'
       ? 'you'
       : (trade.node[id]?.name ??
+          trade.inns?.get(id)?.name ??
           trade.set.sides[id]?.name ??
           trade.s.names?.[id] ??
           trade.gang(id)?.name ??
@@ -936,6 +937,10 @@ export class Wayfarers extends Part {
             'sacked',
             'armoury burnt',
             'left empty',
+            'grew',
+            'gathered outside',
+            'torn down',
+            'joined the city',
             'settled',
             'goods returned',
             'bread given',

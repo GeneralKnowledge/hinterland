@@ -11,7 +11,7 @@ import { put, rag, sack, basket, stool, barrel } from 'base/goods.js';
 import { hash } from 'base/random.js';
 
 const { sin, cos, atan2, PI } = Math,
-  OUT = 0.7, // from where one stands before a door to the door
+  OUT = 0.66, // from where one stands before a door to the door
   // what the men say, those whose house it is, and those who were hurt
   SAYS = [
     [

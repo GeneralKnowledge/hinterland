@@ -1,6 +1,7 @@
 // The law as whoever is playing meets it. In Birchholt and Ashcote it is lives/law.js, by which everybody there is judged: here is only what one sees of it
 // and can say. In the two cities the same rule (base/law.js) goes by what base/trade.js has been told, and whoever has the seat is the judge.
 // Nowhere is anything known that nobody saw. Kept in the ledger (st.book.law): { cities: { side: { record, known, out, told } }, doors }.
+import { standing } from 'base/homes.js';
 import { Leaf } from 'base/leaf.js';
 import { tries, weight } from 'base/law.js';
 import { now } from 'record/form.js';
@@ -10,7 +11,6 @@ import { wind } from './asking.js';
 const TOWN = '-1,1:2',
   FARM = '-1,1:3',
   FIRST = 50000, // as in village.js
-  WALL = 232, // how far from its middle a city's wall is (city.js)
   POOR = 150, // so much coin for its poor a city counts, and no more
   GIFT = 0.4, // days of staying away that one coin stands for
   GOOD = 10, // and one good deed they have heard of
@@ -195,7 +195,7 @@ export class Law {
       const s = v.at(id);
       for (const home of v.b.members(s)) {
         const i = v.L.rest.house?.[s]?.[home],
-          m = i === undefined || !v.b.members(home).length ? null : h.plots[i % Math.max(1, h.plots.length)];
+          m = i === undefined || !v.b.members(home).length ? null : h.plots[i % standing(h)];
         if (!m) continue;
         const r = m.d / 2 + 0.9,
           d = Math.hypot(h.x + m.x - Math.sin(m.yaw) * r - st.x, h.z + m.z - Math.cos(m.yaw) * r - st.z);
@@ -256,7 +256,11 @@ export class Law {
   // How a city stands to somebody it has sent away, over what it feels: for its gates and its guards. Null: as always.
   bars(city) {
     if (!this.kept.cities[city.side]?.out || this.reigns(city.side)) return null;
-    return D(city.at, this.g.st) < WALL ? -0.6 : -0.3;
+    return this.#beyond(city, this.g.st) > 0 ? -0.3 : -0.6;
+  }
+  // How far outside the wall of a city somebody is, 0 inside.
+  #beyond({ at, site }, st) {
+    return D(at, st) > site.most ? D(at, st) - site.most : site.outside(st.x - at.x, st.z - at.z);
   }
   // A guard, or whoever was sent for it, has beaten them: they are not left in a ditch, but brought before the seat. What to do then, or null.
   takes(o) {
@@ -369,7 +373,7 @@ export class Law {
   #gates(st, l) {
     const { g } = this;
     for (const c of g.cities) {
-      if (!c.built || this.reigns(c.side) || Math.abs(D(c.at, st) - WALL) > 35) continue;
+      if (!c.built || this.reigns(c.side) || D(c.at, st) > c.site.most + 35) continue;
       const o = this.kept.cities[c.side],
         d = Math.min(...c.gates.map(x => D(x.at, st)));
       if (!o || d > 15) continue;

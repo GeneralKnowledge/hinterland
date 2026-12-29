@@ -15,7 +15,7 @@ const D = (p, x, z) => Math.hypot(p.x - x, p.z - z),
 export const FAR = 330; // nothing of it is further from the water
 
 // Clear of towns and of what is left of older ones.
-const alone = (x, z, r) => {
+export const alone = (x, z, r) => {
   const R = realm(Math.floor(x / SIZE), Math.floor(z / SIZE));
   return (
     !R.places.some(p => D(p, x, z) < p.R + 40 + r) && !R.ruins.some(q => D(q, x, z) < q.r * 1.6 + 14 + r)

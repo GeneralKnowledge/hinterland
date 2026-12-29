@@ -1,11 +1,17 @@
 // What grows where. Meadow by the water, ferns under the trees, reeds with wet feet, forest up the sides until it gets too high.
 import { Cover, blades, fronds, bush, FINE, BROAD, NEEDLE } from 'base/plants.js';
-import { Grove, KINDS as LOW, HIGH } from 'base/trees.js';
+import { Grove, KINDS as ANY, HIGH, OAK, BEECH, SPRUCE, BIRCH, ALDER as BY_WATER } from 'base/trees.js';
+import { among } from 'base/niche.js';
+import { where } from 'base/where.js';
 import { noise, hash, smooth } from 'base/random.js';
 import { sample, out, river, half, middle, floorWide } from './land.js';
 
+const LOW = [OAK, BEECH, SPRUCE, BIRCH, BY_WATER, { ...ANY[3] }]; // the last is willow
 export const KINDS = [...LOW, ...HIGH];
-const [LARCH, CEMBRA, DWARF, ALDER] = HIGH.map((_, i) => LOW.length + i);
+const [, , DWARF, ALDER] = HIGH.map((_, i) => LOW.length + i),
+  BY = Object.fromEntries(KINDS.map((k, i) => [k.name, i])),
+  FLOOR = ['oak', 'beech', 'fir', 'birch', 'alder', 'willow'],
+  SLOPE = ['beech', 'fir', 'larch', 'stone pine'];
 // How far up the mountains a place is, by what grows there: 0 to 1 leafy wood, to 2 dark firs, to 3 larch and pine up to the last trees, to 4 low
 // scrub, to 5 mountain meadow, and above that stone and snow. sun: how much it leans to the south, where everything climbs higher.
 const BELTS = [-60, 240, 470, 690, 830, 1020];
@@ -15,6 +21,12 @@ export function belt(x, z, y = sample(x, z), sun = 0) {
     if (up < BELTS[i]) return Math.max(0, i - 1 + (up - BELTS[i - 1]) / (BELTS[i] - BELTS[i - 1]));
   return 5 + (up - BELTS[5]) / 200;
 }
+// How warm it is that far up, over the year, for base/niche.js.
+const WARM = [10, 7.9, 5.5, 2.6, 1.4, 0.2];
+export const warmth = b1 => {
+  const i = Math.min(4, Math.floor(b1));
+  return WARM[i] + (WARM[i + 1] - WARM[i]) * Math.min(1, b1 - i);
+};
 export const HILLS = 300; // below that height nothing is asked about belts
 // What stands on high ground: null where it is nothing. b1: its belt.
 function high(x, z, a, b, y, b1, slope) {
@@ -36,11 +48,12 @@ function high(x, z, a, b, y, b1, slope) {
   // The last trees stand further and further apart, smaller, and in the lee of each other.
   const thin = smooth(3.25, 2.4, b1);
   if (b1 < 3.25 && a < wood * (0.55 + 0.6 * clump) * 1.05 * thin) {
-    const fir = smooth(2.7, 1.8, b1);
-    return {
-      kind: b < 0.75 * fir ? 2 : b < 0.75 * fir + (1 - 0.75 * fir) * (0.62 + 0.3 * clump) ? LARCH : CEMBRA,
-      size: (0.6 + 0.6 * luck ** 1.4) * (1 - 0.42 * smooth(2.2, 3.2, b1)),
-    };
+    const t = among(SLOPE, { rain: 1.1, wet: 0, rich: 0, warm: warmth(b1) }, x, z, b);
+    if (t)
+      return {
+        kind: BY[t.name],
+        size: (0.6 + 0.6 * luck ** 1.4) * (1 - 0.42 * smooth(2.2, 3.2, b1)),
+      };
   }
   const low = smooth(2.45, 3.1, b1) * smooth(4.15, 3.4, b1) * smooth(-0.12, 0.3, clump);
   if (slope < 1.1 && a < 0.62 * low)
@@ -74,12 +87,22 @@ export function plant(x, z, a, b) {
   const rel = y + 0.006 * z,
     dr = Math.abs(x - river(z)) - half(z),
     d = Math.abs(x - middle(z)) - floorWide(z),
-    patch = noise(x / 150, z / 150, 62);
-  let kind;
-  if (dr < 26) kind = b < 0.72 ? 3 : 1;
-  else if (rel > 330 + 90 * patch) kind = 2;
-  else if (d > 40 && b < 0.1 + 0.5 * smooth(120, 330, rel)) kind = 2;
-  else kind = patch > 0.15 ? (b < 0.62 ? 1 : 0) : b < 0.78 ? 0 : b < 0.9 ? 1 : 3;
+    rain = where.rain?.(x, z) ?? 1,
+    t = among(
+      FLOOR,
+      {
+        rain,
+        wet: 0.85 * smooth(30, 5, dr),
+        // clay on the valley's floor, light and stony up its sides
+        rich: 0.5 - 0.7 * smooth(-10, 60, d) + 1.1 * noise(x / 150, z / 150, 62),
+        warm: warmth(belt(x, z, y, -gz)) + 6.5 * (1 - rain),
+      },
+      x,
+      z,
+      b,
+    );
+  if (!t) return null;
+  const kind = BY[t.name];
   const size =
     (lone ? 1.15 : 0.62 + 0.62 * hash(Math.round(x * 7), Math.round(z * 7), 63) ** 1.4) *
     (1 - 0.35 * smooth(420, 760, rel));

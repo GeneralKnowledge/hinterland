@@ -17,7 +17,9 @@ import { Homesteads } from '../homesteads.js';
 import { tidy } from '../steading.js';
 import { swept as yarded } from '../crossings.js';
 import { pastured } from '../homesteads/bounds.js';
-import { Outskirts, nobody } from '../outskirts.js';
+import { cities as sites } from '../cities.js';
+import { felled } from '../grows.js';
+import { Outskirts, nobody, taken } from '../outskirts.js';
 import { Arena } from '../arena.js';
 import { within } from 'base/blocks.js';
 
@@ -122,10 +124,12 @@ export function country(g) {
     [ring, () => Math.hypot(eye.x - RING.x, eye.z - RING.z) < 5000 + 2 * lift()],
   ]);
   const lands = [...near.keys()];
-  swept.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z);
+  felled.test = (x, z, r) => edge.outside.test(x, z, r);
+  taken.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z, 4);
+  swept.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z) || edge.outside.test(x, z, 1.4);
   // Nobody lives alone right beside a city, a farm on the road or a gang.
   nobody.test = (x, z) =>
-    CITIES.some(c => Math.hypot(x - c.x, z - c.z) < c.flat + 25) ||
+    CITIES.some(c => Math.hypot(x - c.x, z - c.z) < sites[c.id].most + 25) ||
     roads.set.lairs.some(l => Math.hypot(l[0] - x, l[1] - z) < 28) ||
     yarded(x, z, 12);
 
@@ -231,7 +235,12 @@ export function country(g) {
   const crowd = {
     marks(...a) {
       const l = folk().flatMap(p => p.people.marks(...a));
-      l.push(...g.smalls.marks(...a), ...g.rovers.marks(...a), ...g.ibex.marks(...a));
+      l.push(
+        ...g.smalls.marks(...a),
+        ...g.rovers.marks(...a),
+        ...g.ibex.marks(...a),
+        ...g.marmots.marks(...a),
+      );
       if (here(woods)) l.push(...woods.beasts.marks(...a));
       l.push(...g.edge.watering.herd.marks(...a));
       for (const p of [woods, vale]) if (here(p)) l.push(...p.wild.marks(...a));
@@ -254,6 +263,7 @@ export function country(g) {
           ) ||
           ((!of || of === g.rovers) && g.rovers.struck(...a)) ||
           ((!of || of === g.ibex) && g.ibex.struck(...a)) ||
+          ((!of || of === g.marmots) && g.marmots.struck(...a)) ||
           ((!of || of === g.smalls) && g.smalls.struck(...a)));
       if (w) {
         sound.thud(0.6);

@@ -292,7 +292,8 @@ function terrain(o) {
         Z = j * 4,
         y = ground(X, Z);
       v =
-        y > water(X, Z) + 0.4 &&
+        // also a step to either side: beside a fall the water stands metres higher just round the corner
+        [0, 1, 2, 3, 4].every(k => y > water(X + [0, 3, -3, 0, 0][k], Z + [0, 0, 0, 3, -3][k]) + 0.4) &&
         old(X, Z) > 1 &&
         abs(y - o.y - o.gx * (X - o.x) - o.gz * (Z - o.z)) < 5.5 &&
         hypot(ground(X + 3, Z) - y, ground(X, Z + 3) - y) < 1.3;
@@ -506,8 +507,12 @@ export function way(o, a, b, g = grown(o)) {
     for (let j = 0; j < into.length; j++)
       if (long(out[i], into[j]) < 1.4 && !barred(g, out[i], into[j]))
         return tidy([...out.slice(0, i + 1), ...into.slice(0, j + 1).reverse()]);
-  // each lane as far as the edge of the green, or right in where somebody's wall stands out between the two
-  if (barred(g, out.at(-1), into.at(-1)))
+  // each lane as far as the edge of the green, or further in where somebody's wall stands out between the two
+  const wall = () => {
+    const l = [out.at(-1), ...past(o, out.at(-1), into.at(-1)), into.at(-1)];
+    return l.some((q, i) => i && barred(g, l[i - 1], q));
+  };
+  if (wall())
     for (const [l, c] of [
       [out, A],
       [into, B],
@@ -515,6 +520,8 @@ export function way(o, a, b, g = grown(o)) {
       const q = c?.out?.find(q => long(q, [o.x, o.z]) <= GREEN);
       if (q) l.push(q);
     }
+  if (wall())
+    for (const l of [out, into]) l.push([o.x + (l.at(-1)[0] - o.x) * 0.7, o.z + (l.at(-1)[1] - o.z) * 0.7]);
   return tidy([...out, ...past(o, out.at(-1), into.at(-1)), ...into.reverse()]);
 }
 export const barred = (g, a, b) =>
@@ -669,7 +676,19 @@ function about(g, c, a, b) {
           ? [corner(k, -p.d / 2 - 1)]
           : [];
     };
-  return side(a) === side(b) ? [a, b] : [a, ...out(a), ...out(b).reverse(), b];
+  if (side(a) !== side(b)) return [a, ...out(a), ...out(b).reverse(), b];
+  if (!barred(g, a, b)) return [a, b];
+  // on the same side of the house, but the wall has a bend there
+  let best = null,
+    least = 1e9;
+  for (let i = 1; i < 60; i++) {
+    const R = 1.2 * Math.sqrt(i),
+      q = [0, 1].map(k => (a[k] + b[k]) / 2 + R * [sin, cos][k](i * 2.4)),
+      L = long(a, q) + long(q, b);
+    if (L < least && side(q) === side(a) && within1(c.line, ...q) && !barred(g, a, q) && !barred(g, q, b))
+      [best, least] = [q, L];
+  }
+  return best ? [a, best, b] : [a, b];
 }
 const mid = l => [l.reduce((v, q) => v + q[0], 0) / l.length, l.reduce((v, q) => v + q[1], 0) / l.length];
 // Across the green, not through the fire or the well.

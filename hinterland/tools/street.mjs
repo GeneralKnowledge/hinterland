@@ -28,16 +28,17 @@ await p.evaluate(n => {
   document.getElementById('title').hidden = true;
   window.C = game.cities[+n];
   window.L = C.street;
-  window.A = L.span[0];
   window.run = (n, dt = 1 / 30) => {
     for (let i = 0; i < n; i++) game.update(dt);
   };
-  // To (r, a), looking at (q, b), when the street's own day is u gone. It never goes back: if that is over for today, tomorrow.
-  window.go = (r, a, q, b, u, up = 0) => {
-    const x = C.at.x + Math.cos(a) * r,
-      z = C.at.z + Math.sin(a) * r,
-      tx = C.at.x + Math.cos(b) * q,
-      tz = C.at.z + Math.sin(b) * q,
+  // In the middle of the street, so many metres along it.
+  window.mid = (s, across = 0) => L.along.at(s, across);
+  // To [x, z] in the city, looking at [u, v], when the street's own day is u gone. It never goes back: if that is over for today, tomorrow.
+  window.go = ([a, b], [c, d], u, up = 0) => {
+    const x = C.at.x + a,
+      z = C.at.z + b,
+      tx = C.at.x + c,
+      tz = C.at.z + d,
       { st } = game;
     if (u !== undefined) {
       let T = Math.floor(st.T) - 1 + u - 0.14;
@@ -65,7 +66,7 @@ const look = async name => {
 
 async function walk() {
   const r = await p.evaluate(() => {
-    go(186, A + 0.1, 186, A + 0.4, 0.5);
+    go(mid(20), mid(70), 0.5);
     const S = L.street,
       faults = [],
       acts = {},
@@ -95,7 +96,7 @@ async function walk() {
           for (const t of C.around(o.x, o.z, 0.1))
             for (const h of t.solids) {
               const c = Math.cos(t.d.yaw), k = Math.sin(t.d.yaw), x = o.x - t.d.x, z = o.z - t.d.z, y = o.y - t.d.y, u = x * c - z * k, v = x * k + z * c; // prettier-ignore
-              if (h.lo[1] < y + 1 && h.hi[1] > y + 0.8 && (h.planes ?? []).every(q => q[0] * u + q[1] * (y + 1) + q[2] * v < q[3] - 0.15) && u > h.lo[0] + 0.2 && u < h.hi[0] - 0.2 && v > h.lo[2] + 0.2 && v < h.hi[2] - 0.2) faults.push(`${m.p.name} (${o.act ?? 'walking'}, r ${o.r.toFixed(1)}) in a wall at ${S.s.u.toFixed(3)}`); // prettier-ignore
+              if (h.lo[1] < y + 1 && h.hi[1] > y + 0.8 && (h.planes ?? []).every(q => q[0] * u + q[1] * (y + 1) + q[2] * v < q[3] - 0.15) && u > h.lo[0] + 0.2 && u < h.hi[0] - 0.2 && v > h.lo[2] + 0.2 && v < h.hi[2] - 0.2) faults.push(`${m.p.name} (${o.act ?? 'walking'}, ${(o.x - C.at.x).toFixed(1)} ${(o.z - C.at.z).toFixed(1)}) in a wall at ${S.s.u.toFixed(3)}`); // prettier-ignore
             }
       }
       for (const id of last.keys()) if (!S.s.people[id]) last.delete(id);
@@ -121,7 +122,7 @@ async function walk() {
   );
 }
 async function day() {
-  console.log(await p.evaluate(() => (go(186, A + 0.1, 186, A + 0.4, 0.05), L.said.list().join('\n'))));
+  console.log(await p.evaluate(() => (go(mid(20), mid(70), 0.05), L.said.list().join('\n'))));
   for (const [name, u, f] of [
     ['1-oven', 0.09, 'oven'],
     ['2-slops', 0.142, 'mid'],
@@ -136,10 +137,9 @@ async function day() {
     const r = await p.evaluate(
       ([u, f]) => {
         const S = L.street,
-          b = S.baker,
-          [br, ba] = S.front(b, 5.2, 1.9);
-        if (f === 'oven') go(br + (br > 186 ? -1 : 1), ba - 0.035, ...S.front(b, 0.4, 1.6), u, 0.02);
-        if (f === 'mid') go(187.4, A + 0.12, 186, A + 0.4, u, 0.0);
+          b = S.baker;
+        if (f === 'oven') go(S.front(b, 5, 6), S.front(b, 0.4, 1.6), u, 0.02);
+        if (f === 'mid') go(mid(22, 1.4), mid(75), u, 0.0);
         const find = ok => {
           for (let i = 0; i < 80; i++) {
             const e = L.walk.find(e => e.m && !e.o.hid && ok(e));
@@ -148,8 +148,8 @@ async function day() {
           }
         };
         if (!['oven', 'mid'].includes(f)) {
-          go(186, A + 0.3, 186, A + 0.4, u);
-          const e = find({ porter: e => e.load && e.o.go && e.o.r > 181, beggar: e => e.m.rank === 'doorless' && e.o.more?.begs && !e.o.go, lord: e => e.m.rank === 'seat' && e.o.r > 180, watch: e => e.o.more?.light && e.o.go }[f]); // prettier-ignore
+          go(mid(55), mid(75), u);
+          const e = find({ porter: e => e.load && e.o.go && L.along.near(e.o.x - C.at.x, e.o.z - C.at.z)[0] < 6, beggar: e => e.m.rank === 'doorless' && e.o.more?.begs && !e.o.go, lord: e => e.m.rank === 'seat' && L.along.near(e.o.x - C.at.x, e.o.z - C.at.z)[0] < 6, watch: e => e.o.more?.light && e.o.go }[f]); // prettier-ignore
           if (!e) return { none: f };
           const y = e.o.yaw,
             ahead = f === 'beggar' ? 3 : 4.2;
@@ -187,24 +187,25 @@ async function hands() {
       ok = (v, t) => out.push([!!v, t]);
     game.st.bag.coin = 9;
     game.st.bag.food = 0;
-    go(186, A + 0.1, 186, A + 0.4, 0.13);
+    go(mid(20), mid(70), 0.13);
     const b = S().baker;
-    go(...S().front(b, 2.3, 1.9), ...S().front(b, 0, 1.9), 0.16);
+    go(S().front(b, 2.3, 1.9), S().front(b, 0, 1.9), 0.16);
     const n = S().s.shop.loaves;
     hand(/Buy bread/)?.act();
     ok(
       S().s.shop.loaves === n - 3 && game.st.bag.food === 1,
       `bread bought: ${n} loaves, then ${S().s.shop.loaves}`,
     );
-    go(186, A + 0.3, 186, A + 0.4, 0.4);
+    go(mid(55), mid(75), 0.4);
     const e = L.walk.find(e => e.m?.rank === 'doorless' && !e.o.hid && !e.o.go);
     if (e) {
       const { m } = e,
         h = S().of(S().s.people[m.id]);
       // from the middle of the street, which is always free
-      const q = 1.4 / Math.hypot(C.at.x - e.o.x, C.at.z - e.o.z),
-        k = e.o.r > 186 ? q : -q;
-      game.set({ x: e.o.x + (C.at.x - e.o.x) * k, z: e.o.z + (C.at.z - e.o.z) * k });
+      const [x, z] = mid(L.along.near(e.o.x - C.at.x, e.o.z - C.at.z)[1]),
+        [u, v] = [C.at.x + x - e.o.x, C.at.z + z - e.o.z],
+        k = 1.4 / Math.max(1.4, Math.hypot(u, v));
+      game.set({ x: e.o.x + u * k, z: e.o.z + v * k });
       run(2);
       const c = h.bread;
       hand(new RegExp(`Give ${m.p.name} bread`))?.act();
@@ -213,7 +214,11 @@ async function hands() {
         `bread given to ${m.p.name}, who says: ${[0, 1, 2, 3].map(n => L.says(m.p, n)).join(' / ')}`,
       );
     } else ok(true, 'nobody without a door sits on the street in this world');
-    go(...L.opts.store, 90, L.opts.store[1], 0.18);
+    go(
+      L.set.store,
+      [L.set.store[0] + Math.sin(L.set.store[2]), L.set.store[1] + Math.cos(L.set.store[2])],
+      0.18,
+    );
     const at = hand(/Carry/);
     at?.act();
     const o = S().s.you,
@@ -222,14 +227,14 @@ async function hands() {
     ok(o, `a load to carry: ${at?.label}`);
     if (o) {
       const to = S().s.houses[o.to];
-      go(...S().front(to, 1.6, -1), ...S().front(to, 0));
+      go(S().front(to, 1.6, -1), S().front(to, 0));
       hand(/Hand over/)?.act();
       ok(
         !S().s.you && game.st.bag.coin === coin + 1,
         `handed over and paid (${sacks} sacks, then ${S().s.shop.sacks})`,
       );
     }
-    go(186, A + 0.3, 186, A + 0.4, 0.2);
+    go(mid(55), mid(75), 0.32);
     let porter;
     for (let i = 0; i < 600 && !porter; i++) {
       run(5, 0.2);

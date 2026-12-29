@@ -8,6 +8,7 @@
 import { GEAR, WEAR } from 'base/crowd.js';
 import { floorAt, within } from 'base/blocks.js';
 import { TOUCH } from 'base/stage.js';
+import { Line } from 'base/makeway.js';
 import { Column } from './column.js';
 import { Raided } from './raided.js';
 import { Festoon } from 'base/festoon.js';
@@ -16,9 +17,7 @@ import { Color } from 'base/vendor/three.module.min.js';
 import { hash } from 'base/random.js';
 
 const { PI, floor, sin, cos, atan2, abs, min, max } = Math,
-  R = 186, // the street runs in a circle round the middle of the city
-  A = 0.42, // where along it
-  WIDE = 4.3, // to either side
+  WIDE = 2.7, // to either side
   LONG = 30,
   CARTS = 4,
   GUARDS = 4,
@@ -67,7 +66,7 @@ export class Throngs {
     this.high = null;
     if (!troops) return;
     if (troops === 'raid')
-      return void (this.raided = new Raided(this, { r: R, a: A, many: MANY, from: MANY + GUARDS + 1, homes: this.homes })); // prettier-ignore
+      return void (this.raided = new Raided(this, { many: MANY, from: MANY + GUARDS + 1, homes: this.homes })); // prettier-ignore
     const way = [];
     for (let u = -FROM; u <= FROM; u += 2) way.push(this.at(u, 0.7 * sin(u / 11) + 0.35 * sin(u / 5.3 + 1)));
     this.troops = new Column({
@@ -97,7 +96,7 @@ export class Throngs {
   // Where a house begins on that side, `high` above the street: metres from the middle, or 0 if there is none.
   #front(u, side, high) {
     const y = this.city.up(...this.at(u, 0)) + high;
-    for (let v = 3; v < 9; v += 0.1) {
+    for (let v = 2.4; v < 8; v += 0.1) {
       const [x, z] = this.at(u, side * v);
       for (const e of this.things(x, z, 0.5))
         if (!e.tree && e.solids && within(e.solids, e.d, x, y, z)) return v;
@@ -135,7 +134,7 @@ export class Throngs {
           }
         }
         for (let j = 0; j < 2; j++) {
-          const v = side * (1.2 + 3 * h(8 + j)),
+          const v = side * (0.8 + 2.2 * h(8 + j)),
             [x, z] = this.at(u + h(10 + j), v);
           petals.push({
             x,
@@ -203,7 +202,7 @@ export class Throngs {
       l = [];
     for (const side of [-1, 1])
       for (let u = -34; u < 36 && l.length < ROOFS; u += 2.1)
-        for (let v = 5; v < 8.5; v += 0.25) {
+        for (let v = 3.2; v < 8; v += 0.25) {
           const y = top(u, side * v);
           if (y < this.city.up(...this.at(u, 0)) + 3.4) continue;
           const back = v + 0.45,
@@ -219,15 +218,34 @@ export class Throngs {
         }
     return (this.high = l);
   }
-  // A place on the street, `u` metres along and `v` to the outer side.
+  // The street: the road from the gate to the market, and as straight a piece of it as there is. [the line, the middle of that piece]
+  get street() {
+    if (this.road) return this.road;
+    const l = new Line(this.city.site.plan.ways[0].pts);
+    let best = 0,
+      least = 1e9;
+    for (let m = min(FROM, l.long / 2); m <= max(l.long / 2, l.long - 75); m += 4) {
+      let turns = 0,
+        [, , x, z] = l.at(m - 36);
+      for (let u = -32; u <= 36; u += 4) {
+        const [, , X, Z] = l.at(m + u);
+        turns += abs(atan2(x * Z - z * X, x * X + z * Z));
+        [x, z] = [X, Z];
+      }
+      if (turns < least) [least, best] = [turns, m];
+    }
+    return (this.road = [l, best]);
+  }
+  // A place on the street, `u` metres along and `v` to the right of it.
   at(u, v) {
     const { x, z } = this.city.at,
-      a = A + u / R;
-    return [x + cos(a) * (R + v), z + sin(a) * (R + v)];
+      [l, m] = this.street,
+      [X, Z, fx, fz] = l.at(m + u);
+    return [x + X - fz * v, z + Z + fx * v];
   }
   // Where whoever comes to look stands: at the side, with the street before them.
   get stand() {
-    const [x, z] = this.at(-17, 4.9),
+    const [x, z] = this.at(-17, 2.6),
       [X, Z] = this.at(4, 0.5);
     return { x, z, yaw: atan2(x - X, z - Z), pitch: -0.06 };
   }
@@ -287,8 +305,8 @@ export class Throngs {
         const n = p.id - CARTS - 1,
           s = n % 2 ? 1 : -1,
           q = n >> 1,
-          [x, z] = this.at((q - 3) * 8.5 + s * 0.5, 3.4 * sin(q * 2.3)),
-          [X, Z] = this.at((q - 3) * 8.5, 3.4 * sin(q * 2.3));
+          [x, z] = this.at((q - 3) * 8.5 + s * 0.5, 2.2 * sin(q * 2.3)),
+          [X, Z] = this.at((q - 3) * 8.5, 2.2 * sin(q * 2.3));
         add(world, p, {
           x,
           z,
@@ -305,7 +323,7 @@ export class Throngs {
         const n = p.id - MANY - 1,
           on = d =>
             this.at(
-              ...lap((n < 2 ? 1 : -1) * (n * 47 + 1.05 * t + d), 26, 1.3 + 0.8 * (n % 2) + 0.4 * (n >> 1)),
+              ...lap((n < 2 ? 1 : -1) * (n * 47 + 1.05 * t + d), 26, 1 + 0.7 * (n % 2) + 0.3 * (n >> 1)),
             ),
           two = n % 2 ? -47 : 0,
           [x, z] = on(two),
@@ -321,7 +339,7 @@ export class Throngs {
         });
         continue;
       }
-      const w = cart ? 1.6 + 0.5 * p.id : 0.5 + (WIDE - 0.5) * h(5),
+      const w = cart ? 0.8 + 0.35 * p.id : 0.5 + (WIDE - 0.5) * h(5),
         l = cart ? LONG + 14 : LONG * (0.6 + 0.6 * h(6)),
         v = cart ? 0.85 + 0.1 * p.id : 0.85 + 0.65 * h(7),
         way = h(8) < 0.5 ? -1 : 1,

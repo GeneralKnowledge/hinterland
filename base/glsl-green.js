@@ -33,6 +33,8 @@ vec3 leafLight(vec3 alb,vec3 n,vec3 V,float sun,float ao,float thin){
 
 // The leaves that lie under the trees: which trees stand where, told as two slopes about the eye. Only where a game says so (`litter` in greenery()).
 export const KINDS_NEAR = /* glsl */ `
+uniform vec4 uRain; // how much comes down here (niche.js), and how that changes going x and z
+float rainAt(vec2 rel){return sat(uRain.x+dot(uRain.yz,rel*min(1.,300./max(length(rel),1.))));}
 uniform vec3 uKindP,uKindQ;uniform vec4 uFloor; // how strong each is here, and how it changes going x and z | how much of all this there is; the time of year, 0..1 from spring
 float beechAt(vec2 rel){return smoothstep(.0,.14,uKindP.x+dot(uKindP.yz,rel))*(1.-smoothstep(.22,.38,uKindQ.x+dot(uKindQ.yz,rel)));}
 float firAt(vec2 rel){return smoothstep(.22,.38,uKindQ.x+dot(uKindQ.yz,rel));}
@@ -74,6 +76,9 @@ void main(){
   // meadow: from blue green in the hollows to straw on the dry rises
   vec3 mead=mix(vec3(.052,.092,.026),vec3(.125,.150,.042),smoothstep(.25,.8,n0.x*.6+n1.y*.4));mead=mix(mead,vec3(.205,.190,.070),smoothstep(.62,.95,n1.x*.55+big.x*.5)*.55);
   mead*=.70+.60*n2.x;mead*=mix(1.,.62+.76*n3.y,1.-smoothstep(10.,60.,d));
+  #ifdef LITTER
+  if(uRain.x<.97)mead=mix(mead,paled(mead,1.)*vec3(1.12,1.,.85),.85*smoothstep(.95,.5,rainAt(rel))*(.6+.6*n1.x));
+  #endif
   if(uYear.z>0.)mead=paled(mead,uYear.z*(.35+.6*n1.x));
   // forest floor: litter, moss and earth
   vec4 g4=texture(tM,vec3(w/2.56,3.));
@@ -253,6 +258,7 @@ void main(){
   float s=softSand(vP.xz,vP.y+uCam.y);if(s>0.)s*=builtShadow(vP,vec3(0.,1.,0.));
   vec3 alb=mix(vec3(.012,.030,.008),vec3(.080,.128,.036),t.r)*mix(vec3(.85,.95,1.1),vec3(1.45,1.1,.7),t.g*min(vC.x,1.))*(.7+.6*min(vC.x,1.));
   if(vC.x>1.)alb=mix(alb,dot(alb,vec3(.4,.5,.1))*vec3(2.3,1.12,.42),min(vC.x-1.,1.)); // above 1 it has withered
+  PETAL
   #ifdef SHEDS
   if(vU.z>-.5){if(texture2D(tN,vU.xy*1.3+vP.y*.03+vC.x).y<uYear.y*.8)discard;alb=turned(alb,fract(vC.x*7.),t.g,.38);}
   #endif
@@ -566,7 +572,7 @@ void main(){
 export const birdF = /* glsl */ `
 ${FRAG}
 varying vec3 vN,vP;varying vec2 vK;varying vec3 vB;
-void main(){vec3 V=-normalize(vP),n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 alb=vK.x<.5?mix(vec3(.62,.61,.57),vec3(.10,.10,.11),smoothstep(.62,.8,vK.y)):vK.x<1.5?mix(vec3(.045,.05,.065),vec3(.02),vK.y):vK.x<2.5?mix(vec3(.30,.10,.03),vec3(.03,.10,.16),vK.y):vK.x>5.5?(vK.y>0.?mix(vec3(.20,.17,.13),vec3(.05,.045,.04),smoothstep(.55,.7,vK.y))+vec3(.0,.03,.22)*step(.03,vB.x)*step(.2,vK.y)*step(vK.y,.5):vB.x<-.28?vec3(.45,.36,.06):vB.x<-.17?(vK.x>6.5?vec3(.20,.14,.08):vec3(.015,.09,.045)):vK.x>6.5?vec3(.22,.155,.09):vB.x<-.08?vec3(.12,.05,.03):vB.x>.17?vec3(.05):vec3(.36,.35,.33)):vK.x>4.5?(vK.y>0.?mix(vec3(.20,.125,.065),vec3(.035,.027,.022),max(smoothstep(.5,.62,vK.y),smoothstep(.03,.07,vB.x))):vB.x<-.2?vec3(.55,.48,.38):vB.x>.18?vec3(.04,.03,.025):vec3(.19,.12,.065)):vK.x>3.5?(vK.y>0.?mix(vec3(.21,.24,.27),vec3(.035,.04,.05),smoothstep(.42,.56,vK.y)):vB.x>.18?vec3(.16,.13,.09):vB.x<-.29?vec3(.42,.30,.10):vec3(.36,.38,.40)):mix(vec3(.02,.026,.035),vec3(.66,.65,.61),vK.y>0.?max(smoothstep(.60,.66,vK.y)*(1.-smoothstep(.90,.96,vK.y)),1.-smoothstep(.10,.16,vK.y)):vB.y<.2?smoothstep(-.17,-.14,vB.x)*(1.-smoothstep(.07,.10,vB.x)):0.);
+void main(){vec3 V=-normalize(vP),n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 alb=vK.x<.5?mix(vec3(.62,.61,.57),vec3(.10,.10,.11),smoothstep(.62,.8,vK.y)):vK.x<1.5?mix(vec3(.045,.05,.065),vec3(.02),vK.y):vK.x<2.5?mix(vec3(.30,.10,.03),vec3(.03,.10,.16),vK.y):vK.x>7.5?(vK.y>0.?mix(vec3(.47,.30,.14),vec3(.08,.055,.04),smoothstep(.52,.66,vK.y)):vB.x<-.2?vec3(.50,.32,.12):vB.x>.17?vec3(.36,.24,.12):vB.x>-.02&&vB.y<.2?vec3(.07,.045,.03):vec3(.44,.31,.16)):vK.x>5.5?(vK.y>0.?mix(vec3(.20,.17,.13),vec3(.05,.045,.04),smoothstep(.55,.7,vK.y))+vec3(.0,.03,.22)*step(.03,vB.x)*step(.2,vK.y)*step(vK.y,.5):vB.x<-.28?vec3(.45,.36,.06):vB.x<-.17?(vK.x>6.5?vec3(.20,.14,.08):vec3(.015,.09,.045)):vK.x>6.5?vec3(.22,.155,.09):vB.x<-.08?vec3(.12,.05,.03):vB.x>.17?vec3(.05):vec3(.36,.35,.33)):vK.x>4.5?(vK.y>0.?mix(vec3(.20,.125,.065),vec3(.035,.027,.022),max(smoothstep(.5,.62,vK.y),smoothstep(.03,.07,vB.x))):vB.x<-.2?vec3(.55,.48,.38):vB.x>.18?vec3(.04,.03,.025):vec3(.19,.12,.065)):vK.x>3.5?(vK.y>0.?mix(vec3(.21,.24,.27),vec3(.035,.04,.05),smoothstep(.42,.56,vK.y)):vB.x>.18?vec3(.16,.13,.09):vB.x<-.29?vec3(.42,.30,.10):vec3(.36,.38,.40)):mix(vec3(.02,.026,.035),vec3(.66,.65,.61),vK.y>0.?max(smoothstep(.60,.66,vK.y)*(1.-smoothstep(.90,.96,vK.y)),1.-smoothstep(.10,.16,vK.y)):vB.y<.2?smoothstep(-.17,-.14,vB.x)*(1.-smoothstep(.07,.10,vB.x)):0.);
   float s=softSand(vP.xz,vP.y+uCam.y),nl=dot(n,uLight);vec3 c=alb*(uLightCol*s*(sat(nl)*.34+sat(-nl)*.10*vK.y)+mix(uAmbSide,uAmbUp,sat(n.y*.5+.5))*.40);gl_FragColor=vec4(film(air(c,vP)),1.);}`;
 
 // Small still things on the forest floor, each put down once: fallen boughs, mushrooms, ant hills. aTint: colour, and how willingly it grows moss. aCol: a colour of its own, and how much of the other it takes instead.

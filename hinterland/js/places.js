@@ -12,18 +12,10 @@ import { rough } from 'base/handmade.js';
 import { hash } from 'base/random.js';
 import { told } from './told.js';
 
-const TAU = Math.PI * 2,
-  cap = s => s[0].toUpperCase() + s.slice(1),
-  // r, a: where in the city; turn: which way it faces, inwards or (PI) outwards; row: the r of the row of houses it stands in, and which of a lane's houses it is there for
-  PLOTS = {
-    tavern: { r: 107.5, a: 0.166, turn: 0, lane: 0, from: 0, n: 1 },
-    stable: { r: 209, a: 0.092, turn: Math.PI, lane: 0, from: 0, n: 2 },
-    smithy: { r: 209, a: -0.092, turn: Math.PI, lane: 15, from: -2, n: 2 },
-  },
-  // where loads come from that are not from one of these: [r, a, the street it is on]
-  SOURCES = { granary: [84, 0.31, 82], brewhouse: [101.6, 0.3, 97], gate: [221, 0.02, 219] },
+const cap = s => s[0].toUpperCase() + s.slice(1),
   // the nth of the city's thousand, and what they do there. Regulars of the tavern follow on from REGULAR.
   STAFF = { 700: ['tavern', 'keeper'], 701: ['tavern', 'server'], 702: ['smithy', 'smith'], 703: ['smithy', 'striker'], 704: ['stable', 'ostler'] }, // prettier-ignore
+  LOADED = ['granary', 'brewhouse'],
   REGULAR = 705,
   NEAR = 52; // from how far one sees what is inside
 const LINES = {
@@ -58,17 +50,18 @@ export class Places {
     this.all = this.plots().map(p => ({ ...p, plan: p.P.plan() }));
     this.of = Object.fromEntries(this.all.map(p => [p.kind, p]));
   }
+  // Where loads come from that are not from one of these: [x, z] in the city.
+  source(kind) {
+    const { site } = this.city,
+      p = kind === 'gate' ? null : site.place(kind);
+    return p ? site.from(p, p.wide * 0.2, p.deep / 2 + 1) : site.gates[0].at(-10, 1.2);
+  }
   // What stands there: [{ kind, P: one of PLACES, k, yaw, ... }].
   plots() {
-    return Object.entries(PLOTS).map(([kind, q], i) => {
-      const P = PLACES[kind];
-      return {
-        kind,
-        P,
-        ...q,
-        k: hash(i, this.city.kind.look, 971),
-        yaw: Math.PI / 2 - q.a + q.turn,
-      };
+    const { site, kind: how } = this.city;
+    return ['tavern', 'stable', 'smithy'].map((kind, i) => {
+      const { x, z, y, yaw } = site.place(kind);
+      return { kind, P: PLACES[kind], x, z, y, k: hash(i, how.look, 971), yaw: yaw + Math.PI }; // the plan's fronts look the other way
     });
   }
   // The trade's side of it: stores, loads, the tavern's guests.
@@ -77,16 +70,6 @@ export class Places {
     const W = trade?.works[trade.set.sides[city.side].seat];
     if (W && !W.tavern.names) W.tavern.names = i => city.folk[REGULAR + i]?.p.name;
     return W;
-  }
-  // Whether the houses that would stand there make room for one of these. r: of the row, lane, i: which house of so many in it.
-  static taken(r, lane, i, n) {
-    return Object.values(PLOTS).some(
-      q =>
-        q.r === r &&
-        q.lane === lane &&
-        i >= (q.from < 0 ? n + q.from : q.from) &&
-        i < (q.from < 0 ? n : q.from + q.n),
-    );
   }
   // What the city's carriers were to bring to the houses of work today and have not set out with, for porters who are somebody (street/rules.js):
   // where each load is, and the door it goes to. One they take on has by: 'porter', and is theirs to bring.
@@ -101,8 +84,8 @@ export class Places {
         return {
           id,
           what,
-          at: (SOURCES[from] ?? SOURCES.gate).slice(0, 2),
-          door: p ? this.polar(p, ...p.plan.door[0]) : SOURCES.brewhouse.slice(0, 2),
+          at: this.source(LOADED.includes(from) ? from : 'gate'),
+          door: p ? this.on(p, ...p.plan.door[0]) : this.source('brewhouse'),
         };
       });
   }
@@ -113,39 +96,25 @@ export class Places {
   static has(i) {
     return i >= 700 && i < REGULAR + 24;
   }
-  // Whether nothing else should stand there, because it is somebody's way in.
-  static clear(r, a) {
-    const { tavern: t } = PLOTS;
-    return Math.abs(r - 97) < 8 && Math.abs(a - t.a) * r < 8;
-  }
-  // Walls and roofs, once. thing: as city.js builds everything; rise: how high a place is.
-  raise(thing, list, rise) {
+  // Walls and roofs, once. thing: as city.js builds everything.
+  raise(thing, list) {
     const gable = !!this.city.kind.gable;
     for (const p of this.all) {
       const askew = { seed: p.k, years: 0.8, means: 0.5, much: 0.32, W: p.P.W, D: p.P.D, H: 3.2, top: 6.5 };
-      thing(
-        p.r,
-        p.a,
-        p.yaw,
-        rise(p.r, p.a),
-        b => p.P.shell(b, { gable, k: p.k, cloth: this.city.kind.dyes[3] }),
-        {
-          fine: true,
-          askew,
-        },
-      );
+      thing(p.x, p.z, p.yaw, p.y, b => p.P.shell(b, { gable, k: p.k, cloth: this.city.kind.dyes[3] }), {
+        fine: true,
+        askew,
+      });
       p.shell = list.at(-1);
       p.d = p.shell.d;
       p.shell.rooms = [{ c: p.plan.hall.c, h: p.plan.hall.h }];
     }
   }
-  // From a place's own frame to the city's r and a, and to the world.
-  polar(p, x, z) {
+  // From a place's own frame to the city's, and to the world.
+  on(p, x, z) {
     const c = Math.cos(p.yaw),
-      s = Math.sin(p.yaw),
-      X = Math.cos(p.a) * p.r + x * c + z * s,
-      Z = Math.sin(p.a) * p.r - x * s + z * c;
-    return [Math.hypot(X, Z), Math.atan2(Z, X)];
+      s = Math.sin(p.yaw);
+    return [p.x + x * c + z * s, p.z - x * s + z * c];
   }
   world(p, x, z) {
     const c = Math.cos(p.yaw),
@@ -165,16 +134,15 @@ export class Places {
   #in(kind, q, act, o = {}) {
     act = this.#can(act ?? q.act);
     const p = this.of[kind],
-      [r, a] = this.polar(p, q.x, q.z);
+      [x, z] = this.on(p, q.x, q.z);
     return {
-      r,
-      a,
+      x,
+      z,
       act,
       yaw: q.yaw + p.yaw,
       gear: GEAR.none,
-      street: p.turn ? 219 : 97,
       place: kind,
-      via: p.plan.door.map(([x, z]) => this.polar(p, x, z)),
+      via: p.plan.door.map(([x, z]) => this.on(p, x, z)),
       ...o,
     };
   }
@@ -218,22 +186,18 @@ export class Places {
           gone = l.out - (from ?? day);
         if (gone > 0.06 || gone < -0.14) continue;
         if (gone > 0) {
-          const [r, a, street] = l.from in SOURCES ? SOURCES[l.from] : SOURCES.gate;
-          return { r, a: a + room / r, act: 'interact', gear: GEAR.none, street };
+          const [x, z] = this.source(LOADED.includes(l.from) ? l.from : 'gate');
+          return { x: x + room, z, act: 'interact', gear: GEAR.none };
         }
         const p = this.of[l.to];
-        if (!p)
-          return {
-            r: SOURCES.brewhouse[0],
-            a: SOURCES.brewhouse[1] + room / 97,
-            act: 'interact',
-            gear,
-            street: 97,
-          };
+        if (!p) {
+          const [x, z] = this.source('brewhouse');
+          return { x: x + room, z, act: 'interact', gear };
+        }
         if (led) {
           // the donkey stays in the street, and what it has brought is taken off before the door
-          const [r, a] = this.polar(p, ...p.plan.door[0]);
-          return { r, a, act: 'interact', gear, street: p.turn ? 219 : 97, yaw: p.yaw + Math.PI };
+          const [x, z] = this.on(p, ...p.plan.door[0]);
+          return { x, z, act: 'interact', gear, yaw: p.yaw + Math.PI };
         }
         const s = p.plan.spots,
           q = s.look?.[1] ?? s.ostler?.[2] ?? s.server[0];
@@ -601,7 +565,10 @@ export class Places {
     const k = T.tells(i, n);
     if (!k) return null;
     const node = this.city.g.roads,
-      line = told(k.e, id => (id === 'you' ? 'somebody on foot' : node.name1(id))),
+      line = told(k.e, id => (id === 'you' ? 'somebody on foot' : node.name1(id))).replace(
+        'in the tavern in The',
+        'in The',
+      ),
       by =
         k.from >= 0
           ? `${T.name(k.from)} says `
@@ -615,18 +582,15 @@ export class Places {
         : line)
     );
   }
+  // From where to see it, and what to look at: [x, z, x, z].
   front(kind) {
     const p = this.of[kind],
-      f = p.plan.door[0],
-      [r, a] = this.polar(p, f[0] - 1.2, f[1] - 4.2),
-      [to, y] = this.polar(p, f[0] + 0.6, 0);
-    return [r, a, to, y];
+      f = p.plan.door[0];
+    return [...this.on(p, f[0] - 1.2, f[1] - 4.2), ...this.on(p, f[0] + 0.6, 0)];
   }
   inside(kind) {
     const p = this.of[kind],
-      f = p.plan.door[2] ?? p.plan.door.at(-1),
-      [r, a] = this.polar(p, f[0], f[1] - 0.2),
-      [to, y] = this.polar(p, { tavern: 0.6, smithy: -3.2, stable: -2 }[kind], 2);
-    return [r, a, to, y];
+      f = p.plan.door[2] ?? p.plan.door.at(-1);
+    return [...this.on(p, f[0], f[1] - 0.2), ...this.on(p, { tavern: 0.6, smithy: -3.2, stable: -2 }[kind], 2)]; // prettier-ignore
   }
 }

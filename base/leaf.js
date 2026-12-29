@@ -1,6 +1,7 @@
 // A page to read, laid over a paused game: headings, lines and small print. Open it with shell.aside(leaf).
-//   new Leaf({ title, lines: () => [{ head } | { text, small, mark: -1..1 } | { act: [label, f], quiet } | { pick } | { slide }], onShut })
+//   new Leaf({ title, lines: () => [{ head } | { text, small, mark: -1..1 } | { act: [label, f], quiet, icon } | { pick } | { slide }], onShut })
 // pick: [label, [[words, value], ...], get, set], one of a few; slide: [label, from, to, get, set].
+// An act followed by { text: '', small } has that as its own small print, and can be pressed there too. low: leaves the world above it in sight, for a look that can.
 // title may be a function too. mark draws a bar for how good or bad something is. lines() is asked each time it is opened, so it is always up to date.
 const $ = (tag, o = {}, ...kids) => {
   const e = Object.assign(document.createElement(tag), o);
@@ -15,10 +16,10 @@ if (!document.getElementById('leaf-style'))
     }),
   );
 export class Leaf {
-  constructor({ title, lines, onShut }) {
+  constructor({ title, lines, onShut, low }) {
     this.lines = lines;
     this.title = title;
-    this.el = $('section', { className: 'leaf', hidden: true });
+    this.el = $('section', { className: low ? 'leaf low' : 'leaf', hidden: true });
     this.el.setAttribute('role', 'dialog');
     this.el.setAttribute('aria-label', typeof title === 'string' ? title : '');
     this.body = $('div');
@@ -45,12 +46,23 @@ export class Leaf {
   // still: only to show what has changed, without going back to the top
   start(still) {
     if (typeof this.title === 'function') this.top.textContent = this.title();
+    const all = this.lines(),
+      row = (icon, ...kids) => {
+        const e = $('div', { className: 'way' }, ...kids);
+        if (icon) e.dataset.icon = icon; // a drawing beside it, for a look that has them (vellum.js)
+        return e;
+      };
     this.body.replaceChildren(
-      ...this.lines().flatMap(l => {
+      ...all.flatMap((l, n) => {
+        if (n && all[n - 1].act && l.text === '' && l.small && l.mark === undefined) return [];
         if (l.head) return [$('h3', { textContent: l.head })];
         if (l.act)
           return [
-            $('button', { className: l.quiet ? 'quiet' : '', textContent: l.act[0], onclick: l.act[1] }),
+            row(
+              l.icon,
+              $('button', { className: l.quiet ? 'quiet' : '', textContent: l.act[0], onclick: l.act[1] }),
+              $('small', { textContent: all[n + 1]?.text === '' ? (all[n + 1].small ?? '') : '' }),
+            ),
           ];
         if (l.pick) {
           const [label, of, get, set] = l.pick,

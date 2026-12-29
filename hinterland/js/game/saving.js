@@ -66,6 +66,7 @@ export function saving(g) {
     roads.begin(st.seed, l.roads);
     g.fields.begin();
     g.farms.begin(st.seed, l.farms);
+    g.edge.outside.begin(st.seed);
     g.paths.load(l.paths);
     craft.begin();
     hush();

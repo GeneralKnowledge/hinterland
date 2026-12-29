@@ -116,7 +116,7 @@ function net(b, L, g) {
   }
 }
 // Fish split and hung on poles over the smoke.
-const drying = (b, k) => {
+export const drying = (b, k) => {
   for (const x of [-1.1, 1.1])
     for (const e of [-1, 1]) stick(b, [x, -0.1, e * 0.55], [x, 1.75, -e * 0.08], 0.035, W);
   for (const [y, z] of [

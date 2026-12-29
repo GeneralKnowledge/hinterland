@@ -2,6 +2,7 @@
 // Units are metres. The river runs towards +z, so upstream is the way the walker first faces.
 import { balk } from 'base/strips.js';
 import { hash, noise, smooth, lerp } from 'base/random.js';
+import { built } from 'base/township.js';
 import { laid, where } from 'base/where.js';
 const { end = Infinity, open } = where.more.verdure ?? {}; // on a larger map: where the river ends, and between which two lines the sides of the valley come down
 export const END = end;
@@ -58,6 +59,7 @@ const BROOK = (() => {
   return p;
 })();
 export const brook = BROOK;
+export const beck = (x, z) => Math.max(0, near(BROOK, x, z)[0] - 3); // metres to it
 function near(path, x, z) {
   // the closest point of a stream: how far, its level, its half width
   let best = 1e9,
@@ -286,10 +288,11 @@ export function own(x, z) {
     h = lerp(h, s.y, k * 0.88);
     rock *= 1 - k;
     const wild = s.wild;
-    wood *= lerp(smooth(44, 86, e + 14 * noise(x / 23, z / 23, 41)), 1, wild * 0.8);
+    const by = built(s, dx, dz); // the clearing and the trodden ground lie round what stands there, whatever shape that has
+    wood *= lerp(smooth(12, 50, by + 14 * noise(x / 23, z / 23, 41)), 1, wild * 0.8);
     if (wild < 1) {
       const u = 6 * noise(x / 7, z / 7, 42);
-      worn = Math.max(worn, TROD * smooth(24, 13, e + u) * (1 - wild));
+      worn = Math.max(worn, TROD * smooth(5, 0, by + 0.6 * u) * (1 - wild));
       for (const f of s.fields) {
         const a = (dx - f.x) * f.c - (dz - f.z) * f.s,
           q = (dx - f.x) * f.s + (dz - f.z) * f.c,

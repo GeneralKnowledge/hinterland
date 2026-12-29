@@ -23,20 +23,23 @@ const { floor, atan2, cos, sin, abs, max } = Math,
     'Somebody ought to do something.',
   ],
   // most have nothing to do with it, and it costs some of them dear all the same
-  ENDS = ['open', 'hides', 'open', 'struck', 'open', 'killed', 'open', 'hides', 'struck'];
+  ENDS = ['open', 'hides', 'killed', 'open', 'struck', 'hides', 'open', 'struck'];
 export class Raided {
-  // street: throngs.js. r, a: where in the city it is; many: how many people there are, soldiers after them from number `from` on
-  constructor(street, { r, a, many, from, homes }) {
+  // street: throngs.js; many: how many people there are, soldiers after them from number `from` on
+  constructor(street, { many, from, homes }) {
     Object.assign(this, { street, many, from, t: 0 });
     const { city } = street,
       { x, z } = city.at,
       list = [];
     for (const d of city.doors) {
-      const u = (d.a - a) * r,
-        side = Math.sign(d.r - r);
-      if (d.street !== r || abs(u) > LONG - 4) continue;
-      const [ox, oz] = [-cos(d.a) * side, -sin(d.a) * side]; // from the house into the street
-      list.push({ u, id: d.i, x: x + cos(d.a) * d.r, z: z + sin(d.a) * d.r, ox, oz });
+      const [line, m] = street.street,
+        on = line.of(d.x, d.z, 6);
+      // only the houses on the street itself, not those behind them or above
+      if (!on || d.via || d.up || abs(on[0] - m) > LONG - 4) continue;
+      const [ox, oz] = [sin(d.yaw), cos(d.yaw)],
+        [, , fx, fz] = line.at(on[0]);
+      if ((fx * oz - fz * ox) * on[1] > -0.5 * abs(on[1])) continue; // it opens to another side
+      list.push({ u: on[0] - m, id: d.i, x: x + d.x, z: z + d.z, ox, oz });
     }
     list.sort((a, b) => a.u - b.u);
     let n = 1;
@@ -86,7 +89,7 @@ export class Raided {
     }
     for (let i = 0; i < LINE; i++) {
       const end = i % 2 ? 1 : -1,
-        v = ((i >> 1) - (LINE / 2 - 1) / 2) * 1.75 + 0.2 * (hash(i, 1, 2295) - 0.5),
+        v = ((i >> 1) - (LINE / 2 - 1) / 2) * 1.2 + 0.2 * (hash(i, 1, 2295) - 0.5),
         u = end * (LONG + 0.3 * hash(i, 2, 2295));
       stand(from + FIRST - 1 + i, u, v, { ...SOLDIER, says: STAY[i % 3], yaw: facing(u, v, u + end, v) });
     }
@@ -95,7 +98,7 @@ export class Raided {
       const h = k => hash(id, k, 2296),
         end = h(1) < 0.55 ? -1 : 1,
         row = floor(9 * h(2) ** 1.4),
-        v = (h(3) - 0.5) * 8.4,
+        v = (h(3) - 0.5) * 5.4,
         u = end * (LONG + 1.5 + 0.75 * row + 0.4 * h(4)),
         angry = hurt && h(5) < 0.55;
       stand(id, u, v, {

@@ -9,7 +9,7 @@ import { relay } from './chase.js';
 import { crosses, NET } from './drive.js';
 import { hunt } from './pack.js';
 
-const COATS = {
+export const COATS = {
     deer: [
       [0x45301d, 0x8d7a5c, 0x7a6547, 0x110d0a],
       [0x5a3d22, 0x9c8560, 0x7a6547, 0x110d0a],

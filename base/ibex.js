@@ -280,3 +280,4 @@ export class Ibex {
     return who;
   }
 }
+export { COATS };

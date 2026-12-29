@@ -4,6 +4,9 @@ import * as THREE from './vendor/three.module.min.js';
 import { coarser } from './coarser.js';
 import { all, skin, capsule as cap, egg } from './forms.js';
 import { homeV, homeF } from './glsl-folk.js';
+import { MENAGERIE } from './menagerie.js';
+import { skinned, bentShade, COUNT } from './rig.js';
+import { Gait } from './fourlegs.js';
 
 const DYE = 10,
   SLOTS = 4; // colours each coat has, at least: 0 back, 1 belly or second colour, 2 horn, muzzle or comb, 3 dark: eyes, hooves, bare skin
@@ -2007,7 +2010,14 @@ export class Bodies {
       { defines: { FOLKS: l.length, COATS: 1 } },
     );
     this.many = many;
-    for (const k in coats) this.#make(k);
+    // Those with bones under their skin (menagerie.js), and everybody else, made of stiff parts.
+    this.bent = {};
+    this.poses = new WeakMap();
+    this.named = new Map();
+    this.uniforms = uniforms;
+    for (const k in coats) if (!MENAGERIE[k]) this.#make(k);
+    const rows = Object.keys(coats).reduce((n, k) => n + (MENAGERIE[k] ? this.#many(k) : 0), 0);
+    if (rows) this.#bones(rows);
     this.m = new THREE.Matrix4();
     this.over = [new THREE.Matrix4(), new THREE.Matrix4().makeRotationZ(Math.PI)];
     this.b = new THREE.Matrix4();
@@ -2021,6 +2031,87 @@ export class Bodies {
   }
   slots(k) {
     return Math.max(SLOTS, this.coats[k][0].length);
+  }
+  #many(k) {
+    return typeof this.many === 'object' ? (this.many[k] ?? 24) : this.many;
+  }
+  // One skin for each form a kind has (a hind, a stag), near and far, and one table in which everybody's bones are.
+  #bones(rows) {
+    const { stage } = this;
+    this.bones = new Float32Array(rows * COUNT * 8);
+    this.table = new THREE.DataTexture(this.bones, COUNT * 2, rows, THREE.RGBAFormat, THREE.FloatType);
+    const uni = { tBone: { value: this.table } },
+      defines = { ...this.mat.defines, BONES: 1 };
+    this.skin = stage.mat(homeV, homeF, { ...this.mat.uniforms, ...uni }, { defines });
+    this.dark = stage.mat(bentShade, 'void main(){gl_FragColor=vec4(1.);}', uni, { side: THREE.DoubleSide, defines: { BONES: 1 } }); // prettier-ignore
+    stage.shadeFor ??= () => {};
+    for (const k in this.coats) {
+      const forms = MENAGERIE[k];
+      if (!forms) continue;
+      this.bent[k] = { K: KINDS[k], n: this.#many(k), used: 0, forms: forms.map(rig => ({ rig, gait: new Gait(rig, this.h), fine: null, far: null })) }; // prettier-ignore
+    }
+  }
+  // A skin is made when it is first wanted: `coarse` for whoever is far away, and for every shadow.
+  #skin(f, n, coarse) {
+    const g = skinned(f.rig, { coarse }),
+      put = (g, mat, into) => {
+        const q = new THREE.InstancedBufferGeometry();
+        for (const a in g.attributes) q.setAttribute(a, g.attributes[a]);
+        q.setIndex(g.index);
+        q.instanceCount = 0;
+        const row = new THREE.InstancedBufferAttribute(new Float32Array(n), 1),
+          coat = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
+        q.setAttribute('aRow', row);
+        q.setAttribute('aCoat', coat);
+        const mesh = new THREE.Mesh(q, mat);
+        mesh.frustumCulled = false;
+        mesh.visible = false;
+        if (into === this.stage.shade) {
+          into.add(mesh);
+          this.stage.placed.add({ object: mesh, at: this.at });
+        } else {
+          mesh.renderOrder = 1;
+          this.stage.put(mesh, this.at, false);
+        }
+        return { mesh, q, row, coat, count: 0, tris: g.index.count / 3 };
+      };
+    return coarse ? { ...put(g, this.skin), shade: put(g, this.dark, this.stage.shade) } : put(g, this.skin);
+  }
+  #bend(o, d, zoom, t) {
+    const S = this.bent[o.kind];
+    if (S.used >= S.n) return;
+    const f = S.forms[o.head ?? 0] ?? S.forms[0],
+      far = d * zoom > FAR * Math.max(0.35, S.K.tall) * o.size,
+      row = this.rows++;
+    S.used++;
+    // whoever is made anew every time has a name, if it wants to be known again
+    const known = this.poses.get(o) ?? (o.id !== undefined ? this.named.get(o.id) : undefined),
+      p = f.gait.pose(o, t, known);
+    if (p !== known) o.id !== undefined ? this.named.set(o.id, p) : 0;
+    this.poses.set(o, p);
+    f.gait.write(this.bones, row * COUNT * 8, o, o.x - this.at.x, o.y - this.at.y, o.z - this.at.z);
+    const n = S.n,
+      coat = [this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind), o.pied ?? 0, (o.mark ?? -1) + 1, o.seed ?? 0];
+    f.far ??= this.#skin(f, n, true);
+    if (!far) f.fine ??= this.#skin(f, n, false);
+    for (const M of [far ? f.far : f.fine, f.far.shade]) {
+      M.row.setX(M.count, row);
+      M.coat.setXYZW(M.count++, ...coat);
+    }
+  }
+  // Where a bone of somebody drawn is now, and how it is turned: for a saddle, a rider, a rope. A matrix that takes what is measured on the animal as it stands into the world, less `at`.
+  bone(o, name) {
+    void o; void name; // prettier-ignore
+  }
+  // where the face is, for somebody who takes its picture
+  face(k, i = 0) {
+    const r = this.bent[k]?.forms[i]?.rig;
+    if (!r) return null;
+    const p = r.lofts.find(l => l.part === 'head').c;
+    return { y: p[1] + 0.1 * r.H * 0.4, z: p[2], size: 2.3 * r.lofts.find(l => l.part === 'head').R };
+  }
+  count(k) {
+    return this.bent[k]?.forms.map(f => [f.fine?.tris, f.far?.tris]);
   }
   #make(kind) {
     const K = KINDS[kind],
@@ -2115,15 +2206,25 @@ export class Bodies {
     at.y = Math.round(this.stage.eye.y);
     at.z = Math.round(this.stage.eye.z);
     for (const k in this.sets) for (const M of this.#meshes(k)) M.count = 0;
+    for (const k in this.bent) {
+      this.bent[k].used = 0;
+      for (const f of this.bent[k].forms) for (const M of [f.fine, f.far, f.far?.shade]) if (M) M.count = 0;
+    }
+    this.rows = 0;
+    const time = this.stage.U.uTime.value;
     const { eye, frustum, cam } = this.stage,
       zoom = cam ? Math.tan((cam.fov * Math.PI) / 360) / 0.7 : 1; // through a long lens what is far is near
     for (const o of list) {
-      const { K } = this.sets[o.kind],
+      const { K } = this.sets[o.kind] ?? this.bent[o.kind],
         d = Math.hypot(o.x - eye.x, o.y - eye.y, o.z - eye.z);
       // behind the walker's back only those are drawn whose shadow might be seen
       BALL.center.set(o.x - eye.x, o.y - eye.y, o.z - eye.z);
       BALL.radius = 12 + 2 * o.size + 0.15 * d; // and room for a quick turn
       if (frustum && !frustum.intersectsSphere(BALL)) continue;
+      if (this.bent[o.kind]) {
+        this.#bend(o, d, zoom, time);
+        continue;
+      }
       const S = (d * zoom > FAR * Math.max(0.35, K.tall) * o.size ? this.plain : this.sets)[o.kind];
       if (S.body.count >= S.n) continue;
       const head = S.heads[o.head ?? 0] && S.heads[o.head ?? 0].count < (K.many?.[o.head ?? 0] ?? S.n) ? S.heads[o.head ?? 0] : S.heads[0], // prettier-ignore
@@ -2250,6 +2351,18 @@ export class Bodies {
         M.instanceMatrix.needsUpdate = true;
         M.geometry.attributes.aCoat.needsUpdate = true;
       }
+    this.#show();
+  }
+  #show() {
+    for (const k in this.bent)
+      for (const f of this.bent[k].forms)
+        for (const M of [f.fine, f.far, f.far?.shade]) {
+          if (!M) continue;
+          M.mesh.visible = M.count > 0;
+          M.q.instanceCount = M.count;
+          if (M.count) M.row.needsUpdate = M.coat.needsUpdate = true;
+        }
+    if (this.rows) this.table.needsUpdate = true;
   }
   #meshes(k) {
     return [this.sets[k], this.plain[k]]

@@ -1,6 +1,7 @@
 // What people make and wear, and the people themselves when there are many of them.
 import { SNOW } from './snow.js';
 import { COMMON, FRAG, SIGNS } from './glsl.js';
+import { BENT } from './rig.js';
 
 // An open hand, the fingers up: below 0 inside it. p: about -1 to 1.
 export const HAND = /* glsl */ `
@@ -37,8 +38,12 @@ uniform float uHorizon;attribute vec4 aFace,aMat;varying vec3 vP,vN,vL;varying v
 #ifdef COATS
 attribute vec4 aCoat;varying vec4 vS;flat varying vec4 vC; // an animal: where its colours begin, how much of it is pied, whose mark it wears (0: nobody's), a number of its own
 #endif
+${BENT}
 void main(){
   vec3 lp=position,ln=normal;vL=lp;
+  #ifdef BONES
+  bent(lp,ln);
+  #endif
   #ifdef USE_INSTANCING
   lp=(instanceMatrix*vec4(position,1.)).xyz;ln=normalize(mat3(instanceMatrix)*normal);vL=position;
   #endif
@@ -48,6 +53,9 @@ void main(){
   vec4 wp=modelMatrix*vec4(lp,1.);vP=wp.xyz;vN=mat3(modelMatrix)*ln;vF=aFace;vM=aMat;
   #ifdef COATS
   vC=aCoat;float sl=floor(aMat.x-9.5);vS=vec4(sl==1.,sl==2.,sl==3.,sl>3.);
+  #ifdef BONES
+  vS=aTint;
+  #endif
   #endif
   vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
 }`;

@@ -291,3 +291,4 @@ export class Drinkers {
     return who;
   }
 }
+export { COATS };

@@ -364,7 +364,7 @@ export class Arena extends Part {
     this.people.fray.clear();
     this.people.lying.length = 0;
     this.people.pieces.list.length = 0;
-    this.battle = new Battle({ seed: this.round * 7919 });
+    this.battle = new Battle({ seed: this.round * 7919, wet: this.g.air?.rain ?? 0 });
     uprising(this.battle, {
       x,
       z,

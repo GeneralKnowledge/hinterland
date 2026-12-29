@@ -753,6 +753,7 @@ export class City extends Part {
       { day, max: 80 },
     );
     this.people.more = (add, now) => this.#near(add, now);
+    this.people.doorAt = (x, z) => this.#sill(x - CITY.x, z - CITY.z);
     this.throng = new Throng(stage, g.stage.moves, CLIPS, {
       max: PEOPLE + GUESTS,
       clad: TOUCH ? 120 : 420,
@@ -960,6 +961,19 @@ export class City extends Part {
   // How high the streets and courts are, from the city's middle. Not the wall, which goes over them.
   #floor(x, z) {
     return this.at.y + this.site.floor(x, z) + this.quarter.lift(x, z) + (this.minster?.lift(x, z) ?? 0);
+  }
+  // The door on the street nearest to a place, for whoever goes in or out by it (base/doorway.js); from the middle of the city.
+  #sill(x, z) {
+    let best = null,
+      far = 1.5;
+    for (const d of this.doors ?? []) {
+      const e = d.aloft || d.up ? 9 : hypot(d.x - x, d.z - z);
+      if (e < far) ((far = e), (best = d));
+    }
+    if (!best) return null;
+    const { x: X, z: Z } = this.at,
+      { i, yaw } = best;
+    return { id: `door ${i}`, x: X + best.x - sin(yaw) * 0.8, z: Z + best.z - cos(yaw) * 0.8, y: this.up(X + best.x, Z + best.z), yaw: yaw + PI, wide: 1.06, high: 1.74 }; // prettier-ignore
   }
   up(x, z) {
     const { x: X, y: Y, z: Z } = this.at,

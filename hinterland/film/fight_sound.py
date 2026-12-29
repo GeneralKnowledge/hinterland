@@ -14,7 +14,7 @@ ASK = """await import(process.argv[1] + '/../tests/hooks.mjs');
 const { shots, cut } = await import(`hinterland/film/${process.argv[2]}.js`), { fight } = await import(`hinterland/film/${process.argv[2]}_fight.js`), { T } = fight();
 // when anybody's foot comes down, and how hard: [name, when, how many metres a second]
 const feet = [];
-for (const [name, m] of Object.entries(fight().men)) for (const f of ['footL', 'footR']) for (let t = 0, was = 9, up = false, top = 0; t < 30; t += 0.02) {
+for (const [name, m] of Object.entries(fight().men)) for (const f of ['footL', 'footR']) for (let t = 0, was = 9, up = false, top = 0; t < (T.end ?? 30); t += 0.02) {
   const y = m.part(t, f).at[1];
   up &&= y > 0.092 || (feet.push([name, t, top / 0.02]), false);
   if (y > 0.105) up ||= !(top = 0);

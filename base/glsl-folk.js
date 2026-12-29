@@ -293,7 +293,7 @@ void main(){
   if(glint>0.){c+=uLightCol*pow(sat(dot(n,normalize(uLight+V))),22.)*glint*.10*softSand(vP.xz,vP.y+uCam.y)+skyAt(reflect(-V,n))*glint*.05;}
   #endif
   #ifdef COATS
-  if(vM.y>.5&&vM.y<1.5)c+=uLightCol*pow(sat(dot(n,normalize(uLight+V))),160.)*.5*softSand(vP.xz,vP.y+uCam.y);else c+=(alb+.03)*uLightCol*pow(1.-sat(dot(n,V)),3.)*sat(-dot(V,uLight))*.9*softSand(vP.xz,vP.y+uCam.y); // the sun behind it, in the hair along its edge
+  if(vM.y>.5&&vM.y<1.5)c+=uLightCol*pow(sat(dot(n,normalize(uLight+V))),160.)*.5*softSand(vP.xz,vP.y+uCam.y);else{float rim=pow(1.-sat(dot(n,V)),3.)*sat(-dot(V,uLight));if(rim>.01){float tall=smoothstep(.1,.6,vL.y);c+=(alb+.03*tall)*uLightCol*rim*mix(.35,.9,tall)*softSand(vP.xz,vP.y+uCam.y)*builtShadow(vP,g);}} // the sun behind it, in the hair along its edge, unless it stands in the shade; less of it on what is small and sits in the grass
   #endif
   #ifdef SOFT
   gl_FragColor=vec4(film(air(c,vP)),lies);

@@ -196,3 +196,21 @@ test('whoever drinks or grazes gets its lips there by bending its forelegs, and 
     }
   }
 });
+
+test('on a steep bank the back stays more level than the ground, and the feet stay on it', () => {
+  // a bear's whole sole is down and does not bend: at such a slope its toes go 4 cm into the ground
+  for (const kind of ['deer', 'sheep', 'bear', 'ibex'])
+    for (const slope of [-0.6, 0.6]) {
+      const h = (x, z) => slope * -z;
+      let back, off;
+      play(kind, () => {}, 4, (g, S) => {
+        const [a, b] = [g.P[AT.chest], g.P[AT.pelvis]],
+          { J } = g.rig,
+          rest = Math.atan2(J.chest[1] - J.pelvis[1], J.pelvis[2] - J.chest[2]);
+        back = Math.atan2(a[1] - b[1], b[2] - a[2]) - rest;
+        off = max(...[0, 1, 2, 3].map(i => abs(tip(g, i)[1] - g.rig.J[(i < 2 ? 'tipF' : 'tipH') + (i % 2)][1] - S.feet[i].y))) / g.rig.H; // prettier-ignore
+      }, h); // prettier-ignore
+      assert.ok(Math.sign(back) === Math.sign(slope) && abs(back) < 0.45, `${kind} on ${slope}: back at ${back.toFixed(2)}`);
+      assert.ok(off < (kind === 'bear' ? 0.05 : 0.04), `${kind} on ${slope}: a foot ${off.toFixed(3)} off the ground`);
+    }
+});

@@ -332,8 +332,16 @@ export class Gait {
     let yF = S.ground[0] + bobF - crouch - downF - lift0 + A.chest * H,
       yH = S.ground[1] + bobH - crouch - downH + A.rump * H,
       push = cap(S.push / 12, -0.12, 0.12) * run;
+    // On a steep bank it does not lie along the slope: the legs on the upper side fold, those on the lower side stand straight, and the back stays more level.
+    // Letting its chest down to drink, it gives a little behind as well.
+    const Sz = m.hind.Z - m.fore.Z,
+      steep = atan2(S.ground[0] - S.ground[1], Sz),
+      eased = sign(steep) * (0.16 + max(0, abs(steep) - 0.16) * 0.4),
+      give = abs(steep) > 0.16 ? min(abs(Math.tan(steep) - Math.tan(eased)) * Sz, 0.27 * leg) * free * (1 - 0.5 * run) : 0;
+    if (steep < 0) yH -= give;
+    else yF -= give * 0.7;
+    yH -= min(lift0 * 0.35, max(0, 0.3 * leg - give)) * free;
     const tip = S.tip,
-      Sz = m.hind.Z - m.fore.Z,
       pitch = atan2(yF - yH, Sz) + push, // nose up
       sway = K.sway * a * (walk + 0.35 * trot),
       rollH = -sway * 0.8 * cyc(D) + A.roll,

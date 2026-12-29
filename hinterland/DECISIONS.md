@@ -202,6 +202,8 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - A commander does not look up what is good. They fight it out in their head, small, by the same rules. With equal numbers a good one beat a hothead 14 of 14; against 80 the same fifty won 1 of 10, against 120 none.
 - In a battle nobody may gain by coming first in the list. Everybody is moved in turn, forwards one step and backwards the next; before that, two equal sides ended 28 to 68.
 - Shields are chosen for each side. With all of them carrying one, fifty beat fifty with few in 16 of 20.
+- The deaths of the planned fights are used everywhere, but only where a blow leads to them (`base/ends.js`): doubled over by one in the belly, spun by a heavy cut from the side, a leg gone from under them. About half
+  still simply fall, so that none of it becomes a habit.
 - The man in plate (Reuben: "basically indestructible") has no rule that he wins. A blow on plate is nearly always stopped, and it costs him breath; a gap is found more easily when several hang on to him or he
   is down on a knee. He beat fifty in 16 of 18, a hundred in 4 of 9, a hundred and fifty never, after some ninety of them.
 

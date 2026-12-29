@@ -38,6 +38,7 @@ export class Rings {
   }
   // r: how wide it gets, k: how strongly, long: for how many seconds
   add(x, y, z, r = 1.2, k = 0.6, long = 2.2) {
+    if (this.stage.ripples?.drop(x, z, r * k * 1.2)) return; // real waves, where there are any
     if (this.list.length >= this.max) this.list.shift();
     this.list.push({ x, y, z, r, k, long, t: 0 });
   }

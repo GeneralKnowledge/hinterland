@@ -210,6 +210,8 @@ export function frame(g) {
       g.bees.update(dt * Math.min(rate, 3), st, v);
       g.butterflies.update(dt * Math.min(rate, 3), st);
     }
+    stage.ripples.body(st, st.x, st.y, st.z, 0.2, 1.7);
+    stage.stirring.rain.value = air.rain * (1 - g.skies.cold);
     const was = stage.exposure;
     stage.light(now, dt, { inside: Math.max(look.inside, 0.6 * look.shade), storm: air.storm });
     if (deep)

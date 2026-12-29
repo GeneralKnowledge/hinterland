@@ -729,6 +729,9 @@ export class Cover {
       sheds = false,
       wants = null,
       sand = false, // whether it also grows on sand, where nothing else does
+      every = [1, 0], // only each so many-th of the places in a tile, from which on: kinds that share the ground between them (flowers.js)
+      also = '', // more for the head of the shader, beside `head`
+      bend = '', // a line that moves p, once it stands and before the wind
     },
   ) {
     this.stage = stage;
@@ -756,9 +759,11 @@ export class Cover {
     const m = stage.mat(
       (leaves ? G.coverV : G.bladeV)
         .replace('GROWS', grows)
+        .replace('k=gl_InstanceID-t*uPer;', every[0] > 1 ? `k=(gl_InstanceID-t*uPer)*${every[0]}+${every[1]};` : 'k=gl_InstanceID-t*uPer;')
+        .replace('vec3 nn=normal;', bend + 'vec3 nn=normal;')
         .replace('want*=1.-sat(-a.w*1.6);', sand ? '' : 'want*=1.-sat(-a.w*1.6);')
         .replace('p.y-=dot(position.xz*uSize.z*s,a.xy)*.0;', lies ? 'p.y-=dot(p.xz,a.xy)/max(ny,.4);' : '')
-        .replace('void main(){', head + 'void main(){'),
+        .replace('void main(){', head + also + 'void main(){'),
       (leaves ? G.frondF : G.bladeF).replace('PETAL', petal),
       u,
       { side: THREE.DoubleSide, alphaToCoverage: false, defines: { ...(ragged && { RAGGED: 1 }), ...(sheds && { SHEDS: 1 }) } }, // prettier-ignore

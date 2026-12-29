@@ -1,8 +1,8 @@
-// What a wood drops and what lives on it: boughs under old trees, mushrooms, ant hills with their ants, butterflies where the sun gets in.
+// What a wood drops and what lives on it: boughs under old trees, mushrooms, ant hills with their ants.
 // Nothing here has a place of its own. Every tree is asked what lies about it, by its kind, its size and the ground it stands on, and every
 // piece of dead wood what grows on it; so where the trees change, this changes with them. hinterland/FOREST-FLOOR.md says why each is where it is.
 import * as THREE from 'base/vendor/three.module.min.js';
-import { smallV, smallF, wingV, wingF } from './glsl-green.js';
+import { smallV, smallF } from './glsl-green.js';
 import { hash, rng } from './random.js';
 
 // Which mushrooms come up under which tree, or on dead wood. from, till: the time of year, 0..1 from spring. chance: how many trees in one have them.
@@ -255,48 +255,14 @@ function ants() {
   }
   return s;
 }
-function wings() {
-  // aCol: how far out on a wing, which side, how far towards the tip
-  const s = new Shape();
-  for (const e of [-1, 1]) {
-    const b = s.P.length / 3;
-    for (const [x, z] of [
-      [0, 0.25],
-      [0.95, 0.75],
-      [1.05, 0.25],
-      [0.55, -0.05],
-      [0.7, -0.6],
-      [0.15, -0.65],
-      [0, -0.3],
-    ])
-      s.dot(x * e, 0, z, 0, 1, 0, [x, e, z, 0]);
-    for (const t of [
-      [0, 1, 2],
-      [0, 2, 3],
-      [0, 3, 6],
-      [3, 4, 5],
-      [3, 5, 6],
-    ])
-      s.I.push(...t.map(q => b + q));
-  }
-  return s;
-}
-// Wing colours, inside and at the edge, and when they fly.
-const FLIES = [
-  { a: [0.55, 0.53, 0.44], b: [0.55, 0.2, 0.02], from: 0, till: 0.25 }, // orange-tip
-  { a: [0.5, 0.47, 0.1], b: [0.46, 0.44, 0.12], from: 0, till: 0.6 }, // brimstone
-  { a: [0.11, 0.07, 0.035], b: [0.36, 0.3, 0.17], from: 0.08, till: 0.68 }, // speckled wood
-  { a: [0.4, 0.17, 0.03], b: [0.07, 0.035, 0.015], from: 0.25, till: 0.55 }, // fritillary
-];
-
 export class Understorey {
   // The stage's uniforms have to hold the litter of plants.js. grove: the trees. kind(t): 'oak', 'beech', 'fir', 'birch', another name for one nothing is known of, or null for a tree that is none of this wood's. sample, out: the ground.
-  // dead(x, z, r): wood lying about, as things.js lists it. year(): 0..1 from spring. day(): 0..1 how fair and light it is. clear(x, z): whether anything may lie there.
+  // dead(x, z, r): wood lying about, as things.js lists it. year(): 0..1 from spring.  clear(x, z): whether anything may lie there.
   constructor(
     stage,
-    { grove, kind, sample, out, dead = () => [], year = () => 0.5, day = () => 1, clear = () => true },
+    { grove, kind, sample, out, dead = () => [], year = () => 0.5, clear = () => true },
   ) {
-    Object.assign(this, { stage, grove, kind, sample, out, dead, year, day, clear, amount: 1, known: new WeakMap(), logs: new Map(), last: null }); // prettier-ignore
+    Object.assign(this, { stage, grove, kind, sample, out, dead, year, clear, amount: 1, known: new WeakMap(), logs: new Map(), last: null }); // prettier-ignore
     this.from = { value: new THREE.Vector3() };
     this.base = { x: 0, y: 0, z: 0 };
     this.sets = {};
@@ -315,7 +281,6 @@ export class Understorey {
     ])
       // prettier-ignore
       this.sets[k] = this.#set(k === 'ants' ? ants() : DEAD[k] ? SHAPES.trunk(DEAD[k]) : SHAPES[k](), most, reach, k === 'ants' ? { ANTS: 1 } : {});
-    this.#flutter();
     stage.before.push(all => this.update(all));
   }
   #inst(g, most, names) {
@@ -478,7 +443,6 @@ export class Understorey {
       }
     }
     this.from.value.set(base.x - eye.x, base.y - eye.y, base.z - eye.z);
-    this.#fly(off);
   }
   #put(shape, o, d, count) {
     const { g, most, reach } = this.sets[shape],
@@ -490,80 +454,4 @@ export class Understorey {
     g.attributes.aTint.setXYZW(n, ...o.tint);
     count[shape]++;
   }
-  // ---------------------------------------------------------------- butterflies: a few, by day, where the sun reaches the ground
-  #flutter() {
-    const g = this.#inst(wings().geometry(), 6, ['aAt', 'aHow', 'aTint', 'aEdge']);
-    this.wing = new THREE.Mesh(g, this.stage.mat(wingV, wingF, {}, { side: THREE.DoubleSide }));
-    this.wing.frustumCulled = false;
-    this.wing.visible = false;
-    this.wing.renderOrder = 2;
-    this.stage.scene.add(this.wing);
-    this.flies = [];
-    this.tried = 0;
-  }
-  #fly(off) {
-    const { stage, flies, wing } = this,
-      { eye } = stage,
-      t = stage.U.uTime.value,
-      dt = Math.max(0, Math.min(0.05, t - (this.t ?? t)));
-    this.t = t;
-    const fair = off ? 0 : this.day(),
-      year = this.year();
-    if (fair < 0.4 || amountless(this)) flies.length = 0;
-    else if (flies.length < 5 && stage.frame % 40 === 0) {
-      // a gap in the trees, some way ahead or aside
-      const k = this.tried++,
-        a = hash(k, 1, 890) * 6.283,
-        d = 7 + 17 * hash(k, 2, 890),
-        x = eye.x + Math.cos(a) * d,
-        z = eye.z + Math.sin(a) * d,
-        kinds = FLIES.filter(f => inSeason(f, year));
-      this.sample(x, z);
-      if (kinds.length && this.out.hue > 0.04 && this.out.hue < 0.72 && this.out.rock < 0.2)
-        flies.push({ hx: x, hz: z, x, z, y: this.sample(x, z) + 1, k, way: a, tx: x, tz: z, ty: 1, rest: 0, kind: kinds[k % kinds.length], s: 0.024 + 0.008 * hash(k, 3, 890) }); // prettier-ignore
-    }
-    for (let i = flies.length; i--;) {
-      const f = flies[i];
-      if (Math.hypot(f.x - eye.x, f.z - eye.z) > 32) {
-        flies.splice(i, 1);
-        continue;
-      }
-      if (f.rest > 0) {
-        f.rest -= dt;
-        if (Math.hypot(f.x - eye.x, f.z - eye.z) < 1.6) f.rest = 0; // it is up again before anybody can touch it
-        continue;
-      }
-      const dx = f.tx - f.x,
-        dz = f.tz - f.z,
-        d = Math.hypot(dx, dz);
-      if (d < 0.25) {
-        const h = q => hash(f.k, Math.floor(t * 10), 895 + q);
-        if (f.ty < 0.1) f.rest = 2 + 5 * h(3);
-        const a = h(0) * 6.283,
-          r = 0.6 + 2.6 * h(1);
-        f.tx = f.hx + Math.cos(a) * r;
-        f.tz = f.hz + Math.sin(a) * r;
-        f.ty = h(2) < 0.22 ? 0.04 : 0.4 + 1.3 * h(2);
-        continue;
-      }
-      const go = Math.min(d, 1.5 * dt),
-        turn = Math.atan2(dx, dz) + 0.9 * Math.sin(t * 5 + f.k);
-      f.way = turn;
-      f.x += Math.sin(turn) * go;
-      f.z += Math.cos(turn) * go;
-      const g = this.sample(f.x, f.z) + f.ty;
-      f.y += (g - f.y) * Math.min(1, dt * 2.2) + Math.sin(t * 9 + f.k * 3) * 0.35 * dt;
-    }
-    const at = wing.geometry.attributes;
-    flies.forEach((f, i) => {
-      at.aAt.setXYZW(i, f.x - eye.x, f.y - eye.y, f.z - eye.z, f.s);
-      at.aHow.setXYZW(i, f.way, f.rest > 0 ? 1 : 0, f.k, 0);
-      at.aTint.setXYZW(i, ...f.kind.a, 0);
-      at.aEdge.setXYZW(i, ...f.kind.b, 0);
-    });
-    wing.geometry.instanceCount = flies.length;
-    wing.visible = flies.length > 0;
-    if (flies.length) for (const k of ['aAt', 'aHow', 'aTint', 'aEdge']) at[k].needsUpdate = true;
-  }
 }
-const amountless = u => u.amount < 0.3;

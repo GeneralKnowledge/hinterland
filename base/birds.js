@@ -87,7 +87,7 @@ export const WAYS = {
   dark: { restless: 1.6, hops: 1 }, // crows
   pied: { restless: 3, hops: 1, bound: 0.15 },
   bright: { restless: 4, bound: 0.75, hops: 1, wild: 1.4 }, // finches
-  starling: { cling: 0.34, even: 1.5, wild: 2.6, ripple: 60, restless: 5 },
+  starling: { cling: 0.24, even: 2, wild: 2.6, ripple: 60, restless: 5 },
 };
 export class Birds {
   // ground(x, z): height; perches(x, z, r, n): places to sit; call(kind, x, y, z, loud): a sound
@@ -656,7 +656,11 @@ export class Birds {
             r = f.loose * u * (0.45 + 0.55 * ((b.seed * 53 + j * 0.618) % 1)),
             a = q + 0.35 * Math.sin(this.t * 0.6 + q),
             e = Math.sin(q * 1.7 + 0.5 * Math.sin(this.t * 0.45 + j));
-          A.set([b.x + Math.sin(a) * r, b.y + e * r * 0.6 * (b.down ? 0.3 : 1), b.z + Math.cos(a) * r, f.size * (0.9 + 0.2 * ((q * 7) % 1))], k * 4); // prettier-ignore
+          // drawn out along the way it flies, so that the flock streams
+          const o = Math.cos(a) * r * (b.down ? 1 : 1.7),
+            w = Math.sin(a) * r * (b.down ? 1 : 0.75),
+            [sy, cy] = [Math.sin(b.yaw), Math.cos(b.yaw)];
+          A.set([b.x + sy * o + cy * w, b.y + e * r * 0.6 * (b.down ? 0.3 : 1), b.z + cy * o - sy * w, f.size * (0.9 + 0.2 * ((q * 7) % 1))], k * 4); // prettier-ignore
           H.set([b.yaw + 0.12 * e, b.pitch, b.roll, b.beat + q], k * 4);
           F.set([b.fold, f.look], k * 2);
         }

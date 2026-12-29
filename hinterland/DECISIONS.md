@@ -179,6 +179,8 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **Coin came out of nothing and went into nothing.** What is in the land at the start is now all there is (`base/purses.js`). A cart brings home what the buyer could pay, a robbed cart loses
   that too, towns owe their city a share, and a sacked city loses two fifths of what it had. A town with hardly any left can't buy from the farms round it, and people move away. How much there is and how fast
   it goes round was set by looking at four years in two worlds: a homestead ends up with about 25 coins, a town with 50 to 500, a city with 1,000 to 4,000.
+- **The huts before the gates stood empty.** Up to fourteen households of each city have names now, and each lives off something. Nobody is a cheat by nature: they begin when they are poor and bold, lose
+  coin to the guards, and mostly stop. Nobody falls for the same one twice. When the huts are torn down each house answers for itself: put it up again, go elsewhere, or take to the wood together.
 - **People who left were gone, and those who came were made up.** They are the same people now, if somebody fits and is still on the road.
 - **Nothing stands in an even ring that people did not measure out** (Reuben, 29 December 2026: "ring buildings, ring farms, all the rings of things that were really bad"). A hamlet begins with
   its well on low ground, then lanes that bend and follow the slope, then one house after another where whoever came liked it best (`layout()` in `js/steading.js`). Seats and stones round a fire come from

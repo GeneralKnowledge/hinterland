@@ -8,6 +8,7 @@ import { swept } from 'base/things.js';
 import { plant as vale, growing as meadow, HILLS, KINDS as VALE } from 'valley/js/grows.js';
 import { plant as wood, elders, growing as floor, underfoot, KINDS as WOOD } from 'weald/js/grows.js';
 import { near } from './steading.js';
+import { DAM, drowned } from './beavers/pond.js';
 import { yards } from './homesteads/yard.js';
 import { shares, ASHLAR, VERDURE, WEALD } from './lands.js';
 import { copse } from 'weald/js/shire.js';
@@ -90,7 +91,9 @@ const elder = (x, z, size) => {
   const w = shares(x + size / 2, z + size / 2);
   if (w[ASHLAR] > 0.5) return [...palms(x, z, size), ...acacias(x, z, size)];
   return w[WEALD] > 0.5
-    ? elders(x, z, size).filter(e => shares(e.x, e.z)[WEALD] > 0.99 && sample(e.x, e.z) < HILLS)
+    ? elders(x, z, size).filter(
+        e => shares(e.x, e.z)[WEALD] > 0.99 && sample(e.x, e.z) < HILLS && !drowned(e.x, e.z),
+      )
     : [];
 };
 export const forest = (stage, far) =>
@@ -107,7 +110,8 @@ export function growing(stage) {
     wet = reeds.only,
     { eye } = stage,
     dry = sparse(stage);
-  reeds.only = reedsFar.only = (x, z) => wet(x, z) || oasesNear(x, z, 140).length > 0;
+  reeds.only = reedsFar.only = (x, z) =>
+    wet(x, z) || oasesNear(x, z, 140).length > 0 || (Math.abs(x - DAM.x) < 150 && Math.abs(z - DAM.z) < 150);
   // k: how much of it all is drawn. Nothing at all is worked out for plants that belong somewhere else.
   return {
     sets,

@@ -11,7 +11,8 @@
 //   roads: [{ a, b, way: [[x, z], ...], king }] a and b nodes or crossings, lairs: [[x, z], ...] where a gang could hide, solid: [[x, z, r], ...] what is walked round,
 //   names: [first parts, last parts], jobs: true if people of the towns should see to their own troubles (jobs.js),
 //   glades: [[x, z], ...] and sky where people may go to live in the wild (bands.js),
-//   works: true if the cities have a tavern, a smithy and a stable that are run (workshops.js) }
+//   works: true if the cities have a tavern, a smithy and a stable that are run (workshops.js);
+//   crossings: where a house beside the road could live, as inns.js has it }
 import { stray, stroll } from './winding.js';
 import { YEAR } from './world.js';
 import { draw } from './random.js';
@@ -20,6 +21,7 @@ import { Bands } from './bands.js';
 import { Troubles } from './troubles.js';
 import { Needs } from './needs.js';
 import { Works } from './workshops.js';
+import { Inns } from './inns.js';
 import { Court, POSTS } from './court.js';
 const STEPS = 96,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
@@ -84,6 +86,7 @@ export class Trade {
     this.works = set.works
       ? Object.fromEntries(set.nodes.filter(n => n.kind === 'city').map(n => [n.id, new Works(this, n.id)]))
       : {};
+    if (set.crossings) this.inns = new Inns(this); // the houses beside the road (inns.js)
   }
   // Chance, a stream for each kind of thing (random.js).
   r(of) {
@@ -432,6 +435,7 @@ export class Trade {
         p.at = L[1] ? w.b : w.a;
         this.s.busy[L[0]] = (this.s.busy[L[0]] ?? 0) + (p.kind === 'cart' ? 1 : 0);
         if (p.leg >= p.legs.length) this.#arrive(p);
+        else this.inns?.pass(p, p.at);
       }
       return;
     }
@@ -564,6 +568,7 @@ export class Trade {
       }
     this.#meet();
     for (const id in this.works) this.works[id].step();
+    this.inns?.step();
     if (s.t % STEPS === 0) this.#dawn();
   }
   #mind(p, light) {
@@ -761,7 +766,7 @@ export class Trade {
       for (let j = i + 1; j < l.length; j++) {
         const a = l[i],
           b = l[j];
-        if (a.fight || b.fight || (a.side === b.side && !a.gang && !b.gang)) continue;
+        if (a.fight || b.fight || a.inn || b.inn || (a.side === b.side && !a.gang && !b.gang)) continue;
         const d = D(a, b);
         if (d > 95) continue;
         if (a.gang) this.#ambush(a, b, d);
@@ -1294,6 +1299,7 @@ export class Trade {
     }
     for (const id of this.sides) this.#govern(id);
     if (this.set.leaks) for (const id of this.sides) this.#leak(id);
+    this.inns?.dawn(season);
     this.jobs?.dawn();
     this.needs?.dawn();
     this.#avenge();

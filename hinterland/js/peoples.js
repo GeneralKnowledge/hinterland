@@ -322,11 +322,6 @@ export class Valley extends Part {
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);
     this.wild.step(dt * Math.min(rate, 3), v);
   }
-  // How much of the year's snow lies on the mountains.
-  snow() {
-    const y = ((this.g.date() % YEAR) / YEAR) * 4;
-    return 900 - 640 * smooth(2.7, 3.2, y) * (1 - smooth(3.75, 4, y));
-  }
   sound() {
     const { st, eye } = { st: this.g.st, eye: this.eye };
     if (this.rooms.now?.shape) return { river: 0, fall: this.caves.loud(), leaves: 0 };

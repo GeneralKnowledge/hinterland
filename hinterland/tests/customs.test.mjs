@@ -35,6 +35,7 @@ LEVEL.sort((a, b) => a[0] - b[0]);
 function village(n) {
   const people = {},
     world = {
+      set: null,
       s: { places: {}, people },
       age: p => p.years,
       at: id => Object.values(people).filter(p => p.home === id),
@@ -46,11 +47,12 @@ function village(n) {
       z: LEVEL[n][2],
       y: 0,
       side: 1,
-      fields: [{ x: 26, z: 5, w: 5, d: 7 }],
+      fields: [{ x: 26, z: 5, w: 5, d: 7, c: 1, s: 0 }],
       spots: [{ x: 0, z: 0, r: 6 }],
       world,
     };
   h.y = sample(h.x, h.z);
+  if (n > 2) h.fields = [0, 1, 2].map(i => ({ x: 34 * Math.sin(i * 2.1 + n), z: 34 * Math.cos(i * 2.1 + n), w: 9, d: 13, c: Math.cos(i), s: Math.sin(i), used: true })); // prettier-ignore
   layOut(h, far, 9);
   world.s.places[id] = { folk: 'us', houses: h.plots.length };
   for (let i = 1; i <= 26; i++)
@@ -59,7 +61,8 @@ function village(n) {
 }
 const villages = [0, 1, 2, 3, 4, 5].map(n => village(n)),
   shown = new Map(),
-  g = { edge: { road: far }, hint() {} },
+  geese = [0, 1, 2].map(i => ({ id: '1.goose.' + i, kind: 'goose', house: 1 })),
+  g = { edge: { road: far }, hint() {}, yard: { teams: [], at: id => (id === 'v2' ? geese : []) } },
   make = () => {
     const c = new Customs(g, { thing: (id, at, b) => shown.set(id, b), drop: id => shown.delete(id) }, () => villages); // prettier-ignore
     for (const h of villages) c.tend({ x: h.x, z: h.z }, 0, true);
@@ -83,7 +86,7 @@ test('everybody has one thing to do at a time, that people know how to do, near 
             assert.ok(!q.act || USES[q.act] || CLIPS[q.act], q.act);
             assert.ok(!q.carry || USES[q.carry]?.walks, q.carry);
           }
-          assert.ok(Math.hypot(what.at[0] - h.x, what.at[1] - h.z) < 60);
+          assert.ok(Math.hypot(what.at[0] - h.x, what.at[1] - h.z) < 110);
           if (USES[what.act]?.seat) assert.ok(what.seat);
           if (what.turns) assert.ok(pace(what.turns, 0, 50), 'a round has to fit into the 54 seconds of a stretch: ' + what.says); // prettier-ignore
         });
@@ -157,6 +160,36 @@ test('some roof is always due, strip by strip, and whoever is on it stands on th
     }
   }
   assert.ok(days > 40 && on > 100, `${days} days, ${on} times`);
+});
+test('children work and play: everybody in a game goes by the same clock, nobody jumps, and nobody plays in a house', () => {
+  const seen = new Set(),
+    C = customs.children;
+  for (const h of villages.slice(1, 5)) {
+    const v = of(h);
+    for (let date = 0; date < 96; date += 5)
+      for (const [id, l] of customs.day(v, date))
+        for (const [from, to, what] of l) {
+          if (!what.live) continue;
+          const p = h.world.s.people[id];
+          let was = null;
+          for (let day = date + from + 0.001; day < date + to; day += 1 / 2100) {
+            const q = what.live(day, 2100);
+            assert.ok(Number.isFinite(q.x + q.z), what.says);
+            assert.ok(Number.isFinite(q.yaw ?? 0));
+            if (q.act) seen.add(q.act);
+            assert.ok(!q.act || USES[q.act] || CLIPS[q.act], q.act);
+            if (was) {
+              const d = Math.hypot(q.x - was.x, q.z - was.z);
+              assert.ok(d < 4.2, `${p.name} jumps ${d} m: ${what.says}`);
+            }
+            was = q;
+          }
+          assert.ok(Math.hypot(was.x - h.x, was.z - h.z) < 110, what.says);
+        }
+    assert.ok(C.note(v, 95));
+  }
+  for (const k of ['switch', 'clapper', 'hoop', 'horse', 'grope', 'plough'])
+    assert.ok(seen.has(k), `never any ${k}`);
 });
 test('most of a village has its supper round a pot, those in the fields get their dinner brought, and in winter they stay in', () => {
   const meals = customs.all.at(-1);

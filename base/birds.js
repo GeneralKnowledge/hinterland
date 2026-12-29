@@ -4,7 +4,7 @@ import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-green.js';
 import { NEAR } from './kin.js';
 
-const LOOKS = { white: 0, dark: 1, bright: 2 };
+export const LOOKS = { white: 0, dark: 1, bright: 2, pied: 3, heron: 4, vulture: 5, drake: 6, duck: 7 }; // pied: a magpie, with its long tail; heron: legs trailing behind
 function body() {
   // a bird a metre across the wings, flying towards -z
   const P = [],
@@ -48,6 +48,16 @@ function body() {
       [1, 0.07, 0.1],
     ].map(([k, a, b]) => [v(0, 0, a, k, s), v(0, 0, b, k, s)]);
     for (let j = 0; j < 4; j++) I.push(q[j][0], q[j][1], q[j + 1][0], q[j][1], q[j + 1][1], q[j + 1][0]);
+  }
+  // Legs, only there while it sits (birdV draws them in): the second number of the wing says that they are one.
+  for (const x of [-0.03, 0.03]) {
+    const q = [
+      v(x - 0.006, 0, 0.02, 0, 3),
+      v(x + 0.006, 0, 0.02, 0, 3),
+      v(x, -0.17, 0.0, 0, 3),
+      v(x, -0.17, -0.05, 0, 3),
+    ];
+    I.push(q[0], q[1], q[2], q[1], q[3], q[2]);
   }
   const g = new THREE.InstancedBufferGeometry(),
     f = (d, n) => new THREE.BufferAttribute(new Float32Array(d), n);
@@ -94,7 +104,8 @@ export class Birds {
     stage.scene.add(this.mesh);
   }
   // home: { x, z, r } the ground they keep to. high: how far above it they fly. shy: how near someone may come. sits: whether they come down.
-  // On what it gives back, `spots` may be set: spots(n) gives [{ x, y, z }] to sit on, instead of the trees.
+  // On what it gives back, `wary` may be set: wary() gives [{ x, y, z }], others that they fly from; `afoot` if somebody else draws them while they
+  // stand (waders.js); `pecks` for a flock that feeds where it sits; and `spots`: spots(n) gives [{ x, y, z }] to sit on, instead of the trees.
   flock({
     n = 14,
     look = 'dark',
@@ -245,6 +256,25 @@ export class Birds {
     if (streams.some(s => s.done)) this.streams = streams.filter(s => !s.done);
     return k;
   }
+  // Off to another place, all together, and round over it for so many seconds before they come down.
+  go(f, home, { high = f.high, round = 20 } = {}) {
+    const b = f.birds[0],
+      d = Math.hypot(home.x - b.x, home.z - b.z);
+    f.home = home;
+    f.high = high;
+    f.left = d / f.speed + round;
+    if (f.mood === 'fly') return;
+    f.mood = 'fly';
+    for (const b of f.birds) Object.assign(b, { wait: R(0, 3), up: 1, spot: null, away: null });
+  }
+  // The same without the way there: for one that comes where nobody was looking.
+  put(f, home, { high = f.high, round = 0 } = {}) {
+    Object.assign(f, { home, high, mood: 'fly', left: round, turn: R(0, 6) });
+    const y = this.ground(home.x, home.z) + high;
+    for (const b of f.birds)
+      Object.assign(b, { x: home.x + R(-0.4, 0.4) * home.r, y: y + R(-3, 3), z: home.z + R(-0.4, 0.4) * home.r, vx: R(-1, 1) * f.speed, vy: 0, vz: R(-1, 1) * f.speed, spot: null, down: false, wait: 0, fold: 0 }); // prettier-ignore
+    if (!round && f.sits) this.#settle(f, true);
+  }
   #settle(f, now) {
     const { home } = f,
       a = R(0, 6.28),
@@ -312,7 +342,7 @@ export class Birds {
   }
   // p: whoever they are wary of. busy 0..1: how lively it is out (rain and night keep them down).
   update(dt, p, busy = 1) {
-    dt = Math.min(dt, 0.05);
+    dt = Math.max(1e-4, Math.min(dt, 0.05)); // a frame with no time in it would leave them leaning by 0/0, and unseen for good
     let k = 0;
     const { eye } = this.stage,
       A = this.at.array,
@@ -330,7 +360,9 @@ export class Birds {
       if (f.mood === 'sit') {
         let near = 1e9;
         for (const b of B) near = Math.min(near, Math.hypot(b.x - p.x, (b.y - p.y) * 0.8, b.z - p.z));
-        if (near < f.shy * (0.6 + 0.4 * Math.min(1, (p.v ?? 2) / 4))) this.#startle(f, p);
+        const other = f.wary?.().find(q => B.some(b => Math.hypot(b.x - q.x, b.z - q.z) < f.shy));
+        if (other) this.#startle(f, other);
+        else if (near < f.shy * (0.6 + 0.4 * Math.min(1, (p.v ?? 2) / 4))) this.#startle(f, p);
         else if (f.left < 0 && Math.random() < busy) {
           f.mood = 'fly';
           f.left = R(18, 45);
@@ -482,13 +514,22 @@ export class Birds {
             if (glide) b.beat += (0.25 - Math.sin(b.beat)) * dt * 2;
           }
         }
-        if (k >= most) continue;
+        // On the ground (`pecks` set) it bows to what lies there and looks up again, and now and then turns.
+        if (b.down && f.pecks) {
+          b.bow = (b.bow ?? 40 * b.seed) + dt;
+          b.pitch =
+            -0.95 *
+            Math.max(0, Math.min(1, Math.sin(b.bow * 1.1) * 2 - 0.7)) *
+            (0.75 + 0.25 * Math.sin(b.bow * 13));
+          if (Math.random() < dt * 0.25) b.yaw += R(-0.9, 0.9);
+        } else if (b.down) b.pitch = 0;
+        if (k >= most || (b.down && f.afoot)) continue;
         v.center.set(b.x + from.x, b.y + from.y, b.z + from.z);
         v.radius = 2;
         if (!this.stage.frustum.intersectsSphere(v)) continue;
         A.set([b.x, b.y, b.z, f.size * (0.9 + 0.2 * b.seed)], k * 4);
         H.set([b.yaw, b.pitch, b.roll, b.beat], k * 4);
-        F.set([b.fold, f.look], k * 2);
+        F.set([b.fold, b.look ?? f.look], k * 2); // one of them may look different from its flock
         k++;
       }
     }

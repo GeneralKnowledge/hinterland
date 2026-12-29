@@ -84,7 +84,7 @@ export function oasisOf(i, j) {
   li = NaN; // the ground may have been asked for here meanwhile
   return o;
 }
-const off = (s, x, z) => {
+export const off = (s, x, z) => {
   const u = s[2] - s[0],
     v = s[3] - s[1],
     t = Math.max(0, Math.min(1, ((x - s[0]) * u + (z - s[1]) * v) / (u * u + v * v || 1)));

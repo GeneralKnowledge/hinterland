@@ -93,7 +93,7 @@ export class Craft {
       bite: (b, n) => g.fight.bitten(b, n * (g.st.sword === 2 ? 0.8 : 1)),
     };
     g.woods.wild.hunt = g.vale.wild.hunt = beasts.hunt;
-    g.smalls.hunt = beasts.hunt;
+    g.smalls.hunt = g.rovers.hunt = beasts.hunt;
     beasts.onRush = () => g.sound.whoosh?.();
   }
   // Is this ground under one of the cabins, and is that tree the corner of one?
@@ -176,7 +176,7 @@ export class Craft {
       { roads, one } = this.g,
       at = o => Math.hypot(o.x - st.x, o.z - st.z),
       me = 'you';
-    for (const b of [...this.beasts.dead, ...this.g.woods.wild.dead, ...this.g.vale.wild.dead, ...this.g.smalls.dead])
+    for (const b of [...this.beasts.dead, ...this.g.woods.wild.dead, ...this.g.vale.wild.dead, ...this.g.smalls.dead, ...(this.g.edge.watering?.herd.dead ?? []), ...(this.g.rovers?.dead ?? [])])
       if (b.meat && at(b) < 2.6)
         l.push({
           d: at(b) * 0.5,

@@ -488,7 +488,7 @@ export class StreetLife {
     this.aside(l);
     this.#home(l);
     this.slops.duck(l);
-    for (const e of l) if (!e.o.hid) f(e.m, e.o);
+    for (const e of l) if (!e.o.hid || this.city.panic.of.has(e.m)) f(e.m, e.o);
   }
   // Is somebody behind their own door now?
   home(id) {

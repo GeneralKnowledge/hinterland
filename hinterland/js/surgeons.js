@@ -116,10 +116,8 @@ export class Surgeons {
         p = s?.s.people[n - BODY];
       if (p) s.dies(p.id, 'a wound', [s.of(p).sick].filter(Boolean));
     } else if (c) {
-      const m = c.folk[n - 1];
-      if (!m || m.p.dead) return;
-      m.p.dead = true;
-      c.dead[n - 1] = c.now;
+      const i = c.thousand.at(id);
+      if (i >= 0 && !(i in c.dead)) c.dies(i, 'a wound');
     } else if (trade.residents.person(id)) trade.residents.goes(id, 'dead');
     this.last = { id, of, day: g.date() };
   }

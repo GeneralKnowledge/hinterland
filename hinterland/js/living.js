@@ -14,7 +14,7 @@ export function living(g) {
       ready: () => !c.street || !!c.street.street && !c.street.before(),
       tend: ms => c.lives(ms),
       hour: () => c.street?.goes(),
-      day: d => c.quarter.goes(d),
+      day: d => c.goes(d),
     });
   return new Clock(
     [

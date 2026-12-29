@@ -31,6 +31,8 @@ import { KEEPER } from 'base/pigeons.js';
 import { Keeper } from './pigeons.js';
 import { Hall, COURT } from './court.js';
 import { Garrison } from './garrison.js';
+import { Panic } from './panic.js';
+import { PEOPLE, Thousand, jobOf } from './thousand.js';
 import { Rampart } from './rampart.js';
 import { AGE } from './fabric.js';
 import { taken, pack, unpack } from './districts.js';
@@ -316,65 +318,55 @@ const CLIPS = [
 const homeOf = ({ i, q }, doors) => doors[(i * 7 + floor(q(1) * 5)) % doors.length];
 export const SLOT = 0.06;
 const FAR = 1.15; // how much faster than they like people go on a long way
-const PEOPLE = 1000;
 // Each one: { p, tall, home (a door), job, spot(k) } where a spot is { x, z, h, act, yaw, gear, in, via }.
-export function* settle(doors, kind) {
-  const { dyes, look } = kind;
+// dice(i): what each is made with, and name(i): whoever has come by the road brings their own (thousand.js).
+export function* settle(doors, kind, dice, name = () => null) {
   const l = [];
   for (let i = 0; i < PEOPLE; i++) {
-    const q = n => hash(i + look, n, 946),
-      home = homeOf({ i, q }, doors),
-      job =
-        i < 104 || i >= 990
-          ? 'guard'
-          : i < 200
-            ? 'trader'
-            : i < 330
-              ? 'maker'
-              : i < 420
-                ? 'faithful'
-                : i < 520
-                  ? 'carrier'
-                  : i < 640
-                    ? 'child'
-                    : 'townsman',
-      child = job === 'child',
-      dye = job === 'guard' ? kind.def.dye : job === 'faithful' ? 5 : dyes[Math.floor(q(2) * dyes.length)];
-    l.push({
-      i,
-      job,
-      home,
-      q,
-      gear: GEAR.none,
-      pace: (child ? 1.7 : 1.2) + 0.35 * q(4),
-      role: ROLES[i],
-      p: {
-        id: i + 1,
-        name: A[Math.floor(q(5) * A.length)] + B[Math.floor(q(6) * B.length)],
-        folk: FOLK,
-        job: job === 'guard' ? 'guard' : 'townsman',
-        trade: child ? 'child' : job,
-        home: 'city',
-        health: 1,
-        bold: job === 'guard' ? 1 : 0.2 * q(7),
-        born: child ? -9 : -30 - 30 * q(8),
-        dye,
-        grudge: {},
-        parents: [],
-        grows: blood(
-          i + look,
-          [1e5, 2e5].map(n => blood(n + (home?.i ?? 0))),
-        ), // one door, one family
-        thin: job === 'guard' ? 0 : Math.max(0, 0.7 * q(11) - 0.35),
-      },
-      k: NaN,
-      way: null,
-      tone: q(9),
-      hood: job === 'faithful' ? 1 : +(q(10) < 0.25),
-    });
+    l.push(one(i, doors, kind, dice?.(i), name(i)));
     if (i % 250 === 249) yield;
   }
   return l;
+}
+export const called = q => A[Math.floor(q(5) * A.length)] + B[Math.floor(q(6) * B.length)];
+function one(i, doors, { dyes, look, def }, q, name) {
+  const born = n => hash(i + look, n, 946), // whoever comes after somebody has their bed, too
+    home = homeOf({ i, q: born }, doors),
+    job = jobOf(i),
+    child = job === 'child';
+  q ??= born;
+  return {
+    i,
+    job,
+    home,
+    q,
+    gear: GEAR.none,
+    pace: (child ? 1.7 : 1.2) + 0.35 * q(4),
+    role: ROLES[i],
+    p: {
+      id: i + 1,
+      name: name ?? called(q),
+      folk: FOLK,
+      job: job === 'guard' ? 'guard' : 'townsman',
+      trade: child ? 'child' : job,
+      home: 'city',
+      health: 1,
+      bold: job === 'guard' ? 1 : 0.2 * q(7),
+      born: child ? -9 : -30 - 30 * q(8),
+      dye: job === 'guard' ? def.dye : job === 'faithful' ? 5 : dyes[Math.floor(q(2) * dyes.length)],
+      grudge: {},
+      parents: [],
+      grows: blood(
+        i + look + (q === born ? 0 : Math.floor(1e5 * q(12))),
+        [1e5, 2e5].map(n => blood(n + (home?.i ?? 0))),
+      ), // one door, one family
+      thin: job === 'guard' ? 0 : Math.max(0, 0.7 * q(11) - 0.35),
+    },
+    k: NaN,
+    way: null,
+    tone: q(9),
+    hood: job === 'faithful' ? 1 : +(q(10) < 0.25),
+  };
 }
 // Who has work of their own by the clock (cityday.js). Children who fetched water in the morning do something else afterwards.
 const working = city => {
@@ -620,6 +612,14 @@ export class City extends Part {
     this.name = id;
     this.title = this.kind.name;
     this.site = cities[id];
+    this.thousand = new Thousand({
+      name: id,
+      look: this.kind.look,
+      called,
+      trade: () => this.trade,
+      door: i => this.#door(i),
+    });
+    this.thousand.onNew = i => this.#another(i);
     this.#raise();
   }
   // Everything in it, by the plan as it is now. It is all done again when the plan is another one, because it has taken in a settlement or it is another
@@ -715,7 +715,7 @@ export class City extends Part {
           }
           world.wrong(FOLK, -0.4);
           p.dead = true;
-          if (this.folk[p.id - 1]) this.dead[p.id - 1] = this.now;
+          if (this.folk[p.id - 1]) this.#buried(this.folk[p.id - 1], 'you');
           if (this.folk[p.id - 1])
             this.#killed(this.folk[p.id - 1]); // others are guests
           else if (p.street) {
@@ -750,6 +750,14 @@ export class City extends Part {
     this.rampart = new Rampart(this, { site: this.site });
     this.garrison = new Garrison(this);
     this.funerals = new Funerals(this);
+    // whoever is only a picture runs too
+    this.panic = new Panic({
+      way: (a, b) => this.path(a, b, 0.4),
+      doors: () => this.doors,
+      up: (x, z) => this.up(x + CITY.x, z + CITY.z),
+      secs: day,
+    });
+    this.people.onAlarm = (w, x, z) => w === world && this.panic.scares(x - CITY.x, z - CITY.z);
     this.people.onRoused = (o, f) => o.world === this.world && this.garrison.joins(o, f);
     // an arm or a leg taken off stays off, and stays with them
     this.people.onMaimed = (o, off, by) => {
@@ -908,8 +916,25 @@ export class City extends Part {
   get ready() {
     return this.built && (!this.street || !!this.street.today);
   }
+  // The days on which those of the thousand died who nobody has come after yet.
   get dead() {
-    return ((this.g.st.cityDead ??= {})[this.name] ??= {});
+    return this.thousand.s.dead;
+  }
+  // The number of the door one of the thousand lives behind, or null for one whose place somebody of the street has.
+  #door(i) {
+    const m = this.folk[i];
+    if (m) return m.moved ? null : (m.home?.i ?? null);
+    return this.doors?.length ? homeOf({ i, q: n => hash(i + this.kind.look, n, 946) }, this.doors).i : null;
+  }
+  // Somebody else has come to be the i-th of them.
+  #another(i) {
+    const m = this.folk[i];
+    if (!m) return;
+    const { home } = m,
+      { p, q, pace, tone, hood } = one(i, this.doors, this.kind, this.thousand.dice(i), this.thousand.s.name[i]);
+    Object.assign(m, { p, q, pace, tone, hood, home, k: NaN, way: null });
+    this.world.s.people[p.id] = p;
+    this.people.fits.delete(this.people.id(this.world, p));
   }
   // How high the streets and courts are, from the city's middle. Not the wall, which goes over them.
   #floor(x, z) {
@@ -994,7 +1019,13 @@ export class City extends Part {
           l.push(t);
         }
     }
-    this.folk = yield* settle(this.doors, this.kind);
+    this.folk = yield* settle(
+      this.doors,
+      this.kind,
+      i => (this.thousand.s.gen[i] ? this.thousand.dice(i) : undefined),
+      i => this.thousand.s.name[i],
+    );
+    for (const i in this.dead) if (this.folk[i]) this.folk[i].p.dead = true;
     this.#walls();
     for (const m of this.folk) {
       if (m.i & 1) m.pair = this.folk[m.i - 1].home;
@@ -1213,12 +1244,27 @@ export class City extends Part {
     const reign = this.office('ruler')?.you ? this.g.life.now : null,
       { st } = this.g;
     reign?.guests?.((p, q) => add(W, p, { doing: 'city', y: this.up(q.x, q.z), ...q }));
+    // what flies through the air, and where it will be in a moment: whoever is there has a body to be hit
+    const shots = [];
+    for (const a of this.g.fight?.arrows?.list ?? [])
+      if (a.left > 0 && !a.on && !a.stuck) for (let t = 0; t < 0.3; t += 0.05) shots.push([a.x + a.vx * t, a.z + a.vz * t]);
+    this.panic.begin(day);
     const show = (m, o) => {
+      const id = W.tag * 1e5 + m.p.id,
+        late = people.errands.has(id) || !!people.makeway?.has(id); // because soldiers came by
+      let busy = fray.has(id) || late;
+      // in metres from the city's middle, as everything of its plan is
+      if (!this.panic.quiet && !m.role && m.job !== 'guard') {
+        const [X, Z] = [CITY.x, CITY.z];
+        ((o.x -= X), (o.z -= Z));
+        const there = this.panic.takes(m, o, day, busy);
+        ((o.x += X), (o.z += Z));
+        if (!there) return;
+      }
       const dx = o.x - eye.x,
         dz = o.z - eye.z,
-        d = hypot(dx, dz),
-        id = W.tag * 1e5 + m.p.id,
-        busy = fray.has(id) || people.errands.has(id) || !!people.makeway?.has(id); // or late, because soldiers came by
+        d = hypot(dx, dz);
+      if (d > 40 && shots.length) busy ||= shots.some(([x, z]) => hypot(x - o.x, z - o.z) < 3.5);
       if (d > see || this.g.shut?.(o.x, o.z)) return; // or sent away: a street is being searched (raided.js)
       seen++;
       // whoever has a body keeps it a little longer, or they would go to and fro at the edge
@@ -1256,7 +1302,7 @@ export class City extends Part {
         if (
           m.role === 'ruler' || m.role === 'commander'
             ? this.office(m.role) && this.office(m.role).since > (this.dead[m.i] ?? 0)
-            : day - (this.dead[m.i] ?? 0) > (m.job === 'guard' && !m.role ? Garrison.AGAIN : 25)
+            : m.role && day - (this.dead[m.i] ?? 0) > 25
         ) {
           m.p.dead = false;
           m.p.health = 1;
@@ -1265,7 +1311,7 @@ export class City extends Part {
       } else if (m.p.health < 1) m.p.health = Math.min(1, m.p.health + 0.00004);
       this.where(m, day, o);
       const busy = fray.has(W.tag * 1e5 + m.p.id);
-      if (o.hid && !busy) continue;
+      if (o.hid && !busy && !this.panic.of.has(m)) continue;
       if (reign && !busy && !o.go && hypot(o.x - st.x, o.z - st.z) < 8) {
         o.act = m.job === 'guard' ? 'salute' : 'kneel';
         o.gear = GEAR.none;
@@ -1330,7 +1376,23 @@ export class City extends Part {
   }
   // Under which name somebody here is in the book of what happened to people (base/memory.js).
   mind(p) {
-    return `${this.name}:${p.id}`;
+    return p.street || p.id > PEOPLE ? `${this.name}:${p.id}` : this.thousand.mind(p.id - 1);
+  }
+  // One of the thousand is dead. Those with an office are missed by the court, and their place is filled there.
+  #buried(m, by, how = 'violence') {
+    m.p.dead = true;
+    if (m.role) this.dead[m.i] = this.now;
+    else this.thousand.dies(m.i, how, by);
+  }
+  dies(i, how) {
+    const m = this.folk[i];
+    if (m) this.#buried(m, undefined, how);
+    else if (!ROLES[i]) this.thousand.dies(i, how);
+  }
+  // Every midnight, whether anybody is near or not (living.js).
+  goes(day) {
+    this.quarter.goes(day);
+    this.thousand.goesOn(day, i => i in ROLES);
   }
   // Whoever was struck by the traveller remembers it, and so does whoever stood there: each for themselves, whatever the city as a whole makes of it.
   get minds() {
@@ -1358,7 +1420,7 @@ export class City extends Part {
     this.minds.struck(p, hurt, dead, this.name, null); // the two of them have it from the court
     if (dead) {
       p.dead = true;
-      if (m) this.dead[p.id - 1] = this.now;
+      if (m) this.#buried(m, 'you');
       if (post) trade.fell(side, m.role === 'commander' || m.role === 'regent' ? m.role : post, 'you');
       else if (m && m.i in COURT) trade.fell(side, m.role, 'you');
     }

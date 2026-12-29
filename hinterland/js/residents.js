@@ -1,5 +1,6 @@
 // Who really lives where, for everything in the trade of the map that deals with "somebody from there" (base/residents.js): the people of the two villages
-// (village.js), the families of the homesteads (homesteads/life.js), and in each city those of the street whose people are somebody (street/rules.js).
+// (village.js), the families of the homesteads (homesteads/life.js), in each city those of the street whose people are somebody (street/rules.js),
+// and the thousand, each of whom is somebody as soon as it matters (thousand.js).
 import { PENCE, YEAR } from './street/rules.js';
 import { CROPS } from 'base/garden.js';
 
@@ -97,7 +98,7 @@ export function residents(g, trade) {
       of(id) {
         const p = person(id),
           s = p && S();
-        if (!p) return null;
+        if (!p) return city.thousand?.of(id) ?? null;
         const h = s.of(p);
         return {
           name: p.name,
@@ -110,15 +111,17 @@ export function residents(g, trade) {
         };
       },
       pay(id, n) {
+        if (!person(id)) return city.thousand.pay(id, n);
         const h = S().of(person(id));
         h.coin = Math.max(0, h.coin + n * PENCE);
       },
       feed(id, n) {
+        if (!person(id)) return city.thousand.feed(id, n);
         const h = S().of(person(id));
         h.bread = Math.max(0, h.bread + n * h.folk.length);
       },
       // into the wild, or with a band: then they are there, and not on the road
-      goes: (id, why) => (why === 'dead' ? S().dies(person(id).id) : S().goes(person(id).id, why, !['wild', 'robber'].includes(why))), // prettier-ignore
+      goes: (id, why) => (!person(id) ? city.thousand.goes(id, why) : why === 'dead' ? S().dies(person(id).id) : S().goes(person(id).id, why, !['wild', 'robber'].includes(why))), // prettier-ignore
       hurt,
     });
   }

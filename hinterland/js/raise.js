@@ -754,6 +754,11 @@ export function raise(b, f, h, near, high) {
           const m = mix(p, e, u / L);
           high?.(m[0], y, m[1], { w, t, sill: up, out: T + 0.035 });
         }
+        // and every other one from which there is something to see, with which way it looks
+        if (l && air > 3 && h.state === 'stands' && !nailedUp) {
+          const m = mix(p, e, u / L);
+          high?.(m[0], y, m[1], { w, t, sill: up, out: T + 0.035 }, s);
+        }
         beam(f, p, e, s, u - w / 2 - 0.09, u + w / 2 + 0.09, sill - 0.1, sill + t + 0.1, T + 0.02, q(40));
         patch(f, p, e, s, u - w / 2, u + w / 2, sill, sill + t, T + 0.035, {
           ...(h.state === 'stands' ? windowOf(h.look, h.means, q(400 + v + 7 * i + 31 * l)) : { mat: BURNT, seed: q(41 + v) }), // prettier-ignore

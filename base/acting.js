@@ -55,6 +55,8 @@ const times = (a, b) => [
     return turned(X, Y, cross(X, Y));
   };
 
+export { times, rot, from };
+
 // ---- keys to tracks: one for each thing that is named, with how fast it goes through every key
 const TURNS = { hips: 1, turn: 1, bend: 1, head: 1, shaft: 1 },
   LIMBS = ['handL', 'handR', 'footL', 'footR'];

@@ -660,6 +660,7 @@ export class Player {
     return this.w > 0.3 && !!this.now && !acts(this.now.name).only;
   }
   bend(moves, a, p, dt, time, v = 0) {
+    if (p.plays?.made) return void a.set(p.plays.made); // worked out beforehand: staging.js
     const want =
         p.plays ??
         (p.act in ACTS

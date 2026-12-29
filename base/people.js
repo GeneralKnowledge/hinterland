@@ -3,6 +3,7 @@
 import { Aside } from './aside.js';
 import { Weave } from './weave.js';
 import { Makeway } from './makeway.js';
+import { Stir } from './stir.js';
 import { stroll } from './winding.js';
 import { task } from './fieldwork.js';
 import { round as rounds, bring, pace } from './rounds.js';
@@ -114,6 +115,11 @@ export class People {
           trodden: (o, c) => this.trodden?.(o, c),
         })
       : null;
+    // Where people mind each other, they also mind it when one of them is shoved, beaten or left lying (stir.js).
+    this.stir =
+      this.weave && this.brawls
+        ? new Stir(this, { shut: (x, z, y) => !!stage.inWall?.(x, y, z) })
+        : null;
     // stage.laid, given by a game that wants it: whoever dies stays where they fell until somebody fetches them (laid.js), however many they are. Without it
     // the last sixteen are left lying until the next day.
     this.laid = stage.laid && this.crowd.moves ? new Laid(this) : null;
@@ -559,6 +565,8 @@ export class People {
     this.more?.(add, day, seen); // whoever else a game has about, who live in no village
     this.#round(list, dt);
     this.makeway?.update(list, this.stage.marches(), this.clock, eye);
+    for (const h of this.makeway?.carts ?? []) if (!h.rig && h.phase !== 'taken') carts.push(h); // whoever had it is not there
+    this.stir?.update(list, this.clock, dt, st);
     this.#weave(list);
     this.errands.lead(list, dt);
     for (const f of this.fray.values())
@@ -650,7 +658,7 @@ export class People {
         minds = o.d < CLOSE,
         w = weave.put(o.id, f?.x ?? o.x, f?.z ?? o.z, {
           y: o.y,
-          r: o.rig ? 0.9 : o.rides ? 0.7 : 0.27,
+          r: o.rig ? 0.9 : o.rides ? 0.7 : o.sprawls ? 0.5 : 0.27,
           going,
           of,
           heavy: !!o.rig,
@@ -666,6 +674,15 @@ export class People {
           });
     }
     for (const { id, x, z, r } of this.stage.others(this)) weave.put(id, x, z, { r });
+    for (const h of this.makeway?.carts ?? []) if (h.phase !== 'taken') weave.put(`${h.id} over`, h.x, h.z, { r: 1 });
+    // nobody walks through the ring round a fight (stir.js)
+    for (const s of this.stir?.scenes ?? [])
+      if (s.kind === 'beating' && !s.over && this.clock - s.t > 1.5) weave.put(`ring ${s.id}`, s.x, s.z, { r: 1.7 });
+    // nobody treads on the dead
+    for (const l of this.lying)
+      if (!l.bones && Math.hypot(l.x - this.stage.eye.x, l.z - this.stage.eye.z) < CLOSE)
+        for (const k of [-0.45, 0.45])
+          weave.put(`lies ${l.how.id} ${k}`, l.x + k * Math.sin(l.yaw), l.z + k * Math.cos(l.yaw), { r: 0.35 });
     weave.step();
     for (const o of at) {
       const [x, z, turn] = weave.of(o.id),
@@ -823,7 +840,7 @@ export class People {
         high: 1.15 * (o.tall ?? 1),
         yaw: o.yaw,
         foe: f?.mode === 'fight' && (f.foe === 'you' || !!f.pick),
-        low: f?.mode === 'down',
+        low: f?.mode === 'down' || !!o.sprawls,
       });
     }
     return l;
@@ -949,6 +966,9 @@ export class People {
         rung: rings(hit.part, wear),
       };
     }
+    // with bare hands it is a matter between the two of them, and of whoever stands there
+    if (!arrow && this.stir?.punched(who, hit, { weight, stopped }))
+      return { who, dead: false, led, part: hit.part, at: hit, stopped, rung: rings(hit.part, wear) };
     this.alarm(world, p.folk, who.x, who.z, 32, who);
     const off = !stopped && !arrow && this.brawls && severs(hit, weight, wear),
       dead = !stopped && world.strike(p, off ? (off.what === 'head' ? 9 : Math.max(n, 0.35)) : n);
@@ -1008,8 +1028,14 @@ export class People {
   tackled(mark, dx, dz) {
     const o = this.brawls && this.list.find(o => o.id === mark.id);
     if (!o) return null;
+    if (!this.fray.has(o.id) && this.stir?.push('you', o, dx, dz, 1)) return o;
     this.alarm(o.world, o.p.folk, o.x, o.z);
     return this.brawls.floor(o, dx, dz) ? o : null;
+  }
+  // Shoved by whoever is playing, that way. hard: 0..1
+  pushed(mark, dx, dz, hard) {
+    const o = this.stir && this.list.find(o => o.id === mark.id);
+    return o && this.stir.push('you', o, dx, dz, hard) ? o : null;
   }
   // One whose blow was turned aside: they have to find their feet again.
   stagger(o) {

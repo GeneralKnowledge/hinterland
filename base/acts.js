@@ -139,6 +139,20 @@ export const ACTS = {
     { t: 0.6, hips: [0, 0.84, 0.3], up: [0, 0.94, 0.34], bend: [4, 0, 0], head: [-14, 0, 0], handL: [-0.17, 1.24, 0.98], handR: [0.17, 1.24, 0.98], footR: [0.1, 0, 0.42], footL: [-0.1, 0, 0.06] },
     { t: 1.1, hips: [0, 0.94, 0.38], up: AT, bend: [0, 0, 0], head: [0, 0, 0], handL: 'free', handR: 'free', footL: [-0.1, 0, 0.34], footR: [0.1, 0, 0.42] },
   ] },
+  // hands against something heavy that rolls, arms nearly straight; the legs push on
+  leans: { only: 'up', loop: true, in: 0.2, out: 0.2, keys: [
+    { t: 0, bend: [30, 0, 5], head: [-22, 0, 0], handL: [-0.24, 1.0, 0.62], handR: [0.24, 1.04, 0.64] },
+    { t: 0.45, bend: [34, 0, -5], head: [-24, 0, 4], handL: [-0.24, 1.02, 0.64], handR: [0.24, 1.0, 0.62] },
+    { t: 0.9, bend: [30, 0, 5], head: [-22, 0, 0], handL: [-0.24, 1.0, 0.62], handR: [0.24, 1.04, 0.64] },
+  ] },
+  // down, both hands under the edge of it, up with the legs, and over
+  heaves: { in: 0.14, out: 0.35, hits: 0.46, keys: [
+    { t: 0.28, hips: [0, 0.66, -0.12], up: [0, 0.86, 0.5], bend: [18, 0, 0], head: [-20, 0, 0], handL: [-0.26, 0.5, 0.52], handR: [0.26, 0.5, 0.52], footL: [-0.16, 0, 0.16], footR: [0.16, 0, -0.2] },
+    { t: 0.46, hips: [0, 0.74, 0], up: [0, 0.92, 0.38], bend: [10, 0, 0], head: [-14, 0, 0], handL: [-0.26, 0.72, 0.54], handR: [0.26, 0.72, 0.54] },
+    { t: 0.8, hips: [0, 0.94, 0.2], up: [0, 0.99, 0.12], bend: [0, 0, 0], head: [-8, 0, 0], handL: [-0.24, 1.36, 0.66], handR: [0.24, 1.36, 0.66], footL: [-0.16, 0, 0.16], footR: [0.16, 0, -0.2] },
+    { t: 1.05, hips: [0, 0.9, 0.42], up: [0, 0.95, 0.3], bend: [8, 0, 0], head: [4, 0, 0], handL: [-0.22, 1.42, 0.98], handR: [0.22, 1.42, 0.98], footR: [0.14, 0, 0.46] },
+    { t: 1.6, hips: [0, 0.95, 0.44], up: AT, bend: [4, 0, 0], head: [8, 0, 0], handL: 'free', handR: 'free', footL: [-0.12, 0, 0.44], footR: [0.12, 0, 0.46] },
+  ] },
   // ---- troops
   // spears from the shoulder to upright and back, everybody at once
   drill: { only: 'up', loop: true, clock: true, in: 0.3, out: 0.3, keys: [

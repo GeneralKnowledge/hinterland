@@ -45,6 +45,10 @@ is never on the map and nothing says where it is.
   gatehouse fits square to it, and let the water through by a grating. It also keeps what became of each piece. A plan with `old: [{ line, gates, year }]` has older walls
   standing inside, which nobody mends and people carry off. `linesOf(site)` are all of them, the oldest first; `keeps()` is the ground of the steps up, which `js/fabric.js`
   leaves free. `js/rampart.js` draws them. Tried out with `node hinterland/tools/walls.mjs [world] [city]`, a minute each.
+- `base/ages.js` says which family ruled a city when, and how it built: whose stone, which shape of tower (round ones are the habit of some, not of all), how
+  its walls end. The same families are in the cathedral (`js/monuments.js`). `history()` in `js/wall.js` lets each of them build on what stood: a tower gets an upper
+  part (`shaft`) or is put into another (`coat`), and whoever is new puts a front (`skin`, `front`) on the wall where people arrive, with holes where the old one looks
+  out. The castle (`js/greats.js`) grows the same way, and rich people put fronts of stone before old houses (`faced` in `js/fabric.js`, `facade` in `js/raise.js`).
 - `js/outside.js` works out what settles before a city's gates and along its roads: huts, a market, alebenches, washing places, fires, wagon ground. It grows one comer after
   another, so a smaller settlement is the beginning of a larger one; paths become streets and huts become houses. `js/outsideview.js` keeps the state of each and draws it
   with `base/shanty.js`. Nobody lives there yet.
@@ -58,6 +62,12 @@ is never on the map and nothing says where it is.
 - `js/lads.js` is Dag and Fenn, two friends on the south shore of the lake. What stands there follows from how many days they have been there
   (`after`), what they do from the hour; nothing of it is saved. `lads.direct` lets a film ask for a moment. Their film is `film/lads.js`, its music
   `film/lads_sound.py`; `tools/film.mjs` takes it.
+- A fight for a film is worked out beforehand, moment by moment, and not played by the fighting: `film/duel_fight.js` lets the arrows fly first, puts the sword
+  where one of them will be, and turns the throw so that the point arrives (`base/staging.js`); `film/duel.js` is where it is seen from and how slowly;
+  `film/duel_sound.py` asks both when everything happens (what it is made of, for every fight: `film/fight_sound.py`). `tests/duel.test.mjs` measures that every
+  blow arrives and that nobody jerks. `film/plate_fight.js`, `plate.js` and `plate_sound.py` are the same for The Man in Plate, whose corridor stands nowhere in
+  the world but only while the film plays. On bare ground, quickly:
+  `node base/tools/staged.mjs hinterland/film/duel_fight.js from=2.2 to=3.4 look=12 at=4,1.4,1 see=0,1,0.5`.
 - `js/cinema.js` (`g.cinema`, `g.films`) plays films live in the game: `js/films.js` lists them, `film/<name>.js` holds the shots, `film/sound/` their finished
   sound (`tools/film-sound.mjs`). The sound leads and the picture follows. The game is set aside with `keep()` and comes back as it was; whoever was indoors
   stands at the door. `tools/films.mjs` plays them as somebody would and checks both. `tools/film.mjs name live=1 look=2 size=390x844` shows stills as a phone has them;
@@ -69,6 +79,7 @@ is never on the map and nothing says where it is.
 - `js/finds.js` is what there is to come across in the woods: the trails deer wear from their glade to the thicket and the brook (`haunts`), a deer the wolves
   killed in the night with crows on it, its bones for a week after, and the cold fire where a hunter halts. All of it follows from the square and the date.
 - `js/crows.js` (`g.crows`) is the crows and magpies. They come to whatever has died (`carrion()`: deer, bears, farm animals with meat left, fresh battlefields),
+  and to a camp nobody has been at for five minutes (`camps()`, `LEFT`): first into the trees, then down, and off with a piece each.
   a while after it did, go round high over it, so that it can be seen from afar, and sit down by it; magpies come last. By day they are on the fields, at dusk all of
   them, and others from further off, fly to one wood for the night (`roost`). None in the dry lands. Nobody else makes crows.
 - `js/rovers.js` (`g.rovers`, on `base/rovers.js`) is the foxes and wild boar: which warrens have a fox (`earths`), where boar lie up (`sounders`), where they
@@ -77,6 +88,9 @@ is never on the map and nothing says where it is.
 - `js/marmots.js` (`g.marmots`, on `base/marmots.js`): marmots on the mountain meadows, at the burrows `g.habitats.near('colony')` gives. One killed is missing from its family as a rabbit is from its warren.
 - `js/sandgrouse.js` (`g.grouse`): a flock on the ground somewhere in the dry lands (`feeds(i, j, day)`), which flies to the nearest oasis at sunrise and drinks on its bare shore (`beach` in `js/oasis.js`).
   Somebody lost in the sand sees them go over towards the water.
+- `js/shoals.js` (`g.shoals`, on `base/shoals.js` and `base/run.js`) is every fish one can see: which kind lives in which water, and the salmon that go up the falls in autumn
+  (`runs`, `leap`, `near`, `take`). A kind of fish is a line of dials in `KINDS`; the salmon's are in `WAYS`.
+- `js/starlings.js` (`g.starlings`) is one flock of a thousand over a marsh or a wood before dark, from autumn to spring (`tonight(place, day)`).
 - `js/herons.js` (`g.herons`, on `base/waders.js`): one heron to a stretch of shore; on the lake it stands where the shoals of `life/fish.js` are nearest to the bank.
 - `js/waterfowl.js` (`g.fowl`, on `base/fowl.js`): where ducks and swans are: `waters()` gives the bays of the lake and the meres, marsh pools, slow pools in brooks, millponds.
 - `js/vultures.js` (`g.vultures`): over the dry lands by day, and down one after another to what has died there; a dozen of them eat the meat off it (`meat`). `aged(id, rest, day)` says
@@ -186,6 +200,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 - And they weave through each other: `base/weave.js`, only in how they are drawn, up to 1.5 m beside their place by the hour. `stage.others` in `js/game/country.js` says who else is about
   (the traveller, donkeys, carts, the people of other parts). The packed street under "Try the fighting" is `js/throngs.js`; `tools/weave.mjs` measures how straight everybody walks and how often
   through somebody. Whoever must be on their exact spot while they move has `exact: true`.
+- A crowd that reacts (`base/stir.js`): Push (C), or bare fists, in any street; 'Walk in a packed street' under "Try the fighting" is the place to see it. Nothing of it is scripted: what comes of a shove follows
+  from how bold those people are, who is fond of whom, and who stands near. `tests/stir.test.mjs`.
 - Soldiers in a street: `js/column.js` says where each of a column is (closer together where it is narrow, fewer abreast where it is narrower), and whoever has one pushes it on `g.marches`,
   a function that gives `[column.march(metres)]`; everybody in every part then makes way by `base/makeway.js`. `most` is how many go abreast where there is room, and `bears` who carries a standard (`base/standards.js`). `cheer` and `hard` are its mood: a triumph, a show of force, a riot put down.
 - A search from door to door is a plan (`js/search.js`), made once when it is ordered from a list of houses and how each will end: who is where at any second is looked up, and `passed(a, b)` says
@@ -259,7 +275,10 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   `g.smalls` there does the same for rabbits, frogs, lizards, fish and crocodiles (`base/small.js`): on the lake's edge, and wherever `g.habitats.near()`
   names a burrow, a sunny stone or a marsh, once that exists. Saved is only how many rabbits were caught in a warren (`st.book.wild.warrens`).
 - `js/bees.js` puts wild bees into thick trunks here and there and straw hives behind a house in every third village (`base/bees.js`). Honey and wax are
-  goods like eggs (`base/needs.js`), and a village with hives makes them. Saved is the day somebody last emptied a nest: `st.book.bees`.
+  goods like eggs (`base/needs.js`), and a village with hives makes them. Saved is the day somebody last emptied a nest: `st.book.bees`. A jar costs what the village's larder says.
+- `js/beekeeping.js` (`g.bees.care`) is what somebody can do with bees: in late spring a nest parts and the swarm hangs in a tree near by (`leaves(nest, year)`), an empty hive
+  catches it, and one's own hives stand where they were set down (`st.book.bees.own`, empty and full ones in `st.kit.skep` and `st.kit.hive`). `js/customs/hives.js` has villagers do the same.
+- `js/butterflies.js` (`g.butterflies`, on `base/butterflies.js`) says where butterflies may be and when; each kind is a line of dials in `KINDS`.
 - Everybody who dies in the two places gets a grave with their own name, beside their family where there is room, and those who miss them come: often in the first
   weeks, then on the day of it each year (`lives/graves.js`). A stone costs a house six coins; the others get a board, which rots. Seven worn stones in each yard are from
   before the record. The church belongs to an old custom of the place (`keeps` in `lives/faith.js`), different in every world: what it is for, who began it, how many

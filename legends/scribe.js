@@ -179,7 +179,6 @@ export class Scribe {
         // the long years
         beyond: () => [`far away, ${m.text}`],
         found: () => [S, `${others(e.n - 1)} settled `, P(e.place), ` ${WHERE[e.what] ?? ''}`, ...(m.from ? [', coming from ', P(m.from)] : [])],
-        split: () => [S, ` led ${num(e.n)} people out of `, P(m.from), ' after a quarrel, and founded ', P(e.place), ` ${WHERE[e.what] ?? ''}`],
         rift: () => [S, ' would not accept ', O, ' as leader of ', P(e.place)],
         lone: () => [S, ' built a house alone in the forest, some way from ', P(m.from), { grief: ', not long after a death in the house', game: ', because the living was there already', quiet: ', to be alone' }[m.push] ?? '', '. It was called ', P(e.place)],
         farm: () => [S, ' left ', P(m.from), ' to live beside the fields, at ', P(e.place)],
@@ -259,7 +258,6 @@ export class Scribe {
         founded: () => [`the ${num(e.n)} who did as `, o(e.by), ` did were given a name: ${this.get(e.what).name}`],
         forbade: () => [S, ` forbade what ${this.get(e.what).name} did`],
         lifted: () => [S, ` allowed it to ${this.get(e.what).name} again`],
-        split: undefined,
         wentwild: () => [S, `${others(e.who.length - 1)} went to live in the wood`],
         cameback: () => [S, ` came home from ${this.get(e.what).name}`],
         raised: () => [S, `${others(e.n - 1)} built a church in `, P(e.place)],

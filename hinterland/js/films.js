@@ -25,4 +25,18 @@ export const FILMS = [
     long: '1 min 44 s',
     load: () => import('../film/wolfmen.js'),
   },
+  {
+    id: 'duel',
+    title: 'Two Swords',
+    line: 'A man with two swords, two archers and one who comes running.',
+    long: '56 s',
+    load: () => import('../film/duel.js'),
+  },
+  {
+    id: 'plate',
+    title: 'The Man in Plate',
+    line: 'Six men hold a corridor. One comes in out of the storm.',
+    long: '1 min 1 s',
+    load: () => import('../film/plate.js'),
+  },
 ];

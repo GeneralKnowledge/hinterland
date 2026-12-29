@@ -5,6 +5,8 @@
 import { STONE, DAUB, WOOD, THATCH, BURNT, STRAW, EARTH, OLD, windowOf } from 'base/homes.js';
 import { hash } from 'base/random.js';
 import { put } from 'base/goods.js';
+import { bare, front as facing } from 'base/ages.js';
+import { face, MASONRY } from 'base/towers.js';
 import { keepsakes, prop, skew } from 'base/handmade.js';
 import { sides, area, middle, LIFT } from './fabric.js';
 
@@ -16,40 +18,6 @@ const { hypot, max, min, abs, floor, round, PI, cos, sin } = Math,
   THICK = { thatch: 0.34, shingle: 0.12, turf: 0.3, slab: 0.14, flat: 0.1 },
   STEEP = { thatch: 1.05, shingle: 0.85, turf: 0.5, slab: 0.62 };
 
-// One face: a, b along the bottom, c, d back along the top; `to` is roughly where it looks.
-export function face(m, a, b, c, d, to, { mat, course = 0, glyph = 0, seed = 0.5 }) {
-  let nx = 0,
-    ny = 0,
-    nz = 0;
-  const L = [a, b, c, d];
-  for (let i = 0; i < 4; i++) {
-    const p = L[i],
-      q = L[(i + 1) % 4];
-    nx += (p[1] - q[1]) * (p[2] + q[2]);
-    ny += (p[2] - q[2]) * (p[0] + q[0]);
-    nz += (p[0] - q[0]) * (p[1] + q[1]);
-  }
-  const l = hypot(nx, ny, nz);
-  if (l < 1e-6) return;
-  const flip = nx * to[0] + ny * to[1] + nz * to[2] < 0,
-    k = (flip ? -1 : 1) / l,
-    far = (p, q) => hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]),
-    w = far(a, b) / 2,
-    t = far(c, d) / 2,
-    h = far(mix(a, b, 0.5), mix(c, d, 0.5)),
-    F = [
-      [-w, 0, max(w, 0.01)],
-      [w, 0, max(w, 0.01)],
-      [t, h, max(t, 0.01)],
-      [-t, h, max(t, 0.01)],
-    ];
-  for (const i of flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) {
-    m.p.push(...L[i]);
-    m.n.push(nx * k, ny * k, nz * k);
-    m.f.push(...F[i], h);
-    m.m.push(mat, course, seed, glyph);
-  }
-}
 // Each side moved outwards by its own distance: d(i).
 export function grown(o, d) {
   const S = sides(o).map(([x, z, c], i) => [x, z, c + d(i)]),
@@ -515,6 +483,52 @@ export function roomOf(h, near, thick) {
 // One building. b: what is seen from far off, f: what only matters near by. near: for each side { free, other, high } (Fabric.near).
 // Drawn round its own middle, which is given back by whoever keeps the record.
 // high: told where the upper windows over the door are, if somebody wants to look out of one: (x, y of that floor, z).
+// The new front of an old house: thin, of better stone than the rest, up past the eaves, so that from the street one sees nothing of the roof. Every family
+// has its own way to end it. Here and there it has come off, and the old house looks out.
+function facade(b, h, o, S, F, y0, deep, q) {
+  const A = h.family,
+    i = h.front,
+    [p, e] = [o[i], o[(i + 1) % o.length]],
+    s = S[i],
+    L = hypot(e[0] - p[0], e[1] - p[1]),
+    st = { ...MASONRY[`cut${A.stone}`], seed: q(90), solid: false },
+    trim = { ...MASONRY[`cut${[3, 0, 3, 1][A.stone]}`], course: 0, seed: q(91), solid: false },
+    at = (u, y, out) => {
+      const m = mix(p, e, u / L),
+        k = out * 0.19 - 0.02;
+      return [m[0] + s[0] * k, y, m[1] + s[1] * k];
+    },
+    box = (u0, u1, v0, v1, out, w0 = u0, w1 = u1, o = trim) =>
+      b.hex([at(u0, v0, 0), at(u1, v0, 0), at(u1, v0, out), at(u0, v0, out), at(w0, v1, 0), at(w1, v1, 0), at(w1, v1, out), at(w0, v1, out)], o); // prettier-ignore
+  const high = F.y1 - y0,
+    lost = bare(L, high, k => q(920 + k), 0.5 * q(92), q(93) < 0.12).map(g => ({ ...g, y: g.y + y0, w: g.w * 0.6, h: g.h * 0.6 })); // prettier-ignore
+  facing(b, at, L, deep, F.y1, [...lost, ...F.gaps], k => q(940 + k), st);
+  // a sill under every window and a stone over it
+  for (const g of F.gaps) {
+    const [u0, u1] = [max(0, g.u - g.w / 2 - 0.1), min(L, g.u + g.w / 2 + 0.1)];
+    if (g.h < 3) box(u0, u1, g.y - g.h / 2 - 0.12, g.y - g.h / 2, 1.35);
+    if (A.point > 0) box(u0, u1, g.y + g.h / 2, g.y + g.h / 2 + 0.34, 1.15, g.u - 0.12, g.u + 0.12);
+    else box(u0, u1, g.y + g.h / 2, g.y + g.h / 2 + 0.2, 1.15);
+  }
+  if (h.top) return void box(0, L, F.y1 - 0.18, F.y1, 1.3);
+  const up = min(2.7, L * 0.42);
+  if (A.tip === 'slope') {
+    box(0, L, F.y1, F.y1 + up, 1, L / 2 - 0.25, L / 2 + 0.25, st);
+    box(L / 2 - 0.28, L / 2 + 0.28, F.y1 + up, F.y1 + up + 0.5, 1.1, L / 2 - 0.08, L / 2 + 0.08);
+  } else if (A.tip === 'notch') {
+    const n = max(2, round(up / 0.7));
+    for (let k = 0; k < n; k++) {
+      const w = (L / 2) * (k / n) * 0.86,
+        y = F.y1 + (up * k) / n;
+      box(w, L - w, y, y + up / n, 1, w, L - w, st);
+      box(max(0, w - 0.05), min(L, L - w + 0.05), y + up / n, y + up / n + 0.09, 1.25);
+    }
+  } else {
+    box(0, L, F.y1, F.y1 + 0.75, 1, 0, L, st);
+    box(0, L, F.y1 + 0.75, F.y1 + 0.93, 1.6);
+  }
+  box(0, L, F.y1 - 0.14, F.y1 + 0.02, 1.3);
+}
 export function raise(b, f, h, near, high) {
   const q = i => hash(floor(h.look * 1e6), i, 963),
     o = h.out.map(p => [p[0] - h.mid[0], p[1] - h.mid[1]]),
@@ -556,16 +570,19 @@ export function raise(b, f, h, near, high) {
   }
   let W = o,
     y = y0;
+  // a front of stone that a later owner put before it (fabric.js): what it leaves open, and how high it goes
+  const F = h.family && near[h.front].free > 1.2 && !raw ? { gaps: [], y1: y0 } : null;
   const shut = i => near[i].free < 0.35 && near[i].other;
   for (let l = 0; l < h.floors; l++) {
     const y1 = y + (l ? H * 0.94 : H),
       later = l >= first,
       out = l && h.jetty ? h.jetty * min(l, 1.6) : 0,
+      faced = F && !later,
       V =
         later || out || (l && h.over)
           ? grown(o, i => {
               const air = near[i].free,
-                front = i === h.front && air > 1 ? min(out, air * 0.38) : 0;
+                front = i === h.front && air > 1 && !faced ? min(out, air * 0.38) : 0;
               // across the passage beside it, to the wall over there
               if (l && h.over && (S[i][1] * h.fx - S[i][0] * h.fz) * h.over > 0.9)
                 return min(1.5, max(0, air - 0.05));
@@ -700,7 +717,9 @@ export function raise(b, f, h, near, high) {
         for (const [v, y] of [[0, 0.32], [1, 1.45]]) nailed(f, p, e, s, a + wide / 2, y0 + y + 0.08 * (q(24 + v) - 0.5), wide * 0.92, 0.12, 0.07 * (q(26 + v) - 0.5), 0.1, q(28)); // prettier-ignore
         if (q(60) < worn) nailed(f, p, e, s, a + wide * (0.4 + 0.2 * q(61)), y0 + 0.6 + 0.6 * q(62), wide * 0.8, 0.17, 0.5 * (q(63) - 0.5), 0.115, q(64)); // prettier-ignore
         const c = mix(p, e, (a + wide / 2) / L);
-        if (h.kind === 'house' && air > 1.5 && h.state === 'stands' && q(65) < 0.6)
+        if (F && i === h.front)
+          F.gaps.push({ u: a + wide / 2, w: wide + 0.3, y: y0 + 0.2, h: 3.9, door: true });
+        if (h.kind === 'house' && !F && air > 1.5 && h.state === 'stands' && q(65) < 0.6)
           keepsakes(put(f, c[0], y0, c[1], Math.atan2(-s[0], -s[1])), { seed: q(66), at: 0, z: -0.12, H: 2, eaves: 2.1, out: 0.1, half: min(a + wide / 2, L - a - wide / 2), busy: 0.5 }); // prettier-ignore
         if (h.kind === 'house')
           f.block(c[0] + s[0] * 0.35, y0 - 0.5, c[1] + s[1] * 0.35, wide + 0.3, 0.6, 0.6, {
@@ -729,6 +748,7 @@ export function raise(b, f, h, near, high) {
       const tight = air < 2.2; // a passage: light, but nobody looking in
       for (const { u, v, w, t, sill: up } of windows(h, i, l, L, tight, d)) {
         const sill = y + up;
+        if (faced && i === h.front) F.gaps.push({ u, w: w + 0.16, y: sill + t / 2, h: t + 0.16, door: true });
         const nailedUp = q(800 + v + 7 * i + 31 * l) < 0.3 * worn;
         if (l === 1 && i === h.front && h.state !== 'empty' && !nailedUp) {
           const m = mix(p, e, u / L);
@@ -754,7 +774,7 @@ export function raise(b, f, h, near, high) {
           );
         else if (nailedUp)
           for (let k = 0; k < 3; k++) nailed(f, p, e, s, u, sill + (t * (k + 0.5)) / 3, w + 0.25 + 0.2 * q(801 + v + k), t / 3.4, 0.24 * (q(810 + v + k) - 0.5), 0.1 + 0.008 * k, q(820 + v + k)); // prettier-ignore
-        else if (!tight && q(500 + v + 7 * i + 31 * l) < 0.6)
+        else if (!tight && !(faced && i === h.front) && q(500 + v + 7 * i + 31 * l) < 0.6)
           for (const z of [-1, 1]) {
             const c = q(830 + v + 7 * i + 31 * l + 3 * z); // one hangs from its last hinge, one is gone
             if (c < 0.14 * worn) continue;
@@ -775,10 +795,14 @@ export function raise(b, f, h, near, high) {
       }
     }
     y = y1;
+    if (faced) F.y1 = y1;
   }
+  if (F && F.y1 > y0) facade(b, h, o, S, F, y0, deep, q);
   if (h.stage === undefined || h.stage > 1) {
     const e = h.fall ? 0.2 : 0.42 + 0.15 * q(50),
-      O = grown(W, i => (near[i].free < 0.35 ? 0.03 : min(e, near[i].free * 0.4)));
+      O = grown(W, i =>
+        near[i].free < 0.35 || (F && !h.top && i === h.front) ? 0.03 : min(e, near[i].free * 0.4),
+      );
     if (h.mat === 'stone' && q(51) < 0.5) h.gable = { mat: WOOD, seed: q(52) };
     const top =
       h.roof === 'flat' && !h.fall

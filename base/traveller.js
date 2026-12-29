@@ -2,6 +2,7 @@
 // Unless a game has recorded movement (`stage.moves`, see moves.js), nothing is a recorded animation; and even then the feet are not. They land where the ground is and stay there until they lift,
 // the legs reach for them, the rest of the body answers, and the cloak is cloth.
 // Heading: yaw 0 looks along -z. Forward is (-sin, -cos), right is (cos, -sin), as for the eye.
+import { Player } from './acting.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as SH from './glsl.js';
 import { smooth, lerp } from './random.js';
@@ -939,6 +940,8 @@ export class Traveller {
       legs = Math.max(legs, w * (1 - Math.min(1, go * 1.5)));
     }
     this.jolts?.bend(M, A, dt);
+    // a movement made of key poses (acts.js), as others have them: plays { name, t, ... }
+    if (this.plays || this.player) (this.player ??= new Player()).bend(M, A, { plays: this.plays }, dt, this.clock);
     this.touch?.(A, M); // whoever moves this body may bend the pose once more: base/doer.js does
     const at = M.write(A, out, 0),
       y = this.yaw,

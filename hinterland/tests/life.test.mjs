@@ -7,7 +7,7 @@ const { KINDS, stocked, daily, full, shoals, bites, which, netted, worth, count 
     await import('hinterland/js/life/fish.js'),
   { rng } = await import('base/random.js'),
   { net } = await import('hinterland/js/roads.js'),
-  { seek } = await import('hinterland/js/life/seek.js');
+  { seek, Ahead } = await import('hinterland/js/life/seek.js');
 const at = { x: -700, z: 4400, r: 104 };
 
 test('a lake that is left alone, or fished by a neighbour, stays a lake with fish in it', () => {
@@ -80,6 +80,25 @@ test('of several worlds the best one is taken', async () => {
     });
   assert.equal(got.score, Math.max(...seen));
   assert.equal(got.seed, seen.indexOf(got.score) + 1);
+});
+test('worlds lived through a little at a time, while somebody still reads, are the same worlds', async () => {
+  const set = net(),
+    score = (t, book) => book.s.deeds.length + t.s.parties.length / 100;
+  let n = 0,
+    m = 0;
+  const o = { set, date: 62.09, wait: async () => {} },
+    ahead = new Ahead({ ...o, seed: () => ++n, most: 3, long: 1e4, slice: 0, scores: { any: score } });
+  await ahead.done;
+  const { known } = await ahead.for('any'),
+    all = [];
+  await seek({ ...o, seed: () => ++m, most: 3, score: (...a) => (all.push(score(...a)), all.at(-1)) });
+  assert.deepEqual(
+    known.map(w => w.score),
+    all,
+  );
+  const got = await seek({ ...o, seed: () => assert.fail('none more is needed'), most: 3, score, known });
+  assert.equal(got.score, Math.max(...all));
+  assert.equal(got.seen, 3);
 });
 test('a gang that is sent to a road meets the cart it was sent for, and leaves alone whom it was told to', async () => {
   const { Trade } = await import('base/trade.js'),

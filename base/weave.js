@@ -234,6 +234,47 @@ export class Weave {
       o.pz = o.z + oz;
     }
   }
+  // Who is in the way of somebody at x, z who wants to go on towards fx, fz: { q, d: how much room there is before they touch, v: how fast that one goes the
+  // same way }, or null. As they were drawn last.
+  ahead(id, x, z, fx, fz, { r = 0.27, far = 1.2, of = null } = {}) {
+    let best = null;
+    const i = floor(x / CELL),
+      j = floor(z / CELL);
+    for (let a = -1; a <= 1; a++)
+      for (let b = -1; b <= 1; b++)
+        for (const q of this.grid.get((i + a) * 100003 + j + b) ?? []) {
+          if (q.id === id || (of !== null && q.of === of)) continue;
+          const dx = q.x + q.ox - x,
+            dz = q.z + q.oz - z,
+            on = dx * fx + dz * fz;
+          if (on <= 0.05 || on > far + r + q.r) continue;
+          const by = Math.abs(dx * fz - dz * fx) / (r + q.r);
+          if (by >= 1) continue;
+          const d = on - (r + q.r) * sqrt(1 - by * by);
+          if (d < (best?.d ?? far)) best = { q, d, v: (q.vx + q.ux) * fx + (q.vz + q.uz) * fz };
+        }
+    return best;
+  }
+  // Whoever moves people has taken them to where they are drawn: from here on that is where they should be. [dx, dz], by how much.
+  settles(id) {
+    const o = this.who.get(id);
+    if (!o) return [0, 0];
+    const by = [o.ox, o.oz];
+    o.x += o.ox;
+    o.z += o.oz;
+    o.ox = o.oz = 0;
+    return by;
+  }
+  // Anybody within r of a place.
+  any(id, x, z, r) {
+    const i = floor(x / CELL),
+      j = floor(z / CELL);
+    for (let a = -1; a <= 1; a++)
+      for (let b = -1; b <= 1; b++)
+        for (const q of this.grid.get((i + a) * 100003 + j + b) ?? [])
+          if (q.id !== id && hypot(q.x + q.ox - x, q.z + q.oz - z) < r + q.r - 0.27) return q;
+    return null;
+  }
   // [dx, dz, turn] of somebody who is only drawn as a picture, far off: as they were a moment ago, or else no more than how they stray, which costs next to
   // nothing. who: whatever stands for them; what is remembered of them is kept on it.
   far(who, id, x, z, yaw, going) {

@@ -37,7 +37,7 @@ The year begins with spring. In spring there is only the bracket fungus. `FUNGI`
 
 - **Wood ants** heap a dome of needles and twigs, in life over a metre high, where the sun reaches it, with trails leading away. Here on the midday side (+z) of one pine, fir or oak in twenty,
   0.4 to 0.9 m high.
-- **Butterflies** keep to glades, rides and spots of sun: brimstone and orange-tip in spring, speckled wood until autumn, fritillaries in summer. At most five, by day, not in rain.
+- **Butterflies** keep to glades, rides and spots of sun: brimstone and orange-tip in spring, speckled wood until autumn, fritillaries in summer. Now in `base/butterflies.js`, in meadows too: at most eighteen, by day, not in rain.
 - Bees, flies and dragonflies are in `base/bees.js` and `base/small.js`.
 
 ## From

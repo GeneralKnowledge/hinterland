@@ -8,7 +8,7 @@ const { Crows, hour, roost } = await import('hinterland/js/crows.js'),
   { AT } = await import('hinterland/js/lands.js');
 
 // A piece of forest with nothing in it but trees that somebody stands in, from an hour on.
-function world(at, part, { villages = [], dead = [] } = {}) {
+function world(at, part, { villages = [], dead = [], fires = [] } = {}) {
   let q = 4711;
   Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647;
   const eye = { x: at[0], y: sample(...at) + 1.7, z: at[1], yaw: 0 },
@@ -27,6 +27,8 @@ function world(at, part, { villages = [], dead = [] } = {}) {
       woods: { beasts: { dead }, wild: { dead: [] }, villages },
       vale: {},
       yard: { farm: { dead: [] } },
+      ledger: { made: () => fires },
+      folk: () => [],
       farms: { closes: () => [] },
       fields: { fresh: null },
       grove: {
@@ -67,7 +69,7 @@ test('where something has just died the crows come after a while, go round over 
   const there = w.c.parties.filter(f => f.at);
   assert.equal(there.filter(f => f.kind === 'dark').length, 2);
   for (const f of there)
-    if (f.mood === 'sit') for (const o of f.birds) assert.ok(Math.hypot(o.x - b.x, o.z - b.z) < 8);
+    if (f.mood === 'sit') for (const o of f.birds) if (o.down && !o.back) assert.ok(Math.hypot(o.x - b.x, o.z - b.z) < 8); // not one that has gone up a tree with its piece
   assert.ok(sat);
   // and when the meat is gone, so are they
   b.meat = 0;
@@ -129,4 +131,28 @@ test('a frame with no time in it does not put the birds out of sight for good', 
   for (const f of w.c.parties)
     for (const b of f.birds)
       for (const v of [b.x, b.y, b.z, b.yaw, b.pitch, b.roll]) assert.ok(Number.isFinite(v));
+});
+
+test('a camp left alone for five minutes is robbed: they look from the trees first, carry pieces off, and fly up when somebody comes back', () => {
+  const at = wood,
+    fires = [{ id: 'f1', by: 'you', kind: 'fire', x: at[0] + 45, z: at[1], day: 40 }],
+    w = world(at, 0.3, { fires }),
+    e = () => w.c.alone.get('yours f1');
+  w.run(200);
+  assert.ok(!e().robbed && e().food === 7, 'nothing is taken in the first minutes');
+  let looked = false,
+    carried = 0;
+  for (let i = 0; i < 400; i++) {
+    w.run(1);
+    const f = w.c.parties.find(f => f.at?.camp);
+    if (f && f.mood === 'sit' && !f.pecks) looked = true;
+    if (f) carried = Math.max(carried, f.birds.filter(b => b.loot && b.y > sample(b.x, b.z) + 5).length);
+  }
+  assert.ok(looked, 'they sat in the trees first');
+  assert.ok(e().robbed && e().food < 7, 'food is gone');
+  assert.ok(carried > 0, 'somebody took a piece up into a tree');
+  Object.assign(w.g.st, { x: at[0] + 45, z: at[1] });
+  w.run(5);
+  assert.ok(w.said.some(l => /crumb/.test(l)), 'whoever comes back is told');
+  assert.ok(w.c.parties.every(f => f.birds.every(b => !b.down || Math.hypot(b.x - w.g.st.x, b.z - w.g.st.z) > 5 || b.y > sample(b.x, b.z) + 4)));
 });

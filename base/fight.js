@@ -12,6 +12,7 @@ import { Solid, sweep, aimed, raised, BEFORE } from './solid.js';
 import { LANDS } from './moves.js';
 import { ways, placed, swing, own } from './swing.js';
 import { through as reaches, rings } from './brawl.js';
+import { hold, longOf } from './acting.js';
 // the arms of traveller.js, as grips.js wants them
 const REACH = { upper: 0.27, fore: 0.25, palm: 0.072 };
 const TIME = 0.55,
@@ -55,7 +56,7 @@ export class Fight {
     const mat = stage.mat(
         V,
         `${frag}
-varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n,V)<0.)n=-n;float hot=sat((vC.x-.5)*.7);vec3 k=min(vC,vec3(.4));float shine=smoothstep(.02,.0,vC.x-vC.z*1.35)*mix(.45,1.,smoothstep(.1,.3,vC.x));float sh=softSand(vP.xz,vP.y+uCam.y);vec3 c=k*uLightCol*sh*sat(dot(n,uLight))*.33+k*mix(uAmbSide,uAmbUp,n.y*.5+.5)*.4+uLightCol*sh*pow(sat(dot(n,normalize(uLight+V))),40.)*.3*shine+skyAt(reflect(-V,n))*.10*shine;gl_FragColor=vec4(film(air(c,vP))+hot*hot*vec3(1.,.42,.10),1.);}`,
+varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n,V)<0.)n=-n;float hot=sat((vC.x-.5)*.7);vec3 k=min(vC,vec3(.4));float shine=smoothstep(.02,.0,vC.x-vC.z*1.35)*mix(.45,1.,smoothstep(.1,.3,vC.x));float sh=softSand(vP.xz,vP.y+uCam.y);vec3 c=k*uLightCol*sh*sat(dot(n,uLight))*.33+k*mix(uAmbSide,uAmbUp,n.y*.5+.5)*.4+uLightCol*sh*pow(sat(dot(n,normalize(uLight+V))),40.)*.3*shine+skyAt(reflect(-V,n))*.10*shine;float in0=indoors(vP);if(in0>0.){c=mix(c,k*uLightCol*sh*sat(dot(n,uLight))*.33+hallLight(k*mix(1.,.34,shine),n,vP)+hallShine(n,V,vP)*shine,in0*uHallC.w);gBlue*=1.-in0;}gl_FragColor=vec4(film(air(c,vP))+hot*hot*vec3(1.,.42,.10),1.);}`,
         {},
         { side: THREE.DoubleSide },
       ),
@@ -112,6 +113,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     }
     people.onMeet = (o, hit, how) => this.#met(o, hit, how);
     people.onClash = (x, z, k = 0.5) => this.#ring(x, z, k);
+    people.onPushed = (...a) => this.#pushed(...a);
     this.y = new THREE.Vector3(0, 1, 0);
     for (const k of ['v', 'a', 'X', 'Z', 'Z2']) this[k] = new THREE.Vector3();
     this.M = new THREE.Matrix4();
@@ -352,6 +354,76 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       void o;
     }
     if (dive.bare) this.#tumble(dive.yaw, 0.3, 2.6);
+  }
+  // Both hands against somebody who stands in the way, whoever they are: not a blow, and no harm in it, but nobody likes it (stir.js). Running makes it harder.
+  shovable() {
+    const { st, one } = this;
+    let best = null,
+      least = 1.45;
+    if (st.out || !this.people.pushed) return null;
+    for (const m of this.people.marks?.(st, least) ?? []) {
+      const to = Math.atan2(st.x - m.x, st.z - m.z),
+        d = Math.hypot(m.x - st.x, m.z - st.z);
+      if (m.low || !m.of?.pushed || d > least) continue;
+      if (Math.min(Math.abs(wrap(to - st.yaw)), st.first ? 9 : Math.abs(wrap(to - one.yaw))) > 1) continue;
+      least = d;
+      best = m;
+    }
+    return best;
+  }
+  push() {
+    const { one, st } = this;
+    if (st.out || this.rolls || this.dive || this.reel > 0 || this.shoves || this.t < this.time) return false;
+    const m = this.shovable();
+    this.shoves = { t: 0, m, hard: 0.45 + 0.35 * Math.min(1, one.fast * one.go), yaw: m ? Math.atan2(st.x - m.x, st.z - m.z) : one.yaw }; // prettier-ignore
+    this.sound.swish?.();
+    return true;
+  }
+  #shoving(dt) {
+    const { one, st, shoves: s, people } = this;
+    if (s) {
+      s.t += dt;
+      const m = s.m && people.marks(st, 2.5).find(m => m.id === s.m.id && m.of === s.m.of);
+      if (m && !s.hit) Object.assign(s, { yaw: Math.atan2(st.x - m.x, st.z - m.z), at: m });
+      const by = wrap(s.yaw - one.yaw);
+      one.yaw += Math.max(-12 * dt, Math.min(12 * dt, by));
+      const { at } = s;
+      one.plays = { name: 'pushes', t: s.t, other: at && hold({ x: st.x, z: st.z, y: st.y, yaw: one.yaw, tall: 1 }, { x: at.x, z: at.z, y: at.y, yaw: at.yaw ?? 0, tall: 1 }, null) }; // prettier-ignore
+      if (!s.hit && s.t > 0.4) {
+        s.hit = true;
+        const x = -Math.sin(s.yaw),
+          z = -Math.cos(s.yaw);
+        if (m && Math.hypot(m.x - st.x, m.z - st.z) < 1.7 && people.pushed(m, x, z, s.hard)) {
+          this.sound.thud?.(0.35);
+          shake(0.35, 90);
+        }
+      }
+      if (s.t > longOf('pushes')) this.shoves = one.plays = null;
+    } else if (this.falls) {
+      // thrown off their feet for a moment
+      this.falls.t += dt;
+      one.plays = this.falls.t < longOf(this.falls.name) ? { ...this.falls } : null;
+      if (!one.plays) this.falls = null;
+    }
+  }
+  // Somebody has given them a shove, or, with holds, has them by the arm and wants them away from there.
+  #pushed(o, dx, dz, hard, holds) {
+    const { st, one } = this;
+    if (st.out || this.rolls?.t < 0.5) return;
+    const k = this.warding ? 0.5 : 1;
+    one.shove = [dx * (holds ? 2.2 : 2.4 + 3 * hard) * k, dz * (holds ? 2.2 : 2.4 + 3 * hard) * k];
+    one.feel({ part: 'chest', side: 0 }, dx, dz, 0.5 * k);
+    this.reel = Math.max(this.reel ?? 0, (holds ? 0.7 : 0.45) * k);
+    if (this.t < this.time && !this.hit) this.t = this.time;
+    this.shoves = null;
+    this.aims = null;
+    const c = Math.cos(one.yaw),
+      s = Math.sin(one.yaw),
+      r = c * dx - s * dz,
+      f = -s * dx - c * dz;
+    if (k === 1 && !holds) this.falls = { t: 0, name: Math.abs(r) > Math.abs(f) ? 'staggers' : f > 0 ? 'stumbles' : 'reels', mirror: Math.abs(r) > Math.abs(f) && r < 0 }; // prettier-ignore
+    this.sound.thud?.(0.35);
+    shake(0.5, 130);
   }
   // Rolls out of the way: towards yaw. A blow that comes above it goes over it.
   roll(yaw = this.one.yaw) {
@@ -753,6 +825,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       this.since2 = 0;
     }
     this.#dives(dt);
+    this.#shoving(dt);
     one.swing = this.t < this.time ? this.t / this.time : 0;
     this.#bow(dt);
     this.#stance(dt);

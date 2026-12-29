@@ -375,19 +375,13 @@ export class Brawl {
       const o = at.get(id);
       return o && f.D < 14 && !f.spares && !f.bow && !f.lead && !f.kneel && !(f.flat > 0) && f.gear !== GEAR.none && !f.fists && this.skill(o) >= 0.6; // prettier-ignore
     });
+    // with their fists it needs no learning: they are all round whoever it is, only not at the same moment
+    const mob = l.filter(([, id, f]) => f.fists && !f.spares && f.D < 9 && !(f.flat > 0) && at.has(id));
+    if (mob.length > 2) return this.#round(mob.slice(0, RING), st, f => (f.turn = f.turn || f.D < 1.9));
     this.press = (this.press ?? 1) - dt;
     if (all.length < 3) return;
-    const ring = all.slice(0, RING),
-      n = ring.length,
-      by = ring.map(([, , f]) => [Math.atan2(f.x - st.x, f.z - st.z), f]).sort((a, b) => a[0] - b[0]),
-      // each a place of their own, as near as can be to where they are now
-      off = by.map(([a], i) => a - (i / n) * 6.2831853),
-      mid = Math.atan2(off.reduce((s, a) => s + Math.sin(a), 0), off.reduce((s, a) => s + Math.cos(a), 0)); // prettier-ignore
-    by.forEach(([a, f], i) => {
-      f.turn = true;
-      f.place = mid + (i / n) * 6.2831853;
-      f.aside = wrap(f.place - a);
-    });
+    const ring = all.slice(0, RING);
+    this.#round(ring, st, f => (f.turn = true));
     if (this.press > 0) return;
     const there = ring
       .map(q => q[2])
@@ -399,6 +393,18 @@ export class Brawl {
       f.waits = 0;
       f.dared = true;
     }
+  }
+  // Each a place of their own round st, as near as can be to where they are now.
+  #round(ring, st, turn) {
+    const n = ring.length,
+      by = ring.map(([, , f]) => [Math.atan2(f.x - st.x, f.z - st.z), f]).sort((a, b) => a[0] - b[0]),
+      off = by.map(([a], i) => a - (i / n) * 6.2831853),
+      mid = Math.atan2(off.reduce((s, a) => s + Math.sin(a), 0), off.reduce((s, a) => s + Math.cos(a), 0)); // prettier-ignore
+    by.forEach(([a, f], i) => {
+      f.place = mid + (i / n) * 6.2831853;
+      f.aside = wrap(f.place - a);
+      turn(f);
+    });
   }
   #foe(f, st, at) {
     if (f.battle && f.foe !== 'you') return f.battle.foe(f);

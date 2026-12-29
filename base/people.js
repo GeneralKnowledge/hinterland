@@ -17,6 +17,7 @@ import { Brawl, biting, through, rings } from './brawl.js';
 import { Wounds, severs } from './wounds.js';
 import { Pieces } from './pieces.js';
 import { sweep, aimed } from './solid.js';
+import { ways, placed, during, speed } from './swing.js';
 
 const SLOT = 0.03,
   KIND = { human: 0, machine: 2, old: 3 },
@@ -827,7 +828,12 @@ export class People {
     }
     if (!who) return null;
     const hit = how && this.#strikes(who, st, yaw, best, how);
-    if (hit) return this.landed(who, hit, hurt, { weight: how.weight, blunt });
+    if (hit)
+      return this.landed(who, hit, hurt, {
+        weight:
+          how.weight * (how.swing && !how.swing.thrust ? Math.max(0.7, Math.min(1.4, hit.fast / 19)) : 1),
+        blunt,
+      });
     const { world, p } = who,
       led = Object.values(world.s.folks).some(F => F.leader === p.id),
       stop = blunt ? 1 : who.wear & WEAR.plates ? 0.55 : who.wear ? 0.8 : 1,
@@ -854,26 +860,31 @@ export class People {
     return { who, dead, led };
   }
   // What of somebody a blow from whoever is playing meets. They are helped: it always reaches something.
-  #strikes(who, st, yaw, d, { name, long, high }) {
+  #strikes(who, st, yaw, d, { name, long, high, swing: S, edge }) {
     const solid = this.crowd.solid(who.id);
     if (!solid) return null;
     const dx = (who.x - st.x) / (d || 1),
       dz = (who.z - st.z) / (d || 1),
       [x, y, z] = solid.head,
+      way = S && ways(S),
       hit = solid.blow(
-        aimed(
-          sweep(this.crowd.moves, name, long),
-          st,
-          yaw,
-          // at the head: at wherever that is now, for they sway and lean, and a shoulder is close by
-          high > 1.5
-            ? { x, y, z }
-            : {
-                x: who.x,
-                y: Math.max(who.y + 0.12, Math.min(who.y + high * (who.tall ?? 1), solid.high - 0.07)),
-                z: who.z,
-              },
-        ),
+        S
+          ? placed(way.ways, { x: st.x, y: st.y, z: st.z }, yaw)
+          : aimed(
+              sweep(this.crowd.moves, name, long),
+              st,
+              yaw,
+              // at the head: at wherever that is now, for they sway and lean, and a shoulder is close by
+              high > 1.5
+                ? { x, y, z }
+                : {
+                    x: who.x,
+                    y: Math.max(who.y + 0.12, Math.min(who.y + high * (who.tall ?? 1), solid.high - 0.07)),
+                    z: who.z,
+                  },
+            ),
+        0.03,
+        way?.at,
       ) ?? {
         part: 'chest',
         side: 0,
@@ -885,7 +896,7 @@ export class People {
         dz,
         when: 0,
       };
-    return { ...hit, fx: dx, fz: dz };
+    return { ...hit, fx: dx, fz: dz, edge: !!edge, fast: S ? speed(S) : 8 };
   }
   // The same before it does: how long after the moment it should land it will meet mark.
   reaches(mark, st, yaw, how) {
@@ -937,7 +948,7 @@ export class People {
     return { who, dead, led, part: hit.part, at: hit, stopped, rung: rings(hit.part, wear) };
   }
   // A blow from whoever is playing is on its way to mark, and lands in so many seconds.
-  warn(mark, secs, st, { name, long, high, arrow }) {
+  warn(mark, secs, st, { name, long, high, arrow, swing: S }) {
     const o = this.brawls && this.list.find(o => o.id === mark.id);
     if (o)
       this.brawls.warn(
@@ -946,9 +957,14 @@ export class People {
         st.x,
         st.z,
         high,
-        arrow ? 0 : -Math.sign(sweep(this.crowd.moves, name, long).ways[0][1][0]),
+        arrow ? 0 : S ? -Math.sign(during(S, S.from).tip[0]) : -Math.sign(sweep(this.crowd.moves, name, long).ways[0][1][0]), // prettier-ignore
         arrow ? 0 : 0.35,
         arrow,
+        S && {
+          swing: S,
+          from: () => ({ x: st.x, y: st.y, z: st.z }),
+          yaw: () => Math.atan2(st.x - o.x, st.z - o.z),
+        },
       );
   }
   // Whoever something small meets between p and q: { of, who, hit }, the nearest of them.

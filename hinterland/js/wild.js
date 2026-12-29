@@ -641,6 +641,9 @@ export class Wild {
     const b = this.of(p.folk),
       { m } = p;
     if (!b) return false;
+    const { people } = this.g.roads,
+      saw = people.list.filter(o => !o.dead && o.world === this.world && o.p !== p && o.d < 25 && o.p.m).map(o => o.p.m.i); // prettier-ignore
+    this.g.roads.trade.lives.struck({ by: 'you', to: m.i, name: p.name, saw, hurt: Math.min(1, hurt), dead: (m.hp ?? 0.95) - hurt <= 0.05, place: 'the camp' }); // prettier-ignore
     const dead = this.bands.of(b.id)
       ? this.bands.hit(b, m, hurt)
       : ((m.hp = (m.hp ?? 0.95) - hurt), m.hp <= 0.05);

@@ -4,6 +4,7 @@
 // outskirts.js has their houses and boats; here is only who lives in them.
 import { deck } from './bridges.js';
 import { People } from 'base/people.js';
+import { Minds } from './minds.js';
 import { AtHome } from 'base/athome.js';
 import { GEAR } from 'base/crowd.js';
 import { bearing } from 'base/world.js';
@@ -173,6 +174,7 @@ export class Loners {
       { up: (x, z) => this.floor ?? this.#under(x, z), clear: () => true },
       { day, max: 14 },
     );
+    this.minds = new Minds(this.people, this.world, p => (p.of ? null : p.seat ? 'alone:' + p.seat : null), () => g.roads.trade?.lives); // prettier-ignore
     this.home = new AtHome();
     this.people.more = (add, now) => {
       for (const e of edge.lone.values()) this.#show(e, add, now);
@@ -470,6 +472,7 @@ export class Loners {
   update(dt, day, st, playing) {
     this.world.s.hour = day * 24;
     this.people.update(dt, day, st, playing);
+    if (playing) this.minds.shy(dt);
     if (!playing || this.g.watch?.on || (this.wait = (this.wait ?? 0) - dt) > 0) return;
     this.wait = 0.4;
     const o = this.#talking(),
@@ -483,6 +486,7 @@ export class Loners {
     p.health -= hurt;
     this.world.wrong('alone', -0.3);
     bearing.of?.wicked(p.health < 0.05 ? 0.2 : 0.05);
+    this.minds.struck(p, hurt, p.health <= 0.05, 'home');
     if (p.health > 0.05) return false;
     const day = this.g.date(),
       { st } = this.g;
@@ -497,6 +501,8 @@ export class Loners {
   }
   #say({ p }, n) {
     if (p.of) return this.g.village.line(p.of, n);
+    const me = this.minds.says(p, n);
+    if (me) return me;
     const gone = this.g.ledger.deeds({ kind: 'killed alone', to: p.seat }, 1)[0];
     if (this.world.s.you.alone < -0.2) return 'Go away. Please.';
     const o = this.#talking(p);

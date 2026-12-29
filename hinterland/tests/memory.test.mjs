@@ -146,3 +146,21 @@ test('four years in two villages: it is whole, goes on after saving, some break,
   }
   assert.ok(broke > 0 && broke < 40, String(broke));
 });
+test('whoever was struck, and whoever saw it, keeps out of the way of the traveller and says why; the others do not', async () => {
+  const { Minds } = await import('hinterland/js/minds.js'),
+    lives = new Memory({}, () => 10),
+    world = {},
+    man = (id, d) => ({ id, p: { id, name: 'N' + id }, d, world, dead: false }),
+    list = [man(1, 2), man(2, 6), man(3, 80), man(4, 3)],
+    roused = [],
+    people = { list, fray: new Map(), rouse: (o, how) => roused.push([o.id, how]) },
+    m = new Minds(people, world, p => (p.id === 4 ? null : 'farm:' + p.id), () => lives); // prettier-ignore
+  m.struck(list[0].p, 0.6, false, 'x');
+  assert.ok(m.afraid(list[0].p) && m.says(list[0].p, 1));
+  assert.ok(lives.own('farm:2').length, 'stood there and saw it');
+  assert.equal(m.says(list[2].p, 1), null, 'was far away');
+  assert.equal(m.ofYou(list[3].p), undefined, 'whose book is kept elsewhere');
+  m.shy(1);
+  assert.ok(roused.some(([id, how]) => id === 1 && how === 'flee'));
+  assert.ok(!roused.some(([id]) => id === 3 || id === 4));
+});

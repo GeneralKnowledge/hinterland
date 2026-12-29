@@ -1,0 +1,217 @@
+#years {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  width: min(900px, calc(100vw - 20px));
+  padding: 10px 20px 12px;
+  color: var(--ink);
+  font: 500 18px/1.3 var(--text, Georgia, serif);
+  background: var(--paper, #e9dcc0);
+  background-image: var(--skin);
+  border-radius: 5px 9px 6px 11px / 9px 6px 11px 5px;
+  box-shadow: 0 3px 18px #0007;
+  touch-action: manipulation;
+}
+#years[hidden] {
+  display: none;
+}
+#years .top {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+#years output {
+  font: 600 30px/1 var(--display, Georgia, serif);
+  color: var(--red, #8a1f16);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#years .top small {
+  margin-left: auto;
+  font-size: 16px;
+  text-align: right;
+}
+#years .said {
+  min-height: 2.6em;
+  margin: 4px 0 2px;
+  max-width: none;
+  font-size: 17px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#years .line {
+  position: relative;
+}
+#years input {
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  accent-color: var(--red, #8a1f16);
+  position: relative;
+  z-index: 1;
+  touch-action: none;
+}
+#years .marks {
+  position: absolute;
+  inset: 0 8px;
+  height: 9px;
+  pointer-events: none;
+}
+#years .marks i {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  height: 8px;
+  margin-left: -1px;
+  background: var(--faint, #6a5a40);
+}
+#years .marks i.great {
+  width: 4px;
+  height: 11px;
+  margin-left: -2px;
+  background: var(--red, #8a1f16);
+}
+#years .row {
+  gap: 4px 8px;
+  margin: 0;
+  justify-content: space-between;
+}
+#years .row button {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 18px;
+}
+body.walking #years {
+  bottom: auto;
+  top: calc(8px + env(safe-area-inset-top));
+  width: min(620px, calc(100vw - 110px));
+  left: 10px;
+  transform: none;
+  padding: 6px 14px;
+}
+body.walking #years .said {
+  min-height: 0;
+  -webkit-line-clamp: 2;
+  font-size: 16px;
+}
+body.walking #years output {
+  font-size: 24px;
+}
+body.walking #years input {
+  height: 32px;
+}
+body:not(.play) #years {
+  display: none;
+}
+body.flying #stick,
+body.flying #rest {
+  display: none !important;
+}
+.leaf .rank {
+  display: block;
+}
+@media (max-height: 520px) {
+  #years {
+    padding: 6px 14px;
+  }
+  #years .said {
+    min-height: 1.3em;
+    -webkit-line-clamp: 1;
+  }
+}
+
+/* a film: the picture alone, with the year and a line of words below */
+body.film #years,
+body.film:not(.along) #pause,
+body.film:not(.along) #stick {
+  display: none !important;
+}
+#reel {
+  position: fixed;
+  z-index: 6;
+  inset: auto 0 0;
+  padding: 60px max(20px, calc(50vw - 460px)) calc(14px + env(safe-area-inset-bottom));
+  color: #f3e9d4;
+  background: linear-gradient(transparent, #0009);
+  text-shadow: 0 1px 6px #000c;
+  font: 500 21px/1.35 var(--text, Georgia, serif);
+}
+#reel[hidden],
+body:not(.play) #reel {
+  display: none;
+}
+#reel .told {
+  display: flex;
+  gap: 18px;
+  align-items: baseline;
+  min-height: 3.9em;
+}
+#reel output {
+  flex: none;
+  min-width: 4.6em;
+  font: 600 34px/1 var(--display, Georgia, serif);
+  font-variant-numeric: tabular-nums;
+}
+#reel p {
+  margin: 0;
+  max-width: none;
+}
+#reel .row {
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 4px 0 0;
+}
+#reel .row button {
+  min-height: 44px;
+  padding: 6px 14px;
+  color: #f3e9d4;
+  border-color: #f3e9d488;
+  background: #0003;
+}
+@media (max-width: 600px) {
+  #reel .told {
+    display: block;
+    min-height: 7.5em;
+  }
+}
+/* on foot there is little room, and a mouse that looks round cannot press: the rest is on the page one pauses to */
+body.walking.held #years .row,
+body.walking #years .row button:nth-child(n + 3) {
+  display: none;
+}
+
+/* a funeral: black until the houses stand, and between beginning and end; on foot the words stay, above what the thumbs need */
+#dark {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  color: #f3e9d4;
+  background: #0b0a09;
+  font: 600 34px/1.2 var(--display, Georgia, serif);
+  text-align: center;
+  pointer-events: none;
+}
+#dark[hidden],
+body:not(.play) #dark {
+  display: none;
+}
+body.along #reel {
+  inset: 0 0 auto;
+  padding: calc(10px + env(safe-area-inset-top)) 90px 40px 16px;
+  background: linear-gradient(#0009, transparent);
+  pointer-events: none;
+}
+body.along #reel .told {
+  min-height: 0;
+}
+body.along #reel .row {
+  justify-content: flex-start;
+  pointer-events: auto;
+}

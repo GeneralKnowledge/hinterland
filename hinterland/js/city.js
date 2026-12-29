@@ -37,7 +37,7 @@ import { raising, court, THRONE } from './greats.js';
 import { fill } from './gaps.js';
 import { brook } from './brook.js';
 import { inOne } from 'base/clothes.js';
-import { HALF } from 'base/townfill.js';
+import { halfOf } from 'base/townfill.js';
 import { along as onto, long as length } from 'base/townplan.js';
 import { streets } from './streets.js';
 
@@ -404,12 +404,13 @@ function spot(m, k, city, from) {
         out = row < 2 && !deep,
         v = out ? 8.5 : [-6, -9, -8, -14][row] - deep,
         u = s * (out ? [3.2, 6.2][row] : g.half - 0.3 - 0.4 * (row === 2));
-      return at(...g.at(v, u), 'idle-a', {
+      const [x, z] = out ? g.at(v, u) : (m.inner ??= city.beside(...g.at(v, u)));
+      return at(x, z, 'idle-a', {
         yaw: g.yaw + PI + 0.25 * s * (out ? 1 : -1),
         gear: GEAR.spear,
         post: n % G.length,
         // they stay at their post, and if they ever leave it, go through the gate and not through its tower
-        via: (m.gateway ??= out ? [g.at(-6, s * 2.2), g.at(7, s * 2.2)] : [g.at(v, u)]),
+        via: (m.gateway ??= out ? [g.at(-6, s * 2.2), g.at(7, s * 2.2)] : [[x, z]]),
       });
     }
     if (i < 64) {
@@ -438,7 +439,7 @@ function spot(m, k, city, from) {
   if (job === 'maker') {
     if (h(4) < 0.25) return city.crowd(h);
     const hammers = q(13) < 0.55,
-      [x, z] = home.by ?? (home.via ? home.via[0] : site.from(home, 1.6, 0.2));
+      [x, z] = (home.bench ??= city.beside(...(home.by ?? home.via?.[0] ?? site.from(home, 1.6, 0.2)), home));
     return at(x, z, hammers ? 'hammering' : 'fixing-kneeling', { gear: hammers ? GEAR.tool : GEAR.none, yaw: h(6) * TAU, via: home.by ? home.via : undefined }); // prettier-ignore
   }
   if (job === 'faithful') {
@@ -727,7 +728,7 @@ export class City extends Part {
         d += step * (0.8 + 0.4 * hash(i++, round(L * 9), 969))
       ) {
         const [x, z, dx, dz] = onto(w.pts, d),
-          u = (i & 1 ? 1 : -1) * (HALF[w.kind] - 0.4);
+          u = (i & 1 ? 1 : -1) * (halfOf(w) - 0.4);
         if (site.outside(x, z) < 1) this.lamps.push([x + dz * u, site.y(x, z) + 3.1, z - dx * u, 0.9, 0.9]);
       }
     }
@@ -793,9 +794,24 @@ export class City extends Part {
   // Nobody has business where somebody has built a house since the plan was made.
   #clear() {
     const free = o => !this.quarter.over(o.x, o.z);
-    this.open ??= { stalls: this.stalls, holy: this.holy };
+    this.open ??= { stalls: this.stalls, holy: this.holy, posts: this.posts };
+    this.posts = this.open.posts.map(p => {
+      const [x, z] = this.beside(p.x, p.z);
+      return x === p.x && z === p.z ? p : { ...p, x, z };
+    });
     this.stalls = this.open.stalls.filter(s => free(s.gap ? { x: s.x + Math.sin(s.yaw), z: s.z + cos(s.yaw) } : s) && (!s.gap || this.quarter.fabric.still(s.gap))); // prettier-ignore
     this.holy = this.open.holy.filter(free);
+  }
+  // Where somebody stands who wants to stand there: a step or two aside if there is a house by now. or: where there is room for certain.
+  beside(x, z, or = null) {
+    const free = (a, b) => ![[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([u, v]) => this.quarter.over(a + u, b + v)); // prettier-ignore
+    for (let r = 0; r < 5; r += 0.5)
+      for (let i = 0; i < (r ? 12 : 1); i++) {
+        const a = x + r * cos((i * TAU) / 12),
+          b = z + r * sin((i * TAU) / 12);
+        if (free(a, b)) return [a, b];
+      }
+    return or ? [or.x, or.z] : [x, z];
   }
   // Somewhere among the people on the market. h: what chance says.
   crowd(h) {

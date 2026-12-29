@@ -814,7 +814,7 @@ export class Rampart {
     const { since, war } = this.#told(),
       { st } = this.city.g,
       day = this.city.trade?.day ?? st.era + st.T,
-      all = this.lines.map(l => history(l, st.seed, { since, day })),
+      all = this.lines.map(l => history(l, st.seed, { since, day, years: this.site.years })), // years: how old the city is, if it is not as old as Hinterland's
       w = all.at(-1),
       holes = w.parts.filter(p => p.breach).map(p => [p.i, p.breach.stage, round(p.breach.high * 5)]),
       key = JSON.stringify([

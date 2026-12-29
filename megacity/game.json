@@ -1,0 +1,5 @@
+{
+  "title": "Two Towns",
+  "uses": ["hinterland", "desert", "ashlar", "valley", "weald", "record", "lives", "history", "legends"],
+  "checks": ["node --test megacity/tests/*.test.mjs"]
+}

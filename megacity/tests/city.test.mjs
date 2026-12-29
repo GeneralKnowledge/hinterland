@@ -1,0 +1,81 @@
+// The two towns: that they grow, close on each other and become one, that what is told of them is true, and that the film knows where to look.
+import '../../hinterland/tests/hooks.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const { default: WORLD } = await import('../worlds/2.js'),
+  { Past, alive } = await import('../js/past.js'),
+  { Growth } = await import('../js/grow.js'),
+  { Film, ANGLES, curve } = await import('../js/film.js'),
+  { speech } = await import('../js/kings.js'),
+  { works } = await import('../js/works.js'),
+  past = new Past(WORLD);
+
+test('the kept world is the one these sums give', () => {
+  const g = new Growth(WORLD.seed);
+  for (const y of g.run(60)) assert.ok(y);
+  assert.deepEqual(g.count, WORLD.count.slice(0, 60));
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(g.tale)),
+    WORLD.tale.filter(e => e.year <= 60),
+  );
+});
+test('two towns meet, and later have one ruler and one wall', () => {
+  const y = k => past.tale.find(e => e.kind === k)?.year;
+  assert.ok(y('wall') < y('met') && y('met') < y('union') && y('union') < y('cathedral'));
+  assert.ok(past.rings.filter(r => r.left !== null).length >= 4, 'older walls stand inside');
+  assert.ok(past.rings.some(r => r.town === 2));
+  const [a, b] = past.count.at(-1);
+  assert.ok(a + b > 3000 && a + b < 9000);
+});
+test('no two houses stand in each other', () => {
+  for (const year of [120, 300, 440]) {
+    const l = past.houses.filter(h => alive(h, year) && h.kind === 'house'),
+      at = new Map();
+    let bad = 0;
+    for (const h of l) {
+      const k = `${Math.round(h.mid[0] / 2)},${Math.round(h.mid[1] / 2)}`;
+      if (at.has(k)) bad++;
+      at.set(k, h);
+    }
+    assert.ok(bad < l.length / 400, `${bad} of ${l.length} in year ${year}`);
+  }
+});
+test('the same trade has other ground at every level', () => {
+  const size = r => {
+    const l = past.places.filter(p => p.trade && p.rank === r).map(p => p.wide * p.deep);
+    return l.reduce((a, b) => a + b, 0) / l.length;
+  };
+  assert.ok(size(1) < size(2) && size(2) < size(3), [0, 1, 2, 3].map(size).join(' '));
+});
+test('whoever rules is told of when they die, and the speech has something to say', () => {
+  for (const e of past.tale.filter(e => e.kind === 'king')) {
+    const k = past.kings[e.town][e.k];
+    assert.ok(e.text.includes(k.name), e.text);
+    const s = speech(past, k, 100);
+    assert.ok(s.length >= 3 && s.every(l => !/undefined|NaN/.test(l)), s.join('\n'));
+  }
+});
+test('what is being built is not finished at once', () => {
+  for (const p of past.places)
+    for (const w of works(p, past)) assert.ok(w.to > w.from && w.from >= p.born && w.low < 1);
+});
+test('every film goes from the first year to the last without a jerk', () => {
+  for (const a in ANGLES) {
+    const f = new Film(past, a);
+    let last = f.look(0);
+    assert.ok(last.year < 1);
+    for (let t = 0.05; t <= f.seconds; t += 0.05) {
+      const n = f.look(t);
+      for (const v of Object.values(n)) assert.ok(Number.isFinite(v));
+      assert.ok(n.year >= last.year - 1e-6, `${a}: back in time at ${t}`);
+      assert.ok(Math.hypot(n.ax - last.ax, n.az - last.az) < 14 && Math.abs(n.turn - last.turn) < 0.05, `${a}: a jump at ${t}`); // prettier-ignore
+      last = n;
+    }
+    assert.ok(last.year > past.years - 0.5);
+  }
+});
+test('a curve goes through its points and not past them', () => {
+  const f = curve([0, 1, 2, 5], [0, 4, 4, 5]);
+  for (const [x, y] of [[0, 0], [1, 4], [2, 4], [5, 5]]) assert.ok(Math.abs(f(x) - y) < 1e-9); // prettier-ignore
+  for (let x = 1; x <= 2; x += 0.1) assert.ok(Math.abs(f(x) - 4) < 1e-9);
+});

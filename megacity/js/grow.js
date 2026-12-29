@@ -5,7 +5,8 @@
 // Everything that ever stood is kept with the years it stood (born, died), so that any year can be looked at afterwards: see at(year).
 import { noise, smooth, lerp, rng, hash } from 'base/random.js';
 import { along, beside, long } from 'base/townplan.js';
-import { ages, ageAt, reigns, lineage } from 'base/ages.js';
+import { ages, ageAt } from 'base/ages.js';
+import { rulers } from './kings.js';
 import { Line, history, HALF as THICK, GATE } from 'hinterland/js/wall.js';
 import { Near, ringed, strip, turned, giveWay, area, middle, clip, sides, inside, narrow, apart } from 'hinterland/js/fabric.js'; // prettier-ignore
 import { Land, EAST, SOUTH } from './land.js';
@@ -77,7 +78,7 @@ export class Growth {
         fear: 0.25,
         trade: 0.4 + 0.2 * h(i + 4),
         folk: ages(seed, id, YEARS),
-        reigns: reigns(lineage(seed, id), YEARS),
+        reigns: rulers(seed, id, i, YEARS),
         order: h(i + 6), // how much whoever rules likes a straight street
         crowd: 0, // who came and found nothing
         roads: [],
@@ -985,11 +986,87 @@ export class Growth {
     }
   }
   // ------------------------------------------------------------------ those who rule
+  // Two towns that each have a hall where prices are settled, and have been left in peace for a while, find out that they pay each other's tolls.
+  #pact() {
+    const { year } = this;
+    if (this.pact !== undefined || this.union !== null) return;
+    const halls = [0, 1].map(i => this.place('guildhall', i));
+    if (!halls[0] || !halls[1] || year - max(halls[0].born, halls[1].born) < 4) return;
+    if (this.tale.some(e => ['siege', 'fire', 'sickness'].includes(e.kind) && year - e.year < 6)) return;
+    this.pact = year;
+    const [a, b] = this.towns[0].homes >= this.towns[1].homes ? this.towns : [this.towns[1], this.towns[0]],
+      m = this.place('market', a.i) ?? halls[a.i];
+    this.tell('pact', [m.x, m.z], `The masters of ${b.name} come to ${a.name}, and both towns put their seals to it: whoever has paid toll at one gate pays none at the other`, { town: 2 }); // prettier-ignore
+  }
+  // Not only rulers die. An heir who was to come after them, or a queen beside them who had bread carried to the gates: then a whole town mourns, and if whoever
+  // rules lets the bread stop, it does not stay at mourning.
+  #court(t) {
+    const { year } = this,
+      k = t.now;
+    if (!k || t.homes < 90 || (this.union !== null && t.i !== this.ruler)) return;
+    const h = i => hash(floor(k.k * 9973), i, 4411),
+      of = this.union !== null ? this.name : t.name,
+      fed = h(1) < 0.45;
+    if (h(2) > 0.4 || year !== k.from + 3 + floor(h(3) * max(1, k.to - k.from - 4))) return;
+    const l = fed || h(4) < 0.5 ? NAMES.she : NAMES.he,
+      name = l[floor(h(5) * l.length)],
+      she = l === NAMES.she,
+      poor = t.list.reduce((n, q) => n + (q.means < 0.22), 0),
+      bakers = this.places.filter(p => p.died === null && p.trade === 'baker' && p.rank > 0 && p.town === t.i).length, // prettier-ignore
+      riot = fed && k.just < 0.6 && poor > 60 && bakers > 0;
+    this.tell('mourning', this.#seatOf(t), fed
+      ? `Queen ${name} of ${of}, who had bread carried to the ${poor} poorest houses every winter, is dead. ${riot ? `The bread stops. That night the shutters of ${bakers > 1 ? `all ${bakers} bakers` : 'the baker'} are torn off and burnt in the street` : 'The bread goes on coming, and the town stays quiet'}` // prettier-ignore
+      : `${she ? 'Princess' : 'Prince'} ${name} of ${of}, who was to rule one day, dies at ${9 + floor(h(6) * 14)}. Every shop is shut for three days`, { town: t.i, who: name, she, fed, riot }); // prettier-ignore
+  }
+  // After a great dying somebody begins to preach to those who have least. How many listen follows from how many are poor; whether it ends well, from who rules.
+  #preacher(t) {
+    const { year } = this,
+      h = k => hash(year * 2 + t.i, k, 4391),
+      p = t.preacher;
+    if (this.union !== null && t.i !== this.ruler && !p) return;
+    if (!p) {
+      if (t.homes < 180 || (t.quiet ?? 0) > year || !this.tale.some(e => ['sickness', 'siege'].includes(e.kind) && year - e.year < 4 && year > e.year && (e.kind === 'sickness' || e.town === t.i))) return; // prettier-ignore
+      const she = h(1) < 0.5,
+        l = she ? NAMES.she : NAMES.he;
+      t.preacher = { name: l[floor(h(2) * l.length)], she, since: year, age: 25 + 25 * h(3), heard: 0 };
+      return void this.tell('preacher', t.first, `${t.preacher.name}, who buried the dead when nobody else would, begins to preach at the gates of ${this.union !== null ? this.name : t.name}`, { town: t.i }); // prettier-ignore
+    }
+    const poor = t.list.reduce((n, q) => n + (q.means < 0.22), 0);
+    p.heard += (poor - p.heard) * 0.12;
+    const share = p.heard / max(1, t.homes),
+      of = this.union !== null ? this.name : t.name;
+    // whoever is hated is afraid, and has people who take a wish for an order
+    if (year - p.since > 3 && h(4) < 0.5 * share * max(0, 0.75 - (t.now?.just ?? 0.5))) {
+      const hall = this.place('guildhall', t.i),
+        m = this.places.find(q => q.died === null && q.kind === 'market' && q.town === t.i && q.first) ?? this.place('market', t.i); // prettier-ignore
+      if (!m) return;
+      const many = round(p.heard * 3);
+      this.tell('martyr', [m.x, m.z], `${p.name} is found dead at the foot of the wall. Everybody knows who wished it. ${many} people come to the market in undyed cloth, and build a pyre there`, { town: t.i, who: p.name, she: p.she, many, market: m.id, hall: hall?.id ?? null }); // prettier-ignore
+      if (hall) {
+        const n = this.#turn(hall, { burnt: year });
+        this.tell('revenge', [n.x, n.z], `They go on from the pyre to the hall of the masters, with the same torches. By morning it is four walls. It takes years to build it again`, { town: t.i, place: n.id }); // prettier-ignore
+      }
+      t.preacher = null;
+      t.quiet = year + 60;
+    } else if (year - p.since > 55 - p.age * 0.6) {
+      this.tell('preacher', t.first, `${p.name}, who preached at the gates of ${of}, dies in bed. ${round(p.heard * 3)} people walk behind`, { town: t.i }); // prettier-ignore
+      t.preacher = null;
+      t.quiet = year + 40;
+    }
+  }
   #rule(t) {
     const { year } = this,
       r = this.r;
     const now = t.reigns.findLast(e => e.from <= year) ?? t.reigns[0];
     if (t.now !== now) {
+      const was = t.now;
+      if (was && (this.union === null || t.i === this.ruler)) {
+        const of = this.union !== null ? this.name : t.name,
+          n = year - was.from;
+        this.tell('king', this.#seatOf(t), was.end === 'died'
+          ? `${was.title} ${was.name} of ${of} is dead, after ${n} years. ${now.house === was.house ? `${now.title} ${now.name} follows` : 'There is no child to follow'}`
+          : `${was.title} ${was.name} of ${of} is driven out after ${n} years, by the house of ${now.kin}`, { town: t.i, k: t.reigns.indexOf(was) }); // prettier-ignore
+      }
       if (t.now && now.house !== t.now.house) {
         t.order = r();
         if (this.union === null || !t.i) this.tell('house', this.#seatOf(t), `Another family takes ${this.union !== null ? 'both towns' : t.name}, and builds in its own way`, { town: t.i }); // prettier-ignore
@@ -1043,6 +1120,8 @@ export class Growth {
     small.coin = 0;
     this.ruler = big.i;
     const mid = [0, 1].map(k => (a.first[k] + b.first[k]) / 2);
+    const last = this.tale.findLast(e => e.kind === 'king' && e.town === small.i && e.year === this.year);
+    if (last && how === 'heir') last.text = last.text.replace(/\. [^.]*$/, '. There is no child to follow');
     this.tell('union', mid, {
       heir: `${small.name} has no heir but the one who rules ${big.name}. From now on the two are one, and are called ${this.name}`,
       war: `${big.name} takes ${small.name} by force. The gate between them is taken off its hinges, and the two are called ${this.name}`,
@@ -1493,9 +1572,12 @@ export class Growth {
       t.coin += (one && t.i !== this.ruler ? 0 : 1) * (0.012 * (one ? total : t.homes) + 0.05 * works) * (0.7 + 0.6 * t.trade); // prettier-ignore
       t.coin = min(t.coin, 1500);
       this.#rule(t);
+      this.#preacher(t);
+      this.#court(t);
       this.#trouble(t);
       if (!one || t.i === this.ruler) this.#wall(t);
     }
+    this.#pact();
     this.#houses();
     if (year % 2 === 0) this.#trades();
     else this.#meets();

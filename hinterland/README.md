@@ -45,6 +45,10 @@ is never on the map and nothing says where it is.
   gatehouse fits square to it, and let the water through by a grating. It also keeps what became of each piece. A plan with `old: [{ line, gates, year }]` has older walls
   standing inside, which nobody mends and people carry off. `linesOf(site)` are all of them, the oldest first; `keeps()` is the ground of the steps up, which `js/fabric.js`
   leaves free. `js/rampart.js` draws them. Tried out with `node hinterland/tools/walls.mjs [world] [city]`, a minute each.
+- `base/ages.js` says which family ruled a city when, and how it built: whose stone, which shape of tower (round ones are the habit of some, not of all), how
+  its walls end. The same families are in the cathedral (`js/monuments.js`). `history()` in `js/wall.js` lets each of them build on what stood: a tower gets an upper
+  part (`shaft`) or is put into another (`coat`), and whoever is new puts a front (`skin`, `front`) on the wall where people arrive, with holes where the old one looks
+  out. The castle (`js/greats.js`) grows the same way, and rich people put fronts of stone before old houses (`faced` in `js/fabric.js`, `facade` in `js/raise.js`).
 - `js/outside.js` works out what settles before a city's gates and along its roads: huts, a market, alebenches, washing places, fires, wagon ground. It grows one comer after
   another, so a smaller settlement is the beginning of a larger one; paths become streets and huts become houses. `js/outsideview.js` keeps the state of each and draws it
   with `base/shanty.js`. Nobody lives there yet.

@@ -420,6 +420,12 @@ round unseen, and the hour and the weather for all. Without a right key the page
 - Time hurries only when everybody rests. Whatever sets `st.T`, `st.night` or `skies` in the admin's page is noticed and passed on; in a friend's it is put back.
 - Somebody else is a `Figure` (base/figure.js): a second `Traveller`, and a `Fight` only for what is in the hand.
 
+## On a television
+
+"Show on a TV", on the title and in the pause menu, only on a page given out by `server/server.mjs`. The television opens /tv and shows six numbers; typed in once, one press
+is enough from then on. How it works: base/README.md, "Many players". Nobody can ask for a game's picture: the game sends it to the television whose numbers were typed.
+Not tried yet: a real television, a real iPhone, a Chromecast. There is no relay, so where two devices cannot reach each other (different networks, some guest Wi-Fi) it says so and stops.
+
 ## Rules
 
 - A new thing that belongs to one land goes in that land's own folder and shows up here by itself, unless it hangs on something in that
@@ -448,6 +454,7 @@ For a change that is meant to change nothing.
 `node hinterland/tools/quarter.mjs [world]` a day of everybody in the quarter that grew: nobody walks through a wall, doors can be reached, a hundred days go by, saving. Half a minute.
 `node hinterland/tools/fly.mjs [names]` flies, lands in hard places, uses the map with a finger, and leaves in mid-air.
 `node hinterland/tools/friends.mjs [walk|sky|admin|rooms|line]` two browsers on one server (npm install in `server/` first; each part takes a minute or two).
+`node hinterland/tools/tv.mjs [folder]` a telephone and a television find each other, the picture and sound arrive, and it comes back after the line is lost (two minutes).
 `node hinterland/tools/controls.mjs [blows] [arms] [contact] [trade] [thumbs] [desk] [pad]` whether blows and arrows reach whoever they are meant for, a shield helps, things can be bought and worn, and thumbs and a (pretended) game controller can play it.
 
 `node hinterland/tools/fights.mjs [bout ...] [--n 8]` fights the bouts of `js/arena.js` (menu: Try the fighting) with the same luck each time, and counts how blows

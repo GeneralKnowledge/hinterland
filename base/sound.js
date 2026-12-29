@@ -42,8 +42,8 @@ export class Sound {
     const lim = c.createDynamicsCompressor();
     lim.threshold.value = -10;
     out.connect(lim);
-    lim.connect(c.destination);
     this.lim = lim;
+    this.#lead();
     const n = c.sampleRate * 7,
       nb = (this.noise = c.createBuffer(2, n, c.sampleRate));
     for (let k = 0; k < 2; k++) {
@@ -121,6 +121,18 @@ export class Sound {
     this.verb.connect(this.verbG);
     this.verbG.connect(out);
     this.steps = new Steps(c, out, this.verb);
+  }
+  // Sound that is heard somewhere else, such as on a television, and not here: far(track) is called with it, now or as soon as there is any. null: here again.
+  send(far) {
+    this.far = far;
+    if (this.lim) this.#lead();
+  }
+  #lead() {
+    const { lim, far } = this,
+      c = lim.context;
+    lim.disconnect();
+    lim.connect(far ? (this.tape ??= c.createMediaStreamDestination()) : c.destination);
+    far?.(this.tape.stream.getAudioTracks()[0]);
   }
   setVolume(v) {
     this.vol = v;

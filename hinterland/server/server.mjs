@@ -8,7 +8,8 @@ import os from 'os';
 import path from 'path';
 import { WebSocketServer } from 'ws';
 import { Room, RATE } from './room.mjs';
-const { host } = await import('base/net/host.js');
+const { host } = await import('base/net/host.js'),
+  { Meet, LINE } = await import('base/net/meet.js');
 
 export async function start({
   port = 8080,
@@ -50,10 +51,12 @@ export async function start({
     bind,
     proxied,
     most: 6,
+    doors: { [LINE]: new Meet({ game: 'Hinterland' }) },
+    pages: { '/tv': 'base/net/tv.html' },
     page: s =>
       s.replace(
         '</head>',
-        '<meta name="company" content="same">\n<meta name="robots" content="noindex">\n<meta name="referrer" content="no-referrer">\n</head>',
+        `<meta name="company" content="same">\n<meta name="robots" content="noindex">\n<meta name="referrer" content="no-referrer">\n<meta name="screens" content="${LINE}">\n</head>`,
       ),
   });
   let last = performance.now();

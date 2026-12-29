@@ -16,6 +16,7 @@ import { BOUTS } from '../arena.js';
 import { choices } from '../lines.js';
 import { Leaf } from 'base/leaf.js';
 import { Friends } from '../friends.js';
+import { Screen } from 'base/net/screen.js';
 import { PRESETS } from 'base/quality.js';
 import { VERSION, sound as sane } from './state.js';
 
@@ -175,7 +176,10 @@ export function menu(g) {
     onPause: () => sound.mute(true),
     report: () => `Hinterland 0.1 alpha. ${stage.report()}`,
     settings: { sound, rows: drawn, begin: again },
-    doors: Friends.wanted() ? [] : [['Watch', () => g.watch.choose()]], // not among friends: their world does not stop for somebody who looks on
+    doors: [
+      ...(Friends.wanted() ? [] : [['Watch', () => g.watch.choose()]]), // not among friends: their world does not stop for somebody who looks on
+      ...(Screen.wanted() ? [['Show on a TV', () => screen.open()]] : []),
+    ],
     pages: [
       ['You, and the world', page('leaf'), 'Your life, what you owe, who thinks what of you, and the news'],
       ['What you have', page('gear'), 'In your hands, and on your back'],
@@ -371,6 +375,9 @@ export function menu(g) {
       { label: 'How fast it runs here', buttons: [['Speed test, about three minutes', () => show(g.bench)]] },
     ],
   });
+  const screen =
+    Screen.wanted() &&
+    new Screen({ shell, stage, sound, canvas: document.getElementById('view'), draw: () => g.draw(false) });
   const flight = new Flight({
     st,
     shell,
@@ -408,5 +415,5 @@ export function menu(g) {
     if (e.code === 'KeyG' && !flight.on) up();
     if (e.code === 'KeyV') view(!st.first);
   });
-  return { shell, flight, signs: new Signs(stage), hands: () => hands };
+  return { shell, screen, flight, signs: new Signs(stage), hands: () => hands };
 }

@@ -44,6 +44,9 @@ export function country(g) {
       if (p.people !== me) for (const o of p.people.list) if (o.d < 40 && !o.dead) l.push({ id: `${p.name} ${o.id}`, x: o.x, z: o.z, r: 0.27 }); // prettier-ignore
     return l;
   };
+  // Whoever has men marching through a street puts them here, as base/makeway.js wants them: everybody makes way for them, in whichever part they live.
+  g.marches = [];
+  stage.marches = () => g.marches.flatMap(f => f());
   // Asked for the same places over and over, so what stands where is kept for a while, by half metres.
   const wall = new Map();
   let since = 0;

@@ -1,0 +1,178 @@
+// Soldiers in a street: everybody makes way for a column and goes on afterwards (base/makeway.js), it gets through a narrow place (js/column.js), and a search
+// from door to door is a plan that holds together (js/search.js).
+import './hooks.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+globalThis.matchMedia ??= () => ({ matches: false });
+const { Makeway, Line } = await import('base/makeway.js'),
+  { Column } = await import('hinterland/js/column.js'),
+  { Search } = await import('hinterland/js/search.js'),
+  { USES } = await import('base/uses.js');
+const { hypot, abs, max, min } = Math,
+  way = Array.from({ length: 81 }, (_, i) => [i * 2 - 80, 0]),
+  WALL = 5;
+// A straight street 10 m wide with `n` people going up and down it, and a column through the middle.
+function street(n, secs, more, see = () => {}) {
+  const died = [],
+    m = new Makeway({ shut: (x, z) => abs(z) > WALL, trodden: o => died.push(o.id) }),
+    c = new Column({
+      id: 'c',
+      way,
+      up: () => 0,
+      men: Array.from({ length: 20 }, (_, i) => 1000 + i),
+      ...more,
+    });
+  for (let t = 0; t < secs; t += 1 / 30) {
+    const list = [],
+      d = 1.12 * t;
+    for (let i = 1; i <= n; i++) {
+      const v = ((i * 7) % 9) - 4,
+        to = i % 2 ? 1 : -1;
+      list.push({
+        id: i,
+        x: abs(((((i * 13.7 + to * t) % 160) + 160) % 160) - 80) - 40,
+        y: 0,
+        z: v,
+        yaw: 0,
+        go: 1,
+      });
+    }
+    const plan = new Map(list.map(o => [o.id, [o.x, o.z]]));
+    if (d < c.line.long + c.long) c.each(d, (id, o) => list.push({ id, ...o }));
+    const col = c.march(d);
+    m.update(list, col ? [col] : [], t, { x: 0, z: 0 });
+    see({ list, t, col, m, plan });
+  }
+  return { died, m, c };
+}
+test('a way finds the place beside it, wherever that is', () => {
+  const l = new Line(way.map(([x]) => [x, 4 * Math.sin(x / 9)]));
+  for (let x = -70; x < 70; x += 3.1) {
+    const [s, v] = l.of(x, 4 * Math.sin(x / 9) + 1.5),
+      [X, Z, fx, fz] = l.at(s);
+    assert.ok(hypot(X - fz * v - x, Z + fx * v - (4 * Math.sin(x / 9) + 1.5)) < 0.05);
+  }
+  assert.equal(l.of(0, 40), null);
+});
+test('nobody is left standing before the soldiers, nobody ends up in a wall, and afterwards all are where they should be', () => {
+  let inWay = 0,
+    all = 0,
+    held = 0;
+  const jumps = [],
+    was = new Map(),
+    end = [];
+  street(90, 270, { hard: 0 }, ({ list, t, col, m, plan }) => {
+    for (const o of list) {
+      if (o.march) continue;
+      assert.ok(abs(o.z) < WALL + 0.3, `${o.id} is in a wall at ${t}`);
+      const p = was.get(o.id);
+      if (p && hypot(o.x - p[0], o.z - p[1]) > 0.35) jumps.push([o.id, t]);
+      was.set(o.id, [o.x, o.z]);
+      if (o.held) held++;
+      if (!col || o.down) continue;
+      const s = o.x + 80;
+      if (s < col.head - 1 && s > col.tail) (all++, abs(o.z) < 1.2 && inWay++);
+    }
+    if (t > 269.9) for (const [id, [x, z]] of plan) if (!m.hits.some(w => w.id === id)) end.push(hypot(was.get(id)[0] - x, was.get(id)[1] - z)); // prettier-ignore
+  });
+  assert.ok(held > 1000);
+  assert.ok(inWay < all * 0.03, `${inWay} of ${all} among the soldiers`);
+  assert.ok(jumps.length < 3, JSON.stringify(jumps.slice(0, 5)));
+  assert.ok(end.filter(d => d > 0.5 && d < 60).length < end.length * 0.15, 'they caught up');
+});
+test('whoever is pushed under their feet is walked over, and the column does not wait', () => {
+  let down = 0;
+  const { died } = street(
+    110,
+    130,
+    { hard: 1, pushed: [70, 76, 82, 88], men: Array.from({ length: 60 }, (_, i) => 1000 + i) },
+    ({ list }) => (down += list.some(o => !o.march && o.down)),
+  );
+  assert.ok(down > 30, 'somebody fell');
+  assert.ok(died.length >= 1, 'and somebody died of it');
+  assert.equal(new Set(died).size, died.length);
+});
+test('they draw together where it is narrow, go fewer abreast where it is narrower still, and never through each other', () => {
+  const broad = new Column({ id: 'a', way, up: () => 0, men: Array.from({ length: 20 }, (_, i) => i) }),
+    narrow = new Column({ id: 'b', way, up: () => 0, men: Array.from({ length: 20 }, (_, i) => i), wide: s => (s > 70 && s < 90 ? 1.2 : 5) }), // prettier-ignore
+    alley = new Column({ id: 'd', way, up: () => 0, men: Array.from({ length: 20 }, (_, i) => i), wide: () => 0.6 }); // prettier-ignore
+  assert.deepEqual([broad.files, narrow.files, alley.files], [3, 3, 1]);
+  const wide = (c, d) => {
+    let w = 0,
+      least = 9;
+    const l = [];
+    c.each(d, (id, o) => l.push(o));
+    for (const o of l) if (abs(o.x) < 6) w = max(w, abs(o.z));
+    for (let i = 0; i < l.length; i++)
+      for (let j = 0; j < i; j++) least = min(least, hypot(l[i].x - l[j].x, l[i].z - l[j].z));
+    return [w, least];
+  };
+  assert.ok(wide(broad, 92)[0] > 0.8);
+  assert.ok(wide(narrow, 92)[0] < 0.75);
+  assert.ok(wide(alley, 92)[0] < 0.4);
+  for (const c of [broad, narrow, alley]) for (let d = 60; d < 110; d += 1.7) assert.ok(wide(c, d)[1] > 0.4);
+});
+test('they all show their weapons together', () => {
+  const c = new Column({
+      id: 'a',
+      way,
+      up: () => 0,
+      men: Array.from({ length: 20 }, (_, i) => i),
+      every: 20,
+    }),
+    n = d => {
+      let k = 0;
+      c.each(d, (id, o) => (k += o.act === 'drill' && o.time < USES.drill.long));
+      return k;
+    };
+  assert.equal(n(63), 19);
+  assert.equal(n(58), 0);
+});
+
+const ENDS = ['open', 'hides', 'struck', 'killed', 'open', 'hides', 'found', 'open', 'open'],
+  order = more =>
+    new Search({
+      homes: ENDS.map((end, i) => ({ id: i, x: i * 9, z: i % 2 ? 4 : -4, ox: 0, oz: i % 2 ? -1 : 1, who: [10 * i + 1, 10 * i + 2], end })), // prettier-ignore
+      men: [100, 101, 102, 103, 104, 105, 106],
+      from: [-20, 0],
+      ...more,
+    });
+test('a search is worked out beforehand, and holds together: nobody jumps, or is in two places', () => {
+  const s = order(),
+    was = new Map();
+  for (let t = 0; t < s.end; t += 1 / 20) {
+    const now = new Set();
+    s.each(t, (id, o) => {
+      assert.ok(!now.has(id));
+      now.add(id);
+      assert.ok(o.x + o.z + o.yaw < 1e9);
+      const w = was.get(id);
+      if (w && t - w.t < 0.06) assert.ok(hypot(w.x - o.x, w.z - o.z) < 0.2, `${id} jumps at ${t}`);
+      was.set(id, { t, x: o.x, z: o.z });
+    });
+  }
+});
+test('each house is told once, and it ends where they are found', () => {
+  const s = order(),
+    of = type => s.events.filter(e => e.type === type),
+    found = of('foundher')[0];
+  assert.equal(found.house, 6);
+  assert.equal(new Set(of('searched').map(e => e.house)).size, of('searched').length);
+  assert.ok(of('searched').every(e => e.t < found.t));
+  assert.equal(of('struck').length, 2);
+  assert.equal(of('killed').length, 1);
+  assert.equal(s.events.at(-1).type, 'over');
+});
+test('what has not happened yet can still turn out otherwise, and what has stays as it was', () => {
+  const s = order(),
+    look = t => {
+      const l = [];
+      s.each(t, (id, o) => l.push([id, o.x, o.z]));
+      return l.sort((a, b) => a[0] - b[0]);
+    },
+    before = s.events.find(e => e.house === 3).t - 15,
+    was = look(before);
+  s.change(3, 'open');
+  assert.deepEqual(look(before), was);
+  assert.equal(s.events.filter(e => e.type === 'killed').length, 0);
+});

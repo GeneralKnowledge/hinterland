@@ -17,7 +17,7 @@ await p.addInitScript(() => {
   window.BASE_TEST = true;
   window.BASE_DETAIL = 64;
 });
-await p.addInitScript(`window.STIFF = ${!!process.env.STIFF}`); // the packed street without base/weave.js
+await p.addInitScript(`window.STIFF = ${!!process.env.STIFF}; window.MARCH = ${!!process.env.MARCH}`); // the packed street without base/weave.js
 await p.goto(s.url + 'hinterland/index.html');
 await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
   timeout: 200000,
@@ -137,7 +137,7 @@ const scenes = {
   },
   street: () => {
     noon();
-    game.arena.start('street');
+    game.arena.start(window.MARCH ? 'march' : 'street');
     if (window.STIFF) game.arena.people.weave = null;
     return watch(30);
   },

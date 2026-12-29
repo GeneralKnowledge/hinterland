@@ -39,12 +39,12 @@ test('every view has its plate and its lines, and every beast can be had stand t
     assert.ok(['stand', 'looks', 'grazes', 'walk', 'trot'].includes(does) && side && size, k);
   }
 });
-test('what is bought hangs in many houses, more where there is coin, and not the same in all of them', async () => {
+test('hardly anybody has a picture on the wall, most of the rich have, and not the same in all of them', async () => {
   const g = await world(),
     of = means => Array.from({ length: 300 }, (_, i) => g.artists.bought([], { x: -900, z: 3300, home: 'house' + i, means })), // prettier-ignore
     [poor, rich] = [of(0.1), of(0.9)],
     many = l => l.filter(v => v.length).length;
-  assert.ok(many(poor) > 30 && many(poor) < 120, String(many(poor)));
+  assert.ok(many(poor) > 1 && many(poor) < 20, String(many(poor)));
   assert.ok(many(rich) > 200, String(many(rich)));
   assert.ok(Math.max(...rich.map(l => l.length)) > 1);
   assert.ok(new Set(rich.flat().map(e => e.o.view)).size > 12);
@@ -64,7 +64,7 @@ test('the same view by two people is not the same drawing', async () => {
 });
 test('a carter has a map of the land round about on the wall, now and then', async () => {
   const g = await world(),
-    l = Array.from({ length: 60 }, (_, i) => g.artists.bought([], { x: -900, z: 3300, home: 'inn' + i, means: 0.6, trade: 'innkeeper' })).flat(), // prettier-ignore
+    l = Array.from({ length: 300 }, (_, i) => g.artists.bought([], { x: -900, z: 3300, home: 'inn' + i, means: 0.6, trade: 'innkeeper' })).flat(), // prettier-ignore
     maps = l.filter(e => e.o.m);
   assert.ok(maps.length > 10, String(maps.length));
   assert.ok(maps[0].o.m.R > 2000);

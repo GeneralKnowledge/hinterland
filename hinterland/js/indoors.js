@@ -15,7 +15,7 @@ import { LEAKS } from 'base/ruin.js';
 import { LIFT, UPSTAIRS } from './fabric.js';
 import { roomOf, aloft, storey } from './raise.js';
 import { palace } from './palace.js';
-import { near } from './artists.js';
+import { near } from './ancestors.js';
 
 const { hypot, floor, max, min, abs, round } = Math,
   THICK = 0.3,

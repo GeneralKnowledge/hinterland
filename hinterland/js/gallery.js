@@ -32,6 +32,8 @@ const { floor, max, min } = Math,
   WIDE = 512, // points across, on a wall
   GREAT = 820, // of a painting as tall as whoever is on it
   HUNG = 26, // of those
+  // what a dot is without the colour of the paper: of red, green and blue
+  LIGHT = [1.1, 1.17, 1.36].map(k => Uint8ClampedArray.from({ length: 256 }, (_, v) => 255 - min(255, 1.3 * max(0, 255 - v * k)))), // prettier-ignore
   num = key => [...String(key)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 999983, 7),
   // what they are at, as base/uses.js has it
   WORK = { knit: 'knit', sew: 'sew', carve: 'whittle', mend: 'mend', spin: 'spin', doze: 'sitting-idle', sup: 'sup', drink: 'drink' }; // prettier-ignore
@@ -55,6 +57,7 @@ export class Gallery {
     this.small = new Map(); // what hangs somewhere near by, as canvases
     this.up = null; // what hangs in the house whose door is open: { now, l: [meshes] }
     this.sheets = new Map();
+    this.taken = new Map(); // which drawing that lies ready hangs where: in one place only, so that no two houses have the same
     this.todo = [];
     this.views = null; // drawings/index.js: { name: { at, d } }, once it has come
   }
@@ -77,7 +80,7 @@ export class Gallery {
     }
     return l;
   }
-  #id = (o, key) => `${key}/${o.view ?? o.kind}/${o.k}`;
+  #id = (o, key) => `${key}/${o.file ?? o.view ?? o.kind}/${o.k}`;
   get #tools() {
     const { g } = this;
     if (!this.pen) {
@@ -101,12 +104,22 @@ export class Gallery {
   }
   // Whoever has themselves painted, in state; or what the weavers made. wide: how many points across, about.
   #great(o, key, wide) {
+    if (o.file) return this.#hung(o.file);
     if (o.kind === 'woven') return this.#woven(o, wide);
     if (!this.g.stage?.renderer || this.g.stage.deep) return null;
     const p = this.#tools.studio.take({ kind: 'state', k: o.k, who: o.bs, room: o.room, wide });
     this.pen.close();
     const age = o.day ? min(1, (this.g.date() - o.day) / 3000) : 0.7;
     return p && this.pen.paint(p, { wide, k: 1 + (num(key) % 89), old: 0.2 + 0.6 * age });
+  }
+  // Painted long ago (ancestors.js): it only has to be fetched.
+  async #hung(file) {
+    const im = new Image();
+    im.src = new URL('../drawings/', import.meta.url) + file + '.webp';
+    await im.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height });
+    c.getContext('2d').drawImage(im, 0, 0);
+    return c;
   }
   async #woven(o, wide) {
     const l = await Promise.all((o.beasts ?? []).map((b, i) => this.#beast(b, o.k + i, 640, true)));
@@ -116,7 +129,7 @@ export class Gallery {
     const id = this.#id(o, key),
       had = this.sheets.get(id);
     if (had) return had;
-    if (o.bs || o.beasts) {
+    if (o.file || o.bs || o.beasts) {
       const c = this.#great(o, key, 1100);
       return c && this.#keep(this.sheets, id, c, KEPT);
     }
@@ -204,11 +217,30 @@ export class Gallery {
     }
     this.todo.splice(HUNG / 2);
   }
-  // One at a time, and not in every picture.
+  // Whether whoever plays has stood still and looked one way for a moment.
+  #still() {
+    const { x, z, yaw, pitch } = this.g.st ?? {},
+      was = this.stood;
+    this.stood = [x, z, yaw, pitch];
+    this.calm = was?.some((v, i) => Math.abs(v - this.stood[i]) > 0.003) ? 0 : (this.calm ?? 0) + 1;
+    return this.calm > 12;
+  }
+  // Of every view and beast one sheet lies ready (tools/ancestors.mjs). The first who has it gets that; for anybody else somebody has to sit down and draw it again.
+  #ready({ o, key, mine }) {
+    if (mine || !o.view || !(BEASTS[o.view] || this.views?.[o.view])) return false;
+    const id = this.#id(o, key);
+    if (!this.taken.has(o.view)) this.taken.set(o.view, id);
+    return this.taken.get(o.view) === id;
+  }
+  // One at a time, and not in every picture. To paint somebody takes a tenth of a second or more, so that is done while whoever plays stands still. What only has to
+  // be fetched, or is a few lines, comes at once.
   update() {
     this.#hangs();
+    const still = this.#still();
     if (!this.todo.length || this.g.stage.deep || (this.rest = (this.rest ?? 0) + 1) % 8) return;
-    const { id, e } = this.todo.shift(),
+    const next = still ? 0 : this.todo.findIndex(({ e }) => e.mine || e.o.file || e.o.m || e.o.kind === 'child' || this.#ready(e)); // prettier-ignore
+    if (next < 0) return;
+    const { id, e } = this.todo.splice(next, 1)[0],
       c = this.#small(e);
     if (!c) return;
     this.#keep(this.small, id, c.then ? null : c, HUNG);
@@ -225,8 +257,9 @@ export class Gallery {
       const pic = this.g.journal.picture(mine);
       return pic?.then ? pic.then(q => (q ? this.#white(q) : plain(mine.d))) : pic ? this.#white(pic) : plain(this.g.journal.sheet(mine)); // prettier-ignore
     }
-    if (o.bs || o.beasts) return this.#great(o, key, GREAT) ?? null;
+    if (o.file || o.bs || o.beasts) return this.#great(o, key, GREAT) ?? null;
     if (o.m) return this.#white(paper(this.g.papermaps.drawn(o.m), 900, undefined, o.k));
+    if (this.#ready({ o, key })) return this.#hung(`drawn-${o.view}`).then(c => this.#white(c));
     if (o.view) return this.#fetched(o, key, wide).then(c => this.#white(c));
     const p = this.#plate(o, gifted(key) ? GREAT : 620, key);
     if (p) return this.#white(this.pen.sheet(p, wide));
@@ -248,9 +281,7 @@ export class Gallery {
     q.drawImage(from, 0, 0, c.width, c.height);
     const im = q.getImageData(0, 0, c.width, c.height),
       { data } = im;
-    for (let i = 0; i < data.length; i += 4)
-      for (let n = 0; n < 3; n++)
-        data[i + n] = 255 - min(255, 1.3 * max(0, 255 - data[i + n] * [1.1, 1.17, 1.36][n]));
+    for (let i = 0; i < data.length; i++) if (i % 4 < 3) data[i] = LIGHT[i % 4][data[i]];
     q.putImageData(im, 0, 0);
     return c;
   }

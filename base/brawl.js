@@ -279,7 +279,7 @@ export class Brawl {
       if (f.flat <= 0) f.once = null;
     } else if (f.battle) [vx, vz] = this.#ranks(o, f, foe, at, { D, A }, dt, st);
     else if (f.mode === 'fight') {
-      if (!foe || D > 45 || f.t > f.end || (f.foe === 'you' && st.out)) {
+      if (!foe || D > (f.foe === 'you' ? 45 : 90) || f.t > f.end || (f.foe === 'you' && st.out)) {
         if (!f.pick) f.mode = 'back';
       } else {
         if (f.foe === 'you') people.hunted++;
@@ -352,7 +352,10 @@ export class Brawl {
     }
     if (f.mode === 'back') {
       const d = Math.hypot(tx - f.x, tz - f.z);
-      if (d < 0.6 || f.t > f.end + 25) return void fray.delete(id);
+      if (d < 0.6 || f.t > f.end + 25) {
+        Object.assign(o, { x: f.x, z: f.z, y: land.up(f.x, f.z), yaw: f.yaw }); // from here they walk on
+        return void fray.delete(id);
+      }
       vx = ((tx - f.x) / d) * 1.5;
       vz = ((tz - f.z) / d) * 1.5;
     }
@@ -392,6 +395,7 @@ export class Brawl {
       f.x = st.x + (a / e) * 0.75;
       f.z = st.z + (b / e) * 0.75;
     }
+    if (f.mode !== 'down') people.aside?.off(f); // trunks and rocks
     f.keep?.(f); // walls, where there are any
     const w = f.mode === 'fight' && !(f.flat > 0);
     Object.assign(o, {

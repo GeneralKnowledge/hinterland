@@ -128,6 +128,7 @@ export class Stage extends Frame {
     this.frame = 0;
     this.dark = 0;
     this.exposure = 1;
+    this.eyes = 1.6; // how fast they get used to more or less light; more where days rush by
     this.overcast = 0;
     this.eclipse = 0;
     this.wide = [58, 72];
@@ -588,7 +589,7 @@ export class Stage extends Frame {
       (1 - 0.45 * e);
     want *= (1 + 2 * inside * (1 - 0.6 * sky.night)) * (1 - 0.35 * storm);
     this.meteors.update(dt, sky.night * (1 - o) * (1 - storm));
-    this.exposure = first ? want : this.exposure + (want - this.exposure) * (1 - Math.exp(-dt * 1.6));
+    this.exposure = first ? want : this.exposure + (want - this.exposure) * (1 - Math.exp(-dt * this.eyes));
     U.uExp.value = this.exposure;
   }
   #shadeDunes(l) {

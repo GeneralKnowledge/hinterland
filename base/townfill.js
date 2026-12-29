@@ -3,23 +3,27 @@
 import { hash } from 'base/random.js';
 import { along, beside } from './townplan.js';
 
-const { min, cos, sin, hypot, floor, atan2 } = Math,
+const { min, max, cos, sin, hypot, floor, atan2 } = Math,
   FINE = 0.5, // metres to a square
-  SIDE = 1200,
+  SIDE = 1440, // squares each way: as far as a town can grow (district.js)
   WAY = 1,
   WATER = 2,
+  WALL = 3, // the old edge, once the town has grown past it
   PLACE = 10, // from here on the great buildings, from HOUSE on the houses, from GAP on what fills the gaps
   HOUSE = 100,
   GAP = 30000,
   SNUG = 59000,
   STAIR = 60000;
+export const squareOf = (x, z) => at(x, z); // where TownFill.what has that place
 export const HALF = { road: 3, street: 2, lane: 1.3, alley: 0.75 };
 const at = (x, z) => (floor(z / FINE) + SIDE / 2) * SIDE + floor(x / FINE) + SIDE / 2;
 
 export class TownFill {
   // gaps: whether what lies between the houses is wanted too.
-  constructor(plan, { gaps = true } = {}) {
+  // from: how the same town was filled before it took in a district (district.js): all of that stays as it is, and only the new ground is filled.
+  constructor(plan, { gaps = true, from = null } = {}) {
     this.plan = plan;
+    if (from) return void this.#more(from, plan.districts.at(-1));
     this.what = new Uint16Array(SIDE * SIDE); // what stands on every square
     this.alleys = [];
     this.houses = []; // { x, z, yaw, wide, deep, way, back }
@@ -44,6 +48,61 @@ export class TownFill {
       for (const w of [...l, ...this.alleys]) this.#gaps(w);
     }
     if (gaps) this.#behind();
+  }
+  // Whoever had a hut builds a house on the same spot, as large as the neighbours leave room for. Between those and along the trodden ways others
+  // follow, closer than anywhere else in town, since there was never anybody to say how wide a street is.
+  #more(from, D) {
+    const { plan } = this,
+      n = plan.districts.length;
+    for (const k of ['alleys', 'houses', 'tops', 'snugs', 'gaps']) this[k] = [...from[k]];
+    this.what = from.what.slice();
+    let c = 0;
+    this.r = () => hash(plan.key + 7717 * n, ++c, 2202);
+    const { r } = this,
+      first = this.houses.length;
+    for (const w of D.ways) this.#line(w.pts, HALF[w.kind], WAY);
+    const edge = plan.before.line;
+    this.#line([...edge, edge[0]], 3.2, WALL);
+    for (const o of D.open) this.#stand(o.x, o.z, o.yaw, o.wide, o.deep, WAY); // where the wagons stood there is a square now
+    for (const h of D.huts) {
+      const yaw = h.yaw + Math.PI, // a hut's front is -z, a house's +z
+        q = 1.35 + 0.85 * r(),
+        stone = r();
+      for (let k = q; k > 0.8; k -= 0.12) {
+        const wide = max(2.6, h.wide * k),
+          deep = max(3, h.deep * k * 1.1),
+          x = h.x - (sin(yaw) * (deep - h.deep)) / 2, // it grows away from its door
+          z = h.z - (cos(yaw) * (deep - h.deep)) / 2;
+        if (!plan.inside(x, z, 4) || plan.steep(x, z) > 0.65 || !this.#box(x, z, yaw, wide, deep)) continue;
+        this.#box(x, z, yaw, wide, deep, HOUSE + this.houses.length);
+        this.houses.push({ x, z, yaw, wide, deep, way: 'lane', back: false, mat: stone < 0.12 ? 'stone' : 'wood', was: 'hut', district: n }); // prettier-ignore
+        break;
+      }
+    }
+    // the road from the old gate to the new one is a street like any other now
+    const roads = plan.ways.filter(w => w.kind === 'road'),
+      l = [...roads, ...D.ways];
+    this.new = (x, z) => !plan.before.inside(x, z);
+    for (const w of l) this.#row(w, 4.5, 8);
+    // and from every alley there goes another, until the ground is used up
+    let alleys = [];
+    for (let ways = l, i = 0; i < 4 && ways.length; i++) {
+      const had = this.alleys.length;
+      this.#alleys(ways, 0.42);
+      ways = this.alleys.slice(had);
+      for (const w of ways) this.#row(w, 3.8, 7);
+      alleys = [...alleys, ...ways];
+    }
+    for (const w of [...alleys, ...l]) this.#row(w, 3, 5);
+    for (const h of this.houses.slice(first)) h.district = n;
+    this.#tops(first);
+    for (const w of [...l, ...alleys]) this.#gaps(w);
+    this.#behind();
+    this.new = null;
+  }
+  // Whether that is ground to be filled now.
+  #ours(x, z, by = 0) {
+    return this.plan.inside(x, z, by) && (!this.new || this.new(x, z));
   }
   #line(pts, half, v) {
     const L = pts.reduce((s, p, i) => (i ? s + hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
@@ -103,14 +162,15 @@ export class TownFill {
     return true;
   }
   // Narrow ways in between the houses: in, round a corner, and to a small court, or out on the other side.
-  #alleys() {
+  // near: how close one comes after another, 1 being usual.
+  #alleys(ways = this.plan.ways, near = 1) {
     const { plan, r } = this;
-    for (const w of plan.ways)
+    for (const w of ways)
       for (const k of [-1, 1])
-        for (let s = 9 + 14 * r(); s < w.long - 6; s += 19 + 22 * r()) {
+        for (let s = (9 + 14 * r()) * near; s < w.long - 6 * near; s += (19 + 22 * r()) * near) {
           let [x, z, dx, dz] = along(w.pts, s),
             a = atan2(dx * k, -dz * k) + 0.7 * (r() - 0.5);
-          if (plan.want(x, z) < 0.25) continue;
+          if (plan.want(x, z) < 0.25 || (this.new && !this.new(x, z))) continue;
           const h = HALF[w.kind],
             pts = [[x + cos(a) * h, z + sin(a) * h]],
             legs = 2 + floor(2.4 * r());
@@ -124,7 +184,7 @@ export class TownFill {
               const X = x + cos(a) * (l + 0.8),
                 Z = z + sin(a) * (l + 0.8),
                 v = this.what[at(X, Z)];
-              if (v || !plan.inside(X, Z, 6)) {
+              if (v || !this.#ours(X, Z, 6)) {
                 out = true;
                 if (v === WAY) l += 0.8;
                 break;
@@ -207,7 +267,7 @@ export class TownFill {
         const [x, z, dx, dz] = along(w.pts, s),
           want = plan.want(x, z),
           wide = (4 + 4.4 * r()) * (most < 7 ? 0.7 : 1);
-        if (!plan.inside(x, z, 4) || r() > 0.72 + want) {
+        if (!this.#ours(x, z, 4) || r() > 0.72 + want) {
           s += wide;
           continue;
         }
@@ -219,7 +279,7 @@ export class TownFill {
             X = x - dz * k * e,
             Z = z + dx * k * e,
             yaw = atan2(dz * k, -dx * k) + lean;
-          if (!plan.inside(X, Z, 4) || plan.steep(X, Z) > 0.65 || !this.#box(X, Z, yaw, wide, deep)) continue;
+          if (!this.#ours(X, Z, 4) || plan.steep(X, Z) > 0.65 || !this.#box(X, Z, yaw, wide, deep)) continue;
           this.#box(X, Z, yaw, wide, deep, HOUSE + this.houses.length);
           // stone where there was money or where it is old, wood for the rest
           const mat =
@@ -282,10 +342,11 @@ export class TownFill {
   }
   // A wooden house on an older one of stone. Whoever builds up there has to get up: by a stair outside, if a wall of the house has room for one
   // that leaves people a way past; over the landing of a neighbour who has a stair already; or through a hole in the roof below, by a ladder.
-  #tops() {
+  #tops(first = 0) {
     const { plan, r } = this,
       late = [];
     this.houses.forEach((h, i) => {
+      if (i < first) return;
       const u = r(),
         hole = r();
       if (h.mat !== 'stone' || h.wide * h.deep < 26 || u > 0.15 + 0.5 * plan.want(h.x, h.z)) return;
@@ -369,7 +430,7 @@ export class TownFill {
       for (let s = 0; s <= w.long + 0.5; s += 0.5) {
         const [x, z, dx, dz] = along(w.pts, min(s, w.long)),
           e = HALF[w.kind] + 0.9,
-          free = s < w.long && !this.what[at(x - dz * k * e, z + dx * k * e)] && plan.inside(x, z, 5);
+          free = s < w.long && !this.what[at(x - dz * k * e, z + dx * k * e)] && this.#ours(x, z, 5);
         if (free && from === null) from = s;
         // a long hole is several
         if (from === null || (free && s - from < 6.5)) continue;
@@ -408,7 +469,7 @@ export class TownFill {
   #behind() {
     const { plan, r } = this,
       far = plan.loose ? 19 * 19 : 900,
-      L = plan.room + 12;
+      L = plan.districts ? max(...plan.line.flat().map(Math.abs)) : plan.room + 12;
     // which houses stand near, by squares of 30 m
     const near = new Map(),
       cell = (x, z) => floor(x / 30) * 1000 + floor(z / 30);
@@ -429,7 +490,7 @@ export class TownFill {
         for (let Z = -L; Z < L; Z += step) {
           const x = X + step * (r() - 0.5),
             z = Z + step * (r() - 0.5);
-          if (this.what[at(x, z)] || !plan.inside(x, z, 5) || plan.steep(x, z) > 0.6) continue;
+          if (this.what[at(x, z)] || !this.#ours(x, z, 5) || plan.steep(x, z) > 0.6) continue;
           let yaw = 0,
             d = 1e9;
           for (const h of near.get(cell(x, z)) ?? []) {

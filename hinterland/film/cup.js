@@ -14,7 +14,7 @@ import { sample } from '../js/map.js';
 import { pace } from './duel.js';
 import { fight, DRESS, T, WELL } from './cup_fight.js';
 
-const PLACE = { x: 495, z: 2170, yaw: 0 };
+export const PLACE = { x: 495, z: 2170, yaw: 0 };
 const c = (x, up, f) => [x, up, -f];
 const W = fight();
 let yard, crowd, blood, on;

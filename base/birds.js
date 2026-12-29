@@ -15,6 +15,9 @@ export const LOOKS = {
   duck: 7,
   sand: 8,
   starling: 9,
+  crane: 10,
+  goose: 11,
+  swallow: 12,
 }; // pied: a magpie, with its long tail; heron: legs trailing behind; sand: a sandgrouse
 function body() {
   // a bird a metre across the wings, flying towards -z
@@ -88,6 +91,7 @@ export const WAYS = {
   pied: { restless: 3, hops: 1, bound: 0.15 },
   bright: { restless: 4, bound: 0.75, hops: 1, wild: 1.4 }, // finches
   starling: { cling: 0.24, even: 2, wild: 2.6, ripple: 60, restless: 5 },
+  swallow: { cling: 0.02, even: 0.06, wild: 3.2, own: 7 }, // each hunts for itself
 };
 export class Birds {
   // ground(x, z): height; perches(x, z, r, n): places to sit; call(kind, x, y, z, loud): a sound
@@ -100,6 +104,7 @@ export class Birds {
       call,
       flocks: [],
       streams: [],
+      lines: [], // of large birds on a journey: skeins.js
       from: { value: new THREE.Vector3() },
       amount: 1,
     });
@@ -574,8 +579,9 @@ export class Birds {
                 tz += (b.away[1] / l) * 8;
               }
             }
-            tx += Math.sin(f.turn * 5 + b.seed * 40) * 1.4;
-            tz += Math.cos(f.turn * 4.3 + b.seed * 50) * 1.4;
+            const own = ways.own ?? 1.4;
+            tx += Math.sin(f.turn * 5 + b.seed * 40) * own;
+            tz += Math.cos(f.turn * 4.3 + b.seed * 50) * own;
           }
           if (!b.down) {
             const e = 1 - Math.exp(-dt * pull),
@@ -645,7 +651,7 @@ export class Birds {
           b.pitch *= 0.2;
           if (h.t >= 1 || !b.down) b.hop = null;
         }
-        if (k >= most || (b.down && f.afoot)) continue;
+        if (k >= most || (b.down && f.afoot) || i >= (f.show ?? B.length)) continue;
         v.center.set(b.x + from.x, b.y + from.y, b.z + from.z);
         v.radius = 2;
         if (!this.stage.frustum.intersectsSphere(v)) continue;
@@ -674,6 +680,16 @@ export class Birds {
       }
     }
     if (this.streams.length) k = this.#pour(dt, k, most);
+    for (const s of this.lines)
+      for (const b of s.birds) {
+        v.center.set(b.x + from.x, b.y + from.y, b.z + from.z);
+        v.radius = s.size;
+        if (k >= most || !this.stage.frustum.intersectsSphere(v)) continue;
+        A.set([b.x, b.y, b.z, s.size * (0.94 + 0.12 * b.seed)], k * 4);
+        H.set([b.yaw, b.pitch, b.roll, b.beat], k * 4);
+        F.set([0, LOOKS[s.look]], k * 2);
+        k++;
+      }
     this.g.instanceCount = k;
     this.mesh.visible = k > 0;
     this.at.needsUpdate = this.how.needsUpdate = this.fold.needsUpdate = true;

@@ -183,6 +183,8 @@ const CALLS = {
   // owlets that want to be fed, a hoarse drawn-out wheeze, and the hen
   owlet: { n: [1, 2], gap: 0.55, len: 0.3, f: 2500, bend: [0.8, 1.25, 1.3], form: [[2700, 3, 1], [4300, 3, 0.5]], air: 0.7, v: 0.14 }, // prettier-ignore
   kewick: { n: [2, 4], gap: 0.42, len: 0.2, f: 1050, bend: [0.75, 1.5, 0.9], form: [[1500, 3, 1], [2700, 3, 0.5]], air: 0.18, v: 0.4 }, // prettier-ignore
+  // cranes on a journey trumpet, rolling and far to be heard
+  crane: { n: [2, 3], gap: 0.34, len: 0.34, f: 720, bend: [0.86, 1.12, 0.94], form: [[1150, 4, 1], [2300, 4, 0.7]], air: 0.1, v: 0.55 }, // prettier-ignore
   chuck: { n: [4, 9], gap: 0.13, len: 0.05, f: 900, bend: [1.2, 1, 0.6], form: [[1700, 3, 1], [3600, 3, 0.8]], air: 0.5, v: 0.4 }, // prettier-ignore
   squeak: {
     n: [2, 5],

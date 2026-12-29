@@ -3,6 +3,7 @@ import { sandV, FRAG } from 'base/glsl.js';
 import { turfF } from 'base/glsl-green.js';
 import { littered } from 'base/plants.js';
 import { trodden } from 'base/ways.js';
+import { SHORED } from 'base/ocean.js';
 import { SIDE } from './paving.js';
 const change = (s, ...p) => {
   for (const [a, b] of p) {
@@ -38,15 +39,17 @@ float pave(vec2 rel,float d,inout vec3 alb,inout vec2 bump,inout float cover){
 }`,
   LEANS = '  n=normalize(mix(normalize(n+vec3(bump.x,0.,bump.y)),nr,',
   LIT = '  vec3 L=uLight;float nl=dot(n,L)',
-  paved = [
-    [LEANS, `  float laid=pave(rel,d,alb,bump,cover);\n${LEANS}`],
+  LAST = '  gl_FragColor=vec4(film(air(c,vP)),1.);\n}',
+  paved = sandy => [
+    [LEANS, `  float laid=pave(rel,d,alb,bump,cover),wetted=shored(rel,vP.y+uCam.y,d,n,${sandy}.,alb,bump,cover);\n${LEANS}`], // prettier-ignore
     [LIT, `  cover=max(cover,laid);\n${LIT}`],
+    [LAST, `  c=gleam(c,wetted,sh,n,V);\n${LAST}`],
   ];
 const sand = change(
     trodden().f,
-    ['void main(){', `${PAVED}\nvoid sandy(){`],
+    ['void main(){', `${PAVED}${SHORED}\nvoid sandy(){`],
     ['hue=a.w', 'hue=sat(-a.w-1.)'],
-    ...paved,
+    ...paved(1),
   ),
   turf = change(
     turfF,
@@ -54,11 +57,11 @@ const sand = change(
     ['varying vec3 vP;', ''],
     ['void main(){', 'void grassy(){'],
     ['wood=a.w', 'wood=sat(a.w)'],
-    ...paved,
+    ...paved(0),
     // on the streets it lies in the joints and in heaps, since people walk there
     [
-      'pave(rel,d,alb,bump,cover);',
-      'pave(rel,d,alb,bump,cover);alb=mix(alb,WHITE,laid*snow*smoothstep(.42,.62,n2.x*.6+n3.y*.4)*.85);',
+      ',alb,bump,cover);\n',
+      ',alb,bump,cover);\n  alb=mix(alb,WHITE,laid*snow*smoothstep(.42,.62,n2.x*.6+n3.y*.4)*.85);',
     ],
   );
 export const ground = {

@@ -112,6 +112,7 @@ export function frame(g) {
     });
     g.snow.update(dt, { inside: inside(), rate });
     g.ice.update(dt);
+    g.sea.update(dt, { rate });
     if (g.flight.on) {
       const h = g.flight.lift,
         k = smooth(20, 900, h);

@@ -10,6 +10,7 @@ import { sites, river, FALLS, SIDE, END } from 'valley/js/land.js';
 import { setting, homes as villages } from 'valley/js/folk.js';
 import { CITIES, LAKE, RING, shares, most, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
 import { sample, out, water, home, across } from './map.js';
+import { EDGE, HAVEN, LAST, reaches } from './coast.js';
 
 const mix = (a, b, k) => a + (b - a) * k,
   put = (c, r, g, b, k) => {
@@ -37,7 +38,7 @@ export function paint(x, z, m, c) {
     if (rock > 0.15) put(c, 150, 118, 92, sand * smooth(0.15, 0.7, rock) * 0.8);
   }
   c.flat = false;
-  if (rock < -0.1 || m < 14) {
+  if (rock < -0.1 || m < 14 || (x < LAST && reaches(x, z))) {
     const w = water(x, z);
     if (w > h) {
       put(c, 62, 112, 138, 0.94);
@@ -220,6 +221,16 @@ const vale = (() => {
         note: 'Where the roads part',
         m: 40,
         dot: 90,
+      },
+      {
+        x: EDGE - 700,
+        z: HAVEN.z + 700,
+        name: 'The sea',
+        mark: 'wonder',
+        bare: true,
+        note: 'Nobody here has seen the other side',
+        m: 60,
+        dot: 110,
       },
       {
         x: RING.x,

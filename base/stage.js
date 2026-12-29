@@ -756,7 +756,9 @@ export class Stage extends Frame {
     }
     const { low, top } = clip,
       n = top - low;
-    if (full || low < (this.shaded ?? low)) for (let l = low; l < top; l++) this.#shadeDunes(l);
+    const cut = Math.hypot(e.x - (this.shadedAt?.x ?? e.x), e.z - (this.shadedAt?.z ?? e.z)) > 4; // the eye has been put somewhere else: what was worked out round the old place ends in a straight line here
+    this.shadedAt = { x: e.x, z: e.z };
+    if (full || cut || low < (this.shaded ?? low)) for (let l = low; l < top; l++) this.#shadeDunes(l);
     else {
       this.#shadeDunes(low + (this.frame % n));
       if (fast) this.#shadeDunes(low + ((this.frame * 3 + 1) % n));

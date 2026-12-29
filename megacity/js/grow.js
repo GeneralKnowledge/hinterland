@@ -436,17 +436,22 @@ export class Growth {
         for (const p of this.lots.at(x, z, 1)) if (inside(p.out, x, z, -0.1) && !p.of && this.live.get(p.id)?.h?.state === 'stands') return { p }; // prettier-ignore
         return null;
       };
-    for (let n = (g.in.length / 40) * smooth(-4, 25, age) + 4; n > 0; n--) {
-      const [x, z] = spot(g.in[floor(r() * g.in.length)]).map(v => v + CELL * (r() - 0.5));
+    const tries = floor((g.in.length / 40) * smooth(-4, 25, age) + 4),
+      turn = age > 14 ? this.year % 8 : -1;
+    let ways = 6;
+    for (let n = 0; n < tries + (turn < 0 ? 0 : g.in.length / 8); n++) {
+      // chance leaves some of it out, so once in eight years somebody looks at every place where a whole house would go
+      const all = n >= tries,
+        [x, z] = spot(g.in[all ? (((n - tries) * 8 + turn) * 7919) % g.in.length : floor(r() * g.in.length)]).map(v => v + CELL * (r() - 0.5)); // prettier-ignore
       if (g.town === 2 && hypot(x - t.first[0], z - t.first[1]) > hypot(x - o[0], z - o[1])) continue;
       if (this.land.wet(x, z) < 4 || this.steep(x, z) > 0.5) continue;
       const by = this.nearest(x, z, 40),
         yaw = by ? atan2(by.dx, by.dz) : 6.28 * r();
-      let l = odd([x, z], yaw, near, { wide: 7 + 7 * r(), thin: 1.3 });
-      if (!l) continue;
+      let l = odd([x, z], yaw, near, { wide: all ? 9 + 3 * r() : 7 + 7 * r(), thin: all ? 4 : 1.3 });
+      if (!l || (all && (area(l) < 24 || narrow(l) < 4))) continue;
       const on = bounds(l, what),
         door = on.filter(s => s.on?.way && s.long > 2).sort((a, b) => b.long - a.long)[0];
-      if (door && narrow(l) > 1.9 && (r() < 0.6 || !on.some(s => s.on?.p && s.long > 3))) {
+      if (door && narrow(l) > 1.9 && (all || r() < 0.6 || !on.some(s => s.on?.p && s.long > 3))) {
         const c = door.x * door.nx + door.z * door.nz,
           deep = 6 + 4 * r();
         l = clip(l, -door.nx, -door.nz, deep - c);
@@ -456,6 +461,15 @@ export class Growth {
         p.hut = false;
         if (this.#build(p, 'gap')) this.#own(p);
         continue;
+      }
+      // room for a house, and no way to it: somebody walks there first
+      if (all && !door && ways > 0) {
+        const got = this.#way([x, z], k => this.on[k] > 0, { old: 0, limit: 160 });
+        if (got && got.length > 1 && got.length < 14) {
+          this.#lay(got, 'alley');
+          ways--;
+          continue;
+        }
       }
       const at = on.filter(s => s.on?.p && s.long > 1.6).sort((a, b) => b.long - a.long)[0];
       if (!at) continue;
@@ -947,8 +961,11 @@ export class Growth {
   }
   // ------------------------------------------------------------------ walls
   // Whether whoever rules has a wall built, and where it goes.
-  #wall(t) {
-    const one = this.union !== null,
+  // half: both towns have one ruler, but there is still too much open ground between them for one wall, so each side gets its own.
+  #wall(t, half = false) {
+    const one = this.union !== null && !half,
+      purse = half ? this.towns[this.ruler] : t,
+      each = () => this.towns.forEach(t => this.#wall(t, true)),
       old = this.rings.filter(g => g.left === null && (one || g.town === t.i));
     if (old.some(g => g.done > this.year - 42)) return;
     const mine = one ? this.towns.flatMap(t => t.list) : t.list,
@@ -956,11 +973,14 @@ export class Growth {
     if (
       !old.length
         ? mine.length < 85
-        : out.length < (!one ? 0.62 : old.length > 1 ? 0.1 : 0.4) * (mine.length - out.length) ||
+        : out.length <
+            (!one ? (half ? 0.4 : 0.62) : old.length > 1 ? 0.1 : 0.4) * (mine.length - out.length) ||
           out.length < 130
     )
       return;
-    const want = t.fear + 0.35 * smooth(0.6, 1.6, out.length / max(60, mine.length - out.length));
+    const want =
+      (one ? max(...this.towns.map(t => t.fear)) : t.fear) +
+      0.35 * smooth(0.6, 1.6, out.length / max(60, mine.length - out.length));
     if (want < 0.42) return;
     // which squares. One city with a wall round each half of it is a reason by itself
     const m = new Uint8Array(W * H);
@@ -992,19 +1012,19 @@ export class Growth {
         if (hypot(x - o.first[0], z - o.first[1]) < hypot(x - t.first[0], z - t.first[1]) + 40 || theirs.some(g => g.L.off(x, z) < 26)) b[k] = false; // prettier-ignore
       }
     }
-    if (one && !this.towns.every(t => b[at(...t.first)])) return; // not yet one place
+    if (one && !this.towns.every(t => b[at(...t.first)])) return each(); // not yet one place
     const loop = trace(GRID, b);
     if (loop.length < 60) return;
+    if (one && !this.towns.every(t => within(loop, ...t.first))) return each();
     const { line, fresh } = join(loop, old.map(g => g.line)); // prettier-ignore
     if (fresh < 90) return;
     const cost = fresh * 0.13 + 15;
-    if (t.coin < cost) return void (t.saving = cost);
-    t.coin -= cost;
-    this.#raise(t, line, fresh, old, out.length);
+    if (purse.coin < cost) return;
+    purse.coin -= cost;
+    this.#raise(t, line, fresh, old, out.length, one);
   }
-  #raise(t, line, fresh, old, many) {
-    const one = this.union !== null,
-      plan = this.#plan(line),
+  #raise(t, line, fresh, old, many, one) {
+    const plan = this.#plan(line),
       gates = [];
     for (const w of this.ways.filter(w => w.kind === 'road' && w.died === null))
       for (let i = 1; i < w.pts.length; i++) {

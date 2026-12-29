@@ -29,7 +29,7 @@ test('two towns meet, and later have one ruler and one wall', () => {
   assert.ok(past.rings.filter(r => r.left !== null).length >= 3, 'older walls stand inside');
   assert.ok(past.rings.some(r => r.town === 2));
   const [a, b] = past.count.at(-1);
-  assert.ok(a + b > 3000 && a + b < 9000);
+  assert.ok(a + b > 3000 && a + b < 10000);
 });
 test('no two houses stand in each other', () => {
   for (const year of [120, 300, 440]) {

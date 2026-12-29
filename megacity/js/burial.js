@@ -222,7 +222,7 @@ export class Burial {
       tall: burns ? 6.5 : 3,
       in: side.deep / 2,
     };
-    this.b = Object.assign(new Backlash({ id: year, way, up: this.up, who, guard, at: this.at, level: burns ? 2 : 1, held: false, tall: this.at.tall }), { from, line: new Line(way) }); // prettier-ignore
+    this.b = Object.assign(new Backlash({ id: year, way, up: this.up, who, guard, at: this.at, level: burns ? 2 : 1, held: false, tall: this.at.tall, free: (x, z) => c.sq.open(x, z) }), { from, line: new Line(way) }); // prettier-ignore
   }
 
   // ---------------------------------------------------------------- the camera

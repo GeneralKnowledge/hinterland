@@ -905,6 +905,7 @@ export class People {
     }
     if (!who) return null;
     const hit = how && this.#strikes(who, st, yaw, best, how);
+    if (hit && (hit.part === 'shield' || hit.part === 'blade')) this.brawls?.seizes(who);
     if (hit)
       return this.landed(who, hit, hurt, {
         weight:

@@ -7,12 +7,13 @@ import { smooth } from './random.js';
 import { Flame } from './flame.js';
 import { shake } from './pad.js';
 import { Burst } from './burst.js';
-import { ARMS, AXE, SPEAR, SHIELD, STRINGS, shape, shield, pack, Cord } from './arms.js';
+import { ARMS, AXE, SPEAR, MACE, SHIELD, STRINGS, shape, shield, pack, Cord } from './arms.js';
 import { Arrows } from './arrows.js';
 import { Solid, sweep, aimed, raised, BEFORE } from './solid.js';
 import { LANDS } from './moves.js';
 import { ways, placed, swing, own } from './swing.js';
 import { through as reaches, rings } from './brawl.js';
+import { GEAR, WEAR } from './crowd.js';
 import { hold, longOf } from './acting.js';
 // the arms of traveller.js, as grips.js wants them
 const REACH = { upper: 0.27, fore: 0.25, palm: 0.072 };
@@ -103,6 +104,30 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     people.onWind = b => this.warding && this.#covers(b.x, b.z) && (this.comes = { ...b, t: b.secs + 0.15 });
     people.solidOf = () => this.solid;
     people.wearOf = () => st.wear;
+    // how they are to somebody who would take hold of what they have, and what comes of that (grapple.js)
+    people.me = () => ({
+      yaw: one.yaw,
+      up: !st.out && !this.rolls && !this.dive && !this.gone,
+      gear: st.sword === 1 ? GEAR.sword : st.sword === SPEAR ? GEAR.spear : st.sword === MACE ? GEAR.mace : GEAR.none, // prettier-ignore
+      wear: (st.wear ?? 0) | (this.shielded ? WEAR.shield : 0),
+    });
+    people.onHeld = h => {
+      if (h && !this.held) {
+        shake(0.5, 120);
+        this.aims = null;
+        this.again = null;
+        if (this.t < this.time) this.t = this.time;
+        this.hint?.(h.tug.some(T => T.owns === 'weapon') ? 'Your weapon is held. Strike to wrench it free.' : 'Somebody pulls at your shield.', 2.5); // prettier-ignore
+      }
+      this.held = h;
+    };
+    people.onSeized = (...a) => {
+      shake(0.8, 200);
+      this.held = null;
+      this.reel = 0.45;
+      one.play('hit-chest', { arms: true });
+      this.onSeized?.(...a);
+    };
     people.guarded = (x, z) => this.warding && this.#covers(x, z);
     if (this.arrows) {
       people.sees = (a, b) => this.arrows.free(a, b);
@@ -204,6 +229,13 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     const { arm } = this;
     if (this.st.out || this.rolls || this.dive) return;
     if (arm.shot && !at) return this.#draw();
+    if (!at && this.#gripped) {
+      // what they would strike with is in somebody else's hand
+      this.held.wrench();
+      shake(0.35, 90);
+      this.sound.swish?.();
+      return;
+    }
     if (this.reel > 0) return void (this.again = { at }); // still finding their feet
     if (!at && this.t >= this.time && this.#tackle()) return;
     if (this.t < this.time) {
@@ -654,6 +686,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
   get warding() {
     return (
       !!this.guards &&
+      !this.held &&
       !this.arm.shot &&
       !this.st.out &&
       this.t >= this.time &&
@@ -668,6 +701,30 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
       Math.abs(wrap(Math.atan2(st.x - x, st.z - z) - (st.first ? st.yaw : one.yaw))) <
       (this.shielded ? 1.25 : 0.9)
     );
+  }
+  // Whether somebody has hold of what is in the right hand.
+  get #gripped() {
+    return this.held?.tug.find(T => T.owns === 'weapon') ?? null;
+  }
+  // They are pulled about by whoever hangs on it.
+  #hauled(dt) {
+    const { held, one, st } = this;
+    if (!held) return;
+    if (st.out) return void (this.held = null);
+    const k = Math.min(1, dt * 7);
+    one.shove = [0, 1].map(i => (one.shove?.[i] ?? 0) + held.v[i] * k);
+    this.yanked = (this.yanked ?? 0) - dt;
+    if (held.heave < 0.6 || this.yanked > 0) return;
+    shake(0.4, 90);
+    this.yanked = 0.4;
+  }
+  // The right hand on a weapon that is held at the other end.
+  #clung(S, put) {
+    const T = this.#gripped;
+    if (!T) return;
+    const body = { ...REACH, right: S.cr, up: [0, 1, 0], ahead: S.cf };
+    this.holds1 = armTo(S.arms[1][0], 1, { at: T.at, way: T.way, r: 0.016, either: true }, body, this.holds1);
+    put(1, this.holds1, 1);
   }
   // How much of a blow from there gets through.
   #ward(o) {
@@ -828,6 +885,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     }
     this.#dives(dt);
     this.#shoving(dt);
+    this.#hauled(dt);
     one.swing = this.t < this.time ? this.t / this.time : 0;
     this.#bow(dt);
     this.#stance(dt);
@@ -1041,7 +1099,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
       { shot } = this.arm,
       seen = !!(st.sword && right && one.mesh.visible),
       form = shape(st.sword);
-    one.grips = this.arm.other ? this.second : null;
+    one.grips = this.#gripped ? (this.clung ??= (S, put) => this.#clung(S, put)) : this.arm.other ? this.second : null; // prettier-ignore
     if (one.grips) one.closed ??= [];
     else if (one.closed) one.closed[0] = undefined;
     mesh.visible = seen;
@@ -1109,6 +1167,8 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
   }
   // Which way a blade or a spear points, into v. J: the body as it stands; fa: which way the right forearm goes.
   #points({ F, R, hand: H }, fa) {
+    const T = this.#gripped;
+    if (T) return this.v.set(...T.way).normalize();
     const { st, one, v } = this,
       k = this.t < this.time ? 1 : 0,
       guard = this.shielded ? 0 : (one.grip?.guard ?? 0);

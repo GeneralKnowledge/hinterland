@@ -7,11 +7,12 @@ import { CLIPS, FRAMES } from './moves-data.js';
 import { hash } from './random.js';
 import { stepping } from './stride.js';
 import { fours, strideOf } from './fours.js';
-import { Player, highstep } from './acting.js';
+import { Player, Knees, highstep } from './acting.js';
 import { ACTS } from './acts.js';
 import { SHED } from './shed.js';
 import { MEDLEYS } from './medleys.js';
-import { strike, parries, TAKES } from './swing.js';
+import { strike, parries, own, TAKES } from './swing.js';
+import { tugs } from './tugs.js';
 import { Own, Spell, spellOf, piece, has } from './takes.js';
 import { Vary, bears, sprawl, turnOver } from './vary.js';
 import { dials, hold, hops, frail, lacks } from './frail.js';
@@ -1056,7 +1057,14 @@ export class Mover {
       k = 1 - Math.exp(-dt * 16);
     this.lays = (this.lays ?? 0) + ((on ? 1 : 0) - (this.lays ?? 0)) * (1 - Math.exp(-dt * 9));
     const g = this.wards,
-      to = thrust ? hand : g > 0.3 ? hand : [0, 0.3, -0.95];
+      held = this.pulls > 0.3 && this.tug.find(T => T.owns === 'weapon'),
+      to = held
+        ? held.way
+        : this.pulls > 0.3 && !thrust
+          ? [0.2, 0.93, -0.3]
+          : thrust || g > 0.3
+            ? hand
+            : [0, 0.3, -0.95];
     this.lie ??= [0, 1, 0];
     for (let i = 0; i < 3; i++) this.lie[i] += (to[i] - this.lie[i]) * (thrust ? 1 - Math.exp(-dt * 30) : k);
     const l = this.lays;
@@ -1134,7 +1142,7 @@ export class Mover {
     this.struck = p.blow;
     this.wound = !!p.wind;
     this.stung = !!p.stung;
-    if (!(this.busy > 0) && name !== this.now) {
+    if ((!(this.busy > 0) || !this.now) && name !== this.now) {
       const keep = /^walk|^jog|^sprint|-run$/,
         step = keep.test(name) && this.now && keep.test(this.now),
         u = step ? this.t / CLIPS[this.now][2] : 0;
@@ -1184,7 +1192,12 @@ export class Mover {
     );
     if (Math.abs(this.raise) > 0.01) moves.raise(a, this.now, this.raise);
     this.kneels = ease(this.kneels ?? 0, p.kneel && !p.down ? 1 : 0, 7, 3);
-    if (this.kneels > 0.01) moves.mix(a, moves.sample('kneel', 2.9, moves.c), this.kneels, LEGS);
+    if (this.kneels > 0.01) {
+      const T = p.tug,
+        g = p.gear ?? -1,
+        busy = this.busy > 0 || !!this.sw || !!p.ward || !!T || this.wards > 0.05;
+      (this.knees ??= new Knees(p.id)).bend(moves, a, this.kneels, p.kneel || null, busy, [g in SHED || g === SPEAR || !!(p.wear & 8388736), g >= 0], dt); // prettier-ignore
+    }
     this.wards = ease(
       this.wards ?? 0,
       p.ward && !p.down && !((this.busy > 0 || this.sw) && !p.ward.through) ? 1 : 0,
@@ -1281,11 +1294,23 @@ export class Mover {
     }
     this.does = use;
     this.hands?.(moves, a, dt); // things held, if the crowd draws them: atwork.js
+    // a hand on a blade, a spear or a shield, and somebody else at the other end of it
+    this.pulls = ease(this.pulls ?? 0, p.tug && !p.down ? 1 : 0, 13, 8);
+    if (this.pulls > 0.01) {
+      if (p.tug)
+        this.tug = p.tug.map(T => {
+          const q = { ...T, at: own(T.at, p, p.yaw) };
+          for (const k of ['way', 'up']) if (T[k]) q[k] = own(T[k], { x: 0, y: 0, z: 0 }, p.yaw);
+          return q;
+        });
+      for (const T of this.tug) tugs(moves, a, T, this.pulls, out, o, PART);
+    }
+    const busy = this.pulls > 0.3 && this.tug[0].holds && !this.tug[0].right; // that hand is somewhere else
     moves.write(a, out, o, this.level);
     const spear = p.gear === SPEAR && (p.fray === 'fight' || this.lays > 0.01);
     if (spear) this.#spear(moves, a, p, dt, out, o);
     // the other hand on what takes both: atwork.js again
-    if (this.second?.(moves, a, dt, out, o)) {
+    if (!busy && this.second?.(moves, a, dt, out, o)) {
       moves.write(a, out, o, this.level);
       if (spear) this.#spear(moves, a, p, 0, out, o);
     }

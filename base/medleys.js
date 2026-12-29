@@ -40,6 +40,28 @@ export const MEDLEYS = {
     ],
     crawl: 'heels',
   },
+  // on one knee or both, because a leg does not carry them; what the arms do comes from the fight as long as there is one (Knees in acting.js)
+  kneels: {
+    at: 0.02,
+    pace: [1.3, 4.5],
+    trunk: [
+      { hips: 0.52, up: [0, 0.98, 0.18], front: [0, -0.18, 0.98], bend: [6, 0, 0], any: 1.4 },
+      { hips: 0.4, up: [0.06, 0.98, 0.1], front: [0, -0.1, 0.98], bend: [16, 4, 6], any: 1.2, weak: 1.6 },
+      { hips: 0.34, up: [0.1, 0.96, 0.02], front: [0.1, 0, 1], bend: [26, 8, 0], any: 0.7, weak: 2.4 },
+      { hips: 0.54, up: [-0.14, 0.95, 0.26], front: [0, -0.26, 0.95], bend: [10, -8, -8], any: 1 },
+      { hips: 0.46, up: [0.18, 0.86, 0.48], front: [0, -0.48, 0.86], bend: [14, 6, 0], prop: 'R', on: [0.24, 0, 0.42], any: 0.5, weak: 2 },
+      { hips: 0.5, up: [0, 1, -0.04], front: [0, 0.04, 1], bend: [-4, 0, 10], any: 0.8, weak: 0.2 },
+    ],
+    head: [
+      { v: [0, 0, 0], any: 1.5 }, { v: [26, 0, 8], weak: 3 }, { v: [-16, 6, 0], any: 0.6 }, { v: [4, 0, 26] }, { v: [6, 0, -28] }, { v: [34, 14, 0], any: 0.4, weak: 2 },
+    ],
+    hand: [
+      { v: 'wound', any: 5 }, { v: 'thigh', any: 1.6 }, { v: [0.34, 0.62, 0.3], any: 0.6 }, { v: [0.3, 0, 0.34], any: 0.6, weak: 2 }, { v: 'knee', any: 0.8 },
+    ],
+    foot: [
+      { v: [0.12, 0.02, -0.46], any: 0.35 }, { v: [0.15, 0, 0.3], any: 1.4 }, { v: [0.22, 0, 0.36] }, { v: [0.12, 0, 0.22], any: 0.8 }, { v: [0.3, 0, 0.24], any: 0.7 },
+    ],
+  },
   // face down, the head in front
   belly: {
     at: 0.6,

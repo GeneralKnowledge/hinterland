@@ -5,11 +5,12 @@
 // They eat together: something before the work, about sunrise; bread, cheese and ale before noon, which is carried out to whoever is in the fields; and
 // pottage from the pot when the work is done, at their own table or, on a fine evening, on the benches round the fire (after
 // historylearning.com/medieval-england/food-drink-in-medieval-england). Somebody of the house stays by the hearth for it.
-//   what somebody does: { from: when they set off, l: the way there, act: there, carry: in their hands on the way, yaw, seat, in: indoors, way: to market,
+//   what somebody does: { t: when they set off, l: the way there, act: there, carry: in their hands on the way, yaw, seat, in: indoors, way: to market,
 //                         room: indoors, what they are at: 'cook', 'table', 'hearth' or nothing, beast, hens: what is asked of the animals (stock.js) }
 // Where things are and how one gets there is spots.js.
 import { GEAR } from 'base/crowd.js';
 import { hash, lerp } from 'base/random.js';
+import { stage, WALK } from 'base/daily.js';
 import { task, stacks } from 'base/fieldwork.js';
 import { place as within, BLUNT } from 'base/strips.js';
 import { BEDS, turn } from '../steading.js';
@@ -18,8 +19,7 @@ import { season } from './life.js';
 import * as stock from './stock.js';
 import { morning, chore, washes } from './chores.js';
 
-const WALK = 1.25,
-  BREAKFAST = 0.062,
+const BREAKFAST = 0.062,
   NOON = 0.295,
   DUSK = 0.64,
   D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
@@ -79,7 +79,7 @@ class Place {
       const s = {
         ...P,
         t: 0,
-        l: [{ from: -1, l: [P.home.door.slice(0, 2)], in: true, long: 0, speed: WALK }],
+        l: [{ t: -1, l: [P.home.door.slice(0, 2)], in: true, long: 0, speed: WALK }],
         r: q => hash(P.who.id, q + 40 * (date % 97), 1651),
       };
       s.at = s.home.door.slice(0, 2);
@@ -123,7 +123,7 @@ class Place {
     }
     const go = (q, o) => {
       const l = o.l ?? way(this.o, s.at, q),
-        e = { from: s.t, l, long: long(l), speed: o.speed ?? WALK * (fast ? 1.9 : 1), ...o };
+        e = { t: s.t, l, long: long(l), speed: o.speed ?? WALK * (fast ? 1.9 : 1), ...o };
       delete e.l0;
       e.l = l;
       s.l.push(e);
@@ -684,12 +684,10 @@ export class Days {
     const date = floor(day),
       part = day - date,
       l = this.plan(o, h, who, date);
-    let k = l.length - 1;
-    while (k > 0 && l[k].from > part) k--;
+    if (!l.length) return null;
+    const { k, s, m, there } = stage(l, part, this.secs);
     if (k < 1) return null;
-    const s = l[k],
-      m = (part - s.from) * this.secs * s.speed;
-    if (m < s.long) {
+    if (!there) {
       const q = along(s.l, m),
         side = s.way ? 0.9 : 0;
       return { x: q.x + side * cos(q.yaw), z: q.z - side * sin(q.yaw), yaw: q.yaw, act: s.carry, gear: GEAR.none, going: true, market: s.way, team: s.team && ox(s.l, m + 4.1), beast: s.long - m < 40 && s.beast }; // prettier-ignore
@@ -713,13 +711,12 @@ export class Days {
     const date = floor(day),
       part = day - date,
       l = this.plan(o, h, who, date);
-    let k = l.length - 1;
-    while (k > 0 && l[k].from > part) k--;
-    const s = l[k];
-    if (!s?.in || (part - s.from) * this.secs * s.speed < s.long) return null;
+    if (!l.length) return null;
+    const { k, s, there, since: ago } = stage(l, part, this.secs);
+    if (!s.in || !there) return null;
     const next = l[k + 1],
-      since = s.from + s.long / s.speed / this.secs;
-    if (next && !next.in && (next.from - part) * this.secs < 4) return { act: 'leave', since };
+      since = part - ago / this.secs;
+    if (next && !next.in && (next.t - part) * this.secs < 4) return { act: 'leave', since };
     return { act: s.room ?? (part > 0.05 && part < 0.7 ? 'hearth' : 'sleep'), since };
   }
 }

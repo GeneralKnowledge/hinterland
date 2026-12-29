@@ -1,6 +1,7 @@
 // The people before the gates of a city, where they can be seen and talked to. Who they are and what becomes of them is base/gatefolk.js, whether or not
 // anybody is near; which huts and stalls there are is outside.js. Here each household gets one of the huts, and everybody a day that follows from the hour
 // and from what they live off just now. loners.js draws them among its own.
+import { stage } from 'base/daily.js';
 import { GEAR } from 'base/crowd.js';
 import { hash } from 'base/random.js';
 import { stroll } from 'base/winding.js';
@@ -135,8 +136,8 @@ export class GateLife {
       hut = huts[h.hut],
       door = spot(hut, 0.5 * (r(1) - 0.5), -hut.deep / 2 - 0.7, true),
       near = (kind, n = 0) => t.things.filter(o => o.kind === kind).sort((a, b) => hypot(a.x - hut.x, a.z - hut.z) - hypot(b.x - hut.x, b.z - hut.z))[n], // prettier-ignore
-      l = [{ t: -1, ...door, in: true }],
-      go = (t, p, act, o) => l.push({ t, ...p, act, ...o }),
+      l = [{ t: -1, p: [door.x, door.z], in: true }],
+      go = (t, { x, z, yaw }, act, o) => l.push({ t, p: [x, z], yaw, act, ...o }),
       child = G.age(q) < 14,
       w = AT[h.does] ?? AT.beg,
       up = DAY[0] + 0.05 * r(2),
@@ -222,14 +223,9 @@ export class GateLife {
     return [x, z];
   }
   #where(l, part, t, me) {
-    let k = l.length - 1;
-    while (k > 0 && l[k].t > part) k--;
-    const s = l[k],
-      w = l[k - 1] ?? s,
-      far = hypot(w.x - s.x, w.z - s.z),
-      u = far < 0.2 ? 1 : min(1, ((part - s.t) * this.secs * WALK) / far);
-    if (u >= 1) return s.in ? null : { x: s.x, z: s.z, yaw: s.yaw, act: s.act, gear: GEAR.none };
-    const go = stroll(w.x, w.z, s.x, s.z, u, me + k, 3),
+    const { k, s, w, u, there } = stage(l, part, this.secs, WALK);
+    if (there) return s.in ? null : { x: s.p[0], z: s.p[1], yaw: s.yaw, act: s.act, gear: GEAR.none };
+    const go = stroll(...w.p, ...s.p, u, me + k, 3),
       [x, z] = this.#round(t, go.x, go.z);
     return { x, z, yaw: atan2(-go.dx, -go.dz), gear: s.gear ?? GEAR.none };
   }

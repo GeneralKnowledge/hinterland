@@ -80,17 +80,17 @@ test('everybody gets everywhere before they set off again, and is home at night'
         l.forEach((e, i) => {
           if (!i) return;
           const w = l[i - 1];
-          assert.ok(Number.isFinite(e.from) && e.from >= w.from + w.long / w.speed / SECS - 1e-9);
+          assert.ok(Number.isFinite(e.t) && e.t >= w.t + w.long / w.speed / SECS - 1e-9);
           assert.ok(D(e.l[0], w.l.at(-1)) < 0.01, `begins where they were: ${w.act} to ${e.act}`);
         });
-        assert.ok(l.at(-1).in && l.at(-1).from < 0.9, `${l.at(-1).from}`);
+        assert.ok(l.at(-1).in && l.at(-1).t < 0.9, `${l.at(-1).t}`);
       }
 });
 test('only one at a time is at the well, and somebody who has to wait is beside it', () => {
   let waits = 0;
   for (const { places } of all)
     for (const { folk } of places) {
-      const at = folk.flatMap(({ l }) => l.filter(e => e.act === 'draw').map(e => e.from + e.long / e.speed / SECS)).sort((a, b) => a - b); // prettier-ignore
+      const at = folk.flatMap(({ l }) => l.filter(e => e.act === 'draw').map(e => e.t + e.long / e.speed / SECS)).sort((a, b) => a - b); // prettier-ignore
       at.forEach((v, i) => i && assert.ok(v - at[i - 1] > 0.0104, `${v - at[i - 1]}`));
       waits += folk.flatMap(q => q.l).filter(e => e.act === 'idle-talking' && e.carry === 'yoke').length;
     }
@@ -136,8 +136,8 @@ test('everybody eats three times a day, and nobody sits where somebody sits alre
         if (s.h.built < 1 || s.l.some(e => e.way)) continue;
         const meal = (a, b) =>
           s.l.some((e, i) => {
-            const at = e.from + e.long / e.speed / SECS;
-            return (eats[e.act] || e.room === 'table') && at < b && (s.l[i + 1]?.from ?? 1) > a;
+            const at = e.t + e.long / e.speed / SECS;
+            return (eats[e.act] || e.room === 'table') && at < b && (s.l[i + 1]?.t ?? 1) > a;
           });
         assert.ok(meal(0.03, 0.17), `no breakfast: ${o.id} ${d} ${s.who.name}`);
         assert.ok(meal(0.26, 0.6), `no dinner, not even after the washing: ${o.id} ${d} ${s.who.name}`);
@@ -147,7 +147,7 @@ test('everybody eats three times a day, and nobody sits where somebody sits alre
           table += e.room === 'table';
           green += e.act === 'sup';
           baskets += e.carry === 'dinner';
-          if (e.seat === 'bench') taken.push([e.l.at(-1), e.from + e.long / e.speed / SECS, s.l[i + 1]?.from ?? 1, s.who.id]); // prettier-ignore
+          if (e.seat === 'bench') taken.push([e.l.at(-1), e.t + e.long / e.speed / SECS, s.l[i + 1]?.t ?? 1, s.who.id]); // prettier-ignore
         });
       }
       for (const [i, a] of taken.entries())
@@ -171,7 +171,7 @@ test('what gives milk is milked twice, by somebody who goes in where the fence i
           assert.equal(l.length, 0);
           continue;
         }
-        assert.ok(l.some(e => e.from < 0.15) && l.some(e => e.from > 0.5), `${o.id} ${h.i} ${d}`);
+        assert.ok(l.some(e => e.t < 0.15) && l.some(e => e.t > 0.5), `${o.id} ${h.i} ${d}`);
         const p = o.plots[h.i];
         for (const s of folk.filter(s => s.h === h))
           for (const e of s.l)

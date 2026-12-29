@@ -6,7 +6,7 @@
 //   hall   { c: [x, y, z], h: [half sizes], dark: 0..1, mouth: [x, y, z] where daylight comes in } the inside, for the light (lightHall) and for the walker
 //   lamps  [[x, y, z, how strong]] fires and candles, the strongest first
 //   spots  { name: [{ x, z, yaw, ... }] } where people sit, stand and work
-import { STONE, DAUB, WOOD, GLOW, IRON, OLD, THATCH } from './homes.js';
+import { STONE, DAUB, WOOD, IRON, OLD, THATCH, windowOf } from './homes.js';
 import { hash } from './random.js';
 import * as F from './furniture.js';
 import { sign } from './oldways.js';
@@ -245,7 +245,7 @@ export const taproom = ({
     }
     for (const i of [1, 3, 5]) {
       const x = -W / 2 + ((i + 0.5) * W) / 7;
-      b.block(x, y + 0.95, f - 0.01, 0.75, 0.95, 0.12, { mat: GLOW, ...no });
+      b.block(x, y + 0.95, f - 0.01, 0.75, 0.95, 0.12, { ...windowOf(q(k, 58), 0.8, i / 7), ...no });
       for (const e of [-1, 1])
         b.block(x + e * 0.6, y + 0.9, f - 0.05, 0.42, 1.05, 0.05, { ...w, seed: q(k, 60 + i + e) });
       b.block(x, y + 0.86, f - 0.1, 0.95, 0.09, 0.26, w);

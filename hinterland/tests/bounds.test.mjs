@@ -80,7 +80,10 @@ test('every hamlet has pastures for cattle with a gate, and barns and sheds that
       assert.ok(c.gates.length === 1 && c.for === o.id && within1(c.line, c.x, c.z) && c.r > 5, c.id);
       for (const b of c.blocks) assert.ok(within1(c.line, b.x, b.z));
     }
-    assert.ok(Y.crofts.filter(c => c.shed).length >= 4);
+    assert.ok(
+      Y.crofts.filter(c => c.shed).length >= 0.55 * o.plots.length,
+      `${o.id}: ${Y.crofts.filter(c => c.shed).length} sheds for ${o.plots.length}`,
+    );
     Y.crofts.forEach((c, i) => {
       const l = Object.values(c).filter(Boolean);
       for (const q of l) {

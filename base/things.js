@@ -7,7 +7,7 @@ import { Mason } from './blocks.js';
 import { rough } from './handmade.js';
 import { hash } from './random.js';
 
-// Where nothing lies about, whichever things they are: a larger game with places of its own among the lands' may say.
+// Where nothing lies about, or not that kind of thing (test(x, z, kind)): a larger game with places of its own among the lands' may say.
 export const swept = { test: () => false };
 // What does not lie for ever. of(kind, x, z, a, b, day): null for what stays, otherwise what salvage.js says of that place on that day (turnOf);
 // a, b are whole numbers of its own. A thing is drawn as `kind stage` where kinds has that, and swapped only while nobody looks, unless
@@ -122,7 +122,7 @@ export class Things {
         x = w[0];
         z = w[1];
       }
-      if (swept.test(x, z) || (this.ok && !this.ok(x, z))) continue;
+      if (swept.test(x, z, kind) || (this.ok && !this.ok(x, z))) continue;
       const o = kinds[kind],
         e = o.wide ? 2.2 : 0.7,
         by = [sample(x + e, z), sample(x - e, z), sample(x, z + e), sample(x, z - e)],

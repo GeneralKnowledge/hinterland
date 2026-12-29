@@ -2,7 +2,7 @@
 // cabin with everything a hunter leaves round it. Each is drawn in its own frame, front to -z, the yard at y 0.
 // g(x, z): how high the ground is there, from the yard.
 import { hash } from './random.js';
-import { STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON, EARTH, THATCH } from './homes.js';
+import { STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON, EARTH, THATCH, windowOf } from './homes.js';
 import {
   put,
   stick,
@@ -70,7 +70,10 @@ export const door = (b, x, z, h = 1.75) => {
   b.block(x, h + 0.02, z, 1.2, 0.14, 0.18, w);
 };
 export const pane = (b, x, y, z, s = 0.42) => {
-  b.block(x, y, z, s, s, 0.08, { mat: GLOW, ...no });
+  b.block(x, y, z, s, s, 0.08, {
+    ...windowOf(hash(Math.round(x * 100), Math.round(z * 100), 985), 0.3),
+    ...no,
+  });
   b.block(x, y + s / 2 - 0.02, z - 0.02, s + 0.04, 0.04, 0.1, w);
   b.block(x, y, z - 0.02, 0.04, s, 0.1, w);
   b.block(x, y - 0.07, z - 0.03, s + 0.2, 0.07, 0.16, w);

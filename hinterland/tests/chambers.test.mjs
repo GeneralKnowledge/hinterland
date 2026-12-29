@@ -7,7 +7,11 @@ const { divide, home, holds } = await import('base/chambers.js'),
   { Mason } = await import('base/blocks.js'),
   { hash } = await import('base/random.js'),
   { TRADES } = await import('base/household.js'),
-  { palace } = await import('../js/palace.js');
+  { palace, shape } = await import('../js/palace.js'),
+  { roomOf } = await import('../js/raise.js'),
+  { Fabric } = await import('../js/fabric.js'),
+  { cities } = await import('../js/cities.js');
+await import('../js/map.js');
 
 const box = (w, d) => [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], // prettier-ignore
   at = l => l.map(([x, z]) => ({ x, z, wide: 0.62, tall: 0.8, sill: 1 })),
@@ -71,10 +75,41 @@ test('no two rich houses of the same size are divided the same', () => {
   }
   assert.ok(seen.size > 50, `${seen.size} of 60`);
 });
-test('the castle: a way to every room, for either city, whoever rules', () => {
-  for (const turned of [false, true])
-    for (let i = 0; i < 12; i++) {
-      const { room } = palace(i, turned);
-      check(home(room, { ...who(i), means: 1 }), room, `castle ${i} ${turned}`);
+test('the seat of the throne: rooms that fit the walls it has, and a way to every one, however large the ground', () => {
+  const n = [],
+    q = (i, k) => hash(i, k, 77);
+  for (const dry of [false, true])
+    for (let i = 0; i < 20; i++) {
+      const p = { x: 200 * q(i, 1), z: 200 * q(i, 2), wide: 34 + 12 * q(i, 3), deep: 26 + 10 * q(i, 4), trim: [q(i, 5) < 0.5 ? 0 : 3 * q(i, 6), 0] }, // prettier-ignore
+        { room, hollow } = palace(p, dry),
+        S = shape(p, dry),
+        name = `${dry ? 'sand' : 'forest'} ${i}`,
+        blocks = dry
+          ? [[S.off, S.back + S.D / 2, S.T, S.T], ...S.wings.map(w => [w.x, S.back + w.d / 2, w.side, w.d])]
+          : [[S.x, S.back + S.D / 2, S.W1, S.D * 0.82], [S.X, S.zt, S.t, S.t], [S.door.x, S.front - 1.6, 6, 3.4], ...(S.wing ? [[S.wing.x, S.back + S.D * 0.35, S.wing.side, S.wing.d]] : [])]; // prettier-ignore
+      assert.ok(hollow.length <= 6, name);
+      for (const r of room.parts)
+        for (const [x, z] of r.pts)
+          assert.ok(blocks.some(b => Math.abs(x - b[0]) < b[2] / 2 - 0.02 && Math.abs(z - b[1]) < b[3] / 2 - 0.02), `${name}: the ${r.use} sticks out of the walls`); // prettier-ignore
+      const plan = home(room, { ...who(i), means: 1 });
+      assert.equal(plan.parts.length, plan.doors.length + 1, `${name}: a room without a way in`);
+      check(plan, room, name);
+      n.push(room.parts.length);
     }
+  assert.ok(Math.min(...n) >= 6 && n.reduce((a, b) => a + b) / n.length > 9, n.join());
+});
+test('in the towns whoever has money lives in several rooms, whatever shape the house has', () => {
+  for (const [k, name] of ['meridian', 'hartholm'].entries()) {
+    const f = new Fabric(3 + k, cities[name]).grow(),
+      n = [0, 0];
+    for (const [i, h] of f.s.houses.entries()) {
+      if (h.state !== 'stands' || h.kind === 'shed' || h.means < 0.7) continue;
+      const room = roomOf(h, f.near(h), 0.3);
+      if (!room.door) continue;
+      const plan = home(room, { ...who(i), means: h.means });
+      if (n[0]++ % 3 === 0) check(plan, room, `${name} ${h.id}`);
+      n[1] += plan.parts.length > 1;
+    }
+    assert.ok(n[0] > 60 && n[1] > 0.6 * n[0], `${name}: ${n[1]} of ${n[0]}`);
+  }
 });

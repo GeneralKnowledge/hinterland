@@ -3,9 +3,13 @@ import './hooks.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { wrong } from './hooks.mjs';
+globalThis.matchMedia ??= () => ({ matches: false });
 const { TownPlan, beside } = await import('base/townplan.js');
 const { settle, fromPlan, grown, DITCH, GOODS } = await import('hinterland/js/outside.js');
 const { Mason } = await import('base/blocks.js');
+const { fringe } = await import('hinterland/js/fringe.js');
+const { shiresNear } = await import('weald/js/shire.js');
+const { waysNear } = await import('hinterland/js/outskirts.js');
 const S = await import('base/shanty.js');
 
 const { hypot, cos, sin, abs } = Math,
@@ -67,8 +71,14 @@ test('it has no fixed most, and its paths become streets', () => {
   const l = big.things.filter(o => o.kind === 'hut'),
     now = l.map(o => grown(o, 420, 3)),
     then = l.map(o => grown(o, 420, 50));
-  assert.ok(now.every(k => k <= 1), 'nobody builds in stone in three years');
-  assert.ok(then.filter(k => k >= 3).length > l.length * 0.2 && then.some(k => k <= 1), 'and never all of them');
+  assert.ok(
+    now.every(k => k <= 1),
+    'nobody builds in stone in three years',
+  );
+  assert.ok(
+    then.filter(k => k >= 3).length > l.length * 0.2 && then.some(k => k <= 1),
+    'and never all of them',
+  );
   l.forEach((o, i) => assert.ok(then[i] >= now[i]));
 });
 test('a village has a small one', () => {
@@ -93,10 +103,44 @@ test('no two huts are the same, and all of it can be drawn', () => {
   for (let i = 0; i < 40; i++) {
     const k = (i + 0.5) / 40;
     seen.add(draw('hut', b => S.hut(b, { W: 2.5 + k, D: 2.4, seed: k, years: (i % 5) / 4 }, g)));
-    seen.add(draw('narrow', b => S.narrow(b, { W: 2.5 + k, D: 2.4, seed: k, floors: 1 + (i % 3), dry: i % 2 }, g)));
+    seen.add(
+      draw('narrow', b => S.narrow(b, { W: 2.5 + k, D: 2.4, seed: k, floors: 1 + (i % 3), dry: i % 2 }, g)),
+    );
   }
   assert.equal(seen.size, 80);
   for (const sells of new Set(GOODS)) draw(sells, b => S.booth(b, { seed: 0.4, sells }, g));
-  for (const k of ['alebench', 'shelter', 'hearth', 'rest', 'well', 'wagons']) draw(k, b => S[k](b, { seed: 0.6 }, g));
+  for (const k of ['alebench', 'shelter', 'hearth', 'rest', 'well', 'wagons'])
+    draw(k, b => S[k](b, { seed: 0.6 }, g));
   assert.ok(most < 9000, `${most} triangles in one of them`);
+});
+
+test('at the edge of a village only a few stop, clear of houses and roads, and what goes with a hut stands by a hut', () => {
+  const all = shiresNear(-1000, 4000, 3500).flatMap(o => o.places.filter(p => p.folk)).map(h => ({ ...h, plots: h.homes })), // prettier-ignore
+    of = (h, huts) => {
+      const houses = h.plots.filter(p => !p.out).length,
+        { state, ...place } = fringe(h, { houses, huts }, waysNear(h.x, h.z, 170));
+      return { state, place, l: settle(31, { ...place, ground: () => 0 }, state) };
+    },
+    total = [0, 0];
+  for (const h of all)
+    for (const huts of [0, 2]) {
+      const { place, state, l } = of(h, huts);
+      total[huts / 2] += l.things.length;
+      assert.equal(wrong([l.things.map(what), l.ways.map(w => w.pts)]), null);
+      assert.ok(l.things.length < 14, `${h.name} ${l.things.length}`);
+      assert.ok(!l.things.some(o => o.kind === 'hut'), "the huts are the village's own");
+      if (!state.had.length) assert.ok(!l.things.some(o => ['pen', 'patch', 'line', 'fire'].includes(o.kind)), h.name); // prettier-ignore
+      for (const o of l.things)
+        if (['pen', 'patch', 'line', 'fire'].includes(o.kind)) assert.ok(state.had.some(q => hypot(q.x - o.x, q.z - o.z) < 11), `${h.name}: ${o.kind}`); // prettier-ignore
+      for (const o of l.things)
+        for (const [x, z] of corners(o)) {
+          assert.ok(h.plots.every(p => hypot(p.x - x, p.z - z) > hypot(p.w, p.d) / 2 - 0.8), `${h.name}: ${o.kind} in a house`); // prettier-ignore
+          assert.ok(place.roads.every(r => hypot(r.x - x, r.z - z) > r.half));
+        }
+    }
+  console.log(all.length, 'villages', total);
+  assert.ok(total[1] > total[0]);
+  // where nobody comes by, nobody stops
+  const { state, ...place } = fringe(all[0], { houses: 4 }, []);
+  assert.equal(settle(31, { ...place, ground: () => 0 }, { ...state, many: 5 }).things.length, 0);
 });

@@ -700,6 +700,7 @@ const ALL = ['fire', 'sleep', 'work', 'eat', 'sit', 'pray', 'own', 'wall', 'clot
     guests: { does: ['sleep', 'cloth'], stand: ['chest', 'washstand', 'stool'], hang: ['pegs'], who: h => ({ heads: clamp(h.heads - h.kids - h.babes - 2, 1, 4), kids: 0, babes: 0 }) }, // prettier-ignore
     chapel: { does: ['pray', 'cloth'], stand: ['candles', 'wallBench', 'wallBench'], hang: ['hanging'] },
     throne: { does: ['fire', 'cloth'], stand: ['wallBench', 'chest', 'wallBench', 'settle', 'wallBench', 'armsRack'], hang: ['banner', 'banner', 'banner', 'banner', 'banner', 'banner', 'arms', 'hanging', 'hanging', 'antlers', 'arms', 'hanging', 'hanging'], cloth: 7 }, // prettier-ignore
+    porch: { does: [], stand: ['wallBench', 'wallBench'], hang: ['pegs'] }, // where they leave their cloaks and weapons
     council: {
       does: ['cloth'],
       stand: ['trestle', 'desk', 'chest', 'chair', 'chair'],

@@ -696,10 +696,17 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     this.sore = 1;
     this.#lose(o.hurt * Math.min(2.2, reaches(hit.part, st.wear, false)), o.by);
     if (rings(hit.part, st.wear) && Math.random() < 0.8) return { what: 'bounce' };
-    const { J } = one;
-    if (!J?.chest || !['chest', 'belly', 'neck'].includes(hit.part)) return { what: 'gone' };
-    // it stays in them, for a while
-    const frame = () => [J.chest, [J.cr, J.Up, J.cf]],
+    // it stays in them, for a while, wherever that is: along the bone it is in, which has the same place in every one of these lists
+    const i = solid.caps.indexOf(hit.cap);
+    if (i < 0) return { what: 'gone' };
+    const { J } = one,
+      frame = () => {
+        const { a, b } = this.solid.caps[i],
+          Y = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]),
+          k = J.cr[0] * Y[0] + J.cr[1] * Y[1] + J.cr[2] * Y[2],
+          X = unit(J.cr.map((v, j) => v - k * Y[j]));
+        return [a, [X, Y, [X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]]]];
+      },
       [C, axes] = frame(),
       dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
       tail = [hit.x, hit.y, hit.z].map(
@@ -708,12 +715,12 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
       at = axes.map(e => dot(e, tail)),
       to = axes.map(e => dot(e, way)),
       until = this.age + 25,
-      out = k => [0, 1, 2].map(i => frame()[1].reduce((s, e, j) => s + e[i] * k[j], 0));
+      out = (k, axes) => [0, 1, 2].map(i => axes.reduce((s, e, j) => s + e[i] * k[j], 0));
     return { what: 'stick', group: 'you', most: 3, at: () => {
       if (this.age > until || st.out) return null;
       if (!one.mesh.visible) return undefined;
-      const a = out(at), [c] = frame();
-      return { x: c[0] + a[0], y: c[1] + a[1], z: c[2] + a[2], way: out(to) };
+      const [c, axes] = frame(), a = out(at, axes);
+      return { x: c[0] + a[0], y: c[1] + a[1], z: c[2] + a[2], way: out(to, axes) };
     } }; // prettier-ignore
   }
   // Where the end of an arrow is that is stuck in something carried, from now on.
@@ -1376,3 +1383,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     );
   }
 }
+const unit = v => {
+  const l = Math.hypot(...v) || 1;
+  return v.map(e => e / l);
+};

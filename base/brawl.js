@@ -6,7 +6,7 @@
 // blows they stand, where no harm is done (no world.harm), and onDown(f) when that was the last; keep(f): puts them back inside whatever walls there are.
 import { GEAR, WEAR } from './crowd.js';
 import { BLOWS, LANDS } from './moves.js';
-import { Solid, sweep, aimed, raised, BEFORE } from './solid.js';
+import { Solid, entry, sweep, aimed, raised, BEFORE } from './solid.js';
 import { hash } from './random.js';
 import { severs } from './wounds.js';
 import { opens, skin } from './gore.js';
@@ -1133,6 +1133,7 @@ export class Brawl {
       if (!q.man) ((f.bleeds = 0.06), (f.reels = between(0.6, 2.2)));
     }
     if (!off) return;
+    people.stuck?.loses(people, q.id, off);
     people.pieces.sever({ ...q, wear }, off, hit);
     if (f && off.what !== 'head') this.maims(q, f, off, hit);
     people.onMaimed?.(q, off, by);
@@ -1141,8 +1142,12 @@ export class Brawl {
   #place(q, hit) {
     const s = hit.side > 0 ? 'R' : 'L',
       { part } = hit,
-      name = part === 'arm' ? (hit.low ? 'fore' : 'arm') + s : part === 'leg' ? (hit.low ? 'shin' : 'thigh') + s : part, // prettier-ignore
-      at = this.people.crowd.fix(q.id, name, hit.side, hit, [hit.dx ?? 0, hit.dy ?? 0, hit.dz ?? 0]);
+      name = hit.bone ?? (part === 'arm' ? (hit.low ? 'fore' : 'arm') + s : part === 'leg' ? (hit.low ? 'shin' : 'thigh') + s : part), // prettier-ignore
+      at = this.people.crowd.fix(q.id, name, hit.side, hit.arrow ? entry(hit) : hit, [
+        hit.dx ?? 0,
+        hit.dy ?? 0,
+        hit.dz ?? 0,
+      ]);
     return at && at.at.every(Number.isFinite) ? at : null;
   }
   // Whether it opens them up, and how much worse that makes it.

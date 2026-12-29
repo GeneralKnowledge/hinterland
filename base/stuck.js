@@ -12,6 +12,7 @@
 // Nobody ever looks like a hedgehog. MOST says how many there can be. One more still wounds, and falls to the ground; and in the ground the oldest makes room.
 import { Held } from './held.js';
 import { WEAR } from './crowd.js';
+import { PART } from './moves.js';
 
 const { hypot, sin, cos, min, sqrt } = Math;
 export const MOST = { body: 4, plates: 2, shield: 5, darts: 2, beast: 3, people: 160, ground: 240 };
@@ -70,7 +71,7 @@ export class Stuck {
       l = this.#of(people, id, board);
     if (board ? l.length >= MOST.shield || (kind === 'dart' && l.filter(o => o.kind === kind).length >= MOST.darts) : l.length >= (wear & WEAR.plates ? MOST.plates : MOST.body)) return false; // prettier-ignore
     const back = KINDS[kind].long - deep,
-      on = people.crowd?.fix(id, hit.part, hit.side, { x: hit.x - way[0] * back, y: hit.y - way[1] * back, z: hit.z - way[2] * back }, way); // prettier-ignore
+      on = people.crowd?.fix(id, board ? hit.part : (hit.bone ?? hit.part), hit.side, { x: hit.x - way[0] * back, y: hit.y - way[1] * back, z: hit.z - way[2] * back }, way); // prettier-ignore
     return on ? this.#add({ ...on, kind, people, id, board, man }) : false;
   }
   ground(p, way, { kind = 'shaft', deep = KINDS[kind].ground, ...more } = {}) {
@@ -120,6 +121,18 @@ export class Stuck {
     const l = this.#of(people, id, false);
     if (l.length) this.list = this.list.filter(o => !l.includes(o));
     return l.length;
+  }
+  // An arm or a leg has come off, and what was in it falls down with it. off: { what, side, low }, as wounds.js has it.
+  loses(people, id, { what, side, low }) {
+    const s = side > 0 ? 'R' : 'L',
+      gone = { arm: low ? ['fore', 'hand'] : ['arm', 'fore', 'hand'], leg: low ? ['shin', 'foot'] : ['thigh', 'shin', 'foot'] }[what]?.map(p => PART[p + s]) ?? (what === 'head' ? [PART.head] : []); // prettier-ignore
+    for (const o of this.#of(people, id, false)) {
+      if (!gone.includes(o.part)) continue;
+      const p = this.#where(o);
+      this.take(o);
+      if (p)
+        this.lies({ x: p.at[0], y: people.land.up(p.at[0], p.at[2]), z: p.at[2] }, o.n, { kind: o.kind });
+    }
   }
   take(o) {
     for (const k of ['list', 'still']) {

@@ -85,8 +85,12 @@ export class Battlefield {
         stops = hit.part === 'shield',
         weight = o.kind === 'dart' ? 1.5 : 0.9;
       if (!q) return false;
-      this.#sticks(q, m, hit, o);
-      if (!stops) people.wounds.struck(m.p, hit, { n: weight / 6, weight, wear: Math.max(0, m.wear) });
+      const into = this.#sticks(q, m, hit, o),
+        n = weight / 6;
+      hit.arrow = true;
+      // where it went in there is a small wound from now on, also when the arrow is out again
+      if (!stops && into) people.brawls.marks(q, hit, { n, weight, blunt: false, by: null, off: null });
+      else if (!stops) people.wounds.struck(m.p, hit, { n, weight, wear: Math.max(0, m.wear) });
       people.brawls.feel(q, hit, { weight, n: stops ? 0 : weight / 6, arrow: true });
       if (battle.struck(m, hit, { weight, arrow: true, kind: o.kind, by: o.by }).out)
         people.fray.delete(m.id);
@@ -133,6 +137,7 @@ export class Battlefield {
     }));
   }
   // Where exactly it went in, on the body as that stands now, and there it stays; or it glances off iron and lies on the ground.
+  // Whether it went in.
   #sticks(q, m, hit, o) {
     const { stuck, crowd } = this.people,
       S = stuck && crowd.solid(m.id);
@@ -140,24 +145,22 @@ export class Battlefield {
     const { dx, dy, dz, part } = hit,
       kind = o.kind ?? 'shaft',
       t = S.line([hit.x - dx * 1.4, hit.y - dy * 1.4, hit.z - dz * 1.4], [hit.x + dx * 0.8, hit.y + dy * 0.8, hit.z + dz * 0.8]); // prettier-ignore
-    let p = t && (t.part === 'shield') === (part === 'shield') && t.part !== 'blade' && t;
-    if (!p && part === 'shield' && S.shield) {
-      // somewhere on it
-      const { at, r } = S.shield,
-        a = Math.random() * 6.28,
-        k = Math.sqrt(Math.random()) * r * 0.7;
-      p = { x: at[0] + Math.cos(a) * k * dz, y: at[1] + Math.sin(a) * k, z: at[2] - Math.cos(a) * k * dx };
-    } else if (!p) {
-      const [x, y, z] = part === 'head' ? S.head : S.mid;
-      p = { x: x - dx * 0.12, y: y - dy * 0.12, z: z - dz * 0.12 };
-    }
+    // what the battle reckoned with stands a little differently from the body one sees: then somewhere on that, never at one fixed place
+    const board = part === 'shield',
+      p =
+        t && (t.part === 'shield') === board && t.part !== 'blade'
+          ? t
+          : S.anywhere([dx, dy, dz], board && part);
+    if (!p) return;
     const { x, y, z } = p;
-    if (t && p === t && part !== 'shield') Object.assign(hit, { part: t.part, side: t.side });
+    if (!board) Object.assign(hit, { part: p.part, side: p.side, low: p.low, bone: p.bone, cap: p.cap });
     Object.assign(hit, { x, y, z });
     const way = [dx, dy, dz],
       wear = Math.max(0, m.wear);
-    if (hit.part !== 'shield' && rings(hit.part, wear) && Math.random() < 0.75 || !stuck.body(this.people, m.id, hit, { kind, way, wear, man: m })) // prettier-ignore
+    const slid = hit.part !== 'shield' && rings(hit.part, wear) && Math.random() < 0.75;
+    if (slid || !stuck.body(this.people, m.id, hit, { kind, way, wear, man: m })) // prettier-ignore
       stuck.lies({ x: x - dx * 0.7, z: z - dz * 0.7, y: this.people.land.up(x - dx * 0.7, z - dz * 0.7) }, Math.random() * 6.28, { kind }); // prettier-ignore
+    return !slid;
   }
   // Those in the air are told to whoever draws them, and what has come down is theirs from then on.
   #flying() {

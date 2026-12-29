@@ -1071,7 +1071,11 @@ export class People {
   // An arrow that was not meant for them, from one of their own: it hurts, and nobody is blamed.
   grazed(who, hit, hurt) {
     const n = hurt * through(hit.part, Math.max(0, who.wear ?? 0), false);
-    if (hit.part !== 'shield' && hit.part !== 'blade') who.p.health = Math.max(0.3, who.p.health - n);
+    if (hit.part !== 'shield' && hit.part !== 'blade') {
+      who.p.health = Math.max(0.3, who.p.health - n);
+      hit.arrow = true;
+      this.brawls.marks(who, hit, { n, weight: 0.6, blunt: false, by: null, off: null });
+    }
     this.brawls.feel(who, hit, { weight: 0.6, n, arrow: true });
   }
   // Something has stuck in their shield. A throwing spear in it drags it down, and before long they let go of it.

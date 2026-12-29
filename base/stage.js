@@ -224,6 +224,7 @@ export class Stage extends Frame {
     };
     Object.assign(this.U, uniforms);
     this.before = []; // called once a frame when the eye is set and before anything is drawn
+    this.ready = []; // and these when the shadows are there as well
     this.#ground();
     this.#heavens();
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -767,6 +768,7 @@ export class Stage extends Frame {
     this.#layGround();
     for (const f of this.before) f(full);
     this.#shadows(full);
+    for (const f of this.ready) f();
     this.stars.visible = U.uNight.value > 0.01;
     this.stars.material.uniforms.uPx.value = Math.max(1.4, this.size.px * 1.35);
     r.setRenderTarget(this.target); // null: straight to the screen; otherwise a picture that lens.js develops

@@ -1,8 +1,9 @@
 // Leaves and low growth. The pictures of leaves are painted here when a game starts; the small plants are put out by the
-// graphics card itself, tile by tile round the eye, so walking costs the processor nothing.
+// graphics card itself, tile by tile round the eye, and only where one grows (rooted.js).
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-green.js';
 import { rng } from './random.js';
+import { Rooted, asker } from './rooted.js';
 
 export const BROAD = 0,
   FINE = 1,
@@ -745,6 +746,7 @@ export class Cover {
     this.asks = asks(grows); // and what the ground there has to be like, found out by itself
     this.bare = new Map();
     this.wants = wants; // (x, z) => whether any of it can grow in the square whose middle that is: the others then cost nothing
+    this.tiles = new Array(this.max).fill(null); // what is known of each
     this.data = new Float32Array(this.max * 4);
     this.tex = new THREE.DataTexture(this.data, this.max, 1, THREE.RGBAFormat, THREE.FloatType);
     const u = (this.u = {
@@ -754,17 +756,23 @@ export class Cover {
       uSize: { value: new THREE.Vector4(...size) },
       uTell: { value: tell },
       tTile: { value: this.tex },
+      uAsk: { value: 0 },
       ...uniforms,
     });
     const m = stage.mat(
       (leaves ? G.coverV : G.bladeV)
         .replace('GROWS', grows)
-        .replace('k=gl_InstanceID-t*uPer;', every[0] > 1 ? `k=(gl_InstanceID-t*uPer)*${every[0]}+${every[1]};` : 'k=gl_InstanceID-t*uPer;')
+        .replace('EVERY', every[0] > 1 ? `k=k*${every[0]}+${every[1]};` : '')
         .replace('vec3 nn=normal;', bend + 'vec3 nn=normal;')
         .replace('want*=1.-sat(-a.w*1.6);', sand ? '' : 'want*=1.-sat(-a.w*1.6);')
         .replace('p.y-=dot(position.xz*uSize.z*s,a.xy)*.0;', lies ? 'p.y-=dot(p.xz,a.xy)/max(ny,.4);' : '')
         .replace('void main(){', head + also + 'void main(){'),
-      (leaves ? G.frondF : G.bladeF).replace('PETAL', petal),
+      (leaves ? G.frondF : G.bladeF)
+        .replace('PETAL', petal)
+        .replace(
+          'void main(){',
+          'uniform float uAsk;void main(){if(uAsk>0.){gl_FragColor=vec4(vP,1.);return;}',
+        ),
       u,
       { side: THREE.DoubleSide, alphaToCoverage: false, defines: { ...(ragged && { RAGGED: 1 }), ...(sheds && { SHEDS: 1 }) } }, // prettier-ignore
     );
@@ -775,6 +783,62 @@ export class Cover {
     stage.scene.add(this.mesh);
     stage.before.push(() => this.update());
     this.box = new THREE.Box3();
+    this.rooted = new Rooted(this, uniforms);
+    this.#room(1024);
+    this.drawn = { n: 0, at: new Int32Array(this.max * 2), per: 0, version: -1, x: 1e9, z: 1e9 };
+    asker(stage).add(this);
+  }
+  // Room for so many plants to be drawn at once.
+  #room(n) {
+    this.which = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
+    this.which.setUsage(THREE.DynamicDrawUsage);
+    this.g.setAttribute('aWhich', this.which);
+    delete this.g._maxInstanceCount; // three.js keeps the length of the first such list, and would never draw more than that
+  }
+  // Which plants are drawn, of the k tiles in `data`: those that grow and are not too far or too near. Worked out anew only when the tiles
+  // are others, something has been learnt, or the eye has moved by a metre, for which there is room at both ends.
+  #list(k, per) {
+    const { drawn: was, data, rooted, cell, stage, tiles } = this,
+      { eye } = stage,
+      [n0, , , n3] = this.reach;
+    let same =
+      was.n === k &&
+      was.per === per &&
+      was.version === rooted.version &&
+      Math.hypot(eye.x - was.x, eye.z - was.z) < 1;
+    for (let t = 0; t < k && same; t++)
+      same = was.at[t * 2] === data[t * 4 + 2] && was.at[t * 2 + 1] === data[t * 4 + 3];
+    if (same) return;
+    let most = 0;
+    for (let t = 0; t < k; t++) most += tiles[t] ? tiles[t].k.length : per;
+    if (most > this.which.count) {
+      this.g.deleteAttribute('aWhich');
+      this.#room(Math.ceil(most * 1.4));
+    }
+    const { array } = this.which,
+      near = Math.max(0, n0 - 1.2) ** 2;
+    let n = 0;
+    for (let t = 0; t < k; t++) {
+      was.at[t * 2] = data[t * 4 + 2];
+      was.at[t * 2 + 1] = data[t * 4 + 3];
+      const l = tiles[t],
+        x = data[t * 4],
+        z = data[t * 4 + 1];
+      if (!l) for (let q = 0; q < per; q++) array[n++] = t * 4096 + q;
+      else
+        for (let q = 0, at = l.at; q < l.k.length && l.k[q] < per; q++) {
+          const dx = x + (at[q * 3] / 255) * cell,
+            dz = z + (at[q * 3 + 1] / 255) * cell,
+            d = dx * dx + dz * dz,
+            far = n3 / (0.855 + (0.28 * at[q * 3 + 2]) / 255) + 1.2;
+          if (d < far * far && d >= near) array[n++] = t * 4096 + l.k[q];
+        }
+    }
+    Object.assign(was, { n: k, per, version: rooted.version, x: eye.x, z: eye.z });
+    this.which.clearUpdateRanges();
+    this.which.addUpdateRange(0, n);
+    this.which.needsUpdate = true;
+    this.g.instanceCount = n;
   }
   // Whether nothing of it can grow anywhere in a tile: under a city's paving, in a dry meadow for reeds. Looked up in the ground that is kept for drawing, and
   // again after some seconds, for fields, roads and snow change it. d: how far off, for the ground is kept less finely there.
@@ -807,7 +871,7 @@ export class Cover {
     return none;
   }
   update() {
-    const { stage, cell, data, box } = this,
+    const { stage, cell, data, box, tiles } = this,
       { eye, frustum, clip } = stage,
       far = this.reach[3],
       n = Math.ceil(far / cell),
@@ -835,6 +899,9 @@ export class Cover {
           box.min.set(x - 1, y - e, z - 1);
           box.max.set(x + cell + 1, y + e, z + cell + 1);
           if (!frustum.intersectsBox(box) || this.#barren(cx + i, cz + j, d)) continue;
+          const known = this.rooted.of(cx + i, cz + j, d, per, stage.frame);
+          if (known && !known.k.length) continue;
+          tiles[k] = known;
           data[k * 4] = x;
           data[k * 4 + 1] = z;
           data[k * 4 + 2] = cx + i;
@@ -842,8 +909,8 @@ export class Cover {
           k++;
         }
     this.u.uPer.value = per;
-    this.g.instanceCount = k * per;
-    this.mesh.visible = k > 0;
+    if (k) this.#list(k, per);
+    this.mesh.visible = k > 0 && this.g.instanceCount > 0;
     this.tex.needsUpdate = true;
   }
 }

@@ -47,6 +47,7 @@ import { Artists } from './artists.js';
 import { Gallery } from './gallery.js';
 import { PaperMaps } from './papermaps.js';
 import { Bounties } from './bounties.js';
+import { Lying } from './lying.js';
 import { Salvage } from './salvage.js';
 import { Crows } from './crows.js';
 import { Starlings } from './starlings.js';
@@ -55,6 +56,7 @@ import { Till } from './till.js';
 import { Journeys } from './journeys.js';
 import { Herons } from './herons.js';
 import { Colonies } from './marmots.js';
+import { Shoreseals, lain } from './seals.js';
 import { Blackbirds } from './nests.js';
 import { Treetops } from './treetops.js';
 import { Underwater } from './underwater.js';
@@ -172,7 +174,8 @@ const sound = new Sound(),
       tidy(x, z) ||
       swept(x, z, 3) ||
       loneNear(x, z, 10).length > 0 ||
-      hallowed(x, z),
+      hallowed(x, z) ||
+      lain(x, z),
   }),
   plants = growing(stage),
   grove = forest(stage, FAR[0]),
@@ -249,6 +252,7 @@ join(g, { sea: new Sea(g) }); // the tide, the swell and the shore in the west
 join(g, { rovers: new Foragers(g) }); // foxes and wild boar
 join(g, { ibex: new Goats(g) }); // wild goats on the ledges of the mountains
 join(g, { marmots: new Colonies(g) }); // on the mountain meadows
+join(g, { seals: new Shoreseals(g) }); // on the coast in the west
 join(g, { nests: new Blackbirds(g) }); // on the stools of a wood that was cut
 join(g, { treetops: new Treetops(g) }); // dreys, and owls in hollow trees
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
@@ -278,6 +282,7 @@ g.standing.mood = (a, b) => {
   return S?.[a] && S[b] ? (trade.atWar(a, b) ? -0.75 : Math.min(0, S[a].regard[b] * 0.4)) : 0;
 };
 join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by the road
+join(g, { lying: new Lying(g) }); // what was lost or put down, and who takes it
 join(g, { craft: new Craft(g) });
 join(g, { finds: new Finds(g) }); // deer trails, what the wolves left, cold fires
 join(g, { crows: new Crows(g) }); // crows and magpies, and what they gather round

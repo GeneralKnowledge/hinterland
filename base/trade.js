@@ -17,6 +17,7 @@
 //   gatefolk: true if those who live before the gates of a city are somebody (gatefolk.js),
 //   crossings: where a house beside the road could live, as inns.js has it }
 import { easiest } from './easiest.js';
+import { Lies } from './lies.js';
 import { stray, stroll } from './winding.js';
 import { YEAR } from './world.js';
 import { crop } from './climate.js';
@@ -122,6 +123,7 @@ export class Trade {
     // what was done to whom in each city, and what its judge made of it, by its node (cases.js)
     this.cases = Object.fromEntries(this.sides.map(id => [set.sides[id].seat, new Cases(this, set.sides[id].seat, id)])); // prettier-ignore
     if (set.crossings) this.inns = new Inns(this); // the houses beside the road (inns.js)
+    this.lies = new Lies(this); // what lies about and is worth picking up (lies.js)
   }
   // Chance, a stream for each kind of thing (random.js).
   r(of) {
@@ -419,6 +421,7 @@ export class Trade {
     }
     p.count = p.men.length;
     this.sickness.sets(p);
+    this.lies.fits(p, TIERS);
     this.s.parties.push(p);
     return p;
   }
@@ -439,6 +442,7 @@ export class Trade {
     this.#end(p);
   }
   #end(p) {
+    this.lies[p.men.some(m => m.hp > 0) ? 'home' : 'fell'](p);
     this.purses.home(p, this.s.nodes[p.to] ? p.to : p.from); // whoever is left of them sees to it
     this.s.parties = this.s.parties.filter(o => o !== p);
   }
@@ -746,6 +750,7 @@ export class Trade {
         for (let i = 0; i < 60 && s.fights.includes(f); i++) this.round(f);
       }
     this.#meet();
+    this.lies.step();
     for (const id in this.works) this.works[id].step();
     this.inns?.step();
     for (const id in this.lofts) this.lofts[id].step();
@@ -1141,6 +1146,7 @@ export class Trade {
       }
       this.purses.won(won, lost);
     }
+    this.lies.over(f, won, lost, TIERS);
     if (lost.kind === 'cart') {
       s.tally.lost++;
       const q = this.nearest(f.x, f.z);
@@ -1558,6 +1564,7 @@ export class Trade {
     }
     for (const n of this.set.nodes) this.#live(n, season);
     this.purses.dawn();
+    this.lies.dawn();
     for (const id in this.gates) this.gates[id].dawn();
     for (const id in this.lofts) this.lofts[id].dawn();
     for (const g of [...s.gangs]) {

@@ -178,7 +178,7 @@ export class Dealings {
     this.#needs();
     this.#watches();
     if (this.on('slip')) this.#slips();
-    for (const p of L.grown()) {
+    for (const p of L.movers()) {
       if (!b.is(p) || !L.home(p) || L.apart(p) || b.get(p).ill || this.c('day') > 0.35) continue;
       this.#minds(p);
     }
@@ -206,7 +206,7 @@ export class Dealings {
   // Small things go wrong at what somebody happens to be doing.
   #slips() {
     const { L, b } = this;
-    for (const p of L.grown()) {
+    for (const p of L.movers()) {
       const h = L.home(p);
       if (!h || L.apart(p) || b.get(p).ill || this.c('slip') > 0.0025 * (1 + 3 * this.tired(p))) continue;
       const roll = this.c('slip'),

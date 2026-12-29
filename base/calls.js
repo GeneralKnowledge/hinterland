@@ -151,7 +151,19 @@ const CALLS = {
   nestling: { n: [3, 6], gap: 0.12, len: 0.07, f: 3700, bend: [1.05, 1.2, 0.85], form: [[4300, 2, 1]], air: 0.25, v: 0.1 }, // prettier-ignore
   scold: { n: [4, 9], gap: 0.17, len: 0.05, f: 2300, bend: [1.25, 1.1, 0.8], form: [[2900, 2.5, 1], [5200, 3, 0.4]], air: 0.35, v: 0.24 }, // prettier-ignore
   gull: { n: [2, 6], gap: 0.42, len: 0.3, f: 760, bend: [0.8, 1.35, 1.25, 0.85], form: [[1500, 3, 1], [2900, 3, 0.7]], air: 0.22, v: 0.4 }, // prettier-ignore
-  laugh: { n: [5, 9], gap: 0.2, len: 0.12, f: 690, bend: [1, 1.2, 0.8], form: [[1400, 3, 1], [2700, 3, 0.8]], air: 0.35, v: 0.32 }, // a gull too
+  laugh: {
+    n: [5, 9],
+    gap: 0.2,
+    len: 0.12,
+    f: 690,
+    bend: [1, 1.2, 0.8],
+    form: [
+      [1400, 3, 1],
+      [2700, 3, 0.8],
+    ],
+    air: 0.35,
+    v: 0.32,
+  }, // a gull too
   magpie: { n: [5, 11], gap: 0.082, len: 0.05, f: 1050, bend: [1.15, 1, 0.7], form: [[1900, 2.5, 1], [3300, 3, 0.8]], air: 0.9, v: 0.42 }, // prettier-ignore
   fox: { n: [1, 3], gap: 1.5, len: 0.85, f: 640, bend: [0.8, 1.25, 1.1, 0.6], shake: [31, 0.1, 0.6], form: [[1300, 3, 1], [2700, 3, 0.8]], air: 0.4, v: 0.55 }, // prettier-ignore
   heron: { n: [1, 2], gap: 0.7, len: 0.32, f: 250, bend: [1.1, 1, 0.8], shake: [44, 0.22, 0.8], form: [[950, 3, 1], [2100, 3, 0.8]], air: 0.6, v: 0.45 }, // prettier-ignore
@@ -188,6 +200,8 @@ const CALLS = {
   // cranes on a journey trumpet, rolling and far to be heard
   crane: { n: [2, 3], gap: 0.34, len: 0.34, f: 720, bend: [0.86, 1.12, 0.94], form: [[1150, 4, 1], [2300, 4, 0.7]], air: 0.1, v: 0.55 }, // prettier-ignore
   chuck: { n: [4, 9], gap: 0.13, len: 0.05, f: 900, bend: [1.2, 1, 0.6], form: [[1700, 3, 1], [3600, 3, 0.8]], air: 0.5, v: 0.4 }, // prettier-ignore
+  seal: { n: [1, 2], gap: 2.1, len: 1.9, f: 235, bend: [0.8, 1.2, 1.32, 1.1, 0.75], shake: [5.5, 0.03, 0.2], form: [[430, 3, 1], [900, 4, 0.5]], air: 0.12, v: 0.5 }, // prettier-ignore
+  sealpup: { n: [1, 3], gap: 0.95, len: 0.6, f: 520, bend: [0.9, 1.2, 1.1, 0.85], form: [[900, 3, 1], [1700, 4, 0.5]], air: 0.12, v: 0.3 }, // prettier-ignore
   squeak: {
     n: [2, 5],
     gap: 0.06,

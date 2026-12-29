@@ -124,6 +124,18 @@ most in life, so that they can be seen, and call to each other. They do not come
 Swallows come early in April and go in the last days of September. They hunt low over the lake, over meres and marsh pools and round the villages. After midsummer, when the young ones fly, there are more. Their nests in
 barns are not built yet.
 
+## Seals on the coast
+
+Grey seals. Fifteen places along the coast have them, always the same ones and no two within 260 m of each other*: sand banks the tide leaves dry, and flat rocks a little above high water. Five to ten lie on a bank and two to four on a rock*;
+in life there are often far more. Bulls are dark with pale blotches and heavier, cows pale with a lighter belly. They come up when the tide has left their places and go when it covers them. On land one does not walk: a bend runs forward along its
+back, about twice a second, the hind end stays on the ground and is dragged along, and a grey seal goes 0.8 of its own length in a second. They doze, lie on one side, scratch, look round, and lift head and tail when the water touches them.
+
+Harbour seals in Denmark noticed somebody on foot 200 to 425 m away and fled at 165 to 260 m, less readily while they had young. Here that is 62 m and 25 m*, or nobody would ever see one from near by. Elsewhere about half were back half an hour after a boat
+had driven them off; here they come back after about a minute of quiet*. In the water they stay under most of the time and come up upright, only the head out; they look at whoever stands on the beach.
+
+Pups are born in autumn, with a white coat, and first swim at about 18 days; the mother suckles for 20 days and then leaves. A day here is nearly four of life, so a pup is white for five days and gone after nine*. It lies above the reach of the
+tide and does not flee; its mother goes later than the others and is back sooner. They are only there to be seen: nobody hunts them, and no town lives on them.
+
 ## Under the lake
 
 Where the water is some half a metre to four metres deep, weed stands in drifts on the bed*: pondweed with leaves that clasp the stem, few of them low down where it is dark, and long ribbons. It is highest late in
@@ -218,6 +230,7 @@ What grows changes with height, as in the Alps, squeezed into a land whose highe
 - Young ones: [water deer, with red deer compared](https://www.wildlifeonline.me.uk/animals/article/water-deer-reproduction-suckling-behaviour) · [cygnets](https://birdfact.com/articles/baby-swans)
 - Blackbirds: [the numbers](https://bto.org/learn/about-birds/birdfacts/blackbird) · [nest and food](https://www.songbird-survival.org.uk/songbirds/blackbird)
 - Meetings: [ravens and wolves](https://www.washington.edu/news/2026/03/12/instead-of-tracking-wolves-to-prey-ravens-remember-and-revisit-common-kill-sites) · [roe deer and wild boar](https://stud.epsilon.slu.se/19591/)
+- Seals: [grey seal](https://www.wildlifeonline.me.uk/animals/species/grey-seal) · [how seals move on land](https://cob.silverchair.com/jeb/article-pdf/doi/10.1242/jeb.180117/1903428/jeb180117.pdf) · [how near they let people](https://tethys.pnnl.gov/publications/behavioural-responses-harbour-seals-human-induced-disturbances) · [when they come back](https://research-repository.st-andrews.ac.uk/handle/10023/20561)
 - Travellers: [cranes](https://en.wikipedia.org/wiki/Common_crane) · [how a V works](https://www.nature.com/articles/nature12939) · [swallows](https://bto.org/understanding-birds/birdfacts/swallow)
 - Under water: [weed that reaches the surface](https://pmc.ncbi.nlm.nih.gov/articles/PMC10907357) · [where small fish are by day](https://lup.lub.lu.se/record/941600)
 - Weather: [deer](https://thedeerinitiative.co.uk/wp-content/uploads/2024/07/deer-behaviour.pdf) · [goats](https://stir.ac.uk/research/hub/publication/642895) · [swans and ice](https://theswansanctuary.org.uk/cause/swan-stuck-in-the-ice/) · [beavers in winter](https://www.nps.gov/gaar/learn/nature/beaver-natures-engineer.htm) · [water over beaver dams](https://pubs.aina.ucalgary.ca/arctic/Arctic43-3-223.pdf)

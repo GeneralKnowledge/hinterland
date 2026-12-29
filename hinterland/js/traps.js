@@ -670,9 +670,8 @@ export class Traps {
   loads() {
     const { hive } = this.kit,
       bees = hive > 0 ? [hive === 1 ? 'a hive with bees in it' : `${hive} hives with bees in them`] : [];
-    return bees.concat(Object.keys(MAKES)
-      .filter(k => this.kit[k] > 0)
-      .map(k => (this.kit[k] === 1 ? MAKES[k].one : `${this.kit[k]} ${MAKES[k].many}`)));
+    const own = Object.keys(MAKES).filter(k => this.kit[k] > 0);
+    return [...bees, ...own.map(k => (this.kit[k] === 1 ? MAKES[k].one : `${this.kit[k]} ${MAKES[k].many}`))];
   }
 
   // ------------------------------------------------------------------ every frame, before the figure moves

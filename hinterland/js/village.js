@@ -121,9 +121,20 @@ export class Village {
     while (this.b.day < this.today && performance.now() < end) {
       this.L.step();
       this.names.look();
+      this.#gone();
       this.#late();
     }
     return this.b.day >= this.today;
+  }
+  // Whoever has gone on from the wood round here to somewhere else (lives/law.js), or left by themselves, is on the road, and may turn up in another place.
+  #gone(e = this.b.w.events.findLast(e => e.kind === 'wandered' && e.day === this.b.day)) {
+    const { trade } = this.g.roads ?? {},
+      p = e?.by;
+    if (!p || !trade?.residents || this.b.day < this.today - 2) return; // long ago, and nobody knows
+    this.#known();
+    const x = this.b.get(p),
+      t = this.L.temper(p);
+    trade.residents.leaves({ from: 'wood:' + TOWN, why: e.what ?? 'banished', coin: e.kind === 'wentoff' ? e.n : 0, folk: [{ name: x.name, sex: x.sex, age: this.L.age(p), kind: t.kind, bold: t.bold, mind: p }] }); // prettier-ignore
   }
   // The traveller has not brought back what they borrowed.
   #late() {
@@ -172,23 +183,26 @@ export class Village {
       this.L.die(id, 'violence', e);
     });
   }
+  // Whoever asks base/memory.js about one of them is told from their own book.
+  #known() {
+    const { L, b } = this,
+      all = this.g.roads?.trade?.lives;
+    if (!all) return;
+    L.marked.also = p => all.own(p).filter(m => m.day <= b.day + this.from + 1).map(m => ({ ...m, day: m.day - this.from })); // prettier-ignore
+    all.elsewhere = id => {
+      if (!/^p\d+$/.test(id) || !b.w.people.some(o => o.id === id)) return null;
+      const l = L.marked.life(id, false),
+        moments = l.moments.map(m => ({ ...m, day: m.day + this.from })),
+        spells = l.spells.map(s => ({ ...s, from: s.from + this.from, until: s.until === undefined ? undefined : s.until + this.from })); // prettier-ignore
+      return { ...l, moments, spells };
+    };
+  }
   // Tells the forest who lives in the two places today.
   #bodies() {
     const { L, b, world } = this,
       { at, rest } = L;
     this.done = b.day;
-    // whoever asks base/memory.js about one of them is told from their own book
-    const all = this.g.roads?.trade?.lives;
-    if (all) {
-      L.marked.also = p => all.own(p).filter(m => m.day <= b.day + this.from + 1).map(m => ({ ...m, day: m.day - this.from })); // prettier-ignore
-      all.elsewhere = id => {
-        if (!/^p\d+$/.test(id) || !b.w.people.some(o => o.id === id)) return null;
-        const l = L.marked.life(id, false),
-          moments = l.moments.map(m => ({ ...m, day: m.day + this.from })),
-          spells = l.spells.map(s => ({ ...s, from: s.from + this.from, until: s.until === undefined ? undefined : s.until + this.from })); // prettier-ignore
-        return { ...l, moments, spells };
-      };
-    }
+    this.#known();
     for (const [place, s] of [
       [TOWN, at.town],
       [FARM, at.village],
@@ -621,7 +635,8 @@ export class Village {
   }
   goes(id, why) {
     if (why === 'dead') return this.back(id, { by: 'you', dead: true });
-    if (this.#is(id)) this.L.goesOff(id, ['wild', 'shame', 'afraid'].includes(why) ? why : null);
+    const e = this.#is(id) && this.L.goesOff(id, ['wild', 'shame', 'afraid'].includes(why) ? why : null);
+    if (e && why !== 'wild') this.#gone(this.b.get(e));
     this.done = -1;
   }
   // How it went for them. by: 'you' where it was the traveller's doing.

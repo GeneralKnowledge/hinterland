@@ -1366,12 +1366,15 @@ export class Lives {
     const { b } = this,
       h = this.home(p),
       place = b.place(p),
-      e = b.tell('wentoff', { by: p, place, what, why, w: 3 }),
+      alone = b.members(h).length === 1,
+      coin = Math.floor(this.has(h, 'coin') / (alone ? 1 : 2 * b.members(h).length)),
+      e = b.tell('wentoff', { by: p, place, what, why, n: coin, w: 3 }),
       post = this.job(p);
     if (post) b.pass(post.id, 'held', null, e);
     b.get(p).wants = [];
     for (const q of this.people()) if (q !== p && b.place(q) === place) this.hear(q, e);
-    if (b.members(h).length === 1) for (const [k, n] of Object.entries({ ...b.get(h).holds })) if (k === 'coin' || FOOD.includes(k)) this.leaves(h, k, n); // prettier-ignore
+    if (coin) this.leaves(h, 'coin', coin);
+    if (alone) for (const [k, n] of Object.entries({ ...b.get(h).holds })) if (k === 'coin' || FOOD.includes(k)) this.leaves(h, k, n); // prettier-ignore
     b.settle(p, null, e, 'left');
     this.emptied(h, null, e);
     return e;

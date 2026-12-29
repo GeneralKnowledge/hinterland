@@ -5,6 +5,7 @@ import { smooth, lerp, hash } from 'base/random.js';
 import { beside } from 'base/townplan.js';
 import { HALF } from 'base/townfill.js';
 import { within } from '../cities.js';
+import { road } from '../residents.js';
 import { Street, BEGIN, DAWN, SHUT, PENCE, VERSION } from './rules.js';
 import { pack, unpack } from './pack.js';
 import { Said } from './said.js';
@@ -61,6 +62,7 @@ export class StreetLife {
       far: (id, [, , x, z], [u, v]) => city.path(this.#at(x, z), this.#at(u, v), this.side(id)).long,
       stands: city.site.fill.gaps.map(g => [g.x, g.z, Math.max(g.wide, g.deep) / 2]),
       from: T ? T.set.nodes.filter(n => n.kind !== 'city').slice(0, 14).map(n => n.name) : ['the hills'], // prettier-ignore
+      road: road(() => city.trade, city.name), // where those go who leave, and come from who arrive
       // What the rest of the world does to the street, once it has caught up with today.
       dear: () => (this.late() ? 0 : (city.trade?.s.nodes[city.name]?.hunger ?? 0)),
       rain: () => !this.late() && (city.g.air?.rain ?? 0) > 0.3,

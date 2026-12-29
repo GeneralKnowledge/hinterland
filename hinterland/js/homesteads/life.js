@@ -241,6 +241,7 @@ export class Farms {
       const h = [...A.homes].sort((x, y) => y.folk.length - x.folk.length)[0],
         old = h.folk.find(p => this.age(p) > 62),
         p = old ?? h.folk.find(p => this.age(p) > 16 && p !== h.folk[0]) ?? h.folk.at(-1);
+      if (!old && this.age(p) > 16) this.#sets(o, h, p, want < now - 1 ? 'hunger' : null);
       this.#gone(A, h, p);
       now--;
     }
@@ -276,11 +277,40 @@ export class Farms {
         this.note?.('new homestead', o, { to: o.id, name: `${h.folk[0].name} ${h.line}`, w: 2 });
       } else {
         const h = [...A.homes].sort((x, y) => x.folk.length - y.folk.length)[0];
-        h?.folk.push(this.#person(+(this.r('families') < 0.5), 16 + 20 * this.r('families'), day));
+        if (h && !this.#arrives(o, h, day)) h.folk.push(this.#person(+(this.r('families') < 0.5), 16 + 20 * this.r('families'), day)); // prettier-ignore
       }
       if (!A.homes.length) break;
       now++;
     }
+  }
+  // One of them goes to look for something else, with their share, and may be found again where they went (base/residents.js).
+  #sets(o, h, p, why) {
+    const coin = Math.floor(h.coin / (h.folk.length + 1));
+    h.coin -= coin;
+    this.trade()?.residents.leaves({ from: o.id, why, coin, folk: [{ name: p.name, sex: p.sex, age: this.age(p), mind: 'farm:' + p.id }] }); // prettier-ignore
+  }
+  // And one of those has come here, and is taken in.
+  #arrives(o, h, day) {
+    const R = this.trade()?.residents,
+      m = R?.comes(o.id, { most: 1, fits: m => m.day > day - 60 && (day - m.folk[0].born) / YEAR < 50 });
+    if (!m) return false;
+    const [q] = m.folk,
+      p = { ...this.#person(q.sex ?? 0, q.age, day), name: q.name };
+    if (q.sex === undefined) p.sex = +(hash(p.id, 1, 1637) < 0.5);
+    h.folk.push(p);
+    h.coin += Math.round(m.coin);
+    h.took = { name: p.name, from: m.from, day };
+    R.settles(q, 'farm:' + p.id);
+    return true;
+  }
+  // Somebody of a house goes to live in the wild: whoever could go without leaving it empty. Trade counts them itself.
+  mayGo(id) {
+    const o = this.somebody(id);
+    return !!o && o.h.folk.length > 1 && o.p !== o.h.folk[0] && this.age(o.p) > 16;
+  }
+  goes(id) {
+    const o = this.somebody(id);
+    if (o) this.#gone(this.s.at[o.node], o.h, o.p);
   }
   #gone(A, h, p) {
     h.folk = h.folk.filter(q => q !== p);

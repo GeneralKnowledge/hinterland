@@ -269,6 +269,19 @@ export class Street {
       h = (s.houses['h' + s.next] = { id: 'h' + s.next++, trade, home, coin: 0, stuff: 3, bread: 4, late: 0, hungry: 0, folk: [], likes: {}, fell: null, came: null }); // prettier-ignore
     this.all = null;
     h.coin = { landlord: 420, reckoner: 220, baker: 160 }[trade] ?? (KEYS.has(trade) ? 70 : trade in CRAFTS ? 34 : 12 + Math.floor(this.r('people') * 14)); // prettier-ignore
+    // somebody who has left another place, if there is anybody; else nobody here knows where they were before
+    const had = this.set.road?.comes(7);
+    if (had) {
+      h.coin += had.coin;
+      for (const q of had.folk) {
+        const p = this.#born(h, q.age, q.name);
+        p.kind = q.kind ?? p.kind;
+        p.bold = q.bold ?? p.bold;
+        q.settles(p.id);
+      }
+      h.came = this.tell('came', { by: this.head(h).id, what: trade, place: home, w: 3, from: had.from, because: { afraid: 'hunger', debts: 'work' }[had.why] ?? 'work', why: [] }); // prettier-ignore
+      return h;
+    }
     const old = 20 + Math.floor(this.r('people') * 26),
       p = this.#born(h, old);
     if (trade !== 'spinner' && this.r('people') < 0.75)
@@ -1317,14 +1330,21 @@ export class Street {
     for (const d of s.debts) if (d.owed === h.id) d.owed = to.id;
     s.debts = s.debts.filter(d => d.owed !== d.owes);
   }
+  // They are on the road now, with so many pence, and may turn up somewhere else (set.road, ../residents.js).
+  #sets(h, folk, coin, why) {
+    if (!this.set.road) return;
+    h.coin -= coin;
+    this.set.road.goes(folk.map(p => ({ id: p.id, name: p.name, age: this.age(p), kind: p.kind, bold: p.bold })), coin, why); // prettier-ignore
+  }
   // Somebody goes away for good by themselves; with the last grown one goes the household. why: a word for it
-  goes(id, why) {
+  goes(id, why, told = true) {
     const { s } = this,
       p = s.people[id],
       h = p && this.of(p);
     if (!h || this.houses.length < 3) return false;
     if (!this.grown(h).some(q => q !== p)) return this.#leaves(h, null, why);
     this.tell('went away', { by: id, name: p.name, place: h.home, what: why, w: 2 });
+    if (told) this.#sets(h, [p], h.coin / (2 * h.folk.length), why);
     const o = s.orders.find(o => o.id === s.loads[id]);
     if (o) this.#spill(id, o, []);
     delete s.people[id];
@@ -1338,6 +1358,12 @@ export class Street {
   #leaves(h, why, what) {
     const { s } = this;
     this.tell('went away', { by: this.head(h).id, name: this.head(h).name, place: h.home, what, w: 2, why: why ? [why] : [] }); // prettier-ignore
+    this.#sets(
+      h,
+      h.folk.map(i => s.people[i]),
+      Math.max(0, h.coin),
+      what ?? (why ? 'debts' : null),
+    );
     for (const i of h.folk) (delete s.people[i], delete s.way[i]);
     h.folk = [];
     s.debts = s.debts.filter(d => d.owes !== h.id && d.owed !== h.id);

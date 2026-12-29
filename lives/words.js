@@ -94,3 +94,126 @@ export const WORDS = {
   sentword: () => ['S', ' sent somebody to ', 'O', ', because they were not speaking'],
   together: e => ['S', ` had help with ${NEED[e.what]}: ${e.who.length} came${e.more?.foes ? ', two of whom were not speaking' : ''}`], // prettier-ignore
 };
+
+// ---- what goes on from it (slots.js, ripples.js, missing.js). Told the same way; who else was in it is left out, since only two can be named.
+const a = w => `${/^[aeiou]/.test(w) ? 'an' : 'a'} ${w}`,
+  thing = w => good(w) ?? (w === 'coin' ? 'some coins' : w === 'dice' ? 'a pair of dice' : w ? a(w) : 'something'),
+  the = w => (!w ? 'something' : /^the /.test(w) ? w : `the ${w}`),
+  LET = { water: 'water', smoke: 'smoke', beasts: 'beasts', 'a fall': 'a fall', want: 'going without', delay: 'a long way round', noise: 'noise', 'less land': 'less ground to dig', 'a wrong reckoning': 'a wrong reckoning', 'short measure': 'short measure' }, // prettier-ignore
+  THOUGHT = { 'it was old': 'it was only old', 'on purpose': 'somebody had done it on purpose', 'a child': 'a child had done it', 'they never see to it': 'nobody there ever sees to anything', 'a sign': 'it was a sign' }, // prettier-ignore
+  BY = { age: 'it was old', 'a storm': 'a storm did it', frost: 'the frost did it', rain: 'the rain did it', 'a goat': 'a goat did it', 'a crow': 'a crow did it', haste: 'it had been mended in haste' }; // prettier-ignore
+Object.assign(WORDS, {
+  // things that lie about, and where they turn up
+  outofpocket: e => ['O', ` had paid for ${thing(e.what)} that was somebody else’s, and had to give it back`],
+  knewagain: e => ['S', ` knew ${thing(e.what)} again, in the hands of `, 'O'],
+  soldon: e => ['S', ` sold ${thing(e.what)} to `, 'O', e.more?.knew ? ', and knew where it came from' : ''],
+  gavestolen: e => [
+    'S',
+    ` gave ${thing(e.what)} to `,
+    'O',
+    e.more?.knew ? ', and did not say where it came from' : '',
+  ],
+  putback: e => ['S', ` brought ${thing(e.what)} back to `, 'O', e.more?.quiet ? ', and nobody saw who' : ''],
+  keptitin: () => ['S', ' knew of it and kept it in'],
+  // games, and two who shouldn't
+  played: e => [
+    'O',
+    ` won ${e.what === 'coin' ? `${e.n} ${e.n === 1 ? 'coin' : 'coins'}` : thing(e.what)} at dice in the house of `,
+    'S',
+  ],
+  cheated: e => [
+    'S',
+    ' cheated ',
+    'O',
+    ` at dice, for ${e.what === 'coin' ? `${e.n} ${e.n === 1 ? 'coin' : 'coins'}` : thing(e.what)}`,
+  ],
+  affair: e => [
+    'S',
+    e.more?.again ? ' went on seeing' : ' was seeing',
+    ' somebody else behind the back of ',
+    'O',
+  ],
+  livedwith: () => ['S', ' stayed with ', 'O', ' after all'],
+  leftthem: () => ['S', ' left ', 'O', ', and took the bed along'],
+  // the crowd
+  threw: e => [
+    'S',
+    ` threw ${e.what === 'mud' ? 'mud' : a(e.what)} at `,
+    'O',
+    e.more?.hit ? (e.more.where ? `, and hit the ${e.more.where}` : '') : ', and missed',
+  ],
+  losteye: () => ['S', ' lost the sight of an eye by what ', 'O', ' threw'],
+  calledso: e => ['O', ` has been called ${e.what} ever since`],
+  laughedat: () => ['S', ' laughed at ', 'O', ' in front of everybody'],
+  stoodby: () => ['S', ' went and stood beside ', 'O', ' while the others threw things'],
+  confessed: e => [
+    'S',
+    ' stood up in front of everybody and said: it was me',
+    e.to ? ', not ' : '',
+    e.to ? 'O' : '',
+  ],
+  spokeup: () => ['S', ' stood up in front of everybody and said who it really was: ', 'O'],
+  brokeseal: () => ['S', ' said aloud what had been told in confidence: that it was ', 'O'],
+  confided: () => ['S', ' told ', 'O', ' something in confidence'],
+  sentaway: e => ['S', ' sent ', 'O', e.what === 'to the brothers' ? ' away to the brothers' : e.what === 'to their own' ? ' away to relatives' : ` away to learn ${TRADE[e.what] ?? 'a trade'}`, e.more?.innocent ? ', for something another had done' : ''], // prettier-ignore
+  camehome: e => ['S', ' came home to ', 'O', e.what === 'priest' ? ' as a priest' : ''],
+  // something gives way
+  gaveway: e => [
+    `${the(e.what)} gave way`,
+    e.to ? ' at ' : '',
+    e.to ? 'O' : '',
+    `; ${BY[e.more?.cause] ?? 'nobody did it'}`,
+  ],
+  damaged: e => [
+    'S',
+    ` broke ${the(e.what)}`,
+    e.to ? ' of ' : '',
+    e.to ? 'O' : '',
+    e.more?.cause === 'haste' ? ', which had been mended in haste' : ', and did not mean to',
+  ],
+  wentmissing: e => ['O', ` missed ${thing(e.what)}, and nobody knew where it had gone`],
+  reached: e => ['O', e.more?.spoilt ? ` lost some ${e.more.spoilt} to` : e.more?.hurt ? ' had somebody hurt by' : e.more?.late ? ' was kept late by' : e.more?.short ? ' paid for' : ' had to put up with', ` ${LET[e.more?.lets] ?? 'what came'} from ${the(e.what)}`], // prettier-ignore
+  cametoolate: e => ['S', ` came too late for ${e.more?.for ?? 'a meeting'} with `, 'O'],
+  thoughtit: e => ['S', ` was sure ${THOUGHT[e.what] ?? 'of the reason'}`, e.to ? ': ' : '', e.to ? 'O' : ''],
+  spokeofit: e => ['S', ' went to ', 'O', ` about ${the(e.what)}`],
+  keptquiet: e => ['S', ` said nothing about ${the(e.what)}`],
+  turnedaside: e => ['S', ` turned the ${LET[e.what] ?? 'trouble'} aside, on to `, 'O'],
+  mendedit: e => [
+    'S',
+    ` mended ${the(e.what)}`,
+    e.to ? ' for ' : '',
+    e.to ? 'O' : '',
+    e.more?.good === false ? ', in haste' : '',
+  ],
+  madeuse: e => ['S', ` made use of it: ${e.more?.with ?? 'something'}`],
+  madedo: e => ['S', ` made do with ${e.more?.with ?? 'something else'} instead of ${the(e.what)}`],
+  setrule: e => ['S', ` said how it is to be with ${the(e.what)} from now on`],
+  leftsomething: e => ['S', ` left something at ${the(e.what)}, so that it would not happen again`],
+  turnedup: e => [
+    'S',
+    ` found ${thing(e.what)} of `,
+    'O',
+    e.more?.kept ? ', and kept it' : ', where nobody had looked',
+  ],
+  wasnobody: e => ['S', ` learned that nobody had taken the ${e.what}, and had thought it of `, 'O'],
+  becameusual: e => [`${e.more?.with ?? 'a stopgap'} at ${the(e.what)} became the way it is done`],
+  nobodyknows: e => [
+    `nobody knows any more why there is ${e.more?.with ?? 'that'} at ${the(e.what)}; people say: ${e.more?.says ?? 'it has always been so'}`,
+  ],
+  // somebody young is not at home
+  shutup: () => ['S', ' shut ', 'O', ' in'],
+  ranoff: () => ['S', ' ran off from home'],
+  sneaked: e => ['S', ` went off to ${e.what ?? 'the woods'} without a word`],
+  gone: () => ['O', ' was not at home, and nobody knew where'],
+  gaveaway: () => ['S', ' told ', 'O', ' where to look'],
+  suspected: () => ['S', ' was sure that ', 'O', ' had something to do with it'],
+  lookedfor: () => ['S', ' went looking for ', 'O', ' with the neighbours'],
+  sentmen: e => ['S', ` sent armed men through ${e.n} houses`],
+  searched: () => ['S', ' had ', 'O', ' turned upside down by armed men'],
+  foundher: e => ['S', ' found ', 'O', e.more?.guilty ? ', shut in' : ', hiding with friends'],
+  grumbled: () => ['S', ' said aloud that ', 'O', ' had gone too far'],
+  scar: () => ['S', ' came back with a scar, and tells it differently every time'],
+  escaped: () => ['S', ' told everybody of an escape'],
+  ownedup: () => ['S', ' told ', 'O', ' where they had really been'],
+  saidnothing: () => ['S', ' never told ', 'O', ' where they had been'],
+});

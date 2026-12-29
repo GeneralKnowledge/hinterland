@@ -91,7 +91,8 @@ export class Law {
             k,
             v:
               (e.to === p ? 0.55 : 0.6 * L.hurt(p, e) + (dead ? 0.5 : -0.1)) +
-              0.3 * L.temper(p).dutiful -
+              0.3 * L.temper(p).dutiful +
+              1.2 * (L.grave(e) - 0.6) -
               0.7 * Math.max(0, L.feel(p, e.by)),
           })) // prettier-ignore
           .sort((x, y) => y.v - x.v || id(x.p, y.p))[0];

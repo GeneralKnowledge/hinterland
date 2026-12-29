@@ -1,4 +1,4 @@
-// A trial, beside the game, that goes with dealings.js and slots.js: how one small thing leads to another when nobody meant it to.
+// Goes with dealings.js and slots.js, and lives in the game through more.js: how one small thing leads to another when nobody meant it to.
 // Everything in it goes round one circle, and no part knows of any other:
 //   something is no longer as it was  ->  it reaches somebody  ->  they think they know why  ->  they do something about it  ->  something is no longer as it was
 // Each part is a table, and a line in it says only what a thing is. What it does with all the others follows. So a new thing, beast or weather is one line:
@@ -87,9 +87,9 @@ export const OBJECTS = {
 // hits: things that are like this. often: a day. who: somebody did it, and may know. when: which part of the year.
 export const CAUSES = {
   age: { hits: ['old'], often: 0.02 },
-  'a storm': { hits: ['high'], often: 0.02, many: 2, when: [0.15, 0.6] },
+  'a storm': { hits: ['high'], often: 0.02, many: 2, when: [0.15, 0.6], wet: true },
   frost: { hits: ['wet', 'stone'], often: 0.03, when: [0.3, 0.6] },
-  rain: { hits: ['earth', 'low'], often: 0.03, when: [0.1, 0.8] },
+  rain: { hits: ['earth', 'low'], often: 0.03, when: [0.1, 0.8], wet: true },
   'a goat': { hits: ['straw', 'low'], often: 0.012, beast: true },
   'a crow': { hits: ['hollow'], often: 0.012, beast: true, brings: true },
   'a child': { hits: ['loose', 'low'], often: 0.03, who: q => q < 14 },
@@ -130,10 +130,10 @@ export class Ripples {
     Object.assign(this, { L, b: L.b, D, S });
     this.objects = OBJECTS;
   }
-  // extra: more lines for OBJECTS, for this world only; less: which are left out
-  begin({ extra = {}, less = [] } = {}) {
+  // extra: more lines for OBJECTS, for this world only; less: which are left out; often: how often something gives way, 1 is as the trial was
+  begin({ extra = {}, less = [], often = 1 } = {}) {
     const { L, b } = this;
-    L.rest.ripples = { extra, less, bad: [], use: [], shy: {}, lost: [], n: 0, weak: {} };
+    L.rest.ripples = { extra, less, often, bad: [], use: [], shy: {}, lost: [], n: 0, weak: {} };
     this.homes = null;
   }
   get r() {
@@ -177,7 +177,9 @@ export class Ripples {
   }
   #near(p, from = 14) {
     const { L, b } = this;
-    return L.people().filter(q => q !== p && L.age(q) >= from && b.place(q) === b.place(p) && !b.get(q).ill);
+    return L.people().filter(
+      q => q !== p && q !== L.rest.you && L.age(q) >= from && b.place(q) === b.place(p) && !b.get(q).ill,
+    );
   }
 
   step() {
@@ -189,7 +191,10 @@ export class Ripples {
       if (homes.length < 4) continue;
       for (const [cause, x] of Object.entries(CAUSES)) {
         if (x.when && (when < x.when[0] || when > x.when[1])) continue;
-        if (this.c('causes') < x.often * 0.55) for (let i = 0; i < (x.many ?? 1); i++) this.#happens(place, homes, cause, x); // prettier-ignore
+        // Where the sky is known (faith.js keeps today's, from base/climate.js) a storm or rain does it only on a day when something falls.
+        const sky = x.wet && L.rest.faith?.sky;
+        if (sky && !sky.rain) continue;
+        if (this.c('causes') < x.often * 0.55 * (r.often ?? 1) * (sky ? 2 : 1)) for (let i = 0; i < (x.many ?? 1); i++) this.#happens(place, homes, cause, x); // prettier-ignore
       }
       // What was mended badly gives way again.
       for (const k of Object.keys(r.weak)) {
@@ -211,7 +216,7 @@ export class Ripples {
       l = kinds.flatMap(k => (this.o(k).of === 'all' ? [[k, null], [k, null]] : homes.filter(h => this.#has(h, k)).map(h => [k, h]))), // prettier-ignore
       [kind, of] = this.#one(l, 'happens') ?? [];
     if (!kind) return;
-    const by = x.who ? this.#one(L.people().filter(q => b.place(q) === place && x.who(L.age(q)) && L.age(q) > 5 && !b.get(q).ill && L.home(q) !== of).sort(id), 'happens') : null; // prettier-ignore
+    const by = x.who ? this.#one(L.people().filter(q => q !== L.rest.you && b.place(q) === place && x.who(L.age(q)) && L.age(q) > 5 && !b.get(q).ill && L.home(q) !== of).sort(id), 'happens') : null; // prettier-ignore
     if (x.who && !by) return;
     this.#breaks(kind, of, place, cause, by, []);
   }

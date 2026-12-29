@@ -1,4 +1,4 @@
-// A trial, beside the game, that goes with dealings.js: somebody isn't where they should be. What has happened to them is one thing, what those at home think has
+// Goes with dealings.js, and lives in the game through more.js: somebody isn't where they should be. What has happened to them is one thing, what those at home think has
 // happened is another, and what is done about it follows from the second, by whoever has the power to. No case is written down anywhere: why they are gone, who
 // is suspected, whether houses are searched, who gets hurt and what is told afterwards each come from the people it happens to.
 // Everything is an event and somebody's belief about it (days.js), so grudges, gossip and justice go on from there by themselves.
@@ -50,7 +50,15 @@ export class Missing {
     for (const p of L.people()) {
       const age = L.age(p),
         t = L.temper(p);
-      if (age < 8 || age > 21 || L.apart(p) || b.get(p).ill || this.r.open.some(x => x.p === p)) continue;
+      if (
+        p === L.rest.you ||
+        age < 8 ||
+        age > 21 ||
+        L.apart(p) ||
+        b.get(p).ill ||
+        this.r.open.some(x => x.p === p)
+      )
+        continue;
       if (this.c() < 0.0011 * this.r.often * (0.4 + t.bold + 0.6 * t.open)) this.#out(p, age, t);
     }
   }

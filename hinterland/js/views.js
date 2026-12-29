@@ -1,9 +1,11 @@
 // What people draw who go out of the house: places of the land that everybody knows, and where one stands to see them. tools/drawings.mjs goes there and takes a plate of
-// each (drawings/), gallery.js has it drawn by whoever it was. at: one of the places of the menu (places.js) or [x, z, yaw, pitch]; hour: of the day, 0 sunrise
+// each (drawings/), gallery.js has it drawn by whoever it was. at: one of the places of the menu (places.js) or [x, z, yaw, pitch]; hour: of the day, 0 sunrise;
+//   from: { back, up, side, yaw, pitch } metres away from there, on somebody's roof
 //   kind: what of, as artists.js picks it; near: metres, so far one has heard of it, and might have a picture of it on the wall without having been there
 //   says: what is written under it
 export const VIEWS = {
-  cathedral: { at: 'Hartholm, the cathedral', kind: 'church', near: 9e3, says: ['The great church at Hartholm', 'Hartholm. One has to bend one’s head back', 'The cathedral, before it rang'] },
+  cathedral: { at: 'Hartholm, the cathedral', from: { back: 25, up: 16, pitch: 0.02 }, tall: 0.78, mid: [0.5, 0.55], kind: 'church', near: 9e3, says: ['The great church at Hartholm', 'Hartholm. One has to bend one’s head back', 'The cathedral, before it rang'] },
+  roofs: { at: 'Hartholm, the cathedral', from: { back: 35, up: 20, side: -28, yaw: -0.6, pitch: -0.05 }, kind: 'church', near: 9e3, says: ['Hartholm from a roof. I was not supposed to be there', 'The church and the castle, looking at each other', 'All those chimneys'] },
   nave: { at: 'Hartholm, inside the cathedral', kind: 'church', near: 9e3, says: ['Inside, when it was empty', 'The light, at about noon', 'Hartholm, inside. Nobody spoke'] },
   statues: { at: 'Hartholm, the statues', kind: 'town', near: 4e3, says: ['The old rulers, in a row', 'They look better in stone, somebody said'] },
   hartholm: { at: 'Hartholm, before the gate', kind: 'town', near: 6e3, says: ['Hartholm, from outside', 'The gate, before they let us in'] },

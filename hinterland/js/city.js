@@ -1017,8 +1017,9 @@ export class City extends Part {
       const dx = o.x - eye.x,
         dz = o.z - eye.z,
         d = hypot(dx, dz),
-        busy = fray.has(W.tag * 1e5 + m.p.id);
-      if (d > see) return;
+        id = W.tag * 1e5 + m.p.id,
+        busy = fray.has(id) || !!people.makeway?.has(id); // or late, because soldiers came by
+      if (d > see || this.g.shut?.(o.x, o.z)) return; // or sent away: a street is being searched (raided.js)
       seen++;
       // whoever has a body keeps it a little longer, or they would go to and fro at the edge
       const has = throng.of(m).bodied >= throng.tick - 1;

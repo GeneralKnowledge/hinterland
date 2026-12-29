@@ -8,6 +8,7 @@ import { Mason } from 'base/blocks.js';
 import { WOOD } from 'base/stuff.js';
 import { GEAR, WEAR } from 'base/crowd.js';
 import { put, rag, sack, basket, stool, barrel } from 'base/goods.js';
+import { lying } from './search.js';
 import { hash } from 'base/random.js';
 
 const { sin, cos, atan2, PI } = Math,
@@ -75,28 +76,31 @@ export class Sweep {
     this.#thing(`heap ${house}`, { x, y: this.up(x, z), z, yaw: PI * 2 * h(60) }, b);
   }
   show(f, t) {
-    this.search.each(t, (id, { spear, basket, down, killed, rises, shoved, since, act, ...o }) => {
-      const man = this.men.has(id),
-        n = Math.round(t - since); // the same for as long as it goes on
-      Object.assign(o, { y: this.up(o.x, o.z), act, exact: true, doing: 'city', says: SAYS[man ? 0 : rises || o.lame ? 2 : 1][id % (rises || o.lame ? 2 : 4)], gear: spear ? GEAR.spear : basket ? GEAR.basket : GEAR.none }); // prettier-ignore
-      if (man) {
-        Object.assign(o, MEN, { worn: WEAR.helmet });
-        if (act === 'shove') Object.assign(o, { gear: GEAR.spear, time: since });
-        else if (!basket && !act) o.gear = GEAR.spear;
-      }
-      if (down) Object.assign(o, { down: true, fall: 'front', killed, act: undefined, go: 0 });
-      if (rises) o.once = this.#once(id, n, { name: 'laytoidle', from: 0.36, to: 1, rate: 1.1 });
-      if (shoved && since < 0.8)
-        o.once = this.#once(id, n, { name: 'hit-knockback', from: 0.1, to: 0.42, rate: 1.3 });
-      f(id, o);
-    });
-  }
-  // The same object for as long as it is the same thing.
-  #once(id, n, o) {
-    const k = `${id} ${o.name}`,
-      l = (this.did ??= new Map());
-    if (l.get(k)?.n !== n) l.set(k, { n, o });
-    return l.get(k).o;
+    this.search.each(
+      t,
+      (id, { spear, basket, falls, killed, rises, rough, since, act, plays, name, mirror, then, ...o }) => {
+        const man = this.men.has(id),
+          n = Math.round(t - since); // the same for as long as it goes on
+        Object.assign(o, { y: this.up(o.x, o.z), act, exact: true, doing: 'city', says: SAYS[man ? 0 : rises || o.lame ? 2 : 1][id % (rises || o.lame ? 2 : 4)], gear: spear ? GEAR.spear : basket ? GEAR.basket : GEAR.none }); // prettier-ignore
+        if (man) {
+          Object.assign(o, MEN, { worn: WEAR.helmet });
+          if (!basket && !act) o.gear = GEAR.spear;
+        }
+        if (plays) o.plays = { name: plays, t: since, n };
+        if (falls)
+          Object.assign(o, lying({ ...o, name, mirror, then }, since).actor.look, { killed, act: undefined });
+        if (rises) {
+          const { actor } = lying({ ...o, name, mirror, then }, 60);
+          actor.now('getsup');
+          actor.t = since;
+          Object.assign(o, actor.update(0).look);
+        }
+        // brought out by the arm
+        if (rough && since < 1.2) o.plays = { name: 'stumbles', t: since, n };
+        if (o.plays) Object.assign(o.plays, { n: `${n} ${o.plays.name}`, body: id });
+        f(id, o);
+      },
+    );
   }
   #tidy() {
     for (const id of this.drawn)

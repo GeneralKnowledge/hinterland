@@ -13,12 +13,26 @@
 //   s.passed(a, b)        what happened between: [{ t, type: 'sentmen' | 'searched' | 'struck' | 'killed' | 'foundher' | 'over', house, who, by }]
 //   s.change(id, end, whom)   before its door has been knocked at, it can still turn out otherwise there; what has happened stays as it was
 //   s.doors(t)            [{ house, open }], s.heaps(t): [{ house, x, z }], what has been thrown out of the houses
+import { Actor, pushed } from 'base/acting.js';
 import { Track } from 'base/track.js';
 import { hash } from 'base/random.js';
 
-const { hypot, max } = Math,
-  SQUAD = 3,
-  KNOCK = { act: 'interact' },
+const { hypot, max } = Math;
+// Somebody who fell so many seconds ago, as base/acting.js has them: { actor }. how: which way they fell, and how they lie afterwards.
+export function lying({ x, z, yaw, name, mirror, then }, secs) {
+  const actor = new Actor(name, { x, z, yaw, mirror });
+  actor.t = Math.min(secs, actor.long);
+  actor.update(0);
+  if (secs > actor.long) {
+    const more = secs - actor.long;
+    actor.now(then);
+    actor.t = more;
+    actor.update(0);
+  }
+  return { actor };
+}
+const SQUAD = 3,
+  KNOCK = { act: 'bangs' },
   GUARD = { act: 'idle-subtle', spear: true },
   LONG = 1.25; // how fast they go from one to the next
 export class Search {
@@ -91,24 +105,29 @@ export class Search {
         const m = (whom.m = track(whom.id, open, ...inside));
         m.to(...by(-0.35, 0), 1.1).stay(2.6, { act: 'talk', at: by(1, 0) });
         A.to(...by(0.75, 0.1), 0.9, { at: door }).till(m.end - 0.35, { act: 'talk', at: door });
-        A.stay(0.9, { act: 'shove', at: door });
+        A.stay(0.9, { plays: 'shoves', at: door });
         const hit = m.end,
           dead = h.end === 'killed',
-          fell = by(0.55, -0.62);
+          fell = by(0.35, -0.75);
         tell(hit, 'struck', h.id, { by: A.id, who: whom.id });
         if (dead) {
           // struck once, up again, and at them
-          m.to(...by(-0.15, -0.5), 1.4, { shoved: true })
-            .stay(1.5, { shoved: true, at: by(1, 0) })
-            .to(...by(0.2, -0.3), 1.2);
+          m.stay(0.9, { plays: 'reels', at: by(1, 0) })
+            .to(...by(-0.5, 0), 1.2)
+            .stay(0.8, { at: by(1, 0) })
+            .to(...by(0.05, 0), 1.2);
           A.till(m.end - 0.25, { at: door, spear: true }).stay(1.2, {
             act: 'spear-thrust',
-            at: by(-0.3, -0.4),
+            at: door,
             spear: true,
           });
           tell(m.end + 0.2, 'killed', h.id, { by: A.id, who: whom.id });
         }
-        m.to(...fell, 2.4, { down: true, at: by(2, -0.6) });
+        // along the wall, and not on their own floor
+        const [ax, az] = [m.x - fell[0], m.z - fell[1]],
+          yaw = Math.atan2(-ox, -oz),
+          P = pushed(yaw, -ax, -az, true);
+        whom.falls = { yaw: P.yaw, name: P.name, mirror: P.mirror, then: dead ? 'lies' : 'curls' };
         whom.fell = m.end;
         whom.dead = dead;
         into = A.end + (dead ? 1.6 : 0.3);
@@ -128,10 +147,10 @@ export class Search {
         if (h.end === 'found' && w === whom) continue;
         const kept = hard && w === whom, // they have to be looked for
           m = (w.m = track(w.id, kept ? into + long * 0.6 : open + 1.4 + 1.1 * w.i, ...inside));
-        m.to(...by(0.3, 0.1), kept ? 1.6 : 1.1, kept ? { shoved: true } : {}).to(
+        m.to(...by(0.3, 0.1), kept ? 1.6 : 1.1, kept ? { rough: true } : {}).to(
           ...by(1.25 + 0.5 * q(h, w.i), side),
           kept ? 1.5 : 1.1,
-          kept ? { shoved: true } : {},
+          kept ? { rough: true } : {},
         );
         side += 0.75;
       }
@@ -143,7 +162,7 @@ export class Search {
           near = [heap[0] + ox * 0.5, heap[1] + oz * 0.5];
         A.to(...by(0.4, 0), 1.2, { basket: true }).to(...near, 1.2, { basket: true });
         this.thrown.push({ t: A.end + 0.3, house: h.id, x: heap[0], z: heap[1], k: q(h, 7) });
-        A.stay(5 + 3 * q(h, 8), { act: 'fixing-kneeling', at: heap });
+        A.stay(5 + 3 * q(h, 8), { act: 'searches', at: heap });
       } else A.to(...by(1.4, -0.3), 1.2);
       B.gone(max(1, A.end - B.end - 2.5));
       if (h.end === 'found' && whom) {
@@ -162,9 +181,15 @@ export class Search {
       for (const w of who) {
         const { m } = w;
         if (!m || w.away) continue;
-        if (w.dead) m.stay(1e5, { down: true, killed: true, at: by(2, -0.6) });
+        if (w.dead) m.stay(1e5, { ...w.falls, falls: true, killed: true });
         else if (w.fell) {
-          m.till(done + 4, { down: true, at: by(2, -0.6) }).stay(2.6, { rises: true, at: by(2, -0.6) });
+          m.till(done + 4, { ...w.falls, falls: true });
+          const { actor } = lying({ x: m.x, z: m.z, ...w.falls }, 60);
+          actor.now('getsup');
+          m.stay(actor.long, { ...w.falls, rises: true });
+          actor.t = actor.long;
+          m.x = actor.update(0).x;
+          m.z = actor.z;
           m.to(...by(0.2, 0), 0.7, { lame: true }).to(...inside, 0.7, { lame: true });
         } else {
           const lost = who.find(o => o.dead);

@@ -6,7 +6,7 @@ import { USES } from 'base/uses.js';
 import { hash, noise } from 'base/random.js';
 
 const { atan2, floor, sin, min, max } = Math,
-  SHOW = USES.drill.long, // seconds that it takes them to show what they can do with a spear
+  SHOW = USES.display.long, // seconds that it takes them to show what they can do with a spear
   ROW = 1.45, // from one row to the next
   FILE = 0.86,
   HORSE = 3.4,
@@ -90,11 +90,11 @@ export class Column {
       if (rides) {
         const bob = 0.02 * sin(d * 5.2 + i);
         this.horses.push({ id: `${this.id} horse ${i}`, kind: 'horse', x, y, z, yaw, gear: 'saddle' });
-        Object.assign(o, { rides: true, act: 'sitting-idle', gear: GEAR.none, worn: WEAR.helmet, seat: { x: x + 0.05 * Math.sin(yaw), y: y + HIGH + bob, z: z + 0.05 * Math.cos(yaw), lip: 0.1, floor: y, astride: 0.36 } }); // prettier-ignore
+        Object.assign(o, { rides: true, act: 'rides', gear: GEAR.none, worn: WEAR.helmet, y: y + HIGH + bob }); // prettier-ignore
       } else {
         // it goes down the column like a wave
         const time = shows / pace - 0.07 * row;
-        Object.assign(o, time > 0 && time < SHOW ? { act: 'drill', time } : { act: 'march' });
+        Object.assign(o, time > 0 && time < SHOW ? { act: 'display', time } : { act: 'march' });
         Object.assign(o, { gear: GEAR.spear, worn: hash(id, 4, 2232) < 0.8 ? WEAR.helmet : 0 });
       }
       f(id, o);

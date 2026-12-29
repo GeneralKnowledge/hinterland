@@ -155,6 +155,7 @@ export class Arena extends Part {
       { up: (x, z) => this.throng?.city.up(x, z) ?? this.stage.clip.h(x, z), clear: () => true },
       { day, max: Math.max(160, ALL) },
     );
+    g.shut = (x, z) => !!this.on && !!this.throng?.raided?.shut(x, z);
     g.marches.push(() => (this.on && this.throng?.marches()) || []);
     this.people.trodden = o => this.throng?.dies(o.id);
     this.people.more = add => {

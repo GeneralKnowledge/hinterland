@@ -55,6 +55,13 @@ export class Raided {
     this.outside = n;
     this.sweep = new Sweep({ search: this.search, homes, up: (x, z) => city.up(x, z) });
   }
+  // Whether somebody who has no part in it would stand in the way there.
+  shut(x, z) {
+    const [line, m] = this.street.street,
+      { at } = this.street.city,
+      on = line.of(x - at.x, z - at.z, 9);
+    return !!on && abs(on[0] - m) < LONG + 10;
+  }
   // It begins anew a while after it is over.
   get second() {
     return this.t % (this.search.end + 40);

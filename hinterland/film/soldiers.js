@@ -14,15 +14,26 @@ const shot = (name, bout, second, seconds, [u, v], cam, more) => ({
   from(g) {
     if (g.arena.bout !== bout) g.arena.start(bout);
     const { throng } = g.arena,
-      to = second - 6,
+      event = more?.door && throng.raided.search.events.find(e => e.type === more.door),
+      to = (event ? event.t - 1.5 : second) - 6,
       now = () => throng.raided?.t ?? throng.t;
     // what went before has to have happened, or nobody would stand where they do
     while (now() < to) g.arena.update(1 / 12, { day: g.st.T, playing: true });
     if (more?.door) {
       // before the house where that happens, with the camera looking at its door
-      const { homes, events } = throng.raided.search,
-        h = homes.find(h => h.id === events.find(e => e.type === more.door).house);
+      const h = throng.raided.search.homes.find(h => h.id === event.house);
       return { x: h.x + h.ox * 5.2 - h.oz * 2.2, z: h.z + h.oz * 5.2 + h.ox * 2.2, yaw: Math.atan2(h.ox * 5.2 - h.oz * 2.2, h.oz * 5.2 + h.ox * 2.2) }; // prettier-ignore
+    }
+    if (more?.falls) {
+      // until somebody is down there, and then beside them
+      let w;
+      for (let i = 0; i < 900 && !w; i++) {
+        g.arena.update(1 / 30, { day: g.st.T, playing: true });
+        w = g.arena.people.makeway.hits.find(w => w.hit?.falls);
+      }
+      const [X, Z] = throng.at(u, 0),
+        [X1, Z1] = throng.at(u + 1, 0);
+      return { x: w.at.x, z: w.at.z, yaw: Math.atan2(X - X1, Z - Z1) };
     }
     const [x, z] = throng.at(u, v),
       [X, Z] = throng.at(u + 1, v);
@@ -61,9 +72,10 @@ export const shots = [
     8,
     [-9, 1.4],
     [
-      { at: [2.6, 2.4, -4.2], look: [-0.5, 0.6, 0.6], fov: 50 },
-      { at: [2.5, 2.4, -3.8], look: [-0.7, 0.3, 0.5], fov: 46 },
+      { at: [2.7, 2.7, -3.4], look: [0, 0.4, 0.4], fov: 46 },
+      { at: [2.8, 2.6, -2.6], look: [0, 0.3, 0.3], fov: 42 },
     ],
+    { falls: true },
   ),
   shot(
     'search',

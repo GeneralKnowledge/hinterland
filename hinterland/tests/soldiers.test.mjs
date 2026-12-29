@@ -86,7 +86,7 @@ test('whoever is pushed under their feet is walked over, and the column does not
     110,
     130,
     { hard: 1, pushed: [70, 76, 82, 88], men: Array.from({ length: 60 }, (_, i) => 1000 + i) },
-    ({ list }) => (down += list.some(o => !o.march && o.down)),
+    ({ list }) => (down += list.some(o => /^(falls|curls|lies)/.test(o.plays?.name))),
   );
   assert.ok(down > 30, 'somebody fell');
   assert.ok(died.length >= 1, 'and somebody died of it');
@@ -122,7 +122,7 @@ test('they all show their weapons together', () => {
     }),
     n = d => {
       let k = 0;
-      c.each(d, (id, o) => (k += o.act === 'drill' && o.time < USES.drill.long));
+      c.each(d, (id, o) => (k += o.act === 'display' && o.time < USES.display.long));
       return k;
     };
   assert.equal(n(63), 19);
@@ -147,8 +147,8 @@ test('a search is worked out beforehand, and holds together: nobody jumps, or is
       now.add(id);
       assert.ok(o.x + o.z + o.yaw < 1e9);
       const w = was.get(id);
-      if (w && t - w.t < 0.06) assert.ok(hypot(w.x - o.x, w.z - o.z) < 0.2, `${id} jumps at ${t}`);
-      was.set(id, { t, x: o.x, z: o.z });
+      if (w && t - w.t < 0.06 && !w.up) assert.ok(hypot(w.x - o.x, w.z - o.z) < 0.2, `${id} jumps at ${t}`);
+      was.set(id, { t, x: o.x, z: o.z, up: o.rises }); // getting up takes them a little further, by itself
     });
   }
 });

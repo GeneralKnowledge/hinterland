@@ -48,7 +48,7 @@ test('guards who have won put their hurt on the cart, and he is nursed where the
   assert.equal(t.borne.pace(p, 24), 24, 'a cart goes as fast as before');
   for (let d = t.day; d < 3 && !t.s.abed.length; d += 0.05) t.advance(d);
   assert.equal(t.s.abed[0]?.m, hurt);
-  assert.ok(notes.some(n => n[0] === 'brought in' && n[2].name === hurt.n));
+  assert.ok(notes.some(n => n[0] === 'carried in' && n[2].name === hurt.n));
   assert.ok(!p.men.includes(hurt));
 });
 test('two carry somebody nearly as fast as they walk, and never slower than half of it for want of hands', () => {

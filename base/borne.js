@@ -131,7 +131,7 @@ export class Borne {
     p.wait = max(p.wait ?? 0, 1);
     trade.lies.sheds(p, TIERS);
     for (const m of l) this.#beds(p, m, id);
-    trade.note('brought in', n, { by: m0(l).side ?? p.side, to: id, name: m0(l).n, n: l.length, w: 1 });
+    trade.note('carried in', n, { by: m0(l).side ?? p.side, to: id, name: m0(l).n, n: l.length, w: 1 });
     return true;
   }
   #beds(p, m, id) {

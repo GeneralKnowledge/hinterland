@@ -1,7 +1,8 @@
 // Crows and magpies (js/crows.js): that they come to what has died and not at once, that all sleep in one wood, and that there are none in the sand.
-import './hooks.mjs';
+import { luck } from './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+luck();
 globalThis.matchMedia ??= () => ({ matches: false });
 const { Crows, hour, roost } = await import('hinterland/js/crows.js'),
   { sample, water } = await import('hinterland/js/map.js'),
@@ -9,8 +10,7 @@ const { Crows, hour, roost } = await import('hinterland/js/crows.js'),
 
 // A piece of forest with nothing in it but trees that somebody stands in, from an hour on.
 function world(at, part, { villages = [], dead = [], fires = [] } = {}) {
-  let q = 4711;
-  Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  luck();
   const eye = { x: at[0], y: sample(...at) + 1.7, z: at[1], yaw: 0 },
     stage = { eye, mat: () => null, scene: { add() {} }, frustum: { intersectsSphere: () => true } },
     said = [],

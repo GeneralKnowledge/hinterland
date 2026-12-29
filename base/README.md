@@ -295,6 +295,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `skyline.js` | What houses hide from the eye, and drawing only the rest of a mesh (`veil`) |
 | `asked.js` | The places the automatic test is to go to, asked for from outside |
 | `probe.js` | What costs what: every thing on screen in triangles, calls and shadows, every part of the game in milliseconds, called by the way to it from the game's own object (`plants.sets.grass`). Nothing has to be marked for it |
+| `surely.js` | Looks once whether the ground is really drawn: a telephone may refuse a long program without a word, and then there is haze where the ground was. If so the next of the shorter programs a land gives (`steps`) is taken; `tell()` puts down in the page's database what came of it (`runs/ground`) |
 | `listen.js` | Whether the sound stands still or falls silent in the middle, and how many sounds there are at once |
 | `findings.js` | What to repair first, worked out from the results of a test; two results against each other |
 | `examine.js` | One shape by itself: triangles, size, those without any area or there twice; and what is too much |

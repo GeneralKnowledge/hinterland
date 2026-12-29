@@ -2,6 +2,7 @@
 // steady frame rate. A game gives it a height function and tells it where the eye is.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { signed } from './probe.js';
+import { Surely, verdict } from './surely.js';
 import { Clip, LEVELS, WALK, S0 } from './ground.js';
 import { Sky, makeStars } from './sky.js';
 import { paintSurfaces } from './surfaces.js';
@@ -70,7 +71,8 @@ const v4 = () => [new THREE.Vector4(), new THREE.Vector4()];
 
 export class Stage extends Frame {
   // sample(x, z, T): ground height; out: where it leaves rock and hue. T is time in days.
-  // land: another { v, f } to draw the ground with. tall: how far the highest ground stands over the lowest. dust: the colour of what
+  // land: another { v, f } to draw the ground with, or { v, steps: [[{ f, over }, …], …] }: the parts it is drawn in, `over` one laid over those before it by its
+  // alpha, and after that shorter programs for a machine that refuses the first (surely.js). tall: how far the highest ground stands over the lowest. dust: the colour of what
   // hangs in the air. haze: how much of it there is. gain: brighter for dark ground such as woods. moss: built things are overgrown;
   // 'mixed' where the ground is green, and not where it is sand (out.hue below 0).
   // torch: whether something burning can be carried (flame.js): it lights what is about it, and costs a little where it does not.
@@ -411,22 +413,63 @@ export class Stage extends Frame {
     this.blocks = new THREE.InstancedBufferAttribute(new Float32Array(LEVELS * 64 * 4), 4);
     this.blocks.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('aBlock', this.blocks);
-    this.land = new THREE.Mesh(g, this.mat(this.landShader.v, this.landShader.f));
-    this.land.frustumCulled = false;
-    this.land.renderOrder = 2;
-    this.scene.add(this.land);
+    this.lands = [];
+    this.#landAs(0);
     this.frustum = new THREE.Frustum();
     this.vp = new THREE.Matrix4();
     this.bx = new THREE.Box3();
   }
-  #layGround() {
+  // The ground by this step of its programs.
+  #landAs(step) {
+    const { v, f, steps = [[{ f }]] } = this.landShader,
+      parts = steps[step];
+    if (!parts) return false;
+    for (const m of this.lands) {
+      this.scene.remove(m);
+      m.material.dispose();
+    }
+    this.lands = parts.map(({ f, over }, i) => {
+      const m = new THREE.Mesh(this.gg, this.mat(v, f, {}, over ? { blending: THREE.CustomBlending, blendSrcAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 } : {})); // prettier-ignore
+      m.frustumCulled = false;
+      m.renderOrder = 2 + i * 0.01;
+      this.scene.add(m);
+      return m;
+    });
+    this.landStep = step;
+    return true;
+  }
+  // Looked at once, when there is ground to draw: whether it is (surely.js). landSaid: what came of it, for whoever wants to know.
+  #sure() {
+    const { renderer: r, gg } = this,
+      look = (this.surely ??= new Surely()),
+      said = (this.landSaid ??= { shape: 0, steps: [] });
+    this.#layGround(look.cam);
+    if (!said.shape) {
+      const bare = new THREE.ShaderMaterial({ vertexShader: this.landShader.v, fragmentShader: 'void main(){gl_FragColor=vec4(1.);}', uniforms: this.U }); // prettier-ignore
+      said.shape = look.covers(r, gg, [bare]);
+      bare.dispose();
+    }
+    const drawn = look.covers(
+        r,
+        gg,
+        this.lands.map(m => m.material),
+      ),
+      no = this.lands.map(m => verdict(r, m.material)).filter(Boolean);
+    said.steps.push({ step: this.landStep, drawn, ...(no.length && { no }) });
+    if ((no.length || drawn < said.shape * 0.6) && this.#landAs(this.landStep + 1)) return; // and that one is looked at with the next picture
+    look.done();
+    this.surely = null;
+    this.isSure = true;
+    this.onSure?.(said);
+  }
+  #layGround(cam = this.cam) {
     let n = 0,
       pX = 0,
       pZ = 0,
       pE = -1;
     const a = this.blocks.array,
       { x: ex, y: ey, z: ez } = this.eye,
-      { bx, cam } = this;
+      { bx } = this;
     this.frustum.setFromProjectionMatrix(
       this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
     );
@@ -768,6 +811,7 @@ export class Stage extends Frame {
       if (fast) this.#shadeDunes(low + ((this.frame * 3 + 1) % n));
     }
     this.shaded = low;
+    if (!this.isSure && this.warmed) this.#sure();
     this.#layGround();
     for (const f of this.before) f(full);
     this.#shadows(full);

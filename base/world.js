@@ -784,7 +784,7 @@ export class World {
           set: v => void (of()[k] = v),
         });
     this.books[id] = book;
-    for (const k of ['hunger', 'houses', 'burnt', 'huts', 'more']) link(q, k, book);
+    for (const k of ['hunger', 'houses', 'burnt', 'huts', 'more', 'coin']) if (k in book()) link(q, k, book);
     for (const g of WORTH) if (g in book().stock) link(q.stock, g, () => book().stock);
     if (this.kept[id]) return;
     q.count = null;
@@ -2800,7 +2800,7 @@ export class World {
         for (const p of stay) {
           p.home = c.to;
           p.job = 'guard';
-          p.away = null;
+          this.#fetch(p); // from the road they held, too
         }
         c.who = c.who.filter(i => !stay.some(p => p.id === i));
         for (const p of this.here(c.to))

@@ -183,7 +183,7 @@ export class Trade {
           set: v => void (from[name] = Math.max(0, v * by)),
         }),
       [like, many] = ALIKE[n.craft] ?? [];
-    for (const k of ['folk', 'hunger', 'houses', 'burnt', 'huts', 'more']) link(book, k, N, k);
+    for (const k of ['folk', 'hunger', 'houses', 'burnt', 'huts', 'more', 'coin']) link(book, k, N, k);
     Object.defineProperty(book, 'side', { enumerable: true, get: () => N.side });
     Object.defineProperty(book, 'crown', { enumerable: true, get: () => this.set.sides[N.side] });
     if (!n.own) {

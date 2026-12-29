@@ -118,8 +118,9 @@ export class Mourning {
         ...(h(5) < 0.62 ? { dye: BLACK, band: h(6) < 0.6 ? GOLD : own } : { dye: own, band: BLACK }),
       });
     }
-    // long ones down the fronts: along the way on both sides, and all round the market
-    const from = [];
+    // long ones down the fronts: along the way on both sides, and all round the market. Not over a door upstairs, or on the steps to it.
+    const steps = city.quarter.list.filter(d => d.aloft).flatMap(d => [[d.x, d.z], ...d.via.slice(-5)]),
+      from = [];
     for (let s = 6; s < L.long - 4; s += 3.4) {
       const [x, z, fx, fz] = L.at(s);
       from.push([x, z, -fz, fx], [x, z, fz, -fx]);
@@ -142,6 +143,7 @@ export class Mourning {
       const X = x + fx * m + nx * 0.16,
         Z = z + fz * m + nz * 0.16;
       if (hung.some(c => hypot(c[0] - X, c[1] - Z) < 1.7)) return;
+      if (steps.some(c => hypot(c[0] - X, c[1] - Z) < 0.9 + wide / 2)) return;
       hung.push([X, Z]);
       const y = ground(X + nx * 0.6, Z + nz * 0.6);
       cloths.push({ x: X + C.x, y: ground(x, z) + high, z: Z + C.z, yaw: atan2(nx, nz), wide, long: min(ground(x, z) + high - y - 1.6, 1.6 + 1.4 * h(5)), ...(h(6) < 0.55 ? { dye: BLACK, band: GOLD } : { dye: own, band: h(7) < 0.5 ? BLACK : GOLD }) }); // prettier-ignore

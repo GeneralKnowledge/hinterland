@@ -508,7 +508,7 @@ export class Funerals {
     if (P.lines <= 0) return l;
     for (let s = 5; s < long(way) - 9; s += 2.2)
       for (const q of [-1, 1]) {
-        if (wide(s) < 2.9 || Math.abs(s - halt) < 4.5 || hash(floor(s), q, 2680) > P.lines) continue;
+        if (wide(s) < 2.6 || Math.abs(s - halt) < 4.5 || hash(floor(s), q, 2680) > P.lines) continue;
         const [x, z, fx, fz] = this.#at(way, s),
           v = min(2.62, wide(s) - 0.3),
           [X, Z] = [x - fz * v * q, z + fx * v * q];

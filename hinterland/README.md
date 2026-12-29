@@ -180,7 +180,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   Each night everybody's next day is laid out as stretches of place and time, then it takes its course: the baker bakes what porters carried from
   the granary, hawkers sell what he baked, the raker rakes when the street's chest can pay. Every other day there is a market; on the day the
   wall-penny is counted no stall may stand before noon, and while the city musters or mourns none at all. Whoever is seven weeks behind with the rent sits
-  by the gate, and says how it came to that. `rules.js` is plain numbers, `pack.js` how they are saved, `said.js` words, `look.js` what is seen besides people, `street.js` the joints to the city.
+  by the gate, and says how it came to that. Pots are emptied from an upper window or the step, most in the morning and from the
+  poorer houses, after a shout (`slops.js`: passers-by get clear, whoever plays may not); houses with money have a pit, which the raker carts away before dawn for a penny. `rules.js` is plain numbers, `pack.js` how they are saved, `said.js` words, `look.js` what is seen besides people, `street.js` the joints to the city.
   Whoever is behind with the rent though fit to work turns to other work once a week (`#work()`), or the household leaves; there is one raker, and the baker bakes
   what was sold the day before. So about one family in twenty is without a door, and each of them can say why.
   What they wear follows from trade, rank and household (`base/clothes.js`), and what they carry is held as `base/uses.js` says. Early in the morning porters with

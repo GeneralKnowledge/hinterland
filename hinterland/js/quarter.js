@@ -32,6 +32,7 @@ export class Quarter {
     this.fabric = null;
     this.kept = null; // what was saved of it, as long as nobody has come near
     this.cells = new Map();
+    this.high = new Map(); // by the number of a door: an upper window over it, once the house is drawn
     this.grid = new Map();
     this.list = []; // the doors
     this.owner = null; // (id of a house) => { name, rich, heads, trade, left }, from whoever keeps the families; a door's `i` is that id and 1000
@@ -206,7 +207,15 @@ export class Quarter {
           return o ? { ...e, high: e.high && e.high + this.level(o) - y } : e;
         }),
         t = f.top(h);
-      raise(b, s, { ...h, stage: f.stage(h), down: max(0, y - low) }, air);
+      this.high.delete(1000 + h.id);
+      raise(b, s, { ...h, stage: f.stage(h), down: max(0, y - low) }, air, (u, v, w) =>
+        this.high.set(1000 + h.id, {
+          x: CITY.x + h.mid[0] + u,
+          y: CITY.y + y + v,
+          z: CITY.z + h.mid[1] + w,
+          yaw: Math.atan2(-h.fx, -h.fz),
+        }),
+      );
       if (t && f.stage(h) === 2) {
         const top = aloft(h, t),
           b2 = new Mason(h.look),

@@ -37,7 +37,7 @@ const shot = (name, who, more) => ({
       if (more.ok && !more.ok(d)) continue;
       st.T = d + 0.0005 - 1 + BEGIN - off;
       L.tend(true);
-      const e = typeof who === 'number' ? [null, who] : who(L.street, g);
+      const e = typeof who === 'number' ? [null, who] : who(L.street, g, L);
       if (!e) continue;
       const u = e[1] - (more.back ?? 0) / L.city.secs;
       this.day = 0;
@@ -66,11 +66,11 @@ const place = (L, r, a) => ({
 // The stretch of somebody's day that fits, and the moment `k` of the way through it (0 to 1), or, with stay, so many seconds after they are there.
 const when =
   (fits, { k = 0.5, stay } = {}) =>
-  S => {
+  (S, g, L) => {
     for (const [id, way] of Object.entries(S.s.way))
       for (const w of way) {
         const p = S.s.people[id];
-        if (p && fits(w, p, S))
+        if (p && fits(w, p, S, L))
           return [p.id, stay === undefined ? w[0] + (w[1] - w[0]) * k : w[1] + stay / S.set.secs];
       }
   };
@@ -91,6 +91,23 @@ export const shotsOf = city =>
       'slops',
       when(w => w[5]?.bucket, { stay: 2 }),
       { cam: move.push({ on: 'one', size: 5, by: 0.8, side: 60, rise: 6, fov: 45 }) },
+    ],
+    [
+      'window',
+      when((w, p, S, L) => w[5]?.toss === 'window' && L.slops.window(p) && w[0] > 0.145 && w[0] < 0.4, {
+        stay: 0.4,
+      }),
+      { cam: move.push({ on: 'one', size: 5, by: 0.9, side: 30, rise: -22, fov: 50 }) },
+    ],
+    [
+      'step',
+      when(w => w[5]?.toss === 'step' && w[0] > 0.145 && w[0] < 0.4, { stay: 0.4 }),
+      { cam: move.push({ on: 'one', size: 4.5, side: 20, rise: 3, fov: 45 }) },
+    ],
+    [
+      'pits',
+      when(w => w[5]?.night && w[4] === 'pour', { stay: 4 }),
+      { cam: move.push({ on: 'one', size: 5, side: 40, rise: 6, fov: 45 }) },
     ],
     [
       'bread',

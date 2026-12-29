@@ -742,7 +742,7 @@ export class City extends Part {
   }
   // The upper window over a door, by the door's number: { x, y, z, yaw } in the world, or null.
   window(i) {
-    return this.quarter.high?.get(i) ?? null;
+    return this.quarter.high.get(i) ?? null;
   }
   *build() {
     const { at: CITY, site } = this;
@@ -1011,6 +1011,8 @@ export class City extends Part {
             go: o.go,
             seat: o.seat,
             high: o.high,
+            time: o.time,
+            exact: o.exact,
             doing: 'city',
           },
         ]);

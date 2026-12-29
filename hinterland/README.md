@@ -179,6 +179,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | What is being watched | `js/watch.js` | `g.watch.on`; while it is true the traveller is wherever the camera's subject is, unseen, and nothing is saved |
 | Whose life one is living (`st.life`), and choosing it | `js/life.js`; each kind of life in `js/life/` | asks `g.life.now`: null for nobody in particular, else `{ kind, name, home, side }` |
 | What is heard | `hearing.js`, which tells `base/nature.js` what there is round the traveller | a part offers `spots()`: where its water is heard from. Whoever hammers or chops (`act`) is heard by itself |
+| When there is music, and which | `js/game/tunes.js` says where one is and how much music is welcome; `base/music.js` plays it | songs go into `music/` with `tools/songs.mjs`: see `music/README.md` |
 | Being somewhere else at once: `visit`, `soar`, `sleep`, `pass` | `going.js` | |
 | Title, menu, keys and buttons; the pages; news at the foot of the picture | `menu.js`, `pages.js`, `news.js` | `g.hint(line, seconds)` |
 | Saving, beginning again, setting a game aside for a test | `saving.js`, with `base/keep.js` | offers `save()` and `load()` |

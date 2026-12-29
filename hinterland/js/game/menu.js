@@ -19,6 +19,7 @@ import { Friends } from '../friends.js';
 import { Screen } from 'base/net/screen.js';
 import { PRESETS } from 'base/quality.js';
 import { VERSION, sound as sane } from './state.js';
+import { rows, chosen } from './tunes.js';
 
 export function menu(g) {
   const { stage, st, sound, weather, skies, air, look, old, quality, fight, places } = g,
@@ -175,7 +176,11 @@ export function menu(g) {
     },
     onPause: () => sound.mute(true),
     report: () => `Hinterland 0.1 alpha. ${stage.report()}`,
-    settings: { sound, rows: drawn, begin: again },
+    settings: {
+      sound,
+      rows: () => [...rows(g.music, (k, v) => shell.settings.put(k, v)), ...drawn()],
+      begin: has => (chosen(g.music, has), again(has)),
+    },
     doors: [
       ...(Friends.wanted() ? [] : [['Watch', () => g.watch.choose()]]), // not among friends: their world does not stop for somebody who looks on
       ...(Screen.wanted() ? [['Show on a TV', () => screen.open()]] : []),

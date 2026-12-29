@@ -4,7 +4,7 @@
 //
 // Nothing is kept here. Somebody is a way of looking at a person who is written down elsewhere:
 //   { id, name, node, house, coin, bread (days of food at home), care, post, real: true, gone }
-// coin and bread are those of the whole household, and whatever is written into them goes there. gone = why sends them away for good, if they can go.
+// coin and bread are those of the whole household, and whatever is written into them goes there; whoever has gone or died has none, and is given none. gone = why sends them away for good, if they can go.
 //
 // Whoever leaves one place for good is on the road, and may be who comes to live in another: the same person, with what they have and what happened to them.
 // Those are kept, in trade.s.road, plain data: { id, day, from (node), why, coin, folk: [{ name, sex, born, kind, bold, mind }] }. A family goes together.
@@ -41,21 +41,21 @@ class Somebody {
   }
   set coin(v) {
     const d = v - this.coin;
-    if (d) this.#at.pay?.(this.id, d);
+    if (d && this.#now) this.#at.pay?.(this.id, d);
   }
   get bread() {
     return this.#now?.bread ?? 0;
   }
   set bread(v) {
     const d = v - this.bread;
-    if (d) this.#at.feed?.(this.id, d);
+    if (d && this.#now) this.#at.feed?.(this.id, d);
   }
   // How much other people's troubles are theirs: born with it, unless the game knows better.
   get care() {
     return this.#now?.care ?? hash(num(this.id), 4, 2061);
   }
   set care(v) {
-    if (v < this.care) this.#at.hurt?.(this.id, this.care - v);
+    if (v < this.care && this.#now) this.#at.hurt?.(this.id, this.care - v);
   }
   get post() {
     return this.#now?.post ?? null;
@@ -125,6 +125,7 @@ export class Residents {
       day,
       from: o.from,
       why: o.why ?? null,
+      ...(o.to && { to: o.to }), // they know where they are going
       coin: Math.round((o.coin ?? 0) * 10) / 10,
       folk: o.folk.map(({ age, mind, ...p }, i) => {
         const to = `road:${id}:${i}`;
@@ -135,15 +136,24 @@ export class Residents {
       }),
     };
     road.push(m);
-    while (road.length > MOST || (road.length && day - road[0].day > GONE))
-      for (const p of road.shift().folk) trade.lives.forget(p.mind);
+    while (road.length > MOST || (road.length && day - road[0].day > GONE)) {
+      const o = road.shift();
+      trade.purses.put(o.to ?? o.from, o.coin); // they are one of many where they wanted to be; the others have spent it on the way
+      for (const p of o.folk) trade.lives.forget(p.mind);
+    }
     return m;
   }
   // Somebody new is wanted in a place: whoever has been on the road longest, and fits. Null if there is nobody. most: how many there is room for.
   // Ages are in years; whoever takes them in tells settles() under which name each is in the book from now on.
-  comes(node, { most = 9, fits = () => true } = {}) {
+  comes(node, { most = 9, fits = () => true, out = false } = {}) {
     const { trade, road } = this,
-      i = road.findIndex(m => m.from !== node && trade.day - m.day >= 2 && m.folk.length <= most && fits(m));
+      i = road.findIndex(
+        m =>
+          (m.to ? m.to === node && !out : m.from !== node) &&
+          trade.day - m.day >= 2 &&
+          m.folk.length <= most &&
+          fits(m),
+      );
     if (i < 0) return null;
     const [m] = road.splice(i, 1);
     return { ...m, folk: m.folk.map(p => ({ ...p, age: (trade.day - p.born) / YEAR })) };

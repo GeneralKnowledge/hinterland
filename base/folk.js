@@ -281,7 +281,8 @@ export class Folk {
   }
   #day(o) {
     const { needs } = this,
-      owner = this.person(o.who),
+      whose = this.person(o.who),
+      owner = whose?.gone ? null : whose, // what somebody hid who has gone since stays where it is
       price = needs.price(o.node, 'food'),
       here = this.at(o.node).filter(p => p !== owner);
     if (o.holds === 'grain') {

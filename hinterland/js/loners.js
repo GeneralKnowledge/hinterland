@@ -5,6 +5,8 @@
 import { deck } from './bridges.js';
 import { People } from 'base/people.js';
 import { Minds } from './minds.js';
+import { GateLife } from './gatefolk.js';
+import { TOUCH } from 'base/stage.js';
 import { AtHome } from 'base/athome.js';
 import { GEAR } from 'base/crowd.js';
 import { bearing } from 'base/world.js';
@@ -172,12 +174,14 @@ export class Loners {
       edge.stage,
       edge.homes,
       { up: (x, z) => this.floor ?? this.#under(x, z), clear: () => true },
-      { day, max: 14 },
+      { day, max: TOUCH ? 20 : 30 },
     );
     this.minds = new Minds(this.people, this.world, p => (p.of ? null : p.seat ? 'alone:' + p.seat : null), () => g.roads.trade?.lives); // prettier-ignore
+    this.gatefolk = new GateLife(g, edge, this.people, day); // those before the gates of a city are drawn with them, for it is never both at once
     this.home = new AtHome();
     this.people.more = (add, now) => {
       for (const e of edge.lone.values()) this.#show(e, add, now);
+      this.gatefolk.show(add, now);
       this.#within(add, now);
       this.g.hunts?.show(add, this.world);
       this.g.drives?.show(add, this.world);
@@ -472,7 +476,7 @@ export class Loners {
   update(dt, day, st, playing) {
     this.world.s.hour = day * 24;
     this.people.update(dt, day, st, playing);
-    if (playing) this.minds.shy(dt);
+    if (playing) (this.minds.shy(dt), this.gatefolk.minds.shy(dt));
     if (!playing || this.g.watch?.on || (this.wait = (this.wait ?? 0) - dt) > 0) return;
     this.wait = 0.4;
     const o = this.#talking(),

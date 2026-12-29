@@ -50,6 +50,7 @@ export class Hunts {
       { beasts } = woods,
       part = g.date() % 1;
     // the middle of the morning: light under the trees, and getting warm
+    Object.assign(st, { x: at.x, z: at.z }); // first there, or all is made ready once more where one was before, a city perhaps
     if (part < 0.12 || part > 0.32) g.pass((1.18 - part) % 1);
     g.visit({ x: at.x, z: at.z, yaw: 0, pitch: 0 });
     drives.end();

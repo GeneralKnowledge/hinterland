@@ -118,7 +118,9 @@ export function country(g) {
       c,
       () =>
         Math.hypot(eye.x - CITIES[i].x, eye.z - CITIES[i].z) <
-        (i ? 1500 : 3400) + 2 * Math.max(lift(), eye.y - high[i] - 60), // from a mountain it is seen from further off
+        (stage.wilderness && !c.built
+          ? sites[c.name].most + 400
+          : (i ? 1500 : 3400) + 2 * Math.max(lift(), eye.y - high[i] - 60)), // from a mountain it is seen from further off
     ]),
     [roads, () => lift() < LOW],
     [edge, () => lift() < 700],

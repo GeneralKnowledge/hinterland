@@ -377,6 +377,10 @@ export function told(e, name, when) {
       return up(`${e.who} in ${to} got well. ${e.by === 'you' ? 'You' : e.name} brought the medicine.`);
     case 'died waiting':
       return up(`${e.name} died in ${to}. ${e.of} had gone for medicine.`);
+    case 'brought in':
+      return up(`${e.name}${e.n > 1 ? ` and ${e.n - 1} more` : ''} could not walk any more, and ${e.n > 1 ? 'were' : 'was'} brought in to ${to} from the road.`); // prettier-ignore
+    case 'died of wounds':
+      return up(`${e.name}, who was hurt on the road, has died of it in ${to}.`);
     case 'waylaid':
       return up(`${e.name} of ${to} was robbed on the road by ${by}, and left sitting there.`);
     case 'joined them':

@@ -12,7 +12,7 @@ import { YEAR } from './world.js';
 
 const { min, max, floor } = Math,
   MOST = 10, // of a side; the others are remembered at home
-  BLOODY = 5, // so many dead, and one speaks of a battle
+  BLOODY = 5, // so many who went down, and one speaks of a battle
   OLD = 60,
   GONE = [['arm', 0.34], ['leg', 0.2], ['eye', 0.2], ['finger', 0.16], ['ear', 0.1]]; // prettier-ignore
 export const LOSS = { arm: 'an arm', leg: 'a leg', eye: 'an eye', finger: 'two fingers', ear: 'an ear', hand: 'a hand' }; // prettier-ignore
@@ -30,7 +30,8 @@ export class Honours {
     return S ? (S.roll ??= []) : [];
   }
   #out(v) {
-    return this.trade.s.parties.some(p => p.men?.some(m => m.v === v.id));
+    const { parties, abed = [] } = this.trade.s;
+    return parties.some(p => p.men?.some(m => m.v === v.id)) || abed.some(b => b.m.v === v.id); // or in bed (borne.js)
   }
   age(v) {
     return (this.trade.day - v.born) / YEAR;
@@ -75,7 +76,7 @@ export class Honours {
   }
   over(won, lost, f) {
     const { trade } = this,
-      dead = p => p.men.filter(m => !(m.hp > 0)),
+      dead = p => p.men.filter(m => !(m.hp > 0) || m.down !== undefined), // or as good as (borne.js)
       n = dead(won).length + dead(lost).length,
       at = trade.nearNode(f, () => true),
       place = at?.name ?? at?.id;
@@ -85,14 +86,7 @@ export class Honours {
       for (const m of p.men) {
         const v = m.v && (m.chief ? S.chief : this.roll(p.side).find(v => v.id === m.v));
         if (!(m.hp > 0)) {
-          if (!v) continue;
-          if (m.chief) {
-            S.chief = null;
-            if (S.commander?.ranks === m.v) trade.fell(p.side, 'commander', p === won ? lost.side : won.side);
-          } else {
-            if (v.medals.length) trade.note('fell in battle', f, { by: p.side, mind: v.id, name: v.n, place, n: v.won, w: 1 }); // prettier-ignore
-            this.#forgets(p.side, v);
-          }
+          this.dies(p.side, m, f, p === won ? lost.side : won.side);
           continue;
         }
         if (v) v.fought++;
@@ -112,6 +106,20 @@ export class Honours {
       trade.note('led to victory', f, { mind: v.id, by: p.side, to: lost.gang ?? lost.side, name: v.n, place, n: v.won, ...(m.chief && { rank: 'commander' }), ...(was && { what: was.what, why: [was.e].filter(Boolean) }), w: 2 }); // prettier-ignore
       this.#medal(p.side, v, f, place, n);
     }
+  }
+  // One of them is dead, there or in bed some days later.
+  dies(side, m, at, by) {
+    const { trade } = this,
+      S = trade.s.sides[side],
+      v = m.v && (m.chief ? S?.chief : this.roll(side).find(v => v.id === m.v));
+    if (!v) return;
+    if (m.chief) {
+      S.chief = null;
+      if (S.commander?.ranks === m.v) trade.fell(side, 'commander', by);
+      return;
+    }
+    if (v.medals.length) trade.note('fell in battle', at, { by: side, mind: v.id, name: v.n, place: trade.nearNode(at, () => true)?.name, n: v.won, w: 1 }); // prettier-ignore
+    this.#forgets(side, v);
   }
   #loses(p, m, f, place) {
     const { trade } = this,

@@ -176,6 +176,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Two walls that wear each other down, who fetches the wounded out of it | `base/respite.js` (rules), `base/passes.js` (handed back through the rows), `base/rescues.js` (seen near by), `base/relief.js` (movements). "Watch two shield walls wear each other down" in "Try the fighting" |
 | Whose door people run to, by which streets, and which window is over it | `js/hiding.js`; holding it shut, jumping and climbing: `base/refuge.js` |
 | Bystanders who hang on to whoever keeps beating somebody | who steps in: `js/panic.js`, `js/city.js`; the holding: `base/piles.js` |
+| Whoever is hurt on the road and cannot walk | `base/borne.js` (`trade.borne`, saved in the parties and in `trade.s.abed`); how they are lifted, carried and driven where it can be seen, `js/borne.js` with `base/pickup.js` | names nobody dead who has `m.down`; asks `able(p)` who can fight or work |
 | Who has hold of whose weapon or shield | `base/grapple.js`; tests in `tests/grabs.test.mjs` |
 | What an old wound is worth: skill, courage, how others hesitate | `tells()` in `base/wounds.js` |
 | Who came back from a battle: who leads, medals, who rises to command the guard | `base/honours.js`: `trade.s.sides[id].roll`, and `chief` for a commander from the ranks. Written as `maimed`, `led to victory`, `honoured`, `fell in battle` (the person is `mind`, never `id`, which is the deed's own number) |

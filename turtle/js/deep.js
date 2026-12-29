@@ -1,7 +1,6 @@
 // What there is under the sea besides turtles and seals: kelp, fish, shafts of light, and specks that show the water moving.
 // None of it touches anyone. Kelp hides a turtle from a seal, but that is worked out in shared/beach.js.
-import * as THREE from 'base/vendor/three.module.min.js';
-import { COMMON, FRAG } from 'base/glsl.js';
+import { Below } from 'base/below.js';
 import { rng, lerp } from 'base/random.js';
 import { Clay, Herd } from './clay.js';
 import { KELP, SIDE, ground, thingsAt, away } from './shared/beach.js';
@@ -95,16 +94,6 @@ function star() {
   return c;
 }
 
-const SHAFTV = /* glsl */ `${COMMON}attribute vec4 aAt;varying vec2 vQ;varying float vA;
-void main(){ // a ribbon that hangs from the surface along the way the light falls, always turned to face the eye
-  vec3 s=sunBent();vec2 c=mod(aAt.xy*46.-uCam.xz+23.,46.)-23.;float top=uUnder.y-uCam.y,L=22.+8.*aAt.z;vec3 a=vec3(c.x,top,c.y)-s*(1.-position.y)*L;vec3 r=normalize(cross(s,normalize(vec3(c.x,-3.,c.y))));
-  float w=(.35+1.5*aAt.w*aAt.w)*(1.+.7*(1.-position.y));vQ=vec2(position.x,position.y);float d=length(c);vA=smoothstep(3.,9.,d)*(1.-smoothstep(15.,22.5,d))*(.35+.65*pow(sat(.5+.5*sin(uTime*(.35+.5*aAt.w)+aAt.z*40.)),2.));
-  gl_Position=projectionMatrix*viewMatrix*vec4(a+r*position.x*w,1.);}`;
-const SHAFTF = /* glsl */ `${FRAG}varying vec2 vQ;varying float vA;void main(){float x=1.-vQ.x*vQ.x;gl_FragColor=vec4((uLightCol*vec3(.30,.62,.60)*max(uLight.y,.12)*.42+uAmbUp*.05)*uExp*x*x*vA*smoothstep(0.,.75,vQ.y)*(1.-smoothstep(.72,1.,vQ.y))*uUnder.w,1.);}`;
-const MOTEV = /* glsl */ `${COMMON}attribute vec4 aAt;varying float vA;varying vec3 vP;uniform float uPx;
-void main(){vec3 q=mod(aAt.xyz*18.+vec3(sin(uTime*.21+aAt.w*9.)*.8+uTime*.10,uTime*-.06+.3*sin(uTime*.4+aAt.x*20.),cos(uTime*.17+aAt.w*7.)*.8)-uCam+9.,18.)-9.;float d=length(q);vP=q;vA=smoothstep(.5,1.6,d)*(1.-smoothstep(5.,9.,d))*step(q.y+uCam.y,uUnder.y-.1);gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);gl_PointSize=max(1.,uPx*(1.4+3.2*aAt.w*aAt.w)*4.2/max(d,.6));}`;
-const MOTEF = /* glsl */ `${FRAG}varying float vA;varying vec3 vP;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;gl_FragColor=vec4((uAmbUp*.5+uLightCol*max(uLight.y,.1)*.5)*vec3(.6,.95,.9)*uExp*(1.-r*r)*vA*.30,1.);}`;
-
 export class Deep {
   constructor(stage, small) {
     this.stage = stage;
@@ -183,37 +172,12 @@ export class Deep {
       T.add(x, ground(x, z), z, 0.6 + 0.9 * r(), r() * 6.28);
     }
     T.done();
-    const at = (k, f) =>
-        new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: k * 4 }, f)), 4),
-      add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
-    const g = new THREE.InstancedBufferGeometry(),
-      P = [],
-      I = [];
-    for (let j = 0; j <= 4; j++) P.push(-1, j / 4, 0, 1, j / 4, 0);
-    for (let j = 0; j < 4; j++) I.push(j * 2, j * 2 + 1, j * 2 + 2, j * 2 + 2, j * 2 + 1, j * 2 + 3);
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
-    g.setIndex(I);
-    g.setAttribute('aAt', at(small ? 14 : 24, r));
-    g.instanceCount = small ? 14 : 24;
-    this.shafts = new THREE.Mesh(g, stage.mat(SHAFTV, SHAFTF, {}, { ...add, side: THREE.DoubleSide }));
-    const d = new THREE.BufferGeometry(),
-      N = small ? 260 : 520;
-    d.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-    d.setAttribute('aAt', new THREE.BufferAttribute(new Float32Array(Array.from({ length: N * 4 }, r)), 4));
-    this.px = { value: 2 };
-    this.motes = new THREE.Points(d, stage.mat(MOTEV, MOTEF, { uPx: this.px }, add));
-    for (const q of [this.shafts, this.motes]) {
-      q.frustumCulled = false;
-      q.renderOrder = 8;
-      stage.scene.add(q);
-    }
+    this.below = new Below(stage, { small });
   }
   // Called once a frame, after the eye is set.
   update() {
-    const { U, size } = this.stage,
-      on = U.uUnder.value.x > 0;
-    this.shafts.visible = this.motes.visible = on;
+    const on = this.stage.U.uUnder.value.x > 0;
+    this.below.show(on);
     this.fish.mesh.visible = this.stars.mesh.visible = this.kelp.mesh.visible = on;
-    this.px.value = size.px ?? 2;
   }
 }

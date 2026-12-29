@@ -467,6 +467,13 @@ void main(){
     white=s0.z*in1;}}
   vec3 ice=vec3(0.);if(uIce.z*uFreeze>0.){ice=iceAt(uCam.xz+rel,w,y,dep,go);bp=mix(bp,(B.zw-.5)*.05*near,ice.x);white*=1.-ice.x;}
   float ring=0.;if(uDrops>0.&&d<26.){vec3 q=drops(w)*(1.-smoothstep(12.,26.,d));bp+=q.xy*.5;ring=q.z;}
+  if(uUnder.x>0.){ // from below: a round window with all the sky and the trees in it, wobbling, and past its edge the water sees itself
+    vec3 v=-V,m=-normalize(vec3(bp.x*1.3,1.,bp.y*1.3));if(dot(m,v)>-.02)m=normalize(m-v*(dot(m,v)+.02));vec3 q=refract(v,m,1.333),b=reflect(v,m);b.y=-abs(b.y);
+    float open=dot(q,q)>.5?1.-(.03+.97*pow(1.-sat(dot(q,-m)),4.)):0.;vec3 c=waterCol(normalize(b*vec3(1.,.35,1.)))*1.15;
+    if(open>0.){q=normalize(vec3(q.x,abs(q.y)+.02,q.z));float edge=uTrees.x*(.55+.9*textureLod(tN,normalize(q.xz+1e-5)*.9,0.).x);
+      vec3 up=mix(vec3(.020,.036,.013)*(uAmbUp*1.6+uAmbSide+uLightCol*.16),skyAt(q)+uLightCol*(pow(sat(dot(q,uLight)),420.)*7.+pow(sat(dot(q,uLight)),24.)*.10),smoothstep(edge-.12,edge+.15,q.y));
+      c=mix(c,up*mix(vec3(.62,.95,.98),vec3(.86,.95,.72),uPond),open);}
+    c=mix(c,vec3(.10,.15,.15)*(uAmbUp*.6+uLightCol*.1),ice.x*.75);c+=skyAt(vec3(0.,1.,0.))*(ring*.2+white*.3);gl_FragColor=vec4(film(air(c,vP)),1.);return;}
   vec3 n=normalize(vec3(bp.x,1.,bp.y));
   float nv=max(dot(n,V),.02),fr=.02+.98*pow(1.-nv,5.);vec3 r=reflect(-V,n);r.y=abs(r.y);
   // what it mirrors: sky, or the woods and slopes along the banks

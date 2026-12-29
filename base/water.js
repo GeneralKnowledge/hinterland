@@ -49,7 +49,7 @@ function glass(stage) {
   stage.scene.add(o);
   stage.before.push(() => {
     let k = stage.glass ?? 0;
-    if (k > 0 && !inSight(stage)) k = 0; // no water to be seen, no picture to be kept
+    if (k > 0 && (stage.U.uUnder.value.x || !inSight(stage))) k = 0; // no water to be seen, no picture to be kept
     o.visible = k > 0;
     const c = stage.cam;
     m.how.value.set(c.aspect, 1, k, 1 / Math.tan((c.fov * Math.PI) / 360));

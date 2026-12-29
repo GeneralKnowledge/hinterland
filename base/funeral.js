@@ -163,6 +163,10 @@ export class Funeral {
     }
     return b;
   }
+  // How far along the way the coffin is.
+  along(t) {
+    return this.#gone(t)[0];
+  }
   part(t) {
     const { T } = this;
     if (t < T.out) return 'gathers';

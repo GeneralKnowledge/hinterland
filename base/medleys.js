@@ -204,7 +204,7 @@ export const MEDLEYS = {
     steps: 0.12,
   },
   // out of a window, over the sill: the legs stay in the room. The hips are where the sill is
-  leans: {
+  looksout: {
     at: -0.12,
     stands: true,
     pace: [1, 4],

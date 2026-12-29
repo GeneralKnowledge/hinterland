@@ -1139,7 +1139,7 @@ export class Crowd {
             k.mover.second = (M, a, dt, out, o) => k.busy.second(M, a, dt, out, o, k.p, k.mover);
           }
         }
-        if (begins?.clip)
+        if (begins?.clip && this.moves.has(begins.clip))
           Object.assign(k.mover, { now: begins.clip, t: begins.t, was: null, fade: 1, busy: 0 });
         k.mover.show(
           this.moves,
@@ -1289,15 +1289,17 @@ export class Crowd {
 
 // Hundreds more, further off, posed from a table made beforehand. Whoever is only a few dots tall is a picture of themselves (pictures.js), two triangles; as
 // long as there is no picture yet, or through a long lens, they are bodies with a tenth of the points. Nobody who uses this has to know which.
+// clad: so many of the nearest of them have faces and clothes, in a crowd so close that there are not bodies for all.
 // uFolk, uFire, uBounce as for the crowd; clips: the names of those there may be.
 const FADE = 0.3, // seconds for a body to become a picture, or the other way about
+  CLAD = 20, // metres within which one sees what those have on who have no body of their own
   FAR = 1.25; // how many dots of the screen one dot of a picture may cover
 export class Throng {
   constructor(
     stage,
     moves,
     clips,
-    { max = 1000, armed = false, uFolk, uFire, uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) } },
+    { max = 1000, armed = false, clad = 0, uFolk, uFire, uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) } },
   ) {
     this.stage = stage;
     this.max = max;
@@ -1316,6 +1318,11 @@ export class Throng {
       ['aAt', 'aHow', 'aDo', 'aWho', 'aFit', 'aLook'],
       stage.mat(G.crowdV, G.crowdF, { ...u, tPose: { value: this.table.texture } }, { side: THREE.DoubleSide, defines: { ...defines, MOVES: 1, TABLE: 1, PLAIN: 1 } }), // prettier-ignore
     );
+    if (clad) {
+      const g = shape(true, false, false, true);
+      g.setDrawRange(0, g.userData.plain);
+      this.clad = this.#layer(g, ['aAt', 'aHow', 'aDo', 'aWho', 'aFit', 'aLook'], stage.mat(G.crowdV, G.crowdF, { ...u, tPose: { value: this.table.texture } }, { side: THREE.DoubleSide, defines: { ...defines, MOVES: 1, TABLE: 1 } }), clad); // prettier-ignore
+    }
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3)); // prettier-ignore
     g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -1342,10 +1349,10 @@ export class Throng {
       this.from.value.set(this.base.x - stage.eye.x, this.base.y - stage.eye.y, this.base.z - stage.eye.z),
     );
   }
-  #layer(g, names, mat) {
-    const o = { g, n: 0, at: {}, mesh: new THREE.Mesh(g, mat) };
+  #layer(g, names, mat, max = this.max) {
+    const o = { g, n: 0, max, at: {}, mesh: new THREE.Mesh(g, mat) };
     for (const k of names) {
-      o.at[k] = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4).setUsage(THREE.DynamicDrawUsage); // prettier-ignore
+      o.at[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage); // prettier-ignore
       g.setAttribute(k, o.at[k]);
     }
     g.instanceCount = 0;
@@ -1361,6 +1368,7 @@ export class Throng {
     this.last = t;
     this.tick++;
     this.n = this.bodies.n = this.flat.n = 0;
+    if (this.clad) this.clad.n = 0;
     this.px = this.pictures.px;
     this.base = { x: eye.x, y: eye.y, z: eye.z };
   }
@@ -1430,8 +1438,9 @@ export class Throng {
     let o = this.bodies;
     if (p && (this.px * tall) / d < p.sharp * FAR) o = this.flat;
     else if (w < 0.5) return;
+    else if (this.clad && d < CLAD && this.clad.n < this.clad.max) o = this.clad;
     // near enough to see it, not everybody walks in the same way
-    const many = o === this.bodies && table.many[clip],
+    const many = o !== this.flat && table.many[clip],
       first = many ? many[Math.floor(tone * 997) % many.length] : row,
       n = o.n++,
       { at } = o;
@@ -1441,7 +1450,7 @@ export class Throng {
     at.aWho.setXYZW(n, folk, tone, hood, 0);
     at.aFit.setXYZW(n, fit[0], fit[1], fit[2], fit[3]);
     at.aLook.setXYZW(n, fit[4] ?? 0, fit[5] ?? 0, fit[6] ?? 0, fit[7] ?? 0);
-    if (o === this.bodies) return void at.aHow.setXYZW(n, yaw, first + Math.floor(u * rows), 0, 0);
+    if (o !== this.flat) return void at.aHow.setXYZW(n, yaw, first + Math.floor(u * rows), 0, 0);
     const s = p.strips[Math.floor(u * p.strips.length)],
       away = yaw - Math.atan2(-X, -Z), // 0: they turn their back
       side = Math.round((away / 6.2831853) * SIDES);
@@ -1455,7 +1464,8 @@ export class Throng {
     at.aBox.setXYZW(n, p.box[0], p.box[1], p.box[2], Pictures.stretch(p, high));
   }
   end() {
-    for (const o of [this.bodies, this.flat]) {
+    for (const o of [this.bodies, this.flat, this.clad]) {
+      if (!o) continue;
       o.g.instanceCount = o.n;
       o.mesh.visible = o.n > 0;
       if (o.n)

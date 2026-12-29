@@ -40,6 +40,7 @@ export class Village {
   clear() {
     this.L = this.b = this.world = this.stock = null;
     this.done = -1; // the last day the bodies were told of
+    this.fed = null; // what came on carts, if that is settled: a story that happened once (js/watch/tales.js)
     this.kept = null;
     this.reply = null;
   }
@@ -289,7 +290,10 @@ export class Village {
     N.hunger =
       homes.reduce((n, h) => n + ((L.rest.hungry[h] ?? 0) > 3 ? people(h) : 0), 0) / Math.max(1, all);
     const s = place === TOWN ? L.at.town : L.at.village;
-    L.larder.moved(s, trade.stores('wood:' + place, L.larder.lies(s)));
+    const came = trade.stores('wood:' + place, L.larder.lies(s)),
+      n = Math.round(this.fed ? (this.fed.get(b.day)?.[+(place !== TOWN)] ?? 0) : came);
+    this.onCart?.(b.day, place === TOWN, n);
+    L.larder.moved(s, n);
   }
   #body(p, house) {
     const { L, b, world } = this,

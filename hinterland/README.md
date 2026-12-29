@@ -369,7 +369,9 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   call `game.watch.film.begin(i)`.
 - `js/watch/found.js` holds stories that happened by themselves, each in a world of its own: a seed and a choice of events, no more. `js/watch/tales.js` plays one,
   day by day, in the words of the world's own record; an event that is not there ends it. `tools/seek-stories.mjs` finds them, by living through many worlds
-  with nobody in them. After any change to the rules run `node hinterland/tools/seek-stories.mjs check`: other rules make other worlds.
+  with nobody in them. After any change to the rules run `node hinterland/tools/seek-stories.mjs check`: other rules make other worlds. What the carts brought is
+  kept with each story (`seek-stories.mjs carts` writes it down once, after a new one is added), so that only changes to `lives/`, `base/climate.js` and the villages undo them, not every
+  change to trade, war or the court.
 - `js/hire.js` is one of those kinds: ask a farmer in the field for work, cut eight rows, and eat with them. The tent is in `js/craft.js`: `st.tent`
   is 1 while it is on the back, and it stands in the ledger like anything else that was built. `st.pack` says what `base/fight.js` draws there.
 - `js/life.js` is who one is. A kind of life is a class with the parts listed at its top; `js/life/fisher.js` is the one to copy. Beginning one lives through up to 24 worlds

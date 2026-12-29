@@ -40,7 +40,7 @@ canvas {
   transition: opacity 2.4s;
   pointer-events: none;
 }
-/* A picture that is there before the game is: <div id="still"><img><h1></h1></div> in the page itself. The title comes up over it. */
+/* A picture that is there before the game is: <div id="still"><img><h1></h1><p></p></div> in the page itself. The title comes up over it. */
 #still,
 #still img {
   position: fixed;
@@ -54,6 +54,19 @@ canvas {
   position: absolute;
   left: clamp(20px, 6vmin, 64px);
   bottom: calc(clamp(20px, 6vmin, 64px) + 130px);
+}
+/* Only how much it is seen changes: that goes on while the program is busy and can't draw anything. */
+#still p {
+  position: absolute;
+  left: clamp(20px, 6vmin, 64px);
+  bottom: calc(clamp(20px, 6vmin, 64px) + 80px);
+  will-change: opacity;
+  animation: wait 1.6s ease-in-out infinite alternate;
+}
+@keyframes wait {
+  from {
+    opacity: 0.35;
+  }
 }
 #title,
 #menu {

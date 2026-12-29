@@ -123,6 +123,13 @@ export class Said {
           ? 'Smell that? There is nothing in the chest to pay a raker with.'
           : 'You stop smelling it after a year. They say.',
       );
+    if (h.over) l.push('The pit is full. More than full. The raker says one night this week.');
+    else if (h.pit > 0)
+      l.push('We have a pit, and somebody who comes for it at night. One does not talk about it.');
+    if (h.trade === 'raker')
+      l.push(
+        'The fine houses pay me a penny to come before it is light, so that nobody sees what they have in common with the rest.',
+      );
     if (s.lost) l.push('A sack went over in the street this morning. There will be less bread.');
     if (h.late) l.push(`${lord.name} has been waiting ${h.late === 1 ? 'a week' : `${h.late} weeks`} for the rent. ${lord.kind > 0.5 ? 'And asks so politely.' : 'I hear every step on the stairs.'}`); // prettier-ignore
     if (h.hungry > 1) l.push('We have had better weeks. Water is good, if you boil it with an onion.');

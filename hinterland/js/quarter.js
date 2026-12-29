@@ -50,6 +50,7 @@ export class Quarter {
           kept: null, // what was saved of it, as long as nobody has come near
           list: [],
         });
+    this.high = new Map(); // by the number of a door: an upper window over it, once the house is drawn
     this.main = this.parts.find(p => !p.shift);
     this.cells = Array.from({ length: this.parts.length * WIDE }, () => ({
       meshes: [],
@@ -167,7 +168,16 @@ export class Quarter {
       if (this.laneOf(part, h.mid) !== lane) continue;
       const b = new Mason(h.look),
         s = new Mason(h.look);
-      raise(b, s, { ...h, stage: f.stage(h) }, f.near(h));
+      const id = 1000 + h.id + (part.shift || 0);
+      this.high.delete(id);
+      raise(b, s, { ...h, stage: f.stage(h) }, f.near(h), (x, y, z) =>
+        this.high.set(id, {
+          x: CITY.x + h.mid[0] + x,
+          y: CITY.y + part.y + y,
+          z: CITY.z + h.mid[1] + z,
+          yaw: Math.atan2(-h.fx, -h.fz),
+        }),
+      );
       add(b, near, h.mid[0], h.mid[1]);
       add(s, fine, h.mid[0], h.mid[1]);
       thing(b, h.mid[0], h.mid[1]);

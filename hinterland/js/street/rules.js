@@ -17,8 +17,10 @@ export const BEGIN = 0.86,
   DAWN = 0.14,
   SHUT = 0.8, // when the shutters go up
   BELL = 0.875, // when the evening bell rings and the watch goes out
+  TOSS = 2.5, // seconds from lifting a bucket until what is in it flies: as long as in base/uses.js
   PENCE = 4,
   SACK = 30, // loaves
+  PIT = 45, // and how much goes into the pit of a house that has one
   FOUL = 260, // how much is in the gutter when it stands at the brim
   WEEK = 8,
   COUNT = 3, // the day of the week on which the wall-penny is counted
@@ -359,6 +361,7 @@ export class Street {
         h.sick = this.tell('fell ill', { by: p.id, w: 1, why: h.hungry > 3 ? [] : s.brim ? [s.brim] : [] });
       }
     }
+    this.#night();
     this.#fires();
     this.#orders();
     for (const h of this.houses) this.#morning(h);
@@ -368,6 +371,7 @@ export class Street {
     this.#lords();
     this.#watch(ends);
     for (const h of this.houses) this.#rest(h);
+    this.#evening();
     if (set.haul) this.#at(0.168, 'hauls');
     this.#at(0.93, 'reckon');
     s.todo.sort((a, b) => a[0] - b[0]);
@@ -412,20 +416,83 @@ export class Street {
     for (const h of this.houses)
       if (h.trade in CRAFTS && h.home !== null && h.stuff < 2) want(h, CRAFTS[h.trade].stuff, 1);
   }
+  // Whoever has money has a pit under the house, and somebody who empties it.
+  pits(h) {
+    const k = this.rank(h);
+    return k === 'seat' || (k === 'key' && h.coin >= 40);
+  }
+  // Before anybody is up the raker goes round with a barrow and a lantern, and takes what is in the fullest pits out of the gate, a penny each.
+  #night() {
+    const full = this.houses.filter(h => h.pit > 0.4 * PIT && h.home !== null && h.coin >= 1).sort((a, b) => b.pit - a.pit).slice(0, 3), // prettier-ignore
+      who =
+        this.houses.find(h => h.trade === 'raker' && this.fit(h).length) ??
+        this.houses.find(h => h.home === null && this.fit(h).length);
+    if (!full.length || !who) return;
+    const { gate } = this.set,
+      p = this.fit(who)[0],
+      more = { night: true, slow: 0.95 };
+    let u = 0.008;
+    for (const h of full.sort(
+      (a, b) => Math.abs(this.home[b.home].a - gate[1]) - Math.abs(this.home[a.home].a - gate[1]),
+    )) {
+      u = this.#go(p, u, this.front(h, 1.1, 1.2), 'pour', { yaw: 'gutter', ...more });
+      this.#at(u + 0.008, 'emptied', h.id, p.id);
+      u += 0.012;
+    }
+    u = this.#go(p, u, [gate[0] + 5, gate[1]], 'in', { in: true, ...more });
+    this.#in(p, u + 0.02);
+  }
+  // A pot or a bucket, emptied with a swing: from an upper window if there is one, or from the step. The shout comes first.
+  #toss(h, p, u, share) {
+    const high = this.home[h.home].up && this.r('slops') < 0.75,
+      { secs } = this.set;
+    u = this.#go(p, u, high ? this.door(h) : this.front(h, 0.8), high ? 'tossdown' : 'toss', { yaw: 'out', toss: high ? 'window' : 'step' }); // prettier-ignore
+    this.#at(u + TOSS / secs, 'slop', h.id, share);
+    return this.#in(p, u + (2 * TOSS) / secs);
+  }
+  // The poorer and fuller a house, the less it waits for morning.
+  #evening() {
+    for (const h of this.houses) {
+      if (h.home === null || h.folk.length < 3 || this.pits(h)) continue;
+      const p = this.fit(h).find(p => {
+        const w = this.s.way[p.id].at(-1);
+        return w[5]?.in && w[1] < 0.85 && this.s.busy[p.id] !== 2;
+      });
+      if (p && this.r('slops') < (this.rank(h) === 'hand' ? 0.6 : 0.3))
+        this.#toss(h, p, 0.79 + 0.08 * this.r('slops'), 0.4);
+    }
+  }
   // Slops into the gutter, and bread from the baker.
   #morning(h) {
     const { s } = this,
       l = this.fit(h).filter(p => this.free(p));
     if (h.home === null || !h.folk.length) return;
-    const p = l.at(-1);
-    if (!p) return this.#at(0.3, 'slop', h.id); // out of the window
+    const p = l.at(-1),
+      pit = this.pits(h);
+    if (pit) this.#fills(h);
+    else delete h.pit;
+    if (!p) return pit || this.#at(0.3, 'slop', h.id);
     let u = 0.112 + 0.07 * this.r('days');
-    const [, a] = this.door(h),
-      side = Math.sign(this.home[h.home].r - this.set.r);
-    u = this.#go(p, u, [this.set.r + side * 1.1, a], 'interact', { yaw: 'gutter', bucket: true });
-    this.#at(u + 0.003, 'slop', h.id);
-    u = this.#in(p, u + 0.007);
+    // some still carry it to the channel, as one should
+    if (!pit && (this.off(this.home[h.home]) || this.r('slops') < (this.rank(h) === 'hand' ? 0.8 : 0.55)))
+      u = this.#toss(h, p, u + 0.06 * this.r('slops'));
+    else if (!pit) {
+      const [, a] = this.door(h),
+        side = Math.sign(this.home[h.home].r - this.set.r);
+      u = this.#go(p, u, [this.set.r + side * 1.1, a], 'interact', { yaw: 'gutter', bucket: true });
+      this.#at(u + 0.003, 'slop', h.id);
+      u = this.#in(p, u + 0.007);
+    }
     this.#buys(h, p, Math.max(u + 0.01, 0.14 + 0.24 * this.r('days')));
+  }
+  // A pit that nobody has emptied runs over, into the street.
+  #fills(h) {
+    const { s } = this;
+    h.pit = (h.pit ?? 0) + h.folk.length * 0.9;
+    if (h.pit <= PIT) return;
+    if (!h.over) h.over = this.tell('ran over', { by: this.head(h).id, w: 1 });
+    s.gutter += h.pit - PIT;
+    h.pit = PIT;
   }
   #buys(h, p, u, after = true) {
     const b = this.baker;
@@ -807,7 +874,15 @@ export class Street {
         return;
       }
       case 'slop':
-        if (h) s.gutter += h.folk.length * 0.9;
+        if (h) s.gutter += h.folk.length * 0.9 * (y ?? 1);
+        return;
+      case 'emptied':
+        if (!h || !this.able(y) || h.coin < 1) return;
+        h.coin -= 1;
+        this.of(s.people[y]).coin += 1;
+        h.pit = 0;
+        delete h.over;
+        this.tell('emptied', { by: y, to: this.head(h).id, w: 0 });
         return;
       case 'buy':
         if (h) this.#bread(h);

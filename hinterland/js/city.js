@@ -126,6 +126,8 @@ function house(b, w, d, h, k, grand, gable, how, dye) {
       if (gone && !grand && q(40 + f * 3 + i) < 0.22)
         boards(b, at[0], at[1] + 0.45, at[2], 0.85, 0.95, q(50 + f * 3 + i));
       if (!gone) {
+        if (f === 1 && !(Math.abs(x - door) > Math.abs((how.high?.x ?? 99) - door)))
+          how.high = { x, y, z: -D / 2 - over };
         if (q(60 + f * 3 + i) < 0.55)
           shutters(b, at[0], at[1] + 0.25, at[2] - 0.02, {
             plain: true,
@@ -393,7 +395,9 @@ function* build(list, CITY, kind, places) {
           ),
           dx = mine ? make(new Mason(0.5)) : thing(r, at, yaw, rise(r, at), make, { fine: true, askew }),
           f = inward ? -1 : 1;
-        doors.push({ r: r + f * (dep / 2 + 0.9), a: at + (((inward ? 1 : -1) * dx) / r) * -1, street, i: k, in: mine ? null : { d: { x: CITY.x + X(r, at), y: CITY.y + rise(r, at), z: CITY.z + Z(r, at), yaw }, W, dep, h, k: k + kind.look, dx, grand, means: askew.means } }); // prettier-ignore
+        const { high } = askew,
+          [hc, hs] = [Math.cos(yaw), Math.sin(yaw)]; // an upper window over the door
+        doors.push({ high: high && { x: CITY.x + X(r, at) + high.x * hc + high.z * hs, y: CITY.y + rise(r, at) + high.y, z: CITY.z + Z(r, at) - high.x * hs + high.z * hc, yaw }, r: r + f * (dep / 2 + 0.9), a: at + (((inward ? 1 : -1) * dx) / r) * -1, street, i: k, in: mine ? null : { d: { x: CITY.x + X(r, at), y: CITY.y + rise(r, at), z: CITY.z + Z(r, at), yaw }, W, dep, h, k: k + kind.look, dx, grand, means: askew.means } }); // prettier-ignore
       }
     }
     yield;
@@ -1330,6 +1334,10 @@ export class City extends Part {
     for (const m of this.folk) if (m.i & 1) m.pair = this.folk[m.i - 1].home.a;
     if (this.street) for (const m of this.folk) m.moved = this.street.mine(m);
   }
+  // An upper window over a door, by the door's number: { x, y: of that floor, z, yaw }, or nothing.
+  window(i) {
+    return this.quarter?.high.get(i) ?? this.rows?.find(d => d.i === i)?.high ?? null;
+  }
   around(x, z, r) {
     const C = 24,
       l = this.grid.get(Math.floor(x / C) * 4096 + Math.floor(z / C)) ?? [],
@@ -1440,6 +1448,8 @@ export class City extends Part {
             go: o.go,
             seat: o.seat,
             high: o.high,
+            time: o.time,
+            exact: o.exact,
             doing: 'city',
           },
         ]);

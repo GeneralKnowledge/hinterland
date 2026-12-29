@@ -5,6 +5,7 @@ import { Part } from './part.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason, given } from 'base/blocks.js';
 import { Homes } from 'base/homes.js';
+import { WOOD, STRAW, EARTH } from 'base/stuff.js';
 import { Things } from 'base/things.js';
 import { KINDS, household, yard } from 'base/goods.js';
 import { crooked, rough } from 'base/handmade.js';
@@ -22,7 +23,7 @@ import { road as woodRoad, waysNear as woodWays } from 'weald/js/land.js';
 import { shiresNear } from 'weald/js/shire.js';
 import { lived } from 'valley/js/land.js';
 import { shares, ERG, ASHLAR, VERDURE, WEALD, RING } from './lands.js';
-import { sample, out, water, linkRoad, linkWays } from './map.js';
+import { sample, out, water, linkRoad, linkWays, gathered } from './map.js';
 import { Water } from 'base/water.js';
 import { loneNear, hallowed } from './lone.js';
 import { edge, place, GATE, FACE } from './millpond.js';
@@ -183,8 +184,36 @@ export const settled = (x, z, r) =>
       o.places.some(p => Math.hypot(p.x - x, p.z - z) < r) ||
       o.ruins.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 3),
   ) || lived.homes.some(h => Math.hypot(h.x - x, h.z - z) < r);
+const ruined = (x, z) => [...realmsNear(x, z, 9), ...shiresNear(x, z, 9)].some(o => o.ruins.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 5)); // prettier-ignore
 export const taken = { test: () => false }; // where a farm or a field is, for whoever settles outside the gates: country.js says
 export const nobody = { test: () => false }; // a place where somebody else has things of their own: main.js may say
+// What is left of trees that were cut for good. fresh: the wood is still pale.
+const cut = (r, high, fresh) => ({
+  far: 1,
+  make: b => {
+    for (const yaw of [0, 0.785])
+      b.block(0, -0.35, 0, 1.85 * r, 0.35 + high, 1.85 * r, { mat: WOOD, yaw, tx: 0.88, tz: 0.88 });
+    b.block(0, high - 0.01, 0, 1.55 * r, 0.03, 1.55 * r, {
+      mat: fresh ? STRAW : EARTH,
+      yaw: 0.4,
+      solid: false,
+    });
+    // it was cut from two sides, and what was between them tore
+    b.block(0.1 * r, high, 0, 0.25 * r, 0.1, 1.3 * r, { mat: WOOD, solid: false, tx: 0.3, tz: 0.8 });
+    for (let i = 0; i < 5; i++)
+      b.block(Math.cos(i * 1.26) * r * 1.1, -0.2, Math.sin(i * 1.26) * r * 1.1, r * 1.3, 0.34, r * 0.5, { mat: WOOD, yaw: -i * 1.26, tx: 0.4, tz: 0.7, solid: false }); // prettier-ignore
+    if (fresh)
+      for (let i = 0; i < 12; i++)
+        b.block((hash(i, 1, 2415) - 0.5) * 2.2, -0.02, (hash(i, 2, 2415) - 0.5) * 2.2, 0.17, 0.04, 0.09, { mat: STRAW, yaw: i, solid: false }); // prettier-ignore
+  },
+});
+const STUMPS = {
+    'stump new': cut(0.4, 0.95, true),
+    'stump old': cut(0.38, 0.75, false),
+    'stump large': cut(0.62, 0.95, false),
+    'stump small': cut(0.22, 0.7, true),
+  },
+  CUT = often({ 'stump new': 4, 'stump old': 6, 'stump large': 3, 'stump small': 5, faggot: 1 });
 function choose(i, j, x, z) {
   if (Math.hypot(x - RING.x, z - RING.z) < RING.flat + 18 || settled(x, z, 46) || nobody.test(x, z))
     return null;
@@ -209,6 +238,9 @@ function choose(i, j, x, z) {
     return n ? [n, h => l[Math.floor(h(2) * l.length)]] : null;
   }
   sample(x, z);
+  const used = gathered.at(x, z);
+  if (used > 0.12 && w[WEALD] > 0.6 && out.hue / (1 - 0.75 * used) > 0.35)
+    return [Math.floor(8 * used + 2 * a), h => CUT[Math.floor(h(2) * CUT.length)]];
   const wood = out.hue,
     l = w[ERG] > 0.6 ? LISTS.waste : sand > 0.5 ? LISTS.sand : wood > 0.45 ? LISTS.wood : LISTS.meadow,
     k = w[ERG] > 0.6 ? 0.13 : sand > 0.5 ? 0.5 : wood > 0.45 ? 0.75 : 0.6;
@@ -221,7 +253,7 @@ class Litter extends Things {
       mat,
       {},
       {
-        kinds: { ...KINDS, ...WORN },
+        kinds: { ...KINDS, ...WORN, ...STUMPS },
         choose,
         sample,
         road,
@@ -266,8 +298,13 @@ export class Outskirts extends Part {
     this.privies = new Privies(g, this.homes, road);
     this.outside = new Outside(this.homes, {
       ways: waysNear,
-      free: (x, z) =>
-        !settled(x, z, 40) && !loneNear(x, z, 14).length && !hallowed(x, z, 3) && !taken.test(x, z),
+      villages: homes,
+      // h: the village at whose edge it is
+      free: (x, z, h) =>
+        (h ? !ruined(x, z) : !settled(x, z, 40)) &&
+        !loneNear(x, z, 14).length &&
+        !hallowed(x, z, 3) &&
+        !taken.test(x, z),
       date: g.date,
       book: id => g.roads?.trade?.outside(id),
       changed: (x, z, r) => {

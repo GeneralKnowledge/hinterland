@@ -250,7 +250,10 @@ export class Probe {
       while (q && !BY.has(q)) q = q.parent;
       const by = way && !/^stage/.test(way) ? '' : maker(BY.get(q)?.stack);
       each(
-        way && !/^stage/.test(way) ? way : by ? `${by} (${kind(geo)})` : `unnamed, ${kind(geo)}`,
+        way && !/^stage/.test(way)
+          ? way
+          : obj.name ||
+              (by ? (geo.isInstancedBufferGeometry ? `${by} (${kind(geo)})` : by) : `unnamed, ${kind(geo)}`), // what is built differs in every world: its number would be a new name each time
         () => own.call(r, cam, scene, geo, mat, obj, group),
         cam,
         geo,

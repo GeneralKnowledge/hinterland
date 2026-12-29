@@ -136,7 +136,7 @@ const names = await p.evaluate(
           for (const geo of e.shapes) {
             const o = geo.attributes.position,
               held = looked.get(geo);
-            if (!o || (held && held === o.version) || q.shapes.length > 11 || o.count > 400000) continue;
+            if (!o || (held && held === o.version) || q.shapes.length > 23 || o.count > 400000) continue;
             looked.set(geo, o.version);
             let x;
             try {
@@ -145,7 +145,10 @@ const names = await p.evaluate(
               console.error(name, err);
               continue;
             }
-            if (x.print) (prints.get(x.print) ?? prints.set(x.print, new Set()).get(x.print)).add(geo.uuid);
+            if (x.print)
+              (prints.get(x.print) ?? prints.set(x.print, new Set()).get(x.print)).add(
+                geo.attributes.position.array ?? geo.attributes.position.data?.array,
+              );
             if (q.shapes.some(v => v.print === x.print)) continue;
             q.shapes.push(x);
             if (!q.picture || x.triangles > 1.2 * q.shown) {
@@ -243,7 +246,7 @@ article{background:#fff;border:1px solid #ddd5c6;border-radius:8px;overflow:hidd
 h2{font-size:15px;margin:0 0 4px;overflow-wrap:anywhere}p{margin:2px 0;font-size:14px}.wrong{color:#9c2f14;font-weight:600}.bad{border-color:#c9532f}</style>
 <h1>Everything ${esc(game)} makes, weighed</h1><p class="how">${list.length} things from ${parts > 1 ? 'all parts of the round' : `${names.length} places`}, heaviest first. ${list.filter(q => q.wrong.length).length} have something that is worth a look. The colours only show which way a side faces.</p>
 <input id="q" placeholder="Part of a name or place" aria-label="Search"><label><input type="checkbox" id="w" style="width:auto"> only what is worth a look</label><main>
-${list.map(q => `<article class="${q.wrong.length ? 'bad' : ''}">${q.picture ? `<img loading="lazy" alt="" src="${q.picture}">` : ''}<div><h2>${esc(q.name)}</h2><p><b>${n(q.seen)}</b> triangles seen${q.sun ? `, ${n(q.sun)} for shadows` : ''}</p><p>${n(q.each)} each, ${n(q.copies)} copies, ${n(q.calls)} drawing calls</p><p>Most at: ${esc(q.at)}</p>${q.dots === undefined ? '' : `<p>${n(q.dots)} of ${n(q.of)} dots are its doing</p>`}${q.wrong.map(w => `<p class="wrong">${esc(w)}</p>`).join('')}</div></article>`).join('\n')}
+${list.map(q => `<article class="${q.wrong.length ? 'bad' : ''}">${q.picture ? `<img loading="lazy" alt="" src="${q.picture}">` : ''}<div><h2>${esc(q.name)}</h2><p><b>${n(q.seen)}</b> triangles seen${q.sun ? `, ${n(q.sun)} for shadows` : ''}</p><p>${n(q.each)} each, ${n(q.copies)} copies, ${n(q.calls)} drawing call${q.calls === 1 ? '' : 's'}</p><p>Most at: ${esc(q.at)}</p>${q.dots === undefined ? '' : `<p>${n(q.dots)} of ${n(q.of)} dots are its doing</p>`}${q.wrong.map(w => `<p class="wrong">${esc(w)}</p>`).join('')}</div></article>`).join('\n')}
 </main><script>const f=()=>{const s=q.value.toLowerCase();for(const a of document.querySelectorAll('article'))a.hidden=!(a.textContent.toLowerCase().includes(s)&&(!w.checked||a.classList.contains('bad')))};q.oninput=w.onchange=f</script></html>`,
 );
 console.log(`\n${list.length} things. The gallery: ${out}/index.html`);

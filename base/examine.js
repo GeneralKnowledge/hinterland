@@ -76,7 +76,7 @@ export function judge(t, old) {
   const w = [],
     all = t.seen + t.sun;
   if (all > 150000) w.push(`very heavy: ${k(all)} triangles in one picture`);
-  if (t.dots !== undefined && t.seen > 15000 && vain(t.thick ?? t.seen, t.dots, t.of) > 4)
+  if (t.dots !== undefined && t.seen > 30000 && vain(t.thick ?? t.seen, t.dots, t.of) > 4)
     w.push(`mostly unseen: ${k(t.thick ?? t.seen)} triangles, for ${share(t.dots / t.of)} of the picture`);
   for (const s of t.shapes) {
     if (s.triangles > 3000 && s.size > 0 && s.size < 1.5)

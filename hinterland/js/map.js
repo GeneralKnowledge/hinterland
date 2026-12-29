@@ -35,7 +35,10 @@ import { carve, touched, reaches, sea, edges } from './coast.js';
 // out.hue: above 0 how thick the wood is; below 0 there is sand, all of it from -1 on, and beyond that how red it is.
 // out.rock: as each land has it.
 export const out = { h: 0, rock: 0, hue: 0 },
-  clock = { T: 0 }; // T: the day the old desert's dunes are drawn for
+  clock = { T: 0 }, // T: the moment the old desert's dunes are drawn for, as dunesOn() has it
+  // The dunes stay where they are. Their crests go a hand's breadth or two one way and back again within three days, so that the sand is never quite as it was, and
+  // the ground hardly ever has to be worked out anew. day: of the game → the T dunes.js wants, for which a day would carry the smaller ones twenty metres on.
+  dunesOn = day => 0.02 * Math.sin((day * 2 * Math.PI) / 3);
 LAKE.y = verdure.level(LAKE.z - 200);
 function valley(x, z) {
   let h = verdure.own(x, z);

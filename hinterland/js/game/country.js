@@ -8,7 +8,7 @@ import { builtNear } from 'desert/js/world.js';
 import { realmsNear, realm, mine as realmAt, SIZE as REALM } from 'ashlar/js/realm.js';
 import { shiresNear, shire, mine as shireAt, SIZE as SHIRE } from 'weald/js/shire.js';
 import { shares, reach, ERG, ASHLAR, VERDURE, WEALD, LAKE, RING, CITIES } from '../lands.js';
-import { sample, clock as dunes, counted } from '../map.js';
+import { sample, clock as dunes, counted, dunesOn } from '../map.js';
 import { OldDesert } from '../old-desert.js';
 import { Sands, Valley, Forest, DAY } from '../peoples.js';
 import { City } from '../city.js';
@@ -194,7 +194,7 @@ export function country(g) {
     grove.far = FAR[1] + (FAR[0] - FAR[1]) * b;
     U.uTurf.value.x = grove.far * 0.91;
     plants.share(share, quality.now('plants'));
-    if (reach(eye.x, eye.z)[ERG] > 0) landT = st.T; // dunes only move for somebody who can see them
+    if (reach(eye.x, eye.z)[ERG] > 0) landT = dunesOn(st.T); // dunes only stir for somebody who can see them
   }
   // all: everything at once; 'near': all but a city far off, which is built little by little while somebody already walks (a whole city takes many seconds).
   const far = p => cities.includes(p) && Math.hypot(p.at.x - eye.x, p.at.z - eye.z) > WAIT,
@@ -207,7 +207,7 @@ export function country(g) {
   // Everything round the eye at once, for somebody who has just been put down there.
   // again: somebody has only just been put here, so the ground is there unless it has changed.
   function arrive(again = false, all = true) {
-    if (reach(eye.x, eye.z)[ERG] > 0) landT = st.T;
+    if (reach(eye.x, eye.z)[ERG] > 0) landT = dunesOn(st.T);
     dunes.T = landT;
     wake(0, true);
     if (!again || !stage.clip.stands(eye.x, eye.z, landT)) stage.settle(landT);
@@ -215,7 +215,7 @@ export function country(g) {
   }
   // Before a game begins: the days everybody has behind them are lived a little at a time, so that the page never stands still.
   function* open(all = true) {
-    landT = dunes.T = reach(eye.x, eye.z)[ERG] > 0 ? st.T : 0;
+    landT = dunes.T = reach(eye.x, eye.z)[ERG] > 0 ? dunesOn(st.T) : 0;
     yield* vale.build();
     stage.mark('ruins');
     wake(0, true);

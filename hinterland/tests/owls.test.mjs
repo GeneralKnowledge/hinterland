@@ -90,7 +90,7 @@ test('in the dark they bring what they catch to the owlets, in the hole and out 
       }
     });
     assert.ok(fed >= 3, `fed ${fed} times`);
-    if (o.out) assert.ok(ever.has('fly') && up >= falls - 1, `${[...ever]} ${falls} ${up}`);
+    if (o.out) assert.ok(ever.has('fly') && up >= falls - 2, `${[...ever]} ${falls} ${up}`); // both may still be on their way up when it ends
     else assert.deepEqual([...ever], ['sit']);
   }
 });

@@ -29,14 +29,28 @@ export function grown(o) {
   let best = null;
   for (let again = 0; again < 20; again++) {
     const g = make(o, again),
-      n = faults(o, g);
-    if (!best || n < best.n) best = { g, n };
-    if (!n) break;
+      n = faults(o, g),
+      round = detour(o, g);
+    if (!best || n < best.n || (n === best.n && round < best.round)) best = { g, n, round };
+    if (!n && round < 160) break; // nobody lays out a field that is so long a walk
   }
   o.faults = best.n;
   return (o.grown = best.g);
 }
 const GARDEN = [...BEDS.flatMap(b => [-1, 1].flatMap(e => [-1, 1].map(f => [b.x + (e * b.w) / 2, b.z + (f * b.d) / 2]))), [PEN.x + PEN.w / 2, PEN.z - PEN.d / 2], [PEN.x + PEN.w / 2, PEN.z + PEN.d / 2]]; // prettier-ignore
+// The longest walk from the green to a field or a pasture, by the lanes.
+const detour = (o, g) =>
+  max(
+    ...[
+      ...o.fields.map((f, i) => g.fields[i].gate && [o.x + f.x, o.z + f.z]),
+      ...g.closes.map(c => c.gate && [c.x, c.z]),
+    ]
+      .filter(Boolean)
+      .map(to =>
+        way(o, [o.x + 1.6, o.z + 7.2], to, g).reduce((v, q, i, l) => v + (i && long(q, l[i - 1])), 0),
+      ),
+    0,
+  );
 function faults(o, g) {
   const cells = [...g.crofts, ...g.fields, ...g.closes],
     green = [o.x + 1.6, o.z + 7.2];
@@ -278,7 +292,8 @@ function terrain(o) {
         Z = j * 4,
         y = ground(X, Z);
       v =
-        y > water(X, Z) + 0.4 &&
+        // also a step to either side: beside a fall the water stands metres higher just round the corner
+        [0, 1, 2, 3, 4].every(k => y > water(X + [0, 3, -3, 0, 0][k], Z + [0, 0, 0, 3, -3][k]) + 0.4) &&
         old(X, Z) > 1 &&
         abs(y - o.y - o.gx * (X - o.x) - o.gz * (Z - o.z)) < 5.5 &&
         hypot(ground(X + 3, Z) - y, ground(X, Z + 3) - y) < 1.3;
@@ -492,6 +507,21 @@ export function way(o, a, b, g = grown(o)) {
     for (let j = 0; j < into.length; j++)
       if (long(out[i], into[j]) < 1.4 && !barred(g, out[i], into[j]))
         return tidy([...out.slice(0, i + 1), ...into.slice(0, j + 1).reverse()]);
+  // each lane as far as the edge of the green, or further in where somebody's wall stands out between the two
+  const wall = () => {
+    const l = [out.at(-1), ...past(o, out.at(-1), into.at(-1)), into.at(-1)];
+    return l.some((q, i) => i && barred(g, l[i - 1], q));
+  };
+  if (wall())
+    for (const [l, c] of [
+      [out, A],
+      [into, B],
+    ]) {
+      const q = c?.out?.find(q => long(q, [o.x, o.z]) <= GREEN);
+      if (q) l.push(q);
+    }
+  if (wall())
+    for (const l of [out, into]) l.push([o.x + (l.at(-1)[0] - o.x) * 0.7, o.z + (l.at(-1)[1] - o.z) * 0.7]);
   return tidy([...out, ...past(o, out.at(-1), into.at(-1)), ...into.reverse()]);
 }
 export const barred = (g, a, b) =>
@@ -646,7 +676,19 @@ function about(g, c, a, b) {
           ? [corner(k, -p.d / 2 - 1)]
           : [];
     };
-  return side(a) === side(b) ? [a, b] : [a, ...out(a), ...out(b).reverse(), b];
+  if (side(a) !== side(b)) return [a, ...out(a), ...out(b).reverse(), b];
+  if (!barred(g, a, b)) return [a, b];
+  // on the same side of the house, but the wall has a bend there
+  let best = null,
+    least = 1e9;
+  for (let i = 1; i < 60; i++) {
+    const R = 1.2 * Math.sqrt(i),
+      q = [0, 1].map(k => (a[k] + b[k]) / 2 + R * [sin, cos][k](i * 2.4)),
+      L = long(a, q) + long(q, b);
+    if (L < least && side(q) === side(a) && within1(c.line, ...q) && !barred(g, a, q) && !barred(g, q, b))
+      [best, least] = [q, L];
+  }
+  return best ? [a, best, b] : [a, b];
 }
 const mid = l => [l.reduce((v, q) => v + q[0], 0) / l.length, l.reduce((v, q) => v + q[1], 0) / l.length];
 // Across the green, not through the fire or the well.

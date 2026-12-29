@@ -1,11 +1,11 @@
 // What grows: the valley's plants and the forest's, each in its own land, and both a little way over the border.
-import { KINDS as VALE, PALM, ACACIA, Grove } from 'base/trees.js';
+import { PALM, ACACIA, TAMARISK, Grove } from 'base/trees.js';
 import { hash } from 'base/random.js';
 import { YEAR } from 'base/world.js';
 import { foliage } from 'base/foliage.js';
 import { Understorey } from 'base/understorey.js';
 import { swept } from 'base/things.js';
-import { plant as vale, growing as meadow } from 'valley/js/grows.js';
+import { plant as vale, growing as meadow, HILLS, KINDS as VALE } from 'valley/js/grows.js';
 import { plant as wood, elders, growing as floor, underfoot, KINDS as WOOD } from 'weald/js/grows.js';
 import { near } from './steading.js';
 import { yards } from './homesteads/yard.js';
@@ -15,12 +15,15 @@ import { sample, out, gathered } from './map.js';
 import { tidy } from './steading.js';
 import { oasesNear } from './oasis.js';
 import { FAR, steppe } from './steppe.js';
+import { thirsty, growing as sparse } from './dryland.js';
 
-const N = VALE.length,
-  LOPPED = WOOD.findIndex(k => k.name === 'pollard'),
-  SHOOTS = WOOD.findIndex(k => k.name === 'coppice');
-const BLOOMS = ['flowers', 'flowersFar', 'spring', 'springFar']; // what is only there while it is warm
+const BLOOMS = ['flowers', 'flowersFar', 'spring', 'springFar', 'roses', 'alpine', 'alpineFar', 'boggy']; // what is only there while it is warm
 export const yearOf = date => (((date % YEAR) + YEAR) % YEAR) / YEAR; // 0..1 from the first of spring
+// Every kind once, whichever land it grows in: the forest's first, then what only the valley has, then the sand's.
+export const KINDS = [...WOOD];
+for (const k of [...VALE, PALM, ACACIA, TAMARISK]) if (!KINDS.some(o => o.name === k.name)) KINDS.push(k);
+const BY = Object.fromEntries(KINDS.map((k, i) => [k.name, i])),
+  FROM_VALE = VALE.map(k => BY[k.name]);
 // Where trees have been cut down for good, because people live there: country.js says. r: how far round.
 export const felled = { test: () => false };
 // Whether somebody has picked up and carried home what fell or came up there.
@@ -28,41 +31,49 @@ export const carried = (x, z) => {
   const k = gathered.at(x, z);
   return k > 0.04 && hash(Math.round(x * 5), Math.round(z * 5), 2414) < 1.5 * k;
 };
-function plant(x, z, a, b) {
+// The nearer to people, the fewer trees. What stands is small, cut for its poles again and again, or comes up from an old stump; their worked woods have a bank round them.
+function used(t, x, z) {
+  const k = t ? gathered.at(x, z) : 0;
+  if (!(k > 0.04) || copse(x, z).c) return t;
+  const luck = hash(Math.round(x * 9), Math.round(z * 9), 2411),
+    more = hash(Math.round(x * 9), Math.round(z * 9), 2412);
+  if (luck < 0.95 * k ** 0.8) return more < 0.16 ? { ...t, kind: BY.coppice, size: 0.3 + 0.3 * more } : null;
+  if (more < 0.75 * k) return { ...t, kind: BY.pollard, size: 0.75 + 0.5 * hash(Math.round(x * 9), 3, 2413) };
+  t.size *= 1 - 0.35 * k;
+  return t;
+}
+export function plant(x, z, a, b) {
   if (felled.test(x, z, 1.3 + 3.4 * a)) return null; // most went into the fires; a few were left for the shade
   const w = shares(x, z),
     v = w[VERDURE],
     f = w[WEALD];
-  if (v + f < 0.05) return null;
-  const inValley = f <= 0 || (v > 0 && hash(Math.round(x * 3), Math.round(z * 3), 720) < v / (v + f));
-  if (inValley) return vale(x, z, a, b);
-  const t = wood(x, z, a, b);
-  if (!t) return t;
-  t.kind += N;
-  // The nearer to people, the fewer trees. What stands is small, cut for its poles again and again, or comes up from an old stump; their worked woods have a bank round them.
-  const k = gathered.at(x, z);
-  if (k > 0.04 && !copse(x, z).c) {
-    const luck = hash(Math.round(x * 9), Math.round(z * 9), 2411),
-      more = hash(Math.round(x * 9), Math.round(z * 9), 2412);
-    if (luck < 0.95 * k ** 0.8)
-      return more < 0.16 ? { ...t, kind: N + SHOOTS, size: 0.3 + 0.3 * more } : null;
-    if (more < 0.75 * k)
-      return { ...t, kind: N + LOPPED, size: 0.75 + 0.5 * hash(Math.round(x * 9), 3, 2413) };
-    t.size *= 1 - 0.35 * k;
+  if (v + f < 0.05 || (w[ASHLAR] > 0 && hash(Math.round(x * 3), Math.round(z * 3), 721) < w[ASHLAR])) {
+    const t = w[ASHLAR] > 0 ? thirsty(x, z, a, b) : null;
+    return t && { ...t, kind: BY.tamarisk };
   }
-  return t;
+  // High ground belongs to the mountains, whichever land it is counted to: no oak stands in the snow.
+  const inValley =
+    f <= 0 ||
+    sample(x, z) > HILLS ||
+    (v > 0 && hash(Math.round(x * 3), Math.round(z * 3), 720) < v / (v + f));
+  if (inValley) {
+    const t = vale(x, z, a, b);
+    if (t) t.kind = FROM_VALE[t.kind];
+    return t;
+  }
+  return used(wood(x, z, a, b), x, z);
 }
 const palms = (x, z, size) =>
   oasesNear(x + size / 2, z + size / 2, size + 60).flatMap(o =>
     o.palms
       .filter(p => p.x >= x && p.x < x + size && p.z >= z && p.z < z + size)
-      .map(p => ({ x: p.x, z: p.z, y: sample(p.x, p.z) - 0.25, s: p.size, kind: N + WOOD.length })),
+      .map(p => ({ x: p.x, z: p.z, y: sample(p.x, p.z) - 0.25, s: p.size, kind: BY.palm })),
   );
 const acacias = (x, z, size) =>
   oasesNear(x + size / 2, z + size / 2, size + FAR).flatMap(o =>
     steppe(o)
       .trees.filter(p => p.x >= x && p.x < x + size && p.z >= z && p.z < z + size)
-      .map(p => ({ x: p.x, z: p.z, y: sample(p.x, p.z) - 0.1, s: p.s, kind: N + WOOD.length + 1 })),
+      .map(p => ({ x: p.x, z: p.z, y: sample(p.x, p.z) - 0.1, s: p.s, kind: BY.acacia })),
   );
 // Trees that people left standing, or planted, along the boundaries of their gardens and fields: oaks and birches kept low in the forest, willows in the vale.
 const rows = (x, z, size) =>
@@ -72,20 +83,18 @@ const rows = (x, z, size) =>
       ? []
       : yards(o)
           .trees.filter(t => t.x >= x && t.x < x + size && t.z >= z && t.z < z + size)
-          .map(t => ({ x: t.x, z: t.z, y: sample(t.x, t.z), s: t.s * 1.05, kind: o.node.land === 'wood' ? N + (t.seed < 0.6 ? 0 : 3) : t.seed < 0.45 ? 3 : 0, row: true })), // prettier-ignore
+          .map(t => ({ x: t.x, z: t.z, y: sample(t.x, t.z), s: t.s * 1.05, kind: o.node.land === 'wood' ? (t.seed < 0.6 ? BY.oak : BY.birch) : t.seed < 0.45 ? BY.willow : BY.oak, row: true })), // prettier-ignore
   );
 const old = (x, z, size) => [...rows(x, z, size), ...elder(x, z, size)];
 const elder = (x, z, size) => {
   const w = shares(x + size / 2, z + size / 2);
   if (w[ASHLAR] > 0.5) return [...palms(x, z, size), ...acacias(x, z, size)];
   return w[WEALD] > 0.5
-    ? elders(x, z, size)
-        .filter(e => shares(e.x, e.z)[WEALD] > 0.99)
-        .map(e => ({ ...e, kind: e.kind + N }))
+    ? elders(x, z, size).filter(e => shares(e.x, e.z)[WEALD] > 0.99 && sample(e.x, e.z) < HILLS)
     : [];
 };
 export const forest = (stage, far) =>
-  new Grove(stage, { plant, also: old, far, spacing: 7.4, kinds: [...VALE, ...WOOD, PALM, ACACIA] });
+  new Grove(stage, { plant, also: old, far, spacing: 7.4, kinds: KINDS, beyond: true });
 export function growing(stage) {
   const { value: Y } = stage.U.uYear,
     warmth = () => (1 - Y.y) * (1 - 0.6 * Y.x);
@@ -96,12 +105,14 @@ export function growing(stage) {
   // An oasis has the forest's grass and reeds, since that is what they are.
   const { grass, mid, reeds, reedsFar } = sets[1][1],
     wet = reeds.only,
-    { eye } = stage;
+    { eye } = stage,
+    dry = sparse(stage);
   reeds.only = reedsFar.only = (x, z) => wet(x, z) || oasesNear(x, z, 140).length > 0;
   // k: how much of it all is drawn. Nothing at all is worked out for plants that belong somewhere else.
   return {
     sets,
     share(w, k) {
+      dry.share(k);
       for (const [land, set] of sets)
         for (const n in set) {
           set[n].amount = k * (w[land] > 0.02 ? w[land] / (w[VERDURE] + w[WEALD]) : 0) * (BLOOMS.includes(n) ? warmth() : 1); // prettier-ignore
@@ -118,7 +129,7 @@ export function floorOf(g, lying) {
     year = () => yearOf(g.date()),
     under = new Understorey(stage, {
       grove,
-      kind: t => WOOD[t.kind - N]?.name ?? null,
+      kind: t => (t.kind < WOOD.length ? WOOD[t.kind].name : null),
       sample,
       out,
       dead: (x, z, r) => (shares(x, z)[WEALD] > 0 ? lying.near(x, z, r) : []),

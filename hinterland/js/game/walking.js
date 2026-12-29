@@ -6,6 +6,7 @@ import { Roofs } from 'base/roofs.js';
 import { LEDGE } from 'base/under.js';
 import { smooth } from 'base/random.js';
 import { sample, out, water } from '../map.js';
+import { L as lone } from '../lone.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 
@@ -45,7 +46,7 @@ export function walking(g) {
     get step() {
       return vale.rooms.now?.shape ? LEDGE : 0;
     },
-    rock: () => (inside() || onBody ? 1 : Math.max(0, out.rock)),
+    rock: () => (inside() || onBody ? 1 : Math.max(0, out.rock, 0.4 * lone.firm)), // laid stones hold as rock does
   };
   const walls = (x, z, r) => {
       if (inside()) return (old.deep ?? vale.rooms.now).things;

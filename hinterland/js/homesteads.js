@@ -405,7 +405,7 @@ export class Homesteads extends Part {
         const at = this.days.inside(o, h, q, day);
         return at ? [{ id: q.id, at: at.act, secs: (day - Math.floor(day) - at.since) * this.secs }] : [];
       });
-    for (const { id, ...at } of this.inside.update(now, dt, l)) add(this.world, this.#body(o, h, who.get(id)), { ...at, gear: GEAR.none, doing: 'farm' }); // prettier-ignore
+    for (const { id, ...at } of this.inside.update(now, dt, l)) add(this.world, this.#body(o, h, who.get(id)), { ...at, exact: true, gear: GEAR.none, doing: 'farm' }); // prettier-ignore
   }
   #struck(p, hurt) {
     const { o, h, who } = p.at,

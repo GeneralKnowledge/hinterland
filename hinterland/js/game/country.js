@@ -8,7 +8,7 @@ import { builtNear } from 'desert/js/world.js';
 import { realmsNear, realm, mine as realmAt, SIZE as REALM } from 'ashlar/js/realm.js';
 import { shiresNear, shire, mine as shireAt, SIZE as SHIRE } from 'weald/js/shire.js';
 import { shares, reach, ERG, ASHLAR, VERDURE, WEALD, LAKE, RING, CITIES } from '../lands.js';
-import { sample, clock as dunes } from '../map.js';
+import { sample, clock as dunes, counted } from '../map.js';
 import { OldDesert } from '../old-desert.js';
 import { Sands, Valley, Forest, DAY } from '../peoples.js';
 import { City } from '../city.js';
@@ -22,6 +22,7 @@ import { FUEL } from 'base/gathered.js';
 import { felled, carried } from '../grows.js';
 import { Outskirts, nobody, taken } from '../outskirts.js';
 import { Arena } from '../arena.js';
+import { within } from 'base/blocks.js';
 
 export const FAR = TOUCH ? [1500, 620] : [1900, 900]; // how far off trees are drawn, in the valley and elsewhere
 const LOW = 1500; // higher up than this, houses and whoever lives in them are too small to be seen
@@ -32,6 +33,41 @@ export function country(g) {
   let looking = 0,
     landT = 0,
     share = [0, 0, 0, 1];
+
+  // What whoever walks goes round (base/aside.js): trees and what lies about, not houses, whose doors people know.
+  stage.inWay = (x, z, r) =>
+    grove.around(x, z, r).concat(
+      [sands, woods, edge].flatMap(p => p.things.around(x, z, r)),
+      edge.habitats.around(x, z, r),
+    );
+  // And who is about besides people, whom they find their way round as they do round each other (base/weave.js): whoever is playing, and carts.
+  stage.others = me => {
+    const l = [{ id: 'you', x: st.x, z: st.z, r: 0.3 }].concat(g.haulage?.about ?? []);
+    for (const p of folk())
+      if (p.people !== me) for (const o of p.people.list) if (o.d < 40 && !o.dead) l.push({ id: `${p.name} ${o.id}`, x: o.x, z: o.z, r: 0.27 }); // prettier-ignore
+    return l;
+  };
+  // Asked for the same places over and over, so what stands where is kept for a while, by half metres.
+  const wall = new Map();
+  let since = 0;
+  stage.inWall = (x, y, z) => {
+    if (Math.abs(stage.frame - since) > 600 || wall.size > 20000) {
+      wall.clear();
+      since = stage.frame;
+    }
+    const k = `${Math.round(x * 2)} ${Math.round(z * 2)} ${Math.round(y / 2)}`;
+    let v = wall.get(k);
+    if (v === undefined) {
+      const p = { x: Math.round(x * 2) / 2, y, z: Math.round(z * 2) / 2 };
+      wall.set(
+        k,
+        (v = g
+          .walls(p.x, p.z, 1)
+          .some(e => !e.tree && e.solids && [0.6, 1.5].some(h => within(e.solids, e.d, p.x, y + h, p.z)))),
+      );
+    }
+    return v;
+  };
 
   const ring = new StormRing(stage, { ...RING, y: sample(RING.x, RING.z) }, { bolts: weather.bolts, sound });
   air.ring = ring;
@@ -86,6 +122,7 @@ export function country(g) {
     [ring, () => Math.hypot(eye.x - RING.x, eye.z - RING.z) < 5000 + 2 * lift()],
   ]);
   const lands = [...near.keys()];
+  counted.of = id => roads.trade?.s.nodes[id]?.folk ?? null;
   felled.test = (x, z, r) => edge.outside.test(x, z, r);
   taken.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z, 4);
   swept.test = (x, z, kind) =>
@@ -204,7 +241,7 @@ export function country(g) {
   const crowd = {
     marks(...a) {
       const l = folk().flatMap(p => p.people.marks(...a));
-      l.push(...g.smalls.marks(...a), ...g.rovers.marks(...a));
+      l.push(...g.smalls.marks(...a), ...g.rovers.marks(...a), ...g.ibex.marks(...a));
       if (here(woods)) l.push(...woods.beasts.marks(...a));
       l.push(...g.edge.watering.herd.marks(...a));
       for (const p of [woods, vale]) if (here(p)) l.push(...p.wild.marks(...a));
@@ -226,6 +263,7 @@ export function country(g) {
             null,
           ) ||
           ((!of || of === g.rovers) && g.rovers.struck(...a)) ||
+          ((!of || of === g.ibex) && g.ibex.struck(...a)) ||
           ((!of || of === g.smalls) && g.smalls.struck(...a)));
       if (w) {
         sound.thud(0.6);

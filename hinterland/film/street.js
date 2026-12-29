@@ -23,12 +23,8 @@ const shot = (name, who, more) => ({
       o = {};
     if (!L.today) {
       // a city that nobody has come near yet
-      g.visit({
-        x: L.city.at.x + 186 * Math.cos(L.span[0] + 0.2),
-        z: L.city.at.z + 186 * Math.sin(L.span[0] + 0.2),
-        yaw: 0,
-        pitch: 0,
-      });
+      const { x, z } = place(L, ...L.along.at(40));
+      g.visit({ x, z, yaw: 0, pitch: 0 });
       while (!L.city.built) L.city.tend(0, true);
       L.tend(true);
     }
@@ -48,21 +44,24 @@ const shot = (name, who, more) => ({
       const m = L.members.find(m => m.id === e[0]);
       if (m) L.where(m, o);
       else o.x = undefined;
-      const at = m ? o : place(L, ...(more.stand?.(L.street) ?? [186, S.set.span[0] + 0.2]));
-      return { x: at.x, y: at.y, z: at.z, yaw: more.faces ? L.turn('in', at.r, at.a) : at.yaw };
+      const at = m ? o : place(L, ...(more.stand?.(L.street) ?? L.street.on(0, 40)));
+      return {
+        x: at.x,
+        y: at.y,
+        z: at.z,
+        yaw: more.faces ? L.turn(L.street.face(L.street.baker, true)) : at.yaw,
+      };
     }
   },
   cast: more.stand ? {} : { one: (g, d) => d.near(o => o.p?.id === 3000 + d.shot.id) },
 });
 // A place on the street, seen along it: behind is towards the gate.
-const place = (L, r, a) => ({
-  r,
-  a,
-  x: L.city.at.x + Math.cos(a) * r,
-  y: L.city.at.y,
-  z: L.city.at.z + Math.sin(a) * r,
-  yaw: -a + Math.PI,
-});
+const place = (L, u, v) => {
+  const { at, up } = L.city,
+    x = at.x + u,
+    z = at.z + v;
+  return { x, y: up.call(L.city, x, z), z, yaw: L.turn('along', u, v) + Math.PI };
+};
 // The stretch of somebody's day that fits, and the moment `k` of the way through it (0 to 1), or, with stay, so many seconds after they are there.
 const when =
   (fits, { k = 0.5, stay } = {}) =>
@@ -133,7 +132,7 @@ export const shotsOf = city =>
       0.36,
       {
         ok: market,
-        stand: S => [186, S.set.span[0] + 0.3],
+        stand: S => S.on(0, 55),
         cam: [{ at: [0, 5, 16], look: [0, 0.5, -10], fov: 50 }],
       },
     ],
@@ -153,7 +152,7 @@ export const shotsOf = city =>
       'evening',
       0.785,
       {
-        stand: S => [186, S.set.span[0] + 0.2],
+        stand: S => S.on(0, 37),
         cam: [{ at: [0, 2.2, 8], look: [0, 1.6, -10], fov: 50 }],
       },
     ],

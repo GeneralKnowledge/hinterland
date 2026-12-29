@@ -61,6 +61,15 @@ Vultures leave their rocks when the air rises from the warm ground, spread out a
 well before sunset*, gather over a dead animal, come down one by one and leave only bones after some minutes*. An old gazelle dies about one night in five* at each oasis, without the herd growing smaller.
 There are no crows where there are vultures*.
 
+## Wild goats
+
+They are ibex by their habits: cliffs of 30 degrees and more to be safe on, and open meadow near them. Mothers live with their kids in one herd, the males in another; two old males join the mothers' herd for
+the first two thirds of winter. They graze early and late and lie on the ledges between; all night too, though real ones feed then as well*. They look out for danger from below, so somebody who comes down from above gets twice as
+near*. The first to notice whistles, and all go up the rock by leaps. Males rear up and bring their horns together, mostly in winter. Kids are born late in spring and grown by winter*.
+
+Meat: 6 from an old male, 4 from a mother, 1 from a kid*. One that is killed on steep rock comes down it, some tens of metres. A herd has 2 to 8 and needs half a year* to make up for each one lost, so
+somebody who wants to live off them has to go round several herds. There are about fifty herds in the mountains*; wolves and bears leave them alone*.
+
 ## Ducks and swans
 
 Ducks feed at the surface and tip over in water shallow enough to reach the ground, so they keep to the shallow bays of a lake, marsh pools, millponds and the slow pools of a brook. Only the mother has the
@@ -68,6 +77,45 @@ ducklings with her, in late spring and summer; in winter there are more ducks, f
 
 Swans live in pairs and are fierce about their water: one pair to a lake*. With young beside them the cob raises his wings, hisses and comes on. Here he never does more than that*, and they do not fly*.
 The young are grey until winter*. Nobody can hunt either yet.
+
+## What grows where
+
+One rule for all of it, in `base/niche.js`: rain against what the sun takes back, water in the ground, soil, and warmth. Each kind says what it bears of each, the
+strongest mostly wins, and every kind has patches of its own, so woods change from one hillside to the next. There is no list for a land or a place: give the rule other
+numbers and other trees come up by themselves. The numbers in it are Claude's reading of the pages below, set by eye*.
+
+| Kind | Where, in life and here | What was wrong before |
+| --- | --- | --- |
+| **Oak** | Heavy, rich ground | It also stood on the banks of brooks |
+| **Beech** | Light, well drained ground* | |
+| **Scots pine**, with **heather** | Poor sand, where leafy trees do less well; an open wood. Heather flowers at the end of summer* | Dark firs stood there, in the lowland. In that part of Europe they are trees of the mountains |
+| **Birch** | Wherever light has got in*, and on sand | It had the banks of the brooks |
+| **Alder** and **willow** | High ground water: brooks, lakes, the rim of a marsh | There was no alder, and willow only in the valley |
+| **Holm oak**, in **dry grass** | Between the forest and the sand, far apart*, never bare | Leafy wood simply grew thinner until the sand began |
+| **Grey bushes** (wormwood, saltbush) | Dry grassland, further and further apart* | Nothing |
+| **Tamarisk** | In the desert, only where water runs together: hollows and the foot of rocks. In the lived-in desert, not in the old one, whose dunes wander | Nothing grew in the sand outside an oasis |
+| **Fir, larch, stone pine** | By height, see below | |
+
+How much rain there is, is `where.rain(x, z)` in `js/lands.js`: 1 in the forest and less and less over the last kilometre before the sand. `js/dryland.js` has everything of the dry side.
+Trees that were already planted by people, oases, worked woods and pollards are as they were.
+
+## Up the mountains
+
+What grows changes with height, as in the Alps, squeezed into a land whose highest peak is 1,719 m*. `belt(x, z)` in `valley/js/grows.js` says how far up a place is; slopes that face the sun are up to 70 m ahead*.
+
+| Belt | From about | What stands there |
+| --- | --- | --- |
+| 0 to 1 | the valley floor | leafy wood |
+| 1 to 2 | 240 m | dark firs |
+| 2 to 3 | 470 m | larch and stone pine, smaller and further apart as one climbs; heath with alpine roses begins |
+| 3 to 4 | 690 m | mountain pine lying low, heath, juniper; no trees |
+| 4 to 5 | 830 m | short turf with drifts of blue, yellow, white and pink flowers |
+| 5 and up | 1,020 m | stone and snow |
+
+- Larches go gold in autumn and stand bare in winter; stone pines and mountain pines stay green. Bilberry goes red.
+- Green alder has the gullies, where avalanches slide and break anything stiffer, and the banks of water.
+- Cotton grass and kingcups stand on wet ground above 230 m, wherever `out.rock` is just below 0. There is none up there yet: it waits for the springs and streams of `weir/`.
+- Mountain land that is counted to the forest follows the same rule from 300 m up. Before that, oaks stood in the snow there.
 
 ## The year
 
@@ -80,6 +128,15 @@ The young are grey until winter*. Nobody can hunt either yet.
 
 ## From
 
+[Alder](https://www.forestresearch.gov.uk/tools-and-resources/tree-species-database/common-or-black-alder-car/) ·
+[Scots pine woods](https://eunis.eea.europa.eu/habitats/8210) ·
+[Norway spruce](https://en.wikipedia.org/wiki/Picea_abies) ·
+[Between the woods and the Sahara](https://en.wikipedia.org/wiki/Mediterranean_dry_woodlands_and_steppe) ·
+[Holm oak woods](https://en.wikipedia.org/wiki/Mediterranean_woodlands_and_forests) ·
+[Trees in dry river beds](https://www.mdpi.com/2571-8789/5/2/23/html) ·
+[Tamarisk](https://en.wikipedia.org/wiki/Tamarix) ·
+[Belts of the Alps and the last trees](https://microsite.geo.uzh.ch/alpecole/static/course/lessons/12/12b.htm) ·
+[Green alder](https://ies-ows.jrc.ec.europa.eu/efdac/download/Atlas/pdf/Alnus_viridis.pdf) ·
 [Moss](https://www.naturalnavigator.com/the-library/the-truth-about-moss/) ·
 [Lowland fen](https://www.wildlifetrusts.org/node/3150) ·
 [Steep cold streams](https://www.mass.gov/info-details/steep-cold-streams) ·
@@ -96,6 +153,9 @@ The young are grey until winter*. Nobody can hunt either yet.
 [Wild boar](https://www.wildlifeonline.me.uk/animals/species/wild-boar) ·
 [Grey heron](https://www.countryfile.com/animal-facts/birds/heron-facts) ·
 [Griffon vulture](https://www.ebsco.com/research-starters/zoology/griffon-vulture) ·
+[Alpine ibex](https://en.wikipedia.org/wiki/Alpine_ibex) ·
+[Ibex: habits](https://animaldiversity.org/accounts/Capra_ibex/) ·
+[Chamois: how they flee](https://animaldiversity.org/accounts/Rupicapra_rupicapra) ·
 [Mallard](https://canalrivertrust.org.uk/things-to-do/canal-and-river-wildlife/a-spotters-guide-to-waterway-wildlife/duck/mallard) ·
 [Mute swan](https://www.allaboutbirds.org/guide/Mute_Swan/life-history) ·
 [Trees' small habitats](https://woodlandtrust.org.uk/trees-woods-and-wildlife/habitats/microhabitats/)

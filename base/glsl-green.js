@@ -33,6 +33,8 @@ vec3 leafLight(vec3 alb,vec3 n,vec3 V,float sun,float ao,float thin){
 
 // The leaves that lie under the trees: which trees stand where, told as two slopes about the eye. Only where a game says so (`litter` in greenery()).
 export const KINDS_NEAR = /* glsl */ `
+uniform vec4 uRain; // how much comes down here (niche.js), and how that changes going x and z
+float rainAt(vec2 rel){return sat(uRain.x+dot(uRain.yz,rel*min(1.,300./max(length(rel),1.))));}
 uniform vec3 uKindP,uKindQ;uniform vec4 uFloor; // how strong each is here, and how it changes going x and z | how much of all this there is; the time of year, 0..1 from spring
 float beechAt(vec2 rel){return smoothstep(.0,.14,uKindP.x+dot(uKindP.yz,rel))*(1.-smoothstep(.22,.38,uKindQ.x+dot(uKindQ.yz,rel)));}
 float firAt(vec2 rel){return smoothstep(.22,.38,uKindQ.x+dot(uKindQ.yz,rel));}
@@ -74,6 +76,9 @@ void main(){
   // meadow: from blue green in the hollows to straw on the dry rises
   vec3 mead=mix(vec3(.052,.092,.026),vec3(.125,.150,.042),smoothstep(.25,.8,n0.x*.6+n1.y*.4));mead=mix(mead,vec3(.205,.190,.070),smoothstep(.62,.95,n1.x*.55+big.x*.5)*.55);
   mead*=.70+.60*n2.x;mead*=mix(1.,.62+.76*n3.y,1.-smoothstep(10.,60.,d));
+  #ifdef LITTER
+  if(uRain.x<.97)mead=mix(mead,paled(mead,1.)*vec3(1.12,1.,.85),.85*smoothstep(.95,.5,rainAt(rel))*(.6+.6*n1.x));
+  #endif
   if(uYear.z>0.)mead=paled(mead,uYear.z*(.35+.6*n1.x));
   // forest floor: litter, moss and earth
   vec4 g4=texture(tM,vec3(w/2.56,3.));
@@ -143,7 +148,7 @@ void main(){
   if(uSnow.w>0.){snow=snowOn(rel,y-n.z*30.,n.y);if(snow>0.){ // less of it on trodden ways, under trees, and on the crowns of a far forest than between them
     snow*=1.-.55*smoothstep(.09,.17,bare1)*(1.-smoothstep(.33,.45,bare1))*(.6+.8*n3.x);snow*=1.-.30*shadeW*(1.-crowns);snow*=1.-.55*crowns*smoothstep(.10,.42,wood);}}
   else snow=smoothstep(uTurf.y,uTurf.y+260.,y+(n1.x-.5)*160.)*smoothstep(.52,.74,n.y);
-  cover=max(cover,smoothstep(uTurf.y-260.,uTurf.y,y+(n0.x-.5)*240.));
+  cover=max(cover,smoothstep(uTurf.y-150.,uTurf.y+110.,y+(n0.x-.5)*420.+(n1.y-.5)*160.-max(n.y-.72,0.)*300.)); // stones win slowly, last where it is flat
   if(cover>.003){
     vec3 dx=dFdx(vP),dy=dFdy(vP),wp=vec3(w.x,y,w.y),bl=pow(abs(n),vec3(3.));bl/=bl.x+bl.y+bl.z;
     vec4 X=textureGrad(tM,vec3(wp.zy/14.,2.),dx.zy/14.,dy.zy/14.),Z=textureGrad(tM,vec3(wp.xy/14.,2.),dx.xy/14.,dy.xy/14.),Y=textureGrad(tM,vec3(wp.xz/8.,3.),dx.xz/8.,dy.xz/8.);
@@ -253,6 +258,7 @@ void main(){
   float s=softSand(vP.xz,vP.y+uCam.y);if(s>0.)s*=builtShadow(vP,vec3(0.,1.,0.));
   vec3 alb=mix(vec3(.012,.030,.008),vec3(.080,.128,.036),t.r)*mix(vec3(.85,.95,1.1),vec3(1.45,1.1,.7),t.g*min(vC.x,1.))*(.7+.6*min(vC.x,1.));
   if(vC.x>1.)alb=mix(alb,dot(alb,vec3(.4,.5,.1))*vec3(2.3,1.12,.42),min(vC.x-1.,1.)); // above 1 it has withered
+  PETAL
   #ifdef SHEDS
   if(vU.z>-.5){if(texture2D(tN,vU.xy*1.3+vP.y*.03+vC.x).y<uYear.y*.8)discard;alb=turned(alb,fract(vC.x*7.),t.g,.38);}
   #endif
@@ -264,7 +270,7 @@ void main(){
 // A spray that has lost its leaves shows its bare twigs instead. Needles, palm fronds and ivy stay.
 const FALLEN = /* glsl */ `
 uniform vec4 uYear;
-float layerNow(vec4 leaf,float old,float own){return leaf.z<-.5||leaf.z>1.5&&leaf.z<4.5||leaf.z>6.5||fract(old*7.31+own*3.7)>=uYear.y?leaf.z:6.;}`;
+float layerNow(vec4 leaf,float old,float own){return leaf.z<-.5||leaf.z>1.5&&leaf.z<4.5||leaf.z>6.5&&leaf.z<7.5||fract(old*7.31+own*3.7)>=uYear.y?leaf.z:6.;}`;
 // Trees, bushes and climbers: bark and leaves in one mesh. aLeaf: picture x, y, which picture (below 0: bark), how much it sways.
 const TREEHEAD = /* glsl */ `
 ${COMMON}
@@ -327,7 +333,7 @@ void main(){
   n=normalize(n+vec3(t.g-.5,t.r-.5,.5-t.g)*.7);
   s=softSand(vP.xz,y);if(s>0.)s*=builtShadow(vP+uLight*.35,n);
   vec3 alb=mix(uTintA,uTintB,sat(t.r*1.15-.18+.2*t.g*vT.z))*(.66+.62*vT.z);alb=mix(alb,alb*vec3(1.55,1.10,.55),smoothstep(.60,1.,t.g*.5+vT.y*.6)*.55);
-  if(vL.z==6.)alb=mix(vec3(.050,.040,.032),vec3(.125,.105,.085),t.r);else if(vL.z<2.||vL.z==5.){if(shed(vL.xy,vT.y,vT.z))discard;alb=turned(alb,vT.z,vT.y*.6+t.g*.4,uTintB.g);}
+  if(vL.z==6.)alb=mix(vec3(.050,.040,.032),vec3(.125,.105,.085),t.r);else if(vL.z<2.||vL.z==5.||vL.z==8.){if(shed(vL.xy,vT.y,vT.z))discard;alb=turned(alb,vT.z,vT.y*.6+t.g*.4,uTintB.g);}
   float sn=vSn*smoothstep(.05,.6,n.y+(t.r-.5)*.5)*.88;alb=mix(alb,vec3(.54,.58,.65),sn);
   gl_FragColor=vec4(film(air(leafLight(alb,n,V,s*(.35+.65*vT.x),.22+.78*vT.x*vT.x,.85*(1.-sn)),vP)),1.);
 }`;
@@ -350,7 +356,7 @@ void main(){
   vec3 alb;float ao=vT.x;vec3 n=normalize(vN);
   if(vL.z<0.){vec4 k=texture(tM,vec3(vL.x*4.+.05*sin(vL.y*1.3),vL.y/11.,2.));alb=mix(vec3(.052,.038,.026),vec3(.165,.128,.092),k.y)*uBark;}
   else{vec4 t=texture(tL,vL.xyz);if(t.a<.42)discard;alb=mix(uTintA,uTintB,sat1(max(0.,t.r*1.15-.10)));alb=mix(alb,alb*vec3(1.55,1.10,.55),smoothstep(.60,1.,t.g*.5+vT.y*.6)*.55);
-    if(vL.z==6.)alb=mix(vec3(.050,.040,.032),vec3(.125,.105,.085),t.r);else if(vL.z<2.||vL.z==5.){if(shed(vL.xy,vT.y,.5))discard;alb=turned(alb,.5,vT.y*.6+t.g*.4,uTintB.g);}n=normalize(n+vec3(t.g-.5,t.r-.5,0.)*.6);}
+    if(vL.z==6.)alb=mix(vec3(.050,.040,.032),vec3(.125,.105,.085),t.r);else if(vL.z<2.||vL.z==5.||vL.z==8.){if(shed(vL.xy,vT.y,.5))discard;alb=turned(alb,.5,vT.y*.6+t.g*.4,uTintB.g);}n=normalize(n+vec3(t.g-.5,t.r-.5,0.)*.6);}
   gl_FragColor=uWhat==0?vec4(sqrt(alb*2.),1.):vec4(n*.5+.5,ao*.9+.1);
 }`.replace('sat1(', 'min(1.,');
 export const farTreeV = /* glsl */ `
@@ -397,6 +403,34 @@ void main(){
   vec3 alb=a.rgb*a.rgb*.5*(.72+.56*vT.x);float sn=vT.w*smoothstep(-.1,.6,n.y)*.85;alb=mix(alb,vec3(.54,.58,.65),sn);float s=vS*mix(.55,1.,vT.z)*(.35+.65*ao);
   gl_FragColor=vec4(film(air(leafLight(alb,n,-normalize(vP),s,.25+.75*ao*ao,.8*(1.-sn)),vP)),1.);
   #endif
+}`;
+
+// Stands of trees, further off than those one by one (farwood.js). First their pictures, put together from those of single trees.
+export const standV = /* glsl */ `
+in vec4 aOne,aTwo;uniform vec2 uCells;out vec2 vQ;flat out float vTone;
+void main(){vec2 q=position.xy;vQ=vec2((aTwo.y+.5+q.x*.5)/8.,(aOne.y+q.y)/uCells.y);vTone=aTwo.z;
+  vec2 at=vec2((aOne.x+.5+.5*(aOne.z+q.x*aTwo.x))/uCells.x,(aOne.y+q.y*aOne.w/1.12)/uCells.y);gl_Position=vec4(at*2.-1.,.9-1.8*aTwo.w,1.);}`;
+export const standF = /* glsl */ `
+precision highp float;uniform sampler2D tPhoto,tFaces;in vec2 vQ;flat in float vTone;layout(location=0) out vec4 oPhoto;layout(location=1) out vec4 oFace;
+void main(){vec4 a=texture(tPhoto,vQ),k=texture(tFaces,vQ);if(a.a<.42)discard;oPhoto=vec4(a.rgb/a.a*sqrt(.72+.56*vTone),1.);oFace=k/a.a;}`;
+// Each stands on the ground as sandV draws it there. tStands: where, how big (0: none), kind, picture and colour in one number.
+export const farWoodV = /* glsl */ `
+${COMMON}
+uniform highp sampler2D tStands;uniform vec3 uFrom;uniform vec4 uBegins;uniform float uTall[KINDS],uWide[RINGS],uEnds[RINGS];attribute vec2 aTile;
+varying vec3 vP;varying vec2 vQ;varying vec3 vR;varying vec4 vT;varying float vS;
+void main(){
+  vec4 A=texelFetch(tStands,ivec2(int(position.z),int(aTile.x)),0);int ring=int(aTile.y);vec2 at=A.xy+uFrom.xz;float d=length(at),tone=fract(A.w);
+  vec4 lie=clipTex(tA,at);if(dot(lie.xy,lie.xy)>.52)A.z=0.; // too steep to stand on
+  float e=(uLod.z>0.?length(vec3(at.x,groundAt(at,int(lodAt(at)))-uCam.y,at.y)):d)*(.95+.1*tone),show=ring==0?smoothstep(uBegins.x,uBegins.y,e):smoothstep(uEnds[max(ring-1,0)]*.90,uEnds[max(ring-1,0)]*.97,d);show*=1.-smoothstep(uEnds[ring]*(ring==RINGS-1?.75:.93),uEnds[ring],d);
+  if(A.z<=0.||show<=0.){gl_Position=vec4(0.,0.,2.,1.);return;}
+  vec2 f=-at/d,q=position.xy;vR=vec3(f.y,0.,-f.x);
+  vec2 g=at+vR.xz*q.x*uWide[ring]*.7;float c=max(abs(g.x),abs(g.y));int l=int(clamp(ceil(log2(c/23.5)),uLod.x,uLod.y));float s=.25*exp2(float(l)),h=groundAt(g,l),m=l==int(uLod.y)?0.:smoothstep(81.,94.,c/s);if(m>0.)h=mix(h,groundAt(g,min(l+1,int(uLod.y))),m); // either end on the ground under it
+  int code=int(A.w),kind=code/LOOKS;float look=float(code-kind*LOOKS+ring*LOOKS);
+  vec3 o=vec3(at.x,h-uCam.y-.6,at.y),up=vec3(0.,1.,0.),v=normalize(o);
+  up=normalize(mix(up,normalize(up-v*v.y),smoothstep(.2,.7,-v.y)));
+  vQ=vec2((look+.5+q.x*.5)/float(LOOKS*RINGS),(float(kind)+q.y)/float(KINDS));
+  vP=o+vR*q.x*uWide[ring]+up*q.y*uTall[kind]*A.z;vT=vec4(tone*.6+.2,show,q.y,0.);vS=softSand(at,h+uTall[kind]*.6*A.z);
+  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
 }`;
 
 // Moving water. aFlow: which way it runs, how fast, how white it is.

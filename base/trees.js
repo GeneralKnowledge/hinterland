@@ -2,8 +2,9 @@
 // off, a plainer tree with a tenth of the parts; far away, a photograph of the first one, taken from eight sides when the game starts.
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-green.js';
-import { BROAD, FINE, FROND, NEEDLE, WILLOW } from './plants.js';
+import { BROAD, FINE, FROND, IVY, LARCH, NEEDLE, WILLOW } from './plants.js';
 import { hash, rng, lerp, smooth } from './random.js';
+import { FarWood } from './farwood.js';
 
 export const KINDS = [
   {
@@ -107,6 +108,65 @@ export const PALM = {
   tint: [0x1c2a14, 0x7d8a48],
   bark: [1.5, 1.25, 1.0],
 };
+// Four that stand high up in the mountains: larch, bare in winter, and stone pine as the last trees; above them mountain pine, all boughs
+// and no trunk, and green alder, whose stems lie down under the snow and get up again.
+export const HIGH = [
+  {
+    name: 'larch',
+    high: 23,
+    trunk: 0.42,
+    bare: 0.16,
+    limbs: 44,
+    out: [1.3, 1.7],
+    reach: 0.21,
+    turns: 1,
+    layer: LARCH,
+    spray: 3.0,
+    sprays: 2,
+    droop: 0.07,
+    cone: true,
+    tint: [0x2c4417, 0x93a84a],
+  },
+  {
+    name: 'stone pine',
+    high: 15,
+    trunk: 0.5,
+    bare: 0.14,
+    limbs: 26,
+    out: [0.6, 1.25],
+    reach: 0.21,
+    turns: 2,
+    layer: NEEDLE,
+    spray: 2.3,
+    sprays: 4,
+    droop: 0,
+    tint: [0x12221a, 0x4a6a48],
+  },
+  {
+    name: 'mountain pine',
+    high: 2.3,
+    trunk: 0.13,
+    cut: { at: 0.1, rods: 17, long: 2.5, lean: 1.25, thick: 0.05 },
+    limbs: 0,
+    layer: NEEDLE,
+    spray: 1.15,
+    sprays: 6,
+    droop: 0,
+    tint: [0x12240f, 0x4d6e30],
+  },
+  {
+    name: 'green alder',
+    high: 3.6,
+    trunk: 0.15,
+    cut: { at: 0.1, rods: 15, long: 3.7, lean: 0.95, thick: 0.045 },
+    limbs: 0,
+    layer: BROAD,
+    spray: 1.25,
+    sprays: 6,
+    droop: 0,
+    tint: [0x1d3a12, 0x6f9638],
+  },
+];
 // An umbrella thorn: short bare trunk, limbs that lean far out, and all its leaf in one flat roof at the height where nothing can reach it.
 // `roof`: how thick that is, in metres; the sprays of a kind that has one all end up there.
 export const ACACIA = {
@@ -125,6 +185,116 @@ export const ACACIA = {
   roof: 0.8,
   tint: [0x2c3a18, 0x8d9650],
   bark: [1.15, 0.95, 0.8],
+};
+// The rest of what niche.js knows, each as it looks where it does well.
+const [BROADLEAF, , FIR] = KINDS;
+export const OAK = {
+  ...BROADLEAF,
+  name: 'oak',
+  roots: 7,
+  high: 21,
+  trunk: 0.66,
+  bare: 0.27,
+  limbs: 10,
+  reach: 0.48,
+  tint: [0x15260c, 0x5f7c2e],
+  bark: [0.62, 0.62, 0.62],
+};
+export const BEECH = {
+  ...KINDS[1],
+  name: 'beech',
+  roots: 8,
+  high: 31,
+  trunk: 0.5,
+  bare: 0.46,
+  limbs: 14,
+  reach: 0.22,
+  tint: [0x1d3410, 0x86983e],
+  bark: [0.86, 0.95, 0.98],
+};
+export const SPRUCE = { ...FIR, roots: 5, high: 32, bare: 0.2, bark: [0.66, 0.56, 0.5] };
+export const BIRCH = {
+  ...BEECH,
+  name: 'birch',
+  roots: 4,
+  high: 17,
+  trunk: 0.19,
+  bare: 0.34,
+  limbs: 13,
+  reach: 0.19,
+  spray: 2.2,
+  sprays: 4,
+  droop: 0.05,
+  tint: [0x2a3f14, 0x9aa94a],
+  bark: [3.2, 3.6, 3.7],
+};
+// Scots pine: a tall bare trunk, foxy red, and a flat broken crown on top of it.
+export const PINE = {
+  name: 'pine',
+  roots: 5,
+  high: 24,
+  trunk: 0.36,
+  bare: 0.56,
+  limbs: 13,
+  out: [0.8, 1.35],
+  reach: 0.21,
+  turns: 2,
+  layer: NEEDLE,
+  spray: 2.3,
+  sprays: 4,
+  droop: 0,
+  tint: [0x16281a, 0x587a4a],
+  bark: [1.4, 0.93, 0.66],
+};
+// Alder: a narrow dark tree with its feet in the water, often from an old stool, and still green when the others turn.
+export const ALDER = {
+  name: 'alder',
+  roots: 5,
+  high: 16,
+  trunk: 0.27,
+  bare: 0.2,
+  limbs: 15,
+  out: [0.7, 1.25],
+  reach: 0.2,
+  turns: 2,
+  layer: BROAD,
+  spray: 2.1,
+  sprays: 4,
+  droop: 0,
+  tint: [0x12240c, 0x4a6c26],
+  bark: [0.5, 0.5, 0.48],
+};
+// Holm oak: low and round, grey-green, and never bare. The picture of ivy is small, dark and stays all year, as its leaves do.
+export const HOLM = {
+  name: 'holm oak',
+  roots: 5,
+  high: 8.5,
+  trunk: 0.42,
+  bare: 0.24,
+  limbs: 11,
+  out: [0.6, 1.3],
+  reach: 0.52,
+  turns: 3,
+  layer: IVY,
+  spray: 1.9,
+  sprays: 5,
+  droop: 0.02,
+  tint: [0x1c2716, 0x74804e],
+  bark: [0.7, 0.66, 0.6],
+};
+// Tamarisk: many thin stems out of one foot and leaves like feathers, where there is water under the sand.
+export const TAMARISK = {
+  name: 'tamarisk',
+  high: 4.6,
+  trunk: 0.16,
+  cut: { at: 0.12, rods: 13, long: 4.6, lean: 1.0, thick: 0.05 },
+  limbs: 0,
+  layer: WILLOW,
+  spray: 1.25,
+  sprays: 8,
+  droop: 0.03,
+  tint: [0x333f2a, 0x8a9670],
+  bark: [1.2, 0.85, 0.7],
 };
 const V = (x, y, z) => new THREE.Vector3(x, y, z),
   UP = V(0, 1, 0);
@@ -522,7 +692,8 @@ export class Grove {
   // plant(x, z): null, or { kind, size, y } for a tree at that place. spacing: metres between places tried.
   // also(x, z, size): trees that stand in that square come what may, each { x, z, y, s: how big, kind }.
   // stands(x, z), if a game lets trees be cut (felling.js): 1 for a whole tree, 0 for none, or how far it has grown back.
-  constructor(stage, { plant, also, stands, spacing = 7.5, far = 1900, kinds = KINDS }) {
+  // beyond: whether the wood goes on behind the last of its trees, as far as one can see (farwood.js).
+  constructor(stage, { plant, also, stands, spacing = 7.5, far = 1900, kinds = KINDS, beyond = false }) {
     Object.assign(this, {
       stage,
       plant,
@@ -596,6 +767,7 @@ export class Grove {
     this.shadows = this.#distant(stage.shade, { SHADE: 1 }, 1);
     this.toSun = { value: stage.sky.light };
     this.shadows.mesh.material.uniforms.uToSun = this.toSun;
+    if (beyond) this.beyond = new FarWood(this, spacing);
     stage.shadeFor = i => this.#shade(i);
     stage.before.push(full => this.update(full));
     this.box = new THREE.Box3();
@@ -690,10 +862,11 @@ export class Grove {
     if (!shot) return;
     if (!album.length && Math.max(Math.abs(now.x - shot.x), Math.abs(now.y - shot.y), 0.4 * Math.abs(now.w - shot.w)) > 0.06) {
       shot.copy(now);
-      kinds.forEach((k, i) => k.cone || album.push(i));
+      kinds.forEach((k, i) => [NEEDLE, IVY, FROND].includes(k.layer) || album.push(i));
     } // prettier-ignore
     while (album.length) {
       this.shoot(album.pop(), true);
+      if (!album.length) this.beyond?.shoot();
       if (!all) return;
     }
   }
@@ -865,6 +1038,7 @@ export class Grove {
       { eye, frustum } = stage;
     this.#tend(all);
     this.#season(all);
+    this.beyond?.update(this.far, all);
     this.from.value.set(base.x - eye.x, base.y - eye.y, base.z - eye.z);
     for (const g of [...this.A, ...this.B]) g.instanceCount = 0;
     const lists = this.fars.map(() => 0),

@@ -90,6 +90,15 @@ export class Site {
         R = hypot(p.wide, p.deep) / 2 + 8,
         at = l => l.reduce((t, q) => t + this.y(...this.from(p, ...q)), 0) / l.length;
       p.y = lerp(at([[0, p.deep / 2 + 3]]), at([[0, 0], [p.wide / 2, 0], [-p.wide / 2, 0], [0, -p.deep / 2]]), 0.3); // prettier-ignore
+      if (p.kind === 'seat')
+        p.trim = [-1, 1].map(e =>
+          max(0, ...this.plan.ways.flatMap(w => {
+            const L = long(w.pts);
+            return Array.from({ length: Math.ceil(L) }, (_, i) => this.to(p, ...along(w.pts, i)))
+              .filter(([u, v]) => v > -p.deep / 2 - 1 && v < p.deep / 2 - 7 && e * u > p.wide / 4)
+              .map(([u]) => p.wide / 2 + HALF[w.kind] + 0.4 - e * u);
+          })),
+        ); // prettier-ignore
       for (let j = max(0, floor((p.z - R) / STEP + half)); j <= min(n - 1, (p.z + R) / STEP + half); j++)
         for (let i = max(0, floor((p.x - R) / STEP + half)); i <= min(n - 1, (p.x + R) / STEP + half); i++) {
           const x = (i - half) * STEP - p.x,

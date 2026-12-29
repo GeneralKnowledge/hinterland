@@ -117,6 +117,8 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | Economy | Two that do not touch: villages among each other, and farms, towns and cities. To be joined, see above |
 | Farms | A farm of the trade net is a few families on ground of their own, or a landlord's estate. Trade keeps the number of people and the corn, the homesteads who they are and what grows in the gardens. Only two things go back to trade: somebody killed (`folk`), and vegetables sold in town (`stock.food`) |
 | The ground of a farm | Grown, not laid out (Reuben, 28 December 2026: "natural looking, old time, not industrial, from the sky, bunch of rectangles"). Follows from the place alone, so nothing is saved. If a wall would come out across a way or a garden outside its own wall, it is grown again with another beginning, up to eight times |
+| An inn beside the road | Where it stands and how its houses stand is grown from the place and follows from it alone, so nothing is saved (Reuben, 28 December 2026: "organic, built through necessity"; near the trade roads, fresh water and whoever has fish or deer to sell). Its people, coin and stores are `base/inns.js`. Fish and deer on the menu are only said so far: nothing is bought of the fisherman until the people step |
+| The rooms of a house | Follow from who lives there, the house and the world, so nothing is saved. A room has one use. No two homes may be nearly the same: `tests/alike.test.mjs` |
 | Cheese | Every wheel on a shelf is made of milk that the animals in that pen give, on the day somebody can be seen making it. In summer it is put by, in autumn it is ripe, in winter it is eaten and sold. Animals the traveller has stolen are not taken off the milk yet |
 | Workshops in the cities | Their stores are filled out of what the city already uses up, so they cost the farms nothing more. Kept in the city's node as `works`, made when first needed, so older saves go on |
 | A tavern's evening | Worked out whole when it opens, from the day's own stream of chance, so that it is the same whether anybody looks or not. If the traveller sees the fight, how it ended is what they saw |
@@ -131,6 +133,7 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | Clothes | Everybody's are made by hand and their own (Reuben, 28 December 2026). They follow from who somebody is and their number (`base/clothes.js`), so nothing is saved. A people's colour shows on its guards, and on hoods, hems and shawls of the rest |
 | Finding the way | Roads as a net for carts and soldiers, and they wind (Reuben, 28 December 2026: nothing like a spider web; only the kings' roads fairly straight). The rest go across country with bends of their own, round lakes and cities. Nobody finds a way round a house on their own |
 | Speed | A square of country: about 1.5 ms a day. All trade: under 3 ms a day. Six years pass in one and a half seconds |
+| What is far away | Is drawn, but cheaply (Reuben, 28 December 2026). People beyond 46 m, and in a battle whoever has no body, are pictures of the game's own people (`base/pictures.js`); the forest goes on for 6.5 km as stands of trees (`base/farwood.js`). Neither has its own rule for who or what is there: the same people do the same things, and the same rule plants the trees |
 | When something breaks | A square or a valley that can't be read is grown again from its seed; a whole game that can't be read is put aside; the page says so |
 
 ## The tidy after 0.1 (Reuben, 28 December 2026: "Yes, towns first, then people")
@@ -144,6 +147,17 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   crowns at peace, do not raid each other. A banner on the pole shows whose it is; the one at the great house is still that of the people themselves.
 - **Lamath is no trade town any more**: two or three old ones who want nothing from anybody were counted as fifty people making iron.
 - **All villages were one layout**, because it was drawn from the length of their id. `plots()` in `base/homes.js` now lets each grow from where it lies.
+- **Villages stood on the flattest spots**, whatever was there. Now the ways across a land come first, and people stay where it is good to: where ways meet, by a brook or a lake
+  with fish, where a well needn't be dug deep, on level ground (`settle()` in `base/worth.js`, the same for forest and desert). How many houses a place has follows from the
+  same reasons, from three to thirteen. Marshes are looked for afterwards and keep away. In the valley only the old bridge and the ford were there first; its five villages
+  look for their spots along the banks and take their names from what those are like (`valley/js/settling.js`).
+- **A village had its own way of placing houses** (`plots()`), beside the one the cities grow by. Forest and desert villages are now laid out by `base/townplan.js` too, joined to
+  the land and the roads by `base/township.js`; the clearing in the forest and the trodden ground follow what stands there. `plots()` is left for the old machines' places in the desert, until they do the same.
+- **Who found no roof simply vanished from a town.** Now they put up a hut at its edge, on one of the outer spots of its plan; a hut that has stood long enough in a place that can
+  feed it becomes a house, so a town can outgrow what it was planned for. Whoever leaves a place goes to the next that has bread, or before the gates of its city. How many live there
+  is in the city's book (`outside()` in `base/trade.js`), and whoever rules lets them be, takes them in or has the huts torn down, by what they are like and how things stand.
+- **The old prototypes are no longer checked** (Reuben, 29 December 2026: "completely silly"). `base/tools/check.mjs` plays Hinterland. They stay as they are; nothing is kept for them.
+- **Farmhands bound sheaves in one field that had been cut in another**, and a farm could have a field 250 m away by its lanes. Both are gone.
 
 ## Next
 

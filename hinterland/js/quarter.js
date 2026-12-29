@@ -2,15 +2,18 @@
 // what is kept of them; and what fills the gaps between them (gaps.js). It is drawn square by square, so that one new house does not mean building the
 // whole city again.
 import * as THREE from 'base/vendor/three.module.min.js';
-import { Mason } from 'base/blocks.js';
+import { Mason, given } from 'base/blocks.js';
 import { rough } from 'base/handmade.js';
+import { sign, TRADES } from 'base/oldways.js';
+import { hash } from 'base/random.js';
 import { Soil, soilMesh } from 'base/soil.js';
-import { Fabric, AGE } from './fabric.js';
+import { Fabric, AGE, inside } from './fabric.js';
 import { raise, ground, aloft, stair, tall } from './raise.js';
 import { fill } from './gaps.js';
 
 const { max, min, floor, hypot, cos, sin } = Math,
   C = 24,
+  SIGNS = { street: 0.3, lane: 0.16, alley: 0.05 }, // how many of the houses beside each kind of way hang something out
   SQUARE = 72, // metres of one of the squares it is drawn in
   SAID = {
     fire: 'There was a fire below the wall. You could smell it up here. It began at a hearth, they say. It always begins at a hearth.',
@@ -230,7 +233,19 @@ export class Quarter {
       add(b, near, h.mid[0], y, h.mid[1]);
       add(s, fine, h.mid[0], y, h.mid[1]);
       thing(b, h.mid[0], y, h.mid[1]);
-      if (h.state === 'stands') this.#foot(soil, h.out);
+      if (h.state === 'stands') {
+        this.#foot(soil, h.out);
+        // a sign over the door: many where many go by, and none where a carter would take it with him
+        const [k, r] = [1, 2].map(i => hash(h.id, i, 2310)),
+          d = h.kind === 'house' && r < (SIGNS[h.way] ?? 0) && f.door(h);
+        if (d && !(city.along?.near(d.x, d.z)[0] < 9)) {
+          const b = new Mason(h.look),
+            yaw = Math.atan2(h.fx, h.fz),
+            side = Math.sign((d.by[0] - d.x) * h.fz - (d.by[1] - d.z) * h.fx) || 1;
+          sign(b, TRADES[floor(k * TRADES.length)], 2.7, h.id);
+          add(b, fine, d.x - h.fx * 0.8 + h.fz * side * 0.9, y, d.z - h.fz * 0.8 - h.fx * side * 0.9, yaw + Math.PI); // prettier-ignore
+        }
+      }
     }
     for (const [g, i] of this.gaps.get(key) ?? []) {
       if (!f.still(g)) continue;
@@ -263,7 +278,7 @@ export class Quarter {
       [fine, false],
     ]) {
       if (!m.p.length) continue;
-      const o = new THREE.Mesh(m.geometry(), homes.mat);
+      const o = new THREE.Mesh(given(m.geometry()), homes.mat);
       o.renderOrder = 1;
       cell.meshes.push(stage.put(o, CITY, casts));
       if (casts) continue;
@@ -291,6 +306,16 @@ export class Quarter {
     for (let i = from; i < soil.p.length; i += 3) soil.p[i + 1] = this.site.y(soil.p[i], soil.p[i + 2]) + 0.065; // prettier-ignore
   }
   // How far the ground there lies above the street: x, z from the middle of the city.
+  // Whether somebody has a house just there.
+  over(x, z) {
+    return this.fabric.s.houses.some(
+      h =>
+        h.state !== 'burnt' &&
+        h.state !== 'ruin' &&
+        hypot(h.mid[0] - x, h.mid[1] - z) < 16 &&
+        inside(h.out, x, z, -0.25),
+    );
+  }
   lift(x, z) {
     return this.fabric?.lift(x, z) ?? 0;
   }

@@ -7,7 +7,7 @@
 // set: { sides: { id: { name, seat: a node } }, nodes: [{ id, name, kind: 'farm'|'town'|'city', x, z, side, craft: 'wood'|'iron', to: the node it sells to; for a farm also
 //     folk: how many live there at first, room: how many can, hands: how many it takes for a whole harvest,
 //     (a side may have a dye and a sign for its banner, as a people in world.js has)
-//     plots: how many houses a town has room for, own: true where somebody else counts the people, and writes them into its book }],
+//     plots: how many houses a town has room for, out: how many more could stand at its edge, own: true where somebody else counts the people, and writes them into its book }],
 //   roads: [{ a, b, way: [[x, z], ...], king }] a and b nodes or crossings, lairs: [[x, z], ...] where a gang could hide, solid: [[x, z, r], ...] what is walked round,
 //   names: [first parts, last parts], jobs: true if people of the towns should see to their own troubles (jobs.js),
 //   glades: [[x, z], ...] and sky where people may go to live in the wild (bands.js),
@@ -24,11 +24,14 @@ import { Works } from './workshops.js';
 import { Inns } from './inns.js';
 import { Court, POSTS } from './court.js';
 const STEPS = 96,
+  PATH = 1.2, // on a road somebody with a goal gets on faster than through the wood
+  WOOD = 0.8,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const GOODS = ['food', 'wood', 'iron', 'wares'];
 const RATION = 0.11, // what one person eats in a day, of what a cart carries
   HOME = 6, // how many a house holds, when they lie close
+  HUT = 4, // and a hut at the edge
   ALIKE = { wood: ['timber', 4], iron: ['tools', 1] }; // how base/world.js calls and counts what a town makes to sell
 // What kind of fighter: how much they can take, how hard they hit, how much of a blow gets through, and what it costs the armoury to fit one out.
 export const TIERS = [
@@ -111,7 +114,13 @@ export class Trade {
       out: 0,
       missed: null,
       folk: n.kind === 'city' ? 1000 : n.kind === 'town' ? (n.folk ?? 38) : (n.folk ?? 8),
-      ...(n.kind === 'town' && { houses: Math.min(n.plots ?? 9, Math.ceil((n.folk ?? 38) / 5)), burnt: 0 }),
+      ...(n.kind === 'town' && {
+        houses: Math.min(n.plots ?? 9, Math.ceil((n.folk ?? 38) / 5)),
+        burnt: 0,
+        huts: 0,
+        more: 0,
+      }),
+      ...(n.kind === 'city' && { edge: { folk: 0, huts: 0, since: null } }),
       loyal: 0.6,
       trader: null,
       wary: 0,
@@ -133,7 +142,7 @@ export class Trade {
           set: v => void (from[name] = Math.max(0, v * by)),
         }),
       [like, many] = ALIKE[n.craft] ?? [];
-    for (const k of ['folk', 'hunger', 'houses', 'burnt']) link(book, k, N, k);
+    for (const k of ['folk', 'hunger', 'houses', 'burnt', 'huts', 'more']) link(book, k, N, k);
     Object.defineProperty(book, 'side', { enumerable: true, get: () => N.side });
     Object.defineProperty(book, 'crown', { enumerable: true, get: () => this.set.sides[N.side] });
     if (!n.own) {
@@ -170,6 +179,10 @@ export class Trade {
       s.wanted[id] = {};
       this.#crown(id, 'ruler');
       this.#crown(id, 'commander');
+      const { edge } = s.nodes[this.set.sides[id].seat]; // some have lived before its gates for years already
+      edge.folk = 40 + 110 * this.r('outside');
+      edge.huts = edge.folk / 4.5;
+      edge.since = Math.floor(this.day - 96 * (1 + 8 * this.r('outside')));
     }
     for (let i = 0; i < 3; i++) this.#gather();
   }
@@ -277,7 +290,7 @@ export class Trade {
     s.busy = {};
     s.risk = {};
     for (const p of s.parties) {
-      p.on = null;
+      p.on = p.via = p.way = null;
       if (!p.legs) continue;
       // over the fields to where they were going
       const to =
@@ -417,7 +430,7 @@ export class Trade {
   #walk(p, far) {
     p.px = p.x;
     p.pz = p.z;
-    p.on = null;
+    p.on = p.via = null;
     if (p.legs && !p.goal) {
       const L = p.legs[p.leg];
       if (!L) return this.#arrive(p);
@@ -440,6 +453,7 @@ export class Trade {
       return;
     }
     if (!p.goal) return;
+    if (this.#lead(p, far)) return;
     let dx = p.goal[0] - p.x,
       dz = p.goal[1] - p.z;
     const d = Math.hypot(dx, dz);
@@ -466,6 +480,42 @@ export class Trade {
     }
     p.x = x;
     p.z = z;
+  }
+
+  // To a goal by a way that whoever knows the country would take: set.lead(this, [x, z], [x, z]) says which, as [[x, z, 1 on a road]...]. It is looked for
+  // when somebody is near enough to see them go, and kept to until they want to be somewhere else. p.via: the piece of it they are on now, for where().
+  #lead(p, far) {
+    if (!this.set.lead) return false;
+    if (p.way && (D2(p.way.at(-1), p.goal) > 1 || off(p) > 2)) p.way = null;
+    if (!p.way) {
+      if (!this.near?.(p.x, p.z) || D2(p.goal, [p.x, p.z]) < 12) return false;
+      p.way = this.set.lead(this, [p.x, p.z], p.goal).map(([x, z, on]) => [dm(x), dm(z), on]);
+      p.far = 0;
+    }
+    const w = p.way;
+    let m = 0,
+      left = far;
+    const was = p.far;
+    for (let i = 1; i < w.length && left > 0; i++) {
+      const l = D2(w[i - 1], w[i]);
+      if (p.far < m + l) {
+        const v = w[i][2] ? PATH : WOOD,
+          go = Math.min(m + l - p.far, left * v);
+        p.far += go;
+        left -= go / v;
+      }
+      m += l;
+    }
+    if (m - p.far < 0.01) p.far = m;
+    p.via = [was, p.far];
+    const q = along(w, p.far);
+    p.x = q.x;
+    p.z = q.z;
+    if (p.far >= m) {
+      [p.x, p.z] = p.goal;
+      this.#arrive(p);
+    }
+    return true;
   }
 
   // Water across a road (set.fords: [{ x, z }]). Without a bridge a cart is unloaded, carried through and loaded again, and some of the grain gets wet.
@@ -537,6 +587,12 @@ export class Trade {
           d = at(m + e);
         q = { ...at(m), dx: d.x - c.x, dz: d.z - c.z };
       }
+    }
+    if (p.via && p.way) {
+      const m = p.via[0] + (p.via[1] - p.via[0]) * u,
+        c = along(p.way, m - 1.5),
+        d = along(p.way, m + 1.5);
+      q = { ...along(p.way, m), dx: d.x - c.x, dz: d.z - c.z };
     }
     q ??= stroll(p.px, p.pz, p.x, p.z, u, p.id + this.s.t, 3);
     return { x: q.x, z: q.z, yaw: (p.yaw = Math.atan2(-q.dx, -q.dz)), still: false };
@@ -1229,8 +1285,9 @@ export class Trade {
             q = this.on(i, m),
             d = D(q, g),
             wait = (gone + u - from) / 24 + p.wait,
+            there = ((this.set.lead ? 1.3 : 1) * d) / pace, // steps: through the wood nobody goes as fast as on a road, nor straight
             n = this.nearNode(q);
-          if (d > far || wait < d / pace + 3 || wait > d / pace + 50) continue;
+          if (d > far || wait < there + 3 || wait > there + 50) continue;
           if (n && D(n, q) < (n.kind === 'city' ? 420 : 170)) continue;
           if (!best || wait < best.in) best = { p, i, m, ...q, d, in: wait };
         }
@@ -1411,16 +1468,17 @@ export class Trade {
         return;
       }
       const eat = N.folk * RATION,
-        room = N.houses * HOME;
-      if (!n.own)
+        room = N.houses * HOME + N.huts * HUT,
+        gone = (N.hunger > 0.6 ? 0.12 : N.hunger > 0.2 ? 0.02 : 0) + (N.folk > room + 3 ? 0.15 : 0); // no bread, or no roof for all of them
+      if (!n.own) {
         N.folk = Math.max(
           0,
-          N.folk +
-            (N.hunger > 0.6 ? -0.12 : N.hunger > 0.2 ? -0.02 : K.food > 20 && N.folk < room ? 0.05 : 0) -
-            (N.folk > room + 1 ? 0.15 : 0), // no roof for all of them
+          N.folk - gone + (N.hunger <= 0.2 && K.food > 20 && N.folk < room + 2 ? 0.05 : 0),
         );
-      else if (!(this.day - N.told < 2)) N.folk += (n.folk - N.folk) * 0.01; // nobody has looked for a while: they manage
+        if (gone) this.#seek(n, N, gone * 0.7); // the rest are dead
+      } else if (!(this.day - N.told < 2)) N.folk += (n.folk - N.folk) * 0.01; // nobody has looked for a while: they manage
       this.#roofs(n, N);
+      this.#huts(n, N);
       K.food -= Math.max(0, K.food - 60) * 0.03; // what no barn holds the mice have
       K.food -= Math.min(K.food, eat);
       K.food += [1.5, 2.2, 3, 0.6][season] * s.sky;
@@ -1462,7 +1520,7 @@ export class Trade {
     const W = this.works[n.id];
     // and a city that has plenty lives well: more beer, more pigs, more for the rats. So its store is what a winter takes and a little over, never the harvest of ten years
     const plenty = 1 + clamp((K.food - 600) / 300, 0, 3),
-      need = Math.max(0, 11 * tax * plenty - (W?.spent('food') ?? 0));
+      need = Math.max(0, (11 * tax * plenty * (N.folk + N.edge.folk)) / 1000 - (W?.spent('food') ?? 0));
     const local = [5, 7, 9, 3][season] * s.sky; // from the fields under the walls
     K.food += local - this.courts[N.side].keeps(local);
     const short = need > 1 ? 1 - K.food / need : 0; // how much of the day's bread was not there
@@ -1482,17 +1540,117 @@ export class Trade {
             give = Math.min(26, K[k] - 6);
           if (give > 9) cart(this.set.sides[o].seat, { [k]: give }, safe + 1);
         }
+    this.#outside(n, N, S);
     W?.dawn(season);
+  }
+  // Whoever leaves a place goes where there is bread and nobody turns them away: the next town of their own crown that has some, or else the gates of its city.
+  #seek(n, N, k) {
+    const { nodes } = this.s,
+      to =
+        this.nearNode(
+          n,
+          q =>
+            q !== n &&
+            q.kind === 'town' &&
+            !q.own &&
+            !q.lone &&
+            nodes[q.id].side === N.side &&
+            nodes[q.id].folk > 5 &&
+            nodes[q.id].hunger < 0.1 &&
+            nodes[q.id].stock.food > 20 &&
+            Math.hypot(q.x - n.x, q.z - n.z) < 2500,
+        ) ?? this.node[this.set.sides[N.side].seat],
+      T = nodes[to.id];
+    if (to === n || T.hunger > 0.3) return;
+    if (T.edge) T.edge.folk += k;
+    else T.folk += k;
+  }
+  // A town that has no house for everybody has huts at its edge, one for each family that came to stay. A hut that has stood for a year or two, in a place
+  // that can feed it, is built anew as a house, and from then on it is part of the town. So a town can become bigger than anybody had meant it to be.
+  #huts(n, N) {
+    const without = N.folk - N.houses * 5 - N.huts * HUT; // those who lie too close
+    if (without > 0 && N.huts < (n.out ?? 0) - N.more && N.hunger < 0.5 && this.r('outside') < 0.12) {
+      if (!N.huts++) {
+        N.since = this.day;
+        this.note('hut built', n, { to: n.id, w: 0 });
+      }
+    }
+    if (!N.huts) return;
+    if (without < -HUT - 1 && this.r('outside') < 0.05)
+      N.huts--; // nobody needs it any more
+    else if (
+      this.day - N.since > 96 &&
+      N.houses >= (n.plots ?? 9) + N.more &&
+      N.hunger < 0.1 &&
+      N.folk > N.houses * 5 &&
+      this.r('outside') < 0.03
+    ) {
+      N.huts--;
+      N.houses++;
+      if (!N.more++) this.note('grew', n, { to: n.id, w: 1 });
+    }
+  }
+  // Who lives outside a place, for whoever draws it or asks: { folk, huts, since: the day it began, or null }.
+  outside(id) {
+    const N = this.s.nodes[id];
+    if (N.edge) return { folk: Math.round(N.edge.folk), huts: Math.round(N.edge.huts), since: N.edge.since };
+    return {
+      folk: Math.round(Math.min(N.folk, (N.huts ?? 0) * HUT)),
+      huts: N.huts ?? 0,
+      since: N.huts ? N.since : null,
+    };
+  }
+  // Before the gates of a city: those who have no place in it. They come where there is bread and work, and go when there is none. They cost whoever rules
+  // some peace and bring some coin, and what is done about them depends on who that is: driven off, let be, or taken in.
+  #outside(n, N, S) {
+    const E = N.edge,
+      full = clamp((N.stock.food - 250) / 400, 0, 1);
+    E.folk += N.hunger < 0.1 ? full * (0.12 + 0.004 * E.folk) : N.hunger > 0.3 ? -0.04 * E.folk : 0;
+    E.huts += clamp(E.folk / 4.5 - E.huts, -0.5, 0.6);
+    if (E.folk >= 12 && E.since === null) {
+      E.since = this.day;
+      this.note('gathered outside', n, { to: n.id, n: Math.round(E.folk), w: 1 });
+    }
+    if (E.folk < 4) E.since = null;
+    if (E.since === null || E.folk < 50 || this.r('outside') > 0.02) return;
+    const R = this.courts[N.side].will('coin');
+    if (!R) return;
+    const trouble = E.folk / 600 + 0.5 * S.fear + 0.5 * S.uproar + N.hunger,
+      hard = 0.75 * (1 - R.just) + 0.35 * R.bold;
+    if (trouble * hard > 0.35 + 0.3 * R.greed) {
+      const k = E.folk * (0.6 + 0.35 * this.r('outside'));
+      E.folk -= k;
+      E.huts *= 0.2;
+      E.since = Math.floor(this.day); // whoever still stays begins again
+      E.wild = (E.wild ?? 0) + k / 2; // half of them take to the wood
+      const near = this.set.nodes.filter(q => q.kind === 'town' && !q.own && !q.lone && this.s.nodes[q.id].side === N.side && this.s.nodes[q.id].folk > 5); // prettier-ignore
+      for (const q of near) this.s.nodes[q.id].folk += Math.min(6, k / 2 / near.length); // and the others to the towns
+      S.uproar = Math.min(1, S.uproar + 0.15);
+      this.note('torn down', n, { by: N.side, name: R.name, to: n.id, n: Math.round(k), w: 3 });
+    } else if (
+      E.folk > 120 &&
+      this.day - E.since > 96 &&
+      N.hunger < 0.1 &&
+      0.5 * R.just + 0.4 * R.greed > 0.35
+    ) {
+      const k = E.folk * 0.5;
+      E.folk -= k;
+      E.huts *= 0.5;
+      N.folk += k;
+      this.note('joined the city', n, { by: N.side, name: R.name, to: n.id, n: Math.round(k), w: 2 });
+    }
   }
   // Houses go up where people lie too close, on the ashes first. It takes hands, and timber: a town that fells its own is sooner done.
   #roofs(n, N) {
-    if (N.folk < N.houses * (N.burnt ? 4 : 5) || N.houses >= (n.plots ?? 9) || N.hunger > 0.3) return;
+    if (N.folk < N.houses * (N.burnt ? 4 : 5) || N.houses >= (n.plots ?? 9) + N.more || N.hunger > 0.3)
+      return;
     const own = n.craft === 'wood',
       wood = own ? 7 : 0;
     if (N.stock.wood < wood || this.r('roofs') > (own ? 0.08 : 0.04)) return;
     N.stock.wood -= wood;
     N.houses++;
     if (N.burnt) N.burnt--;
+    if (N.huts) N.huts--; // whoever had nothing better moves in
     this.note('house built', n, { to: n.id, w: 0 });
   }
   // A town gives its city something and wants something back: roads that can be used, and not to be bled white. One that gets neither looks round for another.
@@ -2054,4 +2212,19 @@ export class Trade {
     return this.s;
   }
 }
+// Somebody's own way across the country (p.way): the place m metres along it, and how far they have been put off it, by a fight.
+const D2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
+  dm = v => Math.round(v * 10) / 10,
+  along = (w, m) => {
+    let i = 1,
+      l = 0;
+    for (; i < w.length; i++) {
+      l = D2(w[i - 1], w[i]);
+      if (m <= l || i === w.length - 1) break;
+      m -= l;
+    }
+    const u = l ? clamp(m / l, 0, 1) : 1;
+    return { x: w[i - 1][0] + (w[i][0] - w[i - 1][0]) * u, z: w[i - 1][1] + (w[i][1] - w[i - 1][1]) * u };
+  },
+  off = p => D(along(p.way, p.far), p);
 const s_party = (s, g) => s.parties.find(p => p.gang === g.id);

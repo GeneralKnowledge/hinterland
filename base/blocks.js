@@ -46,6 +46,17 @@ const laid = ([x, y, z], nx, ny, nz) => {
   return [((x * -nz + z * nx) / l) * s, y, 90, 90];
 };
 
+// For a shape that is drawn until it is thrown away and never read again: once the graphics card has it, the page lets go of its own copy, so it is in
+// memory once and not twice. It can't be drawn again after dispose(). Should the card lose everything, stage.js begins the page anew. Gives the shape back.
+export const GIVEN = { any: false };
+export function given(g) {
+  for (const a of [g.index, ...Object.values(g.attributes)])
+    a.onUpload(function () {
+      GIVEN.any = true;
+      this.array = { length: this.array.length, byteLength: this.array.byteLength };
+    });
+  return g;
+}
 export class Mason {
   constructor(seed) {
     this.r = rng(seed);
@@ -555,6 +566,28 @@ export class Mason {
         }
     }
     this.#thin(box, from);
+    return this;
+  }
+  // Everything drawn so far, the other way round: what was on +x is on -x. For a house whose plan is somebody else's, seen in a mirror.
+  mirror() {
+    const { p, n, f, m } = this,
+      swap = (l, k, i) => {
+        for (let q = 0; q < k; q++) [l[(i + 1) * k + q], l[(i + 2) * k + q]] = [l[(i + 2) * k + q], l[(i + 1) * k + q]]; // prettier-ignore
+      };
+    for (let i = 0; i < p.length; i += 3) {
+      p[i] = -p[i];
+      n[i] = -n[i];
+    }
+    for (let i = 0; i < p.length / 3; i += 3) {
+      swap(p, 3, i);
+      swap(n, 3, i);
+      swap(f, 4, i);
+      swap(m, 4, i);
+    }
+    for (const o of [...this.solids, ...this.covers]) {
+      for (const q of o.planes) q[0] = -q[0];
+      [o.lo[0], o.hi[0]] = [-o.hi[0], -o.lo[0]];
+    }
     return this;
   }
   // Something from forms.js, drawn with the rest. What it is bumped into as is up to whoever puts it there (solidOnly).

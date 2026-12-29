@@ -167,6 +167,8 @@ function line(use, { free = 1, head = [], tail = [], trodden = gone }, ...p) {
   const all = [...head, ...way, ...tail];
   return { a: { x: all[0][0], z: all[0][1] }, b: { x: all.at(-1)[0], z: all.at(-1)[1] }, way: all, use };
 }
+// Over open country, as whoever knows the wood goes: [[x, z], ...] from a to b, round old trees, thick wood, ruins, places and deep water.
+export const over = (a, b) => line(1, { trodden: null }, a, b).way;
 // From a gate on inwards along its own country's road, as far as that country still shares the ground with another.
 function inward(o, land, g) {
   const l = o.lines.find(l => Math.hypot(l.b.x - g.x, l.b.z - g.z) < 1);
@@ -410,15 +412,21 @@ export const today = { day: 0 };
 // Where a wood has been cut down because people live there now: how much of it is gone, 0 to 1 (outsideview.js).
 export const cleared = { at: null };
 // What people have taken from the country round where they live (base/gathered.js): everybody who has a house. Those outside the gates come and go (outsideview.js).
+// counted.of(id): how many live in a village or a city by now, as the book of towns has it (country.js).
+export const counted = { of: () => null };
 let citizens = null;
 export const gathered = new Gathered((x, z, r) => {
-  citizens ??= [...SITES].flatMap(([c, s]) => crowds(s.fill.houses.map(h => ({ x: c.x + h.x, z: c.z + h.z, people: 2 })), 50)); // prettier-ignore
+  citizens ??= [...SITES].map(([c, s]) => ({ id: c.id, n: s.fill.houses.length, l: crowds(s.fill.houses.map(h => ({ x: c.x + h.x, z: c.z + h.z })), 50) })); // prettier-ignore
+  const live = (land, p, houses) => ({
+    x: p.x,
+    z: p.z,
+    people: counted.of(`${land}:${p.id}`) ?? 4.2 * houses,
+  });
   return [
-    // by the fields they live on, until every village has one count that all go by
-    ...shiresNear(x, z, r).flatMap(o => o.places.filter(p => p.folk).map(p => ({ x: p.x, z: p.z, people: 10 + 7 * p.fields.length }))), // prettier-ignore
-    ...verdure.lived.homes.map(h => ({ x: h.x, z: h.z, people: 4 })),
+    ...shiresNear(x, z, r).flatMap(o => o.places.filter(p => p.folk).map(p => live('wood', p, p.plots))),
+    ...verdure.lived.homes.map(h => live('vale', h, h.homes.filter(q => !q.out).length)),
     ...sites.map(o => ({ x: o.x, z: o.z, people: 5 })),
-    ...citizens,
+    ...citizens.flatMap(({ id, n, l }) => l.map(o => ({ ...o, people: (o.people * (counted.of(id) ?? 2 * n)) / n }))), // prettier-ignore
   ];
 });
 const feet = (x, z, rock) => {

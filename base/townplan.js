@@ -89,6 +89,11 @@ const NEEDS = {
 };
 
 export class TownPlan {
+  // How far from its middle the roads of the world take over, for a place of so many people: what `ends` will say.
+  static reach(people) {
+    const size = clamp(sqrt(people / CITY), 0.18, 1.2);
+    return min(60, Math.ceil((max(62, 258 * size) + 102) / CELL)) * CELL * 0.98;
+  }
   // roads: the directions other places lie in, as angles (0 east, a quarter turn south). water: 'river', 'brook', 'spring', or nothing to leave it to chance.
   // land(x, z): how high the country round it lies, if that is known. dry: nothing runs here all year.
   // people: how many live there, from a hamlet of 30 to a city. has: great buildings it has beyond what its size gives it, by kind; not: which it hasn't.
@@ -394,7 +399,13 @@ export class TownPlan {
     return this.high[(round(z / CELL) + this.half) * this.n + round(x / CELL) + this.half];
   }
   #W(x, z) {
-    if (!this.river) return this.sea ? this.sea(x, z) : 99;
+    if (!this.river) {
+      if (!this.sea) return 99;
+      this.wet ??= Float32Array.from({ length: this.n * this.n }, (_, i) =>
+        this.sea(((i % this.n) - this.half) * CELL, (floor(i / this.n) - this.half) * CELL),
+      );
+      return this.wet[(round(z / CELL) + this.half) * this.n + round(x / CELL) + this.half];
+    }
     this.wet ??= Float32Array.from({ length: this.n * this.n }, (_, i) => {
       const [d, s] = beside(
           this.river.pts,

@@ -36,6 +36,7 @@ export class Shell {
     doors = [],
     version,
     steps,
+    since,
     sound,
     fixed = false,
     pad = {},
@@ -43,7 +44,7 @@ export class Shell {
     settings,
   }) {
     this.id = id;
-    this.keep = new Keep({ id, version, steps, sound });
+    this.keep = new Keep({ id, version, steps, since, sound });
     this.marks = []; // buttons that show whether they are on. A button whose function returns 'stay' does not start the game again
     this.prefs = { vol: 0.8, look: 1 };
     this.playing = false;

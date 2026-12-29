@@ -6,6 +6,8 @@
 //   gables(pts)      which walls would be the gables, if it is to have any: the ends of the long way through it
 //   clip(pts, a, b)  what is left of it on one side of a line; inset(pts, d): the same shape, smaller all round
 //   strips(pts, w)   it as boards lie on a floor: four-cornered pieces w wide, side by side
+//   divide(pts, o)   inner walls that make several rooms of it, none of them before a door, a window or a hearth; parts(pts, inner): those rooms
+//   past(pts, a, b)  the way from one place outside to another, round it and not through it
 //   simple(stroke)   the few corners somebody meant who drew it with a finger
 const { hypot, abs, min, max, sign, ceil, acos } = Math,
   sub = (a, b) => [a[0] - b[0], a[1] - b[1]],
@@ -77,7 +79,8 @@ export const inset = (p, d) =>
     },
     d < 0 ? grown(p, -d) : p,
   );
-const grown = (p, d) =>
+// The same moved out by d, or in, below 0, for any shape, as long as no wall of it is shorter than that takes away.
+export const grown = (p, d) =>
   p.map((a, i) => {
     const u = unit(sub(a, p.at(i - 1))),
       w = unit(sub(p[(i + 1) % p.length], a)),
@@ -349,4 +352,120 @@ export function simple(stroke, { off = 0.5, side = 1.1, most = 12 } = {}) {
     const p = tidy([...cut(one, e).slice(0, -1), ...cut(two, e).slice(0, -1)], side, 0.3);
     if (p.length <= most || e > 20) return p;
   }
+}
+
+// How far a place is from the piece between a and b.
+const off = (a, b, p) => {
+  const u = sub(b, a),
+    t = max(0, min(1, dot(sub(p, a), u) / (dot(u, u) || 1)));
+  return hypot(...sub(p, add(a, u, t)));
+};
+// Where a line from p along d, from inside wall i, meets the next wall: { j, q }.
+function across(pts, i, p, d) {
+  let best = null;
+  pts.forEach((a, j) => {
+    if (j === i) return;
+    const u = sub(pts[(j + 1) % pts.length], a),
+      k = cross(d, u);
+    if (abs(k) < 1e-6) return;
+    const r = sub(a, p),
+      t = cross(r, u) / k,
+      s = cross(r, d) / k;
+    if (t > 0.05 && s > -1e-6 && s < 1 + 1e-6 && (!best || t < best.t)) best = { j, t, q: add(p, d, t), s };
+  });
+  return best;
+}
+const cut = (pts, { i, j, a, b }) => {
+  const go = (from, to) => {
+    const l = [];
+    for (let k = (from + 1) % pts.length; ; k = (k + 1) % pts.length) {
+      l.push(pts[k]);
+      if (k === to) return l;
+    }
+  };
+  // without corners that are none
+  return [
+    [a, ...go(i, j), b],
+    [b, ...go(j, i), a],
+  ].map(l => {
+    const two = l.filter((p, k) => hypot(...sub(p, l.at(k - 1))) > 0.02);
+    return two.filter((p, k) => abs(cross(unit(sub(p, two.at(k - 1))), unit(sub(two[(k + 1) % two.length], p)))) > 0.01); // prettier-ignore
+  });
+};
+const mm = p => p.map(v => +v.toFixed(3));
+// Whether some corner of it is too narrow to turn round in.
+const cramped = p =>
+  p.some((c, i) =>
+    p.some((a, j) => j !== i && (j + 1) % p.length !== i && off(a, p[(j + 1) % p.length], c) < 1.25),
+  );
+// luck(n): 0 to 1, the same for the same n. keep: [[x, z, how far a wall stays off] ...]. most: rooms; small: square metres a room has at least.
+// Gives [{ of: which part it cuts, i, j: from which wall of that part to which, a, b: its ends, t: the middle of its doorway along it }]
+export function divide(pts, { luck = () => 0.5, keep = [], most = 4, small = 7.5, wide = 1.04 } = {}) {
+  const inner = [],
+    rooms = [pts],
+    whole = new Set(), // those that can't be cut again
+    held = [...keep];
+  while (rooms.length < most) {
+    const R = rooms.filter(r => !whole.has(r)).sort((p, q) => area(q) - area(p))[0],
+      of = rooms.indexOf(R),
+      A = R ? area(R) : 0,
+      n = inner.length * 100;
+    if (A < small * 2.4) break;
+    let best = null;
+    const see = (i, a, d, luck) => {
+      const hit = across(R, i, a, d);
+      if (!hit || hit.t < 1.9 || held.some(([x, z, r]) => off(a, hit.q, [x, z]) < r)) return;
+      const w = { of, i, j: hit.j, a: mm(a), b: mm(hit.q) },
+        two = cut(R, w),
+        less = min(...two.map(area));
+      if (less < small || two.some(cramped)) return;
+      // a short wall is the least work, and no two rooms need to be alike
+      const v = hit.t / 6 + 0.8 * luck - (less / A) * 0.7;
+      if (!best || v < best.v) best = { w, v, L: hit.t };
+    };
+    R.forEach((p, i) => {
+      const c = R[(i + 1) % R.length],
+        u = unit(sub(c, p)),
+        L = hypot(...sub(c, p)),
+        l = unit(sub(p, R.at(i - 1)));
+      if (cross(l, u) < -0.3) see(i, p, l, luck(n + 90 + i) * 0.6); // on from the corner where a wing begins
+      if (L < 3.2) return;
+      for (let k = 0; k < 7; k++)
+        see(i, add(p, u, L * (0.2 + 0.1 * k) + 0.3 * (luck(n + 7 * i + k) - 0.5)), [-u[1], u[0]], luck(n + 50 + 7 * i + k)); // prettier-ignore
+    });
+    if (!best) {
+      whole.add(R);
+      continue;
+    }
+    const { w, L } = best;
+    w.t = +max(wide / 2 + 0.25, min(L - wide / 2 - 0.25, L * (0.2 + 0.6 * luck(n + 99)))).toFixed(3);
+    const d = add(w.a, unit(sub(w.b, w.a)), w.t);
+    held.push([...d, wide / 2 + 0.45]);
+    inner.push(w);
+    rooms.splice(of, 1, ...cut(R, w));
+  }
+  return inner;
+}
+export function parts(pts, inner = []) {
+  const rooms = [pts];
+  for (const w of inner) rooms.splice(w.of, 1, ...cut(rooms[w.of], w));
+  return rooms;
+}
+export function past(p, a, b, by = 1.2) {
+  const n = p.length,
+    hits = p.some((c, i) => {
+      const d = p[(i + 1) % n];
+      return cross(sub(b, a), sub(c, a)) * cross(sub(b, a), sub(d, a)) < 0 && cross(sub(d, c), sub(a, c)) * cross(sub(d, c), sub(b, c)) < 0; // prettier-ignore
+    });
+  if (!hits) return [a, b];
+  const ring = inset(p, -by),
+    i = wallAt(p, ...a).i,
+    j = wallAt(p, ...b).i,
+    there = [],
+    back = [];
+  for (let k = i; k !== j; k = (k + 1) % n) there.push(ring[(k + 1) % n]);
+  for (let k = i; k !== j; k = (k + n - 1) % n) back.push(ring[k]);
+  const long = l => l.reduce((s, q, k) => s + (k ? hypot(...sub(q, l[k - 1])) : 0), 0),
+    [u, v] = [there, back].map(l => [a, ...l, b]);
+  return long(u) < long(v) ? u : v;
 }

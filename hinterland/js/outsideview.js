@@ -20,18 +20,20 @@ import { fringe } from './fringe.js';
 const { hypot, floor, cos, sin, max, min, round, abs } = Math,
   CHUNK = 30,
   SEEN = TOUCH ? 260 : 360,
-  // How many have come by the first day, and which gates have the most traffic. Until people decide it (docs: Outside the gates), it is a middling year.
+  // Which gates have the most traffic. How many live there and since when is in the city's book (outside() in base/trade.js); until that is read, a middling year.
   NOW = {
-    meridian: { many: 78, years: 7, dry: true, use: [0.9, 0.35, 0.3, 0.75] },
-    hartholm: { many: 96, years: 9, use: [1, 0.55, 0.25, 0] },
-  };
+    meridian: { many: 60, years: 5, dry: true, use: [0.9, 0.35, 0.3, 0.75] },
+    hartholm: { many: 60, years: 5, use: [1, 0.55, 0.25, 0] },
+  },
+  // Beside every two huts stands something else, and what stands by the road for whoever comes with a cart is there when nobody lives there at all.
+  many = o => 12 + 2 * o.huts;
 
 export class Outside {
   // ways(x, z, r): the roads, as outskirts.js has them; free(x, z): whether nobody else has anything there; date(): today
   // changed(x, z, r): what grows there has to be planted again
-  // villages(): every one that is awake
-  constructor(homes, { ways, free, date, changed, villages = () => [] }) {
-    Object.assign(this, { homes, ways, free, date, changed, villages, towns: new Map(), work: new Map(), shown: new Map() }); // prettier-ignore
+  // villages(): every one that is awake; book(id): { folk, huts, since }, who lives there by now
+  constructor(homes, { ways, free, date, changed, book, villages = () => [] }) {
+    Object.assign(this, { homes, ways, free, date, changed, book, villages, towns: new Map(), work: new Map(), shown: new Map() }); // prettier-ignore
     this.state = structuredClone(NOW);
     cleared.at = (x, z) => this.cleared(x, z);
   }
@@ -71,7 +73,7 @@ export class Outside {
     return { place, state: this.state[c.id] };
   }
   #edge({ x: X, z: Z, h }) {
-    const { state, ...place } = fringe(h, h.world.s.places[h.id].houses, this.ways(X, Z, 170));
+    const { state, ...place } = fringe(h, h.world.s.places[h.id], this.ways(X, Z, 170));
     return {
       state,
       place: {
@@ -94,9 +96,13 @@ export class Outside {
   }
   // Another world, or another day on which it looks different: it is all reckoned again.
   begin(seed) {
+    // there are as many people now as the book says
+    gathered.clear();
+    this.changed(0, 0, 1e6);
     if (this.seed === seed) return;
     this.clear();
     this.seed = seed;
+    this.asked = null;
   }
   clear() {
     for (const id of this.shown.keys()) this.homes.drop(id);
@@ -154,7 +160,7 @@ export class Outside {
       if (['hut', 'shelter', 'line'].includes(o.kind)) lay(`out ${c.id} f${j}`, [to(-o.wide * 0.35, -o.deep / 2 - 0.6), to(o.wide * 0.35, -o.deep / 2 - 0.6)], 0.5, 0.5); // prettier-ignore
       if (['stall', 'ale', 'fire', 'wash'].includes(o.kind)) lay(`out ${c.id} f${j}`, [to(-o.wide * 0.3, -o.deep * 0.45), to(o.wide * 0.3, -o.deep * 0.45)], 0.7, 0.8); // prettier-ignore
     });
-    const t = { c, state, ...s, parts, laid, bare: this.#bare(s.things) },
+    const t = { c, state, huts: state.had?.length, ...s, parts, laid, bare: this.#bare(s.things) },
       { many, years } = state;
     this.towns.set(c.id, t);
     gathered.put(`outside ${c.id}`, crowds(s.things.filter(o => o.kind === 'hut' || o.kind === 'shelter').map(o => ({ x: o.x + c.x, z: o.z + c.z, people: 2.5 + 2 * max(0, grown(o, many, years) - 1) })))); // prettier-ignore
@@ -221,7 +227,28 @@ export class Outside {
     }
     return false;
   }
+  // Once a day it is looked at how many there are. A few more or fewer are built, or gone, while nobody looks; when it has all been torn down, that is seen.
+  #count(eye) {
+    const day = floor(this.date());
+    if (this.asked === day) return;
+    this.asked = day;
+    // so has a village whose huts are more or fewer
+    for (const [id, t] of this.towns)
+      if (t.c.h && hypot(t.c.x - eye.x, t.c.z - eye.z) > SEEN && t.huts !== (t.c.h.world.s.places[t.c.h.id].huts ?? 0)) this.#gone(id); // prettier-ignore
+    for (const c of CITIES) {
+      const o = this.book?.(c.id);
+      if (!o) continue;
+      const was = this.state[c.id],
+        now = { many: many(o), years: o.since === null ? 0 : round((day - o.since) / 9.6) / 10 },
+        more = abs(now.many - was.many);
+      if (more < 5 && abs(now.years - was.years) < 0.5) continue;
+      if (hypot(c.x - eye.x, c.z - eye.z) < SEEN + 420 && now.many > 0.6 * was.many) continue;
+      this.set(c.id, now);
+      this.asked = day;
+    }
+  }
   tend(eye, left, all) {
+    this.#count(eye);
     const want = new Map();
     for (const c of this.#where(eye.x, eye.z, SEEN + 40)) {
       const t = this.town(c, all);

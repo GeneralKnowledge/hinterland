@@ -3,10 +3,12 @@
 // one thing more: state(w) says what of the inn's own numbers can be seen inside, and is what fit() is given.
 import { STONE, DAUB, WOOD, IRON, OLD, THATCH, BURNT, EARTH, GLOW } from './homes.js';
 import * as F from './furniture.js';
-import { wall, hatch, frame, pitched, flat, tavern, stable } from './hall.js';
-import { rug, hanging } from './homely.js';
+import { wall, frame, pitched, flat, taproom, stable } from './hall.js';
+import { rug, hanging, HUNG } from './homely.js';
+import { drying } from './cabins.js';
 import { signpost } from './oldways.js';
-import { stacked, wheel } from './goods.js';
+import { stacked, wheel, hide, antlers } from './goods.js';
+import { route, out } from './innplan.js';
 import { fence, heap } from './handmade.js';
 import { hash } from './random.js';
 
@@ -98,7 +100,10 @@ export const rooms = {
     b.block(0, 2.15, g, W + 0.1, 0.14, 0.14, { ...w, seed: q(k, 79) });
     const X = W / 2 + 0.35,
       A = [[-X, 2.2, g - 0.3], [X, 2.2, g - 0.3], [X, 2.78, f + 0.1], [-X, 2.78, f + 0.1]]; // prettier-ignore
-    b.hex([...A, ...A.map(p => [p[0], p[1] + 0.26, p[2]])], { mat: THATCH, seed: q(k, 78) });
+    b.hex([...A, ...A.map(p => [p[0], p[1] + (gable ? 0.26 : 0.1), p[2]])], {
+      mat: gable ? THATCH : WOOD,
+      seed: q(k, 78),
+    });
     b.block(0, H, 0, W, 0.08, D, { mat: WOOD, seed: q(k, 77) });
     if (gable) pitched(b, W, D, H + 0.06, 2.5, k);
     else flat(b, W, D, H + 0.06, k);
@@ -191,6 +196,19 @@ function blanket(b, dye, k) {
   b.loft([row(1, 0), row(0.93, 0.03), row(0.55, 0.055), row(0, 0.05)], { ...rag(dye), above: true, seed: q(k, 1) }); // prettier-ignore
 }
 
+// The mash tun, with its paddle; the copper on its hearth. About x 3.5 to 6.2, z 1.6 to 3.5, as they stand in the barn.
+function brewing(b, k, hot) {
+  drum(b, [3.55, 0.12, 2.35], [3.55, 1.0, 2.35], 0.72, { mat: WOOD, seed: q(k, 100), thin: 1.06 }, 14);
+  for (const y of [0.28, 0.62, 0.9]) drum(b, [3.55, y, 2.35], [3.55, y + 0.05, 2.35], 0.765, { mat: IRON, ...no }, 14); // prettier-ignore
+  drum(b, [3.55, 0.94, 2.35], [3.55, 1.01, 2.35], 0.66, { ...rag(hot ? 9 : 12) }, 12);
+  stick(b, [3.35, 0.5, 2.3], [3.9, 2.0, 1.95], 0.028);
+  b.block(5.35, 0, 2.75, 1.7, 0.62, 1.5, { mat: STONE, seed: q(k, 101) });
+  b.block(5.35, 0.12, 1.99, 0.6, 0.34, 0.03, { mat: BURNT, ...no });
+  if (hot) for (let i = 0; i < 4; i++) b.block(5.15 + 0.13 * i, 0.14, 1.96, 0.1, 0.13 + 0.14 * q(k, 102 + i), 0.05, { mat: GLOW, ...no, tx: 0.2, tz: 0.4 }); // prettier-ignore
+  drum(b, [5.35, 0.62, 2.75], [5.35, 1.12, 2.75], 0.55, { mat: IRON, seed: q(k, 106), thin: 1.12 }, 14);
+  drum(b, [5.35, 1.1, 2.75], [5.35, 1.13, 2.75], 0.57, { ...rag(9) }, 14);
+}
+
 // ------------------------------------------------------------------ the barn: brewing at one end, straw for whoever has a coin or two at the other
 const BARN = { W: 13.5, D: 8.2, H: 3 },
   STRAW = Array.from({ length: 9 }, (_, i) => ({ x: -6 + 1.12 * (i % 5) + 0.5 * (i > 4), z: i < 5 ? 2.75 : 0.35, yaw: i < 5 ? 0 : PI })); // prettier-ignore
@@ -270,16 +288,7 @@ export const barn = {
       else if (q(k, 80 + i) < 0.6) blanket(at(o.x, o.z, 0.9 * (q(k, 90 + i) - 0.5), 0.09), dye, k + i);
       if (i % 3 === 0) F.sack(at(o.x + 0.5, o.z + (o.yaw ? -0.9 : 0.85), i));
     });
-    // the mash tun, with its paddle; the copper on its hearth; the trough where it cools
-    drum(b, [3.55, 0.12, 2.35], [3.55, 1.0, 2.35], 0.72, { mat: WOOD, seed: q(k, 100), thin: 1.06 }, 14);
-    for (const y of [0.28, 0.62, 0.9]) drum(b, [3.55, y, 2.35], [3.55, y + 0.05, 2.35], 0.765, { mat: IRON, ...no }, 14); // prettier-ignore
-    drum(b, [3.55, 0.94, 2.35], [3.55, 1.01, 2.35], 0.66, { ...rag(hot ? 9 : 12) }, 12);
-    stick(b, [3.35, 0.5, 2.3], [3.9, 2.0, 1.95], 0.028);
-    b.block(5.35, 0, 2.75, 1.7, 0.62, 1.5, { mat: STONE, seed: q(k, 101) });
-    b.block(5.35, 0.12, 1.99, 0.6, 0.34, 0.03, { mat: BURNT, ...no });
-    if (hot) for (let i = 0; i < 4; i++) b.block(5.15 + 0.13 * i, 0.14, 1.96, 0.1, 0.13 + 0.14 * q(k, 102 + i), 0.05, { mat: GLOW, ...no, tx: 0.2, tz: 0.4 }); // prettier-ignore
-    drum(b, [5.35, 0.62, 2.75], [5.35, 1.12, 2.75], 0.55, { mat: IRON, seed: q(k, 106), thin: 1.12 }, 14);
-    drum(b, [5.35, 1.1, 2.75], [5.35, 1.13, 2.75], 0.57, { ...rag(9) }, 14);
+    brewing(b, k, hot);
     F.trough(at(5.9, 0.4, PI / 2), 1.7, k, 0.6, 0.45);
     F.casks(at(4.7, -D / 2 + 0.85, PI), Math.max(1, beer), k, 2);
     for (let i = 0; i < malt; i++) F.sack(at(2.0 + 0.5 * (i % 3), 3.5 - 0.35 * Math.floor(i / 3), i * 1.3));
@@ -290,105 +299,240 @@ export const barn = {
     F.lantern(at(0.6, -0.4, 0, H - 0.12));
   },
 };
-// ------------------------------------------------------------------ the yard. Its middle is 0, 0, and it is open to -z, where the road is.
-// Where each house stands in it: [x, z, yaw].
-export const YARD = {
-  tavern: {
-    at: [1.5, 13.2, 0],
-    P: { ...tavern, state: S => ({ lit: S.wood > 0, beer: Math.min(1, S.casks / 4) }) },
+// Without a barn whoever has a coin or two sleeps in the hay at the end of the stable.
+const HAY = [[-0.6, 1.2, 0.1], [0.5, 1.5, -0.15], [1.7, 0.7, 1.4], [1.9, -0.4, 1.7], [-0.7, -1.2, 1.5]].map(([x, z, yaw]) => ({ x: 4.6 + x, z, yaw })); // prettier-ignore
+const hayloft = {
+  ...stable,
+  plan() {
+    const p = stable.plan();
+    return { ...p, spots: { ...p.spots, straw: HAY } };
   },
-  stable: {
-    at: [-16.6, -1.5, -PI / 2],
-    P: { ...stable, state: S => ({ hay: Math.min(1.2, Math.ceil(S.hay / 2) / 6) }) },
+  fit(b, { k = 0.7, full = 0, ...o } = {}) {
+    stable.fit(b, { k, ...o });
+    F.straw(put(b, 4.9, 0.03, 0.4), 4, 3.4, k + 0.4);
+    HAY.forEach((h, i) => {
+      const on = put(b, h.x, 0.08, h.z, h.yaw),
+        dye = [8, 10, 11, 6, 9][i];
+      if (i < full) sleeper(on, dye, k + i);
+      else if (q(k, 80 + i) < 0.5) blanket(on, dye, k + i);
+    });
   },
-  rooms: { at: [17.2, 0.5, PI / 2], P: rooms },
-  barn: { at: [-14.6, 14.6, 0], P: barn },
 };
-const WELL = [7.4, 1.6],
-  STONEAT = [-7.6, 4.4],
-  POST = [3.6, -16.4];
-export const spots = {
-  // where a cart is left for the night, and where one stands that will go on
-  carts: [[-4.6, -8.6, 0.35], [-0.4, -9.6, -0.2], [4.2, -8.4, 0.15], [-7.6, -13.4, 0.9]], // prettier-ignore
-  guard: {
-    door: { x: 2.3, z: 6.6, yaw: 0, act: 'idle-foldarms' },
-    grind: { x: STONEAT[0] - 0.05, z: STONEAT[1] - 0.72, yaw: PI, act: 'interact', high: 0.95 },
-    wood: { x: -5.6, z: 9.2, yaw: 0.6, act: 'chop-wood' },
-    gate: { x: 5.1, z: -14.6, yaw: 0, act: 'idle-foldarms' },
-    round: [[-9, -7], [-8.5, 6], [6, 5], [11, -8], [0, -12]], // prettier-ignore
-  },
-  well: { x: WELL[0] - 0.95, z: WELL[1], yaw: -PI / 2, act: 'interact' },
-  bench: [4.0, 4.9].map(x => ({ x, z: 13.2 - 4.5 - 0.95, yaw: 0, seat: [F.SEAT, 0.14] })),
-  fire: [6.3, -13.2],
-  grind: STONEAT,
-  at: WELL,
-  gate: [0, -20],
+// Somebody else's plan the other way round: what was on +x is on -x, for whoever sits there as well.
+const mirrored = P => {
+  const turn = o =>
+    Array.isArray(o)
+      ? typeof o[0] === 'number'
+        ? [-o[0], ...o.slice(1)]
+        : o.map(turn)
+      : typeof o === 'object'
+        ? { ...o, x: -o.x, yaw: o.yaw === undefined ? undefined : -o.yaw }
+        : o;
+  return {
+    ...P,
+    flip: -1,
+    pipe: P.pipe && turn(P.pipe),
+    shell: (b, o) => (P.shell(b, o), b.mirror()),
+    fit: (b, o) => (P.fit(b, o), b.mirror()),
+    plan() {
+      const p = P.plan();
+      return {
+        ...p,
+        door: turn(p.door),
+        hall: { ...p.hall, c: turn(p.hall.c), mouth: turn(p.hall.mouth) },
+        lamps: turn(p.lamps),
+        spots: Object.fromEntries(Object.entries(p.spots).map(([n, l]) => [n, turn(l)])),
+      };
+    },
+  };
 };
-// g(x, z): how high the ground is there; roads: which way each road leaves, for the boards on the post; hand: -1 for all of it the other way round; dead: nobody lives there any more.
-export function yard(b, { g = () => 0, k = 0.5, kept = 1, roads = [], hand = 1, dead = false }) {
-  const at = (x, z, yaw = 0) => put(b, hand * x, g(hand * x, z), z, hand * yaw),
-    line = l => l.map(([x, z]) => [hand * x, z]);
-  // the well, under a little roof
-  const W = at(...WELL);
+// What hangs over the hearth and the counter where somebody near by fishes or hunts.
+function larder(b, gives, k) {
+  const hang = (what, x, z, i) => HUNG[what](put(b, x, 2.78, z, q(k, 120 + i) * 0.8), k + i * 0.13);
+  if (gives.fish)
+    [
+      [-4.6, 0.4],
+      [-4.5, 1.6],
+      [4.2, 1.2],
+    ].forEach(([x, z], i) => hang('fish', x, z, i));
+  if (gives.game) {
+    [
+      [-4.5, 0.9],
+      [4.3, -0.4],
+      [4.3, 0.3],
+    ].forEach(([x, z], i) => hang(i ? 'ham' : 'sausages', x, z, 5 + i));
+    antlers(put(b, 0.6, 2.2, 4.12, PI), 0, 0, 0);
+  }
+}
+// The four houses of one inn (or three), as whoever built it could afford and had to hand. at: { k, sand, gives, plan: innplan.js's }.
+// { kind: { ...h, P } }, h: where innplan.js has put it, P: as PLACES in hall.js.
+export function houses({
+  k,
+  sand = false,
+  gives = {},
+  plan,
+  walls: kind = Math.floor(4 * q(k, 301)),
+  floors = q(k, 302) < 0.5 ? 1 : 2,
+}) {
+  // prettier-ignore
+  const h = i => q(k, 300 + i),
+    walls = sand
+      ? [{ mat: DAUB }, { mat: OLD, course: 0.42 }][kind % 2]
+      : [{ mat: OLD, course: 0.42 }, { mat: STONE }, { mat: WOOD }, { mat: DAUB, course: 2 }][kind], // prettier-ignore
+    room = taproom({
+      floors,
+      tables: Math.floor(3 * h(3)),
+      walls,
+      above: h(4) < 0.4 && !sand ? { mat: WOOD } : { mat: DAUB },
+      roof: h(5) < 0.35 ? WOOD : undefined,
+    }),
+    P = {
+      tavern: {
+        ...room,
+        state: S => ({ lit: S.wood > 0, beer: Math.min(1, S.casks / 4), stocked: S.food > 0.2 }),
+        fit(b, o) {
+          room.fit(b, o);
+          if (o.stocked) larder(b, gives, k);
+        },
+      },
+      stable: {
+        ...(plan.houses.barn ? stable : hayloft),
+        state: S => ({ hay: Math.min(1.2, Math.ceil(S.hay / 2) / 6), full: S.beds.barn }),
+      },
+      rooms,
+      barn,
+    };
+  return Object.fromEntries(Object.entries(plan.houses).map(([n, o]) => [n, { ...o, P: o.flip < 0 ? mirrored(P[n]) : P[n] }])); // prettier-ignore
+}
+// ------------------------------------------------------------------ the yard, as innplan.js has laid it: its middle is 0, 0, the road is towards -z
+// Where people are in it who do something there. Yaw 0 looks to -z.
+export function spotsOf(plan) {
+  const { houses: H, spots } = plan,
+    to = (a, b) => Math.atan2(a[0] - b[0], a[1] - b[1]), // the yaw of somebody at a who looks at b
+    side = ([x, z], d, o = {}) => {
+      // on that side of a thing where there is most room: towards the middle of the yard
+      const l = Math.hypot(x, z) || 1,
+        at = [x - (x / l) * d, z - (z / l) * d];
+      return { x: at[0], z: at[1], yaw: to(at, [x, z]), ...o };
+    },
+    door = out(H.tavern, 0.9, -6.4),
+    B = plan.brewing,
+    G = plan.grind;
+  return {
+    carts: spots.carts,
+    gate: spots.gate,
+    guard: {
+      door: { x: door[0], z: door[1], yaw: H.tavern.yaw, act: 'idle-foldarms' },
+      grind: { ...side(G, 0.72), act: 'interact', high: 0.95 },
+      wood: { ...side(plan.wood, 1.9), act: 'chop-wood' },
+      gate: { ...side(plan.post, 1.4), yaw: to(plan.post, spots.gate), act: 'idle-foldarms' },
+      round: spots.round,
+    },
+    well: { ...side(plan.well, 1), act: 'interact' },
+    fire: plan.fire,
+    grind: G,
+    at: plan.well,
+    brewer: B && [{ ...side([B.x, B.z], 1.9), act: 'farm-watering' }, { ...side([B.x, B.z], 2.2), act: 'interact' }], // prettier-ignore
+  };
+}
+export const way = (plan, a, b) => route(plan.houses, a, b);
+const WELLS = {
+  roof(W, k) {
+    for (const e of [-1, 1]) W.block(e * 0.72, 0, 0, 0.12, 2.1, 0.12, { mat: WOOD, seed: q(k, 2 + e) });
+    stick(W, [-0.85, 1.35, 0], [1.0, 1.36, 0], 0.055);
+    stick(W, [1.0, 1.36, 0], [1.02, 1.08, 0], 0.02);
+    stick(W, [0, 1.3, 0], [0.02, 0.95, 0], 0.012, rag(9));
+    F.bucket(put(W, 0.02, 0.62, 0));
+    for (const e of [-1, 1]) {
+      const A = [[-1.05, 1.95, e * 0.75], [1.05, 1.95, e * 0.75], [1.05, 2.5, 0], [-1.05, 2.5, 0]]; // prettier-ignore
+      W.hex([...A, ...A.map(p => [p[0], p[1] + 0.07, p[2]])], { mat: WOOD, seed: q(k, 6 + e) });
+    }
+  },
+  // a long pole on a forked post, with a stone on its short end
+  sweep(W, k) {
+    W.block(1.5, -0.4, 0, 0.17, 2.5, 0.17, { mat: WOOD, seed: q(k, 3), roll: 0.03 });
+    stick(W, [-0.05, 3.2, 0], [3.1, 1.35, 0.05], 0.05);
+    W.block(2.95, 1.1, 0.05, 0.4, 0.32, 0.34, { mat: STONE, ...no, roll: 0.5 });
+    stick(W, [-0.05, 3.2, 0], [0, 0.95, 0.03], 0.012, rag(9));
+    F.bucket(put(W, 0.02, 0.6, 0));
+  },
+  // no more than a beam across, with the bucket beside it
+  beam(W, k) {
+    for (const e of [-1, 1])
+      W.block(e * 0.66, 0, 0, 0.22, 1.35, 0.3, { mat: STONE, course: 0.2, seed: q(k, 2 + e) });
+    stick(W, [-0.8, 1.38, 0], [0.8, 1.4, 0], 0.07);
+    stick(W, [0.15, 1.33, 0], [0.16, 0.4, 0], 0.012, rag(9));
+    F.bucket(put(W, -1.05, 0, -0.35));
+  },
+};
+// g(x, z): how high the ground is there; roads: which way each road leaves, for the boards on the post; hot: something is brewing; dead: nobody lives there any more.
+export function yard(
+  b,
+  { plan, g = () => 0, k = 0.5, kept = 1, roads = [], gives = {}, sand = false, hot = false, dead = false },
+) {
+  // prettier-ignore
+  const at = (p, yaw = p[2] ?? 0) => put(b, p[0], g(p[0], p[1]), p[1], yaw),
+    W = at(plan.well, 6.28 * q(k, 9));
   drum(W, [0, -0.3, 0], [0, 0.78, 0], 0.72, { mat: STONE, course: 0.24, seed: q(k, 1) }, 12);
   drum(W, [0, 0.74, 0], [0, 0.8, 0], 0.52, { mat: BURNT, ...no }, 12);
-  for (const e of [-1, 1]) W.block(e * 0.72, 0, 0, 0.12, 2.1, 0.12, { mat: WOOD, seed: q(k, 2 + e) });
-  stick(W, [-0.85, 1.35, 0], [1.0, 1.36, 0], 0.055);
-  stick(W, [1.0, 1.36, 0], [1.02, 1.08, 0], 0.02);
-  stick(W, [0, 1.3, 0], [0.02, 0.95, 0], 0.012, rag(9));
-  F.bucket(put(W, 0.02, 0.62, 0));
-  for (const e of [-1, 1]) {
-    const A = [[-1.05, 1.95, e * 0.75], [1.05, 1.95, e * 0.75], [1.05, 2.5, 0], [-1.05, 2.5, 0]]; // prettier-ignore
-    W.hex([...A, ...A.map(p => [p[0], p[1] + 0.07, p[2]])], { mat: WOOD, seed: q(k, 6 + e) });
-  }
-  // rails to tie to, with a trough
-  for (const [x, z, a] of [
-    [-9.6, -7.5, PI / 2],
-    [9.4, -7.2, PI / 2],
-  ]) {
-    const r = at(x, z, a);
-    for (const e of [-1, 0, 1])
-      r.block(e * 1.6, -0.3, 0, 0.13, 1.35, 0.13, { mat: WOOD, seed: q(k, 10 + e + x) });
-    stick(r, [-1.8, 0.98, 0], [1.8, 1.0, 0], 0.055);
-    if (!dead) F.trough(put(r, 0.1, 0, 0.55), 1.8, k);
-  }
-  // the grindstone under the eaves, and what is to be split
-  F.grindstone(at(STONEAT[0], STONEAT[1]), k);
-  stacked(at(-4.6, 11.8, 0), 2.8, dead ? 0.35 : 1.25);
-  drum(at(-5.2, 9.9), [0, -0.1, 0], [0, 0.42, 0], 0.27, { mat: WOOD, seed: q(k, 20) });
+  Object.values(WELLS)[Math.floor(3 * q(k, 8))](W, k);
+  // rails to tie to, some with a trough
+  plan.rails.forEach((p, i) => {
+    const r = at(p),
+      L = 1.2 + 0.7 * q(k, 14 + i);
+    for (const e of q(k, 16 + i) < 0.5 ? [-1, 1] : [-1, 0, 1])
+      r.block(e * L, -0.3, 0, 0.13, 1.35, 0.13, { mat: WOOD, seed: q(k, 10 + e + i) });
+    stick(r, [-L - 0.2, 0.98, 0], [L + 0.2, 1.0, 0], 0.055);
+    if (!dead && (i === 0 || q(k, 18) < 0.5)) F.trough(put(r, 0.1, 0, 0.55), 1.8, k);
+  });
+  // the grindstone, and what is to be split
+  F.grindstone(at(plan.grind, 6.28 * q(k, 19)), k);
+  const wood = at(plan.wood, 6.28 * q(k, 21));
+  stacked(put(wood, 0, 0, 0.7), 1.8 + 1.2 * q(k, 22), dead ? 0.35 : 0.8 + 0.6 * q(k, 23));
+  drum(put(wood, -0.5, 0, -0.8), [0, -0.1, 0], [0, 0.42, 0], 0.27, { mat: WOOD, seed: q(k, 20) });
   if (!dead) {
-    F.casks(at(10.2, 11.2, 0.3), 2, k, 1);
-    F.stool(at(5.3, -12.2), k);
-    F.stool(at(7.4, -12.6), k + 0.2);
+    // something to sit on round the fire: whatever there was
+    const n = 2 + Math.floor(3 * q(k, 24));
+    for (let i = 0; i < n; i++) {
+      const a = 6.28 * (q(k, 25) + i / n + 0.1 * q(k, 26 + i)),
+        o = at([plan.fire[0] + 1.55 * Math.cos(a), plan.fire[1] + 1.55 * Math.sin(a)], a);
+      if (q(k, 30 + i) < 0.5) F.stool(o, k + i * 0.2);
+      else stick(o, [0, 0.16, -0.75], [0.05, 0.17, 0.75], 0.19, { mat: WOOD });
+    }
   }
-  // a post with a board for every road, and hers
-  signpost(at(...POST), k, roads);
-  // a fence behind it all and beside the gate, mended with whatever there was
-  const how = { seed: k, years: 1 - 0.6 * kept, means: 0.35, solid: true };
-  fence(b, line([[-22.5, 20.2], [-10, 21.6], [2, 20.8], [12, 20.6], [19, 16], [22.3, 9.6]]), g, how); // prettier-ignore
-  fence(
-    b,
-    line([
-      [-21.6, -11.5],
-      [-14, -16],
-      [-5.2, -17.4],
-    ]),
-    g,
-    { ...how, seed: k * 0.7 },
+  if (plan.table) {
+    const t = at(plan.table, 6.28 * q(k, 35));
+    F.table(put(t, 0, -0.02, 0), 'trestle', { L: 2, k });
+    for (const e of [-1, 1]) F.bench(put(t, 0, 0, e * 0.66), 1.9, k + e * 0.2);
+    if (sand && !dead) {
+      // out of the sun
+      for (const x of [-1.5, 1.5]) for (const z of [-1.3, 1.3]) stick(t, [x, -0.2, z], [x * 1.03, 2.2 + 0.15 * q(k, 36 + x + z), z], 0.045); // prettier-ignore
+      t.block(0, 2.25, 0, 3.3, 0.05, 2.9, { ...rag(Math.floor(13 * q(k, 37))), roll: 0.04 });
+    }
+  }
+  signpost(at(plan.post), k, roads);
+  // the brewing roof of a house without a barn
+  if (plan.brewing) {
+    const B = at([plan.brewing.x, plan.brewing.z], plan.brewing.yaw),
+      o = put(B, -4.7, 0, -2.6);
+    brewing(o, k, hot && !dead);
+    for (const [x, z] of [[-2.1, -1.5], [2.1, -1.5], [-2.1, 1.7], [2.1, 1.7]]) B.block(x, -0.4, z, 0.15, z > 0 ? 3.1 : 2.6, 0.15, { mat: WOOD, seed: q(k, 40 + x + z) }); // prettier-ignore
+    const A = [[-2.5, 2.1, -1.9], [2.5, 2.15, -1.9], [2.5, 2.75, 2.1], [-2.5, 2.7, 2.1]]; // prettier-ignore
+    B.hex([...A, ...A.map(p => [p[0], p[1] + 0.09, p[2]])], { mat: sand ? THATCH : WOOD, seed: q(k, 45) });
+    F.casks(put(B, -1.5, 0, 0.9, 0.3), dead ? 1 : 2, k, 1);
+  }
+  // fences as far as they go, each mended with whatever there was
+  plan.fences.forEach((l, i) =>
+    fence(b, l, g, {
+      seed: (k * (1 + 0.37 * i)) % 1,
+      years: 1 - 0.6 * kept,
+      means: 0.35,
+      solid: true,
+      bald: sand,
+    }),
   );
-  fence(
-    b,
-    line([
-      [5.2, -17.4],
-      [13, -15.6],
-      [20.8, -9.5],
-    ]),
-    g,
-    { ...how, seed: k * 0.4 },
-  );
-  // and what has been put down somewhere and stayed there: never the same things, nor in the same places
-  const PLACE = [[-9.2, 9.3], [9.6, 7.4], [11.4, -4.6], [-10.4, 2.6], [10.6, 5.2], [-10.2, -5.0], [-5.8, 7.6], [9.0, 13.6]], // prettier-ignore
-    THING = [
+  // what has been put down somewhere and stayed there, and what those who live near by have brought
+  const THING = [
       o => F.casks(o, 1, k, 1),
       o => F.sack(o),
       o => wheel(put(o, 0, 0.5, 0), 0.5, 0.25, 0.3),
@@ -398,11 +542,6 @@ export function yard(b, { g = () => 0, k = 0.5, kept = 1, roads = [], hand = 1, 
       o => F.bucket(o),
       o => heap(o, 0, 0, 0, 0.8, 0.35, k),
     ],
-    from = Math.floor(8 * q(k, 200));
-  PLACE.forEach(([x, z], i) => {
-    if (q(k, 210 + i) < 0.4) return;
-    THING[(from + i * 3) % 8](
-      at(x + 0.8 * (q(k, 220 + i) - 0.5), z + 0.8 * (q(k, 230 + i) - 0.5), 6.3 * q(k, 240 + i)),
-    );
-  });
+    more = dead ? [] : [gives.fish && (o => drying(o, k)), gives.game && (o => hide(o)), gives.game && (o => hide(o))].filter(Boolean); // prettier-ignore
+  plan.litter.forEach((p, i) => (more[i] ?? THING[p[3]])(at(p)));
 }

@@ -49,6 +49,8 @@ const WANTED = {
 };
 const ALONG = { stall: 1, ale: 1, wagons: 1, rest: 1 }; // these live off whoever goes by
 
+const HOMELY = { pen: 1, line: 1, patch: 1, fire: 1 }; // these belong to somebody's door
+
 // place: what is there already.
 //   off(x, z)     metres beyond the line where the city ends, below 0 inside it
 //   gates         [{ x, z, use }] use: how much goes through it, 0..1
@@ -65,11 +67,11 @@ export function settle(...a) {
 }
 // The same a little at a time: it yields after everyone who has found a place.
 // kinds: who comes at all and how many of each, when it is not a city they come to; sizes: how much room those need; about: how far out the first of
-// them still count as beside it; bench: how far out the road is long already.
+// them still count as beside it; bench: how far out the road is long already; had: what stands there already and is somebody else's to draw, as `things`.
 export function* settling(
   key,
   place,
-  { many = 60, back = 0, dare = 0.35, kinds = WANTED, sizes = SIZE, about = 62, bench = 150 } = {},
+  { many = 60, back = 0, dare = 0.35, kinds = WANTED, sizes = SIZE, about = 62, bench = 150, had = [] } = {},
 ) {
   const { off, ground, wet = () => 99, free = () => true, near: least0 = DITCH } = place,
     gates = place.gates.map((g, i) => ({ ...g, i })),
@@ -107,7 +109,7 @@ export function* settling(
             if (k >= 0 && on[k] < v) on[k] = v;
           }
     };
-  for (const p of roads) dab(p.x, p.z, p.half + 0.9, ROAD);
+  for (const p of place.roads) dab(p.x, p.z, p.half + 0.9, ROAD);
   // What is near a place, without looking at all there is.
   const near = (map, x, z, r, f) => {
       for (let i = floor((x - r) / 12); i <= floor((x + r) / 12); i++)
@@ -134,6 +136,11 @@ export function* settling(
     }
     return [b, d];
   };
+  for (const o of had) {
+    n[o.kind]++;
+    add(there, o);
+    dab(o.x, o.z, hypot(o.wide, o.deep) / 2 - 0.3, THING);
+  }
   const frame = (x, z, yaw) => {
     const c = cos(yaw),
       s = sin(yaw);
@@ -194,7 +201,7 @@ export function* settling(
       if (w > most) ((most = w), (kind = k));
     }
     // a place that nobody finds is not looked for again and again
-    if (miss > 6) kind = 'hut';
+    if (miss > 6 && kinds.hut) kind = 'hut';
     const size = (sizes[kind] ?? SIZE[kind])(q => h(q + 40)),
       [w, d] = size,
       least = nearer(h(3)),
@@ -205,7 +212,7 @@ export function* settling(
     for (let t = 0; t < (kind === 'wagons' ? 220 : 90); t++) {
       const q = m => hash(key + i * 13, t * 7 + m, 2302);
       let x, z, yaw, road;
-      if (along || !things.length || q(1) < 0.3) {
+      if (along || !(things.length + had.length) || q(1) < 0.3) {
         const n = floor(q(2) * roads.length);
         road = roads[n];
         if (kind === 'rest' ? road.off < bench - 65 + back : road.off > edge) continue;
@@ -219,7 +226,9 @@ export function* settling(
         yaw = atan2(x - road.x, z - road.z);
       } else {
         // mostly beside those who came lately, since round the first ones all is taken
-        const o = things[floor((q(8) < 0.6 ? 1 - 0.35 * q(2) : q(2)) * (things.length - 1))],
+        const m = had.length + things.length - 1,
+          k = round((q(8) < 0.6 ? 1 - 0.35 * q(2) : q(2)) * m),
+          o = k < had.length ? had[k] : things[k - had.length],
           a = q(3) * 6.283,
           r = (hypot(o.wide, o.deep) + hypot(w, d)) / 2 - 0.6 + 5 * q(5) ** 1.5;
         x = o.x + cos(a) * r;
@@ -249,6 +258,7 @@ export function* settling(
         (0.4 + 0.6 * g.use) *
         exp(-max(0, g.off - least) / ((along ? 55 : 42) * (1 + came / 260)));
       if ((kind === 'rest' && beside('rest', 110)) || (kind === 'wagons' && beside('wagons', 60))) continue;
+      if (had.length && HOMELY[kind] && !beside('hut', 11)) continue;
       let v = 0.35 * flat + 0.5 * q(7);
       if (kind === 'rest') v += 1.2 * (1 - min(1, abs(g.off - bench - back) / 60)) - 2 * beside('rest', 130);
       else v += 2.4 * pull;

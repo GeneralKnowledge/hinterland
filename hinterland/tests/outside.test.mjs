@@ -9,8 +9,7 @@ const { settle, fromPlan, grown, DITCH, GOODS } = await import('hinterland/js/ou
 const { Mason } = await import('base/blocks.js');
 const { fringe } = await import('hinterland/js/fringe.js');
 const { shiresNear } = await import('weald/js/shire.js');
-const { waysNear, road } = await import('hinterland/js/outskirts.js');
-const { plots } = await import('base/homes.js');
+const { waysNear } = await import('hinterland/js/outskirts.js');
 const S = await import('base/shanty.js');
 
 const { hypot, cos, sin, abs } = Math,
@@ -115,34 +114,33 @@ test('no two huts are the same, and all of it can be drawn', () => {
   assert.ok(most < 9000, `${most} triangles in one of them`);
 });
 
-test('at the edge of a village only a few stop, clear of houses and roads, and where few live hardly anybody', () => {
-  const all = shiresNear(-1000, 4000, 3500)
-      .flatMap(o => o.places.filter(p => p.folk))
-      .map(h => ({ ...h, plots: plots(h, road, 10) })),
-    many = [];
-  for (const h of all) {
-    const { state, ...place } = fringe(h, h.plots.length, waysNear(h.x, h.z, 170)),
-      { things, ways } = settle(31, { ...place, ground: () => 0 }, state);
-    many.push(things.length);
-    assert.equal(wrong([things.map(what), ways.map(w => w.pts)]), null);
-    assert.ok(things.length < 14, `${h.name} ${things.length}`);
-    for (const o of things)
-      for (const [x, z] of corners(o)) {
-        assert.ok(
-          h.plots.every(p => hypot(p.x - x, p.z - z) > p.r),
-          `${h.name}: ${o.kind} in a yard`,
-        );
-        assert.ok(place.roads.every(r => hypot(r.x - x, r.z - z) > r.half));
-      }
-    // the same village with fewer people has fewer beside it
-    assert.ok(fringe(h, 3, waysNear(h.x, h.z, 170)).state.many <= state.many);
-  }
-  assert.ok(new Set(many).size > 3, many.join(' '));
-  const small = all.map(h => fringe(h, 4, waysNear(h.x, h.z, 170)).state.many),
-    sum = l => l.reduce((a, b) => a + b, 0);
-  console.log(small.join(' '));
-  assert.ok(sum(small) < sum(many) * 0.6, `${small} against ${many}`);
+test('at the edge of a village only a few stop, clear of houses and roads, and what goes with a hut stands by a hut', () => {
+  const all = shiresNear(-1000, 4000, 3500).flatMap(o => o.places.filter(p => p.folk)).map(h => ({ ...h, plots: h.homes })), // prettier-ignore
+    of = (h, huts) => {
+      const houses = h.plots.filter(p => !p.out).length,
+        { state, ...place } = fringe(h, { houses, huts }, waysNear(h.x, h.z, 170));
+      return { state, place, l: settle(31, { ...place, ground: () => 0 }, state) };
+    },
+    total = [0, 0];
+  for (const h of all)
+    for (const huts of [0, 2]) {
+      const { place, state, l } = of(h, huts);
+      total[huts / 2] += l.things.length;
+      assert.equal(wrong([l.things.map(what), l.ways.map(w => w.pts)]), null);
+      assert.ok(l.things.length < 14, `${h.name} ${l.things.length}`);
+      assert.ok(!l.things.some(o => o.kind === 'hut'), "the huts are the village's own");
+      if (!state.had.length) assert.ok(!l.things.some(o => ['pen', 'patch', 'line', 'fire'].includes(o.kind)), h.name); // prettier-ignore
+      for (const o of l.things)
+        if (['pen', 'patch', 'line', 'fire'].includes(o.kind)) assert.ok(state.had.some(q => hypot(q.x - o.x, q.z - o.z) < 11), `${h.name}: ${o.kind}`); // prettier-ignore
+      for (const o of l.things)
+        for (const [x, z] of corners(o)) {
+          assert.ok(h.plots.every(p => hypot(p.x - x, p.z - z) > hypot(p.w, p.d) / 2 - 0.8), `${h.name}: ${o.kind} in a house`); // prettier-ignore
+          assert.ok(place.roads.every(r => hypot(r.x - x, r.z - z) > r.half));
+        }
+    }
+  console.log(all.length, 'villages', total);
+  assert.ok(total[1] > total[0]);
   // where nobody comes by, nobody stops
-  const [h] = all;
-  assert.equal(settle(31, { ...fringe(h, 4, []), ground: () => 0 }, { many: 5 }).things.length, 0);
+  const { state, ...place } = fringe(all[0], { houses: 4 }, []);
+  assert.equal(settle(31, { ...place, ground: () => 0 }, { ...state, many: 5 }).things.length, 0);
 });

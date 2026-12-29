@@ -10,7 +10,7 @@ import { sites as ruins } from 'valley/js/land.js';
 import { glade } from 'weald/js/land.js';
 import { setting as vale, homes as villages } from 'valley/js/folk.js';
 import { sample, out, water, home } from './map.js';
-import { settle, sites } from './steading.js';
+import { settle, sites, dens } from './steading.js';
 import { loneNear } from './lone.js';
 import { lead } from './lead.js';
 import { settle as lodge } from './crossings.js';
@@ -44,7 +44,8 @@ const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
 const cap = s => s[0].toUpperCase() + s.slice(1);
 // The two places whose people live in lives/ (village.js), about as many as they are when it begins.
 const VILLAGE = { '-1,1:2': { own: true, folk: 35 }, '-1,1:3': { own: true, folk: 27 } };
-// The farms that are one landlord's; all others are families on ground of their own.
+// The farms that are one landlord's; all others are families on ground of their own. Where one of these has found no room, a landlord sits by
+// another town, the best there is.
 const ESTATES = [
   'wood:-1,1:2:farm0',
   'wood:-1,1:1:farm0',
@@ -87,7 +88,9 @@ function draw() {
         craft: land === 'sand' ? 'iron' : 'wood',
         r: 130,
         lone: R.set.places[p.id].room < 14, // two or three old ones who want nothing from anybody
-        plots: 9,
+        plots: p.plots, // as many houses as the place has a living for (base/worth.js)
+        out: Math.max(0, (p.homes?.length ?? 0) - p.plots), // and so many who find none can stay at its edge
+        folk: Math.round(4.2 * p.plots),
         ...VILLAGE[p.id],
       });
     for (const l of R.lines) lines.push({ way: l.way });
@@ -102,6 +105,9 @@ function draw() {
       x: h.x,
       z: h.z,
       craft: 'wood',
+      plots: h.homes.filter(q => !q.out).length,
+      out: h.homes.filter(q => q.out).length,
+      folk: Math.round(4.2 * h.homes.filter(q => !q.out).length),
       r: 110,
     });
   for (const r of vale.roads) lines.push({ way: r.way });
@@ -340,14 +346,18 @@ function draw() {
       }
       if (ok) glades.push([x, z]);
     }
+  dens.push(...lairs);
   // Every farm is a few homesteads, or one landlord's estate: at most one to a town, and not everywhere.
-  settle(
-    nodes.filter(n => n.kind === 'farm'),
-    kept,
-    { ground: sample, water, old, paths },
-    n => ESTATES.includes(n.id),
-    towns,
-  );
+  const farms = nodes.filter(n => n.kind === 'farm'),
+    estates = new Set(farms.filter(n => ESTATES.includes(n.id)).map(n => n.id)),
+    held = new Set(farms.filter(n => estates.has(n.id)).map(n => n.to)),
+    worth = n => nodes.find(q => q.id === n.to).plots ?? 9;
+  for (const n of farms.toReversed().sort((a, b) => worth(b) - worth(a)))
+    if (estates.size < ESTATES.length && !held.has(n.to)) {
+      estates.add(n.id);
+      held.add(n.to);
+    }
+  settle(farms, kept, { ground: sample, water, old, paths }, n => estates.has(n.id), towns);
   for (const o of sites) {
     const n = nodes.find(q => q.id === o.id);
     Object.assign(n, {

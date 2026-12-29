@@ -378,7 +378,7 @@ export class Loners {
         at = p && this.inside(e, i, day);
       return at ? [{ id: p.id, p, ...at }] : [];
     });
-    for (const { id, ...at } of this.home.update(now, dt, l)) add(this.world, l.find(o => o.id === id).p, { ...at, gear: GEAR.none, doing: 'home' }); // prettier-ignore
+    for (const { id, ...at } of this.home.update(now, dt, l)) add(this.world, l.find(o => o.id === id).p, { ...at, exact: true, gear: GEAR.none, doing: 'home' }); // prettier-ignore
   }
   // Where a list of places puts somebody at that time of day.
   #along(e, l, part) {

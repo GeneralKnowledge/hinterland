@@ -143,7 +143,7 @@ void main(){
   if(uSnow.w>0.){snow=snowOn(rel,y-n.z*30.,n.y);if(snow>0.){ // less of it on trodden ways, under trees, and on the crowns of a far forest than between them
     snow*=1.-.55*smoothstep(.09,.17,bare1)*(1.-smoothstep(.33,.45,bare1))*(.6+.8*n3.x);snow*=1.-.30*shadeW*(1.-crowns);snow*=1.-.55*crowns*smoothstep(.10,.42,wood);}}
   else snow=smoothstep(uTurf.y,uTurf.y+260.,y+(n1.x-.5)*160.)*smoothstep(.52,.74,n.y);
-  cover=max(cover,smoothstep(uTurf.y-260.,uTurf.y,y+(n0.x-.5)*240.));
+  cover=max(cover,smoothstep(uTurf.y-150.,uTurf.y+110.,y+(n0.x-.5)*420.+(n1.y-.5)*160.-max(n.y-.72,0.)*300.)); // stones win slowly, last where it is flat
   if(cover>.003){
     vec3 dx=dFdx(vP),dy=dFdy(vP),wp=vec3(w.x,y,w.y),bl=pow(abs(n),vec3(3.));bl/=bl.x+bl.y+bl.z;
     vec4 X=textureGrad(tM,vec3(wp.zy/14.,2.),dx.zy/14.,dy.zy/14.),Z=textureGrad(tM,vec3(wp.xy/14.,2.),dx.xy/14.,dy.xy/14.),Y=textureGrad(tM,vec3(wp.xz/8.,3.),dx.xz/8.,dy.xz/8.);
@@ -264,7 +264,7 @@ void main(){
 // A spray that has lost its leaves shows its bare twigs instead. Needles, palm fronds and ivy stay.
 const FALLEN = /* glsl */ `
 uniform vec4 uYear;
-float layerNow(vec4 leaf,float old,float own){return leaf.z<-.5||leaf.z>1.5&&leaf.z<4.5||leaf.z>6.5||fract(old*7.31+own*3.7)>=uYear.y?leaf.z:6.;}`;
+float layerNow(vec4 leaf,float old,float own){return leaf.z<-.5||leaf.z>1.5&&leaf.z<4.5||leaf.z>6.5&&leaf.z<7.5||fract(old*7.31+own*3.7)>=uYear.y?leaf.z:6.;}`;
 // Trees, bushes and climbers: bark and leaves in one mesh. aLeaf: picture x, y, which picture (below 0: bark), how much it sways.
 const TREEHEAD = /* glsl */ `
 ${COMMON}
@@ -327,7 +327,7 @@ void main(){
   n=normalize(n+vec3(t.g-.5,t.r-.5,.5-t.g)*.7);
   s=softSand(vP.xz,y);if(s>0.)s*=builtShadow(vP+uLight*.35,n);
   vec3 alb=mix(uTintA,uTintB,sat(t.r*1.15-.18+.2*t.g*vT.z))*(.66+.62*vT.z);alb=mix(alb,alb*vec3(1.55,1.10,.55),smoothstep(.60,1.,t.g*.5+vT.y*.6)*.55);
-  if(vL.z==6.)alb=mix(vec3(.050,.040,.032),vec3(.125,.105,.085),t.r);else if(vL.z<2.||vL.z==5.){if(shed(vL.xy,vT.y,vT.z))discard;alb=turned(alb,vT.z,vT.y*.6+t.g*.4,uTintB.g);}
+  if(vL.z==6.)alb=mix(vec3(.050,.040,.032),vec3(.125,.105,.085),t.r);else if(vL.z<2.||vL.z==5.||vL.z==8.){if(shed(vL.xy,vT.y,vT.z))discard;alb=turned(alb,vT.z,vT.y*.6+t.g*.4,uTintB.g);}
   float sn=vSn*smoothstep(.05,.6,n.y+(t.r-.5)*.5)*.88;alb=mix(alb,vec3(.54,.58,.65),sn);
   gl_FragColor=vec4(film(air(leafLight(alb,n,V,s*(.35+.65*vT.x),.22+.78*vT.x*vT.x,.85*(1.-sn)),vP)),1.);
 }`;
@@ -350,7 +350,7 @@ void main(){
   vec3 alb;float ao=vT.x;vec3 n=normalize(vN);
   if(vL.z<0.){vec4 k=texture(tM,vec3(vL.x*4.+.05*sin(vL.y*1.3),vL.y/11.,2.));alb=mix(vec3(.052,.038,.026),vec3(.165,.128,.092),k.y)*uBark;}
   else{vec4 t=texture(tL,vL.xyz);if(t.a<.42)discard;alb=mix(uTintA,uTintB,sat1(max(0.,t.r*1.15-.10)));alb=mix(alb,alb*vec3(1.55,1.10,.55),smoothstep(.60,1.,t.g*.5+vT.y*.6)*.55);
-    if(vL.z==6.)alb=mix(vec3(.050,.040,.032),vec3(.125,.105,.085),t.r);else if(vL.z<2.||vL.z==5.){if(shed(vL.xy,vT.y,.5))discard;alb=turned(alb,.5,vT.y*.6+t.g*.4,uTintB.g);}n=normalize(n+vec3(t.g-.5,t.r-.5,0.)*.6);}
+    if(vL.z==6.)alb=mix(vec3(.050,.040,.032),vec3(.125,.105,.085),t.r);else if(vL.z<2.||vL.z==5.||vL.z==8.){if(shed(vL.xy,vT.y,.5))discard;alb=turned(alb,.5,vT.y*.6+t.g*.4,uTintB.g);}n=normalize(n+vec3(t.g-.5,t.r-.5,0.)*.6);}
   gl_FragColor=uWhat==0?vec4(sqrt(alb*2.),1.):vec4(n*.5+.5,ao*.9+.1);
 }`.replace('sat1(', 'min(1.,');
 export const farTreeV = /* glsl */ `

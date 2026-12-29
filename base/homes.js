@@ -121,12 +121,21 @@ export function plots(h, road, most = 10) {
   }
   return l;
 }
+// How many of its house spots have a house on them now, never less than one. After those that are meant for houses come the outer ones, where somebody who has
+// none may put up a hut (trade.js says how many).
+export const standing = h => Math.max(1, Math.min(h.plots.length, h.world?.s.places[h.id]?.houses ?? 99));
+export const isHut = (h, i, q) => {
+  const first = h.plots.filter(p => !p.out).length + (q.more ?? 0);
+  return i >= first && i < first + (q.huts ?? 0);
+};
+// What such a family builds: small, low and crooked, of whatever was to be had.
+export const hut = p => ({ ...p, w: 3 + 0.9 * p.seed, d: 2.6 + 0.5 * p.seed, h: 1.5 + 0.2 * p.seed });
 // How far from the fire the wall of a place runs, towards a. It goes from stake to stake, straight, round what there is to keep: the outermost
 // houses, the store, the well, the graves. Where nothing stands it cuts across, so it has corners where houses have corners, and is never a circle.
 export function wallOf(h) {
   const H = (i, k) => hash(Math.round(h.x) + i * 5, Math.round(h.z) - i * 3, k),
     all = [
-      ...h.plots.map(p => ({ x: p.x, z: p.z, r: p.r + 2.5 })),
+      ...h.plots.slice(0, Math.max(standing(h), h.plots.filter(p => !p.out).length)).map(p => ({ x: p.x, z: p.z, r: p.r + 2.5 })), // prettier-ignore
       ...[h.store, h.pile, h.well, h.graves].filter(Boolean).map(p => ({ x: p.x, z: p.z, r: 5.5 })),
       { x: 0, z: 0, r: 11 },
     ].flatMap((p, i) => {
@@ -168,8 +177,9 @@ export function wallOf(h) {
   };
 }
 // Everything a place needs room for, once: h has { id, x, z, y, side, fields }. road(x, z): how far the nearest road is.
-export function layOut(h, road, most) {
-  h.plots = plots(h, road, most);
+// homes: the house spots, where the place has a plan (township.js); without one they are found here, `most` of them.
+export function layOut(h, road, most, homes) {
+  h.plots = homes ? homes.map(p => ({ ...p })) : plots(h, road, most);
   h.yaw = 0;
   const turned = 6.283 * hash(Math.round(h.x), Math.round(h.z), 821);
   const free = (r0, r, k) => {
@@ -695,6 +705,7 @@ export class Homes {
             : [
                 q.houses,
                 q.burnt,
+                q.huts,
                 q.wall,
                 Math.min(26, q.graves),
                 Math.min(6, Math.round(world.days(h.id) / 14)) * n,
@@ -744,6 +755,7 @@ export class Homes {
     h.plots.forEach((p, i) => {
       if (i < q.houses)
         house(b, p, { gone, dye: on ? colours(world, on).dye : null, ...(i ? {} : { means: 0.8 }) });
+      else if (isHut(h, i, q)) house(b, hut(p), { gone, means: 0, years: 0.6 });
       else if (i < q.houses + q.burnt) house(b, p, { burnt: true });
     });
     for (let i = 0; i < 9; i++) {

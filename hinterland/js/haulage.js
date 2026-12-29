@@ -92,6 +92,17 @@ export class Haulage {
     }
     return l;
   }
+  // What people walk round: donkeys and their carts.
+  get about() {
+    return [...this.#with].flatMap(([id, b]) =>
+      b.near
+        ? [
+            { id: `haul ${id}`, x: b.x, z: b.z, r: 0.6 },
+            ...(b.cart ? [{ id: `load ${id}`, x: b.cart.x, z: b.cart.z, r: 0.8 }] : []),
+          ]
+        : [],
+    );
+  }
   has(id) {
     return this.#with.has(id);
   }

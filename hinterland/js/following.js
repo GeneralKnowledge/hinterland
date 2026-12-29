@@ -19,7 +19,7 @@ export class Following {
   }
   show(add) {
     const { world } = this.g.village;
-    if (world) for (const o of this.at.values()) add(world, o.p, { x: o.x, z: o.z, yaw: o.yaw, doing: 'following' }); // prettier-ignore
+    if (world) for (const o of this.at.values()) add(world, o.p, { x: o.x, z: o.z, yaw: o.yaw, exact: true, doing: 'following' }); // prettier-ignore
   }
   update(dt) {
     const { village, st, woods } = this.g,

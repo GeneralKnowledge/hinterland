@@ -105,6 +105,20 @@ export function told(e, name, when) {
       return up(`${e.name} of ${name(e.by)} would not take the road any more.`);
     case 'left empty':
       return up(`the last people left ${name(e.to)}.`);
+    case 'hut built':
+      return up(`a family with no house put up a hut at the edge of ${name(e.to)}.`);
+    case 'grew':
+      return up(
+        `the first of the huts at the edge of ${name(e.to)} became a house, and nobody says any more that it is outside.`,
+      );
+    case 'gathered outside':
+      return up(`${e.n} people who have no place in ${name(e.to)} live in huts before its gates.`);
+    case 'torn down':
+      return up(
+        `${e.name} had the huts before the gates of ${name(e.to)} torn down, and ${e.n} people had to go.`,
+      );
+    case 'joined the city':
+      return up(`${e.name} let ${e.n} of the people before the gates of ${name(e.to)} count as its own.`);
     case 'house built':
       return up(`a house went up in ${name(e.to)}.`);
     case 'settled':

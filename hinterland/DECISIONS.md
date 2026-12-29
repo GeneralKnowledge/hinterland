@@ -145,6 +145,17 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   crowns at peace, do not raid each other. A banner on the pole shows whose it is; the one at the great house is still that of the people themselves.
 - **Lamath is no trade town any more**: two or three old ones who want nothing from anybody were counted as fifty people making iron.
 - **All villages were one layout**, because it was drawn from the length of their id. `plots()` in `base/homes.js` now lets each grow from where it lies.
+- **Villages stood on the flattest spots**, whatever was there. Now the ways across a land come first, and people stay where it is good to: where ways meet, by a brook or a lake
+  with fish, where a well needn't be dug deep, on level ground (`settle()` in `base/worth.js`, the same for forest and desert). How many houses a place has follows from the
+  same reasons, from three to thirteen. Marshes are looked for afterwards and keep away. In the valley only the old bridge and the ford were there first; its five villages
+  look for their spots along the banks and take their names from what those are like (`valley/js/settling.js`).
+- **A village had its own way of placing houses** (`plots()`), beside the one the cities grow by. Forest and desert villages are now laid out by `base/townplan.js` too, joined to
+  the land and the roads by `base/township.js`; the clearing in the forest and the trodden ground follow what stands there. `plots()` is left for the old machines' places in the desert, until they do the same.
+- **Who found no roof simply vanished from a town.** Now they put up a hut at its edge, on one of the outer spots of its plan; a hut that has stood long enough in a place that can
+  feed it becomes a house, so a town can outgrow what it was planned for. Whoever leaves a place goes to the next that has bread, or before the gates of its city. How many live there
+  is in the city's book (`outside()` in `base/trade.js`), and whoever rules lets them be, takes them in or has the huts torn down, by what they are like and how things stand.
+- **The old prototypes are no longer checked** (Reuben, 29 December 2026: "completely silly"). `base/tools/check.mjs` plays Hinterland. They stay as they are; nothing is kept for them.
+- **Farmhands bound sheaves in one field that had been cut in another**, and a farm could have a field 250 m away by its lanes. Both are gone.
 
 ## Next
 

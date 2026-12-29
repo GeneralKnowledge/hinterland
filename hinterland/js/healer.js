@@ -1,6 +1,7 @@
 // The healer in the wood near Birchholt, as far as one can see and visit them. Who it is, what they have on the shelf, whom they treat and what is
 // thought of them is lives/healer.js; here is where the hut's flowers and mushrooms grow, what the day looks like, and what the traveller can do:
 // pick, bring, be patched up, and carry a medicine to somebody. loners.js gives them a body, outskirts.js builds the hut (base/cabins.js, healer).
+import { standing } from 'base/homes.js';
 import { GEAR } from 'base/crowd.js';
 import { Mason } from 'base/blocks.js';
 import { flowers, mushrooms } from 'base/cabins.js';
@@ -83,7 +84,7 @@ export class Healing {
   // In front of the door of a house in Birchholt, or null while nobody is near enough for it to stand there.
   #door(house, side) {
     const h = this.g.woods.villages.find(v => v.id === TOWN),
-      m = h?.plots[house % Math.max(1, h.plots.length)];
+      m = h?.plots[house % standing(h)];
     if (!m) return null;
     const b = m.d / 2 + 1.5,
       c = 0.7 * side;

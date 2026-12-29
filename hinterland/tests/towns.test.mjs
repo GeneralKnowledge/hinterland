@@ -60,7 +60,8 @@ test('what happens in the streets is known on the roads, and the other way round
   same(o, 'after a theft');
   for (const p of o.world.at(id).slice(0, 3)) o.world.strike(p, 5);
   o.world.advance(FROM + 1);
-  assert.ok(o.N(id).folk <= was - 3 && o.N(id).folk > was - 5, 'three were killed');
+  const came = o.world.at(id).length - (Math.round(was) - 3); // somebody may have moved in on the same day
+  assert.ok(came >= -1 && came < 4 && Math.abs(o.N(id).folk - was + 3 - came) < 1, 'three were killed');
   o.N(id).houses -= 2;
   o.N(id).burnt += 2;
   o.N(id).folk -= 9;
@@ -105,4 +106,33 @@ test('a band whose last member fell in one fight does not go into the next', () 
       w.advance(d);
     }
   }
+});
+test('whoever finds no house stays at the edge, and in years that edge becomes part of the place, or is torn down', () => {
+  const seen = {},
+    set = net(),
+    towns = set.nodes.filter(n => n.kind === 'town' && !n.lone),
+    cities = set.nodes.filter(n => n.kind === 'city');
+  for (const seed of [2, 6]) {
+    const ledger = new Ledger(),
+      note = ledger.note.bind(ledger),
+      t = new Trade(set, ledger, seed, null, FROM - 60);
+    ledger.note = (kind, ...a) => ((seen[kind] = (seen[kind] ?? 0) + 1), note(kind, ...a));
+    for (let d = FROM - 50; d < FROM + 5 * YEAR; d += 10) {
+      t.advance(d);
+      for (const n of towns) {
+        const N = t.s.nodes[n.id];
+        assert.ok(
+          N.huts >= 0 && N.more + N.huts <= n.out,
+          `${n.id}: ${N.huts} huts and ${N.more} of ${n.out} spots built`,
+        );
+        assert.ok(N.houses + N.burnt <= n.plots + N.more, `${n.id}: more houses than spots`);
+      }
+      for (const n of cities) {
+        const o = t.outside(n.id);
+        assert.ok(o.folk >= 0 && o.huts >= 0 && o.folk < 3000);
+      }
+    }
+  }
+  for (const k of ['hut built', 'grew', 'gathered outside', 'torn down', 'joined the city'])
+    assert.ok(seen[k], k);
 });

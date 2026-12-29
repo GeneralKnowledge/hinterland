@@ -85,7 +85,7 @@ export function utter(sound, { kind = 'speaks', own = 0.5, she = false, near = 1
   far.type = 'lowpass';
   far.frequency.value = 1100 + 6500 * min(1, near * 1.6); // the air takes the high part of it first
   if (side.pan) side.pan.value = pan;
-  out.gain.value = near * (kind === 'speaks' ? 0.3 + 0.25 * strong : kind === 'wails' ? 0.2 : 0.17);
+  out.gain.value = near * (kind === 'speaks' ? 0.6 + 0.5 * strong : kind === 'wails' ? 0.32 : 0.55);
   shake.frequency.value = 5.2 + own;
   much.gain.value = 0;
   shake.connect(much).connect(throat.detune);

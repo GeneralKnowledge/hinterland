@@ -3,7 +3,7 @@
 //   const weave = new Weave({ shut })             shut(x, z, y): a wall is there
 //   weave.begin(now)
 //   weave.put(id, x, z, { r, going, of, heavy, minds, y })   everybody and everything near. going: may be moved, r: half as wide as they are,
-//                                                 of: whose company they are in, heavy: a cart, minds: false for whoever is too far off to matter
+//                                                 of: whose company they are in, firm: who steps aside for hardly anybody, as a guard does, heavy: a cart, minds: false for whoever is too far off to matter
 //   weave.step() -> then weave.of(id) -> [x, z, turn]   for each that is going
 //
 // Two who will meet push each other aside the harder the sooner that is: not how near they are counts, but how long it is until they touch. That is
@@ -48,7 +48,12 @@ export class Weave {
     this.grid.clear();
     if (this.who.size > 900) for (const [k, o] of this.who) if (now - o.now > 2) this.who.delete(k);
   }
-  put(id, x, z, { r = 0.27, going = false, of = null, heavy = false, minds = true, y = 0 } = {}) {
+  put(
+    id,
+    x,
+    z,
+    { r = 0.27, going = false, of = null, heavy = false, minds = true, firm = false, y = 0 } = {},
+  ) {
     let o = this.who.get(id);
     const dt = o ? this.now - o.now : 0;
     if (!o || dt < 0 || dt > 0.6 || hypot(x - o.x, z - o.z) > 0.6 + 8 * dt)
@@ -76,7 +81,7 @@ export class Weave {
       o.vx += ((x - o.x) / dt - o.vx) * k;
       o.vz += ((z - o.z) / dt - o.vz) * k;
     }
-    Object.assign(o, { x, z, y, now: this.now, r, going, of, heavy, minds });
+    Object.assign(o, { x, z, y, now: this.now, r, going, of, heavy, minds, firm });
     this.all.push(o);
     // where they are drawn is what the others see
     const i = floor((x + o.ox) / CELL) * 100003 + floor((z + o.oz) / CELL),
@@ -104,12 +109,14 @@ export class Weave {
     let ax = 0,
       az = 0;
     for (const [d, q] of this.#near(o, x, z)) {
+      // most give a guard more room than anybody else, and give it sooner; one in thirty does not see why
+      const wary = q.firm && !o.firm && o.tag % 30 ? 1 : 0;
       let dx = q.x + q.ox - x,
         dz = q.z + q.oz - z;
-      const r = o.r + q.r,
+      const r = o.r + q.r + 0.4 * wary,
         wx = o.vx + o.ux - q.vx - q.ux,
         wz = o.vz + o.uz - q.vz - q.uz,
-        mine = q.going && !q.heavy && hypot(q.vx, q.vz) > 0.25 ? 1 : 1.5; // whoever stands there, or cannot turn, leaves it all to them
+        mine = (q.going && !q.heavy && hypot(q.vx, q.vz) > 0.25 ? 1 : 1.5) + 0.7 * wary; // whoever stands there, or cannot turn, leaves it all to them
       if (d < r + 0.12) {
         // too near already
         const k = (min(9, 26 * (r + 0.12 - d)) * mine) / (d || 1);
@@ -168,7 +175,7 @@ export class Weave {
       }
       let ax = o.fx,
         az = o.fz;
-      const k = o.heavy ? 0.45 : 1;
+      const k = o.heavy ? 0.45 : o.firm ? 0.25 : 1;
       // nobody walks along a ruler: what draws them back is not the line, but a place that strays from side to side of it
       o.amp += ((v > 0.35 ? (o.heavy ? 0.4 : 1) : 0) - o.amp) * min(1, dt * 1.2);
       const by = o.amp > 0.01 ? (o.amp * drift(o.tag, o.x, o.z)) / (v || 1) : 0;

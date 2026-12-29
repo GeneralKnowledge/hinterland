@@ -176,7 +176,7 @@ export class Keeping {
   }
   // The donkeys before the carts on the roads, and those that traders and couriers lead: anybody may add to `teams`, functions that give
   // [{ id, x, y, z, yaw, gear: 'collar', 'pack' or null, rest: true while it stands and eats }], where they are at this moment.
-  teams = [];
+  teams = [() => (this.g.arena?.on && this.g.arena.throng?.troops?.horses) || []];
   #team() {
     const { g } = this,
       l = this.teams.flatMap(f => f());

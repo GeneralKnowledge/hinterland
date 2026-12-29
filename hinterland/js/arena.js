@@ -9,7 +9,7 @@ import { Battlefield } from 'base/battlefield.js';
 import { TOUCH } from 'base/stage.js';
 import { Part } from './part.js';
 import { START } from './visit.js';
-import { Throngs, MANY } from './throngs.js';
+import { Throngs, ALL } from './throngs.js';
 
 const TAG = 931,
   FAR = 75, // whoever walks further off has had enough
@@ -84,10 +84,21 @@ export const BOUTS = {
   },
   // no fight at all: how a crowd goes through itself (throngs.js)
   street: { name: 'Watch a packed street', street: true, watch: true, sizes: [0, 0] },
+  // a column of soldiers through that same street, and what people make of it
+  march: { name: 'Watch a triumph', street: true, troops: 'triumph', watch: true, sizes: [0, 0] },
+  force: {
+    name: 'Watch soldiers put a street in its place',
+    street: true,
+    troops: 'force',
+    watch: true,
+    sizes: [0, 0],
+  },
+  raid: { name: 'Watch soldiers search a street', street: true, troops: 'raid', watch: true, sizes: [0, 0] },
 };
 export class Arena extends Part {
   constructor(g, homes, day) {
     super();
+    this.homes = homes;
     this.g = g;
     this.name = 'arena';
     this.stage = g.stage.part();
@@ -136,14 +147,17 @@ export class Arena extends Part {
       },
       // comes a moment after they went down, and by then they may have left, or begun another bout
       out: () => this.on && this.g.st.out && this.#over('red', true),
-      talk: () => null,
+      talk: o => o.says ?? (o.party ? 'Not now.' : null),
     };
     this.people = new People(
       this.stage,
       homes,
       { up: (x, z) => this.throng?.city.up(x, z) ?? this.stage.clip.h(x, z), clear: () => true },
-      { day, max: Math.max(160, MANY) },
+      { day, max: Math.max(160, ALL) },
     );
+    g.shut = (x, z) => !!this.on && !!this.throng?.raided?.shut(x, z);
+    g.marches.push(() => (this.on && this.throng?.marches()) || []);
+    this.people.trodden = o => this.throng?.dies(o.id);
     this.people.more = add => {
       if (this.throng) return this.throng.show(add, this.world);
       if (this.field) return this.field.show(add);
@@ -204,12 +218,19 @@ export class Arena extends Part {
     if (BOUTS[kind].street) {
       this.#clears();
       const city = g.cities[0];
-      this.throng = new Throngs(city);
+      this.throng = new Throngs(city, {
+        troops: BOUTS[kind].troops,
+        things: g.walls,
+        inWall: (x, y, z) => g.stage.inWall(x, y, z),
+        stage: this.stage,
+        homes: this.homes,
+      });
+      s.people = this.throng.folk();
       const { stand } = this.throng;
       this.at = [stand.x, stand.z];
       g.visit(stand);
       while (!city.built) city.tend(0, true);
-      s.people = this.throng.folk();
+      this.throng.settle();
       return;
     }
     this.#clears();
@@ -301,6 +322,7 @@ export class Arena extends Part {
   #clears() {
     this.field?.stop();
     if (this.throng) this.at = null; // the fights want open ground
+    this.throng?.gives();
     this.battle = this.field = this.throng = null;
   }
   // Two sides who mean it. Everybody is somebody new each time.
@@ -406,7 +428,7 @@ export class Arena extends Part {
       this.stage.show(false);
       return;
     }
-    if (this.throng) this.throng.t += dt;
+    if (this.throng) this.throng.update(dt);
     else if (this.field) {
       this.field.update(dt);
       if (this.battle.after > 90) this.#begin();

@@ -95,6 +95,7 @@ export class Sands extends Part {
       history: HISTORY,
       keep: 5,
       saved: 2,
+      always: ['0,1'], // the towns on the roads: living.js
       ledger: () => g.ledger,
       name: 'a',
       book: id => g.roads?.trade?.book('sand:' + id),
@@ -175,6 +176,7 @@ export class Sands extends Part {
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: WIND[0], y: WIND[1] });
   }
   advance() {
+    this.g.living.advance(this.g.date());
     this.realms.advance();
   }
   save() {
@@ -287,17 +289,24 @@ export class Valley extends Part {
   get ready() {
     return this.world.s.hour >= Math.floor(this.g.date() * 24);
   }
-  tend(dt, all) {
-    const day = this.g.date(),
-      { world } = this;
-    world.toward = [this.g.st.x, this.g.st.z];
-    world.advance(all || this.ready ? day : Math.min(day, world.s.hour / 24 + 4));
-    if (!this.ready) return;
+  // The years behind them; from then on it goes by the clock (living.js). True when they have caught up.
+  lives(ms = Infinity) {
+    const { world, g } = this,
+      end = performance.now() + ms;
+    while (!this.ready) {
+      world.advance(Math.min(g.date(), world.s.hour / 24 + 4));
+      if (performance.now() > end) break;
+    }
+    if (!this.ready) return false;
     // The books of its villages are the ones the roads keep too (base/trade.js).
-    const { trade } = this.g.roads ?? {};
+    const { trade } = g.roads ?? {};
     for (const h of villages)
       if (!world.books[h.id] && trade?.book('vale:' + h.id))
         world.share(h.id, () => trade.book('vale:' + h.id));
+    return true;
+  }
+  tend(dt, all) {
+    if (!this.lives(all ? undefined : 0)) return;
     if ((this.looking -= dt) <= 0 || all) {
       this.looking = 1;
       if (this.homes.ground() && all !== 'soft') this.g.redraw(villages, all);
@@ -372,7 +381,7 @@ export class Valley extends Part {
     return l;
   }
   advance() {
-    this.world.advance(this.g.date());
+    this.g.living.advance(this.g.date());
   }
   save() {
     return this.world?.save();
@@ -517,6 +526,7 @@ export class Forest extends Part {
       history: HISTORY,
       keep: 5,
       saved: 2,
+      always: ['-1,1'], // the towns on the roads: living.js
       ledger: () => g.ledger,
       name: 'w',
       book: id => g.roads?.trade?.book('wood:' + id),
@@ -691,6 +701,7 @@ export class Forest extends Part {
     return this.brooks.spots(this.g.st.x, this.g.st.z);
   }
   advance() {
+    this.g.living.advance(this.g.date());
     this.realms.advance();
   }
   save() {

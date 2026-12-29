@@ -1,0 +1,45 @@
+// Everything that lives in Hinterland, on one clock (base/clock.js): whoever is on the roads or in a town, the peoples of the valley, the two squares of desert and
+// forest that have towns on the roads, the two villages whose people are somebody, the farms, and in both cities the houses and the street. They go by g.date(), and it
+// makes no difference where the traveller is. The rest of the forest and the desert has no part in any of it, and goes on when somebody comes there (base/realms.js).
+//   g.living.advance(day)   whoever wants to know how things stand calls this first, or roads.advance(), which is the same
+import { Clock } from 'base/clock.js';
+import { shire } from 'weald/js/shire.js';
+import { realm } from 'ashlar/js/realm.js';
+
+const at = f => key => f(...key.split(',').map(Number));
+export function living(g) {
+  const { vale, sands, woods, cities, roads, farms } = g,
+    town = c => ({
+      name: c.name,
+      ready: () => !c.street || !!c.street.street && !c.street.before(),
+      tend: ms => c.lives(ms),
+      hour: () => c.street?.goes(),
+      day: d => c.quarter.goes(d),
+    });
+  return new Clock(
+    [
+      { name: 'roads', hour: d => roads.trade.advance(d) },
+      {
+        name: 'valley',
+        ready: () => vale.ready,
+        tend: ms => vale.lives(ms),
+        hour: d => vale.world.advance(d),
+      },
+      ...[[sands, realm], [woods, shire]].map(([land, of]) => ({
+        name: land.name,
+        ready: () => land.realms.settle(at(of), 0),
+        tend: ms => land.realms.settle(at(of), ms),
+        hour: d => land.realms.hour(d),
+      })), // prettier-ignore
+      {
+        name: 'villages',
+        ready: () => woods.village.ready,
+        tend: ms => woods.village.lives(ms),
+        day: () => woods.village.lives(),
+      },
+      { name: 'farms', day: d => farms.goes(d) },
+      ...cities.map(town),
+      { name: 'wounds', hour: d => g.surgeons.goes(d) },
+    ],
+  );
+}

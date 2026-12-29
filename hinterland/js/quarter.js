@@ -159,6 +159,18 @@ export class Quarter {
     }
     return l;
   }
+  // The past, a little at a time. True when it is there.
+  grows() {
+    if (!this.start) return false;
+    if (!this.grown) (this.growing ??= this.#grow()).next();
+    return this.grown;
+  }
+  // A day has gone by, whether anybody is near or not (living.js).
+  goes(day) {
+    const f = this.fabric;
+    if (f && floor(day) > (f.s.day ?? -1e9)) f.advance(day, this.owner);
+    this.shows();
+  }
   get grown() {
     return !!this.fabric;
   }
@@ -169,8 +181,7 @@ export class Quarter {
   tend() {
     if (!this.start) return false;
     if (!this.grown) {
-      this.growing ??= this.#grow();
-      this.growing.next();
+      this.grows();
       return true;
     }
     if (this.drawing) {
@@ -379,13 +390,12 @@ export class Quarter {
   around(x, z, r) {
     return (this.grid.get(floor(x / C) * 4096 + floor(z / C)) ?? []).filter(t => hypot(t.d.x - x, t.d.z - z) < r + t.R); // prettier-ignore
   }
-  // The days go by. Nothing changes before the eyes of whoever stands beside it: it waits until they have gone a little way off.
-  update(day, st) {
+  // What has been built or has fallen since. Nothing changes before the eyes of whoever stands beside it: it waits until they have gone a little way off.
+  shows() {
     const f = this.fabric,
-      { at: CITY } = this.city;
-    if (!f) return;
-    if (floor(day) > (f.s.day ?? -1e9)) f.advance(day, this.owner);
-    if (!f.changed.size) return;
+      { at: CITY } = this.city,
+      { st } = this.city.g;
+    if (!f?.changed.size) return;
     const l = f.s.houses.filter(h => f.changed.has(h.id)),
       // one that is gone is only to be found in what was known before
       was = [...f.changed].map(i => this.records.get(i)).filter(Boolean);

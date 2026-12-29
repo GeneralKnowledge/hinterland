@@ -67,7 +67,7 @@ function world(seed) {
         },
       ],
     };
-  g.village = new Village(g, { live: new Map() });
+  g.village = new Village(g, { world: () => null });
   trade.advance(START);
   life.begin(seed, START);
   residents(g, trade);

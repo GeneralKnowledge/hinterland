@@ -176,7 +176,9 @@ export class Wayfarers extends Part {
   save() {
     return this.trade && structuredClone(this.trade.save());
   }
+  // Everybody goes on until now, not only those on the road (living.js).
   advance() {
+    this.g.living.advance(this.g.date());
     this.trade.advance(this.g.date());
   }
   clear() {
@@ -653,7 +655,7 @@ export class Wayfarers extends Part {
     this.works.update(dt);
     this.watching = this.g.lift() < 400;
     trade.you = { x: st.x, z: st.z, armed: st.sword > 0 };
-    trade.advance(day, 160);
+    if (this.g.living.day > day - 1 / 24) trade.advance(day, 160); // what is left of the hour
     for (const f of trade.s.fights) {
       if (!trade.near(f.x, f.z)) continue;
       f.next = (f.next ?? 1.2) - dt;

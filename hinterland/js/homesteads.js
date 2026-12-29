@@ -141,8 +141,13 @@ export class Homesteads extends Part {
   save() {
     return this.life.s;
   }
+  // A day has gone by, whether anybody is near or not (living.js).
+  goes(day) {
+    this.life.advance(day);
+    this.turned = true;
+  }
   advance() {
-    this.life.advance(this.g.date());
+    this.g.living.advance(this.g.date());
     this.days.clear();
     this.#ground();
   }
@@ -345,8 +350,8 @@ export class Homesteads extends Part {
   }
   update(dt, { day, playing }) {
     const { life, crops, eye } = this;
-    if (Math.floor(day) !== life.s.day) {
-      life.advance(day);
+    if (this.turned) {
+      this.turned = false;
       this.#ground();
       const { trade } = this.roads;
       this.sky.rain = trade.s.sky < 0.6 ? 0.4 : 1;

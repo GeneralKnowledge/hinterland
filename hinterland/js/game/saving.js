@@ -82,6 +82,7 @@ export function saving(g) {
     hush();
     g.fallen.load(l.fallen);
     g.clearing.load(l.stains);
+    g.living.begin(g.date());
   }
   function afresh(seed, valley) {
     begin(st, { seed, era: START });

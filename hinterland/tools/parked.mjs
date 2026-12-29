@@ -1,0 +1,92 @@
+// Is it the same world wherever the traveller stands? Puts somebody who does nothing in one place for some days, and then the same world again with them in another, with
+// other luck. Whatever is saved about people, houses, stores and news has to be the same to the last coin. (Fights the traveller stands beside are decided by the
+// bodies one sees, on purpose; here nobody is let near one.)
+//   node hinterland/tools/parked.mjs [days=5]
+import { serve, browser } from '../../base/tools/browser.mjs';
+import path from 'node:path';
+const days = +(process.argv[2] ?? 5),
+  PLACES = ['nowhere', 'meridian', 'hartholm', 'birchholt', 'desert', 'valley'],
+  s = await serve(path.resolve(import.meta.dirname, '../..')),
+  b = await browser();
+async function lives(where, n) {
+  const p = await (await b.newContext({ viewport: { width: 320, height: 200 } })).newPage();
+  p.on('pageerror', e => console.error(where, e.stack));
+  await p.addInitScript(n => {
+    window.BASE_TEST = true;
+    window.BASE_DETAIL = 64;
+    for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) WebGL2RenderingContext.prototype[k] = () => {}; // nobody looks
+    let q = 4711;
+    Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647;
+    window.luck = () => (q = 1000 + n);
+  }, n);
+  await p.goto(s.url + 'hinterland/index.html', { timeout: 240000 });
+  await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 240000 });
+  console.error(where, 'opened');
+  const out = await p.evaluate(
+    async ([where, days]) => {
+      document.getElementById('title').hidden = true;
+      const g = window.game,
+        { st } = g,
+        [M, H] = g.cities,
+        T = g.roads.trade,
+        by = f => T.set.nodes.find(f),
+        near = (n, d = 60) => ({ x: n.x + d, z: n.z + d });
+      g.shell.play();
+      T.near = () => false;
+      const spot = {
+        nowhere: () => ({ x: st.x, z: st.z }),
+        meridian: () => ({ x: M.at.x, z: M.at.z }),
+        hartholm: () => ({ x: H.at.x, z: H.at.z }),
+        birchholt: () => near(by(n => n.id === 'wood:-1,1:2')),
+        valley: () => near(by(n => n.id.startsWith('vale:'))),
+        desert: () => near(T.set.nodes.filter(n => n.kind === 'town').sort((a, b) => Math.hypot(b.x - M.at.x, b.z - M.at.z) - Math.hypot(a.x - M.at.x, a.z - M.at.z))[0], 300),
+      }[where](); // prettier-ignore
+      g.living.settle();
+      window.luck();
+      g.visit({ ...spot, yaw: 0, pitch: 0 }, { unseen: true });
+      let ms = 0,
+        most = 0;
+      for (let i = 0; i < days * 24; i++) {
+        st.T += 1 / 24;
+        st.hp = 1;
+        for (const q of g.folk()) q.tend(1, false);
+        const t = performance.now();
+        g.living.advance(g.date());
+        const d = performance.now() - t;
+        ms += d;
+        most = Math.max(most, d);
+        if (i % 24 === 0) await new Promise(r => setTimeout(r));
+      }
+      return { ms: ms / days, most, all: JSON.parse(JSON.stringify({ book: g.ledger.s, ...g.worlds() })) };
+    },
+    [where, days],
+  );
+  console.error(where, 'done');
+  await p.context().close();
+  return out;
+}
+const got = {};
+for (let i = 0; i < PLACES.length; i += 3)
+  await Promise.all(PLACES.slice(i, i + 3).map(async (w, k) => (got[w] = await lives(w, 77 * (i + k)))));
+await b.close();
+s.close();
+// where two of them part, with the paths that differ
+const MINE = /^(paths|fallen|stains)$/; // what feet and hands have done to the ground
+function parts(a, b, at = [], out = []) {
+  if (Object.is(a, b)) return out;
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (at.length || !MINE.test(k)) parts(a[k], b[k], [...at, k], out);
+  } else out.push([at, a, b]);
+  return out;
+}
+let bad = 0;
+for (const w of PLACES) {
+  const l = w === PLACES[0] ? [] : parts(got[PLACES[0]].all, got[w].all),
+    by = {};
+  for (const [at, a, b] of l) (by[at.slice(0, 3).join('.')] ??= []).push(`${at.slice(3).join('.')}: ${JSON.stringify(a)?.slice(0, 50)} / ${JSON.stringify(b)?.slice(0, 50)}`);
+  bad += l.length;
+  console.log(`${w}: ${l.length} differences, ${got[w].ms.toFixed(0)} ms a day, ${got[w].most.toFixed(0)} ms the longest hour`);
+  for (const k in by) console.log(`   ${k} (${by[k].length}) ${by[k].slice(0, 2).join('; ')}`);
+}
+console.log(bad ? 'It is NOT the same world everywhere.' : 'The same world wherever one stands.');
+process.exit(bad ? 1 : 0);

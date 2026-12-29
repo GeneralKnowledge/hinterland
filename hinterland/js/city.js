@@ -609,7 +609,8 @@ export class City extends Part {
     this.pigeons = new Keeper(this);
     this.hall = new Hall(this);
     this.grid = new Map();
-    this.built = false;
+    this.built = this.founded = false;
+    this.founding = null;
     this.ruled = null;
     this.folk = [];
     this.alert = 0;
@@ -886,16 +887,37 @@ export class City extends Part {
   window(i) {
     return this.quarter.high.get(i) ?? null;
   }
-  *build() {
-    const { at: CITY, site } = this;
+  // What has to be there for people to live in it, without anything being drawn: its ways, its houses with their past, and the doors. The rest is build().
+  *#found() {
+    const { site } = this;
     // the plan's houses and its ways are worked out when somebody first comes near
     void site.fill;
     yield;
     void site.net;
     yield;
     if (!this.quarter.start) this.quarter.begin(this.g.st.seed, this.g.st.era + this.g.st.T);
-    while (!this.quarter.grown) {
-      this.quarter.tend();
+    while (!this.quarter.grows()) yield;
+    this.doors = this.quarter.list;
+    this.#clear();
+    this.founded = true;
+  }
+  // The past of its street, as long as it takes or no longer than ms. True when that has caught up; from then on it goes by the clock (living.js).
+  lives(ms = Infinity) {
+    const end = performance.now() + ms;
+    while (!this.founded) {
+      this.founding ??= this.#found();
+      this.founding.next();
+      if (performance.now() > end) return false;
+    }
+    if (!this.street) return true;
+    this.street.tend(false, Math.max(1, end - performance.now()));
+    return !this.street.before();
+  }
+  *build() {
+    const { at: CITY } = this;
+    this.founding ??= this.#found();
+    while (!this.founded) {
+      this.founding.next();
       yield;
     }
     const b = yield* build(this);
@@ -997,6 +1019,7 @@ export class City extends Part {
     this.doors = this.quarter.list;
     const at = new Map(this.doors.map(d => [d.i, d]));
     this.#clear();
+    if (!folk.length) return void this.street?.moved(); // nobody has come near yet, and nothing of it is drawn
     const many = new Map(this.doors.map(d => [d.i, 0]));
     for (const m of folk) if (many.has(m.home.i)) many.set(m.home.i, many.get(m.home.i) + 1);
     const move = (m, d) => {
@@ -1553,7 +1576,7 @@ export class City extends Part {
       this.#widen();
     }
     if (!this.built) return;
-    this.quarter?.update(st.era + st.T, st);
+    this.quarter?.shows();
     this.rampart.update(dt);
     if (this.drawn !== this.rampart.ways) this.#walls();
     this.world.s.hour = day * 24;
@@ -1660,6 +1683,8 @@ export class City extends Part {
     this.street?.load(street);
     if (this.quarter) {
       this.quarter.begin(this.g.st.seed, this.g.st.era + this.g.st.T, quarter, this.built);
+      this.founded = this.built;
+      this.founding = null;
       if (this.built) this.#resettle();
       if (this.built) this.minster?.begin(this.g.st.seed);
     }

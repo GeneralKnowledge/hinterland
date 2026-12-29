@@ -9,6 +9,7 @@ import { Walker } from 'base/walker.js';
 import { Prints } from 'base/prints.js';
 import { Scatter } from 'base/scatter.js';
 import { heaven } from 'base/climate.js';
+import { living } from './living.js';
 import { Sound } from 'base/sound.js';
 import { Traveller } from 'base/traveller.js';
 import { Follow } from 'base/follow.js';
@@ -224,6 +225,7 @@ const g = {
 
 // ------------------------------------------------------------------ the parts, in the order they need each other
 join(g, country(g));
+join(g, { living: living(g) }); // the one clock of everything that lives
 join(g, { rovers: new Foragers(g) }); // foxes and wild boar
 join(g, { ibex: new Goats(g) }); // wild goats on the ledges of the mountains
 join(g, { marmots: new Colonies(g) }); // on the mountain meadows

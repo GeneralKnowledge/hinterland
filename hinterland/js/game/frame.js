@@ -71,6 +71,7 @@ export function frame(g) {
     rate += ((resting && !cult.kneeling ? 70 : 1) - rate) * (1 - Math.exp(-dt * 0.9));
     st.T += (dt * rate) / DAY;
     dunes.T = stage.clip.lv[0].T;
+    if (g.living.settle(4)) g.living.advance(g.date(), 12); // first what is left of the past of places nobody has been to yet
     if (playing) {
       st.played += dt;
       g.walk(dt);

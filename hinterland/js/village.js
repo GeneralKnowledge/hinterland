@@ -69,6 +69,7 @@ export class Village {
       this.b = new Book(o.world);
       this.L = new Lives(this.b, o.at);
     }
+    this.born = Math.floor(this.g.st.era ?? today); // what they lived before that is nobody else's business
     this.L.rest.sway = true; // wealth brings influence (lives/sway.js)
     this.L.animals.begin(); // a game from before there were any gets them now
     this.stock = new Stock(this);
@@ -122,10 +123,14 @@ export class Village {
     return k ? this.at(k) : null;
   }
   get today() {
-    return Math.floor(this.g.date()) - this.from;
+    return Math.floor(this.g.living?.day ?? this.g.date()) - this.from;
   }
   get ready() {
     return !!this.L && this.b.day >= this.today;
+  }
+  // The years behind them when the traveller comes: nothing of that is news, and no cart of today's brings them anything then.
+  #before() {
+    return this.b.day + this.from < this.born;
   }
   // Lives the days that have gone by; no longer than ms at a time, if that is given.
   #catch(ms = Infinity) {
@@ -153,7 +158,7 @@ export class Village {
     // prettier-ignore
     const { trade } = this.g.roads ?? {},
       p = e?.by;
-    if (!p || !trade?.residents || this.b.day < this.today - 2) return; // long ago, and nobody knows
+    if (!p || !trade?.residents || this.#before()) return; // long ago, and nobody knows
     this.#known();
     const x = this.b.get(p),
       t = this.L.temper(p);
@@ -165,7 +170,7 @@ export class Village {
     const { trade } = this.g.roads ?? {},
       day = this.b.day + this.from;
     this.owes = false;
-    if (!trade || this.b.day < this.today - 2) return;
+    if (!trade || this.#before()) return;
     if (trade.running) return void (this.owes = true); // it was the trade that asked: as soon as it is done
     trade.advance(day);
     for (const [place, s] of [[TOWN, this.L.at.town], [FARM, this.L.at.village]]) this.#told(place, this.b.members(s)); // prettier-ignore
@@ -174,7 +179,7 @@ export class Village {
   #news() {
     const { b, L } = this,
       { trade } = this.g.roads ?? {};
-    if (!trade || b.day < this.today - 2) return;
+    if (!trade || this.#before()) return;
     for (let i = b.w.events.length; i-- && b.w.events[i].day >= b.day - 1;) {
       const e = b.w.events[i],
         node = e.place === L.at.village ? 'wood:' + FARM : 'wood:' + TOWN;
@@ -191,12 +196,16 @@ export class Village {
       }
   }
   tend() {
-    const e = this.realms.live.get(KEY);
-    if (e && e.world !== this.world) this.#meet(e.world);
-    if (!e) this.world = null;
-    const caught = this.#catch(BUDGET);
-    if (!caught || !e?.ready || this.done === this.b.day) return;
-    this.#bodies();
+    this.lives(BUDGET);
+  }
+  // Up to today, and tells the forest of it. True when they have caught up. The clock of the whole world asks every midnight (living.js).
+  lives(ms) {
+    const world = this.realms.world(KEY);
+    if (world && world !== this.world) this.#meet(world);
+    if (!world) this.world = null;
+    const caught = this.#catch(ms);
+    if (caught && world && this.realms.awake(KEY) && this.done !== this.b.day) this.#bodies();
+    return caught;
   }
   // Somebody is near enough for the forest there to be awake.
   #meet(world) {

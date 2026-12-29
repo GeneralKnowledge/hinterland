@@ -2,6 +2,7 @@
 // what the traveller does, and offers what the traveller can do there. Nothing is kept here but what is drawn.
 import { GEAR, WEAR } from 'base/crowd.js';
 import { smooth, lerp, hash } from 'base/random.js';
+import { wet } from 'base/climate.js';
 import { AtHome } from 'base/athome.js';
 import { beside } from 'base/townplan.js';
 import { halfOf } from 'base/townfill.js';
@@ -69,27 +70,27 @@ export class StreetLife {
       from: T ? T.set.nodes.filter(n => n.kind !== 'city').slice(0, 14).map(n => n.name) : ['the hills'], // prettier-ignore
       // The purse of the city; the years before the game are not its business.
       purse: {
-        take: n => (T && !this.late() ? T.purses.take(city.name, n / PENCE) * PENCE : n),
-        put: n => T && !this.late() && T.purses.put(city.name, n / PENCE),
+        take: n => (T && !this.before() ? T.purses.take(city.name, n / PENCE) * PENCE : n),
+        put: n => T && !this.before() && T.purses.put(city.name, n / PENCE),
       },
       lives: () => city.trade?.lives,
       // the wounds of those who live here, and who sees to them (../surgeons.js); the years before the game are not its business
-      wounds: () => (city.trade && !this.late() ? city.g.surgeons?.street(city.name) : null),
+      wounds: () => (city.trade && !this.before() ? city.g.surgeons?.street(city.name) : null),
       mind: id => `${city.name}:${FIRST + id}`,
       local: id => (String(id).startsWith(city.name + ':') ? +String(id).split(':')[1] - FIRST : null),
       cases: () => city.trade?.cases[city.name],
       you: () => !!this.you?.(),
       // the days before the game are not news any more
-      news: (e, name) => city.trade && !this.late() && ofStreet(city.trade, city.name, e, name, id => `${city.name}:${FIRST + id}`), // prettier-ignore
+      news: (e, name) => city.trade && !this.before() && ofStreet(city.trade, city.name, e, name, id => `${city.name}:${FIRST + id}`), // prettier-ignore
       date: now => now - 1 + BEGIN,
       name: city.name,
       road: road(() => city.trade, city.name), // where those go who leave, and come from who arrive
-      // What the rest of the world does to the street, once it has caught up with today.
-      dear: () => (this.late() ? 0 : (city.trade?.s.nodes[city.name]?.hunger ?? 0)),
-      rain: () => !this.late() && (city.g.air?.rain ?? 0) > 0.3,
+      // What the rest of the world does to the street.
+      dear: () => (this.before() ? 0 : (city.trade?.s.nodes[city.name]?.hunger ?? 0)),
+      rain: () => !this.before() && wet(city.g.living.day, st.seed).length > 0,
       // What the city's tavern, smithy and stable lack (../places.js), for those who carry.
       haul: {
-        wants: () => (this.late() ? [] : city.places.wants().map(q => ({ ...q, at: this.#before(q.at), door: this.#before(q.door) }))), // prettier-ignore
+        wants: () => (this.before() ? [] : city.places.wants().map(q => ({ ...q, at: this.#before(q.at), door: this.#before(q.door) }))), // prettier-ignore
         takes: id => (city.places.load(id).by = 'porter'),
         lift: id => {
           const l = city.places.load(id);
@@ -101,7 +102,7 @@ export class StreetLife {
         },
       },
       closed: () => {
-        if (this.late()) return null;
+        if (this.before()) return null;
         const t = city.trade,
           R = city.books?.ruler;
         return t?.s.war && t.day - t.s.war.since < 1.2
@@ -113,6 +114,7 @@ export class StreetLife {
     };
     const state = this.kept;
     this.kept = null;
+    this.born = Math.floor(st.era || day);
     if (city.quarter) city.quarter.owner = id => this.street?.tells(id + 1000) ?? null;
     this.street = new Street(this.set, {
       seed: (st.seed ?? 1) + city.world.tag,
@@ -213,8 +215,13 @@ export class StreetLife {
   clock(day) {
     return day + 1 - BEGIN;
   }
-  late() {
-    return !this.street || this.clock(this.city.g.date()) - this.street.now > 1.5;
+  // The years before the game, when nothing of the rest of the world is known yet.
+  before() {
+    return !this.street || this.street.now < this.clock(this.born);
+  }
+  // Until now, whether anybody is there or not (../living.js).
+  goes() {
+    this.street?.advance(this.clock(this.city.g.living.day));
   }
   save() {
     const s = this.street?.s ?? this.kept;
@@ -228,11 +235,14 @@ export class StreetLife {
     this.members = [];
   }
   // Lives the days that have gone by, no more than a few in one frame. True when it is today.
-  tend(all) {
+  // ms: for how long, if not for a few.
+  tend(all, ms = 5) {
     if (!this.city.doors) return false;
-    if (!this.street) this.begin(this.city.g.date());
-    const t = this.clock(this.city.g.date()),
-      end = performance.now() + (all ? 1e9 : 5);
+    const { g } = this.city;
+    if (!this.street) this.begin(g.date());
+    // no further than the rest of the world, but for the hour that is going by
+    const t = this.clock(Math.min(g.date(), g.living.day + 1 / 24)),
+      end = performance.now() + (all ? 1e9 : ms);
     let done = false;
     while (!(done = this.street.advance(t, 4)) && performance.now() < end);
     this.today = done;

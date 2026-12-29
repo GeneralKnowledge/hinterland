@@ -78,15 +78,17 @@ export class Surgeons {
   update(dt) {
     if ((this.wait -= dt) > 0 || !this.trade) return;
     this.wait = 1;
-    const { g, wounds } = this,
-      now = g.date();
     this.#opens();
-    wounds.day = now;
+    this.wounds.day = this.g.date();
     this.#washes();
-    if (now - (this.book.day ??= now) < 0.5) return;
-    this.book.day = now;
+  }
+  // Morning and evening, whether anybody is near or not (living.js).
+  goes(day) {
+    if (!this.trade || Math.round(day * 24) % 12) return;
+    this.#opens();
+    this.wounds.day = this.book.day = day;
     this.#nursed();
-    wounds.passes((id, { of }) => this.#dies(id, of));
+    this.wounds.passes((id, { of }) => this.#dies(id, of));
   }
   // Those who have no barber round the corner.
   #nursed() {

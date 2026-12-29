@@ -1508,7 +1508,7 @@ export class City extends Part {
       { eye, at: CITY } = this,
       far = hypot(st.x - CITY.x, st.z - CITY.z);
     this.asleep = far > 900;
-    if (this.asleep && (this.wait = (this.wait ?? 0) - dt) < 0) {
+    if (this.asleep && !this.g.stage.wilderness && (this.wait = (this.wait ?? 0) - dt) < 0) {
       this.wait = 7;
       this.#widen();
     }

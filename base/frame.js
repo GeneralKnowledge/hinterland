@@ -9,6 +9,7 @@ export class Frame {
   size = { w: 0, h: 0, px: 0, scale: 1, ms: 16 };
   times = new Float32Array(240);
   timeN = 0;
+  hurried = false; // whether whoever runs it asks for more than usual between two pictures: then they stay as sharp as they were
   mark(name) {
     this.marks[name] = Math.round(performance.now());
   } // when each part of starting up was done, ms after the page opened
@@ -40,6 +41,7 @@ export class Frame {
       s.since = (s.since ?? 0) + raw;
       if (s.since > 1000) {
         s.since = 0;
+        if (this.hurried) return; // it is late because the world goes by faster, and no coarser picture would help
         if (s.ms > 21) s.scale = Math.max(0.55, s.scale * (s.ms > 33 ? 0.8 : 0.9));
         else if (s.ms < 17.4 && s.scale < 1) s.scale = Math.min(1, s.scale * 1.04);
       }

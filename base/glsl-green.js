@@ -189,12 +189,15 @@ ${WIND}
 ${ROOF}
 uniform float uHorizon,uCell,uTell;uniform int uPer;uniform vec4 uReach,uSize; // reach: gone before, full from, thinning from, gone | size: least, most, width, lift
 uniform sampler2D tTile;uniform vec3 uGrazed[5];
+uniform float uAsk;attribute float aWhich; // which tile and which place in it; uAsk above 0: nothing is drawn, only asked which places have a plant (rooted.js)
 attribute vec4 aBlade; // how much it bends, how light it is, which way out of the middle it leans, layer
 varying vec3 vP,vN;varying vec4 vU;varying vec4 vC;varying float vSn;
 uint mixi(uint h){h=(h^(h>>13u))*1274126177u;h=(h^(h>>15u))*2246822519u;return h^(h>>16u);}
 vec4 rnd(ivec2 c,int k){uint h=uint(c.x)*374761393u^uint(c.y)*668265263u^uint(k)*1442695041u;uint a=mixi(h),b=mixi(h+977u);return vec4(a&65535u,a>>16u,b&65535u,b>>16u)/65535.;}
 void main(){
-  int t=gl_InstanceID/uPer,k=gl_InstanceID-t*uPer;vec4 T=texelFetch(tTile,ivec2(t,0),0);
+  int q0=int(aWhich+.5),t=q0>>12,k=q0&4095;if(uAsk>0.){t=gl_InstanceID/uPer;k=gl_InstanceID-t*uPer;}
+  EVERY
+  vec4 T=texelFetch(tTile,ivec2(t,0),0);
   vec4 r=rnd(ivec2(T.zw),k);vec2 rel=T.xy+r.xy*uCell;float d=length(rel);
   vec4 r2=rnd(ivec2(T.zw)+77,k);
   float g=groundAt(rel,int(lodAt(rel)))-uCam.y;vec4 a=clipTex(tA,rel);float ny=sqrt(max(0.,1.-a.x*a.x-a.y*a.y));
@@ -203,6 +206,8 @@ void main(){
   vec4 m=textureLod(tN,w/64.,0.),m2=textureLod(tN,w/16.,0.);
   GROWS
   want*=1.-sat(-a.w*1.6);
+  if(uAsk>0.){int n=gl_InstanceID+int(uAsk)-1;gl_PointSize=1.;vP=vec3(r.xy,r2.w);vN=vec3(0.);vU=vC=vec4(0.);vSn=0.;
+    gl_Position=r.w>want*1.15+.01?vec4(0.,0.,2.,1.):vec4((float(n%256)+.5)/128.-1.,(float(n/256)+.5)/32.-1.,0.,1.);return;}
   for(int i=0;i<5;i++)if(uGrazed[i].z>0.)tall*=mix(1.,.24+.3*step(.93,r2.w),1.-smoothstep(uGrazed[i].z*.8,uGrazed[i].z*1.05,length(W-uGrazed[i].xy)+(m2.y-.5)*4.)); // bitten off, but for a tuft here and there that nobody likes, and longer under the fence
   vSn=snowOn(rel,g+uCam.y,1.);tall*=1.-.62*vSn;
   float fade=smoothstep(uReach.x,uReach.y+.001,d)*(1.-smoothstep(uReach.z,uReach.w,d*(.86+.28*r2.w)));

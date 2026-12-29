@@ -237,6 +237,7 @@ export class Arena extends Part {
     this.world.s.people = {};
     this.people.fray.clear();
     this.people.lying.length = 0;
+    this.people.pieces.list.length = 0;
     if (BOUTS[kind].street) {
       this.#clears();
       const city = g.cities[0];
@@ -277,6 +278,7 @@ export class Arena extends Part {
     this.world.s.people = {};
     this.people.fray.clear();
     this.people.lying.length = 0;
+    this.people.pieces.list.length = 0;
     this.stage.show(false);
     this.#clears();
     Object.assign(g.st, was);
@@ -299,6 +301,7 @@ export class Arena extends Part {
     s.people = {};
     this.people.fray.clear();
     this.people.lying.length = 0;
+    this.people.pieces.list.length = 0;
     if (!watch) {
       Object.assign(st, { x: X, z: Z + apart, yaw: 0, hp: 1 });
       st.y = this.stage.clip.h(st.x, st.z);
@@ -360,6 +363,7 @@ export class Arena extends Part {
     s.people = {};
     this.people.fray.clear();
     this.people.lying.length = 0;
+    this.people.pieces.list.length = 0;
     this.battle = new Battle({ seed: this.round * 7919 });
     uprising(this.battle, {
       x,

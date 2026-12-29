@@ -515,13 +515,13 @@ export class Sound {
     }
   }
   // A bowstring let go of.
-  twang() {
+  twang(k = 1) {
     const c = this.ctx;
     if (!c) return;
     const t = c.currentTime;
     for (const [f0, f1, v, long] of [
-      [170, 118, 0.22, 0.2],
-      [520, 390, 0.05, 0.09],
+      [170, 118, 0.22 * k, 0.2],
+      [520, 390, 0.05 * k, 0.09],
     ]) {
       const o = c.createOscillator(),
         g = c.createGain();

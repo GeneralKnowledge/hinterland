@@ -28,6 +28,7 @@ import { THINGS as HOUSE } from './housework.js';
 import { THINGS as CAMP } from './camptools.js';
 import { THINGS as TOYS } from './playthings.js';
 import { THINGS as MEALS } from './mealtools.js';
+import { THINGS as BOWS } from './archery.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -279,6 +280,7 @@ export const THINGS = {
   ...CAMP,
   ...TOYS,
   ...MEALS,
+  ...BOWS,
 };
 
 const shapes = {};

@@ -191,6 +191,66 @@ export const ACTS = {
     { t: 4.6, bend: [2, 0, 14], head: [4, 0, 44] },
     { t: 5.4, hips: [0, 0.95, 0], up: AT, bend: [4, 0, 0], head: [6, 0, 30], footL: [-0.12, 0, 0.02], footR: [0.12, 0, -0.04] },
   ] },
+  // ---- a crowd that something happens to
+  // back out of the way, hands up, two short steps, and the eyes stay on it
+  stepsback: { in: 0.15, out: 0.4, keys: [
+    { t: 0.16, hips: [0, 0.92, -0.06], up: [0, 0.99, -0.1], bend: [6, 0, 0], head: [8, 0, 0], footL: [-0.11, 0, 0], footR: [0.11, 0, 0], handL: 'free', handR: 'free' },
+    { t: 0.42, hips: [0, 0.89, -0.26], up: [0, 0.99, -0.08], bend: [10, 0, 10], head: [2, 0, -8], footL: [-0.12, 0, 0], footR: [0.13, 0, -0.44], handL: [-0.24, 1.18, 0.12], handR: [0.28, 1.12, 0.06] },
+    { t: 0.78, hips: [0, 0.9, -0.52], up: [0, 1, 0], bend: [8, 0, -6], footL: [-0.14, 0, -0.62], footR: [0.13, 0, -0.44], handL: [-0.26, 1.2, -0.18], handR: [0.24, 1.22, -0.14] },
+    { t: 1.25, hips: [0, 0.94, -0.56], up: AT, bend: [4, 0, 0], head: [2, 0, 0], footL: [-0.14, 0, -0.62], footR: [0.13, 0, -0.5], handL: 'free', handR: [0.2, 1.08, -0.24] },
+    { t: 1.8, hips: [0, 0.95, -0.56], up: AT, bend: [0, 0, 0], head: [0, 0, 0], handR: 'free' },
+  ] },
+  // knocked on the right shoulder in passing: it goes back, they look round after whoever it was, and walk on all the while
+  bumped: { only: 'up', in: 0.1, out: 0.5, keys: [
+    { t: 0.12, bend: [4, -10, 34], head: [0, -8, -20], handL: 'free', handR: 'free' },
+    { t: 0.4, bend: [6, 4, 22], head: [2, 0, 24] },
+    { t: 0.8, bend: [0, 0, 26], head: [0, 0, 58] },
+    { t: 1.5, bend: [0, 0, 20], head: [2, 4, 54] },
+    { t: 2.1, bend: [0, 0, 0], head: [0, 0, 0] },
+  ] },
+  // stopped to stare: up on their toes to see over the others, a hand to the mouth, a word to whoever is beside them
+  gawks: { loop: true, in: 0.4, out: 0.4, keys: [
+    { t: 0, hips: [0, 0.95, 0], up: AT, bend: [3, 0, 0], head: [2, 0, 0], handL: 'free', handR: 'free', footL: [-0.11, 0, 0.03], footR: [0.12, 0, -0.03] },
+    { t: 1.1, hips: [0.05, 0.95, 0.03], up: [0.03, 1, 0.05], bend: [8, 6, 4], head: [-8, 8, 0] },
+    { t: 2, hips: [0.04, 0.95, 0], up: AT, bend: [4, 0, 0], head: [2, 0, 0], handR: [0.02, 1.5, 0.2] },
+    { t: 3.4, bend: [5, -3, -6], head: [4, -4, 0], handR: [0.02, 1.5, 0.2] },
+    { t: 4.2, hips: [-0.04, 0.95, 0], bend: [2, -4, -18], head: [0, -8, -34], handR: [0.16, 1.16, 0.3] },
+    { t: 5.4, bend: [2, -4, -16], head: [2, -8, -30], handR: [0.22, 1.2, 0.34] },
+    { t: 6.2, hips: [-0.05, 0.95, 0.02], bend: [6, -6, 0], head: [-6, -6, 0], handR: 'free' },
+    { t: 7.4, hips: [0, 0.95, 0], up: AT, bend: [3, 0, 0], head: [2, 0, 0] },
+  ] },
+  // a boot for somebody on the ground in front of them. hits: when it gets there
+  kicks: { in: 0.15, out: 0.3, hits: 0.46, keys: [
+    { t: 0.08, hips: [-0.03, 0.93, 0], up: [0, 1, 0.04], bend: [6, 0, 0], head: [22, 0, 0], footL: [-0.1, 0, 0.12], footR: [0.12, 0, -0.1], handL: 'free', handR: 'free' },
+    { t: 0.28, hips: [-0.07, 0.9, 0.08], up: [-0.04, 1, 0.06], bend: [10, 0, 14], head: [24, 0, -8], footL: [-0.1, 0, 0.12], footR: [0.14, 0.3, -0.42], handL: [-0.42, 1.12, 0.3], handR: [0.46, 1.0, -0.2] },
+    { t: 0.46, hips: [-0.06, 0.9, 0.16], up: [-0.04, 1, -0.1], bend: [18, 0, -16], head: [22, 0, 8], footR: [0.06, 0.2, 0.74], handL: [-0.5, 1.1, -0.06], handR: [0.4, 1.06, 0.3] },
+    { t: 0.78, hips: [-0.03, 0.92, 0.1], up: AT, bend: [8, 0, 0], head: [22, 0, 0], footL: [-0.1, 0, 0.12], footR: [0.14, 0, -0.06], handL: 'free', handR: 'free' },
+    { t: 1.1, hips: [0, 0.95, 0.04], up: AT, bend: [4, 0, 0], head: [16, 0, 0] },
+  ] },
+  // the heel, from above
+  stamps: { in: 0.15, out: 0.3, hits: 0.5, keys: [
+    { t: 0.08, hips: [-0.04, 0.93, 0], up: [0, 1, 0.03], bend: [8, 0, 0], head: [24, 0, 0], footL: [-0.1, 0, 0], footR: [0.12, 0, 0.02], handL: 'free', handR: 'free' },
+    { t: 0.32, hips: [-0.08, 0.94, 0.04], up: [-0.04, 1, -0.03], bend: [10, 0, 0], head: [26, 0, 0], footL: [-0.1, 0, 0], footR: [0.1, 0.56, 0.36], handL: [-0.46, 1.2, 0.16], handR: [0.44, 1.16, 0.1] },
+    { t: 0.5, hips: [-0.03, 0.85, 0.1], up: [0, 0.98, 0.14], bend: [22, 0, 0], head: [16, 0, 0], footR: [0.08, 0.17, 0.5], handL: [-0.4, 0.94, -0.12], handR: [0.42, 0.9, -0.1] },
+    { t: 0.85, hips: [-0.03, 0.92, 0.04], up: AT, bend: [8, 0, 0], head: [24, 0, 0], footL: [-0.1, 0, 0], footR: [0.13, 0, 0.04], handL: 'free', handR: 'free' },
+    { t: 1.15, hips: [0, 0.95, 0], up: AT, bend: [4, 0, 0], head: [16, 0, 0] },
+  ] },
+  // has hold of somebody's shoulders from behind and drags them back out of it
+  dragsoff: { in: 0.15, out: 0.35, hits: 0.4, keys: [
+    { t: 0.1, hips: [0, 0.94, 0.02], up: [0, 1, 0.05], bend: [6, 0, 0], head: [0, 0, 0], footL: [-0.12, 0, 0], footR: [0.12, 0, -0.06], handL: 'free', handR: 'free' },
+    { t: 0.38, hips: [0, 0.9, 0.1], up: [0, 0.98, 0.18], bend: [10, 0, 0], footL: [-0.12, 0, 0.2], footR: [0.12, 0, -0.06], handL: 'other.shoulderL', handR: 'other.shoulderR' },
+    { t: 0.62, hips: [0, 0.86, -0.2], up: [0, 0.97, -0.2], bend: [16, 0, 14], head: [-4, 0, -10], footL: [-0.12, 0, 0.2], footR: [0.14, 0, -0.44], handL: 'other.shoulderL', handR: 'other.shoulderR' },
+    { t: 1.0, hips: [0.02, 0.9, -0.34], up: [0, 1, -0.02], bend: [10, 0, 6], footL: [-0.14, 0, -0.34], footR: [0.14, 0, -0.44], handL: [-0.3, 1.16, 0.12], handR: [0.3, 1.2, 0.14] },
+    { t: 1.6, hips: [0, 0.95, -0.4], up: AT, bend: [2, 0, 0], head: [0, 0, 0], handL: 'free', handR: 'free' },
+  ] },
+  // stands in between with both arms out: that is enough now
+  bars: { loop: true, in: 0.3, out: 0.4, keys: [
+    { t: 0, hips: [0, 0.91, 0], up: AT, bend: [6, 0, -10], head: [-4, 0, -24], footL: [-0.22, 0, 0.1], footR: [0.22, 0, -0.08], handL: [-0.62, 1.3, 0.34], handR: [0.62, 1.22, 0.24] },
+    { t: 0.9, hips: [-0.05, 0.9, 0.03], bend: [10, -4, -18], head: [-4, 0, -30], handL: [-0.56, 1.32, 0.46], handR: [0.64, 1.18, 0.12] },
+    { t: 1.8, hips: [0.04, 0.91, 0], bend: [6, 2, 8], head: [-4, 0, 22], handL: [-0.64, 1.24, 0.16], handR: [0.56, 1.34, 0.42] },
+    { t: 2.7, hips: [0.05, 0.9, 0.02], bend: [9, 4, 14], head: [-4, 0, 30], handL: [-0.62, 1.2, 0.14], handR: [0.54, 1.32, 0.48] },
+    { t: 3.5, hips: [0, 0.91, 0], up: AT, bend: [6, 0, -10], head: [-4, 0, -24], handL: [-0.62, 1.3, 0.34], handR: [0.62, 1.22, 0.24] },
+  ] },
 }; // prettier-ignore
 
 // Two at once. first: what the one does; way: which way that pushes the other, as the first one sees it, [to the right, forwards]; hard: the other falls; pulls: over that way, however they were facing; what
@@ -203,4 +263,6 @@ export const SCENES = {
   haul: { first: 'hauls', near: [-0.5, 0.34], way: [-1, 0], side: -1, hard: true, pulls: true },
   cuff: { first: 'cuffs', near: [0.24, 0.5], way: [1, 0.2], hard: true },
   push: { first: 'pushes', near: [0, 0.62], way: [0, 1], hard: true },
+  // somebody is dragged off whoever they are beating, from behind; they reel back past whoever does it, on the right
+  pulloff: { first: 'dragsoff', near: [0.05, 0.5], way: [0.8, -0.8], side: 1 },
 };

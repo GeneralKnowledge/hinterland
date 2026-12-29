@@ -29,4 +29,7 @@ A game asks for them with `stage.moves ??= new Moves()` before it makes its peop
 - **In the game:** the pose is the middle one, plus each way times a number of the person's own, plus the dials. The foot that carries is then held still on
   the ground. It costs less than a millionth of a second for one person, and 3 when a dial changes.
 - **A new dial or movement:** name its recordings in `takes-list.mjs`, make the data again, look at `tools/acts.mjs only=walk-<dial>`.
-- Crowds far off have six walks and six runs, made in the same way (`FAR_WAYS` in `moves.js`).
+- **Everything else** goes through `vary.js`: any clip, and the falls and the dead (`sprawl`). Work with tools differs in `#pace` and `#stroke` of `uses.js`. Sitting is
+  legs from the clip and the rest from recordings of people who sit; talking at a table takes the arms of those who talk standing whenever they lift them.
+  `hinterland/tests/alike-moves.test.mjs` goes through every clip, act and use, so a new one that is the same for everybody fails there.
+- Crowds far off have six walks and six runs, five ways of standing and three of anything else (`FAR_WAYS` and `table` in `moves.js`).

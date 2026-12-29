@@ -161,7 +161,7 @@ export function growing(stage) {
       geometry: blades({ n: 16, w: 0.036, lean: 0.8, r: 0.8, joints: 1, seed: 0.77, least: 0.4 }),
       cell: 4,
       per: 210,
-      reach: [0, 0, 4, 7],
+      reach: [0, 0, 3, 5],
       size: [0.12, 0.3, 1, -0.01],
       grows: meadow + 'tall=1.;tint=.15+.5*r2.w;',
       petal: 'alb=mix(vec3(.058,.100,.024),vec3(.150,.200,.055),h*.8+vC.x*.25);',

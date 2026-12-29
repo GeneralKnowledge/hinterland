@@ -7,6 +7,7 @@ import { YEAR } from 'base/season.js';
 import { TOUCH } from 'base/stage.js';
 import { meresNear } from 'weald/js/shire.js';
 import { place } from './millpond.js';
+import { pools } from './beavers/pond.js';
 import { sample, water } from './map.js';
 import { LAKE } from './lands.js';
 
@@ -59,6 +60,7 @@ export function waters(g, x, z, r, winter = 0) {
     const [X, Z] = place(o, o.long * 0.4, 0);
     l.push({ id: `ducks ${o.id}`, x: X, z: Z, r: 7, ducks: 4, swans: 0, young: 5 });
   }
+  l.push(...pools(x, z, r)); // where beavers have made room for them
   return l
     .filter(near)
     .sort((a, b) => hypot(a.x - x, a.z - z) - hypot(b.x - x, b.z - z))

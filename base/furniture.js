@@ -6,6 +6,7 @@ import { hash } from './random.js';
 import { STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON } from './homes.js';
 import { put, stick, rag, rock, billets, bucket, sack } from './goods.js';
 import { drum } from './homestead.js';
+import { stillage } from './stores.js';
 
 export const SEAT = 0.46,
   TOP = 0.76;
@@ -374,25 +375,8 @@ export function fireplace(b, k = 0, { W = 2.1, H = 3.2, lit = true } = {}) {
   stick(b, [-W / 2 - 0.08, 0, -0.32], [-W / 2 + 0.02, 1.05, -0.22], 0.01, I); // a poker
   return [0, 0.45, -0.1];
 }
-// Barrels lying on their sides, n of them, taps to the front. full: how much is in them, seen by how many are still sealed.
-export function casks(b, n = 3, k = 0, high = 2) {
-  for (let j = 0; j < high; j++)
-    for (let i = 0; i < n - j; i++) {
-      const x = (i - (n - 1 - j) / 2) * 0.68,
-        y = 0.42 + j * 0.56,
-        s = { ...w, seed: q(k, i + j * 5) };
-      drum(b, [x, y, -0.38], [x, y, 0], 0.255, { ...s, thin: 1.15 });
-      drum(b, [x, y, 0], [x, y, 0.38], 0.293, { ...s, thin: 0.87 });
-      for (const z of [-0.33, -0.14, 0.11, 0.3])
-        drum(b, [x, y, z], [x, y, z + 0.035], 0.297 - 0.11 * Math.abs(z), I);
-      if (!j) {
-        stick(b, [x, y - 0.15, -0.38], [x, y - 0.15, -0.49], 0.016);
-        stick(b, [x, y - 0.12, -0.46], [x, y - 0.21, -0.46], 0.012);
-      }
-    }
-  for (const z of [-0.25, 0.25]) b.block(0, 0, z, n * 0.68, 0.17, 0.09, { ...w, seed: q(k, 40 + z * 4) });
-  bump(b, -n * 0.34, n * 0.34, 0, high > 1 ? 1.2 : 0.72, -0.4, 0.4);
-}
+// Barrels lying on their sides, n of them, taps to the front. holds: what is in them (stores.js), beer if nothing is said.
+export const casks = (b, n = 3, k = 0, high = 2, holds = 'beer') => stillage(b, n, k, { high, holds });
 // Pegs with whatever people have hung there.
 export function pegs(b, L = 1.4, k = 0) {
   b.block(0, 1.6, 0.02, L, 0.09, 0.025, { ...w, seed: q(k, 1), roll: off(k, 2, 0.015) });

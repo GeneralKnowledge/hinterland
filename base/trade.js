@@ -12,13 +12,19 @@
 //   names: [first parts, last parts], jobs: true if people of the towns should see to their own troubles (jobs.js),
 //   glades: [[x, z], ...] and sky where people may go to live in the wild (bands.js),
 //   works: true if the cities have a tavern, a smithy and a stable that are run (workshops.js);
+//   gatefolk: true if those who live before the gates of a city are somebody (gatefolk.js),
 //   crossings: where a house beside the road could live, as inns.js has it }
 import { stray, stroll } from './winding.js';
 import { YEAR } from './world.js';
+import { crop } from './climate.js';
 import { draw } from './random.js';
 import { Jobs } from './jobs.js';
 import { Memory } from './memory.js';
 import { Bands } from './bands.js';
+import { Residents } from './residents.js';
+import { Purses } from './purses.js';
+import { GateFolk } from './gatefolk.js';
+import { Cases } from './cases.js';
 import { Troubles } from './troubles.js';
 import { Needs } from './needs.js';
 import { Works } from './workshops.js';
@@ -74,6 +80,8 @@ export class Trade {
     this.you = null;
     this.near = () => false;
     this.sides = Object.keys(set.sides);
+    this.purses = new Purses(this); // coin, and who has it
+    this.residents = new Residents(this); // who really lives in a place, where a game knows it
     if (set.needs) this.needs = new Needs(this);
     if (set.jobs) this.jobs = new Jobs(this);
     if (set.glades) (this.bands = new Bands(this)).troubles = new Troubles(this);
@@ -83,6 +91,7 @@ export class Trade {
       for (const p of state.parties) this.#join(p);
       for (const n of set.nodes) state.nodes[n.id] ??= this.#place(n);
       if (state.net !== this.#net()) this.#relaid();
+      if (set.nodes.every(n => state.nodes[n.id].coin === undefined)) this.purses.begin(); // from before coin went round
     } else this.#begin(seed, day);
     // the great houses of each side, who has which post, and who is really obeyed (court.js)
     this.courts = Object.fromEntries(this.sides.map(id => [id, new Court(this, id)]));
@@ -90,6 +99,12 @@ export class Trade {
     this.works = set.works
       ? Object.fromEntries(set.nodes.filter(n => n.kind === 'city').map(n => [n.id, new Works(this, n.id)]))
       : {};
+    // those who live before the gates of a city, by its node (gatefolk.js)
+    this.gates = set.gatefolk
+      ? Object.fromEntries(this.sides.map(id => [set.sides[id].seat, new GateFolk(this, set.sides[id].seat)]))
+      : {};
+    // what was done to whom in each city, and what its judge made of it, by its node (cases.js)
+    this.cases = Object.fromEntries(this.sides.map(id => [set.sides[id].seat, new Cases(this, set.sides[id].seat, id)])); // prettier-ignore
     if (set.crossings) this.inns = new Inns(this); // the houses beside the road (inns.js)
   }
   // Chance, a stream for each kind of thing (random.js).
@@ -126,6 +141,21 @@ export class Trade {
       trader: null,
       wary: 0,
     };
+  }
+  // Two books of one store, for a place whose people somebody else looks after (own): that one says, in meals, how much could be sold and for how many days
+  // there is food (15 or more: enough). Says how many meals have come on carts up to this morning, or gone, since the last time: ask once a day. At which hour makes no difference.
+  stores(id, { sale, days }) {
+    const N = this.s.nodes[id],
+      K = N.stock,
+      known = this.day - N.told < 2,
+      came = known ? (N.came ?? 0) / RATION : 0,
+      lies = days < 15 ? days / 2 : Math.min(58, 8 + (sale + came) * RATION);
+    // what has come or gone since this morning is told tomorrow
+    K.food = Math.max(0, lies + (known ? K.food - N.lay : 0));
+    N.lay = lies;
+    N.came = 0;
+    N.told = Math.floor(this.day);
+    return came;
   }
   // The book of a town, as the country round it reads it and writes in it (share() in world.js): the same numbers, in what a household counts in.
   book(id) {
@@ -186,6 +216,7 @@ export class Trade {
       edge.since = Math.floor(this.day - 96 * (1 + 8 * this.r('outside')));
     }
     for (const n of this.set.nodes) if (n.out > 0 && !n.own) this.#past(n, s.nodes[n.id]);
+    this.purses.begin();
     for (let i = 0; i < 3; i++) this.#gather();
   }
   // A world does not begin on the day somebody walks into it. Where a town has room at its edge, people may have come in the years before: so many years ago the
@@ -299,6 +330,11 @@ export class Trade {
     this.known.set(key, l);
     return l;
   }
+  // Something bad has happened on that road, and whoever sets out from now on would rather go round.
+  #risky(i) {
+    this.s.risk[i] = Math.min(1.5, (this.s.risk[i] ?? 0) + 0.35);
+    this.known.clear(); // or a world that was put away and taken up again would go other ways than one that was not
+  }
   // The roads as they are, in a word; and what to do with a save from when they went somewhere else.
   #net() {
     return this.ways.map(w => Math.round(w.long)).join(' ');
@@ -402,6 +438,7 @@ export class Trade {
     this.#end(p);
   }
   #end(p) {
+    this.purses.home(p, this.s.nodes[p.to] ? p.to : p.from); // whoever is left of them sees to it
     this.s.parties = this.s.parties.filter(o => o !== p);
   }
   party(id) {
@@ -560,9 +597,15 @@ export class Trade {
   advance(day, most = 1e9) {
     const to = Math.floor(day * STEPS);
     let n = 0;
-    while (this.s.t < to && n < most) {
-      this.#step();
-      n++;
+    if (this.running) return false; // somebody who is asked something in the middle of a step asks back
+    this.running = true;
+    try {
+      while (this.s.t < to && n < most) {
+        this.#step();
+        n++;
+      }
+    } finally {
+      this.running = false;
     }
     return this.s.t >= to;
   }
@@ -768,6 +811,8 @@ export class Trade {
       if (p.homeward || !g) {
         if (g) {
           for (const k of GOODS) g.loot += p.load[k] ?? 0;
+          g.coin = (g.coin ?? 0) + (p.coin ?? 0);
+          p.coin = 0;
           g.men = this.alive(p);
           g.hoard ??= {};
           for (const k of GOODS) g.hoard[k] = (g.hoard[k] ?? 0) + (p.load[k] ?? 0);
@@ -794,7 +839,8 @@ export class Trade {
     }
     if (p.kind === 'cart' && N) {
       let got = 0;
-      const fed = p.load.food ?? 0;
+      const fed = p.load.food ?? 0,
+        brought = { ...p.load };
       for (const k of GOODS) {
         N.stock[k] += p.load[k] ?? 0;
         got += p.load[k] ?? 0;
@@ -814,6 +860,7 @@ export class Trade {
       if (n.kind === 'city' && this.courts[N.side]) N.stock.food -= Math.min(N.stock.food, this.courts[N.side].toll(fed, s.nodes[p.from])); // prettier-ignore
       p.load.wares = Math.min(N.stock.wares, got * 0.3);
       N.stock.wares -= p.load.wares;
+      this.purses.sold(p, brought, p.load.wares);
       p.wait = 5;
       s.tally.sold++;
       const T = s.nodes[p.from]?.trader;
@@ -1012,11 +1059,12 @@ export class Trade {
         won.load[k] = (won.load[k] ?? 0) + (lost.load[k] ?? 0);
         lost.load[k] = 0;
       }
+      this.purses.won(won, lost);
     }
     if (lost.kind === 'cart') {
       s.tally.lost++;
       const q = this.nearest(f.x, f.z);
-      if (q.d < 80) s.risk[q.i] = Math.min(1.5, (s.risk[q.i] ?? 0) + 0.35);
+      if (q.d < 80) this.#risky(q.i);
     }
     if (lost.kind === 'cart' && lost.from && s.nodes[lost.from]) {
       this.#mourn(lost, who(won), at, left.length > 0, e);
@@ -1229,6 +1277,8 @@ export class Trade {
   #broken(g, by) {
     const { s } = this;
     s.gangs = s.gangs.filter(o => o !== g);
+    if (g.coin)
+      this.purses.put(this.sides.includes(by) ? this.set.sides[by].seat : this.nearNode(g).id, g.coin); // found, or spent by whoever got away
     for (const id of this.sides) delete s.wanted[id][g.id];
     this.note('broken', g, { by, to: g.id, name: g.name, w: 2 });
     if (this.sides.includes(by)) this.#recover(g, by);
@@ -1347,12 +1397,14 @@ export class Trade {
       d = Math.floor(this.day),
       season = Math.floor((d % YEAR) / (YEAR / 4));
     this.onDawn?.(d);
-    if (d % YEAR === YEAR / 4 || s.sky === undefined) {
-      const v = this.r('gangs');
-      s.sky = v < 0.2 ? 0.45 + 0.2 * this.r('gangs') : v < 0.45 ? 1.2 : 1;
+    const first = s.sky === undefined;
+    s.sky = crop(d, s.seed); // what the fields give, under the one sky of the land (climate.js)
+    if (d % YEAR === YEAR / 2 || first) {
       if (s.sky < 0.7) this.note('bad harvest', this.node[this.set.sides[this.sides[0]].seat], { w: 2 });
     }
     for (const n of this.set.nodes) this.#live(n, season);
+    this.purses.dawn();
+    for (const id in this.gates) this.gates[id].dawn();
     for (const g of [...s.gangs]) {
       const share = 0.9 * g.men.length;
       g.loot -= share;
@@ -1401,6 +1453,10 @@ export class Trade {
       N = s.nodes[n.id],
       K = N.stock;
     if (!N) return;
+    if (n.own && this.day - N.told < 2) {
+      N.came = (N.came ?? 0) + K.food - N.lay; // stores()
+      N.lay = K.food;
+    }
     if (N.out && !s.parties.some(p => p.id === N.out)) N.out = 0;
     const side = s.sides[N.side],
       safe = 1 + Math.round(2.4 * (side?.fear ?? 0) + this.r('places') * 0.6),
@@ -1425,6 +1481,7 @@ export class Trade {
         });
         if (!p) return;
         for (const k in load) K[k] -= load[k];
+        this.purses.sets(p);
         N.out = p.id;
         return p;
       };
@@ -1496,24 +1553,29 @@ export class Trade {
         }
         return;
       }
-      const eat = N.folk * RATION,
+      const told = n.own && this.day - N.told < 2, // somebody else keeps the book of who lives and eats there, and what is left (stores)
+        eat = N.folk * RATION,
         room = N.houses * HOME + N.huts * HUT,
-        gone = (N.hunger > 0.6 ? 0.12 : N.hunger > 0.2 ? 0.02 : 0) + (N.folk > room + 3 ? 0.15 : 0); // no bread, or no roof for all of them
+        gone =
+          (N.hunger > 0.6 ? 0.12 : N.hunger > 0.2 ? 0.02 : 0) +
+          (N.folk > room + 3 ? 0.15 : 0) +
+          (this.purses.ease(n) < 0.25 ? 0.03 : 0); // no bread, no roof for all of them, or nobody who can pay for work
       if (!n.own) {
         N.folk = Math.max(
           0,
           N.folk - gone + (N.hunger <= 0.2 && K.food > 20 && N.folk < room + 2 ? 0.05 : 0),
         );
         if (gone) this.#seek(n, N, gone * 0.7); // the rest are dead
-      } else if (!(this.day - N.told < 2)) N.folk += (n.folk - N.folk) * 0.01; // nobody has looked for a while: they manage
+      } else if (!told) N.folk += (n.folk - N.folk) * 0.01; // nobody has looked for a while: they manage
       this.#roofs(n, N);
       this.#huts(n, N);
-      K.food -= Math.max(0, K.food - 60) * 0.03; // what no barn holds the mice have
-      K.food -= Math.min(K.food, eat);
-      K.food += [1.5, 2.2, 3, 0.6][season] * s.sky;
+      if (!told) {
+        K.food -= Math.max(0, K.food - 60) * 0.03; // what no barn holds the mice have
+        K.food -= Math.min(K.food, eat);
+        K.food += [1.5, 2.2, 3, 0.6][season] * s.sky;
+      }
       K[n.craft] = Math.min(60, K[n.craft] + 0.085 * N.folk * (1 - 0.6 * N.hunger));
-      if (!n.own || !(this.day - N.told < 2))
-        N.hunger = clamp(N.hunger + (K.food < 1 ? 0.1 : K.food < 8 ? 0.02 : -0.12), 0, 1);
+      if (!told) N.hunger = clamp(N.hunger + (K.food < 1 ? 0.1 : K.food < 8 ? 0.02 : -0.12), 0, 1);
       for (const k of ['wood', 'iron', 'wares']) if (k !== n.craft) K[k] *= 0.94; // what comes from elsewhere is used up
       if (!N.out && K.food > 26) {
         const need = this.nearNode(
@@ -1644,18 +1706,21 @@ export class Trade {
     if (E.since === null || E.folk < 50 || this.r('outside') > 0.02) return;
     const R = this.courts[N.side].will('coin');
     if (!R) return;
+    const boss = this.courts[N.side].regent ?? S.ruler;
     const trouble = E.folk / 600 + 0.5 * S.fear + 0.5 * S.uproar + N.hunger,
       hard = 0.75 * (1 - R.just) + 0.35 * R.bold;
     if (trouble * hard > 0.35 + 0.3 * R.greed) {
       const k = E.folk * (0.6 + 0.35 * this.r('outside'));
-      E.folk -= k;
+      const many = E.folk;
+      this.gates[n.id]?.torn(k / many);
+      E.folk = many - k;
       E.huts *= 0.2;
       E.since = Math.floor(this.day); // whoever still stays begins again
       E.wild = (E.wild ?? 0) + k / 2; // half of them take to the wood
       const near = this.set.nodes.filter(q => q.kind === 'town' && !q.own && !q.lone && this.s.nodes[q.id].side === N.side && this.s.nodes[q.id].folk > 5); // prettier-ignore
       for (const q of near) this.s.nodes[q.id].folk += Math.min(6, k / 2 / near.length); // and the others to the towns
       S.uproar = Math.min(1, S.uproar + 0.15);
-      this.note('torn down', n, { by: N.side, name: R.name, to: n.id, n: Math.round(k), w: 3 });
+      this.note('torn down', n, { by: N.side, name: boss?.name, to: n.id, n: Math.round(k), w: 3 });
     } else if (
       E.folk > 120 &&
       this.day - E.since > 96 &&
@@ -1665,8 +1730,9 @@ export class Trade {
       const k = E.folk * 0.5;
       E.folk -= k;
       E.huts *= 0.5;
+      this.gates[n.id]?.taken(0.5);
       N.folk += k;
-      this.note('joined the city', n, { by: N.side, name: R.name, to: n.id, n: Math.round(k), w: 2 });
+      this.note('joined the city', n, { by: N.side, name: boss?.name, to: n.id, n: Math.round(k), w: 2 });
     }
   }
   // Houses go up where people lie too close, on the ashes first. It takes hands, and timber: a town that fells its own is sooner done.
@@ -1720,10 +1786,13 @@ export class Trade {
     S.weary = Math.max(0, S.weary - 0.012);
     const court = this.courts[id],
       p = S.ruler;
+    // It brews for some days before anybody gets up: whoever is told of it in time, and does something about it, keeps the seat.
+    if (p && this.restless(id)) S.brews ??= d;
+    else delete S.brews;
     if (
-      p &&
-      this.restless(id) &&
-      (!p.you || d - p.since > 6) &&
+      S.brews !== undefined &&
+      d - S.brews > (p.you ? 7 : 2) &&
+      (!p.you || d - p.since > 10) &&
       this.r('rulers') < (p.you ? 0.08 : 0.02 * (1.2 - court.c.trust))
     )
       court.falls(court.holder('guard'));
@@ -2040,6 +2109,7 @@ export class Trade {
       const L = s.sides[was],
         S = s.sides[p.side],
         arms = L.arms * 0.6;
+      this.purses.pay(n.id, this.set.sides[p.side].seat, this.purses.of(n.id) * 0.4);
       L.arms -= arms;
       S.arms = Math.min(170, S.arms + arms);
       L.men *= 0.6;
@@ -2201,7 +2271,7 @@ export class Trade {
       this.#mourn({ ...p, men: p.men }, 'you', at, left.length > 0 || seen, e);
     if (p.robbed || p.slain) {
       const q = this.nearest(at.x, at.z);
-      if (q.d < 80) this.s.risk[q.i] = Math.min(1.5, (this.s.risk[q.i] ?? 0) + 0.35);
+      if (q.d < 80) this.#risky(q.i);
     }
     p.slain = p.hurt = 0;
   }

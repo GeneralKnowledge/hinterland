@@ -1,5 +1,6 @@
 // What is written in the book of what happened (base/ledger.js), said in words. name(id): what a place, a side or a gang is called.
 import { RANKS } from 'base/trade.js';
+import { TALES } from './wordof.js';
 const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows who'),
   HEIR = {
     ruler: {
@@ -86,7 +87,7 @@ export function told(e, name, when) {
       if (e.name) return up(`${e.name} was let go in ${to}. It had been somebody else.`); // of a theft of spears
       return up(`${by} met ${e.n} people in the deep forest who will not wait there again.`);
     case 'judged':
-      return up(`you stood before the seat of ${by}, and were ${{ warned: 'warned', fined: 'made to pay', shamed: 'stood in the square for everybody to see', banished: 'sent away' }[e.what]}.`); // prettier-ignore
+      return up(`you stood before the seat of ${by}, and were ${{ warned: 'warned', fined: 'made to pay', shamed: 'stood in the square for everybody to see', banished: 'sent away', cleared: 'let go, since nobody could say for certain that it was you' }[e.what]}.`); // prettier-ignore
     case 'let back':
       return up(`${by} let you in again.`);
     case 'murdered':
@@ -129,6 +130,14 @@ export function told(e, name, when) {
       );
     case 'joined the city':
       return up(`${e.name} let ${e.n} of the people before the gates of ${name(e.to)} count as its own.`);
+    case 'cheat caught':
+      return up(`the guards took ${e.name} by the collar before the gates of ${name(e.to)}, for selling what it was not${e.n > 2 ? ', and that was once too often' : ''}.`); // prettier-ignore
+    case 'word of':
+      return up(TALES[e.did](e, name(e.to)));
+    case 'before the judge':
+      return up(`${e.by}, the judge of ${name(e.to)}, ${e.what === 'banished' ? `sent ${e.name} out of the city` : `had ${e.name} stand in the square until noon`}, over stolen ${e.of}.`); // prettier-ignore
+    case 'moved inside':
+      return up(`${e.name} has saved enough for a room inside ${name(e.to)}, and has given the hut away.`);
     case 'house built':
       return up(`a house went up in ${name(e.to)}.`);
     case 'settled':
@@ -182,6 +191,20 @@ export function told(e, name, when) {
       );
     case 'appointed':
       return up(`${e.name} became ${e.what} of ${to}${{ kin: `. ${e.by ?? 'Somebody'} is a relative`, promise: ', as had been promised', paid: ', and it was not cheap' }[e.because] ?? ''}.`); // prettier-ignore
+    case 'looked at':
+      return up(`in ${to} they all look at what ${e.by} has on now, and not at ${e.name}.`);
+    case 'had a crown made':
+      return up(`${e.by} of ${to} had a crown made. It is said to be heavy.`);
+    case 'sold the crown':
+      return up(`${e.by} sold the crown of ${to}. The hat is warmer.`);
+    case 'dressed in bread':
+      return up(`there was no bread in ${to}, and ${e.by} came out in gold thread.`);
+    case 'decreed':
+      return up(`${by} ordered that ${{ shaven: 'nobody', 'guard bearded': 'every guard', 'guard only': 'only the ruler’s own guard', colour: 'nobody else' }[e.what]} in ${to} ${{ shaven: 'may wear a beard', 'guard bearded': 'is to have a beard', 'guard only': 'may wear a beard', colour: `may wear ${e.hue}` }[e.what]}.${e.of ? ` ${e.of} had ${e.what === 'shaven' ? 'had' : 'never had'} one.` : ''}`); // prettier-ignore
+    case 'kept the beard':
+      return up(e.what === 'guard bearded' ? `${e.by} of ${to} was told to grow a beard, and shaves every morning.` : e.what === 'colour' ? `${e.by} of ${to} goes on wearing the ruler's colour.` : `${e.by} of ${to} was told to shave, and has not.`); // prettier-ignore
+    case 'order lifted':
+      return up(`${{ shaven: 'people may have beards again', 'guard bearded': 'the guards may shave again', 'guard only': 'anybody may have a beard again', colour: 'people may wear what colour they like again' }[e.what]} in ${to}. ${e.name ?? 'Whoever ruled before'} had wanted it otherwise.`); // prettier-ignore
     case 'bribed':
       return up(`${by} gave ${e.name} of ${to} ${e.n} in coin.`);
     case 'held back':

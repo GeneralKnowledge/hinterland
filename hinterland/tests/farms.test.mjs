@@ -138,9 +138,11 @@ test('a rented plot is one that nobody else gets, and ends after a year', () => 
 });
 test('written down and read again, everything goes on the same', () => {
   const { t, f } = world(9, 40),
-    g = new Farms(sites, () => t);
+    u = new Trade(net(), new Ledger(copy(t.ledger.s)), 9, copy(t.s), START + 40), // everything of its own, as after opening a saved game
+    g = new Farms(sites, () => u);
   g.begin(9, START + 40, copy(f.s));
   t.advance(START + 70);
+  u.advance(START + 70);
   f.advance(START + 70);
   g.advance(START + 70);
   assert.deepEqual(copy(g.s), copy(f.s));

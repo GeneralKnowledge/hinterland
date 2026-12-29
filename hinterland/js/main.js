@@ -8,6 +8,7 @@ import { Stage } from 'base/stage.js';
 import { Walker } from 'base/walker.js';
 import { Prints } from 'base/prints.js';
 import { Scatter } from 'base/scatter.js';
+import { heaven } from 'base/climate.js';
 import { Sound } from 'base/sound.js';
 import { Traveller } from 'base/traveller.js';
 import { Follow } from 'base/follow.js';
@@ -40,10 +41,12 @@ import { Crows } from './crows.js';
 import { Starlings } from './starlings.js';
 import { Herons } from './herons.js';
 import { Colonies } from './marmots.js';
+import { Blackbirds } from './nests.js';
 import { Sandgrouse } from './sandgrouse.js';
 import { Goats } from './ibex.js';
 import { Vultures } from './vultures.js';
 import { Waterfowl } from './waterfowl.js';
+import { BeaverPlace } from './beavers/place.js';
 import { Finds } from './finds.js';
 import { Errands } from './errands.js';
 import { Life } from './life.js';
@@ -91,6 +94,8 @@ import { news } from './game/news.js';
 import { Wild } from './wild.js';
 import { Watch } from './watch.js';
 import { Law } from './law.js';
+import { Thieving } from './thieving.js';
+import { Company } from './guild.js';
 import { Outcasts } from './outcasts.js';
 import { saving } from './game/saving.js';
 
@@ -208,10 +213,12 @@ join(g, country(g));
 join(g, { rovers: new Foragers(g) }); // foxes and wild boar
 join(g, { ibex: new Goats(g) }); // wild goats on the ledges of the mountains
 join(g, { marmots: new Colonies(g) }); // on the mountain meadows
+join(g, { nests: new Blackbirds(g) }); // on the stools of a wood that was cut
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
 join(g, { shoals: new Fishes(g) }); // fish one can see, and salmon in autumn
 join(g, { herons: new Herons(g) }); // one to a stretch of shore, where the fish are
 join(g, { fowl: new Waterfowl(g) }); // ducks and swans on still water
+join(g, { beavers: new BeaverPlace(g) }); // in the wood west of the lake
 join(g, { under: floorOf(g, g.woods.things) }); // what lies on the forest floor
 join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
@@ -264,11 +271,14 @@ join(g, {
 join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the cities
 join(g, pages(g));
 join(g, { life: new Life(g) });
+air.skies.course = () => heaven(g.date(), st.seed); // one weather for the sky, the fields, the villages and what people say of it (base/climate.js)
 join(g, { snow: new Snow(g) }); // when it snows, and what everybody leaves behind in it
 join(g, { wild: new Wild(g) });
 g.wild.troubles = g.needs.troubled;
 join(g, { outcasts: new Outcasts(g) }); // those who were sent away, at their fires
 join(g, { law: new Law(g) }); // what is known against the traveller, and what is done about it
+join(g, { thieving: new Thieving(g) }); // creeping, purses, and other people's chests
+join(g, { company: new Company(g) }); // the thieves of a city, if there are any
 news(g);
 join(g, saving(g));
 // Others who are playing, where a server gave out this page (server/server.mjs); otherwise null.

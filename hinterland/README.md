@@ -34,6 +34,8 @@ is never on the map and nothing says where it is.
   how thick the wood is, below 0 is sand, beyond -1 is how red the sand is. `where.over` tells each land what the ground really is.
 - `js/shade.js` draws it: the sand's shader and the turf's, breaking up into each other between the two.
 - `js/air.js` is one sky: desert weather over sand, rain and mist over woods, thunderstorms (`wild`) over all of it, haze, dust and light somewhere between at a border.
+- There is one weather, `base/climate.js`, worked out from the date and the number of the world: what falls on the traveller, how dry the villages have it, what every field and city gets from its land, the floods at the fords and what carters say of it are the same. Nothing rolls dice for its own rain, and nobody's deeds change it.
+- There is one store of food in Birchholt and one in Ashcote: `lives/larder.js` says what could be sold there, `trade.stores` puts it before the carts and says what came and went. A raid, a cart that never arrives or a bad year is then felt at their tables; their households' own bread is never for sale.
 - `js/snow.js` (`g.snow`) is snow over this land and the tracks in snow and mud: `at(x, z)` how much lies there, `soft(x, z)` whether a foot sinks in. None in the sand, no tracks on bridges and planks.
 - `js/old-desert.js` and `js/peoples.js` are what each game's own `main.js` does to keep its land going. Each is a `stage.part()`, switched
   off whole when nobody is near enough to see it.
@@ -58,6 +60,7 @@ is never on the map and nothing says where it is.
 - `js/habitats.js` is where animals could live, and why there: `HABITATS.md`. Marshes themselves are ground, `fenOf` in `weald/js/shire.js`.
 - `js/oasis.js` is where water comes up in the desert, and how the ground lies there; `js/watering.js` is its water and who comes to it;
   `js/steppe.js` is the dry land round it: the gazelles' acacias and the old trap.
+- Water: `stage.ripples` (`base/ripples.js`, made in `js/game/country.js`). Whoever is drawn by `Bodies` or falls in through a `ring()` stirs it by itself; stones that stand in brooks come from `habitats.near('stream')`.
 - `js/overwater.js` is what stirs over still water: midges, dragonflies, rings where a fish came up. Worked woods are ground too, `copsesOf` beside `fenOf`.
 - `js/lads.js` is Dag and Fenn, two friends on the south shore of the lake. What stands there follows from how many days they have been there
   (`after`), what they do from the hour; nothing of it is saved. `lads.direct` lets a film ask for a moment. Their film is `film/lads.js`, its music
@@ -66,7 +69,8 @@ is never on the map and nothing says where it is.
   where one of them will be, and turns the throw so that the point arrives (`base/staging.js`); `film/duel.js` is where it is seen from and how slowly;
   `film/duel_sound.py` asks both when everything happens (what it is made of, for every fight: `film/fight_sound.py`). `tests/duel.test.mjs` measures that every
   blow arrives and that nobody jerks. `film/plate_fight.js`, `plate.js` and `plate_sound.py` are the same for The Man in Plate, whose corridor stands nowhere in
-  the world but only while the film plays. On bare ground, quickly:
+  the world but only while the film plays; `film/cup_fight.js`, `cup.js` and `cup_sound.py` those for The Cup, with an inn and its yard in the snow. On bare ground,
+  quickly:
   `node base/tools/staged.mjs hinterland/film/duel_fight.js from=2.2 to=3.4 look=12 at=4,1.4,1 see=0,1,0.5`.
 - `js/cinema.js` (`g.cinema`, `g.films`) plays films live in the game: `js/films.js` lists them, `film/<name>.js` holds the shots, `film/sound/` their finished
   sound (`tools/film-sound.mjs`). The sound leads and the picture follows. The game is set aside with `keep()` and comes back as it was; whoever was indoors
@@ -86,6 +90,7 @@ is never on the map and nothing says where it is.
   turn the ground over in the night after a given day (`feed(e, day)`, which follows from the day alone) and what is seen of it the next morning. A stolen hen goes through `g.yard.eaten()`.
 - `js/ibex.js` (`g.ibex`, on `base/ibex.js`): wild goats in the mountains, one herd at most to a square of 620 m. `herdsNear(x, z, r)` gives their ledges and meadows, the same in every world.
 - `js/marmots.js` (`g.marmots`, on `base/marmots.js`): marmots on the mountain meadows, at the burrows `g.habitats.near('colony')` gives. One killed is missing from its family as a rabbit is from its warren.
+- `js/nests.js` (`g.nests`, on `base/nests.js`): blackbirds' nests on the stools of a wood that was cut, at the places `g.habitats.near('nest')` gives; `brood(k, day)` says what lies in one on which day.
 - `js/sandgrouse.js` (`g.grouse`): a flock on the ground somewhere in the dry lands (`feeds(i, j, day)`), which flies to the nearest oasis at sunrise and drinks on its bare shore (`beach` in `js/oasis.js`).
   Somebody lost in the sand sees them go over towards the water.
 - `js/shoals.js` (`g.shoals`, on `base/shoals.js` and `base/run.js`) is every fish one can see: which kind lives in which water, and the salmon that go up the falls in autumn
@@ -93,6 +98,11 @@ is never on the map and nothing says where it is.
 - `js/starlings.js` (`g.starlings`) is one flock of a thousand over a marsh or a wood before dark, from autumn to spring (`tonight(place, day)`).
 - `js/herons.js` (`g.herons`, on `base/waders.js`): one heron to a stretch of shore; on the lake it stands where the shoals of `life/fish.js` are nearest to the bank.
 - `js/waterfowl.js` (`g.fowl`, on `base/fowl.js`): where ducks and swans are: `waters()` gives the bays of the lake and the meres, marsh pools, slow pools in brooks, millponds.
+- `js/beavers/` (`g.beavers`): the beavers' pond in the wood west of the lake. `pond.js`: a dam of sticks across the brook, and what is under water behind it on the land as it is
+  (asked by `map.js`, so everybody who asks `water()` knows it); how high it is follows the day (`byDay`), or `g.beavers.built` for a film. `works.js`: how dam, lodge, stumps and
+  felled trees look. `family.js`: six beavers from dusk to dawn, each choosing what to do next. `place.js`: all of it as one part of the game, `spots()` to look from, `drink()` for deer.
+  Where the land beside the full pond is nearly flat it turns to marsh (`marshy()`), so reeds, lilies, frogs and dragonflies come by the rules in `js/habitats.js`; `schools()` tells
+  `js/shoals.js` where fish live, `LIVE.beavers` there which kinds.
 - `js/vultures.js` (`g.vultures`): over the dry lands by day, and down one after another to what has died there; a dozen of them eat the meat off it (`meat`). `aged(id, rest, day)` says
   where an old gazelle has died in the night.
 - `js/lone.js` says where fishermen, hunters, charcoal burners and millers live, and clears the ground and treads the paths there. `js/loners.js` is who they are and
@@ -109,6 +119,7 @@ is never on the map and nothing says where it is.
   `brewing.js`: a different house brews every week or so; in Birchholt and Ashcote that household then has `holds.ale`.
   `thatching.js`: from spring to autumn some roof is always being mended, and what was laid stays brighter for most of a year.
   `children.js`: the older ones lead the oxen, keep the geese or goats, scare crows, mind a small one or fetch wood; the rest play, and in the evening all do.
+- `js/customs/water.js` is who fetches water from the village's well, morning and afternoon: somebody from each house, a child if one can carry it. `js/commons.js` draws the well.
 - `js/customs/meals.js` is when and where a village eats while the year is warm: round a pot before the door, and at noon at the edge of the field, where somebody brings
   the basket. On the farms `js/homesteads/days.js` does it, with milking (`stock.js` says who gives milk and where the stool stands) and feeding the hens. Who is behind the
   door of a farmhouse or hut, and at what: `Days.inside` and `Loners`, seated by `base/athome.js`.
@@ -132,6 +143,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | What is in reach, and the two buttons for it | `taking.js` | offers something in its `hands(st)` |
 | Fighting, and waking up afterwards | `beaten.js`; whom a blow is meant for, `base/fight.js`, which asks `g.crowd.marks()` | |
 | What everybody has on | `base/clothes.js`, asked by `base/people.js`; how warm it is where they live comes from `main.js` | whoever makes a body gives it `trade` or `job`, `rank` (0 to 1), `sex` and `house` if known |
+| What is worn at a court, beards, crowns, orders about them, and how far a fashion has got in the streets | `base/fashion.js`, one `Fashion` for each `Court` (`trade.court(side).fashion`, saved in its `c.style`); hair, beards, glasses and finery themselves `base/looks.js` and `base/finery.js` | `js/court.js` hands `mode`, `own` and `set` to the city's `world.style`, and `base/people.js` dresses everybody by it; a ruler who is played orders through `decree`, `lifts` and `asks` |
 | How tall everybody is | `base/stature.js`, asked by `base/people.js`; from `grows` (their parents) and `thin` (hunger as a child), which are kept with the person | whoever brings somebody into the world gives them `grows: blood(id, parents)`; with neither, it follows from their id. A `tall` given with a body wins |
 | What a blow meets, and how people fight | `base/solid.js`, `base/brawl.js`; `base/swing.js` (every cut and thrust is made for the place it is aimed at, and who aims well depends on training, on what the other always does, and on their own injuries) | |
 | What is wrong with whose body: wounds, a twisted ankle, a lost arm | `base/wounds.js`, at `people.wounds`; the movements read it by `base/frail.js`. While the page is open. What was taken off for good is also in `trade.lives.maimed`, which is saved; so far only for those of a city | asks `wounds.now(p)` |
@@ -141,6 +153,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Lines that charge: speed, weight, who stands behind whom, the slope, arrows that really fly; and what is told of it afterwards | `base/charge.js` (`Line`, `Volleys`, `Tale`); the page and the field, `js/lines.js` | `battle.line(men, { form, pace })` |
 | How a side fights | `base/commander.js`: whoever leads tries each order out in small battles by the same rules; the better they are, the more orders and the truer. What went other than hoped stays with them (`learns`) | `decide(who, us, them, hill, tries)` |
 | Many people fighting: the shield wall, who loses heart and runs, who lies there hurt, crawls, or is carried off | `base/battle.js` (the rules, no drawing), `base/battlefield.js` (how it is seen: the nearest 64, 40 on a phone, have bodies and real blows, the others are drawn by a `Throng` and follow the same rules in simpler form) | started by `g.arena.start('uprising')` or `'army'`; anybody else makes a `Battle`, fills it with `add` and `wall`, or calls `uprising`, and hears of it by `onFell`, `onDies` and `onOver` |
+| One man in full plate against many: cuts through several in one swing, boot, headbutt, lifts them by the throat; they hang on to him and look for the gaps | `base/plated.js` (`Plated`, `MOVES`, `alone`): each movement is made from key poses for who stands where, and hits whoever is really in the way; `battlefield.js` puts `base/suit.js` on him | `g.arena.start('plate')` (fifty) or `'plates'` (a hundred) |
+| Staffs, hoes, forks, flails, clubs, rakes and spades as weapons | `base/shed.js` (`SHED`) | `gear` 8 to 14; `js/lines.js` `arms: 'shed'` |
 | The order of one frame, how fast time goes, the hour the sky shows | `frame.js` | calls `jumped()` after changing the hour, `dazzle()` after a doorway |
 | What is being watched | `js/watch.js` | `g.watch.on`; while it is true the traveller is wherever the camera's subject is, unseen, and nothing is saved |
 | Whose life one is living (`st.life`), and choosing it | `js/life.js`; each kind of life in `js/life/` | asks `g.life.now`: null for nobody in particular, else `{ kind, name, home, side }` |
@@ -167,13 +181,23 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | How many live in each of the towns on the trade roads, their food, houses, hunger and whose they are | `s.nodes` in `base/trade.js`, always | near it, the same numbers are what `base/world.js` shows and changes (`book()` in trade.js, `share()` in world.js): whoever is killed, comes or goes in the street is written there, and there are as many people to meet as it says. Birchholt and Ashcote are counted by `js/village.js`, which writes them in |
 | Carts, gangs, garrisons, rulers, wars | `base/trade.js`, one `Trade` for the whole map | the same (`hit`, `settle`, `plunder`, `fell`) |
 | The court of each city: its great houses, who has which post, who is really obeyed, who comes next | `base/court.js`, one `Court` for each side (`trade.court(side)`, saved in `trade.s.sides[side].court`); their bodies, voices and what the traveller can do with them, `js/court.js` (`city.hall`) | asks `holder(post)`, `regent`, `ruler`, `power()`, `will(post)`, `c.reigns`; a new backer goes into `c.backers`; what a ruler does to their own people goes through `wronged()`, the only place where it becomes numbers, and `dares()` says whether anybody has had enough. `city.hunts()`: whether a city's guards go after whoever is playing |
-| What happened to somebody, and what they fear, long for and are sorry about because of it | `base/memory.js` (`trade.lives`, saved in `trade.s.lives`); those in the wild, and in the cities whoever the traveller struck or who saw it; Birchholt and Ashcote are weighed from their own book by `lives/marked.js`, which `trade.lives` asks. What somebody has lost for good (a limb, an eye, a scar): `lost(id)`, written by `maimed` | `happened(…)`, once for each thing that happens; nobody keeps a list of feelings of their own |
+| What happened to somebody, and what they fear, long for and are sorry about because of it | `base/memory.js` (`trade.lives`, saved in `trade.s.lives`); those in the wild, and in the cities whoever the traveller struck or who saw it; Birchholt and Ashcote are weighed from their own book by `lives/marked.js`, which `trade.lives` asks. What somebody has lost for good (a limb, an eye, a scar): `lost(id)`, written by `maimed`. What they have learned to do: `knows(id)` | `happened(…)`, once for each thing that happens; nobody keeps a list of feelings of their own |
+| Who "somebody from there" is, when anything in the trade of the map needs one (who asks, who hides grain, who goes to live in the wild), and what is in their house | `base/residents.js` (`trade.residents`), told by `js/residents.js`: the two villages, the homesteads, the street of each city. It keeps nothing, it only looks. Elsewhere `base/folk.js` makes up a few |
+| Who lives before the gates of a city | `base/gatefolk.js` (`trade.gates`): households by name, among those `outside(id)` in `base/trade.js` only counts. `js/gatefolk.js` gives them a hut and a day, `js/loners.js` draws them |
+| Coin | `base/purses.js` (`trade.purses`) for a place, and each household for itself: homesteads and the city's street are paid out of the purse of the place and spend into it. The two villages keep a book of their own (`lives/`), in which coin only changes hands |
+| Whoever has left one place for another | `trade.s.road` (`base/residents.js`), until somebody takes them in. Their memories go with them (`becomes()` in `base/memory.js`) |
+| Who has been struck, and who saw it | `trade.lives`, told by `js/minds.js` for cities, homesteads, lone houses |
 | People who live in the wild: which bands there are, what they have come to believe and do | `base/bands.js` (`trade.bands`, saved in `trade.s.bands`) | the same (`of`, `takeIn`, `leaves`) |
 | What they do all day: who hunts, scouts, scrapes, sews, fetches and keeps watch, and what is carried from one to the next | `base/campday.js`, worked out anew each day; what comes of it (`racks`, `hides`, `wood`, `young`, a man's `made`) is on the band in `base/bands.js` | `g.wild.plan(b, day)`, then `at(P, id, u)` and `yardAt(P, b, u)` |
 | Their fires as someone finds them, and living as one of them (`st.savage`) | `js/wild.js`; the course of a night in `js/gathering.js` | asks `g.wild`: `best`, `cards`, `direct` (for films); `g.village.wild()` may hand over cards of its own |
 | Milk and cheese of a homestead, and its household work: washing days, the line, the dairy, churning, spinning | `js/homesteads/dairy.js` (numbers, in `h.milk` and `h.cheese`), `js/homesteads/chores.js` (who does it when, and how it looks at that hour) | `days.js` asks `morning` and `chore`; the farm people's milking should follow `milk(o, h, day)` |
 | The homesteads: which families there are, their gardens, stores and coin, and a plot the traveller rents | `js/homesteads.js`, with `js/homesteads/life.js` | asks `g.farms`: `has`, `take`, `give`, `pens` |
 | The households of the two streets in `LIVED` (Meridian inside the first gate, the middle of Hartholm's grown quarter): who they are, whose door it is, work, coin, debts, what is ordered, sold and thrown into the gutter | `js/street/rules.js`, for `js/city.js` | asks `g.cities[n].street`: `owner(i)` for a door's number, `street.houses`; changes it only through its methods (`struck`, `sell`, `give`, `takes`, `brings`) |
+| What is told of a named person beyond the place where it happened | `js/wordof.js`: out of what the streets and the two villages write down for themselves into the one ledger (`kind: 'word of'`) | a line in `STREET` or `VILLAGE`, and one in `TALES` |
+| What was stolen on those streets, who saw it, who is thought to have done it, and what the city's judge decided | `trade.cases[city]` (`base/cases.js`); who is tempted, `js/street/thefts.js` | `done(…)`, for anybody who takes something in a city |
+| Thieves on those streets who have found each other, if there are any: who, their box, their work, what they have to do with whoever is playing | the street's own state (`s.guild`, `s.did`), `js/street/guild.js`; how one meets them and what is said, `js/guild.js` | asks `street.guild`: `has(id)`, `on`, `held()`, `work()`. Something new to ask of whoever is playing is one kind in `work()`, and only what is really so |
+| Creeping, and what whoever is playing takes from purses and rooms in a city | `js/thieving.js` (`st.book.thieving`); who hears and sees it, `base/unheard.js` | clothes that are quieter: `hush` in `js/wares.js`; a new place where things are kept: `CHESTS` |
+| Who learns what from whom on those streets | `p.learns` of a person of the street, in `js/street/apprentices.js`; how well they know it: `trade.lives.knows(id)` | a new trade that takes years to learn: `teaches(h)` in `js/street/rules.js` |
 | The stores of a city's tavern, brewhouse, smithy and stable, and every load on its way to them; who owes whom at the dice | `base/workshops.js` and `base/tavern.js`, one `Works` for each city in `base/trade.js` (`trade.works`) | asks `city.places.works`: `wants`, `send`, `arrive`, `bring`, `buy`, `sell`; `own = true` if somebody else carries everything |
 | Where those buildings stand, who is in them at what hour, the fights in the tavern | `js/places.js`, one `Places` for each city (`city.places`); the counter and the dice, `js/game/inn.js` | asks `city.places`: `inside`, `front`, `gossip`; and `g.stables.pens()` for every stall of both cities |
 | The pub with three seats, and what is behind it of an evening | nobody saves it: `js/clubs.js`, one `Clubs` for each city (`city.clubs`), picks who belongs to it from the city's people and the world's seed; `base/backroom.js` builds it | `js/city.js` asks it where its people are, taking asks for its hands, `g.vale.rooms` keeps the room behind. Look: `node hinterland/tools/clubs.mjs` |
@@ -182,6 +206,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Its houses, who is where at what hour, what can be bought and done there | `js/wayside.js` (`g.wayside`), a `Places` with four houses | `stay(p, day)` gives a party of the trade its place in the yard |
 | What happens at an inn when it snows | `base/snowed.js`, in the inn's own `w.storm`; what happened to whom goes into `trade.lives` with `facts`, for telling | `js/yarns.js` turns one moment into a sentence and makes up nothing; `Lodge.spoken` is what the room hears |
 | What the inside of a home looks like | nobody saves it: `base/household.js` arranges it from who lives there and the house's number, `base/chambers.js` divides it into rooms, `base/within.js` builds them when somebody opens the door; the castle's rooms are `js/palace.js` | `js/indoors.js` says which houses there are and who lives in them, and asks the cities, `g.village`, the homesteads and the ledger; walking and taking ask `g.indoors`. How alike homes are: `tools/alike.mjs`, `tests/alike.test.mjs` |
+| What a house remembers, whoever lives in it now | `base/dwelt.js`; the book is in the street's `s.past`, in `rest.dwelt` of the two villages and in `s.at[id].past` of a homestead. A farmhouse outlives its family: `A.empty` in `js/homesteads/life.js`, two years until it has fallen in |
 | What stands round a house, and who had it before | nobody saves it: `base/tenure.js` works it out from the house's age and who lives there now (`js/dweller.js`, the same answer the rooms get), `base/belongings.js` draws it | `js/yards.js` for a house, `hands` there to look at a thing; a past made elsewhere has the same form |
 | Carts that were robbed, and what becomes of them | `js/wrecks.js`, run by the days of `base/trade.js`; who comes for one while the traveller looks, `js/salvage.js`; the rules of time, `base/salvage.js` | `g.roads.wrecks.leave(x, z)`; a story that needs one says so with `wreck()` |
 | What must never be forgotten | `base/ledger.js` (`st.book`) | `note()` |
@@ -267,8 +292,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   built a shrine, where followers then gather. Whether anybody believes them is `lives/faith.js` as for everybody else; it never makes it rain.
   The same page lets them foretell something, pay somebody to be on their side, join what others began and ask to lead it (`lives/omens.js`, `lives/company.js`).
   Beggars and orphans come to the two places (`lives/poor.js`); whoever is fed often enough can be asked along, and `js/following.js` has them walk where the traveller walked.
-  How many they are and how many of them go hungry is written into the book of the roads (`#told`). What is not joined yet: what lies in the households'
-  own stores and purses is only in `lives/`, and what the roads bring there is only the market's.
+  How many they are and how many of them go hungry is written into the book of the roads (`#told`). What lies there for sale is the same on both sides (`lives/larder.js`); the coin of their
+  households and what lies in their own stores is only in `lives/`.
 - `js/nerve.js` has the year of the wild animals: who is heard when, and how few packs of wolves dare to come at people.
 - `js/wilds.js` says where in the forest there are bears (one square of 900 m in four, far from houses and the lake, asleep in winter), and brings owls,
   bats and squirrels to wherever the traveller is (`base/wild.js`). A dead bear is remembered in `st.book.wild.bears`; another comes after two years.
@@ -332,6 +357,11 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 - Watch at speed: Normal, Fast (4 times) and Faster (10) let the whole world go faster, in steps of a tenth of a second; a telephone that can't keep up goes as fast as
   it can. It falls back to Normal when whoever is followed begins something new, or just before what a scene's `next` says is coming, which is also where Skip ahead
   goes. `next` judges from how things stand (how tired the deer is); nothing is played through beforehand.
+- `js/watch/flow.js` is a film in one breath, for a scene with `flow` instead of beats: the camera glides about a place, rises, crosses the land while the days rush by, and
+  comes down at the next. Nobody acts in it. A place says where, on which day of the year and at what hour, and what is said once it is to be seen; the traveller stands
+  aside meanwhile, for animals are only there round the traveller. `stage.looks` holds the camera, `stage.eyes` how fast it gets used to the light. The buttons fade after four
+  seconds without a touch, for whoever records the screen. `js/watch/nature.js` is the film of the wild things, "A year by the water". To see one place of it: start it and
+  call `game.watch.film.begin(i)`.
 - `js/watch/found.js` holds stories that happened by themselves, each in a world of its own: a seed and a choice of events, no more. `js/watch/tales.js` plays one,
   day by day, in the words of the world's own record; an event that is not there ends it. `tools/seek-stories.mjs` finds them, by living through many worlds
   with nobody in them. After any change to the rules run `node hinterland/tools/seek-stories.mjs check`: other rules make other worlds.

@@ -40,8 +40,8 @@ test('six years in three worlds, and every number is still one', () => {
     const t = begun(seed, 6 * YEAR);
     assert.equal(wrong(t.s), null);
     const { lives, ...rest } = t.s;
-    assert.ok(JSON.stringify(lives).length < 100e3); // what happened to whom, base/memory.js: about 35 of it in the wild, 45 at the inns (base/snowed.js)
-    assert.ok(JSON.stringify(rest).length < 142e3); // needs.js has 25 of it, the taverns and their guests 10, the four inns 26, bands.js 7
+    assert.ok(JSON.stringify(lives).length < 150e3); // between 91 and 141 of it in six worlds: what happened to whom, base/memory.js: about 35 of it in the wild, 45 at the inns (base/snowed.js), up to 35 before the gates
+    assert.ok(JSON.stringify(rest).length < 165e3); // the households before the gates and those on the road have 15 of it, needs.js has 25 of it, the taverns and their guests 10, the four inns 26, bands.js 7
     for (const S of Object.values(t.s.sides))
       assert.ok(S.men >= 0 && S.men <= 220 && S.arms >= 0, `${S.men} men, ${S.arms} arms`);
     for (const N of Object.values(t.s.nodes)) for (const k in N.stock) assert.ok(N.stock[k] > -0.001, k);

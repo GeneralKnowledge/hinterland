@@ -1,0 +1,151 @@
+// Who really lives where, for everything in the trade of the map that deals with "somebody from there" (base/residents.js): the people of the two villages
+// (village.js), the families of the homesteads (homesteads/life.js), and in each city those of the street whose people are somebody (street/rules.js).
+import { PENCE, YEAR } from './street/rules.js';
+import { CROPS } from 'base/garden.js';
+
+export const BODY = 3000; // street/street.js: a body in the city has the number of its person and this
+
+export function residents(g, trade) {
+  const R = trade.residents,
+    { village } = g,
+    // whoever is wronged by the traveller remembers it as they do everything else
+    hurt = (id, k) =>
+      trade.lives.happened({ who: ['you'], to: id, thing: 'the accusation', did: 'accused', living: 1, wrong: Math.min(1, 2 * k) }); // prettier-ignore
+  if (village?.resident)
+    R.add('village', {
+      own: true, // they hide things, steal and are found out by themselves (lives/)
+      at: node => village.residents(node),
+      of: id => village.resident(id),
+      tie: (p, q) => Math.max(0, village.L.feel(p, q)),
+      pay: (id, n) => village.into(id, 'coin', n),
+      feed: (id, n) => village.into(id, 'bread', n),
+      free: id => village.L.mayGo(id),
+      goes: (id, why) => village.goes(id, why),
+      hurt,
+    });
+  // Whoever is playing, for those who have lost something and wonder (base/cases.js). They live nowhere in particular.
+  R.add('you', {
+    at: () => null,
+    of: id => (id === 'you' ? { name: 'you', node: null, house: null, coin: g.st.bag.coin ?? 0, bread: g.st.bag.food ?? 0 } : null), // prettier-ignore
+    pay: (id, n) => (g.st.bag.coin = Math.max(0, (g.st.bag.coin ?? 0) + Math.round(n))),
+  });
+  const farms = () => g.farms?.life;
+  R.add('homesteads', {
+    at: node => farms()?.grown?.(node) ?? null,
+    of(id) {
+      const o = /^farm:\d+$/.test(id) && farms()?.somebody(+id.slice(5));
+      if (!o) return null;
+      const { p, h, node } = o;
+      return {
+        name: `${p.name} ${h.line}`,
+        node,
+        house: `${node}/${h.i}`,
+        coin: h.coin,
+        bread: fed(h) / h.folk.length,
+      };
+    },
+    pay(id, n) {
+      const o = farms().somebody(+id.slice(5));
+      if (o) o.h.coin = Math.max(0, o.h.coin + n);
+    },
+    free: id => farms().mayGo(+id.slice(5)),
+    goes(id, why) {
+      if (why === 'wild') return farms().goes(+id.slice(5));
+      const o = why === 'dead' && farms().somebody(+id.slice(5)),
+        N = o && trade.s.nodes[o.node];
+      if (!o) return;
+      N.folk = Math.max(0, N.folk - 1);
+      farms().killed(farms().site[o.node], o.p.id);
+    },
+    hurt,
+  });
+  // Those before the gates of a city are nobody's business inside, so nothing is looked for among them; but whoever asks about one of them by name is told.
+  const gate = id => trade.gates[String(id).split(':')[1]];
+  R.add('gates', {
+    at: () => null,
+    of(id) {
+      const G = /^gate:/.test(id) && gate(id),
+        o = G && G.find(id);
+      return o
+        ? {
+            name: o.p.name,
+            node: G.id,
+            house: `gate:${o.h.id}`,
+            coin: o.h.coin,
+            bread: Math.max(0, 3 - o.h.thin),
+          }
+        : null;
+    },
+    pay(id, n) {
+      const { h } = gate(id).find(id);
+      h.coin = Math.max(0, h.coin + n);
+    },
+    goes: (id, why) => (why === 'dead' ? gate(id).dies(id) : gate(id).leaves(gate(id).find(id).h, why)),
+    hurt,
+  });
+  for (const city of g.cities ?? []) {
+    const S = () => city.street?.street ?? null, // there are none before somebody has come near for the first time
+      person = id => {
+        const [name, n] = String(id).split(':');
+        return name === city.name && +n >= BODY ? (S()?.s.people[n - BODY] ?? null) : null;
+      };
+    R.add(city.name, {
+      at(node) {
+        const s = node === city.name && S();
+        return s ? s.houses.flatMap(h => s.grown(h)).map(p => `${city.name}:${BODY + p.id}`) : null;
+      },
+      of(id) {
+        const p = person(id),
+          s = p && S();
+        if (!p) return null;
+        const h = s.of(p);
+        return {
+          name: p.name,
+          node: city.name,
+          house: h.id,
+          coin: h.coin / PENCE,
+          bread: h.bread / h.folk.length,
+          care: p.kind,
+          post: h.trade === 'guard' && s.grown(h)[0] === p ? 'guard' : null,
+        };
+      },
+      pay(id, n) {
+        const h = S().of(person(id));
+        h.coin = Math.max(0, h.coin + n * PENCE);
+      },
+      feed(id, n) {
+        const h = S().of(person(id));
+        h.bread = Math.max(0, h.bread + n * h.folk.length);
+      },
+      // into the wild, or with a band: then they are there, and not on the road
+      goes: (id, why) => (why === 'dead' ? S().dies(person(id).id) : S().goes(person(id).id, why, !['wild', 'robber'].includes(why))), // prettier-ignore
+      hurt,
+    });
+  }
+}
+// The road, as a street sees it (street/rules.js): in pence, and by the numbers its people have there.
+export const road = (trade, name) => ({
+  goes: (folk, pence, why) =>
+    trade()?.residents.leaves({ from: name, why, coin: pence / PENCE, folk: folk.map(({ id, ...p }) => ({ ...p, mind: `${name}:${BODY + id}` })) }), // prettier-ignore
+  // A child by itself, of an age between these two, who wants to learn something.
+  child(from, to) {
+    return this.comes(1, m => {
+      const age = (trade().day - m.folk[0].born) / YEAR;
+      return m.folk.length === 1 && age >= from && age < to;
+    });
+  },
+  comes(most, fits = m => m.folk.some(p => (trade().day - p.born) / YEAR >= 17)) {
+    const R = trade()?.residents,
+      m = R?.comes(name, { most, fits });
+    return (
+      m && {
+        coin: m.coin * PENCE,
+        why: m.why,
+        from: trade().node[m.from]?.name ?? 'the hills',
+        folk: m.folk.map(q => ({ ...q, settles: id => R.settles(q, `${name}:${BODY + id}`) })),
+      }
+    );
+  },
+});
+// How many days for one what lies in the store of a homestead would last.
+const fed = h => 2 + Object.entries(h.store).reduce((n, [c, k]) => n + k * (CROPS[c]?.feeds ?? 0.2), 0);

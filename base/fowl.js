@@ -29,7 +29,9 @@ const HOW = {
     duckling: { draft: 0.052, room: 0.16, hold: 1, slow: 0.3, fast: 1.5 },
     swan: { draft: 0.25, room: 1.5, hold: 4, slow: 0.25, fast: 1.1 },
   },
-  SEEN = 170;
+  SEEN = 170,
+  RIDES = 0.5, // no bigger than this on her back
+  BACK = 0.33; // how high that is above her keel
 
 export class Fowl {
   // land: { h(x, z), level(x, z): how high the water stands, dark(): 0..1, year(): 0..1 since the first day of spring,
@@ -294,6 +296,11 @@ export class Fowl {
             : f.goal,
           l = far(b, g);
         pose = this.#idle(b, dt, night);
+        // not with them on her back
+        if (b.do === 'upend' && b === (mate ?? lead) && f.young.some(y => y.up || y.keen)) {
+          b.do = 'swim';
+          pose = this.#idle(b, 0, night);
+        }
         // whoever stays behind stops eating
         if (i && l > 5) pose = { low: 0, look: 0, tip: 0, still: 1.6 };
         if (l > 0.8 && !night) [go, yaw] = [H.slow * pose.still * 1.3, way(b, g)];
@@ -306,8 +313,12 @@ export class Fowl {
     const head = mate ?? lead,
       K = HOW[f.young[0]?.kind] ?? H;
     f.young.forEach((b, i) => {
-      const q = i ? f.young[i - 1] : head,
-        gap = i ? (swans ? 0.55 + 0.5 * b.size : 0.26) : swans ? 1.2 : 0.42,
+      if (swans && this.#rides(f, b, i, head, dt, busk, night)) {
+        if (far(b, who) < SEEN) out.push(b);
+        return;
+      }
+      const q = i && !b.keen ? f.young[i - 1] : head,
+        gap = b.keen ? 0.45 : i ? (swans ? 0.55 + 0.5 * b.size : 0.26) : swans ? 1.2 : 0.42,
         g = { x: q.x + sin(q.yaw) * gap, z: q.z + cos(q.yaw) * gap },
         l = far(b, g),
         still = l < 0.35 && head.v < 0.1,
@@ -318,5 +329,42 @@ export class Fowl {
       if (far(b, who) < (swans ? SEEN : 60)) out.push(b);
     });
     if (!swans && flee && Math.random() < dt * 0.5) this.say('quack', lead);
+  }
+  // As long as they are small, up to three of them climb on to her back, between the wings, to rest: for a while, and not all at the same time.
+  // By night, and when he goes for somebody, all that find room do.
+  #rides(f, b, i, on, dt, busk, night) {
+    if (b.size > RIDES || i > 2) return false;
+    b.ride = (b.ride ?? (Math.random() < 0.5 ? R(5, 60) : -R(5, 70))) - dt;
+    if (busk || night) b.ride = max(b.ride, 6);
+    if (b.ride < -b.wait_) b.ride = R(30, 90);
+    b.wait_ ??= R(70, 220);
+    const want = b.ride > 0 && abs(on.tip) < 0.08,
+      c = cos(on.yaw),
+      s = sin(on.yaw),
+      // where it sits: one behind the other, a little to the left and to the right
+      [ax, az] = [(i - 1) * 0.08, -0.1 + 0.12 * i],
+      x = on.x + ax * c + az * s,
+      z = on.z - ax * s + az * c,
+      up = (b.up ??= 0);
+    b.keen = want; // it makes for her side
+    if (!want && !up) return false;
+    // it comes alongside first, from behind
+    if (want && !up && hypot(x - b.x, z - b.z) > 0.75) return false;
+    b.up = to(up, want ? 1 : 0, dt * 2.2);
+    if (b.up < 0.02 && !want) return ((b.up = 0), false);
+    const u = b.up,
+      off = 0.6 * (1 - u);
+    // no faster than it can scramble
+    const dx = x + s * off - b.x,
+      dz = z + c * off - b.z,
+      step = min(1 - exp(-6 * dt), ((0.9 + on.v) * dt) / (hypot(dx, dz) + 1e-6));
+    b.x += dx * step;
+    b.z += dz * step;
+    b.yaw += wrap(on.yaw + (i - 1) * 0.25 - b.yaw) * (1 - exp(-dt * 3));
+    b.v = on.v;
+    const pose = this.#idle(b, 0, night);
+    this.#pose(b, dt, { low: night ? pose.low : 0, look: 0.5 * sin(this.t * 0.4 + b.seed * 9), tip: 0 });
+    b.y = this.land.level(b.x, b.z) - HOW.swan.draft * b.size * (1 - u) + u * (on.y - this.land.level(on.x, on.z) + (BACK - 0.03 * i) * on.size);
+    return true;
   }
 }

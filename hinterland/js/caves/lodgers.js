@@ -8,7 +8,8 @@ import { Puffs } from 'base/water.js';
 import { hash } from 'base/random.js';
 import { STONE, WOOD, BURNT, GLOW, STRAW, IRON } from 'base/homes.js';
 import { bowls, jug, straw } from 'base/furniture.js';
-import { basket, billets, bucket, hide, put, rag, sack, stacked, stick, stool, twigs } from 'base/goods.js';
+import { billets, bucket, hide, put, rag, sack, stacked, stick, stool, twigs } from 'base/goods.js';
+import { woven } from 'base/stores.js';
 
 const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))),
   no = { solid: false };
@@ -154,7 +155,10 @@ export function furnish(plan, home, n) {
     q => stacked(q, 1 + 0.6 * h(1, 20), 0.5 + 0.4 * h(2, 20)),
     q => (sack(q, 11), sack(put(q, 0.46, 0, 0.12, 0.7), 14)),
     q => (bucket(q), jug(put(q, 0.32, 0, 0.12), seed), bowls(put(q, -0.3, 0, 0.1), seed)),
-    q => (basket(q), h(3, 20) < 0.5 && basket(put(q, 0.5, 0, 0.2, 1))),
+    q => (
+      woven(q, h(6, 20), { form: 'back' }),
+      h(3, 20) < 0.5 && woven(put(q, 0.6, 0, 0.2, 1), h(7, 20), { form: 'bushel', holds: 'nuts', full: 0.5 })
+    ),
     q => h(4, 20) < 0.6 && hide(q),
     q => stool(q),
     q => billets(q, 7, 0.4, seed),

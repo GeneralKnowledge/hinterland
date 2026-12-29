@@ -6,6 +6,8 @@
 // The sheds are real. Grain that somebody puts away is taken out of the town's own stock, and goes back into it when the door is opened. What a thief has
 // came out of somebody's savings. Who knows about it is written down with it, and so is what they believe, which may be wrong.
 //
+// Where a game knows who really lives in a place (residents.js) it is one of them, with what their household has. The others are made up here, a few to a place.
+//
 // Kept in trade.s.needs, plain data:
 //   folk   { id: { id, name, node, care, coin, bread, gone } }  care: how much other people's troubles are theirs (0 to 1); bread: days of food at home
 //   sheds  { id, node, who, holds, n, day, why, from, known, over, how }  holds: 'grain', 'savings', 'loot' or 'nothing'; n: of grain, or coin;
@@ -14,7 +16,10 @@ import { hash } from './random.js';
 
 const EACH = 5,
   KEEPS = 8, // days a shed that has been opened is still talked about
-  num = id => +id.slice(1),
+  num = id =>
+    Number.isFinite(+id.slice(1))
+      ? +id.slice(1)
+      : [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1e6, 7),
   clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Folk {
@@ -32,9 +37,11 @@ export class Folk {
     return l[Math.floor(this.r() * l.length)];
   }
   person(id) {
-    return this.s.folk[id];
+    return this.s.folk[id] ?? (id && id !== 'you' ? this.trade.residents.person(id) : undefined);
   }
   at(node) {
+    const real = this.trade.residents.at(node);
+    if (real?.length) return real;
     const { folk } = this.s;
     if (this.of !== folk) {
       // who lives where, put together once
@@ -59,6 +66,7 @@ export class Folk {
   }
   // What two people are to each other: from 0, nothing, to 1, very close. It stays as it is.
   tie(p, q) {
+    if (p.real && q.real && p.id !== q.id) return this.trade.residents.tie(p, q);
     return p.id === q.id ? 1 : p.node !== q.node ? 0 : hash(Math.min(num(p.id), num(q.id)), Math.max(num(p.id), num(q.id)), 1611) ** 2; // prettier-ignore
   }
   hungry(p) {
@@ -66,6 +74,11 @@ export class Folk {
   }
   poor(p) {
     return clamp(1 - p.coin / 20, 0, 1);
+  }
+  // One of these for something that is the business of whoever has that post, where anybody is known to have it.
+  whose(l, post) {
+    const has = l.filter(p => p.post === post);
+    return this.one(has.length ? has : l);
   }
   // How likely it is that somebody is seen: there is a guard who has eaten, one who hasn't, or nobody at all on the post.
   watched(node) {
@@ -205,15 +218,21 @@ export class Folk {
   // ---------------------------------------------------------------- once a day
   dawn() {
     const { s, needs, trade } = this;
+    // where it is known by now who lives there, those who were made up before had never been there, unless the traveller has spoken to one
+    const made = (id, node) => id?.[0] === '~' && !!trade.residents.at(node)?.length;
+    s.asks = s.asks.filter(a => a.met || a.taken || a.kind === 'wild' || !made(a.who, a.node));
+    s.sheds = s.sheds.filter(o => !made(o.who, o.node) || s.asks.some(a => a.shed === o.id));
     for (const n of trade.set.nodes) {
       if (n.kind === 'farm') continue;
       const N = trade.s.nodes[n.id],
         here = this.at(n.id);
-      if (needs.folk(n) < 7) continue;
+      if (needs.folk(n) < 7 || trade.residents.own(n.id)) continue;
       while (here.length < EACH) here.push(this.join(n.id));
       const price = needs.price(n.id, 'food'),
         full = needs.spare(n.id, 'food') > 0;
+      // those who really live there earn and eat where they live
       for (const p of here) {
+        if (p.real) continue;
         p.coin = Math.min(60, p.coin + 0.5 + 1.6 * hash(num(p.id), 7, 1612));
         for (let i = 0; i < 2 && p.bread < 6 && full && p.coin >= price; i++) {
           p.bread++;
@@ -251,17 +270,19 @@ export class Folk {
     for (const p of here)
       if (
         p.coin > 34 &&
+        !here.some(q => q !== p && q.real && q.house === p.house && mine.some(o => o.who === q.id)) && // one shed to a house
         !mine.some(o => o.who === p.id) &&
         mine.filter(o => o.holds === 'savings').length < 2
       ) {
-        const k = Math.floor(p.coin * 0.7);
+        const k = Math.floor(p.coin * (p.real ? 0.4 : 0.7)); // a real house has rent to pay
         p.coin -= k;
         this.#put(p, 'savings', k);
       }
   }
   #day(o) {
     const { needs } = this,
-      owner = this.person(o.who),
+      whose = this.person(o.who),
+      owner = whose?.gone ? null : whose, // what somebody hid who has gone since stays where it is
       price = needs.price(o.node, 'food'),
       here = this.at(o.node).filter(p => p !== owner);
     if (o.holds === 'grain') {
@@ -279,6 +300,10 @@ export class Folk {
       const k = Math.min(2, o.n);
       o.n -= k;
       owner.coin += k; // spent, a little at a time, and people see the new coat
+    } else if (o.holds === 'savings' && owner?.real && owner.coin < 10) {
+      const k = Math.min(10, o.n);
+      o.n -= k;
+      owner.coin += k; // that is what they were put away for
     }
     if (o.n < 1 || !here.length) return;
     // sacks at night, or a new coat: somebody sees it, and a third of the time takes it for somebody else

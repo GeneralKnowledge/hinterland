@@ -12,6 +12,8 @@ import { Birds } from 'base/birds.js';
 import { Beasts } from 'base/beasts.js';
 import { herdAt } from './deer.js';
 import { Puffs } from 'base/water.js';
+import { shore } from 'base/shore.js';
+import { Rings, Splash } from 'base/splash.js';
 import { Rooms } from 'base/rooms.js';
 import { build } from 'base/ruins.js';
 import { hash, smooth } from 'base/random.js';
@@ -30,7 +32,7 @@ import { Brooks } from 'weald/js/brooks.js';
 import { Steads, stead } from 'weald/js/steads.js';
 import { Things as Litter } from 'weald/js/things.js';
 import { where } from 'base/where.js';
-import { sample, water, linkWays } from './map.js';
+import { sample, water, deep, linkWays } from './map.js';
 import { Village } from './village.js';
 import { Wilds } from './wilds.js';
 import { Caves } from './caves/caves.js';
@@ -524,8 +526,22 @@ export class Forest extends Part {
       dark: () => smooth(0.02, -0.12, stage.sky.sun.y),
       season: () => Math.floor((g.date() % YEAR) / (YEAR / 4)),
       home: herdAt,
+      part: () => g.date() % 1,
+      shore: (x, z, r, n) => shore(x, z, r, { wet: deep, h: sample }, n),
+      wet: deep,
     });
     this.beasts.onCry = (what, b) => this.wild.hear(what, b);
+    // what a paw or a leap throws up
+    const rings = new Rings(stage, 16),
+      drops = [0, 1, 2].map(() => new Splash(stage));
+    this.wet = {
+      n: 0,
+      at(x, y, z, size = 1) {
+        rings.add(x, y, z, 2.6 * size, 0.7, 2.4 + size);
+        if (size > 0.3) drops[this.n++ % 3].at(x, y, z, size);
+      },
+      update: dt => [rings, ...drops].forEach(o => o.update(dt)),
+    };
     this.wild = new Wilds({ __proto__: g, stage }, this.homes);
     this.birds = new Birds(stage, {
       max: TOUCH ? 90 : 140,
@@ -605,18 +621,21 @@ export class Forest extends Part {
           b = brook(x, z),
           over = pooled(x, z), // still water breathes more of it than any brook
           low = over ? 1.6 : b.d < 26 ? 1 : hash(i, j, 956) < 0.14 && this.g.forested(x, z) ? 0.7 : 0;
-        if (low)
-          l.push({
-            x,
-            z,
-            low,
-            y: sample(x, z) + 1.4,
-            w: 15 + 14 * hash(i, j, 957),
-            h: 2.6 + 2 * hash(i, j, 958),
-            seed: hash(i, j, 959),
-            thick: 0,
-            far: 230,
-          });
+        if (!low) continue;
+        const y = sample(x, z),
+          wet = water(x, z),
+          h = 2.6 + 2 * hash(i, j, 958);
+        l.push({
+          x,
+          z,
+          low,
+          y: wet > y + 0.7 ? wet + h : y + 1.4, // over deep water it lies on it, and is not cut by it
+          w: 15 + 14 * hash(i, j, 957),
+          h,
+          seed: hash(i, j, 959),
+          thick: 0,
+          far: 230,
+        });
       }
     mist.add(...l);
   }
@@ -653,6 +672,7 @@ export class Forest extends Part {
     this.people.update(dt, day, st, playing);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
     const seen = this.g.hunts?.on?.hunter; // somebody else is hunting: it is them the deer watch
+    this.wet.update(dt);
     this.beasts.update(dt * Math.min(rate, 3), seen ?? st, seen?.v ?? v);
     this.wild.step(dt * Math.min(rate, 3), v);
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);

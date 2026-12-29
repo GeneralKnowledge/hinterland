@@ -2,9 +2,12 @@
 // what the traveller does, and offers what the traveller can do there. Nothing is kept here but what is drawn.
 import { GEAR, WEAR } from 'base/crowd.js';
 import { smooth, lerp, hash } from 'base/random.js';
+import { AtHome } from 'base/athome.js';
 import { beside } from 'base/townplan.js';
 import { HALF } from 'base/townfill.js';
 import { within } from '../cities.js';
+import { road } from '../residents.js';
+import { ofStreet } from '../wordof.js';
 import { Street, BEGIN, DAWN, SHUT, PENCE, VERSION } from './rules.js';
 import { pack, unpack } from './pack.js';
 import { Said } from './said.js';
@@ -32,6 +35,9 @@ export class StreetLife {
     this.walk = [];
     this.look = new Look(city, this);
     this.slops = new Slops(city, this);
+    this.inside = new AtHome();
+    this.up = new Map(); // who has been woken, and until when
+    this.you = null; // has whoever is playing been about? (../thieving.js)
   }
   // Is somebody of the city's thousand one of those who live here? Then they are somebody now, and no longer a number.
   mine(m) {
@@ -61,6 +67,21 @@ export class StreetLife {
       far: (id, [, , x, z], [u, v]) => city.path(this.#at(x, z), this.#at(u, v), this.side(id)).long,
       stands: city.site.fill.gaps.map(g => [g.x, g.z, Math.max(g.wide, g.deep) / 2]),
       from: T ? T.set.nodes.filter(n => n.kind !== 'city').slice(0, 14).map(n => n.name) : ['the hills'], // prettier-ignore
+      // The purse of the city; the years before the game are not its business.
+      purse: {
+        take: n => (T && !this.late() ? T.purses.take(city.name, n / PENCE) * PENCE : n),
+        put: n => T && !this.late() && T.purses.put(city.name, n / PENCE),
+      },
+      lives: () => city.trade?.lives,
+      mind: id => `${city.name}:${FIRST + id}`,
+      local: id => (String(id).startsWith(city.name + ':') ? +String(id).split(':')[1] - FIRST : null),
+      cases: () => city.trade?.cases[city.name],
+      you: () => !!this.you?.(),
+      // the days before the game are not news any more
+      news: (e, name) => city.trade && !this.late() && ofStreet(city.trade, city.name, e, name, id => `${city.name}:${FIRST + id}`), // prettier-ignore
+      date: now => now - 1 + BEGIN,
+      name: city.name,
+      road: road(() => city.trade, city.name), // where those go who leave, and come from who arrive
       // What the rest of the world does to the street, once it has caught up with today.
       dear: () => (this.late() ? 0 : (city.trade?.s.nodes[city.name]?.hunger ?? 0)),
       rain: () => !this.late() && (city.g.air?.rain ?? 0) > 0.3,
@@ -265,7 +286,13 @@ export class StreetLife {
           dye: city.kind.def.dye, // their people's
           hood: m.hood,
           // what they have on follows from this; a guard's family has nothing of the guard's
-          trade: age < 14 ? 'child' : guard || h.trade !== 'guard' ? h.trade : 'townsman',
+          trade: p.learns
+            ? h.trade
+            : age < 14
+              ? 'child'
+              : guard || h.trade !== 'guard'
+                ? h.trade
+                : 'townsman',
           rank: MEANS[rank],
           made: MEANS[street.wore(h)],
           house: FIRST + parseInt(h.id.slice(1)),
@@ -295,7 +322,7 @@ export class StreetLife {
       u = street.s.u,
       way = street.s.way[m.id],
       p = street.s.people[m.id];
-    if (!way || !p) {
+    if (!way || !p || city.g.errands?.kinds?.needs?.stands(`${city.name}:${FIRST + m.id}`)) {
       o.hid = true;
       o.go = 0;
       o.x = C.x;
@@ -447,8 +474,46 @@ export class StreetLife {
     });
     l.length = this.members.length;
     this.aside(l);
+    this.#home(l);
     this.slops.duck(l);
     for (const e of l) if (!e.o.hid) f(e.m, e.o);
+  }
+  // Is somebody behind their own door now?
+  home(id) {
+    const { s } = this.street,
+      p = s.people[id],
+      at = p && this.at.get(this.street.of(p).home),
+      w = at && s.way[id]?.findLast(w => w[0] <= s.u);
+    return !!at && (p.held > 0 || (!!w && w[1] <= s.u && !!w[5]?.in && Math.hypot(w[2] - at.x, w[3] - at.z) < 0.6)); // prettier-ignore
+  }
+  sleeps(id) {
+    const p = this.street?.s.people[id];
+    if (!p || (this.up.get(id) ?? -1) > this.street.now || !this.home(id)) return false;
+    return p.held > 0 || this.u < 0.13 || this.u > 0.905;
+  }
+  wakes(id) {
+    this.up.set(id, this.street.now + 0.02);
+  }
+  // Behind the door that is open those are to be seen who are at home, at what the hour has them do.
+  #home(l) {
+    const { city, street, u } = this,
+      now = city.g.indoors?.now,
+      t = street.now * city.secs,
+      dt = Math.max(0, Math.min(0.2, t - (this.saw ?? t))),
+      [name, i] = now?.h.id.split(':') ?? [];
+    this.saw = t;
+    const h = name === city.name ? this.owner(+i)?.house : null;
+    if (!h) return;
+    const meal = (u > DAWN && u < 0.19) || (u > 0.7 && u < 0.79),
+      e = new Map(l.filter(e => h.folk.includes(e.m.id) && this.home(e.m.id)).map(e => [e.m.id, e])),
+      cook = [...e.keys()].find(i => street.age(street.s.people[i]) > 13),
+      at = [...e.keys()].map(id => ({ id, at: this.sleeps(id) ? 'sleep' : u > 0.64 && u < 0.7 && id === cook ? 'cook' : meal ? 'table' : 'hearth', secs: 99, eats: !h.hungry })); // prettier-ignore
+    for (const { id, ...q } of this.inside.update(now, dt, at)) {
+      const { o } = e.get(id);
+      Object.assign(o, { load: null, gear: GEAR.none, go: 0, more: null, time: undefined, high: undefined }, q, { hid: false, exact: true }); // prettier-ignore
+      e.get(id).load = null;
+      e.get(id).m.p.kit = undefined;
+    }
   }
   // Called once a frame, after the city has placed everybody.
   draw(dt) {

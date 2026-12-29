@@ -33,6 +33,27 @@ show between them, and grass and ferns stand in beech woods too, a few. Autumn i
 
 The year begins with spring. In spring there is only the bracket fungus. `FUNGI` in `base/understorey.js` holds all of it.
 
+## Flowers
+
+Since 29 December 2026 each kind has its own petals, leaves, height and weeks (`FLOWERS` in `base/flowers.js`). The year begins about 20 March and has 96 days.
+
+| What | Where | In life | Days here* |
+| --- | --- | --- | --- |
+| Windflower | Woods, most where one was cut | March to May | 0 to 12 |
+| Primrose | The same, and clearings | One of the first of spring | 0 to 12 |
+| Bluebell | Woods, in great stands | April and May | 6 to 19 |
+| Red campion | Where some light comes in | May to autumn* | 12 to 48 |
+| Foxglove | Cut woods and gaps, up to 2 m in life, 1.2 m here* | June to August* | 19 to 40 |
+| Oxeye daisy | Meadows | June to September | 15 to 48 |
+| Buttercup, red clover | Meadows | May to summer's end* | 8 to 52 |
+| Common knapweed | Meadows | High summer* | 23 to 52 |
+| Ribwort plantain, bent grass in ear* | Meadows | Summer* | 10 to 60 |
+
+A freshly cut wood has the most, because what waited in the ground gets light: first white and yellow, then blue, then red. Between the tall grass stands a fine turf, for
+whoever kneels. From: [Woodland flowers](https://www.countryfile.com/how-to/food-recipes/foraging-food-recipes/wildlife/trees-plants/woodland-flowers) ·
+[Hay meadow flowers](https://www.cumbriawildlifetrust.org.uk/sites/default/files/2018-05/identifying-hay-meadow-flowers-leaflet.pdf) ·
+[Oxeye daisy](https://www.wildlifewatch.org.uk/wildlife-explorer/wildflowers/oxeye-daisy)
+
 ## Insects
 
 - **Wood ants** heap a dome of needles and twigs, in life over a metre high, where the sun reaches it, with trails leading away. Here on the midday side (+z) of one pine, fir or oak in twenty,

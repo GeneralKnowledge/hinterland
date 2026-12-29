@@ -12,6 +12,7 @@ import { shoals as lakes, stocked } from './life/fish.js';
 import { middle, downstream } from './downstream.js';
 import { shares, LAKE, VERDURE } from './lands.js';
 import { sample, water } from './map.js';
+import { schools } from './beavers/pond.js';
 
 const { hypot, floor, round, sin, cos, max, min } = Math,
   depth = (x, z) => water(x, z) - sample(x, z),
@@ -19,9 +20,24 @@ const { hypot, floor, round, sin, cos, max, min } = Math,
   // what lives in which water, and how much of all there is: [kind, share]. A place takes the first its own number falls on.
   LIVE = {
     mere: [['roach', 0.34], ['minnow', 0.2], ['perch', 0.18], ['bream', 0.16], ['pike', 0.12]], // prettier-ignore
-    marsh: [['roach', 0.4], ['minnow', 0.3], ['pike', 0.15], ['perch', 0.15]],
-    pool: [['trout', 0.55], ['minnow', 0.45]],
-    river: [['trout', 0.42], ['minnow', 0.24], ['roach', 0.2], ['perch', 0.14]],
+    marsh: [
+      ['roach', 0.4],
+      ['minnow', 0.3],
+      ['pike', 0.15],
+      ['perch', 0.15],
+    ],
+    // a beaver pond is a brook that has come to rest: trout and minnows were there before, the others come up into it
+    beavers: [['trout', 0.28], ['roach', 0.28], ['minnow', 0.18], ['perch', 0.18], ['pike', 0.08]], // prettier-ignore
+    pool: [
+      ['trout', 0.55],
+      ['minnow', 0.45],
+    ],
+    river: [
+      ['trout', 0.42],
+      ['minnow', 0.24],
+      ['roach', 0.2],
+      ['perch', 0.14],
+    ],
   },
   pick = (l, u) => (l.find(([, v]) => (u -= v) < 0) ?? l[0])[0],
   FALL = FALLS.at(-1)[0]; // the lowest of the river's falls: they come up from the lake as far as that, and no further
@@ -71,6 +87,7 @@ export class Fishes extends Shoals {
     for (const m of meresNear(x, z, r)) l.push(...this.#shore(m));
     for (const m of this.g.habitats?.near('marsh', x, z, r) ?? [])
       if (m.pool) l.push(this.#lives('marsh', m.id, m.pool.x, m.pool.z, m.pool.r));
+    for (const p of schools(x, z, r)) l.push({ id: 'fish ' + p.id, kind: p.fry ? 'minnow' : pick(LIVE.beavers, h(p, 1)), x: p.x, z: p.z, r: p.r }); // prettier-ignore
     for (const p of this.g.habitats?.near('pool', x, z, r) ?? []) if (p.r > 1.1) l.push(this.#lives('pool', p.id, p.x, p.z, min(3, p.r), true)); // prettier-ignore
     if (shares(x, z)[VERDURE] > 0.5)
       // the river, a stretch at a time: now towards one bank, now towards the other

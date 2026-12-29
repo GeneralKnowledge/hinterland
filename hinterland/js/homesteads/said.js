@@ -1,7 +1,9 @@
 // What people on a homestead say, about their own house, their garden, whoever owns the land, and what they are saving for. Everything in it is so:
 // it comes out of life.js.
 import { CROPS, named } from 'base/garden.js';
+import { tells } from 'base/dwelt.js';
 import { hash } from 'base/random.js';
+import { YEAR } from 'base/world.js';
 import { WANTS, season } from './life.js';
 
 const up = s => s[0].toUpperCase() + s.slice(1);
@@ -50,7 +52,11 @@ export class Said {
       l.push(
         `The house will take us another ${Math.max(1, Math.ceil((1 - h.built) * 14))} days, if the weather holds.`,
       );
+    if (h.stood && day - h.since < YEAR) l.push(h.built < 1 ? `The walls are the ${h.stood}s’. We are only putting a roof back on them.` : `We found it standing empty. The ${h.stood}s had even left the broom.`); // prettier-ignore
+    if (h.built >= 1) l.push(...tells(farms.past(o, h.i), h.folk.some(p => farms.age(p) < 14)).slice(0, 1)); // prettier-ignore
     if (h.born && day - h.born.day < 60) l.push(`${h.born.name} was born this ${day - h.born.day < 12 ? 'week' : 'season'}. Nobody has slept since.`); // prettier-ignore
+    if (h.sent) l.push(`Our ${h.sent.name} went to ${this.farms.trade()?.node[h.sent.to]?.name ?? 'the city'} to learn something. There is land for one of them, and there are more than one of them.`); // prettier-ignore
+    if (h.took && day - h.took.day < 60 && h.folk.some(p => p.name === h.took.name)) l.push(`${h.took.name} has come to us from ${this.farms.trade()?.node[h.took.from]?.name ?? 'somewhere else'}, and works for bed and bread.`); // prettier-ignore
     if (h.bought && day - h.bought.day < 40)
       l.push(`We have bought ${h.bought.what}. It took us long enough.`);
     if (o.estate)
@@ -80,6 +86,8 @@ export class Said {
       l = [
         A.name ? `People have begun to call this ${A.name}. ${up(['', 'one house', 'two houses', 'three houses', 'four houses', 'five houses', 'six houses', 'seven houses'][n] ?? 'many houses')}, and somebody gave it a name.` : `There are ${n} houses here, and no name for it. It is a few farms by ${this.town(o)}.`, // prettier-ignore
       ];
+    const left = Object.values(A.empty ?? {})[0];
+    if (left) l.push(left.why === 'died' ? `Nobody lives in the ${left.line}s’ house any more. The last of them died in it.` : `The ${left.line}s have gone. You can see the house. Nobody has taken the door off yet.`); // prettier-ignore
     if (young) l.push(`The ${young.line}s are building. We all lend a hand.`);
     return l.join(' ');
   }

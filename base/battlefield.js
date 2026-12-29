@@ -1,12 +1,27 @@
 // A battle (battle.js) as it is seen. The nearest have bodies: whoever stands is handed to People's fighting, whoever lies there, or carries somebody, gets
 // the pose for it. The others are drawn by a Throng (crowd.js), and fight by the same rules without bodies.
 import { GEAR, WEAR, Throng } from './crowd.js';
-import { ward } from './moves.js';
+import * as THREE from './vendor/three.module.min.js';
+import { ward, PART } from './moves.js';
+import { outfit, KIT } from './clothes.js';
+import { armed } from './brawl.js';
+import { Down, wayDown } from './ends.js';
+import { suit } from './suit.js';
+import { shape, LONG } from './arms.js';
+import { add, cross, dot, unit } from './grips.js';
 import { some } from './acting.js';
 import { ROUND } from './medley.js';
 import { Held } from './held.js';
 
-const FALLS = 1.9, // seconds until somebody who was knocked down is only hurt
+let UNDER = null;
+// What he has on beneath the plate: dark, all of it.
+function under() {
+  const o = outfit(11, { trade: 'hunter', sex: 0, rank: 0.3 }),
+    dark = [0x23, 0x22, 0x27].reduce((s, v) => s * 256 + v, 0);
+  return [KIT.leather, dark, dark, o.fit[3]];
+}
+const TURN = new THREE.Matrix4(),
+  FALLS = 1.9, // seconds until somebody who was knocked down is only hurt
   BOARDS = WEAR.shield | WEAR.tall,
   WALL = { shield: true, through: true, tall: true, side: 0, high: 0 },
   // What is seen of those further off: behind a tall shield, and lying there.
@@ -56,7 +71,9 @@ const FALLS = 1.9, // seconds until somebody who was knocked down is only hurt
   ];
 export class Battlefield {
   // near: how many may have bodies.
-  constructor(people, battle, { near = 64 } = {}) {
+  // mat: what iron is drawn with, as Fight has it; only needed for a man in plate.
+  constructor(people, battle, { near = 64, mat = null } = {}) {
+    this.mat = mat;
     this.people = people;
     this.battle = battle;
     this.most = near;
@@ -72,6 +89,25 @@ export class Battlefield {
       people.brawls.feel(q, hit, { weight: 0.9, n: stops ? 0 : 0.15, arrow: true });
       if (battle.struck(m, hit, { weight: 0.9, arrow: true, by: o.by }).out) people.fray.delete(m.id);
       return true;
+    };
+    // he in the plate (plated.js) has met somebody who can be seen
+    battle.onIron = (m, q, hit, how) => {
+      const [a, b] = [m, q].map(k => people.list.find(o => o.id === k.id));
+      if (!q.near || !a || !b) return false;
+      people.brawls.meet(a, b, hit, { ...how, hurt: 0.17 * how.weight });
+      return true;
+    };
+    battle.onDown = (m, hit, by) => {
+      if (!m.body || m.held) return;
+      const way = wayDown({ hit, front: m.falls === 'front', yaw: m.yaw, thrust: !!hit?.arrow || !!armed(by?.gear ?? GEAR.none).pierces || by?.gear === GEAR.spear, weight: hit?.weight ?? 1, off: hit?.off, luck: (m.hand * 977) % 1 }); // prettier-ignore
+      if (!way) return;
+      m.lies = way.lies;
+      m.ends = new Down(way, {
+        x: m.x,
+        z: m.z,
+        yaw: m.yaw,
+        tall: people.list.find(o => o.id === m.id)?.tall,
+      });
     };
     battle.onTrod = (m, n, part) => people.wounds.add(m.p, { head: 'head', chest: 'back', belly: 'belly', leg: Math.random() < 0.5 ? 'legL' : 'legR' }[part], n * 1.2); // prettier-ignore
     battle.onFalls = (m, x, z) => {
@@ -124,12 +160,15 @@ export class Battlefield {
   }
   update(dt) {
     this.battle.update(dt);
+    for (const m of this.battle.men) if (m.ends) this.#falls(m, dt);
   }
   // lies: whoever died here stays lying in the world they are of, for those who come to see to them
   stop(lies = false) {
     if (lies)
       for (const m of this.battle.men)
         if (m.mode === 'dead' && m.body) this.people.lie(m.world, m.p, m.x, m.z, m.world.s.hour / 24, m.yaw);
+    for (const o of this.steel ?? []) this.people.stage.take(o.put);
+    this.steel = null;
     this.shafts?.begin();
     this.shafts?.end();
     this.throng?.begin();
@@ -139,10 +178,11 @@ export class Battlefield {
   #choose(eye) {
     const l = this.battle.men.filter(m => m.mode !== 'gone');
     for (const m of l)
-      m.off =
-        Math.hypot(m.x - eye.x, m.z - eye.z) *
-        (m.mode === 'dead' ? 1.8 : m.mode === 'hurt' && !m.led ? 1.3 : 1) *
-        (m.body ? 0.9 : 1);
+      m.off = m.iron
+        ? -1
+        : Math.hypot(m.x - eye.x, m.z - eye.z) *
+          (m.mode === 'dead' ? 1.8 : m.mode === 'hurt' && !m.led ? 1.3 : 1) *
+          (m.body ? 0.9 : 1);
     l.sort((a, b) => a.off - b.off).forEach((m, i) => (m.body = i < this.most));
   }
   // Hands those with bodies to People (its `more`), and draws the rest.
@@ -156,7 +196,7 @@ export class Battlefield {
     this.#flying();
     throng?.begin();
     for (const m of battle.men) {
-      const up = (m.mode === 'fight' || m.mode === 'flee') && !m.takes;
+      const up = (m.mode === 'fight' || m.mode === 'flee') && !m.takes && !m.iron && !m.held && !m.hangs;
       const near = up && m.body;
       if (near && !m.near) {
         // a blow begun without a body has no movement to go on with
@@ -167,6 +207,7 @@ export class Battlefield {
       if (m.near) fray.set(m.id, m);
       else fray.delete(m.id);
       if (m.mode === 'gone') continue;
+      if (m.iron) this.#suited(m);
       const how = up ? null : this.#does(m);
       // nobody lies there with a shield up, or carries somebody with a sword in the hand
       m.p.kit = how?.bare ? (m.stripped ??= { gear: GEAR.none, wear: m.wear & ~BOARDS }) : m;
@@ -188,6 +229,54 @@ export class Battlefield {
       if (over || w > 0) this.#afar(m, up, w);
     }
     throng?.end();
+  }
+  // His suit, a piece for each part of him, and the sword.
+  #suited(m) {
+    const { iron } = m,
+      { stage, crowd, land } = this.people,
+      M = crowd.moves;
+    if (!iron.pose || !this.mat) return;
+    this.steel ??= [...Object.entries(suit()), ['sword', shape(LONG)]].map(([part, g]) => {
+      const mesh = new THREE.Mesh(g, this.mat),
+        at = { x: 0, y: 0, z: 0 };
+      mesh.frustumCulled = false;
+      mesh.scale.setScalar(iron.S);
+      return { part, mesh, at, put: stage.put(mesh, at) };
+    });
+    const y = land.up(m.x, m.z),
+      a = iron.pose,
+      S = iron.S;
+    M.write(a, (this.out ??= new Float32Array(128)), 0);
+    for (const { part, mesh, at } of this.steel) {
+      if (part === 'sword') {
+        const { at: p, way, edge } = iron.blade,
+          Y = unit(way),
+          X = unit(add(edge, Y, -dot(edge, Y))),
+          v = k => new THREE.Vector3(...k);
+        Object.assign(at, { x: m.x + p[0], y: y + p[1], z: m.z + p[2] });
+        mesh.quaternion.setFromRotationMatrix(TURN.makeBasis(v(X), v(Y), v(cross(X, Y))));
+        continue;
+      }
+      const i = PART[part];
+      Object.assign(at, {
+        x: m.x + S * M.at[i * 3],
+        y: y + S * M.at[i * 3 + 1],
+        z: m.z + S * M.at[i * 3 + 2],
+      });
+      mesh.quaternion.set(...a.slice(3 + i * 4, 7 + i * 4)).normalize();
+    }
+  }
+  // They go down in a way of their own, and lie where that ends.
+  #falls(m, dt) {
+    const E = m.ends.update(dt);
+    m.x = E.x;
+    m.z = E.z;
+    if (!E.done && m.body && !m.led) return;
+    m.ends = null;
+    m.yaw = E.rests(this.battle.head(m) < 0);
+    m.lay = m.mode === 'hurt';
+    m.t = Math.max(m.t, FALLS);
+    m.went = this.battle.t - STILL - 1;
   }
   // How far the life has gone out of somebody who has just died: all of it in a second and a half.
   #limp(m) {
@@ -216,11 +305,23 @@ export class Battlefield {
     return M;
   }
   #does(m) {
+    const made = m.iron?.pose ?? m.held?.pose ?? m.hangs?.pose;
+    if (made)
+      return {
+        yaw: 0,
+        plays: { made },
+        fists: 3,
+        ...(m.iron && { fit: (UNDER ??= under()), tall: m.iron.S }),
+        bare: !m.iron,
+        gear: GEAR.none,
+      };
+    if (m.held || m.hangs) return {};
     const { battle } = this,
       T = m.takes,
       bare = true,
       flips = m.flips ?? 0,
       cut = m.sore?.cut ? m.sore.side : 0;
+    if (m.ends) return { ...m.ends.look, bare, cut };
     if (m.mode === 'dead') {
       m.went ??= battle.t;
       // whoever had lain there for a while stays as they were, only that it goes out of them
@@ -302,7 +403,7 @@ export class Battlefield {
       o.folk,
       o.tone,
       o.hood,
-      gear + wear,
+      (gear > 7 ? GEAR.tool : gear) + wear,
       o.fit ?? undefined,
       w,
     );

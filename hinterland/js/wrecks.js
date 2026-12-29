@@ -48,7 +48,7 @@ export class Wrecks {
         h(2),
       ),
       picked = byDay(from + 1 + PICKED * days, h(3)),
-      to = this.trade.nearNode(o, n => this.trade.s.nodes[n.id].folk !== 0)?.id;
+      to = (o.to ??= this.trade.nearNode(o, n => this.trade.s.nodes[n.id].folk !== 0)?.id); // whoever saw it first; kept, or a farm that empties meanwhile would leave it to another only after the game was put away
     p = { kept: o.kept, picked, ends: Math.max(picked + 1, byDay(from + 1 + days, h(4))), how, to };
     this.plans.set(o.id, p);
     return p;

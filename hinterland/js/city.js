@@ -15,6 +15,7 @@ import { bearing } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
 import { blood, stature } from 'base/stature.js';
 import { CITIES } from './lands.js';
+import { Minds } from './minds.js';
 import { cities, within } from './cities.js';
 import { SWORD, SPEAR } from 'base/arms.js';
 import { arm } from './wares.js';
@@ -545,11 +546,12 @@ function office(m, k, city) {
     T = court(S).throne,
     walks = part > 0.3 && part < 0.5 ? (floor(k) % 3) - 1 : 0, // to one side of the court or the other
     u = walks * S.wide * 0.3,
-    before = { via: [site.from(S, 0, S.deep / 2 + 0.8)], place: 'seat' };
+    before = { via: [site.from(S, 0, S.deep / 2 + 0.8)], place: 'seat' },
+    bare = { gear: -1 }; // others carry the spears
   if (m.role === 'ruler')
     return night
       ? by(site, S, 0, T - 1.4, 'in', { in: true, ...before })
-      : by(site, S, u, walks ? T + 2 : T, walks ? 'idle-foldarms' : 'sitting-idle', { seat: !walks && THRONE, ...before }); // prettier-ignore
+      : by(site, S, u, walks ? T + 2 : T, walks ? 'idle-foldarms' : 'sitting-idle', { seat: !walks && THRONE, ...before, ...bare }); // prettier-ignore
   if (m.role === 'by the ruler')
     return by(site, S, u + j * (back ? 3.4 : 2.3), T + (back ? -1.4 : 0.9) + (walks ? 1.6 : 0), 'idle-a', { ...before, ...guard }); // prettier-ignore
   if (m.role === 'commander')
@@ -656,7 +658,7 @@ export class City extends Part {
           if (!armed && world.you(FOLK) > -0.95) bearing.of?.wicked(p.health < 0.05 ? 0.25 : 0.06);
           this.alert = 40;
           if (armed) this.garrison.worry(p.health > 0.05 ? 0.03 : 0.3);
-          this.#remembered(p, hurt, p.health <= 0.05);
+          this.minds.struck(p, hurt, p.health <= 0.05, this.name);
           if (p.health > 0.05) {
             if (p.street) this.street.struck(p, false);
             return false;
@@ -1168,7 +1170,8 @@ export class City extends Part {
         add(W, m.p, {
           ...q,
           act: q.act ?? undefined,
-          armed: m.job === 'guard' && q.act !== 'lantern',
+          armed: m.job === 'guard' && m.role !== 'ruler' && q.act !== 'lantern',
+          plain: m.role === 'ruler',
           hood: m.hood,
           tone: m.tone,
           wear: m.role === 'ruler' ? undefined : q.wear,
@@ -1207,22 +1210,9 @@ export class City extends Part {
     return `${this.name}:${p.id}`;
   }
   // Whoever was struck by the traveller remembers it, and so does whoever stood there: each for themselves, whatever the city as a whole makes of it.
-  #remembered(p, hurt, dead, to = this.mind(p)) {
-    const saw = this.people.list.filter(o => !o.dead && o.world === this.world && o.p !== p && o.d < 25).sort((a, b) => a.d - b.d).map(o => this.mind(o.p)); // prettier-ignore
-    this.trade?.lives.struck({ by: 'you', to, name: p.name, saw, hurt: Math.min(1, hurt), dead, place: this.name }); // prettier-ignore
-  }
-  // Those who are afraid of the traveller do not wait until they are near. Looked at now and then, and only for those who are near enough to matter.
-  #shy(dt) {
-    if (!this.trade || (this.shyly = (this.shyly ?? 0) - dt) > 0) return;
-    this.shyly = 0.7;
-    for (const o of this.people.list) {
-      if (o.dead || o.world !== this.world || o.d > 7 || o.p.job === 'guard' || this.people.fray.has(o.id)) continue; // prettier-ignore
-      const m = this.#ofYou(o.p);
-      if (m && m.fear > 0.3 && m.fear > m.pull) this.people.rouse(o, 'flee', { end: 3 + 6 * m.fear });
-    }
-  }
-  #ofYou(p) {
-    return this.trade?.lives.marks(this.mind(p)).find(m => m.about === 'you');
+  get minds() {
+    if (this.mine?.people !== this.people) this.mine = new Minds(this.people, this.world, p => this.mind(p), () => this.trade?.lives); // prettier-ignore
+    return this.mine;
   }
   // Whoever rules here has struck one of their own. The court makes of it what it does (base/court.js), and the king's life says what one sees of that.
   #wronged(p, hurt) {
@@ -1242,7 +1232,7 @@ export class City extends Part {
         dead,
         seen,
       });
-    this.#remembered(p, hurt, dead, null); // the two of them have it from the court
+    this.minds.struck(p, hurt, dead, this.name, null); // the two of them have it from the court
     if (dead) {
       p.dead = true;
       if (m) this.dead[p.id - 1] = this.now;
@@ -1358,7 +1348,7 @@ export class City extends Part {
   #afar(m, o, w = 1) {
     const { throng, people, world } = this,
       id = people.id(world, m.p),
-      guard = m.job === 'guard',
+      guard = m.job === 'guard' && m.role !== 'ruler',
       does = (this.does ??= { sit: 0, work: 0 });
     // the same choice their body makes
     Object.assign(does, { id, p: m.p, gear: guard && o.gear === undefined ? GEAR.spear : o.gear, act: o.act, tall: this.tall(m) }); // prettier-ignore
@@ -1386,14 +1376,8 @@ export class City extends Part {
     );
   }
   #say(o, n) {
-    const me = n % 2 ? null : this.#ofYou(o.p);
-    if (me && me.fear > 0.3 && me.fear > me.pull) {
-      const one = l => l[Math.floor(hash(o.p.id, n, 949) * l.length)],
-        struck = this.trade.lives.own(this.mind(o.p)).some(m => m.by === 'you' && m.what);
-      return struck
-        ? one(['Do not. Please. I have not said anything to anybody.', 'It still hurts when it rains. Is that what you came to hear?', 'Not again. What do you want from me?'])
-        : one(['I was standing right there. I saw what you did.', 'I have children at home. Let me go by.', 'I dream of it. Did you know that?']); // prettier-ignore
-    }
+    const me = n % 2 ? null : this.minds.says(o.p, n);
+    if (me) return me;
     if (o.p.street) return this.street.says(o.p, n) ?? 'Hm.';
     const m = this.folk[o.p.id - 1],
       own = this.g.life?.says(o.p, n, m, this);
@@ -1519,7 +1503,7 @@ export class City extends Part {
     this.world.s.hour = day * 24;
     const you = this.world.you(FOLK);
     this.alert = Math.max(0, this.alert - dt);
-    if (!this.asleep) this.#shy(dt);
+    if (!this.asleep) this.minds.shy(dt, p => p.job === 'guard');
     if ((this.lit = (this.lit ?? 0) - dt) < 0) {
       this.lit = 0.4;
       const h = this.homes.list[0];

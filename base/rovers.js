@@ -3,10 +3,14 @@
 // grass and comes down on it from above, sends the rabbits below ground, takes its share of whatever lies dead, and tries for the hens, until a dog has seen it.
 // In late spring there are cubs before the earth. Boar lie up by day, close together, and go out to turn over the ground at night: sows with their
 // young, striped until the middle of summer, and the old boars alone. They go away from people; a sow with young says so first, and then she means it.
+// Where wolves have a den, there are pups before it from late spring until autumn. One of the grown ones is always with them; another comes home from the hunt
+// with meat in its belly, is mobbed, licked about the mouth, and gives it up to them. From people they withdraw: the pups go under, the others stand off and wait.
 // How they are (what is Claude's own choice is said in hinterland/HABITATS.md): wildlifeonline.me.uk, red fox and wild boar.
+import { within } from './paces.js';
 import { Bodies } from './bodies.js';
 import { among, wrap } from './kin.js';
 import { hash, smooth } from './random.js';
+import { habit, drop, post, busy } from './atease.js';
 
 const { sin, cos, atan2, hypot, min, max, floor, abs, PI } = Math,
   R = (a, b) => a + (b - a) * Math.random(),
@@ -19,14 +23,15 @@ export const COATS = {
   boar: [[0x33291f, 0x4a3d30, 0x5a463c, 0x100d0b, 0xb9ad90], [0x231d18, 0x3a3027, 0x4a3a32, 0x0e0b0a, 0xb9ad90]], // prettier-ignore
   boarlet: [[0x553a24, 0x94794f, 0x5a463c, 0x17110d]],
 };
-const MANY = { fox: 6, boar: 9, boarlet: 12, hen: 1 },
+const MANY = { fox: 6, boar: 9, boarlet: 12, hen: 1, wolf: 9 },
   SEEN = 190,
   HUDDLE = { room: 0.95, hold: 4 },
-  HOW = { fox: { wide: 0.2, hp: 0.35, meat: 1, high: 0.35 }, boar: { wide: 0.4, hp: 1.4, meat: 9, high: 0.65 }, boarlet: { wide: 0.18, hp: 0.25, meat: 2, high: 0.3 } }; // prettier-ignore
+  HOW = { wolf: { wide: 0.3, hp: 1, meat: 3, high: 0.6 }, fox: { wide: 0.2, hp: 0.35, meat: 1, high: 0.35 }, boar: { wide: 0.4, hp: 1.4, meat: 9, high: 0.65 }, boarlet: { wide: 0.18, hp: 0.25, meat: 2, high: 0.3 } }; // prettier-ignore
 
 export class Rovers {
   // land: { h(x, z), dark(): 0..1, trunks(x, z, r), wet(x, z), day(): the date, whole days counted on,
   //   earths(x, z, r): [{ id, x, z, cubs }] where a fox lives; sounders(x, z, r): [{ id, x, z, sows, young, striped }], no sows: an old boar alone;
+  //   dens(x, z, r): [{ id, x, z, pups, size }] where wolves have young, size: 0..1 how big these are;
   //   hens(x, z, r): [{ x, z, id }] that are out of doors, dogs(x, z, r): [{ x, z }], bay(dog, fox): it has been seen; take(hen): it has caught one, false if it has not;
   //   carrion(x, z, r): [{ x, z }], warrens(x, z, r): [{ x, z }], feed(sounder): where the boar go tonight, { x, z, r };
   //   abroad(): whether it is time for a fox to be about, calls(): and for it to scream; empty(id): nobody is left of a home, and it is not to be given again for a while }
@@ -38,7 +43,7 @@ export class Rovers {
   dead = [];
   shown = [];
   constructor(stage, uniforms, land, { coats = COATS, say = () => {}, bodies } = {}) {
-    Object.assign(this, { land, say, t: 0, look: 0, foxes: new Map(), boars: new Map() });
+    Object.assign(this, { land, say, t: 0, look: 0, foxes: new Map(), boars: new Map(), wolves: new Map() });
     this.bodies = bodies ?? new Bodies(stage, uniforms, coats, { many: MANY, h: land.h });
   }
   #beast(kind, x, z, o = {}) {
@@ -49,7 +54,9 @@ export class Rovers {
   }
   // Where a fox is just now, for those that fear it (small.js).
   threats() {
-    return [...this.foxes.values()].filter(e => !e.b.in).map(({ b }) => ({ x: b.x, z: b.z, speed: b.v }));
+    return [...[...this.foxes.values()].map(e => e.b), ...[...this.wolves.values()].flatMap(e => e.list)]
+      .filter(b => !b.in)
+      .map(b => ({ x: b.x, z: b.z, speed: b.v }));
   }
   update(dt, who, speed) {
     dt = min(dt, 0.1);
@@ -63,9 +70,11 @@ export class Rovers {
       this.#keep(this.boars, land.sounders?.(who.x, who.z, SEEN + 60) ?? [], who, e =>
         this.#sounder(e, dark),
       );
+      this.#keep(this.wolves, land.dens?.(who.x, who.z, SEEN) ?? [], who, e => this.#den(e));
     }
     for (const e of this.foxes.values()) this.#fox(e, dt, who, speed, dark, out);
     for (const e of this.boars.values()) this.#troop(e, dt, who, speed, dark, out);
+    for (const e of this.wolves.values()) this.#home(e, dt, who, speed, out);
     for (const b of this.dead) {
       b.gone += dt;
       b.fall = min(1, b.fall + dt * 2.4);
@@ -102,7 +111,7 @@ export class Rovers {
     const by = wrap(yaw - b.yaw);
     if (v > 0.05 || b.v > 0.1) b.yaw += by * (1 - Math.exp(-dt * turn));
     b.bank = to(b.bank, v > 3 ? -by * 0.2 : 0, dt * 4);
-    b.v = to(b.v, v, dt * (v > b.v ? 5 : 7));
+    b.v = within(b, to(b.v, v, dt * (v > b.v ? 5 : 7)), dt);
     if (b.v < 0.02) b.v = 0;
     const x = b.x - sin(b.yaw) * b.v * dt,
       z = b.z - cos(b.yaw) * b.v * dt;
@@ -303,6 +312,163 @@ export class Rovers {
     }
   }
 
+  // ---- wolves at their den
+  #den(e) {
+    const one = (r, o) => {
+      const a = R(0, 6.28);
+      return this.#beast('wolf', e.x + sin(a) * r, e.z + cos(a) * r, { id: e.id, size: R(0.92, 1.05), ...o });
+    };
+    return {
+      ...e,
+      list: [one(3, {}), one(7, {}), one(5, { in: R(25, 90) })], // the last one is out hunting
+      young: Array.from({ length: e.pups }, () => one(2, { size: e.size * R(0.93, 1.07), small: true, in: R(0, 12) })),
+      wary: 0,
+    };
+  }
+  #home(e, dt, who, speed, out) {
+    const { land } = this,
+      all = [...e.list, ...e.young],
+      d = min(far(e, who), ...e.list.filter(b => !b.in).map(b => far(b, who))),
+      near = speed > 3 ? 62 : speed > 0.4 ? 44 : 34;
+    if (far(e, who) > SEEN + 60) return;
+    if (d < near || (e.wary && far(e, who) < 60)) {
+      if (!e.wary) this.say('huff', e.list.find(b => !b.in) ?? e);
+      e.wary = 14; // so long they stay away after the last of it
+    }
+    e.wary = max(0, e.wary - dt);
+    const out_ = e.list.filter(b => !b.in),
+      seen = b => far(b, who) < SEEN && out.push(b);
+    // when all are there, before long one of them goes out
+    if (e.wary || out_.length < e.list.length || e.home || e.list.some(b => b.leaves)) e.idle = R(30, 90);
+    else if ((e.idle -= dt) < 0 && e.list.length > 1) any(e.list).leaves = R(2, 12);
+    let home = e.home; // the one that has come back with something
+    if (home && (home.fall || home.in || e.wary)) home = e.home = null;
+    for (const b of e.list) {
+      const i = e.list.indexOf(b);
+      if (b.in) {
+        // away, or back at the edge of the wood
+        if ((b.in = max(0.01, b.in - dt)) > 0.02 || e.wary || e.home) continue;
+        const a = way({ x: 2 * e.x - who.x, z: 2 * e.z - who.z }, e) + R(-0.7, 0.7), // from the side where nobody is
+          p = { x: e.x + sin(a) * 48, z: e.z + cos(a) * 48 };
+        if (land.wet?.(p.x, p.z)) {
+          b.in = 1;
+          continue;
+        }
+        Object.assign(b, { in: 0, x: p.x, z: p.z, y: land.h(p.x, p.z), yaw: way(p, e), gave: 0, brings: true });
+        drop(b);
+        home = e.home = b;
+      }
+      let v = 0,
+        yaw = b.yaw,
+        how = null,
+        low = 0;
+      if (e.wary) {
+        // a good way off, away from whoever it is, and then they look
+        drop(b);
+        const D = far(b, who);
+        yaw = D < 75 ? atan2(who.x - b.x, who.z - b.z) + 0.35 * (i - 1) : way(b, who);
+        v = D < 40 ? 6 : D < 75 ? 2.6 : 0;
+      } else if (b === home) {
+        const D = far(b, e);
+        if (D > 3.5 && !b.gave && !e.young.some(p => !p.in && far(p, b) < 0.9)) {
+          busy(b, 'walk', dt);
+          [v, yaw, low] = [D > 14 ? 2.4 : 1.2, way(b, e), 0.2];
+        } else {
+          // they have it by the mouth: it bows, and up it comes
+          b.gave += dt;
+          busy(b, b.gave < 3.5 ? 'stand' : 'eat', dt, 9);
+          low = b.gave < 3.5 ? 0.45 : 0.95;
+          if (b.gave > 3.5 && !e.food) e.food = { x: b.x - sin(b.yaw) * 0.75, z: b.z - cos(b.yaw) * 0.75, t: R(9, 15) };
+          if (b.gave > 6) {
+            Object.assign(b, { brings: false, gave: 0 });
+            home = e.home = null;
+            drop(b);
+          }
+        }
+      } else if (b.leaves && (b.leaves -= dt) < 1) {
+        b.leaves = 1;
+        busy(b, 'walk', dt);
+        [v, yaw, low] = [2.2, b.off_ ?? (b.off_ = way(e, who) + R(-0.6, 0.6)), 0.25];
+        if (far(b, e) > 60) {
+          Object.assign(b, { in: R(50, 140), leaves: 0, off_: undefined });
+          continue;
+        }
+      } else {
+        const lone = e.list.filter(q => !q.in).length < 2;
+        how = habit(b, dt, { way: 'wolf', mood: lone || i % 2 ? 'rest' : 'graze', mates: out_, walk: 0.9, trunk: post(b, dt, land.trunks ?? (() => [])), home: { x: e.x, z: e.z, r: 7 } }); // prettier-ignore
+        ({ v, yaw, low } = how);
+        const o = all.find(o => o !== b && !o.in && far(o, b) < 0.8);
+        if (o && !how.lie && v > 0 && b.doing !== 'play' && b.doing !== 'nuzzle') yaw = way(o, b);
+      }
+      this.#hold(b, how, dt);
+      this.#move(b, dt, b.lie > 0.3 ? 0 : v, yaw, { low });
+      seen(b);
+    }
+    if (e.food && (e.food.t -= dt) < 0) e.food = null;
+    for (const [i, c] of e.young.entries()) {
+      if (c.in) {
+        c.in = max(0.01, c.in - dt);
+        if (c.in > 0.02 || e.wary) continue;
+        Object.assign(c, { in: 0, x: e.x, z: e.z, y: land.h(e.x, e.z) });
+        drop(c);
+      }
+      let v = 0,
+        yaw = c.yaw,
+        low = 0,
+        how = null,
+        hop = 0;
+      if (e.wary) {
+        drop(c);
+        if (far(c, e) < 0.6) {
+          c.in = R(2, 14);
+          continue;
+        }
+        [v, yaw] = [4.2, way(c, e)];
+      } else if (e.food) {
+        // round what lies there, each from its own side
+        const a = (i / e.young.length) * 6.28 + c.seed,
+          p = { x: e.food.x + sin(a) * 0.62 * c.size * 1.6, z: e.food.z + cos(a) * 0.62 * c.size * 1.6 },
+          D = far(c, p);
+        if (D > 0.2 && !(c.doing === 'eat')) {
+          drop(c);
+          [v, yaw] = [min(3, 0.4 + D * 2), way(c, p)];
+        } else {
+          busy(c, 'eat', dt, 30);
+          [yaw, low] = [way(c, e.food), 1];
+        }
+      } else if (home && far(home, e) < 26) {
+        // they have seen it come, and run to meet it, and leap at its mouth
+        const a = home.yaw + (i - (e.young.length - 1) / 2) * 0.55,
+          r = 0.75 + 0.35 * c.size,
+          p = { x: home.x - sin(a) * r, z: home.z - cos(a) * r },
+          D = far(c, p);
+        drop(c);
+        if (D > 0.3) [v, yaw] = [min(4, 0.5 + D * 2), way(c, p)];
+        else {
+          yaw = way(c, home);
+          low = -0.35;
+          c.tip = to(c.tip, 0.35 + 0.3 * sin(this.t * 5 + c.seed * 9), dt * 6);
+          hop = 0.05 * max(0, sin(this.t * 7 + c.seed * 20));
+        }
+      } else {
+        how = habit(c, dt, { way: 'wolf', mood: floor(this.t / 80 + e.x) % 3 ? 'young' : 'rest', mates: e.young, walk: 0.8, home: { x: e.x, z: e.z, r: 4.5 } }); // prettier-ignore
+        ({ v, yaw, low, hop } = how);
+      }
+      this.#hold(c, how, dt);
+      if (!how) c.hop = hop;
+      this.#move(c, dt, c.lie > 0.3 && how ? 0 : v, yaw, { low, turn: 8 });
+      if (far(c, who) < 130) out.push(c);
+    }
+  }
+  // Head, back and side as the habit says, or level again when it has something else to do.
+  #hold(b, how, dt) {
+    b.lie = to(b.lie, how?.lie ?? 0, dt * (how ? 2 : 6));
+    b.look = to(b.look, how?.look ?? 0, dt * 5);
+    b.tip = to(b.tip, how?.tip ?? 0, dt * 4);
+    b.hop = how?.hop ?? 0;
+    if (how?.bank) b.bank = how.bank;
+  }
+
   // ---- boar
   #sounder(e, dark) {
     const at = dark > 0.3 ? (this.land.feed?.(e) ?? e) : e,
@@ -356,7 +522,8 @@ export class Rovers {
         low = 0,
         lie = 0,
         look = 0,
-        turn = 4;
+        turn = 4,
+        how = null;
       const n = among(list, b, b.small ? { room: 0.5, hold: 2.5 } : HUDDLE);
       if (e.mood === 'charge' && !b.small && (b === lead || b.hurt)) {
         v = 7.2;
@@ -394,17 +561,10 @@ export class Rovers {
         low = 0.35;
       } else if (abroad) {
         // nose in the ground, all of them a little apart, and the ground behind them looks like a ploughed field
-        if ((b.wait -= dt) < 0) {
-          const a = R(0, 6.28),
-            r = (place.r ?? 7) * Math.sqrt(Math.random());
-          b.goal = b.goal ? null : { x: place.x + sin(a) * r, z: place.z + cos(a) * r };
-          b.wait = b.goal ? 6 : R(5, 14);
-        }
-        const g = b.goal && { x: b.goal.x + n.x, z: b.goal.z + n.z };
-        if (g && far(b, g) > 0.6) [v, yaw] = [0.6, way(b, g)];
-        else if (hypot(n.x, n.z) > 0.25) [v, yaw] = [0.45, atan2(-n.x, -n.z)];
-        low = 1;
-        look = 0.42 * sin(this.t * 2.6 + b.seed * 9);
+        how = habit(b, dt, { way: 'boar', mood: b.small ? 'young' : 'graze', mates: list, trunk: b.small ? null : post(b, dt, (...a) => this.land.trunks?.(...a) ?? []), walk: 1, home: b.mum ? { x: b.mum.x, z: b.mum.z, r: 4 } : { x: place.x, z: place.z, r: place.r ?? 7 } }); // prettier-ignore
+        ({ v, yaw, low, look, lie } = how);
+        if (hypot(n.x, n.z) > 0.25 && !lie && b.doing !== 'nuzzle' && b.doing !== 'play')
+          [v, yaw] = [max(v, 0.45), atan2(-n.x, -n.z)];
         if (b.small && Math.random() < dt * 0.02) this.say('squeak', b);
       } else {
         // the day: one heap, all lying the same way or not
@@ -413,10 +573,18 @@ export class Rovers {
           r = 0.62 * Math.sqrt(i) * (b.small ? 0.8 : 1.05),
           g = { x: e.x + sin(a) * r, z: e.z + cos(a) * r };
         if (far(b, g) > 0.35 && !b.lies) [v, yaw] = [1, way(b, g)];
-        else [b.lies, lie] = [true, 1];
+        else {
+          // one gets up now and then, turns itself, scratches, and lies down again
+          how = habit(b, dt, { way: 'boar', mood: 'rest', mates: list });
+          ({ low, look } = how);
+          [b.lies, lie] = [true, 1];
+        }
       }
       if (v) b.lies = false;
+      if (!how) drop(b);
       this.#move(b, dt, b.lie > 0.3 ? 0 : v, yaw, { low, turn });
+      if (how?.bank) b.bank = how.bank;
+      b.hop = how?.hop ?? 0;
       b.lie = to(b.lie, lie, dt * (lie ? 1.3 : 5));
       b.look = to(b.look, look, dt * 4);
       b.tail = to(b.tail, e.mood === 'calm' ? 0 : 1, dt * 5);
@@ -458,12 +626,23 @@ export class Rovers {
       });
       if (e.mood === 'charge') this.onBoar?.('comes', who);
       this.say('pig', who);
-    } else Object.assign(who, { scared: 12, from: { x: st.x, z: st.z } });
+    } else if (this.wolves.has(who.id)) this.wolves.get(who.id).wary = 40;
+    else Object.assign(who, { scared: 12, from: { x: st.x, z: st.z } });
     if (who.hp <= 0) this.kill(who);
     return who;
   }
   kill(b) {
     Object.assign(b, { fall: 0.01, gone: 0, v: 0, lie: 0, hop: 0, tip: 0, bank: 0, meat: max(1, Math.round(HOW[b.kind].meat * (b.small && b.kind === 'boar' ? 0.4 : 1))), y: this.land.h(b.x, b.z) }); // prettier-ignore
+    const w = this.wolves.get(b.id);
+    if (w) {
+      w.wary = 60;
+      w.list = w.list.filter(q => q !== b);
+      w.young = w.young.filter(q => q !== b);
+      if (!w.list.length) this.#empty(this.wolves, b.id);
+      this.dead.push(b);
+      this.onDead?.(b);
+      return;
+    }
     const e = this.boars.get(b.id);
     if (e) {
       e.list = e.list.filter(q => q !== b);

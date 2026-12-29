@@ -20,6 +20,7 @@ import { pastured } from '../homesteads/bounds.js';
 import { cities as sites } from '../cities.js';
 import { FUEL } from 'base/gathered.js';
 import { felled, carried } from '../grows.js';
+import { Ripples } from 'base/ripples.js';
 import { Outskirts, nobody, taken } from '../outskirts.js';
 import { Arena } from '../arena.js';
 import { within } from 'base/blocks.js';
@@ -351,6 +352,11 @@ export function country(g) {
       for (const p of peopled) p.people.onMeet = f;
     },
   };
+
+  // Water that is stirred by whoever is in it, near the eye, and by the stones that stand in brooks.
+  stage.ripples = new Ripples(stage);
+  stage.ripples.rocks = (x, z, r) => edge.habitats.near('stream', x, z, r);
+  stage.glass = 1;
 
   const quality = new Quality(
     stage,

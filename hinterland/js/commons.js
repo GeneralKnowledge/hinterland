@@ -7,6 +7,7 @@ import { put } from 'base/goods.js';
 import { oven, dovecote, haystack, scarecrow, stocks, signpost } from 'base/oldways.js';
 import { rough } from 'base/handmade.js';
 import { grow, build } from 'base/fold.js';
+import { villageWell } from 'base/wells.js';
 import { sheaves, stacks } from 'base/fieldwork.js';
 import { hash } from 'base/random.js';
 import { ASHLAR, shares } from './lands.js';
@@ -100,6 +101,19 @@ export class Commons {
         y: h.y + y(x, z),
         yaw,
         r: 0.5,
+      });
+    }
+    if (h.well && h.sort !== 'old') {
+      const { x, z } = h.well;
+      if (!sand) villageWell(b, h, y); // in the desert the town draws its own
+      all.push({
+        kind: 'well',
+        id: `well ${h.id}`,
+        x: h.x + x,
+        z: h.z + z,
+        y: h.y + y(x, z),
+        yaw: 0,
+        r: 2.1,
       });
     }
     this.there.set(h.id, all);

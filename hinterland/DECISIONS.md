@@ -8,8 +8,7 @@ The test for every new system (Reuben): *if something happens in the world, can 
 ## The three big questions
 
 **One world or several?** One world, kept by separate systems. Each fact has one owner ("Who keeps what" in `README.md`), and the others ask it.
-Not reached yet: villagers (`base/world.js`) and trade (`base/trade.js`) both know what a village holds, and do not tell each other. They are joined
-when the finite world gives settlements their final form, not before, because both would be rewritten again then.
+Villagers (`base/world.js`) and trade (`base/trade.js`) each knew what a village holds; since the tidy after 0.1 (below) they share one book.
 
 **What is remembered for ever?** Deaths of named people, crimes, wars, who owned a place, and buildings. Everything else fades: quarrels between
 strangers within a week, small things within half a year, talk within two years. A browser keeps about 5 MB for a page. A new game takes
@@ -132,6 +131,7 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | New peoples | Come out of the simulation and vary; none is placed or named by hand (Reuben, 28 December 2026, about the Wolfmen). What is made by hand is the pieces: signs, skins, rites, calls |
 | A day in a wild camp | Told, not simulated: a pure function of the band and the day (`base/campday.js`), so it costs nothing far away and is the same for a friend. Only what comes of it is kept: hides, wood, food, who has clothes. Which band does what follows from its `ways` |
 | Clothes | Everybody's are made by hand and their own (Reuben, 28 December 2026). They follow from who somebody is and their number (`base/clothes.js`), so nothing is saved. A people's colour shows on its guards, and on hoods, hems and shawls of the rest |
+| Courts and fashions | Not every king is grand (Reuben, 29 December 2026). A crown, a mantle and a court in brocade follow from a full chest, years on the seat and a ruler who cares for it, and are sold again. A taste belongs to a person: from birth, upbringing and what happened to them. Others take up one thing at a time out of hope, fondness or fear, and those who cannot stand the ruler wear the opposite, so a court is alike and nobody the same. A strong opinion becomes an order about beards or a colour; some do not follow it. The period does not matter: glasses, sabres and medals are fine. |
 | Finding the way | Roads as a net for carts and soldiers, and they wind (Reuben, 28 December 2026: nothing like a spider web; only the kings' roads fairly straight). The rest go across country with bends of their own, round lakes and cities. Nobody finds a way round a house on their own |
 | Speed | A square of country: about 1.5 ms a day. All trade: under 3 ms a day. Six years pass in one and a half seconds |
 | What is far away | Is drawn, but cheaply (Reuben, 28 December 2026). People beyond 46 m, and in a battle whoever has no body, are pictures of the game's own people (`base/pictures.js`); the forest goes on for 6.5 km as stands of trees (`base/farwood.js`). Neither has its own rule for who or what is there: the same people do the same things, and the same rule plants the trees |
@@ -172,8 +172,32 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   go up where there is room and stay there when more people come (`dens()` in `base/camp.js`). The yard where a camp works still lies the same in every camp.
 - **The old prototypes are no longer checked** (Reuben, 29 December 2026: "completely silly"). `base/tools/check.mjs` plays Hinterland. They stay as they are; nothing is kept for them.
 - **Farmhands bound sheaves in one field that had been cut in another**, and a farm could have a field 250 m away by its lanes. Both are gone.
+- **A barrel or basket always says what it holds** (Reuben, 29 December 2026: barrels for pubs, oil, water, whiskey, wine; woven baskets for fruit). Nobody draws a plain "barrel" any more: `base/stores.js` asks what is in it, and size, hoops, stains and tap follow from that. Whoever puts one down says why it is there.
+- **A house of work grows into free ground, never into a neighbour** (same day: a roof out the back of a stable for a wagon). The plan of a city looks for that ground last of all, when every great building has its place, so nothing else moves for it; houses and gaps come after and keep off it.
 - **Stories at an inn are never written, only told** (Reuben, 29 December 2026: twenty people crammed in by a storm, each with something to tell). Whoever tells one had it happen to them:
   it is a moment in `trade.lives`, and `js/yarns.js` only finds the words. Nobody is invented to fill the room either. If few were on the road, it is a quiet night. They keep fewer moments than others do, so a save after six years is about 45 KB longer.
+- **Coin came out of nothing and went into nothing.** What is in the land at the start is now all there is (`base/purses.js`). A cart brings home what the buyer could pay, a robbed cart loses
+  that too, towns owe their city a share, and a sacked city loses two fifths of what it had. A town with hardly any left can't buy from the farms round it, and people move away. How much there is and how fast
+  it goes round was set by looking at four years in two worlds: a homestead ends up with about 25 coins, a town with 50 to 500, a city with 1,000 to 4,000.
+- **The huts before the gates stood empty.** Up to fourteen households of each city have names now, and each lives off something. Nobody is a cheat by nature: they begin when they are poor and bold, lose
+  coin to the guards, and mostly stop. Nobody falls for the same one twice. When the huts are torn down each house answers for itself: put it up again, go elsewhere, or take to the wood together.
+- **Nobody learned anything.** A trade was a word on a household. On the two streets a child of twelve or so now goes to live with a master (`js/street/apprentices.js`), from a house there,
+  from a farm or from the road. What comes of it is asked of the one book, not drawn: a hard master in a bad week strikes, a master who was once struck goes on with it or has sworn never to, and only
+  those who were beaten run away. It takes two to three years. Then they wait for an empty house, take over from a master who dies, or carry the trade to another city. Not yet: villages, the wild, taverns and smithies.
+- **In the cities nobody ever stole anything, and the judge judged only the traveller.** The villages had a law; now the cities have it too, with the same rules (`base/law.js`) and one named judge, who has the
+  post at court. Nobody is a thief by nature: hunger, no door, a grudge against whoever put them out, or having got away with it before. Whoever saw it tells, or likes the thief, or is afraid. If nobody
+  tells, the one who was robbed thinks of somebody, and may be wrong. About one theft a season on a street, more after a bad year; some worlds hardly have any. A theft by the traveller in a city is not in it yet.
+- **There were four weathers.** The sky over the traveller, the trade, the villages and the woods each threw dice of their own, so a village prayed for rain while it poured. Now there is one, `base/climate.js`,
+  worked out from the date and the number of the world like the snow, and everybody asks it. Nothing of it is saved, and nothing anybody does changes it. About two years in ten are bad for the corn. A season in
+  `base/world.js` still counts as a whole; the sand storms of the desert are still a matter of chance.
+- **Birchholt's grain was counted twice, and one of the two grew without end**: 12,000 meals after four years that nobody ate or sold. What the carts find there is now what can really be spared until the harvest
+  (`lives/larder.js`), and what they take, bring or lose to robbers is gone or there. What is left for more than a year the mice get. Coin is not joined yet: the villages count theirs in smaller money.
+- **Nobody away from a village heard what became of anybody in it.** What happens to people with names on a street or in a village is told on the road like everything else (`js/wordof.js`):
+  somebody has opened a shop, run from a master, stood before the judge, been sent away. Everybody on the road knows it at once; how far and how fast word travels is not worked out yet.
+- **People who left were gone, and those who came were made up.** They are the same people now, if somebody fits and is still on the road.
+- **Nothing stands in an even ring that people did not measure out** (Reuben, 29 December 2026: "ring buildings, ring farms, all the rings of things that were really bad"). A hamlet begins with
+  its well on low ground, then lanes that bend and follow the slope, then one house after another where whoever came liked it best (`layout()` in `js/steading.js`). Seats and stones round a fire come from
+  `about()` in `base/random.js`. Left round on purpose: the storm circle and other old monuments, dances, millstones, ricks. A new village thing is drawn unevenly or it is a fault.
 
 ### Fighting, 29 December 2026
 
@@ -182,6 +206,29 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - Nothing about a formation is written down as a bonus. Two lines are people with weight and speed; a wedge, a wall or a slope is good or bad because of who meets whom. In 36 to 50 a side, standing
   in a wall, a deep block and a wedge do better against a charging line; a quarter held back does worse, because the front is thinner.
 - A commander does not look up what is good. They fight it out in their head, small, by the same rules. With equal numbers a good one beat a hothead 14 of 14; against 80 the same fifty won 1 of 10, against 120 none.
+- In a battle nobody may gain by coming first in the list. Everybody is moved in turn, forwards one step and backwards the next; before that, two equal sides ended 28 to 68.
+- Shields are chosen for each side. With all of them carrying one, fifty beat fifty with few in 16 of 20.
+- The deaths of the planned fights are used everywhere, but only where a blow leads to them (`base/ends.js`): doubled over by one in the belly, spun by a heavy cut from the side, a leg gone from under them. About half
+  still simply fall, so that none of it becomes a habit.
+- Boots, knees and a sword turned out of a hand (`#closes`, `#wrests` in `base/brawl.js`) need their moment: somebody reeling or without a weapon at arm's length, somebody getting up, a much better swordsman. They
+  are never done to whoever is playing, because nothing warns of them yet.
+- The man in plate (Reuben: "basically indestructible") has no rule that he wins. A blow on plate is nearly always stopped, and it costs him breath; a gap is found more easily when several hang on to him or he
+  is down on a knee. He beat fifty in 16 of 18, a hundred in 4 of 9, a hundred and fifty never, after some ninety of them.
+- **Houses did not know who had lived in them.** Now each door has an entry in one kind of book (`base/dwelt.js`), on city streets, in the two villages and on farms: who, for how
+  long, why they left, and who was killed, starved or lay ill there. Nobody hurries into a house where that happened, and whoever does pays less for it. Those who live there tell
+  of those before them, the children's heights stay beside the door, one tool of the old trade hangs on the wall. **A farmhouse went away with its family**; it now stands for two
+  years and falls in slowly. Whoever comes in that time mends it, rather than begin with a peg and a string.
+
+## Thieves (29 December 2026)
+
+- **Nobody founds a guild.** Somebody on a street took something and got away with it, somebody else is hungry or saw it and said nothing, and with the third of them there is a box under a floor. In a first
+  count three of eight streets had one within two to five years; others never do. It pays for bread, for a guard who looks away, and to have one of its own let go; it falls apart when the judge, the road or better times take its people.
+  When whoever is playing takes things and is not caught, others think: so it can be done.
+- **Nothing it asks for is made up.** Somebody really is to be judged, somebody really is blamed for what another did, the book of debts is the one the street is in, and burning it frees whoever is in it. If it settles itself first, the work is gone.
+- **Whoever is playing is one of the people in the city's book of cases**, accused, believed or not, and may be blamed for what they did not do. They stand before the same judge, who asks them; the coin of a fine goes first to
+  whoever lost something. A guard asks once, politely.
+- **Creeping is a choice, not a skill that grows.** Speed, ground, noise, darkness and which way somebody looks decide. Purses are only offered to somebody who creeps, so that nobody robs anybody by mistake.
+- People of the streets are now to be seen in their rooms when a door stands open, asleep at night.
 
 ## Next
 

@@ -4,10 +4,12 @@ import { hash } from 'base/random.js';
 import { YEAR } from 'base/world.js';
 import { foliage } from 'base/foliage.js';
 import { Understorey } from 'base/understorey.js';
+import { bloom } from 'base/flowers.js';
 import { swept } from 'base/things.js';
 import { plant as vale, growing as meadow, HILLS, KINDS as VALE } from 'valley/js/grows.js';
 import { plant as wood, elders, growing as floor, underfoot, KINDS as WOOD } from 'weald/js/grows.js';
 import { near } from './steading.js';
+import { DAM, drowned } from './beavers/pond.js';
 import { yards } from './homesteads/yard.js';
 import { shares, ASHLAR, VERDURE, WEALD } from './lands.js';
 import { copse } from 'weald/js/shire.js';
@@ -17,7 +19,7 @@ import { oasesNear } from './oasis.js';
 import { FAR, steppe } from './steppe.js';
 import { thirsty, growing as sparse } from './dryland.js';
 
-const BLOOMS = ['flowers', 'flowersFar', 'spring', 'springFar', 'roses', 'alpine', 'alpineFar', 'boggy']; // what is only there while it is warm
+const BLOOMS = ['roses', 'alpine', 'alpineFar', 'boggy']; // what is only there while it is warm
 export const yearOf = date => (((date % YEAR) + YEAR) % YEAR) / YEAR; // 0..1 from the first of spring
 // Every kind once, whichever land it grows in: the forest's first, then what only the valley has, then the sand's.
 export const KINDS = [...WOOD];
@@ -90,7 +92,9 @@ const elder = (x, z, size) => {
   const w = shares(x + size / 2, z + size / 2);
   if (w[ASHLAR] > 0.5) return [...palms(x, z, size), ...acacias(x, z, size)];
   return w[WEALD] > 0.5
-    ? elders(x, z, size).filter(e => shares(e.x, e.z)[WEALD] > 0.99 && sample(e.x, e.z) < HILLS)
+    ? elders(x, z, size).filter(
+        e => shares(e.x, e.z)[WEALD] > 0.99 && sample(e.x, e.z) < HILLS && !drowned(e.x, e.z),
+      )
     : [];
 };
 export const forest = (stage, far) =>
@@ -107,7 +111,8 @@ export function growing(stage) {
     wet = reeds.only,
     { eye } = stage,
     dry = sparse(stage);
-  reeds.only = reedsFar.only = (x, z) => wet(x, z) || oasesNear(x, z, 140).length > 0;
+  reeds.only = reedsFar.only = (x, z) =>
+    wet(x, z) || oasesNear(x, z, 140).length > 0 || (Math.abs(x - DAM.x) < 150 && Math.abs(z - DAM.z) < 150);
   // k: how much of it all is drawn. Nothing at all is worked out for plants that belong somewhere else.
   return {
     sets,
@@ -140,6 +145,7 @@ export function floorOf(g, lying) {
     const w = shares(eye.x, eye.z);
     under.quiet = w[WEALD] <= 0.02;
     foliage(year(), U.uYear.value);
+    bloom(year());
     underfoot(U, eye.x, eye.z, year(), w[WEALD] / (w[VERDURE] + w[WEALD] + 1e-6));
   });
   return under;

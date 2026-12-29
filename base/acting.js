@@ -84,6 +84,11 @@ function track(list, loop, long) {
   return list;
 }
 const made = new Map();
+// One that will not be asked for again, of those that are made up as things happen.
+export function forget(name) {
+  made.delete(name);
+  delete ACTS[name];
+}
 function acted(name) {
   let A = made.get(name);
   if (A) return A;
@@ -649,7 +654,8 @@ export const some = (kind, n, how = {}, name = kind, long = 5) =>
 // ---- one body, going into such a movement, from one to another, and out
 const HALF = [10, 9, 5, 7, 11, 6, 8, 12]; // chest, head, left arm, right arm: what `only: 'up'` may touch
 // what is done to somebody, or what they do with nothing in their hands that has to be somewhere
-const FREE = /^(staggers|stumbles|reels|falls|lies|curls|getsup|stepsback|bumped|gawks|kicks|stamps|bars)/;
+const FREE =
+  /^(staggers|stumbles|reels|falls|lies|curls|getsup|stepsback|bumped|sinks|spins|folds|sitsdown|buckles|gawks|kicks|stamps|knees|bars|sinks|spins|folds|sitsdown|buckles)/;
 export class Player {
   constructor() {
     this.w = 0;
@@ -660,7 +666,14 @@ export class Player {
     return this.w > 0.3 && !!this.now && !acts(this.now.name).only;
   }
   bend(moves, a, p, dt, time, v = 0) {
-    if (p.plays?.made) return void a.set(p.plays.made); // worked out beforehand: staging.js
+    if (p.plays?.made) {
+      // worked out beforehand: staging.js. Whatever they do next goes on from there
+      a.set(p.plays.made);
+      (this.last ??= new Float64Array(a.length)).set(a);
+      this.now = { name: null, yaw: p.yaw ?? 0 };
+      this.w = 1;
+      return;
+    }
     const want =
         p.plays ??
         (p.act in ACTS
@@ -674,9 +687,12 @@ export class Player {
     if (want && (!now || want.name !== now.name || want.n !== now.n || !!want.mirror !== !!now.mirror)) {
       // on from the pose they were in, which stays as it was in the world when they themselves are turned round
       this.kept = null;
-      if (now && this.w > 0.05 && this.last && !acts(want.name).only === !acts(now.name).only) {
+      if (now?.name === null) {
         this.kept = Float64Array.from(this.last);
-        const by = want.body === now.body ? (want.turn ?? 0) - (now.turn ?? 0) : 0;
+        spun(this.kept, now.yaw - (p.yaw ?? 0));
+      } else if (now && this.w > 0.05 && this.last && !acts(want.name).only === !acts(now.name).only) {
+        this.kept = Float64Array.from(this.last);
+        const by = want.body === now.body ? (want.turn ?? 0) - (now.turn ?? 0) : want.mix && ACTS[now.name]?.ends ? (p.yaw ?? 0) - (this.yaw ?? 0) : 0; // prettier-ignore
         if (by) {
           spun(this.kept, -by);
         }
@@ -685,7 +701,9 @@ export class Player {
       this.age = 0;
     }
     if (want) this.now = want;
+    this.yaw = p.yaw;
     if (!this.now) return;
+    if (this.now.name === null) return void (this.now = this.last = null); // nothing in particular: straight on
     const A = acts(this.now.name);
     this.age += dt;
     this.w = max(0, min(1, this.w + (want ? dt / (A.in ?? 0.25) : -dt / (A.out ?? 0.35))));
@@ -713,7 +731,7 @@ export class Player {
       const own = A.loop && !A.clock && this.now.t === undefined;
       pose(this.now.name, own ? (this.t + 7 * hash(p.id ?? 0, 1, 5607)) * (0.88 + 0.24 * hash(p.id ?? 0, 2, 5607)) : this.t, m, this.now); // prettier-ignore
       // where two have hold of each other nothing may shift
-      if (FREE.test(this.now.name) && !this.now.other) sprawl(moves, m, p.id ?? this.now.body ?? 0, this.now.body ?? 0, this.now.name === 'curls' ? 0.4 : 1); // prettier-ignore
+      if (FREE.test(this.now.name) && !this.now.other) sprawl(moves, m, p.id ?? this.now.body ?? 0, this.now.body ?? 0, /^(curls|sinks|spins|folds|sitsdown|buckles)$/.test(this.now.name) ? 0.4 : 1); // prettier-ignore
     }
     // an elbow or a knee that has to change sides goes over, and does not snap
     const most = (M ? 9 : 20) * dt;

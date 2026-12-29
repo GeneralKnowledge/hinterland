@@ -71,6 +71,7 @@ export class Realms {
       Math.floor(hash(r.i, r.j, this.seed()) * 1e6),
       null,
       Math.max(0, Math.floor(this.date()) - this.history),
+      this.seed(),
     );
     world.tag = this.next++ % 900;
     const e = { r, world, fresh, ready: false, homes: r.places.map(p => this.home(p, world, r)) };

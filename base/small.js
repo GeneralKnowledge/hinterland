@@ -24,7 +24,7 @@ export const COATS = {
 const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 3 };
 
 export class Small {
-  // land: { h(x, z), dark(): 0..1, warm(): 0..1 how warm the day is, summer: true when insects fly, frogs(): how much there is of them, 0..1 (all, if left out),
+  // land: { h(x, z), dark(): 0..1, low(): 0..1 how low the sun stands, if anything says so, warm(): 0..1 how warm the day is, summer: true when insects fly, frogs(): how much there is of them, 0..1 (all, if left out),
   //   places(kind, x, z, r): [{ id, x, y, z, yaw, r, ... }], the same each time: 'burrow' (warren: whose hole it is), 'bask' (sun 0..1, sand 0..1: how much of it lies round about),
   //     'reeds' and 'pad' (y: the water), 'bank' (yaw: towards the water), 'marsh' (warm 0..1),
   //   level(x, z): how high the water stands there, reeks(): [{ x, y, z }] what flies like }
@@ -170,15 +170,16 @@ export class Small {
     w.add = q => {
       if (!w.holes.some(h => h.id === q.id)) w.holes.push(q);
     };
+    // whoever comes to a warren finds them out already
     for (let i = 0; i < n; i++)
-      w.list.push(this.#beast('rabbit', p.x, p.y ?? this.land.h(p.x, p.z), p.z, R(0, 6.28), { in: R(0, 25), hole: p, coat: +(i % 3 === 0), size: i > n - 3 ? 0.6 : R(0.9, 1.05), eager: (i + 0.5) / n })); // prettier-ignore
+      w.list.push(this.#beast('rabbit', p.x, p.y ?? this.land.h(p.x, p.z), p.z, R(0, 6.28), { in: R(0.1, 3), hole: p, coat: +(i % 3 === 0), size: i > n - 3 ? 0.6 : R(0.9, 1.05), eager: (i + 0.5) / n })); // prettier-ignore
     return w;
   }
   #rabbits(w, dt, who, dark, threat, out) {
     const { land } = this,
       T = TEMPER.rabbit,
-      // most are out as it gets dark, some all night, a few by day
-      share = dark > 0.05 && dark < 0.95 ? 1 : dark >= 0.95 ? 0.75 : 0.35,
+      // most are out while the sun is low and as it gets dark, some all night, a few by day
+      share = dark > 0.05 && dark < 0.95 ? 1 : dark >= 0.95 ? 0.75 : 0.35 + 0.65 * (land.low?.() ?? 0),
       up = w.list.filter(b => !b.in && !b.fall),
       first = fright(up, threat, T, dt);
     if (first) this.say('thump', first);

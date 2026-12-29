@@ -6,13 +6,15 @@
 //         place of a fire in a wall that was built with the house; door: { x, z, wide }, a point on the outline; windows: [{ x, z, wide, sill }]; posts: [[x, z, r]] }
 // who   { seed, trade, means 0..1, heads, kids, babes, old, faith (a key of SHRINE in homely.js, or null), sand: a dry warm country, years: how long they
 //         have lived here, season 0 spring … 3 winter, lit: a fire and lights burn, short 0..1: how hungry they are, lost: how many they buried, dyes,
+//         before: { kids, trade } those who lived here before them, if anybody remembers: their children's heights beside the door, a tool nobody has fetched,
 //         sign, worn 0..1 how far the house itself has gone, women: how many of the grown are, if that is known }
 // A room of a larger house (chambers.js) also has use: one of USES below, ways: further doorways to keep free, and thin: which of its walls are between rooms.
 // plan  { items, spots: where people cook, sit, sleep and work, route(from, to): the way there on foot, start: just inside the door, lamps: [[x, y, z, strength]…], room, who }
 import { hash } from './random.js';
 import * as F from './furniture.js';
 import * as M from './homely.js';
-import { antlers, stick, barrel } from './goods.js';
+import { antlers, stick } from './goods.js';
+import { cask, woven, FRUIT } from './stores.js';
 import { HABITS, habitsOf, PIECES as ODD, HANGS as ODDHUNG } from './habits.js';
 import { BURNT, DAUB, GLOW, IRON, STONE, WOOD } from './homes.js';
 
@@ -304,7 +306,23 @@ const PIECES = {
   desk: { w: 1.15, d: 0.95, reach: 0.5, draw: desk },
   scales: { w: 1.0, d: 0.55, draw: weighing },
   pots: { w: 0.8, d: 0.55, draw: (b, k) => M.pots(b, k, 6) },
-  casks: { w: 1.4, d: 0.95, draw: (b, k) => F.casks(b, 2, k, 1) },
+  butt: { w: 0.74, d: 0.74, draw: (b, k, h) => cask(b, k, { holds: 'water', full: 1 - 0.6 * h.short }) },
+  hamper: { w: 0.82, d: 0.56, draw: (b, k, h) => woven(b, k, { form: 'hamper', holds: h.short < 0.6 ? pick(FRUIT[h.sand ? 'sand' : ['spring', 'summer', 'autumn', 'winter'][h.season]], (k * 7.3) % 1) : null, full: 0.7 }) }, // prettier-ignore
+  baskets: {
+    w: 1.15,
+    d: 0.55,
+    draw: (b, k) => {
+      // whatever has been woven in the winter and is not in use, one in another
+      woven(put(b, -0.28, 0, 0.02), k, { form: 'back' });
+      for (let i = 0; i < 2; i++) woven(put(b, 0.27, 0.13 * i, 0, i), (k * (3 + i)) % 1, { form: 'bushel', size: 1 - 0.12 * i }); // prettier-ignore
+    },
+  },
+  kegs: { w: 1.0, d: 0.5, draw: (b, k, h) => { for (let i = 0; i < 2; i++) cask(put(b, -0.24 + 0.48 * i, 0, 0.02 * i), (k + 0.31 * i) % 1, { holds: h.means > 0.5 && (k * 5) % 1 < 0.6 ? 'spirit' : 'oil' }); } }, // prettier-ignore
+  casks: {
+    w: 1.4,
+    d: 0.95,
+    draw: (b, k, h) => F.casks(b, 2, k, 1, h.means > 0.6 && k < 0.6 ? 'wine' : h.sand ? 'oil' : 'beer'),
+  },
   anvil: { w: 0.6, d: 0.6, free: true, draw: (b, k) => F.anvil(b, k) },
   millstones: {
     w: 2.1,
@@ -660,7 +678,7 @@ const WORK = {
   smith: { stand: ['bench'], hang: ['toolwall'], keep: 'pan' },
   carpenter: { stand: ['bench', 'staves'], hang: ['toolwall'] },
   woodcutter: { stand: ['woodpile', 'staves'], hang: ['toolwall'] },
-  farmer: { stand: ['sacks', 'basket'], lean: ['rake', 'flail', 'spade'], from: ['maize', 'onions'] },
+  farmer: { stand: ['sacks', 'baskets'], lean: ['rake', 'flail', 'spade'], from: ['maize', 'onions'] },
   labourer: { lean: ['spade', 'rake'] },
   miller: { stand: ['sacks', 'sacks'], hang: ['pegs'] },
   mill: { stand: ['millstones', 'sacks', 'sacks'], lean: ['broom', 'spade'] }, // the miller who lives where the stones are
@@ -669,7 +687,7 @@ const WORK = {
   healer: { stand: ['pots'], hang: ['shelf', 'keeps'], from: ['herbs', 'herbs', 'herbs', 'charm'] },
   guard: { hang: ['arms'], lean: ['spear'] },
   porter: { hang: ['pegs'], stand: ['crates'] },
-  hawker: { stand: ['crates', 'basket', 'basket'] },
+  hawker: { stand: ['crates', 'baskets', 'hamper'] },
   trader: { stand: ['scales', 'crates'], hang: ['keeps'] },
   reckoner: { stand: ['desk', 'smallChest'], hang: ['keeps'] },
   landlord: { stand: ['desk', 'chest'], hang: ['hanging', 'arms'] },
@@ -688,14 +706,14 @@ const ALL = ['fire', 'sleep', 'work', 'eat', 'sit', 'pray', 'own', 'wall', 'clot
     all: { does: ALL },
     hall: { does: ['fire', 'eat', 'sit', 'shoes', 'cloth', 'mess'], stand: ['settle', 'dresser', 'chest'], hang: ['arms', 'antlers', 'hanging', 'pegs'] }, // prettier-ignore
     chamber: { does: ['sleep', 'cloth', 'pray'], stand: ['chest', 'washstand', 'smallChest', 'chair'], hang: ['keeps', 'pegs'], who: (h, has) => { const kids = has('children') ? 0 : h.kids, grown = max(1, h.heads - h.kids - h.babes); return { heads: (has('guests') ? min(2, grown) : grown) + h.babes + kids, kids }; } }, // prettier-ignore
-    kitchen: { does: ['fire', 'under', 'wash'], fire: 'cook', stand: ['dough', 'casks', 'smallBoard', 'sacks', 'tub', 'basket', 'woodpile', 'bucket', 'crates'], hang: ['shelf', 'shelf', 'pegs'], from: ['onions', 'ham', 'sausages', 'herbs', 'pan', 'basket', 'herbs', 'pan'], lean: ['broom', 'peel'] }, // prettier-ignore
+    kitchen: { does: ['fire', 'under', 'wash'], fire: 'cook', stand: ['dough', 'casks', 'smallBoard', 'sacks', 'butt', 'hamper', 'woodpile', 'basket', 'crates', 'kegs'], hang: ['shelf', 'shelf', 'pegs'], from: ['onions', 'ham', 'sausages', 'herbs', 'pan', 'basket', 'herbs', 'pan'], lean: ['broom', 'peel'] }, // prettier-ignore
     children: { does: ['sleep', 'toys', 'wall'], stand: ['smallChest', 'stool', 'basket'], hang: ['drawings', 'lowPegs'], who: h => ({ heads: h.kids, babes: 0 }) }, // prettier-ignore
     study: {
       does: ['work', 'cloth'],
       stand: ['desk', 'chest', 'chair', 'smallChest'],
       hang: ['keeps', 'shelf'],
     },
-    store: { does: ['under'], stand: ['casks', 'sacks', 'crates', 'sacks', 'casks', 'chest', 'basket', 'crates'], hang: ['shelf', 'pegs'], from: ['onions', 'ham', 'ham', 'apples', 'basket'], lean: ['broom', 'spade', 'rake'] }, // prettier-ignore
+    store: { does: ['under'], stand: ['casks', 'sacks', 'hamper', 'baskets', 'casks', 'kegs', 'sacks', 'crates', 'basket'], hang: ['shelf', 'pegs'], from: ['onions', 'ham', 'ham', 'apples', 'basket'], lean: ['broom', 'spade', 'rake'] }, // prettier-ignore
     servants: { does: ['sleep', 'mess'], stand: ['smallChest', 'stool', 'bucket'], hang: ['pegs'], lean: ['broom'], who: () => ({ heads: 2, kids: 0, babes: 0, women: 1, means: 0.18 }) }, // prettier-ignore
     guests: { does: ['sleep', 'cloth'], stand: ['chest', 'washstand', 'stool'], hang: ['pegs'], who: h => ({ heads: clamp(h.heads - h.kids - h.babes - 2, 1, 4), kids: 0, babes: 0 }) }, // prettier-ignore
     chapel: { does: ['pray', 'cloth'], stand: ['candles', 'wallBench', 'wallBench'], hang: ['hanging'] },
@@ -1090,10 +1108,10 @@ export function arrange(room, facts = {}) {
       night = p => (by ? -0.8 * from(p, by) : 0),
       { means: m, home: c } = who;
     const put1 = (kind, i, want) => kind && !HANGS[kind] && kind !== 'none' && stand(kind, q(i), want);
-    const cloth = one(151, [['smallChest', 1.2 - m], ['chest', m], ['cupboard', room.high > 1.9 ? 1.6 * m - 0.3 : 0], ['pegs', 0.7], ['mending', 0.25], ['none', 0.5 - m]]), // prettier-ignore
-      water = one(152, [['bucket', 1 - 0.6 * m], ['waterJar', who.sand ? 1.4 : 0.35], ['sink', 0.5 * c + 0.9 * m - 0.25], ['tub', 0.3], ['washstand', 0.6 * c * m]]), // prettier-ignore
+    const cloth = one(151, [['smallChest', 1.2 - m], ['chest', m], ['cupboard', room.high > 1.9 ? 1.6 * m - 0.3 : 0], ['pegs', 0.7], ['mending', 0.25], ['hamper', 0.3], ['none', 0.5 - m]]), // prettier-ignore
+      water = one(152, [['bucket', 1 - 0.6 * m], ['waterJar', who.sand ? 1.4 : 0.35], ['butt', who.sand ? 0.1 : 0.45], ['sink', 0.5 * c + 0.9 * m - 0.25], ['tub', 0.3], ['washstand', 0.6 * c * m]]), // prettier-ignore
       food = one(153, [['sacks', 0.7], ['bin', 0.4 + 0.5 * m], ['crocks', 0.6], ['basket', 0.6], ['casks', 0.3 * m]]),
-      food2 = one(154, [['none', 0.7 + who.short], ['basket', 0.4], ['quern', 0.45 - 0.4 * m], ['churn', who.sand ? 0.05 : 0.3], ['crocks', 0.2], ['sacks', 0.2]]); // prettier-ignore
+      food2 = one(154, [['none', 0.7 + who.short], ['baskets', 0.35], ['hamper', 0.3], ['kegs', 0.25 * m], ['basket', 0.4], ['quern', 0.45 - 0.4 * m], ['churn', who.sand ? 0.05 : 0.3], ['crocks', 0.2], ['sacks', 0.2]]); // prettier-ignore
     put1(cloth, 45, night);
     if (whole && cloth === 'pegs') hang('pegs', q(64), p => -0.6 * away(p));
     if (whole && water === 'sink')
@@ -1133,6 +1151,10 @@ export function arrange(room, facts = {}) {
     ...(!whole || W.lean?.includes('broom') || q(53) > 0.8 ? [] : ['broom']),
     ...(use.lean ?? []),
   ].slice(0, 4);
+  // one thing of the trade that was done here before: nobody has come for it, and nobody has thrown it out
+  const was = whole && who.before?.trade !== who.trade ? WORK[who.before?.trade] : null;
+  const up = was?.hang && !W.hang?.includes(was.hang[0]) && hang(was.hang[0], q(59), p => 0.3 * away(p));
+  if (!up && was?.lean && lean.length < 4) lean.push(was.lean[0]);
   if (lean.length) stand('rakes', q(54), p => -0.4 * away(p) + (p.end < 0.1 ? 1 : 0), { with: lean });
   // ---------------------------------------------------------------- on the walls
   for (const [i, kind] of (W.hang ?? []).entries()) hang(kind, q(60, i), p => -0.3 * away(p));
@@ -1264,9 +1286,10 @@ export function arrange(room, facts = {}) {
     if (t < 0.15 || t > D.L - 0.15 || solid.some(o => touch(o, p))) continue;
     items.push({ ...p, kind: 'shoes', k: q(95, i), s: i < big ? 1 : 0.65 });
   }
-  if (who.kids && who.years > 2 && does('shoes')) {
+  const cut = who.kids && who.years > 2 ? who.kids : (who.before?.kids ?? 0); // nobody planes them off, whoever's they were
+  if (cut && does('shoes')) {
     const t = near.t - side * (wide / 2 + 0.16);
-    if (t > 0.05 && t < D.L - 0.05) items.push({ kind: 'heights', x: D.x + D.ux * t, z: D.z + D.uz * t, yaw: atan2(D.ox, D.oz), k: q(96) }); // prettier-ignore
+    if (t > 0.05 && t < D.L - 0.05) items.push({ kind: 'heights', x: D.x + D.ux * t, z: D.z + D.uz * t, yaw: atan2(D.ox, D.oz), k: q(96), n: cut }); // prettier-ignore
   }
   // ---------------------------------------------------------------- on what stands about: a chest has a top, and tops fill up
   for (const p of [...solid]) {
@@ -1316,7 +1339,7 @@ const SMALL = {
   shoes: (b, p, h) => M.shoes(b, p.k, p.s, h.neat),
   curtain: (b, p, h) => M.curtain(b, p.k, p.W, p.H, dye(h, 1)),
   flowers: (b, p) => M.flowers(b, p.k),
-  heights: (b, p, h) => M.heights(b, p.k, h.kids),
+  heights: (b, p, h) => M.heights(b, p.k, p.n ?? h.kids),
   folded: (b, p) => M.folded(b, p.k, 1 + floor(p.k * 4)),
   treasure: (b, p) => M.treasure(b, p.k),
   candle: (b, p) => F.candle(b, p.k),

@@ -62,6 +62,51 @@ export const ACTS = {
     { t: 0.86, drop: 1, hips: [0, 0.13, -0.7], up: [0.03, 0.03, -1], front: [0, 1, 0.05], bend: [0, 0, 0], head: [6, 0, 10], footL: [-0.16, 0, -0.16], footR: [0.15, 0.02, 0.06], handL: [-0.56, 0, -1.06], handR: [0.6, 0, -1.16] },
     { t: 1.5, hips: [0, 0.13, -0.7], up: [0.03, 0.03, -1], front: [0, 1, 0.05], head: [-4, 0, 26], footL: [-0.2, 0, -0.12], footR: [0.17, 0.03, 0.15] },
   ] },
+  // ---- struck down for good, each another way; they come out of the planned fights (hinterland/film/*_fight.js). They end where the falls above end.
+  // cut across the front: goes on a step, stands, and does not know it yet; then the knees, then the face
+  sinks: { in: 0.1, stays: true, ends: 'prone', keys: [
+    { t: 0.12, hips: [0, 0.9, -0.03], up: [0, 0.99, 0.12], bend: [22, 0, 0], head: [12, 0, 0], footL: [-0.1, 0, 0], footR: [0.11, 0, -0.04], handL: [-0.02, 1.12, 0.32], handR: 'free' },
+    { t: 0.55, hips: [0, 0.92, 0.2], up: [0, 1, 0.05], bend: [6, 0, 0], head: [0, 0, 0], footL: [-0.1, 0, 0.32], footR: [0.11, 0, -0.04], handL: [0, 1.12, 0.46], handR: 'free' },
+    { t: 1.25, hips: [0, 0.91, 0.22], up: AT, bend: [8, 2, 0], head: [12, 0, 0], footL: [-0.1, 0, 0.32], footR: [0.12, 0, 0.12], handL: [0, 1.1, 0.46], handR: 'free' },
+    { t: 1.7, drop: 1, hips: [0, 0.5, 0.42], up: [0, 1, 0.03], bend: [6, 0, 0], head: [16, 0, 0], footL: [-0.12, 0.05, 0], footR: [0.12, 0.05, -0.02], handL: 'free', handR: 'free' },
+    { t: 2.2, hips: [0, 0.48, 0.42], up: [0, 1, -0.04], bend: [6, 0, 0], head: [-14, 0, 0], footL: [-0.12, 0.05, 0], footR: [0.12, 0.05, -0.02], handL: 'free', handR: 'free' },
+    { t: 2.8, drop: 1, hips: [0, 0.14, 0.82], up: [0, 0.03, 1], front: [0, -1, 0.02], bend: [0, 0, 0], head: [0, 0, 44], footL: [-0.14, 0.05, -0.04], footR: [0.14, 0.05, -0.05], handL: [-0.44, 0, 1.2], handR: [0.32, 0, 1.0] },
+    { t: 3.4, hips: [0, 0.13, 0.82], up: [0, 0.03, 1], front: [0, -1, 0.02], head: [4, 0, 50] },
+  ] },
+  // from the shoulder down: it turns them round, and they go over backwards with their arms out
+  spins: { in: 0.08, stays: true, ends: 'supine', keys: [
+    { t: 0.1, hips: [0.02, 0.9, -0.08], up: [0.1, 0.98, -0.1], bend: [12, 12, 26], head: [14, 10, 12], footL: [-0.1, 0, 0.02], footR: [0.11, 0, 0], handL: [-0.36, 1.36, 0.36], handR: [0.62, 1.34, 0.1] },
+    { t: 0.4, hips: [0.12, 0.8, -0.34], up: [0.22, 0.94, -0.26], bend: [10, 12, 30], head: [8, 0, 14], footL: [-0.04, 0, 0.02], footR: [0.24, 0, -0.44], handL: [-0.3, 1.3, 0.02], handR: [0.76, 1.3, -0.5] },
+    { t: 0.82, drop: 1, hips: [0.16, 0.14, -0.72], up: [0.1, 0.05, -1], front: [0.2, 1, 0.05], bend: [6, 0, 8], head: [10, 0, 0], footL: [-0.02, 0.02, -0.02], footR: [0.32, 0, 0.02], handL: [-0.42, 0.1, -1.3], handR: [0.8, 0, -1.2] },
+    { t: 1.5, hips: [0.16, 0.13, -0.73], up: [0.1, 0.03, -1], front: [0, 1, 0.05], bend: [0, 0, 0], head: [-2, 0, -34], footL: [-0.04, 0.03, 0.04], footR: [0.34, 0.02, 0.05], handL: [-0.5, 0, -1.26], handR: [0.82, 0, -1.22] },
+  ] },
+  // in the belly: doubled up over it, on the knees, and over on to their right side with the knees drawn in
+  folds: { in: 0.1, stays: true, ends: 'side', keys: [
+    { t: 0.14, hips: [0, 0.86, -0.14], up: [0, 0.92, 0.32], bend: [34, 0, 0], head: [16, 0, 0], footL: [-0.12, 0, 0], footR: [0.12, 0, 0.02], handL: [-0.05, 0.98, 0.26], handR: [0.06, 0.94, 0.26] },
+    { t: 0.55, hips: [0.02, 0.74, -0.08], up: [0, 0.84, 0.46], bend: [36, 0, 6], head: [22, 0, 0], footL: [-0.12, 0, 0], footR: [0.12, 0, -0.34], handL: [-0.05, 0.86, 0.36], handR: [0.06, 0.82, 0.36] },
+    { t: 0.95, drop: 1, hips: [0.02, 0.48, 0], up: [0.04, 0.8, 0.56], bend: [36, 0, 0], head: [28, 0, 0], footL: [-0.12, 0.05, -0.42], footR: [0.13, 0.05, -0.44], handL: [-0.04, 0.62, 0.44], handR: [0.06, 0.58, 0.44] },
+    { t: 1.6, hips: [0.06, 0.46, 0.02], up: [0.14, 0.62, 0.74], bend: [38, 4, 0], head: [30, 0, 0], footL: [-0.12, 0.05, -0.42], footR: [0.13, 0.05, -0.44], handL: [0, 0.46, 0.5], handR: [0.1, 0.42, 0.5] },
+    { t: 2.15, drop: 1, hips: [0.34, 0.16, 0.06], up: [0.94, 0.03, 0.34], front: [-0.34, -0.1, 0.94], bend: [34, 0, 0], head: [26, 0, 0], footL: [0.06, 0.1, 0.3], footR: [-0.02, 0.05, 0.12], handL: [0.62, 0.2, 0.46], handR: [0.66, 0.05, 0.44] },
+    { t: 2.9, hips: [0.34, 0.15, 0.06], up: [0.95, 0.02, 0.3], front: [-0.3, -0.1, 0.95], bend: [28, 0, 0], head: [18, 0, 0], footL: [0.1, 0.1, 0.3], footR: [0, 0.05, 0.1], handL: [0.66, 0.16, 0.46], handR: [0.74, 0.04, 0.44] },
+  ] },
+  // run through: the legs give way slowly, they sit down, look at it, and lie back
+  sitsdown: { in: 0.1, stays: true, ends: 'supine', keys: [
+    { t: 0.12, hips: [0, 0.9, -0.08], up: [0, 0.99, -0.05], bend: [22, 0, 0], head: [22, 0, 0], footL: [-0.1, 0, 0.02], footR: [0.1, 0, 0], handL: [-0.04, 1.16, 0.32], handR: [0.06, 1.1, 0.32] },
+    { t: 0.7, hips: [0, 0.86, -0.16], up: [0, 0.98, -0.14], bend: [14, 0, 0], head: [-6, 0, 0], footL: [-0.12, 0, 0.02], footR: [0.12, 0, -0.18], handL: [-0.04, 1.1, 0.24], handR: [0.06, 1.04, 0.24] },
+    { t: 1.35, hips: [0, 0.42, -0.4], up: [0, 0.94, -0.3], bend: [18, 0, 0], head: [6, 0, 0], footL: [-0.13, 0, 0.02], footR: [0.13, 0, -0.1], handL: [-0.04, 0.68, -0.02], handR: [0.4, 0.3, -0.6] },
+    { t: 1.7, drop: 1, hips: [0, 0.14, -0.5], up: [0, 0.92, -0.38], bend: [22, 0, 0], head: [22, 0, 0], footL: [-0.15, 0, 0.12], footR: [0.14, 0, 0.02], handL: [-0.04, 0.42, -0.2], handR: [0.4, 0, -0.76] },
+    { t: 2.7, hips: [0, 0.13, -0.5], up: [0.02, 0.84, -0.54], bend: [24, 0, 0], head: [26, 0, 0], footL: [-0.16, 0, 0.24], footR: [0.14, 0, 0.04], handL: [-0.04, 0.4, -0.24], handR: [0.42, 0, -0.8] },
+    { t: 3.3, drop: 1, hips: [0, 0.13, -0.52], up: [0.04, 0.03, -1], front: [0, 1, 0.05], bend: [0, 0, 0], head: [2, 0, 20], footL: [-0.17, 0, 0.26], footR: [0.16, 0, 0.06], handL: [-0.08, 0.26, -0.72], handR: [0.6, 0, -0.96] },
+    { t: 4, hips: [0, 0.13, -0.52], up: [0.04, 0.03, -1], front: [0, 1, 0.05], head: [-4, 0, 34], footL: [-0.18, 0.02, 0.3], footR: [0.2, 0.02, 0.14], handL: [-0.4, 0, -0.8], handR: [0.62, 0, -0.98] },
+  ] },
+  // a leg cut from under them: down on one knee and a hand, up again as far as it goes, and over to their right
+  buckles: { in: 0.08, stays: true, ends: 'side', keys: [
+    { t: 0.14, hips: [0.05, 0.76, 0], up: [0.16, 0.97, 0.12], bend: [16, 12, 0], head: [-6, 0, 0], footL: [-0.12, 0, 0.1], footR: [0.12, 0.04, -0.14], handL: 'free', handR: [0.5, 0.8, 0.3] },
+    { t: 0.42, drop: 1, hips: [0.04, 0.5, 0.04], up: [0.1, 0.96, 0.26], bend: [18, 6, 0], head: [-14, 0, 0], footL: [-0.17, 0, 0.32], footR: [0.13, 0.05, -0.4], handL: [-0.2, 0.56, 0.34], handR: [0.4, 0, 0.44] },
+    { t: 1.2, hips: [0.04, 0.5, 0.02], up: [0.06, 0.99, 0.1], bend: [8, 0, -14], head: [-14, 0, -10], footL: [-0.17, 0, 0.32], footR: [0.13, 0.05, -0.4], handL: [-0.18, 0.58, 0.32], handR: [0.42, 0.5, 0.36] },
+    { t: 1.7, drop: 1, hips: [0.34, 0.17, 0], up: [0.98, 0.06, 0.16], front: [-0.16, 0, 1], bend: [16, 8, 0], head: [12, -6, 0], footL: [-0.04, 0.1, 0.36], footR: [-0.1, 0.05, -0.14], handL: [0.7, 0.14, 0.42], handR: [1.1, 0, 0.4] },
+    { t: 2.4, hips: [0.35, 0.16, 0], up: [1, 0.02, 0.1], front: [-0.1, -0.1, 1], bend: [20, 0, 0], head: [10, 0, 6], footL: [0, 0.1, 0.34], footR: [-0.1, 0.05, -0.02], handL: [0.78, 0.04, 0.46], handR: [1.12, 0, 0.42] },
+  ] },
   // knocked over to their right
   fallsaside: { in: 0.1, stays: true, ends: 'side', keys: [
     { t: 0.12, hips: [0.12, 0.9, 0], up: [0.42, 0.9, 0], bend: [8, -14, 10], head: [0, -24, 0], footL: [-0.1, 0, 0], footR: [0.11, 0, 0], handL: 'free', handR: 'free' },
@@ -226,6 +271,31 @@ export const ACTS = {
     { t: 0.46, hips: [-0.06, 0.9, 0.16], up: [-0.04, 1, -0.1], bend: [18, 0, -16], head: [22, 0, 8], footR: [0.06, 0.2, 0.74], handL: [-0.5, 1.1, -0.06], handR: [0.4, 1.06, 0.3] },
     { t: 0.78, hips: [-0.03, 0.92, 0.1], up: AT, bend: [8, 0, 0], head: [22, 0, 0], footL: [-0.1, 0, 0.12], footR: [0.14, 0, -0.06], handL: 'free', handR: 'free' },
     { t: 1.1, hips: [0, 0.95, 0.04], up: AT, bend: [4, 0, 0], head: [16, 0, 0] },
+  ] },
+  // a knee in the belly of somebody close, both hands on them to bring them on to it
+  knees: { in: 0.12, out: 0.3, hits: 0.4, keys: [
+    { t: 0.1, hips: [-0.03, 0.93, 0.02], up: [0, 1, 0.06], bend: [8, 0, 0], head: [2, 0, 0], footL: [-0.1, 0, 0.1], footR: [0.12, 0, -0.1], handL: [-0.22, 1.36, 0.42], handR: [0.22, 1.36, 0.42] },
+    { t: 0.26, hips: [-0.06, 0.93, 0.02], up: [-0.03, 1, 0.08], bend: [10, 0, 8], head: [2, 0, 0], footL: [-0.1, 0, 0.1], footR: [0.14, 0.12, -0.36], handL: [-0.2, 1.34, 0.44], handR: [0.2, 1.34, 0.44] },
+    { t: 0.4, hips: [-0.05, 0.97, 0.12], up: [-0.02, 1, -0.16], bend: [22, 0, -8], head: [6, 0, 0], footR: [0.08, 0.48, 0.08], handL: [-0.2, 1.24, 0.3], handR: [0.2, 1.24, 0.3] },
+    { t: 0.7, hips: [-0.03, 0.93, 0.08], up: AT, bend: [6, 0, 0], head: [6, 0, 0], footL: [-0.1, 0, 0.1], footR: [0.14, 0, -0.04], handL: 'free', handR: 'free' },
+    { t: 1.05, hips: [0, 0.95, 0.04], up: AT, bend: [3, 0, 0], head: [4, 0, 0] },
+  ] },
+  // the sole of a boot in somebody's chest, at arm's length: Two Swords
+  boots: { in: 0.12, out: 0.3, hits: 0.4, keys: [
+    { t: 0.1, hips: [-0.05, 0.93, 0], up: [-0.02, 1, 0.02], bend: [8, 0, 0], head: [2, 0, 0], footL: [-0.1, 0, 0.12], footR: [0.12, 0, -0.14], handL: 'free', handR: 'free' },
+    { t: 0.24, hips: [-0.08, 0.93, 0.12], up: [-0.04, 1, -0.06], bend: [14, 0, -4], head: [4, 0, 0], footL: [-0.1, 0, 0.14], footR: [0.1, 0.62, 0.34], handL: [-0.4, 1.14, 0.3], handR: 'free' },
+    { t: 0.4, hips: [-0.07, 0.94, 0.24], up: [-0.04, 0.98, -0.2], bend: [8, 0, 8], head: [10, 0, 0], footL: [-0.1, 0, 0.14], footR: [0.05, 0.98, 0.94], handL: [-0.52, 1.1, 0.12], handR: 'free' },
+    { t: 0.5, hips: [-0.06, 0.94, 0.28], up: [-0.04, 0.98, -0.18], bend: [8, 0, 8], head: [10, 0, 0], footR: [0.05, 0.95, 0.98] },
+    { t: 0.8, hips: [0, 0.91, 0.36], up: [0, 0.99, 0.08], bend: [6, 0, 0], head: [2, 0, 0], footL: [-0.1, 0, 0.14], footR: [0.13, 0, 0.6], handL: 'free' },
+    { t: 1.15, hips: [0, 0.95, 0.3], up: AT, bend: [3, 0, 0], head: [2, 0, 0], footL: [-0.11, 0, 0.3] },
+  ] },
+  // their blade round the other's, and up and away with it: Two Swords
+  wrests: { only: 'up', in: 0.06, out: 0.3, hits: 0.08, keys: [
+    { t: 0.04, bend: [4, 0, 12], head: [0, 0, -6], handR: [0.12, 1.28, 0.5] },
+    { t: 0.14, bend: [8, 0, 2], head: [0, 0, 0], handR: [-0.06, 1.1, 0.52] },
+    { t: 0.24, bend: [2, 0, -10], head: [0, 0, 6], handR: [0.16, 1.02, 0.54] },
+    { t: 0.38, bend: [-4, 0, -20], head: [0, 0, 14], handR: [0.46, 1.36, 0.36] },
+    { t: 0.62, bend: [2, 0, -6], head: [0, 0, 4], handR: [0.4, 1.2, 0.34] },
   ] },
   // the heel, from above
   stamps: { in: 0.15, out: 0.3, hits: 0.5, keys: [

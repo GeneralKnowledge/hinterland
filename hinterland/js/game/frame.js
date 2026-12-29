@@ -147,6 +147,7 @@ export function frame(g) {
       (air.weather.held ? 0.22 * Math.sin(clock * 1.3) : 0);
     if (g.flight.on) g.aloft(dt);
     else g.figure(dt);
+    if (stage.looks) Object.assign(eye, stage.looks); // a film holds the camera, and the traveller is somewhere else
     if (!st.first && !g.flight.on) {
       eye.yaw += shake * 0.0015 * Math.sin(clock * 23);
       eye.pitch += shake * 0.0015 * Math.sin(clock * 31 + 1);
@@ -175,6 +176,8 @@ export function frame(g) {
     g.grouse.update(dt * Math.min(rate, 4), how);
     g.outcasts.update(dt, playing && !g.flight.on && (!inside() || !!g.caves.lodgers.now));
     g.law.update(dt, playing && !g.flight.on && !inside());
+    g.thieving.update(dt, playing && !g.flight.on && !inside());
+    g.company.update(dt, playing && !g.flight.on && !inside());
     g.wild.update(dt, { ...how, playing: playing && !g.flight.on && !inside() });
     craft.update(dt, { day: how.day, playing: playing && !g.flight.on && !inside() });
     g.traps.update(dt, { playing: playing && !g.flight.on && !inside() });
@@ -190,8 +193,10 @@ export function frame(g) {
       g.rovers.hide();
       g.ibex.hide();
       g.marmots.hide();
+      g.nests.hide();
       g.herons.hide();
       g.fowl.hide();
+      g.beavers.hide();
       g.bees.hide();
       g.butterflies.hide();
     } else {
@@ -202,11 +207,15 @@ export function frame(g) {
       g.rovers.step(dt * Math.min(rate, 3), v);
       g.ibex.step(dt * Math.min(rate, 3), v);
       g.marmots.step(dt * Math.min(rate, 3), v);
+      g.nests.step(dt * Math.min(rate, 3));
       g.herons.step(dt * Math.min(rate, 3), v);
       g.fowl.step(dt * Math.min(rate, 3), v);
+      g.beavers.step(dt * Math.min(rate, 3));
       g.bees.update(dt * Math.min(rate, 3), st, v);
       g.butterflies.update(dt * Math.min(rate, 3), st);
     }
+    stage.ripples.body(st, st.x, st.y, st.z, 0.2, 1.7);
+    stage.stirring.rain.value = air.rain * (1 - g.skies.cold);
     const was = stage.exposure;
     stage.light(now, dt, { inside: Math.max(look.inside, 0.6 * look.shade), storm: air.storm });
     if (deep)

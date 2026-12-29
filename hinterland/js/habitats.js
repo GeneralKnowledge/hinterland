@@ -13,6 +13,7 @@
 //   fallow  tall growth where something small lies hidden   stream  a rock in running water, y its top
 //   pool    deep slow water at the head of a step in a brook, y its surface       fall    where it drops into the next, y the water above
 //   log     a trunk lying over a brook, to be walked on, along its yaw's side      roots   an undercut bank with roots hanging in the water
+//   nest    where a blackbird would build, y the top of the stool it stands on
 //   copse   a worked wood, all of it (copsesNear in weald/js/shire.js)
 // bask, bank and marsh have `warm`, 0..1: how near the desert is.
 import { Things } from 'base/things.js';
@@ -25,6 +26,7 @@ import { shares, ERG, ASHLAR, WEALD, VERDURE, LAKE } from './lands.js';
 import { sample, out, water } from './map.js';
 import { loneNear } from './lone.js';
 import { pool } from './oasis.js';
+import { held } from './beavers/pond.js';
 
 const CELL = 22, // as things.js has it
   FIVE = 5, // so many cells to a side of what is looked for more widely: warrens, hollow trees, glades
@@ -38,7 +40,7 @@ export function still(x, z) {
   const m = mere(x, z);
   if (m.m && m.e < m.m.r + 12) return true;
   const f = fen(x, z);
-  return (!!f.f && f.e < f.f.r + 4) || pool(x, z) > -1e6;
+  return (!!f.f && f.e < f.f.r + 4) || pool(x, z) > -1e6 || held(x, z) !== null;
 }
 // How near the sand is: 1 at the desert's edge, 0 from some three kilometres on.
 const warmth = new Map();
@@ -282,6 +284,7 @@ class Places extends Things {
   }
   // Where a worked wood was cut last: the stools, and poles waiting for the cart.
   #cut(it, i, j, h, free) {
+    let nest = false;
     for (let k = 0; k < 16; k++) {
       const x = (i + h(k, 50)) * CELL,
         z = (j + h(k, 51)) * CELL,
@@ -292,7 +295,12 @@ class Places extends Things {
         slope = lie(x, z);
       if (h(k, 52) < 0.09 && Math.hypot(...slope) < 0.2)
         this.#put(it, 'poles', x, y, z, h(k, 53) * 6.283, slope);
-      else this.#put(it, 'stool', x, y, z, h(k, 53) * 6.283, slope);
+      else {
+        this.#put(it, 'stool', x, y, z, h(k, 53) * 6.283, slope);
+        if (!nest && h(k, 54) < 0.12)
+          this.#offer(it, 'nest', x, y + 0.275, z, { yaw: h(k, 53) * 6.283, r: 0.3 });
+        nest ||= h(k, 54) < 0.12;
+      }
     }
   }
   #slab(it, x, y, z, k, slope, sun, wet) {

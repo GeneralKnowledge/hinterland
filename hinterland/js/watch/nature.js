@@ -1,0 +1,651 @@
+// One year by the water: a film of the wild things of this land in one flight, and of what each of them has to do with the others. The places are the land's
+// own, looked for when it begins; the animals do as they do at that hour (flow.js: nobody acts, and nobody is told what to do). What is said is only said while
+// it is to be seen.
+import { sample, water, deep } from '../map.js';
+import { herdAt, SQUARE } from '../deer.js';
+import { herdsNear } from '../ibex.js';
+import { oasesNear } from '../oasis.js';
+import { middle, downstream } from '../downstream.js';
+import { shore } from 'base/shore.js';
+import { tonight } from '../starlings.js';
+import { YEAR } from 'base/season.js';
+import { glade } from 'weald/js/land.js';
+import { copse, copsesNear } from 'weald/js/shire.js';
+import { DAM, now, on } from '../beavers/pond.js';
+import { Flow, round, open } from './flow.js';
+
+const { sin, cos, hypot, PI, max, min, floor } = Math,
+  top = (x, z) => max(sample(x, z), water(x, z)),
+  spot = (x, z, up = 0) => ({ x, y: top(x, z) + up, z }),
+  soft = u => ((u = max(0, min(1, u))), u * u * (3 - 2 * u)),
+  // Beside the beavers' dam: metres downstream of it and along it, and over the pond.
+  rel = (s, t, up) => {
+    const [x, z] = on(s, t);
+    return { x, y: now.level + up, z };
+  },
+  // The middle of some of them, going over slowly from one to another as they move.
+  mean = l => {
+    const n = l.length || 1,
+      p = { x: 0, y: 0, z: 0 };
+    for (const b of l) ((p.x += b.x / n), (p.y += b.y / n), (p.z += b.z / n));
+    return p;
+  },
+  // The one that is followed: the same one for as long as it is there; when it is gone, the next.
+  keep = (it, k, l, fits = () => true) => {
+    if (!it[k] || !l.includes(it[k])) it[k] = l.find(fits) ?? l[0];
+    return it[k];
+  };
+
+// Goes after somebody slowly, as a hand does that holds a camera: it[k] is where it has got to.
+const follow = (it, k, p, dt, quick) => {
+  const at = (it[k] ??= { x: p.x, y: p.y, z: p.z }),
+    q = hypot(p.x - at.x, p.z - at.z) > 60 ? 1 : 1 - Math.exp(-dt * quick);
+  for (const c of ['x', 'y', 'z']) at[c] += (p[c] - at[c]) * q;
+  return at;
+};
+// Up or down the middle of a brook, a metre at a time.
+const line = (p, n, up = false) => {
+    const l = [];
+    for (let i = 0, a = null; i < n; i++) {
+      const to = downstream(p.x, p.z) + (up ? PI : 0);
+      a = a === null ? to : a + 0.6 * Math.atan2(sin(to - a), cos(to - a));
+      const q = middle(p.x + sin(a), p.z + cos(a));
+      if (!(q.d < 1e9)) break;
+      l.push((p = { x: q.x, z: q.z }));
+    }
+    return l;
+  },
+  // Its bends taken wide.
+  eased = l =>
+    l.map((_, i) => {
+      const w = l.slice(max(0, i - 4), i + 5);
+      return { x: w.reduce((a, q) => a + q.x / w.length, 0), z: w.reduce((a, q) => a + q.z / w.length, 0) };
+    }),
+  upon = (l, f) => {
+    f = max(0, min(l.length - 1.001, f));
+    const i = floor(f),
+      k = f - i,
+      [a, b] = [l[i], l[i + 1]];
+    return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k };
+  };
+
+// Round here it is told: where a stream runs that deer, a bear and salmon share.
+const HERE = { x: -2500, z: 3850 };
+
+const deer = {
+  place() {
+    let best = null;
+    const ci = floor(HERE.x / SQUARE),
+      cj = floor(HERE.z / SQUARE);
+    for (let i = ci - 2; i <= ci + 2; i++)
+      for (let j = cj - 2; j <= cj + 2; j++) {
+        const h = herdAt(i, j),
+          at = h && shore(h.x, h.z, 160, { wet: deep, h: sample }, 5);
+        if (!at) continue;
+        const d = hypot(h.x - HERE.x, h.z - HERE.z);
+        if (!best || d < best.d) best = { d, i, j, home: h, at, x: at[0].x, z: at[0].z, yaw: at[0].yaw };
+      }
+    if (!best) return null;
+    // the water in front of them: from there they are seen, over no grass
+    const p = middle(best.x - sin(best.yaw) * 1.5, best.z - cos(best.yaw) * 1.5),
+      up = line(p, 16, true).reverse();
+    best.way = eased([...up, p, ...line(p, 16)]);
+    best.n = up.length;
+    return best;
+  },
+  day: 27,
+  T: 0.012,
+  aside: (g, it) => ({ x: it.x - sin(it.yaw + 0.5) * 34, z: it.z - cos(it.yaw + 0.5) * 34 }),
+  herd: (g, it) => g.woods.beasts.herds.get(`${it.i},${it.j}`)?.list.filter(b => !b.hid) ?? [],
+  say: [
+    [2, 'Everything that lives here lives by the water.'],
+    [13, (g, it) => (deer.herd(g, it).some(b => b.doing === 'drink') ? 'At first light the hinds bring their calves down to it.' : 'At first light the deer are never far from it.')],
+    [27, (g, it) => (deer.herd(g, it).some(b => b.doing === 'look') ? 'One of them always looks up.' : null)],
+  ], // prettier-ignore
+  shots: [
+    {
+      secs: 13,
+      wide: 46,
+      eye: (it, f, u) => { const p = upon(it.way, it.n + 13 - 6 * u); return spot(p.x, p.z, 1.3 - 0.4 * u); }, // prettier-ignore
+      look: it => spot(it.x, it.z, 0.6),
+    },
+    {
+      secs: 13,
+      wide: 26,
+      eye: (it, f, u) => { const p = upon(it.way, it.n + 6 - 1.5 * u); return spot(p.x, p.z, 0.75); }, // prettier-ignore
+      look: (it, f) => {
+        const b = keep(it, 'one', deer.herd(f.g, it), b => b.doing === 'drink' || b.doing === 'look');
+        return b
+          ? { x: b.x - sin(b.yaw) * 0.7, y: b.y + 0.75, z: b.z - cos(b.yaw) * 0.7 }
+          : spot(it.x, it.z, 0.8);
+      },
+    },
+    {
+      secs: 10,
+      wide: 36,
+      eye: (it, f, u) => { const p = upon(it.way, it.n + 5 + 7 * u); return spot(p.x, p.z, 0.9 + 3.4 * u * u); }, // prettier-ignore
+      look: (it, f) => {
+        const p = mean(deer.herd(f.g, it));
+        return p.x ? { ...p, y: p.y + 0.6 } : spot(it.x, it.z, 0.6);
+      },
+    },
+  ],
+};
+// Down a stretch of the stream, close over it: over its steps, round the stones, to where it stands still.
+const stream = {
+  place(g) {
+    const fall = (g.habitats.near('fall', HERE.x, HERE.z, 330) ?? []).filter(f => {
+      const s = g.habitats.near('stream', f.x, f.z, 22).length;
+      return s > 2 && ((f.stones = s), true);
+    });
+    fall.sort((a, b) => b.stones - a.stones);
+    if (!fall[0]) return null;
+    const p = middle(fall[0].x, fall[0].z),
+      way = eased([...line(p, 14, true).reverse(), p, ...line(p, 50)]);
+    if (way.length < 40) return null;
+    return { ...way[0], way };
+  },
+  on: (it, u) => upon(it.way, max(0, u) * (it.way.length - 1)),
+  day: 33,
+  T: 0.2,
+  aside(g, it, f) {
+    const p = stream.on(it, f && f.stop?.it === it ? min(1, f.t / 24) : 0);
+    return { x: p.x + 9, z: p.z + 9 };
+  },
+  say: [
+    [3, 'It comes down over stones and round them.'],
+    [15, 'Below each step it stands almost still, and there the trout wait.'],
+  ],
+  shots: [
+    {
+      secs: 24,
+      wide: 52,
+      eye: (it, f, u) => {
+        const p = stream.on(it, u * 0.72);
+        return spot(p.x, p.z, 0.75 + 0.35 * sin(u * 5));
+      },
+      look: (it, f, u) => {
+        const p = stream.on(it, u * 0.72 + 0.17);
+        return spot(p.x, p.z, 0.15);
+      },
+    },
+  ],
+};
+// Where a wood was cut last the light wakes what was waiting: the most flowers there are, and what lives by them.
+const flowers = {
+  place(g) {
+    let best = null;
+    const lit = (x, z) => {
+      const q = copse(x, z);
+      return q.c && q.part === 0 && q.e < q.c.r - 2;
+    };
+    for (const c of copsesNear(HERE.x, HERE.z, 900))
+      for (let x = c.x - 40; x <= c.x + 40; x += 4)
+        for (let z = c.z - 40; z <= c.z + 40; z += 4) {
+          let n = 0;
+          for (let a = 0; a < 6.2; a += 0.52)
+            for (const r of [4, 9, 14]) n += lit(x + sin(a) * r, z + cos(a) * r) ? 1 : r < 10 ? -1 : 0;
+          if (!best || n > best.n) best = { n, x, z };
+        }
+    if (!best || best.n < 12) return null;
+    best.y = sample(best.x, best.z);
+    best.a = 1.2; // the sun beside the camera
+    best.nest = g.nests
+      .places(best.x, best.z, 40, flowers.day + flowers.T)
+      .filter(n => n.chicks)
+      .sort((a, b) => hypot(a.x - best.x, a.z - best.z) - hypot(b.x - best.x, b.z - best.z))[0];
+    return best;
+  },
+  day: 35,
+  T: 0.3,
+  sky: 'blue',
+  aside: (g, it) => ({ x: it.x + sin(it.a + 0.35) * 7, z: it.z + cos(it.a + 0.35) * 7 }), // butterflies are about whoever walks there
+  each(g, it, f, dt) {
+    const l = (g.butterflies?.list ?? []).filter(b => hypot(b.x - it.x, b.z - it.z) < 13),
+      b = keep(it, 'one', l, b => b.does === 'courts') ?? null;
+    if (b) follow(it, 'fly', b, dt, 3.5);
+    const n = it.nest && g.nests.on.get(it.nest.id);
+    if (n && f.t > 29 && n.old.some(b => b.at === 'rim' && b.fed)) it.fed = true;
+  },
+  // on past the butterfly to the nest, until somebody has come with a worm
+  done: (g, it) => !it.nest || it.fed,
+  waits: 40,
+  say: [
+    [2, 'Where the woodcutters were, the light gets in.'],
+    [9, 'Flowers come that had waited years for it, and whatever lives by flowers.'],
+    [
+      27,
+      (g, it) => {
+        const n = it.nest && g.nests.on.get(it.nest.id)?.young.length;
+        return n
+          ? `On a stump, a pair of blackbirds with ${n === 3 ? 'three' : 'four'} mouths to fill.`
+          : null;
+      },
+    ],
+  ],
+  shots: [
+    { secs: 10, wide: 46, eye: (it, f, u) => { const p = round(13 - 6 * u, 0, it.a, 0.7)(it, u); return spot(p.x, p.z, 0.7); }, look: it => spot(it.x, it.z, 0.3) },
+    { secs: 15, wide: 24, eye: (it, f, u) => { const c = it.fly ?? it, p = round(it.fly ? 0.85 : 4, 0, it.a + 0.3, 0.8)(c, u), q = spot(p.x, p.z, 0.3); return { ...q, y: max(q.y, it.fly ? it.fly.y + 0.22 : 0) }; }, look: it => it.fly ?? spot(it.x, it.z, 0.25) },
+    { secs: 14, wide: 26, eye: (it, f, u) => { const n = it.nest; if (!n) return flowers.shots[1].eye(it, f, u); const p = round(1.1 - 0.4 * u, 0, it.a + 0.2, 0.6)(n, u); return { ...p, y: max(n.y + 0.36, top(p.x, p.z) + 0.3) }; }, look: it => (it.nest ? { ...it.nest, y: it.nest.y + 0.09 } : flowers.shots[1].look(it)) },
+  ], // prettier-ignore
+};
+const meadow = {
+  place(g) {
+    const l = new Map();
+    for (const b of g.habitats.near('burrow', HERE.x, HERE.z, 900))
+      (l.get(b.warren) ?? l.set(b.warren, []).get(b.warren)).push(b);
+    const best = [...l.values()]
+      .filter(w => glade(w[0].x, w[0].z) > 0.9 && !g.rovers.earths(w[0].x, w[0].z, 60).length) // a fox in one of the holes, and there are none
+      .sort((a, b) => b.length - a.length)[0];
+    if (!best) return null;
+    const p = mean(best.map(b => ({ ...b, y: sample(b.x, b.z) })));
+    return { ...p, holes: best, a: open(g, p, 1, 12) };
+  },
+  day: 36,
+  T: 0.42, // the sun over the trees
+  sky: 'blue',
+  aside: (g, it) => ({ x: it.x + sin(it.a + 0.5) * 42, z: it.z + cos(it.a + 0.5) * 42 }),
+  each(g, it, f, dt) {
+    const b = keep(it, 'one', meadow.rabbits(g, it), b => hypot(b.x - it.x, b.z - it.z) < 9);
+    if (b) follow(it, 'near', b, dt, 1.1);
+  },
+  rabbits: (g, it) =>
+    (g.smalls.shown ?? []).filter(b => b.kind === 'rabbit' && hypot(b.x - it.x, b.z - it.z) < 30),
+  say: [
+    [3, 'Where an old tree has fallen there is grass, and those who keep it short.'],
+    [15, (g, it) => (meadow.rabbits(g, it).some(b => b.sit) ? 'Somebody always sits up and listens.' : null)],
+  ], // prettier-ignore
+  shots: [
+    { secs: 9, wide: 44, eye: (it, f, u) => { const p = round(17 - 7 * u, 0, it.a, 0.8)(it, u); return spot(p.x, p.z, 0.75); }, look: it => spot(it.x, it.z, 0.5) },
+    {
+      secs: 18,
+      wide: 27,
+      eye: (it, f, u) => { const p = round(it.near ? 2.9 : 8.5, 0, it.a + 0.4, 0.5)(it.near ?? it, u); return spot(p.x, p.z, it.near ? 0.85 : 0.5); },
+      look: it => (it.near ? { ...it.near, y: it.near.y + 0.1 } : spot(it.x, it.z, 0.2)),
+    },
+  ], // prettier-ignore
+};
+const goats = {
+  place(g) {
+    const l = herdsNear(-300, 1200, 1500).filter(h => !h.males && h.n > 5 && h.meadows.length);
+    l.sort((a, b) => hypot(a.x - HERE.x, a.z - HERE.z) - hypot(b.x - HERE.x, b.z - HERE.z));
+    const h = l[0],
+      m = h?.meadows[0];
+    return m && { h, x: m.x, z: m.z, y: sample(m.x, m.z), a: 0 };
+  },
+  day: 41,
+  T: 0.4,
+  sky: 'blue',
+  herd: (g, it) => (g.ibex.shown ?? []).filter(b => b.of === it.h.id && !b.fall),
+  each(g, it, f, dt) {
+    const l = goats.herd(g, it);
+    if (!l.length) return;
+    if (!it.found) {
+      // from above them, and the whole land behind
+      const m = mean(l);
+      it.a = Math.atan2(
+        sample(m.x + 9, m.z) - sample(m.x - 9, m.z),
+        sample(m.x, m.z + 9) - sample(m.x, m.z - 9),
+      );
+    }
+    Object.assign(it, follow(it, 'all', mean(l), dt, 0.3));
+    follow(
+      it,
+      'kid',
+      keep(it, 'one', l, b => b.kid && !(b.lie > 0.5)),
+      dt,
+      0.8,
+    );
+    it.found = true;
+  },
+  aside: (g, it) => ({ x: it.x + sin(it.a + 0.7) * 40, z: it.z + cos(it.a + 0.7) * 40 }),
+  say: [
+    [2, 'It begins up here, as rain and as snow.'],
+    [10, (g, it) => (goats.herd(g, it).some(b => b.kid) ? 'The kids were born in spring. By winter they will climb like their mothers.' : 'Up here the grass is short and good, and nothing can follow them onto the ledges.')],
+  ], // prettier-ignore
+  shots: [
+    { secs: 13, wide: 46, eye: (it, f, u) => { const p = round(17 - 5 * u, 0, it.a, 0.6)(it, u); return spot(p.x, p.z, 1.9); }, look: it => ({ x: it.x, y: it.y + 1.2, z: it.z }) },
+    {
+      secs: 15,
+      wide: 27,
+      eye: (it, f, u) => { const p = round(7, 0, it.a + 0.7, 0.5)(it.kid ?? it, u); return spot(p.x, p.z, 1.1); },
+      look: it => { const p = it.kid ?? it; return { x: p.x, y: p.y + 0.55, z: p.z }; },
+    },
+  ], // prettier-ignore
+  over: {
+    days: 2,
+    say: 'Every day the sun lifts some of it out of the lakes and the leaves, and lets it fall somewhere else.',
+  },
+};
+const desert = {
+  place() {
+    const o = oasesNear(1788, 5576, 900)[0];
+    return o && { o, x: o.x, z: o.z, a: o.beach ?? 0 };
+  },
+  day: 51,
+  T: 0.035,
+  herd: g => g.edge.watering.herd.shown.filter(b => b.kind === 'gazelle' && !b.fall),
+  aside: (g, it) => ({ x: it.x + sin(it.a + PI) * (it.o.r + 24), z: it.z + cos(it.a + PI) * (it.o.r + 24) }),
+  each(g, it) {
+    const l = desert.herd(g);
+    if (l.length > 2 && !it.b) {
+      it.b = mean(l);
+      it.a = Math.atan2(it.b.x - it.x, it.b.z - it.z);
+    }
+  },
+  say: [
+    [2, 'Here none of it falls. One pool, and the desert on every side.'],
+    [10, g => (desert.herd(g).some(b => b.doing === 'drink') ? 'They walk for hours to stand here for a few minutes, and one keeps watch.' : 'Everything for a day’s walk around knows the way to it.')],
+  ], // prettier-ignore
+  shots: [
+    { secs: 12, wide: 50, eye: (it, f, u) => { const p = round(it.o.r + 5 - 6 * u, 0, it.a + PI - 0.5, 0.5)(it, u); return spot(p.x, p.z, 2.4 - u); }, look: it => (it.b ? { ...it.b, y: it.b.y + 0.4 } : spot(it.x, it.z, 0.5)) },
+    {
+      secs: 13,
+      wide: 19,
+      eye: (it, f, u) => {
+        const p = round(it.o.r * 0.72, 0, it.a + 0.3, 0.3)(it, u);
+        return spot(p.x, p.z, 0.7);
+      },
+      look: (it, f) => {
+        const b = keep(it, 'one', desert.herd(f.g), b => b.doing === 'drink');
+        return b ? { x: b.x - sin(b.yaw) * 0.4, y: b.y + 0.55, z: b.z - cos(b.yaw) * 0.4 } : spot(it.x, it.z, 0.4);
+      },
+    },
+  ], // prettier-ignore
+  over: { days: 2 },
+};
+// On some evenings from autumn on, starlings come together over the reeds in which they will sleep.
+const starlings = {
+  place(g) {
+    const year = floor(g.date() / YEAR) * YEAR + (g.date() % YEAR > deer.day ? YEAR : 0);
+    let best = null;
+    for (const m of g.habitats.near('marsh', HERE.x, HERE.z, 1500))
+      for (let day = 54; day < 62; day++) {
+        const far = hypot(m.x - HERE.x, m.z - HERE.z);
+        if ((!best || far < best.far) && tonight(m, year + day))
+          best = { far, x: m.x, z: m.z, y: top(m.x, m.z), day };
+      }
+    return best;
+  },
+  T: 0.607,
+  aside: (g, it) => ({ x: it.x + 70, z: it.z + 25 }),
+  each(g, it, f, dt) {
+    if (!g.starlings.nearest()) return;
+    follow(it, 'all', mean(g.starlings.flock.birds), dt, 0.9);
+  },
+  say: [
+    [3, (g, it) => (it.all ? 'A thousand starlings will sleep in these reeds tonight.' : 'Reeds stand wherever the water does.')],
+    [13, (g, it) => (it.all ? 'Nobody leads them. Each keeps to the seven nearest.' : null)],
+  ], // prettier-ignore
+  shots: [
+    { secs: 26, wide: 52, eye: (it, f, u) => { const p = round(56 - 16 * u, 0, PI / 2 + 0.2, 0.5)(it, u); return spot(p.x, p.z, 1.6 + u); }, look: it => { const p = it.all; return p ? { x: p.x, y: it.y + (p.y - it.y) * 0.75, z: p.z } : { x: it.x, y: it.y + 12, z: it.z }; } },
+  ], // prettier-ignore
+  over: { days: 1 },
+};
+// What comes up overnight when the year grows old: red ones round a birch. The wood is the same in every world, but is only planted where somebody is, so which
+// tree it is was looked for beforehand.
+const toadstools = {
+  place: () => ({ ...spot(-1945.2, 3645.1), a: 0.35 }),
+  day: 62,
+  T: 0.36,
+  sky: 'blue',
+  aside: (g, it) => ({ x: it.x + sin(it.a + 0.6) * 9, z: it.z + cos(it.a + 0.6) * 9 }),
+  each(g, it) {
+    const l = it.one ? [] : g.under.near(it.x, it.z, 1.6).filter(o => o.name === 'agaric');
+    if (l.length) it.one = l.reduce((a, o) => (o.s > a.s ? o : a));
+  },
+  say: [
+    [
+      2,
+      (g, it) =>
+        it.one
+          ? 'When the year grows old the wood sends these up in a night, always beside a birch, a fir or a pine.'
+          : null,
+    ],
+  ],
+  shots: [
+    { secs: 7, wide: 42, eye: (it, f, u) => { const p = round(5.5 - 2.6 * u, 0, it.a - 0.2, 0.3)(it, u); return spot(p.x, p.z, 0.85 - 0.45 * u); }, look: it => spot(it.x, it.z, 0.1) },
+    { secs: 14, wide: 31, eye: (it, f, u) => { const p = round(1.65 - 0.4 * u, 0, it.a + 0.25, 0.75)(it, u); return spot(p.x, p.z, 0.2 - 0.04 * u); }, look: it => spot(it.x, it.z, 0.1) },
+  ], // prettier-ignore
+};
+const bear = {
+  place(g) {
+    const { wild } = g.woods;
+    let best = null;
+    for (let i = -4; i <= -2; i++)
+      for (let j = 3; j <= 5; j++) {
+        const d = wild.land.den(i, j);
+        if (!d) continue;
+        for (const q of g.shoals.falls(d.x, d.z, 240)) {
+          const p = q.way[q.at],
+            k = hypot(p.x - d.x, p.z - d.z) - 200 * d.cubs;
+          if (!best || k < best.k) best = { k, den: d, x: p.x, z: p.z };
+        }
+      }
+    return best;
+  },
+  day: 63,
+  T: 0.598,
+  of: (g, it) => {
+    const e = [...g.woods.wild.bears.values()].filter(e => e && !e.b.fall && !e.b.asleep).sort((a, b) => hypot(a.b.x - it.x, a.b.z - it.z) - hypot(b.b.x - it.x, b.b.z - it.z))[0]; // prettier-ignore
+    return e && hypot(e.b.x - it.x, e.b.z - it.z) < 260 ? e : null;
+  },
+  set(g, it) {
+    it.b = null;
+    it.near = null;
+  },
+  each(g, it, f, dt) {
+    const e = bear.of(g, it),
+      b = e?.b;
+    if (!b) return;
+    it.b = b;
+    b.calm = true; // nobody walks here
+    it.kids = e.kids;
+    // where it stands to fish, and the side it is seen from: from below the fall, over the water
+    const w = b.fish?.run ?? b.fish?.at;
+    if (w && !it.stand) {
+      it.stand = { x: b.fish.at.x, z: b.fish.at.z, y: top(b.fish.at.x, b.fish.at.z), bank: b.fish.bank };
+      it.a = b.fish.run ? b.fish.run.yaw : w.yaw + PI;
+      Object.assign(it, { x: it.stand.x, z: it.stand.z });
+    }
+    it.mid ??= { x: b.x, y: b.y + 0.7, z: b.z };
+    const k = 1 - Math.exp(-dt * 1.6);
+    for (const c of ['x', 'y', 'z']) it.mid[c] += ((c === 'y' ? b.y + 0.75 : b[c]) - it.mid[c]) * k;
+  },
+  aside: (g, it) => ({ x: it.x + sin((it.a ?? 0) + 0.35) * 27, z: it.z + cos((it.a ?? 0) + 0.35) * 27 }),
+  say: [
+    [2, 'In autumn the salmon come home, up every fall, to the gravel they were born in.'],
+    [12, (g, it) => ({ look: 'Somebody has been waiting for them.', in: 'Somebody has been waiting for them.', snap: 'Mostly they are quicker.', pounce: 'Mostly they are quicker.', out: 'Not always.', eat: it.kids?.length ? 'What she leaves on the bank, the cubs eat. What they leave, the trees.' : 'What it leaves on the bank feeds the trees.' })[it.b?.fish?.stage] ?? null],
+  ], // prettier-ignore
+  shots: [
+    {
+      secs: 16,
+      wide: 38,
+      eye: (it, f, u) => {
+        const c = it.stand ?? it,
+          a = (it.a ?? 0) - 0.55 + 0.35 * u,
+          r = 13 - 4 * u;
+        return spot(c.x + sin(a) * r, c.z + cos(a) * r, 1.5 - 0.5 * u);
+      },
+      look: it => (it.stand ? { ...it.stand, y: it.stand.y + 0.35 } : spot(it.x, it.z, 0.6)),
+    },
+    {
+      secs: 34,
+      wide: 30,
+      eye: (it, f, u) => {
+        const c = it.mid ?? spot(it.x, it.z),
+          a = (it.a ?? 0) + 0.25 + 0.5 * u,
+          p = spot(c.x + sin(a) * 7.5, c.z + cos(a) * 7.5, 1.1);
+        return p;
+      },
+      look: it => it.mid ?? spot(it.x, it.z, 0.6),
+    },
+  ],
+  // until it has eaten one, if that does not take too long
+  done: (g, it) => it.b?.fish?.stage === 'eat' && it.b.fish.t > 9,
+  waits: 45,
+  over: { days: 2, aurora: 0.9, high: 120, say: 'Then the nights grow long.' },
+};
+const wolves = {
+  place() {
+    let best = null;
+    const ci = floor(HERE.x / SQUARE),
+      cj = floor((HERE.z - 500) / SQUARE);
+    for (let i = ci - 2; i <= ci + 4; i++)
+      for (let j = cj - 2; j <= cj + 2; j++) {
+        const h = herdAt(i, j);
+        if (!h) continue;
+        const d = hypot(h.x + 2950, h.z - 2600);
+        if (!best || d < best.d) best = { d, i, j, x: h.x, z: h.z };
+      }
+    return best;
+  },
+  day: 84,
+  T: 0.77,
+  sky: 'white',
+  aurora: 0.75,
+  set(g, it) {
+    const B = g.woods.beasts;
+    if (!B.pack) B.packIn = min(B.packIn, 1); // they are abroad by now
+  },
+  pack: g => g.woods.beasts.pack,
+  each(g, it, f, dt) {
+    const P = wolves.pack(g);
+    if (P && !P.prey && !P.fed) P.look = min(P.look ?? 2, 2);
+    const run = P?.prey?.b,
+      l = P?.list ?? [];
+    if (run?.fall) it.dead = true;
+    if (run) it.ran = true;
+    if (!l.length) return;
+    const chase = run && run.v > 3,
+      // first one of them; then whoever is hunted, with the nearest behind it
+      one = keep(it, 'one', l),
+      next =
+        run && [...l].sort((a, b) => hypot(a.x - run.x, a.z - run.z) - hypot(b.x - run.x, b.z - run.z))[0],
+      gap = run ? hypot(run.x - next.x, run.z - next.z) : 99,
+      // far behind, it is they who are looked at; close, both
+      p = !run ? one : run.fall ? run : gap < 15 ? mean([run, run, next]) : next;
+    follow(it, 'mid', p, dt, chase ? 5 : 1.6);
+    // seen from the side and a little from ahead, whichever way it goes
+    const yaw = (chase ? next : one).yaw;
+    it.way ??= yaw;
+    it.way += Math.atan2(sin(yaw - it.way), cos(yaw - it.way)) * (1 - Math.exp(-dt * 0.5));
+    it.far = (it.far ?? 9) + ((chase ? 10 : 7.5) - (it.far ?? 9)) * (1 - Math.exp(-dt * 0.5));
+  },
+  aside: (g, it) => {
+    const c = it.mid ?? it;
+    return { x: c.x + 55, z: c.z + 40 };
+  },
+  say: [
+    [2, 'In the snow every step can be read.'],
+    [9, (g, it) => { const P = wolves.pack(g); return !P ? null : it.dead ? 'One deer, and tomorrow the crows, the fox, and in spring the grass.' : P.prey ? (P.prey.rush ? 'Most hunts fail. They take the one that is slowest.' : 'They have found the herd.') : it.ran ? 'This time the deer were faster.' : 'They have eaten nothing for days.'; }],
+  ], // prettier-ignore
+  shots: [
+    {
+      secs: 60,
+      wide: 40,
+      eye: it => {
+        const c = it.mid ?? spot(it.x, it.z),
+          a = (it.way ?? 0) + PI - 0.95,
+          r = it.far ?? 12;
+        return spot(c.x + sin(a) * r, c.z + cos(a) * r, 1.3);
+      },
+      look: it => (it.mid ? { ...it.mid, y: it.mid.y + 0.6 } : spot(it.x, it.z, 0.6)),
+    },
+  ],
+  done: (g, it) => !wolves.pack(g)?.prey || it.dead,
+  waits: 40,
+  over: { days: 2, aurora: 1, high: 150, say: 'And then the ice breaks, and the water runs again.' },
+};
+// What holds them all together: one family stops the water, and everybody else moves in.
+const beavers = {
+  place: g => ({ x: DAM.x - 40, z: DAM.z, g }),
+  day: 21, // the swans' young are out
+  T: 0.35,
+  passes: t => 3.255 * soft((t - 3) / 15), // a month's work, for three days and nights that are seen
+  aside: () => ({ x: DAM.x - 60, z: DAM.z + 34 }),
+  set(g, it) {
+    g.beavers.built = 0;
+    g.beavers.awake = null;
+    it.t = 0;
+  },
+  each(g, it, f, dt) {
+    if (f.mode !== 'stop') return;
+    g.beavers.built = soft((f.t - 3) / 15);
+    const l = beavers.herd(g);
+    if (l.length) follow(it, 'deer', mean(l), dt, 0.8);
+    const s = beavers.swans(g);
+    if (s) {
+      follow(it, 'swan', keep(it, 'she', s.old, b => s.young.some(y => y.up && hypot(y.x - b.x, y.z - b.z) < 0.6)), dt, 2); // prettier-ignore
+      it.rides ||= f.t > 49 && s.young.some(y => y.up > 0.9);
+    }
+    const b = keep(it, 'one', beavers.out(g), b => b.do === 'push' || b.do === 'carry' || b.swim);
+    if (!b) return;
+    it.at ??= { x: b.x, y: b.y, z: b.z };
+    const k = 1 - Math.exp(-dt * 1.5);
+    for (const c of ['x', 'y', 'z']) it.at[c] += (b[c] - it.at[c]) * k;
+  },
+  end: g => (g.beavers.built = null),
+  swans: g =>
+    [...g.fowl.on.values()].flatMap(e => e.families).find(q => q.kind === 'swan' && q.young.length && hypot(q.old[0].x - DAM.x + 60, q.old[0].z - DAM.z) < 90), // prettier-ignore
+  out: g => (g.beavers.family?.out ?? []).filter(b => b.under < 0.4),
+  herd: g =>
+    [...g.woods.beasts.herds.values()]
+      .flatMap(h => h.list)
+      .filter(b => !b.hid && !b.fall && hypot(b.x - DAM.x + 80, b.z - DAM.z + 34) < 60),
+  say: [
+    [2, 'One family begins to lay sticks across the brook.'],
+    [11, 'They want deep water at their own front door, and nothing more.'],
+    [21, 'But the pond stays when the summer is dry, and others find it.'],
+    [34, g => (beavers.herd(g).length ? 'Swans, ducks, frogs, trout. And before dark the deer come down to it.' : 'Swans, ducks, frogs and trout, and deer in the wood behind.')],
+    [53, (g, it) => (!beavers.swans(g) ? null : it.rides ? 'When the young swans have swum enough, they ride.' : 'The swans bring out their young on it.')],
+    [64, 'Nobody here knows of all the others. The water does.'],
+  ], // prettier-ignore
+  shots: [
+    { secs: 20, wide: 48, eye: (it, f, u) => rel(30 - 24 * u, 22 - 8 * u, 34 - 15 * u), look: () => rel(-20, -4, 0) },
+    {
+      secs: 13,
+      wide: 26,
+      eye: (it, f, u) => {
+        const c = it.at ?? rel(-3, 0, 0),
+          a = 1.9 + 0.5 * u;
+        return spot(c.x + sin(a) * 6.5, c.z + cos(a) * 6.5, 0.8);
+      },
+      look: it => (it.at ? { ...it.at, y: it.at.y + 0.15 } : rel(-3, 0, 0.2)),
+    },
+    {
+      secs: 16,
+      wide: 30,
+      eye: (it, f, u) => {
+        // over the water before them
+        const p = it.deer ?? { x: DAM.x - 80, z: DAM.z - 32 }, x = DAM.x - 48 - p.x, z = DAM.z - p.z, d = hypot(x, z), k = min(11 - 3 * u, d) / d;
+        return spot(p.x + x * k, p.z + z * k, 2.3); // over the reeds
+      },
+      look: (it, f) => { const p = it.deer; return p ? { ...p, y: p.y + 0.7 } : { x: DAM.x - 80, y: now.level + 0.6, z: DAM.z - 32 }; },
+    },
+    { secs: 14, wide: 24, eye: (it, f, u) => { const p = it.swan ?? { x: DAM.x - 80, z: DAM.z - 20 }, q = round(7 - 1.5 * u, 0, 0.9, 0.6)(p, u); return spot(q.x, q.z, 0.75); }, look: it => (it.swan ? { ...it.swan, y: it.swan.y + 0.3 } : spot(DAM.x - 80, DAM.z - 20, 0.4)) },
+    { secs: 17, wide: 48, eye: (it, f, u) => ({ x: DAM.x - 62 + 74 * u, y: now.level + 1.1 + 52 * u ** 1.8, z: DAM.z + 34 * u }), look: (it, f, u) => ({ x: DAM.x - 76 - 60 * u, y: now.level + 0.7 + 34 * soft(u * 1.1 - 0.25), z: DAM.z - 30 + 26 * u }) }, // into the evening
+  ], // prettier-ignore
+};
+export const nature = {
+  id: 'nature',
+  part: 'Nature',
+  title: 'A year by the water',
+  about: 'One flight through a year in the wild: who drinks, who hunts, and what holds them all together.',
+  sky: 'clear',
+  own: true,
+  flow: (g, w) =>
+    new Flow(g, w, [
+      deer,
+      stream,
+      flowers,
+      meadow,
+      goats,
+      desert,
+      starlings,
+      toadstools,
+      bear,
+      wolves,
+      beavers,
+    ]),
+};

@@ -158,6 +158,7 @@ export const KINDS = {
   misty: { cloud: 0.55, dull: 0.3, rain: 0, wind: 0.2, mist: 2.6 },
   // only when a game asks for them (snow.js)
   snow: { cloud: 0.95, dull: 0.6, rain: 0.85, wind: 0.35, mist: 1.3 },
+  blue: { cloud: 0.03, dull: 0, rain: 0, wind: 0.3, mist: 0.35 }, // for a film: no cloud's shadow on what it came for
   white: { cloud: 0.3, dull: 0, rain: 0, wind: 0.3, mist: 0.5 },
 };
 export class Skies {
@@ -170,7 +171,7 @@ export class Skies {
     this.left = 260;
     this.wet = 0;
     this.held = false;
-    this.dry = false; // while this is so, no rain comes by itself
+    this.course = null; // () => a name in KINDS: how the sky goes when nobody holds it, if the game has a climate (climate.js); else by chance
     stage.U.uCover.value.set(0.4, high, Math.random(), Math.random());
     this.rain = new Rain(stage);
     this.flakes = new Flakes(stage);
@@ -196,7 +197,10 @@ export class Skies {
       to = KINDS[this.kind],
       k = 1 - Math.exp(-dt / 14),
       U = stage.U;
-    if (!this.held && (this.left -= dt) < 0) {
+    if (!this.held && (this.left -= dt) < 0 && this.course) {
+      this.kind = this.course();
+      this.left = 6;
+    } else if (!this.held && this.left < 0) {
       const r = Math.random();
       this.kind =
         r < 0.22
@@ -212,7 +216,6 @@ export class Skies {
                 : 'misty';
       this.left = 180 + 260 * Math.random();
     }
-    if (this.dry && !this.held && KINDS[this.kind].rain) this.kind = 'clear';
     for (const q in now) now[q] += ((to[q] ?? 0) - now[q]) * k;
     this.wet +=
       ((now.rain > 0.3 && this.cold < 0.5 ? 1 : 0) - this.wet) *

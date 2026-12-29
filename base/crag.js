@@ -11,7 +11,6 @@ import {
   stacked,
   chopping,
   hide,
-  barrel,
   bucket,
   bench,
   billets,
@@ -21,6 +20,7 @@ import {
 } from './goods.js';
 import { roof, door, pane, INNER } from './cabins.js';
 import { grassy } from './climbers.js';
+import { cask } from './stores.js';
 
 const { sin, cos, min } = Math,
   no = { solid: false },
@@ -117,7 +117,7 @@ export function crag(b, { g, k = 0 }) {
   // rain off the roof runs along a split trunk into the barrel
   const e = top(0, D / 2 + over) - 0.28;
   stick(b, [-L / 2, e + 0.04, F - over + 0.02], [L / 2 + 0.55, e - 0.12, F - over + 0.02], 0.06, w);
-  barrel(Q(L / 2 + 0.5, F - over + 0.02));
+  cask(Q(L / 2 + 0.5, F - over + 0.02), hash(k, 7, 1602), { holds: 'water' });
   bucket(Q(L / 2 + 1.05, F - over - 0.35, 1));
   bench(Q(P + 0.15, F - 0.35));
   hide(Q(L / 2 + 2.5, -2.3, -0.7));

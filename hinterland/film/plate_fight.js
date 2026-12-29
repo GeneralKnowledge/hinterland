@@ -592,7 +592,7 @@ function armsOf(_, [L, R], f) {
 }
 (void ahead, dot);
 
-const worn = (id, trade, kit, main, trim) => {
+export const worn = (id, trade, kit, main, trim) => {
   const o = outfit(id, { trade, sex: 0, rank: 0.3 }),
     root = c => [16, 8, 0].reduce((s, b) => s * 256 + Math.round(255 * Math.sqrt((((c >> b) & 255) / 255) ** 2.2)), 0);
   return [kit, root(main), root(trim), o.fit[3]];

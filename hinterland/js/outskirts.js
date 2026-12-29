@@ -686,6 +686,7 @@ export class Outskirts extends Part {
     return this.commons
       .hands(st)
       .concat(
+        this.loners.gatefolk.hands(st),
         this.customs.hands(st, this.g.date()),
         this.belongings.hands(st, this.g.hint),
         this.g.wayside?.hands(st) ?? [],
@@ -854,6 +855,7 @@ export class Outskirts extends Part {
       [
         ...this.lads.lit,
         ...this.#lit(day),
+        ...this.loners.gatefolk.lit(day),
         ...(this.g.churchyard?.lit(day) ?? []),
         ...(this.g.feastday?.lit(day) ?? []),
         ...(this.g.wayside?.lit(day) ?? []),

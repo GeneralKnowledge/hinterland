@@ -10,7 +10,7 @@
 //   STYLES[style]                          in words: how they live, what they do in the evening, how they move
 import { hash } from './random.js';
 import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH } from './stuff.js';
-import { stick, put, rag } from './goods.js';
+import { stick, put, rag, firestones } from './goods.js';
 import { drum } from './homestead.js';
 import { heap } from './handmade.js';
 import { dens } from './camp.js';
@@ -77,7 +77,7 @@ const at = (h, x, z, a) => (u, v, d) => [
 // Stones in a ring, ash, and sticks that burn.
 function fire(b, h, R = 1, n = 12) {
   const y = h(0, 0);
-  for (let i = 0; i < n; i++) put(b, sin((i / n) * 6.283) * R * 1.15, y, cos((i / n) * 6.283) * R * 1.15, i).block(0, -0.1, 0, 0.36, 0.3, 0.27, { mat: STONE, tx: 0.75, tz: 0.8, ...no }); // prettier-ignore
+  firestones(put(b, 0, y, 0), 1.15 * R, n);
   b.block(0, y - 0.06, 0, 1.6 * R, 0.12, 1.6 * R, { mat: BURNT, ...no });
   for (let i = 0; i < 8; i++) stick(b, [sin(i * 0.8) * 0.85 * R, y + 0.02, cos(i * 0.8) * 0.85 * R], [sin(i * 0.8 + 2.6) * 0.16, y + 0.75 * R + 0.2 * chance(i, 1), cos(i * 0.8 + 2.6) * 0.16], 0.055, i % 3 ? w : { mat: BURNT, ...no }); // prettier-ignore
   b.block(0, y, 0, 0.6 * R, 0.45 * R, 0.6 * R, { mat: GLOW, tx: 0.3, tz: 0.3, ...no });
@@ -705,7 +705,7 @@ export function parts({ first, also = [] }, all = [], land = {}) {
   if (first.about !== 'fire' && HELD(first.about)) (o.hang = first.about), (o.out = first.feel === 'fear'), say('hang', first);
   if (legs) say('gait', legs);
   return { ...o, why };
-}; // prettier-ignore
+} // prettier-ignore
 // Draws that. names: how many dead of theirs there are.
 export function built(b, o, { many = 8, shore = null, names = 5, site = 0 } = {}, h) {
   const part = (of, ...only) => camps[of](b, { many, shore, only, site }, h);
@@ -843,8 +843,8 @@ export function dressed(o, id, { first = false } = {}) {
     gait = { ...(o.gait && o.gait !== 'fours' && { gait: o.gait }) };
   delete d.gait;
   if (o.edge !== 'stakes' && !arms) delete d.gear;
-  if (l && !o.out && h(1) < 0.55) d.fit = [d.fit[0], h(2) < 0.5 ? dyed(DYES[l[1]]) : d.fit[1], dyed(DYES[l[1]]), d.fit[3]];
+  if (l && !o.out && h(1) < 0.55) d.fit = [d.fit[0], h(2) < 0.5 ? dyed(DYES[l[1]]) : d.fit[1], dyed(DYES[l[1]]), ...d.fit.slice(3)];
   const skin = !o.out && { 'a wolf': SKINS.wolf, 'a bear': SKINS.bear, 'a stag': SKINS.stag, 'a raven': SKINS.raven }[o.about];
   if (skin && (first || h(3) < 0.5)) d.worn = skin;
   return { ...d, ...gait };
-}; // prettier-ignore
+} // prettier-ignore

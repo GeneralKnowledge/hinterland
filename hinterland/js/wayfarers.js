@@ -10,7 +10,8 @@ import { cartAt, LEADS, LONG } from 'base/carts.js';
 import { Trade, TIERS, RANKS, GOODS } from 'base/trade.js';
 import { Works } from 'base/works.js';
 import { bearing, YEAR } from 'base/world.js';
-import { hash } from 'base/random.js';
+import { drought, dry, crop, wet } from 'base/climate.js';
+import { about, hash } from 'base/random.js';
 import { net } from './roads.js';
 import { shares, WEALD } from './lands.js';
 import { told } from './told.js';
@@ -138,6 +139,8 @@ export class Wayfarers extends Part {
         this.onBroken?.(gang);
       }
     };
+    t.onAccused = (side, c) => this.g.law?.accused(side, c);
+    t.onOwnedUp = (side, c) => this.g.law?.righted(side, c);
     t.onWanted = (side, by, W, w, e) => {
       if (by !== 'you') return;
       this.g.law?.heard(side, w, e);
@@ -287,10 +290,10 @@ export class Wayfarers extends Part {
       if (p.camp && p.kind !== 'host') {
         fires.push({ x: cx, y: this.up(cx, cz), z: cz });
         men.forEach((m, i) => {
-          const a = (i / men.length) * 6.283 + p.id;
+          const [a, r] = about(men.length, p.id)[i];
           put(p, m, {
-            x: cx + Math.cos(a) * 1.8,
-            z: cz + Math.sin(a) * 1.8,
+            x: cx + Math.cos(a) * 1.8 * r,
+            z: cz + Math.sin(a) * 1.8 * r,
             yaw: Math.atan2(Math.cos(a), Math.sin(a)),
             sit: 1,
           });
@@ -351,9 +354,9 @@ export class Wayfarers extends Part {
       c.men = g.men;
       const night = day % 1 > 0.7;
       g.men.forEach((m, i) => {
-        const a = (i / g.men.length) * 6.283 + 0.4,
+        const [a, near] = about(g.men.length, Math.round(g.x))[i],
           up = (!night && i % 3 === 1) || (i === 1 && day % 1 < 0.78),
-          r = up ? 9 + 3 * Math.sin(day * 60 + i) : 2.7,
+          r = up ? 9 + 3 * Math.sin(day * 60 + i) : 2.7 * near,
           b = up ? a + ((day * 40) % 6.283) : a;
         put(c, m, {
           x: g.x + Math.cos(b) * r,
@@ -653,7 +656,11 @@ export class Wayfarers extends Part {
     this.homes.update(
       dt,
       day,
-      people.carts.concat(this.carts ?? [], this.g.haulage?.carts ?? [], this.g.arena?.throng ? this.g.arena.throng.carts.concat(this.g.arena.people.carts ?? []) : []),
+      people.carts.concat(
+        this.carts ?? [],
+        this.g.haulage?.carts ?? [],
+        this.g.arena?.throng ? this.g.arena.throng.carts.concat(this.g.arena.people.carts ?? []) : [],
+      ),
       (this.fires ?? []).concat(
         this.works.fires(st.x, st.z, 200).map(o => ({ x: o.x, y: o.y ?? this.up(o.x, o.z), z: o.z })),
       ),
@@ -919,8 +926,26 @@ export class Wayfarers extends Part {
         ? `${k.join(' and ')[0].toUpperCase()}${k.join(' and ').slice(1)}, for ${name(p.to)}.`
         : `Going home, to ${name(p.to)}.`,
       S.fear > 0.35 ? 'I would not do this road alone, not now.' : 'Same road, same stones, twenty years.',
+      this.weather(),
       this.news(n),
     ]);
+  }
+  // The one thing everybody on a road has an opinion on.
+  weather() {
+    const day = this.g.date(),
+      { seed } = this.g.st,
+      is = drought(day, seed);
+    if (is)
+      return is.day > 18
+        ? `${is.day} days without a drop. The corn is standing there like straw.`
+        : `Not a drop for ${is.day} days. It had better rain soon.`;
+    if ([0, 1, 2].every(k => wet(day - k, seed).length))
+      return 'Rain, and rain, and rain. The wheels go in to the axle.';
+    if (!dry(day, seed) && dry(day - 1, seed) > 8)
+      return 'Rain at last. I had forgotten what it smells like.';
+    return crop(day, seed) < 0.7
+      ? 'A bad year for corn. You will see what bread costs by spring.'
+      : this.news(1);
   }
   // Something that really happened lately, as people pass it on.
   news(n = 0) {
@@ -956,6 +981,10 @@ export class Wayfarers extends Part {
             'grew',
             'gathered outside',
             'torn down',
+            'cheat caught',
+            'moved inside',
+            'before the judge',
+            'word of',
             'joined the city',
             'settled',
             'goods returned',

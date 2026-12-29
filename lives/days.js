@@ -13,6 +13,7 @@ import { Graves } from './graves.js';
 import { Animals, PRICE } from './animals.js';
 import { Faith } from './faith.js';
 import { Poor } from './poor.js';
+import { Larder } from './larder.js';
 import { blood, hungry } from '../base/stature.js';
 import { Company } from './company.js';
 import { Feasts } from './feasts.js';
@@ -90,6 +91,7 @@ export class Lives {
     this.faith = new Faith(this);
     this.healer = new Healer(this);
     this.poor = new Poor(this);
+    this.larder = new Larder(this);
     this.company = new Company(this);
     this.feasts = new Feasts(this);
     this.signs = new Signs(this);
@@ -406,6 +408,7 @@ export class Lives {
     this.#work();
     this.animals.day();
     this.#market();
+    this.larder.mice();
     this.#eat();
     for (const p of this.grown()) if (b.is(p) && !b.get(p).ill && !this.marked.low(p)) this.#act(p);
     this.#talk();
@@ -1362,6 +1365,31 @@ export class Lives {
   emptied(h, heir, why) {
     if (!this.b.members(h).length) this.b.close(h, heir, why);
     else this.#orphans(h, why);
+  }
+  // Somebody leaves both places for good: to live in the wild, out of shame, because they are afraid. Small children never stay behind alone.
+  mayGo(p) {
+    const { b } = this;
+    if (!b.is(p) || !this.home(p) || this.age(p) < 16 || p === this.rest.you) return false;
+    const h = this.home(p);
+    return this.rest.homes.includes(h) && !this.kin.children(p).some(c => b.is(c) && this.age(c) < 14 && this.home(c) === h) && (b.members(h).length === 1 || b.members(h).some(q => q !== p && this.age(q) >= 16)); // prettier-ignore
+  }
+  goesOff(p, what, why = []) {
+    if (!this.mayGo(p)) return null;
+    const { b } = this,
+      h = this.home(p),
+      place = b.place(p),
+      alone = b.members(h).length === 1,
+      coin = Math.floor(this.has(h, 'coin') / (alone ? 1 : 2 * b.members(h).length)),
+      e = b.tell('wentoff', { by: p, place, what, why, n: coin, w: 3 }),
+      post = this.job(p);
+    if (post) b.pass(post.id, 'held', null, e);
+    b.get(p).wants = [];
+    for (const q of this.people()) if (q !== p && b.place(q) === place) this.hear(q, e);
+    if (coin) this.leaves(h, 'coin', coin);
+    if (alone) for (const [k, n] of Object.entries({ ...b.get(h).holds })) if (k === 'coin' || FOOD.includes(k)) this.leaves(h, k, n); // prettier-ignore
+    b.settle(p, null, e, 'left');
+    this.emptied(h, null, e);
+    return e;
   }
   // Into this world, with whoever comes from outside it.
   brings(h, what, n) {

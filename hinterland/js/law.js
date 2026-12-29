@@ -6,6 +6,7 @@ import { Leaf } from 'base/leaf.js';
 import { tries, weight } from 'base/law.js';
 import { now } from 'record/form.js';
 import { bearing } from 'base/world.js';
+import { sight } from 'base/unheard.js';
 import { wind } from './asking.js';
 
 const TOWN = '-1,1:2',
@@ -27,6 +28,7 @@ export class Law {
     this.wait = 0;
     this.shout = 0; // seconds until somebody comes at whoever should not be here
     this.lines = [];
+    this.asked = null; // the guard who has told them to come along, { side, id, t: seconds since }
     if (g.standing) g.standing.onGood = id => this.good(id);
     this.leaf = new Leaf({ title: () => this.title, lines: () => this.lines, onShut: () => this.#shut() });
   }
@@ -253,6 +255,32 @@ export class Law {
     o.known.push({ day: this.date, kind, e: e ?? null });
     if (o.known.length > 20) o.known.shift();
   }
+  // Somebody there has gone to the judge over them (base/cases.js).
+  accused(side, c) {
+    const o = this.city(side);
+    if (this.reigns(side) || o.known.some(x => x.case === c.id)) return;
+    o.known.push({ day: this.date, kind: c.kind, e: null, worth: c.worth, case: c.id });
+  }
+  // Somebody else has owned up to what they stood there for: it is struck out, and they may come in again.
+  righted(side, c) {
+    const o = this.city(side),
+      r = o.record.find(r => r.of?.includes(c.id));
+    if (!r) return;
+    r.of = r.of.filter(id => id !== c.id);
+    if (r.of.length) return;
+    o.record = o.record.filter(x => x !== r);
+    if (o.out?.day === r.day) o.out = null;
+    this.#calms(this.#home(side), 0);
+    this.g.hint(`Somebody in ${this.#home(side).title} has owned up to what you were blamed for. Your name is struck out.`, 8); // prettier-ignore
+  }
+  #cases(side) {
+    return this.g.roads.trade.cases[this.g.roads.trade.set.sides[side].seat];
+  }
+  // It has been made good: there is nothing left to answer for.
+  dropped(side, id) {
+    const o = this.city(side);
+    o.known = o.known.filter(x => x.case !== id);
+  }
   // How a city stands to somebody it has sent away, over what it feels: for its gates and its guards. Null: as always.
   bars(city) {
     if (!this.kept.cities[city.side]?.out || this.reigns(city.side)) return null;
@@ -317,16 +345,34 @@ export class Law {
       c = this.#home(side),
       o = this.city(side),
       R = this.judge(side) ?? { just: 0.4, bold: 0.5, greed: 0.5 },
+      C = this.#cases(side),
+      // what they deny, and what nobody can say for certain
+      doubt = o.known.filter(x => x.case && plea !== 'owned' && C.find(x.case) && !C.stands(C.find(x.case))),
+      known = o.known.filter(x => !doubt.includes(x)),
       lean = 0.5 * (st.fame[side] ?? 0) + (plea === 'owned' ? 0.35 : plea === 'denied' ? -0.3 : 0) + (caught ? 0 : 0.35), // prettier-ignore
-      v = tries({ cases: o.known, record: o.record, day: this.date, judge: R, lean }),
+      v = tries({ cases: known, record: o.record, day: this.date, judge: R, lean }),
       asked = v.fine,
       pays = Math.min(asked, Math.floor(st.bag.coin)),
       text = [],
       day = this.date;
+    for (const x of doubt) C.settled(x.case, 'cleared', day);
+    if (!known.length) {
+      o.known = [];
+      return this.#cleared(c, caught);
+    }
     if (v.kind === 'fined' && pays < asked * 0.5) v.kind = 'shamed'; // whoever cannot pay stands in the square for it
     st.bag.coin -= pays;
-    g.roads.trade.s.nodes[g.roads.trade.set.sides[side].seat].stock.wares += pays / 4; // the city has the use of it
-    o.record.push({ day, w: v.w });
+    // first to those who lost something, and the city has the use of what is left
+    let left = pays;
+    for (const x of known) {
+      const k = C.find(x.case),
+        p = k && k.by === 'you' && C.is(k.to),
+        n = p ? Math.min(left, Math.round(x.worth)) : 0;
+      if (n) ((p.coin += n), (left -= n));
+      if (k) C.settled(k.id, v.kind, day, v.w);
+    }
+    g.roads.trade.purses.put(g.roads.trade.set.sides[side].seat, left);
+    o.record.push({ day, w: v.w, ...(known.every(x => x.case) && { of: known.map(x => x.case) }) });
     o.record = o.record.slice(-10);
     o.known = [];
     g.roads.trade.caught(side); // whoever is out looking for you goes home
@@ -354,6 +400,19 @@ export class Law {
     };
     this.#page(`Before the seat of ${c.title}`, [...text.map(t => ({ text: t })), { act: [v.kind === 'banished' ? 'Go' : 'Walk away', after] }], after); // prettier-ignore
     return v;
+  }
+  #cleared(c, caught) {
+    const { g } = this;
+    this.#calms(c, 0);
+    g.ledger.note('judged', this.date, c.at.x, c.at.z, {
+      by: c.side,
+      to: 'you',
+      what: 'cleared',
+      n: 0,
+      w: 1,
+    });
+    this.#page(`Before the seat of ${c.title}`, [{ text: `“Did anybody see it?” Nobody has seen it. “Then why ${caught ? 'are their hands tied' : 'are we all standing here'}?”`, small: 'You may go. People still move their purses when you pass.' }, { act: ['Walk away', () => g.shell.play()] }], () => g.shell.play()); // prettier-ignore
+    return { kind: 'cleared' };
   }
   // Their opinion of them, no worse than that.
   #calms(c, least) {
@@ -429,10 +488,51 @@ export class Law {
     if (this.g.crowd.hunted || st.savage) return l;
     this.#gates(st, l);
     this.#doors(st, l);
+    const { asked } = this,
+      o = asked && this.#guard(asked);
+    if (o && D(o, st) < 5) l.push({ d: 0.2, label: `Go with ${o.p.name ?? 'the guard'}`, stay: true, act: () => {
+      this.asked = null;
+      this.g.shell.blink(() => this.trial(asked.side));
+    } }); // prettier-ignore
     return l;
+  }
+  #guard({ side, id }) {
+    return this.#home(side)?.people.list.find(o => o.p.id === id && !o.dead) ?? null;
+  }
+  // Inside the wall of a city that has something to ask them: the first guard who sees them says so. Whoever goes along goes by themselves; whoever does
+  // not is fetched.
+  #streets(dt) {
+    const { g } = this,
+      { st } = g,
+      c = g.cities.find(c => c.built && D(c.at, st) < c.site.most + 5),
+      due = c && !this.reigns(c.side) && this.kept.cities[c.side]?.known.some(x => x.case);
+    if (!due || g.shell.sheet) return void (this.asked = null);
+    if (this.asked) {
+      const o = this.#guard(this.asked);
+      if (!o) return void (this.asked = null);
+      if (o.fray) return;
+      this.asked.t += dt;
+      if (this.asked.t < 14 && D(o, st) < 16) return;
+      this.asked = null;
+      this.pause = 40;
+      c.alert = 40;
+      const l = c.people.list.filter(q => q.p.job === 'guard' && !q.dead && D(q, st) < 34).sort((a, b) => D(a, st) - D(b, st)); // prettier-ignore
+      for (const q of l.slice(0, 3)) c.people.rouse(q, 'fight');
+      if (l.length) g.hint('“Then we do it the other way.”', 5);
+      return;
+    }
+    if ((this.pause = Math.max(0, (this.pause ?? 0) - dt)) > 0) return;
+    const o = c.people.list.find(o => o.p.job === 'guard' && !o.dead && !o.fray && o.doing !== 'asleep' && D(o, st) < 13 && Math.abs(o.y - st.y) < 3 && sight(o, st, { dark: g.craft.dark() }) > 0.25); // prettier-ignore
+    if (!o) return;
+    this.asked = { side: c.side, id: o.p.id, t: 0 };
+    const x = this.kept.cities[c.side].known.find(x => x.case),
+      k = this.#cases(c.side).find(x.case),
+      who = k && this.#cases(c.side).is(k.to)?.name;
+    g.hint(`“You. Stand still. ${who ? `${who} has been to the judge about you.` : 'The judge wants to see you.'} Are you coming, or do I have to carry you?”`, 9); // prettier-ignore
   }
   update(dt, playing) {
     const { g, sim } = this;
+    if (playing) this.#streets(dt);
     if (!playing || !sim || g.st.out || (this.wait -= dt) > 0) return;
     this.wait = 0.5;
     const { village: v, st } = g,

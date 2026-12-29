@@ -128,6 +128,7 @@ export class Stage extends Frame {
     this.frame = 0;
     this.dark = 0;
     this.exposure = 1;
+    this.eyes = 1.6; // how fast they get used to more or less light; more where days rush by
     this.overcast = 0;
     this.eclipse = 0;
     this.wide = [58, 72];
@@ -588,7 +589,7 @@ export class Stage extends Frame {
       (1 - 0.45 * e);
     want *= (1 + 2 * inside * (1 - 0.6 * sky.night)) * (1 - 0.35 * storm);
     this.meteors.update(dt, sky.night * (1 - o) * (1 - storm));
-    this.exposure = first ? want : this.exposure + (want - this.exposure) * (1 - Math.exp(-dt * 1.6));
+    this.exposure = first ? want : this.exposure + (want - this.exposure) * (1 - Math.exp(-dt * this.eyes));
     U.uExp.value = this.exposure;
   }
   #shadeDunes(l) {
@@ -755,7 +756,9 @@ export class Stage extends Frame {
     }
     const { low, top } = clip,
       n = top - low;
-    if (full || low < (this.shaded ?? low)) for (let l = low; l < top; l++) this.#shadeDunes(l);
+    const cut = Math.hypot(e.x - (this.shadedAt?.x ?? e.x), e.z - (this.shadedAt?.z ?? e.z)) > 4; // the eye has been put somewhere else: what was worked out round the old place ends in a straight line here
+    this.shadedAt = { x: e.x, z: e.z };
+    if (full || cut || low < (this.shaded ?? low)) for (let l = low; l < top; l++) this.#shadeDunes(l);
     else {
       this.#shadeDunes(low + (this.frame % n));
       if (fast) this.#shadeDunes(low + ((this.frame * 3 + 1) % n));

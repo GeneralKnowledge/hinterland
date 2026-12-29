@@ -957,7 +957,7 @@ export class Wayfarers extends Part {
             'gathered outside',
             'torn down',
             'cheat caught',
-            'moved in',
+            'moved inside',
             'joined the city',
             'settled',
             'goods returned',

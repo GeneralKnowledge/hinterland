@@ -48,3 +48,19 @@ test('a second hand does not jump along a shaft while it is on it', () => {
   assert.ok(first.miss < 0.01);
   assert.equal(then.span, first.span);
 });
+test('what is closed in a fist is thin enough not to come out between the fingers, and no weapon burns', async () => {
+  const { ARMS, STRINGS, shape } = await import('base/arms.js');
+  for (const [i, arm] of ARMS.entries()) {
+    const g = shape(i);
+    if (!g) continue;
+    const { array: P } = g.attributes.position;
+    // whatever crosses the 8 cm a hand is wide, by its ends
+    for (let t = 0; t < P.length; t += 9) {
+      const y = [P[t + 1], P[t + 4], P[t + 7]];
+      if (Math.max(...y) < -0.03 || Math.min(...y) > 0.03) continue;
+      if (STRINGS[i] && Math.min(...y) > -0.03 && Math.max(...y) > 0.055) continue;
+      for (let k = t; k < t + 9; k += 3) assert.ok(Math.hypot(P[k], P[k + 2]) < 0.0185, `${arm.name} is ${Math.hypot(P[k], P[k + 2]).toFixed(3)} thick in the hand`); // prettier-ignore
+    }
+    assert.ok(Math.max(...g.attributes.aCol.array) < 1, `${arm.name} glows`);
+  }
+});

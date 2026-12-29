@@ -247,6 +247,7 @@ export function frame(g) {
     cult.update(dt, { playing: playing && !g.flight.on, kneel: look.sit, rate });
     room?.club?.inside(dt);
     g.hear(dt, playing, deep, room);
+    if (playing) g.tunes(dt, deep, room);
     cult.hear(playing && !g.flight.on);
   }
   const bare = () => {

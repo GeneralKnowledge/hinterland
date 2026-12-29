@@ -8,7 +8,8 @@ import { Prints } from './prints.js';
 const STRIDE = { foot: 0.72, hoof: 0.42, cart: 1 },
   APART = { foot: 0.1, hoof: 0.12, cart: 0.7 },
   // which kind it is, and 10 more in snow
-  SHAPE = `float shape(vec2 p){float k=mod(vB,10.);
+  SHAPE = `float shape(vec2 p){float k=mod(floor(vB+.5),10.); // rounded, or a 10 that arrives as 9.9999 flickers between a foot and a hoof
+  
   if(k<.5){float a=length((p-vec2(.04,.34))*vec2(1.5,1.2))-.60,b=length((p-vec2(-.02,-.56))*vec2(1.75,1.9))-.60,m=length((p-vec2(.06,-.12))*vec2(2.1,1.2))-.52;return smoothstep(.14,-.14,min(min(a,b),m));}
   vec2 q=vec2(abs(p.x)-.24,p.y);q.x+=.12*q.y;return smoothstep(.16,-.1,length(q*vec2(3.2,1.7))-.72);}`,
   RUT = `float shape(vec2 p){if(abs(p.y)>1.06)discard;return smoothstep(.95,.55,abs(p.x+.10*sin(p.y*3.14159)));}`,

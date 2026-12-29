@@ -103,6 +103,7 @@ import { taking } from './game/taking.js';
 import { beaten } from './game/beaten.js';
 import { frame } from './game/frame.js';
 import { hearing } from './game/hearing.js';
+import { tunes } from './game/tunes.js';
 import { going } from './game/going.js';
 import { having } from './game/having.js';
 import { Quarry } from './quarry.js';
@@ -335,6 +336,7 @@ hiding(g); // where people run to
 join(g, taking(g));
 join(g, frame(g));
 join(g, hearing(g));
+join(g, tunes(g));
 join(g, going(g));
 join(g, { places: stops(g) });
 join(g, menu(g));

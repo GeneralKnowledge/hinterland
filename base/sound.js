@@ -164,9 +164,10 @@ export class Sound {
     if (!this.ctx) return;
     const t = this.ctx.currentTime,
       set = (p, v, k = 0.4) => p.setTargetAtTime(v, t, k),
-      o = 1 - 0.8 * s.inside,
+      much = this.nature?.loud ?? 1,
+      o = (1 - 0.8 * s.inside) * much,
       bed = s.bed ?? 1;
-    set(this.low.g, ((0.1 + 0.34 * s.gust) * bed + 0.7 * s.storm) * (1 - 0.45 * s.inside));
+    set(this.low.g, ((0.1 + 0.34 * s.gust) * bed + 0.7 * s.storm) * (1 - 0.45 * s.inside) * much);
     set(this.low.f, 130 + 180 * s.gust + 160 * s.storm);
     set(this.mid.g, ((0.02 + 0.22 * s.gust * s.gust * (0.4 + 0.6 * s.high)) * bed + 0.5 * s.storm) * o);
     set(this.mid.f, 330 + 420 * s.gust);
@@ -178,14 +179,15 @@ export class Sound {
   outdoors({ river = 0, fall = 0, leaves = 0, rain = 0, roar = 0, foam = 0 }) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime,
+      much = this.nature?.loud ?? 1,
       set = (p, v) => p.setTargetAtTime(v, t, 0.5);
-    set(this.wash.g, 0.16 * river + 1.1 * fall);
+    set(this.wash.g, (0.16 * river + 1.1 * fall) * much);
     set(this.wash.f, 700 - 330 * fall);
-    set(this.spray.g, 0.018 * river + 0.13 * fall);
-    this.roar.g.setTargetAtTime(0.5 * roar, t, 0.16);
-    this.foam.g.setTargetAtTime(0.07 * foam, t, 0.35);
-    set(this.leaves.g, 0.11 * leaves);
-    set(this.drops.g, 0.16 * rain);
+    set(this.spray.g, (0.018 * river + 0.13 * fall) * much);
+    this.roar.g.setTargetAtTime(0.5 * roar * much, t, 0.16);
+    this.foam.g.setTargetAtTime(0.07 * foam * much, t, 0.35);
+    set(this.leaves.g, 0.11 * leaves * much);
+    set(this.drops.g, 0.16 * rain * much);
   }
   // A bird, from its size and a number that stays its own: a few notes that slide. kind: song or alarm. near 0..1.
   bird(kind, size, own, near, pan = 0) {

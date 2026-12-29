@@ -35,6 +35,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `indoors.js` | Rooms and what is seen through their doorways |
 | `draft.js`, `bake.js`, `interior.js` | Drawing up a room, its light, and its painted surfaces |
 | `hear.js` | Sound that comes through doorways |
+| `music.js` | Whole songs under a game, chosen by where somebody is: `update(dt, { place, calm })`. They come and go slowly, with minutes of nothing between them, are fetched one at a time shortly before they are heard, and are unpacked a few seconds at a time, so that a telephone holds about 10 MB of them and not 70. Songs have to be written by `hinterland/tools/songs.mjs`. Off unless a game makes a `Music` |
 | `helper.js` | Heavy sums beside the game, also where a page refuses helpers |
 | `traveller.js`, `follow.js`, `gait.js` | A figure seen from behind, the camera that follows, and how fast each view walks and runs |
 | `figure.js` | Somebody else who is playing, as a figure like the traveller's own; `hinterland/js/friends.js` shows how |
@@ -177,6 +178,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `drawn.js` | What the eye sees, as somebody would draw it: a plate (lightness, lines, distance, ground) and any number of hands that put it on paper, with a pen, charcoal, water or cut in wood (`WAYS`); or, taken with `colour`, in oil (`paint`). Off unless a game asks |
 | `likeness.js` | The small things of a face in such a drawing (lids, brows, nose, mouth, what the years do), drawn in a few strokes over somebody's own head, no two alike. Not used unless a `face` is given to `studio.js` |
 | `studio.js` | Sits real people of `crowd.js` on a chair in a furnished room, or before nothing, and takes a plate of them between two pictures of the game; `beast()` stands an animal of `bodies.js` on some grass for the same |
+| `scribble.js` | What children draw, by age: round and round, a head with legs, everybody in a row; their house, their beasts, a knight. `scribble({ k, age, of, f })` gives a drawing as `pen.js` has it; `scrap()` in `homely.js` is the sheet, `who.scraps` puts it on the floor (`household.js`) |
 | `stateroom.js`, `posing.js` | What is behind somebody who has themselves painted (a chair of state, a column, velvet, land that is all theirs), and how they stand and sit for it: `studio.take({ kind: 'state', k, who, room })`. `sort()` says beforehand which kind of picture it becomes and how high |
 | `tapestry.js` | Wool for a wall: a thousand flowers, trees, and beasts out of plates of `drawn.js`. `weave({ k, a, wide, beasts })` |
 | `regal.js` | What great houses have and others do not: chairs and canopies of state, chandeliers, plate, plate armour on a stand, busts, libraries, beds of state, gold frames. `household.js` uses it where `who.pomp` is above 0 |
@@ -229,6 +231,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `stir.js` | What a crowd makes of a shove, a beating or somebody lying there: most walk on and are held up, some step back, gape, stand round it, join in, or drag them apart, by who they are; whoever is shoved shoves back, fights or goes. On where a game has `weave` and `brawls`; `world.bold(p)` and `world.bond(p, q)` say more of its people, `people.rough` is how often it begins by itself |
 | `heaved.js` | A cart that soldiers push aside, tip over or fling away, its load in the road, until its owner has set it up again. `makeway.js` decides which and `homes.js` draws it |
 | `late.js` | Somebody's own way, kept for a while, so that they can be late on it (`makeway.js`, `stir.js`) |
+| `sheathed.js` | Weapons nobody is using: sword in its scabbard, mace at the belt, shield on the back, bow over the shoulder, and how each is drawn and put away. `calm: true` on somebody in the crowd's list |
 | `drill.js` | What soldiers do with a spear on the march: `act: 'march'` and `'display'` |
 | `festoon.js` | A street decked out: cloths on the houses, strings of flags, petals thrown on whoever goes by. Two draw calls, all of it moved by the shaders |
 | `standards.js` | What an army carries on poles: cloths with a device on them, long flags, and arms taken from those who lost. Two draw calls; whoever carries one has `act: 'bears'` |

@@ -23,8 +23,8 @@ const srv = http
 let bad = 0;
 p.on('pageerror', e => (bad++, console.log('PAGE', e.stack)));
 await p.addInitScript(() => (window.BASE_TEST = true));
-await p.goto(`http://localhost:${srv.address().port}/hinterland/index.html`);
-await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 120000 }); // prettier-ignore
+await p.goto(`http://localhost:${srv.address().port}/hinterland/index.html`, { timeout: 200000 });
+await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 240000 }); // prettier-ignore
 for (const kind of only.length
   ? only
   : ['city', 'castle', 'row', 'village', 'farm', 'lone', 'mill', 'crag']) {

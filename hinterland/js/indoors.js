@@ -72,9 +72,16 @@ export function indoors(g) {
           return { ...o, at: { means: who.means, trade: who.trade, ...o.at } };
         },
         grand,
+        who,
       );
       return w?.shown.length
-        ? Object.assign(who, { shown: w.shown, pictures: w.pictures, grand: w.grand, drawn: w.sign })
+        ? Object.assign(who, {
+            shown: w.shown,
+            pictures: w.pictures,
+            scraps: w.scraps,
+            grand: w.grand,
+            drawn: w.sign,
+          })
         : who;
     },
     tell = (id, who) =>

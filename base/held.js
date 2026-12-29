@@ -34,6 +34,7 @@ import { THINGS as PIGEONS } from './pigeontools.js';
 import { THINGS as STREET } from './streettools.js';
 import { THINGS as ROAD } from './onroad.js';
 import { THINGS as BOWS } from './archery.js';
+import { THINGS as WORN } from './sheathed.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -312,6 +313,7 @@ export const THINGS = {
   ...STREET,
   ...ROAD,
   ...BOWS,
+  ...WORN,
 };
 
 const shapes = {};

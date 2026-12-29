@@ -13,6 +13,9 @@ import { Seated, home } from './seat.js';
 import { Held } from './held.js';
 import { SHED } from './shed.js';
 import { AtWork, holding } from './atwork.js';
+import { Touch } from './touch.js';
+import { Worn } from './sheathed.js';
+import { BODY, shoulder, rot } from './atwork.js';
 import { Pictures, SIDES, ACROSS } from './pictures.js';
 import { WIDE, apart, bends, body, hangs, write as bloods } from './gore.js';
 const CLOTH = 0,
@@ -345,14 +348,23 @@ export function shape(moved = false, far = false, fine = false, coarse = false) 
     ].map(([x, y, z, a]) => [x, y + 0.05, z, a, 0.05]),
     6,
   );
+  // the grip is leather, thin enough for the fingers to go round; the guard lies in line with the edges, above and below the hand
+  tube(
+    14,
+    BOOT,
+    [
+      [0.23, 0.84, 0.105, 0.016, 0.016],
+      [0.23, 0.84, -0.04, 0.016, 0.016],
+    ],
+    6,
+    true,
+  );
   tube(
     14,
     IRON,
     [
-      [0.23, 0.84, 0.1, 0.022, 0.022],
-      [0.23, 0.84, -0.02, 0.022, 0.022],
-      [0.23, 0.84, -0.03, 0.1, 0.022],
-      [0.23, 0.84, -0.055, 0.1, 0.022],
+      [0.23, 0.84, -0.035, 0.018, 0.09],
+      [0.23, 0.84, -0.055, 0.018, 0.09],
       [0.23, 0.84, -0.06, 0.008, 0.034],
       [0.23, 0.84, -0.8, 0.007, 0.028],
       [0.23, 0.84, -0.93, 0.002, 0.003],
@@ -364,8 +376,8 @@ export function shape(moved = false, far = false, fine = false, coarse = false) 
     15,
     WOOD,
     [
-      [0.23, 0.84, 0.12, 0.018, 0.018],
-      [0.23, 0.84, -0.5, 0.016, 0.016],
+      [0.23, 0.84, 0.12, 0.016, 0.016],
+      [0.23, 0.84, -0.5, 0.015, 0.015],
     ],
     5,
     true,
@@ -1161,6 +1173,17 @@ export class Crowd {
       k.body = body;
       k.yaw += wrap(p.yaw - k.yaw) * e(p.fray ? 14 : 5);
       const still = k.go < 0.25 ? 1 : 0;
+      // what they own and are not using hangs on them (sheathed.js)
+      let gear = p.gear ?? -1,
+        wear = p.wear ?? 0;
+      if (this.held && (p.calm || k.worn)) {
+        const boards = wear & (WEAR.shield | WEAR.tall);
+        k.worn ??= new Worn(p.id);
+        if (k.worn.step(dt, { gear, board: boards, calm: p.calm, hurry: p.fray && k.mover?.busy > 0 })) {
+          if (k.worn.t < 1) gear = -1;
+          if (k.worn.s < 1) wear -= boards;
+        }
+      }
       k.work += ((p.down ? 2 : p.work * still) - k.work) * e(p.down ? 9 : 5);
       k.sit += ((p.sit || +!!p.seat) * still - k.sit) * e(3); // on a seat a gown goes with the knees
       k.look += (Math.max(-1.1, Math.min(1.1, p.look ?? 0)) - k.look) * e(4);
@@ -1171,8 +1194,7 @@ export class Crowd {
         n,
         k.work,
         this.moves ? (p.mouth ?? Math.max(k.mover?.roar ?? 0, 0.6 * (k.mover?.call ?? 0))) : k.sit,
-        (this.moves && k.sit > 0.5 && p.gear !== GEAR.sword && p.gear !== GEAR.drum ? -1 : (p.gear ?? -1)) +
-          (p.wear ?? 0),
+        (this.moves && k.sit > 0.5 && gear !== GEAR.sword && gear !== GEAR.drum ? -1 : gear) + wear,
         (p.id * 0.618) % 1,
       );
       set(W, n, p.folk, p.tone ?? 0.5, +(p.hood ?? 0), k.look);
@@ -1210,6 +1232,15 @@ export class Crowd {
                 k.busy.by1 = k.seat.by;
               }
               k.busy.pose(M, a, dt, k.has, k.p, k, Math.hypot(k.x - eye.x, k.z - eye.z));
+              if (k.p.touch || k.touch) {
+                (k.touch ??= new Touch()).pose(M, a, dt, k.p.touch, k, k.p.tall ?? 1, k.busy.arm);
+                k.touch.shut.forEach((r, i) => r >= 0 && k.touch.w[i] > 0.4 && (k.busy.shut[i] = true));
+                if (!k.p.touch && !k.touch.still) k.touch = null;
+              }
+              if (k.worn) {
+                k.worn.bend(M, a, { BODY, shoulder, rot, turn: (...l) => k.busy.arm(...l) });
+                k.worn.shut.forEach((v, i) => v && (k.busy.shut[i] = true));
+              }
             };
             k.mover.second = (M, a, dt, out, o) => k.busy.second(M, a, dt, out, o, k.p, k.mover);
           }
@@ -1265,6 +1296,13 @@ export class Crowd {
       const at = way(T.at);
       this.held.add(thing, { at: [k.x + at[0], k.y + at[1], k.z + at[2]], X: way(T.X), Y: way(T.Y), Z: way(T.Z) }, 1, 0); // prettier-ignore
     }
+    if (k.worn) {
+      const o = n * PARTS * 8;
+      for (const { thing, T } of k.worn.things((part, q) => moved(this.pose, o, part, q), k.worn.board === WEAR.tall, p.folk)) { // prettier-ignore
+        const at = way(T.at);
+        this.held.add(thing, { at: [k.x + at[0], k.y + at[1], k.z + at[2]], X: way(T.X), Y: way(T.Y), Z: way(T.Z) }, 1, 0); // prettier-ignore
+      }
+    }
     // something out of the shed is held as a weapon is: along the hand, its lower side down
     const shed = SHED[p.gear];
     if (shed && !k.has) {
@@ -1302,8 +1340,8 @@ export class Crowd {
         k.row * PARTS * 8,
         { x: k.x, y: k.y, z: k.z, yaw: k.yaw, tall: p.tall },
         {
-          gear: p.gear,
-          board: wear & WEAR.tall ? 'tall' : !!(wear & WEAR.shield),
+          gear: k.worn?.t < 1 ? -1 : p.gear,
+          board: k.worn?.s < 1 ? false : wear & WEAR.tall ? 'tall' : !!(wear & WEAR.shield),
           guard: k.mover.wards ?? 0,
         },
       );

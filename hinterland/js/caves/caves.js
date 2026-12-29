@@ -395,7 +395,7 @@ export class Caves {
       g.stage.renderer.compileAsync(c.group, g.stage.cam, g.stage.scene).catch(() => {});
     }
     if (!rooms.now) this.lodgers.signs([...this.fronts.values()]);
-    if (!now || !rooms.now) return;
+    if (!now || !rooms.now) return void (g.fight && (g.fight.dark = 0));
     this.lodgers.update(dt, rooms.now.at, rooms.now.lit[1]);
     // how light it is outside, and with it how light it is in here
     const { sky } = g.stage,
@@ -416,9 +416,11 @@ export class Caves {
       k = (this.dim ??= 0),
       want = now.cavern.day(p, null, under.depth(...p)) * day;
     this.dim += (want - k) * 0.2;
-    if (!this.told && this.dim < 0.004 && !this.lodgers.now && st.sword !== 2 && g.shell?.playing) {
+    // where nothing is to be seen they light a torch, if they have a hand free for it (base/fight.js)
+    g.fight.dark = this.dim < (g.fight.dark ? 0.05 : 0.02) ? 1 : 0;
+    if (!this.told && this.dim < 0.004 && !this.lodgers.now && g.fight.arm.both && g.shell?.playing) {
       this.told = true;
-      g.hint('It is too dark to see your own hands. Something that burns would help.', 6);
+      g.hint('It is too dark to see your own hands. With one of them free you could hold a torch.', 6);
     }
     lit[0].at = [at.x + d.x, at.y + d.y + d.tall * 0.7, at.z + d.z];
     const r = d3(p, [d.x, d.y + d.tall * 0.7, d.z]),

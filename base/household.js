@@ -383,6 +383,7 @@ const HANGS = {
   painting: { w: 1, lo: 1, hi: 3, draw: (b, k, h, p) => R.painting(b, k, p.a, p.room) },
   tapestry: { w: 1, lo: 1, hi: 3, draw: (b, k, h, p) => R.tapestry(b, k, p.a, p.room) },
   drawings: { w: 0.95, lo: 0.4, hi: 1.05, draw: (b, k, h) => M.drawings(b, k, h.kids) },
+  pinned: { w: 0.42, lo: 0.55, hi: 1.05, draw: (b, k) => M.scrap(b, k, true) },
   lowPegs: { w: 0.8, lo: 0.45, hi: 1.12, draw: (b, k, h) => M.lowPegs(b, k, h.kids) },
   arms: { w: 1.1, lo: 1, hi: 1.9, sharp: true, draw: (b, k, h) => M.arms(put(b, -0.15, 0, 0), k, dye(h, 0)) },
 };
@@ -1439,6 +1440,15 @@ export function arrange(room, facts = {}) {
       items.push({ kind: 'rug', ...p, k: q(84), W: 1.1, D: 0.7 });
   }
   if (who.kids && does('toys')) lie(min(6, round(who.kids * (1.5 + 1.6 * (1 - who.neat)))), 'toy', 91);
+  // what they have drawn: who.scraps says which there are ([n, …], as with who.pictures). One is on the wall, the rest is where it was finished.
+  if (who.scraps?.length && (whole || does('toys'))) {
+    const l = [...who.scraps],
+      p = q(147) < 0.6 && hang('pinned', q(148), p => 0.3 * away(p));
+    if (p) p.n = l.shift();
+    const from = items.length;
+    lie(l.length, 'scrap', 149, 0.2);
+    items.slice(from).forEach((p, i) => (p.n = l[i]));
+  }
   if (does('mess')) lie(max(0, round((1 - who.neat) * 5.5 - 1)), 'mess', 93);
   // shoes by the door, one pair for each who is at home in the evening
   const side = near.t + wide / 2 + 0.25 < D.L - 0.3 ? 1 : -1;
@@ -1500,6 +1510,7 @@ const SMALL = {
   curtains: (b, p, h) => R.curtains(b, p.k, { W: p.W, H: p.H, dye: dye(h, 1), rich: h.pomp }),
   wainscot: (b, p) => R.wainscot(b, p.L, p.k, p.H),
   toy: (b, p) => M.toy(b, p.k),
+  scrap: (b, p) => M.scrap(b, p.k),
   mess: (b, p) =>
     [M.folded, F.beaker, b => stick(b, [0, 0.02, 0], [0.4, 0.02, 0.1], 0.02), F.plate, (b, k) => M.shoes(b, k, 1, 0)][floor(p.k * 5)](b, p.k, 1), // prettier-ignore
   shoes: (b, p, h) => M.shoes(b, p.k, p.s, h.neat),

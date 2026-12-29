@@ -227,6 +227,19 @@ export class Weave {
       o.pz = o.z + oz;
     }
   }
+  // [dx, dz, turn] of somebody who is only drawn as a picture, far off: as they were a moment ago, or else no more than how they stray, which costs next to
+  // nothing. who: whatever stands for them; what is remembered of them is kept on it.
+  far(who, id, x, z, yaw, going) {
+    const o = this.who.get(id),
+      q = (who.strays ??= { tag: tag(id), by: null });
+    if (o && this.now - o.now < 0.3 && this.now >= o.now) {
+      q.by = null;
+      return [o.ox, o.oz, o.turn];
+    }
+    const by = going ? drift(q.tag, x, z) : 0;
+    q.by = q.by === null ? by : q.by + (by - q.by) * 0.04;
+    return [Math.cos(yaw) * q.by, -Math.sin(yaw) * q.by, 0];
+  }
   of(id) {
     const o = this.who.get(id);
     return o ? [o.x + o.ox, o.z + o.oz, o.turn] : null;

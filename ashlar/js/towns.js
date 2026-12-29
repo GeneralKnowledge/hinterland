@@ -1,7 +1,21 @@
 // The towns: what people have made out of what they found. Brick and mud on robbed stone for people, cones and ribbons for those who
 // believe, plate and pylons for the machines, and one old tower with a light in it for those who were here first.
 import { Mason } from 'base/blocks.js';
-import { Homes, STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON, EARTH, OLD, cloth, layOut } from 'base/homes.js';
+import {
+  Homes,
+  STONE,
+  DAUB,
+  WOOD,
+  BURNT,
+  GLOW,
+  STRAW,
+  IRON,
+  EARTH,
+  OLD,
+  cloth,
+  layOut,
+  wallOf,
+} from 'base/homes.js';
 import { stair, jamb, quarried, takings } from 'base/worn.js';
 import { put as place } from 'base/goods.js';
 import { crooked, boards, board, keepsakes } from 'base/handmade.js';
@@ -42,7 +56,8 @@ export function town(p, world, sort) {
   };
   h.spots = [{ x: 0, z: 0, r: 6 }];
   layOut(h, road, 13);
-  h.well = { x: 5.5 * h.side, z: -4.5 };
+  const w = 6.283 * hash(Math.round(p.x), Math.round(p.z), 703);
+  h.well = { x: 7.1 * Math.cos(w), z: 7.1 * Math.sin(w) };
   if (sort === 'old') {
     h.plots = h.plots.slice(0, 1);
     Object.assign(h.plots[0], { x: 0, z: -13, r: 9, w: 10, d: 10, yaw: Math.PI });
@@ -627,6 +642,7 @@ export class Towns extends Homes {
         h: 2.5,
         yaw: 0.6 * h.side,
         folk: on,
+        of: h.id,
         world,
       });
       const m = h.plots[0];
@@ -675,11 +691,19 @@ export class Towns extends Homes {
               H = 0.5 + 0.6 * hash(r * 9 + j, i, 766) * smooth(0, 1, world.season === 3 ? 0.4 : 1);
             b.block(x, y - 0.1, z, 0.75, H, 0.75, { mat: STRAW, tx: 0.12, tz: 0.12, yaw: j, solid: false });
           } // what will grow
+    // The wall round the town, or what is left of it, a piece at a time.
+    const R = wallOf(h),
+      P = i => [
+        Math.cos((i / 48) * 6.283) * R((i / 48) * 6.283),
+        Math.sin((i / 48) * 6.283) * R((i / 48) * 6.283),
+      ],
+      side = i => {
+        const [ax, az] = P(i),
+          [bx, bz] = P(i + 1);
+        return { x: (ax + bx) / 2, z: (az + bz) / 2, long: Math.hypot(bx - ax, bz - az), yaw: Math.atan2(az - bz, bx - ax) }; // prettier-ignore
+      };
     for (let i = 0; i < 48 && sort !== 'old'; i++) {
-      const a = (i / 48) * 6.283,
-        R = 50,
-        x = Math.cos(a) * R,
-        z = Math.sin(a) * R,
+      const { x, z, long, yaw } = side(i),
         k = hash(i >> 2, 5, 853),
         top = [0, 0.5, 0.8, 1.1];
       if (
@@ -691,10 +715,10 @@ export class Towns extends Homes {
       )
         continue;
       const low = 0.25 + 1.1 * hash(i, 9, 854) ** 2;
-      b.block(x, g(x, z) - 0.8, z, 4.2 + 2.4 * hash(i, 10, 854), 0.8 + low, 0.8, {
+      b.block(x, g(x, z) - 0.8, z, long * (0.65 + 0.35 * hash(i, 10, 854)), 0.8 + low, 0.8, {
         mat: i % 3 ? DAUB : OLD,
         course: 0.6,
-        yaw: Math.PI / 2 - a,
+        yaw,
         tx: 0.86,
         tz: 0.7,
         seed: hash(i, 2, 855),
@@ -710,20 +734,17 @@ export class Towns extends Homes {
     } // what is left of a wall that came down
     if (q.wall && sort !== 'old')
       for (let i = 0; i < 48; i++) {
-        const a = (i / 48) * 6.283,
-          R = 50,
-          x = Math.cos(a) * R,
-          z = Math.sin(a) * R;
+        const { x, z, long, yaw } = side(i);
         if (
           hash(i >> 2, 5, 853) > [0, 0.5, 0.8, 1.1][q.wall] ||
           road(h.x + x, h.z + z) < 4.5 ||
           (gone && hash(i, 7, 854) < gone)
         )
           continue;
-        b.block(x, g(x, z) - 0.8, z, 6.6, 2.2 + 0.45 * q.wall + 0.4 * hash(i, 1, 855), 0.8, {
+        b.block(x, g(x, z) - 0.8, z, long + 0.15, 2.2 + 0.45 * q.wall + 0.4 * hash(i, 1, 855), 0.8, {
           mat: i % 3 ? DAUB : OLD,
           course: 0.6,
-          yaw: Math.PI / 2 - a,
+          yaw,
           tz: 0.7,
           glyph: 1,
           seed: hash(i, 2, 855),

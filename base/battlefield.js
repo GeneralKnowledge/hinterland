@@ -115,7 +115,11 @@ export class Battlefield {
       const how = up ? null : this.#does(m);
       // nobody lies there with a shield up, or carries somebody with a sword in the hand
       m.p.kit = how?.bare ? (m.bare ??= { gear: GEAR.none, wear: m.wear & ~BOARDS }) : m;
-      if (m.body)
+      // while they change from a body to a picture of one, or back, they are both for a moment
+      const over = !m.body,
+        body = !over || throng?.lingers(m),
+        w = body ? (throng?.bodied(m, over) ?? 0) : 1;
+      if (body)
         add(m.world, m.p, {
           x: m.x,
           z: m.z,
@@ -126,7 +130,7 @@ export class Battlefield {
           flips: m.flips ?? 0,
           ...how,
         });
-      else this.#afar(m, up);
+      if (over || w > 0) this.#afar(m, up, w);
     }
     throng?.end();
   }
@@ -179,7 +183,7 @@ export class Battlefield {
     return { bare, ...(T.q.up ? { leans: { side: -1, hurt: false } } : { drags: {} }) };
   }
   // Somebody without a body: which clip, and how far into it.
-  #afar(m, up) {
+  #afar(m, up, w) {
     const { people, battle } = this,
       { gear, wear } = m.p.kit,
       L =
@@ -238,6 +242,8 @@ export class Battlefield {
       o.hood,
       gear + wear,
       o.fit ?? undefined,
+      w,
     );
+    this.throng.of(m).seen = this.throng.tick;
   }
 }

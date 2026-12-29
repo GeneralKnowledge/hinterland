@@ -340,7 +340,10 @@ export class Moves {
   }
   // A table of finished poses for people too far off to be worth mixing: every clip named, a row a moment. at[name] = [first row, rows, seconds].
   // names: of clips, or { name, long, pose(moves, t, out, o), level } for what is not simply one of them.
+  // The same names give the same table.
   table(names, rate = 10) {
+    const kept = (this.tables ??= new Map()).get(names);
+    if (kept) return kept;
     const rows = [];
     const at = {};
     for (const n of names) {
@@ -356,7 +359,9 @@ export class Moves {
       if (/^walk/.test(n)) this.stretch(a, 1.25);
       this.write(a, d, i * PARTS * 8, /^polearm/.test(n) ? 0 : 1);
     });
-    return { at, rows: rows.length, texture: poses(d, rows.length) };
+    const o = { at, rows: rows.length, texture: poses(d, rows.length) };
+    this.tables.set(names, o);
+    return o;
   }
 }
 // The turn that takes the axes to X, Y and Z.

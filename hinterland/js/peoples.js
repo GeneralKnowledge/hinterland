@@ -94,6 +94,7 @@ export class Sands extends Part {
       saved: 2,
       ledger: () => g.ledger,
       name: 'a',
+      book: id => g.roads?.trade?.book('sand:' + id),
       home: (p, world, r) => town(p, world, r.folks[p.folk]?.sort ?? 'human'),
       onOpen: e => extra.push(...e.homes),
       onPut(e) {
@@ -289,6 +290,11 @@ export class Valley extends Part {
     world.toward = [this.g.st.x, this.g.st.z];
     world.advance(all || this.ready ? day : Math.min(day, world.s.hour / 24 + 4));
     if (!this.ready) return;
+    // The books of its villages are the ones the roads keep too (base/trade.js).
+    const { trade } = this.g.roads ?? {};
+    for (const h of villages)
+      if (!world.books[h.id] && trade?.book('vale:' + h.id))
+        world.share(h.id, () => trade.book('vale:' + h.id));
     if ((this.looking -= dt) <= 0 || all) {
       this.looking = 1;
       if (this.homes.ground() && all !== 'soft') this.g.redraw(villages, all);
@@ -319,6 +325,7 @@ export class Valley extends Part {
   sound() {
     const { st, eye } = { st: this.g.st, eye: this.eye };
     if (this.rooms.now?.shape) return { river: 0, fall: this.caves.loud(), leaves: 0 };
+    if (this.rooms.now?.still) return { river: 0, fall: 0, leaves: 0 };
     if (this.rooms.now) {
       const q = st.z - this.rooms.now.at.z;
       return { river: 0, fall: 0.5 / (1 + (Math.max(0, q) / 9) ** 2), leaves: 0.12 * smooth(24, 40, q) };
@@ -333,6 +340,7 @@ export class Valley extends Part {
     const { st } = this.g,
       now = this.rooms.now;
     if (now?.shape) return this.caves.spots();
+    if (now?.club) return now.club.spots();
     if (now) return [{ kind: 'fall', x: now.at.x, z: Math.min(st.z, now.at.z), loud: 0.5, near: 9 }];
     const l = this.waters.marks.map(m => ({
         kind: 'fall',
@@ -507,6 +515,7 @@ export class Forest extends Part {
       saved: 2,
       ledger: () => g.ledger,
       name: 'w',
+      book: id => g.roads?.trade?.book('wood:' + id),
     });
     this.village = new Village(g, this.realms); // the people of two places in it, who live by themselves
     this.beasts = new Beasts(stage, this.homes, {

@@ -46,6 +46,17 @@ const laid = ([x, y, z], nx, ny, nz) => {
   return [((x * -nz + z * nx) / l) * s, y, 90, 90];
 };
 
+// For a shape that is drawn until it is thrown away and never read again: once the graphics card has it, the page lets go of its own copy, so it is in
+// memory once and not twice. It can't be drawn again after dispose(). Should the card lose everything, stage.js begins the page anew. Gives the shape back.
+export const GIVEN = { any: false };
+export function given(g) {
+  for (const a of [g.index, ...Object.values(g.attributes)])
+    a.onUpload(function () {
+      GIVEN.any = true;
+      this.array = { length: this.array.length, byteLength: this.array.byteLength };
+    });
+  return g;
+}
 export class Mason {
   constructor(seed) {
     this.r = rng(seed);

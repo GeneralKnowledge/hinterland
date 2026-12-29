@@ -105,6 +105,8 @@ export function told(e, name, when) {
       return up(`${e.name} of ${name(e.by)} would not take the road any more.`);
     case 'left empty':
       return up(`the last people left ${name(e.to)}.`);
+    case 'house built':
+      return up(`a house went up in ${name(e.to)}.`);
     case 'settled':
       return up(`people settled in ${name(e.to)} again.`);
     case 'trader killed':
@@ -324,7 +326,9 @@ export function told(e, name, when) {
     case 'left the wild':
       return up(`${by} went away from ${to}.`);
     case 'taken':
-      return up(`${by} took ${name(e.node)} from ${to}.`);
+      return up(
+        `${by} took ${name(e.node)} from ${to}${e.burnt ? `, and ${e.burnt > 1 ? `${e.burnt} houses` : 'a house'} burnt` : ''}.`,
+      );
     case 'sacked':
       return up(`${by} got into ${to} and emptied its armoury.`);
     case 'went over':

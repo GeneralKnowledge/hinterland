@@ -5,7 +5,9 @@
 // whatever comes of them. It knows nothing of drawing, needs nobody watching, and everything it remembers is plain data in `s`.
 //
 // set: { sides: { id: { name, seat: a node } }, nodes: [{ id, name, kind: 'farm'|'town'|'city', x, z, side, craft: 'wood'|'iron', to: the node it sells to; for a farm also
-//     folk: how many live there at first, room: how many can, hands: how many it takes for a whole harvest }],
+//     folk: how many live there at first, room: how many can, hands: how many it takes for a whole harvest,
+//     (a side may have a dye and a sign for its banner, as a people in world.js has)
+//     plots: how many houses a town has room for, own: true where somebody else counts the people, and writes them into its book }],
 //   roads: [{ a, b, way: [[x, z], ...], king }] a and b nodes or crossings, lairs: [[x, z], ...] where a gang could hide, solid: [[x, z, r], ...] what is walked round,
 //   names: [first parts, last parts], jobs: true if people of the towns should see to their own troubles (jobs.js),
 //   glades: [[x, z], ...] and sky where people may go to live in the wild (bands.js),
@@ -27,6 +29,9 @@ const STEPS = 96,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const GOODS = ['food', 'wood', 'iron', 'wares'];
+const RATION = 0.11, // what one person eats in a day, of what a cart carries
+  HOME = 6, // how many a house holds, when they lie close
+  ALIKE = { wood: ['timber', 4], iron: ['tools', 1] }; // how base/world.js calls and counts what a town makes to sell
 // What kind of fighter: how much they can take, how hard they hit, how much of a blow gets through, and what it costs the armoury to fit one out.
 export const TIERS = [
   { hp: 0.6, hit: 0.1, soft: 1, arms: 0 },
@@ -58,6 +63,7 @@ export class Trade {
       return { ...r, d, long: l };
     });
     this.known = new Map();
+    this.books = new Map();
     this.ends = {};
     this.ways.forEach((w, i) => {
       (this.ends[w.a] ??= []).push([i, w.b]);
@@ -106,11 +112,38 @@ export class Trade {
       hunger: 0,
       out: 0,
       missed: null,
-      folk: n.kind === 'city' ? 1000 : n.kind === 'town' ? 38 : (n.folk ?? 8),
+      folk: n.kind === 'city' ? 1000 : n.kind === 'town' ? (n.folk ?? 38) : (n.folk ?? 8),
+      ...(n.kind === 'town' && { houses: Math.min(n.plots ?? 9, Math.ceil((n.folk ?? 38) / 5)), burnt: 0 }),
       loyal: 0.6,
       trader: null,
       wary: 0,
     };
+  }
+  // The book of a town, as the country round it reads it and writes in it (share() in world.js): the same numbers, in what a household counts in.
+  book(id) {
+    const n = this.node[id],
+      N = this.s.nodes[id],
+      old = this.books.get(id);
+    if (n?.kind !== 'town') return null;
+    if (old?.of === N) return old.book;
+    const stock = {},
+      book = { stock, foe: side => side !== N.side && this.atWar(side, N.side) },
+      link = (o, k, from, name, by = 1) =>
+        Object.defineProperty(o, k, {
+          enumerable: true,
+          get: () => from[name] / by,
+          set: v => void (from[name] = Math.max(0, v * by)),
+        }),
+      [like, many] = ALIKE[n.craft] ?? [];
+    for (const k of ['folk', 'hunger', 'houses', 'burnt']) link(book, k, N, k);
+    Object.defineProperty(book, 'side', { enumerable: true, get: () => N.side });
+    Object.defineProperty(book, 'crown', { enumerable: true, get: () => this.set.sides[N.side] });
+    if (!n.own) {
+      link(stock, 'grain', N.stock, 'food', RATION);
+      if (like) link(stock, like, N.stock, n.craft, 1 / many);
+    }
+    this.books.set(id, { of: N, book });
+    return book;
   }
   #begin(seed, day) {
     const s = (this.s = {
@@ -637,7 +670,7 @@ export class Trade {
       N.stock.food = 0;
       if (this.r('forage') < 0.3 + 0.4 * (s.sides[p.side].commander?.bold ?? 0.5)) {
         const T = s.nodes[n.to];
-        T.folk = Math.min(90, T.folk + N.folk);
+        if (!this.node[n.to].own) T.folk += N.folk; // however close they have to lie there
         N.folk = 0;
         N.left = N.burnt = this.day;
         this.note('burnt', n, { by: p.side, to: n.id, node: n.to, w: 2 });
@@ -1367,6 +1400,7 @@ export class Trade {
         if (
           this.day - N.left > 30 &&
           T0.folk > 30 &&
+          !this.node[n.to].own &&
           T0.hunger < 0.1 &&
           (side?.fear ?? 0) < 0.35 &&
           this.r('places') < 0.04
@@ -1386,6 +1420,7 @@ export class Trade {
       // A full town, and room on the land: a family leaves the one for the other.
       if (
         n.room &&
+        !this.node[n.to].own &&
         N.folk < n.room - 3 &&
         K.food > 4 &&
         T0.folk > 36 &&
@@ -1413,6 +1448,7 @@ export class Trade {
           this.r('places') < 0.03
         ) {
           N.folk = 14;
+          N.houses = Math.max(3, N.houses);
           N.hunger = 0;
           N.loyal = 0.7;
           K.food = 25;
@@ -1420,16 +1456,23 @@ export class Trade {
         }
         return;
       }
-      const eat = N.folk * 0.11;
-      N.folk = clamp(
-        N.folk + (N.hunger > 0.6 ? -0.12 : N.hunger > 0.2 ? -0.02 : K.food > 20 ? 0.05 : 0),
-        0,
-        90,
-      );
+      const eat = N.folk * RATION,
+        room = N.houses * HOME;
+      if (!n.own)
+        N.folk = Math.max(
+          0,
+          N.folk +
+            (N.hunger > 0.6 ? -0.12 : N.hunger > 0.2 ? -0.02 : K.food > 20 && N.folk < room ? 0.05 : 0) -
+            (N.folk > room + 1 ? 0.15 : 0), // no roof for all of them
+        );
+      else if (!(this.day - N.told < 2)) N.folk += (n.folk - N.folk) * 0.01; // nobody has looked for a while: they manage
+      this.#roofs(n, N);
+      K.food -= Math.max(0, K.food - 60) * 0.03; // what no barn holds the mice have
       K.food -= Math.min(K.food, eat);
       K.food += [1.5, 2.2, 3, 0.6][season] * s.sky;
       K[n.craft] = Math.min(60, K[n.craft] + 0.085 * N.folk * (1 - 0.6 * N.hunger));
-      N.hunger = clamp(N.hunger + (K.food < 1 ? 0.1 : K.food < 8 ? 0.02 : -0.12), 0, 1);
+      if (!n.own || !(this.day - N.told < 2))
+        N.hunger = clamp(N.hunger + (K.food < 1 ? 0.1 : K.food < 8 ? 0.02 : -0.12), 0, 1);
       for (const k of ['wood', 'iron', 'wares']) if (k !== n.craft) K[k] *= 0.94; // what comes from elsewhere is used up
       if (!N.out && K.food > 26) {
         const need = this.nearNode(
@@ -1486,6 +1529,17 @@ export class Trade {
           if (give > 9) cart(this.set.sides[o].seat, { [k]: give }, safe + 1);
         }
     W?.dawn(season);
+  }
+  // Houses go up where people lie too close, on the ashes first. It takes hands, and timber: a town that fells its own is sooner done.
+  #roofs(n, N) {
+    if (N.folk < N.houses * (N.burnt ? 4 : 5) || N.houses >= (n.plots ?? 9) || N.hunger > 0.3) return;
+    const own = n.craft === 'wood',
+      wood = own ? 7 : 0;
+    if (N.stock.wood < wood || this.r('roofs') > (own ? 0.08 : 0.04)) return;
+    N.stock.wood -= wood;
+    N.houses++;
+    if (N.burnt) N.burnt--;
+    this.note('house built', n, { to: n.id, w: 0 });
   }
   // A town gives its city something and wants something back: roads that can be used, and not to be bled white. One that gets neither looks round for another.
   #loyal(n, N, S) {
@@ -1859,8 +1913,15 @@ export class Trade {
     N.loyal = 0.35;
     N.guard = 8 + Math.floor(4 * this.r('fights'));
     N.hunger = Math.min(1, N.hunger + 0.2);
+    // Whoever takes a town takes what is in its store; and a hard commander lets it burn.
+    const hard = s.sides[p.side].commander?.bold ?? 0.5,
+      fire = Math.min(N.houses - 1, Math.floor(this.r('roofs') * (1 + 3 * hard)));
+    N.houses -= fire;
+    N.burnt += fire;
+    N.stock.food *= 0.6;
+    if (!n.own) N.folk = Math.max(6, N.folk - (1 + fire) * this.r('roofs') * 2);
     s.sides[was].fear = Math.min(1, s.sides[was].fear + 0.3);
-    this.note('taken', n, { by: p.side, to: was, node: n.id, w: 3 });
+    this.note('taken', n, { by: p.side, to: was, node: n.id, w: 3, ...(fire && { burnt: fire }) });
     this.onTaken?.(n, p.side, was);
     this.back(p);
   }

@@ -131,7 +131,10 @@ export class Memory {
     else if (until === undefined || o.from !== undefined) L.sp.push({ id: 'x' + this.s.next++, thing, way, from: o.from ?? day, ...o, ...(until !== undefined && { until }) }); // prettier-ignore
     if (L.sp.length > 5) L.sp.shift();
   }
+  // elsewhere: (id) => a life, for those whose book is kept somewhere else, as a village's is.
   life(id) {
+    const there = this.elsewhere?.(id);
+    if (there) return there;
     const L = this.s.of[id] ?? {};
     return {
       id: num(id),
@@ -142,7 +145,7 @@ export class Memory {
   }
   // Asked for often, and it changes slowly: reckoned for two days at a time, always the same two, so that a saved world goes on just as it would have.
   marks(id, day = this.day()) {
-    if (!this.s.of[id]) return [];
+    if (!this.s.of[id]) return this.elsewhere?.(id) ? marks(this.life(id), day) : [];
     const k = String(id),
       pair = Math.floor(day / 2),
       had = this.known.get(k);

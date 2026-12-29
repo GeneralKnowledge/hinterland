@@ -1,12 +1,13 @@
 // What a long fight between two walls is made of, besides blows. Both press until their arms are heavy; then they draw apart a few steps, without anybody having
 // said so, and stand and breathe. In that pause a drilled wall lets its next row through to the front. And behind each side a few without a shield wait for
 // somebody to lie there with no enemy over them any more: they run in, take hold of them and drag them out. They stay behind their own front row: whoever lies
-// before it, between the two walls, lies there until the wall has gone on over them, or has crawled back, or until it is over (Reuben, 29 December 2026). Belongs to battle.js; no drawing here.
+// before it, between the two walls, lies there until those of the front row can pull them in (passes.js), or the wall has gone on over them, or it is over (Reuben, 29 December 2026). Belongs to battle.js; no drawing here.
 //   relief.update(dt)          every step
 //   aids(battle, side, men)    those who wait behind: people of battle.add() with { aid: true }
 //   grind(battle, how)         two walls against each other, each with a few behind it
 import { GEAR, WEAR } from './crowd.js';
 import { swap } from './relief.js';
+import { Passes } from './passes.js';
 
 const { hypot, min, max, sin, cos, atan2, abs } = Math,
   D = (a, b) => hypot(a.x - b.x, a.z - b.z),
@@ -20,12 +21,14 @@ export class Relief {
     this.battle = battle;
     this.pairs = new Map(); // wall: { with, phase: 'press' | 'apart' | 'rest', t, until }
     this.look = 0;
+    this.passes = new Passes(battle, this); // those of the rows who hand the fallen back
     this.saved = [0, 0];
     this.pauses = this.relieved = 0;
   }
   update(dt) {
     const { battle } = this;
     if (battle.walls.length > 1) this.#walls(dt);
+    this.passes.update(dt);
     if (!battle.aids) return;
     if ((this.look -= dt) < 0) {
       this.look = 0.5;
@@ -147,7 +150,14 @@ export class Relief {
     if (!w.passing?.length) return;
     w.passing = w.passing.filter(s => {
       const { back, up } = s,
-        ok = m => m.mode === 'fight' && m.post && !m.tug && !(m.flat > 0) && !(m.stun > 0) && m.wall === w;
+        ok = m =>
+          m.mode === 'fight' &&
+          m.post &&
+          !m.pulls &&
+          !m.tug &&
+          !(m.flat > 0) &&
+          !(m.stun > 0) &&
+          m.wall === w;
       if (ok(back) && ok(up)) {
         s.t += dt;
         // from the places as they are now: the one who goes back stood where the other's post is
@@ -169,8 +179,8 @@ export class Relief {
       if ((s.t -= dt) > 0 || s.done) continue;
       s.done = true;
       const { p } = s,
-        q = w.slots.filter(q => q.row === 1 && q.m.mode === 'fight' && q.m.breath > p.m.breath && D(q, p) < 1.6).sort((a, b) => D(a, p) - D(b, p))[0]; // prettier-ignore
-      if (!q || p.m.mode !== 'fight') continue;
+        q = w.slots.filter(q => q.row === 1 && q.m.mode === 'fight' && !q.m.pulls && q.m.breath > p.m.breath && D(q, p) < 1.6).sort((a, b) => D(a, p) - D(b, p))[0]; // prettier-ignore
+      if (!q || p.m.mode !== 'fight' || p.m.pulls) continue;
       [p.m, q.m] = [q.m, p.m];
       p.m.post = p;
       q.m.post = q;
@@ -203,7 +213,8 @@ export class Relief {
       if (!w.slots.length) return false;
       const { wide, deep, at } = this.#block(w),
         [u, v] = at(q.x, q.z);
-      return abs(u) < wide - 0.6 && v > -0.3 && v < deep - 0.3;
+      // in a row with holes in it there is room round them
+      return abs(u) < wide - 0.6 && v > -0.3 && v < deep - 0.3 && w.slots.some(p => D(p.m, q) < 1);
     });
   }
   // A wall as the ground it stands on, a little larger. at: from the world to it, across and back; from: the other way.
@@ -289,7 +300,8 @@ export class Relief {
       const back = this.back?.[m.side];
       if (back && D(q, back) < 4) continue;
       const d = D(q, m);
-      if (d < least && this.enemy(q, m.side) > CLEAR && this.behind(q, m.side) > 0.4 && !this.under(q)) ((least = d), (best = q));
+      if (d < least && this.enemy(q, m.side) > CLEAR && this.behind(q, m.side) > 0.4 && !this.under(q))
+        ((least = d), (best = q));
     }
     // it takes some of them a moment to dare
     if (!best || battle.r() > 0.35 + 0.5 * m.brave) return;

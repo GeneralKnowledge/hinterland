@@ -45,11 +45,15 @@ test('those who fetch the wounded bring some of them out alive', () => {
   assert.ok(saved[0] + saved[1] > 4, `${saved}`);
 });
 test('they stay behind their own front row', () => {
-  assert.ok(helpers > 5000 && before < 0.002 * helpers, `${before} of ${helpers} times one of them was before it`);
+  assert.ok(
+    helpers > 5000 && before < 0.002 * helpers,
+    `${before} of ${helpers} times one of them was before it`,
+  );
 });
 test('neither side is favoured', () => {
-  const won = all.filter(b => b.over === 0).length;
-  assert.ok(won > 0 && won < 8, `side 0 won ${won} of 8`);
+  // eight battles can all go the same way by chance: how many fall on each side says more
+  const [a, b] = [0, 1].map(s => all.reduce((n, b) => n + b.fallen[s], 0));
+  assert.ok(a / (a + b) > 0.3 && a / (a + b) < 0.7, `${a} fell on one side and ${b} on the other`);
 });
 test('the wounded are let go of when an enemy comes, and nobody jumps', () => {
   const was = new Map();

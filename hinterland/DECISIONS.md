@@ -160,6 +160,10 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **What stood round a house was drawn from a list by chance, and every village had the same round pen** (Reuben, 29 December 2026: "History to inform everything"). Now a house has had
   households before this one. Each made or took what it needed, used what lay there already even where it does the job badly, and left what was too heavy. The list, the round pound
   and the wheel, boards and barrel that turned up again from nowhere are gone.
+- **Ten guards stood in a queue, and whoever kept swinging won; whoever lost came straight back to the same tired guards** (Reuben, 29 December 2026). Now those who know what
+  they do stand round somebody and thrust at the same moment, so the way to live is to back off, use a bow, or not begin. A city remembers trouble for a few days: the guards who were
+  hurt have been seen to by the time one wakes up, more are called and sooner, some with bows, on the wall and on the towers of the gates. Nobody is made up for it: who is called is
+  missing where they were (`hinterland/js/garrison.js`). They keep the weapons, and it takes most of a day to be whole again. Right below a gate the archers can't see anybody.
 - **The old prototypes are no longer checked** (Reuben, 29 December 2026: "completely silly"). `base/tools/check.mjs` plays Hinterland. They stay as they are; nothing is kept for them.
 - **Farmhands bound sheaves in one field that had been cut in another**, and a farm could have a field 250 m away by its lanes. Both are gone.
 

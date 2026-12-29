@@ -17,6 +17,7 @@
   import { Crowd } from 'base/crowd.js';
   import { Mason } from 'base/blocks.js';
   import { ACTS, SCENES } from 'base/acts.js';
+  import { MEDLEYS } from 'base/medleys.js';
   import { Actor, Scene, longOf } from 'base/acting.js';
 
   const out = { h: 0, rock: 0.2, hue: 0.5 },
@@ -82,6 +83,32 @@
       };
       return { long: 2.4, size: 2.9, side: n === 'push' ? 75 : 30 };
     }
+    // ten who do the same, each hurt somewhere else; 'belly-on': as they get along; 'back-gone': as it ends for them
+    const [kind, more] = n.split('-');
+    if (MEDLEYS[kind]) {
+      const parts = ['belly', 'arm', 'leg', 'head', 'chest', 'arm', 'neck', 'leg', 'arm', 'belly'],
+        up = MEDLEYS[kind].stands;
+      let clock = 0;
+      list = parts.map((part, i) =>
+        man(20 + i * 3, { x: ((i % 5) - 2) * (up ? 1.1 : 1.5), z: i > 4 ? -0.5 : 1.9, yaw: up ? 0 : (i % 5) * 0.3 - 0.6 + (/belly|sits/.test(kind) ? 0 : Math.PI), exact: true, mixes: up ? undefined : { kind, sore: { part, side: i % 2 ? 1 : -1, cut: i === 5 || i === 8 }, weak: (i * 0.37) % 0.8 } }),
+      ); // prettier-ignore
+      if (up) list.forEach(m => (m.act = kind));
+      else for (const m of list) if (m.mixes.sore.cut) m.cut = m.mixes.sore.side;
+      const way = kind === 'belly' ? 1 : -1;
+      tick = dt => {
+        clock += dt;
+        for (const m of list) {
+          if (more === 'on') {
+            m.mixes.moves = 1;
+            m.mixes.round = (m.mixes.round ?? m.id) + (0.2 * dt) / 0.42;
+            m.x -= way * Math.sin(m.yaw) * 0.2 * dt;
+            m.z -= way * Math.cos(m.yaw) * 0.2 * dt;
+          }
+          if (more === 'gone') m.mixes.limp = Math.max(0, Math.min(1, (clock - 2) / 1.5));
+        }
+      };
+      return { long: 5, size: up ? 3.4 : 4.4, side: 0, high: up ? 0.9 : 0.2, tilt: up ? 0.12 : 0.4, wait: 0.6, mid: 0.5 };
+    }
     const A = ACTS[n],
       p = man(7, { gear: n === 'drill' ? 1 : -1 });
     list = [p];
@@ -104,11 +131,11 @@
     };
     return { long: longOf(n) + (A.ends ? 0.4 : 0.6), size: 2.6, side: n === 'staggers' ? 10 : n === 'fallsaside' ? 20 : 62, high: 0.8, follow: !!A.only };
   };
-  const eye = (x, z, size, high, side) => {
+  const eye = (x, z, size, high, side, tilt) => {
     const a = (side * Math.PI) / 180,
       fov = 24,
       d = size / 2 / Math.tan((fov * Math.PI) / 360),
-      rise = 0.2;
+      rise = tilt ?? 0.2;
     Object.assign(stage.eye, { x: x - Math.sin(a) * d * Math.cos(rise), y: high + Math.sin(rise) * d, z: z - Math.cos(a) * d * Math.cos(rise), yaw: a + Math.PI, pitch: -rise }); // prettier-ignore
     const c = stage.camera ?? stage.cam;
     if (c.fov !== fov) {
@@ -116,17 +143,19 @@
       c.updateProjectionMatrix();
     }
   };
+  eye(0, 0, 3, 1, 0);
   stage.settle(0);
   window.bench = {
-    names: ['trample', ...Object.keys(SCENES), ...Object.keys(ACTS)],
+    names: ['trample', ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'back-gone', 'curled-gone'],
     crowd,
     show(n, look, { side, w, h, size, from = 0, to, film }) {
       const s = begin(n),
         c = document.createElement('canvas'),
         x = c.getContext('2d'),
         one = !!film, // a film: every picture by itself
-        rows = one ? 1 : Math.ceil(look / 6),
-        cols = one ? 1 : Math.min(6, look),
+        across = w > 500 ? 2 : 6,
+        rows = one ? 1 : Math.ceil(look / across),
+        cols = one ? 1 : Math.min(across, look),
         dt = 1 / 60,
         end = to ?? s.long,
         frames = [];
@@ -143,12 +172,12 @@
       go(0.4 + (s.wait ?? 0) + from);
       for (let i = 0; i < look; i++) {
         if (i) go((end - from) / (look - 1));
-        const mid = s.follow ? list[0].z : -0.35;
-        eye(n === 'staggers' ? 0.5 : n === 'fallsaside' ? 0.5 : SCENES[n] && n !== 'push' ? -0.4 : 0, mid, size ?? s.size, s.high ?? 0.85, side ?? s.side);
+        const mid = s.mid ?? (s.follow ? list[0].z : -0.35);
+        eye(n === 'staggers' ? 0.5 : n === 'fallsaside' ? 0.5 : SCENES[n] && n !== 'push' ? -0.4 : 0, mid, size ?? s.size, s.high ?? 0.85, side ?? s.side, s.tilt);
         stage.light(0.36, 60);
         if (!i) stage.draw(0, { full: true }); // the lens has only just been changed
         stage.draw(0, { full: true });
-        x.drawImage(stage.renderer.domElement, one ? 0 : w * (i % 6), one ? 0 : h * Math.floor(i / 6), w, h);
+        x.drawImage(stage.renderer.domElement, one ? 0 : w * (i % across), one ? 0 : h * Math.floor(i / across), w, h);
         if (one) frames.push(c.toDataURL('image/jpeg', 0.92).split(',')[1]);
       }
       return one ? frames : c.toDataURL('image/jpeg', 0.9).split(',')[1];

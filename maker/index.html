@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The Maker</title>
+<meta name="claude:search" content="A 3D page that invents medieval objects from a need, such as keeping hens where no fox gets in, and checks by measuring whether each one really works. The second view is a yard that lives through sixty to ninety years of owners who reuse what the last ones left; move through the years and tap anything to read its past. A procedural item generator or crafting simulator, shown on grass in soft daylight.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Alegreya:wght@500;700&display=swap">
+<link rel="stylesheet" href="maker.css">
+<script type="importmap">{"imports":{"base/":"../base/"}}</script>
+</head><body>
+<header>
+  <h1>The Maker</h1>
+  <nav role="tablist" aria-label="View">
+    <button id="tab-invent" role="tab" aria-selected="true" aria-controls="side">Invent a thing</button>
+    <button id="tab-yard" role="tab" aria-selected="false" aria-controls="side">A yard with a past</button>
+  </nav>
+</header>
+<main>
+  <div id="view-box">
+    <canvas id="view" tabindex="0" aria-label="The thing in 3D. Drag to turn it, pinch or scroll to come closer."></canvas>
+    <p id="name" hidden></p>
+    <p id="busy" role="status">Getting the ground ready…</p>
+    <div id="years" hidden>
+      <button id="play" aria-label="Play the years"></button>
+      <input id="year" type="range" min="-60" max="0" value="0" step="1" aria-label="Year">
+      <output id="when" for="year"></output>
+    </div>
+  </div>
+  <section id="side" aria-live="polite">
+    <div id="invent">
+      <p class="go"><button id="another" class="main">Another way</button><button id="surprise">Another need</button></p>
+      <h2 id="title">&nbsp;</h2>
+      <p id="need"></p>
+      <ul id="proof"></ul>
+      <p id="work"></p>
+      <h3>What should it do?</h3>
+      <label for="what">Need</label><select id="what"></select>
+      <label for="much" id="much-l">How much</label><input id="much" type="range">
+      <p class="ticks"><label><input type="checkbox" id="foe"> <span id="foe-t">Keep animals off it</span></label><label><input type="checkbox" id="rain"> Keep the rain out</label></p>
+      <h3>What is there to make it from?</h3>
+      <label for="place">Place</label><select id="place"></select>
+      <p class="soft">Old things lying about. Tap to add or take away.</p>
+      <p id="heap" class="chips"></p>
+      <h3>What didn’t work</h3>
+      <ul id="failed"></ul>
+    </div>
+    <div id="yard" hidden>
+      <p class="go"><button id="again" class="main">Another yard</button><button id="best">Next old thing</button></p>
+      <div id="story"></div>
+    </div>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body></html>

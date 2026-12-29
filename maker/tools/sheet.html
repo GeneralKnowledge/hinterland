@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>Sheet</title>
+<style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas id="view"></canvas>
+<script type="importmap">{"imports":{"base/":"../../base/"}}</script>
+<script type="module">
+import { Scene } from '../scene.js'; import { invent, title } from '../invent.js'; import { PLACES } from '../matter.js'; import { someNeed, someone } from '../wants.js'; import { stated } from '../needs.js';
+const S = new Scene(document.getElementById('view'));
+window.S = S;
+window.shoot = (seed, need, who, yaw = 0.6) => {
+  const q = need ?? someNeed(seed), w = someone(seed, who), t = invent(q, w);
+  S.ground(PLACES[w.place].ground === 'sand'); if (window.T) S.T = window.T;
+  if (!t.works) return { title: 'NOTHING ' + stated(q), jpg: null };
+  S.clear();
+  let lo = [9, 0, 9], hi = [-9, 0, -9];
+  for (const p of t.pieces) for (const v of [p.a, p.b, p.c, ...(p.p ?? [])]) if (v) for (const k of [0, 1, 2]) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
+  if (t.at) S.beside(t.at, hi[2] - 0.03);
+  const o = S.thing('it', t, {}, seed);
+  S.person({ x: hi[0] + 0.6, z: 0.1, yaw: 0.3 });
+  const size = Math.max(hi[0] - lo[0] + 1.3, hi[1] - lo[1], 1.9);
+  Object.assign(S.look, { x: (lo[0] + hi[0]) / 2 + 0.3, y: Math.max(0.6, hi[1] / 2), z: 0, yaw, up: 0.28, far: size * 1.75 });
+  for (let i = 0; i < 8; i++) S.frame(0.03);
+  S.frame(0.03, true);
+  return { title: title(t), say: stated(q), tris: o.tris, jpg: S.stage.renderer.domElement.toDataURL('image/jpeg', 0.85).split(',')[1] };
+};
+window.ready = 1;
+</script>

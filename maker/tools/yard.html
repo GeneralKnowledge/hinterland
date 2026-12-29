@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Yard</title>
+<style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas id="view"></canvas>
+<script type="importmap">{"imports":{"base/":"../../base/"}}</script>
+<script type="module">
+import { Scene } from '../scene.js'; import { Yard, HOUSE } from '../yard.js';
+const S = new Scene(document.getElementById('view')); let y;
+window.S = S;
+window.live = seed => { y = new Yard(seed).run(); S.yard(y, HOUSE); return y.log.length; };
+window.shoot = (year, look = {}) => {
+  for (const k of [...S.at.keys()]) if (/^t\d/.test(k)) S.drop(k);
+  let tris = 0;
+  for (const t of y.at(year)) tris += S.thing(t.id, t, t.at, (+t.id.slice(1) * 0.618) % 1).tris;
+  S.person({ x: 0.4, z: -1.2, yaw: 0.2 });
+  Object.assign(S.look, { x: 0, y: 0.5, z: -3.4, yaw: 0.35, up: 0.42, far: 19, ...look });
+  for (let i = 0; i < 6; i++) S.frame(0.03);
+  S.frame(0.03, true);
+  return { tris, list: y.at(year).map(t => [t.id, t.t.full ?? t.t.name, t.job, +t.at.cx?.toFixed(1), +t.at.cz?.toFixed(1)]), jpg: S.stage.renderer.domElement.toDataURL('image/jpeg', 0.88).split(',')[1] };
+};
+window.ready = 1;
+</script>

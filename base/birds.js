@@ -409,8 +409,9 @@ export class Birds {
         d = R(0.3, 1.5) * (0.6 + f.size),
         x = b.x - Math.sin(a) * d,
         z = b.z - Math.cos(a) * d,
-        far = f.at ? Math.hypot(x - f.home.x, z - f.home.z) : 0;
-      if (far > 9 || Math.abs(this.ground(x, z) - b.y) > 0.4) return;
+        off = (x, z) => Math.hypot(x - f.home.x, z - f.home.z);
+      // with something to eat there, nobody hops away from it further than the last of the ring round it
+      if ((f.at && off(x, z) > 6 + (f.at.r ?? 0) && off(x, z) > off(b.x, b.z)) || Math.abs(this.ground(x, z) - b.y) > 0.4) return; // prettier-ignore
       b.hop = { x: b.x, z: b.z, X: x, Z: z, t: 0, n: Math.max(1, Math.round(d / (0.5 * f.size + 0.1))) };
       b.yaw = a;
       return;

@@ -1,15 +1,16 @@
 // Herons (base/waders.js), vultures (js/vultures.js), ducks and swans (base/fowl.js): that a heron stands and stabs and leaves when somebody comes, and that vultures come down one after another.
-import './hooks.mjs';
+import { luck } from './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.matchMedia ??= () => ({ matches: false });
+luck();
 const { Waders, DEEP } = await import('base/waders.js'),
   { Fowl } = await import('base/fowl.js'),
   { Vultures, aloft, aged } = await import('hinterland/js/vultures.js'),
   { sample } = await import('hinterland/js/map.js'),
   { AT } = await import('hinterland/js/lands.js');
 const stage = at => ({ eye: { x: at[0], y: 2, z: at[1], yaw: 0 }, mat: () => null, scene: { add() {} }, frustum: { intersectsSphere: () => true } }); // prettier-ignore
-const seeded = () => { let q = 4711; Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647; }; // prettier-ignore
+const seeded = () => luck();
 
 // A shore along x = 0, the water on the side of -x, deeper by 0.1 a metre.
 function lake(dark = () => 0) {

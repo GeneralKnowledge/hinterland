@@ -93,6 +93,11 @@ is never on the map and nothing says where it is.
 - `js/starlings.js` (`g.starlings`) is one flock of a thousand over a marsh or a wood before dark, from autumn to spring (`tonight(place, day)`).
 - `js/herons.js` (`g.herons`, on `base/waders.js`): one heron to a stretch of shore; on the lake it stands where the shoals of `life/fish.js` are nearest to the bank.
 - `js/waterfowl.js` (`g.fowl`, on `base/fowl.js`): where ducks and swans are: `waters()` gives the bays of the lake and the meres, marsh pools, slow pools in brooks, millponds.
+- `js/beavers/` (`g.beavers`): the beavers' pond in the wood west of the lake. `pond.js`: a dam of sticks across the brook, and what is under water behind it on the land as it is
+  (asked by `map.js`, so everybody who asks `water()` knows it); how high it is follows the day (`byDay`), or `g.beavers.built` for a film. `works.js`: how dam, lodge, stumps and
+  felled trees look. `family.js`: six beavers from dusk to dawn, each choosing what to do next. `place.js`: all of it as one part of the game, `spots()` to look from, `drink()` for deer.
+  Where the land beside the full pond is nearly flat it turns to marsh (`marshy()`), so reeds, lilies, frogs and dragonflies come by the rules in `js/habitats.js`; `schools()` tells
+  `js/shoals.js` where fish live, `LIVE.beavers` there which kinds.
 - `js/vultures.js` (`g.vultures`): over the dry lands by day, and down one after another to what has died there; a dozen of them eat the meat off it (`meat`). `aged(id, rest, day)` says
   where an old gazelle has died in the night.
 - `js/lone.js` says where fishermen, hunters, charcoal burners and millers live, and clears the ground and treads the paths there. `js/loners.js` is who they are and
@@ -142,6 +147,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Lines that charge: speed, weight, who stands behind whom, the slope, arrows that really fly; and what is told of it afterwards | `base/charge.js` (`Line`, `Volleys`, `Tale`); the page and the field, `js/lines.js` | `battle.line(men, { form, pace })` |
 | How a side fights | `base/commander.js`: whoever leads tries each order out in small battles by the same rules; the better they are, the more orders and the truer. What went other than hoped stays with them (`learns`) | `decide(who, us, them, hill, tries)` |
 | Many people fighting: the shield wall, who loses heart and runs, who lies there hurt, crawls, or is carried off | `base/battle.js` (the rules, no drawing), `base/battlefield.js` (how it is seen: the nearest 64, 40 on a phone, have bodies and real blows, the others are drawn by a `Throng` and follow the same rules in simpler form) | started by `g.arena.start('uprising')` or `'army'`; anybody else makes a `Battle`, fills it with `add` and `wall`, or calls `uprising`, and hears of it by `onFell`, `onDies` and `onOver` |
+| One man in full plate against many: cuts through several in one swing, boot, headbutt, lifts them by the throat; they hang on to him and look for the gaps | `base/plated.js` (`Plated`, `MOVES`, `alone`): each movement is made from key poses for who stands where, and hits whoever is really in the way; `battlefield.js` puts `base/suit.js` on him | `g.arena.start('plate')` (fifty) or `'plates'` (a hundred) |
+| Staffs, hoes, forks, flails, clubs, rakes and spades as weapons | `base/shed.js` (`SHED`) | `gear` 8 to 14; `js/lines.js` `arms: 'shed'` |
 | The order of one frame, how fast time goes, the hour the sky shows | `frame.js` | calls `jumped()` after changing the hour, `dazzle()` after a doorway |
 | What is being watched | `js/watch.js` | `g.watch.on`; while it is true the traveller is wherever the camera's subject is, unseen, and nothing is saved |
 | Whose life one is living (`st.life`), and choosing it | `js/life.js`; each kind of life in `js/life/` | asks `g.life.now`: null for nobody in particular, else `{ kind, name, home, side }` |
@@ -339,6 +346,11 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 - Watch at speed: Normal, Fast (4 times) and Faster (10) let the whole world go faster, in steps of a tenth of a second; a telephone that can't keep up goes as fast as
   it can. It falls back to Normal when whoever is followed begins something new, or just before what a scene's `next` says is coming, which is also where Skip ahead
   goes. `next` judges from how things stand (how tired the deer is); nothing is played through beforehand.
+- `js/watch/flow.js` is a film in one breath, for a scene with `flow` instead of beats: the camera glides about a place, rises, crosses the land while the days rush by, and
+  comes down at the next. Nobody acts in it. A place says where, on which day of the year and at what hour, and what is said once it is to be seen; the traveller stands
+  aside meanwhile, for animals are only there round the traveller. `stage.looks` holds the camera, `stage.eyes` how fast it gets used to the light. The buttons fade after four
+  seconds without a touch, for whoever records the screen. `js/watch/nature.js` is the film of the wild things, "A year by the water". To see one place of it: start it and
+  call `game.watch.film.begin(i)`.
 - `js/watch/found.js` holds stories that happened by themselves, each in a world of its own: a seed and a choice of events, no more. `js/watch/tales.js` plays one,
   day by day, in the words of the world's own record; an event that is not there ends it. `tools/seek-stories.mjs` finds them, by living through many worlds
   with nobody in them. After any change to the rules run `node hinterland/tools/seek-stories.mjs check`: other rules make other worlds.

@@ -4,11 +4,12 @@
 //   HABITS[name] = { fits(who) how likely, stand: pieces on the floor, hang: on a wall, from: under the roof, near: 'fire', 'light' or 'bed' if it matters where }
 // PIECES and HANGS are added to those of household.js, and arranged like all the others: so none stands in the way, and no two houses have it in one place.
 import { hash } from './random.js';
-import { put, stick, rag, basket, sack, barrel, wheel, rock } from './goods.js';
+import { put, stick, rag, sack, wheel, rock } from './goods.js';
 import { IRON, STRAW, WOOD, STONE } from './homes.js';
 import * as F from './furniture.js';
 import { CARVED, shavings } from './whittle.js';
 import { DYE, HUNG, cheese, shoes } from './homely.js';
+import { cask, woven } from './stores.js';
 
 const { floor, sin, cos, PI, min } = Math,
   no = { solid: false },
@@ -57,7 +58,7 @@ export const PIECES = {
   gaming: {
     w: 0.6, d: 0.6, top: 0.55,
     draw(b, k) {
-      barrel(put(b, 0, 0, 0, k), false);
+      cask(put(b, 0, 0, 0, k), k, { solid: false, high: 0.9 });
       const o = put(b, 0, 0.92, 0, k * 6);
       F.dice(put(o, 0.05, 0, 0.03), k, 2 + floor(2 * q(k, 2)));
       F.beaker(put(o, -0.12, 0, 0.06), k);
@@ -129,7 +130,7 @@ export const PIECES = {
       wheel(put(b, 0.36, 0.34, 0.26, 0.1), 0.42, 0.22, 3);
       sack(put(b, -0.42, 0.38, 0.1, 1), 14);
       for (let i = 0; i < 5; i++) b.block(-0.1 + 0.1 * q(k, 20 + i), 0.42 + i * 0.05, 0.1, 0.42, 0.055, 0.34, { ...rag(floor(13 * q(k, 12 + i))), yaw: q(k, 30 + i) - 0.5 });
-      basket(put(b, 0.1, 0, -0.18, 2));
+      woven(put(b, 0.1, 0, -0.18, 2), k, { form: 'market' });
       jugs(put(b, 0.42, 0, -0.18), k, 3, 0.3, 0.2);
       for (let i = 0; i < 4; i++) stick(b, [-0.6 + 0.07 * i, 0, 0.05], [-0.62 + 0.1 * i, 1.2 + 0.5 * q(k, 40 + i), 0.33], 0.018, w);
     },
@@ -265,7 +266,7 @@ export const PIECES = {
   mending: {
     w: 0.7, d: 0.55,
     draw(b, k) {
-      basket(put(b, -0.1, 0, 0, k));
+      woven(put(b, -0.1, 0, 0, k), k, { form: 'bushel', size: 0.85 });
       for (let i = 0; i < 6; i++) b.block(-0.1 + 0.12 * (q(k, i) - 0.5), 0.2 + 0.035 * i, 0.12 * (q(k, 9 + i) - 0.5), 0.24, 0.045, 0.2, { ...rag(floor(13 * q(k, 19 + i))), yaw: q(k, 29 + i) * 3 });
       F.drum(b, [0.24, 0, -0.1], [0.24, 0.07, -0.1], 0.035, rag(floor(13 * k)), 8);
       shoes(put(b, 0.2, 0, 0.12, 1), k, 1, 0.2);

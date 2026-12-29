@@ -25,6 +25,7 @@ import { shares, ERG, ASHLAR, WEALD, VERDURE, LAKE } from './lands.js';
 import { sample, out, water } from './map.js';
 import { loneNear } from './lone.js';
 import { pool } from './oasis.js';
+import { held } from './beavers/pond.js';
 
 const CELL = 22, // as things.js has it
   FIVE = 5, // so many cells to a side of what is looked for more widely: warrens, hollow trees, glades
@@ -38,7 +39,7 @@ export function still(x, z) {
   const m = mere(x, z);
   if (m.m && m.e < m.m.r + 12) return true;
   const f = fen(x, z);
-  return (!!f.f && f.e < f.f.r + 4) || pool(x, z) > -1e6;
+  return (!!f.f && f.e < f.f.r + 4) || pool(x, z) > -1e6 || held(x, z) !== null;
 }
 // How near the sand is: 1 at the desert's edge, 0 from some three kilometres on.
 const warmth = new Map();

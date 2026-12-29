@@ -147,6 +147,7 @@ export function frame(g) {
       (air.weather.held ? 0.22 * Math.sin(clock * 1.3) : 0);
     if (g.flight.on) g.aloft(dt);
     else g.figure(dt);
+    if (stage.looks) Object.assign(eye, stage.looks); // a film holds the camera, and the traveller is somewhere else
     if (!st.first && !g.flight.on) {
       eye.yaw += shake * 0.0015 * Math.sin(clock * 23);
       eye.pitch += shake * 0.0015 * Math.sin(clock * 31 + 1);
@@ -192,6 +193,7 @@ export function frame(g) {
       g.marmots.hide();
       g.herons.hide();
       g.fowl.hide();
+      g.beavers.hide();
       g.bees.hide();
       g.butterflies.hide();
     } else {
@@ -204,6 +206,7 @@ export function frame(g) {
       g.marmots.step(dt * Math.min(rate, 3), v);
       g.herons.step(dt * Math.min(rate, 3), v);
       g.fowl.step(dt * Math.min(rate, 3), v);
+      g.beavers.step(dt * Math.min(rate, 3));
       g.bees.update(dt * Math.min(rate, 3), st, v);
       g.butterflies.update(dt * Math.min(rate, 3), st);
     }

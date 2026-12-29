@@ -1,5 +1,6 @@
 // People of a crowd with things in their hands: puts a Worker (uses.js) onto a pose of moves.js. Crowd asks `at()` what somebody holds, `pose()` bends
 // their body to it before it is written out, and `list` then says where the things are.
+import { SHED } from './shed.js';
 import { PART, JOINT, OFF } from './moves.js';
 import { USES, LED, Worker, add, spot, turned, nearest, unit, arm, second } from './uses.js';
 import { THINGS } from './held.js';
@@ -79,6 +80,7 @@ const GRIP = {
   0: { at: [0.23, 0.84, 0], way: [0, 0, -1], r: 0.016, other: [[-0.32, -0.14], [0.16, 0.5]] },
   1: { at: [0.25, 0.84, -0.03], way: [0, 1, 0], r: 0.014, other: [[-0.62, -0.18], [0.2, 0.6]] },
 }; // prettier-ignore
+for (const [k, { other }] of Object.entries(SHED)) if (other) GRIP[k] = { ...GRIP[0], other };
 export class AtWork {
   constructor(id) {
     this.w = new Worker(id);

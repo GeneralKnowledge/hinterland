@@ -1,12 +1,13 @@
 // What fills the gaps between the houses of a city (base/townfill.js, gaps): what somebody put there because the corner was free. Each is drawn in its
 // own frame, its front towards +z, no wider and no deeper than its gap. b: what is seen from far off and bumped into, f: what only matters near by.
-import { STONE, DAUB, WOOD, THATCH, STRAW, IRON, EARTH, OLD, windowOf } from 'base/homes.js';
-import { put, stick, barrel, bucket, basket, sack, stool, rag, chopping } from 'base/goods.js';
+import { STONE, DAUB, WOOD, THATCH, STRAW, IRON, EARTH, OLD, cart, windowOf } from 'base/homes.js';
+import { put, stick, bucket, sack, stool, rag, chopping } from 'base/goods.js';
 import { dug, drawWell } from 'base/wells.js';
 import { heap } from 'base/handmade.js';
 import { sign } from 'base/oldways.js';
 import { about, hash } from 'base/random.js';
 import { face } from 'base/towers.js';
+import { cask, woven, stock, FRUIT } from 'base/stores.js';
 
 const { min, max, floor, round, PI } = Math,
   no = { solid: false },
@@ -95,9 +96,16 @@ const DRAW = {
     hut(put(b, 0, 0, -d + deep / 2 + 0.05), put(f, 0, 0, -d + deep / 2 + 0.05), { wide, deep, H: 1.85 + 0.35 * q(2), mat: q(3) < 0.5 ? DAUB : q(3) < 0.85 ? WOOD : STONE, q, open, roof: !dry && q(4) < 0.4 ? THATCH : WOOD }); // prettier-ignore
     if (!open) return;
     const p = put(f, 0, 0, -d + deep * 0.45);
-    if (q(5) < 0.4) stacked(b, f, 0, -d + deep * 0.45, wide - 0.5, 1.1, q);
+    if (wide > 2.2 && deep > 2.3 && q(5) < 0.55) {
+      // whoever has a cart has a roof for it before they have one for anything else
+      cart(put(f, -wide / 2 + 1, 0, 0), 0, 0, 0.1, 0.1 * (q(15) - 0.5), {
+        load: floor(4 * q(16)),
+        seed: q(17),
+      });
+      stock(put(f, wide / 2 - 0.55, 0, -d + deep / 2 - 0.1, PI), q(18), { W: 0.85, D: deep - 0.5, of: ['meal', 'crate', 'sack', 'hamper'], solid: false, plain: true }); // prettier-ignore
+    } else if (q(5) < 0.4) stacked(b, f, 0, -d + deep * 0.45, wide - 0.5, 1.1, q);
     else if (q(5) < 0.7)
-      for (let i = 0; i < 3 && i * 0.6 < wide - 0.6; i++) barrel(put(p, -wide / 2 + 0.5 + i * 0.62, 0, 0), false); // prettier-ignore
+      stock(put(p, 0, 0, 0, PI), q(6), { W: wide - 0.5, D: 0.8, of: [['meal', 'beer', 'oil'][floor(3 * q(7))], 'crate', 'back', 'meal'], solid: false, plain: true }); // prettier-ignore
     else
       for (let i = 0; i < 4; i++)
         sack(put(p, (q(6 + i) - 0.5) * (wide - 0.7), 0, (q(10 + i) - 0.5) * 0.6, i));
@@ -119,19 +127,20 @@ const DRAW = {
       g.block(0, 0.12, 0, 0.17, 0.19, 0.3, rag(dye, { tx: 0.7, tz: 0.8 })).block(0, 0.27, 0.15, 0.07, 0.17, 0.08, rag(dye, { tx: 0.6 })).block(0, 0.24, -0.18, 0.05, 0.16, 0.12, rag(dye, { pitch: -0.5 })); // prettier-ignore
     }
   },
-  stall(b, f, { a, d, q, dyes }) {
+  stall(b, f, { a, d, q, dyes, dry }) {
     const L = min(2 * a - 0.2, 2.8),
       dye = dyes[floor(q(1) * dyes.length)],
       z = max(-d + 1.3, d - 0.9);
     b.block(0, 0, z, L, 0.82, 0.8, { mat: WOOD, seed: q(2) });
     for (const x of [-1, 1])
       for (const [e, h] of [[0.55, 2.05], [-0.95, 2.45]]) b.block((x * L) / 2, -0.2, z + e, 0.07, h + 0.2, 0.07, w); // prettier-ignore
-    b.block(0, 2.22, z - 0.2, L + 0.4, 0.05, 1.95, rag(dye, { pitch: 0.2, solid: false }));
+    b.block(0, 2.22, z - 0.2, L + 0.4, 0.05, 1.95, rag(dye, { pitch: 0.2, solid: false, plain: true }));
     const what = floor(q(3) * 5),
       n = floor(L / 0.42);
     for (let i = 0; i < n; i++) {
       const p = put(f, -L / 2 + 0.3 + i * 0.42, 0.82, z + 0.15 * (q(10 + i) - 0.5), q(20 + i));
-      if (what === 0) basket(p);
+      if (what === 0)
+        woven(p, q(50 + i), { form: ['market', 'punnet', 'flat', 'trug'][floor(4 * q(60 + i))], holds: FRUIT[dry ? 'sand' : i % 2 ? 'autumn' : 'winter'][floor(3 * q(70 + i))], size: 0.85, plain: true }); // prettier-ignore
       else if (what === 1)
         p.block(0, 0, 0, 0.3, 0.12 + 0.2 * q(30 + i), 0.42, rag(dyes[floor(q(40 + i) * dyes.length)])); // prettier-ignore
       else if (what === 2)
@@ -177,7 +186,7 @@ const DRAW = {
     hut(p, g, { wide, deep, H: 2.25, mat: q(1) < 0.6 ? DAUB : WOOD, q, roof: dry ? DAUB : THATCH });
     sign(put(f, wide * 0.38, -0.55, z + deep / 2, PI), 'ale', 2.75, k);
     f.block(-wide * 0.32, 1.1, z + deep / 2 + 0.01, 0.4, 0.42, 0.05, { ...windowOf(q(7), 0.3), ...no });
-    barrel(put(f, -wide / 2 + 0.3, 0, z + deep / 2 + 0.36), false);
+    cask(put(f, -wide / 2 + 0.3, 0, z + deep / 2 + 0.36, PI), q(8), { solid: false, plain: true });
     stool(put(f, 0.1, 0, z + deep / 2 + 0.5, q(6)));
   },
   stair(b, f, { a, d, q }) {
@@ -220,7 +229,8 @@ const DRAW = {
     const c = q(5);
     if (c < 0.3) stacked(b, f, 0, -d + 0.45, min(2.4, 2 * a - 0.8), 1, q);
     else if (c < 0.55) heap(f, -a * 0.5, 0, -d * 0.5, 0.7, 0.45, q(6));
-    else if (c < 0.8) for (let i = 0; i < 3; i++) barrel(put(b, -a + 0.5 + 0.62 * i, 0, -d + 0.5), i < 1);
+    else if (c < 0.8)
+      stock(put(b, -a + 1.2, 0, -d + 0.65, PI), q(9), { W: min(2, 2 * a - 0.5), D: 0.9, of: ['water', 'crate', 'meal', 'back'], plain: true }); // prettier-ignore
     else hut(put(b, a * 0.4, 0, -d + 0.8), f, { wide: min(1.5, a), deep: 1.2, H: 1.8, mat: WOOD, q });
     if (q(7) < 0.4) bucket(put(f, a * 0.5, 0, d * 0.4), q(8) < 0.3);
   },
@@ -272,13 +282,15 @@ const DRAW = {
   landing(b, f, { a, d, q }) {
     b.block(0, -0.7, 0, 2 * a - 0.1, 0.78, 2 * d - 0.1, { mat: OLD, course: 0.5 });
     for (const x of [-1, 1]) f.block(x * (a - 0.25), 0, -d + 0.25, 0.16, 0.8, 0.16, w);
-    if (q(1) < 0.6) basket(put(f, a * 0.3, 0.08, 0));
+    if (q(1) < 0.6) woven(put(f, a * 0.3, 0.08, 0), q(4), { form: 'creel', holds: 'fish', plain: true });
     if (q(2) < 0.5) for (let i = 0; i < 3; i++) f.block(-a * 0.4 + i * 0.2, 0.08, d * 0.2, 0.16, 0.09, 0.5, rag([5, 2, 12][i], { yaw: 0.4 * i })); // prettier-ignore
   },
-  barrels(b, f, { a, d, q }) {
+  barrels(b, f, { a, d, q, by }) {
+    // beside a tavern what is empty and waits for the brewer; elsewhere whatever the neighbours keep out here
+    const l = by?.includes('tavern') ? ['beer', 'beer', 'wine', 'spirit'] : ['water', 'meal', 'beer', 'oil'];
     const n = max(1, floor((2 * a - 0.2) / 0.66));
     for (let j = 0; j * 0.66 < min(1.3, 2 * d - 0.5); j++)
-      for (let i = 0; i < n; i++) if (q(i + j * 9) < 0.85) barrel(put(b, -a + 0.45 + i * 0.66, 0, -d + 0.4 + j * 0.66), true); // prettier-ignore
+      for (let i = 0; i < n; i++) if (q(i + j * 9) < 0.85) cask(put(b, -a + 0.45 + i * 0.66, 0, -d + 0.4 + j * 0.66, PI), q(40 + i + j * 9), { holds: l[floor(l.length * q(60 + i + j * 9) ** 1.6)], plain: true }); // prettier-ignore
   },
   charcoal(b, f, { a, d, q }) {
     heap(b, 0, 0, -d * 0.2, min(a, d) * 0.7, 0.8, q(1), { mat: 4 });
@@ -287,7 +299,7 @@ const DRAW = {
   },
   orchard(b, f, { a, d, q, y }) {
     pen(b, f, a, d, y, q, { high: 1.25 });
-    if (q(2) < 0.6) basket(put(f, a * 0.3, 0, d * 0.3));
+    if (q(2) < 0.6) for (let i = 0; i < 1 + 2 * q(4); i++) woven(put(f, a * 0.3 + 0.62 * i, 0, d * 0.3 + 0.2 * q(5 + i)), q(8 + i), { form: ['bushel', 'crate', 'back'][floor(3 * q(12 + i))], holds: q(16 + i) < 0.7 ? 'apples' : null, plain: true }); // prettier-ignore
     if (q(3) < 0.4)
       for (const x of [-0.25, 0.25]) stick(f, [a * 0.4 + x, 0, 0], [a * 0.55 + x * 0.7, 2.6, -0.5], 0.03);
   },
@@ -302,7 +314,7 @@ const DRAW = {
 export function fill(b, f, g, { k, y = () => 0, dry = false, dyes }) {
   const q = i => hash(k, i, 2232),
     draw = DRAW[g.kind];
-  draw?.(b, f, { a: g.wide / 2, d: g.deep / 2, q, k, y, dry, dyes });
+  draw?.(b, f, { a: g.wide / 2, d: g.deep / 2, q, k, y, dry, dyes, by: g.by });
 }
 // Trees that stand in a city: [{ x, z, s: how big, old }], from its middle.
 export const trees = fill =>

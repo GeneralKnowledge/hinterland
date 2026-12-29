@@ -12,7 +12,8 @@
 import * as THREE from './vendor/three.module.min.js';
 import { fishV, fishF } from './glsl-fish.js';
 
-const { sin, cos, hypot, atan2, max, min, floor, ceil, random, exp, sqrt, PI, abs } = Math,
+const { sin, cos, hypot, atan2, max, min, floor, ceil, exp, sqrt, PI, abs } = Math,
+  random = () => Math.random(), // asked each time, so that a test can say what luck there is
   R = (a, b) => a + (b - a) * random(),
   cap = (v, a, b) => min(b, max(a, v)),
   wrap = a => a - 2 * PI * Math.round(a / (2 * PI)),

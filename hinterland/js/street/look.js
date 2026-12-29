@@ -3,12 +3,13 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
 import { WOOD, IRON, STRAW, EARTH, OLD, GLOW } from 'base/homes.js';
-import { put, stick, sack, bucket, barrel, basket, rag } from 'base/goods.js';
+import { put, stick, sack, bucket, rag } from 'base/goods.js';
 import { waterV } from 'base/glsl-green.js';
 import { FRAG } from 'base/glsl.js';
 import { rough, heap as earth } from 'base/handmade.js';
 import { THINGS } from 'base/held.js';
 import { hash } from 'base/random.js';
+import { cask, woven } from 'base/stores.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -69,24 +70,24 @@ const WARES = {
   },
   cooper(b) {
     for (const x of [-0.9, -0.2]) bucket(put(b, x, 0.86, 0));
-    barrel(put(b, 1.75, 0, -0.1), false);
-    barrel(put(b, 1.9, 0, 0.65), false);
+    cask(put(b, 1.75, 0, -0.1), 0.2, { holds: 'spirit', solid: false });
+    cask(put(b, 1.9, 0, 0.65), 0.6, { solid: false });
+    cask(put(b, -1.8, 0, 0.3), 0.8, { holds: 'water', solid: false, full: 0 });
     b.block(0.7, 0.86, 0, 0.4, 0.2, 0.4, { ...w, tx: 1.3, tz: 1.3 });
   },
 };
 Object.assign(WARES, {
   greens(b) {
+    woven(put(b, 1.75, 0, 0), 0.7, { form: 'crate', holds: 'pears' });
+    woven(put(b, 1.75, 0.24, 0.03, 0.1), 0.4, { form: 'crate', holds: 'apples' });
+    woven(put(b, -1.75, 0, 0.1), 0.45, { form: 'back', holds: 'turnips' });
     for (let i = 0; i < 4; i++) {
-      const p = put(b, -0.95 + i * 0.62, 0.86, 0.05);
-      basket(p);
-      for (let j = 0; j < 5; j++)
-        p.block((hash(i, j, 977) - 0.5) * 0.25, 0.2, (hash(i, j, 978) - 0.5) * 0.25, 0.17, 0.15, 0.17, {
-          mat: i % 2 ? 20 : 15,
-          ...no,
-          yaw: j,
-          tx: 0.7,
-          tz: 0.7,
-        });
+      const what = ['apples', 'greens', 'plums', 'onions'][i];
+      woven(put(b, -0.95 + i * 0.62, 0.86, 0.05), 0.15 + i * 0.22, {
+        form: ['flat', 'bushel', 'trug', 'market'][i],
+        holds: what,
+        size: 0.95,
+      });
     }
   },
   cheese(b) {
@@ -110,22 +111,13 @@ Object.assign(WARES, {
         tx: 0.5,
         tz: 0.8,
       });
-    barrel(put(b, 1.75, 0, 0), false);
+    cask(put(b, 1.75, 0, 0), 0.3, { holds: 'fish', solid: false });
+    woven(put(b, -1.7, 0, 0.1), 0.5, { form: 'creel' });
   },
   eggs(b) {
     for (let i = 0; i < 3; i++) {
       const p = put(b, -0.8 + i * 0.8, 0.86, 0);
-      basket(p);
-      for (let j = 0; j < 7; j++)
-        p.block(
-          0.11 * Math.cos(j * 0.9),
-          0.19,
-          0.11 * Math.sin(j * 0.9),
-          0.07,
-          0.07,
-          0.09,
-          rag(5, { yaw: j, tx: 0.6, tz: 0.6 }),
-        );
+      woven(p, 0.2 + i * 0.27, { form: i % 2 ? 'market' : 'flat', holds: 'eggs' });
     }
   },
 });
@@ -427,7 +419,7 @@ export class Look {
         Object.assign(l, [f[0], this.y(...f) + 1.4, f[1], 0.7 + 0.05 * Math.sin(u * 9000), 0.6]);
       }
     }
-    S.houses.filter(h => h.home === null).forEach(h => this.one('bed', b => { b.block(0, 0, 0, 1.5, 0.12, 0.75, { mat: STRAW, ...no }).block(0.1, 0.1, 0, 1.2, 0.07, 0.7, rag(8, { yaw: 0.1 })); basket(put(b, 1.05, 0, 0.1)); }, ...this.here(...S.nook(h)), S.nook(h)[0])); // prettier-ignore
+    S.houses.filter(h => h.home === null).forEach(h => this.one('bed', b => { b.block(0, 0, 0, 1.5, 0.12, 0.75, { mat: STRAW, ...no }).block(0.1, 0.1, 0, 1.2, 0.07, 0.7, rag(8, { yaw: 0.1 })); woven(put(b, 1.05, 0, 0.1), 0.3, { form: 'market' }); }, ...this.here(...S.nook(h)), S.nook(h)[0])); // prettier-ignore
     const lit = []; // lanterns that are carried
     for (const { m, o, more, load, tall = 1 } of people) {
       if (!more && !load) continue;

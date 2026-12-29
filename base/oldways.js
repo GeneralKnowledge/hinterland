@@ -8,9 +8,7 @@ import {
   put,
   stick,
   rag,
-  barrel,
   bucket,
-  basket,
   sack,
   stool,
   billets,
@@ -19,6 +17,7 @@ import {
   axe,
 } from './goods.js';
 import { roof, door, pane } from './cabins.js';
+import { cask, woven } from './stores.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -272,8 +271,8 @@ export function watermill(b, { g = () => 0, k = 0, up = 1, level = 0.6, tail = -
   sack(at(X(0.75), -Z - 0.65, 0.4));
   sack(at(X(1.25), -Z - 0.8, 1.3), 14);
   sack(put(b, X(1), g(X(1), -Z - 0.7) + 0.38, -Z - 0.7, 0.9), 14);
-  basket(at(X(-L - 0.7), -1.2, 0.2));
-  barrel(at(X(-L - 0.6), 1.35));
+  woven(at(X(-L - 0.7), -1.2, 0.2), 0.3, { form: 'back' });
+  cask(at(X(-L - 0.6), 1.35), 0.4, { holds: 'water' });
   stool(at(X(2.4), -Z - 1.5, 0.3));
   return {
     half: L,
@@ -791,7 +790,7 @@ export function handcart(b, k = 0) {
   if (hash(k, 1, 1623) < 0.5)
     for (let i = 0; i < 3; i++) sack(put(b, 0.2 * (i - 1), 0.68, -0.3 + i * 0.35, i), 14);
   else {
-    barrel(put(b, 0, 0.66, 0.2), false);
-    basket(put(b, 0.05, 0.6, -0.5));
+    cask(put(b, 0, 0.66, 0.2), hash(k, 2, 1623), { holds: hash(k, 3, 1623) < 0.5 ? 'beer' : 'fish', solid: false });
+    woven(put(b, 0.05, 0.6, -0.5), hash(k, 4, 1623), { form: 'hamper' });
   }
 }

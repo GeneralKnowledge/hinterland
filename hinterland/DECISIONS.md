@@ -233,6 +233,13 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **Creeping is a choice, not a skill that grows.** Speed, ground, noise, darkness and which way somebody looks decide. Purses are only offered to somebody who creeps, so that nobody robs anybody by mistake.
 - People of the streets are now to be seen in their rooms when a door stands open, asleep at night.
 
+## One way to spend a day and to speak (29 December 2026)
+
+- **A day is a list, and one part plays it** (`base/daily.js`). Five places each had their own; everybody still stands where they stood before. The crowd of a city and the camps in the wild keep
+  theirs: they have no end of the day, and somebody who is late there walks faster.
+- **Whoever was struck speaks of that first**, wherever they live, and not of the weather next. Before, a city, a farm and a lone house each had an order of their own, and on the road nobody remembered
+  anything. How much of a blow it takes until somebody is afraid still depends on who they are.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

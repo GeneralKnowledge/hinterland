@@ -1,13 +1,34 @@
 // Fighting, for the one who is playing: striking, shooting and warding off with whatever is in the hand (arms.js), being hurt, being knocked out and waking up later. There is no dying and no
 // starting again: whoever falls wakes where they fell, or near it, some hours later and poorer. What it does to the world is the world's business (world.js).
 import { splatF } from './glsl-gore.js';
-import { arm as armTo, second, curl, add, mix } from './grips.js';
+import { arm as armTo, second, curl, add, sub, mix, unit, dot, cross } from './grips.js';
+import { Worn, between } from './sheathed.js';
+import { slung, off } from './archery.js';
+import { PART } from './moves.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { smooth } from './random.js';
 import { Flame } from './flame.js';
 import { shake } from './pad.js';
 import { Burst } from './burst.js';
-import { ARMS, AXE, SPEAR, MACE, DARTS, SHIELD, STRINGS, shape, shield, pack, Cord } from './arms.js';
+import {
+  ARMS,
+  AXE,
+  SPEAR,
+  DARTS,
+  SHIELD,
+  STRINGS,
+  SWORD,
+  LONG,
+  MACE,
+  DAGGER,
+  BOW,
+  shape,
+  scabbard,
+  shield,
+  pack,
+  brand,
+  Cord,
+} from './arms.js';
 import { Arrows } from './arrows.js';
 import { Shots, wide, astray } from './shot.js';
 import { KINDS, LOAD } from './stuck.js';
@@ -19,7 +40,22 @@ import { GEAR, WEAR } from './crowd.js';
 import { hold, longOf } from './acting.js';
 import { ACTS } from './acts.js';
 // the arms of traveller.js, as grips.js wants them
-const REACH = { upper: 0.27, fore: 0.25, palm: 0.072 };
+const REACH = { upper: 0.27, fore: 0.25, palm: 0.072 },
+  THICK = 0.016, // a handle, as a radius
+  CHOKE = 0.3, // how much nearer to its head an axe is held while it is only carried
+  BRAND = 0.018; // the stick of a torch, the same
+// fist: the middle of one. arm as traveller.js has it in J.arms, side 1 for the right. Whatever is held goes through here, or it shows through the hand.
+// Where each hangs while nobody means harm, as sheathed.js names it.
+const HANGS = { [SWORD]: 4, [LONG]: 4, [MACE]: 5, [BOW]: 7, [AXE]: 'axe', [DAGGER]: 'dagger' },
+  EASE = 3.5, // seconds after the last of a fight before anything is put away
+  SIZE = 0.94, // how large this figure is, next to one of the crowd
+  SHORT = { upper: REACH.upper / SIZE, fore: REACH.fore / SIZE, palm: REACH.palm / SIZE, right: [1, 0, 0], up: [0, 1, 0], ahead: [0, 0, -1] }; // prettier-ignore
+const lerp = (a, b, k) => a + (b - a) * k,
+  fist = ([, , h, tip, , out], side, R, r = THICK) => {
+    const f = unit(sub(tip, h)),
+      x = out ?? R;
+    return add(add(h, f, REACH.palm), unit(add(x, f, -dot(x, f))), -side * Math.max(0.004, r - 0.004));
+  };
 const FLINGS = 0.16; // seconds from letting go of the button until a throwing spear leaves the hand
 const TIME = 0.55,
   PARRY = 0.35, // how long after raising a guard a blow is turned aside altogether
@@ -54,7 +90,7 @@ export class Fight {
       hit: true,
       sore: 0,
     });
-    this.second = (S, put) => this.#second(S, put);
+    this.holds = (S, put) => this.#holds(S, put);
     st.hp ??= 1;
     st.sword ??= 0;
     st.wear ??= 0;
@@ -78,6 +114,8 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     this.packs = [this.pack.geometry]; // with the tent on it, and without
     this.cord = new Cord();
     this.string = thing(this.cord.geometry);
+    this.sheath = thing(scabbard());
+    this.worn = Object.assign(new Worn(), { plain: true });
     people.stops = stops;
     this.shots = new Shots(); // where an arrow goes into an animal
     this.arrows = stops
@@ -94,8 +132,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     this.up = 0; // how far a guard is raised, or a bow
     this.wait = 0;
     this.age = 0;
-    this.flame = new Flame(stage);
-    stage.carried.push(this.mesh, this.board, this.string, this.flame.mesh);
+    stage.carried.push(this.mesh, this.board, this.string);
     this.bursts = people.marks ? [0, 1, 2, 3].map(() => new Burst(stage)) : [];
     this.red = document.createElement('div');
     this.red.id = 'hurt';
@@ -103,6 +140,8 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     this.at = { x: 0, y: 0, z: 0 };
     stage.put(this.mesh, this.at);
     stage.put(this.string, this.at);
+    stage.put(this.sheath, (this.sheathAt = { x: 0, y: 0, z: 0 }));
+    stage.carried.push(this.sheath);
     stage.put(this.board, (this.boardAt = { x: 0, y: 0, z: 0 }));
     stage.put(this.pack, (this.packAt = { x: 0, y: 0, z: 0 }));
     stage.carried.push(this.pack);
@@ -178,7 +217,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
   #met(o, hit, { hard, wood, weight }) {
     const { eye } = this.stage,
       d = Math.hypot(hit.x - eye.x, hit.z - eye.z);
-    if (d > 60) return;
+    if (!(d <= 60)) return; // also when it is nowhere: a blow without a place must not stop the fight
     this.#ring(hit.x, hit.z, hard ? (wood ? 0.35 : 0.75) : 0.08);
     if (wood) this.sound.knock?.(0.7 / (1 + (d / 9) ** 2));
     else if (d < 25 && !hard) this.sound.thud?.((0.3 * Math.min(1.2, weight)) / (1 + (d / 7) ** 2));
@@ -335,7 +374,6 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     this.t = 0;
     this.hit = false;
     this.sound.swish?.();
-    if (this.st.sword === AXE) this.sound.whoosh?.();
   }
 
   // A blow of their own, made for this moment: going sideways it goes that way too, at a run with a point it is a thrust, a heavy one comes from above, and
@@ -1147,9 +1185,8 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
             : 1
           : 0;
     if (aims) this.pitch = aims.pitch;
-    one.held = st.sword === AXE;
     one.wary = this.people.hunted > 0 || wards;
-    one.armed = !!st.sword;
+    one.armed = !!st.sword && !(this.worn.t < 1);
     one.stance = arm.wary;
     one.slow = !!this.piled || wards || aims || this.reel > 0 || this.burden >= 1;
     Object.assign((one.grip ??= {}), {
@@ -1231,7 +1268,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
   }
   // Puts what is carried into the hands. By itself for places where nobody fights, such as a room.
   carry(dt) {
-    const { st, one, mesh, flame, at, v } = this,
+    const { st, one, mesh, at, v } = this,
       { J } = one,
       right = J?.arms?.[1],
       left = J?.arms?.[0],
@@ -1239,9 +1276,18 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
       gone = this.arm === ARMS[0] || this.aims?.shot >= 0 || (this.arm.shot?.throws && this.wait > 0.3), // the last one has just left the hand
       seen = !!(st.sword && right && one.mesh.visible && !gone),
       form = shape(st.sword);
-    one.grips = this.#gripped ? (this.clung ??= (S, put) => this.#clung(S, put)) : this.arm.other ? this.second : null; // prettier-ignore
+    const busy1 =
+      one.wary || this.t < this.time || !!this.aims || !!this.rolls || !!this.dive || this.up > 0.05;
+    this.calm = busy1 ? 0 : (this.calm ?? EASE) + dt;
+    const worn = this.worn.step(dt, { gear: HANGS[st.sword] ?? -1, board: st.shield && !st.pack && !this.#behind() ? 1 : 0, calm: this.calm >= EASE && !st.out, hurry: this.t < this.time || !!this.aims || this.warding }); // prettier-ignore
+    one.grips = this.#gripped
+      ? (this.clung ??= (S, put) => this.#clung(S, put))
+      : st.sword || this.lit > 0 || worn
+        ? this.holds
+        : null;
     if (one.grips) one.closed ??= [];
-    else if (one.closed) one.closed[0] = undefined;
+    if (one.closed && !this.arm.other) one.closed[0] = undefined;
+    this.#torch(J, left, dt);
     mesh.visible = seen;
     if (form && form !== mesh.geometry) {
       mesh.geometry = form;
@@ -1250,60 +1296,61 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     this.#board(J, left);
     this.#pack(J);
     this.string.visible = seen && !!shot;
-    const burns = st.sword === AXE && right && !this.unlit; // unlit: they would rather not be seen
-    if (!burns) flame.out();
+    this.sheath.visible = false;
     if (!seen) {
-      // out of sight, in first person or with the camera close up against a wall, it still gives its light
-      if (burns) {
-        const s = Math.sin(st.yaw),
-          c = Math.cos(st.yaw);
-        flame.hidden = true;
-        flame.burn(st.x - s * 0.5 + c * 0.35, st.y + 1.35, st.z - c * 0.5 - s * 0.35, dt);
-      } else flame.out();
       this.arrows?.nock(null);
+      if (this.worn.s < 1 && right && one.mesh.visible) this.#hung(J);
       return;
     }
-    if (shot) return this.#hang(J, left, right);
+    if (shot) {
+      this.#hang(J, left, right);
+      if (worn) this.#hung(J);
+      return;
+    }
     this.arrows?.nock(null);
-    const [, , h, , fa] = right,
-      { F, R } = J,
-      k = this.t < this.time ? 1 : 0,
-      H = J.hand,
-      guard = this.shielded ? 0 : (one.grip?.guard ?? 0);
-    Object.assign(at, { x: h[0] + fa[0] * 0.05, y: h[1] + fa[1] * 0.05, z: h[2] + fa[2] * 0.05 });
-    if (st.sword !== AXE) {
-      this.#points(J, fa);
-      mesh.quaternion.setFromUnitVectors(this.y, v);
-      return;
+    // through the middle of the fist, its edge to where the knuckles look
+    const X = unit(sub(right[3], right[2])),
+      busy = this.t < this.time || one.wary || (one.grip?.guard ?? 0) > 0.1,
+      choke = st.sword === AXE ? CHOKE : 0;
+    this.choke =
+      (this.choke ?? choke) + ((busy ? 0 : choke) - (this.choke ?? choke)) * (1 - Math.exp(-dt * 9));
+    this.ready = (this.ready ?? 0) + (+!!one.wary - (this.ready ?? 0)) * (1 - Math.exp(-dt * 9));
+    this.#points(J, right[4]);
+    const c = add(fist(right, 1, J.R), v.toArray(), -this.choke);
+    Object.assign(at, { x: c[0], y: c[1], z: c[2] });
+    this.#turn(mesh, v, this.X.set(...X));
+    if (HANGS[st.sword]) this.#hung(J);
+  }
+  // Where it is black (`dark`, 0 to 1, said by the place they are in) they light a torch and hold it up in the left hand, if that one is free. unlit: they would rather
+  // not be seen.
+  #torch(J, left, dt) {
+    const { st, one } = this,
+      on = this.dark > 0.5 && left && !this.arm.both && !this.unlit && !st.out;
+    this.lit = Math.max(0, Math.min(1, (this.lit ?? 0) + (on ? dt : -dt) / 0.5));
+    if (!this.lit) {
+      if (this.brand) this.brand.visible = false;
+      return this.flame?.out();
     }
-    // the axe is held up and out to the side, like a torch, with its edge turned outwards, and comes down edge first
-    const up = (this.high =
-        (this.high ?? 1) + ((k ? 0 : 1) - (this.high ?? 1)) * (1 - Math.exp(-dt * (k ? 30 : 9)))),
-      w = 1 - up,
-      g = H?.w > 0 ? H.along : fa;
-    v.set(
-      g[0] * w + (F[0] * 0.42 + R[0] * 0.34) * up,
-      g[1] * w + 0.86 * up + (H ? 0 : 0.25 * w),
-      g[2] * w + (F[2] * 0.42 + R[2] * 0.34) * up,
-    ).normalize();
-    if (guard > 0.01)
-      v.lerp(this.a.set(-R[0] * 0.6 + F[0] * 0.35, 0.72, -R[2] * 0.6 + F[2] * 0.35), guard).normalize();
-    const { X, Z } = this;
-    if (H?.w > 0) X.set(...H.edge);
-    else X.crossVectors(v, Z.set(R[0], R[1], R[2])).normalize();
-    Z.set(R[0], R[1], R[2]);
-    X.multiplyScalar(1 - 0.85 * up).addScaledVector(Z, 0.85 * up);
-    this.#turn(mesh, v, X);
-    if (this.unlit) return;
-    flame.hidden = false;
-    flame.burn(
-      at.x + v.x * 0.72 + X.x * 0.12,
-      at.y + v.y * 0.72 + X.y * 0.12,
-      at.z + v.z * 0.72 + X.z * 0.12,
-      dt,
-      1,
-      1 + w * 0.8,
-    );
+    if (!this.brand) {
+      this.flame = new Flame(this.stage);
+      this.brand = new THREE.Mesh(brand(), this.mesh.material);
+      this.brandAt = { x: 0, y: 0, z: 0 };
+      this.stage.put(this.brand, this.brandAt);
+      this.stage.carried.push(this.brand, this.flame.mesh);
+    }
+    const { flame, brand: b, brandAt } = this,
+      { F, R } = J,
+      way = unit([F[0] * 0.3 - R[0] * 0.18, 1, F[2] * 0.3 - R[2] * 0.18]),
+      c = fist(left, -1, R, BRAND),
+      g = add(c, way, 0.6);
+    Object.assign(brandAt, { x: c[0], y: c[1], z: c[2] });
+    this.#turn(b, this.a.set(...way), this.X.set(...R));
+    b.visible = one.mesh.visible;
+    // out of sight, in first person, it still gives its light
+    flame.hidden = !one.mesh.visible;
+    if (flame.hidden)
+      flame.burn(st.x - Math.sin(st.yaw) * 0.5 - Math.cos(st.yaw) * 0.35, st.y + 1.5, st.z - Math.cos(st.yaw) * 0.5 + Math.sin(st.yaw) * 0.35, dt, this.lit); // prettier-ignore
+    else flame.burn(...g, dt, this.lit);
   }
   // Which way a blade or a spear points, into v. J: the body as it stands; fa: which way the right forearm goes.
   #points({ F, R, hand: H }, fa) {
@@ -1315,9 +1362,10 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     const pole = st.sword === SPEAR || st.sword === DARTS,
       // at rest: a blade hangs forward and down, a spear stands beside its owner, and lies level when they run
       w = H?.w > 0 ? 1 - H.w : 1,
-      run = one.fast * one.go,
-      low = pole ? (one.wary ? 0.35 : 0.98 - 0.86 * run) : -0.35,
-      on = pole ? (one.wary ? 0.94 : 0.12 + 0.88 * run) : 1;
+      run = Math.min(1, one.fast * one.go),
+      up = (this.ready ??= +!!one.wary),
+      low = pole ? lerp(0.98 - 0.86 * run, 0.35, up) : -0.35 + 0.6 * up * (1 - run),
+      on = pole ? lerp(0.12 + 0.88 * run, 0.94, up) : 1;
     if (H) v.set(F[0] * on * w, low * w, F[2] * on * w);
     else
       v.set(
@@ -1335,35 +1383,147 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
       v.normalize().lerp(this.a.set(-R[0] * 0.75 + F[0] * 0.2, 0.62, -R[2] * 0.75 + F[2] * 0.2), guard);
     return v.normalize();
   }
-  // The left hand on what takes both, while there is something to do with it. The weapon goes where the right hand and the blow take it; the left hand
-  // follows, and lets go of what it cannot reach. S, put: see `grips` in traveller.js.
-  #second(S, put) {
-    if (!this.arm.other) return; // another weapon was taken up since the last frame
+  // The hands on what is held. Between blows the right hand turns to the handle, so that it runs through the fist and not through the fingers; in a blow the
+  // weapon goes where the recorded hand and the blow take it. The left hand, on what takes both, follows, and lets go of what it cannot reach. S, put: see
+  // `grips` in traveller.js.
+  #holds(S, put) {
+    const { t, s } = this.worn;
+    if (t === 1 && s === 1) return this.#grasps(S, put, 1);
+    const { one } = this,
+      L = this.#frame(S);
+    // what the hands would do with it anyway, as far as it is out
+    this.#grasps(S, (i, g, k = 1) => put(i, g, k * smooth(0.8, 1, i || !this.worn.board ? t : s)), t);
+    const bring = (i, g, k) =>
+      put(i, { ...g, e: L.out(g.e), w: L.out(g.w), f: L.dir(g.f), back: L.dir(g.back) }, k);
+    if (HANGS[this.st.sword] === BOW && t < 1 && t > 0)
+      bring(0, armTo(L.in(S.arms[0][0]), -1, { at: off(L.in(S.arms[0][0])), way: [0, 0.2, -1], r: 0.018, either: true }, SHORT), smooth(0, 0.25, t) * (1 - smooth(0.6, 1, t))); // prettier-ignore
+    this.worn.pose({ by: [0, 0, 0], on: L.on, turned: v => L.face(PART.hips, v), shoulder: i => L.in(S.arms[i][0]), BODY: SHORT, put: bring }); // prettier-ignore
+    for (const i of [0, 1]) if (t < 0.9 || i === 0) one.closed[i] = this.worn.shut[i] ? 1 : t < 0.9 ? 0.2 : undefined; // prettier-ignore
+  }
+  // The body as sheathed.js sees it: where its middle is over the ground, facing -z, as large as one of the crowd; and back from there to the world.
+  #frame(S) {
+    const { R, F } = S,
+      f = unit([F[0], 0, F[2]]),
+      r = unit(add(R, f, -dot(R, f))),
+      O = S.hip,
+      axes = (x, y) => [x, y, cross(x, y)],
+      hips = axes(S.hr, S.Uh),
+      chest = axes(S.cr, S.Up),
+      of = part => (part === PART.chest ? chest : hips),
+      turn = ([x, y, z], p) => add(add(add([0, 0, 0], x, p[0]), y, p[1]), z, p[2]),
+      dir = v => add(add([0, v[1], 0], r, v[0]), f, -v[2]),
+      back = v => [dot(v, r), v[1], -dot(v, f)],
+      into = p => add([0, 0.95, 0], back(sub(p, O)), 1 / SIZE),
+      out = p => add(O, dir(sub(p, [0, 0.95, 0])), SIZE);
+    return {
+      dir,
+      out,
+      in: into,
+      back,
+      face: (part, v) => back(turn(of(part), v)),
+      on: (part, p) => {
+        if (part === PART.foreL || part === PART.handL) {
+          const [, e, h, tip] = S.arms[0];
+          return into(
+            part === PART.foreL ? mix(e, h, (1.13 - p[1]) / 0.24) : mix(h, tip, (0.89 - p[1]) / 0.2),
+          );
+        }
+        const c = part === PART.chest,
+          q = turn(of(part), sub(p, [0, c ? 1.1 : 0.95, 0]));
+        return into(add(c ? S.waist : O, q, SIZE));
+      },
+    };
+  }
+  // Whatever is not in the hands: the weapon and the shield where they hang, or on the way out.
+  #hung(J) {
+    const { mesh, board, boardAt, at, st, worn } = this,
+      L = this.#frame(J),
+      back = v => L.back(v.toArray()),
+      e = [0, 1, 2].map(() => new THREE.Vector3()),
+      axes = m => (m.updateMatrix(), m.matrix.extractBasis(...e), e.map(v => back(v.normalize()))),
+      set = (m, to, T, X, Y, Z) => {
+        const p = L.out(T.at);
+        Object.assign(to, { x: p[0], y: p[1], z: p[2] });
+        m.quaternion.setFromRotationMatrix(
+          this.M.makeBasis(...[X, Y, Z].map(v => new THREE.Vector3(...L.dir(v)))),
+        );
+        m.visible = true;
+      },
+      minus = v => v.map(q => -q),
+      ends = {};
+    {
+      const [x, y, z] = axes(mesh);
+      ends.grip = { at: L.in([at.x, at.y, at.z]), X: minus(z), Y: y, Z: x };
+    }
+    if (board.visible) {
+      const [x, y, z] = axes(board);
+      ends.arm = { at: L.in([boardAt.x, boardAt.y, boardAt.z]), X: minus(z), Y: x, Z: minus(y) };
+    }
+    this.sheath.visible = false;
+    for (const { thing, T } of worn.things(L.on, false, 0, ends)) {
+      if (thing === 'scabbard') {
+        this.sheath.scale.set(1, st.sword === LONG ? 1.27 : st.sword === DAGGER ? 0.4 : 1, 1);
+        set(this.sheath, this.sheathAt, T, T.Z, T.Y, T.X.map(v => -v)); // prettier-ignore
+      } else if (thing.startsWith('round')) {
+        if (worn.s < 1) set(board, boardAt, T, T.Y, minus(T.Z), minus(T.X));
+      } else if (worn.t < 1) set(mesh, at, T, T.Z, T.Y, minus(T.X));
+    }
+    if (HANGS[st.sword] === BOW && worn.t < 1) {
+      const [x, y, z] = axes(mesh),
+        T = between(slung(L.in(J.arms[0][0]), worn.t), { at: L.in([at.x, at.y, at.z]), X: x, Y: y, Z: z }, smooth(0.6, 1, worn.t)); // prettier-ignore
+      set(mesh, at, T, T.X, T.Y, T.Z);
+      this.string.quaternion.copy(mesh.quaternion);
+    }
+  }
+  // Whether the shield is on the back because both hands are wanted.
+  #behind() {
+    return (this.arm.both || this.lit > 0.5) && !this.st.pack;
+  }
+  #grasps(S, put, out) {
     const { st, one, arm } = this,
       [sh, , h, tip] = S.arms[0],
-      [, , H, , fa] = S.arms[1],
+      rest = 1 - Math.min(1, S.hand?.w ?? 0),
       busy = !st.out && !this.rolls && (this.t < this.time || one.wary || (one.grip?.guard ?? 0) > 0.1);
-    this.#points(S, fa);
+    if (arm.shot && !arm.shot.throws) {
+      // hanging from the hand; when it is raised traveller.js has the arms
+      const i = +!!arm.shot.bolt,
+        up = one.grip?.up ?? 0,
+        side = i ? 1 : -1;
+      this.#hangs(S, up);
+      if (up < 1)
+        put(i, armTo(S.arms[i][0], side, { at: fist(S.arms[i], side, S.cr), way: this.v.toArray(), r: THICK }, { ...REACH, right: S.cr, up: [0, 1, 0], ahead: S.cf }), 1 - up); // prettier-ignore
+      one.closed[0] = i ? undefined : 1;
+      return;
+    }
+    this.#points(S, S.arms[1][4]);
     const way = this.v.toArray(),
       body = { ...REACH, right: S.cr, up: [0, 1, 0], ahead: S.cf },
       // between blows it is held where both can have it; in a blow it goes its own way
       still = busy && this.t >= this.time,
       by = (this.by ??= [0, 0, 0]),
-      at = add(add(H, fa, 0.05), by),
-      left = q => second(q, way, arm.other, 0.016, mix(h, tip, 0.55), sh, body, this.holds2, this.on2);
-    let g = left(at);
-    for (let i = 0; i < 3; i++) by[i] += ((still ? by[i] + g.off[i] : 0) - by[i]) * 0.2;
-    if (Math.hypot(...by) > 0.004) {
-      const r = armTo(S.arms[1][0], 1, { at, way, r: 0.016, either: true }, body, this.holds1);
-      this.holds1 = r;
-      put(1, r, Math.min(1, Math.hypot(...by) / 0.05));
-      g = left(add(S.arms[1][2], S.arms[1][4], 0.05));
+      at = add(fist(S.arms[1], 1, S.cr), by),
+      left = q => second(q, way, arm.other, THICK, mix(h, tip, 0.55), sh, body, this.holds2, this.on2);
+    let g = arm.other && left(at);
+    for (let i = 0; i < 3; i++) by[i] += ((still && g ? by[i] + g.off[i] : 0) - by[i]) * 0.2;
+    const k1 = !st.sword ? 0 : Math.max(rest, Math.min(1, Math.hypot(...by) / 0.05));
+    if (k1 > 0.01) {
+      const r = (this.holds1 = armTo(S.arms[1][0], 1, { at, way, r: THICK }, body, this.holds1));
+      put(1, r, k1);
+      if (g) g = left(fist(S.arms[1], 1, S.cr));
     }
+    if (this.lit > 0) {
+      // the torch: up beside the head, out of the way of the eyes
+      const { F, R } = S,
+        a = armTo(S.arms[0][0], -1, { at: add(add(add(S.arms[0][0], F, 0.33), R, -0.13), [0, 1, 0], 0.02), way: unit([F[0] * 0.3 - R[0] * 0.18, 1, F[2] * 0.3 - R[2] * 0.18]), r: BRAND }, body); // prettier-ignore
+      put(0, a, this.lit * (1 - (one.grip?.guard ?? 0)));
+      one.closed[0] = 1;
+    }
+    if (!g) return;
     const k = busy ? Math.max(0, Math.min(1, (0.13 - g.miss) / 0.08)) : 0;
     this.holds2 = g;
     this.on2 = (this.on2 ?? 0) + (k - (this.on2 ?? 0)) * 0.22;
     if (this.on2 > 0.01) put(0, g, this.on2);
-    one.closed[0] = this.on2 > 0.4 ? curl(0.016) : undefined;
+    one.closed[0] = this.on2 > 0.4 ? curl(THICK) : undefined;
   }
   // Turns a mesh so that its y lies along v and its x as near to X as it can.
   #turn(mesh, v, X) {
@@ -1378,7 +1538,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     if (!board.visible) return;
     const { F, R, chest, Up, cf } = J,
       g = this.shielded ? (one.grip?.guard ?? 0) : 0,
-      back = this.arm.both && !st.pack, // where a pack already is, the shield stays on the arm
+      back = this.#behind(), // where a pack already is, the shield stays on the arm
       [, e, h] = arm,
       z = this.Z2;
     if (back) {
@@ -1426,34 +1586,35 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     X.crossVectors(a, z);
     m.quaternion.setFromRotationMatrix(this.M.makeBasis(X, a, z));
   }
-  // A bow or crossbow, its string, and what lies on it.
-  #hang(J, left, right) {
-    const { st, one, mesh, string, at, v, X, Z, a } = this,
-      { F, R } = J,
-      { shot } = this.arm,
-      { up, draw } = one.grip ?? { up: 0, draw: 0 },
-      aim = J.aim ?? F,
-      hand = shot.bolt ? right : left,
-      [, , h, , fa] = hand;
-    Object.assign(at, { x: h[0] + fa[0] * 0.05, y: h[1] + fa[1] * 0.05, z: h[2] + fa[2] * 0.05 });
-    if (shot.bolt) {
+  // Which way a bow (its upper end) or a crossbow (its point) goes, into v; up: how far it is raised. Z: away from where a bow shoots.
+  #hangs({ F, R, aim = F }, up) {
+    const { v, X, Z, a } = this;
+    if (this.arm.shot.bolt) {
       // its point along the aim, or down in front of its owner
       v.set(F[0] * 0.75, -0.5, F[2] * 0.75)
         .lerp(a.set(...aim), up)
         .normalize();
-      this.#turn(mesh, v, X.set(...R));
-    } else {
-      // upright and turned to the aim, or hanging by the side
-      v.set(F[0] * 0.8, 0.5, F[2] * 0.8)
-        .lerp(a.set(0, 1, 0), up)
-        .normalize();
-      Z.set(F[0] * 0.5, -0.8, F[2] * 0.5)
-        .multiplyScalar(-1)
-        .lerp(a.set(-aim[0], -aim[1], -aim[2]), up);
-      Z.addScaledVector(v, -Z.dot(v)).normalize();
-      X.crossVectors(v, Z);
-      mesh.quaternion.setFromRotationMatrix(this.M.makeBasis(X, v, Z));
+      return X.set(...R);
     }
+    // upright and turned to the aim, or hanging by the side
+    v.set(F[0] * 0.8, 0.5, F[2] * 0.8)
+      .lerp(a.set(0, 1, 0), up)
+      .normalize();
+    Z.set(F[0] * 0.5, -0.8, F[2] * 0.5)
+      .multiplyScalar(-1)
+      .lerp(a.set(-aim[0], -aim[1], -aim[2]), up);
+    Z.addScaledVector(v, -Z.dot(v)).normalize();
+    return X.crossVectors(v, Z);
+  }
+  // A bow or crossbow, its string, and what lies on it.
+  #hang(J, left, right) {
+    const { st, one, mesh, string, at, v, X, a } = this,
+      { shot } = this.arm,
+      { up, draw } = one.grip ?? { up: 0, draw: 0 },
+      aim = J.aim ?? J.F,
+      c1 = fist(shot.bolt ? right : left, shot.bolt ? 1 : -1, J.R);
+    Object.assign(at, { x: c1[0], y: c1[1], z: c1[2] });
+    this.#turn(mesh, v, this.#hangs(J, up));
     string.quaternion.copy(mesh.quaternion);
     const c = this.cord.set(STRINGS[st.sword], draw),
       on = this.aims ? this.aims.shot === undefined : shot.bolt && this.wait <= 0;
@@ -1469,7 +1630,3 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     );
   }
 }
-const unit = v => {
-  const l = Math.hypot(...v) || 1;
-  return v.map(e => e / l);
-};

@@ -18,7 +18,7 @@
   import { Pickup, ends, holds, lying as liesOn, height } from 'base/pickup.js';
   import { litter, sickcart, SAG } from 'base/litter.js';
   import { Homes } from 'base/homes.js';
-  import { Crowd } from 'base/crowd.js';
+  import { Crowd, WEAR } from 'base/crowd.js';
   import { Mason } from 'base/blocks.js';
   import { swing, stops } from 'base/swing.js';
   import { FLOWS, flow } from 'base/flows.js';
@@ -28,6 +28,8 @@
   import { MEDLEYS } from 'base/medleys.js';
   import { Actor, Scene, longOf } from 'base/acting.js';
   import { dialsOf } from 'base/takes.js';
+  import { Funeral } from 'base/funeral.js';
+  import { coffin, bier, stand } from 'base/bier.js';
   const SPELLS = ['stands', 'talks', 'argues', 'laughs', 'weeps', 'shivers'],
     BLOWS = ['sword-regular-a', 'sword-regular-c', 'two-handed-overhead-slam', 'punch-cross'];
 
@@ -46,18 +48,56 @@
       return m;
     },
     horse = mesh(b => b.block(0, 0, 0, 0.42, 1.25, 1.5, { mat: 3 })),
+    box = mesh(b => coffin(b, { rank: 0.3 })),
+    trestles = mesh(b => stand(b)),
     door = mesh(b => b.block(0, 0, -0.78, 1, 2, 0.1, { mat: 3 })),
     litters = [3, 8, 13].map(i => mesh(b => litter(b, i))),
     wains = [2, 5].map(i => mesh(b => sickcart(b, i))),
     put = (m, w) => { m.visible = !!w; if (w) { Object.assign(m.userData.at, { x: w.x, y: w.y ?? 0, z: w.z }); m.rotation.set(0, w.yaw, 0); } };
   const man = (id, o) => ({ id, y: 0, x: 0, z: 0, yaw: 0, tall: 1, folk: id % 4, tone: 0.4, hood: 0, stoop: 0, work: 0, sit: 0, gear: -1, wear: 0, act: 'idle-a', ...o }); // prettier-ignore
-  let list, tick, after;
+  let list, tick, after, coffinAt = 0;
   // name of a movement, of a scene, or 'trample' and 'over'
   const begin = n => {
     crowd.known.clear();
     after = null;
     horse.visible = n === 'rides';
     door.visible = n === 'bangs';
+    box.visible = n.startsWith('coffin');
+    trestles.visible = n === 'coffin-down';
+    // six of different heights under a coffin; 'coffin-down': as it is set down
+    if (n.startsWith('coffin')) {
+      const tall = [1.06, 1.03, 1.02, 0.99, 0.98, 0.95],
+        ids = [21, 34, 47, 52, 63, 70],
+        f = new Funeral({ way: [[0, 40], [0, -40]], up: () => 0, halt: 30, bearers: ids, tall: id => tall[ids.indexOf(id)], says: 9 });
+      let clock = n === 'coffin' ? f.T.out + 12 : f.T.halt - 1;
+      list = ids.map((id, i) => man(id, { tall: tall[i], exact: true }));
+      tick = dt => {
+        clock += dt;
+        const b = f.body(clock);
+        Object.assign(box.userData.at ?? box.position, { x: b.x, y: b.y, z: b.z });
+        box.rotation.set(b.pitch, b.yaw, 0, 'YXZ');
+        Object.assign(trestles.userData.at ?? trestles.position, { x: 0, y: 0, z: f.body(f.T.halt + 6).z });
+        for (const m of list) Object.assign(m, { act: 'idle-a', plays: undefined, touch: undefined }, f.at(m.id, clock));
+        coffinAt = b.z;
+      };
+      return { long: n === 'coffin' ? 1.4 : 8, size: 2.9, side: 60, high: 1.1, tilt: 0.12, follow: 'box' };
+    }
+    // a weapon out of where it hangs, and back: 'draws-sword', 'draws-mace', 'draws-bow', with 'shield' or 'tall' after it
+    if (n.startsWith('draws-')) {
+      const [, what, board] = n.split('-'),
+        m = man(31, { gear: { sword: 4, mace: 5, bow: 7, none: -1 }[what], wear: board === 'tall' ? WEAR.tall : board ? WEAR.shield : 0, calm: true });
+      list = [m];
+      let t = 0;
+      tick = dt => {
+        t += dt;
+        m.calm = t < 1 || t > 3.6;
+        m.fray = m.calm ? undefined : 'fight';
+        m.act = m.calm ? 'idle-a' : undefined;
+        if (what === 'bow' && !m.calm) m.bow = { up: Math.min(1, Math.max(0, t - 2.2)), draw: 0, pitch: 0, nocked: t > 3 };
+        else m.bow = undefined;
+      };
+      return { long: 2.2, wait: 0.5, size: 2.3, side: 0.5, high: 1.05, tilt: 0.1, mid: 0 };
+    }
     for (const m of [...litters, ...wains]) m.visible = false;
     let t = -0.4;
     if (n === 'trample') {
@@ -392,7 +432,7 @@
   eye(0, 0, 3, 1, 0);
   stage.settle(0);
   window.bench = {
-    names: ['trample', ...['shoulders', 'arms', 'arm', 'legs', 'leg', 'both', 'lift', 'one', 'two'].map(k => 'haul-' + k), ...['swap', 'waits', 'runs', 'alone', 'two'].map(k => 'line-' + k), ...['litter', 'cart', 'way', 'ride'].map(k => 'borne-' + k), ...['arm', 'leg', 'head', 'weapon'].map(k => 'bears-' + k), ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'back-gone', 'curled-gone', 'swing:180', 'swing:0', 'swing:270:1.55', 'swing:225:1.4', 'swing:315:1.3', 'swing:120:1', 'swing:180:0.45', 'swing:thrust', 'swing:270:1.5:0.9:0', ...Object.keys(FLOWS).map(k => 'flow-' + k), 'walk', 'walk-all', 'run', ...SPELLS, ...BLOWS, 'chop-tree', 'hammering', ...['sitting-idle', 'sitting-talking', 'sit-ground-idle', 'pray', 'sleeping', 'death-a', 'greeting', 'dance-simple', 'sweep', 'hoe', 'drink', 'sup', 'whittle', 'pitch'].map(n => 'does-' + n), 'frail-legL', 'frail-belly', 'frail-armL', 'frail-armR', 'lost-leg', ...dialsOf('walk').map(d => 'walk-' + d)],
+    names: ['draws-sword', 'draws-sword-shield', 'draws-none-tall', 'draws-mace', 'draws-bow', 'coffin', 'coffin-down', 'trample', ...['shoulders', 'arms', 'arm', 'legs', 'leg', 'both', 'lift', 'one', 'two'].map(k => 'haul-' + k), ...['swap', 'waits', 'runs', 'alone', 'two'].map(k => 'line-' + k), ...['litter', 'cart', 'way', 'ride'].map(k => 'borne-' + k), ...['arm', 'leg', 'head', 'weapon'].map(k => 'bears-' + k), ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'back-gone', 'curled-gone', 'swing:180', 'swing:0', 'swing:270:1.55', 'swing:225:1.4', 'swing:315:1.3', 'swing:120:1', 'swing:180:0.45', 'swing:thrust', 'swing:270:1.5:0.9:0', ...Object.keys(FLOWS).map(k => 'flow-' + k), 'walk', 'walk-all', 'run', ...SPELLS, ...BLOWS, 'chop-tree', 'hammering', ...['sitting-idle', 'sitting-talking', 'sit-ground-idle', 'pray', 'sleeping', 'death-a', 'greeting', 'dance-simple', 'sweep', 'hoe', 'drink', 'sup', 'whittle', 'pitch'].map(n => 'does-' + n), 'frail-legL', 'frail-belly', 'frail-armL', 'frail-armR', 'lost-leg', ...dialsOf('walk').map(d => 'walk-' + d)],
     crowd,
     show(n, look, { side, w, h, size, from = 0, to, film }) {
       const s = begin(n),
@@ -419,7 +459,7 @@
       go(0.4 + (s.wait ?? 0) + from);
       for (let i = 0; i < look; i++) {
         if (i) go((end - from) / (look - 1));
-        const mid = s.mid ?? (s.follow ? list[0].z : -0.35);
+        const mid = s.mid ?? (s.follow === 'box' ? coffinAt : s.follow ? list[0].z : -0.35);
         eye(n === 'staggers' ? 0.5 : n === 'fallsaside' ? 0.5 : SCENES[n] && n !== 'push' ? -0.4 : 0, mid, size ?? s.size, s.high ?? 0.85, side ?? s.side, s.tilt);
         stage.light(0.36, 60);
         if (!i) stage.draw(0, { full: true }); // the lens has only just been changed

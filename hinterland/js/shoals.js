@@ -78,7 +78,7 @@ export class Fishes extends Shoals {
     return (this.lakes = lakes(LAKE, stock, day, (x, z) => depth(x, z) > 0.6));
   }
   // The shoals within r of a place, [{ kind, x, z }], the nearest first: for whoever has a hook.
-  near(x, z, r) {
+  homes(x, z, r) {
     return this.#where(x, z, r);
   }
   #where(x, z, r) {

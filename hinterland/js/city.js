@@ -1189,7 +1189,7 @@ export class City extends Part {
   where(m, day, o) {
     if (this.funerals.at(m, day, o)) return o;
     if (this.hours.at(m, day, o)) return ((m.k = NaN), o);
-    o.plays = o.cloth = o.torch = o.unarmed = o.ranks = undefined;
+    o.plays = o.touch = o.cloth = o.torch = o.unarmed = o.ranks = undefined;
     const CITY = this.at,
       off = m.q(21) * SLOT,
       k = floor((day + off) / SLOT);
@@ -1325,6 +1325,7 @@ export class City extends Part {
             time: o.time,
             exact: o.exact,
             plays: o.plays ?? undefined,
+            touch: o.touch,
             cloth: o.cloth,
             torch: o.torch,
             unarmed: o.unarmed,

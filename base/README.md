@@ -35,6 +35,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `indoors.js` | Rooms and what is seen through their doorways |
 | `draft.js`, `bake.js`, `interior.js` | Drawing up a room, its light, and its painted surfaces |
 | `hear.js` | Sound that comes through doorways |
+| `music.js` | Whole songs under a game, chosen by where somebody is: `update(dt, { place, calm })`. They come and go slowly, with minutes of nothing between them, are fetched one at a time shortly before they are heard, and are unpacked a few seconds at a time, so that a telephone holds about 10 MB of them and not 70. Songs have to be written by `hinterland/tools/songs.mjs`. Off unless a game makes a `Music` |
 | `helper.js` | Heavy sums beside the game, also where a page refuses helpers |
 | `traveller.js`, `follow.js`, `gait.js` | A figure seen from behind, the camera that follows, and how fast each view walks and runs |
 | `figure.js` | Somebody else who is playing, as a figure like the traveller's own; `hinterland/js/friends.js` shows how |
@@ -228,6 +229,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `stir.js` | What a crowd makes of a shove, a beating or somebody lying there: most walk on and are held up, some step back, gape, stand round it, join in, or drag them apart, by who they are; whoever is shoved shoves back, fights or goes. On where a game has `weave` and `brawls`; `world.bold(p)` and `world.bond(p, q)` say more of its people, `people.rough` is how often it begins by itself |
 | `heaved.js` | A cart that soldiers push aside, tip over or fling away, its load in the road, until its owner has set it up again. `makeway.js` decides which and `homes.js` draws it |
 | `late.js` | Somebody's own way, kept for a while, so that they can be late on it (`makeway.js`, `stir.js`) |
+| `sheathed.js` | Weapons nobody is using: sword in its scabbard, mace at the belt, shield on the back, bow over the shoulder, and how each is drawn and put away. `calm: true` on somebody in the crowd's list |
 | `drill.js` | What soldiers do with a spear on the march: `act: 'march'` and `'display'` |
 | `festoon.js` | A street decked out: cloths on the houses, strings of flags, petals thrown on whoever goes by. Two draw calls, all of it moved by the shaders |
 | `standards.js` | What an army carries on poles: cloths with a device on them, long flags, and arms taken from those who lost. Two draw calls; whoever carries one has `act: 'bears'` |

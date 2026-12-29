@@ -1119,7 +1119,7 @@ export class Brawl {
       by = null;
     for (const g of fray.values())
       if (g !== f && g !== foe && g.mode === 'fight' && Math.abs(g.x - f.x) + Math.abs(g.z - f.z) < 3 && (f.side === undefined ? g.foe === o.id : g.side !== f.side)) crowd++; // prettier-ignore
-    me.sore = this.sore(o, f);
+    me.sore = this.lame(o, f);
     if (stopped) by = G.by;
     for (const [name, worth] of openings(me, A, they, {
       stopped,
@@ -1137,7 +1137,7 @@ export class Brawl {
     return null;
   }
   // How much their legs hurt, 0 to 1.
-  sore(o, f) {
+  lame(o, f) {
     return Math.max(f.leg ?? 0, o.frail?.legL ?? 0, o.frail?.legR ?? 0);
   }
   // A blow of `of` has just been stopped on their blade: there may be a way on along it.

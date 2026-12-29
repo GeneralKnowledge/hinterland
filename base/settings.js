@@ -3,12 +3,13 @@
 //   settings: { sound, rows: () => [...], begin(has) }
 // sound: the game's Sound (sound.js), or anything with silence(off) and start(). rows: what the game adds, as Leaf takes it ({ head }, { pick }, { slide }); it keeps
 // what is chosen with shell.settings.put(name, value). begin(has): the game is there, and what was put is in `has`.
+// listen(on): the page was opened from the pause menu, or shut: a game may let itself be heard meanwhile, so that its loudness can be set by ear.
 // Then there is a button for the sound and one for the page on the title and in the pause menu.
 import { Leaf } from './leaf.js';
 
 export class Settings {
-  constructor(shell, { sound, rows = () => [], begin }) {
-    Object.assign(this, { shell, sound, rows, start: begin });
+  constructor(shell, { sound, rows = () => [], begin, listen }) {
+    Object.assign(this, { shell, sound, rows, start: begin, listen });
     this.at = shell.id + ':settings';
     this.marks = []; // called whenever something has changed
     this.has = {};
@@ -58,8 +59,10 @@ export class Settings {
   open() {
     this.from = document.getElementById('title').hidden ? 'menu' : 'title';
     this.shell.aside(this.leaf);
+    if (this.from === 'menu') this.listen?.(true);
   }
   #shut() {
+    this.listen?.(false);
     this.shell[this.from]();
   }
   #lines() {

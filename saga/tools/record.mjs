@@ -16,8 +16,10 @@ const { chromium } = createRequire(import.meta.url)('playwright'),
   types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css' };
 fs.mkdirSync(out, { recursive: true });
 const srv = http.createServer((q, r) => fs.readFile(path.join(root, decodeURI(q.url.split('?')[0])), (e, d) => (r.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(q.url.split('?')[0])] ?? 'application/octet-stream' }), r.end(d)))).listen(0); // prettier-ignore
-const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); // prettier-ignore
+const open = []; // a browser for each: the pages of one browser wait for each other to be drawn
 async function page() {
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); // prettier-ignore
+  open.push(b);
   const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: +(o.px ?? 1), hasTouch: !!o.touch, isMobile: !!o.touch }); // prettier-ignore
   p.on('pageerror', e => console.log('PAGE', e.stack));
   p.on('console', m => m.type() === 'error' && !/Failed to load/.test(m.text()) && console.log(m.text().slice(0, 900)));
@@ -88,7 +90,7 @@ if (!o.cut) {
       while (queue.length) await take(p, queue.shift());
     })); // prettier-ignore
 }
-await b.close();
+for (const b of open) await b.close();
 srv.close();
 const list = shots.filter(s => fs.existsSync(path.join(out, s.name)) && (!only || only.includes(s.name))),
   files = list.flatMap(s => fs.readdirSync(path.join(out, s.name)).sort().map(f => path.join(out, s.name, f))),

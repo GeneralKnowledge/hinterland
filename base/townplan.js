@@ -96,10 +96,12 @@ export class TownPlan {
   constructor(
     id,
     seed,
-    { roads, water, land, dry = false, people = CITY, has = [], not = [], wet, first, toward } = {},
+    { roads, water, land, dry = false, people = CITY, has = [], not = [], wet, first, toward, sizes = {} } = {},
   ) {
+    // sizes: how much ground a great building wants, where the game knows: { church: [wide, deep] }.
     // first: where the first house stood, if that is known. toward: a point it grows towards, such as a ford or a crossing.
     this.id = id;
+    this.sizes = sizes;
     this.toward = toward;
     this.people = people;
     this.size = clamp(sqrt(people / CITY), 0.18, 1.2);
@@ -536,8 +538,8 @@ export class TownPlan {
         this.with('church') &&
         this.#put(
           'church',
-          (13 + 3 * r()) * (this.loose ? 0.6 : 1),
-          (27 + 6 * r()) * (this.loose ? 0.55 : 1),
+          this.sizes.church?.[0] ?? (13 + 3 * r()) * (this.loose ? 0.6 : 1),
+          this.sizes.church?.[1] ?? (27 + 6 * r()) * (this.loose ? 0.55 : 1),
           (x, z) => -dist([x, z], near) / 40,
           near === first
             ? 'where the first houses stood'

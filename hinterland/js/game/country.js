@@ -199,7 +199,12 @@ export function country(g) {
   const crowd = {
     marks(...a) {
       const l = folk().flatMap(p => p.people.marks(...a));
-      l.push(...g.smalls.marks(...a), ...g.rovers.marks(...a), ...g.ibex.marks(...a));
+      l.push(
+        ...g.smalls.marks(...a),
+        ...g.rovers.marks(...a),
+        ...g.ibex.marks(...a),
+        ...g.marmots.marks(...a),
+      );
       if (here(woods)) l.push(...woods.beasts.marks(...a));
       l.push(...g.edge.watering.herd.marks(...a));
       for (const p of [woods, vale]) if (here(p)) l.push(...p.wild.marks(...a));
@@ -222,6 +227,7 @@ export function country(g) {
           ) ||
           ((!of || of === g.rovers) && g.rovers.struck(...a)) ||
           ((!of || of === g.ibex) && g.ibex.struck(...a)) ||
+          ((!of || of === g.marmots) && g.marmots.struck(...a)) ||
           ((!of || of === g.smalls) && g.smalls.struck(...a)));
       if (w) {
         sound.thud(0.6);

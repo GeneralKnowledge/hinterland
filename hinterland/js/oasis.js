@@ -76,6 +76,12 @@ export function oasisOf(i, j) {
             o.palms.push({ x: x + 1.1 * Math.cos(b), z: z + 1.1 * Math.sin(b), size: 0.22 + 0.3 * h(k * 3 + q, 11) });
           } // prettier-ignore
       }
+      // One stretch of shore is bare, where the palms leave the widest gap: no reeds, and from there one sees who comes. Its middle, as atan2(x, z) has it.
+      const round = [...Array(24).keys()].map(k => {
+        const a = k * 0.2618;
+        return [Math.min(3, ...o.palms.filter(p => D(p, o.x, o.z) < o.r + 16).map(p => apart(Math.atan2(p.x - o.x, p.z - o.z), a))), a]; // prettier-ignore
+      });
+      o.beach = round.sort((a, b) => b[0] - a[0])[0][1];
       found.set(key, o);
     }
   }
@@ -83,6 +89,7 @@ export function oasisOf(i, j) {
   li = NaN; // the ground may have been asked for here meanwhile
   return o;
 }
+const apart = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 export const off = (s, x, z) => {
   const u = s[2] - s[0],
     v = s[3] - s[1],
@@ -118,6 +125,15 @@ export function sunk(x, z, h) {
   if (q < 1.5) y = lerp(y, o.y - 0.3 - 1.9 * smooth(-1, -o.r * 0.7, q), smooth(1.5, -2.5, q));
   G.wet = q < 5 ? Math.max(0.24 * smooth(5, 0.5, q), 0.95 * smooth(-1.5, -5, q)) : 0;
   G.green = smooth(42, 12, q + 9 * noise(x / 17, z / 17, 1695));
+  if (q > -5 && q < 16) {
+    const bare = smooth(
+      0.62,
+      0.4,
+      apart(Math.atan2(x - o.x, z - o.z), o.beach) + 0.1 * noise(x / 3, z / 3, 1696),
+    );
+    G.wet *= 1 - bare * smooth(-5, -2.5, q);
+    G.green *= 1 - 0.85 * bare * smooth(16, 7, q);
+  }
   return lerp(y, h, smooth(28, 105, q));
 }
 // How high the water of an oasis stands at a place, or -Infinity where there is none.

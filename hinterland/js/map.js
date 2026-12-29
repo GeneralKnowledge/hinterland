@@ -27,6 +27,7 @@ import { shares, reach, bend, LAKE, RING, CITIES, ERG, ASHLAR, VERDURE, WEALD } 
 import { lived, pond, L as lone, ask } from './lone.js';
 import { stood, G as stead, sites } from './steading.js';
 import { lodged } from './crossings.js';
+import { dammed, held } from './beavers/pond.js';
 import { sunk, pool, G as spring } from './oasis.js';
 import { cut, cutting } from './caves/where.js';
 
@@ -485,6 +486,9 @@ export function sample(x, z, T = clock.T) {
     if (lone.worn > 0 && rock > -0.05) rock = lerp(rock, 0.24, lone.worn);
     if (lone.wet > 0) rock = Math.min(rock, -lone.wet);
     if (out.hue > 0) out.hue *= 1 - lone.clear;
+    out.rock = rock;
+    h = dammed(out, x, z, h);
+    rock = out.rock;
     if (s.vale > 0.99) h = opened(out, x, z, h);
   }
   h = lodged(x, z, stood(x, z, h), stead);
@@ -559,7 +563,7 @@ function home1(o, x, z, y, g) {
   if (lone.worn > 0 && o.rock > -0.05) o.rock = lerp(o.rock, 0.24, lone.worn);
   if (lone.wet > 0) o.rock = Math.min(o.rock, -lone.wet);
   if (lone.clear > 0 && o.hue > 0) o.hue *= 1 - lone.clear;
-  if (g === VERDURE) y = opened(o, x, z, y);
+  y = g === VERDURE ? opened(o, x, z, y) : dammed(o, x, z, y);
   y = lodged(x, z, stood(x, z, y), stead);
   o.rock = feet(x, z, o.rock);
   if (stead.clear > 0) worked(o);
@@ -601,7 +605,9 @@ export function water(x, z) {
     if (d < LAKE.r + 45) return LAKE.y;
     return verdure.water(x, z);
   }
-  if (w[WEALD] > 0.99) return pond(x, z) ?? weald.water(x, z);
+  if (w[WEALD] > 0.99) return pond(x, z) ?? held(x, z) ?? weald.water(x, z);
   if (w[ASHLAR] > 0.9) return pool(x, z);
   return -Infinity;
 }
+// How deep the water is there, less than 0 on dry land.
+export const deep = (x, z) => water(x, z) - sample(x, z);

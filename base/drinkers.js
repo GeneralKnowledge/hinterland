@@ -9,6 +9,7 @@
 //   every frame d.update(dt, who, speed, hour), hour 0..1 from sunrise.
 import { within } from './paces.js';
 import { Bodies } from './bodies.js';
+import { habit, busy, drop } from './atease.js';
 import { hash, smooth } from './random.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
@@ -87,6 +88,19 @@ export class Drinkers {
       noon = smooth(0.15, 0.2, hour) * smooth(0.36, 0.31, hour) + (hour > 0.55 ? 1 : 0);
     return [rest[0] + Math.sin(q) * d, rest[1] + Math.cos(q) * d, b.seed * 6.283, noon || b.seed < 0.25 ? 0 : 1, noon && b.i % 4 ? 1 : 0]; // prettier-ignore
   }
+  // Between drinks: where they go about their own things, and what those mostly are. { x, z, r, mood }
+  #zone(h, b, hour) {
+    const { p, rest } = h;
+    if (thirsty(hour)) return null;
+    const lie = b.i % 4 ? 'rest' : 'graze'; // one or two are up while the others lie
+    if (p.trees?.length && hour > 0.1 && hour < 0.56) {
+      const noon = hour > 0.2 && hour < 0.35,
+        t = p.trees[(noon ? 1 : hour < 0.3 ? 0 : 2) % p.trees.length];
+      return { x: t.x, z: t.z, r: noon ? 4 : 8, mood: noon ? lie : b.i % 3 ? 'graze' : 'browse' };
+    }
+    const noon = (hour > 0.17 && hour < 0.34) || hour > 0.56;
+    return { x: rest[0], z: rest[1], r: 5 + 2.4 * Math.sqrt(h.list.length), mood: noon ? lie : 'graze' };
+  }
   update(dt, who, speed, hour) {
     dt = Math.min(dt, 0.1);
     const { herds, land } = this,
@@ -121,7 +135,9 @@ export class Drinkers {
         let [x, z, yaw, low, lie, up = 0] = this.#post(h, b, hour),
           v = 0,
           to = yaw;
-        const t = p.kite && this.#kite(p.kite, b, who);
+        const t = p.kite && this.#kite(p.kite, b, who),
+          zone = h.shy > 0 ? null : this.#zone(h, b, hour);
+        let how = null;
         if (t?.held) {
           // round and round along the stones
           v = t.near ? 6.5 * (0.8 + 0.3 * b.seed) : 1.2;
@@ -143,7 +159,26 @@ export class Drinkers {
           // some way off they stop, and look back
           to = Math.atan2(b.x - who.x, b.z - who.z);
           low = lie = up = 0;
+        } else if (
+          zone &&
+          !up &&
+          !(wary && b.lie < 0.5) &&
+          Math.hypot(b.x - zone.x, b.z - zone.z) < zone.r + (b.home ? 9 : 1)
+        ) {
+          b.home = true; // it is there, and does as it likes
+          how = habit(b, dt, {
+            way: 'gazelle',
+            mood: b.size < 0.7 && zone.mood === 'graze' ? 'young' : zone.mood,
+            mates: h.list,
+            walk: 0.8,
+            home: zone,
+          });
+          ({ v, yaw: to, low, lie } = how);
+          const o = h.list.find(o => o !== b && Math.hypot(o.x - b.x, o.z - b.z) < 1);
+          if (o && !lie && b.doing !== 'nuzzle' && b.doing !== 'play')
+            [v, to] = [Math.max(v, 0.5), Math.atan2(o.x - b.x, o.z - b.z)];
         } else {
+          b.home = false;
           // one behind the other as long as there is some way to go
           const lead = h.list[b.i - 1],
             d = Math.hypot(b.x - x, b.z - z);
@@ -159,15 +194,30 @@ export class Drinkers {
             lie = up = 0;
             if (t?.out) to = t.out;
           } else if (d > 0.9) low = 0.1;
+          if (v) busy(b, 'walk', dt);
+          else if (up) busy(b, 'browse', dt);
+          else if (thirsty(hour)) {
+            // each drinks for as long as it likes, looks up, and drinks again
+            b.sip = (b.sip ?? 3 * Math.random()) - dt;
+            if (b.sip < 0) b.sip = (b.sips = !b.sips) ? 4 + 9 * Math.random() : 1.4 + 4 * Math.random() ** 2;
+            if (b.i) low = b.sips ? 1 : 0;
+            busy(b, low > 0.5 ? 'drink' : 'look', dt);
+          }
           if (wary) {
             low = up = 0;
             if (!v && !lie) to = b.yaw + Math.max(-0.6, Math.min(0.6, wrap(Math.atan2(b.x - who.x, b.z - who.z) - b.yaw)));
           } // prettier-ignore
         }
+        if (h.shy > 0) drop(b);
         const off = wrap(to - b.yaw),
           k = r => 1 - Math.exp(-dt * r);
         b.yaw += off * k(v > 3 ? 4 : 2);
         b.bank += ((v > 3 ? -off * 0.25 : 0) - b.bank) * k(4);
+        if (how?.bank) b.bank = how.bank;
+        b.look =
+          (b.look ?? 0) +
+          ((how?.look ?? (!v && !b.i && thirsty(hour) ? 0.9 * Math.sin(b.did ?? 0) : 0)) - (b.look ?? 0)) *
+            k(5);
         b.lie += (lie - b.lie) * k(1.5);
         b.v = within(b, b.v + ((b.lie > 0.3 ? 0 : v) - b.v) * k(v > b.v ? 3 : 2.4), dt);
         const X = b.x,
@@ -179,7 +229,8 @@ export class Drinkers {
         b.y += (land.h(b.x, b.z) - b.y) * k(14);
         b.low += (low - b.low) * k(low < b.low ? 5 : 1.6);
         b.step += dt * (b.v < 3 ? b.v * 5.4 : 11 + b.v * 0.4);
-        b.hop = b.v > 6 && h.shy > 71 ? 0.75 * Math.max(0, Math.sin(b.step * 0.5 + b.seed * 6)) : 0; // stiff-legged leaps, to show they have seen you
+        b.hop =
+          b.v > 6 && h.shy > 71 ? 0.75 * Math.max(0, Math.sin(b.step * 0.5 + b.seed * 6)) : (how?.hop ?? 0); // stiff-legged leaps, to show they have seen you
         out.push(b);
       }
     }

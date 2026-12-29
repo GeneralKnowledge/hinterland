@@ -431,7 +431,7 @@ const HABITS = {
     } else G.do = null;
     duet(G, l, dt, C);
     if (cock && !cock.act) for (const b of hens) b.about ??= [cock.x, cock.z, 2.6];
-    if (cock && !G.pair && Math.sin(G.age * 0.4) > 0.2 && !cock.goal)
+    if (cock && !G.pair && Math.sin(G.age * 0.4) > 0.2 && !(cock.v > 0.1))
       still(cock, { low: 0, turn: 0.7 * Math.sin(G.age * 1.3) }); // he keeps watch
     if (G.pair || G.do || (G.next -= dt) > 0 || !hens.length) return;
     G.next = some(4, 11);

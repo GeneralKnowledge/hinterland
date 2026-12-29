@@ -9,6 +9,7 @@ import { fresh, run, best, tired } from './breath.js';
 import { relay } from './chase.js';
 import { crosses, NET } from './drive.js';
 import { hunt } from './pack.js';
+import { habit, bout, busy, drop, post } from './atease.js';
 
 export const COATS = {
     deer: [
@@ -21,7 +22,8 @@ export const COATS = {
 export class Beasts {
   // land: { h(x, z), trunks(x, z, r): [{ x, z }], dark(): 0..1 how dark it is, home(i, j): whether a herd lives in that square of 420 m, or where: { x, z },
   //   season(): 0 spring to 3 winter, if a game has them; warm(), snow(): for breath.js; ground(x, z): for trail.js; fewer(i, j): how many of a herd have
-  //   been killed, lost(i, j): one more is }. trail: a Trail, for a game where deer that were put to flight can be followed. onCry(what, beast): 'deer' for the bark of one that has seen something, 'stag' in autumn.
+  //   been killed, lost(i, j): one more is; part(): the hour, 0 at sunrise: without it they do the same all day; shore(x, z, r, n): as shore.js gives it,
+  //   where they can drink; they go there at dawn and at dusk }. trail: a Trail, for a game where deer that were put to flight can be followed. onCry(what, beast): 'deer' for the bark of one that has seen something, 'stag' in autumn.
   // hunt, for a game where wolves are to be feared and deer can be hunted: { fire(x, z): how far the nearest fire is, bite(b, n), brave: 0..1 how
   // quickly they dare, or a function of the pack that gives it: a pack for which it is less than nothing only watches for a while and goes its way, smell(): whether the walker carries meat }. Then struck() hits what is near, and `dead` holds what lies there, with `meat` on it.
   hunt = null;
@@ -222,6 +224,8 @@ export class Beasts {
         for (const b of up) b.late = b === lead ? 0 : 0.1 + 0.5 * Math.random();
         h.ran = this.time;
         this.onRun?.(h);
+        for (const b of up) drop(b);
+        this.#leave(h, 200);
       } else if (h.mood === 'look' && h.t < -5) {
         h.mood = 'graze';
         calm(up);
@@ -242,8 +246,12 @@ export class Beasts {
       }
     }
     let parts = null;
+    const part = land.part?.();
+    h.now = part === undefined ? 'graze' : bout(part, this.time, hash(h.i, h.j, 934));
+    if (h.mood === 'graze') this.#thirst(h, dt, up, part);
     for (const b of list) {
       const K = PACE.deer;
+      let how = null;
       let v = 0,
         to = b.yaw,
         low = 1,
@@ -292,32 +300,27 @@ export class Beasts {
         const f = b.from ?? threats[0];
         to = b.yaw + Math.max(-1, Math.min(1, wrap(Math.atan2(b.x - f.x, b.z - f.z) - b.yaw))) * 0.3;
       } else {
-        if (b === lead && Math.random() < dt / 90) {
+        if (b === lead && !h.drink && Math.random() < dt / 90) {
           h.x += 50 * (Math.random() - 0.5);
           h.z += 50 * (Math.random() - 0.5);
         }
-        if ((b.wait -= dt) < 0) {
-          const c = b.mum && !b.mum.fall ? b.mum : b === lead ? h : lead,
-            r = b.mum ? 3 : b === lead ? 14 : 13;
-          b.goal = b.goal ? null : [c.x + r * (Math.random() - 0.5), c.z + r * (Math.random() - 0.5)];
-          b.wait = b.goal ? 9 : (b.mum ? 3 : 5) + 12 * Math.random();
-          b.up = !b.goal && Math.random() < 0.3; // one or another always has its head up
+        const c = b.mum && !b.mum.fall ? b.mum : b === lead ? h : lead,
+          n = among(up, b, T);
+        if (h.drink) [v, to, low] = this.#drinks(h, b, up.indexOf(b), dt);
+        else {
+          how = habit(b, dt, {
+            way: b.role === 'stag' ? 'stag' : 'deer',
+            mood: b.mum && h.now === 'graze' ? 'young' : h.now,
+            mates: up,
+            trunk: b.head ? post(b, dt, land.trunks) : null,
+            walk: K.walk,
+            home: { x: c.x, z: c.z, r: b.mum ? 4 : b === lead ? 12 : 11 },
+          });
+          ({ v, yaw: to, low, lie } = how);
+          // not into one another
+          if (n.near < 1.3 && !how.lie && b.doing !== 'nuzzle' && b.doing !== 'play')
+            [v, to] = [Math.max(v, 0.5), Math.atan2(-n.x, -n.z)];
         }
-        const n = among(up, b, T);
-        if (n.near < 1.1 && !b.goal) b.goal = [b.x + n.x * 1.5, b.z + n.z * 1.5];
-        if (b.goal) {
-          const dx = b.x - b.goal[0],
-            dz = b.z - b.goal[1],
-            d = Math.hypot(dx, dz);
-          if (d > 1) {
-            v = d > 14 ? 2.4 : K.walk;
-            to = Math.atan2(dx - n.x, dz - n.z);
-            low = d > 14 ? 0.2 : 0.75;
-          } else {
-            b.goal = null;
-            b.wait = 4 + 8 * Math.random();
-          }
-        } else if (b.up) low = 0.1;
         if (b.role === 'stag' && (this.land.season?.() ?? 1) === 2) {
           b.call = (b.call ?? 20 * Math.random()) - dt;
           if (b.call < 0) {
@@ -332,15 +335,104 @@ export class Beasts {
         }
       }
       b.lie = (b.lie ?? 0) + (lie - (b.lie ?? 0)) * (1 - Math.exp(-dt * 3));
+      if (b.lie > 0.3 && v < 3) v = 0; // up first
       if ((h.mood !== 'flee' || b.late > 0) && !(b.held > 0)) run(b.breath, dt, v, this.#how(b));
       const was = v > 3 && this.nets.length ? { x: b.x, z: b.z } : null;
       b.pressed = v > 3 ? this.#pressed(b, threats) : 0;
       if (was) to = this.#nets(b, to);
       this.#move(b, dt, v, to, low);
+      b.look = (b.look ?? 0) + ((how?.look ?? 0) - (b.look ?? 0)) * (1 - Math.exp(-dt * 5));
+      b.tip = (b.tip ?? 0) + ((how?.tip ?? 0) - (b.tip ?? 0)) * (1 - Math.exp(-dt * 6));
+      b.hop = how?.hop ?? 0;
+      if (how?.bank) b.bank = how.bank;
+      if (!how && !h.drink) drop(b);
       if (was) this.#tangled(b, was);
       if (wary && !b.hid) this.trail?.step(b.id, b, this.time, { tired: tired(b.breath), hurt: b.hurt ?? 0, ground: land.ground?.(b.x, b.z) ?? 0 }); // prettier-ignore
     }
     if (parts) this.#part(h, parts);
+  }
+  // At first light and at dusk they go down to the water one behind the other, stand side by side along it, and every now and then a head comes up.
+  #thirst(h, dt, up, part) {
+    const { land } = this;
+    if (part === undefined || !land.shore) return;
+    const f = part - Math.floor(part),
+      due = f > 0.93 || f < 0.05 || (f > 0.55 && f < 0.69);
+    // where it was is under water: a brook that has been dammed, or has risen
+    if (h.pool?.at && land.wet?.(h.pool.at[0].x, h.pool.at[0].z) > 0.25) {
+      if (h.drink) [h.x, h.z] = [h.drink.from.x, h.drink.from.z];
+      h.pool = h.drink = null;
+    }
+    if (h.drink) {
+      h.drink.t += dt;
+      if (up.every(b => (b.drank ?? 0) > b.thirst) || h.drink.t > 420) this.#leave(h, 700);
+      return;
+    }
+    if (!due || this.time < (h.sated ?? 0)) return;
+    if (!h.pool || Math.hypot(h.pool.from.x - h.x, h.pool.from.z - h.z) > 90)
+      h.pool = { from: { x: h.x, z: h.z }, at: land.shore(h.x, h.z, 260, up.length) };
+    if (!h.pool.at) return void (h.sated = this.time + 60);
+    h.drink = { t: 0, at: h.pool.at, from: { x: h.x, z: h.z } };
+    for (const b of up) Object.assign(b, { drank: 0, thirst: 22 + 40 * Math.random() });
+    // new here: they were on their way before anybody looked
+    if (this.time - (h.since ??= this.time) < 1)
+      up.forEach((b, i) => {
+        const p = this.#stand(h, i),
+          back = 0.6 + (hash(h.i, h.j, 935) < 0.5 ? 0 : 6 + 2.4 * i);
+        b.x = p.x + Math.sin(p.yaw) * back;
+        b.z = p.z + Math.cos(p.yaw) * back;
+        b.y = land.h(b.x, b.z);
+        b.yaw = p.yaw;
+      });
+  }
+  #stand(h, i) {
+    const { at } = h.drink,
+      p = at[i % at.length],
+      row = Math.floor(i / at.length) * 1.9; // no room at the edge: behind the others
+    return row
+      ? { x: p.x + Math.sin(p.yaw) * row, z: p.z + Math.cos(p.yaw) * row, yaw: p.yaw, water: p.water }
+      : p;
+  }
+  #leave(h, dry) {
+    if (!h.drink) return;
+    // back to where they came from, or a little nearer
+    const { from, at } = h.drink,
+      d = Math.hypot(from.x - at[0].x, from.z - at[0].z) || 1,
+      k = Math.min(1, 45 / d);
+    h.x = at[0].x + (from.x - at[0].x) * k;
+    h.z = at[0].z + (from.z - at[0].z) * k;
+    h.drink = null;
+    h.sated = this.time + dry;
+  }
+  // What one of them does about it: [how fast, which way, head down].
+  #drinks(h, b, i, dt) {
+    const p = this.#stand(h, i),
+      d = Math.hypot(b.x - p.x, b.z - p.z),
+      before = i && h.list.filter(o => !o.hid)[i - 1];
+    if (d > 9 && before && Math.hypot(before.x - p.x, before.z - p.z) > 7) {
+      // one behind the other, as long as there is some way to go
+      const e = Math.hypot(b.x - before.x, b.z - before.z);
+      busy(b, 'walk', dt);
+      return [
+        e > 2.6 ? Math.min(2.2, 0.75 + (e - 2.6) * 0.4) : 0,
+        Math.atan2(b.x - before.x, b.z - before.z),
+        0.25,
+      ];
+    }
+    if (d > (b.there ? 0.8 : 0.3)) {
+      b.there = false;
+      busy(b, 'walk', dt);
+      return [Math.min(1.15, 0.25 + d * 0.6), Math.atan2(b.x - p.x, b.z - p.z), 0.2];
+    }
+    b.there = true;
+    b.sip = (b.sip ?? 2 * Math.random()) - dt;
+    if (b.sip < 0) {
+      b.sips = !b.sips;
+      b.sip = b.sips ? 5 + 9 * Math.random() : 1.5 + 4 * Math.random() ** 2;
+    }
+    if (b.sips) b.drank = (b.drank ?? 0) + dt;
+    b.water = p.water; // where the lips go
+    busy(b, b.sips ? 'drink' : 'look', dt);
+    return [0, p.yaw, b.sips ? 1 : 0];
   }
   // Which way it goes from the one it is most afraid of; from a whole line of people, away from the line.
   #away(b, threats, f) {
@@ -473,13 +565,16 @@ export class Beasts {
         v = d > want + 25 ? 5.5 : 1.8;
       } else if ((b.wait -= dt) < 0) {
         b.wait = 5 + 9 * Math.random();
-        b.stroll = !b.stroll;
+        b.stroll = Math.random() < 0.35;
       }
       if (!v && b.stroll) {
         to = a + this.pack.side * 1.57;
         v = 1.3;
       }
-      this.#move(b, dt, v, to, v ? 0.35 : 0);
+      if (v) {
+        this.#straight(b);
+        this.#move(b, dt, v, to, 0.35);
+      } else this.#idles(b, dt, pack.list, 'graze');
       if (d < 260) gone = false;
       out.push(b);
     });
@@ -487,6 +582,22 @@ export class Beasts {
       this.pack = null;
       this.packIn = (shy ? 300 : 120) + 200 * Math.random();
     }
+  }
+  // Nothing to do just now: they sniff about, scratch, sit, play, and look over at whoever is there.
+  #idles(b, dt, mates, mood) {
+    const { v, yaw, low, lie, look, tip, hop, bank } = habit(b, dt, { way: 'wolf', mood, mates, walk: 0.9 }),
+      ease = k => 1 - Math.exp(-dt * k);
+    this.#move(b, dt, b.lie > 0.3 ? 0 : v, yaw, low);
+    b.lie = (b.lie ?? 0) + (lie - (b.lie ?? 0)) * ease(2);
+    b.look = (b.look ?? 0) + (look - (b.look ?? 0)) * ease(5);
+    b.tip = (b.tip ?? 0) + (tip - (b.tip ?? 0)) * ease(5);
+    b.hop = hop;
+    if (bank) b.bank = bank;
+  }
+  // Whoever runs or hunts has nothing else in mind.
+  #straight(b) {
+    if (b.doing) Object.assign(b, { lie: 0, look: 0, tip: 0, hop: 0 });
+    drop(b);
   }
   #dares() {
     const { brave = 0.02 } = this.hunt;
@@ -500,6 +611,7 @@ export class Beasts {
       was = minds.map(m => m.rush),
       bites = hunt(minds, prey, dt, how);
     minds.forEach((m, i) => {
+      this.#straight(m.b);
       const { b } = m,
         dx = m.x - b.x,
         dz = m.z - b.z,
@@ -514,6 +626,7 @@ export class Beasts {
   // Still some way behind it: chase.js says who runs in front and who cuts the corner.
   #relay(dt, b, out) {
     const { list } = this.pack;
+    list.forEach(w => this.#straight(w));
     relay(list, b, this.pack).forEach(({ x, z, v }, i) => {
       const w = list[i];
       this.#move(w, dt, run(w.breath, dt, v, this.air), Math.atan2(w.x - x, w.z - z), 0.3);
@@ -594,7 +707,19 @@ export class Beasts {
           w.off -= dt;
           v *= 0.6;
         }
-        this.#move(w, dt, v, v ? Math.atan2(w.x - x - n.x, w.z - z - n.z) : Math.atan2(w.x - b.x, w.z - b.z), b.fall ? (v ? 0.4 : 1) : 0.7); // prettier-ignore
+        if (b.fall && !v) {
+          // they eat, and look up; one after the other has had enough, and lies down with it still in sight
+          if (P.fed > 25 + 50 * w.seed) this.#idles(w, dt, list, 'rest');
+          else {
+            const t = busy(w, 'eat', dt) + w.seed * 20,
+              up = Math.sin(t * 0.9) > 0.86;
+            this.#move(w, dt, 0, Math.atan2(w.x - b.x, w.z - b.z), up ? 0.1 : 0.94 + 0.06 * Math.sin(t * 6));
+            w.look = up ? 0.8 * Math.sin(t * 0.4) : 0.25 * Math.sin(t * 2.3);
+          }
+        } else {
+          this.#straight(w);
+          this.#move(w, dt, v, v ? Math.atan2(w.x - x - n.x, w.z - z - n.z) : Math.atan2(w.x - b.x, w.z - b.z), b.fall ? 0.4 : 0.7); // prettier-ignore
+        }
         if (far(w, who) < 260) out.push(w);
       });
     if (list.every(w => far(w, who) > 330)) {
@@ -767,7 +892,7 @@ export class Beasts {
         b.looks = 0.12;
         b.along = this.#steep(b, to);
         // one that is only strolling there thinks better of it
-        if (b.along !== null && b.goal) b.goal = null;
+        if (b.along !== null && v < 3) ((b.goal = null), (b.bent = b.along));
       }
       to = b.along ?? to + (b.turn ?? 0);
     }
@@ -781,6 +906,7 @@ export class Beasts {
     if (b.v < 3 && !b.drop && land.h(b.x, b.z) - land.h(x, z) > 1.1 * b.v * dt + 0.04) {
       b.v = 0;
       b.goal = null;
+      b.bent = b.yaw + 2.6; // and turns round
     } else {
       b.x = x;
       b.z = z;

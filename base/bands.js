@@ -177,6 +177,7 @@ export class Bands {
       day,
     );
     b.ways.because.guests = e?.id;
+    for (const m of men) this.#came(m, b, day);
     return b;
   }
 
@@ -214,6 +215,7 @@ export class Bands {
       had = b.food;
     b.food = clamp(b.food + n * ((CAUGHT[season] + 0.05 * (b.ways.fours ?? 0)) * luck - 0.96), 0, n * 7);
     for (const m of b.men) m.hp = Math.min(0.95, m.hp + 0.2);
+    this.#nights(b, day, season, had);
     this.#work(b, day, luck, season);
     // What the wood does to them. It counts for more when things are bad.
     const need = had < n ? 1 : had < n * 3 ? 0.5 : 0.15,
@@ -228,7 +230,10 @@ export class Bands {
       // Others heard of them, the more so the more there is to hear.
       if (b.men.length < 12 && this.r() < 0.02 + 0.05 * b.sure) {
         const m = this.#leaves(b.from, 'followed', day);
-        if (m) b.men.push(m);
+        if (m) {
+          b.men.push(m);
+          this.#came(m, b, day);
+        }
       }
       return;
     }
@@ -237,6 +242,47 @@ export class Bands {
     if (gathers(b.ways, this.sky(day)) && b.men.length > 7) this.#crowd(b);
     if (day - b.moved > 26 + (b.men[0].i % 20)) this.move(b);
     if (b.men.length >= FULL && b.ways.night && this.list.length < MOST) this.#split(b);
+  }
+  get lives() {
+    return this.trade.lives;
+  }
+  // What drove somebody out here goes with them.
+  #came(m, b, day) {
+    const L = this.lives,
+      home = this.#place(m.from)?.name;
+    if (m.why === 'hungry') L.spell(m.i, { thing: 'bread', way: 'without', from: day - 25, day, until: day, share: 1, usual: 0.2, hard: 0.5 + 0.4 * hash(m.i, 2, 2071) }); // prettier-ignore
+    if (m.why === 'robbed') L.happened({ day, who: [m.i], thing: 'robbers', did: hash(m.i, 3, 2071) < 0.5 ? 'ran' : 'stood', place: 'the road', danger: 0.7, loss: 0.5, hurt: 0.3 * hash(m.i, 4, 2071) }); // prettier-ignore
+    if (m.why === 'empty')
+      L.happened({ day, who: [m.i], thing: home, did: 'watched', place: home, loss: 0.7, common: 0.3 });
+  }
+  // The nights. In winter, and where there are any, one hears the wolves; most sleep through it. Whoever has once seen what they do lies awake, night after
+  // night, and at some point somebody can bear no more. Nothing here is drawn from chance that anything else depends on.
+  #nights(b, day, season, had) {
+    const howl = hash(number(b.id), Math.floor(day), 2073) < [0.14, 0.08, 0.16, 0.34][season],
+      hungry = had < b.men.length ? 0.8 : had < 2 * b.men.length ? 0.3 : 0;
+    for (const m of [...b.men]) {
+      if (m.out) continue;
+      const near = howl ? 0.3 + 0.6 * hash(m.i, Math.floor(day), 2074) : 0,
+        out = this.lives.night(
+          m.i,
+          { around: near ? [{ thing: 'wolf', near }] : [], hungry, cold: season === 3 ? 0.5 : 0 },
+          day,
+        );
+      if (!out) continue;
+      const why = out.from.filter(id => !String(id).startsWith('x'));
+      // what everybody there has seen before is no news
+      if (out.n < 3)
+        this.#note(
+          b,
+          'broke',
+          { to: b.id, name: m.n, what: out.about ?? out.most, how: out.does, why, w: 1 },
+          day,
+        );
+      // whoever runs from it runs home, if there is one; the others have to live with what they see
+      // and nobody can go on like that for ever
+      if ((out.turn === 'away' || out.n > 2) && b.men.length > 3 && !this.held(b)) this.#home(b, m, 'afraid');
+      else this.lives.happened({ day, who: b.men.filter(q => q !== m && this.lives.temper(q.i).open > 0.6).map(q => q.i), thing: m.i, did: 'held', living: 1, danger: 0.1, loss: 0.25 }); // prettier-ignore
+    }
   }
   // What yesterday's work has left, and what today brings home. Nothing here is drawn from the band's own chances, so that it changes no story.
   #work(b, day, luck, season) {
@@ -306,6 +352,9 @@ export class Bands {
       if (b.men.length < 3) return;
       const m = b.men.splice(Math.floor(this.r() * b.men.length), 1)[0],
         o = this.#note(b, e.kind, { what: e.what, name: m.n, w: 1 }, day);
+      this.lives.forget(m.i);
+      // one lay still, one ran, and one went at them with a burning branch; what they did then they will do again
+      this.lives.happened({ day, id: o?.id, who: b.men.map(q => q.i), thing: e.what, did: i => ['lay still', 'ran', 'struck', 'shouted', 'hid'][Math.floor(5 * hash(i, 1, 2071))], place: 'the camp', when: 'dark', came: 1, danger: 0.85, loss: 0.5, relief: 0.2, common: 0.3 }); // prettier-ignore
       if (ways.sign === e.what) {
         this.#sure(b, -0.35);
         if (b.sure < 0.2) this.#drop(b, o, day);
@@ -316,6 +365,24 @@ export class Bands {
       takes = !ways.sign ? this.r() < 0.4 * e.n : !mine && b.sure < 0.2 && this.r() < 0.4 * e.n;
     if (takes) w = 1;
     const o = this.#note(b, e.kind, { what: e.what, w }, day);
+    const spared = e.kind === 'beasts spared',
+      // the one who was awake saw it best; the others have it from them
+      saw = b.men[Math.floor(b.men.length * hash(b.men[0].i, Math.floor(day), 2072))].i;
+    const tell = (who, more) => this.lives.happened({ day, id: o?.id, who, thing: e.what, relief: 0.9, living: 1, ...more }), // prettier-ignore
+      night = {
+        did: i => ['lay still', 'watched', 'hid', 'held'][Math.floor(4 * hash(i, 5, 2071))],
+        place: 'the camp',
+        when: 'dark',
+        came: 1,
+        danger: 0.6,
+      };
+    if (spared) {
+      tell([saw], { ...night, wonder: 0.75 });
+      tell(
+        b.men.map(q => q.i).filter(i => i !== saw),
+        { ...night, wonder: 0.3, common: 0.5 },
+      );
+    } else tell([saw], { did: 'ate', place: 'the wood', when: 'morning', danger: 0.35 * e.n, wonder: 0.75 });
     if (mine) this.#sure(b, 0.16 * e.n);
     else if (takes) {
       ways.sign = e.what;

@@ -190,6 +190,10 @@ const flowers = {
     if (!best || best.n < 12) return null;
     best.y = sample(best.x, best.z);
     best.a = 1.2; // the sun beside the camera
+    best.nest = g.nests
+      .places(best.x, best.z, 40, flowers.day + flowers.T)
+      .filter(n => n.chicks)
+      .sort((a, b) => hypot(a.x - best.x, a.z - best.z) - hypot(b.x - best.x, b.z - best.z))[0];
     return best;
   },
   day: 35,
@@ -200,14 +204,29 @@ const flowers = {
     const l = (g.butterflies?.list ?? []).filter(b => hypot(b.x - it.x, b.z - it.z) < 13),
       b = keep(it, 'one', l, b => b.does === 'courts') ?? null;
     if (b) follow(it, 'fly', b, dt, 3.5);
+    const n = it.nest && g.nests.on.get(it.nest.id);
+    if (n && f.t > 29 && n.old.some(b => b.at === 'rim' && b.fed)) it.fed = true;
   },
+  // on past the butterfly to the nest, until somebody has come with a worm
+  done: (g, it) => !it.nest || it.fed,
+  waits: 40,
   say: [
     [2, 'Where the woodcutters were, the light gets in.'],
     [9, 'Flowers come that had waited years for it, and whatever lives by flowers.'],
+    [
+      27,
+      (g, it) => {
+        const n = it.nest && g.nests.on.get(it.nest.id)?.young.length;
+        return n
+          ? `On a stump, a pair of blackbirds with ${n === 3 ? 'three' : 'four'} mouths to fill.`
+          : null;
+      },
+    ],
   ],
   shots: [
     { secs: 10, wide: 46, eye: (it, f, u) => { const p = round(13 - 6 * u, 0, it.a, 0.7)(it, u); return spot(p.x, p.z, 0.7); }, look: it => spot(it.x, it.z, 0.3) },
     { secs: 15, wide: 24, eye: (it, f, u) => { const c = it.fly ?? it, p = round(it.fly ? 0.85 : 4, 0, it.a + 0.3, 0.8)(c, u), q = spot(p.x, p.z, 0.3); return { ...q, y: max(q.y, it.fly ? it.fly.y + 0.22 : 0) }; }, look: it => it.fly ?? spot(it.x, it.z, 0.25) },
+    { secs: 14, wide: 26, eye: (it, f, u) => { const n = it.nest; if (!n) return flowers.shots[1].eye(it, f, u); const p = round(1.1 - 0.4 * u, 0, it.a + 0.2, 0.6)(n, u); return { ...p, y: max(n.y + 0.36, top(p.x, p.z) + 0.3) }; }, look: it => (it.nest ? { ...it.nest, y: it.nest.y + 0.09 } : flowers.shots[1].look(it)) },
   ], // prettier-ignore
 };
 const meadow = {
@@ -375,7 +394,15 @@ const toadstools = {
     const l = it.one ? [] : g.under.near(it.x, it.z, 1.6).filter(o => o.name === 'agaric');
     if (l.length) it.one = l.reduce((a, o) => (o.s > a.s ? o : a));
   },
-  say: [[2, (g, it) => (it.one ? 'When the year grows old the wood sends these up in a night, always beside a birch, a fir or a pine.' : null)]],
+  say: [
+    [
+      2,
+      (g, it) =>
+        it.one
+          ? 'When the year grows old the wood sends these up in a night, always beside a birch, a fir or a pine.'
+          : null,
+    ],
+  ],
   shots: [
     { secs: 7, wide: 42, eye: (it, f, u) => { const p = round(5.5 - 2.6 * u, 0, it.a - 0.2, 0.3)(it, u); return spot(p.x, p.z, 0.85 - 0.45 * u); }, look: it => spot(it.x, it.z, 0.1) },
     { secs: 14, wide: 31, eye: (it, f, u) => { const p = round(1.65 - 0.4 * u, 0, it.a + 0.25, 0.75)(it, u); return spot(p.x, p.z, 0.2 - 0.04 * u); }, look: it => spot(it.x, it.z, 0.1) },
@@ -533,7 +560,7 @@ const wolves = {
 // What holds them all together: one family stops the water, and everybody else moves in.
 const beavers = {
   place: g => ({ x: DAM.x - 40, z: DAM.z, g }),
-  day: 12,
+  day: 21, // the swans' young are out
   T: 0.35,
   passes: t => 3.255 * soft((t - 3) / 15), // a month's work, for three days and nights that are seen
   aside: () => ({ x: DAM.x - 60, z: DAM.z + 34 }),
@@ -547,6 +574,11 @@ const beavers = {
     g.beavers.built = soft((f.t - 3) / 15);
     const l = beavers.herd(g);
     if (l.length) follow(it, 'deer', mean(l), dt, 0.8);
+    const s = beavers.swans(g);
+    if (s) {
+      follow(it, 'swan', keep(it, 'she', s.old, b => s.young.some(y => y.up && hypot(y.x - b.x, y.z - b.z) < 0.6)), dt, 2); // prettier-ignore
+      it.rides ||= f.t > 49 && s.young.some(y => y.up > 0.9);
+    }
     const b = keep(it, 'one', beavers.out(g), b => b.do === 'push' || b.do === 'carry' || b.swim);
     if (!b) return;
     it.at ??= { x: b.x, y: b.y, z: b.z };
@@ -554,6 +586,8 @@ const beavers = {
     for (const c of ['x', 'y', 'z']) it.at[c] += (b[c] - it.at[c]) * k;
   },
   end: g => (g.beavers.built = null),
+  swans: g =>
+    [...g.fowl.on.values()].flatMap(e => e.families).find(q => q.kind === 'swan' && q.young.length && hypot(q.old[0].x - DAM.x + 60, q.old[0].z - DAM.z) < 90), // prettier-ignore
   out: g => (g.beavers.family?.out ?? []).filter(b => b.under < 0.4),
   herd: g =>
     [...g.woods.beasts.herds.values()]
@@ -564,7 +598,8 @@ const beavers = {
     [11, 'They want deep water at their own front door, and nothing more.'],
     [21, 'But the pond stays when the summer is dry, and others find it.'],
     [34, g => (beavers.herd(g).length ? 'Swans, ducks, frogs, trout. And before dark the deer come down to it.' : 'Swans, ducks, frogs and trout, and deer in the wood behind.')],
-    [50, 'Nobody here knows of all the others. The water does.'],
+    [53, (g, it) => (!beavers.swans(g) ? null : it.rides ? 'When the young swans have swum enough, they ride.' : 'The swans bring out their young on it.')],
+    [64, 'Nobody here knows of all the others. The water does.'],
   ], // prettier-ignore
   shots: [
     { secs: 20, wide: 48, eye: (it, f, u) => rel(30 - 24 * u, 22 - 8 * u, 34 - 15 * u), look: () => rel(-20, -4, 0) },
@@ -584,10 +619,11 @@ const beavers = {
       eye: (it, f, u) => {
         // over the water before them
         const p = it.deer ?? { x: DAM.x - 80, z: DAM.z - 32 }, x = DAM.x - 48 - p.x, z = DAM.z - p.z, d = hypot(x, z), k = min(11 - 3 * u, d) / d;
-        return spot(p.x + x * k, p.z + z * k, 1);
+        return spot(p.x + x * k, p.z + z * k, 2.3); // over the reeds
       },
       look: (it, f) => { const p = it.deer; return p ? { ...p, y: p.y + 0.7 } : { x: DAM.x - 80, y: now.level + 0.6, z: DAM.z - 32 }; },
     },
+    { secs: 14, wide: 24, eye: (it, f, u) => { const p = it.swan ?? { x: DAM.x - 80, z: DAM.z - 20 }, q = round(7 - 1.5 * u, 0, 0.9, 0.6)(p, u); return spot(q.x, q.z, 0.75); }, look: it => (it.swan ? { ...it.swan, y: it.swan.y + 0.3 } : spot(DAM.x - 80, DAM.z - 20, 0.4)) },
     { secs: 17, wide: 48, eye: (it, f, u) => ({ x: DAM.x - 62 + 74 * u, y: now.level + 1.1 + 52 * u ** 1.8, z: DAM.z + 34 * u }), look: (it, f, u) => ({ x: DAM.x - 76 - 60 * u, y: now.level + 0.7 + 34 * soft(u * 1.1 - 0.25), z: DAM.z - 30 + 26 * u }) }, // into the evening
   ], // prettier-ignore
 };
@@ -598,5 +634,18 @@ export const nature = {
   about: 'One flight through a year in the wild: who drinks, who hunts, and what holds them all together.',
   sky: 'clear',
   own: true,
-  flow: (g, w) => new Flow(g, w, [deer, stream, flowers, meadow, goats, desert, starlings, toadstools, bear, wolves, beavers]),
+  flow: (g, w) =>
+    new Flow(g, w, [
+      deer,
+      stream,
+      flowers,
+      meadow,
+      goats,
+      desert,
+      starlings,
+      toadstools,
+      bear,
+      wolves,
+      beavers,
+    ]),
 };

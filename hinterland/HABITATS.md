@@ -119,6 +119,11 @@ While they are small, up to three cygnets at a time climb on to a parent's back 
 A calf, kid or young gazelle goes to its mother every few minutes*, about every four hours in life, stands at her flank with its head to her tail and pushes for more. She stands still, turns her head to it, and ends it
 by walking on. It drinks for 14 to 38 seconds*; water deer were timed at one to two minutes in their first weeks, and red deer go on into October or November. A deer calf lies hidden in the fern all spring*, and its mother comes to it.
 
+## A nest
+
+Where a wood was cut last, a pair of blackbirds builds on a stump*, one pair to 45 m*. The first eggs come late in April, three or four; she sits on them for about thirteen days, and two weeks later the young are
+gone. Real ones raise two or three broods a year, these three*. Both parents bring worms, each about once a minute in the game*, to the chick that is hungriest*. Whoever comes within 5.5 m* is scolded, and nothing is brought until they have gone.
+
 ## Wolves at home
 
 Here and there*, far from houses and roads, wolves have dug out a warren. The pups come out about three weeks old and are there until autumn. One grown wolf stays with them; another comes home from the
@@ -175,6 +180,7 @@ What grows changes with height, as in the Alps, squeezed into a land whose highe
 ## From
 
 - Young ones: [water deer, with red deer compared](https://www.wildlifeonline.me.uk/animals/article/water-deer-reproduction-suckling-behaviour) · [cygnets](https://birdfact.com/articles/baby-swans)
+- Blackbirds: [the numbers](https://bto.org/learn/about-birds/birdfacts/blackbird) · [nest and food](https://www.songbird-survival.org.uk/songbirds/blackbird)
 - Wolves: [families](https://www.wolf.org/wolf-info/wild-kids/wolf-families) · [what they do when people come](https://www.frontiersin.org/articles/10.3389/fevo.2022.792916/full)
 
 [Alder](https://www.forestresearch.gov.uk/tools-and-resources/tree-species-database/common-or-black-alder-car/) ·

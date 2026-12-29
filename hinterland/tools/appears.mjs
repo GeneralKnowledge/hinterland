@@ -63,6 +63,8 @@ const got = await p.evaluate(
             if (d > 30) continue;
             bodies = Math.max(bodies, list.length);
             const act = q.act ?? '',
+              k = crowd.known?.get(q.id),
+              at = k?.seen >= crowd.tick - 1 ? k : q, // where they were drawn
               has = USES[act]?.walks
                 ? act
                 : (q.gear ?? -1) >= 0
@@ -73,8 +75,8 @@ const got = await p.evaluate(
                       ? 'load'
                       : '';
             here.set(q.id, {
-              x: q.x,
-              z: q.z,
+              x: at.x,
+              z: at.z,
               act,
               has,
               d,

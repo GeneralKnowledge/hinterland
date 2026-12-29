@@ -925,6 +925,7 @@ export function guise(id, { sign = null, skins = 1, first = false } = {}) {
   if (h(9) < 0.3) wear += scar;
   return { wear, build: h(11) + h(12) - 0.7 };
 }
+const NOGAP = [0, 0];
 export class Crowd {
   // uFolk: { value: [colour of each people] }; uFire: { value: Vector4 }, the nearest fire and how strong it is. mat: what things made with a Mason
   // are drawn with. into: a THREE.Group that stands at 0, 0, 0, for people in a room of their own (stage.enter): they are put in it, and lit by its lamps. With mat (and stage.moves) people really hold their tools, baskets and buckets (uses.js); without, these are part of the body's shape.
@@ -1145,11 +1146,27 @@ export class Crowd {
             look: 0,
           }),
         );
+      const { x: px, z: pz } = k;
       const begins = this.moves && p.from && !(k.seen >= this.tick - 1) && p.from; // they were a picture until now (Throng), and go on as they were
       if (begins) Object.assign(k, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, go: Math.min(4, (p.go ?? 0) / (1.35 * (p.tall ?? 1))) }); // prettier-ignore
+      // Nobody is suddenly somewhere else. Where whoever moves them puts them further on than anybody can run, they walk the rest: gap is how far they still are from there.
+      if (this.moves && !begins && dt > 0 && dt < 0.12) {
+        const g = k.gap,
+          gx = p.x + (g?.[0] ?? 0) - px,
+          gz = p.z + (g?.[1] ?? 0) - pz,
+          loose = !p.down && !p.fray && !p.plays && !p.seat && !p.hauls && !p.touch && !p.piece;
+        if (!loose) k.gap = null;
+        else if (k.seen === this.tick - 1 && Math.hypot(gx, gz) > 9 * dt + 0.05) k.gap = [px - p.x, pz - p.z];
+        if (k.gap) {
+          const d = Math.hypot(...k.gap),
+            q = Math.max(0, 1 - ((1.6 + 0.8 * d) * dt) / d);
+          k.gap = q > 0 ? k.gap.map(v => v * q) : null;
+        }
+      } else k.gap = null;
+      const [ox, oz] = k.gap ?? NOGAP;
       k.seen = this.tick;
-      const dx = p.x - k.x,
-        dz = p.z - k.z,
+      const dx = p.x + ox - k.x,
+        dz = p.z + oz - k.z,
         far = Math.hypot(dx, dz),
         v = dt > 0 ? far / dt : 0,
         tall = p.tall ?? 1;
@@ -1160,8 +1177,8 @@ export class Crowd {
         p.aside = (c * dx - s * dz) / far;
         p.ahead = -(s * dx + c * dz) / far;
       }
-      k.x = p.x;
-      k.z = p.z;
+      k.x = p.x + ox;
+      k.z = p.z + oz;
       k.y += (p.y - k.y) * (far > 0 && !p.piece ? e(12) : 1);
       k.go += (Math.min(this.moves ? 4 : 1.6, v / (1.35 * tall)) - k.go) * e(7);
       k.ph += (far / (0.68 * tall * (0.55 + 0.45 * Math.max(0.6, k.go)))) * 3.14159 * (v > 0.05 ? 1 : 0);

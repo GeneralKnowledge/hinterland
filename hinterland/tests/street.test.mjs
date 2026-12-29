@@ -226,3 +226,39 @@ test('where houses burn and are built: nobody lives in one that is gone, and who
   T.advance(YEAR * 3 + 9.5);
   assert.equal(text(S.s), text(T.s));
 });
+test('a pot is emptied where somebody stands to empty it, mostly in the morning; from above only where there is an above', async () => {
+  const { TOSS } = await import('../js/street/rules.js'),
+    { TOSS: long } = await import('base/uses.js');
+  assert.equal(TOSS, long);
+  const S = new Street(set({ homes: homes.map(o => ({ ...o, up: o.i % 3 > 0 })) }), {
+    seed: 4,
+    day: 0,
+    past: 0,
+  });
+  let early = 0,
+    late = 0,
+    high = 0;
+  for (let d = 1; d < 80; d++) {
+    S.advance(d + 0.001);
+    for (const id in S.s.way)
+      for (const w of S.s.way[id]) {
+        if (!w[5]?.toss) continue;
+        w[1] < 0.46 ? early++ : late++;
+        assert.ok(!S.pits(S.of(S.s.people[id])), 'whoever has a pit does not throw');
+        if (w[5].toss !== 'window') continue;
+        high++;
+        assert.ok(S.home[S.of(S.s.people[id]).home].up);
+      }
+  }
+  assert.ok(high > 80 && early > 2 * late && late > 20, `${early} early, ${late} late, ${high} from above`);
+});
+test('pits are emptied by night for a penny, and run over where nobody comes', () => {
+  const S = street(2);
+  let trips = 0;
+  for (let d = 1; d < 200; d++) {
+    S.advance(d + 0.12);
+    trips += S.s.log.filter(e => e.kind === 'emptied' && Math.floor(e.day) === S.s.d).length;
+    for (const h of S.houses) assert.ok(!(h.pit > 45.01) && h.coin > -1e6);
+  }
+  assert.ok(trips > 20, `${trips} pits emptied`);
+});

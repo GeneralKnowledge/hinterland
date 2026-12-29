@@ -77,7 +77,7 @@ export function ring(o, s) {
       x = o.x + R * cos(b),
       z = o.z + R * sin(b);
     // half sideways, as people dance who hold hands
-    if (going) return { x, z, yaw: t < 9 ? atan2(sin(b), -cos(b)) + 0.5 : atan2(-sin(b), cos(b)) - 0.5, going, act: undefined }; // prettier-ignore
+    if (going) return { x, z, yaw: t < 9 ? atan2(sin(b), -cos(b)) + 0.5 : atan2(-sin(b), cos(b)) - 0.5, going, act: undefined, exact: true }; // prettier-ignore
     return { x, z, yaw: to(x, z, o.x, o.z), act: t < 19 ? 'idle-subtle' : i % 3 ? 'clapping' : 'cheer-two-arms' }; // prettier-ignore
   });
 }

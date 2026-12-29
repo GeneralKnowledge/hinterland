@@ -88,6 +88,7 @@ export function trodden(e) {
   g.wood.forEach((w, i) => l.push(['wood' + i, w, i ? 0.32 : 0.55]));
   for (const k of ['chop', 'hide', 'net', 'rack', 'saw', 'rake', 'pot', 'bed', 'sacks', 'pole', 'wood'])
     if (q[k]) l.push([k, [g.front, at(q[k])], 0.6]);
+  if (e.privy) l.push(['privy', e.privy.way, 0.7]);
   return l;
 }
 
@@ -177,6 +178,20 @@ export function plan(loners, e, i, date) {
     return true;
   };
 
+  // Round to the back, first thing in the morning; behind a bush one is seen, if only from behind.
+  const visit = () => {
+    const { privy: v } = e;
+    if (!v) return;
+    d.along(v.way);
+    if (v.sort === 'hut' || v.sort === 'wattle') {
+      d.go([v.x, v.z]);
+      d.l.push({ t: d.t, p: d.at, in: true });
+      d.t += 0.004 + 0.004 * h(90);
+    } else d.go([v.x, v.z], 0.004, { act: 'idle-listening', yaw: v.yaw + Math.PI });
+    d.along(back(v.way));
+  };
+  if (o.kind !== 'wheel' && !(o.kind === 'fish' && !i)) (d.wait(0.006 + 0.024 * i), visit());
+
   if (o.kind === 'fish') {
     const end = e.to(q.x, q.z + 0.7),
       rack = spot(q.rack),
@@ -199,7 +214,8 @@ export function plan(loners, e, i, date) {
         d.at = [s.x, s.z];
       }
       d.go(rack, 0.022, { carry: 'catch', act: 'tie', yaw: face(rack, q.rackAt) });
-      mend(0.03, 0.645);
+      mend(0.03, 0.62);
+      visit();
     } else {
       d.wait(0.03 + 0.02 * h(1));
       d.go(end, 0.02, { act: 'idle-foldarms', yaw: low });

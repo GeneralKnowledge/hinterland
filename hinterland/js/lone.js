@@ -91,6 +91,19 @@ export const byLake = () => {
   return round;
 };
 
+// In the mountains north-east of the valley, above the trees' edge and a walk away from where wild goats graze (ibex.js): a stone hut on a level spot, and the
+// way up to it, found by going only where a person can. Nobody lives in it yet.
+const WAY_UP = [[752, 998], [704, 986], [656, 986], [644, 998], [668, 950], [668, 902], [620, 866], [596, 854], [596, 806], [596, 770], [548, 818], [500, 866], [476, 890]]; // prettier-ignore
+let high = null;
+const byGoats = () => {
+  if (!high && ask.ground) {
+    const [x, z] = WAY_UP[0],
+      y = ask.ground(x, z);
+    high = [{ id: 'crag 0', kind: 'crag', x, z, y, yaw: 1.1, k: 41, clear: 12, trod: 5, flat: 6.5, firm: true, trail: WAY_UP }]; // prettier-ignore
+  }
+  return high ?? [];
+};
+
 // The hut of whoever heals people, in the woods outside Birchholt: near enough to be fetched, far enough to be let alone. The way there has to be dry.
 const NEAR = '-1,1:2';
 function apart(o, l) {
@@ -452,6 +465,7 @@ export function loneNear(x, z, r) {
   const l = [];
   if (D(x, z, LAKE.x, LAKE.z) < r + LAKE.r + 60)
     for (const o of byLake()) if (D(o.x, o.z, x, z) < r) l.push(o);
+  for (const o of byGoats()) if (D(o.x, o.z, x, z) < r) l.push(o);
   for (let i = Math.floor((x - r) / SIZE); i <= Math.floor((x + r) / SIZE); i++)
     for (let j = Math.floor((z - r) / SIZE); j <= Math.floor((z + r) / SIZE); j++)
       for (const o of within(i, j)) if (D(o.x, o.z, x, z) < r) l.push(o);
@@ -476,7 +490,7 @@ let tx = NaN,
   tz = NaN,
   now = NONE,
   busy = false;
-export const L = { clear: 0, worn: 0, wet: 0 };
+export const L = { clear: 0, worn: 0, wet: 0, firm: 0 }; // firm: stones laid underfoot, so that a slope doesn't slide away
 function tile(i, j) {
   const key = i + ',' + j;
   let l = tiles.get(key);
@@ -494,7 +508,7 @@ function tile(i, j) {
           const [a, b] = [o.trail[k - 1], o.trail[k]];
           if (Math.min(D(...a, x, z), D(...b, x, z)) < 112) t.push([a[0], a[1], b[0] - a[0], b[1] - a[1]]);
         }
-      return near || t.length ? [{ o: near ? o : null, t }] : [];
+      return near || t.length ? [{ o: near ? o : null, t, firm: o.firm }] : [];
     });
     for (const o of glades)
       if (D(o.x, o.z, x, z) < 95 + o.r) l.push({ o: { ...o, clear: o.r, trod: -9, flat: 0 }, t: [] });
@@ -527,11 +541,11 @@ export function pond(x, z) {
 }
 // The height with somebody living there, and in L how far the trees have been cleared and how bare it is trodden.
 export function lived(x, z, h) {
-  L.clear = L.worn = L.wet = 0;
+  L.clear = L.worn = L.wet = L.firm = 0;
   if (busy || far.on) return h;
   if (about(x, z) === NONE) return h;
   const n = noise(x / 5, z / 5, 1413);
-  for (const { o, t } of now) {
+  for (const { o, t, firm } of now) {
     if (o?.kind === 'wheel') h = basin(o, x, z, h, L);
     else if (o) {
       const d = D(o.x, o.z, x, z);
@@ -557,6 +571,7 @@ export function lived(x, z, h) {
       if (d < 5) {
         L.clear = Math.max(L.clear, 1 - smooth(1.1, 3.2, d));
         L.worn = Math.max(L.worn, 0.55 * smooth(0.95, 0.35, d + 0.35 * n));
+        if (firm) L.firm = Math.max(L.firm, smooth(2.1, 1.1, d + 0.5 * n));
       }
     }
   }

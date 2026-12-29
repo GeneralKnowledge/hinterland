@@ -113,7 +113,10 @@ export function* morning(P, s) {
   }
 }
 export function* evening(P, s) {
-  for (const c of turns(P, s)) if (s.t < 0.6) yield* water(P, s, c);
+  // not where the pasture is so far off that they would come home after supper: that one has been filled in the morning
+  const { well } = P.at,
+    walk = c => way(P.o, well, c.trough).reduce((v, q, i, l) => v + (i && Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1])), 0); // prettier-ignore
+  for (const c of turns(P, s)) if (s.t + (2 * walk(c)) / 1.25 / P.secs < 0.655) yield* water(P, s, c);
 }
 // For those who are past the fields. true if there was something.
 export function* idle(P, s) {

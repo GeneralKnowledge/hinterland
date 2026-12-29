@@ -21,3 +21,17 @@ export function cartAt(id, w, out, up, { donkey = false, camp = null } = {}) {
       : { id, ...at(w, 1.1, out, up), gear: 'collar' };
   return c;
 }
+// Its driver steps aside from `o` by dx, dz and turns: so does the cart, and the donkey.
+export function lead(rig, o, dx, dz, turn, up) {
+  const c = Math.cos(turn),
+    s = Math.sin(turn);
+  for (const q of [rig, rig.beast]) {
+    if (!q) continue;
+    const a = q.x - o.x,
+      b = q.z - o.z;
+    q.x = o.x + dx + a * c + b * s;
+    q.z = o.z + dz - a * s + b * c;
+    q.y = up(q.x, q.z);
+    q.yaw += turn;
+  }
+}

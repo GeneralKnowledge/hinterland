@@ -2,10 +2,12 @@
 // small windows, and living trees for corner posts where the outline goes through them. draw() shows it as far as it has got; the rest are sums.
 //   plan: { pts: [[x, z] ...] round (0, 0), trees: [how thick the tree at each corner is, or 0], door: { i: wall, t: metres along it }, floor: 'boards' | 'earth',
 //     roof: 'straw' | 'grass', ends: 'slope' | 'gable', hearth: { i, t } or nothing,
+//     inner: its inner walls (divide() in plan.js, by rooms here), fine: a porch, carved boards and painted shutters,
 //     steep: how much steeper than usual the roof is, shut: [[wall, t] ...] windows somebody has nailed up (both from mended.js) }
 import { STONE, DAUB, WOOD, THATCH, STRAW, EARTH, GLOW, BURNT } from './homes.js';
 import { grassy } from './climbers.js';
-import { area, around, gables, inset, inside, roof, strips } from './plan.js';
+import { area, around, divide, gables, grown, inside, parts, roof, strips } from './plan.js';
+import { put, stick, rag } from './goods.js';
 import { hash } from './random.js';
 import { lost, straw, LEAKS, OPEN, WALLS } from './ruin.js';
 import { Past, nail, leavings, prop, stub } from './mended.js';
@@ -25,7 +27,9 @@ export const wood = plan =>
   max(
     4,
     round(
-      0.36 * around(plan.pts) +
+      (plan.fine ? 6 : 0) +
+        0.3 * (plan.inner ?? []).reduce((s, w) => s + hypot(w.a[0] - w.b[0], w.a[1] - w.b[1]), 0) +
+        0.36 * around(plan.pts) +
         (plan.floor === 'earth' ? 0.16 : 0.2) * area(plan.pts) -
         0.5 * plan.trees.filter(Boolean).length +
         (plan.hearth ? 2 : 0),
@@ -84,6 +88,24 @@ export function doorFits(plan, i, t) {
   return hi < lo ? null : max(lo, min(hi, t));
 }
 
+// Inner walls for it, by chance k, or none if it is too small: never across the way in, before the fire, or through a window.
+export function inner(plan, k, most = 4) {
+  const { pts, door, hearth } = plan,
+    on = (i, t, s) => {
+      const w = wall(pts, i);
+      return [w.a[0] + w.u[0] * t + w.n[0] * s, w.a[1] + w.u[1] * t + w.n[1] * s];
+    },
+    keep = [[...on(door.i, door.t, 0), 0.95], [...on(door.i, door.t, 1), 0.85]]; // prettier-ignore
+  if (hearth) keep.push([...on(hearth.i, hearth.t, 0), 1.2], [...on(hearth.i, hearth.t, 1.1), 1.25]);
+  pts.forEach((_, i) => windows(plan, i).forEach(t => keep.push([...on(i, t, 0), 0.55])));
+  return divide(pts, { luck: n => hash(k, n, 1701), keep, most });
+}
+const gap = w => {
+  const L = hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]),
+    u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L];
+  return { L, u, x: w.a[0] + u[0] * w.t, z: w.a[1] + u[1] * w.t };
+};
+export const GAP = { wide: 1.04, high: 1.9 }; // a doorway between two rooms
 // Where the hearth goes: the longest wall without a door in it, in the middle; nowhere if every wall is short.
 export function hearthFor(plan) {
   const l = plan.pts
@@ -132,32 +154,61 @@ function posts(plan, { roof: { peaks, most } }) {
         p[2] > 2.4 &&
         inside(plan.pts, p[0], p[1]) &&
         !(fire && hypot(fire[0] - p[0], fire[1] - p[1]) < 1.9) &&
+        !(plan.inner ?? []).some(w => hypot(gap(w).x - p[0], gap(w).z - p[1]) < 0.75) &&
         got.every(g => hypot(g[0] - p[0], g[1] - p[1]) > 2.6)
       )
         got.push(p);
   return got;
 }
-// The room as whoever furnishes it needs it, in the building's own frame, heights from where it stands. pts: along the inside of the walls;
-// floor, top: where it stands on, and where the roof begins; door, windows: { x, z, yaw (looking out), wide }; posts: [x, z];
-// hearth: { x, z, yaw (looking into the room), wide, deep } or null.
-export function room(plan, h) {
+// The rooms as whoever furnishes them needs them, in the building's own frame, heights from where it stands: first the one behind the door, then
+// each after one it can be reached from. pts: along the inside of the walls; floor, top: where it stands on, and where the roof begins; doors, windows:
+// { x, z, yaw (looking out of that room), wide }, the first door is the way in; posts: [x, z]; hearth: { x, z, yaw (looking into the room), wide, deep } or null.
+export function rooms(plan, h) {
   const H = heights(plan, h),
     on = (i, t, s) => {
       const w = wall(plan.pts, i);
       return { x: w.a[0] + w.u[0] * t + w.n[0] * s, z: w.a[1] + w.u[1] * t + w.n[1] * s, yaw: w.yaw };
     },
-    e = plan.hearth && on(plan.hearth.i, plan.hearth.t, 0);
-  return {
-    pts: inset(plan.pts, 0.17),
-    floor: H.base,
-    top: H.top,
-    door: { ...on(plan.door.i, plan.door.t, 0), wide: DOOR.wide },
-    windows: plan.pts.flatMap((_, i) =>
-      windows(plan, i).map(t => ({ ...on(i, t, 0), wide: 0.6, low: 1.05 })),
-    ),
-    posts: posts(plan, H).map(p => [p[0], p[1]]),
-    hearth: e ? { ...e, yaw: e.yaw + Math.PI, wide: 1.7, deep: 1.2 } : null,
-  };
+    e = plan.hearth && on(plan.hearth.i, plan.hearth.t, 0),
+    front = { ...on(plan.door.i, plan.door.t, 0), wide: DOOR.wide },
+    panes = plan.pts.flatMap((_, i) => windows(plan, i).map(t => ({ ...on(i, t, 0), wide: 0.6, low: 1.05 }))),
+    held = posts(plan, H).map(p => [p[0], p[1]]),
+    // whether it is in one of this room's walls, or within reach inside it
+    at = (r, { x, z, yaw }) => inside(r, x + sin(yaw) * 0.3, z + cos(yaw) * 0.3),
+    all = parts(plan.pts, plan.inner).map(r => ({
+      r,
+      pts: grown(r, -0.17),
+      floor: H.base,
+      top: H.top,
+      doors: at(r, front) ? [front] : [],
+      windows: panes.filter(w => at(r, w)),
+      posts: held.filter(p => inside(r, ...p)),
+      hearth: e && at(r, e) ? { ...e, yaw: e.yaw + Math.PI, wide: 1.7, deep: 1.2 } : null,
+      area: area(r),
+    }));
+  // from the door on, through one doorway after another
+  const l = all.filter(r => r.doors.length),
+    ways = (plan.inner ?? []).map(w => {
+      const { u, x, z } = gap(w),
+        yaw = atan2(-u[1], u[0]); // looking out along -n, as wall() does
+      return [0, Math.PI].map(q => ({ x, z, yaw: yaw + q, wide: GAP.wide }));
+    });
+  for (let k = 0; k < l.length; k++)
+    for (const two of ways) {
+      const out = two.find(d => at(l[k].r, d)),
+        into = two.find(d => d !== out),
+        next = out && all.find(r => !r.doors.length && at(r.r, into));
+      if (!next) continue;
+      next.doors.push(into);
+      l[k].doors.push(out);
+      l.push(next);
+    }
+  return l.map(({ r, ...q }) => (void r, q));
+}
+// Only the first of them, which may be all there is. ways: its doorways to the others.
+export function room(plan, h) {
+  const { doors, ...r } = rooms(plan, h)[0];
+  return { ...r, door: doors[0], ways: doors.slice(1) };
 }
 export function draw(b, k, o, h) {
   const { plan } = o,
@@ -356,6 +407,8 @@ export function draw(b, k, o, h) {
       });
     }
   }
+  if (plan.inner && k > 0.72 && worn < WALLS) within(b, plan, H, seed, past);
+  if (plan.fine && k > 0.95 && !fallen) finery(b, plan, H, h, seed, past);
   if (plan.hearth && k > 0.45) hearth(b, plan, h, k, o.warm);
   const lawn = k > 0.7 ? cover(b, H, part(k, 0.7, 0.93), seed, plan, o, past) : [];
   if (k > 0.9) boards(b, plan, H, h, seed, worn, past);
@@ -396,6 +449,109 @@ export function draw(b, k, o, h) {
       ? grassy(lawn, { seed: seed(77) * 0.9 + 0.05, per: plan.roof === 'grass' ? undefined : 7 })
       : null,
   };
+}
+// Thin walls inside: boards set upright between two rails, with a doorway in each, and a cloth before some of them.
+function within(b, plan, H, seed, past) {
+  plan.inner.forEach((w, i) => {
+    const { L, u } = gap(w),
+      n = [-u[1], u[0]],
+      y0 = plan.floor === 'earth' ? H.lo - 0.1 : H.base - 0.02,
+      at = (t, y, s) => [w.a[0] + u[0] * t + n[0] * s, y, w.a[1] + u[1] * t + n[1] * s],
+      slab = (t0, t1, y0, y1, s0, s1, m) => b.hex([at(t0, y0, s0), at(t1, y0, s0), at(t1, y0, s1), at(t0, y0, s1), at(t0, y1, s0), at(t1, y1, s0), at(t1, y1, s1), at(t0, y1, s1)], m), // prettier-ignore
+      [g0, g1] = [w.t - GAP.wide / 2, w.t + GAP.wide / 2],
+      over = H.base + GAP.high,
+      daub = seed(i + 1100) < 0.35;
+    for (const [p, q] of [
+      [0.1, g0],
+      [g1, L - 0.1],
+    ]) {
+      if (q - p < 0.05) continue;
+      slab(p, q, H.base, H.top, -0.06, 0.06, { mat: daub ? DAUB : WOOD, solid: true, seed: seed(i + 1110), ...(daub ? {} : { course: 0.1 }) }); // prettier-ignore
+      const m = max(1, round((q - p) / (daub ? 1.1 : 0.27)));
+      for (let j = 0; j < m + (daub ? 1 : 0); j++) {
+        const t = daub ? p + ((q - p - 0.1) * j) / m : p + ((q - p) * j) / m,
+          s = 0.066 + 0.012 * seed(1120 + 40 * i + j);
+        slab(t, t + (daub ? 0.1 : (q - p) / m - 0.014), y0, H.top, -s, s, { ...past.wood(1200 + 40 * i + j), ...no, seed: seed(1160 + 40 * i + j) }); // prettier-ignore
+      }
+    }
+    slab(g0, g1, over, H.top, -0.06, 0.06, { mat: daub ? DAUB : WOOD, ...no, seed: seed(i + 1111) });
+    for (const t of [g0 - 0.05, g1 + 0.05]) slab(t - 0.05, t + 0.05, y0, over + 0.08, -0.09, 0.09, { mat: WOOD, ...no }); // prettier-ignore
+    slab(g0 - 0.14, g1 + 0.12, over, over + 0.1, -0.1, 0.1, { mat: WOOD, ...no });
+    if (seed(i + 1130) < 0.55) {
+      // drawn aside, on a rod
+      const c = put(b, ...at(w.t, 0, 0), wallYaw(u));
+      stick(c, [-0.5, over - 0.06, -0.11], [0.5, over - 0.05, -0.11], 0.012, { mat: WOOD, ...no });
+      const dye = [1, 3, 5, 7, 4][floor(5 * seed(i + 1131))];
+      for (let j = 0; j < 3; j++) c.block(-0.43 + 0.075 * j, H.base + 0.15 + 0.04 * j, -0.11 - 0.02 * (j % 2), 0.085, GAP.high - 0.24, 0.05, rag(dye, { tx: 0.7, seed: 0.3 + 0.2 * j })); // prettier-ignore
+    }
+  });
+}
+const wallYaw = u => atan2(-u[1], u[0]);
+// What nobody needs and somebody was proud of: a roof over the door on carved posts, shutters, and boards along the gables.
+function finery(b, plan, H, h, seed, past) {
+  const { pts, door } = plan,
+    dye = [2, 3, 4, 7, 13, 0][floor(6 * seed(1300))],
+    lift = 0.12 * seed(1301);
+  {
+    const w = wall(pts, door.i),
+      half = min(1.5, door.t - 0.1, w.L - door.t - 0.1),
+      c = put(b, w.a[0] + w.u[0] * door.t, 0, w.a[1] + w.u[1] * door.t, w.yaw),
+      g = (u, v) => h(w.a[0] + w.u[0] * (door.t + u) + w.n[0] * v, w.a[1] + w.u[1] * (door.t + u) + w.n[1] * v), // prettier-ignore
+      deep = 1.35 + 0.3 * seed(1302),
+      y0 = H.top - 0.06,
+      y1 = H.base + DOOR.high + 0.02 + lift;
+    for (const e of [-1, 1]) {
+      const u = e * (half - 0.12),
+        y = g(u, -deep + 0.15);
+      c.block(u, y - 0.4, -deep + 0.15, 0.2, 0.75, 0.2, { mat: STONE });
+      c.block(u, y + 0.3, -deep + 0.15, 0.13, y1 - y - 0.3, 0.13, {
+        ...past.wood(1310 + e),
+        tx: 0.85,
+        tz: 0.85,
+      });
+      // rings cut into it
+      for (const v of [0.55, 0.72, 1.3]) c.block(u, y + v, -deep + 0.15, 0.17, 0.05, 0.17, { mat: WOOD, ...no, yaw: 0.785 * (v > 1 ? 1 : 0) }); // prettier-ignore
+      stick(c, [u, y1 - 0.45, -deep + 0.15], [u - e * 0.34, y1 - 0.02, -deep + 0.15], 0.035, {
+        mat: WOOD,
+        ...no,
+      });
+    }
+    c.block(0, y1 - 0.04, -deep + 0.15, half * 2 + 0.1, 0.12, 0.14, { mat: WOOD, ...no });
+    const r = [[-half - 0.18, y1 + 0.02, -deep - 0.2], [half + 0.18, y1 + 0.02, -deep - 0.2], [half + 0.18, y0, -0.05], [-half - 0.18, y0, -0.05]], // prettier-ignore
+      n = max(4, round((half * 2 + 0.36) / 0.34));
+    for (let i = 0; i < n; i++) {
+      const lerp = (p, q, t) => p.map((v, j) => v + (q[j] - v) * t),
+        c4 = [lerp(r[0], r[1], i / n), lerp(r[0], r[1], (i + 0.96) / n), lerp(r[3], r[2], (i + 0.96) / n), lerp(r[3], r[2], i / n)]; // prettier-ignore
+      c.hex([...c4, ...c4.map(p => [p[0], p[1] + 0.05 + 0.02 * seed(1320 + i), p[2]])], { ...past.wood(1330 + i), solid: true, seed: seed(1340 + i) }); // prettier-ignore
+    }
+  }
+  pts.forEach((_, i) => {
+    const w = wall(pts, i);
+    for (const t of windows(plan, i)) {
+      const c = put(b, w.a[0] + w.u[0] * t, H.base + 1.02, w.a[1] + w.u[1] * t, w.yaw);
+      for (const e of [-1, 1]) {
+        const q = put(c, e * 0.38, 0, -0.17, e * (0.15 + 0.5 * seed(1350 + 9 * i + e + round(t))));
+        q.block(e * 0.17, 0, 0, 0.33, 0.64, 0.035, rag(dye, { seed: 0.4 }));
+        for (const y of [0.1, 0.5]) q.block(e * 0.17, y, -0.022, 0.3, 0.05, 0.012, { mat: WOOD, ...no });
+      }
+    }
+  });
+  // two boards along each gable, crossing at the top and cut into heads
+  H.roof.pieces.forEach(({ i, still, q }) => {
+    if (!still || q[3][2] <= 0) return;
+    const { n } = wall(pts, i),
+      y = t => H.top + 0.1 + t * H.pitch + 0.27,
+      out = v => [v[0] - n[0] * 0.05, y(v[2]), v[1] - n[1] * 0.05],
+      [a, c, top0, top1] = [q[0], q[1], q[3], q[2]].map(out);
+    for (const [p, r] of [
+      [a, top0],
+      [c, top1],
+    ]) {
+      const over = p.map((v, j) => r[j] + ((r[j] - v) / (hypot(...r.map((x, m) => x - p[m])) || 1)) * 0.55);
+      stick(b, p, over, 0.055, { mat: WOOD, ...no, thin: 0.9 });
+      b.block(over[0], over[1] - 0.07, over[2], 0.2, 0.2, 0.09, { mat: WOOD, ...no, yaw: wallYaw(wall(pts, i).u), tx: 0.5 }); // prettier-ignore
+    }
+  });
 }
 // Field stones: two cheeks, a slab over them, and the stack that goes up through the roof.
 function hearth(b, plan, h, k, warm) {

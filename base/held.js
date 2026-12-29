@@ -32,6 +32,7 @@ import { THINGS as MEALS } from './mealtools.js';
 import { THINGS as BEES } from './beetools.js';
 import { THINGS as STREET } from './streettools.js';
 import { THINGS as ROAD } from './onroad.js';
+import { THINGS as CRAFT } from './crafttools.js';
 import { THINGS as BOWS } from './archery.js';
 import { THINGS as DOORS } from './doorway.js';
 import { THINGS as WORN } from './sheathed.js';
@@ -311,6 +312,7 @@ export const THINGS = {
   ...BEES,
   ...STREET,
   ...ROAD,
+  ...CRAFT,
   ...BOWS,
   ...WORN,
   ...DOORS,

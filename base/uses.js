@@ -21,7 +21,9 @@
 //     still  in a use with a mouth: this one stays where it is. level: it goes to the mouth without being tipped, like a spoon
 //     fixed  it stands on the ground, and does not come along when they sit higher or lower
 //     when   [from, until]: it is only there between these moments
+//     rolls  it turns forwards as they go; its radius in metres
 //     hang   it only hangs from the hand and swings a little; no keys }]
+//   meets    for two who hand something over: so far ahead of each it changes hands; a person's `reach` says how far apart they really are
 //   mouth    [from, there, leaves, gone]: the end goes to the mouth between these moments, and is tipped there like a mug
 // }
 import { THINGS } from './held.js';
@@ -37,6 +39,7 @@ import { USES as MEALS } from './mealtools.js';
 import { USES as BEES } from './beetools.js';
 import { USES as STREET } from './streettools.js';
 import { USES as ROAD } from './onroad.js';
+import { USES as CRAFT } from './crafttools.js';
 
 const FWD = [0, 0, 1],
   DOWN = [0, -1, 0],
@@ -246,6 +249,7 @@ export const USES = {
   ...BEES,
   ...STREET,
   ...ROAD,
+  ...CRAFT,
 };
 
 // What a recorded movement is done with. The recorded right hand leads, the thing is in it, and the left hand finds the other handle.
@@ -324,7 +328,8 @@ function differs(o, v, [x, y, z, k, a, b]) {
 
 // ---- one body at work. The caller says where its shoulders are and draws the result; everything is in the body's own space: x to its right, y up
 // from the ground, z behind it, 1.8 m tall.
-const own = p => [p[0], p[1], -p[2]];
+const own = p => [p[0], p[1], -p[2]],
+  mix2 = (Y, Z, c, s) => Y.map((v, i) => v * c + Z[i] * s);
 export class Worker {
   constructor(id = 0) {
     this.id = id;
@@ -340,7 +345,7 @@ export class Worker {
     this.hung = [];
   }
   // name: of USES. dt; o: { high: the height of what they work at, stands: where a cart is, in this space, as { at, X, Y, Z }, mouth: a point,
-  // by: how far seat.js has moved them, ground(x, z): how high the ground is there over their feet, time: seconds into it, if that is told }.
+  // by: how far seat.js has moved them, v: metres a second, ground(x, z): how high the ground is there over their feet, time: seconds into it, if that is told }.
   // Leaves in `list` what there is and where ([{ thing, T, open }]), and in `want` what each hand holds, [left, right].
   begin(name, dt, o = {}) {
     const U = USES[name];
@@ -370,6 +375,7 @@ export class Worker {
       by = (U.seat && o.by) || [0, 0, 0], // whoever sits elsewhere than the movement has them takes their work along
       lift = U.high && o.high ? o.high - U.high : by[1];
     this.use = U;
+    this.low = o.low ?? 0;
     this.want = [null, null];
     this.list = [];
     this.hung = [];
@@ -394,6 +400,17 @@ export class Worker {
           [x, y, z] = p.fixed ? [0, 0, 0] : [by[0], lift, by[2]],
           end = [v[0] + x, v[1] + y, v[2] - z],
           from = [v[3] + x, v[4] + y, v[5] - z];
+        if (U.meets && o.reach) {
+          // two who stand farther apart than the movement has them, or nearer: both reach for the middle
+          const k = (o.reach / 2 - U.meets) * smooth(0.02, 0.4, u) * (1 - smooth(0.6, 0.95, u));
+          ((end[2] += k), (from[2] += k));
+        }
+        if (o.low && U.walks) {
+          // on its way up from the ground before their feet
+          const y = 0.06,
+            [dy, dz] = [(y - end[1]) * o.low, (0.42 - end[2]) * o.low];
+          ((end[1] += dy), (from[1] += dy), (end[2] += dz), (from[2] += dz));
+        }
         if (o.ground && !U.high && end[1] < 0.3) end[1] += o.ground(end[0], -end[2]);
         T = turned(own(sub(end, from)), own([v[6], v[7], v[8]]));
         if (U.mouth && o.mouth && !p.still) {
@@ -407,6 +424,13 @@ export class Worker {
           for (let i = 0; i < 3; i++) end[i] = e[i] + (to[i] - e[i]) * m;
           end[2] *= -1;
           this.sip = tip;
+        }
+        if (p.rolls) {
+          // as far round as it has come
+          const a = (this.gone = ((this.gone ?? 0) + ((o.v ?? 0) * dt) / p.rolls) % 6.2832),
+            { Y, Z } = T;
+          T.Y = mix2(Y, Z, cos(a), -sin(a));
+          T.Z = mix2(Y, Z, sin(a), cos(a));
         }
         T.at = [0, 0, 0];
         T.at = sub(own(end), spot(T, K.end));
@@ -465,7 +489,10 @@ export class Worker {
         if (p) short = max(short, hypot(...sub(p, bent(S[i], hinge, lean, turn))) - reach * 0.93);
       });
       if (short < 0.004) break;
-      lean = min(this.use.most ?? (this.use.walks || this.use.seat ? 0.35 : 0.8), lean + short * 1.5);
+      lean = min(
+        this.low > 0.05 ? 1.3 : (this.use.most ?? (this.use.walks || this.use.seat ? 0.35 : 0.8)),
+        lean + short * 1.5,
+      );
     }
     const e = dt > 0 && this.set ? 1 - Math.exp(-dt * 14) : 1;
     this.set = true;

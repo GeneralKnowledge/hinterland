@@ -17,8 +17,11 @@
 //   clock: everybody who does it does it at the same moment. in, out: seconds it takes to come from, and go back to, whatever else they do.
 //   stays: at the end they stay as they are. shakes: metres they tremble. aloft: there is no ground under them.
 //   ends: how they lie then, for whatever comes next: 'prone' (head forwards, face down), 'supine' (head backwards, face up), 'side'.
+import { GESTURES } from './gestures.js';
+
 const AT = [0, 1, 0]; // upright
 export const ACTS = {
+  ...GESTURES,
   // ---- being pushed. Somebody is shoved to their right, reels two or three steps and catches themselves
   staggers: { in: 0.12, out: 0.35, keys: [
     { t: 0.1, hips: [0.1, 0.92, 0.02], up: [0.32, 0.95, 0.02], bend: [6, -20, 12], head: [4, -20, 0], footL: [-0.1, 0, 0], footR: [0.11, 0, 0], handL: 'free', handR: 'free' },

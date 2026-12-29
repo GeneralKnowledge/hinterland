@@ -21,6 +21,8 @@ import { Wounds, severs } from './wounds.js';
 import { Pieces } from './pieces.js';
 import { Doorways } from './doorway.js';
 import { shares, round as ring, lane } from './together.js';
+import { Dealings } from './dealings.js';
+import { fidgets } from './fidgets.js';
 import { Gore } from './gore.js';
 import { Drops } from './drops.js';
 import { stuckIn } from './stuck.js';
@@ -673,6 +675,11 @@ export class People {
       this.doorways ??= new Doorways((x, z) => this.doorAt?.(x, z) ?? this.#doorAt(x, z));
       this.doorways.update(list, dt, eye);
       this.crowd.also = this.doorways.things;
+      if (this.crowd.moves?.uses) {
+        fidgets(list, this.clock, day - Math.floor(day), eye);
+        this.dealings ??= new Dealings(o => o.sells || o.doing === 'merchant');
+        this.dealings.update(list, dt, eye);
+      }
     }
     // whoever has nobody to fight wears what they fight with (sheathed.js)
     for (const o of list)

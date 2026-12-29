@@ -1113,6 +1113,7 @@ export class Crowd {
     let bloody = false;
     this.held?.begin();
     for (const { thing, T } of this.also ?? []) this.held?.add(thing, T); // things of the world that move with them, such as doors (doorway.js)
+    this.#lie(dt);
     this.base = { x: eye.x, y: eye.y, z: eye.z };
     const wild = list.some(p => p.gear === GEAR.drum || (p.wear ?? 0) & FURS),
       rich = list.some(p => p.fit?.[5] > 0),
@@ -1278,6 +1279,11 @@ export class Crowd {
     if (pieces) this.open.set(n, pieces);
     return bloods(this.gore, n * WIDE * 4, g, this.pose, n * PARTS * 8);
   }
+  // What was put down stays there for a while, until somebody has taken it in.
+  #lie(dt) {
+    this.lying = (this.lying ?? []).filter(q => (q.left -= dt) > 0);
+    for (const { thing, T, left } of this.lying) this.held?.add(thing, left < 1.5 ? { ...T, at: [T.at[0], T.at[1] - 0.5 * (1.5 - left), T.at[2]] } : T); // prettier-ignore
+  }
   // What somebody holds, out in the world; and it is then no longer part of their body's shape.
   #things(k, tall, D, H, n) {
     const { busy: B, p } = k,
@@ -1285,13 +1291,17 @@ export class Crowd {
       s = Math.sin(k.yaw) * tall,
       way = v => [c * v[0] + s * v[2], v[1] * tall, c * v[2] - s * v[0]];
     for (const { thing, T, open } of B.list) {
-      const at = way(T.at);
-      this.held.add(
-        thing,
-        { at: [k.x + at[0], k.y + at[1], k.z + at[2]], X: way(T.X), Y: way(T.Y), Z: way(T.Z) },
-        1,
-        open,
-      );
+      const at = way(T.at),
+        W = { at: [k.x + at[0], k.y + at[1], k.z + at[2]], X: way(T.X), Y: way(T.Y), Z: way(T.Z) };
+      this.held.add(thing, W, 1, open);
+      if (B.lays && B.up < 0.05) B.left = { thing, T: W, left: 9 + 8 * hash(p.id, this.tick, 6041) };
+      // and here somebody has come for it
+      if (B.up < 0.05 && !B.lays) this.lying = this.lying.filter(q => q.thing !== thing || Math.hypot(q.T.at[0] - W.at[0], q.T.at[2] - W.at[2]) > 1.2); // prettier-ignore
+    }
+    if (B.left && !B.lays) {
+      this.lying.push(B.left);
+      if (this.lying.length > 24) this.lying.shift();
+      B.left = null;
     }
     for (const { thing, T } of k.mover.props ?? []) {
       const at = way(T.at);

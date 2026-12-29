@@ -10,6 +10,7 @@ import { ARMS, AXE, SPEAR, SHIELD, STRINGS, shape, shield, pack, Cord } from './
 import { Arrows } from './arrows.js';
 import { Solid, sweep, aimed, raised, BEFORE } from './solid.js';
 import { LANDS } from './moves.js';
+import { ways, placed } from './swing.js';
 import { through as reaches, rings } from './brawl.js';
 // the arms of traveller.js, as grips.js wants them
 const REACH = { upper: 0.27, fore: 0.25, palm: 0.072 };
@@ -97,6 +98,8 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     people.onBlow = (o, n, way) => this.#hurt(o, n, way);
     // what is held up goes where the blow is coming: nobody has to steer that with a thumb
     people.onWind = b => this.warding && this.#covers(b.x, b.z) && (this.comes = { ...b, t: b.secs + 0.15 });
+    people.solidOf = () => this.solid;
+    people.wearOf = () => st.wear;
     people.guarded = (x, z) => this.warding && this.#covers(x, z);
     if (this.arrows) {
       people.sees = (a, b) => this.arrows.free(a, b);
@@ -562,16 +565,20 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     const through = way?.asks ? 1 : this.#ward(o),
       dx = (st.x - o.x) / D,
       dz = (st.z - o.z) / D;
+    const S = way?.swing,
+      w = S && ways(S);
     const meets = () =>
-      this.solid?.blow(
-        aimed(
-          sweep(this.stage.moves, way.name, way.long),
-          { x: o.x, y: o.y, z: o.z, tall: o.tall },
-          way.yaw,
-          { x: st.x, y: st.y + way.high, z: st.z },
-          0.45,
-        ),
-      );
+      S
+        ? this.solid?.blow(placed(w.ways, { x: o.x, y: o.y, z: o.z, tall: o.tall }, way.yaw), 0.03, w.at)
+        : this.solid?.blow(
+            aimed(
+              sweep(this.stage.moves, way.name, way.long),
+              { x: o.x, y: o.y, z: o.z, tall: o.tall },
+              way.yaw,
+              { x: st.x, y: st.y + way.high, z: st.z },
+              0.45,
+            ),
+          );
     if (way?.asks) return meets();
     if (way) {
       const { weight, blunt } = way;

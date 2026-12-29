@@ -164,7 +164,8 @@ export class Solid {
   }
   // A weapon on its way: ways is a list of [hand, tip], one after the other. The first thing it meets, which way it was going then (dx, dy, dz, one long),
   // and how long after the moment the movement is said to land (when, in seconds of the movement; see sweep).
-  blow(ways, thick = 0.03) {
+  // at(i): when each of them is, for a blow that was not recorded (swing.js).
+  blow(ways, thick = 0.03, at) {
     for (let i = 1; i < ways.length; i++) {
       const [a0, b0] = ways[i - 1],
         [a1, b1] = ways[i];
@@ -183,7 +184,7 @@ export class Solid {
           dx: v[0] / l,
           dy: v[1] / l,
           dz: v[2] / l,
-          when: ((i - 1 + u) / (STEPS - 1)) * (BEFORE + AFTER) - BEFORE,
+          when: at ? at(i - 1 + u) : ((i - 1 + u) / (STEPS - 1)) * (BEFORE + AFTER) - BEFORE,
         };
       }
     }

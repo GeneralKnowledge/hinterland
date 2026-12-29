@@ -439,7 +439,7 @@ export class Quarter {
   // What the wind and the rain leave along the foot of a wall, on whatever slope that stands.
   #foot(soil, out) {
     const from = soil.p.length;
-    soil.foot(out, 0, { wide: this.city.kind.sand ? 0.9 : 0.5, full: 0.7, moss: 0.75 });
+    soil.foot(out, 0, { wide: this.city.kind.sand ? 0.9 : 0.5, full: 0.8, moss: 0.35 });
     for (let i = from; i < soil.p.length; i += 3) soil.p[i + 1] = this.site.y(soil.p[i], soil.p[i + 2]) + 0.065; // prettier-ignore
   }
   // Whether somebody has a house just there.

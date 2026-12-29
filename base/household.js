@@ -746,7 +746,7 @@ export function arrange(room, facts = {}) {
   // Cloth of their own colours, brighter with money: undyed, and what grows by the road, for the poor.
   if (!who.dyes) {
     const from = who.means > 0.6 ? [3, 4, 13, 7, 0, 6] : who.means > 0.3 ? [3, 0, 2, 9, 12, 11, 4] : [9, 14, 10, 5, 12, 11]; // prettier-ignore
-    who.dyes = [0, 1, 2, 3].map(i => from[(floor(q(2) * 97) + i * (1 + floor(q(3) * (from.length - 1)))) % from.length]); // prettier-ignore
+    who.dyes = from.map((d, i) => [q(134, i), d]).sort((a, b) => a[0] - b[0]).slice(0, 4).map(o => o[1]); // prettier-ignore
   }
   const items = [],
     spots = [],

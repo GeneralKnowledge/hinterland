@@ -370,6 +370,7 @@ export class Fallen {
         days: q.age,
         k: q.how.id % 9973,
         j: q.j ?? undefined,
+        lost: q.how.lost,
         helmet: !!(Math.max(0, q.how.wear ?? 0) & WEAR.helmet),
         g: (u, v) => this.#up(q.x + u * c + v * e, q.z - u * e + v * c) - h,
       });

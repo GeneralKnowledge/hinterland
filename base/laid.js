@@ -12,7 +12,7 @@ import { hash } from './random.js';
 
 const ROWS = 64,
   N = PARTS * 8,
-  REST = 1.6, // seconds on the ground before anybody looks whether they still move
+  REST = 2.2, // seconds on the ground before anybody looks whether they still move
   WALK = 1.35,
   DRAG = 0.62,
   ARM = 0.6,
@@ -202,7 +202,8 @@ export class Laid {
   }
   // After the crowd has been drawn: whoever has not moved since the last look is at rest.
   settle(dt) {
-    const { crowd, lying } = this.people;
+    const { people } = this,
+      { crowd, lying } = people;
     this.t += dt;
     for (const l of lying) {
       if (l.pose || l.bones) continue;
@@ -217,6 +218,8 @@ export class Laid {
       if (l.rest < 7 && !was?.every((v, i) => abs(v - now[i]) < 0.004)) continue;
       l.was = undefined;
       l.pose = now;
+      // what they had lost by then, if a game keeps account of that (wounds.js)
+      if (!l.old) l.how.lost = people.wounds?.now?.(l.how.p)?.lost?.map(o => ({ ...o }));
       l.yaw = k.yaw;
       // what they had in their hands lies there as part of them
       l.how.build = l.how.build ?? k.p.build;
@@ -427,13 +430,14 @@ export const written = l => {
     ...(h.fit && { fit: [...h.fit].map(v => +v.toFixed(3)) }),
     ...(h.fall && { fall: h.fall }),
     ...(h.bare && { bare: 1 }),
+    ...(h.lost?.length && { lost: h.lost.map(({ what, side, low }) => [what, side ?? 0, low ? 1 : 0]) }),
     ...(l.who && { who: l.who }),
   };
 };
 export const read = o => {
   const [id, tall, folk, tone, hood, gear, wear, build] = o.k;
   return {
-    how: { id, tall, folk, tone, hood, gear, wear, build, fit: o.fit, fall: o.fall, bare: !!o.bare, p: { id: id % 1e5, name: o.who?.name } }, // prettier-ignore
+    how: { id, tall, folk, tone, hood, gear, wear, build, fit: o.fit, fall: o.fall, bare: !!o.bare, lost: o.lost?.map(([what, side, low]) => ({ what, side, low: !!low })), p: { id: id % 1e5, name: o.who?.name } }, // prettier-ignore
     x: o.x,
     z: o.z,
     yaw: o.yaw,

@@ -147,7 +147,7 @@ export function frame(g) {
       (air.weather.held ? 0.22 * Math.sin(clock * 1.3) : 0);
     if (g.flight.on) g.aloft(dt);
     else g.figure(dt);
-    if (g.looks) Object.assign(eye, g.looks); // a film holds the camera, and the traveller is somewhere else
+    if (stage.looks) Object.assign(eye, stage.looks); // a film holds the camera, and the traveller is somewhere else
     if (!st.first && !g.flight.on) {
       eye.yaw += shake * 0.0015 * Math.sin(clock * 23);
       eye.pitch += shake * 0.0015 * Math.sin(clock * 31 + 1);

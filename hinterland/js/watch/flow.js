@@ -312,7 +312,7 @@ export class Flow {
       ((this.mode === 'cross' && dt ? max(-0.22, min(0.22, (by / dt) * 0.35)) : 0) - (this.lean ?? 0)) *
         (1 - exp(-dt * 1.4));
     eye.roll = this.lean;
-    g.looks = { x: eye.x, y: eye.y, z: eye.z, yaw, pitch: eye.pitch, roll: this.lean };
+    g.stage.looks = { x: eye.x, y: eye.y, z: eye.z, yaw, pitch: eye.pitch, roll: this.lean };
     const lift = eye.y - top(eye.x, eye.z) - 14;
     g.stage.rise(lift > 0 ? lift : 0); // low down everything is there as for somebody on foot
   }
@@ -325,7 +325,7 @@ export class Flow {
   }
   end() {
     const { g, was } = this;
-    g.looks = null;
+    g.stage.looks = null;
     g.air.aurora(null);
     g.stage.wide = was.wide;
     g.stage.patience = was.patience;

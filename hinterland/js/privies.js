@@ -35,6 +35,7 @@ export class Privies {
   constructor(g, homes, road) {
     Object.assign(this, { g, homes, road, shown: new Map() });
   }
+  // A watermill says nothing of how much ground is cleared round it.
   // For a lone house e (outskirts.js), with what stands about it: { x, z, yaw, sort, way: from the door to it }, all in the world, or null.
   lone(e, solids) {
     const { o } = e,
@@ -54,7 +55,7 @@ export class Privies {
           fit(X, Z)
         );
       },
-      l = spots({ half, deep: back, from: 6.8, to: o.clear - 1.6 }, o.k, 4, free).map(p => {
+      l = spots({ half, deep: back, from: 6.8, to: (o.clear ?? 15) - 1.6 }, o.k, 4, free).map(p => {
         const [x, z] = to(o, p.x * flip, p.z * flip);
         return { x, z, yaw: o.yaw + p.yaw + (flip < 0 ? Math.PI : 0) };
       });

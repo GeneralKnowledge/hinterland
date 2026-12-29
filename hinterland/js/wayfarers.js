@@ -653,7 +653,11 @@ export class Wayfarers extends Part {
     this.homes.update(
       dt,
       day,
-      people.carts.concat(this.carts ?? [], this.g.haulage?.carts ?? [], this.g.arena?.throng ? this.g.arena.throng.carts.concat(this.g.arena.people.carts ?? []) : []),
+      people.carts.concat(
+        this.carts ?? [],
+        this.g.haulage?.carts ?? [],
+        this.g.arena?.throng ? this.g.arena.throng.carts.concat(this.g.arena.people.carts ?? []) : [],
+      ),
       (this.fires ?? []).concat(
         this.works.fires(st.x, st.z, 200).map(o => ({ x: o.x, y: o.y ?? this.up(o.x, o.z), z: o.z })),
       ),
@@ -958,6 +962,8 @@ export class Wayfarers extends Part {
             'torn down',
             'cheat caught',
             'moved inside',
+            'before the judge',
+            'word of',
             'joined the city',
             'settled',
             'goods returned',

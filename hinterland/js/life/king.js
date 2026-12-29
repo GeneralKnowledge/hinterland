@@ -13,6 +13,8 @@ import { D, wind } from '../asking.js';
 import { told } from '../told.js';
 import { POSTS } from 'base/court.js';
 import { YEAR } from 'base/world.js';
+import { LAWS } from 'base/fashion.js';
+import { DYES } from 'base/looks.js';
 
 const TAX = [0.12, 0.45, 0.9], // how greedy that makes one, as base/trade.js counts it
   ROADS = [0.2, 0.55, 0.9], // how just
@@ -108,6 +110,10 @@ export class King {
   }
   get name() {
     return this.s.name;
+  }
+  // What the figure has on its head (base/fashion.js), once there is the coin for it.
+  get crown() {
+    return this.C.fashion.crown;
   }
   get side() {
     return this.s.side;
@@ -760,12 +766,70 @@ export class King {
         };
     }
   }
+  // What is worn at one's court: how grand it is to be, in which colour, and what is forbidden to whom (base/fashion.js). The others decide about the rest.
+  #wardrobe(l, say, turn) {
+    const { fashion: F } = this.C,
+      { s } = F,
+      show = s.you?.show ?? 0.5,
+      act = (label, f) => l.push({ quiet: true, act: [label, () => (f(), turn())] });
+    if (this.answer) say(this.answer);
+    say(
+      F.crown !== null
+        ? 'You have a crown. It leaves a mark on the forehead.'
+        : s.crown
+          ? 'The crown is in a chest. There is nothing to wear with it.'
+          : 'You have no crown. The last one was sold, or nobody ever had one. It is told both ways.',
+      `${Math.floor(this.chest)} in coin. Gold thread has to be paid for every day.`,
+    );
+    for (const [v, words] of [
+      [0.1, 'Wear what everybody wears'],
+      [0.5, 'Dress as somebody who rules'],
+      [1, 'Gold, and fur, and whatever else there is'],
+    ])
+      // prettier-ignore
+      act(`${words}${Math.abs(show - v) < 0.05 ? ' (as it is now)' : ''}`, () => {
+        F.asks({ show: v });
+        this.answer = v < 0.2 ? 'Somebody goes to look for the old coat.' : v < 0.9 ? 'The tailor bows, and measures you, and writes it down.' : 'The tailor sits down for a moment. Then the tailor asks about the chest.'; // prettier-ignore
+      });
+    const { hue } = F.wears(this.C.ruler);
+    act(`Your colour is ${DYES[hue][0]}. Have another`, () => {
+      F.asks({ hue: (hue + 1) % DYES.length });
+      this.answer = null;
+    });
+    l.push({ head: 'Orders about it' });
+    const law = k => s.law[k]?.kind,
+      { borrowed } = F,
+      no = ['beard', 'hue'].map(k => F.seen.find(p => p !== this.C.ruler && F.breaks(p, k))).find(Boolean); // prettier-ignore
+    for (const kind in LAWS) {
+      const k = kind === 'colour' ? 'hue' : 'beard';
+      if (law(k) === kind)
+        act(`Take it back: ${LAWS[kind].replace('the ruler’s', 'your')}`, () => {
+          F.lifts(k);
+          this.answer = 'It is read out at the gate that it no longer matters.';
+        });
+      else
+        act(cap(LAWS[kind].replace('the ruler’s', 'your')), () => {
+          F.decree(kind);
+          this.answer =
+            'It is read out at the gate. People laugh, and then they see that it has a seal on it.';
+        });
+    }
+    if (no) say(`${no.name} has heard the order, and looks as before.`);
+    const [b] = borrowed;
+    if (b) say(`${b.p.name} has begun to dress like ${b.from}.`);
+    act('Back', () => {
+      this.room = null;
+      this.answer = null;
+    });
+    return l;
+  }
   // ---------------------------------------------------------------- the seat
   #page() {
     const { s, S, K, trade } = this,
       l = [],
       say = (text, small) => l.push({ text, small }),
       turn = () => this.leaf.start();
+    if (this.room === 'looks') return this.#wardrobe(l, say, turn);
     if (this.room) return this.#room(this.room, l, say, turn);
     if (this.answer) say(this.answer);
     else for (const e of this.#news()) say(e);
@@ -820,6 +884,17 @@ export class King {
         ],
       });
     }
+    l.push({
+      quiet: true,
+      act: [
+        'What is worn at your court',
+        () => {
+          this.room = 'looks';
+          this.answer = null;
+          turn();
+        },
+      ],
+    });
     const turnOf = (what, words) => {
       l.push({
         quiet: true,

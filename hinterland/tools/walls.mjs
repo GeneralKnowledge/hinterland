@@ -135,15 +135,19 @@ const got = await p.evaluate(
       mark('gates');
       // the grille comes down for whoever has a bad name, and goes up again
       const run = n => {
-        for (let i = 0; i < n; i++) g.update(1 / 30);
+        let most = 0;
+        for (let i = 0; i < n; i++) {
+          g.update(1 / 30);
+          most = Math.max(most, c.gates[0].shut);
+        }
+        return most;
       };
       const [ox, oz] = c.site.gates[0].at(30);
       Object.assign(g.st, { x: X + ox, y: sample(X + ox, Z + oz, 0), z: Z + oz });
       const was = c.world.s.you.city ?? 0;
       c.world.s.you.city = -0.4;
       c.world.wrong('city', -0.1);
-      run(60);
-      out.shut = c.gates[0].shut;
+      out.shut = run(60); // how far at most: it goes up again when guards come out after an enemy
       c.world.s.you.city = 0.3;
       run(120);
       out.open = c.gates[0].shut;

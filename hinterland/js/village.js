@@ -13,6 +13,7 @@ import { found, PLOTS } from './village/found.js';
 import { hut, churchyards } from './lone.js';
 import { Said, WORK } from './village/said.js';
 import { Stock } from './village/stock.js';
+import { ofVillage } from './wordof.js';
 
 const KEY = '-1,1';
 export const TOWN = KEY + ':2',
@@ -123,6 +124,7 @@ export class Village {
       this.names.look();
       this.#gone();
       this.#late();
+      this.#news();
     }
     return this.b.day >= this.today;
   }
@@ -135,6 +137,17 @@ export class Village {
     const x = this.b.get(p),
       t = this.L.temper(p);
     trade.residents.leaves({ from: 'wood:' + TOWN, why: e.what ?? 'banished', coin: e.kind === 'wentoff' ? e.n : 0, folk: [{ name: x.name, sex: x.sex, age: this.L.age(p), kind: t.kind, bold: t.bold, mind: p }] }); // prettier-ignore
+  }
+  // What the carters take along from here.
+  #news() {
+    const { b, L } = this,
+      { trade } = this.g.roads ?? {};
+    if (!trade || b.day < this.today - 2) return;
+    for (let i = b.w.events.length; i-- && b.w.events[i].day >= b.day - 1;) {
+      const e = b.w.events[i],
+        node = e.place === L.at.village ? 'wood:' + FARM : 'wood:' + TOWN;
+      if (e.day === b.day && e.by !== L.rest.you && e.to !== L.rest.you) ofVillage(trade, node, e, id => id && b.get(id).name, id => id); // prettier-ignore
+    }
   }
   // The traveller has not brought back what they borrowed.
   #late() {

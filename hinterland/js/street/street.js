@@ -6,6 +6,7 @@ import { beside } from 'base/townplan.js';
 import { HALF } from 'base/townfill.js';
 import { within } from '../cities.js';
 import { road } from '../residents.js';
+import { ofStreet } from '../wordof.js';
 import { Street, BEGIN, DAWN, SHUT, PENCE, VERSION } from './rules.js';
 import { pack, unpack } from './pack.js';
 import { Said } from './said.js';
@@ -67,6 +68,14 @@ export class StreetLife {
         take: n => (T && !this.late() ? T.purses.take(city.name, n / PENCE) * PENCE : n),
         put: n => T && !this.late() && T.purses.put(city.name, n / PENCE),
       },
+      lives: () => city.trade?.lives,
+      mind: id => `${city.name}:${FIRST + id}`,
+      local: id => (String(id).startsWith(city.name + ':') ? +String(id).split(':')[1] - FIRST : null),
+      cases: () => city.trade?.cases[city.name],
+      // the days before the game are not news any more
+      news: (e, name) => city.trade && !this.late() && ofStreet(city.trade, city.name, e, name, id => `${city.name}:${FIRST + id}`), // prettier-ignore
+      date: now => now - 1 + BEGIN,
+      name: city.name,
       road: road(() => city.trade, city.name), // where those go who leave, and come from who arrive
       // What the rest of the world does to the street, once it has caught up with today.
       dear: () => (this.late() ? 0 : (city.trade?.s.nodes[city.name]?.hunger ?? 0)),
@@ -272,7 +281,13 @@ export class StreetLife {
           dye: city.kind.def.dye, // their people's
           hood: m.hood,
           // what they have on follows from this; a guard's family has nothing of the guard's
-          trade: age < 14 ? 'child' : guard || h.trade !== 'guard' ? h.trade : 'townsman',
+          trade: p.learns
+            ? h.trade
+            : age < 14
+              ? 'child'
+              : guard || h.trade !== 'guard'
+                ? h.trade
+                : 'townsman',
           rank: MEANS[rank],
           made: MEANS[street.wore(h)],
           house: FIRST + parseInt(h.id.slice(1)),

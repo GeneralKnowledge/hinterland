@@ -1245,6 +1245,7 @@ export class City extends Part {
     o.yaw = yaw ?? m.q(22) * TAU;
     o.go = go;
     o.act = go ? (B.brings ?? null) : B.act;
+    if (m.i === KEEPER && !go && !o.hid) o.act = this.pigeons.does(o) ?? o.act;
     o.gear = m.bow ? GEAR.bow : go || B.act !== 'in' ? B.gear : GEAR.none;
     o.hid = !go && B.in;
     o.seat = !go && B.seat;

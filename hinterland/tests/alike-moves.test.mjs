@@ -66,7 +66,8 @@ test('every kind of work with something in the hands is done differently by ever
     let least = 9;
     hands.forEach((a, i) => hands.slice(i + 1).forEach(b => {
       let s = 0;
-      a.forEach((x, k) => x.length && x.length === b[k].length && (s += far(x, b[k]) / a.length));
+      const n = a.filter(x => x.length).length; // a bird that is let go is in the hands for half of the time only
+      a.forEach((x, k) => x.length && x.length === b[k].length && (s += far(x, b[k]) / n));
       least = Math.min(least, s);
     })); // prettier-ignore
     if (least < 0.004) same.push(`${name} ${least.toFixed(4)}`);

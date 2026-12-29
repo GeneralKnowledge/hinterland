@@ -1498,6 +1498,16 @@ export class Trade {
   #prowl(g) {
     // out to a piece of road where carts go by, not too far from home, with some cover beside it
     const { s } = this;
+    if (g.tip && !s_party(s, g) && g.men.length > 1) {
+      // somebody has told them of a cart (letters.js)
+      const c = this.passing(g, 2000).find(c => c.p.relief && c.p.to === g.tip.to);
+      if (c && this.raid(g, c.i, c.m)) {
+        const L = this.lofts[c.p.side];
+        if (L) L.post.s.smell = Math.min(1, L.post.s.smell + 0.2); // how did they know?
+        return void delete g.tip;
+      }
+      if (this.day > g.tip.until) delete g.tip;
+    }
     if (s_party(s, g) || g.men.length < 2 || g.next > this.day) return;
     if (g.held) return;
     let best = null,
@@ -2056,6 +2066,7 @@ export class Trade {
       ) {
         w.next = d + 0.8;
         this.note('sent', node, { by: id, to: by, rank: r, w: r > 1 ? 2 : 1 });
+        if (by !== 'you') this.lofts[id]?.post.thieves(this.nearNode({ x: w.last[0], z: w.last[1] }, n => n.kind === 'town' && s.nodes[n.id].side === id), by); // prettier-ignore
         this.onSent?.(id, by, r, node);
       }
     }
@@ -2451,6 +2462,7 @@ export class Trade {
     });
     if (!p) return 0;
     K.food -= n;
+    this.lofts[id]?.post.write('answer', to, { n });
     return n;
   }
 

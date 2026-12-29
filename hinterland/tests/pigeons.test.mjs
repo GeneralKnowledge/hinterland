@@ -62,7 +62,7 @@ test('a cart is robbed: with a bird the city knows within the hour, and not if s
     }
     t.advance(e.there + 0.1);
     assert.equal(t.heat('throne') > 0, !shoots);
-    assert.equal(L.s.log.at(-1).what, shoots ? 'lost' : 'news');
+    assert.ok(L.s.log.some(l => l.what === (shoots ? 'lost' : 'news') && l.bird === e.bird.name));
   }
 });
 
@@ -79,6 +79,10 @@ test('an army is seen from a place that has a bird: they stand ready', () => {
   t.s.parties.pop();
   assert.equal(N.birds.length, 0);
   t.advance(L.s.air[0].there + 0.05);
-  assert.ok(t.day - N.warned < 0.2);
-  assert.equal(L.s.log.at(-1).what, 'host');
+  // they are told at once where no bird knows the way there, and by letter where one does
+  const { post } = L;
+  assert.ok(
+    t.day - N.warned < 0.2 || [...post.s.desk, ...post.s.log].some(l => l.kind === 'watch' && l.to === n.id),
+  );
+  assert.ok(L.s.log.some(l => l.what === 'host'));
 });

@@ -1,0 +1,5 @@
+{
+  "title": "The Big New Land",
+  "keeps": "game.st.played = 60",
+  "checks": []
+}

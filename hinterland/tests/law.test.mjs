@@ -40,7 +40,7 @@ function game() {
         },
       },
     };
-  g.cities = [{ side: 'free', title: 'Hartholm', built: true, at: { x: 0, z: 0 }, gates: [{ at: { x: 0, z: 232 } }], front: () => ({ x: 0, z: 47 }), outside: () => ({ x: 0, z: 294 }), world: { s: { folks: { city: {} }, you: own }, own: f => own[f], you: f => own[f] } }]; // prettier-ignore
+  g.cities = [{ side: 'free', title: 'Hartholm', built: true, at: { x: 0, z: 0 }, gates: [{ at: { x: 0, z: 232 } }], site: { most: 232, outside: (x, z) => Math.max(0, Math.hypot(x, z) - 232) }, front: () => ({ x: 0, z: 47 }), outside: () => ({ x: 0, z: 294 }), world: { s: { folks: { city: {} }, you: own }, own: f => own[f], you: f => own[f] } }]; // prettier-ignore
   g.village = { ready: false };
   g.law = new Law(g);
   return g;

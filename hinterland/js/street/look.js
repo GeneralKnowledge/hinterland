@@ -10,10 +10,7 @@ import { rough, heap as earth } from 'base/handmade.js';
 import { THINGS } from 'base/held.js';
 import { hash } from 'base/random.js';
 
-const X = (r, a) => Math.cos(a) * r,
-  Z = (r, a) => Math.sin(a) * r,
-  out = a => Math.PI / 2 - a,
-  no = { solid: false },
+const no = { solid: false },
   w = { mat: WOOD, ...no },
   LOAF = [6, 14, 26, 45, 70, 100], // more loaves than these: so many rows on the board
   DOOR = { seat: 13, key: 7 };
@@ -192,21 +189,20 @@ export class Look {
       { set } = life,
       b = new Mason(0.3),
       heap = (this.heap = new Mason(0.4)),
-      [a0, a1] = set.span,
-      long = (a1 - a0) * set.r,
+      { along } = set,
+      { long, half } = along,
       B = Math.round(long / 16);
     // boards laid across the gutter, and what collects beside it
     for (let i = 0; i < B; i++) {
-      const a = a0 + ((i + 0.5 + 0.5 * (hash(i, 1, 972) - 0.5)) / B) * (a1 - a0),
-        p = put(b, X(set.r, a), 0, Z(set.r, a), out(a));
+      const [x, z, dx, dz] = along.at(((i + 0.5 + 0.5 * (hash(i, 1, 972) - 0.5)) / B) * long, 0, true),
+        p = put(b, x, this.y(x, z), z, Math.atan2(dz, -dx) + Math.PI / 2);
       for (const x of [-0.2, 0.07])
         p.block(x, 0.06, 0, 0.24, 0.05, 2.3, { ...w, yaw: 0.05 * x, seed: hash(i, 2, 972) });
     }
     for (let i = 0; i < 3 * B; i++) {
-      const a = a0 + hash(i, 3, 972) * (a1 - a0),
-        r = set.r + (i % 2 ? 1 : -1) * (0.75 + 0.7 * hash(i, 4, 972)),
+      const [x, z] = along.at(hash(i, 3, 972) * long, (i % 2 ? 1 : -1) * (0.75 + 0.7 * hash(i, 4, 972))),
         k = 0.5 + 0.9 * hash(i, 5, 972),
-        p = put(heap, X(r, a), 0, Z(r, a), i);
+        p = put(heap, x, this.y(x, z), z, i);
       earth(p, 0, 0, 0, 0.55 * k, 0.24 * k, hash(i, 6, 972));
       for (let j = 0; j < 4; j++) p.block((hash(i, j, 973) - 0.5) * k, 0.12 * k, (hash(i, j, 974) - 0.5) * 0.7 * k, 0.2, 0.05, 0.08, { mat: [STRAW, WOOD, 15, 20][j], ...no, yaw: j * 1.3, roll: 0.4 }); // prettier-ignore
     }
@@ -217,11 +213,12 @@ export class Look {
       P = [],
       R = [],
       I = [],
-      cols = [-1.9, -0.6, 0, 0.6, 1.9];
+      e = Math.min(1.9, half - 0.3),
+      cols = [-e, -0.6, 0, 0.6, e];
     for (let i = 0; i <= n; i++)
       for (const u of cols) {
-        const a = a0 + ((a1 - a0) * i) / n;
-        P.push(X(set.r + u, a), 0.045, Z(set.r + u, a));
+        const [x, z] = along.at((long * i) / n, u);
+        P.push(x, this.y(x, z) + 0.045, z);
         R.push(u, (i / n) * long);
       }
     for (let i = 0; i < n; i++)
@@ -239,12 +236,13 @@ export class Look {
     m.renderOrder = 6;
     this.gutter = { o: m, at: this.at, e: city.stage.put(m, this.at, false) };
   }
-  // Where the wall is that a door is in, from the middle of the city, and which way it faces: [x, z, yaw], its front towards -z. A house that grew
-  // (../quarter.js) faces where it likes.
-  wall({ r, a, fx, fz }) {
-    if (fx !== undefined) return [X(r, a) - fx * 0.8, Z(r, a) - fz * 0.8, Math.atan2(-fx, -fz)];
-    const side = Math.sign(r - this.life.set.r);
-    return [X(r + side * 0.9, a), Z(r + side * 0.9, a), out(a) + (side > 0 ? 0 : Math.PI)];
+  // How high the ground is there, from the level of the city.
+  y(x, z) {
+    return this.city.up(this.at.x + x, this.at.z + z) - this.at.y;
+  }
+  // Where the wall is that a door is in, from the middle of the city, and which way it faces: [x, z, yaw, y], its front towards -z.
+  wall({ x, z, yaw, h = 0 }) {
+    return [x - Math.sin(yaw) * 0.8, z - Math.cos(yaw) * 0.8, yaw + Math.PI, this.y(x, z) + h];
   }
   // At each door, what tells whose it is; new when somebody has moved.
   doors() {
@@ -263,8 +261,8 @@ export class Look {
     const b = new Mason(0.5);
     for (const o of set.homes) {
       const h = S.houses.find(h => h.home === o.i),
-        [x, z, yaw] = this.wall(o),
-        p = put(b, x, 0, z, yaw), // its front towards -z
+        [x, z, yaw, y] = this.wall(o),
+        p = put(b, x, y, z, yaw), // its front towards -z
         q = i => hash(o.i, i, 975);
       if (!h) {
         // nobody: boards across it
@@ -347,9 +345,9 @@ export class Look {
     m.at.z = z;
     return m;
   }
-  here(r, a, up = 0) {
+  here(x, z, up = 0) {
     const { at } = this;
-    return [at.x + X(r, a), at.y + up, at.z + Z(r, a)];
+    return [at.x + x, at.y + this.y(x, z) + up, at.z + z];
   }
   // people: [{ m, o, more, load, tall }] whoever of the street is out of doors, with where they are now; near: how far the eye is from the street.
   show(people, near, u, dt) {
@@ -391,14 +389,13 @@ export class Look {
       }
     for (const i in s.stalls)
       if (!this.stalls[i]) {
-        const [r, a, side] = s.stalls[i].at,
+        const [u, v, yaw] = s.stalls[i].at,
           b = new Mason(0.4),
           { h } = s.stalls[i];
         rough(b, hash(+i, 1, 977), q => stall(q, s.stalls[i].ware), 0.028);
-        const [x, y, z] = this.here(r, a),
+        const [x, y, z] = this.here(u, v),
           m = (this.stalls[i] = this.mesh(b, { x, y, z }, true));
-        m.o.rotation.y = out(a) + (side > 0 ? 0 : Math.PI) + Math.PI;
-        m.o.rotation.y += Math.PI;
+        m.o.rotation.y = yaw + Math.PI;
         m.h = h;
         m.solids = b.solids;
         m.o.scale.y = s.u - s.stalls[i].u < 0.002 ? 0.06 : 1; // seen being put up, or there already
@@ -412,10 +409,10 @@ export class Look {
       b = S.baker;
     if (b) {
       const n = LOAF.filter(k => s.shop.loaves >= k).length + (s.shop.loaves > 0 ? 1 : 0),
-        [wx, wz, yaw] = this.wall(S.home[b.home]),
+        [wx, wz, yaw, wy] = this.wall(S.home[b.home]),
         by = (x, z) => [
           this.at.x + wx + x * Math.cos(yaw) + z * Math.sin(yaw),
-          this.at.y,
+          this.at.y + wy,
           this.at.z + wz - x * Math.sin(yaw) + z * Math.cos(yaw),
         ]; // before the wall
       if (s.shop.open && n)
@@ -427,10 +424,10 @@ export class Look {
       if (u > 0.02 && u < 0.2) {
         const l = this.lamps[2],
           f = S.front(b, 0, 1.9);
-        Object.assign(l, [X(...f), 1.4, Z(...f), 0.7 + 0.05 * Math.sin(u * 9000), 0.6]);
+        Object.assign(l, [f[0], this.y(...f) + 1.4, f[1], 0.7 + 0.05 * Math.sin(u * 9000), 0.6]);
       }
     }
-    S.houses.filter(h => h.home === null).forEach(h => this.one('bed', b => { b.block(0, 0, 0, 1.5, 0.12, 0.75, { mat: STRAW, ...no }).block(0.1, 0.1, 0, 1.2, 0.07, 0.7, rag(8, { yaw: 0.1 })); basket(put(b, 1.05, 0, 0.1)); }, ...this.here(...S.nook(h)), out(S.nook(h)[1]) + 1.57)); // prettier-ignore
+    S.houses.filter(h => h.home === null).forEach(h => this.one('bed', b => { b.block(0, 0, 0, 1.5, 0.12, 0.75, { mat: STRAW, ...no }).block(0.1, 0.1, 0, 1.2, 0.07, 0.7, rag(8, { yaw: 0.1 })); basket(put(b, 1.05, 0, 0.1)); }, ...this.here(...S.nook(h)), S.nook(h)[0])); // prettier-ignore
     const lit = []; // lanterns that are carried
     for (const { m, o, more, load, tall = 1 } of people) {
       if (!more && !load) continue;

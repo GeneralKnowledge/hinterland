@@ -23,6 +23,8 @@ import { Ledger } from 'base/ledger.js';
 import { builtNear } from 'desert/js/world.js';
 import { waysNear } from 'ashlar/js/land.js';
 import { sample, out, water, linkWays, home } from './map.js';
+import { cities } from './cities.js';
+import { paving } from './paving.js';
 import { tidy } from './steading.js';
 import { swept } from './crossings.js';
 import { ground as cover } from './shade.js';
@@ -103,6 +105,7 @@ const stage = new Stage(document.getElementById('view'), {
     moss: 'mixed',
     uniforms: {
       uPave: { value: CITIES.map(() => new Vector2()) },
+      tPave: { value: paving(CITIES.map(c => cities[c.id])) },
       ...Ways.uniforms(),
       ...greenery({ snow: 900, litter: true }),
     },
@@ -115,7 +118,7 @@ const sound = new Sound(),
   prints = new Prints(stage),
   scatter = Object.assign(new Scatter(stage, sample, out), {
     bare: (x, z) =>
-      CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 268) ||
+      CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 345 && cities[c.id].outside(x - c.x, z - c.z) < 20) ||
       tidy(x, z) ||
       swept(x, z, 3) ||
       loneNear(x, z, 10).length > 0 ||

@@ -328,7 +328,8 @@ class Place {
       yield;
       this.to(s, d, 0.003, { l: [a, b, c, d], carry: 'sow', act: 'sow', speed: 0.8, yaw: ahead });
       on(2);
-    } else if (job.work === 'plough' && no === 1) {
+    } else if (job.work === 'plough' && no === 1 && s.t < 0.5) {
+      // begun later, it would last until after supper
       const a = place(u, -F.d + 1),
         l = [a];
       // furrow beside furrow, and at each end a wide turn inside the wall, since two oxen cannot go about on the spot

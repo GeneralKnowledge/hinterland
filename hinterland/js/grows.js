@@ -20,7 +20,10 @@ const N = VALE.length,
 const BLOOMS = ['flowers', 'flowersFar', 'spring', 'springFar', 'roses', 'alpine', 'alpineFar', 'boggy']; // what is only there while it is warm
 export const yearOf = date => (((date % YEAR) + YEAR) % YEAR) / YEAR; // 0..1 from the first of spring
 export const KINDS = [...VALE, ...WOOD, PALM, ACACIA, ...HIGH];
+// Where trees have been cut down for good, because people live there: country.js says. r: how far round.
+export const felled = { test: () => false };
 export function plant(x, z, a, b) {
+  if (felled.test(x, z, 1.3 + 3.4 * a)) return null; // most went into the fires; a few were left for the shade
   const w = shares(x, z),
     v = w[VERDURE],
     f = w[WEALD];

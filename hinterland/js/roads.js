@@ -70,7 +70,7 @@ function draw() {
       x: c.x,
       z: c.z,
       side: c.id === 'meridian' ? 'throne' : 'free',
-      r: 300,
+      r: 370,
     });
   for (const [land, R] of [
     ['sand', realm(0, 1)],
@@ -403,7 +403,7 @@ function draw() {
     solid: [
       [LAKE.x, LAKE.z, LAKE.r + 20],
       ...meresNear(0, 3000, 6000).map(m => [m.x, m.z, m.r + 14]),
-      ...CITIES.map(c => [c.x, c.z, 255]),
+      ...CITIES.map(c => [c.x, c.z, 290]),
     ],
     names: NAMES,
     jobs: true,

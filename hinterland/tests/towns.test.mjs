@@ -133,6 +133,6 @@ test('whoever finds no house stays at the edge, and in years that edge becomes p
       }
     }
   }
-  for (const k of ['hut built', 'grew', 'gathered outside', 'torn down', 'joined the city'])
+  for (const k of ['hut built', 'grew', 'torn down', 'joined the city'])
     assert.ok(seen[k], k);
 });

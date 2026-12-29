@@ -16,6 +16,7 @@ import { nerve } from './nerve.js';
 import { FORDS } from './roads.js';
 import { bank, spansNear } from './bridges.js';
 import { shares, CITIES, VERDURE } from './lands.js';
+import { cities } from './cities.js';
 
 const MASH = 0.6,
   RIPE = 5, // days until grain in hot water can be stirred no more, and until it is beer
@@ -541,7 +542,7 @@ export class Craft {
   // Whoever or whatever else has a say in it.
   #free(x, z, R, kind) {
     const { roads } = this.g;
-    if (CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 290))
+    if (CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 345 && cities[c.id].outside(x - c.x, z - c.z) < 40))
       return 'Nobody builds in the city without being born there.';
     if (
       roads.works.near.some(

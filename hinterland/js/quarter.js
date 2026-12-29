@@ -1,14 +1,20 @@
-// The part of a city that grew by itself (fabric.js), one quarter or more, as part of that city: its houses to be seen and bumped into, its doors, its days, and
-// what is kept of it. It is drawn lane by lane, so that one new house does not mean building the whole quarter again.
+// The houses of a city, all that people built for themselves (fabric.js), as part of that city: to be seen and bumped into, their doors, their days, and
+// what is kept of them; and what fills the gaps between them (gaps.js). It is drawn square by square, so that one new house does not mean building the
+// whole city again.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason, given } from 'base/blocks.js';
 import { rough } from 'base/handmade.js';
+import { sign, TRADES } from 'base/oldways.js';
+import { hash } from 'base/random.js';
 import { Soil, soilMesh } from 'base/soil.js';
-import { Fabric, AGE } from './fabric.js';
-import { raise, ground } from './raise.js';
+import { Fabric, AGE, inside } from './fabric.js';
+import { raise, ground, aloft, stair, tall } from './raise.js';
+import { fill } from './gaps.js';
 
-const TAU = Math.PI * 2,
+const { max, min, floor, hypot, cos, sin } = Math,
   C = 24,
+  SIGNS = { street: 0.3, lane: 0.16, alley: 0.05 }, // how many of the houses beside each kind of way hang something out
+  SQUARE = 72, // metres of one of the squares it is drawn in
   SAID = {
     fire: 'There was a fire below the wall. You could smell it up here. It began at a hearth, they say. It always begins at a hearth.',
     rule: 'No more straw on the roofs. That is what they have decided. They do not say who pays for boards.',
@@ -22,103 +28,120 @@ const TAU = Math.PI * 2,
     'stones carried off': 'That ruin gets smaller every night, and the walls round here get better.',
   };
 
-const WIDE = 4, // lanes in one quarter: from one gate to the next
-  UP = 6, // how high the terrace lies
-  APART = 100000; // the houses of the other quarters are numbered from here, and from twice as much, and so on
-
 export class Quarter {
-  // from, to: lanes, whole quarters. keep: ground that stays open or belongs to somebody else (Fabric).
-  // main: the lane where the quarter begins that has somebody's own street in it: `fabric` and `owner` are that one's.
-  constructor(city, { from = 4, to = 8, main = 4, keep = [] } = {}) {
+  constructor(city, site) {
     this.city = city;
-    this.from = from;
-    this.to = to;
-    this.parts = [];
-    for (const where of ['outer', 'inner'])
-      for (let l = from; l < to; l += WIDE)
-        this.parts.push({
-          where,
-          key: where === 'outer' ? l : `in${l}`,
-          from: l,
-          to: l + WIDE,
-          y: where === 'outer' ? 0 : UP,
-          shift: (((l - main + 16) % 16) / WIDE + (where === 'outer' ? 0 : 4)) * APART,
-          keep: keep
-            .filter(k => k[1] < 141 === (where === 'inner'))
-            .filter(k => Math.floor(((k[2] + k[3]) / 2 / TAU) * (16 / WIDE)) === l / WIDE),
-          fabric: null,
-          kept: null, // what was saved of it, as long as nobody has come near
-          list: [],
-        });
+    this.site = site;
+    this.fabric = null;
+    this.kept = null; // what was saved of it, as long as nobody has come near
+    this.cells = new Map();
     this.high = new Map(); // by the number of a door: an upper window over it, once the house is drawn
-    this.main = this.parts.find(p => !p.shift);
-    this.cells = Array.from({ length: this.parts.length * WIDE }, () => ({
-      meshes: [],
-      things: [],
-      dirty: false,
-    }));
     this.grid = new Map();
-    this.list = [];
+    this.list = []; // the doors
     this.owner = null; // (id of a house) => { name, rich, heads, trade, left }, from whoever keeps the families; a door's `i` is that id and 1000
     this.fine = [];
-  }
-  get fabric() {
-    return this.main.fabric;
   }
   // A world begins, or goes on from what was kept of it. The past is only worked out once somebody comes near, or at once if they are there.
   begin(seed, day, kept, now) {
     this.start = { seed, day };
     this.growing = null;
-    for (const p of this.parts) {
-      p.fabric = null;
-      p.kept = kept?.[p.key] ?? null;
-      p.list = [];
-    }
+    this.fabric = null;
+    this.kept = kept ?? null;
     this.list = [];
-    for (const c of this.cells) c.dirty = true;
     if (now) for (const _ of this.#grow());
   }
   *#grow() {
     const { seed, day } = this.start;
-    for (const p of this.parts) {
-      let f = null;
-      if (p.kept)
-        try {
-          f = Fabric.load(p.kept, p.from, p.to, p.keep, p.where);
-        } catch (e) {
-          console.warn('a quarter could not be read and is grown again', e);
-        }
-      if (!f) {
-        f = new Fabric(seed + (p.shift / APART) * 7919, p.from, p.to, p.keep, p.where);
-        for (let y = 10; y <= AGE; y += 10) {
-          f.grow(y);
-          yield;
-        }
+    let f = null;
+    if (this.kept)
+      try {
+        f = Fabric.load(this.kept, this.site);
+      } catch (e) {
+        console.warn('a city could not be read and is grown again', e);
       }
-      f.advance(day);
-      f.changed.clear();
-      p.fabric = f;
-      p.kept = null;
-      p.list = this.#doors(p);
-      this.list = this.parts.flatMap(p => p.list);
+    if (!f) {
+      f = new Fabric(seed, this.site);
       yield;
+      for (let y = f.year + 10; y <= AGE; y += 10) {
+        f.grow(y);
+        yield;
+      }
+      f.grow(AGE);
+    }
+    f.advance(day);
+    f.changed.clear();
+    this.fabric = f;
+    this.kept = null;
+    this.records = new Map(f.s.houses.map(h => [h.id, h]));
+    this.list = this.#doors();
+    // which square each thing of the plan lies in never changes
+    this.gaps = new Map();
+    this.site.fill.gaps.forEach((g, i) => {
+      const k = this.#cell(g.x, g.z);
+      if (!this.gaps.has(k)) this.gaps.set(k, []);
+      this.gaps.get(k).push([g, i]);
+    });
+    this.#soil();
+  }
+  // Every square with something in it has to be drawn.
+  #soil() {
+    const k = new Set([...this.cells.keys(), ...this.gaps.keys(), ...this.fabric.s.plots.map(p => this.#cell(...p.mid))]); // prettier-ignore
+    for (const i of k) {
+      if (!this.cells.has(i)) this.cells.set(i, { meshes: [], things: [] });
+      this.cells.get(i).dirty = true;
     }
   }
-  #doors(p) {
-    return p.fabric.doors().map(d => (p.shift ? { ...d, i: d.i + p.shift } : d));
+  #cell(x, z) {
+    return (floor(x / SQUARE) + 32) * 64 + floor(z / SQUARE) + 32;
+  }
+  // How high the threshold of a house lies above the level of the city: as high as the way before it.
+  level(h) {
+    if (h.kind === 'court') return this.site.y(...(this.fabric.plot(h)?.mid ?? h.mid));
+    return this.site.y(h.mid[0] + h.fx * this.#half(h), h.mid[1] + h.fz * this.#half(h));
+  }
+  #half(h) {
+    return max(...h.out.map(p => (p[0] - h.mid[0]) * h.fx + (p[1] - h.mid[1]) * h.fz)) + 0.6;
+  }
+  house(i) {
+    return this.records?.get(i - 1000);
+  }
+  // Doors as the city wants them. Whoever lives on top of a house comes out up there: h is how high that is over the ground below, and the way on goes
+  // down the stair.
+  #doors() {
+    const f = this.fabric,
+      { site } = this,
+      l = [];
+    for (const d of f.doors()) {
+      if (!d.up) {
+        l.push(d);
+        continue;
+      }
+      const h = this.records.get(d.i - 1e6 - 1000) ?? f.s.houses.find(h => h.id === d.i - 1e6 - 1000),
+        top = aloft(h, d.up),
+        // the landing may be the neighbour's, which lies as high as that house
+        y = this.level(h) + top.y,
+        there = this.level(d.up.of) + tall(d.up.of) + 0.06,
+        over = (x, z, y) => max(0, y - site.floor(x, z)),
+        [x, z] = top.at,
+        m = [d.up.head[0] - sin(d.up.yaw) * 0.45, d.up.head[1] - cos(d.up.yaw) * 0.45],
+        n = 5,
+        steps = Array.from({ length: n }, (_, i) => {
+          const u = i / (n - 1),
+            p = [d.up.x + (m[0] - d.up.x) * u, d.up.z + (m[1] - d.up.z) * u],
+            foot = site.y(d.up.x, d.up.z);
+          return [...p, over(...p, foot + (there - foot) * u)];
+        });
+      l.push({ ...d, x, z, h: over(x, z, y), by: undefined, via: steps, aloft: true });
+    }
+    return l;
   }
   get grown() {
-    return this.parts.every(p => p.fabric);
+    return !!this.fabric;
   }
   get ready() {
-    return this.grown && this.cells.every(c => !c.dirty);
+    return this.grown && ![...this.cells.values()].some(c => c.dirty);
   }
-  // Which of its four lanes something in one part lies in.
-  laneOf(part, p) {
-    const a = Math.atan2(p[1], p[0]);
-    return Math.max(0, Math.min(WIDE - 1, Math.floor((((a + TAU) % TAU) / TAU) * 16) - part.from));
-  }
-  // One lane, if any has to be built or built again. True while there is more to do.
+  // One square, if any has to be built or built again: the nearest to whoever is there first. True while there is more to do.
   tend() {
     if (!this.start) return false;
     if (!this.grown) {
@@ -126,17 +149,26 @@ export class Quarter {
       this.growing.next();
       return true;
     }
-    const i = this.cells.findIndex(c => c.dirty);
-    if (i < 0) return false;
-    const part = this.parts[Math.floor(i / WIDE)],
-      lane = i % WIDE,
-      f = part.fabric,
-      { city } = this,
-      { at: CITY, stage, homes } = city,
-      cell = this.cells[i],
+    const { eye, at: CITY } = this.city;
+    let key = null,
+      least = 1e9;
+    for (const [k, c] of this.cells) {
+      if (!c.dirty) continue;
+      const d = hypot((floor(k / 64) - 31.5) * SQUARE + CITY.x - eye.x, ((k % 64) - 31.5) * SQUARE + CITY.z - eye.z); // prettier-ignore
+      if (d < least) ((least = d), (key = k));
+    }
+    if (key === null) return false;
+    this.#draw(key, this.cells.get(key));
+    return true;
+  }
+  #draw(key, cell) {
+    const { city, site, fabric: f } = this,
+      { at: CITY, stage, homes, kind } = city,
+      dry = !!kind.sand,
+      mine = p => this.#cell(p[0], p[1]) === key,
       near = new Mason(0.5),
       fine = new Mason(0.3),
-      soil = new Soil(lane + 0.4);
+      soil = new Soil((key % 7) / 7 + 0.1, { sand: kind.sand });
     for (const o of cell.meshes) {
       stage.take(o);
       o.object.geometry.dispose();
@@ -144,149 +176,186 @@ export class Quarter {
     cell.meshes = [];
     cell.things = [];
     cell.dirty = false;
-    const add = (b, g, x, z) => {
-      for (let i = 0; i < b.p.length; i += 3) g.p.push(b.p[i] + x, b.p[i + 1] + part.y, b.p[i + 2] + z);
-      for (const v of b.n) g.n.push(v);
+    // b, built round a place of its own, into what is drawn in one go
+    const add = (b, g, x, y, z, yaw = 0) => {
+      const c = cos(yaw),
+        s = sin(yaw);
+      for (let i = 0; i < b.p.length; i += 3) {
+        const u = b.p[i],
+          w = b.p[i + 2],
+          n = b.n[i],
+          m = b.n[i + 2];
+        g.p.push(x + u * c + w * s, y + b.p[i + 1], z - u * s + w * c);
+        g.n.push(n * c + m * s, b.n[i + 1], -n * s + m * c);
+      }
       for (const v of b.f) g.f.push(v);
       for (const v of b.m) g.m.push(v);
     };
-    const thing = (b, x, z) => {
+    const thing = (b, x, y, z, yaw = 0) => {
       if (!b.solids.length) return;
       let R = 0;
       for (const h of b.solids)
-        for (const a of [h.lo[0], h.hi[0]])
-          for (const c of [h.lo[2], h.hi[2]]) R = Math.max(R, Math.hypot(a, c));
-      cell.things.push({
-        d: { x: CITY.x + x, z: CITY.z + z, y: CITY.y + part.y, yaw: 0 },
-        solids: b.solids,
-        rooms: [],
-        R,
-        reach: R,
-      });
+        for (const a of [h.lo[0], h.hi[0]]) for (const c of [h.lo[2], h.hi[2]]) R = max(R, hypot(a, c));
+      cell.things.push({ d: { x: CITY.x + x, z: CITY.z + z, y: CITY.y + y, yaw }, solids: b.solids, rooms: [], R, reach: R }); // prettier-ignore
     };
     for (const h of f.s.houses) {
-      if (this.laneOf(part, h.mid) !== lane) continue;
+      if (!mine(h.mid)) continue;
       const b = new Mason(h.look),
-        s = new Mason(h.look);
-      const id = 1000 + h.id + (part.shift || 0);
-      this.high.delete(id);
-      raise(b, s, { ...h, stage: f.stage(h) }, f.near(h), (x, y, z) =>
-        this.high.set(id, {
-          x: CITY.x + h.mid[0] + x,
-          y: CITY.y + part.y + y,
-          z: CITY.z + h.mid[1] + z,
+        s = new Mason(h.look),
+        y = this.level(h),
+        low = min(...h.out.map(p => site.y(...p))),
+        // a neighbour further down the hill hides less of its walls, one further up more
+        air = f.near(h).map(e => {
+          const o = e.other > 0 && this.records.get(e.other);
+          return o ? { ...e, high: e.high && e.high + this.level(o) - y } : e;
+        }),
+        t = f.top(h);
+      this.high.delete(1000 + h.id);
+      raise(b, s, { ...h, stage: f.stage(h), down: max(0, y - low) }, air, (u, v, w) =>
+        this.high.set(1000 + h.id, {
+          x: CITY.x + h.mid[0] + u,
+          y: CITY.y + y + v,
+          z: CITY.z + h.mid[1] + w,
           yaw: Math.atan2(-h.fx, -h.fz),
         }),
       );
-      add(b, near, h.mid[0], h.mid[1]);
-      add(s, fine, h.mid[0], h.mid[1]);
-      thing(b, h.mid[0], h.mid[1]);
+      if (t && f.stage(h) === 2) {
+        const top = aloft(h, t),
+          b2 = new Mason(h.look),
+          s2 = new Mason(h.look),
+          [x, z] = top.house.mid;
+        raise(b2, s2, top.house, top.house.out.map(() => ({ free: 9, other: null, high: 0 }))); // prettier-ignore
+        add(b2, near, x, y + top.y, z);
+        add(s2, fine, x, y + top.y, z);
+        thing(b2, x, y + top.y, z);
+        if (t.how === 'stair') stair(b, s, h, t, site.y(t.x, t.z) - y);
+      }
+      add(b, near, h.mid[0], y, h.mid[1]);
+      add(s, fine, h.mid[0], y, h.mid[1]);
+      thing(b, h.mid[0], y, h.mid[1]);
+      if (h.state === 'stands') {
+        this.#foot(soil, h.out);
+        // a sign over the door: many where many go by, and none where a carter would take it with him
+        const [k, r] = [1, 2].map(i => hash(h.id, i, 2310)),
+          d = h.kind === 'house' && r < (SIGNS[h.way] ?? 0) && f.door(h);
+        if (d && !(city.along?.near(d.x, d.z)[0] < 9)) {
+          const b = new Mason(h.look),
+            yaw = Math.atan2(h.fx, h.fz),
+            side = Math.sign((d.by[0] - d.x) * h.fz - (d.by[1] - d.z) * h.fx) || 1;
+          sign(b, TRADES[floor(k * TRADES.length)], 2.7, h.id);
+          add(b, fine, d.x - h.fx * 0.8 + h.fz * side * 0.9, y, d.z - h.fz * 0.8 - h.fx * side * 0.9, yaw + Math.PI); // prettier-ignore
+        }
+      }
     }
-    const b = new Mason(0.4);
-    const low = new Mason(0.4);
-    rough(b, 0.41 + 0.1 * lane, q => ground(q, low, f, p => this.laneOf(part, p) === lane, soil), 0.03);
-    add(low, fine, 0, 0);
-    add(b, near, 0, 0);
+    for (const [g, i] of this.gaps.get(key) ?? []) {
+      if (!f.still(g)) continue;
+      const b = new Mason((i % 97) / 97),
+        s = new Mason((i % 89) / 89),
+        y = site.y(g.x, g.z);
+      fill(b, s, g, {
+        k: i + kind.look,
+        y: (u, v) => site.y(...site.from(g, u, v)) - y,
+        dry,
+        dyes: kind.dyes,
+      });
+      add(b, near, g.x, y, g.z, g.yaw);
+      add(s, fine, g.x, y, g.z, g.yaw);
+      thing(b, g.x, y, g.z, g.yaw);
+    }
+    const b = new Mason(0.4),
+      low = new Mason(0.4);
+    rough(b, ((key % 13) + 1) / 14, q => ground(q, low, f, mine, (x, z) => site.y(x, z)), 0.03);
+    add(low, fine, 0, 0, 0);
+    add(b, near, 0, 0, 0);
     // walls between yards are many and short: each is a thing by itself
     for (const s of b.solids) {
       const x = (s.lo[0] + s.hi[0]) / 2,
         z = (s.lo[2] + s.hi[2]) / 2;
-      thing(
-        {
-          solids: [
-            {
-              planes: s.planes.map(p => [p[0], p[1], p[2], p[3] - p[0] * x - p[2] * z]),
-              lo: [s.lo[0] - x, s.lo[1], s.lo[2] - z],
-              hi: [s.hi[0] - x, s.hi[1], s.hi[2] - z],
-              mat: s.mat,
-            },
-          ],
-        },
-        x,
-        z,
-      );
+      thing({ solids: [{ planes: s.planes.map(p => [p[0], p[1], p[2], p[3] - p[0] * x - p[2] * z]), lo: [s.lo[0] - x, s.lo[1], s.lo[2] - z], hi: [s.hi[0] - x, s.hi[1], s.hi[2] - z], mat: s.mat }] }, x, 0, z); // prettier-ignore
     }
     for (const [m, casts] of [
       [near, true],
       [fine, false],
     ]) {
+      if (!m.p.length) continue;
       const o = new THREE.Mesh(given(m.geometry()), homes.mat);
       o.renderOrder = 1;
       cell.meshes.push(stage.put(o, CITY, casts));
+      if (casts) continue;
+      const g = o.geometry.boundingSphere;
+      cell.fine = [o, CITY.x + g.center.x, CITY.z + g.center.z, g.radius];
     }
-    for (const h of f.s.houses)
-      if (this.laneOf(part, h.mid) === lane && h.state === 'stands')
-        soil.foot(h.out, 0.065, { wide: 0.5, full: 0.7, moss: 0.75 });
-    if (soil.p.length) {
-      const o = soilMesh(soil, stage, homes);
-      cell.meshes.push(stage.put(o, { ...CITY, y: CITY.y + part.y }, false));
-    }
-    this.fine = this.cells
-      .filter(c => c.meshes[1])
-      .map(({ meshes: [, { object: o }] }) => {
-        const g = o.geometry.boundingSphere;
-        return [o, CITY.x + g.center.x, CITY.z + g.center.z, g.radius];
-      });
+    if (soil.p.length) cell.meshes.push(stage.put(soilMesh(soil, stage, homes), CITY, false));
+    this.fine = [...this.cells.values()].filter(c => c.fine).map(c => c.fine);
     this.grid.clear();
-    for (const c of this.cells)
+    for (const c of this.cells.values())
       for (const t of c.things) {
         const r = t.R + 2;
-        for (let i = Math.floor((t.d.x - r) / C); i <= Math.floor((t.d.x + r) / C); i++)
-          for (let j = Math.floor((t.d.z - r) / C); j <= Math.floor((t.d.z + r) / C); j++) {
+        for (let i = floor((t.d.x - r) / C); i <= floor((t.d.x + r) / C); i++)
+          for (let j = floor((t.d.z - r) / C); j <= floor((t.d.z + r) / C); j++) {
             const k = i * 4096 + j;
             if (!this.grid.has(k)) this.grid.set(k, []);
             this.grid.get(k).push(t);
           }
       }
-    return this.cells.some(c => c.dirty);
   }
-  // How far the ground lies above the street there: x, z from the middle of the city.
+  // What the wind and the rain leave along the foot of a wall, on whatever slope that stands.
+  #foot(soil, out) {
+    const from = soil.p.length;
+    soil.foot(out, 0, { wide: this.city.kind.sand ? 0.9 : 0.5, full: 0.7, moss: 0.75 });
+    for (let i = from; i < soil.p.length; i += 3) soil.p[i + 1] = this.site.y(soil.p[i], soil.p[i + 2]) + 0.065; // prettier-ignore
+  }
+  // How far the ground there lies above the street: x, z from the middle of the city.
+  // Whether somebody has a house just there.
+  over(x, z) {
+    return this.fabric.s.houses.some(
+      h =>
+        h.state !== 'burnt' &&
+        h.state !== 'ruin' &&
+        hypot(h.mid[0] - x, h.mid[1] - z) < 16 &&
+        inside(h.out, x, z, -0.25),
+    );
+  }
   lift(x, z) {
-    if (x * x + z * z < 141 * 141) return 0; // no closes on the terrace. This is asked for everybody, every frame.
-    for (const { where, fabric } of this.parts) {
-      const y = where === 'outer' && fabric ? fabric.lift(x, z) : 0;
-      if (y) return y;
-    }
-    return 0;
+    return this.fabric?.lift(x, z) ?? 0;
   }
   around(x, z, r) {
-    return (this.grid.get(Math.floor(x / C) * 4096 + Math.floor(z / C)) ?? []).filter(
-      t => Math.hypot(t.d.x - x, t.d.z - z) < r + t.R,
-    );
+    return (this.grid.get(floor(x / C) * 4096 + floor(z / C)) ?? []).filter(t => hypot(t.d.x - x, t.d.z - z) < r + t.R); // prettier-ignore
   }
   // The days go by. Nothing changes before the eyes of whoever stands beside it: it waits until they have gone a little way off.
   update(day, st) {
-    if (!this.grown) return;
-    const { at: CITY } = this.city,
-      added = [],
-      gone = [];
-    this.parts.forEach((p, n) => {
-      const f = p.fabric;
-      if (Math.floor(day) > (f.s.day ?? -1e9)) f.advance(day, p === this.main ? this.owner : null);
-      if (!f.changed.size) return;
-      const l = f.s.houses.filter(h => f.changed.has(h.id));
-      if (l.some(h => Math.hypot(CITY.x + h.mid[0] - st.x, CITY.z + h.mid[1] - st.z) < 45)) return;
-      f.changed.clear();
-      // a house also changes the look of its neighbours, and one that is gone can't be asked where it was: all four lanes, one at a time
-      for (let i = 0; i < WIDE; i++) this.cells[n * WIDE + i].dirty = true;
-      const now = this.#doors(p),
-        was = new Set(p.list.map(d => d.i)),
-        is = new Set(now.map(d => d.i));
-      added.push(...now.filter(d => !was.has(d.i)));
-      gone.push(...p.list.filter(d => !is.has(d.i)));
-      p.list = now;
-    });
-    this.list = this.parts.flatMap(p => p.list);
+    const f = this.fabric,
+      { at: CITY } = this.city;
+    if (!f) return;
+    if (floor(day) > (f.s.day ?? -1e9)) f.advance(day, this.owner);
+    if (!f.changed.size) return;
+    const l = f.s.houses.filter(h => f.changed.has(h.id)),
+      // one that is gone is only to be found in what was known before
+      was = [...f.changed].map(i => this.records.get(i)).filter(Boolean);
+    if ([...l, ...was].some(h => hypot(CITY.x + h.mid[0] - st.x, CITY.z + h.mid[1] - st.z) < 45)) return;
+    f.changed.clear();
+    this.records = new Map(f.s.houses.map(h => [h.id, h]));
+    // a house also changes the look of its neighbours
+    for (const h of [...l, ...was])
+      for (const a of [-9, 0, 9])
+        for (const b of [-9, 0, 9]) {
+          const k = this.#cell(h.mid[0] + a, h.mid[1] + b);
+          if (this.cells.has(k)) this.cells.get(k).dirty = true;
+        }
+    const now = this.#doors(),
+      had = new Set(this.list.map(d => d.i)),
+      is = new Set(now.map(d => d.i)),
+      added = now.filter(d => !had.has(d.i)),
+      gone = this.list.filter(d => !is.has(d.i));
+    this.list = now;
     if (added.length || gone.length) this.city.moved(added, gone);
   }
   // What people say about it, if anything has happened lately.
   news(day, n) {
-    const e = this.parts
-      .flatMap(p => p.fabric?.log ?? [])
-      .filter(e => e.day !== null && day - e.day < 30 && SAID[e.kind]);
+    const e = (this.fabric?.log ?? []).filter(e => e.day !== null && day - e.day < 30 && SAID[e.kind]);
     return e.length ? SAID[e.at(-1 - (n % e.length)).kind] : null;
   }
   save() {
-    return Object.fromEntries(this.parts.map(p => [p.key, p.fabric?.save() ?? p.kept]).filter(([, v]) => v));
+    return this.fabric?.save() ?? this.kept ?? undefined;
   }
 }

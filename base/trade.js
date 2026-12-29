@@ -179,6 +179,10 @@ export class Trade {
       s.wanted[id] = {};
       this.#crown(id, 'ruler');
       this.#crown(id, 'commander');
+      const { edge } = s.nodes[this.set.sides[id].seat]; // some have lived before its gates for years already
+      edge.folk = 40 + 110 * this.r('outside');
+      edge.huts = edge.folk / 4.5;
+      edge.since = Math.floor(this.day - 96 * (1 + 8 * this.r('outside')));
     }
     for (let i = 0; i < 3; i++) this.#gather();
   }
@@ -1617,6 +1621,7 @@ export class Trade {
       const k = E.folk * (0.6 + 0.35 * this.r('outside'));
       E.folk -= k;
       E.huts *= 0.2;
+      E.since = Math.floor(this.day); // whoever still stays begins again
       E.wild = (E.wild ?? 0) + k / 2; // half of them take to the wood
       const near = this.set.nodes.filter(q => q.kind === 'town' && !q.own && !q.lone && this.s.nodes[q.id].side === N.side && this.s.nodes[q.id].folk > 5); // prettier-ignore
       for (const q of near) this.s.nodes[q.id].folk += Math.min(6, k / 2 / near.length); // and the others to the towns

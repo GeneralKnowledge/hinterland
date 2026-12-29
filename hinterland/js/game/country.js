@@ -365,6 +365,10 @@ export function country(g) {
     set onHeld(f) {
       for (const p of peopled) p.people.onHeld = f;
     },
+    // and several who have them by the arms (base/piles.js)
+    set onPiled(f) {
+      for (const p of peopled) p.people.onPiled = f;
+    },
     set onSeized(f) {
       for (const p of peopled) p.people.onSeized = f;
     },

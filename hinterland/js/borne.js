@@ -9,6 +9,7 @@ import { Pickup, between, ends, height, holds, lying, seenFrom } from 'base/pick
 import { litter, sickcart } from 'base/litter.js';
 import { lies } from 'base/borne.js';
 import { PARTS } from 'base/moves.js';
+import { WEAR } from 'base/crowd.js';
 import { longOf } from 'base/acting.js';
 import { hash } from 'base/random.js';
 
@@ -297,6 +298,8 @@ export class Hurts {
     }
     for (const { o: q, look } of P.step(dt))
       Object.assign(help.get(q.id), { x: q.x, y: q.y, z: q.z, yaw: q.yaw }, look);
+    // from here on there is no room to turn about, and the shield stays off
+    if (P.limp || K.mixes.kind === 'borne') this.#still(K, o);
     Object.assign(o, P.body, { mixes: K.mixes });
     if (P.litter) this.#poles(K, P.litter);
     if (!P.done) return;
@@ -308,7 +311,13 @@ export class Hurts {
     K.leg = P.litter ? 'litter' : 'cart';
     K.job = null;
   }
+  #still(K, o) {
+    if (K.mixes.kind !== 'borne') K.mixes = { ...K.mixes, kind: 'borne', behind: undefined };
+    o.mixes = K.mixes;
+    if (o.wear > 0) o.wear &= ~WEAR.shield;
+  }
   #rides(K, o, cart) {
+    this.#still(K, o);
     if (cart) Object.assign(o, lying(cart, K.how.slot ?? 1, K.flip), { rides: true });
   }
   // It goes after its place in the row, at a walk, and those who carry it go with it.
@@ -337,6 +346,7 @@ export class Hurts {
     l.y = l.at === undefined ? y : l.y + (y - l.y) * (1 - exp(-8 * dt));
     l.at = 1;
     this.#poles(K, l);
+    this.#still(K, o);
     Object.assign(o, lying(l), { rides: true });
     if (!K.down)
       for (const q of who) {
@@ -390,6 +400,7 @@ export class Hurts {
   }
   #climbs(K, o, cart) {
     if (!cart) return void (K.leg = 'walks');
+    this.#still(K, o);
     const at = lying(cart, K.how.slot);
     Object.assign(o, at, { mixes: K.mixes });
     if (K.t > CLIMBS) K.leg = 'cart';

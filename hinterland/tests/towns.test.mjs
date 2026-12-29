@@ -150,7 +150,7 @@ test('some villages have people at their edge or have grown before anybody walks
         for (const n of room) {
           const N = t.s.nodes[n.id];
           assert.ok(N.more + N.huts <= n.out && N.houses <= n.plots + N.more, n.id);
-          if (N.huts) assert.ok(N.since < t.day, n.id);
+          if (N.huts) assert.ok(N.since <= t.day, n.id); // or this very morning
           k += N.more + N.huts > 0;
         }
         return k;

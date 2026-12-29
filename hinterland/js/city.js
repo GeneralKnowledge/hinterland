@@ -753,6 +753,11 @@ export class City extends Part {
       { day, max: 80 },
     );
     this.people.more = (add, now) => this.#near(add, now);
+    // just before each picture, when it is known where the eye is
+    stage.before.push(() => {
+      const { eye } = this;
+      if (this.built && hypot(eye.x - this.at.x, eye.z - this.at.z) < 900) this.quarter?.veils(eye, this.rampart.solid);
+    });
     this.throng = new Throng(stage, g.stage.moves, CLIPS, {
       max: PEOPLE + GUESTS,
       clad: TOUCH ? 120 : 420,
@@ -778,7 +783,12 @@ export class City extends Part {
       if (o.world !== this.world || off.what === 'head') return;
       this.trade?.lives.maimed(this.mind(o.p), { what: off.what, side: off.side, how: 'a blade', by: by?.p ? this.mind(by.p) : 'you', place: this.name }); // prettier-ignore
     };
-    this.people.lostBy = o => (o.world === this.world ? this.trade?.lives.lost(this.mind(o.p)) : null);
+    this.people.lostBy = o => {
+      if (o.world !== this.world || !this.trade) return null;
+      // whoever commands the guard may have come up from the ranks, with less of them than there was (base/honours.js)
+      const C = o.p === this.folk[998]?.p && this.office('commander');
+      return this.trade.lives.lost(C ? this.trade.court(this.side).mind(C) : this.mind(o.p));
+    };
     this.minster = kind.minster
       ? new Minster(this, { place: this.site.place('church'), names: [A, B] })
       : null;
@@ -1740,6 +1750,11 @@ export class City extends Part {
           : R.just < 0.33
             ? 'Who let this up here?'
             : 'Speak, then. Briefly.';
+    const V = m.role === 'commander' && this.office('commander')?.ranks && B.chief; // from the ranks (base/honours.js)
+    if (V && n === 1)
+      return V.lost.length
+        ? `${{ arm: 'The hand', leg: 'The leg', eye: 'The eye', ear: 'The ear', finger: 'The fingers' }[V.lost[0].what]}? Near ${V.lost[0].at}. We held. Ask me about something else.`
+        : `I stood in the second row for years. I know what they say about commanders there. I said it.`;
     if (m.role === 'commander')
       return n
         ? `I have ${Math.round(B.men)} who can stand in a line, and arms for ${Math.round(B.arms / 1)}.`

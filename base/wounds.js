@@ -22,6 +22,7 @@ const THROUGH = { arm: [0.8, 0.7], neck: [0.75, 0.75], leg: [1.15, 0.9] }, // th
   CROOKED = 0.55, // the same of a limb that was crushed (crushed.js): nobody could put all of that back where it was
   SOIL = { stab: 0.75, cut: 0.55, blunt: 0, crush: 0.2 }, // what gets in with it: a blade is not clean, and a point takes a piece of the shirt with it
   WORSE = { belly: 1.75, back: 1.15, head: 1.05 }, // there it goes further in than anybody can wash
+  WONDER = 0.3, // of those nobody gives a chance to, the best hands there are bring back so many, once each
   LUCK = [0.3, 1.7], // who fights it off and who does not: nobody can tell beforehand
   STEP = 0.25; // days
 export const NAMES = { legL: 'left leg', legR: 'right leg', armL: 'left arm', armR: 'right arm', belly: 'belly', back: 'chest', head: 'head' }; // prettier-ignore
@@ -67,14 +68,15 @@ export class Wounds {
     return q;
   }
   // The same whoever is looking, or whatever else goes on in the world.
-  #luck(p, key) {
+  #luck(p, key, salt = 2501) {
     const n = [...`${p.id}${key}`].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1e6, 7);
-    return hash(n, Math.floor(this.day * 4), 2501);
+    return hash(n, Math.floor(this.day * 4), salt);
   }
   // One more. key: of frail; deep: how much of it is of no use for now.
   add(p, key, deep, how = 'blunt', soil = SOIL[how] ?? 0.4) {
     const q = this.#its(p),
       was = q.list.find(w => w.key === key);
+    delete q.tried;
     this.#goes(q);
     if (was) {
       was.deep = min(1, this.#now(was) + deep);
@@ -205,20 +207,24 @@ export class Wounds {
     return { worst, hope: q.dead ? 0 : hope, fever: q.frail.fever ?? 0, needs: worst.care < 0.3 && (open > 0.22 || worst.fest > 0.12) }; // prettier-ignore
   }
   // Somebody washes it, sews it and binds it. skill: 0 to 1: a comrade with a torn shirt 0.3, a barber 0.7, whoever does nothing else 0.85. Returns what they did,
-  // [{ key, did: 'bound' | 'sewn' | 'set' | 'off' }], and { what, side } of an arm or a leg that had to come off.
+  // [{ key, did: 'bound' | 'sewn' | 'set' | 'off', off, wonder }]: off: { what, side } of an arm or
+  // a leg that had to come off; wonder: by all that anybody knows they would have died, and will not. That happens now and then, and more often to some hands.
   tend(p, skill) {
     const q = this.now(p),
       did = [];
     if (!q || q.dead) return did;
+    const poor = skill > 0.5 && !q.tried && (this.#hope(q, skill)?.hope ?? 1) < 0.45;
     for (const w of q.list) {
       const open = this.#now(w);
       if (open < 0.06 && w.fest < 0.1) continue;
       const limb = /^(arm|leg)([LR])$/.exec(w.key);
       // a limb that rots is taken off by those who dare to, while there is still somebody to save
-      if (limb && skill > 0.6 && w.fest > 0.55 && w.dirt) {
+      // and one that is crushed to a pulp before it does
+      const pulp = w.how === 'crush' && open > 0.85;
+      if (limb && skill > 0.6 && (w.fest > 0.55 || pulp) && w.dirt) {
         const off = { what: limb[1], side: limb[2] === 'R' ? 1 : -1, low: true };
         this.lose(p, off);
-        Object.assign(w, { deep: 1, worst: 1, day: this.day, how: 'cut', dirt: 0.35, fest: 0.2, care: skill, luck: 0.6 + 0.6 * this.#luck(p, w.key) }); // prettier-ignore
+        Object.assign(w, { deep: 1, worst: 1, day: this.day, how: 'cut', dirt: 0.35, fest: min(0.2, w.fest), care: skill, luck: 0.6 + 0.6 * this.#luck(p, w.key) }); // prettier-ignore
         did.push({ key: w.key, did: 'off', off });
         continue;
       }
@@ -227,6 +233,13 @@ export class Wounds {
         w.dirt *= 1 - 0.4 * this.#helps(w, open, skill);
         w.fest *= 1 - 0.2 * skill;
         did.push({ key: w.key, did: w.how === 'blunt' || w.how === 'crush' ? 'set' : open > 0.3 && skill > 0.5 ? 'sewn' : 'bound' }); // prettier-ignore
+      }
+    }
+    if (poor && did.length) {
+      q.tried = true;
+      if (this.#luck(p, 'wonder', 2503) < WONDER * min(1, max(0, (skill - 0.45) / 0.4))) {
+        for (const w of q.list) Object.assign(w, { luck: LUCK[0], fest: w.fest * 0.3, dirt: w.dirt * 0.3, care: max(w.care, skill) }); // prettier-ignore
+        did[0].wonder = true;
       }
     }
     this.#sums(q);
@@ -262,7 +275,7 @@ export class Wounds {
   tends(id, skill) {
     const q = this.book?.s.of[id];
     if (!q) return [];
-    const p = {};
+    const p = { id };
     this.of.set(p, q);
     return this.tend(p, skill);
   }

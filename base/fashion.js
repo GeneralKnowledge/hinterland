@@ -469,7 +469,7 @@ export class Fashion {
       motif: rich > 0.24 ? W.motif : 0,
       metal: W.metal,
       thread: Math.round(7 * clamp((rich - 0.2) * 1.5)),
-      marks: clamp(Math.floor(years / 2) + (p.skill > 0.65 ? 1 : 0), 0, 3),
+      marks: clamp(Math.floor(years / 2) + (p.skill > 0.65 ? 1 : 0) + (p.medals ?? 0), 0, 3),
       crown: s.crown?.form ?? 0,
       hue: DYES[W.hue][1],
       colour: DYES[W.two][1],

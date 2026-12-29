@@ -519,14 +519,14 @@ void main(){
 }`;
 export const puffF = /* glsl */ `
 ${FRAG}
-varying vec2 vQ;varying vec3 vP;varying vec4 vH;varying float vS;
+varying vec2 vQ;varying vec3 vP;varying vec4 vH;varying float vS;uniform float uSoot;
 void main(){
   float d=length(vP);vec2 q=vQ,s=vec2(vH.z,vH.w)/260.;vec2 dr=uTime*vec2(.0021,.0004);
   float n=texture2D(tN,q*s*1.1+vH.x*3.+dr).x*.60+texture2D(tN,q*s*3.7+vH.x*5.-dr*1.7).y*.28+texture2D(tN,q*s*10.+vH.x).x*.12;
   float e=1.-smoothstep(.15,1.,length(q)+(n-.5)*.9),a=e*smoothstep(.26,.70,n+.22*e)*vH.y;
   float gy=vP.y+uCam.y-groundAt(vP.xz,int(lodAt(vP.xz)));a*=smoothstep(0.,vH.w*.35,gy)*smoothstep(vH.z*.12,vH.z*.9,d);if(a<.004)discard;
   float up=texture2D(tN,(q+normalize(uLight.xz+1e-4)*.0+vec2(0.,.12))*s*1.1+vH.x*3.+dr).x,lit=sat(.62+(n-up)*2.4+.30*q.y),to=pow(sat(dot(vP/d,uLight)),6.);
-  vec3 c=vec3(.86,.88,.90)*(uAmbUp*.46+uAmbSide*.24+uLightCol*vS*(.07+.17*lit+.30*to*(1.-a)));
+  vec3 c=vec3(.86,.88,.90)*(uAmbUp*.46+uAmbSide*.24+uLightCol*vS*(.07+.17*lit+.30*to*(1.-a)))*(1.-uSoot*(.55+.35*n));
   gl_FragColor=vec4(film(air(c,vP)),a);
 }`;
 // Sun coming down through gaps in the leaves.

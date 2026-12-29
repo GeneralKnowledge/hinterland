@@ -1,6 +1,6 @@
 // When those who came to a funeral have had enough: they go from there to the house of whoever they blame, shout before it, throw what lies about, and may set it alight; the guard
 // stands before it, and either drives them off or gives way. Like funeral.js it knows no city, draws nothing, and says for any second where everybody is.
-//   const r = new Backlash({ id, way, up, who, guard, at, level, held })
+//   const r = new Backlash({ id, way, up, who, guard, at, level, held, free })   free(x, z): whether somebody can stand there
 //     way    [[x, z], ...] from where they are to the front of that house;  who: [{ id, x, z, yaw }] where each of them stands when it begins
 //     at     { x, z, yaw, wide, deep } the ground of the house, its front towards yaw;  guard: ids of those who stand before it
 //     level  1 stones and shouting, 2 it burns, 3 they mean to go in;  held: the guard is stronger
@@ -19,7 +19,18 @@ const { atan2, floor, sin, cos, min, max, hypot, PI } = Math,
   FLIES = 1.1;
 
 export class Backlash {
-  constructor({ id = 1, way, up, who = [], guard = [], at, level = 1, held = true, tall = 5 }) {
+  constructor({
+    id = 1,
+    way,
+    up,
+    who = [],
+    guard = [],
+    at,
+    level = 1,
+    held = true,
+    tall = 5,
+    free = () => true,
+  }) {
     Object.assign(this, { id, up, house: at, level, held, tall, guard });
     const L = (this.line = new Line(way));
     this.who = new Map();
@@ -33,10 +44,11 @@ export class Backlash {
         row = floor(i / 9),
         a = ((i % 9) - 4) / 4 + 0.16 * (h(1) - 0.5),
         r = front + (guard.length ? 6.5 : 4) + row * 1.25 + 0.7 * h(2),
-        v = a * (at.wide * 0.5 + 2 + row * 0.6),
+        v = a * (min(at.wide * 0.5, 6) + 2 + row * 0.6),
         pace = 1.35 + 0.5 * h(3),
         begins = 2 + 0.22 * i + 3 * h(4),
-        to = [at.x + sx * r + sz * v, at.z + sz * r - sx * v],
+        // further back or further aside where something stands
+        to = [0, 1.5, -1.5, 3, -3, 4.5].flatMap(a => [0, 2, 4.5].map(b => [at.x + sx * (r + b) + sz * (v + a), at.z + sz * (r + b) - sx * (v + a)])).find(p => free(...p)) ?? [at.x + sx * r + sz * v, at.z + sz * r - sx * v], // prettier-ignore
         near = hypot(w.x - way[0][0], w.z - way[0][1]);
       this.who.set(w.id, { role: 'mob', w, i, row, h, to, pace, begins, near, v: 2.4 * (h(5) - 0.5), long: near + L.long + hypot(way.at(-1)[0] - to[0], way.at(-1)[1] - to[1]), torch: level > 1 && row < 3 && h(6) < 0.45 }); // prettier-ignore
     });

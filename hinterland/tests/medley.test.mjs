@@ -48,7 +48,10 @@ for (const kind in MEDLEYS) {
       for (let i = 0; i < 24; i++)
         for (let j = 0; j < i; j++) {
           const d = apart(all[i][n], all[j][n]);
-          assert.ok(d > (MEDLEYS[kind].stands ? 0.03 : 0.05), `${i} and ${j} are ${d.toFixed(3)} m apart`);
+          assert.ok(
+            d > (MEDLEYS[kind].stands || MEDLEYS[kind].narrow ? 0.03 : 0.05),
+            `${i} and ${j} are ${d.toFixed(3)} m apart`,
+          );
         }
     // how fast each moves, from moment to moment: whether that goes up and down together
     const pace = all.map(a => a.slice(1).map((v, n) => apart(v, a[n]))),

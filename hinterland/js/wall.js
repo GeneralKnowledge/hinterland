@@ -228,8 +228,8 @@ export class Line {
     return this.stairs.map(({ part, u, long }) => {
       const p = this.parts[part],
         s = this.sides[p.side],
-        [x, z] = this.at(p.side, p.u0 + u - 0.9 + long / 2, -HALF - 0.8);
-      return { x, z, yaw: atan2(s.nx, s.nz), wide: long + 1.8, deep: 1.8 };
+        [x, z] = this.at(p.side, p.u0 + u - 1.4 + long / 2, -HALF - 0.8);
+      return { x, z, yaw: atan2(s.nx, s.nz), wide: long + 2.8, deep: 1.8 };
     });
   }
   // Pieces between the towers, measured out by hand and eye, and how high the ground lies under each of their ends.

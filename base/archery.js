@@ -34,7 +34,7 @@ export const THINGS = {
     grips: [{ at: [0, 0, -0.03], r: 0.018 }],
     end: [0, 0.72, 0.18],
   },
-  cord: { build: b => stick(b, [0, 0, 0], [0, 1, 0], 0.0035, { mat: STRAW, ...no }), grips: [{ at: [0, 0, 0], r: 0.01 }], end: [0, 1, 0] }, // prettier-ignore
+  string: { build: b => stick(b, [0, 0, 0], [0, 1, 0], 0.0035, { mat: STRAW, ...no }), grips: [{ at: [0, 0, 0], r: 0.01 }], end: [0, 1, 0] }, // prettier-ignore
   shaft: {
     build: b => {
       stick(b, [0, 0, 0], [0, 0.74, 0], 0.006, { mat: WOOD, ...no });
@@ -103,7 +103,7 @@ export function hold(M, a, B, kept, { BODY, shoulder, chest, rot, arm: turn }) {
   }
   const list = [
     { thing: 'stave', T: { at, X, Y, Z: Zb }, open: 0 },
-    ...TIPS.map(t => ({ thing: 'cord', T: span(from(t), nock), open: 0 })),
+    ...TIPS.map(t => ({ thing: 'string', T: span(from(t), nock), open: 0 })),
   ];
   if (nocked && k > 0.4) {
     const s = span(nock, add(nock, d));

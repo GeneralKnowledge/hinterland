@@ -27,6 +27,7 @@ import { dwells, marked, past, razed } from 'base/dwelt.js';
 import { Apprentices } from './apprentices.js';
 import { Thefts } from './thefts.js';
 import { Guild } from './guild.js';
+import { Barber } from './barber.js';
 
 export const BEGIN = 0.86,
   DAWN = 0.14,
@@ -68,6 +69,7 @@ export class Street {
     this.set = set;
     this.thefts = new Thefts(this);
     this.guild = new Guild(this);
+    this.barber = new Barber(this);
     this.#homes(set.homes);
     if (state) {
       this.s = state;
@@ -479,6 +481,7 @@ export class Street {
       }
     }
     this.#night();
+    this.barber.day((...a) => this.#go(...a), (...a) => this.#in(...a), (...a) => this.#at(...a)); // prettier-ignore
     this.#fires();
     this.#orders();
     for (const h of this.houses) this.#morning(h);
@@ -1119,6 +1122,9 @@ export class Street {
         }
         return;
       }
+      case 'sewn':
+        this.barber.does(x);
+        return;
       case 'hauls':
         this.#hauls();
         return;

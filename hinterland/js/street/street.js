@@ -73,6 +73,8 @@ export class StreetLife {
         put: n => T && !this.late() && T.purses.put(city.name, n / PENCE),
       },
       lives: () => city.trade?.lives,
+      // the wounds of those who live here, and who sees to them (../surgeons.js); the years before the game are not its business
+      wounds: () => (city.trade && !this.late() ? city.g.surgeons?.street(city.name) : null),
       mind: id => `${city.name}:${FIRST + id}`,
       local: id => (String(id).startsWith(city.name + ':') ? +String(id).split(':')[1] - FIRST : null),
       cases: () => city.trade?.cases[city.name],
@@ -556,6 +558,7 @@ export class StreetLife {
       C = city.at,
       hint = (t, s = 5) => city.g.hint(t, s);
     if (!street || !this.today) return l;
+    if (city.g.surgeons) l.push(...city.g.surgeons.hands(this, st));
     const { s } = street,
       dist = ([x, z]) => Math.hypot(C.x + x - st.x, C.z + z - st.z);
     const buy = (d, id) => {

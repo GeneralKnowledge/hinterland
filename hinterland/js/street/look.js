@@ -243,9 +243,10 @@ export class Look {
     const { life } = this,
       S = life.street,
       { set } = life,
+      barber = S.set.wounds?.() ? S.barber.who?.home : null,
       sig = set.homes.map(o => {
         const h = S.houses.find(h => h.home === o.i);
-        return h ? S.rank(h)[0] + h.trade[0] + (S.owns(h).length > 0) : '-';
+        return h ? S.rank(h)[0] + h.trade[0] + (S.owns(h).length > 0) + (h.id === barber) : '-';
       });
     if (this.sig === sig.join()) return;
     this.sig = sig.join();
@@ -299,6 +300,22 @@ export class Look {
           .block(1.2, 0, -0.45, 0.08, 0.4, 0.3, w)
           .block(2.2, 0, -0.45, 0.08, 0.4, 0.3, w);
       else if (q(1) < 0.7) bucket(put(p, -0.95, 0, -0.5), q(2) < 0.4);
+      if (h.id === barber) {
+        // a pole with the bandages wound round it, as they are hung out to dry, the basin on a hook under it, and a stool that has seen things
+        const X = -1.5;
+        stick(p, [X, 2.75, 0], [X, 3.2, -1.15], 0.035);
+        for (let i = 0; i < 9; i++) {
+          const t = 0.18 + i * 0.09;
+          p.block(X + 0.004 * (i % 2), 2.75 + 0.45 * t - 0.05, -1.15 * t, 0.1, 0.1, 0.085, rag(i % 2 ? 0 : 5, { pitch: 0.37, roll: 0.3 })); // prettier-ignore
+        }
+        for (let i = 0; i < 3; i++) p.block(X + (i - 1) * 0.07, 2.42 - 0.12 * q(i + 30), -0.62 - 0.17 * i, 0.055, 0.5 + 0.12 * q(i + 30), 0.012, rag(i === 1 ? 0 : 5, { yaw: q(i + 33) })); // prettier-ignore
+        const iron = { mat: IRON, ...no };
+        for (let i = 0; i < 8; i++) p.block(X + 0.17 * Math.cos(i * 0.785), 2.36 + 0.17 * Math.sin(i * 0.785), -1.1, 0.14, 0.07, 0.06, { ...iron, roll: i * 0.785 + 1.57 }); // prettier-ignore
+        p.block(X, 2.36, -1.07, 0.26, 0.26, 0.02, iron);
+        p.block(-1.25, 0.42, -1.45, 0.42, 0.06, 0.4, w);
+        for (const [x, z] of [[-1.4, -1.3], [-1.1, -1.3], [-1.4, -1.6], [-1.1, -1.6]]) stick(p, [x, 0, z], [x, 0.42, z], 0.022); // prettier-ignore
+        bucket(put(p, -1.85, 0, -1.2), true);
+      }
       if (h.trade === 'baker') {
         // the board under a small roof, and wood for the oven
         p.block(1.9, 0.82, -1.25, 2.3, 0.07, 0.75, w);

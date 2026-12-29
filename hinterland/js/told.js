@@ -89,6 +89,14 @@ export function told(e, name, when) {
       return up(`${by} let you in again.`);
     case 'murdered':
       return up(`${by} killed ${e.name} in ${to}.`);
+    case 'struck':
+      return up(
+        `${by} struck ${e.name} in ${to}, ${e.seen ? 'in front of everybody' : 'where nobody saw it'}.`,
+      );
+    case 'asked round':
+      return up(`${e.by}, ${e.what} of ${to}, went to see the others, one at a time, about ${e.name}.`);
+    case 'rose and lost':
+      return up(`${e.by}, ${e.what} of ${to}, said “Enough” to ${e.name}. Nobody else said it.`);
     case 'killed':
       return up(`${by} killed ${e.name}, who worked at ${to}.`);
     case 'helped':

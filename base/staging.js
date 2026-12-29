@@ -7,6 +7,7 @@
 // a body looks along -z.
 //   Keys       a body's key poses, as acts.js has them, but told more briefly, with feet that stay where they were put
 //   Man        one of them: Man.at(t) gives the finished pose and where both fists and what is in them are
+//   Tumble     an arm, a leg or a head that has come off, on its way to where it comes to lie
 //   Shot       an arrow; Fling: something thrown that turns over in the air and arrives as it should
 import { PART, JOINT, OFF, Moves } from './moves.js';
 import { ACTS } from './acts.js';
@@ -541,6 +542,38 @@ export class Shot {
       way = unit([w[0], w[1] * (1 - flat) + 0.03 * flat, w[2]]),
       mid = add(p, l.way, -(long / 2) * (1 - smooth(s / 0.1)));
     return { at: add(mid, way, -long / 2), way, edge: turnedBy(way, l.t * 30) };
+  }
+}
+// Something that comes off somebody, an arm, a leg or a head, from where and how it was at t0: { at, q }, q as Man.part has it. It goes through the air to each
+// of `lands`, [[seconds later, place], ...], bouncing there, and rolls out to `rests`, [seconds later, place], where it lies turned as `q`; turns: how often it
+// goes over on the way there, about the line square to its way.
+export class Tumble {
+  constructor(t0, { at, q }, { lands, rests, turns = 1, lies }) {
+    Object.assign(this, { t0, legs: [], q1: lies });
+    let was = [0, at];
+    for (const l of [...lands, rests]) {
+      const T = l[0] - was[0],
+        air = l !== rests;
+      this.legs.push({ t: was[0], T, p: was[1], air, v: add(sub(l[1], was[1]).map(c => c / T), UP, air ? (G / 2) * T : 0) }); // prettier-ignore
+      was = l;
+    }
+    this.end = rests[0];
+    const go = own(sub(rests[1], at));
+    this.axis = unit(cross(UP, [go[0], 0, go[2]]));
+    this.angle = turns * 2 * PI;
+    this.q0 = times(about(this.axis, this.angle), q);
+  }
+  at(t) {
+    const s = max(0, min(this.end, t - this.t0)),
+      l = this.legs.findLast(l => l.t <= s),
+      u = s - l.t,
+      // rolling, it slows down until it lies
+      k = l.air ? u : l.T * (1 - (1 - u / l.T) ** 2),
+      w = 1 - (1 - s / this.end) ** 1.6;
+    return {
+      at: add(add(l.p, l.v, k), UP, l.air ? (-G / 2) * u * u : 0),
+      q: times(about(this.axis, this.angle * (w - 1)), slerp(this.q0, this.q1, smooth(w))),
+    };
   }
 }
 const turnedBy = (way, a) => {

@@ -116,7 +116,16 @@ export class Battlefield {
       // nobody lies there with a shield up, or carries somebody with a sword in the hand
       m.p.kit = how?.bare ? (m.bare ??= { gear: GEAR.none, wear: m.wear & ~BOARDS }) : m;
       if (m.body)
-        add(m.world, m.p, { x: m.x, z: m.z, yaw: m.yaw, man: m, armed: true, flips: m.flips ?? 0, ...how });
+        add(m.world, m.p, {
+          x: m.x,
+          z: m.z,
+          yaw: m.yaw,
+          man: m,
+          exact: true,
+          armed: true,
+          flips: m.flips ?? 0,
+          ...how,
+        });
       else this.#afar(m, up);
     }
     throng?.end();

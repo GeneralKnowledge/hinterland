@@ -148,6 +148,7 @@ export class Hall {
   }
   meet(role) {
     this.leaf ??= new Leaf({
+      low: true,
       title: () => this.has(this.open)?.name ?? 'Nobody',
       lines: () => this.#page(),
       onShut: () => this.g.shell.play(),

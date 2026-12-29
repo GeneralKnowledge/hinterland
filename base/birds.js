@@ -4,7 +4,17 @@ import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-green.js';
 import { NEAR } from './kin.js';
 
-export const LOOKS = { white: 0, dark: 1, bright: 2, pied: 3, heron: 4, vulture: 5, drake: 6, duck: 7 }; // pied: a magpie, with its long tail; heron: legs trailing behind
+export const LOOKS = {
+  white: 0,
+  dark: 1,
+  bright: 2,
+  pied: 3,
+  heron: 4,
+  vulture: 5,
+  drake: 6,
+  duck: 7,
+  sand: 8,
+}; // pied: a magpie, with its long tail; heron: legs trailing behind; sand: a sandgrouse
 function body() {
   // a bird a metre across the wings, flying towards -z
   const P = [],

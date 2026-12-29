@@ -643,7 +643,7 @@ export class Dealings {
     if (this.r.asked['out' + ev.id + p]) return;
     this.r.asked['out' + ev.id + p] = b.day;
     const good = DEEDS[ev.kind] > 0,
-      e = b.tell('cameout', { by: ev.by, to: p, who: was && was !== ev.by && b.is(was) ? [was] : [], place: b.place(p) ?? ev.place, why: [ev.id], w: 2, more: { good } }); // prettier-ignore
+      e = b.tell('cameout', { by: ev.by, to: p, who: was && was !== ev.by && b.is(was) ? [was] : [], place: b.place(p) ?? ev.place, why: [ev.id], w: 2, more: { good, of: ev.kind } }); // prettier-ignore
     this.r.asked['cameout'] = b.day;
     for (const q of [p, ev.by]) if (b.is(q) && L.home(q)) L.hear(q, e);
     L.shift(p, ev.by, good ? 0.3 : -0.15, e, good ? 0.15 : -0.2);

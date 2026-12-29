@@ -58,12 +58,17 @@ export const WORDS = {
   left: e => ['S', ` left ${good(e.what) ?? (e.what === 'coin' ? 'some coins' : 'something')} at the door of `, 'O', ', and nobody was to know'], // prettier-ignore
   pretended: () => ['S', ' took thanks from ', 'O', ' for something that somebody else had done'],
   notme: () => ['S', ' would not be thanked by ', 'O', ' for something that somebody else had done'],
-  cameout: e => [
-    `it came out who had ${e.more?.good ? 'been good to' : 'done it to'} `,
-    'O',
-    ', and it was ',
-    'S',
-  ],
+  cameout: e =>
+    ({
+      tookblame: ['S', ' had not done it after all, and ', 'O', ' found out'],
+      letblame: ['O', ' found out that ', 'S', ' had let somebody else be blamed'],
+      pretended: ['O', ' found out that ', 'S', ' had not been the one to thank'],
+    })[e.more?.of] ?? [
+      `it came out who had ${e.more?.good ? 'been good to' : 'done it to'} `,
+      'O',
+      ', and it was ',
+      'S',
+    ],
   gaveto: e => ['S', ' gave ', 'O', ` ${good(e.what) ?? 'something to eat'}`],
   couldnot: e => ['S', ` could not eat the ${e.what} from `, 'O', ', and did not say so'],
   without: () => ['S', ' went without supper for ', 'O', ', and said: I have eaten'],

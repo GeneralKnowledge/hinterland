@@ -242,7 +242,12 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   blow turns them and pushes them its own way. A mace on a raised shield can still floor them. No movement may lock anybody.
 - **A long battle is slow.** Two equal walls press for half a minute, draw apart because neither has breath, change rows file by file and press again. It wears on everybody's courage after some minutes, most on the side that has
   lost more, and that ends it, after 3 to 9 minutes. Shield stops on shield; the fresher wall pushes the other back.
-- **The wounded are fetched only when nobody stands over them**, and whoever fetches them lets go when an enemy comes. In 36 battles one in seven of the fallen was brought out alive, equally on both sides.
+- **The wounded are fetched only when nobody stands over them**, and whoever fetches them lets go when an enemy comes. They never go before their own front row or between the two walls (Reuben, 15:14).
+- **Those in the rows hand the fallen back themselves**, one hand each and without leaving their place, and only while there is a gap: whoever leans out with swords over him ends up worse off (Reuben, 15:19). Somebody very bold
+  does it anyway, twice in eight battles. The hand he uses is the one with the weapon, which is not drawn meanwhile. In eight battles 60 of 70 came through the rows and about one in five of the fallen was brought out.
+- **Bystanders who step in use their fists**, unless whoever is playing has a weapon out. From the third on they hang on to the arms; that is thrown off by striking, not waited out.
+- **Whoever runs away runs somewhere.** To a door, by the streets, never past whoever they flee from; they lean against it, and it takes more shoves the more they are and the longer they had. Then some jump from the window above or
+  let themselves down by the hands, and from high up some land badly, which their leg remembers. The nimble climb a low roof or a wall if that is nearer. Guards do not hide.
 - **An old wound teaches and shows.** Eyes, ears, fingers and scars are kept in the one book of a body. Whoever carries them fights a little better, keeps their heart longer, and is not picked first. One of today does neither yet.
 - **A broken limb comes from weight, never from an edge**: a mace, a boot in plate. It is uncommon: two people in eighty in ordinary bouts.
 

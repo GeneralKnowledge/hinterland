@@ -5,7 +5,7 @@ import { lerp, smooth } from 'base/random.js';
 import { TownPlan, along, beside, long } from 'base/townplan.js';
 import { TownFill, HALF } from 'base/townfill.js';
 import { takeIn } from 'base/district.js';
-import { linesOf } from './wall.js';
+import { linesOf, standing } from './wall.js';
 
 const { min, max, hypot, floor, round, abs, sin, cos } = Math,
   STEP = 3, // metres between two heights
@@ -261,7 +261,11 @@ export class Site {
         plans = this.plans ?? [this.first];
       for (const f of l) f.gaps = f.every; // as they were before any of them had to go
       for (let i = l.length; i < plans.length; i++)
-        l.push(i && plans[i] === plans[i - 1] ? l[i - 1] : new TownFill(plans[i], { from: l[i - 1] }));
+        l.push(
+          i && plans[i] === plans[i - 1]
+            ? l[i - 1]
+            : new TownFill(plans[i], { from: l[i - 1], walls: standing(this, plans[i]) }),
+        );
       for (const f of l) f.every = f.gaps;
       const f = (this.filled = l.at(-1)),
         steps = linesOf(this).at(-1).keeps(); // of the city wall: nobody puts a shed or a hen run on them
@@ -366,7 +370,9 @@ export function found(at, land, roads) {
 // ------------------------------------------------------------------ the ways
 // Every way of a city as one net. way(a, b): the shortest way on foot from one place to another, as points.
 export class Net {
-  constructor({ plan, fill }) {
+  constructor(site) {
+    const { plan, fill } = site,
+      old = linesOf(site).slice(0, -1);
     const lines = [
         ...plan.ways.map(w => ({ ...w, half: HALF[w.kind] })),
         ...fill.alleys.map(w => ({ ...w, half: HALF.alley })),
@@ -390,7 +396,7 @@ export class Net {
         return knots.length - 1;
       },
       join = (a, b) => {
-        if (a === b || knots[a].to.some(t => t[0] === b)) return;
+        if (a === b || knots[a].to.some(t => t[0] === b) || old.some(l => l.bars(knots[a], knots[b]))) return;
         const d = hypot(knots[a].x - knots[b].x, knots[a].z - knots[b].z);
         knots[a].to.push([b, d]);
         knots[b].to.push([a, d]);

@@ -239,6 +239,19 @@ export class Line {
       return { x, z, yaw: atan2(s.nx, s.nz), wide: long + 2.8, deep: 1.8 };
     });
   }
+  // Whether it stands between two places close together, and there is no way through.
+  bars(a, b) {
+    for (const s of this.sides) {
+      const v = [a, b].map(o => (o.x - s.p[0]) * s.nx + (o.z - s.p[1]) * s.nz);
+      if (v[0] * v[1] > 0 && min(abs(v[0]), abs(v[1])) > HALF - 0.4) continue;
+      const u = ((a.x + b.x) / 2 - s.p[0]) * s.ux + ((a.z + b.z) / 2 - s.p[1]) * s.uz;
+      if (u < -0.5 || u > s.long + 0.5 || min(abs(v[0]), abs(v[1])) > 4) continue;
+      const [x, z] = this.at(s.i, u);
+      if (!this.alone(x, z) || s.holes.some(h => abs(h.u - u) < h.half - 0.3)) continue;
+      if (!s.gate || abs(u - s.long / 2) > 3) return true;
+    }
+    return false;
+  }
   // Whether that place on it stands apart, inside a newer wall. Elsewhere the newer one is this one, and is drawn as the newer.
   alone(x, z) {
     return !this.next || this.next.off(x, z) < -2 * HALF;
@@ -362,6 +375,16 @@ export function rings({ plan }) {
   const l = [...(plan.old ?? []), { line: plan.line, gates: plan.gates, year: plan.walled ?? BEGUN }];
   l.at(-1).day = plan.day;
   return l.map((r, i) => ({ ...r, left: l[i + 1]?.year ?? null, after: !!l[i - 1]?.in }));
+}
+// The older walls of a plan that is not built yet, as lines, with the ground its last gatehouse stands on.
+export function standing(site, plan) {
+  const s = { id: site.id, plan, y: (x, z) => site.y(x, z) },
+    all = [];
+  for (const r of rings(s).slice(0, -1)) all.push(new Line(s, r, all.at(-1) ?? null));
+  return all.flatMap(l => [
+    ...l.sides.map(o => [o.p, o.q]),
+    ...l.gates.flatMap(g => [-3, 0, 3].flatMap(v => [-1, 1].map(e => [4.4, GATE].map(u => [g.x + g.nx * v - g.nz * u * e, g.z + g.nz * v + g.nx * u * e])))), // prettier-ignore
+  ]);
 }
 const made = new WeakMap();
 export function linesOf(site) {

@@ -296,11 +296,11 @@ class Place {
     if (job.work === 'reap' && no % 3) {
       this.to(s, [...place(u, z), ahead], 0.02, { act: 'reap' });
       on(1.7);
-      this.cut = [...place(u, z - 1.2), ahead];
+      (this.cut ??= {})[n] = [...place(u, z - 1.2), ahead]; // by field: nobody binds in one what lies in another
       this.sheaves = (this.sheaves ?? 0) + 1;
     } else if (job.work === 'reap') {
       // behind the reapers: bound, and set up in the rows where it dries
-      const q = this.cut ?? [...place(u, z), ahead];
+      const q = this.cut?.[n] ?? [...place(u, z), ahead];
       this.to(s, q, 0.012, { act: 'bind' });
       yield;
       const r = [
@@ -328,7 +328,8 @@ class Place {
       yield;
       this.to(s, d, 0.003, { l: [a, b, c, d], carry: 'sow', act: 'sow', speed: 0.8, yaw: ahead });
       on(2);
-    } else if (job.work === 'plough' && no === 1) {
+    } else if (job.work === 'plough' && no === 1 && s.t < 0.5) {
+      // begun later, it would last until after supper
       const a = place(u, -F.d + 1),
         l = [a];
       // furrow beside furrow, and at each end a wide turn inside the wall, since two oxen cannot go about on the spot

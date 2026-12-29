@@ -325,6 +325,7 @@ export class Valley extends Part {
   sound() {
     const { st, eye } = { st: this.g.st, eye: this.eye };
     if (this.rooms.now?.shape) return { river: 0, fall: this.caves.loud(), leaves: 0 };
+    if (this.rooms.now?.still) return { river: 0, fall: 0, leaves: 0 };
     if (this.rooms.now) {
       const q = st.z - this.rooms.now.at.z;
       return { river: 0, fall: 0.5 / (1 + (Math.max(0, q) / 9) ** 2), leaves: 0.12 * smooth(24, 40, q) };
@@ -339,6 +340,7 @@ export class Valley extends Part {
     const { st } = this.g,
       now = this.rooms.now;
     if (now?.shape) return this.caves.spots();
+    if (now?.club) return now.club.spots();
     if (now) return [{ kind: 'fall', x: now.at.x, z: Math.min(st.z, now.at.z), loud: 0.5, near: 9 }];
     const l = this.waters.marks.map(m => ({
         kind: 'fall',

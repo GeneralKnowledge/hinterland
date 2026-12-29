@@ -17,7 +17,9 @@ import { Homesteads } from '../homesteads.js';
 import { tidy } from '../steading.js';
 import { swept as yarded } from '../crossings.js';
 import { pastured } from '../homesteads/bounds.js';
-import { Outskirts, nobody } from '../outskirts.js';
+import { cities as sites } from '../cities.js';
+import { felled } from '../grows.js';
+import { Outskirts, nobody, taken } from '../outskirts.js';
 import { Arena } from '../arena.js';
 
 export const FAR = TOUCH ? [1500, 620] : [1900, 900]; // how far off trees are drawn, in the valley and elsewhere
@@ -29,6 +31,13 @@ export function country(g) {
   let looking = 0,
     landT = 0,
     share = [0, 0, 0, 1];
+
+  // What whoever walks goes round (base/aside.js): trees and what lies about, not houses, whose doors people know.
+  stage.inWay = (x, z, r) =>
+    grove.around(x, z, r).concat(
+      [sands, woods, edge].flatMap(p => p.things.around(x, z, r)),
+      edge.habitats.around(x, z, r),
+    );
 
   const ring = new StormRing(stage, { ...RING, y: sample(RING.x, RING.z) }, { bolts: weather.bolts, sound });
   air.ring = ring;
@@ -83,10 +92,12 @@ export function country(g) {
     [ring, () => Math.hypot(eye.x - RING.x, eye.z - RING.z) < 5000 + 2 * lift()],
   ]);
   const lands = [...near.keys()];
-  swept.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z);
+  felled.test = (x, z, r) => edge.outside.test(x, z, r);
+  taken.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z, 4);
+  swept.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z) || edge.outside.test(x, z, 1.4);
   // Nobody lives alone right beside a city, a farm on the road or a gang.
   nobody.test = (x, z) =>
-    CITIES.some(c => Math.hypot(x - c.x, z - c.z) < c.flat + 25) ||
+    CITIES.some(c => Math.hypot(x - c.x, z - c.z) < sites[c.id].most + 25) ||
     roads.set.lairs.some(l => Math.hypot(l[0] - x, l[1] - z) < 28) ||
     yarded(x, z, 12);
 

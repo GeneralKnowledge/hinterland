@@ -166,6 +166,8 @@ function line(use, { free = 1, head = [], tail = [], trodden = gone }, ...p) {
   const all = [...head, ...way, ...tail];
   return { a: { x: all[0][0], z: all[0][1] }, b: { x: all.at(-1)[0], z: all.at(-1)[1] }, way: all, use };
 }
+// Over open country, as whoever knows the wood goes: [[x, z], ...] from a to b, round old trees, thick wood, ruins, places and deep water.
+export const over = (a, b) => line(1, { trodden: null }, a, b).way;
 // From a gate on inwards along its own country's road, as far as that country still shares the ground with another.
 function inward(o, land, g) {
   const l = o.lines.find(l => Math.hypot(l.b.x - g.x, l.b.z - g.z) < 1);
@@ -406,6 +408,8 @@ level(RING.x, RING.z, 0);
 // Where feet have worn the ground: paths.js says who walked where. Wind smooths sand over sooner than anybody can wear it.
 export const treads = new Treads();
 export const today = { day: 0 };
+// Where a wood has been cut down because people live there now: how much of it is gone, 0 to 1 (outsideview.js).
+export const cleared = { at: null };
 const feet = (x, z, rock) => {
   const k = rock > -0.05 && !far.on ? treads.at(x, z, today.day) : 0;
   if (!(k > 0)) return rock;
@@ -434,6 +438,7 @@ export function sample(x, z, T = clock.T) {
     const red = Math.max(0, Math.min(1, s.red));
     out.hue = wood * thin(x, z, 0.5) * (1 - smooth(0, 0.3, q)) - q * (1 + red * q);
   }
+  if (cleared.at && out.hue > 0) out.hue *= 1 - cleared.at(x, z);
   h = level(x, z, h);
   if (bare.k > 0) {
     if (out.hue > 0) out.hue *= 1 - bare.k;

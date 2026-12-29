@@ -15,17 +15,16 @@ There is one `base/`, on the branch `main`, and no game has a copy of its own in
 
 1. Before working, take in what others fixed: `git fetch origin main && git merge origin/main`.
 2. A fault in something shared is mended in `base/`, in a commit of its own, never worked around inside one game.
-3. `node base/tools/check.mjs` plays every game, the starter and a newly made game. If a change breaks a game, that game is put
-   right in the same commit, or the old way of calling is kept.
+3. Only Hinterland has to go on working. The old prototypes stay as they were last published; nothing is kept for their sake, and they are not checked.
+   `node base/tools/check.mjs` plays Hinterland; name another game to play that one.
 4. Bring it to `main`. Then `node base/tools/release.mjs` says which published games are behind, and
-   `node base/tools/release.mjs /tmp/out` checks them all in full and lays them out to be published. A game that is on `hold`
-   gets the new base with its own files as last published, so nobody's half-finished work goes out.
+   `node base/tools/release.mjs /tmp/out hinterland` checks it in full and lays it out to be published.
 
 The pause menu says which template a published game has, as in "Template 1a2b3c4, 2026-12-26".
 
 A game has a `game.json` (`tools/games.mjs` says what is in it) and puts these on `window.game`: `st` (where the player is), `shell`,
 `stage`, `update(dt)`, `draw()`, `bench` with its `scenes`, and `ready()` if its places take time to appear. The checks use them.
-A fault that got past the checks earns a new check in `check.mjs`, so that it cannot come back in any game.
+A fault that got past the checks earns a new check in `check.mjs`, so that it cannot come back.
 
 ## What is in it
 
@@ -53,6 +52,8 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `stormring.js` | A circle of standing stones under a storm of its own: lightning on every tip, signs that light up, clouds turning round an open eye, wind and leaves going round, calm in the middle. `new StormRing(stage, at)`, on level ground; the game asks it for `calm`, `dark`, `roar` and `wind` |
 | `dunes.js`, `weather.js` | The shape of open sand, and weather that comes and goes over it |
 | `world.js` | A living world without a picture: factions, settlements, named people, food, trade, disputes, leaders, and what caused what. Runs in Node too |
+| `worth.js` | Where people would settle, and why: what a spot is worth (water, dry and level ground, where ways meet, a neighbour with fish or game), `choose` for one place, `settle` for a whole stretch of land, `households` for how many it feeds. |
+| `townplan.js`, `townfill.js`, `township.js` | How a place grows, from a hamlet to a city: its ways, then its houses in the order in which they were built. `township()` joins a village to the land and leads the country's roads through it |
 | `homes.js`, `glsl-folk.js` | Its towns: houses, walls, banners, fires, smoke, carts and marks on the land, in the colours of whoever holds them. How stone, mud, timber, shingles and thatch look is all in `homeF`: relief, worn edges and the dark under the eaves are worked out in the shader from `aFace` (where on a face, and how large it is), so they cost no polygons |
 | `people.js`, `crowd.js` | Its people as someone walking past sees them, up to 80 at once in one draw call. `people.led = { has(world, p), show(add) }` takes over those who are not at home because they go with somebody |
 | `realms.js` | Living worlds side by side without end: opened as someone comes near, kept as they were when they leave, saved with the game |
@@ -76,6 +77,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `season.js`, `strips.js`, `fieldwork.js` | What time of year it is (`season(day)`: one answer for leaves, fields, work and animals) and how corn stands then (`corn(day, course)`); a field's strips and which of three courses each is on, straight or, with `bow`, bent and narrowing with blunt corners (ask `within`, `place`, `depth` and `outline`, never its width and length); what there is to do in a field today, sheaves and how much hay is left |
 | `furniture.js` | Stools, benches, settles, three sorts of table, shelves, chests, beds, mugs, jugs, spoons, dice, candles, a hearth, a forge, anvil, tools, stalls, hay. Each takes a number: another number, another carpenter. Put them down with `put` from `goods.js` |
 | `hall.js` | A tavern, a smithy and a stable one walks into from the street: the shell always there, the furniture only near by, and plans of where people sit and work (`PLACES`). `lightHall` lights the nearest one by its fires; without it nothing changes |
+| `backroom.js` | A pub with three seats (`snug`), the great cask that hides a way (`tun`), and the hallway, stairs and vault behind it (`vault`), furnished for one of five `SORTS` and never twice alike. For `rooms.js` |
 | `homely.js`, `household.js` | What makes a home: beds, cloths, herbs, fruit of the season, toys, tools of a trade. `arrange(room, who)` puts it where it belongs, from trade, means, heads, faith and years; `furnish` builds it. |
 | `within.js` | Closed houses one can go into: the door opens, the wall has a hole there and the room behind it is built, one house at a time. The others cost nothing. Off unless a game makes a `Within`. |
 | `workshops.js`, `tavern.js` | No drawing in them. What brewhouse, tavern, smithy and stable have in store, use, run out of and send for; and a tavern's evenings: regulars, beer, dice for coin, debts, gossip, quarrels with a reason. Off until a game's net says `works: true` |
@@ -89,6 +91,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `flesh.js`, `glsl-flesh.js`, `creatures.js` | Heads, arms and legs of human proportions put together in any number, the skin they are drawn with, and what is made of them: `Climber` goes over any surface on many limbs, each set down once where the body will be, `Hands` run loose, scatter and gather again. Give them a surface, `{ at, wide, find }` |
 | `moves.js`, `moves-data.js` | 84 free movements for people: see `moves.md`. Off until a game sets `stage.moves`. `fours.js`: somebody running on hands and feet, which nobody has recorded |
 | `stride.js` | How a leg goes through a step, from heel to heel, walking and running: the traveller's own legs, and put under the recorded walks |
+| `pictures.js` | Whoever is far off as a picture, two triangles each: the game takes them of its own people when they are first wanted, 16 sides, up to 10 moments of a movement and 4 heights, and keeps what is cloth, skin, hair or iron apart, so that everybody keeps their own colours and the light of the moment. `Throng` in `crowd.js` uses them as soon as a picture is as sharp as a body would be, and for 0.3 s draws both. Tens of thousands can be drawn: 0.01 ms each on a cloud processor |
 | `clothes.js` | What everybody wears, from their work, means, household, sex, age and the weather, and from their own number: no two alike, and the same person always the same. Off until a game sets `stage.clothes`, a function that says what else it knows of somebody. The pieces are in `crowd.js` (bones 50 to 59), the cloth, patches and seams in `glsl-folk.js` |
 | `anatomy.js` | Heads, hair, beards and hands with fingers. In a crowd only the ten nearest have the fine ones (`FEW`, `NEAR` in `crowd.js`); beyond `OFF`, and in every shadow, a shape with fewer corners |
 | `held.js`, `uses.js`, `grips.js`, `atwork.js` | Things that are really in people's hands. `held.js`: what there is and where its handles are; `uses.js`: what is done with it, as a few key poses of its working end (sweeping, hoeing, whittling, a sack on the shoulder); `grips.js` works out hands, arms and back; `atwork.js` does it for a crowd, `doer.js` for somebody close by. A new tool is an entry in each of the first two; then look at it with `tools/hands.mjs only=name`. Weapons say in `arms.js` where the second hand goes. Needs `stage.moves` |
@@ -156,6 +159,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `worn.js` | Stairs hollowed on one side, chipped doorways, walls taken apart for their stone |
 | `ways.js` | Packed ground and wheel ruts drawn in the sand |
 | `plants.js`, `trees.js`, `climbers.js`, `glsl-green.js` | Undergrowth, trees, ivy and roots, and how living ground is drawn |
+| `farwood.js` | The forest behind the last single tree, as far as 6.5 km: a stand of trees at a time, two triangles each, put together from the photographs of the trees and planted by the same rule. On with `beyond: true` for a `Grove`; `grove.beyond` |
 | `water.js`, `air.js`, `birds.js` | Rivers and falls; shafts of sun, pollen, rain, and thunderstorms where a game asks (`storms: true` for `Skies`, and a `Thunder`); flocks in which each bird minds its seven nearest, and which can be sent elsewhere (`go`), to feed on the ground (`spots`, `pecks`), and `birds.stream()`, hundreds that pour out of one hole together, as bats do at dusk |
 | `understorey.js` | What a wood drops and what lives on it, worked out from its trees and dead wood: boughs, bark and moss on fallen trunks, mushrooms in their season, ant hills with ants, a few butterflies. `near(x, z, r, shape)` says what there is. Needs `litter: true` in `greenery()` and the ground's shader through `littered()`; `weald/js/main.js` is the example |
 | `quality.js` | Gives up plants, shadows and clouds bit by bit when a phone falls behind, and has them back within half a minute |

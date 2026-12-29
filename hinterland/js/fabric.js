@@ -3,6 +3,7 @@
 // Only sums, no picture: raise.js draws it. The same rules make the past (a year at a time) and go on while somebody plays (a day at a time).
 // Everything lies in metres from the middle of the city, [x, z]. An outline is a convex ring of such points, and nothing ever overlaps:
 // whoever builds takes the room they would like and is then cut back by each neighbour in turn. That is where the odd corners come from.
+import { linesOf } from './wall.js';
 import { draw, noise, lerp, smooth } from 'base/random.js';
 import { YEAR } from 'base/world.js';
 import { along, long } from 'base/townplan.js';
@@ -235,6 +236,8 @@ export class Fabric {
       ...fill.gaps.filter(g => ['tree', 'orchard', 'well', 'shrine', 'landing', 'trough'].includes(g.kind)).map(g => turned(g)), // prettier-ignore
       // nor over the stair to a house on top of another
       ...fill.tops.filter(t => t.how === 'stair').map(t => turned({ x: t.x + (sin(t.yaw) * t.long) / 2, z: t.z + (cos(t.yaw) * t.long) / 2, yaw: t.yaw, wide: t.wide, deep: t.long }, -0.08)), // prettier-ignore
+      // nor over the steps up the city wall
+      ...linesOf(site).at(-1).keeps().map(k => turned(k, 0.1)), // prettier-ignore
       ...this.lines.filter(w => w.court).map(w => ring(w.pts.at(-1), w.court)),
     ].map(o => ringed(area(o) < 0 ? o.reverse() : o));
     if (plan.river)
@@ -690,7 +693,7 @@ export class Fabric {
     if (area(o) < 0) o.reverse();
     const m = middle(o),
       free = this.#clear(o, m);
-    if (!free || area(free) < wide * deep - 0.3) return null;
+    if (!free || area(free) < wide * deep - 0.05) return null;
     if (this.site.plan.steep(...m) > 0.09) return null;
     const there = [...this.plots.at(...m, 12)].filter(p => !apart(o, p.out, 0.03)),
       homes = s.houses.filter(h => h.state === 'stands' && there.some(p => p.id === h.plot));

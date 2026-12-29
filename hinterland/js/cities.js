@@ -4,6 +4,7 @@
 import { lerp, smooth } from 'base/random.js';
 import { TownPlan, along, beside, long } from 'base/townplan.js';
 import { TownFill, HALF } from 'base/townfill.js';
+import { linesOf } from './wall.js';
 
 const { min, max, hypot, floor, round, abs } = Math,
   STEP = 3, // metres between two heights
@@ -89,6 +90,15 @@ export class Site {
         R = hypot(p.wide, p.deep) / 2 + 8,
         at = l => l.reduce((t, q) => t + this.y(...this.from(p, ...q)), 0) / l.length;
       p.y = lerp(at([[0, p.deep / 2 + 3]]), at([[0, 0], [p.wide / 2, 0], [-p.wide / 2, 0], [0, -p.deep / 2]]), 0.3); // prettier-ignore
+      if (p.kind === 'seat')
+        p.trim = [-1, 1].map(e =>
+          max(0, ...this.plan.ways.flatMap(w => {
+            const L = long(w.pts);
+            return Array.from({ length: Math.ceil(L) }, (_, i) => this.to(p, ...along(w.pts, i)))
+              .filter(([u, v]) => v > -p.deep / 2 - 1 && v < p.deep / 2 - 7 && e * u > p.wide / 4)
+              .map(([u]) => p.wide / 2 + HALF[w.kind] + 0.4 - e * u);
+          })),
+        ); // prettier-ignore
       for (let j = max(0, floor((p.z - R) / STEP + half)); j <= min(n - 1, (p.z + R) / STEP + half); j++)
         for (let i = max(0, floor((p.x - R) / STEP + half)); i <= min(n - 1, (p.x + R) / STEP + half); i++) {
           const x = (i - half) * STEP - p.x,
@@ -233,24 +243,40 @@ export class Site {
           .reduce((a, b) => (beside(b.pts, g.x, g.z)[0] < beside(a.pts, g.x, g.z)[0] ? b : a)),
         L = long(way.pts),
         [, near] = beside(way.pts, g.x, g.z),
-        inside = t => this.plan.inside(...along(way.pts, min(L, max(0, t))));
+        inside = t => this.plan.inside(...along(way.pts, min(L, max(0, t)))),
+        house = linesOf(this)
+          .at(-1)
+          .gates.find(h => h.of === g); // its gatehouse, which stands a little before the line (wall.js)
       // where exactly it goes through the line, and which way along the road is out
       let s = near,
         on = 1;
       for (let i = 0, d = 1e9; i <= 120; i++) {
         const t = near - 30 + i / 2;
-        if (inside(t) !== inside(t + 0.5) && abs(t - near) < d)
+        if (!house && inside(t) !== inside(t + 0.5) && abs(t - near) < d)
           ((d = abs(t - near)), (s = t + 0.25), (on = inside(t) ? 1 : -1));
       }
+      if (house) [s, on] = [house.s, house.on];
       const [x, z, dx, dz] = along(way.pts, s),
         far = (v, u = 0) => {
           const t = s + v * on,
             c = min(L, max(0, t)),
             [a, b, e, f] = along(way.pts, c),
             more = t - c;
-          return [a + e * more + f * on * u, b + f * more - e * on * u];
+          const by = [a + e * more + f * on * u, b + f * more - e * on * u];
+          if (!house) return by;
+          // straight through the gatehouse, whichever way the road bends behind it
+          const k = smooth(9, 20, abs(v)),
+            { nx, nz } = house;
+          return [lerp(x + nx * v + nz * u, by[0], k), lerp(z + nz * v - nx * u, by[1], k)];
         };
-      return { x, z, yaw: Math.atan2(dx * on, dz * on), way, half: HALF.road, at: far };
+      return {
+        x,
+        z,
+        yaw: house ? Math.atan2(house.nx, house.nz) : Math.atan2(dx * on, dz * on),
+        way,
+        half: HALF.road,
+        at: far,
+      };
     }));
   }
   // One street as people live on it: from a gate inwards, so many metres of the road there. at(s, across): s metres along it, across to the left of

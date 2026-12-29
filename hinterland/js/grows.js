@@ -18,15 +18,18 @@ import { FAR, steppe } from './steppe.js';
 const N = VALE.length;
 const BLOOMS = ['flowers', 'flowersFar', 'spring', 'springFar']; // what is only there while it is warm
 export const yearOf = date => (((date % YEAR) + YEAR) % YEAR) / YEAR; // 0..1 from the first of spring
+// Where trees have been cut down for good, because people live there: country.js says. r: how far round.
+export const felled = { test: () => false };
 function plant(x, z, a, b) {
+  if (felled.test(x, z, 1.3 + 3.4 * a)) return null; // most went into the fires; a few were left for the shade
   const w = shares(x, z),
     v = w[VERDURE],
     f = w[WEALD];
   if (v + f < 0.05) return null;
   const inValley = f <= 0 || (v > 0 && hash(Math.round(x * 3), Math.round(z * 3), 720) < v / (v + f));
-  if (inValley) return vale(x, z, a, b);
-  const t = wood(x, z, a, b);
-  if (t) t.kind += N;
+  const t = inValley ? vale(x, z, a, b) : wood(x, z, a, b);
+  if (!t || t.y > 760) return null; // up there are rock and snow, and nothing else
+  if (!inValley) t.kind += N;
   return t;
 }
 const palms = (x, z, size) =>
@@ -62,7 +65,7 @@ const elder = (x, z, size) => {
     : [];
 };
 export const forest = (stage, far) =>
-  new Grove(stage, { plant, also: old, far, spacing: 7.4, kinds: [...VALE, ...WOOD, PALM, ACACIA] });
+  new Grove(stage, { plant, also: old, far, spacing: 7.4, kinds: [...VALE, ...WOOD, PALM, ACACIA], beyond: true });
 export function growing(stage) {
   const { value: Y } = stage.U.uYear,
     warmth = () => (1 - Y.y) * (1 - 0.6 * Y.x);

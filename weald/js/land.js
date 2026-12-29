@@ -5,6 +5,7 @@ import { balk } from 'base/strips.js';
 import { shiresNear, raw, beck, brook, mere, fen, tide, copse, glade } from './shire.js';
 export { glade, OLD, eldest, elder } from './shire.js';
 import { laid } from 'base/where.js';
+import { built } from 'base/township.js';
 
 // out.rock: above 0 bare earth, below 0 wet. out.hue: how thick the wood is.
 export const out = { h: 0, rock: 0, hue: 0 };
@@ -105,10 +106,11 @@ export function own(x, z) {
     }
     const L = lived.get(o.p.id),
       wild = L ? L.wild : o.p.folk ? 0 : 1;
-    wood *= lerp(smooth(50, 84, e + 12 * noise(x / 23, z / 23, 35)), 1, wild * 0.8);
+    const by = built(o.p, dx, dz); // the clearing and the trodden ground lie round what stands there, whatever shape that has
+    wood *= lerp(smooth(20, 48, by + 12 * noise(x / 23, z / 23, 35)), 1, wild * 0.8);
     if (wild >= 1) continue;
     const u = 6 * noise(x / 7, z / 7, 36);
-    worn = Math.max(worn, TROD * smooth(24, 13, e + u) * (1 - wild));
+    worn = Math.max(worn, TROD * smooth(5, 0, by + 0.6 * u) * (1 - wild));
     o.p.fields.forEach((f, i) => {
       const a = (dx - f.x) * f.c - (dz - f.z) * f.s,
         q = (dx - f.x) * f.s + (dz - f.z) * f.c,

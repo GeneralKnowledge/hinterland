@@ -52,7 +52,7 @@ export class Wounds {
   }
   lose(p, l) {
     const q = this.#its(p);
-    if (q.lost.some(o => o.what === l.what && o.side === l.side && l.what !== 'scar' && !o.low <= !l.low))
+    if (q.lost.some(o => o.what === l.what && o.side === l.side && l.what !== 'scar' && (!o.low || l.low)))
       return q;
     q.lost = q.lost.filter(o => !(o.what === l.what && o.side === l.side && l.what !== 'scar'));
     q.lost.push({ day: this.day, ...l });

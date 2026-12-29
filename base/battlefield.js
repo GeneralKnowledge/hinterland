@@ -60,6 +60,11 @@ export class Battlefield {
     this.battle = battle;
     this.most = near;
     this.look = 0;
+    battle.onTrod = (m, n, part) => people.wounds.add(m.p, { head: 'head', chest: 'back', belly: 'belly', leg: Math.random() < 0.5 ? 'legL' : 'legR' }[part], n * 1.2); // prettier-ignore
+    battle.onFalls = (m, x, z) => {
+      const o = people.list.find(o => o.id === m.id);
+      if (o) people.brawls?.floor(o, x, z);
+    };
     for (const m of battle.men) {
       m.p.kit = m; // what they carry can change: people throw down their shields
       m.body = true;
@@ -207,7 +212,8 @@ export class Battlefield {
     if (m.mode === 'dead') m.went ??= battle.t;
     if ((m.mode === 'dead' && !m.lay && battle.t - m.went < STILL) || (m.mode === 'hurt' && !(m.t > FALLS))) {
       clip = m.falls === 'behind' ? 'lies-behind' : 'lies-front';
-    } else if (m.mode === 'hurt' || m.mode === 'dead') {
+    } else if (m.flat > 0) clip = 'lies-front';
+    else if (m.mode === 'hurt' || m.mode === 'dead') {
       m.lay = true;
       // the dead stay in one moment of it
       const way = Math.floor(m.hand * 97) % WAYS;

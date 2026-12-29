@@ -10,6 +10,7 @@ import { Solid, sweep, aimed, raised, BEFORE } from './solid.js';
 import { hash } from './random.js';
 import { severs } from './wounds.js';
 import { ROUND } from './medley.js';
+import { tread } from './tread.js';
 import { lifts, quick } from './frail.js';
 import { choose, follow } from './aiming.js';
 import { speed, during, kindOf, ways, placed, stops } from './swing.js';
@@ -317,6 +318,32 @@ export class Brawl {
     this.pz = st.z;
     this.packs = people.packs(at, dt, st);
     for (const [id, f] of fray) this.#one(id, f, at.get(id), at, dt, st);
+    for (const [id, f] of fray)
+      if (!f.battle && (f.flat > 0 || f.mode === 'down')) this.#trodden(at.get(id), f, dt, st);
+  }
+  // Down among the feet of the others (tread.js): they do not get up as long as that goes on.
+  #trodden(o, f, dt, st) {
+    const { people } = this;
+    if (!o || o.dead) return;
+    const feet = [];
+    for (const q of people.fray.values()) if (q !== f && q.mode !== 'down' && !(q.flat > 0) && Math.hypot(q.x - f.x, q.z - f.z) < 2.2) feet.push(q); // prettier-ignore
+    if (this.v && Math.hypot(st.x - f.x, st.z - f.z) < 2.2)
+      feet.push({ x: st.x, z: st.z, vx: this.v[0], vz: this.v[1] });
+    if (!feet.length && !(f.press > 0) && !(f.air < 1)) return;
+    const can = !!o.world.harm,
+      end = tread(f, feet, dt, {
+        ahead: f.mode === 'down' && f.fell === 'behind' ? -1 : 1,
+        prone: f.mode === 'down' ? f.mixes?.kind === 'belly' : chance() < 0.5,
+        wet: people.wet ?? 0,
+        what: (n, part) => {
+          people.wounds.add(o.p, { head: 'head', chest: 'back', belly: 'belly', leg: chance() < 0.5 ? 'legL' : 'legR' }[part], n * 1.2); // prettier-ignore
+          if (o.p.health > n + 0.06) o.p.health -= n;
+          if (o.p.health < 0.28 && f.mode === 'fight') this.drop(f, { part, side: 0, dx: 0, dz: 1 });
+        },
+        trips: q => q.p && !q.battle && this.floor({ id: people.id(q.world, q.p), p: q.p }, q.vx, q.vz),
+      });
+    if (f.flat > 0 && f.press > 0) f.flat = Math.max(f.flat, 1.1);
+    if (end && can && o.world.harm(o.p, 9, null)) this.#dead(o, f);
   }
   // Three or more who have learnt to fight together do not wait for each other: they stand all round whoever it is, and strike at the same moment.
   #rings(l, st, at, dt) {

@@ -9,6 +9,7 @@
 // How it ends for somebody is one of: 'hurt', lying there alive, who may bleed to death, be finished off, or be carried away; 'dead'; or 'gone', who ran.
 import { GEAR, WEAR } from './crowd.js';
 import { armed, biting, through } from './brawl.js';
+import { tread } from './tread.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
@@ -208,7 +209,8 @@ export class Wall {
 
 export class Battle {
   // seed: for its luck. you: () => where whoever is playing stands and on which side { x, z, side }, or null.
-  constructor({ seed = 1, you = () => null } = {}) {
+  constructor({ seed = 1, you = () => null, wet = 0 } = {}) {
+    this.wet = wet; // how deep the ground is, 0 to 1
     Object.assign(this, {
       men: [],
       walls: [],
@@ -314,14 +316,66 @@ export class Battle {
       if (m.mode === 'gone' || m.mode === 'dead') continue;
       if (m.mode === 'hurt') {
         this.#lies(m, dt);
+        if (m.mode === 'hurt' && !m.led) this.#trodden(m, dt);
         continue;
       }
       if (m.led) continue; // somebody is taking them away
       this.#minds(m, dt);
       if (!m.near) this.#plain(m, dt);
+      if (m.flat > 0) this.#trodden(m, dt);
     }
     this.#ends(dt);
     for (const m of this.men) if (m.takes) this.#carries(m, dt);
+  }
+  // Whoever is about, by where they stand.
+  #about(x, z, r) {
+    const l = [],
+      n = Math.ceil(r / CELL),
+      i = Math.floor(x / CELL),
+      j = Math.floor(z / CELL);
+    for (let a = i - n; a <= i + n; a++)
+      for (let b = j - n; b <= j + n; b++) l.push(...(this.crowd.get(a * 65537 + b) ?? []));
+    return l;
+  }
+  // Down among the feet of the others.
+  #trodden(q, dt) {
+    const hurt = q.mode === 'hurt',
+      ahead = hurt ? this.head(q) : 1,
+      feet = this.#about(q.x + ahead * Math.sin(q.yaw) * 0.85, q.z + ahead * Math.cos(q.yaw) * 0.85, 1).filter(m => !(m.flat > 0)); // prettier-ignore
+    if (!feet.length && !(q.press > 0) && !(q.air < 1)) return;
+    const end = tread(q, feet, dt, {
+      ahead,
+      prone: hurt ? ahead < 0 : q.hand > 0.5,
+      wet: this.wet,
+      r: this.r,
+      what: (n, part, by) => {
+        q.health -= n;
+        this.onTrod?.(q, n, part, by);
+        if (q.health > 0.02) return;
+        q.trampled = true; // that, and not iron, was the end of them
+        if (q.mode === 'hurt') this.#dies(q);
+        else if (q.mode === 'fight') this.fell(q, { part, dx: 0, dz: 1 }, this.r() < 0.5 ? 0 : 0.12, by);
+      },
+      trips: m => !m.post && this.falls(m, m.vx, m.vz),
+    });
+    // it is no use trying to get up under that
+    if (q.flat > 0 && q.press > 0) q.flat = Math.max(q.flat, 1.1);
+    if (end && q.mode !== 'dead') {
+      q.smothered = true;
+      if (q.mode !== 'hurt') this.fell(q, { part: 'chest', dx: 0, dz: 1 }, 0, null);
+      else this.#dies(q);
+    }
+  }
+  // Off their feet, that way, with nothing broken.
+  falls(m, x, z) {
+    if (m.mode !== 'fight' || m.flat > 0) return;
+    if (m.near) return void this.onFalls?.(m, x, z);
+    const l = Math.hypot(x, z) || 1;
+    m.flat = this.between(1.6, 2.9);
+    m.lands = 0;
+    m.blow = m.ward = null;
+    m.yaw = Math.atan2(x / l, z / l);
+    m.vx = m.vz = 0;
   }
   #sort() {
     const { crowd } = this;
@@ -646,6 +700,9 @@ export class Battle {
       q.bx = hit.dx;
       q.bz = hit.dz;
     }
+    // a mace or an axe can knock somebody down who has nothing broken; those at one's shoulders hold one up
+    if (!q.near && !arrow && weight * bite > 1.05 && this.r() < (q.post ? 0.06 : 0.25) * weight)
+      this.falls(q, hit.dx, hit.dz);
     if (hit.part === 'leg') q.leg = Math.min(1.2, q.leg + n * 0.9 + (arrow ? 0.45 : 0.1 * bite));
     if (hit.part === 'arm') q.arm += n;
     hit.edge = !blunt && !arrow && bite > 0.6;

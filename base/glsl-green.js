@@ -82,7 +82,7 @@ void main(){
   #endif
   if(uYear.z>0.)mead=paled(mead,uYear.z*(.35+.6*n1.x));
   // forest floor: litter, moss and earth
-  vec4 g4=texture(tM,vec3(astray(w/2.56,n2.yxzw,.7),3.));
+  vec4 g4=texture(tM,vec3(astray(w/2.56,n1,1.6),3.));
   vec3 litter=mix(vec3(.060,.040,.022),vec3(.125,.080,.038),g4.y)*(.6+.8*g4.x),moss=mix(vec3(.045,.085,.014),vec3(.095,.150,.024),n2.y*.6+n3.x*.4);
   float ms=smoothstep(.40,.62,n1.y*.55+n2.x*.45);vec3 woodland=mix(litter,moss,ms);
   vec2 lay=vec2(0.);

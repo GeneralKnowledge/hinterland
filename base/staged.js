@@ -122,6 +122,7 @@ export class Staged {
     this.tick = (this.tick ?? 0) + 1;
     for (const q of fight.things(t)) {
       if (q.kind in HELD) this.#turn(this.#mesh(q.id, shape(HELD[q.kind])), q.at, q.way, q.edge);
+      else if (q.shape) this.#turn(this.#mesh(q.id, q.shape), q.at, q.way, q.edge); // whatever else a fight brings along
       else if (q.kind === 'arrow') this.#turn(this.#mesh(q.id, (arrows ??= arrow())), q.at, q.way, q.edge);
       else if (q.kind === 'bolt') this.#turn(this.#mesh(q.id, (bolts ??= arrow(true))), q.at, q.way, q.edge);
       if (q.kind === 'crossbow') {

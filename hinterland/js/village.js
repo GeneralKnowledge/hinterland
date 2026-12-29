@@ -130,6 +130,10 @@ export class Village {
   get ready() {
     return !!this.L && this.b.day >= this.today;
   }
+  // And the forest has been told who lives there.
+  get told() {
+    return this.ready && this.done === this.b.day && this.world === this.realms.world(KEY);
+  }
   // The years behind them when the traveller comes: nothing of that is news, and no cart of today's brings them anything then.
   #before() {
     return this.b.day + this.from < this.born;

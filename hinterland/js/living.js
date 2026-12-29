@@ -42,7 +42,7 @@ export function living(g) {
       })), // prettier-ignore
       {
         name: 'villages',
-        ready: () => woods.village.ready,
+        ready: () => woods.village.told,
         tend: ms => woods.village.lives(ms),
         day: () => woods.village.lives(),
       },

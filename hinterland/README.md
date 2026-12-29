@@ -422,6 +422,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   between. Outside, huts have the city wall for their back (`leans` in `js/outside.js`) where the ruler keeps nobody away.
 - How rich a city is shows (`riches()` in `js/opulence.js`: from its walls' years of money, its purses today and the seed, never from where anybody stands). `avenues()` are the ways from the ruler's door to the nearest gate, the market and
   the church, `noble()` how near them somewhere is. `js/paving.js` paints one picture for each city, a bit at a time: how far it is to a paved way, where it is trodden, mud, and how grand it is; `js/shade.js` draws the ground from it (`base/street-ground.js`).
+  The same picture says how much dirt lies against the walls there (`FOOT` in `js/shade.js`).
   People wear lanes to mud where they really walk (`base/desire.js`, kept as `site.feet`). Only the way to the ruler, the market and the houses of the rich are paved, the more the richer.
 - `js/splendour.js` is what money adds to the seat: better roofs, taller windows, a second tower, a court with statues of those who ruled before, clipped trees. In a rich city the ruler clears houses near the seat, and after a fire takes the ground, for great houses of
   stone (`#splendid`, `#cleared` in `js/fabric.js`, `palatial` in `js/raise.js`); who lived there moves. `js/clutter.js` hangs washing and puts things into corners along the lanes near whoever plays. It is only a picture: nothing is saved, and it leaves doors and paths free.

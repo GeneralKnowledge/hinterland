@@ -30,7 +30,7 @@ import { cities } from './cities.js';
 import { Paving } from './paving.js';
 import { tidy } from './steading.js';
 import { swept } from './crossings.js';
-import { ground as cover } from './shade.js';
+import { ground as cover, FOOT } from './shade.js';
 import { forest, growing, floorOf } from './grows.js';
 import { loneNear, hallowed } from './lone.js';
 import * as atlas from './atlas.js';
@@ -167,6 +167,7 @@ const stage = new Stage(document.getElementById('view'), {
     land: cover,
     tall: 1500,
     torch: true,
+    foot: FOOT,
     dust: [0.5, 0.55, 0.58],
     haze: 0.009,
     gain: 1.8,

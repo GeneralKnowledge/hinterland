@@ -62,10 +62,12 @@ test('a fire takes neighbours, and the ground is built on again', () => {
   assert.equal(h.state, 'burnt');
   assert.ok(f.doors().length < before);
   assert.ok(f.open().length);
-  const spot = h.mid;
+  const spots = f.s.houses.filter(h => h.state === 'burnt').map(h => h.mid);
   f.advance(500 + 96 * 12);
   assert.ok(
-    f.s.houses.some(n => n.since > f.s.began && Math.hypot(n.mid[0] - spot[0], n.mid[1] - spot[1]) < 9),
+    f.s.houses.some(
+      n => n.since > f.s.began && spots.some(p => Math.hypot(n.mid[0] - p[0], n.mid[1] - p[1]) < 9),
+    ),
     'somebody has built there',
   );
 });

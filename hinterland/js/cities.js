@@ -95,7 +95,7 @@ export class Site {
           max(0, ...this.plan.ways.flatMap(w => {
             const L = long(w.pts);
             return Array.from({ length: Math.ceil(L) }, (_, i) => this.to(p, ...along(w.pts, i)))
-              .filter(([u, v]) => abs(v) < p.deep / 2 + 1 && e * u > p.wide / 4)
+              .filter(([u, v]) => v > -p.deep / 2 - 1 && v < p.deep / 2 - 7 && e * u > p.wide / 4)
               .map(([u]) => p.wide / 2 + HALF[w.kind] + 0.4 - e * u);
           })),
         ); // prettier-ignore

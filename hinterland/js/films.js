@@ -25,4 +25,11 @@ export const FILMS = [
     long: '1 min 44 s',
     load: () => import('../film/wolfmen.js'),
   },
+  {
+    id: 'duel',
+    title: 'Two Swords',
+    line: 'A man with two swords, two archers and one who comes running.',
+    long: '56 s',
+    load: () => import('../film/duel.js'),
+  },
 ];

@@ -285,12 +285,15 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `shell.js`, `shell.css` | Title, pause menu, hints, saving. `buttons: [['jump', 'Jump']]` puts thumb buttons on a touchscreen. `aside(sheet)` opens something that fills the screen, `{ el, start(), stop() }`, and the game waits. What is kept has a number: give `version`, `steps` (how older games are brought up to it) and `sound` (can one go on with this?) |
 | `keep.js` | The keeping itself, which `shell.js` does for every game: a game that can't be read is put aside instead of written over, and whoever plays is told when nothing is being kept |
 | `sound.js`, `steps.js` | Wind, notes, thunder, `muffle(k)` for ears under water; footsteps on sand, gravel and stone |
+| `lead.js` | Loops and filters that go on without a pause, worked out only as long as they can be heard. An iPhone has 2.7 ms for all of its sound: use `Tap` and `Lead` for every loop |
 | `nature.js`, `nature-data.js` | The open country, recorded: wind in gusts, leaves, brooks, rivers, falls, rain, insects, birds that sing from their trees, owls, frogs, wolves, fires, voices, hammers. Each is heard from where it is. Off unless a game makes a `Nature` and tells it what is about; `hinterland/js/game/hearing.js` is the example. `tools/make-nature.py` makes the recordings |
 | `effects.js` | Short game sounds made on the spot: jump, coin, hit, won, lost |
 | `bench.js` | The speed test: a game lists scenes, the test plays and times them |
 | `net/` | Many players on one server: the page kept in step, others drawn smoothly, who is near, voices nearby. See below |
 | `settings.js` | The page of settings and the sound switch: `settings: { sound, rows, begin }` in `new Shell()` |
 | `tour.js` | The automatic test: one button plays through every place and effect, times it, looks for faults and sends what it found |
+| `skyline.js` | What houses hide from the eye, and drawing only the rest of a mesh (`veil`) |
+| `asked.js` | The places the automatic test is to go to, asked for from outside |
 | `probe.js` | What costs what: every thing on screen in triangles, calls and shadows, every part of the game in milliseconds, called by the way to it from the game's own object (`plants.sets.grass`). Nothing has to be marked for it |
 | `listen.js` | Whether the sound stands still or falls silent in the middle, and how many sounds there are at once |
 | `findings.js` | What to repair first, worked out from the results of a test; two results against each other |
@@ -311,7 +314,9 @@ A published game sends its results if its page declares `{"db":{"rules":[{"path"
 Each row also has `parts` (which parts of the game took longest, a frame and at most), `things` (the heaviest on screen), `waste` (what share of the picture a heavy
 thing makes), `sent` (MB given to the graphics chip a frame), `sound`, and in each of its `spikes` the parts that took longest in that very frame. Names are numbers into
 `names`. `first` is what to repair first, the worst at the top, in milliseconds that somebody had to wait. All rows in full are in `runs/<id>/rows/0`, `1` and so on, `more` of them.
-The button offers "Just here" (`here`), which looks closely at where one stands, the main places (`main(stop)`, else every fifth), every place, and to go on after the place where the page went away.
+"Start the test" goes to the places that are asked for just now: whoever reads the results writes them into the page's database as `tests/next` (`asked.js` says how), any stop by
+its name or any place at all by where it is, so a new question needs no new version. Without that it takes `asks`. The answer has `asked`, and in `lost` the names nobody knew.
+The button also offers "Just here" (`here`), which looks closely at where one stands, every place, and to go on after the place where the page went away.
 They are in the document `runs/<time it began>`: `device`, `rows` (one a stop), `faults`, `done`, `doing` (where it was, if the page closed half
 way), `hidden` (when the page was not in front), `again` (where the page went away, and whether it was in front) and `sheet`, the id of an uploaded picture of every stop. Anywhere else there is a button that copies them.
 `node base/tools/tour.mjs game [from to]` plays it here, with a stand-in for where results go, and `node base/tools/tour.mjs against old.json new.json` holds two results against each other.

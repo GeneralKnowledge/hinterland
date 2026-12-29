@@ -8,6 +8,7 @@ import { sign, TRADES } from 'base/oldways.js';
 import { hash } from 'base/random.js';
 import { Soil, soilMesh } from 'base/soil.js';
 import { ageAt } from 'base/ages.js';
+import { Skyline, veil, wall, runs } from 'base/skyline.js';
 import { Fabric, AGE, inside } from './fabric.js';
 import { Clutter } from './clutter.js';
 import { raise, ground, aloft, stair, tall, storey } from './raise.js';
@@ -16,6 +17,8 @@ import { fill } from './gaps.js';
 const { max, min, floor, hypot, cos, sin } = Math,
   C = 24,
   SIGNS = { street: 0.3, lane: 0.16, alley: 0.05 }, // how many of the houses beside each kind of way hang something out
+  SHY = 1.1, // metres by which a house is taken to be smaller than it is, when it hides another: it leans, and one goes on a STEP before that is asked again
+  STEP = 0.6,
   SQUARE = 72, // metres of one of the squares it is drawn in
   SAID = {
     fire: 'There was a fire below the wall. You could smell it up here. It began at a hearth, they say. It always begins at a hearth.',
@@ -45,6 +48,7 @@ export class Quarter {
     this.list = []; // the doors
     this.owner = null; // (id of a house) => { name, rich, heads, trade, left }, from whoever keeps the families; a door's `i` is that id and 1000
     this.fine = [];
+    this.sky = new Skyline();
     this.clutter = new Clutter(city);
   }
   // A world begins, or goes on from what was kept of it. The past is only worked out once somebody comes near, or at once if they are there.
@@ -230,7 +234,28 @@ export class Quarter {
       near = new Mason(0.5),
       fine = new Mason(0.3),
       soil = new Soil((key % 7) / 7 + 0.1, { sand: kind.sand });
-    const things = [];
+    const things = [],
+      parts = []; // [where it begins in near, where in fine, the thing it is], one house or gap after the other
+    // what is drawn from here on is one thing, that can be hidden as a whole. Afterwards seal() says how large it has become.
+    const begins = () => parts.push([near.p.length / 3, fine.p.length / 3, null]);
+    const seal = () => {
+      const part = parts.at(-1),
+        lo = [1e9, 1e9],
+        hi = [-1e9, -1e9, -1e9];
+      for (const [m, from] of [
+        [near, part[0]],
+        [fine, part[1]],
+      ])
+        for (let i = from * 3; i < m.p.length; i += 3) {
+          lo[0] = min(lo[0], m.p[i]);
+          lo[1] = min(lo[1], m.p[i + 2]);
+          hi[0] = max(hi[0], m.p[i]);
+          hi[1] = max(hi[1], m.p[i + 2]);
+          hi[2] = max(hi[2], m.p[i + 1]);
+        }
+      if (hi[0] < lo[0]) return null;
+      return (part[2] = { x: CITY.x + (lo[0] + hi[0]) / 2, z: CITY.z + (lo[1] + hi[1]) / 2, r: hypot(hi[0] - lo[0], hi[1] - lo[1]) / 2, top: CITY.y + hi[2], wall: null, hid: false }); // prettier-ignore
+    };
     cell.dirty = false;
     // b, built round a place of its own, into what is drawn in one go
     const add = (b, g, x, y, z, yaw = 0) => {
@@ -254,9 +279,12 @@ export class Quarter {
         for (const a of [h.lo[0], h.hi[0]]) for (const c of [h.lo[2], h.hi[2]]) R = max(R, hypot(a, c));
       things.push({ d: { x: CITY.x + x, z: CITY.z + z, y: CITY.y + y, yaw }, solids: b.solids, rooms: [], R, reach: R }); // prettier-ignore
     };
-    for (const h of f.s.houses) {
-      if (!mine(h.mid)) continue;
+    // round the middle of the square, so that what is hidden together lies together
+    const mid = [(floor(key / 64) - 31.5) * SQUARE, ((key % 64) - 31.5) * SQUARE],
+      round = p => Math.atan2(p[1] - mid[1], p[0] - mid[0]);
+    for (const h of f.s.houses.filter(h => mine(h.mid)).sort((a, b) => round(a.mid) - round(b.mid))) {
       yield;
+      begins();
       const b = new Mason(h.look),
         s = new Mason(h.look),
         y = this.level(h),
@@ -269,7 +297,7 @@ export class Quarter {
         t = f.top(h);
       this.high.delete(1000 + h.id);
       this.wins.set(h.id, []);
-      raise(
+      const solid = raise(
         b,
         s,
         {
@@ -323,9 +351,14 @@ export class Quarter {
           add(b, fine, d.x - h.fx * 0.8 + h.fz * side * 0.9, y, d.z - h.fz * 0.8 - h.fx * side * 0.9, yaw + Math.PI); // prettier-ignore
         }
       }
+      const part = seal();
+      if (part && solid && h.state === 'stands') part.wall = wall(solid.out.map(([u, v]) => [CITY.x + h.mid[0] + u, CITY.z + h.mid[1] + v]), CITY.y + y + solid.high, SHY); // prettier-ignore
     }
-    for (const [g, i] of this.gaps.get(key) ?? []) {
+    for (const [g, i] of [...(this.gaps.get(key) ?? [])].sort(
+      (a, b) => round([a[0].x, a[0].z]) - round([b[0].x, b[0].z]),
+    )) {
       if (!f.still(g)) continue;
+      begins();
       const b = new Mason((i % 97) / 97),
         s = new Mason((i % 89) / 89),
         y = site.y(g.x, g.z);
@@ -338,8 +371,10 @@ export class Quarter {
       add(b, near, g.x, y, g.z, g.yaw);
       add(s, fine, g.x, y, g.z, g.yaw);
       thing(b, g.x, y, g.z, g.yaw);
+      seal();
     }
     yield;
+    begins(); // the ground of the courts, always drawn
     const b = new Mason(0.4),
       low = new Mason(0.4);
     rough(b, ((key % 13) + 1) / 14, q => ground(q, low, f, mine, (x, z) => site.y(x, z)), 0.03);
@@ -354,7 +389,7 @@ export class Quarter {
     const made = [];
     for (const m of [near, fine]) {
       yield;
-      if (m.p.length) made.push([given(m.geometry()), m === near]);
+      if (m.p.length) made.push([given(m.geometry()), m === near, m.p.length / 3]);
     }
     yield;
     for (const o of cell.meshes) {
@@ -364,9 +399,13 @@ export class Quarter {
     cell.meshes = [];
     cell.things = things;
     cell.fine = null;
-    for (const [m, casts] of made) {
-      const o = new THREE.Mesh(m, homes.mat);
+    cell.parts = parts.map(p => p[2]).filter(Boolean);
+    cell.veiled = [];
+    for (const [m, casts, all] of made) {
+      const o = veil(new THREE.Mesh(m, homes.mat), stage),
+        i = casts ? 0 : 1;
       o.renderOrder = 1;
+      cell.veiled.push([o, parts.map((p, j) => [p[i], parts[j + 1]?.[i] ?? all, p[2]])]);
       cell.meshes.push(stage.put(o, CITY, casts));
       if (casts) continue;
       const g = m.boundingSphere;
@@ -374,6 +413,8 @@ export class Quarter {
     }
     if (soil.p.length) cell.meshes.push(stage.put(soilMesh(soil, stage, homes), CITY, false));
     this.fine = [...this.cells.values()].filter(c => c.fine).map(c => c.fine);
+    this.parts = [...this.cells.values()].flatMap(c => c.parts ?? []);
+    this.anew = true;
     this.grid.clear();
     for (const c of this.cells.values())
       for (const t of c.things) {
@@ -385,6 +426,15 @@ export class Quarter {
             this.grid.get(k).push(t);
           }
       }
+  }
+  // Houses that stand wholly behind others are not drawn. eye: where one looks from; walls: what else hides them (rampart.js).
+  veils(eye, walls) {
+    const e = this.eye;
+    if (!this.parts || (e && !this.anew && hypot(e.x - eye.x, e.y - eye.y, e.z - eye.z) < STEP)) return;
+    this.anew = false;
+    this.eye = { x: eye.x, y: eye.y, z: eye.z };
+    this.sky.look(eye, this.parts, walls);
+    for (const c of this.cells.values()) for (const [o, l] of c.veiled ?? []) o.runs = runs(l);
   }
   // What the wind and the rain leave along the foot of a wall, on whatever slope that stands.
   #foot(soil, out) {

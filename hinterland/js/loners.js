@@ -497,14 +497,17 @@ export class Loners {
   }
   #say({ p }, n) {
     if (p.of) return this.g.village.line(p.of, n);
-    const me = this.minds.says(p, n);
-    if (me) return me;
-    const gone = this.g.ledger.deeds({ kind: 'killed alone', to: p.seat }, 1)[0];
-    if (this.world.s.you.alone < -0.2) return 'Go away. Please.';
     const o = this.#talking(p);
-    if (o) return aside(o.m, p === o.v, n, o.h.name, o.v.name);
-    const own = this.g.life?.says(p, n);
-    if (own) return own;
+    return this.minds.talk(
+      p,
+      n,
+      () => (o ? aside(o.m, p === o.v, n, o.h.name, o.v.name) : this.g.life?.says(p, n)),
+      () => this.#own(p, n),
+    );
+  }
+  #own(p, n) {
+    if (this.world.s.you.alone < -0.2) return 'Go away. Please.';
+    const gone = this.g.ledger.deeds({ kind: 'killed alone', to: p.seat }, 1)[0];
     const caught = this.g.traps.says(p, n);
     if (caught) return caught;
     if (gone && n === 0) return 'It stood empty when I came. There was still a cup on the table.';

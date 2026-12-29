@@ -2,6 +2,7 @@
 // somebody comes. They are people of the village's record, or came from further off, and each can say why they are here. Everything about them is
 // lives/law.js's; here they have a body, a day and a voice. Where they camp is any [x, z] that glade() offers. If that is the ground before a dry cave
 // (caves/dwellers.js), they live in it: their fire, beds and things are inside (caves/lodgers.js), and before it one only sees who comes and goes.
+import { stage } from 'base/daily.js';
 import { GEAR } from 'base/crowd.js';
 import { site } from 'base/bands.js';
 import { dens, siteOf } from 'base/camp.js';
@@ -193,10 +194,8 @@ export class Outcasts {
     if (c.cave) return this.#dweller(c, i, day);
     const off = 0.012 * hash(num(c.men[i]), 1, 1624),
       k = Math.floor((day + off) / SLOT),
-      B = this.#spot(c, i, k),
-      A = this.#spot(c, i, k - 1),
-      far = Math.hypot(B[0] - A[0], B[1] - A[1]),
-      u = far < 0.6 ? 1 : Math.min(1, ((day - k * SLOT + off) * DAY * 1.3) / far);
+      [A, B] = [this.#spot(c, i, k - 1), this.#spot(c, i, k)],
+      { u } = stage([{ t: -1, p: A }, { t: k * SLOT - off, p: B }], day, DAY, 1.3); // prettier-ignore
     if (u >= 1 && B[2].away) return null;
     const x = lerp(A[0], B[0], u),
       z = lerp(A[1], B[1], u),

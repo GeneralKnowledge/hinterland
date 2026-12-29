@@ -270,8 +270,14 @@ export class GateLife {
 
   // ---------------------------------------------------------------- what they say, and what can be done
   #say(p, n) {
-    const me = this.minds.says(p, n);
-    if (me) return me;
+    return this.minds.talk(
+      p,
+      n,
+      () => this.g.life?.says(p, n),
+      () => this.#own(p, n),
+    );
+  }
+  #own(p, n) {
     const { G, h, q } = p.at,
       { lives, node } = this.trade,
       l = [],

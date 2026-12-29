@@ -1398,13 +1398,15 @@ export class City extends Part {
     );
   }
   #say(o, n) {
-    const me = n % 2 ? null : this.minds.says(o.p, n);
-    if (me) return me;
-    if (o.p.street) return this.street.says(o.p, n) ?? 'Hm.';
-    const m = this.folk[o.p.id - 1],
-      mourns = m && this.funerals.says(m, n),
-      own = this.g.life?.says(o.p, n, m, this);
-    if (own || mourns) return own || mourns;
+    const m = o.p.street ? null : this.folk[o.p.id - 1];
+    return this.minds.talk(
+      o.p,
+      n,
+      () => this.g.life?.says(o.p, n, m, this) || (m && this.funerals.says(m, n)),
+      () => (m ? this.#own(m, n) : (this.street.says(o.p, n) ?? 'Hm.')),
+    );
+  }
+  #own(m, n) {
     const T = this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.#hears(m, n);
     if (T) return T;
     const v = this.world.you(FOLK),

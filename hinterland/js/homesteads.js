@@ -107,7 +107,12 @@ export class Homesteads extends Part {
       talk: ({ p }, n) => {
         const { o, h, who } = p.at,
           l = this.said.lines(o, h, who);
-        return this.minds.says(p, n) ?? l[n % l.length];
+        return this.minds.talk(
+          p,
+          n,
+          () => g.life?.says(p, n),
+          () => l[n % l.length],
+        );
       },
     };
     this.people = new People(stage, this.homes, { up: (x, z) => deck(x, z, stage.clip.h(x, z)), clear: () => true }, { day, max: TOUCH ? 26 : 40 }); // prettier-ignore

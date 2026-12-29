@@ -331,6 +331,7 @@ export const greenery = ({ snow = 900, detail = 512, litter = false } = {}) => (
     uKindP: { value: new THREE.Vector3() },
     uKindQ: { value: new THREE.Vector3() },
     uFloor: { value: new THREE.Vector4(1, 0, 0, 0) },
+    uRain: { value: new THREE.Vector4(1, 0, 0, 0) },
   }),
 });
 export const TURF = { v: null, f: G.turfF };
@@ -700,6 +701,7 @@ export class Cover {
       ragged = false,
       sheds = false,
       wants = null,
+      sand = false, // whether it also grows on sand, where nothing else does
     },
   ) {
     this.stage = stage;
@@ -725,6 +727,7 @@ export class Cover {
     const m = stage.mat(
       (leaves ? G.coverV : G.bladeV)
         .replace('GROWS', grows)
+        .replace('want*=1.-sat(-a.w*1.6);', sand ? '' : 'want*=1.-sat(-a.w*1.6);')
         .replace('p.y-=dot(position.xz*uSize.z*s,a.xy)*.0;', lies ? 'p.y-=dot(p.xz,a.xy)/max(ny,.4);' : '')
         .replace('void main(){', head + 'void main(){'),
       (leaves ? G.frondF : G.bladeF).replace('PETAL', petal),

@@ -7,10 +7,10 @@ import { hash, rng } from './random.js';
 
 // Which mushrooms come up under which tree, or on dead wood. from, till: the time of year, 0..1 from spring. chance: how many trees in one have them.
 export const FUNGI = {
-  agaric: { shape: 'dotted', by: ['birch', 'fir'], chance: 0.2, from: 0.45, till: 0.75, n: [2, 5], out: [1, 3.2], size: [0.8, 1.7], tint: [0.42, 0.035, 0.018] },
+  agaric: { shape: 'dotted', by: ['birch', 'fir', 'pine'], chance: 0.2, from: 0.45, till: 0.75, n: [2, 5], out: [1, 3.2], size: [0.8, 1.7], tint: [0.42, 0.035, 0.018] },
   boletus: { shape: 'cap', by: ['oak', 'beech'], chance: 0.1, from: 0.35, till: 0.7, n: [1, 3], out: [1.2, 4], size: [1, 1.8], tint: [0.13, 0.062, 0.026] },
   chanterelle: { shape: 'funnel', by: ['beech', 'oak'], chance: 0.1, from: 0.3, till: 0.68, n: [4, 9], out: [1, 3], size: [0.6, 1.1], tint: [0.46, 0.25, 0.045] },
-  bonnet: { shape: 'tuft', by: ['fir', 'beech', 'oak'], chance: 0.11, from: 0.4, till: 0.8, n: [2, 5], out: [0.8, 3.5], size: [0.5, 0.9], tint: [0.135, 0.095, 0.065] },
+  bonnet: { shape: 'tuft', by: ['fir', 'pine', 'beech', 'oak'], chance: 0.11, from: 0.4, till: 0.8, n: [2, 5], out: [0.8, 3.5], size: [0.5, 0.9], tint: [0.135, 0.095, 0.065] },
   honey: { shape: 'tuft', dead: 0.5, from: 0.45, till: 0.8, n: [2, 4], size: [0.9, 1.5], tint: [0.2, 0.105, 0.04] },
   bracket: { shape: 'bracket', dead: 0.75, from: 0, till: 1, n: [3, 7], size: [0.7, 1.5], tint: [0.11, 0.07, 0.042] },
 }; // prettier-ignore
@@ -22,7 +22,7 @@ const DEAD = {
   stump: { wide: 0.46, high: 0.5 },
 };
 const BIG = 0.75, // from this size on a tree sheds boughs
-  SHEDS = new Set(['oak', 'beech', 'fir', 'birch']); // not what is cut every few years
+  SHEDS = new Set(['oak', 'beech', 'fir', 'pine', 'birch', 'alder']); // not what is cut every few years
 const span = (h, [a, b]) => a + (b - a) * h;
 export const inSeason = ({ from, till }, year) => year >= from && year <= till;
 
@@ -368,7 +368,7 @@ export class Understorey {
     if (!kind) return l;
     const h = q => hash(Math.round(t.x * 10), Math.round(t.z * 10), 820 + q),
       foot = this.grove.kinds[t.kind].trunk * t.s;
-    if (SHEDS.has(kind) && t.s > BIG && h(0) < (kind === 'fir' ? 0.18 : 0.34)) {
+    if (SHEDS.has(kind) && t.s > BIG && h(0) < (kind === 'fir' || kind === 'pine' ? 0.18 : 0.34)) {
       const a = h(1) * 6.283,
         d = foot + 1.6 + 3.5 * h(2);
       this.#lay(l, 'bough', t.x + Math.cos(a) * d, t.z + Math.sin(a) * d, 1.6 + 2.8 * h(3) * t.s, h(4) * 6.283, [0.115, 0.09, 0.064, 0.5 + 0.6 * h(5)]); // prettier-ignore
@@ -384,8 +384,8 @@ export class Understorey {
         this.#lay(l, f.shape, t.x + Math.cos(a) * d + Math.cos(e) * r, t.z + Math.sin(a) * d + Math.sin(e) * r, span(h(70 + i * 20 + k), f.size), e, [...f.tint, 0], { name, from: f.from, till: f.till }); // prettier-ignore
       }
     });
-    // Ants build beside a fir or an oak, on the side the midday sun comes from, where enough of it gets through.
-    if ((kind === 'fir' || kind === 'oak') && t.s > 0.7 && h(6) < 0.05) {
+    // Ants build beside a fir, a pine or an oak, on the side the midday sun comes from, where enough of it gets through.
+    if (['fir', 'pine', 'oak'].includes(kind) && t.s > 0.7 && h(6) < 0.05) {
       const x = t.x + (h(7) - 0.5) * 2,
         z = t.z + foot + 1.5 + h(8);
       this.sample(x, z);

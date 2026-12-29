@@ -32,6 +32,19 @@ vec3 lit(vec3 alb,vec3 n,vec3 face,vec3 p,float soft){
   float in0=indoors(p);if(in0>0.){c=mix(c+w,alb*uLightCol*sh*sat(nl)*.33+hallLight(alb,n,p),in0*uHallC.w);gBlue*=1.-in0;return c;}return c+w;
 }
 #endif`;
+// A back that bends in one piece, as bowed() in bodies.js has it.
+const BOWED = /* glsl */ `
+#ifdef SPINE
+attribute vec4 aBow;
+void bowed(inout vec3 p,inout vec3 n){
+  vec3 K=SPINE;bool fore=p.z<K.x;float l=max(max(K.x-p.z,p.z-K.y),0.),k=fore?aBow.x:aBow.y,side=fore?aBow.w:aBow.z,a=k*l,d=p.y-K.z;
+  bool flat1=abs(a)<1e-3;float up=flat1?.5*k*l*l:(1.-cos(a))/k,on=flat1?l:sin(a)/k,f=fore?a:-a,q=(fore?-side:side)*l,c=cos(f),s=sin(f),C=cos(q),S=sin(q);
+  vec3 v=vec3(p.x,d*c,d*s),m=vec3(n.x,n.y*c-n.z*s,n.y*s+n.z*c);v=vec3(v.x*C+v.z*S,v.y,v.z*C-v.x*S);n=vec3(m.x*C+m.z*S,m.y,m.z*C-m.x*S);
+  p=v+vec3(.5*side*l*l,K.z+up,l==0.?p.z:fore?K.x-on:K.y+on);
+}
+#endif`;
+export const bowedShade = /* glsl */ `${BOWED}
+void main(){vec3 p=position,n=normal;bowed(p,n);gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(p,1.);}`;
 // Things built by hand from Mason blocks. The stuff: 0 field stone, 1 daub, 2 timber, 3 thatch, 4 burnt wood, 5 a lit window or a fire, 6 straw, 7 iron, 8 earth, 9 stone dressed by the old builders, 10 and up cloth in the colours of a people.
 export const homeV = /* glsl */ `
 ${COMMON}
@@ -40,13 +53,17 @@ uniform float uHorizon;attribute vec4 aFace,aMat;varying vec3 vP,vN,vL;varying v
 attribute vec4 aCoat;varying vec4 vS;flat varying vec4 vC; // an animal: where its colours begin, how much of it is pied, whose mark it wears (0: nobody's), a number of its own
 #endif
 ${BENT}
+${BOWED}
 void main(){
   vec3 lp=position,ln=normal;vL=lp;
   #ifdef BONES
   bent(lp,ln);
   #endif
+  #ifdef SPINE
+  bowed(lp,ln);
+  #endif
   #ifdef USE_INSTANCING
-  lp=(instanceMatrix*vec4(position,1.)).xyz;ln=normalize(mat3(instanceMatrix)*normal);vL=position;
+  lp=(instanceMatrix*vec4(lp,1.)).xyz;ln=normalize(mat3(instanceMatrix)*ln);vL=position;
   #endif
   #ifdef FLAG
   float k=max(0.,-lp.y);lp.z+=k*k*.10*(uGust*1.4+.5*sin(uTime*1.7+k*1.4+aMat.z*9.)*(.3+uGust))+.05*k*sin(uTime*4.1-k*3.);lp.x+=k*.05*sin(uTime*1.1+aMat.z*20.);
@@ -76,6 +93,13 @@ ${SNOW}
 ${LIT}
 ${GLASS}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FOLKS];uniform float uHome;uniform vec2 uEven; // for windows: how much of the day has gone since sunrise, how dark it is
+#ifdef SPINE
+#define PIED 1.25 // small blotches, as a seal has, that run out into the rest
+#define MEETS .16
+#else
+#define PIED .42
+#define MEETS .03
+#endif
 #ifdef COATS
 varying vec4 vS;flat varying vec4 vC;uniform vec3 uMarks[16];
 #endif
@@ -242,7 +266,7 @@ void main(){
   else{ // hide, wool and feathers
     // which of its colours: where one meets another, hair of both, not the edge of a triangle
     int slot=int(id-9.5),k=int(vC.x+.5);vec4 sh=smoothstep(vec4(.26),vec4(.74),vS+(n3.y-.5)*.3*step(.01,vS)*step(vS,vec4(.99)))+vS*.02;float s0=1.-dot(vS,vec4(1.));s0=smoothstep(.26,.74,s0)+max(s0,0.)*.02+1e-4;
-    alb=uFolk[k];vec4 h1=texture2D(tN,uv*.42+vC.w*vec2(7.3,3.1));if(vC.y>0.)alb=mix(alb,uFolk[k+1],smoothstep(.0,.03,(vC.y-.5)*.6-.6+h1.x*.8+h1.y*.4));
+    alb=uFolk[k];vec4 h1=texture2D(tN,uv*PIED+vC.w*vec2(7.3,3.1));if(vC.y>0.)alb=mix(alb,uFolk[k+1],smoothstep(.0,MEETS,(vC.y-.5)*.6-.6+h1.x*.8+h1.y*.4));
     alb=alb*s0+uFolk[k+1]*sh.x+uFolk[k+2]*sh.y+uFolk[k+3]*sh.z;if(vS.w>0.)alb+=uFolk[k+max(slot,4)]*sh.w;alb/=s0+dot(sh,vec4(1.));
     if(vC.z>.5&&g.y>.1){float m=length(vec2(vL.x,vL.z-.33*vL.y))/(.17*vL.y);alb=mix(alb,uMarks[int(vC.z-.5)]*1.25,(1.-smoothstep(.75,.95,m+.25*(n2.x-.5)))*.85);}
     alb*=.78+.26*n2.x+.2*n3.x;bump=(n3.zw-.5)*.5*near;soft=.6;

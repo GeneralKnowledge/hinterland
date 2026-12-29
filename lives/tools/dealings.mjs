@@ -6,16 +6,20 @@ import { now } from '../../record/form.js';
 import { live } from './faiths.mjs';
 import { Dealings } from '../dealings.js';
 import { YEAR } from '../days.js';
+import { Missing } from '../missing.js';
 import { SHAPES, look } from './shapes.mjs';
 
 // hard: the second harvest is lost
-export function run(seed, years, off = [], none = false, hard = !!process.env.HARD) {
+export function run(seed, years, off = [], none = false, hard = !!process.env.HARD, missing = 0) {
   let D = null;
   const L = live(seed, 0, true, null, true, true);
   if (!none) { D = new Dealings(L); D.begin({ off }); } // prettier-ignore
+  const M = missing ? new Missing(L, D) : null; // how often somebody young isn't at home: 1 is as it may be
+  M?.begin({ often: missing });
   const steps = years * YEAR;
-  for (let i = 0; i < steps; i++) { L.step(); D?.step(); if (hard && i === YEAR + 4) for (const h of [...L.rest.homes, L.at.town, L.at.village]) for (const k of ['grain', 'flour', 'bread', 'meat', 'cheese', 'milk', 'eggs']) { const n = Math.floor(L.has(h, k) * +(process.env.HARD || 0.5)); if (n) L.lose(h, k, n); } } // prettier-ignore
-  return { L, D };
+  for (let i = 0; i < steps; i++) { L.step(); D?.step();
+    M?.step(); if (hard && i === YEAR + 4) for (const h of [...L.rest.homes, L.at.town, L.at.village]) for (const k of ['grain', 'flour', 'bread', 'meat', 'cheese', 'milk', 'eggs']) { const n = Math.floor(L.has(h, k) * +(process.env.HARD || 0.5)); if (n) L.lose(h, k, n); } } // prettier-ignore
+  return { L, D, M };
 }
 if (process.argv[1]?.endsWith('dealings.mjs')) {
   const [a, z, y] = process.argv.slice(2, 5).map(Number),

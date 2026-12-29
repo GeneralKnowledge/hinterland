@@ -36,3 +36,21 @@ test('somebody who takes the blame is thought to have done it, until it comes ou
   }
   assert(n > 2);
 });
+test('somebody missing: the search follows what is believed, and the books still add up', () => {
+  let searched = 0,
+    wrong = 0;
+  for (const seed of [18, 19, 23]) {
+    const { L } = run(seed, 2, [], false, false, 1),
+      { b } = L;
+    assert.deepEqual(check(b.w), []);
+    assert.equal(L.coin(), L.rest.coin);
+    for (const e of b.w.events.filter(e => e.kind === 'sentmen')) {
+      searched++;
+      const s = b.get(e.why[0]);
+      assert.equal(s.kind, 'suspected');
+      assert.equal(e.to, s.to); // they go to whom somebody named, not to where the missing one is
+      wrong += !s.more.right;
+    }
+  }
+  assert(searched > 2 && wrong > 0);
+});

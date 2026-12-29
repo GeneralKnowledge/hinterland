@@ -9,6 +9,7 @@ import { hash } from 'base/random.js';
 import { Soil, soilMesh } from 'base/soil.js';
 import { ageAt } from 'base/ages.js';
 import { Fabric, AGE, inside } from './fabric.js';
+import { Clutter } from './clutter.js';
 import { raise, ground, aloft, stair, tall, storey } from './raise.js';
 import { fill } from './gaps.js';
 
@@ -26,6 +27,8 @@ const { max, min, floor, hypot, cos, sin } = Math,
     'worn out': 'They are taking an old house down. My grandmother was born in it. She said it leaned then.',
     'a floor more':
       'If they cannot go out they go up. One day we will hand each other bread across the street.',
+    cleared:
+      'The ruler wanted a better view. So there are carts, and a few families with their beds in the street, and there will be a great house.',
     'stones carried off': 'That ruin gets smaller every night, and the walls round here get better.',
   };
 
@@ -41,6 +44,7 @@ export class Quarter {
     this.list = []; // the doors
     this.owner = null; // (id of a house) => { name, rich, heads, trade, left }, from whoever keeps the families; a door's `i` is that id and 1000
     this.fine = [];
+    this.clutter = new Clutter(city);
   }
   // A world begins, or goes on from what was kept of it. The past is only worked out once somebody comes near, or at once if they are there.
   begin(seed, day, kept, now) {
@@ -398,13 +402,15 @@ export class Quarter {
     return this.fabric?.lift(x, z) ?? 0;
   }
   around(x, z, r) {
-    return (this.grid.get(floor(x / C) * 4096 + floor(z / C)) ?? []).filter(t => hypot(t.d.x - x, t.d.z - z) < r + t.R); // prettier-ignore
+    const l = (this.grid.get(floor(x / C) * 4096 + floor(z / C)) ?? []).filter(t => hypot(t.d.x - x, t.d.z - z) < r + t.R); // prettier-ignore
+    return l.concat(this.clutter.around(x, z, r));
   }
   // What has been built or has fallen since. Nothing changes before the eyes of whoever stands beside it: it waits until they have gone a little way off.
   shows() {
     const f = this.fabric,
       { at: CITY } = this.city,
       { st } = this.city.g;
+    this.clutter.tend(this.site.feet, globalThis.BASE_TEST ? 1e9 : 3);
     if (!f?.changed.size) return;
     const l = f.s.houses.filter(h => f.changed.has(h.id)),
       // one that is gone is only to be found in what was known before

@@ -27,7 +27,7 @@ import { builtNear } from 'desert/js/world.js';
 import { waysNear } from 'ashlar/js/land.js';
 import { sample, out, water, linkWays, home } from './map.js';
 import { cities } from './cities.js';
-import { paving, repave } from './paving.js';
+import { Paving } from './paving.js';
 import { tidy } from './steading.js';
 import { swept } from './crossings.js';
 import { ground as cover } from './shade.js';
@@ -124,6 +124,22 @@ const MAIN =
   /^(The lake, where|Through the trav|Running from the forest|The lads|A fisherman|A marsh|A worked wood|An oasis|The mountains, from the forest|Running into the storm|Meridian, (the market|the street|inside the tavern)|Hartholm, (before the gate|the market|before the ruler|the smithy|inside the cath)|A farm that|Somebody who has lost a key|People of the wild: one of them has not|Homesteads by|A garden behind|A landlord|Hartholm at night|The high fall|A cave where|Oxlow|Underbough|Deep in the forest|Birchholt|Ashcote|Roughstead|A lake in the forest|Above Hartholm|The healer|Where people have just|Zestor)/;
 
 const st = fresh();
+// what the feet and the money of the cities have made of their ground
+const paving = new Paving(
+  CITIES.map(c => cities[c.id]),
+  {
+    seed: st.seed,
+    of: i => {
+      const c = window.game?.cities[i];
+      return (
+        c && {
+          fabric: c.quarter?.fabric,
+          ease: (c.trade?.node?.[CITIES[i].id] && c.trade.purses?.ease(c.trade.node[CITIES[i].id])) || 1,
+        }
+      );
+    },
+  },
+);
 const stage = new Stage(document.getElementById('view'), {
     sample,
     out,
@@ -137,7 +153,7 @@ const stage = new Stage(document.getElementById('view'), {
     moss: 'mixed',
     uniforms: {
       uPave: { value: CITIES.map(() => new Vector2()) },
-      tPave: { value: paving(CITIES.map(c => cities[c.id])) },
+      tPave: { value: paving.picture },
       ...Ways.uniforms(),
       ...shored,
       ...greenery({ snow: 900, litter: true }),
@@ -146,6 +162,7 @@ const stage = new Stage(document.getElementById('view'), {
   { eye, U, sky } = stage;
 U.uBreeze.value.set(WIND[0], WIND[1], 0.5, 0);
 stage.before.push(() => CITIES.forEach((c, i) => U.uPave.value[i].set(c.x - eye.x, c.z - eye.z)));
+stage.before.push(() => paving.update(st.seed, window.BASE_TEST ? 1e9 : 3));
 const sound = new Sound(),
   body = new Walker(st),
   prints = new Prints(stage),
@@ -220,12 +237,7 @@ const g = {
   forested: (x, z) => shares(x, z)[WEALD] > 0.9,
   facing: () => (st.first ? st.yaw : one.yaw),
   hint: (line, s) => g.shell.hint(line, s),
-  repave: site =>
-    repave(
-      U.tPave.value,
-      CITIES.findIndex(c => cities[c.id] === site),
-      site,
-    ),
+  repave() {}, // whoever paints the streets sees by itself that a plan has changed (paving.js)
 };
 
 // ------------------------------------------------------------------ the parts, in the order they need each other

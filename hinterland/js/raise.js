@@ -122,7 +122,8 @@ function terrace(b, f, h, W, y, q, used) {
 function roof(b, h, O, W, y, q) {
   const kind = h.roof,
     look = {
-      mat: ROOF[kind],
+      mat: h.grand && kind === 'slab' ? 11 : ROOF[kind], // sheets of lead
+      glyph: h.grand ? -1 : 0,
       seed: q(80),
       course: kind === 'turf' ? -0.9 : kind === 'slab' ? 0 : h.fresh ? 0.8 : 0.35 * q(81),
     },
@@ -202,8 +203,8 @@ function roof(b, h, O, W, y, q) {
     half = Math.sqrt(area(O)) / 2;
   }
   const rise = min(half * STEEP[kind] * (0.9 + 0.25 * q(82)), 5.4),
-    hip = e && kind !== 'slab' ? (q(83) < 0.3 ? 0.42 : 0) : 0, // the ends cut back
-    sag = 0.14 * q(84),
+    hip = e && h.grand ? 0.7 : e && kind !== 'slab' ? (q(83) < 0.3 ? 0.42 : 0) : 0, // the ends cut back
+    sag = h.grand ? 0 : 0.14 * q(84),
     a = e ? mix(A, B, hip * 0.5) : A,
     c = e ? mix(B, A, hip * 0.5) : B,
     top = y + rise + T,
@@ -436,7 +437,9 @@ export function stair(b, f, h, t, foot, top = tall(h) + 0.06) {
 // How high the ground floor of a house is.
 export const storey = h => {
   const u = hash(floor(h.look * 1e6), 4, 963);
-  return h.kind === 'lean' || h.kind === 'shed' ? 1.9 + 0.4 * u : 2.35 + 0.35 * u + 0.3 * h.means;
+  return h.kind === 'lean' || h.kind === 'shed'
+    ? 1.9 + 0.4 * u
+    : 2.35 + 0.35 * u + 0.3 * h.means + (h.grand ? 0.75 : 0);
 };
 // Where the windows are in side i of floor l, L metres long: u, their middle along it, w wide, t high. d: where the door is, if it is in there.
 export function windows(h, i, l, L, tight, d) {
@@ -445,6 +448,15 @@ export function windows(h, i, l, L, tight, d) {
     w = tight ? 0.4 : 0.62 + 0.25 * h.means * q(24),
     t = tight ? 0.45 : 0.8 + 0.25 * h.means,
     o = [];
+  // who has money has them all alike, tall, and in a row
+  if (h.grand && !tight) {
+    const n = floor((L - 1) / 2.3);
+    for (let v = 0; v < n; v++) {
+      const u = (L * (v + 0.5)) / n;
+      if (d === null || abs(u - d) > 1.5) o.push({ u, v, w: 0.98, t: l > 1 ? 1.25 : 1.75, sill: l > 1 ? 0.9 : 0.75 }); // prettier-ignore
+    }
+    return o;
+  }
   for (let v = 0; v < k; v++) {
     const u = (L * (v + 0.5)) / k + 0.3 * (q(30 + v + 7 * i + 31 * l) - 0.5);
     if (d !== null && abs(u - d) < 1.15) continue;
@@ -488,6 +500,52 @@ export function roomOf(h, near, thick, l = 0) {
 // high: told where the upper windows over the door are, if somebody wants to look out of one: (x, y of that floor, z).
 // The new front of an old house: thin, of better stone than the rest, up past the eaves, so that from the street one sees nothing of the roof. Every family
 // has its own way to end it. Here and there it has come off, and the old house looks out.
+// What makes a great house of one that is only large: a foot of rough blocks, flat pillars from the ground to the eaves wherever the windows leave room for them, a band
+// at every floor, and a door that people see from the end of the street.
+function palatial(b, h, { L, y0, deep, y1, gaps, at, box, trim, q }) {
+  const H = storey(h),
+    door = gaps.find(g => g.h > 3) ?? { u: L / 2, w: 1.4 },
+    free = (u, w) => u - w > 0 && u + w < L && gaps.every(g => abs(g.u - u) > g.w / 2 + w),
+    [d0, d1] = [door.u - door.w / 2 - 0.55, door.u + door.w / 2 + 0.55];
+  box(0, d0, deep, y0 + 0.75, 1.9, 0, d0, { ...trim, course: 0.38 });
+  box(d1, L, deep, y0 + 0.75, 1.9, d1, L, { ...trim, course: 0.38 });
+  for (let y = y0 + H, l = 1; l < h.floors; l++, y += H * 0.94) box(0, L, y - 0.13, y + 0.13, 1.7);
+  const n = max(2, round(L / 2.6)),
+    on = [0.28, L - 0.28];
+  for (let i = 1; i < n; i++)
+    for (const by of [0, 0.35, -0.35, 0.7, -0.7])
+      if (free((L * i) / n + by, 0.24)) {
+        on.push((L * i) / n + by);
+        break;
+      }
+  for (const u of on) {
+    if (u > d0 - 0.3 && u < d1 + 0.3) continue;
+    box(u - 0.24, u + 0.24, y0 + 0.7, y1 - 0.3, 1.8);
+    box(u - 0.33, u + 0.33, y1 - 0.62, y1 - 0.3, 2.3);
+  }
+  // a heavy moulding under the roof, and balls on it
+  box(0, L, y1 - 0.3, y1 - 0.02, 3);
+  // the door: steps, two columns, and a balcony to be seen on
+  const [x, , z] = at(door.u, 0, 0),
+    yaw = Math.atan2(h.fx, h.fz),
+    f = put(b, x, y0, z, yaw),
+    w = door.w / 2 + 0.42,
+    o = { mat: OLD, solid: false };
+  for (const [i, r] of [1.5, 1.15].entries()) f.block(0, -0.62 + i * 0.16, r / 2, 2 * w + 1.4 - i * 0.4, 0.62, r, { ...o, course: 0 }); // prettier-ignore
+  for (const e of [-1, 1]) {
+    f.block(e * w, 0, 0.72, 0.42, 0.3, 0.42, o);
+    f.block(e * w, 0.3, 0.72, 0.3, H - 0.75, 0.3, { ...o, tx: 0.84, tz: 0.84 });
+    f.block(e * w, H - 0.45, 0.72, 0.44, 0.22, 0.44, o);
+  }
+  f.block(0, H - 0.23, 0.5, 2 * w + 0.8, 0.26, 1, o);
+  if (h.floors > 1)
+    for (let i = 0; i <= 8; i++) {
+      const u = (i / 8 - 0.5) * (2 * w + 0.6);
+      f.block(u, H + 0.03, 0.92, 0.11, 0.62, 0.11, { ...o, tx: 0.7, tz: 0.7 });
+      if (i === 8) f.block(0, H + 0.65, 0.92, 2 * w + 0.8, 0.12, 0.2, o);
+    }
+  if (h.family) f.block(0, H * 1.35, 0.3, 0.95, 1.5, 0.05, { ...o, mat: 10 + floor(q(95) * 15), glyph: 1 + floor(q(96) * 5) }); // prettier-ignore
+}
 function facade(b, h, o, S, F, y0, deep, q) {
   const A = h.family,
     i = h.front,
@@ -504,7 +562,7 @@ function facade(b, h, o, S, F, y0, deep, q) {
     box = (u0, u1, v0, v1, out, w0 = u0, w1 = u1, o = trim) =>
       b.hex([at(u0, v0, 0), at(u1, v0, 0), at(u1, v0, out), at(u0, v0, out), at(w0, v1, 0), at(w1, v1, 0), at(w1, v1, out), at(w0, v1, out)], o); // prettier-ignore
   const high = F.y1 - y0,
-    lost = bare(L, high, k => q(920 + k), 0.5 * q(92), q(93) < 0.12).map(g => ({ ...g, y: g.y + y0, w: g.w * 0.6, h: g.h * 0.6 })); // prettier-ignore
+    lost = (h.grand ? [] : bare(L, high, k => q(920 + k), 0.5 * q(92), q(93) < 0.12).map(g => ({ ...g, y: g.y + y0, w: g.w * 0.6, h: g.h * 0.6 }))); // prettier-ignore
   facing(b, at, L, deep, F.y1, [...lost, ...F.gaps], k => q(940 + k), st);
   // a sill under every window and a stone over it
   for (const g of F.gaps) {
@@ -513,6 +571,7 @@ function facade(b, h, o, S, F, y0, deep, q) {
     if (A.point > 0) box(u0, u1, g.y + g.h / 2, g.y + g.h / 2 + 0.34, 1.15, g.u - 0.12, g.u + 0.12);
     else box(u0, u1, g.y + g.h / 2, g.y + g.h / 2 + 0.2, 1.15);
   }
+  if (h.grand) palatial(b, h, { L, y0, deep, y1: F.y1, gaps: F.gaps, at, box, trim, q });
   if (h.top) return void box(0, L, F.y1 - 0.18, F.y1, 1.3);
   const up = min(2.7, L * 0.42);
   if (A.tip === 'slope') {
@@ -546,13 +605,14 @@ export function raise(b, f, h, near, high) {
       mat: h.mat === 'stone' && (h.reused || h.means > 0.72) ? OLD : WALL[h.mat],
       seed: q(1),
       course: h.mat === 'stone' && (h.reused || h.means > 0.72) ? 0.26 + 0.16 * q(2) : 0,
+      ...(h.grand && (h.family ? { ...MASONRY[`cut${h.family.stone}`] } : { course: 0.4, glyph: -4 })),
     }),
     lower =
       h.mat === 'daub' && h.means > 0.55 && h.floors > 1 && q(3) < 0.6
         ? { mat: h.reused ? OLD : STONE, seed: q(1), course: h.reused ? 0.4 : 0 }
         : wall,
     small = h.kind !== 'house' && h.kind !== 'court' && h.kind !== 'loft',
-    worn = 0.75 - 0.55 * h.means, // how much of it has been mended
+    worn = h.grand ? 0 : 0.75 - 0.55 * h.means, // how much of it has been mended
     y0 = h.kind === 'court' ? LIFT : 0, // a court lies higher than the street
     deep = -0.9 - (h.down ?? 0), // the ground may fall away under it
     H = storey(h),
@@ -657,7 +717,8 @@ export function raise(b, f, h, near, high) {
         beam(f, p, e, s, 0, L, y1 - 0.14, y1 + 0.04, 0.11, q(71), OLD);
       }
       const air = near[i].free,
-        open = air > 0.9,
+        above = h.grand && near[i].high < y + 0.4, // a great house looks out over the roofs beside it
+        open = air > 0.9 || above,
         T = 0.05,
         d =
           (i === h.front && h.door === null) || h.kind === 'wing'
@@ -752,7 +813,7 @@ export function raise(b, f, h, near, high) {
         }
       if (!open || h.kind === 'shed' || h.kind === 'lean') continue;
       if (!l && i === h.front && (h.kind === 'work' || h.kind === 'loft')) continue; // the work is to be seen there
-      const tight = air < 2.2; // a passage: light, but nobody looking in
+      const tight = air < 2.2 && !above; // a passage: light, but nobody looking in
       for (const { u, v, w, t, sill: up } of windows(h, i, l, L, tight, d)) {
         const sill = y + up;
         if (faced && i === h.front) F.gaps.push({ u, w: w + 0.16, y: sill + t / 2, h: t + 0.16, door: true });
@@ -781,7 +842,7 @@ export function raise(b, f, h, near, high) {
           );
         else if (nailedUp)
           for (let k = 0; k < 3; k++) nailed(f, p, e, s, u, sill + (t * (k + 0.5)) / 3, w + 0.25 + 0.2 * q(801 + v + k), t / 3.4, 0.24 * (q(810 + v + k) - 0.5), 0.1 + 0.008 * k, q(820 + v + k)); // prettier-ignore
-        else if (!tight && !(faced && i === h.front) && q(500 + v + 7 * i + 31 * l) < 0.6)
+        else if (!tight && !h.grand && !(faced && i === h.front) && q(500 + v + 7 * i + 31 * l) < 0.6)
           for (const z of [-1, 1]) {
             const c = q(830 + v + 7 * i + 31 * l + 3 * z); // one hangs from its last hinge, one is gone
             if (c < 0.14 * worn) continue;
@@ -865,7 +926,7 @@ export function raise(b, f, h, near, high) {
     seed: q(70),
     years: 0.4 + 0.6 * q(71),
     means: h.means,
-    much: S.some((_, i) => shut(i)) ? 0.25 : 0.7,
+    much: h.grand ? 0 : S.some((_, i) => shut(i)) ? 0.25 : 0.7,
     W: max(...xs) - min(...xs),
     D: max(...zs) - min(...zs),
     H: y,

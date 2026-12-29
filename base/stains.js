@@ -25,10 +25,10 @@ float skin=max(pool,drops),wear=smoothstep(1.-vH.x-.25,1.-vH.x+.1,.25+.5*e.x+.35
 float W=(1.-smoothstep(1.02,1.12,length(q)+(a.y-.5)*.6))*vH.w,edge=smoothstep(.62,.84,r)*pool;
 if(B+W<.012)discard;float d=length(vP);vec3 E=-vP/d,n=normalize(vec3((b.z-.5)*.22,1.,(b.w-.5)*.22));
 float s=softSand(vP.xz,vP.y+uCam.y);if(s>0.)s*=builtShadow(vP,vec3(0.,1.,0.));
-vec3 old=mix(vec3(.050,.018,.010),vec3(.030,.010,.006),edge),fresh=mix(vec3(.088,.0045,.003),vec3(.045,.003,.002),clamp(1.2-r,0.,1.));
+vec3 old=mix(vec3(.030,.0085,.0036),vec3(.018,.005,.002),edge),fresh=mix(vec3(.052,.0026,.0010),vec3(.030,.0016,.0006),clamp(1.2-r,0.,1.));
 vec3 c=mix(old,fresh,vH.y);c=mix(vec3(.020,.017,.013),c,B/max(B+W*.6,.01));c*=uAmbUp*.95+uLightCol*s*max(uLight.y,.05)*.42;
-float shine=max(vH.y*pool,W);vec3 k=reflect(-E,n);k.y=abs(k.y);c+=shine*(skyAt(normalize(k))*(.025+.5*pow(1.-max(dot(n,E),.02),5.))+uLightCol*s*pow(sat(dot(k,uLight)),180.)*.6);
-gl_FragColor=vec4(film(air(c,vP)),max(B*mix(.80,.94,vH.y),W*.5)*(1.-smoothstep(${(FAR * 0.75).toFixed(1)},${FAR.toFixed(1)},d)));}`;
+float shine=max(vH.y*pool*.35,W*(1.-B));vec3 k=reflect(-E,n);k.y=abs(k.y);c+=shine*(skyAt(normalize(k))*(.025+.5*pow(1.-max(dot(n,E),.02),5.))+uLightCol*s*pow(sat(dot(k,uLight)),180.)*.6);
+gl_FragColor=vec4(film(air(c,vP)),max(B*mix(.86,.94,vH.y),W*.5)*(1.-smoothstep(${(FAR * 0.75).toFixed(1)},${FAR.toFixed(1)},d)));}`;
 
 export class Stains {
   constructor(stage, { up = () => 0 } = {}) {

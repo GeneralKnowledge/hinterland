@@ -962,6 +962,8 @@ export class Brawl {
       f = people.fray.get(q.id),
       wear = Math.max(0, q.wear ?? 0);
     people.wounds.struck(q.p, hit, { n, weight, wear, blunt, gone: off });
+    // some of it on the ground, behind them as the blow went
+    if (off || (!blunt && n > 0.12)) people.stage.stains?.add(q.x + (hit.dx ?? 0) * 0.5, q.z + (hit.dz ?? 0) * 0.5, off ? 0.42 : Math.min(0.3, 0.08 + 0.3 * n)); // prettier-ignore
     if (!off) return;
     people.pieces.sever({ ...q, wear }, off, hit);
     if (f && off.what !== 'head') this.maims(q, f, off, hit);

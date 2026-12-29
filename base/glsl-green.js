@@ -161,7 +161,7 @@ void main(){
     alb=mix(alb,stone,cover);float k=1.5*(1.-smoothstep(160.,900.,d))*(1.-.75*ms2);
     nr=normalize(n+k*(vec3(0.,X.w-.5,X.z-.5)*bl.x+vec3(Z.z-.5,Z.w-.5,0.)*bl.z+vec3(Y.z-.5,0.,Y.w-.5)*bl.y)+1.1*(vec3(0.,X2.w-.5,X2.z-.5)*bl.x+vec3(Z2.z-.5,Z2.w-.5,0.)*bl.z)*(1.-smoothstep(1200.,5000.,d)));
   }
-  alb=mix(alb,WHITE*(.50+.12*n2.x+.10*n3.x),snow);bump*=1.-.55*snow;
+  if(snow>0.){vec2 sl;alb=mix(alb,snowSkin(rel,d,sl),snow);bump=mix(bump,sl,snow);}
   // banks: stones and dark mud
   float gloss=0.;
   if(wet>.01){vec4 g3=texture(tM,vec3(w/4.,3.));float k=smoothstep(.05,.45,wet+(g3.x-.4)*.3);

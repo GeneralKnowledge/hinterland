@@ -14,9 +14,11 @@ import { homeV, homeF } from './glsl-folk.js';
 import { DAUB, WOOD, STONE, IRON, EARTH, THATCH } from './homes.js';
 import { lightHall } from './hall.js';
 import { stick } from './goods.js';
+import { drum } from './furniture.js';
 import { hash } from './random.js';
 import { rough } from './handmade.js';
-import { arrange, furnish, walls } from './household.js';
+import { furnish, walls, washed } from './household.js';
+import { home, holds, HALF } from './chambers.js';
 
 const { hypot, cos, sin, min, max, abs, atan2, PI, round } = Math,
   HIGH = 1.98, // a doorway, if the room does not say (door.high)
@@ -86,8 +88,7 @@ const holes = (room, e, tall) => {
         off = abs((v.x - e.x) * e.ox + (v.z - e.z) * e.oz);
       if (off < 0.4 && t > 0 && t < e.L) l.push([max(0.02, t - wide / 2), min(e.L - 0.02, t + wide / 2), lo, min(hi, tall - 0.03)]); // prettier-ignore
     };
-  on(room.door, room.door.wide ?? 1, 0, room.door.high ?? HIGH);
-  l.door = l.length;
+  for (const v of [room.door, ...(room.ways ?? [])]) on(v, v.wide ?? 1, 0, v.high ?? HIGH);
   for (const v of room.windows ?? [])
     on(v, v.wide ?? 0.6, v.sill ?? 0.95, (v.sill ?? 0.95) + (v.tall ?? 0.75));
   return l.sort((a, b) => a[0] - b[0]);
@@ -97,7 +98,7 @@ const holes = (room, e, tall) => {
 export function shell(
   b,
   room,
-  { thick = 0.3, wall = DAUB, means = 0.4, seed = 0.5, poles = true, above = null } = {},
+  { thick: outer = 0.3, wall = DAUB, wash = 0, means = 0.4, seed = 0.5, poles = true, above = null } = {},
 ) {
   const E = walls(room.pts),
     solids = [],
@@ -107,21 +108,26 @@ export function shell(
     open = top > high + 0.3, // one sees up into the roof
     ys = E.map(() => high);
   E.forEach((e, i) => {
+    // a wall between two rooms: each of them draws the side it sees, and half of what is between
+    const inner = !!room.thin?.[i],
+      thick = inner ? HALF : outer,
+      // how far the wall goes on past its ends, to meet the next one
+      past = [E.length - 1, 1].map(k => (room.thin?.[(i + k) % E.length] ? HALF : outer));
     const at = (t, y, out = 0) => [e.x + e.ux * t + e.ox * out, y, e.z + e.uz * t + e.oz * out],
       uv = p => [(p[0] - e.x) * e.ux + (p[2] - e.z) * e.uz, p[1]],
-      look = { mat: wall, seed: q(1), uv },
+      look = { mat: wall, seed: q(1), uv, course: wall === DAUB ? wash : 0 },
       to = [-e.ox, 0, -e.oz],
       H = holes(room, e, ys[i]);
     let t = 0;
     const part = (a, c, y0, y1, l) => c - a > 0.005 && y1 - y0 > 0.005 && pane(b, [at(a, y0), at(c, y0), at(c, y1), at(a, y1)], to, l); // prettier-ignore
     // where something older ends and something later begins, course by course
     const strip = (a, c, y0, y1) => {
-      if (!above) return part(a, c, y0, y1, look);
+      if (!above || inner) return part(a, c, y0, y1, look);
       for (let u = a, n; u < c; u = n) {
         n = min(c, u + 0.35 + 0.3 * q(200 + i * 40 + round(u * 9)));
         const y = max(y0, min(y1, above.from + 0.22 * round(2.4 * (q(210 + i * 40 + round(u * 9)) - 0.5))));
         part(u, n, y0, y, look);
-        part(u, n, y, y1, { ...look, mat: above.mat, seed: q(7) });
+        part(u, n, y, y1, { ...look, mat: above.mat, course: above.mat === DAUB ? wash : 0, seed: q(7) });
       }
     };
     for (const [a, c, lo, hi] of H) {
@@ -151,12 +157,12 @@ export function shell(
         stick(b, at(a, 0.05, -0.005), at(c, 0.05, -0.005), 0.05, { mat: WOOD, seed: q(20 + n + i * 5), solid: false, thin: 1 }); // prettier-ignore
       }
     stick(b, at(0, 0, 0.02), at(0.02 * q(i + 40), high, 0.02), 0.09, { mat: WOOD, seed: q(30 + i), solid: false, thin: 0.9 }); // prettier-ignore
-    // walls to bump into, with a gap where the door is
-    const D = H.find(h => h[2] === 0);
-    for (const [a, c] of D ? [[-thick, D[0]], [D[1], e.L + thick]] : [[-thick, e.L + thick]]) // prettier-ignore
+    // walls to bump into, with a gap where a door is
+    const doors = H.filter(h => h[2] === 0);
+    for (const [a, c] of [-past[0], ...doors.map(h => h[1])].map((a, j) => [a, doors[j]?.[0] ?? e.L + past[1]])) // prettier-ignore
       if (c - a > 0.02)
         solids.push(upright([at(a, 0), at(c, 0), at(c, 0, thick), at(a, 0, thick)].map(p => [p[0], p[2]]), -0.5, high, wall)); // prettier-ignore
-    if (D)
+    for (const D of doors)
       solids.push(upright([at(D[0], 0), at(D[1], 0), at(D[1], 0, thick), at(D[0], 0, thick)].map(p => [p[0], p[2]]), max(HEAD, D[3]), max(high, HEAD, D[3]) + 0.1, wall)); // prettier-ignore
   });
   // the floor: earth trodden hard, or boards for who can pay for them
@@ -168,14 +174,16 @@ export function shell(
     Z1 = max(...zs),
     P = room.pts,
     tri = THREE.ShapeUtils.triangulateShape(P.map(p => new THREE.Vector2(...p)), []); // prettier-ignore
-  for (const t of tri) pane(b, t.map(i => [P[i][0], 0, P[i][1]]), [0, 1, 0], { mat: means > 0.5 ? WOOD : EARTH, seed: q(50), uv: p => [p[0], p[2]] }); // prettier-ignore
+  for (const t of tri) pane(b, t.map(i => [P[i][0], 0, P[i][1]]), [0, 1, 0], { mat: room.floor ?? (means > 0.5 ? WOOD : EARTH), seed: q(50), uv: p => [p[0], p[2]] }); // prettier-ignore
   const D = room.door,
-    dw = (D.wide ?? 1) / 2;
+    dw = (D.wide ?? 1) / 2,
+    thick = outer;
   const de = E.reduce((a, e) => (abs((D.x - e.x) * e.ox + (D.z - e.z) * e.oz) < abs((D.x - a.x) * a.ox + (D.z - a.z) * a.oz) ? e : a)); // prettier-ignore
   const sill = [[-dw, 0], [dw, 0], [dw, thick + 0.12], [-dw, thick + 0.12]].map(([u, o]) => [D.x + de.ux * u + de.ox * o, D.z + de.uz * u + de.oz * o]); // prettier-ignore
-  b.block((sill[0][0] + sill[2][0]) / 2, -0.25, (sill[0][1] + sill[2][1]) / 2, dw * 2, 0.26, thick + 0.12, { mat: STONE, yaw: atan2(de.ox, de.oz), seed: q(51), solid: false, course: -1 }); // prettier-ignore
-  solids.push(upright([[X0 - 0.2, Z0 - 0.2], [X1 + 0.2, Z0 - 0.2], [X1 + 0.2, Z1 + 0.2], [X0 - 0.2, Z1 + 0.2]], -1.5, 0, means > 0.5 ? WOOD : EARTH)); // prettier-ignore
-  solids.push(upright(sill, -1.5, 0.01, STONE));
+  const front = !room.thin?.[E.indexOf(de)];
+  if (front) b.block((sill[0][0] + sill[2][0]) / 2, -0.25, (sill[0][1] + sill[2][1]) / 2, dw * 2, 0.26, thick + 0.12, { mat: STONE, yaw: atan2(de.ox, de.oz), seed: q(51), solid: false, course: -1 }); // prettier-ignore
+  solids.push(upright([[X0 - 0.2, Z0 - 0.2], [X1 + 0.2, Z0 - 0.2], [X1 + 0.2, Z1 + 0.2], [X0 - 0.2, Z1 + 0.2]], -1.5, 0, room.floor ?? (means > 0.5 ? WOOD : EARTH))); // prettier-ignore
+  if (front) solids.push(upright(sill, -1.5, 0.01, STONE));
   solids.push(
     upright(
       [
@@ -211,7 +219,7 @@ export function shell(
         under,
       );
       const x = e > 0 ? X1 : X0;
-      pane(b, [[x, high, Z0], [x, high, Z1], [x, top, mz]], [-e, 0, 0], { mat: wall, seed: q(1), uv: p => [p[2], p[1]] }); // prettier-ignore
+      pane(b, [[x, high, Z0], [x, high, Z1], [x, top, mz]], [-e, 0, 0], { mat: wall, course: wall === DAUB ? wash : 0, seed: q(1), uv: p => [p[2], p[1]] }); // prettier-ignore
       beam([X0, high - 0.02, z - e * 0.03], [X1, high - 0.02, z - e * 0.03], 0.08, 61 + e);
       for (let i = 0, n = max(3, round(W / 0.75)); i <= n; i++) {
         const X = X0 + 0.06 + ((W - 0.12) * i) / n;
@@ -235,7 +243,9 @@ export function shell(
     for (const t of tri) pane(b, t.map(i => [P[i][0], high, P[i][1]]), [0, -1, 0], { mat: WOOD, seed: q(65), uv: p => (W > L ? [p[2], p[0]] : [p[0], p[2]]) }); // prettier-ignore
     // joists the short way, each cut off where the wall is
     const across = W > L,
-      n = round((across ? W : L) / 0.85);
+      // the further they reach, the heavier they are, and the fewer
+      far = min(W, L),
+      n = round((across ? W : L) / (far > 7 ? 1.7 : 0.85));
     for (let i = 0; i < n; i++) {
       const u = (across ? X0 : Z0) + ((i + 0.5) * (across ? W : L)) / n,
         s = [];
@@ -247,7 +257,7 @@ export function shell(
       s.sort((a, c) => a - c);
       for (let j = 0; j + 1 < s.length; j += 2) {
         const at = v => (across ? [u, high - 0.05, v] : [v, high - 0.05, u]);
-        beam(at(s[j]), at(s[j + 1]), 0.065, 66 + i);
+        beam(at(s[j]), at(s[j + 1]), far > 7 ? 0.17 : 0.065, 66 + i);
       }
     }
   }
@@ -260,6 +270,13 @@ export function shell(
         c = e.L - 0.05,
         P = (t, o) => [e.x + e.ux * t - e.ox * o, y + 0.02, e.z + e.uz * t - e.oz * o];
       stick(b, P(a, 0.4), P(c, 0.4), 0.02, { mat: WOOD, seed: q(100 + i), solid: false, thin: 1 });
+    }
+  if (room.pillars)
+    for (const [i, [x, z, r]] of (room.posts ?? []).entries()) {
+      const o = { mat: STONE, solid: false, seed: q(120 + i) };
+      b.block(x, 0, z, r * 2.3, 0.5, r * 2.3, { ...o, tx: 0.86, tz: 0.86 });
+      for (let y = 0.5, n = 0; y < high - 0.65; y += 0.86, n++) drum(b, [x, y, z], [x, min(high - 0.6, y + 0.85), z], r * (0.9 - 0.012 * n), { ...o, seed: q(130 + i * 9 + n) }, 14); // prettier-ignore
+      b.block(x, high - 0.62, z, r * 1.8, 0.62, r * 1.8, { ...o, tx: 1.35, tz: 1.35 });
     }
   for (const [x, z, r] of room.posts ?? []) solids.push(upright([[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]], 0, high, WOOD)); // prettier-ignore
   return solids;
@@ -365,19 +382,12 @@ export class Within {
       { d, room } = h,
       { mat } = this.of(h.homes),
       thick = h.thick ?? 0.3,
-      plan = arrange(room, h.who),
-      b = new Mason(plan.who.seed),
+      plan = home(room, h.who),
       E = walls(room.pts),
       e = E.reduce((a, e) => {
         const off = e => hypot(...[(room.door.x - e.x) * e.ox + (room.door.z - e.z) * e.oz, max(0, -((room.door.x - e.x) * e.ux + (room.door.z - e.z) * e.uz), (room.door.x - e.x) * e.ux + (room.door.z - e.z) * e.uz - e.L)]); // prettier-ignore
         return off(e) < off(a) ? e : a;
       });
-    const solids = h.open ? [] : shell(b, room, { thick, above: h.above, wall: h.wall ?? DAUB, means: plan.who.means, seed: plan.who.seed }); // prettier-ignore
-    rough(b, plan.who.seed, o => furnish(o, plan), 0.012 * (1.3 - plan.who.means));
-    solids.push(...b.solids);
-    const m = new THREE.Mesh(b.geometry(), mat);
-    m.rotation.y = d.yaw;
-    m.renderOrder = 1;
     const wide = room.door.wide ?? 1,
       high = room.door.high ?? HIGH,
       out = atan2(e.ox, e.oz), // the way out, in the house's frame
@@ -416,11 +426,16 @@ export class Within {
       swing: -side * (e.ox * e.uz > e.oz * e.ux ? 1 : -1), // into the room
       to: 0,
       open: 0,
-      on: [stage.put(m, d, false), ...(h.open ? [] : [stage.put(lm, at, false)])],
+      on: h.open ? [] : [stage.put(lm, at, false)],
       leaf: lm,
-      solids,
-      closed: h.open ? solids : [...solids, shut],
-      thing: { d, solids: h.open ? solids : [...solids, shut], rooms: h.open ? [] : [{ c: [mid[0], room.high / 2, mid[1]], h: [half[0], room.high / 2, half[1]] }], R, reach: R }, // prettier-ignore
+      shut: h.open ? null : shut,
+      // what is left of the house where no room is: [x0, z0, x1, z1, how high]
+      rest: (h.rest ?? []).map(([a, c, e, f, y]) => upright([[a, c], [e, c], [e, f], [a, f]], -2, y, STONE)), // prettier-ignore
+      parts: plan.parts.map(p => ({ plan: p, solids: null })),
+      inner: h.open ? [] : plan.doors.map((o, i) => this.#hang(o, i, h, plan)),
+      part: 0, // the room they are in
+      pass: (x, z) => this.pass(x, z), // for the people of the house, who open what is shut (athome.js)
+      thing: { d, solids: [], rooms: h.open ? [] : [{ c: [mid[0], room.high / 2, mid[1]], h: [half[0], room.high / 2, half[1]] }], R, reach: R }, // prettier-ignore
       R,
       door: toWorld(d, room.door.x, room.door.z),
       // where a point in the wall of the house is taken to be part of it
@@ -436,7 +451,77 @@ export class Within {
       ].map(([x, z, y]) => [...toWorld(d, x, z), d.y + y]),
     };
     this.hollowed = new WeakMap();
+    for (const o of this.now.inner) if (o.leaf) this.now.on.push(stage.put(o.leaf, o.at, false));
+    this.#seen();
     return this.now;
+  }
+  // The door between two rooms. A bedroom's is shut as often as not, others stand open as somebody left them, and a kitchen has none.
+  #hang(o, i, h, { who }) {
+    const { mat } = this.of(h.homes),
+      { d } = h,
+      q = n => hash(round(who.seed * 65521) + i, n, 2045),
+      u = [Math.cos(o.yaw), -sin(o.yaw)],
+      n = [sin(o.yaw), cos(o.yaw)],
+      gap = [[-1, -HALF], [1, -HALF], [1, HALF], [-1, HALF]].map(([a, c]) => [o.x + (u[0] * a * o.wide) / 2 + n[0] * c, o.z + (u[1] * a * o.wide) / 2 + n[1] * c]), // prettier-ignore
+      way = { ...o, to: 1, open: 1, shut: upright(gap, 0, max(HEAD, o.high), WOOD), by: 0 };
+    if (!o.leaf) return { ...way, leaf: null };
+    // it opens into the room it belongs to, and back against whatever wall is nearer
+    const E = walls(h.room.pts),
+      side = [-1, 1].map(s => {
+        const p = [o.x + u[0] * s, o.z + u[1] * s];
+        return min(...E.map(e => abs((p[0] - e.x) * e.ox + (p[1] - e.z) * e.oz)));
+      }),
+      s = side[0] < side[1] ? -1 : 1,
+      leafed = new THREE.Mesh(leaf(o.wide, o.high, q(1)).geometry(), mat),
+      [x, z] = toWorld(d, o.x + (u[0] * s * o.wide) / 2 + n[0] * HALF, o.z + (u[1] * s * o.wide) / 2 + n[1] * HALF), // prettier-ignore
+      open = q(2) < (['chamber', 'treasury', 'store'].includes(o.use) ? 0.3 : 0.55) ? 1 : 0;
+    leafed.renderOrder = 1;
+    Object.assign(way, { at: { x, y: d.y, z }, yaw0: d.yaw + o.yaw + (s > 0 ? PI : 0), swing: s, to: open, open, leaf: leafed }); // prettier-ignore
+    leafed.rotation.y = way.yaw0 + way.swing * SWING * open;
+    return way;
+  }
+  // Rooms are built and furnished when there is a way to see into them, one after the other: whoever opens the front door does not wait for the attic.
+  #seen() {
+    const n = this.now,
+      { h, plan } = n,
+      see = new Set(h.open ? n.parts.keys() : [0]);
+    if (!h.open) {
+      see.add(n.part);
+      for (const i of see) for (const o of n.inner) if (o.open > 0 || o.to) if (o.a === i) see.add(o.b); else if (o.b === i) see.add(o.a); // prettier-ignore
+    }
+    for (const i of see) {
+      const o = n.parts[i];
+      if (o.solids) continue;
+      const b = new Mason(o.plan.who.seed);
+      o.solids = h.open ? [] : shell(b, o.plan.room, { thick: n.thick, above: h.above, wall: h.wall ?? DAUB, wash: washed({ ...plan.who, seed: plan.who.seed }, i), means: plan.who.means, seed: plan.who.seed }); // prettier-ignore
+      rough(b, o.plan.who.seed, m => furnish(m, o.plan), 0.012 * (1.3 - plan.who.means));
+      o.solids.push(...b.solids);
+      const m = new THREE.Mesh(b.geometry(), this.of(h.homes).mat);
+      m.rotation.y = h.d.yaw;
+      m.renderOrder = 1;
+      n.on.push(this.stage.put(m, h.d, false));
+    }
+    this.#solid();
+    n.shine = null;
+  }
+  // What there is to bump into just now.
+  #solid() {
+    const n = this.now;
+    n.thing.solids = [
+      ...n.parts.flatMap(o => o.solids ?? []),
+      ...n.rest,
+      ...n.inner.filter(o => o.leaf && o.open < 0.05).map(o => o.shut),
+      ...(n.shut && n.open < 0.05 ? [n.shut] : []),
+    ];
+  }
+  // Somebody of the house walks through here, in the house's own frame: they open what is shut, and shut it again behind them.
+  pass(x, z) {
+    for (const o of this.now?.inner ?? [])
+      if (o.leaf && hypot(o.x - x, o.z - z) < 0.85) {
+        if (!o.to) this.turn(1, o);
+        else if (!o.by) continue;
+        o.by = 1.6;
+      }
   }
   drop() {
     const n = this.now;
@@ -509,39 +594,38 @@ export class Within {
   within(x, z, by = 0) {
     const n = this.now;
     if (!n) return false;
-    const [u, t] = toLocal(n.h.d, x, z);
-    let on = false;
-    const P = by ? inset(n.h.room.pts, -by) : n.h.room.pts;
-    for (let i = 0, j = P.length - 1; i < P.length; j = i++)
-      if (
-        P[i][1] > t !== P[j][1] > t &&
-        u < ((P[j][0] - P[i][0]) * (t - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]
-      )
-        on = !on;
-    return on;
+    return holds(by ? inset(n.h.room.pts, -by) : n.h.room.pts, ...toLocal(n.h.d, x, z));
   }
-  turn(to) {
-    const n = this.now;
-    if (!n || n.to === to) return;
-    n.to = to;
+  turn(to, o = this.now) {
+    if (!o || o.to === to) return;
+    o.to = to;
     this.sound?.thud?.(0.25);
-    if (to) this.onOpen?.(n);
+    if (o !== this.now) to && this.#seen();
+    else if (to) this.onOpen?.(o);
   }
   // The button for whoever stands at a door: [{ d, label, act }]. The room is only built when somebody opens. In a narrow lane two doors are in reach:
   // then it is the one they look at.
   hands(st, reach = 1.9) {
     const n = this.now,
       l = [],
+      // through a thick wall it is further to the leaf
+      deep = h => reach + max(0, (h.thick ?? 0.3) - 0.45),
       look = (x, z, far) => far - (0.7 * ((st.x - x) * sin(st.yaw) + (st.z - z) * cos(st.yaw))) / (far || 1);
     if (n && !n.h.open) {
       const [x, z] = n.door,
         far = hypot(x - st.x, z - st.z);
-      if (far < reach && abs(n.h.d.y - st.y) < 1.5)
+      if (far < deep(n.h) && abs(n.h.d.y - st.y) < 1.5)
         l.push({ d: far, by: look(x, z, far), label: n.to ? 'Shut the door' : 'Open the door', act: () => this.turn(n.to ? 0 : 1) }); // prettier-ignore
     }
+    if (n && this.inside)
+      for (const o of n.inner) {
+        const [x, z] = toWorld(n.h.d, o.x, o.z),
+          far = hypot(x - st.x, z - st.z);
+        if (o.leaf && far < reach) l.push({ d: far, by: look(x, z, far), label: o.to ? 'Shut the door' : 'Open the door', act: () => ((o.by = 0), this.turn(o.to ? 0 : 1, o)) }); // prettier-ignore
+      }
     if (!this.inside)
       for (const { h, far } of this.at)
-        if (!h.open && far <= reach && h.id !== n?.h.id)
+        if (!h.open && far <= deep(h) && h.id !== n?.h.id)
           l.push({ d: far, by: look(...toWorld(h.d, h.room.door.x, h.room.door.z), far), label: 'Open the door', act: () => (this.build(h), this.turn(1)) }); // prettier-ignore
     return l
       .sort((a, b) => a.by - b.by)
@@ -557,12 +641,20 @@ export class Within {
       this.at = this.inside ? [] : this.doors(st);
       const open = this.at.find(o => o.h.open),
         same = n && this.at.find(o => o.h.id === n.h.id);
-      if (n && far > FAR) this.drop();
+      if (n && far > FAR && !this.inside) this.drop();
       else if (n && n.open === 0 && !this.inside && same && same.h.sig !== n.h.sig) this.drop(); // somebody has moved out, or the year has turned
       if (open && !this.inside && (!this.now || (this.now.open === 0 && this.now.h.id !== open.h.id)))
         this.build(open.h);
       if (this.at.length) this.#warm();
       n = this.now;
+      if (n && this.inside && n.parts.length > 1) {
+        const [x, z] = toLocal(n.h.d, st.x, st.z),
+          i = n.parts.findIndex(o => holds(o.plan.room.pts, x, z));
+        if (i >= 0 && i !== n.part) {
+          n.part = i;
+          this.#seen();
+        }
+      }
       if (n && !n.h.open && (n.open > 0 || this.inside)) this.#open();
     }
     if (!n) return;
@@ -570,26 +662,50 @@ export class Within {
       n.open += Math.sign(n.to - n.open) * min(abs(n.to - n.open), dt * 1.8);
       const k = n.open * (2 - n.open);
       n.leaf.rotation.y = n.yaw0 + n.swing * SWING * k;
-      n.thing.solids = n.open < 0.05 ? n.closed : n.solids;
+      this.#solid();
       if (n.open === 0) {
         this.sound?.thud?.(0.5);
         if (!this.inside) this.#mend();
       } else this.#open();
+    }
+    for (const o of n.inner) {
+      if (o.by > 0 && (o.by -= dt) <= 0) {
+        o.by = 0;
+        this.turn(0, o);
+      }
+      if (o.open === o.to) continue;
+      o.open += Math.sign(o.to - o.open) * min(abs(o.to - o.open), dt * 1.8);
+      o.leaf.rotation.y = o.yaw0 + o.swing * SWING * o.open * (2 - o.open);
+      if (o.open === 0) this.sound?.thud?.(0.4);
+      if (o.open === 0) this.#seen();
+      else this.#solid();
     }
     const lit = this.inside || n.open > 0 || !!n.h.open;
     lightHall(this.stage, this, lit ? this.#light(n, day) : null);
   }
   #light(n, day) {
     const { room, d } = n.h,
-      win = (room.windows ?? [])[0],
-      by = (n.h.open ? 0.7 : n.open) * 2.2 + 0.9 * min(3, (room.windows ?? []).length),
-      m = n.open > 0.3 || !win ? room.door : win;
-    n.shine ??= { hall: { c: [n.mid[0], room.high / 2, n.mid[1]], h: [n.half[0] * 0.98, room.high / 2 + 0.1, n.half[1] * 0.98], dark: 1, mouth: [0, 1.4, 0] }, lamps: n.plan.lamps.slice(0, 4) }; // prettier-ignore
+      here = n.parts[n.part].plan.room,
+      wins = here.windows ?? [],
+      win = wins[0],
+      by = (n.h.open ? 0.7 : n.part ? 0 : n.open) * 2.2 + 0.9 * min(3, wins.length),
+      m = (n.part ? !win : n.open > 0.3 || !win) ? here.door : win;
+    n.shine ??= { hall: { c: [n.mid[0], room.high / 2, n.mid[1]], h: [n.half[0] * 0.98, room.high / 2 + 0.1, n.half[1] * 0.98], dark: 1, mouth: [0, 1.4, 0] }, lamps: this.#lamps(n) }; // prettier-ignore
     n.shine.hall.mouth[0] = m.x;
     n.shine.hall.mouth[2] = m.z;
     // Eyes made for the dark outside would see nothing but glare here: by night candles and the fire count for as much less as the picture is brighter.
     const lamp = min(1, 1.3 / (this.stage.exposure || 1));
-    return { d, plan: n.shine, lamps: [lamp, lamp, lamp, lamp], day: max(0.3, by) * day };
+    // By day it is the other way about: whoever has just got used to the room sees it as bright as it is, and no brighter for a third window.
+    const glare = min(1, 0.62 / (this.stage.exposure || 1));
+    return { d, plan: n.shine, lamps: [lamp, lamp, lamp, lamp], day: min(2.1, max(0.3, by)) * glare * day };
+  }
+  // The four lights that count: those of the room they are in, then those seen through a door that stands open. A wall keeps out all the others.
+  #lamps(n) {
+    const l = [...n.parts[n.part].plan.lamps];
+    for (const o of n.inner)
+      if (o.a === n.part || o.b === n.part)
+        if (o.open > 0 || o.to) l.push(...n.parts[o.a === n.part ? o.b : o.a].plan.lamps.slice(0, 1));
+    return l.slice(0, 4);
   }
   // What stands near, with this house's own solid taken out and its walls and furniture put in.
   hollow(list) {

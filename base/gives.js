@@ -142,6 +142,11 @@ export class Gives {
         wants = over ? from.o : to.o,
         way = over ? -1 : 1;
       has.tug = [board ? { owns: 'shield', at, up: [0.25 * u[1], 0.95, -0.25 * u[0]], way: [u[0] * way, 0.1, u[1] * way], lean: 0 } : { owns: 'weapon', at, way: [u[0] * 0.15, 1, u[1] * 0.15], lean: 0 }]; // prettier-ignore
+      // their own shield stays beside them meanwhile, and does not swing into whoever is served
+      if (!board && max(0, from.o.wear ?? 0) & BOARDS && !(from.f.flat > 0)) {
+        const own = { owns: 'shield', at: [from.f.x + u[1] * 0.4 + u[0] * 0.08, (from.o.y ?? 0) + 0.8, from.f.z - u[0] * 0.4 + u[1] * 0.08], up: [0, 1, 0], way: [u[1] * 0.8 + u[0] * 0.5, 0, u[1] * 0.5 - u[0] * 0.8], lean: 0 }; // prettier-ignore
+        from.o.tug = [...(from.o.tug ?? []), own];
+      }
       if (!over) wants.tug = [{ holds: board ? 'shield' : 'gift', right: !board, at: [at[0], at[1] + 0.14, at[2]], lean: 0 }]; // prettier-ignore
     }
   }

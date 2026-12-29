@@ -117,6 +117,8 @@ export class Battlefield {
     for (const m of battle.men) {
       m.p.kit = m; // what they carry can change: people throw down their shields
       m.body = true;
+      const was = people.wounds.tells(m.p);
+      if (was) battle.seasoned(m, was);
     }
     if (battle.men.length > near) this.throng = Battlefield.throng(people);
   }
@@ -196,7 +198,13 @@ export class Battlefield {
     this.#flying();
     throng?.begin();
     for (const m of battle.men) {
-      const up = (m.mode === 'fight' || m.mode === 'flee') && !m.takes && !m.iron && !m.held && !m.hangs;
+      const up =
+        (m.mode === 'fight' || m.mode === 'flee') &&
+        !m.takes &&
+        !m.iron &&
+        !m.held &&
+        !m.hangs &&
+        !this.#idles(m);
       const near = up && m.body;
       if (near && !m.near) {
         // a blow begun without a body has no movement to go on with
@@ -305,6 +313,16 @@ export class Battlefield {
     M.asks = (M.asks ?? 0) + ((m.asks && !limp ? 1 : 0) - (M.asks ?? 0)) * k;
     return M;
   }
+  // One of those who fetch the wounded, with nobody to fetch and no enemy at hand: they stand about, or go where they mean to wait, like anybody.
+  #idles(m) {
+    if (!m.aid || m.mode !== 'fight') return false;
+    const { battle } = this,
+      you = battle.you();
+    if (you && Math.hypot(you.x - m.x, you.z - m.z) < 5) return false;
+    return !battle.men.some(
+      q => q.side !== m.side && q.mode === 'fight' && !q.aid && Math.hypot(q.x - m.x, q.z - m.z) < 4,
+    );
+  }
   #does(m) {
     const made = m.iron?.pose ?? m.held?.pose ?? m.hangs?.pose;
     if (made)
@@ -317,6 +335,7 @@ export class Battlefield {
         gear: GEAR.none,
       };
     if (m.held || m.hangs) return {};
+    if (m.aid && !m.takes && m.mode === 'fight') return {};
     const { battle } = this,
       T = m.takes,
       bare = true,
@@ -342,7 +361,8 @@ export class Battlefield {
       m.lay = true;
       return { bare, cut, flips, mixes: this.#mixes(m, 0) };
     }
-    if (!T.there) return m.wear & WEAR.tall ? { ward: WALL } : {};
+    // on the way there, or stepping round to where there is something to take hold of
+    if (!T.there || (T.what !== 'ends' && !T.holds)) return m.wear & WEAR.tall ? { ward: WALL } : {};
     if (T.what === 'ends') return { blow: (T.blow ??= { name: 'sword-attack', lands: 0.8, up: -0.6 }) };
     return { bare, ...(T.q.up ? { leans: { side: -1, hurt: false } } : { drags: {} }) };
   }

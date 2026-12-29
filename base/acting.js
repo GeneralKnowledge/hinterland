@@ -565,7 +565,7 @@ export function pose(name, t, a, how = {}) {
   return a;
 }
 // The whole of a pose turned about the upright line through where they are.
-function spun(a, by) {
+export function spun(a, by) {
   const q = about(UP, by),
     [x, , z] = rot(q, [a[0], 0, a[2]]);
   a[0] = x;
@@ -660,6 +660,11 @@ export class Player {
   constructor() {
     this.w = 0;
     this.t = 0;
+  }
+  // Broken off: nothing of it is left.
+  stops() {
+    this.now = this.kept = this.last = null;
+    this.w = 0;
   }
   // Whether the whole body is taken up by it.
   get full() {

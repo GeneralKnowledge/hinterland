@@ -620,7 +620,7 @@ export class People {
       if (w)
         ((o.frail = w.frail),
           (o.lost = w.lost.length ? w.lost : null),
-          o.d < 60 && this.gore.shows(o.p, w.list));
+          o.d < 60 && this.gore.shows(o.p, w.list, w.lost.length ? w.lost : null));
       // what they lost long ago, for whoever keeps that: lostBy(o) gives it as wounds.js has it
       else if (!o.lost && this.lostBy) {
         const l = this.lostBy(o);
@@ -993,7 +993,7 @@ export class People {
     if (who.man) {
       // one of many: battle.js knows what becomes of them
       const off = stopped || arrow ? null : severs(hit, weight, wear),
-        k = stopped || arrow || off || blunt ? 1 : this.brawls.deep(who, hit, weight, wear);
+        k = stopped || arrow || off ? 1 : this.brawls.deep(who, hit, weight, wear, blunt);
       hit.arrow = arrow;
       if (!stopped) this.brawls.marks(who, hit, { n, weight, blunt, by: null, off });
       if (this.fray.has(who.id)) this.brawls.feel(who, hit, { weight, n, arrow });
@@ -1014,7 +1014,7 @@ export class People {
       return { who, dead: false, led, part: hit.part, at: hit, stopped, rung: rings(hit.part, wear) };
     this.alarm(world, p.folk, who.x, who.z, 32, who);
     const off = !stopped && !arrow && this.brawls && severs(hit, weight, wear),
-      k = stopped || arrow || off || blunt || !this.brawls ? 1 : this.brawls.deep(who, hit, weight, wear),
+      k = stopped || arrow || off || !this.brawls ? 1 : this.brawls.deep(who, hit, weight, wear, blunt),
       dead = !stopped && world.strike(p, off ? (off.what === 'head' ? 9 : Math.max(n, 0.35)) : n * k);
     hit.arrow = arrow;
     if (!stopped && this.brawls) this.brawls.marks(who, hit, { n, weight, blunt, by: null, off });

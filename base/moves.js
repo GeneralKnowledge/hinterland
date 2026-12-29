@@ -7,7 +7,7 @@ import { CLIPS, FRAMES } from './moves-data.js';
 import { hash } from './random.js';
 import { stepping } from './stride.js';
 import { fours, strideOf } from './fours.js';
-import { Player, Knees, highstep } from './acting.js';
+import { Player, Knees, highstep, spun } from './acting.js';
 import { ACTS } from './acts.js';
 import { SHED } from './shed.js';
 import { MEDLEYS } from './medleys.js';
@@ -609,12 +609,79 @@ const HIGH = [10, 5, 6, 7, 8, 11, 12, 9],
   LEGS = Array(N).fill(0),
   over = (x, z) => [z, 0, -x]; // the line about which something upright leans towards x, z
 for (const i of ['hips', 'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR']) LEGS[PART[i]] = 1;
+// Somebody is hit in the middle of something: a blow, a spin, a parry, a kick. None of that goes on. Where they are at that moment is kept, and what they do about
+// being hit comes out of it, quickly. keeps() after every frame; breaks() when it happens; joins() while the new comes in.
+export class Broken {
+  constructor() {
+    this.t = 9;
+  }
+  keeps(a, yaw = 0) {
+    (this.last ??= new Float64Array(a.length)).set(a);
+    this.yaw = yaw;
+  }
+  breaks(yaw = 0, jolts = null, least = 0.12) {
+    if (!this.last) return false;
+    (this.from ??= new Float64Array(this.last.length)).set(this.last);
+    // turned round as they are hit, they stay where they were in the world, and come round from there
+    const by = this.yaw - yaw - 6.2831853 * Math.round((this.yaw - yaw) / 6.2831853);
+    if (Math.abs(by) > 0.02) spun(this.from, by);
+    this.t = 0;
+    this.secs = 0;
+    this.fresh = true;
+    this.least = least;
+    jolts?.settles();
+    return true;
+  }
+  joins(a, dt) {
+    if (this.t > 0 && this.t >= (this.secs ?? 0)) return;
+    // the further it is, the longer that takes, or it would be a jump after all
+    if (!this.secs) {
+      let most = 0;
+      for (let p = 3; p < a.length; p += 4) {
+        const f = this.from,
+          c = Math.abs(f[p] * a[p] + f[p + 1] * a[p + 1] + f[p + 2] * a[p + 2] + f[p + 3] * a[p + 3]) / (Math.hypot(f[p], f[p + 1], f[p + 2], f[p + 3]) * Math.hypot(a[p], a[p + 1], a[p + 2], a[p + 3]) || 1); // prettier-ignore
+        most = Math.max(most, 2 * Math.acos(Math.min(1, c)));
+      }
+      this.secs = this.least + 0.1 * most;
+    }
+    this.t += dt;
+    const u = Math.min(1, this.t / this.secs),
+      k = u * u * (3 - 2 * u),
+      f = this.from,
+      // which way round each part comes is settled as it begins, or half way somebody upside down would change their mind
+      was = (this.goes ??= new Float64Array(a.length));
+    for (let c = 0; c < 3; c++) a[c] = f[c] + (a[c] - f[c]) * k;
+    for (let p = 3; p < a.length; p += 4) {
+      const by = this.fresh ? f : was,
+        s = by[p] * a[p] + by[p + 1] * a[p + 1] + by[p + 2] * a[p + 2] + by[p + 3] * a[p + 3] < 0 ? -1 : 1;
+      let d = 0,
+        n = 0,
+        m = 0;
+      for (let c = p; c < p + 4; c++) {
+        was[c] = a[c] * s;
+        d += f[c] * was[c];
+        n += f[c] * f[c];
+        m += was[c] * was[c];
+      }
+      // at an even pace, however far round it is
+      const w = Math.acos(Math.max(-0.9999, Math.min(1, d / (Math.sqrt(n * m) || 1)))),
+        A = w < 0.05 ? 1 - k : Math.sin((1 - k) * w) / Math.sin(w),
+        B = w < 0.05 ? k : Math.sin(k * w) / Math.sin(w);
+      for (let c = p; c < p + 4; c++) a[c] = (f[c] * A) / Math.sqrt(n) + (was[c] * B) / Math.sqrt(m);
+    }
+    this.fresh = false;
+  }
+}
 // Head, chest and legs each give way to a blow and come back, a little past where they were. push() is one blow; bend() is called every frame.
 export class Jolts {
   constructor() {
     this.s = { head: [0, 0, 0, 0, 0, 0], chest: [0, 0, 0, 0, 0, 0], leg: [0, 0, 0, 0, 0, 0] }; // towards x, towards z, turned about, and how fast each
     this.side = 1;
     this.on = false;
+  }
+  // How far they lean is in the pose they are left in; only how fast goes on.
+  settles() {
+    for (const k in this.s) this.s[k].fill(0, 0, 3);
   }
   // part, side: from Solid; x, z: which way it pushes, as seen from the front of the body (-z is forwards); force: 1 is a good blow.
   push({ part, side = 0 }, x, z, force) {
@@ -1087,7 +1154,8 @@ export class Mover {
   show(moves, p, v, dt, time, out, o) {
     if (p.piece) return moves.piece(out, o, p.piece);
     const [name, rate, far, level, use] = habit(p, v, time, moves.uses);
-    if (p.down && !this.fell) {
+    const falls = p.down && !this.fell;
+    if (falls) {
       this.busy = 0; // falling comes before anything else, also before feeling the blow that did it
       this.stay = false;
     }
@@ -1097,6 +1165,17 @@ export class Mover {
       this.busy -= dt * this.rate;
       if (this.busy < (this.stay ? 0.001 : 0.12)) this.busy = this.stay ? 0.001 : 0;
       if (this.back && (this.back -= dt) <= 0) this.busy = this.back = 0;
+    }
+    // something has got through to them, or they have been turned about by it: whatever they were doing is over
+    const hit = !!p.jolt && p.jolt !== this.felt && !/^(shield|blade)$/.test(p.jolt.part) && p.jolt.force > 0.12,
+      about = this.broken?.last && (p.fray || p.down) && !this.player?.now && Math.abs(Math.sin((p.yaw - this.broken.yaw) / 2)) > 0.24; // prettier-ignore
+    if ((hit || about || falls) && !p.dead && this.broken?.breaks(p.yaw, this.jolts, falls ? 0.24 : 0.12)) {
+      this.sw = null;
+      this.held = this.back = 0;
+      if (!(this.stay && p.once === this.did)) this.busy = 0;
+      if (!p.ward) this.wards = 0;
+      if (this.player && !p.plays && !p.mixes && !(p.act in ACTS)) this.player.stops();
+      if (hit) this.stung = false; // also straight after another
     }
     if (!p.down) {
       if (p.once !== this.did) {
@@ -1161,7 +1240,9 @@ export class Mover {
           ? hash(this.id, 8, 931) * CLIPS[name][2]
           : p.dead && p.old
             ? 99
-            : 0;
+            : falls && this.head < 0.95
+              ? 0.7 * CLIPS[name][2] // low already, in a roll or half up: they do not stand up first to fall
+              : 0;
     }
     if (!(this.busy > 0)) this.rate = rate;
     if (!(this.held > 0) && !(this.stay && this.busy <= 0.001)) this.t += dt * this.rate;
@@ -1255,8 +1336,11 @@ export class Mover {
     // a movement made of key poses: acts.js
     if (this.player || p.plays || p.mixes || p.act in ACTS || p.act in MEDLEYS)
       (this.player ??= new Player()).bend(moves, a, p, dt, time, v);
+    this.broken?.joins(a, dt);
     this.jolts?.bend(moves, a, dt);
     const struck = this.sw && this.#swings(moves, a, p, dt, out, o);
+    if (p.fray || p.down) (this.broken ??= new Broken()).keeps(a, p.yaw);
+    else this.broken = null;
     if (this.roar > 0.02 && !p.down) {
       const r = this.roar;
       moves.turn(a, [PART.chest], -0.5 * r);
@@ -1311,9 +1395,9 @@ export class Mover {
           for (const k of ['way', 'up']) if (T[k]) q[k] = own(T[k], { x: 0, y: 0, z: 0 }, p.yaw);
           return q;
         });
-      for (const T of this.tug) tugs(moves, a, T, this.pulls, out, o, PART);
-    }
-    const busy = this.pulls > 0.3 && this.tug[0].holds && !this.tug[0].right; // that hand is somewhere else
+      for (const T of this.tug) tugs(moves, a, T, this.pulls, out, o, PART, (this.tugged ??= {}));
+    } else this.tugged = null;
+    const busy = this.pulls > 0.3 && this.tug.some(T => (T.holds && !T.right) || T.owns === 'shield'); // that hand is somewhere else
     moves.write(a, out, o, this.level);
     const spear = p.gear === SPEAR && (p.fray === 'fight' || this.lays > 0.01);
     if (spear) this.#spear(moves, a, p, dt, out, o);
@@ -1326,6 +1410,7 @@ export class Mover {
     if (this.player?.shaft && p.gear === SPEAR) moves.lay(out, o, this.player.shaft);
     if (p.cut) moves.cut(out, o, p.cut > 0 ? 1 : 0);
     if (p.lost) for (const l of p.lost) moves.lacks(out, o, l);
+    this.head = moves.at[PART.head * 3 + 1];
     this.props = this.gait?.props(moves, a, PART);
     return moves.at;
   }

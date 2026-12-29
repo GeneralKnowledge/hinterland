@@ -5,6 +5,7 @@ import { People } from 'base/people.js';
 import { GEAR, WEAR } from 'base/crowd.js';
 import { hash } from 'base/random.js';
 import { Battle, uprising } from 'base/battle.js';
+import { grind } from 'base/respite.js';
 import { VILLAGES, start as lines, muster, said, ended, orders, remember } from './lines.js';
 import { alone } from 'base/plated.js';
 import { Battlefield } from 'base/battlefield.js';
@@ -113,6 +114,8 @@ export const BOUTS = {
     arms: { sword: 0, shield: 0 },
   },
   peasants: { name: 'Watch fifty peasants against fifty peasants', as: VILLAGES },
+  // two walls that press, draw apart for breath and press again, and those who fetch the wounded out (base/respite.js)
+  grind: { name: 'Watch two shield walls wear each other down', many: { grind: 30 }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
   // one man whom iron does not stop (base/plated.js)
   plate: { name: 'Watch the man in plate against fifty', many: { plate: 50 }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
   plates: { name: 'Watch the man in plate against a hundred', many: { plate: 100 }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
@@ -490,6 +493,7 @@ export class Arena extends Part {
     });
     if (BOUTS[this.bout].lines) return this.#lines();
     if (many.plate) return this.#plate(many.plate);
+    if (many.grind) return this.#grind(many.grind);
     uprising(this.battle, {
       x,
       z,
@@ -549,6 +553,39 @@ export class Arena extends Part {
     this.battle.onOver = () => {
       remember(this.lines, battle);
       this.g.hint(ended(battle), 8);
+    };
+  }
+  // Equally many and equally good.
+  #grind(n) {
+    const { battle, people, world } = this,
+      [x, z] = this.at;
+    grind(battle, {
+      x,
+      z,
+      n,
+      who: (side, i) => {
+        const id = this.round * 2000 + side * 1000 + i,
+          p = (world.s.people[id] = { id, name: NAMES[id % NAMES.length], folk: SIDES[side].id, job: i < n ? 'guard' : 'farmer', home: null, health: 1, bold: 0.6, born: -18 - 25 * hash(id, 4, 1601), grudge: {}, parents: [] }); // prettier-ignore
+        // one in five has stood in a wall before, and it shows
+        if (i < n && hash(id, 9, 1601) < 0.2) {
+          const old = { side: hash(id, 11, 1601) < 0.5 ? -1 : 1, day: people.wounds.day - 300 };
+          people.wounds.lose(p, { ...old, what: hash(id, 10, 1601) < 0.3 ? 'eye' : 'scar', part: 'head' });
+          if (hash(id, 12, 1601) < 0.5)
+            people.wounds.lose(p, { ...old, side: -old.side, what: 'scar', part: 'head' });
+        }
+        return { id: people.id(world, p), p, world };
+      },
+    });
+    this.field = new Battlefield(people, battle, { near: TOUCH ? 40 : 64 });
+    battle.onOver = won => {
+      const [a, b] = battle.tally(),
+        { pauses, saved } = battle.relief,
+        l = won ? a : b,
+        w = won ? b : a;
+      this.g.hint(
+        `One wall has broken after ${Math.max(1, Math.round(battle.t / 60))} minutes and ${pauses} pauses for breath. It lost ${l.hurt + l.dead}, the other ${w.hurt + w.dead}; ${saved[0] + saved[1] || 'none'} of the wounded were dragged out in time.`,
+        9,
+      );
     };
   }
   // Him against so many of them.

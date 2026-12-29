@@ -13,7 +13,7 @@ import { Held } from './held.js';
 import { SHED } from './shed.js';
 import { AtWork, holding } from './atwork.js';
 import { Pictures, SIDES, ACROSS } from './pictures.js';
-import { WIDE, apart, body, hangs, write as bloods } from './gore.js';
+import { WIDE, apart, bends, body, hangs, write as bloods } from './gore.js';
 const CLOTH = 0,
   HOSE = 1,
   SKIN = 2,
@@ -1165,7 +1165,7 @@ export class Crowd {
           this.pose,
           n * PARTS * 8,
         );
-        if (p.gore) hangs(this.pose, n * PARTS * 8, p.gore.open);
+        if (p.gore) (hangs(this.pose, n * PARTS * 8, p.gore.open), bends(this.pose, n * PARTS * 8, p.gore.broken));
         if (this.bleeds(n, p.gore)) bloody = true;
         if (held) this.#things(k, tall, D, H, n);
       }

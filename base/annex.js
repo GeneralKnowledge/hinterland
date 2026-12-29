@@ -383,8 +383,8 @@ export function addition(kind, add, k, { sand = false } = {}) {
     // what is drunk behind the hearth, and at the other end the room with the windows
     const lo = -6.2 + 0.9 * h(1),
       x = 0.6 + 0.8 * h(2);
-    if (h(3) < 0.8) list.push({ kind: 'store', ...put(lo, lo + 4.4 + h(4)), at: -2.55, top: 2.85, low: 2.05 });
-    if (h(3) > 0.15) list.push({ kind: 'sun', ...put(x, x + 4 + 1.4 * h(5)), at: 3, top: 2.9, low: 2.25 });
+    if (h(3) > 0.1) list.push({ kind: 'store', ...put(lo, lo + 4.4 + h(4)), at: -2.55, top: 2.85, low: 2.05 });
+    if (h(3) < 0.8) list.push({ kind: 'sun', ...put(x, x + 4 + 1.4 * h(5)), at: 3, top: 2.9, low: 2.25 });
   }
   const open = list.filter(a => INSIDE.includes(a.kind)).map(({ side, at }) => ({ side, at }));
   return grown(open.length ? taproom({ open }) : P, list, { k, walls: { mat: sand ? DAUB : OLD, course: 0.42 }, sand, gives: {} }); // prettier-ignore

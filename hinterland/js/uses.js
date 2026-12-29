@@ -78,7 +78,7 @@ const DRAW = {
     for (let i = 0; i < n; i++) if (q(40 + i) < 0.8) cask(put(f, from + i * 0.62 + 0.1 * (q(50 + i) - 0.5), 0, -0.3 - 0.06 * q(60 + i), PI + q(70 + i)), q(10 + i), { holds: ['water', 'beer', 'meal'][floor(3 * q(20 + i))], solid: false, plain: true, high: 0.62 + 0.2 * q(80 + i) }); // prettier-ignore
   },
   // lengths of cloth over a pole, up where they get the wind
-  weaver: (b, f, o) => hung(f, o, 2.55, 0.45, 1),
+  weaver: (b, f, o) => hung(f, o, min(o.H - 0.1, 2.55), 0.45, 1),
   // the same, wet, one colour next to another and nearly across the way
   dyer(b, f, o) {
     hung(f, o, min(o.H, 3.1), 0.8, 1.6);
@@ -138,5 +138,5 @@ export function ply(b, f, { use, L, door, H, floors, q, dyes, k }) {
     what = USES[use];
   if (W < 0.75) return;
   DRAW[what]?.(b, f, { x: (x0 + x1) / 2, W, q, H, floors, dyes });
-  if (SIGNS[what] && q(400) < 0.3) sign(put(f, (door[0] + door[1]) / 2, 0, 0), SIGNS[what], 2.55, k);
+  if (SIGNS[what] && (floors > 1 || H > 2.8) && q(400) < 0.4) sign(put(f, (door[0] + door[1]) / 2, 0, 0), SIGNS[what], 2.55, k);
 }

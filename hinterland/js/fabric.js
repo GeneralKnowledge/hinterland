@@ -245,7 +245,9 @@ export class Fabric {
     }
     this.reach = this.lines.reduce((t, w) => t + w.long, 0);
     this.kept = [
-      ...plan.places.map(p => (p.out ? hull(p.out) : turned(p, p.kind === 'seat' ? 3 : 0.5))),
+      ...plan.places.map(p =>
+        p.out ? Object.assign(hull(p.out), { way: true }) : turned(p, p.kind === 'seat' ? 3 : 0.5),
+      ),
       ...fill.snugs.map(p => turned(p)),
       // nobody builds over the tree, the well or the shrine
       ...fill.gaps.filter(g => ['tree', 'well', 'shrine', 'landing', 'trough', 'stall', 'booth', 'pub', 'charcoal', 'barrels'].includes(g.kind)).map(g => turned(g)), // prettier-ignore
@@ -923,12 +925,24 @@ export class Fabric {
   #edge([x, z]) {
     return min(...this.wall.map(({ p, q }) => beside([p, q], x, z)[0]));
   }
+  #facing(l, m) {
+    const w = this.#way(...m),
+      n = Math.ceil(w.d / 0.4);
+    if (w.d > 22) return null;
+    for (let i = 0; i < n; i++)
+      if (this.#taken(m[0] + ((w.x - m[0]) * i) / n, m[1] + ((w.z - m[1]) * i) / n)) return null;
+    const by = b => (b.nx * (w.x - m[0]) + b.nz * (w.z - m[1])) / w.d;
+    return l.filter(b => by(b) > 0.6).reduce((a, b) => (a && by(a) >= by(b) ? a : b), null);
+  }
   #wedge(o, u, since) {
     o = snap(o);
     if (area(o) < 5 || narrow(o) < 1.7) return null;
-    const ways = bounds(o, (x, z) => this.#on(x, z)).filter(b => b.on === 'way' && b.long > 1.5),
-      front = ways.reduce((a, b) => (a && a.long >= b.long ? a : b), null),
-      host = front ? null : this.#host(o);
+    const all = bounds(o, (x, z) => this.#on(x, z)).filter(b => b.long > 1.5),
+      ways = all.filter(b => b.on === 'way');
+    let front = ways.reduce((a, b) => (a && a.long >= b.long ? a : b), null);
+    const host = front ? null : this.#host(o);
+    // out in the open, as on the bank of a river: with its face to the nearest way, and a path of its own as far as that
+    if (!front && !host) front = this.#facing(all.filter(b => !b.on), middle(o)); // prettier-ignore
     if (!front && !host) return null;
     const m = middle(o),
       to = front ?? { nx: host.fx, nz: host.fz },

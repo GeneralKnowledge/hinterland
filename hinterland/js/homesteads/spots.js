@@ -2,7 +2,7 @@
 // whoever fills the day (days.js) only asks here, so that a barn can be moved without anybody walking into its wall.
 //   spots(o)     { well, wood, fire, floor, oven, rick, barn, byre: [x, z, yaw] in the world, with yaw the way somebody looks who works there, or null
 //                  middle, ovenAt, rickAt: where those things are themselves, seats: [[x, z, yaw], ...] about the fire, sticks: [[x, z], ...] at the edge of the wood, with 4 m of room, fields: [[x, z, yaw], ...] before the gate of each,
-//                  closes: [{ gate, in: [x, z], shed, trough }, ...], plots: [{ door, yard, quern, wash, pen, shed, barn, coop, bees, dung, rick, churn }, ...] by number
+//                  closes: [{ gate, in: [x, z], shed, trough }, ...], plots: [{ door, yard, quern, wash, pen, shed, barn, coop, bees, dung, rick, churn, milk, into }, ...] by number
 //                  washing, linen, dairy: the middle of the wash place, the line and the dairy (base/housework.js) as [x, z, yaw], or null }
 //   stand(at, p) p, a place of theirs in AT there, in the world
 //                barn is the landlord's, where there is one; everybody else's own is in plots. byre is the shed in the nearest pasture.
@@ -10,7 +10,7 @@
 // The boundaries, lanes and gates are bounds.js's, and what stands in the yards is yard.js's.
 import { hash } from 'base/random.js';
 import { PEN, turn } from '../steading.js';
-import { away, cellAt, grown, way as walk, WELL } from './bounds.js';
+import { away, barred, cellAt, grown, way as walk, WELL } from './bounds.js';
 import { yards, BARN, SHED } from './yard.js';
 
 export { WELL };
@@ -50,6 +50,11 @@ function off(a, b, x, z) {
     t = Math.min(1, Math.max(0, ((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v || 1)));
   return hypot(a[0] + u * t - x, a[1] + v * t - z);
 }
+// Whether somebody gets to p and about it from the green without climbing over a wall: a corner between walls may have no way in.
+const reached = (o, g, [x, z]) =>
+  Array.from({ length: 13 }, (_, i) => (i ? [x + 3 * sin(i * 0.524), z + 3 * cos(i * 0.524)] : [x, z])).every(
+    p => walk(o, [o.x, o.z], p).every((q, i, l) => !i || !barred(g, l[i - 1], q)),
+  );
 // Where the wood begins, in up to eight directions: room for somebody to look for sticks in, that nobody has walled in.
 function edges(o) {
   const g = grown(o),
@@ -62,6 +67,7 @@ function edges(o) {
         z = o.z + cos(a) * R;
       if (cellAt(o, x, z) || cells.some(c => away(c.line, x, z) < 4.2) || !o.lay(x, z)) continue;
       if (o.near.some(s => off([s[0], s[1]], [s[2], s[3]], x, z) < 7)) continue;
+      if (!reached(o, g, [x, z])) continue;
       l.push([x, z]);
       break;
     }
@@ -164,6 +170,9 @@ export function spots(o) {
         quern: [...mill, p.yaw],
         wash: [...turn(p, p.w / 2 - 0.6, -p.d / 2 - 1.3), p.yaw + Math.PI],
         pen: [...turn(p, PEN.x - PEN.w / 2 - 0.7, PEN.z), p.yaw - Math.PI / 2],
+        milk: [...turn(p, PEN.x - 0.4, PEN.z - 1.15), p.yaw - Math.PI / 2],
+        back: turn(p, PEN.x - PEN.w / 2 - 0.7, PEN.z + PEN.d / 2 + 0.4), // the corner that who comes from behind the pen goes round
+        into: [-0.7, 0.6].map(e => turn(p, PEN.x - PEN.w / 2 + e, PEN.z - PEN.d / 2 + 0.93)),
         barn: front(y.barn, BARN.d / 2 + 0.9),
         shed: front(y.shed, SHED.d / 2 + 0.8),
         coop: front(y.coop, 1.2),

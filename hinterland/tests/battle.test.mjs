@@ -2,7 +2,7 @@
 import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const { Battle, uprising } = await import('base/battle.js'),
+const { Battle, SOLDIER, uprising } = await import('base/battle.js'),
   { WEAR } = await import('base/crowd.js'),
   fight = (seed, o, after = 0) => {
     const b = new Battle({ seed });
@@ -66,4 +66,39 @@ test('the wounded of those who won are taken away', () => {
   b.fell(c, { part: 'belly' }, 0.6);
   for (let i = 0; i < 30 * 120; i++) b.update(1 / 30);
   assert.ok(a.safe && c.safe);
+});
+test('somebody whose legs are gone may live, drags themselves home and never walks', () => {
+  for (const [dz, lies] of [
+    [-1, 'belly'],
+    [1, 'sits'],
+  ]) {
+    const b = new Battle({ seed: 5 });
+    const m = b.add({ id: 1, side: 0, x: 0, z: 0, yaw: 0, gear: 0, home: [0, 60] });
+    b.fell(m, { part: 'leg', dx: 0, dz }, 0.6);
+    assert.equal(m.lies, lies);
+    m.bleeds = 0;
+    for (let i = 0; i < 30 * 200; i++) b.update(1 / 30);
+    assert.equal(m.mode, 'hurt');
+    assert.ok(m.z > 4 && m.z < 40, `got to ${m.z}`);
+  }
+});
+test('of two walls that meet, the one that is losing runs before all of it is dead', () => {
+  let ran = 0;
+  for (const seed of [99, 198, 297]) {
+    const b = new Battle({ seed });
+    let id = 0;
+    for (const side of [0, 1]) {
+      const d = side ? -1 : 1,
+        l = Array.from(
+          { length: 24 },
+          (_, i) =>
+          b.add({ ...SOLDIER, wear: SOLDIER.wear(), id: ++id, side, x: ((i % 8) - 3.5) * 0.9, z: d * (8 + Math.floor(i / 8)), yaw: side ? Math.PI : 0, home: [0, d * 70] }), // prettier-ignore
+        );
+      b.wall(l, { x: 0, z: d * 8, yaw: side ? Math.PI : 0 });
+    }
+    for (let i = 0; i < 20 * 400 && b.over === null; i++) b.update(1 / 20);
+    assert.notEqual(b.over, null);
+    ran += b.men.filter(m => m.mode === 'flee' || m.mode === 'gone').length;
+  }
+  assert.ok(ran > 9, `${ran} ran`);
 });

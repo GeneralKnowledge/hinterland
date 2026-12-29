@@ -8,8 +8,8 @@ the forest takes back whatever they leave. Serve the repository's root folder an
 | `js/shire.js` | One square of 2.56 km: its hills and brooks, who has made clearings in it, their names, the ways between them, the ruins |
 | `mereOf()` in `js/shire.js` | A lake a brook runs into, in about seven squares of ten. `where.taken` in `base/where.js` may keep one away |
 | `js/land.js` | The ground as one function of place, how thickly the trees stand, glades, and the very old trees |
-| `js/grows.js` | Oak, beech, fir and birch, which grows where, and what grows under them |
-| `underfoot()` in `js/grows.js` | Tells the graphics card whether oak, beech or fir stands here, which decides the leaves on the ground and nearly all that grows. Why: `hinterland/FOREST-FLOOR.md` |
+| `js/grows.js` | Which trees grow where, by `base/niche.js`, and what grows under them |
+| `underfoot()` in `js/grows.js` | Tells the graphics card whether oak, beech or pine stands here, which decides the leaves on the ground and nearly all that grows. Why: `hinterland/FOREST-FLOOR.md` |
 | `js/brooks.js` | The water in the brooks and how it sounds |
 | `js/steads.js` | What a clearing has beyond plain houses: the hall, the chapel, the tree that is given things, charcoal clamps; standing stones and barrows |
 | `js/things.js` | 32 kinds of small things: fallen trunks, toadstool rings, snares, milestones, graves, swords and helmets that can be picked up |

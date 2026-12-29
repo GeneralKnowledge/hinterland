@@ -15,6 +15,7 @@ import { City } from '../city.js';
 import { Wayfarers } from '../wayfarers.js';
 import { Homesteads } from '../homesteads.js';
 import { tidy } from '../steading.js';
+import { swept as yarded } from '../crossings.js';
 import { pastured } from '../homesteads/bounds.js';
 import { Outskirts, nobody } from '../outskirts.js';
 import { Arena } from '../arena.js';
@@ -28,6 +29,13 @@ export function country(g) {
   let looking = 0,
     landT = 0,
     share = [0, 0, 0, 1];
+
+  // What whoever walks goes round (base/aside.js): trees and what lies about, not houses, whose doors people know.
+  stage.inWay = (x, z, r) =>
+    grove.around(x, z, r).concat(
+      [sands, woods, edge].flatMap(p => p.things.around(x, z, r)),
+      edge.habitats.around(x, z, r),
+    );
 
   const ring = new StormRing(stage, { ...RING, y: sample(RING.x, RING.z) }, { bolts: weather.bolts, sound });
   air.ring = ring;
@@ -48,6 +56,7 @@ export function country(g) {
     lift = () => (g.flight?.on ? g.flight.lift : 0);
 
   // Each land, and whether anybody is near enough for it to be awake.
+  const high = CITIES.map(c => sample(c.x, c.z));
   const near = new Map([
     [
       old,
@@ -70,7 +79,9 @@ export function country(g) {
     ],
     ...cities.map((c, i) => [
       c,
-      () => Math.hypot(eye.x - CITIES[i].x, eye.z - CITIES[i].z) < (i ? 1500 : 3400) + 2 * lift(),
+      () =>
+        Math.hypot(eye.x - CITIES[i].x, eye.z - CITIES[i].z) <
+        (i ? 1500 : 3400) + 2 * Math.max(lift(), eye.y - high[i] - 60), // from a mountain it is seen from further off
     ]),
     [roads, () => lift() < LOW],
     [edge, () => lift() < 700],
@@ -79,11 +90,12 @@ export function country(g) {
     [ring, () => Math.hypot(eye.x - RING.x, eye.z - RING.z) < 5000 + 2 * lift()],
   ]);
   const lands = [...near.keys()];
-  swept.test = (x, z) => tidy(x, z) || pastured(x, z);
+  swept.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z);
   // Nobody lives alone right beside a city, a farm on the road or a gang.
   nobody.test = (x, z) =>
     CITIES.some(c => Math.hypot(x - c.x, z - c.z) < c.flat + 25) ||
-    roads.set.lairs.some(l => Math.hypot(l[0] - x, l[1] - z) < 28);
+    roads.set.lairs.some(l => Math.hypot(l[0] - x, l[1] - z) < 28) ||
+    yarded(x, z, 12);
 
   // The country ahead is drawn up a square at a time before anybody gets there: several at once would be felt.
   const drawn = new Set();
@@ -131,7 +143,6 @@ export function country(g) {
       );
     grove.far = FAR[1] + (FAR[0] - FAR[1]) * b;
     U.uTurf.value.x = grove.far * 0.91;
-    U.uTurf.value.y = vale.snow();
     plants.share(share, quality.now('plants'));
     if (reach(eye.x, eye.z)[ERG] > 0) landT = st.T; // dunes only move for somebody who can see them
   }

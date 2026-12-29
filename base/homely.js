@@ -331,6 +331,49 @@ export function heights(b, k = 0, kids = 2) {
 }
 
 // ------------------------------------------------------------------ kept for no reason. On a shelf or a sill, y 0 its top
+// What children draw on a wall with a burnt stick: people, a house, a beast, the sun.
+export function drawings(b, k = 0, kids = 2) {
+  const line = (x, y, u, v) => stick(b, [x, y, -0.006], [u, v, -0.006], 0.0055, { mat: BURNT, ...no }),
+    ring = (x, y, r) => {
+      for (let i = 0; i < 6; i++) line(x + r * cos(i * 1.047), y + r * sin(i * 1.047), x + r * cos((i + 1) * 1.047), y + r * sin((i + 1) * 1.047)); // prettier-ignore
+    },
+    WHAT = [
+      (x, y) => {
+        const h = 0.13 + 0.07 * q(k, x * 50);
+        ring(x, y + h + 0.03, 0.028);
+        line(x, y + h, x, y + 0.07);
+        line(x - 0.05, y + h - 0.02, x + 0.05, y + h - 0.045);
+        line(x, y + 0.07, x - 0.035, y);
+        line(x, y + 0.07, x + 0.035, y);
+      },
+      (x, y) => {
+        for (const [a, c, d, e] of [[-0.07, 0, -0.07, 0.1], [0.07, 0, 0.07, 0.1], [-0.07, 0, 0.07, 0], [-0.09, 0.09, 0, 0.18], [0.09, 0.09, 0, 0.18]]) line(x + a, y + c, x + d, y + e); // prettier-ignore
+      },
+      (x, y) => {
+        line(x - 0.07, y + 0.08, x + 0.07, y + 0.085);
+        for (const e of [-0.065, -0.03, 0.035, 0.065]) line(x + e, y + 0.08, x + e * 1.1, y);
+        line(x + 0.07, y + 0.085, x + 0.11, y + 0.13);
+        line(x - 0.07, y + 0.08, x - 0.1, y + 0.04);
+      },
+      (x, y) => {
+        ring(x, y + 0.13, 0.035);
+        for (let i = 0; i < 5; i++) line(x + 0.05 * cos(i * 1.26), y + 0.13 + 0.05 * sin(i * 1.26), x + 0.08 * cos(i * 1.26), y + 0.13 + 0.08 * sin(i * 1.26)); // prettier-ignore
+      },
+    ],
+    n = min(5, 2 + kids);
+  for (let i = 0; i < n; i++)
+    WHAT[floor(q(k, 40 + i) * 4)]((i - (n - 1) / 2) * 0.17, 0.48 + 0.24 * q(k, 50 + i));
+}
+// A row of pegs at a child's height, with what a child wears.
+export function lowPegs(b, k = 0, kids = 2) {
+  b.block(0, 1.03, 0.0, 0.7, 0.07, 0.025, { ...w, seed: k });
+  for (let i = 0, n = min(3, kids); i < n; i++) {
+    const x = (i - (n - 1) / 2) * 0.23,
+      H = 0.34 + 0.12 * q(k, i);
+    stick(b, [x, 1.06, 0], [x, 1.08, -0.07], 0.009);
+    b.block(x, 1.05 - H, -0.05, 0.2, H, 0.07, { ...rag(floor(q(k, 5 + i) * 13)), tx: 0.4, tz: 0.5 });
+  }
+}
 export const TREASURES = {
   shell(b, k) {
     for (let i = 0; i < 4; i++) drum(b, [0.02 * i, 0.03 - 0.004 * i, 0], [0.02 * i + 0.02, 0.028 - 0.004 * i, 0], 0.032 - 0.007 * i, { ...rag(DYE.bone), seed: q(k, i) }, 7); // prettier-ignore
@@ -535,6 +578,19 @@ export function arms(b, k = 0, dye = 3) {
   drum(b, [0, 1.5, -0.04], [0, 1.5, -0.1], 0.08, { ...I, thin: 0.5 }, 9);
   stick(b, [0.5, 1.02, -0.03], [0.5, 1.86, -0.03], 0.018, { ...I, thin: 0.6 });
   stick(b, [0.41, 1.74, -0.03], [0.59, 1.74, -0.03], 0.014, I);
+}
+// A pair of millstones in their round box, the hopper over them, and the chest the flour falls into.
+export function millstones(b, k = 0) {
+  bump(b, -0.6, 0.6, 0, 1.35, -0.6, 0.6);
+  bump(b, 0.61, 1.03, 0, 0.36, -0.31, 0.31);
+  F.drum(b, [0, 0, 0], [0, 0.42, 0], 0.62, w, 12);
+  F.drum(b, [0, 0.42, 0], [0, 0.6, 0], 0.56, { mat: STONE, seed: k }, 12);
+  F.drum(b, [0, 0.62, 0], [0, 0.78, 0], 0.55, { mat: STONE, seed: k + 0.3 }, 12);
+  for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) stick(b, [x, 0.4, z], [x * 0.62, 1.3, z * 0.62], 0.028); // prettier-ignore
+  b.block(0, 0.98, 0, 0.32, 0.4, 0.32, { ...w, tx: 2, tz: 2 });
+  b.block(0, 1.35, 0, 0.56, 0.03, 0.56, { mat: STRAW, solid: false });
+  b.block(0.82, 0, 0, 0.42, 0.36, 0.62, w);
+  b.block(0.82, 0.34, 0, 0.36, 0.03, 0.56, rag(DYE.bone));
 }
 export function crates(b, k = 0) {
   // bales and boxes, corded

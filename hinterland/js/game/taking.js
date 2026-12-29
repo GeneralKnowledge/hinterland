@@ -10,6 +10,7 @@ const LABEL = {
   armour: 'Take the armour',
 };
 
+const MAKE = { fire: 'Light a fire', tent: 'Pitch your tent', whittle: 'Whittle', any: 'Build' };
 export function taking(g) {
   const { st, sound, sands, woods, roads, cities, here, inside, crowd, craft, errands } = g;
   let hand = null,
@@ -23,14 +24,20 @@ export function taking(g) {
     if (st.savage) {
       // hands and teeth: nothing that was made is of any use
       for (const k of ['block', 'swap']) g.shell.offer(k, null);
-      const [o] = g.wild.hands(st).sort((a, b) => a.d - b.d);
+      const [o] = [...g.wild.hands(st), ...(g.needs?.troubled.found(st) ?? [])].sort((a, b) => a.d - b.d);
       hand = o ? { kind: 'do', ...o } : null;
       g.shell.offer('take', o?.label ?? null);
       return g.shell.offer('make', 'Howl');
     }
     g.shell.offer('block', shot ? null : 'Block');
     g.shell.offer('swap', st.arms.length > 1 && !g.life.aboard ? short : null);
-    if (inside()) return g.shell.offer('take', null);
+    if (inside()) {
+      // whoever lives in a cave can be spoken to there
+      const club = g.vale.rooms.now?.club, // or in a cellar behind a pub
+        [o] = (club?.within(st) ?? (g.caves.lodgers.now ? g.outcasts.hands(st) : [])).sort((a, b) => a.d - b.d);
+      hand = o ? { kind: 'do', ...o } : null;
+      return g.shell.offer('take', o?.label ?? null);
+    }
     const want = k =>
       k === 'sword'
         ? !st.arms.includes(SWORD)
@@ -119,28 +126,25 @@ export function taking(g) {
         best = o.d;
         hand = { kind: 'do', label: o.label, act: o.act, stay: o.stay };
       }
-    g.shell.offer(
-      'make',
-      st.bag.wood > 0 &&
-        !g.life.aboard &&
-        !crowd.hunted &&
-        !g.traps.carve.on &&
-        (craft.dark() <= 0.4
-          ? 'Build'
-          : craft.fire(st.x, st.z) > 11
-            ? 'Light a fire'
-            : g.traps.byFire()
-              ? 'Whittle'
-              : null),
-    );
+    g.shell.offer('make', !g.life.aboard && !crowd.hunted && !g.traps.carve.on && MAKE[making()]);
     g.shell.offer('take', hand && (hand.label ?? LABEL[hand.kind]));
   }
-  // What the Build button does: after dark a fire at once, beside one something for the hands, by day whatever there is wood for.
+  // What the Build button does: after dark a fire at once, the tent beside one, or something for the hands; by day whatever there is wood for.
+  function making() {
+    const wood = st.bag.wood > 0;
+    if (craft.dark() <= 0.4) return wood || st.tent ? 'any' : null;
+    if (wood && craft.fire(st.x, st.z) > 11) return 'fire';
+    return st.tent ? 'tent' : wood && g.traps.byFire() ? 'whittle' : null;
+  }
   function make() {
     if (st.savage) return g.wild.call();
-    if (craft.dark() > 0.4 && g.traps.byFire()) return g.traps.open();
-    const l = craft.plans();
-    if (craft.dark() > 0.4) return l[0].why ? g.shell.hint(l[0].why, 4) : l[0].act();
+    const what = making();
+    if (!what) return;
+    if (what === 'whittle') return g.traps.open();
+    if (what !== 'any') {
+      const p = craft.plans().find(q => q.kind === what);
+      return p.why ? g.shell.hint(p.why, 4) : p.act();
+    }
     g.shell.aside(g.plans);
   }
   function pick() {

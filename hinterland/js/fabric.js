@@ -946,12 +946,9 @@ export class Fabric {
   // Ground that was given to somebody else after this was saved, such as the cathedral: whoever built there has moved.
   #cede(keep = []) {
     const s = this.s,
-      on = ([x, z]) =>
-        keep.some(([r0, r1, a0, a1]) => {
-          const r = hypot(x, z),
-            a = (atan2(z, x) + TAU) % TAU;
-          return r > r0 + 0.5 && r < r1 - 0.5 && a > a0 && a < a1;
-        });
+      // the same corners as in the constructor: whatever may be built there may also stay
+      grounds = keep.map(([r0, r1, a0, a1]) => [pol(r0, a0), pol(r1, a0), pol(r1, a1), pol(r0, a1)]),
+      on = q => grounds.some(o => inside(o, ...q, 0.5));
     for (const p of s.plots.filter(p => on(p.mid) || p.out.some(on))) {
       for (const h of s.houses.filter(h => h.plot === p.id)) this.#gone(h);
       s.plots.splice(s.plots.indexOf(p), 1);

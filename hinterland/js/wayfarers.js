@@ -1,6 +1,7 @@
 // Whoever is on the roads, or lying beside them: the trade of the whole map (base/trade.js) where it can be seen, met, helped and robbed.
 // Trade says who is where and what they want; here they get bodies, and what is done to them goes back to it. Camps, broken carts
 // and what the traveller has built are drawn here too (base/works.js), because they belong to no village.
+import { deck } from './bridges.js';
 import { Part } from './part.js';
 import { Homes } from 'base/homes.js';
 import { People } from 'base/people.js';
@@ -95,7 +96,7 @@ export class Wayfarers extends Part {
       sample: g.sample,
       smoke: 0.5,
     });
-    this.up = (x, z) => stage.clip.h(x, z);
+    this.up = (x, z) => deck(x, z, stage.clip.h(x, z));
     this.people = new People(stage, this.homes, { up: this.up, clear: () => true }, { day, max: 64 });
     this.people.more = (add, now) => this.#show(add, now);
     this.people.friend = o => !!o.net?.gang && this.friendly(o.net.gang);
@@ -246,6 +247,13 @@ export class Wayfarers extends Part {
         fz = -Math.cos(w.yaw),
         side = p.legs ? (hash(p.id, 1, 973) > 0.5 ? 1 : -1) : 0,
         men = p.men;
+      // in the yard of an inn: where the cart stands there, and who sits at the fire (wayside.js)
+      const stay = p.inn && this.g.wayside?.stay(p, day);
+      if (stay) {
+        men.forEach((m, i) => stay.men[i] && put(p, m, stay.men[i]));
+        if (p.kind === 'cart') carts.push(cartAt(`road ${p.id}`, stay.cart, 0, this.up, { donkey: pulls(p), camp: stay.cart })); // prettier-ignore
+        continue;
+      }
       let cx = w.x + fz * side * 8,
         cz = w.z - fx * side * 8;
       if (p.lying) {
@@ -349,6 +357,7 @@ export class Wayfarers extends Part {
       });
     }
     this.#lurkers(put, day);
+    this.g.wayside?.show(add, day);
     this.g.wild?.show(add, day);
     this.g.outcasts?.show(add, day);
     this.g.salvage.figures(add, day);
@@ -910,6 +919,14 @@ export class Wayfarers extends Part {
             'crowned',
             'slain',
             'overthrown',
+            'regent',
+            'would be ruler',
+            'gave it back',
+            'everybody knows',
+            'would not go',
+            'dismissed',
+            'opened the granary',
+            'fought over the seat',
             'died',
             'broken',
             'went over',

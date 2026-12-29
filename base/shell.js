@@ -2,10 +2,13 @@
 import { Hands } from './hands.js';
 import { Keep, WORDS } from './keep.js';
 import { Pad } from './pad.js';
+import { Settings } from './settings.js';
 const $ = id => document.getElementById(id);
 
 export class Shell {
   // test: gives the game's Tour (tour.js). A button for it is then on the title and in the pause menu.
+  // doors: [[words, f]], quiet buttons on the title and in the pause menu alike, for a page of its own.
+  // settings: { sound, rows, begin }, for a page of settings and a button for the sound (settings.js). Sound and look speed are then there and not in the pause menu.
   // rest: whether there is a button to sit down. id: where the save is kept. how: the controls in words. play/pause: called when the game starts and stops.
   // buttons: [[name, words]] for the right thumb, lowest first; ask hands.held(name). They only show on a touchscreen.
   // version, steps, sound: how what is kept is written down, how older games are brought up to it, and whether one can be gone on with (keep.js).
@@ -30,15 +33,18 @@ export class Shell {
     extras = [],
     acts = [],
     test,
+    doors = [],
     version,
     steps,
+    since,
     sound,
     fixed = false,
     pad = {},
     padHow,
+    settings,
   }) {
     this.id = id;
-    this.keep = new Keep({ id, version, steps, sound });
+    this.keep = new Keep({ id, version, steps, since, sound });
     this.marks = []; // buttons that show whether they are on. A button whose function returns 'stay' does not start the game again
     this.prefs = { vol: 0.8, look: 1 };
     this.playing = false;
@@ -62,11 +68,22 @@ export class Shell {
       for (const x of [b, c]) {
         x.hidden = false;
         x.textContent = 'Run the automatic test';
-        x.onclick = () => test().run();
+        x.onclick = () => test().choose();
       }
       c.disabled = true;
       this.test = test;
     }
+    this.doors = doors.flatMap(([words, f]) =>
+      [$('again'), $('home')].map((after, i) => {
+        const b = document.createElement('button');
+        b.className = 'quiet';
+        b.textContent = words;
+        b.disabled = !i;
+        b.onclick = f;
+        after.after(b);
+        return b;
+      }),
+    );
     $('rest').hidden = !rest;
     this.onPlay = onPlay;
     this.onPause = onPause;
@@ -218,13 +235,21 @@ export class Shell {
     }
     $('pause').onclick = () => this.pause();
     $('back').onclick = () => this.play();
-    $('vol').oninput = e => {
-      this.prefs.vol = +e.target.value;
-      this.onVolume?.(this.prefs.vol);
-    };
-    $('look').oninput = e => {
-      this.prefs.look = this.hands.speed = +e.target.value;
-    };
+    $('vol').oninput = e => this.setVol(+e.target.value);
+    $('look').oninput = e => this.setLook(+e.target.value);
+    if (settings) {
+      const s = (this.settings = new Settings(this, settings));
+      for (const id of ['vol', 'look']) $(id).parentElement.hidden = true;
+      for (const page of ['title', 'menu']) {
+        const b = document.createElement('button');
+        b.className = 'quiet';
+        b.textContent = 'Settings';
+        b.onclick = () => s.open();
+        if (page === 'title') this.doors.push(b);
+        b.disabled = page === 'title'; // until the game is there
+        $(page).querySelector('.row').append(b, s.button());
+      }
+    }
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.playing) this.pause();
     });
@@ -240,9 +265,17 @@ export class Shell {
   load() {
     const s = this.keep.read();
     Object.assign(this.prefs, s?.prefs);
+    for (const k of ['vol', 'look']) this.prefs[k] = this.settings?.has[k] ?? this.prefs[k];
     $('vol').value = this.prefs.vol;
     $('look').value = this.hands.speed = this.prefs.look;
     return s;
+  }
+  setVol(v) {
+    this.prefs.vol = v;
+    this.onVolume?.(v);
+  }
+  setLook(v) {
+    this.prefs.look = this.hands.speed = v;
   }
   // What load() gave turned out to be no good after all: it is put aside, and the title will say so.
   unread() {
@@ -261,8 +294,10 @@ export class Shell {
   open({ saved, go, home, onGo, onAgain, onHome }) {
     // the title is up and the world is ready behind it
     this.ready = true;
+    this.settings?.begin();
     const g = $('go');
     g.disabled = false;
+    for (const b of this.doors) b.disabled = false;
     g.textContent = saved ? 'Keep going' : go;
     $('again').hidden = !saved;
     $('kept').hidden = !this.keep.trouble;
@@ -272,7 +307,7 @@ export class Shell {
       const cut = this.test().unfinished(),
         p = $('testing');
       if (cut) {
-        p.textContent = `The page closed during the last automatic test, at ${cut.n} of ${cut.of}: ${cut.doing}. Claude can see how far it got.`;
+        p.textContent = `The page closed during the last automatic test, at ${cut.n} of ${cut.of}: ${cut.doing}. ${cut.result ? 'The test button can take it up from there.' : 'Claude can see how far it got.'}`;
         p.hidden = false;
       }
     }
@@ -327,6 +362,13 @@ export class Shell {
     this.#shut();
     $('menu').hidden = true;
     $('title').hidden = false;
+  }
+  // Back to the pause menu, from a page that was opened there.
+  menu() {
+    this.#shut();
+    $('title').hidden = true;
+    $('menu').hidden = false;
+    for (const f of this.marks) f();
   }
   get paused() {
     return !this.playing && (!$('menu').hidden || !!this.sheet);

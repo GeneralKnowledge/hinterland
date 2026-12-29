@@ -10,6 +10,7 @@ import { USES } from './uses.js';
 import { Seated, home } from './seat.js';
 import { Held } from './held.js';
 import { AtWork, holding } from './atwork.js';
+import { Pictures, SIDES, ACROSS } from './pictures.js';
 const CLOTH = 0,
   HOSE = 1,
   SKIN = 2,
@@ -43,7 +44,8 @@ const OF = {
 
 // moved: for a body posed by clips (moves.js), whose limbs bend smoothly and where every point says which two parts carry it.
 // far: for the hundreds in the distance; 'armed' if one is to see what they fight with. fine: for the few near enough to talk to, who have fingers.
-export function shape(moved = false, far = false, fine = false) {
+// coarse: everything that `rest` has on, with fewer corners: for whoever is a street's width off, and for everybody's shadow.
+export function shape(moved = false, far = false, fine = false, coarse = false) {
   const P = [],
     N = [],
     S = [],
@@ -51,12 +53,13 @@ export function shape(moved = false, far = false, fine = false) {
   // Rings [x, y, z, half width, half depth] of n points, closed at both ends if they are small there. lean: which way along the tube is up its rings.
   const tube = (bone, mat, rings, n = 7, flat = false) => {
     if (fine) n = Math.round(n * 1.5);
+    if (coarse) n = Math.max(3, Math.round(n * 0.6));
     if (far === 'armed' && (bone === 10 || bone === 14 || bone === 15 || bone === 20)) n = 4;
     else if (far) {
       if (bone === 10 || (bone > 11 && bone < 15) || bone > 20) return;
       n = bone === 0 ? 6 : bone === 11 ? 3 : 4;
     }
-    if (moved && !far && !flat && bone < 9)
+    if (moved && !far && !coarse && !flat && bone < 9)
       rings = rings.flatMap((r, i) => {
         const q = rings[i + 1],
           k = q ? Math.min(3, Math.floor(Math.abs(q[1] - r[1]) / 0.075)) : 0;
@@ -835,7 +838,12 @@ function carried(P, S) {
 const NONE = [0, 0, 0, 0], // nobody in particular's clothes
   SITS = 2 ** 18; // with the first number of `fit`, above what clothes.js has in it: how far they have sat down, in 7 steps
 const FEW = 10, // how many have fingers at once
-  NEAR = 16; // metres
+  NEAR = 16, // metres
+  OFF = 22, // from here on nobody can count the corners of a sleeve
+  DIM = 46, // from here on a tenth of the points will do, and a hat is a colour
+  DARK = 75, // beyond the finest map of shadows nobody's own can be told
+  ROW = ['aAt', 'aHow', 'aDo', 'aWho', 'aFit'],
+  BALL = new THREE.Sphere();
 export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4, mace: 5, drum: 6 },
   // What is worn, one bit each: 16 * 2 ** (its piece in shape() - 20). dark, bare, face, chest and scar only colour what is there: a hide that is nearly black,
   // no shirt, fresh wounds across the face or the chest, an old one.
@@ -874,16 +882,17 @@ export function guise(id, { sign = null, skins = 1, first = false } = {}) {
 }
 export class Crowd {
   // uFolk: { value: [colour of each people] }; uFire: { value: Vector4 }, the nearest fire and how strong it is. mat: what things made with a Mason
-  // are drawn with. With it (and stage.moves) people really hold their tools, baskets and buckets (uses.js); without, these are part of the body's shape.
+  // are drawn with. into: a THREE.Group that stands at 0, 0, 0, for people in a room of their own (stage.enter): they are put in it, and lit by its lamps. With mat (and stage.moves) people really hold their tools, baskets and buckets (uses.js); without, these are part of the body's shape.
   constructor(
     stage,
-    { max = 64, uFolk, uFire, uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) }, mat },
+    { max = 64, uFolk, uFire, uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) }, mat, into = null },
   ) {
     this.stage = stage;
-    this.max = max;
+    this.max = max += stage.moves ? FEW : 0;
     this.moves = stage.moves;
+    this.into = into;
     if (mat && this.moves) {
-      this.held = new Held(stage, mat, max * 2);
+      this.held = new Held(stage, mat, max * 2, into);
       this.moves.uses = USES;
     }
     this.from = { value: new THREE.Vector3() };
@@ -891,75 +900,111 @@ export class Crowd {
     this.n = 0;
     this.tick = 0;
     this.uniforms = { uFrom: this.from, uFolk, uFire, uBounce };
-    this.rest = this.#layer(shape(!!this.moves), max);
-    // Those near enough to be looked in the eye have faces and fingers. There are never more than FEW of them, so a crowd costs what it did.
-    this.few = this.moves && this.#layer(shape(true, false, true), FEW, shape(true));
-    this.base = { x: 0, y: 0, z: 0 };
-    stage.before.push(() =>
-      this.from.value.set(this.base.x - stage.eye.x, this.base.y - stage.eye.y, this.base.z - stage.eye.z),
-    );
-  }
-  // So many bodies of one shape in one draw. dark: the shape their shadow has, if it is another.
-  #layer(g, max, dark) {
-    const { stage } = this,
-      o = { max, n: 0, at: {}, shapes: dark ? [g, dark] : [g] },
-      u = { ...this.uniforms },
-      defines = { FOLKS: u.uFolk.value.length };
-    for (const k of ['aAt', 'aHow', 'aDo', 'aWho', 'aFit']) {
-      o.at[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(
-        THREE.DynamicDrawUsage,
-      );
-      for (const s of o.shapes) s.setAttribute(k, o.at[k]);
-    }
-    for (const s of o.shapes) s.instanceCount = 0;
+    // What is known of each, a row for a person: where they are, how they stand, what they have on.
+    this.row = {};
+    for (const k of ROW) this.row[k] = new Float32Array(max * 4);
     if (this.moves) {
-      o.pose = new Float32Array(max * PARTS * 8);
-      u.tPose = { value: (o.poses = poses(o.pose, max)) };
-      defines.MOVES = 1;
+      this.pose = new Float32Array(max * PARTS * 8);
+      this.uniforms.tPose = { value: (this.poses = poses(this.pose, max)) };
     }
-    o.mesh = new THREE.Mesh(g, stage.mat(G.crowdV, G.crowdF, u, { side: THREE.DoubleSide, defines }));
-    o.shadow = new THREE.Mesh(
-      dark ?? g,
-      stage.mat(G.crowdShadeV, 'void main(){gl_FragColor=vec4(1.);}', u, {
-        side: THREE.DoubleSide,
-        defines: this.moves ? { MOVES: 1 } : {},
-      }),
+    const see = [
+        G.crowdV,
+        G.crowdF,
+        { side: THREE.DoubleSide, defines: { FOLKS: uFolk.value.length, ...(into && { DEEP: 1 }) } },
+      ],
+      room = into ?? stage.scene, // a room of its own has no sun, and so no shadows of it
+      dark = [G.crowdShadeV, 'void main(){gl_FragColor=vec4(1.);}', { side: THREE.DoubleSide, defines: {} }];
+    // Those near enough to be looked in the eye have faces and fingers, never more than FEW of them; the rest are plainer from OFF on. Only those who
+    // can be in the picture are drawn. Their shadows are everybody's, also of whoever stands behind one, and there the plain shape will always do.
+    if (this.moves) {
+      this.few = this.#layer(shape(true, false, true), FEW, see, room);
+      this.off = this.#layer(shape(true, false, false, true), max, see, room);
+      this.dim = !into && this.#layer(shape(true, 'armed'), max, [see[0], see[1], { ...see[2], defines: { ...see[2].defines, PLAIN: 1 } }], room); // prettier-ignore
+      this.shadow = !into && this.#layer(shape(true, false, false, true), max, dark, stage.shade);
+      this.gloom = !into && this.#layer(shape(true, 'armed'), max, [dark[0], dark[1], { ...dark[2], defines: { PLAIN: 1 } }], stage.shade); // prettier-ignore
+    } else this.shadow = !into && this.#layer(shape(), max, dark, stage.shade);
+    this.rest = this.#layer(shape(!!this.moves), max, see, room);
+    this.layers = [this.few, this.rest, this.off, this.dim, this.shadow, this.gloom].filter(Boolean);
+    this.base = { x: 0, y: 0, z: 0 };
+    if (!into) stage.before.push(() => this.settle());
+  }
+  // The eye has moved since show(). In a room of its own whoever has this calls it (stage.deep.before).
+  settle() {
+    const { base: b, from } = this,
+      { eye } = this.stage;
+    from.value.set(b.x - eye.x, b.y - eye.y, b.z - eye.z);
+    this.#sort();
+  }
+  // So many bodies of one shape in one draw.
+  #layer(g, max, [v, f, how], into) {
+    const o = { g, max, n: 0, at: {} },
+      put = (k, size) => {
+        o.at[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * size), size).setUsage(THREE.DynamicDrawUsage); // prettier-ignore
+        g.setAttribute(k, o.at[k]);
+      };
+    for (const k of ROW) put(k, 4);
+    if (this.moves) put('aRow', 1);
+    g.instanceCount = 0;
+    o.mesh = new THREE.Mesh(
+      g,
+      this.stage.mat(v, f, { ...this.uniforms, ...(this.into && this.stage.deepU) }, { ...how, defines: { ...how.defines, ...(this.moves && { MOVES: 1 }) } }), // prettier-ignore
     );
-    for (const m of [o.mesh, o.shadow]) m.frustumCulled = false;
-    o.mesh.renderOrder = 1;
-    stage.scene.add(o.mesh);
-    stage.shade.add(o.shadow);
+    o.mesh.frustumCulled = false;
+    if (into !== this.stage.shade) o.mesh.renderOrder = 1;
+    into.add(o.mesh);
     return o;
+  }
+  // Before every picture: who is in it, and how closely one can look at them.
+  #sort() {
+    const { stage, row, layers, few, rest, off, dim, shadow, gloom } = this,
+      { x, y, z } = this.from.value,
+      A = row.aAt,
+      zoom = Math.tan((stage.cam.fov * Math.PI) / 360) / 0.7, // through a long lens what is far is near
+      far = [];
+    for (const o of layers) o.n = 0;
+    const put = (o, i) => {
+      const n = o.n++;
+      for (const k of ROW) for (let j = 0; j < 4; j++) o.at[k].array[n * 4 + j] = row[k][i * 4 + j];
+      if (o.at.aRow) o.at.aRow.array[n] = i;
+    };
+    for (let i = 0; i < this.n; i++) {
+      const X = A[i * 4] + x,
+        Y = A[i * 4 + 1] + y,
+        Z = A[i * 4 + 2] + z;
+      const d = Math.hypot(X, Y, Z) * Math.min(1, zoom);
+      const fur = Math.max(0, row.aDo[i * 4 + 2]) & FURS; // which only the full shape has
+      if (shadow && (d < DARK || !gloom)) put(gloom && d > OFF && !fur ? gloom : shadow, i);
+      BALL.center.set(X, Y + 1, Z);
+      BALL.radius = 1.7 * A[i * 4 + 3];
+      if (this.into || stage.frustum.intersectsSphere(BALL)) far.push([d, i, fur]);
+    }
+    if (few && far.length > 1) far.sort((a, b) => a[0] - b[0]);
+    for (const [d, i, fur] of far) put(few && d < NEAR && few.n < FEW ? few : dim && d > DIM && !fur ? dim : off && d > OFF ? off : rest, i);
+    for (const o of layers) {
+      o.g.instanceCount = o.n;
+      o.mesh.visible = o.n > 0;
+      if (o.n) for (const k in o.at) o.at[k].needsUpdate = true;
+    }
   }
   // list: [{ id, x, y, z, yaw, tall, build (0; -1 lean .. 1 stout), folk, tone, hood, stoop, work, sit, gear, look, fit (clothes.js) }]. dt in seconds. Returns nothing; what each is doing now is in `known`.
   show(list, dt) {
     const { eye } = this.stage;
     this.tick++;
-    this.n = this.rest.n = 0;
+    this.n = 0;
     this.held?.begin();
     this.base = { x: eye.x, y: eye.y, z: eye.z };
-    let close = 0;
-    const wild = list.some(p => p.gear === GEAR.drum || (p.wear ?? 0) & FURS);
-    if (this.few) {
-      // how near one must be to have a face: as near as leaves room for all who do
-      this.few.n = 0;
-      const d = (this.nearest ??= []);
-      d.length = 0;
-      for (const p of list) {
-        const a = (p.x - eye.x) ** 2 + (p.y - eye.y) ** 2 + (p.z - eye.z) ** 2;
-        if (a < NEAR * NEAR) d.push(a);
-      }
-      close = d.length > FEW ? d.sort((a, b) => a - b)[FEW - 1] : NEAR * NEAR;
-    }
+    const wild = list.some(p => p.gear === GEAR.drum || (p.wear ?? 0) & FURS),
+      set = (l, n, a, b, c, d) => (
+        (l[n * 4] = a),
+        (l[n * 4 + 1] = b),
+        (l[n * 4 + 2] = c),
+        (l[n * 4 + 3] = d)
+      );
     const e = k => 1 - Math.exp(-dt * k);
     for (const p of list) {
-      const o =
-        close && (p.x - eye.x) ** 2 + (p.y - eye.y) ** 2 + (p.z - eye.z) ** 2 <= close && this.few.n < FEW
-          ? this.few
-          : this.rest;
-      if (o.n >= o.max) continue;
-      const n = o.n++,
-        { aAt: A, aHow: H, aDo: D, aWho: W, aFit: F } = o.at,
+      if (this.n >= this.max) break;
+      const n = this.n,
+        { aAt: A, aHow: H, aDo: D, aWho: W, aFit: F } = this.row,
         fit = p.fit ?? NONE;
       let k = this.known.get(p.id);
       if (!k || Math.hypot(p.x - k.x, p.z - k.z) > 5)
@@ -977,6 +1022,8 @@ export class Crowd {
             look: 0,
           }),
         );
+      const begins = this.moves && p.from && !(k.seen >= this.tick - 1) && p.from; // they were a picture until now (Throng), and go on as they were
+      if (begins) Object.assign(k, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, go: Math.min(4, (p.go ?? 0) / (1.35 * (p.tall ?? 1))) }); // prettier-ignore
       k.seen = this.tick;
       const dx = p.x - k.x,
         dz = p.z - k.z,
@@ -995,25 +1042,29 @@ export class Crowd {
       k.y += (p.y - k.y) * (far > 0 ? e(12) : 1);
       k.go += (Math.min(this.moves ? 4 : 1.6, v / (1.35 * tall)) - k.go) * e(7);
       k.ph += (far / (0.68 * tall * (0.55 + 0.45 * Math.max(0.6, k.go)))) * 3.14159 * (v > 0.05 ? 1 : 0);
+      // flips: how often they have rolled over, for which a pose does the turning
+      if (p.flips !== k.flips && k.flips !== undefined) k.yaw += Math.PI;
+      k.flips = p.flips;
       k.yaw += wrap(p.yaw - k.yaw) * e(p.fray ? 14 : 5);
       const still = k.go < 0.25 ? 1 : 0;
       k.work += ((p.down ? 2 : p.work * still) - k.work) * e(p.down ? 9 : 5);
       k.sit += (p.sit * still - k.sit) * e(3);
       k.look += (Math.max(-1.1, Math.min(1.1, p.look ?? 0)) - k.look) * e(4);
-      A.setXYZW(n, k.x - eye.x, k.y - eye.y, k.z - eye.z, tall);
-      H.setXYZW(n, k.yaw, this.moves ? 0 : k.ph, k.go, this.moves ? (p.build ?? 0) : (p.stoop ?? 0));
-      D.setXYZW(
+      set(A, n, k.x - eye.x, k.y - eye.y, k.z - eye.z, tall);
+      set(H, n, k.yaw, this.moves ? 0 : k.ph, k.go, this.moves ? (p.build ?? 0) : (p.stoop ?? 0));
+      set(
+        D,
         n,
         k.work,
-        k.sit,
+        this.moves ? Math.max(k.mover?.roar ?? 0, 0.6 * (k.mover?.call ?? 0)) : k.sit,
         (this.moves && k.sit > 0.5 && p.gear !== GEAR.sword && p.gear !== GEAR.drum ? -1 : (p.gear ?? -1)) +
           (p.wear ?? 0),
         (p.id * 0.618) % 1,
       );
-      W.setXYZW(n, p.folk, p.tone ?? 0.5, +(p.hood ?? 0), k.look);
-      F.setXYZW(n, fit[0] + Math.round(k.sit * 7) * SITS, fit[1], fit[2], fit[3]);
+      set(W, n, p.folk, p.tone ?? 0.5, +(p.hood ?? 0), k.look);
+      set(F, n, fit[0] + Math.round(k.sit * 7) * SITS, fit[1], fit[2], fit[3]);
       k.row = n;
-      k.pose = o.pose;
+      k.pose = this.pose;
       k.p = p;
       if (this.moves) {
         const { held } = this;
@@ -1043,21 +1094,23 @@ export class Crowd {
             k.mover.second = (M, a, dt, out, o) => k.busy.second(M, a, dt, out, o, k.p, k.mover);
           }
         }
-        k.mover.show(this.moves, p, k.go * 1.35 * tall, dt, this.stage.U.uTime.value, o.pose, n * PARTS * 8);
+        if (begins?.clip) Object.assign(k.mover, { now: begins.clip, t: begins.t, was: null, fade: 1, busy: 0 });
+        k.mover.show(
+          this.moves,
+          p,
+          k.go * 1.35 * tall,
+          dt,
+          this.stage.U.uTime.value,
+          this.pose,
+          n * PARTS * 8,
+        );
         if (held) this.#things(k, tall, D, H, n);
       }
       this.n++;
     }
     this.held?.end();
-    for (const o of this.few ? [this.rest, this.few] : [this.rest]) {
-      for (const s of o.shapes) {
-        s.instanceCount = o.n;
-        s.setDrawRange(0, wild ? Infinity : s.userData.plain);
-      }
-      o.mesh.visible = o.shadow.visible = o.n > 0;
-      for (const k in o.at) o.at[k].needsUpdate = true;
-      if (this.moves) o.poses.needsUpdate = true;
-    }
+    for (const { g } of this.layers) g.setDrawRange(0, wild ? Infinity : g.userData.plain);
+    if (this.moves) this.poses.needsUpdate = true;
     if (this.tick % 240 === 0)
       for (const [id, k] of this.known) if (k.seen < this.tick - 200) this.known.delete(id);
   }
@@ -1076,11 +1129,11 @@ export class Crowd {
         open,
       );
     }
-    let gear = D.getZ(n);
+    let gear = D[n * 4 + 2];
     // a hoe or a basket that is held for real, or was put away for now
     if (k.has && k.sit <= 0.5 && (p.gear === GEAR.tool || p.gear === GEAR.basket)) gear += -1 - p.gear;
-    D.setZ(n, gear);
-    H.setY(n, (B.shut[0] ? 1 : 0) + (B.shut[1] ? 2 : 0)); // which hands are closed
+    D[n * 4 + 2] = gear;
+    H[n * 4 + 1] = (B.shut[0] ? 1 : 0) + (B.shut[1] ? 2 : 0); // which hands are closed
   }
   // Somebody as something that can be hit, as they were drawn last; null for whoever is not drawn, or has no pose of their own.
   solid(id) {
@@ -1170,8 +1223,11 @@ export class Crowd {
   }
 }
 
-// Hundreds more, further off: the same people drawn with a tenth of the points and posed from a table made beforehand, so that each costs next to nothing.
+// Hundreds more, further off, posed from a table made beforehand. Whoever is only a few dots tall is a picture of themselves (pictures.js), two triangles; as
+// long as there is no picture yet, or through a long lens, they are bodies with a tenth of the points. Nobody who uses this has to know which.
 // uFolk, uFire, uBounce as for the crowd; clips: the names of those there may be.
+const FADE = 0.3, // seconds for a body to become a picture, or the other way about
+  FAR = 1.25; // how many dots of the screen one dot of a picture may cover
 export class Throng {
   constructor(
     stage,
@@ -1183,60 +1239,152 @@ export class Throng {
     this.max = max;
     this.moves = moves;
     this.table = moves.table(clips);
-    this.g = shape(true, armed ? 'armed' : true);
     this.from = { value: new THREE.Vector3() };
+    this.tick = 0;
+    this.dt = 0;
     this.n = 0;
-    const at = (this.at = {});
-    for (const k of ['aAt', 'aHow', 'aDo', 'aWho', 'aFit']) {
-      at[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(
-        THREE.DynamicDrawUsage,
-      );
-      this.g.setAttribute(k, at[k]);
-    }
-    this.g.instanceCount = 0;
-    this.mesh = new THREE.Mesh(
-      this.g,
-      stage.mat(
-        G.crowdV,
-        G.crowdF,
-        { uFrom: this.from, uFolk, uFire, uBounce, tPose: { value: this.table.texture } },
-        { side: THREE.DoubleSide, defines: { FOLKS: uFolk.value.length, MOVES: 1, TABLE: 1 } },
-      ),
+    const root = stage.root ?? stage;
+    this.pictures = root.pictures ??= new Pictures(root, shape(true, 'armed'));
+    const u = { uFrom: this.from, uFolk, uFire, uBounce },
+      defines = { FOLKS: uFolk.value.length };
+    this.bodies = this.#layer(
+      shape(true, armed ? 'armed' : true),
+      ['aAt', 'aHow', 'aDo', 'aWho', 'aFit'],
+      stage.mat(G.crowdV, G.crowdF, { ...u, tPose: { value: this.table.texture } }, { side: THREE.DoubleSide, defines: { ...defines, MOVES: 1, TABLE: 1, PLAIN: 1 } }), // prettier-ignore
     );
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 1;
-    stage.scene.add(this.mesh);
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3)); // prettier-ignore
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.flat = this.#layer(
+      g,
+      ['aAt', 'aDo', 'aWho', 'aFit', 'aCell', 'aBox'],
+      stage.mat(G.pictureV, G.pictureF, { ...u, ...this.pictures.uniforms }, {
+        defines,
+        alphaToCoverage: true, // how much of a dot they fill goes there, and must not end up in the page's own see-through
+        blending: THREE.CustomBlending,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.ZeroFactor,
+        blendSrcAlpha: THREE.ZeroFactor,
+        blendDstAlpha: THREE.OneFactor,
+      }),
+    );
     this.base = { x: 0, y: 0, z: 0 };
     stage.before.push(() =>
       this.from.value.set(this.base.x - stage.eye.x, this.base.y - stage.eye.y, this.base.z - stage.eye.z),
     );
   }
+  #layer(g, names, mat) {
+    const o = { g, n: 0, at: {}, mesh: new THREE.Mesh(g, mat) };
+    for (const k of names) {
+      o.at[k] = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4).setUsage(THREE.DynamicDrawUsage); // prettier-ignore
+      g.setAttribute(k, o.at[k]);
+    }
+    g.instanceCount = 0;
+    o.mesh.frustumCulled = false;
+    o.mesh.renderOrder = 1;
+    this.stage.scene.add(o.mesh);
+    return o;
+  }
   begin() {
-    const { eye } = this.stage;
-    this.n = 0;
+    const { eye, U } = this.stage,
+      t = U.uTime.value;
+    this.dt = Math.max(0, Math.min(0.2, t - (this.last ?? t)));
+    this.last = t;
+    this.tick++;
+    this.n = this.bodies.n = this.flat.n = 0;
+    this.px = this.pictures.px;
     this.base = { x: eye.x, y: eye.y, z: eye.z };
   }
-  // One more. clip: what they do; t: how many seconds into it.
-  add(x, y, z, yaw, tall, clip, t, folk, tone, hood, gear, fit = NONE) {
-    const { at, base: b, n } = this;
-    if (n >= this.max) return;
-    const [first, rows, long] = this.table.at[clip] ?? this.table.at['idle-a'],
-      u = t / long;
-    at.aAt.setXYZW(n, x - b.x, y - b.y, z - b.z, tall);
-    at.aHow.setXYZW(n, yaw, first + Math.floor((u - Math.floor(u)) * rows), 0, 0);
+  // What is remembered of somebody from one frame to the next, so that they go from body to picture and back without a jerk; kept on whatever stands for them.
+  of(who) {
+    return (who.afar ??= { clip: '', t: 0, w: 1, seen: -9, bodied: -9 });
+  }
+  // Whether somebody who has just become a picture should keep their body for the moment it takes.
+  lingers(who) {
+    const q = this.of(who);
+    return q.bodied >= this.tick - 1 && (q.w < 1 || q.seen < this.tick - 1);
+  }
+  // Said of everybody who has a body now: a picture they were a moment ago goes slowly. Returns how much of it there still is.
+  bodied(who, over = false) {
+    const q = this.of(who);
+    q.bodied = this.tick;
+    if (over) {
+      // on their way to being a picture
+      if (q.seen < this.tick - 1) q.w = 0;
+      return (q.w = Math.min(1, q.w + this.dt / FADE));
+    }
+    return (q.w = q.seen < this.tick - 1 ? 0 : Math.max(0, q.w - this.dt / FADE));
+  }
+  // How far into which movement somebody is. does: as habit() in moves.js has it: [clip, how fast]; mover: that of their body, if they have or just had one,
+  // which they go on from.
+  step(who, [clip, rate], mover) {
+    const q = this.of(who),
+      { at } = this.table;
+    if (!at[clip]) clip = 'idle-a';
+    const had = q.seen >= this.tick - 1,
+      from = q.bodied >= this.tick - 1 && mover?.now ? mover : had && q.clip !== clip ? { now: q.clip, t: q.t } : null, // prettier-ignore
+      legs = /^walk|^jog|^sprint|-run$/;
+    if (from) {
+      if (from.now === clip) q.t = from.t;
+      else if (legs.test(clip) && legs.test(from.now)) q.t = (from.t / this.moves.long(from.now)) * at[clip][2];
+    } else if (!had) q.t = hash(who.i ?? who.id ?? 0, 8, 931) * at[clip][2];
+    if (!(from && from === mover)) q.t += this.dt * rate;
+    q.clip = clip;
+    if (q.bodied < this.tick - 1) q.w = 1;
+    q.seen = this.tick;
+    return q;
+  }
+  // One more. clip: what they do; t: how many seconds into it; w: how much of them is there, while they change from a body or into one.
+  add(x, y, z, yaw, tall, clip, t, folk, tone, hood, gear, fit = NONE, w = 1) {
+    const { base: b, table, pictures } = this;
+    if (this.n >= this.max) return;
+    const [first, rows, long] = table.at[clip] ?? table.at['idle-a'],
+      X = x - b.x,
+      Y = y - b.y,
+      Z = z - b.z,
+      d = Math.hypot(X, Y + 0.9 * tall, Z) || 1,
+      wear = Math.floor((gear + 1) / 16),
+      own = gear - wear * 16,
+      seen = (own === GEAR.spear || own === GEAR.sword || own === GEAR.mace ? own : -1), // prettier-ignore
+      on = (wear * 16) & (WEAR.helmet | WEAR.shield | WEAR.tall),
+      high = Math.asin(Math.min(1, -(Y + 0.9 * tall) / d)), // how far they are looked down on
+      p = pictures.of(
+        table,
+        table.at[clip] ? clip : 'idle-a',
+        fit[3] > 0 ? (fit[0] % 2 ? 2 : 1) : 0,
+        seen,
+        on,
+        high,
+      ),
+      u = t / long - Math.floor(t / long);
+    let o = this.bodies;
+    if (p && (this.px * tall) / d < p.sharp * FAR) o = this.flat;
+    else if (w < 0.5) return;
+    const n = o.n++,
+      { at } = o;
+    this.n++;
+    at.aAt.setXYZW(n, X, Y, Z, tall);
     at.aDo.setXYZW(n, 0, 0, gear, tone);
     at.aWho.setXYZW(n, folk, tone, hood, 0);
     at.aFit.setXYZW(n, fit[0], fit[1], fit[2], fit[3]);
-    this.n = n + 1;
+    if (o === this.bodies) return void at.aHow.setXYZW(n, yaw, first + Math.floor(u * rows), 0, 0);
+    const s = p.strips[Math.floor(u * p.strips.length)],
+      away = yaw - Math.atan2(-X, -Z), // 0: they turn their back
+      side = Math.round((away / 6.2831853) * SIDES);
+    at.aCell.setXYZW(n, (s % ACROSS) * SIDES + (((side % SIDES) + SIDES) % SIDES), Math.floor(s / ACROSS), w, Math.cos(away));
+    at.aBox.setXYZW(n, p.box[0], p.box[1], p.box[2], Pictures.stretch(p, high));
   }
   end() {
-    this.g.instanceCount = this.n;
-    this.mesh.visible = this.n > 0;
-    for (const k in this.at) {
-      const a = this.at[k];
-      a.clearUpdateRanges();
-      a.addUpdateRange(0, this.n * 4);
-      a.needsUpdate = true;
+    for (const o of [this.bodies, this.flat]) {
+      o.g.instanceCount = o.n;
+      o.mesh.visible = o.n > 0;
+      if (o.n)
+        for (const k in o.at) {
+          const a = o.at[k];
+          a.clearUpdateRanges();
+          a.addUpdateRange(0, o.n * 4);
+          a.needsUpdate = true;
+        }
     }
   }
 }

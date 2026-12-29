@@ -5,7 +5,7 @@ import { Clip, LEVELS, WALK, S0 } from './ground.js';
 import { Sky, makeStars } from './sky.js';
 import { paintSurfaces } from './surfaces.js';
 import { hash, smooth } from './random.js';
-import { Mason } from './blocks.js';
+import { Mason, given, GIVEN } from './blocks.js';
 import { Meteors } from './storms.js';
 import { Frame, TOUCH } from './frame.js';
 import { light as roomLight } from './roomlight.js';
@@ -111,6 +111,7 @@ export class Stage extends Frame {
       powerPreference: 'high-performance',
     }));
     r.autoClear = false;
+    canvas.addEventListener('webglcontextrestored', () => GIVEN.any && location.reload());
     r.debug.checkShaderErrors = window.BASE_TEST === true; // asking makes the browser wait for each program in turn
     this.cam = new THREE.PerspectiveCamera(62, 1, 0.22, 26000);
     this.cam.rotation.order = 'YXZ';
@@ -215,7 +216,7 @@ export class Stage extends Frame {
       uStormy: u(0),
       uDusk: u(0),
       uAur: u(0),
-      uHallC: u(new THREE.Vector4()), // the inside of a house near by (hall.js)
+      uHallC: u(new THREE.Vector4(0, 0, 0, 0)), // the inside of a house near by (hall.js); w 0: there is none
       uHallH: u(new THREE.Vector4(1, 1, 1, 0)),
       uHallD: u(new THREE.Vector4()),
       uHallL: u(Array.from({ length: 4 }, () => new THREE.Vector4())),
@@ -285,6 +286,7 @@ export class Stage extends Frame {
         return q;
       }),
       p = Object.assign(Object.create(this), {
+        root: this.root ?? this,
         scene: g[0],
         solid: g[1],
         shade: g[2],
@@ -380,7 +382,7 @@ export class Stage extends Frame {
     for (const c of this.casc) c.dirty = true;
   }
   mesh(mason, at, rooms) {
-    const m = new THREE.Mesh(mason.geometry(), rooms?.length ? this.stoneMat(rooms) : this.stone);
+    const m = new THREE.Mesh(given(mason.geometry()), rooms?.length ? this.stoneMat(rooms) : this.stone);
     m.renderOrder = 1;
     return this.put(m, at);
   }
@@ -665,6 +667,7 @@ export class Stage extends Frame {
   // Somewhere new, all at once.
   // A room of its own, away from the world: only it is drawn, by its own lamps. sky: whether it is open above.
   // lamps: [{ at:[x,y,z] in the world, c:[r,g,b], r: reach }], at most three. null to come back out.
+  // before(): called each time before it is drawn, when the eye is set.
   // things: what the walker bumps into there, [{ d: { x, y, z, yaw }, solids }]. Given these, the room's light is worked
   // out as it opens: lamps throw soft shadows, corners are darker, and walls hand on their colour.
   enter(deep) {
@@ -745,7 +748,10 @@ export class Stage extends Frame {
         (0.05 + 0.05 * this.overcast + 0.24 * U.uNight.value) * light * power,
       );
     }
-    if (this.deep) return this.#drawDeep();
+    if (this.deep) {
+      this.deep.before?.();
+      return this.#drawDeep();
+    }
     const { low, top } = clip,
       n = top - low;
     if (full || low < (this.shaded ?? low)) for (let l = low; l < top; l++) this.#shadeDunes(l);

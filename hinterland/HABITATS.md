@@ -78,16 +78,65 @@ ducklings with her, in late spring and summer; in winter there are more ducks, f
 Swans live in pairs and are fierce about their water: one pair to a lake*. With young beside them the cob raises his wings, hisses and comes on. Here he never does more than that*, and they do not fly*.
 The young are grey until winter*. Nobody can hunt either yet.
 
+## What grows where
+
+One rule for all of it, in `base/niche.js`: rain against what the sun takes back, water in the ground, soil, and warmth. Each kind says what it bears of each, the
+strongest mostly wins, and every kind has patches of its own, so woods change from one hillside to the next. There is no list for a land or a place: give the rule other
+numbers and other trees come up by themselves. The numbers in it are Claude's reading of the pages below, set by eye*.
+
+| Kind | Where, in life and here | What was wrong before |
+| --- | --- | --- |
+| **Oak** | Heavy, rich ground | It also stood on the banks of brooks |
+| **Beech** | Light, well drained ground* | |
+| **Scots pine**, with **heather** | Poor sand, where leafy trees do less well; an open wood. Heather flowers at the end of summer* | Dark firs stood there, in the lowland. In that part of Europe they are trees of the mountains |
+| **Birch** | Wherever light has got in*, and on sand | It had the banks of the brooks |
+| **Alder** and **willow** | High ground water: brooks, lakes, the rim of a marsh | There was no alder, and willow only in the valley |
+| **Holm oak**, in **dry grass** | Between the forest and the sand, far apart*, never bare | Leafy wood simply grew thinner until the sand began |
+| **Grey bushes** (wormwood, saltbush) | Dry grassland, further and further apart* | Nothing |
+| **Tamarisk** | In the desert, only where water runs together: hollows and the foot of rocks. In the lived-in desert, not in the old one, whose dunes wander | Nothing grew in the sand outside an oasis |
+| **Fir, larch, stone pine** | By height, see below | |
+
+How much rain there is, is `where.rain(x, z)` in `js/lands.js`: 1 in the forest and less and less over the last kilometre before the sand. `js/dryland.js` has everything of the dry side.
+Trees that were already planted by people, oases, worked woods and pollards are as they were.
+
+## Up the mountains
+
+What grows changes with height, as in the Alps, squeezed into a land whose highest peak is 1,719 m*. `belt(x, z)` in `valley/js/grows.js` says how far up a place is; slopes that face the sun are up to 70 m ahead*.
+
+| Belt | From about | What stands there |
+| --- | --- | --- |
+| 0 to 1 | the valley floor | leafy wood |
+| 1 to 2 | 240 m | dark firs |
+| 2 to 3 | 470 m | larch and stone pine, smaller and further apart as one climbs; heath with alpine roses begins |
+| 3 to 4 | 690 m | mountain pine lying low, heath, juniper; no trees |
+| 4 to 5 | 830 m | short turf with drifts of blue, yellow, white and pink flowers |
+| 5 and up | 1,020 m | stone and snow |
+
+- Larches go gold in autumn and stand bare in winter; stone pines and mountain pines stay green. Bilberry goes red.
+- Green alder has the gullies, where avalanches slide and break anything stiffer, and the banks of water.
+- Cotton grass and kingcups stand on wet ground above 230 m, wherever `out.rock` is just below 0. There is none up there yet: it waits for the springs and streams of `weir/`.
+- Mountain land that is counted to the forest follows the same rule from 300 m up. Before that, oaks stood in the snow there.
+
 ## The year
 
 `base/foliage.js` says how far on the year is, and everything green is drawn by it. A year is 96 days.
 
 - Leaves turn from the start of autumn and have come down by midwinter; the twigs stay, and the fallen leaves lie on the ground. Firs, ferns, palms and ivy keep theirs.
+- Snow (`base/snow.js`): above about 900 m it lies all year, and in winter down to about 440 m. That is only the rim of the green valley; the rest of the land has no mountains. Lower down it falls three to five times a winter, on days that differ every year and in every world. Most falls whiten only the hills and the colder places, about one in four covers everything but the sand, and each melts within a few days. How cold a place is, is a choice, not measured from anything*.
 - Grass and reeds go pale from late summer and stay so until spring*.
 - Marshes stand some 14 cm higher at the end of winter and 22 cm lower when summer ends*. Lilies die back for the winter*, and most flowers with them.
 
 ## From
 
+[Alder](https://www.forestresearch.gov.uk/tools-and-resources/tree-species-database/common-or-black-alder-car/) ·
+[Scots pine woods](https://eunis.eea.europa.eu/habitats/8210) ·
+[Norway spruce](https://en.wikipedia.org/wiki/Picea_abies) ·
+[Between the woods and the Sahara](https://en.wikipedia.org/wiki/Mediterranean_dry_woodlands_and_steppe) ·
+[Holm oak woods](https://en.wikipedia.org/wiki/Mediterranean_woodlands_and_forests) ·
+[Trees in dry river beds](https://www.mdpi.com/2571-8789/5/2/23/html) ·
+[Tamarisk](https://en.wikipedia.org/wiki/Tamarix) ·
+[Belts of the Alps and the last trees](https://microsite.geo.uzh.ch/alpecole/static/course/lessons/12/12b.htm) ·
+[Green alder](https://ies-ows.jrc.ec.europa.eu/efdac/download/Atlas/pdf/Alnus_viridis.pdf) ·
 [Moss](https://www.naturalnavigator.com/the-library/the-truth-about-moss/) ·
 [Lowland fen](https://www.wildlifetrusts.org/node/3150) ·
 [Steep cold streams](https://www.mass.gov/info-details/steep-cold-streams) ·

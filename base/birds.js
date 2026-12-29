@@ -78,6 +78,7 @@ export class Birds {
       perches,
       call,
       flocks: [],
+      streams: [],
       from: { value: new THREE.Vector3() },
       amount: 1,
     });
@@ -103,7 +104,8 @@ export class Birds {
     stage.scene.add(this.mesh);
   }
   // home: { x, z, r } the ground they keep to. high: how far above it they fly. shy: how near someone may come. sits: whether they come down.
-  // On what it gives back, `afoot` may be set if somebody else draws them while they stand (waders.js), `pecks` for a flock that feeds where it sits, and `spots` may be set: spots(n) gives [{ x, y, z }] to sit on, instead of the trees.
+  // On what it gives back, `wary` may be set: wary() gives [{ x, y, z }], others that they fly from; `afoot` if somebody else draws them while they
+  // stand (waders.js); `pecks` for a flock that feeds where it sits; and `spots`: spots(n) gives [{ x, y, z }] to sit on, instead of the trees.
   flock({
     n = 14,
     look = 'dark',
@@ -151,6 +153,108 @@ export class Birds {
     if (sits) this.#settle(f, true);
     this.flocks.push(f);
     return f;
+  }
+  // Many that leave one hole together, as bats do at dusk: a ribbon that pours out, climbs, wheels over the ground before it and goes off over the
+  // country, thicker here and thinner there. from: { x, y, z } the hole; yaw: which way it looks, as a door (its front to -z at 0); n: how many; secs: how long
+  // it takes until the last is out; high: how far above the ground they wheel; r: how wide; w: half the width of the hole. It is over by itself: gives { n, t, done }.
+  stream({
+    from,
+    yaw = 0,
+    n = 80,
+    secs = 18,
+    high = 20,
+    r = 20,
+    w = 0.5,
+    size = 0.4,
+    look = 'dark',
+    speed = 9,
+    turns = 1.6,
+  }) {
+    const f = [-Math.sin(yaw), -Math.cos(yaw)],
+      side = Math.random() < 0.5 ? -1 : 1,
+      off = yaw + R(-0.7, 0.7), // which way they go in the end
+      mid = [from.x + f[0] * (r + 16), from.z + f[1] * (r + 16)],
+      P = [];
+    // the way of the first, a point for each metre
+    let { x, y, z } = from,
+      a = yaw,
+      round = 0;
+    for (let i = 0; i < 700; i++) {
+      P.push([x, y, z]);
+      const up = this.ground(x, z) + high * (1 + 0.25 * Math.sin(i * 0.05)),
+        wheels = i > 12 && round < turns * 6.283;
+      let want = off;
+      if (i <= 12) want = yaw;
+      else if (wheels) {
+        // round the middle, and a little towards or away from it
+        const dx = x - mid[0],
+          dz = z - mid[1],
+          d = Math.hypot(dx, dz) || 1,
+          k = Math.max(-1, Math.min(1, (d - r * (0.8 + 0.3 * Math.sin(i * 0.021))) / (r * 0.6))),
+          gx = -dz * side - dx * k,
+          gz = dx * side - dz * k;
+        want = Math.atan2(-gx, -gz);
+      } else if (Math.hypot(x - from.x, z - from.z) > 190) break;
+      const e = Math.atan2(Math.sin(want - a), Math.cos(want - a)),
+        turn = Math.max(-0.085, Math.min(0.085, e * 0.12));
+      a += turn;
+      if (wheels) round += Math.abs(turn);
+      x -= Math.sin(a);
+      z -= Math.cos(a);
+      y = Math.max(y + Math.max(-0.3, Math.min(i < 4 ? 0.1 : 0.62, (up - y) * 0.09)), this.ground(x, z) + Math.min(5, 0.6 + i * 0.4)); // prettier-ignore
+    }
+    const s = {
+      ...{ P, n, size, look: LOOKS[look], speed, w, t: 0, done: false },
+      out: secs + (P.length / speed) * 1.05,
+      birds: Array.from({ length: n }, () => {
+        const q = Math.random();
+        // they come in gusts
+        return { wait: secs * (q + 0.045 * Math.sin(q * 41)), v: R(0.96, 1.04), a: R(0, 6.283), r: Math.sqrt(Math.random()), seed: Math.random() }; // prettier-ignore
+      }),
+    };
+    this.streams.push(s);
+    return s;
+  }
+  // Those of the streams, from the k-th place on in what is drawn.
+  #pour(dt, k, most) {
+    const { stage, streams, v, at, how, fold } = this,
+      from = this.from.value;
+    for (const s of streams) {
+      s.t += dt;
+      s.done = s.t > s.out;
+      const { P } = s;
+      for (const b of s.birds) {
+        const u = (s.t - b.wait) * s.speed * b.v;
+        if (k >= most) break;
+        if (u < 0 || u >= P.length - 2) continue;
+        const i = Math.floor(u),
+          q = u - i,
+          p = P[i],
+          o = P[i + 1],
+          far = P[Math.min(P.length - 1, i + 5)],
+          yaw = Math.atan2(p[0] - o[0], p[2] - o[2]),
+          bend = Math.atan2(p[0] - far[0], p[2] - far[2]) - yaw,
+          t = s.t * 1.7 + b.seed * 40,
+          open = Math.min(1, u / 45),
+          // the ribbon is as wide as the hole at first, and never as wide in two places
+          R = (s.w * 0.7 + open * (1.6 + 1.5 * Math.sin(u * 0.05 + s.t * 0.4))) * b.r,
+          a = b.a + 0.5 * Math.sin(u * 0.06) + 0.35 * Math.sin(t),
+          across = Math.cos(a) * R * 1.5 + 0.35 * open * Math.sin(t * 2.3),
+          x = p[0] + (o[0] - p[0]) * q + Math.cos(yaw) * across,
+          y = p[1] + (o[1] - p[1]) * q + Math.sin(a) * R * 0.8 + 0.25 * open * Math.sin(t * 3.1),
+          z = p[2] + (o[2] - p[2]) * q - Math.sin(yaw) * across;
+        v.center.set(x + from.x, y + from.y, z + from.z);
+        v.radius = 1;
+        if (!stage.frustum.intersectsSphere(v)) continue;
+        const end = Math.min(1, (P.length - u) / 30);
+        at.array.set([x, y, z, s.size * (0.85 + 0.3 * b.seed) * end], k * 4);
+        how.array.set([yaw + 0.3 * Math.cos(t * 2.3), Math.atan2(o[1] - p[1], 1) * 0.8, Math.max(-1, Math.min(1, Math.atan2(Math.sin(bend), Math.cos(bend)) * 2)) + 0.3 * Math.sin(t * 2.3), s.t * (56 + 12 * b.seed) + b.a], k * 4); // prettier-ignore
+        fold.array.set([0, s.look], k * 2);
+        k++;
+      }
+    }
+    if (streams.some(s => s.done)) this.streams = streams.filter(s => !s.done);
+    return k;
   }
   // Off to another place, all together, and round over it for so many seconds before they come down.
   go(f, home, { high = f.high, round = 20 } = {}) {
@@ -256,7 +360,9 @@ export class Birds {
       if (f.mood === 'sit') {
         let near = 1e9;
         for (const b of B) near = Math.min(near, Math.hypot(b.x - p.x, (b.y - p.y) * 0.8, b.z - p.z));
-        if (near < f.shy * (0.6 + 0.4 * Math.min(1, (p.v ?? 2) / 4))) this.#startle(f, p);
+        const other = f.wary?.().find(q => B.some(b => Math.hypot(b.x - q.x, b.z - q.z) < f.shy));
+        if (other) this.#startle(f, other);
+        else if (near < f.shy * (0.6 + 0.4 * Math.min(1, (p.v ?? 2) / 4))) this.#startle(f, p);
         else if (f.left < 0 && Math.random() < busy) {
           f.mood = 'fly';
           f.left = R(18, 45);
@@ -427,6 +533,7 @@ export class Birds {
         k++;
       }
     }
+    if (this.streams.length) k = this.#pour(dt, k, most);
     this.g.instanceCount = k;
     this.mesh.visible = k > 0;
     this.at.needsUpdate = this.how.needsUpdate = this.fold.needsUpdate = true;

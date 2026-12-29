@@ -1,5 +1,6 @@
 // The three lands where people live. Each is its own game's (ashlar/, valley/, weald/), with what that game's main.js does to keep it
 // going, and is switched off whole when nobody is near enough to see it.
+import { deck } from './bridges.js';
 import { Part } from './part.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { TOUCH } from 'base/stage.js';
@@ -93,6 +94,7 @@ export class Sands extends Part {
       saved: 2,
       ledger: () => g.ledger,
       name: 'a',
+      book: id => g.roads?.trade?.book('sand:' + id),
       home: (p, world, r) => town(p, world, r.folks[p.folk]?.sort ?? 'human'),
       onOpen: e => extra.push(...e.homes),
       onPut(e) {
@@ -206,7 +208,7 @@ export class Valley extends Part {
     this.homes = new Homes(stage);
     this.villages = villages;
     this.up = (x, z) => {
-      let y = stage.clip.h(x, z);
+      let y = deck(x, z, stage.clip.h(x, z));
       if (Math.abs(z - span.z) < 9 && Math.abs(x - span.x) < hw + 16) {
         const e = Math.abs(x - span.x);
         y = Math.max(
@@ -245,7 +247,7 @@ export class Valley extends Part {
     );
     this.ledges = [];
     this.birds = new Birds(stage, {
-      max: TOUCH ? 130 : 220,
+      max: TOUCH ? 420 : 760, // some of them are bats
       ground: (x, z) => Math.max(stage.clip.h(x, z), water(x, z)),
       perches: (x, z, r, n) => {
         const near = this.ledges.filter(p => Math.hypot(p.x - x, p.z - z) < r * 1.6);
@@ -265,7 +267,7 @@ export class Valley extends Part {
       den: (i, j) => this.caves.den(i, j),
       roost: (x, z) => this.caves.roost(x, z),
     });
-    this.caves = new Caves(g, stage, this.rooms, { wild: this.wild });
+    this.caves = new Caves(g, stage, this.rooms, { wild: this.wild, birds: this.birds });
   }
   *build() {
     yield* this.ruins.build();
@@ -288,6 +290,11 @@ export class Valley extends Part {
     world.toward = [this.g.st.x, this.g.st.z];
     world.advance(all || this.ready ? day : Math.min(day, world.s.hour / 24 + 4));
     if (!this.ready) return;
+    // The books of its villages are the ones the roads keep too (base/trade.js).
+    const { trade } = this.g.roads ?? {};
+    for (const h of villages)
+      if (!world.books[h.id] && trade?.book('vale:' + h.id))
+        world.share(h.id, () => trade.book('vale:' + h.id));
     if ((this.looking -= dt) <= 0 || all) {
       this.looking = 1;
       if (this.homes.ground() && all !== 'soft') this.g.redraw(villages, all);
@@ -315,14 +322,10 @@ export class Valley extends Part {
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);
     this.wild.step(dt * Math.min(rate, 3), v);
   }
-  // How much of the year's snow lies on the mountains.
-  snow() {
-    const y = ((this.g.date() % YEAR) / YEAR) * 4;
-    return 900 - 640 * smooth(2.7, 3.2, y) * (1 - smooth(3.75, 4, y));
-  }
   sound() {
     const { st, eye } = { st: this.g.st, eye: this.eye };
     if (this.rooms.now?.shape) return { river: 0, fall: this.caves.loud(), leaves: 0 };
+    if (this.rooms.now?.still) return { river: 0, fall: 0, leaves: 0 };
     if (this.rooms.now) {
       const q = st.z - this.rooms.now.at.z;
       return { river: 0, fall: 0.5 / (1 + (Math.max(0, q) / 9) ** 2), leaves: 0.12 * smooth(24, 40, q) };
@@ -337,6 +340,7 @@ export class Valley extends Part {
     const { st } = this.g,
       now = this.rooms.now;
     if (now?.shape) return this.caves.spots();
+    if (now?.club) return now.club.spots();
     if (now) return [{ kind: 'fall', x: now.at.x, z: Math.min(st.z, now.at.z), loud: 0.5, near: 9 }];
     const l = this.waters.marks.map(m => ({
         kind: 'fall',
@@ -492,7 +496,7 @@ export class Forest extends Part {
       stage,
       this.homes,
       {
-        up: (x, z) => stage.clip.h(x, z),
+        up: (x, z) => deck(x, z, stage.clip.h(x, z)),
         clear: (x, z) => {
           const b = brook(x, z);
           return b.d > b.w + 2;
@@ -511,6 +515,7 @@ export class Forest extends Part {
       saved: 2,
       ledger: () => g.ledger,
       name: 'w',
+      book: id => g.roads?.trade?.book('wood:' + id),
     });
     this.village = new Village(g, this.realms); // the people of two places in it, who live by themselves
     this.beasts = new Beasts(stage, this.homes, {

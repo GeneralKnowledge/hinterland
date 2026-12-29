@@ -9,7 +9,27 @@ export class Sound {
     this.nextNote = 40;
     this.bar = 0;
   }
+  // off: somebody wants no sound at all. Nothing is begun then, and what was begun rests, so that a telephone goes on with whatever else it plays.
+  silence(off) {
+    this.off = off;
+    if (off && this.ctx) {
+      this.ctx.suspend();
+      this.kept = this.ctx;
+      this.ctx = null; // whoever makes a sound asks for it first
+    }
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = off ? 'ambient' : 'auto';
+    } catch {
+      /* only an iPhone knows it */
+    }
+  }
   start() {
+    if (this.off) return;
+    if (this.kept) {
+      this.ctx = this.kept;
+      this.kept = null;
+      this.setVolume(this.vol);
+    }
     if (this.ctx) {
       this.ctx.resume();
       return;
@@ -104,7 +124,7 @@ export class Sound {
   }
   setVolume(v) {
     this.vol = v;
-    if (this.out) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
+    if (this.ctx) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
   }
   mute(m) {
     if (this.ctx) m ? this.ctx.suspend() : this.ctx.resume();
@@ -536,6 +556,7 @@ export class Sound {
     s.stop(t + 0.45);
   }
   step(kind, loud, how) {
+    if (!this.ctx) return;
     if (this.nature?.step(kind, loud, how)) return; // recorded ones, for soft ground
     this.steps?.play(SOFT[kind] ?? kind, loud, how);
   }

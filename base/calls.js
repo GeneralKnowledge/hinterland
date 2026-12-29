@@ -4,6 +4,18 @@
 const CALLS = {
   hen: { n: [2, 5], gap: 0.19, len: 0.09, f: 430, bend: [1, 1.35, 0.8], form: [[900, 3, 1], [2100, 4, 0.5]], air: 0.15, v: 0.5 }, // prettier-ignore
   flap: { n: [4, 6], gap: 0.075, len: 0.06, f: 0, form: [[700, 0.8, 1]], air: 1, v: 0.7 },
+  clapper: {
+    n: [3, 5],
+    gap: 0.13,
+    len: 0.035,
+    f: 0,
+    form: [
+      [1150, 5, 1],
+      [2300, 6, 0.5],
+    ],
+    air: 1,
+    v: 0.8,
+  }, // two boards, to scare birds
   chick: { n: [2, 4], gap: 0.16, len: 0.07, f: 3300, bend: [1, 1.12, 0.8], form: [[3400, 2, 1]], air: 0, v: 0.22, soft: true }, // prettier-ignore
   crow: { parts: [[0, 0.16, [0.8, 1, 0.95]], [0.2, 0.14, [1, 1.12, 1]], [0.38, 0.34, [1.15, 1.42, 1.3]], [0.74, 0.75, [1.3, 1.36, 0.78]]], f: 620, form: [[1250, 3, 1], [2600, 3, 0.7]], air: 0.06, v: 0.6 }, // prettier-ignore
   cow: { n: [1, 1], gap: 0, len: 1.7, f: 118, bend: [0.86, 1.12, 0.98, 0.84], form: [[330, 4, 1], [760, 4, 0.45], [2300, 3, 0.06]], air: 0.05, v: 0.95 }, // prettier-ignore
@@ -183,10 +195,11 @@ const read = new WeakMap(); // for each Sound: null while they are fetched, then
 async function fetchAll(sound) {
   read.set(sound, null);
   try {
-    const { VOICES } = await import('./calls-data.js'),
+    const c = sound.ctx,
+      { VOICES } = await import('./calls-data.js'),
       all = {};
     for (const k in VOICES)
-      all[k] = await Promise.all(VOICES[k].map(s => sound.ctx.decodeAudioData(Uint8Array.from(atob(s), x => x.charCodeAt(0)).buffer))); // prettier-ignore
+      all[k] = await Promise.all(VOICES[k].map(s => c.decodeAudioData(Uint8Array.from(atob(s), x => x.charCodeAt(0)).buffer))); // prettier-ignore
     read.set(sound, all);
   } catch (e) {
     console.warn('no voices for the animals', e);

@@ -1,5 +1,7 @@
 // The people of a world as someone walking through sees them: where each one is this moment and what they are at. The world
 // (base/world.js) says who they are, where they live, what work they do and who is on the road. This only gives it a body.
+import { Aside } from './aside.js';
+import { stroll } from './winding.js';
 import { task } from './fieldwork.js';
 import { round as rounds, bring, pace } from './rounds.js';
 import { Crowd, GEAR, WEAR, SKINS } from './crowd.js';
@@ -51,6 +53,12 @@ function open(h, to) {
   return (kept[to] = best);
 }
 
+// Which of the houses of a place somebody lives in. n: how many of them stand.
+export const houseOf = (p, n) =>
+  (p.house ?? (p.partner ? Math.min(p.id, p.partner) : p.parents[0] ? Math.min(...p.parents) : p.id)) %
+  Math.max(1, n);
+
+const ROUND = 120; // metres: further off nobody sees whether somebody goes round a tree
 export class People {
   // land: { up(x, z) what is underfoot there, posts: [{ world, road, at(i) }] where crossings are kept, clear(x, z) whether one can camp there }. day: seconds in one.
   constructor(stage, homes, land, { day = 1800, max = 72 } = {}) {
@@ -78,6 +86,9 @@ export class People {
       mat: homes.mat,
     });
     this.brawls = this.crowd.moves ? new Brawl(this) : null;
+    // stage.inWay(x, z, r), given by a game that wants it: the things there that whoever walks goes round (aside.js)
+    this.aside = stage.inWay ? new Aside(stage.inWay) : null;
+    this.clock = 0;
   }
   // A place to be, for someone doing something during one stretch of the day.
   // to: which house they have gone to see somebody at; side: of its door, -1 or 1. Comes back as
@@ -149,12 +160,7 @@ export class People {
         return k % 2 ? [Math.cos(a) * 7, Math.sin(a) * 7, 0] : [Math.cos(a) * 24, Math.sin(a) * 24, 0];
       case 'asleep':
       case 'ill': {
-        const m =
-          h.plots[
-            (p.house ??
-              (p.partner ? Math.min(p.id, p.partner) : p.parents[0] ? Math.min(...p.parents) : p.id)) %
-              Math.max(1, Math.min(h.plots.length, h.drawn ?? 3))
-          ];
+        const m = h.plots[houseOf(p, Math.min(h.plots.length, h.drawn ?? 3))];
         return [m.x - Math.sin(m.yaw) * (m.d / 2 + 0.3), m.z - Math.cos(m.yaw) * (m.d / 2 + 0.3), 0];
       }
       case 'at the door':
@@ -176,6 +182,10 @@ export class People {
       }
       // Somewhere of a game's own: at, looking at look. way: the corners they pass on their way in from outside;
       // within: a name for what is inside, so that nobody goes out and in again to get from one spot in it to another.
+      // act: what they do there; carry: what they bring; seat: what they sit on (seat.js); says: what they tell whoever stops beside them;
+      // turns: a round they walk instead of staying, [{ x, z, stay, act, look, carry, fast, up }] as rounds.js has them, up: how high above the ground.
+      // live: instead of at and turns, for those who do something together: live(day, secs) says where they are at that very moment, { x, z, yaw, act,
+      // look, seat, going }. secs: how many seconds a day has. The same function for as long as it is the same thing they do.
       case 'there':
       case 'on their knees': {
         const own = ([x, z]) => [x - h.x, z - h.z];
@@ -198,8 +208,13 @@ export class People {
       now = fire(at),
       was = fire(from);
     if (now === 'travelling' || was === 'travelling') return null;
-    const A = this.#spot(p, h, was, k - 1, from),
-      B = this.#spot(p, h, now, k, at);
+    const live = at.live?.(day, this.secs),
+      left = from.live && from.live !== at.live && from.live(t0, this.secs),
+      B = this.#spot(p, h, now, k, live ? { at: [live.x, live.z] } : at),
+      A =
+        live && from.live === at.live
+          ? B
+          : this.#spot(p, h, was, k - 1, left ? { at: [left.x, left.z] } : from);
     // Whoever is somewhere in the way of these goes round it: h.shut, [{ x, z, r }] from the middle of the place.
     if (h.shut)
       for (const q of [A, B])
@@ -217,7 +232,7 @@ export class People {
     const far = legs,
       gone = (day - t0) * this.secs,
       v = Math.max(1.25, far / (SLOT * this.secs * 0.8)),
-      u = far < 0.05 ? 1 : Math.min(1, (gone * v) / far);
+      u = far < 0.05 || A === B ? 1 : Math.min(1, (gone * v) / far);
     let m = u * far,
       i = 1,
       l = 0;
@@ -226,11 +241,9 @@ export class People {
       if (m <= l || i === path.length - 1) break;
       m -= l;
     }
-    const dx = path[i][0] - path[i - 1][0],
-      dz = path[i][1] - path[i - 1][1],
-      part = l ? Math.min(1, m / l) : 1;
-    let x = path[i - 1][0] + dx * part,
-      z = path[i - 1][1] + dz * part;
+    // nobody walks along a ruler; where a way with corners is given, that is kept to
+    const { dx, dz, ...at0 } = stroll(path[i - 1][0], path[i - 1][1], path[i][0], path[i][1], l ? Math.min(1, m / l) : 1, p.id + k, path.length > 2 ? 0 : 3.5); // prettier-ignore
+    let { x, z } = at0;
     if (h.shut && u < 1 && !A[4] && !B[4])
       for (const o of h.shut) {
         const d = Math.hypot(x - o.x, z - o.z);
@@ -245,10 +258,20 @@ export class People {
     const uses = this.crowd.moves?.uses && !inside,
       r = q => hash(p.id, k, 860 + q),
       hour = day - Math.floor(day),
-      turns = uses && u >= 1 && !B[4] && rounds(p, h, now, B, r, hour),
-      n = turns && pace(turns, gone - far / v, SLOT * this.secs - far / v);
+      there = now === 'there',
+      turns =
+        uses &&
+        u >= 1 &&
+        !B[4] &&
+        !live &&
+        (there
+          ? at.turns?.map(q => ({ ...q, x: q.x - h.x, z: q.z - h.z, look: q.look && [q.look[0] - h.x, q.look[1] - h.z] })) // prettier-ignore
+          : rounds(p, h, now, B, r, hour)),
+      n = live
+        ? u >= 1 && { ...live, x: live.x - h.x, z: live.z - h.z, look: live.look && [live.look[0] - h.x, live.look[1] - h.z] } // prettier-ignore
+        : turns && pace(turns, gone - far / v, SLOT * this.secs - far / v);
     if (n) ({ x, z } = n);
-    if (u < 1 || n?.going) {
+    if ((u < 1 || n?.going) && !n?.up) {
       for (const m of h.plots.slice(0, h.drawn)) {
         const c = Math.cos(m.yaw),
           s = Math.sin(m.yaw),
@@ -274,8 +297,9 @@ export class People {
     const yaw =
         u < 1
           ? Math.atan2(-dx, -dz)
-          : n && (n.going || !n.look)
-            ? (n.yaw ?? hash(p.id, k + n.i, 896) * 6.283)
+          : n && (n.going || !n.look || live)
+            ? (n.yaw ??
+              (n.look ? Math.atan2(x - n.look[0], z - n.look[1]) : hash(p.id, k + (n.i ?? 0), 896) * 6.283))
             : n
               ? Math.atan2(x - n.look[0], z - n.look[1])
               : now === 'by the fire'
@@ -293,7 +317,10 @@ export class People {
       gear: uses && NO_HOE.has(B[6]) ? GEAR.none : L[2],
       doing: now,
       task: B[6],
-      act: u < 1 ? (uses && bring([was, A[6]], [now, B[6]], r, hour)) || undefined : n?.act,
+      act: u < 1 ? (uses && ((there && at.carry) || bring([was, A[6]], [now, B[6]], r, hour))) || undefined : n?.act ? n.act : there && !n?.going ? at.act : undefined, // prettier-ignore
+      seat: there && u >= 1 && !n?.going ? (n?.seat ?? at.seat) : undefined,
+      says: there ? at.says : undefined,
+      lift: n?.up,
     };
   }
   // On the way to where their people go at night, or back from it; nobody sees them while they are there.
@@ -415,7 +442,13 @@ export class People {
       add = (world, p, o) => {
         const d = Math.hypot(o.x - eye.x, o.z - eye.z);
         if (d > seen || world.age(p) < 1.5) return;
-        list.push({ ...this.look(world, p, o), d, y: up(o.x, o.z) });
+        // y: for whoever stands on a floor; lift: for whoever is up a ladder
+        list.push({
+          ...this.look(world, p, o),
+          d,
+          floor: o.y !== undefined,
+          y: (o.y ?? up(o.x, o.z)) + (o.lift ?? 0),
+        });
       };
     for (const world of worlds) {
       const { s } = world;
@@ -489,6 +522,7 @@ export class People {
           }
     this.led?.show(add);
     this.more?.(add, day, seen); // whoever else a game has about, who live in no village
+    this.#round(list, dt);
     for (const f of this.fray.values())
       if (f.dies) add(f.world, f.p, { x: f.x, z: f.z, yaw: f.yaw, armed: true, gear: GEAR.spear });
     this.#fight(list, dt, st, playing, night);
@@ -515,6 +549,25 @@ export class People {
     this.list = list;
     this.carts = carts;
     this.camps = camps;
+  }
+
+  // Whoever is on the way somewhere steps round trunks and rocks. Not those with a cart behind them: they are on a road.
+  #round(list, dt) {
+    const { aside } = this;
+    if (!aside) return;
+    this.clock += dt;
+    for (const o of list) {
+      if (o.d > ROUND || o.seat || o.hauls || o.dead || o.lift || o.floor) continue;
+      const f = this.fray.get(o.id),
+        going = !!o.party || !!o.net;
+      if (f || o.sit) {
+        if (going) aside.at(o.id, f?.x ?? o.x, f?.z ?? o.z, this.clock);
+        continue;
+      }
+      const [x, z, turn] = aside.step(o.id, o.x, o.z, o.yaw, this.clock, going);
+      if (x === o.x && z === o.z && !turn) continue;
+      Object.assign(o, { x, z, y: this.land.up(x, z), yaw: o.yaw + turn });
+    }
   }
 
   // ---------------------------------------------------------------- blows
@@ -867,7 +920,8 @@ export class People {
                 ? GEAR.sword
                 : GEAR.tool;
       if (f.mode === 'fight') {
-        if (!foe || D > 45 || f.t > f.end || (f.foe === 'you' && st.out)) f.mode = 'back';
+        if (!foe || D > (f.foe === 'you' ? 45 : 90) || f.t > f.end || (f.foe === 'you' && st.out))
+          f.mode = 'back';
         else {
           if (f.foe === 'you') this.hunted++;
           if (packs.has(f)) {
@@ -959,6 +1013,7 @@ export class People {
         const go = Math.min(v * dt, d);
         f.x += dx * go;
         f.z += dz * go;
+        this.aside?.off(f);
         if (f.mode !== 'fight') f.yaw = Math.atan2(-dx, -dz);
       }
       o.x = f.x;
@@ -1029,7 +1084,7 @@ export class People {
     }
     if (this.near > 0.7 && this.quiet <= 0) {
       const n = this.said.get(who.id) ?? 0,
-        line = who.world.talk?.(who, n) ?? talk(who.world, who, n);
+        line = (n % 2 ? null : who.says) ?? who.world.talk?.(who, n) ?? talk(who.world, who, n);
       this.said.set(who.id, n + 1);
       this.now = who.id;
       this.quiet = 4.5 + line.length * 0.045;

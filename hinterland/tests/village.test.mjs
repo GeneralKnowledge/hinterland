@@ -468,6 +468,7 @@ test('the traveller can feed those who beg and have them come along, foretell, p
       press(/^Offer them/);
   }
   for (const y of here.slice(1, 5)) L.shift(y, L.you, 0.8, null, 0.4);
+  for (const y of here.slice(1, 5)) L.shift(y, here[0], -0.6); // whoever leads them now has not been kind
   g.creed.open();
   press(/^Say that it should be you/);
   look();
@@ -490,4 +491,36 @@ test('a new game begins whatever its seed: a cow may have strayed by then, and f
     g.go(6);
     assert.ok(g.village.ready, seed);
   }
+});
+
+test('on a feast day everybody has a seat of their own, and what is said about it are whole sentences', async () => {
+  const { FeastDay } = await import('hinterland/js/feastday.js'),
+    g = game(6);
+  g.wake();
+  g.edge = { commons: { there: new Map() }, homes: { thing() {}, drop() {} } };
+  g.hint = () => {};
+  g.woods.villages = [TOWN, FARM].map((id, i) => ({ id, x: set.places[id].at[0], z: set.places[id].at[1], y: 0, plots: [], fields: [], pole: { x: 3, z: 3 }, k: i })); // prettier-ignore
+  g.feastday = new FeastDay(g);
+  const { L, b } = g.village,
+    { town } = L.at,
+    said = p => {
+      const l = g.feastday.lines(p, () => {});
+      for (const o of l) for (const s of [o.text, o.small, o.act?.[0]]) if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b|\.\.|  /.test(s) && /^[A-Z0-9]/.test(s), s); // prettier-ignore
+      return l;
+    };
+  while (L.feasts.coming(town)?.in !== 2) g.go(1);
+  const before = said(L.grown().find(p => b.place(p) === town && !L.poor.is(p)));
+  assert.ok(before.length > 1 && before[1].act);
+  before[1].act[1]();
+  assert.equal(g.st.bag.food, 0);
+  // hunters are nobody a game may trip over
+  while (!L.feasts.today(town)) g.go(1);
+  const f = L.feasts.today(town),
+    at = f.who.map(p => g.feastday.abouts(p, 0.45)).filter(Boolean);
+  assert.ok(at.length > 0.8 * Math.min(42, f.who.length), `${at.length} of ${f.who.length}`);
+  assert.equal(new Set(at.map(o => o.at.map(v => v.toFixed(1)).join())).size, at.length, 'two on one seat');
+  assert.ok(at.every(o => o.seat && o.act));
+  assert.equal(g.feastday.abouts(f.who[0], 0.3), null);
+  for (const p of f.who) said(p);
+  for (const e of f.what.concat(f.e)) assert.ok(g.village.said.what(null, b.get(e)), b.get(e).kind);
 });

@@ -1,56 +1,39 @@
-// What grows where: oak on the heavy ground, beech where it is dry, fir up the hills, birch wherever there has been light.
-import { KINDS as ANY, POLLARD, COPPICE, Grove } from 'base/trees.js';
+// What grows where: oak on the heavy ground, beech where it is light, pine and birch on sand, alder and willow by the water, holm oak towards the dry lands.
+import {
+  KINDS as ANY,
+  OAK,
+  BEECH,
+  SPRUCE,
+  BIRCH,
+  PINE,
+  ALDER,
+  HOLM,
+  POLLARD,
+  COPPICE,
+  Grove,
+} from 'base/trees.js';
+import { among } from 'base/niche.js';
+import { where as map } from 'base/where.js';
 import { Cover, blades, fronds, bush, shrub, leaves, twigs, trefoils, FINE, BROAD } from 'base/plants.js';
 import { KINDS_NEAR } from 'base/glsl-green.js';
-import { noise, hash, smooth } from 'base/random.js';
+import { noise, hash, smooth, lerp } from 'base/random.js';
 import { sample, out, elder, eldest, road, field, OLD } from './land.js';
-import { brook, meresNear, fensNear, copse, copsesNear, shiresNear } from './shire.js';
+import { brook, mere, fen, meresNear, fensNear, copse, copsesNear, shiresNear } from './shire.js';
 
-const [oak, beech, fir] = ANY;
 export const KINDS = [
-  {
-    ...oak,
-    name: 'oak',
-    roots: 7,
-    high: 21,
-    trunk: 0.66,
-    bare: 0.27,
-    limbs: 10,
-    reach: 0.48,
-    tint: [0x15260c, 0x5f7c2e],
-    bark: [0.62, 0.62, 0.62],
-  },
-  {
-    ...beech,
-    name: 'beech',
-    roots: 8,
-    high: 31,
-    trunk: 0.5,
-    bare: 0.46,
-    limbs: 14,
-    reach: 0.22,
-    tint: [0x1d3410, 0x86983e],
-    bark: [0.86, 0.95, 0.98],
-  },
-  { ...fir, roots: 5, high: 32, bare: 0.2, bark: [0.66, 0.56, 0.5] },
-  {
-    ...beech,
-    name: 'birch',
-    roots: 4,
-    high: 17,
-    trunk: 0.19,
-    bare: 0.34,
-    limbs: 13,
-    reach: 0.19,
-    spray: 2.2,
-    sprays: 4,
-    droop: 0.05,
-    tint: [0x2a3f14, 0x9aa94a],
-    bark: [3.2, 3.6, 3.7],
-  },
+  OAK,
+  BEECH,
+  SPRUCE,
+  BIRCH,
   { ...POLLARD, bark: [0.8, 0.8, 0.76] },
   { ...COPPICE, bark: [0.95, 0.82, 0.7] },
+  PINE,
+  ALDER,
+  { ...ANY[3] }, // willow
+  HOLM,
 ];
+const WILD = ['oak', 'beech', 'fir', 'birch', 'pine', 'alder', 'willow', 'holm oak'],
+  BY = Object.fromEntries(KINDS.map((k, i) => [k.name, i]));
 const POLL = 4,
   STOOL = 5;
 const patch = (x, z) => [noise(x / 620, z / 620, 61), noise(x / 540, z / 540, 62)];
@@ -62,6 +45,21 @@ export const oaks = (x, z) => {
   const [p, q] = patch(x, z);
   return p < -0.12 && q < 0.1;
 };
+// What the ground is like here, as base/niche.js asks for it. y: how high it is. The map this forest lies on may say how much rain comes down (where.rain).
+export function site(x, z, y, bd = brook(x, z).d) {
+  const [p, q] = patch(x, z),
+    rain = map.rain?.(x, z) ?? 1,
+    m = mere(x, z),
+    shore = m.m ? m.e - m.m.r : 1e9,
+    f = fen(x, z),
+    bog = f.f ? f.e - f.f.r : 1e9;
+  return {
+    rain,
+    wet: Math.max(0.85 * smooth(17, 4, bd), 0.8 * smooth(24, 6, shore), 0.9 * smooth(26, 2, bog)),
+    rich: lerp(Math.max(-0.1, Math.min(1, 0.36 - 2.4 * p)), -1, smooth(0.12, 0.3, q)), // clay, light soil, and sand where only a few things grow
+    warm: 10 - 0.0085 * y + 6.5 * (1 - rain),
+  };
+}
 // Whether anybody lives near enough to have cut the trees here for years.
 const about = new Map();
 function lived(x, z) {
@@ -107,14 +105,17 @@ export function plant(x, z, a, b) {
   const cut = out.rock > -0.05 && pollard(x, z, b);
   if (cut) return { kind: POLL, size: cut, y: y - 0.2 };
   const bd = brook(x, z).d,
-    [p, q] = patch(x, z),
     clump = 0.72 + 0.4 * noise(x / 37, z / 37, 63);
   if (a > wood * clump * 0.96 + (wood > 0.03 && wood < 0.5 ? 0.02 : 0)) return null;
-  let kind = q > 0.22 + 0.2 * b ? 2 : p > 0.05 + 0.25 * (b - 0.5) ? 1 : 0;
-  if ((wood < 0.72 && b < 0.75) || b > 0.93) kind = 3;
-  if (bd < 12) kind = b < 0.55 ? 3 : 0;
+  const t = among(WILD, site(x, z, y, bd), x, z, b);
+  if (!t) return null;
+  let kind = BY[t.name];
+  if (t.name === 'pine' && a > wood * clump * 0.74) return null; // a pine wood is an open one, or nothing would come up in it
+  // Birch is first wherever light has got in, and gives way to the others later. It does not like it as dry as holm oak does.
+  if (wood < 0.72 && (b * 7.3) % 1 < 0.42 && ['oak', 'beech', 'pine'].includes(t.name)) kind = BY.birch;
   const young = hash(Math.round(x * 7), Math.round(z * 7), 65);
-  const size = kind === 3 ? 0.6 + 0.6 * young : young < 0.16 ? 0.34 + young : 0.72 + 0.5 * young ** 1.3;
+  const size =
+    kind === BY.birch ? 0.6 + 0.6 * young : young < 0.16 ? 0.34 + young : 0.72 + 0.5 * young ** 1.3;
   return { kind, size, y: y - 0.28 };
 }
 // The old ones: oaks that were old when the giants' road was dug. Each keeps a ring of ground to itself.
@@ -167,11 +168,34 @@ const cutOver = (x, z) => {
   return !!c && e < c.r - 2 && part === 0;
 };
 export function growing(stage) {
-  const g = o => new Cover(stage, { head: KINDS_NEAR, ...o, grows: DAMP + o.grows }),
+  // Grass and reeds can do with little rain, as long as they have water; everything else in here belongs to a forest.
+  const g = o => new Cover(stage, { head: KINDS_NEAR, ...o, grows: DAMP + o.grows + (o.hardy ? '' : 'want*=smoothstep(.6,.88,rainAt(rel));') }), // prettier-ignore
     light =
-      'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.07,.17,rock))*(1.-smoothstep(.15,.5,wet))*mix(1.,.22,smoothstep(.35,.8,wood))*(1.-.7*be*deep)*(1.-.6*fi*deep);tall=(.6+.9*m.x)*mix(1.,.55,smoothstep(.3,.7,wood));tint=smoothstep(.35,.75,textureLod(tN,W/257.,0.).x*.7+m2.y*.35);';
+      'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.07,.17,rock))*(1.-smoothstep(.15,.5,wet))*mix(1.,.22,smoothstep(.35,.8,wood))*(1.-.7*be*deep)*(1.-.6*fi*deep);tall=(.6+.9*m.x)*mix(1.,.55,smoothstep(.3,.7,wood));tint=smoothstep(.35,.75,textureLod(tN,W/257.,0.).x*.7+m2.y*.35);tint=mix(tint,1.25,.85*smoothstep(.95,.5,rainAt(rel)));';
+  // Close by with petals, and from there on without: nobody can tell, and there are thousands of them.
+  const flowers = {
+    cell: 8,
+    per: 80,
+    size: [0.28, 0.6, 1, -0.03],
+    grows:
+      'want=smoothstep(.76,.86,ny)*(1.-smoothstep(.02,.15,rock+wet))*smoothstep(.52,.66,m.y*.6+textureLod(tN,W/190.,0.).x*.45)*mix(1.,.8,wood);tint=wood>.6?.62:floor(fract(m.x*3.+r2.y*.35)*4.)/3.;',
+    petal:
+      'if(vU.x+vU.y<.01&&h>.9||h>1.05){alb=vC.x<.2?vec3(.75,.72,.62):vC.x<.5?vec3(.62,.42,.05):vC.x<.8?vec3(.22,.20,.62):vec3(.62,.10,.13);}else alb=mix(vec3(.03,.06,.012),vec3(.09,.16,.03),h);',
+  };
+  const spring = {
+    cell: 8,
+    per: 120,
+    size: [0.42, 0.78, 1, -0.02],
+    only: (x, z) => copsesNear(x, z, 55).length > 0,
+    wants: cutOver,
+    grows:
+      'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.02,.15,rock+wet))*smoothstep(.30,.52,m.y*.6+textureLod(tN,W/70.,0.).x*.45);tint=smoothstep(.40,.58,textureLod(tN,W/44.,0.).y*.8+m2.x*.2);',
+    petal:
+      'if(vU.x+vU.y<.01&&h>.9||h>1.05){alb=vC.x>.5?vec3(.17,.19,.62):vC.x>.2?vec3(.74,.68,.24):vec3(.76,.76,.72);}else alb=mix(vec3(.03,.06,.012),vec3(.09,.17,.03),h);',
+  };
   return {
     grass: g({
+      hardy: true,
       geometry: blades({ n: 9, w: 0.03, lean: 0.55, r: 0.42, joints: 2, seed: 0.31 }),
       cell: 4,
       per: 170,
@@ -180,6 +204,7 @@ export function growing(stage) {
       grows: light,
     }),
     mid: g({
+      hardy: true,
       geometry: blades({ n: 8, w: 0.075, lean: 0.5, r: 0.62, joints: 1, seed: 0.52 }),
       cell: 8,
       per: 170,
@@ -189,39 +214,56 @@ export function growing(stage) {
       tell: 0.3,
     }),
     reeds: g({
+      hardy: true,
       geometry: blades({ n: 9, w: 0.035, lean: 0.25, r: 0.4, joints: 2, seed: 0.13 }),
       cell: 8,
       per: 170,
-      reach: [0, 0, 60, 88],
+      reach: [0, 0, 20, 28],
       size: [1.1, 2.6, 0.8, -0.2],
       only: (x, z) => fensNear(x, z, 95).length + meresNear(x, z, 95).length > 0,
       grows:
         'want=smoothstep(.03,.12,wet)*(1.-smoothstep(.42,.62,wet))*smoothstep(.36,.50,m.y*.45+textureLod(tN,W/60.,0.).x*.55)*.95;tint=.35;',
     }), // with their feet wet, in stands with open water between them
-    flowers: g({
-      geometry: blades({ n: 5, w: 0.018, lean: 0.4, r: 0.55, joints: 2, seed: 0.41, head: 0.075 }),
+    reedsFar: g({
+      hardy: true,
+      geometry: blades({ n: 9, w: 0.035, lean: 0.25, r: 0.4, joints: 1, seed: 0.13 }),
       cell: 8,
-      per: 80,
-      reach: [0, 0, 34, 48],
-      size: [0.28, 0.6, 1, -0.03],
+      per: 170,
+      reach: [19, 27, 60, 88],
+      size: [1.1, 2.6, 0.8, -0.2],
+      only: (x, z) => fensNear(x, z, 95).length + meresNear(x, z, 95).length > 0,
       grows:
-        'want=smoothstep(.76,.86,ny)*(1.-smoothstep(.02,.15,rock+wet))*smoothstep(.52,.66,m.y*.6+textureLod(tN,W/190.,0.).x*.45)*mix(1.,.8,wood);tint=wood>.6?.62:floor(fract(m.x*3.+r2.y*.35)*4.)/3.;',
-      petal:
-        'if(vU.x+vU.y<.01&&h>.9||h>1.05){alb=vC.x<.2?vec3(.75,.72,.62):vC.x<.5?vec3(.62,.42,.05):vC.x<.8?vec3(.22,.20,.62):vec3(.62,.10,.13);}else alb=mix(vec3(.03,.06,.012),vec3(.09,.16,.03),h);',
+        'want=smoothstep(.03,.12,wet)*(1.-smoothstep(.42,.62,wet))*smoothstep(.36,.50,m.y*.45+textureLod(tN,W/60.,0.).x*.55)*.95;tint=.35;',
+    }),
+    flowers: g({
+      ...flowers,
+      geometry: blades({ n: 5, w: 0.018, lean: 0.4, r: 0.55, joints: 2, seed: 0.41, head: 0.075 }),
+      reach: [0, 0, 11, 16],
+    }),
+    flowersFar: g({
+      ...flowers,
+      geometry: blades({
+        n: 5,
+        w: 0.018,
+        lean: 0.4,
+        r: 0.55,
+        joints: 1,
+        seed: 0.41,
+        head: 0.075,
+        plain: true,
+      }),
+      reach: [10, 15, 34, 48],
     }), // under the trees they are all blue
     // where a wood has just been cut the light wakes what was waiting: windflowers and primroses first, then blue all over
     spring: g({
+      ...spring,
       geometry: blades({ n: 6, w: 0.02, lean: 0.4, r: 0.6, joints: 1, seed: 0.47, head: 0.095 }),
-      cell: 8,
-      per: 120,
-      reach: [0, 0, 34, 48],
-      size: [0.42, 0.78, 1, -0.02],
-      only: (x, z) => copsesNear(x, z, 55).length > 0,
-      wants: cutOver,
-      grows:
-        'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.02,.15,rock+wet))*smoothstep(.30,.52,m.y*.6+textureLod(tN,W/70.,0.).x*.45);tint=smoothstep(.40,.58,textureLod(tN,W/44.,0.).y*.8+m2.x*.2);',
-      petal:
-        'if(vU.x+vU.y<.01&&h>.9||h>1.05){alb=vC.x>.5?vec3(.17,.19,.62):vC.x>.2?vec3(.74,.68,.24):vec3(.76,.76,.72);}else alb=mix(vec3(.03,.06,.012),vec3(.09,.17,.03),h);',
+      reach: [0, 0, 11, 16],
+    }),
+    springFar: g({
+      ...spring,
+      geometry: blades({ n: 6, w: 0.02, lean: 0.4, r: 0.6, joints: 1, seed: 0.47, head: 0.095, plain: true }),
+      reach: [10, 15, 34, 48],
     }),
     // The fern that stands alone, in shade and best near water.
     ferns: g({
@@ -291,6 +333,19 @@ export function growing(stage) {
       tell: 0.9,
       grows:
         'want=smoothstep(.55,.70,ny)*(1.-smoothstep(.03,.1,rock+wet*8.))*smoothstep(.6,.8,wood)*(1.-fi)*smoothstep(.40,.60,textureLod(tN,W/150.+.7,0.).x)*.55;tint=0.;',
+    }),
+    // Heather, on sand wherever pines let the light in. For a few weeks at the end of summer it is purple.
+    heather: g({
+      wants: where((wood, be, fi) => fi > 0.05),
+      geometry: blades({ n: 26, w: 0.04, lean: 0.6, r: 0.4, joints: 1, seed: 0.57 }),
+      cell: 8,
+      per: 150,
+      reach: [0, 0, 34, 48],
+      size: [0.22, 0.5, 1.3, -0.03],
+      grows:
+        'want=smoothstep(.1,.5,fi)*smoothstep(.70,.82,ny)*(1.-smoothstep(.03,.12,rock))*(1.-smoothstep(.02,.1,wet))*(1.-.3*smoothstep(.6,.95,wood))*smoothstep(.36,.50,m.x*.55+m2.y*.45);tint=.98*(m2.x*.6+r2.y*.4)+floor(8.*smoothstep(.36,.42,uFloor.y)*(1.-smoothstep(.54,.62,uFloor.y)));',
+      petal:
+        'float fl=floor(vC.x)/8.,own=fract(vC.x);alb=mix(vec3(.030,.030,.016),mix(vec3(.080,.092,.036),vec3(.105,.075,.040),own),h);if(h>.32)alb=mix(alb,mix(vec3(.20,.045,.17),vec3(.33,.09,.27),own),fl);',
     }),
     // Wood sorrel, over moss in the shade.
     sorrel: g({

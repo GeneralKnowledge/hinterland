@@ -115,6 +115,11 @@ export class Keeping {
     this.lists.set(key, { raw, turn: this.turn, list });
     return list;
   }
+  // Those of the village with that name.
+  at(id) {
+    const p = this.places().find(q => q.h.id === id);
+    return p ? this.#home(p) : [];
+  }
   turn = 0;
   #changed() {
     this.turn++;
@@ -131,6 +136,7 @@ export class Keeping {
       store: p.h.store,
       pen: p.h.pen,
       list: this.#home(p),
+      led: (o, t) => this.g.edge.customs.led(p.h, o, t),
     }));
   }
   update(dt, v) {

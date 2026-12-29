@@ -98,6 +98,7 @@ export function frame(g) {
     });
     const dark = shade(now);
     sky.red = dark.moon;
+    g.snow.sky(dt);
     air.update(dt, {
       covered: dark.sun,
       rate,
@@ -108,6 +109,7 @@ export function frame(g) {
       canopy: look.shade,
       level: g.share[VERDURE] > 0.5 ? level(Math.min(st.z, LAKE.z - 200)) + 2 : st.y + 1 - g.flight.lift,
     });
+    g.snow.update(dt, { inside: inside(), rate });
     if (g.flight.on) {
       const h = g.flight.lift,
         k = smooth(20, 900, h);
@@ -165,10 +167,11 @@ export function frame(g) {
     if (playing && !g.flight.on && !inside()) errands.update(dt);
     if (!inside()) g.life.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (playing && !inside()) g.creed.update();
+    if (playing && !inside()) g.feastday.hears();
     if (playing && !inside()) g.following.update(dt);
     g.crows.update(dt * Math.min(rate, 4), how);
     g.vultures.update(dt * Math.min(rate, 4), how);
-    g.outcasts.update(dt, playing && !g.flight.on && !inside());
+    g.outcasts.update(dt, playing && !g.flight.on && (!inside() || !!g.caves.lodgers.now));
     g.law.update(dt, playing && !g.flight.on && !inside());
     g.wild.update(dt, { ...how, playing: playing && !g.flight.on && !inside() });
     craft.update(dt, { day: how.day, playing: playing && !g.flight.on && !inside() });
@@ -210,6 +213,7 @@ export function frame(g) {
     if (air.dry > 0 && !inside() && g.flight.lift < 120) scatter.update(dunes.T);
     if (air.dry <= 0 || g.flight.lift >= 120) bare();
     cult.update(dt, { playing: playing && !g.flight.on, kneel: look.sit, rate });
+    room?.club?.inside(dt);
     g.hear(dt, playing, deep, room);
     cult.hear(playing && !g.flight.on);
   }

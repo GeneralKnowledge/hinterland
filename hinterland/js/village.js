@@ -13,10 +13,10 @@ import { hut, churchyards } from './lone.js';
 import { Said, WORK } from './village/said.js';
 import { Stock } from './village/stock.js';
 
-const KEY = '-1,1',
-  TOWN = KEY + ':2',
-  FARM = KEY + ':3', // where they are, as weald/js/shire.js numbers its places
-  FIRST = 50000, // their ids in base/world.js begin here, far from any it gives out
+const KEY = '-1,1';
+export const TOWN = KEY + ':2',
+  FARM = KEY + ':3'; // where they are, as weald/js/shire.js numbers its places
+const FIRST = 50000, // their ids in base/world.js begin here, far from any it gives out
   HARVEST = YEAR / 2, // the record's year begins with the harvest, the game's in spring
   BUDGET = 5; // milliseconds a frame for days that have to be caught up with
 // What base/world.js knows them to be doing by day.
@@ -71,6 +71,7 @@ export class Village {
     this.L.poor.begin(); // those who have nothing (lives/poor.js)
     this.L.omens.begin(); // what somebody says will happen (lives/omens.js)
     this.L.signs.begin(this.g.st.seed); // when the sun goes dark, and who knows of it (lives/signs.js)
+    this.L.feasts.begin(); // the four days a year that everybody keeps (lives/feasts.js)
     this.L.company.begin(); // who goes with whom, and what comes of it (lives/company.js)
     const o = hut() ?? { x: set.places[TOWN].at[0] + 260, z: set.places[TOWN].at[1] };
     this.L.healer.begin([Math.round(o.x), Math.round(o.z)]); // somebody may go and live in the wood, and make medicine (lives/healer.js)
@@ -183,6 +184,7 @@ export class Village {
         house[h] ??= [...Array(99).keys()].find(i => !taken.includes(i));
       }
       const q = world.s.places[place];
+      this.#told(place, homes);
       world.tended(
         place,
         homes.flatMap(h => b.members(h)).map(p => this.#body(p, house)),
@@ -191,8 +193,29 @@ export class Village {
       q.houses = Math.min(PLOTS, Math.max(q.houses, housed.length));
       q.stock.grain = Math.max(60, homes.reduce((n, h) => n + L.meals(h), 0)); // prettier-ignore
       for (const g of ['timber', 'tools', 'cures']) q.stock[g] = Math.max(q.stock[g], 25);
+      // what they have brewed, as long as there is any: js/customs.js
+      const ale = this.g.edge?.customs?.ale(place, house, Math.floor(this.g.date())) ?? {};
+      for (const h in ale) {
+        const { holds } = b.get(h);
+        if (ale[h]) holds.ale = ale[h];
+        else delete holds.ale;
+      }
     }
     this.#visits();
+  }
+  // How many they are, and how many of them go hungry, for the book the roads keep of the same two places (base/trade.js).
+  // What lies in it for sale is the market's; what is in a household's own store is only here, until both are one (people step of the tidy).
+  #told(place, homes) {
+    const { L, b } = this,
+      { trade } = this.g.roads ?? {},
+      N = trade?.s.nodes['wood:' + place],
+      people = h => b.members(h).length,
+      all = homes.reduce((n, h) => n + people(h), 0);
+    if (!N) return;
+    N.folk = all;
+    N.hunger =
+      homes.reduce((n, h) => n + ((L.rest.hungry[h] ?? 0) > 3 ? people(h) : 0), 0) / Math.max(1, all);
+    N.told = trade.day;
   }
   #body(p, house) {
     const { L, b, world } = this,
@@ -257,6 +280,8 @@ export class Village {
     if (!b.is(p) || b.get(p).ill) return null;
     const yard = this.g.churchyard?.abouts(p, t); // at a grave, or in the church
     if (yard) return yard;
+    const feast = this.g.feastday?.abouts(p, t); // four days a year, and the days before
+    if (feast) return feast;
     const r = L.faith.rites().find(x => x.who.includes(p)); // those who do something together today, where they live
     if (r) {
       const [from, to] = { dawn: [0, 0.045], dusk: [0.6, 0.66] }[r.when] ?? [0.68, 0.74];
@@ -327,6 +352,7 @@ export class Village {
     const law = g.law?.talks(p, again);
     if (law) l.push(...law.lines.filter(x => x.act || !this.reply));
     if (law?.only) return l;
+    if (!this.reply) l.push(...(g.feastday?.lines(p, again) ?? []));
     if (L.age(p) >= 12) l.push(...(g.outcasts?.lines(p, again) ?? []));
     const heals = p === L.healer.id && g.healing;
     if (heals && L.feel(p, you) > -0.45) l.push(...heals.page(again));

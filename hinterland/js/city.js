@@ -6,7 +6,7 @@
 // Everything in it is given as r and a: how far from the middle, and in which direction.
 import { Part } from './part.js';
 import * as THREE from 'base/vendor/three.module.min.js';
-import { Mason } from 'base/blocks.js';
+import { Mason, given } from 'base/blocks.js';
 import { Homes, STONE, DAUB, WOOD, GLOW, IRON, STRAW, OLD, THATCH } from 'base/homes.js';
 import { People } from 'base/people.js';
 import { Throng, GEAR, WEAR } from 'base/crowd.js';
@@ -15,16 +15,21 @@ import { hash, lerp } from 'base/random.js';
 import { CITIES, rise } from './lands.js';
 import { SWORD, SPEAR } from 'base/arms.js';
 import { arm } from './wares.js';
+import { Soil, soilMesh } from 'base/soil.js';
 import { USES } from 'base/uses.js';
+import { habit } from 'base/moves.js';
 import { StreetLife } from './street/street.js';
 import { Quarter } from './quarter.js';
 import { Minster } from './minster.js';
 import { Places } from './places.js';
+import { Clubs } from './clubs.js';
+import { Hall, COURT } from './court.js';
 import { Rampart } from './rampart.js';
 import { NEAREST as WALL } from './wall.js';
 import { crooked, rough, door as planks, shutters, boards, board, keepsakes } from 'base/handmade.js';
 import { streets, BY_WALL } from './streets.js';
 
+const BALL = new THREE.Sphere();
 const TAU = Math.PI * 2,
   wrap = a => a - TAU * Math.round(a / TAU),
   INNER = 140,
@@ -48,6 +53,7 @@ const KINDS = {
     daub: 0xc9a77c,
     old: 0xc2a87c,
     dyes: [0, 2, 3, 4, 6, 7, 9, 11, 12, 13],
+    sand: true, // what the wind leaves along the walls
     look: 500,
     rival: 'Hartholm',
   },
@@ -278,6 +284,7 @@ function* build(list, CITY, kind, places) {
   const S = Array.from({ length: LANES }, () => ({
       near: new Mason(0.5),
       fine: new Mason(0.3),
+      soil: new Soil(0.3, { sand: kind.sand }),
     })),
     doors = [],
     sector = a => S[((Math.floor((a / TAU) * LANES) % LANES) + LANES) % LANES];
@@ -360,13 +367,15 @@ function* build(list, CITY, kind, places) {
         n = Math.max(1, Math.round(((end - a) * r) / wide)),
         w = (end - a) / n;
       for (let i = 0; i < n; i++, k++) {
-        const at = a + w * (i + 0.5);
+        let at = a + w * (i + 0.5);
         if (kind.quarter && l >= kind.quarter.from && l < kind.quarter.to) continue;
         if (!grand && hash(k, 2, 945) < 0.05) continue;
         const mine = Places.taken(r, l, i, n), // the tavern, the smithy or the stable stands there; whoever lived in that house lives behind it
-          h = tall * (0.6 + 0.85 * hash(k, 3, 945)),
-          W = w * r * (0.9 + 0.08 * hash(k, 4, 945)),
-          yaw = out(at) + (inward ? 0 : Math.PI),
+          h = tall * (0.6 + 0.85 * hash(k, 3, 945));
+        let W = w * r * (0.9 + 0.08 * hash(k, 4, 945));
+        const less = places.city.clubs.wedge(r, l, i, at, W, w * r); // half its ground has gone to something very narrow
+        if (less) ({ at, W } = less);
+        const yaw = out(at) + (inward ? 0 : Math.PI),
           // town houses lean on each other; the great ones were built by masons
           askew = {
             seed: hash(k, 5, 945),
@@ -378,7 +387,14 @@ function* build(list, CITY, kind, places) {
             H: h,
             top: gable ? h + dep * 0.6 : h,
           },
-          make = b => house(b, W, dep, h, k + kind.look, grand, gable, askew, kind.def.dye),
+          make = b => (
+            sector(at).soil.square(X(r, at), Z(r, at), W, dep, yaw, rise(r, at) + 0.05, {
+              wide: kind.sand ? 1.1 : 0.55,
+              full: 0.8,
+              moss: 0.7,
+            }),
+            house(b, W, dep, h, k + kind.look, grand, gable, askew, kind.def.dye)
+          ),
           dx = mine ? make(new Mason(0.5)) : thing(r, at, yaw, rise(r, at), make, { fine: true, askew }),
           f = inward ? -1 : 1;
         doors.push({ r: r + f * (dep / 2 + 0.9), a: at + (((inward ? 1 : -1) * dx) / r) * -1, street, i: k, in: mine ? null : { d: { x: CITY.x + X(r, at), y: CITY.y + rise(r, at), z: CITY.z + Z(r, at), yaw }, W, dep, h, k: k + kind.look, dx, grand, means: askew.means } }); // prettier-ignore
@@ -387,6 +403,7 @@ function* build(list, CITY, kind, places) {
     yield;
   }
   places.raise(thing, list, rise);
+  places.city.clubs.raise(thing, list, rise);
   yield;
   // What everybody shares: eight great halls round the inside of the market.
   for (let l = 0; l < 8; l++) {
@@ -661,7 +678,11 @@ const CLIPS = [
   'walk-female',
   'walk-formal',
   'walk-carry',
+  'walk-injured',
+  'jog',
   'sprint',
+  'sitting-idle',
+  'sitting-talking',
   'hammering',
   'fixing-kneeling',
   'sit-ground-idle',
@@ -756,6 +777,7 @@ function spot(m, k, places, from) {
   if (m.round) return aloft(m, k);
   const work =
     places.spot(m, k, (((k * SLOT) % 1) + 1) % 1, from) ??
+    places.city.clubs.spot(m, k, (((k * SLOT) % 1) + 1) % 1) ??
     places.city.minster?.spot(m, from ?? k * SLOT, SLOT);
   if (work) return work;
   const { q, home, job, i } = m,
@@ -974,11 +996,13 @@ const ROLES = { 999: 'ruler', 998: 'commander' },
   STORE = (2.5 * TAU) / 8,
   SEAT = TAU / 8; // which way from the middle
 export const THRONE = [0.52, 0.32]; // how high, and how far its edge is from where one sits
+for (const i in COURT) ROLES[i] = COURT[i].role; // the ministers (court.js)
 for (let i = 0; i < 4; i++) {
   ROLES[990 + i] = 'by the ruler';
   ROLES[994 + i] = 'by the armoury';
 }
 function office(m, k) {
+  if (m.i in COURT) return Hall.spot(m, k, SLOT, at);
   const part = (((k * SLOT) % 1) + 1) % 1,
     night = part > 0.66 && part < 0.97,
     j = m.i & 1 ? 1 : -1,
@@ -1046,6 +1070,8 @@ export class City extends Part {
     this.eye = stage.eye;
     this.things = [];
     this.places = new Places(this);
+    this.clubs = new Clubs(this);
+    this.hall = new Hall(this);
     this.grid = new Map();
     this.built = false;
     this.folk = [];
@@ -1187,13 +1213,14 @@ export class City extends Part {
     this.minster?.begin(this.g.st.seed);
     this.doors = [...this.rows, ...(this.quarter?.list ?? [])];
     const put = (m, casts = true) => {
-      const o = new THREE.Mesh(m.geometry(), this.homes.mat);
+      const o = new THREE.Mesh(given(m.geometry()), this.homes.mat);
       o.renderOrder = 1;
       this.stage.put(o, CITY, casts);
       return o;
     };
     for (const s of b.sectors) {
       put(s.near);
+      this.stage.put(soilMesh(s.soil, this.stage, this.homes), CITY, false);
       const o = put(s.fine, false),
         g = o.geometry.boundingSphere;
       (this.fine ??= []).push([o, CITY.x + g.center.x, CITY.z + g.center.z, g.radius]);
@@ -1324,6 +1351,7 @@ export class City extends Part {
     if (this.street) o.push(...this.street.around(x, z, r));
     o.push(...this.rampart.around(x, z, r));
     this.places.around(x, z, r, o);
+    this.clubs.around(x, z, r, o);
     this.minster?.around(x, z, r, o);
     return o;
   }
@@ -1374,13 +1402,18 @@ export class City extends Part {
     o.high = go ? undefined : B.high;
     return o;
   }
+  // Whether somebody so far off can be in the picture. The view is that of the last frame, hence the room round it for someone turning.
+  #seen(x, y, z, d) {
+    BALL.center.set(x, y, z);
+    BALL.radius = 2 + d * 0.2;
+    return this.stage.frustum.intersectsSphere(BALL);
+  }
   // The nearest are full people; the others are only seen.
   #near(add, day) {
     const { eye, throng, people } = this,
       o = (this.o ??= {}),
       CITY = this.at,
-      near = (this.close ??= []),
-      T = this.stage.U.uTime.value;
+      near = (this.close ??= []);
     near.length = 0;
     throng.begin();
     if (!this.built || this.asleep) {
@@ -1390,9 +1423,8 @@ export class City extends Part {
     const { fray } = people,
       W = this.world,
       far = Math.hypot(eye.x - CITY.x, eye.z - CITY.z),
-      see = far > 700 ? 0 : 460,
-      fx = -Math.sin(eye.yaw),
-      fz = -Math.cos(eye.yaw);
+      share = this.g.quality?.people ?? 1, // Settings: how many people are drawn
+      see = far > 700 ? 0 : 460 * (0.4 + 0.6 * share);
     let seen = 0;
     // whoever is playing may be the one who rules here
     const reign = this.office('ruler')?.you ? this.g.life.now : null,
@@ -1405,9 +1437,11 @@ export class City extends Part {
         busy = fray.has(W.tag * 1e5 + m.p.id);
       if (d > see) return;
       seen++;
-      if (d < 46 || busy)
+      // whoever has a body keeps it a little longer, or they would go to and fro at the edge
+      const has = throng.of(m).bodied >= throng.tick - 1;
+      if (d < (has ? 48 : 46) || busy || throng.lingers(m))
         near.push([
-          busy ? -1 : d,
+          busy ? -1 : has ? d * 0.95 : d,
           m,
           {
             x: o.x,
@@ -1421,11 +1455,12 @@ export class City extends Part {
             high: o.high,
             doing: 'city',
           },
+          !busy && d > 48,
         ]);
-      else if (d < 70 || dx * fx + dz * fz > 0) this.#afar(m, o, T);
+      else if (d < 70 || this.#seen(dx, o.y + 1 - eye.y, dz, d)) this.#afar(m, o);
     };
     for (const m of this.folk) {
-      if (m.moved || (reign && m.role === 'ruler')) continue;
+      if (m.moved || m.gone || (reign && m.role === 'ruler')) continue;
       if (m.p.dead) {
         if (
           m.role === 'ruler' || m.role === 'commander'
@@ -1449,8 +1484,12 @@ export class City extends Part {
     }
     this.street?.each(show);
     near.sort((a, b) => a[0] - b[0]);
-    near.forEach(([, m, q], i) => {
-      if (i < 78)
+    const most = 78 * share;
+    near.forEach(([, m, q, off], i) => {
+      off ||= i >= most;
+      if (!off || (i < most + 8 && throng.lingers(m))) {
+        const w = throng.bodied(m, off);
+        q.from = throng.of(m);
         add(W, m.p, {
           ...q,
           act: q.act ?? undefined,
@@ -1459,7 +1498,8 @@ export class City extends Part {
           tone: m.tone,
           wear: m.role === 'ruler' ? undefined : q.wear,
         });
-      else this.#afar(m, q, T);
+        if (off || w > 0) this.#afar(m, q, w);
+      } else this.#afar(m, q);
     });
     this.seen = seen;
     throng.end();
@@ -1484,22 +1524,26 @@ export class City extends Part {
       e =
         m.role === 'ruler' || m.role === 'commander'
           ? trade.fell(side, m.role, 'you')
-          : this.g.ledger.note('murdered', Math.floor(this.now), C.x, C.z, {
-              by: 'you',
-              to: side,
-              name: m.p.name,
-              w: 1,
-            });
+          : m.i in COURT
+            ? trade.fell(side, trade.court(side).post(this.hall.has(m.role)) ?? m.role, 'you')
+            : this.g.ledger.note('murdered', Math.floor(this.now), C.x, C.z, {
+                by: 'you',
+                to: side,
+                name: m.p.name,
+                w: 1,
+              });
     if (seen)
       trade.want(
         side,
         'you',
-        { ruler: 9, commander: 5 }[m.role] ?? (m.job === 'guard' ? 1.2 : 1.5),
+        { ruler: 9, commander: 5, regent: 7 }[m.role] ??
+          (m.i in COURT ? 4 : undefined) ??
+          (m.job === 'guard' ? 1.2 : 1.5),
         this.g.st.x,
         this.g.st.z,
         e?.id,
       );
-    if (m.role) this.onFell?.(m.role, m.p.name, this);
+    if (m.role === 'ruler' || m.role === 'commander') this.onFell?.(m.role, m.p.name, this);
   }
   // The armoury, for whoever gets as far as its racks: [{ d, label, act }]
   hands(st) {
@@ -1528,6 +1572,9 @@ export class City extends Part {
         });
     }
     this.places.hands(st, l);
+    this.clubs.hands(st, l);
+    this.hall.hands(st, l);
+    this.hall.tellable(st, l);
     this.minster?.hands(st, l);
     if (d > 6 || B.arms < 4) return l;
     const caught = w => {
@@ -1566,31 +1613,33 @@ export class City extends Part {
       });
     return l;
   }
-  #afar(m, o, T) {
-    const c = o.go
-      ? o.go > 2.6
-        ? 'sprint'
-        : o.gear === GEAR.basket
-          ? 'walk-carry'
-          : m.job === 'guard'
-            ? 'walk-formal'
-            : ['walk', 'walk-relaxed', 'walk-female'][m.i % 3]
-      : CLIPS.includes(USES[o.act]?.clip ?? o.act)
-        ? (USES[o.act]?.clip ?? o.act)
-        : 'idle-a';
-    this.throng.add(
+  // Somebody seen from afar. w: how much of them, while they change from a body to a picture or back (Throng).
+  #afar(m, o, w = 1) {
+    const { throng, people, world } = this,
+      id = people.id(world, m.p),
+      guard = m.job === 'guard',
+      does = (this.does ??= { sit: 0, work: 0 });
+    // the same choice their body makes
+    Object.assign(does, { id, p: m.p, gear: guard && o.gear === undefined ? GEAR.spear : o.gear, act: o.act, tall: m.tall }); // prettier-ignore
+    const q = throng.step(
+      m,
+      habit(does, o.go ?? 0, this.stage.U.uTime.value, USES),
+      people.crowd.known.get(id)?.mover,
+    );
+    throng.add(
       o.x,
       o.y,
       o.z,
       o.yaw,
       m.tall,
-      c,
-      T * (o.go ? o.go / (this.g.stage.moves.pace(c) * 1.25 * m.tall) : 1) + m.i * 0.37,
+      q.clip,
+      q.t,
       m.p.dye,
       m.tone,
       m.hood,
-      m.job === 'guard' ? GEAR.spear + WEAR.helmet : -1,
-      this.people.fit(this.world, m.p, { x: o.x, z: o.z, hood: m.hood, armed: m.job === 'guard' }),
+      guard ? GEAR.spear + WEAR.helmet : -1,
+      people.fit(world, m.p, { x: o.x, z: o.z, hood: m.hood, armed: guard }),
+      w,
     );
   }
   #say(o, n) {
@@ -1598,7 +1647,7 @@ export class City extends Part {
     const m = this.folk[o.p.id - 1],
       own = this.g.life?.says(o.p, n, m, this);
     if (own) return own;
-    const T = this.places.says(m, n) ?? this.#hears(m, n);
+    const T = this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.#hears(m, n);
     if (T) return T;
     const v = this.world.you(FOLK),
       any = l => l[Math.floor(hash(m.i, n, 947) * l.length)];
@@ -1620,6 +1669,10 @@ export class City extends Part {
       war = trade.atWar('throne', 'free'),
       R = B.ruler,
       one = l => l[Math.floor(hash(m.i, n, 948) * l.length)];
+    if (m.i in COURT) return this.hall.says(m.role, n);
+    const q = this.trade.court(this.side).regent;
+    if (m.role === 'ruler' && q)
+      return n ? `${q.name} says I may keep the dog.` : `I am not to say anything. You can ask ${q.name}.`;
     if (m.role === 'ruler')
       return n
         ? one([
@@ -1650,6 +1703,8 @@ export class City extends Part {
       ]);
     if (B.uproar > 0.4 && n % 2 === 0)
       return `${R?.name ?? 'Nobody'}. That is who we have now. ${R?.just > 0.62 ? 'It could be worse.' : R?.just < 0.33 ? 'It could not be worse.' : 'We will see.'}`;
+    const told = this.hall.gossip(m, n);
+    if (told) return told;
     if (war && hash(m.i, n, 951) < 0.4)
       return one([
         `My son has gone to fight ${other}.`,
@@ -1660,6 +1715,9 @@ export class City extends Part {
     if (seen) return seen;
     if (n % 3 === 1 && hash(m.i, 6, 949) < 0.6) return this.g.roads.news(m.i % 7);
     return null;
+  }
+  spots() {
+    return this.clubs.spots();
   }
   tend(dt, all) {
     if (this.built && !this.asleep) {
@@ -1722,8 +1780,10 @@ export class City extends Part {
         m.p.born = -p.age;
       }
     }
+    this.hall.update(this.folk);
     this.#gate(dt, st, you, playing);
     if (far < WALL + 60) this.places.update(dt, day, st, playing);
+    if (far < WALL + 60) this.clubs.update(dt);
     this.minster?.update(dt, day);
     this.people.update(dt, day, st, playing);
     this.street?.draw(dt);

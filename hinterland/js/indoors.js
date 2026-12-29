@@ -3,6 +3,7 @@
 // (js/village.js), the farms (js/homesteads/life.js), and in the other villages base/world.js. base/household.js furnishes it from that.
 import { Within } from 'base/within.js';
 import { hash } from 'base/random.js';
+import { sexOf } from 'base/clothes.js';
 import { colours, DAUB, STONE, WOOD } from 'base/homes.js';
 import { YEAR } from 'base/world.js';
 import { INNER } from 'base/cabins.js';
@@ -21,6 +22,10 @@ const { hypot, floor, max, min, abs, round } = Math,
 const count = (l, f) => l.reduce((n, v) => n + !!f(v), 0),
   // people by age, in years
   ages = l => ({ heads: max(1, l.length), kids: count(l, a => a >= 2 && a < 13), babes: count(l, a => a < 2), old: +l.some(a => a > 58) }), // prettier-ignore
+  // the same for people, whose ages age() knows, and how many women are among the grown
+  folk = (l, age) => ({ ...ages(l.map(age)), women: count(l, p => age(p) >= 13 && sexOf(p) === 1) }),
+  // and for people nobody knows by name, n of them grown: mostly a couple and whoever else, or somebody alone
+  some = (n, u) => (n > 1 ? (u < 0.12 ? 0 : u > 0.88 ? n : max(1, round(n / 2))) : +(u < 0.45)),
   // four walls, front to -z, as house() in base/homes.js draws them
   four = ({ w, d, h, seed }, r) => {
     const at = max(-0.5, min(0.5, seed - 0.5)) * w * 0.35,
@@ -46,7 +51,17 @@ export function indoors(g) {
       return { season: s, ...o, lit };
     },
     tell = (id, who) =>
-      [id, who.season, who.heads, who.kids, who.trade, round(who.means * 6), +who.lit].join();
+      [
+        id,
+        who.season,
+        who.heads,
+        who.women,
+        who.kids,
+        who.babes,
+        who.trade,
+        round(who.means * 6),
+        +who.lit,
+      ].join();
   const add = (l, o) => {
     if (!o.room.door || o.room.pts.length < 3) return;
     o.sig = tell(o.id, o.who);
@@ -79,7 +94,14 @@ export function indoors(g) {
           };
         if (known) {
           const own = S.owns(known).length;
-          Object.assign(who, ages(known.folk.map(i => S.age(S.s.people[i]))), { trade: known.trade });
+          Object.assign(
+            who,
+            folk(
+              known.folk.map(i => S.s.people[i]),
+              p => S.age(p),
+            ),
+            { trade: known.trade },
+          );
           who.means = min(1, { seat: 0.85, key: 0.5, tenant: 0.32, hand: 0.2 }[S.rank(known)] + 0.05 * own); // prettier-ignore
           who.short = known.coin < 4 ? 0.6 : 0;
         } else {
@@ -92,6 +114,7 @@ export function indoors(g) {
             babes: +(n > 2 && n - kids > 1 && q(5) < 0.2),
             old: +(q(6) < 0.2),
           });
+          who.women = some(n - kids - who.babes, q(10));
           who.trade = (grand ? GREAT : ROWS)[
             floor((grand ? GREAT : ROWS).length * q(7) ** (grand ? 1 : 1.3))
           ];
@@ -166,13 +189,20 @@ export function indoors(g) {
               home = Object.keys(house).find(k => house[k] % max(1, min(h.plots.length, q.houses)) === i);
             if (home && b.is(home)) {
               const l = b.members(home);
-              Object.assign(who, ages(l.map(p => L.age(p))), { trade: b.get(home).trade });
+              Object.assign(
+                who,
+                folk(
+                  l.map(p => b.get(p)),
+                  p => L.age(p.id),
+                ),
+                { trade: b.get(home).trade },
+              );
               if (!l.length) who.heads = 0;
             } else who.heads = 0;
           } else {
             const all = h.world.at(h.id),
               mine = all.filter(p => (p.house ?? (p.partner ? min(p.id, p.partner) : p.parents[0] ? min(...p.parents) : p.id)) % max(1, min(h.plots.length, h.drawn ?? q.houses)) === i); // prettier-ignore
-            Object.assign(who, ages(mine.map(p => h.world.age(p))), { trade: mine.find(p => p.job !== 'child')?.job ?? null }); // prettier-ignore
+            Object.assign(who, folk(mine, p => h.world.age(p)), { trade: mine.find(p => p.job !== 'child')?.job ?? null }); // prettier-ignore
             if (!mine.length) who.heads = 0;
           }
           cot(l, land.homes, `${h.id}/${i}`, { ...p, x: h.x + p.x, z: h.z + p.z }, h.y, who);
@@ -192,26 +222,38 @@ export function indoors(g) {
       for (const p of o.plots) {
         const h = p.hall ? { folk: [], built: 1, hall: true } : A.homes.find(h => h.i === p.i);
         if (!h || h.built < 1 || hypot(p.x - x, p.z - z) > r + 6) continue;
-        const who = { seed: p.seed, trade: 'farmer', ...ages(h.folk.map(q => farms.life.age(q))), means: h.hall ? 0.9 : min(0.7, 0.18 + 0.14 * h.has.length), years: h.hall ? 40 : max(0.3, (farms.life.s.day - h.since) / YEAR), short: h.thin, faith: hash(round(p.x), 1, 2024) < 0.4 ? 'mother' : null }; // prettier-ignore
-        if (h.hall) Object.assign(who, { heads: 3, kids: 0, trade: 'landlord' });
+        const who = { seed: p.seed, trade: 'farmer', ...folk(h.folk, q => farms.life.age(q)), means: h.hall ? 0.9 : min(0.7, 0.18 + 0.14 * h.has.length), years: h.hall ? 40 : max(0.3, (farms.life.s.day - h.since) / YEAR), short: h.thin, faith: hash(round(p.x), 1, 2024) < 0.4 ? 'mother' : null }; // prettier-ignore
+        if (h.hall) Object.assign(who, { heads: 3, kids: 0, women: some(3, p.seed), trade: 'landlord' });
         cot(l, farms.homes, `${o.id}/${p.i}`, p, g.sample(p.x, p.z), who);
       }
     }
     return l;
   });
   // ---------------------------------------------------------------- the woods and the lakes: whoever lives alone, and cabins somebody built
-  const trade = { fish: 'fisher', hunt: 'hunter', heal: 'healer' };
+  const trade = { fish: 'fisher', hunt: 'hunter', heal: 'healer', wheel: 'mill' };
   within.from.push((x, z, r) => {
     const l = [];
     if (here(edge))
-      for (const { o } of edge.lone.values()) {
-        const I = INNER[o.kind]?.(o.k);
+      for (const e of edge.lone.values()) {
+        const { o } = e,
+          I = INNER[o.kind]?.(o.k);
         if (!I || hypot(o.x - x, o.z - z) > r + 6) continue;
         const u = n => hash(o.k, n, 2025),
           t = I.thick + 0.06,
           [X, Z] = [I.L / 2 - t, I.D / 2 - t],
-          who = { seed: u(1), trade: trade[o.kind], heads: 1 + (u(2) < 0.25), means: 0.15 + 0.35 * u(3), years: 2 + 30 * u(4), old: +(u(5) < 0.4), faith: u(6) < 0.6 ? { fish: 'water', hunt: 'beast', heal: 'mother' }[o.kind] : null }; // prettier-ignore
-        const room = { pts: [[-X, -Z], [X, -Z], [X, Z], [-X, Z]], high: I.high - I.floor - 0.05, top: I.top - I.floor - 0.25, door: { x: I.door, z: -Z, wide: 0.88, high: 1.72 }, windows: [{ x: I.pane, z: -Z, wide: 0.42, tall: 0.42, sill: 1 }] }; // prettier-ignore
+          who = { seed: u(1), trade: trade[o.kind], heads: 0, women: 0, means: 0.15 + 0.35 * u(3), years: 2 + 30 * u(4), faith: u(6) < 0.6 ? { fish: 'water', hunt: 'beast', heal: 'mother', wheel: 'water' }[o.kind] : null }; // prettier-ignore
+        const mine = [0, 1].slice(0, edge.loners.pair(e) ? 2 : 1).map(i => edge.loners.who(e, i, g.date())).filter(Boolean); // prettier-ignore
+        if (mine.length)
+          Object.assign(
+            who,
+            folk(mine, p => g.date() / YEAR - p.born),
+          );
+        // in a mill the wheel's own gear is behind a wall on the side of the water, and some of the water with it
+        const wet = o.kind === 'wheel' ? 1.15 : 0,
+          x0 = -X + (o.up < 0 ? wet : 0),
+          x1 = X - (o.up < 0 ? 0 : wet),
+          panes = [{ x: I.pane, z: -Z, wide: 0.42, tall: 0.42, sill: 1 }].filter(v => v.x < x1 - 0.3),
+          room = { pts: [[x0, -Z], [x1, -Z], [x1, Z], [x0, Z]], high: I.high - I.floor - 0.05, top: I.top - I.floor - 0.25, door: { x: I.door, z: -Z, wide: 0.88, high: 1.72 }, windows: panes }; // prettier-ignore
         add(l, { id: `lone ${o.id}`, d: { x: o.x, y: o.y + I.floor, z: o.z, yaw: o.yaw }, room, wall: o.kind === 'heal' ? DAUB : WOOD, thick: t, proud: 0.2, hollow: true, homes: edge.homes, who: now(who) }); // prettier-ignore
       }
     // What the traveller builds stays as empty as they leave it. Whoever moves in brings their things.
@@ -224,7 +266,7 @@ export function indoors(g) {
         c = Math.cos(o.yaw),
         s = Math.sin(o.yaw),
         R = o.plan ? cabin(o.plan, (a, b) => g.sample(o.x + a * c + b * s, o.z - a * s + b * c) - y) : null,
-        who = { seed: u(1), trade: ['hunter', 'woodcutter', 'farmer', 'shepherd'][floor(4 * u(2))], heads: o.lives.length, means: 0.12 + 0.3 * u(3), years: max(0.1, (g.date() - o.day) / YEAR), faith: u(4) < 0.4 ? 'mother' : null }; // prettier-ignore
+        who = { seed: u(1), trade: ['hunter', 'woodcutter', 'farmer', 'shepherd'][floor(4 * u(2))], heads: o.lives.length, women: count(o.lives, name => sexOf({ name }) === 1), means: 0.12 + 0.3 * u(3), years: max(0.1, (g.date() - o.day) / YEAR), faith: u(4) < 0.4 ? 'mother' : null }; // prettier-ignore
       const room = R
         ? { pts: R.pts, high: R.top - R.floor, top: R.top - R.floor + 1, door: R.door, windows: R.windows.map(w => ({ ...w, sill: w.low })), posts: R.posts.map(p => [...p, 0.14]), hearth: R.hearth && { x: R.hearth.x, z: R.hearth.z, yaw: R.hearth.yaw + Math.PI } } // prettier-ignore
         : { pts: [[-2.5, -2], [2.5, -2], [2.5, 2], [-2.5, 2]], high: 2.2, top: 3.7, door: { x: 0, z: -2, wide: 1.24 }, windows: [{ x: 1.5, z: -2, wide: 0.5, sill: 0.85 }], taken: [{ x: -1.7, z: 1.15, w: 1, d: 1.9, bed: true }, { x: 1.8, z: 1.4, w: 1.1, d: 0.7 }] }; // prettier-ignore

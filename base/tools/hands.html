@@ -179,7 +179,7 @@
     many,
     show(n, look, { side = 38, w, h, close = 1, at, bare }) {
       const [, , , size, high = 0.88] = L.find(l => l[0] === n),
-        long = USES[n]?.long ?? (n.startsWith('draws') ? 1.9 : FIGHTS[n] ? 2.8 : USES[n]?.walks ? 1.2 : 2),
+        long = USES[n]?.long ?? (n.startsWith('draws') ? 2.8 : FIGHTS[n] ? 2.8 : USES[n]?.walks ? 1.2 : 2),
         c = document.createElement('canvas'),
         x = c.getContext('2d'),
         miss = {},

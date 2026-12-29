@@ -6,6 +6,7 @@ import { USES, LED, Worker, add, spot, turned, nearest, unit, arm, second } from
 import { THINGS } from './held.js';
 import { hold } from './archery.js';
 import { atHip } from './sheathed.js';
+import { hash } from './random.js';
 import { legOf, leg } from './seat.js';
 
 const UPPER = [10, 9, 5, 6, 7, 8, 11, 12],
@@ -63,10 +64,19 @@ export function holding(p, v, clip, use) {
   if (p.hauls) return { use: 'pull' };
   if (use && (v < 0.25 || USES[use].walks)) return { use };
   if (LED[clip]) return { led: LED[clip] };
+  if (p.gear === 0 && p.calm && !(p.sit > 0.5)) return { use: `has-${toolOf(p)}` };
   if (p.gear === 3 && !(p.sit > 0.5)) return /^(walk|jog|sprint|idle|interact)/.test(clip) ? { use: 'basket' } : { down: 'basket' }; // prettier-ignore
   return null;
 }
 
+// Which tool somebody has with them who is only said to have one.
+const TOOL = { woodcutter: ['axe'], digger: ['pick', 'spade'], farmer: ['hoe', 'hoe', 'spade'] },
+  ANY = ['axe', 'hammer', 'pick', 'spade', 'hammer'],
+  BY_TASK = { mow: 'scythe', plough: 'spade', stack: 'fork', split: 'axe' };
+export function toolOf(p) {
+  const l = TOOL[p.doing] ?? TOOL[p.p?.job] ?? ANY;
+  return BY_TASK[p.task] ?? l[Math.floor(hash(p.id, 3, 6051) * l.length)];
+}
 const BOW = { bow: true },
   OVER = 0.45, // seconds
   // what is taken up from the ground with both arms, and put down again

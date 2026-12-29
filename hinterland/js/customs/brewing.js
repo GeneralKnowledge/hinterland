@@ -142,7 +142,7 @@ export class Brewing {
         says: any(SAYS.sells, no, date),
         turns: [
           { x: serve[0], z: serve[1], stay: 6, act: 'pick-up', look: casks },
-          ...round.map(q => ({ x: q[0] + (serve[0] - q[0]) * 0.35, z: q[1] + (serve[1] - q[1]) * 0.35, stay: 5, act: 'interact', look: q })), // prettier-ignore
+          ...round.map(q => ({ x: q[0] + (serve[0] - q[0]) * 0.35, z: q[1] + (serve[1] - q[1]) * 0.35, stay: 5, act: 'fills', look: q })), // prettier-ignore
           { x: serve[0], z: serve[1], stay: 9, act: 'idle-talking', look: mid },
         ],
       });

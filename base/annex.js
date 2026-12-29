@@ -59,7 +59,7 @@ export function spots(a, size) {
   }
   if (a.kind === 'stair')
     return { steps: [2, 5, 8].map(i => at(STEPS[i].x + 0.14, a.deep / 2 + 0.1 * (i % 3) - 0.1, PI / 2, { y: STEPS[i].y })) }; // prettier-ignore
-  if (a.kind === 'store') return { fetch: at((p.x0 + p.x1) / 2, 1.1, PI, { act: 'interact' }) };
+  if (a.kind === 'store') return { fetch: at((p.x0 + p.x1) / 2, 1.1, PI, { act: 'pick-up' }) };
   return {};
 }
 const SEAT = (a, p) => {

@@ -1314,6 +1314,15 @@ export class Crowd {
         this.held.add(thing, { at: [k.x + at[0], k.y + at[1], k.z + at[2]], X: way(T.X), Y: way(T.Y), Z: way(T.Z) }, 1, 0); // prettier-ignore
       }
     }
+    // a sickle goes through the belt until the corn is reached
+    if (p.task === 'reap' && !p.fray && k.has?.use !== 'reap') {
+      const o = n * PARTS * 8,
+        at = (x, y, z) => moved(this.pose, o, PART.hips, [x, y, z]),
+        u = at(-0.205, 0.99, 0.05),
+        to = q => way(q.map((e, i) => e - u[i])),
+        a = way(u);
+      this.held.add('sickle', { at: [k.x + a[0], k.y + a[1], k.z + a[2]], X: to(at(-0.205, 0.99, 1.05)), Y: to(at(-0.245, -0.007, 0.05)), Z: to(at(0.795, 0.95, 0.05)) }, 1, 0); // prettier-ignore
+    }
     // something out of the shed is held as a weapon is: along the hand, its lower side down
     const shed = SHED[p.gear];
     if (shed && !k.has) {

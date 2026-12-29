@@ -187,8 +187,8 @@ export class Places {
           return this.#in(kind, q, q.act);
         }
         return as === 'keeper'
-          ? this.#in(kind, l[Math.floor(h(1) * l.length)], h(2) < 0.5 ? 'idle-listening' : 'interact')
-          : this.#in(kind, l[Math.floor(h(1) * l.length)], h(2) < 0.4 ? 'idle-listening' : 'interact');
+          ? this.#in(kind, l[Math.floor(h(1) * l.length)], h(2) < 0.5 ? 'idle-listening' : kind === 'tavern' ? 'pour' : 'brushes')
+          : this.#in(kind, l[Math.floor(h(1) * l.length)], h(2) < 0.4 ? 'idle-listening' : kind === 'tavern' ? 'serves' : 'brushes');
       }
       if (part > 0.6 && part < 0.965) return null;
       const q =
@@ -207,7 +207,7 @@ export class Places {
         if (gone > 0.06 || gone < -0.14) continue;
         if (gone > 0) {
           const [x, z] = this.source(LOADED.includes(l.from) ? l.from : 'gate');
-          return { x: x + room, z, act: 'interact', gear: GEAR.none };
+          return { x: x + room, z, act: 'pick-up', gear: GEAR.none };
         }
         const p = this.of[l.to];
         if (!p) {

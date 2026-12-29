@@ -1195,7 +1195,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     const busy1 =
       one.wary || this.t < this.time || !!this.aims || !!this.rolls || !!this.dive || this.up > 0.05;
     this.calm = busy1 ? 0 : (this.calm ?? EASE) + dt;
-    const worn = this.worn.step(dt, { gear: HANGS[st.sword] ?? -1, board: st.shield && !st.pack && !this.#behind() ? 1 : 0, calm: this.calm >= EASE && !st.out, hurry: this.t < this.time || !!this.aims || this.warding }); // prettier-ignore
+    const worn = this.worn.step(dt, { gear: HANGS[st.sword] ?? -1, board: st.shield && !st.pack && !this.#behind() ? 1 : 0, calm: this.calm >= EASE && !st.out, hurry: this.t < this.time || !!this.aims || this.warding, busy: !!st.sword && HANGS[st.sword] === undefined }); // prettier-ignore
     one.grips = st.sword || this.lit > 0 || worn ? this.holds : null;
     if (one.grips) one.closed ??= [];
     if (one.closed && !this.arm.other) one.closed[0] = undefined;
@@ -1308,7 +1308,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     if (HANGS[this.st.sword] === BOW && t < 1 && t > 0)
       bring(0, armTo(L.in(S.arms[0][0]), -1, { at: off(L.in(S.arms[0][0])), way: [0, 0.2, -1], r: 0.018, either: true }, SHORT), smooth(0, 0.25, t) * (1 - smooth(0.6, 1, t))); // prettier-ignore
     this.worn.pose({ by: [0, 0, 0], on: L.on, turned: v => L.face(PART.hips, v), shoulder: i => L.in(S.arms[i][0]), BODY: SHORT, put: bring }); // prettier-ignore
-    for (const i of [0, 1]) if (t < 0.9 || i === 0) one.closed[i] = this.worn.shut[i] ? 1 : t < 0.9 ? 0.2 : undefined; // prettier-ignore
+    for (const i of [0, 1]) if (t < 0.9 || s < 0.9 || i === 0) one.closed[i] = this.worn.shut[i] ? 1 : t < 0.9 || (i && s < 0.75) ? 0.2 : undefined; // prettier-ignore
   }
   // The body as sheathed.js sees it: where its middle is over the ground, facing -z, as large as one of the crowd; and back from there to the world.
   #frame(S) {
@@ -1360,7 +1360,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
         m.visible = true;
       },
       minus = v => v.map(q => -q),
-      ends = {};
+      ends = { hands: [0, 1].map(i => J.arms[i] && L.in(fist(J.arms[i], i ? 1 : -1, J.R))) };
     {
       const [x, y, z] = axes(mesh);
       ends.grip = { at: L.in([at.x, at.y, at.z]), X: minus(z), Y: y, Z: x };

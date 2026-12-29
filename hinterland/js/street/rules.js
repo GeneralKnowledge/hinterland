@@ -697,7 +697,7 @@ export class Street {
       for (const o of some) {
         if (u > 0.58) break; // it is there tomorrow too
         const to = s.houses[o.to];
-        u = this.#go(p, u + 0.004, set.store, 'interact', { yaw: set.store[2] ?? 'gutter' });
+        u = this.#go(p, u + 0.004, set.store, 'pick-up', { yaw: set.store[2] ?? 'gutter' });
         this.#at(u + 0.006, 'lift', p.id, o.id);
         u = this.#go(p, u + 0.008, this.front(to, 1.5, -1.6), 'interact', {
           yaw: this.face(to, true),
@@ -741,7 +741,7 @@ export class Street {
       for (const q of l.splice(0, set.hire ? 1 : 2)) {
         set.haul.takes(q.id);
         d.l.push({ id: q.id, what: q.what, at: 0 });
-        u = this.#go(p, u + 0.004, q.at, 'interact', { yaw: q.at[2] ?? 'gutter' });
+        u = this.#go(p, u + 0.004, q.at, 'pick-up', { yaw: q.at[2] ?? 'gutter' });
         this.#at(u + 0.006, 'load', id, q.id);
         u = this.#go(p, u + 0.008, q.door, 'interact', { yaw: q.door[2] ?? 'gutter', slow: 1.05 });
         this.#at(u + 0.004, 'unload', id, q.id);
@@ -794,7 +794,7 @@ export class Street {
       s.busy[p.id] = 1;
       const at = [near2(x - sin(yaw) * 1.25), near2(z - cos(yaw) * 1.25)],
         more = { yaw, sells: true };
-      let u = this.#go(p, begin, at, 'interact', more);
+      let u = this.#go(p, begin, at, 'pick-up', more);
       this.#at(
         u + 0.012,
         'up',
@@ -807,7 +807,7 @@ export class Street {
       this.s.way[p.id].push([u, u, ...at, 'idle-talking', more]);
       for (let k = 0; k < 4; k++) this.#at(u + (0.62 - u) * ((k + 0.7) / 4), 'sells', h.id);
       this.#at(0.63, 'down', h.id);
-      this.s.way[p.id].push([0.622, 0.622, ...at, 'interact', more]);
+      this.s.way[p.id].push([0.622, 0.622, ...at, 'pick-up', more]);
       this.#in(p, 0.64);
     });
   }
@@ -982,7 +982,7 @@ export class Street {
     // what the house has asked for they fetch themselves, and that saves a porter
     const o = s.orders.find(o => this.#light(o) && o.to === h.id);
     if (o) {
-      u = this.#go(p, u, set.store, 'interact', { yaw: set.store[2] ?? 'gutter' });
+      u = this.#go(p, u, set.store, 'pick-up', { yaw: set.store[2] ?? 'gutter' });
       this.#at(u + 0.006, 'lift', p.id, o.id);
       u = this.#go(p, u + 0.008, this.front(h, 1.5, -1.6), 'interact', { yaw, load: o.what, slow: 1.05 });
       this.#at(u + 0.003, 'bring', p.id, o.id);

@@ -1,9 +1,11 @@
 // Weapons nobody is using: the sword in its scabbard at the left hip, a mace through a ring of the belt, the shield on the back by its strap, a bow over the
 // shoulder with the arm between wood and string, arrows at the hip. And how they get from there into the hands and back, never through a body or an arm:
 //   sword    the right hand goes across to the hilt, the left holds the scabbard; the blade stays in line with the scabbard's mouth until its point is out,
-//            and only then swings forward, in front of the body, to where the fighting stance has it
+//            and from there goes round in one sweep, without a stop, to where the fighting stance has it
 //   mace     taken close under its head, lifted out of its ring, and let slip through the hand until that is at the end of the handle
-//   shield   goes round the left side on its strap, under the arm that is lifted over it, and the arm comes down behind it
+//   shield   comes first: the right hand reaches over the left shoulder, takes it by the rim and brings it round in front, where the left arm goes into its
+//            straps. Only then does the right hand let go, and draw. It is always on the back, in a hand or on the arm. Who has a spear in the right hand
+//            fetches it with the left
 //   bow      slides down the arm it hangs on, into that hand
 // Whoever draws people says for each whether they are at ease: `calm: true` in the crowd's list. What they own is `gear` and `wear` as ever.
 // The same sums serve any figure: a new weapon is an entry in PLACES. Everything here is [x, y, z] of a body 1.8 m tall that faces -z, its right hand at +x.
@@ -161,10 +163,43 @@ const DIRKS = [
   { part: PART.shinR, at: [0.165, 0.46, -0.02], way: [-0.06, -1, 0.02] },
 ];
 const HIPS = JOINT[0],
-  FRONT = [0.25, 0.25, -1],
-  TAKES = 0.85, // seconds for a weapon, and
-  ROUND = 0.95, // for a shield
-  BACK = 1.7; // putting them away takes that much longer
+  FRONT = [0.35, 0.4, -0.85],
+  TAKES = 1.05, // seconds for a weapon, and
+  ROUND = 1.4, // for a shield
+  BACK = 1.4; // putting them away takes that much longer
+// The way of a shield from the back to the arm, as the chest has it: where the hand is that has it by the rim, where it faces and where its top is.
+const RIM = [0.17, 0.25], // from its middle to that hand: aside, and towards its top
+  WAY = [
+    { at: [-0.17, 1.54, 0.235], out: [0, 0, 1], top: [0, 1, 0] },
+    { at: [-0.31, 1.64, 0.02], out: [-0.6, 0.5, 0.62], top: [-0.1, 0.72, -0.68] },
+    { at: [-0.24, 1.42, -0.36], out: [-0.85, 0.2, -0.3], top: [0.25, 0.85, -0.45] },
+    { at: [-0.09, 1.4, -0.42], out: [-0.62, 0, -0.78], top: [0, 1, 0] },
+  ],
+  // from there on the arm has it
+  TAKEN = 0.66;
+const spline = (l, u) => {
+  const n = l.length - 1,
+    i = min(n - 1, Math.floor(u * n)),
+    f = u * n - i,
+    q = j => l[max(0, min(n, j))],
+    [a, b, c, d] = [q(i - 1), q(i), q(i + 1), q(i + 2)];
+  return a.map((v, k) => b[k] + 0.5 * f * (c[k] - v + f * (2 * v - 5 * b[k] + 4 * c[k] - d[k] + f * (3 * (b[k] - c[k]) + d[k] - v)))); // prettier-ignore
+};
+// Where it is at u, 0 on the back to 1 at the arm: { hand, at, out, top, aside }.
+const along = u => {
+  const out = unit(spline(WAY.map(q => q.out), u)), // prettier-ignore
+    t = spline(WAY.map(q => q.top), u), // prettier-ignore
+    top = unit(add(t, out, -dot(t, out))),
+    aside = cross(out, top),
+    hand = spline(WAY.map(q => q.at), u); // prettier-ignore
+  return { hand, out, top, aside, at: add(add(hand, aside, -RIM[0]), top, -RIM[1]) };
+};
+// One direction after another by the shortest way, at an even pace
+const veer = (a, b, u) => {
+  const c = max(-1, min(1, dot(a, b))),
+    g = Math.acos(c);
+  return g < 0.01 ? b : unit(add(a.map(v => v * sin((1 - u) * g)), b, sin(u * g))); // prettier-ignore
+};
 // +y along way, +x as near to face as it can: what lies flat has its thin side there
 const frame = (way, face) => {
   const Y = unit(way),
@@ -187,7 +222,7 @@ export class Worn {
     this.t = this.s = null; // how far weapon and shield are out: 0 worn, 1 in the hand
   }
   // How far it is for somebody who is calm or not. hurry: a blow falls or comes, there is no time for grace. Returns whether anything is still worn.
-  step(dt, { gear, board, calm, hurry }) {
+  step(dt, { gear, board, calm, hurry, busy = false }) {
     const w = PLACES[gear] || gear === BOW,
       to = calm ? 0 : 1,
       go = (v, takes, on) => {
@@ -200,9 +235,11 @@ export class Worn {
     if (board !== this.board) this.s = this.board === 0 && !calm ? 0 : null;
     this.gear = gear;
     this.board = board;
-    this.t = w ? go(this.t, TAKES, true) : 1;
-    // the shield comes when the sword is half out; it goes away first
-    this.s = board ? go(this.s, ROUND, !to || this.t > 0.55 || this.t === 1) : 1;
+    // the shield is on the arm before the hand goes to the sword, and goes back after it
+    const was = this.t;
+    this.t = w ? go(this.t, TAKES, !to || !board || this.s === null || this.s > TAKEN + 0.04) : 1;
+    this.s = board ? go(this.s, ROUND, to || !w || was === 0) : 1;
+    this.left = busy || (!w && gear >= 0);
     return this.t < 1 || this.s < 1;
   }
   // Bends the arms of somebody in the crowd. a: their pose; the rest is what atwork.js knows of arms.
@@ -230,24 +267,28 @@ export class Worn {
     this.shut = [false, false];
     this.T = null;
     if (P && t < 1) {
-      const tip = smooth(0.05, 0.3, t) * (1 - smooth(0.66, 0.95, t)),
+      const tip = smooth(0.03, 0.26, t) * (1 - smooth(0.66, 0.95, t)),
         at0 = on(PART.hips, mix(P.at, P.ready.at, tip)),
         way0 = unit(d(mix(P.way, P.ready.way, tip))),
         mouth = add(at0, way0, P.mouth),
-        pull = smooth(0.32, 0.64, t),
-        swing = smooth(0.6, 1, t),
-        round = smooth(0, 0.5, swing),
+        // one long pull: out of the scabbard by the middle of it, and round to the front in the same breath
+        go = 2 * smooth(0.24, 1, t),
+        pull = min(1, go),
+        swing = max(0, go - 1),
         grip = add(at0, way0, P.hold), // where the fist takes it
         // up along itself at first, then out to where the arm can take it
         q = add(P.out, by),
-        fist = add(mix(mix(grip, q, pull), add(P.front ?? [0.3, 1.4, -0.48], by), round), d([0.02, 0, -0.1]), sin(pull * PI)); // prettier-ignore
+        end = add(P.front ?? [0.34, 1.08, -0.42], by),
+        over = add(add(q, sub(q, grip), 0.2), d([0.16, 0, -0.26])), // it does not turn a corner there
+        fist = swing > 0
+          ? mix(mix(q, over, swing), mix(over, end, swing), swing)
+          : add(mix(grip, q, pull), d([0.02, 0, -0.1]), sin(pull * PI) * (1 - pull * 0.5)); // prettier-ignore
       // in line with what it comes out of; which then turns with it
       let way = way0;
       if (pull > 0) {
-        const line = P.up ? unit(mix(way0, [0.1, 1, -0.35], pull)) : unit(sub(mouth, fist));
+        const line = P.up ? unit(mix(way0, [0.1, 1, -0.35], pull)) : unit(sub(mouth, swing > 0 ? q : fist));
         way = unit(mix(way0, line, min(1, pull * 4)));
-        // round by the front, never through the body
-        if (round > 0) way = unit(mix(way, FRONT, round));
+        if (swing > 0) way = veer(way, unit(FRONT), smooth(-0.04, 1, swing));
       }
       this.sheath = {
         at: mouth,
@@ -261,17 +302,13 @@ export class Worn {
       T.at = add(fist, way, -hold);
       this.T = { ...T, swing, out: pull };
       this.hold = hold;
-      const reach = smooth(0.02, 0.3, t) * (1 - smooth(0.8, 1, t));
+      const reach = smooth(0.02, 0.24, t) * (1 - smooth(0.78, 1, t));
       if (reach > 0) {
         // the hand is round it in line with it, until it leads it
         put(1, { at: fist, way, r: 0.016, pole: mix([0.5, -0.5, -0.7], [0.9, -0.5, 0.1], pull) }, reach);
-        this.shut[1] = t > 0.24;
+        this.shut[1] = t > 0.2;
         // the left hand on the scabbard's mouth, unless the shield is on it
-        const hand =
-          tip *
-          (P.up || P.alone ? 0 : 1) *
-          (this.board ? 1 - smooth(0.45, 0.6, t) : 1) *
-          (1 - (this.board ? this.s : 0));
+        const hand = tip * (P.up || P.alone || this.board ? 0 : 1);
         if (hand > 0)
           put(
             0,
@@ -281,15 +318,35 @@ export class Worn {
         if (hand > 0.5) this.shut[0] = true;
       }
     }
+    // the shield arm out of the way of the blade
+    if (this.board && P && t > 0 && t < 1) {
+      const k = smooth(0.02, 0.2, t) * (1 - smooth(0.6, 0.95, t));
+      put(
+        0,
+        { at: on(PART.chest, [-0.34, 1.17, -0.36]), way: [0.2, 1, 0.1], r: 0.018, pole: [-1, -0.5, 0.2] },
+        k,
+      );
+    }
     if (this.board && s < 1 && s > 0) {
-      // the arm up and over while it goes by beneath
-      const k = smooth(0.05, 0.3, s) * (1 - smooth(0.62, 0.95, s)),
-        S = shoulder(0);
-      put(0, { at: add(S, [-0.3, 0.22, -0.34]), way: [0, 0.3, -1], r: 0.05, pole: [-1, 0.6, 0.2] }, k);
+      const by1 = this.left ? 0 : 1,
+        C = v => sub(on(PART.chest, v), on(PART.chest, [0, 0, 0])),
+        { hand, out, top, aside } = along(smooth(0.2, TAKEN, s)),
+        spoke = unit(add(add([0, 0, 0], aside, RIM[0]), top, RIM[1])),
+        takes = smooth(0.02, 0.2, s) * (1 - smooth(TAKEN + 0.05, 0.88, s));
+      // over the shoulder the elbow is in front of the chin
+      const pole = mix([by1 ? 0.2 : -1, 0.35, -1], by1 ? [0.8, -0.7, -0.1] : [-1, -0.6, 0], smooth(0.45, 0.7, s)); // prettier-ignore
+      // the arm that goes into the straps
+      const arms = smooth(this.left ? TAKEN : 0.4, this.left ? 0.85 : TAKEN - 0.04, s) * (1 - smooth(0.82, 1, s)); // prettier-ignore
+      if (takes > 0) {
+        put(by1, { at: on(PART.chest, hand), way: C(cross(out, spoke)), r: 0.016, pole, either: true }, takes * (this.left ? 1 - smooth(TAKEN, 0.85, s) : 1)); // prettier-ignore
+        this.shut[by1] = s > 0.18 && s < TAKEN + 0.1;
+      }
+      put(0, { at: on(PART.chest, [-0.07, 1.2, -0.37]), way: [0.2, 1, 0], r: 0.018, pole: [-1, -0.7, 0.3] }, arms); // prettier-ignore
+      if (s > TAKEN - 0.05) this.shut[0] = true;
     }
   }
   // Where the things are, once the pose is settled: moved(part, p) is where a point of the body at rest has got to. ends: where weapon and shield are when they
-  // are out, for whoever holds them another way.
+  // are out, and hands, left and right, for whoever holds them another way.
   things(moved, tall = false, dye = 0, ends = {}) {
     const l = (this.list = []),
       fixed = (part, at, X, Y, Z) => {
@@ -307,8 +364,8 @@ export class Worn {
         let q = T;
         if (T.swing > 0) {
           const u = T.swing;
-          q = between(T, G, smooth(0.4, 1, u));
-          q.at = mix(T.at, add(G.at, q.Y, -this.hold), smooth(0, 0.3, u));
+          q = between(T, G, smooth(0.3, 1, u));
+          q.at = mix(T.at, add(G.at, q.Y, -this.hold), smooth(0, 0.4, u));
         }
         l.push({ thing: P.thing, T: q, open: 0 });
       } else if (P.in) {
@@ -323,32 +380,30 @@ export class Worn {
       l.push({ thing: 'dirk', T: fixed(part, at, f.X, f.Y, f.Z), open: 0 });
     }
     if (this.board && s < 1) {
-      const u = smooth(0.12, 0.72, s),
-        g = u * 2.15,
-        c = [-0.37 * sin(g), 1.27 - 0.24 * smooth(0, 0.5, u), 0.245 * cos(g)],
-        out = [-sin(g) * 0.9, 0, cos(g)],
-        // its top is towards -z
-        n = unit(out),
-        Z = [0, -1, 0],
-        X = n.map(v => -v),
-        at = tall ? add(c, Z, 0.16) : c,
-        A = fixed(PART.chest, at, X, cross(Z, X), Z),
+      const w = along(smooth(0.2, TAKEN, s)),
+        at = tall ? add(w.at, w.top, -0.1) : w.at,
+        // its face towards -x and its top towards -z
+        A = fixed(
+          PART.chest,
+          at,
+          w.out.map(v => -v),
+          w.aside,
+          w.top.map(v => -v),
+        ),
         B = ends.arm ?? fixed(PART.foreL, [-0.3, 1, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]),
-        k = smooth(0.62, 1, s),
-        q = between({ at: A.at, X: A.Y, Y: A.X }, { at: B.at, X: B.Y, Y: B.X }, k); // the face matters most
-      // never through the arm: pushed out until that is behind it
-      const face = q.Y.map(v => -v);
-      let push = 0;
-      for (const y of [1.14, 1.0, 0.86, 0.74]) {
-        const p = sub(moved(y > 0.8 ? PART.foreL : PART.handL, [-0.23, y, 0]), q.at),
-          d = dot(p, face),
-          aside = hypot(...add(p, face, -d));
-        push = max(push, (d + 0.07) * (1 - smooth(0.28, 0.42, aside)));
+        k = smooth(TAKEN - 0.04, 0.84, s);
+      // it is where the hand really is, not where that ought to be
+      const has = smooth(0.2, 0.3, s) * (1 - k);
+      if (has > 0) {
+        const fist = ends.hands?.[this.left ? 0 : 1] ?? moved(this.left ? PART.handL : PART.grip, [this.left ? -0.23 : 0.23, 0.84, 0]), // prettier-ignore
+          rim = moved(PART.chest, w.hand);
+        this.miss = hypot(...sub(fist, rim));
+        A.at = add(A.at, sub(fist, rim), has);
       }
-      if (k < 1) q.at = add(q.at, face, push * (1 - smooth(0.85, 1, k)) * smooth(0.2, 0.5, s));
+      const q = between({ at: A.at, X: A.X, Y: A.Z }, { at: B.at, X: B.X, Y: B.Z }, k); // prettier-ignore
       l.push({
         thing: (tall ? 'tallshield' : 'roundshield') + (dye % 24),
-        T: { at: q.at, X: q.Y, Y: q.X, Z: q.Z.map(v => -v) },
+        T: { at: q.at, X: q.X, Y: cross(q.Y, q.X), Z: q.Y },
         open: 0,
       });
     }

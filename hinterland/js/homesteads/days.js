@@ -252,7 +252,7 @@ class Place {
     if (!b) return;
     for (let i = 0; i < 2; i++) {
       const q = [...turn(p, B.x + (B.w / 2 + 0.3) * e, B.z - 1 + 2 * i), p.yaw + (e * Math.PI) / 2];
-      this.to(s, q, 0.014, { act: !b.c ? 'hoe' : b.g >= 1 ? 'pick-up' : b.g < 0.15 ? 'farm-plantseed' : i ? 'fixing-kneeling' : 'farm-watering', carry: b.c && b.g >= 1 ? 'basket' : b.c && !i ? 'water' : undefined }); // prettier-ignore
+      this.to(s, q, 0.014, { act: !b.c ? 'hoe' : b.g >= 1 ? 'pick-up' : b.g < 0.15 ? 'plants' : i ? 'fixing-kneeling' : 'farm-watering', carry: b.c && b.g >= 1 ? 'basket' : b.c && !i ? 'water' : undefined }); // prettier-ignore
       yield;
     }
     if (b.c && b.g >= 1) {
@@ -349,7 +349,7 @@ class Place {
           if (i < 3 || !side) l.push(place(v + side, e * (F.d - 4.2 + (i < 3 || out < 0 ? out : -1))));
       }
       // the oxen are fetched from the pen, and brought back there before the noon meal
-      this.to(s, s.home.pen, 0.003, { act: 'interact' });
+      this.to(s, s.home.pen, 0.003, { act: 'straps' });
       this.to(s, a, 0, { team: true });
       this.to(s, l.at(-1), 0.012, {
         l,
@@ -360,7 +360,7 @@ class Place {
         yaw: ahead,
       });
       yield;
-      this.to(s, s.home.pen, 0.004, { team: true, act: 'interact' });
+      this.to(s, s.home.pen, 0.004, { team: true, act: 'straps' });
     } else if (job.work === 'glean') {
       this.to(s, [...place(u, z), ahead + s.r(460 + s.l.length) - 0.5], 0.012, { act: 'pick-up', carry: s.l.length % 3 ? 'armful' : undefined }); // prettier-ignore
       on(2.2);

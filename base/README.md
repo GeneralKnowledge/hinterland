@@ -146,6 +146,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `onroad.js` | What they have with them, drawn: the painted wagon with its stage (no two alike), a pedlar's blanket, a tinker's fire, a grindstone, a box to stand on; and packs, pans and a grindstone on a wheel for the road |
 | `streettools.js` | A crier's bell, a spit with its turner, baskets of fruit and herbs on the arm |
 | `purses.js` | Coin that goes round (`trade.purses`): each place of `trade.js` has a purse, carts take their pay home, robbers get that too. `take(node, n)` and `put(node, n)` for a game that knows its people; `pay(from, to, n)`. No coin is made after the start. |
+| `lies.js` | What lies there and is worth having (`trade.lies`): who takes it, when it counts as abandoned, what guards keep for its owner. `trade.withit(L)` may say that somebody it belongs to is still with it |
 | `residents.js` | Real people in place of the few that `folk.js` makes up: `trade.residents.add(name, { at, of, pay, feed, goes, … })` for a game that knows who lives where. What they have is what their house has. Does nothing until something is added. `leaves` and `comes`: whoever leaves a place for good can arrive in another, with coin and memories. |
 | `standing.js` | What great powers make of the player, and of the player's friends |
 | `doer.js`, `homestead.js`, `splash.js` | Somebody watched from close by, with a face and things in the hand (`DOES`: what they can do); a cabin in stages, landing stage, garden, brewing, baskets, tools; rings and drops on water |

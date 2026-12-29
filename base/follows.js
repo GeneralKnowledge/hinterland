@@ -52,6 +52,16 @@ const TABLE = {
   // hunters without anything to hunt, woodcutters without a wood
   'no game': (T, e, n) => T.lives.happened({ who: T.some(n.id, 2), thing: 'the empty wood', did: 'lost', loss: 0.3, place: n.name }), // prettier-ignore
   'wood gone': (T, e, n) => T.lives.happened({ who: T.some(n.id, 2), thing: 'the wood', did: 'lost', loss: 0.35, place: n.name }), // prettier-ignore
+  // who took what lay there (lies.js): it is a good day for them, and a wrong to whoever it belonged to
+  'taken up'(T, e) {
+    if (e.who && e.what !== 'back') T.lives.happened({ who: [e.who], thing: 'what lay there', did: 'found', good: 0.3, wrong: e.what === 'stolen' ? 0.3 : 0 }); // prettier-ignore
+    if (e.what === 'stolen' && T.node[e.to]) T.lives.happened({ who: T.some(e.to, 1), thing: 'what was left lying', did: 'lost', loss: 0.25 }); // prettier-ignore
+  },
+  'given back'(T, e, n, N, S) {
+    const of = N?.side;
+    if (of && of !== e.by) T.regard(of, e.by, 0.03);
+    T.lives.happened({ who: T.some(e.to, 1), thing: 'what was lost', did: 'got back', good: 0.35, relief: 0.3 });
+  },
   cold(T, e, n, N, S) {
     if (S && n.kind === 'city') S.uproar = clamp(S.uproar + 0.06);
   },

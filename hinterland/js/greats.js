@@ -139,7 +139,7 @@ export const GREAT = {
         z = w.z + w.nz * 0.82,
         at = (v, y, h, o) => b.block(x, y, z, w.nx ? 0.3 : v, h, w.nx ? v : 0.3, { ...no, ...o });
       at(w.wide + 0.36, w.sill - 0.2, w.tall + 0.4, { mat: OLD });
-      b.block(x + w.nx * 0.13, w.sill, z + w.nz * 0.13, w.nx ? 0.1 : w.wide, w.tall, w.nx ? w.wide : 0.1, { mat: GLOW, ...no }); // prettier-ignore
+      b.block(x + w.nx * 0.13, w.sill, z + w.nz * 0.13, w.nx ? 0.1 : w.wide, w.tall, w.nx ? w.wide : 0.1, { ...windowOf(0.71, 1, (w.x * 0.37 + w.z * 0.19) % 1), ...no }); // prettier-ignore
     }
     // where whoever rules sits by day, under a cloth
     const s = put(b, 0, 0, F.throne);

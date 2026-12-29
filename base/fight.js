@@ -181,7 +181,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
   #met(o, hit, { hard, wood, weight }) {
     const { eye } = this.stage,
       d = Math.hypot(hit.x - eye.x, hit.z - eye.z);
-    if (d > 60) return;
+    if (!(d <= 60)) return; // also when it is nowhere: a blow without a place must not stop the fight
     this.#ring(hit.x, hit.z, hard ? (wood ? 0.35 : 0.75) : 0.08);
     if (wood) this.sound.knock?.(0.7 / (1 + (d / 9) ** 2));
     else if (d < 25 && !hard) this.sound.thud?.((0.3 * Math.min(1.2, weight)) / (1 + (d / 7) ** 2));

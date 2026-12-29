@@ -70,12 +70,30 @@ export const ACTS = {
     { t: 0.95, drop: 1, hips: [0.66, 0.16, 0.04], up: [1, 0.02, 0.1], front: [-0.1, -0.12, 1], bend: [20, 0, 0], head: [10, 0, 4], footL: [0.08, 0.1, 0.34], footR: [-0.06, 0.05, 0.1], handL: [1.12, 0.03, 0.5], handR: [1.44, 0, 0.42] },
     { t: 1.6, hips: [0.66, 0.16, 0.04], up: [1, 0.02, 0.1], front: [-0.1, -0.12, 1], bend: [26, 0, 0], head: [16, 0, 0], handL: [1.08, 0.03, 0.46] },
   ] },
+  // pulled over to their right by an arm or a shoulder: the chest goes first, a foot is late and catches behind the other, down on the hip, and on along the ground
+  pulledover: { in: 0.1, stays: true, ends: 'prone', keys: [
+    { t: 0.12, hips: [0.05, 0.92, 0.01], up: [0.26, 0.96, 0.05], bend: [10, 24, 22], head: [-6, -26, 10], footL: [-0.1, 0, 0], footR: [0.11, 0, 0], handL: 'free', handR: [0.74, 1.34, 0.26] },
+    { t: 0.36, hips: [0.36, 0.83, 0.07], up: [0.5, 0.86, 0.12], bend: [16, 26, 26], head: [-10, -20, 16], footL: [-0.09, 0.03, 0], footR: [0.52, 0, 0.16], handL: [0.14, 1.42, 0.46], handR: [1.12, 1.2, 0.34] },
+    { t: 0.6, hips: [0.72, 0.66, 0.13], up: [0.74, 0.65, 0.2], front: [0.2, -0.42, 0.88], bend: [18, 12, 12], head: [-16, -12, 6], footL: [0.36, 0.07, 0.1], footR: [0.54, 0.02, 0.15], handL: [0.98, 0.94, 0.62], handR: [1.44, 0.75, 0.36] },
+    { t: 0.84, drop: 1, hips: [1.02, 0.24, 0.16], up: [0.92, 0.32, 0.2], front: [0.2, -0.62, 0.76], bend: [12, 8, 0], head: [-26, -8, 0], footL: [0.52, 0.12, 0.1], footR: [0.46, 0.05, 0.02], handL: [1.42, 0.06, 0.6], handR: [1.66, 0, 0.32] },
+    { t: 1.08, drop: 1, hips: [1.18, 0.15, 0.18], up: [0.99, 0.02, 0.12], front: [0.02, -0.86, 0.5], bend: [4, 0, 0], head: [-14, 0, 10], footL: [0.5, 0.12, 0.2], footR: [0.42, 0.05, 0.06], handL: [1.62, 0, 0.56], handR: [1.88, 0, 0.28] },
+    { t: 1.45, hips: [1.34, 0.13, 0.19], up: [1, 0.02, 0.1], front: [0, -1, 0.06], bend: [0, 0, 4], head: [2, 0, 44], footL: [0.6, 0.05, 0.36], footR: [0.52, 0.05, 0.08], handL: [1.7, 0, 0.62], handR: [1.98, 0, 0.1] },
+    { t: 1.9, hips: [1.35, 0.13, 0.19], up: [1, 0.02, 0.1], front: [0, -1, 0.06], bend: [0, 0, 4], head: [2, 0, 50] },
+  ] },
   // ---- on the ground. All of these begin and end lying with the head forwards
   // curled up on one side, the arms over the head, for as long as it goes on
   curls: { in: 0.35, loop: true, shakes: 0.008, ends: 'side', keys: [
     { t: 0.6, hips: [0, 0.16, 0], up: [-0.1, 0, 1], front: [1, 0.05, 0.1], bend: [44, 0, 0], head: [38, 0, 0], footL: [0.12, 0.05, -0.3], footR: [0.22, 0.14, -0.24], handL: [0.44, 0.06, 0.62], handR: [0.34, 0.26, 0.66] },
     { t: 1.7, bend: [50, 0, 0], head: [44, 0, 0], footL: [0.16, 0.05, -0.27], footR: [0.26, 0.14, -0.2] },
     { t: 2.8, bend: [44, 0, 0], head: [38, 0, 0], footL: [0.12, 0.05, -0.3], footR: [0.22, 0.14, -0.24] },
+  ] },
+  // up on to hands and knees, away from there, an arm over the head, and down again
+  scrambles: { in: 0.3, stays: true, ends: 'prone', keys: [
+    { t: 0.3, hips: [0, 0.2, 0], up: [0, 0.1, 1], front: [0, -1, 0.1], bend: [-14, 0, 0], head: [-22, 0, -20], handL: [-0.27, 0, 0.44], handR: [0.27, 0, 0.42], footL: [-0.13, 0.05, -0.72], footR: [0.14, 0.05, -0.6] },
+    { t: 0.75, hips: [0, 0.45, 0.02], up: [0.02, 0.16, 0.98], front: [0, -0.98, 0.16], bend: [2, 0, 8], head: [-26, 0, -34], handL: [-0.24, 0, 0.5], handR: [0.25, 0, 0.46], footL: [-0.13, 0.05, -0.42], footR: [0.14, 0.05, -0.38] },
+    { t: 1.15, hips: [0.02, 0.44, 0.22], up: [0, 0.12, 0.99], front: [0, -0.99, 0.12], bend: [4, 0, -8], head: [-14, 0, 24], handL: [-0.24, 0, 0.5], handR: [0.25, 0, 0.88], footL: [-0.13, 0.05, -0.22], footR: [0.14, 0.05, -0.38] },
+    { t: 1.55, hips: [0, 0.42, 0.42], up: [0, 0.08, 1], front: [0, -1, 0.08], bend: [10, 0, 6], head: [22, 0, 10], handL: [-0.22, 0, 0.98], handR: [0.25, 0, 0.88], footL: [-0.13, 0.05, -0.22], footR: [0.14, 0.05, 0.02] },
+    { t: 1.95, drop: 1, hips: [0.02, 0.17, 0.44], up: [0, 0.02, 1], front: [0, -1, 0.02], bend: [10, 0, 0], head: [20, 0, 0], handL: [-0.2, 0.02, 1.02], handR: [0.2, 0.14, 1.02], footL: [-0.15, 0.05, -0.22], footR: [0.16, 0.05, 0.0] },
   ] },
   // the strength goes out of them
   lies: { in: 0.5, stays: true, ends: 'side', keys: [
@@ -97,6 +115,15 @@ export const ACTS = {
     { t: 0.32, bend: [8, -8, -14], head: [0, 0, -34], handL: 'other.shoulderR' },
     { t: 0.52, bend: [8, -12, -26], head: [0, 0, -26], handL: [-0.66, 1.26, 0.3] },
     { t: 0.8, bend: [0, 0, 0], head: [0, 0, 0], handL: [-0.4, 0.98, 0.14] },
+  ] },
+  // a fistful of somebody's sleeve or collar, and past themselves with it; the legs go on marching
+  hauls: { only: 'up', in: 0.16, out: 0.35, hits: 0.32, keys: [
+    { t: 0.14, bend: [6, -4, 16], head: [2, 0, -26], handL: [-0.3, 1.3, 0.36] },
+    { t: 0.32, bend: [10, -8, 14], head: [4, 0, -34], handL: 'other.shoulderR' },
+    { t: 0.62, bend: [8, -14, -24], head: [10, 0, -30], handL: 'other.shoulderR' },
+    { t: 0.84, bend: [6, -12, -44], head: [12, 0, -20], handL: [-0.72, 0.86, -0.08] },
+    { t: 1.15, bend: [0, 0, -6], head: [4, 0, -12], handL: [-0.42, 0.92, 0.06] },
+    { t: 1.5, bend: [0, 0, 0], head: [0, 0, 0] },
   ] },
   // the back of the right hand, or what is in it, across somebody's head
   cuffs: { only: 'up', in: 0.2, out: 0.35, hits: 0.4, keys: [
@@ -212,13 +239,14 @@ export const ACTS = {
   ] },
 }; // prettier-ignore
 
-// Two at once. first: what the one does; way: which way that pushes the other, as the first one sees it, [to the right, forwards]; hard: the other falls; what
+// Two at once. first: what the one does; way: which way that pushes the other, as the first one sees it, [to the right, forwards]; hard: the other falls; pulls: over that way, however they were facing; what
 // that looks like follows from which way they were facing (pushed() in acting.js). near: where the
 // other is best when the hand reaches them, seen the same way; whoever does it on the move begins that much sooner (Scene.hits seconds). side: on which side the first one does it, 1 right and -1 left; if the other
 // is on their other side it is done the other way round.
 export const SCENES = {
   shove: { first: 'shoves', near: [-0.55, 0.3], way: [-1, 0.35], side: -1 },
   shovedown: { first: 'shoves', near: [-0.55, 0.3], way: [-1, 0.35], side: -1, hard: true },
+  haul: { first: 'hauls', near: [-0.5, 0.34], way: [-1, 0], side: -1, hard: true, pulls: true },
   cuff: { first: 'cuffs', near: [0.24, 0.5], way: [1, 0.2], hard: true },
   push: { first: 'pushes', near: [0, 0.62], way: [0, 1], hard: true },
   // somebody is dragged off whoever they are beating, from behind; they reel back past whoever does it, on the right

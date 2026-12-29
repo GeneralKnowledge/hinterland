@@ -512,7 +512,7 @@ export function habit(p, v, t, uses) {
           ? 'walk-carry'
           : bad || p.lame
             ? 'walk-injured'
-            : /^(march|display)$/.test(p.act)
+            : /^(march|display|bears)$/.test(p.act)
               ? 'walk-formal'
               : of(id, 2, ['walk', 'walk-relaxed', 'walk-relaxed', 'walk-female', 'walk']),
       k = s / CLIPS[c][3],

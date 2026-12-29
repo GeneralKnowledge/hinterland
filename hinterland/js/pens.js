@@ -1,5 +1,6 @@
 // Animals in the pens beside a homestead (homesteads.js), in the walled pastures of its hamlet, and in the stalls of a stable, where there is one. To keeping.js such a pen is a village of
 // one house: whose animals they are, what was bought, stolen or brought, and what those people think of whoever did it, all go the same way.
+// Hens that go loose about a yard are a pen without a fence: `keeps` says who they are, `plots` what they walk round, their own house first.
 //
 // Saved is only a pen where something has happened: st.book.yard.pens, { id: { coin, you, lost, got } }.
 import { own } from 'base/herds.js';
@@ -88,18 +89,18 @@ export class Pens {
   #pen(id, name, p, may, land) {
     const { world } = this,
       who = land === 'close' ? id : `${id} ${name}`,
-      l = kinds(who, may);
+      l = p.keeps ? [...p.keeps] : kinds(who, may); // or whoever has the pen says what is in it
     if (land === 'farm' && own(who, 62) < 0.6) l.push(...Array(HENS).fill('hen'));
     world.set.places[id] = {
       name,
       keeps: l.map((kind, i) => ({ id: `0.${kind}.${i}`, kind, house: 0 })),
     };
-    world.s.places[id] = { ...world.yard.pens?.[who], houses: 1, folk: id };
+    world.s.places[id] = { ...world.yard.pens?.[who], houses: p.plots?.length ?? 1, folk: id };
     world.s.places[id].coin ??= Math.round(10 + 50 * own(who, 63));
     return {
       name,
       who,
-      h: { id, x: p.x, z: p.z, world, spots: [], fields: [], pen: p, plots: p.line ? [] : [{ x: 0, z: 0, r: Math.max(p.w, p.d) / 2, yaw: p.yaw, w: p.w, d: p.d, seed: own(who, 64) }] }, // prettier-ignore
+      h: { id, x: p.x, z: p.z, world, spots: [], fields: [], pen: p, plots: p.plots ?? (p.line ? [] : [{ x: 0, z: 0, r: Math.max(p.w, p.d) / 2, yaw: p.yaw, w: p.w, d: p.d, seed: own(who, 64) }]) }, // prettier-ignore
     };
   }
   // Something has happened in one of them.

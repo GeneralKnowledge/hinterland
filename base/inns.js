@@ -6,9 +6,11 @@
 // In trade.s.inns[id], made when it is first asked for; chance from the stream 'inns':
 //   { seen: how many come by in a day, lately, today, since: the day it opened or null, shut: the day it closed, lean: days without money, kept: 0..1 how
 //     well the house is looked after, help: 0..2 who serves and who sees to the animals, host: { name, age, since }, guards: [{ name, since, why }],
-//     store: { casks, beer, grain, wood, food, hay, coin }, brew: [day, ...], beds: { day, fine, bed, barn, shed }, took: { what: coin, lately }, inn: tavern.js's }
+//     store: { casks, beer, grain, wood, food, hay, coin }, brew: [day, ...], beds: { day, fine, bed, barn, shed }, took: { what: coin, lately }, inn: tavern.js's,
+//     storm, snowed: a night when it snows, and what is left of the last (snowed.js) }
 // Whoever has stopped there has p.inn: the crossing's id, until they go on. Nobody starts anything in her yard.
 import { Tavern } from './tavern.js';
+import { Snowed } from './snowed.js';
 import { YEAR } from './world.js';
 
 // What there is to sleep on: how many places, what one costs, and how much good a night in it does.
@@ -34,6 +36,7 @@ export class Inn {
     Object.assign(this, { trade, at, w, id: at.id, node: at.id, keeps: true, cut: 0.25 });
     this.store = { tavern: w.store };
     this.tavern = new Tavern(this);
+    this.snowed = new Snowed(this, !!at.plan?.houses.tavern.annex?.some(a => a.kind === 'stair'));
   }
   get name() {
     return this.at.name;
@@ -259,7 +262,11 @@ export class Inns {
   }
   step() {
     for (const p of this.trade.s.parties) if (p.inn && !(p.wait > 0)) delete p.inn;
-    for (const e of this.all.values()) if (e.inn?.open) e.inn.tavern.step();
+    for (const e of this.all.values())
+      if (e.inn?.open) {
+        e.inn.snowed.step();
+        if (!e.w.storm) e.inn.tavern.step();
+      }
   }
   dawn(season) {
     const { trade } = this;

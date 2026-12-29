@@ -842,6 +842,7 @@ export class Outskirts extends Part {
     this.g.churchyard?.update(dt);
     this.g.feastday?.update(dt);
     this.g.fields?.update(dt);
+    this.g.fallen?.update(dt);
     this.g.wayside?.update(dt, this.g.st, playing);
     this.loners.update(dt, day, this.g.st, playing);
     this.lads.update(dt, day);

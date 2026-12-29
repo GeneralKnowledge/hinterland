@@ -3,6 +3,7 @@
 // as far down as its cold does. Most of them only whiten the hills and the colder parts of the land; now and then one covers all of it. Then it melts,
 // last where it is cold and in the shade.
 //   snows(date, seed)     { high, line, deep, falling: 0..1, thaw: 0..1 }: above `high` it lies for good, above `line` from the last falls, if `deep` is 1
+//   fallen(date, seed, x, z, y)  metres of it that have come down there and not melted yet, and whether it comes down now: { deep, falling: 0..1 }
 //   chill(x, z)           how much colder a place is than its height says, in metres of height: about -90 to 90
 //   lying(s, x, z, y)     0..1: how much lies there
 //   SNOW, SNOW_V          the same for a shader, with ragged edges: snowOn(rel, y, up). uSnow: high, line, deep, whether there is any anywhere
@@ -67,6 +68,27 @@ export function snows(date, seed = 0) {
 }
 export const chill = (x, z) =>
   45 * sin(x / 1730 + 2 * sin(z / 2900)) + 45 * sin(z / 1490 + 1.7 * sin(x / 2350 + 1));
+export function fallen(date, seed, x, z, y) {
+  const year = floor(date / YEAR),
+    day = date - year * YEAR,
+    at = y + chill(x, z),
+    o = { deep: 0, falling: 0 };
+  for (const [l, now] of [
+    [falls(year, seed), day],
+    [falls(year - 1, seed), day + YEAR],
+  ])
+    for (const f of l) {
+      const t = now - f.from,
+        end = f.lasts + f.lies;
+      if (t < 0 || t > end + 1.6) continue;
+      const here = smooth(f.line - 12, f.line + 26, at),
+        line = f.line + 650 * (1 - smooth(0, f.lasts * 0.7, t)), // it does not lie at once (snows)
+        lies = smooth(line - 12, line + 26, at);
+      o.deep += lies * 0.95 * min(t, f.lasts) * (1 - smooth(end - 0.5, end + 1.6, t));
+      if (t < f.lasts) o.falling = max(o.falling, here * smooth(0, 0.05, t) * (1 - smooth(f.lasts - 0.06, f.lasts, t))); // prettier-ignore
+    }
+  return o;
+}
 export const lying = (s, x, z, y) =>
   max(smooth(s.high, s.high + 260, y), s.deep * smooth(s.line - 12, s.line + 26, y + chill(x, z)));
 

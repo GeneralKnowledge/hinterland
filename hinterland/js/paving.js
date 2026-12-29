@@ -11,9 +11,8 @@ const N = 512,
   // lanes are paved where somebody paid for it, which is never as far as the walls
   STONE = { road: 0.25, street: 0.15, lane: -0.35 };
 
-export function paving(sites) {
-  const d = new Uint8Array(N * N * 2 * sites.length),
-    put = (i, x, z, ch, metres) => {
+function pave(d, i, s) {
+  const put = (i, x, z, ch, metres) => {
       const u = Math.round((x / SIDE + 0.5) * N - 0.5),
         v = Math.round((z / SIDE + 0.5) * N - 0.5);
       if (u < 0 || v < 0 || u >= N || v >= N) return;
@@ -59,27 +58,36 @@ export function paving(sites) {
             put(i, x, z, ch, e + more);
           }
     };
-  sites.forEach((s, i) => {
-    const { plan, fill } = s,
+  const { plan, fill } = s,
       corners = (p, by) =>
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => s.from(p, a * (p.wide / 2 + by), b * (p.deep / 2 + by))); // prettier-ignore
-    for (const w of plan.ways) {
-      line(i, w.pts, HALF[w.kind] + STONE[w.kind], 0);
-      line(i, w.pts, HALF[w.kind] + 0.8, 1);
-    }
-    for (const w of fill.alleys) line(i, w.pts, HALF.alley + 0.5, 1);
-    for (const p of plan.places) {
-      if (p.out) piece(i, p.out, 0, 0.3);
-      else if (['seat', 'church', 'armoury'].includes(p.kind)) piece(i, corners(p, 1.5), 0);
-      else piece(i, corners(p, 1.5), 1);
-    }
-    // what is behind the houses is trodden too, but not so hard
-    for (const g of fill.gaps) if (!['tree', 'orchard'].includes(g.kind)) piece(i, corners(g, 0), 1, -0.4);
-    for (const h of fill.houses) piece(i, corners(h, 0.5), 1);
-  });
+  for (const w of plan.ways) {
+    line(i, w.pts, HALF[w.kind] + STONE[w.kind], 0);
+    line(i, w.pts, HALF[w.kind] + 0.8, 1);
+  }
+  for (const w of fill.alleys) line(i, w.pts, HALF.alley + 0.5, 1);
+  for (const p of plan.places) {
+    if (p.out) piece(i, p.out, 0, 0.3);
+    else if (['seat', 'church', 'armoury'].includes(p.kind)) piece(i, corners(p, 1.5), 0);
+    else piece(i, corners(p, 1.5), 1);
+  }
+  // what is behind the houses is trodden too, but not so hard
+  for (const g of fill.gaps) if (!['tree', 'orchard'].includes(g.kind)) piece(i, corners(g, 0), 1, -0.4);
+  for (const h of fill.houses) piece(i, corners(h, 0.5), 1);
+}
+export function paving(sites) {
+  const d = new Uint8Array(N * N * 2 * sites.length);
+  sites.forEach((s, i) => pave(d, i, s));
   const t = new THREE.DataTexture(d, N, N * sites.length, THREE.RGFormat, THREE.UnsignedByteType);
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = false;
   t.needsUpdate = true;
   return t;
+}
+// One of them has other ways than before.
+export function repave(t, i, site) {
+  const n = N * N * 2;
+  t.image.data.fill(0, i * n, (i + 1) * n);
+  pave(t.image.data, i, site);
+  t.needsUpdate = true;
 }

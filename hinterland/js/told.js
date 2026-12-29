@@ -429,7 +429,7 @@ export function told(e, name, when) {
       return up(
         `${name(e.by)} had enough of ${name(e.from)}${e.name ? ` and of ${e.name}` : ''}, and went over to ${to}.`,
       );
-    case 'driven off':
+    case 'chased out':
       return up(`${to} drove off ${e.name}, ${{ quack: 'who had sold them a cure for everything', prophet: 'who had told them what the sky would do' }[e.what] ?? 'who had been there before'}.`); // prettier-ignore
     case 'false cure':
       return up(`${e.what === 'sick' ? `people in ${to} were ill of` : `they found out in ${to} what is in`} the cure that ${e.name} sells from a painted wagon.`); // prettier-ignore

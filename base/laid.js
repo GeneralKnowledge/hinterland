@@ -118,7 +118,7 @@ class Still extends Crowd {
   constructor(stage, o) {
     super(stage, { ...o, max: ROWS });
     this.of = []; // who is in which row
-    for (const { g } of this.layers) g.setDrawRange(0, g.userData.plain);
+    for (const { g } of this.layers) g.setDrawRange(0, g.userData.poor);
   }
   // Written once, and again when they are dragged about or have grown older.
   put(l, y) {
@@ -147,6 +147,8 @@ class Still extends Crowd {
     set('aDo', 2, 0, (how.gear ?? -1) + (how.wear ?? 0), (how.id * 0.618) % 1);
     set('aWho', how.folk, darker(how.tone ?? 0.5, k), +(how.hood ?? 0), 0);
     set('aFit', f[0], k ? pale(f[1], k) : f[1], k ? pale(f[2], k) : f[2], f[3]);
+    set('aLook', f[4] ?? 0, f[5] ?? 0, f[6] ?? 0, f[7] ?? 0);
+    if (f[5] > 0) for (const { g } of this.layers) g.setDrawRange(0, g.userData.plain);
   }
   drop(l) {
     const { of } = this,

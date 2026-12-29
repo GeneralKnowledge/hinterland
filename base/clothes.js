@@ -1,6 +1,7 @@
 // What everybody wears, made at home and by hand: from who somebody is (their work, their means, their family, the weather where they live) and from their own
 // number, so that the same person is dressed the same wherever they are met. Nothing here draws: crowd.js has the pieces, glsl-folk.js the cloth.
 import { hash } from './random.js';
+import { FINERY, heeds, styled } from './looks.js';
 
 // A piece each, or something about how one is coloured; one bit each. In crowd.js piece number i has bone 50 + i.
 export const KIT = {
@@ -107,7 +108,8 @@ export const sexOf = p => p.sex ?? (p.name ? +SHE.test(p.name) : undefined);
 // sex: 0 a man, 1 a woman. age in years. family: a number those of one household share: they dye in the same pots. warm: -1 where it freezes .. 1 a desert.
 // made: their means when the clothes were, if that has changed since: somebody put out of a good house goes on in a good coat, worn thin.
 // hood: they wear one, up. armed: with whatever they fight in over it.
-// Comes back as { fit: [kit, colour, second colour, how], what the graphics card gets, and in words: kit, main, trim, worn, cut, ... }.
+// mode: the fashion where they live, own: they guard whoever rules; set: they are somebody at a court, and this is what they like (all three: looks.js).
+// Comes back as { fit: [kit, colour, second colour, how, then the four of looks.js], what the graphics card gets, and in words: kit, main, trim, worn, cut, ... }.
 export function outfit(
   id,
   {
@@ -121,6 +123,9 @@ export function outfit(
     hood = false,
     armed = false,
     livery,
+    mode,
+    own,
+    set,
   } = {},
 ) {
   const h = k => hash(id, k, 1561),
@@ -145,13 +150,28 @@ export function outfit(
   if (trim === main) trim = main === pots[0] ? raw : pots[0];
   if ((trade === 'hunter' || trade === 'woodcutter') && h(6) < 0.45) main = of(HIDE, h(7));
   if (trade === 'faithful') main = of(PALE, f(3));
+  // Those who can, have a coat dyed as they do at court; the rest have a border of it, or nothing. Unless it is forbidden: then only who does not care
+  if (mode && !set) {
+    let q = h(70);
+    for (const [hue, much] of mode.hues) {
+      const v = much * clamp(1.5 * r - 0.2);
+      if (q < v && (hue !== mode.only || !heeds(id, mode.firm))) {
+        if (h(71) < 0.3 + 0.5 * r) main = hue;
+        else trim = hue;
+        break;
+      }
+      q -= v;
+    }
+  }
+  const grand = set?.rich > 0.16;
+  if (grand) [main, trim] = [set.hue, set.colour];
   // the same pot never gives the same colour twice, and a wash and a summer take some of it
-  const worn = clamp(0.75 - 0.8 * now + 0.7 * (h(8) - 0.4) + (young ? 0.15 : 0)),
+  const worn = grand ? 0 : clamp(0.75 - 0.8 * now + 0.7 * (h(8) - 0.4) + (young ? 0.15 : 0)),
     shade = (c, k) => {
-      const l = 0.77 + 0.2 * h(k),
+      const l = (grand ? 0.8 : 0.77) + (grand ? 0.12 : 0.2) * h(k),
         v = root(c).map((x, i) => x * l * (1 + 0.09 * (h(k + 1 + i) - 0.5)) * [1.02, 1, 0.94][i]),
         m = (v[0] + v[1] + v[2]) / 3;
-      return pack(v.map(x => clamp(x + (m * 1.06 - x) * (0.18 + 0.4 * worn), 0, 255)));
+      return pack(v.map(x => clamp(x + (m * 1.06 - x) * (grand ? 0.27 : 0.18 + 0.4 * worn), 0, 255)));
     };
   let kit = 0;
   const has = (k, much, bit) => {
@@ -189,6 +209,23 @@ export function outfit(
     else
       kit |= q < straw ? KIT.straw : q < straw + cap ? KIT.cap : q > (age > 50 ? 0.8 : 0.92) ? KIT.coif : 0;
   }
+  const looks = styled(id, {
+      trade,
+      rank: now,
+      age,
+      she,
+      guard: trade === 'guard' || trade === 'soldier',
+      own,
+      armed,
+      mode,
+      set,
+    }),
+    { pieces } = looks;
+  if (grand) kit &= ~(KIT.apron | KIT.leather | KIT.rope | KIT.strips | KIT.pouch | KIT.cowl | KIT.shawl);
+  if (pieces & (FINERY.crown | FINERY.circlet | FINERY.plume)) kit &= ~HEAD;
+  if (pieces & (FINERY.mantle | FINERY.chain | FINERY.badge | FINERY.sash | FINERY.braid))
+    kit &= ~(KIT.cloak | KIT.shawl | KIT.cowl);
+  if (pieces & FINERY.ruff) kit &= ~(KIT.cowl | KIT.shawl | KIT.kerchief);
   if (h(40) < (armed ? 0.6 : trade === 'leader' ? 0.7 : 0.38)) kit |= KIT.theirs;
   const o = {
     worn: Math.round(worn * 15),
@@ -201,13 +238,25 @@ export function outfit(
     sleeves: h(45) < rolled ? 2 : h(46) < 0.26 ? 1 : h(46) < 0.26 + 0.35 * worn ? 3 : 0,
     hem: r > 0.7 && h(47) < 0.7 ? 3 : worn > 0.6 && h(47) < 0.6 ? 2 : h(47) < 0.45 ? 1 : 0,
     patches: Math.min(3, Math.floor(clamp(worn * 1.5 - 0.35) * 3.4 * (0.4 + h(48)))),
-    livery: livery ?? (trade === 'guard' ? 3 : armed ? 2 : trade === 'leader' ? 1 : 0),
+    livery: grand ? 0 : (livery ?? (trade === 'guard' ? 3 : armed ? 2 : trade === 'leader' ? 1 : 0)),
     sex: she ? 2 : 1,
     on: 1,
   };
   if (o.livery > 1) Object.assign(o, { cloth: 0, patches: Math.min(1, o.patches) });
+  if (grand) Object.assign(o, { hem: 0, patches: 0, cloth: 0, sleeves: o.sleeves === 1 ? 1 : 0 });
+  if (grand) kit &= ~KIT.theirs;
   main = shade(main, 50);
   trim = shade(trim, 60);
   const how = told(o);
-  return { ...o, kit, main, trim, rank: now, bare: !(kit & HEAD) && !hood, fit: [kit, main, trim, how] };
+  const [hair, , colour, rich] = looks.look;
+  return {
+    ...looks,
+    ...o,
+    kit,
+    main,
+    trim,
+    rank: now,
+    bare: !(kit & HEAD) && !hood,
+    fit: [kit, main, trim, how, hair, pieces, colour ? shade(set.colour, 80) : 0, rich],
+  };
 }

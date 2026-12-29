@@ -438,24 +438,34 @@ export class People {
   }
   // What they have on (clothes.js): worked out once, and again if their work, their means or their age has moved on. stage.clothes(p, o), given by a game that
   // wants this: what else it knows of them, as outfit() takes it, asked when they are first met; so how warm it is there decides for good.
-  // p.made: the means they had when their clothes were made, if a game remembers it.
+  // p.made: the means they had when their clothes were made, if a game remembers it. world.style: the fashion there, { mode, own, set: { id: ... } } as outfit()
+  // takes it, own being whoever guards the ruler; another object means that something about it has changed.
   // This is asked for everybody in every frame, so whoever is known already must cost next to nothing.
   fit(world, p, { x, z, hood, armed }) {
     if (!this.stage.clothes || hood > 1) return undefined;
     const id = this.id(world, p),
+      { style } = world,
       age = world.age(p),
       trade = p.trade ?? p.job,
       rank = p.rank === undefined ? -1 : Math.round(p.rank * 8),
       sort = (age < 13 ? 1 : age > 58 ? 2 : 0) + (hood ? 4 : 0) + (armed ? 8 : 0);
     let f = this.fits.get(id);
-    if (f && f.trade === trade && f.rank === rank && f.sort === sort) return f.fit;
+    if (
+      f &&
+      f.trade === trade &&
+      f.rank === rank &&
+      f.sort === sort &&
+      f.mode === style?.mode &&
+      f.set === style?.set[p.id]
+    )
+      return f.fit;
     if (!f) {
       if (this.fits.size > 3000) this.fits.clear();
       this.fits.set(id, (f = { made: p.made ?? p.rank, more: this.stage.clothes(p, { x, z }) }));
     }
     const family = p.house ?? Math.min(p.id, p.partner ?? p.id, ...(p.parents ?? []));
-    Object.assign(f, { trade, rank, sort });
-    return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, ...f.more }).fit); // prettier-ignore
+    Object.assign(f, { trade, rank, sort, mode: style?.mode, set: style?.set[p.id] });
+    return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, mode: f.mode, own: style?.own.includes(p.id), set: f.set, ...f.more }).fit); // prettier-ignore
   }
   // Everyone near enough to be seen, and the carts and fires of those on the road.
   update(dt, day, st, playing) {

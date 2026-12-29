@@ -98,6 +98,7 @@ export class Inn {
       return;
     }
     p.inn = this.id;
+    trade.sickness.sleeps(p, this.id);
     p.camp = false;
     p.wait = late ? Math.ceil((1.01 - h) * STEPS) : 2;
     // what they eat, drink and sleep on

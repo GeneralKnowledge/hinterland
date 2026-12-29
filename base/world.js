@@ -885,8 +885,20 @@ export class World {
     this.#gives(p);
   }
   // Somebody is gone for a reason that lies elsewhere: 'dead', or away for good, with whoever why says or by the road.
-  parts(p, why) {
-    if (why === 'dead') return void this.#die(p, 'violence');
+  // How many of a place lie ill, 0 to 1; and somebody has brought it there.
+  ails(id) {
+    const n = this.s.places[id].sick;
+    return n ? 0.06 + 0.24 * Math.sin((Math.PI * clamp(n, 0, 24)) / 25) : 0;
+  }
+  catches(id, from) {
+    const q = this.s.places[id];
+    if (q.sick || q.safe > this.day || !this.at(id).length) return false;
+    q.sick = 12 + Math.floor(this.#r('places') * 8);
+    q.why.sick = this.#log('sickness', { place: id, brought: true, from }, [], 2);
+    return true;
+  }
+  parts(p, why, how = 'violence') {
+    if (why === 'dead') return void this.#die(p, { illness: 'sickness', cold: 'sickness', hunger: 'hunger' }[how] ?? 'violence');
     if (!['wild', 'robber'].includes(why)) this.tells?.leaves(p, p.home, why);
     this.#log('left', { place: p.home, who: [p.id], n: 1 }, [], 0);
     this.#gives(p);

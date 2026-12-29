@@ -840,7 +840,10 @@ export class People {
         if (!answers) this.rouse(o);
         else {
           const a = answers(o, who);
-          if (a !== null) this.rouse(o, a?.how, a);
+          if (a === null) continue;
+          this.rouse(o, a?.how, a);
+          const f = a?.does && this.fray.get(o.id);
+          if (f) ((f.does = a.does), (f.for = who.id)); // run, hide or step in, and because of whom
         }
   }
   // spares: they keep what they have in their hands between them, and do not strike. end: for how many seconds.

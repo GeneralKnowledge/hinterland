@@ -228,7 +228,8 @@ export class Makeway {
     if (!['lies', 'taken'].includes(h.phase)) h.update(dt);
     if (h.moves)
       for (const w of this.who.values())
-        if (w.on && w !== h.w && w.at && !w.hit && !w.cart && hypot(w.at.x - h.x - 0.3 * h.n[0], w.at.z - h.z - 0.3 * h.n[1]) < 1.15) {
+        if (w.now > this.now - 0.3 && !(this.now - w.met < AGAIN) && w !== h.w && w.at && !w.hit && !w.cart && hypot(w.at.x - h.x - 0.3 * h.n[0], w.at.z - h.z - 0.3 * h.n[1]) < 1.15) {
+          w.on = true;
           this.#hit(w, h.c, h.n[0] + 0.5 * (w.h(24) - 0.5), h.n[1] + 0.5 * (w.h(25) - 0.5), w.h(23) < 0.5);
           w.hit.pulls = false;
         } // prettier-ignore

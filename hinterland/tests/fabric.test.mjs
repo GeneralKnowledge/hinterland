@@ -19,9 +19,9 @@ const sound = f => {
     if (h.kind !== 'shed')
       for (const [x, z] of h.out) assert.ok(f.site.outside(x, z) < 1, 'a house stands outside the city');
     for (const w of f.lines)
-      // (the corner of a close may lean half a metre into a street)
-      for (const s of w.strips) assert.ok(apart(h.out, s, 0.5), `a ${w.kind} is blocked`);
-    for (const k of f.kept) assert.ok(apart(h.out, k, 0.5), 'a great building or the water is built over');
+      // (a hand’s breadth where two pieces of a way meet)
+      for (const s of w.strips) assert.ok(apart(h.out, s, 0.25), `a ${w.kind} is blocked`);
+    for (const k of f.kept) assert.ok(apart(h.out, k, 0.25), 'a great building or the water is built over');
     assert.equal(f.near(h).length, sides(h.out).length);
   }
   for (const d of f.doors()) assert.equal(wrong(d), null);

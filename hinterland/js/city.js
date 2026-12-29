@@ -645,7 +645,9 @@ export class City extends Part {
     }
     const S = site.place('seat');
     this.lamps.push([S.x, S.y + (kind.sand ? 66 : 34), S.z, 9, 2]);
-    this.street = new StreetLife(this, { ...LIVED, along: site.street(site.gates[LIVED.gate], LIVED.from, LIVED.to), names: [A, B] }); // prettier-ignore
+    // the street of those who are somebody: they hang out their own signs
+    this.along = site.street(site.gates[LIVED.gate], LIVED.from, LIVED.to);
+    this.street = new StreetLife(this, { ...LIVED, along: this.along, names: [A, B] });
     this.lamps.push(...this.street.look.lamps);
   }
   // Where people have business, found in the plan once.
@@ -694,6 +696,13 @@ export class City extends Part {
           const [x, z] = site.from(g, u, g.deep / 2 + 0.3);
           this.holy.push({ x, z, yaw: g.yaw });
         }
+  }
+  // Nobody has business where somebody has built a house since the plan was made.
+  #clear() {
+    const free = o => !this.quarter.over(o.x, o.z);
+    this.open ??= { stalls: this.stalls, holy: this.holy };
+    this.stalls = this.open.stalls.filter(s => free(s.gap ? { x: s.x + Math.sin(s.yaw), z: s.z + cos(s.yaw) } : s) && (!s.gap || this.quarter.fabric.still(s.gap))); // prettier-ignore
+    this.holy = this.open.holy.filter(free);
   }
   // Somewhere among the people on the market. h: what chance says.
   crowd(h) {
@@ -763,6 +772,7 @@ export class City extends Part {
     while (this.rampart.tend()) yield;
     this.minster?.begin(this.g.st.seed);
     this.doors = this.quarter.list;
+    this.#clear();
     const put = (m, casts = true) => {
       const o = new THREE.Mesh(m.geometry(), this.homes.mat);
       o.renderOrder = 1;
@@ -852,6 +862,7 @@ export class City extends Part {
       out = new Set(gone.map(d => d.i));
     this.doors = this.quarter.list;
     const at = new Map(this.doors.map(d => [d.i, d]));
+    this.#clear();
     const many = new Map(this.doors.map(d => [d.i, 0]));
     for (const m of folk) if (many.has(m.home.i)) many.set(m.home.i, many.get(m.home.i) + 1);
     const move = (m, d) => {
@@ -887,6 +898,7 @@ export class City extends Part {
   #resettle() {
     if (!this.folk.length) return;
     this.doors = this.quarter.list;
+    this.#clear();
     for (const m of this.folk) {
       m.home = homeOf(m, this.doors);
       m.k = NaN;

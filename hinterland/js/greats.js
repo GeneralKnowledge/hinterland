@@ -27,7 +27,7 @@ function hall(
   const s = along === 'x' ? d : w,
     h = s * rise;
   b.block(x, y + H - 0.1, z, w + (along === 'x' ? 0.5 : 0.9), h, d + (along === 'x' ? 0.9 : 0.5), { mat: roof, seed: seed + 0.1, tz: along === 'x' ? 0.03 : 1, tx: along === 'x' ? 1 : 0.03, course: 0.4, big: true }); // prettier-ignore
-  for (let i = 0; i <= ribs; i++)
+  for (let i = 0; ribs && i <= ribs; i++)
     for (const e of [-1, 1]) {
       const u = (i / ribs - 0.5) * ((along === 'x' ? w : d) - 1.2),
         v = e * (s / 2 + 0.3);
@@ -70,9 +70,10 @@ export const GREAT = {
       back = -deep / 2,
       front = F.from,
       D = front - back,
+      trim = e => p.trim?.[e < 0 ? 0 : 1] ?? 0, // where a street cuts off a corner, the wing on that side is built narrower
       banner = (x, y, z, w, h) => b.block(x, y, z, w, h, 0.08, { mat: 10 + flag, glyph: sign + 1, ...no });
-    // the court before it: paved, one step up, with a low wall at its sides
-    for (const e of [-1, 1]) b.block((e * (wide - 1)) / 2, -1, (front + deep / 2) / 2, 1, 1.9, deep / 2 - front, stone); // prettier-ignore
+    // the court before it: paved, one step up, with a piece of low wall at its sides
+    for (const e of [-1, 1]) b.block((e * (wide - 1)) / 2, -1, front + 2.5, 1, 1.9, 5, stone);
     if (dry) {
       // a tower in steps, and lower halls with domes leaning on it, more on one side than on the other
       const T = min(D, wide * 0.6),
@@ -106,7 +107,7 @@ export const GREAT = {
       b.block(off, y - 1, z, 2.2, 3, 2.2, { mat: OLD, tx: 0.5, tz: 0.5 });
       b.block(off, y + 2.2, z, 1.2, 1.2, 1.2, { mat: GLOW, ...no });
       for (const e of [-1, 1]) {
-        const side = wide / 2 - e * off - T / 2;
+        const side = wide / 2 - e * off - T / 2 - trim(e);
         if (side < 3) continue;
         const h = 5 + 4 * q(6 + e),
           d = D * (0.6 + 0.4 * q(8 + e)),
@@ -124,7 +125,7 @@ export const GREAT = {
       // a great hall under a steep roof, a tower at one corner of it, and wings that were built when there was money
       const e = q(1) < 0.5 ? -1 : 1,
         W1 = wide * (0.55 + 0.1 * q(2)),
-        x = e * (W1 / 2 - wide / 2),
+        x = (e * (wide - W1)) / 2,
         H = 8 + 3 * q(3),
         t = 8 + 2 * q(4);
       hall(b, x, back + D / 2, W1, D * 0.82, H, { seed: q(5), rise: 0.75, along: 'x', ribs: 5 });
@@ -139,9 +140,9 @@ export const GREAT = {
       lights(b, X, top * 0.3, zt + t * 0.5, 1, 1, 0.6, 2);
       banner(X, top * 0.4, zt + t * 0.51, 1.8, top * 0.26);
       b.ring(X, top + 6.4, zt, 5, 0.9, 0.9, { mat: OLD, gap: 0.16, n: 36, solid: false });
-      const rest = wide - W1 - t + 1;
+      const rest = wide - W1 - t + 1 - trim(-e);
       if (rest > 3)
-        hall(b, -e * (wide / 2 - rest / 2), back + D * 0.35, rest, D * 0.7, 4.5 + 2 * q(8), { seed: q(9), mat: q(10) < 0.5 ? DAUB : OLD, rise: 0.6, roof: q(11) < 0.5 ? WOOD : THATCH, along: 'z' }); // prettier-ignore
+        hall(b, -e * (wide / 2 - trim(-e) - rest / 2), back + D * 0.35, rest, D * 0.7, 4.5 + 2 * q(8), { seed: q(9), mat: q(10) < 0.5 ? DAUB : OLD, rise: 0.6, roof: q(11) < 0.5 ? WOOD : THATCH, along: 'z' }); // prettier-ignore
       hall(b, x + e * W1 * 0.18, front - 1.6, 6, 3.4, 4.4, { seed: q(12), rise: 0.55, along: 'z' }); // the porch
       doorway(put(b, x + e * W1 * 0.18, 0, 0), front + 0.1, 2.6, 3.4);
       b.block(x - e * W1 * 0.3, H, back + D * 0.3, 1.6, H * 0.9, 1.6, { mat: STONE, ...no });

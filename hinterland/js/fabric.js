@@ -690,7 +690,7 @@ export class Fabric {
     if (area(o) < 0) o.reverse();
     const m = middle(o),
       free = this.#clear(o, m);
-    if (!free || area(free) < wide * deep - 0.3) return null;
+    if (!free || area(free) < wide * deep - 0.05) return null;
     if (this.site.plan.steep(...m) > 0.09) return null;
     const there = [...this.plots.at(...m, 12)].filter(p => !apart(o, p.out, 0.03)),
       homes = s.houses.filter(h => h.state === 'stands' && there.some(p => p.id === h.plot));

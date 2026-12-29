@@ -21,9 +21,14 @@ export function streets({ thing, site, kind }) {
       [a, b] = g.at(-17, 0);
     put('board', x, z, Math.atan2(x - a, z - b), b => board(b, i)); // its back to the houses
   });
-  // where the market comes together, a little to one side
-  const a = hash(kind.look, 2, 1641) * 6.283;
-  put('fountain', M.x + 2.4 * Math.cos(a), M.z + 2.4 * Math.sin(a), a, b => fountain(b, 0));
+  // near the middle of the market, where nobody's way goes through it
+  const clear = ([x, z]) => Math.min(9, ...site.net.knots.map(k => Math.hypot(k.x - x, k.z - z))),
+    [fx, fz] = Array.from({ length: 48 }, (_, i) => {
+      const a = i * 2.4 + hash(kind.look, 2, 1641) * 6.283,
+        r = 1.2 + 0.16 * i;
+      return [M.x + r * Math.cos(a), M.z + r * Math.sin(a)];
+    }).reduce((a, b) => (clear(b) > clear(a) + 0.4 ? b : a));
+  put('fountain', fx, fz, hash(kind.look, 3, 1641) * 6.283, b => fountain(b, 0));
   // carts stand where somebody let go of them: along the wider ways, close to the houses, more of them near what they were loaded for
   const ways = plan.ways.filter(w => w.kind !== 'lane').map(w => ({ ...w, l: long(w.pts) })),
     near = ['granary', 'market', 'smithy', 'stable', 'brewhouse'].map(k => plan.place(k)).filter(Boolean);

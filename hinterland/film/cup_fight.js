@@ -6,6 +6,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Keys, Man, Fling, ahead, add, sub, unit, smooth } from 'base/staging.js';
 import { KIT } from 'base/clothes.js';
+import { AXE, shape } from 'base/arms.js';
 import { WEAR } from 'base/crowd.js';
 import { worn } from './plate_fight.js';
 const { sin, cos, atan2, PI, max, min, hypot } = Math,
@@ -56,7 +57,12 @@ const yawTo = (a, b) => atan2(b[0] - a[0], b[1] - a[1]) / RAD,
   UP = [0, 1, 0],
   world = (t, at, way, more) => ({ t, world: true, at, way: unit(way), ...more }),
   // a fist on a long arm from its own shoulder, and the blade in it: see plate_fight.js
-  arc = (t, [a, e], [b, f], r = 0.5, more) => ({ t, at: add([0.18, 0, 0], dir(a, e), r), way: dir(b, f), ...more }),
+  arc = (t, [a, e], [b, f], r = 0.5, more) => ({
+    t,
+    at: add([0.18, 0, 0], dir(a, e), r),
+    way: dir(b, f),
+    ...more,
+  }),
   POLE = { pole: [0.8, -0.4, 0.1] },
   // from over the head straight down
   over = (t, az = 0, low = 0) => [
@@ -117,8 +123,9 @@ export function fight() {
     .key(T.four + 0.45, { p: [-0.02, 3.76], h: 0.93, face: 32, lean: [-0.02, 0], bend: [0, 0, 4] })
     .key(T.four + 0.7, { p: [0.0, 3.84], h: 0.94, face: 4, ...UPRIGHT })
     // the fifth: three steps, three blows, all with one hand
+    .key(T.c1 - 0.84, { p: [-0.16, 4.28], h: 0.94, face: -14, ...UPRIGHT, ...F(-0.1, 0.24), long: 0.34 })
     .key(T.c1 - 0.4, { p: [-0.42, 4.86], h: 0.93, face: -20, ...UPRIGHT, L: [-0.16, 0.2], long: 0.5 })
-    .key(T.c1, { p: [-0.5, 5.02], h: 0.93, face: -20, lean: [0.04, 0], bend: [2, 0, 6], R: [0.17, 0.1], long: 0.3 })
+    .key(T.c1, { p: [-0.5, 5.02], h: 0.93, face: -20, lean: [0.04, 0], bend: [2, 0, 6], R: [0.17, 0.02], long: 0.3 })
     .key(T.c2, { p: [-0.62, 5.4], h: 0.93, face: -19, lean: [0.05, 0], bend: [2, 0, -4], L: [-0.17, 0.2], long: 0.32 })
     .key(T.c3, { p: [-0.74, 5.78], h: 0.93, face: -19, lean: [0.05, 0], bend: [2, 0, 6], R: [0.17, 0.18], long: 0.32 })
     .key(T.five - 0.24, { p: [-0.78, 5.9], h: 0.93, face: -20, lean: [-0.03, 0], bend: [-2, 0, 24], ...F(0.1, -0.16), long: 0.3 })
@@ -265,9 +272,9 @@ export function fight() {
     .key(d - 0.1, { p: [0.44, 3.84], h: 0.9, lean: [-0.1, 0], bend: [-6, 0, 10], head: [-8, 0, 0] })
     .key(d, { p: [0.44, 3.86], h: 0.9, face: 186, lean: [-0.08, 0], bend: [-2, 0, 6] })
     .key(d + 0.1, { p: [0.5, 3.92], h: 0.89, face: 200, lean: [-0.06, 0.12], bend: [10, 14, 24], head: [16, 10, 10] })
-    .key(d + 0.4, { p: [0.72, 4.12], h: 0.8, face: 262, lean: [-0.16, 0.3], bend: [10, 10, 22], head: [10, 0, 10], L: 'free', R: 'free', long: 0.12 })
-    .key(d + 0.8, { drop: 1, p: [0.96, 4.4], h: 0.15, face: 300, up: unit([0.5, 0.06, 0.86]), front: unit([0.5, 0.8, -0.3]), bend: [4, 0, 0], head: [6, 0, 0], at: true, L: [0.6, 3.66, 0.05], R: [0.36, 3.86, 0.05], long: 0.35 })
-    .key(d + 1.5, { p: [0.97, 4.42], h: 0.14, up: unit([0.5, 0.04, 0.86]), front: unit([0.2, 1, -0.12]), head: [0, 0, -34] }); // prettier-ignore
+    .key(d + 0.4, { p: [0.58, 4.4], h: 0.8, face: 240, lean: [-0.16, 0.3], bend: [10, 10, 22], head: [10, 0, 10], L: 'free', R: 'free', long: 0.12 })
+    .key(d + 0.8, { drop: 1, p: [0.55, 4.96], h: 0.15, face: 260, up: unit([0.06, 0.06, 0.99]), front: unit([0.5, 0.8, -0.1]), bend: [4, 0, 0], head: [6, 0, 0], at: true, L: [0.44, 4.08, 0.05], R: [0.76, 4.2, 0.05], long: 0.35 })
+    .key(d + 1.5, { p: [0.55, 4.98], h: 0.14, up: unit([0.06, 0.04, 0.99]), front: unit([0.2, 1, -0.05]), head: [0, 0, -34] }); // prettier-ignore
   const three = (men.three = new Man('three', K3, {
     alive: [[-9, 1], [6, 0], [c + 0.3, 2], [d, 0]],
     jolts: [{ t: c, bend: [-6, 0, 0], k: 10 }, { t: d, bend: [12, 8, 12], head: [12, 10, 0] }, { t: d + 0.8, head: [16, 0, 0], bend: [-6, 0, 0] }],
@@ -397,24 +404,28 @@ export function fight() {
     .key(T.hands, { p: [1.42, 3.3], h: 0.5, face: 236, lean: [1.1, 0], bend: [14, 0, 0], head: [10, 0, 0], L: [-0.14, -0.46, 0.07], R: [0.14, -0.46, 0.07], long: 0.24 })
     .key(T.hands + 0.6, { p: [1.42, 3.3], h: 0.46, face: 236, lean: [1.25, 0], bend: [10, 0, 0], head: [16, 0, 0] })
     // he will not stay down
-    .key(T.kick - 0.3, { p: [1.42, 3.3], h: 0.52, lean: [1.0, 0], bend: [8, 0, 0], head: [-14, 0, 0] })
-    .key(T.kick, { p: [1.42, 3.3], h: 0.53, face: 236, lean: [0.95, 0], bend: [8, 0, 0], head: [-10, 0, 0] })
-    .key(T.kick + 0.12, { p: [1.38, 3.42], h: 0.56, lean: [0.6, 0.2], bend: [26, 14, 0], head: [10, 0, 0], L: 'free', R: 'free', long: 0.08 })
-    .key(T.kick + 0.4, { p: [1.32, 3.6], h: 0.36, up: unit([-0.46, 0.5, 0.6]), front: unit([0.3, 0.8, -0.4]), bend: [14, 0, 0], head: [16, 0, 0] })
-    .key(T.kick + 0.62, { p: [1.3, 3.66], h: 0.15, up: unit([-0.3, 0.05, 0.95]), front: [0, 1, 0], bend: [4, 0, 0], head: [6, 0, 0], at: true, L: [1.36, 2.92, 0.05], R: [1.68, 2.98, 0.05], long: 0.24 })
+    .key(T.kick - 0.3, { p: [1.42, 3.3], h: 0.48, lean: [1.16, 0], bend: [8, 0, 0], head: [-14, 0, 0] })
+    .key(T.kick, { p: [1.42, 3.3], h: 0.48, face: 236, lean: [1.14, 0], bend: [8, 0, 0], head: [-10, 0, 0] })
+    .key(T.kick + 0.12, { p: [1.39, 3.36], h: 0.56, lean: [0.6, 0.2], bend: [26, 14, 0], head: [10, 0, 0], L: 'free', R: 'free', long: 0.08 })
+    .key(T.kick + 0.4, { p: [1.36, 3.42], h: 0.36, up: unit([-0.46, 0.5, 0.6]), front: unit([0.3, 0.8, -0.4]), bend: [14, 0, 0], head: [16, 0, 0] })
+    .key(T.kick + 0.62, { p: [1.36, 3.4], h: 0.15, up: unit([-0.3, 0.05, 0.95]), front: [0, 1, 0], bend: [4, 0, 0], head: [6, 0, 0], at: true, L: [1.4, 2.62, 0.05], R: [1.74, 2.72, 0.05], long: 0.24 })
     .key(T.boot - 0.4, { h: 0.15, bend: [16, 0, 0], head: [22, 0, 0] })
     .key(T.boot, { h: 0.14, bend: [6, 0, 0], head: [12, 0, 0] })
-    .key(T.boot + 0.12, { h: 0.13, bend: [2, 0, 0], head: [-6, 0, 0], at: true, L: [1.3, 2.9, 0.12], R: [1.72, 2.96, 0.12], long: 0.14 })
+    .key(T.boot + 0.12, { h: 0.13, bend: [2, 0, 0], head: [-6, 0, 0], at: true, L: [1.3, 2.6, 0.12], R: [1.76, 2.68, 0.12], long: 0.14 })
     .key(T.boot + 0.8, { h: 0.13, bend: [6, 0, 0], head: [10, 0, 0] })
     .key(T.pours + 0.1, { bend: [4, 0, 0], head: [6, 0, 0] })
     .key(T.pours + 0.35, { bend: [6, 0, 0], head: [4, 0, 44] })
     .key(T.pours + 0.8, { head: [6, 0, -40] })
     .key(T.pours + 1.4, { head: [4, 0, 36], bend: [4, 0, 0] })
     // alive
-    .key(T.pours + 2.4, { p: [1.3, 3.66], h: 0.16, up: unit([-0.3, 0.05, 0.95]), front: unit([-0.9, 0.42, -0.3]), bend: [20, 0, 0], head: [16, 0, 0], at: true, L: [1.2, 3.06, 0.06], R: [1.36, 2.96, 0.12], long: 0.5 })
-    .key(T.pours + 3.4, { h: 0.16, bend: [34, 0, 0], head: [24, 0, 0], at: true, L: [1.04, 3.2, 0.06], R: [1.16, 3.1, 0.14], long: 0.5 }); // prettier-ignore
+    .key(T.pours + 2.4, { p: [1.34, 3.4], h: 0.16, up: unit([-0.3, 0.05, 0.95]), front: unit([-0.9, 0.42, -0.3]), bend: [20, 0, 0], head: [16, 0, 0], at: true, L: [1.24, 2.8, 0.06], R: [1.4, 2.7, 0.12], long: 0.5 })
+    .key(T.pours + 3.4, { h: 0.16, bend: [34, 0, 0], head: [24, 0, 0], at: true, L: [1.08, 2.94, 0.06], R: [1.2, 2.84, 0.14], long: 0.5 })
+    .key(T.sits - 0.6, { bend: [24, 0, 0], head: [10, 0, 12] })
+    .key(T.sits + 1.2, { bend: [22, 0, 6], head: [4, 0, 20], L: [1.0, 2.8, 0.06], R: [1.22, 2.7, 0.1], long: 0.7 })
+    .key(T.end - 0.8, { h: 0.18, bend: [36, 0, 0], head: [26, 0, 0], L: [1.06, 2.96, 0.06], R: [1.14, 2.9, 0.16], long: 0.7 })
+    .key(T.end + 1, { h: 0.17, bend: [28, 0, 4], head: [14, 0, 14] }); // prettier-ignore
   const seven = (men.seven = new Man('seven', K7, {
-    alive: [[-9, 1], [30, 1.6], [33.1, 0.4], [T.face + 0.6, 2.6], [T.kick, 0], [T.kick + 0.8, 2.4]],
+    alive: [[-9, 1], [30, 1.6], [33.1, 0.4], [T.face + 0.6, 2.6], [T.kick, 0], [T.kick + 0.8, 2.4], [T.end + 3, 2.2]],
     jolts: [{ t: q, bend: [-8, 0, 8], head: [10, 0, 0], k: 8 }, { t: T.belly, bend: [16, 0, 0], head: [10, 0, 0], k: 8 }, { t: T.face, head: [-22, 8, 34], bend: [-6, 4, 10], k: 6 }, { t: T.hands, bend: [6, 0, 0], head: [12, 0, 0] }, { t: T.kick, bend: [18, 10, 0], head: [12, 0, 0], k: 7 }, { t: T.kick + 0.62, head: [16, 0, 0], bend: [-6, 0, 0] }, { t: T.boot, bend: [10, 0, 0], head: [14, 0, 0], k: 8 }],
   })); // prettier-ignore
 
@@ -455,7 +466,7 @@ export function fight() {
   const held7 = t => {
     // where the wrist is stopped, and where it is turned to
     const u = smooth((t - q - 0.08) / 0.36);
-    return [1.8 + 0.3 * u, 1.72 - 0.5 * u, 1.96];
+    return [1.8 + 0.3 * u, 1.7 - 0.48 * u, 1.98];
   };
   // one hand on the sword while the other cleans it: where that is, without asking for both hands at once
   he.at0 = t => ({ at: he.shown(t, [0.24, -0.26, 0.34]), way: he.shown(t, unit([-0.86, 0.32, 0.4]), true) });
@@ -488,7 +499,7 @@ export function fight() {
       { t: T.rise + 0.9, ...LOW }, { t: T.cut - 0.3, ...LOW }, { t: T.cut, at: [-0.4, -0.34, 0.0], way: [-0.2, 0.2, 0.9] }, { t: T.parry, ...LOW }, { t: T.parry + 0.14, ...wrist2 }, { t: c - 0.16, ...wrist2 }, { t: c + 0.05, at: [-0.36, -0.14, 0.3], way: [0, 0.6, 0.7] }, { t: c + 0.5, ...LOW }, { t: g - 0.1, ...LOW }, { t: g + 0.05, at: [-0.46, -0.2, -0.04], way: [-0.3, 0.3, 0.9] }, { t: g + 0.6, ...LOW },
       { t: n - 0.1, ...LOW }, { t: n + 0.26, ...onFive }, { t: T.eased + 0.3, ...onFive }, { t: T.eased + 0.9, ...LOW }, { t: T.k1, at: [-0.36, -0.3, 0.16], way: [-0.1, 0.4, 0.9] }, { t: T.k3 - 0.1, at: [-0.3, -0.2, 0.3], way: [0, 0.6, 0.7] }, { t: B, at: [-0.36, -0.24, 0.2], way: [0, 0.5, 0.8] }, { t: S + 0.3, at: [-0.4, -0.34, -0.04], way: [-0.2, 0.2, 0.9] }, { t: T.six - 0.4, ...LOW },
       { t: T.six + 0.4, ...LOW }, { t: T.six + 0.8, ...wipe(0) }, { t: T.six + 1.45, ...wipe(1) }, { t: T.six + 2.0, ...LOW }, { t: T.cup - 0.4, ...LOW }, world(T.cup, [cup0[0], cup0[1] + 0.055, cup0[2]], UP), world(T.cup + 0.08, [cup0[0], cup0[1] + 0.055, cup0[2]], UP), { t: T.cup + 0.5, ...CUPS }, { t: T.drinks - 0.1, ...SIP }, { t: T.drinks + 0.9, ...SIP }, { t: T.drinks + 1.4, at: [-0.3, -0.26, 0.26], way: UP },
-      { t: T.face, at: [-0.4, -0.24, 0.12], way: UP }, { t: T.kick, at: [-0.4, -0.2, 0.16], way: UP }, { t: T.pours - 0.4, ...CUPS }, { t: T.pours, at: [-0.02, -0.06, 0.52], way: unit([0.2, 0.95, 0.1]) }, { t: T.pours + 0.4, at: [-0.02, -0.06, 0.54], way: unit([0.8, -0.5, 0.2]) }, { t: T.pours + 1.3, at: [-0.02, -0.06, 0.54], way: unit([0.75, -0.65, 0.2]) }, { t: T.pours + 1.9, at: [-0.3, -0.36, 0.2], way: unit([0.1, 0.9, 0.3]) },
+      { t: T.face, at: [-0.4, -0.24, 0.12], way: UP }, { t: T.kick, at: [-0.4, -0.2, 0.16], way: UP }, { t: T.pours - 0.4, ...CUPS }, { t: T.pours, at: [-0.22, -0.04, 0.58], way: unit([0.2, 0.95, 0.1]) }, { t: T.pours + 0.4, at: [-0.24, -0.04, 0.6], way: unit([0.3, -0.5, 0.8]) }, { t: T.pours + 1.3, at: [-0.24, -0.04, 0.6], way: unit([0.25, -0.65, 0.75]) }, { t: T.pours + 1.9, at: [-0.3, -0.36, 0.2], way: unit([0.1, 0.9, 0.3]) },
       { t: T.sits - 0.3, at: [-0.3, -0.36, 0.2], way: unit([0.1, 0.9, 0.3]) }, { t: T.sits + 0.6, ...CUPS },
     ],
   }; // prettier-ignore
@@ -565,13 +576,63 @@ export function fight() {
 
   // ================================================================ where they look
   const look = l => l.map(([t, to, up]) => ({ t, ...(typeof to === 'string' ? of(to, up) : { to }) }));
-  one0.looks = look([[-2, 'he'], [A - 0.3, 'he'], [A - 0.2, null]]);
-  two.looks = look([[-2, 'he'], [c - 0.05, 'he'], [c + 0.08, null]]);
-  three.looks = look([[-2, 'he'], [c, 'he'], [c + 0.25, 'two'], [d - 0.35, 'two'], [d - 0.2, 'he'], [d, 'he'], [d + 0.12, null]]);
-  four.looks = look([[-2, 'he'], [h - 0.05, 'he'], [h + 0.1, null]]);
-  five.looks = look([[-2, 'he'], [A + 0.4, 'he'], [A + 0.6, 'one', 0], [6.8, 'one', 0], [7.0, 'he'], [d + 0.9, 'three', 0], [d + 1.4, 'he'], [T.eased + 0.5, 'he'], [T.eased + 0.9, null]]);
-  six.looks = look([[-2, 'he'], [S - 0.1, 'he'], [S + 0.3, [0, 1.5, 6.4]], [T.drops - 0.2, [0, 1.5, 6.4]], [T.drops + 0.1, null]]);
-  seven.looks = look([[29, [1, 1.4, 3]], [32.6, [1, 0.3, 4.5]], [32.95, 'he'], [T.belly, 'he'], [T.belly + 0.15, null], [T.kick - 0.6, null], [T.kick - 0.3, 'he'], [T.kick, 'he'], [T.kick + 0.12, null], [T.boot - 0.5, null], [T.boot - 0.2, 'he'], [T.pours, 'he'], [T.pours + 0.2, null]]);
+  one0.looks = look([
+    [-2, 'he'],
+    [A - 0.3, 'he'],
+    [A - 0.2, null],
+  ]);
+  two.looks = look([
+    [-2, 'he'],
+    [c - 0.05, 'he'],
+    [c + 0.08, null],
+  ]);
+  three.looks = look([
+    [-2, 'he'],
+    [c, 'he'],
+    [c + 0.25, 'two'],
+    [d - 0.35, 'two'],
+    [d - 0.2, 'he'],
+    [d, 'he'],
+    [d + 0.12, null],
+  ]);
+  four.looks = look([
+    [-2, 'he'],
+    [h - 0.05, 'he'],
+    [h + 0.1, null],
+  ]);
+  five.looks = look([
+    [-2, 'he'],
+    [A + 0.4, 'he'],
+    [A + 0.6, 'one', 0],
+    [6.8, 'one', 0],
+    [7.0, 'he'],
+    [d + 0.9, 'three', 0],
+    [d + 1.4, 'he'],
+    [T.eased + 0.5, 'he'],
+    [T.eased + 0.9, null],
+  ]);
+  six.looks = look([
+    [-2, 'he'],
+    [S - 0.1, 'he'],
+    [S + 0.3, [0, 1.5, 6.4]],
+    [T.drops - 0.2, [0, 1.5, 6.4]],
+    [T.drops + 0.1, null],
+  ]);
+  seven.looks = look([
+    [29, [1, 1.4, 3]],
+    [32.6, [1, 0.3, 4.5]],
+    [32.95, 'he'],
+    [T.belly, 'he'],
+    [T.belly + 0.15, null],
+    [T.kick - 0.6, null],
+    [T.kick - 0.3, 'he'],
+    [T.kick, 'he'],
+    [T.kick + 0.12, null],
+    [T.boot - 0.5, null],
+    [T.boot - 0.2, 'he'],
+    [T.pours, 'he'],
+    [T.pours + 0.2, null],
+  ]);
   he.looks = look([
     [-2, [1.3, 0.9, 3.4]], [T.sip + 0.6, [1.3, 0.9, 3.4]], [T.sip + 1.0, 'six'], [T.down - 0.3, cup0], [T.down + 0.1, 'six'], [4.3, 'six'], [4.6, 'one'], [A + 0.5, 'one', 0.2], [A + 0.8, 'two'], [c + 0.3, 'two'], [c + 0.6, 'three'], [d + 0.4, 'three', 0], [d + 0.9, 'four'], [g + 0.1, 'four'], [g + 0.5, 'five'], [T.eased + 0.4, 'five'],
     [T.eased + 1.0, 'six'], [S - 0.05, 'six'], [S + 0.3, [9, 1.4, 4.4]], [T.drops + 0.4, [9, 1.2, 4.4]], [T.kneels + 0.2, 'six'], [T.six + 0.3, 'six', 0], [T.six + 0.9, [3.3, 0.9, 4.7]], [T.six + 1.7, [2.5, 0.6, 2.3]], [T.stands + 0.2, [2.5, 0.6, 2.3]], [T.stands + 0.5, cup0], [T.cup + 0.2, cup0], [T.cup + 0.7, [1.4, 1.5, 9]], [T.drinks + 0.8, [1.4, 1.3, 9]], [T.drinks + 1.2, 'seven'], [T.pours + 1.6, 'seven', 0.1], [T.pours + 2.3, [2, 0.6, 0]], [T.sits - 0.6, [2, 0.9, 5]], [T.sits + 0.8, [1.2, 0.5, 3.4]],
@@ -586,8 +647,11 @@ export function fight() {
     sword5 = falls(hand(five), T.c3 + 0.12, 0.6, [-2.6, 6.6], [-0.9, -0.3], 1),
     sword6 = falls(hand(six), T.drops, 0.42, [1.62, 6.0], [-0.95, -0.2]),
     sword7 = falls(hand(seven), q + 0.34, 0.46, [2.9, 2.6], [0.8, 0.5], 0),
-    spear = new Fling(d + 0.03, { ...shaft(d + 0.03), edge: [1, 0, 0] }, d + 0.55, { to: [0.0, 0.03, 2.9], way: unit([-0.35, 0, -1]), turns: 0, deep: 0, long: 1.44, balance: 0.3 }),
+    spear = new Fling(d + 0.03, { ...shaft(d + 0.03), edge: [1, 0, 0] }, d + 0.55, { to: [-0.1, 0.03, 3.1], way: unit([-0.35, 0, -1]), turns: 0, deep: 0, long: 1.44, balance: 0.3 }),
     drinksUp = cupShape(),
+    broad = broadAxe(),
+    drop = dropShape(),
+    DROPS = 58,
     cupAt = t => {
       if (t > T.down + 0.05 && t < T.cup + 0.03) return { at: cup0, way: UP };
       const l = he.at(t).hands[t < T.cup ? 1 : 0];
@@ -595,18 +659,54 @@ export function fight() {
     }; // prettier-ignore
   T.pull = c + 0.12;
   const things = t => {
-    const o = [{ kind: 'axe', id: 'axe', edge: [0, -1, 0.3], ...axe(min(t, A + 0.01)) }, { kind: 'cup', id: 'cup', shape: drinksUp, edge: [1, 0, 0], ...cupAt(t) }];
+    const o = [{ kind: 'chopper', id: 'axe', shape: broad, edge: [0, -1, 0.3], ...axe(min(t, A + 0.01)) }, { kind: 'cup', id: 'cup', shape: drinksUp, edge: [1, 0, 0], ...cupAt(t) }];
     o.push({ kind: 'sword', id: 'his', edge: [1, 0, 0], ...(t < T.rise + 0.6 ? STOOD : t < T.stands + 0.06 ? hand(he)(t) : LEFT) });
     o.push({ kind: 'sword', id: 's2', ...(t < c + 0.16 ? hand(two)(t) : sword2.at(t)) });
     o.push({ kind: 'spear', id: 'sp', edge: [1, 0, 0], ...(t < d + 0.03 ? shaft(t) : spear.at(t)) });
     o.push({ kind: 'dagger', id: 'k1', ...(t < h + 0.1 ? hand(four)(t) : knife1.at(t)) }, { kind: 'dagger', id: 'k2', ...(t < g + 0.3 ? hand(four, 0)(t) : knife2.at(t)) });
     o.push({ kind: 'sword', id: 's5', ...(t < T.c3 + 0.12 ? hand(five)(t) : sword5.at(t)) });
     o.push({ kind: 'sword', id: 's6', ...(t < T.drops ? hand(six)(t) : sword6.at(t)) });
+    // what is left in the cup, drop by drop
+    for (let i = 0; i < DROPS; i++) {
+      const t0 = T.pours + 0.36 + i * 0.021,
+        u = t - t0;
+      if (u < 0 || u > 0.6) continue;
+      const q = cupAt(t0),
+        v = unit([q.way[0], 0, q.way[2]]),
+        p = add(add(q.at, q.way, 0.11), v, 0.35 * u);
+      p[1] -= 4.9 * u * u;
+      if (p[1] > 0.2) o.push({ kind: 'drop', id: 'drop' + (i % 30), shape: drop, at: p, way: unit([v[0] * 0.35, -0.4 - 9.8 * u, v[2] * 0.35]), edge: [1, 0, 0] });
+    }
     if (t > 28) o.push({ kind: 'sword', id: 's7', ...(t < q + 0.34 ? hand(seven)(t) : sword7.at(t)) });
     return o;
   }; // prettier-ignore
 
-  const marks = [a, A, b, c, d, e, e2, g, h, T.c1, T.c2, T.c3, n, T.k1, T.k2, T.k3, B, S, T.six, q, T.belly, T.face, T.kick, T.boot];
+  const marks = [
+    a,
+    A,
+    b,
+    c,
+    d,
+    e,
+    e2,
+    g,
+    h,
+    T.c1,
+    T.c2,
+    T.c3,
+    n,
+    T.k1,
+    T.k2,
+    T.k3,
+    B,
+    S,
+    T.six,
+    q,
+    T.belly,
+    T.face,
+    T.kick,
+    T.boot,
+  ];
   for (const k in men) men[k].soften(marks);
   const spot = k => add(M[k][0][0], M[k][0][1], 0.55),
     bursts = [
@@ -628,7 +728,24 @@ export function fight() {
 const raw = l => l.map(({ v, go, fixed, ...o }) => (void (v, go, fixed), o)),
   cross3 = (a, b) => unit([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]);
 let made;
-// A pewter cup on a foot, wine in it: +y up, its foot at 0.
+let wine;
+function dropShape() {
+  if (wine) return wine;
+  const g = new THREE.SphereGeometry(1, 6, 5).toNonIndexed().scale(0.0045, 0.02, 0.0045);
+  g.deleteAttribute('uv');
+  g.setAttribute('aCol', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [0.2, 0.015, 0.025]).flat(), 3)); // prettier-ignore
+  return (wine = g);
+}
+// A woodman's axe with a broad blade: the game's own, but cold.
+let cold;
+function broadAxe() {
+  if (cold) return cold;
+  const g = shape(AXE).clone(),
+    { array: c, count } = g.attributes.aCol;
+  for (let i = 0; i < count; i++) if (c[3 * i] > 1) c.set([0.3, 0.3, 0.3], 3 * i);
+  return (cold = g);
+}
+// A copper cup on a foot, wine in it: +y up, its foot at 0.
 function cupShape() {
   if (made) return made;
   const g = new THREE.LatheGeometry([[0, 0], [0.034, 0], [0.034, 0.006], [0.012, 0.014], [0.011, 0.04], [0.03, 0.056], [0.041, 0.08], [0.042, 0.112], [0.038, 0.112], [0.036, 0.096], [0, 0.095]].map(v => new THREE.Vector2(...v)), 14).toNonIndexed(), // prettier-ignore
@@ -639,7 +756,7 @@ function cupShape() {
       y = min(p.getY(k), p.getY(k + 1), p.getY(k + 2)),
       r = max(...[0, 1, 2].map(j => hypot(p.getX(k + j), p.getZ(k + j)))),
       wine = y > 0.09 && r < 0.0365;
-    C.push(...(wine ? [0.05, 0.006, 0.008] : [0.15, 0.15, 0.155]));
+    C.push(...(wine ? [0.05, 0.006, 0.008] : [0.24, 0.115, 0.05]));
   }
   g.deleteAttribute('uv');
   g.computeVertexNormals();
@@ -651,9 +768,9 @@ export const DRESS = {
   he: { folk: 0, tone: 0.35, build: 0.1, grey: 0.9, fit: worn(140, 'hunter', KIT.cloak + KIT.leather, 0x2c2b2e, 0x3a322a) },
   one: { folk: 1, tone: 0.3, build: 0.9, fit: worn(23, 'soldier', KIT.leather + KIT.strips, 0x4a5a38, 0x3c2a20) },
   two: { folk: 2, tone: 0.6, build: 0.0, wear: WEAR.scar, fit: worn(35, 'hunter', KIT.strips + KIT.pouch, 0x2f4a62, 0x54422e) },
-  three: { folk: 3, tone: 0.15, build: 0.1, wear: WEAR.helmet, fit: worn(52, 'soldier', KIT.leather, 0x8a7a58, 0x2e2621) },
+  three: { folk: 3, tone: 0.15, build: 0.1, fit: worn(52, 'soldier', KIT.leather + KIT.coif, 0x8a7a58, 0x2e2621) },
   four: { folk: 1, tone: 0.8, build: -0.7, fit: worn(61, 'hunter', KIT.cowl + KIT.strips, 0x5e3a58, 0x3a3230) },
   five: { folk: 2, tone: 0.45, build: -0.4, fit: worn(77, 'hunter', KIT.cap + KIT.pouch, 0x9a7a3a, 0x453526) },
   six: { folk: 3, tone: 0.25, build: 0.5, fit: worn(88, 'soldier', KIT.cloak + KIT.leather, 0x6e241e, 0x2a2320) },
-  seven: { folk: 0, tone: 0.55, build: -0.8, fit: worn(95, 'hunter', KIT.coif + KIT.strips, 0xa09880, 0x5a4a34) },
+  seven: { from: 30.5, folk: 0, tone: 0.55, build: -0.8, fit: worn(95, 'hunter', KIT.strips, 0x8c8468, 0x5a4a34) },
 }; // prettier-ignore

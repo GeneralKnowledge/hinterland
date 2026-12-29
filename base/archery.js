@@ -6,7 +6,7 @@
 // lift: they stand on a bench so high, to see over what is in front of them; leans: how far
 // they lean out over it.
 import { PART } from './moves.js';
-import { WOOD, STRAW } from './stuff.js';
+import { WOOD, STRAW, IRON } from './stuff.js';
 import { stick } from './goods.js';
 import { add, mix, unit, cross, arm } from './grips.js';
 
@@ -43,6 +43,27 @@ export const THINGS = {
     },
     grips: [{ at: [0, 0, 0], r: 0.008 }],
     end: [0, 0.74, 0],
+  },
+  // of a crossbow
+  bolt: {
+    build: b => {
+      stick(b, [0, 0, 0], [0, 0.34, 0], 0.0075, { mat: WOOD, ...no });
+      for (const a of [0, 3.14])
+        stick(b, [cos(a) * 0.014, 0.02, sin(a) * 0.014], [cos(a) * 0.01, 0.1, sin(a) * 0.01], 0.011, { mat: STRAW, ...no }); // prettier-ignore
+    },
+    grips: [{ at: [0, 0, 0], r: 0.008 }],
+    end: [0, 0.36, 0],
+  },
+  // A throwing spear: a stout shaft, and a third of it a thin neck of iron, which bends in a shield and is not got out in a hurry.
+  dart: {
+    build: b => {
+      stick(b, [0, 0, 0], [0, 0.95, 0], 0.014, { mat: WOOD, ...no });
+      stick(b, [0, 0.88, 0], [0, 1.0, 0], 0.021, { mat: IRON, ...no });
+      stick(b, [0, 0.98, 0], [0, 1.36, 0], 0.0085, { mat: IRON, ...no });
+      stick(b, [0, 1.33, 0], [0, 1.45, 0], 0.017, { mat: IRON, ...no, thin: 0.15 });
+    },
+    grips: [{ at: [0, 0.8, 0], r: 0.014 }],
+    end: [0, 1.45, 0],
   },
   bench: {
     build: b => {
@@ -117,7 +138,7 @@ export function hold(M, a, B, kept, { BODY, shoulder, chest, rot, arm: turn }) {
 }
 
 // Whether one of their own stands between two places, each [x, y, z].
-function blocked(fray, f, a, b) {
+export function blocked(fray, f, a, b) {
   const dx = b[0] - a[0],
     dz = b[2] - a[2],
     dd = dx * dx + dz * dz || 1;

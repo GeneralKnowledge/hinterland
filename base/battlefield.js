@@ -4,14 +4,13 @@ import { GEAR, WEAR, Throng } from './crowd.js';
 import * as THREE from './vendor/three.module.min.js';
 import { ward, PART } from './moves.js';
 import { outfit, KIT } from './clothes.js';
-import { armed } from './brawl.js';
+import { armed, rings } from './brawl.js';
 import { Down, wayDown } from './ends.js';
 import { suit } from './suit.js';
 import { shape, LONG } from './arms.js';
 import { add, cross, dot, unit } from './grips.js';
 import { some } from './acting.js';
 import { ROUND } from './medley.js';
-import { Held } from './held.js';
 
 let UNDER = null;
 // What he has on beneath the plate: dark, all of it.
@@ -83,11 +82,14 @@ export class Battlefield {
     // an arrow has come down on somebody who can be seen
     battle.onShot = (m, hit, o) => {
       const q = m.near && people.list.find(q => q.id === m.id),
-        stops = hit.part === 'shield';
+        stops = hit.part === 'shield',
+        weight = o.kind === 'dart' ? 1.5 : 0.9;
       if (!q) return false;
-      if (!stops) people.wounds.struck(m.p, hit, { n: 0.15, weight: 0.9, wear: Math.max(0, m.wear) });
-      people.brawls.feel(q, hit, { weight: 0.9, n: stops ? 0 : 0.15, arrow: true });
-      if (battle.struck(m, hit, { weight: 0.9, arrow: true, by: o.by }).out) people.fray.delete(m.id);
+      this.#sticks(q, m, hit, o);
+      if (!stops) people.wounds.struck(m.p, hit, { n: weight / 6, weight, wear: Math.max(0, m.wear) });
+      people.brawls.feel(q, hit, { weight, n: stops ? 0 : weight / 6, arrow: true });
+      if (battle.struck(m, hit, { weight, arrow: true, kind: o.kind, by: o.by }).out)
+        people.fray.delete(m.id);
       return true;
     };
     // he in the plate (plated.js) has met somebody who can be seen
@@ -130,33 +132,59 @@ export class Battlefield {
       uBounce,
     }));
   }
-  // The arrows in the air, and those that stand in the ground.
+  // Where exactly it went in, on the body as that stands now, and there it stays; or it glances off iron and lies on the ground.
+  #sticks(q, m, hit, o) {
+    const { stuck, crowd } = this.people,
+      S = stuck && crowd.solid(m.id);
+    if (!S) return;
+    const { dx, dy, dz, part } = hit,
+      kind = o.kind ?? 'shaft',
+      t = S.line([hit.x - dx * 1.4, hit.y - dy * 1.4, hit.z - dz * 1.4], [hit.x + dx * 0.8, hit.y + dy * 0.8, hit.z + dz * 0.8]); // prettier-ignore
+    let p = t && (t.part === 'shield') === (part === 'shield') && t.part !== 'blade' && t;
+    if (!p && part === 'shield' && S.shield) {
+      // somewhere on it
+      const { at, r } = S.shield,
+        a = Math.random() * 6.28,
+        k = Math.sqrt(Math.random()) * r * 0.7;
+      p = { x: at[0] + Math.cos(a) * k * dz, y: at[1] + Math.sin(a) * k, z: at[2] - Math.cos(a) * k * dx };
+    } else if (!p) {
+      const [x, y, z] = part === 'head' ? S.head : S.mid;
+      p = { x: x - dx * 0.12, y: y - dy * 0.12, z: z - dz * 0.12 };
+    }
+    const { x, y, z } = p;
+    if (t && p === t && part !== 'shield') Object.assign(hit, { part: t.part, side: t.side });
+    Object.assign(hit, { x, y, z });
+    const way = [dx, dy, dz],
+      wear = Math.max(0, m.wear);
+    if (hit.part !== 'shield' && rings(hit.part, wear) && Math.random() < 0.75 || !stuck.body(this.people, m.id, hit, { kind, way, wear, man: m })) // prettier-ignore
+      stuck.lies({ x: x - dx * 0.7, z: z - dz * 0.7, y: this.people.land.up(x - dx * 0.7, z - dz * 0.7) }, Math.random() * 6.28, { kind }); // prettier-ignore
+  }
+  // Those in the air are told to whoever draws them, and what has come down is theirs from then on.
   #flying() {
-    const { list, fell } = this.battle.volleys,
-      { stage, crowd } = this.people;
-    if (!list.length && !fell.length) return;
-    const held = (this.people.shafts ??= new Held(stage, crowd.held.mat, 320));
-    this.shafts = held;
-    held.begin();
-    for (const l of [list, fell])
-      for (const o of l) {
-        const v = Math.hypot(o.vx, o.vy, o.vz),
-          Y = [o.vx / v, o.vy / v, o.vz / v],
-          h = Math.hypot(Y[0], Y[2]) || 1,
-          X = [Y[2] / h, 0, -Y[0] / h],
-          // its head is where it is, and in the ground a hand's breadth further
-          b = l === fell ? 0.62 : 0.74;
-        held.add('shaft', { at: [o.x - Y[0] * b, o.y - Y[1] * b, o.z - Y[2] * b], X, Y, Z: [X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]] }); // prettier-ignore
+    const { stuck, land } = this.people,
+      { volleys } = this.battle;
+    if (!stuck) return;
+    if (!this.air) stuck.air.add((this.air = put => { for (const o of volleys.list) put(o.x, o.y, o.z, o.vx, o.vy, o.vz, o.kind); })); // prettier-ignore
+    for (const { kind = 'shaft', flat, x, y, z, yaw, vx, vy, vz } of volleys.fell.splice(0)) {
+      if (flat) stuck.lies({ x, y, z }, yaw, { kind });
+      else {
+        const v = Math.hypot(vx, vy, vz);
+        stuck.ground({ x, y: land.up(x, z), z }, [vx / v, vy / v, vz / v], { kind });
       }
-    held.end();
+    }
   }
   // What somebody has let go of falls where they are. Far off nobody sees it fly.
   #drops(m, it, hit) {
     const { people } = this,
       o = people.list.find(o => o.id === m.id);
+    if (it.wear && !(o && m.near)) people.stuck?.sheds(people, m.id, null);
     if (!o || !m.near) return;
     const p = people.pieces.drop(o, it, [m.x, o.y + 1, m.z], [(hit?.dx ?? 0) * 2 + Math.random() - 0.5, 0.6 + Math.random(), (hit?.dz ?? 0) * 2 + Math.random() - 0.5]); // prettier-ignore
-    p.broken = it.broken;
+    // with a throwing spear in it nobody has any use for it
+    const heavy = it.wear && people.stuck?.load(people, m.id) >= 0.5;
+    p.broken = it.broken || heavy;
+    p.keeps = heavy;
+    if (it.wear) people.stuck?.sheds(people, m.id, p);
   }
   update(dt) {
     this.battle.update(dt);
@@ -169,8 +197,7 @@ export class Battlefield {
         if (m.mode === 'dead' && m.body) this.people.lie(m.world, m.p, m.x, m.z, m.world.s.hour / 24, m.yaw);
     for (const o of this.steel ?? []) this.people.stage.take(o.put);
     this.steel = null;
-    this.shafts?.begin();
-    this.shafts?.end();
+    this.people.stuck?.air.delete(this.air);
     this.throng?.begin();
     this.throng?.end();
   }

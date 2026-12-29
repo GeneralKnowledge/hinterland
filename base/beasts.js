@@ -101,16 +101,21 @@ export class Beasts {
           if (!l) continue;
           const x = l.x ?? (i + 0.2 + 0.6 * hash(i, j, 921)) * C,
             z = l.z ?? (j + 0.2 + 0.6 * hash(i, j, 922)) * C;
-          const list = this.#family(i, j, x, z);
+          const list = this.#family(i, j, x, z),
+            kept = land.kept?.(i, j); // those a game knows to be alive: a function of the beast
           // hinds that were killed are not there; whoever is left of a herd is
           for (let n = land.fewer?.(i, j) ?? 0; n > 0 && list.length; n--) {
             const [gone] = list.splice(
-              list.findLastIndex(b => !b.mum),
+              Math.max(
+                list.findLastIndex(b => !b.mum && !kept?.(b)),
+                0,
+              ),
               1,
             );
             for (const b of list) if (b.mum === gone) b.mum = b.hid = null;
           }
           for (const b of list) b.y = land.h(b.x, b.z);
+          land.marked?.(i, j, list); // what a game remembers of some of them
           if (list.length) herds.set(k, { i, j, x, z, mood: 'graze', t: 0, list });
         }
       for (const [k, h] of herds) if (Math.abs(h.i - ci) > 2 || Math.abs(h.j - cj) > 2) herds.delete(k);
@@ -155,7 +160,7 @@ export class Beasts {
   #family(i, j, x, z) {
     const season = this.land.season?.() ?? 1,
       at = (q, r = 10) => [x + r * (hash(q, i, 924 + j) - 0.5), z + r * (hash(q, j, 925 + i) - 0.5)],
-      one = (q, o) => Object.assign(this.#beast('deer', ...at(q), hash(q, i * 31 + j, 926)), { head: 0 }, o),
+      one = (q, o) => Object.assign(this.#beast('deer', ...at(q), hash(q, i * 31 + j, 926)), { head: 0, nr: q, cell: i + ',' + j }, o), // prettier-ignore
       k = (q, s) => hash(q, i * 17 + j, s),
       // heavy antlers, and in autumn they hardly eat
       stag = q => one(q, { role: 'stag', head: 1, size: 1.02 + 0.12 * k(q, 927), breath: fresh('deer', { stout: season === 2 ? 0.78 : 0.94 }) }); // prettier-ignore
@@ -363,7 +368,7 @@ export class Beasts {
       if (how?.bank) b.bank = how.bank;
       if (!how && !h.drink) drop(b);
       if (was) this.#tangled(b, was);
-      if (wary && !b.hid) this.trail?.step(b.id, b, this.time, { tired: tired(b.breath), hurt: b.hurt ?? 0, ground: land.ground?.(b.x, b.z) ?? 0 }); // prettier-ignore
+      if ((wary || b.bleeds > 0.05) && !b.hid) this.trail?.step(b.id, b, this.time, { tired: tired(b.breath), hurt: b.bleeds ?? b.hurt ?? 0, from: b.wound, ground: land.ground?.(b.x, b.z) ?? 0 }); // prettier-ignore
     }
     if (parts) this.#part(h, parts);
   }
@@ -380,7 +385,8 @@ export class Beasts {
     if (!c.hid || c.fall) return (b.calls = null);
     if (b.doing === 'nurse') return null;
     if (c.fed) return [0, b.yaw, 0.3, 0]; // she waits for it
-    if (d > 1.7) return [PACE.deer.walk * Math.min(1.5, 0.6 + d / 8), Math.atan2(b.x - c.x, b.z - c.z), 0.25, 0];
+    if (d > 1.7)
+      return [PACE.deer.walk * Math.min(1.5, 0.6 + d / 8), Math.atan2(b.x - c.x, b.z - c.z), 0.25, 0];
     // there: it gets up
     begin(b, 'look', { long: 14 });
     c.fed = 0.01;
@@ -875,9 +881,27 @@ export class Beasts {
     who.hp = (who.hp ?? (who.kind === 'wolf' ? 0.7 : 0.5)) - hurt;
     if (who.mind) Object.assign(who.mind, { rush: false, wind: 0, away: 1.2 });
     who.off = 1.8;
-    if (who.hp > 0) return who;
+    if (who.hp > 0) {
+      if (who.kind === 'deer') this.#bolts(who, st);
+      return who;
+    }
     this.kill(who);
     return who;
+  }
+  // One of them has been hit and is still on its legs: they are all off, and that one first.
+  #bolts(b, st) {
+    for (const h of this.herds.values()) {
+      if (!h.list.includes(b)) continue;
+      const up = h.list.filter(o => !o.hid);
+      if (b.hid) b.hid = null;
+      Object.assign(h, { mood: 'flee', t: 9, ran: this.time, way: Math.atan2(st.x - b.x, st.z - b.z) + (Math.random() - 0.5) * 1.2 }); // prettier-ignore
+      for (const o of up) {
+        o.late = o === b ? 0 : 0.15 + 0.5 * Math.random();
+        drop(o);
+      }
+      this.onRun?.(h);
+      this.#leave(h, 400);
+    }
   }
   kill(b) {
     for (const h of this.herds.values()) {

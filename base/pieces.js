@@ -44,7 +44,14 @@ export class Pieces {
     const K = KINDS[kind],
       s = hypot(...v);
     if (!K) return null;
-    if (this.list.length >= MOST) this.list.shift();
+    if (this.list.length >= MOST)
+      this.list.splice(
+        max(
+          0,
+          this.list.findIndex(o => !o.keeps),
+        ),
+        1,
+      ); // a shield with a spear in it is kept longest
     // it turns over about the line square to its way, faster the faster it goes
     const w = [v[2], between(-2, 2), -v[0]].map(c => c * between(1.2, 2.4) * 0.9 + between(-2, 2));
     const o = {
@@ -167,11 +174,12 @@ export class Pieces {
   #flat(o, h) {
     const [x, y, z, s] = o.q,
       e = [1 - 2 * (y * y + z * z), 2 * (x * y + s * z), 2 * (x * z - s * y)], // the way through it
-      up = e[1] < 0 ? -1 : 1,
+      // with a spear in it, that side up
+      up = o.keeps || e[1] < 0 ? -1 : 1,
       l = hypot(e[0], e[2]);
     if (l < 0.03) return;
     // about the level line square to that, towards straight up or straight down
-    const a = min(1, h * 9) * Math.acos(min(1, abs(e[1]))) * 0.5 * up,
+    const a = min(1, h * 9) * Math.acos(max(-1, min(1, e[1] * up))) * 0.5 * up,
       t = times([(-e[2] / l) * sin(a), 0, (e[0] / l) * sin(a), cos(a)], o.q),
       n = hypot(...t) || 1;
     o.q = t.map(c => c / n);

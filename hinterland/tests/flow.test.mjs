@@ -82,3 +82,17 @@ test('it looks for the side with no tree in the way, and goes round one that is'
     off = Math.abs(((tree.x - p.x) * (eye.z - p.z) - (tree.z - p.z) * (eye.x - p.x)) / d);
   assert.ok(off > 0.6, `the trunk is ${off.toFixed(2)} m beside the line`);
 });
+test('it is never inside a trunk, wherever a shot would have it', () => {
+  const p = { x: -2320, z: 3850 },
+    trees = [];
+  for (let a = 0.7; a < 1.4; a += 0.1) trees.push({ x: p.x + Math.sin(a) * 12, z: p.z + Math.cos(a) * 12, s: 1 });
+  const g = world(27, trees.filter((_, i) => i % 2)),
+    f = new Flow(g, {}, stops([]));
+  for (let t = 0; t < 5; t += 0.1) {
+    f.step(0.1);
+    if (f.mode !== 'stop') break;
+    const { eye } = g.stage,
+      near = Math.min(...trees.filter((_, i) => i % 2).map(d => Math.hypot(d.x - eye.x, d.z - eye.z)));
+    assert.ok(near > 0.55, `${near.toFixed(2)} m from the middle of a trunk after ${t.toFixed(1)} s`);
+  }
+});

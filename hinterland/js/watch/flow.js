@@ -316,9 +316,21 @@ export class Flow {
       z = l.z + Z * c - X * s;
     return { ...p, eye: { x, y: e.y + max(-1, min(3, top(x, z) - top(e.x, e.z))), z } };
   }
+  // Never in a trunk: it slides along the bark.
+  #clear(p) {
+    const e = { ...p.eye };
+    for (const { d: t, solids } of this.g.grove.around(e.x, e.z, 3)) {
+      const x = e.x - t.x,
+        z = e.z - t.z,
+        d = hypot(x, z) || 0.01,
+        r = 0.75 + (solids?.[0].hi[0] ?? 0.4);
+      if (d < r) ((e.x = t.x + (x / d) * r), (e.z = t.z + (z / d) * r));
+    }
+    return { ...p, eye: e };
+  }
   #eye(dt) {
     const { g } = this,
-      p = this.#around(this.pose, dt),
+      p = this.#clear(this.#around(this.pose, dt)),
       { eye } = g.stage;
     this.drift += dt;
     const d = this.drift,

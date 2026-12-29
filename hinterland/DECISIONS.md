@@ -174,6 +174,10 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **Farmhands bound sheaves in one field that had been cut in another**, and a farm could have a field 250 m away by its lanes. Both are gone.
 - **Stories at an inn are never written, only told** (Reuben, 29 December 2026: twenty people crammed in by a storm, each with something to tell). Whoever tells one had it happen to them:
   it is a moment in `trade.lives`, and `js/yarns.js` only finds the words. Nobody is invented to fill the room either. If few were on the road, it is a quiet night. They keep fewer moments than others do, so a save after six years is about 45 KB longer.
+- **Coin came out of nothing and went into nothing.** What is in the land at the start is now all there is (`base/purses.js`). A cart brings home what the buyer could pay, a robbed cart loses
+  that too, towns owe their city a share, and a sacked city loses two fifths of what it had. A town with hardly any left can't buy from the farms round it, and people move away. How much there is and how fast
+  it goes round was set by looking at four years in two worlds: a homestead ends up with about 25 coins, a town with 50 to 500, a city with 1,000 to 4,000.
+- **People who left were gone, and those who came were made up.** They are the same people now, if somebody fits and is still on the road.
 
 ## Next
 

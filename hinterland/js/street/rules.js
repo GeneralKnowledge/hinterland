@@ -966,8 +966,8 @@ export class Street {
         if (!t || !this.able(x)) return;
         const sold = t.had - t.n;
         shop.loaves += t.n;
-        if (b) b.coin += sold * shop.price * 0.75;
-        this.of(p).coin += sold * shop.price * 0.25;
+        if (b) this.#earns(b, sold * shop.price * 0.75);
+        this.#earns(this.of(p), sold * shop.price * 0.25);
         delete s.trays[x];
         return;
       }
@@ -1016,11 +1016,11 @@ export class Street {
         if (q?.at !== 1) return;
         q.at = 2;
         this.set.haul?.bring(y, this.able(x));
-        if (this.able(x)) this.of(p).coin += 3;
+        if (this.able(x)) this.#earns(this.of(p), 3);
         return;
       }
       case 'hired':
-        if (this.able(x)) this.of(p).coin += 5;
+        if (this.able(x)) this.#earns(this.of(p), 5);
         return;
       case 'passed over':
         this.tell('passed over', { by: x, w: 0 });
@@ -1033,7 +1033,7 @@ export class Street {
         if (!h || !t) return;
         const n = Math.min(t.n, 1 + Math.floor(this.r('trade') * 3));
         t.n -= n;
-        h.coin += n * (t.ware in CRAFTS ? 0.9 : 0.25); // the rest went to the gate this morning
+        this.#earns(h, n * (t.ware in CRAFTS ? 0.9 : 0.25)); // the rest went to the gate this morning
         return;
       }
       case 'down':
@@ -1055,7 +1055,9 @@ export class Street {
         }
         if (h.coin >= due) {
           h.coin -= due;
-          s.chest += (this.rank(h) === 'seat' ? 5 : 1) * Math.round(this.k);
+          const kept = (this.rank(h) === 'seat' ? 5 : 1) * Math.round(this.k);
+          s.chest += kept;
+          this.set.purse?.put(due - kept);
         } else this.tell('could not pay', { by: this.head(h).id, what: 'wall-penny', n: due, w: 0 });
         return;
       }
@@ -1087,13 +1089,21 @@ export class Street {
         return this.#reckon();
     }
   }
+  // What comes in from the rest of the city and goes back to it: out of the purse of the city and into it (set.purse, in pence), as far as it reaches.
+  #earns(h, n) {
+    h.coin += this.set.purse?.take(n) ?? n;
+  }
+  #spends(h, n) {
+    h.coin -= n;
+    this.set.purse?.put(n);
+  }
   brought(o, by) {
     const { s } = this,
       h = s.houses[o.to];
     s.orders = s.orders.filter(q => q !== o);
     if (!h) return;
     const cost = { grain: 21 * (0.5 + 0.5 * s.shop.price), wood: 3 }[o.what] ?? 5;
-    h.coin -= cost;
+    this.#spends(h, cost);
     if (o.what === 'grain') s.shop.sacks++;
     else if (o.what === 'wood') s.shop.wood += 3;
     else h.stuff += 4;
@@ -1130,18 +1140,18 @@ export class Street {
       const fit = this.fit(h).length;
       if (h.trade === 'baker') {
         h.bread = h.folk.length * 2;
-        h.coin -= 4; // salt, the oven, the boy who blows the fire
+        this.#spends(h, 4); // salt, the oven, the boy who blows the fire
       } else if (h.home === null && h.bread < h.folk.length) this.#bread(h);
       if (fit && h.home !== null) {
         // what comes in from the rest of the city
         if (h.trade in CRAFTS) {
           if (h.stuff > 0) {
             h.stuff -= 0.5;
-            h.coin += CRAFTS[h.trade].earns * (0.45 + 0.4 * this.r('trade')) * (s.shut ? 0.5 : 1);
+            this.#earns(h, CRAFTS[h.trade].earns * (0.45 + 0.4 * this.r('trade')) * (s.shut ? 0.5 : 1));
           }
-        } else h.coin += { landlord: 4, reckoner: 8, guard: 5.5, spinner: 3, porter: 0.8, labourer: 0.6, hawker: 1.4, raker: 1.6 }[h.trade] ?? 0; // prettier-ignore
+        } else this.#earns(h, { landlord: 4, reckoner: 8, guard: 5.5, spinner: 3, porter: 0.8, labourer: 0.6, hawker: 1.4, raker: 1.6 }[h.trade] ?? 0); // prettier-ignore
         // a second pair of hands
-        if (fit > 1 && h.trade !== 'baker') h.coin += 1.1 * Math.min(2, fit - 1);
+        if (fit > 1 && h.trade !== 'baker') this.#earns(h, 1.1 * Math.min(2, fit - 1));
       }
       const eat = h.folk.length;
       if (h.bread >= eat) {
@@ -1152,16 +1162,20 @@ export class Street {
         const n = eat - h.bread,
           pay = Math.min(n * 1.4, Math.max(0, h.coin));
         h.bread = 0;
-        h.coin -= pay;
+        this.#spends(h, pay);
         h.hungry += pay < n ? 1 : 0;
         if (pay < n) for (const i of h.folk) hungry(s.people[i], this.age(s.people[i]), 1, YEAR);
       }
-      if (h.home !== null) h.coin -= { seat: 6, key: 1.4, tenant: 0.7, hand: 0.2 }[this.rank(h)]; // what one of that kind is seen to spend
-      if (h.coin > 60) h.coin -= (h.coin - 60) * 0.012; // and whoever has more finds things to buy with it
+      if (h.home !== null) this.#spends(h, { seat: 6, key: 1.4, tenant: 0.7, hand: 0.2 }[this.rank(h)]); // what one of that kind is seen to spend
+      if (h.coin > 60) this.#spends(h, (h.coin - 60) * 0.012); // and whoever has more finds things to buy with it
       h.coin = Math.round(h.coin * 100) / 100;
     }
     if (this.foul > 0.85 && !(s.brim && this.event(s.brim) && s.d - this.event(s.brim).day < 20)) s.brim = this.tell('at the brim', { n: Math.round(s.gutter), w: 1 }); // prettier-ignore
-    if (s.chest > 120) s.chest -= 1.5 + (s.chest - 120) * 0.1; // the city borrows it, and does not say so
+    if (s.chest > 120) {
+      const n = 1.5 + (s.chest - 120) * 0.1;
+      s.chest -= n;
+      this.set.purse?.put(n);
+    } // the city borrows it, and does not say so
     if (day === RENTDAY) {
       this.#work();
       this.#rents();

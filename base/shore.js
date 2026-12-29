@@ -1,7 +1,10 @@
 // Where an animal can get at water from dry land: the nearest edge that is not too steep, and places side by side along it.
 //   shore(x, z, r, { wet(x, z): how deep the water is there, less than 0 on dry land; h(x, z) }, n)
 // gives up to n of { x, z, yaw: looking at the water, water: how high it stands }, the middle one first, or null if there is none within r.
-export function shore(x, z, r, { wet, h }, n = 1, apart = 1.6) {
+export function shore(x, z, r, land, n = 1, apart = 1.6) {
+  return find(x, z, r, land, n, apart, 0.75) ?? find(x, z, r, land, n, apart, 1.6); // where it is flat, if it is anywhere
+}
+function find(x, z, r, { wet, h }, n, apart, steep) {
   const { sin, cos, abs, max } = Math;
   if (wet(x, z) > 0) return null;
   // along (dx, dz) from (x, z), dry at a and wet at b
@@ -22,7 +25,7 @@ export function shore(x, z, r, { wet, h }, n = 1, apart = 1.6) {
       const e = edge(x, z, dx, dz, d - 9, d),
         X = x + dx * e,
         Z = z + dz * e;
-      if (abs(h(X, Z) - h(X - dx * 2.5, Z - dz * 2.5)) > 1.6) continue; // a bank to fall down
+      if (abs(h(X, Z) - h(X - dx * 2.5, Z - dz * 2.5)) > steep) continue; // a bank to fall down
       // square to the edge: where is it wettest?
       let gx = 0,
         gz = 0;

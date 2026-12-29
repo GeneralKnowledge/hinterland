@@ -778,9 +778,10 @@ export class Wild {
   #hungry(b) {
     const { land } = this;
     if (b.fish) return true;
-    if (!land.shore || b.put || b.rest || this.time < (b.fished ?? 0)) return false;
+    if (!land.shore || b.put || this.time < (b.fished ?? 0)) return false;
     const dark = land.dark();
     const run = land.runs?.(b.x, b.z, 240)[0];
+    if (b.rest && !run) return false; // nobody sleeps while the salmon run
     if (!(run || (dark > 0.02 && dark < 0.85) || b.fishes)) return false;
     b.fished = this.time + 120;
     const early = this.time - (b.since ?? -99) < 4; // new here: it has been at it for a while

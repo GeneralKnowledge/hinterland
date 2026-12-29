@@ -357,6 +357,11 @@ export class Beasts {
     if (part === undefined || !land.shore) return;
     const f = part - Math.floor(part),
       due = f > 0.93 || f < 0.05 || (f > 0.55 && f < 0.69);
+    // where it was is under water: a brook that has been dammed, or has risen
+    if (h.pool?.at && land.wet?.(h.pool.at[0].x, h.pool.at[0].z) > 0.25) {
+      if (h.drink) [h.x, h.z] = [h.drink.from.x, h.drink.from.z];
+      h.pool = h.drink = null;
+    }
     if (h.drink) {
       h.drink.t += dt;
       if (up.every(b => (b.drank ?? 0) > b.thirst) || h.drink.t > 420) this.#leave(h, 700);

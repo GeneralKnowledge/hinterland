@@ -74,6 +74,7 @@ export class Stage extends Frame {
   // hangs in the air. haze: how much of it there is. gain: brighter for dark ground such as woods. moss: built things are overgrown;
   // 'mixed' where the ground is green, and not where it is sand (out.hue below 0).
   // torch: whether something burning can be carried (flame.js): it lights what is about it, and costs a little where it does not.
+  // foot: what lies on the ground where something is built, so that no wall meets it in a straight line (street-ground.js).
   // wear: [damp, rust, cracks, dust], each 0 to 1, for built things and rooms; leave it out and it costs nothing.
   constructor(
     canvas,
@@ -89,6 +90,7 @@ export class Stage extends Frame {
       moss = false,
       wear = null,
       torch = false,
+      foot = null,
       uniforms = {},
     },
   ) {
@@ -100,6 +102,7 @@ export class Stage extends Frame {
       gain,
       moss,
       torch,
+      foot,
       flames: [],
       carried: [],
       wear: wear && new THREE.Vector4(...wear),
@@ -319,6 +322,15 @@ export class Stage extends Frame {
   }
   mat(vertexShader, fragmentShader, extra = {}, o = {}) {
     if (this.torch) o = { ...o, defines: { ...o.defines, TORCH: 1 } };
+    // what gathers against the foot of whatever is built (street-ground.js), but not in a room, on somebody or on anything that moves
+    if (
+      this.foot &&
+      fragmentShader.includes('//#foot') &&
+      !['COATS', 'WITHIN', 'SOFT', 'FLAG', 'DEEP', 'BONES', 'SPINE'].some(k => o.defines?.[k])
+    ) {
+      fragmentShader = fragmentShader.replace('//#foot', () => this.foot);
+      o = { ...o, defines: { ...o.defines, HEAPS: 1 } };
+    }
     return new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader,

@@ -21,7 +21,13 @@ export function living(g) {
     });
   return new Clock(
     [
-      { name: 'roads', hour: d => roads.trade.advance(d) },
+      {
+        name: 'roads',
+        hour: d => {
+          void g.needs.needs; // who really lives and makes what, as soon as the days go by
+          roads.trade.advance(d);
+        },
+      },
       {
         name: 'valley',
         ready: () => vale.ready,

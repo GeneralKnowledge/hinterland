@@ -43,7 +43,7 @@ async function lives(where, n) {
       }[where](); // prettier-ignore
       g.living.settle();
       window.luck();
-      const all = () => JSON.parse(JSON.stringify({ book: g.ledger.s, ...g.worlds() })),
+      const all = () => JSON.parse(JSON.stringify({ book: g.ledger.s, ...g.worlds() }), (k, v) => (typeof v === 'string' && v[0] === '{' ? JSON.parse(v) : v)),
         first = all();
       g.visit({ ...spot, yaw: 0, pitch: 0 }, { unseen: true });
       let ms = 0,
@@ -74,7 +74,7 @@ await b.close();
 s.close();
 // where two of them part, with the paths that differ
 const MINE = /^(paths|fallen|stains)$/; // what feet and hands have done to the ground
-const HOUR = 0.05; // whoever is watched does within the hour what the others do at the end of it
+const HOUR = process.env.EXACT ? 0 : 0.05; // whoever is watched does within the hour what the others do at the end of it
 function parts(a, b, at = [], out = []) {
   if (Object.is(a, b) || Math.abs(a - b) < HOUR) return out;
   if (a && b && typeof a === 'object' && typeof b === 'object') {

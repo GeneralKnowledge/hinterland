@@ -62,11 +62,16 @@ export class Countryfolk {
   node(world, place) {
     return world.land === 'vale' ? `vale:${place}` : `${world.land.split(':')[0]}:${place}`;
   }
-  // The world a place on the roads belongs to, and what it is called there. Null for the villages, whose people have a book of their own (village.js).
-  #where(node) {
+  // The world a place on the roads belongs to, and what it is called there, or null.
+  land(node) {
     const [k, place] = [node.slice(0, node.indexOf(':')), node.slice(node.indexOf(':') + 1)],
       world = this.lands.get(k === 'vale' ? 'vale' : `${k}:${place.split(':')[0]}`);
-    return world?.s.places[place] && !world.kept[place] ? { world, place } : null;
+    return world?.s.places[place] ? { world, place } : null;
+  }
+  // Not for the villages, whose people have a book of their own (village.js).
+  #where(node) {
+    const w = this.land(node);
+    return w && !w.world.kept[w.place] ? w : null;
   }
   #find(id) {
     const [land, n] = String(id).split('#'),

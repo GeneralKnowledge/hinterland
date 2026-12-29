@@ -393,6 +393,11 @@ export class Keeping {
     if (seen) this.g.hint(`Somebody saw you take ${this.#the(o)}.`, 5);
     return true;
   }
+  // One that comes from nobody's yard: a hunter's (hound.js).
+  adopt(o) {
+    this.s.away.push(o);
+    this.#changed();
+  }
   #room() {
     if (this.s.away.filter(o => o.yours).length < MOST) return true;
     this.g.hint('You have more animals already than you can look after.', 5);
@@ -745,10 +750,13 @@ export class Keeping {
   }
   // What the animals of a place give in a day, for whoever counts such things: { eggs, milk, cheese, wool, meat }.
   makes(node) {
-    const p = this.#place(node);
-    if (!p) return null;
-    const n = {};
-    for (const o of this.#home(p)) if (!o.young) n[o.kind] = (n[o.kind] ?? 0) + 1;
+    // of all there are, wherever the traveller is
+    const w = this.g.countryfolk.land(node);
+    if (!w?.world.s.places[w.place].folk) return null;
+    const { village } = this.g,
+      own = w.world.kept[w.place],
+      n = own ? (village.stock?.many(village.at(w.place)) ?? {}) : {};
+    if (!own) for (const o of herd(w.world, w.place)) if (!o.young) n[o.kind] = (n[o.kind] ?? 0) + 1;
     const milk = (n.cow ?? 0) * 6 + (n.goat ?? 0) * 1.5,
       r = v => Math.round(v * 10) / 10;
     return { eggs: r((n.hen ?? 0) * 0.5), milk: r(milk * 0.6), cheese: r(milk * 0.1), wool: r((n.sheep ?? 0) * 0.05) }; // prettier-ignore

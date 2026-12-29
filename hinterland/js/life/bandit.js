@@ -78,6 +78,13 @@ export class Bandit {
     };
   }
 
+  // Or let in by those who were there before (bounties.js), as the last of them.
+  static joins(g, G) {
+    const { trade } = g.roads,
+      town = trade.nearNode(G, n => n.kind === 'town');
+    return { kind: 'bandit', name: trade.name('life'), gang: G.id, town: town.id, cousin: null, trust: 0, boss: false, out: null, read: g.ledger.deeds({}, 1)[0]?.id ?? 0, men: G.men.map(m => m.n), day: Math.floor(g.date()), fed: 0, warned: [], got: 0 }; // prettier-ignore
+  }
+
   // Not chosen at the beginning, but come to: those at one fire who said yes, with whoever is playing as their boss (outcasts.js).
   static gathers(g, at, names) {
     const { trade } = g.roads,

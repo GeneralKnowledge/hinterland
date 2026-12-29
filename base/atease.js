@@ -10,6 +10,7 @@
 // they are; between the bouts they lie down and chew, for about as long. Whoever lifts its head makes its neighbours do so too. Red deer and roe eat most at
 // dawn and dusk. Hens scratch, step back and look; they bathe in dust around noon. Cats and dogs stretch when they get up.
 //   en.wikipedia.org/wiki/Crepuscular_animal, en.wikipedia.org/wiki/Ruminant, en.wikipedia.org/wiki/Dust_bathing, en.wikipedia.org/wiki/Personal_grooming
+export const SOAKS = 0.6; // from here on rain is heavy
 const { sin, cos, exp, min, max, abs, hypot, atan2 } = Math,
   random = () => Math.random(),
   R = (a, b) => a + (b - a) * random(),
@@ -116,6 +117,9 @@ export const WAYS = {
     young: { play: 8, sniff: 2.5, look: 1.5, nuzzle: 2.5, roll: 1.2, sit: 1.5, scratch: 0.8, walk: 1.5, shake: 0.5 },
   },
 }; // prettier-ignore
+// In heavy rain: under something, tail to the wind and head low, and now and then the water out of the coat. For every way of life that doesn't say otherwise.
+const SHELTER = { stand: 9, shake: 2, look: 1.2, lick: 0.5, nuzzle: 0.4 },
+  ways = (way, mood) => WAYS[way][mood] ?? (mood === 'shelter' ? SHELTER : null);
 const LIES = new Set(['chew', 'doze', 'sleep', 'roll', 'dust']), // on the ground
   EATS = new Set(['graze', 'browse', 'root', 'peck']),
   FAMILY = new Set(['seek', 'suckle', 'nurse']), // a young one and its mother
@@ -179,10 +183,10 @@ export function flank(b, m, tall, side = b.side) {
 }
 const OUT = { v: 0, yaw: 0, low: 0, lie: 0, look: 0, tip: 0, bank: 0, hop: 0 };
 // o: { way: of WAYS, mood: 'graze', 'rest', 'browse' or 'young'; mates: the others; trunk: { x, z } of a tree close by, or null; walk: how fast it goes, m/s;
-//   mum: its mother, as long as it gets milk, and tall: how high a grown one is (flank), stoop: lower with the head, for long necks; home: { x, z, r }, which it turns back to when it strays; calm: 0..1, how safe it feels: less, and it looks up more }
+//   mum: its mother, as long as it gets milk, and tall: how high a grown one is (flank), stoop: lower with the head, for long necks; home: { x, z, r }, which it turns back to when it strays; wet: 0..1, how hard it rains on them, for those who mind it; lee: which way they turn then; calm: 0..1, how safe it feels: less, and it looks up more }
 export function habit(b, dt, o) {
-  const W = WAYS[o.way],
-    w = W[o.mood] ?? W.graze,
+  if (o.wet > SOAKS) o.mood = 'shelter';
+  const w = ways(o.way, o.mood) ?? WAYS[o.way].graze,
     walk = o.walk ?? 0.7;
   if (b.mood_ !== o.mood) {
     // a new part of the day: each comes to it in its own time
@@ -193,12 +197,32 @@ export function habit(b, dt, o) {
       b.did = 1e9;
     }
   }
-  if (!b.doing || (b.did += dt) > b.long || (w[b.doing] === undefined && b.did > 3 && b.doing !== 'stretch' && !FAMILY.has(b.doing)))
-    next(b, W[b.mood_] ?? w, o);
+  // (bent: somebody else has said what it does, busy(), and it has never yet done anything of its own)
+  if (
+    !b.doing ||
+    b.bent === undefined ||
+    (b.did += dt) > b.long ||
+    (w[b.doing] === undefined && b.did > 3 && b.doing !== 'stretch' && !FAMILY.has(b.doing))
+  )
+    next(b, ways(o.way, b.mood_) ?? w, o);
+  // when the rain is over each of them shakes itself, sooner or later
+  if (o.wet > SOAKS) b.soaked = R(1, 14);
+  else if (b.soaked && (b.soaked -= dt) < 0) {
+    b.soaked = 0;
+    if (!(b.lie > 0.5)) begin(b, 'shake', { ...o, long: R(1.2, 2.2) });
+  }
   // It is hungry every few minutes (every few hours in life), and goes when she is on her feet and has nothing better to do.
   if (o.mum && !FAMILY.has(b.doing) && (b.empty = (b.empty ?? R(5, 150)) - dt) < 0) {
     const m = o.mum;
-    if (hypot(m.x - b.x, m.z - b.z) > 25 || (m.lie ?? 0) > 0.2 || (m.v ?? 0) > 1.5 || m.fall || !m.doing || FAMILY.has(m.doing)) b.empty = 4; // prettier-ignore
+    if (
+      hypot(m.x - b.x, m.z - b.z) > 25 ||
+      (m.lie ?? 0) > 0.2 ||
+      (m.v ?? 0) > 1.5 ||
+      m.fall ||
+      !m.doing ||
+      FAMILY.has(m.doing)
+    )
+      b.empty = 4; // prettier-ignore
     else {
       begin(b, 'seek', o);
       const p = flank(b, m, o.tall ?? 1, 1),
@@ -342,9 +366,20 @@ export function habit(b, dt, o) {
     r.look = b.aim * sin(t * 0.4 + s * 4);
     if (!o.sits) r.tip = 0.5 * ends;
     else r.lie = 1;
-  } else r.look = 0.35 * sin(t * 0.33 + s * 14); // stands
+  } else {
+    r.look = 0.35 * sin(t * 0.33 + s * 14); // stands
+    if (o.mood === 'shelter') {
+      r.low = 0.32 + 0.06 * s;
+      r.look *= 0.4;
+      if (o.lee !== undefined) r.yaw = o.lee + 0.7 * (s - 0.5);
+    }
+  }
   if (b.lay && o.mood === 'rest' && k !== 'stretch') r.lie = 1; // it looks round without getting up
-  if (o.home && !FAMILY.has(k) && (r.v > 0 || (!r.lie && hypot(b.x - o.home.x, b.z - o.home.z) > o.home.r * 1.5 + 3))) {
+  if (
+    o.home &&
+    !FAMILY.has(k) &&
+    (r.v > 0 || (!r.lie && hypot(b.x - o.home.x, b.z - o.home.z) > o.home.r * 1.5 + 3))
+  ) {
     // too far from where it belongs: whatever it does, it does it on the way back
     const dx = b.x - o.home.x,
       dz = b.z - o.home.z,

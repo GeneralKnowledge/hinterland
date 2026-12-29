@@ -1399,10 +1399,11 @@ export class Mover {
     } else this.tugged = null;
     const busy = this.pulls > 0.3 && this.tug.some(T => (T.holds && !T.right) || T.owns === 'shield'); // that hand is somewhere else
     moves.write(a, out, o, this.level);
-    const spear = p.gear === SPEAR && (p.fray === 'fight' || this.lays > 0.01);
+    const hurls = p.plays?.name === 'throws',
+      spear = p.gear === SPEAR && !hurls && (p.fray === 'fight' || this.lays > 0.01);
     if (spear) this.#spear(moves, a, p, dt, out, o);
     // the other hand on what takes both: atwork.js again
-    if (!busy && this.second?.(moves, a, dt, out, o)) {
+    if (!busy && !hurls && this.second?.(moves, a, dt, out, o)) {
       moves.write(a, out, o, this.level);
       if (spear) this.#spear(moves, a, p, 0, out, o);
     }

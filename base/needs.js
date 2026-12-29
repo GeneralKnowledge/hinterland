@@ -109,7 +109,7 @@ export class Needs {
   of(id) {
     const { s, trade } = this;
     return (s.has[id] ??= Object.fromEntries(
-      SMALL.map((g, i) => [g, this.folk(trade.node[id]) * GOODS[g].use * 8 * hash(i, id.length, trade.s.seed ?? 1)]), // prettier-ignore
+      SMALL.map((g, i) => [g, ({ city: 45 }[trade.node[id].kind] ?? trade.node[id].folk ?? 8) * GOODS[g].use * 8 * hash(i, id.length, trade.s.seed ?? 1)]), // prettier-ignore
     ));
   }
   count(id, g) {
@@ -138,6 +138,7 @@ export class Needs {
 
   // ---------------------------------------------------------------- once a day
   dawn() {
+    for (const n of this.trade.set.nodes) this.of(n.id); // what is in a larder does not wait until somebody looks
     const { trade, s } = this,
       { nodes } = trade.set;
     this.near ??= Object.fromEntries(

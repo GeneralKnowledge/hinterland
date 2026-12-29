@@ -60,6 +60,18 @@ export function beaten(g) {
     if (!gets && of) of.pieces.drop(o, { gear: GEARS[k] ?? GEAR.sword }, from, way).own = k;
     g.shell.hint(`Your ${ARMS[k].short.toLowerCase()} is pulled out of your hand${gets ? ', and now they have it' : ''}.`, 3); // prettier-ignore
   };
+  // Their own shield, let go of: it lies there like anybody else's, with the spears that were too much for it.
+  const NOBODY = { p: { id: -1 }, folk: 0, tone: 0.5, hood: 0, build: 0, tall: 1 };
+  const sheds = () => {
+    const { people } = folk().find(p => here(p)) ?? {};
+    if (!people) return;
+    const yaw = st.first ? st.yaw : one.yaw,
+      [x, z] = [-Math.sin(yaw), -Math.cos(yaw)],
+      it = people.pieces.drop(NOBODY, { wear: WEAR.shield }, [st.x + 0.4 * x + 0.3 * z, st.y + 1, st.z + 0.4 * z - 0.3 * x], [1.2 * x + z, 0.8, 1.2 * z - x]); // prettier-ignore
+    it.broken = it.keeps = fight.burden >= 0.5;
+    // the face of it looks along -x there, and along z in the hand
+    stage.stuck?.drops('shield', it, people.pieces, ([a, b, c]) => [-c, b, a]);
+  };
   const fight = new Fight(stage, crowd, st, one, {
     frag: FRAG,
     sound,
@@ -132,5 +144,11 @@ export function beaten(g) {
   fight.onAir = (yaw, hands, more) => craft.chop(yaw, hands, more);
   fight.onBeaten = slips;
   fight.onSeized = seized;
+  fight.onShed = sheds;
+  let told = 0;
+  fight.onHeavy = () => {
+    if (told++ < 3) g.shell.hint('A spear hangs in your shield and drags it down. Pull it out when you can, or let the shield go.', 6); // prettier-ignore
+  };
+  fight.onShot = (mark, hit, kept) => g.quarry?.shot(mark, hit, kept);
   return { fight };
 }

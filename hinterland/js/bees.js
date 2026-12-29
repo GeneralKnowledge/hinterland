@@ -154,9 +154,9 @@ export class Hives extends Bees {
   }
   // What the hives of a village give in a day, for whoever counts such things (base/needs.js).
   makes(key) {
-    const p = this.g.yard.places().find(q => q.key === key);
+    const p = this.g.countryfolk.land(key) && this.g.roads.trade.node[key];
     if (!p) return null;
-    const n = this.keeps(key, p.h) ? 2 + Math.floor(3 * own(key + 'skeps')) : 0,
+    const n = this.keeps(key, p) ? 2 + Math.floor(3 * own(key + 'skeps')) : 0,
       jar = (n * MOST.skep) / FULL;
     return { honey: Math.round(jar * 100) / 100, wax: Math.round(jar * 50) / 100 };
   }

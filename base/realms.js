@@ -4,6 +4,8 @@
 // keep, saved: how many put away are remembered, and how many of those are written down with a save.
 // ledger(): where what must never be forgotten is written (ledger.js); name: tells one game's squares from another's. Without it a square that is dropped is begun afresh.
 // book(id): the book of a town that goes on while its square is shut, or null (share in world.js, book in trade.js).
+// always: the keys of squares that are never put away, because what happens there matters elsewhere: their days go by with everybody else's (clock.js, hour()
+// and world()), and coming near only draws them.
 // date(): today. seed(): which of all possible lands this is. history: how many days had gone by when one first comes to a square.
 import { World } from './world.js';
 import { hash } from './random.js';
@@ -25,6 +27,8 @@ export class Realms {
       onPut = () => {},
       name = '',
       book = null,
+      always = [],
+      onWorld = () => {},
     },
   ) {
     Object.assign(this, {
@@ -42,15 +46,60 @@ export class Realms {
       onPut,
       name,
       book,
+      always,
+      onWorld,
     });
     this.live = new Map();
     this.kept = new Map();
     this.next = 1;
+    this.going = new Map(); // those of always: { r, world, fresh, ready }
+  }
+  // One of those that never stop, whether it is drawn or not.
+  world(key) {
+    return this.going.get(key)?.world ?? this.live.get(key)?.world ?? null;
+  }
+  awake(key) {
+    return !!(this.going.get(key) ?? this.live.get(key))?.ready;
+  }
+  // of(key): the square. Its past is lived a little at a time. True when all of them have caught up.
+  settle(of, ms = Infinity) {
+    const end = performance.now() + ms;
+    for (const key of this.always) {
+      let e = this.going.get(key);
+      if (!e) this.going.set(key, (e = { r: of(key), ...this.#wakes(of(key)), ready: false }));
+      while (!e.ready) {
+        e.world.advance(Math.min(this.date(), e.world.s.hour / 24 + 2));
+        if (e.world.s.hour >= Math.floor(this.date() * 24)) this.#knows(e);
+        if (performance.now() > end) return this.always.every(k => this.going.get(k)?.ready);
+      }
+    }
+    return true;
+  }
+  hour(day) {
+    for (const e of this.going.values()) e.world.advance(day);
+  }
+  // It has caught up, and hears what is remembered of it.
+  #knows(e) {
+    e.ready = true;
+    const past = e.fresh && this.ledger?.().land(this.name + e.r.key);
+    if (past) e.world.recall(past);
+    this.#share(e);
   }
   get worlds() {
     return [...this.live.values()].map(e => e.world);
   }
   open(r) {
+    // one of those that never stop is the same world however one comes to it
+    if (this.always.includes(r.key) && !this.going.has(r.key)) this.going.set(r.key, { r, ...this.#wakes(r), ready: false });
+    const e = { ...(this.going.get(r.key) ?? this.#wakes(r)), r, ready: false };
+    e.homes = r.places.map(p => this.home(p, e.world, r));
+    this.live.set(r.key, e);
+    if (this.going.has(r.key)) e.fresh = false; // what is remembered of it is told to it once, in settle()
+    else if (!e.fresh) this.#share(e);
+    return e;
+  }
+  // The world of a square, as it was kept or from its beginning.
+  #wakes(r) {
     let world = null;
     const old = this.kept.get(r.key);
     let fresh = !old;
@@ -74,14 +123,12 @@ export class Realms {
       this.seed(),
     );
     world.tag = this.next++ % 900;
-    const e = { r, world, fresh, ready: false, homes: r.places.map(p => this.home(p, world, r)) };
-    this.live.set(r.key, e);
-    if (!fresh) this.#share(e);
-    return e;
+    this.onWorld(world, r.key); // a square is there, drawn or not
+    return { world, fresh };
   }
   put(e) {
     this.live.delete(e.r.key);
-    if (this.ledger && e.ready) {
+    if (this.ledger && e.ready && !this.going.has(e.r.key)) {
       const { lands } = this.ledger().s,
         k = this.name + e.r.key;
       delete lands[k];
@@ -92,7 +139,7 @@ export class Realms {
         delete lands[old];
       }
     }
-    if (e.world.day > this.history) {
+    if (!this.going.has(e.r.key) && e.world.day > this.history) {
       this.kept.set(e.r.key, e.world.save());
       if (this.kept.size > this.keep) this.kept.delete(this.kept.keys().next().value);
     }
@@ -121,6 +168,7 @@ export class Realms {
     for (const e of live.values()) {
       if (e.ready) {
         this.#share(e);
+        if (this.going.has(e.r.key)) continue; // it goes by the clock
         e.world.toward = [st.x, st.z];
         e.world.advance(this.date());
         continue;
@@ -128,10 +176,7 @@ export class Realms {
       if (left-- <= 0) continue;
       e.world.advance(all ? this.date() : Math.min(this.date(), e.world.s.hour / 24 + 3));
       if (e.world.s.hour >= Math.floor(this.date() * 24)) {
-        e.ready = true;
-        const past = e.fresh && this.ledger?.().land(this.name + e.r.key);
-        if (past) e.world.recall(past);
-        this.#share(e);
+        this.#knows(e);
         this.homes.list = this.homes.list.concat(e.homes);
         this.onOpen(e);
       }
@@ -149,11 +194,12 @@ export class Realms {
   clear() {
     for (const e of [...this.live.values()]) this.put(e);
     this.kept.clear();
+    this.going.clear();
   }
   save() {
     return Object.fromEntries([
       ...[...this.kept].slice(-this.saved),
-      ...[...this.live].map(([k, e]) => [k, e.world.save()]),
+      ...[...this.live, ...this.going].map(([k, e]) => [k, e.world.save()]),
     ]);
   }
   load(worlds) {

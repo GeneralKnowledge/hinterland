@@ -82,7 +82,7 @@ export class Places {
   get works() {
     const { trade, city } = { trade: this.city.trade, city: this.city };
     const W = trade?.works[trade.set.sides[city.side].seat];
-    if (W && !W.tavern.names) W.tavern.names = i => city.folk[REGULAR + i]?.p.name;
+    if (W && !W.tavern.names) W.tavern.names = i => city.thousand?.nameOf(REGULAR + i);
     return W;
   }
   // What the city's carriers were to bring to the houses of work today and have not set out with, for porters who are somebody (street/rules.js):

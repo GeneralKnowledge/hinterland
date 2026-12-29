@@ -152,7 +152,7 @@ export class Softly {
           court.dear.moved(p, -0.06);
           continue;
         }
-        h.coin = tidy(h.coin - n);
+        court.trade.purses.gives(court.seat, h, -n);
         court.dear.fed(p, 0.007 * p.alms.n * (0.35 + poor) * (0.7 + 0.6 * p.skill), { quiet: true });
         h.trust = tidy(clamp(h.trust + 0.0006 * p.alms.n));
       } else if (!court.post(p) && p !== R && !p.you && court.age(p) >= 14 && h.coin > 26) {

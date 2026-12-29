@@ -124,7 +124,8 @@ export class Life {
   update(dt, how) {
     const { now, g } = this;
     now?.update?.(dt, how);
-    if (how.playing) g.shell.offer('strike', now?.word ?? 'Strike', now?.word ? 'hook' : ICON[g.st.sword]);
+    const word = now?.word ?? g.angling.word;
+    if (how.playing) g.shell.offer('strike', word ?? 'Strike', word ? 'hook' : ICON[g.st.sword]);
   }
   get aboard() {
     return this.now?.aboard ?? null;

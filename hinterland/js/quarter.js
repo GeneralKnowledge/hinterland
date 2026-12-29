@@ -9,7 +9,8 @@ import { hash } from 'base/random.js';
 import { Soil, soilMesh } from 'base/soil.js';
 import { ageAt } from 'base/ages.js';
 import { Fabric, AGE, inside } from './fabric.js';
-import { raise, ground, aloft, stair, tall } from './raise.js';
+import { Clutter } from './clutter.js';
+import { raise, ground, aloft, stair, tall, storey } from './raise.js';
 import { fill } from './gaps.js';
 
 const { max, min, floor, hypot, cos, sin } = Math,
@@ -26,6 +27,8 @@ const { max, min, floor, hypot, cos, sin } = Math,
     'worn out': 'They are taking an old house down. My grandmother was born in it. She said it leaned then.',
     'a floor more':
       'If they cannot go out they go up. One day we will hand each other bread across the street.',
+    cleared:
+      'The ruler wanted a better view. So there are carts, and a few families with their beds in the street, and there will be a great house.',
     'stones carried off': 'That ruin gets smaller every night, and the walls round here get better.',
   };
 
@@ -41,6 +44,7 @@ export class Quarter {
     this.list = []; // the doors
     this.owner = null; // (id of a house) => { name, rich, heads, trade, left }, from whoever keeps the families; a door's `i` is that id and 1000
     this.fine = [];
+    this.clutter = new Clutter(city);
   }
   // A world begins, or goes on from what was kept of it. The past is only worked out once somebody comes near, or at once if they are there.
   begin(seed, day, kept, now) {
@@ -51,6 +55,15 @@ export class Quarter {
     this.kept = kept ?? null;
     this.list = [];
     if (now) for (const _ of this.#grow());
+  }
+  // So much out of the ruler's chest (base/court.js) to those who build, who live here and spend it here. False if there is not enough.
+  #pays(n) {
+    const { trade, side, name } = this.city,
+      c = trade?.courts[side]?.c;
+    if (!c || c.chest < n) return false;
+    c.chest -= n;
+    trade.purses.put(name, n);
+    return true;
   }
   *#grow() {
     const { seed, day } = this.start;
@@ -72,6 +85,7 @@ export class Quarter {
     }
     f.advance(day);
     f.changed.clear();
+    f.pay = n => this.#pays(n); // from today on whatever the ruler has built costs them something; what stands was paid for by others
     this.fabric = f;
     this.kept = null;
     this.records = new Map(f.s.houses.map(h => [h.id, h]));
@@ -115,6 +129,28 @@ export class Quarter {
       l = [];
     for (const d of f.doors()) {
       if (!d.up) {
+        const a = d.via?.[0] ?? [d.x, d.z],
+          k = site.net.knots[site.net.near(...a)],
+          h = this.records.get(d.i - 1000) ?? f.s.houses.find(h => h.id === d.i - 1000),
+          first = k && f.about(h, [k.x, k.z]);
+        if (first) d.via = [first, ...(d.via ?? [])];
+      }
+      if (d.flight) {
+        // over somebody's shop, and up along its front
+        const t = d.flight,
+          h = this.records.get(d.i - 1000) ?? f.s.houses.find(h => h.id === d.i - 1000),
+          foot = site.y(t.x, t.z),
+          top = this.level(h) + storey(h),
+          up = (x, z, y) => [x, z, max(0, y - site.floor(x, z))],
+          before = [t.x - sin(t.yaw) * 0.3 + h.fx * 0.75, t.z - cos(t.yaw) * 0.3 + h.fz * 0.75],
+          steps = Array.from({ length: 5 }, (_, i) => {
+            const u = i / 4;
+            return up(t.x + (t.head[0] - t.x) * u, t.z + (t.head[1] - t.z) * u, foot + (top - foot) * u);
+          });
+        l.push({ ...d, x: t.head[0], z: t.head[1], h: steps.at(-1)[2], by: undefined, via: [...(d.via ?? []), before, ...steps], aloft: true }); // prettier-ignore
+        continue;
+      }
+      if (!d.up) {
         l.push(d);
         continue;
       }
@@ -137,6 +173,18 @@ export class Quarter {
     }
     return l;
   }
+  // The past, a little at a time. True when it is there.
+  grows() {
+    if (!this.start) return false;
+    if (!this.grown) (this.growing ??= this.#grow()).next();
+    return this.grown;
+  }
+  // A day has gone by, whether anybody is near or not (living.js).
+  goes(day) {
+    const f = this.fabric;
+    if (f && floor(day) > (f.s.day ?? -1e9)) f.advance(day, this.owner);
+    this.shows();
+  }
   get grown() {
     return !!this.fabric;
   }
@@ -147,8 +195,7 @@ export class Quarter {
   tend() {
     if (!this.start) return false;
     if (!this.grown) {
-      this.growing ??= this.#grow();
-      this.growing.next();
+      this.grows();
       return true;
     }
     if (this.drawing) {
@@ -223,7 +270,13 @@ export class Quarter {
       raise(
         b,
         s,
-        { ...h, family: h.faced && ageAt(f.folk, h.faced), stage: f.stage(h), down: max(0, y - low) },
+        {
+          ...h,
+          dyes: kind.dyes,
+          family: h.faced && ageAt(f.folk, h.faced),
+          stage: f.stage(h),
+          down: max(0, y - low),
+        },
         air,
         (u, v, w, size) =>
           this.high.set(1000 + h.id, {
@@ -234,6 +287,10 @@ export class Quarter {
             size: { ...size, whose: h.look, means: h.means },
           }),
       );
+      if (h.kind === 'loft' && h.state === 'stands' && f.stage(h) === 2) {
+        const t = f.flight(h);
+        stair(b, s, h, t, site.y(t.x, t.z) - y, storey(h));
+      }
       if (t && f.stage(h) === 2) {
         const top = aloft(h, t),
           b2 = new Mason(h.look),
@@ -345,15 +402,16 @@ export class Quarter {
     return this.fabric?.lift(x, z) ?? 0;
   }
   around(x, z, r) {
-    return (this.grid.get(floor(x / C) * 4096 + floor(z / C)) ?? []).filter(t => hypot(t.d.x - x, t.d.z - z) < r + t.R); // prettier-ignore
+    const l = (this.grid.get(floor(x / C) * 4096 + floor(z / C)) ?? []).filter(t => hypot(t.d.x - x, t.d.z - z) < r + t.R); // prettier-ignore
+    return l.concat(this.clutter.around(x, z, r));
   }
-  // The days go by. Nothing changes before the eyes of whoever stands beside it: it waits until they have gone a little way off.
-  update(day, st) {
+  // What has been built or has fallen since. Nothing changes before the eyes of whoever stands beside it: it waits until they have gone a little way off.
+  shows() {
     const f = this.fabric,
-      { at: CITY } = this.city;
-    if (!f) return;
-    if (floor(day) > (f.s.day ?? -1e9)) f.advance(day, this.owner);
-    if (!f.changed.size) return;
+      { at: CITY } = this.city,
+      { st } = this.city.g;
+    this.clutter.tend(this.site.feet, globalThis.BASE_TEST ? 1e9 : 3);
+    if (!f?.changed.size) return;
     const l = f.s.houses.filter(h => f.changed.has(h.id)),
       // one that is gone is only to be found in what was known before
       was = [...f.changed].map(i => this.records.get(i)).filter(Boolean);

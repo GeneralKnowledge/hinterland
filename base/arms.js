@@ -8,6 +8,7 @@ import * as THREE from 'base/vendor/three.module.min.js';
 // wary: how somebody stands with it when there is trouble. chain: what follows what when one keeps on striking: movement, how long it takes, when it lands,
 // how much harder it is, and whether it sweeps everybody in front. back: how much harder it hits somebody who faces away. blunt: armour is no help against it.
 // shot: it shoots: { draw: seconds until it is ready to let go, full: until it is drawn all the way, speed in metres a second, far, wait: seconds until the next }.
+// throws: it is itself what flies. There are only so many of them (st.darts), up close it stabs, and it goes with a shield.
 // What somebody has who has given up everything else: hands and teeth, and a leap from further off than anybody expects. Not one of ARMS: nobody owns it.
 export const JAWS = {
   name: 'your hands and teeth',
@@ -167,6 +168,22 @@ export const ARMS = [
     wary: 'idle-subtle',
     shot: { draw: 0.25, full: 0.25, speed: 60, far: 65, wait: 2.3, bolt: true },
   },
+  {
+    name: 'throwing spears',
+    short: 'Javelins',
+    long: 0.75,
+    weight: 0.7,
+    reach: 2.9,
+    hit: 0.5,
+    more: 0.2,
+    ward: 0.6,
+    wary: 'one-hand-weapon-idle',
+    chain: [
+      ['spear-thrust', 0.66, 0.29, 0.7],
+      ['spear-thrust', 0.66, 0.29, 0.7],
+    ],
+    shot: { draw: 0.32, full: 0.75, speed: 21, far: 27, wait: 0.7, throws: true },
+  },
 ];
 export const SWORD = 1,
   AXE = 2,
@@ -175,7 +192,9 @@ export const SWORD = 1,
   LONG = 5,
   MACE = 6,
   BOW = 7,
-  CROSSBOW = 8;
+  CROSSBOW = 8,
+  DARTS = 9;
+export const SHEAF = 3; // how many throwing spears somebody carries at most
 // How much of a blow gets round a shield.
 export const SHIELD = 0.08;
 
@@ -310,6 +329,7 @@ const SHAPES = {
       b.face(at(0.082, 0.53, 0.007), at(0.082, 0.53, -0.007), at(0.082, 0.62, 0), STEEL);
     }
   },
+  [DARTS]: b => flies(b, 0.8),
   // Held in the left hand, the limbs along y and the archer on the +z side.
   [BOW](b) {
     const N = 7,
@@ -455,6 +475,18 @@ export function arrow(bolt) {
     b.face([0, 0.02, 0], [x, 0.02, z], [x, 0.1, z], CORD);
     b.face([0, 0.02, 0], [x, 0.1, z], [0, 0.15, 0], CORD);
   }
+  return b.done();
+}
+// A throwing spear, held `at` so far from its end: a stout shaft, then a thin neck of iron and a small point.
+function flies(b, at) {
+  b.bar(0.013, -at, 0.95 - at, 0.013, WOOD)
+    .bar(0.021, 0.87 - at, 1 - at, 0.021, IRON, 0.7)
+    .bar(0.0075, 1 - at, 1.36 - at, 0.0075, IRON)
+    .bar(0.02, 1.33 - at, 1.45 - at, 0.007, STEEL, 0.05);
+}
+export function dart() {
+  const b = new Shape();
+  flies(b, 0);
   return b.done();
 }
 // A string from a to b by way of c, thin and square, written into the 24 corners of one geometry.

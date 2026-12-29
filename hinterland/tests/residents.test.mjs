@@ -67,7 +67,7 @@ function world(seed) {
         },
       ],
     };
-  g.village = new Village(g, { live: new Map() });
+  g.village = new Village(g, { world: () => null });
   trade.advance(START);
   life.begin(seed, START);
   residents(g, trade);
@@ -247,7 +247,7 @@ test('a child from a farm goes to the city to learn, and is still that child', (
   assert.ok(q.learns.place);
   assert.ok(lives.own(id).some(m => m.thing === 'the flood'));
   g.go(40);
-  assert.ok(Object.values(lives.knows(id))[0] > 0.05, 'and learns something');
+  assert.ok(Object.values(lives.knows(id))[0] > 0.05, `and learns something: ${JSON.stringify([lives.knows(id), q.learns, q.ill])}`);
   // what they know goes with them, wherever they go
   const { of } = q.learns,
     n = lives.knows(id)[of];

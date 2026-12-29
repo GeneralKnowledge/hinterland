@@ -55,8 +55,6 @@ export class Garrison {
     for (const m of this.city.folk ?? [])
       if (m.job === 'guard' && !m.p.dead) m.p.health = min(1, m.p.health + 0.65);
   }
-  // Days until somebody else has the post of a guard who died.
-  static AGAIN = 0.8;
   get people() {
     return this.city.people;
   }

@@ -27,7 +27,7 @@ function game(seed = 5, day = 260) {
       shell: { aside: l => l.start(), play() {} },
       woods: { people: { list: [] } },
     };
-  g.village = new Village(g, { live });
+  g.village = new Village(g, { world: k => live.get(k)?.world ?? null, awake: k => !!live.get(k)?.ready });
   g.wake = () => {
     const world = new World(set, seed, null, day - 130);
     world.advance(g.day);

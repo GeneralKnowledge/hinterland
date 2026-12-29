@@ -520,6 +520,10 @@ export class Within {
         o.by = 1.6;
       }
   }
+  // A place in the house that is open now, in the world.
+  place(x, z) {
+    return toWorld(this.now.h.d, x, z);
+  }
   drop() {
     const n = this.now;
     if (!n) return;

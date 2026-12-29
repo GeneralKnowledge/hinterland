@@ -9,6 +9,9 @@ import { hash } from 'base/random.js';
 import { AGE } from './fabric.js';
 import { shape, palace, chance, court } from './palace.js';
 import { stock, woven } from 'base/stores.js';
+import { cover, forecourt, glazed, hallOf, towerOf } from './splendour.js';
+import { riches } from './opulence.js';
+import { cities } from './cities.js';
 
 const { max, min, round, floor } = Math,
   no = { solid: false },
@@ -82,7 +85,7 @@ const doorway = (b, z, w, h, y = 0) => {
 
 export const GREAT = {
   // It is as old as the city, and every family that lived in it has added to it (base/ages.js).
-  seat(b, p, { q, dry, flag, sign, folk }) {
+  seat(b, p, { q, dry, flag, sign, folk, rich = 0, seed, city, roof = cover(rich) }) {
     const { wide } = p,
       first = ageAt(folk, 40),
       last = folk.at(-1),
@@ -99,7 +102,9 @@ export const GREAT = {
         z = back + D / 2;
       let y = 0,
         w = T;
+      const steps = [];
       for (const [i, h] of [S.h, 10 + 4 * q(3), 12, 10 + 5 * q(4)].entries()) {
+        steps.push([y, h, w]);
         // each step is as old as whoever could pay for it, and has the shape their towers had
         const a = ageAt(folk, 40 + i * (55 + 30 * q(20 + i))),
           st = { ...MASONRY[`old${a.stone}`], seed: q(24 + i) },
@@ -137,9 +142,10 @@ export const GREAT = {
         lights(b, x, h * 0.45, back + d + 0.02, max(1, round(side / 3)), 2.6, 0.7, h * 0.35);
         const r = min(side, d) / 2 - 0.4,
           n = max(1, floor(d / (2.2 * r)));
-        for (let i = 0; i < n; i++) dome(b, x, h + 0.4, back + (d * (i + 0.5)) / n, r * (0.75 + 0.25 * q(12 + i)), 0.2); // prettier-ignore
+        for (let i = 0; i < n; i++) dome(b, x, h + 0.4, back + (d * (i + 0.5)) / n, r * (0.75 + 0.25 * q(12 + i)), 0.2, rich > 0.62 ? 10 : DAUB); // prettier-ignore
       }
       doorway(put(b, off, 0, 0), front, 3, 4.6);
+      towerOf(b, p, { S, rich, last, q, flag, sign, steps });
       p.tall = y + 17;
     } else {
       // a great hall under a steep roof, a tower at one corner of it, and wings that were built when there was money
@@ -148,12 +154,12 @@ export const GREAT = {
         lain = MASONRY[`old${first.stone}`],
         hewn = MASONRY[`cut${then.stone}`],
         zf = back + D * 0.91; // the front wall of the hall
-      hall(b, x, back + D / 2, W1, D * 0.82, H, { seed: q(5), rise: 0.75, along: 'x', ribs: 5, course: lain.course * 0.7, glyph: lain.glyph }); // prettier-ignore
+      hall(b, x, back + D / 2, W1, D * 0.82, H, { seed: q(5), rise: 0.75, along: 'x', ribs: 5, course: lain.course * 0.7, glyph: lain.glyph, roof }); // prettier-ignore
       if (last !== first && last.hides > 0.4) {
         // a front in the stone of those who live here now. It leaves out every window, and stops where the money did
         const r = dice(1),
           open = [
-            ...Array.from({ length: 5 }, (_, i) => ({ u: W1 / 2 + ((i - 2) * W1) / 6, w: 1.5, y: H * 0.575, h: H * 0.5 })),
+            ...Array.from({ length: 5 }, (_, i) => ({ u: W1 / 2 + ((i - 2) * W1) / 6, w: glazed(rich) + 0.4, y: H * 0.575, h: H * 0.5 })),
             ...palace(p, dry).own.filter(w => w.nz > 0).map(w => ({ u: w.x - x + W1 / 2, w: w.wide + 0.5, y: w.sill + w.tall / 2, h: w.tall + 0.6 })),
           ].map(g => ({ ...g, door: true })); // prettier-ignore
         facing(b, (u, y, out) => [x - W1 / 2 + u, y, zf + (out ? 0.12 : -0.05)], W1, -1, H * (0.7 + 0.28 * r(5)), [...bare(W1, H, r, (AGE - last.from) / 220, r(6) < 0.4), ...open], r, { ...MASONRY[`cut${last.stone}`], ...no, seed: q(32) }); // prettier-ignore
@@ -165,12 +171,12 @@ export const GREAT = {
             o = { ...MASONRY[`cut${last.stone}`], seed: q(34) },
             [a, y0] = at(0.25, H * 0.45),
             [c, y1] = at(1.35, H * 0.62); // they grow out of the corner
-          if (Math.abs(x + (s * W1) / 2 - X) < t / 2 + 1.5) continue; // the great tower stands there
+          if (Math.abs(x + (s * W1) / 2 - X) < t / 2 + 1.5 || (rich > 0.6 && s === e)) continue; // a tower stands there
           skirt(b, a, c, y0, y1, o);
           skirt(b, c, c, y1, H + 2.6, o);
           cap(b, b, c, H + 0.7, last.roof * 1.6, { mat: WOOD, course: 0.3, seed: q(35) }, true);
         }
-      lights(b, x, H * 0.35, back + D * 0.91 + 0.02, 5, W1 / 6, 1.1, H * 0.45);
+      lights(b, x, H * 0.35, back + D * 0.91 + 0.02, 5, W1 / 6, glazed(rich), H * 0.45);
       const plain = then.tower === 'square' || then.tower === 'broad',
         mid = plain && then === first ? top : top * (0.5 + 0.1 * q(36)),
         crown = whole(then.tower, t * 0.475, X, zt);
@@ -184,12 +190,19 @@ export const GREAT = {
       lights(b, X, top * 0.3, zt + t * 0.5, 1, 1, 0.6, 2);
       banner(X, top * 0.4, zt + t * 0.51, 1.8, top * 0.26);
       b.ring(X, top + 6.4, zt, 5, 0.9, 0.9, { mat: OLD, gap: 0.16, n: 36, solid: false });
-      if (wing) hall(b, wing.x, back + D * 0.35, wing.side, wing.d, wing.h, { seed: q(9), mat: q(10) < 0.5 ? DAUB : OLD, rise: 0.6, roof: q(11) < 0.5 ? WOOD : THATCH, along: 'z' }); // prettier-ignore
-      hall(b, x + e * W1 * 0.18, front - 1.6, 6, 3.4, 4.4, { seed: q(12), rise: 0.55, along: 'z' }); // the porch
+      if (wing) hall(b, wing.x, back + D * 0.35, wing.side, wing.d, wing.h, { seed: q(9), mat: q(10) < 0.5 ? DAUB : OLD, rise: 0.6, roof: roof === THATCH && q(11) < 0.5 ? WOOD : roof, along: 'z' }); // prettier-ignore
+      hall(b, x + e * W1 * 0.18, front - 1.6, 6, 3.4, 4.4, {
+        seed: q(12),
+        rise: 0.55,
+        along: 'z',
+        roof,
+      }); // the porch
       doorway(put(b, x + e * W1 * 0.18, 0, 0), front + 0.1, 2.6, 3.4);
       b.block(x - e * W1 * 0.3, H, back + D * 0.3, 1.6, H * 0.9, 1.6, { mat: STONE, ...no });
+      hallOf(b, p, { S, rich, last, rise: 0.75, q, flag, sign, tower: { l: crown, top, t } });
       p.tall = top + 12;
     }
+    forecourt(b, p, { S, rich, seed, city, q, door: dry ? S.off : S.x + S.e * S.W1 * 0.18 });
     // the small windows of the rooms inside, each in its frame
     for (const w of palace(p, dry).own) {
       const x = w.x + w.nx * 0.82,
@@ -290,4 +303,4 @@ export const GREAT = {
   },
 };
 // how: { seed, city }: which world and which city it stands in, and so who has ruled here.
-export const raising = (kind, p, { seed, city, ...how }) => b => GREAT[kind](b, p, { ...how, folk: ages(seed, city, AGE), q: chance(p) }); // prettier-ignore
+export const raising = (kind, p, { seed, city, ...how }) => b => GREAT[kind](b, p, { ...how, seed, city, rich: riches(cities[city], seed, AGE), folk: ages(seed, city, AGE), q: chance(p) }); // prettier-ignore

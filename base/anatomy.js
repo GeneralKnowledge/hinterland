@@ -99,6 +99,15 @@ const surface = (a, y, bare) => {
   return [x, y, c > 0 && !bare ? z + face(x, y) * smooth(0, 0.45, c) : z];
 };
 
+// The front of a head as a net of points, for whatever is laid over it (likeness.js): p, one row after the other from the chin up, so many in a row.
+export function front() {
+  const rows = 41,
+    p = [];
+  for (let j = 0; j < 61; j++)
+    for (let i = 0; i < rows; i++) p.push(surface(-1.35 + (2.7 * i) / (rows - 1), -0.119 + (0.2 * j) / 60));
+  return { p, rows };
+}
+
 class Piece {
   constructor() {
     Object.assign(this, { P: [], N: [], M: [], G: [], I: [] });

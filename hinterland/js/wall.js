@@ -412,6 +412,25 @@ const SAYS = {
   poor: 'A bad year: stones fall from the wall and nobody puts them back',
   front: 'Another family rules, and puts a new front on the wall where people arrive',
 };
+// The good years and the bad ones of a city: [{ y, c: what happened, wealth: 0..1, broke: whether an army broke the wall }], and what is left after each.
+export function fortunes(K, from, to) {
+  const l = [];
+  let wealth = 0.5;
+  for (let y = from + 18; y < to; y += 9 + floor(8 * hash(K, y, 2205))) {
+    const c = hash(K, y, 2206),
+      broke = c < 0.3 && hash(K, y, 2208) < 0.62;
+    wealth = min(1, max(0, wealth + 0.5 * (hash(K, y, 2207) - 0.5)));
+    l.push({ y, c, broke, wealth });
+    if (broke) wealth = max(0, wealth - 0.25);
+    l.at(-1).left = wealth;
+  }
+  return l;
+}
+// The same for a city as it stands in a world, up to a year.
+export const fortune = (site, seed, to) => {
+  const { key, begun } = linesOf(site).at(-1);
+  return fortunes(floor(seed % 65521) + key, begun, to);
+};
 // Everything about a wall follows from the city, the seed of the world and what has been done to it since the game began, so nothing of it is saved.
 // years: how old the city is. since: [{ day, from }], each time it was stormed in this game; from: the direction the army came from. day: today.
 export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
@@ -482,12 +501,10 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
       if (t && q(4) < 0.35 + 0.5 * rich) again(t, y, a);
     }
   };
-  let wealth = 0.5,
-    rules = first;
-  for (let y = line.begun + 18; y < END; y += 9 + floor(8 * hash(K, y, 2205))) {
-    const c = hash(K, y, 2206),
-      now = ageAt(folk, y);
-    wealth = min(1, max(0, wealth + 0.5 * (hash(K, y, 2207) - 0.5)));
+  const luck = fortunes(K, line.begun, END);
+  let rules = first;
+  for (const { y, c, wealth, broke } of luck) {
+    const now = ageAt(folk, y);
     // whoever is new wants it to be seen, first of all where people arrive. Who is poor waits for better years
     if (now !== rules && wealth > 0.26 && gates.length && hash(K, y, 2225) < now.hides) {
       rules = now;
@@ -504,8 +521,7 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
     }
     if (c < 0.3) {
       const i = weakest(y),
-        p = parts[i],
-        broke = hash(K, y, 2208) < 0.62;
+        p = parts[i];
       log.push({ year: y, what: 'siege', part: i, text: SAYS.siege });
       if (broke) {
         const style = wealth > 0.62 ? `cut${now.stone}` : wealth > 0.3 ? 'field' : 'brick',
@@ -513,12 +529,11 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
         p.mends.push({ year: y, style, at: lerp(0.28, 0.72, hash(K, y, 2209)) * long, w: min(long * 0.5, 6 + 7 * hash(K, y, 2210)), why: 'breach' }); // prettier-ignore
         log.push({ year: y, what: hash(K, y, 2211) < 0.4 ? 'breach' : 'held', part: i, text: SAYS[hash(K, y, 2211) < 0.4 ? 'breach' : 'held'] }); // prettier-ignore
         for (const d of [-1, 1]) if (near(i, d).easy > 0.4) near(i, d).props++;
-        wealth = max(0, wealth - 0.25);
       }
       p.hoard = y; // the wooden gallery that was put up for it
       p.high = min(p.high + 0.9, 10.6);
       p.low += 0.9;
-      p.top = broke && wealth < 0.35 ? 'field' : `cut${now.stone}`;
+      p.top = broke && wealth < 0.6 ? 'field' : `cut${now.stone}`;
     } else if (wealth > 0.55) {
       const i = floor(hash(K, y, 2212) * N);
       for (let d = 0; d < 3 + floor(4 * wealth); d++) {
@@ -640,7 +655,7 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
         q = i => hash(p.no + i, floor(s.r * 9973), 2228);
       s.gaps = bare(p.u1 - p.u0, p.high * s.to, q, min(1, (years - s.year) / 220), s.short);
     }
-  return { id: line.id, line, parts, towers, gates, folk, log, wealth, seed: K };
+  return { id: line.id, line, parts, towers, gates, folk, log, wealth: luck.at(-1)?.left ?? 0.5, seed: K };
 }
 // An old wall that a newer one stands round. Nobody mends it. First the wood goes, then the battlements, then whole pieces of it into houses, and people break
 // through wherever that saves them a walk. for how many years this has gone on: `n`. A piece stands, or is a stump, or is gone.

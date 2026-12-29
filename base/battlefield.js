@@ -60,6 +60,8 @@ export class Battlefield {
     this.battle = battle;
     this.most = near;
     this.look = 0;
+    battle.things = people.pieces.list;
+    battle.onDrop = (m, it, hit) => this.#drops(m, it, hit);
     battle.onTrod = (m, n, part) => people.wounds.add(m.p, { head: 'head', chest: 'back', belly: 'belly', leg: Math.random() < 0.5 ? 'legL' : 'legR' }[part], n * 1.2); // prettier-ignore
     battle.onFalls = (m, x, z) => {
       const o = people.list.find(o => o.id === m.id);
@@ -80,6 +82,14 @@ export class Battlefield {
       uFire,
       uBounce,
     }));
+  }
+  // What somebody has let go of falls where they are. Far off nobody sees it fly.
+  #drops(m, it, hit) {
+    const { people } = this,
+      o = people.list.find(o => o.id === m.id);
+    if (!o || !m.near) return;
+    const p = people.pieces.drop(o, it, [m.x, o.y + 1, m.z], [(hit?.dx ?? 0) * 2 + Math.random() - 0.5, 0.6 + Math.random(), (hit?.dz ?? 0) * 2 + Math.random() - 0.5]); // prettier-ignore
+    p.broken = it.broken;
   }
   update(dt) {
     this.battle.update(dt);
@@ -121,7 +131,7 @@ export class Battlefield {
       if (m.mode === 'gone') continue;
       const how = up ? null : this.#does(m);
       // nobody lies there with a shield up, or carries somebody with a sword in the hand
-      m.p.kit = how?.bare ? (m.bare ??= { gear: GEAR.none, wear: m.wear & ~BOARDS }) : m;
+      m.p.kit = how?.bare ? (m.stripped ??= { gear: GEAR.none, wear: m.wear & ~BOARDS }) : m;
       // while they change from a body to a picture of one, or back, they are both for a moment
       const over = !m.body,
         body = !over || throng?.lingers(m),

@@ -4,7 +4,7 @@ import { PART } from './moves.js';
 
 const { hypot, sin, cos, min, max, abs, exp } = Math,
   between = (a, b) => a + (b - a) * Math.random(),
-  MOST = 40,
+  MOST = 60,
   FALLS = 9.8;
 // which parts go with it, where its middle is on somebody who stands there with their arms hanging, how thick it is, and how well it rolls
 const arm = (s, i) => ({ mid: [0.226 * s, 1.0, 0], parts: [PART.foreL + i, PART.handL + i], r: 0.05, rolls: 0.3, long: 0.2 }),
@@ -12,6 +12,7 @@ const arm = (s, i) => ({ mid: [0.226 * s, 1.0, 0], parts: [PART.foreL + i, PART.
   shin = (s, i) => ({ mid: [0.09 * s, 0.27, 0], parts: [PART.shinL + i, PART.footL + i], r: 0.065, rolls: 0.25, long: 0.22 }),
   leg = (s, i) => ({ mid: [0.09 * s, 0.5, 0], parts: [PART.thighL + i, PART.shinL + i, PART.footL + i], r: 0.08, rolls: 0.2, long: 0.4 }); // prettier-ignore
 export const KINDS = {
+  board: { mid: [-0.3, 1, 0], parts: [PART.foreL], r: 0.04, rolls: 0.12, long: 0.3 },
   head: { mid: [0, 1.62, 0], parts: [PART.head], r: 0.1, rolls: 0.8, long: 0.03 },
   weapon: { mid: [0.23, 0.84, -0.35], parts: [PART.grip], r: 0.02, rolls: 0.15, long: 0.45 },
   spear: { mid: [0.25, 1.15, -0.03], parts: [PART.grip], r: 0.02, rolls: 0.3, long: 1 },
@@ -30,6 +31,7 @@ const times = (a, b) => [
   a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
   a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
 ];
+const ONLY = [-1, 0, 0, 0]; // glsl-folk.js: the shield without the arm
 let next = 0;
 export class Pieces {
   constructor() {
@@ -134,6 +136,7 @@ export class Pieces {
   // What is long comes to lie along the ground: its own up-and-down (a blade: its forwards) is turned level.
   #lies(o, h) {
     const { q, K, kind } = o;
+    if (kind === 'board') return this.#flat(o, h);
     if (K.rolls > 0.5) return;
     const [x, y, z, s] = q,
       // where it points now
@@ -150,14 +153,39 @@ export class Pieces {
       n = hypot(...t) || 1;
     o.q = t.map(c => c / n);
   }
+  // A shield comes to lie on one of its sides.
+  #flat(o, h) {
+    const [x, y, z, s] = o.q,
+      e = [1 - 2 * (y * y + z * z), 2 * (x * y + s * z), 2 * (x * z - s * y)], // the way through it
+      up = e[1] < 0 ? -1 : 1,
+      l = hypot(e[0], e[2]);
+    if (l < 0.03) return;
+    // about the level line square to that, towards straight up or straight down
+    const a = min(1, h * 9) * Math.acos(min(1, abs(e[1]))) * 0.5 * up,
+      t = times([(-e[2] / l) * sin(a), 0, (e[0] / l) * sin(a), cos(a)], o.q),
+      n = hypot(...t) || 1;
+    o.q = t.map(c => c / n);
+  }
+  // Something of somebody's own that is in their hand no longer. gear: a weapon; wear: a shield. Whoever lies near it may take it.
+  drop(look, { gear = -1, wear = 0 }, at, v) {
+    const o = this.throw(look, wear ? 'board' : gear === 1 ? 'spear' : 'weapon', at, v);
+    return Object.assign(o, { gear, wear, thing: true });
+  }
+  take(o) {
+    const i = this.list.indexOf(o);
+    if (i >= 0) this.list.splice(i, 1);
+    return i >= 0;
+  }
   // Puts them among those the crowd draws.
   show(add, eye, far = 70) {
     for (const o of this.list) {
+      if (o.thing && hypot(o.x - eye.x, o.z - eye.z) > 45) continue;
       const d = hypot(o.x - eye.x, o.z - eye.z);
       if (d > far) continue;
       const { look: L, K } = o,
-        thing = K.parts[0] === PART.grip;
-      add({ id: o.id, d, p: L.p, world: L.world, folk: L.folk, tone: L.tone, hood: L.hood, fit: L.fit, build: L.build, stoop: 0, tall: L.tall ?? 1, x: o.x, y: o.y, z: o.z, yaw: 0, work: 0, sit: 0, look: 0, gear: thing ? o.gear : -1, wear: o.kind === 'head' ? (L.wear ?? 0) : 0, dead: true, piece: { K, q: o.q } }); // prettier-ignore
+        board = o.kind === 'board',
+        thing = board || K.parts[0] === PART.grip;
+      add({ id: o.id, d, p: L.p, world: L.world, folk: L.folk, tone: L.tone, hood: L.hood, fit: board ? ONLY : L.fit, build: L.build, stoop: 0, tall: L.tall ?? 1, x: o.x, y: o.y, z: o.z, yaw: 0, work: 0, sit: 0, look: 0, gear: thing ? o.gear : -1, wear: board ? o.wear : o.kind === 'head' ? (L.wear ?? 0) : 0, dead: true, piece: { K, q: o.q } }); // prettier-ignore
     }
   }
 }

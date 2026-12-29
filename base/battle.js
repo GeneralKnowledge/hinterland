@@ -34,6 +34,7 @@ const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   DEEP = 0.95, // and from one rank to the next
   CELL = 1.6,
   SHARP = 3.1, // how much worse iron is here than where people only beat each other down
+  BOARDS = WEAR.shield | WEAR.tall,
   FAR = 95; // whoever has run so far has got away
 
 export class Wall {
@@ -210,6 +211,7 @@ export class Wall {
 export class Battle {
   // seed: for its luck. you: () => where whoever is playing stands and on which side { x, z, side }, or null.
   constructor({ seed = 1, you = () => null, wet = 0 } = {}) {
+    this.things = []; // weapons and shields that lie about: { x, z, gear or wear, thing, broken }. battlefield.js puts in those that can be seen
     this.wet = wet; // how deep the ground is, 0 to 1
     Object.assign(this, {
       men: [],
@@ -448,6 +450,9 @@ export class Battle {
       const theirs = this.fallen[1 - side] / Math.max(1, this.began[1 - side]);
       m.heart -= 0.22 * (lost - 0.25) * (lost > theirs ? 1 : 0.35);
     }
+    // nothing to strike with, and a way out
+    if (m.empty && m.gear === GEAR.none && m.mode === 'fight' && !this.packed(m))
+      m.heart -= this.boarded(m) ? 0.03 : 0.08;
     if (this.over !== null) return;
     if (m.mode === 'flee') {
       // some of them turn round, when nobody is after them and the others still stand
@@ -469,11 +474,55 @@ export class Battle {
     m.foe = m.post = m.ward = m.blow = null;
     m.lands = 0;
     // a large shield is the first thing to go
-    if (m.wear & WEAR.tall) {
-      m.wear &= ~WEAR.tall;
-      this.onDrop?.(m);
-    }
+    this.loses(m, true);
     this.shock(m, 6, 0.016);
+  }
+  // It is out of their hands, and lies there. board: the shield.
+  loses(m, board = false, broken = false, hit = null) {
+    const wear = m.wear & BOARDS;
+    if (board ? !wear : m.gear === GEAR.none) return;
+    const it = { x: m.x + this.between(-0.5, 0.5), z: m.z + this.between(-0.5, 0.5), thing: true, broken, still: 1, ...(board ? { wear, gear: GEAR.none } : { gear: m.gear, wear: 0 }) }; // prettier-ignore
+    if (board) ((m.wear &= ~BOARDS), (m.bare = true));
+    else ((m.gear = GEAR.none), (m.empty = true));
+    if (this.onDrop) this.onDrop(m, it, hit);
+    else {
+      this.things.push(it);
+      if (this.things.length > 300) this.things.shift();
+    }
+  }
+  // Something of use lies at their feet, and nobody is upon them: they take it. Nobody goes looking.
+  #finds(m, dt) {
+    if (m.picks) {
+      if ((m.picks.t -= dt) > 0) return true;
+      const i = this.things.indexOf(m.picks.it),
+        { wear, gear } = m.picks.it;
+      m.picks = null;
+      if (i < 0) return false;
+      this.things.splice(i, 1);
+      if (wear) ((m.wear |= wear), (m.bare = false), (m.board = 1));
+      else ((m.gear = gear), (m.empty = false));
+      return false;
+    }
+    const board = !m.empty && m.bare && !armed(m.gear).both;
+    if (!(m.empty || board) || (m.scan = (m.scan ?? 0) - dt) > 0) return false;
+    m.scan = 0.4;
+    const foe = this.foe(m);
+    if (foe && D(foe, m) < 1.9 && this.r() < 0.75) return false;
+    let least = 1.35,
+      it = null;
+    for (const p of this.things) {
+      if (p.broken || (board ? !p.wear : p.gear === GEAR.none)) continue;
+      const d = D(p, m);
+      if (d < least) ((least = d), (it = p));
+    }
+    if (it) m.picks = { it, t: 0.75 };
+    return !!it;
+  }
+  // How many stand so close that there is no getting out between them.
+  packed(m) {
+    let n = 0;
+    for (const q of this.#about(m.x, m.z, 1.4)) if (q !== m && D(q, m) < 1.5) n++;
+    return n > 4;
   }
   // Something happened to somebody that takes the heart out of those of their own who see it.
   shock(m, r, n) {
@@ -614,6 +663,7 @@ export class Battle {
       if (foe && this.ready(m, foe, D(m, foe) - 0.4)) this.#strikes(m, foe);
       return;
     }
+    if (this.#finds(m, dt)) return;
     m.next -= dt;
     if (m.next > 0 || !foe) return;
     if (!this.ready(m, foe, D(m, foe))) return;
@@ -673,6 +723,31 @@ export class Battle {
       q.breath = Math.max(0, q.breath - (arrow ? 0.01 : 0.055 * weight * (hit.part === 'shield' ? 1 : 1.5)));
       if (!q.near && q.breath < 0.15 && this.r() < 0.35) q.open = 0.9;
       if (by && !by.post) by.shy = this.between(0.3, 0.9);
+      // brawl.js sees to those it moves
+      if (!q.near && !arrow) {
+        const A = by ? armed(by.gear) : {};
+        if (hit.part === 'shield') {
+          q.board =
+            (q.board ?? 1) -
+            0.035 * weight * (A.heavy ? 2.4 : A.pierces ? 0.6 : 1) * (q.wear & WEAR.tall ? 0.6 : 1);
+          if (q.board <= 0) this.loses(q, true, true);
+        } else if (this.r() < 0.035 * weight * (1.35 - q.skill) * (q.breath < 0.3 ? 2 : 1))
+          this.loses(q, false, false, hit);
+        // a spear is pulled out of the hands of whoever thrust it
+        if (
+          by &&
+          by.gear === GEAR.spear &&
+          q.empty &&
+          q.gear === GEAR.none &&
+          !by.near &&
+          this.r() < 0.1 + 0.4 * q.skill
+        ) {
+          q.gear = GEAR.spear;
+          q.empty = false;
+          by.gear = GEAR.none;
+          by.empty = true;
+        }
+      }
       return { stopped, out: false };
     }
     if (q.mode === 'hurt') {
@@ -752,6 +827,8 @@ export class Battle {
     q.lies =
       q.falls === 'behind' ? 'belly' : q.wound === 'leg' ? 'sits' : q.wound === 'belly' ? 'curled' : 'back';
     if (q.wound === 'belly' ? q.hand < 0.6 : q.lies === 'back' && q.hand < 0.35) q.lies = 'curled';
+    this.loses(q);
+    this.loses(q, true);
     this.fallen[q.side]++;
     this.shock(q, q.chief ? 20 : 6, q.chief ? 0.2 : 0.034);
     if (left <= 0) this.#dies(q);

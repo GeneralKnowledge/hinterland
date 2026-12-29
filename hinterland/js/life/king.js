@@ -20,6 +20,7 @@ const TAX = [0.12, 0.45, 0.9], // how greedy that makes one, as base/trade.js co
   RIDE = 3, // what it costs a day to have guards on every road
   ARMS = 20,
   GIFT = 25,
+  BLOOD = 8, // what is given to a family for one of them
   COURT = [0.02, 0.62]; // the hours in which people come up
 const rand = (k, n = 1) => hash(k, n, 1551),
   clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -102,7 +103,8 @@ export class King {
       lines: () => this.#page(),
       onShut: () => this.#rise(),
     });
-    this.trade.onFallen = (id, by) => id === s.side && this.#fall(by);
+    this.trade.onFallen = (id, now, by) => id === s.side && this.#fall(now, by);
+    this.trade.onDares = (id, o) => id === s.side && this.#dared(o);
   }
   get name() {
     return this.s.name;
@@ -148,7 +150,7 @@ export class King {
           'a gang that is no more');
   }
   end() {
-    this.trade.onFallen = null;
+    this.trade.onFallen = this.trade.onDares = null;
     this.leaf.el.remove();
   }
   // A place in the court before the seat: u metres to its left as whoever sits there sees it, v before the throne.
@@ -277,6 +279,11 @@ export class King {
         w: 1.7,
       });
     this.#ofCourt(l, day, fresh);
+    // somebody has to ask about it, and it is whoever has to answer for it to the others
+    const W = this.C.c,
+      V = W.grave && W.grave.day > W.struck.day - 2 ? W.grave : W.struck,
+      P = W.wrong > 0.12 && V && fresh('wrong' + V.e, 99) && [V.job === 'guard' ? 'guard' : 'ear', 'ear', 'guard', 'judge'].map(k => this.C.holder(k)).find(p => p && p.name !== V.name); // prettier-ignore
+    if (P) l.push({ kind: 'wrong', key: 'wrong' + V.e, name: P.name, of: P.id, struck: V.name, dead: V.dead ? 1 : 0, w: 2.8 }); // prettier-ignore
     // Whoever keeps the door decides who comes through it. What one is not told comes out later, by itself.
     const E = this.C.holder('ear');
     if (E && this.#sly(E) && this.C.hold('ear') > 0.25)
@@ -574,6 +581,47 @@ export class King {
               () => {
                 if (h) this.C.angers(h, 0.2);
                 return `${q.name} goes home. There will be a light there tonight, and visitors.`;
+              },
+            ],
+          ],
+        };
+      }
+      case 'wrong': {
+        const P = this.C.who(q.of),
+          hard = P && P.just > 0.55,
+          { dread = 0 } = this.C.c;
+        return {
+          who: `${q.name}, who has shut the door`,
+          text: [
+            q.dead
+              ? hard
+                ? `${q.struck} is dead. I was asked by three people this morning who did it, and all three of them had been there.`
+                : `There is the matter of ${q.struck}. There is less of a matter if we all say the same.`
+              : `${q.struck} has been asked about the bruises. ${q.struck} said it was the stairs. There are no stairs there.`,
+            dread > 0.4
+              ? 'They stop talking when I come in. They used to stop only for you.'
+              : 'What do I tell them?',
+          ],
+          replies: [
+            this.chest >= BLOOD && [
+              `Say that it was wrong, and give ${q.dead ? 'the family' : q.struck} ${BLOOD} in coin`,
+              pay(BLOOD, () => {
+                this.C.owns();
+                return `It is carried over there in a cloth. ${q.dead ? 'They take it. They do not count it, and they do not say thank you.' : `${q.struck} says there was no need. ${q.struck} takes it.`}`;
+              }),
+            ],
+            [
+              `Say that ${q.struck} began it`,
+              () =>
+                P && this.C.denies(P)
+                  ? `${q.name} says it so well that by evening there are people who saw it.`
+                  : `${q.name} says it, to a room full of people who were there. Nobody contradicts. It is worse than if they had.`,
+            ],
+            [
+              'Say that it can happen to anybody',
+              () => {
+                this.C.threatens();
+                return `“To anybody,” says ${q.name}, and nods for rather too long.`;
               },
             ],
           ],
@@ -1096,7 +1144,73 @@ export class King {
   tell(line) {
     (this.s.news ??= []).push(line);
   }
-  #fall(by) {
+  // One has struck somebody of one's own: what one sees of what they make of it. The rest of it is in the court (base/court.js, wronged and dares).
+  wronged(p, { e, by, believed, dead, seen, dares }) {
+    const { s } = this,
+      { c } = this.C,
+      { name } = p;
+    if (s.fallen) return;
+    if (dead && p.job === 'guest') s.court = s.court.filter(q => q.name !== name);
+    if (dares) this.#dared(dares);
+    if (dares?.failed || !(e || dead) || (s.news?.length && !dead)) return; // what somebody wants to say in one's ear comes first
+    const pick = l => l[Math.floor(rand(name.length + Math.round(100 * (c.wrong ?? 0)), s.day) * l.length)];
+    this.#atOnce(
+      !seen
+        ? dead
+          ? `Nobody has seen it. Tonight somebody will ask where ${name} is, and then ask somebody else.`
+          : `${name} looks round for somebody who saw that. There is nobody.`
+        : by
+          ? believed
+            ? dead
+              ? `${by.name}, loudly: “${name} drew first. You all saw it.” One after another, they have all seen it.`
+              : `${by.name} laughs, a little too long, and says that ${name} never could keep a guard up. Then the others laugh too.`
+            : dead
+              ? pick([`${by.name} says that ${name} had a knife. Nobody asks where it is now.`, `“An accident,” says ${by.name}. Somebody asks what kind, and is looked at until they stop asking.`])
+              : pick([`“A lesson,” says ${by.name}, to nobody in particular. Nobody in particular answers.`, `${by.name} says that ${name} was standing in the wrong place. ${name} had been told to stand there.`, `“They are very close, those two,” says ${by.name}. It does not help.`])
+          : (c.dread ?? 0) > 0.45
+            ? pick(['They look at the ground. It is very clean, and they go on looking at it.', 'Those who can go, go. The guards can’t, and stand very straight.', 'Somebody begins to kneel, and then they all do. Nobody has asked them to.', 'A door is shut, very softly, and then another one, further off.', 'Somebody is counting under their breath. It is the guards that they are counting.'])
+            : dead
+              ? pick([`It is quiet enough to hear ${name}’s helmet roll. Every guard here is looking at the next one.`, `Somebody says ${name}’s name, twice. Nobody says yours.`])
+              : pick([`${name} has been struck by the one person ${name} may not strike. Nobody moves.`, 'The guards look at each other, to see what one does. None of them knows.']), // prettier-ignore
+    );
+  }
+  // Said now, before anything that was waiting to be said.
+  #atOnce(line) {
+    if (line === this.said) return; // nobody says it twice running
+    this.said = line;
+    this.g.hint(line, 7);
+    this.quiet = 8;
+  }
+  #dared({ plot, failed }) {
+    if (failed) {
+      this.s.news = this.s.news?.filter(l => !l.includes(failed.name));
+      return this.#atOnce(
+        `${failed.name} says “Enough,” and puts a hand on a sword, and looks round for the others. The others are looking at the wall. By evening ${failed.name} is on the road, with one bag.`,
+      );
+    }
+    if (!plot) return;
+    const E = this.C.holder('ear'),
+      G = this.C.holder('guard'),
+      from = [E, G].find(p => p && p !== plot && this.C.house(p).mood > -0.2);
+    this.tell(
+      from
+        ? `${from.name}, close to your ear: “${plot.name} has been to see people. One at a time, with the door shut. I was asked whether I was happy.”`
+        : `A cloak you know goes round a corner, and then another. ${plot.name} has begun to have friends.`,
+    );
+  }
+  // One of them did strike back, and one is lying there. Nobody throws a ruler out of the gate.
+  carried() {
+    const { g } = this,
+      { c } = this.C;
+    g.st.T += 0.12;
+    for (const q of g.cities) if (q.name === this.at.id) q.people.fray.clear();
+    g.fight.wake();
+    if (c.dread) c.dread *= 0.6; // it can be done, then
+    g.visit(this.start());
+    g.shell.play();
+    g.hint('You wake before your own seat, under somebody’s cloak. They say that you slipped. They have all agreed on the step.', 9); // prettier-ignore
+  }
+  #fall(by, who = by) {
     const { s, g, trade } = this;
     if (s.fallen) return;
     s.fallen = { by: by.name, day: Math.floor(g.date()) };
@@ -1105,8 +1219,11 @@ export class King {
     trade.want(s.side, 'you', 5, this.at.x, this.at.z);
     const c = g.cities.find(q => q.name === this.at.id);
     if (c) c.world.s.you.city = -0.6;
+    s.news = []; // whatever it was, it is too late for it
+    const near = who !== by && D(this.at, g.st) < this.#lies.site.most;
+    if (near) this.#atOnce(`“That is enough,” says ${who.name}, quite quietly. And every guard who has been looking at the ground looks at you.`); // prettier-ignore
     this.tell(
-      `${by.name} is sitting in your seat. It was quick, and most of the guard helped. You had better not be found here.`,
+      `${by.name} is sitting in your seat${who.name === by.name ? '' : `, and ${who.name} stands beside it`}. It was quick, and most of the guard helped. You had better not be found here.`,
     );
   }
   update(dt, how) {
@@ -1162,6 +1279,15 @@ export class King {
     if (!m || city?.at !== this.at) return null;
     const pick = l => l[Math.floor(rand(m.i, n + 7) * l.length)];
     if (s.fallen) return m.job === 'guard' ? null : pick([`${s.name}? You should not be here. ${s.fallen.by} has the seat.`, 'I did not see you. Go, before I do.']); // prettier-ignore
+    const { wrong = 0, dread = 0, struck } = this.C.c;
+    if (wrong > 0.35 && struck && rand(m.i, n + 31) < 0.4 + 0.3 * wrong)
+      return m.role === 'commander'
+        ? wrong > 1.2
+          ? 'I have to find people for the wall. They ask me which of us they are guarding it from.'
+          : `${struck.name} was one of mine. I only mention it.`
+        : m.job === 'guard'
+          ? pick(dread > 0.4 ? ['Yes. Whatever it is, yes.', 'I am standing where I was told. I have been standing here the whole time.'] : [`${struck.name} had the watch after mine.`, 'Is there anything you want? With your hands where I can see them? I beg your pardon.']) // prettier-ignore
+          : pick(dread > 0.4 ? ['I saw nothing. I never see anything.', 'Long may you sit. Long, long may you sit.'] : [`They say ${struck.name} began it. That is what they say, and I say it too.`, 'My mother told me not to look up. Good day.']); // prettier-ignore
     if (m.role === 'commander')
       return this.trade.restless(s.side)
         ? 'The guard is ready. They sometimes ask what for.'

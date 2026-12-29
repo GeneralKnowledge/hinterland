@@ -290,7 +290,7 @@ export class Brawl {
         turn = f.stun > 0 ? 1.5 : f.lands > 0 ? 2.2 : f.kneel ? 3 : 8;
         f.yaw += Math.max(-turn * dt, Math.min(turn * dt, wrap(to - f.yaw)));
         const off = Math.abs(wrap(to - f.yaw)),
-          near = f.turn ? A.near : 3.3;
+          near = f.spares ? 2.9 : f.turn ? A.near : 3.3;
         if (f.hop > 0) {
           vx = f.hx * 3.4;
           vz = f.hz * 3.4;
@@ -331,7 +331,7 @@ export class Brawl {
       }
     }
     if (f.mode === 'flee' && !f.battle) {
-      if (f.t > 14 || D > 60) f.mode = 'back';
+      if (f.t > Math.min(14, f.end) || D > 60) f.mode = 'back';
       else {
         tx = f.x + ((f.x - st.x) / (D || 1)) * 9 + Math.sin(id + f.t) * 3;
         tz = f.z + ((f.z - st.z) / (D || 1)) * 9;
@@ -476,6 +476,7 @@ export class Brawl {
     }
     if (f.stun > 0 || f.hop > 0) return;
     if (f.ward && !(f.hold > 0) && !f.post) f.ward = null;
+    if (f.spares) return;
     f.next -= dt;
     // Is what they hold up in the way? Then rather go round it, or wait until it comes down, though not for ever.
     if (f.waits > 0) {

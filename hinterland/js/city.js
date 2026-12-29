@@ -560,59 +560,75 @@ export class City extends Part {
     this.alert = 0;
     this.gates = this.site.gates.map(g => ({ ...g, way: g.at, at: null, shut: 0, want: 0, told: 0 }));
     this.#lay();
-    const world = (this.world = {
-      tag: 901 + CITIES.indexOf(CITY),
-      s: {
-        people: {},
-        folks: { [FOLK]: { leader: null, regard: {} } },
-        parties: [],
-        log: [],
-        marks: [],
-        places: { city: { folk: FOLK, houses: 0 } },
-        roads: {},
-        you: {},
-        hour: 0,
-      },
-      set: { folks: {} },
-      at: () => [],
-      abroad: () => true,
-      kin: () => 'human',
-      age: p => -p.born,
-      def: () => DEF,
-      leader: () => null,
-      fighters: () => [],
-      own: f => world.s.you[f] ?? 0,
-      you: f => Math.min(this.g.law?.bars(this) ?? 1, Math.max(-1, Math.min(1, world.own(f) + (bearing.of?.sway(DEF) ?? 0)))), // prettier-ignore
-      wrong: (f, by) => {
-        world.s.you[FOLK] = Math.max(-1, Math.min(1, world.own(FOLK) + by));
-        bearing.of?.done(DEF, by);
-      },
-      talk: (o, n) => this.#say(o, n),
-      calm: () => this.places.brawling(this.g.st), // a blow with the fist in a tavern is nobody else's business
-      strike: (p, hurt) => {
-        if (this.places.brawling(this.g.st)) return (this.places.punched(p), false);
-        const fresh = p.health,
-          armed = p.job === 'guard';
-        p.health -= hurt;
-        if (fresh > 0) world.wrong(FOLK, armed ? -0.3 : -0.35);
-        if (!armed && world.you(FOLK) > -0.95) bearing.of?.wicked(p.health < 0.05 ? 0.25 : 0.06);
-        this.alert = 40;
-        if (p.health > 0.05) {
-          if (p.street) this.street.struck(p, false);
-          return false;
-        }
-        world.wrong(FOLK, -0.4);
-        p.dead = true;
-        if (this.folk[p.id - 1]) this.dead[p.id - 1] = this.now;
-        if (this.folk[p.id - 1])
-          this.#killed(this.folk[p.id - 1]); // others are guests
-        else if (p.street) {
-          this.#killed({ p, job: p.job });
-          this.street.struck(p, true);
-        }
-        return true;
-      },
-    });
+    const city = this,
+      world = (this.world = {
+        tag: 901 + CITIES.indexOf(CITY),
+        s: {
+          people: {},
+          folks: { [FOLK]: { leader: null, regard: {} } },
+          parties: [],
+          log: [],
+          marks: [],
+          places: { city: { folk: FOLK, houses: 0 } },
+          roads: {},
+          you: {},
+          hour: 0,
+        },
+        set: { folks: {} },
+        at: () => [],
+        abroad: () => true,
+        kin: () => 'human',
+        age: p => -p.born,
+        def: () => DEF,
+        leader: () => null,
+        fighters: () => [],
+        own: f => world.s.you[f] ?? 0,
+        you: f => Math.min(this.g.law?.bars(this) ?? 1, Math.max(this.hunts() ? -1 : 0, Math.min(1, world.own(f) + (bearing.of?.sway(DEF) ?? 0)))), // prettier-ignore
+        wrong: (f, by) => {
+          if (!this.hunts()) return; // what a ruler does is put down somewhere else (base/court.js, wronged)
+          world.s.you[FOLK] = Math.max(-1, Math.min(1, world.own(FOLK) + by));
+          bearing.of?.done(DEF, by);
+        },
+        talk: (o, n) => this.#say(o, n),
+        calm: () => this.places.brawling(this.g.st), // a blow with the fist in a tavern is nobody else's business
+        // Their own ruler has struck one of them, who: a guard keeps their weapon up and gives way, and now and then one who is fighting for their life does more
+        // than that. The other guards do not know what to do, and everybody else would rather be somewhere else.
+        get answers() {
+          if (city.hunts()) return null;
+          return (o, who) =>
+            o === who
+              ? o.p.job === 'guard'
+                ? { how: 'fight', end: 9, spares: !city.#hitsBack(o.p) }
+                : { how: 'flee' }
+              : o.p.job !== 'guard' && hypot(o.x - who.x, o.z - who.z) < 9
+                ? { how: 'flee', end: 4 }
+                : null;
+        },
+        strike: (p, hurt) => {
+          if (this.places.brawling(this.g.st)) return (this.places.punched(p), false);
+          if (!this.hunts()) return this.#wronged(p, hurt);
+          const fresh = p.health,
+            armed = p.job === 'guard';
+          p.health -= hurt;
+          if (fresh > 0) world.wrong(FOLK, armed ? -0.3 : -0.35);
+          if (!armed && world.you(FOLK) > -0.95) bearing.of?.wicked(p.health < 0.05 ? 0.25 : 0.06);
+          this.alert = 40;
+          if (p.health > 0.05) {
+            if (p.street) this.street.struck(p, false);
+            return false;
+          }
+          world.wrong(FOLK, -0.4);
+          p.dead = true;
+          if (this.folk[p.id - 1]) this.dead[p.id - 1] = this.now;
+          if (this.folk[p.id - 1])
+            this.#killed(this.folk[p.id - 1]); // others are guests
+          else if (p.street) {
+            this.#killed({ p, job: p.job });
+            this.street.struck(p, true);
+          }
+          return true;
+        },
+      });
     this.homes = new Homes(stage, {
       homes: [{ id: 'city', x: CITY.x, y: CITY.y, z: CITY.z, world, fire: false, lamps: [] }],
       road: () => 99,
@@ -1103,6 +1119,47 @@ export class City extends Part {
   }
   office(what) {
     return this.books?.[what];
+  }
+  // Whether this city's guards go after whoever is playing. Never while they rule here: then it is for the court to have had enough of them.
+  hunts() {
+    return !this.trade?.yours(this.side);
+  }
+  // One who fears for their life, is bold enough, and has come to think badly of whoever does this.
+  #hitsBack(p) {
+    const { lives } = this.trade,
+      id = this.mind(p);
+    return p.health < 0.5 && lives.temper(id).bold > 0.55 && lives.feels(id, 'you') < -0.12;
+  }
+  // Under which name somebody here is in the book of what happened to people (base/memory.js).
+  mind(p) {
+    return `${this.name}:${p.id}`;
+  }
+  // Whoever rules here has struck one of their own. The court makes of it what it does (base/court.js), and the king's life says what one sees of that.
+  #wronged(p, hurt) {
+    const { trade, side } = this,
+      m = this.folk[p.id - 1],
+      court = trade.court(side),
+      post = m?.role === 'commander' ? 'guard' : m && m.i in COURT ? (m.role === 'regent' ? 'regent' : court.post(this.hall.has(m.role))) : null, // prettier-ignore
+      seen = this.people.list.filter(o => !o.dead && o.p !== p && o.d < 45).length;
+    p.health -= hurt;
+    const dead = p.health <= 0.05,
+      w = court.wronged({
+        name: p.name,
+        job: p.job,
+        post,
+        mind: this.mind(p),
+        hurt: Math.min(1, hurt),
+        dead,
+        seen,
+      });
+    if (dead) {
+      p.dead = true;
+      if (m) this.dead[p.id - 1] = this.now;
+      if (post) trade.fell(side, m.role === 'commander' || m.role === 'regent' ? m.role : post, 'you');
+    }
+    if (p.street) this.street.struck(p, dead);
+    this.g.life?.now?.wronged?.(p, { ...w, dead, seen, dares: seen ? court.dares(true) : null });
+    return dead;
   }
   #killed(m) {
     const { trade, side, at: C } = this;

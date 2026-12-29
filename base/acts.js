@@ -222,7 +222,7 @@ export const ACTS = {
     { t: 1.15, hips: [0, 0.95, 0], up: AT, bend: [4, 0, 0], head: [16, 0, 0] },
   ] },
   // has hold of somebody's shoulders from behind and drags them back out of it
-  hauls: { in: 0.15, out: 0.35, hits: 0.4, keys: [
+  dragsoff: { in: 0.15, out: 0.35, hits: 0.4, keys: [
     { t: 0.1, hips: [0, 0.94, 0.02], up: [0, 1, 0.05], bend: [6, 0, 0], head: [0, 0, 0], footL: [-0.12, 0, 0], footR: [0.12, 0, -0.06], handL: 'free', handR: 'free' },
     { t: 0.38, hips: [0, 0.9, 0.1], up: [0, 0.98, 0.18], bend: [10, 0, 0], footL: [-0.12, 0, 0.2], footR: [0.12, 0, -0.06], handL: 'other.shoulderL', handR: 'other.shoulderR' },
     { t: 0.62, hips: [0, 0.86, -0.2], up: [0, 0.97, -0.2], bend: [16, 0, 14], head: [-4, 0, -10], footL: [-0.12, 0, 0.2], footR: [0.14, 0, -0.44], handL: 'other.shoulderL', handR: 'other.shoulderR' },
@@ -250,5 +250,5 @@ export const SCENES = {
   cuff: { first: 'cuffs', near: [0.24, 0.5], way: [1, 0.2], hard: true },
   push: { first: 'pushes', near: [0, 0.62], way: [0, 1], hard: true },
   // somebody is dragged off whoever they are beating, from behind; they reel back past whoever does it, on the right
-  pulloff: { first: 'hauls', near: [0.05, 0.5], way: [0.8, -0.8], side: 1 },
+  pulloff: { first: 'dragsoff', near: [0.05, 0.5], way: [0.8, -0.8], side: 1 },
 };

@@ -39,7 +39,7 @@ export function palace(k, turned = false) {
       box('children', m, a, BACK, n),
     ],
     // a door in a wall that runs along x (at z) or along z (at x): out of a, into b. to: which way b lies
-    door = (a, b, x, z, to, o = {}) => ({ x: s * x, z, wide: 1, high: 2, yaw: to[0] ? (s * to[0] * Math.PI) / 2 : to[1] > 0 ? 0 : Math.PI, a, b, leaf: true, ...o }), // prettier-ignore
+    door = (a, b, x, z, to, o = {}) => ({ x: s * x, z, wide: 1.06, high: 2, yaw: to[0] ? (s * to[0] * Math.PI) / 2 : to[1] > 0 ? 0 : Math.PI, a, b, leaf: true, ...o }), // prettier-ignore
     doors = [
       door(0, 1, -a, g + 1.6, [-1, 0], { wide: 1.2, leaf: false }),
       door(0, 2, -a, kitchen + 1.5, [-1, 0], { wide: 1.2, leaf: false }),

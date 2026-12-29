@@ -66,6 +66,8 @@ export function indoors(g) {
       ].join();
   const add = (l, o) => {
     if (!o.room.door || o.room.pts.length < 3) return;
+    // The same house in another world is another home, and no two villages have the same one.
+    o.who.seed = hash([...o.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1e9, floor(o.who.seed * 1e6)), floor(st.seed ?? 1), 2056); // prettier-ignore
     o.sig = tell(o.id, o.who);
     l.push(o);
   };

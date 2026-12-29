@@ -53,7 +53,7 @@ test('in every house one can get to every place, and no wall stands in a door or
   for (const u of ['hall', 'chamber', 'kitchen', 'children', 'study', 'store']) assert.ok(uses.has(u), `no house has a ${u}`); // prettier-ignore
 });
 test('who is poor has one room, and nobody goes through a bedroom for the bread', () => {
-  for (let i = 0; i < 40; i++) assert.equal(divide(HOUSES.row, { ...who(i), means: 0.3 }), null);
+  for (let i = 0; i < 40; i++) assert.equal(divide({ ...HOUSES.estate, pts: box(8, 4.6) }, { ...who(i), means: 0.3 }), null);
   let through = 0,
     all = 0;
   for (let i = 0; i < 60; i++) {

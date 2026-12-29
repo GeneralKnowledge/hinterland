@@ -10,7 +10,7 @@ import { arrange, walls } from './household.js';
 
 export const HALF = 0.08; // of a wall between two rooms
 const { hypot, min, max, floor, abs, atan2 } = Math,
-  WIDE = 0.9,
+  WIDE = 1.04, // less than that catches the shoulders of whoever walks through
   LEAST = 2.05; // no room is narrower
 const areaOf = pts =>
     abs(pts.reduce((v, [a, b], i) => v + a * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * b, 0)) / 2, // prettier-ignore
@@ -63,6 +63,13 @@ const along = ([x, z, a, b], u, v) => {
 
 // What each kind of household puts behind a wall of its own, the first thing first: [use, how large as a rule].
 const wishes = (who, A) => {
+  // Who has little and lives large took over somebody's house: some of it is shut up, and some let to whoever pays for a bed.
+  if (who.means < 0.48)
+    return [
+      ['store', 11],
+      ['guests', 12],
+      ['chamber', 13],
+    ];
   const l = [['chamber', 15]],
     works = ['trader', 'reckoner', 'landlord', 'faithful'].includes(who.trade);
   if (A > 34 || who.means > 0.7) l.push(['kitchen', 14]);
@@ -94,8 +101,9 @@ export function divide(room, who) {
     { door, windows = [], posts = [], hearth } = room;
   // one more room for every dozen steps of floor and more, and sooner for whoever is rich
   const many = min(8, floor((A - 11) / (who.means > 0.7 ? 10.5 : 13.5)));
-  if (many < 1 || (who.means ?? 0) < 0.48 || (who.means < 0.62 && A < 32) || room.taken?.length) return null;
-  const want = wishes(who, A).slice(0, many),
+  const poor = (who.means ?? 0) < 0.48;
+  if (many < 1 || (poor ? A < 40 : who.means < 0.62 && A < 32) || room.taken?.length) return null;
+  const want = wishes(who, A).slice(0, poor ? min(3, floor((A - 24) / 14)) : many),
     cuts = [],
     // whether a wall may stand on this line: no window, door or hearth is in its way
     allowed = c => {

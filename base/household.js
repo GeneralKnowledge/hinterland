@@ -12,8 +12,9 @@
 import { hash } from './random.js';
 import * as F from './furniture.js';
 import * as M from './homely.js';
-import { antlers, stick } from './goods.js';
-import { IRON, STONE, WOOD } from './homes.js';
+import { antlers, stick, barrel } from './goods.js';
+import { HABITS, habitsOf, PIECES as ODD, HANGS as ODDHUNG } from './habits.js';
+import { BURNT, DAUB, GLOW, IRON, STONE, WOOD } from './homes.js';
 
 const { hypot, atan2, sin, cos, min, max, floor, round, abs, PI, sqrt } = Math,
   { put } = F,
@@ -229,6 +230,10 @@ const PIECES = {
     tall: true,
     draw: (b, k, h, p) => F.fireplace(b, k, { W: 1.6, H: p.top, lit: h.lit }),
   },
+  smallFire: { w: 1.35, d: 1, tall: true, draw: (b, k, h, p) => F.fireplace(b, k, { W: 1.1, H: p.top ?? 2.4, lit: h.lit }) }, // prettier-ignore
+  hood: { w: 1.4, d: 0.95, tall: true, draw: hood },
+  stove: { w: 1, d: 0.95, tall: true, draw: stove },
+  wallFire: { w: 1.3, d: 0.85, tall: true, draw: wallFire },
   openHearth: { w: 1.25, d: 1.25, free: true, draw: (b, k, h) => M.openHearth(b, k, h.lit) },
   clayOven: { w: 1.35, d: 1.15, tall: true, draw: (b, k, h) => M.clayOven(b, k, h.lit) },
   brazier: { w: 0.55, d: 0.55, free: true, draw: (b, k, h) => M.brazier(b, k, h.lit) },
@@ -237,6 +242,16 @@ const PIECES = {
   bed: { w: 1.0, d: 2.02, draw: (b, k, h) => F.bed(b, k, 0.92, dye(h, floor(k * 9))) },
   pallet: { w: 0.84, d: 1.76, draw: (b, k, h) => M.pallet(b, k, 1.7, dye(h, floor(k * 9))) },
   smallPallet: { w: 0.78, d: 1.35, draw: (b, k, h) => M.pallet(b, k, 1.28, dye(h, floor(k * 9))) },
+  // the same, with a long side to the wall
+  bedAlong: {
+    w: 2.02,
+    d: 1.0,
+    along: true,
+    draw: (b, k, h) => F.bed(put(b, 0, 0, 0, PI / 2), k, 0.92, dye(h, floor(k * 9))),
+  },
+  greatBedAlong: { w: 2.05, d: 1.55, along: true, draw: (b, k, h) => M.greatBed(put(b, 0, 0, 0, PI / 2), k, dye(h, 0), false) }, // prettier-ignore
+  palletAlong: { w: 1.76, d: 0.84, along: true, draw: (b, k, h) => M.pallet(put(b, 0, 0, 0, PI / 2), k, 1.7, dye(h, floor(k * 9))) }, // prettier-ignore
+  bunk: { w: 1.75, d: 0.85, tall: true, draw: bunk },
   roll: { w: 0.8, d: 1.5, free: true, draw: (b, k, h) => M.pallet(b, k, 1.45, dye(h, 0)) },
   cradle: { w: 0.55, d: 0.78, draw: (b, k, h) => M.cradle(b, k, dye(h, 1)) },
   board: { w: 1.75, d: 1.95, free: true, draw: board },
@@ -256,7 +271,22 @@ const PIECES = {
   woodpile: { w: 0.95, d: 0.45, draw: (b, k) => M.woodpile(b, k, 0.9, 0.4 + 0.4 * k) },
   basket: { w: 0.46, d: 0.46, draw: (b, k, h) => M.fruitBasket(b, fruit(h, k), k) },
   crates: { w: 1.2, d: 0.6, draw: (b, k) => M.crates(b, k) },
+  sink: { w: 1, d: 0.52, draw: sink },
+  waterJar: { w: 0.6, d: 0.55, draw: waterJar },
+  crocks: { w: 0.95, d: 0.42, draw: crocks },
+  bin: { w: 0.85, d: 0.55, top: 0.85, draw: bin },
+  cupboard: { w: 1, d: 0.5, tall: true, draw: cupboard },
+  quern: { w: 0.65, d: 0.65, draw: quern },
+  churn: { w: 0.45, d: 0.45, draw: churn },
+  screen: { w: 1.3, d: 0.35, tall: true, draw: screen },
+  ...ODD,
   washstand: { w: 0.6, d: 0.45, draw: washstand },
+  stump: {
+    w: 0.45,
+    d: 0.45,
+    draw: (b, k) =>
+      F.drum(b, [0, 0, 0], [0.01, 0.4, 0], 0.17 + 0.04 * k, { mat: WOOD, solid: false, seed: k }, 11),
+  },
   stool: { w: 0.42, d: 0.42, draw: (b, k) => F.stool(b, k) },
   chair: { w: 0.55, d: 0.55, draw: (b, k) => F.chair(put(b, 0, 0, 0, PI), k) },
   // for the great: a table for six, a stand of weapons, a chest nobody carries off, and one seat that is higher than all the others
@@ -304,6 +334,7 @@ const HANGS = {
     draw: (b, k) => put(b, -0.25, 0, 0) && M.bow(put(b, -0.25, 0, 0), k),
   },
   banner: { w: 1.5, lo: 2.6, hi: 6.6, draw: (b, k, h) => banner(b, k, h) }, // from high up, in a hall
+  ...ODDHUNG,
   sconce: { w: 0.3, lo: 1.5, hi: 2.05, draw: sconce },
   antlers: { w: 1.0, lo: 1.35, hi: 2.05, draw: b => antlers(b, 0, 1.52, -0.05) },
   drawings: { w: 0.95, lo: 0.4, hi: 1.05, draw: (b, k, h) => M.drawings(b, k, h.kids) },
@@ -391,6 +422,149 @@ function desk(b, k) {
   M.desk(put(b, 0, 0, 0.18), k);
   F.stool(put(b, 0, 0, -0.32), k);
 }
+// The fire itself: a few logs and what rises from them.
+function burning(b, k, lit, W = 0.5) {
+  const q = i => hash(floor(k * 7919), i, 2057);
+  b.block(0, 0, 0, W * 1.3, 0.02, 0.42, { mat: BURNT, solid: false });
+  for (let i = 0; i < 3; i++) stick(b, [-W * 0.5, 0.05 + 0.04 * i, -0.08 + 0.08 * i], [W * 0.5, 0.08 + 0.03 * i, 0.1 - 0.09 * i], 0.035, { mat: BURNT, solid: false }); // prettier-ignore
+  if (lit) for (let i = 0; i < 5; i++) b.block(W * (q(i) - 0.5) * 0.8, 0.07, 0.16 * (q(9 + i) - 0.5), 0.1, 0.14 + 0.22 * q(20 + i), 0.09, { mat: GLOW, solid: false, tx: 0.1, tz: 0.1, seed: q(30 + i) }); // prettier-ignore
+}
+const pot = (b, x, y, z, hung) => {
+  const i = { mat: IRON, solid: false };
+  F.drum(b, [x, y, z], [x, y + 0.22, z], 0.12, { ...i, thin: 1.15 }, 12);
+  if (hung) stick(b, [x, y + 0.2, z], [x, hung, z], 0.006, i);
+};
+// A hood of clay over a raised hearth, with a cloth along its edge against the smoke.
+function hood(b, k, h, p) {
+  const top = p.top ?? 2.4,
+    daub = { mat: DAUB, solid: false, seed: k, course: washed({ ...h, seed: k }) && 2 };
+  b.block(0, 0, 0.04, 1.3, 0.36, 0.8, { mat: STONE, seed: k });
+  b.block(0, 0.36, 0.4, 1.2, 1.3, 0.07, { mat: STONE, solid: false, seed: 1 - k });
+  for (const e of [-1, 1]) stick(b, [e * 0.6, 1.2, 0.42], [e * 0.62, 1.5, -0.32], 0.04);
+  b.block(0, 1.48, -0.33, 1.36, 0.1, 0.09, { mat: WOOD, solid: false, seed: k });
+  b.block(0, 1.56, 0.03, 1.3, max(0.3, top - 1.56), 0.76, { ...daub, tx: 0.4, tz: 0.42, dz: 0.2 });
+  if (h.home > 0.35) b.block(0, 1.28, -0.35, 1.28, 0.22, 0.012, F.rag(dye(h, 1)));
+  burning(put(b, 0, 0.36, 0.08), k, h.lit);
+  pot(b, k < 0.5 ? -0.42 : 0.42, 0.36, -0.1);
+}
+// Tiles baked with a glaze: it is warm all night, and it is the first thing a guest is shown.
+function stove(b, k, h) {
+  const tile = F.rag([2, 7, 0, 11, 4][floor(k * 5)]),
+    s = { mat: STONE, solid: false, seed: k };
+  b.block(0, 0, 0, 0.94, 0.28, 0.86, { mat: STONE, seed: k });
+  for (let y = 0; y < 3; y++) for (const [x, z, a] of [[-0.22, -0.4, 0], [0.22, -0.4, 0], [-0.42, -0.19, 1], [-0.42, 0.19, 1], [0.42, -0.19, 1], [0.42, 0.19, 1]]) b.block(x, 0.29 + y * 0.29, z, a ? 0.05 : 0.41, 0.27, a ? 0.36 : 0.05, { ...tile, tx: 0.94 }); // prettier-ignore
+  b.block(0, 0.28, 0.02, 0.84, 0.88, 0.78, s);
+  b.block(0, 1.16, 0, 0.98, 0.06, 0.9, tile);
+  for (let y = 0; y < 2; y++)
+    F.drum(b, [0, 1.22 + y * 0.3, 0.06], [0, 1.5 + y * 0.3, 0.06], 0.32 - 0.02 * y, tile, 10);
+  F.drum(b, [0, 1.82, 0.06], [0, 1.95, 0.06], 0.3, { ...tile, thin: 0.3 }, 10);
+  b.block(
+    0,
+    0.4,
+    -0.43,
+    0.24,
+    0.22,
+    0.03,
+    h.lit ? { mat: GLOW, solid: false, seed: k } : { mat: BURNT, solid: false },
+  );
+  for (const x of [-0.06, 0, 0.06])
+    stick(b, [x, 0.4, -0.45], [x, 0.62, -0.45], 0.008, { mat: IRON, solid: false });
+}
+// A flat stone by the wall, and the wall black above it.
+function wallFire(b, k, h) {
+  const o = { mat: STONE, solid: false };
+  b.block(0, 0, 0, 1.15, 0.1, 0.75, { mat: STONE, seed: k });
+  b.block(0, 0.1, 0.4, 0.95, 1.15, 0.05, { ...o, seed: 1 - k, tx: 0.8 });
+  b.block(0, 1.2, 0.41, 0.6, 0.6, 0.02, { mat: BURNT, solid: false, tx: 0.45 });
+  for (const e of [-1, 1]) for (let i = 0; i < 2; i++) b.block(e * 0.42, 0.1 + 0.14 * i, 0.02 + 0.03 * i, 0.2, 0.14, 0.5, { ...o, seed: hash(i, floor(k * 99), 2058) }); // prettier-ignore
+  burning(put(b, 0, 0.1, 0), k, h.lit, 0.45);
+  const side = k < 0.5 ? -1 : 1;
+  stick(b, [side * 0.52, 0.1, 0.36], [side * 0.52, 1.15, 0.36], 0.018, { mat: IRON, solid: false });
+  stick(b, [side * 0.52, 1.1, 0.36], [side * 0.02, 1.12, 0], 0.014, { mat: IRON, solid: false });
+  pot(b, side * 0.04, 0.52, 0, 1.12);
+}
+// Water comes in by the bucket and goes out through a hole in the wall.
+function sink(b, k, h) {
+  const o = { mat: STONE, solid: false, seed: k };
+  for (const e of [-0.36, 0.36]) b.block(e, 0, 0.02, 0.16, 0.62, 0.4, o);
+  b.block(0, 0.62, 0, 0.98, 0.07, 0.5, o);
+  for (const [x, z, W, D] of [[0, -0.22, 0.98, 0.06], [0, 0.22, 0.98, 0.06], [-0.46, 0, 0.06, 0.5], [0.46, 0, 0.06, 0.5]]) b.block(x, 0.69, z, W, 0.12, D, o); // prettier-ignore
+  F.jug(put(b, k < 0.5 ? -0.3 : 0.3, 0.69, 0.05, k * 5), k);
+  if (k > 0.3) F.bowl(put(b, k < 0.5 ? 0.1 : -0.1, 0.69, 0), k);
+  b.block(k < 0.5 ? 0.3 : -0.3, 0.44, -0.265, 0.2, 0.38, 0.012, F.rag(dye(h, 2)));
+  stick(b, [0, 0.66, 0.2], [0, 0.6, 0.3], 0.03, { mat: IRON, solid: false });
+  b.block(0, 0, 0, 0.3, 0.26, 0.28, { mat: WOOD, solid: false, tx: 1.15, tz: 1.15, seed: k });
+}
+function waterJar(b, k) {
+  const c = F.rag(9),
+    R = 0.2 + 0.05 * k;
+  F.drum(b, [0, 0, 0], [0, 0.3, 0], R * 0.75, { ...c, thin: 1.35 }, 12);
+  F.drum(b, [0, 0.3, 0], [0, 0.56, 0], R * 1.01, { ...c, thin: 0.6 }, 12);
+  F.drum(b, [0, 0.56, 0], [0, 0.64, 0], R * 0.55, { ...c, thin: 1.15 }, 12);
+  b.block(0, 0.64, 0, 0.3, 0.025, 0.3, { mat: WOOD, solid: false, seed: k });
+  F.beaker(put(b, 0.02, 0.665, 0), k);
+}
+function crocks(b, k, h) {
+  const q = i => hash(floor(k * 7919), i, 2052);
+  for (let i = 0; i < 3 + floor(3 * q(1)); i++) {
+    const o = put(b, -0.36 + 0.19 * i, 0, 0.05 * (q(9 + i) - 0.5)),
+      H = 0.2 + 0.2 * q(20 + i),
+      R = 0.07 + 0.03 * q(30 + i);
+    F.drum(o, [0, 0, 0], [0, H, 0], R, { ...F.rag(q(40 + i) < 0.6 ? 9 : 14), thin: 0.85 }, 9);
+    if (q(50 + i) < 0.6) F.drum(o, [0, H, 0], [0, H + 0.02, 0], R, F.rag(dye(h, i)), 9);
+  }
+}
+function bin(b, k) {
+  const w = { mat: WOOD, solid: false, seed: k };
+  b.block(0, 0.12, 0, 0.8, 0.5, 0.48, { ...w, tx: 1.06, tz: 1.1 });
+  for (const x of [-0.36, 0.36]) for (const z of [-0.2, 0.2]) b.block(x, 0, z, 0.06, 0.14, 0.06, w);
+  b.block(0, 0.62, 0.02, 0.9, 0.035, 0.56, { ...w, pitch: k < 0.4 ? -0.12 : 0 });
+  F.bowl(put(b, 0.2, 0.66, 0), k);
+}
+function cupboard(b, k, h) {
+  const w = { mat: WOOD, solid: false, seed: k },
+    d = k < 0.45 ? F.rag(dye(h, 1)) : w; // painted, or not
+  b.block(0, 0.08, 0.02, 0.95, 1.7, 0.42, w);
+  for (const e of [-1, 1]) {
+    b.block(e * 0.225, 0.16, -0.2, 0.42, 1.52, 0.025, { ...d, yaw: e > 0 && k > 0.6 ? -0.16 : 0 });
+    b.block(e * 0.04, 0.9, -0.225, 0.025, 0.09, 0.03, { mat: IRON, solid: false });
+    for (const y of [0.42, 1.3]) b.block(e * 0.36, y, -0.22, 0.14, 0.03, 0.012, { mat: IRON, solid: false });
+  }
+  b.block(0, 1.78, 0, 1.02, 0.06, 0.48, w);
+}
+function quern(b, k) {
+  const o = { mat: STONE, solid: false, seed: k };
+  F.straw(b, 0.6, 0.6, k);
+  F.drum(b, [0, 0, 0], [0, 0.13, 0], 0.24, o, 14);
+  F.drum(b, [0, 0.135, 0], [0, 0.24, 0], 0.22, { ...o, thin: 0.9 }, 14);
+  stick(b, [0.15, 0.22, 0], [0.16, 0.42, 0], 0.014);
+  F.drum(b, [0, 0.24, 0], [0, 0.245, 0], 0.05, F.rag(14), 8);
+}
+function churn(b, k) {
+  F.drum(b, [0, 0, 0], [0, 0.62, 0], 0.17, { mat: WOOD, solid: false, seed: k, thin: 0.72 }, 12);
+  for (const y of [0.12, 0.44])
+    F.drum(b, [0, y, 0], [0, y + 0.03, 0], 0.172 - 0.075 * y, { mat: IRON, solid: false }, 12);
+  stick(b, [0, 0.6, 0], [0.03, 1.12, 0.02], 0.014);
+}
+// Somewhere to be alone, in a house of one room.
+function screen(b, k, h) {
+  for (let i = 0; i < 3; i++) {
+    const x = -0.42 + i * 0.42,
+      a = (i % 2 ? 1 : -1) * 0.32;
+    for (const e of [-1, 1])
+      stick(b, [x + e * 0.19, 0, e * 0.19 * a], [x + e * 0.19, 1.5, e * 0.19 * a], 0.016);
+    b.block(x, 0.14, 0, 0.37, 1.32, 0.014, { ...F.rag(dye(h, k < 0.5 ? i : 1)), yaw: -a });
+  }
+}
+// One above the other, and the one above has to be quick in the morning.
+function bunk(b, k, h) {
+  for (const x of [-0.84, 0.84]) for (const z of [-0.37, 0.37]) stick(b, [x, 0, z], [x, 1.45, z], 0.035); // prettier-ignore
+  for (const [i, y] of [0.22, 1.0].entries()) {
+    b.block(0, y, 0, 1.7, 0.06, 0.76, { mat: WOOD, solid: false, seed: k });
+    M.pallet(put(b, 0, y + 0.05, 0, PI / 2), hash(floor(k * 999), i, 2053), 1.6, dye(h, i));
+  }
+  for (const y of [0.3, 0.55, 0.8]) stick(b, [0.6, y, -0.41], [0.86, y, -0.41], 0.014);
+}
 function washstand(b, k, h) {
   F.table(b, 'square', { L: 0.52, W: 0.38, k });
   F.jug(put(b, -0.12, F.TOP, 0.04), k);
@@ -453,8 +627,8 @@ function weighing(b, k, h) {
 }
 function candles(b, k) {
   // dipped and hung to harden, over a tub of tallow
-  for (const e of [-1, 1]) F.stick(b, [e * 0.42, 0, 0.1], [e * 0.42, 1.1, 0.1], 0.02);
-  F.stick(b, [-0.46, 1.08, 0.1], [0.46, 1.08, 0.1], 0.014);
+  for (const e of [-1, 1]) stick(b, [e * 0.42, 0, 0.1], [e * 0.42, 1.1, 0.1], 0.02);
+  stick(b, [-0.46, 1.08, 0.1], [0.46, 1.08, 0.1], 0.014);
   for (let i = 0; i < 9; i++) F.drum(b, [-0.34 + i * 0.085, 0.76 - 0.03 * hash(i, floor(k * 99), 5), 0.1], [-0.34 + i * 0.085, 1.0, 0.1], 0.016, { ...F.rag(5), thin: 0.8 }, 5); // prettier-ignore
   M.tub(put(b, 0, 0, 0), k);
 }
@@ -535,6 +709,15 @@ const ALL = ['fire', 'sleep', 'work', 'eat', 'sit', 'pray', 'own', 'wall', 'clot
     guard: { does: ['fire', 'mess'], stand: ['armsRack', 'armsRack', 'trestle', 'wallBench', 'casks', 'pallet', 'pallet', 'pallet', 'bucket'], hang: ['arms', 'pegs', 'arms', 'pegs'] }, // prettier-ignore
     treasury: { does: [], stand: ['strongbox', 'strongbox', 'strongbox', 'desk', 'chest', 'scales', 'strongbox', 'chest'], hang: ['keeps'] }, // prettier-ignore
   };
+// What colour the plaster was washed in, as homeF (glsl-folk.js) takes it: 0 for bare earth, 2 white, 3 rose, 4 ochre, 5 blue, 6 green, 7 ox blood; .5 more when they only
+// did it as high as one leans. Chalk costs next to nothing, blue a great deal; and it takes somebody who minds.
+export function washed({ means = 0.4, home = 0.5, sand, seed = 0.5 }, room = 0) {
+  const q = i => hash(floor(seed * 65521) + 17 * room, i, 2055);
+  if (q(0) > 0.12 + 0.5 * means + 0.45 * home) return 0;
+  const l = [[2, sand ? 1.2 : 0.8], [3, 0.5], [4, 0.6], [5, (sand ? 1.4 : 0.6) * means], [6, 0.7 * means], [7, 0.8 * means]]; // prettier-ignore
+  let u = q(1) * l.reduce((v, o) => v + o[1], 0);
+  return (l.find(o => (u -= o[1]) <= 0) ?? l[0])[0] + (q(2) < 0.45 ? 0.5 : 0);
+}
 export function arrange(room, facts = {}) {
   room = { windows: [], posts: [], high: 2.2, ...room };
   room.top ??= room.high;
@@ -750,11 +933,23 @@ export function arrange(room, facts = {}) {
     const { x, z, yaw } = room.hearth,
       [w, d] = [1.75, 1.25];
     hearth = there({ x: x - (sin(yaw) * d) / 2, z: z - (cos(yaw) * d) / 2, yaw, w, d, high: 3 }, 'fireplace');
-  } else if (who.sand && !whole && room.use !== 'kitchen') hearth = stand('brazier', q(10));
-  else if (who.sand) hearth = stand('clayOven', q(10), p => 0.5 * away(p) + (p.end < 0.3 ? 1 : 0)) ?? stand('brazier', q(10));
-  else if (whole && who.means < 0.3 && A > 13 && room.top > 2.6 && q(11) < 0.75)
-    hearth = stand('openHearth', q(10), p => -1.6 * hypot(...['x', 'z'].map((a, i) => p[a] - room.pts.reduce((v, c) => v + c[i], 0) / room.pts.length))); // prettier-ignore
-  if (fire) hearth ??= small ? null : stand('fireplace', q(10), p => 0.3 * away(p) + (abs(p.t - E[p.wall].L / 2) < 0.6 ? 1.2 : 0), { top: room.top }); // prettier-ignore
+  } else {
+    // As the country builds them, and as they could pay for it: what does not find room gives way to the next.
+    const m = who.means,
+      high = room.top > 2.6 && A > 13,
+      cooks = whole || room.use === 'kitchen' || room.use === 'hall',
+      back = p => 0.3 * away(p) + (abs(p.t - E[p.wall].L / 2) < 0.6 ? 1.4 * q(131) : 0) + (p.end < 0.3 ? q(132) : 0),
+      middle = p => -1.6 * hypot(...['x', 'z'].map((a, i) => p[a] - room.pts.reduce((v, c) => v + c[i], 0) / room.pts.length)), // prettier-ignore
+      kinds = who.sand
+        ? { clayOven: cooks ? 1.3 : 0, hood: 0.5, wallFire: 0.5, brazier: cooks ? 0.15 : 1 }
+        : { fireplace: small ? 0 : 0.5 + 0.5 * m, smallFire: 0.7, hood: 0.8, stove: m > 0.5 ? 1.1 : 0, wallFire: 1.3 * (1 - m), openHearth: whole && high ? 1.8 * (1 - m) : 0 }; // prettier-ignore
+    const l = Object.entries(kinds).sort((a, b) => q(133, a[0].length) / (a[1] + 1e-9) - q(133, b[0].length) / (b[1] + 1e-9)); // prettier-ignore
+    for (const [kind, v] of l) {
+      if (v <= 0) continue;
+      hearth = stand(kind, q(10), PIECES[kind].free ? middle : back, { top: room.top });
+      if (hearth) break;
+    }
+  }
   if (fire) hearth ??= stand('brazier', q(10), p => -0.6 * abs(away(p) - 2.2));
   // room before it for whoever cooks
   if (hearth && !(PIECES[hearth.kind].free ?? false)) {
@@ -770,25 +965,47 @@ export function arrange(room, facts = {}) {
   const big = who.heads > who.kids + who.babes ? who.heads - who.kids - who.babes : +whole,
     pairs = [];
   let left = does('sleep') ? big - (room.taken ?? []).filter(p => p.bed).length : 0;
+  // How they like it: by the fire or as far from it and from the door as can be, in a corner or not, with a side to the wall or the head.
+  const like = i => q(160 + i),
+    far = like(0) < 0.62 ? 0.7 : like(0) < 0.82 ? 0.1 : -0.25,
+    cosy = like(1) < 0.3 ? 0.7 : 0,
+    laid = (kind, k, want) => {
+      const l = k + like(2) * 0.8 > 0.95 ? [kind + 'Along', kind] : [kind, kind + 'Along'];
+      return stand(l[0], k, want) ?? stand(l[1], k, want);
+    },
+    asleep = (p, u, t, o) => {
+      const a = PIECES[p.kind].along;
+      spot('sleep', p, a ? t : u, a ? -u : t, PI + (a ? PI / 2 : 0), o);
+    };
   const two = who.means > 0.7 && room.high > 2.1 ? 'postBed' : who.means > 0.22 ? 'greatBed' : null,
-    dark = p => 0.7 * away(p) + (p.end < 0.12 ? 1.2 : 0) - (who.old && hearth ? 0.3 * from(p, hearth) : 0);
+    dark = p => far * away(p) + (p.end < 0.12 ? 2.4 * like(3) : 0) + (cosy + 0.3 * !!who.old) * warm(p);
   while (left > 0 && pairs.length < 3) {
     let p =
       left > 1 && two && A > (whole ? 11 : 7)
-        ? (stand(two, q(20, pairs.length), dark) ?? stand('pallet', q(21, pairs.length), dark))
-        : ((who.means > 0.35 && !(small && whole) && stand('bed', q(22, pairs.length), dark)) || stand('pallet', q(22, pairs.length), dark)); // prettier-ignore
+        ? (two === 'postBed' ? stand(two, q(20, pairs.length), dark) : laid(two, q(20, pairs.length), dark)) ?? laid('pallet', q(21, pairs.length), dark)
+        : ((who.means > 0.35 && !(small && whole) && laid('bed', q(22, pairs.length), dark)) || laid('pallet', q(22, pairs.length), dark)); // prettier-ignore
     p ??=
       pairs.length || left < big ? null : (stand('smallPallet', q(23), dark) ?? stand('roll', q(23), dark));
     if (!p) break;
-    const n = p.w > 1.2 ? 2 : 1;
-    for (let i = 0; i < n; i++) spot('sleep', p, n > 1 ? (i ? 0.34 : -0.34) : 0, 0.1, PI, { high: p.w < 0.9 ? 0.16 : 0.52, bed: p.kind }); // prettier-ignore
+    const deep = min(p.w, p.d),
+      n = deep > 1.2 ? 2 : 1;
+    for (let i = 0; i < n; i++) asleep(p, n > 1 ? (i ? 0.34 : -0.34) : 0, 0.1, { high: deep < 0.9 ? 0.16 : 0.52, bed: p.kind }); // prettier-ignore
     pairs.push(p);
     left -= n;
   }
   const by = pairs[0] ?? room.taken?.find(p => p.bed);
   for (let i = 0; i < min(2, does('sleep') ? who.babes : 0); i++)
     stand('cradle', q(24, i), p => (by ? -2 * from(p, by) : 0));
-  for (let i = 0, n = 0; does('sleep') && i < who.kids && n < 3; i += 2, n++) {
+  let kids = does('sleep') ? who.kids : 0;
+  if (kids > 1 && who.means > 0.2 && like(4) < 0.55) {
+    const p = stand('bunk', q(148), p => (by ? -0.5 * from(p, by) : 0) + 0.2 * warm(p));
+    if (p) {
+      for (const high of [0.41, 1.19]) spot('sleep', p, 0.1, 0, -PI / 2, { high, small: true });
+      kids -= 4;
+    }
+  }
+  if (whole && pairs.length && who.heads > 2 && who.home > 0.4 && A > 14 && like(5) < 0.4) stand('screen', q(149), p => -1.2 * from(p, by) - 0.2 * away(p)); // prettier-ignore
+  for (let i = 0, n = 0; i < kids && n < 3; i += 2, n++) {
     const p = stand('smallPallet', q(25, i), p => (by ? -0.8 * from(p, by) : 0) + 0.3 * warm(p));
     if (p) spot('sleep', p, 0, 0.1, PI, { high: 0.16, small: true });
   }
@@ -801,7 +1018,10 @@ export function arrange(room, facts = {}) {
   }
   // ---------------------------------------------------------------- where they eat
   const eat = max(1, who.heads - who.babes),
-    snug = p => 0.6 * warm(p) + (hearth && from(p, hearth) < 1.4 ? -2 : 0),
+    // near the fire, by the light, or out of the way
+    snug = p => (like(6) < 0.45 ? 0.6 * warm(p) : like(6) < 0.75 ? bright(p) : 0.35 * away(p)) + (hearth && from(p, hearth) < 1.4 ? -2 : 0), // prettier-ignore
+    // Not everybody has a table: a bowl can be held, and a chest is as good as one.
+    none = whole && like(7) < (who.means < 0.22 ? 0.55 : who.means < 0.4 ? 0.3 : who.heads < 2 ? 0.2 : 0.03),
     seats = n => ({ seats: n });
   const longTable = (k, want) => {
     const p = stand('trestle', k, want, { seats: 6 });
@@ -810,7 +1030,12 @@ export function arrange(room, facts = {}) {
   };
   let table = null;
   if (does('eat') && !whole && !who.sand && who.means > 0.6 && A > 22) table = longTable(q(41), snug);
-  if (table || !does('eat'));
+  if (none)
+    for (let i = 0; i < min(3, eat); i++) {
+      const p = stand(like(8) < 0.5 ? 'stool' : 'stump', q(150, i), p => 1.5 * warm(p));
+      if (p) spot('sit', p, 0, 0, 0, { seat: like(8) < 0.5 ? F.SEAT : 0.4 });
+    }
+  if (table || none || !does('eat'));
   else if (who.sand && q(40) < 0.8) table = stand('lowTable', q(41), snug, seats(clamp(eat, 2, 5)));
   else {
     if (eat > 2 && A > 14) table = stand('board', q(41), snug, seats(min(4, eat)));
@@ -826,7 +1051,11 @@ export function arrange(room, facts = {}) {
     if (who.lit) lamps.push([table.x, 1.15, table.z, 0.3]);
   }
   // Those for whom there is no place at it sit along the wall with the bowl on their knees, as near as they can.
-  for (let i = 0, left = does('eat') ? eat - (table?.seats ?? 0) : 0; i < 3 && left > 0; i++, left -= 2) {
+  for (
+    let i = 0, left = does('eat') ? eat - (table?.seats ?? (none ? 3 : 0)) : 0;
+    i < 3 && left > 0;
+    i++, left -= 2
+  ) {
     const p = stand('wallBench', q(146 + i), p => (table ? -from(p, table) : warm(p)));
     if (!p) break;
     for (const e of left > 1 ? [-1, 1] : [0]) spot('sit', p, e * 0.3, 0, 0, { seat: F.SEAT });
@@ -843,15 +1072,38 @@ export function arrange(room, facts = {}) {
       if (who.lit) lamps.push([p.x, 1.1, p.z, 0.18]);
     }
   }
+  // What they have a weakness for, before the last corner is full.
+  const habits = whole || room.use === 'hall' ? habitsOf({ ...facts, ...who }, i => q(170 + i)) : [];
+  for (const [i, name] of habits.entries()) {
+    const { stand: l = [], hang: up = [], near } = HABITS[name],
+      want = near === 'fire' ? p => 0.9 * warm(p) : near === 'light' ? bright : near === 'bed' ? p => (by ? -0.6 * from(p, by) : 0) : p => (q(180, i) - 0.5) * away(p); // prettier-ignore
+    for (const [j, kind] of l.entries()) stand(kind, q(181 + i, j), want);
+    for (const [j, kind] of up.entries()) hang(kind, q(184 + i, j), want);
+  }
   if (does('own')) {
-    stand(who.means > 0.6 ? 'chest' : 'smallChest', q(45), p => (by ? -0.8 * from(p, by) : 0));
-    if (who.means > 0.55) stand('dresser', q(46), p => 0.5 * warm(p));
+    // Everybody has clothes, water, something to eat and something to eat it from. What they keep it in is another matter: one of these, sometimes two.
+    const one = (i, l) => {
+        let u = q(i) * l.reduce((v, o) => v + max(0, o[1]), 0);
+        return l.find(o => (u -= max(0, o[1])) <= 0)?.[0];
+      },
+      night = p => (by ? -0.8 * from(p, by) : 0),
+      { means: m, home: c } = who;
+    const put1 = (kind, i, want) => kind && !HANGS[kind] && kind !== 'none' && stand(kind, q(i), want);
+    const cloth = one(151, [['smallChest', 1.2 - m], ['chest', m], ['cupboard', room.high > 1.9 ? 1.6 * m - 0.3 : 0], ['pegs', 0.7], ['mending', 0.25], ['none', 0.5 - m]]), // prettier-ignore
+      water = one(152, [['bucket', 1 - 0.6 * m], ['waterJar', who.sand ? 1.4 : 0.35], ['sink', 0.5 * c + 0.9 * m - 0.25], ['tub', 0.3], ['washstand', 0.6 * c * m]]), // prettier-ignore
+      food = one(153, [['sacks', 0.7], ['bin', 0.4 + 0.5 * m], ['crocks', 0.6], ['basket', 0.6], ['casks', 0.3 * m]]),
+      food2 = one(154, [['none', 0.7 + who.short], ['basket', 0.4], ['quern', 0.45 - 0.4 * m], ['churn', who.sand ? 0.05 : 0.3], ['crocks', 0.2], ['sacks', 0.2]]); // prettier-ignore
+    put1(cloth, 45, night);
+    if (whole && cloth === 'pegs') hang('pegs', q(64), p => -0.6 * away(p));
+    if (whole && water === 'sink')
+      stand('sink', q(49), bright) ?? stand('bucket', q(49), p => -0.7 * away(p));
+    else put1(water, 49, p => (like(9) < 0.5 ? -0.7 * away(p) : 0.7 * warm(p)));
+    if (who.short < 0.8) put1(food, 48, p => (like(10) - 0.5) * away(p));
+    if (food2 !== food) put1(food2, 51, p => 0.3 * warm(p));
+    if (m > 0.55 && q(155) < 0.6) stand('dresser', q(46), p => 0.5 * warm(p));
     if (who.years < 1.5) stand('crates', q(47), p => -0.4 * away(p)); // not unpacked yet
-    if (who.short < 0.8) stand('sacks', q(48), p => -0.3 * away(p));
-    stand('bucket', q(49), p => -0.7 * away(p));
-    if (hearth && !who.sand) stand('woodpile', 0.2 + 0.8 * q(50) * (1 - 0.6 * who.short), p => 1.2 * warm(p));
-    if (who.short < 0.5) stand('basket', q(51), p => 0.3 * warm(p));
-    if (who.means > 0.35 && A > 15) stand('chest', q(52), dark);
+    if (hearth && !who.sand && q(156) < 0.65) stand('woodpile', 0.2 + 0.8 * q(50) * (1 - 0.6 * who.short), p => 1.2 * warm(p)); // prettier-ignore
+    if (m > 0.35 && A > 15 && q(157) < 0.5) stand('chest', q(52), dark);
   }
   // What belongs in a room of this kind, for as long as there is a place for it; less of it where there is less money, or less to eat.
   const wants = { settle: p => 1.2 * warm(p), woodpile: p => 1.2 * warm(p), bucket: p => -0.7 * away(p), desk: bright, washstand: p => (by ? -0.7 * from(p, by) : 0), chair: p => 0.4 * warm(p) }; // prettier-ignore
@@ -891,9 +1143,8 @@ export function arrange(room, facts = {}) {
       if (p && who.lit) lamps.push([p.x, 1.75, p.z, 0.4]);
     }
   if (whole) {
-    hang('shelf', q(61), p => 0.5 * warm(p));
-    if (old * 1.2 + who.means > 0.35 + 0.4 * q(62)) hang('keeps', q(63), p => (by ? -0.3 * from(p, by) : 0));
-    hang('pegs', q(64), p => -0.6 * away(p));
+    if (q(158) < 0.62) hang('shelf', q(61), p => (like(11) - 0.3) * warm(p));
+    if (old * 0.7 + who.home > 0.5 + 0.8 * q(62)) hang('keeps', q(63), p => (by ? -0.3 * from(p, by) : 0));
   }
   // What men put on a wall: what they shot, and what they work with. Alone they hang all of it; who shares a house with women has one thing up.
   const rough = whole && who.home < 0.38;
@@ -914,8 +1165,8 @@ export function arrange(room, facts = {}) {
       who.means * 2.4 +
         old +
         (who.sand ? 1 : 0) -
-        0.6 +
-        q(65) * 0.8 +
+        1.3 +
+        q(65) * 1.3 +
         (0.8 + 2.6 * who.means) * (who.home - 0.5),
       0,
       4,
@@ -936,22 +1187,25 @@ export function arrange(room, facts = {}) {
     list = !does('under')
       ? []
       : use.from
-        ? use.from.slice(0, round((1 - who.short * 0.7) * 9))
+        ? use.from
         : [
             ...(W.from ?? []),
-            ...(q(70) < 0.75 ? ['herbs'] : []),
-            ...(who.sand ? [] : ['onions']),
-            ...(who.means > 0.35 && who.season !== 1 && who.short < 0.4 ? ['ham', 'sausages'] : []),
+            ...habits.flatMap(k => HABITS[k].from ?? []),
+            ...(q(70) < 0.45 ? ['herbs'] : []),
+            ...(who.sand || q(159) < 0.5 ? [] : ['onions']),
+            ...(who.means > 0.35 && who.season !== 1 && who.short < 0.4
+              ? [['ham', 'sausages'], ['ham'], ['sausages'], []][floor(4 * q(147))]
+              : []),
             ...(who.season >= 2 && !who.sand && q(71) < 0.6 ? ['apples'] : []),
-            ...(q(72) < 0.6 ? ['pan'] : []),
-            ...(q(73) < 0.5 ? ['basket'] : []),
+            ...(q(72) < 0.4 ? ['pan'] : []),
+            ...(q(73) < 0.3 ? ['basket'] : []),
             ...(who.faith && q(74) < 0.6 ? ['charm'] : []),
             ...(q(75) < 0.4 ? ['herbs'] : []),
             ...(who.home > 0.65 ? ['herbs'] : []),
-          ].slice(0, round((1 - who.short * 0.7) * 9)),
+          ],
     hung = [];
   if (beam > 1.75)
-    for (const [i, what] of list.entries())
+    for (const [i, what] of list.slice(0, round((1 - who.short * 0.7) * min(9, list.length))).entries())
       for (let j = 0; j < 24; j++) {
         const e = E[floor(hash(s + i * 7, j, 1995) * E.length)],
           t = 0.25 + (e.L - 0.5) * hash(s + i * 7, j, 1996),
@@ -959,7 +1213,7 @@ export function arrange(room, facts = {}) {
           p = { x: e.x + e.ux * t - e.ox * off, z: e.z + e.uz * t - e.oz * off, yaw: atan2(e.ox, e.oz), y: beam, kind: 'hung', what, k: q(76, i) }; // prettier-ignore
         if (e.L < 0.6 || !inside(room.pts, p.x, p.z) || from(p, door) < 1.1) continue;
         if (room.windows.some(v => from(p, v) < 0.75) || hung.some(o => from(p, o) < 0.36)) continue;
-        if (hearth?.kind === 'fireplace' && from(p, hearth) < 1) continue;
+        if (hearth && PIECES[hearth.kind]?.tall && from(p, hearth) < 1) continue;
         if (solid.some(o => PIECES[o.kind].tall && touch(o, { ...p, w: 0.3, d: 0.3 }))) continue;
         hung.push(p);
         items.push(p);
@@ -1000,7 +1254,7 @@ export function arrange(room, facts = {}) {
       items.push({ kind: 'rug', ...p, k: q(84), W: 1.1, D: 0.7 });
   }
   if (who.kids && does('toys')) lie(min(6, round(who.kids * (1.5 + 1.6 * (1 - who.neat)))), 'toy', 91);
-  if (does('mess')) lie(round((1 - who.neat) * 5), 'mess', 93);
+  if (does('mess')) lie(max(0, round((1 - who.neat) * 5.5 - 1)), 'mess', 93);
   // shoes by the door, one pair for each who is at home in the evening
   const side = near.t + wide / 2 + 0.25 < D.L - 0.3 ? 1 : -1;
   for (let i = 0; i < min(4, does('shoes') ? who.heads - who.babes : 0); i++) {
@@ -1046,7 +1300,7 @@ export function arrange(room, facts = {}) {
   // The way between two places in the room, round what stands there: [[x, z]…], or null. A seat or a bed is reached from the free floor beside it.
   const route = (a, b) => ways.route(open, a, b);
   // a seat somebody would have to climb over the table for is nobody's
-  return { items, spots: spots.filter(s => route(start, [s.x, s.z])), lamps, room, who, hearth, area: A, route, start }; // prettier-ignore
+  return { items, habits, spots: spots.filter(s => route(start, [s.x, s.z])), lamps, room, who, hearth, area: A, route, start }; // prettier-ignore
 }
 
 // ------------------------------------------------------------------ drawing it
@@ -1057,7 +1311,7 @@ const SMALL = {
   rug: (b, p, h) => M.rug(b, p.k, p.W, p.D, cloths(h)),
   toy: (b, p) => M.toy(b, p.k),
   mess: (b, p) =>
-    [M.folded, F.beaker, b => F.stick(b, [0, 0.02, 0], [0.4, 0.02, 0.1], 0.02), F.plate, (b, k) => M.shoes(b, k, 1, 0)][floor(p.k * 5)](b, p.k, 1), // prettier-ignore
+    [M.folded, F.beaker, b => stick(b, [0, 0.02, 0], [0.4, 0.02, 0.1], 0.02), F.plate, (b, k) => M.shoes(b, k, 1, 0)][floor(p.k * 5)](b, p.k, 1), // prettier-ignore
   shoes: (b, p, h) => M.shoes(b, p.k, p.s, h.neat),
   curtain: (b, p, h) => M.curtain(b, p.k, p.W, p.H, dye(h, 1)),
   flowers: (b, p) => M.flowers(b, p.k),

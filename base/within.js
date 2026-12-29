@@ -17,7 +17,7 @@ import { stick } from './goods.js';
 import { drum } from './furniture.js';
 import { hash } from './random.js';
 import { rough } from './handmade.js';
-import { furnish, walls } from './household.js';
+import { furnish, walls, washed } from './household.js';
 import { home, holds, HALF } from './chambers.js';
 
 const { hypot, cos, sin, min, max, abs, atan2, PI, round } = Math,
@@ -98,7 +98,7 @@ const holes = (room, e, tall) => {
 export function shell(
   b,
   room,
-  { thick: outer = 0.3, wall = DAUB, means = 0.4, seed = 0.5, poles = true, above = null } = {},
+  { thick: outer = 0.3, wall = DAUB, wash = 0, means = 0.4, seed = 0.5, poles = true, above = null } = {},
 ) {
   const E = walls(room.pts),
     solids = [],
@@ -115,7 +115,7 @@ export function shell(
       past = [E.length - 1, 1].map(k => (room.thin?.[(i + k) % E.length] ? HALF : outer));
     const at = (t, y, out = 0) => [e.x + e.ux * t + e.ox * out, y, e.z + e.uz * t + e.oz * out],
       uv = p => [(p[0] - e.x) * e.ux + (p[2] - e.z) * e.uz, p[1]],
-      look = { mat: wall, seed: q(1), uv },
+      look = { mat: wall, seed: q(1), uv, course: wall === DAUB ? wash : 0 },
       to = [-e.ox, 0, -e.oz],
       H = holes(room, e, ys[i]);
     let t = 0;
@@ -127,7 +127,7 @@ export function shell(
         n = min(c, u + 0.35 + 0.3 * q(200 + i * 40 + round(u * 9)));
         const y = max(y0, min(y1, above.from + 0.22 * round(2.4 * (q(210 + i * 40 + round(u * 9)) - 0.5))));
         part(u, n, y0, y, look);
-        part(u, n, y, y1, { ...look, mat: above.mat, seed: q(7) });
+        part(u, n, y, y1, { ...look, mat: above.mat, course: above.mat === DAUB ? wash : 0, seed: q(7) });
       }
     };
     for (const [a, c, lo, hi] of H) {
@@ -219,7 +219,7 @@ export function shell(
         under,
       );
       const x = e > 0 ? X1 : X0;
-      pane(b, [[x, high, Z0], [x, high, Z1], [x, top, mz]], [-e, 0, 0], { mat: wall, seed: q(1), uv: p => [p[2], p[1]] }); // prettier-ignore
+      pane(b, [[x, high, Z0], [x, high, Z1], [x, top, mz]], [-e, 0, 0], { mat: wall, course: wall === DAUB ? wash : 0, seed: q(1), uv: p => [p[2], p[1]] }); // prettier-ignore
       beam([X0, high - 0.02, z - e * 0.03], [X1, high - 0.02, z - e * 0.03], 0.08, 61 + e);
       for (let i = 0, n = max(3, round(W / 0.75)); i <= n; i++) {
         const X = X0 + 0.06 + ((W - 0.12) * i) / n;
@@ -493,7 +493,7 @@ export class Within {
       const o = n.parts[i];
       if (o.solids) continue;
       const b = new Mason(o.plan.who.seed);
-      o.solids = h.open ? [] : shell(b, o.plan.room, { thick: n.thick, above: h.above, wall: h.wall ?? DAUB, means: plan.who.means, seed: plan.who.seed }); // prettier-ignore
+      o.solids = h.open ? [] : shell(b, o.plan.room, { thick: n.thick, above: h.above, wall: h.wall ?? DAUB, wash: washed({ ...plan.who, seed: plan.who.seed }, i), means: plan.who.means, seed: plan.who.seed }); // prettier-ignore
       rough(b, o.plan.who.seed, m => furnish(m, o.plan), 0.012 * (1.3 - plan.who.means));
       o.solids.push(...b.solids);
       const m = new THREE.Mesh(b.geometry(), this.of(h.homes).mat);
@@ -695,7 +695,9 @@ export class Within {
     n.shine.hall.mouth[2] = m.z;
     // Eyes made for the dark outside would see nothing but glare here: by night candles and the fire count for as much less as the picture is brighter.
     const lamp = min(1, 1.3 / (this.stage.exposure || 1));
-    return { d, plan: n.shine, lamps: [lamp, lamp, lamp, lamp], day: max(0.3, by) * day };
+    // By day it is the other way about: whoever has just got used to the room sees it as bright as it is, and no brighter for a third window.
+    const glare = min(1, 0.62 / (this.stage.exposure || 1));
+    return { d, plan: n.shine, lamps: [lamp, lamp, lamp, lamp], day: min(2.1, max(0.3, by)) * glare * day };
   }
   // The four lights that count: those of the room they are in, then those seen through a door that stands open. A wall keeps out all the others.
   #lamps(n) {

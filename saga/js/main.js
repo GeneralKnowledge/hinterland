@@ -59,7 +59,7 @@ async function make() {
   }
   const { stage } = w.town;
   w.ages = new Ages(new Birth(stage.renderer, w.isle));
-  w.lens = new Lens(stage, { rays: taken ? RAYS.film : RAYS.live });
+  w.lens = new Lens(stage, { rays: taken ? (ask.get('rays')?.split(',').map(Number) ?? RAYS.film) : RAYS.live });
   w.lens.on(true);
   w.size = () => {
     stage.fit();
@@ -259,6 +259,7 @@ make().then(
     title.classList.add('ready');
     start.disabled = false;
     if (!taken) return;
+    const { photo } = await import('./photo.js');
     title.remove();
     keys.remove();
     window.shoot = {
@@ -278,6 +279,7 @@ make().then(
         else if (now.part === 'war' || now.part === 'after') now.draw(w, t, dt);
         return [now.name, t];
       },
+      photo: () => photo(view, last, dark, words, count),
       w,
     };
   },

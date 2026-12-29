@@ -876,9 +876,21 @@ export class Fabric {
         }
     }
     const near = (x, z, q) => this.#round(x, z, q);
+    // where every square metre belongs to somebody is quickly seen
+    const N = 800,
+      full = all && new Uint8Array(N * N),
+      cell = (x, z) => floor(x + N / 2) * N + floor(z + N / 2);
+    if (all)
+      for (const { out: o, mid, R } of s.plots) {
+        const S = sides(o);
+        for (let x = floor(mid[0] - R) + 0.5; x < mid[0] + R; x++)
+          for (let z = floor(mid[1] - R) + 0.5; z < mid[1] + R; z++)
+            if (S.every(([a, b, c]) => a * x + b * z < c)) full[cell(x, z)] = 1;
+      }
     for (tries = floor(tries) + (r() < tries % 1); tries > 0; tries--) {
-      const at = this.spots[all ? (tries * 7919) % this.spots.length : floor(r() * this.spots.length)],
-        x = at[0] + 1.5 * (r() - 0.5),
+      const at = this.spots[all ? (tries * 7919) % this.spots.length : floor(r() * this.spots.length)];
+      if (all && [[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].some(([a, b]) => full[cell(at[0] + a, at[1] + b)])) continue; // prettier-ignore
+      const x = at[0] + 1.5 * (r() - 0.5),
         z = at[1] + 1.5 * (r() - 0.5),
         wide = 4.5 + 6.5 * r(),
         u = r(),
@@ -1378,7 +1390,8 @@ export class Fabric {
       each?.(this.s.year);
     }
     // by now somebody has looked at every place where a house has room: what is left are corners for a bench or a wood pile, and what stands empty for long in a full city is only where it burnt lately
-    this.#pack(this.spots.length, 9, true);
+    // (once: a city in the game is grown ten years at a time)
+    if (this.s.year >= AGE && !this.looked) this.#pack((this.looked = this.spots.length), 9, true);
     return this;
   }
   // What the lives of those in a house do to it. who: { name, rich 0..1, heads, trade, left } as whoever knows about them says; all may be missing.

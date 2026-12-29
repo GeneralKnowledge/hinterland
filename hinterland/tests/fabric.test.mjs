@@ -39,6 +39,12 @@ test('the same world has the same quarter, another world another one', () => {
   assert.equal(a, JSON.stringify(grow(4).save()));
   assert.notEqual(a, JSON.stringify(grow(6).save()));
 });
+test('it makes no difference in how many goes a city has grown', () => {
+  const f = new Fabric(12, sites[1]);
+  for (let y = 10; y <= 320; y += 10) f.grow(y);
+  f.grow();
+  assert.equal(JSON.stringify(f.save()), JSON.stringify(grow(12, 1).save()));
+});
 test('it goes on: days one by one or all at once, saved or not, come to the same', () => {
   const a = grow(9),
     b = grow(9);

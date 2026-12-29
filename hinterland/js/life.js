@@ -12,9 +12,12 @@ import { Fisher } from './life/fisher.js';
 import { King } from './life/king.js';
 import { Bandit } from './life/bandit.js';
 import { Merchant } from './life/merchant.js';
+import { Villager, best, free, called, about } from './life/villager.js';
 import { seek, Ahead } from './life/seek.js';
 
-const KINDS = [Fisher, Merchant, Bandit, King];
+const KINDS = [Fisher, Merchant, Bandit, King], // each begins in the best of many worlds
+  ALL = [Villager, ...KINDS];
+const TRIES = 4; // worlds that are looked at for somebody in the two villages: each means a year of theirs
 // What is drawn on the big button, by what is in the hand (base/arms.js).
 export const ICON = ARMS.map(a => ({ 'Long sword': 'sword' })[a.short] ?? a.short.toLowerCase());
 export class Life {
@@ -30,7 +33,7 @@ export class Life {
     const { life } = this.g.st;
     if (life !== this.raw) {
       this.one?.end?.();
-      const K = life && KINDS.find(k => k.id === life.kind);
+      const K = life && ALL.find(k => k.id === life.kind);
       this.raw = life;
       this.one = K ? new K(this.g, life) : null;
     }
@@ -51,6 +54,8 @@ export class Life {
     this.#page(
       'Who will you be?',
       [
+        { act: [Villager.title, () => this.people(o)], icon: 'nobody' },
+        { text: '', small: Villager.about },
         ...KINDS.flatMap(K => [
           { act: [K.title, () => this.begin(K, o)], icon: K.id },
           { text: '', small: K.about },
@@ -119,6 +124,54 @@ export class Life {
     } finally {
       this.busy = false;
     }
+  }
+  // Somebody who already lives in Birchholt or Ashcote: a world where at least two of them have a good deal going on, and then whoever one likes.
+  async people(o = {}) {
+    if (this.busy) return;
+    this.busy = true;
+    this.#forget();
+    const { g } = this,
+      wait = () => new Promise(r => setTimeout(r)),
+      lived = async seed => {
+        g.afresh(seed);
+        while (!g.village.lives(30)) await wait();
+        return best(g.village.L);
+      };
+    try {
+      let top = null;
+      for (let k = 0; k < (o.seed ? 1 : TRIES); k++) {
+        this.#page(Villager.title, [{ text: 'A year goes by in two villages.', small: k ? `Not much happened to anybody in the last one. This is the ${['second', 'third', 'fourth'][k - 1]}.` : 'Then you can see who lives there, and what has come of it.' }]); // prettier-ignore
+        await wait();
+        const seed = o.seed ?? 1 + Math.floor(Math.random() * 1e6),
+          l = await lived(seed);
+        if (!top || l.length >= top.l.length) top = { seed, l };
+        if (l.length > 1) break;
+      }
+      if (g.st.seed !== top.seed) top.l = await lived(top.seed);
+      this.#cast(top.l, o);
+    } finally {
+      this.busy = false;
+    }
+  }
+  #cast(l, o) {
+    const { L } = this.g.village,
+      who = p => ({ act: [called(L, p), () => this.#as(p, o)] });
+    this.#page('Whose life?', [
+      ...l.flatMap(({ p, l }) => [who(p), { text: about(L, p), small: l.slice(0, 3).map(x => x.text).join(' ') }]), // prettier-ignore
+      { act: ['Anybody else who lives there', () => this.#page('Whose life?', free(L).flatMap(p => [who(p), { text: '', small: about(L, p) }]))], quiet: true }, // prettier-ignore
+    ]);
+  }
+  #as(p, o) {
+    const { g } = this;
+    g.st.life = Villager.begin(g, p);
+    const { now } = this;
+    g.visit(now.start(), { unseen: true });
+    g.village.lives();
+    g.visit(now.start(), { again: true }); // the houses stand now, so the door can be found
+    this.#page(now.name, [
+      ...now.opening().map(text => ({ text })),
+      { act: ['Begin', () => (o.done ? o.done() : g.shell.play())] },
+    ]);
   }
   // ---- what the rest of the game asks
   update(dt, how) {

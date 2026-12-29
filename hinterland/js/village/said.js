@@ -449,6 +449,7 @@ export class Said {
     if (f > 0.3)
       return `There you are! ${since ? `I have not forgotten.${since}` : 'Come and warm yourself.'}`;
     if (f > 0.1) return `Good to see you again.${since}`;
+    if (L.played) return L.home(me) === L.home(you) ? (L.lasts(L.home(me)) < 3 ? 'There you are. There is not much left in the house.' : 'There you are.') : `Good day, ${b.get(you).name}.`; // prettier-ignore
     return t.open > 0.62 ? 'A new face! Stay a moment, nobody tells me anything new.' : t.kind > 0.62 ? 'You have come a long way. Can I help you?' : t.kind < 0.35 ? 'What do you want?' : t.greedy > 0.65 ? 'Are you buying, or only looking?' : 'Good day to you.'; // prettier-ignore
   }
   // What they carry about with them (lives/marked.js), as far as they would say it to a stranger.
@@ -522,7 +523,7 @@ export class Said {
     if (L.age(me) < 12) {
       if (L.poor.is(me)) return ['Have you got something to eat?', L.poor.orphan(me) ? 'There is only me.' : 'We are going to stay here, if they let us.', ...(L.company.of(me) === L.rest.you ? ['Where are we going?'] : [])]; // prettier-ignore
       const old = L.kin.parents(me).filter(p => b.is(p));
-      return ['Are you from the lake?', `I am ${r.name}. I am ${Math.floor(L.age(me))}.`, ...(old.length ? [`${up(this.name(me, old[0], 'by'))} says I am not to talk to you.`] : [])]; // prettier-ignore
+      return [L.played ? `Good day, ${b.get(L.you).name}.` : 'Are you from the lake?', `I am ${r.name}. I am ${Math.floor(L.age(me))}.`, ...(old.length ? [`${up(this.name(me, old[0], 'by'))} says I am not to talk to you.`].filter(() => !L.played) : [])]; // prettier-ignore
     }
     const cold = L.feel(me, L.you) < -0.3,
       l = [this.hail(me)];

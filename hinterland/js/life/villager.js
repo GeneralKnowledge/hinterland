@@ -1,0 +1,291 @@
+// Somebody of Birchholt or Ashcote, as they are: whoever is chosen has lived there all their life (lives/), with a family, debts, people who cannot
+// stand them, and what they have done themselves. From then on the book calls them "you" (rest.you), so that whatever the traveller does is theirs,
+// and their neighbours answer it as they would have answered them. They do nothing of their own accord any more (lives/days.js, movers).
+// Nothing is set as a task here. The page about oneself says what is on their mind (stakes.js), read anew from the book each time; what can be done
+// about it is done by going to whoever it concerns and talking to them (lines). Things change, or are settled by others, whether one goes or not.
+import { now } from 'record/form.js';
+import { REPORT, PETTY, WRONG } from 'lives/days.js';
+import { good } from 'lives/words.js';
+import { Leaf } from 'base/leaf.js';
+import { WORK } from '../village/said.js';
+import { D, wind } from '../asking.js';
+import { dress } from '../wares.js';
+import { stakes, ahead, cast, yours } from './stakes.js';
+
+const LOAF = 4, // of what the book counts as bread, in one piece of food in the bag
+  POCKET = 8, // coins somebody takes along in the morning, if the house has them
+  TOLD = ['died', 'ill', 'wed', 'theft', 'tookback', 'accused', 'punished', 'cleared', 'spared', 'quarrel', 'madegood', 'moved', 'banished', 'appointed', 'born', 'defaulted', 'forgave', 'hushed', 'helped', 'lent', 'returned', 'madeup', 'turnedaway', 'slighted', 'dismissed', 'wentoff']; // prettier-ignore
+const up = s => s[0].toUpperCase() + s.slice(1),
+  coins = n => (n === 1 ? 'one coin' : `${n} coins`);
+
+// Who can be played: everybody grown who is well, lives in one of the two places and has no post there, for a post is work that has to be done every day.
+export const free = L => L.grown().filter(p => L.age(p) >= 15 && L.age(p) < 70 && !L.b.get(p).ill && !L.apart(p) && !L.job(p) && !L.poor.is(p) && p !== L.rest.you); // prettier-ignore
+// The best beginnings of this world: [{ p, l }].
+export const best = (L, n = 3) => {
+  const l = free(L);
+  return cast(L, 99, { next: ahead(L) }).filter(o => l.includes(o.p)).slice(0, n); // prettier-ignore
+};
+export const called = (L, p) => `${L.b.get(p).name}, ${Math.floor(L.age(p))}`;
+// What anybody would say of them.
+export function about(L, p) {
+  const { b } = L,
+    h = L.home(p),
+    does = WORK[b.get(h).trade] ?? 'works for hire',
+    learns = L.learning.of(p),
+    wed = now(b.get(p).wed);
+  return `${b.get(b.place(p)).name}. ${learns ? `Learns with ${b.get(L.learning.master(learns.at) ?? p).name}` : `The house ${does}`}${wed && L.home(wed) === h ? `, married to ${b.get(wed).name}` : ''}.`; // prettier-ignore
+}
+const RIGHT = { ...Object.fromEntries(WRONG.map(k => [k, true])), keptit: true };
+
+export class Villager {
+  static id = 'villager';
+  static title = 'Somebody of Birchholt';
+  static about =
+    'A family, a house, and what is already going on in both. You choose who. What they owe, know and have done is yours from then on.';
+  static begin(g, p) {
+    const { L } = g.village,
+      h = L.home(p),
+      n = Math.min(POCKET, Math.floor(L.has(h, 'coin') / 2));
+    L.rest.you = p;
+    L.b.get(p).wants = [];
+    if (n) L.leaves(h, 'coin', n);
+    Object.assign(g.st.bag, { coin: n, food: 0 });
+    g.st.sword = 0; // nobody goes to see a neighbour with an axe in hand
+    dress(g.st, 'cloak', 'wool');
+    dress(g.st, 'head', 'bare');
+    g.village.done = -1;
+    return { kind: 'villager', p, since: L.b.day, day: L.b.day };
+  }
+  constructor(g, s) {
+    Object.assign(this, { g, s, kind: 'villager', wait: 0 });
+    this.leaf = new Leaf({ low: true, title: 'Your house', onShut: () => g.shell.play(), lines: () => this.#house() });
+  }
+  get L() {
+    return this.g.village.book;
+  }
+  get me() {
+    return this.s.p;
+  }
+  get h() {
+    return this.L.home(this.me);
+  }
+  get name() {
+    return this.L.b.get(this.me).name;
+  }
+  get home() {
+    const { x, z } = this.g.village.door(this.h);
+    return { x, z };
+  }
+  // Out of one's own door, looking at the place.
+  start() {
+    const d = this.g.village.door(this.h);
+    return { x: d.x, z: d.z, yaw: d.yaw, pitch: 0 };
+  }
+  opening() {
+    const { L, me, h } = this,
+      { b } = L,
+      l = b.members(h).filter(q => q !== me).map(q => `${yours(L, me, q)}${L.age(q) < 14 ? `, who is ${Math.floor(L.age(q))}` : ''}`); // prettier-ignore
+    return [
+      `You are ${this.name}, ${Math.floor(L.age(me))} years old, of ${b.get(b.place(me)).name}. The house ${WORK[b.get(h).trade] ?? 'works for hire'}. ${l.length ? `You live there with ${l.length > 1 ? `${l.slice(0, -1).join('; ')}; and ${l.at(-1)}` : l[0]}.` : 'You live there alone.'}`, // prettier-ignore
+      ...this.#mind(3),
+      `It is morning. You have ${this.g.st.bag.coin ? coins(this.g.st.bag.coin) : 'no coin'} on you, and nobody is waiting for you to decide.`,
+    ];
+  }
+
+  // ---------------------------------------------------------------- what is on their mind
+  #mind(n) {
+    const { L, me } = this,
+      { b } = L,
+      seen = new Set();
+    return stakes(L, me)
+      .slice(0, n)
+      .map(({ text, who }) => {
+        const q = who.find(x => !seen.has(x) && L.home(x) && L.home(x) !== this.h);
+        if (!q) return text;
+        seen.add(q);
+        return `${text} ${this.#where(q)}`;
+      });
+  }
+  // Where somebody lives, as one would think of it who has always lived there.
+  #where(q) {
+    const { L, me } = this,
+      { b } = L,
+      { name } = b.get(q);
+    if (L.apart(q)) return `${name} lives out in the wood.`;
+    if (b.place(q) !== b.place(me)) return `${name} lives over in ${b.get(b.place(q)).name}.`;
+    const [a, z] = [this.g.village.door(this.h), this.g.village.door(L.home(q))];
+    if (a.rough || z.rough) return `${name} lives here in ${b.get(b.place(q)).name}.`;
+    return `${name}’s door is ${Math.max(10, Math.round(D(a, z) / 10) * 10)} steps ${wind(a, z)} of yours.`;
+  }
+  notes() {
+    const { L, me } = this,
+      l = this.#mind(6);
+    return [
+      `You are ${called(L, me)}, of ${L.b.get(L.b.place(me)).name}.`,
+      ...(l.length ? l : ['Nothing presses today. That does not happen often.']),
+    ];
+  }
+  marks() {
+    const { L, me, h } = this,
+      { x, z, rough } = this.g.village.door(h),
+      l = L.b.members(h).filter(q => q !== me).map(q => L.b.get(q).name); // prettier-ignore
+    return rough ? [] : [{ x, z, name: 'Your house', mark: 'ruin', note: l.length ? `${l.join(', ')}` : 'Nobody else lives there', m: 60 }]; // prettier-ignore
+  }
+
+  // ---------------------------------------------------------------- the days
+  update(dt, { playing }) {
+    if ((this.wait -= dt) > 0) return;
+    this.wait = 1;
+    const { L, s, me } = this;
+    if (!L || L.b.day <= s.day) return;
+    if (!playing) return;
+    const l = L.b.w.events.filter(e => e.day > s.day && TOLD.includes(e.kind) && e.by !== me && (L.b.knows(me, e.id) || e.to === this.h)), // prettier-ignore
+      weigh = e => (e.to === me || e.to === this.h ? 2 : 0) + e.w + Math.max(...[e.by, e.to].map(q => (q ? Math.abs(L.feel(me, q)) : 0)));
+    s.day = L.b.day;
+    const e = l.sort((x, y) => weigh(y) - weigh(x))[0],
+      k = e && L.b.knows(me, e.id),
+      said = e && this.g.village.said.what(null, k ? L.believed(k) : e);
+    if (said) this.g.hint(`${k?.from ? `${L.b.get(k.from).name} says: ` : ''}${up(said)}.`, 9);
+  }
+
+  // ---------------------------------------------------------------- at home
+  hands(st) {
+    const o = this.g.village.door(this.h),
+      d = Math.hypot(o.x - st.x, o.z - st.z);
+    return o.rough || d > 2 ? [] : [{ d: d + 0.6, label: 'Your house', stay: true, act: () => this.g.shell.aside(this.leaf) }]; // prettier-ignore
+  }
+  #house() {
+    const { L, h, me, g, leaf } = this,
+      { bag } = g.st,
+      { b } = L,
+      days = Math.floor(L.lasts(h)),
+      eat = ['bread', 'meat'].find(k => L.has(h, k) >= LOAF),
+      l = [
+        { text: `${days < 1 ? 'There is not enough in the house for today' : days > 60 ? 'There is enough to eat for a long time' : `There is food for ${days === 1 ? 'one day' : `${days} days`}`}, and ${L.has(h, 'coin') ? coins(Math.floor(L.has(h, 'coin'))) : 'no coin'} in the chest.` }, // prettier-ignore
+        ...b.members(h).filter(q => q !== me).map(q => ({ text: `${up(yours(L, me, q))}${b.get(q).ill ? ' is ill' : ''}`, small: `${Math.floor(L.age(q))} years old`, mark: L.feel(q, me) })), // prettier-ignore
+      ],
+      act = (text, f) => l.push({ act: [text, () => (f(), leaf.start(true))] });
+    const purse = Math.floor(bag.coin),
+      chest = Math.floor(L.has(h, 'coin'));
+    if (purse) act(`Put ${coins(Math.min(5, purse))} in the chest (you have ${purse})`, () => { const n = Math.min(5, purse); bag.coin -= n; L.brings(h, 'coin', n); }); // prettier-ignore
+    if (chest) act(`Take ${coins(Math.min(5, chest))} out of it`, () => { const n = Math.min(5, chest); L.leaves(h, 'coin', n); bag.coin += n; }); // prettier-ignore
+    if (bag.food >= 1) act(`Put something to eat on the shelf (you have ${Math.floor(bag.food)})`, () => { bag.food--; L.brings(h, 'bread', LOAF); }); // prettier-ignore
+    if (eat) act('Take something to eat along', () => { L.leaves(h, eat, LOAF); bag.food++; }); // prettier-ignore
+    l.push({ act: ['Lie down until morning', () => (g.shell.play(), g.sleep(true, 'Morning, in your own bed.'))], quiet: true }); // prettier-ignore
+    return l;
+  }
+
+  // ---------------------------------------------------------------- with somebody else: what there is between the two of them, and what can be done about it
+  lines(p, again) {
+    const { L, me, h, g } = this,
+      { b, rest } = L,
+      { bag } = g.st,
+      { said } = g.village,
+      N = b.get(p).name,
+      l = [],
+      act = (text, f) => l.push({ act: [text, f] }),
+      once = (key, days) => b.day - (rest.asked[key] ?? -999) >= days,
+      set = key => (rest.asked[key] = b.day),
+      home = L.home(p),
+      own = home === h;
+    if (L.age(p) < 14 || !home) return l;
+    const f = L.feel(p, me);
+    // money they owe
+    for (const d of b.w.debts.filter(d => d.end === null && d.what === 'coin' && d.kind !== 'silence' && [me, h].includes(now(d.owed)) && [p, home].includes(now(d.owes))).slice(0, 1)) // prettier-ignore
+      if (once(`dun ${me} ${p}`, 1))
+        act(`Ask for the ${coins(d.n - d.paid)} they owe you`, () => {
+          set(`dun ${me} ${p}`);
+          const left = d.n - d.paid,
+            n = L.duns(p, d);
+          bag.coin += n;
+          again(n >= left ? 'Here. Count it. Then we are even.' : n ? `This is what I can spare: ${coins(n)}. You will get the rest.` : L.has(home, 'coin') < 8 ? 'Look into the chest yourself. There is nothing in it.' : 'You will get it when I have it, and not because you stand here.'); // prettier-ignore
+        });
+    // something to eat, from whoever decides there
+    if (!own && L.head(home) === p && L.lasts(h) < 4 && !L.poor.is(p) && once(`${me} ${p}`, 12))
+      act('Ask whether they can spare something to eat', () => {
+        const how = L.begs(p);
+        set(`${me} ${p}`);
+        again({ refused: 'No. I am sorry. We have to see how we get through ourselves.', lent: 'You can have it. But I want it back, and I will remember how much it was.', helped: 'Of course. I will have it brought to your house.', returned: 'You helped us when we needed it. It is at your house before evening.' }[how] ?? 'We have nothing ourselves. I would tell you if it were otherwise.'); // prettier-ignore
+      });
+    // what one holds against them
+    const mine = L.known(me),
+      open = k => RIGHT[L.believed(k).kind] && b.day - k.day < 60 && !rest.settled[me + ' ' + L.root(k.of)],
+      wrong = mine.filter(k => open(k) && WRONG.includes(L.believed(k).kind) && L.believed(k).by === p && !own).sort((x, y) => y.sure - x.sure)[0]; // prettier-ignore
+    if (wrong) {
+      const d = L.believed(wrong),
+        what = said.what(null, d),
+        victim = L.victim(d),
+        tried = Object.keys(rest.tried ?? {}).some(x => x.startsWith(L.root(wrong.of) + ' '));
+      if (what) {
+        l.push({ head: 'Between the two of you' }, { text: `${up(what)}.`, small: wrong.sure > 0.8 ? 'You know it.' : 'You think so. You did not see it.' }); // prettier-ignore
+        act('Have it out with them', () => {
+          const e = L.deals(wrong, p, 'confront'),
+            back = e.find(x => x.kind === 'madegood');
+          again(back ? `… Yes. It was me. Here, ${coins(back.n)}. I will bring it to your house, and then I do not want to hear of it again.` : b.get(wrong.of).by !== p ? 'Me? I had nothing to do with it. Ask somebody else before you say such things.' : L.temper(p).bold > 0.5 ? 'And if it was me? What will you do about it?' : 'I do not know what you are talking about.'); // prettier-ignore
+        });
+        act('Say that you let it be', () => {
+          L.deals(wrong, p, 'forgive');
+          again(b.get(wrong.of).by === p ? 'You … thank you. I did not expect that.' : 'There is nothing to forgive. But have it your way.'); // prettier-ignore
+        });
+        if (![me, h].includes(victim) && !tried && !PETTY.includes(d.kind) && L.has(home, 'coin') > 10)
+          act('Say what it would cost for you to forget it', () => {
+            const e = L.deals(wrong, p, 'hush').find(x => x.kind === 'hushed');
+            again(e?.n ? `${up(coins(e.n))}. Not one more, and I never want to hear of it again.` : 'You will get nothing from me. Tell whoever you like.'); // prettier-ignore
+          });
+      }
+    }
+    // what one did oneself
+    const did = b.w.events.findLast(e => e.by === me && ['theft', 'tookback', 'squeezed'].includes(e.kind) && b.day - e.day < 96 && [p, home].includes(e.to) && !rest.settled[p + ' ' + L.root(e.id)] && !b.w.events.some(x => x.kind === 'madegood' && x.why.includes(e.id))); // prettier-ignore
+    if (did && !own) {
+      const n = Math.max(1, did.what === 'coin' ? did.n : Math.round(0.5 * did.n));
+      l.push({ head: 'What they may not know' }, { text: `You took ${did.what === 'coin' ? coins(did.n) : (good(did.what) ?? `some ${did.what}`)} from this house.` }); // prettier-ignore
+      if (bag.coin >= n)
+        act(`Own up, and give back ${coins(n)}`, () => {
+          bag.coin -= n;
+          const v = L.ownsUp(did.id, n);
+          again(v > 0 ? 'I would never have thought it of you. That you say it yourself counts for something.' : 'So it was you. I will take the money. Now go.'); // prettier-ignore
+        });
+      else l.push({ text: '', small: `It was worth ${coins(n)}, and you do not have that on you.` });
+    }
+    // words that were said some time ago
+    const words = b.w.events.findLast(x => x.kind === 'quarrel' && [x.by, x.to].includes(me) && [x.by, x.to].includes(p) && b.day > x.day && b.day - (rest.settled['made up ' + x.id] ?? -99) > 8); // prettier-ignore
+    if (words) act('Hold out your hand: it has gone on for long enough', () => again(L.reaches(p, words) ? 'Yes. It has. Come here.' : 'Not yet.')); // prettier-ignore
+    // somebody one could live with
+    if (L.fits(me, p) && f > -0.3) {
+      if (once(`court ${me}`, 1))
+        act('Sit with them for a while', () => {
+          set(`court ${me}`);
+          const v = L.calls(p),
+            g = L.feel(p, me);
+          again(g > 0.4 ? 'You stay until it is dark, and neither of you noticed.' : v > 0.5 ? `${N} laughs at something you did not mean as a joke. It is a good evening.` : v > 0.25 ? 'You talk about the weather, and then about other things.' : 'You talk about the weather. There is a good deal of weather to talk about.'); // prettier-ignore
+        });
+      if (f > 0.15 && once(`marry ${me} ${p}`, 4))
+        act('Ask them to marry you', () => {
+          set(`marry ${me} ${p}`);
+          again(L.proposes(p) ? `“Yes,” says ${N}. “I was beginning to think I would have to do it.” You are married.` : 'I do like you. But that is a large question, and I cannot say yes to it today.'); // prettier-ignore
+          g.village.done = -1;
+        });
+    }
+    // whoever hears complaints, and gives away the posts
+    if (p === L.judge()) {
+      const bring = mine.filter(k => { const d = L.believed(k); return REPORT.includes(d.kind) && d.by && d.by !== me && d.by !== p && b.is(d.by) && open(k) && !Object.keys(rest.tried ?? {}).some(x => x.startsWith(L.root(k.of) + ' ')); }).sort((x, y) => y.sure - x.sure).slice(0, 3), // prettier-ignore
+        posts = L.posts().filter(o => !now(o.held) && o.of === b.place(me) && o.what !== 'leader' && L.age(me) >= 18 && !(rest.asks[o.id] ?? []).includes(me)); // prettier-ignore
+      if (bring.length) l.push({ head: `${N} hears complaints` });
+      for (const k of bring) {
+        const d = L.believed(k),
+          what = said.what(null, d);
+        if (what)
+          act(`Bring it before them: ${what}`, () => {
+            L.deals(k, d.by, 'report');
+            again(`${k.sure > 0.7 ? 'You are sure of that? Good.' : 'You did not see it yourself, then.'} I will ask round, and hear what ${b.get(d.by).name} says to it. Give me two days.`); // prettier-ignore
+          });
+      }
+      for (const o of posts)
+        act(`Say that you want to be ${o.what}`, () => {
+          L.asksPost(o.id);
+          again('I will think about it. You are not to run after me because of it.');
+        });
+    }
+    return l;
+  }
+}

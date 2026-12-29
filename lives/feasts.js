@@ -126,7 +126,7 @@ export class Feasts {
   #hunters(place) {
     const { L, b } = this,
       fit = p => (['hunter', 'fisher', 'woodcutter'].includes(b.get(L.home(p)).trade) ? 0.6 : 0) + L.temper(p).bold; // prettier-ignore
-    return { who: L.grown().filter(p => b.place(p) === place && L.age(p) > 17 && L.age(p) < 56 && !b.get(p).ill && !L.job(p) && !L.poor.is(p) && fit(p) > 0.62).sort((p, q) => fit(q) - fit(p) || id(p, q)).slice(0, 4), got: 0 }; // prettier-ignore
+    return { who: L.movers().filter(p => b.place(p) === place && L.age(p) > 17 && L.age(p) < 56 && !b.get(p).ill && !L.job(p) && !L.poor.is(p) && fit(p) > 0.62).sort((p, q) => fit(q) - fit(p) || id(p, q)).slice(0, 4), got: 0 }; // prettier-ignore
   }
   #ready(place, n) {
     const { L, b, s } = this,

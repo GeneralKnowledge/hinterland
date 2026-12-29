@@ -63,10 +63,22 @@ export function dress(st, what, id) {
   st.dress[what] = id;
   st.soft = CLOTHES.tunic[st.dress.tunic].soft ?? 1;
 }
+// Armour is gone for good, worn or not.
 export function strip(st, bit) {
   st.wear &= ~bit;
+  st.spare &= ~bit;
   if (bit & WEAR.plates) st.coat = null;
 }
+// Into the pack, and on again.
+export function doff(st, bit) {
+  st.spare |= st.wear & bit;
+  st.wear &= ~bit;
+}
+export function don(st, bit) {
+  st.wear |= st.spare & bit;
+  st.spare &= ~bit;
+}
+export const owns = (st, bit) => !!((st.wear | st.spare) & bit);
 // How the figure is to be dressed (Traveller.dress). crown: which one they rule in, if they do; it needs a bare head.
 export function looks(st, crown = null) {
   const cloak = CLOTHES.cloak[st.dress.cloak],
@@ -132,14 +144,14 @@ const weapon = (i, small) => ({
     name: 'a helmet',
     cost: 14,
     small: 'A quarter off every blow.',
-    has: st => !!(st.wear & WEAR.helmet),
+    has: st => owns(st, WEAR.helmet),
     give: st => (st.wear |= WEAR.helmet),
   },
   PLATES = {
     name: 'plate armour',
     cost: 42,
     small: 'Half off every blow.',
-    has: st => !!(st.wear & WEAR.plates),
+    has: st => owns(st, WEAR.plates),
     give: st => (st.wear |= WEAR.plates),
   };
 const TENT = {

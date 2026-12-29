@@ -2,7 +2,7 @@
 // Nothing here says where a town goes: it only tells what the ground is like, in the numbers history/land.js uses.
 import { hash, noise } from 'base/random.js';
 import { finish, LAND, STREAM, RIVER, LAKE, SEA } from 'history/land.js';
-import { Years, STEAD, SOLO, SPAN } from 'history/years.js';
+import { Years, crossings, STEAD, SOLO, SPAN } from 'history/years.js';
 import { COVER } from './cover.js';
 export { SPAN };
 
@@ -11,6 +11,8 @@ const { min, max, round } = Math,
   // on paper everything is kept to so many steps, so that a kept world goes on exactly as it was
   neat = (a, k, top) => Float32Array.from(a, v => min(top, round(v * k) / k));
 
+// What a boat is worth against walking 100 m on level ground: a loaded one with a landing at both ends costs a fifth of it (history/years.js).
+export const BOATS = { row: 0.3, worn: 0.2, launch: 4.5, landing: 1 };
 export function forYears(g) {
   const { n, sea, ocean, pool, cover, q, to, mm, moist, trees, soil, steep, seed } = g,
     N = n * n,
@@ -45,6 +47,17 @@ export function forYears(g) {
   land.iron = best((i, x, y) => (slope(i) && h[i] > 60 ? noise(x / 9, y / 9, s + 31) + 0.2 * hash(x, y, s + 32) - 0.35 : 0), 4, 25);
   land.stone = best((i, x, y) => (slope(i) && h[i] > 35 ? noise(x / 8, y / 8, s + 33) + 0.2 * hash(x, y, s + 34) - 0.2 : 0), 7, 22);
   land.salt = best((i, x, y) => ((shore(i) && moist[i] < 0.8) || cover[i] === COVER.salt ? 1.4 - moist[i] + 0.3 * hash(x, y, s + 35) : 0), 3, 40);
+  land.boats = BOATS;
+  // which lake of a square kilometre or more lies within 400 m
+  const large = new Uint32Array(g.lakes.length + 1);
+  land.lake = new Uint16Array(N);
+  for (let i = 0; i < N; i++) if (pool[i] === 1 || pool[i] === 3) large[g.pool_[i]]++;
+  for (let i = 0; i < N; i++) {
+    if (!((pool[i] === 1 || pool[i] === 3) && large[g.pool_[i]] * (g.size / 1000) ** 2 >= 1)) continue;
+    const x = i % n,
+      y = (i / n) | 0;
+    for (let b = max(0, y - 4); b <= min(n - 1, y + 4); b++) for (let a = max(0, x - 4); a <= min(n - 1, x + 4); a++) land.lake[b * n + a] ||= g.pool_[i];
+  }
   return finish(land);
 }
 export const begin = (g, past = g.seed) => new Years({ seed: g.seed, past, land: forYears(g), size: g.n });
@@ -60,4 +73,63 @@ export function places(s) {
 export function roads(film, had = new Map()) {
   for (const f of film) for (let k = 0; k < f.roads.length; k += 2) f.roads[k + 1] ? had.set(f.roads[k], f.roads[k + 1]) : had.delete(f.roads[k]);
   return had;
+}
+// Who goes by boat: { landings: the squares where boats lie, ways: [{ way, vol }] over water, share: how much of all trade crosses open water, of(id): the places one trades with that way,
+// the most first, each { name, vol, water: how many squares of it are water, from, to: the squares of land where one gets in and out } }.
+export function boats(y) {
+  const l = [];
+  let all = 0,
+    over = 0;
+  for (const k of y.links.values()) {
+    all += k.vol;
+    if (!k.vol) continue;
+    const c = crossings(y.land, k.way);
+    if (!c.length) continue;
+    over += k.vol;
+    const [[a], [b]] = c.reduce((p, q) => (q[0][1] > p[0][1] ? q : p)),
+      A = k.way.indexOf(a),
+      B = k.way.indexOf(b);
+    if (A < 1 || B > k.way.length - 2) continue;
+    let water = 0;
+    for (let i = A; i <= B + 1; i++) water += Math.abs(k.way[i] - k.way[i - 1]) === 1 || Math.abs(k.way[i] - k.way[i - 1]) === y.land.n ? 1 : 1.414;
+    l.push({ a: k.a, b: k.b, vol: k.vol, way: k.way, water, from: k.way[A - 1], to: k.way[B + 1] });
+  }
+  l.sort((p, q) => q.vol - p.vol);
+  // two places share most of their way with others: each stretch is given once, with all that goes over it
+  const ways = new Map();
+  for (const k of l) {
+    const way = k.way.slice(k.way.indexOf(k.from), k.way.lastIndexOf(k.to) + 1),
+      id = Math.min(k.from, k.to) * 1e6 + Math.max(k.from, k.to);
+    if (ways.has(id)) ways.get(id).vol += k.vol;
+    else ways.set(id, { way, vol: k.vol });
+  }
+  return {
+    landings: y.s.things.filter(t => t?.kind === 'landing' && t.end === null).map(t => t.cell),
+    ways: [...ways.values()].filter(k => k.vol > 3),
+    share: over / (all || 1),
+    of: id => l.filter(k => k.a === id || k.b === id).map(k => ({ ...k, name: y.s.places[k.a === id ? k.b : k.a].name })),
+  };
+}
+// How long the way on foot is, in squares, without getting into a boat. null: there is none, or it is very long.
+export function onFoot(land, from, to, most = 90000) {
+  const { n, kind } = land,
+    d = new Map([[from, 0]]),
+    pails = [[from]];
+  for (let k = 0; k < pails.length && d.size < most; k++)
+    for (const i of pails[k] ?? []) {
+      const at = d.get(i);
+      if (Math.floor(at) !== k) continue; // a shorter way was found since
+      if (i === to) return at;
+      const x = i % n;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { // prettier-ignore
+        const j = i + a + b * n;
+        if (x + a < 0 || x + a >= n || j < 0 || j >= n * n || kind[j] >= LAKE) continue;
+        const v = at + (a && b ? 1.4143 : 1);
+        if (v < (d.get(j) ?? 1e9) - 1e-9) {
+          d.set(j, v);
+          (pails[Math.floor(v)] ??= []).push(j);
+        }
+      }
+    }
+  return null;
 }

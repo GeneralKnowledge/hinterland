@@ -2,7 +2,7 @@
 import { growing, STEPS, DIALS, SIZES, lies } from './ground.js';
 import { COVER } from './cover.js';
 import { paint, rivers, LEAST, TINT } from './paint.js';
-import { begin, places, roads, SPAN } from './people.js';
+import { begin, places, roads, boats, onFoot, SPAN } from './people.js';
 import { PRESETS } from './presets.js';
 
 const $ = id => document.getElementById(id),
@@ -48,6 +48,7 @@ async function grow() {
   let l,
     t = performance.now();
   lived = null;
+  going(false);
   for (l of growing(seed, dials, km)) {
     if (performance.now() - t < (l.n > 400 ? 400 : 130) || l.step === STEPS) continue;
     show(l, l.n > 300 ? 1 : 2, []);
@@ -63,28 +64,53 @@ async function grow() {
   if (people && peopled()) {
     await soon();
     if (me !== job) return;
-    const y = begin(l),
-      ways = new Map();
-    let done = 0;
-    t = performance.now();
-    for (let k = 0; k < SPAN; k++) {
-      y.step();
-      if (performance.now() - t < 160 && k < SPAN - 1) continue;
-      roads(y.film.slice(done), ways);
-      done = y.film.length;
-      lived = { list: places(y.s), ways, land: y.land, y: y.y };
-      draw();
-      say(`People have lived here for ${y.y} years`);
-      await soon();
-      if (me !== job) return;
-      t = performance.now();
-    }
-    tell();
-    why();
+    lived = { years: begin(l), ways: new Map(), list: [], y: 0 };
+    if (!(await pass(SPAN, me))) return;
   }
-  say(`Seed ${seed}, ${km} km across`);
+  say(`Seed ${seed}, ${km} km across${lived ? `, year ${lived.y}` : ''}`);
   cv.dataset.ready = seed;
 }
+// Years go by. false: something else was asked for meanwhile.
+async function pass(many, me) {
+  const o = lived,
+    y = o.years,
+    to = y.y + many;
+  let t = performance.now();
+  going(true);
+  while (y.y < to && !o.halt) {
+    y.step();
+    if (performance.now() - t < 160 && y.y < to) continue;
+    keep(o);
+    Object.assign(o, { list: places(y.s), y: y.y, boats: boats(y) });
+    draw();
+    say(`Year ${y.y}, on the way to year ${to}`);
+    await soon();
+    if (me !== job) return false;
+    t = performance.now();
+  }
+  keep(o);
+  Object.assign(o, { list: places(y.s), y: y.y, halt: false, boats: boats(y) });
+  going(false);
+  draw();
+  tell();
+  why();
+  return true;
+}
+// What the years changed on the roads is taken over, and their film, which this page never plays back, is thrown away.
+function keep(o) {
+  roads(o.years.film, o.ways);
+  o.years.film.length = 0;
+}
+function going(on) {
+  $('more').hidden = !lived || on;
+  $('halt').hidden = !on;
+  $('more').textContent = `${SPAN} more years`;
+}
+$('more').onclick = async () => {
+  const me = job;
+  if (await pass(SPAN, me)) say(`Seed ${set.seed}, ${set.km} km across, year ${lived.y}`);
+};
+$('halt').onclick = () => lived && (lived.halt = true);
 // history/ counts in squares of 100 m; three times that is too coarse to say who can walk where
 const peopled = () => SIZES[set.km].size < 200;
 const say = t => ($('now').textContent = t);
@@ -145,6 +171,27 @@ function scene(c, W, dpr, at, folk) {
       c.lineWidth = wide * d;
       c.strokeStyle = col;
       c.stroke();
+    }
+    // the ways of the boats, the busiest the thickest, and the landings they go between
+    c.strokeStyle = '#fffdf2';
+    for (const { way, vol } of folk.boats?.ways ?? []) {
+      const l = way.filter((_, k) => k % 5 === 0 || k === way.length - 1).map(mid);
+      c.beginPath();
+      c.moveTo(...l[0]);
+      for (let k = 1; k < l.length - 1; k++) c.quadraticCurveTo(...l[k], (l[k][0] + l[k + 1][0]) / 2, (l[k][1] + l[k + 1][1]) / 2);
+      c.lineTo(...l.at(-1));
+      c.lineWidth = Math.min(2.4, 0.8 + vol / 60) * d;
+      c.setLineDash([0.5 * d, (3 + c.lineWidth / d) * d]);
+      c.stroke();
+    }
+    c.setLineDash([]);
+    for (const i of folk.boats?.landings ?? []) {
+      const [x, y] = mid(i),
+        r = 2.1 * d * Math.sqrt(at.k) * (n > 300 ? 0.7 : 1);
+      c.fillStyle = '#13242e';
+      c.fillRect(x - r - d, y - r - d, 2 * r + 2 * d, 2 * r + 2 * d);
+      c.fillStyle = '#ffd23e';
+      c.fillRect(x - r, y - r, 2 * r, 2 * r);
     }
     const used = [];
     c.textBaseline = 'middle';
@@ -271,6 +318,7 @@ function ask(u, v) {
   if (top < from) scrollBy({ top: top - from - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 const area = l => { const a = l.all.reduce((s, c) => s + (g.pool[c] === 1 || g.pool[c] === 3 ? 1 : 0), 0) * (g.size / 1000) ** 2; return `${a < 10 ? a.toFixed(1) : Math.round(a).toLocaleString('en-GB')} km²`; }; // prettier-ignore
+const km_ = squares => `${((squares * g.size) / 1000).toFixed(1)} km`; // a way so many squares long
 const tens = v => (Math.round(v / 10) * 10).toLocaleString('en-GB');
 function why() {
   const out = [],
@@ -293,6 +341,12 @@ function why() {
   if (town) {
     add('h3', `${town.name}, ${town.n} people`);
     add('p', `Founded in year ${town.since}${BECAUSE[town.why] ? `, for ${BECAUSE[town.why]}` : ''}. Nobody chose the spot for them.`);
+    const [b, ...others] = lived.boats?.of(town.id) ?? [];
+    if (b) {
+      const way = onFoot(lived.years.land, b.from, b.to),
+        names = [b, ...others].slice(0, 3).map(q => q.name);
+      add('p', `Its boats trade with ${names.length < 2 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`}. To ${b.name} it is ${km_(b.water)} over the water${way === null ? ', and there is no short way round on foot' : way > b.water * 1.2 ? `, or ${km_(way)} round the shore` : ''}.`);
+    }
   } else add('h3', kind === 'sea' ? 'The sea' : `${CALLED[kind]}, ${tens(up)} m up`);
   const led = g.over[i] < 5 && g.by[i] > 0.02,
     // the highest ground the wind has come over in the last stretch: 9 km on the smallest land, more on a wider one
@@ -357,7 +411,7 @@ function tell() {
     : !set.people ? 'Shares of the dry land. Nobody lives here yet.'
     : !lived ? 'Shares of the dry land.'
     : !all ? 'Shares of the dry land. People came, and nobody could stay.'
-    : `Shares of the dry land. After ${lived.y} years ${all.toLocaleString('en-GB')} people live here, in ${towns.length} ${towns.length === 1 ? 'place' : 'places'} and ${l.length - towns.length} farms and huts.${towns[0] ? ` The largest is ${towns[0].name}, with ${towns[0].n}.` : ''}`; // prettier-ignore
+    : `Shares of the dry land. After ${lived.y} years ${all.toLocaleString('en-GB')} people live here, in ${towns.length} ${towns.length === 1 ? 'place' : 'places'} and ${l.length - towns.length} farms and huts.${towns[0] ? ` The largest is ${towns[0].name}, with ${towns[0].n}.` : ''}${lived.boats?.landings.length ? ` ${lived.boats.landings.length} landings have boats, and ${Math.round(lived.boats.share * 100)}% of the trade goes over water.` : ''}`; // prettier-ignore
 }
 
 // ------------------------------------------------------------------ the controls

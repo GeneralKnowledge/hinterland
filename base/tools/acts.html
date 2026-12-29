@@ -15,6 +15,8 @@
   import { Moves, Mover, PARTS } from 'base/moves.js';
   import { Limp, stands, way, pace, beside, choose, APART } from 'base/haul.js';
   import { swap, starts, waits, runs, Rescue } from 'base/relief.js';
+  import { Pickup, ends, holds, lying as liesOn, height } from 'base/pickup.js';
+  import { litter, sickcart, SAG } from 'base/litter.js';
   import { Homes } from 'base/homes.js';
   import { Crowd } from 'base/crowd.js';
   import { Mason } from 'base/blocks.js';
@@ -38,11 +40,14 @@
       const b = new Mason(0.4);
       f(b);
       const m = new THREE.Mesh(b.geometry(), homes.mat);
-      stage.put(m, { x: 0, y: 0, z: 0 });
+      stage.put(m, (m.userData.at = { x: 0, y: 0, z: 0 }));
       return m;
     },
     horse = mesh(b => b.block(0, 0, 0, 0.42, 1.25, 1.5, { mat: 3 })),
-    door = mesh(b => b.block(0, 0, -0.78, 1, 2, 0.1, { mat: 3 }));
+    door = mesh(b => b.block(0, 0, -0.78, 1, 2, 0.1, { mat: 3 })),
+    litters = [3, 8, 13].map(i => mesh(b => litter(b, i))),
+    wains = [2, 5].map(i => mesh(b => sickcart(b, i))),
+    put = (m, w) => { m.visible = !!w; if (w) { Object.assign(m.userData.at, { x: w.x, y: w.y ?? 0, z: w.z }); m.rotation.set(0, w.yaw, 0); } };
   const man = (id, o) => ({ id, y: 0, x: 0, z: 0, yaw: 0, tall: 1, folk: id % 4, tone: 0.4, hood: 0, stoop: 0, work: 0, sit: 0, gear: -1, wear: 0, act: 'idle-a', ...o }); // prettier-ignore
   let list, tick, after;
   // name of a movement, of a scene, or 'trample' and 'over'
@@ -51,6 +56,7 @@
     after = null;
     horse.visible = n === 'rides';
     door.visible = n === 'bangs';
+    for (const m of [...litters, ...wains]) m.visible = false;
     let t = -0.4;
     if (n === 'trample') {
       // four who march on over somebody who has just been pushed out in front of them
@@ -260,6 +266,59 @@
       };
       return { long: 6, size: 5, side: 28, high: 0.6, tilt: 0.24, wait: 0, follow: true };
     }
+    // somebody hurt picked up by two (pickup.js): 'borne-litter', 'borne-cart'; and on the way: 'borne-way', 'borne-ride'
+    if (kind === 'borne') {
+      const sore = i => ({ kind: 'back', sore: { part: ['belly', 'leg', 'chest'][i], side: i ? 1 : -1 }, weak: 0.95, moves: 0, asks: 0, round: i, limp: 0 });
+      if (more === 'way' || more === 'ride') {
+        const sets = [0, 1, 2].slice(0, more === 'way' ? 3 : 2).map(i => ({ i, on: { x: (i - 1) * 2.2, y: height(1), z: 0, yaw: 0 } }));
+        list = sets.flatMap(s => more === 'way' ? [...ends(s.on).map((p, j) => man(50 + s.i * 9 + j, { ...p, exact: true, dye: 4, end: j })), man(71 + s.i, { exact: true, floor: true, rides: true, mixes: sore(s.i) })] : [1, -1].slice(s.i).map(k => man(71 + s.i * 3 + k, { exact: true, rides: true, slot: k, mixes: sore((s.i + k + 1) % 3) })));
+        tick = dt => {
+          let n = 0;
+          for (const s of sets) {
+            s.on.z -= 1.25 * dt;
+            if (more === 'way') {
+              ends(s.on).forEach((p, j) => Object.assign(list[n], p, holds(s.on, { ...list[n++], ...p })));
+              Object.assign(list[n++], liesOn(s.on));
+              put(litters[s.i], s.on);
+            } else {
+              const C = { ...s.on, y: 0 };
+              for (const k of [1, -1].slice(s.i)) Object.assign(list[n], liesOn(C, list[n++].slot));
+              put(wains[s.i], C);
+            }
+          }
+        };
+        return { long: 1.1, size: 4.6, side: 40, high: 0.7, tilt: 0.3, wait: 1.5, follow: true };
+      }
+      const sets = [0, 1].map(i => {
+        const id = 71 + i,
+          l = { x: (i - 0.5) * 4.6, z: 0, yaw: [0.4, 2.4][i], how: { id, tall: 1, lost: [] }, pose: new Float32Array(PARTS * 8) },
+          m = new Mover(id);
+        for (let t = 0; t < 5; t += 1 / 30) m.show(stage.moves, { id, gear: -1, tall: 1, mixes: sore(i), yaw: l.yaw }, 0, 1 / 30, t, l.pose, 0);
+        const by = [0, 1].map(j => man(90 + i * 7 + j, { x: l.x + (j ? 1.6 : -1.9), z: 2.2, exact: true, dye: 4 })),
+          C = more === 'cart' ? { x: l.x + (i ? 2.2 : -1.6), y: 0, z: -2.4, yaw: i ? 0.3 : -0.2 } : null,
+          P = new Pickup(l, by, () => 0, { cart: C, slot: i ? 1 : -1 });
+        return { l, by, P, C, i, limp: P, body: man(id, { exact: true, mixes: sore(i), x: l.x, z: l.z, yaw: l.yaw }) };
+      });
+      list = sets.flatMap(s => [...s.by, s.body]);
+      tick = dt => {
+        for (const s of sets) {
+          for (const { o, look } of s.P.step(dt)) plays0(o, look);
+          Object.assign(s.body, s.P.body);
+          if (s.C) put(wains[s.i], s.C);
+          put(litters[s.i], s.P.litter);
+        }
+      };
+      const plays0 = (m, look) => Object.assign(m, { ducks: null, lifts: null, act: 'idle-a' }, look);
+      after = () => {
+        for (const s of sets) {
+          const k = crowd.known.get(s.body.id);
+          if (k) s.P.write(stage.moves, crowd.pose, k.row * PARTS * 8);
+        }
+        crowd.poses.needsUpdate = true;
+      };
+      window.legs = () => sets.map(s => [s.P.leg, s.P.t.toFixed(1)]);
+      return { long: more === 'cart' ? 30 : 22, size: 7.4, side: 30, high: 0.5, tilt: 0.45, wait: 0 };
+    }
     if (kind === 'bears') {
       list = Array.from({ length: 6 }, (_, i) => man(60 + i, { x: (i - 2.5) * 1.1, exact: true, bears: { what: more } }));
       tick = dt => list.forEach(m => (m.z -= dt * 1.1));
@@ -331,7 +390,7 @@
   eye(0, 0, 3, 1, 0);
   stage.settle(0);
   window.bench = {
-    names: ['trample', ...['shoulders', 'arms', 'arm', 'legs', 'leg', 'both', 'lift', 'one', 'two'].map(k => 'haul-' + k), ...['swap', 'waits', 'runs', 'alone', 'two'].map(k => 'line-' + k), ...['arm', 'leg', 'head', 'weapon'].map(k => 'bears-' + k), ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'back-gone', 'curled-gone', 'swing:180', 'swing:0', 'swing:270:1.55', 'swing:225:1.4', 'swing:315:1.3', 'swing:120:1', 'swing:180:0.45', 'swing:thrust', 'swing:270:1.5:0.9:0', ...Object.keys(FLOWS).map(k => 'flow-' + k), 'walk', 'walk-all', 'run', ...SPELLS, ...BLOWS, 'chop-tree', 'hammering', ...['sitting-idle', 'sitting-talking', 'sit-ground-idle', 'pray', 'sleeping', 'death-a', 'greeting', 'dance-simple', 'sweep', 'hoe', 'drink', 'sup', 'whittle', 'pitch'].map(n => 'does-' + n), 'frail-legL', 'frail-belly', 'frail-armL', 'frail-armR', 'lost-leg', ...dialsOf('walk').map(d => 'walk-' + d)],
+    names: ['trample', ...['shoulders', 'arms', 'arm', 'legs', 'leg', 'both', 'lift', 'one', 'two'].map(k => 'haul-' + k), ...['swap', 'waits', 'runs', 'alone', 'two'].map(k => 'line-' + k), ...['litter', 'cart', 'way', 'ride'].map(k => 'borne-' + k), ...['arm', 'leg', 'head', 'weapon'].map(k => 'bears-' + k), ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'back-gone', 'curled-gone', 'swing:180', 'swing:0', 'swing:270:1.55', 'swing:225:1.4', 'swing:315:1.3', 'swing:120:1', 'swing:180:0.45', 'swing:thrust', 'swing:270:1.5:0.9:0', ...Object.keys(FLOWS).map(k => 'flow-' + k), 'walk', 'walk-all', 'run', ...SPELLS, ...BLOWS, 'chop-tree', 'hammering', ...['sitting-idle', 'sitting-talking', 'sit-ground-idle', 'pray', 'sleeping', 'death-a', 'greeting', 'dance-simple', 'sweep', 'hoe', 'drink', 'sup', 'whittle', 'pitch'].map(n => 'does-' + n), 'frail-legL', 'frail-belly', 'frail-armL', 'frail-armR', 'lost-leg', ...dialsOf('walk').map(d => 'walk-' + d)],
     crowd,
     show(n, look, { side, w, h, size, from = 0, to, film }) {
       const s = begin(n),

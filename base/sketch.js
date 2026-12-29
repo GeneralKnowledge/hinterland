@@ -47,7 +47,7 @@ export class Sketch {
         'div',
         { className: 'top' },
         $('h2', { textContent: o.title }),
-        $('button', { className: 'quiet', textContent: 'Close', onclick: o.onShut }),
+        $('button', { className: 'shut quiet', textContent: 'Close', onclick: o.onShut }),
       ),
       this.paper,
       this.line,

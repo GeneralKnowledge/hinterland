@@ -459,6 +459,19 @@ body:not(.play) #aloft,
 #chart canvas {
   position: absolute;
 }
+#chart.steer::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin: -20px;
+  border-radius: 50%;
+  border: 2px solid #fff4e2;
+  box-shadow: 0 0 0 1px #0008;
+  pointer-events: none;
+}
 #chart-told {
   position: absolute;
   left: 14px;

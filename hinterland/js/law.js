@@ -11,7 +11,6 @@ import { wind } from './asking.js';
 const TOWN = '-1,1:2',
   FARM = '-1,1:3',
   FIRST = 50000, // as in village.js
-  WALL = 232, // how far from its middle a city's wall is (city.js)
   POOR = 150, // so much coin for its poor a city counts, and no more
   GIFT = 0.4, // days of staying away that one coin stands for
   GOOD = 10, // and one good deed they have heard of
@@ -257,7 +256,11 @@ export class Law {
   // How a city stands to somebody it has sent away, over what it feels: for its gates and its guards. Null: as always.
   bars(city) {
     if (!this.kept.cities[city.side]?.out || this.reigns(city.side)) return null;
-    return D(city.at, this.g.st) < WALL ? -0.6 : -0.3;
+    return this.#beyond(city, this.g.st) > 0 ? -0.3 : -0.6;
+  }
+  // How far outside the wall of a city somebody is, 0 inside.
+  #beyond({ at, site }, st) {
+    return D(at, st) > site.most ? D(at, st) - site.most : site.outside(st.x - at.x, st.z - at.z);
   }
   // A guard, or whoever was sent for it, has beaten them: they are not left in a ditch, but brought before the seat. What to do then, or null.
   takes(o) {
@@ -370,7 +373,7 @@ export class Law {
   #gates(st, l) {
     const { g } = this;
     for (const c of g.cities) {
-      if (!c.built || this.reigns(c.side) || Math.abs(D(c.at, st) - WALL) > 35) continue;
+      if (!c.built || this.reigns(c.side) || D(c.at, st) > c.site.most + 35) continue;
       const o = this.kept.cities[c.side],
         d = Math.min(...c.gates.map(x => D(x.at, st)));
       if (!o || d > 15) continue;

@@ -7,9 +7,18 @@
 // at 0.78. At its beginning everybody's day is laid out (`way`, and what is to happen when: `todo`); then it takes its course, and whatever
 // goes wrong on the way (a porter knocked down) is simply not done.
 //
-// set: { homes: [{ i, r, a, via }] the doors (via: the corners on the way to one that does not lie on the street; see also `moved`), span: [a0, a1], r: the middle of the street, gate: [r, a], store: [r, a] the granary, secs: seconds in a day,
+// Places are [x, z], metres from the middle of the city; along the street they are also told as s, metres from its beginning, and across, metres to its left.
+//
+// set: { homes: [{ i, x, z, yaw, s, side, via, by, up }] the doors. yaw: which way one looks who comes out, x = sin, z = cos; s, side: where on the street and
+//   how far across it lies; via: the corners on the way to one that does not lie on the street; by: a place to work beside it; up: it has an upper window,
+//   see also `moved`,
+//   along: { long, half: how wide it is to either side, at(s, across): [x, z], at(s, across, true): [x, z, dx, dz] with the way it goes there },
+//   gate: [x, z, dx, dz] the last two the way out of the city, store: [x, z] the granary, secs: seconds in a day,
+//   town(n), n 0 to 1: places where people stand about further in, hire: where one stands who looks for work, rest(i): where one can sleep out of the wind,
+//   squares: [[x, z, yaw]] places for stalls, stands: [[x, z, r]] what is in the way of one,
 //   names: [first parts, last parts], from: [names of places people come from],
-//   far: (id, [r, a], [r, a]) how many metres somebody walks from one place to another; left out, it is reckoned as the crow walks }
+//   inside(n, u): n metres inside the gate and u to the side, where the way through it bends,
+//   far: (id, leg, [x, z]) how many metres somebody walks from one place to another; left out, it is reckoned as the crow walks }
 // Money is counted in pence here, PENCE of them to a coin.
 import { draw, hash } from 'base/random.js';
 
@@ -19,6 +28,7 @@ export const BEGIN = 0.86,
   BELL = 0.875, // when the evening bell rings and the watch goes out
   TOSS = 2.5, // seconds from lifting a bucket until what is in it flies: as long as in base/uses.js
   PENCE = 4,
+  VERSION = 2, // of what is kept: 2 since places are metres and not rings
   SACK = 30, // loaves
   PIT = 45, // and how much goes into the pit of a house that has one
   FOUL = 260, // how much is in the gutter when it stands at the brim
@@ -44,7 +54,8 @@ const HIRED = new Set(['porter', 'labourer', 'raker', 'hawker']),
   RENT = 7, // a week
   RENTDAY = 5;
 const cap = (v, a, b) => Math.min(b, Math.max(a, v)),
-  TAU = Math.PI * 2;
+  { hypot, sin, cos, sign } = Math,
+  near2 = v => Math.round(v * 100) / 100;
 
 export class Street {
   constructor(set, { seed = 1, state = null, day = 0, past = YEAR * 2 } = {}) {
@@ -191,6 +202,7 @@ export class Street {
   #begin(seed, d) {
     const { set } = this;
     this.s = {
+      v: VERSION,
       seed,
       luck: {},
       next: 1,
@@ -266,59 +278,75 @@ export class Street {
     return h;
   }
 
-  // ---- places on the street, as [r, a]
+  // ---- places on the street, as [x, z]
+  // s metres along it and so far to one side; nobody walks into the wall where it is narrow
+  on(across, s) {
+    const { along } = this.set,
+      w = Math.max(0.4, along.half - 0.7);
+    return along.at(cap(s, 0, along.long), cap(across, -w, w));
+  }
   door(h, out = 0.5) {
     const o = this.home[typeof h === 'number' ? h : h.home] ?? this.gone;
-    if (this.off(o)) return [o.r, o.a];
-    return [o.r + Math.sign(this.set.r - o.r) * out, o.a];
+    return this.off(o) ? [o.x, o.z] : [o.x + sin(o.yaw) * out, o.z + cos(o.yaw) * out];
   }
-  // out: how far from the wall the place in front of a door is; aside: metres to the left of whoever comes out of it, on either side of the street
+  // out: how far from the wall the place in front of a door is; aside: metres to the right of whoever comes out of it
   front(h, out, aside = 0) {
     const o = this.home[h.home] ?? this.gone;
     if (this.off(o))
-      return out > 2.5 && o.via
-        ? [o.via[0][0], o.via[0][1] + aside / o.via[0][0]]
-        : aside && o.by
-          ? [...o.by]
-          : [o.r, o.a];
-    const [r, a] = this.door(h, out);
-    return [r, a + (aside * (Math.sign(this.set.r - o.r) || 1)) / r];
+      return out > 2.5 && o.via ? this.on(o.side, o.s + aside) : aside && o.by ? [...o.by] : [o.x, o.z];
+    out = Math.min(out, Math.max(0.5, Math.abs(o.side) + this.set.along.half - 0.7)); // not into the wall over there
+    return [o.x + sin(o.yaw) * out - cos(o.yaw) * aside, o.z + cos(o.yaw) * out + sin(o.yaw) * aside];
+  }
+  // Which way one looks who stands before a door, with their back to it or, in, towards it.
+  face(h, inward = false) {
+    return near2((this.home[h.home] ?? this.gone).yaw + (inward ? Math.PI : 0));
   }
   // A house in a yard or an alley: there is no room before its door for a queue or a bench, only for one at a time.
   off(o) {
-    return !!o.via || Math.abs(o.r - this.set.r) > 8;
+    return !!o.via || !!o.h || Math.abs(o.side) > this.set.along.half + 3;
   }
   get gone() {
-    return { r: this.set.r, a: this.set.gate[1] };
+    const [x, z, dx, dz] = this.set.gate;
+    return { x, z, yaw: Math.atan2(-dx, -dz), s: 0, side: 0 };
+  }
+  // So far inside the gate, and to one side of the way through it.
+  within(inward, aside) {
+    if (this.set.inside) return this.set.inside(inward, aside);
+    const [x, z, dx, dz] = this.set.gate;
+    return [x - dx * inward - dz * aside, z - dz * inward + dx * aside];
   }
   nook(h) {
     // where those without a door sleep: along the wall by the gate, out of the wind
-    const { gate, span } = this.set,
-      i = this.houses.filter(q => q.home === null).indexOf(h);
-    return [gate[0] - 6.5, gate[1] + ((span[1] > gate[1] ? 1 : -1) * (15 + 1.8 * Math.max(0, i))) / gate[0]];
+    const i = Math.max(0, this.houses.filter(q => q.home === null).indexOf(h));
+    return this.set.rest?.(i) ?? this.within(6.5, 15 + 1.8 * i);
   }
-  far([r, a], [q, b]) {
-    const d = Math.abs(a - b),
-      R = Math.max(r, q);
-    if (r > 176 && q > 176) return d * Math.min(r, q) + Math.abs(r - q);
-    const l = (Math.round((((a + b) / 2) * 8) / TAU) * TAU) / 8,
-      f = (r, a) => Math.abs(a - l) * r;
-    return f(r, a) + Math.abs(r - q) + f(q, b) + 0 * R;
+  // Somewhere further in, where people stand about.
+  town(n) {
+    return this.set.town?.(n) ?? this.set.store;
+  }
+  // Out through the gate, and out of sight.
+  get beyond() {
+    return this.within(-5, 0);
+  }
+  far([x, z], [u, v]) {
+    return hypot(u - x, v - z);
   }
 
   // ---- laying out a day
   // Somebody sets out at u for a place and stays until they set out again. Gives back when they get there.
-  // Each stretch: [when they leave, when they are there, r, a, what they do there, more]. more: { yaw: 'in'|'out'|'along'|'back', gear, load, in, light, slow }
+  // Each stretch: [when they leave, when they are there, x, z, what they do there, more]. more: { yaw: a number as of a door, or 'gutter', gear, load, in, light, slow }
   #go(p, u, at, act, more = null) {
+    at = at.map(near2); // the way is reckoned from what is kept
     const l = this.s.way[p.id],
       last = l.at(-1),
       from = Math.max(u, last[1] + 0.002),
-      v =
-        from +
-        (this.set.far?.(p.id, last, at) ?? this.far([last[2], last[3]], at)) /
-          ((more?.slow ?? 1.25) * this.set.secs);
-    l.push([from, v, at[0], at[1], act, more].map((x, i) => (i < 4 ? Math.round(x * 1e5) / 1e5 : x)));
+      v = from + this.#long(p.id, last, at) / ((more?.slow ?? 1.25) * this.set.secs);
+    l.push([from, v, at[0], at[1], act, more].map((x, i) => (i < 2 ? Math.round(x * 1e5) / 1e5 : x))); // prettier-ignore
     return v;
+  }
+  // How many metres it is from the end of a stretch to a place.
+  #long(id, last, at) {
+    return this.set.far?.(id, last, at) ?? this.far([last[2], last[3]], at);
   }
   #in(p, u) {
     const h = this.of(p);
@@ -354,7 +382,7 @@ export class Street {
     s.shut = set.closed?.() ?? null; // a whole day of it: a muster, a death at the top
     for (const p of Object.values(s.people)) {
       const h = this.of(p);
-      s.way[p.id] = [[0, 0, ...(h.home === null ? this.nook(h) : this.door(h)).map(x => Math.round(x * 1e5) / 1e5), h.home === null ? 'sit-ground-idle' : 'in', h.home === null ? null : { in: true }]]; // prettier-ignore
+      s.way[p.id] = [[0, 0, ...(h.home === null ? this.nook(h) : this.door(h))  .map(near2), h.home === null ? 'sit-ground-idle' : 'in', h.home === null ? null : { in: true }]]; // prettier-ignore
       if (p.ill > 0) p.ill--;
       else if (this.r('ills') < 0.0011 + 0.0045 * this.foul ** 2 + (h.hungry > 3 ? 0.006 : 0)) {
         p.ill = 4 + Math.floor(this.r('ills') * 14);
@@ -392,7 +420,7 @@ export class Street {
     if (!p) return;
     this.s.busy[p.id] = 1;
     this.#at(0.12, 'bake', h.id);
-    this.#go(p, 0.125, this.front(h, 0.6, 1.9), 'idle-foldarms', { yaw: 'gutter' });
+    this.#go(p, 0.125, this.front(h, 0.6, 1.9), 'idle-foldarms', { yaw: this.face(h) });
     this.#in(p, SHUT);
     this.#at(SHUT, 'shut');
   }
@@ -428,25 +456,24 @@ export class Street {
         this.houses.find(h => h.trade === 'raker' && this.fit(h).length) ??
         this.houses.find(h => h.home === null && this.fit(h).length);
     if (!full.length || !who) return;
-    const { gate } = this.set,
-      p = this.fit(who)[0],
+    const p = this.fit(who)[0],
       more = { night: true, slow: 0.95 };
     let u = 0.008;
     for (const h of full.sort(
-      (a, b) => Math.abs(this.home[b.home].a - gate[1]) - Math.abs(this.home[a.home].a - gate[1]),
+      (a, b) => this.far(this.door(b), this.set.gate) - this.far(this.door(a), this.set.gate),
     )) {
-      u = this.#go(p, u, this.front(h, 1.1, 1.2), 'pour', { yaw: 'gutter', ...more });
+      u = this.#go(p, u, this.front(h, 1.1, 1.2), 'pour', { yaw: this.face(h), ...more });
       this.#at(u + 0.008, 'emptied', h.id, p.id);
       u += 0.012;
     }
-    u = this.#go(p, u, [gate[0] + 5, gate[1]], 'in', { in: true, ...more });
+    u = this.#go(p, u, this.beyond, 'in', { in: true, ...more });
     this.#in(p, u + 0.02);
   }
   // A pot or a bucket, emptied with a swing: from an upper window if there is one, or from the step. The shout comes first.
   #toss(h, p, u, share) {
     const high = this.home[h.home].up && this.r('slops') < 0.75,
       { secs } = this.set;
-    u = this.#go(p, u, high ? this.door(h) : this.front(h, 0.8), high ? 'tossdown' : 'toss', { yaw: 'out', toss: high ? 'window' : 'step' }); // prettier-ignore
+    u = this.#go(p, u, high ? this.door(h) : this.front(h, 0.8), high ? 'tossdown' : 'toss', { yaw: this.face(h), toss: high ? 'window' : 'step' }); // prettier-ignore
     this.#at(u + TOSS / secs, 'slop', h.id, share);
     return this.#in(p, u + (2 * TOSS) / secs);
   }
@@ -477,9 +504,8 @@ export class Street {
     if (!pit && (this.off(this.home[h.home]) || this.r('slops') < (this.rank(h) === 'hand' ? 0.8 : 0.55)))
       u = this.#toss(h, p, u + 0.06 * this.r('slops'));
     else if (!pit) {
-      const [, a] = this.door(h),
-        side = Math.sign(this.home[h.home].r - this.set.r);
-      u = this.#go(p, u, [this.set.r + side * 1.1, a], 'interact', { yaw: 'gutter', bucket: true });
+      const o = this.home[h.home];
+      u = this.#go(p, u, this.on(sign(o.side) * 1.1, o.s), 'interact', { yaw: 'gutter', bucket: true });
       this.#at(u + 0.003, 'slop', h.id);
       u = this.#in(p, u + 0.007);
     }
@@ -499,7 +525,7 @@ export class Street {
     if (!b || b === h) return;
     const n = (this.s.queue = ((this.s.queue ?? 0) + 1) % 5);
     u = this.#go(p, u, this.front(b, 2.5 + 0.8 * (n % 2), 1.9 + 0.8 * (n - 2)), 'idle-listening', {
-      yaw: 'in',
+      yaw: this.face(b, true),
     });
     this.#at(u + 0.004, 'buy', h.id);
     if (after) this.#in(p, u + 0.007);
@@ -507,7 +533,6 @@ export class Street {
   // Whoever lives from one day to the next stands by the gate in the morning, and is taken on or not.
   #hiring() {
     const { s, set } = this,
-      span = set.span,
       hands = this.houses.filter(h => HIRED.has(h.trade) || (h.home === null && h.trade !== 'spinner')),
       free = h => this.fit(h).find(p => this.free(p) && this.age(p) < 60);
     // sellers of bread: a tray each, on trust
@@ -516,23 +541,28 @@ export class Street {
       const p = free(h);
       if (!p) continue;
       s.busy[p.id] = 1;
-      let u = this.#go(p, 0.165 + 0.01 * this.r('days'), this.front(b, 2.2, -1.2 + this.r('days')), 'idle-listening', { yaw: 'in' }); // prettier-ignore
+      let u = this.#go(p, 0.165 + 0.01 * this.r('days'), this.front(b, 2.2, -1.2 + this.r('days')), 'idle-listening', { yaw: this.face(b, true) }); // prettier-ignore
       this.#at(u + 0.002, 'tray', p.id);
       let a = this.r('days') < 0.5 ? 0.06 : 0.94;
       const step = a < 0.5 ? 1 : -1;
       for (let i = 0; i < 9 && u < 0.5; i++) {
-        const A = span[0] + (span[1] - span[0]) * cap(a, 0.04, 0.96);
-        u = this.#go(p, u + 0.006, [set.r + (i % 2 ? 1.9 : -1.9), A], 'idle-talking', {
-          yaw: 'gutter',
-          tray: true,
-          slow: 0.95,
-        });
+        u = this.#go(
+          p,
+          u + 0.006,
+          this.on(i % 2 ? 1.9 : -1.9, set.along.long * cap(a, 0.04, 0.96)),
+          'idle-talking',
+          {
+            yaw: 'gutter',
+            tray: true,
+            slow: 0.95,
+          },
+        );
         this.#at(u + 0.005, 'cry', p.id);
         a += step * (0.13 + 0.1 * this.r('days'));
         if (a > 1.02 || a < -0.02) a = step > 0 ? 0.1 : 0.9;
         u += 0.012;
       }
-      u = this.#go(p, u, this.front(b, 2.2, -0.6), 'idle-talking', { yaw: 'in', tray: true });
+      u = this.#go(p, u, this.front(b, 2.2, -0.6), 'idle-talking', { yaw: this.face(b, true), tray: true });
       this.#at(u + 0.003, 'back', p.id);
       this.#in(p, u + 0.008);
     }
@@ -545,11 +575,11 @@ export class Street {
       s.busy[p.id] = 1;
       let u = 0.2;
       for (let i = 0; i < 9; i++) {
-        u = this.#go(p, u, [set.r + 0.95, span[0] + (span[1] - span[0]) * (0.95 - i * 0.1)], 'rake', { yaw: 'gutter', barrow: true, slow: 0.9 }); // prettier-ignore
+        u = this.#go(p, u, this.on(0.95, set.along.long * (0.95 - i * 0.1)), 'rake', { yaw: 'gutter', barrow: true, slow: 0.9 }); // prettier-ignore
         this.#at(u + 0.012, 'rake', p.id);
         u += 0.026;
       }
-      u = this.#go(p, u, [set.gate[0] + 5, set.gate[1]], 'in', { in: true, barrow: true, slow: 0.9 }); // out of the gate with it
+      u = this.#go(p, u, this.beyond, 'in', { in: true, barrow: true, slow: 0.9 }); // out of the gate with it
       this.#at(u, 'paid', p.id);
       this.#in(p, u + 0.06);
     }
@@ -563,17 +593,17 @@ export class Street {
       const p = free(h);
       if (!p) continue;
       s.busy[p.id] = 1;
-      let u = this.#go(p, 0.13 + 0.02 * this.r('days'), set.hire ? [set.hire[0] + 2 * this.r('days'), set.hire[1] + 0.06 * this.r('days')] : [set.gate[0] - 13 - 5 * this.r('days'), set.gate[1] + (span[1] > set.gate[1] ? 1 : -1) * (0.012 + 0.034 * this.r('days'))], 'idle-foldarms'); // prettier-ignore
+      let u = this.#go(p, 0.13 + 0.02 * this.r('days'), set.hire ? [set.hire[0] + 3 * this.r('days') - 1.5, set.hire[1] + 3 * this.r('days') - 1.5] : this.within(13 + 5 * this.r('days'), 2.5 + 7 * this.r('days')), 'idle-foldarms'); // prettier-ignore
       u = Math.max(u, 0.17);
       const some = left.splice(0, 3);
       if (some.length && h.home === null && this.r('days') < 0.35) left.unshift(...some.splice(0)); // who lets somebody from the gate carry their grain?
       for (const o of some) {
         if (u > 0.58) break; // it is there tomorrow too
         const to = s.houses[o.to];
-        u = this.#go(p, u + 0.004, set.store, 'interact', { yaw: 'in' });
+        u = this.#go(p, u + 0.004, set.store, 'interact', { yaw: set.store[2] ?? 'gutter' });
         this.#at(u + 0.006, 'lift', p.id, o.id);
         u = this.#go(p, u + 0.008, this.front(to, 1.5, -1.6), 'interact', {
-          yaw: 'in',
+          yaw: this.face(to, true),
           load: o.what,
           slow: 1.05,
         });
@@ -584,7 +614,7 @@ export class Street {
       else if (this.r('days') < 0.72) {
         // the wall always needs somebody
         s.idle.push(p.id);
-        u = this.#go(p, u, [set.gate[0] + 5, set.gate[1]], 'in', { in: true });
+        u = this.#go(p, u, this.beyond, 'in', { in: true });
         this.#at(0.6, 'hired', p.id);
         this.#in(p, 0.62 + 0.03 * this.r('days'));
       } else {
@@ -614,9 +644,9 @@ export class Street {
       for (const q of l.splice(0, set.hire ? 1 : 2)) {
         set.haul.takes(q.id);
         d.l.push({ id: q.id, what: q.what, at: 0 });
-        u = this.#go(p, u + 0.004, q.at, 'interact', { yaw: 'in' });
+        u = this.#go(p, u + 0.004, q.at, 'interact', { yaw: q.at[2] ?? 'gutter' });
         this.#at(u + 0.006, 'load', id, q.id);
-        u = this.#go(p, u + 0.008, q.door, 'interact', { yaw: 'in', slow: 1.05 });
+        u = this.#go(p, u + 0.008, q.door, 'interact', { yaw: q.door[2] ?? 'gutter', slow: 1.05 });
         this.#at(u + 0.004, 'unload', id, q.id);
         u += 0.01;
       }
@@ -631,25 +661,23 @@ export class Street {
   // Stalls stand on the street every other day. While the wall-penny is counted none may, and on a day of the city's own none at all.
   spots() {
     if (this.kept) return this.kept;
+    // each: [x, z, yaw], which way whoever sells there looks
     const { set } = this,
-      l = [];
-    // where the street is narrow they stand in its little squares, three in each
-    if (set.squares) {
-      for (const d of [0, -4, 4])
-        for (const { r, a, side } of set.squares)
-          l.push([Math.round((r + side * 3.7) * 100) / 100, Math.round((a + d / r) * 1e5) / 1e5, side]);
-      return (this.kept = l);
-    }
-    for (let i = 0; i < 40 * this.k && l.length < Math.round(12 * this.k); i++) {
-      const a = set.span[0] + (set.span[1] - set.span[0]) * (0.08 + 0.84 * ((i * 0.618) % 1)),
-        side = i % 2 ? 1 : -1,
-        r = set.r + side * 3.5;
-      if (set.homes.some(o => !this.off(o) && Math.sign(o.r - set.r) === side && Math.abs(o.a - a) * r < 2.5))
-        continue;
-      if (set.stands?.some(q => Math.hypot(q[0] - r, (q[1] - a) * r) < (q[2] ?? 1) + 2.4)) continue;
-      if (l.some(q => q[2] === side && Math.abs(q[1] - a) * r < 5)) continue;
-      l.push([Math.round(r * 100) / 100, Math.round(a * 1e5) / 1e5, side]);
-    }
+      { along } = set,
+      l = [],
+      put = q => l.push(q.map(near2));
+    // where the street is narrow they stand in its open places
+    if (set.squares) set.squares.forEach(put);
+    else
+      for (let i = 0; i < 40 * this.k && l.length < Math.round(12 * this.k); i++) {
+        const s = along.long * (0.08 + 0.84 * ((i * 0.618) % 1)),
+          side = i % 2 ? 1 : -1,
+          [x, z, dx, dz] = along.at(s, side * Math.max(1.5, along.half - 1.6), true);
+        if (set.homes.some(o => !this.off(o) && sign(o.side) === side && Math.abs(o.s - s) < 2.5)) continue;
+        if (set.stands?.some(q => hypot(q[0] - x, q[1] - z) < (q[2] ?? 1) + 2.4)) continue;
+        if (l.some(q => hypot(q[0] - x, q[1] - z) < 5)) continue;
+        put([x, z, Math.atan2(-dz * side, dx * side)]);
+      }
     return (this.kept = l);
   }
   #market() {
@@ -660,27 +688,29 @@ export class Street {
         ...this.houses.filter(h => (h.trade === 'spinner' || HIRED.has(h.trade)) && h.coin > 4 && has(h)),
       ];
     if (s.shut) return;
-    this.spots().forEach(([r, a, side], i) => {
+    this.spots().forEach(([x, z, yaw], i) => {
       const h = l[i],
         p = h && this.fit(h).find(p => this.free(p));
       if (!p || (s.count && !s.market)) return;
       const dares = s.count && h.coin < 5 && p.bold > 0.55,
         begin = s.count && !dares ? 0.47 : 0.165 + 0.02 * this.r('days');
       s.busy[p.id] = 1;
-      let u = this.#go(p, begin, [r + side * 1.25, a], 'interact', { yaw: 'gutter' });
+      const at = [near2(x - sin(yaw) * 1.25), near2(z - cos(yaw) * 1.25)],
+        more = { yaw, sells: true };
+      let u = this.#go(p, begin, at, 'interact', more);
       this.#at(
         u + 0.012,
         'up',
         h.id,
         i,
-        [r, a, side],
+        [x, z, yaw],
         h.trade in CRAFTS ? h.trade : RESOLD[Math.floor(hash(h.folk[0], 1, 964) * RESOLD.length)],
       );
       u += 0.016;
-      this.s.way[p.id].push([u, u, r + side * 1.25, a, 'idle-talking', { yaw: 'gutter' }]);
+      this.s.way[p.id].push([u, u, ...at, 'idle-talking', more]);
       for (let k = 0; k < 4; k++) this.#at(u + (0.62 - u) * ((k + 0.7) / 4), 'sells', h.id);
       this.#at(0.63, 'down', h.id);
-      this.s.way[p.id].push([0.622, 0.622, r + side * 1.25, a, 'interact', { yaw: 'gutter' }]);
+      this.s.way[p.id].push([0.622, 0.622, ...at, 'interact', more]);
       this.#in(p, 0.64);
     });
   }
@@ -690,16 +720,19 @@ export class Street {
       h = this.houses.find(h => h.trade === 'reckoner' && h.home !== null),
       p = h && this.fit(h).find(p => this.free(p));
     if (!p) return;
-    const l = this.houses.filter(q => q.home !== null && q !== h).sort((x, y) => this.home[x.home].a - this.home[y.home].a)
-        .filter((q, i) => (i + Math.floor(s.d / WEEK)) % Math.round(this.k) === 0), // on a long street half of them one week, half the next
+    const l = this.houses.filter(q => q.home !== null && q !== h).sort((x, y) => this.home[x.home].s - this.home[y.home].s)
+        .filter((q, i, l) => (i + Math.floor(s.d / WEEK)) % Math.max(1, Math.ceil(l.length / 26)) === 0), // of many doors half of them one week, half the next
       men = this.houses.filter(q => q.trade === 'guard').map(q => this.fit(q).find(p => this.free(p))).filter(Boolean).slice(0, 2); // prettier-ignore
     for (const q of [p, ...men]) s.busy[q.id] = 1;
     let u = 0.19;
     s.party = [p.id, ...men.map(m => m.id)];
     for (const q of l) {
-      const v = this.#go(p, u, this.front(q, 2.1), 'idle-talking', { yaw: 'in' });
+      const v = this.#go(p, u, this.front(q, 2.1), 'idle-talking', { yaw: this.face(q, true) });
       men.forEach((m, i) =>
-        this.#go(m, u, this.front(q, 3.1, i ? 1.1 : -1.1), 'idle-a', { yaw: 'in', gear: 'spear' }),
+        this.#go(m, u, this.front(q, 3.1, i ? 1.1 : -1.1), 'idle-a', {
+          yaw: this.face(q, true),
+          gear: 'spear',
+        }),
       );
       this.#at(v + 0.004, 'count', q.id);
       u = v + 0.0065;
@@ -720,12 +753,12 @@ export class Street {
         .filter(q => q.late > 0 && q.home !== null && s.doors[q.home] === h.id)
         .slice(0, 3);
       for (const q of late) {
-        u = this.#go(p, u, this.front(q, 1.9), 'idle-talking', { yaw: 'in', slow: 1 });
+        u = this.#go(p, u, this.front(q, 1.9), 'idle-talking', { yaw: this.face(q, true), slow: 1 });
         this.#at(u + 0.006, 'asks', h.id, q.id);
         u += 0.014;
       }
-      u = this.#go(p, u, [set.r - 1.3, set.span[0] + (set.span[1] - set.span[0]) * (0.2 + 0.6 * this.r('days'))], 'idle-foldarms', { slow: 0.95 }); // prettier-ignore
-      u = this.#go(p, u + 0.02, [97.4 - 0.8 * this.r('days'), set.store[1]], 'idle-talking', { slow: 1 });
+      u = this.#go(p, u, this.on(-1.3, set.along.long * (0.2 + 0.6 * this.r('days'))), 'idle-foldarms', { slow: 0.95 }); // prettier-ignore
+      u = this.#go(p, u + 0.02, this.town(this.r('days')), 'idle-talking', { slow: 1 });
       this.#in(p, 0.55 + 0.1 * this.r('days'));
     }
   }
@@ -736,7 +769,7 @@ export class Street {
     s.watch = l.slice(0, 2).map(p => p.id);
     l.slice(0, 2).forEach((p, i) => {
       const w = s.way[p.id],
-        end = k => [set.r + (i ? 1.7 : -1.7), set.span[k % 2] + (k % 2 ? -0.03 : 0.03)],
+        end = k => this.on(i ? 1.7 : -1.7, k % 2 ? set.along.long - 5 : 5),
         more = { light: true, gear: 'spear', slow: 1 };
       const day = w.splice(1);
       w[0] = [0, 0, ...(ends[p.id] && s.way[p.id] ? ends[p.id].slice(2, 4) : end(i)), 'idle-a', more];
@@ -744,7 +777,17 @@ export class Street {
       for (let k = i + 1; u < 0.1; k++) u = this.#go(p, u + 0.006, end(k), 'idle-a', more);
       this.#in(p, u);
       // what they had to do by day comes after that
-      for (const e of day) if (e[0] > w.at(-1)[1]) w.push(e);
+      for (const [j, e] of day.entries()) {
+        const last = w.at(-1);
+        if (e[0] <= last[1]) continue;
+        // where some of it is left out they come from somewhere else, and set out in time
+        if (w.length > 1 && last !== day[j - 1]) {
+          const from = e[1] - this.#long(p.id, last, e.slice(2, 4)) / (1.25 * set.secs);
+          if (from <= last[1]) continue;
+          e[0] = Math.min(e[0], Math.round(from * 1e5) / 1e5);
+        }
+        w.push(e);
+      }
       u = BELL - 0.015;
       if (w.at(-1)[1] > u) return;
       for (let k = i; u < 0.985; k++) {
@@ -761,7 +804,8 @@ export class Street {
   #rest(h) {
     const { s, set } = this,
       r = () => this.r('days'),
-      along = (a, m) => cap(a + m / set.r, set.span[0] + 0.02, set.span[1] - 0.02);
+      { long } = set.along,
+      by = m => cap(this.home[h.home].s + m, 4, long - 4); // somewhere along the street from their door
     for (const i of h.folk) {
       const p = s.people[i],
         age = this.age(p);
@@ -772,10 +816,11 @@ export class Street {
         // a place with people going by: the baker's, the gate, the foot of the ramp
         const k = this.houses.filter(q => q.home === null).indexOf(h),
           b = this.baker,
-          seen = q => !this.spots().some(o => Math.hypot(o[0] - q[0], (o[1] - q[1]) * set.r) < 3.6), // nobody sits behind a stall
-          l = [b && this.front(b, 0.9, 5), b && this.front(b, 0.9, -5), [set.r + 3, set.span[0] + 0.07], [set.r - 3, set.span[1] - 0.07]].filter(q => q && seen(q)), // prettier-ignore
-          at = l[(k + (s.d >> 2)) % l.length] ?? [set.r + 3, set.span[0] + 0.07];
-        u = this.#go(p, u, [at[0], at[1] + (h.folk.indexOf(i) * 0.9) / at[0]], 'beg', {
+          child = h.folk.indexOf(i) * 0.9,
+          seen = q => !this.spots().some(o => hypot(o[0] - q[0], o[1] - q[1]) < 3.6), // nobody sits behind a stall
+          l = [b && this.front(b, 0.9, 5 + child), b && this.front(b, 0.9, -5 - child), this.on(3, 13 + child), this.on(-3, long - 13 - child)].filter(q => q && seen(q)), // prettier-ignore
+          at = l[(k + (s.d >> 2)) % l.length] ?? this.on(3, 13 + child);
+        u = this.#go(p, u, at, 'beg', {
           yaw: 'gutter',
           begs: true,
           slow: 0.8,
@@ -784,10 +829,9 @@ export class Street {
         this.#in(p, 0.76);
         continue;
       }
-      const [q, a] = this.door(h);
       if (age < 14) {
         for (let k = 0; k < 4 && u < 0.7; k++) {
-          u = this.#go(p, u, [set.r + (r() < 0.5 ? -1 : 1) * (1 + 1.4 * r()), along(a, (r() - 0.5) * 60)], r() < 0.3 ? 'sit-ground-idle' : r() < 0.4 ? 'dance-simple' : 'idle-subtle', { slow: 1.8, yaw: 'any' }); // prettier-ignore
+          u = this.#go(p, u, this.on((r() < 0.5 ? -1 : 1) * (1 + 1.4 * r()), by((r() - 0.5) * 60)), r() < 0.3 ? 'sit-ground-idle' : r() < 0.4 ? 'dance-simple' : 'idle-subtle', { slow: 1.8, yaw: 'any' }); // prettier-ignore
           u += 0.05 + 0.08 * r();
         }
         this.#in(p, Math.min(0.77, Math.max(u, 0.66 + 0.1 * r())));
@@ -795,12 +839,12 @@ export class Street {
       }
       if (h.trade in CRAFTS && h.stuff > 0 && h.folk.find(i => !s.busy[i]) === i) {
         s.busy[p.id] = 1;
-        this.#go(p, u, this.front(h, 1.1, -2.2), h.trade === 'cobbler' || h.trade === 'cooper' ? 'hammering' : 'fixing-kneeling', { yaw: 'gutter', gear: h.trade === 'cooper' ? 'tool' : undefined }); // prettier-ignore
+        this.#go(p, u, this.front(h, 1.1, -2.2), h.trade === 'cobbler' || h.trade === 'cooper' ? 'hammering' : 'fixing-kneeling', { yaw: this.face(h), gear: h.trade === 'cooper' ? 'tool' : undefined }); // prettier-ignore
         this.#in(p, 0.6 + 0.08 * r());
         continue;
       }
       if (h.trade === 'spinner') {
-        this.#go(p, u, this.front(h, 0.8, 1.9), 'sit-ground-idle', { yaw: 'gutter' });
+        this.#go(p, u, this.front(h, 0.8, 1.9), 'sit-ground-idle', { yaw: this.face(h) });
         this.#in(p, 0.7);
         continue;
       }
@@ -808,7 +852,7 @@ export class Street {
         u += 0.03 + 0.09 * r();
         if (u > 0.68) break;
         const v = r();
-        u = v < 0.4 ? this.#go(p, u, [set.r + (r() < 0.5 ? -2.4 : 2.4), along(a, (r() - 0.5) * 80)], r() < 0.5 ? 'idle-talking' : 'idle-listening', { yaw: 'gutter' }) : v < 0.65 ? this.#go(p, u, this.front(h, 1.4, 1.7), 'sit-ground-idle', { yaw: 'gutter' }) : this.#go(p, u, [96.6 + 0.8 * r(), set.store[1] - 0.03 + 0.14 * (a - (set.span[0] + set.span[1]) / 2) + 0.1 * r()], 'idle-listening'); // prettier-ignore
+        u = v < 0.4 ? this.#go(p, u, this.on(r() < 0.5 ? -2.4 : 2.4, by((r() - 0.5) * 80)), r() < 0.5 ? 'idle-talking' : 'idle-listening', { yaw: 'gutter' }) : v < 0.65 ? this.#go(p, u, this.front(h, 1.4, 1.7), 'sit-ground-idle', { yaw: this.face(h) }) : this.#go(p, u, this.town(r()), 'idle-listening'); // prettier-ignore
       }
       this.#in(p, Math.min(0.78, u + 0.05 + 0.05 * r()));
     }
@@ -984,8 +1028,8 @@ export class Street {
         for (const i in s.stalls) {
           const t = s.stalls[i],
             q = s.houses[t.h],
-            a = t.at[1];
-          if (Math.abs(a - this.home[h.home].a) * this.set.r > 14) continue;
+            o = this.home[h.home];
+          if (hypot(t.at[0] - o.x, t.at[1] - o.z) > 14) continue;
           const n = Math.min(3, q.coin);
           q.coin -= n;
           s.chest += n;

@@ -1,6 +1,7 @@
 // A game controller: which one is held, what its buttons do once when they are pressed, and finding the way through menus with it.
 // Walking and looking with its sticks is in hands.js. Nothing here runs until a controller has been touched.
 //   new Pad({ press: { 0: f }, hold: { 1: on => {} }, playing: () => bool, box: () => the element open now, back: f, pause: f })
+// stick(x, y): the right stick while something is open, for a page that has a use for it (it then says true); else it scrolls.
 // Buttons are numbered as browsers number them: 0 to 3 are A B X Y, 4 to 7 the shoulders and triggers, 8 and 9 the small ones in the middle, 10 and 11
 // the sticks pressed in, 12 to 15 the cross.
 let barred = false;
@@ -30,8 +31,8 @@ export function shake(k, ms = 90) {
 
 const START = 9;
 export class Pad {
-  constructor({ press = {}, hold = {}, playing, box, back, pause, onFirst }) {
-    Object.assign(this, { press, hold, playing, box, back, pause, onFirst, was: [], wait: 0 });
+  constructor({ press = {}, hold = {}, playing, box, back, pause, onFirst, stick }) {
+    Object.assign(this, { press, hold, playing, box, back, pause, onFirst, stick, was: [], wait: 0 });
     const go = () => {
       if (this.running) return;
       this.running = true;
@@ -81,7 +82,10 @@ export class Pad {
       const e = this.#here(box);
       return e ? e.click() : this.#first(box);
     }
-    if (Math.abs(p.axes[3] ?? 0) > 0.2) box.scrollTop += p.axes[3] * 14;
+    const over = [p.axes[2] ?? 0, p.axes[3] ?? 0].map(a => (Math.abs(a) > 0.2 ? a : 0));
+    if (this.stick?.(...over)) {
+      // whatever is open moves by itself
+    } else if (over[1]) box.scrollTop += over[1] * 14;
     const x =
         (now[15] ? 1 : 0) - (now[14] ? 1 : 0) || (Math.abs(p.axes[0]) > 0.55 ? Math.sign(p.axes[0]) : 0),
       y = (now[13] ? 1 : 0) - (now[12] ? 1 : 0) || (Math.abs(p.axes[1]) > 0.55 ? Math.sign(p.axes[1]) : 0);
@@ -93,7 +97,11 @@ export class Pad {
   }
   #all(box) {
     return [...box.querySelectorAll('button,summary,input,a[href]')].filter(
-      e => !e.disabled && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden',
+      e =>
+        !e.disabled &&
+        e.getClientRects().length &&
+        getComputedStyle(e).visibility !== 'hidden' &&
+        (e.checkVisibility?.() ?? true), // not what is folded away
     );
   }
   #here(box) {
@@ -118,7 +126,9 @@ export class Pad {
     }
     const a = e.getBoundingClientRect();
     let best = null,
-      least = 1e9;
+      least = 1e9,
+      aside = null, // nothing straight beside it: then whatever stands wholly on that side
+      nearest = 1e9;
     for (const o of this.#all(box)) {
       if (o === e) continue;
       const b = o.getBoundingClientRect(),
@@ -127,13 +137,19 @@ export class Pad {
         dy = (b.top + b.bottom - a.top - a.bottom) / 2,
         along = x ? dx * x : dy * y,
         across = x ? gap(a.top, a.bottom, b.top, b.bottom) : gap(a.left, a.right, b.left, b.right);
-      if (along < 5 || (x && across > 8)) continue;
+      if (along < 5) continue;
+      if (x && across > 8) {
+        const d = along + across;
+        if (gap(a.left, a.right, b.left, b.right) > 0 && d < nearest) [aside, nearest] = [o, d];
+        continue;
+      }
       const far = along + across * 0.4 + Math.abs(x ? dy : dx) * 0.05;
       if (far < least) {
         least = far;
         best = o;
       }
     }
-    this.#to(best);
+    if (!best && !aside && y) box.scrollTop += y * 160; // only words from here on
+    this.#to(best ?? aside);
   }
 }

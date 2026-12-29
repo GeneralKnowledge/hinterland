@@ -23,7 +23,10 @@ export const KINDS = [...WOOD];
 for (const k of [...VALE, PALM, ACACIA, TAMARISK]) if (!KINDS.some(o => o.name === k.name)) KINDS.push(k);
 const BY = Object.fromEntries(KINDS.map((k, i) => [k.name, i])),
   FROM_VALE = VALE.map(k => BY[k.name]);
+// Where trees have been cut down for good, because people live there: country.js says. r: how far round.
+export const felled = { test: () => false };
 export function plant(x, z, a, b) {
+  if (felled.test(x, z, 1.3 + 3.4 * a)) return null; // most went into the fires; a few were left for the shade
   const w = shares(x, z),
     v = w[VERDURE],
     f = w[WEALD];

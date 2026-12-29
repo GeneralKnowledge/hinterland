@@ -6,35 +6,22 @@ import { Leaf } from 'base/leaf.js';
 import { POSTS } from 'base/court.js';
 import { YEAR } from 'base/world.js';
 import { wind } from './asking.js';
+import { court } from './greats.js';
 
-const TAU = Math.PI * 2,
-  SEAT = TAU / 8,
-  STORE = TAU / 16, // the granary, the hall behind the market that the porters fetch from
-  GIFT = 10,
+const GIFT = 10,
   SWAY = 20,
   SECRET = 8,
-  out = a => Math.PI / 2 - a,
   many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`,
   cap = s => s[0].toUpperCase() + s.slice(1);
-// Which of the city's thousand they are, what they wear, and where they are by day: [r, a, street, what they do]; there: in Hartholm, whose granary and
-// first gate are on another side.
+// Which of the city's thousand they are, what they wear, and where they are by day: at which place of the plan, how far across it and how far out from its
+// front (for the seat: from the throne), and what they do there.
 export const COURT = {
-  985: { role: 'ear', dye: 13, at: [32.4, SEAT + 1.5 / 32, 40, 'idle-listening'] },
-  986: { role: 'coin', dye: 4, at: [44, SEAT + 0.3, 40, 'idle-foldarms'] },
-  987: { role: 'judge', dye: 15, at: [44, SEAT - 0.3, 40, 'idle-subtle'] },
-  988: {
-    role: 'grain',
-    dye: 9,
-    at: [83.4, STORE + 1.6 / 83, 82, 'idle-foldarms'],
-    there: [83.4, (3.5 * TAU) / 8 + 1.6 / 83, 82, 'idle-foldarms'],
-  },
-  989: {
-    role: 'roads',
-    dye: 7,
-    at: [204, 0.03, 186, 'idle-listening'],
-    there: [204, TAU / 4 + 0.03, 186, 'idle-listening'],
-  },
-  984: { role: 'regent', dye: 6, at: [32.4, SEAT - 1.5 / 32, 40, 'idle-foldarms'] },
+  985: { role: 'ear', dye: 13, at: ['seat', 1.5, 0.4, 'idle-listening'] },
+  986: { role: 'coin', dye: 4, at: ['seat', 6.2, 4.6, 'idle-foldarms'] },
+  987: { role: 'judge', dye: 15, at: ['seat', -6.4, 4.2, 'idle-subtle'] },
+  988: { role: 'grain', dye: 9, at: ['granary', 2.4, 0.7, 'idle-foldarms'] },
+  989: { role: 'roads', dye: 7, at: ['gate', 1.8, -24, 'idle-listening'] },
+  984: { role: 'regent', dye: 6, at: ['seat', -1.5, 0.4, 'idle-foldarms'] },
 };
 const BY = Object.fromEntries(Object.entries(COURT).map(([i, o]) => [o.role, { ...o, i: +i }]));
 
@@ -58,12 +45,15 @@ export class Hall {
     const p = this.has(role);
     return p && (role === 'regent' || p !== this.court.regent) ? p : null;
   }
-  static spot(m, k, slot, make) {
+  static spot(m, k, slot, make, site) {
     const part = (((k * slot) % 1) + 1) % 1,
-      [r, a, street, act] = m.post ?? BY[m.role].at,
+      [kind, u, v, act] = BY[m.role].at,
       night = part > 0.66 && part < 0.97,
-      yaw = out(a) + Math.PI;
-    return night ? make(r, a, 'in', { in: true, street }) : make(r, a, act, { yaw, street });
+      p = site.place(kind),
+      G = site.gates[0],
+      [x, z] = p ? site.from(p, u, v + (kind === 'seat' ? court(p).throne : p.deep / 2)) : G.at(v, u),
+      o = kind === 'seat' ? { via: [site.from(p, 0, p.deep / 2 + 0.8)], place: 'seat' } : {};
+    return make(x, z, night ? 'in' : act, { in: night, yaw: (p ?? G).yaw + Math.PI, ...o });
   }
   // The names of today for the bodies of the city's thousand.
   update(folk) {
@@ -74,7 +64,7 @@ export class Hall {
         p = this.here(role);
       if (!m) continue;
       if (!m.post) {
-        m.post = (this.city.name !== 'meridian' && BY[role].there) || BY[role].at;
+        m.post = true;
         Object.assign(m.p, { rank: 1, trade: role === 'coin' || role === 'judge' ? 'reckoner' : 'landlord' }); // what they wear (base/clothes.js)
       }
       m.gone = !p;
@@ -158,6 +148,7 @@ export class Hall {
   }
   meet(role) {
     this.leaf ??= new Leaf({
+      low: true,
       title: () => this.has(this.open)?.name ?? 'Nobody',
       lines: () => this.#page(),
       onShut: () => this.g.shell.play(),

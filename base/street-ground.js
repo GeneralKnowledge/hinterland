@@ -34,7 +34,7 @@ float heaped(vec2 rel,float h,float d,vec3 g,float wide,float tall,inout vec3 al
 export const STREET = /* glsl */ `
 ${SOIL}
 float street(vec2 w,float d,float inside,float bare,float trod,float grand,float dry,float stone0,inout vec3 alb,inout vec2 bump,inout float cover,inout float pool){
-  vec4 b=texture2D(tN,w/4.),f=texture2D(tN,w*.75),g=texture2D(tN,w/32.);float near=1.-smoothstep(22.,80.,d);
+  vec4 g=texture2D(tN,w/32.),b=texture2D(tN,astray(w/4.,g,1.2)),f=texture2D(tN,astray(w*.75,b,.7));float near=1.-smoothstep(22.,80.,d);
   // trodden earth: paler and dusty at the sides, dark and beaten where most go, and there the rain stands in it
   float mud=smoothstep(.25,.75,trod+(b.x-.5)*.3)*(1.-dry),edge0=inside+((b.z-.5)*.7+(f.w-.5)*.3)*(1.-.85*grand);
   vec3 earth=soilOf(b,f,mud,dry);

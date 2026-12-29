@@ -72,7 +72,7 @@ void main(){
   vec2 rel=vP.xz;float d=length(vP);vec3 V=-vP/d;vec4 a=clipTex(tA,rel);
   vec3 n=normalize(vec3(a.x,sqrt(max(.04,1.-a.x*a.x-a.y*a.y)),a.y));
   float wet=sat(-a.z),bare1=sat(a.z),wood=a.w,y=vP.y+uCam.y;vec2 w=uCamMod+rel,W=uCam.xz+rel;
-  vec4 n0=texture2D(tN,w/256.),n1=texture2D(tN,w/64.),n2=texture2D(tN,w/8.),n3=texture2D(tN,w/2.);vec4 big=texture2D(tN,W/1900.);
+  vec4 n0=texture2D(tN,w/256.),n1=texture2D(tN,astray(w/64.,n0,.9)),n2=texture2D(tN,astray(w/8.,n1,1.3)),n3=texture2D(tN,astray(w/2.,n2,.8));vec4 big=texture2D(tN,W/1900.);
   n1=mix(n1,texture2D(tN,W/870.),smoothstep(250.,1300.,d));n2=mix(n2,texture2D(tN,W/210.+.2),smoothstep(90.,600.,d)); // nothing repeats in sight
   // meadow: from blue green in the hollows to straw on the dry rises
   vec3 mead=mix(vec3(.052,.092,.026),vec3(.125,.150,.042),smoothstep(.25,.8,n0.x*.6+n1.y*.4));mead=mix(mead,vec3(.205,.190,.070),smoothstep(.62,.95,n1.x*.55+big.x*.5)*.55);
@@ -82,7 +82,7 @@ void main(){
   #endif
   if(uYear.z>0.)mead=paled(mead,uYear.z*(.35+.6*n1.x));
   // forest floor: litter, moss and earth
-  vec4 g4=texture(tM,vec3(w/2.56,3.));
+  vec4 g4=texture(tM,vec3(astray(w/2.56,n2.yxzw,.7),3.));
   vec3 litter=mix(vec3(.060,.040,.022),vec3(.125,.080,.038),g4.y)*(.6+.8*g4.x),moss=mix(vec3(.045,.085,.014),vec3(.095,.150,.024),n2.y*.6+n3.x*.4);
   float ms=smoothstep(.40,.62,n1.y*.55+n2.x*.45);vec3 woodland=mix(litter,moss,ms);
   vec2 lay=vec2(0.);
@@ -140,7 +140,7 @@ void main(){
   #ifdef LITTER
   leaf=shed*shadeW; // there the leaves have a relief of their own
   #endif
-  if(d<50.&&leaf<1.){float by=(1.-leaf)*(1.-smoothstep(14.,50.,d)),bare2=max(dug,shadeW*(1.-ms*.75)*(1.-crowns));vec4 n5=texture2D(tN,w*1.5);
+  if(d<50.&&leaf<1.){float by=(1.-leaf)*(1.-smoothstep(14.,50.,d)),bare2=max(dug,shadeW*(1.-ms*.75)*(1.-crowns));vec4 n5=texture2D(tN,astray(w*1.5,n3,.7));
     float tuft=(1.-max(dug,shadeW))*(1.-steep);bump+=((g4.zw-.5)*(2.3*bare2+.4*tuft)+(n5.zw-.5)*(.9-.4*bare2))*by;
     alb*=mix(1.,mix(.50+1.0*n5.x,.84+.32*g4.x,bare2),by);alb=mix(alb,soil*1.15,tuft*by*.55*smoothstep(.50,.30,n5.x*.6+n3.x*.4));}
   // living rock, seen from whichever side it faces, with green on its ledges

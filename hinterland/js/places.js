@@ -132,7 +132,7 @@ export class Places {
   // ---------------------------------------------------------------- who is where
   // A spot in one of these places, for city.js: with `via`, the way in from the street.
   #in(kind, q, act, o = {}) {
-    act = this.#can(act ?? q.act);
+    act = this.can(act ?? q.act);
     const p = this.of[kind],
       [x, z] = this.on(p, q.x, q.z);
     return {
@@ -147,7 +147,7 @@ export class Places {
     };
   }
   // What there is a movement for, or else the nearest thing to it.
-  #can(act = 'idle-a') {
+  can(act = 'idle-a') {
     const { moves } = this.city.g.stage;
     return moves?.has(act) || moves?.uses?.[act]
       ? act
@@ -391,6 +391,7 @@ export class Places {
     const pair = [f.a, f.b].map(i => folk[REGULAR + i]),
       seen = pair.map(m => people.list.find(o => o.p === m.p && !o.dead));
     if (seen.some(o => !o || o.fray)) return;
+    f.seen = true;
     this.fight = { a: f.a, b: f.b, t: 0, next: 0, words: WHY[f.why](f.n) };
     pair.forEach((m, i) => {
       const q = p.plan.spots.brawl[i],
@@ -563,8 +564,12 @@ export class Places {
       return `If ${g[0] === 'you' ? 'that stranger' : T.name(+g[0])} comes over here, I shall not be answerable.`;
     if (n % 3 === 2 && o) return `Do not tell ${T.name(+o[0])} I am here. It is only ${o[1]}.`;
     const k = T.tells(i, n);
-    if (!k) return null;
-    const node = this.city.g.roads,
+    return k && this.heard(k);
+  }
+  // Something that is told on: { e: the deed, from: who told them, as tavern.js has it }.
+  heard(k) {
+    const T = this.works.tavern,
+      node = this.city.g.roads,
       line = told(k.e, id => (id === 'you' ? 'somebody on foot' : node.name1(id))).replace(
         'in the tavern in The',
         'in The',

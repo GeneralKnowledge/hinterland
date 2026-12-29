@@ -858,7 +858,7 @@ export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4,
   // `hood` for somebody who has lived outside: bare arms, wild hair, and what they have painted themselves with, if anything.
   WILD = { none: 5, ash: 6, clay: 7, red: 8, blue: 9 };
 const FURS = ~(WEAR.helmet | WEAR.plates | WEAR.shield | WEAR.tall); // whatever is not armour
-// What the one with this number puts on out there, so that no two look alike: { wear, tall, build }. sign: the animal they all hold to, or null; first: whoever
+// What the one with this number puts on out there, so that no two look alike: { wear, build }. sign: the animal they all hold to, or null; first: whoever
 // leads them. Everything follows from the number, so it is the same every time.
 export function guise(id, { sign = null, skins = 1, first = false } = {}) {
   const h = k => hash(id, k, 1552),
@@ -878,7 +878,7 @@ export function guise(id, { sign = null, skins = 1, first = false } = {}) {
   if (has(7, 0.45) || first) wear += teeth;
   if (h(8) < 0.5) wear += bare;
   if (h(9) < 0.3) wear += scar;
-  return { wear, tall: 0.9 + 0.2 * h(10), build: h(11) + h(12) - 0.7 };
+  return { wear, build: h(11) + h(12) - 0.7 };
 }
 export class Crowd {
   // uFolk: { value: [colour of each people] }; uFire: { value: Vector4 }, the nearest fire and how strong it is. mat: what things made with a Mason
@@ -1140,7 +1140,7 @@ export class Crowd {
     }
     let gear = D[n * 4 + 2];
     // a hoe or a basket that is held for real, or was put away for now
-    if (k.has && k.sit <= 0.5 && (p.gear === GEAR.tool || p.gear === GEAR.basket || /^(march|display)$/.test(p.act))) gear += -1 - p.gear;
+    if (k.has && k.sit <= 0.5 && (p.gear === GEAR.tool || p.gear === GEAR.basket || /^(march|display|bears)$/.test(p.act))) gear += -1 - p.gear;
     D[n * 4 + 2] = gear;
     H[n * 4 + 1] = (B.shut[0] ? 1 : 0) + (B.shut[1] ? 2 : 0); // which hands are closed
   }
@@ -1347,7 +1347,7 @@ export class Throng {
   add(x, y, z, yaw, tall, clip, t, folk, tone, hood, gear, fit = NONE, w = 1) {
     const { base: b, table, pictures } = this;
     if (this.n >= this.max) return;
-    const [first, rows, long] = table.at[clip] ?? table.at['idle-a'],
+    const [row, rows, long] = table.at[clip] ?? table.at['idle-a'],
       X = x - b.x,
       Y = y - b.y,
       Z = z - b.z,
@@ -1369,7 +1369,10 @@ export class Throng {
     let o = this.bodies;
     if (p && (this.px * tall) / d < p.sharp * FAR) o = this.flat;
     else if (w < 0.5) return;
-    const n = o.n++,
+    // near enough to see it, not everybody walks in the same way
+    const many = o === this.bodies && table.many[clip],
+      first = many ? many[Math.floor(tone * 997) % many.length] : row,
+      n = o.n++,
       { at } = o;
     this.n++;
     at.aAt.setXYZW(n, X, Y, Z, tall);

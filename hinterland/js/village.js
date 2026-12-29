@@ -74,6 +74,8 @@ export class Village {
     this.L.omens.begin(); // what somebody says will happen (lives/omens.js)
     this.L.signs.begin(this.g.st.seed); // when the sun goes dark, and who knows of it (lives/signs.js)
     this.L.feasts.begin(); // the four days a year that everybody keeps (lives/feasts.js)
+    this.L.marked.begin(); // what all of it does to them (lives/marked.js)
+    if (!this.L.dealings.r) this.L.dealings.begin(); // what they want of each other, and the ways they go about it (lives/dealings.js)
     this.L.company.begin(); // who goes with whom, and what comes of it (lives/company.js)
     const o = hut() ?? { x: set.places[TOWN].at[0] + 260, z: set.places[TOWN].at[1] };
     this.L.healer.begin([Math.round(o.x), Math.round(o.z)]); // somebody may go and live in the wood, and make medicine (lives/healer.js)
@@ -175,6 +177,18 @@ export class Village {
     const { L, b, world } = this,
       { at, rest } = L;
     this.done = b.day;
+    // whoever asks base/memory.js about one of them is told from their own book
+    const all = this.g.roads?.trade?.lives;
+    if (all) {
+      L.marked.also = p => all.own(p).filter(m => m.day <= b.day + this.from + 1).map(m => ({ ...m, day: m.day - this.from })); // prettier-ignore
+      all.elsewhere = id => {
+        if (!/^p\d+$/.test(id) || !b.w.people.some(o => o.id === id)) return null;
+        const l = L.marked.life(id, false),
+          moments = l.moments.map(m => ({ ...m, day: m.day + this.from })),
+          spells = l.spells.map(s => ({ ...s, from: s.from + this.from, until: s.until === undefined ? undefined : s.until + this.from })); // prettier-ignore
+        return { ...l, moments, spells };
+      };
+    }
     for (const [place, s] of [
       [TOWN, at.town],
       [FARM, at.village],
@@ -233,6 +247,8 @@ export class Village {
         name: r.name,
         born: r.born + this.from,
         sex: r.sex,
+        grows: L.grows(p),
+        thin: L.rest.thin?.[p]?.thin,
         rank:
           L.job(p)?.what === 'leader'
             ? undefined
@@ -281,7 +297,7 @@ export class Village {
       afoot = this.g.roads?.trade?.jobs?.afoot?.(); // who of them is on an errand, which base/trade.js keeps
     if (afoot && (afoot.has?.(p) ?? afoot.includes(p))) return { doing: 'travelling' };
     if (this.g.healing?.away(p, t)) return { doing: 'travelling' }; // has gone to fetch the healer
-    if (!b.is(p) || b.get(p).ill) return null;
+    if (!b.is(p) || b.get(p).ill || L.marked.low(p)) return null;
     const yard = this.g.churchyard?.abouts(p, t); // at a grave, or in the church
     if (yard) return yard;
     const feast = this.g.feastday?.abouts(p, t); // four days a year, and the days before
@@ -401,6 +417,8 @@ export class Village {
       .map(w => said.want(p, w))
       .filter(Boolean)
       .slice(0, 2);
+    const heavy = said.heavy(p);
+    if (heavy.length) l.push({ head: 'What stays with them' }, ...heavy.map(text => ({ text })));
     if (wants.length) l.push({ head: 'On their mind' }, ...wants.map(text => ({ text })));
     const weight = said.weight(p);
     if (weight) l.push({ head: 'Who owes whom' }, { text: weight });

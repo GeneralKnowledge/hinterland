@@ -40,6 +40,7 @@ export function saving(g) {
     farms: g.farms.save(),
     paths: g.paths.save(),
     fallen: g.fallen.save(),
+    stains: g.clearing.save(),
   });
   shell.state = () => ({ ...saved(), worlds: worlds() });
   // Every part of the world is given what it had, or begins anew. In this order: the roads and the standing need the ledger, and what
@@ -72,6 +73,7 @@ export function saving(g) {
     craft.begin();
     hush();
     g.fallen.load(l.fallen);
+    g.clearing.load(l.stains);
   }
   function afresh(seed, valley) {
     begin(st, { seed, era: START });

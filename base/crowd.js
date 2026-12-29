@@ -1039,7 +1039,7 @@ export class Crowd {
       }
       k.x = p.x;
       k.z = p.z;
-      k.y += (p.y - k.y) * (far > 0 ? e(12) : 1);
+      k.y += (p.y - k.y) * (far > 0 && !p.piece ? e(12) : 1);
       k.go += (Math.min(this.moves ? 4 : 1.6, v / (1.35 * tall)) - k.go) * e(7);
       k.ph += (far / (0.68 * tall * (0.55 + 0.45 * Math.max(0.6, k.go)))) * 3.14159 * (v > 0.05 ? 1 : 0);
       // flips: how often they have rolled over, for which a pose does the turning

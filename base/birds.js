@@ -14,6 +14,7 @@ export const LOOKS = {
   drake: 6,
   duck: 7,
   sand: 8,
+  starling: 9,
 }; // pied: a magpie, with its long tail; heron: legs trailing behind; sand: a sandgrouse
 function body() {
   // a bird a metre across the wings, flying towards -z
@@ -78,6 +79,16 @@ function body() {
   return g;
 }
 const R = (a, b) => a + (b - a) * Math.random();
+// How a flock flies and sits, as dials. cling: how hard each keeps to its seven nearest; even: how far it turns as they do; wild: how sharply all of them wheel;
+// bound: 0..1 a few beats and then the wings shut, up and down, as finches fly; ripple: metres a second at which an alarm goes through them; restless: how
+// often in a minute one that sits changes its place; hops: 0..1 how much they go about on the ground when they feed there.
+export const WAYS = {
+  any: { cling: 0.22, even: 0.7, wild: 1, bound: 0, ripple: 45, restless: 1.2, hops: 0.4 },
+  dark: { restless: 1.6, hops: 1 }, // crows
+  pied: { restless: 3, hops: 1, bound: 0.15 },
+  bright: { restless: 4, bound: 0.75, hops: 1, wild: 1.4 }, // finches
+  starling: { cling: 0.24, even: 2, wild: 2.6, ripple: 60, restless: 5 },
+};
 export class Birds {
   // ground(x, z): height; perches(x, z, r, n): places to sit; call(kind, x, y, z, loud): a sound
   constructor(stage, { max = 160, ground, perches, call = () => {} }) {
@@ -126,8 +137,12 @@ export class Birds {
     sits = true,
     speed = 9,
     spread = 1,
+    ways = {},
+    each = 1,
+    loose = 2.5,
   }) {
     const f = {
+      ways: { ...WAYS.any, ...(WAYS[look] ?? {}), ...(WAYS[ways] ?? ways) },
       look: LOOKS[look],
       kind: look,
       size,
@@ -137,6 +152,8 @@ export class Birds {
       sits,
       speed,
       spread,
+      each, // how many are drawn for one that thinks, and how far they fly from it
+      loose,
       mood: sits ? 'sit' : 'fly',
       left: R(20, 60),
       goal: { x: home.x, y: 0, z: home.z },
@@ -285,6 +302,12 @@ export class Birds {
       Object.assign(b, { x: home.x + R(-0.4, 0.4) * home.r, y: y + R(-3, 3), z: home.z + R(-0.4, 0.4) * home.r, vx: R(-1, 1) * f.speed, vy: 0, vz: R(-1, 1) * f.speed, spot: null, down: false, wait: 0, fold: 0 }); // prettier-ignore
     if (!round && f.sits) this.#settle(f, true);
   }
+  // Each to a place of its own, P[i], and not all at once: wait(i) seconds. They stay there until they are sent off or somebody comes.
+  to(f, P, wait = () => R(0, 3)) {
+    f.birds.forEach((b, i) => Object.assign(b, { spot: { ...P[i % P.length] }, down: false, hop: null, up: 0, away: null, wait: wait(i) })); // prettier-ignore
+    f.mood = 'land';
+    f.left = 1e4;
+  }
   #settle(f, now) {
     const { home } = f,
       a = R(0, 6.28),
@@ -312,6 +335,7 @@ export class Birds {
           down: true,
         });
       } else b.down = false;
+      b.hop = null;
     });
     f.mood = now ? 'sit' : 'land';
     f.left = R(25, 90);
@@ -322,7 +346,7 @@ export class Birds {
     f.left = R(16, 38);
     this.call('alarm', f.birds[0].x, f.birds[0].y, f.birds[0].z, f);
     f.birds.forEach(b => {
-      b.wait = R(0, 0.55) + 0.02 * Math.hypot(b.x - p.x, b.z - p.z);
+      b.wait = R(0, 0.3) + Math.hypot(b.x - f.birds[0].x, b.z - f.birds[0].z) / f.ways.ripple + 0.02 * Math.hypot(b.x - p.x, b.z - p.z); // prettier-ignore
       b.up = 1.6;
       b.away = [b.x - p.x, b.z - p.z];
       b.spot = null;
@@ -333,11 +357,39 @@ export class Birds {
     if (Math.hypot(f.goal.x - h.x, f.goal.z - h.z) > h.r * 1.6) f.goal = { x: h.x, y: 0, z: h.z };
     f.hold = 5;
   }
+  // A large flock by squares, or every one would have to look at every other: about(b) gives those in its own square and the ones round it.
+  #sorted(f) {
+    const S = 3.2 * (f.size + 0.7 * f.spread),
+      m = new Map(),
+      key = (i, j) => i * 73856093 + j;
+    for (const b of f.birds) {
+      if (b.down) continue;
+      const k = key(Math.floor(b.x / S), Math.floor(b.z / S)),
+        l = m.get(k);
+      if (l) l.push(b);
+      else m.set(k, [b]);
+    }
+    const found = new Map();
+    return {
+      about(b) {
+        const i = Math.floor(b.x / S),
+          j = Math.floor(b.z / S),
+          k = key(i, j);
+        let l = found.get(k);
+        if (!l) {
+          l = [];
+          for (let a = i - 1; a <= i + 1; a++) for (let c = j - 1; c <= j + 1; c++) { const q = m.get(key(a, c)); if (q) for (const o of q) if (l.length < 60) l.push(o); } // prettier-ignore
+          found.set(k, l);
+        }
+        return l;
+      },
+    };
+  }
   // The nearest of its flock that are in the air: [{ d, o }].
-  #nearest(B, b) {
+  #nearest(B, b, G) {
     const L = (this.L ??= []);
     L.length = 0;
-    for (const o of B) {
+    for (const o of G ? G.about(b) : B) {
       if (o === b || o.down) continue;
       const d = (o.x - b.x) ** 2 + (o.y - b.y) ** 2 + (o.z - b.z) ** 2;
       let i = L.length;
@@ -350,10 +402,29 @@ export class Birds {
     }
     return L;
   }
+  // One that sits goes somewhere else near by: a few hops on the ground, or over to another branch, and sometimes the next one after it.
+  #shift(f, b) {
+    if (f.pecks) {
+      const a = b.yaw + R(-1.3, 1.3),
+        d = R(0.3, 1.5) * (0.6 + f.size),
+        x = b.x - Math.sin(a) * d,
+        z = b.z - Math.cos(a) * d,
+        far = f.at ? Math.hypot(x - f.home.x, z - f.home.z) : 0;
+      if (far > 9 || Math.abs(this.ground(x, z) - b.y) > 0.4) return;
+      b.hop = { x: b.x, z: b.z, X: x, Z: z, t: 0, n: Math.max(1, Math.round(d / (0.5 * f.size + 0.1))) };
+      b.yaw = a;
+      return;
+    }
+    const [p] = (f.spots ? null : this.perches(b.x, b.z, 9, 1)) ?? [];
+    if (!p || f.birds.some(o => o !== b && Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z) < 0.5)) return;
+    Object.assign(b, { spot: p, down: false, up: 0, wait: 0, away: null });
+  }
   // p: whoever they are wary of. busy 0..1: how lively it is out (rain and night keep them down).
   update(dt, p, busy = 1) {
     dt = Math.max(1e-4, Math.min(dt, 0.05)); // a frame with no time in it would leave them leaning by 0/0, and unseen for good
     let k = 0;
+    this.t = (this.t ?? 0) + dt;
+    this.frame = (this.frame ?? 0) + 1;
     const { eye } = this.stage,
       A = this.at.array,
       H = this.how.array,
@@ -385,23 +456,28 @@ export class Birds {
         } else if (Math.random() < dt * 0.12 * busy) {
           const b = B[Math.floor(Math.random() * B.length)];
           this.call('song', b.x, b.y, b.z, f);
+        } else if (busy > 0.3 && !f.still && Math.random() < (dt * f.ways.restless * B.length) / 60) {
+          const b = B[Math.floor(Math.random() * B.length)];
+          if (b.down && !b.hop) this.#shift(f, b);
         }
       } else if (f.mood === 'fly' && f.left < 0) {
         if (f.sits) this.#settle(f);
         else f.left = 60;
       } else if (f.mood === 'land' && B.every(b => b.down)) f.mood = 'sit';
       if (f.mood === 'fly' && f.hold < 0) {
-        f.turn += (dt * f.speed) / (f.home.r * 0.55 + 14);
+        f.turn += (dt * f.speed * (1 + (f.ways.wild - 1) * 0.4)) / (f.home.r * 0.55 + 14);
         const r = f.home.r * (0.55 + 0.3 * Math.sin(f.turn * 0.37));
         f.goal.x = f.home.x + Math.cos(f.turn) * r;
         f.goal.z = f.home.z + Math.sin(f.turn * 0.86) * r;
       }
       f.goal.y = this.ground(f.goal.x, f.goal.z) + f.high * (1 + 0.25 * Math.sin(f.turn * 1.7));
+      const G = f.mood === 'fly' && B.length > 50 ? this.#sorted(f) : null,
+        { ways } = f;
       for (let i = 0; i < B.length; i++) {
         const b = B[i];
         if (b.wait > 0 && (b.fold > 0.5 || f.mood !== 'land')) {
           b.wait -= dt;
-        } else if ((f.mood !== 'sit' && !b.down) || f.mood === 'fly') {
+        } else if (!b.down || f.mood === 'fly') {
           b.down = false;
           b.fold += (0 - b.fold) * Math.min(1, dt * 12);
           let tx,
@@ -442,7 +518,10 @@ export class Birds {
             ty = (dy / d) * want;
             tz = (dz / d) * want;
             // It minds the seven nearest and nobody else, so that a flock stretches, folds and parts (see kin.js).
-            const N = this.#nearest(B, b);
+            // In a large flock each looks round only every third frame, and keeps to what it saw.
+            const looks = !G || !b.seen || (i + this.frame) % 3 === 0;
+            const [x0, y0, z0] = [tx, ty, tz];
+            const N = looks ? this.#nearest(B, b, G) : [];
             if (N.length) {
               let cx = 0,
                 cy = 0,
@@ -459,14 +538,13 @@ export class Birds {
                 az += o.vz;
               }
               const m = 1 / N.length;
-              tx += (cx * m - b.x) * 0.22 + (ax * m - b.vx) * 0.7;
+              tx += (cx * m - b.x) * ways.cling + (ax * m - b.vx) * ways.even;
               ty += (cy * m - b.y) * 0.18 + (ay * m - b.vy) * 0.5;
-              tz += (cz * m - b.z) * 0.22 + (az * m - b.vz) * 0.7;
+              tz += (cz * m - b.z) * ways.cling + (az * m - b.vz) * ways.even;
             }
-            for (let j = 0; j < B.length; j++)
-              if (j !== i) {
-                const o = B[j],
-                  X = b.x - o.x,
+            for (const o of !looks ? [] : G ? G.about(b) : B)
+              if (o !== b) {
+                const X = b.x - o.x,
                   Y = b.y - o.y,
                   Z = b.z - o.z,
                   q = X * X + Y * Y + Z * Z,
@@ -479,6 +557,10 @@ export class Birds {
                   tz += (Z / l) * w;
                 }
               }
+            if (G) {
+              if (looks) b.seen = [tx - x0, ty - y0, tz - z0];
+              else [tx, ty, tz] = [x0 + b.seen[0], y0 + b.seen[1], z0 + b.seen[2]];
+            }
             if (b.up > 0) {
               b.up -= dt;
               ty += 7;
@@ -517,6 +599,20 @@ export class Birds {
             const across = (vx * b.vz - vz * b.vx) / (dt * Math.max(4, sp));
             b.roll += (Math.max(-1, Math.min(1, across * 0.16)) - b.roll) * Math.min(1, dt * 5);
             b.pitch = Math.atan2(b.vy, Math.hypot(b.vx, b.vz)) * 0.8;
+            // the last metres: breast up, wings and tail spread against the air
+            if (b.spot) {
+              const d = Math.hypot(b.spot.x - b.x, b.spot.y - b.y, b.spot.z - b.z);
+              if (d < 3) b.pitch += (0.75 - b.pitch) * (1 - d / 3);
+            }
+            // a finch shuts its wings between beats, and drops a little each time
+            b.shut = 0;
+            if (ways.bound && !b.spot && b.up <= 0) {
+              const u = (this.t * (1.5 + 0.4 * b.seed) + b.seed * 9) % 1,
+                k = u > 0.62 ? ways.bound : 0;
+              b.shut = k;
+              b.y += (k ? -1.5 : 0.92) * ways.bound * dt;
+              b.pitch += (k ? -0.25 : 0.12) * ways.bound;
+            }
             const glide = b.vy < 0.3 && !b.spot && f.size > 0.7 && Math.sin(f.turn * 3 + b.seed * 30) > -0.1;
             b.beat +=
               dt *
@@ -533,14 +629,41 @@ export class Birds {
             (0.75 + 0.25 * Math.sin(b.bow * 13));
           if (Math.random() < dt * 0.25) b.yaw += R(-0.9, 0.9);
         } else if (b.down) b.pitch = 0;
+        if (b.hop) {
+          const h = b.hop;
+          h.t = Math.min(1, h.t + (dt * 3.4) / h.n);
+          const k = h.t * h.n,
+            q = (Math.floor(k) + Math.min(1, (k % 1) * 1.6)) / h.n,
+            u = h.t >= 1 ? 1 : q;
+          b.x = h.x + (h.X - h.x) * u;
+          b.z = h.z + (h.Z - h.z) * u;
+          b.y = this.ground(b.x, b.z) + 0.01 + (h.t < 1 ? 0.16 * f.size * Math.sin(Math.min(1, (k % 1) * 1.6) * Math.PI) : 0); // prettier-ignore
+          b.pitch *= 0.2;
+          if (h.t >= 1 || !b.down) b.hop = null;
+        }
         if (k >= most || (b.down && f.afoot)) continue;
         v.center.set(b.x + from.x, b.y + from.y, b.z + from.z);
         v.radius = 2;
         if (!this.stage.frustum.intersectsSphere(v)) continue;
         A.set([b.x, b.y, b.z, f.size * (0.9 + 0.2 * b.seed)], k * 4);
         H.set([b.yaw, b.pitch, b.roll, b.beat], k * 4);
-        F.set([b.fold, b.look ?? f.look], k * 2); // one of them may look different from its flock
+        F.set([Math.max(b.fold, b.down ? 0 : (b.shut ?? 0) * 0.8), (b.look ?? f.look) + (b.loot ? 0.25 : 0)], k * 2); // one of them may look different from its flock
         k++;
+        // `each`: so many more fly with it, each at a place of its own beside it that drifts about, for a flock of a thousand
+        for (let j = 1; j < f.each && k < most; j++, k++) {
+          const q = b.seed * 97 + j * 2.4,
+            u = b.spot || b.down ? 0.22 : 1,
+            r = f.loose * u * (0.45 + 0.55 * ((b.seed * 53 + j * 0.618) % 1)),
+            a = q + 0.35 * Math.sin(this.t * 0.6 + q),
+            e = Math.sin(q * 1.7 + 0.5 * Math.sin(this.t * 0.45 + j));
+          // drawn out along the way it flies, so that the flock streams
+          const o = Math.cos(a) * r * (b.down ? 1 : 1.7),
+            w = Math.sin(a) * r * (b.down ? 1 : 0.75),
+            [sy, cy] = [Math.sin(b.yaw), Math.cos(b.yaw)];
+          A.set([b.x + sy * o + cy * w, b.y + e * r * 0.6 * (b.down ? 0.3 : 1), b.z + cy * o - sy * w, f.size * (0.9 + 0.2 * ((q * 7) % 1))], k * 4); // prettier-ignore
+          H.set([b.yaw + 0.12 * e, b.pitch, b.roll, b.beat + q], k * 4);
+          F.set([b.fold, f.look], k * 2);
+        }
       }
     }
     if (this.streams.length) k = this.#pour(dt, k, most);

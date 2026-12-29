@@ -37,6 +37,7 @@ import { Craft } from './craft.js';
 import { Traps } from './traps.js';
 import { Salvage } from './salvage.js';
 import { Crows } from './crows.js';
+import { Starlings } from './starlings.js';
 import { Herons } from './herons.js';
 import { Colonies } from './marmots.js';
 import { Sandgrouse } from './sandgrouse.js';
@@ -54,12 +55,14 @@ import { fresh } from './game/state.js';
 import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
 import { Smalls } from './wilds.js';
+import { Fishes } from './shoals.js';
 import { Foragers } from './rovers.js';
 import { Keeping } from './keeping.js';
 import { indoors } from './indoors.js';
 import { Snow } from './snow.js';
 import { Haulage } from './haulage.js';
 import { Hives } from './bees.js';
+import { butterfliesOf } from './butterflies.js';
 import { Paths } from './paths.js';
 import { Healing } from './healer.js';
 import { Creed } from './creed.js';
@@ -68,6 +71,7 @@ import { Churchyard } from './churchyard.js';
 import { FeastDay } from './feastday.js';
 import { Fields } from './fields.js';
 import { Fallen } from './fallen.js';
+import { Clearing } from './clearing.js';
 import { Wayside } from './wayside.js';
 import { walking } from './game/walking.js';
 import { taking } from './game/taking.js';
@@ -205,11 +209,13 @@ join(g, { rovers: new Foragers(g) }); // foxes and wild boar
 join(g, { ibex: new Goats(g) }); // wild goats on the ledges of the mountains
 join(g, { marmots: new Colonies(g) }); // on the mountain meadows
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
+join(g, { shoals: new Fishes(g) }); // fish one can see, and salmon in autumn
 join(g, { herons: new Herons(g) }); // one to a stretch of shore, where the fish are
 join(g, { fowl: new Waterfowl(g) }); // ducks and swans on still water
 join(g, { under: floorOf(g, g.woods.things) }); // what lies on the forest floor
 join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
+join(g, { butterflies: butterfliesOf(g) });
 join(g, { paths: new Paths(g) }); // where feet have worn the ground
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
 join(g, { following: new Following(g) }); // who goes with the traveller
@@ -218,6 +224,7 @@ join(g, { churchyard: new Churchyard(g) }); // where Birchholt and Ashcote bury 
 join(g, { feastday: new FeastDay(g) }); // the tables on the green, four days a year
 join(g, { fields: new Fields(g) }); // where people have fought
 join(g, { fallen: new Fallen(g) }); // whoever has died, and who comes for them
+join(g, { clearing: new Clearing(g) }); // blood, limbs and weapons, and who clears them away
 join(g, { wayside: new Wayside(g) }); // the inns beside the road, far from any town
 g.standing.mood = (a, b) => {
   const { trade } = g.roads,
@@ -228,6 +235,7 @@ join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by t
 join(g, { craft: new Craft(g) });
 join(g, { finds: new Finds(g) }); // deer trails, what the wolves left, cold fires
 join(g, { crows: new Crows(g) }); // crows and magpies, and what they gather round
+join(g, { starlings: new Starlings(g) }); // hundreds of them before dark, from autumn to spring
 join(g, { grouse: new Sandgrouse(g) }); // in the dry lands, and to water at sunrise
 join(g, { vultures: new Vultures(g) }); // over the dry lands, and down to what has died there
 join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
@@ -340,7 +348,7 @@ async function begin() {
   stage.mark('programs');
   stage.frame = 0;
   if (saved) g.settle(true);
-  else g.visit();
+  else g.visit(undefined, { again: true });
   stage.mark('first picture');
   // Friends walk in one world that is already there, and the tests want the same beginning every time.
   const choice = !friends && !window.BASE_TEST,

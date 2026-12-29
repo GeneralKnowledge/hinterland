@@ -29,7 +29,13 @@ test('one scale for every burial: power, wealth and love make it grander, and co
     weaver = pomp({ of: 'free', coin: 30, dear: 0.5 }),
     rich = pomp({ of: 'free', coin: 3000, taste: 1, dear: 0.6 }),
     small = pomp({ of: 'ruler', power: rule({ held: 0.2, men: 20, years: 2 }), coin: 60, dear: 0.5 }),
-    great = pomp({ of: 'ruler', power: rule({ held: 1, men: 140, years: 30 }), coin: 900, taste: 1, dear: 0.9 });
+    great = pomp({
+      of: 'ruler',
+      power: rule({ held: 1, men: 140, years: 30 }),
+      coin: 900,
+      taste: 1,
+      dear: 0.9,
+    });
   assert.ok(beggar.grade < weaver.grade && weaver.grade < rich.grade && rich.grade < great.grade);
   assert.equal(beggar.says, 0);
   assert.equal(beggar.box, 0);

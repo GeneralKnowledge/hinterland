@@ -5,7 +5,7 @@ import { hash, noise, smooth, lerp } from 'base/random.js';
 import { where, fits } from 'base/where.js';
 import { mine, realm, SIZE } from 'ashlar/js/realm.js';
 import { own, out, waysNear } from 'ashlar/js/land.js';
-import { sites } from './steading.js';
+import { sites, dens } from './steading.js';
 
 let li = NaN,
   lj = NaN,
@@ -38,6 +38,7 @@ export function oasisOf(i, j) {
       if (R.places.some(p => D(p, x, z) < p.R + all + 60)) continue;
       if (R.ruins.some(q => D(q, x, z) < q.r * 2.4 + all + 15)) continue;
       if (sites.some(s => D(s, x, z) < all + 130)) continue;
+      if (dens.some(l => Math.hypot(l[0] - x, l[1] - z) < 90)) continue;
       const near = waysNear(x, z, 420).reduce((d, s) => Math.min(d, off(s, x, z)), 999);
       if (near < all) continue;
       let lo = 1e9,

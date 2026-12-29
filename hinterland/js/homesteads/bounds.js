@@ -29,14 +29,28 @@ export function grown(o) {
   let best = null;
   for (let again = 0; again < 20; again++) {
     const g = make(o, again),
-      n = faults(o, g);
-    if (!best || n < best.n) best = { g, n };
-    if (!n) break;
+      n = faults(o, g),
+      round = detour(o, g);
+    if (!best || n < best.n || (n === best.n && round < best.round)) best = { g, n, round };
+    if (!n && round < 160) break; // nobody lays out a field that is so long a walk
   }
   o.faults = best.n;
   return (o.grown = best.g);
 }
 const GARDEN = [...BEDS.flatMap(b => [-1, 1].flatMap(e => [-1, 1].map(f => [b.x + (e * b.w) / 2, b.z + (f * b.d) / 2]))), [PEN.x + PEN.w / 2, PEN.z - PEN.d / 2], [PEN.x + PEN.w / 2, PEN.z + PEN.d / 2]]; // prettier-ignore
+// The longest walk from the green to a field or a pasture, by the lanes.
+const detour = (o, g) =>
+  max(
+    ...[
+      ...o.fields.map((f, i) => g.fields[i].gate && [o.x + f.x, o.z + f.z]),
+      ...g.closes.map(c => c.gate && [c.x, c.z]),
+    ]
+      .filter(Boolean)
+      .map(to =>
+        way(o, [o.x + 1.6, o.z + 7.2], to, g).reduce((v, q, i, l) => v + (i && long(q, l[i - 1])), 0),
+      ),
+    0,
+  );
 function faults(o, g) {
   const cells = [...g.crofts, ...g.fields, ...g.closes],
     green = [o.x + 1.6, o.z + 7.2];
@@ -492,6 +506,15 @@ export function way(o, a, b, g = grown(o)) {
     for (let j = 0; j < into.length; j++)
       if (long(out[i], into[j]) < 1.4 && !barred(g, out[i], into[j]))
         return tidy([...out.slice(0, i + 1), ...into.slice(0, j + 1).reverse()]);
+  // each lane as far as the edge of the green, or right in where somebody's wall stands out between the two
+  if (barred(g, out.at(-1), into.at(-1)))
+    for (const [l, c] of [
+      [out, A],
+      [into, B],
+    ]) {
+      const q = c?.out?.find(q => long(q, [o.x, o.z]) <= GREEN);
+      if (q) l.push(q);
+    }
   return tidy([...out, ...past(o, out.at(-1), into.at(-1)), ...into.reverse()]);
 }
 export const barred = (g, a, b) =>

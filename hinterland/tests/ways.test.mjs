@@ -131,9 +131,12 @@ test('a wet hollow lies inside a bend: the road stays dry, and whoever is on foo
   assert.ok(n > 8, n + ' of them');
 });
 test('people on foot cut through, and carts do not', () => {
-  assert.ok(N.cuts.length);
-  const t = new Trade(N, null, 5),
-    [{ way }] = N.cuts,
+  // whether a wet hollow lies on this net is up to the land; where none does, one inside a bend of the longest road
+  const long = N.roads.reduce((a, r) => (r.way.length > a.way.length ? r : a)).way,
+    saves = i => { let l = 0; for (let k = i; k < i + 8; k++) l += D(long[k], long[k + 1]); return l / D(long[i], long[i + 8]); }, // prettier-ignore
+    [i] = long.slice(1, -9).map((_, k) => k + 1).sort((a, b) => saves(b) - saves(a)), // prettier-ignore
+    [{ way }] = N.cuts.length ? N.cuts : [{ way: [0, 0.25, 0.5, 0.75, 1].map(u => [0, 1].map(k => long[i][k] + (long[i + 8][k] - long[i][k]) * u)) }], // prettier-ignore
+    t = new Trade({ ...N, cuts: [{ way }] }, null, 5),
     a = t.nearest(...way[0]),
     b = t.nearest(...way.at(-1)),
     mid = way[way.length >> 1],

@@ -1,7 +1,7 @@
 // Whose door it is, and what for a room lies behind it: every house in the game that can be gone into, told to base/within.js, which opens one at a time.
 // Nothing is kept here. Who lives in a house comes from whoever keeps the people there: the streets (js/street/), the families of Birchholt and Ashcote
 // (js/village.js), the farms (js/homesteads/life.js), and in the other villages base/world.js. base/household.js furnishes it from that.
-import { Within } from 'base/within.js';
+import { Within, toWorld } from 'base/within.js';
 import { hash } from 'base/random.js';
 import { sexOf } from 'base/clothes.js';
 import { colours, DAUB, STONE, WOOD } from 'base/homes.js';
@@ -12,6 +12,7 @@ import { given as rooms } from 'base/chambers.js';
 import { LEAKS } from 'base/ruin.js';
 import { LIFT, UPSTAIRS } from './fabric.js';
 import { roomOf, aloft } from './raise.js';
+import { palace } from './palace.js';
 
 const { hypot, floor, max, min, abs, round } = Math,
   THICK = 0.3,
@@ -85,7 +86,8 @@ export function indoors(g) {
   };
 
   // ---------------------------------------------------------------- the cities
-  const cityFaith = c => (c.name === 'meridian' ? 'sun' : 'mother');
+  const castles = {},
+    cityFaith = c => (c.name === 'meridian' ? 'sun' : 'mother');
   within.from.push((x, z, r) => {
     const l = [];
     for (const c of cities) {
@@ -93,6 +95,26 @@ export function indoors(g) {
       const X = x - c.at.x,
         Z = z - c.at.z,
         sand = c.name === 'meridian';
+      // the seat of the throne, whose rooms follow its walls (palace.js)
+      const p = c.site.place('seat');
+      if (p && hypot(p.x - X, p.z - Z) < max(p.wide, p.deep) + r) {
+        const q = n => hash(floor(p.x), n, 2021);
+        const seat = (castles[c.name] ??= palace(p, !!c.kind.sand));
+        // over whatever ground came to lie highest in it
+        seat.floor ??= max(
+          0.05,
+          ...seat.room.parts.flatMap(o =>
+            o.pts.map(
+              v =>
+                g.sample(...toWorld({ x: c.at.x + p.x, z: c.at.z + p.z, yaw: p.yaw }, ...v)) -
+                c.at.y -
+                p.y +
+                0.04,
+            ),
+          ),
+        );
+        add(l, { id: `${c.name}:throne`, d: { x: c.at.x + p.x, y: c.at.y + p.y + seat.floor, z: c.at.z + p.z, yaw: p.yaw }, room: seat.room, thick: seat.thick, hollow: seat.hollow, wall: STONE, proud: 0.75, homes: c.homes, who: now({ seed: q(1), sand, faith: cityFaith(c), years: 60, short: 0, sign: sand ? 4 : 6, trade: 'landlord', means: 1, heads: 5, kids: 2, babes: 0, women: 1, old: 0 }) }); // prettier-ignore
+      }
       for (const d of c.doors) {
         if (abs(d.x - X) > r + 2 || abs(d.z - Z) > r + 2) continue;
         const id = `${c.name}:${d.i}`,

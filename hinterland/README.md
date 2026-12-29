@@ -295,6 +295,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   How many they are and how many of them go hungry is written into the book of the roads (`#told`). What is not joined yet: what lies in the households'
   own stores and purses is only in `lives/`, and what the roads bring there is only the market's.
 - `js/nerve.js` has the year of the wild animals: who is heard when, and how few packs of wolves dare to come at people.
+- `js/treetops.js` (`g.treetops`) is what is built in the trees: which hollow trees have a pair of owls and how far on their young are (`owlBrood`), the
+  squirrels' dreys, the crows' nests in the wood where they sleep (`rookery`) and the herons' by their water (`heronry`). Same trees every time, nothing saved.
 - `js/wilds.js` says where in the forest there are bears (one square of 900 m in four, far from houses and the lake, asleep in winter), and brings owls,
   bats and squirrels to wherever the traveller is (`base/wild.js`). A dead bear is remembered in `st.book.wild.bears`; another comes after two years.
   `g.smalls` there does the same for rabbits, frogs, lizards, fish and crocodiles (`base/small.js`): on the lake's edge, and wherever `g.habitats.near()`

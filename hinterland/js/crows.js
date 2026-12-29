@@ -17,6 +17,7 @@ import { herdAt, SQUARE } from './deer.js';
 import { kill } from './finds.js';
 import { shares, VERDURE, WEALD } from './lands.js';
 import { sample, water } from './map.js';
+import { rooks } from './treetops.js';
 
 const SMELL = 420, // from how far off they come to it
   AWAY = 170, // whoever is further off than this did not see how they got there
@@ -24,7 +25,7 @@ const SMELL = 420, // from how far off they come to it
   NOTICE = 14, // seconds until the first of them has seen it
   LEFT = 300, // seconds until they dare to come to a camp
   ROOM = 15, // nearer than this somebody is there
-  { sin, cos, floor, hypot, random, sqrt } = Math,
+  { sin, cos, floor, hypot, max, min, random, sqrt } = Math,
   D = (a, b) => hypot(a.x - b.x, a.z - b.z),
   // look, how many, how near one may come
   PARTIES = [
@@ -83,6 +84,17 @@ export class Crows {
   #spots(f, n) {
     const { at } = f,
       { x, z } = f.home;
+    if (f.nests) {
+      // two to a nest, one on it and one beside it
+      f.pecks = false;
+      const { nests } = f.nests;
+      return Array.from({ length: n }, (_, i) => {
+        const o = nests[floor(i / 2) % nests.length],
+          a = 6.283 * hash(i, floor(o.k * 999), 2320),
+          d = i % 2 ? 0.33 : 0.05;
+        return { x: o.x + sin(a) * d, y: o.y + (i % 2 ? 0.06 : 0.02), z: o.z + cos(a) * d, exact: true };
+      });
+    }
     if (at?.camp) {
       // first into the trees, to look
       f.pecks = false;
@@ -310,6 +322,7 @@ export class Crows {
       all = [...this.parties, ...this.strangers];
     if (!green || g.inside()) return all.forEach(f => f.home.z < 1e5 && this.#away(f));
     if (what !== 'out') {
+      for (const f of this.strangers) f.nests = null;
       const thick = (x, z) => Math.min(1, g.grove.about(x, z, 24).length / 7);
       if (!this.night || D(this.night, st) > 520) this.night = roost(st.x, st.z, thick);
       const n = this.night;
@@ -348,7 +361,22 @@ export class Crows {
       return;
     }
     this.night = this.dusk = null;
+    // from the end of winter until the young are out, those that sleep here stay by day too, at their nests; a few are always off for a stick or for food
+    const wood = rooks(g.date() % YEAR) ? g.treetops?.rookery : null;
     for (const f of this.strangers) {
+      if (wood && D(wood, st) < 420) {
+        f.asleep = false;
+        if (f.nests !== wood) {
+          const here = D(f.home, wood) < 5;
+          f.nests = wood;
+          f.home = here ? wood : f.home;
+          f.left = min(f.left, 5);
+          if (!here) this.#to(f, wood, { high: 26, round: 6 });
+        } else if (f.mood === 'sit') f.left = random() < 0.01 ? 0 : max(f.left, 5);
+        else if ((f.left = min(f.left, 9)) && random() < 0.4) this.#call('song', f.birds[0].x, f.birds[0].y, f.birds[0].z, f); // prettier-ignore
+        continue;
+      }
+      f.nests = null;
       if (f.home.z > 1e5) continue;
       if (f.asleep) {
         // at first light they go back where they came from

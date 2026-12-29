@@ -130,6 +130,13 @@ gone. Real ones raise two or three broods a year, these three*. Both parents bri
 - **Boar and deer.** Before they go to feed, wild boar go to the water a little before sunset*, to the same flat banks where deer drink. Deer do not run from them; they walk off, and come back when the boar have gone. Roe deer were found to keep out of the way of wild boar and to come to feeding places at other hours the more boar there were; that they leave the water to them is Claude's reading*.
 - **Crows and wolves.** Crows do not follow the wolves. Of 69 ravens watched for two and a half years only one ever followed a wolf for long; they fly straight to where wolves often kill. So parties of crows here look in at places where wolves had a deer in the last 40 days*, whether anything lies there or not.
 
+## Homes in the trees
+
+- **Tawny owls.** A pair keeps a hollow tree and the wood round it, here 190 m* of it. Two or three eggs late in March, thirty days on them; the young leave the hole before they can fly and climb about on the boughs, and one that falls goes up a trunk again with its claws. They are fed for months after that and call for it without end; in autumn the old ones send them off. By day one of the pair dozes in the hole and the other on a bough*. The hen comes over the head of whoever stands near her young at night, and touches nobody*. In some years nothing comes of a nest*.
+- **Red squirrels.** Three quarters of their day in the trees. They sleep in dreys, balls of twigs some 30 cm across, six metres up and more against the trunk; here one tree in seventy* has one. Two or three young, once or twice a year, out of the nest at seven weeks; here two that play round the trunk early in summer or late*. Noisy chases round the trunks from December to March. In autumn they hide nuts one at a time. On the ground one sits up at a walker about 18 m off*, runs for a tree at 10 m* and up it, and scolds from above*. They leap 3.3 m* at most from bough to bough.
+- **Crows.** Nine to fourteen* nests close together in the tops of the wood where they sleep. From the end of winter until the young are out they stay there by day too, one on the nest and one beside it. Young crows are not drawn, as nobody can see into a nest from below.
+- **Herons.** Two to four* nests in tree tops by the water they fish in, the same ones every year. Eggs in the middle of March, 27 days, and then more than fifty days in the nest. The old one goes to and fro between water and nest, and the young stand up for what it brings.
+
 ## In rain, ice and high water
 
 - **Heavy rain.** Deer shelter from it, and come out if it lasts; here under the thickest trunk within 90 m*, tails to the wind*, for up to seven minutes*. Feral goats use shelter more when it rains, so the wild goats go up to their rocks. Foxes stay below ground* and a blackbird covers her chicks*. Ducks don't mind. When it is over, whoever stood in it shakes itself. In light rain all goes on as before*.
@@ -234,4 +241,11 @@ What grows changes with height, as in the Alps, squeezed into a land whose highe
 [Swarming](https://en.wikipedia.org/wiki/Swarming_(honey_bee)) ·
 [Beekeeping in the Middle Ages](https://www.beekeepclub.com/medieval-beekeeping/) ·
 [What wax was worth](https://kclpure.kcl.ac.uk/ws/files/88269533/) ·
+[Tawny owl: eggs and young](https://www.bto.org/learn/about-birds/birdfacts/tawny-owl) ·
+[Tawny owl: holes and boughs](https://hawkandowltrust.org/learn-and-discover/about-birds-of-prey/tawny-owl) ·
+[Tawny owlets](https://sussexwildlifetrust.org.uk/news/tawny-owlets-branching-out) ·
+[Red squirrel](https://mammal.org.uk/british-mammals/red-squirrel) ·
+[Red squirrel: the year](https://www.discoverwildlife.com/animal-facts/mammals/facts-about-red-squirrels/) ·
+[Rooks](https://www.bto.org/sites/default/files/shared_documents/gbw/associated_files/bird-table-75-rook-species-focus.pdf) ·
+[Grey heron: eggs and young](https://bto.org/understanding-birds/birdfacts/grey-heron) ·
 [Speckled woods and their sunspots](https://pmc.ncbi.nlm.nih.gov/articles/PMC1914333/)

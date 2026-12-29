@@ -264,7 +264,7 @@ export class Valley extends Part {
     this.rooms.add(mouth, head, () => hollow(this.ruins.face));
     // no owls and squirrels of its own; a few bears, and bats where there is a cave for them to come out of
     this.wild = new Wilds({ __proto__: g, stage }, this.homes, {
-      ...{ owls: null, squirrels: null, wet: rough },
+      ...{ owls: null, holes: null, squirrels: null, wet: rough },
       bats: () => (this.wild.season < 3 && this.caves.roost(st.x, st.z) ? 1 - (g.air?.rain ?? 0) : 0),
       den: (i, j) => this.caves.den(i, j),
       roost: (x, z) => this.caves.roost(x, z),

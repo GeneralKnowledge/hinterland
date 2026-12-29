@@ -58,6 +58,27 @@ test('it goes up with a croak when somebody walks up to it, comes down further o
   assert.ok(f.birds[0].down && f.birds[0].y > 10);
 });
 
+test('in spring it goes to and fro between the water and its nest, where the young stand up for it', () => {
+  const { w, f, run } = lake(),
+    nest = { x: 12, y: 13, z: 3, chicks: 3, size: 0.6 };
+  w.land.nests = () => [nest];
+  let there = 0,
+    water = 0,
+    up = 0;
+  run(1500, { x: 60, z: 0 }, 0, l => {
+    const young = l.filter(b => b.kind === 'heron' && b.size < 0.9);
+    assert.equal(young.length, 3);
+    assert.ok(young.every(b => Math.hypot(b.x - nest.x, b.z - nest.z) < 0.3 && b.y > 12.9));
+    if (!f.birds[0].down) return;
+    if (f.tends) {
+      there++;
+      if (young.every(b => b.low < 0.25 && b.lie === 0)) up++;
+      assert.ok(Math.hypot(f.birds[0].x - nest.x, f.birds[0].z - nest.z) < 0.6);
+    } else water++;
+  });
+  assert.ok(there > 500 && water > 500 && up > there * 0.8, `${there} ${water} ${up}`);
+});
+
 function sand(part) {
   seeded();
   const at = AT.erg,
@@ -180,7 +201,8 @@ test('small cygnets ride on their mother now and then, never more than three, al
     const [, pen] = l,
       on = l.filter(b => b.up > 0.9);
     assert.ok(on.length <= 3);
-    for (const b of on) assert.ok(Math.hypot(b.x - pen.x, b.z - pen.z) < 0.7 && b.y > pen.y + 0.2, 'on her, not in her');
+    for (const b of on)
+      assert.ok(Math.hypot(b.x - pen.x, b.z - pen.z) < 0.7 && b.y > pen.y + 0.2, 'on her, not in her');
     assert.ok(!on.length || pen.tip > -0.1, 'she does not stand on her head');
     for (const b of l.slice(2)) {
       const q = was.get(b);

@@ -63,7 +63,7 @@ export class Beecare {
     if (!l.length) return null;
     const w = grove.trunk(l[0], 2.25),
       a = Math.atan2(n.x - w.x, n.z - w.z);
-    return { x: w.x + Math.sin(a) * (w.r + 0.1), y: w.y + 0.2, z: w.z + Math.cos(a) * (w.r + 0.1) };
+    return { x: w.x + Math.sin(a) * (w.r + 0.25), y: w.y + 0.2, z: w.z + Math.cos(a) * (w.r + 0.25) };
   }
   // The swarms about a place now, for the drawing in base/bees.js.
   near(x, z, r) {

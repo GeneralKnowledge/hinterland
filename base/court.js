@@ -310,7 +310,7 @@ export class Court {
       post = this.post(p),
       rules = S.ruler?.id === p.id;
     const what = this.dear.what(p),
-      kind = (what === 'mate' || what === 'child') && this.dear.title(p, what);
+      kind = ['mate', 'child', 'loved'].includes(what) && this.dear.title(p, what);
     this.dear.dies(p, how, by);
     delete c.folk[p.id];
     if (this.who(p.mate)) this.who(p.mate).mate = null;

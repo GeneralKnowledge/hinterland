@@ -5,9 +5,9 @@
 //
 // Plain data in s.sides[id].dear: { lead, since, rites: [the last few], next }. How dear one of the court is stands with them, in court.folk: p.dear.
 //   lead    whoever speaks for the faith: { id, name, born, since, just, bold, greed, skill, dear, quarrel: 0..1, with whoever rules }, or null
-//   rite    { id, died, on: day on which they are carried, of: 'ruler' | 'mate' | 'child' | 'post' | 'preacher', title, name, age, house, reigned,
+//   rite    { id, died, on: day on which they are carried, of: 'ruler' | 'mate' | 'child' | 'post' | 'loved' | 'preacher', title, name, age, house, reigned,
 //             how: null | 'slain' | 'killed' | 'condemned', by: who did it, known: whether people know, dear, gave: how often they gave bread,
-//             kind: 'coffin' | 'bier' | 'pyre', turn: how much of the city comes, 0..1, army: 0..1, plain: how many have put on the same cloth, cloth: which (looks.js),
+//             kind: 'coffin' | 'bier' | 'pyre', turn: how much of the city comes, 0..1, army: 0..1, plain: how many have put on the same cloth, cloth: its colour, 0xrrggbb,
 //             rage: 0..1, at: null | 'judge' | 'seat', level: 0 none, 1 stones and shouting, 2 a house burns, 3 they go for the seat, held: the guard was stronger, done }
 import { YEAR } from './world.js';
 import { sexOf } from './clothes.js';
@@ -18,10 +18,15 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   num = s => [...String(s)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1e6, 7),
   KEEP = 6,
   FOLK = 900, // in a city
-  AFTER = { ruler: 2, mate: 2, child: 2, post: 1, preacher: 1 }, // days until they are carried
+  AFTER = { ruler: 2, mate: 2, child: 2, post: 1, loved: 1, preacher: 1 }, // days until they are carried
   HOUR = 0.3; // of that day
 export const START = HOUR;
-const TITLES = { ruler: ['king', 'queen'], mate: ['king', 'queen'], child: ['prince', 'princess'] };
+const TITLES = {
+  ruler: ['king', 'queen'],
+  mate: ['king', 'queen'],
+  child: ['prince', 'princess'],
+  loved: ['lord', 'lady'],
+};
 
 export class Dear {
   constructor(court) {
@@ -44,7 +49,7 @@ export class Dear {
     const { trade, seat, side } = this.court;
     return trade.note(kind, trade.node[seat], { to: side, ...o });
   }
-  // What somebody of the court is to the people: 'ruler', 'mate', 'child', 'post', or null.
+  // What somebody of the court is to the people: 'ruler', 'mate', 'child', 'post', 'loved', or null.
   what(p) {
     const { court: C } = this,
       R = C.ruler;
@@ -54,7 +59,8 @@ export class Dear {
     if (R && p.mate === R.id) return 'mate';
     // whoever rules may themselves be the child of somebody who lives in the house
     if (R && (p.of.includes(R.id) || (R.mate && p.of.includes(R.mate)))) return 'child';
-    return C.post(p) ? 'post' : null;
+    if (C.post(p)) return 'post';
+    return p.dear > 0.45 ? 'loved' : null; // somebody of a great house to whom people owe something
   }
   title(p, what = this.what(p)) {
     const she = sexOf(p) ? 1 : 0;
@@ -219,9 +225,11 @@ export class Dear {
         gave: p.gave,
         kind: what === 'preacher' ? (dear > 0.35 || how === 'condemned' ? 'pyre' : 'bier') : what === 'child' ? 'bier' : 'coffin', // prettier-ignore
         turn,
-        army: { ruler: 1, mate: 0.6, child: 0.6, post: post === 'guard' ? 0.9 : 0.3, preacher: 0 }[what],
+        army: { ruler: 1, mate: 0.6, child: 0.6, post: post === 'guard' ? 0.9 : 0.3, loved: 0, preacher: 0 }[
+          what
+        ],
         // For one of the court they come in black, those who have it. For a preacher in cloth as it comes from the loom, because everybody has some.
-        cloth: what === 'preacher' ? 7 : 5,
+        cloth: what === 'preacher' ? 0xe6dfcd : 0x1b191e,
         plain: tidy(clamp((what === 'preacher' ? 1.25 : 0.75) * dear + (how ? 0.2 : 0))),
         rage,
         at,

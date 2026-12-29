@@ -86,7 +86,10 @@ test('whoever goes away for good can begin anew on a farm', async () => {
   for (let i = 700; i < 712; i++) T.goes(T.mind(i), 'work');
   const names = trade.residents.road.map(m => m.folk[0].name);
   assert.ok(trade.residents.road.every(m => [0, 1].includes(m.folk[0].sex)), 'as everybody writes it');
-  for (const o of sites) trade.s.nodes[o.id].folk += 2;
-  for (let d = 61; d < 75; d++) f.advance(d);
+  for (let d = 61; d < 110; d++) {
+    for (const o of sites) trade.s.nodes[o.id].folk += 1;
+    trade.advance(d);
+    f.advance(d);
+  }
   assert.ok(sites.flatMap(o => f.s.at[o.id].homes.flatMap(h => h.folk)).some(p => names.includes(p.name)));
 });

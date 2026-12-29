@@ -163,6 +163,7 @@ export class Watch {
   }
   #over() {
     this.pace(0);
+    if (this.film) this.fresh = null; // most of a year has gone by in it: whatever comes next would have to live through that all at once
     this.film?.end();
     this.touched();
     this.film = null;
@@ -300,6 +301,8 @@ export class Watch {
       this.quiet = quiet;
     }
     this.fast = k;
+    this.g.stage.hurried = k > 0;
+    this.most = 99; // seconds of the world a picture has time for, once it is known (#within)
     this.held = 0; // how long it has gone at this
     if (k === 0) this.speed = Math.min(this.speed ?? 1, 2);
     this.paces.forEach((b, i) => b.setAttribute('aria-pressed', i === k));
@@ -320,6 +323,16 @@ export class Watch {
       if (i < n && (took + took / i > 22 || this.now.over?.(g, this))) return (secs * i) / n;
     }
     return secs;
+  }
+  // A film goes in one piece, so it can't stop halfway as #live does: it goes only as far at once as it could the last few times in the time a picture has.
+  #within(secs, least, go) {
+    const s = Math.max(least, Math.min(secs, this.most)),
+      n = Math.max(1, Math.ceil(s / STEP - 0.01)),
+      from = performance.now(),
+      gives = go(s),
+      can = STEP * Math.max(1, Math.floor((22 * n) / (performance.now() - from + 0.01)));
+    this.most = Math.min(can, this.most * 0.9 + can * 0.1);
+    return gives;
   }
   // Has something begun that is worth seeing at an ordinary pace?
   #news(secs) {
@@ -445,7 +458,7 @@ export class Watch {
       { st } = g;
     if (film) {
       this.speed += (PACE[this.fast] - this.speed) * (1 - Math.exp(-dt * 4));
-      const words = film.step(dt * this.speed);
+      const words = this.#within(dt * this.speed, dt, secs => film.step(secs));
       if ((this.calm += dt) > 4) this.sheet.el.classList.add('still');
       if (words !== this.text.textContent) this.text.textContent = words;
       this.#picture(false);

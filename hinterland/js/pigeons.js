@@ -17,7 +17,7 @@ const { hypot, sin, cos, atan2, floor, max, min, random, PI } = Math,
   HIGH = 24,
   DAY = 1800, // seconds
   TIES = 24, // so long it takes to tie a letter on, if one is watching
-  LETS = 2.4;
+  LETS = 2.8;
 
 // Whoever keeps them, in one city.
 export class Keeper {

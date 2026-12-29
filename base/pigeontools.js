@@ -93,11 +93,11 @@ export const USES = {
     ] },
   ] }, // prettier-ignore
   // held out for a moment, down, and up into the air
-  letsgo: { long: 2.4, once: true, lean: 0.02, things: [{ thing: 'pigeon', when: [0, 0.4], keys: [
+  letsgo: { long: 2.8, once: true, lean: 0.02, things: [{ thing: 'pigeon', when: [0, 0.5], keys: [
     { u: 0, end: [0, 1.16, 0.44], from: [0, 1.1, 0.2], face: UP },
     { u: 0.2, end: [0, 1.0, 0.44], from: [0, 0.96, 0.2], face: UP },
-    { u: 0.4, end: [0, 1.86, 0.52], from: [0, 1.74, 0.3], face: UP },
-    { u: 0.55, end: [0, 1.9, 0.5], from: [0, 1.76, 0.3], face: UP },
+    { u: 0.5, end: [0, 1.86, 0.52], from: [0, 1.74, 0.3], face: UP },
+    { u: 0.64, end: [0, 1.9, 0.5], from: [0, 1.76, 0.3], face: UP },
     { u: 1, end: [0, 1.3, 0.42], from: [0, 1.2, 0.2], face: UP },
   ] }] }, // prettier-ignore
   // one of them looked over: a wing, a foot, and how heavy it is

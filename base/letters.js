@@ -115,7 +115,7 @@ export class Post {
         const bird = this.loft.courier(l.to);
         if (!bird)
           l.lay = true; // it was eaten, or has not come back
-        else if (!this.loft.sends(bird, l)) l.lost = true;
+        else if (!this.loft.sends(bird, { ...l })) l.lost = true;
       }
     }
     this.#keeps(l);
@@ -130,13 +130,18 @@ export class Post {
     }
   }
 
+  // The bird has the letter, and the loft its own note of it.
+  #ours(l) {
+    return this.s.log.find(o => o.id === l.id && l.id !== undefined) ?? l;
+  }
+
   // ---- arriving
   // A bird of ours has come down where it was sent. What they write back goes home with it in the morning.
   arrives(l) {
     const { trade } = this,
       n = trade.node[l.to],
       N = trade.s.nodes[l.to];
-    l.there = round(trade.day * 100) / 100;
+    this.#ours(l).there = round(trade.day * 100) / 100;
     // what people write to each other, and what is counted, is nobody's news
     if (!['own', 'count'].includes(l.kind)) trade.note('letter', n, { by: this.side, to: n.id, what: l.kind, ...(l.says.n !== undefined && { n: l.says.n }), ...(l.says.tone !== undefined && { tone: l.says.tone }), ...(l.says.safe && { safe: true }), ...(l.says.by && { of: l.says.by }), w: 0 }); // prettier-ignore
     if (l.kind === 'answer' && l.says.n > 0) N.promised = { day: trade.day, false: !(l.wrote.n > 0) };
@@ -408,7 +413,7 @@ export class Post {
     const p = this.who,
       { s } = this;
     if (!l) return;
-    l.lost = true;
+    this.#ours(l).lost = true;
     if (p && this.r() > 0.6 + 0.4 * p.care) {
       s.secret ??= { what: 'lost', day: floor(this.trade.day) };
       s.smell = clamp(s.smell + 0.1);

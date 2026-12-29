@@ -163,6 +163,7 @@ export class Arena extends Part {
       },
       // they beat each other down, not dead
       harm: (p, n) => {
+        if (n >= 9) return (p.dead = true); // nobody gets up from that
         p.health = Math.max(0.1, p.health - n);
         return false;
       },
